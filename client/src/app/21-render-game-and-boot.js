@@ -103,7 +103,7 @@ function renderGame(state) {
     const harborOwner = state.shipyards?.[0]?.player;
     const friendlyHarbor = harborOwner && (state.gauntletFriendlyPlayers || [1]).some((player) => areOwnersAllied(state, harborOwner, player));
     const turnCounts = state.harborTownRoundTurnCounts || {};
-    const playerNumbers = getPlayerNumbersFromState(state);
+    const playerNumbers = getHarborTownRoundPlayers(state);
     const lowestCompletedTurns = playerNumbers.length > 0
       ? Math.min(...playerNumbers.map((player) => turnCounts[player] || 0))
       : 0;

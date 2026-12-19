@@ -537,6 +537,20 @@ function spawnGauntletWave(state, round = state.gauntletRound || 1) {
   }
 }
 
+/**
+ * The fleets a Harbor Town round waits on before its next wave: the seats still in the game (as the
+ * turn rotation counts them). A fleet wiped out, or a wave fleet sunk, takes no more turns, so waiting
+ * for it to finish five would hold the round forever.
+ */
+function getHarborTownRoundPlayers(state, playerNumbers = getPlayerNumbersFromState(state)) {
+  const playing = playerNumbers.filter((playerNumber) => (state.units || []).some((unit) =>
+    unit.owner === playerNumber &&
+    unit.type !== 'flag_bridge' &&
+    !unit.dockedOnCarrierId &&
+    !unit.transportedByUnitId));
+  return playing.length ? playing : playerNumbers;
+}
+
 function updateHarborTownShipyardControl(state) {
   if (!isHarborTownMode(state) || !state.shipyards?.length) return;
   const harborShipyard = state.shipyards[0];

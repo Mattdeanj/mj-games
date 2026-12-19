@@ -221,6 +221,10 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   a tower only shields its harbour. Should towers shoot at enemy ships in range each turn?
 
 ## Done
+- 2026-12-19 03:17: Gauntlet and Harbor Town wave rounds rules audit, offline and online (tests/e2e/waves-parity.mjs):
+  engines agree. Fixed in both: a Harbor Town round's five-turn countdown waited on every seat, so once a co-op fleet
+  was wiped out or one of the two Extreme wave fleets was sunk the next wave never came by turns (the banner stuck
+  at "0/5" or "2/5"). It now counts only the fleets still in the game, the ones that take turns.
 - 2026-12-19: owner decided (memory): a ship that fired may still deploy its SEAL Team, and moves that hit a mine or
   a hidden ship keep their undo. Both left as they are; removed from "Needs the owner's decision".
 - 2026-12-19 02:17: opening board rules audit, offline and online (tests/e2e/setup-parity.mjs). Fixed online: solo

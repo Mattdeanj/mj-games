@@ -3870,7 +3870,11 @@ export function attachRoomManager(io: SocketIOServer): void {
           const turnCounts = { ...(nextState.harborTownRoundTurnCounts ?? {}) };
           turnCounts[player] = (turnCounts[player] ?? 0) + 1;
           nextState.harborTownRoundTurnCounts = turnCounts;
-          const everyoneFinishedFiveTurns = playerOrder.every((playerNumber) => (turnCounts[playerNumber] ?? 0) >= 5);
+          // Only the fleets still in the game, as the client (getHarborTownRoundPlayers): a fleet that is
+          // out takes no more turns, so waiting for it would hold the round forever.
+          const stillPlaying = playerOrder.filter((playerNumber) => nextState.units.some((unit) =>
+            unit.owner === playerNumber && unit.type !== 'flag_bridge' && !unit.dockedOnCarrierId && !unit.transportedByUnitId));
+          const everyoneFinishedFiveTurns = (stillPlaying.length ? stillPlaying : playerOrder).every((playerNumber) => (turnCounts[playerNumber] ?? 0) >= 5);
           if (everyoneFinishedFiveTurns) {
             if (currentRound >= 10) {
               nextState.winner = nextState.gauntletFriendlyPlayers?.[0] ?? 1;

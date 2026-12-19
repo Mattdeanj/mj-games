@@ -3,6 +3,31 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-19 03:17 UTC: rules audit (Gauntlet and Harbor Town wave rounds, offline and online); a Harbor Town round could stop counting down; MSG skipped (busy)
+- Run note: hourly run. The two mains had the same files (9ec8eb3 / de19881, histories differ); nothing new from
+  ChatGPT. Busy check: the MSG commits from 02:00 and 02:06 UTC ("obstacles show their terrain", "Return to menu on
+  the finish screen") lack `Hourly-Plan: run` and are still inside 90 minutes, so MSG was skipped again. Naval was free.
+- Rules audit, this run's area: wave rounds in The Gauntlet and Harbor Town. New check `tests/e2e/waves-parity.mjs`:
+  games from the lobby settings (both modes, solo/co-op, normal/Extreme, four maps), then chains of up to 40 turns;
+  between turns the test sinks the whole wave, all but one wave ship, one of Extreme's two wave fleets, a whole
+  friendly fleet, or parks a friendly ship on Harbor Town's yard. Then the winner check and the end of the turn run in
+  the local engine (`updateWinner`, `applyLocalEndTurn`) and a server room (`updateWinner`, `end_turn`) with the same
+  dice. Both must agree on round, waiting round, Harbor Town turn counts, whose turn, turn number, winner, every unit
+  and the yards; rules checked: each new wave is exactly that round's list with aircraft, troops and SEALs aboard,
+  rounds go up by one (Harbor Town: guard to round 5 when the harbor is taken), a win only after round 10, losing
+  every friendly unit loses, and a Harbor Town round ends once every fleet still playing has had five turns.
+- Bug fix (both engines, offline and online): the Harbor Town countdown ("Next wave after everyone completes 5 turns")
+  counted every seat, including a co-op fleet that had been wiped out and an Extreme wave fleet already sunk. Those
+  seats never take another turn, so the count never reached 5 and the next wave only came once every wave ship was
+  sunk. It now counts the fleets still in the game (`getHarborTownRoundPlayers`, 10-npc-factions.js; the same filter
+  in roomManager.ts `end_turn`), and the banner's "n/5" uses the same fleets. Before the fix the check found 12 stuck
+  rounds in 30 slow games (SEED=3 CLEAR=0.03 TURNS=80); after, none.
+- After: 60 games (seed 7, 998 turns, 343 waves, 32 wins) and 30 slow games (seed 3, 847 turns): engines agree, no rule
+  broken.
+- Layout: `tests/e2e/text-fit.mjs` (4 screens, 17 views each) clean.
+- Verified: build, client syntax, typecheck, server tests (255 pass), UI smoke (one flaky failure, passed on re-run),
+  full game, text fit, winner parity, setup parity, turn start parity, waves parity.
+
 ## 2026-12-19 02:17 UTC: rules audit (how a game starts, offline and online); online solo Gauntlet waves fought each other, hill and island anchors differed in 3-4 fleet games; MSG skipped (busy)
 - Run note: hourly run. The two mains had the same files (2943d90 / dd10f4b, histories differ); nothing new from
   ChatGPT. Busy check: two MSG commits from 02:00 and 02:06 UTC ("obstacles show their terrain", "Return to menu on

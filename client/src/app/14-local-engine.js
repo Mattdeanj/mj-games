@@ -2203,7 +2203,7 @@ function applyLocalEndTurn() {
       const turnCounts = { ...(nextState.harborTownRoundTurnCounts || {}) };
       turnCounts[player] = (turnCounts[player] || 0) + 1;
       nextState.harborTownRoundTurnCounts = turnCounts;
-      const everyoneFinishedFiveTurns = playerNumbers.every((playerNumber) => (turnCounts[playerNumber] || 0) >= 5);
+      const everyoneFinishedFiveTurns = getHarborTownRoundPlayers(nextState, playerNumbers).every((playerNumber) => (turnCounts[playerNumber] || 0) >= 5);
       if (everyoneFinishedFiveTurns) {
         if (currentRound >= 10) {
           nextState.winner = nextState.gauntletFriendlyPlayers?.[0] || 1;
