@@ -3176,6 +3176,18 @@ export function placeReinforcement(state: GameState, player: PlayerNumber, row: 
 }
 
 /**
+ * Carrier games: a side is in while its carrier floats. A mission fleet built without one
+ * (state.carrierlessPlayers, Wolfpack) is in while any of its ships or aircraft is left.
+ * Mirrors isStillInCarrierGame in client/src/app/10-npc-factions.js.
+ */
+export function isStillInCarrierGame(state: GameState, playerNumber: PlayerNumber): boolean {
+  if (state.units.some((unit) => unit.owner === playerNumber && unit.type === 'carrier')) return true;
+  if (!(state.carrierlessPlayers ?? []).includes(playerNumber)) return false;
+  return state.units.some((unit) => unit.owner === playerNumber && unit.hp > 0 &&
+    !['dock', 'tower', 'flag_bridge', 'mine', 'iceberg'].includes(unit.type));
+}
+
+/**
  * Whose turn comes next, as the client engine's applyLocalEndTurn: the next seat still in
  * the game. A carrier game skips a side whose carrier is gone; other games skip a side with
  * nothing left on the board. A gauntlet wave about to arrive keeps its enemy seats in.
@@ -3185,7 +3197,7 @@ export function getNextPlayerInRotation(state: GameState, player: PlayerNumber, 
   const stillIn = (candidate: PlayerNumber) => {
     if (pendingGauntletRound && state.gauntletEnemyPlayers?.includes(candidate)) return true;
     if (state.objectiveMode === 'carrier_elimination') {
-      return state.units.some((unit) => unit.owner === candidate && unit.type === 'carrier');
+      return isStillInCarrierGame(state, candidate);
     }
     return state.units.some((unit) =>
       unit.owner === candidate &&
@@ -3503,9 +3515,7 @@ function updateWinner(state: GameState): void {
 
   // Carrier elimination: the last side (team) with a carrier wins, as in the client engine. Without
   // the team check an online team game never ended while two allies both kept a carrier.
-  const aliveCarrierOwners = playerNumbers.filter((playerNumber) =>
-    state.units.some((unit) => unit.owner === playerNumber && unit.type === 'carrier'),
-  );
+  const aliveCarrierOwners = playerNumbers.filter((playerNumber) => isStillInCarrierGame(state, playerNumber));
   const survivingTeamIds = [...new Set(aliveCarrierOwners.map((playerNumber) => getTeamIdForOwner(state, playerNumber)))];
   state.winner = survivingTeamIds.length === 1
     ? aliveCarrierOwners.find((playerNumber) => getTeamIdForOwner(state, playerNumber) === survivingTeamIds[0]) ?? null

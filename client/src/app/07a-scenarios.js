@@ -47,6 +47,8 @@ function applyScenarioSetup(state, setup) {
   if (setup.missionId) state.campaignMission = setup.missionId;
   Object.entries(setup.fleets || {}).forEach(([player, types]) => {
     const owner = Number(player);
+    // A mission fleet without a carrier (Wolfpack's boats): a carrier game must not count it out before it moves.
+    if (!(types || []).includes('carrier')) state.carrierlessPlayers = [...new Set([...(state.carrierlessPlayers || []), owner])];
     const removed = new Set(state.units
       .filter((unit) => unit.owner === owner && !getUnitRule(unit).isStructure)
       .map((unit) => unit.id));

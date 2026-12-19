@@ -210,9 +210,10 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   played through by the computer from the lobby (2026-12-19 09:17, `tests/e2e/cpu-world-game-parity.mjs`), fog and
   storm games played through by the computer (2026-12-19 11:17, `tests/e2e/cpu-fog-game-parity.mjs`), pass & play
   and team games with people and computers mixed, fog handed over (2026-12-19 12:17,
-  `tests/e2e/mixed-seat-parity.mjs`)): next, the training missions and scenarios (`07a-scenarios.js`) played through
-  by a person and the computer, offline and online (mission goals, deploy squares, scripted enemies). Each wants a
-  parity script like `targeting-parity.mjs`.
+  `tests/e2e/mixed-seat-parity.mjs`), the training missions and campaign, solo and co-op, offline and online (2026-12-19
+  13:17, `tests/e2e/mission-parity.mjs`)): next, Capture the Flag and Smear the Engineer played by people (flag
+  pick-ups, drops and returns from a person's taps, offline and online), then the custom board editor's boards
+  (`customIslandCells`) through setup and a game. Each wants a parity script like `targeting-parity.mjs`.
 - [2] World map stand-offs (found 2026-12-19 09:17, `cpu-world-game-parity.mjs`): in some 3-4 fleet world games
   (e.g. a carrier game, P1+P3 against P2+P4) the computer side holding most of the map keeps massing continent Marines
   (one fleet had 535 by turn 22, 850+ units on the board) instead of hunting the last enemy carrier or taking the last
@@ -235,6 +236,11 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   a tower only shields its harbour. Should towers shoot at enemy ships in range each turn?
 
 ## Done
+- 2026-12-19 13:17: training missions and campaign rules audit (tests/e2e/mission-parity.mjs, new): every mission solo,
+  co-op on one device and co-op online. Fixed in both engines: Wolfpack (chapter 2) gives you submarines and a
+  destroyer but no carrier, so the carrier rule counted your fleet out on the first action and the computer won
+  before a shot was fired; a mission fleet built without a carrier (`state.carrierlessPlayers`) now stays in while any
+  of its ships is afloat (`isStillInCarrierGame`, 10-npc-factions.js / gameEngine.ts). The goal line says so too.
 - 2026-12-19 12:17: mixed people and computer games rules audit (tests/e2e/mixed-seat-parity.mjs): 32 games (pass &
   play offline, a room of up to three people online), 10,634 picks (5,028 people's, 5,606 computers') replayed online
   from the seat's own device with the same dice, 11,147 sent from someone else's device (all refused, nothing

@@ -2223,7 +2223,7 @@ function applyLocalEndTurn() {
     }
 
     if (state.objectiveMode === 'carrier_elimination') {
-      return state.units.some((unit) => unit.owner === playerNumber && unit.type === 'carrier');
+      return isStillInCarrierGame(state, playerNumber);
     }
 
     return state.units.some(

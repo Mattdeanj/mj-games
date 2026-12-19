@@ -579,6 +579,18 @@ function updateHarborTownShipyardControl(state) {
   }
 }
 
+/**
+ * Carrier games: a side is in while its carrier floats. A mission fleet built without one
+ * (state.carrierlessPlayers, Wolfpack) is in while any of its ships or aircraft is left.
+ * Mirrors isStillInCarrierGame in server/gameEngine.ts.
+ */
+function isStillInCarrierGame(state, playerNumber) {
+  if (state.units.some((unit) => unit.owner === playerNumber && unit.type === 'carrier')) return true;
+  if (!(state.carrierlessPlayers || []).includes(playerNumber)) return false;
+  return state.units.some((unit) => unit.owner === playerNumber && unit.hp > 0 &&
+    !['dock', 'tower', 'flag_bridge', 'mine', 'iceberg'].includes(unit.type));
+}
+
 function updateWinner(state) {
   updateHarborTownShipyardControl(state);
   const playerNumbers = getPlayerNumbersFromState(state);
@@ -698,9 +710,7 @@ function updateWinner(state) {
     return;
   }
 
-  const aliveCarrierOwners = playerNumbers.filter((playerNumber) =>
-    state.units.some((unit) => unit.owner === playerNumber && unit.type === 'carrier'),
-  );
+  const aliveCarrierOwners = playerNumbers.filter((playerNumber) => isStillInCarrierGame(state, playerNumber));
   const survivingTeamIds = [...new Set(aliveCarrierOwners.map((playerNumber) => getTeamIdForOwner(state, playerNumber)))];
   state.winner = survivingTeamIds.length === 1
     ? aliveCarrierOwners.find((playerNumber) => getTeamIdForOwner(state, playerNumber) === survivingTeamIds[0]) ?? null

@@ -67,7 +67,10 @@ function getObjectiveGoal(state) {
       // Kept whole beside the title (it shortened to "… 1 ENEMY CARRIER L…" on a 320 px phone).
       badge: `${carriers} left`,
       spoken: `${carriers} enemy carrier${carriers === 1 ? '' : 's'} left`,
-      detail: 'Sink every enemy aircraft carrier to win. Their other ships can keep fighting, but a fleet without a carrier is beaten.',
+      // A mission fleet sent out without a carrier (Wolfpack) is beaten only when its last ship goes.
+      detail: (state.carrierlessPlayers || []).includes(viewer)
+        ? 'Sink every enemy aircraft carrier to win. You have no carrier this mission: you are beaten only if every ship of yours is sunk.'
+        : 'Sink every enemy aircraft carrier to win. Their other ships can keep fighting, but a fleet without a carrier is beaten.',
     };
   }
   return null;

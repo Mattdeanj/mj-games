@@ -3,6 +3,42 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-19 13:17 UTC: rules audit (training missions and the campaign, offline and online); Wolfpack could not be won, fixed in both engines; MSG phone test brought up to date
+- Run note: hourly run, both games. The two mains had the same files (8196f03 / 8c4b396, histories differ); nothing
+  new from ChatGPT. Busy check: every commit in the last 90 minutes carries `Hourly-Plan: run`, so both games were
+  free. The offline copy was current (1797680717-3189; the 12:17 run changed a test only).
+- Rules audit, this run's area: the training missions and the Operation Trident campaign (the queue's next item). New
+  check `tests/e2e/mission-parity.mjs` (built on `mixed-seat-parity.mjs`): every mission solo, co-op on one device and
+  co-op online (the wingman's seat played from their own device), from the mission's own settings
+  (`getMissionSettings`, player 1 first, as `startScenario`). Checked: nobody has won on the opening board; the opening
+  board offline and online with the same seeded dice (islands, fleets and their squares and hit points, banks,
+  yards, teams, wave settings, first player, grid, `campaignMission`); the mission's setup took (replaced fleets,
+  reinforcements, the damaged forward scout, bonus money, ships on water, no shared squares); then each mission
+  played through (people at random from what they see, the computer and wave fleets their own picks), every pick
+  replayed online with the same dice from the seat's own device and refused from anyone else's; fair view, escort
+  rule, no attacks on your own side, used-up moves.
+- Found and fixed (both engines, offline and online): Chapter 2, Wolfpack ("Submarines and a lone destroyer against
+  a carrier group"), replaces your fleet with three submarines and a destroyer, no carrier. It is a carrier game, so
+  the win check counted your fleet out at once: the computer won on your first action and the mission could never
+  be won (solo and co-op). A mission fleet built without a carrier is now recorded (`state.carrierlessPlayers`, set
+  by `applyScenarioSetup` in 07a-scenarios.js and roomManager.ts) and stays in the game, and in the turn order,
+  while any of its ships or aircraft is left (`isStillInCarrierGame`, 10-npc-factions.js and gameEngine.ts); you win
+  by sinking their carrier as the briefing says. Every other game is unchanged. The goal line tells that fleet "you
+  are beaten only if every ship of yours is sunk". Server test `server/tests/carrierless-mission.test.ts`.
+- Results: three seeds, 95 opening boards and 95 missions played, about 24,500 picks replayed online, all agree. Before the fix the check failed on all three Wolfpack ways of playing; Wolfpack games
+  now run 7 to 22 turns.
+- Layout: `tests/e2e/text-fit.mjs` clean; the Training picker and the Wolfpack board scanned at 393x852, 393x660,
+  852x393 and 1280x800: nothing out of its box (the chapter line under the coach ends in an ellipsis by design).
+- MSG (priority D): `tests/phone.mjs` had failed 11 checks on main for days. Each was looked at on screen: all were
+  checks written before later redesigns, no real layout problem. Updated (test only): the Here card's first trail
+  is in view without a scroll now; gear chips in the landscape tray are 44 px tap targets; the turn pill is checked
+  for a light pill with readable ink (contrast) instead of one exact cream; stacked seats may touch; drivers start
+  with two gear cards, so the empty-hand check empties the hand first; the column may open flush on the summary;
+  on landscape phones the Gear panel opens from the top bar's tab (the test crashed looking for the dock's); the
+  0% run's Stuck stamp is waited for instead of read at a fixed 250 ms (flaky). No game file changed.
+- Verified: build, client syntax, typecheck, server tests (259), UI smoke, full game, text fit, winner parity,
+  mission parity (three seeds); MSG unit tests (46), layout, phone (see the MSG Fixes list).
+
 ## 2026-12-19 12:17 UTC: rules audit (pass & play and online games with people and computers mixed, fog handed over); rules held, nothing to fix; MSG test flake fixed
 - Run note: hourly run, both games. The two mains had the same files (291bca9 / 5c70cf3, histories differ); nothing
   new from ChatGPT. Busy check: every commit in the last 90 minutes carries `Hourly-Plan: run`, so both games were

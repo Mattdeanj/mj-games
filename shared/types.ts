@@ -152,6 +152,8 @@ export interface GameState {
   };
   /** Campaign mission this game belongs to, if any. */
   campaignMission?: string;
+  /** Mission seats whose fleet has no carrier by design (Wolfpack): in a carrier game they stay in while any ship is afloat. */
+  carrierlessPlayers?: PlayerNumber[];
   turn: number;
   activePlayer: PlayerNumber;
   phase: 'resource' | 'action' | 'build';
