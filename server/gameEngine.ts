@@ -2488,6 +2488,7 @@ function isValidTorpedoTarget(attacker: Unit, target: Unit, state: GameState): b
     target.type === 'marine_raider' ||
     target.type === 'seal' ||
     target.type === 'iceberg' ||
+    target.type === 'mine' || // mines can't be attacked (Special Weapons: Mine)
     target.dockedOnCarrierId
   ) {
     return false;
@@ -2527,6 +2528,7 @@ function isValidTomahawkTarget(attacker: Unit, target: Unit, state: GameState): 
     target.type === 'marine_raider' ||
     target.type === 'seal' ||
     target.type === 'iceberg' ||
+    target.type === 'mine' || // mines can't be attacked (Special Weapons: Mine)
     target.dockedOnCarrierId
   ) {
     return false;

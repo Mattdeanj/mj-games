@@ -217,8 +217,9 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   Strait map and the island density setting, opening boards and whole games (2026-12-19 16:17,
   `tests/e2e/strait-density-parity.mjs`), the Three Isles map played through by people and computers (2026-12-19
   17:17, `LAYOUT=three_isles` on `world-move-parity.mjs` and `cpu-world-game-parity.mjs`), the Arctic map's icebergs over
-  whole games (2026-12-19 18:17, `tests/e2e/arctic-parity.mjs`)): next, mines over whole games (laying, hitting,
-  sweeping, people and computers). Each wants a parity script like `targeting-parity.mjs`.
+  whole games (2026-12-19 18:17, `tests/e2e/arctic-parity.mjs`), mines over whole games (2026-12-19 19:17,
+  `tests/e2e/mine-parity.mjs`)): next, the computer's harbor and SEAL raids over whole games (taking islands,
+  boarding, docks and towers). Each wants a parity script like `targeting-parity.mjs`.
 - [2] World map stand-offs (found 2026-12-19 09:17, `cpu-world-game-parity.mjs`): in some 3-4 fleet world games
   (e.g. a carrier game, P1+P3 against P2+P4) the computer side holding most of the map keeps massing continent Marines
   (one fleet had 535 by turn 22, 850+ units on the board) instead of hunting the last enemy carrier or taking the last
@@ -252,7 +253,16 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   it), so a helicopter can fly an enemy flag home at aircraft speed. The squad still has to step off onto your yard to
   win. Is ferrying a flag aboard meant to be allowed, or should a squad with a flag stay on its own feet?
 
+- Mines on a shipyard square (found 2026-12-19 19:17, rules audit): a mine may be laid on any water square next to
+  the laying ship, a yard's square included, and a ship built on a yard with a mine on it appears on top of the mine
+  without setting it off (both engines alike; a mine goes off only when a ship moves onto its square). A ship that
+  later sails back into that yard sets it off. Should mines be kept off yard squares, or should a ship built there set
+  it off? (The computer no longer lays mines on its own side's yards either way.)
+
 ## Done
+- 2026-12-19 19:17: mines rules audit (tests/e2e/mine-parity.mjs, new; server/tests/mine-targets.test.ts): "Mines
+  cannot be attacked", but a Tomahawk or a torpedo could be fired at an enemy mine (both engines); now refused. The
+  computer laid mines on its own yard square and sailed its own ships onto its own side's mines; it no longer does.
 - 2026-12-19 18:17: Arctic icebergs rules audit (tests/e2e/arctic-parity.mjs, new): 120 opening boards and 32 whole
   Arctic games agree offline and online pick for pick, 3,880 drifts; icebergs keep their count, drift one square at a
   turn's start onto open sea only, never under a ship. Nothing to fix.

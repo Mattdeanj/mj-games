@@ -696,7 +696,26 @@ function getCpuLooseFriendlySealTargets(state, player) {
   );
 }
 
+/** A move that would take a surface ship onto a mine its own side laid (it goes off under them too). */
+function isCpuMoveOntoOwnSideMine(state, action, player) {
+  if ((action.type !== 'move' && action.type !== 'move_convoy') || action.toRow === undefined) {
+    return false;
+  }
+  const mine = state.units.some((unit) => unit.type === 'mine' && unit.hp > 0 && unit.row === action.toRow
+    && unit.col === action.toCol && areOwnersAllied(state, unit.owner, player));
+  if (!mine) {
+    return false;
+  }
+  const ids = action.type === 'move' ? [action.unitId] : (action.unitIds || []);
+  return state.units.some((unit) => ids.includes(unit.id) && !unit.isAircraft && !getUnitRule(unit)?.isAircraft
+    && unit.type !== 'submarine');
+}
+
 function getCpuMinePlacementScore(state, player, row, col) {
+  // Never on a yard of its own side: ships come home and are built there.
+  if ((state.shipyards || []).some((yard) => yard.row === row && yard.col === col && areOwnersAllied(state, yard.player, player))) {
+    return -100;
+  }
   let score = 10;
   const ownShipyard = getCpuHomeShipyard(state, player);
   const enemySurfaceUnits = state.units.filter(
@@ -1686,6 +1705,9 @@ function evaluateAction(state, action, difficulty = localCpuDifficulty) {
     return evaluateCpuRamOrBoard(state, action);
   }
   const player = state.activePlayer;
+  if (isCpuMoveOntoOwnSideMine(state, action, player)) {
+    return -150;
+  }
   const enemy = getCpuPrimaryEnemyPlayer(state, player);
   const zombieCpu = isZombieMode(state) && isZombieOwner(state, player);
   const zombieTargets = zombieCpu ? getCpuZombieInfectionTargets(state, player) : [];

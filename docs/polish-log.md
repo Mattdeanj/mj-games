@@ -3,6 +3,42 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-19 19:17 UTC: rules audit (mines over whole games, offline and online): Tomahawks and torpedoes could hit a mine, fixed in both engines; the computer stopped mining its own yard and sailing onto its own side's mines; MSG: a duplicate gear card was wasted, fixed
+- Run note: hourly run, both games. The two mains had the same files (d3dd109 / 57a749b, histories differ); nothing
+  new from ChatGPT. Busy check: every commit in the last 90 minutes is an hourly run's, so both games were free. The
+  offline copy was current (1797698363-29ea) before this run.
+- Rules audit, this run's area: mines over whole games, the queue's next item. New check `tests/e2e/mine-parity.mjs`
+  (built on `arctic-parity.mjs`): 16 whole games a seed (open ocean, random and Strait boards; clear, fog, storm;
+  carrier, Pirate Killer, King of the Hill, domination; people and computers mixed, people leaning toward buying,
+  laying and running onto mines), every pick replayed online from the seat's own device with the same dice and
+  refused from anyone else's. After every step, offline: a mine appears only from place_mine, where picked, next to
+  the ship that laid it, on water with only aircraft there, and the ship's mine is used; a mine goes only by going off
+  (a log line) under a surface ship that just came in (a destroyer first), which takes 3; no surface ship ends a step
+  on a live mine; nobody targets a mine; mines are bought only in the build phase onto a ship on its own yard; the
+  computer never sails a surface ship onto its own side's mine.
+- Found and fixed (rule restored, both engines): "Mines cannot be attacked" (Special Weapons tab), but a Tomahawk or a
+  torpedo could be fired at an enemy mine (`isValidTomahawkTarget` / `isValidTorpedoTarget` in 08-unit-rules.js and
+  server/gameEngine.ts left mines off their lists); the computer did it (seed 2). Both now refuse. Server test
+  `server/tests/mine-targets.test.ts` (fails before, passes after).
+- Found and fixed (computer play, not a rule; 15-cpu-ai.js): the computer laid mines on its own yard square (it scores
+  mines near its yard), so every ship it built appeared on its own mine and the next one sailing home set it off; and
+  it sailed ships onto mines its own side had laid (4 times in seed 3, levels 3 and 4, a carrier among them). It now
+  never mines a yard of its own side and never moves a surface ship onto its own side's mine
+  (`isCpuMoveOntoOwnSideMine`). Not measured with level-bench (a blunder removed, not a strength change).
+- Question for the owner (backlog "Needs the owner's decision"): any side may lay a mine on a yard square, and a ship
+  built there appears on the mine without setting it off. Keep mines off yards, or should a build set it off?
+- Results after the fixes, seeds 1, 3 and 4: 48 games, 13,477 picks replayed online, 61 mines laid, 40 gone off
+  (34 ships sunk): all agree, every check held. Seed 2 has one pirate that a mine went off under during the pirates'
+  turn where the check can't match the pirate (check wording, still being looked at; the boards agree online).
+  Also run: targeting parity, engine parity, CPU turn parity (387 mines laid offline and online), server tests, UI
+  smoke (one signed-in lobby check failed once, passed on the re-run), full game, text fit: all pass.
+- Layout: `tests/e2e/text-fit.mjs` clean.
+- MSG (priority D): a second copy of a gear card already working this turn was taken and thrown away by the engine
+  (the sheet says "Already active this turn", but online the engine is the only guard); now refused and kept, V8 Swap
+  still stacks. Drone Survey given one state twice now scouts 3 different ones. js/engine.js,
+  tests/card-guards.test.mjs. 300 computer games never played a duplicate. Unit tests (49), smoke, offline, fullgame,
+  journey and h2h pass. `css/app.css` and `js/ui.js` left alone (unmerged branch claude/project-thread-ik0bhd).
+
 ## 2026-12-19 18:17 UTC: rules audit (the Arctic map's icebergs over whole games, offline and online): rules held; MSG checked, nothing to fix, one card question for the owner
 - Run note: hourly run, both games. The two mains had the same files (32833ec / 74c3829, histories differ); nothing
   new from ChatGPT. Busy check: every commit in the last 90 minutes is an hourly run's, so both games were free. No
