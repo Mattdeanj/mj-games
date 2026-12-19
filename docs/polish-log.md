@@ -3,6 +3,41 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-19 11:17 UTC: rules audit (fog and storm games played through by the computer, offline and online); pirates no longer sail onto a hidden submarine's square offline; MSG online sign-in fix
+- Run note: hourly run, both games. The two mains had the same files (21cdad6 / ecb0a98, histories differ); nothing
+  new from ChatGPT. Busy check: every commit in the last 90 minutes carries `Hourly-Plan: run`, so both games were
+  free. No other run was working. The offline copy was current (1797676316-0620).
+- Rules audit, this run's area: fog and storm games played through by the computer from the lobby (the queue's next
+  item). New check `tests/e2e/cpu-fog-game-parity.mjs`, built on `cpu-points-parity.mjs`: fog and storm games from the
+  lobby settings (2-4 fleets, free-for-all and team games, four maps, carrier, King of the Hill, domination and Pirate
+  Killer, levels 1-5 per seat) played offline by the computer for every seat. Checked: the fair view (no pick, and
+  nothing listed from the computer's own view, names an enemy unit hidden from its team, or anything riding on one);
+  at every 12th step every action listed from that view (moves resolved as a person's tap is) goes through offline
+  and online; every pick, ends of phase and turn included (icebergs drift and pirates sail at a turn's start), sent to
+  a server room with the same dice must leave the same units, islands, points, turn and winner; no attack on your own
+  side; the escort rule.
+- Found and fixed (offline only): in fog and storms, pirates could sail onto the square of a hidden stealthy ship (a
+  submerged submarine), sharing a square with an enemy; online they stop next to it. The fog "masking" that lets a
+  person tap a square where a hidden ship might be (`canMaskFogEnemyTileForMover`, 09-movement-and-attack-rules.js)
+  also applied to pirates, who see nothing, so every stealthy ship's square opened up to them. It now applies to
+  fleets only. Seen as 8 board differences after end of turn in 2 Pirate Killer fog games; none after the fix.
+- Results (two seeds): 32 games, ~99,500 listed actions, 12,301 computer picks replayed online, ~187,000 hidden
+  unit-steps (up to 74 enemy units hidden at once), ~3,700 listed moves stopped short by a hidden enemy, 1,411 iceberg
+  drifts, 19 wins. All agree; the fair view held. (The check skips the points-win test outside points games, and
+  counts troops taking an island by moving onto it as an advance, as on the world map.)
+- Layout: `tests/e2e/text-fit.mjs` (4 screens, 17 views each) clean.
+- MSG (priority D): online play kept a dropped connection trying with the sign-in it started with, so after signing
+  in again on the Naval Warfare tab (or once the 7-day sign-in ran out) the server refused it and the page said
+  "Reconnecting to the server…" for good. Reconnections now read the current sign-in, and a refused one says "Your
+  sign-in expired. Sign in again on the Naval Warfare tab." (badge and toast); the next Play online or rejoin starts
+  afresh and clears the badge. js/online.js; new check `tests/online-signin.mjs` over a real Socket.IO connection
+  (fails before, passes after). No screenshot: the change is the badge's words on a lost connection.
+- Verified: build, client syntax, typecheck, server tests (256 pass), UI smoke, full game, text fit, cpu fog game
+  parity (two seeds), pirate, movement, fog and cpu fog parity; MSG unit tests (46), smoke, offline (sw.js
+  regenerated), online (bridge and real socket), online sign-in, layout, fullgame, guided, trail list, dashboard, dice,
+  passport, atlas, journey, trail art, table. Already failing or slow on main, not this change: `tests/phone.mjs`
+  timed out (known slow/flaky), `tests/living-trails.mjs` read a badge mid-fade (opacity 0.99994, not 1).
+
 ## 2026-12-19 10:17 UTC: ran alongside the 09:17 run, which shipped first; this run's audit agreed with it; docs only
 - Run note: this run started while the 09:17 run was still working and did the same queue item (the world map
   played through by the computer); that run pushed its `cpu-world-game-parity.mjs` first, so this run dropped its own

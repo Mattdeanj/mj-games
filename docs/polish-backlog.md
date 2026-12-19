@@ -207,9 +207,11 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   the Gauntlet and Harbor Town (2026-12-19 06:17, `tests/e2e/cpu-waves-parity.mjs`), Capture the Flag and Smear the
   Engineer played through by the computer (2026-12-19 07:17, `tests/e2e/cpu-ctf-parity.mjs`), King of the Hill and
   Pirate Killer played through by the computer (2026-12-19 08:17, `tests/e2e/cpu-points-parity.mjs`), the world map
-  played through by the computer from the lobby (2026-12-19 09:17, `tests/e2e/cpu-world-game-parity.mjs`)): next,
-  fog and storm games played through by the computer from the lobby (hidden units, drift and the fair view along a
-  real game, offline and online). Each wants a parity script like `targeting-parity.mjs`.
+  played through by the computer from the lobby (2026-12-19 09:17, `tests/e2e/cpu-world-game-parity.mjs`), fog and
+  storm games played through by the computer (2026-12-19 11:17, `tests/e2e/cpu-fog-game-parity.mjs`)): next,
+  pass & play and team games with people and computers mixed (the computer's seats and the person's seats taking
+  turns in one game; fog views handed over), offline and online. Each wants a parity script like
+  `targeting-parity.mjs`.
 - [2] World map stand-offs (found 2026-12-19 09:17, `cpu-world-game-parity.mjs`): in some 3-4 fleet world games
   (e.g. a carrier game, P1+P3 against P2+P4) the computer side holding most of the map keeps massing continent Marines
   (one fleet had 535 by turn 22, 850+ units on the board) instead of hunting the last enemy carrier or taking the last
@@ -232,6 +234,9 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   a tower only shields its harbour. Should towers shoot at enemy ships in range each turn?
 
 ## Done
+- 2026-12-19 11:17: fog and storm games played by the computer rules audit (tests/e2e/cpu-fog-game-parity.mjs): 32
+  games, ~99,500 listed actions and 12,301 computer picks replayed online with the same dice; the fair view held.
+  Fixed offline: pirates in fog sailed onto a hidden submarine's square (the fog masking for people applied to them).
 - 2026-12-19 09:17: the world map played through by the computer rules audit (tests/e2e/cpu-world-game-parity.mjs):
   ~91,000 listed actions and 15,331 computer picks (ends of turn included) replayed online with the same dice (two
   seeds) left the same territories, Marines to place, units and winner; seat 1's Marines placed as the computer does

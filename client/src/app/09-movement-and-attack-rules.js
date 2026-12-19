@@ -237,6 +237,12 @@ function canMaskFogEnemyTileForMover(unitOrGroup, state, row, col) {
   }
 
   const owner = units[0].owner;
+  // Only a fleet plays from what it can see. Pirates have no view of their own (every unit is "hidden"
+  // from them), so a hidden stealthy ship's square must not open up to them: offline they sailed onto
+  // a submerged sub's square in fog, where online (no masking) they stop next to it.
+  if (!isHumanPlayerOwner(owner)) {
+    return false;
+  }
   const occupancy = Array.isArray(unitOrGroup)
     ? getDestinationOccupancyForGroup(units, state, row, col)
     : getDestinationOccupancy(units[0], state, row, col);
