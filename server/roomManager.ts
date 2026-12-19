@@ -377,7 +377,35 @@ function augmentMapDataForPlayerCount(baseMapData: MapData, settings?: Partial<G
     }));
   }
 
+  nextMapData.islands = removeShipyardCellsFromIslandLayout(nextMapData.islands, nextMapData.shipyards);
   return nextMapData;
+}
+
+/**
+ * The extra fleets' yards are water: islands lose any cell a yard sits on, and a territory
+ * whose anchor is no longer one of its cells is anchored on its first one (as the client's
+ * removeShipyardCellsFromIslandLayout in 03-maps.js).
+ */
+function removeShipyardCellsFromIslandLayout<T extends { row: number; col: number; cells?: Array<{ row: number; col: number }> }>(
+  islands: T[],
+  shipyards: Array<{ row: number; col: number }>,
+): T[] {
+  const reservedKeys = new Set(shipyards.map((shipyard) => `${shipyard.row},${shipyard.col}`));
+  return islands.reduce((nextIslands: T[], island) => {
+    const cells = island.cells?.length ? island.cells : [{ row: island.row, col: island.col }];
+    const remainingCells = cells.filter((cell) => !reservedKeys.has(`${cell.row},${cell.col}`));
+    if (remainingCells.length === 0) {
+      return nextIslands;
+    }
+    const anchorKept = remainingCells.some((cell) => cell.row === island.row && cell.col === island.col);
+    nextIslands.push({
+      ...island,
+      row: anchorKept ? island.row : remainingCells[0].row,
+      col: anchorKept ? island.col : remainingCells[0].col,
+      cells: island.cells?.length ? remainingCells.map((cell) => ({ ...cell })) : undefined,
+    });
+    return nextIslands;
+  }, []);
 }
 
 function resolveMapDataForSettings(
@@ -1390,8 +1418,9 @@ export function resolveHillIslandLayout(
 
   const centerRow = Math.floor(resolvedMapData.gridSize / 2);
   const centerCol = Math.floor(resolvedMapData.gridSize / 2);
-  const shipyard1 = resolvedMapData.shipyards.find((shipyard) => shipyard.player === 1);
-  const shipyard2 = resolvedMapData.shipyards.find((shipyard) => shipyard.player === 2);
+  // Every fleet's yard counts, so 3- and 4-fleet games get a hill no fleet sits next to
+  // (same choice as the client's resolveHillIslandLayout in 03-maps.js).
+  const shipyards = resolvedMapData.shipyards.filter((shipyard) => [1, 2, 3, 4].includes(shipyard.player));
   const reserved = getReservedStartingKeys(resolvedMapData);
   const exactCenter = islands.find((island) => island.row === centerRow && island.col === centerCol);
   if (exactCenter) {
@@ -1399,20 +1428,20 @@ export function resolveHillIslandLayout(
     return exactCenter;
   }
 
+  const distance = (rowA: number, colA: number, rowB: number, colB: number) => Math.abs(rowA - rowB) + Math.abs(colA - colB);
+  const spreadOf = (island: MapIslandLayout) => {
+    const distances = shipyards.map((shipyard) => distance(island.row, island.col, shipyard.row, shipyard.col));
+    return distances.length ? Math.max(...distances) - Math.min(...distances) : 0;
+  };
   const fairCandidates = islands
-    .filter((island) => {
-      if (!shipyard1 || !shipyard2) {
-        return true;
-      }
-
-      const distanceToP1 = Math.abs(island.row - shipyard1.row) + Math.abs(island.col - shipyard1.col);
-      const distanceToP2 = Math.abs(island.row - shipyard2.row) + Math.abs(island.col - shipyard2.col);
-      return distanceToP1 === distanceToP2;
-    })
+    .filter((island) => shipyards.length <= 1 || spreadOf(island) <= 1)
     .sort((a, b) => {
-      const aCenterDistance = Math.abs(a.row - centerRow) + Math.abs(a.col - centerCol);
-      const bCenterDistance = Math.abs(b.row - centerRow) + Math.abs(b.col - centerCol);
-      return aCenterDistance - bCenterDistance;
+      const aSpread = spreadOf(a);
+      const bSpread = spreadOf(b);
+      if (aSpread !== bSpread) {
+        return aSpread - bSpread;
+      }
+      return distance(a.row, a.col, centerRow, centerCol) - distance(b.row, b.col, centerRow, centerCol);
     });
 
   if (fairCandidates[0]) {
@@ -1781,7 +1810,11 @@ export function createInitialGameState(settings?: Partial<GameSetupSettings>): G
       .map((shipyard) => ({ ...shipyard })),
     decorativeSailboats: [],
     teamMode: normalizedSettings.localTeamMode,
-    teams: getTeamAssignmentsForPlayers(normalizedSettings.localTeamMode, activePlayers),
+    // Wave modes: the friendly fleets are one side and every wave fleet the other, solo games
+    // included, as offline (createInitialLocalGameState in 06-game-state.js).
+    teams: isWaveObjective
+      ? Object.fromEntries(activePlayers.map((player) => [player, (gauntletFriendlyPlayers ?? []).includes(player) ? 1 : 2])) as Partial<Record<PlayerNumber, number>>
+      : getTeamAssignmentsForPlayers(normalizedSettings.localTeamMode, activePlayers),
     seatModes: { ...(normalizedSettings.seatModes ?? {}) },
     setupSettings: JSON.parse(JSON.stringify(normalizedSettings)) as GameSetupSettings,
     winRules: 2,

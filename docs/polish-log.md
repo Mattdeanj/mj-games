@@ -3,6 +3,38 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-19 02:17 UTC: rules audit (how a game starts, offline and online); online solo Gauntlet waves fought each other, hill and island anchors differed in 3-4 fleet games; MSG skipped (busy)
+- Run note: hourly run. The two mains had the same files (2943d90 / dd10f4b, histories differ); nothing new from
+  ChatGPT. Busy check: two MSG commits from 02:00 and 02:06 UTC ("obstacles show their terrain", "Return to menu on
+  the finish screen") lack `Hourly-Plan: run`, so another thread is working on MSG: MSG skipped this run. Naval was
+  free (the Vercel commit touches neither game). The offline copy was current (1797646059-376d).
+- Rules audit, this run's area: the opening board. New check `tests/e2e/setup-parity.mjs`: random lobby settings
+  (every mode, every map, 2-4 fleets, team modes, weather, density, banks, zombie seats, Gauntlet and Harbor Town
+  solo/co-op/extreme), normalized as the lobby does, then the client's `createInitialLocalGameState` and the server's
+  `createInitialGameState` run with the same seeded dice. They must agree on islands (anchors, cells, values,
+  flags), starting fleets, banks, yards, flags, hill, teams, wave seats, first player and the grid; and every
+  friendly seat has a fleet (a carrier where carriers matter), ships start on water, no two enemy fleets share a
+  square.
+- Bug fixes (online only, offline is the reference):
+  - Solo Gauntlet on Extreme (you against two wave fleets): online gave each wave fleet its own team, so the two
+    computer fleets were enemies of each other and could fire on one another. The server now puts the friendly
+    fleets on one side and every wave fleet on the other, as offline (`createInitialGameState`, roomManager.ts).
+  - King of the Hill with 3 or 4 fleets (and 2-fleet maps with no exactly-equal island): the server picked the hill
+    only by fleets 1 and 2's distances, so on the Strait with 3-4 fleets it crowned the North Channel Bank (next to
+    fleet 3's yard) where offline makes a fresh hill in the middle of the strait; on the world map it chose another
+    square too. `resolveHillIslandLayout` (roomManager.ts) now uses every fleet's yard, as the client does.
+  - Strait with 3-4 fleets: the channel through the middle turns the North/South Channel Banks' anchor square into
+    water; the server kept that water square as the territory's anchor (where distances are measured from). The
+    server now drops yard squares from islands and re-anchors like the client (`removeShipyardCellsFromIslandLayout`).
+- Client fixes (offline): adding the 3rd/4th yard re-anchored every island on its first cell, even when nothing was
+  removed (Strait banks' labels and distances moved to a corner); now only an island whose anchor square was taken
+  moves (03-maps.js). A hill made for the match had no cells, owner or dock fields; it now is a full island like
+  the rest and like online (06-game-state.js).
+- After: 300 games (seed 7) and 150 games (seed 1): client and server agree on every game, no rule problems.
+- Layout: `tests/e2e/text-fit.mjs` (4 screens, 17 views each) clean.
+- Verified: build, client syntax, typecheck, server tests (255 pass), UI smoke, full game, text fit, winner parity,
+  computer-in-modes parity, setup parity.
+
 ## 2026-12-19 01:17 UTC: rules audit (what happens at the start of a turn, offline and online); engines agree; clearer log lines for turn-start boarding; MSG checks, nothing new to fix
 - Run note: hourly run, both games. The two mains had the same files (1b2af93 / 66657ca, histories differ); nothing
   new from ChatGPT (no unmerged branch changes MSG; codex/nw-cic-13 is Naval menu work, not merged). Busy check: the

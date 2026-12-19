@@ -146,6 +146,14 @@ function createInitialLocalGameState(settings = gameSetupSettings) {
   }
   if (hillIsland) {
     grid[hillIsland.row][hillIsland.col] = 1;
+    // A hill made for the match (no island at the centre) is a full island like the rest, as online.
+    if (!('owner' in hillIsland)) {
+      Object.assign(hillIsland, {
+        owner: null, hasDock: false, hasTower: false, storedResources: 0,
+        cells: [{ row: hillIsland.row, col: hillIsland.col }],
+        isFrozen: false, isRocky: false, isFortified: false, isHarborTown: false,
+      });
+    }
   }
 
   const state = {

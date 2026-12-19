@@ -229,6 +229,10 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   a tower only shields its harbour. Should towers shoot at enemy ships in range each turn?
 
 ## Done
+- 2026-12-19 02:17: opening board rules audit, offline and online (tests/e2e/setup-parity.mjs). Fixed online: solo
+  Extreme Gauntlet wave fleets were enemies of each other; King of the Hill picked the hill by fleets 1-2 only (3-4
+  fleet games got a different hill); Strait 3-4 fleet banks kept a water square as their anchor. Offline: islands
+  no longer move their anchor when a 3rd/4th yard is added unless the yard took it; a made-up hill is a full island.
 - 2026-12-19 01:17: turn start rules audit (King of the Hill and Engineer points, shipyard income, dock goods, Harbor
   Town yard, sailboats, icebergs, loose units boarding), offline and online (tests/e2e/turn-start-parity.mjs): engines
   agree, rules hold. The match log's turn-start boarding lines now read "Black's F-35C Lightning II landed on a

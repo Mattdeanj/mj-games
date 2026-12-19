@@ -308,10 +308,13 @@ function removeShipyardCellsFromIslandLayout(islands, shipyards) {
     if (remainingCells.length === 0) {
       return nextIslands;
     }
+    // Keep the territory's own anchor (its label and the square distances are measured from)
+    // unless the yard took that very square.
+    const anchorKept = remainingCells.some((cell) => cell.row === island.row && cell.col === island.col);
     nextIslands.push({
       ...island,
-      row: remainingCells[0].row,
-      col: remainingCells[0].col,
+      row: anchorKept ? island.row : remainingCells[0].row,
+      col: anchorKept ? island.col : remainingCells[0].col,
       cells: island.cells?.length ? remainingCells.map((cell) => ({ ...cell })) : undefined,
     });
     return nextIslands;
