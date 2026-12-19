@@ -1059,7 +1059,9 @@ for (const [w, h] of [[393, 660], [852, 393], [740, 360]]) {
   await pX.waitForTimeout(1900);
   const tag = w + "x" + h;
   check(await pX.evaluate(() => window.__msg.g.players[1].cpu), tag + ": the second driver is a computer");
-  await pX.evaluate(() => { const m = window.__msg, g = m.g, p = m.E.current(g); p.at = "UT"; p.mustClear = false; p.doneHere = null; p.damage = 0; g.t.used = 0; m.refresh(); });
+  await pX.evaluate(() => { const m = window.__msg, g = m.g, p = m.E.current(g); p.at = "UT"; p.mustClear = false; p.doneHere = null; p.damage = 0; g.t.used = 0;
+    // a card that saves a failed run (dealt at random) would ask first instead of failing it: keep the hand without one
+    p.gear = p.gear.filter((c) => m.D.gear[c].when !== "fail"); m.refresh(); });
   if (await pX.isVisible('.dock-tab[data-tab="here"]')) await pX.click('.dock-tab[data-tab="here"]');
   await pX.waitForSelector("#side .run-key", { timeout: 4000 }).catch(() => {});
   // Run it runs at once, even with no chance on the current setup: no question first (owner, 2026-12-16)

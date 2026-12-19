@@ -207,6 +207,14 @@ Checked, not a problem:
   (one run in three, at 852x393 or 740x360, even with the wait), and the test then stops on the next step (no
   stamp to measure). Likely the driver's random starting gear changes the run (the test doesn't set the hand); to
   pin down next run (the stamp/turn hand-off is in js/ui.js / js/tray.js).
+- 2026-12-19 14:30 UTC: that flaky check pinned down: not the stamp. When the random starting hand held a Winch or
+  Shovel, the tray's "Roll for damage" offered the card first (as it should: `savePrompt`), so the run never failed and
+  no stamp came. The test now keeps a hand without a save card for that run (test only). The check passed 9 runs in a
+  row at 852x393 (it failed 1 in 9 before), and `tests/phone.mjs` now runs to the end with no failure (about 7
+  minutes). Also run: unit tests (46), smoke, fullgame, layout, guided, a11y, dashboard, dice, trail list, passport,
+  atlas, trail art, journey, online (`npx tsx`): all pass. No game file changed. Still open: the laptop side panel's
+  lamps label and the 1024x768 gear name (both in `js/ui.js` / `css/app.css`, changed by the unmerged branch
+  claude/project-thread-ik0bhd).
 Open:
 - Question for the owner (rule, not changed; found 2026-12-19 08:30 UTC): Portal Axles says "all dice d8 or under
   become d10s", but the bump die stays a d8 (the engine adds it outside the dice pool, `newDie(g, a, "bump", 8)`).
