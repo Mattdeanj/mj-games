@@ -96,6 +96,11 @@ Done:
   reminders off.", which reads as an instruction to do it; now "Turn reminders are on. You'll get a notification..."
   and "Turn reminders are off." js/online.js (ui.js and app.css left alone: unmerged branch
   claude/project-thread-ik0bhd changes them).
+- 2026-12-19 06:30 UTC: with every gear card held (deck and discard empty, possible in long 3-4 driver games where
+  people keep their cards), driving into an unscouted obstacle state (or beating a red one) froze the screen: the
+  engine sent a "found gear" event with no card and the toast threw, so the map still showed the old state and
+  actions. The engine now sends no gear event when there's no card to draw (js/engine.js). Before/after:
+  /mnt/project-files/msg-fixes/empty-deck-freeze-before-after.png.
 
 Checked, not a problem:
 - 2026-12-19 04:30 UTC: 3-driver games to the finish at 430x932, 375x812, 932x430, 1024x600 and 1920x1080, scanned

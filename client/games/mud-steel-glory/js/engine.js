@@ -296,7 +296,7 @@
       var o = g.obstacles[p.at];
       p.mustClear = false;
       log(g, p.name + " cleared the " + D.TERRAIN[o.terrain].name.toLowerCase() + " obstacle in " + D.states[p.at].name + ".", "good");
-      if (o.target >= 30) { var c = draw(g, p); ev.push({ type: "gear", player: p.id, card: c, why: "red obstacle" }); }
+      if (o.target >= 30) { var c = draw(g, p); if (c) ev.push({ type: "gear", player: p.id, card: c, why: "red obstacle" }); }
       g.attempt = null;
       if (left(g) <= 0) endTurn(g, ev, "out of actions");
       return;
@@ -368,7 +368,7 @@
       o.revealed = true; o.by = p.id;
       var c = draw(g, p);
       ev.push({ type: "reveal", state: to, player: p.id });
-      ev.push({ type: "gear", player: p.id, card: c, why: "exploring" });
+      if (c) ev.push({ type: "gear", player: p.id, card: c, why: "exploring" }); // none left when every card is in a hand
       log(g, p.name + " scouted " + D.states[to].name + ": " + D.TERRAIN[o.terrain].name + " " + o.target + ".", "info");
     }
   }
@@ -446,7 +446,7 @@
           so.revealed = true; so.by = sp.id;
           var sc = draw(g, sp);
           ev.push({ type: "reveal", state: act.state, player: sp.id });
-          ev.push({ type: "gear", player: sp.id, card: sc, why: "exploring" });
+          if (sc) ev.push({ type: "gear", player: sp.id, card: sc, why: "exploring" });
           log(g, sp.name + " scouted " + st.name + ": " + D.TERRAIN[so.terrain].name + " " + so.target + ".", "info");
         }
       }
