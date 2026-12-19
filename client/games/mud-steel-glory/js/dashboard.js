@@ -225,6 +225,7 @@
     head.innerHTML = '<strong>Rig setup</strong><span class="dash-lamps"></span><b></b>';
     wrap.insertBefore(head, svg);
     var lampBar = head.querySelector(".dash-lamps"), lamps = [];
+    lampBar.setAttribute("role", "img"); // a plain span's label isn't read: this makes "4 of 6 actions left" heard
     for (var i=0; i<8; i++) {
       var lamp = document.createElement("i");
       lamp.className = "lamp-bulb lamp-glow";

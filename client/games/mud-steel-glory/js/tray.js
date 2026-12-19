@@ -349,6 +349,7 @@
     var max = Math.max(a.target * 1.35, tot + lost + 4), pct = Math.max(0, Math.min(100, tot / max * 100)), tpct = a.target / max * 100;
     var lpct = Math.max(0, Math.min(100, (tot + lost) / max * 100)) - pct;
     var meter = document.createElement("div"); meter.className = "meter " + (short ? (gap <= 4 ? "close" : "short") : "made");
+    meter.setAttribute("role", "group"); // so its label ("Roll 16 against 31") is read; a plain div's label isn't
     meter.innerHTML = "<div class='meter-top'><span class='m-tot'><small>Roll</small><b></b></span><span class='m-dmg' hidden><small>Damage</small><b></b></span><span class='m-tgt'><small>Target</small><b></b></span></div>" +
       "<div class='meter-bar'><div class='meter-fill'></div><div class='meter-lost'></div><div class='meter-target'></div></div><div class='verdict'><span class='m-state' role='status'></span></div>";
     meter.querySelector(".meter-fill").style.width = pct + "%";

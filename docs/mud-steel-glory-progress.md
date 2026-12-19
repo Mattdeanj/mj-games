@@ -112,6 +112,13 @@ Done:
   ("Slippery", "Rock"; the group says "Terrain response"), the group is one Tab stop (the picked key) and the arrows
   move between keys without spending an action; Enter or Space picks. js/dashboard.js; check in tests/dashboard.mjs
   (fails before, passes after). Keyboard and screen readers only: no visual change.
+- 2026-12-19 09:30 UTC: screen readers skipped two readouts: the rig card's action lamps ("4 of 6 actions left") and
+  the dice tray's roll meter ("Roll 16 against 31") had their label on a plain span/div, which screen readers ignore.
+  The lamps are now an image and the meter a group, so both labels are read (js/dashboard.js, js/tray.js; check in
+  tests/a11y.mjs, fails before, passes after). No visual change. Still open: the same "5 of 6 actions left" label on
+  the laptop side panel's lamps (`div.lamps` in js/ui.js), left alone while unmerged branch
+  `claude/project-thread-ik0bhd` changes ui.js. Also checked: computer drivers in 144 games (quick and trail list, 2-4
+  drivers, Boss and Weekend, ~59,000 moves) never chose a move the engine refused.
 
 Checked, not a problem:
 - 2026-12-19 04:30 UTC: 3-driver games to the finish at 430x932, 375x812, 932x430, 1024x600 and 1920x1080, scanned

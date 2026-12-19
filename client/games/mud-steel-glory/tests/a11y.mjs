@@ -69,6 +69,13 @@ const missing = await page.evaluate(() => {
   return out;
 });
 check(missing.length === 0, "Every custom focusable control has a focus-visible style" + (missing.length ? ": " + missing.join(", ") : ""));
+// labels screen readers only read on an element with a role (a plain div or span's aria-label is ignored)
+const lampName = await page.evaluate(() => { const l = document.querySelector(".dash-lamps"); return l && l.getAttribute("role") === "img" ? l.getAttribute("aria-label") : null; });
+check(/^\d of \d actions left$/.test(lampName || ""), `The rig card's action lamps read as an image named "${lampName}"`);
+await page.evaluate(() => { const m = window.__msg, p = m.E.current(m.g); for (const t of m.D.states[p.at].trails) { if (m.act({ type: "attemptTrail", trail: t }) !== false && m.g.attempt) break; } });
+await page.waitForTimeout(600);
+const meterName = await page.evaluate(() => { const m = document.querySelector(".tray .meter"); return m && m.getAttribute("role") === "group" ? m.getAttribute("aria-label") : null; });
+check(/^Roll \d+.* against \d+$/.test(meterName || ""), `The dice tray's roll meter reads as a group named "${meterName}"`);
 await page.keyboard.press("Escape");
 // recap: after the computer drives, you see what it did
 await page.evaluate(() => { const m = window.__msg, g = m.g, p = m.E.current(g); g.attempt = null; p.mustClear = false; m.act({ type: "endTurn" }); });
