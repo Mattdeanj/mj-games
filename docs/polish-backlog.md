@@ -218,8 +218,13 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   `tests/e2e/strait-density-parity.mjs`), the Three Isles map played through by people and computers (2026-12-19
   17:17, `LAYOUT=three_isles` on `world-move-parity.mjs` and `cpu-world-game-parity.mjs`), the Arctic map's icebergs over
   whole games (2026-12-19 18:17, `tests/e2e/arctic-parity.mjs`), mines over whole games (2026-12-19 19:17,
-  `tests/e2e/mine-parity.mjs`)): next, the computer's harbor and SEAL raids over whole games (taking islands,
-  boarding, docks and towers). Each wants a parity script like `targeting-parity.mjs`.
+  `tests/e2e/mine-parity.mjs`), harbor and SEAL raids over whole games, with SEAL Teams tried next to every target
+  (2026-12-19 21:17, `tests/e2e/raid-parity.mjs`)): next, aircraft carriers' decks over whole games (launching,
+  landing, capacity, a sunk carrier's planes). Each wants a parity script like `targeting-parity.mjs`.
+- [3] Question for the owner (SEAL Teams, not changed; found 2026-12-19 21:17): a SEAL Team sent at a square takes the
+  first destroyer or amphibious ship there, even one sharing a carrier's or another ship's square (the taken ship is
+  moved off toward the new owner's yard). Boarding (Marines) is refused when anything shares the target's square.
+  Should a SEAL capture also be kept off a ship with company, or is the SEAL meant to slip past them?
 - [2] World map stand-offs (found 2026-12-19 09:17, `cpu-world-game-parity.mjs`): in some 3-4 fleet world games
   (e.g. a carrier game, P1+P3 against P2+P4) the computer side holding most of the map keeps massing continent Marines
   (one fleet had 535 by turn 22, 850+ units on the board) instead of hunting the last enemy carrier or taking the last
@@ -260,6 +265,7 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   it off? (The computer no longer lays mines on its own side's yards either way.)
 
 ## Done
+- 2026-12-19 21:17: harbor and SEAL raid audit (`tests/e2e/raid-parity.mjs`); online SEAL deploys that can't go through now say so.
 - 2026-12-19 19:17: mines rules audit (tests/e2e/mine-parity.mjs, new; server/tests/mine-targets.test.ts): "Mines
   cannot be attacked", but a Tomahawk or a torpedo could be fired at an enemy mine (both engines); now refused. The
   computer laid mines on its own yard square and sailed its own ships onto its own side's mines; it no longer does.

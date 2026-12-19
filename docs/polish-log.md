@@ -3,6 +3,45 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-19 21:17 UTC: rules audit (harbor and SEAL raids over whole games, offline and online): rules held; online now says why a SEAL Team can't deploy; MSG trail list (new default) checked, nothing to fix
+- Run note: hourly run, both games. The two mains had the same files (3a9c356 / f9ecc25, histories differ); nothing
+  new from ChatGPT. Busy check: the only commits in the last 90 minutes without the run trailer were the Vercel site
+  files (`tools/vercel-build.mjs`, `vercel.json`), no game paths, so both games were free. No other run was working.
+  The offline copy was current (1797710819-47d6).
+- Rules audit, this run's area: harbor and SEAL raids over whole games, the queue's next item. New check
+  `tests/e2e/raid-parity.mjs` (built on `mine-parity.mjs`): 16 whole games a seed (open ocean, random and Strait
+  boards; clear, fog, storm; carrier, Pirate Killer, King of the Hill, domination; people and computers mixed, people
+  leaning toward assault ships, SEAL Teams, Marines, harbors and towers), every pick replayed online from the seat's
+  own device with the same dice and refused from anyone else's. After every step, offline: an island changes hands
+  only by capture_island (unowned or an enemy's without dock or tower, own assault ship next to it, not frozen, rocky
+  or Harbor Town, 2 paid, stored resources taken, dock built), by a SEAL Team next to an enemy island (dock and tower
+  go with it, the team is used up) or by losing its dock (island no one's, tower gone); a ship changes sides only by a
+  SEAL Team (enemy destroyer or assault ship next to it) or a boarding (1 HP, not a carrier, alone on its square, the
+  Marines used up); nobody takes a teammate's island or ship; docks and towers belong to whoever holds the island and
+  are built only in the build phase on an own island that can hold them, paid for. Because whole games seldom bring a
+  SEAL Team to a target, three boards from each game are also probed: a SEAL Team placed next to every island and
+  every ship (on its own, aboard an own ship, aboard one that already fired), a deployment tried at each offline and
+  online, and what the menu offers compared with what goes through.
+- Results, seeds 1 to 4 (54 games, 17,980 picks replayed online, 216 islands taken by assault ships, 62 lost with
+  their dock, 16 boardings, 118 docks and towers built, 6,552 SEAL probes, 1,049 allowed; seed 4 run after the fix below): every check held, both
+  engines agree board for board, the menu offers exactly the deployments that go through, no teammate's island or
+  ship is ever taken.
+- Fixed (online only, not a rule): the server refused a SEAL deployment it couldn't make by sending the board back
+  unchanged with no message, so a tap on a stale board just did nothing; it now says "No SEAL Team is ready to take
+  over that target." as offline does (`server/roomManager.ts`). The check now fails if that comes back.
+- Question for the owner (backlog): a SEAL Team takes a destroyer or assault ship even when it shares a square with
+  other ships (e.g. a carrier's escort), while Marines can't board a ship with company. Same rule for both, or is the
+  SEAL meant to slip past?
+- Also run: build, syntax, types, server tests (265), UI smoke, full game, text fit (4 screens, 17 views each): pass.
+- Layout: `tests/e2e/text-fit.mjs` clean.
+- MSG (priority D): the trail list became the default game at 19:38 (another thread), after the last run's checks.
+  Played 3- and 4-driver trail list games (pass & play with a computer, reduced motion) through to the finish or for
+  two minutes at 393x660, 852x393, 1280x800, 320x568, 360x640, 667x375 and 1024x768, scanning shown text for overflow
+  and watching the console: no errors, no refused or stalled turns, nothing out of its box but one: on 667x375 the
+  hand's gear card text is 4 px wider than its box on "Tether an opponent..." (a word cut by the clamp; in
+  `css/app.css`, which the unmerged branch claude/project-thread-ik0bhd changes, so logged, not fixed). Layout, a11y,
+  dashboard, dice, guided, passport, atlas and living trails tests all pass on the new default. No game file changed.
+
 ## 2026-12-19 19:17 UTC: rules audit (mines over whole games, offline and online): Tomahawks and torpedoes could hit a mine, fixed in both engines; the computer stopped mining its own yard and sailing onto its own side's mines; MSG: a duplicate gear card was wasted, fixed
 - Run note: hourly run, both games. The two mains had the same files (d3dd109 / 57a749b, histories differ); nothing
   new from ChatGPT. Busy check: every commit in the last 90 minutes is an hourly run's, so both games were free. The

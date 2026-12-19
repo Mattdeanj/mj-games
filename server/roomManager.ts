@@ -3794,8 +3794,15 @@ export function attachRoomManager(io: SocketIOServer): void {
           return;
         }
 
-        clearUndoMoveState(room);
         const nextState = deploySealTeam(room.state, payload.transportId, payload.targetRow, payload.targetCol);
+        // deploySealTeam hands the board back untouched when there's nothing to take: say so, as offline does,
+        // instead of leaving the player looking at a tap that did nothing.
+        if (JSON.stringify(nextState.units) === JSON.stringify(room.state.units)
+          && JSON.stringify(nextState.islands) === JSON.stringify(room.state.islands)) {
+          emitGameError(socket, 'No SEAL Team is ready to take over that target.');
+          return;
+        }
+        clearUndoMoveState(room);
         persistRoomState(roomId, nextState);
         room.state = nextState;
         broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});
