@@ -29,7 +29,7 @@
     }
     return memo[key];
   }
-  function rerolls(g, tc) { var r = D.TC[tc].rerolls; return g.t && g.t.fx["re-gear-kit"] ? Math.max(r, 2) : r; }
+  function rerolls(g, tc) { var r = D.TC[tc].rerolls; return g.t && g.t.fx["re-gear-kit"] ? r + 2 : r; }
   function runOdds(g, p, setup, stages, n) {
     var save = {}; KEYS.forEach(function (k) { save[k] = p[k]; });
     var dmg = p.damage;

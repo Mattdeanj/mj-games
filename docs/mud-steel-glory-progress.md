@@ -645,7 +645,7 @@ ChatGPT's codex/msg-* branches pushed in the last 48 hours all have their commit
 ## Defaults used where the rules were silent (owner can change any)
 - Target score 30 (2 players) / 25 (3-4). Start picks in reverse turn order, trail states only.
 - Gear deck: 2 copies of each card, reshuffle discards. No hand limit.
-- Rerolls (owner, 2026-12-07): 4H gives 1 and 4L gives 2 on every stage and every obstacle attempt, fresh each stage (not once a turn). Re-Gear Kit: at least 2 per obstacle/stage. Bump: once per stage, and free (owner, 2026-12-07: a bump costs no action; selective rerolls never did). Sway bar +1 applies to every die.
+- Rerolls (owner, 2026-12-07): 4H gives 1 and 4L gives 2 on every stage and every obstacle attempt, fresh each stage (not once a turn). Re-Gear Kit: 2 extra per obstacle/stage on top of 4H/4L (owner, 2026-12-19: 4L + kit = 4, 4H + kit = 3). Bump: once per stage, and free (owner, 2026-12-07: a bump costs no action; selective rerolls never did). Sway bar +1 applies to every die.
 - Coilovers: +4 on every roll that turn. Spotter: no close-call or bump damage that turn.
 - Rock vs plain stages: all unmarked stages count as plain until the owner confirms rock stages.
 

@@ -122,7 +122,7 @@
   // Gear cards. `when`: "attempt" = during a roll, "any" = any time on your turn,
   // "fail" = offered at the moment you would fail.
   var GEAR = [
-    ["re-gear-kit", "Re-Gear Kit", "Two selective rerolls per obstacle or stage this turn (at least).", "attempt"],
+    ["re-gear-kit", "Re-Gear Kit", "Two extra selective rerolls per obstacle or stage this turn, on top of what 4H or 4L gives.", "attempt"],
     ["portal-axels", "Portal Axles", "This turn, all dice d8 or under become d10s.", "attempt"],
     ["traction-boards", "Traction Boards", "Roll an additional d10 in any terrain this turn.", "attempt"],
     ["air-lockers", "Air Lockers", "Roll an additional d20 in any terrain this turn.", "attempt"],

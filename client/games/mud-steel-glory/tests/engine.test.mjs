@@ -217,3 +217,17 @@ test("lockers: the drive block names the locker still on, and clears once both a
   assert.equal(E.canMove(g, p), null);
   ok(E.apply(g, { type: "move", to }));
 });
+
+test("Re-Gear Kit adds two rerolls on top of 4H or 4L (owner, 2026-12-19)", () => {
+  for (const [tc, want] of [["4H", 3], ["4L", 4]]) {
+    const g = game({ aStart: "MD" });
+    const p = g.players[g.turn];
+    p.tc = tc; p.gear = ["re-gear-kit"];
+    ok(E.apply(g, { type: "attemptTrail", trail: "t16" }));
+    assert.equal(E.rerollsLeft(g), want - 2, tc + " without the kit");
+    ok(E.apply(g, { type: "play", card: "re-gear-kit" }));
+    assert.equal(E.rerollsLeft(g), want, tc + " with the kit");
+    for (let i = 0; i < want; i++) ok(E.apply(g, { type: "reroll", dice: [g.attempt.dice[0].id] }));
+    assert.equal(E.apply(g, { type: "reroll", dice: [g.attempt.dice[0].id] }).ok, false);
+  }
+});

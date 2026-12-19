@@ -257,7 +257,7 @@
   }
   function rerollAllowance(g, p) {
     var base = D.TC[p.tc].rerolls;
-    return g.t.fx["re-gear-kit"] ? Math.max(base, 2) : base;
+    return g.t.fx["re-gear-kit"] ? base + 2 : base;
   }
 
   // ---------- attempts ----------
@@ -560,7 +560,7 @@
       }
       case "reroll": {
         if (!a) return "Nothing to reroll.";
-        if (a.rerolls >= rerollAllowance(g, p)) return "No rerolls left on this stage (4H gives 1 per stage, 4L gives 2).";
+        if (a.rerolls >= rerollAllowance(g, p)) return "No rerolls left on this stage (4H gives 1 per stage, 4L gives 2, a Re-Gear Kit adds 2).";
         var ids = act.dice || [];
         if (!ids.length) return "Pick the dice to reroll.";
         a.dice.forEach(function (d) { d.fresh = false; });
