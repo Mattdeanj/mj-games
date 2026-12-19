@@ -238,7 +238,14 @@ Checked, not a problem:
   is the only guard. It now refuses ("That card is already working this turn.") and the card stays in the hand; V8
   Swap still stacks. Drone Survey given the same state twice spent the card on fewer than 3 states; it now takes 3
   different ones. js/engine.js; tests/card-guards.test.mjs (fails before, passes after). No visual change.
+- 2026-12-19 21:30 UTC: the trail list as the new default (since 19:38): 3- and 4-driver games at 393x660, 852x393,
+  1280x800, 320x568, 360x640, 667x375 and 1024x768 (reduced motion), text scanned for overflow: no console errors, no
+  refused or stalled turns. Layout, a11y, dashboard, dice, guided, passport, atlas and living trails tests pass. No
+  game file changed.
 Open:
+- Found 2026-12-19 21:30 UTC, not fixed (layout, in css/app.css, changed by the unmerged branch
+  claude/project-thread-ik0bhd): on 667x375 the hand's gear card text runs 4 px past its box ("Tether an opponent in
+  your sta...", `.hand.roomy .gcard.small .gcard-text`), so a word is cut by the 3-line clamp.
 - Question for the owner (rule, not changed; found 2026-12-19 08:30 UTC): Portal Axles says "all dice d8 or under
   become d10s", but the bump die stays a d8 (the engine adds it outside the dice pool, `newDie(g, a, "bump", 8)`).
   The bump adds to the roll and its value is also taken as damage, so a d10 there helps and hurts. Should Portal
