@@ -204,9 +204,10 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   `tests/e2e/world-cpu-parity.mjs`), the computer in zombie, King of the Hill, domination and battleship-heavy games
   (2026-12-18 19:17, `tests/e2e/cpu-mode-parity.mjs`), the world map's moves for a person, step by step (2026-12-19
   05:17, `tests/e2e/world-move-parity.mjs`; pirates' movement is in `pirate-parity.mjs`), the computer's turns in
-  the Gauntlet and Harbor Town (2026-12-19 06:17, `tests/e2e/cpu-waves-parity.mjs`)): next, Capture the Flag games
-  played through by the computer (flag pick-ups, returns and wins along a real game, offline and online). Each wants
-  a parity script like `targeting-parity.mjs`.
+  the Gauntlet and Harbor Town (2026-12-19 06:17, `tests/e2e/cpu-waves-parity.mjs`), Capture the Flag and Smear the
+  Engineer played through by the computer (2026-12-19 07:17, `tests/e2e/cpu-ctf-parity.mjs`)): next, King of the Hill
+  and pirate-killer points games played through by the computer (hill points, pirate kills and the points win along
+  a real game, offline and online). Each wants a parity script like `targeting-parity.mjs`.
 ## Needs the owner's decision (do not build without asking)
 - Carrier repairs at a teammate's yard: today both engines allow a repair only on the fleet's OWN shipyard (also in
   harbor town, where the one yard belongs to whoever last sailed in, so an ally holding it blocks your repair), while
@@ -223,6 +224,9 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   a tower only shields its harbour. Should towers shoot at enemy ships in range each turn?
 
 ## Done
+- 2026-12-19 07:17: flag games played by the computer rules audit (tests/e2e/cpu-ctf-parity.mjs): Capture the Flag and
+  Smear the Engineer, 2-4 fleets, teams; ~99,500 listed actions and 7,834 computer moves replayed online with the same
+  dice (seed 3) left the same flags, carriers, points and winner. Nothing to fix.
 - 2026-12-19 06:17: the computer's turns in the Gauntlet and Harbor Town rules audit (tests/e2e/cpu-waves-parity.mjs):
   ~96,000 listed actions on 1,171 sampled turns, offline and online. Fixed in both engines: an SWCC that used up its
   move in a convoy got a full move back (offline it sailed twice; online the server refused). Fixed: the harbor key

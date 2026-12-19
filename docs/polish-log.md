@@ -3,6 +3,33 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-19 07:17 UTC: rules audit (Capture the Flag and Smear the Engineer played through by the computer, offline and online); rules held, nothing to fix; MSG online rooms fix
+- Run note: hourly run, both games. The two mains had the same files (88aae70 / aab4e21, histories differ); nothing
+  new from ChatGPT. Busy check: every commit in the last 90 minutes carries `Hourly-Plan: run`, so both games were
+  free. The offline copy was current (1797663060-362e).
+- Rules audit, this run's area: flag games played through by the computer (the queue's next item). New check
+  `tests/e2e/cpu-ctf-parity.mjs`: Capture the Flag and Smear the Engineer games from the lobby settings (2-4 fleets,
+  free-for-all and team games, four maps, levels 1-5 per seat) played offline by the computer for every seat. At
+  every 9th step every listed action (`getLegalActions`) goes through offline and online, as in `cpu-waves-parity.mjs`;
+  and every move or attack the computer plays is also sent to a server room with the same dice, and the flags (where
+  each is, who carries it), each unit's flag, the flag points and the winner must agree. Checked offline along the
+  way: a carried flag sits on its carrier's square and the carrier knows it, a CTF win only comes from an enemy flag
+  at one of your side's yards (or, on a world map, from holding every territory, as agreed), a Smear win needs 5
+  points, no attack on your own side, the escort rule. Seed 3: 20 games, 1,152 sampled turns, ~99,500 listed
+  actions, 7,834 computer moves replayed online; 26 flag pick-ups, 16 drops when a carrier sank, 20 point changes, 9
+  wins (one by territories). Seed 1: 12 games, 746 sampled turns, ~65,000 actions, 4,931 moves replayed online, 20 pick-ups, 14 drops, 5 wins (two by territories). All agreed. (Two first-draft checks were wrong, not the game:
+  world map troops that win a battle advance into the land they took, and holding every territory wins in any mode.)
+- Layout: `tests/e2e/text-fit.mjs` (4 screens, 17 views each) clean.
+- MSG (priority D), online rooms (server/msgRooms.ts): (1) asking to join a lobby that was full answered "That room
+  is full." but still signed that page up to the room, so its lobby changes and then the game itself, when it
+  started, were pushed to the refused driver's screen (it opened as a watcher). A refused join now leaves the page
+  out; joining a started game to watch still works. (2) Changing your rig with a room code that doesn't exist said
+  "The game has started."; now "No room with that code." Check added to server/tests/msgRooms.test.ts (fails before,
+  passes after). css/app.css and js/ui.js still left alone (unmerged branch `claude/project-thread-ik0bhd`).
+- Verified: build, client syntax, typecheck, server tests (256 pass), UI smoke, full game, text fit, cpu flag parity
+  (two seeds); MSG unit tests, online rooms browser test, layout, journey, passport, atlas, dice, dashboard, trail
+  list, a11y. No MSG client file changed, so the offline copy has nothing new.
+
 ## 2026-12-19 06:17 UTC: rules audit (the computer's turns in Gauntlet and Harbor Town, offline and online); an SWCC could move twice in a turn offline, harbor keys on tower islands; one MSG fix
 - Run note: hourly run, both games. The two mains had the same files (655dc90 / c2f274a, histories differ); nothing
   new from ChatGPT. Busy check: every commit in the last 90 minutes carries `Hourly-Plan: run`, so both games were
