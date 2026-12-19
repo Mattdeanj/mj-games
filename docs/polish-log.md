@@ -36,6 +36,7 @@ date and time, what changed (commit), how it was verified, or why nothing shippe
   list. Unit tests (46), smoke, a11y, dice, dashboard pass.
 - Verified: build, client syntax, typecheck, server tests (261), UI smoke, full game, text fit, custom board parity
   (two seeds).
+- Offline copy: updated right after the push (version 1797694553-1e7e; the three changed lobby/unit scripts).
 
 ## 2026-12-19 14:17 UTC: rules audit (Capture the Flag and Smear the Engineer played by people, offline and online); a flag left behind when its Marine Squad sailed aboard, fixed in both engines; MSG phone test's last flaky check pinned down
 - Run note: hourly run, both games. The two mains had the same files (65733cb / 9e47b06, histories differ); nothing
