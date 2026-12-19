@@ -303,10 +303,10 @@ export function handleMsg(socket: MsgSocket, event: string, payload: Json): Json
     }
     case 'join': {
       if (!room) return { error: 'No room with that code.' };
-      if (entry) entry.code = room.code;
-      cpuStalls.delete(room.code); // someone came back: a stuck computer may try again
       if (seatOf(room, auth.userId) < 0) {
-        if (room.game) { broadcast(room); return { ok: true, watching: true }; }
+        if (room.game) { if (entry) entry.code = room.code; cpuStalls.delete(room.code); broadcast(room); return { ok: true, watching: true }; }
+        // A full lobby is refused before this socket follows the room: it must not get that
+        // room's lobby, or its game when it starts, after being told it's full.
         const open = room.seats.findIndex((s) => s.kind === 'human' && s.userId == null);
         if (open < 0) return { error: 'That room is full.' };
         room.seats[open].userId = auth.userId;
@@ -314,12 +314,15 @@ export function handleMsg(socket: MsgSocket, event: string, payload: Json): Json
         room.updated = Date.now();
         persist();
       }
+      if (entry) entry.code = room.code;
+      cpuStalls.delete(room.code); // someone came back: a stuck computer may try again
       broadcast(room);
       scheduleCpu(room);
       return { ok: true, code: room.code };
     }
     case 'rig': {
-      if (!room || room.game) return { error: 'The game has started.' };
+      if (!room) return { error: 'No room with that code.' };
+      if (room.game) return { error: 'The game has started.' };
       const i = seatOf(room, auth.userId);
       if (i < 0) return { error: 'You are not in this room.' };
       room.seats[i].rig = cleanRig(payload.rig, room.seats[i].rig);

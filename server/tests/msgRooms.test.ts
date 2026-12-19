@@ -126,3 +126,21 @@ test('quick reactions reach the room, one a second', () => {
   assert.equal(b.call('react', { code, emote: 2 }).error, 'Easy on the horn.');
   assert.equal(a.call('react', { code, emote: 9 }).error, 'Unknown reaction.');
 });
+
+test('a driver told a lobby is full gets none of its lobby or game afterwards', () => {
+  const join = setup();
+  const a = fakeSocket('a', 1, 'ann'), b = fakeSocket('b', 2, 'bob'), c = fakeSocket('c', 3, 'cat');
+  join(a); join(b); join(c);
+  const { code } = a.call('create', { seats: [{ kind: 'human' }, { kind: 'human' }] });
+  assert.ok(b.call('join', { code }).ok);
+  c.sent.length = 0;
+  assert.equal(c.call('join', { code }).error, 'That room is full.');
+  assert.ok(b.call('rig', { code, rig: 'jeep' }).ok); // a lobby change after the refusal
+  assert.ok(a.call('start', { code }).ok);
+  assert.equal(lastState(c), undefined, 'the refused driver was sent the room');
+  // once it has started anyone may still watch it
+  assert.ok(c.call('join', { code }).watching);
+  assert.equal(lastState(c).you, -1);
+  assert.equal(a.call('rig', { code: 'ZZZZ', rig: 'jeep' }).error, 'No room with that code.');
+  resetMsgRoomsForTests();
+});

@@ -101,6 +101,11 @@ Done:
   engine sent a "found gear" event with no card and the toast threw, so the map still showed the old state and
   actions. The engine now sends no gear event when there's no card to draw (js/engine.js). Before/after:
   /mnt/project-files/msg-fixes/empty-deck-freeze-before-after.png.
+- 2026-12-19 07:30 UTC: online, asking to join a full lobby said "That room is full." but still signed the page up to
+  that room, so its lobby, and then its game when it started, were pushed to the refused driver's screen. A refused
+  join now leaves the page out (watching a started game still works). Changing rig with a code that doesn't exist said
+  "The game has started."; now "No room with that code." server/msgRooms.ts; check in server/tests/msgRooms.test.ts.
+  (Server only: no screenshot; the test fails before the fix and passes after.)
 
 Checked, not a problem:
 - 2026-12-19 04:30 UTC: 3-driver games to the finish at 430x932, 375x812, 932x430, 1024x600 and 1920x1080, scanned
