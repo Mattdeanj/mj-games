@@ -1,6 +1,6 @@
 {
  "note": "Files of the MJ Games offline copy as last published (tools/artifact-build.mjs --record).",
- "published": "2026-12-19T08:47:23.355Z",
+ "published": "2026-12-19T10:32:03.970Z",
  "files": {
   "client/assets/app-icon/favicon-32.png": "19d32e916be6c990bdd60b83e3ed6e339c72256b41626757c759dab000e4d7c4",
   "client/assets/app-icon/favicon.svg": "017811dcff126d0aed7ddae44d5eab545311a6f0aae4efba84c279b8b9f5a3db",
@@ -313,7 +313,7 @@
   "client/games/mud-steel-glory/js/advisor.js": "0c9196354ffca3ccecbe49b860fad0c6e9f1032052770b051f6585c760424715",
   "client/games/mud-steel-glory/js/ai.js": "da48fc9800ff0cf185c731cb6c6a7317df25c48ec53cb2be631d73142f57f42d",
   "client/games/mud-steel-glory/js/badges.js": "920a11b8db383e25830cb6d8856437b34588509f4f0456637b46b3553bf052f0",
-  "client/games/mud-steel-glory/js/dashboard.js": "d60472d6f827cb243ebcbee8696dd3d4049feeef8a1d8d7dd985a9355f477e46",
+  "client/games/mud-steel-glory/js/dashboard.js": "0da4217b61188a4129b2696a664ae1620f819886ae00ad2fa5d2bd5ddd4207d4",
   "client/games/mud-steel-glory/js/data.js": "9ac5d5e0e72ad158fdd247c2a71b86ff45e3d98f94942a64d85dbe0f7187d781",
   "client/games/mud-steel-glory/js/dice-motion.js": "e55afb6136f84dbeaacef0c5bdb5a2d5fa9f459909d6c41e37ae4f619a6c7fd2",
   "client/games/mud-steel-glory/js/engine.js": "fbf1440ad32e9c3227c05c737aa3b15aebddccf140ec74684ad00c06e973e654",
@@ -324,7 +324,7 @@
   "client/games/mud-steel-glory/js/online.js": "25e3240c867f09b77394c1ddf7abcc5c5af5881f5429334d08dffaaf5f6d4246",
   "client/games/mud-steel-glory/js/rigs.js": "f001c18704f96762c39c5b193ead8bbf70b16875a593c58560a41a852de9fe93",
   "client/games/mud-steel-glory/js/trail-motion.js": "419878e2d6b98a99313553d745c142c29133b6634b47221781a46b24930bcc38",
-  "client/games/mud-steel-glory/js/tray.js": "8540f394c67fe99c953c83b202f6e41af41f61de16a027cf36f0eb0096635f97",
+  "client/games/mud-steel-glory/js/tray.js": "a72bfeab0b1e70aeb8547f4d6db643ce6133abd962e194d4bb14209025f84c0c",
   "client/games/mud-steel-glory/js/ui.js": "ed6004012f7575a601dd452b321bf80d3ee0074bb43de07f5793991f7fe5ce35",
   "index.html": "d1c73c1b099091f51e7b3962775b5479e53bd5df1e6f087e1979601c2f758c2f",
   "nw/css/01-screens.css": "56e7e82ecbf3699063f72c982019b9539a2c3c4a81a06fd6f42b4d16bd4f1c31",
