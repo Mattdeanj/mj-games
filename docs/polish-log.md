@@ -3,6 +3,35 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-19 08:17 UTC: rules audit (King of the Hill and Pirate Killer played through by the computer, offline and online); rules held, nothing to fix; one MSG keyboard fix
+- Run note: hourly run, both games. The two mains had the same files (ae374e7 / e4b9f89, histories differ); nothing
+  new from ChatGPT. Busy check: every commit in the last 90 minutes carries `Hourly-Plan: run`, so both games were
+  free. The offline copy was current (1797663060-362e; the last run changed only server code).
+- Rules audit, this run's area: King of the Hill and Pirate Killer games played through by the computer (the queue's
+  next item). New check `tests/e2e/cpu-points-parity.mjs`, built on `cpu-ctf-parity.mjs`: games from the lobby
+  settings (2-4 fleets, free-for-all and team games, four maps, levels 1-5 per seat) played offline by the computer for
+  every seat. At every 12th step every listed action goes through offline and online; and every pick, end of phase
+  and end of turn included (hill points are paid and pirates sail at a turn's start), is sent to a server room with the
+  same dice, and the hill and pirate points, island holders, whose turn, the winner and every unit's square and hit
+  points must agree. Checked offline: a hill point only to the fleet whose turn starts while it holds the hill, one at
+  a time; a pirate point only for a pirate just sunk, one each; a points win needs the target (hill: its pointsToWin,
+  pirates: 10) with no rival on as many; no attack on your own side; the escort rule. Seed 1: 16 games, ~37,700 listed
+  actions, 7,031 picks replayed online, 20 hill points, 48 hill changes, 101 pirates sunk, 91 pirate points, 6 wins;
+  seed 3: ~29,700 actions, 5,757 picks, 35 hill points, 149 pirates sunk, 135 pirate points, 11 wins. All agreed.
+  (Two first-draft differences were the test's own set-up, not the game: continent Marines on Three Isles are massed
+  at a computer's turn start, which offline reads from the lobby's computer seats and online from the seat modes, where
+  seat 1 is the room's host; and a pirate can appear and sink on a mine in the same step.)
+- Layout: `tests/e2e/text-fit.mjs` (4 screens, 17 views each) clean.
+- MSG (priority D): the rig dashboard's five Terrain response keys were five separate Tab stops named "slippery
+  mode", "rock mode"..., and the arrow keys did nothing in the group. They now read as the keys do ("Slippery",
+  "Rock", in the "Terrain response" group), the group is one Tab stop (the picked key), and the arrows move between
+  keys without spending an action; Enter or Space picks, as before (js/dashboard.js; check in tests/dashboard.mjs,
+  fails before, passes after). No visual change. css/app.css and js/ui.js still left alone (unmerged branch
+  `claude/project-thread-ik0bhd`).
+- Verified: build, client syntax, typecheck, server tests (256 pass), UI smoke (one check timed out while the parity
+  runs loaded the machine, passed on the re-run), full game, text fit, cpu points parity (two seeds); MSG unit tests,
+  smoke, offline (sw.js regenerated), dashboard, layout, a11y.
+
 ## 2026-12-19 07:17 UTC: rules audit (Capture the Flag and Smear the Engineer played through by the computer, offline and online); rules held, nothing to fix; MSG online rooms fix
 - Run note: hourly run, both games. The two mains had the same files (88aae70 / aab4e21, histories differ); nothing
   new from ChatGPT. Busy check: every commit in the last 90 minutes carries `Hourly-Plan: run`, so both games were

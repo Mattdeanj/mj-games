@@ -205,9 +205,11 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   (2026-12-18 19:17, `tests/e2e/cpu-mode-parity.mjs`), the world map's moves for a person, step by step (2026-12-19
   05:17, `tests/e2e/world-move-parity.mjs`; pirates' movement is in `pirate-parity.mjs`), the computer's turns in
   the Gauntlet and Harbor Town (2026-12-19 06:17, `tests/e2e/cpu-waves-parity.mjs`), Capture the Flag and Smear the
-  Engineer played through by the computer (2026-12-19 07:17, `tests/e2e/cpu-ctf-parity.mjs`)): next, King of the Hill
-  and pirate-killer points games played through by the computer (hill points, pirate kills and the points win along
-  a real game, offline and online). Each wants a parity script like `targeting-parity.mjs`.
+  Engineer played through by the computer (2026-12-19 07:17, `tests/e2e/cpu-ctf-parity.mjs`), King of the Hill and
+  Pirate Killer played through by the computer (2026-12-19 08:17, `tests/e2e/cpu-points-parity.mjs`)): next, the
+  world map played through by the computer from the lobby (territory wins, continent Marines and Risk battles along a
+  real game, offline and online, with seat 1 as a computer online too). Each wants a parity script like
+  `targeting-parity.mjs`.
 ## Needs the owner's decision (do not build without asking)
 - Carrier repairs at a teammate's yard: today both engines allow a repair only on the fleet's OWN shipyard (also in
   harbor town, where the one yard belongs to whoever last sailed in, so an ally holding it blocks your repair), while
@@ -224,6 +226,9 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   a tower only shields its harbour. Should towers shoot at enemy ships in range each turn?
 
 ## Done
+- 2026-12-19 08:17: King of the Hill and Pirate Killer played by the computer rules audit
+  (tests/e2e/cpu-points-parity.mjs): ~67,000 listed actions and 12,788 computer picks (ends of turn included) replayed
+  online with the same dice (two seeds) left the same points, hill holder, units and winner. Nothing to fix.
 - 2026-12-19 07:17: flag games played by the computer rules audit (tests/e2e/cpu-ctf-parity.mjs): Capture the Flag and
   Smear the Engineer, 2-4 fleets, teams; ~99,500 listed actions and 7,834 computer moves replayed online with the same
   dice (seed 3) left the same flags, carriers, points and winner. Nothing to fix.
