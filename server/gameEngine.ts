@@ -4536,9 +4536,17 @@ export function captureIsland(
   }
 
   // Step 2: Enemy dock must be destroyed first
-  if (island.owner !== null && island.owner !== player && island.hasDock) {
+  if (island.owner !== null && !areOwnersAllied(nextState, island.owner, player) && island.hasDock) {
     nextState.log.push(
       `Cannot capture island (${islandRow}, ${islandCol}): enemy dock must be destroyed first.`,
+    );
+    return nextState;
+  }
+
+  // Your own or a teammate's island has nothing to capture (as offline).
+  if (island.owner !== null && areOwnersAllied(nextState, island.owner, player)) {
+    nextState.log.push(
+      `Cannot capture island (${islandRow}, ${islandCol}): already controlled by your team.`,
     );
     return nextState;
   }
@@ -4737,7 +4745,8 @@ export function deploySealTeam(
   }
 
   const island = getIslandAtCell(nextState, targetRow, targetCol);
-  if (island && island.owner && island.owner !== seal.owner && isPlayerNumber(seal.owner)) {
+  // An enemy island only: a teammate's island is never taken (as the action menu offers).
+  if (island && island.owner && !areOwnersAllied(nextState, island.owner, seal.owner) && isPlayerNumber(seal.owner)) {
     island.owner = seal.owner;
     nextState.units.forEach((unit) => {
       if (
@@ -4763,7 +4772,7 @@ export function deploySealTeam(
   }
 
   const target = getTileUnits(nextState, targetRow, targetCol).find(
-    (unit) => unit.owner !== seal.owner && isCapturableBySealUnit(unit),
+    (unit) => !areOwnersAllied(nextState, unit.owner, seal.owner) && isCapturableBySealUnit(unit),
   );
 
   if (!target) {

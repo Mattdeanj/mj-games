@@ -1648,7 +1648,8 @@ function applyLocalDeploySealTeam(actorId, targetRow, targetCol) {
   }
 
   const island = getIslandAtCell(nextState, targetRow, targetCol);
-  if (island?.owner && island.owner !== seal.owner) {
+  // An enemy island only: a teammate's island is never taken (as the action menu offers).
+  if (island?.owner && !areOwnersAllied(nextState, island.owner, seal.owner)) {
     island.owner = seal.owner;
     nextState.units.forEach((unit) => {
       if (
