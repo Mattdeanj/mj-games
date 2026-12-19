@@ -497,8 +497,18 @@ function getCapturableIslandsForUnit(unit, state) {
     return [];
   }
 
+  // The same checks, in the same order, as the capture itself (applyLocalCaptureIsland and the
+  // server's captureIsland), so neither a person nor the computer is offered a harbor the rules refuse.
   return state.islands.filter((island) => {
-    if (island.isFrozen || island.isRocky || island.isHarborTown) {
+    if ((island.isFrozen && !isArcticHillIsland(state, island)) || island.isRocky || island.isHarborTown) {
+      return false;
+    }
+
+    if (island.hasTower || state.units.some((other) => other.type === 'tower' && other.row === island.row && other.col === island.col)) {
+      return false;
+    }
+
+    if (island.owner !== null && !areOwnersAllied(state, island.owner, unit.owner) && island.hasDock) {
       return false;
     }
 

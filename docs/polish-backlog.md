@@ -203,8 +203,10 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   and storms (2026-12-17 22:17, `tests/e2e/cpu-fog-parity.mjs`), world map computer turns (2026-12-18 18:17,
   `tests/e2e/world-cpu-parity.mjs`), the computer in zombie, King of the Hill, domination and battleship-heavy games
   (2026-12-18 19:17, `tests/e2e/cpu-mode-parity.mjs`), the world map's moves for a person, step by step (2026-12-19
-  05:17, `tests/e2e/world-move-parity.mjs`; pirates' movement is in `pirate-parity.mjs`)): next, the Gauntlet and
-  Harbor Town waves' computer turns online. Each wants a parity script like `targeting-parity.mjs`.
+  05:17, `tests/e2e/world-move-parity.mjs`; pirates' movement is in `pirate-parity.mjs`), the computer's turns in
+  the Gauntlet and Harbor Town (2026-12-19 06:17, `tests/e2e/cpu-waves-parity.mjs`)): next, Capture the Flag games
+  played through by the computer (flag pick-ups, returns and wins along a real game, offline and online). Each wants
+  a parity script like `targeting-parity.mjs`.
 ## Needs the owner's decision (do not build without asking)
 - Carrier repairs at a teammate's yard: today both engines allow a repair only on the fleet's OWN shipyard (also in
   harbor town, where the one yard belongs to whoever last sailed in, so an ally holding it blocks your repair), while
@@ -221,6 +223,10 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   a tower only shields its harbour. Should towers shoot at enemy ships in range each turn?
 
 ## Done
+- 2026-12-19 06:17: the computer's turns in the Gauntlet and Harbor Town rules audit (tests/e2e/cpu-waves-parity.mjs):
+  ~96,000 listed actions on 1,171 sampled turns, offline and online. Fixed in both engines: an SWCC that used up its
+  move in a convoy got a full move back (offline it sailed twice; online the server refused). Fixed: the harbor key
+  and the computer offered islands with a tower or an enemy harbor (always refused) and missed the Arctic hill.
 - 2026-12-19 05:17: world map moves rules audit (tests/e2e/world-move-parity.mjs): every square offered to a person's
   troops, ships and stacks matched the server on 100 boards (two seeds), and ~16,000 moves made in both engines left the
   same board. Nothing to fix.

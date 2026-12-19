@@ -3,6 +3,36 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-19 06:17 UTC: rules audit (the computer's turns in Gauntlet and Harbor Town, offline and online); an SWCC could move twice in a turn offline, harbor keys on tower islands; one MSG fix
+- Run note: hourly run, both games. The two mains had the same files (655dc90 / c2f274a, histories differ); nothing
+  new from ChatGPT. Busy check: every commit in the last 90 minutes carries `Hourly-Plan: run`, so both games were
+  free. The offline copy was current (1797659133-77ee).
+- Rules audit, this run's area: the computer's turns in The Gauntlet and Harbor Town (the queue's next item). New check
+  `tests/e2e/cpu-waves-parity.mjs`: games from the lobby settings (both modes, solo/co-op, normal/Extreme, four maps,
+  levels 1-5 per seat) played offline by the computer for every seat (wave fleets, co-op allies, the player's seat);
+  at every 9th step every action the computer lists (`getLegalActions`, build and action phase; up to 160 a turn) and
+  its own pick go through offline (`executeCpuAction`) and online (its message into a server room). Also checked: no
+  fleet lists an attack on its own side, a wave fleet's build phase is only its end of turn, the escort rule after
+  every action, and a unit whose move is used up doesn't move again that turn. Seed 1: 16 games, 613 sampled turns
+  (197 a wave fleet's), ~51,000 actions; seed 5: 558 turns, ~45,000 actions. Found and fixed:
+  - Both engines (offline the move went through; online the server refused it): an SWCC (the one ship that splits
+    its move) that used up its move inside a convoy got its full move back, because the convoy move cleared its
+    "moves left" instead of keeping 0. Offline it then sailed a second full move that turn (a wave SWCC with SEALs did
+    it every game it came up); online the squares were offered and the server refused them. The convoy move now keeps
+    0 for a split mover, as a move on its own does (`14-local-engine.js`, `server/gameEngine.ts`).
+  - The assault ship's harbor key and the computer's list (`getCapturableIslandsForUnit`) offered islands with a tower,
+    enemy islands with a harbor, and left out the Arctic hill island; the capture itself refuses the first two and
+    allows the third. A Harbor Town computer tried the same towered island every turn for 80+ turns (each try refused),
+    and a person whose ship sat next to a towered and an open island got the towered one on the key. The list now
+    makes the capture's own checks.
+- Layout: `tests/e2e/text-fit.mjs` (4 screens, 17 views each) clean.
+- MSG (priority D): with every gear card in someone's hand (deck and discard both empty), driving into an unscouted
+  obstacle state or beating a red one froze the screen: the engine reported a gear card that wasn't there and the
+  toast threw. The engine now reports no card when none is left (js/engine.js). css/app.css and js/ui.js still left
+  alone (unmerged branch `claude/project-thread-ik0bhd`).
+- Verified: build, client syntax, typecheck, server tests (255 pass), UI smoke, full game, text fit, cpu waves parity
+  (two seeds), movement, post-move and special-ops parity; MSG unit tests, smoke, offline (sw.js regenerated), full game.
+
 ## 2026-12-19 05:17 UTC: rules audit (world map moves for a person, offline and online); rules held, nothing to fix; one MSG wording fix, one MSG rule question
 - Run note: hourly run, both games. The two mains had the same files (2ab22fe / f892ba5, histories differ); nothing
   new from ChatGPT. Busy check: every commit in the last 90 minutes carries `Hourly-Plan: run`, so both games were

@@ -236,7 +236,9 @@ function resolveMoveOnState(state, payload, options = {}) {
         unit.aircraftActionStage = undefined;
       } else {
         unit.hasActed = Boolean(unit.attackedThisTurn);
-        unit.remainingMove = remainingAfterMove > 0 ? remainingAfterMove : undefined;
+        // A split mover (the SWCC) keeps a 0 left, as after a move on its own: with no number its
+        // full move would come back and it could sail again this turn.
+        unit.remainingMove = remainingAfterMove > 0 || usesSplitMove ? remainingAfterMove : undefined;
         if (usesSplitMove) {
           unit.aircraftActionStage = unit.aircraftActionStage === 'attacked' ? 'attacked' : 'moved';
         }
