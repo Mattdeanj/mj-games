@@ -94,6 +94,10 @@ Done:
   /mnt/project-files/msg-fixes/lefty-dock-before-after.png.
 
 Checked, not a problem:
+- 2026-12-19 04:30 UTC: 3-driver games to the finish at 430x932, 375x812, 932x430, 1024x600 and 1920x1080, scanned
+  every 20 actions for text out of its box and console errors: clean. Online rooms, offline, guided, trail list,
+  journey and h2h tests pass. css/app.css and js/ui.js left alone: unmerged branch claude/project-thread-ik0bhd
+  (desktop layout) changes them.
 - 2026-12-19 01:30 UTC: 4-driver games (2 people, 2 computers) and 2-driver games played to the finish at 320x568,
   360x640, 640x360 and 568x320, every dock tab opened along the way, scanned for text out of its box, odd text and
   console errors: clean. (The finish sheet's Close key hides its word on purpose behind the drawn X; laptop-style gear

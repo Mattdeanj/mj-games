@@ -3,6 +3,28 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-19 04:17 UTC: rules audit (saving and reopening a game offline); rules held, nothing to fix; MSG checks, nothing new to fix
+- Run note: hourly run, both games. The two mains had the same files (bd9253e / 06b55a6, histories differ); nothing
+  new from ChatGPT. Busy check: every commit in the last 90 minutes carries `Hourly-Plan: run`, so both games were
+  free. The offline copy was current (1797651815-f976).
+- Rules audit, this run's area: a saved offline game reopened after a reload (the offline copy reloads on every
+  publish; iPhones drop backgrounded pages). New check `tests/e2e/resume-parity.mjs`: games from random lobby
+  settings (nine modes, five maps, fog and storms, person and computer seats) played by the computer's own choices
+  for every seat; at random moments the game is saved (`persistLocalGameNow`), the page reloaded and the game reopened
+  (`restoreLocalGame`). Checked: the reopened state equals the saved one field for field (moves, shots, loads,
+  charges, banks, points, phase, turn, waves, flags), the actions the rules offer next (`getLegalActionPhaseActions`)
+  are the same, computer seats stay computer seats and people stay people, and a computer whose turn it was carries
+  on by itself. 20 games (seed 5): 1,800 steps, 182 reopens, 46 of them in a computer's turn, all carried on; 6 games
+  (seed 2): 55 reopens. Nothing to fix.
+- Layout: `tests/e2e/text-fit.mjs` (4 screens, 17 views each) clean.
+- MSG (priority D): unit tests (46), smoke, a11y, dashboard, dice, passport, atlas, guided, trail list, journey, trail
+  art, online rooms, offline and h2h (200 games, no stalls) pass; 3-driver games played to the finish at 430x932,
+  375x812, 932x430, 1024x600 and 1920x1080 scanned for text out of its box and console errors: clean. The unmerged
+  branch `claude/project-thread-ik0bhd` (desktop layout) changes css/app.css and js/ui.js, so those two files were
+  left alone this run. tests/phone.mjs still fails only its older pre-redesign checks (pill turn line, landscape
+  Here card scroll and tray fit).
+- Verified: build, client syntax, typecheck, server tests (255 pass), UI smoke, full game, text fit, resume parity.
+
 ## 2026-12-19 03:17 UTC: rules audit (Gauntlet and Harbor Town wave rounds, offline and online); a Harbor Town round could stop counting down; MSG skipped (busy)
 - Run note: hourly run. The two mains had the same files (9ec8eb3 / de19881, histories differ); nothing new from
   ChatGPT. Busy check: the MSG commits from 02:00 and 02:06 UTC ("obstacles show their terrain", "Return to menu on
