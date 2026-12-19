@@ -206,14 +206,6 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   the Gauntlet and Harbor Town waves' computer turns online. Each wants a parity script like `targeting-parity.mjs`. Movement left out so far: the world
   map's troop steps and pirates.
 ## Needs the owner's decision (do not build without asking)
-- (2026-12-19) SEAL deploy after firing: a ship that has already attacked this turn can still deploy the SEAL Team it
-  carries (offline and online; the deploy then marks it as having acted). Should a transport that fired be unable to
-  deploy its SEALs that turn? Not changed.
-- Undo after a move that set something off (found 2026-12-18 23:17, rules audit): both engines let a player take back
-  a move that ran onto a hidden mine (3 damage, the mine gone), or that ran into a ship hidden in fog, and the board
-  goes back exactly as it was, so the player keeps what the move showed (where the mine or the ship is) and loses
-  nothing. Should a move that sets off a mine or reveals a hidden enemy lose its undo, like an attack does?
-  (`applyLocalMove` in `14-local-engine.js`, `move_unit` in `server/roomManager.ts`.) Unchanged until the owner says.
 - Carrier repairs at a teammate's yard: today both engines allow a repair only on the fleet's OWN shipyard (also in
   harbor town, where the one yard belongs to whoever last sailed in, so an ally holding it blocks your repair), while
   building is allowed at a teammate's yard. Should repairs follow building (any allied yard)? (2026-12-17 19:17)
@@ -229,6 +221,8 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   a tower only shields its harbour. Should towers shoot at enemy ships in range each turn?
 
 ## Done
+- 2026-12-19: owner decided (memory): a ship that fired may still deploy its SEAL Team, and moves that hit a mine or
+  a hidden ship keep their undo. Both left as they are; removed from "Needs the owner's decision".
 - 2026-12-19 02:17: opening board rules audit, offline and online (tests/e2e/setup-parity.mjs). Fixed online: solo
   Extreme Gauntlet wave fleets were enemies of each other; King of the Hill picked the hill by fleets 1-2 only (3-4
   fleet games got a different hill); Strait 3-4 fleet banks kept a water square as their anchor. Offline: islands
