@@ -215,6 +215,11 @@ Checked, not a problem:
   atlas, trail art, journey, online (`npx tsx`): all pass. No game file changed. Still open: the laptop side panel's
   lamps label and the 1024x768 gear name (both in `js/ui.js` / `css/app.css`, changed by the unmerged branch
   claude/project-thread-ik0bhd).
+- 2026-12-19 15:30 UTC: a long-time player's Expedition Passport (9999 games, all 40 badges with first entries, 30
+  logbook trips with long routes) at 320x568, 393x660, 393x852, 568x320, 852x393 and 1280x800, each tab: no text out
+  of its box (the Close key's word hides behind its X on purpose), nothing off screen, no console errors. The dice
+  tray mid-roll read by role and name at 393x852 and 320x568: every die, key and gear chip is named; dice say
+  whether they're picked (`aria-pressed`). Unit tests (46), smoke, a11y, dice and dashboard pass.
 Open:
 - Question for the owner (rule, not changed; found 2026-12-19 08:30 UTC): Portal Axles says "all dice d8 or under
   become d10s", but the bump die stays a d8 (the engine adds it outside the dice pool, `newDie(g, a, "bump", 8)`).
@@ -229,6 +234,13 @@ Open:
 - Proposal for the owner (balance, not changed): with identical Trail Boss drivers the first seat wins far more than
   its share: 2 drivers 178 of 200 games, 3 drivers 161/36/3 (tests/table.mjs, 2026-12-17). Already flagged with the
   2H locker change; a finish-the-round rule or a later start for seat 1 would even it out.
+- Found 2026-12-19 15:30 UTC, not fixed (layout, in css/app.css, which the unmerged branch
+  claude/project-thread-ik0bhd changes): small landscape phones (568x320, 640x360, 667x375; two columns, not the
+  laptop fill) hide the map during a roll (`#screen-game.rolling .map-wrap { display: none }`, meant for one-column
+  screens), so the left half of the screen is empty and the run sits in a ~250-290 px column; the dice and Send it
+  are below the fold (the tray is ~630 px tall in a 375 px window). Tried: showing the map again (it scrolls away
+  with the page) and letting the run take the whole width (taller still, Send it no nearer). It wants a landscape
+  layout for the roll like 852x393's (dice left, meter right), which is design work for ChatGPT / the owner.
 - Every MSG change regenerates sw.js, which conflicts with any open branch's sw.js: whoever merges re-runs
   `node tools/msg-offline.mjs`.
 
