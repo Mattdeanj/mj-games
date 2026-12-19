@@ -185,6 +185,16 @@ Checked, not a problem:
 - Toasts over the dock: at 393x852, 393x660 and 852x393 toasts sit at the top of the map (portrait) or mid-screen
   (landscape), clear of the dock; over the dock they can be tapped away (chunk 96).
 
+- 2026-12-19 12:30 UTC: `tests/living-trails.mjs` failed now and then on main: it read the claim badge's opacity
+  mid-fade (0.98-0.9999), waiting for the scene to hide but not for the badge's own fade-in. It now waits for the
+  badge's animations to finish (test only; three runs in a row pass). `tests/phone.mjs` takes about 7 minutes; run to the
+  end it fails 11 older layout checks (turn pill, Here card scroll, landscape tray with two gear chips, stacked
+  seats) and times out on the Rooftop Tent card: stale checks or real regressions in css/app.css / js/ui.js, to look
+  at once the unmerged desktop-layout branch is in.
+- 2026-12-19 12:30 UTC: tablet sizes (768x1024, 1024x768, 820x1180, 1180x820, 1366x1024), home, setup, map, a trail
+  run and each panel scanned for text out of its box: clean, except a gear card name ("Limited Slip Differential")
+  13 px wider than its box in the Gear panel at 1024x768, seen once with a random hand and not reproduced. Left open:
+  `css/app.css` and `js/ui.js` are changed by the unmerged branch claude/project-thread-ik0bhd.
 Open:
 - Question for the owner (rule, not changed; found 2026-12-19 08:30 UTC): Portal Axles says "all dice d8 or under
   become d10s", but the bump die stays a d8 (the engine adds it outside the dice pool, `newDie(g, a, "bump", 8)`).

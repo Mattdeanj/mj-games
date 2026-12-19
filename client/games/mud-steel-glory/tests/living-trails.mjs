@@ -47,7 +47,9 @@ try {
   const before=await button.boundingBox();
   await page.waitForSelector(".cer-art .run-scene",{state:"hidden",timeout:5000});
   assert.deepEqual(await button.boundingBox(),before);
-  assert.equal(await page.locator(".cer-art .badge").evaluate(n=>getComputedStyle(n).opacity),"1");
+  // The badge fades in after the crossing; wait for its own animation to end, not just the scene to hide
+  // (read mid-fade it was 0.98-0.9999 on a slow machine).
+  assert.equal(await page.locator(".cer-art .badge").evaluate(async n=>{await Promise.all(n.getAnimations().map(a=>a.finished.catch(()=>{})));return getComputedStyle(n).opacity;}),"1");
   await button.click();
   await page.evaluate(()=>{
     const {E,g,act}=__msg, p=E.current(g);
