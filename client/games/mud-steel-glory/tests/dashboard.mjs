@@ -66,10 +66,20 @@ try {
   assert.equal((await state())[0],3);
   // Give the current player enough remaining actions to test a mode change.
   await page.evaluate(() => { __msg.g.t.used=0; __msg.refresh(); });
-  await page.locator('.terr-hit[aria-label="rock mode"]').tap();
+  await page.locator('.terr-hit[aria-label="Rock"]').tap();
   assert.equal((await state())[4],"rock");
-  await page.locator('.terr-hit[aria-label="rock mode"]').tap();
+  await page.locator('.terr-hit[aria-label="Rock"]').tap();
   assert.equal((await state())[0],1);
+  // Terrain keys: one Tab stop (the picked one); arrows move focus without spending an action; Enter picks.
+  await page.evaluate(() => { __msg.g.t.used=0; __msg.refresh(); });
+  assert.equal(await page.locator('.terr-hit[tabindex="0"]').count(), 1);
+  assert.equal(await page.locator('.terr-hit[tabindex="0"]').getAttribute("aria-label"), "Rock");
+  await page.locator('.terr-hit[aria-label="Rock"]').focus();
+  await page.keyboard.press("ArrowRight");
+  assert.equal(await page.evaluate(() => document.activeElement.getAttribute("aria-label")), "Auto");
+  assert.equal((await state())[4],"rock");
+  await page.keyboard.press("Enter");
+  assert.equal((await state())[4],"auto");
   await page.evaluate(() => { localStorage.setItem("msg-calm","1"); window.MSG_REDUCED = true; window.dispatchEvent(new Event("msg-motion")); });
   await knob.press("ArrowUp");
   assert.match(await knob.evaluate(el=>el.style.transform), /101px, 134px/);

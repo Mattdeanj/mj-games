@@ -360,13 +360,23 @@
       txt(key,0,40,mode.name,"terr-lbl",center);
       rect(key,-51,50,102,7,3,"terr-glow","var(--sign-amber)");
       var h=rect(g,-90,-66,180,132,0,"terr-hit","var(--clear)");
-      Object.entries({tabindex:0,role:"radio","aria-label":m+" mode"}).forEach(function(a){h.setAttribute(a[0],a[1]);});
+      // Named as the key reads ("Slippery", not "slippery mode"); the group names "Terrain response".
+      Object.entries({tabindex:i?-1:0,role:"radio","aria-label":mode.name}).forEach(function(a){h.setAttribute(a[0],a[1]);});
       h.addEventListener("click",function(){ if (st.p.mode !== m) fire({type:"mode",to:m},g); });
       h.addEventListener("keydown", function (e) {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
           if (m !== st.p.mode) fire({type:"mode",to:m},g);
+          return;
         }
+        // One Tab stop for the five keys; the arrows move between them. A switch costs an action,
+        // so the arrows only move focus and Enter or Space picks, unlike a free radio group.
+        var ids = root.MSGData.MODES.map(function (x) { return x.id; }), k = ids.indexOf(m), step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+        var to = step ? (k + step + ids.length) % ids.length : e.key === "Home" ? 0 : e.key === "End" ? ids.length - 1 : -1;
+        if (to < 0) return;
+        e.preventDefault();
+        ids.forEach(function (id, j) { modeHits[id].setAttribute("tabindex", j === to ? 0 : -1); });
+        modeHits[ids[to]].focus();
       });
       rings.mode[m]=rect(g,-84,-55,168,114,10,"goal-ring");
       modeHits[m]=h; modeG[m]=g;
@@ -552,7 +562,8 @@
       Object.keys(detentMarks).forEach(function (k) { detentMarks[k].classList.toggle("cur", k === p.tc); detentLbl[k].classList.toggle("cur", k === p.tc); });
       detentLbl["4H"].classList.toggle("on",four);
       detentLbl["4L"].classList.toggle("on",p.tc==="4L");
-      Object.keys(modeHits).forEach(function (m) { modeHits[m].setAttribute("aria-checked", String(m === p.mode)); modeG[m].classList.toggle("on", m === p.mode); });
+      var focusedMode = Object.keys(modeHits).some(function (m) { return modeHits[m] === document.activeElement; });
+      Object.keys(modeHits).forEach(function (m) { modeHits[m].setAttribute("aria-checked", String(m === p.mode)); modeG[m].classList.toggle("on", m === p.mode); if (!focusedMode) modeHits[m].setAttribute("tabindex", m === p.mode ? 0 : -1); });
       var a = game.attempt, terrain = a ? a.terrain : null;
       var bad = terrain && p.mode !== "auto" && !window.MSGData.MODES.filter(function (m) { return m.id === p.mode; })[0].matches.includes(terrain);
       nomatch.textContent = bad ? "NO BONUS ON " + window.MSGData.TERRAIN[terrain].name.toUpperCase() : "";

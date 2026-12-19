@@ -107,6 +107,12 @@ Done:
   "The game has started."; now "No room with that code." server/msgRooms.ts; check in server/tests/msgRooms.test.ts.
   (Server only: no screenshot; the test fails before the fix and passes after.)
 
+- 2026-12-19 08:30 UTC: the rig dashboard's Terrain response keys were five Tab stops that screen readers named
+  "slippery mode", "rock mode"..., and the arrow keys did nothing in the group. Now they're named as the keys read
+  ("Slippery", "Rock"; the group says "Terrain response"), the group is one Tab stop (the picked key) and the arrows
+  move between keys without spending an action; Enter or Space picks. js/dashboard.js; check in tests/dashboard.mjs
+  (fails before, passes after). Keyboard and screen readers only: no visual change.
+
 Checked, not a problem:
 - 2026-12-19 04:30 UTC: 3-driver games to the finish at 430x932, 375x812, 932x430, 1024x600 and 1920x1080, scanned
   every 20 actions for text out of its box and console errors: clean. Online rooms, offline, guided, trail list,
@@ -165,6 +171,10 @@ Checked, not a problem:
   (landscape), clear of the dock; over the dock they can be tapped away (chunk 96).
 
 Open:
+- Question for the owner (rule, not changed; found 2026-12-19 08:30 UTC): Portal Axles says "all dice d8 or under
+  become d10s", but the bump die stays a d8 (the engine adds it outside the dice pool, `newDie(g, a, "bump", 8)`).
+  The bump adds to the roll and its value is also taken as damage, so a d10 there helps and hurts. Should Portal
+  Axles turn the bump into a d10 too?
 - Question for the owner (rule, not changed; found 2026-12-19 05:30 UTC): Gas Cans says "Up to three moves are free
   this turn", but a turn still ends the moment the last action is spent (engine `spend()`, `passStage`, `shift`,
   `move`), so a driver who plays Gas Cans and then spends their actions on rig switches or a trail loses all three
