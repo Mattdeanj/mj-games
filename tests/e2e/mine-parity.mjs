@@ -331,10 +331,10 @@ const playGame = (settings, seed, levels, humans, cpus) => page.evaluate(({ sett
           const candidates = state.units.filter((u) => String(u.owner) === who && u.type === type);
           const hit = candidates.find((u) => { const a2 = applied.units.find((x) => x.id === u.id); return !a2 || (a2.row === m.row && a2.col === m.col && a2.hp <= u.hp - 3); });
           // A pirate that set out this very step (it appears and sails in one go) wasn't on the board before.
-          const fresh = !hit && /^(pirate|engineer)$/.test(who) && !candidates.length;
+          const fresh = !hit && /^(pirate|engineer)$/.test(who) && !candidates.some((u) => { const x = applied.units.find((y) => y.id === u.id); return x && x.row === m.row && x.col === m.col; });
           if (fresh) { stats.pirateBlasts += 1; return; }
           if (!hit) problems.push(tag + 'mine at ' + m.row + ',' + m.col + ' went off under P' + who + ' ' + type + ' but no such ship there took 3'
-            + (${JSON.stringify(!!process.env.DEBUG)} ? ' ' + JSON.stringify(candidates.map((u) => [u.id, u.row, u.col, u.hp, (applied.units.find((x) => x.id === u.id) || {}).row, (applied.units.find((x) => x.id === u.id) || {}).col, (applied.units.find((x) => x.id === u.id) || {}).hp])) + ' log ' + JSON.stringify(newLog.slice(0, 12)) : ''));
+            + ' ' + JSON.stringify(candidates.map((u) => [u.id, u.row, u.col, u.hp, (applied.units.find((x) => x.id === u.id) || {}).hp])));
           else {
             if (hit.row === m.row && hit.col === m.col && !hit.transportedByUnitId && !hit.dockedOnCarrierId) problems.push(tag + 'mine went off under P' + who + ' ' + type + ' that was already on its square');
             const a2 = applied.units.find((x) => x.id === hit.id);

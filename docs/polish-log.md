@@ -28,8 +28,8 @@ date and time, what changed (commit), how it was verified, or why nothing shippe
 - Question for the owner (backlog "Needs the owner's decision"): any side may lay a mine on a yard square, and a ship
   built there appears on the mine without setting it off. Keep mines off yards, or should a build set it off?
 - Results after the fixes, seeds 1, 3 and 4: 48 games, 13,477 picks replayed online, 61 mines laid, 40 gone off
-  (34 ships sunk): all agree, every check held. Seed 2 has one pirate that a mine went off under during the pirates'
-  turn where the check can't match the pirate (check wording, still being looked at; the boards agree online).
+  (34 ships sunk): all agree, every check held. Seed 2 (14 games) passes too, once the check knew that a pirate
+  can appear and sink on a mine in the same step. After the push the offline copy was updated to 1797710819-47d6.
   Also run: targeting parity, engine parity, CPU turn parity (387 mines laid offline and online), server tests, UI
   smoke (one signed-in lobby check failed once, passed on the re-run), full game, text fit: all pass.
 - Layout: `tests/e2e/text-fit.mjs` clean.
