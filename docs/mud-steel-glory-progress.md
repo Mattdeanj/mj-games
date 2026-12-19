@@ -92,6 +92,10 @@ Done:
   Here, Rig and keyboard focus ran right to left. Now only End turn moves to the left (placed first in `dock()`,
   js/ui.js; the row-reverse rule in css/app.css removed). Before/after:
   /mnt/project-files/msg-fixes/lefty-dock-before-after.png.
+- 2026-12-19 05:30 UTC: Settings > Turn reminders: switching them on or off toasted "Turn reminders on." / "Turn
+  reminders off.", which reads as an instruction to do it; now "Turn reminders are on. You'll get a notification..."
+  and "Turn reminders are off." js/online.js (ui.js and app.css left alone: unmerged branch
+  claude/project-thread-ik0bhd changes them).
 
 Checked, not a problem:
 - 2026-12-19 04:30 UTC: 3-driver games to the finish at 430x932, 375x812, 932x430, 1024x600 and 1920x1080, scanned
@@ -151,6 +155,12 @@ Checked, not a problem:
   (landscape), clear of the dock; over the dock they can be tapped away (chunk 96).
 
 Open:
+- Question for the owner (rule, not changed; found 2026-12-19 05:30 UTC): Gas Cans says "Up to three moves are free
+  this turn", but a turn still ends the moment the last action is spent (engine `spend()`, `passStage`, `shift`,
+  `move`), so a driver who plays Gas Cans and then spends their actions on rig switches or a trail loses all three
+  free moves (checked: play Gas Cans, change tires until no actions are left, the turn passes with 0 of 3 free moves
+  used). Should the turn stay open while free moves are left (the driver ends it, or it ends when they can't move)?
+  The computer already plans as if it does (ai.js drives on free moves at 0 actions).
 - Proposal for the owner (balance, not changed): with identical Trail Boss drivers the first seat wins far more than
   its share: 2 drivers 178 of 200 games, 3 drivers 161/36/3 (tests/table.mjs, 2026-12-17). Already flagged with the
   2H locker change; a finish-the-round rule or a later start for seat 1 would even it out.

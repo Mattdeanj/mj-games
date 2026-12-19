@@ -103,8 +103,8 @@
       if (st === "denied") return "Notifications are blocked for this site in your browser settings.";
       if (st === "on") {
         return registration().then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) {
-          if (!sub) return "Turn reminders off.";
-          return api("/push/unsubscribe", { endpoint: sub.endpoint }).catch(function () {}).then(function () { return sub.unsubscribe(); }).then(function () { return "Turn reminders off."; });
+          if (!sub) return "Turn reminders are off.";
+          return api("/push/unsubscribe", { endpoint: sub.endpoint }).catch(function () {}).then(function () { return sub.unsubscribe(); }).then(function () { return "Turn reminders are off."; });
         });
       }
       return Notification.requestPermission().then(function (perm) {
@@ -112,7 +112,7 @@
         return Promise.all([api("/push/public-key"), registration()]).then(function (x) {
           return x[1].pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(x[0].publicKey) });
         }).then(function (sub) { return api("/push/subscribe", { subscription: sub.toJSON() }); })
-          .then(function () { return "Turn reminders on. You'll get a notification when it's your turn (in Naval Warfare too)."; });
+          .then(function () { return "Turn reminders are on. You'll get a notification when it's your turn (in Naval Warfare too)."; });
       });
     }).catch(function () { return "Couldn't change turn reminders on this device."; });
   }
