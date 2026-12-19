@@ -119,6 +119,11 @@ Done:
   the laptop side panel's lamps (`div.lamps` in js/ui.js), left alone while unmerged branch
   `claude/project-thread-ik0bhd` changes ui.js. Also checked: computer drivers in 144 games (quick and trail list, 2-4
   drivers, Boss and Weekend, ~59,000 moves) never chose a move the engine refused.
+- 2026-12-19 11:30 UTC: online, a dropped connection kept retrying with the sign-in it started with, so after signing
+  in again on the Naval Warfare tab (or once the 7-day sign-in ran out) the server refused it and the badge said
+  "Reconnecting to the server…" for good. Reconnections now read the current sign-in; a refused one says "Your sign-in
+  expired. Sign in again on the Naval Warfare tab." and the next Play online or rejoin starts afresh. js/online.js;
+  check in tests/online-signin.mjs (real Socket.IO; fails before, passes after).
 
 Checked, not a problem:
 - 2026-12-19 10:30 UTC: quick and trail list games (one computer) to the finish at 393x852, 393x660, 852x393 and

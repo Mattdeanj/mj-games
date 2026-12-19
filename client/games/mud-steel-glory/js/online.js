@@ -33,11 +33,19 @@
     if (ready) return ready; // connecting, connected, or reconnecting on its own
     ready = loadClient().then(function () {
       return new Promise(function (res, rej) {
-        sock = root.io(location.origin + "/msg", { path: basePath() + "/socket.io", auth: { token: auth.token }, transports: ["websocket", "polling"] });
+        // The sign-in is read on every (re)connection, so a socket that drops after the player signed in
+        // again on the Naval Warfare tab comes back with the new sign-in, not the old one.
+        sock = root.io(location.origin + "/msg", { path: basePath() + "/socket.io", auth: function (cb) { var t = token(); cb({ token: t ? t.token : "" }); }, transports: ["websocket", "polling"] });
         var done = false, dropped = false;
         sock.on("connect", function () {
           sendVisible();
-          if (!done) { done = true; res(sock); return; }
+          if (!done) {
+            done = true;
+            // back after a refused sign-in: the badge that said so goes
+            var old = typeof document !== "undefined" && document.getElementById("net-badge");
+            if (old && old.getAttribute("data-signin")) old.remove();
+            res(sock); return;
+          }
           if (dropped) { dropped = false; if (handlers.status) handlers.status("back"); }
         });
         sock.on("disconnect", function (why) {
@@ -46,7 +54,15 @@
         });
         sock.on("msg:react", function (r) { if (handlers.react) handlers.react(r); });
         sock.on("connect_error", function (e) {
-          if (!done) { done = true; var dead = sock; sock = null; if (dead && dead.disconnect) dead.disconnect(); rej(new Error(/Unauthorized/.test(e && e.message) ? "Your sign-in expired. Sign in again on the Naval Warfare tab." : "Can't reach the game server.")); }
+          var why = /Unauthorized/.test(e && e.message) ? "Your sign-in expired. Sign in again on the Naval Warfare tab." : "Can't reach the game server.";
+          if (!done) { done = true; var dead = sock; sock = null; if (dead && dead.disconnect) dead.disconnect(); rej(new Error(why)); return; }
+          // After a drop, socket.io keeps retrying a lost network by itself, but a refused sign-in ends
+          // it for good: say so (the badge said "Reconnecting" forever) and let the next connect() start over.
+          if (sock && sock.active) return;
+          var gone = sock; sock = null; ready = null; if (gone && gone.disconnect) gone.disconnect();
+          var badge = typeof document !== "undefined" && document.getElementById("net-badge");
+          if (badge) { badge.textContent = why; badge.setAttribute("data-signin", "1"); }
+          if (handlers.error) handlers.error(why);
         });
         sock.on("msg:state", function (st) { if (handlers.state) handlers.state(st); });
         sock.on("msg:error", function (m) { if (handlers.error) handlers.error(m); });
