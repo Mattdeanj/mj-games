@@ -3,6 +3,38 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-19 09:17 UTC: rules audit (the world map played through by the computer from the lobby, offline and online); rules held, nothing to fix; MSG screen reader fixes
+- Run note: hourly run, both games. The two mains had the same files (901256a / 0ffbead, histories differ); nothing
+  new from ChatGPT. Busy check: every commit in the last 90 minutes carries `Hourly-Plan: run`, so both games were
+  free. The offline copy was current (1797670034-5f51).
+- Rules audit, this run's area: the world map played through by the computer (the queue's next item). New check
+  `tests/e2e/cpu-world-game-parity.mjs`, built on `cpu-points-parity.mjs`: world map games from the lobby settings
+  (2-4 fleets, free-for-all and team games, carrier, domination and King of the Hill, levels 1-5 per seat) played
+  offline by the computer for every seat. At every 12th step every listed action goes through offline and online;
+  every pick (ends of phase and turn included) is sent to a server room with the same dice, and every territory's
+  holder, the Marines still to place, the hill, the winner and every unit must agree. Seat 1 online is the room's
+  host (a person), so the server leaves its continent Marines to place; the check now places them as the computer
+  does (`autoPlaceReinforcements`, focused) and compares, instead of skipping those turns. Checked offline: continent
+  Marines only to the fleet whose turn starts, exactly what its whole continents are worth; a fleet's unplaced
+  Marines put down when its turn ends; a territory changes hands only to the side playing; win conditions; no attack
+  on your own side; the escort rule. Seed 1: 12 games, ~47,600 listed actions, 8,157 picks replayed online, 454 turn
+  starts, 93 continent bonuses (752 Marines), 826 territory changes, 377 battle steps, 11 wins (4 by holding every
+  territory); seed 3: ~43,500 actions, 7,174 picks, 100 bonuses, 674 territory changes, 9 wins. All agreed.
+- Found along the way (computer strength, not a rule; in the backlog): in some 3-4 fleet world games the computer
+  side that holds most of the map piles up Marines (500+ units by turn 20) instead of finishing the last enemy
+  carrier or territories. Those games are stopped at 450 units in the check: the test page's copies of so big a
+  board ran it out of memory (that was the "page died" seen in the first runs, not the game).
+- Layout: `tests/e2e/text-fit.mjs` (4 screens, 17 views each) clean.
+- MSG (priority D): screen readers skipped the rig card's action lamps ("4 of 6 actions left") and the dice tray's
+  roll meter ("Roll 16 against 31"): both labels sat on a plain span/div, which screen readers ignore. The lamps are
+  now an image and the meter a group (js/dashboard.js, js/tray.js; check in tests/a11y.mjs, fails before, passes
+  after). No visual change. The laptop side panel's lamps (js/ui.js) are still open: unmerged branch
+  `claude/project-thread-ik0bhd` changes ui.js. Also checked: the computer drivers never chose a refused move in 144
+  games (~59,000 moves, both modes, 2-4 drivers, both levels).
+- Verified: build, client syntax, typecheck, server tests (256 pass), UI smoke (one check failed while the parity
+  runs loaded the machine, passed on the re-run), full game, text fit, cpu world game parity (two seeds); MSG unit
+  tests (46), smoke, offline (sw.js regenerated), dashboard, layout, dice, a11y.
+
 ## 2026-12-19 08:17 UTC: rules audit (King of the Hill and Pirate Killer played through by the computer, offline and online); rules held, nothing to fix; one MSG keyboard fix
 - Run note: hourly run, both games. The two mains had the same files (ae374e7 / e4b9f89, histories differ); nothing
   new from ChatGPT. Busy check: every commit in the last 90 minutes carries `Hourly-Plan: run`, so both games were

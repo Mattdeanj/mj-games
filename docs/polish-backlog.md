@@ -206,10 +206,16 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   05:17, `tests/e2e/world-move-parity.mjs`; pirates' movement is in `pirate-parity.mjs`), the computer's turns in
   the Gauntlet and Harbor Town (2026-12-19 06:17, `tests/e2e/cpu-waves-parity.mjs`), Capture the Flag and Smear the
   Engineer played through by the computer (2026-12-19 07:17, `tests/e2e/cpu-ctf-parity.mjs`), King of the Hill and
-  Pirate Killer played through by the computer (2026-12-19 08:17, `tests/e2e/cpu-points-parity.mjs`)): next, the
-  world map played through by the computer from the lobby (territory wins, continent Marines and Risk battles along a
-  real game, offline and online, with seat 1 as a computer online too). Each wants a parity script like
-  `targeting-parity.mjs`.
+  Pirate Killer played through by the computer (2026-12-19 08:17, `tests/e2e/cpu-points-parity.mjs`), the world map
+  played through by the computer from the lobby (2026-12-19 09:17, `tests/e2e/cpu-world-game-parity.mjs`)): next,
+  fog and storm games played through by the computer from the lobby (hidden units, drift and the fair view along a
+  real game, offline and online). Each wants a parity script like `targeting-parity.mjs`.
+- [2] World map stand-offs (found 2026-12-19 09:17, `cpu-world-game-parity.mjs`): in some 3-4 fleet world games
+  (e.g. a carrier game, P1+P3 against P2+P4) the computer side holding most of the map keeps massing continent Marines
+  (one fleet had 535 by turn 22, 850+ units on the board) instead of hunting the last enemy carrier or taking the last
+  territories, so the game drags on and gets heavy on a phone. Where: `15b-cpu-world.js` (what it does with massed
+  troops when no border battle looks good), `15-cpu-ai.js` carrier hunting on the world map. Measure with
+  `node tests/e2e/world-bench.mjs`.
 ## Needs the owner's decision (do not build without asking)
 - Carrier repairs at a teammate's yard: today both engines allow a repair only on the fleet's OWN shipyard (also in
   harbor town, where the one yard belongs to whoever last sailed in, so an ally holding it blocks your repair), while
@@ -226,6 +232,10 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   a tower only shields its harbour. Should towers shoot at enemy ships in range each turn?
 
 ## Done
+- 2026-12-19 09:17: the world map played through by the computer rules audit (tests/e2e/cpu-world-game-parity.mjs):
+  ~91,000 listed actions and 15,331 computer picks (ends of turn included) replayed online with the same dice (two
+  seeds) left the same territories, Marines to place, units and winner; seat 1's Marines placed as the computer does
+  online too. Nothing to fix; world map stand-offs added to Open.
 - 2026-12-19 08:17: King of the Hill and Pirate Killer played by the computer rules audit
   (tests/e2e/cpu-points-parity.mjs): ~67,000 listed actions and 12,788 computer picks (ends of turn included) replayed
   online with the same dice (two seeds) left the same points, hill holder, units and winner. Nothing to fix.
