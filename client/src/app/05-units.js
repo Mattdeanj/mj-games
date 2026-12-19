@@ -606,6 +606,14 @@ function getAlliedShipyardAtTile(state, owner, row, col) {
   ) || null;
 }
 
+function syncCarriedFlagToUnit(state, unit) {
+  const flag = unit?.carryingFlagOwner ? (state?.flags || []).find((candidate) => candidate.carriedByUnitId === unit.id) : null;
+  if (flag) {
+    flag.row = unit.row;
+    flag.col = unit.col;
+  }
+}
+
 function resolveFlagInteractions(state, movedUnits) {
   if (!isFlagObjectiveMode(state) || movedUnits.length !== 1) {
     return;

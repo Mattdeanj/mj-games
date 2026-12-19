@@ -1371,6 +1371,12 @@ function syncTransportedUnitsForCarrier(state: GameState, transport: Unit): void
     if (unit.transportedByUnitId === transport.id) {
       unit.row = transport.row;
       unit.col = transport.col;
+      // A Marine Squad carrying a flag takes it along aboard (the flag sits on its carrier's square).
+      const flag = unit.carryingFlagOwner ? (state.flags || []).find((candidate) => candidate.carriedByUnitId === unit.id) : undefined;
+      if (flag) {
+        flag.row = unit.row;
+        flag.col = unit.col;
+      }
     }
   });
 }

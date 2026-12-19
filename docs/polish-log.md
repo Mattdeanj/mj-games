@@ -3,6 +3,39 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-19 14:17 UTC: rules audit (Capture the Flag and Smear the Engineer played by people, offline and online); a flag left behind when its Marine Squad sailed aboard, fixed in both engines; MSG phone test's last flaky check pinned down
+- Run note: hourly run, both games. The two mains had the same files (65733cb / 9e47b06, histories differ); nothing
+  new from ChatGPT. Busy check: every commit in the last 90 minutes carries `Hourly-Plan: run`, so both games were
+  free. No other run was working. The offline copy was current (1797689129-3598).
+- Rules audit, this run's area: Capture the Flag and Smear the Engineer played by people (the queue's next item). New
+  check `tests/e2e/flag-people-parity.mjs` (built on `mixed-seat-parity.mjs`): games from the lobby settings (2-4
+  fleets, free-for-all and team games, clear and fog, four maps), seat 1 a person, the other seats people or
+  computers (a third of the games all people, pass & play). A person's moves go through the real tap path: the unit,
+  or a whole stack as the stack picker offers it, is selected and a square the board lights up is tapped
+  (`handleTileClick`, `getSelectionModel().validMoveKeys`), leaning towards loose flags and, with a flag aboard, home
+  yards; the same tap online sends its own message, played into a server room from the seat's own device with the
+  same dice. Checked: flags (where, who carries them), flag points, units, turn and winner agree; the same message
+  from anyone else in the room is refused; a carried flag sits on its carrier's square; a CTF game is only won by an
+  enemy flag at your side's yard (or every territory on a world-style map), Smear by 5 points; no attack on your own
+  side; the escort rule; used-up moves stay used.
+- Found and fixed (both engines, offline and online): a Marine Squad that picked up a flag and then went aboard (an
+  amphibious ship sailing onto it, or a helicopter picking it up) kept the flag, but the flag stayed on the square
+  where it boarded while the ship sailed on: drawn in the wrong place, carrier elsewhere. The flag now goes with the
+  squad (`syncCarriedFlagToUnit` in 05-units.js, used by 14-local-engine.js's move; `syncTransportedUnitsForCarrier`
+  in gameEngine.ts). Server test `server/tests/flag-aboard.test.ts` (fails before, passes after); the new check also
+  taps an amphibious ship and a helicopter with a flag-holding squad aboard and fails before the fix. Asked the owner
+  (backlog, "Needs the owner's decision") whether ferrying a flag aboard is meant to be allowed at all.
+- Results: three seeds, 36 games, 23,963 picks replayed online (people 19,593, computers 4,374), 8,991 taps,
+  33,821 sent from the wrong device (all refused), 62 flag pick-ups (47 by people), 23 drops, 15 wins. All agree.
+- Layout: `tests/e2e/text-fit.mjs` clean.
+- MSG (priority D): the last flaky check in `tests/phone.mjs` (the 0% run's Stuck stamp, one run in three on
+  landscape phones) was not the stamp: with a Winch or Shovel in the random starting hand, "Roll for damage" offers
+  the card first, so the run never failed. The test now holds a hand without one for that run (test only); 9 of 9
+  passes at 852x393 and the whole phone test runs clean (no failures). No game file changed.
+- Verified: build, client syntax, typecheck, server tests (261), UI smoke, full game, text fit, post-move parity, CPU
+  flag parity, people flag parity (three seeds); MSG unit tests (46), smoke, fullgame, layout, guided, a11y,
+  dashboard, dice, trail list, passport, atlas, trail art, journey, online, phone.
+
 ## 2026-12-19 13:17 UTC: rules audit (training missions and the campaign, offline and online); Wolfpack could not be won, fixed in both engines; MSG phone test brought up to date
 - Run note: hourly run, both games. The two mains had the same files (8196f03 / 8c4b396, histories differ); nothing
   new from ChatGPT. Busy check: every commit in the last 90 minutes carries `Hourly-Plan: run`, so both games were

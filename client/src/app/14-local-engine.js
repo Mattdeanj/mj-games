@@ -274,6 +274,8 @@ function resolveMoveOnState(state, payload, options = {}) {
       if (candidate.transportedByUnitId === unit.id) {
         candidate.row = payload.toRow;
         candidate.col = payload.toCol;
+        // A Marine Squad carrying a flag takes it along aboard (the flag sits on its carrier's square).
+        syncCarriedFlagToUnit(nextState, candidate);
       }
     });
   });

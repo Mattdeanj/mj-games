@@ -211,8 +211,8 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   storm games played through by the computer (2026-12-19 11:17, `tests/e2e/cpu-fog-game-parity.mjs`), pass & play
   and team games with people and computers mixed, fog handed over (2026-12-19 12:17,
   `tests/e2e/mixed-seat-parity.mjs`), the training missions and campaign, solo and co-op, offline and online (2026-12-19
-  13:17, `tests/e2e/mission-parity.mjs`)): next, Capture the Flag and Smear the Engineer played by people (flag
-  pick-ups, drops and returns from a person's taps, offline and online), then the custom board editor's boards
+  13:17, `tests/e2e/mission-parity.mjs`), Capture the Flag and Smear the Engineer played by people through the real
+  tap path (2026-12-19 14:17, `tests/e2e/flag-people-parity.mjs`)): next, the custom board editor's boards
   (`customIslandCells`) through setup and a game. Each wants a parity script like `targeting-parity.mjs`.
 - [2] World map stand-offs (found 2026-12-19 09:17, `cpu-world-game-parity.mjs`): in some 3-4 fleet world games
   (e.g. a carrier game, P1+P3 against P2+P4) the computer side holding most of the map keeps massing continent Marines
@@ -234,8 +234,20 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 - Island towers never fire (found 2026-12-17 04:20): `rules/units.json` gives the tower 1 attack die and range 4,
   but neither engine fires them; the server's `processTowerAttacks` is never called (and skips the escort rule). Today
   a tower only shields its harbour. Should towers shoot at enemy ships in range each turn?
+- Flags carried aboard (found 2026-12-19 14:17, rules audit): aircraft can't carry a flag, and a ship carrying one
+  moves alone, but a Marine Squad holding a flag can go aboard an amphibious ship or a helicopter (both engines allow
+  it), so a helicopter can fly an enemy flag home at aircraft speed. The squad still has to step off onto your yard to
+  win. Is ferrying a flag aboard meant to be allowed, or should a squad with a flag stay on its own feet?
 
 ## Done
+- 2026-12-19 14:17: Capture the Flag and Smear the Engineer played by people rules audit
+  (tests/e2e/flag-people-parity.mjs, new): people's moves go through the real tap path (`handleTileClick` on the
+  squares the board lights up, stacks as the stack picker offers them), leaning towards loose flags and home yards.
+  Fixed in both engines: a Marine Squad holding a flag that went aboard (an amphibious ship or a helicopter picking it
+  up) kept the flag, but the flag stayed on the square where it boarded while the ship sailed on, so it was drawn in
+  the wrong place and its carrier was elsewhere. The flag now goes with the squad (`syncCarriedFlagToUnit`,
+  05-units.js / 14-local-engine.js; `syncTransportedUnitsForCarrier`, gameEngine.ts). Server test
+  `server/tests/flag-aboard.test.ts`.
 - 2026-12-19 13:17: training missions and campaign rules audit (tests/e2e/mission-parity.mjs, new): every mission solo,
   co-op on one device and co-op online. Fixed in both engines: Wolfpack (chapter 2) gives you submarines and a
   destroyer but no carrier, so the carrier rule counted your fleet out on the first action and the computer won
