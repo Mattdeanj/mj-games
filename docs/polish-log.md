@@ -31,7 +31,7 @@ date and time, what changed (commit), how it was verified, or why nothing shippe
   360x780, opening each dock tab every 25 actions: no text out of its box, no odd text, no console errors (a 2 px
   overflow on the Tow Strap card at 768x1024 did not repeat). Finish sheet, reload on the finish: fine. MSG browser
   tests journey, dice, trail-list, passport, atlas, dashboard, trail-art and online (`npx tsx`) pass.
-- Offline copy: updated (14-local-engine.js changed).
+- Offline copy: updated to version 1797642182-cfcf (14-local-engine.js sent).
 - Verified: build, client syntax, typecheck, server tests (255 pass), UI smoke (one flaky failure, passed on the
   re-run), full game, text fit, engine parity, CPU turn parity, special ops parity.
 

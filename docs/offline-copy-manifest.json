@@ -1,6 +1,6 @@
 {
  "note": "Files of the MJ Games offline copy as last published (tools/artifact-build.mjs --record).",
- "published": "2026-12-18T23:38:22.063Z",
+ "published": "2026-12-19T01:03:04.389Z",
  "files": {
   "client/assets/app-icon/favicon-32.png": "19d32e916be6c990bdd60b83e3ed6e339c72256b41626757c759dab000e4d7c4",
   "client/assets/app-icon/favicon.svg": "017811dcff126d0aed7ddae44d5eab545311a6f0aae4efba84c279b8b9f5a3db",
@@ -380,7 +380,7 @@
   "nw/js/13-projectiles.js": "cdfee528c538e4f8d275f45754586fddb94fbba7e41e4473465f96086fc0d753",
   "nw/js/13a-weapon-cam.js": "db61820d2e48e56690f13569bfc93afadff7bbbc20a1c4c4db71b41ef0c996f1",
   "nw/js/13b-projectile-profiles.js": "c00056800a720dd3fe8d972ee20a999fef718162d0aa914f2c1a1e280c13b83a",
-  "nw/js/14-local-engine.js": "7c30263807992062a38dfda62c4c369e8106045d69eb0553c7f54ba6624ae512",
+  "nw/js/14-local-engine.js": "0e8314c2af125dcd69e7f73d392d520d95ad249c74311efb1f3e410d097de1c8",
   "nw/js/15-cpu-ai.js": "ec22cacde710b014e823735c99752912f9f33c20e5ce08350f51f3142bdffd6b",
   "nw/js/15a-cpu-tactics.js": "4c0418e9c6cb1e4d573bd07d7a701a3044ec01430a1a5b5f3e9bbf9907219045",
   "nw/js/15b-cpu-world.js": "7c3d24c91366cccbb44a44f2b7b06e5bd6ba9af209ac17469ca8c3ea083ad36e",
