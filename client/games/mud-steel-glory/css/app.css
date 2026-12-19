@@ -1522,7 +1522,7 @@ body.deskfill .tray-reach { font-size: var(--size-micro); line-height: 1.25; }
   .sheet.finish > .sub { margin: 2px 0 6px; font-size: var(--size-label); }
   .finish-hero { height: clamp(110px, 17dvh, 130px); }
   .finish-keys { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 6px; }
-  .finish-keys .key:only-child { grid-column: 1 / -1; }
+  .finish-keys .key:only-child, .finish-keys .finish-home:nth-child(3) { grid-column: 1 / -1; }
   .finish-keys .key-amber { font-size: var(--size-body); }
   .sheet .fp-row { padding: 4px 0; }
   .fp-badges .badge svg { width: 44px; height: 44px; }
@@ -1536,6 +1536,9 @@ body.deskfill .tray-reach { font-size: var(--size-micro); line-height: 1.25; }
   .finish-fig .finish-hero { height: min(42dvh, 160px); }
   #sheet.finish .finish-body > .finish-podium, #sheet.finish .finish-body > .finish-keys { grid-column: 2; }
   #sheet.finish .finish-body > .finish-keys { margin: 0; align-self: start; }
+  /* Rematch, New game and Return to menu share one row so all three stay in view */
+  #sheet.finish .finish-keys:has(> .key:nth-child(3)) { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr); }
+  #sheet.finish .finish-keys .finish-home:nth-child(3) { grid-column: auto; }
 }
 /* an obstacle state's sheet on landscape phones: the tile beside the words and key, all in view */
 @media (orientation: landscape) and (max-height: 520px) {

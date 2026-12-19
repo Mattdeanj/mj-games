@@ -2162,7 +2162,7 @@
       phoneDrawer(side, null);
       return;
     }
-    if (g.phase === "over") { side.append(el("div", { class: "card" }, [el("h3", { text: g.players[g.winner].name + " wins!" }), el("button", { class: "key", text: "See the finish", onclick: winScreen }), el("button", { class: "key key-amber", text: "New game", onclick: function () { clearSave(); openSetup(); } })])); return; }
+    if (g.phase === "over") { side.append(el("div", { class: "card" }, [el("h3", { text: g.players[g.winner].name + " wins!" }), el("button", { class: "key", text: "See the finish", onclick: winScreen }), el("button", { class: "key key-amber", text: "New game", onclick: function () { clearSave(); openSetup(); } }), el("button", { class: "key", text: "Return to menu", onclick: goHome })])); return; }
     var p = E.current(g), lim = E.limit(g), left = E.left(g);
     var lamps = el("div", { class: "lamps", "aria-label": left + " of " + lim + " actions left", "data-tip": "Actions: 6 in 2H, 4 in 4H, 2 in 4L. Moving, shifting, a switch, repair or a trail run costs one. Rerolls, bumps, obstacle tries and gear cards are free." });
     for (var i = 0; i < 8; i++) {
@@ -3292,6 +3292,7 @@
     var next = [];
     if (!ui.online) next.push(el("button", { class: "key key-amber", text: "Rematch, same rigs", onclick: rematch }));
     next.push(el("button", { class: "key", text: "New game", onclick: function () { closeSheet(); clearSave(); if (ui.online) location.href = location.pathname; else openSetup(); } }));
+    next.push(el("button", { class: "key finish-home", text: "Return to menu", onclick: goHome }));
     kids.push(el("div", { class: "finish-keys" }, next));
     kids.push(el("h3", { class: "finish-h", text: "Expedition replay" }));
     var rp = replayEl(), stopReplay = typeof rp[rp.length - 1] === "function" ? rp.pop() : null;
@@ -3631,13 +3632,15 @@
         el("button", { class: "key", text: "How to play", onclick: function () { closeSheet(); howTo(); } }),
         el("button", { class: "key", text: "Trail guide (badges)", onclick: function () { closeSheet(); trailGuide(); } }),
         el("button", { class: "key", text: "Settings", onclick: function () { closeSheet(); settingsSheet(); } }),
-        el("button", { class: "key", text: "Home", onclick: function () { closeSheet(); if (ui.online) { window.MSGOnline.call("leave", {}); ui.online = null; g = null; document.body.classList.remove("cpu-turn"); var cb = $("#cpu-bar"); if (cb) cb.remove(); } homeKeys(); show("home"); rejoinCard(); } }),
+        el("button", { class: "key", text: "Home", onclick: goHome }),
         ui.online ? null : el("button", { class: "key key-two", "aria-label": "Game code (play on another device)", onclick: exportSheet }, [el("span", { text: "Game code" }), el("small", { text: "Play this game on another device" })]),
         ui.online ? null : el("button", { class: "key key-rust menu-abandon", text: "Abandon this game", onclick: abandonSheet })
       ]);
       $("#sheet").classList.add("menu-sheet");
     });
   }
+  // the Menu's Home key, also on the finish screen as "Return to menu" (a finished game stays saved: Home's Continue reopens it)
+  function goHome() { closeSheet(); if (ui.online) { window.MSGOnline.call("leave", {}); ui.online = null; g = null; document.body.classList.remove("cpu-turn"); var cb = $("#cpu-bar"); if (cb) cb.remove(); } homeKeys(); show("home"); rejoinCard(); }
   // Chunk 164: Abandon deleted the saved game in one tap, right under Game code. It now asks first,
   // with Keep playing as the lit key.
   function abandonSheet() {

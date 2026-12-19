@@ -643,7 +643,7 @@ for (const [w, h] of [[393, 852], [393, 660], [852, 393], [740, 360]]) {
   const f = await pG.evaluate(() => { const r = (s) => { const e = document.querySelector(s); return e && e.getBoundingClientRect(); }; const k = r(".finish-keys"), p = r(".finish-podium"), fig = r(".finish-fig"), map = r(".finish-map");
     return { keysTop: Math.round(k.top), keysBottom: Math.round(k.bottom), podBottom: Math.round(p.bottom), figR: Math.round(fig.right), podL: Math.round(p.left), figB: Math.round(fig.bottom), mapTop: map ? Math.round(map.top) : null,
       keys: [...document.querySelectorAll(".finish-keys .key")].map((b) => b.textContent), scrollTop: document.querySelector("#sheet").scrollTop }; });
-  check(f.keys.join("|") === "Rematch, same rigs|New game" && f.keysTop >= f.podBottom && (f.mapTop === null || f.mapTop > f.keysBottom), w + "x" + h + ": Rematch and New game sit under the standings, above the routes (" + JSON.stringify(f) + ")");
+  check(f.keys.join("|") === "Rematch, same rigs|New game|Return to menu" && f.keysTop >= f.podBottom && (f.mapTop === null || f.mapTop > f.keysBottom), w + "x" + h + ": Rematch, New game and Return to menu sit under the standings, above the routes (" + JSON.stringify(f) + ")");
   check(f.scrollTop === 0 && f.keysBottom <= h, w + "x" + h + ": the finish keys are in view when the sheet opens (end at " + f.keysBottom + ")");
   if (w > h) check(f.podL >= f.figR, w + "x" + h + ": the winner's picture sits beside the standings");
   else check(f.figB - 0 < h * 0.6, w + "x" + h + ": the winner's picture leaves room for the standings (ends at " + f.figB + ")");
