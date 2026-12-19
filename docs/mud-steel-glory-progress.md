@@ -94,6 +94,8 @@ Done:
   /mnt/project-files/msg-fixes/lefty-dock-before-after.png.
 
 Checked, not a problem:
+- 2026-12-19 00:30 UTC: 2-driver games to the finish at 768x1024, 1024x768, 1024x1366 and 360x780 with each dock
+  tab opened every 25 actions; finish sheet and reload on it: no text out of its box, no console errors.
 - 2026-12-18 23:30 UTC: Shape markers on: markers on the score bar and map tokens at 393x852, 393x660, 852x393 and
   1280x800; no text out of its box, no console errors. Haptics off is honoured by both buzz paths.
 - 2026-12-18 22:30 UTC: reduced motion (Playwright `reducedMotion: reduce`) sampled at every step of 2-driver games

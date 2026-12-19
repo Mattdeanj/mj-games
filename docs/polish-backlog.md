@@ -206,6 +206,9 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   the Gauntlet and Harbor Town waves' computer turns online. Each wants a parity script like `targeting-parity.mjs`. Movement left out so far: the world
   map's troop steps and pirates.
 ## Needs the owner's decision (do not build without asking)
+- (2026-12-19) SEAL deploy after firing: a ship that has already attacked this turn can still deploy the SEAL Team it
+  carries (offline and online; the deploy then marks it as having acted). Should a transport that fired be unable to
+  deploy its SEALs that turn? Not changed.
 - Undo after a move that set something off (found 2026-12-18 23:17, rules audit): both engines let a player take back
   a move that ran onto a hidden mine (3 damage, the mine gone), or that ran into a ship hidden in fog, and the board
   goes back exactly as it was, so the player keeps what the move showed (where the mine or the ship is) and loses
@@ -226,6 +229,9 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   a tower only shields its harbour. Should towers shoot at enemy ships in range each turn?
 
 ## Done
+- 2026-12-19 00:17: special operations rules audit (mines, SEAL load/deploy, boarding, harbors), offline and online
+  (tests/e2e/special-ops-parity.mjs). Fixed: SEALs took a teammate's island (both engines) or ship (online), and
+  online assault ships re-captured their own side's islands.
 - 2026-12-18 23:17: taking back a move (the Undo key) rules audit, offline and online: after a move both engines
   offer an undo that puts the board back exactly; after a second move the undo goes back to before it; any other
   action (attacks, torpedoes, Tomahawks, special weapons, mines, SEALs, harbors, boarding, radar, dives, helicopter
