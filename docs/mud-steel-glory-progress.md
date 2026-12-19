@@ -94,6 +94,10 @@ Done:
   /mnt/project-files/msg-fixes/lefty-dock-before-after.png.
 
 Checked, not a problem:
+- 2026-12-19 01:30 UTC: 4-driver games (2 people, 2 computers) and 2-driver games played to the finish at 320x568,
+  360x640, 640x360 and 568x320, every dock tab opened along the way, scanned for text out of its box, odd text and
+  console errors: clean. (The finish sheet's Close key hides its word on purpose behind the drawn X; laptop-style gear
+  card clamps overhang by 2-4 px inside their own ellipsis, not visible.)
 - 2026-12-19 00:30 UTC: 2-driver games to the finish at 768x1024, 1024x768, 1024x1366 and 360x780 with each dock
   tab opened every 25 actions; finish sheet and reload on it: no text out of its box, no console errors.
 - 2026-12-18 23:30 UTC: Shape markers on: markers on the score bar and map tokens at 393x852, 393x660, 852x393 and

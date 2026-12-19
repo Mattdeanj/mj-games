@@ -229,6 +229,10 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   a tower only shields its harbour. Should towers shoot at enemy ships in range each turn?
 
 ## Done
+- 2026-12-19 01:17: turn start rules audit (King of the Hill and Engineer points, shipyard income, dock goods, Harbor
+  Town yard, sailboats, icebergs, loose units boarding), offline and online (tests/e2e/turn-start-parity.mjs): engines
+  agree, rules hold. The match log's turn-start boarding lines now read "Black's F-35C Lightning II landed on a
+  Ford-class Aircraft Carrier" instead of "Player 1 f35 auto-loaded onto carrier".
 - 2026-12-19 00:17: special operations rules audit (mines, SEAL load/deploy, boarding, harbors), offline and online
   (tests/e2e/special-ops-parity.mjs). Fixed: SEALs took a teammate's island (both engines) or ship (online), and
   online assault ships re-captured their own side's islands.

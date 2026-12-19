@@ -283,6 +283,13 @@ function formatLogEntries(entries) {
       : null)],
     [new RegExp(`^Player ${P} built ${U} (?:at shipyard|on island) ${SQ}\\.$`), (m) =>
       `${getLogFleetName(m[1])} built ${withLogArticle(getLogUnitLabel(m[2]))} at ${getLogSquare(m[3], m[4])}.`],
+    // Turn start boarding: both engines write unit type ids ("Player 1 f35 auto-loaded onto carrier").
+    [new RegExp(`^Player ${P} ${U} auto-loaded onto ${U} at turn start\\.$`), (m) =>
+      `${getLogUnitRef(m[1], m[2])} landed on ${withLogArticle(getLogUnitLabel(m[3]))} at the start of the turn.`],
+    [new RegExp(`^Player ${P} ${U} auto-loaded a SEAL Team at turn start\\.$`), (m) =>
+      `${getLogUnitRef(m[1], m[2])} took a SEAL Team aboard at the start of the turn.`],
+    [new RegExp(`^Player ${P} ${U} auto-loaded (\\d+) infantry units? at turn start\\.$`), (m) =>
+      `${getLogUnitRef(m[1], m[2])} took ${m[3] === '1' ? 'a squad' : `${m[3]} squads`} aboard at the start of the turn.`],
   ];
 
   return entries.map((entry) => {

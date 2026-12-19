@@ -3,6 +3,32 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-19 01:17 UTC: rules audit (what happens at the start of a turn, offline and online); engines agree; clearer log lines for turn-start boarding; MSG checks, nothing new to fix
+- Run note: hourly run, both games. The two mains had the same files (1b2af93 / 66657ca, histories differ); nothing
+  new from ChatGPT (no unmerged branch changes MSG; codex/nw-cic-13 is Naval menu work, not merged). Busy check: the
+  only commit in the last 90 minutes without `Hourly-Plan: run` is the Vercel hosting one (vercel.json, .gitignore),
+  which touches neither game, so both games were free. The offline copy was current.
+- Rules audit, this run's area: the resource phase at the start of each fleet's turn. New check
+  `tests/e2e/turn-start-parity.mjs`: real boards of seven kinds (King of the Hill on open ocean, Three Isles and the
+  strait; Smear the Engineer; Harbor Town; Arctic; random 4-fleet), with island owners, docks, stored goods, banks,
+  points, the engineer flag, a ship parked on Harbor Town's yard, team games and loose SEALs, Marines and aircraft on
+  friendly and enemy ships shuffled; six turn starts chained per board with the same dice in both engines. Checks:
+  the local engine and the server agree on every unit, island, bank, score, yard, sailboat and log line; points go
+  only to the fleet whose turn it is and never two at once; a hill point needs the hill island with a dock (Three
+  Isles: holding the territory); an engineer point needs the flag; nothing boards an enemy ship or one on another
+  square. 40 boards (seed 1) and 140 boards (seed 7, 814 turn starts, 114 hill points, 44 engineer points, 425 units
+  boarded): all agree, no rule broken. Nothing to fix.
+- Polish found by the audit: both engines log turn-start boarding with unit type ids ("Player 1 f35 auto-loaded onto
+  carrier", "Player 1 amphibious auto-loaded 2 infantry units"), shown raw in the match log. `formatLogEntries`
+  (07-session-and-lobby.js) now words them "Black's F-35C Lightning II landed on a Ford-class Aircraft Carrier at the
+  start of the turn.", "... took a SEAL Team aboard ...", "... took 2 squads aboard ...". Engine log text unchanged.
+- Layout: `tests/e2e/text-fit.mjs` (4 screens, 17 views each) clean.
+- MSG: nothing new to fix. 4-driver games (2 people, 2 computers) and 2-driver games to the finish at 320x568,
+  360x640, 640x360 and 568x320 with every dock tab opened: no text out of its box, no odd text, no console errors.
+  MSG unit tests (46) pass.
+- Offline copy: see below.
+- Verified: build, client syntax, typecheck, server tests, UI smoke, full game, text fit, turn start parity.
+
 ## 2026-12-19 00:17 UTC: rules audit (mines, SEAL Teams, boarding and harbors, offline and online); team games let a SEAL take a teammate's island or ship; MSG checks, nothing new to fix
 - Run note: hourly run, both games. The two mains had the same files (6f56ce3 / c8e29aa, histories differ); nothing
   new from ChatGPT (no unmerged branch changes MSG). Busy check: every commit in the last 90 minutes carries
