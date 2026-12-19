@@ -1771,3 +1771,19 @@ button.tb-cell { cursor: pointer; }
 body.phone:has(#guide:not(.inline)):not(:has(#side.open)) .toast { top: calc(var(--guide-bottom, 280px) + 8px); }
 /* fix list 2026-12-18: landscape phones under 700 px wide (568x320, 667x375) keep the two-column page; the guided coach card sat centred over the trail panel it talks about, so it now sits over the map column */
 @media (orientation: landscape) and (max-height: 520px) { body:not(.phone):not(.deskfill) .coach.guide:not(.inline) { left: calc(12px + env(safe-area-inset-left)); bottom: calc(8px + env(safe-area-inset-bottom)); transform: none; width: calc(53% - 18px); max-height: calc(100% - 64px); overflow-y: auto; padding: 10px 12px; } body:not(.phone):not(.deskfill) .coach.guide:not(.inline) p:not(.coach-k) { margin-bottom: 8px; } }
+
+/* Owner (2026-12-19): an obstacle shows a terrain picture and one terrain chip, like a trail. */
+/* the chip takes its terrain's own colour (as on the state card), icon included */
+.run.run-obstacle .run-stage.t-R, .run.has-scene.run-obstacle .run-stage.now.t-R { background: var(--steel-light); }
+.run.run-obstacle .run-stage.t-S, .run.has-scene.run-obstacle .run-stage.now.t-S { background: var(--gold-base); }
+.run.run-obstacle .run-stage.t-W, .run.has-scene.run-obstacle .run-stage.now.t-W { background: var(--blue); }
+.run.run-obstacle .run-stage.t-N, .run.has-scene.run-obstacle .run-stage.now.t-N { background: var(--steel-glint); }
+.run.run-obstacle .run-stage.t-M, .run.has-scene.run-obstacle .run-stage.now.t-M { background: var(--mud-hi); }
+.run.run-obstacle .run-stage.t-R :is(b, small), .run.run-obstacle .run-stage.t-N :is(b, small) { color: var(--graphite); }
+.run.run-obstacle .run-stage.t-S :is(b, small) { color: var(--amber-ink); }
+.run.run-obstacle .run-stage:is(.t-W, .t-M) :is(b, small) { color: var(--ivory); }
+.run.has-scene.run-obstacle .run-stage .rs-ic { display: inline; }
+.run.run-obstacle .run-stage.red { outline: 2px solid var(--red); outline-offset: -2px; }
+.obs-block .stages { margin: 0 0 6px; }
+.tile.has-terr text { font-size: 9px; }
+.tile.has-terr text.terr { font-size: 8px; stroke-width: 1.4; }

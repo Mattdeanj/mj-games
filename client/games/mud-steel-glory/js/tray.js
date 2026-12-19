@@ -305,6 +305,22 @@
     if (advanced) o.justDone = a.stage - 1;
     return strip(tr, a.stage, o);
   }
+  // Owner (2026-12-19): an obstacle reads like a trail: its name, a picture of its terrain and
+  // one terrain chip in the trail colours (icon, word, target), so you can see what you're up against.
+  function obstacleStrip(state, a, rig) {
+    var D = root.MSGData, T = D.TERRAIN[a.terrain] || D.TERRAIN.P, red = a.target >= 30;
+    var view = root.MSGEngine.trailById(D.TERRAIN_ART[a.terrain]);
+    var w = strip({ name: D.states[state].name + " obstacle", difficulty: 0, state: state, art: view && view.art,
+      stages: [{ terrain: a.terrain, target: a.target }] }, 0, { rig: rig });
+    w.classList.add("run-obstacle");
+    w.querySelector(".run-head .diff").textContent = red ? "Red: gear card" : T.name + " obstacle";
+    var chip = w.querySelector(".run-stage");
+    chip.title = T.name + " obstacle: roll " + a.target + " or more" + (red ? ". Red: beat it for a gear card." : ".");
+    chip.setAttribute("aria-label", chip.title);
+    if (red) chip.classList.add("red");
+    w.querySelector(".run-strip").setAttribute("aria-label", T.name + " obstacle");
+    return w;
+  }
   // Brief overlay after a failed trail stage: the strip with the stage cracked.
   function failFlash(trailId, stage, rig) {
     var tr = root.MSGEngine.trailById(trailId); if (!tr) return;
@@ -325,13 +341,7 @@
     var tot = E.total(g, p, a), short = tot < a.target, gap = a.target - tot;
     var box = document.createElement("section"); box.className = "tray card" + (watch ? " tray-watch" : ""); box.setAttribute("aria-label", watch ? p.name + "'s dice" : "Dice tray");
     if (a.kind === "trail") box.append(stageStrip(g, a, p.rig));
-    else {
-      var oh = document.createElement("div"); oh.className = "run-head";
-      oh.innerHTML = "<span class='run-name'></span><span class='diff'></span>";
-      oh.firstChild.textContent = D.states[p.at].name + " obstacle";
-      oh.lastChild.textContent = a.target >= 30 ? "red: gear" : "obstacle";
-      box.append(oh);
-    }
+    else box.append(obstacleStrip(p.at, a, p.rig));
     // target + total bar. Damage comes straight off the total, so the meter shows it as its own
     // readout ("Damage −7") and as a red stretch of bar: the ground the damage cost this roll.
     var dmgOn = p.damage > 0 && !g.t.fx["zip-ties"], dmgOff = p.damage > 0 && !dmgOn, lost = dmgOn ? p.damage : 0;

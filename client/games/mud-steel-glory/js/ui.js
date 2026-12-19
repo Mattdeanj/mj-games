@@ -1454,7 +1454,7 @@
       tile.prepend(sv("circle",{class:"reveal-ring",r:14}));
     }
     var title=D.states[state].name+" · "+D.TERRAIN[ob.terrain].name+" "+ob.target;
-    var art=E.trailById(({R:"t36",W:"t23",S:"t17",N:"t9",M:"t28"})[ob.terrain] || "t5");
+    var art=E.trailById(D.TERRAIN_ART[ob.terrain] || "t5");
     toast(title);
     var note=$("#toast");
     note.classList.add("field-find");
@@ -1547,6 +1547,8 @@
         tile.append(sv("rect", { x: -11, y: -11, width: 22, height: 22, rx: 3, fill: shown ? terrainFill(shown.terrain) : "url(#leather-tile)" }));
         if (!shown) tile.append(sv("path", { class: "stitch", d: "M-8-9H8Q9-9 9-8V8Q9 9 8 9H-8Q-9 9-9 8V-8Q-9-9-8-9Z" }));
         var t2 = sv("text", {}); t2.textContent = pickN ? String(pickN) : shown ? shown.target : "?"; tile.append(t2);
+        // owner (2026-12-19): a known tile says its terrain (icon over the number), not just a colour
+        if (shown && !pickN) { tile.classList.add("has-terr"); var ti = sv("text", { class: "terr", y: -5.6 }); ti.textContent = D.TERRAIN[shown.terrain].icon; tile.insertBefore(ti, t2); t2.setAttribute("y", 4); }
         marks.append(tile);
       }
     });
@@ -1995,6 +1997,7 @@
     }
     else {
       var o = g.obstacles[k], peek = peekOf(me, k), seen = o.revealed ? o : peek;
+      if (seen) kids.push(obstaclePrint(seen));
       // the obstacle tile itself: terrain + number once known, a face-down tile otherwise
       kids.push(el("div", { class: "obs-tile" + (seen ? " t-" + seen.terrain : " hidden") + (seen && seen.target >= 30 ? " red" : "") }, [
         el("b", { text: seen ? String(seen.target) : "?" }),
@@ -2009,6 +2012,11 @@
     if (st.kind !== "trail") $("#sheet").classList.add("obs-sheet"); // chunk 149: landscape phones put the tile beside the words
   }
 
+  // A picture of an obstacle's terrain (a trail print of that ground), like a trail's print.
+  function obstaclePrint(o) {
+    var view = E.trailById(D.TERRAIN_ART[o.terrain] || "t5");
+    return el("img", { class: "state-print obs-print", alt: "", loading: "lazy", src: view.art, title: D.TERRAIN[o.terrain].name });
+  }
   // Chunk 104: each chip names its terrain ("∴ Sand 33"), not just a glyph; during a run on this
   // trail the stage being rolled is marked (now = its index) and the cleared ones are ticked.
   function stageChips(stages, now) {
@@ -2409,6 +2417,10 @@
       // Chunk 70: one block like a trail's (obstacle line, then Set it up + Attempt side by side
       // on phones via the Batch 12 CSS, the advice under them).
       var o = g.obstacles[p.at], ob = el("div", { class: "obs-block" });
+      // owner (2026-12-19): like a trail, a picture of the terrain and its chip (icon, word, target)
+      // (short landscape phones skip the picture so Attempt stays in view)
+      if (!isShortLand()) ob.append(obstaclePrint(o));
+      ob.append(stageChips([{ terrain: o.terrain, target: o.target }], null));
       // chunk 195: what getting stuck costs, and the red obstacle's gear card, on the card itself
       ob.append(el("p", { class: "obs-line", text: "Obstacle: " + D.TERRAIN[o.terrain].name + " " + o.target + ". The attempt is free; getting stuck costs damage and ends your turn." + (o.target >= 30 ? " Red: beat it for a gear card." : "") }));
       // The owner (2026-12-16): no odds, setup advice or warnings before an attempt; you set the rig up during it.

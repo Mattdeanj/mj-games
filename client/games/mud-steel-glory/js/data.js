@@ -18,6 +18,9 @@
     M: { id: "M", name: "Mud", icon: "◍" }
   };
 
+  // A trail print that shows each terrain, for obstacles (which have no art of their own).
+  var TERRAIN_ART = { R: "t36", W: "t23", S: "t17", N: "t9", M: "t28", P: "t5" };
+
   // Terrain-response modes on the rig card. Slippery covers snow and water.
   var MODES = [
     { id: "auto", name: "Auto", matches: [] },
@@ -174,7 +177,7 @@
   });
 
   return {
-    TERRAIN: TERRAIN, MODES: MODES, states: states, trails: trails, gear: gear, gearIds: GEAR.map(function (g) { return g[0]; }), rigs: rigs,
+    TERRAIN: TERRAIN, TERRAIN_ART: TERRAIN_ART, MODES: MODES, states: states, trails: trails, gear: gear, gearIds: GEAR.map(function (g) { return g[0]; }), rigs: rigs,
     COLORS: ["#e0a33a", "#4fa3c7", "#c75a4f", "#7fb069"],
     TC: { "2H": { actions: 6, rerolls: 0 }, "4H": { actions: 4, rerolls: 1 }, "4L": { actions: 2, rerolls: 2 } },
     TIRE_D4: { H: 1, M: 2, L: 3 },
