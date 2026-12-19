@@ -242,7 +242,15 @@ Checked, not a problem:
   1280x800, 320x568, 360x640, 667x375 and 1024x768 (reduced motion), text scanned for overflow: no console errors, no
   refused or stalled turns. Layout, a11y, dashboard, dice, guided, passport, atlas and living trails tests pass. No
   game file changed.
+- 2026-12-19 22:30 UTC: 3-driver games to the finish at 430x932, 375x812, 812x375 and 932x430 (reduced motion), every
+  dock tab opened every 30 moves, text scanned for overflow: no console errors, no refused or stalled turns. Three
+  layout problems found (below, Open). No game file changed.
 Open:
+- Found 2026-12-19 22:30 UTC, not fixed (layout, in js/ui.js / css/app.css, changed by the unmerged branch
+  claude/project-thread-ik0bhd): at 812x375 the computer's bar text "Computer 1 is driving…" is 6 px wider than its
+  box and ends in "…" (`.cpu-bar .cpu-who`); at 430x932 a gear card's text in the Gear panel runs 4 px past its box
+  (same clamp as below); at 812x375 the damage toast ("Computer 1 took 1 damage (close call)") sits over the bottom
+  of the claim card's "See the finish" key when a claim pass also cost damage.
 - Found 2026-12-19 21:30 UTC, not fixed (layout, in css/app.css, changed by the unmerged branch
   claude/project-thread-ik0bhd): on 667x375 the hand's gear card text runs 4 px past its box ("Tether an opponent in
   your sta...", `.hand.roomy .gcard.small .gcard-text`), so a word is cut by the 3-line clamp.
