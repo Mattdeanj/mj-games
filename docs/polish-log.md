@@ -26,7 +26,9 @@ date and time, what changed (commit), how it was verified, or why nothing shippe
 - MSG: nothing new to fix. 4-driver games (2 people, 2 computers) and 2-driver games to the finish at 320x568,
   360x640, 640x360 and 568x320 with every dock tab opened: no text out of its box, no odd text, no console errors.
   MSG unit tests (46) pass.
-- Offline copy: see below.
+- Offline copy: updated to version 1797644135-aaac with an in-place edit of nw/js/07-session-and-lobby.js. The live
+  copy had newer versions from the "Improve both games on desktop" thread (desk layout files not on main yet, and its
+  own 07 file), so this run changed only its own lines and left that thread's files as they were.
 - Verified: build, client syntax, typecheck, server tests, UI smoke, full game, text fit, turn start parity.
 
 ## 2026-12-19 00:17 UTC: rules audit (mines, SEAL Teams, boarding and harbors, offline and online); team games let a SEAL take a teammate's island or ship; MSG checks, nothing new to fix

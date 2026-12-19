@@ -1,6 +1,6 @@
 {
  "note": "Files of the MJ Games offline copy as last published (tools/artifact-build.mjs --record).",
- "published": "2026-12-19T01:03:04.389Z",
+ "published": "2026-12-19T01:35:40.959Z",
  "files": {
   "client/assets/app-icon/favicon-32.png": "19d32e916be6c990bdd60b83e3ed6e339c72256b41626757c759dab000e4d7c4",
   "client/assets/app-icon/favicon.svg": "017811dcff126d0aed7ddae44d5eab545311a6f0aae4efba84c279b8b9f5a3db",
@@ -361,7 +361,7 @@
   "nw/js/05-units.js": "e324c405184a15a52f83059546444b74f3860dbc8743293c7e840b5867b10775",
   "nw/js/06-game-state.js": "724dad911af6e0654d34f78e40fc1c63292906a0e7507a5442474a40b98385cf",
   "nw/js/06b-connection-status.js": "ab5f8adfaf45db0cece946b2a54182fa87faa6560ad24cdbe4b79bfe831dc7ce",
-  "nw/js/07-session-and-lobby.js": "014d571446e2de79bfa58eeb9a78734de31533717f49ac2824b9c18fe799d674",
+  "nw/js/07-session-and-lobby.js": "80222c04d02e935f51e563ab3ed1b01047eac1a8ddbc72ab3971fb433a25a3fd",
   "nw/js/07a-scenarios.js": "e505d047be9ef2109eabb98b1ece5fa383f4e10637e556239646b8fc83ce1c9f",
   "nw/js/07b-turn-reminders.js": "7899aad960c5e2b0591daa2341afc722dd55b34908144759f361b651b5b67a32",
   "nw/js/07c-invites.js": "075eda94c197d848e3ba130a89475031683b0278759574f455f07124c0d0a97a",
