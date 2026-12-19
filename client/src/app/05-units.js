@@ -853,6 +853,30 @@ function getHarborTownApproachChannelKeys() {
   ];
 }
 
+// True when every yard on the map can reach every other by sea (ships step to any of the 8 squares around them),
+// with islands on the given squares.
+function areShipyardsConnectedBySea(map, islandCells) {
+  const yards = map.shipyards || [];
+  if (yards.length < 2) return true;
+  const land = new Set(islandCells.map((cell) => `${cell.row},${cell.col}`));
+  const seen = new Set([`${yards[0].row},${yards[0].col}`]);
+  const queue = [[yards[0].row, yards[0].col]];
+  while (queue.length) {
+    const [row, col] = queue.shift();
+    for (let dr = -1; dr <= 1; dr += 1) {
+      for (let dc = -1; dc <= 1; dc += 1) {
+        const r = row + dr;
+        const c = col + dc;
+        const key = `${r},${c}`;
+        if (r < 0 || c < 0 || r >= map.gridSize || c >= map.gridSize || seen.has(key) || land.has(key)) continue;
+        seen.add(key);
+        queue.push([r, c]);
+      }
+    }
+  }
+  return yards.every((yard) => seen.has(`${yard.row},${yard.col}`));
+}
+
 function createBalancedRandomIslandLayout(map, options = {}) {
   const { frozen = false, density = gameSetupSettings.islandDensity, reservedKeys = new Set() } = options;
   const reserved = getReservedStartingKeys(map);
@@ -885,8 +909,15 @@ function createBalancedRandomIslandLayout(map, options = {}) {
     }
   }
 
-  const chosenLeft = shuffleInPlace([...leftCandidates]).slice(0, sideCount);
-  const chosenRight = shuffleInPlace([...rightCandidates]).slice(0, sideCount);
+  // A dense board can, rarely (about 1 in 2,000), ring a fleet's yard with islands so it can never sail out;
+  // deal again until every yard can reach every other by sea (the server does the same, dice for dice).
+  let chosenLeft = shuffleInPlace([...leftCandidates]).slice(0, sideCount);
+  let chosenRight = shuffleInPlace([...rightCandidates]).slice(0, sideCount);
+  for (let attempt = 0; attempt < 20 && reservedKeys.size === 0
+    && !areShipyardsConnectedBySea(map, [...chosenLeft, ...chosenRight, ...(reserved.has(centerKey) ? [] : [{ row: centerRow, col: centerCol }])]); attempt += 1) {
+    chosenLeft = shuffleInPlace([...leftCandidates]).slice(0, sideCount);
+    chosenRight = shuffleInPlace([...rightCandidates]).slice(0, sideCount);
+  }
   const leftIslands = chosenLeft.map((cell, index) => {
     const value = sideValues[index] ?? 1;
     return { row: cell.row, col: cell.col, value, isFrozen: frozen };

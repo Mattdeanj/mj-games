@@ -213,8 +213,10 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   `tests/e2e/mixed-seat-parity.mjs`), the training missions and campaign, solo and co-op, offline and online (2026-12-19
   13:17, `tests/e2e/mission-parity.mjs`), Capture the Flag and Smear the Engineer played by people through the real
   tap path (2026-12-19 14:17, `tests/e2e/flag-people-parity.mjs`), boards from the custom board editor, which boards
-  may be played, the opening board and whole games (2026-12-19 15:17, `tests/e2e/custom-board-parity.mjs`)): next,
-  the Strait map and the island density setting (scarce / dense) through setup and a game. Each wants a parity script like `targeting-parity.mjs`.
+  may be played, the opening board and whole games (2026-12-19 15:17, `tests/e2e/custom-board-parity.mjs`), the
+  Strait map and the island density setting, opening boards and whole games (2026-12-19 16:17,
+  `tests/e2e/strait-density-parity.mjs`)): next, the Three Isles map played through by people and computers, then
+  the Arctic map's icebergs over a whole game (drift, blocking, what they do to moves). Each wants a parity script like `targeting-parity.mjs`.
 - [2] World map stand-offs (found 2026-12-19 09:17, `cpu-world-game-parity.mjs`): in some 3-4 fleet world games
   (e.g. a carrier game, P1+P3 against P2+P4) the computer side holding most of the map keeps massing continent Marines
   (one fleet had 535 by turn 22, 850+ units on the board) instead of hunting the last enemy carrier or taking the last
@@ -241,6 +243,11 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   win. Is ferrying a flag aboard meant to be allowed, or should a squad with a flag stay on its own feet?
 
 ## Done
+- 2026-12-19 16:17: Strait map and island density rules audit (tests/e2e/strait-density-parity.mjs, new): 180
+  opening boards a seed (Strait, random, Arctic; scarce, normal, dense; 2-4 fleets) agree offline and online, and
+  16 games each played through. Fixed in both engines: about 1 dense random or Arctic board in 2,000 ringed a
+  fleet's yard with islands so it could never sail out; the islands are now dealt again until every yard reaches
+  every other by sea (`areShipyardsConnectedBySea`, 05-units.js and roomManager.ts; server/tests/island-walls.test.ts).
 - 2026-12-19 15:17: custom board editor rules audit (tests/e2e/custom-board-parity.mjs, new): random boards as the
   editor lets you lay them plus boards it must refuse (an island on any fleet's yard, overlap, too few, off the
   board), 2-4 fleets; the lobby and the server agree on which may be played; opening boards match offline and online

@@ -3,6 +3,37 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-19 16:17 UTC: rules audit (the Strait map and island density, offline and online); dense boards could wall a fleet's yard in, fixed in both engines; MSG played and read through, nothing to fix
+- Run note: hourly run, both games. The two mains had the same files (3138c8f / 40bbdd1, histories differ); nothing
+  new from ChatGPT. Busy check: every commit in the last 90 minutes carries `Hourly-Plan: run`, so both games were
+  free. No other run was working. The offline copy was current (1797694553-1e7e).
+- Rules audit, this run's area: the Strait map and the island density setting (scarce / normal / dense), the queue's
+  next item. New check `tests/e2e/strait-density-parity.mjs` (built on `custom-board-parity.mjs`): 180 opening boards
+  a run (Strait, random and Arctic in turn, every density, 2-4 fleets, five game modes, team modes, all weathers),
+  built offline and online with the same dice and compared (islands, values, frozen, hill, yards, units, banks,
+  turn, land squares, flags, icebergs); no ship or yard on land or an iceberg; random boards hold 9 / 13 / 29
+  islands (scarce / normal / dense) with even halves, Arctic ones 2 / 4 / 6 icebergs; every yard can reach every
+  other by sea. Then 16 games a seed on the Strait and on scarce and dense random boards, people and computers mixed,
+  every pick replayed online from the seat's own device and refused from anyone else's (fair view, escort rule, no
+  attack on your own side, used-up moves).
+- Found and fixed (both engines, offline and online, agreeing dice for dice): about 1 dense random or Arctic board
+  in 2,000 ringed a fleet's yard with islands (e.g. P1's yard at 5,0 with islands on every square around it but
+  one, itself closed in), so its ships and everything it built could never sail out. The board maker now deals the
+  islands again (up to 20 times) until every yard can reach every other by sea (`areShipyardsConnectedBySea` in
+  05-units.js and server/roomManager.ts; Harbor Town's fixed map left as it was). Icebergs aren't counted: they
+  drift. Server test `server/tests/island-walls.test.ts` (2,500 dense boards per layout; fails before, passes after).
+  Scarce and normal boards never walled anyone in (24,000 checked), nor did the 120 Strait boards.
+- Results: two seeds, 360 opening boards, 32 games, 10,776 picks replayed online (people 5,697, computers 5,079),
+  12,460 sent from the wrong device (all refused). All agree.
+- Layout: `tests/e2e/text-fit.mjs` clean.
+- MSG (priority D): no game file changed. Played Boss-vs-Boss games to the finish through the real UI at 393x660
+  and 740x360 with reduced motion on, and at 1280x800, scanning every 6 steps for text out of its box and console
+  errors: clean. Read through js/engine.js's actions (free obstacle try after the last action, shifts, tow strap,
+  trades, drone survey) and server/msgRooms.ts: nothing to fix. css/app.css, js/ui.js and sw.js left alone (unmerged
+  branch claude/project-thread-ik0bhd changes them).
+- Verified: build, client syntax, typecheck, server tests (263), UI smoke, full game, text fit, setup parity, custom
+  board parity, Strait and density parity (two seeds).
+
 ## 2026-12-19 15:17 UTC: rules audit (boards from the custom board editor, offline and online); with 3-4 fleets the editor let an island sit on a fleet's starting yard, fixed; MSG small-landscape roll layout found (file held by an open branch)
 - Run note: hourly run, both games. The two mains had the same files (60f04fa / 1fbf0f3, histories differ); nothing
   new from ChatGPT. Busy check: every commit in the last 90 minutes carries `Hourly-Plan: run`, so both games were

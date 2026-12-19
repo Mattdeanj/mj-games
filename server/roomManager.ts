@@ -1504,6 +1504,30 @@ function getHarborTownApproachChannelKeys(): string[] {
   ];
 }
 
+// True when every yard on the map can reach every other by sea (ships step to any of the 8 squares around them),
+// with islands on the given squares.
+function areShipyardsConnectedBySea(map: MapData, islandCells: Array<{ row: number; col: number }>): boolean {
+  const yards = map.shipyards ?? [];
+  if (yards.length < 2) return true;
+  const land = new Set(islandCells.map((cell) => `${cell.row},${cell.col}`));
+  const seen = new Set([`${yards[0].row},${yards[0].col}`]);
+  const queue: Array<[number, number]> = [[yards[0].row, yards[0].col]];
+  while (queue.length) {
+    const [row, col] = queue.shift() as [number, number];
+    for (let dr = -1; dr <= 1; dr += 1) {
+      for (let dc = -1; dc <= 1; dc += 1) {
+        const r = row + dr;
+        const c = col + dc;
+        const key = `${r},${c}`;
+        if (r < 0 || c < 0 || r >= map.gridSize || c >= map.gridSize || seen.has(key) || land.has(key)) continue;
+        seen.add(key);
+        queue.push([r, c]);
+      }
+    }
+  }
+  return yards.every((yard) => seen.has(`${yard.row},${yard.col}`));
+}
+
 function createBalancedRandomIslandLayout(
   map: MapData,
   density: GameSetupSettings['islandDensity'] = 'normal',
@@ -1541,8 +1565,16 @@ function createBalancedRandomIslandLayout(
     }
   }
 
-  const chosenLeft = shuffleInPlace([...leftCandidates], random).slice(0, sideCount);
-  const chosenRight = shuffleInPlace([...rightCandidates], random).slice(0, sideCount);
+  // A dense board can, rarely (about 1 in 2,000), ring a fleet's yard with islands so it can never sail out;
+  // deal again until every yard can reach every other by sea (the client does the same, dice for dice).
+  const extraReserved = options.reservedKeys?.size ?? 0;
+  let chosenLeft = shuffleInPlace([...leftCandidates], random).slice(0, sideCount);
+  let chosenRight = shuffleInPlace([...rightCandidates], random).slice(0, sideCount);
+  for (let attempt = 0; attempt < 20 && extraReserved === 0
+    && !areShipyardsConnectedBySea(map, [...chosenLeft, ...chosenRight, ...(reserved.has(centerKey) ? [] : [{ row: centerRow, col: centerCol }])]); attempt += 1) {
+    chosenLeft = shuffleInPlace([...leftCandidates], random).slice(0, sideCount);
+    chosenRight = shuffleInPlace([...rightCandidates], random).slice(0, sideCount);
+  }
 
   if (chosenLeft.length !== sideCount || chosenRight.length !== sideCount) {
     throw new Error('Unable to build a balanced random island map.');

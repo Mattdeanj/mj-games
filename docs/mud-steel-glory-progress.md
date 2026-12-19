@@ -126,6 +126,9 @@ Done:
   check in tests/online-signin.mjs (real Socket.IO; fails before, passes after).
 
 Checked, not a problem:
+- 2026-12-19 16:30 UTC: Boss-vs-Boss games to the finish through the real UI at 393x660 and 740x360 with reduced
+  motion on, and at 1280x800, scanned every 6 steps for text out of its box and console errors: clean. js/engine.js
+  actions and server/msgRooms.ts read through: nothing to fix.
 - 2026-12-19 10:30 UTC: quick and trail list games (one computer) to the finish at 393x852, 393x660, 852x393 and
   1280x800, scanned every 7th step for odd text ("undefined", "NaN", "1 points"...), unnamed controls and console
   errors: clean. server/msgRooms.ts and js/online.js read through: nothing to fix.
