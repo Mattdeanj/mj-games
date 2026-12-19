@@ -32,6 +32,7 @@ date and time, what changed (commit), how it was verified, or why nothing shippe
   the rest and like online (06-game-state.js).
 - After: 300 games (seed 7) and 150 games (seed 1): client and server agree on every game, no rule problems.
 - Layout: `tests/e2e/text-fit.mjs` (4 screens, 17 views each) clean.
+- Offline copy: updated to version 1797647473-15e6 (nw/js/03-maps.js and 06-game-state.js sent).
 - Verified: build, client syntax, typecheck, server tests (255 pass), UI smoke, full game, text fit, winner parity,
   computer-in-modes parity, setup parity.
 
