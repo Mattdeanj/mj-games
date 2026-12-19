@@ -288,6 +288,8 @@ function syncLobbySettingsForm() {
   customLayoutStatus.textContent =
     selectedCount === 0
       ? `No custom board saved yet. Select ${requiredIslands} island tiles.`
+      : selectedCount === requiredIslands && !isReady
+      ? 'An island sits on a fleet\'s starting yard. Edit the board to move it.'
       : `${selectedCount}/${requiredIslands} island tiles selected.`;
   customLayoutStatus.classList.toggle('ready', isReady);
   if (startGameButton) {

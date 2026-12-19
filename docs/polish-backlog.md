@@ -212,8 +212,9 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   and team games with people and computers mixed, fog handed over (2026-12-19 12:17,
   `tests/e2e/mixed-seat-parity.mjs`), the training missions and campaign, solo and co-op, offline and online (2026-12-19
   13:17, `tests/e2e/mission-parity.mjs`), Capture the Flag and Smear the Engineer played by people through the real
-  tap path (2026-12-19 14:17, `tests/e2e/flag-people-parity.mjs`)): next, the custom board editor's boards
-  (`customIslandCells`) through setup and a game. Each wants a parity script like `targeting-parity.mjs`.
+  tap path (2026-12-19 14:17, `tests/e2e/flag-people-parity.mjs`), boards from the custom board editor, which boards
+  may be played, the opening board and whole games (2026-12-19 15:17, `tests/e2e/custom-board-parity.mjs`)): next,
+  the Strait map and the island density setting (scarce / dense) through setup and a game. Each wants a parity script like `targeting-parity.mjs`.
 - [2] World map stand-offs (found 2026-12-19 09:17, `cpu-world-game-parity.mjs`): in some 3-4 fleet world games
   (e.g. a carrier game, P1+P3 against P2+P4) the computer side holding most of the map keeps massing continent Marines
   (one fleet had 535 by turn 22, 850+ units on the board) instead of hunting the last enemy carrier or taking the last
@@ -240,6 +241,14 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   win. Is ferrying a flag aboard meant to be allowed, or should a squad with a flag stay on its own feet?
 
 ## Done
+- 2026-12-19 15:17: custom board editor rules audit (tests/e2e/custom-board-parity.mjs, new): random boards as the
+  editor lets you lay them plus boards it must refuse (an island on any fleet's yard, overlap, too few, off the
+  board), 2-4 fleets; the lobby and the server agree on which may be played; opening boards match offline and online
+  with the same dice; then whole games replayed online seat by seat. Fixed (client, offline and the lobby of online
+  rooms): with 3 or 4 fleets the editor let you put an island on the 3rd or 4th fleet's starting yard (mid top / mid
+  bottom edge), which the server refuses; offline that fleet's carrier group then started on land, online the room
+  couldn't start. The editor now greys out and marks those yards (`getCustomBoardMapData`, 05-units.js), a saved
+  board keeps only islands that may still stand, and the lobby says when an island sits on a yard.
 - 2026-12-19 14:17: Capture the Flag and Smear the Engineer played by people rules audit
   (tests/e2e/flag-people-parity.mjs, new): people's moves go through the real tap path (`handleTileClick` on the
   squares the board lights up, stacks as the stack picker offers them), leaning towards loose flags and home yards.

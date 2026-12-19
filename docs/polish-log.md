@@ -3,6 +3,40 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-19 15:17 UTC: rules audit (boards from the custom board editor, offline and online); with 3-4 fleets the editor let an island sit on a fleet's starting yard, fixed; MSG small-landscape roll layout found (file held by an open branch)
+- Run note: hourly run, both games. The two mains had the same files (60f04fa / 1fbf0f3, histories differ); nothing
+  new from ChatGPT. Busy check: every commit in the last 90 minutes carries `Hourly-Plan: run`, so both games were
+  free. No other run was working. The offline copy was current (1797693211-15d2).
+- Rules audit, this run's area: boards from the custom board editor (`customIslandCells`), the queue's next item. New
+  check `tests/e2e/custom-board-parity.mjs` (built on `mixed-seat-parity.mjs`): 160 boards a run, 2-4 fleets, five
+  game modes, two in three laid as the editor lets you (any square it leaves tappable, some leaning to the edges where
+  the fleets start), one in three that it must refuse (an island on a yard, the 3rd and 4th fleets' included, two on
+  one square, too few, off the board). Checked: the lobby (`isCustomBoardReady`) and the server
+  (`createInitialGameState`, which refuses to open the room) agree on every board; the opening board offline and
+  online with the same dice (islands and values, the hill, yards, every unit, banks, turn, land squares, flags); no
+  ship or yard on land; then 16 games per seed played through with people and computers mixed, every pick replayed
+  online from the seat's own device and refused from anyone else's; fair view, escort rule, no attack on your own
+  side, used-up moves.
+- Found and fixed (client: offline games and the lobby of online rooms): with 3 or 4 fleets the editor offered the
+  3rd and 4th fleets' starting yards (mid top and mid bottom edge) as island squares; it only knew the map's two
+  yards. Online the server refused the board ("Custom islands cannot be placed on starting tiles"), so the room
+  couldn't start; offline the game started with that fleet's carrier group on land. The editor now lays the board
+  on the map with every seat's yard (`getCustomBoardMapData` in 05-units.js, used by `isReservedCustomTile` and
+  `isCustomBoardReady`; the editor greys out and labels those yards), opening a saved board drops an island that
+  now sits on a yard, and the lobby says "An island sits on a fleet's starting yard. Edit the board to move it."
+  The new check fails before the fix (66 problems in 90 boards) and passes after.
+- Results: two seeds, 320 boards (212 playable, 108 refused by both), 212 opening boards compared, 32 games, 10,248
+  picks replayed online (people 5,427, computers 4,821), 12,011 sent from the wrong device (all refused). All agree.
+- Layout: `tests/e2e/text-fit.mjs` clean; the custom board editor with the 3rd fleet's yard checked at 393x852.
+- MSG (priority D): no game file changed. Checked: a long-time player's Expedition Passport (9999 games, all badges,
+  30 logbook trips) at six sizes, and the dice tray's names and pressed states mid-roll; clean. Found, not fixed:
+  on 568x320 to 667x375 landscape phones the map hides during a roll, leaving half the screen empty with the run
+  in a narrow column and Send it below the fold. The rule is in css/app.css, which the unmerged branch
+  claude/project-thread-ik0bhd changes, and it needs a landscape roll layout (design), so it's logged in the Fixes
+  list. Unit tests (46), smoke, a11y, dice, dashboard pass.
+- Verified: build, client syntax, typecheck, server tests (261), UI smoke, full game, text fit, custom board parity
+  (two seeds).
+
 ## 2026-12-19 14:17 UTC: rules audit (Capture the Flag and Smear the Engineer played by people, offline and online); a flag left behind when its Marine Squad sailed aboard, fixed in both engines; MSG phone test's last flaky check pinned down
 - Run note: hourly run, both games. The two mains had the same files (65733cb / 9e47b06, histories differ); nothing
   new from ChatGPT. Busy check: every commit in the last 90 minutes carries `Hourly-Plan: run`, so both games were

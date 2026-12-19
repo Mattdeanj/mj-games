@@ -1079,7 +1079,7 @@ function renderCustomBoardEditor() {
     customBoardDraft.map((cell, index) => [`${cell.row},${cell.col}`, index]),
   );
   const shipyardLookup = new Map(
-    currentMapData.shipyards.map((shipyard) => [`${shipyard.row},${shipyard.col}`, shipyard.player]),
+    getCustomBoardMapData().shipyards.map((shipyard) => [`${shipyard.row},${shipyard.col}`, shipyard.player]),
   );
 
   fitCustomBoardTiles();
@@ -1191,7 +1191,12 @@ window.addEventListener('resize', () => {
 });
 
 function openCustomBoardModal(action = null) {
-  customBoardDraft = normalizeGameSetupSettings(gameSetupSettings).customIslandCells.map((cell) => ({ ...cell }));
+  // A saved board keeps only islands that may still stand: one on a 3rd or 4th fleet's starting yard (saved
+  // with fewer fleets) is dropped, so it can't sit selected on a square that can't be tapped.
+  customBoardDraft = normalizeGameSetupSettings(gameSetupSettings).customIslandCells
+    .filter((cell) => cell.row >= 0 && cell.col >= 0 && cell.row < (currentMapData?.gridSize ?? 0)
+      && cell.col < (currentMapData?.gridSize ?? 0) && !isReservedCustomTile(cell.row, cell.col))
+    .map((cell) => ({ ...cell }));
   pendingCustomBoardAction = action;
   customBoardSubtitle.textContent = action
     ? 'Tap tiles to place islands, then create the game from this board.'

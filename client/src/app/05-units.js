@@ -788,8 +788,14 @@ function getRequiredCustomIslandCount() {
   return currentMapData?.islands?.length ?? 0;
 }
 
-function isReservedCustomTile(row, col) {
-  return getReservedStartingKeys().has(`${row},${col}`);
+// The board a custom layout is laid on: the map with the yards and fleets of every seat in the game (a 3rd and 4th
+// fleet start mid-edge), as the game itself and the server build it (createInitialLocalGameState, createInitialGameState).
+function getCustomBoardMapData(settings = gameSetupSettings) {
+  return currentMapData ? augmentLocalMapDataForPlayerCount(currentMapData, settings) : currentMapData;
+}
+
+function isReservedCustomTile(row, col, settings = gameSetupSettings) {
+  return getReservedStartingKeys(getCustomBoardMapData(settings)).has(`${row},${col}`);
 }
 
 function isCustomBoardReady(settings = gameSetupSettings) {
@@ -811,7 +817,7 @@ function isCustomBoardReady(settings = gameSetupSettings) {
       cell.col >= 0 &&
       cell.col < currentMapData.gridSize;
     const key = `${cell.row},${cell.col}`;
-    if (!inBounds || isReservedCustomTile(cell.row, cell.col) || seen.has(key)) {
+    if (!inBounds || isReservedCustomTile(cell.row, cell.col, settings) || seen.has(key)) {
       return false;
     }
 
