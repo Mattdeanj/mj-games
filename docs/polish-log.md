@@ -3,6 +3,40 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-19 22:17 UTC: rules audit (aircraft carriers' decks over whole games, offline and online): decks held; offline, the unit card let a player launch or land another fleet's helicopter, fixed; MSG scanned at four new phone sizes, three small layout problems logged (files held by an unmerged branch)
+- Run note: hourly run, both games. The two mains had the same files (33ebe62 / 96a55c9, histories differ); nothing
+  new from ChatGPT. Busy check: every commit in the last 90 minutes is an hourly run's, so both games were free. No
+  other run was working. The offline copy was current (1797710819-47d6).
+- Rules audit, this run's area: aircraft carriers' decks over whole games, the queue's next item. New check
+  `tests/e2e/carrier-parity.mjs` (built on `raid-parity.mjs`): 16 whole games a seed (open ocean, random and Strait
+  boards; clear, fog, storm; carrier, Pirate Killer, King of the Hill, domination; people and computers mixed, people
+  leaning toward flying aircraft, landing and launching helicopters and buying aircraft), every pick replayed online
+  from the seat's own device with the same dice and refused from anyone else's; the online board must match offline
+  deck by deck (which ship each aircraft sits on, aircraft actions used). After every step, offline: an aircraft on a
+  deck sits on a live ship of its own owner, on its square, of a type that ship carries; no deck over its capacity
+  (carrier 10, battleship 2, assault ship 2, destroyer 1); no aircraft past its 2 actions; aircraft on a deck never hit
+  while their ship floats; a sunk ship's aircraft go down with it; aircraft leave or join a deck only by their own
+  move, take-off or landing, or the turn-start auto-load. On four boards a game, every helicopter's Land and Take Off
+  is tried (own side's or not, action and build phases) offline and online and compared with the rule.
+- Results, seeds 1 to 3 (48 games, about 14,700 picks replayed online, 851 launches, 143 landings, 97 turn-start
+  auto-loads, 148 aircraft bought, 5 ships sunk with 7 aircraft aboard, fullest deck 7, 1,100+ helicopter probes):
+  every deck check held and both engines agree board for board.
+- Found and fixed (offline only; online already refused it): during your turn, tapping another fleet's helicopter
+  (an enemy's or a teammate's) showed Take Off or Land on its card, and offline it worked, spending that
+  helicopter's aircraft action. The card now shows them only for the side to play's own helicopters
+  (`18-hud.js`), and the offline engine refuses anyone else's helicopter and the build phase, as the server does
+  (`applyLocalSetHelicopterLanded` in `14-local-engine.js`). The check fails if it comes back.
+- Also run: build, syntax, types, server tests (265), UI smoke, full game, text fit (4 screens, 17 views each): pass
+  (UI smoke's fog log check failed once and passed on the re-run).
+- Layout: `tests/e2e/text-fit.mjs` clean.
+- MSG (priority D): 3-driver games (one computer, Boss picks, reduced motion) played to the finish at 430x932,
+  375x812, 812x375 and 932x430 (sizes no earlier run used), every dock tab opened every 30 moves, shown text scanned
+  for overflow: no console errors, no refused or stalled turns. Three small layout problems found, all in
+  `js/ui.js` / `css/app.css`, which the unmerged branch claude/project-thread-ik0bhd changes, so logged in the Fixes
+  list, not fixed: the computer's bar reads "Computer 1 is driving…" cut short at 812x375; a gear card's text runs
+  4 px past its box at 430x932 (the same clamp as the 667x375 one); a damage toast sits over the bottom of "See the
+  finish" on the claim card at 812x375. No game file changed.
+
 ## 2026-12-19 21:17 UTC: rules audit (harbor and SEAL raids over whole games, offline and online): rules held; online now says why a SEAL Team can't deploy; MSG trail list (new default) checked, nothing to fix
 - Run note: hourly run, both games. The two mains had the same files (3a9c356 / f9ecc25, histories differ); nothing
   new from ChatGPT. Busy check: the only commits in the last 90 minutes without the run trailer were the Vercel site

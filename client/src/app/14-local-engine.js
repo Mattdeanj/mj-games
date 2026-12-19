@@ -954,8 +954,13 @@ function applyLocalSetHelicopterLanded(unitId, landed) {
   const nextState = cloneGameState(currentGameState);
   const helicopter = nextState.units.find((unit) => unit.id === unitId);
 
-  if (!helicopter || helicopter.type !== 'helicopter') {
+  if (!helicopter || helicopter.type !== 'helicopter' || helicopter.owner !== nextState.activePlayer) {
     showToast('That helicopter is not available.');
+    return;
+  }
+
+  if (nextState.phase !== 'action') {
+    showToast('Helicopters land and take off during the action phase.');
     return;
   }
 

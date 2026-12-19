@@ -219,8 +219,10 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   17:17, `LAYOUT=three_isles` on `world-move-parity.mjs` and `cpu-world-game-parity.mjs`), the Arctic map's icebergs over
   whole games (2026-12-19 18:17, `tests/e2e/arctic-parity.mjs`), mines over whole games (2026-12-19 19:17,
   `tests/e2e/mine-parity.mjs`), harbor and SEAL raids over whole games, with SEAL Teams tried next to every target
-  (2026-12-19 21:17, `tests/e2e/raid-parity.mjs`)): next, aircraft carriers' decks over whole games (launching,
-  landing, capacity, a sunk carrier's planes). Each wants a parity script like `targeting-parity.mjs`.
+  (2026-12-19 21:17, `tests/e2e/raid-parity.mjs`), aircraft carriers' decks over whole games, with every helicopter's
+  Land / Take Off tried (2026-12-19 22:17, `tests/e2e/carrier-parity.mjs`)): next, aircraft over whole games away from
+  their decks (F-18 / F-35 / helicopter attacks and special weapons on carriers with escorts, the 2-action limit split
+  between moving and firing, drones). Each wants a parity script like `targeting-parity.mjs`.
 - [3] Question for the owner (SEAL Teams, not changed; found 2026-12-19 21:17): a SEAL Team sent at a square takes the
   first destroyer or amphibious ship there, even one sharing a carrier's or another ship's square (the taken ship is
   moved off toward the new owner's yard). Boarding (Marines) is refused when anything shares the target's square.
@@ -265,6 +267,8 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   it off? (The computer no longer lays mines on its own side's yards either way.)
 
 ## Done
+- 2026-12-19 22:17: carrier deck audit (`tests/e2e/carrier-parity.mjs`, new): decks held in whole games; offline, the unit card
+  offered Take Off / Land on another fleet's helicopter and it worked; now only the side to play, in the action phase.
 - 2026-12-19 21:17: harbor and SEAL raid audit (`tests/e2e/raid-parity.mjs`); online SEAL deploys that can't go through now say so.
 - 2026-12-19 19:17: mines rules audit (tests/e2e/mine-parity.mjs, new; server/tests/mine-targets.test.ts): "Mines
   cannot be attacked", but a Tomahawk or a torpedo could be fired at an enemy mine (both engines); now refused. The

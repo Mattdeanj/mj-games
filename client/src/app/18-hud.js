@@ -88,7 +88,9 @@ function renderCaptureActions(state) {
     });
   }
 
-  if (selectedUnit?.type === 'helicopter' && getAircraftActionsUsed(selectedUnit) < 2) {
+  // Only the side to play lands or launches its own helicopters (the server refuses anyone else's; until
+  // 2026-12-19 the card offered Take Off on an enemy's helicopter offline, and it worked).
+  if (selectedUnit?.type === 'helicopter' && getAircraftActionsUsed(selectedUnit) < 2 && isOwnUnit(selectedUnit) && selectedUnit.owner === state.activePlayer) {
     if (selectedUnit.dockedOnCarrierId) {
       actionOptions.push({
         type: 'take_off_helicopter',
