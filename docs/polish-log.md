@@ -33,6 +33,7 @@ date and time, what changed (commit), how it was verified, or why nothing shippe
   branch claude/project-thread-ik0bhd changes them).
 - Verified: build, client syntax, typecheck, server tests (263), UI smoke, full game, text fit, setup parity, custom
   board parity, Strait and density parity (two seeds).
+- Offline copy: updated right after the push (version 1797698363-29ea; the one changed unit script).
 
 ## 2026-12-19 15:17 UTC: rules audit (boards from the custom board editor, offline and online); with 3-4 fleets the editor let an island sit on a fleet's starting yard, fixed; MSG small-landscape roll layout found (file held by an open branch)
 - Run note: hourly run, both games. The two mains had the same files (60f04fa / 1fbf0f3, histories differ); nothing
