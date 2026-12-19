@@ -64,7 +64,7 @@ for (const vp of [{ n: "phone", width: 393, height: 852, isMobile: true, hasTouc
   check(await page.locator(".rig-row .rig-pick").count() === 16, "rig strip");
   await page.locator(".rig-row .rig-pick").first().click();
   await page.click('[data-count="2"]');
-  await page.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await page.click("#btn-start");
+  await page.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await page.click('.setup-mode [data-mode="points"]'); await page.click("#btn-start");
   for (const st of ["NH", "NH"]) { if (await page.evaluate(() => window.__msg.g.phase !== "setup")) break; await page.click(`[data-st="${st}"]`, { force: true }); await page.click("#sheet .key-amber"); }
   if (await page.isVisible("#handoff")) await page.click("#handoff .key-amber");
   await page.waitForTimeout(1500);

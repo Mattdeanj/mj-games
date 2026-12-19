@@ -19,7 +19,7 @@ try {
   await page.goto(pathToFileURL(file).href + "?hook=1");
   assert.equal(await page.locator(".hp-frame .canada,.hp-frame .mexico").count(),2);
   await page.click("#btn-new");
-  await page.click("#btn-start");
+  await page.click('.setup-mode [data-mode="points"]'); await page.click("#btn-start");
   await page.locator('[data-st="NH"]').press("Enter");
   await page.click("#sheet .key-amber");
   await page.waitForFunction(() => __msg.g.phase === "play" && !__msg.E.current(__msg.g).cpu);

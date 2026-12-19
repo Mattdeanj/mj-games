@@ -32,7 +32,7 @@ await ctx.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStor
 const page = await ctx.newPage();
 const errors = []; page.on("pageerror", (e) => errors.push(String(e)));
 await page.goto(url);
-await page.click("#btn-new"); await page.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await page.click("#btn-start");
+await page.click("#btn-new"); await page.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await page.click('.setup-mode [data-mode="points"]'); await page.click("#btn-start");
 for (let i = 0; i < 2; i++) { if (await page.evaluate(() => window.__msg.g.phase !== "setup")) break; await page.locator('[data-st="NH"]').press("Enter"); await page.click("#sheet .key-amber"); }
 if (await page.isVisible("#handoff")) await page.click("#handoff .key-amber");
 await page.waitForTimeout(1800);
@@ -157,7 +157,7 @@ check(errors.length === 0, "no page errors" + (errors.length ? ": " + errors.joi
   await c2.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); localStorage.setItem("msg-guided", "1"); });
   const p2 = await c2.newPage(); const e2 = []; p2.on("pageerror", (e) => e2.push(String(e)));
   await p2.goto(url);
-  await p2.click("#btn-new"); await p2.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await p2.click("#btn-start");
+  await p2.click("#btn-new"); await p2.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await p2.click('.setup-mode [data-mode="points"]'); await p2.click("#btn-start");
   for (let i = 0; i < 2; i++) { if (await p2.evaluate(() => window.__msg.g.phase !== "setup")) break; await p2.locator('[data-st="TN"]').press("Enter"); await p2.click("#sheet .key-amber"); }
   if (await p2.isVisible("#handoff")) await p2.click("#handoff .key-amber");
   await p2.waitForTimeout(900);
@@ -214,7 +214,7 @@ check(errors.length === 0, "no page errors" + (errors.length ? ": " + errors.joi
   await c3.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); });
   const p3 = await c3.newPage(); const e3 = []; p3.on("pageerror", (e) => e3.push(String(e)));
   await p3.goto(url);
-  await p3.click("#btn-new"); await p3.click("#btn-start");
+  await p3.click("#btn-new"); await p3.click('.setup-mode [data-mode="points"]'); await p3.click("#btn-start");
   for (let i = 0; i < 6; i++) {
     if (await p3.evaluate(() => window.__msg.g.phase !== "setup")) break;
     if (await p3.evaluate(() => window.__msg.E.current(window.__msg.g).cpu)) { await p3.waitForTimeout(700); continue; }
@@ -273,7 +273,7 @@ check(errors.length === 0, "no page errors" + (errors.length ? ": " + errors.joi
   await c4.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); });
   const p4 = await c4.newPage(); const e4 = []; p4.on("pageerror", (e) => e4.push(String(e)));
   await p4.goto(url);
-  await p4.click("#btn-new"); await p4.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await p4.click("#btn-start");
+  await p4.click("#btn-new"); await p4.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await p4.click('.setup-mode [data-mode="points"]'); await p4.click("#btn-start");
   for (let i = 0; i < 2; i++) { if (await p4.evaluate(() => window.__msg.g.phase !== "setup")) break; await p4.locator('[data-st="NH"]').press("Enter"); await p4.click("#sheet .key-amber"); }
   if (await p4.isVisible("#handoff")) await p4.click("#handoff .key-amber");
   await p4.waitForTimeout(800);
@@ -303,7 +303,7 @@ check(errors.length === 0, "no page errors" + (errors.length ? ": " + errors.joi
   await c5.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); });
   const p5 = await c5.newPage(); const e5 = []; p5.on("pageerror", (e) => e5.push(String(e)));
   await p5.goto(url);
-  await p5.click("#btn-new"); await p5.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await p5.click("#btn-start");
+  await p5.click("#btn-new"); await p5.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await p5.click('.setup-mode [data-mode="points"]'); await p5.click("#btn-start");
   for (let i = 0; i < 2; i++) { if (await p5.evaluate(() => window.__msg.g.phase !== "setup")) break; await p5.locator('[data-st="NH"]').press("Enter"); await p5.click("#sheet .key-amber"); }
   if (await p5.isVisible("#handoff")) await p5.click("#handoff .key-amber");
   await p5.waitForTimeout(800);
@@ -341,7 +341,7 @@ for (const [w, h] of [[393, 852], [393, 660]]) {
   await c6.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); });
   const p6 = await c6.newPage(); const e6 = []; p6.on("pageerror", (e) => e6.push(String(e)));
   await p6.goto(url);
-  await p6.click("#btn-new"); await p6.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await p6.click("#btn-start");
+  await p6.click("#btn-new"); await p6.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await p6.click('.setup-mode [data-mode="points"]'); await p6.click("#btn-start");
   for (let i = 0; i < 2; i++) { if (await p6.evaluate(() => window.__msg.g.phase !== "setup")) break; await p6.locator('[data-st="NH"]').press("Enter"); await p6.click("#sheet .key-amber"); }
   if (await p6.isVisible("#handoff")) await p6.click("#handoff .key-amber");
   await p6.waitForTimeout(800);
@@ -375,7 +375,7 @@ for (const [w, h] of [[393, 660], [360, 660], [852, 393]]) {
   await c7.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); });
   const p7 = await c7.newPage(); const e7 = []; p7.on("pageerror", (e) => e7.push(String(e)));
   await p7.goto(url);
-  await p7.click("#btn-new"); await p7.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await p7.click("#btn-start");
+  await p7.click("#btn-new"); await p7.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await p7.click('.setup-mode [data-mode="points"]'); await p7.click("#btn-start");
   for (let i = 0; i < 2; i++) { if (await p7.evaluate(() => window.__msg.g.phase !== "setup")) break; await p7.locator('[data-st="NH"]').press("Enter"); await p7.click("#sheet .key-amber"); }
   if (await p7.isVisible("#handoff")) await p7.click("#handoff .key-amber");
   await p7.waitForTimeout(800);
@@ -402,7 +402,7 @@ for (const [w, h] of [[393, 660], [360, 660], [852, 393]]) {
   await c8.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); });
   const p8 = await c8.newPage(); const e8 = []; p8.on("pageerror", (e) => e8.push(String(e)));
   await p8.goto(url);
-  await p8.click("#btn-new"); await p8.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await p8.click("#btn-start");
+  await p8.click("#btn-new"); await p8.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await p8.click('.setup-mode [data-mode="points"]'); await p8.click("#btn-start");
   for (let i = 0; i < 2; i++) { if (await p8.evaluate(() => window.__msg.g.phase !== "setup")) break; await p8.locator('[data-st="NH"]').press("Enter"); await p8.click("#sheet .key-amber"); }
   if (await p8.isVisible("#handoff")) await p8.click("#handoff .key-amber");
   await p8.waitForTimeout(800);
@@ -421,7 +421,7 @@ for (const [w, h] of [[393, 852], [852, 393], [740, 360]]) {
   await c9.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); });
   const p9 = await c9.newPage(); const e9 = []; p9.on("pageerror", (e) => e9.push(String(e)));
   await p9.goto(url);
-  await p9.click("#btn-new"); await p9.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await p9.click("#btn-start");
+  await p9.click("#btn-new"); await p9.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await p9.click('.setup-mode [data-mode="points"]'); await p9.click("#btn-start");
   for (let i = 0; i < 2; i++) { if (await p9.evaluate(() => window.__msg.g.phase !== "setup")) break; await p9.locator('[data-st="NH"]').press("Enter"); await p9.click("#sheet .key-amber"); }
   if (await p9.isVisible("#handoff")) await p9.click("#handoff .key-amber");
   await p9.waitForTimeout(800);
@@ -441,7 +441,7 @@ for (const [w, h] of [[393, 852], [852, 393], [740, 360]]) {
   await cA.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); });
   const pA = await cA.newPage(); const eA = []; pA.on("pageerror", (e) => eA.push(String(e)));
   await pA.goto(url);
-  await pA.click("#btn-new"); await pA.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await pA.click("#btn-start");
+  await pA.click("#btn-new"); await pA.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await pA.click('.setup-mode [data-mode="points"]'); await pA.click("#btn-start");
   for (let i = 0; i < 2; i++) { if (await pA.evaluate(() => window.__msg.g.phase !== "setup")) break; await pA.locator('[data-st="NH"]').press("Enter"); await pA.click("#sheet .key-amber"); }
   if (await pA.isVisible("#handoff")) await pA.click("#handoff .key-amber");
   await pA.waitForTimeout(600);
@@ -472,7 +472,7 @@ for (const [w, h] of [[393, 852], [852, 393], [740, 360]]) {
   await cB.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); });
   const pB = await cB.newPage(); const eB = []; pB.on("pageerror", (e) => eB.push(String(e)));
   await pB.goto(url);
-  await pB.click("#btn-new"); await pB.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await pB.click("#btn-start");
+  await pB.click("#btn-new"); await pB.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await pB.click('.setup-mode [data-mode="points"]'); await pB.click("#btn-start");
   for (let i = 0; i < 2; i++) { if (await pB.evaluate(() => window.__msg.g.phase !== "setup")) break; await pB.locator('[data-st="NH"]').press("Enter"); await pB.click("#sheet .key-amber"); }
   if (await pB.isVisible("#handoff")) await pB.click("#handoff .key-amber");
   await pB.waitForTimeout(500);
@@ -503,7 +503,7 @@ for (const [w, h] of [[393, 852], [852, 393], [740, 360]]) {
   await cC.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); });
   const pC = await cC.newPage(); const eC = []; pC.on("pageerror", (e) => eC.push(String(e)));
   await pC.goto(url);
-  await pC.click("#btn-new"); await pC.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await pC.click("#btn-start");
+  await pC.click("#btn-new"); await pC.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await pC.click('.setup-mode [data-mode="points"]'); await pC.click("#btn-start");
   for (let i = 0; i < 2; i++) { if (await pC.evaluate(() => window.__msg.g.phase !== "setup")) break; await pC.locator('[data-st="NH"]').press("Enter"); await pC.click("#sheet .key-amber"); }
   if (await pC.isVisible("#handoff")) await pC.click("#handoff .key-amber");
   await pC.waitForTimeout(500);
@@ -540,7 +540,7 @@ for (const [w, h] of [[393, 852], [852, 393], [740, 360]]) {
   await cD.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); });
   const pD = await cD.newPage(); const eD = []; pD.on("pageerror", (e) => eD.push(String(e)));
   await pD.goto(url);
-  await pD.click("#btn-new"); await pD.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await pD.click("#btn-start");
+  await pD.click("#btn-new"); await pD.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await pD.click('.setup-mode [data-mode="points"]'); await pD.click("#btn-start");
   for (let i = 0; i < 2; i++) { if (await pD.evaluate(() => window.__msg.g.phase !== "setup")) break; await pD.locator('[data-st="NH"]').press("Enter"); await pD.click("#sheet .key-amber"); }
   if (await pD.isVisible("#handoff")) await pD.click("#handoff .key-amber");
   await pD.waitForTimeout(2000);
@@ -580,7 +580,7 @@ for (const [w, h] of [[393, 852], [393, 660], [852, 393]]) {
   await cE.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); });
   const pE = await cE.newPage(); const eE = []; pE.on("pageerror", (e) => eE.push(String(e)));
   await pE.goto(url);
-  await pE.click("#btn-new"); await pE.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await pE.click("#btn-start");
+  await pE.click("#btn-new"); await pE.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await pE.click('.setup-mode [data-mode="points"]'); await pE.click("#btn-start");
   for (let i = 0; i < 2; i++) { if (await pE.evaluate(() => window.__msg.g.phase !== "setup")) break; await pE.locator('[data-st="NH"]').press("Enter"); await pE.click("#sheet .key-amber"); }
   if (await pE.isVisible("#handoff")) await pE.click("#handoff .key-amber");
   await pE.waitForTimeout(2000);
@@ -606,7 +606,7 @@ for (const [w, h] of [[393, 852], [393, 660], [852, 393], [740, 360]]) {
   await cF.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); });
   const pF = await cF.newPage(); const eF = []; pF.on("pageerror", (e) => eF.push(String(e)));
   await pF.goto(url);
-  await pF.click("#btn-new"); await pF.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await pF.click("#btn-start");
+  await pF.click("#btn-new"); await pF.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await pF.click('.setup-mode [data-mode="points"]'); await pF.click("#btn-start");
   for (let i = 0; i < 2; i++) { if (await pF.evaluate(() => window.__msg.g.phase !== "setup")) break; await pF.locator('[data-st="NH"]').press("Enter"); await pF.click("#sheet .key-amber"); }
   if (await pF.isVisible("#handoff")) await pF.click("#handoff .key-amber");
   await pF.waitForTimeout(2000);
@@ -639,7 +639,7 @@ for (const [w, h] of [[393, 852], [393, 660], [852, 393], [740, 360]]) {
   check(nb && nb.y + nb.height <= h && (w < h || hb.y + hb.height <= h), w + "x" + h + ": the home screen's keys are in view (New game ends " + Math.round(nb.y + nb.height) + ", How to play " + Math.round(hb.y + hb.height) + ")");
   check(await pG.evaluate(() => document.documentElement.scrollWidth <= innerWidth), w + "x" + h + ": the home screen doesn't scroll sideways");
   if (w > h) await pG.screenshot({ path: out + "/batch33-home-" + w + "x" + h + ".png" });
-  await pG.click("#btn-new"); await pG.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await pG.click("#btn-start");
+  await pG.click("#btn-new"); await pG.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await pG.click('.setup-mode [data-mode="points"]'); await pG.click("#btn-start");
   for (let i = 0; i < 2; i++) { if (await pG.evaluate(() => window.__msg.g.phase !== "setup")) break; await pG.locator('[data-st="NH"]').press("Enter"); await pG.click("#sheet .key-amber"); if (await pG.isVisible("#handoff")) await pG.click("#handoff .key-amber"); }
   await pG.evaluate(() => { const m = window.__msg, g = m.g; g.players[0].path = ["NH", "VT", "NY"]; g.phase = "over"; g.winner = g.players[0].id; g.players[0].score = 31; g.players[0].badges = ["t9"]; m.winScreen(); });
   await pG.waitForTimeout(1200);
@@ -670,7 +670,7 @@ for (const [w, h] of [[852, 393], [740, 360], [393, 660]]) {
     await pH.screenshot({ path: out + "/batch34-setup-" + w + "x" + h + ".png" });
   } else check(seats[1][1] >= seats[0][2], w + "x" + h + ": portrait seats stay stacked (" + JSON.stringify(seats.slice(0, 2)) + ")");
   await pH.goto(url);
-  await pH.click("#btn-new"); await pH.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await pH.click("#btn-start");
+  await pH.click("#btn-new"); await pH.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await pH.click('.setup-mode [data-mode="points"]'); await pH.click("#btn-start");
   for (let i = 0; i < 2; i++) { if (await pH.evaluate(() => window.__msg.g.phase !== "setup")) break; await pH.locator('[data-st="NH"]').press("Enter"); await pH.click("#sheet .key-amber"); if (await pH.isVisible("#handoff")) await pH.click("#handoff .key-amber"); }
   await pH.waitForTimeout(1900);
   await pH.locator('[data-st="NY"] path.fill').click({ force: true }); await pH.waitForTimeout(300);
@@ -737,7 +737,7 @@ for (const [w, h] of [[393, 660], [393, 852], [852, 393]]) {
   await cD.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); });
   const pD = await cD.newPage(); const eD = []; pD.on("pageerror", (e) => eD.push(String(e)));
   await pD.goto(url);
-  await pD.click("#btn-new"); await pD.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await pD.click("#btn-start");
+  await pD.click("#btn-new"); await pD.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await pD.click('.setup-mode [data-mode="points"]'); await pD.click("#btn-start");
   for (let i = 0; i < 2; i++) { if (await pD.evaluate(() => window.__msg.g.phase !== "setup")) break; await pD.locator('[data-st="NH"]').press("Enter"); await pD.click("#sheet .key-amber"); }
   if (await pD.isVisible("#handoff")) await pD.click("#handoff .key-amber");
   await pD.waitForTimeout(1900);
@@ -779,7 +779,7 @@ for (const [w, h] of [[393, 660], [360, 640], [393, 852], [852, 393]]) {
   await pE.goto(url);
   await pE.click("#btn-new"); await pE.click('.setup-count .chip[data-count="4"]');
   for (let s = 1; s < 4; s++) await pE.locator(".seat").nth(s).locator(".seat-kind .chip").first().click();
-  await pE.click("#btn-start");
+  await pE.click('.setup-mode [data-mode="points"]'); await pE.click("#btn-start");
   for (let i = 0; i < 4; i++) { if (await pE.evaluate(() => window.__msg.g.phase !== "setup")) break; await pE.locator('[data-st="NH"]').press("Enter"); await pE.click("#sheet .key-amber"); if (await pE.isVisible("#handoff")) await pE.click("#handoff .key-amber"); }
   if (await pE.isVisible("#handoff")) await pE.click("#handoff .key-amber");
   await pE.waitForTimeout(1900);
@@ -818,7 +818,7 @@ for (const [w, h] of [[393, 852], [393, 660], [852, 393], [740, 360]]) {
   await pF.click("#btn-new"); await pF.click('.setup-count .chip[data-count="3"]');
   await pF.locator(".seat").nth(1).locator(".seat-kind .chip").first().click();
   await pF.locator(".seat").nth(2).locator(".seat-kind .chip").nth(2).click();
-  await pF.click("#btn-start");
+  await pF.click('.setup-mode [data-mode="points"]'); await pF.click("#btn-start");
   for (let i = 0; i < 12; i++) {
     await pF.waitForTimeout(300);
     if (await pF.evaluate(() => window.__msg.g.phase !== "setup")) break;
@@ -862,7 +862,7 @@ for (const [w, h] of [[393, 660], [852, 393], [740, 360]]) {
   await cG.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); });
   const pG = await cG.newPage(); const eG = []; pG.on("pageerror", (e) => eG.push(String(e)));
   await pG.goto(url);
-  await pG.click("#btn-new"); await pG.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await pG.click("#btn-start");
+  await pG.click("#btn-new"); await pG.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await pG.click('.setup-mode [data-mode="points"]'); await pG.click("#btn-start");
   for (let i = 0; i < 2; i++) { if (await pG.evaluate(() => window.__msg.g.phase !== "setup")) break; await pG.locator('[data-st="NH"]').press("Enter"); await pG.click("#sheet .key-amber"); }
   if (await pG.isVisible("#handoff")) await pG.click("#handoff .key-amber");
   await pG.waitForTimeout(1900);
@@ -907,7 +907,7 @@ for (const [w, h] of [[393, 660], [360, 640], [852, 393], [1280, 800]]) {
   await cK.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); });
   const pK = await cK.newPage(); const eK = []; pK.on("pageerror", (e) => eK.push(String(e)));
   await pK.goto(url);
-  await pK.click("#btn-new"); await pK.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await pK.click("#btn-start");
+  await pK.click("#btn-new"); await pK.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await pK.click('.setup-mode [data-mode="points"]'); await pK.click("#btn-start");
   for (let i = 0; i < 2; i++) { if (await pK.evaluate(() => window.__msg.g.phase !== "setup")) break; await pK.locator('[data-st="NH"]').press("Enter"); await pK.click("#sheet .key-amber"); }
   if (await pK.isVisible("#handoff")) await pK.click("#handoff .key-amber");
   await pK.waitForTimeout(1900);
@@ -936,7 +936,7 @@ for (const [w, h] of [[393, 660], [393, 852], [852, 393]]) {
   await cW.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); });
   const pW = await cW.newPage(); const eW = []; pW.on("pageerror", (e) => eW.push(String(e)));
   await pW.goto(url);
-  await pW.click("#btn-new"); await pW.locator(".seat").nth(1).locator(".seat-kind .chip").nth(1).click(); await pW.click("#btn-start");
+  await pW.click("#btn-new"); await pW.locator(".seat").nth(1).locator(".seat-kind .chip").nth(1).click(); await pW.click('.setup-mode [data-mode="points"]'); await pW.click("#btn-start");
   for (let i = 0; i < 40; i++) {
     const ph = await pW.evaluate(() => { const g = window.__msg.g; return g.phase !== "setup" ? "play" : g.players[g.setupOrder[g.setupIndex]].cpu ? "cpu" : "me"; });
     if (ph === "play") break;
@@ -974,7 +974,7 @@ for (const [w, h] of [[393, 660], [852, 393], [740, 360]]) {
   await cX.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); });
   const pX = await cX.newPage(); const eX = []; pX.on("pageerror", (e) => eX.push(String(e)));
   await pX.goto(url);
-  await pX.click("#btn-new"); await pX.locator(".seat").nth(1).locator(".seat-kind .chip").nth(1).click(); await pX.click("#btn-start");
+  await pX.click("#btn-new"); await pX.locator(".seat").nth(1).locator(".seat-kind .chip").nth(1).click(); await pX.click('.setup-mode [data-mode="points"]'); await pX.click("#btn-start");
   let sawPick = false;
   for (let i = 0; i < 40; i++) {
     const ph = await pX.evaluate(() => { const g = window.__msg.g; return g.phase !== "setup" ? "play" : g.players[g.setupOrder[g.setupIndex]].cpu ? "cpu" : "me"; });
@@ -1019,7 +1019,7 @@ for (const [w, h] of [[393, 660], [360, 640], [852, 393]]) {
   await cX.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); });
   const pX = await cX.newPage(); const eX = []; pX.on("pageerror", (e) => eX.push(String(e)));
   await pX.goto(url);
-  await pX.click("#btn-new"); await pX.click("#btn-start");
+  await pX.click("#btn-new"); await pX.click('.setup-mode [data-mode="points"]'); await pX.click("#btn-start");
   for (let i = 0; i < 2; i++) { if (await pX.evaluate(() => window.__msg.g.phase !== "setup")) break; await pX.locator('[data-st="NH"]').press("Enter"); await pX.click("#sheet .key-amber"); }
   // The hand-off and the map line name the trail here whatever the odds (owner, 2026-12-16: no warnings before a run)
   if (await pX.isVisible("#handoff")) {
@@ -1053,7 +1053,7 @@ for (const [w, h] of [[393, 660], [852, 393], [740, 360]]) {
   await cX.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); });
   const pX = await cX.newPage(); const eX = []; pX.on("pageerror", (e) => eX.push(String(e)));
   await pX.goto(url);
-  await pX.click("#btn-new"); await pX.click("#btn-start");
+  await pX.click("#btn-new"); await pX.click('.setup-mode [data-mode="points"]'); await pX.click("#btn-start");
   for (let i = 0; i < 2; i++) { if (await pX.evaluate(() => window.__msg.g.phase !== "setup")) break; await pX.locator('[data-st="NH"]').press("Enter"); await pX.click("#sheet .key-amber"); }
   if (await pX.isVisible("#handoff")) await pX.click("#handoff .key-amber");
   await pX.waitForTimeout(1900);
@@ -1095,7 +1095,7 @@ for (const [w, h] of [[393, 660], [360, 640], [852, 393]]) {
   await cX.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); });
   const pX = await cX.newPage(); const eX = []; pX.on("pageerror", (e) => eX.push(String(e)));
   await pX.goto(url);
-  await pX.click("#btn-new"); await pX.click("#btn-start");
+  await pX.click("#btn-new"); await pX.click('.setup-mode [data-mode="points"]'); await pX.click("#btn-start");
   for (let i = 0; i < 2; i++) { if (await pX.evaluate(() => window.__msg.g.phase !== "setup")) break; await pX.locator('[data-st="NH"]').press("Enter"); await pX.click("#sheet .key-amber"); }
   if (await pX.isVisible("#handoff")) await pX.click("#handoff .key-amber");
   await pX.waitForTimeout(1900);
@@ -1152,7 +1152,7 @@ for (const [w, h] of [[393, 660], [360, 640], [852, 393]]) {
   await cX.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); });
   const pX = await cX.newPage(); const eX = []; pX.on("pageerror", (e) => eX.push(String(e)));
   await pX.goto(url);
-  await pX.click("#btn-new"); await pX.click("#btn-start");
+  await pX.click("#btn-new"); await pX.click('.setup-mode [data-mode="points"]'); await pX.click("#btn-start");
   for (let i = 0; i < 2; i++) { if (await pX.evaluate(() => window.__msg.g.phase !== "setup")) break; await pX.locator('[data-st="NH"]').press("Enter"); await pX.click("#sheet .key-amber"); }
   if (await pX.isVisible("#handoff")) await pX.click("#handoff .key-amber");
   await pX.waitForTimeout(1900);
@@ -1192,7 +1192,7 @@ for (const [w, h] of [[393, 660], [360, 640], [852, 393]]) {
   await cX.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStorage.setItem("msg-mute", "1"); });
   const pX = await cX.newPage(); const eX = []; pX.on("pageerror", (e) => eX.push(String(e)));
   await pX.goto(url);
-  await pX.click("#btn-new"); await pX.click("#btn-start");
+  await pX.click("#btn-new"); await pX.click('.setup-mode [data-mode="points"]'); await pX.click("#btn-start");
   for (let i = 0; i < 2; i++) { if (await pX.evaluate(() => window.__msg.g.phase !== "setup")) break; await pX.locator('[data-st="NH"]').press("Enter"); await pX.click("#sheet .key-amber"); }
   if (await pX.isVisible("#handoff")) await pX.click("#handoff .key-amber");
   await pX.waitForTimeout(1900);
@@ -1240,7 +1240,7 @@ for (const [w, h] of [[393, 660], [852, 393]]) {
   await pX.locator(".seat").nth(0).locator(".seat-kind .chip").nth(0).click(); await pX.waitForTimeout(150);
   const back = await pX.evaluate(() => [...document.querySelectorAll(".seat input[type=text]")].map((x) => x.value));
   check(back.join("|") === "Driver 1|Computer 1", tag + ": back to a person, the computer is Computer 1 again (" + back.join(", ") + ")");
-  await pX.click("#btn-start");
+  await pX.click('.setup-mode [data-mode="points"]'); await pX.click("#btn-start");
   for (let i = 0; i < 2; i++) { if (await pX.evaluate(() => window.__msg.g.phase !== "setup")) break; await pX.locator('[data-st="NH"]').press("Enter"); await pX.click("#sheet .key-amber"); }
   if (await pX.isVisible("#handoff")) await pX.click("#handoff .key-amber");
   await pX.waitForTimeout(1900);
@@ -1275,7 +1275,7 @@ for (const [w, h] of [[393, 660], [852, 393]]) {
   const pX = await cX.newPage(); const eX = []; pX.on("pageerror", (e) => eX.push(String(e)));
   await pX.goto(url);
   const tag = w + "x" + h, phone = w < 500;
-  await pX.click("#btn-new"); await pX.click("#btn-start");
+  await pX.click("#btn-new"); await pX.click('.setup-mode [data-mode="points"]'); await pX.click("#btn-start");
   for (let i = 0; i < 2; i++) { if (await pX.evaluate(() => window.__msg.g.phase !== "setup")) break; await pX.locator('[data-st="NH"]').press("Enter"); await pX.click("#sheet .key-amber"); }
   if (await pX.isVisible("#handoff")) await pX.click("#handoff .key-amber");
   await pX.waitForTimeout(1900);

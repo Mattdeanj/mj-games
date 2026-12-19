@@ -35,6 +35,8 @@ for (const [name, vp, mobile] of [["phone", { width: 393, height: 852 }, true], 
   await page.goto(url);
   await page.click("#btn-new");
   await page.locator(".seat").nth(1).locator(".seat-kind .chip").nth(1).click(); // seat 2: computer
+  check(await page.locator('.setup-mode [data-mode="expedition"]').getAttribute("aria-checked") === "true" && !(await page.locator(".setup-foot .target").isVisible()), name + ": Trail list is the default game");
+  await page.click('.setup-mode [data-mode="points"]');
   check(await page.locator(".setup-foot .target").isVisible(), name + ": the quick game shows its points target");
   await page.click('.setup-mode [data-mode="expedition"]');
   check(await page.locator('.setup-mode [data-mode="expedition"]').getAttribute("aria-checked") === "true" && await page.locator('.setup-count [data-count="2"]').getAttribute("aria-checked") === "true", name + ": Trail list is picked and the driver count stays");
@@ -51,6 +53,11 @@ for (const [name, vp, mobile] of [["phone", { width: 393, height: 852 }, true], 
   const s1 = await page.evaluate(() => { const sh = document.querySelector("#sheet"); return { rows: sh.querySelectorAll(".tl-row").length, todo: sh.querySelectorAll("button.tl-slot.todo").length, words: [...sh.querySelectorAll("button.tl-slot .tl-state")].every((n) => n.textContent === "To claim"), wide: [...sh.querySelectorAll(".tl-row")].some((r) => r.getBoundingClientRect().right > innerWidth + 1), small: [...sh.querySelectorAll(".tl-txt small")].some((n) => parseFloat(getComputedStyle(n).fontSize) < 11) }; });
   check(s1.rows === 8 && s1.todo === 8 && s1.words, name + ": the lists sheet shows both drivers' 4 dealt trails, each marked To claim");
   check(!s1.wide && !s1.small, name + ": the list rows fit the screen");
+  // Opened before any start is picked, the sheet's bottom row used to sit below the screen. Two
+  // drivers' lists now fit a 852 px phone whole; a shorter one scrolls inside the sheet to the end.
+  const s2 = await page.evaluate(async () => { const sh = document.querySelector("#sheet"), r = sh.getBoundingClientRect(); const fits = sh.scrollHeight <= sh.clientHeight + 1; sh.scrollTop = sh.scrollHeight; await new Promise((f) => setTimeout(f, 100)); const last = [...sh.querySelectorAll(".tl-row")].pop().getBoundingClientRect(); const out = { fits, top: r.top, bottom: Math.round(sh.getBoundingClientRect().bottom), lastBottom: Math.round(last.bottom), h: innerHeight }; sh.scrollTop = 0; return out; });
+  check(s2.top >= 0 && s2.bottom <= s2.h && s2.lastBottom <= s2.h, name + ": the lists sheet stays on screen and its last row can be reached (" + JSON.stringify(s2) + ")");
+  if (vp.height >= 800) check(s2.fits, name + ": both drivers' lists fit without scrolling");
   await page.screenshot({ path: path.join(out, "trail-list-" + name.replace(" ", "-") + "-lists.png") });
   await page.locator("#sheet .close").first().click().catch(() => {});
   const t0 = Date.now();

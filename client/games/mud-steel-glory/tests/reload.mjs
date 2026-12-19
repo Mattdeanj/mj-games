@@ -18,7 +18,7 @@ const vis = (id) => page.evaluate((id) => !document.querySelector(id).hidden, id
 await page.goto(url); await page.waitForTimeout(500);
 check(await vis("#screen-home"), "fresh load shows home");
 await page.click("#btn-new");
-await page.click("#btn-start"); // default seats: you vs computer
+await page.click('.setup-mode [data-mode="points"]'); await page.click("#btn-start"); // default seats: you vs computer
 await page.waitForTimeout(800);
 check(await vis("#screen-game"), "game screen after start");
 const phase1 = await page.evaluate(() => window.__msg.g.phase), id1 = await page.evaluate(() => window.__msg.g.saveId);

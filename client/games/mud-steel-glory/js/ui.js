@@ -323,7 +323,7 @@
   // ---------- setup ----------
   function openSetup(online) {
     ui.creating = !!online;
-    ui.setup = { count: 2, seats: [0, 1, 2, 3].map(function (i) { return { name: i ? "Computer " + i : "Driver 1", rig: D.rigs[[6, 7, 1, 3][i]].id, kind: i ? "boss" : "human" }; }) };
+    ui.setup = { count: 2, mode: "expedition", seats: [0, 1, 2, 3].map(function (i) { return { name: i ? "Computer " + i : "Driver 1", rig: D.rigs[[6, 7, 1, 3][i]].id, kind: i ? "boss" : "human" }; }) };
     show("setup");
     renderSetup();
   }
@@ -643,9 +643,12 @@
   function showLists(first) {
     var ps = g.players.slice();
     if (first) ps.sort(function (a, b) { return (b.id === first.id) - (a.id === first.id); });
-    var kids = [el("p", { class: "sub", text: "Each driver needs " + listNeed() + " trails: the ones dealt to them, one for each difficulty, which nobody else can claim, and as many of their own pick, one for each difficulty. A spare harder trail fills an easier pick. Two spare trails from the difficulty just below fill a harder pick." })];
+    var kids = [el("p", { class: "tl-rules", text: "Each driver needs " + listNeed() + " trails: the ones dealt to them, one for each difficulty, which nobody else can claim, and as many of their own pick, one for each difficulty. A spare harder trail fills an easier pick. Two spare trails from the difficulty just below fill a harder pick." })];
     ps.forEach(function (p) { kids.push(listEl(p)); });
     openSheet("Trail lists", "First to finish all " + listNeed() + " wins", kids);
+    // The lists sheet is compact (rows, badges, rules text) so two drivers' lists fit a phone, and it
+    // lays the drivers side by side where the screen is wide. It still scrolls when it can't fit.
+    var sh = $("#sheet"); sh.classList.add("lists-sheet"); sh.scrollTop = 0;
   }
   // The Trails key: one page per driver, a quick picture of what they hold and what they still need.
   // Full colour = claimed, grey = dealt and still to claim, an empty ring = a pick still open.
@@ -3350,7 +3353,7 @@
   // ---------- sheets ----------
   var onSheetClose = null, sheetOpener = null; // focus goes back to what opened the sheet when it closes
   function openSheet(title, sub, kids, onClose, kind) {
-    var sh = $("#sheet"), was = document.activeElement; if (sh.hidden) sheetOpener = was && was !== document.body && !sh.contains(was) ? was : null; sh.textContent = ""; sh.classList.remove("finish", "save-sheet", "menu-sheet", "obs-sheet", "gear-sheet", "read-sheet", "garage-sheet", "howto-sheet", "settings-sheet", "guide-sheet");
+    var sh = $("#sheet"), was = document.activeElement; if (sh.hidden) sheetOpener = was && was !== document.body && !sh.contains(was) ? was : null; sh.textContent = ""; sh.classList.remove("finish", "lists-sheet", "save-sheet", "menu-sheet", "obs-sheet", "gear-sheet", "read-sheet", "garage-sheet", "howto-sheet", "settings-sheet", "guide-sheet");
     if (kind) sh.classList.add("read-sheet", kind);
     // Shared heading and close control.
     sh.append(el("div", { class: "sheet-head" }, [el("h2", { text: title }), el("button", { class: "key key-small close", text: "Close", onclick: closeSheet })]));

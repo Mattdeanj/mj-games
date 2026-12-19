@@ -35,7 +35,7 @@ for (const [name, vp, mobile] of [["phone", { width: 393, height: 852 }, true], 
   await page.goto(url);
   await page.click("#btn-new");
   await page.locator(".seat").nth(1).locator(".seat-kind .chip").nth(1).click(); // seat 2: computer
-  await page.click("#btn-start");
+  await page.click('.setup-mode [data-mode="points"]'); await page.click("#btn-start");
   const t0 = Date.now();
   let steps = 0, stuck = 0, lastSig = "";
   while (Date.now() - t0 < 300000) {

@@ -59,7 +59,7 @@ const ann = await player(1, "ann"), bob = await player(2, "bob");
 await ann.click("#btn-online");
 await ann.click("#sheet .key-amber"); // create a room
 await ann.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); // seat 2 human
-await ann.click("#btn-start");
+await ann.click('.setup-mode [data-mode="points"]'); await ann.click("#btn-start");
 await ann.waitForSelector(".room-code");
 const code = (await ann.textContent(".room-code")).trim();
 check(/^[A-Z]{4}$/.test(code), "room created: " + code);

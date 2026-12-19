@@ -42,7 +42,7 @@ for (const vp of [{ name: "phone", width: 393, height: 852, isMobile: true, hasT
   await page.click("#btn-new");
   await page.screenshot({ path: `${out}/${vp.name}-setup.png` });
   await page.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); // seat 2: human
-  await page.click("#btn-start");
+  await page.click('.setup-mode [data-mode="points"]'); await page.click("#btn-start");
   // pick two starting states through the map
   for (const st of ["NH", "NH"]) {
     await page.click(`[data-st="${st}"]`, { force: true });
@@ -152,7 +152,7 @@ for (const vp of [{ name: "phone", width: 393, height: 852, isMobile: true, hasT
   await page.evaluate(() => localStorage.removeItem("msg-games-v1"));
   await page.goto(url);
   await page.click("#btn-new");
-  await page.click("#btn-start");
+  await page.click('.setup-mode [data-mode="points"]'); await page.click("#btn-start");
   await page.waitForFunction(() => window.__msg.g && window.__msg.g.setupIndex === 1, null, { timeout: 8000 });
   await page.click(`[data-st="MA"]`, { force: true });
   await page.click("#sheet .key-amber");

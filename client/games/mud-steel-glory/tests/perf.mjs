@@ -30,7 +30,7 @@ await ctx.addInitScript(() => { localStorage.setItem("msg-tips", "9"); localStor
 const page = await ctx.newPage();
 const cdp = await ctx.newCDPSession(page); await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
 await page.goto(url);
-await page.click("#btn-new"); await page.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await page.click("#btn-start");
+await page.click("#btn-new"); await page.locator(".seat").nth(1).locator(".seat-kind .chip").first().click(); await page.click('.setup-mode [data-mode="points"]'); await page.click("#btn-start");
 for (let i = 0; i < 2; i++) { if (await page.evaluate(() => window.__msg.g.phase !== "setup")) break; await page.click('[data-st="NH"]', { force: true }); await page.click("#sheet .key-amber"); }
 if (await page.isVisible("#handoff")) await page.click("#handoff .key-amber");
 await page.waitForTimeout(2000);
