@@ -20,6 +20,37 @@ date and time, what changed (commit), how it was verified, or why nothing shippe
   trail's panorama under the trail list, and H / G / L / E switch panels and end the turn.
 - Verified: build, client syntax, typecheck, server tests (255), UI smoke (the fog-log check failed once and passed
   on two re-runs; flaky), full game, board patch, text fit; MSG unit tests (46), smoke, layout, a11y, dashboard.
+## 2026-12-19 00:17 UTC: rules audit (mines, SEAL Teams, boarding and harbors, offline and online); team games let a SEAL take a teammate's island or ship; MSG checks, nothing new to fix
+- Run note: hourly run, both games. The two mains had the same files (6f56ce3 / c8e29aa, histories differ); nothing
+  new from ChatGPT (no unmerged branch changes MSG). Busy check: every commit in the last 90 minutes carries
+  `Hourly-Plan: run`, so both games were free. The offline copy was current.
+- Rules audit, this run's area: special operations. New check `tests/e2e/special-ops-parity.mjs`: crowded random
+  boards (two or three fleets, team games most of the time); for every op player 1 could try (each loaded minelayer
+  and nearby square, each transport on a SEAL's square, each SEAL or SEAL carrier and nearby square, each marine and
+  nearby ship, each island) the local engine and a server room must agree on allowed/refused and on the board
+  afterwards, the action menu must offer exactly what the engines allow, and no op may take a teammate's island,
+  ship or structure.
+- Bug fixes (team games):
+  - Online and offline: a SEAL Team deployed next to a teammate's island took it (both engines checked "not my
+    own island" instead of "not my side's"); the menu never offered it, but the engines accepted it.
+    `deploySealTeam` (server/gameEngine.ts) and `applyLocalDeploySealTeam` (14-local-engine.js).
+  - Online only: a SEAL could capture a teammate's destroyer or assault ship (offline refused). `deploySealTeam`.
+  - Online only: an assault ship could "capture" an island its own side already held (paying 2 again and rebuilding
+    the harbor), where offline says "already controlled by your team"; and the enemy-harbor check ignored teams.
+    `captureIsland` (server/gameEngine.ts) now matches offline.
+  After: 120 boards (seed 1) and 200 boards (seed 7): mines 444/5,272 and 729/8,904 allowed/tried, SEAL deploys
+  75/1,872 and 157/3,352, loads 56/62 and 91/97, boardings 47/1,105 and 65/1,731, harbors 34/962 and 55/1,603: all
+  agree, menu included.
+- For the owner (backlog "Needs the owner's decision"): neither engine stops a transport that has already fired this
+  turn from then deploying its SEAL Team (deploying marks it as having acted). Not changed.
+- Layout: `tests/e2e/text-fit.mjs` (4 screens, 17 views each) clean.
+- MSG: nothing new to fix. Played 2-driver games to the finish at 768x1024, 1024x768, 1024x1366 (tablets) and
+  360x780, opening each dock tab every 25 actions: no text out of its box, no odd text, no console errors (a 2 px
+  overflow on the Tow Strap card at 768x1024 did not repeat). Finish sheet, reload on the finish: fine. MSG browser
+  tests journey, dice, trail-list, passport, atlas, dashboard, trail-art and online (`npx tsx`) pass.
+- Offline copy: updated to version 1797642182-cfcf (14-local-engine.js sent).
+- Verified: build, client syntax, typecheck, server tests (255 pass), UI smoke (one flaky failure, passed on the
+  re-run), full game, text fit, engine parity, CPU turn parity, special ops parity.
 
 ## 2026-12-18 23:17 UTC: rules audit (taking back a move, offline and online); online accepted an undo after the game was won; one MSG fix
 - Run note: hourly run, both games. The two mains had the same files (42b5d77 / 332b935, histories differ); nothing
