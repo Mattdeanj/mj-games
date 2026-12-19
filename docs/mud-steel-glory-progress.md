@@ -223,6 +223,10 @@ Checked, not a problem:
   of its box (the Close key's word hides behind its X on purpose), nothing off screen, no console errors. The dice
   tray mid-roll read by role and name at 393x852 and 320x568: every die, key and gear chip is named; dice say
   whether they're picked (`aria-pressed`). Unit tests (46), smoke, a11y, dice and dashboard pass.
+- 2026-12-19 17:30 UTC: 450 computer games straight through the engine (quick and trail list, 2-4 drivers, Boss,
+  Weekend and mixed; 177,590 moves): no move refused, no stall, no throw. `server/msgRooms.ts` and `js/online.js`
+  read through (rejoin after a drop, watchers, reminders, refused sign-in): nothing to fix. Unit tests (46), smoke,
+  layout, a11y, guided pass. No game file changed.
 Open:
 - Question for the owner (rule, not changed; found 2026-12-19 08:30 UTC): Portal Axles says "all dice d8 or under
   become d10s", but the bump die stays a d8 (the engine adds it outside the dice pool, `newDie(g, a, "bump", 8)`).

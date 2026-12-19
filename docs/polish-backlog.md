@@ -215,14 +215,23 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   tap path (2026-12-19 14:17, `tests/e2e/flag-people-parity.mjs`), boards from the custom board editor, which boards
   may be played, the opening board and whole games (2026-12-19 15:17, `tests/e2e/custom-board-parity.mjs`), the
   Strait map and the island density setting, opening boards and whole games (2026-12-19 16:17,
-  `tests/e2e/strait-density-parity.mjs`)): next, the Three Isles map played through by people and computers, then
-  the Arctic map's icebergs over a whole game (drift, blocking, what they do to moves). Each wants a parity script like `targeting-parity.mjs`.
+  `tests/e2e/strait-density-parity.mjs`), the Three Isles map played through by people and computers (2026-12-19
+  17:17, `LAYOUT=three_isles` on `world-move-parity.mjs` and `cpu-world-game-parity.mjs`)): next, the Arctic map's
+  icebergs over a whole game (drift, blocking, what they do to moves). Each wants a parity script like `targeting-parity.mjs`.
 - [2] World map stand-offs (found 2026-12-19 09:17, `cpu-world-game-parity.mjs`): in some 3-4 fleet world games
   (e.g. a carrier game, P1+P3 against P2+P4) the computer side holding most of the map keeps massing continent Marines
   (one fleet had 535 by turn 22, 850+ units on the board) instead of hunting the last enemy carrier or taking the last
   territories, so the game drags on and gets heavy on a phone. Where: `15b-cpu-world.js` (what it does with massed
   troops when no border battle looks good), `15-cpu-ai.js` carrier hunting on the world map. Measure with
   `node tests/e2e/world-bench.mjs`.
+  Also on Three Isles (2026-12-19 17:17, `LAYOUT=three_isles SEED=4 node tests/e2e/cpu-world-game-parity.mjs`, games
+  0, 5 and 6 never end): with 2 fleets each side ends up with a lone carrier, half the Crown Isle and no ships; every
+  turn its whole income goes on one Marine dropped there (`build_unit` marine with `worldDrop` scores 95+ while the
+  territory's `need` stays positive, since the enemy stack beside it grows as fast), the battle never looks good
+  enough, no warship or transport is ever built again and the four empty small islands stay empty. Ideas: stop
+  valuing a drop once a stack is many times what it needs, save for a ship (a transport to the empty islands, a
+  destroyer to hunt the carrier), or attack an equal stack once neither side has gained for many turns.
+  `DUMP=/tmp/x.json` on that script writes the board at the end of each chunk.
 ## Needs the owner's decision (do not build without asking)
 - Carrier repairs at a teammate's yard: today both engines allow a repair only on the fleet's OWN shipyard (also in
   harbor town, where the one yard belongs to whoever last sailed in, so an ally holding it blocks your repair), while
@@ -243,6 +252,9 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   win. Is ferrying a flag aboard meant to be allowed, or should a squad with a flag stay on its own feet?
 
 ## Done
+- 2026-12-19 17:17: Three Isles rules audit (`LAYOUT=three_isles` on world-move-parity.mjs and
+  cpu-world-game-parity.mjs): a person's moves (140 boards) and 24 computer games agree offline and online; nothing to
+  fix. Computer games there can stall in a Marine arms race (logged under World map stand-offs).
 - 2026-12-19 16:17: Strait map and island density rules audit (tests/e2e/strait-density-parity.mjs, new): 180
   opening boards a seed (Strait, random, Arctic; scarce, normal, dense; 2-4 fleets) agree offline and online, and
   16 games each played through. Fixed in both engines: about 1 dense random or Arctic board in 2,000 ringed a

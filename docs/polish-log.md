@@ -3,6 +3,33 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-19 17:17 UTC: rules audit (the Three Isles map played by people and computers, offline and online): rules held; computer games there can stall in a Marine arms race (logged); MSG checked, nothing to fix
+- Run note: hourly run, both games. The two mains had the same files (ccb4c20 / 43dbebc, histories differ); nothing
+  new from ChatGPT. Busy check: every commit in the last 90 minutes carries `Hourly-Plan: run`, so both games were
+  free. No other run was working. The offline copy was current (1797698363-29ea); no game file changed, so no
+  republish.
+- Rules audit, this run's area: the Three Isles map (9 territories on three islands), the queue's next item. The two
+  world-map checks now take `LAYOUT=three_isles`: `tests/e2e/world-move-parity.mjs` (a person's moves square by
+  square, client offers vs server allows, then made in both engines with the same dice) and
+  `tests/e2e/cpu-world-game-parity.mjs` (whole computer games from the lobby settings, 2-4 fleets, team games,
+  carrier / domination / King of the Hill, levels 1-5, every pick replayed online). Results: moves, seeds 1 and 5,
+  140 boards, 3,538 movers, 24,666 squares offered, 8,747 moves made (441 with a battle, 386 took land): all agree.
+  Computer games, seeds 1 and 4, 24 games, 1,051 sampled turns, 41,445 actions tried, 13,218 picks replayed online
+  (territory changes, continent Marines, Risk battles, escort rule, no attack on your own side): all agree. The
+  world map's move check (seed 1) still passes with the change. Nothing to fix in the rules.
+- Found (computer play, not a rule; logged in the backlog under "World map stand-offs"): 4 of the 24 Three Isles
+  computer games never ended (138-221+ turns). E.g. seed 4 game 6 (2 fleets, carriers): by turn 34 both sides are
+  down to a carrier each, hold the Crown Isle between them and nothing else, the four small islands empty; every turn
+  each side spends its whole income on one more Marine dropped on the Crown Isle (213 vs 211 by turn 221), neither
+  dares the battle, and no ship is ever built again, so no carrier can be hunted and no island taken.
+- Layout: `tests/e2e/text-fit.mjs` clean.
+- MSG (priority D): no game file changed. 450 computer games (quick and trail list, 2-4 drivers, Boss, Weekend and
+  mixed, 177,590 moves) played straight through the engine: no move refused, no stall, no throw. Read through
+  `server/msgRooms.ts` and `js/online.js` (rejoin after a drop, watchers, turn reminders, refused sign-in): nothing to
+  fix. Unit tests (46), smoke, layout, a11y and guided pass. `css/app.css`, `js/ui.js` and `sw.js` left alone
+  (unmerged branch claude/project-thread-ik0bhd changes them).
+- Verified: Three Isles and world map parity runs above, text fit. Test scripts and docs only.
+
 ## 2026-12-19 16:17 UTC: rules audit (the Strait map and island density, offline and online); dense boards could wall a fleet's yard in, fixed in both engines; MSG played and read through, nothing to fix
 - Run note: hourly run, both games. The two mains had the same files (3138c8f / 40bbdd1, histories differ); nothing
   new from ChatGPT. Busy check: every commit in the last 90 minutes carries `Hourly-Plan: run`, so both games were

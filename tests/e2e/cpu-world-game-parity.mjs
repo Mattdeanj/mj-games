@@ -18,6 +18,8 @@ import { createRequire } from 'node:module';
 import { startTestServer, launchBrowser, ROOT } from './harness.mjs';
 
 const require = createRequire(import.meta.url);
+// LAYOUT=three_isles plays the Three Isles map (9 territories on three islands) instead of the world map.
+const LAYOUT = process.env.LAYOUT || 'world_map';
 process.env.TS_NODE_TRANSPILE_ONLY = '1';
 require(`${ROOT}/tests/server-test-shim.cjs`);
 require('ts-node').register({ transpileOnly: true });
@@ -59,7 +61,7 @@ function createFakeIo() {
 const { io, connect } = createFakeIo();
 attachRoomManager(io);
 const client = connect('cw1', 9537, 'cpu-world-tester');
-client.send('join_room', { roomId: '', settings: { boardLayoutMode: 'world_map', objectiveMode: 'carrier_elimination', cpuDifficulty: 'easy', seatModes: { 1: 'host', 2: 'host' } } });
+client.send('join_room', { roomId: '', settings: { boardLayoutMode: LAYOUT, objectiveMode: 'carrier_elimination', cpuDifficulty: 'easy', seatModes: { 1: 'host', 2: 'host' } } });
 await new Promise((resolve) => setTimeout(resolve, 200));
 const roomId = String(client.emitted.find(([, p]) => p?.roomId)?.[1]?.roomId || Array.from(io.rooms)[0] || '');
 if (!getRoomRecordForTests(roomId)) throw new Error('No online room was created.');
@@ -95,7 +97,7 @@ const freshPage = async () => {
   page.on('crash', () => console.log('The page crashed (out of memory?).'));
   await page.goto(`${url}/?hook=1`);
   await page.waitForFunction(() => window.__nw);
-  await page.evaluate(() => window.__nw.start({ boardLayoutMode: 'world_map', weatherMode: 'clear', seatModes: { 1: 'host', 2: 'cpu' } }, {}));
+  await page.evaluate((layout) => window.__nw.start({ boardLayoutMode: layout, weatherMode: 'clear', seatModes: { 1: 'host', 2: 'cpu' } }, {}), LAYOUT);
   await page.waitForTimeout(400);
 };
 
@@ -305,14 +307,14 @@ for (let g = 0; g < GAMES; g += 1) {
   const teamModes = { 2: ['ffa'], 3: ['ffa', 'p12_vs_p3', 'p13_vs_p2'], 4: ['ffa', 'p12_vs_p34', 'p13_vs_p24', 'p123_vs_p4'] }[localPlayerCount];
   const settings = {
     objectiveMode,
-    boardLayoutMode: 'world_map',
+    boardLayoutMode: LAYOUT,
     weatherMode: 'clear',
     localPlayerCount,
     localTeamMode: pick(teamModes),
     seatModes: { 1: 'cpu', 2: 'cpu', 3: 'cpu', 4: 'cpu' },
   };
   const levels = { 1: 1 + Math.floor(rand() * 5), 2: 1 + Math.floor(rand() * 5), 3: 1 + Math.floor(rand() * 5), 4: 1 + Math.floor(rand() * 5) };
-  const label = `world/${objectiveMode}/${localPlayerCount}p/${settings.localTeamMode} #${g}`;
+  const label = `${LAYOUT === 'world_map' ? 'world' : LAYOUT}/${objectiveMode}/${localPlayerCount}p/${settings.localTeamMode} #${g}`;
   const gameSeed = Math.floor(rand() * 1e9);
   if (process.env.ONLY && Number(process.env.ONLY) !== g) continue;
   if (process.env.VERBOSE) console.log('game', label);
@@ -325,6 +327,7 @@ for (let g = 0; g < GAMES; g += 1) {
   let out;
   try { out = await playGame(settings, gameSeed + chunk, levels, carry); } catch (e) { out = { error: `chunk ${chunk}: ${String(e.message).split('\n')[0]}` }; }
   carry = out.final;
+  if (process.env.DUMP && carry) (await import("node:fs")).writeFileSync(process.env.DUMP, JSON.stringify({ carry, levels, settings }));
   if (process.env.VERBOSE) console.log('chunk', chunk, 'heap MB', await page.evaluate(() => Math.round((performance.memory?.usedJSHeapSize || 0) / 1e6)).catch(() => '?'), 'units', carry?.units?.length, JSON.stringify((carry?.units || []).reduce((m, u) => { const k = u.type + ':' + u.owner; m[k] = (m[k] || 0) + 1; return m; }, {})), 'turn', carry?.turn, 'picks', out.picks?.length, 'json KB', Math.round(JSON.stringify(out).length / 1e3));
   if (out.error) failures.push(`${label}: ${out.error}`);
   (out.escortBreaks || []).forEach((b) => failures.push(b.startsWith('MOVE ') ? `${label}: offline, ${b.slice(5)}` : `${label}: escort rule broken offline: ${b}`));

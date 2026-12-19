@@ -12,6 +12,8 @@ import { createRequire } from 'node:module';
 import { startTestServer, launchBrowser, ROOT } from './harness.mjs';
 
 const require = createRequire(import.meta.url);
+// LAYOUT=three_isles plays the Three Isles map (9 territories on three islands) instead of the world map.
+const LAYOUT = process.env.LAYOUT || 'world_map';
 process.env.TS_NODE_TRANSPILE_ONLY = '1';
 require(`${ROOT}/tests/server-test-shim.cjs`);
 require('ts-node').register({ transpileOnly: true });
@@ -51,7 +53,7 @@ function createFakeIo() {
 const { io, connect } = createFakeIo();
 attachRoomManager(io);
 const client = connect('s1', 9321, 'world-move-tester');
-client.send('join_room', { roomId: '', settings: { boardLayoutMode: 'world_map', objectiveMode: 'carrier_elimination', cpuDifficulty: 'easy', seatModes: { 1: 'host', 2: 'host', 3: 'host' } } });
+client.send('join_room', { roomId: '', settings: { boardLayoutMode: LAYOUT, objectiveMode: 'carrier_elimination', cpuDifficulty: 'easy', seatModes: { 1: 'host', 2: 'host', 3: 'host' } } });
 await new Promise((resolve) => setTimeout(resolve, 200));
 const roomId = String(client.emitted.find(([, p]) => p?.roomId)?.[1]?.roomId || Array.from(io.rooms)[0] || '');
 if (!getRoomRecordForTests(roomId)) throw new Error('No online room was created.');
@@ -72,7 +74,7 @@ page.on('console', (m) => { if (process.env.DEBUG || /error/i.test(m.type())) co
 page.on('pageerror', (error) => console.log('page error:', error.message));
 await page.goto(`${url}/?hook=1`);
 await page.waitForFunction(() => window.__nw);
-await page.evaluate(() => window.__nw.start({ boardLayoutMode: 'world_map', weatherMode: 'clear', seatModes: { 1: 'host', 2: 'host', 3: 'host' } }, {}));
+await page.evaluate((layout) => window.__nw.start({ boardLayoutMode: layout, weatherMode: 'clear', seatModes: { 1: 'host', 2: 'host', 3: 'host' } }, {}), LAYOUT);
 await page.waitForTimeout(800);
 const base = await page.evaluate(() => window.__nw.run(`(() => {
   const s = cloneGameState(currentGameState);
@@ -240,7 +242,7 @@ for (let i = Number(process.env.FROM || 0); i < boards.length; i += 4) {
     console.log(`boards ${i}-${i + batch.length - 1}: ${error.message.split('\n')[0]}; reopening the page`);
     await page.goto(`${url}/?hook=1`);
     await page.waitForFunction(() => window.__nw);
-    await page.evaluate(() => window.__nw.start({ boardLayoutMode: 'world_map', weatherMode: 'clear', seatModes: { 1: 'host', 2: 'host', 3: 'host' } }, {}));
+    await page.evaluate((layout) => window.__nw.start({ boardLayoutMode: layout, weatherMode: 'clear', seatModes: { 1: 'host', 2: 'host', 3: 'host' } }, {}), LAYOUT);
     await page.waitForTimeout(800);
     answers = await ask();
   }
