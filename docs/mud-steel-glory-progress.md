@@ -231,12 +231,8 @@ Checked, not a problem:
   the page at 320x568, 393x660, 852x393 and 1024x768 (reduced motion), keys scanned for missing or odd names and HTML
   text for overflow: clean, no console errors. Unit tests (46), smoke, layout, dice, dashboard, online pass. No game
   file changed.
+- DECIDED (owner, 2026-12-19 19:19 UTC): a second Tow Strap may replace one that holds ("Replacing it is fine"); no change.
 Open:
-- Question for the owner (rule, not changed; found 2026-12-19 18:30 UTC): Tow Strap says "Tether an opponent in your
-  state until your next turn", but a second driver can strap on while the first strap holds, and the new one
-  silently replaces it (engine `play` / `tow-strap` sets `g.tether`), so the first strap ends before its owner's
-  next turn. The computer never does this (it skips the card while any strap holds). Should a second strap be
-  refused while one holds, or is replacing it fine?
 - Question for the owner (rule, not changed; found 2026-12-19 08:30 UTC): Portal Axles says "all dice d8 or under
   become d10s", but the bump die stays a d8 (the engine adds it outside the dice pool, `newDie(g, a, "bump", 8)`).
   The bump adds to the roll and its value is also taken as damage, so a d10 there helps and hurts. Should Portal
