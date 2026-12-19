@@ -3,6 +3,17 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-19 10:17 UTC: ran alongside the 09:17 run, which shipped first; this run's audit agreed with it; docs only
+- Run note: this run started while the 09:17 run was still working and did the same queue item (the world map
+  played through by the computer); that run pushed its `cpu-world-game-parity.mjs` first, so this run dropped its own
+  copy and shipped notes only. Its independent check agreed: two seeds, ~68,000 listed actions and 10,336 picks
+  replayed online, plus Pirate Killer world games and long 2-fleet games to the end (6 wins, 2 by every territory):
+  territory holders, Marines to place, units and winners matched offline and online, and a regroup happened at most
+  once per turn, always in the build phase. Nothing to fix. Layout: `tests/e2e/text-fit.mjs` clean.
+- MSG (priority D): no new problem found: quick and trail list games to the finish at 393x852, 393x660, 852x393 and
+  1280x800 scanned for odd text, unnamed controls and console errors; server/msgRooms.ts and js/online.js read
+  through. No game file changed, so the offline copy has nothing new.
+
 ## 2026-12-19 09:17 UTC: rules audit (the world map played through by the computer from the lobby, offline and online); rules held, nothing to fix; MSG screen reader fixes
 - Run note: hourly run, both games. The two mains had the same files (901256a / 0ffbead, histories differ); nothing
   new from ChatGPT. Busy check: every commit in the last 90 minutes carries `Hourly-Plan: run`, so both games were

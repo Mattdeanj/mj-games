@@ -121,6 +121,9 @@ Done:
   drivers, Boss and Weekend, ~59,000 moves) never chose a move the engine refused.
 
 Checked, not a problem:
+- 2026-12-19 10:30 UTC: quick and trail list games (one computer) to the finish at 393x852, 393x660, 852x393 and
+  1280x800, scanned every 7th step for odd text ("undefined", "NaN", "1 points"...), unnamed controls and console
+  errors: clean. server/msgRooms.ts and js/online.js read through: nothing to fix.
 - 2026-12-19 04:30 UTC: 3-driver games to the finish at 430x932, 375x812, 932x430, 1024x600 and 1920x1080, scanned
   every 20 actions for text out of its box and console errors: clean. Online rooms, offline, guided, trail list,
   journey and h2h tests pass. css/app.css and js/ui.js left alone: unmerged branch claude/project-thread-ik0bhd
