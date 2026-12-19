@@ -21,6 +21,25 @@ const WIDE_GAP = 16;
 /** Right edge of the left column (the first player's card), measured; a safe default until then. */
 let wideLeftColumnRight = 191;
 
+/* ---------- Desktops ----------
+ * A mouse and a window at least 1100 x 600: the board takes the window's full height on the
+ * left, and everything else lives in one console column on its right: the player cards in a
+ * row at its top, the turn banner under them, then the unit guide (or the shipyard, a tip,
+ * the attack card), then the orders panel and keys at its foot. The board and the column
+ * sit together in the middle of a very wide window. Styles: 13i-desk-layout.css.
+ */
+const DESK_EDGE = 16;
+const DESK_GAP = 16;
+const DESK_COL_MIN = 400;
+const DESK_COL_MAX = 620;
+const deskPointerQuery = window.matchMedia ? window.matchMedia('(hover: hover) and (pointer: fine)') : null;
+
+function isDeskLayout() {
+  if (!isWideSideLayout() || !deskPointerQuery?.matches) return false;
+  const width = document.documentElement.clientWidth || window.innerWidth;
+  return width >= 1100 && window.innerHeight >= 600;
+}
+
 function isWideSideLayout() {
   if (document.body.dataset.screen !== 'game' || isPhoneLayout()) return false;
   const width = document.documentElement.clientWidth || window.innerWidth;
@@ -31,6 +50,7 @@ function isWideSideLayout() {
 function getWideBoardWidthCap() {
   if (!isWideSideLayout()) return null;
   const width = document.documentElement.clientWidth || window.innerWidth;
+  if (isDeskLayout()) return Math.floor(width - DESK_EDGE * 2 - DESK_GAP - DESK_COL_MIN);
   return Math.floor(width - wideLeftColumnRight - WIDE_SIDE_MIN - WIDE_GAP - WIDE_EDGE);
 }
 
@@ -47,6 +67,7 @@ function getUnzoomedBoardWidth() {
 }
 
 function clearWideLayout() {
+  clearDeskLayout();
   if (!document.body.classList.contains('wide-side')) return;
   document.body.classList.remove('wide-side', 'wide-guide-hidden');
   ['--wide-side-w', '--wide-board-x', '--wide-board-center', '--wide-board-center-in-wrap', '--wide-side-top', '--wide-frame-w', '--wide-p3-top', '--wide-p4-top']
@@ -68,6 +89,11 @@ function syncWideLayout() {
   }
   wideLayoutMoved = !document.body.classList.contains('wide-side');
   document.body.classList.add('wide-side');
+  if (isDeskLayout()) {
+    syncDeskLayout(wrap);
+    return;
+  }
+  clearDeskLayout();
   const width = document.documentElement.clientWidth || window.innerWidth;
   const wrapRect = wrap.getBoundingClientRect();
   const p1 = document.querySelector('body[data-screen="game"] .bank-slot.player-1');
@@ -115,6 +141,57 @@ function syncWideLayout() {
   if (wideLayoutMoved && typeof syncZoomControls === 'function') syncZoomControls();
 }
 
+const DESK_VARS = ['--desk-col-x', '--desk-col-right', '--desk-board-size', '--desk-banner-top', '--desk-hill-top'];
+function clearDeskLayout() {
+  if (!document.body.classList.contains('desk')) return;
+  document.body.classList.remove('desk');
+  DESK_VARS.forEach((name) => document.body.style.removeProperty(name));
+  wideLayoutMoved = true;
+}
+
+function syncDeskLayout(wrap) {
+  if (!document.body.classList.contains('desk')) {
+    document.body.classList.add('desk');
+    wideLayoutMoved = true;
+  }
+  const width = document.documentElement.clientWidth || window.innerWidth;
+  const wrapRect = wrap.getBoundingClientRect();
+  const board = getUnzoomedBoardWidth();
+  const side = Math.round(Math.max(Math.min(DESK_COL_MIN, width - DESK_EDGE * 2 - DESK_GAP - board),
+    Math.min(DESK_COL_MAX, width - DESK_EDGE * 2 - DESK_GAP - board)));
+  const boardX = Math.round(Math.max(DESK_EDGE, (width - board - DESK_GAP - side) / 2));
+  const colX = boardX + board + DESK_GAP;
+  wideLeftColumnRight = boardX;
+  setWideVar('--wide-side-w', `${side}px`);
+  setWideVar('--desk-col-x', `${colX}px`);
+  setWideVar('--desk-col-right', `${Math.max(DESK_EDGE, width - colX - side)}px`);
+  setWideVar('--desk-board-size', `${board}px`);
+  setWideVar('--wide-board-x', `${Math.max(0, boardX - Math.round(wrapRect.left))}px`);
+  setWideVar('--wide-board-center', `${Math.round(boardX + board / 2)}px`);
+  setWideVar('--wide-board-center-in-wrap', `${Math.round(boardX + board / 2 - wrapRect.left)}px`);
+  setWideVar('--wide-frame-w', `${board}px`);
+
+  // The column, top down: player cards, the turn banner (and King of the Hill's status), then the panels.
+  const bankRow = document.querySelector('body[data-screen="game"] .bank-row');
+  let top = Math.round((bankRow?.getBoundingClientRect().bottom || DESK_EDGE) + 10);
+  setWideVar('--desk-banner-top', `${top}px`);
+  const banner = document.querySelector('body[data-screen="game"] .pm-phase-banner');
+  if (banner && !banner.classList.contains('hidden') && banner.getClientRects().length) {
+    top = Math.round(banner.getBoundingClientRect().bottom + 10);
+  }
+  setWideVar('--desk-hill-top', `${top}px`);
+  const hill = document.getElementById('hill-status-panel');
+  if (hill && hill.getClientRects().length && getComputedStyle(hill).display !== 'none') {
+    top = Math.round(hill.getBoundingClientRect().bottom + 10);
+  }
+  setWideVar('--wide-side-top', `${top + 2}px`);
+
+  const actions = document.querySelector('body[data-screen="game"] .actions-grid');
+  const actionsTop = actions?.getBoundingClientRect().top || window.innerHeight;
+  document.body.classList.toggle('wide-guide-hidden', actionsTop - 12 - top < 150);
+  if (wideLayoutMoved && typeof syncZoomControls === 'function') syncZoomControls();
+}
+
 onPremiumRender(() => syncWideLayout());
 let wideLayoutTimer = null;
 window.addEventListener('resize', () => {
@@ -130,4 +207,16 @@ if (wideActionBar && 'ResizeObserver' in window) {
   new ResizeObserver(() => {
     if (document.body.classList.contains('wide-side')) syncWideLayout();
   }).observe(wideActionBar);
+}
+// The board can change size after the render that placed the column (a scrollbar going away,
+// the tile size settling): follow it, so the column never overlaps or drifts from the board.
+if (boardGrid && 'ResizeObserver' in window) {
+  let wideBoardWidth = 0;
+  new ResizeObserver(() => {
+    const widthNow = boardGrid.offsetWidth;
+    if (widthNow === wideBoardWidth || !document.body.classList.contains('wide-side')) return;
+    wideBoardWidth = widthNow;
+    syncWideLayout();
+    if (typeof syncZoomControls === 'function') syncZoomControls();
+  }).observe(boardGrid);
 }

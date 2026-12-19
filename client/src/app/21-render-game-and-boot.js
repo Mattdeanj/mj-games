@@ -752,7 +752,7 @@ function getMaxBoardZoomLevel() {
   boardZoomLevel = 1;
   const { tileSize } = computeBoardMetrics(gridSize, isWorldMapState(currentGameState));
   boardZoomLevel = savedLevel;
-  return Math.max(1, BOARD_MAX_TILE_SIZE / Math.max(1, tileSize));
+  return Math.max(1, getBoardMaxTileSize() / Math.max(1, tileSize));
 }
 
 /** Sets the zoom level and keeps the board point under `focus` (screen coords) in place. */

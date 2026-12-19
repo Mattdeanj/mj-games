@@ -3,6 +3,24 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-19 01:30 UTC: desktop layout for both games (Matt's thread)
+- Naval Warfare, desktops (a mouse and a window at least 1100 x 600; `isDeskLayout()` in 22n, styles
+  `13i-desk-layout.css`): the board takes the window's full height at the left (tiles may grow past 72 px), and the
+  player cards, turn banner, guide, orders and keys share one column beside it. Board at 1440x900: 788 -> 865 px;
+  at 1920x1080: 832 -> 1041 px. Tablets and phones are unchanged.
+- The attack card (click an enemy) now sits in that column, ~520-620 px wide in two columns (odds and weapons
+  left, the ships that can fire and the result bars right), instead of a 232 px strip over the board.
+- Zoomed in, every render pushed the board down by the frame's scroll (positionPhaseBannerInRail measured the
+  sticky banner), so each move slid the map. Fixed; and `22t-camera-home.js` brings the zoomed view back to where
+  you left it once the computer's moves and shots are over (your own scrolling or clicks always win).
+- Also: drag the zoomed map with the mouse, zoom reaches 176 px tiles off phones (was 96: 1.4x on desktops),
+  shortcuts N / E / U / Esc / + / - / 0 / L with letters on the keys (`22u-desk-controls.js`).
+- MSG, desktops: the rig card takes its own height when the window is 760+ px tall (its Repair key was half off
+  screen at 1440x900), the map gets more width at 1280+ px, the page uses the whole window, the Here page shows the
+  trail's panorama under the trail list, and H / G / L / E switch panels and end the turn.
+- Verified: build, client syntax, typecheck, server tests (255), UI smoke (the fog-log check failed once and passed
+  on two re-runs; flaky), full game, board patch, text fit; MSG unit tests (46), smoke, layout, a11y, dashboard.
+
 ## 2026-12-18 23:17 UTC: rules audit (taking back a move, offline and online); online accepted an undo after the game was won; one MSG fix
 - Run note: hourly run, both games. The two mains had the same files (42b5d77 / 332b935, histories differ); nothing
   new from ChatGPT (no unmerged branch changes MSG). Busy check: every commit in the last 90 minutes carries

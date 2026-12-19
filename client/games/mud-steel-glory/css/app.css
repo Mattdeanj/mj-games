@@ -712,7 +712,7 @@ body.cpu-turn .side { opacity: .96; }
 .map-zoom { position: absolute; right: 8px; top: 8px; padding: 0 10px; }
 /* Landscape board. The card list scrolls independently of the rig and map. */
 body.deskfill { overflow: hidden; --board-height: calc(100dvh - var(--fill-top, 68px) - env(safe-area-inset-bottom)); }
-.deskfill .app { width: 100%; max-width: 1800px; padding: env(safe-area-inset-top) max(8px,env(safe-area-inset-right)) 0 max(8px,env(safe-area-inset-left)); }
+.deskfill .app { width: 100%; max-width: none; padding: env(safe-area-inset-top) max(8px,env(safe-area-inset-right)) 0 max(8px,env(safe-area-inset-left)); }
 .deskfill .game-bar { margin-top: 0; gap: 6px; }
 .game-bar .mj-switch { color: var(--ivory); margin: 0; }
 .game-bar .mj-tabs { color: inherit; }
@@ -742,6 +742,20 @@ body.deskfill { overflow: hidden; --board-height: calc(100dvh - var(--fill-top, 
   .deskfill .dash-svg { width: min(100%, 590px, max(380px, 56dvh)); margin-inline: auto; height: clamp(248px, calc(var(--board-height) * .49 - 86px), 394px); }
   .deskfill .rig-head { padding-block: 5px; }
   .deskfill .rig-head strong { font-size: var(--size-title); }
+}
+/* Desktops tall enough for the whole rig card: it takes its own height (its Repair key used to sit
+   half under the window's edge), and the page above it gets the rest. Wide desktops give the map
+   more of the width. */
+@media (min-height: 760px) {
+  .deskfill .side:has(.desk-pages) { grid-template-rows: minmax(0,1fr) auto; }
+  .deskfill .dash-card { overflow: visible; }
+}
+.here-print { display: none; }
+@media (min-height: 760px) and (min-width: 1000px) {
+  .deskfill .desk-pages .here-print { display: block; width: 100%; aspect-ratio: 960 / 222; object-fit: cover; margin-top: 12px; border-radius: var(--radius-md); box-shadow: var(--shadow-flat); }
+}
+@media (min-width: 1280px) and (min-height: 760px) {
+  .deskfill .game-grid { grid-template-columns: minmax(0,1fr) clamp(400px,38vw,640px); }
 }
 @media (max-width: 1099px) {
   .game-bar .mj-switch { display: none; }

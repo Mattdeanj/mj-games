@@ -2420,6 +2420,12 @@
     else kids.push(el("p", { text: "Obstacle cleared. You're free to drive on." }));
     var end = isPhone() ? null : el("button", { class: "key key-amber here-end" + (endLabel() !== "End turn" ? " armed" : ""), text: endLabel(), onclick: endTurnTap });
     if (end) kids.push(el("div", { class: "row", style: "margin-top:10px" }, [end]));
+    // Desktops: the trail's panorama fills the room under the card (CSS shows it only there).
+    if (!isPhone() && !p.mustClear && D.states[p.at].kind === "trail") {
+      var ids = D.states[p.at].trails, open = ids.filter(function (id) { return g.claimed[id] == null; }),
+        pic = E.trailById(open[0] || ids[0]);
+      if (pic && pic.art) kids.push(el("img", { class: "here-print", src: pic.art, alt: "", loading: "lazy" }));
+    }
     return el("div", { class: "card here-card" }, kids);
   }
   // Chunk 155: damage and Repair sit under the state's name (they were at the card's foot, below
@@ -3609,6 +3615,17 @@
     applyPrefs();
     initZoom();
     $("#scrim").addEventListener("click", closeSheet);
+    // Desktops: H / G / L switch the side panel (Here, Gear, Log), E ends the turn, like the bar's keys.
+    document.addEventListener("keydown", function (e) {
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || !document.body.classList.contains("deskfill") || !$("#sheet").hidden) return;
+      var a = document.activeElement;
+      if (a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) return;
+      if ($("#screen-game").hidden) return;
+      var sel = { h: '#desk-keys [data-panel="play"]', g: '#desk-keys [data-panel="gear"]', l: '#desk-keys [data-panel="log"]', e: "#desk-keys .here-end" }[e.key.toLowerCase()];
+      var b = sel && document.querySelector(sel);
+      if (!b || b.disabled || b.hidden || !b.getClientRects().length) return;
+      e.preventDefault(); b.click();
+    });
     document.addEventListener("keydown", function (e) {
       if (e.key !== "Escape") return;
       if (!$("#sheet").hidden) closeSheet();

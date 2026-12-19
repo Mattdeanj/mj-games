@@ -14695,6 +14695,150 @@
         border-color: #b4463d;
         text-shadow: none;
       }
+      /* ================================================================
+       * Desktops (a mouse and a window at least 1100 x 600; 22n-wide-layout.js sets body.desk
+       * and the --desk-* sizes). The board takes the window's full height; the player cards,
+       * turn banner, guide, attack card, orders panel and keys share one column beside it.
+       * ================================================================ */
+
+      /* The game uses the whole window (the page frame stops at 1560 px elsewhere). */
+      body.desk[data-screen="game"] .app-shell { width: auto; max-width: none; }
+
+      /* The board starts at the top of the window: nothing sits above it any more. */
+      body.desk[data-screen="game"] .board-wrap { padding-top: 0 !important; }
+      body.desk[data-screen="game"] .board-wrap > .board-grid { margin-top: 0 !important; }
+
+      /* Zoomed in, the frame stays exactly where the whole board was, so the column doesn't move. */
+      body.desk[data-screen="game"] .board-wrap.board-zoomed {
+        margin-left: var(--wide-board-x, 0px);
+        width: var(--desk-board-size, 100%);
+        max-width: var(--desk-board-size, 100%);
+        height: var(--desk-board-size, auto);
+        max-height: var(--desk-board-size, calc(100vh - 32px));
+        flex-wrap: nowrap;
+      }
+      body.desk[data-screen="game"] .board-wrap.board-zoomed > .board-grid { margin-left: 0 !important; }
+
+      /* Player cards: one row along the top of the column (two rows with four fleets). */
+      body.desk[data-screen="game"] .board-wrap > .bank-row {
+        position: fixed;
+        z-index: 12;
+        top: 16px;
+        left: var(--desk-col-x, auto);
+        right: auto;
+        width: var(--wide-side-w, 400px);
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        gap: 10px;
+      }
+      body.desk[data-screen="game"] .bank-row > .bank-slot {
+        position: static;
+        top: auto;
+        left: auto;
+        right: auto;
+        transform: none;
+        flex: 0 0 calc(50% - 5px);
+        max-width: calc(50% - 5px);
+        width: auto;
+        justify-items: stretch;
+        align-content: start;
+        gap: 8px;
+      }
+      body.desk[data-screen="game"] .bank-row > .bank-slot .bank-card { min-width: 0; }
+      body.desk[data-screen="game"] .bank-row > .bank-slot .bank-phase-row { justify-content: flex-start; }
+      /* The first card's extras (game name, Log key) pack beside its phase chips, not under them. */
+      body.desk[data-screen="game"] .bank-row > .bank-slot.player-1 {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      body.desk[data-screen="game"] .bank-row > .bank-slot.player-1 > .bank-card,
+      body.desk[data-screen="game"] .bank-row > .bank-slot.player-1 > .bank-phase-row { flex: 1 1 100%; box-sizing: border-box; }
+      body.desk[data-screen="game"] .bank-row > .bank-slot.player-1 > .bank-room-label { flex: 1 1 0; min-width: 0; margin: 0; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      body.desk[data-screen="game"] .bank-row > .bank-slot.player-1 > .report-banner { order: 2; margin: 0 0 0 auto; }
+
+      /* The turn banner (and King of the Hill's status): under the cards, the column's width. */
+      body.desk[data-screen="game"] .board-wrap .pm-phase-banner,
+      body.desk[data-screen="game"] .board-wrap.board-zoomed .pm-phase-banner {
+        position: fixed !important;
+        top: var(--desk-banner-top, 130px) !important;
+        left: var(--desk-col-x, auto) !important;
+        right: auto !important;
+        width: var(--wide-side-w, 400px) !important;
+        min-width: 0 !important;
+        max-width: none !important;
+        margin: 0 !important;
+        transform: none !important;
+        z-index: 12;
+      }
+      body.desk[data-screen="game"] #hill-status-panel {
+        position: fixed;
+        z-index: 12;
+        top: var(--desk-hill-top, 200px);
+        left: var(--desk-col-x, auto);
+        width: var(--wide-side-w, 400px);
+        margin: 0;
+        box-sizing: border-box;
+      }
+
+      /* The panels line up with the column (which sits off the window's edge on very wide screens). */
+      body.desk[data-screen="game"] .actions-grid,
+      body.desk[data-screen="game"] .unit-reference-panel,
+      body.desk[data-screen="game"] .floating-build-panel,
+      body.desk[data-screen="game"] .pm-tip,
+      body.desk[data-screen="game"] .tutorial-coach:not(.coach-rail) {
+        right: var(--desk-col-right, 16px) !important;
+      }
+
+      /* The command console has room for its order keys side by side. */
+      body.desk .actions-grid .capture-action-list.cmd-console { max-width: none; }
+
+      /* ---------- The attack card: in the column, two columns wide ----------
+         (12a-combat-preview.js places it and splits it into .cp-col-a / .cp-col-b.) */
+      html body.desk .combat-preview.cp-armed.cp-desk {
+        box-sizing: border-box;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        font-size: 13px;
+        padding: 14px 16px 12px;
+      }
+      html body.desk .combat-preview.cp-desk.cp-split {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        column-gap: 16px;
+        align-items: start;
+      }
+      html body.desk .combat-preview.cp-desk.cp-split > :not(.cp-col) { grid-column: 1 / -1; }
+      html body.desk .combat-preview.cp-desk .cp-col { min-width: 0; display: grid; align-content: start; gap: 8px; }
+      html body.desk .combat-preview.cp-desk .cp-col > * { margin-top: 0 !important; }
+      html body.desk .combat-preview.cp-desk .cp-volley-list { max-height: none; }
+      html body.desk .combat-preview.cp-desk .cp-actions { margin-top: 10px; }
+      /* While the card is open its Cancel and Fire stand in for the keys below it. */
+      body.desk[data-screen="game"]:has(.combat-preview.cp-desk:not(.hidden) .cp-cancel) .actions-grid { visibility: hidden; }
+
+      /* ---------- Mouse and keyboard (22u-desk-controls.js) ---------- */
+      /* Zoomed in, the map can be grabbed and dragged. */
+      body.desk[data-screen="game"] .board-wrap.board-zoomed { cursor: grab; }
+      body.board-panning, body.board-panning * { cursor: grabbing !important; user-select: none; }
+      /* The action keys show their keyboard letter. */
+      body.desk[data-screen="game"] .actions-grid > button[data-key] { position: relative; }
+      body.desk[data-screen="game"] .actions-grid > button[data-key]::after {
+        content: attr(data-key);
+        position: absolute;
+        right: 10px;
+        top: 50%;
+        transform: translateY(-50%);
+        min-width: 18px;
+        padding: 1px 4px;
+        border: 1px solid currentColor;
+        border-radius: 4px;
+        font-size: 0.66rem;
+        line-height: 1.3;
+        text-align: center;
+        opacity: 0.7;
+        pointer-events: none;
+      }
       /* Naval Warfare, Combat Information Center. All input remains in the game client. */
       body[data-screen="game"] {
         --cic-type: Fleet,"Arial Narrow",sans-serif;
@@ -28146,7 +28290,7 @@
           </button>`;
         }).join('');
         return `<div class="cp-volley">
-          <div class="cp-volley-head"><span>In range (${plan.included.length}/${plan.candidates.length})</span>${interactive ? '<span>tap to toggle</span>' : '<span>click target to plan</span>'}</div>
+          <div class="cp-volley-head"><span>In range (${plan.included.length}/${plan.candidates.length})</span>${interactive ? `<span>${isTouchInteraction() ? 'tap' : 'click'} to toggle</span>` : '<span>click target to plan</span>'}</div>
           <div class="cp-volley-list">${rows}</div>
         </div>`;
       }
@@ -28436,7 +28580,43 @@
         return { left: (window.innerWidth - width) / 2, width, barTop };
       }
 
+      /** Desktops: the attack card fills the side column under the turn banner, in two columns when wide. */
+      function placeDeskCombatCard() {
+        const card = combatPreviewCard;
+        card.classList.add('cp-desk');
+        const width = Math.round(parseFloat(getComputedStyle(document.body).getPropertyValue('--wide-side-w')) || 400);
+        const left = Math.round(parseFloat(getComputedStyle(document.body).getPropertyValue('--desk-col-x')) || (window.innerWidth - width - 16));
+        const top = Math.round(parseFloat(getComputedStyle(document.body).getPropertyValue('--wide-side-top')) || 120);
+        if (width >= 440 && !card.querySelector(':scope > .cp-col')) {
+          const columnA = ['.cp-hp', '.cp-stats', '.cp-weapon-toggle', '.cp-airdef'];
+          const columnB = ['.cp-volley', '.cp-dist', '.cp-dist-caption', '.cp-notes'];
+          const pick = (selectors) => [...card.children].filter((child) => selectors.some((selector) => child.matches(selector)));
+          const a = pick(columnA);
+          const b = pick(columnB);
+          if (a.length && b.length) {
+            const colA = document.createElement('div');
+            colA.className = 'cp-col cp-col-a';
+            const colB = document.createElement('div');
+            colB.className = 'cp-col cp-col-b';
+            a[0].before(colA);
+            colA.after(colB);
+            a.forEach((child) => colA.append(child));
+            b.forEach((child) => colB.append(child));
+          }
+        }
+        card.classList.toggle('cp-split', Boolean(card.querySelector(':scope > .cp-col')));
+        card.style.width = `${width}px`;
+        card.style.left = `${left}px`;
+        card.style.top = `${top}px`;
+        card.style.maxHeight = `${Math.max(240, window.innerHeight - top - 16)}px`;
+      }
+
       function positionCombatPreview(target) {
+        if (combatPreviewCard.classList.contains('cp-armed') && document.body.classList.contains('desk') && document.body.dataset.screen === 'game') {
+          placeDeskCombatCard();
+          return;
+        }
+        combatPreviewCard.classList.remove('cp-desk', 'cp-split');
         if (combatPreviewCard.classList.contains('cp-armed') && typeof isBattleDockLayout === 'function' && isBattleDockLayout()) {
           // Phones held upright: the card takes the dock under the board (over the unit card
           // and console), down to the buttons, so the whole board stays in view.
@@ -42126,6 +42306,10 @@
       let currentBoardTileSize = 72;
       let boardZoomLevel = 1; // phones: 1 = whole board fits the screen; pinch to raise
       const BOARD_MAX_TILE_SIZE = 96;
+      /** Biggest tile zooming in reaches: phones 96 px; tablets and desktops (a bigger board to start from) 176 px. */
+      function getBoardMaxTileSize() {
+        return isPhoneLayout() ? BOARD_MAX_TILE_SIZE : 176;
+      }
 
       const PHONE_LANDSCAPE_QUERY = '(orientation: landscape) and (max-height: 500px)';
 
@@ -42274,7 +42458,10 @@
         if (!phone) {
           // Tablets and desktops: the whole board fits the window under the player cards
           // and turn banner, so no row hides below the fold (zoom in for bigger tiles).
-          available = Math.min(available, Math.max(320, window.innerHeight - (isWorldMap ? 108 : 112)));
+          // Desktops (22n-wide-layout.js) put the player cards and banner in the side column, so
+          // the board takes the window's full height.
+          const deskLayout = typeof isDeskLayout === 'function' && isDeskLayout();
+          available = Math.min(available, Math.max(320, window.innerHeight - (deskLayout ? 32 : (isWorldMap ? 108 : 112))));
           // Wide screens keep a column free on the right for the orders panel and unit guide
           // (22n-wide-layout.js), so the board narrows rather than slide under them.
           if (typeof getWideBoardWidthCap === 'function') {
@@ -42295,9 +42482,11 @@
         }
         const fitted = Math.floor((available - (padding * 2) - (gap * (gridSize - 1))) / gridSize);
         // The world map fits the whole board on a phone (pinch to zoom in on a theatre).
-        let tileSize = Math.max(isWorldMap && phone ? 9 : 20, Math.min(72, fitted));
+        // Desktops let tiles grow past 72 px to fill a big window.
+        const deskTiles = !phone && typeof isDeskLayout === 'function' && isDeskLayout();
+        let tileSize = Math.max(isWorldMap && phone ? 9 : 20, Math.min(deskTiles ? 136 : 72, fitted));
         if (boardZoomLevel > 1) {
-          tileSize = Math.min(BOARD_MAX_TILE_SIZE, Math.round(tileSize * boardZoomLevel));
+          tileSize = Math.min(getBoardMaxTileSize(), Math.round(tileSize * boardZoomLevel));
         }
         return { tileSize, gap, padding };
       }
@@ -46053,7 +46242,7 @@
         boardZoomLevel = 1;
         const { tileSize } = computeBoardMetrics(gridSize, isWorldMapState(currentGameState));
         boardZoomLevel = savedLevel;
-        return Math.max(1, BOARD_MAX_TILE_SIZE / Math.max(1, tileSize));
+        return Math.max(1, getBoardMaxTileSize() / Math.max(1, tileSize));
       }
 
       /** Sets the zoom level and keeps the board point under `focus` (screen coords) in place. */
@@ -47533,7 +47722,11 @@
           const firstSlot = document.body.classList.contains('tall-band') ? bankRowElement?.querySelector('.bank-slot.player-1') : null;
           if (firstSlot?.getClientRects().length) reach = Math.max(reach, firstSlot.getBoundingClientRect().bottom);
           const overlap = reach ? reach + 6 - (getBoardLayoutRect().top - current) : 0;
-          const push = Math.max(0, Math.round(overlap));
+          // Desktops keep the banner in the side column, and zoomed in it has its own line above the
+          // board (sticky in the frame): nothing to clear. Measuring it there used to add the frame's
+          // scroll to the board's margin on every render, so each move slid the zoomed map down.
+          const clear = document.body.classList.contains('desk') || boardGrid.closest('.board-wrap')?.classList.contains('board-zoomed');
+          const push = clear ? 0 : Math.max(0, Math.round(overlap));
           if (push !== current) boardGrid.style.marginTop = push ? `${push}px` : '';
         } else if (boardGrid.style.marginTop && !isPortraitPhoneGame()) {
           // Portrait phones: the margin is the board's centring offset (22h-board-fit.js).
@@ -52737,6 +52930,25 @@
       /** Right edge of the left column (the first player's card), measured; a safe default until then. */
       let wideLeftColumnRight = 191;
 
+      /* ---------- Desktops ----------
+       * A mouse and a window at least 1100 x 600: the board takes the window's full height on the
+       * left, and everything else lives in one console column on its right: the player cards in a
+       * row at its top, the turn banner under them, then the unit guide (or the shipyard, a tip,
+       * the attack card), then the orders panel and keys at its foot. The board and the column
+       * sit together in the middle of a very wide window. Styles: 13i-desk-layout.css.
+       */
+      const DESK_EDGE = 16;
+      const DESK_GAP = 16;
+      const DESK_COL_MIN = 400;
+      const DESK_COL_MAX = 620;
+      const deskPointerQuery = window.matchMedia ? window.matchMedia('(hover: hover) and (pointer: fine)') : null;
+
+      function isDeskLayout() {
+        if (!isWideSideLayout() || !deskPointerQuery?.matches) return false;
+        const width = document.documentElement.clientWidth || window.innerWidth;
+        return width >= 1100 && window.innerHeight >= 600;
+      }
+
       function isWideSideLayout() {
         if (document.body.dataset.screen !== 'game' || isPhoneLayout()) return false;
         const width = document.documentElement.clientWidth || window.innerWidth;
@@ -52747,6 +52959,7 @@
       function getWideBoardWidthCap() {
         if (!isWideSideLayout()) return null;
         const width = document.documentElement.clientWidth || window.innerWidth;
+        if (isDeskLayout()) return Math.floor(width - DESK_EDGE * 2 - DESK_GAP - DESK_COL_MIN);
         return Math.floor(width - wideLeftColumnRight - WIDE_SIDE_MIN - WIDE_GAP - WIDE_EDGE);
       }
 
@@ -52763,6 +52976,7 @@
       }
 
       function clearWideLayout() {
+        clearDeskLayout();
         if (!document.body.classList.contains('wide-side')) return;
         document.body.classList.remove('wide-side', 'wide-guide-hidden');
         ['--wide-side-w', '--wide-board-x', '--wide-board-center', '--wide-board-center-in-wrap', '--wide-side-top', '--wide-frame-w', '--wide-p3-top', '--wide-p4-top']
@@ -52784,6 +52998,11 @@
         }
         wideLayoutMoved = !document.body.classList.contains('wide-side');
         document.body.classList.add('wide-side');
+        if (isDeskLayout()) {
+          syncDeskLayout(wrap);
+          return;
+        }
+        clearDeskLayout();
         const width = document.documentElement.clientWidth || window.innerWidth;
         const wrapRect = wrap.getBoundingClientRect();
         const p1 = document.querySelector('body[data-screen="game"] .bank-slot.player-1');
@@ -52831,6 +53050,57 @@
         if (wideLayoutMoved && typeof syncZoomControls === 'function') syncZoomControls();
       }
 
+      const DESK_VARS = ['--desk-col-x', '--desk-col-right', '--desk-board-size', '--desk-banner-top', '--desk-hill-top'];
+      function clearDeskLayout() {
+        if (!document.body.classList.contains('desk')) return;
+        document.body.classList.remove('desk');
+        DESK_VARS.forEach((name) => document.body.style.removeProperty(name));
+        wideLayoutMoved = true;
+      }
+
+      function syncDeskLayout(wrap) {
+        if (!document.body.classList.contains('desk')) {
+          document.body.classList.add('desk');
+          wideLayoutMoved = true;
+        }
+        const width = document.documentElement.clientWidth || window.innerWidth;
+        const wrapRect = wrap.getBoundingClientRect();
+        const board = getUnzoomedBoardWidth();
+        const side = Math.round(Math.max(Math.min(DESK_COL_MIN, width - DESK_EDGE * 2 - DESK_GAP - board),
+          Math.min(DESK_COL_MAX, width - DESK_EDGE * 2 - DESK_GAP - board)));
+        const boardX = Math.round(Math.max(DESK_EDGE, (width - board - DESK_GAP - side) / 2));
+        const colX = boardX + board + DESK_GAP;
+        wideLeftColumnRight = boardX;
+        setWideVar('--wide-side-w', `${side}px`);
+        setWideVar('--desk-col-x', `${colX}px`);
+        setWideVar('--desk-col-right', `${Math.max(DESK_EDGE, width - colX - side)}px`);
+        setWideVar('--desk-board-size', `${board}px`);
+        setWideVar('--wide-board-x', `${Math.max(0, boardX - Math.round(wrapRect.left))}px`);
+        setWideVar('--wide-board-center', `${Math.round(boardX + board / 2)}px`);
+        setWideVar('--wide-board-center-in-wrap', `${Math.round(boardX + board / 2 - wrapRect.left)}px`);
+        setWideVar('--wide-frame-w', `${board}px`);
+
+        // The column, top down: player cards, the turn banner (and King of the Hill's status), then the panels.
+        const bankRow = document.querySelector('body[data-screen="game"] .bank-row');
+        let top = Math.round((bankRow?.getBoundingClientRect().bottom || DESK_EDGE) + 10);
+        setWideVar('--desk-banner-top', `${top}px`);
+        const banner = document.querySelector('body[data-screen="game"] .pm-phase-banner');
+        if (banner && !banner.classList.contains('hidden') && banner.getClientRects().length) {
+          top = Math.round(banner.getBoundingClientRect().bottom + 10);
+        }
+        setWideVar('--desk-hill-top', `${top}px`);
+        const hill = document.getElementById('hill-status-panel');
+        if (hill && hill.getClientRects().length && getComputedStyle(hill).display !== 'none') {
+          top = Math.round(hill.getBoundingClientRect().bottom + 10);
+        }
+        setWideVar('--wide-side-top', `${top + 2}px`);
+
+        const actions = document.querySelector('body[data-screen="game"] .actions-grid');
+        const actionsTop = actions?.getBoundingClientRect().top || window.innerHeight;
+        document.body.classList.toggle('wide-guide-hidden', actionsTop - 12 - top < 150);
+        if (wideLayoutMoved && typeof syncZoomControls === 'function') syncZoomControls();
+      }
+
       onPremiumRender(() => syncWideLayout());
       let wideLayoutTimer = null;
       window.addEventListener('resize', () => {
@@ -52846,6 +53116,18 @@
         new ResizeObserver(() => {
           if (document.body.classList.contains('wide-side')) syncWideLayout();
         }).observe(wideActionBar);
+      }
+      // The board can change size after the render that placed the column (a scrollbar going away,
+      // the tile size settling): follow it, so the column never overlaps or drifts from the board.
+      if (boardGrid && 'ResizeObserver' in window) {
+        let wideBoardWidth = 0;
+        new ResizeObserver(() => {
+          const widthNow = boardGrid.offsetWidth;
+          if (widthNow === wideBoardWidth || !document.body.classList.contains('wide-side')) return;
+          wideBoardWidth = widthNow;
+          syncWideLayout();
+          if (typeof syncZoomControls === 'function') syncZoomControls();
+        }).observe(boardGrid);
       }
       /* ================================================================
        * Portrait tablets (and any tablet/desktop window taller than it is wide):
@@ -53966,6 +54248,200 @@
           danger: true,
         });
       }
+      /* ================================================================
+       * Zoomed in, the map comes back to where you left it.
+       *
+       * While you are zoomed in, the camera follows other fleets' moves and swings to shots that
+       * land off screen. It used to stay wherever the last of those left it, so after every
+       * computer turn you had to scroll back to the part of the map you were working on.
+       *
+       * Now the view you set (scrolling, dragging the scroll bars, the zoom keys, Next ready)
+       * is remembered, and once the action is over and it's your move again, the map glides
+       * back to it. If you scroll or click in the meantime, your new view wins.
+       * ================================================================ */
+      const cameraWrap = boardGrid?.closest('.board-wrap') || null;
+      /** Your own view of the zoomed map: { left, top }, in the frame's scroll coordinates. */
+      let cameraHome = null;
+      /** Time of your last scroll, click or key, and of the last move the camera made on its own. */
+      let cameraUserInputAt = 0;
+      let cameraAutoMovedAt = 0;
+      let cameraPointerHeld = false;
+      let cameraReturnTimer = null;
+      const CAMERA_USER_WINDOW_MS = 900;
+      const CAMERA_RETURN_DELAY_MS = 1200;
+
+      function isCameraZoomed() {
+        return Boolean(cameraWrap?.classList.contains('board-zoomed')) && document.body.dataset.screen === 'game';
+      }
+
+      function isCameraUserMoving() {
+        return cameraPointerHeld || performance.now() - cameraUserInputAt < CAMERA_USER_WINDOW_MS;
+      }
+
+      function saveCameraHome() {
+        cameraHome = isCameraZoomed() ? { left: cameraWrap.scrollLeft, top: cameraWrap.scrollTop } : null;
+      }
+
+      function noteCameraUserInput() {
+        cameraUserInputAt = performance.now();
+      }
+
+      if (cameraWrap) {
+        ['wheel', 'keydown', 'touchstart'].forEach((type) => window.addEventListener(type, noteCameraUserInput, { capture: true, passive: true }));
+        window.addEventListener('pointerdown', () => {
+          noteCameraUserInput();
+          cameraPointerHeld = true;
+        }, { capture: true, passive: true });
+        ['pointerup', 'pointercancel'].forEach((type) => window.addEventListener(type, () => {
+          cameraPointerHeld = false;
+          noteCameraUserInput();
+        }, { capture: true, passive: true }));
+
+        cameraWrap.addEventListener('scroll', () => {
+          if (!isCameraZoomed()) {
+            cameraHome = null;
+            return;
+          }
+          if (!cameraHome || isCameraUserMoving()) {
+            // You moved the map (or zoomed): this is your view now.
+            saveCameraHome();
+            return;
+          }
+          cameraAutoMovedAt = performance.now();
+          scheduleCameraReturn();
+        }, { passive: true });
+      }
+
+      function scheduleCameraReturn(delay = CAMERA_RETURN_DELAY_MS) {
+        window.clearTimeout(cameraReturnTimer);
+        cameraReturnTimer = window.setTimeout(returnCameraHome, delay);
+      }
+
+      function returnCameraHome() {
+        if (!cameraHome || !isCameraZoomed()) return;
+        // You scrolled or clicked after the camera moved: keep what you're looking at.
+        if (cameraUserInputAt > cameraAutoMovedAt || cameraPointerHeld) {
+          saveCameraHome();
+          return;
+        }
+        // Wait for the action to finish and the turn to come back to you.
+        const busy = combatResolutionAnimationActive || !currentGameState || currentGameState.winner
+          ? Boolean(combatResolutionAnimationActive)
+          : !canInteract(currentGameState);
+        if (busy) {
+          scheduleCameraReturn(700);
+          return;
+        }
+        const { left, top } = cameraHome;
+        if (Math.abs(cameraWrap.scrollLeft - left) < 2 && Math.abs(cameraWrap.scrollTop - top) < 2) return;
+        const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        cameraWrap.scrollTo({ left, top, behavior: reduce ? 'auto' : 'smooth' });
+      }
+      /* ================================================================
+       * Desktop controls: drag the zoomed map with the mouse, and keyboard shortcuts.
+       *
+       * Zoomed in on a desktop, the map only moved with the scroll wheel or the scroll bars.
+       * Now you can grab it and drag it, like a map app (a press that doesn't move still
+       * clicks the square under it). And the keys you press most have letters:
+       *   N  Next ready      E  End Phase (press twice, like the key)      U  Undo
+       *   Esc  cancel the attack card, else let go of the unit
+       *   + / -  zoom in / out      0  fit the whole board      L  game log
+       * On desktops the action keys show their letter (13i-desk-layout.css).
+       * ================================================================ */
+      const deskPanWrap = boardGrid?.closest('.board-wrap') || null;
+      let deskPan = null;
+      let deskPanSwallowClick = false;
+      const DESK_PAN_THRESHOLD = 6;
+
+      if (deskPanWrap) {
+        deskPanWrap.addEventListener('pointerdown', (event) => {
+          if (event.pointerType !== 'mouse' || event.button !== 0 || !deskPanWrap.classList.contains('board-zoomed')) return;
+          deskPan = { id: event.pointerId, x: event.clientX, y: event.clientY, left: deskPanWrap.scrollLeft, top: deskPanWrap.scrollTop, moved: false };
+        });
+        window.addEventListener('pointermove', (event) => {
+          if (!deskPan || event.pointerId !== deskPan.id) return;
+          const dx = event.clientX - deskPan.x;
+          const dy = event.clientY - deskPan.y;
+          if (!deskPan.moved) {
+            if (Math.hypot(dx, dy) < DESK_PAN_THRESHOLD) return;
+            deskPan.moved = true;
+            document.body.classList.add('board-panning');
+            if (typeof hideCombatPreview === 'function' && !armedAttackTargetId) hideCombatPreview();
+          }
+          deskPanWrap.scrollLeft = deskPan.left - dx;
+          deskPanWrap.scrollTop = deskPan.top - dy;
+        });
+        const endPan = (event) => {
+          if (!deskPan || event.pointerId !== deskPan.id) return;
+          if (deskPan.moved) {
+            // The release after a drag isn't a click on the square under the pointer.
+            deskPanSwallowClick = true;
+            window.setTimeout(() => { deskPanSwallowClick = false; }, 0);
+          }
+          deskPan = null;
+          document.body.classList.remove('board-panning');
+        };
+        window.addEventListener('pointerup', endPan);
+        window.addEventListener('pointercancel', endPan);
+        deskPanWrap.addEventListener('click', (event) => {
+          if (!deskPanSwallowClick) return;
+          deskPanSwallowClick = false;
+          event.preventDefault();
+          event.stopPropagation();
+        }, true);
+        // Pictures on the board would otherwise start the browser's own drag.
+        deskPanWrap.addEventListener('dragstart', (event) => {
+          if (deskPanWrap.classList.contains('board-zoomed')) event.preventDefault();
+        });
+      }
+
+      /* ---------- Keyboard shortcuts ---------- */
+      const DESK_SHORTCUTS = [
+        { key: 'n', target: () => document.getElementById('next-ready-button'), cap: 'N' },
+        { key: 'e', target: () => document.getElementById('end-turn-button'), cap: 'E' },
+        { key: 'u', target: () => document.getElementById('undo-move-button'), cap: 'U' },
+        { key: 'escape', target: () => document.getElementById('deselect-unit-button'), cap: 'Esc' },
+        { key: 'l', target: () => document.getElementById('report-banner') },
+        { key: '+', target: () => zoomControls?.querySelector('[data-zoom="in"]') },
+        { key: '=', target: () => zoomControls?.querySelector('[data-zoom="in"]') },
+        { key: '-', target: () => zoomControls?.querySelector('[data-zoom="out"]') },
+        { key: '0', target: () => zoomControls?.querySelector('[data-zoom="fit"]') },
+      ];
+
+      function isDeskKeyUsable(element) {
+        return Boolean(element && !element.disabled && !element.classList.contains('hidden') && element.getClientRects().length
+          && getComputedStyle(element).visibility !== 'hidden');
+      }
+
+      document.addEventListener('keydown', (event) => {
+        if (event.defaultPrevented || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+        if (document.body.dataset.screen !== 'game' || !currentGameState) return;
+        const active = document.activeElement;
+        if (active && (active.matches('input, textarea, select') || active.isContentEditable)) return;
+        if (typeof getTopModalShell === 'function' && getTopModalShell()) return;
+        if (event.key === 'Escape') {
+          const cancel = combatPreviewCard?.classList.contains('hidden') ? null : combatPreviewCard?.querySelector('.cp-cancel');
+          const target = isDeskKeyUsable(cancel) ? cancel : document.getElementById('deselect-unit-button');
+          if (isDeskKeyUsable(target)) {
+            event.preventDefault();
+            target.click();
+          }
+          return;
+        }
+        // Space and Enter belong to the focused key; letters only act when nothing else wants them.
+        if (active instanceof HTMLButtonElement && (event.key === ' ' || event.key === 'Enter')) return;
+        const shortcut = DESK_SHORTCUTS.find((entry) => entry.key === event.key.toLowerCase());
+        if (!shortcut) return;
+        const target = shortcut.target();
+        if (!isDeskKeyUsable(target)) return;
+        event.preventDefault();
+        target.click();
+      });
+
+      // The action keys show their letter on desktops.
+      DESK_SHORTCUTS.forEach((entry) => {
+        if (entry.cap) entry.target()?.setAttribute('data-key', entry.cap);
+      });
       // Combat Information Center. Only alter presentation, after the existing visibility checks.
       (() => {
         const atlas = withBasePath('/client/assets/cic/atlas.webp');

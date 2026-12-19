@@ -1,0 +1,144 @@
+/* ================================================================
+ * Desktops (a mouse and a window at least 1100 x 600; 22n-wide-layout.js sets body.desk
+ * and the --desk-* sizes). The board takes the window's full height; the player cards,
+ * turn banner, guide, attack card, orders panel and keys share one column beside it.
+ * ================================================================ */
+
+/* The game uses the whole window (the page frame stops at 1560 px elsewhere). */
+body.desk[data-screen="game"] .app-shell { width: auto; max-width: none; }
+
+/* The board starts at the top of the window: nothing sits above it any more. */
+body.desk[data-screen="game"] .board-wrap { padding-top: 0 !important; }
+body.desk[data-screen="game"] .board-wrap > .board-grid { margin-top: 0 !important; }
+
+/* Zoomed in, the frame stays exactly where the whole board was, so the column doesn't move. */
+body.desk[data-screen="game"] .board-wrap.board-zoomed {
+  margin-left: var(--wide-board-x, 0px);
+  width: var(--desk-board-size, 100%);
+  max-width: var(--desk-board-size, 100%);
+  height: var(--desk-board-size, auto);
+  max-height: var(--desk-board-size, calc(100vh - 32px));
+  flex-wrap: nowrap;
+}
+body.desk[data-screen="game"] .board-wrap.board-zoomed > .board-grid { margin-left: 0 !important; }
+
+/* Player cards: one row along the top of the column (two rows with four fleets). */
+body.desk[data-screen="game"] .board-wrap > .bank-row {
+  position: fixed;
+  z-index: 12;
+  top: 16px;
+  left: var(--desk-col-x, auto);
+  right: auto;
+  width: var(--wide-side-w, 400px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px;
+}
+body.desk[data-screen="game"] .bank-row > .bank-slot {
+  position: static;
+  top: auto;
+  left: auto;
+  right: auto;
+  transform: none;
+  flex: 0 0 calc(50% - 5px);
+  max-width: calc(50% - 5px);
+  width: auto;
+  justify-items: stretch;
+  align-content: start;
+  gap: 8px;
+}
+body.desk[data-screen="game"] .bank-row > .bank-slot .bank-card { min-width: 0; }
+body.desk[data-screen="game"] .bank-row > .bank-slot .bank-phase-row { justify-content: flex-start; }
+/* The first card's extras (game name, Log key) pack beside its phase chips, not under them. */
+body.desk[data-screen="game"] .bank-row > .bank-slot.player-1 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+body.desk[data-screen="game"] .bank-row > .bank-slot.player-1 > .bank-card,
+body.desk[data-screen="game"] .bank-row > .bank-slot.player-1 > .bank-phase-row { flex: 1 1 100%; box-sizing: border-box; }
+body.desk[data-screen="game"] .bank-row > .bank-slot.player-1 > .bank-room-label { flex: 1 1 0; min-width: 0; margin: 0; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.desk[data-screen="game"] .bank-row > .bank-slot.player-1 > .report-banner { order: 2; margin: 0 0 0 auto; }
+
+/* The turn banner (and King of the Hill's status): under the cards, the column's width. */
+body.desk[data-screen="game"] .board-wrap .pm-phase-banner,
+body.desk[data-screen="game"] .board-wrap.board-zoomed .pm-phase-banner {
+  position: fixed !important;
+  top: var(--desk-banner-top, 130px) !important;
+  left: var(--desk-col-x, auto) !important;
+  right: auto !important;
+  width: var(--wide-side-w, 400px) !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  margin: 0 !important;
+  transform: none !important;
+  z-index: 12;
+}
+body.desk[data-screen="game"] #hill-status-panel {
+  position: fixed;
+  z-index: 12;
+  top: var(--desk-hill-top, 200px);
+  left: var(--desk-col-x, auto);
+  width: var(--wide-side-w, 400px);
+  margin: 0;
+  box-sizing: border-box;
+}
+
+/* The panels line up with the column (which sits off the window's edge on very wide screens). */
+body.desk[data-screen="game"] .actions-grid,
+body.desk[data-screen="game"] .unit-reference-panel,
+body.desk[data-screen="game"] .floating-build-panel,
+body.desk[data-screen="game"] .pm-tip,
+body.desk[data-screen="game"] .tutorial-coach:not(.coach-rail) {
+  right: var(--desk-col-right, 16px) !important;
+}
+
+/* The command console has room for its order keys side by side. */
+body.desk .actions-grid .capture-action-list.cmd-console { max-width: none; }
+
+/* ---------- The attack card: in the column, two columns wide ----------
+   (12a-combat-preview.js places it and splits it into .cp-col-a / .cp-col-b.) */
+html body.desk .combat-preview.cp-armed.cp-desk {
+  box-sizing: border-box;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font-size: 13px;
+  padding: 14px 16px 12px;
+}
+html body.desk .combat-preview.cp-desk.cp-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 16px;
+  align-items: start;
+}
+html body.desk .combat-preview.cp-desk.cp-split > :not(.cp-col) { grid-column: 1 / -1; }
+html body.desk .combat-preview.cp-desk .cp-col { min-width: 0; display: grid; align-content: start; gap: 8px; }
+html body.desk .combat-preview.cp-desk .cp-col > * { margin-top: 0 !important; }
+html body.desk .combat-preview.cp-desk .cp-volley-list { max-height: none; }
+html body.desk .combat-preview.cp-desk .cp-actions { margin-top: 10px; }
+/* While the card is open its Cancel and Fire stand in for the keys below it. */
+body.desk[data-screen="game"]:has(.combat-preview.cp-desk:not(.hidden) .cp-cancel) .actions-grid { visibility: hidden; }
+
+/* ---------- Mouse and keyboard (22u-desk-controls.js) ---------- */
+/* Zoomed in, the map can be grabbed and dragged. */
+body.desk[data-screen="game"] .board-wrap.board-zoomed { cursor: grab; }
+body.board-panning, body.board-panning * { cursor: grabbing !important; user-select: none; }
+/* The action keys show their keyboard letter. */
+body.desk[data-screen="game"] .actions-grid > button[data-key] { position: relative; }
+body.desk[data-screen="game"] .actions-grid > button[data-key]::after {
+  content: attr(data-key);
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  min-width: 18px;
+  padding: 1px 4px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  font-size: 0.66rem;
+  line-height: 1.3;
+  text-align: center;
+  opacity: 0.7;
+  pointer-events: none;
+}

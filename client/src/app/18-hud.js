@@ -284,6 +284,10 @@ function renderCaptureActions(state) {
 let currentBoardTileSize = 72;
 let boardZoomLevel = 1; // phones: 1 = whole board fits the screen; pinch to raise
 const BOARD_MAX_TILE_SIZE = 96;
+/** Biggest tile zooming in reaches: phones 96 px; tablets and desktops (a bigger board to start from) 176 px. */
+function getBoardMaxTileSize() {
+  return isPhoneLayout() ? BOARD_MAX_TILE_SIZE : 176;
+}
 
 const PHONE_LANDSCAPE_QUERY = '(orientation: landscape) and (max-height: 500px)';
 
@@ -432,7 +436,10 @@ function computeBoardMetrics(gridSize, isWorldMap) {
   if (!phone) {
     // Tablets and desktops: the whole board fits the window under the player cards
     // and turn banner, so no row hides below the fold (zoom in for bigger tiles).
-    available = Math.min(available, Math.max(320, window.innerHeight - (isWorldMap ? 108 : 112)));
+    // Desktops (22n-wide-layout.js) put the player cards and banner in the side column, so
+    // the board takes the window's full height.
+    const deskLayout = typeof isDeskLayout === 'function' && isDeskLayout();
+    available = Math.min(available, Math.max(320, window.innerHeight - (deskLayout ? 32 : (isWorldMap ? 108 : 112))));
     // Wide screens keep a column free on the right for the orders panel and unit guide
     // (22n-wide-layout.js), so the board narrows rather than slide under them.
     if (typeof getWideBoardWidthCap === 'function') {
@@ -453,9 +460,11 @@ function computeBoardMetrics(gridSize, isWorldMap) {
   }
   const fitted = Math.floor((available - (padding * 2) - (gap * (gridSize - 1))) / gridSize);
   // The world map fits the whole board on a phone (pinch to zoom in on a theatre).
-  let tileSize = Math.max(isWorldMap && phone ? 9 : 20, Math.min(72, fitted));
+  // Desktops let tiles grow past 72 px to fill a big window.
+  const deskTiles = !phone && typeof isDeskLayout === 'function' && isDeskLayout();
+  let tileSize = Math.max(isWorldMap && phone ? 9 : 20, Math.min(deskTiles ? 136 : 72, fitted));
   if (boardZoomLevel > 1) {
-    tileSize = Math.min(BOARD_MAX_TILE_SIZE, Math.round(tileSize * boardZoomLevel));
+    tileSize = Math.min(getBoardMaxTileSize(), Math.round(tileSize * boardZoomLevel));
   }
   return { tileSize, gap, padding };
 }

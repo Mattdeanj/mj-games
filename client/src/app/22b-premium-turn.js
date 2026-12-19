@@ -168,7 +168,11 @@ function positionPhaseBannerInRail() {
     const firstSlot = document.body.classList.contains('tall-band') ? bankRowElement?.querySelector('.bank-slot.player-1') : null;
     if (firstSlot?.getClientRects().length) reach = Math.max(reach, firstSlot.getBoundingClientRect().bottom);
     const overlap = reach ? reach + 6 - (getBoardLayoutRect().top - current) : 0;
-    const push = Math.max(0, Math.round(overlap));
+    // Desktops keep the banner in the side column, and zoomed in it has its own line above the
+    // board (sticky in the frame): nothing to clear. Measuring it there used to add the frame's
+    // scroll to the board's margin on every render, so each move slid the zoomed map down.
+    const clear = document.body.classList.contains('desk') || boardGrid.closest('.board-wrap')?.classList.contains('board-zoomed');
+    const push = clear ? 0 : Math.max(0, Math.round(overlap));
     if (push !== current) boardGrid.style.marginTop = push ? `${push}px` : '';
   } else if (boardGrid.style.marginTop && !isPortraitPhoneGame()) {
     // Portrait phones: the margin is the board's centring offset (22h-board-fit.js).

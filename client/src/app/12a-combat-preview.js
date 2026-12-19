@@ -575,7 +575,7 @@ function renderVolleyRows(plan, target, state, interactive) {
     </button>`;
   }).join('');
   return `<div class="cp-volley">
-    <div class="cp-volley-head"><span>In range (${plan.included.length}/${plan.candidates.length})</span>${interactive ? '<span>tap to toggle</span>' : '<span>click target to plan</span>'}</div>
+    <div class="cp-volley-head"><span>In range (${plan.included.length}/${plan.candidates.length})</span>${interactive ? `<span>${isTouchInteraction() ? 'tap' : 'click'} to toggle</span>` : '<span>click target to plan</span>'}</div>
     <div class="cp-volley-list">${rows}</div>
   </div>`;
 }
@@ -865,7 +865,43 @@ function getPhoneCardDock() {
   return { left: (window.innerWidth - width) / 2, width, barTop };
 }
 
+/** Desktops: the attack card fills the side column under the turn banner, in two columns when wide. */
+function placeDeskCombatCard() {
+  const card = combatPreviewCard;
+  card.classList.add('cp-desk');
+  const width = Math.round(parseFloat(getComputedStyle(document.body).getPropertyValue('--wide-side-w')) || 400);
+  const left = Math.round(parseFloat(getComputedStyle(document.body).getPropertyValue('--desk-col-x')) || (window.innerWidth - width - 16));
+  const top = Math.round(parseFloat(getComputedStyle(document.body).getPropertyValue('--wide-side-top')) || 120);
+  if (width >= 440 && !card.querySelector(':scope > .cp-col')) {
+    const columnA = ['.cp-hp', '.cp-stats', '.cp-weapon-toggle', '.cp-airdef'];
+    const columnB = ['.cp-volley', '.cp-dist', '.cp-dist-caption', '.cp-notes'];
+    const pick = (selectors) => [...card.children].filter((child) => selectors.some((selector) => child.matches(selector)));
+    const a = pick(columnA);
+    const b = pick(columnB);
+    if (a.length && b.length) {
+      const colA = document.createElement('div');
+      colA.className = 'cp-col cp-col-a';
+      const colB = document.createElement('div');
+      colB.className = 'cp-col cp-col-b';
+      a[0].before(colA);
+      colA.after(colB);
+      a.forEach((child) => colA.append(child));
+      b.forEach((child) => colB.append(child));
+    }
+  }
+  card.classList.toggle('cp-split', Boolean(card.querySelector(':scope > .cp-col')));
+  card.style.width = `${width}px`;
+  card.style.left = `${left}px`;
+  card.style.top = `${top}px`;
+  card.style.maxHeight = `${Math.max(240, window.innerHeight - top - 16)}px`;
+}
+
 function positionCombatPreview(target) {
+  if (combatPreviewCard.classList.contains('cp-armed') && document.body.classList.contains('desk') && document.body.dataset.screen === 'game') {
+    placeDeskCombatCard();
+    return;
+  }
+  combatPreviewCard.classList.remove('cp-desk', 'cp-split');
   if (combatPreviewCard.classList.contains('cp-armed') && typeof isBattleDockLayout === 'function' && isBattleDockLayout()) {
     // Phones held upright: the card takes the dock under the board (over the unit card
     // and console), down to the buttons, so the whole board stays in view.
