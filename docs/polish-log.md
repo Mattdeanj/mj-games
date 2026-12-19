@@ -35,9 +35,12 @@ date and time, what changed (commit), how it was verified, or why nothing shippe
   for a light pill with readable ink (contrast) instead of one exact cream; stacked seats may touch; drivers start
   with two gear cards, so the empty-hand check empties the hand first; the column may open flush on the summary;
   on landscape phones the Gear panel opens from the top bar's tab (the test crashed looking for the dock's); the
-  0% run's Stuck stamp is waited for instead of read at a fixed 250 ms (flaky). No game file changed.
+  0% run's Stuck stamp is waited for instead of read at a fixed 250 ms. All of those now pass; one check still fails
+  now and then on landscape phones (the 0% run's Stuck stamp, one run in three) and stops the test there: left open in
+  the MSG Fixes list. No game file changed.
 - Verified: build, client syntax, typecheck, server tests (259), UI smoke, full game, text fit, winner parity,
-  mission parity (three seeds); MSG unit tests (46), layout, phone (see the MSG Fixes list).
+  mission parity (three seeds); MSG unit tests (46), layout, phone (all updated checks pass; one flaky check open). Offline copy
+  republished (1797689129-3598).
 
 ## 2026-12-19 12:17 UTC: rules audit (pass & play and online games with people and computers mixed, fog handed over); rules held, nothing to fix; MSG test flake fixed
 - Run note: hourly run, both games. The two mains had the same files (291bca9 / 5c70cf3, histories differ); nothing

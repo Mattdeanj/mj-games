@@ -195,7 +195,7 @@ Checked, not a problem:
   run and each panel scanned for text out of its box: clean, except a gear card name ("Limited Slip Differential")
   13 px wider than its box in the Gear panel at 1024x768, seen once with a random hand and not reproduced. Left open:
   `css/app.css` and `js/ui.js` are changed by the unmerged branch claude/project-thread-ik0bhd.
-- 2026-12-19 13:30 UTC: `tests/phone.mjs` runs to the end and passes again. Its 11 failing checks (and the crash on
+- 2026-12-19 13:30 UTC: `tests/phone.mjs` brought up to date. Its 11 failing checks (and the crash on
   the Rooftop Tent card) were each looked at on screen: all were checks written before later redesigns, no real
   layout problem. Updated (test only): the Here card's first trail is in view without a scroll; landscape tray gear
   chips are 44 px tap targets; the turn pill is checked for a light pill with readable ink (contrast >= 4.5) rather
@@ -203,6 +203,10 @@ Checked, not a problem:
   the hand first; the column may open flush on the summary; on landscape phones the Gear and Rig panels open from
   the top bar's tabs (`.desk-tab`), which the test didn't know (the crash, and "the diff locks' words have space"
   reading a hidden panel); the 0% run's Stuck stamp is waited for, not read at a fixed 250 ms (flaky).
+  Still open: "the 0% run failed and passed the turn under a Stuck stamp" fails now and then on landscape phones
+  (one run in three, at 852x393 or 740x360, even with the wait), and the test then stops on the next step (no
+  stamp to measure). Likely the driver's random starting gear changes the run (the test doesn't set the hand); to
+  pin down next run (the stamp/turn hand-off is in js/ui.js / js/tray.js).
 Open:
 - Question for the owner (rule, not changed; found 2026-12-19 08:30 UTC): Portal Axles says "all dice d8 or under
   become d10s", but the bump die stays a d8 (the engine adds it outside the dice pool, `newDie(g, a, "bump", 8)`).
