@@ -3,6 +3,33 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-20 20:17 UTC: rules audit (Harbor Town and the Gauntlet in fog and storms, through a person's taps, offline and online): fog held; a SEAL Team capturing the last ship of a wave didn't clear the wave offline until a later move, fixed; layout clean; MSG: checked, nothing to fix outside the files an open branch holds
+- Run note: hourly run, both games. The two mains had the same files (50cafea / f44f2e4, histories differ); nothing
+  new from ChatGPT. Busy check: every commit in the last 90 minutes is an hourly run's, so both games were free. No
+  other run was working. The offline copy (1797795676-0ebe) was current at the start.
+- Rules audit, this run's area: the queue's next item. New check `tests/e2e/gauntlet-fog-people-parity.mjs`, built on
+  `gauntlet-people-parity.mjs` (same lobby settings, build keys as drawn, the Next key, taps, attacks, online replay
+  from the seat's own device and refused from another, the round banner), in foggy and stormy games. Added checks: a
+  picked unit never lights a hidden enemy as a target and the client rules refuse a shot at one, as does the server's
+  'attack' message; the Next key never counts a unit ready only because a hidden enemy is in reach; the build menu
+  lights the same keys with or without the hidden enemies (Harbor Town's shared yard included); people only attack
+  what their side sees.
+- Fixed (offline, `14-local-engine.js`): `applyLocalDeploySealTeam` never ran `updateWinner`, which the server's
+  `deploySealTeam` does. So offline a SEAL Team capturing the last ship of a Gauntlet wave (or taking the last island
+  or ship that decides any game) didn't end the wave or the game until some later move ran the check; online it did
+  at once (seen as "round 3/4 online, 3/ offline" after a computer's SEAL capture). Both branches now run it. Fails
+  before (seed 1), passes after.
+- Results: seeds 1-2, 24 games, 16,901 picks compared online, 20,866 hidden enemies checked against picked units
+  (797 targets lit, none hidden), 13,677 Next-key units, 1,720 build menus compared, 898 shots at hidden ships sent
+  online (all refused).
+- Layout (priority B): `tests/e2e/text-fit.mjs` at 393x852, 393x660, landscape and desktop: clean.
+- MSG (priority D): no game fix this run. 51 unit tests, smoke and the offline build pass; `server/msgRooms.ts`
+  computer scheduling, stall recovery and turn reminders read through: clean. The open layout fixes are still in
+  `js/ui.js` / `css/app.css`, held by the unmerged branch claude/project-thread-ik0bhd (free under the 3-day rule
+  from 2026-12-22 01:35 UTC).
+- Verified: build, syntax, types, server tests (276), ui-smoke, full-game, text-fit, raid parity, winner parity,
+  Gauntlet fog parity (seeds 1-2).
+
 ## 2026-12-20 19:17 UTC: rules audit (the world map's build phase in fog and storms, through a person's taps, offline and online): with the Marine Raiders key pressed the board left dark the squares where hidden enemies stood, fixed; Raider drops, Marine buys and placements agree offline and online; layout clean; MSG: checked, nothing to fix outside the files an open branch holds
 - Run note: hourly run, both games. The two mains had the same files (813b2be / 1b40a05, histories differ); nothing
   new from ChatGPT. Busy check: every commit in the last 90 minutes is an hourly run's, so both games were free. No

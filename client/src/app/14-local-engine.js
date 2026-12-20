@@ -1701,6 +1701,8 @@ function applyLocalDeploySealTeam(actorId, targetRow, targetCol) {
       actingUnit.hasActed = true;
     }
     nextState.log.push(`Player ${seal.owner} deployed a SEAL Team to capture ${island.territoryName || `island (${island.row}, ${island.col})`}.`);
+    // As the server's deploySealTeam: a raid can end the game or clear a Gauntlet wave on the spot.
+    updateWinner(nextState);
     logHillControlTransition(previousState, nextState);
     applyLocalResolvedState(nextState);
     return;
@@ -1752,6 +1754,7 @@ function applyLocalDeploySealTeam(actorId, targetRow, targetCol) {
     actingUnit.hasActed = true;
   }
   nextState.log.push(`Player ${seal.owner} deployed a SEAL Team to capture ${target.type}.`);
+  updateWinner(nextState);
   logHillControlTransition(previousState, nextState);
   applyLocalResolvedState(nextState);
 }

@@ -266,9 +266,11 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   held: no hidden army lit or armed as a target, picked unit or not; shots at hidden armies refused by both engines):
   the world map's build phase in fog for a person (2026-12-20 19:17, `tests/e2e/world-fog-build-people-parity.mjs`;
   the lit Raider drop squares left dark the squares where hidden enemies stood, fixed; drops, buys and placements
-  agree offline and online):
-  next, Harbor Town and the Gauntlet in fog and storms for a person (build keys, the shared yard, wave spawns beside
-  hidden ships), offline and online. Each wants a parity script like `targeting-parity.mjs`.
+  agree offline and online), Harbor Town and the Gauntlet in fog and storms for a person (2026-12-20 20:17,
+  `tests/e2e/gauntlet-fog-people-parity.mjs`; fog held; a SEAL capture of a wave's last ship didn't clear the wave
+  offline, fixed):
+  next, the training missions and campaign in fog and storms (the scenarios that start foggy or stormy), through a
+  person's taps, offline and online. Each wants a parity script like `targeting-parity.mjs`.
 - [3] Question for the owner (rule, not changed; found 2026-12-20 16:17 by `world-flag-people-parity.mjs`): a Marine
   moved onto its own transport's square climbs aboard. On the world map, a lone Marine marched into a one-square
   territory (Western Europe) where the fleet's own helicopter hovers therefore boards the helicopter instead of
@@ -346,6 +348,10 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   it off? (The computer no longer lays mines on its own side's yards either way.)
 
 ## Done
+- 2026-12-20 20:17: SEAL Teams offline (`14-local-engine.js`): a SEAL capture didn't run the winner check offline (the
+  server's does), so capturing the last ship of a Gauntlet wave, or the island or ship that decides a game, only
+  counted after a later move. Now it counts at once, both ways. Check: `tests/e2e/gauntlet-fog-people-parity.mjs`
+  (Harbor Town and the Gauntlet in fog and storms; fog held).
 - 2026-12-20 19:17: world map fog, build phase (`09-movement-and-attack-rules.js`, `17-selection-and-input.js`): with
   the Marine Raiders key pressed the board lit every drop square except those holding an enemy, seen or not, so in fog
   the dark square showed where a hidden army stood. Drops are now lit as the side sees them; the drop itself still
