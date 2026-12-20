@@ -667,7 +667,6 @@
     return ordered.find((cell) => !enemyAt.has(cell.row + ',' + cell.col)) || ordered[0] || null;
   }
 
-  /** Gathers every player's troops in each territory onto that army's square. */
   /* A flag goes where the troop carrying it goes (Capture the Flag, Smear the Engineer). */
   function syncCarriedFlags(state) {
     (state.flags || []).forEach((flag) => {
@@ -692,6 +691,7 @@
     });
   }
 
+  /** Gathers every player's troops in each territory onto that army's square. */
   function consolidateTroops(state, isAllied) {
     if (!isWorldState(state)) return state;
     try { return consolidateTroopCells(state, isAllied); } finally { syncCarriedFlags(state); }
