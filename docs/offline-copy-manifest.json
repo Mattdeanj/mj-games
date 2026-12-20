@@ -1,6 +1,6 @@
 {
  "note": "Files of the MJ Games offline copy as last published (tools/artifact-build.mjs --record).",
- "published": "2026-12-20T20:49:05.085Z",
+ "published": "2026-12-20T22:43:27.370Z",
  "files": {
   "client/assets/app-icon/favicon-32.png": "19d32e916be6c990bdd60b83e3ed6e339c72256b41626757c759dab000e4d7c4",
   "client/assets/app-icon/favicon.svg": "017811dcff126d0aed7ddae44d5eab545311a6f0aae4efba84c279b8b9f5a3db",
@@ -365,7 +365,7 @@
   "nw/js/06-game-state.js": "ea8c4127f96755753eeb9f32fa47275744c8907bf55d8debd6919206e54e5147",
   "nw/js/06b-connection-status.js": "ab5f8adfaf45db0cece946b2a54182fa87faa6560ad24cdbe4b79bfe831dc7ce",
   "nw/js/07-session-and-lobby.js": "a80efc094c9426375a622b574f52ccb74154d1bd7a7a301679110e898cc169ff",
-  "nw/js/07a-scenarios.js": "5003fbb47bdef70d996bf1ba8788ebd4d7a8d1865624610af57b633f02a10393",
+  "nw/js/07a-scenarios.js": "85bcfe086204c1cabd6b06df658a11f320c1c138c3a2cbac97098686715875f5",
   "nw/js/07b-turn-reminders.js": "7899aad960c5e2b0591daa2341afc722dd55b34908144759f361b651b5b67a32",
   "nw/js/07c-invites.js": "075eda94c197d848e3ba130a89475031683b0278759574f455f07124c0d0a97a",
   "nw/js/07d-room-join-status.js": "19ec7fe04295bcb02826bd1587f5c92e81815fde91e6cc0f74bc2fb3f626d6df",
@@ -393,7 +393,7 @@
   "nw/js/15f-cpu-fog.js": "498b5338d2fdb170974049c58296334a98df0385ef9a9052b808730428533a77",
   "nw/js/15g-cpu-patterns.js": "25e816d1a324461a58ce3d544b5837c217497f8e0ee0ca909c52708f7d1ff3b1",
   "nw/js/16-pathfinding.js": "18cdbd961e6385d5df2b08efdaa79c599775116f9cde56f445c7777eaef1514c",
-  "nw/js/17-selection-and-input.js": "33a19acd7fc5a7bdfd4af9a38680787c2b519e10788631cdd7a1ffdf1673faa4",
+  "nw/js/17-selection-and-input.js": "ce1309e6dd498aeef79b11b59b2d292dfa07391a3b7755155d2bb56a668a6dab",
   "nw/js/17a-stack-groups.js": "c6927ec4d685baa3db9f9ea364a22f9522e95efeb987a070514aabaff0b4c2e6",
   "nw/js/17b-picker-sheet.js": "ac69a6d528f9cc12850a582e1347db93af2adad92a17dbb703ecee54d0830b7a",
   "nw/js/17c-build-keys.js": "4eb29774850ba060cbefcea2fe1101988a4c17c98fa22abc52e70f1182a121e9",
