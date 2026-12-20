@@ -5644,6 +5644,13 @@
         body[data-screen="game"] .actions-grid #capture-action-button {
           flex: 1 1 40%;
         }
+        /* ...but in the portrait one-row dock (four keys or fewer, nothing selected) a context key shares the row
+           like the others: Attack at a turn's start took 40% and squeezed "END PHASE" out of its key. */
+        @media (orientation: portrait) {
+          html body[data-screen="game"] .actions-grid:not(.show-more, .dock-two-rows) > :is(#deselect-unit-button, #auto-attack-button, #undo-move-button, #capture-action-button) {
+            flex: 1 1 0 !important;
+          }
+        }
 
         body[data-screen="game"] .actions-grid #end-turn-button {
           flex: 1.8 1 34%;

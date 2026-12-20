@@ -235,8 +235,15 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   the computer's torpedoes, Tomahawks and special weapons at escorted ships (2026-12-20 07:17,
   `tests/e2e/cpu-strike-parity.mjs`; rules held, the scoring of torpedoes and Tomahawks ignored escorts, fixed),
   Harbor Town's shared yard over whole games (2026-12-20 08:17, `tests/e2e/harbor-yard-parity.mjs`; rules held, a
-  computer fleet whose way to the yard went round its island stayed parked for good, fixed)):
-  next, the Gauntlet's wave spawns and round hand-over over whole games, compared state by state offline and online. Each wants a parity script like `targeting-parity.mjs`.
+  computer fleet whose way to the yard went round its island stayed parked for good, fixed), the Gauntlet's wave
+  spawns and round hand-over over whole games (2026-12-20 09:17, `tests/e2e/gauntlet-wave-parity.mjs`; rules held)):
+  next, a person's Gauntlet turns through the real tap path (build phase at the yard between waves, Next ready, the
+  wave banner), offline and online. Each wants a parity script like `targeting-parity.mjs`.
+- [3] Question for the owner (win condition, not changed; found 2026-12-20 09:17 by `gauntlet-wave-parity.mjs`): on
+  Three Isles, holding every territory wins in any mode (as agreed for world-style maps), so a Gauntlet or Harbor Town
+  game there can be won in round 2-4 by taking the islands, without facing the later waves (7 of 24 test games).
+  Both engines agree. Should the territory win be left out of the wave modes, or should the lobby keep the wave modes
+  off Three Isles?
 - [3] Measure the computer's battleship patterns over whole games (2026-12-20 05:17 shipped them on per-shot value: on
   400 boards a picked pattern removed ~45-49 more enemy value per shot than the plain one, worse on 1 board in 110).
   A level bench with patterns off for one side needs a switch like `cpuEliteOff` in `15g-cpu-patterns.js`; battleship
@@ -290,6 +297,12 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   it off? (The computer no longer lays mines on its own side's yards either way.)
 
 ## Done
+- 2026-12-20 09:17: the Gauntlet's wave spawns and round hand-over over whole games (`tests/e2e/gauntlet-wave-parity.mjs`,
+  new). Rules held offline and online: same round, round to come, turn, phase, winner and units after every computer
+  pick, each wave landing on the same squares with the same aircraft and troops aboard; waves match the list, land on
+  open water off the yards, rounds move on one at a time once a wave is gone. Three Isles territory wins in wave modes
+  put to the owner. Layout: "END PHASE" spilled out of its key on portrait phones when Attack shared the dock; context
+  keys now share the one-row dock (`06-phone.css`), text-fit checks dock keys.
 - 2026-12-20 08:17: Harbor Town's shared yard over whole games (`tests/e2e/harbor-yard-parity.mjs`, new). Rules held
   offline and online: same yard holder, capture, round, round still to come and round turn counts after every
   computer pick (units too for moves, builds and phase ends), the yard changes hands only under a ship of the new

@@ -3,6 +3,41 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-20 09:17 UTC: rules audit (the Gauntlet's wave spawns and round hand-over over whole games, offline and online): the rules held; "END PHASE" spilled out of its key on phones when Attack shared the dock, fixed; MSG: the dice tray's "Dead on · 2 dmg" ignored Spotter and Skid Plates, fixed
+- Run note: hourly run, both games. The two mains had the same files (0866eb6 / a2def35, histories differ); nothing
+  new from ChatGPT. Busy check: every commit in the last 90 minutes is an hourly run's, so both games were free. No
+  other run was working. The offline copy (1797757701-7a15) was current at the start.
+- Rules audit, this run's area: the queue's next item, the Gauntlet's wave spawns and round hand-over. New check
+  `tests/e2e/gauntlet-wave-parity.mjs`: Gauntlet games (and Harbor Town, whose later rounds hand over by turn counts)
+  from the lobby's settings (solo / co-op, normal / Extreme, Open Ocean, random and Three Isles boards), the computer
+  at levels 1-5 in every seat, played through offline; every pick is also sent from the same board to a server room
+  with the same dice. After each one the round, the round still to come, whose turn, the phase, the turn number, the
+  winner and Harbor Town's turn counts must match, and for all but dice actions every unit (square, HP, owner, what
+  it rides on), so each wave that arrives must land on the same squares with the same aircraft and troops aboard.
+  Every new wave is checked against the agreed rules: the round's listed wave per wave fleet (plus a flag bridge per
+  admiral in rounds 9 and 10), on water, off the yards, on open water when there is any, ships on at most two
+  squares, aircraft aboard a ship of the wave, Marines and SEALs aboard their transport; a Gauntlet round moves on
+  only once the last wave is gone, one round at a time; each wave fleet gets a turn before the next wave; a win
+  before round 10 is cleared fails. Rules: clean (seeds 1 and 2, 12 games each, ~11,800 picks compared, 87 waves
+  compared unit for unit, rounds up to 10). One thing for the owner (logged in the backlog, not changed): on Three
+  Isles, holding every territory wins in any mode (as agreed), so a Gauntlet there was won in rounds 2-4 by taking
+  the islands, 7 of 24 games; both engines agree.
+- Layout (priority B): portrait phones at a turn's start with enemies in reach (the dock holds Attack, End Phase,
+  More and Next): Attack kept the 40% width meant for its own row, so "END PHASE" ran 10-18 px out of its key over
+  More (393x852 and 393x660; text-fit missed it because the key lets text show). In the one-row portrait dock a
+  context key now shares the row like the others (`06-phone.css`); landscape unchanged. text-fit now fails a dock key
+  whose label spills out (fails before, passes after). Before/after:
+  /mnt/project-files/naval-fixes/end-phase-key-before-after.png. Gauntlet and Harbor Town screens (opening, round 10
+  arriving, won) at 393x852, 393x660, 852x393 and 1440x900: no other text out of its box. Build, syntax, types,
+  server tests (267), UI smoke, full game and text fit (4 screens, 18 views) pass.
+- MSG (priority D): the dice tray's verdict on a pass by 0 or 1 said "Dead on · 2 dmg" / "By 1 · 1 dmg" even with
+  Spotter working (no close-call damage) or Skid Plates capping the turn at 3; it now says what the engine will take
+  ("Dead on" with Spotter, "Dead on · 1 dmg" with 2 taken under Skid Plates). `js/tray.js` (not held by any open
+  branch). Check: `tests/close-call-text.mjs` (fails before, passes after; compares the tray with the engine's
+  commit on a copy). Before/after: /mnt/project-files/msg-fixes/spotter-dead-on-before-after.png. Also: 120 computer
+  games' log lines scanned for broken text: clean. MSG unit tests (51), smoke, offline, layout, a11y, dice, stale
+  pick, motion switch and reload-roll checks pass.
+
 ## 2026-12-20 08:17 UTC: rules audit (Harbor Town's shared yard over whole games, offline and online): the rules held; a computer fleet whose way to the yard went round its island stayed parked for good, fixed; MSG: checked, clean
 - Run note: hourly run, both games. The two mains had the same files (d445641 / 6d0ca9e, histories differ); nothing
   new from ChatGPT. Busy check: every commit in the last 90 minutes is an hourly run's, so both games were free. No

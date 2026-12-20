@@ -41,6 +41,8 @@ const SCAN = `(() => {
       + ' "' + el.textContent.trim().replace(/\\s+/g, ' ').slice(0, 40) + '"';
     if (clips(cs.overflowX) && !scrolls(cs.overflowX) && !ellipsis && wide > 1) out.push(label + ' wide by ' + wide);
     if (clips(cs.overflowY) && !scrolls(cs.overflowY) && !ellipsis && tall > 2) out.push(label + ' tall by ' + tall);
+    // A dock key's label must fit the key even where the key lets it show: "END PHASE" ran out over More.
+    if (el.tagName === 'BUTTON' && el.closest('.actions-grid') && !ellipsis && wide > 1) out.push(label + ' spills out of its key by ' + wide);
     if (r.right > vw + 1 || r.left < -1) {
       // Off the screen is fine only inside something that scrolls sideways.
       let p = el.parentElement; let scroller = false;
