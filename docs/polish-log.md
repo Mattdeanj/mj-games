@@ -3,6 +3,36 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-20 11:17 UTC: rules audit (a person's world map build phase through the real taps, offline and online): the rules held; layout clean (world map build sheets added to text-fit); MSG: gear card keys told screen readers neither their group nor when they're played, fixed
+- Run note: hourly run, both games. The two mains had the same files (52a313b / 301ffc5, histories differ); nothing
+  new from ChatGPT. Busy check: every commit in the last 90 minutes is an hourly run's, so both games were free. The
+  offline copy (1797763939-ba6d) was current at the start.
+- Rules audit, this run's area: the queue's next item, the world map's build phase for a person. New check
+  `tests/e2e/world-build-people-parity.mjs`: world map (and Three Isles) games from the lobby's settings (2-4 fleets,
+  free-for-all and teams, carrier / domination / King of the Hill), people and computers mixed. A person's build
+  phase goes through the real taps: continent Marines placed by tapping a territory (`handleWorldTerritoryTap`) and
+  a count on the army sheet (`executeArmySheet`), lit keys from the build menu as drawn, the Marine key then a gold
+  territory and a count (the sheet sends one build_unit per Marine), the Raiders key then a territory, regroups,
+  and taps that should be refused (land not held, nowhere for Raiders to drop). Every pick's messages go to a
+  server room from the seat's own device and must leave the same units, islands, banks, Marines to place, turn and
+  winner; the same messages from another person are refused. Also checked offline: Marines land in the tapped
+  territory, as many as the sheet said, at that many times the price; Raiders never within 2 of an enemy yard nor on
+  an enemy square; placed Marines come off the count; a refused tap changes and sends nothing; the Marines to place
+  at the start of a person's turn equal the continent bonus (`getContinentBonus`) and the Place Marines key shows
+  that count. Clean: 10 games, 780 picks compared online, 357 wrong-seat tries, 262 people's build picks, 141 turn
+  starts (11 Marines granted), 6 placements, 48 Marine buys (69 Marines), 40 yard builds, 2 Raider drops, 10
+  refused taps, 11 regroups. Nothing to fix.
+- Layout (priority B): `tests/e2e/text-fit.mjs` now also scans the world map's build phase: the Place Marines key,
+  the army sheet for continent Marines and for bought Marines (two-digit counts) and the Raiders' drop prompt, at
+  393x852, 393x660, 852x393 and 1440x900: nothing out of its box.
+- MSG (priority D): a gear card key's screen-reader label (it replaces the card's own text) left out the card's band,
+  so screen readers never heard the group or when it's played ("During a roll", "When you'd fail", "Any time"). The
+  label now reads e.g. "Winch, Recovery, when you'd fail: ...". `js/hand.js` (no open branch holds it). Check added to
+  tests/a11y.mjs (fails before, passes after). MSG unit tests (51), smoke, offline, a11y, phone pass; also run clean:
+  layout, fullgame, journey, h2h (200 games), atlas, dice, dashboard, trail-list, reload-roll, passport. The online
+  room server (server/msgRooms.ts) read through for bad input: already guarded. Layout fixes still wait on the
+  unmerged branch claude/project-thread-ik0bhd (js/ui.js, css/app.css).
+
 ## 2026-12-20 10:17 UTC: rules audit (a person's Gauntlet and Harbor Town turns through the real tap path, offline and online): the rules held; on world-style maps the Next key handed over armies that had nothing to do, fixed; layout clean; MSG: the dice tray's verdict left out a bump's damage on a pass, fixed
 - Run note: hourly run, both games. The two mains had the same files (6b69cb2 / e598ba9, histories differ); nothing
   new from ChatGPT (codex/nw-cic-13 appeared on mj-games, unmerged, not touched). Busy check: every commit in the last

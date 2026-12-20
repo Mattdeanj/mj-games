@@ -239,9 +239,11 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   spawns and round hand-over over whole games (2026-12-20 09:17, `tests/e2e/gauntlet-wave-parity.mjs`; rules held),
   a person's Gauntlet and Harbor Town turns through the real tap path: build keys as drawn, the Next key, taps, the
   round banner (2026-12-20 10:17, `tests/e2e/gauntlet-people-parity.mjs`; rules held; the Next key handed over world
-  armies with nothing to do, fixed)):
-  next, the world map's build phase for a person (Marines on gold squares, Raider drops, the reinforcement count) in
-  plain world-map games through the real keys, offline and online. Each wants a parity script like
+  armies with nothing to do, fixed), the world map's build phase for a person through the real taps: continent
+  Marines and the army sheet, Marine buys on gold squares, Raider drops, regroups, the continent bonus count
+  (2026-12-20 11:17, `tests/e2e/world-build-people-parity.mjs`; rules held)):
+  next, the world map's action phase for a person through the army sheet (march, land from a ship, storm a shore,
+  the Risk battle dice tray and "keep attacking"), offline and online. Each wants a parity script like
   `targeting-parity.mjs`.
 - [3] Question for the owner (win condition, not changed; found 2026-12-20 09:17 by `gauntlet-wave-parity.mjs`): on
   Three Isles, holding every territory wins in any mode (as agreed for world-style maps), so a Gauntlet or Harbor Town
@@ -301,6 +303,11 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   it off? (The computer no longer lays mines on its own side's yards either way.)
 
 ## Done
+- 2026-12-20 11:17: a person's world map build phase through the real taps, offline and online
+  (`tests/e2e/world-build-people-parity.mjs`, new): continent Marines placed through the army sheet, Marine buys on
+  gold squares (one build message per Marine), Raider drops, regroups, refused taps, the continent bonus count and
+  the Place Marines key. Rules held (10 games, 780 picks). `tests/e2e/text-fit.mjs` now scans the world map's build
+  sheets too (clean).
 - 2026-12-20 10:17: a person's Gauntlet and Harbor Town turns through the real tap path, offline and online
   (`tests/e2e/gauntlet-people-parity.mjs`, new): build keys pressed as the menu draws them, the Next key, taps on lit
   squares, attacks, Marines placed on Three Isles' gold squares; every pick sent from the seat's own device must leave

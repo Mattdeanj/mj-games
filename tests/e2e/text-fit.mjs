@@ -186,6 +186,32 @@ for (const view of VIEWS) {
   })()`));
   await page.waitForTimeout(1200);
   await scan(page, view, 'end report');
+  // The world map's build phase: the Place Marines key, the army sheet for continent Marines and for bought
+  // Marines (counts in two digits), and the Raiders' drop prompt.
+  await page.evaluate(() => window.__nw.start({ boardLayoutMode: 'world_map', weatherMode: 'clear', localPlayerCount: 2, seatModes: { 1: 'host', 2: 'host' } }, {}));
+  await page.waitForTimeout(600);
+  const worldSteps = [
+    ['world build, Place Marines key', `placingReinforcements = false; reinforcementToastTurnKey = s.turn + ':' + s.activePlayer;`],
+    ['world build, continent Marines sheet', `placingReinforcements = true; reinforcementToastTurnKey = s.turn + ':' + s.activePlayer; const c = WorldMap.getReinforcementCells(s, 1, areOwnersAllied)[0]; handleWorldTerritoryTap(s, c.row, c.col, false);`],
+    ['world build, buy Marines sheet', `s.players[1].reinforcements = 0; renderGame(s); buildUnit('marine'); const c = getWorldMarineDropCells(s)[0]; handleWorldTerritoryTap(s, c.row, c.col, false);`],
+    ['world build, Raiders drop', `s.players[1].reinforcements = 0; renderGame(s); buildUnit('marine_raider');`],
+  ];
+  for (const [step, code] of worldSteps) {
+    await page.evaluate((code) => window.__nw.run(`(() => {
+      if (typeof closeArmySheet === 'function') closeArmySheet();
+      pendingBuildPlacementUnitType = null; clearSelectionState();
+      const s = currentGameState;
+      s.turn = 4; s.activePlayer = 1; s.phase = 'build'; s.winner = null;
+      s.players[1].bank = 48; s.players[1].reinforcements = 17;
+      if (!WorldMap.getReinforcementCells(s, 1, areOwnersAllied).length) {
+        const land = s.islands.find((i) => i.territoryId && !s.units.some((u) => u.owner !== 1 && WorldMap.getTerritoryAt(s, u.row, u.col) === i.territoryId));
+        s.islands.filter((i) => i.territoryId === land.territoryId).forEach((i) => { i.owner = 1; });
+      }
+      renderGame(s);
+      ${code}
+    })()`), code);
+    await scan(page, view, step);
+  }
   await context.close();
 }
 
