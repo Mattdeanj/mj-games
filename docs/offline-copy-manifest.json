@@ -1,6 +1,6 @@
 {
  "note": "Files of the MJ Games offline copy as last published (tools/artifact-build.mjs --record).",
- "published": "2026-12-20T16:57:27.845Z",
+ "published": "2026-12-20T17:42:28.317Z",
  "files": {
   "client/assets/app-icon/favicon-32.png": "19d32e916be6c990bdd60b83e3ed6e339c72256b41626757c759dab000e4d7c4",
   "client/assets/app-icon/favicon.svg": "017811dcff126d0aed7ddae44d5eab545311a6f0aae4efba84c279b8b9f5a3db",
@@ -379,7 +379,7 @@
   "nw/js/12c-ram-fx.js": "baabd986cef04a90561a38d82672570e4a7c9728efc6ff7f6bd964fc9d3cc0aa",
   "nw/js/12d-engagement.js": "1c092f971d3ff3ac1cbc6e19c1e709256df2ff7a56d3634ab8440a9120b8d057",
   "nw/js/12e-risk-rules.js": "a39a3a5f4a030cbb6299275f86a81704526ff82f6bb74c60a05371be843d35c3",
-  "nw/js/12f-risk-armies.js": "c8da9f3967d3e1a2eafc8cadb6b086cd3811deccc4d17689ac8ac636dd177b8d",
+  "nw/js/12f-risk-armies.js": "59c470021f38d0955143fe47b0dd351d111a8426d2bc15d7645adcfbe5753db8",
   "nw/js/13-projectiles.js": "cdfee528c538e4f8d275f45754586fddb94fbba7e41e4473465f96086fc0d753",
   "nw/js/13a-weapon-cam.js": "db61820d2e48e56690f13569bfc93afadff7bbbc20a1c4c4db71b41ef0c996f1",
   "nw/js/13b-projectile-profiles.js": "c00056800a720dd3fe8d972ee20a999fef718162d0aa914f2c1a1e280c13b83a",
