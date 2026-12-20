@@ -94,6 +94,41 @@ function getCpuEscortSpread(state, target, hits) {
   return { toTarget, escorts };
 }
 
+/** What `lost` hits on an escort destroyer are worth, scored as getCpuAttackTacticsBonus scores a target. */
+function getCpuEscortLossWorth(unit, lost) {
+  const worth = getCpuUnitValue(unit);
+  const maxHp = Math.max(1, unit.maxHp || unit.hp);
+  return (lost / maxHp) * worth * 0.45 + (lost >= unit.hp ? 120 + worth * 0.7 + (1 - unit.hp / maxHp) * 70 : 0);
+}
+
+/**
+ * Where a missile or torpedo lands (fire_torpedo, fire_tomahawk, fire_special), as the engines fire them:
+ * destroyers sharing a non-destroyer target's square take the damage first while afloat (soakHitsWithEscorts,
+ * includeTarget false), and flares spoil a lethal hit on an aircraft. outcomes: [[damage, probability], ...].
+ * Returns { expected, unguarded, killChance, escortGain }: damage reaching the target, what it would be with no
+ * escorts there, the chance it sinks, and the worth of the escorts hurt or sunk on the way.
+ */
+function getCpuStrikeOdds(state, target, outcomes) {
+  const flares = Boolean(target.isAircraft && target.flareLoaded);
+  const hp = Math.max(0, target.hp);
+  let expected = 0;
+  let unguarded = 0;
+  let killChance = 0;
+  let escortGain = 0;
+  outcomes.forEach(([damage, probability]) => {
+    if (!(probability > 0) || !(damage > 0)) return;
+    const spread = target.type === 'destroyer'
+      ? { toTarget: damage, escorts: [] }
+      : getCpuEscortSpread(state, target, damage);
+    const lethal = spread.toTarget >= hp;
+    if (!(flares && lethal)) expected += probability * Math.min(spread.toTarget, hp);
+    if (lethal && spread.toTarget > 0 && !flares) killChance += probability;
+    if (!(flares && damage >= hp)) unguarded += probability * Math.min(damage, hp);
+    spread.escorts.forEach(({ unit, lost }) => { escortGain += probability * getCpuEscortLossWorth(unit, lost); });
+  });
+  return { expected, unguarded, killChance, escortGain };
+}
+
 /** Odds for one attacker firing at one target (mirrors the combat preview rules). */
 function getCpuAttackOdds(attacker, target, state) {
   const dice = getUnitAttackDice(attacker, target, state);
@@ -118,13 +153,8 @@ function getCpuAttackOdds(attacker, target, state) {
     const damage = spread.toTarget;
     expected += probability * Math.min(damage, target.hp);
     if (!flares && damage >= target.hp) killChance += probability;
-    spread.escorts.forEach(({ unit, lost }) => {
-      const worth = getCpuUnitValue(unit);
-      // Scored as getCpuAttackTacticsBonus scores the target: a kill, damage, and finishing the wounded.
-      const maxHp = Math.max(1, unit.maxHp || unit.hp);
-      escortGain += probability * ((lost / maxHp) * worth * 0.45 +
-        (lost >= unit.hp ? 120 + worth * 0.7 + (1 - unit.hp / maxHp) * 70 : 0));
-    });
+    // Scored as getCpuAttackTacticsBonus scores the target: a kill, damage, and finishing the wounded.
+    spread.escorts.forEach(({ unit, lost }) => { escortGain += probability * getCpuEscortLossWorth(unit, lost); });
     if (target.type === 'destroyer') overflowLost += probability * Math.max(0, hits - destroyerHp);
   });
   const exposed = isInCounterReach(attacker, target, state) && canUnitCounterattackAgainst(target, attacker, state);

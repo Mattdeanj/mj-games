@@ -232,8 +232,9 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   fire patterns (2026-12-20 05:17, `tests/e2e/cpu-pattern-parity.mjs`; it never used them before, now levels 2-5 do),
   the computer's focus fire over a whole action phase, escorts included (2026-12-20 06:17,
   `tests/e2e/cpu-focus-parity.mjs`; it fired at escorts instead of the ships they guard, fixed)):
-  next, Harbor Town's shared yard over whole games, then the computer's missiles and torpedoes at escorted ships
-  (`evaluateCpuSpecialWeapon` still counts escorts as soaking everything, with no credit for the escorts it sinks). Each wants a parity script like `targeting-parity.mjs`.
+  the computer's torpedoes, Tomahawks and special weapons at escorted ships (2026-12-20 07:17,
+  `tests/e2e/cpu-strike-parity.mjs`; rules held, the scoring of torpedoes and Tomahawks ignored escorts, fixed)):
+  next, Harbor Town's shared yard over whole games. Each wants a parity script like `targeting-parity.mjs`.
 - [3] Measure the computer's battleship patterns over whole games (2026-12-20 05:17 shipped them on per-shot value: on
   400 boards a picked pattern removed ~45-49 more enemy value per shot than the plain one, worse on 1 board in 110).
   A level bench with patterns off for one side needs a switch like `cpuEliteOff` in `15g-cpu-patterns.js`; battleship
@@ -287,6 +288,13 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   it off? (The computer no longer lays mines on its own side's yards either way.)
 
 ## Done
+- 2026-12-20 07:17: the computer's torpedoes, Tomahawks and special weapons at escorted ships
+  (`tests/e2e/cpu-strike-parity.mjs`, new). Rules held offline and online (escorts soak every strike first; no
+  dice-free strike left different HP offline and online). Play: the computer scored a torpedo or Tomahawk at an
+  escorted ship as if the escorts weren't there and never credited the escorts a strike sinks on the way; special
+  weapons didn't credit them either. Now `getCpuStrikeOdds` (`15a-cpu-tactics.js`) lands each strike as the engines do
+  (escorts first, flares spoil a lethal hit) for all three (`15-cpu-ai.js`). Value given up per strike at levels 2-5:
+  ~8-13 before, ~3-7 after (600 boards, two seeds).
 - 2026-12-20 06:17: the computer's focus fire (`tests/e2e/cpu-focus-parity.mjs`, new). Levels 2-5 fired at an escort
   destroyer instead of the ship it guards on ~37% of the shots where that came up, though under the escort rule the
   shot at the ship hits the escort the same and the rest reaches the ship. The computer now lands hits as the engines'

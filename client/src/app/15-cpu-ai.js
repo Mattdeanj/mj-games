@@ -1669,31 +1669,21 @@ function evaluateCpuSpecialWeapon(state, action, player) {
     return (shooters >= 2 ? 230 : 130) + Math.min(4, shooters) * 20 + value * 0.5;
   }
   const maxHp = target.maxHp || target.hp || 1;
-  const cap = weapon.autoDamage || weapon.maxDamage || weapon.dice;
-  // Escort destroyers on the target's tile soak the missiles first.
-  const escortHp = target.type === 'destroyer' ? 0 : state.units
-    .filter((unit) => unit.type === 'destroyer' && unit.hp > 0 && unit.owner === target.owner &&
-      unit.row === target.row && unit.col === target.col && !unit.dockedOnCarrierId && !unit.transportedByUnitId)
-    .reduce((sum, unit) => sum + unit.hp, 0);
-  let killChance = 0;
-  let expected = 0;
-  if (weapon.autoDamage) {
-    const reaching = Math.max(0, weapon.autoDamage - escortHp);
-    expected = Math.min(reaching, target.hp);
-    killChance = reaching > 0 && target.hp <= reaching ? 1 : 0;
-  } else {
-    const pHit = Math.max(0, Math.min(1, 1 - getAttackHitChance(actor, target)));
-    binomialDistribution(weapon.dice, pHit).forEach((probability, hits) => {
-      const damage = Math.max(0, Math.min(hits, cap) - escortHp);
-      expected += probability * Math.min(damage, target.hp);
-      if (damage >= target.hp) killChance += probability;
-    });
-    if (target.isAircraft && target.flareLoaded) killChance = 0;
-  }
-  let score = 40 + killChance * (140 + value * 0.8) + (expected / maxHp) * value * 0.6;
+  // Damage as fireSpecial deals it (a Harpoon always lands; dice capped at maxDamage), then landed as the
+  // engines land it: escort destroyers on the target's square first, flares spoil a lethal hit.
+  const outcomes = weapon.autoDamage
+    ? [[Math.min(weapon.autoDamage, weapon.maxDamage || weapon.autoDamage), 1]]
+    : binomialDistribution(weapon.dice, Math.max(0, Math.min(1, 1 - getAttackHitChance(actor, target))))
+      .map((probability, hits) => [Math.min(hits, weapon.maxDamage || hits), probability]);
+  const strike = getCpuStrikeOdds(state, target, outcomes);
+  const { killChance, expected } = strike;
+  let score = 40 + killChance * (140 + value * 0.8) + (expected / maxHp) * value * 0.6 + strike.escortGain;
   // Don't burn a one-shot missile on a cheap target it won't sink.
-  if (killChance < 0.3 && value < 60 && !weapon.salvo) score -= 60;
-  if (target.type === 'carrier') score += state.objectiveMode === 'carrier_elimination' ? 160 : 60;
+  if (killChance < 0.3 && value < 60 && !weapon.salvo && strike.escortGain < 60) score -= 60;
+  if (target.type === 'carrier') {
+    const reach = strike.unguarded > 0 ? expected / strike.unguarded : 0;
+    score += (state.objectiveMode === 'carrier_elimination' ? 160 : 60) * reach;
+  }
   // A normal attack here would draw return fire; the stand-off weapon doesn't.
   if (isInCounterReach(actor, target, state) && canUnitCounterattackAgainst(target, actor, state)) score += 30;
   if (weapon.salvo && actor.specialTurnKey === `${state.turn}:${state.activePlayer}`) score += 30;
@@ -1791,24 +1781,24 @@ function evaluateAction(state, action, difficulty = localCpuDifficulty) {
       return -100;
     }
 
-    let score = 80 + getCpuUnitValue(target);
+    // Its 2 damage lands as the engines land it: escort destroyers on the target's square take it first,
+    // flares spoil a lethal hit. Bonuses for the target count only the share that reaches it; escorts hurt or
+    // sunk on the way count as a shot at them would.
+    const strike = getCpuStrikeOdds(state, target, [[2, 1]]);
+    const reach = strike.unguarded > 0 ? strike.expected / strike.unguarded : 0;
+    let score = 80 + getCpuUnitValue(target) * reach + strike.escortGain;
     if (isPirateOwner(target.owner, target.type) && state.objectiveMode === 'pirate_killer') {
-      score += 260;
+      score += 260 * reach;
     }
     if (target.type === 'submarine') {
-      score += 90;
+      score += 90 * reach;
     }
     if (target.type === 'carrier') {
-      score += state.objectiveMode === 'carrier_elimination' ? 220 : 120;
+      score += (state.objectiveMode === 'carrier_elimination' ? 220 : 120) * reach;
     }
-    if (target.hp <= 2) {
-      score += 130;
-    }
+    score += 130 * strike.killChance;
     if (zombieCpu && canZombieInfectUnit(target)) {
-      score += 620;
-      if (target.hp <= 2) {
-        score += 760;
-      }
+      score += 620 * reach + 760 * strike.killChance;
     }
     return score;
   }
@@ -1820,27 +1810,25 @@ function evaluateAction(state, action, difficulty = localCpuDifficulty) {
       return -100;
     }
 
-    let score = 76 + getCpuUnitValue(target);
+    // As a torpedo: 2 damage, escorts first, flares spoil a lethal hit.
+    const strike = getCpuStrikeOdds(state, target, [[2, 1]]);
+    const reach = strike.unguarded > 0 ? strike.expected / strike.unguarded : 0;
+    let score = 76 + getCpuUnitValue(target) * reach + strike.escortGain;
     if (target.type === 'dock') {
-      score += 120;
+      score += 120 * reach;
     }
     if (target.type === 'tower') {
-      score += 70;
+      score += 70 * reach;
     }
     if (target.type === 'carrier') {
-      score += state.objectiveMode === 'carrier_elimination' ? 180 : 90;
+      score += (state.objectiveMode === 'carrier_elimination' ? 180 : 90) * reach;
     }
-    if (target.hp <= 2) {
-      score += 120;
-    }
+    score += 120 * strike.killChance;
     if (isPirateOwner(target.owner, target.type) && state.objectiveMode === 'pirate_killer') {
-      score += 220;
+      score += 220 * reach;
     }
     if (zombieCpu && canZombieInfectUnit(target)) {
-      score += 620;
-      if (target.hp <= 2) {
-        score += 760;
-      }
+      score += 620 * reach + 760 * strike.killChance;
     }
     return score;
   }

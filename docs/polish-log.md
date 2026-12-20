@@ -3,6 +3,34 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-20 07:17 UTC: rules audit (the computer's torpedoes, Tomahawks and special weapons at escorted ships, offline and online): the rules held; it scored torpedoes and Tomahawks as if escorts weren't there, fixed; MSG: a tied trail list finish now says what decided it
+- Run note: hourly run, both games. The two mains had the same files (4c62a71 / 67c68f6, histories differ); nothing
+  new from ChatGPT. Busy check: every commit in the last 90 minutes is an hourly run's, so both games were free. No
+  other run was working. The offline copy (1797749361-ccbd) was current at the start.
+- Rules audit, this run's area: the queue's next CPU item, the computer's strikes at escorted ships. New check
+  `tests/e2e/cpu-strike-parity.mjs`: boards in a 4-fleet team game, the computer at levels 1-5 with submarines
+  (torpedo), destroyers and battleships (Tomahawk), cruisers (SM-6), F/A-18s (Harpoon) and B-2s (JASSM) in reach of a
+  cluster of enemies (escort destroyers on some ships, some at 1 HP; aircraft with flares; a teammate's and its own
+  units about). It plays its whole action phase; every action goes through offline and its online message through
+  the server room; no strike names or hurts its own side; every strike keeps the escort rule offline and online, and
+  torpedoes and Tomahawks (no dice) leave the same HP in both engines. Rules: clean (seeds 1 and 2, 600 boards each:
+  ~6,000 actions, ~1,070 strikes, none refused). Play: each strike is compared with the same weapon at every other
+  target it could hit. The computer scored a torpedo or Tomahawk at an escorted ship by the ship's full value (escorts
+  ignored) and never counted the escorts a strike sinks on the way, so it often hit a lone 1 HP destroyer instead of
+  a ship whose 1 HP escort and the ship itself would both have gone down. Fixed (better play, no rule change):
+  `getCpuStrikeOdds` (`15a-cpu-tactics.js`, new) lands a strike as the engines do (escorts first, flares spoil a
+  lethal hit); torpedoes, Tomahawks and special weapons now score what reaches the target, the kill odds and the
+  escorts hurt or sunk (`15-cpu-ai.js`). Value given up per strike, levels 2-5: seed 1 8.7-12.9 -> 4.4-6.9, seed 2
+  6.9-10.8 -> 3.2-5.8. The check now fails above 12. Level 5 v level 3, 50 games: ahead in 33, behind in 15. CPU
+  focus, pattern, turn and mode parity checks pass.
+- Layout (priority B): text fit (4 screens, 18 views): pass. Build, syntax, types, server tests (267), UI smoke and the
+  full game pass.
+- MSG (priority D): one fix outside the files the unmerged branch claude/project-thread-ik0bhd holds (`js/ui.js`,
+  `css/app.css`; the five open layout fixes still wait on it): a trail list game ending with no trail left that can
+  add to anyone's list logged "X wins with the fullest list." even when lists were tied and points decided it; it now
+  says which tie-break decided it (`js/engine.js`, new test in `tests/expedition.test.mjs`). MSG unit tests (51),
+  smoke, offline and trail list checks pass.
+
 ## 2026-12-20 06:17 UTC: rules audit (the computer's focus fire, offline and online): every action went through and the rules held; the computer fired at escort destroyers instead of the ships they guard, fixed; MSG: reloads in the middle of a trail run checked (yours and a computer's), clean, check added
 - Run note: hourly run, both games. The two mains had the same files (477d425 / 94e82ea, histories differ); nothing
   new from ChatGPT. Busy check: every commit in the last 90 minutes is an hourly run's, so both games were free. No
