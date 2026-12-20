@@ -440,7 +440,7 @@
     if (!shortHelp) help.classList.add("no-short");
     help.innerHTML = "<span class='th-long'></span><span class='th-short'></span>";
     help.lastChild.textContent = shortHelp;
-    help.firstChild.textContent = rl > 0 ? "Tap dice to pick them, then reroll (free, no action). " + rl + " reroll" + (rl > 1 ? "s" : "") + " left on this " + (g.attempt.kind === "trail" ? "stage" : "obstacle") + "." : (no2H ? "No rerolls in 2H. Shift to 4H or 4L for rerolls on every stage." : "No rerolls left on this " + (g.attempt.kind === "trail" ? "stage (the next stage gets fresh ones)." : "obstacle."));
+    help.firstChild.textContent = rl > 0 ? "Tap dice to pick them, then reroll (free, no action). " + rl + " reroll" + (rl > 1 ? "s" : "") + " left on this " + (g.attempt.kind === "trail" ? "stage" : "obstacle") + "." : (no2H ? "No rerolls in 2H. Shift to 4H or 4L for rerolls on " + (where === "stage" ? "every stage." : "this obstacle.") : "No rerolls left on this " + (g.attempt.kind === "trail" ? "stage (the next stage gets fresh ones)." : "obstacle."));
     var notes = document.createElement("div");
     notes.className = "roll-notes";
     notes.hidden = true;

@@ -306,6 +306,10 @@ Checked, not a problem:
   so screen readers never heard its group or when it's played ("During a roll", "When you'd fail", "Any time"). Now
   "Winch, Recovery, when you'd fail: ...". js/hand.js. Check in tests/a11y.mjs (fails before, passes after). The
   online room server (server/msgRooms.ts) was read through for bad input: already guarded.
+- 2026-12-20 12:30 UTC: in 2H with no Re-Gear Kit, the dice tray's Why? help on an obstacle said "Shift to 4H or 4L
+  for rerolls on every stage", though an obstacle is one roll; now "for rerolls on this obstacle" (trails unchanged).
+  `js/tray.js`. Check: tests/twoh-help.mjs (fails before, passes after). Before/after:
+  /mnt/project-files/msg-fixes/twoh-obstacle-help-before-after.png.
 Open:
 - Blocked 2026-12-19 23:30 UTC: the five layout problems below are all in `js/ui.js` / `css/app.css`, which the
   unmerged branch claude/project-thread-ik0bhd (desktop layout for both games, no pull request) changes. Merging or
