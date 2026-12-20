@@ -36,6 +36,8 @@ date and time, what changed (commit), how it was verified, or why nothing shippe
   pass. One suspected log bug (a capped dead-on named in the damage line) proved unreachable.
 - Verified: build, syntax, types, server tests (271), ui-smoke, full-game, text-fit, world scoring parity (seeds
   1-3), world action and elite parity (the march change).
+- Offline copy: updated right after the live push (shared/world-map.js by an in-place edit, then nw/js/09-movement-
+  and-attack-rules.js, 12f-risk-armies.js and 14-local-engine.js), version 1797782008-486d.
 
 ## 2026-12-20 14:17 UTC: rules audit (Marine Raiders and SEAL Teams on the world map through a person's taps, offline and online): a SEAL raid took land enemy troops still held, both engines, fixed; the boarding sheet sent SEALs that swam beside the ship, fixed; the best-of-two dice and loss order held; layout clean (battle card with Raiders and SEALs added to text-fit); MSG: checked, nothing to fix outside the files an open branch holds
 - Run note: hourly run, both games. The two mains had the same files (0df9711 / 73c43f3, histories differ); nothing
