@@ -561,8 +561,9 @@
       case "reroll": {
         if (!a) return "Nothing to reroll.";
         if (a.rerolls >= rerollAllowance(g, p)) return "No rerolls left on this stage (4H gives 1 per stage, 4L gives 2, a Re-Gear Kit adds 2).";
-        var ids = act.dice || [];
-        if (!ids.length) return "Pick the dice to reroll.";
+        var ids = Array.isArray(act.dice) ? act.dice : [];
+        // Only dice in this roll that can be rerolled (not the bump die): naming none spends no reroll.
+        if (!a.dice.some(function (d) { return ids.indexOf(d.id) >= 0 && d.src !== "bump"; })) return "Pick the dice to reroll.";
         a.dice.forEach(function (d) { d.fresh = false; });
         a.dice.forEach(function (d) { if (ids.indexOf(d.id) >= 0 && d.src !== "bump") { d.value = roll(g, d.sides); d.fresh = true; } });
         a.rerolls++;

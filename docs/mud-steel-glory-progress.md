@@ -264,6 +264,12 @@ Checked, not a problem:
 - 2026-12-20 02:30 UTC: in 2H with a Re-Gear Kit, once its two rerolls were used the dice tray said "No rerolls in 2H.
   Shift to 4H or 4L" and "none in 2H"; it now says none are left on this stage, as in 4H/4L. `js/tray.js`.
   Before/after: /mnt/project-files/msg-fixes/regear-kit-2h-before-after.png.
+- 2026-12-20 04:30 UTC: in the dice tray, a die picked for a reroll stayed picked after a mid-roll rig change took
+  it away (a locker switched off, fewer tires aired down, a terrain mode change, a Shovel's fresh roll): the key still
+  read "Reroll 1 die" and pressing it spent one of the stage's rerolls and rolled nothing. The tray drops picks whose
+  die is gone (`js/tray.js`); the engine refuses a reroll naming no die it can roll, so none is spent
+  (`js/engine.js`). Check: tests/stale-pick.mjs (fails before, passes after). Before/after:
+  /mnt/project-files/msg-fixes/stale-reroll-pick-before-after.png.
 Open:
 - Blocked 2026-12-19 23:30 UTC: the five layout problems below are all in `js/ui.js` / `css/app.css`, which the
   unmerged branch claude/project-thread-ik0bhd (desktop layout for both games, no pull request) changes. Merging or

@@ -338,6 +338,9 @@
     var D = root.MSGData, E = root.MSGEngine, a = g.attempt, watch = !!(opts && opts.watch);
     var key = (a.kind === "trail" ? a.trailId : "obs" + p.at) + ":" + a.stage + ":" + g.round + ":" + g.turn;
     if (key !== heldKey) { seen = {}; held = {}; heldKey = key; }
+    // A pick whose die a mid-roll rig change took away (a locker off, fewer tires, a terrain mode) is dropped,
+    // so Reroll never counts it (it spent a reroll and rolled nothing).
+    Object.keys(held).forEach(function (k) { if (!a.dice.some(function (d) { return String(d.id) === k && d.src !== "bump"; })) delete held[k]; });
     var tot = E.total(g, p, a), short = tot < a.target, gap = a.target - tot;
     var box = document.createElement("section"); box.className = "tray card" + (watch ? " tray-watch" : ""); box.setAttribute("aria-label", watch ? p.name + "'s dice" : "Dice tray");
     if (a.kind === "trail") box.append(stageStrip(g, a, p.rig));
