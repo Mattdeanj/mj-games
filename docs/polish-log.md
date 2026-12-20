@@ -3,6 +3,30 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-20 21:17 UTC: rules audit (the campaign missions that start in fog or storms, through a person's taps, solo and co-op, offline and online): rules held, nothing to fix; layout clean; MSG: checked, nothing to fix outside the files an open branch holds
+- Run note: hourly run, both games. The two mains had the same files (fad464c / c3608aa, histories differ); nothing
+  new from ChatGPT. Busy check: every game commit in the last 90 minutes is an hourly run's, so both games were free.
+  No other run was working. The offline copy (1797799739-2970) was current at the start.
+- Rules audit, this run's area: the queue's next item. New check `tests/e2e/mission-fog-people-parity.mjs`, built on
+  `gauntlet-fog-people-parity.mjs` (build keys as drawn, the Next key, taps the board lights, attacks; every pick
+  replayed online from the seat's own device and refused from another), on the missions whose settings start foggy or
+  stormy (Storm Front, Trident), each solo, co-op on one device and co-op online, from `getMissionSettings` with
+  player 1 first, as the Training picker starts them. Checks: a picked unit never lights a hidden enemy and the client
+  rules refuse a shot at one, as does the server; the Next key never counts a unit ready because of a hidden enemy;
+  the build menu is the same with or without hidden enemies; the escort rule; no attack on your own side; and (new)
+  a carrier-elimination win only once every other side's carriers are sunk.
+- Results: seeds 1-2, 36 games (the random person lost each, turns 3-36), 7,979 picks compared online, 6,031
+  wrong-seat tries refused, 28,531 hidden enemies checked against picked units (383 targets lit, none hidden),
+  5,671 Next-key units, 671 build menus compared, 546 shots at hidden ships sent online (all refused).
+- Layout (priority B): `tests/e2e/text-fit.mjs` at 393x852, 393x660, landscape and desktop: clean. The Training and
+  campaign list checked at the same four sizes: nothing out of its box.
+- MSG (priority D): no game fix this run. 51 unit tests; layout, journey, reload (standalone build), a11y, dashboard,
+  trail art, living trails, 2H help and online browser tests pass; 200 Boss-v-Weekend games, no stalls. Shown text in
+  the files not held (tray, dashboard, engine, hand, badges, advisor) scanned for number/plural slips: clean.
+  `tests/phone.mjs` timed out (known flaky on main). The open layout fixes are still in `js/ui.js` / `css/app.css`,
+  held by the unmerged branch claude/project-thread-ik0bhd (free under the 3-day rule from 2026-12-22 01:35 UTC).
+- Verified: build, syntax, types, server tests (276), ui-smoke, full-game, text-fit, mission fog parity (seeds 1-2).
+
 ## 2026-12-20 20:17 UTC: rules audit (Harbor Town and the Gauntlet in fog and storms, through a person's taps, offline and online): fog held; a SEAL Team capturing the last ship of a wave didn't clear the wave offline until a later move, fixed; layout clean; MSG: checked, nothing to fix outside the files an open branch holds
 - Run note: hourly run, both games. The two mains had the same files (50cafea / f44f2e4, histories differ); nothing
   new from ChatGPT. Busy check: every commit in the last 90 minutes is an hourly run's, so both games were free. No

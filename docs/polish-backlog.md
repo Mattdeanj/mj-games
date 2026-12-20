@@ -268,9 +268,11 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   the lit Raider drop squares left dark the squares where hidden enemies stood, fixed; drops, buys and placements
   agree offline and online), Harbor Town and the Gauntlet in fog and storms for a person (2026-12-20 20:17,
   `tests/e2e/gauntlet-fog-people-parity.mjs`; fog held; a SEAL capture of a wave's last ship didn't clear the wave
-  offline, fixed):
-  next, the training missions and campaign in fog and storms (the scenarios that start foggy or stormy), through a
-  person's taps, offline and online. Each wants a parity script like `targeting-parity.mjs`.
+  offline, fixed), the campaign missions that start in fog or storms (Storm Front, Trident) for a person, solo and
+  co-op (2026-12-20 21:17, `tests/e2e/mission-fog-people-parity.mjs`; rules held):
+  next, the First Command tutorial through a person's taps: every coach step asks only for moves, shots and builds
+  the rules allow, offline, and the tutorial's board plays the same online. Each wants a parity script like
+  `targeting-parity.mjs`.
 - [3] Question for the owner (rule, not changed; found 2026-12-20 16:17 by `world-flag-people-parity.mjs`): a Marine
   moved onto its own transport's square climbs aboard. On the world map, a lone Marine marched into a one-square
   territory (Western Europe) where the fleet's own helicopter hovers therefore boards the helicopter instead of
@@ -348,6 +350,9 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   it off? (The computer no longer lays mines on its own side's yards either way.)
 
 ## Done
+- 2026-12-20 21:17: rules audit, campaign missions in fog and storms (Storm Front, Trident) through a person's taps,
+  solo, co-op on one device and co-op online: rules held, nothing to fix. Check:
+  `tests/e2e/mission-fog-people-parity.mjs`.
 - 2026-12-20 20:17: SEAL Teams offline (`14-local-engine.js`): a SEAL capture didn't run the winner check offline (the
   server's does), so capturing the last ship of a Gauntlet wave, or the island or ship that decides a game, only
   counted after a later move. Now it counts at once, both ways. Check: `tests/e2e/gauntlet-fog-people-parity.mjs`
