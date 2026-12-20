@@ -329,7 +329,12 @@
         if (!g.players.some(function (o) { return canGain(g, o); })) {
           var rank = g.players.slice().sort(function (a, b) { return progress(g, b).filled - progress(g, a).filled || b.score - a.score || a.id - b.id; });
           g.phase = "over"; g.winner = rank[0].id;
-          log(g, "No trail left can add to anyone's list. " + rank[0].name + " wins with the fullest list.", "glory");
+          // Say which tie-break decided it (fix list, 2026-12-20: a tie on the list read as an outright win).
+          var top = progress(g, rank[0]).filled, tied = rank.filter(function (o) { return progress(g, o).filled === top; });
+          var why = tied.length < 2 ? " wins with the fullest list."
+            : rank[0].score > tied[1].score ? " wins: tied for the fullest list, with the most points (" + rank[0].score + ")."
+              : " wins: tied for the fullest list and on points, and first in the turn order.";
+          log(g, "No trail left can add to anyone's list. " + rank[0].name + why, "glory");
           ev.push({ type: "win", player: rank[0].id });
           return;
         }

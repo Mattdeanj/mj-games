@@ -119,3 +119,32 @@ test("the deal is random, and every list crosses the country in four different s
     Object.keys(count).forEach((id) => assert.ok(count[id] < (N / top) * 1.5, id + " is not dealt far more often than chance"));
   });
 });
+
+// Fix list 2026-12-20: when no trail left can add to anyone's list, the log named the winner "with the fullest
+// list" even when lists were tied and points (or the turn order) decided it.
+test("the no-trail-left finish says which tie-break decided it", () => {
+  const finish = (otherScore, otherBadge) => {
+    const g = game(2, 11);
+    while (g.phase === "setup") E.apply(g, AI.next(g, "boss"));
+    const p = g.players[g.turn], o = g.players[1 - g.turn];
+    const t = D.trails.find((x) => g.tickets[x.id] == null);
+    D.trails.forEach((x) => { if (x.id !== t.id) g.claimed[x.id] = -1; });
+    if (otherBadge) { const b = D.trails.find((x) => x.id !== t.id && g.tickets[x.id] == null && E.bandOf(x.difficulty) === E.bandOf(t.difficulty)); g.claimed[b.id] = o.id; o.badges.push(b.id); }
+    o.score = otherScore; p.score = 0;
+    p.at = t.state; p.mustClear = false; p.doneHere = null;
+    assert.equal(E.apply(g, { type: "attemptTrail", trail: t.id }).error, undefined);
+    p.damage = 0;
+    g.attempt.stage = t.stages.length - 1;
+    g.attempt.target = 1; // rig the last stage: any roll clears it, by a wide margin (no close-call damage)
+    g.attempt.dice.forEach((d) => { d.value = d.sides; });
+    E.apply(g, { type: "commit" });
+    assert.equal(g.phase, "over");
+    return { line: g.log.map((l) => l.text || l.msg || String(l)).find((x) => /No trail left/.test(x)) || JSON.stringify(g.log.slice(-2)), winner: g.players[g.winner], p, o };
+  };
+  let r = finish(0, false);
+  assert.equal(r.winner, r.p); assert.match(r.line, /wins with the fullest list\.$/);
+  r = finish(0, true);
+  assert.equal(r.winner, r.p); assert.match(r.line, /tied for the fullest list, with the most points/);
+  r = finish(500, true);
+  assert.equal(r.winner, r.o); assert.match(r.line, new RegExp(r.o.name + " wins: tied for the fullest list, with the most points \\(500\\)"));
+});

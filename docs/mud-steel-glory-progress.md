@@ -278,6 +278,11 @@ Checked, not a problem:
   (both read it once at load): the rig still drove along the trail strip and the transfer case knob still slid. Both
   now follow the setting when it changes (Calm still counts). js/tray.js, js/dashboard.js. Check: tests/motion-switch.mjs
   (fails before, passes after). 300 computer-only games (2-4 drivers, weekend and boss, both modes): no refused action.
+- 2026-12-20 07:30 UTC: trail list games that end with no trail left able to add to anyone's list: the log said
+  "Driver 1 wins with the fullest list." even when two lists were tied and points (or, tied on points too, the turn
+  order) decided it. It now says "wins: tied for the fullest list, with the most points (31)." or "...and on points,
+  and first in the turn order." (an outright win reads as before). Wording only; the winner is unchanged. js/engine.js.
+  Check: the new test in tests/expedition.test.mjs (fails before, passes after). Log text, so no screenshot.
 
 Open:
 - Blocked 2026-12-19 23:30 UTC: the five layout problems below are all in `js/ui.js` / `css/app.css`, which the
