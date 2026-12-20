@@ -29228,7 +29228,13 @@
           let canMove = false;
           try {
             canShoot = canUnitInitiateManualAttack(unit) && getAttackableTargets(unit, state).length > 0;
-            canMove = !unit.movedThisTurn && findReachableTiles(unit, state).validMoves.some(([row, col]) => row !== unit.row || col !== unit.col);
+            if (WorldMap.isWorldState(state) && WorldMap.isTroopOnLand(unit, state)) {
+              // World map: an army moves by territory (march, board a ship, attack next door), never inside its
+              // own one, so it is ready only when the board would light a square for it.
+              canMove = !unit.movedThisTurn && getArmyTargets(state, { territoryId: WorldMap.getTerritoryAt(state, unit.row, unit.col), owner: unit.owner }).size > 0;
+            } else {
+              canMove = !unit.movedThisTurn && findReachableTiles(unit, state).validMoves.some(([row, col]) => row !== unit.row || col !== unit.col);
+            }
           } catch (error) {
             return;
           }

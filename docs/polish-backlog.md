@@ -236,9 +236,13 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   `tests/e2e/cpu-strike-parity.mjs`; rules held, the scoring of torpedoes and Tomahawks ignored escorts, fixed),
   Harbor Town's shared yard over whole games (2026-12-20 08:17, `tests/e2e/harbor-yard-parity.mjs`; rules held, a
   computer fleet whose way to the yard went round its island stayed parked for good, fixed), the Gauntlet's wave
-  spawns and round hand-over over whole games (2026-12-20 09:17, `tests/e2e/gauntlet-wave-parity.mjs`; rules held)):
-  next, a person's Gauntlet turns through the real tap path (build phase at the yard between waves, Next ready, the
-  wave banner), offline and online. Each wants a parity script like `targeting-parity.mjs`.
+  spawns and round hand-over over whole games (2026-12-20 09:17, `tests/e2e/gauntlet-wave-parity.mjs`; rules held),
+  a person's Gauntlet and Harbor Town turns through the real tap path: build keys as drawn, the Next key, taps, the
+  round banner (2026-12-20 10:17, `tests/e2e/gauntlet-people-parity.mjs`; rules held; the Next key handed over world
+  armies with nothing to do, fixed)):
+  next, the world map's build phase for a person (Marines on gold squares, Raider drops, the reinforcement count) in
+  plain world-map games through the real keys, offline and online. Each wants a parity script like
+  `targeting-parity.mjs`.
 - [3] Question for the owner (win condition, not changed; found 2026-12-20 09:17 by `gauntlet-wave-parity.mjs`): on
   Three Isles, holding every territory wins in any mode (as agreed for world-style maps), so a Gauntlet or Harbor Town
   game there can be won in round 2-4 by taking the islands, without facing the later waves (7 of 24 test games).
@@ -297,6 +301,14 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   it off? (The computer no longer lays mines on its own side's yards either way.)
 
 ## Done
+- 2026-12-20 10:17: a person's Gauntlet and Harbor Town turns through the real tap path, offline and online
+  (`tests/e2e/gauntlet-people-parity.mjs`, new): build keys pressed as the menu draws them, the Next key, taps on lit
+  squares, attacks, Marines placed on Three Isles' gold squares; every pick sent from the seat's own device must leave
+  the same round, turn, banks and units online, and the other person's device is refused. The round banner drawn by
+  the real applyGameState says each round once. Rules held (seeds 1 and 2, 24 games). Fixed: on world-style maps the
+  Next key counted and handed over armies with nothing to do (no march, ship or attack); it now asks
+  `getArmyTargets`, as the board does (`12b-battle-feel.js`). Layout of the
+  build menu, Next key and banner at 320x568 to desktop: nothing out of its box.
 - 2026-12-20 09:17: the Gauntlet's wave spawns and round hand-over over whole games (`tests/e2e/gauntlet-wave-parity.mjs`,
   new). Rules held offline and online: same round, round to come, turn, phase, winner and units after every computer
   pick, each wave landing on the same squares with the same aircraft and troops aboard; waves match the list, land on

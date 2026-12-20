@@ -3,6 +3,45 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-20 10:17 UTC: rules audit (a person's Gauntlet and Harbor Town turns through the real tap path, offline and online): the rules held; on world-style maps the Next key handed over armies that had nothing to do, fixed; layout clean; MSG: the dice tray's verdict left out a bump's damage on a pass, fixed
+- Run note: hourly run, both games. The two mains had the same files (6b69cb2 / e598ba9, histories differ); nothing
+  new from ChatGPT (codex/nw-cic-13 appeared on mj-games, unmerged, not touched). Busy check: every commit in the last
+  90 minutes is an hourly run's, so both games were free. No other run was working. The offline copy
+  (1797760616-90df) was current at the start.
+- Rules audit, this run's area: the queue's next item, a person's Gauntlet turns through the real tap path. New check
+  `tests/e2e/gauntlet-people-parity.mjs`: Gauntlet and Harbor Town games from the lobby's settings (solo / co-op,
+  normal / Extreme, random, Open Ocean and Three Isles boards); the friendly seats are people (co-op: two people
+  passing the device or a person with a computer ally), the wave fleets computers at levels 1-5. A person plays as on
+  the board: in the build phase a key from the build menu as drawn (`renderBuildButtons`, lit keys only, pressed
+  through `buildUnit`; on Three Isles the Marine key's gold square tapped); in the action phase a unit handed over by
+  the Next key (`selectNextReadyUnit`) or picked by hand, then a lit square (`handleTileClick`), or an attack. Every
+  pick is sent from the seat's own device to a server room with the same dice and must leave the same round, round to
+  come, Harbor Town counts, turn, phase, winner, banks and units; the same message from the other person's device is
+  refused. Offline: a lit key is never refused and builds at the side's own yard (Harbor Town: the shared yard); the
+  Next key only hands over the person's own units that can still move or shoot; no attack on your own side; the
+  escort rule; rounds move on only at a turn's end and one at a time. The round banner, drawn by the real
+  `applyGameState` for each round as it arrives, says that round once. Rules: clean (seeds 1 and 2, 24 games,
+  16,215 picks compared, 4,250 wrong-device tries, 851 build keys (15 Marines placed on Three Isles), 2,157 Next
+  presses, 55 rounds moved on, 2 harbor captures, 57 banners).
+- Found by it (Next key, not a rule): on world-style maps (Three Isles here, every world map) an army moves by
+  territory, never inside its own, but the Next key counted a troop as ready when it could reach another square of
+  its own territory, so it handed over (and counted, "Next · 3") an army whose board lit nothing: on an island with
+  no ship alongside, a person pressing Next got a selection with nothing to tap. The Next key now counts a world
+  army only when the board would light a square for it (`getArmyTargets`: march, board, attack), as it does for
+  ships (`12b-battle-feel.js`). The check fails before (4 armies in one Three Isles game), passes after.
+  `world-move-parity.mjs` (Three Isles), UI smoke, full game and text fit pass.
+- Layout (priority B): Gauntlet and Harbor Town co-op at 393x852, 393x660, 852x393, 1440x900 and 320x568: the
+  turn, the Next key's pick, the build menu with money to spend and the final round banner, scanned with
+  text-fit's check: nothing out of its box.
+- MSG (priority D): after a bump the d8 is taken as damage on a pass too (engine `passStage`), but the dice tray's
+  verdict only counted close calls: a bumped pass read "Clear by 3" and then took 5. It now says "Clear by 3 · 5 dmg"
+  ("Dead on · 6 dmg" with a 4 bumped; none with Spotter; capped by Skid Plates as the engine caps it). `js/tray.js`
+  (not held by any open branch). Check: tests/close-call-text.mjs, five bump cases (fail before, pass after; compares
+  the tray with the engine's commit on a copy); fits at 320 and 360 px. Before/after:
+  /mnt/project-files/msg-fixes/bump-damage-verdict-before-after.png. Rule question logged (Spotter and a failed
+  bumped roll). MSG unit tests (51), smoke, offline, layout, a11y, dice, stale pick, motion switch pass.
+- Offline copy: updated right after the live push.
+
 ## 2026-12-20 09:17 UTC: rules audit (the Gauntlet's wave spawns and round hand-over over whole games, offline and online): the rules held; "END PHASE" spilled out of its key on phones when Attack shared the dock, fixed; MSG: the dice tray's "Dead on · 2 dmg" ignored Spotter and Skid Plates, fixed
 - Run note: hourly run, both games. The two mains had the same files (0866eb6 / a2def35, histories differ); nothing
   new from ChatGPT. Busy check: every commit in the last 90 minutes is an hourly run's, so both games were free. No
