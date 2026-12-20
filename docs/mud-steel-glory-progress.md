@@ -322,6 +322,9 @@ Checked, not a problem:
   `js/tray.js`. Check: tests/twoh-help.mjs (fails before, passes after). Before/after:
   /mnt/project-files/msg-fixes/twoh-obstacle-help-before-after.png.
 Open:
+- Checked 2026-12-20 16:30 UTC: js/engine.js turn flow, server/msgRooms.ts (create, join, act, react, record) and the
+  trail list read through again; 51 unit tests and the a11y, dice, dashboard, trail list and full-game browser tests
+  pass with no console errors. Nothing to fix outside `js/ui.js` / `css/app.css` (held by the branch below).
 - Checked 2026-12-20 15:30 UTC: a full game at 360x640, 393x660, 740x360 and 1280x800 scanned at every step for text out
   of its box found only CSS clipping (score chip names, "Limited Slip Differential" at 360 px), both in css/app.css,
   still held by the unmerged branch below. No fix outside those files this run.
