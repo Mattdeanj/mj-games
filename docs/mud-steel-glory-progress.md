@@ -322,6 +322,12 @@ Checked, not a problem:
   `js/tray.js`. Check: tests/twoh-help.mjs (fails before, passes after). Before/after:
   /mnt/project-files/msg-fixes/twoh-obstacle-help-before-after.png.
 Open:
+- Checked 2026-12-20 17:30 UTC: 150 computer-only games (quick and trail list, 2-4 drivers, Weekend, Boss and Rookie)
+  with every log line scanned for broken text ("undefined", "NaN", "1 points" and the like): clean, every game
+  finished. The online room view (`viewFor`, server/msgRooms.ts) keeps other drivers' Drone Survey peeks and hidden
+  obstacles out, as it should; 51 unit tests pass. No fix outside `js/ui.js` / `css/app.css`: the unmerged branch
+  claude/project-thread-ik0bhd last changed 2026-12-19 01:35 UTC, so by the 3-day rule those files are free from
+  2026-12-22 01:35 UTC if nothing changes there; the layout fixes below are first in line then.
 - Checked 2026-12-20 16:30 UTC: js/engine.js turn flow, server/msgRooms.ts (create, join, act, react, record) and the
   trail list read through again; 51 unit tests and the a11y, dice, dashboard, trail list and full-game browser tests
   pass with no console errors. Nothing to fix outside `js/ui.js` / `css/app.css` (held by the branch below).
