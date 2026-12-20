@@ -322,6 +322,9 @@ Checked, not a problem:
   `js/tray.js`. Check: tests/twoh-help.mjs (fails before, passes after). Before/after:
   /mnt/project-files/msg-fixes/twoh-obstacle-help-before-after.png.
 Open:
+- Checked 2026-12-20 15:30 UTC: a full game at 360x640, 393x660, 740x360 and 1280x800 scanned at every step for text out
+  of its box found only CSS clipping (score chip names, "Limited Slip Differential" at 360 px), both in css/app.css,
+  still held by the unmerged branch below. No fix outside those files this run.
 - Blocked 2026-12-19 23:30 UTC: the five layout problems below are all in `js/ui.js` / `css/app.css`, which the
   unmerged branch claude/project-thread-ik0bhd (desktop layout for both games, no pull request) changes. Merging or
   dropping that branch frees them. The same run's 240 computer-only games (2 to 4 drivers, both modes) found nothing.
