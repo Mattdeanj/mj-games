@@ -51,4 +51,13 @@ describe('World map harbors built by assault ships', () => {
     assert.equal(next.islands.find((i: any) => i.territoryId === 'alaska')!.owner, 1);
     assert.equal(next.players[1]!.bank, 8);
   });
+
+  it('a harbor that takes the last territory wins at once', () => {
+    const { state, island } = setup(() => []);
+    (state as any).objectiveMode = 'capture_flag';
+    state.islands.forEach((i: any) => { if (i !== island) i.owner = 1; });
+    state.units.push(makeUnit({ id: 'p2-ship', type: 'destroyer', owner: 2, row: 0, col: 0 }));
+    const next = captureIsland(state, island.row, island.col);
+    assert.equal(next.winner, 1);
+  });
 });

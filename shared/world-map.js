@@ -668,8 +668,36 @@
   }
 
   /** Gathers every player's troops in each territory onto that army's square. */
+  /* A flag goes where the troop carrying it goes (Capture the Flag, Smear the Engineer). */
+  function syncCarriedFlags(state) {
+    (state.flags || []).forEach((flag) => {
+      if (!flag.carriedByUnitId) return;
+      const carrier = (state.units || []).find((unit) => unit.id === flag.carriedByUnitId);
+      if (carrier) { flag.row = carrier.row; flag.col = carrier.col; }
+    });
+  }
+
+  /* Troops that fall in battle drop any flag they carry on their square, as a sunk ship does. */
+  function dropFlagsOfFallen(state, fallen) {
+    fallen.forEach((unit) => {
+      if (!unit.carryingFlagOwner) return;
+      const flag = (state.flags || []).find((candidate) => candidate.carriedByUnitId === unit.id);
+      unit.carryingFlagOwner = undefined;
+      if (!flag) return;
+      flag.carriedByUnitId = undefined;
+      flag.row = unit.row;
+      flag.col = unit.col;
+      const name = flag.owner === 'engineer' ? 'The Engineer flag' : 'Player ' + flag.owner + "'s flag";
+      if (state.log) state.log.push(name + ' was dropped at (' + unit.row + ', ' + unit.col + ').');
+    });
+  }
+
   function consolidateTroops(state, isAllied) {
     if (!isWorldState(state)) return state;
+    try { return consolidateTroopCells(state, isAllied); } finally { syncCarriedFlags(state); }
+  }
+
+  function consolidateTroopCells(state, isAllied) {
     const lookup = getCellTerritoryLookup(state);
     const groups = new Map();
     (state.units || []).forEach((unit) => {
@@ -907,6 +935,7 @@
       const dead = new Set(remove(attackPool.slice(0, attackPool.length), 0));
       attackPool.slice().sort((a, b) => (a.id === lead.id) - (b.id === lead.id) || troopValue(a) - troopValue(b)).slice(0, aLoss).forEach((unit) => dead.add(unit.id));
       remove(armies.defenders, dLoss).forEach((id) => dead.add(id));
+      dropFlagsOfFallen(state, state.units.filter((unit) => dead.has(unit.id)));
       state.units = state.units.filter((unit) => !dead.has(unit.id));
       attackLost += aLoss;
       defendLost += dLoss;

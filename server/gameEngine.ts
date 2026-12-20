@@ -4628,6 +4628,8 @@ export function captureIsland(
 
   island.storedResources = 0;
   logHillControlTransition(state, nextState);
+  // On the world map a harbor can take the last territory: holding every one wins now (as offline).
+  updateWinner(nextState);
 
   return nextState;
 }

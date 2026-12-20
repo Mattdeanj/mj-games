@@ -2586,8 +2586,10 @@ export function attachRoomManager(io: SocketIOServer): void {
         return;
       }
 
+      // A world-map army marching onto land moves as one, its flag carrier with it (as offline; the flag goes along).
       if (
         movingUnits.length > 1 &&
+        !troopsMarchingOnLand &&
         movingUnits.some((unit) => unit.carryingFlagOwner || (unit.carryingSealTeamId && unit.type !== 'swcc'))
       ) {
         emitGameError(socket, 'Units carrying a flag or SEAL Team must move alone.');

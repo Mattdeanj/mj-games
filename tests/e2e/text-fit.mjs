@@ -213,8 +213,8 @@ for (const view of VIEWS) {
     await scan(page, view, step);
   }
   // The world map's goal line, opened: King of the Hill on the territory with the longest name, held by a fleet
-  // with a long name, and domination counting the enemy units left.
-  for (const mode of ['king_of_hill', 'domination']) {
+  // with a long name, domination counting the enemy units left, and the flag games (Engineer flag carried, flags at home).
+  for (const mode of ['king_of_hill', 'domination', 'smear_engineer', 'capture_flag']) {
     await page.evaluate((m) => window.__nw.run(`(() => {
       if (typeof closeArmySheet === 'function') closeArmySheet();
       pendingBuildPlacementUnitType = null; clearSelectionState();
@@ -223,7 +223,12 @@ for (const view of VIEWS) {
       s.objectiveMode = ${JSON.stringify(m)};
       const hill = s.islands.filter((i) => i.territoryId).sort((a, b) => b.territoryName.length - a.territoryName.length)[0];
       hill.owner = 1;
-      s.hill = { row: hill.row, col: hill.col, pointsToWin: 5 }; s.hillPoints = { 1: 4, 2: 3 };
+      s.hill = ${JSON.stringify(m)} === 'king_of_hill' ? { row: hill.row, col: hill.col, pointsToWin: 5 } : null; s.hillPoints = { 1: 4, 2: 3 };
+      const ship = s.units.find((u) => u.owner === 1 && !WorldMap.isFootTroop(u) && !u.isAircraft) || s.units.find((u) => u.owner === 1);
+      s.units.forEach((u) => { delete u.carryingFlagOwner; });
+      if (${JSON.stringify(m)} === 'smear_engineer') { ship.carryingFlagOwner = 'engineer'; s.flags = [{ owner: 'engineer', homeRow: ship.row, homeCol: ship.col, row: ship.row, col: ship.col, carriedByUnitId: ship.id }]; s.flagPoints = { 1: 4, 2: 3 }; }
+      else if (${JSON.stringify(m)} === 'capture_flag') s.flags = (s.shipyards || []).slice(0, 2).map((y) => ({ owner: y.player, homeRow: y.row, homeCol: y.col, row: y.row, col: y.col }));
+      else s.flags = [];
       Object.values(s.players).forEach((p, i) => { if (p) p.name = ['Admiral Longname-Fairweather', 'Commodore Bartholomew'][i] || p.name; });
       renderGame(s);
       phaseGoalOpen = true; phaseBannerKey = ''; renderGame(s);
@@ -231,7 +236,7 @@ for (const view of VIEWS) {
     await page.waitForTimeout(1800);
     await scan(page, view, `world map ${mode} status`);
   }
-  await page.evaluate(() => window.__nw.run(`(() => { phaseGoalOpen = false; const s = currentGameState; s.objectiveMode = 'carrier_elimination'; s.hill = null; renderGame(s); })()`));
+  await page.evaluate(() => window.__nw.run(`(() => { phaseGoalOpen = false; const s = currentGameState; s.objectiveMode = 'carrier_elimination'; s.hill = null; s.flags = []; s.units.forEach((u) => { delete u.carryingFlagOwner; }); renderGame(s); })()`));
   // The world map's action phase: the march sheet (two-digit counts) and the battle card (Roll once / Blitz) for a
   // territory with a long name, on a phone as a tap opens it.
   const actionSteps = [

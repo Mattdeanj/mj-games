@@ -3,6 +3,43 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-20 16:17 UTC: rules audit (Capture the Flag and Smear the Engineer on the world map through a person's turns, offline and online): a troop carrying a flag that fell in a land battle took the flag with it for good, both engines, fixed; online refused an army marching with its flag carrier, fixed; a harbor that took the last territory didn't end the game, both engines, fixed; layout clean (world map flag goal lines added to text-fit); MSG: checked, nothing to fix outside the files an open branch holds
+- Run note: hourly run, both games. The two mains had the same files (5947786 / 2e8c4b3, histories differ); nothing
+  new from ChatGPT. Busy check: every commit in the last 90 minutes is an hourly run's, so both games were free. No
+  other run was working. The offline copy (1797782008-486d) was current at the start.
+- Rules audit, this run's area: the queue's next item. New check `tests/e2e/world-flag-people-parity.mjs`, built on
+  `world-score-people-parity.mjs` (same taps and online replay), Capture the Flag and Smear the Engineer games only,
+  world map and Three Isles, 2-4 fleets, free-for-all and teams. Checked on every board: each flag is loose or held by
+  a live unit that may carry one (no aircraft), on its square, and every unit marked as carrying a flag holds it;
+  Engineer Points move only at the start of a fleet's own turn, by 1 when it carries the Engineer flag; the winner is
+  set when the rules say (every territory, else a captured flag home at an allied yard, else 5 Engineer Points) and
+  a finished game takes no more picks, offline or online; the goal panel names each fleet's Engineer Points.
+- Fixed (rule restored, both engines, `shared/world-map.js`): a troop carrying a flag (a SEAL swims onto one and
+  carries it ashore) that fell in a Risk battle was removed with the flag still marked as held by it, so the flag
+  was gone for the rest of the game (Capture the Flag couldn't be won with it; in Smear the Engineer nobody could
+  score again). Fallen troops now drop their flag on their square, as a sunk ship does ("... flag was dropped at").
+  A flag also follows its troop when troops gather on one square or advance after a battle. Test:
+  `server/tests/world-flag-drop.test.ts` (fails before, passes after).
+- Fixed (online, `server/roomManager.ts`): troops in a world-map territory stand on one square, so the troop
+  carrying a flag is always in the army; offline the army marches with it (the flag goes along), online refused
+  the march ("Units carrying a flag or SEAL Team must move alone."). A land army of troops is now exempt online, as
+  it is from the stack limit. Test added to `server/tests/world-army-march-online.test.ts`.
+- Fixed (win condition, both engines): building a harbor with an assault ship on the last territory a side lacked
+  didn't check for a winner, so the game went on until some later pick (`applyLocalCaptureIsland`, server
+  `captureIsland` now call `updateWinner`). Test added to `server/tests/world-harbor-capture.test.ts`.
+- Not changed, logged as an owner question: a lone Marine marched into a one-square territory (Western Europe)
+  where its own helicopter hovers boards the helicopter instead of holding the land (seen once in 24 games).
+- Results: seeds 1-3, 24 games, about 7,100 picks compared online, about 12,000 boards checked for flags, 22
+  pickups, 346 Smear turn starts (42 Engineer Points), 17 wins (one by a flag brought home).
+- Layout (priority B): `tests/e2e/text-fit.mjs` now also opens the world map's goal line for Smear the Engineer
+  (Engineer flag carried, long fleet names) and Capture the Flag at 393x852, 393x660, 852x393 and 1440x900: clean.
+- MSG (priority D): no game fix this run. The engine, `server/msgRooms.ts` and the trail list read through again;
+  51 unit tests and the a11y, dice, dashboard, trail list and full-game browser tests pass with no console errors.
+  The open layout fixes are still in `js/ui.js` / `css/app.css`, held by the unmerged branch
+  claude/project-thread-ik0bhd.
+- Verified: build, syntax, types, server tests (276), ui-smoke, full-game, text-fit, world flag parity (seeds 1-3),
+  world scoring, world action, world battle, winner, post-move and movement parity.
+
 ## 2026-12-20 15:17 UTC: rules audit (King of the Hill and domination on the world map through a person's turns, offline and online): an assault ship's "Build harbor" took land from under an enemy army (the Hill too), both engines, fixed; a lone Marine marched or landed onto its own helicopter's square climbed aboard instead of holding the land, fixed; scoring, winners and goal panels held; layout clean (world map goal lines added to text-fit); MSG: checked at four sizes, nothing to fix outside the files an open branch holds
 - Run note: hourly run, both games. The two mains had the same files (a78e840 / 2dfcfa6, histories differ); nothing
   new from ChatGPT. Busy check: every commit in the last 90 minutes is an hourly run's, so both games were free. No

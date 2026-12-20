@@ -255,9 +255,17 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   King of the Hill and domination on the world map through a person's turns: Hill Points at each turn start, who
   holds the land, the winner, the goal panel (2026-12-20 15:17, `tests/e2e/world-score-people-parity.mjs`; an
   assault ship's harbor took land from under an enemy army, both engines, fixed; a lone Marine sent onto its own
-  helicopter's square climbed aboard, fixed)): next, Capture the Flag and Smear the Engineer on the world map through
-  a person's turns (flags carried by armies and ships), offline and online. Each wants a parity script like
+  helicopter's square climbed aboard, fixed)), Capture the Flag and Smear the Engineer on the world map through a
+  person's turns (2026-12-20 16:17, `tests/e2e/world-flag-people-parity.mjs`; a troop carrying a flag that fell in a
+  land battle took the flag with it, both engines, fixed; online refused an army marching with its flag carrier,
+  fixed; a harbor taking the last territory didn't end the game, both engines, fixed): next, the world map's fog and
+  storms through a person's turns (armies, strikes and landings with hidden enemies), offline and online. Each wants a parity script like
   `targeting-parity.mjs`.
+- [3] Question for the owner (rule, not changed; found 2026-12-20 16:17 by `world-flag-people-parity.mjs`): a Marine
+  moved onto its own transport's square climbs aboard. On the world map, a lone Marine marched into a one-square
+  territory (Western Europe) where the fleet's own helicopter hovers therefore boards the helicopter instead of
+  holding the land (bigger territories already pick a square where it stays ashore). Should a march onto land never
+  board (both engines), or is boarding there right?
 - [3] Question for the owner (rule, not changed; found 2026-12-20 15:17 by `world-score-people-parity.mjs`): on world
   maps land changes hands only when troops move in with no enemy left there. When a territory's last defenders are
   struck down from the air or sea, the attacker's troops already standing in it (after a landing, say) don't take it
@@ -330,6 +338,11 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   it off? (The computer no longer lays mines on its own side's yards either way.)
 
 ## Done
+- 2026-12-20 16:17: world map flags (`shared/world-map.js`, `server/roomManager.ts`, `14-local-engine.js`,
+  `server/gameEngine.ts`): a troop carrying a flag that fell in a land battle no longer takes the flag with it (it
+  drops on its square, both engines); a flag follows its troop when troops gather; online lets a land army march with
+  its flag carrier, as offline; a harbor that takes the last territory wins at once, both engines. Check:
+  `tests/e2e/world-flag-people-parity.mjs`; text-fit scans the world map's flag goal lines.
 - 2026-12-20 15:17: world map harbors and lone Marines (`shared/world-map.js`, `09-movement-and-attack-rules.js`,
   `14-local-engine.js`, `server/gameEngine.ts`, `12f-risk-armies.js`): an assault ship's "Build harbor" took a world
   map territory (the Hill included) with the enemy's army still in it, both engines; now refused while any enemy is

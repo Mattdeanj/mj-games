@@ -70,4 +70,38 @@ describe('online world map armies march as one', () => {
     const moved = room().state.units.filter((unit: any) => ids.includes(unit.id));
     assert.ok(moved.every((unit: any) => worldMapRules.getTerritoryAt(room().state, unit.row, unit.col) === 'northwest'));
   });
+
+  // Flag games: troops in a territory stand on one square, so the troop carrying the flag is always in
+  // the army. Offline the army marches with it and the flag goes along; online refused the march.
+  it('an army with its flag carrier marches as one, flag and all', () => {
+    const state: any = room().state;
+    state.activePlayer = 1; state.phase = 'action'; state.winner = null; state.objectiveMode = 'smear_engineer';
+    state.units = state.units.filter((unit: any) => !worldMapRules.isFootTroop(unit));
+    const alaska = state.islands.find((entry: any) => entry.territoryId === 'alaska');
+    const northwest = state.islands.find((entry: any) => entry.territoryId === 'northwest');
+    alaska.owner = 1; northwest.owner = 1;
+    const ids = ['f1', 'f2', 'f3'];
+    let to: any = null;
+    for (const from of alaska.cells) {
+      const group = ids.map((id) => troop(id, 1, from));
+      (group[0] as any).carryingFlagOwner = 'engineer';
+      const stays = troop('f0', 1, from);
+      const step = getValidMoves(group as any, { ...state, units: state.units.concat(group, [stays]) })
+        .find(([r, c]) => worldMapRules.getTerritoryAt(state, r, c) === 'northwest');
+      if (step) {
+        state.units.push(...group, stays);
+        state.flags = [{ owner: 'engineer', homeRow: 0, homeCol: 0, row: from.row, col: from.col, carriedByUnitId: 'f1' }];
+        to = { row: step[0], col: step[1] };
+        break;
+      }
+    }
+    assert.ok(to, 'no Alaska square borders Northwest');
+    client.emitted.length = 0;
+    client.send('move_unit', { unitIds: ids, toRow: to.row, toCol: to.col });
+    assert.deepEqual(client.errors(), []);
+    const carrier = room().state.units.find((unit: any) => unit.id === 'f1');
+    assert.equal(worldMapRules.getTerritoryAt(room().state, carrier.row, carrier.col), 'northwest');
+    const flag = room().state.flags[0];
+    assert.deepEqual([flag.row, flag.col], [carrier.row, carrier.col], 'the flag went with its troop');
+  });
 });

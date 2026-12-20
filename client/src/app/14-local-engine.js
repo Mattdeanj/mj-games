@@ -2194,6 +2194,8 @@ function applyLocalCaptureIsland(islandRow, islandCol) {
       `Player ${player} captured ${island.territoryName || `island (${island.row}, ${island.col})`}. Built dock for ${dockCost}. Gained ${raided} stored resources.`,
     );
     logHillControlTransition(currentGameState, nextState);
+    // On the world map a harbor can take the last territory: holding every one wins now.
+    updateWinner(nextState);
     applyLocalResolvedState(nextState);
   } catch (error) {
     console.error(error);
