@@ -130,6 +130,14 @@ Done:
   only, hand-made requests only: no screenshot.
 
 Checked, not a problem:
+- 2026-12-20 13:30 UTC: the game log and turn notes of 16 computer-only games (quick and trail list, 2 to 4 drivers,
+  Boss and Weekend) read through for wrong or clumsy text: clean ("Trail #26" is the trail's real name).
+  `js/online.js` read through again, and a hands-on game at 852x393 and 393x660 (tray, Rig panel): nothing to fix.
+  Browser tests a11y, dashboard, dice, fullgame, guided, journey, trail-list, stale-pick, atlas, living-trails, h2h,
+  motion-switch, trail-art, reload-roll, close-call-text, layout pass; passport failed once while other tests ran
+  beside it and passes on its own. Still open: `tests/phone.mjs` stops at its turn-pill check ("#turn-pill" not found
+  at that step; the pill is still built in js/ui.js), a test to bring up to date, and the layout fixes waiting on
+  claude/project-thread-ik0bhd.
 - 2026-12-20 06:30 UTC: a reload in the middle of your own trail run comes back at the same stage with the dice tray
   showing, and a reload while a computer is mid-run lets it finish its turn and hand the game on (393x852, 852x393, no
   console errors); check `tests/reload-roll.mjs`. `server/msgRooms.ts` and `js/online.js` read through again: nothing
