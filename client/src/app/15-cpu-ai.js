@@ -2416,7 +2416,7 @@ function executeCpuAction(action) {
         liveSocket.emit('move_unit', { unitId: action.unitId, toRow: action.toRow, toCol: action.toCol });
         return;
       case 'attack':
-        liveSocket.emit('attack', { attackerIds: [action.attackerId], targetId: action.targetId });
+        liveSocket.emit('attack', { attackerIds: [action.attackerId], targetId: action.targetId, ...(action.attackMode ? { attackMode: action.attackMode } : {}) });
         return;
       case 'ram':
         liveSocket.emit('ram_ship', { rammerId: action.unitId, targetId: action.targetId });
@@ -2500,7 +2500,7 @@ function executeCpuAction(action) {
       applyLocalMove({ unitId: action.unitId, toRow: action.toRow, toCol: action.toCol });
       return;
     case 'attack':
-      applyLocalAttack({ attackerIds: [action.attackerId], targetId: action.targetId });
+      applyLocalAttack({ attackerIds: [action.attackerId], targetId: action.targetId, ...(action.attackMode ? { attackMode: action.attackMode } : {}) });
       return;
     case 'ram':
       applyLocalRam(action.unitId, action.targetId);

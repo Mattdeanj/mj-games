@@ -136,7 +136,7 @@ function getCpuWorldExtraActions(state, player) {
       .filter((unit) => unit.owner === player && WorldMap.isFootTroop(unit) && unit.transportedByUnitId && !unit.movedThisTurn)
       .forEach((unit) => {
         getValidMovesForUnit(unit, state)
-          .filter(([row, col]) => WorldMap.getTerritoryAt(state, row, col))
+          .filter(([row, col]) => (row !== unit.row || col !== unit.col) && WorldMap.getTerritoryAt(state, row, col))
           .forEach(([row, col]) => actions.push({ type: 'move', unitId: unit.id, toRow: row, toCol: col }));
       });
 

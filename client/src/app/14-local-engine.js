@@ -129,6 +129,13 @@ function resolveMoveOnState(state, payload, options = {}) {
     return null;
   }
 
+  // A "move" onto the square the units are already on goes nowhere: nothing happens, as online
+  // (applyMove in gameEngine.ts). A Marine riding a transport used to step off and back on, and
+  // only offline was it then marked as moved for the turn.
+  if (units.every((unit) => unit.row === payload.toRow && unit.col === payload.toCol)) {
+    return null;
+  }
+
   const movementAllowance = units.length === 1
     ? getMovementAllowance(units[0])
     : units.reduce(

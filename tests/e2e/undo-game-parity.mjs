@@ -109,9 +109,8 @@ const flagViewSource = "(s) => ({ hill: JSON.stringify(Object.fromEntries(Object
   + " pirates: JSON.stringify(Object.fromEntries(Object.entries(s.piratePoints || {}).filter((e) => e[1]))),"
   + " banks: Object.keys(s.players || {}).filter((p) => s.players[p] && s.players[p].bank !== undefined).sort().map((p) => p + ':' + (s.players[p]?.bank ?? '') + ':' + (s.players[p]?.reinforcements || 0)).join(' '),"
   + " islands: (s.islands || []).map((i) => (i.owner || '-') + (i.hasDock ? 'd' : '') + (i.hasTower ? 't' : '')).join(','),"
-  + " units: s.units.filter((u) => u.hp > 0).map((u) => u.id + ':' + u.owner + '@' + u.row + ',' + u.col + ':' + u.hp + (u.carryingSealTeamId ? 's' : '') + (u.transportedByUnitId ? '<' + u.transportedByUnitId : '') + (u.dockedOnCarrierId ? '^' + u.dockedOnCarrierId : '') + (u.isAircraft ? '#' + (u.aircraftActionsUsed || 0) : '') + (u.movedThisTurn && !u.transportedByUnitId ? 'm' : '') + (u.hasActed ? 'a' : '') + (typeof u.remainingMove === 'number' ? 'r' + u.remainingMove : '')).sort().join(' '),"
+  + " units: s.units.filter((u) => u.hp > 0).map((u) => u.id + ':' + u.owner + '@' + u.row + ',' + u.col + ':' + u.hp + (u.carryingSealTeamId ? 's' : '') + (u.transportedByUnitId ? '<' + u.transportedByUnitId : '') + (u.dockedOnCarrierId ? '^' + u.dockedOnCarrierId : '') + (u.isAircraft ? '#' + (u.aircraftActionsUsed || 0) : '') + (u.movedThisTurn ? 'm' : '') + (u.hasActed ? 'a' : '') + (typeof u.remainingMove === 'number' ? 'r' + u.remainingMove : '')).sort().join(' '),"
   + " turn: s.turn + ':' + s.activePlayer + ':' + s.phase, winner: s.winner || null })";
-// (A unit riding a transport leaves its moved mark out: see the backlog's world map marine item, found 2026-12-20.)
 const flagView = eval(flagViewSource);
 // What an undo must give back: the whole board but the seat modes (online seats read 'online', offline 'host').
 // Left out: seat modes, ship names, the shot animations still to play (presentation, cleared as a board is sent), and

@@ -3,6 +3,40 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-20 05:17 UTC: rules audit (the computer's battleship fire patterns, offline and online): it never used them; levels 2-5 now pick one when it's worth more and the rules hold; world map: a Marine on a helicopter "moving" onto its own square, offline and online now agree; MSG: the dice tray and rig card ignored Reduce Motion switched on mid-game, fixed
+- Run note: hourly run, both games. The two mains had the same files (1323fd1 / 5fd19b0, histories differ); nothing
+  new from ChatGPT. Busy check: every commit in the last 90 minutes is an hourly run's, so both games were free. No
+  other run was working. The offline copy (1797741190-cc8a) was current at the start.
+- Rules audit, this run's area: the queue's next item, the computer's use of battleship fire patterns. Finding: the
+  computer never used them (every computer attack was sent without an `attackMode`, so a battleship always fired its
+  three dice at the target, even with an escort soaking them all and enemies next door). Better play, no rule change:
+  `client/src/app/15g-cpu-patterns.js` (new, wraps `chooseCpuAction` last) picks the pattern for a battleship shot the
+  computer has already chosen, at levels 2-5: each way to fire is followed die by die as the engines land it (escorts
+  soak a hit on their fleet's other units, gunfire at a destroyer is shared round the destroyers there, flares spoil a
+  lethal hit, bonus dice on the target), every outcome is counted, and a pattern is taken only when it beats the plain
+  shot by 8%. In fog only enemies the fleet can see count. Zombie fleets and the world map keep the plain shot.
+  `executeCpuAction` now sends the pattern offline and online. New check `tests/e2e/cpu-pattern-parity.mjs`: boards in a
+  4-fleet team game, the computer at levels 1-5, clear and fog, escorts, splash squares with enemies, own and
+  teammate's units; 400 shots per board through each engine. Seeds 1 and 2 (200 boards each) pass: engines agree, no
+  own or teammate's unit hit, nothing outside the pattern hit, the target never hit while its escort is afloat, every
+  pick offered by the card and taken by the server room, level 1 never picks one, fog picks unchanged with the hidden
+  enemies removed. Patterns picked on 85 and 91 boards; each removed ~45-49 more enemy value per shot on average than
+  the plain shot (worse on 1 board). A whole-game strength bench is left for later (backlog). cpu-mode-parity passes.
+- World map (backlog [2], found 2026-12-20 00:17): the computer listed a "move" for a Marine aboard a helicopter onto
+  the square it was already on. Offline the Marine stepped off and back aboard and was marked as moved for the turn;
+  online `applyMove` does nothing for a move that goes nowhere. Online is right (nothing moved): `resolveMoveOnState`
+  now returns no change for it too, and `getCpuWorldExtraActions` (`15b-cpu-world.js`) no longer lists it.
+  `undo-game-parity.mjs` checks the moved mark for units on a transport again: seeds 1 and 2 pass (16 games each).
+- Layout (priority B): text fit (4 screens, 18 views): pass. Build, syntax, types, server tests (267), UI smoke and the
+  full game pass.
+- MSG (priority D): with the game open, turning on the device's Reduce Motion didn't reach the dice tray or the rig
+  card: both read the setting once when the page loaded, so the rig still drove along the trail strip after a stage
+  and the transfer case knob still slid. Both now follow the device setting when it changes (the game's own Calm
+  setting still counts), `js/tray.js`, `js/dashboard.js`. New check `tests/motion-switch.mjs` (each half fails before,
+  passes after). MSG unit tests (50), smoke, offline, dice, dashboard, a11y, stale pick and full game pass. The five
+  open layout problems still wait on the unmerged branch claude/project-thread-ik0bhd (`js/ui.js`, `css/app.css`). Also
+  played 300 computer-only games (2-4 drivers, both levels, both modes): no refused computer action, no stall.
+
 ## 2026-12-20 04:17 UTC: rules audit (battleship fire patterns and Saturation strike, offline and online): both engines agree and the rules held; the attack card under-forecast the convoy pattern, fixed; MSG: a reroll picked on a die a rig change took away spent a reroll for nothing, fixed
 - Run note: hourly run, both games. The two mains had the same files (54c862c / 8b76bd2, histories differ); nothing
   new from ChatGPT. Busy check: every commit in the last 90 minutes is an hourly run's, so both games were free. No

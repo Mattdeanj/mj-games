@@ -9,12 +9,6 @@ Move finished items to "Done" with the date and commit.
 Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 
 ## Open
-- [2] World map, online vs offline (found 2026-12-20 00:17 by `undo-game-parity.mjs`, SEED=1 and 2, world map games):
-  the computer sends a Marine already riding a helicopter a "move" onto its own square; offline marks that Marine
-  as moved this turn, online doesn't (so online it could still move, offline not). The board is otherwise the
-  same. Find which is right (`resolveMoveOnState` in `14-local-engine.js` vs `applyMove` in `gameEngine.ts`), make
-  them agree, and stop the computer picking a move that goes nowhere (`15b-cpu-world.js`). The check leaves the
-  moved mark out for units on a transport until then.
 - [3] Copy voice, last bit: the log's dice lines still read "Gray rolled a 0.93 for a hit." (the
   engine's 0-1 roll shown raw; `formatLogEntries` in `07-session-and-lobby.js`). Maybe "Gray
   rolled 93 (needed 50+): hit", but that needs the hit threshold, so check with the owner how
@@ -234,10 +228,15 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   01:17, `tests/e2e/stealth-strip-parity.mjs`), the attack card's odds against what both engines roll (2026-12-20
   02:17, `tests/e2e/preview-odds-parity.mjs`), ramming probed next to every target, with the Ram card's preview
   (2026-12-20 03:17, `tests/e2e/ram-parity.mjs`), the attack card's battleship fire patterns and Saturation strike
-  (2026-12-20 04:17, `tests/e2e/pattern-odds-parity.mjs`, `tests/e2e/saturation-parity.mjs`)): next, the computer's
-  use of battleship patterns and Saturation-style focus fire over whole games, offline and online (does it pick
-  patterns the card offers, and do its pattern shots keep the escort rule). Each wants a parity script like
-  `targeting-parity.mjs`.
+  (2026-12-20 04:17, `tests/e2e/pattern-odds-parity.mjs`, `tests/e2e/saturation-parity.mjs`), the computer's battleship
+  fire patterns (2026-12-20 05:17, `tests/e2e/cpu-pattern-parity.mjs`; it never used them before, now levels 2-5 do)):
+  next, the computer's Saturation-style focus fire (several ships on one target in a turn: does it finish off a damaged
+  ship before spreading fire, and does a pattern shot ever waste dice an escort soaks), then Harbor Town's shared yard
+  over whole games. Each wants a parity script like `targeting-parity.mjs`.
+- [3] Measure the computer's battleship patterns over whole games (2026-12-20 05:17 shipped them on per-shot value: on
+  400 boards a picked pattern removed ~45-49 more enemy value per shot than the plain one, worse on 1 board in 110).
+  A level bench with patterns off for one side needs a switch like `cpuEliteOff` in `15g-cpu-patterns.js`; battleship
+  fleets are a small part of most games, so it wants MODE/fleet settings that build battleships.
 - [3] Question for the owner (return fire, not changed; found 2026-12-20 01:17 by `stealth-strip-parity.mjs`): when a
   surfaced submarine attacks and the defender's side has a drone over it, a defender that can't attack subs (an
   air-defence cruiser, `canAttackSub: false`) still fires back at it. Both engines do this
@@ -287,6 +286,16 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   it off? (The computer no longer lays mines on its own side's yards either way.)
 
 ## Done
+- 2026-12-20 05:17: the computer's battleship fire patterns (`15g-cpu-patterns.js`, new; `tests/e2e/cpu-pattern-parity.mjs`,
+  new). The computer only ever fired a battleship's plain three dice. Levels 2-5 now pick vertical, horizontal or convoy
+  when that shot is clearly worth more (every way the dice can land counted, escorts, shared destroyer fire and flares as
+  the engines do them; fog: only enemies it can see). 400 boards (2 seeds), 400 shots each through both engines: the
+  engines agree, no own or teammate's unit is hit, the target is never hit while its escort is afloat, every pick is one
+  the card offers and goes through offline and online, level 1 never picks one, picks don't change with hidden units.
+- 2026-12-20 05:17: world map, a Marine riding a helicopter: the computer listed a "move" onto its own square; offline it
+  stepped off and back on and was marked as moved, online nothing happened. A move that goes nowhere now does nothing
+  offline too (`resolveMoveOnState`), and the computer no longer lists it (`15b-cpu-world.js`). `undo-game-parity.mjs`
+  checks the moved mark for units on a transport again (seeds 1 and 2 pass).
 - 2026-12-20 04:17: battleship fire patterns and Saturation strike audit (`tests/e2e/pattern-odds-parity.mjs`,
   `tests/e2e/saturation-parity.mjs`, new): 500 pattern boards in team games, 1,500 shots each through both engines,
   which agree; no own or teammate's unit hit, nothing outside the pattern hit, escorts always shield the target;
