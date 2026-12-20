@@ -3,6 +3,46 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-20 12:17 UTC: rules audit (a person's world map action phase through the real taps, offline and online): the rules held; three tap-layer problems fixed (a tap right after a march sent online could throw, a helicopter over land offered a landing that did nothing, the "keep attacking" note named the wrong land or stayed silent); layout clean (march sheet and battle card added to text-fit); MSG: the 2H help said "every stage" on an obstacle, fixed
+- Run note: hourly run, both games. The two mains had the same files (4127d91 / 2e32a3d, histories differ); nothing
+  new from ChatGPT. Busy check: every commit in the last 90 minutes is an hourly run's, so both games were free. No
+  other run was working. The offline copy (1797767493-481a) was current at the start.
+- Rules audit, this run's area: the queue's next item, the world map's action phase for a person. New check
+  `tests/e2e/world-action-people-parity.mjs`: world map (and Three Isles) games from the lobby's settings (2-4 fleets,
+  free-for-all and teams, carrier / domination / King of the Hill), people and computers mixed. A person's action
+  phase goes through the real taps on a phone: an army picked up by tapping its territory, then a lit square: a
+  territory to march to (the army sheet, a count), a ship alongside to board, an enemy army (the battle card, then
+  "Roll once" or "Blitz" pressed on the card); a ship with troops picked, then a shore to land on (the landing sheet)
+  or an enemy shore to storm. Every pick's messages go to a server room from the seat's own device and must leave the
+  same units, islands, banks, turn, phase and winner; the same messages from another person are refused. Also
+  checked offline: a lit square is never refused; a march moves as many as the sheet said and one troop stays; a
+  landing puts as many ashore as the sheet said; battles only against enemy troops, led by the player's army; Blitz
+  never stops with the fight still on; a win by a crossing leaves a troop at home; after a win the army stays picked
+  up to push on, with the "X taken! Those troops can keep attacking." note; after "Roll once" the card comes back.
+  Rules: clean (seeds 1 and 2, 20 games, 6,250 picks compared, 5,311 wrong-device tries, 823 marches, 40 boardings,
+  166 landings, 275 battles (20 from the sea, 164 Blitz, 111 Roll once, 123 won), 92 armies kept picked up).
+- Fixed (tap layer, not rules; offline and online):
+  - Online, a tap on the board after sending a march (before the server's answer redraws the board) could throw
+    ("Cannot read properties of null"): the army picked up was read from the last redraw, stale by then.
+    `handleWorldTerritoryTap` reads it afresh (`12f-risk-armies.js`).
+  - A helicopter hovering over land with a Marine aboard offered "Land Marines" and a landing sheet for the land under
+    it, and the landing did nothing (both engines treat a move onto the square it rides on as nothing). The landing
+    plan and landing square now leave that square out (`getLandingPlan`, `getLandCellFor`).
+  - "X taken! Those troops can keep attacking." named the first fresh army on the board, not the land just taken, and
+    stayed silent when the same troops took a second territory. It now names the last battle's territory and shows
+    for each new one (`noteKeepAttacking`, `12e-risk-rules.js`).
+- Layout (priority B): `tests/e2e/text-fit.mjs` now also scans the world map's action phase: the march sheet (two-digit
+  counts) and the battle card (Roll once / Blitz, a long fleet name) at 393x852, 393x660, 852x393 and 1440x900, and
+  checks each is showing: nothing out of its box.
+- MSG (priority D): in 2H with no Re-Gear Kit, the dice tray's Why? help on an obstacle said "Shift to 4H or 4L for
+  rerolls on every stage" (an obstacle is one roll); it now says "on this obstacle" (trails unchanged). `js/tray.js`
+  (no open branch holds it). Check: tests/twoh-help.mjs (fails before, passes after). Before/after:
+  /mnt/project-files/msg-fixes/twoh-obstacle-help-before-after.png. MSG unit tests (51), smoke, offline, a11y,
+  dashboard, dice, close-call text, stale pick pass. Layout fixes still wait on the unmerged branch
+  claude/project-thread-ik0bhd (js/ui.js, css/app.css).
+- Verified: build, syntax, types, server tests (267), ui-smoke, full-game, text-fit, world build parity (4 games),
+  world action parity (seeds 1 and 2).
+
 ## 2026-12-20 11:17 UTC: rules audit (a person's world map build phase through the real taps, offline and online): the rules held; layout clean (world map build sheets added to text-fit); MSG: gear card keys told screen readers neither their group nor when they're played, fixed
 - Run note: hourly run, both games. The two mains had the same files (52a313b / 301ffc5, histories differ); nothing
   new from ChatGPT. Busy check: every commit in the last 90 minutes is an hourly run's, so both games were free. The

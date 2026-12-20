@@ -241,10 +241,15 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   round banner (2026-12-20 10:17, `tests/e2e/gauntlet-people-parity.mjs`; rules held; the Next key handed over world
   armies with nothing to do, fixed), the world map's build phase for a person through the real taps: continent
   Marines and the army sheet, Marine buys on gold squares, Raider drops, regroups, the continent bonus count
-  (2026-12-20 11:17, `tests/e2e/world-build-people-parity.mjs`; rules held)):
-  next, the world map's action phase for a person through the army sheet (march, land from a ship, storm a shore,
-  the Risk battle dice tray and "keep attacking"), offline and online. Each wants a parity script like
-  `targeting-parity.mjs`.
+  (2026-12-20 11:17, `tests/e2e/world-build-people-parity.mjs`; rules held), the world map's action phase for a
+  person through the real taps: marches on the army sheet, boarding, landings, storming a shore, Risk battles with
+  "Roll once" and "Blitz" on the battle card, "keep attacking" (2026-12-20 12:17,
+  `tests/e2e/world-action-people-parity.mjs`; rules held; a tap right after a march sent online could throw, a
+  helicopter over land offered a landing that did nothing, the "keep attacking" note named the wrong land or
+  stayed silent on a second win, all fixed)):
+  next, aircraft and ships striking armies on the world map through the real taps (a plane or ship picked, then an
+  enemy territory; the "Attack with troops instead" / "Fire ships/aircraft instead" switch on the card), offline
+  and online. Each wants a parity script like `targeting-parity.mjs`.
 - [3] Question for the owner (win condition, not changed; found 2026-12-20 09:17 by `gauntlet-wave-parity.mjs`): on
   Three Isles, holding every territory wins in any mode (as agreed for world-style maps), so a Gauntlet or Harbor Town
   game there can be won in round 2-4 by taking the islands, without facing the later waves (7 of 24 test games).
@@ -303,6 +308,11 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   it off? (The computer no longer lays mines on its own side's yards either way.)
 
 ## Done
+- 2026-12-20 12:17: a person's world map action phase through the real taps, offline and online
+  (`tests/e2e/world-action-people-parity.mjs`, new): marches on the army sheet, boarding, landings, storming a shore,
+  battles with Roll once / Blitz on the card, keep attacking. Rules held (20 games, 6,250 picks). Fixed: a tap after a
+  march sent online could throw (stale army); a helicopter over land offered a landing that did nothing; the "keep
+  attacking" note named the wrong land / stayed silent on a second win. text-fit scans the march sheet and battle card.
 - 2026-12-20 11:17: a person's world map build phase through the real taps, offline and online
   (`tests/e2e/world-build-people-parity.mjs`, new): continent Marines placed through the army sheet, Marine buys on
   gold squares (one build message per Marine), Raider drops, regroups, refused taps, the continent bonus count and

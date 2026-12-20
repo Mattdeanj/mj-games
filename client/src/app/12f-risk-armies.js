@@ -95,6 +95,8 @@ function getLandingPlan(state, ship) {
     if (unit.transportedByUnitId !== ship.id || !WorldMap.isFootTroop(unit) || unit.movedThisTurn) return;
     const seen = new Set();
     getValidMovesForUnit(unit, state).forEach(([row, col]) => {
+      // The square it rides on (a helicopter over land) is not a landing: both engines treat that move as nothing.
+      if (row === unit.row && col === unit.col) return;
       const territoryId = WorldMap.getTerritoryAt(state, row, col);
       if (!territoryId || seen.has(territoryId)) return;
       seen.add(territoryId);
@@ -129,7 +131,8 @@ function getFreeTroopSpace(state, owner, row, col) {
 
 function getLandCellFor(state, unit, territoryId) {
   const preferred = WorldMap.getTroopCell(state, territoryId, unit.owner, areOwnersAllied);
-  const legal = getValidMovesForUnit(unit, state).filter(([row, col]) => WorldMap.getTerritoryAt(state, row, col) === territoryId);
+  const legal = getValidMovesForUnit(unit, state).filter(([row, col]) => (row !== unit.row || col !== unit.col) &&
+    WorldMap.getTerritoryAt(state, row, col) === territoryId);
   return legal.find(([r, c]) => preferred && r === preferred.row && c === preferred.col) || legal[0] || null;
 }
 
@@ -592,6 +595,9 @@ function handleWorldTerritoryTap(state, row, col, fromToken) {
   // even on a territory where your own troops stand.
   if (moveOrStrikeWithSelection(state, row, col, territoryId)) return true;
 
+  // The army picked up is kept by the last redraw; between a sent move and the next redraw
+  // (online, until the server answers) it can be stale, so read it afresh first.
+  if (selectedArmy) getSelectionModel(state);
   if (selectedArmy) {
     // Something the army can shoot on this very square (an enemy plane overhead) comes first.
     const modelHere = getSelectionModel(state);

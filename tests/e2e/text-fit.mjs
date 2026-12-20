@@ -212,6 +212,55 @@ for (const view of VIEWS) {
     })()`), code);
     await scan(page, view, step);
   }
+  // The world map's action phase: the march sheet (two-digit counts) and the battle card (Roll once / Blitz) for a
+  // territory with a long name, on a phone as a tap opens it.
+  const actionSteps = [
+    ['world action, march sheet', `tapTarget('move');`],
+    ['world action, battle card', `const t = tapTarget('move', true); if (t) { renderGame(s); tapTarget('attack'); }`],
+  ];
+  for (const [step, code] of actionSteps) {
+    await page.evaluate((code) => window.__nw.run(`(() => {
+      if (typeof closeArmySheet === 'function') closeArmySheet();
+      pendingBuildPlacementUnitType = null; clearSelectionState(); armedAttackTargetId = null; hideCombatPreview();
+      const touch = isTouchInteraction; isTouchInteraction = () => true;
+      const s = currentGameState;
+      s.turn = 4; s.activePlayer = 1; s.phase = 'action'; s.winner = null; s.players[1].reinforcements = 0;
+      s.units = s.units.filter((u) => !String(u.id).startsWith('fit-'));
+      let home = s.units.find((u) => u.owner === 1 && WorldMap.isTroopOnLand(u, s));
+      if (!home) {
+        const c = WorldMap.getReinforcementCells(s, 1, areOwnersAllied)[0];
+        home = createUnitFromRules(s, 1, 'marine', c.row, c.col, false);
+        s.units.push(home);
+      }
+      const from = WorldMap.getTerritoryAt(s, home.row, home.col);
+      for (let i = 0; i < 11; i += 1) s.units.push({ ...home, id: 'fit-marine-' + i, movedThisTurn: false, attackedThisTurn: false });
+      s.units.forEach((u) => { if (u.owner === 1) { u.movedThisTurn = false; u.attackedThisTurn = false; } });
+      renderGame(s);
+      // Picks the army up and taps the first lit square of that kind; with enemy, first fills it with a long-named enemy army.
+      function tapTarget(kind, enemy) {
+        handleWorldTerritoryTap(currentGameState, home.row, home.col, true);
+        getSelectionModel(currentGameState);
+        const hit = [...getArmyTargets(currentGameState, { territoryId: from, owner: 1 }).entries()].find(([, t]) => t.kind === kind);
+        if (!hit) return null;
+        if (enemy) {
+          const [r, c] = hit[0].split(',').map(Number);
+          const cell = WorldMap.getTroopCell(s, hit[1].territoryId, 2, areOwnersAllied) || { row: r, col: c };
+          for (let i = 0; i < 12; i += 1) s.units.push({ ...home, id: 'fit-enemy-' + i, owner: 2, row: cell.row, col: cell.col });
+          s.players[2].name = 'Commodore Bartholomew';
+          clearSelectionState(); closeArmySheet();
+          return hit;
+        }
+        const [r, c] = hit[0].split(',').map(Number);
+        handleWorldTerritoryTap(currentGameState, r, c, false);
+        return hit;
+      }
+      ${code}
+      isTouchInteraction = touch;
+    })()`), code);
+    const shown = await page.evaluate(() => { const c = document.querySelector('body > .combat-preview'); return c && !c.classList.contains('hidden') ? (c.querySelector('[data-risk-mode]') ? 'battle' : c.classList.contains('army-sheet') ? 'sheet' : 'card') : 'none'; });
+    if (shown !== (step.endsWith('battle card') ? 'battle' : 'sheet')) failures.push(`${view.name}: ${step} shows ${shown}`);
+    await scan(page, view, step);
+  }
   await context.close();
 }
 

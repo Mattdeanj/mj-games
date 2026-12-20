@@ -30431,10 +30431,15 @@
         const fresh = state.units.filter((unit) => unit.owner === state.activePlayer && unit.blitzTurn === state.turn &&
           !unit.movedThisTurn && !unit.attackedThisTurn && (unit.owner === localPlayerNumber || localControlledPlayerNumbers.includes(unit.owner)));
         if (!fresh.length) return;
-        const key = `${state.turn}:${fresh.map((unit) => unit.id).sort().join(',')}`;
+        // The note is about the land just taken (troops fresh from an earlier win may stand elsewhere), and is
+        // keyed by it too, so troops pushing on into a second territory get it again.
+        const taken = state.lastRiskBattle?.won ? state.lastRiskBattle.to : null;
+        const lead = fresh.find((unit) => WorldMap.getTerritoryAt(state, unit.row, unit.col) === taken) || fresh[0];
+        const here = WorldMap.getTerritoryAt(state, lead.row, lead.col);
+        const key = `${state.turn}:${here}:${fresh.map((unit) => unit.id).sort().join(',')}`;
         if (key === lastBlitzNoticeKey) return;
         lastBlitzNoticeKey = key;
-        const island = state.islands.find((candidate) => candidate.territoryId === WorldMap.getTerritoryAt(state, fresh[0].row, fresh[0].col));
+        const island = state.islands.find((candidate) => candidate.territoryId === here);
         window.setTimeout(() => showToast(`${island?.territoryName || 'Territory'} taken! Those troops can keep attacking.`), 0);
       }
 
@@ -31031,6 +31036,8 @@
           if (unit.transportedByUnitId !== ship.id || !WorldMap.isFootTroop(unit) || unit.movedThisTurn) return;
           const seen = new Set();
           getValidMovesForUnit(unit, state).forEach(([row, col]) => {
+            // The square it rides on (a helicopter over land) is not a landing: both engines treat that move as nothing.
+            if (row === unit.row && col === unit.col) return;
             const territoryId = WorldMap.getTerritoryAt(state, row, col);
             if (!territoryId || seen.has(territoryId)) return;
             seen.add(territoryId);
@@ -31065,7 +31072,8 @@
 
       function getLandCellFor(state, unit, territoryId) {
         const preferred = WorldMap.getTroopCell(state, territoryId, unit.owner, areOwnersAllied);
-        const legal = getValidMovesForUnit(unit, state).filter(([row, col]) => WorldMap.getTerritoryAt(state, row, col) === territoryId);
+        const legal = getValidMovesForUnit(unit, state).filter(([row, col]) => (row !== unit.row || col !== unit.col) &&
+          WorldMap.getTerritoryAt(state, row, col) === territoryId);
         return legal.find(([r, c]) => preferred && r === preferred.row && c === preferred.col) || legal[0] || null;
       }
 
@@ -31528,6 +31536,9 @@
         // even on a territory where your own troops stand.
         if (moveOrStrikeWithSelection(state, row, col, territoryId)) return true;
 
+        // The army picked up is kept by the last redraw; between a sent move and the next redraw
+        // (online, until the server answers) it can be stale, so read it afresh first.
+        if (selectedArmy) getSelectionModel(state);
         if (selectedArmy) {
           // Something the army can shoot on this very square (an enemy plane overhead) comes first.
           const modelHere = getSelectionModel(state);

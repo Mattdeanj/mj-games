@@ -49,10 +49,15 @@ function noteKeepAttacking(state) {
   const fresh = state.units.filter((unit) => unit.owner === state.activePlayer && unit.blitzTurn === state.turn &&
     !unit.movedThisTurn && !unit.attackedThisTurn && (unit.owner === localPlayerNumber || localControlledPlayerNumbers.includes(unit.owner)));
   if (!fresh.length) return;
-  const key = `${state.turn}:${fresh.map((unit) => unit.id).sort().join(',')}`;
+  // The note is about the land just taken (troops fresh from an earlier win may stand elsewhere), and is
+  // keyed by it too, so troops pushing on into a second territory get it again.
+  const taken = state.lastRiskBattle?.won ? state.lastRiskBattle.to : null;
+  const lead = fresh.find((unit) => WorldMap.getTerritoryAt(state, unit.row, unit.col) === taken) || fresh[0];
+  const here = WorldMap.getTerritoryAt(state, lead.row, lead.col);
+  const key = `${state.turn}:${here}:${fresh.map((unit) => unit.id).sort().join(',')}`;
   if (key === lastBlitzNoticeKey) return;
   lastBlitzNoticeKey = key;
-  const island = state.islands.find((candidate) => candidate.territoryId === WorldMap.getTerritoryAt(state, fresh[0].row, fresh[0].col));
+  const island = state.islands.find((candidate) => candidate.territoryId === here);
   window.setTimeout(() => showToast(`${island?.territoryName || 'Territory'} taken! Those troops can keep attacking.`), 0);
 }
 
