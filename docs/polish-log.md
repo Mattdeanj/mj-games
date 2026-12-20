@@ -33,6 +33,8 @@ date and time, what changed (commit), how it was verified, or why nothing shippe
   (its "keep the best" note, starred dice counts) at 393x852, 393x660, 852x393 and 1440x900: nothing out of its box.
 - MSG (priority D): no game fix this run. `tests/phone.mjs`'s turn-pill checks pass now (no FAIL up to batch 24);
   the layout fixes still wait on the unmerged branch claude/project-thread-ik0bhd (js/ui.js, css/app.css).
+- Offline copy: updated right after the live push (shared/world-map.js by an in-place edit, then nw/js/08-unit-rules.js,
+  12f-risk-armies.js and 14-local-engine.js), version 1797778272-ccfb.
 - Verified: build, syntax, types, server tests (269), ui-smoke, full-game, text-fit, world elite parity (seeds 1
   and 2).
 
