@@ -42,6 +42,8 @@ date and time, what changed (commit), how it was verified, or why nothing shippe
   `tests/phone.mjs` stops at its turn-pill check (a test to update).
 - Verified: build, syntax, types, server tests (267), ui-smoke, full-game, text-fit, world strike parity (seeds 1
   and 2), CPU world game parity (4 games).
+- Offline copy: updated right after the live push (2 files: Naval's nw/js/15b-cpu-world.js and 15c-cpu-brain.js),
+  version 1797775843-a076.
 
 ## 2026-12-20 12:17 UTC: rules audit (a person's world map action phase through the real taps, offline and online): the rules held; three tap-layer problems fixed (a tap right after a march sent online could throw, a helicopter over land offered a landing that did nothing, the "keep attacking" note named the wrong land or stayed silent); layout clean (march sheet and battle card added to text-fit); MSG: the 2H help said "every stage" on an obstacle, fixed
 - Run note: hourly run, both games. The two mains had the same files (4127d91 / 2e32a3d, histories differ); nothing
