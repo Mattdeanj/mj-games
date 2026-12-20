@@ -220,9 +220,12 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   whole games (2026-12-19 18:17, `tests/e2e/arctic-parity.mjs`), mines over whole games (2026-12-19 19:17,
   `tests/e2e/mine-parity.mjs`), harbor and SEAL raids over whole games, with SEAL Teams tried next to every target
   (2026-12-19 21:17, `tests/e2e/raid-parity.mjs`), aircraft carriers' decks over whole games, with every helicopter's
-  Land / Take Off tried (2026-12-19 22:17, `tests/e2e/carrier-parity.mjs`)): next, aircraft over whole games away from
-  their decks (F-18 / F-35 / helicopter attacks and special weapons on carriers with escorts, the 2-action limit split
-  between moving and firing, drones). Each wants a parity script like `targeting-parity.mjs`.
+  Land / Take Off tried (2026-12-19 22:17, `tests/e2e/carrier-parity.mjs`), aircraft over whole games away from their
+  decks: strikes and special weapons, escorts, the 2-action limit split between moving and striking, flight length,
+  drones and B-2 targets, return fire on stealth aircraft (2026-12-19 23:17, `tests/e2e/aircraft-game-parity.mjs`)):
+  next, the Undo key over whole games (what an undone move gives back, offline and online, `undoMoveState` in
+  `server/roomManager.ts`), then drones and cruiser radar stripping stealth (`hasAlliedSeaGuardianCoverageAtTile`,
+  `isAircraftUnderCruiserRadar`) probed square by square. Each wants a parity script like `targeting-parity.mjs`.
 - [3] Question for the owner (SEAL Teams, not changed; found 2026-12-19 21:17): a SEAL Team sent at a square takes the
   first destroyer or amphibious ship there, even one sharing a carrier's or another ship's square (the taken ship is
   moved off toward the new owner's yard). Boarding (Marines) is refused when anything shares the target's square.
@@ -267,6 +270,8 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   it off? (The computer no longer lays mines on its own side's yards either way.)
 
 ## Done
+- 2026-12-19 23:17: aircraft away from their decks audit (`tests/e2e/aircraft-game-parity.mjs`, new): 80 whole games,
+  rules held, both engines agree; nothing to fix.
 - 2026-12-19 22:17: carrier deck audit (`tests/e2e/carrier-parity.mjs`, new): decks held in whole games; offline, the unit card
   offered Take Off / Land on another fleet's helicopter and it worked; now only the side to play, in the action phase.
 - 2026-12-19 21:17: harbor and SEAL raid audit (`tests/e2e/raid-parity.mjs`); online SEAL deploys that can't go through now say so.

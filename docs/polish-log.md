@@ -3,6 +3,36 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-19 23:17 UTC: rules audit (aircraft over whole games, away from their decks, offline and online): rules held, nothing to fix; MSG: 240 computer-only games and the browser tests clean, no fix shipped (the logged problems are all in files an unmerged branch holds)
+- Run note: hourly run, both games. The two mains had the same files (6723425 / 77789b1, histories differ); nothing
+  new from ChatGPT. Busy check: every commit in the last 90 minutes is an hourly run's, so both games were free. No
+  other run was working. The offline copy was current (1797719975-62b4).
+- Rules audit, this run's area: aircraft over whole games away from their decks, the queue's next item. New check
+  `tests/e2e/aircraft-game-parity.mjs` (built on `carrier-parity.mjs`): 16 whole games a seed (open ocean, random and
+  Strait boards; clear, fog, storm; carrier, Pirate Killer, King of the Hill, domination; people and computers mixed,
+  people leaning toward aircraft strikes, special weapons, flying, and buying aircraft and their reloads), every pick
+  replayed online from the seat's own device with the same dice and refused from anyone else's. After every step,
+  offline: no aircraft past its 2 aircraft actions or its strike limit (B-2 once, others twice; the F-35's sensor
+  link doesn't count, as its card says); a spent aircraft neither moves nor strikes; no aircraft flies further in a
+  turn than its move (split moves added up); move left never below 0; drones never strike; a B-2 never strikes an
+  aircraft; an aircraft that strikes loses HP only to return fire the target may give (stealth immunity unless a drone
+  or a cruiser's radar strips it); the escort rule on every strike, special weapons included.
+- Results, seeds 1 to 5 (80 games, 23,751 picks replayed online, 8,542 aircraft moves, strikes: F-18 1,256,
+  helicopter 433, B-2 54, F-35 43, F-22 31; special weapons in seeds 3 to 5: Harpoon 180, JASSM 14, sensor link 6;
+  587 aircraft built, 235 lost striking): every check held and both engines agree board for board. The only failure
+  on the way was the check's own (it counted the F-35's free sensor link as a strike); fixed in the check.
+- Also run: build, syntax, types, server tests (265), UI smoke, full game, text fit (4 screens, 17 views each),
+  `aircraft-parity.mjs` (120 boards): pass (UI smoke had one failed check the first time and passed on the re-run).
+- Layout: `tests/e2e/text-fit.mjs` clean.
+- MSG (priority D): 240 computer-only games straight through the engine (2 to 4 drivers, quick and trail list,
+  Boss and Weekend): none stuck, no refused computer move, no throw. Browser tests run: smoke, fullgame, guided,
+  trail-list, living-trails, atlas, dice, h2h (200 games, 0 stalls), trail-art, dashboard, journey, passport, a11y,
+  layout, offline: pass; phone.mjs ran past this session's 400 s limit (no failure before it was stopped);
+  reload.mjs needs its root/out arguments; online.mjs and online-signin.mjs can't load the server's TypeScript here
+  (same as earlier runs). No fix shipped: every open problem on the Fixes list is in `js/ui.js` / `css/app.css`,
+  which the unmerged branch claude/project-thread-ik0bhd (desktop layout, no pull request, last changed 01:35 UTC)
+  still changes. No game file changed.
+
 ## 2026-12-19 22:17 UTC: rules audit (aircraft carriers' decks over whole games, offline and online): decks held; offline, the unit card let a player launch or land another fleet's helicopter, fixed; MSG scanned at four new phone sizes, three small layout problems logged (files held by an unmerged branch)
 - Run note: hourly run, both games. The two mains had the same files (33ebe62 / 96a55c9, histories differ); nothing
   new from ChatGPT. Busy check: every commit in the last 90 minutes is an hourly run's, so both games were free. No
