@@ -270,8 +270,11 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   `tests/e2e/gauntlet-fog-people-parity.mjs`; fog held; a SEAL capture of a wave's last ship didn't clear the wave
   offline, fixed), the campaign missions that start in fog or storms (Storm Front, Trident) for a person, solo and
   co-op (2026-12-20 21:17, `tests/e2e/mission-fog-people-parity.mjs`; rules held):
-  next, the First Command tutorial through a person's taps: every coach step asks only for moves, shots and builds
-  the rules allow, offline, and the tutorial's board plays the same online. Each wants a parity script like
+  the First Command tutorial through a person's taps, at four sizes, and its board online (2026-12-20 22:17,
+  `tests/e2e/tutorial-coach.mjs`, `MISSIONS=tutorial` on `mission-fog-people-parity.mjs`; rules held; on a phone the
+  "Read the threat" step opened the attack card, and the coach stuck there once the frigate was fired at, fixed):
+  next, the Training list's other missions (Chapter 1-4 battle missions) in clear weather through a person's taps,
+  solo and co-op (`MISSIONS=c1-shakedown,...` on `mission-fog-people-parity.mjs`). Each wants a parity script like
   `targeting-parity.mjs`.
 - [3] Question for the owner (rule, not changed; found 2026-12-20 16:17 by `world-flag-people-parity.mjs`): a Marine
   moved onto its own transport's square climbs aboard. On the world map, a lone Marine marched into a one-square
@@ -350,6 +353,13 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   it off? (The computer no longer lays mines on its own side's yards either way.)
 
 ## Done
+- 2026-12-20 22:17: First Command tutorial (`07a-scenarios.js`, `17-selection-and-input.js`): step 3 asks to tap the
+  enemy frigate with nothing selected to see its red striped zone, but whenever a ship could reach the frigate (from
+  the start) that tap opened the attack card, so on a phone the step could only be skipped; and once the frigate was
+  fired at (or sunk) the coach stayed on "Read the threat" for good. During that step the tap now shows the zone, and
+  firing first passes the step. Check: `tests/e2e/tutorial-coach.mjs` (every step through real taps at 393x852,
+  393x660, landscape, desktop; fails before, passes after); the tutorial's board online agrees
+  (`MISSIONS=tutorial node tests/e2e/mission-fog-people-parity.mjs`).
 - 2026-12-20 21:17: rules audit, campaign missions in fog and storms (Storm Front, Trident) through a person's taps,
   solo, co-op on one device and co-op online: rules held, nothing to fix. Check:
   `tests/e2e/mission-fog-people-parity.mjs`.

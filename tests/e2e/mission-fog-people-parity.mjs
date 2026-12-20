@@ -11,6 +11,7 @@
 //  3. the build menu lights the same keys as it would if the hidden enemies weren't there;
 //  4. the person only attacks what their side can see; the escort rule holds; no attack on your own side.
 // Run: node tests/e2e/mission-fog-people-parity.mjs   ("Mission fog parity check passed.")   ROUNDS=3 SEED=3
+// MISSIONS=tutorial,c1-shakedown plays those missions instead (clear weather too; the fog checks then find nothing hidden).
 import { createRequire } from 'node:module';
 import { startTestServer, launchBrowser, ROOT } from './harness.mjs';
 
@@ -408,10 +409,10 @@ const describe = (state, a) => {
     + `${tgt ? ` -> P${tgt.owner} ${tgt.type}(${tgt.hp}hp)@${tgt.row},${tgt.col}` : ''}${a.toRow !== undefined ? ` -> ${a.toRow},${a.toCol}` : ''}${a.tapRow !== undefined ? ` tap ${a.tapRow},${a.tapCol}` : ''}`;
 };
 const failures = [];
-const missions = await page.evaluate(() => window.__nw.run(`ALL_MISSIONS.map((m) => ({ id: m.id, coop: Boolean(m.coop),
+const missions = await page.evaluate((only) => window.__nw.run(`ALL_MISSIONS.map((m) => ({ id: m.id, coop: Boolean(m.coop),
   settings: { solo: getMissionSettings(m, 'solo'), 'coop-local': getMissionSettings(m, 'coop-local'), 'coop-online': getMissionSettings(m, 'coop-online') } }))
-  .filter((m) => ['foggy', 'stormy'].includes(m.settings.solo.weatherMode))`));
-if (missions.length < 2) failures.push(`expected the foggy and stormy missions, found ${missions.map((m) => m.id).join(', ') || 'none'}`);
+  .filter((m) => ${JSON.stringify(only)} ? ${JSON.stringify(only)}.split(',').includes(m.id) : ['foggy', 'stormy'].includes(m.settings.solo.weatherMode))`), process.env.MISSIONS || '');
+if (!process.env.MISSIONS && missions.length < 2) failures.push(`expected the foggy and stormy missions, found ${missions.map((m) => m.id).join(', ') || 'none'}`);
 let g = -1;
 for (let round = 0; round < ROUNDS; round += 1) for (const mission of missions) for (const playMode of ['solo', 'coop-local', 'coop-online']) {
   if (playMode !== 'solo' && !mission.coop) continue;

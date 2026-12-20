@@ -3,6 +3,35 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-20 22:17 UTC: rules audit (the First Command tutorial through a person's taps, and its board online): rules held; on a phone the coach's "Read the threat" step couldn't be done and the coach stuck on it once the frigate was fired at, fixed; layout clean; MSG: checked, nothing to fix outside the files an open branch holds
+- Run note: hourly run, both games. The two mains had the same files (8b2b2c6 / 1d7578c, histories differ); nothing
+  new from ChatGPT. Busy check: every game commit in the last 90 minutes is an hourly run's, so both games were free.
+  No other run was working. The offline copy (1797799739-2970) was current at the start.
+- Rules audit, this run's area: the queue's next item. New check `tests/e2e/tutorial-coach.mjs`: the tutorial started
+  as the Training list starts it, every coach step done with real taps (the glowing stack and the piece list, an
+  outlined tile, the frigate, a ship in range then Fire, End Phase, a build key and Build, End Turn, Got it), at
+  393x852, 393x660, landscape and desktop, plus three other ways through at 393x852: firing before reading the
+  threat, ending the phase before firing (the Build step, then "Open fire" again next turn), and Skip. Each step:
+  the glowing things are the person's own and on screen (the stack is at the yard and holds the Destroyer), the
+  outlined tiles are within the Destroyer's move, the tapped move/shot/build goes through (no refusal toast; the
+  bank drops by the Frigate's cost), the coach's text stays in its box and doesn't cover the board in portrait.
+  The tutorial's board online: `MISSIONS=tutorial` (new option) on `mission-fog-people-parity.mjs`, 4 games, 412
+  picks compared online: boards agree.
+- Fixed (`07a-scenarios.js`, `17-selection-and-input.js`): step 3 says "with nothing selected, tap the enemy frigate"
+  to see its red striped zone, but a tap on an enemy that any of your ships can reach opens the attack card instead,
+  and in the tutorial the frigate starts in reach, so on a phone the step could only be skipped (desktop hover
+  worked). Also, firing at the frigate before that (or sinking it) left the coach on "Read the threat" for good. Now,
+  while the coach is on that step, the tap shows the zone, and an attack or a sunk frigate passes the step. Fails
+  before (3 of the 4 ways through at 393x852), passes after.
+- Layout (priority B): `tests/e2e/text-fit.mjs` at 393x852, 393x660, landscape and desktop: clean; the coach box at
+  every tutorial step at the same four sizes: clean.
+- MSG (priority D): no game fix this run. 51 unit tests pass; the map and trail data checked (48 states, borders
+  two-way, every trail and start state on the map, no repeated trail names); `js/online.js` (connect, sign-in
+  expiry, reminders) read through: clean. The open layout fixes are still in `js/ui.js` / `css/app.css`, held by the
+  unmerged branch claude/project-thread-ik0bhd (free under the 3-day rule from 2026-12-22 01:35 UTC).
+- Verified: build, syntax, types, server tests (276), ui-smoke, full-game, text-fit, tutorial coach (4 sizes),
+  tutorial board online.
+
 ## 2026-12-20 21:17 UTC: rules audit (the campaign missions that start in fog or storms, through a person's taps, solo and co-op, offline and online): rules held, nothing to fix; layout clean; MSG: checked, nothing to fix outside the files an open branch holds
 - Run note: hourly run, both games. The two mains had the same files (fad464c / c3608aa, histories differ); nothing
   new from ChatGPT. Busy check: every game commit in the last 90 minutes is an hourly run's, so both games were free.

@@ -462,7 +462,8 @@ function handleUnitClick(unit, options = {}) {
   if (!selectedUnit && !selectedConvoyUnits) {
     // Nothing selected: if any of your units can reach this enemy, open the attack
     // card listing all of them. Otherwise show where the enemy can strike next turn.
-    const volleyCandidates = getVolleyCandidates(currentGameState, unit);
+    // While the training coach asks for the threat zone, the tap shows it (the card would hide it).
+    const volleyCandidates = isTutorialThreatStep() ? [] : getVolleyCandidates(currentGameState, unit);
     if (volleyCandidates.length > 0) {
       threatPreviewUnitId = null;
       if (armAttackPreviewIfNeeded(unit, { ...options, forceArm: true })) {

@@ -471,6 +471,10 @@ document.querySelectorAll('[data-open-scenarios]').forEach((button) => {
 });
 
 /* ---------- Tutorial coach ---------- */
+function didTutorialPlayerAttack(state) {
+  return (state.log || []).some((line) => /^Player 1 [a-z_]+ attacked/.test(line));
+}
+
 const TUTORIAL_STEPS = [
   {
     title: 'Select a ship',
@@ -491,7 +495,10 @@ const TUTORIAL_STEPS = [
     hint: 'Deselect, then tap the enemy frigate to see its reach.',
     text: 'With nothing selected, tap (or hover) the enemy frigate. The <b>red striped zone</b> is everywhere it could hit next turn.',
     highlight: (state) => state.units.filter((unit) => unit.owner === 2 && unit.type === 'frigate'),
-    done: () => Boolean(threatPreviewUnitId || hoverThreatUnitId),
+    // Firing at the frigate first (or sinking it, which leaves nothing to read) passes this
+    // step too: the coach used to wait here for good.
+    done: (state) => Boolean(threatPreviewUnitId || hoverThreatUnitId) || didTutorialPlayerAttack(state)
+      || !state.units.some((unit) => unit.owner === 2 && unit.type === 'frigate' && unit.hp > 0),
     skippable: true,
   },
   {
@@ -499,7 +506,7 @@ const TUTORIAL_STEPS = [
     hint: 'Select a ship in range, tap the frigate, press Fire.',
     text: 'Select a ship in range, then tap the frigate. The card shows your dice, sink chance and return fire, and lists every unit that can join the volley. Press <b>Fire</b>. Out of range? End the phase and close in next turn.',
     highlight: (state) => state.units.filter((unit) => unit.owner === 2 && unit.type === 'frigate'),
-    done: (state) => (state.log || []).some((line) => /^Player 1 [a-z_]+ attacked/.test(line)),
+    done: (state) => didTutorialPlayerAttack(state),
     skippable: true,
   },
   {
@@ -523,6 +530,11 @@ const TUTORIAL_STEPS = [
     final: true,
   },
 ];
+
+/** The coach is asking for the enemy frigate's threat zone ("Read the threat"). */
+function isTutorialThreatStep() {
+  return Boolean(activeScenario?.tutorial && TUTORIAL_STEPS[activeScenario.step]?.title === 'Read the threat');
+}
 
 const tutorialCoach = document.createElement('div');
 tutorialCoach.className = 'tutorial-coach hidden';
