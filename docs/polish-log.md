@@ -29,6 +29,7 @@ date and time, what changed (commit), how it was verified, or why nothing shippe
   (`js/ui.js`, `css/app.css`; the open layout fixes still wait on it): 480 computer-only games (~192,000 actions,
   none refused, none stalled), `js/online.js` read through, a solo game scanned at 320x568, 568x320, 393x660 and
   1280x800 (only toasts and a banner caught mid-slide, in ui.js/app.css). MSG browser tests pass. No game file changed.
+- Offline copy: republished right after the live push (1 file: the Naval computer file), version 1797757701-7a15.
 
 ## 2026-12-20 07:17 UTC: rules audit (the computer's torpedoes, Tomahawks and special weapons at escorted ships, offline and online): the rules held; it scored torpedoes and Tomahawks as if escorts weren't there, fixed; MSG: a tied trail list finish now says what decided it
 - Run note: hourly run, both games. The two mains had the same files (4c62a71 / 67c68f6, histories differ); nothing
