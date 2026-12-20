@@ -261,9 +261,11 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   fixed; a harbor taking the last territory didn't end the game, both engines, fixed), the world map's fog and
   storms through a person's turns (2026-12-20 17:17, `tests/e2e/world-fog-people-parity.mjs`; the board lit Risk
   battles and shore assaults against armies the person couldn't see, and a tap on their land opened the battle
-  card, fixed; marches and landings into hidden armies agree offline and online): next, aircraft and ships striking
-  in fog on the world map through a person's taps (strike cards, hidden targets, radar), offline and online. Each wants a parity script like
-  `targeting-parity.mjs`.
+  card, fixed; marches and landings into hidden armies agree offline and online), aircraft and ships striking in fog
+  on the world map through a person's taps (2026-12-20 18:17, `tests/e2e/world-fog-strike-people-parity.mjs`; rules
+  held: no hidden army lit or armed as a target, picked unit or not; shots at hidden armies refused by both engines):
+  next, the world map's build phase in fog for a person (continent Marines, Raider drops beside hidden armies,
+  regroups), offline and online. Each wants a parity script like `targeting-parity.mjs`.
 - [3] Question for the owner (rule, not changed; found 2026-12-20 16:17 by `world-flag-people-parity.mjs`): a Marine
   moved onto its own transport's square climbs aboard. On the world map, a lone Marine marched into a one-square
   territory (Western Europe) where the fleet's own helicopter hovers therefore boards the helicopter instead of
@@ -341,6 +343,8 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   it off? (The computer no longer lays mines on its own side's yards either way.)
 
 ## Done
+- 2026-12-20 18:17: rules audit, aircraft and ships striking armies on the world map in fog and storms through a
+  person's taps: rules held, nothing to fix. Check: `tests/e2e/world-fog-strike-people-parity.mjs`.
 - 2026-12-20 17:17: world map fog (`12f-risk-armies.js`): in foggy and stormy games the board no longer lights a Risk
   battle or a shore assault against an army the side can't see (its counter wasn't drawn, so the red land showed where
   it hid), and a tap on that land with nothing picked up no longer opens a battle card against it. The computer

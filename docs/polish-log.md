@@ -3,6 +3,33 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-20 18:17 UTC: rules audit (aircraft and ships striking armies on the world map in fog and storms, through a person's taps, offline and online): rules held, nothing to fix; layout clean; MSG: checked, nothing to fix outside the files an open branch holds
+- Run note: hourly run, both games. The two mains had the same files (497def4 / bf6a537, histories differ); nothing
+  new from ChatGPT. Busy check: every commit in the last 90 minutes is an hourly run's, so both games were free. No
+  other run was working. The offline copy (1797788538-5223) was current at the start.
+- Rules audit, this run's area: the queue's next item. New check `tests/e2e/world-fog-strike-people-parity.mjs`, built
+  on `world-strike-people-parity.mjs` (same taps: a plane or ship picked then an enemy territory, the strike card's
+  Fire, "Attack with troops instead", "Fire ships/aircraft instead"; same online replay from the seat's own device,
+  refused from another), in foggy and stormy games on the world map and Three Isles, 2-4 fleets, free-for-all and
+  teams. Added checks: a picked plane or ship never lights a hidden army as a target, and a tap on that army's land
+  arms no shot at it; with nothing picked, a tap on a hidden army's land opens no strike card; a shot at a hidden
+  army that the shooter could make in clear weather is refused by the client rules and by the server's 'attack'
+  message; the strike card only fires at armies the person saw.
+- Results: seeds 1-3, 30 games, 7,655 picks compared online (311 strikes and 136 strike cards fired by people), 4,757
+  targets lit (none hidden), 22,209 bare taps and 98,862 taps with a unit picked on hidden armies' land (none armed a
+  shot), 10,653 shots at hidden armies, all refused offline and online. Nothing to fix.
+- Test note: the check names new ships before each pick, as the real game does on every redraw; without that the
+  server's ship naming drew on the same dice after the first shot of a volley and the dice parted (not a rule
+  difference).
+- Layout (priority B): `tests/e2e/text-fit.mjs` at 393x852, 393x660, landscape and desktop: clean.
+- MSG (priority D): no game fix this run. 51 unit tests and the atlas (search, tap targets, route stops, private
+  obstacles), expedition replay and living-trails browser tests pass; `js/badges.js` and `js/hand.js` read through,
+  clean. The open layout fixes are still in `js/ui.js` / `css/app.css`, held by the unmerged branch
+  claude/project-thread-ik0bhd (last changed 2026-12-19 01:35 UTC; free under the 3-day rule from 2026-12-22 01:35).
+- Verified: build (no client change), syntax, types, server tests (276), ui-smoke, full-game, text-fit, world fog
+  strike parity (seeds 1-3).
+- Offline copy: no game file changed, so nothing to republish (still 1797788538-5223).
+
 ## 2026-12-20 17:17 UTC: rules audit (the world map in fog and storms through a person's turns, offline and online): the board lit Risk battles and shore assaults against armies the person couldn't see, and a tap on their land opened the battle card, fixed; marches and landings into hidden armies agree offline and online; layout clean; MSG: checked, nothing to fix outside the files an open branch holds
 - Run note: hourly run, both games. The two mains had the same files (3383d85 / b6c4ab0, histories differ); nothing
   new from ChatGPT. Busy check: every commit in the last 90 minutes is an hourly run's, so both games were free. The
