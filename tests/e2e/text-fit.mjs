@@ -107,6 +107,21 @@ for (const view of VIEWS) {
     return true;
   })()`), { d: ids.mine.battleship });
   if (armed) await scan(page, view, 'attack card');
+  // An aircraft's attack card with enemy air defence in reach: the intercept warning and "sunk" odds.
+  const airArmed = await page.evaluate(() => window.__nw.run(`(() => {
+    clearSelectionState(); renderGame(currentGameState);
+    const s = currentGameState;
+    const cruiser = s.units.find((x) => x.owner !== 1 && x.type === 'cruiser');
+    if (!cruiser) return false;
+    const plane = createUnitFromRules(s, 1, 'plane', cruiser.row, cruiser.col - 1, false);
+    plane.hp = 1; s.units.push(plane);
+    renderGame(s);
+    handleUnitClick(s.units.find((x) => x.id === plane.id));
+    showCombatPreview(s.units.find((x) => x.id === cruiser.id), { confirm: true });
+    return !combatPreviewCard.classList.contains('hidden');
+  })()`));
+  if (airArmed) await scan(page, view, 'aircraft attack card');
+  else failures.push(`${view.name}: the aircraft attack card did not open`);
   if (view.touch) {
     await page.evaluate(() => window.__nw.run(`(() => { clearSelectionState(); renderGame(currentGameState); handleUnitClick(currentGameState.units.find((x) => x.owner === 1 && x.type === 'destroyer')); })()`));
     const more = page.locator('#more-actions-button');
@@ -179,4 +194,4 @@ if (failures.length) {
   console.log(`Text fit check FAILED (${failures.length} boxes).`);
   process.exit(1);
 }
-console.log(`Text fit check passed. (${VIEWS.length} screens, ${MINE.length + 4} views each)`);
+console.log(`Text fit check passed. (${VIEWS.length} screens, ${MINE.length + 5} views each)`);

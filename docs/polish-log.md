@@ -3,6 +3,46 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-20 02:17 UTC: rules audit (the attack card's odds against what the engines roll): both engines agree; the card's forecast was off for aircraft facing air defence, B-2 bomb sticks, special weapons at destroyers and escorts sinking mid-volley, fixed; MSG: the rig caption and dice tray count the Re-Gear Kit and V8 Swap
+- Run note: hourly run, both games. The two mains had the same files (6ac8673 / 209fa7b, histories differ); nothing
+  new from ChatGPT. Busy check: every commit in the last 90 minutes is an hourly run's, so both games were free. No
+  other run was working. The offline copy was current (1797719975-62b4).
+- Rules audit, this run's area: the attack card's odds, the queue's next item. New check
+  `tests/e2e/preview-odds-parity.mjs`: seeded random boards (one to four of your units 1 to 4 squares from an enemy,
+  escort destroyers on its square, some at 1 HP, flares, veterans, damaged units, a frigate beside the target, a
+  drone, aircraft, submarines, every weapon mode the card offers). The card opens as a player opens it (a unit that
+  can hit the target picked, or none), its plan is read (`getVolleyPlan`), and 1,000 volleys are fired the way
+  `fireVolley` fires them (one unit at a time, return fire after each, stopping once the target sinks) through the
+  client engine and through the server engine (with the online attack handler's own checks). Sink chance, damage,
+  HP lost to the enemy and the chance of losing a unit must sit within 4.5 standard errors of each engine.
+- Results: the two engines agree on every board. The card did not: 13 of the first 450 boards (seeds 1 to 3) were
+  off, from four causes, all in `client/src/app/12a-combat-preview.js` (display only; no rule changed):
+  - an aircraft striking near an enemy cruiser with its radar on, or an F-22 patrolling the target, is fired on
+    before it strikes (`NavalExtras.interceptAircraft`). The card showed that as a warning line but left it out of
+    the odds (F-35 at an F-22: card 75% sink, really 36%; F/A-18 with flares at an F-22: card 30% lost, really 65%).
+    The odds now count it (`getInterceptOutcomes`), and the unit's row says "sunk" when the defence could down it;
+    the old one-aircraft-only scaling is gone (it would now count twice).
+  - a B-2's bomb stick: the bombs on the other ships of the convoy wear the escorts down too, so a later shot can get
+    through (card 0%, really 25%); the stick is now followed bomb by bomb.
+  - special weapons (JASSM, SM-6, Harpoon) at a destroyer hit that destroyer alone, but the card shared the hits with
+    the destroyers beside it, as gunfire is (JASSM at an escorted destroyer: card 12% sink, really 49%).
+  - escorts that sink mid-volley: the card shared gunfire at a destroyer evenly whatever each one's HP; it now
+    follows each escort's HP, round the destroyers still afloat (`NavalExtras.soakHitsWithEscorts`).
+  After: 900 boards over seeds 1 to 6 (about 106 guns, 10 SM-6, 7 Harpoon, 11 JASSM, 10 sensor link, 5 Tomahawk and
+  4 torpedo boards a seed): every board within the bounds. The older `tests/e2e/odds-check.mjs` still passes.
+- Layout (priority B): `tests/e2e/text-fit.mjs` now also opens an aircraft's attack card with an enemy cruiser in
+  range (the air defence warning and "sunk" odds): passes at 393x852, 393x660, 852x393 and desktop (18 views each).
+- MSG (priority D), two fixes, outside the files held by the unmerged branch claude/project-thread-ik0bhd:
+  - the rig card's caption ("2H: 6 actions · no rerolls") ignored gear working this turn; with V8 Swap and a Re-Gear
+    Kit played it now reads "2H: 8 actions · 2 rerolls/stage", as the engine gives (`js/dashboard.js`).
+  - in 2H with a Re-Gear Kit, once its two rerolls were spent the dice tray said "No rerolls in 2H. Shift to 4H or
+    4L" / "none in 2H"; it now says none are left on this stage (`js/tray.js`).
+  Before/after: /mnt/project-files/msg-fixes/regear-kit-2h-before-after.png. The five layout problems in `js/ui.js` /
+  `css/app.css` are still held by that branch (its thread waits on the owner).
+- Verified: build, syntax, types, server tests (266), UI smoke (its fog log check failed once, passed on a re-run and
+  on main), full game, engine and targeting parity, odds check, text fit; MSG unit tests (50), smoke, offline (sw.js
+  regenerated), layout, dashboard, dice, a11y, fullgame, phone (failed once with no message, passed on a re-run).
+
 ## 2026-12-20 01:17 UTC: rules audit (drones and cruiser radar stripping stealth, square by square): both engines agree and the rule held, nothing to fix; one return-fire question logged; MSG: screen-reader names and gear card wording checked, clean, no fix shipped (files held by an unmerged branch)
 - Run note: hourly run, both games. The two mains had the same files (4bfe766 / 19083ec, histories differ); nothing
   new from ChatGPT. Busy check: every commit in the last 90 minutes is an hourly run's, so both games were free. No

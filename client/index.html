@@ -28005,6 +28005,7 @@
         let noCounter = false;
         let bypassEscorts = false;
         let distributionOverride = null;
+        let stick = null;
         const specialWeapon = getSpecialModeWeapon(special, primary);
         if (specialWeapon) {
           // Stand-off shot: no return fire; escort destroyers still take the hits first.
@@ -28042,6 +28043,8 @@
           dice = others.length === 0 ? 3 : others.length === 1 ? 2 : 1;
           pHit = 1 - getAttackHitChance(primary, target);
           perDie = true;
+          // The stick's other bombs land on the rest of the convoy: a hit there still wears down the escorts.
+          if (others.length) stick = others.length === 1 ? [null, null, others[0].id] : [null, others[0].id, others[1].id];
           weapon = 'JDAM bombs';
           if (others.length) notes.push('The bomb stick spreads across the convoy');
         } else {
@@ -28063,39 +28066,20 @@
           counterHit,
           bypassEscorts,
           linkOnly: Boolean(specialWeapon?.link),
+          // Special weapons (fireSpecial) don't share a destroyer target's hits with the destroyers beside it.
+          standOff: Boolean(specialWeapon),
+          stick,
           distribution: distributionOverride || fixedDistribution || binomialDistribution(dice, pHit),
         };
       }
 
       /**
-       * Walks the volley group by group over the target's possible states
-       * (escort hit points, target hit points, flares loaded).
+       * Walks the volley group by group over the target's possible states (each escort destroyer's
+       * hit points, the target's, flares loaded), following the engines' escort rules
+       * (NavalExtras.soakHitsWithEscorts): escorts take the hits on a non-destroyer first, one at a time
+       * while afloat; gunfire at a destroyer goes round the destroyers on its tile, target included;
+       * torpedoes, Tomahawks, special weapons and single-die rolls hit a destroyer target alone.
        */
-      /**
-       * How much of a volley actually lands on the target, following the game's
-       * escort rules:
-       *  - normal attacks: a non-destroyer behind escort destroyers takes only the
-       *    hits left once the escorts have sunk; a destroyer target shares the damage with every
-       *    friendly destroyer on its tile, dealt out in tile order
-       *  - torpedo / Tomahawk: fixed 2 damage, soaked by escorts unless the target
-       *    is itself a destroyer (no sharing)
-       *  - single-die rolls (battleship salvos, bombers): each hit is soaked by an
-       *    escort unless the target is a destroyer
-       */
-      function getTargetShareOfDamage(hits, target, state, entry) {
-        if (entry.bypassEscorts || entry.fixedDamage || entry.perDie || target.type !== 'destroyer') return hits;
-        const destroyers = getTileUnits(state, target.row, target.col)
-          .filter((unit) => unit.owner === target.owner && unit.type === 'destroyer');
-        if (destroyers.length <= 1) return hits;
-        let remaining = hits;
-        for (let index = 0; index < destroyers.length; index += 1) {
-          const assigned = Math.ceil(remaining / (destroyers.length - index));
-          if (destroyers[index].id === target.id) return assigned;
-          remaining -= assigned;
-        }
-        return 0;
-      }
-
       function estimateVolleyOutcome(groups, target, state, weapon = null) {
         const primary = groups[0]?.[0];
         const special = weapon || (isSpecialAttackPendingFor(primary) ? pendingSpecialWeaponAction.type : null);
@@ -28114,55 +28098,139 @@
         }
         described.forEach((entry) => entry.notes.forEach((note) => { if (!notes.includes(note)) notes.push(note); }));
 
-        let states = new Map([[`${escortSoaks ? escorts.reduce((sum, unit) => sum + unit.hp, 0) : 0}|${target.hp}|${hasFlares ? 1 : 0}`, 1]]);
+        // The state walked through the volley: each escort destroyer's HP (tile order), the target's HP, flares.
+        const escortIds = escorts.filter((unit) => unit.hp > 0).map((unit) => unit.id);
+        const roundRobin = tileDestroyers.filter((unit) => unit.hp > 0 || unit.id === target.id).map((unit) => unit.id);
+        const landHits = (escHps, hp, flare, hits, { includeTarget = false, perDie = false } = {}) => {
+          // NavalExtras.soakHitsWithEscorts, then flares (consumeAircraftFlareIfNeeded).
+          const esc = escHps.slice();
+          let left = hp;
+          let flareLeft = flare;
+          if (target.type === 'destroyer') {
+            if (!includeTarget) return [esc, left - hits, flareLeft];
+            // Gunfire at a destroyer is dealt one hit at a time round the destroyers still afloat, target included.
+            let turn = 0;
+            for (let hit = 0; hit < hits; hit += 1) {
+              const afloat = roundRobin.filter((id) => (id === target.id ? left : esc[escortIds.indexOf(id)]) > 0);
+              if (!afloat.length) break;
+              const id = afloat[turn % afloat.length];
+              if (id === target.id) left -= 1; else esc[escortIds.indexOf(id)] -= 1;
+              turn += 1;
+            }
+            return [esc, left, flareLeft];
+          }
+          let remaining = hits;
+          let turn = 0;
+          while (remaining > 0) {
+            const afloat = esc.map((value, index) => index).filter((index) => esc[index] > 0);
+            if (!afloat.length) break;
+            esc[afloat[turn % afloat.length]] -= 1;
+            remaining -= 1;
+            turn += 1;
+          }
+          if (remaining > 0) {
+            if (perDie) {
+              for (let hit = 0; hit < remaining; hit += 1) {
+                if (flareLeft && left <= 1) flareLeft = 0; else left -= 1;
+              }
+            } else if (flareLeft && remaining >= left) {
+              flareLeft = 0; // A full attack is spoiled outright.
+            } else {
+              left -= remaining;
+            }
+          }
+          return [esc, left, flareLeft];
+        };
+        const stateKey = (esc, hp, flare) => `${esc.join(',')}|${Math.max(0, hp)}|${flare}`;
+        let states = new Map([[stateKey(escorts.filter((unit) => unit.hp > 0).map((unit) => unit.hp), target.hp, hasFlares ? 1 : 0), 1]]);
         const perGroup = [];
         described.forEach((entry) => {
           const next = new Map();
           let firesChance = 0;
           let aliveAfter = 0;
+          // Enemy air defence fires on an attacking aircraft before its strike lands; one shot down never fires.
+          const intercepts = getInterceptOutcomes(entry.group[0], state, target, !weapon);
+          const downedChance = intercepts.reduce((sum, outcome) => sum + (outcome.downed ? outcome.p : 0), 0);
+          const includeTarget = !entry.perDie && !entry.fixedDamage && !entry.standOff;
           states.forEach((probability, key) => {
-            const [escortHp, hp, flare] = key.split('|').map(Number);
+            const [escText, hpText, flareText] = key.split('|');
+            const escHps = escText ? escText.split(',').map(Number) : [];
+            const hp = Number(hpText);
+            const flare = Number(flareText);
             if (hp <= 0) {
               next.set(key, (next.get(key) || 0) + probability);
               return;
             }
             firesChance += probability;
+            if (downedChance > 0) next.set(key, (next.get(key) || 0) + probability * downedChance);
+            const add = (esc, nextHp, nextFlare, chance) => {
+              const weight = probability * chance;
+              const nextKey = stateKey(esc, nextHp, nextFlare);
+              next.set(nextKey, (next.get(nextKey) || 0) + weight * (1 - downedChance));
+              if (nextHp > 0) aliveAfter += weight;
+            };
+            if (entry.stick) {
+              // Bomb by bomb (getStealthBomberModeTargets order): the target's own, then one on each convoy unit.
+              for (let mask = 0; mask < (1 << entry.stick.length); mask += 1) {
+                let chance = 1;
+                let esc = escHps;
+                let nextHp = hp;
+                let nextFlare = flare;
+                entry.stick.forEach((aim, index) => {
+                  const hit = Boolean(mask & (1 << index));
+                  chance *= hit ? entry.pHit : 1 - entry.pHit;
+                  if (!hit) return;
+                  if (aim === null) {
+                    if (nextHp > 0) [esc, nextHp, nextFlare] = landHits(esc, nextHp, nextFlare, 1, { perDie: true });
+                    return;
+                  }
+                  const slot = escortIds.indexOf(aim);
+                  esc = esc.slice();
+                  if (slot >= 0) { if (esc[slot] > 0) esc[slot] -= 1; return; }
+                  // A bomb on another ship of the convoy is soaked by an escort still afloat.
+                  const afloat = esc.findIndex((value) => value > 0);
+                  if (afloat >= 0) esc[afloat] -= 1;
+                });
+                add(esc, nextHp, nextFlare, chance);
+              }
+              return;
+            }
             entry.distribution.forEach((hitChance, hits) => {
               if (hitChance <= 0) return;
-              let nextEscort = escortHp;
-              let nextHp = hp;
-              let nextFlare = flare;
-              // Escorts soak hits until they sink; any hits left over reach the target.
-              const soaked = entry.bypassEscorts ? 0 : Math.min(escortHp, hits);
-              nextEscort = escortHp - soaked;
-              const overflow = hits - soaked;
-              if (overflow > 0) {
-                const damage = getTargetShareOfDamage(overflow, target, state, entry);
-                if (nextFlare && damage >= hp) {
-                  nextFlare = 0;
-                  // A full attack is spoiled outright; single-die rolls lose just the lethal hit.
-                  nextHp = entry.perDie ? hp - (damage - 1) : hp;
-                } else {
-                  nextHp = hp - damage;
-                }
-              }
-              const nextKey = `${nextEscort}|${Math.max(0, nextHp)}|${nextFlare}`;
-              const weight = probability * hitChance;
-              next.set(nextKey, (next.get(nextKey) || 0) + weight);
-              if (nextHp > 0) aliveAfter += weight;
+              const [esc, nextHp, nextFlare] = entry.bypassEscorts
+                ? [escHps, hp - hits, flare]
+                : landHits(escHps, hp, flare, hits, { includeTarget, perDie: entry.perDie });
+              add(esc, nextHp, nextFlare, hitChance);
             });
           });
-          // Return fire is one shot for 1 damage at this unit, only if the target is still afloat.
-          const shooter = entry.group[0];
-          const counterChance = aliveAfter * entry.counterHit;
-          const lethal = (shooter?.hp ?? 1) <= 1;
-          const flareSaves = lethal && Boolean(shooter?.isAircraft && shooter?.flareLoaded);
+          // Return fire is one shot for 1 damage at this unit, only if it got its shot off and the target is still afloat.
+          const startHp = entry.group[0]?.hp ?? 1;
+          let counterChance = 0;
+          let counterDamage = 0;
+          let lossChance = 0;
+          intercepts.forEach((outcome) => {
+            const fired = firesChance * outcome.p;
+            if (outcome.downed) {
+              counterChance += fired;
+              counterDamage += fired * startHp;
+              lossChance += fired;
+              return;
+            }
+            if (outcome.hp < startHp) counterChance += fired;
+            counterDamage += fired * (startHp - outcome.hp);
+            const returned = aliveAfter * outcome.p * entry.counterHit;
+            const lethal = outcome.hp <= 1;
+            const flareSaves = lethal && outcome.flare;
+            counterChance += outcome.hp < startHp ? 0 : returned;
+            if (!flareSaves) counterDamage += returned;
+            if (lethal && !flareSaves) lossChance += returned;
+          });
           perGroup.push({
             ...entry,
             firesChance,
-            counterChance,
-            counterDamage: flareSaves ? 0 : counterChance,
-            lossChance: lethal && !flareSaves ? counterChance : 0,
+            counterChance: Math.min(1, counterChance),
+            counterDamage,
+            lossChance: Math.min(1, lossChance),
           });
           states = next;
         });
@@ -28189,6 +28257,29 @@
           notes,
           special,
         };
+      }
+
+      /**
+       * What enemy air defence (NavalExtras.interceptAircraft: active cruisers within radar, F-22s patrolling
+       * the target) does to an attacking aircraft before it fires: each shot hits half the time, flares spoil
+       * a lethal hit. A list of { p, downed, hp, flare }; one entry with p 1 for anything not intercepted.
+       */
+      function getInterceptOutcomes(unit, state, target, guns = true) {
+        const flare = Boolean(unit?.isAircraft && unit?.flareLoaded);
+        const hp = unit?.hp ?? 1;
+        // Only gun strikes are intercepted (stand-off weapons fire from outside the defences).
+        if (!unit?.isAircraft || !guns) return [{ p: 1, downed: false, hp, flare }];
+        const shots = NavalExtras.getInterceptingCruisers(state, unit, (a, b) => !areOwnersAllied(state, a, b), target).length;
+        if (!shots) return [{ p: 1, downed: false, hp, flare }];
+        return binomialDistribution(shots, 0.5).map((p, hits) => {
+          let left = hp;
+          let flares = flare;
+          for (let hit = 0; hit < hits && left > 0; hit += 1) {
+            if (flares && left <= 1) flares = false;
+            else left -= 1;
+          }
+          return { p, downed: left <= 0, hp: left, flare: flares };
+        });
       }
 
       function getVolleyPlan(state, target) {
@@ -28315,7 +28406,7 @@
           if (included && entry) {
             const order = `${groupIndex + 1}${['st', 'nd', 'rd'][groupIndex] || 'th'}`;
             const fires = entry.firesChance > 0.995 ? 'fires' : `fires ${formatPercent(entry.firesChance)}`;
-            const counterText = !exposed || entry.counterChance <= 0
+            const counterText = (!exposed && !(entry.lossChance > 0)) || entry.counterChance <= 0
               ? ''
               : entry.lossChance > 0
                 ? ` · <b class="cp-risk-sunk">sunk ${formatPercent(entry.lossChance)}</b>`
@@ -28469,14 +28560,13 @@
           : single?.fixedDamage
             ? `${single.fixedDamage} dmg`
             : `${totalDice} × ${formatPercent(outcome.perGroup[0].pHit)}`;
-        const counterNote = outcome.counterChance > 0
+        const counterNote = outcome.perGroup.some((entry) => entry.counterHit > 0)
           ? 'If it survives, it fires back once after each adjacent unit (1 damage)'
           : 'No return fire';
         const airDefense = getAirDefenseWarnings(plan.weapon ? [] : plan.included, state, target);
-        // A lone aircraft that may be shot down first only strikes if it survives.
-        const strikeOdds = plan.included.length === 1 ? 1 - airDefense.lossChance : 1;
-        const shownKill = outcome.killChance * strikeOdds;
-        const shownExpected = outcome.expected * strikeOdds;
+        // The odds already count aircraft shot down before they strike (getInterceptOutcomes).
+        const shownKill = outcome.killChance;
+        const shownExpected = outcome.expected;
         const interactive = Boolean(options.confirm);
         const title = plan.included.length > 1 ? `${plan.included.length} units` : label(lead);
         const weapon = plan.weapon

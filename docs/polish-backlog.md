@@ -231,8 +231,10 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   drones and B-2 targets, return fire on stealth aircraft (2026-12-19 23:17, `tests/e2e/aircraft-game-parity.mjs`),
   the Undo key over whole games, people and computers, open ocean to world map (2026-12-20 00:17,
   `tests/e2e/undo-game-parity.mjs`), drones and cruiser radar stripping stealth, probed square by square (2026-12-20
-  01:17, `tests/e2e/stealth-strip-parity.mjs`)): next, the shot
-  previews' odds (`12a-combat-preview.js`) against what the engines roll. Each wants a parity script like `targeting-parity.mjs`.
+  01:17, `tests/e2e/stealth-strip-parity.mjs`), the attack card's odds against what both engines roll (2026-12-20
+  02:17, `tests/e2e/preview-odds-parity.mjs`)): next, the attack card's battleship fire patterns, Saturation strike
+  and Ram against both engines (the odds check covers guns, torpedo, Tomahawk and special weapons only). Each wants a
+  parity script like `targeting-parity.mjs`.
 - [3] Question for the owner (return fire, not changed; found 2026-12-20 01:17 by `stealth-strip-parity.mjs`): when a
   surfaced submarine attacks and the defender's side has a drone over it, a defender that can't attack subs (an
   air-defence cruiser, `canAttackSub: false`) still fires back at it. Both engines do this
@@ -282,6 +284,12 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   it off? (The computer no longer lays mines on its own side's yards either way.)
 
 ## Done
+- 2026-12-20 02:17: attack card odds audit (`tests/e2e/preview-odds-parity.mjs`, new): 900 random boards, 1,000 volleys
+  each through both engines, which agree. Before the fix the card was off on 13 of the first 450 boards; fixed in
+  `12a-combat-preview.js`: aircraft facing enemy air defence (cruiser radar, F-22 patrol) now count being shot down
+  before the strike (sink odds, HP lost, chance of losing it); a B-2's bomb stick counts the bombs that wear down the
+  escorts; special weapons at a destroyer no longer share the hits with the destroyers beside it; escorts that sink
+  mid-volley are followed one by one, as the engines do.
 - 2026-12-20 01:17: stealth stripping audit (`tests/e2e/stealth-strip-parity.mjs`, new): drones and cruiser radar
   probed square by square, 166,374 cases, both engines agree and the rule held. One return-fire question logged.
 - 2026-12-20 00:17: the Undo key over whole games audit (`tests/e2e/undo-game-parity.mjs`, new): offline held. Online
