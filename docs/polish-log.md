@@ -30,6 +30,8 @@ date and time, what changed (commit), how it was verified, or why nothing shippe
   add to anyone's list logged "X wins with the fullest list." even when lists were tied and points decided it; it now
   says which tie-break decided it (`js/engine.js`, new test in `tests/expedition.test.mjs`). MSG unit tests (51),
   smoke, offline and trail list checks pass.
+- Offline copy: republished right after the live push (3 files: the two Naval computer files and MSG's engine),
+  version 1797752533-033e.
 
 ## 2026-12-20 06:17 UTC: rules audit (the computer's focus fire, offline and online): every action went through and the rules held; the computer fired at escort destroyers instead of the ships they guard, fixed; MSG: reloads in the middle of a trail run checked (yours and a computer's), clean, check added
 - Run note: hourly run, both games. The two mains had the same files (477d425 / 94e82ea, histories differ); nothing
