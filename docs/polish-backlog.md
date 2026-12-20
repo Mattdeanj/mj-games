@@ -252,8 +252,17 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   Raiders and SEAL Teams on the world map through the real taps: best-of-two Risk dice, the loss order, SEAL raids
   from ships, boarding (2026-12-20 14:17, `tests/e2e/world-elite-people-parity.mjs`; a SEAL raid took land enemy
   troops still held, both engines, fixed; the boarding sheet sent SEALs, which swam beside the ship, fixed)):
-  next, the world map's King of the Hill and domination scoring through a person's turns (the hill territory, held
-  counts at the end of each round), offline and online. Each wants a parity script like `targeting-parity.mjs`.
+  King of the Hill and domination on the world map through a person's turns: Hill Points at each turn start, who
+  holds the land, the winner, the goal panel (2026-12-20 15:17, `tests/e2e/world-score-people-parity.mjs`; an
+  assault ship's harbor took land from under an enemy army, both engines, fixed; a lone Marine sent onto its own
+  helicopter's square climbed aboard, fixed)): next, Capture the Flag and Smear the Engineer on the world map through
+  a person's turns (flags carried by armies and ships), offline and online. Each wants a parity script like
+  `targeting-parity.mjs`.
+- [3] Question for the owner (rule, not changed; found 2026-12-20 15:17 by `world-score-people-parity.mjs`): on world
+  maps land changes hands only when troops move in with no enemy left there. When a territory's last defenders are
+  struck down from the air or sea, the attacker's troops already standing in it (after a landing, say) don't take it
+  until they move again, and the old owner keeps it (and, on the Hill, keeps scoring). Should land pass to the only
+  side left standing in it at once, or at the start of that side's turn?
 - [3] Question for the owner (rule, not changed; found 2026-12-20 14:17 by `world-elite-people-parity.mjs`): on world
   maps a SEAL raid on enemy land now follows the troops' rule (only when no enemy is left in it; it then takes the
   land with its dock and stored resources, and the SEAL is spent). Before, it took land with enemy troops still
@@ -321,6 +330,12 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   it off? (The computer no longer lays mines on its own side's yards either way.)
 
 ## Done
+- 2026-12-20 15:17: world map harbors and lone Marines (`shared/world-map.js`, `09-movement-and-attack-rules.js`,
+  `14-local-engine.js`, `server/gameEngine.ts`, `12f-risk-armies.js`): an assault ship's "Build harbor" took a world
+  map territory (the Hill included) with the enemy's army still in it, both engines; now refused while any enemy is
+  there, like a march or SEAL raid. A lone Marine marched or landed onto its own helicopter's square went aboard
+  instead of holding the land; it now picks a square where it stays ashore. Checks:
+  `tests/e2e/world-score-people-parity.mjs`, `server/tests/world-harbor-capture.test.ts`, text-fit's world goal lines.
 - 2026-12-20 14:17: world map SEAL raids and boarding (`shared/world-map.js`, `08-unit-rules.js`,
   `14-local-engine.js`, `server/gameEngine.ts`, `12f-risk-armies.js`): a SEAL raid from a ship took a whole enemy
   territory with the enemy's troops still standing in it (both engines), and a territory raid flipped only a dock on

@@ -413,6 +413,14 @@
    * only taken once no enemy is left in it. Returns false when enemies still hold it.
    */
   function canSealRaidTerritory(state, territoryId, player, isAllied) {
+    return canTakeTerritory(state, territoryId, player, isAllied);
+  }
+
+  /**
+   * The troops' rule for every way of taking world-map land (a march, a landing, a SEAL raid, an
+   * assault ship's new harbor): land changes hands only when no enemy is left in it.
+   */
+  function canTakeTerritory(state, territoryId, player, isAllied) {
     return !territoryHasEnemy(state, territoryId, player, isAllied);
   }
 
@@ -1241,6 +1249,7 @@
     troopsIgnoreStackLimit,
     applyTroopCaptures,
     canSealRaidTerritory,
+    canTakeTerritory,
     takeTerritoryBySealRaid,
     getContinentBonus,
     grantContinentBonus,

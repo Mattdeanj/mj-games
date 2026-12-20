@@ -522,6 +522,12 @@ function getCapturableIslandsForUnit(unit, state) {
       return false;
     }
 
+    // World map: an enemy army (or anything of theirs) still in the territory keeps the land theirs.
+    if (island.territoryId && WorldMap.isWorldState(state) &&
+        !WorldMap.canTakeTerritory(state, island.territoryId, unit.owner, areOwnersAllied)) {
+      return false;
+    }
+
     if (!isAdjacentToIsland(unit, island)) {
       return false;
     }

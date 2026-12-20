@@ -141,7 +141,19 @@ function getLandCellFor(state, unit, territoryId) {
   const preferred = WorldMap.getTroopCell(state, territoryId, unit.owner, areOwnersAllied);
   const legal = getValidMovesForUnit(unit, state).filter(([row, col]) => (row !== unit.row || col !== unit.col) &&
     WorldMap.getTerritoryAt(state, row, col) === territoryId);
-  return legal.find(([r, c]) => preferred && r === preferred.row && c === preferred.col) || legal[0] || null;
+  return pickTroopCell(state, [unit], legal, preferred);
+}
+
+/**
+ * The square troops sent into a territory go to: the army's own square when it can, and never, if
+ * another will do, one where a friendly helicopter or transport waits, since a lone Marine moved
+ * there climbs aboard instead of standing on the land it was sent to hold.
+ */
+function pickTroopCell(state, group, legal, preferred) {
+  const staysAshore = ([r, c]) => group.length !== 1 || !getAvailableFriendlyTransportForMarine(state, group[0], r, c);
+  const isPreferred = ([r, c]) => preferred && r === preferred.row && c === preferred.col;
+  return legal.find((cell) => isPreferred(cell) && staysAshore(cell)) || legal.find(staysAshore) ||
+    legal.find(isPreferred) || legal[0] || null;
 }
 
 /** Moves troops one at a time (each landing/boarding is its own legal move). */
@@ -386,7 +398,7 @@ function executeArmySheet() {
   const moves = group.length === 1 ? getValidMovesForUnit(group[0], state) : getValidMovesForGroup(group, state);
   const preferred = WorldMap.getTroopCell(state, sheet.to, state.activePlayer, areOwnersAllied);
   const legal = moves.filter(([row, col]) => WorldMap.getTerritoryAt(state, row, col) === sheet.to);
-  const [row, col] = legal.find(([r, c]) => preferred && r === preferred.row && c === preferred.col) || legal[0] || [];
+  const [row, col] = pickTroopCell(state, group, legal, preferred) || [];
   if (typeof row !== 'number') return showToast('Those troops cannot reach it.');
   selectedUnitId = null;
   const payload = group.length === 1

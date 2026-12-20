@@ -3,6 +3,40 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-20 15:17 UTC: rules audit (King of the Hill and domination on the world map through a person's turns, offline and online): an assault ship's "Build harbor" took land from under an enemy army (the Hill too), both engines, fixed; a lone Marine marched or landed onto its own helicopter's square climbed aboard instead of holding the land, fixed; scoring, winners and goal panels held; layout clean (world map goal lines added to text-fit); MSG: checked at four sizes, nothing to fix outside the files an open branch holds
+- Run note: hourly run, both games. The two mains had the same files (a78e840 / 2dfcfa6, histories differ); nothing
+  new from ChatGPT. Busy check: every commit in the last 90 minutes is an hourly run's, so both games were free. No
+  other run was working. The offline copy (1797778272-ccfb) was current at the start.
+- Rules audit, this run's area: the queue's next item. New check `tests/e2e/world-score-people-parity.mjs`, built on
+  `world-action-people-parity.mjs` (same taps and online replay), King of the Hill and domination games only, world
+  map and Three Isles, 2-4 fleets, free-for-all and teams. Added checks: Hill Points move only at the start of a
+  fleet's own turn, by 1 when it holds the Hill territory then and 0 when not, and online gives the same points;
+  land never changes hands to a side while only another side's troops stand in it; the winner is set exactly when
+  the rules say (every territory, else first to 5 Hill Points with the tie rule, else last side standing in
+  domination) and the turn can't be ended after a win, offline or online; the goal panel drawn by the real
+  `renderGame` names each fleet's points, the Hill territory and its holder, and domination's enemy count.
+- Fixed (rule restored, both engines): an assault ship's "Build harbor" on a world-map territory ignored the army
+  standing in it, so for 2 materials a ship took enemy-held land (the Hill included) from under the enemy's troops
+  and built a dock there. It now follows the troops' rule like a march or a SEAL raid: no harbor while any enemy is
+  in the territory (`WorldMap.canTakeTerritory`, `getCapturableIslandsForUnit`, `applyLocalCaptureIsland`, server
+  `captureIsland`). Test: `server/tests/world-harbor-capture.test.ts` (fails before, passes after).
+- Fixed (tap layer, `12f-risk-armies.js`): marching or landing ONE Marine into a territory sent it to the army's
+  square even when the fleet's own helicopter sat there, and a lone Marine moved onto a transport climbs aboard, so it
+  ended in the air instead of holding the land ("1 sent, 0 arrived"). The square is now one where it stays ashore
+  when there is one (`pickTroopCell`).
+- Not changed, counted: troops can stand in land another side still owns (its last defender struck from the air)
+  without taking it until they move in again (seen 5 times in 36 games); logged as an owner question.
+- Results: seeds 1-3, 36 games, about 9,300 picks compared online, 544 turn starts checked for Hill Points (93
+  points paid), 27 wins (each with a late end of turn refused online), about 2,000 goal panels read.
+- Layout (priority B): `tests/e2e/text-fit.mjs` now also opens the world map's goal line for King of the Hill (the
+  longest territory name, long fleet names) and domination at 393x852, 393x660, 852x393 and 1440x900: clean.
+- MSG (priority D): no game fix this run. A full game at 360x640, 393x660, 740x360 and 1280x800 scanned every step for
+  text out of its box: only CSS clipping in css/app.css (score chip names, gear chip names at 360 px), which the
+  unmerged branch claude/project-thread-ik0bhd holds; journey, h2h, trail-list, dice, dashboard and the 51 unit tests
+  pass. One suspected log bug (a capped dead-on named in the damage line) proved unreachable.
+- Verified: build, syntax, types, server tests (271), ui-smoke, full-game, text-fit, world scoring parity (seeds
+  1-3), world action and elite parity (the march change).
+
 ## 2026-12-20 14:17 UTC: rules audit (Marine Raiders and SEAL Teams on the world map through a person's taps, offline and online): a SEAL raid took land enemy troops still held, both engines, fixed; the boarding sheet sent SEALs that swam beside the ship, fixed; the best-of-two dice and loss order held; layout clean (battle card with Raiders and SEALs added to text-fit); MSG: checked, nothing to fix outside the files an open branch holds
 - Run note: hourly run, both games. The two mains had the same files (0df9711 / 73c43f3, histories differ); nothing
   new from ChatGPT. Busy check: every commit in the last 90 minutes is an hourly run's, so both games were free. No

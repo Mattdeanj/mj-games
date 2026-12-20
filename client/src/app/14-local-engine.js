@@ -2157,6 +2157,13 @@ function applyLocalCaptureIsland(islandRow, islandCol) {
       return;
     }
 
+    // World map: land changes hands only when no enemy is left in it, as when troops take it.
+    if (island.territoryId && WorldMap.isWorldState(nextState) &&
+        !WorldMap.canTakeTerritory(nextState, island.territoryId, player, areOwnersAllied)) {
+      showToast(`Enemy forces still hold ${island.territoryName || 'that land'}: clear them out first.`);
+      return;
+    }
+
     const hasAdjacentAmphibious = nextState.units.some(
       (unit) =>
         unit.owner === player &&

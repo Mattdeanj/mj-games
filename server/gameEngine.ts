@@ -60,6 +60,7 @@ export const worldMapRules = require('../shared/world-map.js') as {
   isWorldState: (state: GameState) => boolean;
   applyTroopCaptures: (state: GameState, units: Unit[], isAllied: AlliedFn) => Array<{ territoryId: string }>;
   canSealRaidTerritory: (state: GameState, territoryId: string, player: UnitOwner, isAllied: AlliedFn) => boolean;
+  canTakeTerritory: (state: GameState, territoryId: string, player: UnitOwner, isAllied: AlliedFn) => boolean;
   takeTerritoryBySealRaid: (state: GameState, territoryId: string, player: PlayerNumber) => void;
   grantContinentBonus: (state: GameState, player: PlayerNumber, labelFor?: ((player: PlayerNumber) => string) | null, isAllied?: (state: GameState, a: UnitOwner, b: UnitOwner) => boolean) => number;
   getContinentBonus: (state: GameState, player: PlayerNumber, isAllied?: (state: GameState, a: UnitOwner, b: UnitOwner) => boolean) => { total: number; continents: string[]; shared: string[] };
@@ -4569,6 +4570,15 @@ export function captureIsland(
   if (island.owner !== null && areOwnersAllied(nextState, island.owner, player)) {
     nextState.log.push(
       `Cannot capture island (${islandRow}, ${islandCol}): already controlled by your team.`,
+    );
+    return nextState;
+  }
+
+  // World map: land changes hands only when no enemy is left in it, as when troops take it (as offline).
+  if (island.territoryId && worldMapRules.isWorldState(nextState) &&
+      !worldMapRules.canTakeTerritory(nextState, island.territoryId, player, areOwnersAllied)) {
+    nextState.log.push(
+      `Cannot capture island (${islandRow}, ${islandCol}): enemy forces still hold ${island.territoryName || 'that land'}.`,
     );
     return nextState;
   }
