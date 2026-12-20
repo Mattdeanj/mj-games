@@ -233,8 +233,10 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   the computer's focus fire over a whole action phase, escorts included (2026-12-20 06:17,
   `tests/e2e/cpu-focus-parity.mjs`; it fired at escorts instead of the ships they guard, fixed)):
   the computer's torpedoes, Tomahawks and special weapons at escorted ships (2026-12-20 07:17,
-  `tests/e2e/cpu-strike-parity.mjs`; rules held, the scoring of torpedoes and Tomahawks ignored escorts, fixed)):
-  next, Harbor Town's shared yard over whole games. Each wants a parity script like `targeting-parity.mjs`.
+  `tests/e2e/cpu-strike-parity.mjs`; rules held, the scoring of torpedoes and Tomahawks ignored escorts, fixed),
+  Harbor Town's shared yard over whole games (2026-12-20 08:17, `tests/e2e/harbor-yard-parity.mjs`; rules held, a
+  computer fleet whose way to the yard went round its island stayed parked for good, fixed)):
+  next, the Gauntlet's wave spawns and round hand-over over whole games, compared state by state offline and online. Each wants a parity script like `targeting-parity.mjs`.
 - [3] Measure the computer's battleship patterns over whole games (2026-12-20 05:17 shipped them on per-shot value: on
   400 boards a picked pattern removed ~45-49 more enemy value per shot than the plain one, worse on 1 board in 110).
   A level bench with patterns off for one side needs a switch like `cpuEliteOff` in `15g-cpu-patterns.js`; battleship
@@ -288,6 +290,15 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   it off? (The computer no longer lays mines on its own side's yards either way.)
 
 ## Done
+- 2026-12-20 08:17: Harbor Town's shared yard over whole games (`tests/e2e/harbor-yard-parity.mjs`, new). Rules held
+  offline and online: same yard holder, capture, round, round still to come and round turn counts after every
+  computer pick (units too for moves, builds and phase ends), the yard changes hands only under a ship of the new
+  holder, builds land only at a yard of the builder's side, and builds and repairs probed at the central yard for
+  every friendly fleet (own, ally's, enemy's) get the same answer. Play: a friendly computer fleet in round 4 whose
+  way to the yard started by sailing away from it (the yard behind its island) ended every turn without moving, for
+  good (170 turns seen, waves gone, town never taken): the harbor pull measured the straight line. Ships now go by
+  sea distance round land (`getCpuHarborSeaDistance`, `15-cpu-ai.js`). The check now fails on such a stall (fails
+  before, passes after).
 - 2026-12-20 07:17: the computer's torpedoes, Tomahawks and special weapons at escorted ships
   (`tests/e2e/cpu-strike-parity.mjs`, new). Rules held offline and online (escorts soak every strike first; no
   dice-free strike left different HP offline and online). Play: the computer scored a torpedo or Tomahawk at an

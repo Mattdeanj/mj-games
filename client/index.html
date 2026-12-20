@@ -35521,6 +35521,36 @@
         return state.shipyards?.[0] || null;
       }
 
+      // Harbor Town: squares a ship sails from each water square to the central yard, going round land
+      // (moves cost as in findReachableTiles: 1 a side step, 2 a diagonal, so 4-way steps give the same count).
+      // Squares the sea doesn't reach fall back to the straight line plus a margin. Cached per board.
+      const cpuHarborSeaDistanceCache = new WeakMap();
+      function getCpuHarborSeaDistance(state, yard, row, col) {
+        let distances = cpuHarborSeaDistanceCache.get(state);
+        if (!distances || distances.yardKey !== getTileKey(yard.row, yard.col)) {
+          distances = new Map([[getTileKey(yard.row, yard.col), 0]]);
+          distances.yardKey = getTileKey(yard.row, yard.col);
+          const queue = [[yard.row, yard.col]];
+          for (let index = 0; index < queue.length; index += 1) {
+            const [fromRow, fromCol] = queue[index];
+            const nextDistance = distances.get(getTileKey(fromRow, fromCol)) + 1;
+            [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([rowDelta, colDelta]) => {
+              const nextRow = fromRow + rowDelta;
+              const nextCol = fromCol + colDelta;
+              const key = getTileKey(nextRow, nextCol);
+              if (distances.has(key) || !isWithinBounds(state, nextRow, nextCol) || !isWaterTile(state, nextRow, nextCol)) {
+                return;
+              }
+              distances.set(key, nextDistance);
+              queue.push([nextRow, nextCol]);
+            });
+          }
+          cpuHarborSeaDistanceCache.set(state, distances);
+        }
+        const distance = distances.get(getTileKey(row, col));
+        return distance === undefined ? getDistance(row, col, yard.row, yard.col) + 24 : distance;
+      }
+
       function isCpuHarborTownFriendlyPlayer(state, player) {
         if (state?.objectiveMode !== 'harbor_town') {
           return false;
@@ -37375,8 +37405,13 @@
             !unit.dockedOnCarrierId &&
             !unit.transportedByUnitId
           ) {
-            const oldHarborDistance = getDistance(unit.row, unit.col, harborTownShipyard.row, harborTownShipyard.col);
-            const newHarborDistance = getDistance(action.toRow, action.toCol, harborTownShipyard.row, harborTownShipyard.col);
+            // Ships are pulled by the way in by sea, not the straight line: a yard behind its island can need a
+            // first move that sails away from it, and the straight-line pull left such a fleet parked for good.
+            const harborDistance = (row, col) => (isNavalShipType(unit)
+              ? getCpuHarborSeaDistance(state, harborTownShipyard, row, col)
+              : getDistance(row, col, harborTownShipyard.row, harborTownShipyard.col));
+            const oldHarborDistance = harborDistance(unit.row, unit.col);
+            const newHarborDistance = harborDistance(action.toRow, action.toCol);
             const friendlyControlsHarbor = areOwnersAllied(state, harborTownShipyard.player, player);
 
             if (!friendlyControlsHarbor) {

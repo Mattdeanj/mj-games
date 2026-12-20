@@ -3,6 +3,33 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-20 08:17 UTC: rules audit (Harbor Town's shared yard over whole games, offline and online): the rules held; a computer fleet whose way to the yard went round its island stayed parked for good, fixed; MSG: checked, clean
+- Run note: hourly run, both games. The two mains had the same files (d445641 / 6d0ca9e, histories differ); nothing
+  new from ChatGPT. Busy check: every commit in the last 90 minutes is an hourly run's, so both games were free. No
+  other run was working. The offline copy (1797752533-033e) was current at the start.
+- Rules audit, this run's area: the queue's next item, Harbor Town's shared yard. New check
+  `tests/e2e/harbor-yard-parity.mjs`: Harbor Town games from the lobby's settings (solo / co-op, normal / Extreme), the
+  computer at levels 1-5 in every seat, played through offline; every pick is also sent from the same board to a
+  server room (dice actions with the same dice). After each one the yard's holder, the capture, the round, the round
+  still to come and the round's turn counts must match (and the units, for moves, builds and phase ends); the yard
+  changes hands only under a ship of the new holder; builds land only at a yard of the builder's side; every dozen
+  actions each friendly fleet is handed the build phase and asked to build a destroyer and a submarine and repair its
+  carrier at the central yard, held as it is, by itself and by an ally: both engines give the same answer. Rules:
+  clean (seeds 1 and 2, 8 games each, ~5,500 picks compared, ~6,000 probes). Builds at an ally's yard are taken and
+  repairs there refused in both engines (the open owner question on repairs at a teammate's yard). Play: in a solo
+  Extreme game the computer's fleet (carrier and amphibious ship two squares from the yard, waves all sunk) ended
+  every turn without moving for 170 turns: the yard sits behind its island and the harbor pull (`15-cpu-ai.js`)
+  measured the straight line, so every first move of the way in scored as moving away. Ships now go by sea distance
+  round land (`getCpuHarborSeaDistance`, new); marines keep the straight line. Matters in co-op with a computer ally
+  and for any computer seat. The check now fails on such a stall (fails before the fix, passes after); that game
+  now ends. Harbor Town only, so no level bench.
+- Layout (priority B): text fit (4 screens, 18 views): pass. Build, syntax, types, server tests (267), UI smoke and the
+  full game pass; CPU waves and CPU turn parity checks pass.
+- MSG (priority D): no new problem found outside the files the unmerged branch claude/project-thread-ik0bhd holds
+  (`js/ui.js`, `css/app.css`; the open layout fixes still wait on it): 480 computer-only games (~192,000 actions,
+  none refused, none stalled), `js/online.js` read through, a solo game scanned at 320x568, 568x320, 393x660 and
+  1280x800 (only toasts and a banner caught mid-slide, in ui.js/app.css). MSG browser tests pass. No game file changed.
+
 ## 2026-12-20 07:17 UTC: rules audit (the computer's torpedoes, Tomahawks and special weapons at escorted ships, offline and online): the rules held; it scored torpedoes and Tomahawks as if escorts weren't there, fixed; MSG: a tied trail list finish now says what decided it
 - Run note: hourly run, both games. The two mains had the same files (4c62a71 / 67c68f6, histories differ); nothing
   new from ChatGPT. Busy check: every commit in the last 90 minutes is an hourly run's, so both games were free. No
