@@ -258,8 +258,11 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   helicopter's square climbed aboard, fixed)), Capture the Flag and Smear the Engineer on the world map through a
   person's turns (2026-12-20 16:17, `tests/e2e/world-flag-people-parity.mjs`; a troop carrying a flag that fell in a
   land battle took the flag with it, both engines, fixed; online refused an army marching with its flag carrier,
-  fixed; a harbor taking the last territory didn't end the game, both engines, fixed): next, the world map's fog and
-  storms through a person's turns (armies, strikes and landings with hidden enemies), offline and online. Each wants a parity script like
+  fixed; a harbor taking the last territory didn't end the game, both engines, fixed), the world map's fog and
+  storms through a person's turns (2026-12-20 17:17, `tests/e2e/world-fog-people-parity.mjs`; the board lit Risk
+  battles and shore assaults against armies the person couldn't see, and a tap on their land opened the battle
+  card, fixed; marches and landings into hidden armies agree offline and online): next, aircraft and ships striking
+  in fog on the world map through a person's taps (strike cards, hidden targets, radar), offline and online. Each wants a parity script like
   `targeting-parity.mjs`.
 - [3] Question for the owner (rule, not changed; found 2026-12-20 16:17 by `world-flag-people-parity.mjs`): a Marine
   moved onto its own transport's square climbs aboard. On the world map, a lone Marine marched into a one-square
@@ -338,6 +341,10 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   it off? (The computer no longer lays mines on its own side's yards either way.)
 
 ## Done
+- 2026-12-20 17:17: world map fog (`12f-risk-armies.js`): in foggy and stormy games the board no longer lights a Risk
+  battle or a shore assault against an army the side can't see (its counter wasn't drawn, so the red land showed where
+  it hid), and a tap on that land with nothing picked up no longer opens a battle card against it. The computer
+  already played from the same view (`15f-cpu-fog.js`). Check: `tests/e2e/world-fog-people-parity.mjs`.
 - 2026-12-20 16:17: world map flags (`shared/world-map.js`, `server/roomManager.ts`, `14-local-engine.js`,
   `server/gameEngine.ts`): a troop carrying a flag that fell in a land battle no longer takes the flag with it (it
   drops on its square, both engines); a flag follows its troop when troops gather; online lets a land army march with

@@ -80,10 +80,12 @@ function getArmyTargets(state, army) {
       });
     });
   }
-  // Risk battles against neighbouring enemy armies.
+  // Risk battles against neighbouring enemy armies the side can see (in fog a hidden army is not lit: the
+  // counter isn't drawn either, and the computer plays from the same view).
   const lead = troops[0];
   state.units.forEach((enemy) => {
     if (!WorldMap.isTroopOnLand(enemy, state) || areOwnersAllied(state, enemy.owner, army.owner)) return;
+    if (!isUnitVisibleToOwner(state, army.owner, enemy)) return;
     if (!WorldMap.isRiskBattle(lead, enemy, state) || !WorldMap.canRiskAttack(state, lead, enemy, areOwnersAllied)) return;
     const territoryId = WorldMap.getTerritoryAt(state, enemy.row, enemy.col);
     const lookup = WorldMap.getCellTerritoryLookup(state);
@@ -123,6 +125,7 @@ function getAssaultTargets(state, ship) {
   if (!aboard) return targets;
   state.units.forEach((enemy) => {
     if (!WorldMap.isTroopOnLand(enemy, state) || areOwnersAllied(state, enemy.owner, ship.owner)) return;
+    if (!isUnitVisibleToOwner(state, ship.owner, enemy)) return; // fog: only armies the side can see
     if (!WorldMap.isRiskBattle(aboard, enemy, state) || !WorldMap.canRiskAttack(state, aboard, enemy, areOwnersAllied)) return;
     const territoryId = WorldMap.getTerritoryAt(state, enemy.row, enemy.col);
     if (!targets.has(territoryId)) targets.set(territoryId, enemy);
@@ -685,7 +688,8 @@ function handleWorldTerritoryTap(state, row, col, fromToken) {
   // strike first; if none can, your biggest army next door attacks.
   if (territoryId && state.phase === 'action' && !getSelectedUnit(state)) {
     const defender = state.units.find((unit) => WorldMap.isTroopOnLand(unit, state) &&
-      WorldMap.getTerritoryAt(state, unit.row, unit.col) === territoryId && !areOwnersAllied(state, unit.owner, player));
+      WorldMap.getTerritoryAt(state, unit.row, unit.col) === territoryId && !areOwnersAllied(state, unit.owner, player) &&
+      isUnitVisibleToOwner(state, player, unit));
     if (defender && (countNormalAttackers(state, defender) > 0 || getBestRiskArmyLead(state, defender))) {
       riskPreferredTargetId = null;
       riskSuppressedTargetId = null;

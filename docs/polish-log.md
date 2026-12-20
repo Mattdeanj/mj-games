@@ -3,6 +3,30 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-20 17:17 UTC: rules audit (the world map in fog and storms through a person's turns, offline and online): the board lit Risk battles and shore assaults against armies the person couldn't see, and a tap on their land opened the battle card, fixed; marches and landings into hidden armies agree offline and online; layout clean; MSG: checked, nothing to fix outside the files an open branch holds
+- Run note: hourly run, both games. The two mains had the same files (3383d85 / b6c4ab0, histories differ); nothing
+  new from ChatGPT. Busy check: every commit in the last 90 minutes is an hourly run's, so both games were free. The
+  offline copy (1797785830-c47d) was current at the start.
+- Rules audit, this run's area: the queue's next item. New check `tests/e2e/world-fog-people-parity.mjs`, built on
+  `world-flag-people-parity.mjs` (same taps and online replay), foggy and stormy games, world map and Three Isles,
+  2-4 fleets, free-for-all and teams, carrier, King of the Hill and domination. Checks: the board never lights a
+  battle against an army the person can't see; a tap on a hidden army's land with nothing picked up opens no battle
+  card against it; marches and landings into hidden armies play the same offline and online.
+- Fixed (fog, `12f-risk-armies.js`, offline and online): an army's targets and a ship's shore assaults lit every
+  enemy army next door, hidden or not. The hidden army's counter isn't drawn, but its land turned red, so fog showed
+  where it was (about half the lit battles in fog were against hidden armies: 1,020 in 10 games). A tap on that land
+  with nothing picked up also opened the battle card. Now only armies the side can see are lit or offered; the
+  computer already plays from that view (`15f-cpu-fog.js`). A march into the hidden army's land still goes, and the
+  army is seen once troops stand beside it. Fails before, passes after.
+- Results: seeds 1-3, 26 games, about 6,600 picks compared online, about 1,500 battles lit (none hidden after the
+  fix), 56 marches and landings into hidden armies, 619 taps on hidden armies' land checked.
+- Layout (priority B): `tests/e2e/text-fit.mjs` at 393x852, 393x660, landscape and desktop: clean.
+- MSG (priority D): no game fix this run. 150 computer-only games (both modes, 2-4 drivers, three levels) with every
+  log line scanned for broken text: clean; the online room view keeps other drivers' scouting private; 51 unit tests
+  pass. The open layout fixes are still in `js/ui.js` / `css/app.css`, held by the unmerged branch
+  claude/project-thread-ik0bhd (last changed 2026-12-19 01:35 UTC; free under the 3-day rule from 2026-12-22 01:35).
+- Verified: build, syntax, types, server tests (276), ui-smoke, full-game, text-fit, world fog parity (seeds 1-3).
+
 ## 2026-12-20 16:17 UTC: rules audit (Capture the Flag and Smear the Engineer on the world map through a person's turns, offline and online): a troop carrying a flag that fell in a land battle took the flag with it for good, both engines, fixed; online refused an army marching with its flag carrier, fixed; a harbor that took the last territory didn't end the game, both engines, fixed; layout clean (world map flag goal lines added to text-fit); MSG: checked, nothing to fix outside the files an open branch holds
 - Run note: hourly run, both games. The two mains had the same files (5947786 / 2e8c4b3, histories differ); nothing
   new from ChatGPT. Busy check: every commit in the last 90 minutes is an hourly run's, so both games were free. No
