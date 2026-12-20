@@ -126,6 +126,9 @@ Done:
   check in tests/online-signin.mjs (real Socket.IO; fails before, passes after).
 
 Checked, not a problem:
+- 2026-12-20 01:30 UTC: every key and control on the game screen at 1280x800, 393x852 and 852x393 has a name, a role
+  and a state where it needs one; each gear card's text matches js/engine.js (beyond the Portal Axles and Gas Cans
+  questions). Browser tests pass. The open layout fixes still wait on claude/project-thread-ik0bhd.
 - 2026-12-19 16:30 UTC: Boss-vs-Boss games to the finish through the real UI at 393x660 and 740x360 with reduced
   motion on, and at 1280x800, scanned every 6 steps for text out of its box and console errors: clean. js/engine.js
   actions and server/msgRooms.ts read through: nothing to fix.
