@@ -40,7 +40,8 @@ date and time, what changed (commit), how it was verified, or why nothing shippe
   the tray with the engine's commit on a copy); fits at 320 and 360 px. Before/after:
   /mnt/project-files/msg-fixes/bump-damage-verdict-before-after.png. Rule question logged (Spotter and a failed
   bumped roll). MSG unit tests (51), smoke, offline, layout, a11y, dice, stale pick, motion switch pass.
-- Offline copy: updated right after the live push.
+- Offline copy: updated right after the live push (2 files: the Next key and MSG's dice tray), version
+  1797763939-ba6d.
 
 ## 2026-12-20 09:17 UTC: rules audit (the Gauntlet's wave spawns and round hand-over over whole games, offline and online): the rules held; "END PHASE" spilled out of its key on phones when Attack shared the dock, fixed; MSG: the dice tray's "Dead on · 2 dmg" ignored Spotter and Skid Plates, fixed
 - Run note: hourly run, both games. The two mains had the same files (0866eb6 / a2def35, histories differ); nothing
