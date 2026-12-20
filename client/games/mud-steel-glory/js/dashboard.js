@@ -478,7 +478,10 @@
     // the caption's first line: what this transfer case gives, and what the switches add (chunk 99)
     function tcNote(tc, p) {
       var tcv = window.MSGData.TC[tc], four = tc !== "2H", lk = (four && p.front ? 1 : 0) + (four && p.rear ? 1 : 0);
-      return tc + ": " + tcv.actions + " actions · " + (tcv.rerolls ? tcv.rerolls + " reroll" + (tcv.rerolls === 1 ? "" : "s") + "/stage" : "no rerolls") + (lk ? " · lockers +" + (lk > 1 ? "2×" : "") + "d20" : "") + (four && p.sway ? " · sway free" : "");
+      // This turn's gear counts too, as the engine does (limit: V8 Swap's actions; rerollAllowance: Re-Gear Kit +2).
+      var t = st.g && st.g.t && st.g.players[st.g.turn] === p ? st.g.t : null;
+      var acts = tcv.actions + (t ? t.bonus : 0), rr = tcv.rerolls + (t && t.fx["re-gear-kit"] ? 2 : 0);
+      return tc + ": " + acts + " actions · " + (rr ? rr + " reroll" + (rr === 1 ? "" : "s") + "/stage" : "no rerolls") + (lk ? " · lockers +" + (lk > 1 ? "2×" : "") + "d20" : "") + (four && p.sway ? " · sway free" : "");
     }
 
     // tire gauge: drag the needle or tap a label

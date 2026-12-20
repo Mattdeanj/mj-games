@@ -254,6 +254,12 @@ Checked, not a problem:
   attempts, gear): nothing new (the Gas Cans question below still stands). No fix shipped: `js/ui.js` and
   `css/app.css` are still held by claude/project-thread-ik0bhd, whose thread ("Improve both games on desktop") is
   waiting on the owner. No game file changed.
+- 2026-12-20 02:30 UTC: the rig card's caption under the dashboard ("2H: 6 actions · no rerolls") ignored gear working
+  this turn: with V8 Swap and a Re-Gear Kit played it still said 6 actions and no rerolls while the engine gave 8 and
+  2. It now counts them, as the engine does (`limit`, `rerollAllowance`). `js/dashboard.js`.
+- 2026-12-20 02:30 UTC: in 2H with a Re-Gear Kit, once its two rerolls were used the dice tray said "No rerolls in 2H.
+  Shift to 4H or 4L" and "none in 2H"; it now says none are left on this stage, as in 4H/4L. `js/tray.js`.
+  Before/after: /mnt/project-files/msg-fixes/regear-kit-2h-before-after.png.
 Open:
 - Blocked 2026-12-19 23:30 UTC: the five layout problems below are all in `js/ui.js` / `css/app.css`, which the
   unmerged branch claude/project-thread-ik0bhd (desktop layout for both games, no pull request) changes. Merging or

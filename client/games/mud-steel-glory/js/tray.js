@@ -416,14 +416,16 @@
     }
     var help = document.createElement("p"); help.className = "tray-help";
     var rl = E.rerollsLeft(g);
+    // In 2H only a Re-Gear Kit gives rerolls: once it is working, "none in 2H" is no longer the reason.
+    var no2H = p.tc === "2H" && !(g.t && g.t.fx["re-gear-kit"]);
     // The short explanation fits the phone. The full one stays available via Why?.
     var where = g.attempt.kind === "trail" ? "stage" : "obstacle";
     var shortHelp = rl > 0 ? "Rerolls are free: no action." + (where === "stage" ? " Each stage gets fresh ones." : "")
-      : p.tc === "2H" ? "Shift to 4H or 4L for rerolls." : where === "stage" ? "The next stage gets fresh rerolls." : "";
+      : no2H ? "Shift to 4H or 4L for rerolls." : where === "stage" ? "The next stage gets fresh rerolls." : "";
     if (!shortHelp) help.classList.add("no-short");
     help.innerHTML = "<span class='th-long'></span><span class='th-short'></span>";
     help.lastChild.textContent = shortHelp;
-    help.firstChild.textContent = rl > 0 ? "Tap dice to pick them, then reroll (free, no action). " + rl + " reroll" + (rl > 1 ? "s" : "") + " left on this " + (g.attempt.kind === "trail" ? "stage" : "obstacle") + "." : (p.tc === "2H" ? "No rerolls in 2H. Shift to 4H or 4L for rerolls on every stage." : "No rerolls left on this " + (g.attempt.kind === "trail" ? "stage (the next stage gets fresh ones)." : "obstacle."));
+    help.firstChild.textContent = rl > 0 ? "Tap dice to pick them, then reroll (free, no action). " + rl + " reroll" + (rl > 1 ? "s" : "") + " left on this " + (g.attempt.kind === "trail" ? "stage" : "obstacle") + "." : (no2H ? "No rerolls in 2H. Shift to 4H or 4L for rerolls on every stage." : "No rerolls left on this " + (g.attempt.kind === "trail" ? "stage (the next stage gets fresh ones)." : "obstacle."));
     var notes = document.createElement("div");
     notes.className = "roll-notes";
     notes.hidden = true;
@@ -478,8 +480,8 @@
       }
       rr.disabled = !(rl > 0 && n > 0);
       rr.classList.toggle("rr-wait", rl > 0 && n === 0);
-      rrCap.textContent = rl <= 0 ? (p.tc === "2H" ? "none in 2H" : "none left") : (n ? n + (n > 1 ? " dice" : " die") : "pick dice") + " · " + rl + " left";
-      rr.setAttribute("aria-label", rl <= 0 ? (p.tc === "2H" ? "Reroll: no rerolls in 2H" : "Reroll: none left on this " + where)
+      rrCap.textContent = rl <= 0 ? (no2H ? "none in 2H" : "none left") : (n ? n + (n > 1 ? " dice" : " die") : "pick dice") + " · " + rl + " left";
+      rr.setAttribute("aria-label", rl <= 0 ? (no2H ? "Reroll: no rerolls in 2H" : "Reroll: none left on this " + where)
         : n ? "Reroll " + n + (n > 1 ? " dice" : " die") + " (" + rl + " reroll" + (rl > 1 ? "s" : "") + " left on this " + where + ")"
         : "Reroll: tap dice to pick them first (" + rl + " reroll" + (rl > 1 ? "s" : "") + " left on this " + where + ")");
     }
