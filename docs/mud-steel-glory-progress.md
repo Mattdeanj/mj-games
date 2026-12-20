@@ -297,6 +297,11 @@ Checked, not a problem:
   /mnt/project-files/msg-fixes/spotter-dead-on-before-after.png. Also scanned the log lines of 120 computer games
   (2-4 drivers, both modes): no broken text.
 
+- 2026-12-20 10:30 UTC: after a bump the dice tray's verdict on a pass left out the bump die's damage, which the
+  engine takes on every pass (`passStage`): "Clear by 3" and then 5 damage taken. It now says "Clear by 3 · 5 dmg",
+  "Dead on · 6 dmg" (2 + a bumped 4), nothing with Spotter, and no more than Skid Plates lets through. `js/tray.js`.
+  Check: tests/close-call-text.mjs (bump cases fail before, pass after). Before/after:
+  /mnt/project-files/msg-fixes/bump-damage-verdict-before-after.png.
 Open:
 - Blocked 2026-12-19 23:30 UTC: the five layout problems below are all in `js/ui.js` / `css/app.css`, which the
   unmerged branch claude/project-thread-ik0bhd (desktop layout for both games, no pull request) changes. Merging or
@@ -309,6 +314,10 @@ Open:
 - Found 2026-12-19 21:30 UTC, not fixed (layout, in css/app.css, changed by the unmerged branch
   claude/project-thread-ik0bhd): on 667x375 the hand's gear card text runs 4 px past its box ("Tether an opponent in
   your sta...", `.hand.roomy .gcard.small .gcard-text`), so a word is cut by the 3-line clamp.
+- Question for the owner (rule, not changed; found 2026-12-20 10:30 UTC): Spotter says "No close-call or bump damage
+  this turn. Failed attempts still roll damage." On a failed roll after a bump the engine adds the bump die to the
+  failure damage even with Spotter working (`failAttempt`). Should Spotter keep the bump out of a failure's damage
+  too (only the failure d4s rolled), or is the bump part of "failed attempts still roll damage"?
 - Question for the owner (rule, not changed; found 2026-12-19 08:30 UTC): Portal Axles says "all dice d8 or under
   become d10s", but the bump die stays a d8 (the engine adds it outside the dice pool, `newDie(g, a, "bump", 8)`).
   The bump adds to the roll and its value is also taken as damage, so a d10 there helps and hurts. Should Portal

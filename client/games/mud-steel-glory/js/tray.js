@@ -372,12 +372,14 @@
       md.querySelector("b").textContent = "\u2212" + p.damage; // struck through when zip ties cancel it
       if (dmgOff) md.querySelector("small").textContent = "Zip ties";
     }
-    // A pass by 0 or 1 costs 2 or 1 damage, as the engine takes it (passStage, takeDamage): none with Spotter
-    // working, and no more than Skid Plates still lets through this turn.
-    var close = tot - a.target === 0 ? 2 : 1;
+    // What a pass costs, as the engine takes it (passStage, takeDamage): 2 for dead on, 1 for a pass by 1, plus
+    // the bump die's value after a bump; none with Spotter working, and no more than Skid Plates still lets
+    // through this turn.
+    var bumpDie = a.bumped ? a.dice.filter(function (d) { return d.src === "bump"; })[0] : null;
+    var close = (tot - a.target === 0 ? 2 : tot - a.target === 1 ? 1 : 0) + (bumpDie ? bumpDie.value : 0);
     if (g.t.fx["spotter"]) close = 0;
     else if (g.t.fx["skid-plates"]) close = Math.max(0, Math.min(close, 3 - (g.t.dmgTaken || 0)));
-    meter.querySelector(".m-state").textContent = short ? gap + " short" : tot - a.target <= 1 ? (tot - a.target === 0 ? "Dead on" : "By 1") + (close ? " · " + close + " dmg" : "") : "Clear by " + (tot - a.target);
+    meter.querySelector(".m-state").textContent = short ? gap + " short" : (tot - a.target <= 1 ? (tot - a.target === 0 ? "Dead on" : "By 1") : "Clear by " + (tot - a.target)) + (close ? " · " + close + " dmg" : "");
     meter.setAttribute("aria-label", "Roll " + tot + (dmgOn ? " (dice " + raw + ", minus " + p.damage + " damage)" : "") + " against " + a.target);
     box.append(meter);
     // the sum spelled out whenever anything but the dice counts: "Dice 12 − 7 damage = 5"
