@@ -37,6 +37,8 @@ date and time, what changed (commit), how it was verified, or why nothing shippe
   commit on a copy). Before/after: /mnt/project-files/msg-fixes/spotter-dead-on-before-after.png. Also: 120 computer
   games' log lines scanned for broken text: clean. MSG unit tests (51), smoke, offline, layout, a11y, dice, stale
   pick, motion switch and reload-roll checks pass.
+- Offline copy: updated right after the live push (2 files: Naval's phone styles and MSG's dice tray), version
+  1797760616-90df.
 
 ## 2026-12-20 08:17 UTC: rules audit (Harbor Town's shared yard over whole games, offline and online): the rules held; a computer fleet whose way to the yard went round its island stayed parked for good, fixed; MSG: checked, clean
 - Run note: hourly run, both games. The two mains had the same files (d445641 / 6d0ca9e, histories differ); nothing

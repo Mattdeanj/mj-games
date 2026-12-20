@@ -1,6 +1,6 @@
 {
  "note": "Files of the MJ Games offline copy as last published (tools/artifact-build.mjs --record).",
- "published": "2026-12-20T09:08:26.147Z",
+ "published": "2026-12-20T09:56:58.456Z",
  "files": {
   "client/assets/app-icon/favicon-32.png": "19d32e916be6c990bdd60b83e3ed6e339c72256b41626757c759dab000e4d7c4",
   "client/assets/app-icon/favicon.svg": "017811dcff126d0aed7ddae44d5eab545311a6f0aae4efba84c279b8b9f5a3db",
@@ -326,7 +326,7 @@
   "client/games/mud-steel-glory/js/online.js": "aee2d3b5dfa58b5abef757427d3994e554eee1656d5673e6a887bea6024f383c",
   "client/games/mud-steel-glory/js/rigs.js": "f001c18704f96762c39c5b193ead8bbf70b16875a593c58560a41a852de9fe93",
   "client/games/mud-steel-glory/js/trail-motion.js": "419878e2d6b98a99313553d745c142c29133b6634b47221781a46b24930bcc38",
-  "client/games/mud-steel-glory/js/tray.js": "94672a5127dae4618c15a6b84b13b13a8e113908a4598d33d9fdf0d0d1297744",
+  "client/games/mud-steel-glory/js/tray.js": "d99ca0c7364a8e45079258ec1fb59de12b7e2b2e7cf5f463b72da0c4499b5c7b",
   "client/games/mud-steel-glory/js/ui.js": "b53579e8659548b0106cb7acf6b000b9d129131a09eaa3d603d7a001ba9a7528",
   "index.html": "08daf7815b0f45641826b6274bf385f6afdffdbace07124b07e26688b70f0520",
   "nw/css/01-screens.css": "56e7e82ecbf3699063f72c982019b9539a2c3c4a81a06fd6f42b4d16bd4f1c31",
@@ -334,7 +334,7 @@
   "nw/css/03-theme.css": "0d4d06caceaeb5b929fa43b9b2bda441365e3e2a0edf98ef59d9dd08d05d6bb7",
   "nw/css/04-board-motion.css": "cb1e9d73644adb3089d64bfc6816b617c7ac89cc44e94a04f72a08b265e0a0d1",
   "nw/css/05-board-units.css": "e3d1beeea82b3162c0c91683dcfe6a49e5935c1298733732bb253ff3da21724c",
-  "nw/css/06-phone.css": "dbf7061bdfb2c38ccd4cb9dcc0cad238329e4fa69a6bda3ee222a397da45aea1",
+  "nw/css/06-phone.css": "8c386b0ab99c884e0e738c79f4896ae995977b30be46d3cae99b7a39017fe534",
   "nw/css/06b-build-panel.css": "ad0165a7aaa268f31ea76445f3142c440c68ec12639ac0abd1d5644203043e76",
   "nw/css/06c-connection-status.css": "20cd53f0b810a65ee2f14624fc15a95912583c5ec9138312d027a3bfd2a38f4c",
   "nw/css/07-tactical.css": "155b8daf3a4f4682fce11f2d71792a176773e45dc61be5d3179cf8f02779ca19",
