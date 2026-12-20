@@ -1,6 +1,6 @@
 {
  "note": "Files of the MJ Games offline copy as last published (tools/artifact-build.mjs --record).",
- "published": "2026-12-20T17:42:28.317Z",
+ "published": "2026-12-20T19:41:22.001Z",
  "files": {
   "client/assets/app-icon/favicon-32.png": "19d32e916be6c990bdd60b83e3ed6e339c72256b41626757c759dab000e4d7c4",
   "client/assets/app-icon/favicon.svg": "017811dcff126d0aed7ddae44d5eab545311a6f0aae4efba84c279b8b9f5a3db",
@@ -370,7 +370,7 @@
   "nw/js/07c-invites.js": "075eda94c197d848e3ba130a89475031683b0278759574f455f07124c0d0a97a",
   "nw/js/07d-room-join-status.js": "19ec7fe04295bcb02826bd1587f5c92e81815fde91e6cc0f74bc2fb3f626d6df",
   "nw/js/08-unit-rules.js": "e81d852d5488edb00b31bc2d47dba4cc5e18852ce65f0a2f69600bf7bc15d68e",
-  "nw/js/09-movement-and-attack-rules.js": "c9f8b37349ad580b6cc8103b9fa16d01302a5dc28cc3d6c8aa030ca46ee6636d",
+  "nw/js/09-movement-and-attack-rules.js": "ff4d19a0b658a535aa2e608e5cb01195d60f13f4a877303859cd85dcd69c2cb8",
   "nw/js/10-npc-factions.js": "7215ee072d0dbb0dbbc144ca76ca5c352c3311303ae8556cbd1837bbc11ead23",
   "nw/js/11-board-effects.js": "f453d276de271708487a81b1a4c56a74e7062bc23110bf56f8022ab43866edc0",
   "nw/js/12-tactical-overlays.js": "d367d0173614d6fbe83b477ff20e3109a0bf71751b195410276ffdd66987845a",
@@ -393,7 +393,7 @@
   "nw/js/15f-cpu-fog.js": "498b5338d2fdb170974049c58296334a98df0385ef9a9052b808730428533a77",
   "nw/js/15g-cpu-patterns.js": "25e816d1a324461a58ce3d544b5837c217497f8e0ee0ca909c52708f7d1ff3b1",
   "nw/js/16-pathfinding.js": "18cdbd961e6385d5df2b08efdaa79c599775116f9cde56f445c7777eaef1514c",
-  "nw/js/17-selection-and-input.js": "df3b8e9fc34ec2fcfd1a015d3232aa5ce64d03a7f7cf0c12b27a3f752b5ab2b4",
+  "nw/js/17-selection-and-input.js": "33a19acd7fc5a7bdfd4af9a38680787c2b519e10788631cdd7a1ffdf1673faa4",
   "nw/js/17a-stack-groups.js": "c6927ec4d685baa3db9f9ea364a22f9522e95efeb987a070514aabaff0b4c2e6",
   "nw/js/17b-picker-sheet.js": "ac69a6d528f9cc12850a582e1347db93af2adad92a17dbb703ecee54d0830b7a",
   "nw/js/17c-build-keys.js": "4eb29774850ba060cbefcea2fe1101988a4c17c98fa22abc52e70f1182a121e9",
