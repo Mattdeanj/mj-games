@@ -42,6 +42,8 @@ date and time, what changed (commit), how it was verified, or why nothing shippe
   claude/project-thread-ik0bhd (js/ui.js, css/app.css).
 - Verified: build, syntax, types, server tests (267), ui-smoke, full-game, text-fit, world build parity (4 games),
   world action parity (seeds 1 and 2).
+- Offline copy: updated right after the live push (3 files: Naval's nw/js/12e-risk-rules.js and 12f-risk-armies.js,
+  MSG's js/tray.js), version 1797771036-1fd9.
 
 ## 2026-12-20 11:17 UTC: rules audit (a person's world map build phase through the real taps, offline and online): the rules held; layout clean (world map build sheets added to text-fit); MSG: gear card keys told screen readers neither their group nor when they're played, fixed
 - Run note: hourly run, both games. The two mains had the same files (52a313b / 301ffc5, histories differ); nothing

@@ -1,6 +1,6 @@
 {
  "note": "Files of the MJ Games offline copy as last published (tools/artifact-build.mjs --record).",
- "published": "2026-12-20T11:51:36.012Z",
+ "published": "2026-12-20T12:50:39.063Z",
  "files": {
   "client/assets/app-icon/favicon-32.png": "19d32e916be6c990bdd60b83e3ed6e339c72256b41626757c759dab000e4d7c4",
   "client/assets/app-icon/favicon.svg": "017811dcff126d0aed7ddae44d5eab545311a6f0aae4efba84c279b8b9f5a3db",
@@ -326,7 +326,7 @@
   "client/games/mud-steel-glory/js/online.js": "aee2d3b5dfa58b5abef757427d3994e554eee1656d5673e6a887bea6024f383c",
   "client/games/mud-steel-glory/js/rigs.js": "f001c18704f96762c39c5b193ead8bbf70b16875a593c58560a41a852de9fe93",
   "client/games/mud-steel-glory/js/trail-motion.js": "419878e2d6b98a99313553d745c142c29133b6634b47221781a46b24930bcc38",
-  "client/games/mud-steel-glory/js/tray.js": "8d8efefc85d3c38901f15e94e7db461e1a02e9952f2442cd1032eb93658c8184",
+  "client/games/mud-steel-glory/js/tray.js": "1322499c1141617e2f30de7f33d26765140d3770b67d0812f028af611a3fb9f9",
   "client/games/mud-steel-glory/js/ui.js": "b53579e8659548b0106cb7acf6b000b9d129131a09eaa3d603d7a001ba9a7528",
   "index.html": "08daf7815b0f45641826b6274bf385f6afdffdbace07124b07e26688b70f0520",
   "nw/css/01-screens.css": "56e7e82ecbf3699063f72c982019b9539a2c3c4a81a06fd6f42b4d16bd4f1c31",
@@ -378,8 +378,8 @@
   "nw/js/12b-battle-feel.js": "2775cfa18c3c546071a309c8bd87182f3f35bc29be7fc258fa9f11ea313cf014",
   "nw/js/12c-ram-fx.js": "baabd986cef04a90561a38d82672570e4a7c9728efc6ff7f6bd964fc9d3cc0aa",
   "nw/js/12d-engagement.js": "1c092f971d3ff3ac1cbc6e19c1e709256df2ff7a56d3634ab8440a9120b8d057",
-  "nw/js/12e-risk-rules.js": "ae547c9206687c31966fd5a15e9f52a13149e080629d2aac08f620b9e643396a",
-  "nw/js/12f-risk-armies.js": "9fec63e41845cdc2f7aa06b715aeaa09450149ae694ce3b843b9504d8e32e45d",
+  "nw/js/12e-risk-rules.js": "a39a3a5f4a030cbb6299275f86a81704526ff82f6bb74c60a05371be843d35c3",
+  "nw/js/12f-risk-armies.js": "88b37cb23297522ee11cdd5a10037969d391f22f581acde758b024c9dad6aed3",
   "nw/js/13-projectiles.js": "cdfee528c538e4f8d275f45754586fddb94fbba7e41e4473465f96086fc0d753",
   "nw/js/13a-weapon-cam.js": "db61820d2e48e56690f13569bfc93afadff7bbbc20a1c4c4db71b41ef0c996f1",
   "nw/js/13b-projectile-profiles.js": "c00056800a720dd3fe8d972ee20a999fef718162d0aa914f2c1a1e280c13b83a",
