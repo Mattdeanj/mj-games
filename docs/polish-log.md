@@ -3,6 +3,30 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-20 23:17 UTC: rules audit (the clear-weather campaign missions through a person's taps, solo and co-op, offline and online): rules held, nothing to fix; layout clean; MSG: checked (keyboard focus, contrast, four browser tests), nothing to fix outside the files an open branch holds
+- Run note: hourly run, both games. The two mains had the same files (77d90f9 / 9227046, histories differ); nothing
+  new from ChatGPT. Busy check: every game commit in the last 90 minutes is an hourly run's, so both games were free.
+  No other run was working. The offline copy (1797806600-3028) was current at the start, and this run changed only
+  docs, so it wasn't republished.
+- Rules audit, this run's area: the queue's next item, the four campaign missions that start in clear weather
+  (Shakedown Cruise, Wolfpack, Hold the Line, Harbor Assault), through `mission-fog-people-parity.mjs` with
+  `MISSIONS=c1-shakedown,c2-wolfpack,c4-hold-the-line,c5-harbor-assault ROUNDS=2 SEED=1`: each solo, co-op on one
+  device and co-op online, from the mission's own settings. 24 games, 11,928 picks compared online (all agree),
+  9,225 wrong-seat tries refused, 633 builds, 608 attacks, 36 wave rounds moved on, 1 harbor capture; the escort
+  rule, no attacks on your own side and the carrier-win check held. One thing looked odd and was looked into: the
+  random person lost Shakedown Cruise (Easy enemy) on turn 3-5 in all six games; game 0's last shot was an enemy
+  F-18 Harpoon at a carrier the random person had left at 1 of 5 hp with no destroyer on its square, which the rules
+  allow. With this, every Training list mission has been played through a person's taps.
+- Layout (priority B): `tests/e2e/text-fit.mjs` at 393x852, 393x660, landscape and desktop: clean.
+- MSG (priority D): no game fix this run. New scans (scripts not kept): keyboard Tab order through the map screen and
+  mid-run at 393x852, 852x393 and 1280x800 (every stop on screen, not hidden, with a visible focus ring; the map's
+  states draw theirs on the state's outline), and text contrast on home, setup, the start pick and sheet, the map,
+  each dock tab and a trail run at 393x852 with reduced motion: clean (no text under 4.5:1 on a solid backing).
+  51 unit tests; layout, fullgame, online and a11y browser tests pass. The open layout fixes are still in
+  `js/ui.js` / `css/app.css`, held by the unmerged branch claude/project-thread-ik0bhd (free under the 3-day rule
+  from 2026-12-22 01:35 UTC).
+- Verified: docs only; text-fit, mission parity (24 games), MSG unit and browser tests above.
+
 ## 2026-12-20 22:17 UTC: rules audit (the First Command tutorial through a person's taps, and its board online): rules held; on a phone the coach's "Read the threat" step couldn't be done and the coach stuck on it once the frigate was fired at, fixed; layout clean; MSG: checked, nothing to fix outside the files an open branch holds
 - Run note: hourly run, both games. The two mains had the same files (8b2b2c6 / 1d7578c, histories differ); nothing
   new from ChatGPT. Busy check: every game commit in the last 90 minutes is an hourly run's, so both games were free.

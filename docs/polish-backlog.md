@@ -273,8 +273,11 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   the First Command tutorial through a person's taps, at four sizes, and its board online (2026-12-20 22:17,
   `tests/e2e/tutorial-coach.mjs`, `MISSIONS=tutorial` on `mission-fog-people-parity.mjs`; rules held; on a phone the
   "Read the threat" step opened the attack card, and the coach stuck there once the frigate was fired at, fixed):
-  next, the Training list's other missions (Chapter 1-4 battle missions) in clear weather through a person's taps,
-  solo and co-op (`MISSIONS=c1-shakedown,...` on `mission-fog-people-parity.mjs`). Each wants a parity script like
+  the Training list's clear-weather campaign missions (Shakedown Cruise, Wolfpack, Hold the Line, Harbor Assault)
+  through a person's taps, solo and co-op, offline and online (2026-12-20 23:17, `MISSIONS=c1-shakedown,c2-wolfpack,
+  c4-hold-the-line,c5-harbor-assault` on `mission-fog-people-parity.mjs`; rules held; every mission is now covered):
+  next, King of the Hill, domination and Pirate Killer on the ocean maps through a person's taps (not the world map,
+  which `world-score-people-parity.mjs` covers), built on `flag-people-parity.mjs`. Each wants a parity script like
   `targeting-parity.mjs`.
 - [3] Question for the owner (rule, not changed; found 2026-12-20 16:17 by `world-flag-people-parity.mjs`): a Marine
   moved onto its own transport's square climbs aboard. On the world map, a lone Marine marched into a one-square
@@ -353,6 +356,8 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   it off? (The computer no longer lays mines on its own side's yards either way.)
 
 ## Done
+- 2026-12-20 23:17: rules audit of the clear-weather campaign missions (Shakedown Cruise, Wolfpack, Hold the Line,
+  Harbor Assault) through a person's taps, solo and co-op, offline and online: 24 games, rules held, nothing to fix.
 - 2026-12-20 22:17: First Command tutorial (`07a-scenarios.js`, `17-selection-and-input.js`): step 3 asks to tap the
   enemy frigate with nothing selected to see its red striped zone, but whenever a ship could reach the frigate (from
   the start) that tap opened the attack card, so on a phone the step could only be skipped; and once the frigate was
