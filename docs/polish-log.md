@@ -3,6 +3,46 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-20 13:17 UTC: rules audit (aircraft and ships striking armies on the world map through the real taps, offline and online): the rules held; computer world-map stand-offs: it stopped buying Marines that only sit at its shipyard, so stuck games end; layout clean (strike cards added to text-fit); MSG: checked, nothing to fix outside the files an open branch holds
+- Run note: hourly run, both games. The two mains had the same files (0e807de / 96ce419, histories differ); nothing
+  new from ChatGPT. Busy check: every commit in the last 90 minutes is an hourly run's, so both games were free. No
+  other run was working. The offline copy (1797771036-1fd9) was current at the start.
+- Rules audit, this run's area: the queue's next item. New check `tests/e2e/world-strike-people-parity.mjs`: world map
+  (and Three Isles) games from the lobby's settings (2-4 fleets, free-for-all and teams, carrier / domination / King
+  of the Hill), people and computers mixed. A person's picks go through the taps on a phone: a plane or ship picked,
+  then any square of an enemy territory it can hit (the attack card, Fire); nothing picked, an enemy army tapped (the
+  strike card listing every ship and plane in reach, Fire); the same card's "Attack with troops instead", then Roll
+  once or Blitz; an army picked up and an enemy army next door (the battle card), then "Fire ships/aircraft instead"
+  and Fire. Every pick's messages go to a server room from the seat's own device (between a volley's shots the
+  server's answer is the offline result) and must leave the same board; the same messages from another person are
+  refused. Also checked offline: each pick does something; the card is the one the taps call for; a strike fights no
+  troop battle, fires only the player's own ships and aircraft, the picked unit among them (the volley fires the
+  ones out of return fire's reach first, so the picked one may not be needed), and hurts only enemies in the tapped
+  territory (own units only by return fire on a shooter or those aboard it, never an ally); "Attack with troops
+  instead" fights the troop battle; "Fire ships/aircraft instead" fires and fights none. Rules: clean (seeds 1 and
+  2, 28 games, 7,477 picks compared, 6,107 wrong-device tries, 191 strikes by a picked unit (119 aircraft, 72
+  ships), 167 strike cards fired, 32 "troops instead" battles, 15 "ships/aircraft instead" volleys, 268 troops
+  destroyed). Nothing to fix.
+- Computer (backlog item "World map stand-offs", main cause fixed): with nothing else affordable a computer fleet
+  bought a Marine at its shipyard every turn, and a +240 "spend, the dock can wait" pull in `getCpuBuildAdjustment`
+  made that the top pick; those Marines stand on the yard's water until a ship carries them, so stuck games had 35-70
+  of them parked at a Three Isles yard (721 on the world map) and nothing else built for 40 turns. Now, with two
+  already waiting, the computer saves the money instead (a transport or a warship scores well once affordable), and a
+  Marine drop on a territory whose army is already 8+ and not outnumbered by more than a quarter is skipped too
+  (`15b-cpu-world.js`, `15c-cpu-brain.js`; a per-seat switch, `cpuStandoffSaveOff`, for benches). Measured with the
+  new `tests/e2e/world-standoff-bench.mjs` (Hard fleets, 2 fleets, carrier games): Three Isles to turn 40, 48 of 48
+  games end vs 36 of 48 before (seeds 4 and 5); world map to turn 30, 8 of 8 vs 6 of 8; one fleet with the change
+  against one without (3 seeds, 72 games), the one with it won 40 of 62 finished games.
+- Layout (priority B): `tests/e2e/text-fit.mjs` now also scans the world map's strike card (an F-35 over an enemy
+  army, nothing picked: "Attack with troops instead", the Army chip) and the battle card with "Fire ships/aircraft
+  instead" at 393x852, 393x660, 852x393 and 1440x900, and checks the switch key is there: nothing out of its box.
+- MSG (priority D): no game fix this run. Checked: the log text of 16 computer-only games, `js/online.js`, a hands-on
+  game at 852x393 and 393x660, and 16 browser tests (all pass; passport failed once under load, passes alone). The
+  layout fixes still wait on the unmerged branch claude/project-thread-ik0bhd (js/ui.js, css/app.css);
+  `tests/phone.mjs` stops at its turn-pill check (a test to update).
+- Verified: build, syntax, types, server tests (267), ui-smoke, full-game, text-fit, world strike parity (seeds 1
+  and 2), CPU world game parity (4 games).
+
 ## 2026-12-20 12:17 UTC: rules audit (a person's world map action phase through the real taps, offline and online): the rules held; three tap-layer problems fixed (a tap right after a march sent online could throw, a helicopter over land offered a landing that did nothing, the "keep attacking" note named the wrong land or stayed silent); layout clean (march sheet and battle card added to text-fit); MSG: the 2H help said "every stage" on an obstacle, fixed
 - Run note: hourly run, both games. The two mains had the same files (4127d91 / 2e32a3d, histories differ); nothing
   new from ChatGPT. Busy check: every commit in the last 90 minutes is an hourly run's, so both games were free. No

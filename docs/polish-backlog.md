@@ -246,10 +246,11 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   "Roll once" and "Blitz" on the battle card, "keep attacking" (2026-12-20 12:17,
   `tests/e2e/world-action-people-parity.mjs`; rules held; a tap right after a march sent online could throw, a
   helicopter over land offered a landing that did nothing, the "keep attacking" note named the wrong land or
-  stayed silent on a second win, all fixed)):
-  next, aircraft and ships striking armies on the world map through the real taps (a plane or ship picked, then an
-  enemy territory; the "Attack with troops instead" / "Fire ships/aircraft instead" switch on the card), offline
-  and online. Each wants a parity script like `targeting-parity.mjs`.
+  stayed silent on a second win, all fixed), aircraft and ships striking armies on the world map through the real
+  taps: a plane or ship picked then an enemy territory, the strike card's Fire, "Attack with troops instead" and
+  "Fire ships/aircraft instead" (2026-12-20 13:17, `tests/e2e/world-strike-people-parity.mjs`; rules held)):
+  next, Marine Raiders and SEAL Teams on the world map through the real taps (their best-of-two Risk dice, raids
+  from land and sea), offline and online. Each wants a parity script like `targeting-parity.mjs`.
 - [3] Question for the owner (win condition, not changed; found 2026-12-20 09:17 by `gauntlet-wave-parity.mjs`): on
   Three Isles, holding every territory wins in any mode (as agreed for world-style maps), so a Gauntlet or Harbor Town
   game there can be won in round 2-4 by taking the islands, without facing the later waves (7 of 24 test games).
@@ -268,7 +269,11 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   first destroyer or amphibious ship there, even one sharing a carrier's or another ship's square (the taken ship is
   moved off toward the new owner's yard). Boarding (Marines) is refused when anything shares the target's square.
   Should a SEAL capture also be kept off a ship with company, or is the SEAL meant to slip past them?
-- [2] World map stand-offs (found 2026-12-19 09:17, `cpu-world-game-parity.mjs`): in some 3-4 fleet world games
+- [2] World map stand-offs (found 2026-12-19 09:17, `cpu-world-game-parity.mjs`; main cause fixed 2026-12-20 13:17, see
+  Done: the computer bought Marines at its shipyard every turn, where they stand on the water for good). What's left:
+  measure 3-4 fleet world games and the massing of continent Marines with `tests/e2e/world-standoff-bench.mjs`
+  (`LAYOUT=world_map FLEETS=3`; world games are slow, ~1 minute each). The original notes:
+  in some 3-4 fleet world games
   (e.g. a carrier game, P1+P3 against P2+P4) the computer side holding most of the map keeps massing continent Marines
   (one fleet had 535 by turn 22, 850+ units on the board) instead of hunting the last enemy carrier or taking the last
   territories, so the game drags on and gets heavy on a phone. Where: `15b-cpu-world.js` (what it does with massed
@@ -308,6 +313,18 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   it off? (The computer no longer lays mines on its own side's yards either way.)
 
 ## Done
+- 2026-12-20 13:17: computer world-map stand-offs, main cause (`15b-cpu-world.js`, `15c-cpu-brain.js`): with nothing
+  else affordable, a computer fleet bought a Marine at its shipyard every turn (and a +240 "spend, the dock can wait"
+  pull in the brain layer made it the top pick), where it stands on the yard's water until a ship carries it: one
+  fleet had 70 parked there after 40 turns, another 721 on the world map, and nothing else was built. Now, with two
+  already waiting, the computer saves the money (a transport or a warship once affordable), and a Marine drop on a
+  territory whose army is already 8+ and not outnumbered by more than a quarter is skipped too. Measured with the
+  new `tests/e2e/world-standoff-bench.mjs` (Hard, 2 fleets, carrier games to turn 40): Three Isles 48 of 48 games
+  end vs 36 of 48 before; world map 8 of 8 vs 6 of 8 (turn 30); one fleet with the change against one without
+  (`OFF=alt`, 3 seeds): the one with it won 40 of 62 finished games.
+- 2026-12-20 13:17: aircraft and ships striking armies on the world map through the real taps, offline and online
+  (`tests/e2e/world-strike-people-parity.mjs`, new): rules held (28 games, 7,477 picks compared, 6,107 wrong-device
+  tries). Text-fit now also scans the strike card and the "Fire ships/aircraft instead" battle card.
 - 2026-12-20 12:17: a person's world map action phase through the real taps, offline and online
   (`tests/e2e/world-action-people-parity.mjs`, new): marches on the army sheet, boarding, landings, storming a shore,
   battles with Roll once / Blitz on the card, keep attacking. Rules held (20 games, 6,250 picks). Fixed: a tap after a

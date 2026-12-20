@@ -128,7 +128,10 @@ function getCpuBuildAdjustment(state, action) {
     if (enemyStealthAir >= 1 && !hasCruiser && bank < cruiserCost) adjustment -= 250;
   }
   const waitingForDock = state.islands.some((island) => island.owner === player && !island.hasDock && island.value >= 2);
-  if (waitingForDock && !canCpuBuildDockNow(state, player)) adjustment += 240;
+  // (Not for Marines at the yard on a world map: they only stand on its water until a ship carries them, and this
+  // pull had one fleet buy 70 of them over 40 turns and nothing else.)
+  const idleWorldMarine = action.unitType === 'marine' && WorldMap.isWorldState(state) && !cpuStandoffSaveOff.has(player);
+  if (waitingForDock && !canCpuBuildDockNow(state, player) && !idleWorldMarine) adjustment += 240;
   // Firepower per cost: helicopters (2 dice for 4) and submarines (2 dice at range 5 for 6)
   // outshoot destroyers and frigates for the money.
   const mix = (typeof window !== 'undefined' && window.__cpuMix) || { stealth_bomber: 60, submarine: 35, helicopter: 35 };

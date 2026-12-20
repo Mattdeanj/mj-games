@@ -217,6 +217,10 @@ for (const view of VIEWS) {
   const actionSteps = [
     ['world action, march sheet', `tapTarget('move');`],
     ['world action, battle card', `const t = tapTarget('move', true); if (t) { renderGame(s); tapTarget('attack'); }`],
+    // An F-35 over the enemy army: the strike card ("Attack with troops instead", the Army chip) with nothing picked,
+    // and the battle card with "Fire ships/aircraft instead" with the army picked up.
+    ['world action, strike card', `const t = tapTarget('move', true); if (t) { const e = s.units.find((u) => u.id === 'fit-enemy-0'); const air = createUnitFromRules(s, 1, 'f35', e.row, e.col, false); air.id = 'fit-air'; s.units.push(air); renderGame(s); clearSelectionState(); handleWorldTerritoryTap(currentGameState, e.row, e.col, false); }`],
+    ['world action, battle card with aircraft', `const t = tapTarget('move', true); if (t) { const e = s.units.find((u) => u.id === 'fit-enemy-0'); const air = createUnitFromRules(s, 1, 'f35', e.row, e.col, false); air.id = 'fit-air'; s.units.push(air); renderGame(s); tapTarget('attack'); }`],
   ];
   for (const [step, code] of actionSteps) {
     await page.evaluate((code) => window.__nw.run(`(() => {
@@ -258,7 +262,10 @@ for (const view of VIEWS) {
       isTouchInteraction = touch;
     })()`), code);
     const shown = await page.evaluate(() => { const c = document.querySelector('body > .combat-preview'); return c && !c.classList.contains('hidden') ? (c.querySelector('[data-risk-mode]') ? 'battle' : c.classList.contains('army-sheet') ? 'sheet' : 'card') : 'none'; });
-    if (shown !== (step.endsWith('battle card') ? 'battle' : 'sheet')) failures.push(`${view.name}: ${step} shows ${shown}`);
+    const want = /battle card/.test(step) ? 'battle' : /strike card/.test(step) ? 'card' : 'sheet';
+    const keys = await page.evaluate(() => [...document.querySelectorAll('body > .combat-preview [data-risk-prefer], body > .combat-preview [data-risk-normal]')].map((b) => b.textContent));
+    if (/strike card|with aircraft/.test(step) && !keys.length) failures.push(`${view.name}: ${step} has no switch key (troops instead / ships and aircraft instead)`);
+    if (shown !== want) failures.push(`${view.name}: ${step} shows ${shown}`);
     await scan(page, view, step);
   }
   await context.close();
@@ -271,4 +278,4 @@ if (failures.length) {
   console.log(`Text fit check FAILED (${failures.length} boxes).`);
   process.exit(1);
 }
-console.log(`Text fit check passed. (${VIEWS.length} screens, ${MINE.length + 5} views each)`);
+console.log(`Text fit check passed. (${VIEWS.length} screens, ${MINE.length + 7} views each)`);

@@ -233,9 +233,22 @@ function evaluateCpuWorldAction(state, action, difficulty) {
   }
 
   if (action.type === 'build_unit' && action.unitType === 'marine') {
+    const id = action.worldDrop ? action.territoryId : WorldMap.getTerritoryAt(state, action.row, action.col);
+    const need = id ? plan.need(id) : 0;
+    // A stand-off: our army here is already big and the enemy's beside it only keeps pace, so one more Marine
+    // changes nothing, and two sides doing this every turn mass hundreds without ever attacking. Save the money
+    // instead (a ship to hunt their carrier or a landing on empty islands scores well once it's affordable).
+    // A real gap (they outnumber us by more than a quarter) is still filled.
+    const mine = plan.mineIn.get(id) || 0;
+    if (!cpuStandoffSaveOff.has(player)) {
+      if (id && mine >= CPU_STANDOFF_STACK && need <= Math.ceil(mine / 4)) return -15;
+      // Marines raised at the shipyard stand on its water until a ship carries them. With two or more already
+      // waiting there, another one is money thrown away (games were seen with 70 Marines parked at a yard and
+      // nothing else built for 40 turns): save it, so a transport or a warship can be bought.
+      if (!id && state.units.filter((unit) => unit.owner === player && unit.hp > 0 && WorldMap.isFootTroop(unit) &&
+        !unit.transportedByUnitId && !WorldMap.getTerritoryAt(state, unit.row, unit.col)).length >= 2) return -15;
+    }
     if (!action.worldDrop) return 10; // Marines at the shipyard are slow on this map; raise them on land.
-    const id = action.territoryId;
-    const need = plan.need(id);
     const opportunity = (plan.links[id] || [])
       .filter((next) => !plan.isMine(plan.islandById.get(next)?.owner))
       .reduce((best, next) => Math.max(best, plan.territoryValue(next)), 0);
@@ -338,6 +351,10 @@ function getCpuWorldTransportBonus(state, action) {
 
 // Hook the world layer into the general CPU. (Tests can switch it off per seat to compare.)
 const cpuWorldStrategyOff = new Set();
+// Stand-off saving (see the Marine drop above): the army size from which a drop that only keeps pace is skipped.
+// Tests can switch it off per seat (tests/e2e/world-standoff-bench.mjs).
+const CPU_STANDOFF_STACK = 8;
+const cpuStandoffSaveOff = new Set();
 const usesCpuWorldStrategy = (state, player) => WorldMap.isWorldState(state) && !cpuWorldStrategyOff.has(player);
 const getLegalActionsBase = getLegalActions;
 getLegalActions = function getLegalActionsWithWorld(state, player) {
