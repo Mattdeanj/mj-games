@@ -233,9 +233,11 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   `tests/e2e/undo-game-parity.mjs`), drones and cruiser radar stripping stealth, probed square by square (2026-12-20
   01:17, `tests/e2e/stealth-strip-parity.mjs`), the attack card's odds against what both engines roll (2026-12-20
   02:17, `tests/e2e/preview-odds-parity.mjs`), ramming probed next to every target, with the Ram card's preview
-  (2026-12-20 03:17, `tests/e2e/ram-parity.mjs`)): next, the attack card's battleship fire patterns and Saturation
-  strike against both engines (the odds check covers guns, torpedo, Tomahawk and special weapons only). Each wants a
-  parity script like `targeting-parity.mjs`.
+  (2026-12-20 03:17, `tests/e2e/ram-parity.mjs`), the attack card's battleship fire patterns and Saturation strike
+  (2026-12-20 04:17, `tests/e2e/pattern-odds-parity.mjs`, `tests/e2e/saturation-parity.mjs`)): next, the computer's
+  use of battleship patterns and Saturation-style focus fire over whole games, offline and online (does it pick
+  patterns the card offers, and do its pattern shots keep the escort rule). Each wants a parity script like
+  `targeting-parity.mjs`.
 - [3] Question for the owner (return fire, not changed; found 2026-12-20 01:17 by `stealth-strip-parity.mjs`): when a
   surfaced submarine attacks and the defender's side has a drone over it, a defender that can't attack subs (an
   air-defence cruiser, `canAttackSub: false`) still fires back at it. Both engines do this
@@ -285,6 +287,12 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   it off? (The computer no longer lays mines on its own side's yards either way.)
 
 ## Done
+- 2026-12-20 04:17: battleship fire patterns and Saturation strike audit (`tests/e2e/pattern-odds-parity.mjs`,
+  `tests/e2e/saturation-parity.mjs`, new): 500 pattern boards in team games, 1,500 shots each through both engines,
+  which agree; no own or teammate's unit hit, nothing outside the pattern hit, escorts always shield the target;
+  Saturation's attacks all ones the server takes, never at a teammate. Fixed the card's convoy pattern forecast
+  (`12a-combat-preview.js`, display only): the other two dice wear down escorts or land on a destroyer target as an
+  escort; the B-2 stick walk now follows the engines' single-die rule exactly.
 - 2026-12-20 03:17: ramming audit (`tests/e2e/ram-parity.mjs`, new): 1,000 probe boards (2 fleets and 4 in teams, clear
   and fog), 1,079 rams through both engines: the Ram card and the computer offer exactly the rams the rule allows,
   client and server leave the same board, the escort rule holds (an escort of the target's own fleet sinks in its

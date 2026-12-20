@@ -28030,12 +28030,21 @@
           fixedDamage = 2;
           weapon = special === 'fire_torpedo' ? 'Torpedo' : 'Tomahawk';
         } else if (primary.type === 'battleship' && special && getBattleshipResolvedAttackMode(special) !== BATTLESHIP_ATTACK_MODES.unit) {
-          const extra = getUnitAttackDice(primary, target, state) - (currentUnitRules?.battleship?.attackDice || 0);
-          dice = 1 + Math.max(0, extra);
+          const extra = Math.max(0, getUnitAttackDice(primary, target, state) - (currentUnitRules?.battleship?.attackDice || 0));
+          dice = 1 + extra;
           pHit = 1 - getAttackHitChance(primary, target);
           perDie = true;
           weapon = 'Railgun salvo';
-          notes.push('Splash dice also hit neighbouring units');
+          if (getBattleshipResolvedAttackMode(special) === BATTLESHIP_ATTACK_MODES.convoy) {
+            // getBattleshipModeTargets: one die on the target, one on each of up to two more units on its
+            // square, then the bonus dice on the target. A die on a unit an escort shields still wears it down.
+            const others = getEligibleBattleshipSplashTargets(state, primary, target.row, target.col)
+              .filter((candidate) => candidate.id !== target.id).slice(0, 2);
+            if (others.length) stick = [null, ...others, ...Array(extra).fill(null)];
+            notes.push('Splash dice also hit the other units on that square');
+          } else {
+            notes.push('Splash dice also hit neighbouring units');
+          }
         } else if (primary.type === 'stealth_bomber' && group.length === 1) {
           const others = getTileUnits(state, target.row, target.col).filter((candidate) =>
             candidate.id !== target.id && !candidate.isAircraft && !candidate.dockedOnCarrierId &&
@@ -28044,7 +28053,7 @@
           pHit = 1 - getAttackHitChance(primary, target);
           perDie = true;
           // The stick's other bombs land on the rest of the convoy: a hit there still wears down the escorts.
-          if (others.length) stick = others.length === 1 ? [null, null, others[0].id] : [null, others[0].id, others[1].id];
+          if (others.length) stick = others.length === 1 ? [null, null, others[0]] : [null, others[0], others[1]];
           weapon = 'JDAM bombs';
           if (others.length) notes.push('The bomb stick spreads across the convoy');
         } else {
@@ -28178,18 +28187,22 @@
                 let nextFlare = flare;
                 entry.stick.forEach((aim, index) => {
                   const hit = Boolean(mask & (1 << index));
-                  chance *= hit ? entry.pHit : 1 - entry.pHit;
+                  const aimHit = aim === null ? entry.pHit : 1 - getAttackHitChance(entry.group[0], aim);
+                  chance *= hit ? aimHit : 1 - aimHit;
                   if (!hit) return;
                   if (aim === null) {
                     if (nextHp > 0) [esc, nextHp, nextFlare] = landHits(esc, nextHp, nextFlare, 1, { perDie: true });
                     return;
                   }
-                  const slot = escortIds.indexOf(aim);
+                  // applySingleDieAttackToTarget on that unit: a destroyer takes it itself; anything else is
+                  // shielded by the first destroyer of its own fleet still afloat on the square (the target too).
+                  if (aim.owner !== target.owner) return;
+                  const slot = escortIds.indexOf(aim.id);
                   esc = esc.slice();
-                  if (slot >= 0) { if (esc[slot] > 0) esc[slot] -= 1; return; }
-                  // A bomb on another ship of the convoy is soaked by an escort still afloat.
-                  const afloat = esc.findIndex((value) => value > 0);
-                  if (afloat >= 0) esc[afloat] -= 1;
+                  if (aim.type === 'destroyer') { if (slot >= 0 && esc[slot] > 0) esc[slot] -= 1; return; }
+                  const shield = roundRobin.find((id) => (id === target.id ? nextHp : esc[escortIds.indexOf(id)]) > 0);
+                  if (shield === target.id) nextHp -= 1;
+                  else if (shield) esc[escortIds.indexOf(shield)] -= 1;
                 });
                 add(esc, nextHp, nextFlare, chance);
               }

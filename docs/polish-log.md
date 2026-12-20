@@ -3,6 +3,49 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-20 04:17 UTC: rules audit (battleship fire patterns and Saturation strike, offline and online): both engines agree and the rules held; the attack card under-forecast the convoy pattern, fixed; MSG: a reroll picked on a die a rig change took away spent a reroll for nothing, fixed
+- Run note: hourly run, both games. The two mains had the same files (54c862c / 8b76bd2, histories differ); nothing
+  new from ChatGPT. Busy check: every commit in the last 90 minutes is an hourly run's, so both games were free. No
+  other run was working. The offline copy (1797736814-1484) was current at the start.
+- Rules audit, this run's area: the queue's next item, the attack card's battleship fire patterns and Saturation
+  strike (the odds check covered guns, torpedo, Tomahawk and special weapons only). Two new checks:
+  - `tests/e2e/pattern-odds-parity.mjs`: seeded boards in a 4-fleet team game (1+3 v 2+4): a battleship of yours
+    2-4 squares from an enemy, escort destroyers and other units on its square (some another enemy fleet's),
+    enemies, your own and a teammate's units on the squares a pattern splashes, damaged units, flares, veterans, a
+    frigate nearby. With the vertical, horizontal or convoy pattern picked on the card, the card's forecast (sink,
+    damage, HP lost to return fire, losing the battleship) is compared with 1,500 shots through each engine; the
+    engines are compared with each other (damage to the target and to everything else); and on every shot: no own
+    or teammate's unit is hit, nothing outside the pattern's squares is hit, and the target takes no damage while an
+    escort destroyer of its fleet is still afloat on its square.
+  - `tests/e2e/saturation-parity.mjs`: the card's Saturation strike key pressed for real (offline) on random mixed
+    squares in a team game; every attack it sends is checked against the server's attack checks and its
+    `resolveAttack`; it never fires at a teammate's or your own unit or off the square; the key shows only with two
+    or more enemies you can hit; the toast's count matches the units gone.
+- Results: engines agree and every rule held (seeds 1 and 2: 500 pattern boards, 375,000 shots per engine, ~195
+  with escorts; Saturation 60 boards, 104 attacks, 40 units sunk). The card did not: on 18 to 21 boards per seed,
+  all convoy pattern, its forecast was too low (a carrier with an escort and another ship: damage 0.36 vs 0.51; a
+  Marine behind two escorts: 0% sink vs 29%; a destroyer with two more units: 50% vs 75%). The convoy pattern's
+  other two dice land on the other units on that square, and a hit there is soaked by the first destroyer of that
+  unit's fleet still afloat, which can be the target itself or its escort; the card counted the target's die and
+  its bonus dice only. Fixed in `client/src/app/12a-combat-preview.js` (display only): the convoy pattern is followed
+  die by die in `getBattleshipModeTargets` order, as the B-2 stick is, and that stick walk now follows
+  `applySingleDieAttackToTarget` exactly (a destroyer takes its own die; another unit's die is soaked by the first
+  destroyer of its own fleet afloat there, target included; another fleet's units don't touch the target; each die
+  uses its own hit chance). Both seeds pass after; the odds check (`preview-odds-parity.mjs`, 150 boards) still
+  passes. The card's note for the convoy pattern now says "Splash dice also hit the other units on that square".
+- Layout (priority B): text fit (4 screens, 18 views): pass; the card with the convoy pattern picked at 393x852,
+  393x660, 852x393 and 1280x800: no text out of its box. Build, syntax, types, server tests (267), UI smoke and the
+  full game pass.
+- MSG (priority D): in the dice tray, a die picked for a reroll stayed picked after a mid-roll rig change took it
+  away (a locker switched off, fewer tires aired down, a terrain mode change, a Shovel's fresh roll), so the key
+  still read "Reroll 1 die" and pressing it spent one of the stage's rerolls and rolled nothing. The tray now drops
+  picks whose die is gone (`js/tray.js`), and the engine refuses a reroll naming no die it can roll ("Pick the dice
+  to reroll."; the bump die, ids not in the roll, or a non-list), so none is spent (`js/engine.js`, the only guard
+  online). New check `tests/stale-pick.mjs` (fails before, passes after). Before/after:
+  /mnt/project-files/msg-fixes/stale-reroll-pick-before-after.png. MSG unit tests (50), smoke, offline, dice,
+  full game and a11y pass. The five open layout problems still wait on the unmerged branch
+  claude/project-thread-ik0bhd (`js/ui.js`, `css/app.css`).
+
 ## 2026-12-20 03:17 UTC: rules audit (ramming, probed next to every target, offline and online): both engines agree and the rule held, nothing to fix; MSG: the online room server no longer fails on a room asked for with odd seats
 - Run note: hourly run, both games. The two mains had the same files (0db62ed / ba38c8a, histories differ); nothing
   new from ChatGPT. Busy check: every commit in the last 90 minutes is an hourly run's, so both games were free. The
