@@ -408,6 +408,28 @@
     return taken;
   }
 
+  /**
+   * A SEAL Team's raid on a world-map territory follows the troops' rule: land is
+   * only taken once no enemy is left in it. Returns false when enemies still hold it.
+   */
+  function canSealRaidTerritory(state, territoryId, player, isAllied) {
+    return !territoryHasEnemy(state, territoryId, player, isAllied);
+  }
+
+  /** A SEAL raid that takes a world-map territory takes it as troops would: its dock and stored resources too. */
+  function takeTerritoryBySealRaid(state, territoryId, player) {
+    const island = getTerritoryIsland(state, territoryId);
+    if (!island) return;
+    island.owner = player;
+    const docks = (state.units || []).filter((candidate) => candidate.type === 'dock' && candidate.hp > 0 &&
+      getTerritoryAt(state, candidate.row, candidate.col) === territoryId);
+    docks.forEach((dock) => { dock.owner = player; });
+    island.hasDock = docks.length > 0;
+    const raided = island.storedResources || 0;
+    island.storedResources = 0;
+    if (raided && state.players && state.players[player]) state.players[player].bank += raided;
+  }
+
   /** Continents a player holds every territory of, and the Marines that earns. */
   /**
    * Continent bonus for a player. A continent held entirely by one player pays its
@@ -1218,6 +1240,8 @@
     getTroopMoveBlock,
     troopsIgnoreStackLimit,
     applyTroopCaptures,
+    canSealRaidTerritory,
+    takeTerritoryBySealRaid,
     getContinentBonus,
     grantContinentBonus,
     getContinentHolders,

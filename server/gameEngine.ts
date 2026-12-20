@@ -59,6 +59,8 @@ export const worldMapRules = require('../shared/world-map.js') as {
   getTerritoryAttackRange: TerritoryRangeFn;
   isWorldState: (state: GameState) => boolean;
   applyTroopCaptures: (state: GameState, units: Unit[], isAllied: AlliedFn) => Array<{ territoryId: string }>;
+  canSealRaidTerritory: (state: GameState, territoryId: string, player: UnitOwner, isAllied: AlliedFn) => boolean;
+  takeTerritoryBySealRaid: (state: GameState, territoryId: string, player: PlayerNumber) => void;
   grantContinentBonus: (state: GameState, player: PlayerNumber, labelFor?: ((player: PlayerNumber) => string) | null, isAllied?: (state: GameState, a: UnitOwner, b: UnitOwner) => boolean) => number;
   getContinentBonus: (state: GameState, player: PlayerNumber, isAllied?: (state: GameState, a: UnitOwner, b: UnitOwner) => boolean) => { total: number; continents: string[]; shared: string[] };
   canPlaceReinforcement: (state: GameState, player: PlayerNumber, row: number, col: number, isAllied: AlliedFn) => boolean;
@@ -4767,7 +4769,13 @@ export function deploySealTeam(
   const island = getIslandAtCell(nextState, targetRow, targetCol);
   // An enemy island only: a teammate's island is never taken (as the action menu offers).
   if (island && island.owner && !areOwnersAllied(nextState, island.owner, seal.owner) && isPlayerNumber(seal.owner)) {
+    // World maps: land with enemies still in it can't be raided (troops must clear it first).
+    const worldTerritory = island.territoryId && worldMapRules.isWorldState(nextState) ? island.territoryId : null;
+    if (worldTerritory && !worldMapRules.canSealRaidTerritory(nextState, worldTerritory, seal.owner, areOwnersAllied)) {
+      return nextState;
+    }
     island.owner = seal.owner;
+    if (worldTerritory) worldMapRules.takeTerritoryBySealRaid(nextState, worldTerritory, seal.owner);
     nextState.units.forEach((unit) => {
       if (
         unit.row === island.row &&

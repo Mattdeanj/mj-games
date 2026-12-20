@@ -1666,7 +1666,13 @@ function applyLocalDeploySealTeam(actorId, targetRow, targetCol) {
   const island = getIslandAtCell(nextState, targetRow, targetCol);
   // An enemy island only: a teammate's island is never taken (as the action menu offers).
   if (island?.owner && !areOwnersAllied(nextState, island.owner, seal.owner)) {
+    const worldTerritory = island.territoryId && WorldMap.isWorldState(nextState) ? island.territoryId : null;
+    if (worldTerritory && !WorldMap.canSealRaidTerritory(nextState, worldTerritory, seal.owner, areOwnersAllied)) {
+      showToast('Enemy troops still hold ' + (island.territoryName || 'that land') + ': clear them out first.');
+      return;
+    }
     island.owner = seal.owner;
+    if (worldTerritory) WorldMap.takeTerritoryBySealRaid(nextState, worldTerritory, seal.owner);
     nextState.units.forEach((unit) => {
       if (
         unit.row === island.row &&

@@ -34,6 +34,11 @@ function getArmyMovers(state, army) {
   return ready.length === troops.length ? ready.slice(0, ready.length - 1) : ready;
 }
 
+/** The movers that board a ship from the boarding sheet: Marines and Raiders (a SEAL Team boards with its own Board key). */
+function getArmyBoarders(state, army) {
+  return getArmyMovers(state, army).filter((unit) => unit.type !== 'seal');
+}
+
 /** Where this army can go: territory id per highlighted square (plus water squares to board a ship). */
 function getArmyTargets(state, army) {
   const targets = new Map();
@@ -51,11 +56,14 @@ function getArmyTargets(state, army) {
   if (state.phase !== 'action') return targets;
   if (movers.length) {
     // Ships next to the territory with room aboard.
-    getValidMovesForUnit(movers[0], state).forEach(([row, col]) => {
-      if (!WorldMap.getTerritoryAt(state, row, col) && getFreeTroopSpace(state, army.owner, row, col) > 0) {
-        targets.set(getTileKey(row, col), { kind: 'board', row, col });
-      }
-    });
+    const boarders = getArmyBoarders(state, army);
+    if (boarders.length) {
+      getValidMovesForUnit(boarders[0], state).forEach(([row, col]) => {
+        if (!WorldMap.getTerritoryAt(state, row, col) && getFreeTroopSpace(state, army.owner, row, col) > 0) {
+          targets.set(getTileKey(row, col), { kind: 'board', row, col });
+        }
+      });
+    }
     const probe = movers.length === 1 ? movers[0] : movers;
     const moves = movers.length === 1 ? getValidMovesForUnit(probe, state) : getValidMovesForGroup(probe, state);
     moves.forEach(([row, col]) => {
@@ -360,7 +368,7 @@ function executeArmySheet() {
     return;
   }
   if (sheet.kind === 'board') {
-    const units = getArmyMovers(state, { territoryId: sheet.from, owner: state.activePlayer }).slice(0, count).map((unit) => unit.id);
+    const units = getArmyBoarders(state, { territoryId: sheet.from, owner: state.activePlayer }).slice(0, count).map((unit) => unit.id);
     selectedUnitId = null;
     sendTroopMoves(units.map((id) => () => ({ unitId: id, toRow: sheet.row, toCol: sheet.col })));
     return;
@@ -617,7 +625,7 @@ function handleWorldTerritoryTap(state, row, col, fromToken) {
       return true;
     }
     if (target?.kind === 'board') {
-      const movers = getArmyMovers(state, selectedArmy);
+      const movers = getArmyBoarders(state, selectedArmy);
       const space = getFreeTroopSpace(state, selectedArmy.owner, row, col);
       const max = Math.min(movers.length, space);
       if (max < 1) {

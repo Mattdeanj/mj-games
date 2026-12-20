@@ -3,6 +3,39 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-20 14:17 UTC: rules audit (Marine Raiders and SEAL Teams on the world map through a person's taps, offline and online): a SEAL raid took land enemy troops still held, both engines, fixed; the boarding sheet sent SEALs that swam beside the ship, fixed; the best-of-two dice and loss order held; layout clean (battle card with Raiders and SEALs added to text-fit); MSG: checked, nothing to fix outside the files an open branch holds
+- Run note: hourly run, both games. The two mains had the same files (0df9711 / 73c43f3, histories differ); nothing
+  new from ChatGPT. Busy check: every commit in the last 90 minutes is an hourly run's, so both games were free. No
+  other run was working. The offline copy (1797775843-a076) was current at the start.
+- Rules audit, this run's area: the queue's next item. New check `tests/e2e/world-elite-people-parity.mjs`, built on
+  `world-action-people-parity.mjs` (same games and taps), with about a third of every fleet's Marines made Raiders or
+  SEALs as they appear and SEALs aboard a person's ships; a person also presses the SEAL raid key on any target it
+  lists. Checked: online from the seat's own device gives the same board (another person's device refused); in the
+  first round of every battle with elites the best-of-two dice are as many as the Raiders/SEALs in the fight (the
+  troop that stays home is a Marine when there is one; 3/2 dice limits); after "Roll once" the cheapest troops fell
+  first (Raiders, Marines, SEALs, the lead last); SEAL raids spend the SEAL and the ship's action.
+- Fixed (rule restored, both engines): a SEAL raid from a ship next to enemy land took the whole territory with the
+  enemy's troops still standing in it (the world map's rule: land changes hands only when no enemy is left in it,
+  `applyTroopCaptures`), and flipped only a dock on the territory's first square. Now the raid key lists only land
+  no enemy holds, both engines refuse the rest (`WorldMap.canSealRaidTerritory`), and a raid takes the land as troops
+  do, docks and stored resources included (`WorldMap.takeTerritoryBySealRaid`; `08-unit-rules.js`,
+  `14-local-engine.js`, `server/gameEngine.ts`). Test: `server/tests/world-seal-raid.test.ts` (fails before, passes
+  after). Owner question added to the backlog: whether a world-map SEAL raid should do something else.
+- Fixed (tap layer): the army's boarding sheet sent the army's first movers, often SEALs, which swim, so they ended
+  on the ship's square without boarding ("boarding 1 put 0 aboard"). It now sends Marines and Raiders (whose room the
+  sheet counts); SEALs keep their own Board key (`getArmyBoarders`, `12f-risk-armies.js`).
+- Results after the fixes: seeds 1 and 2, 20 games, 5,945 picks compared online, 203 battles with elites (dice
+  checked in each first round), 80 "Roll once" loss orders, 98 SEAL raids (58 on land), 1,365 raids on held land
+  tried offline (all refused, never listed) and 429 online (all refused). Not reproduced: once, before the boarding
+  fix, the server refused a 4-troop march the client allowed ("Destination is not a valid move"); not seen in the
+  20 games after it.
+- Layout (priority B): `tests/e2e/text-fit.mjs` now also opens the battle card with Raiders and SEALs on both sides
+  (its "keep the best" note, starred dice counts) at 393x852, 393x660, 852x393 and 1440x900: nothing out of its box.
+- MSG (priority D): no game fix this run. `tests/phone.mjs`'s turn-pill checks pass now (no FAIL up to batch 24);
+  the layout fixes still wait on the unmerged branch claude/project-thread-ik0bhd (js/ui.js, css/app.css).
+- Verified: build, syntax, types, server tests (269), ui-smoke, full-game, text-fit, world elite parity (seeds 1
+  and 2).
+
 ## 2026-12-20 13:17 UTC: rules audit (aircraft and ships striking armies on the world map through the real taps, offline and online): the rules held; computer world-map stand-offs: it stopped buying Marines that only sit at its shipyard, so stuck games end; layout clean (strike cards added to text-fit); MSG: checked, nothing to fix outside the files an open branch holds
 - Run note: hourly run, both games. The two mains had the same files (0e807de / 96ce419, histories differ); nothing
   new from ChatGPT. Busy check: every commit in the last 90 minutes is an hourly run's, so both games were free. No

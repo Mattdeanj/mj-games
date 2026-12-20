@@ -248,9 +248,17 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   helicopter over land offered a landing that did nothing, the "keep attacking" note named the wrong land or
   stayed silent on a second win, all fixed), aircraft and ships striking armies on the world map through the real
   taps: a plane or ship picked then an enemy territory, the strike card's Fire, "Attack with troops instead" and
-  "Fire ships/aircraft instead" (2026-12-20 13:17, `tests/e2e/world-strike-people-parity.mjs`; rules held)):
-  next, Marine Raiders and SEAL Teams on the world map through the real taps (their best-of-two Risk dice, raids
-  from land and sea), offline and online. Each wants a parity script like `targeting-parity.mjs`.
+  "Fire ships/aircraft instead" (2026-12-20 13:17, `tests/e2e/world-strike-people-parity.mjs`; rules held), Marine
+  Raiders and SEAL Teams on the world map through the real taps: best-of-two Risk dice, the loss order, SEAL raids
+  from ships, boarding (2026-12-20 14:17, `tests/e2e/world-elite-people-parity.mjs`; a SEAL raid took land enemy
+  troops still held, both engines, fixed; the boarding sheet sent SEALs, which swam beside the ship, fixed)):
+  next, the world map's King of the Hill and domination scoring through a person's turns (the hill territory, held
+  counts at the end of each round), offline and online. Each wants a parity script like `targeting-parity.mjs`.
+- [3] Question for the owner (rule, not changed; found 2026-12-20 14:17 by `world-elite-people-parity.mjs`): on world
+  maps a SEAL raid on enemy land now follows the troops' rule (only when no enemy is left in it; it then takes the
+  land with its dock and stored resources, and the SEAL is spent). Before, it took land with enemy troops still
+  standing in it. Should a SEAL raid on the world map do something else, such as fight the troops there with its
+  best-of-two die, or not take land at all (SEALs only take ships, harbors and towers there)?
 - [3] Question for the owner (win condition, not changed; found 2026-12-20 09:17 by `gauntlet-wave-parity.mjs`): on
   Three Isles, holding every territory wins in any mode (as agreed for world-style maps), so a Gauntlet or Harbor Town
   game there can be won in round 2-4 by taking the islands, without facing the later waves (7 of 24 test games).
@@ -313,6 +321,14 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   it off? (The computer no longer lays mines on its own side's yards either way.)
 
 ## Done
+- 2026-12-20 14:17: world map SEAL raids and boarding (`shared/world-map.js`, `08-unit-rules.js`,
+  `14-local-engine.js`, `server/gameEngine.ts`, `12f-risk-armies.js`): a SEAL raid from a ship took a whole enemy
+  territory with the enemy's troops still standing in it (both engines), and a territory raid flipped only a dock on
+  the territory's first square; now the raid key lists only land no enemy holds, both engines refuse the rest, and a
+  raid takes the land as troops do (its docks and stored resources). The army's boarding sheet sent SEAL Teams,
+  which swam onto the ship's square without boarding; it now sends Marines and Raiders (SEALs keep their own Board
+  key). Checks: `tests/e2e/world-elite-people-parity.mjs`, `server/tests/world-seal-raid.test.ts`, a text-fit view of
+  the battle card with Raiders and SEALs.
 - 2026-12-20 13:17: computer world-map stand-offs, main cause (`15b-cpu-world.js`, `15c-cpu-brain.js`): with nothing
   else affordable, a computer fleet bought a Marine at its shipyard every turn (and a +240 "spend, the dock can wait"
   pull in the brain layer made it the top pick), where it stands on the yard's water until a ship carries it: one

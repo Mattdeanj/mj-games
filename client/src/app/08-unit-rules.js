@@ -299,7 +299,11 @@ function getSealDeploymentTargetsForUnit(unit, state) {
 
     const island = getIslandAtCell(state, row, col);
     if (island?.owner && !areOwnersAllied(state, island.owner, unit.owner)) {
-      targets.push({ type: 'island', row, col });
+      // World maps: land with enemies still in it can't be raided (troops must clear it first).
+      if (!island.territoryId || !WorldMap.isWorldState(state) ||
+        WorldMap.canSealRaidTerritory(state, island.territoryId, unit.owner, areOwnersAllied)) {
+        targets.push({ type: 'island', row, col });
+      }
       return;
     }
 

@@ -220,6 +220,8 @@ for (const view of VIEWS) {
     // An F-35 over the enemy army: the strike card ("Attack with troops instead", the Army chip) with nothing picked,
     // and the battle card with "Fire ships/aircraft instead" with the army picked up.
     ['world action, strike card', `const t = tapTarget('move', true); if (t) { const e = s.units.find((u) => u.id === 'fit-enemy-0'); const air = createUnitFromRules(s, 1, 'f35', e.row, e.col, false); air.id = 'fit-air'; s.units.push(air); renderGame(s); clearSelectionState(); handleWorldTerritoryTap(currentGameState, e.row, e.col, false); }`],
+    // Raiders and SEALs on both sides: the battle card's best-of-two note and starred dice counts.
+    ['world action, battle card with Raiders and SEALs', `const t = tapTarget('move', true); if (t) { s.units.forEach((u) => { const m = /^fit-(marine|enemy)-(\\d+)$/.exec(u.id); if (m && Number(m[2]) < 4) u.type = Number(m[2]) % 2 ? 'seal' : 'marine_raider'; }); renderGame(s); tapTarget('attack'); }`],
     ['world action, battle card with aircraft', `const t = tapTarget('move', true); if (t) { const e = s.units.find((u) => u.id === 'fit-enemy-0'); const air = createUnitFromRules(s, 1, 'f35', e.row, e.col, false); air.id = 'fit-air'; s.units.push(air); renderGame(s); tapTarget('attack'); }`],
   ];
   for (const [step, code] of actionSteps) {
@@ -266,6 +268,7 @@ for (const view of VIEWS) {
     const keys = await page.evaluate(() => [...document.querySelectorAll('body > .combat-preview [data-risk-prefer], body > .combat-preview [data-risk-normal]')].map((b) => b.textContent));
     if (/strike card|with aircraft/.test(step) && !keys.length) failures.push(`${view.name}: ${step} has no switch key (troops instead / ships and aircraft instead)`);
     if (shown !== want) failures.push(`${view.name}: ${step} shows ${shown}`);
+    if (/Raiders and SEALs/.test(step) && !(await page.evaluate(() => /keep the best/.test((document.querySelector('body > .combat-preview') || {}).textContent || '')))) failures.push(`${view.name}: ${step} has no best-of-two note`);
     await scan(page, view, step);
   }
   await context.close();
