@@ -322,6 +322,9 @@ Checked, not a problem:
   `js/tray.js`. Check: tests/twoh-help.mjs (fails before, passes after). Before/after:
   /mnt/project-files/msg-fixes/twoh-obstacle-help-before-after.png.
 Open:
+- Checked 2026-12-20 18:30 UTC: 51 unit tests and the atlas, expedition replay and living-trails browser tests pass;
+  `js/badges.js` (patch art, labels) and `js/hand.js` (gear cards, fan, screen-reader labels) read through, clean.
+  Nothing to fix outside `js/ui.js` / `css/app.css` (held by the branch below until 2026-12-22 01:35 UTC).
 - Checked 2026-12-20 17:30 UTC: 150 computer-only games (quick and trail list, 2-4 drivers, Weekend, Boss and Rookie)
   with every log line scanned for broken text ("undefined", "NaN", "1 points" and the like): clean, every game
   finished. The online room view (`viewFor`, server/msgRooms.ts) keeps other drivers' Drone Survey peeks and hidden
