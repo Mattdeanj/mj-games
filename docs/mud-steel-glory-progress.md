@@ -283,6 +283,13 @@ Checked, not a problem:
   order) decided it. It now says "wins: tied for the fullest list, with the most points (31)." or "...and on points,
   and first in the turn order." (an outright win reads as before). Wording only; the winner is unchanged. js/engine.js.
   Check: the new test in tests/expedition.test.mjs (fails before, passes after). Log text, so no screenshot.
+- 2026-12-20 08:30 UTC: checked, nothing to fix outside the files the unmerged branch claude/project-thread-ik0bhd holds
+  (`js/ui.js`, `css/app.css`): 480 computer-only games (2-4 drivers, weekend and boss, both modes, ~192,000 actions):
+  the computers never sent an action the engine refused and no game stalled; `js/online.js` read through (sign-in,
+  reconnects, timeouts, reminders): nothing to fix; a 260-step solo game at 320x568, 568x320, 393x660 and 1280x800
+  scanned for text out of its box: only toasts and the "Stage 2 clear" banner caught mid-slide (ui.js/app.css, and
+  transient). a11y, guided, trail list, stale pick, motion switch, living trails, layout, dice and dashboard tests pass.
+  No game file changed.
 
 Open:
 - Blocked 2026-12-19 23:30 UTC: the five layout problems below are all in `js/ui.js` / `css/app.css`, which the
