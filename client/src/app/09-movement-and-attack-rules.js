@@ -326,7 +326,10 @@ function canGroupActDuringCurrentPhase(state, units) {
   return state.phase === 'build' && units.every((unit) => isMarineRaiderBuildReadyUnit(unit));
 }
 
-function getMarineRaiderDeploymentTiles(state, owner) {
+// seenOnly: the squares as the side sees them, for lighting the board. In fog a square that holds only enemies the
+// side can't see is lit like a free one, or the dark square would show where they are; the drop itself still checks
+// every unit (handleTileClick, applyLocalBuildUnit and the server use the full list).
+function getMarineRaiderDeploymentTiles(state, owner, seenOnly = false) {
   if (!state || !owner || !currentConfig) {
     return [];
   }
@@ -348,7 +351,8 @@ function getMarineRaiderDeploymentTiles(state, owner) {
         continue;
       }
 
-      const tileUnits = getTileUnits(state, row, col);
+      const tileUnits = getTileUnits(state, row, col)
+        .filter((unit) => !seenOnly || areOwnersAllied(state, unit.owner, owner) || isUnitVisibleToOwner(state, owner, unit));
       if (tileUnits.some((unit) => !areOwnersAllied(state, unit.owner, owner))) {
         continue;
       }

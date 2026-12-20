@@ -3,6 +3,36 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-20 19:17 UTC: rules audit (the world map's build phase in fog and storms, through a person's taps, offline and online): with the Marine Raiders key pressed the board left dark the squares where hidden enemies stood, fixed; Raider drops, Marine buys and placements agree offline and online; layout clean; MSG: checked, nothing to fix outside the files an open branch holds
+- Run note: hourly run, both games. The two mains had the same files (813b2be / 1b40a05, histories differ); nothing
+  new from ChatGPT. Busy check: every commit in the last 90 minutes is an hourly run's, so both games were free. No
+  other run was working. The offline copy (1797788538-5223) was current at the start.
+- Rules audit, this run's area: the queue's next item. New check `tests/e2e/world-fog-build-people-parity.mjs`, built
+  on `world-build-people-parity.mjs` (same taps: continent Marines on the army sheet, Marine buys on gold squares,
+  Raiders dropped by a tapped territory, regroups; same online replay from the seat's own device, refused from
+  another), in foggy and stormy games on the world map and Three Isles, 2-4 fleets, free-for-all and teams. Added
+  checks: with the Raiders key pressed the board lights the drop squares as the side sees them; Raiders tapped onto a
+  hidden army's land drop on a free square in that territory, never on the army's square; Marine taps on a hidden
+  army's square place nothing and send nothing.
+- Fixed (fog, offline and online, `09-movement-and-attack-rules.js`, `17-selection-and-input.js`): the lit Raider
+  drop squares skipped every square holding an enemy, seen or not, so in fog the one dark square in an enemy
+  territory showed where its hidden army stood (2,700 hidden enemies in 6 games, 40 turns where the board gave them
+  away). The board now lights drops as the side sees them (`getMarineRaiderDeploymentTiles(state, owner, true)`);
+  the drop itself still checks every unit, as the server does, so a Raider tap on a lit square that holds a hidden
+  enemy is refused ("Raiders can't drop there.", like a move into hidden ships) and a world-map tap on that land
+  drops them on another free square there. Fails before, passes after. The computer never buys Raiders.
+- Results: seeds 1-2, 12 games, 1,334 picks compared online, 4,594 hidden enemies while the Raiders key was lit
+  (32,541 drop squares checked), 28 Raider drops, 6 tapped onto a hidden army, 13 Marine taps on a hidden army's
+  square. Classic map checked by hand in a foggy game: a lit drop square with a hidden Marine refuses with the toast,
+  builds nothing.
+- Layout (priority B): `tests/e2e/text-fit.mjs` at 393x852, 393x660, landscape and desktop: clean.
+- MSG (priority D): no game fix this run. Motion switch, reload mid-roll, passport, stale pick, close-call text and
+  200 Boss-v-Weekend games (no stalls) pass; `server/msgRooms.ts` request handling read through (bad payloads are
+  refused, not thrown). The open layout fixes are still in `js/ui.js` / `css/app.css`, held by the unmerged branch
+  claude/project-thread-ik0bhd (free under the 3-day rule from 2026-12-22 01:35 UTC).
+- Verified: build, syntax, types, server tests (276), ui-smoke, full-game, board-patch, text-fit, world fog build
+  parity (seeds 1-2).
+
 ## 2026-12-20 18:17 UTC: rules audit (aircraft and ships striking armies on the world map in fog and storms, through a person's taps, offline and online): rules held, nothing to fix; layout clean; MSG: checked, nothing to fix outside the files an open branch holds
 - Run note: hourly run, both games. The two mains had the same files (497def4 / bf6a537, histories differ); nothing
   new from ChatGPT. Busy check: every commit in the last 90 minutes is an hourly run's, so both games were free. No

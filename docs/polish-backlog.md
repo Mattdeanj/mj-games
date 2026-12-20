@@ -264,8 +264,11 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   card, fixed; marches and landings into hidden armies agree offline and online), aircraft and ships striking in fog
   on the world map through a person's taps (2026-12-20 18:17, `tests/e2e/world-fog-strike-people-parity.mjs`; rules
   held: no hidden army lit or armed as a target, picked unit or not; shots at hidden armies refused by both engines):
-  next, the world map's build phase in fog for a person (continent Marines, Raider drops beside hidden armies,
-  regroups), offline and online. Each wants a parity script like `targeting-parity.mjs`.
+  the world map's build phase in fog for a person (2026-12-20 19:17, `tests/e2e/world-fog-build-people-parity.mjs`;
+  the lit Raider drop squares left dark the squares where hidden enemies stood, fixed; drops, buys and placements
+  agree offline and online):
+  next, Harbor Town and the Gauntlet in fog and storms for a person (build keys, the shared yard, wave spawns beside
+  hidden ships), offline and online. Each wants a parity script like `targeting-parity.mjs`.
 - [3] Question for the owner (rule, not changed; found 2026-12-20 16:17 by `world-flag-people-parity.mjs`): a Marine
   moved onto its own transport's square climbs aboard. On the world map, a lone Marine marched into a one-square
   territory (Western Europe) where the fleet's own helicopter hovers therefore boards the helicopter instead of
@@ -343,6 +346,11 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   it off? (The computer no longer lays mines on its own side's yards either way.)
 
 ## Done
+- 2026-12-20 19:17: world map fog, build phase (`09-movement-and-attack-rules.js`, `17-selection-and-input.js`): with
+  the Marine Raiders key pressed the board lit every drop square except those holding an enemy, seen or not, so in fog
+  the dark square showed where a hidden army stood. Drops are now lit as the side sees them; the drop itself still
+  checks every unit (a tap on a lit square with a hidden enemy says "Raiders can't drop there."). Check:
+  `tests/e2e/world-fog-build-people-parity.mjs`.
 - 2026-12-20 18:17: rules audit, aircraft and ships striking armies on the world map in fog and storms through a
   person's taps: rules held, nothing to fix. Check: `tests/e2e/world-fog-strike-people-parity.mjs`.
 - 2026-12-20 17:17: world map fog (`12f-risk-armies.js`): in foggy and stormy games the board no longer lights a Risk

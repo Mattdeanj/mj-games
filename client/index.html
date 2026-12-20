@@ -24627,7 +24627,10 @@
         return state.phase === 'build' && units.every((unit) => isMarineRaiderBuildReadyUnit(unit));
       }
 
-      function getMarineRaiderDeploymentTiles(state, owner) {
+      // seenOnly: the squares as the side sees them, for lighting the board. In fog a square that holds only enemies the
+      // side can't see is lit like a free one, or the dark square would show where they are; the drop itself still checks
+      // every unit (handleTileClick, applyLocalBuildUnit and the server use the full list).
+      function getMarineRaiderDeploymentTiles(state, owner, seenOnly = false) {
         if (!state || !owner || !currentConfig) {
           return [];
         }
@@ -24649,7 +24652,8 @@
               continue;
             }
 
-            const tileUnits = getTileUnits(state, row, col);
+            const tileUnits = getTileUnits(state, row, col)
+              .filter((unit) => !seenOnly || areOwnersAllied(state, unit.owner, owner) || isUnitVisibleToOwner(state, owner, unit));
             if (tileUnits.some((unit) => !areOwnersAllied(state, unit.owner, owner))) {
               continue;
             }
@@ -40825,7 +40829,7 @@
         }
 
         if (pendingBuildPlacementUnitType === 'marine_raider' && canInteract(state) && state.phase === 'build') {
-          getMarineRaiderDeploymentTiles(state, localPlayerNumber).forEach((target) => {
+          getMarineRaiderDeploymentTiles(state, localPlayerNumber, true).forEach((target) => {
             specialActionTileKeys.add(getTileKey(target.row, target.col));
           });
         }
@@ -41343,6 +41347,16 @@
             pendingBuildPlacementUnitType = null;
             ensureSocket().emit('build_unit', { unitType: 'marine_raider', atRow: row, atCol: col });
           }
+          return;
+        }
+
+        // In fog a lit drop square can hold an enemy the side couldn't see: the drop is refused, as a move into one is.
+        if (
+          pendingBuildPlacementUnitType === 'marine_raider' &&
+          currentGameState.phase === 'build' &&
+          getMarineRaiderDeploymentTiles(currentGameState, localPlayerNumber, true).some((tile) => tile.row === row && tile.col === col)
+        ) {
+          showToast('Raiders can\'t drop there.');
           return;
         }
 

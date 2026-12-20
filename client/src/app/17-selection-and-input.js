@@ -78,7 +78,7 @@ function getSelectionModel(state) {
   }
 
   if (pendingBuildPlacementUnitType === 'marine_raider' && canInteract(state) && state.phase === 'build') {
-    getMarineRaiderDeploymentTiles(state, localPlayerNumber).forEach((target) => {
+    getMarineRaiderDeploymentTiles(state, localPlayerNumber, true).forEach((target) => {
       specialActionTileKeys.add(getTileKey(target.row, target.col));
     });
   }
@@ -596,6 +596,16 @@ function handleTileClick(row, col) {
       pendingBuildPlacementUnitType = null;
       ensureSocket().emit('build_unit', { unitType: 'marine_raider', atRow: row, atCol: col });
     }
+    return;
+  }
+
+  // In fog a lit drop square can hold an enemy the side couldn't see: the drop is refused, as a move into one is.
+  if (
+    pendingBuildPlacementUnitType === 'marine_raider' &&
+    currentGameState.phase === 'build' &&
+    getMarineRaiderDeploymentTiles(currentGameState, localPlayerNumber, true).some((tile) => tile.row === row && tile.col === col)
+  ) {
+    showToast('Raiders can\'t drop there.');
     return;
   }
 
