@@ -127,6 +127,14 @@ check(await page.evaluate(() => !!window.__msg.g && ["setup", "play"].includes(w
 check(await page.evaluate(() => JSON.parse(localStorage.getItem("msg-games-v1")).length) === 1, "Opened game is saved locally");
 const long = await page.evaluate(() => document.getAnimations().filter((a) => { const t = a.effect && a.effect.getTiming(); return t && (t.iterations === Infinity || Number(t.duration) > 400); }).length);
 check(long === 0, `No long or looping animations with reduced motion (${long})`);
+// A gear card key's label stands in for its text, so it names the band too: the group and when it's played.
+const gearLabels = await page.evaluate(() => window.MSGData.gearIds.map((id) => {
+  const c = window.MSGData.gear[id], b = window.MSGHand.card(id, { button: true, small: true });
+  const band = b.querySelector(".gcard-band i").textContent, when = b.querySelector(".gcard-band b").textContent;
+  const l = b.getAttribute("aria-label");
+  return l.startsWith(c.name + ", " + band) && (!when || l.includes(when.toLowerCase())) && l.endsWith(c.text) ? "" : id + ": " + l;
+}).filter(Boolean));
+check(gearLabels.length === 0, "Gear card keys name their group and when they're played" + (gearLabels.length ? ": " + gearLabels.slice(0, 3).join(" | ") : ""));
 check(errors.length === 0, "No page errors" + (errors.length ? ": " + errors.join(" | ") : ""));
 await browser.close(); server.close();
 process.exit(failed ? 1 : 0);

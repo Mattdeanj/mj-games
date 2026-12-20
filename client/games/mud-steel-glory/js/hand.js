@@ -26,7 +26,8 @@
       b.append(nw);
       b.classList.add(opts.now.ready ? "ready" : "later");
     }
-    if (opts.button) b.setAttribute("aria-label", c.name + (opts.now ? " (" + opts.now.why + ")" : "") + ": " + c.text);
+    // The label replaces the card's own text for screen readers, so it carries the band too (group, when to play).
+    if (opts.button) b.setAttribute("aria-label", c.name + ", " + grp.label + (WHEN[c.when] ? ", " + WHEN[c.when].toLowerCase() : "") + (opts.now ? " (" + opts.now.why + ")" : "") + ": " + c.text);
     if (opts.onclick) b.addEventListener("click", opts.onclick);
     return b;
   }
