@@ -1860,8 +1860,15 @@ function evaluateAction(state, action, difficulty = localCpuDifficulty) {
       return -100;
     }
 
-    const expectedDamage = getUnitAttackDice(attacker, target, state);
+    // Dice that can reach the target: escort destroyers on its square take hits first.
+    const escortSpread = getCpuEscortSpread(state, target, getUnitAttackDice(attacker, target, state));
+    const expectedDamage = escortSpread.toTarget;
     let score = 72 + getCpuUnitValue(target);
+    // Escorts those dice would sink on the way count as kills too (firing at the ship they guard
+    // sinks them just as surely as firing at them, and what's left over reaches the ship).
+    escortSpread.escorts.forEach(({ unit, lost }) => {
+      if (lost >= unit.hp) score += 60 + getCpuUnitValue(unit) * 0.9;
+    });
     if (zombieCpu && canZombieInfectUnit(target)) {
       score += 700 + Math.max(0, 5 - target.hp) * 60;
       if (expectedDamage >= target.hp) {

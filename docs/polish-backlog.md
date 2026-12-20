@@ -229,10 +229,11 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   02:17, `tests/e2e/preview-odds-parity.mjs`), ramming probed next to every target, with the Ram card's preview
   (2026-12-20 03:17, `tests/e2e/ram-parity.mjs`), the attack card's battleship fire patterns and Saturation strike
   (2026-12-20 04:17, `tests/e2e/pattern-odds-parity.mjs`, `tests/e2e/saturation-parity.mjs`), the computer's battleship
-  fire patterns (2026-12-20 05:17, `tests/e2e/cpu-pattern-parity.mjs`; it never used them before, now levels 2-5 do)):
-  next, the computer's Saturation-style focus fire (several ships on one target in a turn: does it finish off a damaged
-  ship before spreading fire, and does a pattern shot ever waste dice an escort soaks), then Harbor Town's shared yard
-  over whole games. Each wants a parity script like `targeting-parity.mjs`.
+  fire patterns (2026-12-20 05:17, `tests/e2e/cpu-pattern-parity.mjs`; it never used them before, now levels 2-5 do),
+  the computer's focus fire over a whole action phase, escorts included (2026-12-20 06:17,
+  `tests/e2e/cpu-focus-parity.mjs`; it fired at escorts instead of the ships they guard, fixed)):
+  next, Harbor Town's shared yard over whole games, then the computer's missiles and torpedoes at escorted ships
+  (`evaluateCpuSpecialWeapon` still counts escorts as soaking everything, with no credit for the escorts it sinks). Each wants a parity script like `targeting-parity.mjs`.
 - [3] Measure the computer's battleship patterns over whole games (2026-12-20 05:17 shipped them on per-shot value: on
   400 boards a picked pattern removed ~45-49 more enemy value per shot than the plain one, worse on 1 board in 110).
   A level bench with patterns off for one side needs a switch like `cpuEliteOff` in `15g-cpu-patterns.js`; battleship
@@ -286,6 +287,12 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   it off? (The computer no longer lays mines on its own side's yards either way.)
 
 ## Done
+- 2026-12-20 06:17: the computer's focus fire (`tests/e2e/cpu-focus-parity.mjs`, new). Levels 2-5 fired at an escort
+  destroyer instead of the ship it guards on ~37% of the shots where that came up, though under the escort rule the
+  shot at the ship hits the escort the same and the rest reaches the ship. The computer now lands hits as the engines'
+  escort rule does (`getCpuEscortSpread`, `15a-cpu-tactics.js`), counts escorts sunk on the way, and levels 4-5 look ahead
+  from each outcome (`15e-cpu-elite.js`): 5% after. Every action goes through offline and online; no friendly hits.
+  Hard with vs without: 125-123 in 400 games (even).
 - 2026-12-20 05:17: the computer's battleship fire patterns (`15g-cpu-patterns.js`, new; `tests/e2e/cpu-pattern-parity.mjs`,
   new). The computer only ever fired a battleship's plain three dice. Levels 2-5 now pick vertical, horizontal or convoy
   when that shot is clearly worth more (every way the dice can land counted, escorts, shared destroyer fire and flares as

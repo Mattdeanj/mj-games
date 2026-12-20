@@ -336,41 +336,57 @@ function removeCpuEliteUnit(state, unitId) {
     unit.id !== unitId && unit.dockedOnCarrierId !== unitId && unit.transportedByUnitId !== unitId);
 }
 
-/** Expected position value after an attack: sunk or not, return fire or not. */
+/**
+ * Expected position value after an attack: each number of hits, landed by the escort rule (escort
+ * destroyers on the target's square take them first, the rest reach the target), then return fire or not.
+ */
 function evaluateCpuEliteAttack(base, action, player, profile) {
   const attacker = base.units.find((unit) => unit.id === action.attackerId);
   const target = base.units.find((unit) => unit.id === action.targetId);
   if (!attacker || !target) return null;
   const odds = getCpuAttackOdds(attacker, target, base);
-  const after = (damage, hitBack) => {
+  const flares = Boolean(target.isAircraft && target.flareLoaded);
+  const counterHit = odds.exposed ? Math.max(0, Math.min(1, 1 - getCounterattackHitChance(target, base))) : 0;
+  // Outcomes that leave the board the same are scored once.
+  const outcomes = new Map();
+  binomialDistribution(odds.dice, odds.pHit).forEach((probability, hits) => {
+    if (!probability) return;
+    const spread = getCpuEscortSpread(base, target, hits);
+    let toTarget = Math.min(spread.toTarget, target.hp);
+    if (flares && toTarget >= target.hp) toTarget = Math.max(0, target.hp - 1);
+    const key = `${toTarget}|${spread.escorts.map((entry) => `${entry.unit.id}:${entry.lost}`).join(',')}`;
+    const entry = outcomes.get(key) || { probability: 0, toTarget, escorts: spread.escorts };
+    entry.probability += probability;
+    outcomes.set(key, entry);
+  });
+  const after = (outcome, hitBack) => {
     const next = cloneGameState(base);
     const nextAttacker = next.units.find((unit) => unit.id === attacker.id);
     markCpuEliteAttacker(nextAttacker);
-    if (damage >= target.hp) {
-      removeCpuEliteUnit(next, target.id);
-    } else {
-      next.units.find((unit) => unit.id === target.id).hp = target.hp - damage;
-    }
+    outcome.escorts.forEach(({ unit, lost }) => {
+      const escort = next.units.find((candidate) => candidate.id === unit.id);
+      if (escort) escort.hp -= lost;
+    });
+    const nextTarget = next.units.find((unit) => unit.id === target.id);
+    if (nextTarget) nextTarget.hp -= outcome.toTarget;
     if (hitBack) {
       if (nextAttacker.hp <= 1) removeCpuEliteUnit(next, attacker.id);
       else nextAttacker.hp -= 1;
     }
+    removeCpuEliteSunk(next);
     updateWinner(next);
     return evaluateCpuElitePosition(next, player, profile);
   };
-  const kill = Math.max(0, Math.min(1, odds.killChance));
   let value = 0;
-  if (kill > 0) value += kill * after(target.hp, false);
-  if (kill < 1) {
-    const survived = 1 - kill;
-    const damage = Math.max(0, Math.min(target.hp - 0.5, (odds.expected - kill * target.hp) / survived));
-    const hitBack = Math.max(0, Math.min(1, (odds.counterChance || 0) / survived));
+  outcomes.forEach((outcome) => {
+    const sunk = outcome.toTarget >= target.hp;
+    const hitBack = sunk ? 0 : counterHit;
     if (hitBack > 0.02) {
-      value += survived * (hitBack * after(damage, true) + (1 - hitBack) * after(damage, false));
+      value += outcome.probability * (hitBack * after(outcome, true) + (1 - hitBack) * after(outcome, false));
     } else {
-      value += survived * after(damage, false);
+      value += outcome.probability * after(outcome, false);
     }
-  }
+  });
   return value;
 }
 

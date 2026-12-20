@@ -3,6 +3,37 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-20 06:17 UTC: rules audit (the computer's focus fire, offline and online): every action went through and the rules held; the computer fired at escort destroyers instead of the ships they guard, fixed; MSG: reloads in the middle of a trail run checked (yours and a computer's), clean, check added
+- Run note: hourly run, both games. The two mains had the same files (477d425 / 94e82ea, histories differ); nothing
+  new from ChatGPT. Busy check: every commit in the last 90 minutes is an hourly run's, so both games were free. No
+  other run was working. The offline copy (1797745743-14d5) was current at the start.
+- Rules audit, this run's area: the queue's next item, the computer's focus fire. New check
+  `tests/e2e/cpu-focus-parity.mjs`: boards in a 4-fleet team game, the computer at levels 1-5 with 2-4 warships in reach
+  of a cluster of enemies (some damaged, some ships with escort destroyers, some escorts down to 1 HP, a teammate's and
+  its own units about). The computer plays its whole action phase; every action goes through offline and its online
+  message through the server room; no attack names or hurts its own or a teammate's unit. For every shot, each other
+  target that ship could have fired at is tried 100 times through the engine and the values compared. Rules: clean
+  (seeds 1 and 2: ~1,600 actions, none refused, no friendly hits). Play: levels 2-5 often fired at an escort destroyer
+  when firing at the ship it guards was clearly better (37% of the shots where that came up, seed 1): under the escort
+  rule a shot at the guarded ship hits the escort just the same and what's left over reaches the ship, but the computer
+  scored any shot at an escorted ship as doing nothing (`getCpuAttackOdds` counted 0 damage and took 70+ points off) and
+  scored a shot at a ship by its dice as if no escort were there. Fixed (better play, no rule change):
+  `getCpuEscortSpread` (`15a-cpu-tactics.js`, new) lands each number of hits as `NavalExtras.soakHitsWithEscorts` does;
+  the odds count only what reaches the target, credit the escorts sunk or hurt on the way as a shot at them would, and a
+  shot at an escort loses the hits it would waste when the ship it guards was in reach; the plain score counts escort
+  hits too (`15-cpu-ai.js`); levels 4-5 look ahead from every number of hits with the escorts hurt
+  (`evaluateCpuEliteAttack`, `15e-cpu-elite.js`). After: 12 of 251 such shots at levels 2-5 (5%, two seeds), value given
+  up per shot down at levels 3-5 (e.g. seed 1 L4 13.6 -> 8.1). The check now fails at over 25%. Whole games: Hard with
+  the fix vs Hard without, 400 games mirrored by seat, 125 wins to 123 (even: no weaker, no measurably stronger);
+  level 5 v level 3 (100 games): 36 wins, 9 losses. CPU pattern, turn and mode parity checks pass.
+- Layout (priority B): text fit (4 screens, 18 views): pass. Build, syntax, types, server tests (267), UI smoke and the
+  full game pass.
+- MSG (priority D): no new problem found outside the files the unmerged branch claude/project-thread-ik0bhd holds
+  (`js/ui.js`, `css/app.css`; the five open layout fixes still wait on it). Checked: a reload in the middle of your own
+  trail run brings back the same stage with the dice tray, and a reload while a computer is mid-run lets it finish and
+  hand the game on, at 393x852 and 852x393, no console errors. New check `tests/reload-roll.mjs`. `server/msgRooms.ts`
+  and `js/online.js` read through again (bad requests, profile credit, reconnects): nothing to fix.
+
 ## 2026-12-20 05:17 UTC: rules audit (the computer's battleship fire patterns, offline and online): it never used them; levels 2-5 now pick one when it's worth more and the rules hold; world map: a Marine on a helicopter "moving" onto its own square, offline and online now agree; MSG: the dice tray and rig card ignored Reduce Motion switched on mid-game, fixed
 - Run note: hourly run, both games. The two mains had the same files (1323fd1 / 5fd19b0, histories differ); nothing
   new from ChatGPT. Busy check: every commit in the last 90 minutes is an hourly run's, so both games were free. No

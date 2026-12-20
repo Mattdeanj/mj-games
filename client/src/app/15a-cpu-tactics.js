@@ -70,28 +70,68 @@ function getCpuThreatAt(context, row, col) {
   return context.threat.get(getTileKey(row, col)) || 0;
 }
 
+/**
+ * Where `hits` hits on this target land under the escort rule (NavalExtras.soakHitsWithEscorts, as both
+ * engines apply it): destroyers of the target's fleet on its square take them in turn until they sink, the
+ * rest reach the target. Firing at a destroyer shares the hits round its square's destroyers.
+ * Returns { toTarget, escorts: [{ unit, lost }] } (escorts other than the target).
+ */
+function getCpuEscortSpread(state, target, hits) {
+  const pool = (state.units || []).filter((unit) =>
+    unit.hp > 0 && unit.type === 'destroyer' && unit.owner === target.owner &&
+    unit.row === target.row && unit.col === target.col && !unit.dockedOnCarrierId && !unit.transportedByUnitId);
+  if (!pool.length || !(hits > 0)) return { toTarget: Math.max(0, hits), escorts: [] };
+  const scratch = { units: pool.map((unit) => ({ ...unit })) };
+  const scratchTarget = scratch.units.find((unit) => unit.id === target.id) || { ...target };
+  const left = NavalExtras.soakHitsWithEscorts(scratch, scratchTarget, hits, { includeTarget: true });
+  const escorts = [];
+  let toTarget = left;
+  scratch.units.forEach((copy, index) => {
+    const lost = pool[index].hp - Math.max(0, copy.hp);
+    if (copy.id === target.id) toTarget = lost;
+    else if (lost > 0) escorts.push({ unit: pool[index], lost });
+  });
+  return { toTarget, escorts };
+}
+
 /** Odds for one attacker firing at one target (mirrors the combat preview rules). */
 function getCpuAttackOdds(attacker, target, state) {
   const dice = getUnitAttackDice(attacker, target, state);
   const pHit = getCpuHitChance(attacker, target);
   const escorts = getTileUnits(state, target.row, target.col)
-    .filter((unit) => unit.owner === target.owner && unit.type === 'destroyer' && unit.id !== target.id);
+    .filter((unit) => unit.owner === target.owner && unit.type === 'destroyer' && unit.id !== target.id && unit.hp > 0);
   const escortSoaks = escorts.length > 0 && target.type !== 'destroyer';
   const flares = Boolean(target.isAircraft && target.flareLoaded);
   const distribution = binomialDistribution(dice, pHit);
   let killChance = 0;
   let expected = 0;
+  // Escort destroyers hurt on the way count too.
+  let escortGain = 0;
+  // Firing at an escort destroyer: hits left over once every destroyer there is gone are lost,
+  // though they would have reached the ship it guards.
+  let overflowLost = 0;
+  const destroyerHp = target.type === 'destroyer'
+    ? escorts.reduce((sum, unit) => sum + unit.hp, Math.max(0, target.hp)) : 0;
   distribution.forEach((probability, hits) => {
-    const damage = escortSoaks ? 0 : hits;
+    if (!probability) return;
+    const spread = getCpuEscortSpread(state, target, hits);
+    const damage = spread.toTarget;
     expected += probability * Math.min(damage, target.hp);
     if (!flares && damage >= target.hp) killChance += probability;
+    spread.escorts.forEach(({ unit, lost }) => {
+      const worth = getCpuUnitValue(unit);
+      // Scored as getCpuAttackTacticsBonus scores the target: a kill, damage, and finishing the wounded.
+      const maxHp = Math.max(1, unit.maxHp || unit.hp);
+      escortGain += probability * ((lost / maxHp) * worth * 0.45 +
+        (lost >= unit.hp ? 120 + worth * 0.7 + (1 - unit.hp / maxHp) * 70 : 0));
+    });
+    if (target.type === 'destroyer') overflowLost += probability * Math.max(0, hits - destroyerHp);
   });
   const exposed = isInCounterReach(attacker, target, state) && canUnitCounterattackAgainst(target, attacker, state);
   const counterChance = exposed ? (1 - killChance) * (1 - getCounterattackHitChance(target, state)) : 0;
-  return { dice, pHit, expected, killChance, escortSoaks, exposed, counterChance };
+  return { dice, pHit, expected, killChance, escortSoaks, escortGain, overflowLost, exposed, counterChance };
 }
 
-/** Extra score for an attack action. */
 function getCpuAttackTacticsBonus(state, attacker, target, difficulty) {
   const weight = getCpuTacticsWeight(difficulty);
   if (!weight || !attacker || !target) return 0;
@@ -119,9 +159,17 @@ function getCpuAttackTacticsBonus(state, attacker, target, difficulty) {
     bonus += 55;
   }
 
-  // Shots a destroyer escort will soak are mostly wasted on the escorted ship.
-  if (odds.escortSoaks) {
-    bonus -= 70 + targetValue * 0.25;
+  // Escorts: the hits they soak never reach the escorted ship (its odds above count only what gets
+  // through), but they land on the escorts, which count as a shot at them would. A shot at an escort
+  // wastes what's left over once it's gone, when the ship it guards was in reach.
+  if (odds.escortSoaks) bonus += odds.escortGain;
+  if (target.type === 'destroyer' && odds.overflowLost > 0.05) {
+    const guarded = getAttackableTargets(attacker, state).filter((unit) =>
+      unit.type !== 'destroyer' && unit.owner === target.owner && unit.row === target.row && unit.col === target.col);
+    if (guarded.length) {
+      const worth = Math.max(...guarded.map((unit) => getCpuUnitValue(unit)));
+      bonus -= odds.overflowLost * (50 + worth * 0.6);
+    }
   }
 
   // Return fire: weigh the risk, and let units that won't draw it shoot first.
