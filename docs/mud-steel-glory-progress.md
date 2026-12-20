@@ -290,6 +290,12 @@ Checked, not a problem:
   scanned for text out of its box: only toasts and the "Stage 2 clear" banner caught mid-slide (ui.js/app.css, and
   transient). a11y, guided, trail list, stale pick, motion switch, living trails, layout, dice and dashboard tests pass.
   No game file changed.
+- 2026-12-20 09:30 UTC: the dice tray's verdict on a pass by 0 or 1 said "Dead on · 2 dmg" / "By 1 · 1 dmg" whatever
+  gear was working, though Spotter cancels close-call damage and Skid Plates caps the turn at 3 (engine `passStage`,
+  `takeDamage`). It now says what the engine takes: "Dead on" with Spotter, "Dead on · 1 dmg" after 2 under Skid
+  Plates. `js/tray.js`. Check: tests/close-call-text.mjs (fails before, passes after). Before/after:
+  /mnt/project-files/msg-fixes/spotter-dead-on-before-after.png. Also scanned the log lines of 120 computer games
+  (2-4 drivers, both modes): no broken text.
 
 Open:
 - Blocked 2026-12-19 23:30 UTC: the five layout problems below are all in `js/ui.js` / `css/app.css`, which the

@@ -372,7 +372,12 @@
       md.querySelector("b").textContent = "\u2212" + p.damage; // struck through when zip ties cancel it
       if (dmgOff) md.querySelector("small").textContent = "Zip ties";
     }
-    meter.querySelector(".m-state").textContent = short ? gap + " short" : (tot - a.target === 0 ? "Dead on · 2 dmg" : tot - a.target === 1 ? "By 1 · 1 dmg" : "Clear by " + (tot - a.target));
+    // A pass by 0 or 1 costs 2 or 1 damage, as the engine takes it (passStage, takeDamage): none with Spotter
+    // working, and no more than Skid Plates still lets through this turn.
+    var close = tot - a.target === 0 ? 2 : 1;
+    if (g.t.fx["spotter"]) close = 0;
+    else if (g.t.fx["skid-plates"]) close = Math.max(0, Math.min(close, 3 - (g.t.dmgTaken || 0)));
+    meter.querySelector(".m-state").textContent = short ? gap + " short" : tot - a.target <= 1 ? (tot - a.target === 0 ? "Dead on" : "By 1") + (close ? " · " + close + " dmg" : "") : "Clear by " + (tot - a.target);
     meter.setAttribute("aria-label", "Roll " + tot + (dmgOn ? " (dice " + raw + ", minus " + p.damage + " damage)" : "") + " against " + a.target);
     box.append(meter);
     // the sum spelled out whenever anything but the dice counts: "Dice 12 − 7 damage = 5"
