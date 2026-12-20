@@ -230,9 +230,14 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   decks: strikes and special weapons, escorts, the 2-action limit split between moving and striking, flight length,
   drones and B-2 targets, return fire on stealth aircraft (2026-12-19 23:17, `tests/e2e/aircraft-game-parity.mjs`),
   the Undo key over whole games, people and computers, open ocean to world map (2026-12-20 00:17,
-  `tests/e2e/undo-game-parity.mjs`)): next, drones and cruiser radar stripping stealth
-  (`hasAlliedSeaGuardianCoverageAtTile`, `isAircraftUnderCruiserRadar`) probed square by square, then the shot
+  `tests/e2e/undo-game-parity.mjs`), drones and cruiser radar stripping stealth, probed square by square (2026-12-20
+  01:17, `tests/e2e/stealth-strip-parity.mjs`)): next, the shot
   previews' odds (`12a-combat-preview.js`) against what the engines roll. Each wants a parity script like `targeting-parity.mjs`.
+- [3] Question for the owner (return fire, not changed; found 2026-12-20 01:17 by `stealth-strip-parity.mjs`): when a
+  surfaced submarine attacks and the defender's side has a drone over it, a defender that can't attack subs (an
+  air-defence cruiser, `canAttackSub: false`) still fires back at it. Both engines do this
+  (`canUnitCounterattackAgainst` checks stealth, not `canAttackSub`). Should return fire at a sub need a unit that
+  could attack one?
 - [3] Question for the owner (SEAL Teams, not changed; found 2026-12-19 21:17): a SEAL Team sent at a square takes the
   first destroyer or amphibious ship there, even one sharing a carrier's or another ship's square (the taken ship is
   moved off toward the new owner's yard). Boarding (Marines) is refused when anything shares the target's square.
@@ -277,6 +282,8 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   it off? (The computer no longer lays mines on its own side's yards either way.)
 
 ## Done
+- 2026-12-20 01:17: stealth stripping audit (`tests/e2e/stealth-strip-parity.mjs`, new): drones and cruiser radar
+  probed square by square, 166,374 cases, both engines agree and the rule held. One return-fire question logged.
 - 2026-12-20 00:17: the Undo key over whole games audit (`tests/e2e/undo-game-parity.mjs`, new): offline held. Online
   fix: a computer's move (sent by the host's device) left an undo on the server, so `undo_last_move` could take it
   back; now refused, as offline (`server/roomManager.ts`, test in `server/tests/room-undo.test.ts`).

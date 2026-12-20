@@ -3,6 +3,34 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-20 01:17 UTC: rules audit (drones and cruiser radar stripping stealth, square by square): both engines agree and the rule held, nothing to fix; one return-fire question logged; MSG: screen-reader names and gear card wording checked, clean, no fix shipped (files held by an unmerged branch)
+- Run note: hourly run, both games. The two mains had the same files (4bfe766 / 19083ec, histories differ); nothing
+  new from ChatGPT. Busy check: every commit in the last 90 minutes is an hourly run's, so both games were free. No
+  other run was working. No game file changed, so the offline copy (1797719975-62b4) stays current.
+- Rules audit, this run's area: what strips stealth, the queue's next item. New check
+  `tests/e2e/stealth-strip-parity.mjs`: 9 shooters (cruiser, destroyer, battleship, F/A-18, B-2, submarine,
+  helicopter, F-35, frigate) at 1 to 4 squares from 9 targets (F-35, F-22, B-2, submarine surfaced and submerged,
+  SWCC, SEAL Team, and an F/A-18 and a destroyer as controls), with one spotter on every square within 3 of the target
+  (a drone or a cruiser: the shooter's own, a teammate's, the enemy's, a lost one, a docked or carried drone, a cruiser
+  gone radar-silent), clear and fog. Compared client and server on the attack, range, dice, visibility, return fire
+  both ways, torpedo, Tomahawk and the special weapon (fired through `fireSpecialWeapon` online); and checked the rule
+  itself: no shot of any kind at a stealthy unit 2+ away (torpedoes at subs excepted) and no return fire at one
+  unless a live drone of the shooter's side is within 2 (not on a submerged sub) or, for aircraft, an active cruiser
+  (the shooter itself counts) is within 2.
+- Results: 166,374 cases, 0 engine differences, 0 rule breaks (17,424 with stealth stripped, 10,920 long shots at
+  stealthy units allowed, 14,296 cases of return fire at a stealthy attacker). The check's first runs failed on its own
+  oracle (it forgot a cruiser shooter's own radar, and that a submerged sub can't open fire); fixed in the check.
+- Logged for the owner (backlog, question): with a drone over a surfaced submarine that attacks, a unit that can't
+  attack subs (an air-defence cruiser) still fires back at it, 184 cases. Both engines do the same; not changed.
+- Also run: syntax, text fit (4 screens, 17 views each): pass. No client file changed (build output identical).
+- MSG (priority D): every key and control on the game screen at 1280x800, 393x852 and 852x393 (reduced motion) has a
+  name, a role and a state where it needs one; no console errors. Every gear card's text read against `js/engine.js`
+  (dice, damage and save cards: Roll Cage rounding, Skid Plates cap, Spotter, Zip Ties, Rooftop Tent with an empty
+  deck): they match, beyond the Portal Axles and Gas Cans questions already with the owner. Unit tests (50), smoke,
+  a11y, layout, fullgame, guided, trail list and online tests pass. No fix shipped: the five open layout problems are
+  all in `js/ui.js` / `css/app.css`, still held by the unmerged branch claude/project-thread-ik0bhd (desktop layout,
+  third run in a row blocked on it). No game file changed.
+
 ## 2026-12-20 00:17 UTC: rules audit (the Undo key over whole games, offline and online): offline held; online, the host's device could take back a computer's move, fixed; one world map difference logged; MSG: Expedition Passport clean at seven sizes, no fix shipped (files held by an unmerged branch)
 - Run note: hourly run, both games. The two mains had the same files (8e094ff / 2b2a995, histories differ); nothing
   new from ChatGPT. Busy check: every commit in the last 90 minutes is an hourly run's, so both games were free. No
