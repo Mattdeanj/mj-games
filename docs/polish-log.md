@@ -32,6 +32,7 @@ date and time, what changed (commit), how it was verified, or why nothing shippe
   layout, fullgame, journey, h2h (200 games), atlas, dice, dashboard, trail-list, reload-roll, passport. The online
   room server (server/msgRooms.ts) read through for bad input: already guarded. Layout fixes still wait on the
   unmerged branch claude/project-thread-ik0bhd (js/ui.js, css/app.css).
+- Offline copy: updated right after the live push (1 file: MSG's js/hand.js), version 1797767493-481a.
 
 ## 2026-12-20 10:17 UTC: rules audit (a person's Gauntlet and Harbor Town turns through the real tap path, offline and online): the rules held; on world-style maps the Next key handed over armies that had nothing to do, fixed; layout clean; MSG: the dice tray's verdict left out a bump's damage on a pass, fixed
 - Run note: hourly run, both games. The two mains had the same files (6b69cb2 / e598ba9, histories differ); nothing
