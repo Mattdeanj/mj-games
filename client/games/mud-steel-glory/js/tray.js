@@ -4,8 +4,13 @@
 (function (root) {
   "use strict";
   var NS = "http://www.w3.org/2000/svg";
-  var reduced = root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var motionQuery = root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)");
+  var reduced = !!(motionQuery && motionQuery.matches);
   root.addEventListener && root.addEventListener("msg-motion", function () { reduced = !!root.MSG_REDUCED; });
+  // The device's Reduce Motion switched mid-game: follow it now (the game's own Calm setting still counts).
+  if (motionQuery && motionQuery.addEventListener) motionQuery.addEventListener("change", function () {
+    reduced = motionQuery.matches || !!(root.document && root.document.body && root.document.body.classList.contains("reduce-motion"));
+  });
   var seen = {};          // Fresh dice already presented in the current stage
   var held = {};          // die id -> true
   var heldKey = "";

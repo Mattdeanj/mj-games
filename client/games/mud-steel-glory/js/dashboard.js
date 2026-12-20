@@ -11,8 +11,13 @@
   var DETENT = { "2H":0, "4H":0, "4L":1 };
   var SWITCHES = [{id:"front",x:463,label:"Front"},{id:"rear",x:635,label:"Rear"},{id:"sway",x:807,label:"Sway"}];
   var TIRE_ANG = { L: -52, M: 0, H: 52 };
-  var reduced = root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var motionQuery = root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)");
+  var reduced = !!(motionQuery && motionQuery.matches);
   root.addEventListener && root.addEventListener("msg-motion", function () { reduced = !!root.MSG_REDUCED; });
+  // The device's Reduce Motion switched mid-game: follow it now (the game's own Calm setting still counts).
+  if (motionQuery && motionQuery.addEventListener) motionQuery.addEventListener("change", function () {
+    reduced = motionQuery.matches || !!(root.document && root.document.body && root.document.body.classList.contains("reduce-motion"));
+  });
 
   // ---------- sound ----------
   var ac = null;

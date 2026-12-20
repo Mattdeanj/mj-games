@@ -270,6 +270,11 @@ Checked, not a problem:
   die is gone (`js/tray.js`); the engine refuses a reroll naming no die it can roll, so none is spent
   (`js/engine.js`). Check: tests/stale-pick.mjs (fails before, passes after). Before/after:
   /mnt/project-files/msg-fixes/stale-reroll-pick-before-after.png.
+- 2026-12-20 05:30 UTC: Reduce Motion turned on on the device during a game didn't reach the dice tray or the rig card
+  (both read it once at load): the rig still drove along the trail strip and the transfer case knob still slid. Both
+  now follow the setting when it changes (Calm still counts). js/tray.js, js/dashboard.js. Check: tests/motion-switch.mjs
+  (fails before, passes after). 300 computer-only games (2-4 drivers, weekend and boss, both modes): no refused action.
+
 Open:
 - Blocked 2026-12-19 23:30 UTC: the five layout problems below are all in `js/ui.js` / `css/app.css`, which the
   unmerged branch claude/project-thread-ik0bhd (desktop layout for both games, no pull request) changes. Merging or
