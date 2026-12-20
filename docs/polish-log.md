@@ -39,6 +39,7 @@ date and time, what changed (commit), how it was verified, or why nothing shippe
     4L" / "none in 2H"; it now says none are left on this stage (`js/tray.js`).
   Before/after: /mnt/project-files/msg-fixes/regear-kit-2h-before-after.png. The five layout problems in `js/ui.js` /
   `css/app.css` are still held by that branch (its thread waits on the owner).
+- Offline copy updated to version 1797736814-1484 (the three changed files).
 - Verified: build, syntax, types, server tests (266), UI smoke (its fog log check failed once, passed on a re-run and
   on main), full game, engine and targeting parity, odds check, text fit; MSG unit tests (50), smoke, offline (sw.js
   regenerated), layout, dashboard, dice, a11y, fullgame, phone (failed once with no message, passed on a re-run).
