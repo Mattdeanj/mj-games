@@ -39,6 +39,8 @@ date and time, what changed (commit), how it was verified, or why nothing shippe
   claude/project-thread-ik0bhd.
 - Verified: build, syntax, types, server tests (276), ui-smoke, full-game, text-fit, world flag parity (seeds 1-3),
   world scoring, world action, world battle, winner, post-move and movement parity.
+- Offline copy: updated right after the live push (shared/world-map.js by an in-place edit, then
+  nw/js/14-local-engine.js), version 1797785830-c47d; both files' hashes match the build.
 
 ## 2026-12-20 15:17 UTC: rules audit (King of the Hill and domination on the world map through a person's turns, offline and online): an assault ship's "Build harbor" took land from under an enemy army (the Hill too), both engines, fixed; a lone Marine marched or landed onto its own helicopter's square climbed aboard instead of holding the land, fixed; scoring, winners and goal panels held; layout clean (world map goal lines added to text-fit); MSG: checked at four sizes, nothing to fix outside the files an open branch holds
 - Run note: hourly run, both games. The two mains had the same files (a78e840 / 2dfcfa6, histories differ); nothing
