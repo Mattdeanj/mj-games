@@ -322,6 +322,9 @@ Checked, not a problem:
   `js/tray.js`. Check: tests/twoh-help.mjs (fails before, passes after). Before/after:
   /mnt/project-files/msg-fixes/twoh-obstacle-help-before-after.png.
 Open:
+- Checked 2026-12-20 20:30 UTC: 51 unit tests, smoke and the offline build pass; `server/msgRooms.ts` computer
+  scheduling (stall limit, retry after a join or a move), turn reminders and the room list read through: clean.
+  Nothing to fix outside `js/ui.js` / `css/app.css` (held by the branch below until 2026-12-22 01:35 UTC).
 - Checked 2026-12-20 19:30 UTC: motion switch, reload mid-roll, passport, stale pick and close-call text browser
   tests pass; 200 Boss-v-Weekend games, no stalls; `server/msgRooms.ts` request handling read through (bad payloads
   refused, not thrown). Nothing to fix outside `js/ui.js` / `css/app.css` (held by the branch below until
