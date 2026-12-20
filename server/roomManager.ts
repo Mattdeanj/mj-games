@@ -2622,7 +2622,10 @@ export function attachRoomManager(io: SocketIOServer): void {
       }
 
       // A batch of moves (landing a whole army) undoes as one: later moves keep the first snapshot.
-      if (!(payload.keepUndo && room.undoMoveState && room.undoMovePlayer === player)) {
+      // A computer's moves (sent by the host's device) can't be taken back, as offline.
+      if (getSeatModeForPlayer(room.state, player) === 'cpu') {
+        clearUndoMoveState(room);
+      } else if (!(payload.keepUndo && room.undoMoveState && room.undoMovePlayer === player)) {
         room.undoMoveState = cloneGameState(room.state);
         room.undoMovePlayer = player;
       }
@@ -2957,9 +2960,13 @@ export function attachRoomManager(io: SocketIOServer): void {
         emitGameError(socket, result.error);
         return;
       }
-      // Regroups can be taken back like a move.
-      room.undoMoveState = cloneGameState(room.state);
-      room.undoMovePlayer = player;
+      // Regroups can be taken back like a move (not a computer's, as offline).
+      if (getSeatModeForPlayer(room.state, player) === 'cpu') {
+        clearUndoMoveState(room);
+      } else {
+        room.undoMoveState = cloneGameState(room.state);
+        room.undoMovePlayer = player;
+      }
       persistRoomState(roomId, result.state);
       room.state = result.state;
       broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});
@@ -2986,9 +2993,13 @@ export function attachRoomManager(io: SocketIOServer): void {
         emitGameError(socket, result.error);
         return;
       }
-      // Placements can be taken back like a move.
-      room.undoMoveState = cloneGameState(room.state);
-      room.undoMovePlayer = player;
+      // Placements can be taken back like a move (not a computer's, as offline).
+      if (getSeatModeForPlayer(room.state, player) === 'cpu') {
+        clearUndoMoveState(room);
+      } else {
+        room.undoMoveState = cloneGameState(room.state);
+        room.undoMovePlayer = player;
+      }
       persistRoomState(roomId, result.state);
       room.state = result.state;
       broadcastState(io, roomId, room.state, roomPlayersMap.get(roomId) ?? {});

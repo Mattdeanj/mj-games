@@ -9,6 +9,12 @@ Move finished items to "Done" with the date and commit.
 Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
 
 ## Open
+- [2] World map, online vs offline (found 2026-12-20 00:17 by `undo-game-parity.mjs`, SEED=1 and 2, world map games):
+  the computer sends a Marine already riding a helicopter a "move" onto its own square; offline marks that Marine
+  as moved this turn, online doesn't (so online it could still move, offline not). The board is otherwise the
+  same. Find which is right (`resolveMoveOnState` in `14-local-engine.js` vs `applyMove` in `gameEngine.ts`), make
+  them agree, and stop the computer picking a move that goes nowhere (`15b-cpu-world.js`). The check leaves the
+  moved mark out for units on a transport until then.
 - [3] Copy voice, last bit: the log's dice lines still read "Gray rolled a 0.93 for a hit." (the
   engine's 0-1 roll shown raw; `formatLogEntries` in `07-session-and-lobby.js`). Maybe "Gray
   rolled 93 (needed 50+): hit", but that needs the hit threshold, so check with the owner how
@@ -222,10 +228,11 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   (2026-12-19 21:17, `tests/e2e/raid-parity.mjs`), aircraft carriers' decks over whole games, with every helicopter's
   Land / Take Off tried (2026-12-19 22:17, `tests/e2e/carrier-parity.mjs`), aircraft over whole games away from their
   decks: strikes and special weapons, escorts, the 2-action limit split between moving and striking, flight length,
-  drones and B-2 targets, return fire on stealth aircraft (2026-12-19 23:17, `tests/e2e/aircraft-game-parity.mjs`)):
-  next, the Undo key over whole games (what an undone move gives back, offline and online, `undoMoveState` in
-  `server/roomManager.ts`), then drones and cruiser radar stripping stealth (`hasAlliedSeaGuardianCoverageAtTile`,
-  `isAircraftUnderCruiserRadar`) probed square by square. Each wants a parity script like `targeting-parity.mjs`.
+  drones and B-2 targets, return fire on stealth aircraft (2026-12-19 23:17, `tests/e2e/aircraft-game-parity.mjs`),
+  the Undo key over whole games, people and computers, open ocean to world map (2026-12-20 00:17,
+  `tests/e2e/undo-game-parity.mjs`)): next, drones and cruiser radar stripping stealth
+  (`hasAlliedSeaGuardianCoverageAtTile`, `isAircraftUnderCruiserRadar`) probed square by square, then the shot
+  previews' odds (`12a-combat-preview.js`) against what the engines roll. Each wants a parity script like `targeting-parity.mjs`.
 - [3] Question for the owner (SEAL Teams, not changed; found 2026-12-19 21:17): a SEAL Team sent at a square takes the
   first destroyer or amphibious ship there, even one sharing a carrier's or another ship's square (the taken ship is
   moved off toward the new owner's yard). Boarding (Marines) is refused when anything shares the target's square.
@@ -270,6 +277,9 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   it off? (The computer no longer lays mines on its own side's yards either way.)
 
 ## Done
+- 2026-12-20 00:17: the Undo key over whole games audit (`tests/e2e/undo-game-parity.mjs`, new): offline held. Online
+  fix: a computer's move (sent by the host's device) left an undo on the server, so `undo_last_move` could take it
+  back; now refused, as offline (`server/roomManager.ts`, test in `server/tests/room-undo.test.ts`).
 - 2026-12-19 23:17: aircraft away from their decks audit (`tests/e2e/aircraft-game-parity.mjs`, new): 80 whole games,
   rules held, both engines agree; nothing to fix.
 - 2026-12-19 22:17: carrier deck audit (`tests/e2e/carrier-parity.mjs`, new): decks held in whole games; offline, the unit card

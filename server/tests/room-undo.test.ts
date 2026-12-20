@@ -122,4 +122,24 @@ describe('online undo for placement, regroup and batch moves', () => {
     client.send('undo_last_move');
     assert.equal(troopsIn('northwest'), 2);
   });
+
+  it("a computer's move (sent by the host's device) can't be taken back, as offline", () => {
+    setUp('action');
+    const state: any = room().state;
+    ['alaska', 'northwest'].forEach((id) => {
+      state.islands.filter((entry: any) => entry.territoryId === id).forEach((island: any) => { island.owner = 2; });
+      state.units.forEach((unit: any) => { if (unit.owner === 1 && worldMapRules.getTerritoryAt(state, unit.row, unit.col) === id) unit.owner = 2; });
+    });
+    state.activePlayer = 2;
+    const movers = state.units.filter((unit: any) => unit.owner === 2 && worldMapRules.getTerritoryAt(state, unit.row, unit.col) === 'alaska');
+    const target = state.islands.find((entry: any) => entry.territoryId === 'northwest')!.cells[0];
+    client.emitted.length = 0;
+    client.send('move_unit', { unitId: movers[0].id, toRow: target.row, toCol: target.col });
+    assert.deepEqual(client.errors(), []);
+    assert.equal(room().undoMoveState, null);
+    const before = JSON.stringify(room().state);
+    client.send('undo_last_move');
+    assert.deepEqual(client.errors(), ['No move is available to undo.']);
+    assert.equal(JSON.stringify(room().state), before);
+  });
 });

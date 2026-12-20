@@ -3,6 +3,42 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-20 00:17 UTC: rules audit (the Undo key over whole games, offline and online): offline held; online, the host's device could take back a computer's move, fixed; one world map difference logged; MSG: Expedition Passport clean at seven sizes, no fix shipped (files held by an unmerged branch)
+- Run note: hourly run, both games. The two mains had the same files (8e094ff / 2b2a995, histories differ); nothing
+  new from ChatGPT. Busy check: every commit in the last 90 minutes is an hourly run's, so both games were free. No
+  other run was working. The offline copy was current (1797719975-62b4) and this run changes no client file, so the
+  build lists nothing to publish.
+- Rules audit, this run's area: the Undo key over whole games, the queue's next item. New check
+  `tests/e2e/undo-game-parity.mjs` (built on `aircraft-game-parity.mjs`): 16 whole games a seed (open ocean, random,
+  Strait and world map boards; clear, fog, storm; carrier, Pirate Killer, King of the Hill, domination; people and
+  computers mixed, people leaning toward moves and pressing Undo about half the time they hold one). Offline, through
+  the device's own paths (the move, then the real Undo key): after a person's move the key is offered, holding the
+  board as it was before that move (none once the game is won); after anything else, or a computer's step, no undo
+  is held; Undo gives back exactly that board. Every pick replayed online from the seat's own device with the same
+  dice and the undo the device held: same board, the server holds an undo exactly when the device does, its Undo
+  gives back the same board, anyone else's Undo is refused, and with none held `undo_last_move` is refused.
+- Results, seeds 1 and 2 (32 games, 10,761 picks replayed online, 2,255 people's moves, 1,147 Undos pressed and
+  replayed online, 802 a second move on top of the first; undos taken away by end of phase 168, attacks 103, special
+  weapons 16, Tomahawks 4, mines 4, captures 4, builds 3, a torpedo; 2,200 refused online with none held): offline
+  held every check.
+- Found and fixed (online only): a computer's move, sent by the host's device, left an undo on the server, so
+  `undo_last_move` from the host took the computer's move back (offline a computer's move never holds one; the Undo
+  key never showed for it, so only a hand-made message could). The server now holds no undo for a computer seat's
+  move, regroup or placement (`server/roomManager.ts`); test in `server/tests/room-undo.test.ts` (fails before,
+  passes after).
+- Logged, not fixed (backlog Open, [2]): on the world map the computer sends a Marine already riding a helicopter a
+  "move" onto its own square; offline marks it moved this turn, online doesn't (9 such steps in 32 games). The check
+  leaves that mark out for units on a transport until it's settled.
+- Also run: build, syntax, types, server tests (266), UI smoke, full game, undo parity (120 boards), text fit (4
+  screens, 17 views each): pass.
+- Layout: `tests/e2e/text-fit.mjs` clean.
+- MSG (priority D): the Expedition Passport (stamps, medals, trip log with a trip open, a trail page) after a real
+  finished game at 360x640, 375x667, 430x932, 667x375, 812x375, 1024x768 and 1920x1080, reduced motion: no text out of
+  its box or off screen, no console errors. `js/engine.js` read through again: nothing new beyond the Gas Cans
+  question already with the owner. No fix shipped: the open problems are all in `js/ui.js` / `css/app.css`, still held
+  by the unmerged branch claude/project-thread-ik0bhd, whose thread ("Improve both games on desktop") waits on the
+  owner. No game file changed.
+
 ## 2026-12-19 23:17 UTC: rules audit (aircraft over whole games, away from their decks, offline and online): rules held, nothing to fix; MSG: 240 computer-only games and the browser tests clean, no fix shipped (the logged problems are all in files an unmerged branch holds)
 - Run note: hourly run, both games. The two mains had the same files (6723425 / 77789b1, histories differ); nothing
   new from ChatGPT. Busy check: every commit in the last 90 minutes is an hourly run's, so both games were free. No
