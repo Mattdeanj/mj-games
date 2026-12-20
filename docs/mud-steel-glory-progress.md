@@ -246,6 +246,9 @@ Checked, not a problem:
   dock tab opened every 30 moves, text scanned for overflow: no console errors, no refused or stalled turns. Three
   layout problems found (below, Open). No game file changed.
 Open:
+- Blocked 2026-12-19 23:30 UTC: the five layout problems below are all in `js/ui.js` / `css/app.css`, which the
+  unmerged branch claude/project-thread-ik0bhd (desktop layout for both games, no pull request) changes. Merging or
+  dropping that branch frees them. The same run's 240 computer-only games (2 to 4 drivers, both modes) found nothing.
 - Found 2026-12-19 22:30 UTC, not fixed (layout, in js/ui.js / css/app.css, changed by the unmerged branch
   claude/project-thread-ik0bhd): at 812x375 the computer's bar text "Computer 1 is driving…" is 6 px wider than its
   box and ends in "…" (`.cpu-bar .cpu-who`); at 430x932 a gear card's text in the Gear panel runs 4 px past its box
