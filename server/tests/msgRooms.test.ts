@@ -144,3 +144,14 @@ test('a driver told a lobby is full gets none of its lobby or game afterwards', 
   assert.equal(a.call('rig', { code: 'ZZZZ', rig: 'jeep' }).error, 'No room with that code.');
   resetMsgRoomsForTests();
 });
+
+test('a room asked for with odd seats (null, a word) opens human seats instead of failing', () => {
+  const join = setup();
+  const a = fakeSocket('a', 1, 'ann');
+  join(a);
+  const res = a.call('create', { seats: [null, 'boss', { kind: 'boss', name: 'Rex' }] });
+  assert.ok(res.ok, JSON.stringify(res));
+  const st = lastState(a);
+  assert.deepEqual(st.room.seats.map((s: any) => s.kind), ['human', 'human', 'boss']);
+  assert.equal(st.room.seats[2].name, 'Rex');
+});

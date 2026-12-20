@@ -284,8 +284,10 @@ export function handleMsg(socket: MsgSocket, event: string, payload: Json): Json
       const seatsIn = Array.isArray(payload?.seats) ? payload.seats.slice(0, 4) : [{ kind: 'human' }, { kind: 'human' }];
       if (seatsIn.length < 2) return { error: 'Pick 2 to 4 drivers.' };
       const code = newCode();
-      const seats: Seat[] = seatsIn.map((s: Json, i: number) => {
-        const kind = s && (s.kind === 'weekend' || s.kind === 'boss') ? s.kind : 'human';
+      const seats: Seat[] = seatsIn.map((raw: Json, i: number) => {
+        // A seat that isn't an object (null, a string) is an open human seat, not a crash.
+        const s: Json = raw && typeof raw === 'object' ? raw : {};
+        const kind = s.kind === 'weekend' || s.kind === 'boss' ? s.kind : 'human';
         return {
           kind, userId: i === 0 ? auth.userId : null,
           name: i === 0 ? auth.username : kind === 'human' ? 'Open seat' : cleanName(s.name, 'Computer ' + i),

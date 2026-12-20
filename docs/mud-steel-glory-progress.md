@@ -124,6 +124,10 @@ Done:
   "Reconnecting to the server…" for good. Reconnections now read the current sign-in; a refused one says "Your sign-in
   expired. Sign in again on the Naval Warfare tab." and the next Play online or rejoin starts afresh. js/online.js;
   check in tests/online-signin.mjs (real Socket.IO; fails before, passes after).
+- 2026-12-20 03:30 UTC: online, a request to open a room whose seat list held a non-seat (`null`, a bare word) was
+  refused with the server's own error text ("Cannot read properties of null (reading 'rig')"); those seats now open
+  as human seats. server/msgRooms.ts; check in server/tests/msgRooms.test.ts (fails before, passes after). Server
+  only, hand-made requests only: no screenshot.
 
 Checked, not a problem:
 - 2026-12-20 01:30 UTC: every key and control on the game screen at 1280x800, 393x852 and 852x393 has a name, a role
