@@ -130,6 +130,9 @@ Done:
   only, hand-made requests only: no screenshot.
 
 Checked, not a problem:
+- 2026-12-20 14:30 UTC: `tests/phone.mjs` runs past its turn-pill checks now (no FAIL through batch 24 at 393x852,
+  393x660, 360x660 and 852x393); the tray's and dashboard's counted text ("1 reroll", "the d10" / "all 3 dice")
+  read through: fine. The open layout fixes still wait on claude/project-thread-ik0bhd.
 - 2026-12-20 13:30 UTC: the game log and turn notes of 16 computer-only games (quick and trail list, 2 to 4 drivers,
   Boss and Weekend) read through for wrong or clumsy text: clean ("Trail #26" is the trail's real name).
   `js/online.js` read through again, and a hands-on game at 852x393 and 393x660 (tray, Rig panel): nothing to fix.
