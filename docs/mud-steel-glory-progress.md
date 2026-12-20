@@ -322,6 +322,10 @@ Checked, not a problem:
   `js/tray.js`. Check: tests/twoh-help.mjs (fails before, passes after). Before/after:
   /mnt/project-files/msg-fixes/twoh-obstacle-help-before-after.png.
 Open:
+- Checked 2026-12-20 21:30 UTC: 51 unit tests; layout, journey, reload, a11y, dashboard, trail art, living trails, 2H
+  help and online browser tests pass; 200 Boss-v-Weekend games, no stalls; shown text in tray, dashboard, engine,
+  hand, badges and advisor scanned for number/plural slips: clean. Nothing to fix outside `js/ui.js` / `css/app.css`
+  (held by the branch below until 2026-12-22 01:35 UTC).
 - Checked 2026-12-20 20:30 UTC: 51 unit tests, smoke and the offline build pass; `server/msgRooms.ts` computer
   scheduling (stall limit, retry after a join or a move), turn reminders and the room list read through: clean.
   Nothing to fix outside `js/ui.js` / `css/app.css` (held by the branch below until 2026-12-22 01:35 UTC).
