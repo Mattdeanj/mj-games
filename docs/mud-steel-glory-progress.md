@@ -130,6 +130,10 @@ Done:
   only, hand-made requests only: no screenshot.
 
 Checked, not a problem:
+- 2026-12-20 06:30 UTC: a reload in the middle of your own trail run comes back at the same stage with the dice tray
+  showing, and a reload while a computer is mid-run lets it finish its turn and hand the game on (393x852, 852x393, no
+  console errors); check `tests/reload-roll.mjs`. `server/msgRooms.ts` and `js/online.js` read through again: nothing
+  to fix. The open layout fixes still wait on claude/project-thread-ik0bhd.
 - 2026-12-20 01:30 UTC: every key and control on the game screen at 1280x800, 393x852 and 852x393 has a name, a role
   and a state where it needs one; each gear card's text matches js/engine.js (beyond the Portal Axles and Gas Cans
   questions). Browser tests pass. The open layout fixes still wait on claude/project-thread-ik0bhd.
