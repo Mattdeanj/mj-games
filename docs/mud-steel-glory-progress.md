@@ -245,6 +245,12 @@ Checked, not a problem:
 - 2026-12-19 22:30 UTC: 3-driver games to the finish at 430x932, 375x812, 812x375 and 932x430 (reduced motion), every
   dock tab opened every 30 moves, text scanned for overflow: no console errors, no refused or stalled turns. Three
   layout problems found (below, Open). No game file changed.
+- 2026-12-20 00:30 UTC: the Expedition Passport (stamps, medals, trip log with a trip opened, a trail page) after a
+  real finished game, at 360x640, 375x667, 430x932, 667x375, 812x375, 1024x768 and 1920x1080 with reduced motion,
+  text scanned for overflow and off-screen text: clean, no console errors. Engine read through again (turn flow,
+  attempts, gear): nothing new (the Gas Cans question below still stands). No fix shipped: `js/ui.js` and
+  `css/app.css` are still held by claude/project-thread-ik0bhd, whose thread ("Improve both games on desktop") is
+  waiting on the owner. No game file changed.
 Open:
 - Blocked 2026-12-19 23:30 UTC: the five layout problems below are all in `js/ui.js` / `css/app.css`, which the
   unmerged branch claude/project-thread-ik0bhd (desktop layout for both games, no pull request) changes. Merging or
