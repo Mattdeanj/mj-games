@@ -232,8 +232,9 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   the Undo key over whole games, people and computers, open ocean to world map (2026-12-20 00:17,
   `tests/e2e/undo-game-parity.mjs`), drones and cruiser radar stripping stealth, probed square by square (2026-12-20
   01:17, `tests/e2e/stealth-strip-parity.mjs`), the attack card's odds against what both engines roll (2026-12-20
-  02:17, `tests/e2e/preview-odds-parity.mjs`)): next, the attack card's battleship fire patterns, Saturation strike
-  and Ram against both engines (the odds check covers guns, torpedo, Tomahawk and special weapons only). Each wants a
+  02:17, `tests/e2e/preview-odds-parity.mjs`), ramming probed next to every target, with the Ram card's preview
+  (2026-12-20 03:17, `tests/e2e/ram-parity.mjs`)): next, the attack card's battleship fire patterns and Saturation
+  strike against both engines (the odds check covers guns, torpedo, Tomahawk and special weapons only). Each wants a
   parity script like `targeting-parity.mjs`.
 - [3] Question for the owner (return fire, not changed; found 2026-12-20 01:17 by `stealth-strip-parity.mjs`): when a
   surfaced submarine attacks and the defender's side has a drone over it, a defender that can't attack subs (an
@@ -284,6 +285,10 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   it off? (The computer no longer lays mines on its own side's yards either way.)
 
 ## Done
+- 2026-12-20 03:17: ramming audit (`tests/e2e/ram-parity.mjs`, new): 1,000 probe boards (2 fleets and 4 in teams, clear
+  and fog), 1,079 rams through both engines: the Ram card and the computer offer exactly the rams the rule allows,
+  client and server leave the same board, the escort rule holds (an escort of the target's own fleet sinks in its
+  place, 254 times), the card's preview matches, one ram per fleet per turn. Nothing to fix.
 - 2026-12-20 02:17: attack card odds audit (`tests/e2e/preview-odds-parity.mjs`, new): 900 random boards, 1,000 volleys
   each through both engines, which agree. Before the fix the card was off on 13 of the first 450 boards; fixed in
   `12a-combat-preview.js`: aircraft facing enemy air defence (cruiser radar, F-22 patrol) now count being shot down

@@ -3,6 +3,36 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-20 03:17 UTC: rules audit (ramming, probed next to every target, offline and online): both engines agree and the rule held, nothing to fix; MSG: the online room server no longer fails on a room asked for with odd seats
+- Run note: hourly run, both games. The two mains had the same files (0db62ed / ba38c8a, histories differ); nothing
+  new from ChatGPT. Busy check: every commit in the last 90 minutes is an hourly run's, so both games were free. The
+  02:17 run was still shipping when this one started, so this run took the queue item after its (attack card odds)
+  and waited for it to push before writing docs. No game file changed, so the offline copy (1797736814-1484, published
+  by the 02:17 run) stays current.
+- Rules audit, this run's area: ramming, the one attack the escort checks (`engine-parity.mjs`) left out and the Ram
+  part of the queue's next item. New check `tests/e2e/ram-parity.mjs`: probe boards from open ocean games (2 fleets,
+  and 4 in teams p13 v p24 / p12 v p34; clear and fog). A rammer of every type (destroyer, amphibious, battleship, and
+  cruiser, frigate, carrier as controls) at every HP, sometimes undamaged, having attacked or acted, its fleet having
+  rammed this turn (or last turn), on or off its fleet's turn; targets of every kind on its four sides, a diagonal and
+  2 away (ships, a submerged sub, aircraft, a mine), an enemy's or a teammate's; escorts: the target's own destroyer,
+  a teammate's, a sunk one, one riding an amphibious ship, sometimes two. Checked against the rule written out on its
+  own: the attack card's Ram list (`getRammersFor`) and the computer's legal moves offer exactly the allowed rams; the
+  server (`ramShip`) allows exactly those; each ram applied offline (`applyLocalRam`) and online leaves the same board
+  and winner; a destroyer of the target's own fleet on its square takes the ram and sinks, the target untouched; else
+  the target loses the rammer's HP; the rammer sinks, nothing else changes; the card's preview (escort, damage, sinks)
+  says what happens; a second ram the same turn is refused by both.
+- Results, seeds 1 and 2 (1,000 boards, 1,079 rams, 254 into an escort, 494 sinking the target; 25 boards where a
+  fleet could ram only off its turn, offered nothing): 0 engine differences, 0 rule breaks. (The check's first run
+  flagged pass & play cards for fleets 2 to 4: the script hadn't handed the device over; fixed in the check.)
+- Layout (priority B): text fit (4 screens, 17 views each): pass. No client file changed (build output identical), so
+  UI smoke and the full game weren't re-run; syntax, types and server tests (267) pass.
+- MSG (priority D): online rooms (`server/msgRooms.ts`): a request to open a room whose seat list held something
+  other than a seat (`null`, a bare word) failed with the server's own error text ("Cannot read properties of null
+  (reading 'rig')"); such seats now open as human seats. Test in `server/tests/msgRooms.test.ts` (fails before,
+  passes after). Only a hand-made request could send it (the game's own page always sends seat objects). MSG unit
+  tests (50), smoke and online tests pass. The five open layout problems still wait on the unmerged branch
+  claude/project-thread-ik0bhd (`js/ui.js`, `css/app.css`), the fourth run in a row.
+
 ## 2026-12-20 02:17 UTC: rules audit (the attack card's odds against what the engines roll): both engines agree; the card's forecast was off for aircraft facing air defence, B-2 bomb sticks, special weapons at destroyers and escorts sinking mid-volley, fixed; MSG: the rig caption and dice tray count the Re-Gear Kit and V8 Swap
 - Run note: hourly run, both games. The two mains had the same files (6ac8673 / 209fa7b, histories differ); nothing
   new from ChatGPT. Busy check: every commit in the last 90 minutes is an hourly run's, so both games were free. No
