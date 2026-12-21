@@ -340,6 +340,13 @@ Checked, not a problem:
   the rig card's head said "0 actions" and its lamps "0 of 6 actions left". It now says "3 free moves" (2, 1) at 0
   actions; the lamps read "..., plus 3 free moves" (js/dashboard.js). tests/gas-cans-rig.mjs fails before, passes
   after. Before/after: /mnt/project-files/msg-fixes/gas-cans-rig-head-before-after.png.
+- 2026-12-21 12:30 UTC: with Gas Cans moves left, a free move into an obstacle state holds the rig there (the turn
+  waits for the free obstacle attempt), but the rig card's head still read the free moves left ("1 free move")
+  and its lamps "plus 1 free move", though no move can be made until it's cleared. While
+  held it now reads "0 actions" ("0 of 6 actions left"); the free moves show again once the obstacle is beaten.
+  `js/dashboard.js` (no open branch changes it). tests/gas-cans-rig.mjs checks it (its first move now goes to a trail
+  state; before, it went into an obstacle state and checked the wrong text). Before/after:
+  /mnt/project-files/msg-fixes/gas-cans-held-before-after.png.
 
 Open:
 - Found 2026-12-21 11:30 UTC, not fixed (in js/ui.js, held by the branch below until 2026-12-22 01:35 UTC): with

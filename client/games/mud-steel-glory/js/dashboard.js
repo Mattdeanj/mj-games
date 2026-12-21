@@ -538,7 +538,8 @@
         l.g.classList.toggle("gone", i >= lim);
       });
       // Gas Cans moves still to use keep the turn open at 0 actions (engine owed()): say so, not just "0 actions".
-      var free = game.t && game.t.fx && game.t.fx["gas-cans"] ? Math.max(0, 3 - game.t.freeMoves) : 0;
+      // A rig held at an obstacle can't use them until it's cleared (the turn then waits for the attempt).
+      var free = game.t && game.t.fx && game.t.fx["gas-cans"] && !p.mustClear ? Math.max(0, 3 - game.t.freeMoves) : 0;
       var freeText = free + (free === 1 ? " free move" : " free moves");
       lampBar.setAttribute("aria-label", left + " of " + lim + " actions left" + (free ? ", plus " + freeText : ""));
       head.querySelector("b").textContent = !left && free ? freeText : left + (left === 1 ? " action" : " actions");
