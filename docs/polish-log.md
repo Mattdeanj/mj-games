@@ -3,6 +3,26 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-21 05:17 UTC: rules audit (the end-of-turn hand-over in zombie games, offline and online): rules held, nothing to fix; layout clean; MSG: nothing to fix outside the files an open branch holds
+- Run note: hourly run, both games. The two mains had the same files (e89ab3f / bbc1d94, histories differ); nothing
+  new from ChatGPT. Busy check: every game commit in the last 90 minutes is an hourly run's, so both games were free.
+  The offline copy (1797819603-cfa9) was current, and this run changed only docs and a test, so it wasn't republished.
+- Rules audit, this run's area: the queue's next item, the end-of-turn hand-over with zombie seats. New
+  `tests/e2e/handover-parity.mjs` ends seat 1's turn on random zombie boards (one or two zombie seats among 2-4 fleets,
+  units that just went over, ships with passengers and loose SEALs/Marines/helicopters on their square, docked
+  aircraft, docks with stores, seats with nothing left or only a flag bridge) through the online room's `end_turn`
+  handler (fake socket) and `applyLocalEndTurn`, and compares who plays next, the turn count, every unit (owner,
+  square, aboard what, ready flags), banks and dock stores. `SEED=1` (200 boards) and `SEED=9 BOARDS=300`: agree
+  everywhere (114 skipped seats, 235 round wraps, 226 hand-overs to a zombie seat, 100 boards with units taken back
+  aboard). `PLAIN=1 SEED=4` (carrier, domination and team games): agree. One thing learned, not a bug: the online room
+  counts its seats by their shipyards and offline by the players record; every real game gives each seat a yard
+  (Gauntlet's wave seats are added separately), so they agree, and the check keeps a yard per seat.
+- Layout (priority B): `tests/e2e/text-fit.mjs` at 393x852, 393x660, landscape and desktop: clean.
+- MSG (priority D): no game fix this run. The online room server (`server/msgRooms.ts`) computer driver and request
+  handlers read again: guarded. Unit tests (51) and smoke pass. The open layout fixes still wait on `js/ui.js` /
+  `css/app.css`, held by claude/project-thread-ik0bhd until 2026-12-22 01:35 UTC.
+- Verified: the hand-over check in both modes, text-fit, MSG unit and smoke tests.
+
 ## 2026-12-21 04:17 UTC: rules audit (the build phase in zombie games: builds, Raider drops, refits, the shipyard menu and the computer's plans, offline and online): rules held, nothing to fix; layout clean; MSG: random-tap play at six sizes, nothing to fix outside the files an open branch holds
 - Run note: hourly run, both games. The two mains had the same files (aa05f8a / 526e413, histories differ); nothing
   new from ChatGPT. Busy check: every game commit in the last 90 minutes is an hourly run's, so both games were free.
