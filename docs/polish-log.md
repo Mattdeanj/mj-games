@@ -3,6 +3,28 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-21 06:17 UTC: rules audit (the world map's build phase in zombie games, offline and online): rules held, nothing to fix; layout clean; MSG: mixed-level computer games, 2-4 drivers, both modes, nothing to fix outside the files an open branch holds
+- Run note: hourly run, both games. The two mains had the same files (2b32882 / 0ce005c, histories differ); nothing
+  new from ChatGPT. Busy check: every game commit in the last 90 minutes is an hourly run's, so both games were free.
+  No other run was working. The offline copy (1797819603-cfa9) was current, and this run changed only docs and a
+  test, so it wasn't republished.
+- Rules audit, this run's area: the queue's next item, the world map's build phase in zombie games.
+  `tests/e2e/world-build-people-parity.mjs` gains `ZOMBIE=1`: world map and Three Isles zombie games (one zombie
+  seat, the lobby's default, or more, never all; seat 1 a survivor or a zombie), a person's build turns through the
+  real taps (continent Marines on the army sheet, ship keys at the yard, Marine buys on gold squares, Raider drops,
+  regroups) and the computer's picks, every pick sent online from the seat's own device and from the wrong one; who
+  has gone over is now compared too. `ZOMBIE=1 GAMES=20` with `SEED=1` and `SEED=9`: 3,415 picks agree online (2,143
+  wrong-seat tries refused), 619 continent grants equal the bonus, 123 placements, 219 ship builds at the side's own
+  yard, 235 Marine buys, 10 Raider drops never within 2 of an enemy yard, 60 taps that should be refused changed
+  nothing. The default run (no zombies) still passes.
+- Layout (priority B): `tests/e2e/text-fit.mjs` at 393x852, 393x660, landscape and desktop: clean.
+- MSG (priority D): no game fix this run. A new kind of check: 120 computer-only games straight through the engine,
+  2, 3 and 4 drivers, Weekend and Boss seats mixed in the same game, quick and trail list games alternating: every
+  computer move accepted, no stuck turn, no stall (25 rounds on average), the save survives a JSON round trip after
+  every turn. Unit tests (51) pass. The open layout fixes still wait on `js/ui.js` / `css/app.css`, held by
+  claude/project-thread-ik0bhd until 2026-12-22 01:35 UTC.
+- Verified: syntax check, the world build check in both modes, text-fit, MSG unit tests.
+
 ## 2026-12-21 05:17 UTC: rules audit (the end-of-turn hand-over in zombie games, offline and online): rules held, nothing to fix; layout clean; MSG: nothing to fix outside the files an open branch holds
 - Run note: hourly run, both games. The two mains had the same files (e89ab3f / bbc1d94, histories differ); nothing
   new from ChatGPT. Busy check: every game commit in the last 90 minutes is an hourly run's, so both games were free.

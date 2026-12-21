@@ -15,6 +15,9 @@
 //     tapped territory and take that many off the count; a tap a rule refuses changes nothing and sends nothing;
 //  3. Marines to place at the start of a turn are the continent bonus of what the side holds (getContinentBonus),
 //     and the "Place Marines" key shows that count.
+// ZOMBIE=1: zombie games instead (one zombie seat, the lobby's default, or more, never all; seat 1 a survivor or a
+// zombie): zombies are allies of each other, so a Raider may drop beside a fellow zombie's yard, the continent bonus
+// counts land a fellow zombie holds, and who has gone over must match offline and online.
 // Run: node tests/e2e/world-build-people-parity.mjs   ("World build parity check passed.")   GAMES=10 SEED=3
 import { createRequire } from 'node:module';
 import { startTestServer, launchBrowser, ROOT } from './harness.mjs';
@@ -28,6 +31,7 @@ const { attachRoomManager, getRoomRecordForTests } = require(`${ROOT}/server/roo
 const GAMES = Number(process.env.GAMES || 10);
 const STEPS = Number(process.env.STEPS || 700);
 const SEED = Number(process.env.SEED || 1);
+const ZOMBIE = process.env.ZOMBIE === '1';
 const seededSource = `(start) => { let s = start; return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }`;
 const seeded = eval(seededSource);
 const rand = seeded(SEED * 7919);
@@ -108,7 +112,7 @@ const serverTry = (roomInfo, state, sends, diceSeed, from) => {
   return changed ? { ok: true, state: getRoomRecordForTests(roomInfo.id).state } : { error: '(nothing changed)', changed };
 };
 
-const viewSource = "(s) => ({ turn: s.turn + ':' + s.activePlayer + ':' + s.phase, winner: s.winner || null,"
+const viewSource = "(s) => ({ zombies: JSON.stringify(s.zombiePlayers || []), turn: s.turn + ':' + s.activePlayer + ':' + s.phase, winner: s.winner || null,"
   + " banks: Object.entries(s.players || {}).filter(([, v]) => v && typeof v.bank === 'number').map(([p, v]) => p + ':' + (v && v.bank) + '/' + ((v && v.reinforcements) || 0)).join(' '),"
   + " islands: (s.islands || []).filter((i) => i.territoryId).map((i) => i.territoryId + ':' + (i.owner || '-')).join(' '),"
   + " units: s.units.filter((u) => u.hp > 0).map((u) => u.owner + ':' + u.type + '@' + u.row + ',' + u.col + ':' + u.hp + (u.transportedByUnitId ? '>' + (s.units.find((x) => x.id === u.transportedByUnitId) || {}).type : '') + (u.dockedOnCarrierId ? '^' : '')).sort().join(' ') })";
@@ -392,10 +396,15 @@ const describe = (state, a) => {
     + `${a.toRow !== undefined ? ` -> ${a.toRow},${a.toCol}` : ''}${a.tapRow !== undefined ? ` tap ${a.tapRow},${a.tapCol}` : ''}`;
 };
 for (let g = 0; g < GAMES; g += 1) {
-  const objectiveMode = ['carrier_elimination', 'domination', 'carrier_elimination', 'king_of_hill'][g % 4];
+  const objectiveMode = ZOMBIE ? 'zombie' : ['carrier_elimination', 'domination', 'carrier_elimination', 'king_of_hill'][g % 4];
   const localPlayerCount = pick([2, 3, 3, 4]);
-  const teamModes = { 2: ['ffa'], 3: ['ffa', 'p12_vs_p3', 'p13_vs_p2'], 4: ['ffa', 'p12_vs_p34', 'p13_vs_p24', 'p123_vs_p4'] }[localPlayerCount];
+  const teamModes = ZOMBIE ? ['ffa'] : { 2: ['ffa'], 3: ['ffa', 'p12_vs_p3', 'p13_vs_p2'], 4: ['ffa', 'p12_vs_p34', 'p13_vs_p24', 'p123_vs_p4'] }[localPlayerCount];
   const seats = Array.from({ length: localPlayerCount }, (_, i) => i + 1);
+  let zombiePlayers = null;
+  if (ZOMBIE) {
+    zombiePlayers = rand() < 0.5 ? [localPlayerCount] : seats.filter(() => rand() < 0.5);
+    if (!zombiePlayers.length || zombiePlayers.length === localPlayerCount) zombiePlayers = [1 + Math.floor(rand() * localPlayerCount)];
+  }
   let cpus;
   do { cpus = seats.filter((p) => p !== 1 && rand() < 0.5); } while (!cpus.length);
   const humans = seats.filter((p) => !cpus.includes(p));
@@ -406,9 +415,10 @@ for (let g = 0; g < GAMES; g += 1) {
     localPlayerCount,
     localTeamMode: pick(teamModes),
     seatModes: Object.fromEntries(seats.map((p) => [p, cpus.includes(p) ? 'cpu' : 'host'])),
+    ...(zombiePlayers ? { zombiePlayers } : {}),
   };
   const levels = Object.fromEntries(seats.map((p) => [p, 1 + Math.floor(rand() * 5)]));
-  const label = `${settings.boardLayoutMode}/${objectiveMode}/${localPlayerCount}p/${settings.localTeamMode} people ${humans.join(',')} #${g}`;
+  const label = `${settings.boardLayoutMode}/${objectiveMode}${zombiePlayers ? ` ${zombiePlayers.join('+')}` : ''}/${localPlayerCount}p/${settings.localTeamMode} people ${humans.join(',')} #${g}`;
   const gameSeed = Math.floor(rand() * 1e9);
   if (process.env.ONLY && Number(process.env.ONLY) !== g) continue;
   if (process.env.VERBOSE) console.log('game', label);

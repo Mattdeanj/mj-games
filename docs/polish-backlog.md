@@ -289,8 +289,10 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   shipyard check now also sends every computer build online; rules held), the end-of-turn hand-over in zombie games:
   who plays next, the turn count, units made ready, the next seat's income, dock stores and loose units taken back
   aboard (2026-12-21 05:17, `tests/e2e/handover-parity.mjs`, `PLAIN=1` for carrier, domination and team games; the
-  online room's end_turn handler against applyLocalEndTurn; rules held):
-  next, the world map's build phase in zombie games.
+  online room's end_turn handler against applyLocalEndTurn; rules held), the world map's build phase in zombie
+  games through a person's taps: continent Marines, ship keys, Marine buys, Raider drops, regroups (2026-12-21 06:17,
+  `ZOMBIE=1` on `world-build-people-parity.mjs`; rules held):
+  next, the world map's action phase in zombie games (marches, Risk battles and strikes by and on zombie armies).
   Each wants a parity script like `targeting-parity.mjs`.
 - [3] Question for the owner (rule, not changed; found 2026-12-20 16:17 by `world-flag-people-parity.mjs`): a Marine
   moved onto its own transport's square climbs aboard. On the world map, a lone Marine marched into a one-square
@@ -377,6 +379,8 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   the square aboard a ship that just turned is a free step, like a radar switch, and wasn't counted as a problem.)
 
 ## Done
+- 2026-12-21 06:17: the world map's build phase in zombie games (`ZOMBIE=1` on
+  `tests/e2e/world-build-people-parity.mjs`): rules held, offline and online agree.
 - 2026-12-21 03:17: the computer in zombie games, every seat a computer (`ALL_CPU=1` on
   `tests/e2e/zombie-people-parity.mjs`): rules held, offline and online agree; one question for the owner (SEAL raids
   by a unit that just went over, above).
