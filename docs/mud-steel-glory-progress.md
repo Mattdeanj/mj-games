@@ -328,6 +328,14 @@ Checked, not a problem:
   inside the engine (the room turned it into "Something went wrong"). Names are now checked as the tables' own
   entries, seats as whole seat numbers (`own` / `seatAt` in `js/engine.js`); real moves unchanged. Check:
   tests/action-names.test.mjs (fails before, passes after). Engine only, no screen change, so no screenshot.
+- 2026-12-21 10:30 UTC: Gas Cans ("Up to three moves are free this turn") lost its moves when the driver spent the
+  last action on anything else (a rig switch, a repair, a finished trail or obstacle): the turn ended at once though
+  the engine lets free moves be made with no actions left, and the computer plans them that way. The turn now waits
+  while Gas Cans moves are left and the rig can drive (no locker on, no obstacle to beat), and ends after the third
+  free move or on End turn; the same check as the trapped driver's free obstacle attempt (`owed` in `js/engine.js`).
+  Check: tests/gas-cans-turn.test.mjs (fails before, passes after). Before/after:
+  /mnt/project-files/msg-fixes/gas-cans-last-action-before-after.png. Still shown, for later (in `js/ui.js`, held by
+  the branch below): the actions pill reads "0 actions" while free moves are left.
 Open:
 - Checked 2026-12-21 08:30 UTC: the browser tests no recent run had used, end to end: journey, passport, trail-list,
   living-trails, stale-pick, close-call-text, dashboard, dice, atlas, reload (on a standalone build), reload-roll,

@@ -3,6 +3,32 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-21 10:17 UTC: rules audit (the world map played through by computers in zombie games, offline and online): rules held, nothing to fix; layout clean; MSG: Gas Cans moves are no longer lost when the last action is spent
+- Run note: hourly run, both games. The two mains had the same files (b21d2af / 365e08b, histories differ); nothing
+  new from ChatGPT. Busy check: every game commit in the last 90 minutes is an hourly run's, so both games were free.
+  No other run was working. The offline copy (1797846105-21dc) was current at the start; it gets the MSG engine fix
+  after the push.
+- Rules audit, this run's area: the queue's next item, the world map played through by computers in zombie games.
+  `tests/e2e/cpu-world-game-parity.mjs` gains `ZOMBIE=1`: zombie games (one zombie seat, the lobby's default, or
+  more, never all; seat 1 either side; 2-4 fleets, levels 1-5 per seat), every seat the computer; who has gone over
+  is compared online too, and a zombie win must leave no survivor ship afloat, a survivor win no zombie ship or
+  aircraft. `ZOMBIE=1` with `SEED=1` (4 games) and `SEED=9` (3 games): 35,014 listed actions tried offline and
+  online, 4,248 computer picks replayed online with the same dice, boards equal every time; 6 wins (5 zombie, 1 by
+  holding every territory). One flag came from the check, not the game: a troop that went over to the zombies stays
+  on its square until the next action gathers it onto its new side's army square in the same territory (as every
+  side's troops in a territory gather), which the check read as a second move; it now allows that, in zombie games
+  only. The default run still passes.
+- Layout (priority B): `tests/e2e/text-fit.mjs` at 393x852, 393x660, landscape and desktop: clean.
+- MSG (priority D): one fix. With Gas Cans working ("Up to three moves are free this turn"), spending the last action
+  on anything else (a rig switch, a repair, a finished trail or obstacle) ended the turn at once and threw the free
+  moves away, though the engine lets free moves be made with no actions left and the computer plans them so. The
+  turn now waits while free moves are left and the rig can drive (`owed` in `js/engine.js`, shared with the trapped
+  driver's free obstacle attempt). New tests/gas-cans-turn.test.mjs fails before, passes after. `js/engine.js` isn't
+  touched by any open branch. Seen, for later: the actions pill reads "0 actions" then (`js/ui.js`, held by
+  claude/project-thread-ik0bhd until 2026-12-22 01:35 UTC).
+- Verified: Naval syntax check, text-fit, the computer world game check in both modes; MSG unit tests (56, fuzz
+  included), h2h (200 games, no stalls), smoke, offline build and offline check, fullgame; before/after screenshot.
+
 ## 2026-12-21 09:17 UTC: rules audit (saved games reopened in world map, team, per-seat level and mission games): rules held, nothing to fix; layout clean; MSG: online rooms no longer take "toString"-style names as a rig setting, a state or a seat
 - Run note: hourly run, both games. The two mains had the same files (330a1f5 / d2cbe45, histories differ); nothing
   new from ChatGPT. Busy check: every game commit in the last 90 minutes is an hourly run's, so both games were free.

@@ -175,12 +175,19 @@
   }
   function limit(g, p) { return D.TC[p.tc].actions + g.t.bonus; }
   function left(g) { var p = cur(g); return Math.max(0, limit(g, p) - g.t.used); }
+  // Something free still owed this turn after the last action: a trapped driver's free obstacle attempt,
+  // or Gas Cans moves left for a driver free to drive. The turn then waits for it (or End turn).
+  function owed(g, p) {
+    if (p.mustClear) return !g.t.obstacleFailed;
+    return !!g.t.fx["gas-cans"] && g.t.freeMoves < 3 && !canMove(g, p);
+  }
   function spend(g, ev) {
     g.t.used++;
     // A driver trapped at an obstacle keeps the turn after their last action: the attempt is free,
     // so a last rig switch made to get ready for it must not throw it away (as a last move doesn't).
+    // Gas Cans moves still to use keep it too.
     var p = cur(g);
-    if (left(g) <= 0 && !g.attempt && !(p.mustClear && !g.t.obstacleFailed)) endTurn(g, ev, "out of actions");
+    if (left(g) <= 0 && !g.attempt && !owed(g, p)) endTurn(g, ev, "out of actions");
   }
 
   function startTurn(g, ev) {
@@ -302,7 +309,7 @@
       log(g, p.name + " cleared the " + D.TERRAIN[o.terrain].name.toLowerCase() + " obstacle in " + D.states[p.at].name + ".", "good");
       if (o.target >= 30) { var c = draw(g, p); if (c) ev.push({ type: "gear", player: p.id, card: c, why: "red obstacle" }); }
       g.attempt = null;
-      if (left(g) <= 0) endTurn(g, ev, "out of actions");
+      if (left(g) <= 0 && !owed(g, p)) endTurn(g, ev, "out of actions");
       return;
     }
     var tr = trailById(a.trailId);
@@ -349,7 +356,7 @@
         return;
       }
     }
-    if (left(g) <= 0) endTurn(g, ev, "out of actions");
+    if (left(g) <= 0 && !owed(g, p)) endTurn(g, ev, "out of actions");
   }
 
   function failAttempt(g, p, a, ev) {
@@ -486,7 +493,7 @@
         g.t.used += cost;
         ev.push({ type: "shift", to: to });
         if (a) sync(g, p, a);
-        if (left(g) <= 0 && !a && !(p.mustClear && !g.t.obstacleFailed)) endTurn(g, ev, "out of actions"); // (trapped: the free attempt is still owed, as in spend())
+        if (left(g) <= 0 && !a && !owed(g, p)) endTurn(g, ev, "out of actions"); // (a free attempt or Gas Cans moves still owed, as in spend())
         return;
       }
       case "tire": {
@@ -538,8 +545,7 @@
         enterState(g, p, act.to, ev, false);
         mates.forEach(function (m) { enterState(g, m, act.to, ev, true); log(g, m.name + " was dragged along by the tow strap."); });
         if (free) g.t.freeMoves++; else g.t.used++;
-        if (left(g) <= 0 && !p.mustClear) endTurn(g, ev, "out of actions");
-        else if (left(g) <= 0 && p.mustClear) { /* still allowed one free obstacle attempt */ }
+        if (left(g) <= 0 && !owed(g, p)) endTurn(g, ev, "out of actions"); // (one free obstacle attempt, or Gas Cans moves, still allowed)
         return;
       }
       case "attemptObstacle": {
