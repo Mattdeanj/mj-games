@@ -18,6 +18,9 @@
 //  3. after a won battle whose troops can still attack, the army is picked up again with lit targets and the toast
 //     names the land just taken ("Ukraine taken! ... keep attacking"); after "Roll once" the battle card comes back
 //     if the fight can go on.
+// ZOMBIE=1: zombie games instead (one zombie seat, the lobby's default, or more, never all; seat 1 a survivor or a
+// zombie): zombies are allies of each other, survivors of each other, and who has gone over must match offline and
+// online.
 // Run: node tests/e2e/world-action-people-parity.mjs   ("World action parity check passed.")   GAMES=10 SEED=3
 import { createRequire } from 'node:module';
 import { startTestServer, launchBrowser, ROOT } from './harness.mjs';
@@ -31,6 +34,7 @@ const { attachRoomManager, getRoomRecordForTests } = require(`${ROOT}/server/roo
 const GAMES = Number(process.env.GAMES || 10);
 const STEPS = Number(process.env.STEPS || 700);
 const SEED = Number(process.env.SEED || 1);
+const ZOMBIE = process.env.ZOMBIE === '1';
 const seededSource = `(start) => { let s = start; return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }`;
 const seeded = eval(seededSource);
 const rand = seeded(SEED * 7919);
@@ -111,7 +115,7 @@ const serverTry = (roomInfo, state, sends, diceSeed, from) => {
   return changed ? { ok: true, state: getRoomRecordForTests(roomInfo.id).state } : { error: '(nothing changed)', changed };
 };
 
-const viewSource = "(s) => ({ turn: s.turn + ':' + s.activePlayer + ':' + s.phase, winner: s.winner || null,"
+const viewSource = "(s) => ({ zombies: JSON.stringify(s.zombiePlayers || []), turn: s.turn + ':' + s.activePlayer + ':' + s.phase, winner: s.winner || null,"
   + " banks: Object.entries(s.players || {}).filter(([, v]) => v && typeof v.bank === 'number').map(([p, v]) => p + ':' + (v && v.bank) + '/' + ((v && v.reinforcements) || 0)).join(' '),"
   + " islands: (s.islands || []).filter((i) => i.territoryId).map((i) => i.territoryId + ':' + (i.owner || '-')).join(' '),"
   + " units: s.units.filter((u) => u.hp > 0).map((u) => u.owner + ':' + u.type + '@' + u.row + ',' + u.col + ':' + u.hp + (u.transportedByUnitId ? '>' + (s.units.find((x) => x.id === u.transportedByUnitId) || {}).type : '') + (u.dockedOnCarrierId ? '^' : '')).sort().join(' ') })";
@@ -240,7 +244,13 @@ const playGame = (settings, seed, levels, humans, cpus) => page.evaluate(({ sett
         const targets = getArmyTargets(currentGameState, { territoryId: t, owner: me });
         const byTarget = new Map();
         targets.forEach((target, key) => { const id = target.kind + ':' + (target.territoryId || key); if (!byTarget.has(id)) byTarget.set(id, []); byTarget.get(id).push([key, target]); });
-        byTarget.forEach((cells) => {
+        byTarget.forEach((all) => {
+          // A square with an enemy plane or drone overhead: a tap there shoots at it first (on purpose), so a march,
+          // boarding or battle is tried on another square of the same target. (Units keep their ids when infected:
+          // "p1-plane-0" may be a zombie's.)
+          const clear = all.filter(([key]) => !getTileUnits(s, ...key.split(',').map(Number))
+            .some((x) => x.hp > 0 && !WorldMap.isTroopOnLand(x, s) && !areOwnersAllied(s, x.owner, me)));
+          const cells = clear.length ? clear : all;
           const [key, target] = cells[Math.floor(rnd() * cells.length)];
           const [r, c] = key.split(',').map(Number);
           out.push({ tap: true, kind: target.kind, from: t, fromRow: u.row, fromCol: u.col, toRow: r, toCol: c, to: target.territoryId || null, defenderId: target.defenderId || null });
@@ -281,6 +291,9 @@ const playGame = (settings, seed, levels, humans, cpus) => page.evaluate(({ sett
         if (phaseActions >= getCpuPhaseActionLimit(state)) chosen = { type: state.phase === 'build' ? 'end_turn' : 'end_phase' };
         stats.cpuPicks += 1;
       }
+      // New ships get their names before the pick, as the real game does on every redraw (online, the server
+      // names them after each message, and the names draw on the same dice).
+      NavalExtras.assignShipNames(state);
       const diceSeed = Math.floor(rnd() * 1e9);
       const played = runOne(state, chosen, diceSeed);
       if (String(played.offline.error || '').startsWith('threw')) return { error: where + ': ' + (chosen.kind || chosen.type) + ' ' + played.offline.error, picks, problems, stats };
@@ -391,10 +404,15 @@ const describe = (state, a) => {
     + `${a.toRow !== undefined ? ` -> ${a.toRow},${a.toCol}` : ''}${a.tapRow !== undefined ? ` tap ${a.tapRow},${a.tapCol}` : ''}`;
 };
 for (let g = 0; g < GAMES; g += 1) {
-  const objectiveMode = ['carrier_elimination', 'domination', 'carrier_elimination', 'king_of_hill'][g % 4];
+  const objectiveMode = ZOMBIE ? 'zombie' : ['carrier_elimination', 'domination', 'carrier_elimination', 'king_of_hill'][g % 4];
   const localPlayerCount = pick([2, 3, 3, 4]);
-  const teamModes = { 2: ['ffa'], 3: ['ffa', 'p12_vs_p3', 'p13_vs_p2'], 4: ['ffa', 'p12_vs_p34', 'p13_vs_p24', 'p123_vs_p4'] }[localPlayerCount];
+  const teamModes = ZOMBIE ? ['ffa'] : { 2: ['ffa'], 3: ['ffa', 'p12_vs_p3', 'p13_vs_p2'], 4: ['ffa', 'p12_vs_p34', 'p13_vs_p24', 'p123_vs_p4'] }[localPlayerCount];
   const seats = Array.from({ length: localPlayerCount }, (_, i) => i + 1);
+  let zombiePlayers = null;
+  if (ZOMBIE) {
+    zombiePlayers = rand() < 0.5 ? [localPlayerCount] : seats.filter(() => rand() < 0.5);
+    if (!zombiePlayers.length || zombiePlayers.length === localPlayerCount) zombiePlayers = [1 + Math.floor(rand() * localPlayerCount)];
+  }
   let cpus;
   do { cpus = seats.filter((p) => p !== 1 && rand() < 0.5); } while (!cpus.length);
   const humans = seats.filter((p) => !cpus.includes(p));
@@ -405,9 +423,10 @@ for (let g = 0; g < GAMES; g += 1) {
     localPlayerCount,
     localTeamMode: pick(teamModes),
     seatModes: Object.fromEntries(seats.map((p) => [p, cpus.includes(p) ? 'cpu' : 'host'])),
+    ...(zombiePlayers ? { zombiePlayers } : {}),
   };
   const levels = Object.fromEntries(seats.map((p) => [p, 1 + Math.floor(rand() * 5)]));
-  const label = `${settings.boardLayoutMode}/${objectiveMode}/${localPlayerCount}p/${settings.localTeamMode} people ${humans.join(',')} #${g}`;
+  const label = `${settings.boardLayoutMode}/${objectiveMode}${zombiePlayers ? ` ${zombiePlayers.join('+')}` : ''}/${localPlayerCount}p/${settings.localTeamMode} people ${humans.join(',')} #${g}`;
   const gameSeed = Math.floor(rand() * 1e9);
   if (process.env.ONLY && Number(process.env.ONLY) !== g) continue;
   if (process.env.VERBOSE) console.log('game', label);
@@ -442,8 +461,11 @@ for (let g = 0; g < GAMES; g += 1) {
     const keys = DICE.has(p.action.type) ? Object.keys(p.view).filter((k) => k !== 'units') : Object.keys(p.view);
     const diffs = keys.filter((k) => p.view[k] !== ov[k]).map((k) => {
       if (k !== 'units' && k !== 'islands') return `${k}: offline ${p.view[k]} online ${ov[k]}`;
-      const A = new Set(p.view[k].split(' ')); const B = new Set(ov[k].split(' '));
-      return `${k}: offline only ${[...A].filter((x) => !B.has(x)).slice(0, 4).join(' ')} / online only ${[...B].filter((x) => !A.has(x)).slice(0, 4).join(' ')}`;
+      // Counted, not just listed: two like units on one square must stay two.
+      const count = (str) => str.split(' ').reduce((m, x) => m.set(x, (m.get(x) || 0) + 1), new Map());
+      const A = count(p.view[k]); const B = count(ov[k]);
+      const only = (X, Y) => [...X].filter(([x, n]) => (Y.get(x) || 0) < n).map(([x, n]) => x + (n - (Y.get(x) || 0) > 1 ? ' x' + (n - (Y.get(x) || 0)) : ''));
+      return `${k}: offline only ${only(A, B).slice(0, 4).join(' ')} / online only ${only(B, A).slice(0, 4).join(' ')}`;
     });
     if (diffs.length) failures.push(`${where}: boards differ after ${describe(st, p.action)}: ${diffs.join('; ')}`);
   }

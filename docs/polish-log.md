@@ -3,6 +3,29 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-21 07:17 UTC: rules audit (the world map's action phase in zombie games, offline and online): rules held, nothing to fix; layout clean; MSG: reduced motion read through, nothing to fix outside the files an open branch holds
+- Run note: hourly run, both games. The two mains had the same files (6a8f018 / 114e4c8, histories differ); nothing
+  new from ChatGPT. Busy check: every game commit in the last 90 minutes is an hourly run's, so both games were free.
+  No other run was working. The offline copy (1797819603-cfa9) was current, and this run changed only docs and tests,
+  so it wasn't republished.
+- Rules audit, this run's area: the queue's next item, the world map's action phase in zombie games.
+  `world-action-people-parity.mjs` and `world-strike-people-parity.mjs` gain `ZOMBIE=1` (one zombie seat or more,
+  never all, seat 1 on either side; who has gone over compared too). `ZOMBIE=1` with `SEED=1`, `9` and `4` (marches
+  and battles) and `SEED=1`, `9` (strikes): 6,300 action picks and 4,343 strike picks agree online (wrong-seat tries
+  refused), 539 marches, 226 battles, 214 landings, 108 strikes and 100 strike cards fired. The first runs flagged
+  four things, all from the check itself, not the game: the online room names new ships on the same dice (now named
+  before each pick, as `world-fog-strike-people-parity.mjs` already did); a square with an enemy plane overhead is
+  shot at first on a tap (on purpose; the check now taps another square of the same land; infected units keep their
+  ids, so "p1-plane-0" can be a zombie's); a volley stops when a zombie's shot infects its target; a Marine
+  swimming in coastal water (left there when its carrier sank) fires as a ship does, in both engines. Units are now
+  compared counted, so two like units on one square can't hide a difference. The default runs (no zombies) still pass.
+- Layout (priority B): `tests/e2e/text-fit.mjs` at 393x852, 393x660, landscape and desktop: clean.
+- MSG (priority D): no game fix this run. Reduced motion read through in the files no branch holds (`tray.js`,
+  `dashboard.js`, `dice-motion.js`, `trail-motion.js`): each follows both the system setting and the game's own Calm
+  switch. Unit tests (51) pass. The open layout fixes still wait on `js/ui.js` / `css/app.css`, held by
+  claude/project-thread-ik0bhd until 2026-12-22 01:35 UTC.
+- Verified: syntax check, both world map checks in both modes, text-fit, MSG unit tests.
+
 ## 2026-12-21 06:17 UTC: rules audit (the world map's build phase in zombie games, offline and online): rules held, nothing to fix; layout clean; MSG: mixed-level computer games, 2-4 drivers, both modes, nothing to fix outside the files an open branch holds
 - Run note: hourly run, both games. The two mains had the same files (2b32882 / 0ce005c, histories differ); nothing
   new from ChatGPT. Busy check: every game commit in the last 90 minutes is an hourly run's, so both games were free.

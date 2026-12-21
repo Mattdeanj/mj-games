@@ -291,8 +291,11 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   aboard (2026-12-21 05:17, `tests/e2e/handover-parity.mjs`, `PLAIN=1` for carrier, domination and team games; the
   online room's end_turn handler against applyLocalEndTurn; rules held), the world map's build phase in zombie
   games through a person's taps: continent Marines, ship keys, Marine buys, Raider drops, regroups (2026-12-21 06:17,
-  `ZOMBIE=1` on `world-build-people-parity.mjs`; rules held):
-  next, the world map's action phase in zombie games (marches, Risk battles and strikes by and on zombie armies).
+  `ZOMBIE=1` on `world-build-people-parity.mjs`; rules held), the world map's action phase in zombie games through a
+  person's taps: marches, boarding, landings, Risk battles, strikes by ships and aircraft on and by zombie armies
+  (2026-12-21 07:17, `ZOMBIE=1` on `world-action-people-parity.mjs` and `world-strike-people-parity.mjs`; rules held):
+  next, the world map's fog and storms in zombie games (`ZOMBIE=1` on `world-fog-people-parity.mjs` and
+  `world-fog-strike-people-parity.mjs`).
   Each wants a parity script like `targeting-parity.mjs`.
 - [3] Question for the owner (rule, not changed; found 2026-12-20 16:17 by `world-flag-people-parity.mjs`): a Marine
   moved onto its own transport's square climbs aboard. On the world map, a lone Marine marched into a one-square
