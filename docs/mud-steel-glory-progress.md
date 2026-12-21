@@ -322,6 +322,10 @@ Checked, not a problem:
   `js/tray.js`. Check: tests/twoh-help.mjs (fails before, passes after). Before/after:
   /mnt/project-files/msg-fixes/twoh-obstacle-help-before-after.png.
 Open:
+- Checked 2026-12-21 03:30 UTC: three-computer quick games at 412x915, 768x1024, 1366x768, 915x412 and 320x568 (rounds
+  14-27, every dock tab scanned every 8 steps): no console errors; the only text out of its box was the known small
+  gear card clip, at 915x412 (Re-Gear Kit, `.gcard-text` 170 > 166). Unit, smoke, online and offline tests pass.
+  Still held by the branch below until 2026-12-22 01:35 UTC.
 - Checked 2026-12-21 02:30 UTC: a 3-driver trail list game at 375x667, 360x740, 430x932, 667x375 and 1024x768
   (home, setup, map, every dock tab): no console errors, no text out of its box, except once at 667x375: a small
   gear card's text (Tow Strap) 4 px wider than its box (`.gcard-text`, 127 > 123; depends on the hand dealt, didn't
