@@ -122,7 +122,7 @@ if (await seeLine.count()) {
 // chunk 66: the map hint suggests the next move and taps through to it
 await page.evaluate(() => { const m = window.__msg, g = m.g, p = m.E.current(g); p.at = "UT"; p.mustClear = false; p.doneHere = null; p.front = p.rear = false; g.t.used = 0; m.refresh(); });
 await page.waitForTimeout(200);
-check(/run the trail here/i.test(await page.locator(".next-pill").innerText().catch(() => "")), "map hint: run the trail here");
+check(/run (the|a) trail here/i.test(await page.locator(".next-pill").innerText().catch(() => "")), "map hint: run the trail here");
 await page.click(".next-pill");
 await page.waitForTimeout(350);
 check(await page.locator("#side.open .here-card").isVisible(), "tapping the hint opens Here");
@@ -1025,12 +1025,12 @@ for (const [w, h] of [[393, 660], [360, 640], [852, 393]]) {
   // The hand-off and the map line name the trail here whatever the odds (owner, 2026-12-16: no warnings before a run)
   if (await pX.isVisible("#handoff")) {
     const hn = await pX.evaluate(() => (document.querySelector("#handoff .ho-next") || {}).textContent || "");
-    check(/run the trail here/i.test(hn), w + "x" + h + ": the hand-off names the trail here (" + hn + ")");
+    check(/run (the|a) trail here/i.test(hn), w + "x" + h + ": the hand-off names the trail here (" + hn + ")");
     await pX.click("#handoff .key-amber");
   }
   await pX.waitForTimeout(1900);
   const pill = await pX.evaluate(() => { const b = document.querySelector(".next-pill"); if (!b) return null; const r = b.getBoundingClientRect(); return { text: b.textContent, label: b.getAttribute("aria-label"), cut: b.scrollWidth > b.clientWidth + 1, right: Math.round(r.right) }; });
-  check(pill && /^Next · run the trail here · \d+ pts/i.test(pill.text) && !/long shot|only \d+%/i.test(pill.text + pill.label) && !pill.cut && pill.right <= w, w + "x" + h + ": the map line names New Hampshire's trail with no odds warning (" + JSON.stringify(pill) + ")");
+  check(pill && /^Next · run (the|a) trail here · (up to )?\d+ pts/i.test(pill.text) && !/long shot|only \d+%/i.test(pill.text + pill.label) && !pill.cut && pill.right <= w, w + "x" + h + ": the map line names New Hampshire's trail with no odds warning (" + JSON.stringify(pill) + ")");
   await pX.screenshot({ path: out + "/batch43-longshot-" + w + "x" + h + ".png" });
   await pX.click(".next-pill");
   await pX.waitForTimeout(400);
@@ -1038,7 +1038,7 @@ for (const [w, h] of [[393, 660], [360, 640], [852, 393]]) {
   // a trail worth running still gets "run the trail here"
   await pX.evaluate(() => { const m = window.__msg, g = m.g, p = m.E.current(g); p.at = "UT"; p.mustClear = false; p.doneHere = null; p.front = p.rear = false; g.t.used = 0; m.refresh(); });
   await pX.waitForTimeout(200);
-  check(/run the trail here/i.test(await pX.locator(".next-pill").innerText().catch(() => "")), w + "x" + h + ": a trail worth running still reads 'run the trail here'");
+  check(/run (the|a) trail here/i.test(await pX.locator(".next-pill").innerText().catch(() => "")), w + "x" + h + ": a trail worth running still reads 'run the trail here'");
   // 177: the tray's dice run biggest first, as the dashboard names them
   await pX.evaluate(() => { const m = window.__msg; m.act({ type: "attemptTrail", trail: m.D.states.UT.trails[0] }); });
   await pX.waitForTimeout(700);

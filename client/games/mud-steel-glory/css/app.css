@@ -1812,3 +1812,11 @@ body.phone:has(#guide:not(.inline)):not(:has(#side.open)) .toast { top: calc(var
 .obs-block .stages { margin: 0 0 6px; }
 .tile.has-terr text { font-size: 9px; }
 .tile.has-terr text.terr { font-size: 8px; stroke-width: 1.4; }
+
+/* Playtest 2026-12-21 */
+/* the guided game's card inside the dice tray: End the tour sits beside the step label, so the roll's keys stay above the bar */
+.coach.guide.inline .guide-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.coach.guide.inline .guide-end-link { flex: none; min-height: 32px; padding: 0 2px; border: 0; background: none; color: var(--gold-base); font: 700 var(--size-micro) var(--ui); letter-spacing: .04em; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.coach.guide.inline p:not(.coach-k):last-child { margin-bottom: 2px; }
+/* the round callout dropped over the guided game's card and its keys: it opens below the card */
+body.phone:has(#guide:not(.inline)):not(:has(#side.open)) .callout:not(.callout-map) { top: calc(var(--guide-bottom, 280px) + 12px); }

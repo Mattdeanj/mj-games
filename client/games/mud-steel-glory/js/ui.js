@@ -323,10 +323,15 @@
   // ---------- setup ----------
   function openSetup(online) {
     ui.creating = !!online;
-    ui.setup = { count: 2, mode: "expedition", seats: [0, 1, 2, 3].map(function (i) { return { name: i ? "Computer " + i : "Driver 1", rig: D.rigs[[6, 7, 1, 3][i]].id, kind: i ? "boss" : "human" }; }) };
+    ui.setup = { count: 2, mode: firstMode(), seats: [0, 1, 2, 3].map(function (i) { return { name: i ? "Computer " + i : "Driver 1", rig: D.rigs[[6, 7, 1, 3][i]].id, kind: i ? "boss" : "human" }; }) };
     show("setup");
     renderSetup();
   }
+  // Playtest 2026-12-21: a driver's first-ever New game opened on the long Trail list game with no
+  // sense of its length. The first one opens on Quick; after that, on the game they chose last.
+  var MODE_KEY = "msg-mode";
+  function firstMode() { try { return localStorage.getItem(MODE_KEY) === "points" || !localStorage.getItem(MODE_KEY) ? "points" : "expedition"; } catch (e) { return "expedition"; } }
+  function keepMode(m) { try { localStorage.setItem(MODE_KEY, m === "expedition" ? "expedition" : "points"); } catch (e) { /* ignore */ } }
   function renderSetup() {
     var s = ui.setup;
     $("#screen-setup h2").textContent = ui.creating ? "New online room" : "New game";
@@ -343,7 +348,7 @@
     $("#target-score").value = s.target || (s.count <= 2 ? 30 : 25);
     var modeNow = s.mode === "expedition" ? "expedition" : "points";
     $$(".setup-mode .chip").forEach(function (c) { c.setAttribute("role", "radio"); c.setAttribute("aria-checked", String(c.dataset.mode === modeNow)); });
-    $("#mode-note").textContent = modeNow === "expedition" ? "The long game. Each driver is dealt 4 trails across the country and picks 4 more, one of each difficulty. First to all 8 wins. Start in any state." : "The short game. First to the points target wins.";
+    $("#mode-note").textContent = modeNow === "expedition" ? "The long game, about 30 to 40 rounds. Each driver is dealt 4 trails across the country and picks 4 more, one of each difficulty. First to all 8 wins. Start in any state." : "The short game, about 10 rounds. First to the points target wins.";
     $(".setup-foot .target").hidden = modeNow === "expedition";
     var box = $("#seats"); box.textContent = "";
     for (var i = 0; i < s.count; i++) (function (i) {
@@ -396,7 +401,7 @@
       c.addEventListener("click", function () { ui.setup.count = Number(c.dataset.count); ui.setup.target = null; renderSetup(); });
     });
     $$(".setup-mode .chip").forEach(function (c) {
-      c.addEventListener("click", function () { ui.setup.mode = c.dataset.mode; renderSetup(); });
+      c.addEventListener("click", function () { ui.setup.mode = c.dataset.mode; keepMode(c.dataset.mode); renderSetup(); });
     });
     $("#target-score").addEventListener("change", function (e) { ui.setup.target = Math.max(10, Math.min(80, Number(e.target.value) || 30)); });
     $("#btn-start").addEventListener("click", function () {
@@ -1738,6 +1743,9 @@
     var hereOpen = me.doneHere === me.at ? [] : open(me.at);
     if (hereOpen.length && L >= 1) {
       var th = best(hereOpen);
+      // Playtest 2026-12-21: with two trails open the line named only the hardest one's points, which
+      // steered a new driver to it (owner: no advice before a run). Two or more: neutral count.
+      if (hereOpen.length > 1) return { text: "Next · run a trail here · up to " + th.difficulty + " pts", label: "Next: " + hereOpen.length + " trails are open here, worth up to " + th.difficulty + " points. Opens the Here card.", tap: me.at };
       return { text: "Next · run the trail here · " + th.difficulty + " pts", label: "Next: run " + th.name + " here, " + th.difficulty + " points. Opens the Here card.", tap: me.at };
     }
     if (me.front && me.rear) return { text: "Both lockers on: switch them off to drive", label: "Both lockers are on. Opens the dashboard to switch them off.", rig: true };
@@ -2160,7 +2168,7 @@
     if (g.phase !== "play") { var dk = $("#dock"); if (dk) dk.remove(); side.classList.remove("open"); }
     if (g.phase === "setup") {
       var who = g.players[g.setupOrder[g.setupIndex]];
-      side.append(el("div", { class: "card" }, [el("h3", { text: "Choose starting states" }), el("p", { text: expo() ? who.name + " picks next. Start in any state: tap one. The ringed pins hold the trails on " + who.name + "'s list. The last driver in turn order picks first." : who.name + " picks next. Start anywhere east of the Mississippi: tap a lit state. The last driver in turn order picks first." }),
+      side.append(el("div", { class: "card" }, [el("h3", { text: "Choose starting states" }), el("p", { text: expo() ? who.name + " picks next. Start in any state: tap one. The ringed pins hold the trails on " + who.name + "'s list. The last driver in turn order picks first." : who.name + " picks next. Start anywhere east of the Mississippi: tap a lit state. A pin counts the open trails in its state; a ? crate hides an obstacle. The last driver in turn order picks first." }),
         expo() ? el("button", { class: "key key-small", type: "button", text: "See the trail lists", onclick: function () { showLists(who); } }) : null]));
       phoneDrawer(side, null);
       return;
@@ -3547,8 +3555,8 @@
     { k: "Your first trail", t: "You're in Tennessee in the Jeep. Panther Rock Trail is right here: a rock stage, then a mud stage, 22 to beat on each. Clear both to claim its 4 points.", next: true },
     { k: "Shift into 4H", t: "Open your rig (the Rig tab on a phone) and drag the shifter from 2H down to 4H. Four-wheel drive gives you rerolls and unlocks the lockers, but you get fewer actions this turn.", done: function (p) { return p.tc !== "2H"; } },
     { k: "Lock it and air down", t: "Flip the front and rear lockers (+d20 each) and drag the tire needle toward LOW for extra d4s. Every switch costs an action, so stop when you feel ready.", next: true },
-    { k: "Run the trail", t: "Open Here and tap Run this trail. It costs one action.", done: function () { return !!g.attempt; } },
-    { k: "Beat the number", t: "Your total is on the meter; the target is 22. Short? Reroll dice you don't like (4H or 4L), set terrain response to Rock, or Bump for a d8. Clear it and you move on to the mud stage.", done: function () { return !g.attempt; } },
+    { k: "Run the trail", t: "Open Here and tap Run it on Panther Rock Trail. It costs one action.", done: function () { return !!g.attempt; } },
+    { k: "Beat the number", t: "Your total is on the meter; the target is 22. Short? Reroll dice you don't like, set terrain to Rock, or Bump for a d8. Happy with the roll? Tap Send it to take it and move on to the mud stage.", done: function () { return !g.attempt; } },
     { k: "Gear cards", t: "You start with two gear cards and draw one for being first into an obstacle state or beating a red (30+) obstacle. Open Gear to see what you hold: cards like Winch or Traction Boards can save a run. They're free to play.", next: true },
     { k: "Drive", t: "Lockers have to come off before you drive: flip both switches off on the dashboard (or shift to 2H, which switches them off for an action each plus the shift). Then tap a neighbouring state that glows to drive there (one action each). Far states work too: tap one to see the route.", done: function (p) { return p.at !== "TN"; } },
     { k: "End your turn", t: "Tap End turn (tap again if it asks: you still have actions). The computer drives next, then it's you again. First to the target score wins.", done: function () { return g.turn !== 0 || g.round > 1; } },
@@ -3584,18 +3592,27 @@
     if (ui.guide && !GUIDE[ui.guide.step]) ui.guide = null;
     if (ui.guide || g) guideKeep();
     if (!ui.guide || !g || $("#screen-game").hidden) return;
+    // a run started ahead of the tour (before "Run the trail"): the tour catches up to the roll
+    if (g.attempt && ui.guide.step < 4) { ui.guide.step = 4; guideKeep(); }
     var st = GUIDE[ui.guide.step];
+    // phones mid-run: the drawer fills the screen, so the coach rides inside the tray instead of over it
+    var tray = document.body.classList.contains("phone") && g.attempt && document.querySelector("#side .tray .run");
+    // Playtest 2026-12-21: in the tray the card's own key row pushed Reroll and Send it under the bottom
+    // bar at 393x852. A step with no Next key puts End the tour beside the step label instead.
+    var slim = tray && !st.next && !st.end;
+    var endTour = function () { ui.guide = null; guideRender(); };
     var box = el("div", { id: "guide", class: "coach guide", role: "status", "aria-live": "polite" }, [
-      el("p", { class: "coach-k", text: "Guided game · " + (ui.guide.step + 1) + " of " + GUIDE.length }),
+      slim ? el("div", { class: "guide-top" }, [
+        el("p", { class: "coach-k", text: "Guided game · " + (ui.guide.step + 1) + " of " + GUIDE.length }),
+        el("button", { class: "guide-end-link", text: "End the tour", onclick: endTour })
+      ]) : el("p", { class: "coach-k", text: "Guided game · " + (ui.guide.step + 1) + " of " + GUIDE.length }),
       el("h3", { text: st.k }), el("p", { text: st.t }),
-      el("div", { class: "row" }, [
+      slim ? null : el("div", { class: "row" }, [
         st.end ? el("button", { class: "key key-small", text: "Home", onclick: function () { ui.guide = null; guideRender(); clearSave(); g = null; homeKeys(); show("home"); } })
                : el("button", { class: "key key-small", text: "End the tour", onclick: function () { ui.guide = null; guideRender(); } }),
         st.next || st.end ? el("button", { class: "key key-small key-amber", text: st.end ? "Keep playing" : "Next", onclick: function () { if (st.end) ui.guide = null; else ui.guide.step++; guideRender(); } }) : null
       ])
     ]);
-    // phones mid-run: the drawer fills the screen, so the coach rides inside the tray instead of over it
-    var tray = document.body.classList.contains("phone") && g.attempt && document.querySelector("#side .tray .run");
     if (tray) { box.classList.add("inline"); tray.after(box); } else document.body.append(box);
     // fix list 2026-12-17: phone toasts drop below the coach card instead of covering its heading
     if (!tray) document.body.style.setProperty("--guide-bottom", Math.round(box.getBoundingClientRect().bottom) + "px");
