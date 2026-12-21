@@ -6,7 +6,8 @@ date and time, what changed (commit), how it was verified, or why nothing shippe
 ## 2026-12-21 01:17 UTC: rules audit (zombie mode through a person's taps, survivors and the zombie fleet, offline and online): a unit that had just gone over to the zombies could still strike, and fly on, in the same turn (aircraft and SWCCs), fixed in both engines; layout clean; MSG: checked at four new sizes, nothing to fix outside the files an open branch holds
 - Run note: hourly run, both games. The two mains had the same files (08ff1f6 / 6f9cdc3, histories differ); nothing
   new from ChatGPT. Busy check: every game commit in the last 90 minutes is an hourly run's, so both games were free.
-  No other run was working. The offline copy (1797806600-3028) was current at the start.
+  No other run was working. The offline copy (1797806600-3028) was current at the start; republished after the push
+  with the engine fix (version 1797819603-cfa9, one file: `nw/js/08-unit-rules.js`).
 - Rules audit, this run's area: the queue's next item. New check `tests/e2e/zombie-people-parity.mjs` (built on
   `points-people-parity.mjs`): zombie games from the lobby's settings on the random, Open Ocean, Strait and Arctic
   maps, clear, fog and storms, 2-4 fleets with one or more zombie seats, seat 1 a person (survivor or zombie), the
