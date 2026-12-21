@@ -114,8 +114,11 @@ function infectUnitAndAttachments(state, unit, newOwner) {
     currentUnit.attackedThisTurn = true;
     currentUnit.repairedThisTurn = false;
     currentUnit.remainingMove = undefined;
-    currentUnit.aircraftActionStage = undefined;
-    currentUnit.aircraftActionsUsed = 0;
+    // Spent for the rest of this turn, aircraft and split-move units too: their strikes are counted
+    // by aircraftActionsUsed / aircraftActionStage, not attackedThisTurn, so a fresh count let a
+    // unit that had just turned strike (and then fly on) in the same turn. The turn start resets these.
+    currentUnit.aircraftActionStage = canUnitSplitMove(currentUnit) ? 'attacked' : undefined;
+    currentUnit.aircraftActionsUsed = currentUnit.isAircraft ? getAircraftAttackLimit(currentUnit) : 0;
     currentUnit.convoyAttackBonus = false;
 
     state.units.forEach((candidate) => {

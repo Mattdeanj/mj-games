@@ -3,6 +3,42 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-21 01:17 UTC: rules audit (zombie mode through a person's taps, survivors and the zombie fleet, offline and online): a unit that had just gone over to the zombies could still strike, and fly on, in the same turn (aircraft and SWCCs), fixed in both engines; layout clean; MSG: checked at four new sizes, nothing to fix outside the files an open branch holds
+- Run note: hourly run, both games. The two mains had the same files (08ff1f6 / 6f9cdc3, histories differ); nothing
+  new from ChatGPT. Busy check: every game commit in the last 90 minutes is an hourly run's, so both games were free.
+  No other run was working. The offline copy (1797806600-3028) was current at the start.
+- Rules audit, this run's area: the queue's next item. New check `tests/e2e/zombie-people-parity.mjs` (built on
+  `points-people-parity.mjs`): zombie games from the lobby's settings on the random, Open Ocean, Strait and Arctic
+  maps, clear, fog and storms, 2-4 fleets with one or more zombie seats, seat 1 a person (survivor or zombie), the
+  others people or computers (levels 1-5). People's moves go through the real taps. Every pick replayed online from
+  the seat's own device and refused from anyone else's; offline: a zombie seat's strikes (guns, specials, torpedoes,
+  Tomahawks, ramming) land next door only; a unit goes over to the zombies only when a zombie's shot (or zombie
+  return fire) sank it, never a dock, tower, mine, iceberg or pirate; nothing comes back but by a capture; a unit that
+  went over is spent until the zombies' next turn; the winner exactly when the rules say (the zombie fleet's last ship
+  or aircraft gone: survivors; the survivors' last ship gone: zombies); no attack on your own side; the escort rule;
+  fog boards draw no hidden enemy. `GAMES=24 SEED=3`: 10,192 picks compared online (all agree), 17,015 wrong-device
+  sends refused, 485 zombie strikes checked, 361 units gone over (77 by people's zombie seats), 10 captures, 12 wins
+  (8 by the zombies), 520 fog boards drawn: clean after the fix (a radar switch on a unit that just turned is allowed:
+  it's a free switch). The check's default is 600 picks a game: at 900, a long four-fleet game's picks ran the page
+  out of memory (test only).
+- Fixed (`08-unit-rules.js` and `server/gameEngine.ts`, `infectUnitAndAttachments`): an infected unit is marked as
+  having moved, attacked and acted this turn, but aircraft count their strikes in `aircraftActionsUsed` and split-move
+  units (SWCC, aircraft) in `aircraftActionStage`, and infection reset both. So a helicopter or plane that had just
+  turned could strike twice, and the strike then let it fly on, in the zombies' same turn (the computer did this in
+  most zombie games with aircraft; people were offered it too). Now an infected aircraft has used its strikes and a
+  split-move unit has attacked; the turn start resets them as before. Same in both engines, so online and offline
+  agree. The new check fails before (17 problems in 6 games: offered strikes and moves with units that had just
+  turned) and passes after. `tests/e2e/zombie-parity.mjs` still passes.
+- Layout (priority B): `tests/e2e/text-fit.mjs` at 393x852, 393x660, landscape and desktop: clean.
+- MSG (priority D): no game fix this run. A boss-driven solo game at 375x667, 414x896, 932x430 and 1440x900 (~550
+  moves each), text scanned for overflow every 4 moves: no console errors, no text out of its box. Seen: the toast
+  reads as off screen for a moment on portrait phones (its box centred near the left edge while the bottom-docked
+  phone rule's `transform: none` and the centred rule's `translate(-50%)` trade places), not seen in screenshots;
+  `css/app.css`, held by the unmerged branch claude/project-thread-ik0bhd (free under the 3-day rule from
+  2026-12-22 01:35 UTC), so logged in the Fixes list for then.
+- Verified: build, syntax check, types, server tests (276 pass), zombie parity, the new check (24 games), text-fit,
+  ui-smoke, full-game.
+
 ## 2026-12-21 00:17 UTC: rules audit (King of the Hill, domination and Pirate Killer on the ocean maps through a person's taps, offline and online): rules held, nothing to fix; layout clean; MSG: checked (unit tests, the whole phone test), nothing to fix outside the files an open branch holds
 - Run note: hourly run, both games. The two mains had the same files (3a13697 / a200df5, histories differ); nothing
   new from ChatGPT. Busy check: every game commit in the last 90 minutes is an hourly run's, so both games were free.
