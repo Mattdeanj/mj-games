@@ -3,6 +3,30 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-21 08:17 UTC: rules audit (the world map's fog and storms in zombie games, offline and online): rules held, nothing to fix; layout clean; MSG: 19 browser tests run end to end, nothing to fix outside the files an open branch holds
+- Run note: hourly run, both games. The two mains had the same files (330a1f5 / d2cbe45, histories differ); nothing
+  new from ChatGPT. Busy check: every game commit in the last 90 minutes is an hourly run's, so both games were free.
+  No other run was working. The offline copy was current, and this run changed only docs and tests, so it wasn't
+  republished.
+- Rules audit, this run's area: the queue's next item, the world map's fog and storms in zombie games.
+  `world-fog-people-parity.mjs` and `world-fog-strike-people-parity.mjs` gain `ZOMBIE=1` (one zombie seat or more,
+  never all, seat 1 on either side; who has gone over compared too), with the same check changes as the 07:17 run
+  (ships named before each pick, taps around enemy planes overhead, units compared counted). `ZOMBIE=1` with `SEED=1`
+  and `SEED=9`: 6,068 marches-and-battles picks and 5,551 strike picks agree online (wrong-seat tries refused), 713
+  marches, 270 landings, 276 battles; 728 battles lit for people, never against a hidden army; 58 picks sent into
+  hidden enemies agree; 6,083 shots at hidden armies refused by both engines. Two flags, both from the check, not the
+  game: aircraft fire before ships in a volley, and a zombie helicopter's shot infected the target, so the picked ship
+  never fired (also allowed for in `world-strike-people-parity.mjs`); one Marine landed from a carrier whose only
+  landing square held its own helicopter climbed aboard it, as a march onto a one-square land does (now counted, not
+  flagged). The default runs (no zombies) still pass.
+- Layout (priority B): `tests/e2e/text-fit.mjs` at 393x852, 393x660, landscape and desktop: clean.
+- MSG (priority D): no game fix this run. Browser tests no recent run had used, end to end: journey, passport,
+  trail-list, living-trails, stale-pick, close-call-text, dashboard, dice, atlas, reload (standalone build),
+  reload-roll, twoh-help, motion-switch, trail-art, online-signin (real Socket.IO); the h2h and 4-driver table sims
+  (no stalls); the gear cards' text against the engine. All pass; 51 unit tests pass. The open layout fixes still wait
+  on `js/ui.js` / `css/app.css`, held by claude/project-thread-ik0bhd until 2026-12-22 01:35 UTC.
+- Verified: syntax check, the fog checks in both modes, the clear-weather strike check, text-fit, MSG unit tests.
+
 ## 2026-12-21 07:17 UTC: rules audit (the world map's action phase in zombie games, offline and online): rules held, nothing to fix; layout clean; MSG: reduced motion read through, nothing to fix outside the files an open branch holds
 - Run note: hourly run, both games. The two mains had the same files (6a8f018 / 114e4c8, histories differ); nothing
   new from ChatGPT. Busy check: every game commit in the last 90 minutes is an hourly run's, so both games were free.

@@ -9,6 +9,9 @@
 //  3. a shot at a hidden army is refused by both engines: offline (the computer's own attack path) and online (the
 //     'attack' message from the seat's own device), for every shooter that could hit it in clear weather;
 //  4. a strike card's volley only lists the player's ships and aircraft, and fires at the army the person saw.
+// ZOMBIE=1: zombie games instead (one zombie seat, the lobby's default, or more, never all; seat 1 a survivor or a
+// zombie): zombies are allies of each other, survivors of each other, and who has gone over must match offline and
+// online.
 // Run: node tests/e2e/world-fog-strike-people-parity.mjs   ("World fog strike parity check passed.")   GAMES=10 SEED=3
 // DEBUG=1 adds detail to a failure; DUMP=/tmp/pick.json saves the first pick whose boards differ.
 import { createRequire } from 'node:module';
@@ -23,6 +26,7 @@ const { attachRoomManager, getRoomRecordForTests } = require(`${ROOT}/server/roo
 const GAMES = Number(process.env.GAMES || 10);
 const STEPS = Number(process.env.STEPS || 700);
 const SEED = Number(process.env.SEED || 1);
+const ZOMBIE = process.env.ZOMBIE === '1';
 const seededSource = `(start) => { let s = start; return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }`;
 const seeded = eval(seededSource);
 const rand = seeded(SEED * 7919);
@@ -103,7 +107,7 @@ const serverTry = (roomInfo, state, sends, diceSeed, from) => {
   return changed ? { ok: true, state: getRoomRecordForTests(roomInfo.id).state } : { error: '(nothing changed)', changed };
 };
 
-const viewSource = "(s) => ({ turn: s.turn + ':' + s.activePlayer + ':' + s.phase, winner: s.winner || null,"
+const viewSource = "(s) => ({ zombies: JSON.stringify(s.zombiePlayers || []), turn: s.turn + ':' + s.activePlayer + ':' + s.phase, winner: s.winner || null,"
   + " banks: Object.entries(s.players || {}).filter(([, v]) => v && typeof v.bank === 'number').map(([p, v]) => p + ':' + (v && v.bank) + '/' + ((v && v.reinforcements) || 0)).join(' '),"
   + " islands: (s.islands || []).filter((i) => i.territoryId).map((i) => i.territoryId + ':' + (i.owner || '-')).join(' '),"
   + " units: s.units.filter((u) => u.hp > 0).map((u) => u.owner + ':' + u.type + '@' + u.row + ',' + u.col + ':' + u.hp + (u.transportedByUnitId ? '>' + (s.units.find((x) => x.id === u.transportedByUnitId) || {}).type : '') + (u.dockedOnCarrierId ? '^' : '')).sort().join(' ') })";
@@ -374,20 +378,23 @@ const playGame = (settings, seed, levels, humans, cpus) => page.evaluate(({ sett
             const ashore = WorldMap.isTroopOnLand(u, s0) || (getUnitRule(u).isStructure && !u.isAircraft);
             if (!fought && !(ashore && territoryOf(s0, u.row, u.col) === chosen.to) && u.hp > 0) problems.push(where + ': ' + what + ': hit ' + u.type + ' outside ' + chosen.to);
           });
-          shooters.forEach((id) => { const u = s0.units.find((x) => x.id === id); if (!u || u.owner !== me) problems.push(where + ': ' + what + ': fired with a unit that is not the player\\'s'); else if (WorldMap.isFootTroop(u) && !fought) problems.push(where + ': ' + what + ': a troop fired as a ship/aircraft'); });
+          shooters.forEach((id) => { const u = s0.units.find((x) => x.id === id); if (!u || u.owner !== me) problems.push(where + ': ' + what + ': fired with a unit that is not the player\\'s'); else if (WorldMap.isFootTroop(u) && !fought && WorldMap.isTroopOnLand(u, s0)) problems.push(where + ': ' + what + ': a troop fired as a ship/aircraft'); });
           if (chosen.kind === 'strike') {
             stats.strikes += 1; if (chosen.air) stats.strikeAir += 1; else stats.strikeShips += 1;
             if (seen.card !== 'strike') problems.push(where + ': ' + what + ' opened ' + (seen.card || 'nothing') + ' (wanted the strike card)' + (window.__fsDebug ? ' ' + JSON.stringify({ seen, chosen, toasts, there: s0.units.filter((u) => u.hp > 0 && territoryOf(s0, u.row, u.col) === chosen.to).map((u) => u.owner + ':' + u.type + '@' + u.row + ',' + u.col + (isUnitVisibleToOwner(s0, me, u) ? '' : '(hidden)')), heli: s0.units.find((u) => u.id === chosen.unit) }) : ''));
             if (fought) problems.push(where + ': ' + what + ' fought a troop battle');
             // The card's volley fires safest first (out of return fire's reach), so the picked unit may not be needed.
             if (!(seen.volley || []).includes(chosen.unit)) problems.push(where + ': ' + what + ': the picked unit is not on the volley list');
-            if (!shooters.has(chosen.unit) && hp(s1, seen.target) > 0 && hp(s1, chosen.unit) > 0) problems.push(where + ': ' + what + ': the picked unit did not fire (' + [...shooters].join(',') + '; picked ' + JSON.stringify(s0.units.find((u) => u.id === chosen.unit)) + ' seen ' + JSON.stringify(seen) + ' sent ' + JSON.stringify(played.sent) + ')');
+            // (Aircraft fire before ships; a zombie shot that infects the target ends the volley before the picked unit fires.)
+            if (!shooters.has(chosen.unit) && hp(s1, seen.target) > 0 && (s1.units.find((u) => u.id === seen.target) || {}).owner !== me && hp(s1, chosen.unit) > 0) problems.push(where + ': ' + what + ': the picked unit did not fire (' + [...shooters].join(',') + '; picked ' + JSON.stringify(s0.units.find((u) => u.id === chosen.unit)) + ' seen ' + JSON.stringify(seen) + ' sent ' + JSON.stringify(played.sent) + ')');
           } else if (chosen.kind === 'volley') {
             stats.volleys += 1; stats.volleyShots += played.sent.length;
             played.sent.forEach(([, p]) => { const t = s0.units.find((x) => x.id === p.targetId); if (t && !isUnitVisibleToOwner(s0, me, t)) problems.push(where + ': ' + what + ': the strike card fired at a hidden ' + t.type); });
             if (seen.card !== 'strike') problems.push(where + ': ' + what + ' opened ' + (seen.card || 'nothing') + ' (wanted the strike card)');
             if (fought) problems.push(where + ': ' + what + ' fought a troop battle');
-            (seen.volley || []).forEach((id) => { if (!shooters.has(id) && hp(s1, chosen.defenderId) > 0 && s1.units.some((u) => u.id === id && u.hp > 0)) problems.push(where + ': ' + what + ': a unit on the card\\'s list never fired while the target lived'); });
+            // (a target a zombie's shot infected has gone over to the shooter's side: the volley stops there)
+            const turned = (s1.units.find((u) => u.id === chosen.defenderId) || {}).owner === me;
+            (seen.volley || []).forEach((id) => { if (!turned && !shooters.has(id) && hp(s1, chosen.defenderId) > 0 && s1.units.some((u) => u.id === id && u.hp > 0)) problems.push(where + ': ' + what + ': a unit on the card\\'s list never fired while the target lived'); });
           } else if (chosen.kind === 'prefer') {
             stats.prefers += 1; stats.battles += fought ? 1 : 0;
             if (!seen.switchKey) problems.push(where + ': ' + what + ': no "Attack with troops instead" key on the strike card (' + JSON.stringify(seen) + ')');
@@ -436,11 +443,16 @@ const describe = (state, a) => {
     + `${a.toRow !== undefined ? ` -> ${a.toRow},${a.toCol}` : ''}${a.tapRow !== undefined ? ` tap ${a.tapRow},${a.tapCol}` : ''}`;
 };
 for (let g = 0; g < GAMES; g += 1) {
-  const objectiveMode = ['carrier_elimination', 'domination', 'carrier_elimination', 'king_of_hill'][g % 4];
+  const objectiveMode = ZOMBIE ? 'zombie' : ['carrier_elimination', 'domination', 'carrier_elimination', 'king_of_hill'][g % 4];
   const weatherMode = g % 2 ? 'stormy' : 'foggy';
   const localPlayerCount = pick([2, 3, 3, 4]);
-  const teamModes = { 2: ['ffa'], 3: ['ffa', 'p12_vs_p3', 'p13_vs_p2'], 4: ['ffa', 'p12_vs_p34', 'p13_vs_p24', 'p123_vs_p4'] }[localPlayerCount];
+  const teamModes = ZOMBIE ? ['ffa'] : { 2: ['ffa'], 3: ['ffa', 'p12_vs_p3', 'p13_vs_p2'], 4: ['ffa', 'p12_vs_p34', 'p13_vs_p24', 'p123_vs_p4'] }[localPlayerCount];
   const seats = Array.from({ length: localPlayerCount }, (_, i) => i + 1);
+  let zombiePlayers = null;
+  if (ZOMBIE) {
+    zombiePlayers = rand() < 0.5 ? [localPlayerCount] : seats.filter(() => rand() < 0.5);
+    if (!zombiePlayers.length || zombiePlayers.length === localPlayerCount) zombiePlayers = [1 + Math.floor(rand() * localPlayerCount)];
+  }
   let cpus;
   do { cpus = seats.filter((p) => p !== 1 && rand() < 0.5); } while (!cpus.length);
   const humans = seats.filter((p) => !cpus.includes(p));
@@ -451,9 +463,10 @@ for (let g = 0; g < GAMES; g += 1) {
     localPlayerCount,
     localTeamMode: pick(teamModes),
     seatModes: Object.fromEntries(seats.map((p) => [p, cpus.includes(p) ? 'cpu' : 'host'])),
+    ...(zombiePlayers ? { zombiePlayers } : {}),
   };
   const levels = Object.fromEntries(seats.map((p) => [p, 1 + Math.floor(rand() * 5)]));
-  const label = `${settings.boardLayoutMode}/${weatherMode}/${objectiveMode}/${localPlayerCount}p/${settings.localTeamMode} people ${humans.join(',')} #${g}`;
+  const label = `${settings.boardLayoutMode}/${weatherMode}/${objectiveMode}${zombiePlayers ? ` ${zombiePlayers.join('+')}` : ''}/${localPlayerCount}p/${settings.localTeamMode} people ${humans.join(',')} #${g}`;
   const gameSeed = Math.floor(rand() * 1e9);
   if (process.env.ONLY && Number(process.env.ONLY) !== g) continue;
   if (process.env.VERBOSE) console.log('game', label);

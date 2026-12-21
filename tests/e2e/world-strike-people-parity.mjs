@@ -346,7 +346,8 @@ const playGame = (settings, seed, levels, humans, cpus) => page.evaluate(({ sett
             if (fought) problems.push(where + ': ' + what + ' fought a troop battle');
             // The card's volley fires safest first (out of return fire's reach), so the picked unit may not be needed.
             if (!(seen.volley || []).includes(chosen.unit)) problems.push(where + ': ' + what + ': the picked unit is not on the volley list');
-            if (!shooters.has(chosen.unit) && hp(s1, seen.target) > 0 && hp(s1, chosen.unit) > 0) problems.push(where + ': ' + what + ': the picked unit did not fire (' + [...shooters].join(',') + '; picked ' + JSON.stringify(s0.units.find((u) => u.id === chosen.unit)) + ' seen ' + JSON.stringify(seen) + ' sent ' + JSON.stringify(played.sent) + ')');
+            // (Aircraft fire before ships; a zombie shot that infects the target ends the volley before the picked unit fires.)
+            if (!shooters.has(chosen.unit) && hp(s1, seen.target) > 0 && (s1.units.find((u) => u.id === seen.target) || {}).owner !== me && hp(s1, chosen.unit) > 0) problems.push(where + ': ' + what + ': the picked unit did not fire (' + [...shooters].join(',') + '; picked ' + JSON.stringify(s0.units.find((u) => u.id === chosen.unit)) + ' seen ' + JSON.stringify(seen) + ' sent ' + JSON.stringify(played.sent) + ')');
           } else if (chosen.kind === 'volley') {
             stats.volleys += 1; stats.volleyShots += played.sent.length;
             if (seen.card !== 'strike') problems.push(where + ': ' + what + ' opened ' + (seen.card || 'nothing') + ' (wanted the strike card)');
