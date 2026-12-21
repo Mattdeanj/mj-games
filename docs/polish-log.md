@@ -6,8 +6,8 @@ date and time, what changed (commit), how it was verified, or why nothing shippe
 ## 2026-12-21 11:17 UTC: rules audit (Three Isles played through by computers in zombie games, offline and online): rules held, nothing to fix; layout clean; MSG: the rig card says "3 free moves" instead of "0 actions" while Gas Cans moves are left
 - Run note: hourly run, both games. The two mains had the same files (7574fa6 / c0bf1c4, histories differ); nothing
   new from ChatGPT. Busy check: every game commit in the last 90 minutes is an hourly run's, so both games were free.
-  No other run was working. The offline copy (1797850305-dc1f) was current at the start; it gets the MSG fix after
-  the push.
+  No other run was working. The offline copy (1797850305-dc1f) was current at the start; after the push it was updated with the MSG fix
+  (version 1797852564-c32e, `js/dashboard.js` only).
 - Rules audit, this run's area: the queue's next item, Three Isles (9 territories on three islands) played through by
   computers in zombie games: `LAYOUT=three_isles ZOMBIE=1` on `tests/e2e/cpu-world-game-parity.mjs` with `SEED=1`
   (12 games) and `SEED=9` (8 games): 38,914 listed actions tried offline and online, 5,708 computer picks replayed
