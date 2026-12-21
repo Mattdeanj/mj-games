@@ -322,6 +322,9 @@ Checked, not a problem:
   `js/tray.js`. Check: tests/twoh-help.mjs (fails before, passes after). Before/after:
   /mnt/project-files/msg-fixes/twoh-obstacle-help-before-after.png.
 Open:
+- Checked 2026-12-21 00:30 UTC: 51 unit tests pass and `tests/phone.mjs` runs end to end (49 batches, no FAIL,
+  no page errors). Nothing to fix outside `js/ui.js` / `css/app.css` (held by the branch below until 2026-12-22
+  01:35 UTC).
 - Checked 2026-12-20 23:30 UTC: keyboard Tab order on the map screen and mid-run at 393x852, 852x393 and 1280x800
   (every stop on screen, not hidden, with a visible focus ring) and text contrast on home, setup, start pick, map,
   each dock tab and a trail run (none under 4.5:1 on a solid backing): clean. 51 unit tests; layout, fullgame,
