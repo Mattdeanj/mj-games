@@ -3,6 +3,34 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-21 03:17 UTC: rules audit (the computer in zombie games, every seat a computer, offline and online): rules held, one question for the owner (SEAL raids by a unit that just went over); layout clean; MSG: computer games at five new sizes, nothing to fix outside the files an open branch holds
+- Run note: hourly run, both games. The two mains had the same files (13f3b12 / e404837, histories differ); nothing
+  new from ChatGPT. Busy check: every game commit in the last 90 minutes is an hourly run's, so both games were free.
+  No other run was working. The offline copy (1797819603-cfa9) was current, and this run changed only docs and a
+  test, so it wasn't republished.
+- Rules audit, this run's area: the queue's next item, the computer in zombie games from both sides.
+  `tests/e2e/zombie-people-parity.mjs` gains `ALL_CPU=1`: every seat a computer (levels 1-5; seat 1 is still sent from
+  the host's device online, the computer picks for it), survivors and zombies alike, random/Open Ocean/Strait/Arctic,
+  clear, fog and storms, 2-4 fleets. Every pick replayed online with the same dice; all the zombie checks as before
+  (strikes next door only, who goes over and when, nothing comes back, spent the turn it turned, the winner, the
+  escort rule, fog boards). `ALL_CPU=1 GAMES=24` with `SEED=5` and `SEED=11`: 11,055 computer picks agree online,
+  493 units gone over, 47 wins, 640 fog boards drawn without a hidden unit. The queue's strategy question: computer
+  survivors spend a good share of their shots on the zombies' aircraft (632 of 1,584 shots at the zombies).
+- Two cases the check flagged, neither a rule break by today's rules: (1) a ship that had just gone over took aboard
+  a zombie SEAL Team already on its square; loading moves neither unit and isn't held back for any ship that has
+  moved or fired, so it's a free step like a radar switch, and the check now allows it. (2) A SEAL Team that went over
+  aboard its ship raided from it that same turn. SEAL raids aren't held back by a spent ship or SEAL anywhere in the
+  game, and both engines agree, so whether a SEAL that just turned should wait is a rule question: written up in the
+  backlog's "Needs the owner's decision" and counted by the check, not failed. The default run (people and computers,
+  `GAMES=8 SEED=2`) still passes.
+- Layout (priority B): `tests/e2e/text-fit.mjs` at 393x852, 393x660, landscape and desktop: clean.
+- MSG (priority D): no game fix this run. Three-computer quick games watched at sizes not tried before, 412x915,
+  768x1024 (tablet portrait), 1366x768, 915x412 and 320x568, 200 steps each (rounds 14-27), each dock tab scanned for
+  clipped or off-screen text every 8 steps, console watched: no errors; clean but for the known small gear card clip
+  at 915x412 (Re-Gear Kit's text 170 > 166 px, `.gcard-text` in `css/app.css`, held by claude/project-thread-ik0bhd
+  until 2026-12-22 01:35 UTC). Unit tests (51), smoke, online and offline browser tests pass.
+- Verified: syntax check, types, the zombie check in both modes, text-fit, MSG unit/smoke/online/offline tests.
+
 ## 2026-12-21 02:17 UTC: rules audit (computer seats in online rooms as devices hide, drop and rejoin): rules held, nothing to fix; layout clean; MSG: checked at five more sizes, nothing to fix outside the files an open branch holds
 - Run note: hourly run, both games. The two mains had the same files (08ff1f6 / 6f9cdc3 at the start, histories
   differ); nothing new from ChatGPT. Busy check: every game commit in the last 90 minutes is an hourly run's, so both

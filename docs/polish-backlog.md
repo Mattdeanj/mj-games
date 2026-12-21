@@ -281,9 +281,11 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   survivors and the zombie fleet (2026-12-21 01:17, `tests/e2e/zombie-people-parity.mjs`; an aircraft or SWCC that had
   just gone over to the zombies could still strike and fly on that turn, both engines, fixed), computer seats in
   online rooms as devices hide, drop and rejoin: who drives the computer, who may act for it (2026-12-21 02:17,
-  `server/tests/cpu-driver-online.test.ts`; rules held):
-  next, the computer in zombie games from both sides (survivor fleets: do they keep out of zombie reach, and spend
-  their shots on the zombies' aircraft first?), built on `zombie-people-parity.mjs` with every seat a computer.
+  `server/tests/cpu-driver-online.test.ts`; rules held), the computer in zombie games from both sides, every seat a
+  computer (2026-12-21 03:17, `ALL_CPU=1` on `zombie-people-parity.mjs`; rules held; one open question below, a SEAL
+  Team that just went over to the zombies raiding that turn):
+  next, the computer's build phase in zombie games (what each side buys and refits at its yard, offline vs online),
+  built on `refit-parity.mjs` / `shipyard-parity.mjs` with zombie seats.
   Each wants a parity script like `targeting-parity.mjs`.
 - [3] Question for the owner (rule, not changed; found 2026-12-20 16:17 by `world-flag-people-parity.mjs`): a Marine
   moved onto its own transport's square climbs aboard. On the world map, a lone Marine marched into a one-square
@@ -361,7 +363,18 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   later sails back into that yard sets it off. Should mines be kept off yard squares, or should a ship built there set
   it off? (The computer no longer lays mines on its own side's yards either way.)
 
+- SEAL raids by a unit that just went over to the zombies (found 2026-12-21 03:17, rules audit, `ALL_CPU=1` on
+  `zombie-people-parity.mjs`): a ship sunk by a zombie goes over with its SEAL Team aboard, and both are marked spent
+  for that turn (no strike or move). But SEAL raids (`deploy_seal_team`) aren't held back by a spent ship or SEAL
+  anywhere in the game, so the zombie fleet can raid with that SEAL from the ship in the very turn it turned (seen once
+  in 48 computer-only games; both engines alike, online and offline agree). Should a SEAL Team that just went over
+  wait for the zombies' next turn like the rest of the unit? Unchanged until the owner says. (Taking a SEAL already on
+  the square aboard a ship that just turned is a free step, like a radar switch, and wasn't counted as a problem.)
+
 ## Done
+- 2026-12-21 03:17: the computer in zombie games, every seat a computer (`ALL_CPU=1` on
+  `tests/e2e/zombie-people-parity.mjs`): rules held, offline and online agree; one question for the owner (SEAL raids
+  by a unit that just went over, above).
 - 2026-12-21 01:17: zombie mode through a person's taps (`tests/e2e/zombie-people-parity.mjs`): an aircraft or SWCC
   that had just gone over to the zombies could still strike, then fly on, in the zombies' same turn (infection reset
   the counts those units use for strikes); now spent until the zombies' next turn, both engines (`08-unit-rules.js`,
