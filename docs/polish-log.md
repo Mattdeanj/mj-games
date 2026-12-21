@@ -3,6 +3,32 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-21 00:17 UTC: rules audit (King of the Hill, domination and Pirate Killer on the ocean maps through a person's taps, offline and online): rules held, nothing to fix; layout clean; MSG: checked (unit tests, the whole phone test), nothing to fix outside the files an open branch holds
+- Run note: hourly run, both games. The two mains had the same files (3a13697 / a200df5, histories differ); nothing
+  new from ChatGPT. Busy check: every game commit in the last 90 minutes is an hourly run's, so both games were free.
+  No other run was working. The offline copy (1797806600-3028) was current at the start, and this run changed only
+  docs and a test, so it wasn't republished.
+- Rules audit, this run's area: the queue's next item. New check `tests/e2e/points-people-parity.mjs` (built on
+  `flag-people-parity.mjs`): King of the Hill, domination and Pirate Killer from the lobby's settings on the random,
+  Open Ocean, Strait and Arctic maps, clear, fog and storms, 2-4 fleets, free-for-all and teams, seat 1 a person and
+  the others people or computers (levels 1-5). People's moves go through the real taps (`handleTileClick` on the
+  squares the board lights), leaning towards the Hill, the pirates or the enemy they can see. Every pick replayed
+  online from the seat's own device (same Hill and Pirate Points, island owners, units, turn and winner) and refused
+  from anyone else's; offline: Hill Points only at the start of a fleet's own turn, 1 when it holds the Hill (owner,
+  with a dock) and 0 when it doesn't; Pirate Points only with a "destroyed a pirate ship" line and never more than
+  the pirates that went down; the winner set exactly when the rules say (first to the target, ties only between
+  allies; domination: last side standing); no attack on your own side; the escort rule; fog boards draw no hidden
+  enemy. `GAMES=24`: 15,225 picks compared online (all agree), 20,859 wrong-device sends refused, 391 Hill turn starts
+  checked, 13 Hill captures, 26 Hill Points, 70 Pirate Points, 10 wins (6 by people), 826 fog boards drawn: clean.
+  Noticed, not a rule problem: all 70 Pirate Points went to people's seats; computers in Pirate Killer games scored
+  none (they were few in those games); worth a look next time the computer's Pirate Killer play is checked.
+- Layout (priority B): `tests/e2e/text-fit.mjs` at 393x852, 393x660, landscape and desktop: clean.
+- MSG (priority D): no game fix this run. 51 unit tests pass, and `tests/phone.mjs` now runs end to end (all 49
+  batches, 393x852 to 852x393, no FAIL, no page errors). The open layout fixes are still in `js/ui.js` /
+  `css/app.css`, held by the unmerged branch claude/project-thread-ik0bhd (free under the 3-day rule from
+  2026-12-22 01:35 UTC).
+- Verified: docs and a new test only; syntax check, text-fit, the new parity check (24 games), MSG unit and phone tests.
+
 ## 2026-12-20 23:17 UTC: rules audit (the clear-weather campaign missions through a person's taps, solo and co-op, offline and online): rules held, nothing to fix; layout clean; MSG: checked (keyboard focus, contrast, four browser tests), nothing to fix outside the files an open branch holds
 - Run note: hourly run, both games. The two mains had the same files (77d90f9 / 9227046, histories differ); nothing
   new from ChatGPT. Busy check: every game commit in the last 90 minutes is an hourly run's, so both games were free.
