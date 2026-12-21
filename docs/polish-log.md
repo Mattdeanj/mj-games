@@ -3,6 +3,28 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-21 12:17 UTC: rules audit (a person's moves on Three Isles and the world map in zombie games, step by step): rules held, nothing to fix; layout clean; MSG: the rig card no longer offers Gas Cans free moves while the rig is held at an obstacle
+- Run note: hourly run, both games. The two mains had the same files (17a7060 / fc5655c, histories differ); nothing
+  new from ChatGPT. Busy check: every game commit in the last 90 minutes is an hourly run's, so both games were free.
+  The offline copy (1797852564-c32e) was current at the start; it gets the MSG fix after the push.
+- Rules audit, this run's area: the queue's next item. `tests/e2e/world-move-parity.mjs` gains `ZOMBIE=1`: boards in
+  zombie mode (no teams; one or more zombie seats, never all; player 1 on either side; troops gathered by side), so
+  every square a person is offered and every move made (offline `resolveMoveOnState`, online `move_unit`) is
+  compared with zombie allies and enemies. `LAYOUT=three_isles` with `SEED=1` (60 boards) and `SEED=9` (80 boards),
+  and the world map with `SEED=4` (40 boards): 6,382 movers, 51,850 squares offered, 16,093 moves made (628 with a
+  battle, 963 took land), squares and boards equal every time. No change needed to the game. The check also counts
+  moves that turn a unit to another side (none: land battles don't infect in either engine, as before).
+- Layout (priority B): `tests/e2e/text-fit.mjs` at 393x852, 393x660, landscape and desktop: clean.
+- MSG (priority D): one fix. A free Gas Cans move into an obstacle state holds the rig there; the turn then waits for
+  the free obstacle attempt, but the rig card's head still read "1 free move" (lamps "plus 1 free move"), though no
+  move can be made until the obstacle is beaten. It now reads "0 actions" while held (`js/dashboard.js`, not touched by
+  any open branch). tests/gas-cans-rig.mjs checks it; its first move had gone into an obstacle state and so checked
+  the wrong text, now it goes to a trail state. Fails before, passes after. Before/after:
+  /mnt/project-files/msg-fixes/gas-cans-held-before-after.png. Still waiting on `js/ui.js` (branch
+  claude/project-thread-ik0bhd, until 2026-12-22 01:35 UTC): the actions pill and laptop Here card at 0 actions.
+- Verified: Naval world move check in zombie mode (three runs) and the plain default, text-fit; MSG unit tests (56),
+  smoke, offline build and offline check, dashboard, fullgame and the Gas Cans rig check.
+
 ## 2026-12-21 11:17 UTC: rules audit (Three Isles played through by computers in zombie games, offline and online): rules held, nothing to fix; layout clean; MSG: the rig card says "3 free moves" instead of "0 actions" while Gas Cans moves are left
 - Run note: hourly run, both games. The two mains had the same files (7574fa6 / c0bf1c4, histories differ); nothing
   new from ChatGPT. Busy check: every game commit in the last 90 minutes is an hourly run's, so both games were free.

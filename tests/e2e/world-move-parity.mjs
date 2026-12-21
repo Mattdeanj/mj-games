@@ -14,6 +14,9 @@ import { startTestServer, launchBrowser, ROOT } from './harness.mjs';
 const require = createRequire(import.meta.url);
 // LAYOUT=three_isles plays the Three Isles map (9 territories on three islands) instead of the world map.
 const LAYOUT = process.env.LAYOUT || 'world_map';
+// ZOMBIE=1: zombie games instead (no teams; one or more zombie seats, never all; player 1 on either side), so
+// moves into a rival's land or onto a rival's ship also show who goes over to the zombies.
+const ZOMBIE = process.env.ZOMBIE === '1';
 process.env.TS_NODE_TRANSPILE_ONLY = '1';
 require(`${ROOT}/tests/server-test-shim.cjs`);
 require('ts-node').register({ transpileOnly: true });
@@ -98,7 +101,14 @@ const carriers = base.units.filter((u) => u.type === 'carrier');
 const boards = [];
 for (let b = 0; b < BOARDS; b += 1) {
   const owners = rand() < 0.4 ? [1, 2, 3] : [1, 2];
-  const teams = owners.length === 3 && rand() < 0.4 ? { teams: pick([{ 1: 1, 2: 2, 3: 1 }, { 1: 1, 2: 1, 3: 2 }]) } : {};
+  let teams = owners.length === 3 && rand() < 0.4 ? { teams: pick([{ 1: 1, 2: 2, 3: 1 }, { 1: 1, 2: 1, 3: 2 }]) } : {};
+  let zombie = {};
+  if (ZOMBIE) {
+    teams = {};
+    let zombiePlayers = owners.filter(() => rand() < 0.5);
+    if (!zombiePlayers.length || zombiePlayers.length === owners.length) zombiePlayers = [pick(owners)];
+    zombie = { objectiveMode: 'zombie', zombiePlayers, zombiePlayer: zombiePlayers[0] };
+  }
   // Deal the territories out; most are held, a few open.
   const holder = new Map();
   territories.forEach((id) => holder.set(id, rand() < 0.1 ? null : pick(owners)));
@@ -141,10 +151,12 @@ for (let b = 0; b < BOARDS; b += 1) {
   }
   const players = {};
   owners.forEach((p) => { players[p] = { ...(base.players?.[p] || base.players?.[1] || {}), bank: Math.floor(rand() * 10) }; });
-  const board = { ...base, ...teams, grid: base.grid, units, islands, players, activePlayer: 1, phase,
+  const board = { ...base, ...teams, ...zombie, grid: base.grid, units, islands, players, activePlayer: 1, phase,
     shipyards: (base.shipyards || []).filter((y) => owners.includes(y.player)) };
   // As in a real game: each fleet's troops in a territory stand on one square.
-  World.consolidateTroops(board, (s, a, c) => a === c || Boolean(s.teams && s.teams[a] && s.teams[a] === s.teams[c]));
+  World.consolidateTroops(board, (s, a, c) => a === c || (s.zombiePlayers
+    ? s.zombiePlayers.includes(a) === s.zombiePlayers.includes(c)
+    : Boolean(s.teams && s.teams[a] && s.teams[a] === s.teams[c])));
   boards.push(board);
 }
 
@@ -165,7 +177,7 @@ const serverTry = (state, [event, payload]) => {
 
 if (process.env.DUMPBOARD) { (await import('node:fs')).writeFileSync('/tmp/board.json', JSON.stringify(boards[Number(process.env.DUMPBOARD)])); process.exit(0); }
 const failures = [];
-const tally = { movers: 0, squares: 0, moves: 0, refusedBoth: 0, battles: 0, captures: 0, cutShort: 0 };
+const tally = { turned: 0, movers: 0, squares: 0, moves: 0, refusedBoth: 0, battles: 0, captures: 0, cutShort: 0 };
 const key = (moves) => moves.map(([r, c]) => `${r},${c}`).sort().join(' ');
 const summarize = (state) => ({
   units: state.units.filter((u) => u.hp > 0).map((u) => `${u.id}:${u.type}:${u.owner}:${u.row},${u.col}:${u.hp}:${u.transportedByUnitId || ''}`).sort(),
@@ -247,7 +259,7 @@ for (let i = Number(process.env.FROM || 0); i < boards.length; i += 4) {
     answers = await ask();
   }
   batch.forEach((state, bi) => {
-    const label = `board ${i + bi}${state.teams ? ' (teams)' : ''}`;
+    const label = `board ${i + bi}${state.teams ? ' (teams)' : ''}${state.zombiePlayers ? ` (zombies ${state.zombiePlayers.join('+')})` : ''}`;
     moverLists[bi].forEach((ids, m) => {
       const st = JSON.parse(JSON.stringify(state));
       const group = ids.map((id) => st.units.find((u) => u.id === id));
@@ -272,6 +284,8 @@ for (let i = Number(process.env.FROM || 0); i < boards.length; i += 4) {
         const a = { units: after.units, islands: after.islands }; const b = summarize(online.state);
         if ((after.log || []).some((l) => /battle|attack/i.test(l))) tally.battles += 1;
         if (JSON.stringify(a.islands) !== JSON.stringify(summarize(state).islands)) tally.captures += 1;
+        { const was = new Map(state.units.map((u) => [u.id, u.owner]));
+          if (a.units.some((x) => { const [id, , owner] = x.split(':'); return was.has(id) && String(was.get(id)) !== owner; })) tally.turned += 1; }
         const d = diff(a, b);
         if (d.length) failures.push(`${where}: boards differ: ${d.join('; ')}`);
       });
@@ -281,7 +295,7 @@ for (let i = Number(process.env.FROM || 0); i < boards.length; i += 4) {
 
 await browser.close();
 server.close();
-const summary = `${tally.movers} movers, ${tally.squares} squares offered, ${tally.moves} moves made (${tally.battles} with a battle, ${tally.captures} took land, ${tally.cutShort} to the unit's own square, not sent, as a tap)`;
+const summary = `${tally.movers} movers, ${tally.squares} squares offered, ${tally.moves} moves made (${tally.battles} with a battle, ${tally.captures} took land, ${tally.turned} turned a unit to another side, ${tally.cutShort} to the unit's own square, not sent, as a tap)`;
 if (failures.length) {
   console.log(failures.slice(0, 30).join('\n'));
   console.log(`World move parity check FAILED (${failures.length} problems on ${boards.length} boards). ${summary}`);

@@ -304,8 +304,10 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   (2026-12-21 10:17, `ZOMBIE=1` on `tests/e2e/cpu-world-game-parity.mjs`; rules held):
   Three Isles played through by computers in zombie games (2026-12-21 11:17, `LAYOUT=three_isles ZOMBIE=1` on the
   same check; rules held):
-  next, a person's moves on Three Isles in zombie games, step by step (`LAYOUT=three_isles` on
-  `world-move-parity.mjs`, with zombie seats added to it).
+  a person's moves on Three Isles and the world map in zombie games, step by step, zombie seats on either side
+  (2026-12-21 12:17, `ZOMBIE=1` on `tests/e2e/world-move-parity.mjs`, with `LAYOUT=three_isles`; rules held):
+  next, Three Isles in fog and storms through a person's taps (`LAYOUT=three_isles` on
+  `world-fog-people-parity.mjs` and `world-fog-strike-people-parity.mjs`; neither takes `LAYOUT` yet, so add it).
   Each wants a parity script like `targeting-parity.mjs`.
 - [3] Question for the owner (rule, not changed; found 2026-12-20 16:17 by `world-flag-people-parity.mjs`): a Marine
   moved onto its own transport's square climbs aboard. On the world map, a lone Marine marched into a one-square
@@ -392,6 +394,8 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   the square aboard a ship that just turned is a free step, like a radar switch, and wasn't counted as a problem.)
 
 ## Done
+- 2026-12-21 12:17: a person's moves on Three Isles and the world map in zombie games, step by step (`ZOMBIE=1` on
+  `tests/e2e/world-move-parity.mjs`): rules held, nothing to fix.
 - 2026-12-21 11:17: Three Isles played through by computers in zombie games (`LAYOUT=three_isles ZOMBIE=1` on
   `tests/e2e/cpu-world-game-parity.mjs`): rules held, nothing to fix.
 - 2026-12-21 10:17: the world map played through by computers in zombie games (`ZOMBIE=1` on
