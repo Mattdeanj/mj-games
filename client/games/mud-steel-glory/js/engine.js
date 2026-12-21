@@ -18,6 +18,10 @@
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   }
   function roll(g, sides) { return 1 + Math.floor(rand(g) * sides); }
+  // Names sent in an action (online rooms take them from any device) are looked up as the table's own
+  // entries only: "toString" or "constructor" must not pass for a gear setting, a state or a seat.
+  function own(table, key) { return typeof key === "string" && Object.prototype.hasOwnProperty.call(table, key); }
+  function seatAt(g, i) { return typeof i === "number" && Math.floor(i) === i && i >= 0 && i < g.players.length ? g.players[i] : null; }
   function shuffle(g, arr) {
     for (var i = arr.length - 1; i > 0; i--) { var j = Math.floor(rand(g) * (i + 1)); var t = arr[i]; arr[i] = arr[j]; arr[j] = t; }
     return arr;
@@ -466,7 +470,7 @@
     switch (act.type) {
       case "shift": {
         var to = act.to;
-        if (!D.TC[to] || to === p.tc) return "Already there.";
+        if (!own(D.TC, to) || to === p.tc) return "Already there.";
         if (left(g) <= 0) return "No actions left.";
         // Owner, 2026-12-17: 2H can't keep the lockers, and switching each one off costs its action as it
         // would by hand. Not enough actions for all of it: switch them off first. The sway bar disconnect
@@ -486,7 +490,7 @@
         return;
       }
       case "tire": {
-        if (!D.TIRE_D4[act.to] || act.to === p.tire) return "Already there.";
+        if (!own(D.TIRE_D4, act.to) || act.to === p.tire) return "Already there.";
         if (left(g) <= 0) return "No actions left.";
         p.tire = act.to; ev.push({ type: "tire", to: act.to });
         if (a) sync(g, p, a);
@@ -608,12 +612,12 @@
         else if (id === "v8-swap") { g.t.bonus += 2; }
         else if (id === "gas-cans") { g.t.fx[id] = true; }
         else if (id === "drone-survey") {
-          var picks = (act.states || []).filter(function (s) { return g.obstacles[s] && !g.obstacles[s].revealed; }).filter(function (s, i, l) { return l.indexOf(s) === i; }).slice(0, 3);
+          var picks = (Array.isArray(act.states) ? act.states : []).filter(function (s) { return own(g.obstacles, s) && !g.obstacles[s].revealed; }).filter(function (s, i, l) { return l.indexOf(s) === i; }).slice(0, 3);
           if (!picks.length) return "Pick up to 3 hidden obstacles to scout.";
           picks.forEach(function (s) { p.peeked[s] = { terrain: g.obstacles[s].terrain, target: g.obstacles[s].target }; });
           ev.push({ type: "peek", states: picks });
         } else if (id === "rooftop-tent") {
-          var opp = g.players[act.target];
+          var opp = seatAt(g, act.target);
           if (!opp || opp.id === p.id) return "Pick an opponent.";
           var take = act.take;
           if (opp.gear.indexOf(take) < 0) return "They don't have that card.";
@@ -624,7 +628,7 @@
           log(g, p.name + " traded a rooftop tent for " + opp.name + "'s " + D.gear[take].name + ".");
           return;
         } else if (id === "tow-strap") {
-          var o2 = g.players[act.target];
+          var o2 = seatAt(g, act.target);
           if (!o2 || o2.id === p.id || o2.at !== p.at) return "Tow strap needs an opponent in your state.";
           g.tether = { a: p.id, b: o2.id, owner: p.id };
           ev.push({ type: "tether", a: p.id, b: o2.id });

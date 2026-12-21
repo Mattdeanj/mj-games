@@ -321,6 +321,13 @@ Checked, not a problem:
   for rerolls on every stage", though an obstacle is one roll; now "for rerolls on this obstacle" (trails unchanged).
   `js/tray.js`. Check: tests/twoh-help.mjs (fails before, passes after). Before/after:
   /mnt/project-files/msg-fixes/twoh-obstacle-help-before-after.png.
+- 2026-12-21 09:30 UTC: online rooms apply the action any seated device sends, and the engine looked its names up as
+  plain object keys, so a built-in name passed for a real one: "shift" to "toString" or "constructor" (and the same
+  for tires) was accepted and the room kept that driver's rig in gear "toString" for everyone; Drone Survey took
+  "constructor" as a hidden obstacle and spent the card on it; Rooftop Tent or Tow Strap aimed at seat "length" threw
+  inside the engine (the room turned it into "Something went wrong"). Names are now checked as the tables' own
+  entries, seats as whole seat numbers (`own` / `seatAt` in `js/engine.js`); real moves unchanged. Check:
+  tests/action-names.test.mjs (fails before, passes after). Engine only, no screen change, so no screenshot.
 Open:
 - Checked 2026-12-21 08:30 UTC: the browser tests no recent run had used, end to end: journey, passport, trail-list,
   living-trails, stale-pick, close-call-text, dashboard, dice, atlas, reload (on a standalone build), reload-roll,

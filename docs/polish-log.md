@@ -3,6 +3,29 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-21 09:17 UTC: rules audit (saved games reopened in world map, team, per-seat level and mission games): rules held, nothing to fix; layout clean; MSG: online rooms no longer take "toString"-style names as a rig setting, a state or a seat
+- Run note: hourly run, both games. The two mains had the same files (330a1f5 / d2cbe45, histories differ); nothing
+  new from ChatGPT. Busy check: every game commit in the last 90 minutes is an hourly run's, so both games were free.
+  The 08:17 run was still working (world map fog in zombie games), so this run took a different area. The offline
+  copy (1797819603-cfa9) was current at the start.
+- Rules audit, this run's area: a saved offline game reopened after a reload, in the settings the first resume check
+  (2026-12-19 04:17) left out. `tests/e2e/resume-parity.mjs` gains `WIDE=1`: world map games, 3-4 fleets in teams,
+  each computer fleet on its own level (1-5), zombie games with the last seat a zombie, and one game in four a mission
+  started from the Training list (`startScenario`, solo or co-op on one phone). After each reopen it now also
+  compares the lobby settings a rematch starts from (`gameSetupSettings`) and, in a mission, the mission and its
+  coach's step. `WIDE=1 GAMES=8` and `WIDE=1 GAMES=16 SEED=9`: 215 reopens (89 in a computer's turn, all carried on
+  by themselves; 52 in a mission): the state, the moves on offer, computer seats and levels, rematch settings and the
+  coach all came back the same. The default run still passes (93 reopens).
+- Layout (priority B): `tests/e2e/text-fit.mjs` at 393x852, 393x660, landscape and desktop: clean.
+- MSG (priority D): one fix. Online rooms apply what any seated device sends, and the engine looked names up as plain
+  object keys: "shift" or "tire" to "toString"/"constructor" was accepted (that driver's rig shown in gear
+  "toString" to everyone), Drone Survey spent the card on "constructor", and Rooftop Tent / Tow Strap aimed at seat
+  "length" threw inside the engine. Names now must be the tables' own entries and seats whole seat numbers
+  (`js/engine.js`, `own` / `seatAt`); new tests/action-names.test.mjs fails before, passes after. `js/engine.js` isn't
+  touched by any open branch. The open layout fixes still wait on `js/ui.js` / `css/app.css`, held by
+  claude/project-thread-ik0bhd until 2026-12-22 01:35 UTC.
+- Verified: Naval syntax check, typecheck, server tests, text-fit, resume check in both modes; MSG unit tests (53),
+  smoke, offline build and offline check, fullgame, trail list and online browser tests, MSG room server tests.
 ## 2026-12-21 08:17 UTC: rules audit (the world map's fog and storms in zombie games, offline and online): rules held, nothing to fix; layout clean; MSG: 19 browser tests run end to end, nothing to fix outside the files an open branch holds
 - Run note: hourly run, both games. The two mains had the same files (330a1f5 / d2cbe45, histories differ); nothing
   new from ChatGPT. Busy check: every game commit in the last 90 minutes is an hourly run's, so both games were free.
