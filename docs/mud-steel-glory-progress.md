@@ -362,6 +362,11 @@ Checked, not a problem:
   /mnt/project-files/msg-fixes/shift-warn-trapped-before-after.png.
 
 Open:
+- Found 2026-12-21 18:30 UTC, not fixed (styled in `css/app.css` / built in `js/ui.js`, held by the branch below until
+  2026-12-22 01:35 UTC): the dice tray scanned on every stage of all 40 trails (2H, and 4L with a locker and 5
+  damage) at 320x568, 393x660, 393x852, 740x360, 852x393 and 1280x800, ~1,500 trays, no console errors. Two clips:
+  at 740x360 a gear chip's short reason "Guards this run" runs 8 px past its box (`.tray .tg-text .tg-why-s`, 89 >
+  81); at 1280x800 the gear chip name "Limited Slip Differential" is cut (164 > 117). Every other tray text fits.
 - Fixed 2026-12-21 17:30 UTC (test only): `tests/phone.mjs` stopped part way, as noted 2026-12-20. The save prompt now
   lists Shovel before Winch, so the test's tap on the amber key used the Shovel and the checks after it (Winch
   clears, turn pill with ready gear) broke. It now finds the save keys by their words: 483 checks pass, none fail.
