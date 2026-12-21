@@ -362,6 +362,11 @@ Checked, not a problem:
   /mnt/project-files/msg-fixes/shift-warn-trapped-before-after.png.
 
 Open:
+- Fixed 2026-12-21 17:30 UTC (test only): `tests/phone.mjs` stopped part way, as noted 2026-12-20. The save prompt now
+  lists Shovel before Winch, so the test's tap on the amber key used the Shovel and the checks after it (Winch
+  clears, turn pill with ready gear) broke. It now finds the save keys by their words: 483 checks pass, none fail.
+  The game itself was right. Nothing else to fix outside `js/ui.js` / `css/app.css`, held by the branch below until
+  2026-12-22 01:35 UTC.
 - Checked 2026-12-21 16:30 UTC: the damage gear cards against their text, in a new engine test
   (`tests/damage-cards.test.mjs`): 1,500 obstacle rolls, every mix of Roll Cage, Skid Plates, Spotter, Zip Ties and
   Beadlock Wheels, bumped or not, starting damage 0-6. Totals, damage dice and damage taken match the cards every

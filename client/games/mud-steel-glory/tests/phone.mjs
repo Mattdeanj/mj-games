@@ -237,9 +237,10 @@ check(errors.length === 0, "no page errors" + (errors.length ? ": " + errors.joi
   await p3.locator("#side .tray-keys .key-rust").last().click();
   await p3.waitForTimeout(400);
   const sv = await p3.evaluate(() => [...document.querySelectorAll("#sheet .save-opt")].map((b) => { const r = b.getBoundingClientRect(); return { t: b.textContent, h: r.height, bottom: r.bottom }; }));
-  check(sv.length === 3 && /Winch.*No damage/.test(sv[0].t) && /Shovel.*again/.test(sv[1].t) && /Take the failure.*d4 damage.*turn ends/.test(sv[2].t), "save prompt says what Winch, Shovel and the failure do (" + sv.map((s) => s.t).join(" | ") + ")");
+  // (the keys' order is the game's: Shovel or Winch first, the failure last)
+  check(sv.length === 3 && sv.some((s) => /Winch.*No damage/.test(s.t)) && sv.some((s) => /Shovel.*again/.test(s.t)) && /Take the failure.*d4 damage.*turn ends/.test(sv[2].t), "save prompt says what Winch, Shovel and the failure do (" + sv.map((s) => s.t).join(" | ") + ")");
   check(sv.length === 3 && sv.every((s) => s.h >= 52 && s.bottom <= 660), "save keys are thumb-sized and on screen at 660");
-  await p3.click("#sheet .save-opt.key-amber");
+  await p3.locator("#sheet .save-opt", { hasText: "Use Winch" }).click();
   await p3.waitForTimeout(600);
   check(await p3.evaluate(() => !window.__msg.E.current(window.__msg.g).mustClear && !window.__msg.g.attempt), "Use Winch clears the obstacle");
   // chunk 76: outside a run, a ready non-roll card marks the pill and the dock; the Here card offers the run's guards
