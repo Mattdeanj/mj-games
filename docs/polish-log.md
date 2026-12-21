@@ -3,6 +3,27 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-21 11:17 UTC: rules audit (Three Isles played through by computers in zombie games, offline and online): rules held, nothing to fix; layout clean; MSG: the rig card says "3 free moves" instead of "0 actions" while Gas Cans moves are left
+- Run note: hourly run, both games. The two mains had the same files (7574fa6 / c0bf1c4, histories differ); nothing
+  new from ChatGPT. Busy check: every game commit in the last 90 minutes is an hourly run's, so both games were free.
+  No other run was working. The offline copy (1797850305-dc1f) was current at the start; it gets the MSG fix after
+  the push.
+- Rules audit, this run's area: the queue's next item, Three Isles (9 territories on three islands) played through by
+  computers in zombie games: `LAYOUT=three_isles ZOMBIE=1` on `tests/e2e/cpu-world-game-parity.mjs` with `SEED=1`
+  (12 games) and `SEED=9` (8 games): 38,914 listed actions tried offline and online, 5,708 computer picks replayed
+  online with the same dice, boards equal every time, who has gone over equal, 20 zombie-mode wins with no survivor
+  of the losing side afloat. No change needed to the check or the game.
+- Layout (priority B): `tests/e2e/text-fit.mjs` at 393x852, 393x660, landscape and desktop: clean.
+- MSG (priority D): one fix. Since the 10:17 run, a turn with Gas Cans moves left stays open at 0 actions, but the
+  rig card's head still read "0 actions" (and its lamps "0 of 6 actions left" to screen readers), so it looked as if
+  nothing was left to do. It now reads "3 free moves" (then 2, 1) at 0 actions, and the lamps say "0 of 6 actions
+  left, plus 3 free moves" (`js/dashboard.js`, not touched by any open branch). New tests/gas-cans-rig.mjs fails
+  before, passes after. Before/after: /mnt/project-files/msg-fixes/gas-cans-rig-head-before-after.png. Still to do
+  once `js/ui.js` is free (claude/project-thread-ik0bhd, until 2026-12-22 01:35 UTC): the actions pill on the map
+  and the laptop side panel's lamps say "0 actions" the same way.
+- Verified: Naval text-fit and the computer world game check (two seeds); MSG unit tests (56), smoke, offline build and
+  offline check, a11y, dashboard, fullgame and the new Gas Cans rig check.
+
 ## 2026-12-21 10:17 UTC: rules audit (the world map played through by computers in zombie games, offline and online): rules held, nothing to fix; layout clean; MSG: Gas Cans moves are no longer lost when the last action is spent
 - Run note: hourly run, both games. The two mains had the same files (b21d2af / 365e08b, histories differ); nothing
   new from ChatGPT. Busy check: every game commit in the last 90 minutes is an hourly run's, so both games were free.
