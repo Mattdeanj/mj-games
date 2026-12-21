@@ -3,6 +3,30 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-21 18:17 UTC: rules audit (the computer's own turns in fog in team games of 4, offline and online): rules held, nothing to fix; layout clean; MSG: the dice tray scanned on every trail stage at six sizes, two text clips found in held files
+- Run note: hourly run, both games. The two mains had the same files (27f1d0d / cfb69ef, histories differ); nothing
+  new from ChatGPT. Busy check: every game commit in the last 90 minutes is an hourly run's, so both games were free.
+  No other run was working. The offline copy (1797863290-edca) was current; this run changes no game file, so
+  nothing to republish.
+- Rules audit, this run's area: the queue's next item. `tests/e2e/cpu-fog-game-parity.mjs` gains `TEAMS=1` (every
+  game 4 computer fleets in two teams, 2 v 2 or 3 v 1, levels 1-5 per seat, fog or storms, carrier, King of the Hill,
+  domination and Pirate Killer, four maps) and two checks: every teammate's unit is in the computer's sight (fog is
+  shared), and no pick aims an attack, special weapon, torpedo, Tomahawk, ram or boarding at its own side. `SEED=1`,
+  `SEED=3`, `SEED=5`: 44 games, ~150,000 listed actions tried offline and online, ~17,000 computer picks replayed
+  online with the same dice, ~51,000 teammates' units checked in sight. Boards equal every time; fair view held; no
+  change to the game. Two first-run flags were the check, not the game: on Three Isles, troops on one territory stand
+  together on its army square, and when that square changes (an enemy dock on a nearer square was destroyed) they
+  gather there on the next move, in both engines; and a won Risk battle moves the winners in ("1 moved in"). The
+  check now allows both, as it already did for "troops took".
+- Layout (priority B): `tests/e2e/text-fit.mjs` at 393x852, 393x660, landscape and desktop: clean.
+- MSG (priority D): no game fix (`js/ui.js` / `css/app.css` still held by claude/project-thread-ik0bhd until
+  2026-12-22 01:35 UTC). Scanned the dice tray on every stage of all 40 trails, in 2H and in 4L with a locker on and
+  5 damage, at 320x568, 393x660, 393x852, 740x360, 852x393 and 1280x800 (~1,500 trays): no console errors. Two text
+  clips, both styled in the held files, added to the fix list: at 740x360 a gear chip's short reason "Guards this
+  run" is 8 px wider than its box (`.tg-why-s`), and at 1280x800 a gear chip's name "Limited Slip Differential" is
+  cut (164 > 117 px).
+- Verified: the CPU fog check above, text-fit. Test and docs only.
+
 ## 2026-12-21 17:17 UTC: rules audit (the world map's action phase in fog in team games of 4 through a person's taps, offline and online): rules held, one rule question for the owner; layout clean; MSG: the phone test brought up to date, passes in full again
 - Run note: hourly run, both games. The two mains had the same files (1e66c0d / 857ec74, histories differ); nothing
   new from ChatGPT. Busy check: every game commit in the last 90 minutes is an hourly run's, so both games were free.

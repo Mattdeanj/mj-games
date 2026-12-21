@@ -11,7 +11,10 @@
 //     is sent to the server with the same dice, and the two boards must agree on every unit's square and hit
 //     points, island holders, points, whose turn and the winner;
 //  4. offline along the way: no attack on your own side; the escort rule; a used-up move never comes back.
-// Run: node tests/e2e/cpu-fog-game-parity.mjs   ("CPU fog game parity check passed.")   GAMES=24 SEED=3
+// TEAMS=1: every game 4 fleets in two teams (2 v 2 or 3 v 1); then also 5. every teammate's unit (and anything
+//     riding on one) is in the computer's sight (fog is shared by a team), and no action it picks or lists aims at
+//     a teammate.
+// Run: node tests/e2e/cpu-fog-game-parity.mjs   ("CPU fog game parity check passed.")   GAMES=24 SEED=3 TEAMS=1
 import { createRequire } from 'node:module';
 import { startTestServer, launchBrowser, ROOT } from './harness.mjs';
 
@@ -26,6 +29,7 @@ const STEPS = Number(process.env.STEPS || 520);
 const EVERY = Number(process.env.EVERY || 12);
 const MAX_LISTED = Number(process.env.MAX_LISTED || 160);
 const SEED = Number(process.env.SEED || 1);
+const TEAMS = process.env.TEAMS === '1';
 const seededSource = `(start) => { let s = start; return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }`;
 const seeded = eval(seededSource);
 const rand = seeded(SEED * 104729);
@@ -92,7 +96,7 @@ await page.waitForTimeout(400);
 
 // One game played offline by the computer for every seat; returns the sampled states, each with
 // the result of every listed action offline and the message it sends online.
-const playGame = (settings, seed, levels) => page.evaluate(({ settings, seed, levels, seededSource, flagViewSource, STEPS, EVERY, MAX_LISTED }) => window.__nw.run(`(() => {
+const playGame = (settings, seed, levels) => page.evaluate(({ settings, seed, levels, seededSource, flagViewSource, STEPS, EVERY, MAX_LISTED, TEAMS }) => window.__nw.run(`(() => {
   const settings = ${JSON.stringify(settings)};
   const levels = ${JSON.stringify(levels)};
   const real = { showToast, applyLocalResolvedState, applyGameState, isLocalMode, ensureSocket, localPlayerNumber, currentGameState,
@@ -125,7 +129,18 @@ const playGame = (settings, seed, levels) => page.evaluate(({ settings, seed, le
   };
   const namesHidden = (a, hidden) => [a.unitId, a.actorId, a.attackerId, a.targetId, ...(a.unitIds || [])].filter((id) => id && hidden.has(id));
   const cheats = [];
-  const fog = { hiddenSeen: 0, hiddenMax: 0, resolvedShort: 0, blocked: 0, icebergMoves: 0 };
+  const fog = { hiddenSeen: 0, hiddenMax: 0, resolvedShort: 0, blocked: 0, icebergMoves: 0, mateUnitsInSight: 0, mateTargets: 0, gathered: 0 };
+  // Team games: fog is shared, so every teammate's unit (and what rides on it) is in sight.
+  const mateOutOfSight = (s, player) => {
+    if (!isFogWeather(s)) return [];
+    const out = [];
+    s.units.forEach((u) => {
+      if (u.hp <= 0 || u.owner === player || !areOwnersAllied(s, u.owner, player)) return;
+      fog.mateUnitsInSight += 1;
+      if (!isUnitVisibleToOwner(s, player, u)) out.push('P' + u.owner + ' ' + u.type + '@' + u.row + ',' + u.col);
+    });
+    return out;
+  };
   showToast = (m) => { toast = m; };
   renderGame = () => {};
   setReportMessage = () => {};
@@ -180,9 +195,14 @@ const playGame = (settings, seed, levels) => page.evaluate(({ settings, seed, le
       currentGameState = clone(state);
       const hidden = hiddenFrom(state, me);
       fog.hiddenSeen += hidden.size; fog.hiddenMax = Math.max(fog.hiddenMax, hidden.size);
+      if (${TEAMS} && step % 4 === 0) mateOutOfSight(state, me).forEach((m) => cheats.push('turn ' + state.turn + ' P' + me + ' cannot see teammate ' + m));
       let chosen;
       try { chosen = chooseCpuAction(clone(state)); } catch (e) { return { error: 'chooseCpuAction threw: ' + e.message, samples, escortBreaks, cheats, fog }; }
       if (phaseActions >= getCpuPhaseActionLimit(state)) chosen = { type: state.phase === 'build' ? 'end_turn' : 'end_phase' };
+      const chosenTarget = chosen.targetId ? state.units.find((u) => u.id === chosen.targetId) : null;
+      if (chosenTarget && chosenTarget.owner !== me && areOwnersAllied(state, me, chosenTarget.owner)) fog.mateTargets += 1;
+      if (chosenTarget && ['attack', 'fire_special', 'fire_torpedo', 'fire_tomahawk', 'ram', 'board'].includes(chosen.type)
+        && (chosenTarget.owner === me || areOwnersAllied(state, me, chosenTarget.owner))) cheats.push('turn ' + state.turn + ' P' + me + ' picked ' + chosen.type + ' at its own side (P' + chosenTarget.owner + ' ' + chosenTarget.type + ')');
       if (namesHidden(chosen, hidden).length) cheats.push('turn ' + state.turn + ' P' + me + ' picked ' + JSON.stringify(chosen) + ' naming hidden ' + namesHidden(chosen, hidden).join(','));
       if (sample) {
         currentGameState = clone(state);
@@ -263,10 +283,15 @@ const playGame = (settings, seed, levels) => page.evaluate(({ settings, seed, le
           // A unit whose move is used up never gets it back in the same turn.
           // (World map troops that win a battle advance into the land they took, and may keep attacking.)
           // (Domination and island games: troops that take an island by moving onto it advance the same way.)
-          const advance = ['attack', 'move', 'move_convoy'].includes(chosen.type) && (applied.log || []).slice((state.log || []).length).some((l) => /troops took/.test(String(l)));
-          if (!advance && was && was.movedThisTurn && !was.transportedByUnitId && !was.dockedOnCarrierId && was.owner === u.owner && was.turnKey === u.turnKey
+          const advance = ['attack', 'move', 'move_convoy'].includes(chosen.type) && (applied.log || []).slice((state.log || []).length).some((l) => /troops took|won the battle for .* moved in/.test(String(l)));
+          // (World map: troops on one territory stand together on its army square; when that square changes,
+          // e.g. an enemy dock on a nearer square is destroyed, they gather there on the next move. Same land, no move.)
+          const terr = (r, c) => { const t = WorldMap.isWorldState(state) ? WorldMap.getTerritoryAt(state, r, c) : null; return t && typeof t === 'object' ? t.id : t; };
+          const gathered = was && WorldMap.isWorldState(state) && WorldMap.isTroopOnLand(u, applied) && terr(was.row, was.col) != null && terr(was.row, was.col) === terr(u.row, u.col);
+          if (gathered && (u.row !== was.row || u.col !== was.col)) fog.gathered += 1;
+          if (!advance && !gathered && was && was.movedThisTurn && !was.transportedByUnitId && !was.dockedOnCarrierId && was.owner === u.owner && was.turnKey === u.turnKey
             && (u.row !== was.row || u.col !== was.col) && !u.transportedByUnitId && !u.dockedOnCarrierId && applied.turn === state.turn && applied.activePlayer === state.activePlayer) {
-            escortBreaks.push('MOVE ' + JSON.stringify(chosen) + ' moved ' + u.id + ' again after its move was used up; before: ' + JSON.stringify(was && { row: was.row, col: was.col, moved: was.movedThisTurn, rem: was.remainingMove, t: was.transportedByUnitId }) + ' log: ' + JSON.stringify(applied.log.slice(-4)));
+            escortBreaks.push('MOVE ' + JSON.stringify(chosen) + ' moved ' + u.id + ' again after its move was used up; before: ' + JSON.stringify(was && { row: was.row, col: was.col, moved: was.movedThisTurn, rem: was.remainingMove, t: was.transportedByUnitId }) + ' after: ' + JSON.stringify({ row: u.row, col: u.col, t: u.transportedByUnitId, d: u.dockedOnCarrierId, moved: u.movedThisTurn }) + ' log: ' + JSON.stringify(applied.log.slice(-4)));
           }
         });
       }
@@ -286,7 +311,7 @@ const playGame = (settings, seed, levels) => page.evaluate(({ settings, seed, le
     currentGameState = real.currentGameState; Math.random = real.random; gameSetupSettings = real.gameSetupSettings;
     renderGame = real.renderGame; setReportMessage = real.setReportMessage; localCpuPlayerNumbers = real.cpus;
   }
-})()`), { settings, seed, levels, seededSource, flagViewSource, STEPS, EVERY, MAX_LISTED });
+})()`), { settings, seed, levels, seededSource, flagViewSource, STEPS, EVERY, MAX_LISTED, TEAMS });
 
 const failures = [];
 const tally = {};
@@ -300,8 +325,8 @@ const describe = (state, a) => {
 };
 for (let g = 0; g < GAMES; g += 1) {
   const objectiveMode = ['carrier_elimination', 'king_of_hill', 'domination', 'pirate_killer'][g % 4];
-  const localPlayerCount = pick([2, 2, 3, 4]);
-  const teamModes = { 2: ['ffa'], 3: ['ffa', 'p12_vs_p3', 'p13_vs_p2'], 4: ['ffa', 'p12_vs_p34', 'p13_vs_p24', 'p123_vs_p4'] }[localPlayerCount];
+  const localPlayerCount = TEAMS ? 4 : pick([2, 2, 3, 4]);
+  const teamModes = TEAMS ? ['p12_vs_p34', 'p13_vs_p24', 'p123_vs_p4'] : { 2: ['ffa'], 3: ['ffa', 'p12_vs_p3', 'p13_vs_p2'], 4: ['ffa', 'p12_vs_p34', 'p13_vs_p24', 'p123_vs_p4'] }[localPlayerCount];
   const settings = {
     objectiveMode,
     boardLayoutMode: pick(['random', 'open_ocean', 'three_isles', 'arctic']),
@@ -376,7 +401,8 @@ server.close();
 const summary = Object.entries(tally).map(([k, v]) => `${k} ${v.n}${v.off || v.on ? ` (refused offline ${v.off}, online ${v.on})` : ''}`).join(', ');
 console.log(`Games ${totals.games}, sampled turns ${totals.samples}, actions tried ${totals.actions}, computer moves replayed online ${totals.picks || 0}; turns reached (winner) ${totals.rounds.join(' ')}.`);
 console.log(`Points events offline: hill points ${totals.hillPoints || 0}, hill changed hands ${totals.holderChanges || 0}, pirates sunk ${totals.piratesSunk || 0}, pirate points ${totals.piratePoints || 0}, wins ${totals.wins || 0} (${totals.territoryWins || 0} of them by holding every territory).`);
-console.log(`Fog offline: enemy units hidden from the side to play ${totals.hiddenSeen || 0} unit-steps (at most ${totals.hiddenMax || 0} at once), listed moves stopped short by a hidden enemy ${totals.resolvedShort || 0}, blocked with nowhere to stop ${totals.blocked || 0}, iceberg drifts ${totals.icebergMoves || 0}.`);
+console.log(`Fog offline: enemy units hidden from the side to play ${totals.hiddenSeen || 0} unit-steps (at most ${totals.hiddenMax || 0} at once), listed moves stopped short by a hidden enemy ${totals.resolvedShort || 0}, blocked with nowhere to stop ${totals.blocked || 0}, iceberg drifts ${totals.icebergMoves || 0}, troops gathered onto their land's army square ${totals.gathered || 0}.`);
+if (TEAMS) console.log(`Teams: teammates' units checked in sight ${totals.mateUnitsInSight || 0}, picks aimed at a teammate's unit (moves onto or beside it allowed, no attacks) ${totals.mateTargets || 0}.`);
 console.log(summary);
 if (totals.hostSkips) console.log(`(${totals.hostSkips} turn starts where seat 1, a person online, had Marines to place were not compared.)`);
 if (pageErrors.length) console.log('Page errors:', [...new Set(pageErrors)].slice(0, 5));
