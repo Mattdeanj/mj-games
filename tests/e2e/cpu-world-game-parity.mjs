@@ -13,6 +13,9 @@
 // its whole continents are worth (getContinentBonus), and a fleet's unplaced Marines are put down when its
 // turn ends; a territory changes hands only to the side that is playing; a territory win needs every
 // territory held by one side; no attack on your own side; the escort rule.
+// ZOMBIE=1: zombie games instead (one zombie seat, the lobby's default, or more, never all; seat 1 a survivor or a
+// zombie; free-for-all), every seat the computer; who has gone over to the zombies is compared too, and a zombie
+// win must leave no survivor fleet with a live unit, a survivor win no zombie fleet with one.
 // Run: node tests/e2e/cpu-world-game-parity.mjs   ("CPU world game parity check passed.")   GAMES=12 SEED=3
 import { createRequire } from 'node:module';
 import { startTestServer, launchBrowser, ROOT } from './harness.mjs';
@@ -20,6 +23,7 @@ import { startTestServer, launchBrowser, ROOT } from './harness.mjs';
 const require = createRequire(import.meta.url);
 // LAYOUT=three_isles plays the Three Isles map (9 territories on three islands) instead of the world map.
 const LAYOUT = process.env.LAYOUT || 'world_map';
+const ZOMBIE = process.env.ZOMBIE === '1';
 process.env.TS_NODE_TRANSPILE_ONLY = '1';
 require(`${ROOT}/tests/server-test-shim.cjs`);
 require('ts-node').register({ transpileOnly: true });
@@ -84,7 +88,8 @@ const flagViewSource = "(s) => ({ territories: (s.islands || []).filter((i) => i
   + " toPlace: JSON.stringify(Object.fromEntries(Object.entries(s.players || {}).map(([p, r]) => [p, (r && r.reinforcements) || 0]).filter((e) => e[1]))),"
   + " hill: JSON.stringify(Object.fromEntries(Object.entries(s.hillPoints || {}).filter((e) => e[1]))),"
   + " units: s.units.filter((u) => u.hp > 0).map((u) => u.type + ':' + u.owner + '@' + u.row + ',' + u.col + ':' + u.hp + (u.transportedByUnitId ? 't' : '') + (u.dockedOnCarrierId ? 'd' : '')).sort().join(' '),"
-  + " turn: s.turn + ':' + s.activePlayer + ':' + s.phase, winner: s.winner || null })";
+  + " turn: s.turn + ':' + s.activePlayer + ':' + s.phase, winner: s.winner || null,"
+  + " zombies: JSON.stringify((s.zombiePlayers || []).slice().sort()) })";
 const flagView = eval(flagViewSource);
 const { server, url } = await startTestServer(Number(process.env.PORT || 3254));
 const browser = await launchBrowser();
@@ -164,6 +169,7 @@ const playGame = (settings, seed, levels, startState) => page.evaluate(({ settin
       return { action, offline, sent, after };
     };
     const flagChecks = [];
+    const ZOMBIE_GAME = state.objectiveMode === 'zombie';
     const picks = [];
     const flagView = ${flagViewSource};
     const events = { turnStarts: 0, bonuses: 0, marinesGranted: 0, massed: 0, captures: 0, emptied: 0, battles: 0, wins: 0, territoryWins: 0, holderChanges: 0 };
@@ -250,6 +256,16 @@ const playGame = (settings, seed, levels, startState) => page.evaluate(({ settin
             if (kind === 'carrier_elimination') {
               const left = rivals.filter((p) => applied.units.some((u) => u.owner === p && u.type === 'carrier' && u.hp > 0));
               if (left.length && !WorldMap.getConquestWinner(applied, pn)) flagChecks.push(why + ': P' + applied.winner + ' won a carrier game while P' + left.join(',') + ' still has a carrier (' + newLog + ')');
+            } else if (kind === 'zombie') {
+              // A zombie win: no survivor ship afloat; a survivor win: no zombie ship or aircraft left.
+              const zs = applied.zombiePlayers || [];
+              const ship = (u) => u.hp > 0 && isNavalShipType(u);
+              if (zs.includes(applied.winner)) {
+                const left = applied.units.filter((u) => isHumanPlayerOwner(u.owner) && !zs.includes(u.owner) && ship(u));
+                if (left.length) flagChecks.push(why + ': the zombies won with survivor ships afloat: ' + left.slice(0, 3).map((u) => 'P' + u.owner + ' ' + u.type).join(', '));
+              } else if (applied.units.some((u) => zs.includes(u.owner) && u.hp > 0 && (ship(u) || u.isAircraft))) {
+                flagChecks.push(why + ': P' + applied.winner + ' won while a zombie fleet still has ships or aircraft');
+              }
             } else if (kind === 'king_of_hill') {
               const target = applied.hill?.pointsToWin ?? 5;
               const mine = score(applied.hillPoints, applied.winner);
@@ -267,9 +283,13 @@ const playGame = (settings, seed, levels, startState) => page.evaluate(({ settin
           // (World map troops that win a battle advance into the land they took, and may keep attacking;
           // the build phase's regroup (fortify) may move any troops, as in Risk.)
           const advance = chosen.type === 'fortify' || chosen.type === 'attack' && (applied.log || []).slice((state.log || []).length).some((l) => /troops took|moved in/.test(String(l)));
-          if (!advance && was && was.movedThisTurn && !was.transportedByUnitId && !was.dockedOnCarrierId && was.owner === u.owner && was.turnKey === u.turnKey
+          // (Zombie games: a troop that went over to the zombies joins its new side's army square in the same
+          // territory, as every side's troops in a territory gather on one square: not a move.)
+          const regathered = ZOMBIE_GAME && was && u.type === 'marine' && WorldMap.getTerritoryAt(applied, u.row, u.col)
+            && WorldMap.getTerritoryAt(applied, u.row, u.col) === WorldMap.getTerritoryAt(state, was.row, was.col);
+          if (!advance && !regathered && was && was.movedThisTurn && !was.transportedByUnitId && !was.dockedOnCarrierId && was.owner === u.owner && was.turnKey === u.turnKey
             && (u.row !== was.row || u.col !== was.col) && !u.transportedByUnitId && !u.dockedOnCarrierId && applied.turn === state.turn && applied.activePlayer === state.activePlayer) {
-            escortBreaks.push('MOVE ' + JSON.stringify(chosen) + ' moved ' + u.id + ' again after its move was used up; before: ' + JSON.stringify(was && { row: was.row, col: was.col, moved: was.movedThisTurn, rem: was.remainingMove, t: was.transportedByUnitId }) + ' log: ' + JSON.stringify(applied.log.slice(-4)));
+            escortBreaks.push('MOVE ' + JSON.stringify(chosen) + ' moved ' + u.id + ' again after its move was used up; before: ' + JSON.stringify(was && { row: was.row, col: was.col, moved: was.movedThisTurn, rem: was.remainingMove, t: was.transportedByUnitId, owner: was.owner, inf: was.infectedTurn }) + ' after: ' + JSON.stringify({ row: u.row, col: u.col, owner: u.owner, island: u.islandId, keys: Object.keys(u).join() }) + ' log: ' + JSON.stringify(applied.log.slice(-4)));
           }
         });
       }
@@ -302,9 +322,15 @@ const describe = (state, a) => {
     + `${tgt ? ` -> P${tgt.owner} ${tgt.type}(${tgt.hp}hp)@${tgt.row},${tgt.col}` : ''}${a.toRow !== undefined ? ` -> ${a.toRow},${a.toCol}` : ''}`;
 };
 for (let g = 0; g < GAMES; g += 1) {
-  const objectiveMode = ['carrier_elimination', 'domination', 'carrier_elimination', 'king_of_hill'][g % 4];
-  const localPlayerCount = pick([2, 2, 3, 4]);
-  const teamModes = { 2: ['ffa'], 3: ['ffa', 'p12_vs_p3', 'p13_vs_p2'], 4: ['ffa', 'p12_vs_p34', 'p13_vs_p24', 'p123_vs_p4'] }[localPlayerCount];
+  const objectiveMode = ZOMBIE ? 'zombie' : ['carrier_elimination', 'domination', 'carrier_elimination', 'king_of_hill'][g % 4];
+  const localPlayerCount = ZOMBIE ? pick([2, 3, 3, 4]) : pick([2, 2, 3, 4]);
+  const seats = Array.from({ length: localPlayerCount }, (_, i) => i + 1);
+  let zombiePlayers = null;
+  if (ZOMBIE) {
+    zombiePlayers = rand() < 0.5 ? [localPlayerCount] : seats.filter(() => rand() < 0.5);
+    if (!zombiePlayers.length || zombiePlayers.length === localPlayerCount) zombiePlayers = [1 + Math.floor(rand() * localPlayerCount)];
+  }
+  const teamModes = ZOMBIE ? { [localPlayerCount]: ['ffa'] } : { 2: ['ffa'], 3: ['ffa', 'p12_vs_p3', 'p13_vs_p2'], 4: ['ffa', 'p12_vs_p34', 'p13_vs_p24', 'p123_vs_p4'] }[localPlayerCount];
   const settings = {
     objectiveMode,
     boardLayoutMode: LAYOUT,
@@ -312,9 +338,10 @@ for (let g = 0; g < GAMES; g += 1) {
     localPlayerCount,
     localTeamMode: pick(teamModes),
     seatModes: { 1: 'cpu', 2: 'cpu', 3: 'cpu', 4: 'cpu' },
+    ...(zombiePlayers ? { zombiePlayers } : {}),
   };
   const levels = { 1: 1 + Math.floor(rand() * 5), 2: 1 + Math.floor(rand() * 5), 3: 1 + Math.floor(rand() * 5), 4: 1 + Math.floor(rand() * 5) };
-  const label = `${LAYOUT === 'world_map' ? 'world' : LAYOUT}/${objectiveMode}/${localPlayerCount}p/${settings.localTeamMode} #${g}`;
+  const label = `${LAYOUT === 'world_map' ? 'world' : LAYOUT}/${objectiveMode}${zombiePlayers ? ` ${zombiePlayers.join('+')}` : ''}/${localPlayerCount}p/${settings.localTeamMode} #${g}`;
   const gameSeed = Math.floor(rand() * 1e9);
   if (process.env.ONLY && Number(process.env.ONLY) !== g) continue;
   if (process.env.VERBOSE) console.log('game', label);

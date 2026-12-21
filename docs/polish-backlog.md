@@ -300,7 +300,9 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   resume check left out: the world map, 3-4 fleets in teams, a level per computer fleet, the training missions and
   campaign started from the Training list, the rematch settings and the mission coach (2026-12-21 09:17, `WIDE=1` on
   `tests/e2e/resume-parity.mjs`; rules held):
-  next, the world map played through by computers in zombie games (`ZOMBIE=1` on `cpu-world-game-parity.mjs`).
+  the world map played through by computers in zombie games: continent Marines, Risk battles, infections, who wins
+  (2026-12-21 10:17, `ZOMBIE=1` on `tests/e2e/cpu-world-game-parity.mjs`; rules held):
+  next, Three Isles played through by computers in zombie games (`LAYOUT=three_isles ZOMBIE=1` on the same check).
   Each wants a parity script like `targeting-parity.mjs`.
 - [3] Question for the owner (rule, not changed; found 2026-12-20 16:17 by `world-flag-people-parity.mjs`): a Marine
   moved onto its own transport's square climbs aboard. On the world map, a lone Marine marched into a one-square
@@ -387,6 +389,8 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   the square aboard a ship that just turned is a free step, like a radar switch, and wasn't counted as a problem.)
 
 ## Done
+- 2026-12-21 10:17: the world map played through by computers in zombie games (`ZOMBIE=1` on
+  `tests/e2e/cpu-world-game-parity.mjs`): rules held, nothing to fix.
 - 2026-12-21 09:17: saved games reopened in world map, team, per-seat level and mission games (`WIDE=1` on
   `tests/e2e/resume-parity.mjs`): rules held, nothing to fix.
 - 2026-12-21 08:17: the world map's fog and storms in zombie games (`ZOMBIE=1` on
