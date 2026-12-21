@@ -16,6 +16,9 @@
 // ZOMBIE=1: zombie games instead (one zombie seat, the lobby's default, or more, never all; seat 1 a survivor or a
 // zombie; free-for-all), every seat the computer; who has gone over to the zombies is compared too, and a zombie
 // win must leave no survivor fleet with a live unit, a survivor win no zombie fleet with one.
+// TEAMS=1: every game 4 fleets in two teams (2 v 2 or 3 v 1); then also: no pick the computer plays aims an
+// attack, special weapon, torpedo, Tomahawk, ram or boarding at a teammate's unit, and no territory passes from a
+// fleet to its teammate (troops never march on a teammate's land as an enemy's).
 // Run: node tests/e2e/cpu-world-game-parity.mjs   ("CPU world game parity check passed.")   GAMES=12 SEED=3
 import { createRequire } from 'node:module';
 import { startTestServer, launchBrowser, ROOT } from './harness.mjs';
@@ -24,6 +27,7 @@ const require = createRequire(import.meta.url);
 // LAYOUT=three_isles plays the Three Isles map (9 territories on three islands) instead of the world map.
 const LAYOUT = process.env.LAYOUT || 'world_map';
 const ZOMBIE = process.env.ZOMBIE === '1';
+const TEAMS = process.env.TEAMS === '1';
 process.env.TS_NODE_TRANSPILE_ONLY = '1';
 require(`${ROOT}/tests/server-test-shim.cjs`);
 require('ts-node').register({ transpileOnly: true });
@@ -172,7 +176,7 @@ const playGame = (settings, seed, levels, startState) => page.evaluate(({ settin
     const ZOMBIE_GAME = state.objectiveMode === 'zombie';
     const picks = [];
     const flagView = ${flagViewSource};
-    const events = { turnStarts: 0, bonuses: 0, marinesGranted: 0, massed: 0, captures: 0, emptied: 0, battles: 0, wins: 0, territoryWins: 0, holderChanges: 0 };
+    const events = { turnStarts: 0, bonuses: 0, marinesGranted: 0, massed: 0, captures: 0, emptied: 0, battles: 0, wins: 0, territoryWins: 0, holderChanges: 0, pickAttacks: 0, mateTargets: 0, mateLandChanged: 0 };
     const score = (rec, p) => Number((rec || {})[p] || 0);
     applyLocalResolvedState = (s) => { applied = s; };
     applyGameState = (s) => { applied = s; };
@@ -204,6 +208,12 @@ const playGame = (settings, seed, levels, startState) => page.evaluate(({ settin
         samples.push({ state: clone(state), results, picked, ownSide });
       }
       // Play the pick offline, with dice the server gets too.
+      const pickTgt = chosen.targetId ? state.units.find((u) => u.id === chosen.targetId) : null;
+      if (pickTgt && ['attack', 'fire_special', 'fire_torpedo', 'fire_tomahawk', 'ram', 'board'].includes(chosen.type)) {
+        events.pickAttacks += 1;
+        if (pickTgt.owner !== me && areOwnersAllied(state, me, pickTgt.owner)) events.mateTargets += 1;
+        if (pickTgt.owner === me || areOwnersAllied(state, me, pickTgt.owner)) flagChecks.push('turn ' + state.turn + ' P' + me + ' picked ' + chosen.type + ' at its own side: P' + pickTgt.owner + ' ' + pickTgt.type);
+      }
       const diceSeed = Math.floor(rnd() * 1e9);
       const played = runOne(state, chosen, diceSeed);
       if (String(played.offline.error || '').startsWith('threw')) return { error: 'executeCpuAction ' + played.offline.error + ' on ' + chosen.type, samples, escortBreaks, flagChecks, picks, events };
@@ -241,6 +251,8 @@ const playGame = (settings, seed, levels, startState) => page.evaluate(({ settin
           if (!island.territoryId || !was || was.owner === island.owner) return;
           events.captures += 1;
           if (!island.owner) { events.emptied += 1; return; }
+          if (was.owner && island.owner !== was.owner && areOwnersAllied(applied, island.owner, was.owner)) flagChecks.push(why + ': ' + island.territoryId + ' passed from P' + was.owner + ' to its teammate P' + island.owner + ' (' + newLog + ')');
+          if (was.owner && areOwnersAllied(applied, me, was.owner) && was.owner !== me) events.mateLandChanged += 1;
           // Taken by troops of the side that is playing (or, at a turn change, the fleet just played).
           if (island.owner !== me && !areOwnersAllied(applied, island.owner, me)) flagChecks.push(why + ': ' + island.territoryId + ' went from P' + (was.owner || '-') + ' to P' + island.owner + ' on P' + me + "'s move (" + newLog + ')');
         });
@@ -323,14 +335,14 @@ const describe = (state, a) => {
 };
 for (let g = 0; g < GAMES; g += 1) {
   const objectiveMode = ZOMBIE ? 'zombie' : ['carrier_elimination', 'domination', 'carrier_elimination', 'king_of_hill'][g % 4];
-  const localPlayerCount = ZOMBIE ? pick([2, 3, 3, 4]) : pick([2, 2, 3, 4]);
+  const localPlayerCount = TEAMS ? 4 : ZOMBIE ? pick([2, 3, 3, 4]) : pick([2, 2, 3, 4]);
   const seats = Array.from({ length: localPlayerCount }, (_, i) => i + 1);
   let zombiePlayers = null;
   if (ZOMBIE) {
     zombiePlayers = rand() < 0.5 ? [localPlayerCount] : seats.filter(() => rand() < 0.5);
     if (!zombiePlayers.length || zombiePlayers.length === localPlayerCount) zombiePlayers = [1 + Math.floor(rand() * localPlayerCount)];
   }
-  const teamModes = ZOMBIE ? { [localPlayerCount]: ['ffa'] } : { 2: ['ffa'], 3: ['ffa', 'p12_vs_p3', 'p13_vs_p2'], 4: ['ffa', 'p12_vs_p34', 'p13_vs_p24', 'p123_vs_p4'] }[localPlayerCount];
+  const teamModes = TEAMS ? ['p12_vs_p34', 'p13_vs_p24', 'p123_vs_p4'] : ZOMBIE ? { [localPlayerCount]: ['ffa'] } : { 2: ['ffa'], 3: ['ffa', 'p12_vs_p3', 'p13_vs_p2'], 4: ['ffa', 'p12_vs_p34', 'p13_vs_p24', 'p123_vs_p4'] }[localPlayerCount];
   const settings = {
     objectiveMode,
     boardLayoutMode: LAYOUT,
@@ -422,6 +434,7 @@ const summary = Object.entries(tally).map(([k, v]) => `${k} ${v.n}${v.off || v.o
 console.log(`Games ${totals.games}, sampled turns ${totals.samples}, actions tried ${totals.actions}, computer moves replayed online ${totals.picks || 0}; turns reached (winner) ${totals.rounds.join(' ')}.`);
 console.log(`World events offline: turn starts ${totals.turnStarts || 0}, continent bonuses ${totals.bonuses || 0} (${totals.marinesGranted || 0} Marines, massed ${totals.massed || 0} times), territories changed hands ${totals.captures || 0} (${totals.emptied || 0} left empty), steps with a battle ${totals.battles || 0}, hill changes ${totals.holderChanges || 0}, wins ${totals.wins || 0} (${totals.territoryWins || 0} by holding every territory${Object.keys(totals).filter((k) => k.startsWith('win:')).map((k) => `, ${totals[k]} ${k.slice(4)}`).join('')}).`);
 console.log(summary);
+if (TEAMS) console.log(`Teams: attacks the computer picked ${totals.pickAttacks || 0} (at a teammate's unit ${totals.mateTargets || 0}); a teammate's territory changed hands on another fleet's move ${totals.mateLandChanged || 0}.`);
 if (totals.hostPlaced) console.log(`(${totals.hostPlaced} turn starts where seat 1, a person online, had Marines to place: placed as the computer does, then compared.)`);
 if (pageErrors.length) console.log('Page errors:', [...new Set(pageErrors)].slice(0, 5));
 if (failures.length || pageErrors.length) {

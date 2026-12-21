@@ -3,6 +3,28 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-21 19:17 UTC: rules audit (the computer's own turns on the world map and Three Isles in team games of 4, offline and online): rules held, nothing to fix; layout clean; MSG: the rig card shows all 10 lamps when both V8 Swaps are played in 2H
+- Run note: hourly run, both games. The two mains had the same files (41b8513 / 011da87, histories differ); nothing
+  new from ChatGPT. Busy check: every game commit in the last 90 minutes is an hourly run's, so both games were free.
+  No other run was working. The offline copy was current at the start; this run's MSG fix is republished after the
+  push.
+- Rules audit, this run's area: the queue's next item. `tests/e2e/cpu-world-game-parity.mjs` gains `TEAMS=1` (every
+  game 4 computer fleets in two teams, 2 v 2 or 3 v 1, levels 1-5 per seat, carrier, domination and King of the
+  Hill) and two checks: no attack, special weapon, torpedo, Tomahawk, ram or boarding the computer picks aims at its
+  own side, and no territory passes from a fleet to its teammate. `SEED=1`, `LAYOUT=three_isles SEED=3`, `SEED=5
+  GAMES=8`: 32 games, ~135,000 listed actions tried offline and online, ~21,000 computer picks replayed online with the
+  same dice, ~3,900 attacks picked (none at a teammate), territories changed hands ~1,160 times (never between
+  teammates), continent Marines as the map's continents give them. Boards equal every time; no change to the game.
+- Layout (priority B): `tests/e2e/text-fit.mjs` at 393x852, 393x660, landscape and desktop: clean.
+- MSG (priority D): two of each gear card are dealt, so one hand can hold both V8 Swaps; in 2H that turn has 10
+  actions, but the rig card drew 8 lamps (all lit at 10 and 9 left). The lamps now grow to the turn's limit
+  (`js/dashboard.js`, not held by any branch). New `tests/v8-lamps.mjs` fails before, passes after. Seen, small, left
+  in the fix list: the knob's shift preview doesn't add lamps a bigger range would bring. `js/ui.js` / `css/app.css`
+  still held by claude/project-thread-ik0bhd until 2026-12-22 01:35 UTC.
+- Verified: the three Naval runs above, text-fit, client syntax; MSG 57 unit tests, smoke, offline build + offline
+  test, dashboard, shift-warn (failed once under load from the parallel Naval runs, passed on its re-run),
+  gas-cans-rig, layout, v8-lamps. Before/after: /mnt/project-files/msg-fixes/v8-lamps-before-after.png.
+
 ## 2026-12-21 18:17 UTC: rules audit (the computer's own turns in fog in team games of 4, offline and online): rules held, nothing to fix; layout clean; MSG: the dice tray scanned on every trail stage at six sizes, two text clips found in held files
 - Run note: hourly run, both games. The two mains had the same files (27f1d0d / cfb69ef, histories differ); nothing
   new from ChatGPT. Busy check: every game commit in the last 90 minutes is an hourly run's, so both games were free.

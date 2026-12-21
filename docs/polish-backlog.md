@@ -323,8 +323,12 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   teammate's unit in sight, no shot at a teammate, every pick replayed online (2026-12-21 18:17, `TEAMS=1` on
   `cpu-fog-game-parity.mjs`; rules held; the check now lets troops gather onto their land's army square, a world-map
   regroup both engines make, not a second move):
-  next, the computer's own turns on the world map in team games of 4 (`cpu-world-game-parity.mjs`; add `TEAMS=1`
-  the same way). Each wants a parity script like `targeting-parity.mjs`.
+  the computer's own turns on the world map and Three Isles in team games of 4: every seat a computer, levels 1-5,
+  continent Marines, Risk battles, no attack picked at a teammate, no territory passing between teammates, every
+  pick replayed online (2026-12-21 19:17, `TEAMS=1` on `cpu-world-game-parity.mjs`, also with `LAYOUT=three_isles`;
+  rules held):
+  next, people and computers mixed in team games on the world map (`mixed-seat-parity.mjs` with
+  `boardLayoutMode: 'world_map'`). Each wants a parity script like `targeting-parity.mjs`.
 - [3] Question for the owner (rule, not changed; found 2026-12-21 17:17 by `world-fog-strike-people-parity.mjs`): on
   the world map, troops fight troops in Risk battles, from their own territory or one the map links to it. But a
   Marine's own gun range (one square) still counts, so where two territories the map doesn't link touch on the grid
@@ -416,6 +420,8 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   the square aboard a ship that just turned is a free step, like a radar switch, and wasn't counted as a problem.)
 
 ## Done
+- 2026-12-21 19:17: the computer's own turns on the world map and Three Isles in team games of 4 (`TEAMS=1` on
+  `tests/e2e/cpu-world-game-parity.mjs`): rules held, nothing to fix.
 - 2026-12-21 18:17: the computer's own turns in fog in team games of 4 (`TEAMS=1` on
   `tests/e2e/cpu-fog-game-parity.mjs`): rules held, nothing to fix.
 - 2026-12-21 16:17: the world map's build phase in fog in team games of 4 through a person's taps (`TEAMS=1` on
