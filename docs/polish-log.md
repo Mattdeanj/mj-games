@@ -3,6 +3,29 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-21 15:17 UTC: rules audit (the world map's build phase in fog in zombie games through a person's taps, offline and online): rules held, nothing to fix; layout clean; MSG: computer drivers checked after the Gas Cans change, nothing to fix outside held files
+- Run note: hourly run, both games. The two mains had the same files (10564b8 / aa5febe, histories differ); nothing
+  new from ChatGPT. Busy check: every game commit in the last 90 minutes is an hourly run's, so both games were free.
+  No other run was working. The offline copy (1797863290-edca) was current; this run changes no game file, so
+  nothing to republish.
+- Rules audit, this run's area: the queue's next item. `tests/e2e/world-fog-build-people-parity.mjs` gains `ZOMBIE=1`
+  (as `world-fog-people-parity.mjs` has it: one or more zombie seats, never all; the zombie list compared online after
+  every pick). `SEED=1` and `SEED=9` on the world map, `LAYOUT=three_isles SEED=3`, 30 games in fog and storms: 2,867
+  picks compared online (2,025 wrong-seat tries refused), 1,261 people's build picks, 193 Marine buys, 38 Raider
+  drops; 3,431 hidden enemies while the Raiders key was lit (38,745 drop squares checked, none left dark), 10 Raider
+  drops and 38 Marine taps on a hidden army's land handled as the rules say. Boards equal every time; no change to
+  the game. One flag on the first run was the check's own mistake: Raiders dropped into North Africa (no enemy army,
+  a hidden enemy harbor) claim the territory and its dock, as the rule says, and gather on its army square, the
+  dock's; the check took that square for the drop square. It now reads the drop square from the log, here and in
+  `world-build-people-parity.mjs` (4 games re-run, passed).
+- Layout (priority B): `tests/e2e/text-fit.mjs` at 393x852, 393x660, landscape and desktop: clean.
+- MSG (priority D): no fix. After the 10:30 Gas Cans change (the turn waits for free moves), 500 computer-only games
+  through the engine with no fallback for a refused move (2-4 drivers, Boss, Weekend and Rookie mixed, quick and trail
+  list games): 108,822 moves, none refused, no stall, 64 made at 0 actions on Gas Cans moves; 450 head-to-head games,
+  no stall. The fix list's Gas Cans question is marked answered by that fix. Still waiting on `js/ui.js` /
+  `css/app.css` (branch claude/project-thread-ik0bhd, until 2026-12-22 01:35 UTC).
+- Verified: the four Naval runs above, text-fit, client syntax, types, server tests (283 pass); MSG engine runs above.
+
 ## 2026-12-21 14:17 UTC: rules audit (Three Isles' build phase in fog and storms through a person's taps, offline and online): rules held, nothing to fix; layout clean; MSG: the rig card no longer warns that a shift ends the turn while a free obstacle try or Gas Cans moves keep it open
 - Run note: hourly run, both games. The two mains had the same files (af1ddb2 / 892379a, histories differ); nothing
   new from ChatGPT. Busy check: every game commit in the last 90 minutes is an hourly run's, so both games were free.

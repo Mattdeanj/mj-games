@@ -320,7 +320,11 @@ const playGame = (settings, seed, levels, humans, cpus) => page.evaluate(({ sett
             if (!s1) problems.push(where + ': Raiders tapped onto ' + t + ' (' + chosen.drops + ' drop squares) built nothing: ' + played.offline.error);
             else {
               stats.raiders += 1;
-              const r = fresh.find((u) => u.type === 'marine_raider');
+              // Where they were dropped (the log line), not where they stand after: Raiders dropped into a territory with
+              // no enemy army claim it, its harbor too, and gather on its army square, which may be that harbor's.
+              const raider = fresh.find((u) => u.type === 'marine_raider');
+              const dropLog = (s1.log || []).slice(-8).reverse().map((l) => /deployed Marine Raiders at \\((\\d+), (\\d+)\\)/.exec(l)).find(Boolean);
+              const r = raider && (dropLog ? { row: Number(dropLog[1]), col: Number(dropLog[2]) } : raider);
               if (!r) problems.push(where + ': Raiders key built no Raiders');
               else {
                 if (territoryOf(s1, r.row, r.col) !== t) problems.push(where + ': Raiders tapped onto ' + t + ' landed in ' + territoryOf(s1, r.row, r.col));

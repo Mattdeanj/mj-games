@@ -310,8 +310,11 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   `LAYOUT=three_isles` on `world-fog-people-parity.mjs` and `world-fog-strike-people-parity.mjs`; rules held):
   Three Isles' build phase in fog for a person: continent Marines, Marine buys, Raider drops by a hidden army's
   land (2026-12-21 14:17, `LAYOUT=three_isles` on `world-fog-build-people-parity.mjs`; rules held):
-  next, the world map's build phase in fog in zombie games for a person (`world-fog-build-people-parity.mjs` has no
-  `ZOMBIE` setting yet; add it as `world-fog-people-parity.mjs` does).
+  the world map's build phase in fog in zombie games for a person (2026-12-21 15:17, `ZOMBIE=1` on
+  `world-fog-build-people-parity.mjs`, also with `LAYOUT=three_isles`; rules held; the check's drop square is now the
+  one in the log, as Raiders that claim a territory gather on its army square, its harbor's if it has one):
+  next, the world map's build phase in fog in team games of 4 for a person, every game 4 fleets in two teams
+  (`world-fog-build-people-parity.mjs` picks 2-4 fleets; add `TEAMS=1` for 4 fleets, team modes only).
   Each wants a parity script like `targeting-parity.mjs`.
 - [3] Question for the owner (rule, not changed; found 2026-12-20 16:17 by `world-flag-people-parity.mjs`): a Marine
   moved onto its own transport's square climbs aboard. On the world map, a lone Marine marched into a one-square
