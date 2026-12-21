@@ -6,8 +6,8 @@ date and time, what changed (commit), how it was verified, or why nothing shippe
 ## 2026-12-21 13:17 UTC: rules audit (Three Isles in fog and storms through a person's taps, offline and online): rules held, nothing to fix; layout clean; MSG: the dice tray no longer promises fresh rerolls on a next stage the trail doesn't have
 - Run note: hourly run, both games. The two mains had the same files (5621472 / bc5b681, histories differ); nothing
   new from ChatGPT. Busy check: every game commit in the last 90 minutes is an hourly run's, so both games were free.
-  No other run was working. The offline copy (1797856045-8f74) was current at the start; after the push it gets the
-  MSG fix (`js/tray.js`).
+  No other run was working. The offline copy (1797856045-8f74) was current at the start; after the push it was
+  updated with the MSG fix (version 1797859877-4410, `js/tray.js` only).
 - Rules audit, this run's area: the queue's next item. `tests/e2e/world-fog-people-parity.mjs` and
   `tests/e2e/world-fog-strike-people-parity.mjs` gain `LAYOUT=three_isles` (every game on that map; before, one game
   in four or five). Marches, boardings, landings and Risk battles: `SEED=1`, `SEED=9` and `ZOMBIE=1 SEED=3`, 30 games,
