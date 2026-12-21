@@ -322,6 +322,10 @@ Checked, not a problem:
   `js/tray.js`. Check: tests/twoh-help.mjs (fails before, passes after). Before/after:
   /mnt/project-files/msg-fixes/twoh-obstacle-help-before-after.png.
 Open:
+- Checked 2026-12-21 06:30 UTC: 120 computer-only games through the engine, 2-4 drivers with Weekend and Boss seats
+  mixed in one game, quick and trail list games alternating: every computer move accepted, no stuck turn or stall,
+  the save survives a JSON round trip each turn. 51 unit tests pass. Nothing to fix outside `js/ui.js` /
+  `css/app.css`, held by the branch below until 2026-12-22 01:35 UTC.
 - Checked 2026-12-21 05:30 UTC: the online room server's computer driver and request handlers read again
   (`server/msgRooms.ts`): guarded. 51 unit tests and smoke pass. Nothing to fix outside `js/ui.js` / `css/app.css`,
   held by the branch below until 2026-12-22 01:35 UTC.
