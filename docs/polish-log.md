@@ -3,6 +3,34 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-21 02:17 UTC: rules audit (computer seats in online rooms as devices hide, drop and rejoin): rules held, nothing to fix; layout clean; MSG: checked at five more sizes, nothing to fix outside the files an open branch holds
+- Run note: hourly run, both games. The two mains had the same files (08ff1f6 / 6f9cdc3 at the start, histories
+  differ); nothing new from ChatGPT. Busy check: every game commit in the last 90 minutes is an hourly run's, so both
+  games were free. The 01:17 run was still working on the queue's zombie item, so this run took an area off the
+  queue; it shipped meanwhile (863506e) and this run was rebased onto it. The offline copy (1797819603-cfa9) was
+  current, and this run changed only docs and a server test, so it wasn't republished.
+- Rules audit, this run's area: who plays the computer seats in an online room. They run in one connected
+  player's browser (the "driver", `syncCpuDriver` / `loadRoomForAction` in `server/roomManager.ts`). New server test
+  `server/tests/cpu-driver-online.test.ts` drives the room handlers with stand-in sockets (host, an online guest and
+  a computer seat, open ocean): the host drives at first; a guest that isn't driving, and a socket outside the room,
+  are refused when they act for the computer; when the host hides its tab the guest drives and may end the
+  computer's phase, but never the host's own; the host coming back doesn't take it back mid-turn; when the driving
+  guest drops the host drives; a rejoining guest gets its seat, the board and no computer seat; a stale disconnect
+  from the guest's old connection (phones often reconnect before the server sees the old socket go) leaves the seat
+  with the live one and tells nobody the guest left. Then 400 random hides, shows, drops, rejoins and computer
+  actions: always exactly one driver among the connected devices, each seat on its live connection, and a computer
+  action accepted only from the driver or the host's account. All held. Client side read through
+  (`cpu_driver` in `07-session-and-lobby.js`, `scheduleCpuTurnIfNeeded` in `15-cpu-ai.js`): a device told it no
+  longer drives clears its pending computer step and fallback timer, and the new driver picks the turn up at once.
+- Layout (priority B): `tests/e2e/text-fit.mjs` at 393x852, 393x660, landscape and desktop: clean.
+- MSG (priority D): no game fix this run. A 3-driver trail list game (two computers) at sizes not tried before,
+  375x667, 360x740, 430x932, 667x375 and 1024x768: home, setup, the map and every dock tab scanned for clipped or
+  off-screen text, console watched: no errors; clean but for one run at 667x375 where a small gear card's text
+  (Tow Strap) was 4 px wider than its box (127 > 123, a hand-dependent, intermittent cut), in `css/app.css`, held by
+  the unmerged branch claude/project-thread-ik0bhd (free under the 3-day rule from 2026-12-22 01:35 UTC); logged in
+  the Fixes list. 51 unit tests pass.
+- Verified: syntax check, types, server tests (with the new test), text-fit, MSG unit tests.
+
 ## 2026-12-21 01:17 UTC: rules audit (zombie mode through a person's taps, survivors and the zombie fleet, offline and online): a unit that had just gone over to the zombies could still strike, and fly on, in the same turn (aircraft and SWCCs), fixed in both engines; layout clean; MSG: checked at four new sizes, nothing to fix outside the files an open branch holds
 - Run note: hourly run, both games. The two mains had the same files (08ff1f6 / 6f9cdc3, histories differ); nothing
   new from ChatGPT. Busy check: every game commit in the last 90 minutes is an hourly run's, so both games were free.

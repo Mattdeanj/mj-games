@@ -279,7 +279,9 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   King of the Hill, domination and Pirate Killer on the ocean maps through a person's taps, offline and online
   (2026-12-21 00:17, `tests/e2e/points-people-parity.mjs`; rules held), zombie mode through a person's taps,
   survivors and the zombie fleet (2026-12-21 01:17, `tests/e2e/zombie-people-parity.mjs`; an aircraft or SWCC that had
-  just gone over to the zombies could still strike and fly on that turn, both engines, fixed):
+  just gone over to the zombies could still strike and fly on that turn, both engines, fixed), computer seats in
+  online rooms as devices hide, drop and rejoin: who drives the computer, who may act for it (2026-12-21 02:17,
+  `server/tests/cpu-driver-online.test.ts`; rules held):
   next, the computer in zombie games from both sides (survivor fleets: do they keep out of zombie reach, and spend
   their shots on the zombies' aircraft first?), built on `zombie-people-parity.mjs` with every seat a computer.
   Each wants a parity script like `targeting-parity.mjs`.
