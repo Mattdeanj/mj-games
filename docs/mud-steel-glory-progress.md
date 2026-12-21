@@ -322,6 +322,11 @@ Checked, not a problem:
   `js/tray.js`. Check: tests/twoh-help.mjs (fails before, passes after). Before/after:
   /mnt/project-files/msg-fixes/twoh-obstacle-help-before-after.png.
 Open:
+- Checked 2026-12-21 04:30 UTC: random taps on whatever is on screen and not covered (keys, map states, trail rows;
+  a quarter of the steps a Weekend move) against a computer driver: quick games of 2,500 steps at 393x660, 852x393 and
+  1280x800, trail list games of 2,000 steps at 320x568, 1024x768 and 393x852 (reduced motion): no page or console
+  errors, no move refused with an error, the computer's turn always came back. Nothing to fix outside `js/ui.js` /
+  `css/app.css`, held by the branch below until 2026-12-22 01:35 UTC.
 - Checked 2026-12-21 03:30 UTC: three-computer quick games at 412x915, 768x1024, 1366x768, 915x412 and 320x568 (rounds
   14-27, every dock tab scanned every 8 steps): no console errors; the only text out of its box was the known small
   gear card clip, at 915x412 (Re-Gear Kit, `.gcard-text` 170 > 166). Unit, smoke, online and offline tests pass.

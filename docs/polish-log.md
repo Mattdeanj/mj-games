@@ -3,7 +3,7 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
-## 2026-12-21 04:17 UTC: rules audit (the build phase in zombie games: builds, Raider drops, refits, the shipyard menu and the computer's plans, offline and online): rules held, nothing to fix; layout clean; MSG: random-tap play at eight sizes, nothing to fix outside the files an open branch holds
+## 2026-12-21 04:17 UTC: rules audit (the build phase in zombie games: builds, Raider drops, refits, the shipyard menu and the computer's plans, offline and online): rules held, nothing to fix; layout clean; MSG: random-tap play at six sizes, nothing to fix outside the files an open branch holds
 - Run note: hourly run, both games. The two mains had the same files (aa05f8a / 526e413, histories differ); nothing
   new from ChatGPT. Busy check: every game commit in the last 90 minutes is an hourly run's, so both games were free.
   No other run was working. The offline copy (1797819603-cfa9) was current, and this run changed only docs and
