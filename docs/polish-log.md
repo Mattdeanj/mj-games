@@ -3,6 +3,30 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-21 17:17 UTC: rules audit (the world map's action phase in fog in team games of 4 through a person's taps, offline and online): rules held, one rule question for the owner; layout clean; MSG: the phone test brought up to date, passes in full again
+- Run note: hourly run, both games. The two mains had the same files (1e66c0d / 857ec74, histories differ); nothing
+  new from ChatGPT. Busy check: every game commit in the last 90 minutes is an hourly run's, so both games were free.
+  No other run was working. The offline copy (1797863290-edca) was current; this run changes no game file, so
+  nothing to republish.
+- Rules audit, this run's area: the queue's next item. `tests/e2e/world-fog-people-parity.mjs` and
+  `tests/e2e/world-fog-strike-people-parity.mjs` gain `TEAMS=1` (every game 4 fleets in two teams, 2 v 2 or 3 v 1)
+  and a new check in any team game: every teammate's unit is in sight of the person (fog is shared), and a tap on a
+  teammate's land with nothing picked opens no battle or strike card against it. Marches, landings and battles:
+  `SEED=1`, `SEED=9`, `LAYOUT=three_isles SEED=3`, 30 games, 7,798 picks compared online, 508 battles lit (none
+  against a hidden army), 2,616 taps on hidden land, 86,068 teammates' units checked in sight, 3,309 taps on a
+  teammate's land. Strikes: the same seeds, 30 games, 7,525 picks compared online, 8,630 shots at hidden armies
+  refused by both engines, 63,158 teammates' units in sight, 3,154 taps on a teammate's land. Boards equal every time;
+  no change to the game. One flag: a Marine in Congo shot a Marine in Egypt with a normal gun attack from the strike
+  card (Congo's top square touches Egypt's on the grid, though the map doesn't link them, so no Risk battle). Both
+  engines allow it: the troop's one-square gun range still counts beside the territory reach. Whether that's right
+  isn't written down, so it's a question in the backlog, not a change; the check now counts such shots.
+- Layout (priority B): `tests/e2e/text-fit.mjs` at 393x852, 393x660, landscape and desktop: clean.
+- MSG (priority D): `tests/phone.mjs` had stopped part way (the save prompt now lists Shovel before Winch, so the
+  test tapped Shovel, and later checks broke on that). It now finds the keys by their words: 483 checks pass, none
+  fail. No game file changed (`js/ui.js` / `css/app.css` still held by claude/project-thread-ik0bhd until
+  2026-12-22 01:35 UTC). 57 unit tests pass.
+- Verified: the six Naval runs above, text-fit, client syntax; MSG unit tests and phone.mjs. Test and docs only.
+
 ## 2026-12-21 16:17 UTC: rules audit (the world map's build phase in fog in team games of 4 through a person's taps, offline and online): rules held, nothing to fix; layout clean; MSG: the damage gear cards checked against their text (new engine test), one rule question for the owner
 - Run note: hourly run, both games. The two mains had the same files (273a993 / 934ec86, histories differ); nothing
   new from ChatGPT. Busy check: every game commit in the last 90 minutes is an hourly run's, so both games were free.

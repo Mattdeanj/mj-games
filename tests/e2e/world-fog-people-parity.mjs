@@ -10,6 +10,8 @@
 // zombie): zombies are allies of each other, survivors of each other, and who has gone over must match offline and
 // online.
 // LAYOUT=three_isles: every game on Three Isles (9 territories on three islands).
+// TEAMS=1: every game 4 fleets in two teams; then also 4. every teammate's unit is in sight and a tap on a teammate's
+// land opens no card against it.
 // Run: node tests/e2e/world-fog-people-parity.mjs   ("World fog parity check passed.")   GAMES=10 SEED=3
 import { createRequire } from 'node:module';
 import { startTestServer, launchBrowser, ROOT } from './harness.mjs';
@@ -24,6 +26,9 @@ const GAMES = Number(process.env.GAMES || 10);
 const STEPS = Number(process.env.STEPS || 700);
 const SEED = Number(process.env.SEED || 1);
 const ZOMBIE = process.env.ZOMBIE === '1';
+// TEAMS=1: every game 4 fleets in two teams (2 v 2 or 3 v 1): a teammate's army is a friend, never a hidden enemy,
+// and every unit of the team is in sight (fog is shared).
+const TEAMS = process.env.TEAMS === '1';
 // LAYOUT=three_isles (or world_map) plays every game on that map; by default most games are on the world map.
 const LAYOUT = process.env.LAYOUT || '';
 const seededSource = `(start) => { let s = start; return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }`;
@@ -142,7 +147,7 @@ const playGame = (settings, seed, levels, humans, cpus) => page.evaluate(({ sett
   const clone = (s) => JSON.parse(JSON.stringify(s));
   const view = ${viewSource};
   const problems = [];
-  const stats = { personPicks: 0, cpuPicks: 0, marches: 0, marched: 0, boards: 0, landings: 0, landed: 0, battles: 0, blitz: 0, rounds: 0, storms: 0, won: 0, follows: 0, cardBack: 0, refusedTaps: 0, flagChecks: 0, boardedOneSquare: 0, carried: 0, loose: 0, pickups: 0, drops: 0, homeNoWin: 0, ctfWins: 0, overhead: 0, turnStarts: 0, flagPoints: 0, wins: 0, panels: 0, refusedAfterWin: 0, litBattles: 0, intoHidden: 0, hiddenTaps: 0 };
+  const stats = { personPicks: 0, cpuPicks: 0, marches: 0, marched: 0, boards: 0, landings: 0, landed: 0, battles: 0, blitz: 0, rounds: 0, storms: 0, won: 0, follows: 0, cardBack: 0, refusedTaps: 0, flagChecks: 0, boardedOneSquare: 0, carried: 0, loose: 0, pickups: 0, drops: 0, homeNoWin: 0, ctfWins: 0, overhead: 0, turnStarts: 0, flagPoints: 0, wins: 0, panels: 0, refusedAfterWin: 0, litBattles: 0, intoHidden: 0, hiddenTaps: 0, mateUnits: 0, mateTaps: 0 };
   showToast = (m) => { toast = m; toasts.push(m); };
   setReportMessage = () => {};
   scrollTileIntoView = () => {};
@@ -274,6 +279,22 @@ const playGame = (settings, seed, levels, humans, cpus) => page.evaluate(({ sett
       const where = 'turn ' + state.turn + ' P' + me + (isPerson ? '' : ' (computer)') + ' ' + state.phase;
       let chosen = null;
       if (isPerson && state.phase === 'action' && phaseActions < 14 && rnd() < 0.8) {
+        // 4. Team games: every teammate's unit is in sight (fog is shared), and a tap on a teammate's land with
+        // nothing picked up opens no battle or strike card against it.
+        state.units.forEach((u) => {
+          if (u.hp <= 0 || u.owner === me || !areOwnersAllied(state, u.owner, me)) return;
+          stats.mateUnits += 1;
+          if (!isUnitVisibleToOwner(state, me, u)) problems.push('turn ' + state.turn + ' P' + me + ': a teammate\\'s ' + u.type + ' (P' + u.owner + ') is hidden from P' + me);
+        });
+        const mate = state.units.find((u) => u.hp > 0 && u.owner !== me && areOwnersAllied(state, u.owner, me) && WorldMap.isTroopOnLand(u, state));
+        if (mate) {
+          currentGameState = clone(state); localPlayerNumber = me; resetUi(); toast = null;
+          try { handleWorldTerritoryTap(currentGameState, mate.row, mate.col, false); } catch (e) { problems.push('turn ' + state.turn + ' P' + me + ': a tap on a teammate\\'s land threw: ' + e.message); }
+          stats.mateTaps += 1;
+          const armedMate = currentGameState.units.find((u) => u.id === armedAttackTargetId);
+          if (armedMate && areOwnersAllied(currentGameState, armedMate.owner, me)) problems.push('turn ' + state.turn + ' P' + me + ': a tap on a teammate\\'s land (' + territoryOf(state, mate.row, mate.col) + ') armed an attack on its ' + armedMate.type);
+          resetUi(); currentGameState = clone(state); applied = null;
+        }
         const options = personOptions(state, me);
         // 3. A tap on a hidden army's land with nothing picked up opens no battle card against it.
         const hidden = state.units.find((u) => u.hp > 0 && !areOwnersAllied(state, u.owner, me) && WorldMap.isTroopOnLand(u, state) && !isUnitVisibleToOwner(state, me, u));
@@ -453,8 +474,8 @@ const describe = (state, a) => {
 for (let g = 0; g < GAMES; g += 1) {
   const objectiveMode = ZOMBIE ? 'zombie' : ['carrier_elimination', 'king_of_hill', 'domination'][g % 3];
   const weatherMode = g % 2 ? 'stormy' : 'foggy';
-  const localPlayerCount = pick([2, 3, 3, 4]);
-  const teamModes = ZOMBIE ? ['ffa'] : { 2: ['ffa'], 3: ['ffa', 'p12_vs_p3', 'p13_vs_p2'], 4: ['ffa', 'p12_vs_p34', 'p13_vs_p24', 'p123_vs_p4'] }[localPlayerCount];
+  const localPlayerCount = TEAMS ? 4 : pick([2, 3, 3, 4]);
+  const teamModes = ZOMBIE ? ['ffa'] : TEAMS ? ['p12_vs_p34', 'p13_vs_p24', 'p123_vs_p4'] : { 2: ['ffa'], 3: ['ffa', 'p12_vs_p3', 'p13_vs_p2'], 4: ['ffa', 'p12_vs_p34', 'p13_vs_p24', 'p123_vs_p4'] }[localPlayerCount];
   const seats = Array.from({ length: localPlayerCount }, (_, i) => i + 1);
   let zombiePlayers = null;
   if (ZOMBIE) {
@@ -529,7 +550,7 @@ await browser.close();
 server.close();
 console.log(`Games ${totals.games}: ${totals.ends.join(', ')}.`);
 console.log(`Picks compared online ${totals.compared} of ${totals.picks} (wrong-seat tries ${totals.wrongTried}); people's action picks ${totals.personPicks || 0}.`);
-console.log(`Fog: ${totals.litBattles || 0} battles lit for people, ${totals.intoHidden || 0} picks sent into hidden enemies, ${totals.hiddenTaps || 0} taps on hidden armies' land, ${totals.wins || 0} wins.`);
+console.log(`Fog: ${totals.litBattles || 0} battles lit for people, ${totals.intoHidden || 0} picks sent into hidden enemies, ${totals.hiddenTaps || 0} taps on hidden armies' land, ${totals.mateUnits || 0} teammates' units in sight, ${totals.mateTaps || 0} taps on a teammate's land, ${totals.wins || 0} wins.`);
 if (process.env.VERBOSE) console.log(totals.panelText);
 console.log(`People's taps: ${totals.marches || 0} marches (${totals.marched || 0} troops), ${totals.boards || 0} boardings, ${totals.landings || 0} landings (${totals.landed || 0} ashore, ${totals.landedAboard || 0} onto their own helicopter), ${totals.battles || 0} battles (${totals.storms || 0} from the sea; ${totals.blitz || 0} Blitz, ${totals.rounds || 0} Roll once; ${totals.won || 0} won), ${totals.follows || 0} armies picked up to push on, ${totals.cardBack || 0} battle cards back after Roll once, ${totals.overhead || 0} planes overhead shot by armies; computer picks ${totals.cpuPicks || 0}.`);
 if (pageErrors.length) failures.push(...[...new Set(pageErrors)].slice(0, 5).map((e) => `page error: ${e}`));

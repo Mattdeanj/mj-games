@@ -315,9 +315,18 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   one in the log, as Raiders that claim a territory gather on its army square, its harbor's if it has one):
   the world map's build phase in fog in team games of 4 for a person (2026-12-21 16:17, `TEAMS=1` on
   `world-fog-build-people-parity.mjs`, also with `LAYOUT=three_isles`; rules held):
-  next, the world map's action phase in fog in team games of 4 for a person: marches, landings and battles beside a
-  teammate's armies (`world-fog-people-parity.mjs`; add `TEAMS=1` as on the build check).
+  the world map's action phase in fog in team games of 4 for a person: marches, landings, battles and strikes beside
+  a teammate's armies, every teammate's unit in sight, taps on a teammate's land (2026-12-21 17:17, `TEAMS=1` on
+  `world-fog-people-parity.mjs` and `world-fog-strike-people-parity.mjs`, also with `LAYOUT=three_isles`; rules
+  held; one question below, a troop's gun shot across a border the map doesn't link):
+  next, the computer's own turns in fog in team games of 4 (`cpu-fog-game-parity.mjs`; add `TEAMS=1` the same way).
   Each wants a parity script like `targeting-parity.mjs`.
+- [3] Question for the owner (rule, not changed; found 2026-12-21 17:17 by `world-fog-strike-people-parity.mjs`): on
+  the world map, troops fight troops in Risk battles, from their own territory or one the map links to it. But a
+  Marine's own gun range (one square) still counts, so where two territories the map doesn't link touch on the grid
+  (Congo's top square sits under Egypt's), a Marine in Congo can shoot a Marine in Egypt as a normal attack, outside
+  a Risk battle, and the strike card offers it. Both engines allow it. Should troops on land only ever fight troops
+  on land in Risk battles (so that shot is refused), or is the one-square shot fine?
 - [3] Question for the owner (rule, not changed; found 2026-12-20 16:17 by `world-flag-people-parity.mjs`): a Marine
   moved onto its own transport's square climbs aboard. On the world map, a lone Marine marched into a one-square
   territory (Western Europe) where the fleet's own helicopter hovers therefore boards the helicopter instead of
