@@ -6,7 +6,8 @@
 // what appears where (a carrier's three Super Hornets, an assault ship's Seahawk and Marines,
 // a battleship's Tomahawks), in plain, team and harbor-town games.
 // Run: node tests/e2e/shipyard-parity.mjs   ("Shipyard parity check passed.")
-// BOARDS=300 SEED=7 to change the sample.
+// BOARDS=300 SEED=7 to change the sample. ZOMBIE=1: zombie games instead (one or two zombie seats, who are
+// allies of each other and enemies of the survivors), and every build the computer plans must go through online.
 import { createRequire } from 'node:module';
 import { startTestServer, launchBrowser, ROOT } from './harness.mjs';
 
@@ -73,6 +74,7 @@ const base = await page.evaluate(() => window.__nw.run(`(() => {
   return JSON.parse(JSON.stringify(s));
 })()`));
 
+const ZOMBIE = process.env.ZOMBIE === '1';
 const BUILD_TYPES = Object.keys(engine.unitRules).filter((t) => !['pirate', 'iceberg', 'mine', 'tower', 'dock', 'flag_bridge'].includes(t));
 const SHIPS = ['carrier', 'battleship', 'destroyer', 'cruiser', 'frigate', 'submarine', 'amphibious', 'swcc'];
 
@@ -87,8 +89,10 @@ for (let b = 0; b < BOARDS; b += 1) {
     islands.push({ row: r, col: c, value: 2, owner: null, hasDock: false, hasTower: false, storedResources: 0, cells: [{ row: r, col: c }] });
   }
   const owners = rand() < 0.5 ? [1, 2, 3] : [1, 2];
-  const mode = owners.length === 3 && rand() < 0.25 ? 'harbor_town' : 'carrier_elimination';
-  const teams = mode === 'harbor_town' || (owners.length === 3 && rand() < 0.5) ? { teams: { 1: 1, 3: 1, 2: 2 } } : {};
+  const mode = ZOMBIE ? 'zombie' : owners.length === 3 && rand() < 0.25 ? 'harbor_town' : 'carrier_elimination';
+  const teams = !ZOMBIE && (mode === 'harbor_town' || (owners.length === 3 && rand() < 0.5)) ? { teams: { 1: 1, 3: 1, 2: 2 } } : {};
+  // Zombie seats: one, or two of three (allies of each other); seat 1, the test socket, is on either side.
+  const zombies = !ZOMBIE ? null : owners.length === 3 && rand() < 0.4 ? pick([[1, 2], [2, 3], [1, 3]]) : [pick(owners)];
   // Yards on water, near each other often enough that the 2-square Raider rule comes up.
   const yards = [];
   owners.forEach((player) => {
@@ -124,6 +128,7 @@ for (let b = 0; b < BOARDS; b += 1) {
   owners.forEach((p) => { players[p] = { ...(base.players?.[p] || {}), bank: Math.floor(rand() * 30) }; });
   const state = { ...base, ...teams, objectiveMode: mode, phase: rand() < 0.9 ? 'build' : 'action', grid, units, islands,
     flags: [], shipyards: yards, players, activePlayer: 1 }; // the test socket holds seat 1
+  if (zombies) { state.zombiePlayers = zombies; state.zombiePlayer = zombies[0]; state.teams = undefined; }
   // Builds to try: every type at the yard, plus Raider and Marine drops on random squares.
   const tries = BUILD_TYPES.filter((type) => type !== 'marine_raider').map((type) => ({ type, at: null }));
   for (let i = 0; i < 8; i += 1) tries.push({ type: 'marine_raider', at: { row: Math.floor(rand() * SIZE), col: Math.floor(rand() * SIZE) } });
@@ -174,12 +179,18 @@ for (let i = 0; i < boards.length; i += 10) {
     applyLocalResolvedState = (s) => { applied = s; };
     renderGame = () => {};
     try {
-      return list.map(({ state, tries }) => tries.map((t) => {
-        currentGameState = JSON.parse(JSON.stringify(state));
-        toast = null; applied = null;
-        applyLocalBuildUnit(t.type, t.at ? t.at.row : null, t.at ? t.at.col : null);
-        return applied ? JSON.parse(JSON.stringify(applied)) : { error: toast || 'no build' };
-      }));
+      return list.map(({ state, tries }) => {
+        const results = tries.map((t) => {
+          currentGameState = JSON.parse(JSON.stringify(state));
+          toast = null; applied = null;
+          applyLocalBuildUnit(t.type, t.at ? t.at.row : null, t.at ? t.at.col : null);
+          return applied ? JSON.parse(JSON.stringify(applied)) : { error: toast || 'no build' };
+        });
+        // The builds the computer would plan for seat 1 on this board.
+        const cpu = getLegalBuildActions(JSON.parse(JSON.stringify(state)), state.activePlayer)
+          .filter((a) => a.type === 'build_unit').map((a) => ({ type: a.unitType, at: { row: a.row, col: a.col } }));
+        return { results, cpu };
+      });
     } finally {
       showToast = realToast; applyLocalResolvedState = realApply; renderGame = realRender;
       pendingBuildPlacementUnitType = null;
@@ -188,7 +199,7 @@ for (let i = 0; i < boards.length; i += 10) {
   batch.forEach((board, bi) => {
     board.tries.forEach((t, ti) => {
       cases += 1;
-      const c = clientAnswers[bi][ti];
+      const c = clientAnswers[bi].results[ti];
       const cSum = c.error ? { error: c.error } : summary(board.state, c);
       const s = serverBuild(board.state, board.state.activePlayer, t.type, t.at);
       const cOk = !cSum.error; const sOk = !s.error;
@@ -203,6 +214,12 @@ for (let i = 0; i < boards.length; i += 10) {
         failures.push({ board: i + bi, mode: board.state.objectiveMode, teams: board.state.teams || null, phase: board.state.phase,
           player: board.state.activePlayer, type: t.type, at: t.at, client: cSum, server: s });
       }
+    });
+    clientAnswers[bi].cpu.forEach((plan) => {
+      happened.cpuPlans = (happened.cpuPlans || 0) + 1;
+      const s = serverBuild(board.state, board.state.activePlayer, plan.type, plan.at);
+      if (s.error) failures.push({ board: i + bi, mode: board.state.objectiveMode, zombies: board.state.zombiePlayers || null, player: board.state.activePlayer,
+        cpuPlans: plan, server: s });
     });
   });
 }

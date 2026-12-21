@@ -3,6 +3,29 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-21 04:17 UTC: rules audit (the build phase in zombie games: builds, Raider drops, refits, the shipyard menu and the computer's plans, offline and online): rules held, nothing to fix; layout clean; MSG: random-tap play at eight sizes, nothing to fix outside the files an open branch holds
+- Run note: hourly run, both games. The two mains had the same files (aa05f8a / 526e413, histories differ); nothing
+  new from ChatGPT. Busy check: every game commit in the last 90 minutes is an hourly run's, so both games were free.
+  No other run was working. The offline copy (1797819603-cfa9) was current, and this run changed only docs and
+  tests, so it wasn't republished.
+- Rules audit, this run's area: the queue's next item, the build phase in zombie games. `shipyard-parity.mjs` and
+  `refit-parity.mjs` gain `ZOMBIE=1`: zombie games with one zombie seat, or two of three (allies of each other), seat 1
+  on either side; refit boards add units that have just gone over to the zombies (spent for the turn, as infection
+  leaves them). The shipyard check now also sends every build the computer plans (`getLegalBuildActions`) to the
+  online room, in every mode. `ZOMBIE=1 BOARDS=300` with `SEED=1` and `SEED=9`: 15,600 builds (7,498 allowed,
+  1,755 Raider drops), 5,735 computer build
+  plans, 990 refits, 979 shipyard menu keys and 797 computer refits: offline and online agree everywhere, every key
+  and plan goes through. The default runs (no zombies) still pass.
+- Layout (priority B): `tests/e2e/text-fit.mjs` at 393x852, 393x660, landscape and desktop: clean.
+- MSG (priority D): no game fix this run. A new kind of check: random taps on whatever keys, map states and trail
+  rows are on screen and not covered (a quarter of the steps a Weekend move instead), against a computer driver:
+  quick games of 2,500 steps at 393x660, 852x393 and 1280x800 (two seeds), trail list games of 2,000 steps (rounds
+  15-22) at 320x568, 1024x768 and 393x852 with reduced motion: no page or console errors, no move refused with an
+  error, the computer's turn always came back (a first "stall" was the test's own: a computer clearing stages adds
+  no log line until its run ends). Unit tests (51) pass. The open layout fixes still wait on `js/ui.js` /
+  `css/app.css`, held by claude/project-thread-ik0bhd until 2026-12-22 01:35 UTC.
+- Verified: syntax check, types, server tests (283), the shipyard and refit checks in both modes, text-fit, MSG unit tests.
+
 ## 2026-12-21 03:17 UTC: rules audit (the computer in zombie games, every seat a computer, offline and online): rules held, one question for the owner (SEAL raids by a unit that just went over); layout clean; MSG: computer games at five new sizes, nothing to fix outside the files an open branch holds
 - Run note: hourly run, both games. The two mains had the same files (13f3b12 / e404837, histories differ); nothing
   new from ChatGPT. Busy check: every game commit in the last 90 minutes is an hourly run's, so both games were free.

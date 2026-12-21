@@ -5,7 +5,8 @@
 // menu and every refit the computer plans must be one that goes through. Plain, team and
 // harbor-town games.
 // Run: node tests/e2e/refit-parity.mjs   ("Refit parity check passed.")
-// BOARDS=300 SEED=7 to change the sample.
+// BOARDS=300 SEED=7 to change the sample. ZOMBIE=1: zombie games instead (one or two zombie seats, allies of
+// each other), with units that have just gone over to the zombies sitting at the survivors' yards.
 import { createRequire } from 'node:module';
 import { startTestServer, launchBrowser, ROOT } from './harness.mjs';
 
@@ -72,6 +73,7 @@ const base = await page.evaluate(() => window.__nw.run(`(() => {
   return JSON.parse(JSON.stringify(s));
 })()`));
 
+const ZOMBIE = process.env.ZOMBIE === '1';
 const REFITS = ['buy_torpedo', 'buy_tomahawk', 'buy_mine', 'buy_flare', 'buy_special', 'buy_admiral'];
 const HULLS = ['carrier', 'battleship', 'destroyer', 'cruiser', 'frigate', 'submarine', 'amphibious', 'swcc'];
 const AIR = ['plane', 'f22', 'f35', 'b2', 'helicopter', 'drone'].filter((t) => engine.unitRules[t]);
@@ -80,8 +82,9 @@ const boards = [];
 for (let b = 0; b < BOARDS; b += 1) {
   const grid = Array.from({ length: SIZE }, () => Array(SIZE).fill(0));
   const owners = rand() < 0.4 ? [1, 2] : [1, 2, 3];
-  const mode = owners.length === 3 && rand() < 0.25 ? 'harbor_town' : 'carrier_elimination';
-  const teams = mode === 'harbor_town' || (owners.length === 3 && rand() < 0.5) ? pick([{ 1: 1, 2: 2, 3: 1 }, { 1: 1, 2: 1, 3: 2 }, { 1: 2, 2: 1, 3: 1 }]) : null;
+  const mode = ZOMBIE ? 'zombie' : owners.length === 3 && rand() < 0.25 ? 'harbor_town' : 'carrier_elimination';
+  const teams = !ZOMBIE && (mode === 'harbor_town' || (owners.length === 3 && rand() < 0.5)) ? pick([{ 1: 1, 2: 2, 3: 1 }, { 1: 1, 2: 1, 3: 2 }, { 1: 2, 2: 1, 3: 1 }]) : null;
+  const zombies = !ZOMBIE ? null : owners.length === 3 && rand() < 0.4 ? pick([[1, 2], [2, 3], [1, 3]]) : [pick(owners)];
   const spots = [[1, 1], [10, 10], [1, 10], [6, 6]];
   const yards = mode === 'harbor_town'
     ? [{ row: 6, col: 6, player: pick(owners) }]
@@ -102,12 +105,15 @@ for (let b = 0; b < BOARDS; b += 1) {
     if (rand() < 0.2) u.admiralLoaded = true;
     if (rand() < 0.5) { u.tomahawkCharges = Math.floor(rand() * 3); u.tomahawkLoaded = u.tomahawkCharges > 0; }
     if (u.specialCharges !== undefined && rand() < 0.6) u.specialCharges = Math.floor(rand() * (u.specialCharges + 1));
+    // Just gone over to the zombies: spent for the turn, as infection leaves it.
+    if (zombies && zombies.includes(owner) && rand() < 0.3) Object.assign(u, { movedThisTurn: true, attackedThisTurn: true, hasActed: true });
     units.push(u);
   }
   const players = Object.fromEntries(owners.map((p) => [p, { ...(base.players?.[p] || base.players?.[1] || {}), bank: Math.floor(rand() * 12) }]));
   const state = { ...base, objectiveMode: mode, phase: rand() < 0.9 ? 'build' : 'action', grid, units, shipyards: yards,
     players, activePlayer: mover, gauntletFriendlyPlayers: mode === 'harbor_town' ? owners : undefined };
   if (teams) state.teams = teams;
+  if (zombies) { state.zombiePlayers = zombies; state.zombiePlayer = zombies[0]; }
   const tries = [];
   units.forEach((u) => REFITS.forEach((kind) => tries.push({ kind, unitId: u.id })));
   boards.push({ state, mover, tries });

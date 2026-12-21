@@ -283,9 +283,11 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   online rooms as devices hide, drop and rejoin: who drives the computer, who may act for it (2026-12-21 02:17,
   `server/tests/cpu-driver-online.test.ts`; rules held), the computer in zombie games from both sides, every seat a
   computer (2026-12-21 03:17, `ALL_CPU=1` on `zombie-people-parity.mjs`; rules held; one open question below, a SEAL
-  Team that just went over to the zombies raiding that turn):
-  next, the computer's build phase in zombie games (what each side buys and refits at its yard, offline vs online),
-  built on `refit-parity.mjs` / `shipyard-parity.mjs` with zombie seats.
+  Team that just went over to the zombies raiding that turn), the build phase in zombie games: builds, Raider drops
+  beside a fellow zombie's yard, refits on units that just went over, the shipyard menu's keys and every build and
+  refit the computer plans (2026-12-21 04:17, `ZOMBIE=1` on `shipyard-parity.mjs` and `refit-parity.mjs`; the
+  shipyard check now also sends every computer build online; rules held):
+  next, the world map's build phase in zombie games, or online rooms' end-of-turn hand-over with zombie seats.
   Each wants a parity script like `targeting-parity.mjs`.
 - [3] Question for the owner (rule, not changed; found 2026-12-20 16:17 by `world-flag-people-parity.mjs`): a Marine
   moved onto its own transport's square climbs aboard. On the world map, a lone Marine marched into a one-square
