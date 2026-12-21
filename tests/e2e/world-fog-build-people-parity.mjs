@@ -8,6 +8,7 @@
 //  2. a tap on a hidden army's land with the Raiders key drops them on a free square there when the territory has
 //     one, and never on the hidden army's square, offline and online alike;
 //  3. a tap with the Marine key or the continent Marines on a hidden army's land places nothing and sends nothing.
+// LAYOUT=three_isles: every game on Three Isles (9 territories on three islands).
 // Run: node tests/e2e/world-fog-build-people-parity.mjs   ("World fog build parity check passed.")   GAMES=10 SEED=3
 import { createRequire } from 'node:module';
 import { startTestServer, launchBrowser, ROOT } from './harness.mjs';
@@ -21,6 +22,8 @@ const { attachRoomManager, getRoomRecordForTests } = require(`${ROOT}/server/roo
 const GAMES = Number(process.env.GAMES || 10);
 const STEPS = Number(process.env.STEPS || 700);
 const SEED = Number(process.env.SEED || 1);
+// LAYOUT=three_isles (or world_map) plays every game on that map; by default one game in five is on Three Isles.
+const LAYOUT = process.env.LAYOUT || '';
 const seededSource = `(start) => { let s = start; return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }`;
 const seeded = eval(seededSource);
 const rand = seeded(SEED * 7919);
@@ -415,7 +418,7 @@ for (let g = 0; g < GAMES; g += 1) {
   const humans = seats.filter((p) => !cpus.includes(p));
   const settings = {
     objectiveMode,
-    boardLayoutMode: g % 5 === 4 ? 'three_isles' : 'world_map',
+    boardLayoutMode: LAYOUT || (g % 5 === 4 ? 'three_isles' : 'world_map'),
     weatherMode: g % 2 ? 'stormy' : 'foggy',
     localPlayerCount,
     localTeamMode: pick(teamModes),

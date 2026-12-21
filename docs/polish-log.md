@@ -3,6 +3,28 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-21 14:17 UTC: rules audit (Three Isles' build phase in fog and storms through a person's taps, offline and online): rules held, nothing to fix; layout clean; MSG: the rig card no longer warns that a shift ends the turn while a free obstacle try or Gas Cans moves keep it open
+- Run note: hourly run, both games. The two mains had the same files (af1ddb2 / 892379a, histories differ); nothing
+  new from ChatGPT. Busy check: every game commit in the last 90 minutes is an hourly run's, so both games were free.
+  No other run was working. The offline copy (1797859877-4410) was current at the start; after the push it gets the
+  MSG fix (`js/dashboard.js`).
+- Rules audit, this run's area: the queue's next item. `tests/e2e/world-fog-build-people-parity.mjs` gains
+  `LAYOUT=three_isles` (every game on that map; before, one game in five). `SEED=1`, `SEED=9` and `SEED=3`, 30 games
+  in fog and storms: 2,003 picks compared online (937 wrong-seat tries refused), 794 people's build picks, 396 continent
+  Marine turns checked, 319 build keys, 178 Marine buys, 9 Raider drops; 249 hidden enemies while the Raiders key was
+  lit (2,010 drop squares checked, none left dark), 1 Raider drop and 2 Marine taps on a hidden army's land handled
+  as the rules say. Boards equal every time; no change to the game.
+- Layout (priority B): `tests/e2e/text-fit.mjs` at 393x852, 393x660, landscape and desktop: clean.
+- MSG (priority D): one fix. Dragging the transfer case knob turns the rig card's action lamps red when the shift
+  would end the turn, but it counted actions only: a driver held at an obstacle (free attempt owed) or with Gas Cans
+  moves left was warned on the last action though the engine keeps the turn, and a shift the engine refuses warned
+  too. It now asks the engine (the shift tried on a copy of the game), `js/dashboard.js`, not touched by any open
+  branch. New tests/shift-warn.mjs fails before, passes after. Before/after:
+  /mnt/project-files/msg-fixes/shift-warn-trapped-before-after.png. Still waiting on `js/ui.js` / `css/app.css`
+  (branch claude/project-thread-ik0bhd, until 2026-12-22 01:35 UTC).
+- Verified: Naval fog build checks on Three Isles (three seeds), text-fit, client syntax; MSG unit tests (56), smoke,
+  offline build and offline check, dashboard, Gas Cans rig, a11y, fullgame and the new shift warning check.
+
 ## 2026-12-21 13:17 UTC: rules audit (Three Isles in fog and storms through a person's taps, offline and online): rules held, nothing to fix; layout clean; MSG: the dice tray no longer promises fresh rerolls on a next stage the trail doesn't have
 - Run note: hourly run, both games. The two mains had the same files (5621472 / bc5b681, histories differ); nothing
   new from ChatGPT. Busy check: every game commit in the last 90 minutes is an hourly run's, so both games were free.
