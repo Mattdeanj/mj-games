@@ -6,7 +6,8 @@ date and time, what changed (commit), how it was verified, or why nothing shippe
 ## 2026-12-21 12:17 UTC: rules audit (a person's moves on Three Isles and the world map in zombie games, step by step): rules held, nothing to fix; layout clean; MSG: the rig card no longer offers Gas Cans free moves while the rig is held at an obstacle
 - Run note: hourly run, both games. The two mains had the same files (17a7060 / fc5655c, histories differ); nothing
   new from ChatGPT. Busy check: every game commit in the last 90 minutes is an hourly run's, so both games were free.
-  The offline copy (1797852564-c32e) was current at the start; it gets the MSG fix after the push.
+  The offline copy (1797852564-c32e) was current at the start; after the push it was updated with the MSG fix
+  (version 1797856045-8f74, `js/dashboard.js` only).
 - Rules audit, this run's area: the queue's next item. `tests/e2e/world-move-parity.mjs` gains `ZOMBIE=1`: boards in
   zombie mode (no teams; one or more zombie seats, never all; player 1 on either side; troops gathered by side), so
   every square a person is offered and every move made (offline `resolveMoveOnState`, online `move_unit`) is
