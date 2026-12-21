@@ -35,7 +35,7 @@ for (const [name, vp, mobile] of [["phone", { width: 393, height: 852 }, true], 
   await page.goto(url);
   await page.click("#btn-new");
   await page.locator(".seat").nth(1).locator(".seat-kind .chip").nth(1).click(); // seat 2: computer
-  check(await page.locator('.setup-mode [data-mode="points"]').getAttribute("aria-checked") === "true" && await page.locator(".setup-foot .target").isVisible(), name + ": a first-ever New game opens on Quick");
+  check(await page.locator('.setup-mode [data-mode="expedition"]').getAttribute("aria-checked") === "true" && !(await page.locator(".setup-foot .target").isVisible()), name + ": Trail list is the default game");
   await page.click('.setup-mode [data-mode="points"]');
   check(await page.locator(".setup-foot .target").isVisible(), name + ": the quick game shows its points target");
   await page.click('.setup-mode [data-mode="expedition"]');

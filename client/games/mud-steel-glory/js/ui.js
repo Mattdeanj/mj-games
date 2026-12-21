@@ -323,15 +323,10 @@
   // ---------- setup ----------
   function openSetup(online) {
     ui.creating = !!online;
-    ui.setup = { count: 2, mode: firstMode(), seats: [0, 1, 2, 3].map(function (i) { return { name: i ? "Computer " + i : "Driver 1", rig: D.rigs[[6, 7, 1, 3][i]].id, kind: i ? "boss" : "human" }; }) };
+    ui.setup = { count: 2, mode: "expedition", seats: [0, 1, 2, 3].map(function (i) { return { name: i ? "Computer " + i : "Driver 1", rig: D.rigs[[6, 7, 1, 3][i]].id, kind: i ? "boss" : "human" }; }) };
     show("setup");
     renderSetup();
   }
-  // Playtest 2026-12-21: a driver's first-ever New game opened on the long Trail list game with no
-  // sense of its length. The first one opens on Quick; after that, on the game they chose last.
-  var MODE_KEY = "msg-mode";
-  function firstMode() { try { return localStorage.getItem(MODE_KEY) === "points" || !localStorage.getItem(MODE_KEY) ? "points" : "expedition"; } catch (e) { return "expedition"; } }
-  function keepMode(m) { try { localStorage.setItem(MODE_KEY, m === "expedition" ? "expedition" : "points"); } catch (e) { /* ignore */ } }
   function renderSetup() {
     var s = ui.setup;
     $("#screen-setup h2").textContent = ui.creating ? "New online room" : "New game";
@@ -401,7 +396,7 @@
       c.addEventListener("click", function () { ui.setup.count = Number(c.dataset.count); ui.setup.target = null; renderSetup(); });
     });
     $$(".setup-mode .chip").forEach(function (c) {
-      c.addEventListener("click", function () { ui.setup.mode = c.dataset.mode; keepMode(c.dataset.mode); renderSetup(); });
+      c.addEventListener("click", function () { ui.setup.mode = c.dataset.mode; renderSetup(); });
     });
     $("#target-score").addEventListener("change", function (e) { ui.setup.target = Math.max(10, Math.min(80, Number(e.target.value) || 30)); });
     $("#btn-start").addEventListener("click", function () {
