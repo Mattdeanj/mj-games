@@ -362,6 +362,12 @@ Checked, not a problem:
   /mnt/project-files/msg-fixes/shift-warn-trapped-before-after.png.
 
 Open:
+- Checked 2026-12-21 15:30 UTC, after the Gas Cans turn change (10:30): 500 computer-only games straight through the
+  engine (2-4 drivers, Boss, Weekend and Rookie mixed in one game, quick and trail list games alternating), every
+  computer move taken by the engine with no fallback (`AI.next` then `E.apply`): 108,822 moves, none refused, no
+  stall, 64 moves made at 0 actions while Gas Cans moves were left. Head to head 150 games each (Boss v Weekend,
+  Rookie v Boss, Weekend v Rookie): no stall. Nothing to fix outside `js/ui.js` / `css/app.css`, held by the branch
+  below until 2026-12-22 01:35 UTC; the "0 actions" pill with Gas Cans moves left is first in line then.
 - Found 2026-12-21 11:30 UTC, not fixed (in js/ui.js, held by the branch below until 2026-12-22 01:35 UTC): with
   Gas Cans moves left at 0 actions, the map's actions pill says "0 actions" and the laptop side panel's Here card
   still offers "Run this trail · 1 action"; say the free moves as the rig card now does.
@@ -455,7 +461,7 @@ Open:
   become d10s", but the bump die stays a d8 (the engine adds it outside the dice pool, `newDie(g, a, "bump", 8)`).
   The bump adds to the roll and its value is also taken as damage, so a d10 there helps and hurts. Should Portal
   Axles turn the bump into a d10 too?
-- Question for the owner (rule, not changed; found 2026-12-19 05:30 UTC): Gas Cans says "Up to three moves are free
+- Answered by the 2026-12-21 10:30 UTC fix (the turn now waits for Gas Cans moves), kept for the record: Gas Cans says "Up to three moves are free
   this turn", but a turn still ends the moment the last action is spent (engine `spend()`, `passStage`, `shift`,
   `move`), so a driver who plays Gas Cans and then spends their actions on rig switches or a trail loses all three
   free moves (checked: play Gas Cans, change tires until no actions are left, the turn passes with 0 of 3 free moves
