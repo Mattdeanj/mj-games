@@ -12,6 +12,7 @@
 // ZOMBIE=1: zombie games instead (one zombie seat, the lobby's default, or more, never all; seat 1 a survivor or a
 // zombie): zombies are allies of each other, survivors of each other, and who has gone over must match offline and
 // online.
+// LAYOUT=three_isles: every game on Three Isles (9 territories on three islands).
 // Run: node tests/e2e/world-fog-strike-people-parity.mjs   ("World fog strike parity check passed.")   GAMES=10 SEED=3
 // DEBUG=1 adds detail to a failure; DUMP=/tmp/pick.json saves the first pick whose boards differ.
 import { createRequire } from 'node:module';
@@ -27,6 +28,8 @@ const GAMES = Number(process.env.GAMES || 10);
 const STEPS = Number(process.env.STEPS || 700);
 const SEED = Number(process.env.SEED || 1);
 const ZOMBIE = process.env.ZOMBIE === '1';
+// LAYOUT=three_isles (or world_map) plays every game on that map; by default most games are on the world map.
+const LAYOUT = process.env.LAYOUT || '';
 const seededSource = `(start) => { let s = start; return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }`;
 const seeded = eval(seededSource);
 const rand = seeded(SEED * 7919);
@@ -458,7 +461,7 @@ for (let g = 0; g < GAMES; g += 1) {
   const humans = seats.filter((p) => !cpus.includes(p));
   const settings = {
     objectiveMode,
-    boardLayoutMode: g % 5 === 4 ? 'three_isles' : 'world_map',
+    boardLayoutMode: LAYOUT || (g % 5 === 4 ? 'three_isles' : 'world_map'),
     weatherMode,
     localPlayerCount,
     localTeamMode: pick(teamModes),
