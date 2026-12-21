@@ -7,7 +7,8 @@ date and time, what changed (commit), how it was verified, or why nothing shippe
 - Run note: hourly run, both games. The two mains had the same files (330a1f5 / d2cbe45, histories differ); nothing
   new from ChatGPT. Busy check: every game commit in the last 90 minutes is an hourly run's, so both games were free.
   The 08:17 run was still working (world map fog in zombie games), so this run took a different area. The offline
-  copy (1797819603-cfa9) was current at the start.
+  copy (1797819603-cfa9) was current at the start; after the push it was updated with the MSG engine fix (version
+  1797846105-21dc, `js/engine.js` only).
 - Rules audit, this run's area: a saved offline game reopened after a reload, in the settings the first resume check
   (2026-12-19 04:17) left out. `tests/e2e/resume-parity.mjs` gains `WIDE=1`: world map games, 3-4 fleets in teams,
   each computer fleet on its own level (1-5), zombie games with the last seat a zombie, and one game in four a mission
