@@ -347,6 +347,12 @@ Checked, not a problem:
   `js/dashboard.js` (no open branch changes it). tests/gas-cans-rig.mjs checks it (its first move now goes to a trail
   state; before, it went into an obstacle state and checked the wrong text). Before/after:
   /mnt/project-files/msg-fixes/gas-cans-held-before-after.png.
+- 2026-12-21 13:30 UTC: once a stage's rerolls ran out, the dice tray's help (under "Why?") said "the next stage gets
+  fresh ones" on a trail's last stage and on the one-stage trails (Bearwallow, Wolf Den Run, Holly Oaks), where
+  there is none; the phone's short line and "Each stage gets fresh ones." too. Now "No rerolls left on this trail's
+  last stage." (or "only stage"), and next stages are only mentioned when one is left. `js/tray.js` (no open branch
+  changes it). New tests/reroll-help.mjs fails before, passes after. Before/after:
+  /mnt/project-files/msg-fixes/reroll-help-last-stage-before-after.png.
 
 Open:
 - Found 2026-12-21 11:30 UTC, not fixed (in js/ui.js, held by the branch below until 2026-12-22 01:35 UTC): with

@@ -3,6 +3,29 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-21 13:17 UTC: rules audit (Three Isles in fog and storms through a person's taps, offline and online): rules held, nothing to fix; layout clean; MSG: the dice tray no longer promises fresh rerolls on a next stage the trail doesn't have
+- Run note: hourly run, both games. The two mains had the same files (5621472 / bc5b681, histories differ); nothing
+  new from ChatGPT. Busy check: every game commit in the last 90 minutes is an hourly run's, so both games were free.
+  No other run was working. The offline copy (1797856045-8f74) was current at the start; after the push it gets the
+  MSG fix (`js/tray.js`).
+- Rules audit, this run's area: the queue's next item. `tests/e2e/world-fog-people-parity.mjs` and
+  `tests/e2e/world-fog-strike-people-parity.mjs` gain `LAYOUT=three_isles` (every game on that map; before, one game
+  in four or five). Marches, boardings, landings and Risk battles: `SEED=1`, `SEED=9` and `ZOMBIE=1 SEED=3`, 30 games,
+  4,163 picks compared online, 53 battles lit for people (none against a hidden army), 938 taps on hidden armies'
+  land (no battle card opened). Strikes by ships and aircraft: the same seeds, 30 games, 4,321 picks compared online,
+  3,227 shots at hidden armies, refused offline and online alike. Boards equal every time; no change to the game.
+- Layout (priority B): `tests/e2e/text-fit.mjs` at 393x852, 393x660, landscape and desktop: clean.
+- MSG (priority D): one fix. Once the rerolls on a stage ran out, the dice tray's help (under "Why?") said "No rerolls
+  left on this stage (the next stage gets fresh ones)." even on a trail's last stage and on the three one-stage
+  trails (Bearwallow, Wolf Den Run, Holly Oaks), where there is no next stage; the phone's short line ("The next
+  stage gets fresh rerolls.") and "Each stage gets fresh ones." did the same. It now says "No rerolls left on this
+  trail's last stage." (or "only stage") and only mentions next stages when one is left (`js/tray.js`, not touched by
+  any open branch). New tests/reroll-help.mjs fails before, passes after. Before/after:
+  /mnt/project-files/msg-fixes/reroll-help-last-stage-before-after.png. Still waiting on `js/ui.js` /
+  `css/app.css` (branch claude/project-thread-ik0bhd, until 2026-12-22 01:35 UTC).
+- Verified: Naval fog checks on Three Isles (six runs above), text-fit; MSG unit tests (56), smoke, offline build and
+  offline check, dice, close-call text, a11y, fullgame and the new reroll help check.
+
 ## 2026-12-21 12:17 UTC: rules audit (a person's moves on Three Isles and the world map in zombie games, step by step): rules held, nothing to fix; layout clean; MSG: the rig card no longer offers Gas Cans free moves while the rig is held at an obstacle
 - Run note: hourly run, both games. The two mains had the same files (17a7060 / fc5655c, histories differ); nothing
   new from ChatGPT. Busy check: every game commit in the last 90 minutes is an hourly run's, so both games were free.

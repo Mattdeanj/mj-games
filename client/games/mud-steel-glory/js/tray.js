@@ -435,12 +435,15 @@
     var no2H = p.tc === "2H" && !(g.t && g.t.fx["re-gear-kit"]);
     // The short explanation fits the phone. The full one stays available via Why?.
     var where = g.attempt.kind === "trail" ? "stage" : "obstacle";
-    var shortHelp = rl > 0 ? "Rerolls are free: no action." + (where === "stage" ? " Each stage gets fresh ones." : "")
-      : no2H ? "Shift to 4H or 4L for rerolls." : where === "stage" ? "The next stage gets fresh rerolls." : "";
+    // Only promise fresh rerolls on a next stage when there is one (fix list, 2026-12-21: the last stage of a
+    // trail, and a one-stage trail, said "The next stage gets fresh rerolls.").
+    var more = where === "stage" && a.stage + 1 < root.MSGEngine.trailById(a.trailId).stages.length;
+    var shortHelp = rl > 0 ? "Rerolls are free: no action." + (more ? " Each stage gets fresh ones." : "")
+      : no2H ? "Shift to 4H or 4L for rerolls." : more ? "The next stage gets fresh rerolls." : "";
     if (!shortHelp) help.classList.add("no-short");
     help.innerHTML = "<span class='th-long'></span><span class='th-short'></span>";
     help.lastChild.textContent = shortHelp;
-    help.firstChild.textContent = rl > 0 ? "Tap dice to pick them, then reroll (free, no action). " + rl + " reroll" + (rl > 1 ? "s" : "") + " left on this " + (g.attempt.kind === "trail" ? "stage" : "obstacle") + "." : (no2H ? "No rerolls in 2H. Shift to 4H or 4L for rerolls on " + (where === "stage" ? "every stage." : "this obstacle.") : "No rerolls left on this " + (g.attempt.kind === "trail" ? "stage (the next stage gets fresh ones)." : "obstacle."));
+    help.firstChild.textContent = rl > 0 ? "Tap dice to pick them, then reroll (free, no action). " + rl + " reroll" + (rl > 1 ? "s" : "") + " left on this " + (g.attempt.kind === "trail" ? "stage" : "obstacle") + "." : (no2H ? "No rerolls in 2H. Shift to 4H or 4L for rerolls on " + (where === "stage" ? "every stage." : "this obstacle.") : "No rerolls left on this " + (g.attempt.kind === "trail" ? (more ? "stage (the next stage gets fresh ones)." : "trail's " + (a.stage ? "last" : "only") + " stage.") : "obstacle."));
     var notes = document.createElement("div");
     notes.className = "roll-notes";
     notes.hidden = true;
