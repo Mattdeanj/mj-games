@@ -6,8 +6,8 @@ date and time, what changed (commit), how it was verified, or why nothing shippe
 ## 2026-12-21 19:17 UTC: rules audit (the computer's own turns on the world map and Three Isles in team games of 4, offline and online): rules held, nothing to fix; layout clean; MSG: the rig card shows all 10 lamps when both V8 Swaps are played in 2H
 - Run note: hourly run, both games. The two mains had the same files (41b8513 / 011da87, histories differ); nothing
   new from ChatGPT. Busy check: every game commit in the last 90 minutes is an hourly run's, so both games were free.
-  No other run was working. The offline copy was current at the start; this run's MSG fix is republished after the
-  push.
+  No other run was working. The offline copy was current at the start; after the push it was updated with this run's MSG fix
+  (version 1797882874-3bfa, `js/dashboard.js` only).
 - Rules audit, this run's area: the queue's next item. `tests/e2e/cpu-world-game-parity.mjs` gains `TEAMS=1` (every
   game 4 computer fleets in two teams, 2 v 2 or 3 v 1, levels 1-5 per seat, carrier, domination and King of the
   Hill) and two checks: no attack, special weapon, torpedo, Tomahawk, ram or boarding the computer picks aims at its

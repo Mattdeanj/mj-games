@@ -1,6 +1,6 @@
 {
  "note": "Files of the MJ Games offline copy as last published (tools/artifact-build.mjs --record).",
- "published": "2026-12-21T14:28:15.484Z",
+ "published": "2026-12-21T19:54:40.997Z",
  "files": {
   "client/assets/app-icon/favicon-32.png": "19d32e916be6c990bdd60b83e3ed6e339c72256b41626757c759dab000e4d7c4",
   "client/assets/app-icon/favicon.svg": "017811dcff126d0aed7ddae44d5eab545311a6f0aae4efba84c279b8b9f5a3db",
@@ -315,7 +315,7 @@
   "client/games/mud-steel-glory/js/advisor.js": "6f29d21cfd06173db54b7173691167407562a1ea848c041bcebb64085091ea3f",
   "client/games/mud-steel-glory/js/ai.js": "da48fc9800ff0cf185c731cb6c6a7317df25c48ec53cb2be631d73142f57f42d",
   "client/games/mud-steel-glory/js/badges.js": "920a11b8db383e25830cb6d8856437b34588509f4f0456637b46b3553bf052f0",
-  "client/games/mud-steel-glory/js/dashboard.js": "1453fb54d9b0cb5baa4823c6c8138f70645ba51ea6ae026cbefedd1875737b91",
+  "client/games/mud-steel-glory/js/dashboard.js": "ee151dde719f8577fd983380083aa43f5898c1cd062009f36617c220b4294e5c",
   "client/games/mud-steel-glory/js/data.js": "c4100037917c0548a9b0e0e59e6fb3e263f8e7fc4f7ea72301fb3cc6f9e3894f",
   "client/games/mud-steel-glory/js/dice-motion.js": "e55afb6136f84dbeaacef0c5bdb5a2d5fa9f459909d6c41e37ae4f619a6c7fd2",
   "client/games/mud-steel-glory/js/engine.js": "e3b10c9e5f54113dc325207e9809a5b1afe5abb667ece2dce2c7145d525d9fc4",
