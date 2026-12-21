@@ -322,6 +322,11 @@ Checked, not a problem:
   `js/tray.js`. Check: tests/twoh-help.mjs (fails before, passes after). Before/after:
   /mnt/project-files/msg-fixes/twoh-obstacle-help-before-after.png.
 Open:
+- Checked 2026-12-21 01:30 UTC: a boss-driven solo game at 375x667, 414x896, 932x430 and 1440x900 (~550 moves each),
+  text scanned for overflow every 4 moves: no console errors, nothing out of its box. Seen, to fix once the branch
+  below is merged or free: on portrait phones the toast's box is caught centred near the left edge (left -195..207 at
+  414 wide) for a moment, as the bottom-docked phone rule's `transform: none` and the centred `translate(-50%)` trade
+  places (`.toast` rules in `css/app.css`). Not seen in screenshots.
 - Checked 2026-12-21 00:30 UTC: 51 unit tests pass and `tests/phone.mjs` runs end to end (49 batches, no FAIL,
   no page errors). Nothing to fix outside `js/ui.js` / `css/app.css` (held by the branch below until 2026-12-22
   01:35 UTC).
