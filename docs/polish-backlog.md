@@ -313,8 +313,10 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   the world map's build phase in fog in zombie games for a person (2026-12-21 15:17, `ZOMBIE=1` on
   `world-fog-build-people-parity.mjs`, also with `LAYOUT=three_isles`; rules held; the check's drop square is now the
   one in the log, as Raiders that claim a territory gather on its army square, its harbor's if it has one):
-  next, the world map's build phase in fog in team games of 4 for a person, every game 4 fleets in two teams
-  (`world-fog-build-people-parity.mjs` picks 2-4 fleets; add `TEAMS=1` for 4 fleets, team modes only).
+  the world map's build phase in fog in team games of 4 for a person (2026-12-21 16:17, `TEAMS=1` on
+  `world-fog-build-people-parity.mjs`, also with `LAYOUT=three_isles`; rules held):
+  next, the world map's action phase in fog in team games of 4 for a person: marches, landings and battles beside a
+  teammate's armies (`world-fog-people-parity.mjs`; add `TEAMS=1` as on the build check).
   Each wants a parity script like `targeting-parity.mjs`.
 - [3] Question for the owner (rule, not changed; found 2026-12-20 16:17 by `world-flag-people-parity.mjs`): a Marine
   moved onto its own transport's square climbs aboard. On the world map, a lone Marine marched into a one-square
@@ -401,6 +403,8 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   the square aboard a ship that just turned is a free step, like a radar switch, and wasn't counted as a problem.)
 
 ## Done
+- 2026-12-21 16:17: the world map's build phase in fog in team games of 4 through a person's taps (`TEAMS=1` on
+  `tests/e2e/world-fog-build-people-parity.mjs`, also on Three Isles): rules held, nothing to fix.
 - 2026-12-21 14:17: Three Isles' build phase in fog and storms through a person's taps (`LAYOUT=three_isles` on
   `tests/e2e/world-fog-build-people-parity.mjs`): rules held, nothing to fix.
 - 2026-12-21 13:17: Three Isles in fog and storms through a person's taps (`LAYOUT=three_isles` on

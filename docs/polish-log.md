@@ -3,6 +3,26 @@
 One entry per run of the hourly polish agent, newest first:
 date and time, what changed (commit), how it was verified, or why nothing shipped.
 
+## 2026-12-21 16:17 UTC: rules audit (the world map's build phase in fog in team games of 4 through a person's taps, offline and online): rules held, nothing to fix; layout clean; MSG: the damage gear cards checked against their text (new engine test), one rule question for the owner
+- Run note: hourly run, both games. The two mains had the same files (273a993 / 934ec86, histories differ); nothing
+  new from ChatGPT. Busy check: every game commit in the last 90 minutes is an hourly run's, so both games were free.
+  No other run was working. The offline copy (1797863290-edca) was current; this run changes no game file, so
+  nothing to republish.
+- Rules audit, this run's area: the queue's next item. `tests/e2e/world-fog-build-people-parity.mjs` gains `TEAMS=1`
+  (every game 4 fleets in two teams: 2 v 2 or 3 v 1; a teammate's army is a friend, never a hidden enemy). `SEED=1`,
+  `SEED=9` and `LAYOUT=three_isles SEED=3`, 30 games in fog and storms: 3,094 picks compared online (3,042
+  wrong-seat tries refused), 1,244 people's build picks, 249 Marine buys, 27 Raider drops; 1,947 hidden enemies while
+  the Raiders key was lit (22,698 drop squares checked, none left dark), 9 Raider drops and 16 Marine taps on a hidden
+  army's land handled as the rules say. Boards equal every time; no change to the game. (Three Isles 3 v 1 carrier
+  games often end in turn 2-3: three fleets reach the lone carrier at once; both engines agree.)
+- Layout (priority B): `tests/e2e/text-fit.mjs` at 393x852, 393x660, landscape and desktop: clean.
+- MSG (priority D): no game fix (still held: `js/ui.js` / `css/app.css`, branch claude/project-thread-ik0bhd, until
+  2026-12-22 01:35 UTC). New `tests/damage-cards.test.mjs`: 1,500 obstacle rolls with every mix of Roll Cage, Skid
+  Plates, Spotter, Zip Ties and Beadlock Wheels, bumped or not, with 0-6 damage: the total, damage dice and damage
+  taken follow each card's text every time. One rule question added to the fix list (Roll Cage and a pass's bump
+  damage). layout, guided, fullgame, gas-cans-rig and reroll-help browser tests pass; 57 unit tests pass.
+- Verified: the three Naval runs above, text-fit; MSG unit and browser tests above. Test and docs only.
+
 ## 2026-12-21 15:17 UTC: rules audit (the world map's build phase in fog in zombie games through a person's taps, offline and online): rules held, nothing to fix; layout clean; MSG: computer drivers checked after the Gas Cans change, nothing to fix outside held files
 - Run note: hourly run, both games. The two mains had the same files (10564b8 / aa5febe, histories differ); nothing
   new from ChatGPT. Busy check: every game commit in the last 90 minutes is an hourly run's, so both games were free.

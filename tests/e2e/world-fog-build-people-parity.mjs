@@ -9,6 +9,7 @@
 //     one, and never on the hidden army's square, offline and online alike;
 //  3. a tap with the Marine key or the continent Marines on a hidden army's land places nothing and sends nothing.
 // LAYOUT=three_isles: every game on Three Isles (9 territories on three islands).
+// TEAMS=1: every game 4 fleets in two teams (2 v 2 or 3 v 1); a teammate's army is a friend, never a hidden enemy.
 // ZOMBIE=1: zombie games instead (one zombie seat, the lobby's default, or more, never all; seat 1 a survivor or a
 // zombie): zombies are allies of each other, survivors of each other, so "hidden enemies" follow the sides, and who
 // has gone over must match offline and online after every pick.
@@ -28,6 +29,8 @@ const SEED = Number(process.env.SEED || 1);
 // LAYOUT=three_isles (or world_map) plays every game on that map; by default one game in five is on Three Isles.
 const LAYOUT = process.env.LAYOUT || '';
 const ZOMBIE = process.env.ZOMBIE === '1';
+// TEAMS=1: every game 4 fleets in two teams (team modes only), so teammates' armies, yards and fog are shared.
+const TEAMS = process.env.TEAMS === '1';
 const seededSource = `(start) => { let s = start; return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }`;
 const seeded = eval(seededSource);
 const rand = seeded(SEED * 7919);
@@ -418,8 +421,9 @@ const describe = (state, a) => {
 };
 for (let g = 0; g < GAMES; g += 1) {
   const objectiveMode = ZOMBIE ? 'zombie' : ['carrier_elimination', 'domination', 'carrier_elimination', 'king_of_hill'][g % 4];
-  const localPlayerCount = pick([2, 3, 3, 4]);
-  const teamModes = ZOMBIE ? ['ffa'] : { 2: ['ffa'], 3: ['ffa', 'p12_vs_p3', 'p13_vs_p2'], 4: ['ffa', 'p12_vs_p34', 'p13_vs_p24', 'p123_vs_p4'] }[localPlayerCount];
+  const localPlayerCount = TEAMS ? 4 : pick([2, 3, 3, 4]);
+  const teamModes = ZOMBIE ? ['ffa'] : TEAMS ? ['p12_vs_p34', 'p13_vs_p24', 'p123_vs_p4']
+    : { 2: ['ffa'], 3: ['ffa', 'p12_vs_p3', 'p13_vs_p2'], 4: ['ffa', 'p12_vs_p34', 'p13_vs_p24', 'p123_vs_p4'] }[localPlayerCount];
   const seats = Array.from({ length: localPlayerCount }, (_, i) => i + 1);
   let zombiePlayers = null;
   if (ZOMBIE) {
