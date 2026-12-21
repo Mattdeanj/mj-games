@@ -296,7 +296,10 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   (2026-12-21 07:17, `ZOMBIE=1` on `world-action-people-parity.mjs` and `world-strike-people-parity.mjs`; rules held),
   the world map's fog and storms in zombie games through a person's taps: hidden zombie and survivor armies, marches
   and landings into them, strikes at them (2026-12-21 08:17, `ZOMBIE=1` on `world-fog-people-parity.mjs` and
-  `world-fog-strike-people-parity.mjs`; rules held):
+  `world-fog-strike-people-parity.mjs`; rules held), saved games reopened after a reload in the settings the first
+  resume check left out: the world map, 3-4 fleets in teams, a level per computer fleet, the training missions and
+  campaign started from the Training list, the rematch settings and the mission coach (2026-12-21 09:17, `WIDE=1` on
+  `tests/e2e/resume-parity.mjs`; rules held):
   next, the world map played through by computers in zombie games (`ZOMBIE=1` on `cpu-world-game-parity.mjs`).
   Each wants a parity script like `targeting-parity.mjs`.
 - [3] Question for the owner (rule, not changed; found 2026-12-20 16:17 by `world-flag-people-parity.mjs`): a Marine
@@ -384,6 +387,8 @@ Priorities: 1 = players notice it every game, 2 = noticeable, 3 = nice to have.
   the square aboard a ship that just turned is a free step, like a radar switch, and wasn't counted as a problem.)
 
 ## Done
+- 2026-12-21 09:17: saved games reopened in world map, team, per-seat level and mission games (`WIDE=1` on
+  `tests/e2e/resume-parity.mjs`): rules held, nothing to fix.
 - 2026-12-21 08:17: the world map's fog and storms in zombie games (`ZOMBIE=1` on
   `tests/e2e/world-fog-people-parity.mjs` and `tests/e2e/world-fog-strike-people-parity.mjs`): rules held, offline
   and online agree.
