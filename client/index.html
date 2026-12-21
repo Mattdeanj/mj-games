@@ -13523,6 +13523,9 @@
       @media (min-width: 640px) {
         html body .pm-profile-body .pm-cosmetic-row { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
       }
+
+      /* A medal earned during the guided game opened behind the coach's card (z-index 1100). */
+      html body .pm-medal-toast { z-index: 1150; }
       /* ---------- MJ Games: the site name and the game switcher ----------
          Shown above the game title on the login and lobby screens (the topbar is
          hidden in a game). Each tab is a plain link to that game's page; the
@@ -17565,7 +17568,19 @@
           const firstEnemy = gauntletStyle === 'coop' ? 3 : 2;
           for (let player = firstEnemy; player <= localPlayerCount; player += 1) seatModes[player] = 'cpu';
         }
-        const playerStartingResources = getNormalizedPlayerStartingResources({ ...(settings || {}), localPlayerCount, seatModes });
+        // Each fleet's starting bank follows the map's own figure until someone types another one.
+        // The boxes used to keep the last map's figure for good: Open Ocean (30) started with the
+        // islands maps' 2, and the other way round. A box still holding the old map's figure moves
+        // with the map; a figure typed by hand stays.
+        const startingResourcesBase = getDefaultStartingResourcesForSettings(settings || {});
+        const staleStartingBases = Number.isFinite(settings?.startingResourcesBase)
+          ? [settings.startingResourcesBase]
+          : [currentMapData?.startingResources ?? 30, settings?.openOceanStartingResources ?? 30];
+        const followedStartingResources = Object.fromEntries(Object.entries(settings?.playerStartingResources || {})
+          .filter(([, amount]) => !staleStartingBases.includes(Number(amount)) || Number(amount) === startingResourcesBase));
+        const playerStartingResources = getNormalizedPlayerStartingResources({
+          ...(settings || {}), localPlayerCount, seatModes, playerStartingResources: followedStartingResources,
+        });
         const zombiePlayers = getNormalizedZombiePlayers({ ...(settings || {}), localPlayerCount, seatModes });
         const islandDensity =
           objectiveMode === 'harbor_town'
@@ -17605,6 +17620,7 @@
           localTeamMode,
           seatModes,
           playerStartingResources,
+          startingResourcesBase,
           zombiePlayers,
           // Who moves first: any seat, except missions and wave modes, where player 1 leads.
           firstPlayer: !isWaveObjective && !settings?.scenarioSetup &&
@@ -18920,8 +18936,12 @@
           return;
         }
 
+        // One save per mission: every fresh start of the guided game (or a campaign mission) used
+        // to leave its abandoned run behind as another card at the top of the lobby.
+        const mission = currentGameState.campaignMission;
         const localGames = getSavedLocalGames().filter(
-          (game) => normalizeRoomName(game.id) !== normalizeRoomName(currentRoomId),
+          (game) => normalizeRoomName(game.id) !== normalizeRoomName(currentRoomId)
+            && !(mission && game.state?.campaignMission === mission),
         );
         localGames.unshift({
             id: currentRoomId,
@@ -22703,7 +22723,9 @@
           hint: 'Tap an outlined tile toward the enemy frigate.',
           text: 'Outlined tiles show where it can sail this turn. Move toward the enemy <b>frigate</b>.',
           highlight: (state) => state.units.filter((unit) => unit.owner === 2 && unit.type === 'frigate'),
-          done: (state) => state.units.some((unit) => unit.owner === 1 && unit.movedThisTurn),
+          // Firing first passes it too (the whole stack is in range of the frigate from the start):
+          // the coach used to keep asking for a move toward a frigate that was already sunk.
+          done: (state) => state.units.some((unit) => unit.owner === 1 && unit.movedThisTurn) || didTutorialPlayerAttack(state),
         },
         {
           title: 'Read the threat',
@@ -40922,7 +40944,7 @@
           unit.transportedByUnitId &&
           (unit.type === 'marine' || unit.type === 'marine_raider')
         ) {
-          return unit.attackedThisTurn ? 'Embarked' : 'Attack';
+          return unit.attackedThisTurn ? 'Embarked' : 'Can fire';
         }
 
         if (unit.transportedByUnitId && unit.type !== 'seal') {
@@ -40939,37 +40961,37 @@
             const hasMoveLeft = typeof unit.remainingMove === 'number'
               ? unit.remainingMove > 0
               : !unit.aircraftActionStage && !unit.hasActed;
-            return hasMoveLeft ? 'Move' : 'Acted';
+            return hasMoveLeft ? 'Can move' : 'Acted';
           }
           if (actionsUsed >= getAircraftAttackLimit(unit)) {
-            return typeof unit.remainingMove === 'number' && unit.remainingMove > 0 ? 'Move' : 'Acted';
+            return typeof unit.remainingMove === 'number' && unit.remainingMove > 0 ? 'Can move' : 'Acted';
           }
           if (unit.type === 'stealth_bomber' && actionsUsed === 1 && unit.aircraftActionStage === 'attacked') {
-            return typeof unit.remainingMove === 'number' && unit.remainingMove > 0 ? 'Move' : 'Acted';
+            return typeof unit.remainingMove === 'number' && unit.remainingMove > 0 ? 'Can move' : 'Acted';
           }
           if (actionsUsed === 1) {
-            return 'Action 2';
+            return '1 strike left';
           }
           if (unit.aircraftActionStage === 'moved') {
-            return 'Attack';
+            return 'Can fire';
           }
         }
 
         if (canUnitSplitMove(unit)) {
           if (unit.aircraftActionStage === 'attacked') {
-            return typeof unit.remainingMove === 'number' && unit.remainingMove > 0 ? 'Move' : 'Acted';
+            return typeof unit.remainingMove === 'number' && unit.remainingMove > 0 ? 'Can move' : 'Acted';
           }
           if (unit.aircraftActionStage === 'moved') {
-            return 'Attack';
+            return 'Can fire';
           }
         }
 
         if (!unit.isAircraft && unit.movedThisTurn && !unit.attackedThisTurn) {
-          return 'Attack';
+          return 'Can fire';
         }
 
         if (!unit.isAircraft && unit.attackedThisTurn && !unit.movedThisTurn) {
-          return 'Move';
+          return 'Can move';
         }
 
         return unit.hasActed ? 'Acted' : 'Ready';
@@ -43139,9 +43161,14 @@
           const allAircraft = units.every((unit) => unit.isAircraft);
           const { move, slowest } = getStackGroupPace(units);
           const inReach = getSelectionModel(state).attackableTargetIds.size;
+          // "Move 7" on a flight that could only go 4 squares: aircraft stay within support range of
+          // a carrier (4, or 6 with an admiral aboard), and only the unit guide said so.
+          const tethered = allAircraft && !WorldMap.isWorldState(state) && units.some((unit) => !getUnitRule(unit)?.supportRangeExempt);
+          const admiral = tethered && state.units.some((unit) => unit.owner === units[0].owner && unit.type === 'carrier' && unit.admiralLoaded);
+          const tether = tethered ? ` · stays within ${admiral ? 6 : 4} of a carrier` : '';
           unitSheetSummary.innerHTML = `<div class="sheet-row">
             <div class="sheet-icons">${icons}</div>
-            <div class="sheet-name"><strong>${allAircraft ? 'Flight' : 'Convoy'} <em>${describeStackGroup(units)}</em></strong><span>Moves and fires together${slowest ? ' · slowest sets the pace' : ''}</span></div>
+            <div class="sheet-name"><strong>${allAircraft ? 'Flight' : 'Convoy'} <em>${describeStackGroup(units)}</em></strong><span>Moves and fires together${slowest ? ' · slowest sets the pace' : ''}${tether}</span></div>
           </div>
           <div class="sheet-stats">
             ${renderUnitSheetStat('Move', move)}
@@ -43963,9 +43990,9 @@
           }
         }
         if (tubes) {
-          rows.push({ name: 'Torpedo', state: unit.torpedoLoaded ? (fired ? 'amber' : 'green') : 'red', text: unit.torpedoLoaded ? 'Loaded' : 'Expended' });
+          rows.push({ name: 'Torpedo', state: unit.torpedoLoaded ? (fired ? 'amber' : 'green') : 'red', text: unit.torpedoLoaded ? 'Loaded' : 'Empty' });
           const tomahawks = unit.tomahawkCharges || 0;
-          rows.push({ name: 'Tomahawk', state: tomahawks > 0 ? (fired ? 'amber' : 'green') : 'red', text: tomahawks > 0 ? `${tomahawks} ready` : 'Expended' });
+          rows.push({ name: 'Tomahawk', state: tomahawks > 0 ? (fired ? 'amber' : 'green') : 'red', text: tomahawks > 0 ? `${tomahawks} ready` : 'Empty' });
           if (unit.type !== 'submarine' || unit.mineLoaded) {
             rows.push({ name: 'Mine', state: unit.mineLoaded ? 'green' : 'red', text: unit.mineLoaded ? 'Loaded' : 'Empty' });
           }
@@ -48125,6 +48152,26 @@
       bankRowElement?.after(phaseBanner);
       let phaseBannerKey = '';
 
+      /**
+       * Aircraft of this seat left in the air, inside an enemy's reach, that could still move.
+       * End Phase is one tap by the owner's request, so this is only a line in the turn banner:
+       * a new player's first flight is easily left in the open and shot down in the reply.
+       * One answer per state object (the banner is redrawn on every render).
+       */
+      const exposedAircraftCounts = new WeakMap();
+      function countExposedAircraftThatCanMove(state, seat) {
+        if (!state || state.winner || !canInteract(state)) return 0;
+        if (exposedAircraftCounts.has(state)) return exposedAircraftCounts.get(state);
+        let count = 0;
+        try {
+          count = state.units.filter((unit) => unit.owner === seat && unit.isAircraft && unit.type !== 'drone'
+            && !unit.dockedOnCarrierId && !unit.transportedByUnitId && getUnitStatusLabel(unit) !== 'Acted'
+            && getThreatsAgainst(state, unit, unit.row, unit.col).length > 0).length;
+        } catch (error) { count = 0; }
+        exposedAircraftCounts.set(state, count);
+        return count;
+      }
+
       function getPhaseHint(state) {
         const world = WorldMap.isWorldState(state);
         if (state.phase === 'action') {
@@ -48134,6 +48181,8 @@
           // name (to read out to them) is hidden on phones.
           const room = getOpenOnlineSeats(state).length ? getWaitingRoomName() : '';
           if (room) return `${room}: waiting for a friend${tail}`;
+          const exposed = world ? 0 : countExposedAircraftThatCanMove(state, state.activePlayer);
+          if (exposed) return `${exposed} aircraft in enemy reach can still move: pull back or strike before End Phase.${tail}`;
           return world
             ? `Move armies one territory at a time and attack. Drag from your land to move.${tail}`
             : `Move and fire with your fleet, then End Phase.${tail}`;
@@ -48613,7 +48662,8 @@
         select: { title: 'Moving', text: 'Highlighted squares show where this unit can go. Red targets can be attacked. Tap one to see the odds first.' },
         undo: { title: 'Changed your mind?', text: 'Undo takes back your last move, landing, Marine placement or regroup, as long as nothing was revealed.' },
         build: { title: 'Build phase', text: 'Spend materials at your shipyard. New units appear next to it and can act next turn.' },
-        capture: { title: 'Territory taken', text: 'Held islands pay income every turn. Build a dock on one to bank more.' },
+        landing: { title: 'Marines ashore', text: 'Marines guard an island but do not claim it. To take it for income, sail an Amphibious Assault Ship beside it and press Build harbor (2 materials).' },
+        capture: { title: 'Territory taken', text: 'An island with your harbor pays its number in materials every turn. Take more with Build harbor on an Amphibious Assault Ship beside one (2 materials).' },
         world: { title: 'World map', text: 'Troops move one territory at a time and cross water only on the dashed sea lanes. Drag from your land to another territory to move or attack.' },
         risk: { title: 'Risk battles', text: 'Attackers roll up to 3 dice, defenders up to 2. Highest dice are compared, and ties go to the defender. Blitz keeps rolling for you.' },
         continent: { title: 'Continent bonus', text: 'Holding a whole continent pays the badge on the map in extra Marines every turn. Teammates share a continent they hold together.' },
@@ -48630,6 +48680,7 @@
         fleet: (state) => canInteract(state) && state.phase === 'action' && !getSelectedUnit(state) && !selectedConvoyUnitIds,
         select: (state) => canInteract(state) && state.phase !== 'build',
         undo: (state) => canInteract(state) && state.phase !== 'build',
+        landing: (state) => canInteract(state) && state.phase !== 'build',
         danger: (state) => canInteract(state) && state.phase !== 'build' && Boolean(getSelectedUnit(state) || selectedConvoyUnitIds),
         build: (state) => canInteract(state) && state.phase === 'build',
         enemy: (state) => !canInteract(state),
@@ -48710,7 +48761,11 @@
         }
         tipBubble.classList.remove('pm-tip-top');
         const bottomOverlap = getTipBoardOverlap(boardRect);
-        if (!bottomOverlap) return;
+        if (!bottomOverlap) {
+          // The bottom slot is over the selected unit's stats and keys: take less of them.
+          if (currentGameState && (getSelectedUnit(currentGameState) || selectedConvoyUnitIds)) tipBubble.classList.add('pm-tip-compact');
+          return;
+        }
         tipBubble.classList.add('pm-tip-top');
         const topOverlap = getTipBoardOverlap(boardRect);
         if (!topOverlap) return;
@@ -48748,6 +48803,18 @@
       });
 
       onPremiumRender((state) => {
+        if (activeScenario?.tutorial && (tipQueue.length || !tipBubble.classList.contains('hidden'))) {
+          // The guided game has its own coach. A tip queued on the board's first render, before the
+          // mission was marked as training, used to open on top of the coach's card. It is taken
+          // down and counts as unseen, so it comes back in the player's first real battle.
+          if (FIRST_TIPS[activeTipId] && !tipBubble.classList.contains('hidden')) {
+            delete premiumProfile.tipsSeen[activeTipId];
+            saveProfile();
+          }
+          tipQueue.length = 0;
+          tipBubble.classList.add('hidden');
+          if (activeTipId !== 'waiting') activeTipId = null;
+        }
         if (state?.winner) {
           // The battle is over: drop any tip still showing or waiting.
           tipQueue.length = 0;
@@ -48769,6 +48836,11 @@
         if (WorldMap.isWorldState(state)) queueTip('world');
         if (mine && state.phase === 'action' && (state.turn || 1) <= 1 && boardGrid?.querySelector('.tile.fleet-start')) queueTip('fleet');
         if (mine && getSelectedUnit(state)) queueTip('select');
+        // Landing Marines on an empty island looks like the way to take it, and nothing happened.
+        if (mine && !WorldMap.isWorldState(state) && !premiumProfile.tipsSeen.landing && state.units.some((unit) => unit.owner === state.activePlayer
+          && (unit.type === 'marine' || unit.type === 'marine_raider') && !unit.transportedByUnitId
+          && (state.islands || []).some((island) => island.owner !== unit.owner && !island.isHarborTown
+            && (island.cells || [island]).some((cell) => cell.row === unit.row && cell.col === unit.col)))) queueTip('landing');
         // The red counts on move squares (applyDangerPreview) had no word on a phone: their
         // explanation lived only in a hover title.
         if (mine && (getSelectedUnit(state) || selectedConvoyUnitIds) && boardGrid?.querySelector('.danger-badge')) queueTip('danger');
@@ -48922,7 +48994,9 @@
       formatLogEntries = function premiumFormatLogEntries(entries) {
         return premiumBaseFormatLogEntries(entries).map((line) => String(line)
           .replace(/\bPlayer ([1-4])\b/g, (_match, player) => getLogFleetName(player))
-          .replace(RAW_UNIT_ID_PATTERN, (match) => UNIT_LABELS[match] || match));
+          .replace(RAW_UNIT_ID_PATTERN, (match) => UNIT_LABELS[match] || match)
+          // The key that does this is "Build harbor"; the engines' log line calls the same thing a dock.
+          .replace(/\bBuilt dock for\b/g, 'Built a harbor for'));
       };
 
       /* ---------- Game log ---------- */
@@ -50015,6 +50089,21 @@
       }
 
       /**
+       * The line under the report's headline. describeBattleWin tells it from the winner's side
+       * ("Sank every enemy aircraft carrier."), which under "Defeat" read as if the loser had done it.
+       * A loser gets it from their own side where there is a plain way to say it, and otherwise the
+       * winner's name in front.
+       */
+      function describeBattleResultForViewer(state, outcome) {
+        const reason = describeBattleWin(state);
+        if (!outcome.counts || outcome.won || !reason) return reason;
+        const world = typeof WorldMap !== 'undefined' && WorldMap.isWorldState(state);
+        if (!world && (!state.objectiveMode || state.objectiveMode === 'carrier_elimination')) return 'Your last aircraft carrier was sunk.';
+        if (!world && state.objectiveMode === 'domination') return 'Your last unit was wiped out.';
+        return `${getWinningTeamLabel(state, state.winner)}: ${reason.charAt(0).toLowerCase()}${reason.slice(1)}`;
+      }
+
+      /**
        * Everything the end-of-game report shows, as plain data: drawn right away at the end of a
        * battle, and stored with the game so the profile's history can draw it again later
        * (names and colours are copied, since the seats are gone by then).
@@ -50029,7 +50118,7 @@
           won: Boolean(outcome.won),
           headline: outcome.counts ? (outcome.won ? 'Victory' : 'Defeat') : `${getWinningTeamLabel(state, state.winner)} win${getTeamMembersForOwner(state, state.winner).length > 1 ? '' : 's'}`,
           winnerLabel: getWinningTeamLabel(state, state.winner),
-          reason: describeBattleWin(state),
+          reason: describeBattleResultForViewer(state, outcome),
           turns,
           minutes: Math.max(1, Math.round((Date.now() - track.startedAt) / 60000)),
           world: Boolean(track.world),

@@ -163,9 +163,9 @@ function renderWeaponStatus(unit) {
     }
   }
   if (tubes) {
-    rows.push({ name: 'Torpedo', state: unit.torpedoLoaded ? (fired ? 'amber' : 'green') : 'red', text: unit.torpedoLoaded ? 'Loaded' : 'Expended' });
+    rows.push({ name: 'Torpedo', state: unit.torpedoLoaded ? (fired ? 'amber' : 'green') : 'red', text: unit.torpedoLoaded ? 'Loaded' : 'Empty' });
     const tomahawks = unit.tomahawkCharges || 0;
-    rows.push({ name: 'Tomahawk', state: tomahawks > 0 ? (fired ? 'amber' : 'green') : 'red', text: tomahawks > 0 ? `${tomahawks} ready` : 'Expended' });
+    rows.push({ name: 'Tomahawk', state: tomahawks > 0 ? (fired ? 'amber' : 'green') : 'red', text: tomahawks > 0 ? `${tomahawks} ready` : 'Empty' });
     if (unit.type !== 'submarine' || unit.mineLoaded) {
       rows.push({ name: 'Mine', state: unit.mineLoaded ? 'green' : 'red', text: unit.mineLoaded ? 'Loaded' : 'Empty' });
     }

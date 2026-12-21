@@ -14,6 +14,26 @@ const bankRowElement = document.querySelector('.board-wrap .bank-row');
 bankRowElement?.after(phaseBanner);
 let phaseBannerKey = '';
 
+/**
+ * Aircraft of this seat left in the air, inside an enemy's reach, that could still move.
+ * End Phase is one tap by the owner's request, so this is only a line in the turn banner:
+ * a new player's first flight is easily left in the open and shot down in the reply.
+ * One answer per state object (the banner is redrawn on every render).
+ */
+const exposedAircraftCounts = new WeakMap();
+function countExposedAircraftThatCanMove(state, seat) {
+  if (!state || state.winner || !canInteract(state)) return 0;
+  if (exposedAircraftCounts.has(state)) return exposedAircraftCounts.get(state);
+  let count = 0;
+  try {
+    count = state.units.filter((unit) => unit.owner === seat && unit.isAircraft && unit.type !== 'drone'
+      && !unit.dockedOnCarrierId && !unit.transportedByUnitId && getUnitStatusLabel(unit) !== 'Acted'
+      && getThreatsAgainst(state, unit, unit.row, unit.col).length > 0).length;
+  } catch (error) { count = 0; }
+  exposedAircraftCounts.set(state, count);
+  return count;
+}
+
 function getPhaseHint(state) {
   const world = WorldMap.isWorldState(state);
   if (state.phase === 'action') {
@@ -23,6 +43,8 @@ function getPhaseHint(state) {
     // name (to read out to them) is hidden on phones.
     const room = getOpenOnlineSeats(state).length ? getWaitingRoomName() : '';
     if (room) return `${room}: waiting for a friend${tail}`;
+    const exposed = world ? 0 : countExposedAircraftThatCanMove(state, state.activePlayer);
+    if (exposed) return `${exposed} aircraft in enemy reach can still move: pull back or strike before End Phase.${tail}`;
     return world
       ? `Move armies one territory at a time and attack. Drag from your land to move.${tail}`
       : `Move and fire with your fleet, then End Phase.${tail}`;
@@ -502,7 +524,8 @@ const FIRST_TIPS = {
   select: { title: 'Moving', text: 'Highlighted squares show where this unit can go. Red targets can be attacked. Tap one to see the odds first.' },
   undo: { title: 'Changed your mind?', text: 'Undo takes back your last move, landing, Marine placement or regroup, as long as nothing was revealed.' },
   build: { title: 'Build phase', text: 'Spend materials at your shipyard. New units appear next to it and can act next turn.' },
-  capture: { title: 'Territory taken', text: 'Held islands pay income every turn. Build a dock on one to bank more.' },
+  landing: { title: 'Marines ashore', text: 'Marines guard an island but do not claim it. To take it for income, sail an Amphibious Assault Ship beside it and press Build harbor (2 materials).' },
+  capture: { title: 'Territory taken', text: 'An island with your harbor pays its number in materials every turn. Take more with Build harbor on an Amphibious Assault Ship beside one (2 materials).' },
   world: { title: 'World map', text: 'Troops move one territory at a time and cross water only on the dashed sea lanes. Drag from your land to another territory to move or attack.' },
   risk: { title: 'Risk battles', text: 'Attackers roll up to 3 dice, defenders up to 2. Highest dice are compared, and ties go to the defender. Blitz keeps rolling for you.' },
   continent: { title: 'Continent bonus', text: 'Holding a whole continent pays the badge on the map in extra Marines every turn. Teammates share a continent they hold together.' },
@@ -519,6 +542,7 @@ const TIP_FITS = {
   fleet: (state) => canInteract(state) && state.phase === 'action' && !getSelectedUnit(state) && !selectedConvoyUnitIds,
   select: (state) => canInteract(state) && state.phase !== 'build',
   undo: (state) => canInteract(state) && state.phase !== 'build',
+  landing: (state) => canInteract(state) && state.phase !== 'build',
   danger: (state) => canInteract(state) && state.phase !== 'build' && Boolean(getSelectedUnit(state) || selectedConvoyUnitIds),
   build: (state) => canInteract(state) && state.phase === 'build',
   enemy: (state) => !canInteract(state),
@@ -599,7 +623,11 @@ function placeTipBubble() {
   }
   tipBubble.classList.remove('pm-tip-top');
   const bottomOverlap = getTipBoardOverlap(boardRect);
-  if (!bottomOverlap) return;
+  if (!bottomOverlap) {
+    // The bottom slot is over the selected unit's stats and keys: take less of them.
+    if (currentGameState && (getSelectedUnit(currentGameState) || selectedConvoyUnitIds)) tipBubble.classList.add('pm-tip-compact');
+    return;
+  }
   tipBubble.classList.add('pm-tip-top');
   const topOverlap = getTipBoardOverlap(boardRect);
   if (!topOverlap) return;
@@ -637,6 +665,18 @@ tipBubble.addEventListener('click', (event) => {
 });
 
 onPremiumRender((state) => {
+  if (activeScenario?.tutorial && (tipQueue.length || !tipBubble.classList.contains('hidden'))) {
+    // The guided game has its own coach. A tip queued on the board's first render, before the
+    // mission was marked as training, used to open on top of the coach's card. It is taken
+    // down and counts as unseen, so it comes back in the player's first real battle.
+    if (FIRST_TIPS[activeTipId] && !tipBubble.classList.contains('hidden')) {
+      delete premiumProfile.tipsSeen[activeTipId];
+      saveProfile();
+    }
+    tipQueue.length = 0;
+    tipBubble.classList.add('hidden');
+    if (activeTipId !== 'waiting') activeTipId = null;
+  }
   if (state?.winner) {
     // The battle is over: drop any tip still showing or waiting.
     tipQueue.length = 0;
@@ -658,6 +698,11 @@ onPremiumRender((state) => {
   if (WorldMap.isWorldState(state)) queueTip('world');
   if (mine && state.phase === 'action' && (state.turn || 1) <= 1 && boardGrid?.querySelector('.tile.fleet-start')) queueTip('fleet');
   if (mine && getSelectedUnit(state)) queueTip('select');
+  // Landing Marines on an empty island looks like the way to take it, and nothing happened.
+  if (mine && !WorldMap.isWorldState(state) && !premiumProfile.tipsSeen.landing && state.units.some((unit) => unit.owner === state.activePlayer
+    && (unit.type === 'marine' || unit.type === 'marine_raider') && !unit.transportedByUnitId
+    && (state.islands || []).some((island) => island.owner !== unit.owner && !island.isHarborTown
+      && (island.cells || [island]).some((cell) => cell.row === unit.row && cell.col === unit.col)))) queueTip('landing');
   // The red counts on move squares (applyDangerPreview) had no word on a phone: their
   // explanation lived only in a hover title.
   if (mine && (getSelectedUnit(state) || selectedConvoyUnitIds) && boardGrid?.querySelector('.danger-badge')) queueTip('danger');

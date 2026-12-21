@@ -18,7 +18,9 @@ const premiumBaseFormatLogEntries = formatLogEntries;
 formatLogEntries = function premiumFormatLogEntries(entries) {
   return premiumBaseFormatLogEntries(entries).map((line) => String(line)
     .replace(/\bPlayer ([1-4])\b/g, (_match, player) => getLogFleetName(player))
-    .replace(RAW_UNIT_ID_PATTERN, (match) => UNIT_LABELS[match] || match));
+    .replace(RAW_UNIT_ID_PATTERN, (match) => UNIT_LABELS[match] || match)
+    // The key that does this is "Build harbor"; the engines' log line calls the same thing a dock.
+    .replace(/\bBuilt dock for\b/g, 'Built a harbor for'));
 };
 
 /* ---------- Game log ---------- */

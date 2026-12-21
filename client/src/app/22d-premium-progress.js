@@ -356,6 +356,21 @@ function describeReportMap(state) {
 }
 
 /**
+ * The line under the report's headline. describeBattleWin tells it from the winner's side
+ * ("Sank every enemy aircraft carrier."), which under "Defeat" read as if the loser had done it.
+ * A loser gets it from their own side where there is a plain way to say it, and otherwise the
+ * winner's name in front.
+ */
+function describeBattleResultForViewer(state, outcome) {
+  const reason = describeBattleWin(state);
+  if (!outcome.counts || outcome.won || !reason) return reason;
+  const world = typeof WorldMap !== 'undefined' && WorldMap.isWorldState(state);
+  if (!world && (!state.objectiveMode || state.objectiveMode === 'carrier_elimination')) return 'Your last aircraft carrier was sunk.';
+  if (!world && state.objectiveMode === 'domination') return 'Your last unit was wiped out.';
+  return `${getWinningTeamLabel(state, state.winner)}: ${reason.charAt(0).toLowerCase()}${reason.slice(1)}`;
+}
+
+/**
  * Everything the end-of-game report shows, as plain data: drawn right away at the end of a
  * battle, and stored with the game so the profile's history can draw it again later
  * (names and colours are copied, since the seats are gone by then).
@@ -370,7 +385,7 @@ function buildEndReportData(state, track, outcome) {
     won: Boolean(outcome.won),
     headline: outcome.counts ? (outcome.won ? 'Victory' : 'Defeat') : `${getWinningTeamLabel(state, state.winner)} win${getTeamMembersForOwner(state, state.winner).length > 1 ? '' : 's'}`,
     winnerLabel: getWinningTeamLabel(state, state.winner),
-    reason: describeBattleWin(state),
+    reason: describeBattleResultForViewer(state, outcome),
     turns,
     minutes: Math.max(1, Math.round((Date.now() - track.startedAt) / 60000)),
     world: Boolean(track.world),

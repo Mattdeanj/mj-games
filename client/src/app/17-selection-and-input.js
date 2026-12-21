@@ -153,7 +153,7 @@ function getUnitStatusLabel(unit) {
     unit.transportedByUnitId &&
     (unit.type === 'marine' || unit.type === 'marine_raider')
   ) {
-    return unit.attackedThisTurn ? 'Embarked' : 'Attack';
+    return unit.attackedThisTurn ? 'Embarked' : 'Can fire';
   }
 
   if (unit.transportedByUnitId && unit.type !== 'seal') {
@@ -170,37 +170,37 @@ function getUnitStatusLabel(unit) {
       const hasMoveLeft = typeof unit.remainingMove === 'number'
         ? unit.remainingMove > 0
         : !unit.aircraftActionStage && !unit.hasActed;
-      return hasMoveLeft ? 'Move' : 'Acted';
+      return hasMoveLeft ? 'Can move' : 'Acted';
     }
     if (actionsUsed >= getAircraftAttackLimit(unit)) {
-      return typeof unit.remainingMove === 'number' && unit.remainingMove > 0 ? 'Move' : 'Acted';
+      return typeof unit.remainingMove === 'number' && unit.remainingMove > 0 ? 'Can move' : 'Acted';
     }
     if (unit.type === 'stealth_bomber' && actionsUsed === 1 && unit.aircraftActionStage === 'attacked') {
-      return typeof unit.remainingMove === 'number' && unit.remainingMove > 0 ? 'Move' : 'Acted';
+      return typeof unit.remainingMove === 'number' && unit.remainingMove > 0 ? 'Can move' : 'Acted';
     }
     if (actionsUsed === 1) {
-      return 'Action 2';
+      return '1 strike left';
     }
     if (unit.aircraftActionStage === 'moved') {
-      return 'Attack';
+      return 'Can fire';
     }
   }
 
   if (canUnitSplitMove(unit)) {
     if (unit.aircraftActionStage === 'attacked') {
-      return typeof unit.remainingMove === 'number' && unit.remainingMove > 0 ? 'Move' : 'Acted';
+      return typeof unit.remainingMove === 'number' && unit.remainingMove > 0 ? 'Can move' : 'Acted';
     }
     if (unit.aircraftActionStage === 'moved') {
-      return 'Attack';
+      return 'Can fire';
     }
   }
 
   if (!unit.isAircraft && unit.movedThisTurn && !unit.attackedThisTurn) {
-    return 'Attack';
+    return 'Can fire';
   }
 
   if (!unit.isAircraft && unit.attackedThisTurn && !unit.movedThisTurn) {
-    return 'Move';
+    return 'Can move';
   }
 
   return unit.hasActed ? 'Acted' : 'Ready';

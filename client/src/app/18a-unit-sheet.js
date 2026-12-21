@@ -78,9 +78,14 @@ function renderUnitSheet(state) {
     const allAircraft = units.every((unit) => unit.isAircraft);
     const { move, slowest } = getStackGroupPace(units);
     const inReach = getSelectionModel(state).attackableTargetIds.size;
+    // "Move 7" on a flight that could only go 4 squares: aircraft stay within support range of
+    // a carrier (4, or 6 with an admiral aboard), and only the unit guide said so.
+    const tethered = allAircraft && !WorldMap.isWorldState(state) && units.some((unit) => !getUnitRule(unit)?.supportRangeExempt);
+    const admiral = tethered && state.units.some((unit) => unit.owner === units[0].owner && unit.type === 'carrier' && unit.admiralLoaded);
+    const tether = tethered ? ` · stays within ${admiral ? 6 : 4} of a carrier` : '';
     unitSheetSummary.innerHTML = `<div class="sheet-row">
       <div class="sheet-icons">${icons}</div>
-      <div class="sheet-name"><strong>${allAircraft ? 'Flight' : 'Convoy'} <em>${describeStackGroup(units)}</em></strong><span>Moves and fires together${slowest ? ' · slowest sets the pace' : ''}</span></div>
+      <div class="sheet-name"><strong>${allAircraft ? 'Flight' : 'Convoy'} <em>${describeStackGroup(units)}</em></strong><span>Moves and fires together${slowest ? ' · slowest sets the pace' : ''}${tether}</span></div>
     </div>
     <div class="sheet-stats">
       ${renderUnitSheetStat('Move', move)}

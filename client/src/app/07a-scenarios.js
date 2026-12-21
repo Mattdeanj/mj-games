@@ -488,7 +488,9 @@ const TUTORIAL_STEPS = [
     hint: 'Tap an outlined tile toward the enemy frigate.',
     text: 'Outlined tiles show where it can sail this turn. Move toward the enemy <b>frigate</b>.',
     highlight: (state) => state.units.filter((unit) => unit.owner === 2 && unit.type === 'frigate'),
-    done: (state) => state.units.some((unit) => unit.owner === 1 && unit.movedThisTurn),
+    // Firing first passes it too (the whole stack is in range of the frigate from the start):
+    // the coach used to keep asking for a move toward a frigate that was already sunk.
+    done: (state) => state.units.some((unit) => unit.owner === 1 && unit.movedThisTurn) || didTutorialPlayerAttack(state),
   },
   {
     title: 'Read the threat',

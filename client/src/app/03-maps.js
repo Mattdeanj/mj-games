@@ -33,7 +33,19 @@ function normalizeGameSetupSettings(settings) {
     const firstEnemy = gauntletStyle === 'coop' ? 3 : 2;
     for (let player = firstEnemy; player <= localPlayerCount; player += 1) seatModes[player] = 'cpu';
   }
-  const playerStartingResources = getNormalizedPlayerStartingResources({ ...(settings || {}), localPlayerCount, seatModes });
+  // Each fleet's starting bank follows the map's own figure until someone types another one.
+  // The boxes used to keep the last map's figure for good: Open Ocean (30) started with the
+  // islands maps' 2, and the other way round. A box still holding the old map's figure moves
+  // with the map; a figure typed by hand stays.
+  const startingResourcesBase = getDefaultStartingResourcesForSettings(settings || {});
+  const staleStartingBases = Number.isFinite(settings?.startingResourcesBase)
+    ? [settings.startingResourcesBase]
+    : [currentMapData?.startingResources ?? 30, settings?.openOceanStartingResources ?? 30];
+  const followedStartingResources = Object.fromEntries(Object.entries(settings?.playerStartingResources || {})
+    .filter(([, amount]) => !staleStartingBases.includes(Number(amount)) || Number(amount) === startingResourcesBase));
+  const playerStartingResources = getNormalizedPlayerStartingResources({
+    ...(settings || {}), localPlayerCount, seatModes, playerStartingResources: followedStartingResources,
+  });
   const zombiePlayers = getNormalizedZombiePlayers({ ...(settings || {}), localPlayerCount, seatModes });
   const islandDensity =
     objectiveMode === 'harbor_town'
@@ -73,6 +85,7 @@ function normalizeGameSetupSettings(settings) {
     localTeamMode,
     seatModes,
     playerStartingResources,
+    startingResourcesBase,
     zombiePlayers,
     // Who moves first: any seat, except missions and wave modes, where player 1 leads.
     firstPlayer: !isWaveObjective && !settings?.scenarioSetup &&

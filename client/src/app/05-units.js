@@ -68,8 +68,12 @@ function persistLocalGameUnsafe() {
     return;
   }
 
+  // One save per mission: every fresh start of the guided game (or a campaign mission) used
+  // to leave its abandoned run behind as another card at the top of the lobby.
+  const mission = currentGameState.campaignMission;
   const localGames = getSavedLocalGames().filter(
-    (game) => normalizeRoomName(game.id) !== normalizeRoomName(currentRoomId),
+    (game) => normalizeRoomName(game.id) !== normalizeRoomName(currentRoomId)
+      && !(mission && game.state?.campaignMission === mission),
   );
   localGames.unshift({
       id: currentRoomId,

@@ -1678,3 +1678,6 @@ html body .pm-profile-body .pm-cosmetic small { font: 600 11.5px/1.25 "Trebuchet
 @media (min-width: 640px) {
   html body .pm-profile-body .pm-cosmetic-row { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
 }
+
+/* A medal earned during the guided game opened behind the coach's card (z-index 1100). */
+html body .pm-medal-toast { z-index: 1150; }
