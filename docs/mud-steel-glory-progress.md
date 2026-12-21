@@ -362,6 +362,15 @@ Checked, not a problem:
   /mnt/project-files/msg-fixes/shift-warn-trapped-before-after.png.
 
 Open:
+- Checked 2026-12-21 16:30 UTC: the damage gear cards against their text, in a new engine test
+  (`tests/damage-cards.test.mjs`): 1,500 obstacle rolls, every mix of Roll Cage, Skid Plates, Spotter, Zip Ties and
+  Beadlock Wheels, bumped or not, starting damage 0-6. Totals, damage dice and damage taken match the cards every
+  time. layout, guided, fullgame, gas-cans-rig and reroll-help browser tests pass. Nothing to fix outside `js/ui.js` /
+  `css/app.css`, held by the branch below until 2026-12-22 01:35 UTC.
+- Question for the owner (rule, not changed; found 2026-12-21 16:30 UTC): Roll Cage says "Take only half the rolled
+  damage this turn". The engine halves a failure's damage (its d4s plus the bump die) but not the bump die's damage
+  on a roll that passes (`passStage`), though that is rolled damage too. Should Roll Cage halve a pass's bump damage
+  as well? (Dead-on and close-call damage are fixed amounts, not rolled.)
 - Checked 2026-12-21 15:30 UTC, after the Gas Cans turn change (10:30): 500 computer-only games straight through the
   engine (2-4 drivers, Boss, Weekend and Rookie mixed in one game, quick and trail list games alternating), every
   computer move taken by the engine with no fallback (`AI.next` then `E.apply`): 108,822 moves, none refused, no
