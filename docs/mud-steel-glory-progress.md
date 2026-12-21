@@ -322,6 +322,9 @@ Checked, not a problem:
   `js/tray.js`. Check: tests/twoh-help.mjs (fails before, passes after). Before/after:
   /mnt/project-files/msg-fixes/twoh-obstacle-help-before-after.png.
 Open:
+- Checked 2026-12-21 05:30 UTC: the online room server's computer driver and request handlers read again
+  (`server/msgRooms.ts`): guarded. 51 unit tests and smoke pass. Nothing to fix outside `js/ui.js` / `css/app.css`,
+  held by the branch below until 2026-12-22 01:35 UTC.
 - Checked 2026-12-21 04:30 UTC: random taps on whatever is on screen and not covered (keys, map states, trail rows;
   a quarter of the steps a Weekend move) against a computer driver: quick games of 2,500 steps at 393x660, 852x393 and
   1280x800, trail list games of 2,000 steps at 320x568, 1024x768 and 393x852 (reduced motion): no page or console
