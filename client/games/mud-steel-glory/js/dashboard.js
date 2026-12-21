@@ -475,9 +475,22 @@
     function previewShift(to) {
       var lim = { "2H": 6, "4H": 4, "4L": 2 }[to] + (st.g.t ? st.g.t.bonus : 0);
       var used = st.g.t ? st.g.t.used + (to !== st.p.tc ? window.MSGEngine.shiftCost(st.p, to) : 0) : 0;
-      wrap.classList.toggle("warn-end", to !== st.p.tc && used >= lim && !st.g.attempt);
+      wrap.classList.toggle("warn-end", to !== st.p.tc && used >= lim && !st.g.attempt && shiftEndsTurn(to));
       lamps.forEach(function (l, i) { l.g.classList.toggle("preview-off", i >= lim); });
       capTc.textContent = tcNote(to, st.p);
+    }
+    // The amber "this ends your turn" lamps only when the engine would end it: not for a shift it refuses,
+    // nor while the turn waits for a trapped driver's free obstacle attempt or Gas Cans moves (engine owed()).
+    var endsMemo = {};
+    function shiftEndsTurn(to) {
+      var g = st.g, E = window.MSGEngine;
+      if (!g || !g.t || g.players[g.turn] !== st.p) return false;
+      var key = to + "|" + g.t.used + "|" + g.t.bonus + "|" + st.p.tc + (st.p.front ? 1 : 0) + (st.p.rear ? 1 : 0) + (st.p.mustClear ? 1 : 0) + (g.t.obstacleFailed ? 1 : 0) + g.t.freeMoves + Object.keys(g.t.fx).join() + "|" + g.round + "|" + g.turn;
+      if (!(key in endsMemo)) {
+        var r = E.apply(JSON.parse(JSON.stringify(g)), { type: "shift", to: to });
+        endsMemo = {}; endsMemo[key] = !!(r.ok && r.events.some(function (e) { return e.type === "endTurn"; }));
+      }
+      return endsMemo[key];
     }
     function clearPreview() { wrap.classList.remove("warn-end"); lamps.forEach(function (l) { l.g.classList.remove("preview-off"); }); if (st.p) capTc.textContent = tcNote(st.p.tc, st.p); }
     // the caption's first line: what this transfer case gives, and what the switches add (chunk 99)

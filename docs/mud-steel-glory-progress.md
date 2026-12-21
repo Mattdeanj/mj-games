@@ -353,6 +353,13 @@ Checked, not a problem:
   last stage." (or "only stage"), and next stages are only mentioned when one is left. `js/tray.js` (no open branch
   changes it). New tests/reroll-help.mjs fails before, passes after. Before/after:
   /mnt/project-files/msg-fixes/reroll-help-last-stage-before-after.png.
+- 2026-12-21 14:30 UTC: dragging the transfer case knob on the rig card turns the action lamps red when the shift
+  would end the turn. It worked that out by counting actions only, so a driver held at an obstacle (free attempt
+  still owed) or with Gas Cans moves left saw the "turn ends" warning on their last action though the engine keeps
+  the turn; a shift the engine refuses (2H with lockers on and too few actions) warned too. The warning now asks
+  the engine (the shift tried on a copy of the game). `js/dashboard.js` (no open branch changes it). New
+  tests/shift-warn.mjs fails before, passes after. Before/after:
+  /mnt/project-files/msg-fixes/shift-warn-trapped-before-after.png.
 
 Open:
 - Found 2026-12-21 11:30 UTC, not fixed (in js/ui.js, held by the branch below until 2026-12-22 01:35 UTC): with
