@@ -322,6 +322,11 @@ Checked, not a problem:
   `js/tray.js`. Check: tests/twoh-help.mjs (fails before, passes after). Before/after:
   /mnt/project-files/msg-fixes/twoh-obstacle-help-before-after.png.
 Open:
+- Checked 2026-12-21 08:30 UTC: the browser tests no recent run had used, end to end: journey, passport, trail-list,
+  living-trails, stale-pick, close-call-text, dashboard, dice, atlas, reload (on a standalone build), reload-roll,
+  twoh-help, motion-switch, trail-art and online-signin (real Socket.IO, via `npx tsx`), plus the h2h (200 games, no
+  stall) and 4-driver table (400 games, no stall) sims and the gear cards' text against the engine: all pass. 51 unit
+  tests pass. Nothing to fix outside `js/ui.js` / `css/app.css`, held by the branch below until 2026-12-22 01:35 UTC.
 - Checked 2026-12-21 07:30 UTC: reduced motion in `js/tray.js`, `js/dashboard.js`, `js/dice-motion.js` and
   `js/trail-motion.js`: each follows both the system setting and the game's Calm switch. 51 unit tests pass. Nothing
   to fix outside `js/ui.js` / `css/app.css`, held by the branch below until 2026-12-22 01:35 UTC.
