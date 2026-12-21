@@ -322,6 +322,10 @@ Checked, not a problem:
   `js/tray.js`. Check: tests/twoh-help.mjs (fails before, passes after). Before/after:
   /mnt/project-files/msg-fixes/twoh-obstacle-help-before-after.png.
 Open:
+- Checked 2026-12-21 02:30 UTC: a 3-driver trail list game at 375x667, 360x740, 430x932, 667x375 and 1024x768
+  (home, setup, map, every dock tab): no console errors, no text out of its box, except once at 667x375: a small
+  gear card's text (Tow Strap) 4 px wider than its box (`.gcard-text`, 127 > 123; depends on the hand dealt, didn't
+  repeat on a second run). In `css/app.css`, held by the branch below until 2026-12-22 01:35 UTC; look again then.
 - Checked 2026-12-21 01:30 UTC: a boss-driven solo game at 375x667, 414x896, 932x430 and 1440x900 (~550 moves each),
   text scanned for overflow every 4 moves: no console errors, nothing out of its box. Seen, to fix once the branch
   below is merged or free: on portrait phones the toast's box is caught centred near the left edge (left -195..207 at
