@@ -360,8 +360,16 @@ Checked, not a problem:
   the engine (the shift tried on a copy of the game). `js/dashboard.js` (no open branch changes it). New
   tests/shift-warn.mjs fails before, passes after. Before/after:
   /mnt/project-files/msg-fixes/shift-warn-trapped-before-after.png.
+- 2026-12-21 19:30 UTC: two of each gear card are dealt, so one hand can hold both V8 Swaps: in 2H that turn has 10
+  actions, but the rig card drew only 8 lamps (all 8 lit at 10 and at 9 actions left; "10 actions" beside them).
+  The lamps now grow to the turn's limit. `js/dashboard.js` (no open branch changes it). New tests/v8-lamps.mjs
+  (393x852, 393x660, 852x393, 1280x800: 10 lamps, inside the rig card's head) fails before, passes after.
+  Before/after: /mnt/project-files/msg-fixes/v8-lamps-before-after.png.
 
 Open:
+- Seen 2026-12-21 19:30 UTC, small, not fixed: while the transfer case knob is dragged, the lamps preview the target
+  range's actions but never show more than the lamps already shown (4L with a V8 Swap shows 6; dragging to 2H would
+  give 8, the 7th and 8th don't appear until the shift). `previewShift` in `js/dashboard.js`.
 - Found 2026-12-21 18:30 UTC, not fixed (styled in `css/app.css` / built in `js/ui.js`, held by the branch below until
   2026-12-22 01:35 UTC): the dice tray scanned on every stage of all 40 trails (2H, and 4L with a locker and 5
   damage) at 320x568, 393x660, 393x852, 740x360, 852x393 and 1280x800, ~1,500 trays, no console errors. Two clips:

@@ -231,11 +231,15 @@
     wrap.insertBefore(head, svg);
     var lampBar = head.querySelector(".dash-lamps"), lamps = [];
     lampBar.setAttribute("role", "img"); // a plain span's label isn't read: this makes "4 of 6 actions left" heard
-    for (var i=0; i<8; i++) {
-      var lamp = document.createElement("i");
-      lamp.className = "lamp-bulb lamp-glow";
-      lampBar.appendChild(lamp); lamps.push({g:lamp});
+    // 8 lamps (2H's 6 plus a V8 Swap); more are added when a turn holds more actions (2H with both V8 Swaps: 10).
+    function addLamps(n) {
+      while (lamps.length < n) {
+        var lamp = document.createElement("i");
+        lamp.className = "lamp-bulb lamp-glow";
+        lampBar.appendChild(lamp); lamps.push({g:lamp});
+      }
     }
+    addLamps(8);
     var panorama = document.createElement("div");
     panorama.className = "rig-view dash-art";
     panorama.setAttribute("aria-hidden","true");
@@ -545,6 +549,7 @@
       st.g = game; st.p = p;
       var four = p.tc !== "2H";
       var lim = game.t ? window.MSGEngine.limit(game) : 6, left = game.t ? window.MSGEngine.left(game) : 0;
+      addLamps(lim);
       lamps.forEach(function (l, i) {
         l.g.style.display = i < Math.max(6, lim) ? "" : "none";
         l.g.classList.toggle("on", i < left);
