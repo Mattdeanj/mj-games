@@ -336,7 +336,15 @@ Checked, not a problem:
   Check: tests/gas-cans-turn.test.mjs (fails before, passes after). Before/after:
   /mnt/project-files/msg-fixes/gas-cans-last-action-before-after.png. Still shown, for later (in `js/ui.js`, held by
   the branch below): the actions pill reads "0 actions" while free moves are left.
+- 2026-12-21 11:30 UTC: with Gas Cans working and actions spent, the turn waits for the free moves (10:30 fix), but
+  the rig card's head said "0 actions" and its lamps "0 of 6 actions left". It now says "3 free moves" (2, 1) at 0
+  actions; the lamps read "..., plus 3 free moves" (js/dashboard.js). tests/gas-cans-rig.mjs fails before, passes
+  after. Before/after: /mnt/project-files/msg-fixes/gas-cans-rig-head-before-after.png.
+
 Open:
+- Found 2026-12-21 11:30 UTC, not fixed (in js/ui.js, held by the branch below until 2026-12-22 01:35 UTC): with
+  Gas Cans moves left at 0 actions, the map's actions pill says "0 actions" and the laptop side panel's Here card
+  still offers "Run this trail · 1 action"; say the free moves as the rig card now does.
 - Checked 2026-12-21 08:30 UTC: the browser tests no recent run had used, end to end: journey, passport, trail-list,
   living-trails, stale-pick, close-call-text, dashboard, dice, atlas, reload (on a standalone build), reload-roll,
   twoh-help, motion-switch, trail-art and online-signin (real Socket.IO, via `npx tsx`), plus the h2h (200 games, no

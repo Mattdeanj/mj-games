@@ -537,8 +537,11 @@
         l.g.classList.toggle("on", i < left);
         l.g.classList.toggle("gone", i >= lim);
       });
-      lampBar.setAttribute("aria-label", left + " of " + lim + " actions left");
-      head.querySelector("b").textContent = left + (left === 1 ? " action" : " actions");
+      // Gas Cans moves still to use keep the turn open at 0 actions (engine owed()): say so, not just "0 actions".
+      var free = game.t && game.t.fx && game.t.fx["gas-cans"] ? Math.max(0, 3 - game.t.freeMoves) : 0;
+      var freeText = free + (free === 1 ? " free move" : " free moves");
+      lampBar.setAttribute("aria-label", left + " of " + lim + " actions left" + (free ? ", plus " + freeText : ""));
+      head.querySelector("b").textContent = !left && free ? freeText : left + (left === 1 ? " action" : " actions");
       dmgNum.textContent = String(p.damage);
       dmg.classList.toggle("hot", p.damage > 0);
       SWITCHES.forEach(function (d) {
