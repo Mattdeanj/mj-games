@@ -322,6 +322,9 @@ Checked, not a problem:
   `js/tray.js`. Check: tests/twoh-help.mjs (fails before, passes after). Before/after:
   /mnt/project-files/msg-fixes/twoh-obstacle-help-before-after.png.
 Open:
+- Checked 2026-12-21 07:30 UTC: reduced motion in `js/tray.js`, `js/dashboard.js`, `js/dice-motion.js` and
+  `js/trail-motion.js`: each follows both the system setting and the game's Calm switch. 51 unit tests pass. Nothing
+  to fix outside `js/ui.js` / `css/app.css`, held by the branch below until 2026-12-22 01:35 UTC.
 - Checked 2026-12-21 06:30 UTC: 120 computer-only games through the engine, 2-4 drivers with Weekend and Boss seats
   mixed in one game, quick and trail list games alternating: every computer move accepted, no stuck turn or stall,
   the save survives a JSON round trip each turn. 51 unit tests pass. Nothing to fix outside `js/ui.js` /
