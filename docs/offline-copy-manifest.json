@@ -1,6 +1,6 @@
 {
  "note": "Files of the MJ Games offline copy as last published (tools/artifact-build.mjs --record).",
- "published": "2026-12-22T05:26:29.945Z",
+ "published": "2026-12-22T06:23:22.271Z",
  "files": {
   "client/assets/app-icon/favicon-32.png": "19d32e916be6c990bdd60b83e3ed6e339c72256b41626757c759dab000e4d7c4",
   "client/assets/app-icon/favicon.svg": "017811dcff126d0aed7ddae44d5eab545311a6f0aae4efba84c279b8b9f5a3db",
@@ -383,8 +383,8 @@
   "nw/js/13-projectiles.js": "cdfee528c538e4f8d275f45754586fddb94fbba7e41e4473465f96086fc0d753",
   "nw/js/13a-weapon-cam.js": "db61820d2e48e56690f13569bfc93afadff7bbbc20a1c4c4db71b41ef0c996f1",
   "nw/js/13b-projectile-profiles.js": "c00056800a720dd3fe8d972ee20a999fef718162d0aa914f2c1a1e280c13b83a",
-  "nw/js/14-local-engine.js": "2b4697e1693332f2dc37869b9e3ad4fd70ce9d0bae081f91070f339cf6f2a7ba",
-  "nw/js/15-cpu-ai.js": "a3b705d135e99d8afa0ef1cb6eaf4da5c2e4c7f44c9bcdbf68ed1c793e180862",
+  "nw/js/14-local-engine.js": "44609ec1372867f043b8b70b4f3d34555aa74715190030aa4295ce14e921e40b",
+  "nw/js/15-cpu-ai.js": "480b62e4953dd23be6da7eb1f8e9e91a02a3844952225aba7b7c28ebaf647a2d",
   "nw/js/15a-cpu-tactics.js": "3ea5f0261fbdc8ffa1d3bc0a9ddd8169bff57ca1b2f67425e26b0801c3d028b9",
   "nw/js/15b-cpu-world.js": "92d8a6f064193224850fbfca7d75d32821769ba5292923e6dea09b1b86b2f265",
   "nw/js/15c-cpu-brain.js": "7ba69ee35a8f4bae9f8bce6342b8598f851030f4dc15c32704e1760046a03bb1",
@@ -393,7 +393,7 @@
   "nw/js/15f-cpu-fog.js": "498b5338d2fdb170974049c58296334a98df0385ef9a9052b808730428533a77",
   "nw/js/15g-cpu-patterns.js": "25e816d1a324461a58ce3d544b5837c217497f8e0ee0ca909c52708f7d1ff3b1",
   "nw/js/16-pathfinding.js": "18cdbd961e6385d5df2b08efdaa79c599775116f9cde56f445c7777eaef1514c",
-  "nw/js/17-selection-and-input.js": "d5457ddad9c24299707500c197864f06a69a014b61da5e2a8bc7951765f72811",
+  "nw/js/17-selection-and-input.js": "bbf9884487edb6bbaab58f498234aff6900d60aea8dce868812322a04963fac8",
   "nw/js/17a-stack-groups.js": "c6927ec4d685baa3db9f9ea364a22f9522e95efeb987a070514aabaff0b4c2e6",
   "nw/js/17b-picker-sheet.js": "ac69a6d528f9cc12850a582e1347db93af2adad92a17dbb703ecee54d0830b7a",
   "nw/js/17c-build-keys.js": "4eb29774850ba060cbefcea2fe1101988a4c17c98fa22abc52e70f1182a121e9",
@@ -407,7 +407,7 @@
   "nw/js/21-render-game-and-boot.js": "f373b57e92804d1113306308c92f62714cc6008156876374839f065e3d478488",
   "nw/js/22-premium-core.js": "d5a7d65100bc2992151c4986b4f4d0196a005ed1a544c7c44ef805167a6349e0",
   "nw/js/22a-premium-map.js": "6420e617ba0823bb88fceca8771fb3f1ea17464c6b40aef239cafc6351eca50e",
-  "nw/js/22b-premium-turn.js": "7e3a2afb3b984ca8bca35fd26c64d912ce429e12bbb713a1f88d676b88f350b9",
+  "nw/js/22b-premium-turn.js": "86f6b2dabc6218f69053705cc2d86449510385e1e4c7e9879faabc5cb30015c9",
   "nw/js/22c-premium-info.js": "6b6c9ce4df8c65b378e4d9e14d8f061e76a7ec0271295ecbcb8d42b527fb132c",
   "nw/js/22d-premium-progress.js": "9f259e266ee06b9b67d05cc89ad3114d51f7dc7a1ff16340da93deeaf527c39f",
   "nw/js/22e-lobby-art.js": "b2b52b1a327f5713f62b7ccab631821029b7ac228286a6a3dcfd563d95153f22",
@@ -432,7 +432,7 @@
   "rules/config.json": "57e39fd7105f5de32a097b1135d9d4c62159d8007c84db5ff165820f4f03dd69",
   "rules/map.json": "2bc5f066ec5df82a351f8a0528c5b41a03f730b1ab0144228e489974e7cd4db1",
   "rules/units.json": "73a26a39bd8c37c0409b977e5d511efb12c0a286fbb12bf6eedb27683283fab2",
-  "shared/naval-extras.js": "057d4ac0be4c8f628a17fedc73d77f74e77fd539bdc9ddd35d303d9d605cecf4",
+  "shared/naval-extras.js": "0f2a8630c830f087cce52d07356100d1b201270b6b5249512cb277ada8382416",
   "shared/world-map.js": "c12f64d99f71d88531e8a0ebd102268559ce72535af38d2626fb178b51d33c5c"
  }
 }
