@@ -6,7 +6,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { attachMsgRooms, resetMsgRoomsForTests, roomForTests, pruneRoomsForTests, type MsgSocket } from '../msgRooms';
+import { attachMsgRooms, resetMsgRoomsForTests, roomForTests, pruneRoomsForTests, setFirstSeatForTests, type MsgSocket } from '../msgRooms';
+
+setFirstSeatForTests(0); // these tests script seat 0 as the first mover (the quick game draws it at random)
 
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-require-imports */
 const gameDir = path.join(__dirname, '..', '..', 'client', 'games', 'mud-steel-glory', 'js');

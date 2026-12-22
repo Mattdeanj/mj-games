@@ -231,3 +231,28 @@ test("Re-Gear Kit adds two rerolls on top of 4H or 4L (owner, 2026-12-19)", () =
     assert.equal(E.apply(g, { type: "reroll", dice: [g.attempt.dice[0].id] }).ok, false);
   }
 });
+
+test("first: random draws the first mover from the seed, evenly, without touching the dice", () => {
+  const counts = [0, 0, 0];
+  for (let i = 0; i < 300; i++) {
+    const players = [{ name: "A" }, { name: "B" }, { name: "C" }];
+    const g = E.create({ seed: 5000 + i * 7919, first: "random", players });
+    counts[g.first]++;
+    assert.equal(g.turn, g.first);
+    assert.deepEqual(g.setupOrder, [(g.first + 2) % 3, (g.first + 1) % 3, g.first], "start picks go in reverse turn order");
+    const plain = E.create({ seed: 5000 + i * 7919, players });
+    assert.equal(plain.first, 0);
+    assert.deepEqual(g.deck, plain.deck, "same deck either way");
+  }
+  counts.forEach((n) => assert.ok(n > 70 && n < 130, "seat share " + counts.join("/")));
+});
+
+test("the round counts from the first mover", () => {
+  const g = E.create({ seed: 7, first: 1, players: [{ name: "A" }, { name: "B" }] });
+  E.apply(g, { type: "chooseStart", state: "NH" }); E.apply(g, { type: "chooseStart", state: "NH" });
+  assert.equal(g.turn, 1); assert.equal(g.round, 1);
+  E.apply(g, { type: "endTurn" }); if (g.turn === 1) E.apply(g, { type: "endTurn" });
+  assert.equal(g.turn, 0); assert.equal(g.round, 1);
+  E.apply(g, { type: "endTurn" }); if (g.turn === 0) E.apply(g, { type: "endTurn" });
+  assert.equal(g.turn, 1); assert.equal(g.round, 2);
+});

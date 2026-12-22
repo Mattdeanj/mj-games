@@ -524,7 +524,7 @@ const FIRST_TIPS = {
   select: { title: 'Moving', text: 'Highlighted squares show where this unit can go. Red targets can be attacked. Tap one to see the odds first.' },
   undo: { title: 'Changed your mind?', text: 'Undo takes back your last move, landing, Marine placement or regroup, as long as nothing was revealed.' },
   build: { title: 'Build phase', text: 'Spend materials at your shipyard. New units appear next to it and can act next turn.' },
-  landing: { title: 'Marines ashore', text: 'Marines who land on an island nobody holds take it for your fleet. It pays materials once an Amphibious Assault Ship beside it builds a harbor (2 materials).' },
+  landing: { title: 'Marines ashore', text: 'Marines who land on an island nobody holds take it for your fleet. It pays materials once it has a harbor (2 materials): build one in your build phase while the Marines are still on it, or with an Amphibious Assault Ship beside it.' },
   capture: { title: 'Territory taken', text: 'An island with your harbor pays its number in materials every turn. Take more with Build harbor on an Amphibious Assault Ship beside one (2 materials).' },
   world: { title: 'World map', text: 'Troops move one territory at a time and cross water only on the dashed sea lanes. Drag from your land to another territory to move or attack.' },
   risk: { title: 'Risk battles', text: 'Attackers roll up to 3 dice, defenders up to 2. Highest dice are compared, and ties go to the defender. Blitz keeps rolling for you.' },

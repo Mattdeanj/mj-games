@@ -1174,7 +1174,8 @@ function getLegalBuildActions(state, player) {
   }
 
   state.islands
-    .filter((island) => island.owner === player)
+    // Not an island its Marines took and then left: the rules refuse building there.
+    .filter((island) => island.owner === player && !NavalExtras.islandNeedsMarinesToBuild(state, island, player))
     .forEach((island) => {
       if (!island.hasDock && bank >= 2) {
         actions.push({

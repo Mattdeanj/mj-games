@@ -3195,6 +3195,12 @@ export function attachRoomManager(io: SocketIOServer): void {
           return;
         }
 
+        // An island Marines took by landing: they must still be on it to build there (as offline).
+        if (navalExtras.islandNeedsMarinesToBuild(room.state, island, player)) {
+          emitGameError(socket, 'Your Marines must be on that island to build there.');
+          return;
+        }
+
         const cost = payload.structureType === 'dock' ? 2 : 3;
         if (room.state.players[player]!.bank < cost) {
           emitGameError(socket, 'Not enough resources.');
@@ -3213,6 +3219,7 @@ export function attachRoomManager(io: SocketIOServer): void {
 
         if (payload.structureType === 'dock') {
           nextIsland.hasDock = true;
+          nextIsland.heldByMarines = undefined;
           nextState.units.push(
             createUnitFromRules(
               nextState,

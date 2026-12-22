@@ -2023,6 +2023,12 @@ function applyLocalBuildStructure(structureType, islandRow, islandCol) {
       return;
     }
 
+    // An island your Marines took by landing: they must still be on it to build there.
+    if (NavalExtras.islandNeedsMarinesToBuild(currentGameState, island, currentGameState.activePlayer)) {
+      showToast('Your Marines must be on that island to build there.');
+      return;
+    }
+
     const cost = structureType === 'dock' ? 2 : 3;
     if (currentGameState.players[currentGameState.activePlayer].bank < cost) {
       showToast('Not enough resources.');
@@ -2035,6 +2041,7 @@ function applyLocalBuildStructure(structureType, islandRow, islandCol) {
 
     if (structureType === 'dock') {
       nextIsland.hasDock = true;
+      nextIsland.heldByMarines = undefined;
       nextState.units.push(
         createUnitFromRules(nextState, currentGameState.activePlayer, 'dock', nextIsland.row, nextIsland.col, true),
       );
@@ -2189,6 +2196,7 @@ function applyLocalCaptureIsland(islandRow, islandCol) {
     nextState.players[player].bank -= dockCost;
     island.owner = player;
     island.hasDock = true;
+    island.heldByMarines = undefined;
     nextState.units.push(
       createUnitFromRules(nextState, player, 'dock', island.row, island.col, true),
     );

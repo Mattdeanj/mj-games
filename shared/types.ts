@@ -112,6 +112,8 @@ export interface Island {
   owner: PlayerNumber | null;
   hasDock: boolean;
   hasTower: boolean;
+  /** Set when Marines took the island by landing: building there needs Marines ashore until it has a harbor. */
+  heldByMarines?: UnitOwner;
   storedResources: number;
   territoryId?: string;
   territoryName?: string;

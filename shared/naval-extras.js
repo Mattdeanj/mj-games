@@ -328,8 +328,8 @@
 
   /**
    * Owner, 2026-12-22: Marines (or Raiders) that land on an island nobody holds take it for
-   * their fleet. No harbor comes with it: the island pays nothing until an assault ship builds
-   * one. Frozen, rocky, Harbor Town and tower islands are never taken this way, and world-map
+   * their fleet. No harbor comes with it: the island pays nothing until one is built (by an
+   * assault ship, or in the build phase while Marines are on it). Frozen, rocky, Harbor Town and tower islands are never taken this way, and world-map
    * land keeps its own troop rule (pass isWorld). Returns the islands taken.
    */
   function applyMarineLandings(state, movedUnits, isWorld) {
@@ -347,6 +347,7 @@
       if (island.isFrozen || island.isRocky || island.isHarborTown || island.hasTower || island.hasDock) return;
       if (state.units.some((other) => (other.type === 'tower' || other.type === 'dock') && other.row === island.row && other.col === island.col)) return;
       island.owner = unit.owner;
+      island.heldByMarines = unit.owner;
       const raided = island.storedResources || 0;
       island.storedResources = 0;
       if (raided && state.players && state.players[unit.owner]) state.players[unit.owner].bank += raided;
@@ -357,6 +358,21 @@
       }
     });
     return taken;
+  }
+
+  /**
+   * Owner, 2026-12-22: an island taken by a Marine landing has no harbor. Its holder may build
+   * one (or a tower) in the build phase like on any island it holds, but only while its Marines
+   * (or Raiders) are standing on it. True when such an island has none of them ashore.
+   */
+  function islandNeedsMarinesToBuild(state, island, player) {
+    if (!state || !island || island.hasDock) return false;
+    if (island.heldByMarines === undefined || island.heldByMarines === null || island.heldByMarines !== island.owner) return false;
+    const cells = Array.isArray(island.cells) && island.cells.length ? island.cells : [island];
+    return !state.units.some((unit) => unit.owner === player && unit.hp > 0 &&
+      (unit.type === 'marine' || unit.type === 'marine_raider') &&
+      !unit.transportedByUnitId && !unit.dockedOnCarrierId &&
+      cells.some((cell) => cell.row === unit.row && cell.col === unit.col));
   }
 
   /**
@@ -852,5 +868,6 @@
     getBoardTargets,
     applyBoarding,
     applyMarineLandings,
+    islandNeedsMarinesToBuild,
   };
 });

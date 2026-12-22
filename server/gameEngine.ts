@@ -141,6 +141,7 @@ export const navalExtras = require('../shared/naval-extras.js') as {
   getRamTargets: (unit: Unit, state: GameState, isEnemy: (a: UnitOwner, b: UnitOwner) => boolean) => Unit[];
   applyRam: (state: GameState, rammerId: string, targetId: string, isEnemy: (a: UnitOwner, b: UnitOwner) => boolean) => { ok: boolean; error?: string };
   getBoardTargets: (unit: Unit, state: GameState, isEnemy: (a: UnitOwner, b: UnitOwner) => boolean) => Unit[];
+  islandNeedsMarinesToBuild: (state: GameState, island: GameState['islands'][number], player: UnitOwner) => boolean;
   applyMarineLandings: (state: GameState, units: Unit[], isWorld: boolean) => Array<GameState['islands'][number]>;
   applyBoarding: (state: GameState, marineId: string, targetId: string, isEnemy: (a: UnitOwner, b: UnitOwner) => boolean) => { ok: boolean; error?: string; creditUnitId?: string | null };
   getSpecialWeapon: (unit: Unit | undefined) => { key: string; label: string; reloadCost: number; charges: number; range: number } | null;
@@ -4619,6 +4620,7 @@ export function captureIsland(
 
   // Build dock
   island.hasDock = true;
+  island.heldByMarines = undefined;
   nextState.units.push(
     createUnitFromRules(nextState, player, 'dock', island.row, island.col, true),
   );

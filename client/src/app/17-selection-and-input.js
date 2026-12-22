@@ -1176,6 +1176,8 @@ function renderBuildButtons(state) {
 
   ownedIslands.forEach((island) => {
     const islandLabel = island.territoryName || formatBoardCoordinateLabel(island.row, island.col);
+    // An island your Marines took by landing: its keys show only while they are still on it.
+    if (NavalExtras.islandNeedsMarinesToBuild(state, island, localPlayerNumber)) return;
     if (!island.hasDock) {
       addKey(worksButtons, {
         cost: 2,
@@ -1183,6 +1185,7 @@ function renderBuildButtons(state) {
         icon: unitIcon('dock', ''),
         name: 'Dock',
         target: islandLabel,
+        effect: 'A harbor: the island pays its number every turn',
         onClick: () => buildStructure('dock', island.row, island.col),
       });
     }
