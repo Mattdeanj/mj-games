@@ -1,7 +1,7 @@
 // Mud, Steel & Glory online rooms: create, join, start, turn order, hidden info, computer turns.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { attachMsgRooms, handleMsg, viewFor, resetMsgRoomsForTests, type MsgSocket, type MsgPush } from '../msgRooms';
+import { attachMsgRooms, handleMsg, viewFor, resetMsgRoomsForTests, setFirstSeatForTests, type MsgSocket, type MsgPush } from '../msgRooms';
 
 function fakeSocket(id: string, userId: number, username: string) {
   const sent: { ev: string; data: any }[] = [];
@@ -14,8 +14,9 @@ function fakeSocket(id: string, userId: number, username: string) {
   };
   return s;
 }
-function setup(notify?: (userId: number, m: MsgPush) => void) {
+function setup(notify?: (userId: number, m: MsgPush) => void, first: number | null = 0) {
   resetMsgRoomsForTests();
+  setFirstSeatForTests(first); // these tests script seat 0 as the first mover unless they ask for the draw
   let connect: (s: MsgSocket) => void = () => {};
   const uses: ((s: MsgSocket, n: (e?: Error) => void) => void)[] = [];
   attachMsgRooms({ use: (fn) => uses.push(fn), on: (_ev, fn) => { connect = fn; } }, (token) => {
@@ -154,4 +155,24 @@ test('a room asked for with odd seats (null, a word) opens human seats instead o
   const st = lastState(a);
   assert.deepEqual(st.room.seats.map((s: any) => s.kind), ['human', 'human', 'boss']);
   assert.equal(st.room.seats[2].name, 'Rex');
+});
+
+test('the quick game draws its first mover at random, and the last to move picks a start first', () => {
+  const seen = new Set<number>();
+  for (let i = 0; i < 12; i += 1) {
+    const join = setup(undefined, null);
+    const a = fakeSocket('a', 1, 'ann'), b = fakeSocket('b', 2, 'bob');
+    join(a); join(b);
+    const { code } = a.call('create', { seats: [{ kind: 'human' }, { kind: 'human' }] });
+    b.call('join', { code });
+    assert.ok(a.call('start', { code }).ok);
+    const g = lastState(a).game;
+    assert.ok(g.first === 0 || g.first === 1);
+    assert.equal(g.turn, g.first);
+    assert.deepEqual(g.setupOrder, [1 - g.first, g.first]);
+    seen.add(g.first);
+  }
+  assert.equal(seen.size, 2, 'both seats get the first move across games');
+  setFirstSeatForTests(0);
+  resetMsgRoomsForTests();
 });

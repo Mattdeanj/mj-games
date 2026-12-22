@@ -150,10 +150,11 @@ for (const vp of [{ name: "phone", width: 393, height: 852, isMobile: true, hasT
   check(await page.evaluate(() => window.__msg.g.claimed.t16 != null), vp.name + ": trail claimed with ceremony");
   // solo vs the computer: the CPU picks its start and plays a whole turn by itself
   await page.evaluate(() => localStorage.removeItem("msg-games-v1"));
-  await page.goto(url);
+  await page.goto(url + "&first=random");
   await page.click("#btn-new");
   await page.click('.setup-mode [data-mode="points"]'); await page.click("#btn-start");
-  await page.waitForFunction(() => window.__msg.g && window.__msg.g.setupIndex === 1, null, { timeout: 8000 });
+  // the first mover is drawn at random (quick game), so wait for the human seat's pick, whichever comes first
+  await page.waitForFunction(() => { const g = window.__msg.g; return g && g.phase === "setup" && g.setupOrder[g.setupIndex] === 0; }, null, { timeout: 8000 });
   await page.click(`[data-st="MA"]`, { force: true });
   await page.click("#sheet .key-amber");
   await page.waitForFunction(() => window.__msg.g.phase === "play", null, { timeout: 8000 });

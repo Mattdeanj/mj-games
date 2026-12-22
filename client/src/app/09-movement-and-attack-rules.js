@@ -522,7 +522,7 @@ function getCapturableIslandsForUnit(unit, state) {
       return false;
     }
 
-    if (island.owner !== null && areOwnersAllied(state, island.owner, unit.owner)) {
+    if (island.owner !== null && areOwnersAllied(state, island.owner, unit.owner) && !(island.owner === unit.owner && !island.hasDock)) {
       return false;
     }
 

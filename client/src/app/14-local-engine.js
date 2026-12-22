@@ -304,6 +304,7 @@ function resolveMoveOnState(state, payload, options = {}) {
   resolveAircraftEmbark(postMoveState, units);
   resolveFlagInteractions(postMoveState, units);
   WorldMap.applyTroopCaptures(postMoveState, units, areOwnersAllied);
+  NavalExtras.applyMarineLandings(postMoveState, units, WorldMap.isWorldState(postMoveState));
   WorldMap.consolidateTroops(postMoveState, areOwnersAllied);
   updateWinner(postMoveState);
   return postMoveState;
@@ -2155,7 +2156,8 @@ function applyLocalCaptureIsland(islandRow, islandCol) {
       return;
     }
 
-    if (island.owner !== null && areOwnersAllied(nextState, island.owner, player)) {
+    // Your own island that Marines took by landing has no harbor yet: one may still be built there.
+    if (island.owner !== null && areOwnersAllied(nextState, island.owner, player) && !(island.owner === player && !island.hasDock)) {
       showToast('That island is already controlled by your team.');
       return;
     }

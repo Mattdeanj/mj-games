@@ -524,7 +524,7 @@ const FIRST_TIPS = {
   select: { title: 'Moving', text: 'Highlighted squares show where this unit can go. Red targets can be attacked. Tap one to see the odds first.' },
   undo: { title: 'Changed your mind?', text: 'Undo takes back your last move, landing, Marine placement or regroup, as long as nothing was revealed.' },
   build: { title: 'Build phase', text: 'Spend materials at your shipyard. New units appear next to it and can act next turn.' },
-  landing: { title: 'Marines ashore', text: 'Marines guard an island but do not claim it. To take it for income, sail an Amphibious Assault Ship beside it and press Build harbor (2 materials).' },
+  landing: { title: 'Marines ashore', text: 'Marines who land on an island nobody holds take it for your fleet. It pays materials once an Amphibious Assault Ship beside it builds a harbor (2 materials).' },
   capture: { title: 'Territory taken', text: 'An island with your harbor pays its number in materials every turn. Take more with Build harbor on an Amphibious Assault Ship beside one (2 materials).' },
   world: { title: 'World map', text: 'Troops move one territory at a time and cross water only on the dashed sea lanes. Drag from your land to another territory to move or attack.' },
   risk: { title: 'Risk battles', text: 'Attackers roll up to 3 dice, defenders up to 2. Highest dice are compared, and ties go to the defender. Blitz keeps rolling for you.' },
@@ -701,7 +701,7 @@ onPremiumRender((state) => {
   // Landing Marines on an empty island looks like the way to take it, and nothing happened.
   if (mine && !WorldMap.isWorldState(state) && !premiumProfile.tipsSeen.landing && state.units.some((unit) => unit.owner === state.activePlayer
     && (unit.type === 'marine' || unit.type === 'marine_raider') && !unit.transportedByUnitId
-    && (state.islands || []).some((island) => island.owner !== unit.owner && !island.isHarborTown
+    && (state.islands || []).some((island) => !island.hasDock && !island.isHarborTown
       && (island.cells || [island]).some((cell) => cell.row === unit.row && cell.col === unit.col)))) queueTip('landing');
   // The red counts on move squares (applyDangerPreview) had no word on a phone: their
   // explanation lived only in a hover title.

@@ -180,8 +180,9 @@ function resolveMapDataForSettings(settings = gameSetupSettings) {
       return cells;
     };
 
-    const leftShipyard = { player: 1, row: 5, col: 1 };
-    const rightShipyard = { player: 2, row: 5, col: 9 };
+    // Owner, 2026-12-22: each side's shipyard sits on its back row (was one square in).
+    const leftShipyard = { player: 1, row: 5, col: 0 };
+    const rightShipyard = { player: 2, row: 5, col: 10 };
 
     return {
       ...currentMapData,
@@ -273,8 +274,9 @@ function resolveMapDataForSettings(settings = gameSetupSettings) {
   }
 
   const centerRow = Math.floor(currentMapData.gridSize / 2);
-  const leftCol = 1;
-  const rightCol = currentMapData.gridSize - 2;
+  // Owner, 2026-12-22: each side's shipyard sits on its back row (was one square in).
+  const leftCol = 0;
+  const rightCol = currentMapData.gridSize - 1;
 
   return {
     ...currentMapData,

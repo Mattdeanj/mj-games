@@ -408,6 +408,9 @@
       g = E.create({
         targetScore: Number($("#target-score").value) || undefined,
         mode: s.mode === "expedition" ? "expedition" : "points",
+        // Quick game: the first mover is drawn at random (owner, 2026-12-22). The test hook keeps
+        // seat 1 first so scripted checks know whose turn it is; ?hook=1&first=random tests the draw.
+        first: s.mode === "expedition" || (/[?&]hook=1/.test(location.search) && !/[?&]first=random/.test(location.search)) ? undefined : "random",
         players: s.seats.slice(0, s.count).map(function (p, i) { return { name: (p.name || "").trim() || "Driver " + (i + 1), rig: p.rig, cpu: p.kind !== "human", level: p.kind === "human" ? null : p.kind }; })
       });
       save();

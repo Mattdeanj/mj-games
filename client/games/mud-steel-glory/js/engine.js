@@ -73,10 +73,17 @@
     // Starting hands by turn order (owner, 2026-12-06): the first to move earns all their gear;
     // the second starts with 2, the third with 3, the fourth with 4.
     g.players.forEach(function (p, i) { var n = START_GEAR[i] || 0; for (var k = 0; k < n; k++) draw(g, p); });
+    // Who moves first: seat 1 unless asked. first: "random" draws a seat from the seed without
+    // touching the dice stream (owner, 2026-12-22: the quick game's first mover is random).
+    var n = g.players.length, first = 0;
+    if (opts.first === "random") { var h = Math.imul(seed ^ 0x51ed270b, 0x9e3779b1); h ^= h >>> 15; first = (h >>> 0) % n; }
+    else if (opts.first > 0 && opts.first < n) first = opts.first | 0;
+    g.first = first; g.turn = first;
     // Starting states are picked in reverse turn order (the last player picks first).
-    g.setupOrder = g.players.map(function (p) { return p.id; }).reverse();
+    g.setupOrder = g.players.map(function (p, i) { return (first + i) % n; }).reverse();
     if (g.mode === "expedition") { dealTickets(g); log(g, "New expedition. First to finish all " + SLOTS + " trails on their list wins."); }
     else log(g, "New game. First to " + g.targetScore + " points wins.");
+    if (opts.first === "random") log(g, g.players[first].name + " drew the first move.");
     return g;
   }
 
@@ -207,7 +214,7 @@
       : why === "out of actions" ? ender.name + " ran out of actions in " + where + "."
       : ender.name + " parked in " + where + (why && why !== "ended" ? " (" + why + ")" : "") + ".", "end");
     g.turn = (g.turn + 1) % g.players.length;
-    if (g.turn === 0) g.round++;
+    if (g.turn === (g.first || 0)) g.round++;
     startTurn(g, ev);
   }
 

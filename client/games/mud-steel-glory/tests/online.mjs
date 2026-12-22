@@ -21,6 +21,7 @@ const url = `http://127.0.0.1:${server.address().port}/games/mud-steel-glory/?ho
 const live = process.argv.includes("--socket");
 let connect, io;
 rooms.resetMsgRoomsForTests();
+rooms.setFirstSeatForTests(0); // the quick game draws its first mover at random; this script expects seat 1
 if (live) {
   const { Server } = await import(process.env.SOCKET_IO_MODULE || "socket.io");
   io = new Server(server);

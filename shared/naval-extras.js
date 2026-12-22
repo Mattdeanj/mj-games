@@ -327,6 +327,39 @@
   }
 
   /**
+   * Owner, 2026-12-22: Marines (or Raiders) that land on an island nobody holds take it for
+   * their fleet. No harbor comes with it: the island pays nothing until an assault ship builds
+   * one. Frozen, rocky, Harbor Town and tower islands are never taken this way, and world-map
+   * land keeps its own troop rule (pass isWorld). Returns the islands taken.
+   */
+  function applyMarineLandings(state, movedUnits, isWorld) {
+    if (isWorld || !state || !Array.isArray(state.islands)) return [];
+    const taken = [];
+    (movedUnits || []).forEach((unit) => {
+      if (!unit || (unit.type !== 'marine' && unit.type !== 'marine_raider')) return;
+      if (unit.hp <= 0 || unit.transportedByUnitId || unit.dockedOnCarrierId) return;
+      if (!state.units.some((other) => other.id === unit.id)) return;
+      const island = state.islands.find((candidate) => {
+        const cells = Array.isArray(candidate.cells) && candidate.cells.length ? candidate.cells : [candidate];
+        return cells.some((cell) => cell.row === unit.row && cell.col === unit.col);
+      });
+      if (!island || (island.owner !== null && island.owner !== undefined)) return;
+      if (island.isFrozen || island.isRocky || island.isHarborTown || island.hasTower || island.hasDock) return;
+      if (state.units.some((other) => (other.type === 'tower' || other.type === 'dock') && other.row === island.row && other.col === island.col)) return;
+      island.owner = unit.owner;
+      const raided = island.storedResources || 0;
+      island.storedResources = 0;
+      if (raided && state.players && state.players[unit.owner]) state.players[unit.owner].bank += raided;
+      taken.push(island);
+      if (state.log) {
+        state.log.push('Player ' + unit.owner + ' Marines took ' + (island.territoryName || 'island (' + island.row + ', ' + island.col + ')') +
+          (raided ? ' and seized ' + raided + ' stored resources.' : '.'));
+      }
+    });
+    return taken;
+  }
+
+  /**
    * Marines take a crippled enemy ship: it changes sides with 1 HP and can't act
    * this turn. The boarding party becomes its crew (the marine unit is used up).
    * Anything the enemy had aboard is lost.
@@ -818,5 +851,6 @@
     canUnitBoard,
     getBoardTargets,
     applyBoarding,
+    applyMarineLandings,
   };
 });

@@ -154,7 +154,7 @@ const summary = (state) => ({
 // Same destination on both sides: pick from the squares both engines allow (movement parity covers the rest).
 const failures = [];
 let cases = 0;
-const happened = { mine: 0, flagPickup: 0, flagWin: 0, flagReturn: 0, delivered: 0, pickedUp: 0, seal: 0, marine: 0, landed: 0 };
+const happened = { mine: 0, flagPickup: 0, flagWin: 0, flagReturn: 0, delivered: 0, pickedUp: 0, seal: 0, marine: 0, landed: 0, islandTaken: 0 };
 const BATCH = 10;
 for (let i = 0; i < boards.length; i += BATCH) {
   const batch = boards.slice(i, i + BATCH).map((board) => {
@@ -202,6 +202,7 @@ for (let i = 0; i < boards.length; i += BATCH) {
       if (/SEAL Team/.test(log)) happened.seal += 1;
       if (/boarded|infantry unit/.test(log)) happened.marine += 1;
       if (/landed on/.test(log)) happened.landed += 1;
+      if (/Marines took/.test(log)) happened.islandTaken += 1;
       const s = summary(serverState); const c = summary(clientState);
       for (const part of Object.keys(s)) {
         if (JSON.stringify(s[part]) === JSON.stringify(c[part])) continue;

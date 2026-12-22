@@ -339,6 +339,8 @@ export function handleMsg(socket: MsgSocket, event: string, payload: Json): Json
       room.game = Engine.create({
         targetScore: room.targetScore || undefined,
         mode: room.mode || 'points',
+        // Owner, 2026-12-22: the quick game's first mover is drawn at random.
+        first: (room.mode || 'points') === 'points' ? (firstSeatForTests ?? 'random') : undefined,
         players: room.seats.map((s) => ({ name: s.name, rig: s.rig, cpu: s.kind !== 'human', level: s.kind === 'human' ? null : s.kind })),
       });
       room.updated = Date.now();
@@ -441,6 +443,10 @@ export function attachMsgRooms(nsp: MsgNamespace, verify: (token: string) => Msg
 }
 
 /** Tests only. */
+/** Tests script a fixed turn order: pass a seat to make it move first, null for the real random draw. */
+let firstSeatForTests: number | null = null;
+export function setFirstSeatForTests(seat: number | null): void { firstSeatForTests = seat; }
+
 export function resetMsgRoomsForTests(): void {
   rooms.clear(); sockets.clear(); profiles.clear();
   visible.clear(); lastTurnKey.clear(); lastPushAt.clear(); lastReactAt.clear(); notifier = null;

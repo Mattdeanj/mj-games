@@ -219,8 +219,8 @@ function buildStraitMapData(
     cells: territory.cells.map((cell) => ({ ...cell })),
   }));
 
-  const leftShipyard = { player: 1 as const, row: 5, col: 1 };
-  const rightShipyard = { player: 2 as const, row: 5, col: 9 };
+  const leftShipyard = { player: 1 as const, row: 5, col: 0 };
+  const rightShipyard = { player: 2 as const, row: 5, col: 10 };
 
   return {
     ...baseMapData,
@@ -508,8 +508,8 @@ function resolveMapDataForSettings(
   }
 
   const centerRow = Math.floor(baseMapData.gridSize / 2);
-  const leftCol = 1;
-  const rightCol = baseMapData.gridSize - 2;
+  const leftCol = 0;
+  const rightCol = baseMapData.gridSize - 1;
 
   return {
     ...baseMapData,

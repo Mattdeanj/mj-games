@@ -141,6 +141,7 @@ export const navalExtras = require('../shared/naval-extras.js') as {
   getRamTargets: (unit: Unit, state: GameState, isEnemy: (a: UnitOwner, b: UnitOwner) => boolean) => Unit[];
   applyRam: (state: GameState, rammerId: string, targetId: string, isEnemy: (a: UnitOwner, b: UnitOwner) => boolean) => { ok: boolean; error?: string };
   getBoardTargets: (unit: Unit, state: GameState, isEnemy: (a: UnitOwner, b: UnitOwner) => boolean) => Unit[];
+  applyMarineLandings: (state: GameState, units: Unit[], isWorld: boolean) => Array<GameState['islands'][number]>;
   applyBoarding: (state: GameState, marineId: string, targetId: string, isEnemy: (a: UnitOwner, b: UnitOwner) => boolean) => { ok: boolean; error?: string; creditUnitId?: string | null };
   getSpecialWeapon: (unit: Unit | undefined) => { key: string; label: string; reloadCost: number; charges: number; range: number } | null;
   getSpecialWeaponCharges: (type: UnitType) => number;
@@ -3167,6 +3168,7 @@ export function applyMove(
   resolveAircraftEmbark(postMoveState, units);
   resolveFlagInteractions(postMoveState, units);
   worldMapRules.applyTroopCaptures(postMoveState, units, areOwnersAllied);
+  navalExtras.applyMarineLandings(postMoveState, units, worldMapRules.isWorldState(postMoveState));
   worldMapRules.consolidateTroops(postMoveState, areOwnersAllied);
   updateWinner(postMoveState);
   return postMoveState;
@@ -4570,7 +4572,7 @@ export function captureIsland(
   }
 
   // Your own or a teammate's island has nothing to capture (as offline).
-  if (island.owner !== null && areOwnersAllied(nextState, island.owner, player)) {
+  if (island.owner !== null && areOwnersAllied(nextState, island.owner, player) && !(island.owner === player && !island.hasDock)) {
     nextState.log.push(
       `Cannot capture island (${islandRow}, ${islandCol}): already controlled by your team.`,
     );
