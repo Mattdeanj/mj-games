@@ -12,6 +12,8 @@
 // Frame: x east, y up, z south. The rig's own axes: +x right, +y up, -z forward.
 // trail control speeds: low, medium, high (1.5, 3 and 5 mph)
 export const CRAWL_MS = [0.67, 1.34, 2.24];
+// the sway bar reconnects by itself above 45 mph; trail turn assist works below 12 mph
+export const SWAY_AUTO_MS = 20.1, TURN_ASSIST_MS = 5.4;
 import { SURFACES, MODES, ROCK, SAND, MUD, SNOW, BED } from "./surfaces.js";
 import { PRESSURES } from "./rigs.js";
 
@@ -90,7 +92,7 @@ export class Vehicle {
     this.m = new Float64Array(9);                // rotation matrix, columns right / up / back
     // --- the rig card
     this.tc = "4H"; this.frontLock = false; this.rearLock = false; this.sway = false; this.mode = "auto"; this.pressure = 0;
-    this.crawl = false; this.crawlSpeed = 0; this.crawlI = 0;      // trail control: on/off, speed step (0 low, 1 medium, 2 high), its integrator
+    this.crawl = false; this.crawlSpeed = 0; this.crawlI = 0; this.turnAssist = false; this.pivotK = 0;      // trail control: on/off, speed step (0 low, 1 medium, 2 high), its integrator
     // --- the rest
     this.damage = 0; this.events = [];
     this.winch = null;                           // { ax, ay, az, len, pull: bool, tension }
@@ -136,6 +138,7 @@ export class Vehicle {
     if (tc === "2H") { this.frontLock = this.rearLock = false; this.sway = false; }
     else if (!this.canLock()) this.frontLock = this.rearLock = false;
     if (tc !== "4L") this.crawl = false;
+    if (tc === "2H") this.turnAssist = false;
   }
 
   step(dt, input) {
@@ -157,7 +160,7 @@ export class Vehicle {
     let air = true; for (const wh of this.wheels) if (wh.contact) air = false;
     this.airborne = air ? this.airborne + dt : 0;
     // sway bar reconnects itself at speed, as the real ones do
-    if (this.sway && Math.abs(this.fwdSpeed) > 14) { this.sway = false; this.events.push({ type: "sway-auto" }); }
+    if (this.sway && Math.abs(this.fwdSpeed) > SWAY_AUTO_MS) { this.sway = false; this.events.push({ type: "sway-auto" }); }
   }
 
   _sub(h, input) {
@@ -177,7 +180,9 @@ export class Vehicle {
     for (let i = 0; i < 4; i++) {
       const wh = W[i];
       const st = wh.front ? 1 : 0;
-      const fwx = st ? fx0 * cs + rx * sn : fx0, fwy = st ? fy0 * cs + ry * sn : fy0, fwz = st ? fz0 * cs + rz * sn : fz0;
+      // with turn assist working, the dragged inside rear lets the tail step out: the rear tyres track as if turned a little the other way
+      const rs = !st && this.pivotK > 0 ? -this.steer * 0.42 * this.pivotK : 0, wc = st ? cs : rs ? Math.cos(rs) : 1, wsn = st ? sn : rs ? Math.sin(rs) : 0;
+      const fwx = fx0 * wc + rx * wsn, fwy = fy0 * wc + ry * wsn, fwz = fz0 * wc + rz * wsn;
       wh.fwx = fwx; wh.fwy = fwy; wh.fwz = fwz; wh.steer = st ? this.steer : 0;
       const cx = p[0] + rx * wh.lx + ux * yw0 + bx * wh.lz, cy = p[1] + ry * wh.lx + uy * yw0 + by * wh.lz, cz = p[2] + rz * wh.lx + uz * yw0 + bz * wh.lz;
       let best = -1e9, bi = 2, bpx = 0, bpy = 0, bpz = 0;
@@ -276,6 +281,16 @@ export class Vehicle {
       if (!(thr > 0.02 && dir === gearDir && Math.abs(thr * Fmax) > Fc * gearDir)) { Fd = Fc; crawling = true; }
     } else this.crawlI = 0;
     this.crawling = crawling;
+    // trail turn assist: near full lock at low speed the inside rear brake drags, and the rig pivots round that wheel.
+    // Needs four-wheel drive and both lockers open (a locked axle would fight it).
+    const lockFrac = Math.abs(this.steer) / (this.rig.steer * Math.PI / 180);
+    const pivot = this.turnAssist && this.tc !== "2H" && !this.frontLock && !this.rearLock && Math.abs(fwd) < TURN_ASSIST_MS && lockFrac > 0.55
+      ? Math.min(1, (lockFrac - 0.55) / 0.25) : 0;
+    this.pivoting = pivot > 0 && (thr > 0.02 || crawling);
+    // the brake's drag, and the engine pushing that much harder against it so the rig keeps its pace
+    const pivotF = this.pivoting ? 0.3 * this.mass * G * pivot : 0;
+    this.pivotK = this.pivoting ? pivot : 0;
+    if (pivotF) Fd += (Fd < 0 ? -1 : 1) * pivotF * 0.85;
     this.drive = Fd;
     const T = Math.abs(Fd) * r, sgn = Fd < 0 ? -1 : 1;
     // traction-control strength: the rig brakes a spinning wheel to push drive across an open axle
@@ -343,6 +358,9 @@ export class Vehicle {
       let fxw = wh.fx;
       // brakes (and the handbrake on the rear axle): hold like a spring, slide at the limit
       const bcmd = Math.max(brake, autoHold ? 1 : 0, (!wh.front && input.handbrake) ? 1 : 0);
+      // the dragging inside rear brake takes about half of what the engine is pushing with, so the rig keeps moving
+      const inner = pivotF > 0 && i === (this.steer > 0 ? 3 : 2);
+      if (inner) fxw -= sgn * Math.min(limit * 0.9, pivotF);
       if (bcmd > 0.01) {
         wh.dLong += vl * h;
         const kb = 160000, cb = 9000;
@@ -365,7 +383,8 @@ export class Vehicle {
       const vroll = Math.abs(vl) + wh.spin * 0.5;
       wh.dLat = (wh.dLat + vs * h) / (1 + vroll * h / sigma);
       let fyw = -(kLat * wh.dLat + 1400 * vs);
-      const room = Math.sqrt(Math.max(0, limit * limit - fxw * fxw)) * (wh.spin > 1 ? 0.75 : 1);
+      let room = Math.sqrt(Math.max(0, limit * limit - fxw * fxw)) * (wh.spin > 1 ? 0.75 : 1);
+      if (pivotF > 0 && !wh.front) room *= inner ? 0.25 : 0.6;      // the dragged tyre and its partner let the tail come round
       if (fyw > room) { fyw = room; wh.dLat = -fyw / kLat; } else if (fyw < -room) { fyw = -room; wh.dLat = -fyw / kLat; }
       wh.slip = Math.min(1, Math.hypot(fxw, fyw) / (limit + 1));
       wh.fy = fyw;

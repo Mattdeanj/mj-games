@@ -28,14 +28,57 @@ export class World {
         const k = KEY(cx, cz); let l = this.rockGrid.get(k); if (!l) this.rockGrid.set(k, l = []); l.push(r);
       }
     });
-    this.hasRocks = this.rocks.length > 0;
+    // the shapes named obstacles are built from (tools/rig-hero/obstacles.py): ledges, slabs, humps and notches
+    this.feats = (meta.feats || []).map(f => {
+      const t = f[0], p = f.slice(4), o = { t, x: f[1], z: f[2], c: Math.cos(f[3]), s: Math.sin(f[3]), p };
+      // u0..u1 along the trail and half-width vw: where the shape is not zero
+      if (t === "L") { o.u0 = -0.9; o.u1 = p[2] + 0.6; o.vw = p[1]; } else if (t === "H") { o.u0 = -p[2]; o.u1 = p[2]; o.vw = p[1]; }
+      else if (t === "S") { o.u0 = -p[2] / 2; o.u1 = p[2] / 2; o.vw = p[1] + 1.5; } else { o.u0 = -p[2] / 2; o.u1 = p[2] / 2; o.vw = p[1]; }
+      o.R = Math.hypot(Math.max(-o.u0, o.u1), o.vw);
+      return o;
+    });
+    this.featGrid = new Map();
+    this.feats.forEach(f => {
+      for (let cz = Math.floor((f.z - f.R) / 4); cz <= Math.floor((f.z + f.R) / 4); cz++) for (let cx = Math.floor((f.x - f.R) / 4); cx <= Math.floor((f.x + f.R) / 4); cx++) {
+        const k = KEY(cx, cz); let l = this.featGrid.get(k); if (!l) this.featGrid.set(k, l = []); l.push(f);
+      }
+    });
+    this.hasRocks = this.rocks.length > 0 || this.feats.length > 0;
+    this.obstacles = meta.obstacles || [];
+  }
+
+  // Height one obstacle shape adds at a point.
+  featAdd(f, x, z) {
+    const dx = x - f.x, dz = z - f.z, u = dx * f.c + dz * f.s, v = -dx * f.s + dz * f.c, av = Math.abs(v);
+    if (av >= f.vw || u <= f.u0 || u >= f.u1) return 0;
+    // every shape carries the same broken, blocky surface: facets about a metre across
+    const rough = 1 + 0.1 * Math.sin(u * 2.9 + v * 1.3) * Math.sin(v * 3.3 - u * 0.7) + 0.06 * Math.sin(u * 6.1) * Math.sin(v * 5.3);
+    const raw = this._feat(f, u, v, av);
+    return raw > 0 ? raw * rough : 0;
+  }
+  _feat(f, u, v, av) {
+    const p = f.p;
+    const sm = (a, b, t) => { t = (t - a) / (b - a); return t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t); };
+    if (f.t === "L") {                                   // h, w, run, tilt, seed
+      const uu = u + 0.35 * Math.sin(v * 1.3 + p[4]) + 0.2 * Math.sin(v * 3.1 + p[4] * 2);
+      if (uu <= -0.25 || uu >= p[2]) return 0;
+      return p[0] * (1 + p[3] * v / p[1] * 0.5) * sm(-0.25, 0.25, uu) * (1 - sm(p[2] * 0.4, p[2], uu)) * (1 - sm(p[1] - 1, p[1], av));
+    }
+    if (f.t === "H") { const q = u / p[2]; return p[0] * Math.pow(1 - q * q, 1.5) * (1 - sm(p[1] - 1, p[1], av)); }       // h, w, a
+    const ends = sm(f.u0, f.u0 + 2.8, u) * (1 - sm(f.u1 - 2.8, f.u1, u));
+    if (f.t === "S") {                                   // h, w, len, side
+      const across = Math.max(0, Math.min(1, 0.5 + p[3] * v / (2 * p[1])));
+      return p[0] * across * (1 - sm(p[1], p[1] + 1.5, av)) * ends;
+    }
+    return p[0] * Math.max(0, Math.min(1, (av - 0.2) / 1.15)) * (1 - sm(p[1] - 1, p[1], av)) * ends;        // N: h, w, len
   }
 
   // Height a rock adds at a point (0 away from the rocks).
   rockAt(x, z) {
-    const l = this.rockGrid.get(KEY(Math.floor(x / 4), Math.floor(z / 4)));
-    if (!l) return 0;
+    const k = KEY(Math.floor(x / 4), Math.floor(z / 4)), l = this.rockGrid.get(k), fl = this.featGrid.get(k);
     let top = 0;
+    if (fl) for (let i = 0; i < fl.length; i++) { const h = this.featAdd(fl[i], x, z); if (h > top) top = h; }
+    if (!l) return top;
     for (let i = 0; i < l.length; i++) {
       const r = l[i], dx = x - r[0], dz = z - r[1], q2 = (dx * dx + dz * dz) / (r[2] * r[2]);
       if (q2 < 1) { const h = r[3] * (1 - Math.pow(q2, 1.2)); if (h > top) top = h; }

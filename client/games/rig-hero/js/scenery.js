@@ -158,9 +158,41 @@ export class Rocks {
     }
     this.geo = new THREE.BufferGeometry(); this.geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); this.geo.setIndex(idx); this.geo.computeVertexNormals();
     const c = (PALETTES[world.meta.biome] || PALETTES.forest).cls[ROCK];
+    // ledges, slabs, humps and notches: drawn from the same height function the rig drives on
+    this.fby = new Map(); this.pending = new Set();
+    for (const f of world.feats) { const k = Math.floor(f.x / world.NS) + "," + Math.floor(f.z / world.NS); let l = this.fby.get(k); if (!l) this.fby.set(k, l = []); l.push(f); }
+    this.fmat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, flatShading: true, envMapIntensity: 0.25 });
+    this.fcol = [c[0] * 0.5, c[1] * 0.47, c[2] * 0.45];
     this.mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(c[0] * 0.62, c[1] * 0.6, c[2] * 0.58), roughness: 1, metalness: 0, flatShading: true, envMapIntensity: 0.25 });
   }
+  // One obstacle shape as a mesh, or null while a tile it stands on has not loaded yet.
+  _feat(f) {
+    const w = this.world, D = 0.25, nu = Math.ceil((f.u1 - f.u0) / D) + 1, nv = Math.ceil(2 * f.vw / D) + 1;
+    for (const [a, b] of [[f.u0, -f.vw], [f.u0, f.vw], [f.u1, -f.vw], [f.u1, f.vw]]) if (!w.nearTile(f.x + a * f.c - b * f.s, f.z + a * f.s + b * f.c)) return null;
+    const pos = new Float32Array(nu * nv * 3), col = new Float32Array(nu * nv * 3), add = new Float32Array(nu * nv), idx = [];
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+      const u = f.u0 + i * D, v = -f.vw + j * D, x = f.x + u * f.c - v * f.s, z = f.z + u * f.s + v * f.c, a = w.featAdd(f, x, z), o = (j * nu + i) * 3;
+      add[j * nu + i] = a; pos[o] = x; pos[o + 1] = w.ground(x, z) + (a > 0.004 ? a : -0.12); pos[o + 2] = z;
+      const n = 0.82 + ((Math.sin(x * 2.3 + z * 1.7) + Math.sin(x * 0.71 - z * 1.13)) * 0.5 + 1) * 0.18 - Math.min(0.12, a * 0.1);
+      col[o] = this.fcol[0] * n; col[o + 1] = this.fcol[1] * n; col[o + 2] = this.fcol[2] * n;
+    }
+    for (let j = 0; j < nv - 1; j++) for (let i = 0; i < nu - 1; i++) {
+      const a = j * nu + i, b = a + 1, c = a + nu, d = c + 1;
+      if (add[a] > 0.004 || add[b] > 0.004 || add[c] > 0.004 || add[d] > 0.004) idx.push(a, c, b, b, c, d);
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, this.fmat); m.castShadow = true; m.receiveShadow = true; return m;
+  }
+  _feats(tile) {
+    const key = tile.tx + "," + tile.tz, l = this.fby.get(key); if (!l) return;
+    const made = this.fmesh = this.fmesh || new Map(); let list = made.get(key); if (!list) made.set(key, list = new Map());
+    let wait = false;
+    for (const f of l) { if (list.has(f)) continue; const m = this._feat(f); if (m) { list.set(f, m); this.scene.add(m); } else wait = true; }
+    if (wait) this.pending.add(tile); else this.pending.delete(tile);
+  }
   add(tile) {
+    this.live = this.live || new Set(); this.live.add(tile);
+    this._feats(tile); for (const t of [...this.pending]) if (t !== tile) this._feats(t);
     const l = this.by.get(tile.tx + "," + tile.tz); if (!l || this.tiles.has(tile)) return;
     const w = this.world, im = new THREE.InstancedMesh(this.geo, this.mat, l.length), m = new THREE.Matrix4(), sh = new THREE.Matrix4(), col = new THREE.Color();
     l.forEach((r, i) => {
@@ -173,8 +205,13 @@ export class Rocks {
     im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere();
     this.scene.add(im); this.tiles.set(tile, im);
   }
-  remove(tile) { const im = this.tiles.get(tile); if (im) { this.scene.remove(im); im.dispose(); this.tiles.delete(tile); } }
-  dispose() { for (const t of [...this.tiles.keys()]) this.remove(t); this.geo.dispose(); this.mat.dispose(); }
+  remove(tile) {
+    const im = this.tiles.get(tile); if (im) { this.scene.remove(im); im.dispose(); this.tiles.delete(tile); }
+    if (this.live) this.live.delete(tile); this.pending.delete(tile);
+    const key = tile.tx + "," + tile.tz, list = this.fmesh && this.fmesh.get(key);
+    if (list) { for (const m of list.values()) { this.scene.remove(m); m.geometry.dispose(); } this.fmesh.delete(key); }
+  }
+  dispose() { for (const t of [...(this.live || [])]) this.remove(t); this.geo.dispose(); this.mat.dispose(); this.fmat.dispose(); }
 }
 
 // ---------------------------------------------------------------- water

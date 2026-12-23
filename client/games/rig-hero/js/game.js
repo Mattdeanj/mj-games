@@ -30,6 +30,7 @@ export class Game {
     this.input = app.input; this.sound = app.sound;
     this.running = false; this.paused = false; this.done = false;
     this.clock = 0; this.penalty = 0; this.points = 0; this.resets = 0; this.started = false;
+    this.obNext = 0; this.obState = []; this.obTold = -1; this.obHelp = false;
     this.s = 0; this.pi = 0; this.stage = -1; this.checkS = 0; this.cam = 0; this.camYaw = 0; this.camPitch = 0; this.drag = null; this.orbit = 0; this.orbitT = 0;
     this.uses = { "traction-boards": 3, shovel: 3, "spare-tire": 1, "zip-ties": 1, "rooftop-tent": 1, "tow-strap": this.gear.has("tow-strap") ? 1 : 0 };
     this.stuckT = 0; this.hintCool = 0; this.busy = 0; this.busyWhat = ""; this.drone = 0; this.acc = 0; this.offT = 0; this.stageResets = 0; this.stageLog = [];
@@ -126,6 +127,21 @@ export class Game {
     this.pi = w.nearestOnPath(v.p[0], v.p[2], this.pi, 90); const off = w.nd;
     if (off < 30) this.s = w.ns;
     w.want(this.s);
+    // named obstacles: announce the next one as it comes up, tick it off once the rig is past it
+    const ob = w.obstacles[this.obNext];
+    if (ob && !this.done) {
+      if (this.obTold !== this.obNext && this.s > ob.s0 - 45 && this.s < ob.s1) {
+        this.obTold = this.obNext; this.obHelp = false;
+        this.hud.flash(ob.name, "Obstacle " + (this.obNext + 1) + " of " + w.obstacles.length); this.hud.say(this.settings.units === "km" ? ob.note : ob.note.replace(/(\d+) cm/g, (m, n) => Math.round(n / 2.54) + " in").replace(/(\d+) m\b/g, (m, n) => Math.round(n * 3.281) + " ft"), 7);
+      }
+      if (this.s > ob.s1 + 6) {
+        const clean = this.obTold === this.obNext && !this.obHelp;
+        this.obState[this.obNext] = clean ? "done" : "skip";
+        if (this.obTold === this.obNext) this.hud.say(clean ? "Conquered: " + ob.name + "." : ob.name + ": passed with a lift back to the trail.", 4);
+        if (clean) this.sound.click();
+        this.obNext++; this.obHelp = false;
+      }
+    }
     if (!this.done && this.s >= w.length - 8) this._finish();
     // events from the physics
     for (const e of v.events) {
@@ -218,13 +234,14 @@ export class Game {
     if (!v[prop] && !v.canLock()) { this.hud.say(v.tc === "2H" ? "Lockers need four-wheel drive." : "The lockers need low range (4L). Air Lockers work in 4H too."); return; }
     if (!v[prop] && Math.abs(v.fwdSpeed) > 9) { this.hud.say("Slow down to lock an axle."); return; }
     v[prop] = !v[prop];
-    this.hud.say((which === "front" ? "Front" : "Rear") + " locker " + (v[prop] ? "on." : "off."), 2);
+    const ta = v[prop] && v.turnAssist; if (ta) v.turnAssist = false;
+    this.hud.say((which === "front" ? "Front" : "Rear") + " locker " + (v[prop] ? "on." : "off.") + (ta ? " Turn assist off." : ""), 2);
     this._click();
   }
   toggleSway() {
     const v = this.veh;
     if (!v.sway && v.tc === "2H") { this.hud.say("The sway bar disconnect needs 4H or 4L."); return; }
-    if (!v.sway && Math.abs(v.fwdSpeed) > 12) { this.hud.say("Slow down to disconnect the sway bar."); return; }
+    if (!v.sway && Math.abs(v.fwdSpeed) > 20) { this.hud.say("Slow down to disconnect the sway bar."); return; }
     v.sway = !v.sway; this.hud.say(v.sway ? "Sway bar disconnected: the front axle can flex." : "Sway bar connected.", 2.5); this._click();
   }
   // Trail control, which Toyota and Lexus call Crawl Control: low range only, three speeds.
@@ -241,6 +258,14 @@ export class Game {
     const v = this.veh; i = Math.max(0, Math.min(2, i)); if (i === v.crawlSpeed) return;
     v.crawlSpeed = i; if (v.crawl) this.hud.say(this.crawlName() + ": " + ["low, 1.5 mph", "medium, 3 mph", "high, 5 mph"][i] + ".", 2);
     this._click();
+  }
+  // Trail turn assist: drags the inside rear brake near full lock so the rig pivots round that wheel.
+  toggleTurnAssist() {
+    const v = this.veh;
+    if (!v.turnAssist && v.tc === "2H") { this.hud.say("Turn assist needs 4H or 4L."); return; }
+    if (!v.turnAssist && (v.frontLock || v.rearLock)) { this.hud.say("Turn assist needs both lockers off."); return; }
+    v.turnAssist = !v.turnAssist;
+    this.hud.say(v.turnAssist ? "Turn assist on: under 12 mph, full lock brakes the inside rear wheel and the rig pivots round it." : "Turn assist off.", v.turnAssist ? 4 : 2); this._click();
   }
   setMode(id) { this.veh.mode = id; this._click(); }
   cycleMode() { const i = MODES.findIndex(m => m.id === this.veh.mode); this.setMode(MODES[(i + 1) % MODES.length].id); this.hud.say("Terrain: " + MODES.find(m => m.id === this.veh.mode).name, 1.5); }
@@ -291,6 +316,7 @@ export class Game {
     const free = this.uses["tow-strap"] > 0 && !toCheckpoint;
     if (free) this.uses["tow-strap"]--; else { this.penalty += 30; this.clock += 30; }
     this.resets++;
+    { const ob = this.world.obstacles[this.obNext]; if (ob && this.s > ob.s0 - 12) this.obHelp = true; }
     // a third call at the same spot sets the rig down just past it, so nothing on the real ground can end a run
     this._resetN = Math.abs(this.s - (this._resetS ?? -99)) < 15 ? (this._resetN || 0) + 1 : 0; this._resetS = this.s;
     const past = !toCheckpoint && this._resetN >= 2; if (past) this._resetN = 0;
@@ -303,14 +329,14 @@ export class Game {
     if (code === "Escape" || code === "KeyP") return this.togglePause();
     if (this.paused) return;
     const m = { Digit1: () => this.setTC("2H"), Digit2: () => this.setTC("4H"), Digit3: () => this.setTC("4L"), KeyT: () => this.cyclePressure(), KeyF: () => this.toggleLock("front"), KeyR: () => this.toggleLock("rear"),
-      KeyB: () => this.toggleSway(), KeyK: () => this.toggleCrawl(), BracketLeft: () => this.setCrawlSpeed(this.veh.crawlSpeed - 1), BracketRight: () => this.setCrawlSpeed(this.veh.crawlSpeed + 1), KeyM: () => this.cycleMode(), KeyC: () => this.nextCamera(), KeyG: () => this.hud.showDash(), KeyX: () => this.useGear("winch"), KeyV: () => this.useGear("traction-boards"), KeyH: () => this.useGear("shovel"), Backspace: () => this.reset() };
+      KeyB: () => this.toggleSway(), KeyN: () => this.toggleTurnAssist(), KeyK: () => this.toggleCrawl(), BracketLeft: () => this.setCrawlSpeed(this.veh.crawlSpeed - 1), BracketRight: () => this.setCrawlSpeed(this.veh.crawlSpeed + 1), KeyM: () => this.cycleMode(), KeyC: () => this.nextCamera(), KeyG: () => this.hud.showDash(), KeyX: () => this.useGear("winch"), KeyV: () => this.useGear("traction-boards"), KeyH: () => this.useGear("shovel"), Backspace: () => this.reset() };
     if (m[code]) m[code]();
   }
 
   // ---------------------------------------------------------------- rules
   _finish() {
     this.done = true;
-    this.result = { trail: this.trailId, rig: this.rig.id, time: this.clock, resets: this.resets, length: this.world.length };
+    this.result = { trail: this.trailId, rig: this.rig.id, time: this.clock, resets: this.resets, length: this.world.length, obstacles: this.world.obstacles.length, conquered: this.obState.filter(x => x === "done").length };
     setTimeout(() => this.app.finished(this.result), 1600);
   }
   togglePause() { if (this.done) return; this.paused = !this.paused; this.app.paused(this.paused); this.sound.update(this.veh, this.paused); this.last = performance.now(); }

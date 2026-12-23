@@ -22,6 +22,14 @@ the drive. So the ground is never altered where it was surveyed.
   country would have them. There are no stages: `bake.py` puts each kind where it fits the ground (snow on the
   highest ground, fords and mud in level hollows, sand on the flats, rock gardens on the climbs). The places are
   chosen by rule, not surveyed. `obstacles=False` in `trails.py` turns them off for a trail.
+- **Named obstacles** (owner's design, 2026-12-23): about one every 1.3 miles, with easy driving between, each a real
+  test with its own name. `tools/rig-hero/obstacles.py` plans them: staircases of ledges, one tall "waterfall" ledge,
+  boulder fields, V-notches, off-camber slabs, humps, squeezes, and mixes with water, mud, sand or snow. Real obstacle
+  names are used where a trail has them (`REAL` in that file, with sources), in their real order, but the spot is
+  chosen by rule, not surveyed. Invented names are unique across the game (`obstacle-names.json`). The shapes are
+  exact height functions (`World.featAdd`) that `Rocks` in `scenery.js` also draws. `meta.obstacles` feeds the
+  progress bar: next obstacle and distance, ticked off when passed without Back to trail.
+  `node tests/obstacles.mjs <trail> [rig] [gear,gear]` sends the autopilot at each obstacle on its own.
 - **Rock gardens** are separate rocks, not part of the 1 m height grid: `meta.rocks` lists `[x, z, radius, height]`
   (0.1 m and cm), `World.rockAt` adds them to the ground the physics drives on, and `Rocks` in `scenery.js` draws the
   same shape. Rocks in the wheel tracks are kept low enough for a stock rig; the big ones sit beside the line.
@@ -33,7 +41,9 @@ the drive. So the ground is never altered where it was surveyed.
 - `js/physics.js`: the rig (240 Hz): suspension, anti-roll bars (sway bar disconnect), open and
   locked axles, transfer case, tyre pressure, sinkage, wading, winch, traction boards.
   Trail control (`crawl`, named Crawl Control on the Toyotas and the Lexus; low range only) holds 1.5, 3 or 5 mph
-  with no pedal and limits wheel slip. The touch gas pedal is progressive (`hud.js`): a touch is 18% throttle,
+  with no pedal and limits wheel slip. Trail turn assist (`turnAssist`: four-wheel drive, lockers open, under
+  12 mph, near full lock) drags the inside rear wheel and lets the tail step out; the sway bar reconnects by itself
+  above 45 mph. The touch gas pedal is progressive (`hud.js`): a touch is 18% throttle,
   sliding forward opens it.
 - `js/world.js`: terrain heights, surfaces and the trail line; `js/terrain-view.js`, `js/scenery.js`,
   `js/rig-model.js`: what you see; `js/game.js`: one drive; `js/app.js`: menus and saved progress

@@ -413,6 +413,12 @@ def bake(tid):
             if c - ln / 2 < lead or c + ln / 2 > L - lead or not clear(c, ln): continue
             if cap is not None and grade[max(int(c - ln / 2), 0):int(c + ln / 2) + 1].max() > cap: continue
             zones.append((kind, c - ln / 2, c + ln / 2, int(rng.integers(1 << 30)))); got += ln
+    # the named obstacles first: about one a mile, each a real test. Ordinary zones fill in between them, lighter.
+    import obstacles as OB
+    obst, feats, ob_rocks, ob_zones = OB.plan(tid, L, diff, biome, share, px, pz, grade, hollow, rng) if ns else ([], [], [], [])
+    zones += ob_zones
+    for o in obst:
+        if not any(z[1] < o["s1"] and z[2] > o["s0"] for z in ob_zones): zones.append(("O", o["s0"], o["s1"], 0))      # keeps other zones off it
     if share.get("W"):
         # fords: the level low spots, well apart
         nford = int(np.clip(round(L * share["W"] / 500), 1, 8))
@@ -420,7 +426,7 @@ def bake(tid):
         chosen = []
         for c in np.argsort(grade[ia:ib] * 400 + hollow[ia:ib] * 0.05)[::7]:
             c = int(c) + ia
-            if all(abs(c - o) > 150 for o in chosen): chosen.append(c)
+            if all(abs(c - o) > 150 for o in chosen) and clear(c, 44): chosen.append(c)
             if len(chosen) >= nford: break
         for c in chosen:
             half = float(rng.uniform(9, 14) + diff * 0.6)
@@ -436,12 +442,11 @@ def bake(tid):
         place("S", L * share["S"] * 0.40, lambda: rng.uniform(45, 140), grade < np.percentile(grade, 55), 0.13)
     if share.get("R"):
         # rock gardens on the climbs and the rougher pitches
-        place("R", L * share["R"] * 0.30, lambda: rng.uniform(25, 70), grade >= np.percentile(grade, 40))
+        place("R", L * share["R"] * 0.16, lambda: rng.uniform(25, 70), grade >= np.percentile(grade, 40))
     zones.sort(key=lambda z: z[1])
 
     # rocks and ledges for the rock gardens (placed in trail coordinates: s along, d across)
-    rocks = []      # x, z, radius, height
-    ledges = []     # s, height, seed
+    rocks = list(ob_rocks)      # x, z, radius, height
     for kind, a, b, seed in zones:
         if kind != "R": continue
         r2 = np.random.default_rng(seed)
@@ -459,8 +464,6 @@ def bake(tid):
             if abs(dd) < 2.4: hgt = min(hgt, low + (0.10 + 0.012 * diff) * r2.random() ** 2)
             hgt *= max(edge, 0.3)
             rocks.append((px[i0] - tz_ / ln * dd, pz[i0] + tx_ / ln * dd, rad, hgt))
-        for i in range(int((b - a) / r2.uniform(14, 26))):
-            ledges.append((r2.uniform(a + 3, b - 3), r2.uniform(0.12, 0.16 + 0.035 * diff), int(r2.integers(1 << 30))))
 
     waters = []
     ford = {}
@@ -591,15 +594,6 @@ def bake(tid):
                 drift = (fbm(X, Z, 9, seed) * 0.35 + 0.08) * smooth(55, 35, slope)
                 h = h + wgt * drift * (1 - 0.55 * tread)
                 veg *= 1 - 0.5 * wgt
-            elif kind == "R":
-                wgt = m_s * smooth(5.5, 3.0, d)
-                for ls, lh, lseed in ledges:
-                    if a <= ls <= b:
-                        edge = ls + (vnoise(sd, sd * 0 + lseed % 97, 2.2, lseed) - 0.5) * 2.4
-                        step = smooth(-0.35, 0.35, sp - edge) * smooth(22, 9, sp - edge)
-                        up = 1 if lseed % 3 else -1
-                        h = h + up * lh * step * wgt
-                        cls[(np.abs(sp - edge) < 0.9) & (wgt > 0.4)] = ROCK
             elif kind == "W":
                 f = ford[(a, b)]
                 r = np.hypot((sp - f["c"]) / f["half"], sd / (f["half"] * 1.7))
@@ -727,8 +721,9 @@ def bake(tid):
         "mid": {"size": MID, "n": n2, "res": MIDRES, "q": HQ * 5, "packs": mid_packs},
         "far": {"file": "far.png", "x0": fx0, "z0": fz0, "size": fsize, "n": fn, "base": fbase, "q": 0.1},
         "color": color, "water": waters,
+        "obstacles": obst, "feats": feats,
         "rocks": [[round(r[0] * 10), round(r[1] * 10), round(r[2] * 100), round(r[3] * 100)] for r in rocks],
-        "zones": [{"kind": z[0], "s0": round(z[1], 1), "s1": round(z[2], 1)} for z in zones],
+        "zones": [{"kind": z[0], "s0": round(z[1], 1), "s1": round(z[2], 1)} for z in zones if z[0] != "O"],
         "source": {"route": T.get("source", "OpenStreetMap via Overture Maps"), "named": round(named / max(length, 1), 2), "note": T.get("note", "")},
     }
     json.dump(meta, open(os.path.join(out, "meta.json"), "w"), separators=(",", ":"))

@@ -22,6 +22,8 @@ export class Hud {
     this.stage = $("div", "t-stage");
     this.bar = $("div", "t-bar"); this.fill = $("i"); this.bar.append(this.fill);
     const L = game.world.length;
+    // the named obstacles: a marker each on the bar, ticked off as they are conquered
+    this.obMarks = game.world.obstacles.map((o, i) => { const m = $("b", "ob"); m.style.left = ((o.s0 + o.s1) / 2 / L * 100).toFixed(2) + "%"; m.title = o.name; this.bar.append(m); return m; });
     tb.append(this.name, this.stage, this.bar);
     const stats = $("div", "panel stats");
     this.time = $("div", "s-time", "0:00"); this.time.setAttribute("aria-label", "Time");
@@ -113,6 +115,15 @@ export class Hud {
     this.time.textContent = fmtTime(g.clock);
     const left = Math.max(0, g.world.length - g.s) / 1609.34; this.dist.textContent = (left >= 10 ? left.toFixed(0) : left.toFixed(1)) + " mi to go";
     this.fill.style.width = Math.min(100, g.s / g.world.length * 100).toFixed(1) + "%";
+    const obs = g.world.obstacles;
+    if (obs.length) {
+      const i = g.obNext, o = obs[i]; let line;
+      if (!o) line = "All " + obs.length + " obstacles behind you";
+      else if (g.s >= o.s0 - 5) line = "▶ " + o.name;
+      else { const d = o.s0 - g.s; line = o.name + " · " + (km ? (d >= 1000 ? (d / 1000).toFixed(1) + " km" : Math.round(d / 10) * 10 + " m") : (d >= 320 ? (d / 1609.34).toFixed(1) + " mi" : Math.round(d * 3.281 / 50) * 50 + " ft")); }
+      if (line !== this._obLine) { this._obLine = line; this.stage.textContent = line; }
+      this.obMarks.forEach((m, k) => { const st = g.obState[k] || (k === i && g.s >= o.s0 - 5 ? "on" : ""); if (m._st !== st) { m._st = st; m.className = "ob " + st; } });
+    }
     const pt = this.tilt.firstChild, rl = this.tilt.lastChild, pd = Math.round(v.pitch * 57.3), rd = Math.round(v.roll * 57.3);
     pt.textContent = (pd > 0 ? "▲ " : pd < 0 ? "▼ " : "") + Math.abs(pd) + "°"; rl.textContent = "tilt " + Math.abs(rd) + "°";
     pt.classList.toggle("hot", Math.abs(pd) > 28); rl.classList.toggle("hot", Math.abs(rd) > 24);

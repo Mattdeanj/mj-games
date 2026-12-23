@@ -17,23 +17,23 @@ const ICON = {
   sand: "M-18 2Q-10 1-2-6T18 2M-14 9h.1M-8 6h.1M-1 9h.1M5 5h.1M12 8h.1",
   rock: "M-18 11l3-9 7-2 6 6 1 5ZM-8 0l3-9 8-3 7 6-1 5M0 10l6-10 8-1 4 11Z"
 };
-const GATE = { "2H": [24, 22], "4H": [60, 31], "4L": [96, 40] };
+const GATE = { "2H": [19, 12], "4H": [28, 31], "4L": [37, 50] };
 const NEEDLE = [50, 0, -42, -64];      // degrees for 35, 20, 12 and 8 psi
 
 export function buildDash(game) {
   const v = game.veh, el = document.createElement("div");
   el.className = "dash"; el.setAttribute("role", "group"); el.setAttribute("aria-label", "Rig controls");
-  // --- transfer case: a lever in a gate
-  const tc = document.createElement("div"); tc.className = "d-tc plate"; tc.setAttribute("role", "radiogroup"); tc.setAttribute("aria-label", "Transfer case");
-  const g = svg(120, 62, tc), slot = "M24 22H52Q60 22 60 30V32Q60 40 68 40H96";
+  // --- transfer case: an upright lever in a gate, 2H at the top and 4L pulled all the way back
+  const tc = document.createElement("div"); tc.className = "d-tc plate"; tc.setAttribute("role", "group"); tc.setAttribute("aria-label", "Transfer case");
+  const g = svg(56, 62, tc), slot = "M19 11V23Q19 31 26 31H30Q37 31 37 39V51";
   s("path", { d: slot, class: "tc-chamfer" }, g); s("path", { d: slot, class: "tc-slot" }, g);
-  const lbl = { "2H": txt(g, 24, 53, "2H", "tc-lbl"), "4H": txt(g, 60, 12, "4H", "tc-lbl"), "4L": txt(g, 96, 22, "4L", "tc-lbl") };
+  const lbl = { "2H": txt(g, 41, 15, "2H", "tc-lbl"), "4H": txt(g, 47, 30, "4H", "tc-lbl"), "4L": txt(g, 15, 55, "4L", "tc-lbl") };
   const knob = s("g", { class: "tc-knob" }, g);
-  s("ellipse", { cx: 2, cy: 4, rx: 14, ry: 13, class: "tc-shadow" }, knob); s("circle", { r: 13.5, class: "tc-collar" }, knob); s("circle", { r: 10.5, class: "tc-ball" }, knob);
-  const knobTxt = txt(knob, 0, 4, "4H", "tc-knob-txt");
-  const tcHit = {};
-  [["2H", "Two-wheel drive: rear wheels only"], ["4H", "Four-wheel drive, high range"], ["4L", "Four-wheel drive, low range: slow, with far more pulling force"]].forEach(([id, tip]) => {
-    const b = btn("d-hit", id, tip); b.setAttribute("role", "radio"); b.onclick = () => game.setTC(id); tc.append(b); tcHit[id] = b;
+  s("ellipse", { cx: 1.5, cy: 3, rx: 11, ry: 10, class: "tc-shadow" }, knob); s("circle", { r: 10.5, class: "tc-collar" }, knob); s("circle", { r: 8.2, class: "tc-ball" }, knob);
+  const knobTxt = txt(knob, 0, 3.4, "4H", "tc-knob-txt");
+  const ORDER = ["2H", "4H", "4L"], tcHit = {};
+  [["up", "Shift toward 2H", -1], ["down", "Shift toward 4L (low range: slow, with far more pulling force)", 1]].forEach(([id, tip, d]) => {
+    const b = btn("d-hit d-hit-" + id, tip, tip); b.onclick = () => { const k = ORDER.indexOf(v.tc) + d; if (k >= 0 && k < 3) game.setTC(ORDER[k]); }; tc.append(b); tcHit[id] = b;
   });
   // --- tyre pressure: a gauge. Tap to step down, and round again to street pressure.
   const tp = btn("d-psi plate", "Tire pressure", "Tire pressure: tap to air down a step, and again at the lowest to air back up");
@@ -46,21 +46,30 @@ export function buildDash(game) {
   s("circle", { cx: 42, cy: 43, r: 4.5, class: "g-hub" }, gg);
   const psi = txt(gg, 42, 58, "35 PSI", "g-read");
   tp.onclick = () => game.cyclePressure();
-  // --- lockers and sway bar: rocker switches with a lamp
-  const rocker = (id, label, name, tip, fn) => {
-    const b = btn("d-sw", name, tip), r = svg(56, 62, b);
-    s("rect", { x: 18, y: 6, width: 20, height: 4.5, rx: 2.2, class: "sw-led" }, r);
-    const lever = s("g", { class: "sw-lever" }, r);
-    s("path", { d: "M9 20v14M47 20v14", class: "sw-bat" }, lever);
-    if (id === "sway") { s("path", { d: "M9 27H26", class: "sw-bat sway-left" }, lever); s("path", { d: "M47 27H30", class: "sw-bat sway-right" }, lever); }
-    else { s("path", { d: "M9 27H21M35 27H47", class: "sw-bat" }, lever); s("circle", { cx: 28, cy: 27, r: 7, class: "sw-pivot" }, lever); s("path", { d: "M24.5 23.5l7 7M24.5 30.5l7-7", class: "sw-pivot sw-cross" }, lever); }
-    txt(r, 28, 49, label, "sw-lbl"); const st = txt(r, 28, 59, "", "sw-state");
-    b.setAttribute("aria-pressed", "false"); b.onclick = fn; b._state = st;
+  // --- hero buttons, as on a Bronco's dash: a lamp bar, the symbol under it, and a ribbed rubber key at the bottom.
+  // The lamp above the symbol is lit while that function is on.
+  const AXLES = "M-7 -7H7M-7 7H7M0 -7V7", WHEELS = "M-9 -10.5V-3.5M9 -10.5V-3.5M-9 3.5V10.5M9 3.5V10.5";
+  const HERO_IC = {
+    sway: [["M-9 -4V4M9 -4V4", "hb-wheel"], ["M-9 0H-3M9 0H3", "hb-line"], ["M-3 -3.5V3.5M3 -3.5V3.5", "hb-line hb-mark"], ["M-1.2 -6l2.4 3M1.2 3l-2.4 3", "hb-line hb-mark"]],
+    front: [[WHEELS, "hb-wheel"], [AXLES, "hb-line"], ["M-3 -10l6 6M3 -10l-6 6", "hb-line hb-mark"]],
+    rear: [[WHEELS, "hb-wheel"], [AXLES, "hb-line"], ["M-3 4l6 6M3 4l-6 6", "hb-line hb-mark"]],
+    turn: [[WHEELS, "hb-wheel"], [AXLES, "hb-line"], ["M-14 9A15 15 0 0 1 -5 -13M-8.5 -14.5l3.6 1.4-1.6 3.6", "hb-line hb-mark"]]
+  };
+  const heroes = document.createElement("div"); heroes.className = "d-heroes"; heroes.setAttribute("role", "group"); heroes.setAttribute("aria-label", "Hero buttons");
+  const hero = (id, label, name, tip, fn) => {
+    const b = btn("d-hero", name, tip), r = svg(40, 62, b);
+    s("rect", { x: 9, y: 5, width: 22, height: 2.6, rx: 1.3, class: "hb-lamp" }, r);
+    const ic = s("g", { transform: "translate(20,22) scale(.86)" }, r); HERO_IC[id].forEach(([d, cls]) => s("path", { d, class: cls }, ic));
+    txt(r, 20, 40, label, "hb-lbl");
+    s("path", { d: "M3 46H37L34 59H6Z", class: "hb-pad" }, r);
+    for (let x = 9; x <= 29; x += 4) s("path", { d: `M${x + 3} 48.5L${x} 56.5`, class: "hb-rib" }, r);
+    b.setAttribute("aria-pressed", "false"); b.onclick = fn; heroes.append(b);
     return b;
   };
-  const fl = rocker("front", "FRONT", "Front locker", "Front locker: both front wheels turn together", () => game.toggleLock("front"));
-  const rl = rocker("rear", "REAR", "Rear locker", "Rear locker: both rear wheels turn together", () => game.toggleLock("rear"));
-  const sw = rocker("sway", "SWAY", "Sway bar disconnect", "Sway bar disconnect: lets the front axle flex so the tyres stay on the ground", () => game.toggleSway());
+  const sw = hero("sway", "SWAY", "Sway bar disconnect", "Sway bar disconnect: lets the front axle flex so the tires stay on the ground. Reconnects by itself above 45 mph.", () => game.toggleSway());
+  const fl = hero("front", "FRONT", "Front locker", "Front locker: both front wheels turn together", () => game.toggleLock("front"));
+  const rl = hero("rear", "REAR", "Rear locker", "Rear locker: both rear wheels turn together", () => game.toggleLock("rear"));
+  const ta = hero("turn", "TURN", "Trail turn assist", "Trail turn assist: at full lock under 12 mph it brakes the inside rear wheel so the rig pivots round it. Lockers must be off.", () => game.toggleTurnAssist());
   // --- trail control: a dial like the one in a Toyota. The centre is ON/OFF; the ring turns from L through M to H.
   // Tap to switch it on or off, slide a thumb across it (or tap either end) to turn the speed ring.
   const crawlName = game.crawlName(), cw = btn("d-crawl", crawlName, crawlName + ": holds a walking pace with your feet off the pedals and brakes any wheel that slips. Needs 4L. Tap for on and off, slide across it for low, medium or high.");
@@ -96,18 +105,19 @@ export function buildDash(game) {
     txt(k, 36, 40, m.name.toUpperCase(), "terr-lbl");
     b.onclick = () => game.setMode(m.id); terr.append(b); modes[m.id] = b;
   });
-  el.append(tc, tp, fl, rl, sw, cw, terr);
+  el.append(tc, tp, heroes, cw, terr);
 
   return {
     el,
     sync() {
       const p = GATE[v.tc]; knob.setAttribute("transform", `translate(${p[0]},${p[1]})`); knob.style.transform = `translate(${p[0]}px,${p[1]}px)`; knobTxt.textContent = v.tc;
-      for (const id in tcHit) { tcHit[id].setAttribute("aria-checked", v.tc === id); lbl[id].classList.toggle("cur", v.tc === id); }
+      for (const id in lbl) lbl[id].classList.toggle("cur", v.tc === id);
+      tc.setAttribute("aria-label", "Transfer case, " + v.tc);
       const P = PRESSURES[v.pressure]; needle.style.transform = `rotate(${NEEDLE[v.pressure]}deg)`; psi.textContent = P.psi + " PSI";
       tp.setAttribute("aria-label", `Tire pressure ${P.psi} psi, ${P.name}. Tap to change.`);
       const can = v.canLock();
-      [[fl, v.frontLock, !can, "LOCKED", "OPEN"], [rl, v.rearLock, !can, "LOCKED", "OPEN"], [sw, v.sway, v.tc === "2H", "FREE", "LINKED"]].forEach(([b, on, locked, a, z]) => {
-        b.setAttribute("aria-pressed", !!on); b.classList.toggle("locked", locked && !on); b._state.textContent = on ? a : z;
+      [[fl, v.frontLock, !can], [rl, v.rearLock, !can], [sw, v.sway, v.tc === "2H"], [ta, v.turnAssist, v.tc === "2H" || v.frontLock || v.rearLock]].forEach(([b, on, locked]) => {
+        b.setAttribute("aria-pressed", !!on); b.classList.toggle("locked", locked && !on);
       });
       ring.style.transform = `rotate(${CA[v.crawlSpeed]}deg)`;
       cw.setAttribute("aria-pressed", !!v.crawl); cw.classList.toggle("locked", v.tc !== "4L");
