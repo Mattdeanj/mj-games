@@ -49,14 +49,14 @@
  },
  "t37": {
   "id": "t37",
-  "length": 10052,
-  "gain": 824,
+  "length": 18486,
+  "gain": 1224,
   "lidar": 1.0,
-  "bytes": 4232984,
-  "lat": 38.770178,
-  "lon": -109.249084,
+  "bytes": 8035641,
+  "lat": 38.81078,
+  "lon": -109.303303,
   "biome": "slickrock",
-  "elevMax": 2155,
+  "elevMax": 2156,
   "approx": false
  },
  "t9": {

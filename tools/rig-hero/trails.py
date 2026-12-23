@@ -34,7 +34,8 @@ R("t33", route=[("via", [(38.5803, -109.5013), (38.5812, -109.4816), (38.5768, -
 # from the Potash Road car park, up to the mesa and once round the loop; it ends where the loop closes
 R("t35", route=[("via", [(38.5333, -109.6076), (38.5321, -109.6125)], r"poison spider"), ("chain", r"^poison spider$", (38.5321, -109.6125))])
 R("t36", route=[("chain", r"^pritchett canyon trail$", (38.5352, -109.5997))])
-R("t37", route=[("via", [(38.7702, -109.2491), (38.7325, -109.2614), (38.7206, -109.2663)], r"top of the world"), ("chain", r"^top of the world trail$", (38.7206, -109.2663), dict(gap=30))])
+# from Highway 128 at Dewey Bridge up the county road (mapped as Shura Road), then the trail and the loop at the overlook
+R("t37", route=[("via", [(38.8117, -109.3033), (38.7702, -109.2491), (38.7325, -109.2614), (38.7206, -109.2663)], r"shura|top of the world"), ("chain", r"^top of the world trail$", (38.7206, -109.2663), dict(gap=30))])
 # ---- the rest of the West
 # the whole Backway: Castle Hot Springs Road at Cow Creek Road, the staging strip, Fort Misery, Oro Belle, Senator Highway, the town
 R("t3", route=[("via", [(33.9361, -112.3247), (33.9506, -112.3112), (34.0607, -112.3656)], r"cow creek road|crown king trail"), ("chain", r"^crown king trail$", (34.0607, -112.3656)),
