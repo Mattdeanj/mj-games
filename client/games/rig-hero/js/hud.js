@@ -23,7 +23,7 @@ export class Hud {
     this.bar = $("div", "t-bar"); this.fill = $("i"); this.bar.append(this.fill);
     const L = game.world.length;
     // the named obstacles: a marker each on the bar, ticked off as they are conquered
-    this.obMarks = game.world.obstacles.map((o, i) => { const m = $("b", "ob"); m.style.left = ((o.s0 + o.s1) / 2 / L * 100).toFixed(2) + "%"; m.title = o.name; this.bar.append(m); return m; });
+    this.obMarks = game.world.obstacles.map((o, i) => { const m = $("b", "ob"); m.style.left = ((o.s0 + o.s1) / 2 / L * 100).toFixed(2) + "%"; m.title = o.name; if (o.rating >= 4) m.classList.add("hard"); m._hard = o.rating >= 4; this.bar.append(m); return m; });
     tb.append(this.name, this.stage, this.bar);
     const stats = $("div", "panel stats");
     this.time = $("div", "s-time", "0:00"); this.time.setAttribute("aria-label", "Time");
@@ -118,11 +118,12 @@ export class Hud {
     const obs = g.world.obstacles;
     if (obs.length) {
       const i = g.obNext, o = obs[i]; let line;
+      const pips = o && o.rating ? " " + "◆".repeat(o.rating) + "◇".repeat(5 - o.rating) : "";
       if (!o) line = "All " + obs.length + " obstacles behind you";
-      else if (g.s >= o.s0 - 5) line = "▶ " + o.name;
-      else { const d = o.s0 - g.s; line = o.name + " · " + (km ? (d >= 1000 ? (d / 1000).toFixed(1) + " km" : Math.round(d / 10) * 10 + " m") : (d >= 320 ? (d / 1609.34).toFixed(1) + " mi" : Math.round(d * 3.281 / 50) * 50 + " ft")); }
+      else if (g.s >= o.s0 - 5) line = "▶ " + o.name + pips;
+      else { const d = o.s0 - g.s; line = o.name + pips + " · " + (km ? (d >= 1000 ? (d / 1000).toFixed(1) + " km" : Math.round(d / 10) * 10 + " m") : (d >= 320 ? (d / 1609.34).toFixed(1) + " mi" : Math.round(d * 3.281 / 50) * 50 + " ft")); }
       if (line !== this._obLine) { this._obLine = line; this.stage.textContent = line; }
-      this.obMarks.forEach((m, k) => { const st = g.obState[k] || (k === i && g.s >= o.s0 - 5 ? "on" : ""); if (m._st !== st) { m._st = st; m.className = "ob " + st; } });
+      this.obMarks.forEach((m, k) => { const st = g.obState[k] || (k === i && g.s >= o.s0 - 5 ? "on" : ""); if (m._st !== st) { m._st = st; m.className = "ob " + st + (m._hard ? " hard" : ""); } });
     }
     const pt = this.tilt.firstChild, rl = this.tilt.lastChild, pd = Math.round(v.pitch * 57.3), rd = Math.round(v.roll * 57.3);
     pt.textContent = (pd > 0 ? "▲ " : pd < 0 ? "▼ " : "") + Math.abs(pd) + "°"; rl.textContent = "tilt " + Math.abs(rd) + "°";

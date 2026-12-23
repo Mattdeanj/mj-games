@@ -571,6 +571,8 @@ def bake(tid):
                 h = h - (h - ndimage.gaussian_filter(h, 2.2)) * tread
         veg = np.clip((nd - biome["veg0"]) / (biome["veg1"] - biome["veg0"]), 0, 1) * smooth(4.0, 9.0, d)
         veg[slope > 38] *= 0.15
+        for o in obst:
+            if o.get("bypass"): veg[(sp > o["s0"] - 10) & (sp < o["s1"] + 10) & (d < 8)] = 0      # no brush in the easier line
         # obstacle zones
         for kind, a, b, seed in zones:
             m_s = smooth(a - 6, a + 4, sp) * smooth(b + 6, b - 4, sp)

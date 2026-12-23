@@ -30,7 +30,7 @@ export class Game {
     this.input = app.input; this.sound = app.sound;
     this.running = false; this.paused = false; this.done = false;
     this.clock = 0; this.penalty = 0; this.points = 0; this.resets = 0; this.started = false;
-    this.obNext = 0; this.obState = []; this.obTold = -1; this.obHelp = false;
+    this.obNext = 0; this.obState = []; this.obTold = -1; this.obHelp = false; this.obIn = 0; this.obLane = 0;
     this.s = 0; this.pi = 0; this.stage = -1; this.checkS = 0; this.cam = 0; this.camYaw = 0; this.camPitch = 0; this.drag = null; this.orbit = 0; this.orbitT = 0;
     this.uses = { "traction-boards": 3, shovel: 3, "spare-tire": 1, "zip-ties": 1, "rooftop-tent": 1, "tow-strap": this.gear.has("tow-strap") ? 1 : 0 };
     this.stuckT = 0; this.hintCool = 0; this.busy = 0; this.busyWhat = ""; this.drone = 0; this.acc = 0; this.offT = 0; this.stageResets = 0; this.stageLog = [];
@@ -131,13 +131,22 @@ export class Game {
     const ob = w.obstacles[this.obNext];
     if (ob && !this.done) {
       if (this.obTold !== this.obNext && this.s > ob.s0 - 45 && this.s < ob.s1) {
-        this.obTold = this.obNext; this.obHelp = false;
-        this.hud.flash(ob.name, "Obstacle " + (this.obNext + 1) + " of " + w.obstacles.length); this.hud.say(this.settings.units === "km" ? ob.note : ob.note.replace(/(\d+) cm/g, (m, n) => Math.round(n / 2.54) + " in").replace(/(\d+) m\b/g, (m, n) => Math.round(n * 3.281) + " ft"), 7);
+        this.obTold = this.obNext; this.obHelp = false; this.obIn = 0; this.obLane = 0;
+        const note = this.settings.units === "km" ? ob.note : ob.note.replace(/(\d+) cm/g, (m, n) => Math.round(n / 2.54) + " in").replace(/(\d+) m\b/g, (m, n) => Math.round(n * 3.281) + " ft");
+        this.hud.flash(ob.name, "Obstacle " + (this.obNext + 1) + " of " + w.obstacles.length + (ob.rating ? " · difficulty " + ob.rating + " of 5" : ""));
+        this.hud.say(note + (ob.bypass ? " There is an easier line round it on the " + (ob.bypass > 0 ? "right" : "left") + "." : ""), 8);
+      }
+      // which line the rig takes through it: the obstacle itself, or the easier line down its side
+      if (ob.bypass && this.s > ob.s0 + 1 && this.s < ob.s1 - 1) {
+        const o = this._po || (this._po = {}); w.pathAt(this.s, o);
+        const lat = (v.p[0] - o.x) * -o.hz + (v.p[2] - o.z) * o.hx;
+        this.obIn++; if (lat * ob.bypass > 1.3) this.obLane++;
       }
       if (this.s > ob.s1 + 6) {
-        const clean = this.obTold === this.obNext && !this.obHelp;
-        this.obState[this.obNext] = clean ? "done" : "skip";
-        if (this.obTold === this.obNext) this.hud.say(clean ? "Conquered: " + ob.name + "." : ob.name + ": passed with a lift back to the trail.", 4);
+        const told = this.obTold === this.obNext, round = told && ob.bypass && this.obIn > 0 && this.obLane > this.obIn * 0.5;
+        const clean = told && !this.obHelp && !round;
+        this.obState[this.obNext] = clean ? "done" : round && !this.obHelp ? "byp" : "skip";
+        if (told) this.hud.say(clean ? "Conquered: " + ob.name + "." : round && !this.obHelp ? ob.name + ": taken by the easier line." : ob.name + ": passed with a lift back to the trail.", 4);
         if (clean) this.sound.click();
         this.obNext++; this.obHelp = false;
       }
@@ -336,7 +345,7 @@ export class Game {
   // ---------------------------------------------------------------- rules
   _finish() {
     this.done = true;
-    this.result = { trail: this.trailId, rig: this.rig.id, time: this.clock, resets: this.resets, length: this.world.length, obstacles: this.world.obstacles.length, conquered: this.obState.filter(x => x === "done").length };
+    this.result = { trail: this.trailId, rig: this.rig.id, time: this.clock, resets: this.resets, length: this.world.length, obstacles: this.world.obstacles.length, conquered: this.obState.filter(x => x === "done").length, bypassed: this.obState.filter(x => x === "byp").length };
     setTimeout(() => this.app.finished(this.result), 1600);
   }
   togglePause() { if (this.done) return; this.paused = !this.paused; this.app.paused(this.paused); this.sound.update(this.veh, this.paused); this.last = performance.now(); }

@@ -136,6 +136,9 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .t-bar .ob { position: absolute; top: 50%; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; transform: rotate(45deg); background: var(--ink); border: 2px solid var(--bone); border-radius: 2px; z-index: 3; }
 .t-bar .ob.on { border-color: var(--amber); background: var(--amber); }
 .t-bar .ob.done { border-color: #7fd08a; background: #2f8f45; }
+.t-bar .ob.hard { width: 13px; height: 13px; margin: -6.5px 0 0 -6.5px; border-color: #e58a5a; }
+.t-bar .ob.hard.on { border-color: var(--amber); } .t-bar .ob.hard.done { border-color: #7fd08a; }
+.t-bar .ob.byp { border-color: var(--amber); background: #4a443b; }
 .t-bar .ob.skip { border-color: var(--dim); background: #4a443b; }
 .t-bar .tick { position: absolute; top: 0; bottom: 0; opacity: .38; border-left: 2px solid var(--ink); }
 .t-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; background: var(--bone); mix-blend-mode: overlay; border-right: 3px solid #fff; z-index: 2; }

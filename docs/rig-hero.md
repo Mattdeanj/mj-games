@@ -30,6 +30,15 @@ the drive. So the ground is never altered where it was surveyed.
   exact height functions (`World.featAdd`) that `Rocks` in `scenery.js` also draws. `meta.obstacles` feeds the
   progress bar: next obstacle and distance, ticked off when passed without Back to trail.
   `node tests/obstacles.mjs <trail> [rig] [gear,gear]` sends the autopilot at each obstacle on its own.
+  Each has a `rating`, 1 to 5, worked out from its own size (a rule, not a tested score), shown as diamonds in the
+  HUD and on a trail sign before it. Rock obstacles rated 4 or 5 get `bypass` (+1 right, -1 left): the shapes sit to
+  one side and the other side is plain ground. Driving that side marks the obstacle "taken by the easier line", not
+  conquered (`game.js`, `obLane`).
+- **Sound** (`js/audio.js`): all synthesised. Engine voices plus exhaust rumble that follow revs and load, tyre roll,
+  rubber scrub on rock, water hiss and a splash on entering water. Phones only start sound from a touch, so
+  `app.js` calls `sound.unlock()` on every tap; the iPhone ring/silent switch still mutes it.
+- **Home screen app**: `manifest.webmanifest`, `icons/`, and the `apple-mobile-web-app-*` tags in `index.html` make
+  the site copy run full screen from the home screen. The claude.ai phone copy leaves these out (`artifact.mjs`).
 - **Rock gardens** are separate rocks, not part of the 1 m height grid: `meta.rocks` lists `[x, z, radius, height]`
   (0.1 m and cm), `World.rockAt` adds them to the ground the physics drives on, and `Rocks` in `scenery.js` draws the
   same shape. Rocks in the wheel tracks are kept low enough for a stock rig; the big ones sit beside the line.

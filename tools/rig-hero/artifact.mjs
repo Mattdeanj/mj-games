@@ -27,7 +27,8 @@ for (const t of fs.readdirSync(path.join(OUT, "data"))) {
   }
   meta.bundles = map; fs.writeFileSync(path.join(d, "meta.json"), JSON.stringify(meta));
 }
-const html = fs.readFileSync(path.join(SRC, "index.html"), "utf8").replace('<script type="module" src="js/app.js"></script>', '<script>window.RH_ART = "art/"; window.RH_STANDALONE = true;</script>\n    <script type="module" src="js/app.js"></script>');
+const html = fs.readFileSync(path.join(SRC, "index.html"), "utf8").replace('<script type="module" src="js/app.js"></script>', '<script>window.RH_ART = "art/"; window.RH_STANDALONE = true;</script>\n    <script type="module" src="js/app.js"></script>')
+  .replace(/^ *<link rel="(manifest|apple-touch-icon|icon)"[^\n]*\n/gm, "");      // the home screen files stay with the site copy
 fs.writeFileSync(path.join(OUT, "index.html"), html);
 const files = [];
 (function walk(d) { for (const f of fs.readdirSync(d).sort()) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) walk(p); else files.push({ as: path.relative(OUT, p).split(path.sep).join("/"), path: p, size: fs.statSync(p).size }); } })(OUT);

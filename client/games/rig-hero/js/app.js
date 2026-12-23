@@ -25,6 +25,7 @@ class App {
     if (!RIG[this.save.rig]) this.save.rig = "jeep-wrangler-jl";
     this.save.gear = this.save.gear.filter(g => GEAR_BY_ID[g]).slice(0, GEAR_SLOTS);
     this.input = new Input(); this.sound = new Sound(); this.sound.on = this.settings.sound;
+    for (const ev of ["pointerdown", "touchend", "keydown"]) window.addEventListener(ev, () => this.sound.unlock(), { capture: true, passive: true });
     this.hooks = null; this.game = null; this.state = null;
     this.params = new URLSearchParams(location.search);
     try {
@@ -161,7 +162,7 @@ class App {
       ["Transfer case", "2H drives the rear wheels. 4H drives all four. 4L is low range: walking pace, with two to three times the pulling force and strong engine braking downhill. Stop to shift in or out of 4L."],
       ["Lockers", "An open axle can only pull as hard as its tyre with the least grip. Lift a wheel and that axle is done. A locker makes both wheels turn together, so the one on the ground keeps pulling. Locked axles fight you in turns."],
       ["Trail control", "Called Crawl Control on the Toyotas and the Lexus. In low range it holds a walking pace with your feet off the pedals, up hill and down, and brakes any wheel that slips so the others can pull. Tap the dial for on and off and slide across it for low, medium or high (1.5, 3 or 5 mph). Good for rock gardens and for working a dug-in rig out of sand."],
-      ["Obstacles", "Every trail has a handful of named obstacles, about a mile apart, with easier driving between them. The bar at the top shows each one, the next one's name and how far off it is. Get past it without being put back on the trail and it is ticked off as conquered. The winch, boards and shovel all count as fair."],
+      ["Obstacles", "Every trail has a handful of named obstacles, about a mile apart, with easier driving between them. The bar at the top shows each one, the next one's name and how far off it is. Each is rated 1 to 5 for difficulty, shown as diamonds beside its name. The hardest ones have an easier line down one side, marked by a sign; taking it gets you through but does not count as conquered. Get past the obstacle itself without being put back on the trail and it is ticked off as conquered. The winch, boards and shovel all count as fair."],
       ["Sway bar", "Disconnected, the front axle can droop and stuff further, which keeps tyres on the ground over ledges. It reconnects by itself above 45 mph."],
       ["Turn assist", "For very tight turns. With both lockers open, in 4H or 4L and under 12 mph, turning to full lock brakes the inside rear wheel, so the rig pivots round it instead of pushing wide."],
       ["Tire pressure", "Lower pressure means a longer footprint: more grip on rock and far less digging in sand, mud and snow."],
@@ -197,7 +198,7 @@ class App {
     if (!best || !best.time || r.time < best.time) this.save.best[r.trail] = { time: Math.round(r.time), rig: r.rig };
     this.persist();
     const dl = el("dl", "result"), row = (a, b, cls) => { const dt = el("dt", cls, a), dd = el("dd", cls, b); dl.append(dt, dd); };
-    row("Distance", (r.length / 1609.34).toFixed(1) + " miles"); row("Time", fmtTime(r.time), "total"); if (r.obstacles) row("Obstacles conquered", r.conquered + " of " + r.obstacles); row("Put back on the trail", r.resets + (r.resets === 1 ? " time" : " times"));
+    row("Distance", (r.length / 1609.34).toFixed(1) + " miles"); row("Time", fmtTime(r.time), "total"); if (r.obstacles) row("Obstacles conquered", r.conquered + " of " + r.obstacles + (r.bypassed ? " (" + r.bypassed + " by the easier line)" : "")); row("Put back on the trail", r.resets + (r.resets === 1 ? " time" : " times"));
     this.openSheet(el("p", "kicker", t.name + " · " + this.stateName(t.state)), el("h2", null, "Trail complete"), dl,
       (() => { const row2 = el("div", "row"); row2.append(btn("Pick another trail", "key-amber", () => { this.closeSheet(); this.quit(); }), btn("Drive it again", "", () => { this.closeSheet(); this.drive(r.trail); })); return row2; })());
   }

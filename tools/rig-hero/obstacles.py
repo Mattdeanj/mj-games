@@ -6,6 +6,8 @@ Each obstacle is built from a few shapes the game drives over exactly as drawn (
   ["H", x, z, ang, h, w, a]                 a hump across the trail, half-length a (a breakover test)
   ["N", x, z, ang, h, w, len]               a V-notch: low in the middle, the tyres ride its two walls
 and from boulders, which go in the trail's ordinary rock list. Mixed obstacles also lay water, mud, sand or snow.
+Each obstacle carries a `rating` (1 to 5, from its own size) and, for the hardest rock ones, `bypass`: +1 or -1,
+the side (+1 is the driver's right) left as plain ground to drive round it.
 
 Where a trail has well-known obstacles their real names are used, in their real order (REAL below); the spot each
 one sits at is chosen by the same rule as the invented ones, not surveyed. Every name in the game is unique:
@@ -45,6 +47,7 @@ NOUN = {
     "squeeze": ["Squeeze", "Gate", "Narrows", "Pinch", "Gap"], "creek": ["Crossing", "Ford", "Creek", "Pool"],
     "bog": ["Bog", "Mud Hole", "Pit", "Swamp"], "wash": ["Wash", "Sand Trap", "Dunes"], "drift": ["Drift", "Snowfield", "Cornice"],
 }
+BYPASSED = ("ledges", "waterfall", "boulders", "notch", "slab", "hump")      # kinds that get an easier line when rated 4 or 5
 TERRAIN = {"creek": "W", "bog": "M", "wash": "S", "drift": "N"}
 
 
@@ -97,6 +100,9 @@ def plan(tid, L, diff, biome, share, px, pz, grade, hollow, rng):
     U = lambda a, b: float(rng.uniform(a, b))
     obstacles, feats, rocks, zones = [], [], [], []
     for k, kind in enumerate(kinds):
+        lf, lr = [], []                                # this obstacle's shapes and rocks, placed once its line is known
+        F = lambda t, s, *p: lf.append((t, s, list(p)))
+        R = lambda s, d, r, h: lr.append((s, d, r, h))
         # the gentlest pitch near the slot's middle (the lowest level hollow for water and mud)
         lo, hi = lead + slot * (k + 0.2), lead + slot * (k + 0.8)
         cand = np.arange(int(lo), int(hi), 10)
@@ -108,66 +114,95 @@ def plan(tid, L, diff, biome, share, px, pz, grade, hollow, rng):
             m = int(rng.integers(2, 5)); gap = U(5, 6.5); hs = []
             for j in range(m):
                 h = k_h * U(0.38, 0.62); hs.append(h)
-                feats.append(["L", *at(c + (j - (m - 1) / 2) * gap), round(h, 2), 3.2, round(U(3, 4.5), 1), round(U(-1, 1), 2), int(rng.integers(1000))])
+                F("L", c + (j - (m - 1) / 2) * gap, round(h, 2), 3.2, round(U(3, 4.5), 1), round(U(-1, 1), 2), int(rng.integers(1000)))
             s0, s1 = c - m * gap / 2 - 4, c + m * gap / 2 + 6
+            hard = max(hs) / 0.5 + 0.08 * (m - 2)
             note = "%d ledges in a row, the tallest %d cm. One side of each is lower." % (m, round(max(hs) * 100))
         elif kind == "waterfall":
             h = k_h * U(0.6, 0.8); tilt = float(rng.choice([-1, 1]))
-            feats.append(["L", *at(c), round(h, 2), 3.4, 6.0, tilt, int(rng.integers(1000))])
-            for j in range(7): x, z, _ = at(c - U(0.6, 2.6), U(-2.6, 2.6)); rocks.append((x, z, U(0.3, 0.5), U(0.12, 0.24)))
+            F("L", c, round(h, 2), 3.4, 6.0, tilt, int(rng.integers(1000)))
+            for j in range(7): R(c - U(0.6, 2.6), U(-2.6, 2.6), U(0.3, 0.5), U(0.12, 0.24))
             s0, s1 = c - 8, c + 10
+            hard = h * 1.5 / 0.62
             note = "One tall ledge, %d cm on its high side. The %s line is lower, and stacked rocks at its foot help." % (round(h * 1.5 * 100), "left" if tilt > 0 else "right")
         elif kind == "boulders":
             ln = U(24, 34); m = int(ln / 2.0)
             for j in range(m):
                 side = 1 if j % 2 else -1
-                x, z, _ = at(c - ln / 2 + (j + 0.5) * ln / m + U(-0.5, 0.5), side * U(0.5, 1.4)); rocks.append((x, z, U(0.6, 1.1), k_h * U(0.3, 0.55)))
-            for j in range(int(ln * 0.8)): x, z, _ = at(c + U(-ln / 2, ln / 2), float(rng.normal(0, 2.4))); rocks.append((x, z, U(0.2, 0.4), U(0.1, 0.22)))
+                R(c - ln / 2 + (j + 0.5) * ln / m + U(-0.5, 0.5), side * U(0.5, 1.4), U(0.6, 1.1), k_h * U(0.3, 0.55))
+            for j in range(int(ln * 0.8)): R(c + U(-ln / 2, ln / 2), float(rng.normal(0, 2.4)), U(0.2, 0.4), U(0.1, 0.22))
             s0, s1 = c - ln / 2 - 3, c + ln / 2 + 3
+            hard = k_h * 0.9 + ln / 100
             note = "%d m of boulders in both wheel tracks. Pick which side climbs and keep a tyre on top." % round(ln)
         elif kind == "notch":
             ln = U(10, 16); h = k_h * U(0.8, 1.2)
-            feats.append(["N", *at(c), round(h, 2), 3.2, round(ln, 1)])
+            F("N", c, round(h, 2), 3.2, round(ln, 1))
             s0, s1 = c - ln / 2 - 3, c + ln / 2 + 3
+            hard = h * 0.95
             note = "A V-shaped notch %d m long. Keep a tyre on each wall and stay out of the bottom." % round(ln)
         elif kind == "slab":
             ln = U(10, 16); h = k_h * U(1.1, 1.7); side = float(rng.choice([-1, 1]))
-            feats.append(["S", *at(c), round(h, 2), 3.0, round(ln, 1), side])
+            F("S", c, round(h, 2), 3.0, round(ln, 1), side)
             s0, s1 = c - ln / 2 - 3, c + ln / 2 + 3
+            hard = h / 1.35
             note = "An off-camber slab that leans the rig hard to the %s for %d m. Slow and steady." % ("left" if side > 0 else "right", round(ln))
         elif kind == "hump":
             m = int(rng.integers(2, 4)); gap = U(7, 9); hs = []
             for j in range(m):
                 h = k_h * U(0.5, 0.75); hs.append(h)
-                feats.append(["H", *at(c + (j - (m - 1) / 2) * gap), round(h, 2), 3.2, round(U(2.0, 2.6), 1)])
+                F("H", c + (j - (m - 1) / 2) * gap, round(h, 2), 3.2, round(U(2.0, 2.6), 1))
             s0, s1 = c - m * gap / 2 - 4, c + m * gap / 2 + 4
+            hard = max(hs) / 0.58
             note = "%d rock humps up to %d cm tall. Long rigs can high-centre on the crest." % (m, round(max(hs) * 100))
         elif kind == "squeeze":
             for side in (-1, 1):
-                r = U(1.3, 1.7); x, z, _ = at(c + U(-0.6, 0.6), side * (1.45 + 1.25 * r)); rocks.append((x, z, r, U(1.7, 2.4)))
-            feats.append(["L", *at(c + 1.5), round(k_h * U(0.25, 0.38), 2), 1.9, 3.0, round(U(-1, 1), 2), int(rng.integers(1000))])
-            for j in range(10): x, z, _ = at(c + U(-7, 7), float(rng.normal(0, 1.6))); rocks.append((x, z, U(0.2, 0.45), U(0.1, 0.25)))
+                r = U(1.3, 1.7); R(c + U(-0.6, 0.6), side * (1.45 + 1.25 * r), r, U(1.7, 2.4))
+            F("L", c + 1.5, round(k_h * U(0.25, 0.38), 2), 1.9, 3.0, round(U(-1, 1), 2), int(rng.integers(1000)))
+            for j in range(10): R(c + U(-7, 7), float(rng.normal(0, 1.6)), U(0.2, 0.45), U(0.1, 0.25))
             s0, s1 = c - 9, c + 9
+            hard = 0.8 * k_h + 0.2
             note = "Two big boulders with one rig's width between them, and a step right in the gap."
         elif kind == "creek":
             zones.append(("W", c - 12, c + 12, int(rng.integers(1 << 30))))
-            for j in range(9): x, z, _ = at(c + U(-10, 10), U(-2.2, 2.2)); rocks.append((x, z, U(0.4, 0.8), k_h * U(0.18, 0.34)))
+            for j in range(9): R(c + U(-10, 10), U(-2.2, 2.2), U(0.4, 0.8), k_h * U(0.18, 0.34))
             s0, s1 = c - 16, c + 16
+            hard = 0.6 * k_h + 0.1
             note = "A water crossing with boulders hidden under the surface. Ease in and keep moving."
         elif kind == "bog":
             zones.append(("M", c - 18, c + 18, int(rng.integers(1 << 30))))
-            feats.append(["H", *at(c + 21), round(k_h * U(0.35, 0.5), 2), 3.2, 2.4])
+            F("H", c + 21, round(k_h * U(0.35, 0.5), 2), 3.2, 2.4)
             s0, s1 = c - 20, c + 26
+            hard = 0.6 * k_h + 0.2
             note = "A deep mud hole with a rock hump to climb on the way out, tyres still slick."
         elif kind == "wash":
             zones.append(("S", c - 30, c + 30, int(rng.integers(1 << 30))))
-            for j in range(10): x, z, _ = at(c + U(-26, 26), (1 if j % 2 else -1) * U(0.4, 1.6)); rocks.append((x, z, U(0.5, 0.9), k_h * U(0.22, 0.4)))
+            for j in range(10): R(c + U(-26, 26), (1 if j % 2 else -1) * U(0.4, 1.6), U(0.5, 0.9), k_h * U(0.22, 0.4))
             s0, s1 = c - 32, c + 32
+            hard = 0.5 * k_h + 0.15
             note = "Soft sand with boulders buried in it. Air down, and do not stop on the soft stuff."
         elif kind == "drift":
             zones.append(("N", c - 35, c + 35, int(rng.integers(1 << 30))))
-            for j in (-1, 1): feats.append(["L", *at(c + j * 12), round(k_h * U(0.25, 0.4), 2), 3.2, 3.5, round(U(-1, 1), 2), int(rng.integers(1000))])
+            for j in (-1, 1): F("L", c + j * 12, round(k_h * U(0.25, 0.4), 2), 3.2, 3.5, round(U(-1, 1), 2), int(rng.integers(1000)))
             s0, s1 = c - 37, c + 37
+            hard = 0.7 * k_h + 0.15
             note = "Snow over rock ledges. Little grip just where you need to climb."
-        obstacles.append({"name": names[k], "kind": kind, "s0": round(s0, 1), "s1": round(s1, 1), "note": note, "real": k in real_at})
+        # how hard it is, 1 to 5, from its own size. The hardest rock obstacles get an easier line down one side,
+        # as real trails do: the shapes move over and narrow, and that side is left as plain ground.
+        rating = int(np.clip(round(1 + (hard - 0.5) / 0.25), 1, 5))
+        side = 0
+        if rating >= 4 and kind in BYPASSED:
+            side = 1 if np.random.default_rng([int(tid[1:]), k, 77]).random() < 0.5 else -1
+        for t, s, p in lf:
+            off = 0.0
+            if side:
+                p[1] = 2.4 if t == "S" else 2.6
+                off = -side * ((p[1] + 1.5 if t == "S" else p[1]) - 1.0)
+            feats.append([t, *at(s, off), *p])
+        for s, d, r, h in lr:
+            if side: d -= side * 1.6
+            if side and d * side > 0.7 - r * 1.25: continue
+            x, z, _ = at(s, d); rocks.append((x, z, r, h))
+        o = {"name": names[k], "kind": kind, "s0": round(s0, 1), "s1": round(s1, 1), "note": note, "real": k in real_at, "rating": rating}
+        if side: o["bypass"] = side
+        obstacles.append(o)
     return obstacles, feats, rocks, zones

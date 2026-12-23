@@ -156,14 +156,17 @@ export class Rocks {
       const a = 1 + (i - 1) * SEG + j, b = 1 + (i - 1) * SEG + (j + 1) % SEG, c = a + SEG, d = b + SEG;
       idx.push(a, b, c, b, d, c);
     }
-    this.geo = new THREE.BufferGeometry(); this.geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); this.geo.setIndex(idx); this.geo.computeVertexNormals();
+    this.geo = new THREE.BufferGeometry(); this.geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); this.geo.setIndex(idx);
+    // each boulder: darker at the foot and in bands, paler on the worn top
+    { const cc = []; for (let i = 0; i < pos.length; i += 3) { const y = pos[i + 1], band = Math.sin(y * 9 + pos[i] * 1.5) > 0.6 ? 0.86 : 1; const g = (0.66 + Math.max(0, y) * 0.42) * band * (0.93 + R() * 0.14); cc.push(g, g * 0.985, g * 0.96); } this.geo.setAttribute("color", new THREE.Float32BufferAttribute(cc, 3)); }
+    this.geo.computeVertexNormals();
     const c = (PALETTES[world.meta.biome] || PALETTES.forest).cls[ROCK];
     // ledges, slabs, humps and notches: drawn from the same height function the rig drives on
     this.fby = new Map(); this.pending = new Set();
     for (const f of world.feats) { const k = Math.floor(f.x / world.NS) + "," + Math.floor(f.z / world.NS); let l = this.fby.get(k); if (!l) this.fby.set(k, l = []); l.push(f); }
     this.fmat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, flatShading: true, envMapIntensity: 0.25 });
     this.fcol = [c[0] * 0.5, c[1] * 0.47, c[2] * 0.45];
-    this.mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(c[0] * 0.62, c[1] * 0.6, c[2] * 0.58), roughness: 1, metalness: 0, flatShading: true, envMapIntensity: 0.25 });
+    this.mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(c[0] * 0.7, c[1] * 0.68, c[2] * 0.66), vertexColors: true, roughness: 1, metalness: 0, flatShading: true, envMapIntensity: 0.25 });
   }
   // One obstacle shape as a mesh, or null while a tile it stands on has not loaded yet.
   _feat(f) {
@@ -173,8 +176,23 @@ export class Rocks {
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
       const u = f.u0 + i * D, v = -f.vw + j * D, x = f.x + u * f.c - v * f.s, z = f.z + u * f.s + v * f.c, a = w.featAdd(f, x, z), o = (j * nu + i) * 3;
       add[j * nu + i] = a; pos[o] = x; pos[o + 1] = w.ground(x, z) + (a > 0.004 ? a : -0.12); pos[o + 2] = z;
-      const n = 0.82 + ((Math.sin(x * 2.3 + z * 1.7) + Math.sin(x * 0.71 - z * 1.13)) * 0.5 + 1) * 0.18 - Math.min(0.12, a * 0.1);
-      col[o] = this.fcol[0] * n; col[o + 1] = this.fcol[1] * n; col[o + 2] = this.fcol[2] * n;
+    }
+    // colour: bedding layers that follow height, darker steep faces and hollows, a pale worn crest, grain, and the
+    // black rubber two lines of tyres leave where everyone drives
+    const hash = (a, b) => { const q = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return q - Math.floor(q); };
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+      const k = j * nu + i, o = k * 3, x = pos[o], y = pos[o + 1], z = pos[o + 2], a = add[k], v = -f.vw + j * D;
+      const i0 = Math.max(i - 1, 0), i1 = Math.min(i + 1, nu - 1), j0 = Math.max(j - 1, 0), j1 = Math.min(j + 1, nv - 1);
+      const du = (pos[(j * nu + i1) * 3 + 1] - pos[(j * nu + i0) * 3 + 1]) / ((i1 - i0) * D), dv = (pos[(j1 * nu + i) * 3 + 1] - pos[(j0 * nu + i) * 3 + 1]) / ((j1 - j0) * D);
+      const steep = Math.min(1, Math.hypot(du, dv) / 1.4);
+      const warp = Math.sin(x * 0.9 + z * 0.6) * 0.07 + Math.sin(x * 0.23 - z * 0.31) * 0.12;
+      const layer = Math.sin((y + warp) * 15), bed = layer > 0.5 ? 1.16 : layer < -0.6 ? 0.74 : 1;
+      let n = (0.86 + ((Math.sin(x * 2.3 + z * 1.7) + Math.sin(x * 0.71 - z * 1.13)) * 0.5 + 1) * 0.12) * (1 - 0.34 * steep) * (1 + (bed - 1) * (0.35 + 0.65 * steep)) * (0.94 + hash(i + f.x, j + f.z) * 0.12);
+      if (steep < 0.35 && a > 0.05) n *= 1.08;                                      // worn, sun-bleached tops
+      const track = Math.abs(Math.abs(v) - 0.85), wander = 0.12 * Math.sin((f.u0 + i * D) * 0.8 + f.x);
+      const rub = a > 0.02 ? Math.max(0, 1 - Math.abs(track + wander) / 0.3) * (0.45 + 0.4 * hash(i * 3.1, j * 0.2)) : 0;
+      const m = n * (1 - rub * 0.55), tint = Math.sin(x * 0.37 + z * 0.29) * 0.04;
+      col[o] = this.fcol[0] * m * (1 + tint) + rub * 0.012; col[o + 1] = this.fcol[1] * m + rub * 0.012; col[o + 2] = this.fcol[2] * m * (1 - tint) + rub * 0.014;
     }
     for (let j = 0; j < nv - 1; j++) for (let i = 0; i < nu - 1; i++) {
       const a = j * nu + i, b = a + 1, c = a + nu, d = c + 1;
@@ -226,10 +244,10 @@ export function buildWater(scene, world) {
 }
 
 // ---------------------------------------------------------------- trail markers
-function banner(text, sub, color) {
+function banner(text, sub, color, size = 58) {
   const c = document.createElement("canvas"); c.width = 512; c.height = 128; const g = c.getContext("2d");
   g.fillStyle = color; g.fillRect(0, 0, 512, 128); g.fillStyle = "rgba(0,0,0,.25)"; g.fillRect(0, 0, 512, 10); g.fillRect(0, 118, 512, 10);
-  g.fillStyle = "#1b1c1e"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = "700 58px Georgia, serif"; g.fillText(text, 256, 52);
+  g.fillStyle = "#1b1c1e"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = "700 " + size + "px Georgia, serif"; g.fillText(text, 256, 52, 490);
   g.font = "600 30px Georgia, serif"; g.fillText(sub, 256, 98);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
@@ -249,6 +267,16 @@ export class Markers {
     };
     gate(Math.min(14, world.length * 0.05), m.name.toUpperCase().slice(0, 26), "TRAILHEAD · " + (world.length / 1609.34).toFixed(1) + " MILES", "#e0a33a");
     gate(world.length - 8, "TRAIL END", m.name.toUpperCase().slice(0, 26), "#e0a33a");
+    // a trail sign before each named obstacle: its name, its rating, and which side the easier line is on
+    for (const ob of world.obstacles) {
+      const o = {}; world.pathAt(Math.max(2, ob.s0 - 7), o);
+      const sd = ob.bypass ? -ob.bypass : 1, d = 4.4 * sd, x = o.x - o.hz * d, z = o.z + o.hx * d, y = world.height(x, z);
+      const sub = (ob.rating ? "◆".repeat(ob.rating) + "◇".repeat(5 - ob.rating) : "") + (ob.bypass ? (ob.bypass > 0 ? "   EASIER LINE →" : "   ← EASIER LINE") : "");
+      const g = new THREE.Group(), p = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 2.6, 6), post); p.position.set(x, y + 1.15, z); p.castShadow = true; g.add(p);
+      const b = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.85), new THREE.MeshBasicMaterial({ map: banner(ob.name.toUpperCase().slice(0, 24), sub, ob.rating >= 4 ? "#d9783f" : "#d8c9a3", 44), side: THREE.DoubleSide }));
+      b.position.set(x, y + 2.3, z); b.rotation.y = Math.atan2(-o.hx, -o.hz); g.add(b);
+      this.group.add(g);
+    }
     // painted dashes on rock, as on the slickrock trails; small cairns elsewhere
     this.dashGeo = new THREE.PlaneGeometry(0.16, 1.0).rotateX(-Math.PI / 2);
     this.dashMat = new THREE.MeshBasicMaterial({ color: "#efe9da", polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, fog: true });
