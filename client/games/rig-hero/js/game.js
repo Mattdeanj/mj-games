@@ -476,7 +476,7 @@ export class Game {
     this.view.update(v.p[0], v.p[2], 1, this.q);
     this.sky.follow(v.p, c);
     const flyby = this.drone > 0;
-    this.markers.update(flyby ? this.droneA - 3 : this.s, this.gear.has("spotter") || flyby);
+    this.markers.update(flyby ? this.droneA - 3 : this.s, true);   // the orange line down the trail shows for everyone, with or without a spotter
     if (this.spotter) this.spotter.update(dt, v, this.s, this.world.obstacles[this.obNext] || this.world.obstacles[this.world.obstacles.length - 1]);
     this.recovery.update(v, this.world);
     this.model.view?.(this.renderer,this.scene,this.camera,this.settings.quality); this.convoy?.model.view?.(this.renderer,this.scene,this.camera,this.settings.quality);
