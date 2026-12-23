@@ -280,3 +280,9 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
   .trailbox { max-width: 300px; }
 }
 @media (prefers-reduced-motion: reduce) { .tc-knob, .needle, .cr-ring, .d-sw, .sway-left, .sway-right { transition: none; } .banner.show { animation-duration: 3.6s; animation-timing-function: step-end; } .hint { transition: none; } }
+
+/* convoy rig picker on the rig screen */
+.convoy-pick { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 14px; }
+.convoy-pick select { font: 600 16px/1.2 var(--body); color: var(--bone); background: #241f18; border: 1px solid #5a4c38; border-radius: 8px; padding: 10px 12px; max-width: 360px; }
+.convoy-pick small { color: var(--dim); max-width: 46ch; }
+.actions .key[hidden] { display: none; }

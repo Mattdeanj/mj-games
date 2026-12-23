@@ -23,6 +23,7 @@ class App {
     this.save = Object.assign({ rig: "jeep-wrangler-jl", gear: DEFAULT_GEAR.slice(), best: {}, last: null }, s);
     this.settings = Object.assign({ units: "mi", quality: coarse ? "medium" : "high", sound: true }, s.settings || {});
     if (!RIG[this.save.rig]) this.save.rig = "jeep-wrangler-jl";
+    if (!RIG[this.save.convoy]) this.save.convoy = "";
     this.save.gear = this.save.gear.filter(g => GEAR_BY_ID[g]).slice(0, GEAR_SLOTS);
     this.input = new Input(); this.sound = new Sound(); this.sound.on = this.settings.sound;
     for (const ev of ["pointerdown", "touchend", "keydown"]) window.addEventListener(ev, () => this.sound.unlock(), { capture: true, passive: true });
@@ -150,7 +151,13 @@ class App {
       c.onclick = () => { const k = this.save.gear.indexOf(g.id); if (k >= 0) this.save.gear.splice(k, 1); else if (this.save.gear.length < GEAR_SLOTS) this.save.gear.push(g.id); else { gh.textContent = "All " + GEAR_SLOTS + " slots are full. Take one off first."; return; } this.persist(); drawGear(); };
       gg.append(c);
     });
-    left.append(el("h3", null, "Rig"), grid);
+    // the convoy rig: a second rig the computer drives along with you
+    const ch = el("h3", null, "Convoy rig"), cr = el("div", "convoy-pick"), sel = el("select");
+    sel.setAttribute("aria-label", "Convoy rig"); sel.append(new Option("None: drive alone", ""));
+    RIGS.forEach(r => sel.append(new Option(r.name, r.id))); sel.value = this.save.convoy || "";
+    sel.onchange = () => { this.save.convoy = sel.value; this.persist(); };
+    cr.append(sel, el("small", null, "The computer drives it behind you, or ahead when you send it. A tow strap lets either rig pull the other."));
+    left.append(el("h3", null, "Rig"), grid, ch, cr);
     wrap.append(left, detail);
     this.show(bar, wrap, gh, gg); draw(); drawGear();
   }
@@ -167,7 +174,8 @@ class App {
       ["Turn assist", "For very tight turns. With both lockers open, in 4H or 4L and under 12 mph, turning to full lock brakes the inside rear wheel, so the rig pivots round it instead of pushing wide."],
       ["Tire pressure", "Lower pressure means a longer footprint: more grip on rock and far less digging in sand, mud and snow."],
       ["Terrain mode", "Matches throttle and traction control to the ground. The right mode sends more drive across an open axle."],
-      ["Recovery", "Dug in? Lay traction boards or dig. Out of grip on a climb? Hook the winch up the trail. Rolled it? Back to trail sets the rig upright for 30 seconds."]
+      ["Recovery", "Dug in? Lay traction boards or dig. Out of grip on a climb? Press Winch, then tap the spot to hook it to, ahead or behind, within 100 feet. It takes up line while you give it throttle, or press Pull in and it pulls on its own. Rolled it? Back to trail sets the rig upright for 30 seconds."],
+      ["Convoy", "Pick a convoy rig on the rig screen and the computer drives it behind you. The Convoy key sends it ahead or calls it back. With both rigs stopped within 40 feet, the Strap key joins them: the rig in front pulls the one behind, so get in front to pull it out, or send it ahead to pull you."]
     ].forEach(([t, p]) => { const c = el("div", "panel"); c.append(el("h3", null, t), el("p", null, p)); g.append(c); });
     const cr = el("p", "credits"); cr.innerHTML = "Trail lines © OpenStreetMap contributors, via Overture Maps (ODbL). Elevation: USGS 3D Elevation Program lidar and Mapzen terrain tiles on AWS. Ground colour: Copernicus Sentinel-2. The ground is the surveyed ground: nothing is added to it.";
     this.show(bar, g, cr);
@@ -187,7 +195,7 @@ class App {
   paused(on) {
     if (!on) return this.closeSheet();
     const g = this.game, help = el("div", "keys-help");
-    [["W A S D", "Drive"], ["Space", "Handbrake"], ["1 2 3", "2H, 4H, 4L"], ["F  R", "Front and rear lockers"], ["B", "Sway bar"], ["N", "Turn assist"], ["K  [  ]", "Trail control, slower, faster"], ["T", "Tire pressure"], ["M", "Terrain mode"], ["X  V  H", "Winch, boards, dig"], ["C", "Camera"], ["⌫", "Back to trail"]].forEach(([k, t]) => { const kb = el("kbd", null, k); help.append(kb, el("span", null, t)); });
+    [["W A S D", "Drive"], ["Space", "Handbrake"], ["1 2 3", "2H, 4H, 4L"], ["F  R", "Front and rear lockers"], ["B", "Sway bar"], ["N", "Turn assist"], ["K  [  ]", "Trail control, slower, faster"], ["T", "Tire pressure"], ["M", "Terrain mode"], ["X  V  H", "Winch, boards, dig"], ["Z", "Winch pull in"], ["J  U", "Convoy ahead or behind, tow strap"], ["C", "Camera"], ["⌫", "Back to trail"]].forEach(([k, t]) => { const kb = el("kbd", null, k); help.append(kb, el("span", null, t)); });
     this.openSheet(el("h2", null, "Paused"), el("p", "sub", g.world.meta.name + " · " + fmtTime(g.clock)),
       btn("Resume", "key-amber", () => g.togglePause()),
       (() => { const r = el("div", "row"); r.append(btn("Last checkpoint", "", () => { g.togglePause(); g.reset(true); }), btn("Restart trail", "", () => { this.closeSheet(); this.drive(g.trailId); }), btn("Quit to trails", "", () => { this.closeSheet(); this.quit(); })); return r; })(),
@@ -213,7 +221,7 @@ class App {
     this.save.last = trailId; this.persist();
     this.fit();
     try {
-      const g = new Game(this, trailId, rigId || this.save.rig, gear || this.save.gear);
+      const g = new Game(this, trailId, rigId || this.save.rig, gear || this.save.gear, this.params.has("convoy") ? this.params.get("convoy") : this.save.convoy);
       await g.load((f, msg) => { bar.style.width = Math.round(f * 100) + "%"; text.textContent = msg; });
       this.game = g; this.loading.hidden = true;
       this.sound.start(g.rig.ev);

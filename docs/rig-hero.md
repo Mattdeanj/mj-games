@@ -254,3 +254,10 @@ the Wrangler ran through all four cameras and the Bronco ran in portrait
 emulation with the bundled phone copy. The existing Google Fonts request
 failed in this environment, so the UI used fallback fonts. No physical device
 frame rate or memory measurements were taken.
+
+## Convoy rig, tow strap and winch
+
+- `js/convoy.js`: a second rig the computer drives (`?convoy=<rig id>` or the "Convoy rig" picker on the rig screen, saved as `save.convoy`). It follows about 11 m behind, or leads about 13 m ahead after the Convoy key (J). It escalates 4L, lockers, sway bar and tire pressure when stuck, and is set back near the player if it rolls or falls far behind. The two rigs push apart when close; they do not truly collide.
+- Tow strap (Strap key, U): both rigs stopped within `STRAP_REACH` (12 m). The rig in front pulls. It is a second tether in `physics.js` beside the winch (`veh.strap`), with no reel.
+- Winch: the Winch key enters aim mode and the next tap on the ground (3 to 30 m from the hook, ahead or behind) sets the anchor (`game._aimAt`). It takes up line with throttle; Pull in (Z) sets `winch.auto` and reels with no throttle.
+- Checked with a headless script only (follow, lead, strap both ways, tap to hook, pull in); there is no test file for it yet.

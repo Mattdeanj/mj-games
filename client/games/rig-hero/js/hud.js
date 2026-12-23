@@ -54,7 +54,16 @@ export class Hud {
     root.classList.toggle("dash-off", !!game.settings.hideDash);
     // --- gear keys
     const acts = this.acts = $("div", "actions"); this.act = {};
-    ACTIONS.forEach(([id, label, k]) => { if (!game.gear.has(id)) return; const b = key(label, GEAR_BY_ID[id].drive, k); b.onclick = () => game.useGear(id); acts.append(b); this.act[id] = b; });
+    ACTIONS.forEach(([id, label, k]) => {
+      if (!game.gear.has(id)) return; const b = key(label, GEAR_BY_ID[id].drive, k); b.onclick = () => game.useGear(id); acts.append(b); this.act[id] = b;
+      // with the line out, a second key lets the winch pull on its own
+      if (id === "winch") { const p = this.act.pull = key("Pull in", "Let the winch pull with no throttle", "Z"); p.onclick = () => game.useGear("winch-pull"); p.hidden = true; acts.append(p); }
+    });
+    // the convoy rig: send it ahead or call it back, and the tow strap between the two
+    if (game.convoy) {
+      const c = this.act.convoy = key("Convoy", "Send the convoy rig ahead of you, or call it back behind", "J"); c.onclick = () => game.toggleConvoy(); acts.append(c);
+      const st = this.act.strap = key("Strap", "Hook or unhook the tow strap between the two rigs", "U"); st.onclick = () => game.toggleStrap(); acts.append(st);
+    }
     const rst = key("Back to trail", "Put the rig back on the trail. Costs 30 seconds.", "⌫"); rst.onclick = () => game.reset(); acts.append(rst); this.act.reset = rst;
     const cam = key("Camera", "Change the view", "C"); cam.onclick = () => game.nextCamera(); acts.append(cam);
     // the gear keys fold away too, behind one small key, and the choice is remembered
@@ -93,7 +102,14 @@ export class Hud {
     this.dash.sync();
     const uses = g.uses;
     for (const id of ["traction-boards", "shovel", "rooftop-tent"]) if (this.act[id]) { this.act[id].firstChild.textContent = ACTIONS.find(a => a[0] === id)[1] + " · " + uses[id]; this.act[id].disabled = uses[id] <= 0; }
-    if (this.act.winch) this.act.winch.setAttribute("aria-pressed", !!v.winch);
+    if (this.act.winch) {
+      this.act.winch.setAttribute("aria-pressed", !!v.winch || g.aim); this.act.winch.firstChild.textContent = v.winch ? "Unhook" : g.aim ? "Cancel" : "Winch";
+      this.act.pull.hidden = !v.winch; this.act.pull.setAttribute("aria-pressed", !!(v.winch && v.winch.auto));
+    }
+    if (this.act.convoy) {
+      const c = g.convoy; this.act.convoy.firstChild.textContent = c.mode === "lead" ? "Convoy · ahead" : "Convoy · behind"; this.act.convoy.setAttribute("aria-pressed", c.mode === "lead");
+      this.act.strap.firstChild.textContent = c.strap ? "Strap off" : "Strap"; this.act.strap.setAttribute("aria-pressed", c.strap);
+    }
     if (this.act.reset) this.act.reset.firstChild.textContent = uses["tow-strap"] > 0 ? "Tow to trail · free" : "Back to trail";
   }
   showActs(on, quiet) {

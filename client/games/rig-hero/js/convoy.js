@@ -1,0 +1,104 @@
+// The convoy rig: a second rig, driven by the computer, that runs the trail with you. It follows behind unless told
+// to lead, climbs with its own lockers and low range when it stops moving, and can be joined to your rig by a tow
+// strap so that either one can pull the other. The two rigs push each other aside but do not crash.
+import { Vehicle } from "./physics.js";
+import { buildRig } from "./rig-model.js";
+
+export const STRAP_REACH = 12;      // how far apart the two recovery points can be when the strap goes on, m
+const GAP_BEHIND = 11, GAP_AHEAD = 13, IDLE = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true };
+
+export class Convoy {
+  constructor(game, rig, asset) {
+    this.g = game; this.rig = rig; this.w = game.world;
+    this.veh = new Vehicle(rig, game.gear, this.w, { rockMu: this.w.meta.biome === "slickrock" ? 1.16 : 1 });
+    this.model = buildRig(rig, this.veh, game.gear, asset); game.scene.add(this.model.root);
+    this.mode = "follow"; this.i = 0; this.s = 0; this.inp = IDLE; this.strap = false; this.pulling = false;
+    this.stuckT = 0; this.tries = 0; this.back = 0; this.charge = 0; this.downT = 0; this.stuck = false; this.easyT = 0;
+    this._a = [0, 0, 0]; this._b = [0, 0, 0];
+  }
+  // Set down on the trail at s and let it settle.
+  place(s) {
+    const o = {}, v = this.veh; s = Math.max(0, Math.min(this.w.length - 4, s)); this.w.pathAt(s, o);
+    v.place(o.x, o.z, Math.atan2(o.hx, -o.hz)); v.winch = null; this.unstrap();
+    for (let i = 0; i < 90; i++) v.step(1 / 60, IDLE);
+    v.events.length = 0; this.i = this.w.nearestOnPath(o.x, o.z); this.s = this.w.ns;
+    this.stuckT = 0; this.tries = 0; this.back = 0; this.charge = 0; this.downT = 0; this.stuck = false;
+  }
+  ahead() { return this.s > this.g.s; }
+  // The strap runs from the back of whichever rig is in front to the front of the one behind.
+  strapOn() {
+    const me = this.g.veh, v = this.veh, front = this.ahead(), a = me.hook(front ? 1 : -1, this._a), b = v.hook(front ? -1 : 1, this._b);
+    const d = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    if (d > STRAP_REACH) return d;
+    const len = Math.max(3, d + 0.3);
+    me.strap = { ax: b[0], ay: b[1], az: b[2], len, end: front ? 1 : -1, tension: 0 };
+    v.strap = { ax: a[0], ay: a[1], az: a[2], len, end: front ? -1 : 1, tension: 0 };
+    this.strap = true; this.pulling = front; this.stuckT = 0; this.tries = 0;
+    return 0;
+  }
+  unstrap() { this.strap = false; this.pulling = false; this.veh.strap = null; if (this.g.veh) this.g.veh.strap = null; }
+
+  // What the computer does at the wheel this step.
+  _drive(dt) {
+    const w = this.w, v = this.veh, g = this.g, me = g.veh;
+    this.i = w.nearestOnPath(v.p[0], v.p[2], this.i, 60); const s = this.s = w.ns; this.off = w.nd;
+    const lead = this.mode === "lead", goal = lead ? g.s + GAP_AHEAD : g.s - GAP_BEHIND, ds = goal - s;
+    // pull out to the side to get past the player, and tuck back in once clear
+    const passing = lead && s < g.s + 7 && s > g.s - 16;
+    const o = {}; w.pathAt(s + 4 + Math.abs(v.fwdSpeed) * 0.9, o);
+    const side = passing ? -3.3 : 0, tx = o.x - o.hz * side, tz = o.z + o.hx * side;
+    let err = Math.atan2(tx - v.p[0], -(tz - v.p[2])) - v.heading(); while (err > Math.PI) err -= 2 * Math.PI; while (err < -Math.PI) err += 2 * Math.PI;
+    const a = {}, b = {}; w.pathAt(s + 2, a); w.pathAt(s + 9, b);
+    const grade = (w.height(b.x, b.z) - w.height(a.x, a.z)) / 7;
+    let target;
+    if (this.strap && this.pulling) target = 1.5;                                  // towing the player: a steady crawl
+    else if (this.strap) target = Math.max(0, me.fwdSpeed) + 0.4;                  // being towed: help, never push
+    else if (ds <= 0) target = 0;                                                  // in place: wait
+    else target = Math.min(lead ? 9 : 11, Math.max(0, me.fwdSpeed) + ds * 0.35);
+    target = Math.min(target, 9 / (1 + Math.abs(grade) * 5 + Math.abs(err) * 2.5)); if (grade < -0.2) target = Math.min(target, 2.2);
+    let drive = Math.max(-1, Math.min(1, (target - v.fwdSpeed) * 0.9 + (target > 0.1 ? Math.max(0, grade) * 1.2 : 0))), brake = 0;
+    if (target < 0.1) { drive = 0; brake = 1; } else if (v.fwdSpeed > target + 1.2) { brake = Math.min(1, (v.fwdSpeed - target) * 0.4); drive = 0; }
+    let steer = Math.max(-1, Math.min(1, err * 2.2));
+    if (this.charge > 0 && this.back <= 0) { this.charge -= dt; drive = Math.max(drive, 0.6); }
+    if (this.back > 0) { this.back -= dt; steer = -steer; if (v.fwdSpeed > -1.2) { drive = -0.5; brake = 0; } else { drive = 0; brake = 0.6; } }
+    else if (v.fwdSpeed < 0.3 && drive > 0.3) {
+      // not moving under power: work through the rig's own controls, the way a driver would
+      this.stuckT += dt;
+      if (this.stuckT > 1.5) {
+        if (v.tc !== "4L") v.setTC("4L"); else if (!v.rearLock) v.rearLock = true; else if (!v.frontLock) v.frontLock = true; else if (!v.sway) v.sway = true; else if (v.pressure < 2) v.pressure = 2;
+        else { this.tries++; if (this.tries > 3 && !this.strap) { this.back = 2.0; this.charge = 2.5; this.tries = 0; } if (this.tries > 1) this.stuck = true; }
+        this.stuckT = 0.6;
+      }
+    } else { this.stuckT = Math.max(0, this.stuckT - dt); if (v.fwdSpeed > 1) { this.stuck = false; this.tries = 0; } }
+    // back to an easy setup once it has been rolling freely for a while
+    if (v.fwdSpeed > 4) { this.easyT += dt; if (this.easyT > 6 && v.tc === "4L") { v.setTC("4H"); v.rearLock = v.frontLock = false; v.sway = false; } } else this.easyT = 0;
+    return { drive, brake, steer, reverse: drive < 0, handbrake: false };
+  }
+  // One physics step for the convoy rig, after the player's. Returns a line for the HUD when something happens.
+  step(dt) {
+    const v = this.veh, me = this.g.veh; let note = null;
+    // the strap's far ends, and two rigs that touch push each other apart
+    if (this.strap) {
+      const a = me.hook(me.strap.end, this._a), b = v.hook(v.strap.end, this._b);
+      me.strap.ax = b[0]; me.strap.ay = b[1]; me.strap.az = b[2]; v.strap.ax = a[0]; v.strap.ay = a[1]; v.strap.az = a[2];
+      if (Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) > me.strap.len + 5) { this.unstrap(); note = "The strap came off."; }
+    }
+    const dx = v.p[0] - me.p[0], dz = v.p[2] - me.p[2], d = Math.hypot(dx, dz) || 1, reach = (v.L + me.L) * 0.5 + 0.5;
+    if (d < reach && Math.abs(v.p[1] - me.p[1]) < 2.5) {
+      const f = Math.min(40000, (reach - d) * 30000), fx = dx / d * f, fz = dz / d * f;
+      v.push = [fx, fz]; me.push = [-fx, -fz];
+    } else { v.push = null; me.push = null; }
+    this.inp = this.g.done || this.g.busy > 0 ? IDLE : this._drive(dt);
+    v.step(dt, this.inp);
+    // on its roof, lost, or left far behind: set it back down near the player, out of the way
+    this.downT = v.upY < 0.35 ? this.downT + dt : 0;
+    const gap = Math.abs(this.s - this.g.s);
+    if (!isFinite(v.p[0] + v.p[1] + v.p[2]) || this.downT > 4 || gap > 130 || this.off > 40) {
+      const was = this.downT > 4 ? " is back on its wheels." : " caught up.";
+      this.place(this.mode === "lead" ? this.g.s + GAP_AHEAD : this.g.s - GAP_BEHIND); note = this.rig.name + was;
+    }
+    return note;
+  }
+  sync() { this.model.sync(this.inp); }
+  dispose() { this.unstrap(); if (this.g.veh) this.g.veh.push = null; this.model.dispose && this.model.dispose(); }
+}

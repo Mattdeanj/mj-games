@@ -379,12 +379,21 @@ export class Recovery {
     this.scene = scene;
     this.cable = new THREE.Line(new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(new Float32Array(6), 3)), new THREE.LineBasicMaterial({ color: "#d8d2c4" }));
     this.cable.frustumCulled = false; this.cable.visible = false; scene.add(this.cable);
+    // the tow strap between two rigs: a flat yellow band that sags when slack
+    this.strap = new THREE.Line(new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(new Float32Array(9 * 3), 3)), new THREE.LineBasicMaterial({ color: "#f2c230" }));
+    this.strap.frustumCulled = false; this.strap.visible = false; scene.add(this.strap);
     this.anchor = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.5, 8), new THREE.MeshStandardMaterial({ color: "#e0a33a", emissive: "#6a4a10" })); this.anchor.visible = false; scene.add(this.anchor);
     this.boardGeo = new THREE.BoxGeometry(0.34, 0.05, 1.15); this.boardMat = new THREE.MeshStandardMaterial({ color: "#d1621e", roughness: 0.8 }); this.boards = [];
   }
   update(veh, world) {
     const w = veh.winch; this.cable.visible = this.anchor.visible = !!w;
     if (w && w.hx !== undefined) { const a = this.cable.geometry.attributes.position; a.setXYZ(0, w.hx, w.hy, w.hz); a.setXYZ(1, w.ax, w.ay, w.az); a.needsUpdate = true; this.anchor.position.set(w.ax, w.ay + 0.1, w.az); }
+    const st = veh.strap; this.strap.visible = !!(st && st.hx !== undefined);
+    if (this.strap.visible) {
+      const a = this.strap.geometry.attributes.position, d = Math.hypot(st.ax - st.hx, st.ay - st.hy, st.az - st.hz), sag = Math.max(0, st.len - d) * 0.6 + 0.05;
+      for (let i = 0; i < 9; i++) { const t = i / 8, x = st.hx + (st.ax - st.hx) * t, z = st.hz + (st.az - st.hz) * t, y = st.hy + (st.ay - st.hy) * t - sag * 4 * t * (1 - t); a.setXYZ(i, x, Math.max(y, world.height(x, z) + 0.04), z); }
+      a.needsUpdate = true;
+    }
     while (this.boards.length > world.boards.length) { const m = this.boards.pop(); this.scene.remove(m); }
     while (this.boards.length < world.boards.length) {
       const b = world.boards[this.boards.length], m = new THREE.Mesh(this.boardGeo, this.boardMat), n = [0, 1, 0];
@@ -395,5 +404,5 @@ export class Recovery {
       m.castShadow = true; m.receiveShadow = true; this.scene.add(m); this.boards.push(m);
     }
   }
-  dispose() { this.scene.remove(this.cable); this.scene.remove(this.anchor); for (const m of this.boards) this.scene.remove(m); }
+  dispose() { this.scene.remove(this.cable); this.scene.remove(this.strap); this.scene.remove(this.anchor); for (const m of this.boards) this.scene.remove(m); }
 }

@@ -97,6 +97,8 @@ export class Vehicle {
     // --- the rest
     this.damage = 0; this.events = [];
     this.winch = null;                           // { ax, ay, az, len, pull: bool, tension }
+    this.strap = null;                           // tow strap to another rig: { ax, ay, az, len, end, vr }, the far end moved by the game
+    this.push = null;
     this.steer = 0; this.speed = 0; this.fwdSpeed = 0; this.rpm = 0.1; this.gearNo = 1; this.drive = 0;
     this.pitch = 0; this.roll = 0; this.upY = 1; this.engineWater = 0; this.stalled = 0; this.zip = 0;
     this.load = 0; this.spinMax = 0; this.time = 0; this.airborne = 0; this.wade = 0;
@@ -134,6 +136,11 @@ export class Vehicle {
 
   // Lockers and the sway bar need four-wheel drive, as on the card; plain lockers also need low range.
   canLock() { return this.tc === "4L" || (this.tc === "4H" && this.airLockers); }
+  // Where a line hooks on: the front (end 1) or rear (end -1) recovery point, in the world.
+  hook(end, out) {
+    const m = this.m, p = this.p, z = this.noseZ * end;
+    out[0] = p[0] + m[3] * this.bumperY + m[6] * z; out[1] = p[1] + m[4] * this.bumperY + m[7] * z; out[2] = p[2] + m[5] * this.bumperY + m[8] * z; return out;
+  }
   setTC(tc) {
     this.tc = tc;
     if (tc === "2H") { this.frontLock = this.rearLock = false; this.sway = false; }
@@ -462,27 +469,29 @@ export class Vehicle {
       if (this.engineWater > 1.2) { this.stalled = 6; this.engineWater = 0; this._hit(18, "water"); this.events.push({ type: "stall" }); }
     } else this.engineWater = Math.max(0, this.engineWater - h * 0.5);
     if (this.stalled > 0) this.stalled -= h;
-    const wn = this.winch;
-    if (wn) {
+    // the winch line (to a fixed point) and the tow strap (to the other rig): each pulls only when taut
+    for (let k = 0; k < 2; k++) {
+      const wn = k ? this.strap : this.winch; if (!wn) continue;
       const ox = ux * this.bumperY + bx * this.noseZ * wn.end, oy = uy * this.bumperY + by * this.noseZ * wn.end, oz = uz * this.bumperY + bz * this.noseZ * wn.end;
       const dx = wn.ax - (p[0] + ox), dy = wn.ay - (p[1] + oy), dz = wn.az - (p[2] + oz), dist = Math.hypot(dx, dy, dz);
       wn.hx = p[0] + ox; wn.hy = p[1] + oy; wn.hz = p[2] + oz; wn.dist = dist;
-      const maxPull = this.mass * G * 1.15;
+      const maxPull = this.mass * G * (k ? 1.6 : 1.15);
       let Tn = 0;
       if (dist > wn.len) {
         const vx = v[0] + w[1] * oz - w[2] * oy, vy = v[1] + w[2] * ox - w[0] * oz, vz = v[2] + w[0] * oy - w[1] * ox;
-        const vr = -(vx * dx + vy * dy + vz * dz) / dist;                 // closing speed (positive = moving in)
-        Tn = Math.min(maxPull, Math.max(0, (dist - wn.len) * 120000 - vr * 16000 * -1 * 0 - (-vr) * 0));
-        Tn = Math.max(0, Math.min(maxPull, (dist - wn.len) * 120000 + (-vr) * 9000));
+        const vr = -(vx * dx + vy * dy + vz * dz) / dist - (k ? wn.vr || 0 : 0);                 // closing speed (positive = moving in)
+        Tn = Math.max(0, Math.min(maxPull, (dist - wn.len) * (k ? 60000 : 120000) + (-vr) * 9000));
       }
       wn.tension = Tn;
-      if (wn.pull && Tn < maxPull * 0.98) wn.len = Math.max(1.5, wn.len - 0.55 * h);
+      // the winch motor: with `auto` it reels in on its own; otherwise it only takes up line while you feed in throttle
+      if (!k && wn.pull && Tn < maxPull * 0.98 && (wn.auto || Math.abs(input.drive) > 0.02)) wn.len = Math.max(1.5, wn.len - (wn.auto ? 0.75 : 0.55) * h);
       if (Tn > 0) {
         const fX = dx / dist * Tn, fY = dy / dist * Tn, fZ = dz / dist * Tn;
         Fx += fX; Fy += fY; Fz += fZ;
         Tx += oy * fZ - oz * fY; Ty += oz * fX - ox * fZ; Tz += ox * fY - oy * fX;
       }
     }
+    if (this.push) { Fx += this.push[0]; Fz += this.push[1]; }      // another rig shouldering this one aside
 
     // ---- 7. integrate
     v[0] += Fx * this.inv * h; v[1] += Fy * this.inv * h; v[2] += Fz * this.inv * h;
