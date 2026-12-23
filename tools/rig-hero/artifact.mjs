@@ -13,6 +13,20 @@ const copy = (from, to, keep) => { fs.mkdirSync(path.join(OUT, to), { recursive:
 copy("trails", "art/trails", f => /^t\d+\.webp$/.test(f));
 copy("gear/prints", "art/gear/prints", f => f.endsWith(".webp"));
 copy("rigs", "art/rigs", f => /-print\.webp$/.test(f) || f === "wrangler-392.webp" || f === "bronco-raptor.webp");
+// An artifact holds at most 512 files, so each trail's files are bundled: one for the far and middle ground and the
+// colour picture, then one per four stretches of near ground. meta.json says where each file sits (js/game.js, reader).
+for (const t of fs.readdirSync(path.join(OUT, "data"))) {
+  const d = path.join(OUT, "data", t); if (!fs.statSync(d).isDirectory()) continue;
+  const meta = JSON.parse(fs.readFileSync(path.join(d, "meta.json"), "utf8")), map = {};
+  const names = fs.readdirSync(d).filter(f => f !== "meta.json").sort(), groups = {};
+  for (const f of names) { const m = /^(near|surf)-(\d+)\./.exec(f); const g = m ? "n" + String(Math.floor(+m[2] / 4)).padStart(2, "0") : "base"; (groups[g] = groups[g] || []).push(f); }
+  for (const g in groups) {
+    const head = Buffer.from("RHBUNDLE"), parts = [head]; let off = head.length;   // a name first, so no host takes a bundle for the picture it starts with
+    for (const f of groups[g]) { const b = fs.readFileSync(path.join(d, f)); map[f] = [g + ".bin", off, b.length]; off += b.length; parts.push(b); fs.rmSync(path.join(d, f)); }
+    fs.writeFileSync(path.join(d, g + ".bin"), Buffer.concat(parts));
+  }
+  meta.bundles = map; fs.writeFileSync(path.join(d, "meta.json"), JSON.stringify(meta));
+}
 const html = fs.readFileSync(path.join(SRC, "index.html"), "utf8").replace('<script type="module" src="js/app.js"></script>', '<script>window.RH_ART = "art/"; window.RH_STANDALONE = true;</script>\n    <script type="module" src="js/app.js"></script>');
 fs.writeFileSync(path.join(OUT, "index.html"), html);
 const files = [];

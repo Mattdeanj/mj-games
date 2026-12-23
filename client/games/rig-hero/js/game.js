@@ -11,8 +11,14 @@ import { Hud, fmtTime } from "./hud.js";
 
 const DATA = new URL("../data/", import.meta.url).href;
 async function bytes(url) { const r = await fetch(url); if (!r.ok) throw new Error("Couldn't load " + url.split("/").pop() + " (" + r.status + ")"); return new Uint8Array(await r.arrayBuffer()); }
-async function picture(url) {
-  const blob = new Blob([await bytes(url)], { type: "image/jpeg" });
+// The phone copy bundles a trail's files a few to a file (tools/rig-hero/artifact.mjs): meta.bundles maps a file name to
+// [bundle, offset, length]. Without that map every file is fetched under its own name.
+function reader(dir, meta) {
+  const map = meta.bundles, got = {};
+  return async f => { const e = map && map[f]; if (!e) return bytes(dir + f); const b = await (got[e[0]] || (got[e[0]] = bytes(dir + e[0]))); return b.slice(e[1], e[1] + e[2]); };
+}
+async function picture(data) {
+  const blob = new Blob([await data], { type: "image/jpeg" });
   const bmp = await createImageBitmap(blob), c = document.createElement("canvas"); c.width = bmp.width; c.height = bmp.height;
   const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(bmp, 0, 0);
   return { data: g.getImageData(0, 0, c.width, c.height).data, w: c.width, h: c.height };
@@ -34,12 +40,12 @@ export class Game {
     const dir = DATA + this.trailId + "/";
     progress(0.05, "Reading the map");
     const meta = await (await fetch(dir + "meta.json")).json();
-    const world = this.world = new World(meta, f => bytes(dir + f));
+    const read = reader(dir, meta), world = this.world = new World(meta, read);
     await world.init();
     progress(0.3, "Laying out the trail");
     const total = Math.max(1, meta.near.packs.filter(p => p.s0 < 700).length); let got = 0;
     const jobs = meta.near.packs.map((p, i) => p.s0 < 700 ? world.loadPack(i).then(() => progress(0.3 + 0.45 * (++got / total), "Laying out the trail")) : null);
-    const [img] = await Promise.all([meta.color ? picture(dir + meta.color.file).catch(() => null) : null, ...jobs]);
+    const [img] = await Promise.all([meta.color ? picture(read(meta.color.file)).catch(() => null) : null, ...jobs]);
     progress(0.8, "Building the scene");
     const q = this.q = this.settings.quality === "low" ? 0.6 : this.settings.quality === "high" ? 1.25 : 0.9;
     const canvas = this.app.canvas;
