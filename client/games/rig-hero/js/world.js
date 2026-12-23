@@ -32,7 +32,7 @@ export class World {
     this.feats = (meta.feats || []).map(f => {
       const t = f[0], p = f.slice(4), o = { t, x: f[1], z: f[2], c: Math.cos(f[3]), s: Math.sin(f[3]), p };
       // u0..u1 along the trail and half-width vw: where the shape is not zero
-      if (t === "L") { o.u0 = -0.9; o.u1 = p[2] + 0.6; o.vw = p[1]; } else if (t === "H") { o.u0 = -p[2]; o.u1 = p[2]; o.vw = p[1]; }
+      if (t === "L") { o.u0 = -2.5; o.u1 = p[2] + 2.2; o.vw = p[1]; } else if (t === "H") { o.u0 = -p[2]; o.u1 = p[2]; o.vw = p[1]; }
       else if (t === "S") { o.u0 = -p[2] / 2; o.u1 = p[2] / 2; o.vw = p[1] + 1.5; } else { o.u0 = -p[2] / 2; o.u1 = p[2] / 2; o.vw = p[1]; }
       o.R = Math.hypot(Math.max(-o.u0, o.u1), o.vw);
       return o;
@@ -60,9 +60,12 @@ export class World {
     const p = f.p;
     const sm = (a, b, t) => { t = (t - a) / (b - a); return t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t); };
     if (f.t === "L") {                                   // h, w, run, tilt, seed
-      const uu = u + 0.35 * Math.sin(v * 1.3 + p[4]) + 0.2 * Math.sin(v * 3.1 + p[4] * 2);
+      // the edge runs skewed across the trail, so one front tyre meets it a good metre before the other,
+      // and it stands taller on one side: the rig is twisted as it climbs
+      const vc = Math.max(-1.6, Math.min(1.6, v));
+      const uu = u + 0.35 * Math.sin(v * 1.3 + p[4]) + 0.2 * Math.sin(v * 3.1 + p[4] * 2) - p[3] * vc * 0.9;
       if (uu <= -0.25 || uu >= p[2]) return 0;
-      return p[0] * (1 + p[3] * v / p[1] * 0.5) * sm(-0.25, 0.25, uu) * (1 - sm(p[2] * 0.4, p[2], uu)) * (1 - sm(p[1] - 1, p[1], av));
+      return p[0] * (1 + p[3] * vc / 1.6 * 0.4) * sm(-0.25, 0.25, uu) * (1 - sm(p[2] * 0.4, p[2], uu)) * (1 - sm(p[1] - 1, p[1], av));
     }
     if (f.t === "H") { const q = u / p[2]; return p[0] * Math.pow(1 - q * q, 1.5) * (1 - sm(p[1] - 1, p[1], av)); }       // h, w, a
     const ends = sm(f.u0, f.u0 + 2.8, u) * (1 - sm(f.u1 - 2.8, f.u1, u));
@@ -70,7 +73,11 @@ export class World {
       const across = Math.max(0, Math.min(1, 0.5 + p[3] * v / (2 * p[1])));
       return p[0] * across * (1 - sm(p[1], p[1] + 1.5, av)) * ends;
     }
-    return p[0] * Math.max(0, Math.min(1, (av - 0.2) / 1.15)) * (1 - sm(p[1] - 1, p[1], av)) * ends;        // N: h, w, len
+    // bulges that alternate left and right, a wheelbase apart: they lift opposite corners of the rig (cross-axle)
+    const tw = Math.max(0, Math.sin((u - f.u0) * 1.122) * (v >= 0 ? 1 : -1));
+    if (f.t === "T") return p[0] * Math.pow(tw, 0.7) * sm(0.1, 0.55, av) * (1 - sm(p[1] - 1, p[1], av)) * ends;      // T: h, w, len
+    // N: h, w, len. A V whose two walls bulge in turn, so the tyres ride high on one side and low on the other
+    return p[0] * Math.max(0, Math.min(1, (av - 0.2) / 1.4)) * (0.3 + 1.5 * tw) * (1 - sm(p[1] - 1, p[1], av)) * sm(f.u0, f.u0 + 5, u) * (1 - sm(f.u1 - 3.5, f.u1, u));
   }
 
   // Height a rock adds at a point (0 away from the rocks).

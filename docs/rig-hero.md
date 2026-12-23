@@ -30,6 +30,10 @@ the drive. So the ground is never altered where it was surveyed.
   exact height functions (`World.featAdd`) that `Rocks` in `scenery.js` also draws. `meta.obstacles` feeds the
   progress bar: next obstacle and distance, ticked off when passed without Back to trail.
   `node tests/obstacles.mjs <trail> [rig] [gear,gear]` sends the autopilot at each obstacle on its own.
+  The owner found the first version too easy ("Hell's Gate was underwhelming ... not take two seconds with no
+  lockers", 2026-12-23), so every type is long (20 to 60 m), tall, and twists the rig: ledge edges run skewed,
+  notch walls bulge in turn, and the "T" twister shape lifts opposite wheels so open diffs spin.
+  `OPEN=1 node tests/obstacles.mjs <trail>` drives them with lockers held off; most should fail that way.
   Each has a `rating`, 1 to 5, worked out from its own size (a rule, not a tested score), shown as diamonds in the
   HUD and on a trail sign before it. Rock obstacles rated 4 or 5 get `bypass` (+1 right, -1 left): the shapes sit to
   one side and the other side is plain ground. Driving that side marks the obstacle "taken by the easier line", not

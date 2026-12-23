@@ -140,7 +140,7 @@ export class Game {
       if (ob.bypass && this.s > ob.s0 + 1 && this.s < ob.s1 - 1) {
         const o = this._po || (this._po = {}); w.pathAt(this.s, o);
         const lat = (v.p[0] - o.x) * -o.hz + (v.p[2] - o.z) * o.hx;
-        this.obIn++; if (lat * ob.bypass > 1.3) this.obLane++;
+        this.obIn++; if (lat * ob.bypass > 2.9) this.obLane++;
       }
       if (this.s > ob.s1 + 6) {
         const told = this.obTold === this.obNext, round = told && ob.bypass && this.obIn > 0 && this.obLane > this.obIn * 0.5;
