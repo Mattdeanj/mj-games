@@ -69,3 +69,17 @@ Cruiser 80's belly and not a Hummer EV's. Changing a number in `SPEC` is the own
 `js/dash.js` draws the rig's controls in the style of the Mud, Steel, and Glory dashboard (gated transfer-case lever,
 tyre-pressure gauge, rocker switches, terrain keys). They are always on screen above the steering pad; nothing is in a
 sub menu.
+
+## Checking a trail's line
+
+A name on the map is not always the trail. "Holcomb Creek Road" covers trail 3N93 and the easy road
+3N08 beyond it; "Crown King Trail" is only the middle of the Backway. After tracing a route in
+`tools/rig-hero/trails.py`, compare its length and its two ends with a published guide before baking,
+and use a `via` step with waypoints where the name runs short or long.
+
+## The phone copy
+
+`node tools/rig-hero/artifact.mjs <dir>` builds a copy of the game that runs as a claude.ai artifact.
+An artifact holds at most 512 files, so the build packs each trail's tiles into a few bundle files
+(`base.bin`, `nNN.bin`) and lists where each tile sits in `meta.bundles`. The game reads a tile from
+its bundle when the trail has that list, and from the loose file otherwise (`reader` in `js/game.js`).
