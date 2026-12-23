@@ -67,7 +67,7 @@ try {
     const levels = close
       ? [["-close", 1]]
       : [
-          ["", 0.82],
+          ["", 0.77],
           ["-far", 0.26],
           ["-distant", 0.083],
         ];

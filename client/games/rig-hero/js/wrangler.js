@@ -119,18 +119,21 @@ function tire(wheel, veh, i) {
   const mesh = axis.children.find((o) => o.material.name === "Rubber");
   const base = mesh.material,
     m = (mesh.material = base.clone()),
-    squash = { value: 0 };
+    squash = { value: 0 },
+    surface = { value: new T.Vector3(0, 1, 0) };
   m.customProgramCacheKey = () => "jl-flex";
   m.onBeforeCompile = (shader) => {
     base.onBeforeCompile(shader);
+    shader.uniforms.roadWheel = { value: 1 };
     shader.uniforms.flex = squash;
+    shader.uniforms.patchNormal = surface;
     shader.vertexShader =
-      "uniform float flex;\n" +
+      "uniform vec3 patchNormal; uniform float flex;\n" +
       shader.vertexShader.replace(
         "#include <begin_vertex>",
         `
     #include <begin_vertex>
-    vec2 vertical=normalize(vec2(modelMatrix[1].y,modelMatrix[2].y)+vec2(1.e-7));
+    vec2 vertical=normalize(vec2(dot(modelMatrix[1].xyz,patchNormal),dot(modelMatrix[2].xyz,patchNormal))+vec2(1.e-7));
     float depth=-dot(position.yz,vertical);
     float patchWeight=smoothstep(.18,.395,depth);
     transformed.yz+=vertical*patchWeight*flex;
@@ -139,14 +142,72 @@ function tire(wheel, veh, i) {
   };
   return () => {
     const wh = veh.wheels[i];
+    surface.value.set(wh.nx, wh.ny, wh.nz);
     squash.value = wh.contact ? (wh.flat ? veh.r * 0.14 : 0.018 * Math.min(1, veh.air)) / axis.scale.x : 0;
   };
 }
-export function wrangler(root, shell, wheels, shocks, axles, steel, veh, finishes) {
-  const body = shell.parent;
+// A short-range contact shadow supplements the sun shadow on uneven ground.
+// Each patch follows the sampled terrain tangent and disappears at wheel lift.
+function contactShadows(root, veh) {
+  const n = 64,
+    alpha = new Uint8Array(n * n);
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      const d = (((x + 0.5) / n) * 2 - 1) ** 2 + (((y + 0.5) / n) * 2 - 1) ** 2;
+      alpha[y * n + x] = Math.round(255 * Math.max(0, 1 - d) ** 3);
+    }
+  const pixels = new Uint8Array(n * n * 4).fill(255);
+  alpha.forEach((v, i) => (pixels[i * 4 + 3] = v));
+  const tex = new T.DataTexture(pixels, n, n);
+  tex.magFilter = tex.minFilter = T.LinearFilter;
+  tex.needsUpdate = true;
+  const mat = new T.MeshBasicMaterial({
+    map: tex,
+    color: 0x110f0d,
+    transparent: true,
+    opacity: 0.72,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -2,
+  });
+  const geo = new T.PlaneGeometry(veh.r * 2.25, veh.r * 2.46).rotateX(-Math.PI / 2);
+  const patches = veh.wheels.map(() => {
+    const m = new T.Mesh(geo, mat);
+    m.name = "Tyre contact";
+    m.visible = false;
+    root.add(m);
+    return m;
+  });
+  const up = new T.Vector3(0, 1, 0),
+    normal = new T.Vector3();
+  return {
+    sync() {
+      for (const [i, w] of veh.wheels.entries()) {
+        const m = patches[i];
+        m.visible = w.contact && w.water < 0.06 && !w.board && w.ny > 0.33;
+        if (!m.visible) continue;
+        normal.set(w.nx, w.ny, w.nz).normalize();
+        m.position.set(w.px, w.py, w.pz).addScaledVector(normal, 0.009 + (w.sink || 0));
+        m.quaternion.setFromUnitVectors(up, normal);
+      }
+    },
+    dispose() {
+      tex.dispose();
+      geo.dispose();
+    },
+  };
+}
+export function wrangler(root, shell, wheels, shocks, axles, steel, veh, finishes, sprayMap) {
+  const body = shell.parent,
+    contact = contactShadows(root, veh);
   const levels = detailLevels(root, shell, wheels),
     links = suspension(root, shocks, steel, veh, axles);
   const flex = wheels.map((w, i) => tire(w, veh, i));
+  // The HDR panorama supplies broad highlights. The local cube adds terrain color.
+  finishes.get("Paint").envMapIntensity = 1.12;
+  finishes.get("Glass").envMapIntensity = 1.05;
+  finishes.get("Privacy").envMapIntensity = 0.84;
   const wet = { value: 0 },
     spray = { value: new T.Vector4(0, 0, 0, 0) },
     soilTint = { value: new T.Color(1, 1, 1) },
@@ -168,30 +229,82 @@ export function wrangler(root, shell, wheels, shocks, axles, steel, veh, finishe
       coat(shader);
       Object.assign(shader.uniforms, { wet, spray, soilTint, dust, localSky: { value: target.texture }, reflection });
       shader.fragmentShader =
-        `uniform float wet,dust,reflection;
+        `#ifndef USE_NORMALMAP_OBJECTSPACE
+    uniform mat3 normalMatrix;
+    #endif
+    uniform float wet,dust,reflection;
     uniform vec4 spray;
     uniform vec3 soilTint;
     uniform samplerCube localSky;
     ` + shader.fragmentShader;
+      if (key === "Rubber") {
+        // Only the rolling tyres collect a continuous band of mud. The spare
+        // gets a lighter splash concentrated near its bottom edge.
+        shader.uniforms.roadWheel = { value: 0 };
+        shader.fragmentShader = "uniform float roadWheel;\n" + shader.fragmentShader;
+      }
+      if (glass && key !== "Crystal") {
+        shader.uniforms.glassFilm = { value: sprayMap };
+        shader.vertexShader =
+          "varying vec3 paneCoord;\n" +
+          shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n paneCoord=position;");
+        shader.fragmentShader =
+          "uniform sampler2D glassFilm; varying vec3 paneCoord;\n" +
+          shader.fragmentShader
+            .replace(
+              "#include <color_fragment>",
+              `
+           #include <color_fragment>
+           vec2 glassUV=vec2(paneCoord.x+paneCoord.z,paneCoord.y);
+           vec3 film=texture2D(glassFilm,glassUV*1.75).rgb;
+           float edge=1.-smoothstep(1.3,1.56,paneCoord.y);
+           float spatter=mix(spray.x+spray.z,spray.y+spray.w,smoothstep(-.4,.4,paneCoord.x));
+           float residue=clamp(edge*spatter*max(0.,film.g-.19)*.57+dust*.055*film.b,0.,.54);
+           diffuseColor.rgb=mix(diffuseColor.rgb,soilTint*vec3(.24,.121,.053),residue);
+           diffuseColor.a=mix(diffuseColor.a,1.,residue);
+         `,
+            )
+            .replace(
+              "#include <roughnessmap_fragment>",
+              `
+           #include <roughnessmap_fragment>
+           roughnessFactor+=residue*.62+wet*.18*smoothstep(.53,.82,film.g);
+         `,
+            );
+      }
       if (!glass)
         shader.fragmentShader = shader.fragmentShader
+          .replace("vec2 uvD=panelPos.zy+panelPos.x*vec2(.69,.05);", "vec2 uvD=panelPos.zy+panelPos.x*vec2(.48,.64);")
           .replace(
             "soil=min(.94,soil);",
             `
       vec2 localSpray=mix(spray.xz,spray.yw,smoothstep(-.2,.2,panelPos.x));
-      vec2 delta=panelPos.zz-vec2(-1.5,1.5)-.54*panelPos.y;
+      vec2 delta=panelPos.zz-vec2(${(-veh.a).toFixed(4)},${veh.b.toFixed(4)})-.54*panelPos.y;
       float stain=dot(localSpray,exp(-delta*delta*3.1));
       soil=min(.94,soil+stain*heightFade*(mask.g+micro.g*.43)+dust*.22*mask.b);
+      ${key === "Rubber" ? "soil*=mix(.09+.43*(1.-smoothstep(-.35,.18,panelPos.y)),1.,roadWheel);" : ""}
       float grain=texture2D(sprayMap,uvD*6.2).r-.5;
-      diffuseColor.rgb*=1.+grain*.24;
+      diffuseColor.rgb*=1.+grain*.16;
+      vec2 pores=texture2D(sprayMap,uvD*1.31).rb-.5;
+      float damp=wet*smoothstep(.18,.78,mask.b+micro.g*.21);
+      float flakes=smoothstep(.24,.49,grain)*(1.-soil);
+      ${key === "Paint" ? "diffuseColor.rgb+=vec3(.036,.049,.028)*flakes;" : "diffuseColor.rgb*=1.+pores.y*.22;"}
     `,
+          )
+          .replace(
+            "#include <normal_fragment_maps>",
+            `
+          #include <normal_fragment_maps>
+          vec3 ripple=normalMatrix*vec3(pores,grain);
+          normal=normalize(normal+(ripple-normal*dot(ripple,normal))*(1.-damp)*(${key === "Paint" ? ".018" : ".115"}+.096*soil));
+          `,
           )
           .replace("sediment,soil", "sediment*soilTint*(1.-.42*wet),soil")
           .replace(
             "#include <metalnessmap_fragment>",
             `
       #include <metalnessmap_fragment>
-      roughnessFactor=mix(roughnessFactor,.135,wet*(.38+mask.b*.56));
+      roughnessFactor=mix(clamp(roughnessFactor+.09*pores.y-.09*flakes,.11,1.),.13,damp*.87);
       `,
           );
       if (reflect)
@@ -201,8 +314,10 @@ export function wrangler(root, shell, wheels, shocks, axles, steel, veh, finishe
      vec3 eye=normalize(vViewPosition);
      vec3 direction=inverseTransformDirection(reflect(-eye,normal),viewMatrix);
      float fresnel=pow(1.-clamp(dot(eye,normal),0.,1.),4.);
-     float strength=${glass ? "(.32+.44*fresnel)" : "(.075+.24*fresnel+.09*wet)*(1.-soil)"};
-     outgoingLight=mix(outgoingLight,textureCube(localSky,direction).rgb,reflection*strength);
+     float strength=${glass ? "(.23+.53*fresnel)" : "(.047+.27*fresnel+.12*wet)*(1.-soil)"};
+     vec3 localLight=textureCube(localSky,direction).rgb;
+     outgoingLight=mix(outgoingLight,localLight,reflection*strength);
+     ${glass ? "diffuseColor.a=mix(diffuseColor.a,.97,fresnel);" : "outgoingLight+=vec3(.21,.23,.16)*flakes*(.16+fresnel);"}
      #include <opaque_fragment>`,
         );
     };
@@ -213,6 +328,7 @@ export function wrangler(root, shell, wheels, shocks, axles, steel, veh, finishe
   return {
     sync(distance, dt) {
       links();
+      contact.sync();
       flex.forEach((f) => f());
       wet.value = Math.max(0, wet.value - dt * 0.034);
       for (const [i, w] of veh.wheels.entries()) {
@@ -264,6 +380,7 @@ export function wrangler(root, shell, wheels, shocks, axles, steel, veh, finishe
     },
     dispose() {
       target.dispose();
+      contact.dispose();
       levels.dispose();
     },
   };
