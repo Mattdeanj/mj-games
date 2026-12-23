@@ -343,7 +343,7 @@ export function buildRig(rig, veh, gear, scene) {
   const yAxis = new THREE.Vector3(0, 1, 0);
   const jl =
     rig.id === "jeep-wrangler-jl" && finishes.has("Crystal")
-      ? wrangler(root, shell, wheels, shocks, axles, steel, veh, finishes)
+      ? wrangler(root, shell, wheels, shocks, axles, steel, veh, finishes, coating)
       : null;
   if (jl)
     root.traverse((o) => {

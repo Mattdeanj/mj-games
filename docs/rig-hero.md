@@ -80,10 +80,10 @@ occlusion into vertex colors separately for the shell and rotating wheels.
 
 | Camera distance from body | GLB | Triangles with spare | Bytes |
 |---|---|---:|---:|
-| Under 6.25 m on medium or high | jeep-wrangler-jl-close.glb | 565,608 | 2,900,960 |
-| Default through 14 m | jeep-wrangler-jl.glb | 183,716 | 1,142,916 |
-| Above 14 m through 32 m | jeep-wrangler-jl-far.glb | 56,520 | 420,696 |
-| Beyond 32 m | jeep-wrangler-jl-distant.glb | 17,466 | 126,328 |
+| Under 6.25 m on medium or high | jeep-wrangler-jl-close.glb | 603,732 | 3,024,776 |
+| Default through 14 m | jeep-wrangler-jl.glb | 184,627 | 1,147,396 |
+| Above 14 m through 32 m | jeep-wrangler-jl-far.glb | 59,803 | 439,108 |
+| Beyond 32 m | jeep-wrangler-jl-distant.glb | 18,541 | 135,532 |
 
 The driving GLB loads first. Optional geometry is fetched on demand and cached
 until the drive ends. Missing detail files fall back to the driving GLB. The
@@ -95,6 +95,11 @@ the rig. Fast motion can leave stale reflections. Low quality skips capture.
 
 The suspension links, spring compression and tyre deformation follow the
 existing vehicle state. Mud spray, dust, water sheen and drying are cosmetic.
+The updated body has curved grille corners, individual door crowns, recessed handles,
+a vent, a framed plate and machined wheel lips. A mipmapped noise texture adds
+paint flakes and varies surface roughness. Splash along the lower windows and
+the spare is lighter than the deposits on the rolling tyres. Four soft contact
+shadows follow the sampled ground normal, including when a tyre lifts clear.
 No collision or handling parameters change. The close geometry and shader
 effects still need frame-time and memory profiling on physical phones.
 
@@ -107,6 +112,11 @@ node client/games/rig-hero/tests/models.mjs
 node client/games/rig-hero/tests/mechanics.mjs
 node client/games/rig-hero/tests/all-trails.mjs
 ```
+
+For a WebGL smoke test, run `node client/games/rig-hero/tests/wrangler-browser.mjs`
+with Playwright and Chromium installed. Set PLAYWRIGHT_MODULE and CHROMIUM_PATH
+to override their locations. It exercises the stock and lifted Wrangler, all
+four cameras, a full cube refresh and the close-up shader in two viewport sizes.
 
 The four GLBs passed the Khronos validator with zero errors and warnings.
 The shipped decoder and model tests checked all four levels and the stock

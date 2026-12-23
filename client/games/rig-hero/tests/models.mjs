@@ -102,6 +102,29 @@ for (const rig of RIGS) {
       const tire = { uniforms: {}, vertexShader: "#include <begin_vertex>", fragmentShader: "" };
       rubber.material.onBeforeCompile(tire);
       close(tire.uniforms.flex.value, 0);
+      assert.equal(tire.uniforms.roadWheel.value, 1);
+      const spare = model.root.getObjectByName("Spare").children.find((m) => m.material.name === "Rubber");
+      const spareShader = { uniforms: {}, vertexShader: "", fragmentShader: "" };
+      spare.material.onBeforeCompile(spareShader);
+      assert.equal(spareShader.uniforms.roadWheel.value, 0);
+      const glassShader = { uniforms: {}, vertexShader: "", fragmentShader: "" };
+      finish.get("Glass").onBeforeCompile(glassShader);
+      assert.equal(glassShader.uniforms.glassFilm.value, shader.uniforms.sprayMap.value);
+      const patches = model.root.children.filter((m) => m.name === "Tyre contact");
+      assert.equal(patches.length, 4);
+      assert.ok(patches.every((m) => m.visible));
+      const front = veh.wheels[0];
+      Object.assign(front, { nx: 0.6, ny: 0.8, nz: 0, px: 3, py: 2, pz: 1 });
+      model.sync({ brake: 1 });
+      const tangent = new T.Vector3(0, 1, 0).applyQuaternion(patches[0].quaternion);
+      close(tangent.x, 0.6);
+      close(tangent.y, 0.8);
+      close(patches[0].position.y, 2 + 0.009 * 0.8);
+      close(tire.uniforms.patchNormal.value.x, 0.6);
+      front.contact = false;
+      model.sync({ brake: 1 });
+      assert.equal(patches[0].visible, false);
+      front.contact = true;
       veh.pressure = 2;
       model.sync({ brake: 1 });
       close(tire.uniforms.flex.value * axes[0].scale.x, 0.018);
@@ -140,6 +163,10 @@ for (const rig of RIGS) {
       if (shader.uniforms.spray) {
         assert.equal(shader.uniforms.wet.value, 1);
         close(shader.uniforms.spray.value.x, 0);
+        assert.equal(
+          model.root.children.some((m) => m.name === "Tyre contact" && m.visible),
+          false,
+        );
       }
       model.dispose();
       assert.ok(disposed);
