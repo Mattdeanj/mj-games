@@ -45,6 +45,11 @@ export class Hud {
     tele.append(sp, this.range, this.rpm, this.tires, this.tilt, this.ground); root.append(tele);
     // --- the rig's controls, always on screen above the steering pad
     this.dash = buildDash(game); root.append(this.dash.el);
+    // a handle on the dashboard hides it; a small key brings it back. The choice is remembered.
+    const hide = $("button", "d-hide", "▾"); hide.type = "button"; hide.title = "Hide the rig controls (G)"; hide.setAttribute("aria-label", "Hide the rig controls"); hide.onclick = () => this.showDash(false);
+    this.dash.el.append(hide);
+    this.dashShow = key("Rig controls ▴", "Show the rig controls", "G"); this.dashShow.classList.add("dash-show"); this.dashShow.onclick = () => this.showDash(true); root.append(this.dashShow);
+    root.classList.toggle("dash-off", !!game.settings.hideDash);
     // --- gear keys
     const acts = this.acts = $("div", "actions"); this.act = {};
     ACTIONS.forEach(([id, label, k]) => { if (!game.gear.has(id)) return; const b = key(label, GEAR_BY_ID[id].drive, k); b.onclick = () => game.useGear(id); acts.append(b); this.act[id] = b; });
@@ -79,6 +84,10 @@ export class Hud {
     for (const id of ["traction-boards", "shovel", "rooftop-tent"]) if (this.act[id]) { this.act[id].firstChild.textContent = ACTIONS.find(a => a[0] === id)[1] + " · " + uses[id]; this.act[id].disabled = uses[id] <= 0; }
     if (this.act.winch) this.act.winch.setAttribute("aria-pressed", !!v.winch);
     if (this.act.reset) this.act.reset.firstChild.textContent = uses["tow-strap"] > 0 ? "Tow to trail · free" : "Back to trail";
+  }
+  showDash(on) {
+    const g = this.g; if (on == null) on = this.root.classList.contains("dash-off");
+    this.root.classList.toggle("dash-off", !on); g.settings.hideDash = !on; if (g.app && g.app.persist) g.app.persist();
   }
   frame(dt) {
     const g = this.g, v = g.veh, km = g.settings.units === "km";
