@@ -31,15 +31,20 @@ def R(tid, **kw): TRAILS[tid].update(kw)
 # ---- Utah (Moab)
 R("t34", route=[("chain", r"hell.s revenge", (38.5756, -109.5226))])
 R("t33", route=[("via", [(38.5803, -109.5013), (38.5812, -109.4816), (38.5768, -109.4761), (38.5791, -109.4686), (38.5841, -109.4696)], r"fins and things"), ("chain", r"^fins and things \(north\)$", (38.5841, -109.4696), dict(gap=30, minlen=3000))])
-R("t35", route=[("chain", r"^poison spider$", (38.5321, -109.6125))])
+# from the Potash Road car park, up to the mesa and once round the loop; it ends where the loop closes
+R("t35", route=[("via", [(38.5333, -109.6076), (38.5321, -109.6125)], r"poison spider"), ("chain", r"^poison spider$", (38.5321, -109.6125))])
 R("t36", route=[("chain", r"^pritchett canyon trail$", (38.5352, -109.5997))])
 R("t37", route=[("via", [(38.7702, -109.2491), (38.7325, -109.2614), (38.7206, -109.2663)], r"top of the world"), ("chain", r"^top of the world trail$", (38.7206, -109.2663), dict(gap=30))])
 # ---- the rest of the West
-R("t3", route=[("chain", r"^crown king trail$", None)], start="south")
+# the whole Backway: Castle Hot Springs Road at Cow Creek Road, the staging strip, Fort Misery, Oro Belle, Senator Highway, the town
+R("t3", route=[("via", [(33.9361, -112.3247), (33.9506, -112.3112), (34.0607, -112.3656)], r"cow creek road|crown king trail"), ("chain", r"^crown king trail$", (34.0607, -112.3656)),
+               ("via", [(34.1725, -112.3610), (34.2056, -112.3385)], r"crown king trail|oro belle|senator")])
 R("t5", route=[("chain", r"^dusy-ershim ohv route$", None, dict(gap=400))], start="south")
 R("t6", route=[("chain", r"^gold mountain road$", None, dict(gap=300))], start="east")
-R("t7", route=[("chain", r"^holcomb creek road$", None, dict(gap=300))], start="west")
-R("t9", route=[("chain", r"^black bear pass road$", None)], start="east")
+# 3N93 only: from 3N16 in the west to Coxey Truck Trail (3N14). East of that the same map name is the easy road 3N08
+R("t7", route=[("via", [(34.2753, -117.0509), (34.3004, -116.9823)], r"^holcomb creek road$")])
+# Red Mountain Pass on US 550, over the pass, the switchbacks, Bridal Veil Falls, then the road down to Telluride
+R("t9", route=[("chain", r"^black bear pass road$", (37.8967, -107.7134)), ("via", [(37.9195, -107.7677), (37.9375, -107.8123)], r"bridal veil road|black bear")])
 R("t10", route=[("chain", r"^holy cross city road$", None)], start="low")
 R("t21", route=[("chain", r"^wild bill - truman creek$", None)], start="low")
 R("t22", route=[("chain", r"^rocky gap road$", None, dict(gap=300))], start="east")
