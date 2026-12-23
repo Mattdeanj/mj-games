@@ -9,7 +9,7 @@ const browser = await (pw.default || pw).chromium.launch({
 });
 const server = await serve();
 try {
-  for (const id of ["jeep-wrangler-jl", "ford-bronco"])
+  for (const id of ["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny"])
     for (const mobile of [false, true]) {
       const page = await browser.newPage({
         viewport: mobile ? { width: 393, height: 852 } : { width: 960, height: 620 },

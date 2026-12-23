@@ -164,7 +164,7 @@ function tire(id, wheel, veh, i) {
     #include <begin_vertex>
     vec2 vertical=normalize(vec2(dot(modelMatrix[1].xyz,patchNormal),dot(modelMatrix[2].xyz,patchNormal))+vec2(1.e-7));
     float depth=-dot(position.yz,vertical);
-    float patchWeight=smoothstep(.18,.395,depth);
+    float patchWeight=smoothstep(${id === "suzuki-jimny" ? ".155,.308" : ".18,.395"},depth);
     transformed.yz+=vertical*patchWeight*flex;
     transformed.x+=sign(position.x)*patchWeight*flex*.6;`,
       );
@@ -286,7 +286,7 @@ export function detailedRig(id, root, shell, wheels, shocks, axles, steel, veh, 
            #include <color_fragment>
            vec2 glassUV=vec2(paneCoord.x+paneCoord.z,paneCoord.y);
            vec3 film=texture2D(glassFilm,glassUV*1.75).rgb;
-           float edge=1.-smoothstep(1.3,1.56,paneCoord.y);
+           float edge=1.-smoothstep(${id === "suzuki-jimny" ? "1.12,1.36" : "1.3,1.56"},paneCoord.y);
            float spatter=mix(spray.x+spray.z,spray.y+spray.w,smoothstep(-.4,.4,paneCoord.x));
            float residue=clamp(edge*spatter*max(0.,film.g-.19)*.57+dust*.055*film.b,0.,.54);
            diffuseColor.rgb=mix(diffuseColor.rgb,soilTint*vec3(.24,.121,.053),residue);

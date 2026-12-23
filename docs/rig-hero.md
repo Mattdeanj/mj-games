@@ -72,6 +72,26 @@ sub menu.
 
 ## Rig models
 
+### Suzuki Jimny Sierra
+
+The three-door Jimny uses Kinetic Yellow paint, a black roof, round lamps,
+a covered spare and a separate cabin. Its 2.25 m wheelbase, 1.40 m track,
+1.65 m body width and 27-inch stock tyres follow the existing rig card.
+The renderer scales tyre flex and weathering for this smaller body.
+
+| Camera distance from body | GLB | Triangles with spare | Bytes |
+|---|---|---:|---:|
+| Under 6.25 m on medium or high | suzuki-jimny-close.glb | 545,724 | 2,438,788 |
+| Default through 14 m | suzuki-jimny.glb | 161,991 | 928,284 |
+| Above 14 m through 32 m | suzuki-jimny-far.glb | 52,159 | 366,832 |
+| Beyond 32 m | suzuki-jimny-distant.glb | 15,545 | 108,996 |
+
+Use the Wrangler build dependencies below. From the repository root run
+`node tools/rig-hero/jimny.mjs` to regenerate all four levels, then
+`node client/games/rig-hero/tests/models.mjs` to check fit and switching.
+Run `node client/games/rig-hero/tests/all-trails.mjs suzuki-jimny`
+to check the trail results against a baseline.
+
 ### Orange Bronco Raptor
 
 The Bronco uses four original models and the same switching distances, lighting

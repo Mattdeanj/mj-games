@@ -41,8 +41,9 @@ for (const rig of RIGS) {
       assert.ok(Number.isFinite(m.geometry.boundingSphere.radius));
     });
     for (const f of ["Paint", "Glass", "Tail", "Daylight", "Rubber", "Rim"]) assert.ok(finish.has(f), rig.id + " " + f);
-    if (["jeep-wrangler-jl", "ford-bronco"].includes(rig.id)) {
-      for (const surface of ["Leather", "Optic", "Bronze", "Privacy", "Amber"]) assert.ok(finish.has(surface));
+    if (["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny"].includes(rig.id)) {
+      for (const surface of ["Leather", "Optic", rig.id === "suzuki-jimny" ? "Satin" : "Bronze", "Privacy", "Amber"])
+        assert.ok(finish.has(surface));
       assert.ok(finish.get("Glass").transparent);
       assert.ok(finish.get("Privacy").opacity > finish.get("Glass").opacity);
       assert.ok(scene.getObjectByName("Spare"));
@@ -96,7 +97,7 @@ for (const rig of RIGS) {
     veh.fwdSpeed = 5;
     model.sync({ brake: 1 });
     assert.ok(dirt.value > before);
-    if (["jeep-wrangler-jl", "ford-bronco"].includes(rig.id)) {
+    if (["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny"].includes(rig.id)) {
       assert.equal(!!model.root.getObjectByName("Front differential"), rig.id === "ford-bronco");
       assert.ok(shader.uniforms.spray.value.x > 0);
       const rubber = axes[0].children.find((m) => m.material.name === "Rubber");
@@ -178,7 +179,7 @@ for (const rig of RIGS) {
 
 // Exercise the actual async distance switch without a GPU. Low quality
 // suppresses cube capture. The first high-quality frame uses a stub renderer.
-for (const rig of RIGS.filter((r) => ["jeep-wrangler-jl", "ford-bronco"].includes(r.id))) {
+for (const rig of RIGS.filter((r) => ["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny"].includes(r.id))) {
   const read = async (suffix) => fs.readFile(new URL("../models/" + rig.id + suffix + ".glb", import.meta.url));
   const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(Uint8Array.from(await read("")).buffer, "");
   const veh = new Vehicle(rig, []),
