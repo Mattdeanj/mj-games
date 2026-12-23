@@ -72,6 +72,52 @@ sub menu.
 
 ## Rig models
 
+### Wrangler Rubicon 392 and Bronco Raptor study
+
+This branch replaces only the two GLBs below relative to 8f04510. The original
+contact sheets further down the page show the earlier versions of these two vehicles.
+The body panels, wheels and interior in each study are original offline mesh work,
+based on the game's trim illustrations and existing Vehicle dimensions.
+
+| Model | Triangles with spare and four road wheels | GLB bytes |
+|---|---:|---:|
+| Wrangler Rubicon 392 | 168,492 | 683,836 |
+| Bronco Raptor | 164,692 | 641,440 |
+
+The game decodes the selected model with MeshoptDecoder 0.22.0 (MIT, see
+vendor/meshopt.LICENSE). Only these two vehicles request the 1,609,207-byte
+[Gamrig HDR panorama from Poly Haven](https://polyhaven.com/a/gamrig) (CC0).
+RGBELoader comes from Three.js r160 under vendor/three.LICENSE. The probe
+gives view-dependent reflections of a fixed outdoor environment. It does not
+capture moving objects or the trail itself. The existing sky is the fallback.
+Physical paint, tinted glass, lamp optics, tread blocks, beadlock rings,
+seats and instruments are in the GLBs. The renderer adds a seeded mipmapped
+spray mask, roughness variation and washing with immersion. The other vehicles
+retain their original shader. Standard equipment remains separately attached.
+
+To rebuild just this pair from the repository root:
+
+```sh
+npm install --prefix tools/rig-hero --no-save --package-lock=false three@0.160.0 gltfpack@1.3.0
+node tools/rig-hero/hero.mjs
+node client/games/rig-hero/tests/models.mjs
+```
+
+The exporter for the other fourteen skips this pair. Rebuilding the detailed
+models reproduced both binaries byte for byte. The Khronos validator returned
+zero errors or warnings, with informational messages for meshopt compression and
+its buffer. The game loader separately decoded both payloads and the tests
+checked the resulting triangle counts and contact geometry. The suite exercised
+all 16 rigs stock and equipped. The mechanics suite passed, and all 23 autopilot
+logs matched the 8f04510 baseline exactly.
+
+Chromium with SwiftShader ran all four camera modes in the packaged build,
+including a lifted Jeep in desktop layout and a lifted Bronco in portrait touch
+emulation. The external Barlow stylesheet was unavailable in the test environment.
+Physical iPhone frame time, memory use and thermal performance remain unmeasured.
+
+### Original model set
+
 [Front views](rig-hero-front.jpg) · [Rear views](rig-hero-rear.jpg)
 
 The game loads only the selected vehicle from `client/games/rig-hero/models/<id>.glb`.
@@ -110,7 +156,7 @@ node tools/rig-hero/models.mjs
 node client/games/rig-hero/tests/models.mjs
 ```
 
-### Verification on 23 December 2026
+### Original model verification on 23 December 2026
 
 All 16 GLBs passed Khronos glTF Validator without messages. The 32 stock and
 equipped checks and the mechanics suite passed. All 23 built trails finished

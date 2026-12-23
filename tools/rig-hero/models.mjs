@@ -702,6 +702,8 @@ function build(rig) {
   return root;
 }
 for (const rig of RIGS) {
+  // Separate panel and wheel source for the two detailed trims.
+  if (["jeep-wrangler-jl", "ford-bronco"].includes(rig.id)) continue;
   const out = await new GLTFExporter().parseAsync(build(rig), { binary: true });
   fs.writeFileSync(new URL("../../client/games/rig-hero/models/" + rig.id + ".glb", import.meta.url), Buffer.from(out));
   console.log(rig.id, out.byteLength);

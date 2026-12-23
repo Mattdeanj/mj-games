@@ -8,8 +8,154 @@ export async function loadRig(rig) {
   const url = new URL("../models/" + rig.id + ".glb", import.meta.url);
   const response = await fetch(url);
   if (!response.ok) throw new Error("Could not load " + rig.name + " (" + response.status + ")");
-  const { scene } = await new GLTFLoader().parseAsync(await response.arrayBuffer(), "");
+  const hero = rig.id === "jeep-wrangler-jl" || rig.id === "ford-bronco";
+  const loader = new GLTFLoader();
+  if (hero) {
+    const { MeshoptDecoder } = await import("../vendor/meshopt_decoder.module.js");
+    loader.setMeshoptDecoder(MeshoptDecoder);
+  }
+  const [sceneData, probe] = await Promise.all([
+    response.arrayBuffer().then((data) => loader.parseAsync(data, "")),
+    hero ? loadProbe().catch(() => null) : null,
+  ]);
+  const { scene } = sceneData;
+  if (probe) {
+    scene.userData.probe = probe;
+    scene.traverse((mesh) => {
+      if (!mesh.isMesh) return;
+      const mat = mesh.material;
+      mat.envMap = probe;
+      mat.envMapIntensity = mat.name === "Paint" ? 1.44 : 0.98;
+    });
+  }
   return scene;
+}
+
+// Per-vehicle reflection probe. The game's sky remains the fallback.
+async function loadProbe() {
+  const { RGBELoader } = await import("../vendor/RGBELoader.js");
+  const response = await fetch(new URL("../models/gamrig.hdr", import.meta.url));
+  if (!response.ok) throw new Error("HDR probe unavailable");
+  const image = new RGBELoader().parse(await response.arrayBuffer());
+  const texture = new THREE.DataTexture(image.data, image.width, image.height, THREE.RGBAFormat, image.type);
+  texture.colorSpace = THREE.LinearSRGBColorSpace;
+  texture.flipY = true;
+  texture.magFilter = texture.minFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+
+  texture.mapping = THREE.EquirectangularReflectionMapping;
+  return texture;
+}
+
+// Seamless channels for fine mineral grain, dried spray and broad mud patches.
+// Generated once per active vehicle, with mipmaps for distant chase views.
+function trailTexture() {
+  const n = 256,
+    data = new Uint8Array(4 * n * n);
+  let seed = 9631;
+  function random() {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  }
+  for (let i = 0; i < n * n; i++) {
+    data[i * 4] = 255 * random();
+    data[i * 4 + 3] = 255;
+  }
+  for (let i = 0; i < 942; i++) {
+    const cx = random() * n,
+      cy = random() * n;
+    const radius = 0.69 + Math.pow(random(), 7) * 8;
+    const streak = random() * 1.8 + 1;
+    const strength = 105 + random() * 150;
+    const span = Math.ceil(streak * radius);
+    for (let y = -span; y <= span; y++)
+      for (let x = -span; x <= span; x++) {
+        const d = Math.hypot((x - 0.52 * y) / streak, y);
+        const pos = 4 * ((Math.floor(cx + x) & 255) + 256 * (Math.floor(cy + y) & 255)) + 1;
+        data[pos] = Math.max(data[pos], strength * Math.min(1, Math.max(0, (radius - d) * 1.9)));
+      }
+  }
+  for (let step = 32; step >= 2; step /= 2) {
+    const k = n / step,
+      field = Float32Array.from({ length: k * k }, random);
+    const get = (x, y) => field[(x % k) + k * (y % k)];
+    for (let y = 0; y < n; y++)
+      for (let x = 0; x < n; x++) {
+        const a = Math.floor(x / step),
+          b = Math.floor(y / step);
+        const u = x / step - a,
+          v = y / step - b;
+        data[4 * (x + y * n) + 2] += Math.floor(
+          51 * ((1 - v) * ((1 - u) * get(a, b) + u * get(a + 1, b)) + v * ((1 - u) * get(a, b + 1) + u * get(a + 1, b + 1))),
+        );
+      }
+  }
+  const map = new THREE.DataTexture(data, n, n);
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.magFilter = THREE.LinearFilter;
+  map.minFilter = THREE.LinearMipmapLinearFilter;
+  map.generateMipmaps = true;
+  map.needsUpdate = true;
+  return map;
+}
+function finish(material, dirt, texture) {
+  const tyre = material.name === "Rubber";
+  material.customProgramCacheKey = () => "trail-" + material.name;
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.trailDirt = dirt;
+    shader.uniforms.sprayMap = { value: texture };
+    shader.vertexShader =
+      "varying vec3 panelPos;\n" +
+      shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n panelPos = position;");
+    shader.fragmentShader =
+      `
+      varying vec3 panelPos;
+      uniform float trailDirt;
+      uniform sampler2D sprayMap;
+    ` +
+      shader.fragmentShader
+        .replace(
+          "#include <color_fragment>",
+          `
+      #include <color_fragment>
+      vec2 uvD=panelPos.zy+panelPos.x*vec2(.69,.05);
+      vec3 mask=texture2D(sprayMap,uvD*.92).rgb;
+      vec3 micro=texture2D(sprayMap,uvD*3.8).rgb;
+      float arc=exp(-3.5*pow(abs(panelPos.z-.89*panelPos.y+1.41),2.));
+      float band=1.-smoothstep(.46,1.19,panelPos.y-.23*arc+.38*(mask.b-.5));
+      float heightFade=1.-smoothstep(1.04,1.56,panelPos.y);
+      float deposit=heightFade*clamp(trailDirt*(.37+band*.94+arc*.37),0.,1.);
+      float soil=${tyre ? "trailDirt*(.34+.38*mask.b+.26*micro.g)" : "deposit*(.34*band+mask.g+.65*micro.g+band*max(0.,mask.b-.42))"};
+      soil=min(.94,soil);
+      vec3 sediment=mix(vec3(.075,.034,.012),vec3(.36,.218,.107),clamp(mask.b*1.48-.29+micro.r*.23,0.,1.));
+      diffuseColor.rgb*=.955+.09*micro.r;
+      diffuseColor.rgb=mix(diffuseColor.rgb,sediment,soil);
+    `,
+        )
+        .replace(
+          "#include <roughnessmap_fragment>",
+          `
+      #include <roughnessmap_fragment>
+      roughnessFactor=mix(roughnessFactor+.047*(micro.r-.5),.94,soil);
+    `,
+        )
+        .replace(
+          "#include <metalnessmap_fragment>",
+          `
+      #include <metalnessmap_fragment>
+      metalnessFactor *= 1.-soil;
+    `,
+        )
+        .replace(
+          "#include <lights_physical_fragment>",
+          `
+      #include <lights_physical_fragment>
+      #ifdef USE_CLEARCOAT
+        material.clearcoat *= 1.-soil;
+      #endif
+    `,
+        );
+  };
 }
 
 // Use local coordinates so flecks stay attached as the truck moves.
@@ -98,7 +244,10 @@ export function buildRig(rig, veh, gear, scene) {
     steel = finishes.get("Gunmetal");
   const tail = finishes.get("Tail"),
     rim = finishes.get("Rim");
-  weather(paint, dirt);
+  const coating = finishes.has("Optic") ? trailTexture() : null;
+  if (coating) {
+    for (const key of ["Paint", "Rubber", "Trim"]) finish(finishes.get(key), dirt, coating);
+  } else weather(paint, dirt);
   finishes.get("Glass").envMapIntensity = 1.65;
   if (has("beadlock-wheels")) rim.color.set("#ab904c");
   shell.position.y = Y(0);
@@ -238,6 +387,8 @@ export function buildRig(rig, veh, gear, scene) {
     }
   }
   function dispose() {
+    coating?.dispose();
+    scene.userData.probe?.dispose();
     const materials = new Set();
     root.traverse((o) => {
       if (o.material) materials.add(o.material);

@@ -1,3 +1,4 @@
+import { MeshoptDecoder } from "../vendor/meshopt_decoder.module.js";
 // No browser or build packages required. Exercise the shipped GLBs and the
 // actual renderer binding against both stock and modified Vehicle instances.
 import assert from "node:assert/strict";
@@ -30,7 +31,7 @@ for (const rig of RIGS) {
   const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
   const stock = new Vehicle(rig, []);
   for (const gear of [[], new Set(equipped)]) {
-    const { scene, parser } = await new GLTFLoader().parseAsync(buffer, "");
+    const { scene, parser } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(buffer, "");
     assert.ok(parser.json.buffers.every((b) => !b.uri));
     const finish = new Map();
     scene.traverse((m) => {
@@ -40,6 +41,18 @@ for (const rig of RIGS) {
       assert.ok(Number.isFinite(m.geometry.boundingSphere.radius));
     });
     for (const f of ["Paint", "Glass", "Tail", "Daylight", "Rubber", "Rim"]) assert.ok(finish.has(f), rig.id + " " + f);
+    if (["jeep-wrangler-jl", "ford-bronco"].includes(rig.id)) {
+      for (const surface of ["Leather", "Optic", "Bronze", "Privacy", "Amber"]) assert.ok(finish.has(surface));
+      assert.ok(finish.get("Glass").transparent);
+      assert.ok(finish.get("Privacy").opacity > finish.get("Glass").opacity);
+      assert.ok(scene.getObjectByName("Spare"));
+      assert.ok(bytes.length < 800000, rig.id + " download size");
+      let total = 0;
+      scene.traverse((o) => {
+        if (o.isMesh) total += o.geometry.index.count / 3;
+      });
+      assert.ok(total > 80000 && total < 200000, rig.id + " triangle budget " + total);
+    }
     if (rig.type !== "cyber") assert.ok(finish.get("Paint").clearcoat > 0.5);
     const axes = ["FL", "FR", "RL", "RR"].map((name) => scene.getObjectByName(name));
     for (const [i, axis] of axes.entries()) {
@@ -98,7 +111,20 @@ for (const rig of RIGS) {
       close(axis.parent.rotation.x, -w.roll);
       close(axis.parent.parent.rotation.y, -w.steer);
     }
-    model.dispose();
+    if (shader.uniforms.sprayMap) {
+      const map = shader.uniforms.sprayMap.value;
+      assert.equal(map.image.width, 256);
+      let disposed = false;
+      map.addEventListener("dispose", () => {
+        disposed = true;
+      });
+      veh.time += 10;
+      veh.wheels.forEach((w) => (w.water = 0.4));
+      model.sync();
+      assert.ok(dirt.value < before);
+      model.dispose();
+      assert.ok(disposed);
+    } else model.dispose();
   }
   console.log("ok", rig.id, bytes.length);
 }
