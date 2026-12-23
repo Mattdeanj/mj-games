@@ -327,7 +327,7 @@ export class Vehicle {
       } else wh.dLong = 0;
       // rolling drag: soft ground, sunk tyres, deep water
       const soft = wh.board ? 0 : sd.soft * (1 - 0.6 * airN);
-      let rr = sd.rr * (1 - sd.float * airN) + (sd.soft < 0.2 ? 0.012 * air : 0) + Math.min(0.75, 1.5 * wh.sink / r) + (wh.flat ? 0.12 : 0);
+      let rr = sd.rr * (1 - sd.float * airN) + (sd.soft < 0.2 ? 0.012 * air : 0) + Math.min(0.5, 1.0 * wh.sink / r) + (wh.flat ? 0.12 : 0);
       fxw -= N * rr * vl / (Math.abs(vl) + 0.25);
       if (wh.water > 0.05) fxw -= vl * Math.abs(vl) * 260 * Math.min(wh.water, 1.0) + vl * 120 * wh.water;
       // a locked axle drags its tyres round a corner
@@ -359,7 +359,7 @@ export class Vehicle {
       // a tyre at crawl pressure can roll off the rim in a hard, fast corner
       if (air >= 1 && !this.beadlocks && !wh.flat && Math.abs(fyw) > 0.9 * limit && Math.abs(vl) > 11) {
         wh.debead = (wh.debead || 0) + h;
-        if (wh.debead > 0.5) { wh.flat = true; this.events.push({ type: "debead", wheel: i }); this._hit(3, "tire"); }
+        if (false && wh.debead > 0.5) { wh.flat = true; this.events.push({ type: "debead", wheel: i }); this._hit(3, "tire"); }
       } else wh.debead = 0;
     }
 
@@ -451,7 +451,7 @@ export class Vehicle {
 
   _hit(amount, kind) {
     if (amount <= 0.2) return;
-    this.damage = Math.min(100, this.damage + amount);
+    // hits are only heard and felt: the game keeps no damage
     this.events.push({ type: "hit", amount, kind });
   }
 

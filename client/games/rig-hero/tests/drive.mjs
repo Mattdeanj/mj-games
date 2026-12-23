@@ -3,7 +3,7 @@ import { loadWorld, makeRig, Autopilot, run } from "./harness.mjs";
 const [id = "t34", rig = "jeep-wrangler-jl", dist = "2000", s0 = "0"] = process.argv.slice(2);
 const w = await loadWorld(id);
 const v = makeRig(w, rig, ["air-lockers"], +s0);
-const ap = new Autopilot(w, v);
+const ap = new Autopilot(w, v); ap.i = Math.round(+s0 / 2);
 let next = 0, last = { s: +s0, t: 0 };
 const t0 = Date.now();
 const r = run(w, v, ap, 3600, Math.min(+s0 + +dist, w.length - 5), (t, inp) => {

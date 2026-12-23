@@ -1,0 +1,51 @@
+// node tests/mechanics.mjs : the rig card must matter. Each check drives the same ground with and without one setting.
+import { Vehicle } from "../js/physics.js";
+import { RIG } from "../js/rigs.js";
+import { ROCK, SAND, DIRT } from "../js/surfaces.js";
+
+function world(heightFn, surf) {
+  return {
+    boards: [], waters: [], wl: 0,
+    height: heightFn,
+    normal(x, z, out, e = 0.35) { const dx = heightFn(x + e, z) - heightFn(x - e, z), dz = heightFn(x, z + e) - heightFn(x, z - e); const l = Math.hypot(dx, 2 * e, dz); out[0] = -dx / l; out[1] = 2 * e / l; out[2] = -dz / l; return out; },
+    surface: () => surf, tread: () => 1, board: () => false, waterDepth: () => 0
+  };
+}
+// Drive north (-z) for some seconds at a fixed throttle; return metres gained.
+function drive(w, setup, secs = 14, throttle = 0.7, rig = "jeep-wrangler-jl", gear = ["air-lockers"]) {
+  const v = new Vehicle(RIG[rig], gear, w, {}); v.place(0, 0, 0); setup(v);
+  for (let t = 0; t < 2; t += 1 / 60) v.step(1 / 60, { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: false });
+  const z0 = v.p[2];
+  for (let t = 0; t < secs; t += 1 / 60) v.step(1 / 60, { drive: throttle, brake: 0, steer: 0, reverse: false, handbrake: false });
+  return { d: z0 - v.p[2], v };
+}
+let bad = 0;
+function check(name, ok, detail) { console.log((ok ? "ok   " : "FAIL ") + name + "  (" + detail + ")"); if (!ok) bad++; }
+
+// 1. Cross-axle: opposite corners in holes on a climb. Open diffs spin the light wheels; lockers walk out.
+const twist = (x, z) => -z * 0.16 + (z < -3 && z > -40 ? 0.34 * Math.sin(z * 2 * Math.PI / 5.4) * (x > 0 ? 1 : -1) : 0);
+{
+  const w = world(twist, DIRT);
+  const open = drive(w, v => v.setTC("4L")).d;
+  const locked = drive(w, v => { v.setTC("4L"); v.frontLock = v.rearLock = true; }).d;
+  check("lockers on a cross-axle climb", locked > open + 2 && locked > 8, `open ${open.toFixed(1)} m, locked ${locked.toFixed(1)} m`);
+  const stiff = drive(w, v => v.setTC("4L"), 6, 0.35), loose = drive(w, v => { v.setTC("4L"); v.sway = true; }, 6, 0.35);
+  const lift = r => Math.min(...r.v.wheels.map(wh => wh.N));
+  check("sway bar disconnect keeps tyres loaded", loose.v.wheels.filter(wh => wh.N > 300).length >= stiff.v.wheels.filter(wh => wh.N > 300).length, `lightest tyre ${lift(stiff).toFixed(0)} N connected, ${lift(loose).toFixed(0)} N disconnected`);
+}
+// 2. Sand hill: street pressure bogs, aired down climbs further.
+{
+  const w = world((x, z) => -z * 0.2, SAND);
+  const street = drive(w, v => v.setTC("4H"), 12, 0.8).d, aired = drive(w, v => { v.setTC("4H"); v.pressure = 2; }, 12, 0.8).d;
+  check("airing down in sand", aired > street * 1.25 + 1, `35 psi ${street.toFixed(1)} m, 12 psi ${aired.toFixed(1)} m`);
+}
+// 3. Steep slickrock: high range runs out of torque, low range crawls up.
+{
+  const w = world((x, z) => -z * 0.5, ROCK);
+  const hi = drive(w, v => v.setTC("4H"), 10, 0.5).d, lo = drive(w, v => v.setTC("4L"), 10, 0.5).d;
+  check("low range on a steep climb", lo > hi + 2, `4H ${hi.toFixed(1)} m, 4L ${lo.toFixed(1)} m`);
+  const two = drive(w, v => v.setTC("2H"), 10, 1).d, four = drive(w, v => v.setTC("4L"), 10, 1).d;
+  check("four-wheel drive on a steep climb", four > two + 2, `2H ${two.toFixed(1)} m, 4L ${four.toFixed(1)} m`);
+}
+if (bad) { console.log(bad + " check(s) failed"); process.exit(1); }
+console.log("Rig card checks passed.");

@@ -7,7 +7,7 @@ const key = (label, title, kbd) => { const b = $("button", "key"); b.type = "but
 export const fmtTime = t => { t = Math.max(0, t); const m = Math.floor(t / 60), s = Math.floor(t % 60); return m + ":" + String(s).padStart(2, "0"); };
 
 // gear you can use from the driver's seat: [id, label, key]
-const ACTIONS = [["winch", "Winch", "X"], ["traction-boards", "Boards", "V"], ["shovel", "Dig", "H"], ["spare-tire", "Spare", ""], ["zip-ties", "Zip ties", ""], ["rooftop-tent", "Camp", ""], ["drone-survey", "Drone", ""]];
+const ACTIONS = [["winch", "Winch", "X"], ["traction-boards", "Boards", "V"], ["shovel", "Dig", "H"], ["rooftop-tent", "Camp", ""], ["drone-survey", "Drone", ""]];
 
 export class Hud {
   constructor(root, game) {
@@ -21,14 +21,11 @@ export class Hud {
     this.stage = $("div", "t-stage");
     this.bar = $("div", "t-bar"); this.fill = $("i"); this.bar.append(this.fill);
     const L = game.world.length;
-    game.world.meta.stages.forEach((st, i) => { const tk = $("b", "tick t-" + st.terrain); tk.style.left = (st.s0 / L * 100) + "%"; tk.style.width = ((st.s1 - st.s0) / L * 100) + "%"; tk.title = "Stage " + (i + 1) + ": " + TERRAIN_NAMES[st.terrain]; this.bar.append(tk); });
     tb.append(this.name, this.stage, this.bar);
     const stats = $("div", "panel stats");
     this.time = $("div", "s-time", "0:00"); this.time.setAttribute("aria-label", "Time");
-    const dm = $("div", "s-dmg"); dm.append($("span", null, "Damage")); this.dmgBar = $("div", "meter"); this.dmgFill = $("i"); this.dmgBar.append(this.dmgFill); dm.append(this.dmgBar);
-    this.dmgBar.setAttribute("role", "img");
-    this.pts = $("div", "s-pts", "0 pts");
-    stats.append(this.time, this.pts, dm);
+    this.dist = $("div", "s-pts", "");
+    stats.append(this.time, this.dist);
     this.pause = key("Menu", "Pause", "Esc"); this.pause.classList.add("key-small", "pause"); this.pause.onclick = () => game.togglePause();
     top.append(tb, stats, this.pause); root.append(top);
     // --- hints
@@ -66,7 +63,6 @@ export class Hud {
     // --- gear keys
     const acts = this.acts = $("div", "actions"); this.act = {};
     ACTIONS.forEach(([id, label, k]) => { if (!game.gear.has(id)) return; const b = key(label, GEAR_BY_ID[id].drive, k); b.onclick = () => game.useGear(id); acts.append(b); this.act[id] = b; });
-    const rep = key("Repair", "Stop and fix 4 damage. Takes 5 seconds.", "N"); rep.onclick = () => game.repair(); acts.append(rep); this.act.repair = rep;
     const rst = key("Back to trail", "Put the rig back on the trail. Costs 30 seconds.", "⌫"); rst.onclick = () => game.reset(); acts.append(rst); this.act.reset = rst;
     const cam = key("Camera", "Change the view", "C"); cam.onclick = () => game.nextCamera(); acts.append(cam);
     root.append(acts);
@@ -101,7 +97,7 @@ export class Hud {
     this.sw.setAttribute("aria-pressed", v.sway); this.sw.classList.toggle("off", v.tc === "2H");
     for (const id in this.modes) this.modes[id].setAttribute("aria-pressed", v.mode === id);
     const uses = g.uses;
-    for (const id of ["traction-boards", "shovel", "spare-tire", "zip-ties", "rooftop-tent"]) if (this.act[id]) { this.act[id].firstChild.textContent = ACTIONS.find(a => a[0] === id)[1] + " · " + uses[id]; this.act[id].disabled = uses[id] <= 0; }
+    for (const id of ["traction-boards", "shovel", "rooftop-tent"]) if (this.act[id]) { this.act[id].firstChild.textContent = ACTIONS.find(a => a[0] === id)[1] + " · " + uses[id]; this.act[id].disabled = uses[id] <= 0; }
     if (this.act.winch) this.act.winch.setAttribute("aria-pressed", !!v.winch);
     if (this.act.reset) this.act.reset.firstChild.textContent = uses["tow-strap"] > 0 ? "Tow to trail · free" : "Back to trail";
   }
@@ -112,9 +108,7 @@ export class Hud {
     this.rpmFill.style.width = (v.rpm * 100).toFixed(0) + "%";
     this.rpm.classList.toggle("red", v.rpm > 0.92);
     this.time.textContent = fmtTime(g.clock);
-    this.pts.textContent = g.points + " pts";
-    this.dmgFill.style.width = v.damage.toFixed(0) + "%"; this.dmgBar.className = "meter" + (v.damage > 66 ? " bad" : v.damage > 33 ? " warn" : "");
-    this.dmgBar.setAttribute("aria-label", "Damage " + Math.round(v.damage) + " of 100");
+    const left = Math.max(0, g.world.length - g.s) / 1609.34; this.dist.textContent = (left >= 10 ? left.toFixed(0) : left.toFixed(1)) + " mi to go";
     this.fill.style.width = Math.min(100, g.s / g.world.length * 100).toFixed(1) + "%";
     const pt = this.tilt.firstChild, rl = this.tilt.lastChild, pd = Math.round(v.pitch * 57.3), rd = Math.round(v.roll * 57.3);
     pt.textContent = (pd > 0 ? "▲ " : pd < 0 ? "▼ " : "") + Math.abs(pd) + "°"; rl.textContent = "tilt " + Math.abs(rd) + "°";
@@ -136,10 +130,6 @@ export class Hud {
     if (!text) return;
     if (text === this.lastHint && this.hintT > 0) return;
     this.lastHint = text; this.hint.textContent = text; this.hint.classList.add("show"); this.hintT = secs;
-  }
-  showStage(i) {
-    const st = this.g.world.meta.stages[i], n = this.g.world.meta.stages.length;
-    this.stage.innerHTML = ""; const chip = $("span", "chip t-" + st.terrain, TERRAIN_NAMES[st.terrain] + " " + st.target); this.stage.append($("span", null, "Stage " + (i + 1) + " of " + n + " "), chip);
   }
   flash(title, sub) {
     this.banner.innerHTML = ""; this.banner.append($("b", null, title), $("span", null, sub || ""));

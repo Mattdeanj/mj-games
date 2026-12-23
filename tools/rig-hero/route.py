@@ -72,8 +72,19 @@ def chain(tid,pat,start,classes=DRIVABLE,gap=60,exclude=None,minlen=0):
         if s["subtype"]!="road" or s["class"] not in classes or not rx.search(name): continue
         if ex and ex.search(name): continue
         g=wkb.loads(s["geometry"])
-        if g.geom_type=="LineString": L.append(list(g.coords))
-    cur=(start[1],start[0]);out=[];used=set()
+        if g.geom_type=="LineString":
+            c=list(g.coords)
+            if sum(dist(a,b) for a,b in zip(c,c[1:]))>=minlen: L.append(c)
+    if not L: raise SystemExit("no ways match "+pat)
+    if start is None:
+        # walk to one end first, then run the whole chain from there
+        far=_walk(L,L[0][0],gap)[-1]
+        out=_walk(L,far,gap)
+    else: out=_walk(L,(start[1],start[0]),gap)
+    tot=sum(dist(a,b) for a,b in zip(out,out[1:]))
+    return out,tot,tot
+def _walk(L,cur,gap):
+    out=[];used=set()
     while True:
         best=None
         for i,c in enumerate(L):
@@ -85,8 +96,7 @@ def chain(tid,pat,start,classes=DRIVABLE,gap=60,exclude=None,minlen=0):
         _,i,rev=best;used.add(i)
         c=L[i][::-1] if rev else L[i]
         out+=c if not out else c[1:];cur=out[-1]
-    tot=sum(dist(a,b) for a,b in zip(out,out[1:]))
-    return out,tot,tot
+    return out
 def plot(p,fn,others=()):
     from PIL import Image,ImageDraw
     xs=[q[0] for q in p];ys=[q[1] for q in p]
@@ -99,3 +109,47 @@ def plot(p,fn,others=()):
         t=i/len(p);d.line([f(p[i]),f(p[i+1])],fill=(int(255*t),0,int(255*(1-t))),width=3)
     d.ellipse([f(p[0])[0]-6,f(p[0])[1]-6,f(p[0])[0]+6,f(p[0])[1]+6],fill="green")
     im.save(fn)
+
+def park(tid,centre,radius=2500,target=4000,pick=0,classes=("track",)):
+    """A trail that is not named on the map: a long run of the mapped tracks inside its park.
+    pick 0 starts from one end of the longest run, pick 1 from the other, so two trails in one park differ."""
+    c0=(centre[1],centre[0]);G={}
+    for s in segs(tid):
+        if s["subtype"]!="road" or s["class"] not in classes: continue
+        g=wkb.loads(s["geometry"])
+        if g.geom_type!="LineString": continue
+        c=list(g.coords)
+        for a,b in zip(c,c[1:]):
+            if dist(a,c0)>radius or dist(b,c0)>radius: continue
+            d=dist(a,b);ka,kb=key(a),key(b)
+            G.setdefault(ka,[]).append((kb,d,d,False));G.setdefault(kb,[]).append((ka,d,d,False))
+    if not G: raise SystemExit("no tracks near %s"%(centre,))
+    def far(a):
+        D={a:0};P={};h=[(0,a)]
+        while h:
+            d,u=heapq.heappop(h)
+            if d>D[u]: continue
+            for v,w,_,_ in G[u]:
+                if d+w<D.get(v,1e18): D[v]=d+w;P[v]=u;heapq.heappush(h,(d+w,v))
+        e=max(D,key=D.get);p=[e]
+        while p[-1]!=a: p.append(P[p[-1]])
+        return e,D[e],p[::-1],len(D)
+    # the biggest connected patch near the centre
+    seen=set();best=None
+    for n in sorted(G,key=lambda n:dist(n,c0))[:400]:
+        if n in seen: continue
+        e,d,p,size=far(n)
+        comp=set();st=[n]
+        while st:
+            u=st.pop()
+            if u in comp: continue
+            comp.add(u);st+= [v for v,_,_,_ in G[u]]
+        seen|=comp
+        if best is None or len(comp)>best[0]: best=(len(comp),n)
+    a,_,_,_=far(best[1]);b,d,p,_=far(a)
+    if pick: p=p[::-1]
+    out=[p[0]];tot=0
+    for q in p[1:]:
+        tot+=dist(out[-1],q);out.append(q)
+        if tot>=target: break
+    return out,tot,0

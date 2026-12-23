@@ -101,13 +101,13 @@ class App {
     by[stateId].forEach(t => {
       const c = el("article", "panel trail"), art = el("div", "art"); art.style.backgroundImage = this.trailArt(t); art.append(el("span", "diff", "Difficulty " + t.difficulty));
       const body = el("div", "body"); body.append(el("h3", null, t.name));
-      const chips = el("div", "chips"); t.stages.forEach(s => chips.append(el("span", "chip t-" + s.terrain, TERRAIN_NAMES[s.terrain] + " " + s.target))); body.append(chips);
       const foot = el("div", "foot");
       if (t.built) {
         const f = el("div", "facts"); f.innerHTML = "<span><b>" + miles(t.built.length) + "</b></span><span><b>" + feet(t.built.gain) + "</b> of climbing</span>"; body.append(f);
-        body.append(el("div", "sub", t.built.lidar > 0.85 ? "Ground from 1-metre lidar." : t.built.lidar > 0.2 ? "Ground from 1-metre lidar for " + Math.round(t.built.lidar * 100) + "% of the trail, 10-metre data for the rest." : "Ground from 10-metre elevation data (no lidar here yet)." + (t.built.approx ? " Route is approximate." : "")));
+        body.append(el("div", "sub", t.built.lidar > 0.85 ? "Ground from 1-metre lidar." : t.built.lidar > 0.2 ? "Ground from 1-metre lidar for " + Math.round(t.built.lidar * 100) + "% of the trail, 10-metre data for the rest." : "Ground from 10-metre elevation data (no lidar here yet)."));
+        if (t.built.approx) body.append(el("div", "sub", "This trail isn't named on the open map, so you drive a run of the park's mapped tracks."));
         const best = this.save.best[t.id];
-        foot.append(best ? el("span", "medal " + best.medal, best.medal + " · " + best.total + " pts") : el("span", "sub", "Not driven yet"), btn("Drive", "key-amber key-small", () => this.drive(t.id)));
+        foot.append(el("span", "sub", best && best.time ? "Best run " + fmtTime(best.time) : "Not driven yet"), btn("Drive", "key-amber key-small", () => this.drive(t.id)));
       } else { body.append(el("div", "sub", "Not mapped yet.")); }
       body.append(foot); c.append(art, body); list.append(c);
     });
@@ -155,12 +155,11 @@ class App {
       ["Transfer case", "2H drives the rear wheels. 4H drives all four. 4L is low range: walking pace, with two to three times the pulling force and strong engine braking downhill. Stop to shift in or out of 4L."],
       ["Lockers", "An open axle can only pull as hard as its tyre with the least grip. Lift a wheel and that axle is done. A locker makes both wheels turn together, so the one on the ground keeps pulling. Locked axles fight you in turns."],
       ["Sway bar", "Disconnected, the front axle can droop and stuff further, which keeps tyres on the ground over ledges. It reconnects by itself at speed."],
-      ["Tire pressure", "Lower pressure means a longer footprint: more grip on rock and far less digging in sand, mud and snow. At 12 psi, corner gently or the tyre can come off the rim."],
+      ["Tire pressure", "Lower pressure means a longer footprint: more grip on rock and far less digging in sand, mud and snow."],
       ["Terrain mode", "Matches throttle and traction control to the ground. The right mode sends more drive across an open axle."],
-      ["Recovery", "Dug in? Lay traction boards or dig. Out of grip on a climb? Hook the winch up the trail. Rolled it? Back to trail sets the rig upright for 30 seconds."],
-      ["Scoring", "Each stage is worth its number from the board game if you clear it clean. Resets cost a quarter each. Time and a tidy rig add bonus points at the end."]
+      ["Recovery", "Dug in? Lay traction boards or dig. Out of grip on a climb? Hook the winch up the trail. Rolled it? Back to trail sets the rig upright for 30 seconds."]
     ].forEach(([t, p]) => { const c = el("div", "panel"); c.append(el("h3", null, t), el("p", null, p)); g.append(c); });
-    const cr = el("p", "credits"); cr.innerHTML = "Trail lines © OpenStreetMap contributors, via Overture Maps (ODbL). Elevation: USGS 3D Elevation Program lidar and Mapzen terrain tiles on AWS. Ground colour: Copernicus Sentinel-2. Trails are rebuilt from that data, then given the board game's stages; rock gardens, mud, sand, snow and water crossings are placed for the game and are not surveyed.";
+    const cr = el("p", "credits"); cr.innerHTML = "Trail lines © OpenStreetMap contributors, via Overture Maps (ODbL). Elevation: USGS 3D Elevation Program lidar and Mapzen terrain tiles on AWS. Ground colour: Copernicus Sentinel-2. The ground is the surveyed ground: nothing is added to it.";
     this.show(bar, g, cr);
   }
 
@@ -178,20 +177,19 @@ class App {
   paused(on) {
     if (!on) return this.closeSheet();
     const g = this.game, help = el("div", "keys-help");
-    [["W A S D", "Drive"], ["Space", "Handbrake"], ["1 2 3", "2H, 4H, 4L"], ["F  R", "Front and rear lockers"], ["B", "Sway bar"], ["T", "Tire pressure"], ["M", "Terrain mode"], ["X  V  H", "Winch, boards, dig"], ["N", "Repair"], ["C", "Camera"], ["⌫", "Back to trail"]].forEach(([k, t]) => { const kb = el("kbd", null, k); help.append(kb, el("span", null, t)); });
-    this.openSheet(el("h2", null, "Paused"), el("p", "sub", g.world.meta.name + " · " + fmtTime(g.clock) + " · " + g.points + " points"),
+    [["W A S D", "Drive"], ["Space", "Handbrake"], ["1 2 3", "2H, 4H, 4L"], ["F  R", "Front and rear lockers"], ["B", "Sway bar"], ["T", "Tire pressure"], ["M", "Terrain mode"], ["X  V  H", "Winch, boards, dig"], ["C", "Camera"], ["⌫", "Back to trail"]].forEach(([k, t]) => { const kb = el("kbd", null, k); help.append(kb, el("span", null, t)); });
+    this.openSheet(el("h2", null, "Paused"), el("p", "sub", g.world.meta.name + " · " + fmtTime(g.clock)),
       btn("Resume", "key-amber", () => g.togglePause()),
       (() => { const r = el("div", "row"); r.append(btn("Last checkpoint", "", () => { g.togglePause(); g.reset(true); }), btn("Restart trail", "", () => { this.closeSheet(); this.drive(g.trailId); }), btn("Quit to trails", "", () => { this.closeSheet(); this.quit(); })); return r; })(),
       ...this.settingsRows(k => { if (k === "units") g.hud.unit.textContent = this.settings.units === "km" ? "km/h" : "mph"; }), help);
   }
   finished(r) {
     const t = this.catalog.trails.find(x => x.id === r.trail), best = this.save.best[r.trail];
-    if (!best || r.total > best.total) this.save.best[r.trail] = { total: r.total, medal: r.medal, time: Math.round(r.time), damage: r.damage, rig: r.rig };
+    if (!best || !best.time || r.time < best.time) this.save.best[r.trail] = { time: Math.round(r.time), rig: r.rig };
     this.persist();
     const dl = el("dl", "result"), row = (a, b, cls) => { const dt = el("dt", cls, a), dd = el("dd", cls, b); dl.append(dt, dd); };
-    row("Stages", r.stagePoints + " pts"); row("Time " + fmtTime(r.time) + " (par " + fmtTime(r.par) + ")", "+" + r.timeBonus); row("Damage " + r.damage + " of 100", "+" + r.careBonus);
-    row("Resets", String(r.resets)); row("Total", r.total + " of " + r.max, "total");
-    this.openSheet(el("p", "kicker", t.name + " · " + this.stateName(t.state)), el("h2", null, "Trail claimed"), el("span", "medal " + r.medal, r.medal + " medal"), dl,
+    row("Distance", (r.length / 1609.34).toFixed(1) + " miles"); row("Time", fmtTime(r.time), "total"); row("Put back on the trail", r.resets + (r.resets === 1 ? " time" : " times"));
+    this.openSheet(el("p", "kicker", t.name + " · " + this.stateName(t.state)), el("h2", null, "Trail complete"), dl,
       (() => { const row2 = el("div", "row"); row2.append(btn("Pick another trail", "key-amber", () => { this.closeSheet(); this.quit(); }), btn("Drive it again", "", () => { this.closeSheet(); this.drive(r.trail); })); return row2; })());
   }
 

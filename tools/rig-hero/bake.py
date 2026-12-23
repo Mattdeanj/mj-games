@@ -109,11 +109,12 @@ def read1m(zone, e0, n0, w, h):
     idx = idx1m()
     for tx in range(int((e0 - 6) // 10000), int((e0 + w + 6) // 10000) + 1):
         for ty in range(int(math.ceil((n0 - h - 6) / 10000)), int(math.ceil((n0 + 6) / 10000)) + 1):
-            for key in sorted(idx.get("%d_%d_%d" % (zone, tx, ty), []), key=_year, reverse=True):
+            for key in sorted(idx.get("%d_%d_%d" % (zone, tx, ty), []) + idx.get("0_%d_%d" % (tx, ty), []), key=_year, reverse=True):
                 if not np.isnan(out).any(): break
                 for attempt in range(4):
                     try:
                         with rasterio.open("/vsicurl/https://prd-tnm.s3.amazonaws.com/" + key) as d:
+                            if ("zone %dN" % zone) not in d.crs.to_wkt(): break       # same tile number in another UTM zone
                             T = d.transform
                             c0 = int(round((e0 - T.c) / T.a - 0.5)); r0 = int(round((T.f - n0) / -T.e - 0.5))
                             ca, cb = max(c0, 0), min(c0 + w, d.width); ra, rb = max(r0, 0), min(r0 + h, d.height)
@@ -226,6 +227,44 @@ def s2_read(lat, lon, tr_inv, x0, z0, x1, z1, e_org, n_org, res=10):
 
 
 # ---------------------------------------------------------------- bake
+def snap_to_roadbed(px, pz, zone, e_org, n_org, reach=6):
+    """The mapped line is drawn by hand and sits a few metres off the real wheel tracks in places, which on
+    1 m lidar can put it over a cut bank or along a sidehill. Slide it sideways (never more than `reach`
+    metres) onto the bench the lidar shows: the ground itself is not touched."""
+    blocks = {}
+    def sample(X, Z):
+        out = np.full(X.shape, np.nan, np.float32)
+        bx = np.floor(X / 1024).astype(int); bz = np.floor(Z / 1024).astype(int)
+        for b in set(zip(bx.ravel().tolist(), bz.ravel().tolist())):
+            if b not in blocks: blocks[b] = read1m(zone, e_org + b[0] * 1024, n_org - b[1] * 1024, 1025, 1025)
+            m = (bx == b[0]) & (bz == b[1])
+            out[m] = ndimage.map_coordinates(blocks[b], [Z[m] - b[1] * 1024, X[m] - b[0] * 1024], order=1, mode="nearest")
+        return out
+    k = np.arange(0, len(px), 2); x = px[k]; z = pz[k]
+    tx = np.gradient(x); tz = np.gradient(z); ln = np.hypot(tx, tz) + 1e-9; nx = (-tz / ln)[:, None]; nz = (tx / ln)[:, None]
+    offs = np.arange(-reach, reach + 1, 1.0); c = len(offs) // 2
+    Xc = x[:, None] + nx * offs; Zc = z[:, None] + nz * offs
+    H = sample(Xc, Zc)
+    cross = np.abs(sample(Xc + nx * 1.2, Zc + nz * 1.2) - sample(Xc - nx * 1.2, Zc - nz * 1.2)) / 2.4
+    bad = np.isnan(H).any(1) | np.isnan(cross).any(1)
+    node = cross * 10 + np.abs(offs) * 0.03
+    node[bad] = 1e6; node[bad, c] = 0; H = np.where(bad[:, None], 0, H)
+    jump = (offs[:, None] - offs[None, :]) ** 2 * 0.5
+    cost = node[0].copy(); back = np.zeros((len(x), len(offs)), np.int16)
+    for i in range(1, len(x)):
+        step = 0 if (bad[i] or bad[i - 1]) else ((H[i][:, None] - H[i - 1][None, :]) / 2.0) ** 2 * 20
+        tot = cost[None, :] + jump + step
+        back[i] = np.argmin(tot, 1); cost = node[i] + tot[np.arange(len(offs)), back[i]]
+    j = int(np.argmin(cost)); sel = np.zeros(len(x), int)
+    for i in range(len(x) - 1, -1, -1):
+        sel[i] = j; j = back[i, j]
+    off = ndimage.gaussian_filter1d(offs[sel], 2.0, mode="nearest")
+    off[0] = 0                                    # the trailhead stays where the map puts it
+    log("  line moved onto the roadbed: mean %.1f m, most %.1f m" % (np.abs(off).mean(), np.abs(off).max()))
+    xs = x + nx[:, 0] * off; zs = z + nz[:, 0] * off
+    return np.interp(np.arange(len(px)), k, xs), np.interp(np.arange(len(px)), k, zs)
+
+
 def bake(tid):
     import trails
     T = trails.TRAILS[tid]
@@ -234,6 +273,15 @@ def bake(tid):
     t_start = time.time()
     log("==", tid, T["name"])
     ll, length, named = trails.route_for(tid)
+    st = T.get("start")
+    if st:
+        a, b = ll[0], ll[-1]
+        if st in ("low", "high"):
+            ha, hb = [float(Terr(12, q[0] - 0.002, q[1] - 0.002, q[0] + 0.002, q[1] + 0.002).sample(np.array([q[0]]), np.array([q[1]]))[0]) for q in (a, b)]
+            flip = (ha > hb) if st == "low" else (ha < hb)
+        else:
+            flip = {"east": a[0] < b[0], "west": a[0] > b[0], "north": a[1] < b[1], "south": a[1] > b[1]}[st]
+        if flip: ll = ll[::-1]
     lon0, lat0 = ll[0]
     zone = int((lon0 + 180) // 6) + 1
     tr = pyproj.Transformer.from_crs(4326, 26900 + zone, always_xy=True)
@@ -250,6 +298,15 @@ def bake(tid):
     si = np.linspace(0, L, n)
     px = ndimage.gaussian_filter1d(np.interp(si, s, px), 2.5, mode="nearest")
     pz = ndimage.gaussian_filter1d(np.interp(si, s, pz), 2.5, mode="nearest")
+    if T.get("lidar", True) and T.get("snap", True):
+        px, pz = snap_to_roadbed(px, pz, zone, e_org, n_org)
+        px = ndimage.gaussian_filter1d(px, 2.0, mode="nearest"); pz = ndimage.gaussian_filter1d(pz, 2.0, mode="nearest")
+    # smoothing shortens the line, so space it at exactly 1 m again: point k is then k metres along,
+    # which the zone, ford and rock placement below rely on
+    for _ in range(2):
+        s = np.r_[0, np.cumsum(np.hypot(np.diff(px), np.diff(pz)))]; L = float(s[-1])
+        si = np.arange(0, int(L) + 1, dtype=np.float64)
+        px = np.interp(si, s, px); pz = np.interp(si, s, pz)
     s = np.r_[0, np.cumsum(np.hypot(np.diff(px), np.diff(pz)))]; L = float(s[-1])
     tree = cKDTree(np.c_[px, pz])
     log("  route %.1f km, %d%% on named ways" % (L / 1000, 100 * named / max(length, 1)))
@@ -324,7 +381,8 @@ def bake(tid):
         return ndimage.map_coordinates(ndvi, [(Z - cz0) / cres - 0.5, (X - cx0) / cres - 0.5], order=1, mode="nearest")
 
     # --- stages and their obstacle zones along the trail
-    stages = T["stages"]; ns = len(stages)
+    # The game drives the real ground: nothing is invented unless a trail asks for it ("obstacles": True).
+    stages = T["stages"] if T.get("obstacles") else []; ns = len(stages)
     rng = np.random.default_rng(int(hashlib.md5(tid.encode()).hexdigest()[:8], 16))
     diff = T["difficulty"]
     # centreline height profile from the coarse surface, to find hollows for fords and flats for mud
@@ -341,7 +399,7 @@ def bake(tid):
         ia, ib = int(a), int(b)
         if ter == "W":
             nford = int(np.clip(round(span / 700), 1, 3))
-            cand = np.argsort(prof_s[ia + 30:ib - 30] + grade[ia + 30:ib - 30] * 40)
+            cand = np.argsort(grade[ia + 30:ib - 30] * 400 + prof_s[ia + 30:ib - 30] * 0.02)     # level ground first, then the low spots
             chosen = []
             for c in cand:
                 c = c + ia + 30
@@ -350,19 +408,19 @@ def bake(tid):
             for c in chosen:
                 half = float(rng.uniform(9, 14) + diff * 0.6)
                 zones.append(("W", c - half, c + half, int(rng.integers(1 << 30))))
-        elif ter in "SM":
+        elif ter in "SMN":
             # soft ground on the flatter stretches
-            want = span * (0.45 if ter == "S" else 0.32); got = 0; tries = 0
+            want = span * {"S": 0.45, "M": 0.32, "N": 0.40}[ter]; got = 0; tries = 0
             flat = grade[ia:ib] < np.percentile(grade[ia:ib], 60)
             while got < want and tries < 60:
                 tries += 1
-                ln = float(rng.uniform(45, 140) if ter == "S" else rng.uniform(22, 60))
+                ln = float(rng.uniform(45, 140) if ter == "S" else rng.uniform(22, 60) if ter == "M" else rng.uniform(50, 160))
                 c = int(rng.uniform(a + ln / 2 + 10, b - ln / 2 - 10)) if span > ln + 40 else int((a + b) / 2)
                 if not flat[min(max(c - ia, 0), len(flat) - 1)] and tries < 40: continue
+                # soft ground a rig can still climb: mud, sand and drifts lie on the gentler pitches
+                if np.abs(grade[max(int(c - ln / 2), 0):int(c + ln / 2) + 1]).max() > {"M": 0.08, "S": 0.13, "N": 0.14}[ter]: continue
                 if any(z[0] != "W" and c - ln / 2 < z[2] + 12 and c + ln / 2 > z[1] - 12 for z in zones): continue
                 zones.append((ter, c - ln / 2, c + ln / 2, int(rng.integers(1 << 30)))); got += ln
-        elif ter == "N":
-            zones.append(("N", a, b, int(rng.integers(1 << 30))))
         elif ter == "R":
             want = span * 0.30; got = 0; tries = 0
             while got < want and tries < 60:
@@ -385,7 +443,7 @@ def bake(tid):
             i0 = int(np.clip(ss, 0, len(px) - 2)); tx_, tz_ = px[i0 + 1] - px[i0], pz[i0 + 1] - pz[i0]
             ln = math.hypot(tx_, tz_) or 1
             rad = r2.uniform(0.35, 0.6 + 0.07 * diff); hgt = rad * r2.uniform(0.35, 0.75) * (0.55 + 0.05 * diff)
-            rocks.append((px[i0] - tz_ / ln * dd, pz[i0] + tx_ / ln * dd, rad, min(hgt, 0.2 + 0.05 * diff)))
+            rocks.append((px[i0] - tz_ / ln * dd, pz[i0] + tx_ / ln * dd, rad, min(hgt, 0.2 + 0.05 * diff, 0.3 if abs(dd) < 1.5 else 9)))
         for i in range(int((b - a) / r2.uniform(14, 26))):
             ledges.append((r2.uniform(a + 3, b - 3), r2.uniform(0.12, 0.16 + 0.035 * diff), int(r2.integers(1 << 30))))
     rock_tree = cKDTree(np.array([(r[0], r[1]) for r in rocks])) if rocks else None
@@ -396,7 +454,7 @@ def bake(tid):
     for kind, a, b, seed in zones:
         if kind != "W": continue
         c = (a + b) / 2; ic = int(c); half = (b - a) / 2
-        depth = float(np.clip(0.45 + 0.04 * diff, 0.5, 0.85))
+        depth = float(np.clip(0.34 + 0.03 * diff, 0.4, 0.62))
         ford[(a, b)] = {"c": c, "half": half, "depth": depth, "seed": seed, "x": float(px[ic]), "z": float(pz[ic])}
 
     # --- near tiles
@@ -449,6 +507,10 @@ def bake(tid):
         hc[:-1] += adj * 0.5; hc[1:] -= adj * 0.5
         hc = ndimage.gaussian_filter1d(hc, 1.0, mode="nearest")
     hgrad = np.gradient(hc, s)
+    # hairpins get a wider level bench, so there is room to swing a long rig round (or make a three-point turn)
+    hd_ = np.unwrap(np.arctan2(np.gradient(pz), np.gradient(px)))
+    kappa = ndimage.maximum_filter1d(np.abs(np.gradient(ndimage.gaussian_filter1d(hd_, 2.0), s)), 9)
+    flatw = 0.9 + 3.4 * smooth(0.05, 0.13, ndimage.gaussian_filter1d(kappa, 3.0))
     cross = math.tan(math.radians(T.get("max_cross", 11)))
     for ti, (tx, tzz) in enumerate(order):
         X, Z, h, wv = raw(tx, tzz)
@@ -465,8 +527,10 @@ def bake(tid):
         tl = np.maximum(np.hypot(txv, tzv), 1e-6)
         along = ((X - px[i2].reshape(X.shape)) * txv + (Z - pz[i2].reshape(X.shape)) * tzv) / tl
         hcp = hc[i2].reshape(X.shape) + hgrad[i2].reshape(X.shape) * np.clip(along, -3, 3)
-        lim = 0.1 + np.maximum(d - 0.9, 0) * cross + np.maximum(d - 3.2, 0) * 0.5
-        h = h + (hcp + np.clip(h - hcp, -lim, lim) - h) * smooth(9.0, 3.6, d)
+        fw = flatw[i2].reshape(X.shape)
+        lim = 0.1 + np.maximum(d - fw, 0) * cross + np.maximum(d - fw - 2.3, 0) * 0.5
+        # only where there is no lidar: measured ground is left exactly as surveyed
+        h = h + (hcp + np.clip(h - hcp, -lim, lim) - h) * smooth(8.1 + fw, 2.7 + fw, d) * (1 - wv)
         gy, gxg = np.gradient(ndimage.gaussian_filter(h, 1.0))
         slope = np.degrees(np.arctan(np.hypot(gxg, gy)))
         relief = ndimage.maximum_filter(h, 9) - ndimage.minimum_filter(h, 9)
@@ -475,7 +539,7 @@ def bake(tid):
         cls = np.full(X.shape, DIRT, np.uint8)
         if biome["slickrock"]:
             cls[:] = SAND
-            cls[(slope > 9) | (relief > 1.5)] = ROCK
+            cls[(slope > 9) | (relief > 0.9)] = ROCK
             cls[(nd > 0.22) & (slope < 9)] = DIRT
         else:
             cls[(nd > 0.25) & (nd < 0.55) & (slope < 18)] = GRASS
@@ -552,16 +616,22 @@ def bake(tid):
         return float(mid_bilinear(np.array([x]), np.array([z]))[0])
     for (a, b), f in ford.items():
         ia, ib = int(max(a, 0)), int(min(b, len(px) - 1))
-        ends = min(height_at(px[ia], pz[ia]), height_at(px[ib], pz[ib]))
-        level = ends - 0.12
+        ha_, hb_ = height_at(px[ia], pz[ia]), height_at(px[ib], pz[ib])
+        if abs(ha_ - hb_) > 1.6: continue          # too steep to hold water: leave the crossing dry
+        ends = min(ha_, hb_)
+        # where the ground already dips between the ends, the water sits in the dip instead of behind a dam
+        low = min(height_at(px[k], pz[k]) for k in range(ia, ib + 1, 2))
+        level = min(ends - 0.12, low + f["depth"])
         f["level"] = level
+        if os.environ.get("RH_DEBUG"): log("   ford", ia, ib, "ends", round(ha_, 2), round(hb_, 2), "low", round(low, 2), "level", round(level, 2), [round(height_at(px[k], pz[k]), 2) for k in range(ia, ib + 1, 4)])
         rx = f["half"]; rz = f["half"] * 1.7
         for t in set(f.get("tiles", [])):
             h = near_h[t]; cls, tread, veg, sp, sd, d = near_s[t]
             r = np.hypot((sp - f["c"]) / rx, sd / rz)
             bowl = level - f["depth"] * smooth(1.0, 0.35, r) * (0.8 + 0.2 * fbm(sp, sd, 3, f["seed"]))
             inside = r < 1.0
-            h2 = np.where(inside, np.minimum(h, bowl), h)
+            # where the land stands above the water line, ramp down to the bed instead of cutting a wall
+            h2 = np.where(inside, np.minimum(h, bowl + np.maximum(h - level, 0) * smooth(0.5, 1.0, r)), h)
             rim = (r >= 1.0) & (r < 1.28) & (h2 < level + 0.12)
             h2 = np.where(rim, level + 0.12 + 0.1 * smooth(1.28, 1.05, r), h2)
             # ease the banks back to the land outside
@@ -569,8 +639,10 @@ def bake(tid):
             k = smooth(1.7, 1.28, r)
             h2 = np.where(out, h2 + (level + 0.12 - h2) * k, h2)
             near_h[t] = h2.astype(np.float32)
+            if os.environ.get("RH_DEBUG"): log("     tile", t, "inside", int(inside.sum()), "h", round(float(h[inside].min()), 2) if inside.any() else None, "h2", round(float(h2[inside].min()), 2) if inside.any() else None, "d at min", float(d[inside][np.argmin(h2[inside])]) if inside.any() else None, "sp", float(sp[inside][np.argmin(h2[inside])]) if inside.any() else None)
             cls[inside & (h2 < level + 0.05)] = BED
             veg[r < 1.3] = 0
+        if os.environ.get("RH_DEBUG"): log("   after", [round(height_at(px[k], pz[k]), 2) for k in range(ia, ib + 1, 4)], "fbm", float(fbm(np.array([[7450.0]]), np.array([[0.5]]), 3, f["seed"])[0, 0]))
         i0 = int(np.clip(f["c"], 0, len(px) - 2)); ang = math.atan2(pz[i0 + 1] - pz[i0], px[i0 + 1] - px[i0])
         waters.append({"x": round(f["x"], 1), "z": round(f["z"], 1), "rx": round(rx * 1.02, 1), "rz": round(rz * 1.02, 1), "rot": round(ang, 3), "level": round(level, 2), "depth": round(f["depth"], 2)})
 
@@ -660,7 +732,7 @@ def bake(tid):
     size = sum(os.path.getsize(os.path.join(out, f_)) for f_ in os.listdir(out))
     log("  wrote %s: %.1f MB, lidar %.0f%%, %d zones, %.0f s" % (tid, size / 1e6, 100 * meta["lidar"], len(zones), time.time() - t_start))
     return {"id": tid, "length": meta["length"], "gain": meta["gain"], "lidar": meta["lidar"], "bytes": size,
-            "lat": meta["origin"]["lat"], "lon": meta["origin"]["lon"], "biome": biome["id"], "elevMax": meta["elevMax"]}
+            "lat": meta["origin"]["lat"], "lon": meta["origin"]["lon"], "biome": biome["id"], "elevMax": meta["elevMax"], "approx": bool(T.get("approx"))}
 
 
 if __name__ == "__main__":

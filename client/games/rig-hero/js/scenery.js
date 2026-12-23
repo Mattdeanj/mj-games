@@ -172,8 +172,8 @@ export class Markers {
       b.position.set(o.x, top - 0.5, o.z); b.rotation.y = Math.atan2(-o.hx, -o.hz); g.add(b);
       this.group.add(g);
     };
-    m.stages.forEach((st, i) => gate(st.s0, "STAGE " + (i + 1) + " OF " + m.stages.length, TERRAIN_NAMES[st.terrain].toUpperCase() + " · " + st.target, TERRAIN_COLOR[st.terrain]));
-    gate(m.stages[m.stages.length - 1].s1, "TRAIL END", m.name.toUpperCase().slice(0, 26), "#e0a33a");
+    gate(Math.min(14, world.length * 0.05), m.name.toUpperCase().slice(0, 26), "TRAILHEAD · " + (world.length / 1609.34).toFixed(1) + " MILES", "#e0a33a");
+    gate(world.length - 8, "TRAIL END", m.name.toUpperCase().slice(0, 26), "#e0a33a");
     // painted dashes on rock, as on the slickrock trails; small cairns elsewhere
     this.dashGeo = new THREE.PlaneGeometry(0.16, 1.0).rotateX(-Math.PI / 2);
     this.dashMat = new THREE.MeshBasicMaterial({ color: "#efe9da", polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, fog: true });

@@ -85,7 +85,6 @@ export class Game {
 
   start() {
     this.running = true; this.last = performance.now();
-    this.hud.showStage(0);
     const m = this.world.meta;
     this.hud.flash(m.name, this.app.stateName(m.state) + " · " + (m.length / 1609.34).toFixed(1) + " miles");
     this.hud.say(matchMedia("(pointer: coarse)").matches ? "Gas and brake on the right, steer on the left. Hold the brake to reverse." : "W A S D or the arrow keys to drive. Hold S to reverse. The rig card is bottom left.", 8);
@@ -120,22 +119,13 @@ export class Game {
     this.pi = w.nearestOnPath(v.p[0], v.p[2], this.pi, 90); const off = w.nd;
     if (off < 30) this.s = w.ns;
     w.want(this.s);
-    const st = w.stageAt(this.s), stages = w.meta.stages;
-    if (st !== this.stage && this.s >= stages[st].s0 - 1) {
-      if (this.stage >= 0 && st > this.stage) this._stageDone(this.stage);
-      this.stage = st; this.checkS = Math.max(this.checkS, stages[st].s0 - 4); this.stageResets = 0;
-      this.hud.showStage(st);
-      if (st > 0) this.hud.flash("Stage " + (st + 1) + ": " + TERRAIN_NAMES[stages[st].terrain], "Beat it clean for " + stages[st].target + " points");
-    }
-    if (!this.done && this.s >= stages[stages.length - 1].s1 - 1.5) this._finish();
+    if (!this.done && this.s >= w.length - 8) this._finish();
     // events from the physics
     for (const e of v.events) {
       if (e.type === "hit") { this.sound.thump(e.amount); if (e.amount > 2.5) this.hud.say(e.kind === "roof" ? "The roof took that one." : e.kind === "landing" ? "Hard landing." : e.kind === "water" ? "Water in the engine. It'll restart in a few seconds." : "That hit the " + (e.kind === "belly" || e.kind === "diff" || e.kind === "rocker" ? "underside" : e.kind) + ".", 2.5); }
-      else if (e.type === "debead") this.hud.say("A tyre came off the rim. Use the spare, or limp on.", 5);
-      else if (e.type === "sway-auto") { this.hud.say("Sway bar reconnected at speed.", 3); this.hud.sync(); }
+            else if (e.type === "sway-auto") { this.hud.say("Sway bar reconnected at speed.", 3); this.hud.sync(); }
     }
     v.events.length = 0;
-    if (v.damage >= 100 && !this.done && this.busy <= 0) this._broken();
     // boards come back once you've driven off them
     if (w.boards.length) { let near = false; for (const b of w.boards) if (Math.hypot(b.x - v.p[0], b.z - v.p[2]) < 6) near = true; if (!near) { w.boards.length = 0; this.hud.say("Boards back on the rack.", 2.5); } }
     if (v.winch && (v.winch.dist < 3.2 || v.winch.len <= 1.6)) { v.winch = null; this.hud.say("Winch line in.", 2.5); this.hud.sync(); }
@@ -192,7 +182,6 @@ export class Game {
       else if (this.gear.has("winch") && !v.winch && this.stuckT > 3) msg = "Out of grip. Run the winch" + K("X") + ".";
       else if (this.stuckT > 5) msg = "Try another line: back up and take it a little to one side.";
     } else if (v.wade > 0.45 && v.speed > 3.5 && !v.snorkel) msg = "Slow down in deep water or the engine will swallow it.";
-    else if (v.damage > 60 && v.speed < 1 && inp.brake > 0.5) msg = "Damage is slowing the rig. Repair" + K("N") + " fixes 4 at a time.";
     if (msg) { h.say(msg, 5); this.hintCool = 6; }
   }
 
@@ -266,39 +255,23 @@ export class Game {
       this._busy(5, "Digging the tyres out", () => { for (const wh of v.wheels) wh.sink = 0; u[id]--; this.hud.sync(); this.hud.say("Tyres are clear. Go easy on the throttle.", 3); });
       return;
     }
-    if (id === "spare-tire") {
-      if (u[id] <= 0) return; if (v.speed > 1) { this.hud.say("Stop to change a tyre."); return; }
-      if (!v.wheels.some(wh => wh.flat) && v.damage < 1) { this.hud.say("Nothing to fix."); return; }
-      this._busy(6, "Fitting the spare", () => { for (const wh of v.wheels) wh.flat = false; v.damage = Math.max(0, v.damage - 10); u[id]--; this.hud.sync(); });
-      return;
-    }
-    if (id === "zip-ties") { if (u[id] <= 0) return; v.zip = 120; u[id]--; this.hud.sync(); this.hud.say("Zip-tied. Damage won't slow the rig for two minutes.", 4); return; }
     if (id === "rooftop-tent") {
       if (u[id] <= 0) return; if (v.speed > 1) { this.hud.say("Stop to make camp."); return; }
-      this._busy(4, "Making camp", () => { this.checkS = this.s; v.damage = Math.max(0, v.damage - 15); u[id]--; this.hud.sync(); this.hud.say("Camp made: checkpoint set here, 15 damage repaired.", 4); });
+      this._busy(4, "Making camp", () => { this.checkS = this.s; u[id]--; this.hud.sync(); this.hud.say("Camp made: checkpoint set here.", 4); });
       return;
     }
     if (id === "drone-survey") { this.drone = 9; this.hud.say("Drone up: looking down the trail.", 3); return; }
-  }
-  repair() {
-    const v = this.veh; if (this.busy > 0 || this.done) return;
-    if (v.damage < 1) { this.hud.say("No damage to fix."); return; }
-    if (v.speed > 1) { this.hud.say("Stop to make repairs."); return; }
-    this._busy(5, "Repairing", () => { v.damage = Math.max(0, v.damage - 4); this.hud.say("Fixed 4 damage.", 2); });
   }
   reset(toCheckpoint) {
     if (this.done || this.busy > 0) return;
     const free = this.uses["tow-strap"] > 0 && !toCheckpoint;
     if (free) this.uses["tow-strap"]--; else { this.penalty += 30; this.clock += 30; }
-    this.resets++; this.stageResets++;
-    this._keepDamage = this.veh.damage;
-    this._spawn(toCheckpoint ? this.checkS : Math.max(this.checkS, this.s - 6));
-    this.hud.sync(); this.hud.say(free ? "Towed back to the trail." : "Back on the trail. 30 seconds added.", 3);
-  }
-  _broken() {
-    this.hud.flash("Rig broken", "Towed back to the last checkpoint. 3 minutes added.");
-    this.penalty += 180; this.clock += 180; this.resets++; this.stageResets += 2;
-    this._keepDamage = 50; this._spawn(this.checkS);
+    this.resets++;
+    // a third call at the same spot sets the rig down just past it, so nothing on the real ground can end a run
+    this._resetN = Math.abs(this.s - (this._resetS ?? -99)) < 15 ? (this._resetN || 0) + 1 : 0; this._resetS = this.s;
+    const past = !toCheckpoint && this._resetN >= 2; if (past) this._resetN = 0;
+    this._spawn(toCheckpoint ? this.checkS : past ? Math.min(this.world.length - 10, this.s + 10) : Math.max(0, this.s - 6));
+    this.hud.sync(); this.hud.say(past ? "Spotted through: set down just past the obstacle." : free ? "Towed back to the trail." : "Back on the trail. 30 seconds added.", 3);
   }
   nextCamera() { this.cam = (this.cam + 1) % 4; this.orbit = 0; this.camPitch = 0; }
 
@@ -306,25 +279,14 @@ export class Game {
     if (code === "Escape" || code === "KeyP") return this.togglePause();
     if (this.paused) return;
     const m = { Digit1: () => this.setTC("2H"), Digit2: () => this.setTC("4H"), Digit3: () => this.setTC("4L"), KeyT: () => this.cyclePressure(), KeyF: () => this.toggleLock("front"), KeyR: () => this.toggleLock("rear"),
-      KeyB: () => this.toggleSway(), KeyM: () => this.cycleMode(), KeyC: () => this.nextCamera(), KeyX: () => this.useGear("winch"), KeyV: () => this.useGear("traction-boards"), KeyH: () => this.useGear("shovel"), KeyN: () => this.repair(), Backspace: () => this.reset() };
+      KeyB: () => this.toggleSway(), KeyM: () => this.cycleMode(), KeyC: () => this.nextCamera(), KeyX: () => this.useGear("winch"), KeyV: () => this.useGear("traction-boards"), KeyH: () => this.useGear("shovel"), Backspace: () => this.reset() };
     if (m[code]) m[code]();
   }
 
   // ---------------------------------------------------------------- rules
-  _stageDone(i) {
-    const st = this.world.meta.stages[i];
-    const pts = Math.max(Math.round(st.target * 0.25), Math.round(st.target * (1 - 0.25 * this.stageResets)));
-    this.points += pts; this.stageLog.push({ stage: i, pts, clean: this.stageResets === 0 });
-    this.hud.flash("Stage " + (i + 1) + " cleared", (this.stageResets === 0 ? "Clean run: " : "") + "+" + pts + " points");
-  }
   _finish() {
-    this.done = true; this._stageDone(this.world.meta.stages.length - 1);
-    const v = this.veh, m = this.world.meta;
-    const timeBonus = Math.max(0, Math.round(Math.min(1, (this.par * 1.8 - this.clock) / this.par) * 10 * m.difficulty));
-    const careBonus = Math.round((100 - v.damage) / 100 * 5 * m.difficulty);
-    const total = this.points + timeBonus + careBonus, max = m.stages.reduce((a, s) => a + s.target, 0) + 15 * m.difficulty;
-    const medal = total >= max * 0.86 && this.resets === 0 ? "gold" : total >= max * 0.62 ? "silver" : "bronze";
-    this.result = { trail: this.trailId, rig: this.rig.id, time: this.clock, damage: Math.round(v.damage), resets: this.resets, stagePoints: this.points, timeBonus, careBonus, total, max, medal, par: this.par };
+    this.done = true;
+    this.result = { trail: this.trailId, rig: this.rig.id, time: this.clock, resets: this.resets, length: this.world.length };
     setTimeout(() => this.app.finished(this.result), 1600);
   }
   togglePause() { if (this.done) return; this.paused = !this.paused; this.app.paused(this.paused); this.sound.update(this.veh, this.paused); this.last = performance.now(); }

@@ -4,21 +4,28 @@ A third-person off-road driving game built on Mud, Steel, and Glory: the same ri
 terrain types and trails, but you drive. It lives at `client/games/rig-hero/` as a standalone page
 (ES modules, no build step; three.js 0.160 and fflate are vendored under `vendor/`).
 
-## What is real and what is made up
-- **Route**: the mapped line of the trail from OpenStreetMap (read through Overture Maps).
-- **Ground**: USGS 3DEP 1 m lidar where the 1 m product covers the trail, blended into 10 to 30 m
-  elevation (AWS Terrain Tiles) beyond the corridor and where lidar is missing. `meta.json` records
-  the lidar share (`lidar`), and the trail picker shows it.
-- **Colour and vegetation**: Sentinel-2 summer imagery (true colour and NDVI).
-- **Made up for the game**: the Mud, Steel, and Glory stages are laid along the route in order, and
-  each stage's terrain (rock, sand, water, snow, mud) gets obstacle zones baked into the ground. The
-  trail is also "benched": the real rise and fall along the line is kept, but cross slope on the
-  tread is capped so a mapped line a few metres off the wheel tracks is still drivable.
+## What is real
+The owner's rule (2026-12-22): the trails must be legit. No stages, no damage or repair; the game is
+the drive. So the ground is never altered where it was surveyed.
+- **Route**: the trail's own named line on OpenStreetMap (read through Overture Maps). A trail whose
+  line is not on the map is **not built**: do not stand in other tracks from the same park for it.
+  It needs a GPS track of the real trail (see the commented entries in `tools/rig-hero/trails.py`).
+- **Ground**: USGS 3DEP 1 m lidar, exactly as surveyed. Older lidar projects name their tiles
+  `USGS_one_meter_x..y..` with no UTM zone; `idx1m.py` files those under zone 0 and `bake.py` checks the
+  zone when it opens them (missing these is what left the Hell's Revenge trailhead without lidar at first).
+  Where no lidar exists the trail falls back to 10 to 30 m elevation (AWS Terrain Tiles) with a levelled
+  tread; `meta.json` records the lidar share (`lidar`) and the trail picker shows it.
+- **Colour and vegetation**: Sentinel-2 summer imagery (true colour and NDVI). Surface type (rock, sand,
+  dirt, grass) is inferred from slope and vegetation, not surveyed.
+- Obstacle zones (rock gardens, mud, sand, snow, fords) exist in `bake.py` but are off; a trail would
+  have to set `obstacles=True` in `trails.py` to get them.
 - Google Maps is not used: its terms do not allow extracting terrain, and open data is better here.
+- `node tools/rig-hero/report.mjs` prints a table (length, climb, start and end coordinates, lidar share)
+  for checking each trail against the real one.
 
 ## Layout
 - `js/physics.js`: the rig (240 Hz): suspension, anti-roll bars (sway bar disconnect), open and
-  locked axles, transfer case, tyre pressure, sinkage, wading, winch, traction boards, damage.
+  locked axles, transfer case, tyre pressure, sinkage, wading, winch, traction boards.
 - `js/world.js`: terrain heights, surfaces and the trail line; `js/terrain-view.js`, `js/scenery.js`,
   `js/rig-model.js`: what you see; `js/game.js`: one drive; `js/app.js`: menus and saved progress
   (`localStorage` key `rig-hero-v1`); `js/rigs.js`: rig numbers and what each gear card does when driving.
@@ -40,7 +47,9 @@ of 1 m lidar tiles. Hosts used: `overturemaps-us-west-2`, `prd-tnm`, `elevation-
 
 ## Checks
 ```
-node client/games/rig-hero/tests/drive.mjs t34 jeep-wrangler-jl 10400   # autopilot drives the trail in Node
+node client/games/rig-hero/tests/mechanics.mjs      # lockers, sway bar, airing down and low range each change the outcome
+node client/games/rig-hero/tests/all-trails.mjs     # an autopilot tries every built trail; on real ground it may need a spot of help
+node client/games/rig-hero/tests/drive.mjs t34 jeep-wrangler-jl 10400   # one trail, with a log
 node client/games/rig-hero/tests/shot.mjs out.png "?trail=t34&hook=1" 393 852 20 mobile   # browser screenshot
 ```
 `?hook=1` exposes `window.__rh` (the app, and `game` while driving).
