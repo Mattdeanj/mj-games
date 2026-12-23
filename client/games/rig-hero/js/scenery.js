@@ -139,6 +139,44 @@ export class Forest {
   dispose() { for (const t of [...this.tiles.keys()]) this.remove(t); for (const k in this.geo) this.geo[k].dispose(); this.mat.dispose(); }
 }
 
+// ---------------------------------------------------------------- rocks
+// The rocks of the rock gardens. Each one is the shape the physics drives over (world.rockAt), sheared to sit on the slope.
+export class Rocks {
+  constructor(scene, world) {
+    this.scene = scene; this.world = world; this.tiles = new Map(); this.by = new Map();
+    for (const r of world.rocks) { const k = Math.floor(r[0] / world.NS) + "," + Math.floor(r[1] / world.NS); let l = this.by.get(k); if (!l) this.by.set(k, l = []); l.push(r); }
+    const pos = [], idx = [], RING = [0, 0.3, 0.55, 0.78, 0.93, 1, 1.04], SEG = 9, R = rnd(77);
+    pos.push(0, 1, 0);
+    for (let i = 1; i < RING.length; i++) for (let j = 0; j < SEG; j++) {
+      const a = (j + (i % 2) * 0.5) / SEG * 6.2832, q = RING[i], last = i === RING.length - 1, w = last ? 1 : 0.84 + R() * 0.28;
+      pos.push(Math.cos(a) * q * w, last ? -0.7 : (1 - Math.pow(Math.min(q, 1), 2.4)) * (0.86 + R() * 0.2), Math.sin(a) * q * w);
+    }
+    for (let j = 0; j < SEG; j++) idx.push(0, 1 + (j + 1) % SEG, 1 + j);
+    for (let i = 1; i < RING.length - 1; i++) for (let j = 0; j < SEG; j++) {
+      const a = 1 + (i - 1) * SEG + j, b = 1 + (i - 1) * SEG + (j + 1) % SEG, c = a + SEG, d = b + SEG;
+      idx.push(a, b, c, b, d, c);
+    }
+    this.geo = new THREE.BufferGeometry(); this.geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); this.geo.setIndex(idx); this.geo.computeVertexNormals();
+    const c = (PALETTES[world.meta.biome] || PALETTES.forest).cls[ROCK];
+    this.mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(c[0] * 0.62, c[1] * 0.6, c[2] * 0.58), roughness: 1, metalness: 0, flatShading: true, envMapIntensity: 0.25 });
+  }
+  add(tile) {
+    const l = this.by.get(tile.tx + "," + tile.tz); if (!l || this.tiles.has(tile)) return;
+    const w = this.world, im = new THREE.InstancedMesh(this.geo, this.mat, l.length), m = new THREE.Matrix4(), sh = new THREE.Matrix4(), col = new THREE.Color();
+    l.forEach((r, i) => {
+      const x = r[0], z = r[1], e = 0.5, gx = (w.ground(x + e, z) - w.ground(x - e, z)) / (2 * e), gz = (w.ground(x, z + e) - w.ground(x, z - e)) / (2 * e);
+      const a = (x * 12.9898 + z * 78.233) % 6.2832, t = 0.7 + ((x * 3.7 + z * 1.3) % 1 + 1) % 1 * 0.5;
+      m.makeRotationY(a).scale(new THREE.Vector3(r[2], r[3], r[2]));
+      sh.set(1, 0, 0, x, gx, 1, gz, w.ground(x, z), 0, 0, 1, z, 0, 0, 0, 1);
+      im.setMatrixAt(i, sh.multiply(m)); im.setColorAt(i, col.setScalar(t));
+    });
+    im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere();
+    this.scene.add(im); this.tiles.set(tile, im);
+  }
+  remove(tile) { const im = this.tiles.get(tile); if (im) { this.scene.remove(im); im.dispose(); this.tiles.delete(tile); } }
+  dispose() { for (const t of [...this.tiles.keys()]) this.remove(t); this.geo.dispose(); this.mat.dispose(); }
+}
+
 // ---------------------------------------------------------------- water
 export function buildWater(scene, world) {
   const mat = new THREE.MeshPhysicalMaterial({ color: world.meta.biome === "slickrock" ? "#5a6a58" : "#31575c", transparent: true, opacity: 0.78, roughness: 0.06, metalness: 0.1, envMapIntensity: 1.6 });

@@ -155,9 +155,10 @@ class App {
   how() {
     const bar = el("div", "bar"); bar.append(btn("Back", "key-small", () => this.home()), el("h2", null, "How to drive"));
     const g = el("div", "how");
-    [["Drive", "W A S D or the arrow keys; Space is the handbrake. Hold the brake at a stop to reverse. On a phone, steer with the pad on the left and use the pedals on the right. A gamepad works too."],
+    [["Drive", "W A S D or the arrow keys; Space is the handbrake. Hold the brake at a stop to reverse. On a phone, steer with the pad on the left and use the pedals on the right. The gas is a real pedal: a touch gives a little throttle, and sliding your thumb forward gives more. On a keyboard, hold Shift for a light throttle. A gamepad works too."],
       ["Transfer case", "2H drives the rear wheels. 4H drives all four. 4L is low range: walking pace, with two to three times the pulling force and strong engine braking downhill. Stop to shift in or out of 4L."],
       ["Lockers", "An open axle can only pull as hard as its tyre with the least grip. Lift a wheel and that axle is done. A locker makes both wheels turn together, so the one on the ground keeps pulling. Locked axles fight you in turns."],
+      ["Trail control", "Called Crawl Control on the Toyotas and the Lexus. In low range it holds a walking pace with your feet off the pedals, up hill and down, and brakes any wheel that slips so the others can pull. Tap the dial for on and off and slide across it for low, medium or high (1.5, 3 or 5 mph). Good for rock gardens and for working a dug-in rig out of sand."],
       ["Sway bar", "Disconnected, the front axle can droop and stuff further, which keeps tyres on the ground over ledges. It reconnects by itself at speed."],
       ["Tire pressure", "Lower pressure means a longer footprint: more grip on rock and far less digging in sand, mud and snow."],
       ["Terrain mode", "Matches throttle and traction control to the ground. The right mode sends more drive across an open axle."],
@@ -181,7 +182,7 @@ class App {
   paused(on) {
     if (!on) return this.closeSheet();
     const g = this.game, help = el("div", "keys-help");
-    [["W A S D", "Drive"], ["Space", "Handbrake"], ["1 2 3", "2H, 4H, 4L"], ["F  R", "Front and rear lockers"], ["B", "Sway bar"], ["T", "Tire pressure"], ["M", "Terrain mode"], ["X  V  H", "Winch, boards, dig"], ["C", "Camera"], ["⌫", "Back to trail"]].forEach(([k, t]) => { const kb = el("kbd", null, k); help.append(kb, el("span", null, t)); });
+    [["W A S D", "Drive"], ["Space", "Handbrake"], ["1 2 3", "2H, 4H, 4L"], ["F  R", "Front and rear lockers"], ["B", "Sway bar"], ["K  [  ]", "Trail control, slower, faster"], ["T", "Tire pressure"], ["M", "Terrain mode"], ["X  V  H", "Winch, boards, dig"], ["C", "Camera"], ["⌫", "Back to trail"]].forEach(([k, t]) => { const kb = el("kbd", null, k); help.append(kb, el("span", null, t)); });
     this.openSheet(el("h2", null, "Paused"), el("p", "sub", g.world.meta.name + " · " + fmtTime(g.clock)),
       btn("Resume", "key-amber", () => g.togglePause()),
       (() => { const r = el("div", "row"); r.append(btn("Last checkpoint", "", () => { g.togglePause(); g.reset(true); }), btn("Restart trail", "", () => { this.closeSheet(); this.drive(g.trailId); }), btn("Quit to trails", "", () => { this.closeSheet(); this.quit(); })); return r; })(),

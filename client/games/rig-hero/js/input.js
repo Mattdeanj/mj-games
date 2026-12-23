@@ -17,7 +17,7 @@ export class Input {
   // dt seconds, forward speed m/s -> { drive, brake, steer, reverse, handbrake }
   read(dt, fwdSpeed) {
     const k = this.keys;
-    let gas = (k.has("KeyW") || k.has("ArrowUp")) ? 1 : 0, brk = (k.has("KeyS") || k.has("ArrowDown")) ? 1 : 0;
+    let gas = (k.has("KeyW") || k.has("ArrowUp")) ? (k.has("ShiftLeft") || k.has("ShiftRight") ? 0.3 : 1) : 0, brk = (k.has("KeyS") || k.has("ArrowDown")) ? 1 : 0;
     let st = (k.has("KeyD") || k.has("ArrowRight") ? 1 : 0) - (k.has("KeyA") || k.has("ArrowLeft") ? 1 : 0);
     let hand = k.has("Space");
     let analog = false;

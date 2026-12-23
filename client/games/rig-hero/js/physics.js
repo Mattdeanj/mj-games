@@ -10,6 +10,8 @@
 //    parked rig holds on a side slope and a moving one corners on a slip angle.
 //  - Soft ground lets a spinning tyre dig in; airing down spreads the load, adds grip and cuts the drag.
 // Frame: x east, y up, z south. The rig's own axes: +x right, +y up, -z forward.
+// trail control speeds: low, medium, high (1.5, 3 and 5 mph)
+export const CRAWL_MS = [0.67, 1.34, 2.24];
 import { SURFACES, MODES, ROCK, SAND, MUD, SNOW, BED } from "./surfaces.js";
 import { PRESSURES } from "./rigs.js";
 
@@ -88,6 +90,7 @@ export class Vehicle {
     this.m = new Float64Array(9);                // rotation matrix, columns right / up / back
     // --- the rig card
     this.tc = "4H"; this.frontLock = false; this.rearLock = false; this.sway = false; this.mode = "auto"; this.pressure = 0;
+    this.crawl = false; this.crawlSpeed = 0; this.crawlI = 0;      // trail control: on/off, speed step (0 low, 1 medium, 2 high), its integrator
     // --- the rest
     this.damage = 0; this.events = [];
     this.winch = null;                           // { ax, ay, az, len, pull: bool, tension }
@@ -132,6 +135,7 @@ export class Vehicle {
     this.tc = tc;
     if (tc === "2H") { this.frontLock = this.rearLock = false; this.sway = false; }
     else if (!this.canLock()) this.frontLock = this.rearLock = false;
+    if (tc !== "4L") this.crawl = false;
   }
 
   step(dt, input) {
@@ -259,12 +263,26 @@ export class Vehicle {
       if (gearDir > 0) Fi = Math.max(-hold, Math.min(creep, Fi)); else Fi = Math.max(-creep, Math.min(hold, Fi));
       if (thr < 0.02) Fd = Fi; else if (Fi * dir > Math.abs(Fd)) Fd = Fi;
     }
+    // trail control (Crawl Control on a Toyota): low range only. It holds a walking pace up hill and down with no
+    // pedal, and brakes each wheel that starts to slip so the drive goes to the tyres that still have grip.
+    // The gas pedal can ask for more; the brake pedal takes over while it is held.
+    let crawling = false;
+    if (this.crawl && tcLow && this.stalled <= 0 && brake < 0.05) {
+      const gearDir = input.reverse ? -1 : 1, vT = CRAWL_MS[this.crawlSpeed] * gearDir, err = vT - fwd;
+      const lim = this.mass * G * 0.75;
+      this.crawlI = Math.max(-lim, Math.min(lim, this.crawlI + err * this.mass * 2.2 * h));
+      let Fc = Math.max(-lim, Math.min(Math.min(Fmax, lim * 1.2), err * this.mass * 5 + this.crawlI));
+      if (gearDir < 0) Fc = Math.max(-Math.min(Fmax, lim * 1.2), Math.min(lim, err * this.mass * 5 + this.crawlI));
+      if (!(thr > 0.02 && dir === gearDir && Math.abs(thr * Fmax) > Fc * gearDir)) { Fd = Fc; crawling = true; }
+    } else this.crawlI = 0;
+    this.crawling = crawling;
     this.drive = Fd;
     const T = Math.abs(Fd) * r, sgn = Fd < 0 ? -1 : 1;
     // traction-control strength: the rig brakes a spinning wheel to push drive across an open axle
     const matched = W.some(wh => wh.contact && SURFACES[wh.surf].terrain && modeDef.matches.indexOf(SURFACES[wh.surf].terrain) >= 0);
     let tbr = this.mode === "auto" ? 1.7 : matched ? 2.6 : 1.35;
     if (this.lsd) tbr = Math.max(tbr, 2.8);
+    if (this.crawl && tcLow) tbr = Math.max(tbr, 4.5);
     const A = [0, 0];
     const lock = [this.frontLock, this.rearLock];
     for (let a = 0; a < 2; a++) {
@@ -289,14 +307,14 @@ export class Vehicle {
       const axleEx = driven ? (this.tc === "2H" ? excess : excess * 0.5) : 0;
       // an open axle with one tyre light spins that tyre even when the other axle is carrying the rig
       const openLoss = driven && !lock[a] ? Math.max(0, Math.min(T * (this.tc === "2H" ? 1 : 0.5), 4000) - Ta) : 0;
-      const cap = thr * (tcLow ? 7 : 20) * (matched && this.mode !== "sand" && this.mode !== "mud" ? 0.55 : 1);
+      const cap = crawling ? 0.35 : thr * (tcLow ? 7 : 20) * (matched && this.mode !== "sand" && this.mode !== "mud" ? 0.55 : 1);
       for (const wh of [L, R]) {
         let ex = 0;
         if (lock[a]) ex = axleEx * 0.5;
         else if (wh.cap <= W[(a * 2) + (wh === L ? 1 : 0)].cap) ex = axleEx + openLoss;
         const acc = ex / 55 - 7 * wh.spin;
         wh.spin = Math.max(0, Math.min(cap, wh.spin + acc * h));
-        if (thr < 0.02) wh.spin *= 0.9;
+        if (thr < 0.02 && !crawling) wh.spin *= 0.9;
         if (wh.spin > spinMax) spinMax = wh.spin;
       }
     }
@@ -361,6 +379,7 @@ export class Vehicle {
         wh.sink += soft * wh.spin * 0.011 * h;
         const k = Math.min(1, Math.abs(vl) * h / 1.3);
         wh.sink += (rest - wh.sink) * k;
+        if (this.crawling) wh.sink -= Math.min(wh.sink, 0.035 * h);      // pulsing the brakes walks a dug-in tyre back up
         const maxS = 0.3 * soft + 0.02; if (wh.sink > maxS) wh.sink = maxS;
       } else wh.sink *= 1 - Math.min(1, 6 * h);
       wh.roll += (vl / r + sgn * wh.spin / r) * h;

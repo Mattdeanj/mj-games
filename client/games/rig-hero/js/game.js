@@ -6,7 +6,7 @@ import { RIG, PRESSURES } from "./rigs.js";
 import { MODES, SURFACES, TERRAIN_NAMES, SAND, MUD, SNOW, ROCK } from "./surfaces.js";
 import { TerrainView, PALETTES } from "./terrain-view.js";
 import { buildRig, loadRig } from "./rig-model.js";
-import { buildSky, Forest, buildWater, Markers, Particles, wheelSpray, Recovery } from "./scenery.js";
+import { buildSky, Forest, Rocks, buildWater, Markers, Particles, wheelSpray, Recovery } from "./scenery.js";
 import { Hud, fmtTime } from "./hud.js";
 
 const DATA = new URL("../data/", import.meta.url).href;
@@ -57,7 +57,8 @@ export class Game {
     if (this.settings.quality === "low") this.sky.sun.castShadow = false; else this.sky.sun.shadow.mapSize.setScalar(this.settings.quality === "high" ? 4096 : 2048);
     this.view = new TerrainView(scene, world, img);
     this.forest = new Forest(scene, world, q);
-    this.view.onActive = (tile, on) => on ? this.forest.add(tile) : this.forest.remove(tile);
+    this.rocks = new Rocks(scene, world);
+    this.view.onActive = (tile, on) => { if (on) { this.forest.add(tile); this.rocks.add(tile); } else { this.forest.remove(tile); this.rocks.remove(tile); } };
     this.water = buildWater(scene, world);
     this.markers = new Markers(scene, world);
     this.parts = new Particles(scene, this.settings.quality === "low" ? 300 : 800);
@@ -198,7 +199,9 @@ export class Game {
     if ((tc === "4L" || v.tc === "4L") && Math.abs(v.fwdSpeed) > 1.5) { this.hud.say("Slow to a crawl to shift in or out of low range."); return; }
     if (tc !== "4L" && Math.abs(v.fwdSpeed) > 22 && tc === "4H") { this.hud.say("Too fast to shift into four-wheel drive."); return; }
     const had = v.frontLock || v.rearLock;
+    const crawled = v.crawl;
     v.setTC(tc);
+    if (crawled && !v.crawl) had || this.hud.say(this.crawlName() + " off.", 2);
     this.hud.say(tc === "2H" ? "2H: rear-wheel drive." + (had ? " Lockers off." : "") : tc === "4H" ? "4H: four-wheel drive, high range." : "4L: low range. Slow, with far more pulling force.", 2.5);
     this._click();
   }
@@ -223,6 +226,21 @@ export class Game {
     if (!v.sway && v.tc === "2H") { this.hud.say("The sway bar disconnect needs 4H or 4L."); return; }
     if (!v.sway && Math.abs(v.fwdSpeed) > 12) { this.hud.say("Slow down to disconnect the sway bar."); return; }
     v.sway = !v.sway; this.hud.say(v.sway ? "Sway bar disconnected: the front axle can flex." : "Sway bar connected.", 2.5); this._click();
+  }
+  // Trail control, which Toyota and Lexus call Crawl Control: low range only, three speeds.
+  crawlName() { return /^(toyota|lexus)/.test(this.rig.id) ? "Crawl Control" : "Trail Control"; }
+  toggleCrawl(on) {
+    const v = this.veh; if (on === undefined) on = !v.crawl;
+    if (on && v.tc !== "4L") { this.hud.say(this.crawlName() + " needs low range (4L)."); return; }
+    if (on === v.crawl) return;
+    v.crawl = on;
+    this.hud.say(on ? this.crawlName() + " on, " + ["low", "medium", "high"][v.crawlSpeed] + ": feet off the pedals. It holds the pace and brakes any wheel that slips." : this.crawlName() + " off.", on ? 4 : 2);
+    this._click();
+  }
+  setCrawlSpeed(i) {
+    const v = this.veh; i = Math.max(0, Math.min(2, i)); if (i === v.crawlSpeed) return;
+    v.crawlSpeed = i; if (v.crawl) this.hud.say(this.crawlName() + ": " + ["low, 1.5 mph", "medium, 3 mph", "high, 5 mph"][i] + ".", 2);
+    this._click();
   }
   setMode(id) { this.veh.mode = id; this._click(); }
   cycleMode() { const i = MODES.findIndex(m => m.id === this.veh.mode); this.setMode(MODES[(i + 1) % MODES.length].id); this.hud.say("Terrain: " + MODES.find(m => m.id === this.veh.mode).name, 1.5); }
@@ -285,7 +303,7 @@ export class Game {
     if (code === "Escape" || code === "KeyP") return this.togglePause();
     if (this.paused) return;
     const m = { Digit1: () => this.setTC("2H"), Digit2: () => this.setTC("4H"), Digit3: () => this.setTC("4L"), KeyT: () => this.cyclePressure(), KeyF: () => this.toggleLock("front"), KeyR: () => this.toggleLock("rear"),
-      KeyB: () => this.toggleSway(), KeyM: () => this.cycleMode(), KeyC: () => this.nextCamera(), KeyG: () => this.hud.showDash(), KeyX: () => this.useGear("winch"), KeyV: () => this.useGear("traction-boards"), KeyH: () => this.useGear("shovel"), Backspace: () => this.reset() };
+      KeyB: () => this.toggleSway(), KeyK: () => this.toggleCrawl(), BracketLeft: () => this.setCrawlSpeed(this.veh.crawlSpeed - 1), BracketRight: () => this.setCrawlSpeed(this.veh.crawlSpeed + 1), KeyM: () => this.cycleMode(), KeyC: () => this.nextCamera(), KeyG: () => this.hud.showDash(), KeyX: () => this.useGear("winch"), KeyV: () => this.useGear("traction-boards"), KeyH: () => this.useGear("shovel"), Backspace: () => this.reset() };
     if (m[code]) m[code]();
   }
 
@@ -349,7 +367,7 @@ export class Game {
   dispose() {
     this.running = false;
     const c = this.app.canvas; c.removeEventListener("pointerdown", this._pd); c.removeEventListener("pointermove", this._pm); c.removeEventListener("pointerup", this._pu); c.removeEventListener("pointercancel", this._pu);
-    for (const k of ["model", "view", "forest", "water", "markers", "parts", "recovery", "sky", "hud"]) if (this[k]) this[k].dispose();
+    for (const k of ["model", "view", "forest", "rocks", "water", "markers", "parts", "recovery", "sky", "hud"]) if (this[k]) this[k].dispose();
     if (this.scene) this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); });
     this.sound.update({ rpm: 0, load: 0, stalled: 1, wheels: [], fwdSpeed: 0 }, true);
   }

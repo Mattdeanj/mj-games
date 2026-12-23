@@ -19,6 +19,28 @@ export class World {
     this.boards = [];                                   // traction boards laid on the ground: {x,z,ax,az,hl,hw}
     this.waters = meta.water || [];
     for (const w of this.waters) { w.c = Math.cos(w.rot); w.s = Math.sin(w.rot); }
+    // rocks of the rock gardens: [x, z, footprint radius, height], found through a 4 m grid
+    this.rocks = (meta.rocks || []).map(r => [r[0] / 10, r[1] / 10, r[2] / 100 * 1.25, r[3] / 100]);
+    this.rockGrid = new Map();
+    this.rocks.forEach(r => {
+      const R = r[2];
+      for (let cz = Math.floor((r[1] - R) / 4); cz <= Math.floor((r[1] + R) / 4); cz++) for (let cx = Math.floor((r[0] - R) / 4); cx <= Math.floor((r[0] + R) / 4); cx++) {
+        const k = KEY(cx, cz); let l = this.rockGrid.get(k); if (!l) this.rockGrid.set(k, l = []); l.push(r);
+      }
+    });
+    this.hasRocks = this.rocks.length > 0;
+  }
+
+  // Height a rock adds at a point (0 away from the rocks).
+  rockAt(x, z) {
+    const l = this.rockGrid.get(KEY(Math.floor(x / 4), Math.floor(z / 4)));
+    if (!l) return 0;
+    let top = 0;
+    for (let i = 0; i < l.length; i++) {
+      const r = l[i], dx = x - r[0], dz = z - r[1], q2 = (dx * dx + dz * dz) / (r[2] * r[2]);
+      if (q2 < 1) { const h = r[3] * (1 - Math.pow(q2, 1.2)); if (h > top) top = h; }
+    }
+    return top;
   }
 
   async init() {
@@ -86,10 +108,13 @@ export class World {
       const n = this.NN, fx = x - t.tx * this.NS, fz = z - t.tz * this.NS;
       let i = fx | 0, j = fz | 0; if (i >= n - 1) i = n - 2; if (j >= n - 1) j = n - 2;
       const u = fx - i, v = fz - j, o = j * n + i, h = t.h;
-      return (h[o] * (1 - u) + h[o + 1] * u) * (1 - v) + (h[o + n] * (1 - u) + h[o + n + 1] * u) * v;
+      const g = (h[o] * (1 - u) + h[o + 1] * u) * (1 - v) + (h[o + n] * (1 - u) + h[o + n + 1] * u) * v;
+      return this.hasRocks ? g + this.rockAt(x, z) : g;
     }
     return this.coarse(x, z);
   }
+  // The ground without the rocks on it.
+  ground(x, z) { return this.height(x, z) - (this.hasRocks && this.nearTile(x, z) ? this.rockAt(x, z) : 0); }
 
   coarse(x, z) {
     const tx = Math.floor(x / this.MS), tz = Math.floor(z / this.MS), m = this.mid.get(KEY(tx, tz));
@@ -120,6 +145,7 @@ export class World {
     if (!t) return 0;
     const n = this.NN;
     let i = Math.round(x - t.tx * this.NS), j = Math.round(z - t.tz * this.NS);
+    if (this.hasRocks && this.rockAt(x, z) > 0.03) return 1;      // on a rock
     return t.s[(j * n + i) * 3];
   }
   tread(x, z) {

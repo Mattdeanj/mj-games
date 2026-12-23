@@ -65,10 +65,17 @@ export class Hud {
     pad.addEventListener("pointermove", e => { if (pad.hasPointerCapture(e.pointerId)) steerTo(e); });
     const end = e => { game.input.touch.steer = 0; knob.style.transform = ""; };
     pad.addEventListener("pointerup", end); pad.addEventListener("pointercancel", end);
+    // The brake is on or off. The gas is a real pedal: a touch gives the least throttle, and sliding the thumb
+    // forward (up the screen) from where it landed opens it the rest of the way.
+    const MIN_GAS = 0.18, TRAVEL = 110;
     const pedal = (cls, label, prop) => {
-      const b = $("button", "pedal " + cls, label); b.type = "button";
-      const set = (v, e) => { game.input.touch[prop] = v; b.classList.toggle("down", v > 0); if (e) e.preventDefault(); };
-      b.addEventListener("pointerdown", e => { b.setPointerCapture(e.pointerId); set(1, e); });
+      const b = $("button", "pedal " + cls); b.type = "button"; b.setAttribute("aria-label", label);
+      const fill = $("i", "pedal-fill"), cap = $("span", "", label); b.append(fill, cap);
+      let y0 = 0;
+      const set = (v, e) => { game.input.touch[prop] = v; b.classList.toggle("down", v > 0); fill.style.height = (v * 100) + "%"; if (e) e.preventDefault(); };
+      const slide = e => set(Math.min(1, MIN_GAS + Math.max(0, y0 - e.clientY) / TRAVEL * (1 - MIN_GAS)), e);
+      b.addEventListener("pointerdown", e => { b.setPointerCapture(e.pointerId); y0 = e.clientY; if (prop === "gas") slide(e); else set(1, e); });
+      if (prop === "gas") b.addEventListener("pointermove", e => { if (b.hasPointerCapture(e.pointerId)) slide(e); });
       b.addEventListener("pointerup", e => set(0, e)); b.addEventListener("pointercancel", e => set(0, e));
       b.addEventListener("contextmenu", e => e.preventDefault());
       return b;

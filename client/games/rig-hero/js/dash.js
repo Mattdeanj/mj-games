@@ -61,6 +61,30 @@ export function buildDash(game) {
   const fl = rocker("front", "FRONT", "Front locker", "Front locker: both front wheels turn together", () => game.toggleLock("front"));
   const rl = rocker("rear", "REAR", "Rear locker", "Rear locker: both rear wheels turn together", () => game.toggleLock("rear"));
   const sw = rocker("sway", "SWAY", "Sway bar disconnect", "Sway bar disconnect: lets the front axle flex so the tyres stay on the ground", () => game.toggleSway());
+  // --- trail control: a dial like the one in a Toyota. The centre is ON/OFF; the ring turns from L through M to H.
+  // Tap to switch it on or off, slide a thumb across it (or tap either end) to turn the speed ring.
+  const crawlName = game.crawlName(), cw = btn("d-crawl", crawlName, crawlName + ": holds a walking pace with your feet off the pedals and brakes any wheel that slips. Needs 4L. Tap for on and off, slide across it for low, medium or high.");
+  const cg = svg(60, 62, cw), CA = [-56, 0, 56];
+  s("circle", { cx: 30, cy: 31, r: 21, class: "cr-bezel" }, cg);
+  const carc = (a0, a1, R) => { const p = a => [30 + R * Math.sin(a * Math.PI / 180), 31 - R * Math.cos(a * Math.PI / 180)]; const A = p(a0), B = p(a1); return `M${A[0].toFixed(1)} ${A[1].toFixed(1)}A${R} ${R} 0 0 1 ${B[0].toFixed(1)} ${B[1].toFixed(1)}`; };
+  const segs = [[-46, -30], [-25, -9], [9, 25], [30, 46]].map(([a, b], i) => s("path", { d: carc(a, b, 24.5), class: "cr-seg", "stroke-width": 2.4 + i * 0.8 }, cg));
+  const cl = [txt(cg, 6, 15, "L", "cr-lbl"), txt(cg, 30, 5.6, "M", "cr-lbl"), txt(cg, 54, 15, "H", "cr-lbl")];
+  const ring = s("g", { class: "cr-ring" }, cg);
+  s("circle", { cx: 30, cy: 31, r: 17.5, class: "cr-knurl" }, ring); s("rect", { x: 28, y: 11.5, width: 4, height: 7.5, rx: 1, class: "cr-mark" }, ring);
+  s("circle", { cx: 30, cy: 31, r: 13, class: "cr-cap" }, cg);
+  const cst = txt(cg, 30, 34.4, "OFF", "cr-state");
+  txt(cg, 30, 60, crawlName.split(" ")[0].toUpperCase(), "cr-name");
+  let cx0 = null, cs0 = 0, turned = false;
+  cw.addEventListener("pointerdown", e => { cx0 = e.clientX; cs0 = v.crawlSpeed; turned = false; cw.setPointerCapture(e.pointerId); });
+  cw.addEventListener("pointermove", e => { if (cx0 === null) return; const d = Math.round((e.clientX - cx0) / 22); if (d) turned = true; if (turned) game.setCrawlSpeed(cs0 + d); });
+  cw.addEventListener("pointerup", e => {
+    if (cx0 === null) return; cx0 = null;
+    if (turned) return;
+    const r = cw.getBoundingClientRect(), u = (e.clientX - r.left) / r.width, top = (e.clientY - r.top) / r.height < 0.42;
+    if (top && u < 0.3) game.setCrawlSpeed(0); else if (top && u > 0.7) game.setCrawlSpeed(2); else if (top && (e.clientY - r.top) / r.height < 0.2) game.setCrawlSpeed(1); else game.toggleCrawl();
+  });
+  cw.addEventListener("pointercancel", () => { cx0 = null; });
+  cw.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { game.toggleCrawl(); e.preventDefault(); } else if (e.key === "ArrowLeft") game.setCrawlSpeed(v.crawlSpeed - 1); else if (e.key === "ArrowRight") game.setCrawlSpeed(v.crawlSpeed + 1); });
   // --- terrain response
   const terr = document.createElement("div"); terr.className = "d-terr"; terr.setAttribute("role", "radiogroup"); terr.setAttribute("aria-label", "Terrain response");
   const modes = {};
@@ -72,7 +96,7 @@ export function buildDash(game) {
     txt(k, 36, 40, m.name.toUpperCase(), "terr-lbl");
     b.onclick = () => game.setMode(m.id); terr.append(b); modes[m.id] = b;
   });
-  el.append(tc, tp, fl, rl, sw, terr);
+  el.append(tc, tp, fl, rl, sw, cw, terr);
 
   return {
     el,
@@ -85,6 +109,12 @@ export function buildDash(game) {
       [[fl, v.frontLock, !can, "LOCKED", "OPEN"], [rl, v.rearLock, !can, "LOCKED", "OPEN"], [sw, v.sway, v.tc === "2H", "FREE", "LINKED"]].forEach(([b, on, locked, a, z]) => {
         b.setAttribute("aria-pressed", !!on); b.classList.toggle("locked", locked && !on); b._state.textContent = on ? a : z;
       });
+      ring.style.transform = `rotate(${CA[v.crawlSpeed]}deg)`;
+      cw.setAttribute("aria-pressed", !!v.crawl); cw.classList.toggle("locked", v.tc !== "4L");
+      cst.textContent = v.crawl ? "ON" : "OFF";
+      cl.forEach((t, i) => t.classList.toggle("cur", v.crawl && i === v.crawlSpeed));
+      segs.forEach((g, i) => g.classList.toggle("lit", v.crawl && i <= [0, 2, 3][v.crawlSpeed]));
+      cw.setAttribute("aria-label", `${crawlName} ${v.crawl ? "on, " + ["low", "medium", "high"][v.crawlSpeed] : "off"}`);
       for (const id in modes) modes[id].setAttribute("aria-checked", v.mode === id);
     }
   };

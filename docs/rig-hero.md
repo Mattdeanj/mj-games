@@ -17,8 +17,14 @@ the drive. So the ground is never altered where it was surveyed.
   tread; `meta.json` records the lidar share (`lidar`) and the trail picker shows it.
 - **Colour and vegetation**: Sentinel-2 summer imagery (true colour and NDVI). Surface type (rock, sand,
   dirt, grass) is inferred from slope and vegetation, not surveyed.
-- Obstacle zones (rock gardens, mud, sand, snow, fords) exist in `bake.py` but are off; a trail would
-  have to set `obstacles=True` in `trails.py` to get them.
+- **Terrain zones** (asked for by the owner, 2026-12-23): on top of the surveyed ground each trail gets the terrain
+  types of its Mud, Steel, and Glory card (rock, sand, mud, water, snow), plus a little of the others where the
+  country would have them. There are no stages: `bake.py` puts each kind where it fits the ground (snow on the
+  highest ground, fords and mud in level hollows, sand on the flats, rock gardens on the climbs). The places are
+  chosen by rule, not surveyed. `obstacles=False` in `trails.py` turns them off for a trail.
+- **Rock gardens** are separate rocks, not part of the 1 m height grid: `meta.rocks` lists `[x, z, radius, height]`
+  (0.1 m and cm), `World.rockAt` adds them to the ground the physics drives on, and `Rocks` in `scenery.js` draws the
+  same shape. Rocks in the wheel tracks are kept low enough for a stock rig; the big ones sit beside the line.
 - Google Maps is not used: its terms do not allow extracting terrain, and open data is better here.
 - `node tools/rig-hero/report.mjs` prints a table (length, climb, start and end coordinates, lidar share)
   for checking each trail against the real one.
@@ -26,6 +32,9 @@ the drive. So the ground is never altered where it was surveyed.
 ## Layout
 - `js/physics.js`: the rig (240 Hz): suspension, anti-roll bars (sway bar disconnect), open and
   locked axles, transfer case, tyre pressure, sinkage, wading, winch, traction boards.
+  Trail control (`crawl`, named Crawl Control on the Toyotas and the Lexus; low range only) holds 1.5, 3 or 5 mph
+  with no pedal and limits wheel slip. The touch gas pedal is progressive (`hud.js`): a touch is 18% throttle,
+  sliding forward opens it.
 - `js/world.js`: terrain heights, surfaces and the trail line; `js/terrain-view.js`, `js/scenery.js`,
   `js/rig-model.js`: what you see; `js/game.js`: one drive; `js/app.js`: menus and saved progress
   (`localStorage` key `rig-hero-v1`); `js/rigs.js`: rig numbers and what each gear card does when driving.

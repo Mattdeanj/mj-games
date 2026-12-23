@@ -380,55 +380,63 @@ def bake(tid):
     def ndvi_at(X, Z):
         return ndimage.map_coordinates(ndvi, [(Z - cz0) / cres - 0.5, (X - cx0) / cres - 0.5], order=1, mode="nearest")
 
-    # --- stages and their obstacle zones along the trail
-    # The game drives the real ground: nothing is invented unless a trail asks for it ("obstacles": True).
-    stages = T["stages"] if T.get("obstacles") else []; ns = len(stages)
+    # --- terrain zones along the trail
+    # The ground is the surveyed ground. On top of it the trail gets the terrain types its Mud, Steel, and Glory
+    # card lists (rock, sand, mud, water, snow), each put where that kind of ground would be: snow on the highest
+    # ground, fords and mud in the hollows, sand on the flats, rock gardens on the climbs. No stages.
+    stages = T["stages"] if T.get("obstacles", True) else []; ns = len(stages)
     rng = np.random.default_rng(int(hashlib.md5(tid.encode()).hexdigest()[:8], 16))
     diff = T["difficulty"]
-    # centreline height profile from the coarse surface, to find hollows for fords and flats for mud
     prof = mid_bilinear(px, pz)
     prof_s = ndimage.gaussian_filter1d(prof, 12)
     grade = np.abs(np.gradient(prof_s))
+    hollow = prof_s - ndimage.gaussian_filter1d(prof, 120)          # below the ground around it: negative
     zones = []          # (kind, s0, s1, seed)
     stage_info = []
     lead = min(60.0, L * 0.04)
-    for k, st in enumerate(stages):
-        a = lead + (L - 2 * lead) * k / ns; b = lead + (L - 2 * lead) * (k + 1) / ns
-        stage_info.append({"terrain": st["terrain"], "target": st["target"], "s0": round(a, 1), "s1": round(b, 1)})
-        ter = st["terrain"]; span = b - a
-        ia, ib = int(a), int(b)
-        if ter == "W":
-            nford = int(np.clip(round(span / 700), 1, 3))
-            cand = np.argsort(grade[ia + 30:ib - 30] * 400 + prof_s[ia + 30:ib - 30] * 0.02)     # level ground first, then the low spots
-            chosen = []
-            for c in cand:
-                c = c + ia + 30
-                if all(abs(c - o) > 150 for o in chosen): chosen.append(int(c))
-                if len(chosen) >= nford: break
-            for c in chosen:
-                half = float(rng.uniform(9, 14) + diff * 0.6)
-                zones.append(("W", c - half, c + half, int(rng.integers(1 << 30))))
-        elif ter in "SMN":
-            # soft ground on the flatter stretches
-            want = span * {"S": 0.45, "M": 0.32, "N": 0.40}[ter]; got = 0; tries = 0
-            flat = grade[ia:ib] < np.percentile(grade[ia:ib], 60)
-            while got < want and tries < 60:
-                tries += 1
-                ln = float(rng.uniform(45, 140) if ter == "S" else rng.uniform(22, 60) if ter == "M" else rng.uniform(50, 160))
-                c = int(rng.uniform(a + ln / 2 + 10, b - ln / 2 - 10)) if span > ln + 40 else int((a + b) / 2)
-                if not flat[min(max(c - ia, 0), len(flat) - 1)] and tries < 40: continue
-                # soft ground a rig can still climb: mud, sand and drifts lie on the gentler pitches
-                if np.abs(grade[max(int(c - ln / 2), 0):int(c + ln / 2) + 1]).max() > {"M": 0.08, "S": 0.13, "N": 0.14}[ter]: continue
-                if any(z[0] != "W" and c - ln / 2 < z[2] + 12 and c + ln / 2 > z[1] - 12 for z in zones): continue
-                zones.append((ter, c - ln / 2, c + ln / 2, int(rng.integers(1 << 30)))); got += ln
-        elif ter == "R":
-            want = span * 0.30; got = 0; tries = 0
-            while got < want and tries < 60:
-                tries += 1
-                ln = float(rng.uniform(25, 70))
-                c = float(rng.uniform(a + ln / 2 + 10, b - ln / 2 - 10)) if span > ln + 40 else (a + b) / 2
-                if any(c - ln / 2 < z[2] + 10 and c + ln / 2 > z[1] - 10 for z in zones): continue
-                zones.append(("R", c - ln / 2, c + ln / 2, int(rng.integers(1 << 30)))); got += ln
+    share = {k: sum(1 for st in stages if st["terrain"] == k) / ns for k in "WNMSR"} if ns else {}
+    if ns:
+        # a little of the other kinds too, where the country would have them
+        bid = biome["id"]
+        fits = {"R": True, "S": bid in ("slickrock", "desert", "pine", "sierra"), "M": bid not in ("slickrock", "desert"),
+                "W": bid not in ("slickrock", "desert"), "N": bid in ("alpine", "sierra") and float(prof_s.max()) > 2600}
+        for k in "WNMSR":
+            if not share[k] and fits[k]: share[k] = 0.12
+    n_s = len(prof_s)
+    def clear(c, ln, pad=12): return not any(c - ln / 2 < z[2] + pad and c + ln / 2 > z[1] - pad for z in zones)
+    def place(kind, want, length, ok, cap=None):
+        got = 0; tries = 0
+        cand = np.flatnonzero(ok[int(lead) + 10:int(L - lead) - 10]) + int(lead) + 10
+        while got < want and tries < 400 and len(cand):
+            tries += 1
+            ln = float(length()); c = int(rng.choice(cand))
+            if c - ln / 2 < lead or c + ln / 2 > L - lead or not clear(c, ln): continue
+            if cap is not None and grade[max(int(c - ln / 2), 0):int(c + ln / 2) + 1].max() > cap: continue
+            zones.append((kind, c - ln / 2, c + ln / 2, int(rng.integers(1 << 30)))); got += ln
+    if share.get("W"):
+        # fords: the level low spots, well apart
+        nford = int(np.clip(round(L * share["W"] / 500), 1, 8))
+        ia, ib = int(lead) + 30, int(L - lead) - 30
+        chosen = []
+        for c in np.argsort(grade[ia:ib] * 400 + hollow[ia:ib] * 0.05)[::7]:
+            c = int(c) + ia
+            if all(abs(c - o) > 150 for o in chosen): chosen.append(c)
+            if len(chosen) >= nford: break
+        for c in chosen:
+            half = float(rng.uniform(9, 14) + diff * 0.6)
+            zones.append(("W", c - half, c + half, int(rng.integers(1 << 30))))
+    if share.get("N"):
+        # snow lies on the highest ground of the trail
+        top = prof_s >= np.percentile(prof_s, 100 - min(70, 55 * share["N"] + 15))
+        place("N", L * share["N"] * 0.40, lambda: rng.uniform(50, 160), top, 0.14)
+    if share.get("M"):
+        # mud collects where the ground is level and lower than what is around it
+        place("M", L * share["M"] * 0.28, lambda: rng.uniform(22, 60), (hollow < 0) & (grade < np.percentile(grade, 45)), 0.08)
+    if share.get("S"):
+        place("S", L * share["S"] * 0.40, lambda: rng.uniform(45, 140), grade < np.percentile(grade, 55), 0.13)
+    if share.get("R"):
+        # rock gardens on the climbs and the rougher pitches
+        place("R", L * share["R"] * 0.30, lambda: rng.uniform(25, 70), grade >= np.percentile(grade, 40))
     zones.sort(key=lambda z: z[1])
 
     # rocks and ledges for the rock gardens (placed in trail coordinates: s along, d across)
@@ -437,17 +445,22 @@ def bake(tid):
     for kind, a, b, seed in zones:
         if kind != "R": continue
         r2 = np.random.default_rng(seed)
-        dens = 0.10 + 0.035 * diff
-        for i in range(int((b - a) * dens * (0.5 if biome["slickrock"] else 1.0))):
-            ss = r2.uniform(a, b); dd = r2.normal(0, 2.2)
+        # a rock garden: plenty of small stones, fewer wheel-lifting rocks, and boulders beside the line.
+        # What lies in the wheel tracks stays low enough for a stock rig to straddle or climb.
+        low = 0.12 + 0.016 * diff
+        for i in range(int((b - a) * (0.8 + 0.05 * diff) * (0.6 if biome["slickrock"] else 1.0))):
+            ss = r2.uniform(a, b); dd = r2.normal(0, 2.6); kind_ = r2.random()
             i0 = int(np.clip(ss, 0, len(px) - 2)); tx_, tz_ = px[i0 + 1] - px[i0], pz[i0 + 1] - pz[i0]
             ln = math.hypot(tx_, tz_) or 1
-            rad = r2.uniform(0.35, 0.6 + 0.07 * diff); hgt = rad * r2.uniform(0.35, 0.75) * (0.55 + 0.05 * diff)
-            rocks.append((px[i0] - tz_ / ln * dd, pz[i0] + tx_ / ln * dd, rad, min(hgt, 0.2 + 0.05 * diff, 0.3 if abs(dd) < 1.5 else 9)))
+            edge = min(1.0, (ss - a) / 6, (b - ss) / 6)                       # the garden builds up and tails off
+            if kind_ < 0.6: rad = r2.uniform(0.18, 0.38); hgt = rad * r2.uniform(0.5, 0.8)
+            elif kind_ < 0.92 or abs(dd) < 2.4: rad = r2.uniform(0.38, 0.75); hgt = rad * r2.uniform(0.4, 0.7) * (0.6 + 0.04 * diff)
+            else: rad = r2.uniform(0.8, 1.5); hgt = rad * r2.uniform(0.55, 0.9)
+            if abs(dd) < 2.4: hgt = min(hgt, low + (0.10 + 0.012 * diff) * r2.random() ** 2)
+            hgt *= max(edge, 0.3)
+            rocks.append((px[i0] - tz_ / ln * dd, pz[i0] + tx_ / ln * dd, rad, hgt))
         for i in range(int((b - a) / r2.uniform(14, 26))):
             ledges.append((r2.uniform(a + 3, b - 3), r2.uniform(0.12, 0.16 + 0.035 * diff), int(r2.integers(1 << 30))))
-    rock_tree = cKDTree(np.array([(r[0], r[1]) for r in rocks])) if rocks else None
-    rocks_a = np.array(rocks) if rocks else np.zeros((0, 4))
 
     waters = []
     ford = {}
@@ -580,17 +593,6 @@ def bake(tid):
                 veg *= 1 - 0.5 * wgt
             elif kind == "R":
                 wgt = m_s * smooth(5.5, 3.0, d)
-                if rock_tree is not None:
-                    pts = np.c_[X.ravel(), Z.ravel()]
-                    add = np.zeros(pts.shape[0], np.float32)
-                    for pi, lst in enumerate(rock_tree.query_ball_point(pts, 1.6)):
-                        for ri in lst:
-                            rx, rz, rr, rh = rocks_a[ri]
-                            q = math.hypot(pts[pi, 0] - rx, pts[pi, 1] - rz) / rr
-                            if q < 1.25: add[pi] = max(add[pi], rh * (1 - (q / 1.25) ** 2.4))
-                    add = add.reshape(X.shape) * smooth(a - 2, a + 2, sp) * smooth(b + 2, b - 2, sp)
-                    h = h + add
-                    cls[add > 0.05] = ROCK
                 for ls, lh, lseed in ledges:
                     if a <= ls <= b:
                         edge = ls + (vnoise(sd, sd * 0 + lseed % 97, 2.2, lseed) - 0.5) * 2.4
@@ -725,6 +727,7 @@ def bake(tid):
         "mid": {"size": MID, "n": n2, "res": MIDRES, "q": HQ * 5, "packs": mid_packs},
         "far": {"file": "far.png", "x0": fx0, "z0": fz0, "size": fsize, "n": fn, "base": fbase, "q": 0.1},
         "color": color, "water": waters,
+        "rocks": [[round(r[0] * 10), round(r[1] * 10), round(r[2] * 100), round(r[3] * 100)] for r in rocks],
         "zones": [{"kind": z[0], "s0": round(z[1], 1), "s1": round(z[2], 1)} for z in zones],
         "source": {"route": T.get("source", "OpenStreetMap via Overture Maps"), "named": round(named / max(length, 1), 2), "note": T.get("note", "")},
     }
