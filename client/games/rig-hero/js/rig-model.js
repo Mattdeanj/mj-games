@@ -5,11 +5,13 @@ import * as THREE from "../vendor/three.module.min.js";
 import { GLTFLoader } from "../vendor/GLTFLoader.js";
 import { MUD, SAND, DIRT, GRAVEL } from "./surfaces.js";
 
+const detailedIds = new Set(["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny"]);
+
 export async function loadRig(rig) {
   const url = new URL("../models/" + rig.id + ".glb", import.meta.url);
   const response = await fetch(url);
   if (!response.ok) throw new Error("Could not load " + rig.name + " (" + response.status + ")");
-  const hero = rig.id === "jeep-wrangler-jl" || rig.id === "ford-bronco";
+  const hero = detailedIds.has(rig.id);
   const loader = new GLTFLoader();
   if (hero) {
     const { MeshoptDecoder } = await import("../vendor/meshopt_decoder.module.js");
@@ -99,7 +101,8 @@ function trailTexture() {
   map.needsUpdate = true;
   return map;
 }
-function finish(material, dirt, texture) {
+function finish(material, dirt, texture, rig, veh) {
+  const compact = rig.id === "suzuki-jimny";
   const tyre = material.name === "Rubber";
   material.customProgramCacheKey = () => "trail-" + material.name;
   material.onBeforeCompile = (shader) => {
@@ -122,9 +125,9 @@ function finish(material, dirt, texture) {
       vec2 uvD=panelPos.zy+panelPos.x*vec2(.69,.05);
       vec3 mask=texture2D(sprayMap,uvD*.92).rgb;
       vec3 micro=texture2D(sprayMap,uvD*3.8).rgb;
-      float arc=exp(-3.5*pow(abs(panelPos.z-.89*panelPos.y+1.41),2.));
-      float band=1.-smoothstep(.46,1.19,panelPos.y-.23*arc+.38*(mask.b-.5));
-      float heightFade=1.-smoothstep(1.04,1.56,panelPos.y);
+      float arc=exp(-3.5*pow(abs(panelPos.z-.89*panelPos.y+${compact ? veh.a.toFixed(4) : "1.41"}),2.));
+      float band=1.-smoothstep(${compact ? ".355,1.01" : ".46,1.19"},panelPos.y-.23*arc+.38*(mask.b-.5));
+      float heightFade=1.-smoothstep(${compact ? ".84,1.32" : "1.04,1.56"},panelPos.y);
       float deposit=heightFade*clamp(trailDirt*(.37+band*.94+arc*.37),0.,1.);
       float soil=${tyre ? "trailDirt*(.34+.38*mask.b+.26*micro.g)" : "deposit*(.34*band+mask.g+.65*micro.g+band*max(0.,mask.b-.42))"};
       soil=min(.94,soil);
@@ -247,7 +250,7 @@ export function buildRig(rig, veh, gear, scene) {
     rim = finishes.get("Rim");
   const coating = finishes.has("Optic") ? trailTexture() : null;
   if (coating) {
-    for (const key of ["Paint", "Rubber", "Trim"]) finish(finishes.get(key), dirt, coating);
+    for (const key of ["Paint", "Rubber", "Trim"]) finish(finishes.get(key), dirt, coating, rig, veh);
   } else weather(paint, dirt);
   finishes.get("Glass").envMapIntensity = 1.65;
   if (has("beadlock-wheels")) rim.color.set("#ab904c");
@@ -346,7 +349,7 @@ export function buildRig(rig, veh, gear, scene) {
     mm = new THREE.Matrix4();
   const yAxis = new THREE.Vector3(0, 1, 0);
   const detail =
-    (rig.id === "jeep-wrangler-jl" || rig.id === "ford-bronco") && finishes.has("Crystal")
+    detailedIds.has(rig.id) && finishes.has("Crystal")
       ? detailedRig(rig.id, root, shell, wheels, shocks, axles, steel, veh, finishes, coating)
       : null;
   if (detail)
