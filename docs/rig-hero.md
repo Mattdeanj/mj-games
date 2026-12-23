@@ -83,3 +83,141 @@ and use a `via` step with waypoints where the name runs short or long.
 An artifact holds at most 512 files, so the build packs each trail's tiles into a few bundle files
 (`base.bin`, `nNN.bin`) and lists where each tile sits in `meta.bundles`. The game reads a tile from
 its bundle when the trail has that list, and from the loose file otherwise (`reader` in `js/game.js`).
+
+## Rig models
+
+### Forest green Wrangler Rubicon 392 detail study
+
+Only the Wrangler changes relative to 211f2f0. Its original meshes use the game's
+wheelbase, tyre size and clearance planes. The exporter bakes short-range ambient
+occlusion into vertex colors separately for the shell and rotating wheels.
+
+| Camera distance from body | GLB | Triangles with spare | Bytes |
+|---|---|---:|---:|
+| Under 6.25 m on medium or high | jeep-wrangler-jl-close.glb | 565,608 | 2,900,960 |
+| Default through 14 m | jeep-wrangler-jl.glb | 183,716 | 1,142,916 |
+| Above 14 m through 32 m | jeep-wrangler-jl-far.glb | 56,520 | 420,696 |
+| Beyond 32 m | jeep-wrangler-jl-distant.glb | 17,466 | 126,328 |
+
+The driving GLB loads first. Optional geometry is fetched on demand and cached
+until the drive ends. Missing detail files fall back to the driving GLB. The
+renderer keeps wheel transforms, brake lights and trail accumulation across
+switches. The HDR panorama supplies base lighting. Nearby on medium or high,
+a 64-pixel cube face updates every eight or four frames respectively until a
+capture completes, then restarts after two metres of motion. The probe omits
+the rig. Fast motion can leave stale reflections. Low quality skips capture.
+
+The suspension links, spring compression and tyre deformation follow the
+existing vehicle state. Mud spray, dust, water sheen and drying are cosmetic.
+No collision or handling parameters change. The close geometry and shader
+effects still need frame-time and memory profiling on physical phones.
+
+Rebuild from the repository root with Node 24. Leave DRAFT unset to bake shading.
+
+```sh
+npm install --prefix tools/rig-hero --no-save --package-lock=false three@0.160.0 gltfpack@1.3.0 three-mesh-bvh@0.7.8
+node tools/rig-hero/wrangler.mjs
+node client/games/rig-hero/tests/models.mjs
+node client/games/rig-hero/tests/mechanics.mjs
+node client/games/rig-hero/tests/all-trails.mjs
+```
+
+The four GLBs passed the Khronos validator with zero errors and warnings.
+The shipped decoder and model tests checked all four levels and the stock
+and equipped versions of all 16 rigs. The mechanics checks passed and the
+23 trail runs matched the prior baseline byte for byte.
+
+### Earlier Wrangler Rubicon 392 and Bronco Raptor study
+
+Commit 211f2f0 replaced only the two GLBs below relative to 8f04510. The original
+contact sheets further down the page show the earlier versions of these two vehicles.
+The body panels, wheels and interior in each study are original offline mesh work,
+based on the game's trim illustrations and existing Vehicle dimensions.
+
+| Model | Triangles with spare and four road wheels | GLB bytes |
+|---|---:|---:|
+| Wrangler Rubicon 392 | 168,492 | 683,836 |
+| Bronco Raptor | 164,692 | 641,440 |
+
+The game decodes the selected model with MeshoptDecoder 0.22.0 (MIT, see
+vendor/meshopt.LICENSE). Only these two vehicles request the 1,609,207-byte
+[Gamrig HDR panorama from Poly Haven](https://polyhaven.com/a/gamrig) (CC0).
+RGBELoader comes from Three.js r160 under vendor/three.LICENSE. The probe
+gives view-dependent reflections of a fixed outdoor environment. It does not
+capture moving objects or the trail itself. The existing sky is the fallback.
+Physical paint, tinted glass, lamp optics, tread blocks, beadlock rings,
+seats and instruments are in the GLBs. The renderer adds a seeded mipmapped
+spray mask, roughness variation and washing with immersion. The other vehicles
+retain their original shader. Standard equipment remains separately attached.
+
+To reproduce this earlier pair, run these commands at 211f2f0. On the current branch hero.mjs exports only the Bronco.
+
+```sh
+npm install --prefix tools/rig-hero --no-save --package-lock=false three@0.160.0 gltfpack@1.3.0
+node tools/rig-hero/hero.mjs
+node client/games/rig-hero/tests/models.mjs
+```
+
+The exporter for the other fourteen skips this pair. Rebuilding the detailed
+models reproduced both binaries byte for byte. The Khronos validator returned
+zero errors or warnings, with informational messages for meshopt compression and
+its buffer. The game loader separately decoded both payloads and the tests
+checked the resulting triangle counts and contact geometry. The suite exercised
+all 16 rigs stock and equipped. The mechanics suite passed, and all 23 autopilot
+logs matched the 8f04510 baseline exactly.
+
+Chromium with SwiftShader ran all four camera modes in the packaged build,
+including a lifted Jeep in desktop layout and a lifted Bronco in portrait touch
+emulation. The external Barlow stylesheet was unavailable in the test environment.
+Physical iPhone frame time, memory use and thermal performance remain unmeasured.
+
+### Original model set
+
+[Front views](rig-hero-front.jpg) · [Rear views](rig-hero-rear.jpg)
+
+The game loads only the selected vehicle from `client/games/rig-hero/models/<id>.glb`.
+Each file is an original, stylized game asset built offline from the rig's dimensions.
+The body meshes are interpretations of the trims, not manufacturer scans. The Three.js
+r160 GLTFLoader and its utility dependency are bundled in vendor with the same MIT
+license as Three.js. No model server, decoder or build step is needed to play.
+
+The asset uses metres and +Y up, with the front facing -Z. Body is in ground coordinates.
+FL, FR, RL and RR are wheel pivots at the stock hub centres. The game moves those
+pivots to the simulated contacts, scales for upgraded tyres and applies suspension,
+steering and roll. The spare stays on Body. Optional equipment and articulated axle
+and shock links are separate. The original sky environment provides reflections.
+Paint uses clear coat except on the stainless truck. Lamps are emissive, with
+brake-responsive tails. Dirt builds on painted panels with distance and surface
+type and washes off in deep water. These effects do not alter traction or contacts.
+
+### Maintenance
+
+From the repository root, run the checks with Node 22 or newer.
+
+```sh
+node client/games/rig-hero/tests/models.mjs
+node client/games/rig-hero/tests/mechanics.mjs
+node client/games/rig-hero/tests/all-trails.mjs
+```
+
+The model check parses the actual files twice per rig, stock and equipped.
+It probes the underbody and bumpers, checks hub locations and tyre sizes,
+then exercises wheel motion, lift, brake lamps and dirt. To regenerate the assets
+after a spec edit, install Three.js 0.160.0 in tools/rig-hero and run the exporter.
+
+```sh
+npm install --prefix tools/rig-hero --no-save --package-lock=false three@0.160.0
+node tools/rig-hero/models.mjs
+node client/games/rig-hero/tests/models.mjs
+```
+
+### Original model verification on 23 December 2026
+
+All 16 GLBs passed Khronos glTF Validator without messages. The 32 stock and
+equipped checks and the mechanics suite passed. All 23 built trails finished
+with the same autopilot output as before the model change, including resets.
+Chromium with SwiftShader rendered both angles of every rig. On Hell's Revenge
+the Wrangler ran through all four cameras and the Bronco ran in portrait
+emulation with the bundled phone copy. The existing Google Fonts request
+failed in this environment, so the UI used fallback fonts. No physical device
+frame rate or memory measurements were taken.
