@@ -198,6 +198,8 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .actions { right: calc(8px + var(--safe-r)); bottom: calc(150px + var(--safe-b)); display: flex; flex-direction: column; gap: 5px; align-items: flex-end; }
 .actions .key { min-height: 34px; padding: 6px 10px; font-size: 14px; background: var(--panel); }
 .actions .key[aria-pressed="true"] { background: var(--amber); }
+.acts-off .actions .key:not(.acts-fold) { display: none; }
+.touch.acts-off .actions { left: auto; justify-content: flex-end; }
 .steer, .pedals { display: none; }
 
 /* ---- phones and tablets */
@@ -209,13 +211,18 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .pedal.gas { height: 118px; background: rgba(224, 163, 58, .28); border-color: var(--amber); }
 .pedal.down { background: var(--bone); color: #1b1408; }
 .touch .tele { bottom: auto; top: calc(74px + var(--safe-t)); right: calc(8px + var(--safe-r)); min-width: 0; padding: 6px 9px; }
-.touch .speed { font-size: 34px; }
+.touch .speed { font-size: 24px; }
+/* on a phone the gauges are one short strip, so the trail ahead stays in view */
+.touch .tele { grid-template-columns: auto auto auto auto; gap: 2px 8px; padding: 4px 8px; }
+.touch .tele .rpm, .touch .tele .ground, .touch .tele .unit { display: none; }
+.touch .range { font-size: 13px; } .touch .tilt { font-size: 11px; gap: 0; }
+.touch .tires { width: 26px; height: 32px; gap: 8px 12px; } .touch .tires .ax { left: 7px; right: 7px; height: 2px; } .touch .tires .ax.f { top: 5px; } .touch .tires .ax.r { bottom: 5px; }
 .touch .dash { left: calc(6px + var(--safe-l)); right: calc(6px + var(--safe-r)); width: auto; bottom: calc(140px + var(--safe-b)); grid-template-rows: 58px 44px; padding: 4px; }
 .touch .actions { bottom: calc(256px + var(--safe-b)); flex-direction: row; flex-wrap: wrap; flex-wrap: nowrap; justify-content: space-between; max-width: 100%; left: calc(6px + var(--safe-l)); right: calc(6px + var(--safe-r)); gap: 4px; }
 .touch .dash-show { left: calc(10px + var(--safe-l)); bottom: calc(106px + var(--safe-b)); }
 .touch.dash-off .actions { bottom: calc(148px + var(--safe-b)); left: auto; max-width: 62%; flex-wrap: wrap; justify-content: flex-end; }
 .touch .actions .key { padding: 6px 7px; font-size: 13px; letter-spacing: .03em; min-height: 36px; flex: 0 1 auto; }
-.touch .hint { top: calc(216px + var(--safe-t)); font-size: 14px; }
+.touch .hint { top: calc(130px + var(--safe-t)); font-size: 14px; }
 @media (orientation: portrait) { .touch .banner { top: 44%; } }
 @media (max-width: 760px) {
   .hero { grid-template-columns: 1fr; } .garage { grid-template-columns: 1fr; } .rig-detail { position: static; }

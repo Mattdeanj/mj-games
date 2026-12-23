@@ -55,7 +55,9 @@ export class Hud {
     ACTIONS.forEach(([id, label, k]) => { if (!game.gear.has(id)) return; const b = key(label, GEAR_BY_ID[id].drive, k); b.onclick = () => game.useGear(id); acts.append(b); this.act[id] = b; });
     const rst = key("Back to trail", "Put the rig back on the trail. Costs 30 seconds.", "⌫"); rst.onclick = () => game.reset(); acts.append(rst); this.act.reset = rst;
     const cam = key("Camera", "Change the view", "C"); cam.onclick = () => game.nextCamera(); acts.append(cam);
-    root.append(acts);
+    // the gear keys fold away too, behind one small key, and the choice is remembered
+    const fold = this.actsFold = key("▾", "Hide these keys"); fold.classList.add("acts-fold"); fold.onclick = () => this.showActs(); acts.append(fold);
+    root.append(acts); this.showActs(!game.settings.hideActs, true);
     // --- touch: a steering pad on the left, pedals on the right
     const pad = $("div", "steer"); pad.innerHTML = "<i></i>"; const knob = pad.firstChild;
     const steerTo = e => { const r = pad.getBoundingClientRect(); const x = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width - 0.5) * 2.3)); game.input.touch.steer = Math.abs(x) < 0.06 ? 0 : x; knob.style.transform = "translateX(" + (x * 40) + "%)"; };
@@ -84,6 +86,12 @@ export class Hud {
     for (const id of ["traction-boards", "shovel", "rooftop-tent"]) if (this.act[id]) { this.act[id].firstChild.textContent = ACTIONS.find(a => a[0] === id)[1] + " · " + uses[id]; this.act[id].disabled = uses[id] <= 0; }
     if (this.act.winch) this.act.winch.setAttribute("aria-pressed", !!v.winch);
     if (this.act.reset) this.act.reset.firstChild.textContent = uses["tow-strap"] > 0 ? "Tow to trail · free" : "Back to trail";
+  }
+  showActs(on, quiet) {
+    const g = this.g; if (on == null) on = this.root.classList.contains("acts-off");
+    this.root.classList.toggle("acts-off", !on); this.actsFold.firstChild.textContent = on ? "▾" : "Gear ▴";
+    this.actsFold.title = on ? "Hide these keys" : "Show the gear keys"; this.actsFold.setAttribute("aria-expanded", on);
+    if (!quiet) { g.settings.hideActs = !on; if (g.app && g.app.persist) g.app.persist(); }
   }
   showDash(on) {
     const g = this.g; if (on == null) on = this.root.classList.contains("dash-off");
