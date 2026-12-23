@@ -343,6 +343,7 @@ export class Game {
     this.sky.follow(v.p, c);
     this.markers.update(this.s, this.gear.has("spotter"));
     this.recovery.update(v, this.world);
+    this.model.view?.(this.renderer,this.scene,this.camera,this.settings.quality);
     this.renderer.render(this.scene, this.camera);
   }
   dispose() {

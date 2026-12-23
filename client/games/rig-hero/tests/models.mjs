@@ -46,7 +46,7 @@ for (const rig of RIGS) {
       assert.ok(finish.get("Glass").transparent);
       assert.ok(finish.get("Privacy").opacity > finish.get("Glass").opacity);
       assert.ok(scene.getObjectByName("Spare"));
-      assert.ok(bytes.length < 800000, rig.id + " download size");
+      assert.ok(bytes.length < (rig.id === "jeep-wrangler-jl" ? 1200000 : 800000), rig.id + " download size");
       let total = 0;
       scene.traverse((o) => {
         if (o.isMesh) total += o.geometry.index.count / 3;
@@ -96,6 +96,21 @@ for (const rig of RIGS) {
     veh.fwdSpeed = 5;
     model.sync({ brake: 1 });
     assert.ok(dirt.value > before);
+    if (rig.id === "jeep-wrangler-jl") {
+      assert.ok(shader.uniforms.spray.value.x > 0);
+      const rubber = axes[0].children.find((m) => m.material.name === "Rubber");
+      const tire = { uniforms: {}, vertexShader: "#include <begin_vertex>", fragmentShader: "" };
+      rubber.material.onBeforeCompile(tire);
+      close(tire.uniforms.flex.value, 0);
+      veh.pressure = 2;
+      model.sync({ brake: 1 });
+      close(tire.uniforms.flex.value * axes[0].scale.x, 0.018);
+      veh.wheels[0].flat = true;
+      model.sync({ brake: 1 });
+      close(tire.uniforms.flex.value * axes[0].scale.x, 0.14 * veh.r);
+      veh.wheels[0].flat = false;
+      veh.pressure = 0;
+    }
     const bright = finish.get("Tail").emissiveIntensity;
     model.sync({ brake: 0 });
     assert.ok(bright > finish.get("Tail").emissiveIntensity);
@@ -122,9 +137,74 @@ for (const rig of RIGS) {
       veh.wheels.forEach((w) => (w.water = 0.4));
       model.sync();
       assert.ok(dirt.value < before);
+      if (shader.uniforms.spray) {
+        assert.equal(shader.uniforms.wet.value, 1);
+        close(shader.uniforms.spray.value.x, 0);
+      }
       model.dispose();
       assert.ok(disposed);
     } else model.dispose();
   }
   console.log("ok", rig.id, bytes.length);
+}
+
+// Exercise the actual async distance switch without a GPU. Low quality
+// suppresses cube capture. The first high-quality frame uses a stub renderer.
+{
+  const rig = RIGS.find((r) => r.id === "jeep-wrangler-jl");
+  const read = async (suffix) => fs.readFile(new URL("../models/" + rig.id + suffix + ".glb", import.meta.url));
+  const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(Uint8Array.from(await read("")).buffer, "");
+  const veh = new Vehicle(rig, []),
+    model = buildRig(rig, veh, [], scene);
+  const originalFetch = globalThis.fetch;
+  const renderer = {
+    coordinateSystem: T.WebGLCoordinateSystem,
+    getRenderTarget: () => null,
+    setRenderTarget() {},
+    shadowMap: { autoUpdate: true },
+    render() {
+      assert.equal(model.root.visible, false);
+    },
+  };
+  const camera = new T.PerspectiveCamera();
+  const count = () => {
+    let n = 0;
+    for (const name of ["Body", "FL", "FR", "RL", "RR"])
+      model.root.getObjectByName(name).traverseVisible((o) => {
+        if (o.isMesh) n += o.geometry.index.count / 3;
+      });
+    return n;
+  };
+  const requests = [];
+  globalThis.fetch = async (url) => {
+    assert.ok(url.pathname.includes("/models/jeep-wrangler-jl-"));
+    requests.push(url);
+    return new Response(await fs.readFile(url));
+  };
+  try {
+    for (const [level, d, min, max, q] of [
+      ["drive", 3, 150000, 200000, "low"],
+      ["close", 3, 500000, 800000, "high"],
+      ["far", 19, 40000, 80000, "low"],
+      ["distant", 46, 10000, 20000, "low"],
+      ["drive", 9, 150000, 200000, "low"],
+      ["close", 4, 500000, 800000, "high"],
+    ]) {
+      camera.position.copy(model.body.position);
+      camera.position.z += d;
+      model.view(renderer, scene, camera, q);
+      for (let i = 0; i < 200 && model.root.userData.level !== level; i++) await new Promise((resolve) => setTimeout(resolve, 10));
+      assert.equal(model.root.userData.level, level);
+      assert.equal(model.root.visible, true);
+      assert.equal(renderer.shadowMap.autoUpdate, true);
+      const n = count();
+      assert.ok(n > min && n < max, level + " " + n);
+      assert.ok(model.root.getObjectByName("Body").children.find((o) => o.material?.name === "Paint").geometry.attributes.color);
+      console.log("Wrangler", level, n);
+    }
+    assert.equal(requests.length, 3);
+  } finally {
+    globalThis.fetch = originalFetch;
+    model.dispose();
+  }
 }

@@ -1,3 +1,4 @@
+import { wrangler } from "./wrangler.js";
 // Bind one self-contained glTF to the simulation. Ground-space Body and four
 // axle-centred wheel nodes use metres, right/up/back, just like Vehicle.
 import * as THREE from "../vendor/three.module.min.js";
@@ -340,10 +341,19 @@ export function buildRig(rig, veh, gear, scene) {
     v2 = new THREE.Vector3(),
     mm = new THREE.Matrix4();
   const yAxis = new THREE.Vector3(0, 1, 0);
+  const jl =
+    rig.id === "jeep-wrangler-jl" && finishes.has("Crystal")
+      ? wrangler(root, shell, wheels, shocks, axles, steel, veh, finishes)
+      : null;
+  if (jl)
+    root.traverse((o) => {
+      if (o.isMesh) o.receiveShadow = !o.material.transparent;
+    });
   let previous = veh.time;
   function sync(input) {
     tail.emissiveIntensity = input?.brake > 0.05 || input?.handbrake ? 4 : 0.62;
-    const distance = Math.max(0, veh.time - previous) * Math.abs(veh.fwdSpeed);
+    const dt = Math.max(0, veh.time - previous);
+    const distance = dt * Math.abs(veh.fwdSpeed);
     previous = veh.time;
     let rate = 0;
     for (const wh of veh.wheels) {
@@ -385,8 +395,10 @@ export function buildRig(rig, veh, gear, scene) {
       ax.children[0].scale.set(1 / v1.distanceTo(v2), 1, 1);
       ax.quaternion.setFromUnitVectors(_x, v2.sub(v1).normalize());
     }
+    jl?.sync(distance, dt);
   }
   function dispose() {
+    jl?.dispose();
     coating?.dispose();
     scene.userData.probe?.dispose();
     const materials = new Set();
@@ -395,7 +407,7 @@ export function buildRig(rig, veh, gear, scene) {
     });
     materials.forEach((m) => m.dispose());
   }
-  return { root, body, sync, paint, dispose };
+  return { root, body, sync, paint, dispose, view: jl?.view };
 }
 const _t = [0, 0, 0],
   _x = new THREE.Vector3(1, 0, 0);

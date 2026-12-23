@@ -72,9 +72,50 @@ sub menu.
 
 ## Rig models
 
-### Wrangler Rubicon 392 and Bronco Raptor study
+### Forest green Wrangler Rubicon 392 detail study
 
-This branch replaces only the two GLBs below relative to 8f04510. The original
+Only the Wrangler changes relative to 211f2f0. Its original meshes use the game's
+wheelbase, tyre size and clearance planes. The exporter bakes short-range ambient
+occlusion into vertex colors separately for the shell and rotating wheels.
+
+| Camera distance from body | GLB | Triangles with spare | Bytes |
+|---|---|---:|---:|
+| Under 6.25 m on medium or high | jeep-wrangler-jl-close.glb | 565,608 | 2,900,960 |
+| Default through 14 m | jeep-wrangler-jl.glb | 183,716 | 1,142,916 |
+| Above 14 m through 32 m | jeep-wrangler-jl-far.glb | 56,520 | 420,696 |
+| Beyond 32 m | jeep-wrangler-jl-distant.glb | 17,466 | 126,328 |
+
+The driving GLB loads first. Optional geometry is fetched on demand and cached
+until the drive ends. Missing detail files fall back to the driving GLB. The
+renderer keeps wheel transforms, brake lights and trail accumulation across
+switches. The HDR panorama supplies base lighting. Nearby on medium or high,
+a 64-pixel cube face updates every eight or four frames respectively until a
+capture completes, then restarts after two metres of motion. The probe omits
+the rig. Fast motion can leave stale reflections. Low quality skips capture.
+
+The suspension links, spring compression and tyre deformation follow the
+existing vehicle state. Mud spray, dust, water sheen and drying are cosmetic.
+No collision or handling parameters change. The close geometry and shader
+effects still need frame-time and memory profiling on physical phones.
+
+Rebuild from the repository root with Node 24. Leave DRAFT unset to bake shading.
+
+```sh
+npm install --prefix tools/rig-hero --no-save --package-lock=false three@0.160.0 gltfpack@1.3.0 three-mesh-bvh@0.7.8
+node tools/rig-hero/wrangler.mjs
+node client/games/rig-hero/tests/models.mjs
+node client/games/rig-hero/tests/mechanics.mjs
+node client/games/rig-hero/tests/all-trails.mjs
+```
+
+The four GLBs passed the Khronos validator with zero errors and warnings.
+The shipped decoder and model tests checked all four levels and the stock
+and equipped versions of all 16 rigs. The mechanics checks passed and the
+23 trail runs matched the prior baseline byte for byte.
+
+### Earlier Wrangler Rubicon 392 and Bronco Raptor study
+
+Commit 211f2f0 replaced only the two GLBs below relative to 8f04510. The original
 contact sheets further down the page show the earlier versions of these two vehicles.
 The body panels, wheels and interior in each study are original offline mesh work,
 based on the game's trim illustrations and existing Vehicle dimensions.
@@ -95,7 +136,7 @@ seats and instruments are in the GLBs. The renderer adds a seeded mipmapped
 spray mask, roughness variation and washing with immersion. The other vehicles
 retain their original shader. Standard equipment remains separately attached.
 
-To rebuild just this pair from the repository root:
+To reproduce this earlier pair, run these commands at 211f2f0. On the current branch hero.mjs exports only the Bronco.
 
 ```sh
 npm install --prefix tools/rig-hero --no-save --package-lock=false three@0.160.0 gltfpack@1.3.0
