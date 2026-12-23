@@ -4,7 +4,7 @@ import { MUD, DIRT, SAND, GRAVEL } from "./surfaces.js";
 
 // Keep the existing nodes, material uniforms, equipment and wheel poses alive.
 // Only exchange geometry, using the authored body and shared wheel as templates.
-function detailLevels(root, shell, wheels) {
+function detailLevels(id, root, shell, wheels) {
   const parts = (group, prefix) => group.children.filter((o) => o.isMesh).map((o) => [prefix + o.material.name, o]);
   const slots = [
     ...parts(shell, "B"),
@@ -27,7 +27,7 @@ function detailLevels(root, shell, wheels) {
   }
   async function load(level) {
     requested.add(level);
-    const url = new URL("../models/jeep-wrangler-jl-" + level + ".glb", import.meta.url);
+    const url = new URL("../models/" + id + "-" + level + ".glb", import.meta.url);
     const [{ MeshoptDecoder }, res] = await Promise.all([
       import("../vendor/meshopt_decoder.module.js"),
       fetch(url, { signal: abort.signal }),
@@ -53,7 +53,7 @@ function detailLevels(root, shell, wheels) {
       if (!cache.has(goal)) {
         if (!requested.has(goal))
           load(goal).catch((e) => {
-            if (!abort.signal.aborted) console.warn("Wrangler detail unavailable", e);
+            if (!abort.signal.aborted) console.warn("Rig detail unavailable", e);
           });
       }
       apply();
@@ -65,7 +65,7 @@ function detailLevels(root, shell, wheels) {
     },
   };
 }
-function suspension(root, shocks, steel, veh, axles) {
+function suspension(id, root, body, shocks, steel, veh, axles) {
   // A shallow ribbed cover on the unscaled differential housing.
   for (const [i, axle] of axles.entries()) {
     const differential = axle.children[0],
@@ -85,8 +85,23 @@ function suspension(root, shocks, steel, veh, axles) {
   );
   const spring = new T.TubeGeometry(new T.CatmullRomCurve3(helix), 120, 0.011, 7);
   for (const s of shocks) s.add(new T.Mesh(spring, steel));
-  const rods = Array.from({ length: 6 }, (_, i) => {
-    const r = i < 4 ? 0.024 : 0.042,
+  // The Raptor's front case stays on the chassis. Each front hub has
+  // separate half-shafts and upper and lower links. Rear axle is rigid.
+  const independent = id === "ford-bronco";
+  if (independent) {
+    axles[0].visible = false;
+    const housing = new T.Mesh(new T.SphereGeometry(0.132, 20, 12), steel);
+    housing.name = "Front differential";
+    housing.position.set(0, veh.r - veh.cgH + 0.046, -veh.a);
+    body.add(housing);
+    for (const shock of shocks) {
+      const collar = new T.Mesh(new T.CylinderGeometry(0.048, 0.048, 0.076, 16), steel);
+      collar.position.y = 0.39;
+      shock.add(collar);
+    }
+  }
+  const rods = Array.from({ length: independent ? 12 : 6 }, (_, i) => {
+    const r = i === 4 || i === 5 ? 0.042 : 0.024,
       m = new T.Mesh(new T.CylinderGeometry(r, r, 1, 12), steel);
     root.add(m);
     return m;
@@ -94,16 +109,30 @@ function suspension(root, shocks, steel, veh, axles) {
   const a = new T.Vector3(),
     b = new T.Vector3(),
     up = new T.Vector3(0, 1, 0),
-    p = [];
+    p = [],
+    _front = [];
   return () => {
     for (const [i, m] of rods.entries()) {
       const w = veh.wheels[i % 4];
-      if (i < 4) {
+      if (independent && (i < 2 || i >= 6)) {
+        const front = veh.wheels[i % 2];
+        const shaft = i >= 10;
+        const high = i >= 8 && !shaft;
+        const dy = shaft ? 0.046 : high ? 0.132 : -0.059;
+        const offset = shaft || high ? 0 : i < 2 ? 0.195 : -0.195;
+        veh.toWorld(shaft ? 0 : front.lx * (high ? 0.55 : 0.39), veh.r - veh.cgH + dy, front.lz + offset, p);
+        b.set(front.cx, front.cy, front.cz).lerp(axles[0].position, 0.18);
+        if (!shaft) b.addScaledVector(up.set(veh.m[3], veh.m[4], veh.m[5]), dy);
+        up.set(0, 1, 0);
+      } else if (i < 4) {
         veh.toWorld(w.lx * 0.59, veh.hBelly - veh.cgH + 0.085, w.lz * 0.54, p);
         b.set(w.cx, w.cy, w.cz).lerp(axles[i >> 1].position, 0.32);
       } else {
         veh.toWorld(0, veh.hBelly - veh.cgH + 0.144, 0, p);
-        b.copy(axles[i - 4].position);
+        if (independent && i === 4) {
+          veh.toWorld(0, veh.r - veh.cgH + 0.046, -veh.a, _front);
+          b.fromArray(_front);
+        } else b.copy(axles[i - 4].position);
       }
       a.fromArray(p);
       m.position.lerpVectors(a, b, 0.5);
@@ -114,14 +143,14 @@ function suspension(root, shocks, steel, veh, axles) {
 }
 // Wheel local X is the axle. Project gravity into the rolling plane, so
 // the contact patch stays below the hub even as the tread rotates.
-function tire(wheel, veh, i) {
+function tire(id, wheel, veh, i) {
   const axis = wheel.spin.children[0];
   const mesh = axis.children.find((o) => o.material.name === "Rubber");
   const base = mesh.material,
     m = (mesh.material = base.clone()),
     squash = { value: 0 },
     surface = { value: new T.Vector3(0, 1, 0) };
-  m.customProgramCacheKey = () => "jl-flex";
+  m.customProgramCacheKey = () => id + "-flex";
   m.onBeforeCompile = (shader) => {
     base.onBeforeCompile(shader);
     shader.uniforms.roadWheel = { value: 1 };
@@ -198,12 +227,12 @@ function contactShadows(root, veh) {
     },
   };
 }
-export function wrangler(root, shell, wheels, shocks, axles, steel, veh, finishes, sprayMap) {
+export function detailedRig(id, root, shell, wheels, shocks, axles, steel, veh, finishes, sprayMap) {
   const body = shell.parent,
     contact = contactShadows(root, veh);
-  const levels = detailLevels(root, shell, wheels),
-    links = suspension(root, shocks, steel, veh, axles);
-  const flex = wheels.map((w, i) => tire(w, veh, i));
+  const levels = detailLevels(id, root, shell, wheels),
+    links = suspension(id, root, body, shocks, steel, veh, axles);
+  const flex = wheels.map((w, i) => tire(id, w, veh, i));
   // The HDR panorama supplies broad highlights. The local cube adds terrain color.
   finishes.get("Paint").envMapIntensity = 1.12;
   finishes.get("Glass").envMapIntensity = 1.05;
@@ -224,7 +253,7 @@ export function wrangler(root, shell, wheels, shocks, axles, steel, veh, finishe
       coat = m.onBeforeCompile.bind(m);
     const glass = m.transparent,
       reflect = glass || key === "Paint";
-    m.customProgramCacheKey = () => "jl-" + key;
+    m.customProgramCacheKey = () => id + "-" + key;
     m.onBeforeCompile = (shader) => {
       coat(shader);
       Object.assign(shader.uniforms, { wet, spray, soilTint, dust, localSky: { value: target.texture }, reflection });

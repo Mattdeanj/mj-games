@@ -1,4 +1,4 @@
-import { wrangler } from "./wrangler.js";
+import { detailedRig } from "./wrangler.js";
 // Bind one self-contained glTF to the simulation. Ground-space Body and four
 // axle-centred wheel nodes use metres, right/up/back, just like Vehicle.
 import * as THREE from "../vendor/three.module.min.js";
@@ -328,7 +328,11 @@ export function buildRig(rig, veh, gear, scene) {
   const shocks = [0, 1, 2, 3].map(() => {
     const m = new THREE.Mesh(
       new THREE.CylinderGeometry(0.03, 0.03, 1, 6),
-      new THREE.MeshStandardMaterial({ color: has("coilovers") ? "#c9372c" : "#c8a53a", roughness: 0.5, metalness: 0.4 }),
+      new THREE.MeshStandardMaterial({
+        color: has("coilovers") ? "#c9372c" : rig.id === "ford-bronco" ? "#446e90" : "#c8a53a",
+        roughness: 0.5,
+        metalness: 0.4,
+      }),
     );
     root.add(m);
     return m;
@@ -341,11 +345,11 @@ export function buildRig(rig, veh, gear, scene) {
     v2 = new THREE.Vector3(),
     mm = new THREE.Matrix4();
   const yAxis = new THREE.Vector3(0, 1, 0);
-  const jl =
-    rig.id === "jeep-wrangler-jl" && finishes.has("Crystal")
-      ? wrangler(root, shell, wheels, shocks, axles, steel, veh, finishes, coating)
+  const detail =
+    (rig.id === "jeep-wrangler-jl" || rig.id === "ford-bronco") && finishes.has("Crystal")
+      ? detailedRig(rig.id, root, shell, wheels, shocks, axles, steel, veh, finishes, coating)
       : null;
-  if (jl)
+  if (detail)
     root.traverse((o) => {
       if (o.isMesh) o.receiveShadow = !o.material.transparent;
     });
@@ -395,10 +399,10 @@ export function buildRig(rig, veh, gear, scene) {
       ax.children[0].scale.set(1 / v1.distanceTo(v2), 1, 1);
       ax.quaternion.setFromUnitVectors(_x, v2.sub(v1).normalize());
     }
-    jl?.sync(distance, dt);
+    detail?.sync(distance, dt);
   }
   function dispose() {
-    jl?.dispose();
+    detail?.dispose();
     coating?.dispose();
     scene.userData.probe?.dispose();
     const materials = new Set();
@@ -407,7 +411,7 @@ export function buildRig(rig, veh, gear, scene) {
     });
     materials.forEach((m) => m.dispose());
   }
-  return { root, body, sync, paint, dispose, view: jl?.view };
+  return { root, body, sync, paint, dispose, view: detail?.view };
 }
 const _t = [0, 0, 0],
   _x = new THREE.Vector3(1, 0, 0);
