@@ -5,7 +5,7 @@ import { Vehicle } from "./physics.js";
 import { RIG, PRESSURES } from "./rigs.js";
 import { MODES, SURFACES, TERRAIN_NAMES, SAND, MUD, SNOW, ROCK } from "./surfaces.js";
 import { TerrainView, PALETTES } from "./terrain-view.js";
-import { buildRig } from "./rig-model.js";
+import { buildRig, loadRig } from "./rig-model.js";
 import { buildSky, Forest, buildWater, Markers, Particles, wheelSpray, Recovery } from "./scenery.js";
 import { Hud, fmtTime } from "./hud.js";
 
@@ -45,7 +45,7 @@ export class Game {
     progress(0.3, "Laying out the trail");
     const total = Math.max(1, meta.near.packs.filter(p => p.s0 < 700).length); let got = 0;
     const jobs = meta.near.packs.map((p, i) => p.s0 < 700 ? world.loadPack(i).then(() => progress(0.3 + 0.45 * (++got / total), "Laying out the trail")) : null);
-    const [img] = await Promise.all([meta.color ? picture(read(meta.color.file)).catch(() => null) : null, ...jobs]);
+    const [asset, img] = await Promise.all([loadRig(this.rig), meta.color ? picture(read(meta.color.file)).catch(() => null) : null, ...jobs]);
     progress(0.8, "Building the scene");
     const q = this.q = this.settings.quality === "low" ? 0.6 : this.settings.quality === "high" ? 1.25 : 0.9;
     const canvas = this.app.canvas;
@@ -64,7 +64,7 @@ export class Game {
     this.recovery = new Recovery(scene);
     // the rig
     const veh = this.veh = new Vehicle(this.rig, this.gear, world, { rockMu: meta.biome === "slickrock" ? 1.16 : 1 });
-    this.model = buildRig(this.rig, veh, this.gear); scene.add(this.model.root);
+    this.model = buildRig(this.rig, veh, this.gear, asset); scene.add(this.model.root);
     this._spawn(0);
     this.hud = new Hud(this.app.hudEl, this);
     this.par = meta.length / Math.max(1.6, 4.4 - 0.24 * meta.difficulty);
@@ -336,7 +336,7 @@ export class Game {
     const dt = Math.min(0.1, (performance.now() - (this._lr || performance.now())) / 1000 || 0.016); this._lr = performance.now();
     const v = this.veh;
     this.app.fit();
-    this.model.sync();
+    this.model.sync(this.inp);
     this._camera(this.app.hooks && this.app.hooks.dt || dt);
     const c = this.camera.position;
     this.view.update(v.p[0], v.p[2], 1, this.q);
@@ -348,7 +348,7 @@ export class Game {
   dispose() {
     this.running = false;
     const c = this.app.canvas; c.removeEventListener("pointerdown", this._pd); c.removeEventListener("pointermove", this._pm); c.removeEventListener("pointerup", this._pu); c.removeEventListener("pointercancel", this._pu);
-    for (const k of ["view", "forest", "water", "markers", "parts", "recovery", "sky", "hud"]) if (this[k]) this[k].dispose();
+    for (const k of ["model", "view", "forest", "water", "markers", "parts", "recovery", "sky", "hud"]) if (this[k]) this[k].dispose();
     if (this.scene) this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); });
     this.sound.update({ rpm: 0, load: 0, stalled: 1, wheels: [], fwdSpeed: 0 }, true);
   }

@@ -1,0 +1,104 @@
+// No browser or build packages required. Exercise the shipped GLBs and the
+// actual renderer binding against both stock and modified Vehicle instances.
+import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import * as T from "../vendor/three.module.min.js";
+import { GLTFLoader } from "../vendor/GLTFLoader.js";
+import { RIGS } from "../js/rigs.js";
+import { Vehicle } from "../js/physics.js";
+import { MUD } from "../js/surfaces.js";
+import { buildRig } from "../js/rig-model.js";
+
+const close = (x, y, tolerance = 0.0001) => assert.ok(Math.abs(x - y) < tolerance, x + " vs " + y);
+const equipped = [
+  "40s-with-a-lift",
+  "portal-axels",
+  "coilovers",
+  "beadlock-wheels",
+  "skid-plates",
+  "gas-cans",
+  "rooftop-tent",
+  "traction-boards",
+  "snorkel",
+  "winch",
+  "shovel",
+  "roll-cage",
+];
+assert.equal(RIGS.length, 16);
+for (const rig of RIGS) {
+  const bytes = await fs.readFile(new URL("../models/" + rig.id + ".glb", import.meta.url));
+  const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+  const stock = new Vehicle(rig, []);
+  for (const gear of [[], new Set(equipped)]) {
+    const { scene, parser } = await new GLTFLoader().parseAsync(buffer, "");
+    assert.ok(parser.json.buffers.every((b) => !b.uri));
+    const finish = new Map();
+    scene.traverse((m) => {
+      if (!m.isMesh) return;
+      finish.set(m.material.name, m.material);
+      m.geometry.computeBoundingSphere();
+      assert.ok(Number.isFinite(m.geometry.boundingSphere.radius));
+    });
+    for (const f of ["Paint", "Glass", "Tail", "Daylight", "Rubber", "Rim"]) assert.ok(finish.has(f), rig.id + " " + f);
+    if (rig.type !== "cyber") assert.ok(finish.get("Paint").clearcoat > 0.5);
+    const axes = ["FL", "FR", "RL", "RR"].map((name) => scene.getObjectByName(name));
+    for (const [i, axis] of axes.entries()) {
+      const w = stock.wheels[i];
+      close(axis.position.x, w.lx);
+      close(axis.position.y, stock.r);
+      close(axis.position.z, w.lz);
+      const box = new T.Box3().setFromObject(axis, true);
+      close(box.min.y, 0, 0.003);
+      close(box.max.y, stock.r * 2, 0.003);
+    }
+    // Probe the underside of the bumper faces and centre skid from below.
+    scene.updateMatrixWorld();
+    for (const [z, y] of [
+      [stock.noseZ + 0.05, stock.hApp],
+      [stock.tailZ - 0.05, stock.hDep],
+      [(stock.b - stock.a) / 2, stock.hBelly],
+    ]) {
+      const ray = new T.Raycaster(new T.Vector3(0.15, 0, z), new T.Vector3(0, 1, 0));
+      const [hit] = ray.intersectObject(scene.getObjectByName("Body"));
+      close(hit.point.y, y, 0.002);
+    }
+    const veh = new Vehicle(rig, gear),
+      model = buildRig(rig, veh, gear, scene);
+    veh.p[1] = veh.cgH;
+    for (const [i, w] of veh.wheels.entries())
+      Object.assign(w, {
+        cx: w.lx,
+        cy: veh.r + i * 0.04,
+        cz: w.lz,
+        steer: i < 2 ? 0.27 : 0,
+        roll: 1.2,
+        contact: true,
+        surf: MUD,
+      });
+    const shader = { uniforms: {}, vertexShader: "", fragmentShader: "" };
+    model.paint.onBeforeCompile(shader);
+    const dirt = shader.uniforms.trailDirt;
+    const before = dirt.value;
+    veh.time = 4;
+    veh.fwdSpeed = 5;
+    model.sync({ brake: 1 });
+    assert.ok(dirt.value > before);
+    const bright = finish.get("Tail").emissiveIntensity;
+    model.sync({ brake: 0 });
+    assert.ok(bright > finish.get("Tail").emissiveIntensity);
+    model.root.updateMatrixWorld();
+    close(model.root.getObjectByName("Body").matrixWorld.elements[13], veh.hBelly - stock.hBelly);
+    for (const [i, axis] of axes.entries()) {
+      const p = axis.getWorldPosition(new T.Vector3()),
+        w = veh.wheels[i];
+      close(p.x, w.cx);
+      close(p.y, w.cy);
+      close(p.z, w.cz);
+      close(axis.scale.x * stock.r, veh.r);
+      close(axis.parent.rotation.x, -w.roll);
+      close(axis.parent.parent.rotation.y, -w.steer);
+    }
+    model.dispose();
+  }
+  console.log("ok", rig.id, bytes.length);
+}

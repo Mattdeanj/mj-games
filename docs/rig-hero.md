@@ -69,3 +69,54 @@ Cruiser 80's belly and not a Hummer EV's. Changing a number in `SPEC` is the own
 `js/dash.js` draws the rig's controls in the style of the Mud, Steel, and Glory dashboard (gated transfer-case lever,
 tyre-pressure gauge, rocker switches, terrain keys). They are always on screen above the steering pad; nothing is in a
 sub menu.
+
+## Rig models
+
+[Front views](rig-hero-front.jpg) · [Rear views](rig-hero-rear.jpg)
+
+The game loads only the selected vehicle from `client/games/rig-hero/models/<id>.glb`.
+Each file is an original, stylized game asset built offline from the rig's dimensions.
+The body meshes are interpretations of the trims, not manufacturer scans. The Three.js
+r160 GLTFLoader and its utility dependency are bundled in vendor with the same MIT
+license as Three.js. No model server, decoder or build step is needed to play.
+
+The asset uses metres and +Y up, with the front facing -Z. Body is in ground coordinates.
+FL, FR, RL and RR are wheel pivots at the stock hub centres. The game moves those
+pivots to the simulated contacts, scales for upgraded tyres and applies suspension,
+steering and roll. The spare stays on Body. Optional equipment and articulated axle
+and shock links are separate. The original sky environment provides reflections.
+Paint uses clear coat except on the stainless truck. Lamps are emissive, with
+brake-responsive tails. Dirt builds on painted panels with distance and surface
+type and washes off in deep water. These effects do not alter traction or contacts.
+
+### Maintenance
+
+From the repository root, run the checks with Node 22 or newer.
+
+```sh
+node client/games/rig-hero/tests/models.mjs
+node client/games/rig-hero/tests/mechanics.mjs
+node client/games/rig-hero/tests/all-trails.mjs
+```
+
+The model check parses the actual files twice per rig, stock and equipped.
+It probes the underbody and bumpers, checks hub locations and tyre sizes,
+then exercises wheel motion, lift, brake lamps and dirt. To regenerate the assets
+after a spec edit, install Three.js 0.160.0 in tools/rig-hero and run the exporter.
+
+```sh
+npm install --prefix tools/rig-hero --no-save --package-lock=false three@0.160.0
+node tools/rig-hero/models.mjs
+node client/games/rig-hero/tests/models.mjs
+```
+
+### Verification on 23 December 2026
+
+All 16 GLBs passed Khronos glTF Validator without messages. The 32 stock and
+equipped checks and the mechanics suite passed. All 23 built trails finished
+with the same autopilot output as before the model change, including resets.
+Chromium with SwiftShader rendered both angles of every rig. On Hell's Revenge
+the Wrangler ran through all four cameras and the Bronco ran in portrait
+emulation with the bundled phone copy. The existing Google Fonts request
+failed in this environment, so the UI used fallback fonts. No physical device
+frame rate or memory measurements were taken.
