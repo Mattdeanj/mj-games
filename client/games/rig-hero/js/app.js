@@ -31,7 +31,9 @@ class App {
       this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: !coarse, powerPreference: "high-performance" });
       this.renderer.outputColorSpace = THREE.SRGBColorSpace; this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 0.82;
     } catch (e) { this.noGL = true; }
-    addEventListener("resize", () => { this._fitKey = ""; });
+    const refit = () => { this._fitKey = ""; scrollTo(0, 0); };
+    addEventListener("resize", refit); addEventListener("orientationchange", () => { refit(); setTimeout(refit, 350); });
+    if (window.visualViewport) visualViewport.addEventListener("resize", refit);
     this.boot();
   }
   persist() { try { localStorage.setItem(SAVE, JSON.stringify(Object.assign({}, this.save, { settings: this.settings }))); } catch (e) { /* ignore */ } }

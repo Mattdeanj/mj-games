@@ -17,6 +17,8 @@
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
+/* pin the page to the frame it is given, so turning the phone cannot leave it scrolled or short */
+html { position: fixed; inset: 0; width: 100%; overflow: hidden; } body { position: absolute; inset: 0; height: auto; }
 body { background: var(--ink); color: var(--bone); font: 500 16px/1.4 var(--body); overflow: hidden; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: none; overscroll-behavior: none; }
 #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 button { font: inherit; color: inherit; }
