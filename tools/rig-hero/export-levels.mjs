@@ -66,7 +66,7 @@ export async function exportLevels(rig, model) {
       const levels = close
         ? [["-close", 1]]
         : [
-            ["", rig.id === "ford-bronco" ? 0.82 : 0.77],
+            ["", rig.id === "lexus-gx" ? 0.89 : rig.id === "ford-bronco" ? 0.82 : 0.77],
             ["-far", 0.26],
             ["-distant", 0.083],
           ];

@@ -85,9 +85,9 @@ function suspension(id, root, body, shocks, steel, veh, axles) {
   );
   const spring = new T.TubeGeometry(new T.CatmullRomCurve3(helix), 120, 0.011, 7);
   for (const s of shocks) s.add(new T.Mesh(spring, steel));
-  // The Raptor's front case stays on the chassis. Each front hub has
+  // The Raptor and GX front case stays on the chassis. Each front hub has
   // separate half-shafts and upper and lower links. Rear axle is rigid.
-  const independent = id === "ford-bronco";
+  const independent = id === "ford-bronco" || id === "lexus-gx";
   if (independent) {
     axles[0].visible = false;
     const housing = new T.Mesh(new T.SphereGeometry(0.132, 20, 12), steel);
@@ -164,7 +164,7 @@ function tire(id, wheel, veh, i) {
     #include <begin_vertex>
     vec2 vertical=normalize(vec2(dot(modelMatrix[1].xyz,patchNormal),dot(modelMatrix[2].xyz,patchNormal))+vec2(1.e-7));
     float depth=-dot(position.yz,vertical);
-    float patchWeight=smoothstep(${id === "suzuki-jimny" ? ".155,.308" : ".18,.395"},depth);
+    float patchWeight=smoothstep(${id === "suzuki-jimny" ? ".155,.308" : id === "lexus-gx" ? ".18,.37" : ".18,.395"},depth);
     transformed.yz+=vertical*patchWeight*flex;
     transformed.x+=sign(position.x)*patchWeight*flex*.6;`,
       );

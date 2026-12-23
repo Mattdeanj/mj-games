@@ -5,7 +5,7 @@ import * as THREE from "../vendor/three.module.min.js";
 import { GLTFLoader } from "../vendor/GLTFLoader.js";
 import { MUD, SAND, DIRT, GRAVEL } from "./surfaces.js";
 
-const detailedIds = new Set(["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny"]);
+const detailedIds = new Set(["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx"]);
 
 export async function loadRig(rig) {
   const url = new URL("../models/" + rig.id + ".glb", import.meta.url);

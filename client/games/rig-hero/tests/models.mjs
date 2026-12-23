@@ -41,8 +41,8 @@ for (const rig of RIGS) {
       assert.ok(Number.isFinite(m.geometry.boundingSphere.radius));
     });
     for (const f of ["Paint", "Glass", "Tail", "Daylight", "Rubber", "Rim"]) assert.ok(finish.has(f), rig.id + " " + f);
-    if (["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny"].includes(rig.id)) {
-      for (const surface of ["Leather", "Optic", rig.id === "suzuki-jimny" ? "Satin" : "Bronze", "Privacy", "Amber"])
+    if (["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx"].includes(rig.id)) {
+      for (const surface of ["Leather", "Optic", ["suzuki-jimny", "lexus-gx"].includes(rig.id) ? "Satin" : "Bronze", "Privacy", "Amber"])
         assert.ok(finish.has(surface));
       assert.ok(finish.get("Glass").transparent);
       assert.ok(finish.get("Privacy").opacity > finish.get("Glass").opacity);
@@ -64,6 +64,17 @@ for (const rig of RIGS) {
       const box = new T.Box3().setFromObject(axis, true);
       close(box.min.y, 0, 0.003);
       close(box.max.y, stock.r * 2, 0.003);
+    }
+    if (rig.id === "lexus-gx") {
+      // The beltline must cover the cabin liner on both doors on each side.
+      for (const side of [-1, 1]) for (const z of [0.07, 0.73]) for (const y of [0.985, 1.064, 1.14]) {
+        const ray = new T.Raycaster(new T.Vector3(2 * side, y, z), new T.Vector3(-side, 0, 0));
+        const [hit] = ray.intersectObject(scene.getObjectByName("Body"));
+        assert.equal(hit.object.material.name, "Paint");
+        assert.ok(Math.abs(hit.point.x) > 0.92);
+      }
+      const spare = new T.Box3().setFromObject(scene.getObjectByName("Spare"), true);
+      assert.ok(spare.min.y > stock.hBelly && spare.max.y < 0.7 && spare.max.z < stock.tailZ);
     }
     // Probe the underside of the bumper faces and centre skid from below.
     scene.updateMatrixWorld();
@@ -97,8 +108,8 @@ for (const rig of RIGS) {
     veh.fwdSpeed = 5;
     model.sync({ brake: 1 });
     assert.ok(dirt.value > before);
-    if (["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny"].includes(rig.id)) {
-      assert.equal(!!model.root.getObjectByName("Front differential"), rig.id === "ford-bronco");
+    if (["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx"].includes(rig.id)) {
+      assert.equal(!!model.root.getObjectByName("Front differential"), ["ford-bronco", "lexus-gx"].includes(rig.id));
       assert.ok(shader.uniforms.spray.value.x > 0);
       const rubber = axes[0].children.find((m) => m.material.name === "Rubber");
       const tire = { uniforms: {}, vertexShader: "#include <begin_vertex>", fragmentShader: "" };
@@ -179,7 +190,7 @@ for (const rig of RIGS) {
 
 // Exercise the actual async distance switch without a GPU. Low quality
 // suppresses cube capture. The first high-quality frame uses a stub renderer.
-for (const rig of RIGS.filter((r) => ["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny"].includes(r.id))) {
+for (const rig of RIGS.filter((r) => ["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx"].includes(r.id))) {
   const read = async (suffix) => fs.readFile(new URL("../models/" + rig.id + suffix + ".glb", import.meta.url));
   const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(Uint8Array.from(await read("")).buffer, "");
   const veh = new Vehicle(rig, []),
@@ -227,6 +238,18 @@ for (const rig of RIGS.filter((r) => ["jeep-wrangler-jl", "ford-bronco", "suzuki
       assert.equal(renderer.shadowMap.autoUpdate, true);
       const n = count();
       assert.ok(n > min && n < max, level + " " + n);
+      // A close-only material without a slot in the driving rig silently
+      // disappears when geometry is swapped. Verify the complete GX mesh.
+      if (rig.id === "lexus-gx" && level === "close") {
+        const bytes = await read("-close");
+        const gltf = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)));
+        let expected = 0;
+        for (const node of gltf.nodes)
+          if (node.mesh != null)
+            for (const primitive of gltf.meshes[node.mesh].primitives)
+              expected += gltf.accessors[primitive.indices].count / 3;
+        assert.equal(n, expected, "GX detail switch dropped geometry");
+      }
       assert.ok(model.root.getObjectByName("Body").children.find((o) => o.material?.name === "Paint").geometry.attributes.color);
       console.log(rig.id, level, n);
     }

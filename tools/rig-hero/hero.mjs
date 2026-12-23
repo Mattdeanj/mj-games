@@ -1,7 +1,8 @@
-// High detail Wrangler 392, Bronco Raptor and Jimny Sierra. Local axes: right, up, rear.
+// High detail Wrangler 392, Bronco Raptor, Jimny Sierra and Lexus GX. Local axes: right, up, rear.
 // Dimensions are in metres and tyre centres come from the existing suspension.
 import { exportLevels } from "./export-levels.mjs";
 import { buildSierra } from "./sierra.mjs";
+import { buildGX } from "./overtrail.mjs";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
@@ -236,6 +237,8 @@ function model(rig, closeup = false) {
     X: "00 46/40 06",
     Y: "00 23 40/23 26",
     Z: "00 40 06 46",
+    0: "10 30 41 45 36 16 05 01 10",
+    5: "40 00 03 33 44 45 36 06",
     2: "01 10 30 41 42 06 46",
     3: "00 30 41 42 33 13/33 44 45 36 06",
     9: "06 36 45 41 30 10 01 02 13 43",
@@ -283,8 +286,8 @@ function model(rig, closeup = false) {
   function slot(x, y, w, h) {
     return rr(x, y, w, h, w * 0.48);
   }
-  if (rig.id === "suzuki-jimny")
-    return buildSierra({
+  if (rig.id === "suzuki-jimny" || rig.id === "lexus-gx")
+    return (rig.id === "lexus-gx" ? buildGX : buildSierra)({
       rig,
       v,
       root,
