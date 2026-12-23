@@ -184,7 +184,8 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .touch .card .row { grid-template-columns: 82px 1fr; }
 .touch .card-toggle { display: inline-flex; left: calc(10px + var(--safe-l)); bottom: calc(108px + var(--safe-b)); background: var(--panel); min-height: 36px; }
 .touch.card-open .card-toggle { background: var(--amber); color: #1b1408; border-color: var(--amber); }
-.touch .hint { top: calc(150px + var(--safe-t)); }
+.touch .hint { top: calc(216px + var(--safe-t)); font-size: 14px; }
+@media (orientation: portrait) { .touch .banner { top: 44%; } }
 @media (max-width: 760px) {
   .hero { grid-template-columns: 1fr; } .garage { grid-template-columns: 1fr; } .rig-detail { position: static; }
   .next-up { grid-template-columns: 96px 1fr; } .next-up img { width: 96px; height: 60px; } .next-up .key { grid-column: 1 / -1; }

@@ -350,13 +350,13 @@ export class Game {
       const t = [0, 0, 0]; v.toWorld(-this.rig.w * 1.35, 0.25, -v.a - 2.6, t); tx = t[0]; ty = Math.max(t[1], w.height(t[0], t[2]) + 0.5); tz = t[2];
       v.toWorld(0, -0.1, -v.a * 0.3, t); lx = t[0]; ly = t[1]; lz = t[2];
     } else {
-      const far = this.cam === 1, dist = (far ? 12.5 : 7.2) + v.L * 0.35 + (portrait ? 0.6 : 0) + Math.min(3, v.speed * 0.12), pitch = (far ? 0.42 : 0.24) + this.camPitch;
+      const far = this.cam === 1, dist = (far ? 12.5 : 7.2) + v.L * 0.35 + (portrait ? 1.8 : 0) + Math.min(3, v.speed * 0.12), pitch = (far ? 0.42 : 0.24) + this.camPitch;
       tx = p[0] - Math.sin(yaw) * dist * Math.cos(pitch); tz = p[2] + Math.cos(yaw) * dist * Math.cos(pitch); ty = p[1] + 0.9 + dist * Math.sin(pitch);
       // keep the ground from getting between the camera and the rig
       let lift = 0;
       for (let k = 1; k <= 6; k++) { const u = k / 6, x = p[0] + (tx - p[0]) * u, z = p[2] + (tz - p[2]) * u, y = p[1] + 0.9 + (ty - p[1] - 0.9) * u; lift = Math.max(lift, (w.height(x, z) + 0.7 - y) / u); }
       ty += Math.min(lift, 14);
-      lx = p[0] + Math.sin(yaw) * 2.5; lz = p[2] - Math.cos(yaw) * 2.5; ly = p[1] + 0.7;
+      lx = p[0] + Math.sin(yaw) * 2.5; lz = p[2] - Math.cos(yaw) * 2.5; ly = p[1] + (portrait ? -0.9 : 0.7);
     }
     if (snap || this.cam >= 2 && this.drone <= 0) cam.position.set(tx, ty, tz);
     else { const k = Math.min(1, dt * (this.drone > 0 ? 2 : 6)); cam.position.x += (tx - cam.position.x) * k; cam.position.y += (ty - cam.position.y) * k; cam.position.z += (tz - cam.position.z) * k; }
