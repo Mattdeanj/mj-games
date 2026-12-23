@@ -157,7 +157,7 @@ export class Game {
         this.obState[this.obNext] = clean ? "done" : round && !this.obHelp ? "byp" : "skip";
         if (told) this.hud.say(clean ? "Conquered: " + ob.name + "." : round && !this.obHelp ? ob.name + ": taken by the easier line." : ob.name + ": passed with a lift back to the trail.", 4);
         if (clean) this.sound.click();
-        this.obNext++; this.obHelp = false;
+        this.obNext++; this.obHelp = false; this.retries = 0;
       }
     }
     if (!this.done && this.s >= w.length - 8) this._finish();
@@ -360,6 +360,14 @@ export class Game {
     this._spawn(toCheckpoint ? this.checkS : past ? Math.min(this.world.length - 10, this.s + 10) : Math.max(0, this.s - 6));
     this.hud.sync(); this.hud.say(past ? "Spotted through: set down just past the obstacle." : free ? "Towed back to the trail." : "Back on the trail. 30 seconds added.", 3);
   }
+  // Another go at the obstacle you are in: back to its start, no time added, and it still counts as conquered if this one is clean.
+  retry() {
+    const ob = this.obNow(); if (!ob || this.done || this.busy > 0) return;
+    this.retries = (this.retries || 0) + 1; this.obHelp = false; this.obIn = 0; this.obLane = 0;
+    this._spawn(Math.max(0, ob.s0 - 9)); this.hud.sync(); this.hud.say("Back at the start of " + ob.name + ". Attempt " + (this.retries + 1) + ".", 3); this._click();
+  }
+  // the obstacle the rig is at or in, if any
+  obNow() { const ob = this.world.obstacles[this.obNext]; return ob && this.s > ob.s0 - 4 && this.s < ob.s1 + 6 ? ob : null; }
   _len(m) { return this.settings.units === "km" ? Math.round(m) + " m" : Math.round(m * 3.281 / 5) * 5 + " ft"; }
   // Winch aiming: where the tap's line of sight meets the ground becomes the anchor, if the line can reach it.
   _aimAt(e) {
@@ -402,7 +410,7 @@ export class Game {
     if (code === "Escape" || code === "KeyP") return this.togglePause();
     if (this.paused) return;
     const m = { Digit1: () => this.setTC("2H"), Digit2: () => this.setTC("4H"), Digit3: () => this.setTC("4L"), KeyT: () => this.cyclePressure(), KeyF: () => this.toggleLock("front"), KeyR: () => this.toggleLock("rear"),
-      KeyB: () => this.toggleSway(), KeyN: () => this.toggleTurnAssist(), KeyK: () => this.toggleCrawl(), BracketLeft: () => this.setCrawlSpeed(this.veh.crawlSpeed - 1), BracketRight: () => this.setCrawlSpeed(this.veh.crawlSpeed + 1), KeyM: () => this.cycleMode(), KeyC: () => this.nextCamera(), KeyG: () => this.hud.showDash(), KeyX: () => this.useGear("winch"), KeyZ: () => this.useGear("winch-pull"), KeyJ: () => this.toggleConvoy(), KeyU: () => this.toggleStrap(), KeyV: () => this.useGear("traction-boards"), KeyH: () => this.useGear("shovel"), Backspace: () => this.reset() };
+      KeyB: () => this.toggleSway(), KeyN: () => this.toggleTurnAssist(), KeyK: () => this.toggleCrawl(), BracketLeft: () => this.setCrawlSpeed(this.veh.crawlSpeed - 1), BracketRight: () => this.setCrawlSpeed(this.veh.crawlSpeed + 1), KeyM: () => this.cycleMode(), KeyC: () => this.nextCamera(), KeyG: () => this.hud.showDash(), KeyX: () => this.useGear("winch"), KeyZ: () => this.useGear("winch-pull"), KeyJ: () => this.toggleConvoy(), KeyU: () => this.toggleStrap(), KeyV: () => this.useGear("traction-boards"), KeyH: () => this.useGear("shovel"), Backspace: () => this.reset(), KeyY: () => this.retry() };
     if (m[code]) m[code]();
   }
 

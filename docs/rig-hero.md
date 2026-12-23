@@ -362,3 +362,9 @@ The owner wants no breaks or damage, so no card may depend on something failing.
 - Roll Cage: on its side or roof the rig keeps rolling until it is back on its tyres, every time (`rollDir` in `physics.js`).
 - Skid Plates: lower belly friction on rock.
 - Spare Tire, Zip Ties, Rooftop Tent and Gas Cans are greyed out in the picker (`off` in `GEAR`) until they get a job.
+
+## Retry, and what lockers cost
+
+- Retry obstacle (`game.retry()`, key Y, shown only while `game.obNow()`): back to 9 m before the obstacle's start with no time added; the attempt still counts as conquered if it is clean.
+- A locked axle fights the turn (`LOCK_SCRUB` in `physics.js`: front, rear) and a locked front slows the steering. Measured on dirt at pedal pace in 4L with the Wrangler: turning radius about 5.3 m open, 6 m rear locked, 7 to 8 m front locked, 8 to 9 m both.
+- The convoy driver locks up before obstacles rated 3 and up (rear at 3, front and sway bar from 4) as well as when it gets stuck.

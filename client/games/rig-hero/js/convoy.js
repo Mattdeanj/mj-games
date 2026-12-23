@@ -70,6 +70,9 @@ export class Convoy {
         this.stuckT = 0.6;
       }
     } else { this.stuckT = Math.max(0, this.stuckT - dt); if (v.fwdSpeed > 1) { this.stuck = false; this.tries = 0; } }
+    // lock up before a hard obstacle instead of waiting to get stuck in it: low range and the rear locker for a 3, the front as well from a 4
+    const ob = w.obstacles.find(o => s > o.s0 - 12 && s < o.s1 + 4);
+    if (ob && ob.rating >= 3) { this.easyT = 0; if (v.tc !== "4L" && Math.abs(v.fwdSpeed) < 3) v.setTC("4L"); if (v.tc === "4L") { v.rearLock = true; if (ob.rating >= 4) v.frontLock = v.sway = true; } }
     // back to an easy setup once it has been rolling freely for a while
     if (v.fwdSpeed > 4) { this.easyT += dt; if (this.easyT > 6 && v.tc === "4L") { v.setTC("4H"); v.rearLock = v.frontLock = false; v.sway = false; } } else this.easyT = 0;
     return { drive, brake, steer, reverse: drive < 0, handbrake: false };

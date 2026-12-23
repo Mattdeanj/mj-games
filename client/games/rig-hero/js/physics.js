@@ -13,6 +13,7 @@
 // trail control speeds: low, medium, high (1.5, 3 and 5 mph)
 export const CRAWL_MS = [0.67, 1.34, 2.24];
 // the sway bar reconnects by itself above 45 mph; trail turn assist works below 12 mph
+export const LOCK_SCRUB = [3.6, 1.1];   // how hard a locked axle fights a turn: front, rear (share of its tyre grip times half the track)
 export const BASE_GAS = 0.18, BASE_MS = [2.24, 4.47];      // the pedal's first touch, and the pace it holds in low and high range (5 and 10 mph)
 export const SWAY_AUTO_MS = 20.1, TURN_ASSIST_MS = 5.4;
 import { SURFACES, MODES, ROCK, SAND, MUD, SNOW, BED } from "./surfaces.js";
@@ -153,7 +154,8 @@ export class Vehicle {
     const n = Math.max(1, Math.round(dt * 240)), h = dt / n;
     // steering eases toward the input, slower at speed
     const maxSteer = this.rig.steer * Math.PI / 180 / (1 + Math.abs(this.fwdSpeed) * 0.045);
-    const target = input.steer * maxSteer, rate = 1.6 * dt;
+    // a locked front axle loads the steering up: the wheel is slower to come round
+    const target = input.steer * maxSteer, rate = (this.frontLock ? 0.9 : 1.6) * dt;
     this.steer += Math.max(-rate, Math.min(rate, target - this.steer));
     for (let i = 0; i < n; i++) this._sub(h, input);
     this.time += dt;
@@ -499,6 +501,14 @@ export class Vehicle {
     const lx = Tx * rx + Ty * ry + Tz * rz, ly = Tx * ux + Ty * uy + Tz * uz, lz = Tx * bx + Ty * by + Tz * bz;
     let wx = w[0] * rx + w[1] * ry + w[2] * rz, wy = w[0] * ux + w[1] * uy + w[2] * uz, wz = w[0] * bx + w[1] * by + w[2] * bz;
     // roll cage: on its side or roof the rig keeps rolling, the way it was already going, until it is back on its tyres
+    // A locked axle turns both wheels at one speed, so in a turn the tyres have to scrub: it fights the rig's yaw and
+    // widens the turn. The front costs most, since those are the wheels being steered. Loose ground lets the tyres slip
+    // and takes most of the fight away.
+    if ((this.frontLock || this.rearLock) && Math.abs(this.fwdSpeed) > 0.15) {
+      let cap = 0;
+      for (let a = 0; a < 2; a++) { const L = W[a * 2], R = W[a * 2 + 1]; if ((a ? this.rearLock : this.frontLock) && L.contact && R.contact) cap += Math.min(L.mu * L.N, R.mu * R.N) * this.halfTrack * (a ? LOCK_SCRUB[1] : LOCK_SCRUB[0]); }
+      wy -= Math.max(-cap, Math.min(cap, wy * cap / 0.12)) / this.Iy * h;
+    }
     let lzc = 0;
     if (this.cage && uy < 0.8) { this.rollDir = this.rollDir || (Math.abs(wz) > 0.25 ? Math.sign(wz) : ry > 0 ? -1 : 1); lzc = this.rollDir * this.mass * G * 1.7; if (Math.abs(wz) > 2.2) lzc = 0; }
     else this.rollDir = 0;
