@@ -1,7 +1,8 @@
 // The sixteen rigs of Mud, Steel, and Glory, with the numbers the driving model needs.
 // Same ids, names and paint as client/games/mud-steel-glory/js/data.js + rigs.js.
 //   mass kg · wb wheelbase m · track m · tire diameter in · tq wheel torque in first gear, high range, N·m
-//   kw peak power · low low-range ratio · travel suspension travel m · clr belly clearance m · steer max wheel angle deg
+//   kw peak power · low low-range ratio · travel suspension travel m · clr ground clearance m · steer max wheel angle deg
+//   (mass, kw and clr are overwritten from the published figures in SPEC below)
 //   Body shape (metres): fo/ro front and rear overhang, hood height of the bonnet line, belt of the window sills, roof,
 //   ws where the windscreen base sits behind the front axle, rake how far its top leans back, tail how far the rear glass leans in.
 function R(id, name, trim, o) { return Object.assign({ id, name, trim }, o); }
@@ -16,7 +17,7 @@ export const RIGS = [
     type: "suv", color: "#829782", top: "#eceae3", fo: 0.68, ro: 0.96, w: 1.79, hood: 1.20, belt: 1.27, roof: 2.02, ws: 0.84, rake: 0.08, tail: 0.02, spare: true, rack: true, flat: true, ev: false }),
   R("toyota-older", "Toyota Land Cruiser 80", "1990s", { mass: 2300, wb: 2.85, track: 1.60, tire: 32, tq: 7600, kw: 158, low: 2.49, travel: 0.24, clr: 0.24, steer: 35,
     type: "suv", color: "#862a38", fo: 0.88, ro: 1.10, w: 1.93, hood: 1.15, belt: 1.24, roof: 1.87, ws: 1.02, rake: 0.36, tail: 0.14, ev: false }),
-  R("humvee", "AM General Humvee", "HMMWV", { mass: 2800, wb: 3.30, track: 1.82, tire: 37, tq: 11800, kw: 142, low: 2.72, travel: 0.22, clr: 0.41, steer: 32,
+  R("humvee", "AM General Humvee", "HMMWV", { mass: 2800, wb: 3.30, track: 1.82, tire: 37, tq: 9000, kw: 119, low: 2.72, travel: 0.22, clr: 0.41, steer: 32,
     type: "suv", color: "#c7a56d", fo: 0.62, ro: 0.72, w: 2.18, hood: 1.28, belt: 1.34, roof: 1.83, ws: 1.36, rake: 0.20, tail: 0.24, flat: true, wide: true, ev: false }),
   R("jeep-wrangler-jl", "Jeep Wrangler", "Rubicon 392", { mass: 2350, wb: 3.01, track: 1.64, tire: 35, tq: 13600, kw: 350, low: 2.72, travel: 0.29, clr: 0.29, steer: 36,
     type: "suv", color: "#2f5a3d", top: "#1b1e21", fo: 0.72, ro: 1.05, w: 1.90, hood: 1.24, belt: 1.30, roof: 1.92, ws: 1.02, rake: 0.16, tail: 0.03, spare: true, round: true, flares: true, flat: true, ev: false }),
@@ -39,6 +40,32 @@ export const RIGS = [
   R("cybertruck", "Tesla Cybertruck", "Electric", { mass: 3000, wb: 3.63, track: 1.80, tire: 35, tq: 14000, kw: 630, low: 2.0, travel: 0.30, clr: 0.41, steer: 34,
     type: "cyber", color: "#b9bfc5", fo: 0.95, ro: 1.10, w: 2.03, hood: 1.20, belt: 1.25, roof: 1.80, ws: 0.2, rake: 1.5, tail: 2.6, ev: true })
 ];
+// Published figures for each rig as it sits in the game (stock, at its tallest ride height where it has air suspension):
+//   [ground clearance in, approach°, breakover°, departure°, horsepower, engine or motor torque lb-ft, curb weight lb, source]
+// "est" marks a breakover angle no maker published: it is worked out from the wheelbase and the height of the belly.
+const SPEC = {
+  "willys-mb":        [8.75, 45,   28,   35,   60,   105,  2453, "US Army TM 9-803; breakover est"],
+  "toyota-fj40":      [8.3,  42,   25,   29,   125,  209,  3430, "Toyota FJ40 brochure figures; breakover est"],
+  "chevy-k5":         [8.0,  33,   21,   22,   165,  255,  4600, "1970s Chevrolet Blazer data book figures; breakover est"],
+  "defender-classic": [9.0,  47,   33,   47,   122,  221,  3913, "Land Rover Defender 90 Td5 specification"],
+  "toyota-older":     [8.7,  37,   22,   25,   212,  275,  4760, "auto-data.net Land Cruiser J80; breakover est"],
+  "humvee":           [16,   54,   31.5, 38,   160,  290,  5900, "AM General HMMWV A2 specifications and performance data"],
+  "jeep-wrangler-jl": [12.9, 47.4, 26.7, 40.4, 470,  470,  5103, "Jeep, Xtreme Recon package on 35s"],
+  "ford-bronco":      [13.1, 47.2, 30.8, 40.5, 418,  440,  5733, "Ford Bronco Raptor technical specifications"],
+  "toyota-trd-pro":   [10.1, 33,   24,   24,   326,  465,  5455, "Toyota 2025 4Runner TRD Pro"],
+  "lexus-gx":         [8.9,  26,   24,   21,   349,  479,  5675, "Lexus 2024 GX 550 specification sheet"],
+  "suzuki-jimny":     [8.3,  37,   28,   49,   101,  96,   2502, "Suzuki Jimny 3-door specifications"],
+  "mercedes-g-class": [9.4,  27,   24,   29,   577,  627,  5842, "Mercedes-AMG G 63 figures"],
+  "defender-new":     [12.7, 40.2, 29,   42.8, 626,  553,  5699, "Land Rover Defender OCTA specification, off-road height"],
+  "rivian-r1t":       [14.9, 34,   25.7, 29.3, 835,  908,  7148, "Rivian R1T quad motor launch figures, highest ride height"],
+  "gmc-hummer-ev":    [15.9, 49.7, 32.2, 38.4, 1000, 1200, 9063, "GMC Hummer EV pickup, Extract mode"],
+  "cybertruck":       [16.0, 39.9, 26,   27.6, 845,  864,  6843, "Tesla Cybertruck off-road guide, Extract height"]
+};
+for (const r of RIGS) {
+  const [gc, app, brk, dep, hp, lbft, lb, src] = SPEC[r.id];
+  // tq above is this engine torque through first gear, the axle and (for automatics) the converter; weight is curb weight plus a driver
+  Object.assign(r, { gc, app, brk, dep, hp, lbft, lb, src, clr: +(gc * 0.0254).toFixed(3), kw: +(hp * 0.7457).toFixed(0), mass: Math.round(lb * 0.4536 + 80) });
+}
 export const RIG = Object.fromEntries(RIGS.map(r => [r.id, r]));
 
 // Gear cards: same ids, names and order as Mud, Steel, and Glory. `drive` says what each does behind the wheel.

@@ -126,9 +126,13 @@ class App {
       detail.append(img, el("h3", null, r.name), el("div", "sub", r.trim));
       const stat = (label, frac, text) => { const s = el("div", "stat"), m = el("div", "meter"), i = el("i"); i.style.width = Math.round(frac * 100) + "%"; m.append(i); s.append(el("span", null, label), m, el("b", null, text)); detail.append(s); };
       stat("Pulling force", r.tq * r.low / (r.tire * 0.0127) / r.mass / 16, Math.round(r.tq * r.low / (r.tire * 0.0127) / r.mass / 9.81 * 10) / 10 + " g");
-      stat("Power", r.kw / max("kw"), Math.round(r.kw * 1.341) + " hp");
-      stat("Weight", r.mass / max("mass"), Math.round(r.mass * 2.2046).toLocaleString("en-US") + " lb");
-      stat("Clearance", r.clr / max("clr"), (r.clr * 39.37).toFixed(1) + " in");
+      stat("Power", r.hp / max("hp"), r.hp.toLocaleString("en-US") + " hp");
+      stat("Torque", r.lbft / max("lbft"), r.lbft.toLocaleString("en-US") + " lb-ft");
+      stat("Weight", r.lb / max("lb"), r.lb.toLocaleString("en-US") + " lb");
+      stat("Clearance", r.gc / max("gc"), r.gc + " in");
+      stat("Approach", r.app / max("app"), r.app + "°");
+      stat("Breakover", r.brk / max("brk"), r.brk + "°");
+      stat("Departure", r.dep / max("dep"), r.dep + "°");
       stat("Tires", r.tire / 40, r.tire + " in");
       stat("Wheel travel", r.travel / max("travel"), (r.travel * 39.37).toFixed(1) + " in");
       stat("Wheelbase", r.wb / max("wb"), (r.wb * 39.37).toFixed(0) + " in");

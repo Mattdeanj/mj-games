@@ -53,3 +53,19 @@ node client/games/rig-hero/tests/drive.mjs t34 jeep-wrangler-jl 10400   # one tr
 node client/games/rig-hero/tests/shot.mjs out.png "?trail=t34&hook=1" 393 852 20 mobile   # browser screenshot
 ```
 `?hook=1` exposes `window.__rh` (the app, and `game` while driving).
+
+## The rigs' real numbers
+
+`js/rigs.js` holds a `SPEC` table with each rig's published ground clearance, approach, breakover and departure
+angles, horsepower, torque and curb weight, with the source beside each row. Breakover angles marked "est" were not
+published and are worked out from the wheelbase. The driving model uses them directly: weight and power come from the
+table, the low point of each bumper sits on the approach or departure line off the tyre, the belly sits on the
+breakover lines, and the axles sit at the ground clearance (`physics.js`, "Heights above level ground"). `tests/mechanics.mjs`
+checks that a 36 degree face stops a GX 550's bumper and not a Wrangler's, and that a 34 cm ridge touches a Land
+Cruiser 80's belly and not a Hummer EV's. Changing a number in `SPEC` is the owner's call.
+
+## The dashboard
+
+`js/dash.js` draws the rig's controls in the style of the Mud, Steel, and Glory dashboard (gated transfer-case lever,
+tyre-pressure gauge, rocker switches, terrain keys). They are always on screen above the steering pad; nothing is in a
+sub menu.

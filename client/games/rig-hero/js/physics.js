@@ -63,14 +63,22 @@ export class Vehicle {
       });
     }
     // body points that can touch the ground: [x, y, z, kind]. y is relative to the centre of mass.
-    const yb = clr - this.cgH, yr = rig.roof - this.cgH - 0.02, hw = w / 2 - 0.08, zf = -(this.a + rig.fo), zr = this.b + rig.ro;
-    const ybump = yb + 0.17, yhood = rig.hood - this.cgH;
+    // Heights above level ground at rest, from the rig's published angles: the lowest point of each bumper sits on the
+    // approach / departure line off the tyre, and the belly on the breakover lines between the axles.
+    const rad = Math.PI / 180, r0 = rig.tire * 0.0127, lift = clr - rig.clr + (this.r - r0);
+    const off = (d, ang) => Math.max(0.12, (d - r0 * Math.tan(ang * rad / 2)) * Math.tan(ang * rad));
+    this.hApp = off(rig.fo, rig.app) + lift; this.hDep = off(rig.ro, rig.dep) + lift;
+    this.hBelly = Math.max(rig.clr, (wb / 2 - r0 * Math.tan(rig.brk * rad / 4)) * Math.tan(rig.brk * rad / 2)) + lift;
+    const yd = clr - this.cgH, yb = this.hBelly - this.cgH, yr = rig.roof - this.cgH - 0.02, hw = w / 2 - 0.08, zf = -(this.a + rig.fo), zr = this.b + rig.ro;
+    const ybump = this.hApp - this.cgH, ytail = this.hDep - this.cgH, yhood = rig.hood - this.cgH, zm = (this.b - this.a) / 2;
+    // the belly rises from the middle towards each axle along the breakover lines
+    const slope = Math.tan(rig.brk * rad / 2), yq = yb + wb * 0.22 * slope * 0.5;
     this.points = [
-      [-hw * 0.55, yb, -this.a * 0.45, "belly"], [hw * 0.55, yb, -this.a * 0.45, "belly"], [0, yb, 0.1, "belly"],
-      [-hw * 0.55, yb, this.b * 0.45, "belly"], [hw * 0.55, yb, this.b * 0.45, "belly"],
+      [-hw * 0.55, yq, -this.a * 0.45, "belly"], [hw * 0.55, yq, -this.a * 0.45, "belly"], [0, yb, zm, "belly"], [-hw * 0.6, yb + 0.02, zm, "belly"], [hw * 0.6, yb + 0.02, zm, "belly"],
+      [-hw * 0.55, yq, this.b * 0.45, "belly"], [hw * 0.55, yq, this.b * 0.45, "belly"],
       [-hw, yb + 0.06, -this.a * 0.1, "rocker"], [hw, yb + 0.06, -this.a * 0.1, "rocker"], [-hw, yb + 0.06, this.b * 0.4, "rocker"], [hw, yb + 0.06, this.b * 0.4, "rocker"],
-      [0, yb - 0.02, -this.a, "diff"], [0, yb - 0.02, this.b, "diff"],
-      [-hw * 0.8, ybump, zf, "bumper"], [hw * 0.8, ybump, zf, "bumper"], [-hw * 0.8, ybump, zr, "bumper"], [hw * 0.8, ybump, zr, "bumper"],
+      [0, yd, -this.a, "diff"], [0, yd, this.b, "diff"],
+      [-hw * 0.8, ybump, zf, "bumper"], [hw * 0.8, ybump, zf, "bumper"], [0, ybump, zf, "bumper"], [-hw * 0.8, ytail, zr, "bumper"], [hw * 0.8, ytail, zr, "bumper"], [0, ytail, zr, "bumper"],
       [-hw, yhood, zf + 0.15, "body"], [hw, yhood, zf + 0.15, "body"], [-hw, yhood, zr - 0.1, "body"], [hw, yhood, zr - 0.1, "body"],
       [-hw * 0.85, yr, -this.a + rig.ws + 0.4, "roof"], [hw * 0.85, yr, -this.a + rig.ws + 0.4, "roof"], [-hw * 0.85, yr, zr - 0.5, "roof"], [hw * 0.85, yr, zr - 0.5, "roof"]
     ].map(p => ({ x: p[0], y: p[1], z: p[2], kind: p[3], touching: false }));

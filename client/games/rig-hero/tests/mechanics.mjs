@@ -47,5 +47,20 @@ const twist = (x, z) => -z * 0.16 + (z < -3 && z > -40 ? 0.34 * Math.sin(z * 2 *
   const two = drive(w, v => v.setTC("2H"), 10, 1).d, four = drive(w, v => v.setTC("4L"), 10, 1).d;
   check("four-wheel drive on a steep climb", four > two + 2, `2H ${two.toFixed(1)} m, 4L ${four.toFixed(1)} m`);
 }
+// 5. Clearance and angles: the same ground stops a low rig and lets a tall one through.
+{
+  // a 36 degree step-up face 0.75 m high: under the Wrangler's 47 degree approach, over the GX's 26
+  const face = world((x, z) => Math.max(0, Math.min(0.75, (-z - 6) * Math.tan(36 * Math.PI / 180))), ROCK);
+  const nose = (rig) => { const v = new Vehicle(RIG[rig], [], face, {}); v.place(0, 0, 0); v.setTC("4L"); let hit = false;
+    for (let t = 0; t < 30; t += 1 / 60) { v.step(1 / 60, { drive: v.fwdSpeed < 0.7 ? 0.5 : 0, brake: v.fwdSpeed > 1 ? 0.3 : 0, steer: 0, reverse: false, handbrake: false }); if (v.points.some(p => p.kind === "bumper" && p.z < 0 && p.touching)) hit = true; } return hit; };
+  const gx = nose("lexus-gx"), jl = nose("jeep-wrangler-jl");
+  check("approach angle on a 36 degree face", gx && !jl, `GX 550 bumper ${gx ? "hits" : "clears"}, Wrangler bumper ${jl ? "hits" : "clears"}`);
+  // a 0.3 m high ridge across the trail: under the Hummer EV's belly, into the Land Cruiser 80's
+  const hump = h => world((x, z) => { const d = Math.abs(-z - 8); return d < 0.9 ? h * (1 - d / 0.9) : 0; }, ROCK);
+  const belly = (rig, h) => { const v = new Vehicle(RIG[rig], [], hump(h), {}); v.place(0, 0, 0); v.setTC("4L"); let hit = false;
+    for (let t = 0; t < 30; t += 1 / 60) { v.step(1 / 60, { drive: v.fwdSpeed < 0.7 ? 0.5 : 0, brake: v.fwdSpeed > 1 ? 0.3 : 0, steer: 0, reverse: false, handbrake: false }); if (v.points.some(p => (p.kind === "belly" || p.kind === "diff") && p.touching)) hit = true; } return hit; };
+  const lc = belly("toyota-older", 0.34), hm = belly("gmc-hummer-ev", 0.34);
+  check("breakover and clearance on a 34 cm ridge", lc && !hm, `Land Cruiser 80 ${lc ? "touches" : "clears"}, Hummer EV ${hm ? "touches" : "clears"}`);
+}
 if (bad) { console.log(bad + " check(s) failed"); process.exit(1); }
 console.log("Rig card checks passed.");

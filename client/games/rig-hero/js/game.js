@@ -87,7 +87,7 @@ export class Game {
     this.running = true; this.last = performance.now();
     const m = this.world.meta;
     this.hud.flash(m.name, this.app.stateName(m.state) + " · " + (m.length / 1609.34).toFixed(1) + " miles");
-    this.hud.say(matchMedia("(pointer: coarse)").matches ? "Gas and brake on the right, steer on the left. Hold the brake to reverse." : "W A S D or the arrow keys to drive. Hold S to reverse. The rig card is bottom left.", 8);
+    this.hud.say(matchMedia("(pointer: coarse)").matches ? "Gas and brake on the right, steer on the left. Hold the brake to reverse." : "W A S D or the arrow keys to drive. Hold S to reverse. The rig's controls are bottom left.", 8);
     requestAnimationFrame(this._frame);
   }
 

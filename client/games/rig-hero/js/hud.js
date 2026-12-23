@@ -1,6 +1,7 @@
-// The driving screen's controls and readouts: the rig card (as in Mud, Steel, and Glory), gear keys, gauges, touch pedals.
-import { MODES, TERRAIN_NAMES, SURFACES } from "./surfaces.js";
-import { PRESSURES, GEAR_BY_ID } from "./rigs.js";
+// The driving screen's controls and readouts: the rig's dashboard (dash.js), gear keys, gauges, touch pedals.
+import { SURFACES } from "./surfaces.js";
+import { GEAR_BY_ID } from "./rigs.js";
+import { buildDash } from "./dash.js";
 
 const $ = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const key = (label, title, kbd) => { const b = $("button", "key"); b.type = "button"; b.innerHTML = "<span></span>" + (kbd ? "<kbd>" + kbd + "</kbd>" : ""); b.firstChild.textContent = label; if (title) b.title = title; return b; };
@@ -42,24 +43,8 @@ export class Hud {
     this.ground = $("div", "ground");
     const sp = $("div", "spd"); sp.append(this.speed, this.unit);
     tele.append(sp, this.range, this.rpm, this.tires, this.tilt, this.ground); root.append(tele);
-    // --- the rig card
-    const card = this.card = $("div", "panel card"); card.setAttribute("role", "group"); card.setAttribute("aria-label", "Rig card");
-    const row = (label, cls) => { const r = $("div", "row " + (cls || "")); r.append($("span", "lab", label)); const k = $("div", "keys"); r.append(k); card.append(r); return k; };
-    const v = game.veh;
-    this.tc = {}; const tcRow = row("Transfer case");
-    [["2H", "1", "Two-wheel drive: rear wheels only"], ["4H", "2", "Four-wheel drive, high range"], ["4L", "3", "Four-wheel drive, low range: slow, with far more pulling force"]].forEach(([id, k, tip]) => { const b = key(id, tip, k); b.onclick = () => game.setTC(id); tcRow.append(b); this.tc[id] = b; });
-    this.psi = []; const pRow = row("Tire pressure");
-    PRESSURES.forEach((p, i) => { if (p.beadlock && !v.beadlocks) return; const b = key(p.psi + " psi", p.name, i === 0 ? "T" : ""); b.onclick = () => game.setPressure(i); pRow.append(b); this.psi[i] = b; });
-    const lRow = row("Lockers");
-    this.fl = key("Front", "Front locker: both front wheels turn together", "F"); this.fl.onclick = () => game.toggleLock("front");
-    this.rl = key("Rear", "Rear locker: both rear wheels turn together", "R"); this.rl.onclick = () => game.toggleLock("rear");
-    lRow.append(this.fl, this.rl);
-    const sRow = row("Sway bar");
-    this.sw = key("Disconnect", "Sway bar disconnect: lets the front axle flex so the tyres stay on the ground", "B"); this.sw.onclick = () => game.toggleSway(); sRow.append(this.sw);
-    this.modes = {}; const mRow = row("Terrain", "modes");
-    MODES.forEach((m, i) => { const b = key(m.name, m.matches.length ? "For " + m.matches.map(t => TERRAIN_NAMES[t].toLowerCase()).join(" and ") : "Let the rig decide", i === 0 ? "M" : ""); b.onclick = () => game.setMode(m.id); mRow.append(b); this.modes[m.id] = b; });
-    root.append(card);
-    this.cardBtn = key("Rig card", "Show or hide the rig card"); this.cardBtn.classList.add("card-toggle"); this.cardBtn.onclick = () => { root.classList.toggle("card-open"); }; root.append(this.cardBtn);
+    // --- the rig's controls, always on screen above the steering pad
+    this.dash = buildDash(game); root.append(this.dash.el);
     // --- gear keys
     const acts = this.acts = $("div", "actions"); this.act = {};
     ACTIONS.forEach(([id, label, k]) => { if (!game.gear.has(id)) return; const b = key(label, GEAR_BY_ID[id].drive, k); b.onclick = () => game.useGear(id); acts.append(b); this.act[id] = b; });
@@ -89,13 +74,7 @@ export class Hud {
   // Light the keys from the rig's state.
   sync() {
     const v = this.g.veh, g = this.g;
-    for (const id in this.tc) this.tc[id].setAttribute("aria-pressed", v.tc === id);
-    this.psi.forEach((b, i) => b && b.setAttribute("aria-pressed", v.pressure === i));
-    const can = v.canLock();
-    this.fl.setAttribute("aria-pressed", v.frontLock); this.rl.setAttribute("aria-pressed", v.rearLock);
-    this.fl.classList.toggle("off", !can); this.rl.classList.toggle("off", !can);
-    this.sw.setAttribute("aria-pressed", v.sway); this.sw.classList.toggle("off", v.tc === "2H");
-    for (const id in this.modes) this.modes[id].setAttribute("aria-pressed", v.mode === id);
+    this.dash.sync();
     const uses = g.uses;
     for (const id of ["traction-boards", "shovel", "rooftop-tent"]) if (this.act[id]) { this.act[id].firstChild.textContent = ACTIONS.find(a => a[0] === id)[1] + " · " + uses[id]; this.act[id].disabled = uses[id] <= 0; }
     if (this.act.winch) this.act.winch.setAttribute("aria-pressed", !!v.winch);
