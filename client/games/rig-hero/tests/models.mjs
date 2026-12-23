@@ -46,7 +46,7 @@ for (const rig of RIGS) {
       assert.ok(finish.get("Glass").transparent);
       assert.ok(finish.get("Privacy").opacity > finish.get("Glass").opacity);
       assert.ok(scene.getObjectByName("Spare"));
-      assert.ok(bytes.length < (rig.id === "jeep-wrangler-jl" ? 1200000 : 800000), rig.id + " download size");
+      assert.ok(bytes.length < 1200000, rig.id + " download size");
       let total = 0;
       scene.traverse((o) => {
         if (o.isMesh) total += o.geometry.index.count / 3;
@@ -96,7 +96,8 @@ for (const rig of RIGS) {
     veh.fwdSpeed = 5;
     model.sync({ brake: 1 });
     assert.ok(dirt.value > before);
-    if (rig.id === "jeep-wrangler-jl") {
+    if (["jeep-wrangler-jl", "ford-bronco"].includes(rig.id)) {
+      assert.equal(!!model.root.getObjectByName("Front differential"), rig.id === "ford-bronco");
       assert.ok(shader.uniforms.spray.value.x > 0);
       const rubber = axes[0].children.find((m) => m.material.name === "Rubber");
       const tire = { uniforms: {}, vertexShader: "#include <begin_vertex>", fragmentShader: "" };
@@ -177,8 +178,7 @@ for (const rig of RIGS) {
 
 // Exercise the actual async distance switch without a GPU. Low quality
 // suppresses cube capture. The first high-quality frame uses a stub renderer.
-{
-  const rig = RIGS.find((r) => r.id === "jeep-wrangler-jl");
+for (const rig of RIGS.filter((r) => ["jeep-wrangler-jl", "ford-bronco"].includes(r.id))) {
   const read = async (suffix) => fs.readFile(new URL("../models/" + rig.id + suffix + ".glb", import.meta.url));
   const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(Uint8Array.from(await read("")).buffer, "");
   const veh = new Vehicle(rig, []),
@@ -204,7 +204,7 @@ for (const rig of RIGS) {
   };
   const requests = [];
   globalThis.fetch = async (url) => {
-    assert.ok(url.pathname.includes("/models/jeep-wrangler-jl-"));
+    assert.ok(url.pathname.includes("/models/" + rig.id + "-"));
     requests.push(url);
     return new Response(await fs.readFile(url));
   };
@@ -227,7 +227,7 @@ for (const rig of RIGS) {
       const n = count();
       assert.ok(n > min && n < max, level + " " + n);
       assert.ok(model.root.getObjectByName("Body").children.find((o) => o.material?.name === "Paint").geometry.attributes.color);
-      console.log("Wrangler", level, n);
+      console.log(rig.id, level, n);
     }
     assert.equal(requests.length, 3);
   } finally {

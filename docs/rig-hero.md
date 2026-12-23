@@ -119,9 +119,44 @@ its bundle when the trail has that list, and from the loose file otherwise (`rea
 
 ## Rig models
 
+### Orange Bronco Raptor
+
+The Bronco uses four original models and the same switching distances, lighting
+and surface effects as the Wrangler. The default download stays under 1 MB.
+The 37-inch tyres, 2.95 m wheelbase, 1.87 m track and 2.18 m body width follow
+the existing rig card. The independent front links, half-shafts, chassis-mounted
+differential and rear live axle are visual components driven by the existing
+wheel positions. Driving, controls and trail data are unchanged.
+
+| Camera distance from body | GLB | Triangles with spare | Bytes |
+|---|---|---:|---:|
+| Under 6.25 m on medium or high | ford-bronco-close.glb | 541,728 | 2,322,512 |
+| Default through 14 m | ford-bronco.glb | 177,455 | 994,712 |
+| Above 14 m through 32 m | ford-bronco-far.glb | 55,369 | 375,896 |
+| Beyond 32 m | ford-bronco-distant.glb | 17,568 | 119,992 |
+
+The shared exporter bakes the wheel and shell separately. Both models use
+the renderer in `js/wrangler.js`. Optional downloads, shaders and reflection
+caches are scoped to the selected vehicle. The close mesh adds cellular grille
+openings, lens detail, tyre shoulder blocks and finer panel curvature.
+
+Run the dependency install below, then use these commands for the Bronco.
+
+```sh
+node tools/rig-hero/hero.mjs
+node client/games/rig-hero/tests/models.mjs
+node client/games/rig-hero/tests/mechanics.mjs
+node client/games/rig-hero/tests/all-trails.mjs ford-bronco
+```
+
+All four Bronco GLBs passed the Khronos validator with zero errors or warnings.
+The game decoder checks all four levels, both vehicle configurations and
+the stock clearance planes. The 23 Bronco autopilot results matched the
+75724e6 baseline byte for byte. Physical phone performance remains unmeasured.
+
 ### Forest green Wrangler Rubicon 392 detail study
 
-Only the Wrangler changes relative to 211f2f0. Its original meshes use the game's
+The Wrangler update at 75724e6 followed 211f2f0. Its original meshes use the game's
 wheelbase, tyre size and clearance planes. The exporter bakes short-range ambient
 occlusion into vertex colors separately for the shell and rotating wheels.
 
@@ -162,7 +197,7 @@ node client/games/rig-hero/tests/all-trails.mjs
 
 For a WebGL smoke test, run `node client/games/rig-hero/tests/wrangler-browser.mjs`
 with Playwright and Chromium installed. Set PLAYWRIGHT_MODULE and CHROMIUM_PATH
-to override their locations. It exercises the stock and lifted Wrangler, all
+to override their locations. It exercises both stock and lifted versions of each rig, all
 four cameras, a full cube refresh and the close-up shader in two viewport sizes.
 
 The four GLBs passed the Khronos validator with zero errors and warnings.
