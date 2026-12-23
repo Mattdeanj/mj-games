@@ -24,6 +24,9 @@ live site, so `main` must always work.
   `client/games/mud-steel-glory/` (a standalone page, not part of the build). Plan and
   decisions: `docs/mj-games.md`.
 
+- A third game, Rig Hero (the driving game on real trail terrain), is at `client/games/rig-hero/`
+  (standalone, not part of the build). How it is made and checked: `docs/rig-hero.md`.
+
 - Offline copy of both games as a claude.ai artifact (no server: vs computer and pass & play):
   `tools/artifact-build.mjs`; when and how to republish: `docs/hourly-plan.md` "Offline copy".
 

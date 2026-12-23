@@ -1,0 +1,790 @@
+{
+ "t1": {
+  "name": "Switchback to “Who's Your Daddy”",
+  "state": "AL",
+  "difficulty": 6,
+  "stages": [
+   {
+    "target": 31,
+    "terrain": "R"
+   },
+   {
+    "target": 32,
+    "terrain": "M"
+   },
+   {
+    "target": 29,
+    "terrain": "R"
+   }
+  ]
+ },
+ "t2": {
+  "name": "Uphill Both Ways",
+  "state": "AL",
+  "difficulty": 6,
+  "stages": [
+   {
+    "target": 30,
+    "terrain": "M"
+   },
+   {
+    "target": 31,
+    "terrain": "R"
+   },
+   {
+    "target": 32,
+    "terrain": "R"
+   }
+  ]
+ },
+ "t3": {
+  "name": "Backway to Crown King",
+  "state": "AZ",
+  "difficulty": 7,
+  "stages": [
+   {
+    "target": 39,
+    "terrain": "S"
+   },
+   {
+    "target": 38,
+    "terrain": "S"
+   },
+   {
+    "target": 41,
+    "terrain": "R"
+   },
+   {
+    "target": 41,
+    "terrain": "R"
+   }
+  ]
+ },
+ "t4": {
+  "name": "Fun Run",
+  "state": "AR",
+  "difficulty": 5,
+  "stages": [
+   {
+    "target": 30,
+    "terrain": "M"
+   },
+   {
+    "target": 31,
+    "terrain": "R"
+   },
+   {
+    "target": 29,
+    "terrain": "W"
+   }
+  ]
+ },
+ "t5": {
+  "name": "Dusy Ershim",
+  "state": "CA",
+  "difficulty": 9,
+  "stages": [
+   {
+    "target": 47,
+    "terrain": "R"
+   },
+   {
+    "target": 49,
+    "terrain": "S"
+   },
+   {
+    "target": 51,
+    "terrain": "R"
+   },
+   {
+    "target": 50,
+    "terrain": "S"
+   },
+   {
+    "target": 52,
+    "terrain": "R"
+   }
+  ]
+ },
+ "t6": {
+  "name": "Gold Mountain",
+  "state": "CA",
+  "difficulty": 6,
+  "stages": [
+   {
+    "target": 27,
+    "terrain": "S"
+   },
+   {
+    "target": 30,
+    "terrain": "R"
+   },
+   {
+    "target": 32,
+    "terrain": "S"
+   }
+  ]
+ },
+ "t7": {
+  "name": "Holcomb Creek",
+  "state": "CA",
+  "difficulty": 8,
+  "stages": [
+   {
+    "target": 40,
+    "terrain": "R"
+   },
+   {
+    "target": 38,
+    "terrain": "S"
+   },
+   {
+    "target": 41,
+    "terrain": "W"
+   },
+   {
+    "target": 43,
+    "terrain": "R"
+   }
+  ]
+ },
+ "t8": {
+  "name": "The Rubicon Trail",
+  "state": "CA",
+  "difficulty": 10,
+  "stages": [
+   {
+    "target": 53,
+    "terrain": "R"
+   },
+   {
+    "target": 48,
+    "terrain": "W"
+   },
+   {
+    "target": 50,
+    "terrain": "R"
+   },
+   {
+    "target": 49,
+    "terrain": "S"
+   },
+   {
+    "target": 51,
+    "terrain": "N"
+   }
+  ]
+ },
+ "t9": {
+  "name": "Black Bear Pass",
+  "state": "CO",
+  "difficulty": 6,
+  "stages": [
+   {
+    "target": 30,
+    "terrain": "N"
+   },
+   {
+    "target": 32,
+    "terrain": "N"
+   },
+   {
+    "target": 30,
+    "terrain": "R"
+   }
+  ]
+ },
+ "t10": {
+  "name": "Holy Cross",
+  "state": "CO",
+  "difficulty": 10,
+  "stages": [
+   {
+    "target": 50,
+    "terrain": "N"
+   },
+   {
+    "target": 52,
+    "terrain": "R"
+   },
+   {
+    "target": 48,
+    "terrain": "N"
+   },
+   {
+    "target": 51,
+    "terrain": "N"
+   },
+   {
+    "target": 53,
+    "terrain": "R"
+   }
+  ]
+ },
+ "t11": {
+  "name": "Tread Lightly 4WD Way",
+  "state": "FL",
+  "difficulty": 3,
+  "stages": [
+   {
+    "target": 20,
+    "terrain": "M"
+   },
+   {
+    "target": 21,
+    "terrain": "S"
+   }
+  ]
+ },
+ "t12": {
+  "name": "Beasley Knob",
+  "state": "GA",
+  "difficulty": 4,
+  "stages": [
+   {
+    "target": 21,
+    "terrain": "R"
+   },
+   {
+    "target": 22,
+    "terrain": "M"
+   }
+  ]
+ },
+ "t13": {
+  "name": "Badlands Adventure Trail",
+  "state": "IN",
+  "difficulty": 5,
+  "stages": [
+   {
+    "target": 29,
+    "terrain": "M"
+   },
+   {
+    "target": 31,
+    "terrain": "R"
+   },
+   {
+    "target": 30,
+    "terrain": "W"
+   }
+  ]
+ },
+ "t14": {
+  "name": "Rattlesnake Alley",
+  "state": "KS",
+  "difficulty": 4,
+  "stages": [
+   {
+    "target": 22,
+    "terrain": "R"
+   },
+   {
+    "target": 19,
+    "terrain": "M"
+   }
+  ]
+ },
+ "t15": {
+  "name": "Turkey Bay",
+  "state": "KY",
+  "difficulty": 5,
+  "stages": [
+   {
+    "target": 31,
+    "terrain": "S"
+   },
+   {
+    "target": 29,
+    "terrain": "M"
+   },
+   {
+    "target": 30,
+    "terrain": "R"
+   }
+  ]
+ },
+ "t16": {
+  "name": "Wolf Den Run",
+  "state": "MD",
+  "difficulty": 2,
+  "stages": [
+   {
+    "target": 17,
+    "terrain": "R"
+   }
+  ]
+ },
+ "t17": {
+  "name": "Holly Oaks ORV Park",
+  "state": "MI",
+  "difficulty": 2,
+  "stages": [
+   {
+    "target": 18,
+    "terrain": "S"
+   }
+  ]
+ },
+ "t18": {
+  "name": "Mesabi Mountain ORV Trail",
+  "state": "MN",
+  "difficulty": 5,
+  "stages": [
+   {
+    "target": 30,
+    "terrain": "R"
+   },
+   {
+    "target": 28,
+    "terrain": "S"
+   },
+   {
+    "target": 29,
+    "terrain": "S"
+   }
+  ]
+ },
+ "t19": {
+  "name": "Guard Rail",
+  "state": "MO",
+  "difficulty": 6,
+  "stages": [
+   {
+    "target": 32,
+    "terrain": "R"
+   },
+   {
+    "target": 31,
+    "terrain": "S"
+   },
+   {
+    "target": 28,
+    "terrain": "M"
+   }
+  ]
+ },
+ "t20": {
+  "name": "Pee Wee's Crossing",
+  "state": "MO",
+  "difficulty": 5,
+  "stages": [
+   {
+    "target": 27,
+    "terrain": "W"
+   },
+   {
+    "target": 30,
+    "terrain": "M"
+   },
+   {
+    "target": 28,
+    "terrain": "R"
+   }
+  ]
+ },
+ "t21": {
+  "name": "Black Tail Wild Bill Trail",
+  "state": "MT",
+  "difficulty": 8,
+  "stages": [
+   {
+    "target": 40,
+    "terrain": "R"
+   },
+   {
+    "target": 38,
+    "terrain": "N"
+   },
+   {
+    "target": 41,
+    "terrain": "N"
+   },
+   {
+    "target": 40,
+    "terrain": "M"
+   }
+  ]
+ },
+ "t22": {
+  "name": "Rocky Gap",
+  "state": "NV",
+  "difficulty": 6,
+  "stages": [
+   {
+    "target": 30,
+    "terrain": "R"
+   },
+   {
+    "target": 28,
+    "terrain": "S"
+   },
+   {
+    "target": 32,
+    "terrain": "R"
+   }
+  ]
+ },
+ "t23": {
+  "name": "Jericho Mountain 4x4 Trail",
+  "state": "NH",
+  "difficulty": 7,
+  "stages": [
+   {
+    "target": 37,
+    "terrain": "W"
+   },
+   {
+    "target": 40,
+    "terrain": "R"
+   },
+   {
+    "target": 38,
+    "terrain": "M"
+   },
+   {
+    "target": 42,
+    "terrain": "N"
+   }
+  ]
+ },
+ "t24": {
+  "name": "Dickey Bell Trail",
+  "state": "NC",
+  "difficulty": 6,
+  "stages": [
+   {
+    "target": 29,
+    "terrain": "M"
+   },
+   {
+    "target": 30,
+    "terrain": "R"
+   },
+   {
+    "target": 31,
+    "terrain": "M"
+   }
+  ]
+ },
+ "t25": {
+  "name": "Firebreak",
+  "state": "OR",
+  "difficulty": 7,
+  "stages": [
+   {
+    "target": 39,
+    "terrain": "W"
+   },
+   {
+    "target": 39,
+    "terrain": "N"
+   },
+   {
+    "target": 41,
+    "terrain": "R"
+   },
+   {
+    "target": 40,
+    "terrain": "M"
+   }
+  ]
+ },
+ "t26": {
+  "name": "Crawl Daddy",
+  "state": "PA",
+  "difficulty": 5,
+  "stages": [
+   {
+    "target": 30,
+    "terrain": "R"
+   },
+   {
+    "target": 32,
+    "terrain": "R"
+   },
+   {
+    "target": 30,
+    "terrain": "M"
+   }
+  ]
+ },
+ "t27": {
+  "name": "Barney Rubble",
+  "state": "PA",
+  "difficulty": 7,
+  "stages": [
+   {
+    "target": 42,
+    "terrain": "W"
+   },
+   {
+    "target": 40,
+    "terrain": "S"
+   },
+   {
+    "target": 38,
+    "terrain": "R"
+   },
+   {
+    "target": 40,
+    "terrain": "S"
+   }
+  ]
+ },
+ "t28": {
+  "name": "Gulches Off-road Vehicle Park",
+  "state": "SC",
+  "difficulty": 4,
+  "stages": [
+   {
+    "target": 23,
+    "terrain": "M"
+   },
+   {
+    "target": 24,
+    "terrain": "M"
+   }
+  ]
+ },
+ "t29": {
+  "name": "Panther Rock Trail",
+  "state": "TN",
+  "difficulty": 4,
+  "stages": [
+   {
+    "target": 22,
+    "terrain": "R"
+   },
+   {
+    "target": 22,
+    "terrain": "M"
+   }
+  ]
+ },
+ "t30": {
+  "name": "Trail #26",
+  "state": "TN",
+  "difficulty": 5,
+  "stages": [
+   {
+    "target": 31,
+    "terrain": "M"
+   },
+   {
+    "target": 30,
+    "terrain": "R"
+   },
+   {
+    "target": 29,
+    "terrain": "M"
+   }
+  ]
+ },
+ "t31": {
+  "name": "Black Gap 4x4 Trail",
+  "state": "TX",
+  "difficulty": 6,
+  "stages": [
+   {
+    "target": 33,
+    "terrain": "S"
+   },
+   {
+    "target": 27,
+    "terrain": "R"
+   },
+   {
+    "target": 31,
+    "terrain": "S"
+   }
+  ]
+ },
+ "t32": {
+  "name": "Hidden Falls Adventure Park",
+  "state": "TX",
+  "difficulty": 7,
+  "stages": [
+   {
+    "target": 41,
+    "terrain": "R"
+   },
+   {
+    "target": 39,
+    "terrain": "W"
+   },
+   {
+    "target": 39,
+    "terrain": "R"
+   },
+   {
+    "target": 41,
+    "terrain": "W"
+   }
+  ]
+ },
+ "t33": {
+  "name": "Fins and Things",
+  "state": "UT",
+  "difficulty": 6,
+  "stages": [
+   {
+    "target": 33,
+    "terrain": "S"
+   },
+   {
+    "target": 30,
+    "terrain": "R"
+   },
+   {
+    "target": 32,
+    "terrain": "R"
+   }
+  ]
+ },
+ "t34": {
+  "name": "Hell's Revenge",
+  "state": "UT",
+  "difficulty": 9,
+  "stages": [
+   {
+    "target": 50,
+    "terrain": "R"
+   },
+   {
+    "target": 52,
+    "terrain": "R"
+   },
+   {
+    "target": 48,
+    "terrain": "S"
+   },
+   {
+    "target": 53,
+    "terrain": "R"
+   },
+   {
+    "target": 49,
+    "terrain": "S"
+   }
+  ]
+ },
+ "t35": {
+  "name": "Poison Spider",
+  "state": "UT",
+  "difficulty": 8,
+  "stages": [
+   {
+    "target": 41,
+    "terrain": "R"
+   },
+   {
+    "target": 42,
+    "terrain": "S"
+   },
+   {
+    "target": 39,
+    "terrain": "S"
+   },
+   {
+    "target": 40,
+    "terrain": "R"
+   }
+  ]
+ },
+ "t36": {
+  "name": "Pritchett Canyon",
+  "state": "UT",
+  "difficulty": 10,
+  "stages": [
+   {
+    "target": 53,
+    "terrain": "R"
+   },
+   {
+    "target": 50,
+    "terrain": "S"
+   },
+   {
+    "target": 53,
+    "terrain": "R"
+   },
+   {
+    "target": 52,
+    "terrain": "S"
+   },
+   {
+    "target": 51,
+    "terrain": "R"
+   }
+  ]
+ },
+ "t37": {
+  "name": "Top of the World",
+  "state": "UT",
+  "difficulty": 8,
+  "stages": [
+   {
+    "target": 38,
+    "terrain": "R"
+   },
+   {
+    "target": 39,
+    "terrain": "R"
+   },
+   {
+    "target": 40,
+    "terrain": "S"
+   },
+   {
+    "target": 41,
+    "terrain": "R"
+   }
+  ]
+ },
+ "t38": {
+  "name": "Peters Mill Run",
+  "state": "VA",
+  "difficulty": 3,
+  "stages": [
+   {
+    "target": 22,
+    "terrain": "M"
+   },
+   {
+    "target": 23,
+    "terrain": "R"
+   }
+  ]
+ },
+ "t39": {
+  "name": "Bearwallow",
+  "state": "WV",
+  "difficulty": 2,
+  "stages": [
+   {
+    "target": 18,
+    "terrain": "R"
+   }
+  ]
+ },
+ "t40": {
+  "name": "Rock Crawler",
+  "state": "WI",
+  "difficulty": 6,
+  "stages": [
+   {
+    "target": 32,
+    "terrain": "R"
+   },
+   {
+    "target": 33,
+    "terrain": "R"
+   },
+   {
+    "target": 32,
+    "terrain": "R"
+   }
+  ]
+ }
+}

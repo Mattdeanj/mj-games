@@ -1,0 +1,222 @@
+// Rig Hero: menus, saved progress, and starting a run.
+import * as THREE from "../vendor/three.module.min.js";
+import { RIGS, RIG, GEAR, GEAR_BY_ID, DEFAULT_GEAR, GEAR_SLOTS } from "./rigs.js";
+import { TERRAIN_NAMES } from "./surfaces.js";
+import { Input } from "./input.js";
+import { Sound } from "./audio.js";
+import { Game } from "./game.js";
+import { fmtTime } from "./hud.js";
+
+const ART = window.RH_ART || "../mud-steel-glory/assets/";
+const SAVE = "rig-hero-v1";
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const btn = (label, cls, fn) => { const b = el("button", "key " + (cls || ""), label); b.type = "button"; b.onclick = fn; return b; };
+const miles = m => (m / 1609.34).toFixed(1) + " mi";
+const feet = m => Math.round(m * 3.281).toLocaleString("en-US") + " ft";
+
+class App {
+  constructor() {
+    this.canvas = document.getElementById("view"); this.menu = document.getElementById("menu"); this.hudEl = document.getElementById("hud");
+    this.loading = document.getElementById("loading"); this.sheet = document.getElementById("sheet");
+    let s = {}; try { s = JSON.parse(localStorage.getItem(SAVE) || "{}"); } catch (e) { /* private mode: play without saving */ }
+    const coarse = matchMedia("(pointer: coarse)").matches;
+    this.save = Object.assign({ rig: "jeep-wrangler-jl", gear: DEFAULT_GEAR.slice(), best: {}, last: null }, s);
+    this.settings = Object.assign({ units: "mi", quality: coarse ? "medium" : "high", sound: true }, s.settings || {});
+    if (!RIG[this.save.rig]) this.save.rig = "jeep-wrangler-jl";
+    this.save.gear = this.save.gear.filter(g => GEAR_BY_ID[g]).slice(0, GEAR_SLOTS);
+    this.input = new Input(); this.sound = new Sound(); this.sound.on = this.settings.sound;
+    this.hooks = null; this.game = null; this.state = null;
+    this.params = new URLSearchParams(location.search);
+    try {
+      this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: !coarse, powerPreference: "high-performance" });
+      this.renderer.outputColorSpace = THREE.SRGBColorSpace; this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 0.82;
+    } catch (e) { this.noGL = true; }
+    addEventListener("resize", () => { this._fitKey = ""; });
+    this.boot();
+  }
+  persist() { try { localStorage.setItem(SAVE, JSON.stringify(Object.assign({}, this.save, { settings: this.settings }))); } catch (e) { /* ignore */ } }
+  fit() {
+    const w = this.canvas.clientWidth, h = this.canvas.clientHeight, cap = this.settings.quality === "low" ? 1 : this.settings.quality === "high" ? 2 : 1.5;
+    const pr = Math.min(window.devicePixelRatio || 1, cap), key = w + "x" + h + "@" + pr;
+    if (key !== this._fitKey && w && h) { this._fitKey = key; this.renderer.setPixelRatio(pr); this.renderer.setSize(w, h, false); }
+  }
+  stateName(id) { return this.catalog.states[id] || id; }
+
+  async boot() {
+    try { this.catalog = await (await fetch(new URL("../data/catalog.json", import.meta.url))).json(); }
+    catch (e) { this.menu.append(el("p", "lede", "Couldn't load the trail list. Check your connection and reload.")); return; }
+    if (this.noGL) { this.menu.append(el("p", "lede", "This browser can't show 3D graphics (WebGL is off), so the game can't run here.")); return; }
+    if (this.params.get("hook")) window.__rh = this;
+    const t = this.params.get("trail");
+    if (t && this.catalog.trails.find(x => x.id === t && x.built)) return this.drive(t, this.params.get("rig") || this.save.rig, (this.params.get("gear") || this.save.gear.join(",")).split(",").filter(Boolean));
+    this.home();
+  }
+  show(...nodes) { this.menu.hidden = false; this.menu.innerHTML = ""; const s = el("section", "screen"); s.append(...nodes); this.menu.append(s); this.menu.scrollTop = 0; return s; }
+  trailArt(t) { return "url(" + ART + "trails/" + t.id + ".webp)"; }
+  rigArt(r) { const m = { "jeep-wrangler-jl": "wrangler-392", "ford-bronco": "bronco-raptor" }; return ART + "rigs/" + (m[r.id] || r.id + "-print") + ".webp"; }
+
+  // ---------------------------------------------------------------- home
+  home() {
+    const built = this.catalog.trails.filter(t => t.built), rig = RIG[this.save.rig];
+    const nav = el("nav", "mj-switch"); nav.setAttribute("aria-label", "MJ Games");
+    if (!window.RH_STANDALONE) { nav.append(el("span", null, "MJ Games")); const tabs = el("div", "mj-tabs"); [["../../../", "Naval Warfare"], ["../mud-steel-glory/", "Mud, Steel & Glory"], ["./", "Rig Hero"]].forEach(([h, n], i) => { const a = el("a", "mj-tab", n); a.href = h; if (i === 2) a.setAttribute("aria-current", "page"); tabs.append(a); }); nav.append(tabs); }
+    const hero = el("header", "hero"), left = el("div");
+    left.append(el("p", "kicker", "A Mud, Steel & Glory driving game"));
+    const h1 = el("h1"); h1.append("Rig ", el("span", null, "Hero")); left.append(h1);
+    left.append(el("p", "lede", "The same rigs, trails and gear, but this time you're behind the wheel. Every trail is rebuilt from real elevation data. Shift into low, lock the diffs, air down, and pick your line."));
+    const acts = el("div", "home-actions"); acts.style.marginTop = "18px";
+    acts.append(btn("Pick a trail", "key-amber", () => this.trails()), btn("Garage", "", () => this.garage()), btn("How to drive", "", () => this.how()), btn("Settings", "", () => this.settingsSheet()));
+    left.append(acts);
+    const fig = el("figure", "hero-art"); fig.style.margin = "0"; fig.style.backgroundImage = "url(" + this.rigArt(rig) + ")"; fig.append(el("figcaption", null, "Your rig: " + rig.name + " " + rig.trim));
+    hero.append(left, fig);
+    const nodes = [nav, hero];
+    const next = built.find(t => t.id === this.save.last) || built.find(t => !this.save.best[t.id]) || built[0];
+    if (next) {
+      const p = el("div", "panel next-up"), img = el("img"); img.src = ART + "trails/" + next.id + ".webp"; img.alt = "";
+      const mid = el("div"); mid.append(el("p", "kicker", this.save.best[next.id] ? "Run it again" : this.save.last === next.id ? "Pick up where you left off" : "Start here"), el("h3", null, next.name), el("div", "sub", this.stateName(next.state) + " · difficulty " + next.difficulty + " · " + miles(next.built.length)));
+      p.append(img, mid, btn("Drive", "key-amber", () => this.drive(next.id))); nodes.push(p);
+    }
+    const done = Object.keys(this.save.best).length;
+    nodes.push(el("p", "sub", built.length + " of " + this.catalog.trails.length + " trails are built for driving so far. " + (done ? "You've finished " + done + "." : "")));
+    this.show(...nodes);
+  }
+
+  // ---------------------------------------------------------------- state and trail picker
+  trails(stateId) {
+    const cat = this.catalog, by = {};
+    cat.trails.forEach(t => (by[t.state] = by[t.state] || []).push(t));
+    const ready = s => by[s].some(t => t.built) ? 0 : 1;
+    const ids = Object.keys(cat.states).sort((a, b) => ready(a) - ready(b) || cat.states[a].localeCompare(cat.states[b]));
+    const firstBuilt = ids.find(s => by[s].some(t => t.built));
+    stateId = stateId || this.pickedState || (this.save.last && cat.trails.find(t => t.id === this.save.last).state) || firstBuilt || ids[0];
+    this.pickedState = stateId;
+    const bar = el("div", "bar"); bar.append(btn("Back", "key-small", () => this.home()), el("h2", null, "Pick a state, then a trail"));
+    const grid = el("div", "states"); grid.setAttribute("role", "group"); grid.setAttribute("aria-label", "States");
+    ids.forEach(s => {
+      const n = by[s].length, b = by[s].filter(t => t.built).length, c = el("button", "chipbtn" + (b ? "" : " none")); c.type = "button";
+      c.append(cat.states[s], el("small", null, b ? (b === n ? n + (n > 1 ? " trails" : " trail") : b + " of " + n + " ready") : "not mapped yet"));
+      c.setAttribute("aria-pressed", s === stateId); c.onclick = () => this.trails(s); grid.append(c);
+    });
+    const list = el("div", "trail-list");
+    by[stateId].forEach(t => {
+      const c = el("article", "panel trail"), art = el("div", "art"); art.style.backgroundImage = this.trailArt(t); art.append(el("span", "diff", "Difficulty " + t.difficulty));
+      const body = el("div", "body"); body.append(el("h3", null, t.name));
+      const chips = el("div", "chips"); t.stages.forEach(s => chips.append(el("span", "chip t-" + s.terrain, TERRAIN_NAMES[s.terrain] + " " + s.target))); body.append(chips);
+      const foot = el("div", "foot");
+      if (t.built) {
+        const f = el("div", "facts"); f.innerHTML = "<span><b>" + miles(t.built.length) + "</b></span><span><b>" + feet(t.built.gain) + "</b> of climbing</span>"; body.append(f);
+        body.append(el("div", "sub", t.built.lidar > 0.85 ? "Ground from 1-metre lidar." : t.built.lidar > 0.2 ? "Ground from 1-metre lidar for " + Math.round(t.built.lidar * 100) + "% of the trail, 10-metre data for the rest." : "Ground from 10-metre elevation data (no lidar here yet)." + (t.built.approx ? " Route is approximate." : "")));
+        const best = this.save.best[t.id];
+        foot.append(best ? el("span", "medal " + best.medal, best.medal + " · " + best.total + " pts") : el("span", "sub", "Not driven yet"), btn("Drive", "key-amber key-small", () => this.drive(t.id)));
+      } else { body.append(el("div", "sub", "Not mapped yet.")); }
+      body.append(foot); c.append(art, body); list.append(c);
+    });
+    this.show(bar, grid, el("h3", null, cat.states[stateId]), list);
+  }
+
+  // ---------------------------------------------------------------- garage
+  garage() {
+    const bar = el("div", "bar"); bar.append(btn("Back", "key-small", () => this.home()), el("h2", null, "Garage"));
+    const wrap = el("div", "garage"), left = el("div"); left.style.display = "flex"; left.style.flexDirection = "column"; left.style.gap = "10px";
+    const grid = el("div", "rig-grid"), detail = el("div", "panel rig-detail");
+    const max = k => Math.max(...RIGS.map(r => r[k]));
+    const draw = () => {
+      const r = RIG[this.save.rig]; detail.innerHTML = "";
+      const img = el("img"); img.src = this.rigArt(r); img.alt = r.name;
+      detail.append(img, el("h3", null, r.name), el("div", "sub", r.trim));
+      const stat = (label, frac, text) => { const s = el("div", "stat"), m = el("div", "meter"), i = el("i"); i.style.width = Math.round(frac * 100) + "%"; m.append(i); s.append(el("span", null, label), m, el("b", null, text)); detail.append(s); };
+      stat("Pulling force", r.tq * r.low / (r.tire * 0.0127) / r.mass / 16, Math.round(r.tq * r.low / (r.tire * 0.0127) / r.mass / 9.81 * 10) / 10 + " g");
+      stat("Power", r.kw / max("kw"), Math.round(r.kw * 1.341) + " hp");
+      stat("Weight", r.mass / max("mass"), Math.round(r.mass * 2.2046).toLocaleString("en-US") + " lb");
+      stat("Clearance", r.clr / max("clr"), (r.clr * 39.37).toFixed(1) + " in");
+      stat("Tires", r.tire / 40, r.tire + " in");
+      stat("Wheel travel", r.travel / max("travel"), (r.travel * 39.37).toFixed(1) + " in");
+      stat("Wheelbase", r.wb / max("wb"), (r.wb * 39.37).toFixed(0) + " in");
+      [...grid.children].forEach(c => c.setAttribute("aria-pressed", c.dataset.id === r.id));
+    };
+    RIGS.forEach(r => { const c = el("button", "card-pick"); c.type = "button"; c.dataset.id = r.id; const i = el("img"); i.src = this.rigArt(r); i.alt = ""; i.loading = "lazy"; c.append(i, el("span", null, r.name)); c.onclick = () => { this.save.rig = r.id; this.persist(); draw(); }; grid.append(c); });
+    const gh = el("h3"), gg = el("div", "gear-grid");
+    const drawGear = () => { gh.textContent = "Gear: " + this.save.gear.length + " of " + GEAR_SLOTS + " slots"; [...gg.children].forEach(c => c.setAttribute("aria-pressed", this.save.gear.includes(c.dataset.id))); };
+    GEAR.forEach(g => {
+      const c = el("button", "card-pick gear-pick"); c.type = "button"; c.dataset.id = g.id; const i = el("img"); i.src = ART + "gear/prints/" + g.id + ".webp"; i.alt = ""; i.loading = "lazy";
+      const d = el("div"); d.append(el("b", null, g.name), el("small", null, g.drive)); c.append(i, d);
+      c.onclick = () => { const k = this.save.gear.indexOf(g.id); if (k >= 0) this.save.gear.splice(k, 1); else if (this.save.gear.length < GEAR_SLOTS) this.save.gear.push(g.id); else { gh.textContent = "All " + GEAR_SLOTS + " slots are full. Take one off first."; return; } this.persist(); drawGear(); };
+      gg.append(c);
+    });
+    left.append(el("h3", null, "Rig"), grid);
+    wrap.append(left, detail);
+    this.show(bar, wrap, gh, gg); draw(); drawGear();
+  }
+
+  how() {
+    const bar = el("div", "bar"); bar.append(btn("Back", "key-small", () => this.home()), el("h2", null, "How to drive"));
+    const g = el("div", "how");
+    [["Drive", "W A S D or the arrow keys; Space is the handbrake. Hold the brake at a stop to reverse. On a phone, steer with the pad on the left and use the pedals on the right. A gamepad works too."],
+      ["Transfer case", "2H drives the rear wheels. 4H drives all four. 4L is low range: walking pace, with two to three times the pulling force and strong engine braking downhill. Stop to shift in or out of 4L."],
+      ["Lockers", "An open axle can only pull as hard as its tyre with the least grip. Lift a wheel and that axle is done. A locker makes both wheels turn together, so the one on the ground keeps pulling. Locked axles fight you in turns."],
+      ["Sway bar", "Disconnected, the front axle can droop and stuff further, which keeps tyres on the ground over ledges. It reconnects by itself at speed."],
+      ["Tire pressure", "Lower pressure means a longer footprint: more grip on rock and far less digging in sand, mud and snow. At 12 psi, corner gently or the tyre can come off the rim."],
+      ["Terrain mode", "Matches throttle and traction control to the ground. The right mode sends more drive across an open axle."],
+      ["Recovery", "Dug in? Lay traction boards or dig. Out of grip on a climb? Hook the winch up the trail. Rolled it? Back to trail sets the rig upright for 30 seconds."],
+      ["Scoring", "Each stage is worth its number from the board game if you clear it clean. Resets cost a quarter each. Time and a tidy rig add bonus points at the end."]
+    ].forEach(([t, p]) => { const c = el("div", "panel"); c.append(el("h3", null, t), el("p", null, p)); g.append(c); });
+    const cr = el("p", "credits"); cr.innerHTML = "Trail lines © OpenStreetMap contributors, via Overture Maps (ODbL). Elevation: USGS 3D Elevation Program lidar and Mapzen terrain tiles on AWS. Ground colour: Copernicus Sentinel-2. Trails are rebuilt from that data, then given the board game's stages; rock gardens, mud, sand, snow and water crossings are placed for the game and are not surveyed.";
+    this.show(bar, g, cr);
+  }
+
+  // ---------------------------------------------------------------- sheets
+  openSheet(...nodes) { this.sheet.hidden = false; this.sheet.innerHTML = ""; const b = el("div", "panel sheet-box"); b.append(...nodes); this.sheet.append(b); const f = b.querySelector("button"); if (f) f.focus(); return b; }
+  closeSheet() { this.sheet.hidden = true; this.sheet.innerHTML = ""; }
+  settingsRows(onChange) {
+    const rows = [], opt = (label, key, opts) => { const r = el("div", "row"); r.append(el("span", "lab", label)); opts.forEach(([v, n]) => { const b = btn(n, "key-small", () => { this.settings[key] = v; this.persist(); this._fitKey = ""; this.sound.setOn(this.settings.sound); [...r.querySelectorAll("button")].forEach(x => x.setAttribute("aria-pressed", x === b)); if (onChange) onChange(key); }); b.setAttribute("aria-pressed", this.settings[key] === v); r.append(b); }); rows.push(r); };
+    opt("Speed", "units", [["mi", "mph"], ["km", "km/h"]]);
+    opt("Graphics", "quality", [["low", "Low"], ["medium", "Medium"], ["high", "High"]]);
+    opt("Sound", "sound", [[true, "On"], [false, "Off"]]);
+    return rows;
+  }
+  settingsSheet() { this.openSheet(el("h2", null, "Settings"), ...this.settingsRows(), el("p", "sub", "Graphics changes apply to the next run."), btn("Done", "key-amber", () => this.closeSheet())); }
+  paused(on) {
+    if (!on) return this.closeSheet();
+    const g = this.game, help = el("div", "keys-help");
+    [["W A S D", "Drive"], ["Space", "Handbrake"], ["1 2 3", "2H, 4H, 4L"], ["F  R", "Front and rear lockers"], ["B", "Sway bar"], ["T", "Tire pressure"], ["M", "Terrain mode"], ["X  V  H", "Winch, boards, dig"], ["N", "Repair"], ["C", "Camera"], ["⌫", "Back to trail"]].forEach(([k, t]) => { const kb = el("kbd", null, k); help.append(kb, el("span", null, t)); });
+    this.openSheet(el("h2", null, "Paused"), el("p", "sub", g.world.meta.name + " · " + fmtTime(g.clock) + " · " + g.points + " points"),
+      btn("Resume", "key-amber", () => g.togglePause()),
+      (() => { const r = el("div", "row"); r.append(btn("Last checkpoint", "", () => { g.togglePause(); g.reset(true); }), btn("Restart trail", "", () => { this.closeSheet(); this.drive(g.trailId); }), btn("Quit to trails", "", () => { this.closeSheet(); this.quit(); })); return r; })(),
+      ...this.settingsRows(k => { if (k === "units") g.hud.unit.textContent = this.settings.units === "km" ? "km/h" : "mph"; }), help);
+  }
+  finished(r) {
+    const t = this.catalog.trails.find(x => x.id === r.trail), best = this.save.best[r.trail];
+    if (!best || r.total > best.total) this.save.best[r.trail] = { total: r.total, medal: r.medal, time: Math.round(r.time), damage: r.damage, rig: r.rig };
+    this.persist();
+    const dl = el("dl", "result"), row = (a, b, cls) => { const dt = el("dt", cls, a), dd = el("dd", cls, b); dl.append(dt, dd); };
+    row("Stages", r.stagePoints + " pts"); row("Time " + fmtTime(r.time) + " (par " + fmtTime(r.par) + ")", "+" + r.timeBonus); row("Damage " + r.damage + " of 100", "+" + r.careBonus);
+    row("Resets", String(r.resets)); row("Total", r.total + " of " + r.max, "total");
+    this.openSheet(el("p", "kicker", t.name + " · " + this.stateName(t.state)), el("h2", null, "Trail claimed"), el("span", "medal " + r.medal, r.medal + " medal"), dl,
+      (() => { const row2 = el("div", "row"); row2.append(btn("Pick another trail", "key-amber", () => { this.closeSheet(); this.quit(); }), btn("Drive it again", "", () => { this.closeSheet(); this.drive(r.trail); })); return row2; })());
+  }
+
+  // ---------------------------------------------------------------- running a trail
+  async drive(trailId, rigId, gear) {
+    if (this.game) { this.game.dispose(); this.game = null; }
+    const t = this.catalog.trails.find(x => x.id === trailId);
+    this.menu.hidden = true; this.loading.hidden = false;
+    document.getElementById("load-title").textContent = t.name;
+    const bar = document.getElementById("load-bar"), text = document.getElementById("load-text");
+    this.save.last = trailId; this.persist();
+    this.fit();
+    try {
+      const g = new Game(this, trailId, rigId || this.save.rig, gear || this.save.gear);
+      await g.load((f, msg) => { bar.style.width = Math.round(f * 100) + "%"; text.textContent = msg; });
+      this.game = g; this.loading.hidden = true;
+      this.sound.start(g.rig.ev);
+      g.start(); this.state = "drive";
+    } catch (e) {
+      console.error(e);
+      this.loading.hidden = true; this.hudEl.hidden = true;
+      this.trails(t.state);
+      this.openSheet(el("h2", null, "That trail didn't load"), el("p", "sub", String(e.message || e)), btn("OK", "key-amber", () => this.closeSheet()));
+    }
+  }
+  quit() { if (this.game) { const s = this.game.world.meta.state; this.game.dispose(); this.game = null; this.renderer.clear(); this.trails(s); } this.state = "menu"; }
+}
+new App();

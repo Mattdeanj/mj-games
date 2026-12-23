@@ -1,0 +1,51 @@
+// Keyboard, touch and gamepad, folded into one set of driving inputs.
+export class Input {
+  constructor() {
+    this.keys = new Set(); this.touch = { steer: 0, gas: 0, brake: 0 }; this.pressed = []; this.steer = 0;
+    this.reverse = false; this.holdBrake = 0; this.tilt = false;
+    addEventListener("keydown", e => {
+      if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+      if (!this.keys.has(e.code)) this.pressed.push(e.code);
+      this.keys.add(e.code);
+      if (/^(Arrow|Space)/.test(e.code)) e.preventDefault();
+    });
+    addEventListener("keyup", e => this.keys.delete(e.code));
+    addEventListener("blur", () => this.keys.clear());
+  }
+  // One-shot key presses since the last call.
+  take() { const p = this.pressed; this.pressed = []; return p; }
+  // dt seconds, forward speed m/s -> { drive, brake, steer, reverse, handbrake }
+  read(dt, fwdSpeed) {
+    const k = this.keys;
+    let gas = (k.has("KeyW") || k.has("ArrowUp")) ? 1 : 0, brk = (k.has("KeyS") || k.has("ArrowDown")) ? 1 : 0;
+    let st = (k.has("KeyD") || k.has("ArrowRight") ? 1 : 0) - (k.has("KeyA") || k.has("ArrowLeft") ? 1 : 0);
+    let hand = k.has("Space");
+    let analog = false;
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    for (const p of pads) {
+      if (!p) continue;
+      const ax = Math.abs(p.axes[0]) > 0.12 ? p.axes[0] : 0;
+      if (ax) { st = ax; analog = true; }
+      const rt = p.buttons[7] ? p.buttons[7].value : 0, lt = p.buttons[6] ? p.buttons[6].value : 0;
+      if (rt > 0.05) gas = rt; if (lt > 0.05) brk = lt;
+      if (p.buttons[0] && p.buttons[0].pressed) hand = true;
+      this.padButtons(p);
+    }
+    if (this.touch.gas) gas = this.touch.gas; if (this.touch.brake) brk = this.touch.brake;
+    if (this.touch.steer) { st = this.touch.steer; analog = true; }
+    // keys steer gradually; sticks and the touch wheel go straight through
+    if (analog) this.steer = st; else { const rate = (st === 0 ? 4 : 2.6) * dt; this.steer += Math.max(-rate, Math.min(rate, st - this.steer)); }
+    // the brake doubles as reverse once the rig has stopped
+    if (brk > 0.1 && gas < 0.1 && Math.abs(fwdSpeed) < 0.4) { this.holdBrake += dt; if (this.holdBrake > 0.25) this.reverse = true; }
+    else this.holdBrake = 0;
+    if (gas > 0.1 && this.reverse && fwdSpeed > -0.6) this.reverse = false;
+    let drive, brake;
+    if (this.reverse) { drive = -brk; brake = gas; } else { drive = gas; brake = brk; }
+    return { drive, brake, steer: this.steer, reverse: this.reverse, handbrake: hand };
+  }
+  padButtons(p) {
+    this._pb = this._pb || [];
+    const map = { 1: "KeyX", 2: "KeyR", 3: "KeyF", 4: "Digit2", 5: "Digit3", 9: "Escape", 12: "KeyT", 13: "KeyM", 14: "KeyB", 15: "KeyC" };
+    for (const i in map) { const d = p.buttons[i] && p.buttons[i].pressed; if (d && !this._pb[i]) this.pressed.push(map[i]); this._pb[i] = d; }
+  }
+}

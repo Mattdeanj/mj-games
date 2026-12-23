@@ -1,0 +1,675 @@
+#!/usr/bin/env python3
+"""Rig Hero: bake one trail from open map data into the files the game loads.
+
+  python3 tools/rig-hero/bake.py t34            # one trail
+  python3 tools/rig-hero/bake.py all            # every trail in trails.py
+
+Sources (all public, no key):
+  - Trail line:  Overture Maps transportation segments (OpenStreetMap ways), via ovt.py
+  - Elevation:   USGS 3DEP 1 m lidar DEM (prd-tnm S3 bucket) near the trail;
+                 Mapzen/AWS "terrarium" terrain tiles (USGS 10 m) for the surroundings
+  - Ground colour and vegetation: Sentinel-2 L2A cloud-optimised GeoTIFFs (Element 84 bucket)
+
+Output: client/games/rig-hero/data/<id>/  (meta.json, near-*.png, surf-*.png, mid-*.png, far.png, color.jpg)
+Cache:  $RH_CACHE (default ../rh-data beside the repo): downloads are kept, so a re-bake is offline.
+
+Local frame: x east, z south (so north is -z), metres from the trailhead. Heights in metres (NAVD88).
+"""
+import os, sys, json, math, io, re, hashlib, time
+import numpy as np
+from PIL import Image
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(os.path.dirname(HERE))
+CACHE = os.environ.get("RH_CACHE", os.path.join(os.path.dirname(REPO), "rh-data"))
+OUT = os.path.join(REPO, "client", "games", "rig-hero", "data")
+sys.path.insert(0, HERE)
+os.makedirs(CACHE, exist_ok=True)
+
+os.environ.update(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR", CPL_VSIL_CURL_ALLOWED_EXTENSIONS=".tif",
+                  GDAL_HTTP_MULTIRANGE="YES", GDAL_HTTP_MERGE_CONSECUTIVE_RANGES="YES", GDAL_HTTP_MAX_RETRY="4")
+_ca = os.path.expanduser("~/.ccr/ca-bundle.crt")
+if os.path.exists(_ca): os.environ.setdefault("CURL_CA_BUNDLE", _ca)
+
+import requests, pyproj, rasterio
+from rasterio.windows import Window
+from scipy import ndimage
+from scipy.spatial import cKDTree
+
+NEAR = 128      # near tile size, m (1 m samples, 129 x 129 with shared edges)
+MID = 2048      # mid tile size, m (8 m samples, 257 x 257)
+MIDRES = 8
+HQ = 0.02       # height quantum in the PNGs, m
+CORRIDOR = 76   # near tiles are kept within this distance of the trail, m
+MIDREACH = 1700
+PACK = 24       # near tiles per pack file
+
+# surface classes (also in js/surfaces.js)
+DIRT, ROCK, SAND, MUD, SNOW, GRASS, GRAVEL, BED = range(8)
+TERRAIN_CLASS = {"R": ROCK, "S": SAND, "W": BED, "N": SNOW, "M": MUD}
+
+
+def log(*a):
+    print(*a, file=sys.stderr, flush=True)
+
+
+# ---------------------------------------------------------------- noise
+def _hash(ix, iz, seed):
+    h = (ix.astype(np.int64) * 374761393 + iz.astype(np.int64) * 668265263 + (seed * 1013904223) % 2147483647) & 0xFFFFFFFF
+    h = ((h ^ (h >> 13)) * 1274126177) & 0xFFFFFFFF
+    h = h ^ (h >> 16)
+    return (h & 0xFFFF) / 65535.0
+
+
+def vnoise(x, z, scale, seed=1):
+    """Smooth value noise in [0,1]."""
+    x = x / scale; z = z / scale
+    ix = np.floor(x); iz = np.floor(z)
+    fx = x - ix; fz = z - iz
+    fx = fx * fx * (3 - 2 * fx); fz = fz * fz * (3 - 2 * fz)
+    a = _hash(ix, iz, seed); b = _hash(ix + 1, iz, seed); c = _hash(ix, iz + 1, seed); d = _hash(ix + 1, iz + 1, seed)
+    return (a + (b - a) * fx) * (1 - fz) + (c + (d - c) * fx) * fz
+
+
+def fbm(x, z, scale, seed=1, octaves=4):
+    out = 0; amp = 1; tot = 0
+    for o in range(octaves):
+        out = out + amp * vnoise(x, z, scale / (2 ** o), seed + o * 17); tot += amp; amp *= 0.5
+    return out / tot
+
+
+def smooth(a, b, x):
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+# ---------------------------------------------------------------- elevation sources
+_idx = None
+def idx1m():
+    global _idx
+    if _idx is None:
+        p = os.path.join(CACHE, "idx1m.json")
+        if not os.path.exists(p):
+            raise SystemExit("Missing %s: run tools/rig-hero/idx1m.py in the cache folder first." % p)
+        _idx = json.load(open(p))
+    return _idx
+
+
+def _year(key):
+    m = re.findall(r"(20\d\d)", key.split("/")[4])
+    return int(m[-1]) if m else 0
+
+
+def read1m(zone, e0, n0, w, h):
+    """1 m lidar heights for pixel centres e0+i, n0-j (i<w, j<h). NaN where there is none."""
+    ck = os.path.join(CACHE, "dem1m", "%d_%.1f_%.1f_%d_%d.npy" % (zone, e0, n0, w, h))
+    if os.path.exists(ck): return np.load(ck)
+    os.makedirs(os.path.dirname(ck), exist_ok=True)
+    out = np.full((h, w), np.nan, np.float32)
+    idx = idx1m()
+    for tx in range(int((e0 - 6) // 10000), int((e0 + w + 6) // 10000) + 1):
+        for ty in range(int(math.ceil((n0 - h - 6) / 10000)), int(math.ceil((n0 + 6) / 10000)) + 1):
+            for key in sorted(idx.get("%d_%d_%d" % (zone, tx, ty), []), key=_year, reverse=True):
+                if not np.isnan(out).any(): break
+                for attempt in range(4):
+                    try:
+                        with rasterio.open("/vsicurl/https://prd-tnm.s3.amazonaws.com/" + key) as d:
+                            T = d.transform
+                            c0 = int(round((e0 - T.c) / T.a - 0.5)); r0 = int(round((T.f - n0) / -T.e - 0.5))
+                            ca, cb = max(c0, 0), min(c0 + w, d.width); ra, rb = max(r0, 0), min(r0 + h, d.height)
+                            if ca >= cb or ra >= rb: break
+                            a = d.read(1, window=Window(ca, ra, cb - ca, rb - ra)).astype(np.float32)
+                            if d.nodata is not None: a[a == d.nodata] = np.nan
+                            a[a < -1000] = np.nan
+                            sub = out[ra - r0:rb - r0, ca - c0:cb - c0]
+                            m = np.isnan(sub); sub[m] = a[m]
+                        break
+                    except Exception as ex:
+                        log("   retry", key.split("/")[-1], ex); time.sleep(2)
+    np.save(ck, out)
+    return out
+
+
+def terr_tile(z, x, y):
+    ck = os.path.join(CACHE, "terr", "%d_%d_%d.png" % (z, x, y))
+    if not os.path.exists(ck):
+        os.makedirs(os.path.dirname(ck), exist_ok=True)
+        for attempt in range(5):
+            try:
+                r = requests.get("https://s3.amazonaws.com/elevation-tiles-prod/terrarium/%d/%d/%d.png" % (z, x, y), timeout=60)
+                r.raise_for_status(); open(ck, "wb").write(r.content); break
+            except Exception as ex:
+                err = ex; time.sleep(1.5)
+        else: raise err
+    a = np.asarray(Image.open(ck).convert("RGB")).astype(np.float32)
+    return a[..., 0] * 256 + a[..., 1] + a[..., 2] / 256 - 32768
+
+
+class Terr:
+    """Bilinear sampler over a mosaic of terrarium tiles."""
+    def __init__(self, z, lon0, lat0, lon1, lat1):
+        self.z = z; n = 2 ** z
+        fx = lambda lon: (lon + 180) / 360 * n
+        fy = lambda lat: (1 - math.asinh(math.tan(math.radians(lat))) / math.pi) / 2 * n
+        self.x0 = int(fx(lon0)); x1 = int(fx(lon1)); self.y0 = int(fy(lat1)); y1 = int(fy(lat0))
+        from concurrent.futures import ThreadPoolExecutor
+        jobs = [(x, y) for y in range(self.y0, y1 + 1) for x in range(self.x0, x1 + 1)]
+        with ThreadPoolExecutor(16) as ex: tiles = list(ex.map(lambda j: terr_tile(z, j[0], j[1]), jobs))
+        W = x1 - self.x0 + 1; H = y1 - self.y0 + 1
+        self.a = np.zeros((H * 256, W * 256), np.float32)
+        for (x, y), t in zip(jobs, tiles): self.a[(y - self.y0) * 256:(y - self.y0 + 1) * 256, (x - self.x0) * 256:(x - self.x0 + 1) * 256] = t
+    def sample(self, lon, lat):
+        n = 2 ** self.z
+        px = ((lon + 180) / 360 * n - self.x0) * 256 - 0.5
+        py = ((1 - np.arcsinh(np.tan(np.radians(lat))) / math.pi) / 2 * n - self.y0) * 256 - 0.5
+        return ndimage.map_coordinates(self.a, [py, px], order=1, mode="nearest")
+
+
+# ---------------------------------------------------------------- Sentinel-2
+def s2_scene(lat, lon):
+    import mgrs
+    g = mgrs.MGRS().toMGRS(lat, lon, MGRSPrecision=0)
+    zone, band, sq = g[:-3].strip(), g[-3], g[-2:]
+    zone = str(int(zone))
+    ck = os.path.join(CACHE, "s2", "%s%s%s.json" % (zone, band, sq))
+    if os.path.exists(ck): return json.load(open(ck))
+    os.makedirs(os.path.dirname(ck), exist_ok=True)
+    B = "https://sentinel-cogs.s3.us-west-2.amazonaws.com/"
+    scenes = []
+    for yr in (2025, 2024):
+        for mo in (7, 8, 9, 6):
+            t = requests.get(B, params={"list-type": "2", "delimiter": "/", "prefix": "sentinel-s2-l2a-cogs/%s/%s/%s/%d/%d/" % (zone, band, sq, yr, mo)}, timeout=60).text
+            scenes += re.findall(r"<Prefix>(sentinel-s2-l2a-cogs/[^<]+L2A/)</Prefix>", t)
+    def info(p):
+        try:
+            d = requests.get(B + p + p.rstrip("/").split("/")[-1] + ".json", timeout=60).json()["properties"]
+            return (d.get("eo:cloud_cover", 100) + d.get("s2:nodata_pixel_percentage", 0) * 2 + d.get("s2:snow_ice_percentage", 0) + d.get("s2:cloud_shadow_percentage", 0), p)
+        except Exception: return (999, p)
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(16) as ex: res = sorted(ex.map(info, scenes))
+    best = {"prefix": B + res[0][1], "score": res[0][0]} if res else None
+    json.dump(best, open(ck, "w"))
+    return best
+
+
+def s2_read(lat, lon, tr_inv, x0, z0, x1, z1, e_org, n_org, res=10):
+    """Colour (TCI) and NDVI on a local grid of `res` m covering x0..x1, z0..z1. Returns (rgb uint8, ndvi float) or None."""
+    try:
+        sc = s2_scene(lat, lon)
+        if not sc or sc["score"] > 60: return None
+        W = int((x1 - x0) / res); H = int((z1 - z0) / res)
+        xs = x0 + (np.arange(W) + 0.5) * res; zs = z0 + (np.arange(H) + 0.5) * res
+        X, Z = np.meshgrid(xs, zs)
+        lon_g, lat_g = tr_inv.transform(e_org + X, n_org - Z)
+        ck = os.path.join(CACHE, "s2", hashlib.md5(("%s %s %s %s %s %s %s" % (sc["prefix"], x0, z0, x1, z1, e_org, n_org)).encode()).hexdigest() + ".npz")
+        if os.path.exists(ck):
+            d = np.load(ck); return d["rgb"], d["ndvi"]
+        out = {}
+        for band in ("TCI", "B04", "B08"):
+            with rasterio.open("/vsicurl/" + sc["prefix"] + band + ".tif") as d:
+                to = pyproj.Transformer.from_crs(4326, d.crs, always_xy=True)
+                E, N = to.transform(lon_g, lat_g)
+                T = d.transform
+                col = (E - T.c) / T.a - 0.5; row = (T.f - N) / -T.e - 0.5
+                c0 = max(int(col.min()) - 2, 0); c1 = min(int(col.max()) + 3, d.width); r0 = max(int(row.min()) - 2, 0); r1 = min(int(row.max()) + 3, d.height)
+                if c1 <= c0 or r1 <= r0: return None
+                a = d.read(window=Window(c0, r0, c1 - c0, r1 - r0)).astype(np.float32)
+                out[band] = np.stack([ndimage.map_coordinates(a[i], [row - r0, col - c0], order=1, mode="nearest") for i in range(a.shape[0])])
+        rgb = np.clip(np.moveaxis(out["TCI"], 0, 2), 0, 255).astype(np.uint8)
+        red = np.maximum(out["B04"][0] - 1000, 1); nir = np.maximum(out["B08"][0] - 1000, 1)   # L2A offset since 2022
+        ndvi = ((nir - red) / (nir + red)).astype(np.float32)
+        np.savez_compressed(ck, rgb=rgb, ndvi=ndvi)
+        return rgb, ndvi
+    except Exception as ex:
+        log("  Sentinel-2 unavailable:", ex)
+        return None
+
+
+# ---------------------------------------------------------------- bake
+def bake(tid):
+    import trails
+    T = trails.TRAILS[tid]
+    if not T.get("route"):
+        log(tid, T["name"], ": no route yet (%s)" % T.get("note", "not located")); return None
+    t_start = time.time()
+    log("==", tid, T["name"])
+    ll, length, named = trails.route_for(tid)
+    lon0, lat0 = ll[0]
+    zone = int((lon0 + 180) // 6) + 1
+    tr = pyproj.Transformer.from_crs(4326, 26900 + zone, always_xy=True)
+    tr_inv = pyproj.Transformer.from_crs(26900 + zone, 4326, always_xy=True)
+    E, N = tr.transform([p[0] for p in ll], [p[1] for p in ll])
+    E = np.array(E); N = np.array(N)
+    e_org = math.floor(E[0]) + 0.5; n_org = math.floor(N[0]) + 0.5
+    px = E - e_org; pz = -(N - n_org)
+    # resample every metre, smooth the corners of the mapped line a little
+    seg = np.hypot(np.diff(px), np.diff(pz)); keep = np.r_[True, seg > 0.01]
+    px, pz = px[keep], pz[keep]
+    s = np.r_[0, np.cumsum(np.hypot(np.diff(px), np.diff(pz)))]
+    L = float(s[-1]); n = int(L) + 1
+    si = np.linspace(0, L, n)
+    px = ndimage.gaussian_filter1d(np.interp(si, s, px), 2.5, mode="nearest")
+    pz = ndimage.gaussian_filter1d(np.interp(si, s, pz), 2.5, mode="nearest")
+    s = np.r_[0, np.cumsum(np.hypot(np.diff(px), np.diff(pz)))]; L = float(s[-1])
+    tree = cKDTree(np.c_[px, pz])
+    log("  route %.1f km, %d%% on named ways" % (L / 1000, 100 * named / max(length, 1)))
+
+    # --- which tiles
+    near = set()
+    for x, z in zip(px[::8], pz[::8]):
+        for dx in (-CORRIDOR, 0, CORRIDOR):
+            for dz in (-CORRIDOR, 0, CORRIDOR):
+                near.add((int((x + dx) // NEAR), int((z + dz) // NEAR)))
+    # keep only tiles truly within reach of the line
+    def tile_dist(t):
+        cx = (t[0] + 0.5) * NEAR; cz = (t[1] + 0.5) * NEAR
+        return tree.query([cx, cz])[0]
+    near = {t for t in near if tile_dist(t) < CORRIDOR + NEAR * 0.71}
+    mid = set()
+    for x, z in zip(px[::50], pz[::50]):
+        for dx in (-MIDREACH, 0, MIDREACH):
+            for dz in (-MIDREACH, 0, MIDREACH):
+                mid.add((int((x + dx) // MID), int((z + dz) // MID)))
+    mx0 = min(t[0] for t in mid); mx1 = max(t[0] for t in mid) + 1; mz0 = min(t[1] for t in mid); mz1 = max(t[1] for t in mid) + 1
+    log("  %d near tiles, %d mid tiles" % (len(near), len(mid)))
+
+    # --- mid source heights (8 m grid over the whole mid bbox)
+    gw = (mx1 - mx0) * MID // MIDRES + 1; gh = (mz1 - mz0) * MID // MIDRES + 1
+    gx = mx0 * MID + np.arange(gw) * MIDRES; gz = mz0 * MID + np.arange(gh) * MIDRES
+    GX, GZ = np.meshgrid(gx, gz)
+    glon, glat = tr_inv.transform(e_org + GX, n_org - GZ)
+    tz = 14 if max(gw, gh) * MIDRES < 30000 else 13
+    terr = Terr(tz, glon.min() - 0.002, glat.min() - 0.002, glon.max() + 0.002, glat.max() + 0.002)
+    midh = terr.sample(glon, glat).astype(np.float32)
+    midh = ndimage.gaussian_filter(midh, 0.6)
+    # --- far: one square around everything
+    fx0 = mx0 * MID - 14000; fz0 = mz0 * MID - 14000
+    fsize = max((mx1 - mx0) * MID, (mz1 - mz0) * MID) + 28000
+    fn = 257; fres = fsize / (fn - 1)
+    FX, FZ = np.meshgrid(fx0 + np.arange(fn) * fres, fz0 + np.arange(fn) * fres)
+    flon, flat = tr_inv.transform(e_org + FX, n_org - FZ)
+    zf = int(np.clip(round(math.log2(40075000 * math.cos(math.radians(lat0)) / 256 / fres)), 7, 12))
+    farh = Terr(zf, flon.min() - 0.01, flat.min() - 0.01, flon.max() + 0.01, flat.max() + 0.01).sample(flon, flat)
+    farh = np.maximum(farh, -50)
+    fbase = math.floor(float(farh.min()))
+    midcov = np.zeros((mz1 - mz0, mx1 - mx0), bool)
+    for (tx_, tz_) in mid: midcov[tz_ - mz0, tx_ - mx0] = True
+    dm = ndimage.distance_transform_edt(np.pad(np.kron(midcov, np.ones((16, 16), bool)), 1))[1:-1, 1:-1] * (MID / 16)
+    dmg = ndimage.zoom(dm.astype(np.float32), (gh / dm.shape[0], gw / dm.shape[1]), order=1)
+    far_at_mid = ndimage.map_coordinates(farh.astype(np.float32), [(GZ - fz0) / fres, (GX - fx0) / fres], order=1, mode="nearest")
+    wmid = smooth(60, 520, dmg)
+    midh = (far_at_mid + (midh - far_at_mid) * wmid).astype(np.float32)
+    def mid_bilinear(X, Z):
+        return ndimage.map_coordinates(midh, [(Z - gz[0]) / MIDRES, (X - gx[0]) / MIDRES], order=1, mode="nearest")
+    # distance (m) inside the near coverage, for blending lidar into the coarse surface
+    cov = np.zeros(((mz1 - mz0) * MID // NEAR, (mx1 - mx0) * MID // NEAR), bool)
+    for (tx, tzz) in near:
+        r = tzz - mz0 * MID // NEAR; c = tx - mx0 * MID // NEAR
+        if 0 <= r < cov.shape[0] and 0 <= c < cov.shape[1]: cov[r, c] = True
+    covf = np.kron(cov, np.ones((8, 8), bool))                       # 16 m cells
+    dist_in = ndimage.distance_transform_edt(np.pad(covf, 1))[1:-1, 1:-1] * (NEAR / 8)
+    def edge_dist(X, Z):
+        return ndimage.map_coordinates(dist_in.astype(np.float32), [(Z - mz0 * MID) / (NEAR / 8) - 0.5, (X - mx0 * MID) / (NEAR / 8) - 0.5], order=1, mode="constant") - NEAR / 16
+
+    # --- colour + vegetation
+    cx0, cz0, cx1, cz1 = mx0 * MID, mz0 * MID, mx1 * MID, mz1 * MID
+    cres = 10
+    while (cx1 - cx0) / cres > 2048 or (cz1 - cz0) / cres > 2048: cres *= 2
+    s2 = s2_read(lat0, lon0, tr_inv, cx0, cz0, cx1, cz1, e_org, n_org, cres)
+    biome = trails.biome(T)
+    if s2: rgb, ndvi = s2
+    else:
+        rgb = None; ndvi = np.full(((cz1 - cz0) // cres, (cx1 - cx0) // cres), biome["ndvi"], np.float32)
+    def ndvi_at(X, Z):
+        return ndimage.map_coordinates(ndvi, [(Z - cz0) / cres - 0.5, (X - cx0) / cres - 0.5], order=1, mode="nearest")
+
+    # --- stages and their obstacle zones along the trail
+    stages = T["stages"]; ns = len(stages)
+    rng = np.random.default_rng(int(hashlib.md5(tid.encode()).hexdigest()[:8], 16))
+    diff = T["difficulty"]
+    # centreline height profile from the coarse surface, to find hollows for fords and flats for mud
+    prof = mid_bilinear(px, pz)
+    prof_s = ndimage.gaussian_filter1d(prof, 12)
+    grade = np.abs(np.gradient(prof_s))
+    zones = []          # (kind, s0, s1, seed)
+    stage_info = []
+    lead = min(60.0, L * 0.04)
+    for k, st in enumerate(stages):
+        a = lead + (L - 2 * lead) * k / ns; b = lead + (L - 2 * lead) * (k + 1) / ns
+        stage_info.append({"terrain": st["terrain"], "target": st["target"], "s0": round(a, 1), "s1": round(b, 1)})
+        ter = st["terrain"]; span = b - a
+        ia, ib = int(a), int(b)
+        if ter == "W":
+            nford = int(np.clip(round(span / 700), 1, 3))
+            cand = np.argsort(prof_s[ia + 30:ib - 30] + grade[ia + 30:ib - 30] * 40)
+            chosen = []
+            for c in cand:
+                c = c + ia + 30
+                if all(abs(c - o) > 150 for o in chosen): chosen.append(int(c))
+                if len(chosen) >= nford: break
+            for c in chosen:
+                half = float(rng.uniform(9, 14) + diff * 0.6)
+                zones.append(("W", c - half, c + half, int(rng.integers(1 << 30))))
+        elif ter in "SM":
+            # soft ground on the flatter stretches
+            want = span * (0.45 if ter == "S" else 0.32); got = 0; tries = 0
+            flat = grade[ia:ib] < np.percentile(grade[ia:ib], 60)
+            while got < want and tries < 60:
+                tries += 1
+                ln = float(rng.uniform(45, 140) if ter == "S" else rng.uniform(22, 60))
+                c = int(rng.uniform(a + ln / 2 + 10, b - ln / 2 - 10)) if span > ln + 40 else int((a + b) / 2)
+                if not flat[min(max(c - ia, 0), len(flat) - 1)] and tries < 40: continue
+                if any(z[0] != "W" and c - ln / 2 < z[2] + 12 and c + ln / 2 > z[1] - 12 for z in zones): continue
+                zones.append((ter, c - ln / 2, c + ln / 2, int(rng.integers(1 << 30)))); got += ln
+        elif ter == "N":
+            zones.append(("N", a, b, int(rng.integers(1 << 30))))
+        elif ter == "R":
+            want = span * 0.30; got = 0; tries = 0
+            while got < want and tries < 60:
+                tries += 1
+                ln = float(rng.uniform(25, 70))
+                c = float(rng.uniform(a + ln / 2 + 10, b - ln / 2 - 10)) if span > ln + 40 else (a + b) / 2
+                if any(c - ln / 2 < z[2] + 10 and c + ln / 2 > z[1] - 10 for z in zones): continue
+                zones.append(("R", c - ln / 2, c + ln / 2, int(rng.integers(1 << 30)))); got += ln
+    zones.sort(key=lambda z: z[1])
+
+    # rocks and ledges for the rock gardens (placed in trail coordinates: s along, d across)
+    rocks = []      # x, z, radius, height
+    ledges = []     # s, height, seed
+    for kind, a, b, seed in zones:
+        if kind != "R": continue
+        r2 = np.random.default_rng(seed)
+        dens = 0.10 + 0.035 * diff
+        for i in range(int((b - a) * dens * (0.5 if biome["slickrock"] else 1.0))):
+            ss = r2.uniform(a, b); dd = r2.normal(0, 2.2)
+            i0 = int(np.clip(ss, 0, len(px) - 2)); tx_, tz_ = px[i0 + 1] - px[i0], pz[i0 + 1] - pz[i0]
+            ln = math.hypot(tx_, tz_) or 1
+            rad = r2.uniform(0.35, 0.6 + 0.07 * diff); hgt = rad * r2.uniform(0.35, 0.75) * (0.55 + 0.05 * diff)
+            rocks.append((px[i0] - tz_ / ln * dd, pz[i0] + tx_ / ln * dd, rad, min(hgt, 0.2 + 0.05 * diff)))
+        for i in range(int((b - a) / r2.uniform(14, 26))):
+            ledges.append((r2.uniform(a + 3, b - 3), r2.uniform(0.12, 0.16 + 0.035 * diff), int(r2.integers(1 << 30))))
+    rock_tree = cKDTree(np.array([(r[0], r[1]) for r in rocks])) if rocks else None
+    rocks_a = np.array(rocks) if rocks else np.zeros((0, 4))
+
+    waters = []
+    ford = {}
+    for kind, a, b, seed in zones:
+        if kind != "W": continue
+        c = (a + b) / 2; ic = int(c); half = (b - a) / 2
+        depth = float(np.clip(0.45 + 0.04 * diff, 0.5, 0.85))
+        ford[(a, b)] = {"c": c, "half": half, "depth": depth, "seed": seed, "x": float(px[ic]), "z": float(pz[ic])}
+
+    # --- near tiles
+    order = sorted(near, key=lambda t: tree.query([(t[0] + 0.5) * NEAR, (t[1] + 0.5) * NEAR])[1])
+    have_lidar = 0; total_pts = 0
+    near_h = {}; near_s = {}
+    # read lidar in 1024 m blocks
+    blocks = {}
+    def lidar(tx, tzz):
+        bx, bz = (tx * NEAR) // 1024, (tzz * NEAR) // 1024
+        if (bx, bz) not in blocks:
+            a = read1m(zone, e_org + bx * 1024, n_org - bz * 1024, 1025, 1025) if T.get("lidar", True) else np.full((1025, 1025), np.nan, np.float32)
+            ok = ~np.isnan(a)
+            # how far inside valid lidar each sample is: lidar fades into the synthetic surface over 24 m
+            wv = smooth(0, 24, ndimage.distance_transform_edt(ok)) if not ok.all() else np.ones(a.shape, np.float32)
+            blocks[(bx, bz)] = (np.nan_to_num(a, nan=0.0), wv.astype(np.float32))
+            # pixel centre (i,j) of the block is local x = bx*1024 + i, z = bz*1024 + j
+        a, wv = blocks[(bx, bz)]
+        i0 = tx * NEAR - bx * 1024; j0 = tzz * NEAR - bz * 1024
+        return a[j0:j0 + NEAR + 1, i0:i0 + NEAR + 1], wv[j0:j0 + NEAR + 1, i0:i0 + NEAR + 1]
+    def raw(tx, tzz):
+        xs = tx * NEAR + np.arange(NEAR + 1); zs = tzz * NEAR + np.arange(NEAR + 1)
+        X, Z = np.meshgrid(xs.astype(np.float64), zs.astype(np.float64))
+        base = mid_bilinear(X, Z)
+        lid, wv = lidar(tx, tzz)
+        # without lidar: the coarse surface plus believable small-scale relief
+        synth = base + (fbm(X, Z, 23, 5) - 0.5) * 1.6 * biome["rough"] + (fbm(X, Z, 5, 9) - 0.5) * 0.35 * biome["rough"]
+        fine = synth + (lid - synth) * wv
+        w = smooth(0, 28, edge_dist(X, Z))
+        return X, Z, base + (fine - base) * w, wv
+    # The mapped line is a few metres off the real wheel tracks in places, which can put it on a
+    # sidehill nobody drives. Bench the trail: keep the real rise and fall along the line, but hold
+    # the ground across the tread to a slope a rig can sit on, and ease the worst pitches.
+    near_set = set(near); raws = {}
+    hc = np.zeros(len(px))
+    for k in range(len(px)):
+        t = (int(math.floor(px[k] / NEAR)), int(math.floor(pz[k] / NEAR)))
+        if t not in near_set: hc[k] = float(mid_bilinear(np.array([[px[k]]]), np.array([[pz[k]]]))[0, 0]); continue
+        if t not in raws: raws[t] = raw(*t)[2].astype(np.float32)
+        fx, fz = px[k] - t[0] * NEAR, pz[k] - t[1] * NEAR
+        hc[k] = float(ndimage.map_coordinates(raws[t], [[fz], [fx]], order=1, mode="nearest")[0])
+    raws.clear()
+    hc = ndimage.gaussian_filter1d(hc, 1.5, mode="nearest")
+    ds = np.maximum(np.diff(s), 0.05); gmax = math.tan(math.radians(T.get("max_grade", 29)))
+    for _ in range(60):
+        g = np.diff(hc) / ds; over = np.abs(g) > gmax
+        if not over.any(): break
+        # pull both ends of an over-steep step toward each other, then relax
+        adj = (np.abs(g) - gmax) * np.sign(g) * ds * 0.5 * over
+        hc[:-1] += adj * 0.5; hc[1:] -= adj * 0.5
+        hc = ndimage.gaussian_filter1d(hc, 1.0, mode="nearest")
+    hgrad = np.gradient(hc, s)
+    cross = math.tan(math.radians(T.get("max_cross", 11)))
+    for ti, (tx, tzz) in enumerate(order):
+        X, Z, h, wv = raw(tx, tzz)
+        total_pts += wv.size; have_lidar += float(wv.sum())
+        ok = wv > 0.5
+        base = mid_bilinear(X, Z)
+        d, i = tree.query(np.c_[X.ravel(), Z.ravel()])
+        d = d.reshape(X.shape); sp = s[i].reshape(X.shape)
+        # signed side of the trail
+        i2 = np.clip(i, 0, len(px) - 2)
+        txv = (px[i2 + 1] - px[i2]).reshape(X.shape); tzv = (pz[i2 + 1] - pz[i2]).reshape(X.shape)
+        side = np.sign(txv * (Z - pz[i2].reshape(X.shape)) - tzv * (X - px[i2].reshape(X.shape)))
+        sd = d * side
+        tl = np.maximum(np.hypot(txv, tzv), 1e-6)
+        along = ((X - px[i2].reshape(X.shape)) * txv + (Z - pz[i2].reshape(X.shape)) * tzv) / tl
+        hcp = hc[i2].reshape(X.shape) + hgrad[i2].reshape(X.shape) * np.clip(along, -3, 3)
+        lim = 0.1 + np.maximum(d - 0.9, 0) * cross + np.maximum(d - 3.2, 0) * 0.5
+        h = h + (hcp + np.clip(h - hcp, -lim, lim) - h) * smooth(9.0, 3.6, d)
+        gy, gxg = np.gradient(ndimage.gaussian_filter(h, 1.0))
+        slope = np.degrees(np.arctan(np.hypot(gxg, gy)))
+        relief = ndimage.maximum_filter(h, 9) - ndimage.minimum_filter(h, 9)
+        nd = ndvi_at(X, Z)
+        # base surface
+        cls = np.full(X.shape, DIRT, np.uint8)
+        if biome["slickrock"]:
+            cls[:] = SAND
+            cls[(slope > 9) | (relief > 1.5)] = ROCK
+            cls[(nd > 0.22) & (slope < 9)] = DIRT
+        else:
+            cls[(nd > 0.25) & (nd < 0.55) & (slope < 18)] = GRASS
+            if biome["sandy"]: cls[(nd < 0.2) & (slope < 12)] = SAND
+            cls[slope > biome["rock_slope"]] = ROCK
+            cls[(relief > 3.2) & (slope > 22)] = ROCK
+        tread = smooth(2.7, 1.3, d)
+        on_rock = cls == ROCK
+        cls[(tread > 0.5) & ~on_rock] = GRAVEL if biome["gravel"] else DIRT
+        if not biome["slickrock"]:
+            # a graded two-track where the map data is coarse: flatten the tread across its width
+            if ok.mean() <= 0.5:
+                h = h - (h - ndimage.gaussian_filter(h, 2.2)) * tread
+        veg = np.clip((nd - biome["veg0"]) / (biome["veg1"] - biome["veg0"]), 0, 1) * smooth(4.0, 9.0, d)
+        veg[slope > 38] *= 0.15
+        # obstacle zones
+        for kind, a, b, seed in zones:
+            m_s = smooth(a - 6, a + 4, sp) * smooth(b + 6, b - 4, sp)
+            if not (m_s > 0).any() or d.min() > 60: continue
+            if kind == "S":
+                wgt = m_s * smooth(13, 7, d)
+                cls[wgt > 0.5] = SAND
+                rip = (np.sin(sp * (2 * math.pi / (6.5 + (seed % 5) * 0.6))) * 0.10 + (fbm(X, Z, 4, seed) - 0.5) * 0.22)
+                h = h + rip * wgt * smooth(9, 3, d) - 0.12 * wgt * tread
+                veg *= 1 - wgt
+            elif kind == "M":
+                wgt = m_s * smooth(6.5, 3.5, d)
+                cls[wgt > 0.45] = MUD
+                bog = 0.16 + 0.035 * diff + (fbm(X, Z, 7, seed) - 0.5) * 0.25
+                ruts = np.exp(-((np.abs(sd) - 0.85) / 0.33) ** 2) * (0.10 + 0.02 * diff)
+                h = h - wgt * (bog * smooth(5.5, 1.0, d) + ruts)
+                veg *= 1 - wgt
+            elif kind == "N":
+                wgt = m_s
+                cls[(wgt > 0.5) & (slope < 50)] = SNOW
+                drift = (fbm(X, Z, 9, seed) * 0.35 + 0.08) * smooth(55, 35, slope)
+                h = h + wgt * drift * (1 - 0.55 * tread)
+                veg *= 1 - 0.5 * wgt
+            elif kind == "R":
+                wgt = m_s * smooth(5.5, 3.0, d)
+                if rock_tree is not None:
+                    pts = np.c_[X.ravel(), Z.ravel()]
+                    add = np.zeros(pts.shape[0], np.float32)
+                    for pi, lst in enumerate(rock_tree.query_ball_point(pts, 1.6)):
+                        for ri in lst:
+                            rx, rz, rr, rh = rocks_a[ri]
+                            q = math.hypot(pts[pi, 0] - rx, pts[pi, 1] - rz) / rr
+                            if q < 1.25: add[pi] = max(add[pi], rh * (1 - (q / 1.25) ** 2.4))
+                    add = add.reshape(X.shape) * smooth(a - 2, a + 2, sp) * smooth(b + 2, b - 2, sp)
+                    h = h + add
+                    cls[add > 0.05] = ROCK
+                for ls, lh, lseed in ledges:
+                    if a <= ls <= b:
+                        edge = ls + (vnoise(sd, sd * 0 + lseed % 97, 2.2, lseed) - 0.5) * 2.4
+                        step = smooth(-0.35, 0.35, sp - edge) * smooth(22, 9, sp - edge)
+                        up = 1 if lseed % 3 else -1
+                        h = h + up * lh * step * wgt
+                        cls[(np.abs(sp - edge) < 0.9) & (wgt > 0.4)] = ROCK
+            elif kind == "W":
+                f = ford[(a, b)]
+                r = np.hypot((sp - f["c"]) / f["half"], sd / (f["half"] * 1.7))
+                if (r < 1.5).any():
+                    if "level" not in f:
+                        f["level"] = None
+                    f.setdefault("tiles", []).append((tx, tzz))
+        near_h[(tx, tzz)] = h.astype(np.float32); near_s[(tx, tzz)] = (cls, tread, veg, sp, sd, d)
+        if ti % 40 == 0: log("   near", ti, "/", len(order))
+
+    # fords need a level taken from the finished ground, then a second pass over their tiles
+    def height_at(x, z):
+        t = (int(x // NEAR), int(z // NEAR))
+        if t in near_h:
+            return float(near_h[t][int(round(z - t[1] * NEAR)), int(round(x - t[0] * NEAR))])
+        return float(mid_bilinear(np.array([x]), np.array([z]))[0])
+    for (a, b), f in ford.items():
+        ia, ib = int(max(a, 0)), int(min(b, len(px) - 1))
+        ends = min(height_at(px[ia], pz[ia]), height_at(px[ib], pz[ib]))
+        level = ends - 0.12
+        f["level"] = level
+        rx = f["half"]; rz = f["half"] * 1.7
+        for t in set(f.get("tiles", [])):
+            h = near_h[t]; cls, tread, veg, sp, sd, d = near_s[t]
+            r = np.hypot((sp - f["c"]) / rx, sd / rz)
+            bowl = level - f["depth"] * smooth(1.0, 0.35, r) * (0.8 + 0.2 * fbm(sp, sd, 3, f["seed"]))
+            inside = r < 1.0
+            h2 = np.where(inside, np.minimum(h, bowl), h)
+            rim = (r >= 1.0) & (r < 1.28) & (h2 < level + 0.12)
+            h2 = np.where(rim, level + 0.12 + 0.1 * smooth(1.28, 1.05, r), h2)
+            # ease the banks back to the land outside
+            out = (r >= 1.28) & (r < 1.7) & (h2 < level + 0.12)
+            k = smooth(1.7, 1.28, r)
+            h2 = np.where(out, h2 + (level + 0.12 - h2) * k, h2)
+            near_h[t] = h2.astype(np.float32)
+            cls[inside & (h2 < level + 0.05)] = BED
+            veg[r < 1.3] = 0
+        i0 = int(np.clip(f["c"], 0, len(px) - 2)); ang = math.atan2(pz[i0 + 1] - pz[i0], px[i0 + 1] - px[i0])
+        waters.append({"x": round(f["x"], 1), "z": round(f["z"], 1), "rx": round(rx * 1.02, 1), "rz": round(rz * 1.02, 1), "rot": round(ang, 3), "level": round(level, 2), "depth": round(f["depth"], 2)})
+
+    # make shared tile edges agree exactly (zones were applied per tile from the same functions, fords are continuous)
+    for (tx, tzz), h in near_h.items():
+        r = near_h.get((tx + 1, tzz))
+        if r is not None: r[:, 0] = h[:, -1]
+        b_ = near_h.get((tx, tzz + 1))
+        if b_ is not None: b_[0, :] = h[-1, :]
+
+    # --- mid heights: lidar-consistent where the near tiles are
+    for (tx, tzz), h in near_h.items():
+        r0 = (tzz * NEAR - mz0 * MID) // MIDRES; c0 = (tx * NEAR - mx0 * MID) // MIDRES
+        sub = ndimage.uniform_filter(h, 5, mode="nearest")[::MIDRES, ::MIDRES]
+        midh[r0:r0 + sub.shape[0], c0:c0 + sub.shape[1]] = sub
+
+    # --- write
+    out = os.path.join(OUT, tid)
+    os.makedirs(out, exist_ok=True)
+    for f_ in os.listdir(out): os.remove(os.path.join(out, f_))
+    def save16(arr, fn):
+        Image.fromarray(arr.astype(np.uint16)).save(os.path.join(out, fn), optimize=False, compress_level=9)
+    packs = []
+    for pi in range(0, len(order), PACK):
+        chunk = order[pi:pi + PACK]; cols = 6; rows = (len(chunk) + cols - 1) // cols
+        n1 = NEAR + 1
+        H = np.zeros((rows * n1, cols * n1), np.uint16); S = np.zeros((rows * n1, cols * n1, 3), np.uint8)
+        tiles = []
+        for k, t in enumerate(chunk):
+            h = near_h[t]; cls, tread, veg, sp, sd, d = near_s[t]
+            base = math.floor(float(h.min()))
+            r, c = divmod(k, cols)
+            H[r * n1:(r + 1) * n1, c * n1:(c + 1) * n1] = np.clip(np.round((h - base) / HQ), 0, 65535)
+            S[r * n1:(r + 1) * n1, c * n1:(c + 1) * n1, 0] = cls
+            S[r * n1:(r + 1) * n1, c * n1:(c + 1) * n1, 1] = np.round(tread * 255)
+            S[r * n1:(r + 1) * n1, c * n1:(c + 1) * n1, 2] = np.round(np.clip(veg, 0, 1) * 255)
+            tiles.append([t[0], t[1], base])
+        name = "near-%02d.png" % (pi // PACK); sname = "surf-%02d.png" % (pi // PACK)
+        save16(H, name); Image.fromarray(S).save(os.path.join(out, sname), compress_level=9)
+        # where along the trail this pack starts being needed
+        s_first = min(float(s[tree.query([(t[0] + 0.5) * NEAR, (t[1] + 0.5) * NEAR])[1]]) for t in chunk)
+        packs.append({"h": name, "s": sname, "cols": cols, "tiles": tiles, "s0": round(s_first)})
+    mids = []
+    mid_order = sorted(mid)
+    n2 = MID // MIDRES + 1
+    cols = 4; rows = (len(mid_order) + cols - 1) // cols
+    mid_packs = []
+    for pi in range(0, len(mid_order), 16):
+        chunk = mid_order[pi:pi + 16]; rows = (len(chunk) + cols - 1) // cols
+        H = np.zeros((rows * n2, cols * n2), np.uint16); tiles = []
+        for k, t in enumerate(chunk):
+            r0 = (t[1] - mz0) * (MID // MIDRES); c0 = (t[0] - mx0) * (MID // MIDRES)
+            h = midh[r0:r0 + n2, c0:c0 + n2]
+            base = math.floor(float(h.min()))
+            r, c = divmod(k, cols)
+            H[r * n2:(r + 1) * n2, c * n2:(c + 1) * n2] = np.clip(np.round((h - base) / HQ / 5), 0, 65535)   # 10 cm steps
+            tiles.append([t[0], t[1], base])
+        name = "mid-%02d.png" % (pi // 16); save16(H, name)
+        mid_packs.append({"h": name, "cols": cols, "tiles": tiles})
+    save16(np.clip(np.round((farh - fbase) / 0.1), 0, 65535), "far.png")
+    color = None
+    if rgb is not None:
+        Image.fromarray(rgb).save(os.path.join(out, "color.jpg"), quality=82)
+        color = {"file": "color.jpg", "x0": cx0, "z0": cz0, "res": cres, "w": rgb.shape[1], "h": rgb.shape[0]}
+        mean = rgb.reshape(-1, 3).mean(0)
+    # path, thinned to ~2 m, in decimetres
+    step = 2
+    pidx = np.arange(0, len(px), step)
+    path = [[int(round(px[i] * 10)), int(round(pz[i] * 10))] for i in pidx]
+    hstart = math.atan2(px[min(12, len(px) - 1)] - px[0], -(pz[min(12, len(pz) - 1)] - pz[0]))
+    elev = [height_at(px[i], pz[i]) for i in range(0, len(px), 10)]
+    gain = float(sum(max(0, b - a) for a, b in zip(elev, elev[1:])))
+    meta = {
+        "id": tid, "name": T["name"], "state": T["state"], "difficulty": diff,
+        "stages": stage_info, "length": round(L), "gain": round(gain), "elevMin": round(min(elev)), "elevMax": round(max(elev)),
+        "origin": {"lat": round(lat0, 6), "lon": round(lon0, 6), "utmZone": zone, "e": e_org, "n": n_org},
+        "biome": biome["id"], "lidar": round(have_lidar / max(total_pts, 1), 3),
+        "pathStep": step, "path": path, "startHeading": round(hstart, 4),
+        "near": {"size": NEAR, "n": NEAR + 1, "q": HQ, "packs": packs},
+        "mid": {"size": MID, "n": n2, "res": MIDRES, "q": HQ * 5, "packs": mid_packs},
+        "far": {"file": "far.png", "x0": fx0, "z0": fz0, "size": fsize, "n": fn, "base": fbase, "q": 0.1},
+        "color": color, "water": waters,
+        "zones": [{"kind": z[0], "s0": round(z[1], 1), "s1": round(z[2], 1)} for z in zones],
+        "source": {"route": T.get("source", "OpenStreetMap via Overture Maps"), "named": round(named / max(length, 1), 2), "note": T.get("note", "")},
+    }
+    json.dump(meta, open(os.path.join(out, "meta.json"), "w"), separators=(",", ":"))
+    size = sum(os.path.getsize(os.path.join(out, f_)) for f_ in os.listdir(out))
+    log("  wrote %s: %.1f MB, lidar %.0f%%, %d zones, %.0f s" % (tid, size / 1e6, 100 * meta["lidar"], len(zones), time.time() - t_start))
+    return {"id": tid, "length": meta["length"], "gain": meta["gain"], "lidar": meta["lidar"], "bytes": size,
+            "lat": meta["origin"]["lat"], "lon": meta["origin"]["lon"], "biome": biome["id"], "elevMax": meta["elevMax"]}
+
+
+if __name__ == "__main__":
+    import trails
+    ids = sys.argv[1:] or ["t34"]
+    if ids == ["all"]: ids = list(trails.TRAILS)
+    idxp = os.path.join(OUT, "index.json")
+    index = json.load(open(idxp)) if os.path.exists(idxp) else {}
+    for tid in ids:
+        r = bake(tid)
+        if r: index[tid] = r
+        json.dump(index, open(idxp, "w"), indent=1)
