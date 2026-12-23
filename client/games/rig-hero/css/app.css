@@ -286,3 +286,4 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .convoy-pick select { font: 600 16px/1.2 var(--body); color: var(--bone); background: #241f18; border: 1px solid #5a4c38; border-radius: 8px; padding: 10px 12px; max-width: 360px; }
 .convoy-pick small { color: var(--dim); max-width: 46ch; }
 .actions .key[hidden] { display: none; }
+.gear-pick.off { opacity: .42; filter: grayscale(1); cursor: default; }

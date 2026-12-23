@@ -271,3 +271,13 @@ frame rate or memory measurements were taken.
 - Tow strap (Strap key, U): both rigs stopped within `STRAP_REACH` (12 m). The rig in front pulls. It is a second tether in `physics.js` beside the winch (`veh.strap`), with no reel.
 - Winch: the Winch key enters aim mode and the next tap on the ground (3 to 30 m from the hook, ahead or behind) sets the anchor (`game._aimAt`). It takes up line with throttle; Pull in (Z) sets `winch.auto` and reels with no throttle.
 - Checked with a headless script only (follow, lead, strap both ways, tap to hook, pull in); there is no test file for it yet.
+
+## Gear cards you can see (no damage, nothing breaks)
+
+The owner wants no breaks or damage, so no card may depend on something failing.
+- Spotter (`Spotter` in `js/scenery.js`): a figure at the next obstacle who walks ahead of the rig and signals come ahead, driver left or right, easy, stop (rig tipping) and through. The signal comes from where the nose points against the trail line.
+- Drone Survey (`Drone`, `game.useGear("drone-survey")`): lifts off the roof, then the view flies the next obstacle end to end with its note on screen. Needs the rig stopped.
+- Winch snatch block (`winch.double`, the "2x line" key): twice the pull limit, half the reel speed.
+- Roll Cage: on its side or roof the rig keeps rolling until it is back on its tyres, every time (`rollDir` in `physics.js`).
+- Skid Plates: lower belly friction on rock.
+- Spare Tire, Zip Ties, Rooftop Tent and Gas Cans are greyed out in the picker (`off` in `GEAR`) until they get a job.

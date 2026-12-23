@@ -7,7 +7,7 @@ import { MODES, SURFACES, TERRAIN_NAMES, SAND, MUD, SNOW, ROCK } from "./surface
 import { TerrainView, PALETTES } from "./terrain-view.js";
 import { buildRig, loadRig } from "./rig-model.js";
 import { Convoy, STRAP_REACH } from "./convoy.js";
-import { buildSky, Forest, Rocks, buildWater, Markers, Particles, wheelSpray, Recovery } from "./scenery.js";
+import { buildSky, Forest, Rocks, buildWater, Markers, Particles, wheelSpray, Recovery, Spotter, Drone } from "./scenery.js";
 import { Hud, fmtTime } from "./hud.js";
 
 const DATA = new URL("../data/", import.meta.url).href;
@@ -25,6 +25,7 @@ async function picture(data) {
   return { data: g.getImageData(0, 0, c.width, c.height).data, w: c.width, h: c.height };
 }
 
+const DRONE_UP = 1.6;   // seconds of lift-off before the view cuts to the drone's camera
 export class Game {
   constructor(app, trailId, rigId, gearIds, convoyId) {
     this.app = app; this.trailId = trailId; this.rig = RIG[rigId]; this.convoyRig = RIG[convoyId] || null; this.convoy = null; this.aim = false; this.gear = new Set(gearIds); this.settings = app.settings;
@@ -65,6 +66,8 @@ export class Game {
     this.markers = new Markers(scene, world);
     this.parts = new Particles(scene, this.settings.quality === "low" ? 300 : 800);
     this.recovery = new Recovery(scene);
+    if (this.gear.has("spotter")) this.spotter = new Spotter(scene, world);
+    if (this.gear.has("drone-survey")) this.droneModel = new Drone(scene);
     // the rig
     const veh = this.veh = new Vehicle(this.rig, this.gear, world, { rockMu: meta.biome === "slickrock" ? 1.16 : 1 });
     this.model = buildRig(this.rig, veh, this.gear, asset); scene.add(this.model.root);
@@ -138,7 +141,7 @@ export class Game {
     if (ob && !this.done) {
       if (this.obTold !== this.obNext && this.s > ob.s0 - 45 && this.s < ob.s1) {
         this.obTold = this.obNext; this.obHelp = false; this.obIn = 0; this.obLane = 0;
-        const note = this.settings.units === "km" ? ob.note : ob.note.replace(/(\d+) cm/g, (m, n) => Math.round(n / 2.54) + " in").replace(/(\d+) m\b/g, (m, n) => Math.round(n * 3.281) + " ft");
+        const note = this._obNote(ob);
         this.hud.flash(ob.name, "Obstacle " + (this.obNext + 1) + " of " + w.obstacles.length + (ob.rating ? " · difficulty " + ob.rating + " of 5" : ""));
         this.hud.say(note + (ob.bypass ? " There is an easier line round it on the " + (ob.bypass > 0 ? "right" : "left") + "." : ""), 8);
       }
@@ -291,7 +294,7 @@ export class Game {
   // ---------------------------------------------------------------- gear
   useGear(id) {
     const v = this.veh, w = this.world, u = this.uses;
-    if (!this.gear.has(id === "winch-pull" ? "winch" : id) || this.done || this.busy > 0) return;
+    if (!this.gear.has(id.startsWith("winch-") ? "winch" : id) || this.done || this.busy > 0) return;
     if (id === "winch") {
       if (v.winch) { v.winch = null; this.hud.say("Winch line in.", 2); return this._click(); }
       if (this.aim) { this.aim = false; this.hud.say("Winch put away.", 2); return this._click(); }
@@ -328,7 +331,22 @@ export class Game {
       this._busy(4, "Making camp", () => { this.checkS = this.s; u[id]--; this.hud.sync(); this.hud.say("Camp made: checkpoint set here.", 4); });
       return;
     }
-    if (id === "drone-survey") { this.drone = 9; this.hud.say("Drone up: looking down the trail.", 3); return; }
+    if (id === "winch-double") {
+      if (!v.winch) return;
+      v.winch.double = !v.winch.double;
+      this.hud.say(v.winch.double ? "Snatch block on: twice the pull, half the speed." : "Snatch block off: single line.", 4);
+      this.hud.sync(); return this._click();
+    }
+    if (id === "drone-survey") {
+      if (this.drone > 0) { this.drone = 0; this.droneModel.hide(); return; }
+      if (v.speed > 1) { this.hud.say("Stop to fly the drone."); return; }
+      // fly the next obstacle end to end; with none close, the next stretch of trail
+      const ob = w.obstacles[this.obNext], near = ob && ob.s0 - this.s < 400;
+      this.droneA = near ? Math.max(this.s + 6, ob.s0 - 10) : this.s + 30; this.droneB = near ? ob.s1 + 10 : this.s + 130;
+      this.droneT = 0; this.droneLen = DRONE_UP + Math.max(6, Math.min(14, (this.droneB - this.droneA) / 5)); this.drone = this.droneLen;
+      this.hud.say(near ? "Drone up: " + ob.name + (ob.rating ? ", difficulty " + ob.rating + " of 5" : "") + ". " + this._obNote(ob) + (ob.bypass ? " Easier line on the " + (ob.bypass > 0 ? "right" : "left") + "." : "") : "Drone up: nothing big in the next quarter mile.", this.droneLen);
+      return this._click();
+    }
   }
   reset(toCheckpoint) {
     if (this.done || this.busy > 0) return;
@@ -397,6 +415,7 @@ export class Game {
   togglePause() { if (this.done) return; this.paused = !this.paused; this.app.paused(this.paused); this.sound.update(this.veh, this.paused); this.last = performance.now(); }
 
   // ---------------------------------------------------------------- camera and drawing
+  _obNote(ob) { return this.settings.units === "km" ? ob.note : ob.note.replace(/(\d+) cm/g, (m, n) => Math.round(n / 2.54) + " in").replace(/(\d+) m\b/g, (m, n) => Math.round(n * 3.281) + " ft"); }
   _camera(dt, snap) {
     const v = this.veh, w = this.world, cam = this.camera, p = v.p, canvas = this.app.canvas;
     const aspect = canvas.width / Math.max(1, canvas.height), portrait = aspect < 0.9;
@@ -407,9 +426,16 @@ export class Game {
     this.camYaw += dy * (snap ? 1 : Math.min(1, dt * 3.2));
     const yaw = this.camYaw + this.orbit;
     let tx, ty, tz, lx, ly, lz;
-    if (this.drone > 0) {
-      this.drone -= dt; const o = {}; w.pathAt(this.s + 45 + (9 - this.drone) * 9, o); const gy = w.height(o.x, o.z);
-      tx = o.x - o.hx * 30; tz = o.z - o.hz * 30; ty = gy + 38; lx = o.x + o.hx * 30; lz = o.z + o.hz * 30; ly = w.height(lx, lz);
+    if (this.drone > 0 && this.droneT < DRONE_UP) {
+      // lift-off: watch the drone climb away from the roof before the view cuts to its camera
+      this.drone -= dt; this.droneT += dt; const k = this.droneT / DRONE_UP, t = [0, 0, 0]; v.toWorld(0, this.rig.roof - v.cgH + 0.3 + k * k * 7, -k * k * 5, t);
+      this.droneModel.place(t[0], t[1], t[2], hd, this.droneT);
+    }
+    if (this.drone > 0 && this.droneT >= DRONE_UP) {
+      this.drone -= dt; this.droneT += dt; this.droneModel.hide();
+      const k = Math.min(1, (this.droneT - DRONE_UP) / (this.droneLen - DRONE_UP - 0.5)), o = {}; w.pathAt(this.droneA + (this.droneB - this.droneA) * k, o);
+      const side = 5 * Math.sin(k * Math.PI);
+      tx = o.x - o.hx * 11 - o.hz * side; tz = o.z - o.hz * 11 + o.hx * side; ty = Math.max(w.height(o.x, o.z), w.height(tx, tz)) + 7.5; lx = o.x + o.hx * 5; lz = o.z + o.hz * 5; ly = w.height(lx, lz);
     } else if (this.cam === 2) {            // over the bonnet
       const t = [0, 0, 0]; v.toWorld(0, this.rig.roof - v.cgH - 0.25, -v.a + this.rig.ws + 0.6, t); tx = t[0]; ty = t[1]; tz = t[2];
       v.toWorld(0, this.rig.hood - v.cgH - 0.3, -v.a - 12, t); lx = t[0]; ly = t[1]; lz = t[2];
@@ -425,8 +451,9 @@ export class Game {
       ty += Math.min(lift, 14);
       lx = p[0] + Math.sin(yaw) * 2.5; lz = p[2] - Math.cos(yaw) * 2.5; ly = p[1] + (portrait ? -0.9 : 0.7);
     }
-    if (snap || this.cam >= 2 && this.drone <= 0) cam.position.set(tx, ty, tz);
-    else { const k = Math.min(1, dt * (this.drone > 0 ? 2 : 6)); cam.position.x += (tx - cam.position.x) * k; cam.position.y += (ty - cam.position.y) * k; cam.position.z += (tz - cam.position.z) * k; }
+    const flying = this.drone > 0 && this.droneT >= DRONE_UP;
+    if (snap || this.cam >= 2 && !flying) cam.position.set(tx, ty, tz);
+    else { const k = Math.min(1, dt * (flying ? 2.5 : 6)); cam.position.x += (tx - cam.position.x) * k; cam.position.y += (ty - cam.position.y) * k; cam.position.z += (tz - cam.position.z) * k; }
     this._look = this._look || new THREE.Vector3(lx, ly, lz);
     const k = snap ? 1 : Math.min(1, dt * 10); this._look.x += (lx - this._look.x) * k; this._look.y += (ly - this._look.y) * k; this._look.z += (lz - this._look.z) * k;
     cam.lookAt(this._look);
@@ -440,7 +467,9 @@ export class Game {
     const c = this.camera.position;
     this.view.update(v.p[0], v.p[2], 1, this.q);
     this.sky.follow(v.p, c);
-    this.markers.update(this.s, this.gear.has("spotter"));
+    const flyby = this.drone > 0;
+    this.markers.update(flyby ? this.droneA - 3 : this.s, this.gear.has("spotter") || flyby);
+    if (this.spotter) this.spotter.update(dt, v, this.s, this.world.obstacles[this.obNext] || this.world.obstacles[this.world.obstacles.length - 1]);
     this.recovery.update(v, this.world);
     this.model.view?.(this.renderer,this.scene,this.camera,this.settings.quality); this.convoy?.model.view?.(this.renderer,this.scene,this.camera,this.settings.quality);
     this.renderer.render(this.scene, this.camera);
@@ -448,7 +477,7 @@ export class Game {
   dispose() {
     this.running = false;
     const c = this.app.canvas; c.removeEventListener("pointerdown", this._pd); c.removeEventListener("pointermove", this._pm); c.removeEventListener("pointerup", this._pu); c.removeEventListener("pointercancel", this._pu);
-    for (const k of ["convoy", "model", "view", "forest", "rocks", "water", "markers", "parts", "recovery", "sky", "hud"]) if (this[k]) this[k].dispose();
+    for (const k of ["convoy", "model", "view", "forest", "rocks", "water", "markers", "spotter", "droneModel", "parts", "recovery", "sky", "hud"]) if (this[k]) this[k].dispose();
     if (this.scene) this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); });
     this.sound.update({ rpm: 0, load: 0, stalled: 1, wheels: [], fwdSpeed: 0 }, true);
   }

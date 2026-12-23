@@ -377,7 +377,9 @@ export function wheelSpray(parts, veh, palette, dt, budget) {
 export class Recovery {
   constructor(scene) {
     this.scene = scene;
-    this.cable = new THREE.Line(new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(new Float32Array(6), 3)), new THREE.LineBasicMaterial({ color: "#d8d2c4" }));
+    this.cable = new THREE.Line(new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(new Float32Array(9), 3)), new THREE.LineBasicMaterial({ color: "#d8d2c4" }));
+    // the snatch block: a pulley at the anchor, with the line run back to the rig
+    this.block = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.07, 14).rotateZ(Math.PI / 2), new THREE.MeshStandardMaterial({ color: "#c23b2a", roughness: 0.5, metalness: 0.5 })); this.block.visible = false; scene.add(this.block);
     this.cable.frustumCulled = false; this.cable.visible = false; scene.add(this.cable);
     // the tow strap between two rigs: a flat yellow band that sags when slack
     this.strap = new THREE.Line(new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(new Float32Array(9 * 3), 3)), new THREE.LineBasicMaterial({ color: "#f2c230" }));
@@ -387,7 +389,11 @@ export class Recovery {
   }
   update(veh, world) {
     const w = veh.winch; this.cable.visible = this.anchor.visible = !!w;
-    if (w && w.hx !== undefined) { const a = this.cable.geometry.attributes.position; a.setXYZ(0, w.hx, w.hy, w.hz); a.setXYZ(1, w.ax, w.ay, w.az); a.needsUpdate = true; this.anchor.position.set(w.ax, w.ay + 0.1, w.az); }
+    if (w && w.hx !== undefined) { const a = this.cable.geometry.attributes.position; a.setXYZ(0, w.hx, w.hy, w.hz); a.setXYZ(1, w.ax, w.ay + (w.double ? 0.3 : 0), w.az);
+      // doubled: the line comes back from the block to the other side of the bumper
+      if (w.double) { const dx = w.ax - w.hx, dz = w.az - w.hz, d = Math.hypot(dx, dz) || 1; a.setXYZ(2, w.hx - dz / d * 0.5, w.hy, w.hz + dx / d * 0.5); } else a.setXYZ(2, w.ax, w.ay, w.az);
+      a.needsUpdate = true; this.anchor.position.set(w.ax, w.ay + 0.1, w.az); this.block.position.set(w.ax, w.ay + 0.3, w.az); this.block.rotation.y = Math.atan2(w.ax - w.hx, w.az - w.hz); }
+    this.block.visible = !!(w && w.double);
     const st = veh.strap; this.strap.visible = !!(st && st.hx !== undefined);
     if (this.strap.visible) {
       const a = this.strap.geometry.attributes.position, d = Math.hypot(st.ax - st.hx, st.ay - st.hy, st.az - st.hz), sag = Math.max(0, st.len - d) * 0.6 + 0.05;
@@ -404,5 +410,71 @@ export class Recovery {
       m.castShadow = true; m.receiveShadow = true; this.scene.add(m); this.boards.push(m);
     }
   }
-  dispose() { this.scene.remove(this.cable); this.scene.remove(this.strap); this.scene.remove(this.anchor); for (const m of this.boards) this.scene.remove(m); }
+  dispose() { this.scene.remove(this.cable); this.scene.remove(this.block); this.scene.remove(this.strap); this.scene.remove(this.anchor); for (const m of this.boards) this.scene.remove(m); }
+}
+
+// The spotter: someone on foot at the obstacle, walking backwards ahead of the rig and calling the line with their arms.
+const SPOT_SIGN = { come: ["COME AHEAD", "#d8c9a3"], left: ["◀ DRIVER LEFT", "#e0a33a"], right: ["DRIVER RIGHT ▶", "#e0a33a"], stop: ["STOP", "#d9583f"], easy: ["EASY · SLOW", "#d9783f"], good: ["YOU'RE THROUGH", "#9cc46a"] };
+export class Spotter {
+  constructor(scene, world) {
+    this.scene = scene; this.world = world; const g = this.g = new THREE.Group(); g.visible = false; scene.add(g);
+    const mat = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85 });
+    const part = (geo, c, x, y, z, to = g) => { const m = new THREE.Mesh(geo, mat(c)); m.position.set(x, y, z); m.castShadow = true; to.add(m); return m; };
+    part(new THREE.CylinderGeometry(0.09, 0.08, 0.86, 7), "#3c4a5c", -0.11, 0.43, 0); part(new THREE.CylinderGeometry(0.09, 0.08, 0.86, 7), "#3c4a5c", 0.11, 0.43, 0);
+    part(new THREE.CylinderGeometry(0.2, 0.17, 0.62, 9), "#e8782a", 0, 1.17, 0);                    // bright vest, easy to pick out
+    part(new THREE.CylinderGeometry(0.205, 0.2, 0.07, 9), "#f2e9c8", 0, 1.2, 0);
+    part(new THREE.SphereGeometry(0.125, 10, 8), "#c99b76", 0, 1.63, 0);
+    part(new THREE.CylinderGeometry(0.2, 0.2, 0.03, 12), "#6b5a3c", 0, 1.73, 0); part(new THREE.CylinderGeometry(0.11, 0.13, 0.1, 10), "#6b5a3c", 0, 1.78, 0);
+    // arms hang from the shoulders; each is a group so a signal is just two rotations
+    this.arms = [-1, 1].map(sd => { const a = new THREE.Group(); a.position.set(sd * 0.25, 1.42, 0); g.add(a);
+      part(new THREE.CylinderGeometry(0.055, 0.05, 0.6, 6), "#e8782a", 0, -0.3, 0, a); part(new THREE.SphereGeometry(0.065, 7, 6), "#c99b76", 0, -0.63, 0, a); return a; });
+    this.tex = {}; for (const k in SPOT_SIGN) this.tex[k] = banner(SPOT_SIGN[k][0], "", SPOT_SIGN[k][1], 64);
+    this.sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex.come, depthTest: false, transparent: true })); this.sign.scale.set(3.0, 0.75, 1); this.sign.position.set(0, 2.5, 0); g.scale.setScalar(1.12); this.sign.renderOrder = 5; g.add(this.sign);
+    this.ps = null; this.t = 0; this.sig = "";
+  }
+  // returns the signal being given, or "" when there is no obstacle to spot
+  update(dt, veh, s, ob) {
+    const w = this.world;
+    if (!ob || s < ob.s0 - 32 || s > ob.s1 + 9) { this.g.visible = false; this.ps = null; return this.sig = ""; }
+    this.t += dt; this.g.visible = true;
+    // stay a few lengths ahead, inside the obstacle, and walk rather than jump
+    const want = Math.max(ob.s0 - 10, Math.min(ob.s1 + 7, s + 8));
+    if (this.ps === null || Math.abs(want - this.ps) > 25) this.ps = want; else this.ps += Math.max(-2.2 * dt, Math.min(2.2 * dt, want - this.ps));
+    const o = this._o || (this._o = {}), side = (ob.bypass ? -ob.bypass : 1) * 2.5;
+    w.pathAt(this.ps, o); const x = o.x - o.hz * side, z = o.z + o.hx * side;
+    this.g.position.set(x, w.height(x, z), z); this.g.rotation.y = Math.atan2(veh.p[0] - x, veh.p[2] - z);
+    // where the nose is heading, against the line
+    const t = this._t || (this._t = [0, 0, 0]); veh.toWorld(0, 0, -veh.a - 3.5, t); w.pathAt(s + veh.a + 3.5, o);
+    const lat = (t[0] - o.x) * -o.hz + (t[2] - o.z) * o.hx, sp = Math.abs(veh.fwdSpeed);
+    let sig = s > ob.s1 + 1 ? "good" : veh.upY < 0.82 ? "stop" : sp > 4.5 && s > ob.s0 - 8 ? "easy" : lat > 0.75 ? "left" : lat < -0.75 ? "right" : "come";
+    if (sig !== this.sig) { this.sig = sig; this.sign.material.map = this.tex[sig]; this.sign.material.needsUpdate = true; }
+    const [L, R] = this.arms, wave = Math.sin(this.t * 7), set = (a, rx, rz) => { a.rotation.x = rx; a.rotation.z = rz; };
+    // the spotter faces the driver, so the driver's left is the spotter's right arm
+    if (sig === "come") { set(L, -2.0 + wave * 0.45, 0.15); set(R, -2.0 + wave * 0.45, -0.15); }
+    else if (sig === "left") { set(R, 0, 1.5 + wave * 0.12); set(L, -1.9 + wave * 0.4, 0.15); }
+    else if (sig === "right") { set(L, 0, -1.5 - wave * 0.12); set(R, -1.9 + wave * 0.4, -0.15); }
+    else if (sig === "stop") { set(L, 0, -2.75); set(R, 0, 2.75); }
+    else if (sig === "easy") { set(L, -1.2 + wave * 0.3, -0.5); set(R, -1.2 + wave * 0.3, 0.5); }
+    else { set(L, 0, -2.4 + wave * 0.2); set(R, 0, 2.4 - wave * 0.2); }
+    return sig;
+  }
+  dispose() { this.scene.remove(this.g); }
+}
+
+// The survey drone: a small quadcopter that lifts off the rig and flies the next obstacle.
+export class Drone {
+  constructor(scene) {
+    this.scene = scene; const g = this.g = new THREE.Group(); g.visible = false; scene.add(g);
+    const body = new THREE.MeshStandardMaterial({ color: "#2a2d31", roughness: 0.5 }), blade = new THREE.MeshBasicMaterial({ color: "#d8d2c4", transparent: true, opacity: 0.45, side: THREE.DoubleSide });
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.09, 0.34), body));
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 5), new THREE.MeshBasicMaterial({ color: "#ff5a3a" })); lamp.position.set(0, 0, 0.18); g.add(lamp);
+    this.rotors = [];
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.03, 0.34), body); arm.position.set(sx * 0.17, 0, sz * 0.17); arm.rotation.y = sx * sz * 0.78; g.add(arm);
+      const r = new THREE.Mesh(new THREE.CircleGeometry(0.17, 12).rotateX(-Math.PI / 2), blade); r.position.set(sx * 0.28, 0.05, sz * 0.28); g.add(r); this.rotors.push(r);
+    }
+  }
+  place(x, y, z, yaw, t) { this.g.visible = true; this.g.position.set(x, y, z); this.g.rotation.set(Math.sin(t * 3) * 0.05, yaw, Math.cos(t * 2.3) * 0.05); for (const r of this.rotors) r.rotation.y = t * 40; }
+  hide() { this.g.visible = false; }
+  dispose() { this.scene.remove(this.g); }
 }

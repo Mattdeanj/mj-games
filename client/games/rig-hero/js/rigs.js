@@ -81,21 +81,21 @@ export const GEAR = [
   ["40s-with-a-lift", "40s With a Lift", "Bigger tyres and a lift: more clearance, climbs ledges that stop smaller tyres."],
   ["snorkel", "Snorkel", "Wade deep water without drowning the engine."],
   ["studded-tires", "Studded Tires", "Far more grip on snow."],
-  ["winch", "Winch", "Hook to a point up the trail and pull yourself through."],
+  ["winch", "Winch", "Tap where to hook it. It pulls with throttle or on its own, and a snatch block doubles the pull."],
   ["shovel", "Shovel", "Three digs. Clears the ground from around buried tyres."],
-  ["spare-tire", "Spare Tire", "Fixes a flat or a tyre off its rim, and repairs 10 damage. One use."],
-  ["zip-ties", "Zip Ties", "One trail fix: for the next two minutes damage doesn't slow the rig."],
-  ["roll-cage", "Roll Cage", "Half the damage when the roof touches down."],
-  ["skid-plates", "Skid Plates", "Rocks under the belly do a third of the damage, and the rig slides over them."],
-  ["spotter", "Spotter", "Shows the line to take and how hard each tyre is pressing down."],
+  ["spare-tire", "Spare Tire", "Not in use yet.", 1],
+  ["zip-ties", "Zip Ties", "Not in use yet.", 1],
+  ["roll-cage", "Roll Cage", "Roll it and the rig keeps rolling until it is back on its tyres."],
+  ["skid-plates", "Skid Plates", "The belly slides over rock instead of hanging the rig up."],
+  ["spotter", "Spotter", "Stands at each obstacle and signals the line: come ahead, driver left or right, stop."],
   ["v8-swap", "V8 Swap", "A third more power and torque."],
-  ["gas-cans", "Gas Cans", "Twice the fuel range."],
-  ["drone-survey", "Drone Survey", "Send a drone up the trail to look at what's coming."],
-  ["rooftop-tent", "Rooftop Tent", "Make camp once per run: sets a checkpoint where you are and repairs 15 damage."],
+  ["gas-cans", "Gas Cans", "Not in use yet.", 1],
+  ["drone-survey", "Drone Survey", "Fly the next obstacle from the air before you commit to it."],
+  ["rooftop-tent", "Rooftop Tent", "Not in use yet.", 1],
   ["tow-strap", "Tow Strap", "One free pull back to the trail with no time penalty."]
-].map(g => ({ id: g[0], name: g[1], drive: g[2] }));
+].map(g => ({ id: g[0], name: g[1], drive: g[2], off: !!g[3] }));   // off: greyed out, waiting for a job that needs no damage
 export const GEAR_BY_ID = Object.fromEntries(GEAR.map(g => [g.id, g]));
-export const DEFAULT_GEAR = ["winch", "traction-boards", "air-lockers", "shovel", "spotter", "spare-tire"];
+export const DEFAULT_GEAR = ["winch", "traction-boards", "air-lockers", "shovel", "spotter", "drone-survey"];
 export const GEAR_SLOTS = 6;
 // Tyre pressure steps, as the three-position switch on the rig card (plus a crawl step with beadlocks).
 export const PRESSURES = [

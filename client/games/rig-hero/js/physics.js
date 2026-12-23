@@ -475,7 +475,7 @@ export class Vehicle {
       const ox = ux * this.bumperY + bx * this.noseZ * wn.end, oy = uy * this.bumperY + by * this.noseZ * wn.end, oz = uz * this.bumperY + bz * this.noseZ * wn.end;
       const dx = wn.ax - (p[0] + ox), dy = wn.ay - (p[1] + oy), dz = wn.az - (p[2] + oz), dist = Math.hypot(dx, dy, dz);
       wn.hx = p[0] + ox; wn.hy = p[1] + oy; wn.hz = p[2] + oz; wn.dist = dist;
-      const maxPull = this.mass * G * (k ? 1.6 : 1.15);
+      const maxPull = this.mass * G * (k ? 1.6 : wn.double ? 2.3 : 1.15);
       let Tn = 0;
       if (dist > wn.len) {
         const vx = v[0] + w[1] * oz - w[2] * oy, vy = v[1] + w[2] * ox - w[0] * oz, vz = v[2] + w[0] * oy - w[1] * ox;
@@ -484,7 +484,7 @@ export class Vehicle {
       }
       wn.tension = Tn;
       // the winch motor: with `auto` it reels in on its own; otherwise it only takes up line while you feed in throttle
-      if (!k && wn.pull && Tn < maxPull * 0.98 && (wn.auto || Math.abs(input.drive) > 0.02)) wn.len = Math.max(1.5, wn.len - (wn.auto ? 0.75 : 0.55) * h);
+      if (!k && wn.pull && Tn < maxPull * 0.98 && (wn.auto || Math.abs(input.drive) > 0.02)) wn.len = Math.max(1.5, wn.len - (wn.auto ? 0.75 : 0.55) * (wn.double ? 0.5 : 1) * h);
       if (Tn > 0) {
         const fX = dx / dist * Tn, fY = dy / dist * Tn, fZ = dz / dist * Tn;
         Fx += fX; Fy += fY; Fz += fZ;
@@ -498,7 +498,11 @@ export class Vehicle {
     // torque into the rig's own axes, where the inertia is diagonal
     const lx = Tx * rx + Ty * ry + Tz * rz, ly = Tx * ux + Ty * uy + Tz * uz, lz = Tx * bx + Ty * by + Tz * bz;
     let wx = w[0] * rx + w[1] * ry + w[2] * rz, wy = w[0] * ux + w[1] * uy + w[2] * uz, wz = w[0] * bx + w[1] * by + w[2] * bz;
-    wx += lx / this.Ix * h; wy += ly / this.Iy * h; wz += lz / this.Iz * h;
+    // roll cage: on its side or roof the rig keeps rolling, the way it was already going, until it is back on its tyres
+    let lzc = 0;
+    if (this.cage && uy < 0.8) { this.rollDir = this.rollDir || (Math.abs(wz) > 0.25 ? Math.sign(wz) : ry > 0 ? -1 : 1); lzc = this.rollDir * this.mass * G * 1.7; if (Math.abs(wz) > 2.2) lzc = 0; }
+    else this.rollDir = 0;
+    wx += lx / this.Ix * h; wy += ly / this.Iy * h; wz += (lz + lzc) / this.Iz * h;
     const dampA = 1 - 0.25 * h; wx *= dampA; wy *= dampA; wz *= dampA;
     w[0] = rx * wx + ux * wy + bx * wz; w[1] = ry * wx + uy * wy + by * wz; w[2] = rz * wx + uz * wy + bz * wz;
     p[0] += v[0] * h; p[1] += v[1] * h; p[2] += v[2] * h;

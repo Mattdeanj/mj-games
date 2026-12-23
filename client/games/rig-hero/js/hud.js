@@ -57,7 +57,8 @@ export class Hud {
     ACTIONS.forEach(([id, label, k]) => {
       if (!game.gear.has(id)) return; const b = key(label, GEAR_BY_ID[id].drive, k); b.onclick = () => game.useGear(id); acts.append(b); this.act[id] = b;
       // with the line out, a second key lets the winch pull on its own
-      if (id === "winch") { const p = this.act.pull = key("Pull in", "Let the winch pull with no throttle", "Z"); p.onclick = () => game.useGear("winch-pull"); p.hidden = true; acts.append(p); }
+      if (id === "winch") { const p = this.act.pull = key("Pull in", "Let the winch pull with no throttle", "Z"); p.onclick = () => game.useGear("winch-pull"); p.hidden = true; acts.append(p);
+        const d = this.act.dbl = key("2x line", "Snatch block: run the line back to the rig for twice the pull at half the speed", ""); d.onclick = () => game.useGear("winch-double"); d.hidden = true; acts.append(d); }
     });
     // the convoy rig: send it ahead or call it back, and the tow strap between the two
     if (game.convoy) {
@@ -104,7 +105,7 @@ export class Hud {
     for (const id of ["traction-boards", "shovel", "rooftop-tent"]) if (this.act[id]) { this.act[id].firstChild.textContent = ACTIONS.find(a => a[0] === id)[1] + " · " + uses[id]; this.act[id].disabled = uses[id] <= 0; }
     if (this.act.winch) {
       this.act.winch.setAttribute("aria-pressed", !!v.winch || g.aim); this.act.winch.firstChild.textContent = v.winch ? "Unhook" : g.aim ? "Cancel" : "Winch";
-      this.act.pull.hidden = !v.winch; this.act.pull.setAttribute("aria-pressed", !!(v.winch && v.winch.auto));
+      this.act.pull.hidden = this.act.dbl.hidden = !v.winch; this.act.dbl.setAttribute("aria-pressed", !!(v.winch && v.winch.double)); this.act.pull.setAttribute("aria-pressed", !!(v.winch && v.winch.auto));
     }
     if (this.act.convoy) {
       const c = g.convoy; this.act.convoy.firstChild.textContent = c.mode === "lead" ? "Convoy · ahead" : "Convoy · behind"; this.act.convoy.setAttribute("aria-pressed", c.mode === "lead");
