@@ -72,6 +72,32 @@ sub menu.
 
 ## Rig models
 
+### Lexus GX 550 Overtrail
+
+The GX retains the rig card's sand paint, 2.85 m wheelbase, 1.69 m track,
+2.00 m body width and stock 33-inch tyres. The independent front links
+and rear live axle follow the simulated wheel positions. The spare lies
+under the cargo floor. The black roof, stepped quarter glass, recessed
+grille, projector units and liftgate light bar are part of the GLBs.
+
+| Camera distance from body | GLB | Triangles including spare | Bytes |
+|---|---|---:|---:|
+| Under 6.25 m on medium or high | lexus-gx-close.glb | 550,618 | 2,279,276 |
+| Default through 14 m | lexus-gx.glb | 165,622 | 964,856 |
+| Above 14 m through 32 m | lexus-gx-far.glb | 47,083 | 295,476 |
+| Beyond 32 m | lexus-gx-distant.glb | 15,212 | 105,836 |
+
+Use the Wrangler build dependencies below. Run `node tools/rig-hero/gx.mjs`
+from the repository root to regenerate all four files. The model test checks
+both door skins, underbody spare position and the rendered close-up triangle
+count after switching levels. Compare the trail run with the baseline.
+
+```sh
+node client/games/rig-hero/tests/models.mjs
+node client/games/rig-hero/tests/mechanics.mjs
+node client/games/rig-hero/tests/all-trails.mjs lexus-gx
+```
+
 ### Suzuki Jimny Sierra
 
 The three-door Jimny uses Kinetic Yellow paint, a black roof, round lamps,
