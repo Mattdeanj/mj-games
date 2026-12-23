@@ -13,6 +13,7 @@
 // trail control speeds: low, medium, high (1.5, 3 and 5 mph)
 export const CRAWL_MS = [0.67, 1.34, 2.24];
 // the sway bar reconnects by itself above 45 mph; trail turn assist works below 12 mph
+export const BASE_GAS = 0.18, BASE_MS = [2.24, 4.47];      // the pedal's first touch, and the pace it holds in low and high range (5 and 10 mph)
 export const SWAY_AUTO_MS = 20.1, TURN_ASSIST_MS = 5.4;
 import { SURFACES, MODES, ROCK, SAND, MUD, SNOW, BED } from "./surfaces.js";
 import { PRESSURES } from "./rigs.js";
@@ -257,7 +258,18 @@ export class Vehicle {
     // throttle feel by terrain mode
     const expo = this.mode === "rock" ? 1.7 : this.mode === "slippery" ? 1.5 : this.mode === "sand" ? 0.8 : 1.15;
     const thr = Math.pow(Math.abs(drive), expo), dir = drive < 0 ? -1 : 1;
-    let Fd = thr * Fmax * dir;
+    // The pedal's first touch (BASE_GAS) asks for a pace, not a push: about 5 mph in low range and 10 mph in high.
+    // The engine gives what that pace needs, up hill or on the flat. Travel past the first touch adds real throttle
+    // on top; easing back to the first touch lets the rig coast down to the base pace again.
+    const dAbs = Math.abs(drive), over = Math.max(0, (dAbs - BASE_GAS) / (1 - BASE_GAS));
+    let Fd = 0;
+    if (dAbs > 0.02) {
+      const vB = BASE_MS[tcLow ? 0 : 1] * Math.min(1, dAbs / BASE_GAS);
+      const err = vB - fwd * dir, top = Math.min(Fmax, this.mass * G * (tcLow ? 0.62 : 0.34));
+      this.baseI = over > 0 ? 0 : Math.max(0, Math.min(top * 0.6, (this.baseI || 0) + err * this.mass * 2 * h));
+      const gov = Math.max(-this.mass * G * 0.07 * Math.max(0, 1 - over * 4), Math.min(top, err * this.mass * 6 + this.baseI));
+      Fd = Math.min(Fmax, gov + Math.pow(over, expo) * Fmax) * dir;
+    } else this.baseI = 0;
     // idle creep and engine braking: with your feet off, the rig settles to a walking pace
     if (this.stalled <= 0 && brake < 0.05) {
       const gearDir = input.reverse ? -1 : 1;
@@ -278,7 +290,7 @@ export class Vehicle {
       this.crawlI = Math.max(-lim, Math.min(lim, this.crawlI + err * this.mass * 2.2 * h));
       let Fc = Math.max(-lim, Math.min(Math.min(Fmax, lim * 1.2), err * this.mass * 5 + this.crawlI));
       if (gearDir < 0) Fc = Math.max(-Math.min(Fmax, lim * 1.2), Math.min(lim, err * this.mass * 5 + this.crawlI));
-      if (!(thr > 0.02 && dir === gearDir && Math.abs(thr * Fmax) > Fc * gearDir)) { Fd = Fc; crawling = true; }
+      if (!(thr > 0.02 && dir === gearDir && Fd * dir > Fc * gearDir)) { Fd = Fc; crawling = true; }
     } else this.crawlI = 0;
     this.crawling = crawling;
     // trail turn assist: near full lock at low speed the inside rear brake drags, and the rig pivots round that wheel.

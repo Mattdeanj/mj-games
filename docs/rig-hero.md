@@ -43,8 +43,9 @@ the drive. So the ground is never altered where it was surveyed.
   Trail control (`crawl`, named Crawl Control on the Toyotas and the Lexus; low range only) holds 1.5, 3 or 5 mph
   with no pedal and limits wheel slip. Trail turn assist (`turnAssist`: four-wheel drive, lockers open, under
   12 mph, near full lock) drags the inside rear wheel and lets the tail step out; the sway bar reconnects by itself
-  above 45 mph. The touch gas pedal is progressive (`hud.js`): a touch is 18% throttle,
-  sliding forward opens it.
+  above 45 mph. The touch gas pedal is progressive (`hud.js`): its first touch
+  (`BASE_GAS`) asks the physics for a pace (`BASE_MS`: 5 mph in low range, 10 mph in high), sliding forward adds
+  throttle on top, and sliding back coasts down to the base pace.
 - `js/world.js`: terrain heights, surfaces and the trail line; `js/terrain-view.js`, `js/scenery.js`,
   `js/rig-model.js`: what you see; `js/game.js`: one drive; `js/app.js`: menus and saved progress
   (`localStorage` key `rig-hero-v1`); `js/rigs.js`: rig numbers and what each gear card does when driving.
