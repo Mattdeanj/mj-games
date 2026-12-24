@@ -745,6 +745,19 @@ The fourth entry under Tracks is not a real place: a stadium floor, 124 by 80 m 
   and buses made from a side view pushed out to width, with glass, lamps and bumpers. On the trail's default time of day
   the arena is a night show (`TIMES.stadium` in `js/scenery.js`, `game.stadiumNight`): a dark sky, the one shadow-casting
   light high overhead as the floodlights, and a soft fill. Any time of day chosen in Settings is used instead.
+- **The crowd is heard** (`js/crowd-sound.js`; the owner: "a low baseline and then incrementally louder cheering depending
+  on how awesome the trick is ... maybe some disappointment sounds if you don't stick the landing"). No sound files: two
+  loops are worked out while the arena loads (`bakeCrowd`: ninety shouting voices summed, and a couple of thousand hand
+  claps), and played through filters set to the mouth's resonances, so the murmur is a closed "ohh" and a cheer an open
+  "aaah". Three numbers move the levels: the baseline murmur; `excite`, what is happening now (air time, how far round a
+  flip is, a held wheelie, donuts, the multiplier), so the noise builds while a jump is still in the air; and
+  `cheer(k)`, set by each landed trick from its points with the multiplier (a crushed car about 0.2, a backflip about 1),
+  which dies away into applause, with whistles on the big ones. `groan(k)` is a falling "ohhh" that cuts the cheer off:
+  a jump that does not land on its wheels (bigger jump, bigger groan), or going over on the floor. The end of a run gets
+  a cheer sized by the score. It plays through the game's own sound (starts with the first touch of the gas, obeys the
+  Sound setting) and fades out when the game is paused. Check: `node client/games/rig-hero/tests/crowd-sound.mjs`
+  ("Crowd sound check passed."; levels and balance only: murmur about a third of an engine's idle, a big cheer under
+  an engine at full throttle. Nobody has listened to it in the game yet).
 - Not done: other drivers in an online room do not see which cars you crushed or your score (each browser has its own);
   nobody has driven it by hand on a phone yet, so its frame rate there is not measured.
 
