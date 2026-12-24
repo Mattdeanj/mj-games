@@ -351,14 +351,16 @@ export class City {
     const T = this.data.stones; if (!T || !T.length) return; const Y = this.Y, n = T.length / 2;
     const geo = new THREE.BoxGeometry(0.5, 0.72, 0.08); { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) p.setX(i, p.getX(i) * 0.86); geo.translate(0, 0.3, 0); }
     const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }); this.mats.push(mat); this.geos.push(geo);
-    const m = new THREE.InstancedMesh(geo, mat, n), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = new THREE.Vector3(), Pv = new THREE.Vector3(), C = new THREE.Color();
+    const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = new THREE.Vector3(), Pv = new THREE.Vector3(), C = new THREE.Color(), cells = new Map();
+    for (let i = 0; i < n; i++) { const k = KEY(Math.floor(T[i * 2] / 1600), Math.floor(T[i * 2 + 1] / 1600)); let c = cells.get(k); if (!c) cells.set(k, c = []); c.push(T[i * 2] / 10, T[i * 2 + 1] / 10); }
+    for (const c of cells.values()) { const n = c.length / 2, m = new THREE.InstancedMesh(geo, mat, n);
     for (let i = 0; i < n; i++) {
-      const x = T[i * 2] / 10, z = T[i * 2 + 1] / 10, h1 = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453, r1 = h1 - Math.floor(h1), h2 = Math.sin(x * 39.34 + z * 11.13) * 24634.63, r2 = h2 - Math.floor(h2);
+      const x = c[i * 2], z = c[i * 2 + 1], h1 = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453, r1 = h1 - Math.floor(h1), h2 = Math.sin(x * 39.34 + z * 11.13) * 24634.63, r2 = h2 - Math.floor(h2);
       E.set((r1 - 0.5) * 0.22, 0.4 + (r2 - 0.5) * 0.3, (r2 - 0.5) * 0.16); Q.setFromEuler(E);
       M.compose(Pv.set(x, Y(x, z) + 0.06, z), Q, S.set(0.8 + r1 * 0.5, 0.6 + r2 * 0.6, 1)); m.setMatrixAt(i, M);
       const v = 0.05 + 0.08 * r1; m.setColorAt(i, C.setRGB(v, v * 1.03, v * 1.06));
     }
-    m.frustumCulled = false; m.castShadow = !this.low; m.receiveShadow = true; this.group.add(m);
+    m.computeBoundingSphere(); m.castShadow = !this.low; m.receiveShadow = true; this.group.add(m); }
   }
 
   // ---------------------------------------------------------------- a frigate at her berth (USS Constitution)
@@ -464,7 +466,7 @@ export class City {
   // ---------------------------------------------------------------- street trees
   _trees() {
     const Y = this.Y, T = this.data.trees, cells = new Map(), soft = this.data.soft ? this.data.soft.trees : undefined;      // from `soft` on they stand on the walked route: drawn, not solid
-    for (let i = 0; i < T.length; i += 2) { const x = T[i] / 10, z = T[i + 1] / 10, k = KEY(Math.floor(x / 512), Math.floor(z / 512)); let c = cells.get(k); if (!c) cells.set(k, c = []); c.push(x, z, soft === undefined || i / 2 < soft ? 1 : 0); }
+    for (let i = 0; i < T.length; i += 2) { const x = T[i] / 10, z = T[i + 1] / 10, k = KEY(Math.floor(x / 256), Math.floor(z / 256)); let c = cells.get(k); if (!c) cells.set(k, c = []); c.push(x, z, soft === undefined || i / 2 < soft ? 1 : 0); }
     // a crown is a few lumps run together, darker underneath where the light does not reach
     const crown = new THREE.BufferGeometry();
     { const P = [], C = [], lumps = [[0, 0, 0, 1, this.low ? 0 : 1], [0.55, -0.18, 0.2, 0.68, 0], [-0.5, -0.1, -0.3, 0.72, 0], [0.05, 0.42, -0.1, 0.66, 0], [-0.1, -0.22, 0.55, 0.6, 0]];
@@ -532,8 +534,14 @@ export class City {
     const inst = (geo, mat, n) => { const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false; this.group.add(m); this.geos.push(geo); return m; };
     { const n = D.lamps.length / 2, pole = new THREE.CylinderGeometry(0.06, 0.1, 4.3, 6); pole.translate(0, 2.15, 0);
       const globe = new THREE.MeshBasicMaterial({ color: this.night > 0.5 ? 0xfff2cc : 0xe9e6da }); this.mats.push(globe);
-      const a = inst(pole, dark, n), b = inst(new THREE.SphereGeometry(0.27, 10, 8), globe, n);
-      for (let i = 0; i < n; i++) { const x = D.lamps[i * 2] / 10, z = D.lamps[i * 2 + 1] / 10, y = Y(x, z) + KERB_Y; M.makeTranslation(x, y, z); a.setMatrixAt(i, M); M.makeTranslation(x, y + 4.5, z); b.setMatrixAt(i, M); if (!D.soft || i < D.soft.lamps) this._dot(x, z, 0.14, y + 4.6); } }
+      // in 320 m cells, each with its own bounds, so only the lamps in view are drawn
+      const ball = new THREE.SphereGeometry(0.27, 8, 5), cells = new Map(); this.geos.push(pole, ball);
+      for (let i = 0; i < n; i++) { const x = D.lamps[i * 2] / 10, z = D.lamps[i * 2 + 1] / 10, k = KEY(Math.floor(x / 320), Math.floor(z / 320)); let c = cells.get(k); if (!c) cells.set(k, c = []); c.push(x, z, !D.soft || i < D.soft.lamps ? 1 : 0); }
+      for (const c of cells.values()) {
+        const m = c.length / 3, a = new THREE.InstancedMesh(pole, dark, m), b = new THREE.InstancedMesh(ball, globe, m);
+        for (let i = 0; i < m; i++) { const x = c[i * 3], z = c[i * 3 + 1], y = Y(x, z) + KERB_Y; M.makeTranslation(x, y, z); a.setMatrixAt(i, M); M.makeTranslation(x, y + 4.5, z); b.setMatrixAt(i, M); if (c[i * 3 + 2]) this._dot(x, z, 0.14, y + 4.6); }
+        a.computeBoundingSphere(); b.computeBoundingSphere(); this.group.add(a, b);
+      } }
     // traffic lights: a mast on the kerb, an arm out over the street, a head on the end of it
     { const n = D.signals.length / 4, H = 6.3;
       const pole = new THREE.CylinderGeometry(0.1, 0.15, H + 0.3, 6); pole.translate(0, (H + 0.3) / 2, 0);
