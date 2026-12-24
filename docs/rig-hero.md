@@ -943,3 +943,39 @@ What was wrong, in `js/physics.js`:
   rig holds as before.
 
 Not checked: braking while steering down a real fin by hand; reverse down a climb (the code is symmetric, not run).
+
+## Soft ground, checked
+
+The "needs momentum" rule was checked on a made-up strip (50 m of dirt, then 80 m of level sand, mud or snow, or the
+same on a 12% hill) with the Wrangler, Jimny, GX 550, 4Runner and Hummer EV, physics only, no browser:
+
+- Crawling in at the pedal's first touch bogs every rig in all three (after 11 to 53 m). Arriving at 15 or 25 mph
+  and keeping the pedal in carries every rig across level sand and snow; in mud the light Jimny and the heavy Hummer
+  need 25 mph. Lifting off half way bogs the rig in mud, and the heavier rigs in sand.
+- A rig that stops in it stays there at any throttle, with or without lockers (all four tyres sit the same on level
+  ground) and with trail control. Airing down to 20 psi gets it going again in most cases, 12 psi in all of them, and
+  it can back out along its own length (not the 4Runner in mud).
+- `tests/all-trails.mjs` with the stock Wrangler drove Peters Mill Run (1.9 km of mud), Rocky Gap (1.8 km of sand)
+  and Black Tail Wild Bill (1.8 km of snow) end to end with no resets.
+
+That is what was asked for, so nothing was changed. Two things are the owner's call and are on the backlog: whether
+trail control should work a bogged rig out, and whether a gentle start should get a stopped rig going on level sand
+or snow without airing down.
+
+## Braking in a straight line
+
+Hard braking pulled a rig off its line wherever the ground was not dead flat (the 911 turned 6 degrees stopping from
+60 mph on the drag strip). On perfectly flat ground every rig stops straight; on a made-up 2% camber, hands off:
+
+| Full brake, 2% camber, how far the rig turned | from 60 mph | from 100 mph |
+| :-- | :-- | :-- |
+| 911 GT3 RS, before and after | 3.7° and 0.8° | 5.5° and 1.4° |
+| Corvette ZR1X | 4.1° and 0.7° | 5.7° and 2.0° |
+| Wrangler | 4.0° and 2.8° | 3.9° and 2.4° |
+| Jimny | 3.0° and 1.6° | |
+
+The tyres on the low side carry a little more and brake a little harder, and the turn that makes was slower than
+stability control's slack, so nothing answered it. Now, braking with the wheel straight, the brakes are shared side
+to side to hold the heading the rig had when the pedal went down (`BRAKE_HOLD` in `js/physics.js`; it uses the same
+share of grip as stability control and ends the moment the wheel is turned). What is left happens in the last few
+mph, where the road manners fade out. Stopping distances are unchanged (911: 32 m from 60, 86 m from 100).

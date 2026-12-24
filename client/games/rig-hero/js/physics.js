@@ -678,8 +678,13 @@ export class Vehicle {
         if (ex > 0) { const cap = ESC_MU * mu * N * 0.5 * this.halfTrack / this.Iy * h, d = Math.min(ex * ESC_GAIN * h, cap, ex) * this.aid;
           wy -= Math.sign(over) * d; this.esc = 0.25;
           const k = 1 - Math.min(0.02, d * this.Iy / this.halfTrack / (this.mass * Math.max(4, fw)) ); v[0] *= k; v[2] *= k; }
-      }
-    }
+        // Braking with the wheel straight, the brakes are shared side to side to hold the heading the rig had when the
+        // pedal went down: a camber or a rough patch no longer pulls a braking rig off its line. Any steering ends it.
+        const hold = Math.min(1, brake / 0.3) * Math.max(0, 1 - Math.abs(input.steer) / 0.12);
+        if (hold > 0) { this.yawI = (this.yawI || 0) + wy * h; const cap = ESC_MU * mu * N * 0.5 * this.halfTrack / this.Iy * h;
+          wy -= Math.max(-cap, Math.min(cap, (this.yawI * BRAKE_HOLD[0] + wy * BRAKE_HOLD[1]) * h)) * hold * this.aid; } else this.yawI = 0;
+      } else this.yawI = 0;
+    } else this.yawI = 0;
     if (this.esc > 0) this.esc -= h;
     let lzc = 0;
     if (this.cage && uy < 0.8) { this.rollDir = this.rollDir || (Math.abs(wz) > 0.25 ? Math.sign(wz) : ry > 0 ? -1 : 1); lzc = this.rollDir * this.mass * G * 1.7; if (Math.abs(wz) > 2.2) lzc = 0; }
@@ -757,6 +762,7 @@ const TYRE_SOAK = 0.025, TYRE_TAU = 0.04;   // the carcass at speed: how much qu
 const STOP_BACK = 0.4, STOP_BACK_AT = 0.6;   // share of its force the bump stop gives back on the way out, at speed and once the wheel is leaving it this fast (m/s); crawling it gives it all back
 const EB_LOW = 0.9, EB_HIGH = 0.55, EB_GAIN = 2.4;   // engine braking down a hill: the share of the slope's pull it cancels in low and in high range, and the extra hold on speed in low range
 const ABS_FROM = 1.2;                   // anti-lock brakes are fully in by this wheel speed, m/s
+const BRAKE_HOLD = [30, 8];              // braking straight: how hard the heading is held (1/s2 on the angle lost, 1/s on the yaw)
 const BUMP_STOP = 5;                     // past full travel the tyre and the bump stop carry the hit: this many times the spring rate (9 threw a light rig over)
 const NORMAL_WIDE = 0.9;                 // how much wider (m) the ground slope is read under a tyre at speed
 const AIDS = 1;                          // 0 turns traction control, the braking share and roll mitigation off
