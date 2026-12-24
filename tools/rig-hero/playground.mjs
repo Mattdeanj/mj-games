@@ -29,6 +29,16 @@ const PIT = { x: -94, z: 58, d: 4.3, e: 12, w: 17 };
 const BOG = { x: 0, z: -66, rx: 36, rz: 26, level: B - 1.05 };
 const POND = { x: 0, z: 68, rx: 32, rz: 24, level: B - 0.2 };
 const DUNE = { x: 112, z: 6, h: 16, r: 26 };
+const RAMP = { x: 90, z0: 150, z1: 204, h: 8.5 };                 // the mega ramp: run-up from z0, lip at z1, the lake beyond
+const HILL = { x: -372, h: 14, lanes: [[-45, 20], [-15, 30], [15, 40], [45, 50]] };      // hill climb ladder: [lane centre z, degrees], climbed westward
+const MUDRUN = { x: [372, 386], z0: 40, z1: -40 };                // two mud lanes side by side, raced northward
+const PAD = { x: 379, z: 92, hl: 16, hw: 7 };                     // the tug of war pad (long axis east-west)
+// The rally loop: a gravel road round the lake. Its centre line is the lake's ellipse scaled by rallyF(angle).
+const rallyF = t => 1.30 + 0.10 * Math.sin(3 * t) + 0.05 * Math.sin(5 * t);
+function rallyD(x, z) {
+  const ux = (x - LAKE.x) / LAKE.rx, uz = (z - LAKE.z) / LAKE.rz, le = Math.hypot(ux, uz); if (le < 0.9 || le > 1.75) return 99;
+  return Math.abs(le - rallyF(Math.atan2(uz, ux))) * Math.hypot(x - LAKE.x, z - LAKE.z) / le;
+}
 const NORTH = -Math.PI / 2;             // a shape's angle when it is driven northward
 
 const sm = (a, b, t) => { t = (t - a) / (b - a); return t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t); };
@@ -64,7 +74,36 @@ function outside(x, z) {
     h = h * (1 - k) + bed * k;
     if (le < 1.0) { cls = BED; veg = 0; } else if (le < 1.2) { cls = SAND; veg = 0; } else veg *= sm(1.3, 1.75, le);
   }
-  return { h, cls, veg, tread: 0, wild: true };
+  let tread = 0, wild = true;
+  // --- the rally loop
+  { const d = rallyD(x, z); if (d < 9) { veg = 0; if (d < 4.2) { cls = GRAVEL; tread = 1; wild = false; } } }
+  // --- the mega ramp: a long kicker aimed at the lake
+  if (Math.abs(x - RAMP.x) < 13 && z > RAMP.z0 - 12 && z < RAMP.z1 + 8) {
+    veg = 0; const ax = sm(9.5, 6, Math.abs(x - RAMP.x));
+    const j = z < RAMP.z0 ? 0 : z <= RAMP.z1 ? RAMP.h * Math.pow((z - RAMP.z0) / (RAMP.z1 - RAMP.z0), 2.2) : z < RAMP.z1 + 1.5 ? RAMP.h * (1 - (z - RAMP.z1) / 1.5) : 0;
+    h += j * ax; if (ax > 0.2 && z <= RAMP.z1 + 1.5) { cls = DIRT; tread = 0.9; wild = false; }
+  }
+  // --- the hill climb ladder: four lanes up one dirt hill, each steeper than the last
+  if (x < HILL.x + 16 && x > HILL.x - 140 && Math.abs(z) < 76) {
+    veg = 0; const L = HILL.lanes, run = HILL.x - x;
+    if (run > 0) {
+      const rn = run < 5 ? run * run / 10 : run - 2.5, rise = k => Math.min(HILL.h, rn * Math.tan(L[k][1] * Math.PI / 180));      // a rounded foot, so a bumper does not meet the face square
+      let k = Math.max(0, Math.min(3, Math.floor((z + 60) / 30))), up = rise(k);
+      const e = (z + 60) / 30 - k; if (e > 0.93 && k < 3) up += (rise(k + 1) - up) * (e - 0.93) / 0.14; else if (e < 0.07 && k > 0) up += (rise(k - 1) - up) * (0.07 - e) / 0.14;
+      h += up * sm(68, 60, Math.abs(z)) * sm(HILL.x - 132, HILL.x - 84, x); cls = DIRT; tread = 0.5; wild = false;
+    } else if (Math.abs(z) < 62) { cls = DIRT; tread = 0.5; }
+  }
+  // --- the mud run and the tug of war pad, east of the oval
+  if (x > 358 && x < 400 && z > -110 && z < 116) {
+    veg = 0;
+    for (const lx of MUDRUN.x) if (Math.abs(x - lx) < 5) {
+      if (z <= MUDRUN.z0 && z >= MUDRUN.z1) { const e = sm(5, 3, Math.abs(x - lx)) * sm(MUDRUN.z0, MUDRUN.z0 - 5, z) * sm(MUDRUN.z1, MUDRUN.z1 + 5, z); h -= e * (0.55 + 0.16 * Math.sin(x * 2.3 + 0.5 * Math.sin(z * 0.3))); if (e > 0.1) { cls = MUD; tread = 0.7; wild = false; } }
+      else if (z > MUDRUN.z0 && z < MUDRUN.z0 + 12 || z < MUDRUN.z1 && z > MUDRUN.z1 - 12) { cls = GRAVEL; tread = 1; wild = false; }
+    }
+    const k = sm(PAD.hl + 5, PAD.hl, Math.abs(x - PAD.x)) * sm(PAD.hw + 5, PAD.hw, Math.abs(z - PAD.z));
+    if (k > 0) { h = h * (1 - k) + (B + 0.6) * k; if (k > 0.6) { cls = GRAVEL; tread = 1; wild = false; } }
+  }
+  return { h, cls, veg, tread, wild };
 }
 
 // Everything inside the oval.
@@ -94,7 +133,7 @@ function infield(x, z) {
   // --- the camp: a gravel yard, with trees round its corners
   { const r = Math.hypot(x, z);
     if (r < 31) { const k = 1 - sm(24, 31, r); h = h * (1 - k) + (B + 0.35) * k; if (r < 26) { cls = GRAVEL; tread = 1; } }
-    else if (r < 43 && Math.abs(Math.sin(2 * Math.atan2(z, x))) > 0.82) veg = 0.95; }
+    else if (r < 43 && Math.abs(Math.sin(2 * Math.atan2(z, x))) > 0.82 && !(Math.abs(Math.abs(x) - 34) < 8 && Math.abs(z) < 52)) veg = 0.95; }
   // --- the mud bog: deep ruts and three holes
   { const e = Math.hypot((x - BOG.x) / BOG.rx, (z - BOG.z) / BOG.rz);
     if (e < 1) {
@@ -193,6 +232,15 @@ const spots = [
   { id: "whoops", name: "The Whoops", x: 288, z: 72, hd: N0, note: "110 m of whoops. Fast enough and the rig skims the tops." },
   { id: "peak", name: "Mount Frostbite", kind: "drift", rating: 3, x: PEAK.x, z: 98, hd: N0, ex: PEAK.x, ez: PEAK.z, note: "A 20 m snow peak. This south side is the gentle one." },
   { id: "chute", name: "Avalanche Chute", kind: "drift", rating: 5, x: -174, z: 0, hd: W0, ex: PEAK.x, ez: PEAK.z, note: "The peak's east face: 32 degrees of snow straight to the summit." },
+  { id: "pyramid", name: "Step pyramid", x: 36.75, z: -8, hd: N0, note: "Left wheels up the steps, right wheels on the ground. Count the steps before a tyre lifts." },
+  { id: "rti", name: "Flex ramp", x: 36.75, z: 34, hd: N0, note: "A 20 degree ramp for the left wheels. Your score is how far up you get before a tyre lifts, over the wheelbase, times 1000." },
+  { id: "teeter", name: "Teeter-totter", x: -33, z: -5, hd: N0, note: "A 14 m plank on a pivot. Creep to the middle, let it tip, and ease down the far side." },
+  { id: "crush", name: "Crush cars", x: -33, z: 12, hd: S0, note: "Eight junk cars in a row. They flatten as you drive over them." },
+  { id: "rally", name: "Rally loop", x: -20, z: 205, hd: E0, note: "A gravel stage round the lake, timed from this gate. Stay on the road." },
+  { id: "mega", name: "Mega ramp", x: RAMP.x, z: RAMP.z0 - 8, hd: S0, note: "Flat out up the ramp and into the lake. The jump is measured." },
+  { id: "hill", name: "Hill climb ladder", x: HILL.x + 12, z: -45, hd: W0, note: "Four lanes up one hill: 20, 30, 40 and 50 degrees. How high can you get?" },
+  { id: "mudrun", name: "Mud run", x: MUDRUN.x[0], z: MUDRUN.z0 + 6, hd: N0, note: "Two mud lanes side by side, 80 m. Stop on the line and the lights start." },
+  { id: "tug", name: "Tug of war", x: PAD.x - 6, z: PAD.z, hd: W0, note: "Back up to another rig, hook the strap, and pull. First to drag the other 6 m wins." },
   { id: "lake", name: "The lake", x: -20, z: 222, hd: S0, note: "A beach, a dock and the view." }
 ];
 
@@ -257,13 +305,14 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     else if ((u -= Math.PI * R) < 2 * A) { x = A - u; z = -R; } else { const a = (u - 2 * A) / R; x = -A - R * Math.sin(a); z = -R * Math.cos(a); }
     pts.push([Math.round(x * 10), Math.round(z * 10)]);
   }
+  const rally = []; for (let k = 0; k < 180; k++) { const t = -Math.PI / 2 + k / 180 * 2 * Math.PI, f = rallyF(t); rally.push([Math.round((LAKE.x + Math.cos(t) * f * LAKE.rx) * 10) / 10, Math.round((LAKE.z + Math.sin(t) * f * LAKE.rz) * 10) / 10]); }
   const meta = {
     id: ID, name: "The Playground", state: "TRK", difficulty: 10, stages: [], length: Math.round(lap), gain: 0, elevMin: B, elevMax: B + PEAK.h,
     origin: { lat: 38.9, lon: -106.9, utmZone: 13, e: 0, n: 0 }, biome: "alpine", lidar: 0, pathStep: 2, path: pts, startHeading: +E0.toFixed(4),
     near: { size: NEAR, n: n1, q: HQ, packs }, mid: { size: MID, n: n2, res: MIDRES, q: 0.1, packs: [{ h: "mid-00.png", cols, tiles: mlist }] },
     far: { file: "far.png", x0: fx0, z0: fx0, size: fsize, n: fn, base: fbase, q: 0.1 }, color: null, water,
     obstacles: [], feats, rocks: rocks.map(r => [Math.round(r[0] * 10), Math.round(r[1] * 10), Math.round(r[2] * 100), Math.round(r[3] * 100)]), zones: [],
-    free: true, play: { base: B, oval: { a: A, r: R, hw: HW }, lake: LAKE, peak: PEAK, fin: FIN, dune: DUNE, spots: spots.map(s => Object.assign({}, s, { hd: +s.hd.toFixed(4) })) },
+    free: true, play: { base: B, oval: { a: A, r: R, hw: HW }, lake: LAKE, peak: PEAK, fin: FIN, dune: DUNE, ramp: RAMP, hill: HILL, mudrun: MUDRUN, pad: PAD, rally, spots: spots.map(s => Object.assign({}, s, { hd: +s.hd.toFixed(4) })) },
     source: { route: "Not a real place: built for this game by tools/rig-hero/playground.mjs", named: 1, note: "Every terrain type, the hardest obstacles in the game, a mile oval and a jump park." }
   };
   fs.writeFileSync(path.join(out, "meta.json"), JSON.stringify(meta));

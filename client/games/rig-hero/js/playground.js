@@ -5,6 +5,7 @@
 // Drawn here: the oval's surface and start gantry, a sign at every spot, the camp, a grandstand, a dock, hot-air
 // balloons and the snow peaks on the skyline. Everything comes from `meta.play`.
 import * as THREE from "../vendor/three.module.min.js";
+import { PlayMap } from "./play-map.js";
 import { rigStats } from "./stats.js";
 
 const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -12,6 +13,10 @@ function rnd(seed) { let s = seed >>> 0 || 1; return () => { s = Math.imul(s ^ (
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const lapTime = t => Math.floor(t / 60) + ":" + (t % 60 < 10 ? "0" : "") + (t % 60).toFixed(2);
 const pips = n => "◆".repeat(n) + "◇".repeat(5 - n);
+// Things to tick off, listed under the places on the Go to list.
+const GOALS = [["lap50", "Lap the oval in under 50 seconds"], ["moon", "Clear the Moon Shot gap and land it"], ["kahuna", "Summit Big Kahuna on street pressure"], ["wall", "Conquer The Wall"],
+  ["five", "Conquer every five-diamond obstacle"], ["jump", "Jump 150 feet off the mega ramp"], ["rti", "Score 600 on the flex ramp"], ["steps", "Climb 5 steps of the pyramid"],
+  ["teeter", "Cross the teeter-totter without falling off"], ["rally", "Run the rally loop in under 1:20"], ["hill", "Top the 30 degree hill climb"], ["crush", "Flatten all eight cars"]];
 
 const CSS = `
 .is-play .t-bar, .is-play .t-skip:not(.t-goto) { display: none !important; }
@@ -25,6 +30,10 @@ const CSS = `
 .playlist .spot i { font-style: normal; font-size: 12px; color: var(--amber); white-space: nowrap; }
 .playlist .spot i.done { color: #8fdc9a; }
 .playlist .spot:active { background: #3a342b; }
+.playlist h3 span { display: flex; gap: 6px; }
+.playlist h4 { margin: 12px 4px 6px; font: 700 12px/1.2 var(--display); letter-spacing: .06em; text-transform: uppercase; color: var(--amber); }
+.playlist .goal { display: flex; gap: 8px; align-items: baseline; margin: 0 0 4px; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line); font-size: 13px; line-height: 1.3; color: #e6dcc8; }
+.playlist .goal b { flex: none; width: 1.1em; color: #6f675a; } .playlist .goal.done b { color: #8fdc9a; } .playlist .goal.done { color: #bfe6c4; }
 `;
 
 // Painted boxes and cylinders gathered into one mesh.
@@ -61,8 +70,11 @@ export class Playground {
     if (g.app.logStart) g.app.logStart(g.trailId, this.spots.filter(s => s.ex != null).map(s => s.name));
     if (g.markers && g.markers.group) g.markers.group.visible = false;       // no trail to mark
     this.matKit = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.05 }); this.mats.push(this.matKit);
-    this._road(); this._signs(); this._camp(); this._stand(); this._dock(); this._balloons(); this._peaks();
+    this.bests = ((save.playBest || {})[g.rig.id]) || {}; this.cur = {};
+    this._road(); this._signs(); this._camp(); this._stand(); this._dock(); this._balloons(); this._peaks(); this._structs(); this._extras();
     this._ui();
+    if (save.playNight) this.night(true, true);
+    this.map = new PlayMap(g, this);
   }
 
   // ---------------------------------------------------------------- what is drawn
@@ -224,6 +236,158 @@ export class Playground {
     const m = new THREE.Mesh(geo, this._mat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true }))); m.frustumCulled = false; this.group.add(m);
   }
 
+  // Things built on the ground rather than in it: the flex ramp, the step pyramid, the teeter-totter and the crush
+  // cars. Each is a height the rig can stand on, laid over the world's own (`world.height` is wrapped), and a mesh.
+  _structs() {
+    const w = this.w, K = new Kit(), base = w.height.bind(w), S = this.structs = [];
+    const add = (x0, x1, z0, z1, f) => S.push({ x0, x1, z0, z1, f });
+    { // flex ramp: 20 degrees, for the left wheels, climbed northward from z = zf
+      const x0 = 35.2, x1 = 36.6, zf = 30, len = 13, t = Math.tan(20 * Math.PI / 180), gy = base(35.9, zf); this.rti = { x0, x1, zf, len, gy };
+      add(x0, x1, zf - len, zf, (x, z) => gy + (zf - z) * t);
+      K.box(1.4, 0.16, len / Math.cos(0.349), 35.9, gy + len * t / 2 - 0.09, zf - len / 2, "#d9a83a", 0, 0.349);
+      for (const u of [0.35, 0.68, 1]) K.box(1.3, len * t * u, 0.18, 35.9, gy + len * t * u / 2 - 0.1, zf - len * u + 0.1, "#2b2d31");
+      for (let m = 1; m < len; m++) K.box(1.42, 0.03, 0.08, 35.9, gy + m * t + 0.02, zf - m, m % 5 ? "#2b2d31" : "#f2f2ee", 0, 0.349);
+    }
+    { // step pyramid: eight 20 cm steps up and eight down, for the left wheels
+      const x0 = 35.2, x1 = 36.6, zc = -20, gy = base(35.9, zc); this.pyr = { x0, x1, zc, gy };
+      add(x0, x1, zc - 4.8, zc + 4.8, (x, z) => gy + 0.2 * (8 - Math.floor(Math.abs(z - zc) / 0.6)));
+      for (let n = 1; n <= 8; n++) K.box(1.4, 0.2, 2 * (4.8 - (n - 1) * 0.6), 35.9, gy + 0.2 * n - 0.1, zc, n % 2 ? "#c8553a" : "#f2e6c8");
+    }
+    { // teeter-totter: a plank on a pivot, entered from its south end
+      const zc = -18, gy = base(-33, zc), T = this.tt = { zc, gy, s: 1 / 7, on: false, from: 0 };
+      add(-34.6, -31.4, zc - 7, zc + 7, (x, z) => gy + 1.0 - (z - zc) * T.s);
+      const plank = this.plank = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.16, 14.2), this._mat(new THREE.MeshStandardMaterial({ color: "#7a5a3c", roughness: 0.85 }))); plank.position.set(-33, gy + 0.92, zc); plank.castShadow = plank.receiveShadow = true; this.group.add(plank);
+      K.add(new THREE.CylinderGeometry(0.62, 0.62, 3.4, 3), -33, gy + 0.36, zc, "#2b2d31", 0, 0, Math.PI / 2);
+    }
+    { // crush cars: eight in a row, a dirt ramp on and another off
+      const gy = base(-33, 32), z0 = 24, gap = 2.0, C = this.cars = [], R = rnd(31), cols = ["#8a2f24", "#2f4f6a", "#b8b2a2", "#3f5a3a", "#6a6258", "#a8742a", "#27282b", "#7a8a94"];
+      for (let i = 0; i < 8; i++) {
+        const zc = z0 + i * gap, grp = new THREE.Group(), k2 = new Kit(), col = cols[i], sh = (R() - 0.5) * 0.5;
+        k2.box(4.4, 0.42, 1.8, sh, 0.45, 0, col); k2.box(2.0, 0.36, 1.66, sh - 0.2, 0.82, 0, col); k2.box(1.9, 0.26, 1.7, sh - 0.2, 0.8, 0, "#1d2126");
+        for (const sx of [-1.45, 1.45]) for (const sz of [-0.85, 0.85]) k2.cyl(0.3, 0.3, 0.22, sh + sx, 0.3, sz, "#17181a", 10, Math.PI / 2, 0);
+        grp.add(k2.mesh(this.matKit)); grp.position.set(-33, gy, zc); this.group.add(grp); C.push({ zc, q: 0, grp });
+      }
+      const zl = z0 + 7 * gap + gap / 2, body = (x, z) => { const c = C[Math.max(0, Math.min(7, Math.round((z - z0) / gap)))]; return 1.0 * (1 - 0.5 * c.q); };
+      add(-35.2, -30.8, z0 - 5, zl + 4, (x, z) => gy + (z < z0 - 1 ? 1.0 * (z - (z0 - 5)) / 4 : z > zl ? 1.0 * (1 - (z - zl) / 4) : body(x, z)));
+      for (const [zc, sd] of [[z0 - 3, 1], [zl + 2, -1]]) K.box(4.4, 0.12, 4.12, -33, gy + 0.46, zc, "#6b4a2e", 0, -sd * 0.245);
+    }
+    this.group.add(K.mesh(this.matKit));
+    w.height = function (x, z) {
+      let h = base(x, z); if (x < -36 || x > 37 || z < -26 || z > 50) return h;
+      for (let i = 0; i < S.length; i++) { const s = S[i]; if (x >= s.x0 && x <= s.x1 && z >= s.z0 && z <= s.z1) { const t = s.f(x, z); if (t > h) h = t; } }
+      return h;
+    };
+  }
+  // The rally gate, the hill's lane signs, the tug of war pad's lines and the lamp heads and stars for the night.
+  _extras() {
+    const w = this.w, P = this.P, K = new Kit();
+    { const [x, z] = P.rally[0]; for (const dz of [-5.5, 5.5]) { const y = w.height(x + 6, z + dz); K.cyl(0.14, 0.18, 5.4, x + 6, y + 2.7, z + dz, "#5a4632", 8); this.solid.push([x + 6, z + dz, 0.3]); }
+      const b = new THREE.Mesh(new THREE.PlaneGeometry(11, 1.4), this._mat(new THREE.MeshBasicMaterial({ map: this._tex(board("RALLY LOOP", "START · FINISH", "#e0a33a")), side: THREE.DoubleSide }))); b.position.set(x + 6, w.height(x + 6, z) + 4.7, z); b.rotation.y = -Math.PI / 2; this.group.add(b); }
+    for (const [zc, deg] of P.hill.lanes) { const x = P.hill.x + 3, z = zc + 6, y = w.height(x, z); K.cyl(0.07, 0.09, 2.7, x, y + 1.2, z, "#5a4632", 6);
+      const b = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.1), this._mat(new THREE.MeshBasicMaterial({ map: this._tex(board(deg + "°", "", deg >= 40 ? "#d9783f" : "#d8c9a3", 80)), side: THREE.DoubleSide }))); b.position.set(x, y + 2.5, z); b.rotation.y = Math.PI / 2; this.group.add(b); }
+    { const T = P.pad, y = w.height(T.x, T.z) + 0.04, m = this._mat(new THREE.MeshBasicMaterial({ color: "#f2f2ee", polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+      for (const [dx, wd] of [[0, 0.5], [-6, 0.2], [6, 0.2]]) { const l = new THREE.Mesh(new THREE.PlaneGeometry(wd, T.hw * 2 - 2).rotateX(-Math.PI / 2), m); l.position.set(T.x + dx, y, T.z); this.group.add(l); } }
+    this.group.add(K.mesh(this.matKit));
+    // stars, shown at night
+    const R = rnd(99), sp = []; for (let i = 0; i < 700; i++) { const a = R() * 6.2832, e = Math.asin(0.05 + R() * 0.95), r = 800; sp.push(Math.cos(a) * Math.cos(e) * r, Math.sin(e) * r, Math.sin(a) * Math.cos(e) * r); }
+    const sg = new THREE.BufferGeometry(); sg.setAttribute("position", new THREE.Float32BufferAttribute(sp, 3));
+    this.stars = new THREE.Points(sg, this._mat(new THREE.PointsMaterial({ color: 0xdfe8ff, size: 1.6, sizeAttenuation: false, fog: false, depthWrite: false }))); this.stars.visible = false; this.stars.frustumCulled = false; this.group.add(this.stars);
+  }
+  // Night and day. The game's sky is built once, so this turns its lights and colours down and puts the lamps on.
+  night(on, quiet) {
+    const g = this.g, sky = g.sky, scene = g.scene, L = g.view.light;
+    if (!this._day) {
+      const hemi = scene.children.find(o => o.isHemisphereLight), U = sky.dome.material.uniforms;
+      this._day = { hemi, sun: sky.sun.intensity, sunC: sky.sun.color.clone(), hk: hemi ? hemi.intensity : 0, z: U.uZ.value.clone(), h: U.uH.value.clone(), s: U.uS.value.clone(), fog: scene.fog.color.clone(), lc: L.sunCol.value.clone(), ls: L.sky.value.clone() };
+      this.lamps = []; const O = this.P.oval;
+      for (const [x, z] of [[-O.a, -(O.r + O.hw + 9)], [O.a, O.r + O.hw + 9], [-(O.a + O.r) * 0.55, 0], [(O.a + O.r) * 0.55, 0]]) { const l = new THREE.PointLight(0xfff0d0, 0, 420, 1.6); l.position.set(x, this.P.base + 26, z); this.group.add(l); this.lamps.push(l); }
+      this.beam = new THREE.SpotLight(0xfff4dc, 0, 90, 0.5, 0.6, 1.4); this.group.add(this.beam, this.beam.target);
+    }
+    const D = this._day, U = sky.dome.material.uniforms; this.isNight = !!on;
+    sky.sun.intensity = D.sun * (on ? 0.06 : 1); sky.sun.color.copy(on ? new THREE.Color("#9db4ff") : D.sunC); if (D.hemi) D.hemi.intensity = D.hk * (on ? 0.2 : 1);
+    U.uZ.value.copy(on ? new THREE.Color("#04060d") : D.z); U.uH.value.copy(on ? new THREE.Color("#141b2e") : D.h); U.uS.value.copy(on ? D.s.clone().multiplyScalar(0.1) : D.s);
+    scene.fog.color.copy(on ? new THREE.Color("#0b101b") : D.fog); L.sunCol.value.copy(on ? D.lc.clone().multiplyScalar(0.07) : D.lc); L.sky.value.copy(on ? D.ls.clone().multiplyScalar(0.12) : D.ls);
+    for (const l of this.lamps) l.intensity = on ? 2600 : 0; this.beam.intensity = on ? 900 : 0; this.stars.visible = !!on; this.glow.distance = on ? 40 : 22;
+    const sv = g.app.save; if (sv && !quiet) { sv.playNight = !!on; if (g.app.persist) g.app.persist(); }
+    if (!quiet) g.hud.say(on ? "Night. The lamps are on and so are your lights." : "Day.", 3);
+  }
+  // A result worth keeping: best per rig, saved. lower: a time (less is better).
+  _rec(id, val, lower, title, text) {
+    const g = this.g, was = this.bests[id], best = was == null || (lower ? val < was : val > was);
+    if (best) { this.bests[id] = +val.toFixed(2); const sv = g.app.save; if (sv) { (sv.playBest = sv.playBest || {})[g.rig.id] = this.bests; if (g.app.persist) g.app.persist(); } }
+    g.hud.flash(title, best ? (was == null ? "First go in this rig" : "New best") + (text ? " · " + text : "") : "Best " + text); if (best) g.sound.click();
+  }
+  _goal(id) {
+    const g = this.g, sv = g.app.save; if (!sv) return; const d = sv.playDone = sv.playDone || {}; if (d[id]) return;
+    d[id] = 1; if (g.app.persist) g.app.persist(); const t = GOALS.find(q => q[0] === id); g.hud.say("Challenge done: " + t[1] + ". " + Object.keys(d).length + " of " + GOALS.length + ".", 6); g.sound.click();
+  }
+  _ft(m) { return this.g.settings.units === "km" ? m.toFixed(1) + " m" : Math.round(m * 3.281) + " ft"; }
+  // Everything that is measured: the flex ramp, the pyramid, the teeter, the cars, the hill, the jump, the rally, the mud run, the tug.
+  _scores(dt) {
+    const g = this.g, v = g.veh, w = this.w, P = this.P, hud = g.hud, x = v.p[0], z = v.p[2], W = v.wheels, C = this.cur, up = v.upY > 0.75;
+    const three = W[1].contact && W[2].contact && W[3].contact && W[1].N > 120 && W[2].N > 120 && W[3].N > 120;
+    let live = "";
+    // flex ramp
+    { const R = this.rti, fl = W[0], on = fl.contact && fl.cx > R.x0 - 0.25 && fl.cx < R.x1 + 0.25 && fl.cz < R.zf && fl.cz > R.zf - R.len;
+      if (on && up && three) C.rti = Math.max(C.rti || 0, (R.zf - fl.cz) / Math.cos(0.349) / v.L * 1000);
+      C.rtiOff = on ? 0 : (C.rtiOff || 0) + dt;
+      if (C.rti && up && C.rtiOff < 2.5) live = "Flex ramp · RTI " + Math.round(C.rti);
+      else if (C.rti) { const sc = Math.round(C.rti); C.rti = 0; if (sc > 80) { this._rec("rti", sc, false, "RTI " + sc, String(Math.round(this.bests.rti || sc))); if (sc >= 600) this._goal("rti"); } } }
+    // step pyramid
+    { const Y = this.pyr, fl = W[0], on = fl.contact && fl.cx > Y.x0 - 0.25 && fl.cx < Y.x1 + 0.25 && Math.abs(fl.cz - Y.zc) < 4.8;
+      if (on && up && three) C.steps = Math.max(C.steps || 0, 8 - Math.floor(Math.abs(fl.cz - Y.zc) / 0.6));
+      C.stOff = on ? 0 : (C.stOff || 0) + dt;
+      if (C.steps && up && C.stOff < 2.5) live = "Step pyramid · " + C.steps + (C.steps > 1 ? " steps" : " step");
+      else if (C.steps) { const n = C.steps; C.steps = 0; this._rec("steps", n, false, n + (n > 1 ? " steps" : " step"), (this.bests.steps || n) + " steps"); if (n >= 5) this._goal("steps"); } }
+    // teeter-totter: it tips toward whichever side of the pivot the rig is on
+    { const T = this.tt, on = Math.abs(x + 33) < 1.9 && Math.abs(z - T.zc) < 7.4 && v.p[1] < T.gy + 4.5, dz = z - T.zc;
+      if (on) { const want = dz > 0.5 ? 1 / 7 : dz < -0.5 ? -1 / 7 : T.s; T.s += Math.max(-dt * 0.11, Math.min(dt * 0.11, want - T.s)); this.plank.rotation.x = Math.atan(T.s); }
+      if (on && !T.on) T.from = dz > 0 ? 1 : -1;
+      if (!on && T.on && up && Math.abs(x + 33) < 1.9 && (z - T.zc) * T.from < -7) { hud.say("Across the teeter-totter.", 3); this._goal("teeter"); }
+      T.on = on; }
+    // crush cars
+    { let flat = 0; for (const c of this.cars) { for (const wh of W) if (wh.contact && Math.abs(wh.cx + 33) < 2.2 && Math.abs(wh.cz - c.zc) < 1.0 && c.q < 1) { c.q = Math.min(1, c.q + dt * 2.5); c.grp.scale.y = 1 - 0.5 * c.q; } if (c.q >= 1) flat++; }
+      if (flat === 8) this._goal("crush"); }
+    // hill climb ladder
+    { const H = P.hill, k = Math.max(0, Math.min(3, Math.floor((z + 60) / 30)));
+      const hNow = v.p[1] - v.cgH - (C.foot || 0); if (C.hillDone && (x > H.x + 2 || hNow < 0.6)) C.hillDone = false;
+      if (x < H.x && x > H.x - 60 && Math.abs(z) < 60 && v.upY > 0.3 && !C.hillDone) { if (C.lane !== k) { C.lane = k; C.hill = 0; C.foot = w.height(H.x + 1, H.lanes[k][0]); } C.hill = Math.max(C.hill, v.p[1] - v.cgH - C.foot); live = "Hill climb " + H.lanes[k][1] + "° · " + this._ft(Math.max(0, C.hill)); }
+      if (C.lane != null && (x > H.x + 3 || Math.abs(z) > 62 || v.upY < 0.3 || C.hill > H.h - 0.8 || x <= H.x - 60 || hNow < C.hill - 1.5)) { const d = H.lanes[C.lane][1], hgt = C.hill; C.lane = null; C.hillDone = true; live = ""; if (hgt > 1.5) { const top = hgt > H.h - 0.8; this._rec("hill" + d, Math.min(hgt, H.h), false, (top ? "Topped the " : "Hill climb ") + d + "°" + (top ? "" : ": " + this._ft(hgt)), this._ft(this.bests["hill" + d] || hgt)); if (top && d >= 30) this._goal("hill"); } } }
+    // the mega ramp: measured from the lip to where the rig comes down
+    { const M = P.ramp;
+      if (!C.jump && Math.abs(x - M.x) < 7 && this.pz != null && this.pz <= M.z1 && z > M.z1 && v.v[2] > 6) C.jump = { x, z, t: 0 };
+      if (C.jump) { C.jump.t += dt; const d = Math.hypot(x - C.jump.x, z - C.jump.z); live = "Jump · " + this._ft(d);
+        if (C.jump.t > 0.15 && (W.some(q => q.contact) || v.p[1] < P.lake.level + 0.5) || C.jump.t > 12) { C.jump = null; if (d > 4) { this._rec("jump", d, false, "Jump " + this._ft(d), this._ft(this.bests.jump || d)); if (d >= 45.72) this._goal("jump"); } } } }
+    // Moon Shot: in the air over the gap, then down on the landing
+    { const inLane = Math.abs(x - 252) < 7;
+      if (inLane && z < 32 && z > 19 && !W.some(q => q.contact) && v.p[1] > P.base + 3) C.moon = 3;
+      else if (C.moon > 0) { C.moon -= dt; if (inLane && z < 17 && z > -16 && W.filter(q => q.contact).length >= 3 && up) { C.moon = 0; hud.say("Moon Shot cleared.", 4); this._goal("moon"); } } }
+    // the rally loop
+    { const Rl = P.rally, n = Rl.length; let bi = 0, bd = 1e9;
+      if (z > 180) for (let i = 0; i < n; i++) { const d = (Rl[i][0] - x) * (Rl[i][0] - x) + (Rl[i][1] - z) * (Rl[i][1] - z); if (d < bd) { bd = d; bi = i; } }
+      bd = Math.sqrt(bd);
+      if (C.rally) {
+        const r = C.rally; r.t += dt; live = "Rally · " + lapTime(r.t).slice(0, -1);
+        if (bd > 13) { C.rally = null; hud.say("Off the road: that rally run is not timed.", 4); }
+        else if (bi > r.max && bi - r.max < 14) r.max = bi;
+        else if (r.max > n - 12 && bi <= 2) { C.rally = null; this._rec("rally", r.t, true, "Rally " + lapTime(r.t), lapTime(this.bests.rally || r.t)); if (r.t < 80) this._goal("rally"); }
+      } else if (bd < 7 && bi >= 1 && bi <= 3 && v.v[0] > 1.5) { C.rally = { t: 0, max: bi }; hud.say("Rally run started. Stay on the gravel.", 3); } }
+    // the mud run: stop on the line, wait for the lights, time to the far end
+    { const M = P.mudrun, lane = M.x.findIndex(lx => Math.abs(x - lx) < 4.5), R = C.mud;
+      if (!R) { if (lane >= 0 && z > M.z0 + 0.5 && z < M.z0 + 9 && v.speed < 0.4) { C.mudWait = (C.mudWait || 0) + dt; if (C.mudWait > 1.5) { C.mud = { t: -3, lane, n: 3 }; C.mudWait = 0; hud.flash("3", "Mud run · leave on GO"); } } else C.mudWait = 0; }
+      else { R.t += dt;
+        if (R.t < 0) { const n = Math.ceil(-R.t); if (n !== R.n) { R.n = n; hud.flash(String(n), "Mud run"); } if (z < M.z0 - 0.3) { C.mud = null; hud.flash("Jumped the start", "Line up again"); } }
+        else { if (!R.go) { R.go = true; hud.flash("GO", "Mud run"); g.sound.click(); } live = "Mud run · " + lapTime(R.t).slice(0, -1);
+          if (z < M.z1) { C.mud = null; this._rec("mud", R.t, true, "Mud run " + lapTime(R.t), lapTime(this.bests.mud || R.t)); } else if (lane < 0 || R.t > 120) C.mud = null; } } }
+    // tug of war: strapped on the pad, whoever drags the pair 6 m wins
+    { const c = g.convoy, T = P.pad;
+      if (c && c.strap && Math.abs(x - T.x) < T.hl + 4 && Math.abs(z - T.z) < T.hw + 3) { const mid = (x + c.veh.p[0]) / 2; if (C.tug == null) { C.tug = mid; hud.say("Strap on. Pull!", 3); }
+        else if (Math.abs(mid - C.tug) > 6) { const mine = (x - c.veh.p[0]) * (mid - C.tug) > 0; hud.flash(mine ? "You win" : (c.remote ? c.name : c.rig.name) + " wins", "Tug of war"); C.tug = mid; } live = live || "Tug of war"; }
+      else C.tug = null; }
+    this.pz = z; this.live = live;
+    if (this.isNight) { const hd = v.heading(), fx = Math.sin(hd), fz = -Math.cos(hd); this.beam.position.set(x + fx * 1.2, v.p[1] + 0.3, z + fz * 1.2); this.beam.target.position.set(x + fx * 30, v.p[1] - 1.5, z + fz * 30); this.stars.position.copy(g.camera.position); }
+  }
+
   // ---------------------------------------------------------------- the Go to list and the top-left box
   _ui() {
     const hud = this.g.hud, root = hud.root;
@@ -240,13 +404,17 @@ export class Playground {
   list(open) {
     const panel = this.panel; panel.hidden = !open; this.go.setAttribute("aria-expanded", open ? "true" : "false"); if (!open) return;
     panel.innerHTML = "";
-    const head = el("h3", null, "Go to"), x = el("button", null, "Close"); x.type = "button"; x.onclick = () => this.list(false); head.append(x); panel.append(head);
+    const head = el("h3", null, "Go to"), keys = el("span"), x = el("button", null, "Close"), nt = el("button", null, this.isNight ? "Day" : "Night"); x.type = nt.type = "button"; x.onclick = () => this.list(false);
+    nt.title = "Switch between day and night"; nt.onclick = () => { this.night(!this.isNight); this.list(false); }; keys.append(nt, x); head.append(keys); panel.append(head);
     const log = ((this.g.app.save || {}).log || {})[this.g.trailId], clean = (log && log.clean) || {};
     this.spots.forEach((s, i) => {
       const b = el("button", "spot"); b.type = "button";
       b.append(el("span", null, s.name)); const r = el("i", clean[s.name] ? "done" : "", s.rating ? (clean[s.name] ? "✓ " : "") + pips(s.rating) : ""); b.append(r, el("small", null, this.g._obNote(s)));
       b.onclick = () => { this.list(false); this.goTo(i); }; panel.append(b);
     });
+    const done = (this.g.app.save || {}).playDone || {};
+    panel.append(el("h4", null, "Challenges · " + GOALS.filter(q => done[q[0]]).length + " of " + GOALS.length));
+    for (const [id, text] of GOALS) { const r = el("div", "goal" + (done[id] ? " done" : "")); r.append(el("b", null, done[id] ? "✓" : "○"), el("span", null, text)); panel.append(r); }
   }
   _settle() {
     const g = this.g, v = g.veh;
@@ -259,7 +427,9 @@ export class Playground {
   }
   goTo(i) {
     const g = this.g, s = this.spots[i]; if (!s || g.done || g.busy > 0) return;
-    this.list(false); this._put(s.x, s.z, s.hd); this.armed = s.ex != null ? s : null; this.away.delete(s.id);
+    this.list(false); this._put(s.x, s.z, s.hd); this.armed = s.ex != null ? s : null; this.away.delete(s.id); this.cur = {};
+    if (s.id === "teeter") { this.tt.s = 1 / 7; this.plank.rotation.x = Math.atan(1 / 7); }
+    if (s.id === "crush") for (const c of this.cars) { c.q = 0; c.grp.scale.y = 1; }
     g.hud.flash(s.name, s.rating ? "Difficulty " + s.rating + " of 5" : "The Playground"); g.hud.say(g._obNote(s), 7); g.hud.sync(); g.sound.click();
   }
   // "Back to trail" here: back to the start of the obstacle the rig is in, else upright where it stands (out of deep water).
@@ -307,9 +477,12 @@ export class Playground {
         this.armed = null; hud.say("Conquered: " + a.name + ".", 4); g.sound.click();
         if (g.app.conquer) g.app.conquer(g.trailId, a.name, g.rig.id, g.ci || (g.ci = rigStats(g.rig, [...g.gear]).score));
         if (g.net) g.net.event("conquer", { text: a.name });
+        if (a.id === "wall") this._goal("wall"); if (a.id === "kahuna" && v.pressure === 0) this._goal("kahuna");
+        { const lg = ((g.app.save || {}).log || {})[g.trailId]; if (lg && this.spots.every(q => q.rating !== 5 || lg.clean[q.name])) this._goal("five"); }
       } else if (Math.hypot(a.x - x, a.z - z) + dEnd > len + 44) this.armed = null;      // drove off somewhere else
     }
-    const line = a ? "▶ " + a.name + " " + "◆".repeat(a.rating) : near ? near.name : "The Playground";
+    this._scores(dt);
+    const line = this.live || (a ? "▶ " + a.name + " " + "◆".repeat(a.rating) : near ? near.name : "The Playground");
     if (line !== this._line) { this._line = line; hud.stage.textContent = line; }
     // laps: timed from the line, as long as the rig stays on the road
     const on = w.nd < this.P.oval.hw + 2.5, s = g.s;
@@ -318,6 +491,7 @@ export class Playground {
       if (this.lapOn) {
         const t = this.lapT, was = this.best;
         if (!was || t < was) { this.best = t; const sv = g.app.save; if (sv) { (sv.playLap = sv.playLap || {})[g.rig.id] = +t.toFixed(2); if (g.app.persist) g.app.persist(); } }
+        if (t < 50) this._goal("lap50");
         hud.flash("Lap " + lapTime(t), was && t >= was ? "Best " + lapTime(was) : was ? "New best, by " + (was - t).toFixed(2) + " s" : "First timed lap in this rig");
       } else hud.say("Lap started. Stay on the road and it is timed.", 3);
       this.lapOn = true; this.lapT = 0;
@@ -341,6 +515,9 @@ export class Playground {
   }
   dispose() {
     this.group.traverse(o => { if (o.geometry) o.geometry.dispose(); }); this.group.removeFromParent();
+    if (this.map) this.map.dispose();
+    delete this.w.height;       // the world's own again
+    if (this._day) this.night(false, true);
     for (const t of this.tex) t.dispose(); for (const m of this.mats) m.dispose();
   }
 }

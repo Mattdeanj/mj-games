@@ -739,6 +739,26 @@ file, in the form `bake.py` writes a surveyed trail, and adds its line to `data/
   not used here, so its guard rails do not fence the infield); the phone copy needs `data/p1`, `js/playground.js` and
   `art/trails/p1.webp` added by whoever updates it.
 
+### Second round (owner: "go ahead and add all of those, as well as a pyramid", then "pull up a map ... click on different spots to teleport there", 2026-12-24)
+- In the ground (`playground.mjs`): the rally loop (gravel round the lake, centre line = the lake's ellipse times `rallyF`, sampled into
+  `meta.play.rally`), the mega ramp (`RAMP`, aimed at the lake), the hill climb ladder (`HILL`: 20, 30, 40 and 50 degree lanes up one
+  14 m hill, rounded foot), two mud run lanes (`MUDRUN`) and the tug of war pad (`PAD`).
+- On the ground (`Playground._structs`): flex ramp, step pyramid, teeter-totter and crush cars are heights laid over the world's own.
+  `world.height` is wrapped for the life of the playground and restored in `dispose()`. The teeter's slope and the cars' squash change live.
+- Measured (`Playground._scores`, bests per rig in `save.playBest`): RTI (left front wheel's distance up the ramp over the wheelbase,
+  times 1000, while the other three wheels carry weight), pyramid steps (same rule), hill height per lane, jump distance from the ramp's
+  lip to touchdown, rally time (must stay within 13 m of the line), mud run time (stop on the line, 3-2-1-GO, a jumped start is void).
+  Tug of war calls a winner when a strapped pair on the pad moves 6 m: not tested with two real players.
+- Challenges: `GOALS` in `playground.js`, ticks in `save.playDone`, listed under the places on the Go to list. Every figure in them is my choice.
+- Night: the Night key on the Go to list (`Playground.night`, saved in `save.playNight`) dims the sun, sky and fog in place, shows stars,
+  and turns on four floodlights and a beam ahead of the rig.
+- Map: the Map key in the rig controls (`js/play-map.js`, Q). Same look and gestures as the city's `js/city-map.js` on the Salt Lake
+  branch, on purpose; they are separate files so the branches do not collide. A tap on a named place goes to its start; a tap anywhere
+  else sets the rig down there, nudged off trees, rocks and structures.
+- Test driven in the browser by a scripted driver (stock Wrangler): jump 175 ft at full throttle, rally 1:31 at 29 mph, mud run 10.7 s,
+  20, 30 and 40 degree lanes topped with an 18 mph run and 32 ft up the 50, teeter crossed, all eight cars flattened, RTI 239 and
+  2 pyramid steps for a driver that does not stop (it rolled the rig both times, which is what the far end of each is for).
+
 ## The garage's "More" list
 
 Owner's rule (2026-12-24): every vehicle added to the game other than the Grenadier (film cars, track cars) sits under a
