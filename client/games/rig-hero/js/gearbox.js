@@ -175,7 +175,8 @@ export class Gearbox {
       return out;
     }
     // a hard change up: a manual has the clutch in, a race box cuts the spark, an automatic and a twin-clutch ease it
-    out[2] = this.shiftT > 0 && this.hard ? (this.hard === "manual" ? 0 : this.hard === "seq" ? 0.3 : this.hard === "dct" ? 0.9 : 0.7) : 1;
+    // (not in low range: there the drive never lets go, so a climb does not depend on where a change happens to fall)
+    out[2] = this.shiftT > 0 && this.hard && !low ? (this.hard === "manual" ? 0 : this.hard === "seq" ? 0.3 : this.hard === "dct" ? 0.9 : 0.7) : 1;
     return out;
   }
 }
