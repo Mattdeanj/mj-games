@@ -464,6 +464,7 @@ The owner wants no breaks or damage, so no card may depend on something failing.
   (`TerrainView.rockMaterial`, `shadeRock`) so it has the same colour, photo grain, light, wet and tyre tracks: no seam.
 - After any change to shapes run every trail's `tests/obstacles.mjs`; lower what fails with
   `node tools/rig-hero/obstacles-ease.mjs <trail> "<name>" 0.85` (`eased` is kept on the obstacle).
+  (Since 2026-12-24 heights are set by `obstacles-grade.mjs` instead: see "Obstacle grades that are tested".)
 - Engines (2026-12-23): `ENGINES` in `js/rigs.js` gives each rig its real engine (layout, turbo, fuel, idle, redline; from memory, not a fetched sheet); `engineOf(rig, gear)` returns it, or a V8 when the V8 Swap card is fitted. `js/engine-sound.js` builds the voice from it: baked loops of exhaust pulses in the engine's firing order (two loops, low and high revs, cross-faded), intake roar, diesel knock, turbo whistle with blow-off or wastegate flutter, overrun pops on the loud V8s, motor whine tied to road speed for electric rigs. Check: `node tests/engine-sound.mjs` ("Engine sound check passed."; it checks levels, not how it sounds: nobody has listened to it yet). `physics.js` uses the same engine for throttle response: electric and plain petrol answer at once, carburettor and diesel a beat later, turbos build boost (`respT`, `boostT`).
 - iPhone sound: the ring/silent switch mutes Web Audio. `Sound.unlock()` (every touch) sets `navigator.audioSession.type = "playback"` and keeps a silent looping `<audio>` playing so the game is heard on silent. Not yet confirmed on a real iPhone.
 - Steering pad: the knob runs the whole track (end of track = full lock). A locked axle caps the steering (`LOCK_STEER` in `js/physics.js`: front 0.7, rear 0.86 of full lock, multiplied when both; `veh.steerLimit()`), and the pad shows it as hatched red stops at both ends. This is on top of `LOCK_SCRUB`. 0.62 for the front failed three obstacles.
@@ -1032,3 +1033,37 @@ key stays at the right edge.
 
 Rooms can be hosted on the three tracks: the server's room check only took trail ids (`t34`), not track ids (`k3`).
 This is a server change, so it works on the live site only once merged.
+
+## Obstacle grades that are tested, and a test driver that drives (owner, 2026-12-24)
+
+The owner: the obstacles on the regular trails had become too easy for the rigs ("improve your standards"), and
+"your hardest obstacles are passable with 35-inch tires. That's unrealistic. Like the Rubicon, some of these really
+difficult trails, you should have at least 37s, if not higher". Monster trucks are outside the standard. He also asked
+for a smarter computer test driver "so that our tests are more accurate".
+
+- **The test driver** is `tests/driver.mjs` (`Autopilot`, same interface as before; `harness.mjs` re-exports it and
+  keeps the old one as `SimpleAutopilot`). It reads the ground ahead and takes the cheapest line within 1.6 m of the
+  trail line (lean, axle twist, belly, diffs, rock beside the sills, the face the front tyres meet), slows for what it
+  sees, goes to low range and drops the sway bar before the rough part, locks the rear for the hard ones and the front
+  only when a wheel spins, feeds the throttle in against a ledge and eases it when tyres spin, keeps its pace up on
+  sand, mud and snow, and when it stops making ground airs down, backs off and comes again on a line a little to one
+  side with more pace each time. It backs down before it rolls. With the old driver a pass turned on the starting
+  line (Hell's Gate 3 of 5); with this one bigger tyres get further in order: 33s, 35s, 37s, 40s, 40s with a lift.
+- **A grade is the obstacle's `rating`, 1 to 5, and it is measured** on a Wrangler Rubicon from three starting lines:
+  5 stops it on 35s with everything locked and goes on 37s (or, where 37s stop too, on 40s with a lift: the note
+  says which); 4 goes on locked 35s and would stop them 15% taller; 3 goes on locked 35s and either open diffs do
+  not, or it would stop locked 35s a third taller; 2 goes with open diffs; 1 is comfortably inside that.
+- `node tools/rig-hero/obstacles-grade.mjs [trail ...]` does the sizing: it only changes heights. For each obstacle it
+  finds how tall it can be before each test rig stops and sets the height for the grade aimed at, then rates it by
+  what the saved heights did in the test. The step from 35s to 37s is about 5% of an obstacle's height, so it is
+  searched 2% at a time. Kept on the obstacle: `scaled`, `was` (the old rule's rating), `needs` (also the last
+  sentence of its note). Aims: `PIN` (the well-known ones, my reading of the guides: Little Sluice, Big Sluice,
+  Cadillac Hill, the Rock Pile, Yellow Hill, Rocker Knocker, Axle Hill, the Escalator, Cleveland Rock and Thompson
+  Hill at 5; Hell's Gate, Tip-Over Challenge, Walker Hill, the Waterfall, the Wedgie and the Steps at 4) and `GRADES`
+  (shares by trail difficulty: fives only on trails rated 8 and up). Water, mud, sand and snow obstacles are never a
+  tyre-size gate and grow by half at most; nothing grows past twice its height.
+- `node tests/obstacles.mjs <trail>` now checks that every obstacle holds its grade
+  ("N of N obstacles hold their grade"); with a rig named it drives each obstacle once as before.
+- Run the grading after `obstacles-site.mjs` on a new bake, and again after any change to crawl grip, clearance,
+  wheel size or articulation. `RH_GAME=<checkout>/client/games/rig-hero` measures with another checkout's physics.
+  A trail with a 5 on it cannot be finished on 35s without driving round it or Skip: that is the point.
