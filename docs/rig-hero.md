@@ -634,11 +634,11 @@ Jimny, Grenadier) and adds a third on the rest. Doubling torque as well as power
   `PlateF`, `PlateR`, a `Slasher` in each wheel). The exporter drops hidden nodes, so they are exported visible and
   `js/gadgets.js` hides them. The loader numbers repeated names (`Slasher_1`), so find them by prefix.
 - `js/gadgets.js` (`Gadgets`, made in `game.js` for a rig with `bond` or `jet`) adds one key to the action row, Q Branch
-  or Weapons, that opens a panel of keys. DB5: ejector seat (overhead view for four seconds), revolving plates, machine
-  guns, miniguns, rear shield (stops a blast from behind), oil slick (`world.slicks`; `physics.js` cuts a tyre's grip
-  to 28% on one, for 45 seconds, yours included), smoke, tyre slashers (push a rig alongside away), bumper rams (shove
-  a rig close ahead), tracker map, water jets (wash the grime off you and a rig behind), door phone (next obstacle),
-  champagne (also opens after a clean obstacle), mines. Tumbler: cannons, rockets, mines, stealth (lights out, sound
+  or Weapons, that opens a panel of keys. DB5 (trimmed by the owner to six): ejector seat (overhead view for
+  four seconds), miniguns (about 130 rounds a second), oil slick (`world.slicks`;
+  `physics.js` cuts a tyre's grip to 28% on one, for 45 seconds, yours included), smoke, tyre slashers (push a rig
+  alongside away), mines. Removed on his word: machine guns, plates, rear shield, bumper rams, tracker, water jets, door phone,
+  champagne; their model parts stay (shield hidden, plates fixed at BMT 216A). Tumbler: cannons, rockets, mines, stealth (lights out, sound
   down). Batpod: cannons, machine guns, grapple (a fast winch line fired 24 m ahead). Blasts shove rigs; nothing breaks.
 - Not done: other drivers online do not see or feel any gadget; mines and rockets leave no crater.
 - Reset Tumbler (action row, shown once the Batpod is out) puts a whole Tumbler back where the Batpod stands; Eject
