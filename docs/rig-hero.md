@@ -1086,3 +1086,25 @@ phone layout stretched across an iPad and the terrain keys covered the hero butt
 820x1180, 1180x820, 744x1133 and 1366x1024 touch viewport that no two keys overlap.
 
 The trail picker's last entry is now **More** (state id still `TRK`): circuits, the drag strip and other places.
+
+## Tyre size and lift (the garage's two scales), and the live picture
+
+"40s With a Lift" is no longer a card. Each rig has its own tyre size and lift, kept in `save.fit[rigId] = { tire, lift }`
+and carried with the gear as the ids `tire-<inches>` and `lift-<inches>` (`fitOf`, `fitIds`, `tireChoices` in
+`js/rigs.js`; `App.build()` is the gear plus those ids), so physics, the model, the stats and friends online all get them
+with no other plumbing. They take no gear slot. A save that had the old card gets 40s on the rig it was using.
+
+- Tyres: 31, 33, 35, 37, 40 and the rig's own size, up or down. The axle rides higher or lower by the change in radius,
+  the set weighs `TIRE_KG` = 9 kg more per inch, and everything that reads `Vehicle.r` follows: pull at the tyre, gearing,
+  flotation, what ledge it climbs, the wheel on the model.
+- Lift: 0 to 3 in. Clearance and the body go up by that much (so approach, breakover and departure improve), the centre
+  of gravity goes up with it (`cgH` follows `clr`), so the rig leans and tips sooner. 8 kg an inch.
+- Nothing stops 40s on a stock-height Jimny: fitment is not modelled. The figures (weights, no travel gain from a lift)
+  are mine.
+- The stats take the maker's published angles for a build at stock height and size, and add or subtract what the model
+  works out for anything else.
+
+`js/garage-view.js` is the garage picture: a second small WebGL view of the real model (`loadRig` + `buildRig` on a
+`Vehicle` settled on a flat floor) in a studio, rebuilt whenever rig, gear, tyres or lift change. It is sticky at the top
+of the garage so the change is seen while the scales and cards scroll under it; drag turns it, it turns slowly when left
+alone (not with reduced motion), and it frees its context when the garage closes. With no WebGL the print stays.

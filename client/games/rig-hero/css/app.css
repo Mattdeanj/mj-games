@@ -80,20 +80,31 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .trail .foot { margin-top: auto; display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 .medal { font: 700 13px var(--display); letter-spacing: .08em; text-transform: uppercase; padding: 3px 8px; border-radius: 99px; border: 1px solid currentColor; }
 .medal.gold { color: #f2c14e; } .medal.silver { color: #cfd4d8; } .medal.bronze { color: #cf8a52; }
-.garage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.garage { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
 .rig-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
 .card-pick { appearance: none; padding: 0; background: #1d1812; border: 2px solid transparent; border-radius: 8px; overflow: hidden; cursor: pointer; color: var(--bone); text-align: left; display: flex; flex-direction: column; }
 .card-pick img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; display: block; }
 .card-pick span { padding: 6px 8px 7px; font: 600 14px/1.15 var(--display); letter-spacing: .03em; text-transform: uppercase; }
 .card-pick[aria-pressed="true"] { border-color: var(--amber); }
-.rig-detail { padding: 14px; display: flex; flex-direction: column; gap: 10px; position: sticky; top: 0; }
+.rig-detail { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
 .rig-detail img { width: 100%; border-radius: 6px; aspect-ratio: 16 / 9; object-fit: cover; }
 .rig-detail h3 { font-size: 28px; }
+.rig-pic { position: sticky; top: 0; z-index: 3; width: min(100%, 34vh * 16 / 9, 760px); margin: 0 auto; border-radius: 8px; overflow: hidden; aspect-ratio: 16 / 9; background: #15120d; border: 1px solid var(--line); box-shadow: 0 8px 18px rgba(0, 0, 0, .55); flex: none; } .rig-pic img { position: absolute; inset: 0; height: 100%; }
+.rig-live { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; } .rig-live[hidden] { display: none; }
 .stat { display: grid; grid-template-columns: 96px 1fr 62px; gap: 8px; align-items: center; font-size: 14px; color: var(--dim); font-variant-numeric: tabular-nums; }
 .stat b { color: var(--bone); text-align: right; font-weight: 600; }
 .meter { height: 8px; border-radius: 99px; background: rgba(241, 232, 214, .14); overflow: hidden; }
 .meter i { display: block; height: 100%; width: 0; background: var(--amber); border-radius: 99px; }
 .meter.warn i { background: #e58a3a; } .meter.bad i { background: var(--rust); }
+/* the garage's tyre and lift scales: a row of keys each, the one fitted lit amber, stock marked */
+.fit { padding: 12px 14px; display: flex; flex-direction: column; gap: 12px; }
+.fit-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.fit-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; } .fit-head h3 { margin: 0; }
+.fit-keys { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; padding: 4px; border-radius: 10px; background: #14110d; border: 1px solid var(--line); }
+.fit-key { appearance: none; min-height: 48px; padding: 5px 2px; border: 1px solid transparent; border-radius: 7px; background: #241e16; color: var(--bone); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; touch-action: manipulation; }
+.fit-key b { font: 700 19px/1 var(--display); letter-spacing: .02em; } .fit-key small { font: 600 10.5px/1.1 var(--display); letter-spacing: .08em; text-transform: uppercase; color: #cdbf9f; }
+.fit-key[aria-checked="true"] { background: var(--amber); color: #1b1408; border-color: #ffd98c; } .fit-key[aria-checked="true"] small { color: #3a2a0c; }
+.fit-key:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 .gear-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .gear-pick { flex-direction: row; align-items: stretch; }
 .gear-pick img { width: 58px; height: auto; aspect-ratio: 1; flex: none; }

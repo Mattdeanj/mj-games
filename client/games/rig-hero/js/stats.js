@@ -52,8 +52,8 @@ export function rigStats(rig, gearIds) {
     wb: Math.round(rig.wb * 39.37), axles: rig.ax
   };
   // the angles a maker publishes are the truth for a stock rig; the worked-out ones only add what the gear changes
-  if (!gear.has("40s-with-a-lift") && !gear.has("portal-axels")) { s.app = rig.app; s.brk = rig.brk; s.dep = rig.dep; s.gc = rig.gc; }
-  else { const b = rigStats(rig, []), k = (x, st, pub) => Math.round((pub + Math.max(0, x - st)) * 10) / 10; s.app = k(s.app, b._app, rig.app); s.brk = k(s.brk, b._brk, rig.brk); s.dep = k(s.dep, b._dep, rig.dep); }
+  if (v.clr === rig.clr && v.r === rig.tire * 0.0127) { s.app = rig.app; s.brk = rig.brk; s.dep = rig.dep; s.gc = rig.gc; }
+  else { const b = rigStats(rig, []), k = (x, st, pub) => Math.round((pub + x - st) * 10) / 10; s.app = k(s.app, b._app, rig.app); s.brk = k(s.brk, b._brk, rig.brk); s.dep = k(s.dep, b._dep, rig.dep); s.gc = Math.round((rig.gc + (v.clr - rig.clr) / 0.0254) * 10) / 10; }
   if (!gearIds.length) { s._app = angle(rig.fo, v.hApp, v.r); s._brk = angle(rig.wb / 2, v.hBelly, v.r, true); s._dep = angle(rig.ro, v.hDep, v.r); }
   s.score = crawlIndex(s, gear);
   cache.set(key, s); return s;

@@ -15,7 +15,7 @@ import { buildRig } from "../js/rig-model.js";
 
 const close = (x, y, tolerance = 0.0001) => assert.ok(Math.abs(x - y) < tolerance, x + " vs " + y);
 const equipped = [
-  "40s-with-a-lift",
+  "tire-40", "lift-2",
   "portal-axels",
   "coilovers",
   "beadlock-wheels",

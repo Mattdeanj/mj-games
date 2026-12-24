@@ -65,3 +65,4 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 - 2026-12-24 09:25 Denver. Phone steering at speed: the touch and stick curve keeps bending past 30 mph (`STEER_FAST` in `js/input.js`). The same thumb lane change at 70 mph in a Wrangler peaks at 0.69 g and moves one lane (was 1.02 g and two lanes); holding straight with a jittery thumb drifts 0.19 m in 6 s (was 1.04 m). Wheel diagram on phones made readable. Checked: mechanics, syntax, tsc (physics untouched).
 
 - 2026-12-24 09:50 Denver (Matt's asks): track start drawn and loaded across the lap join; guard rails hold; grandstands and buildings from the map on both circuits; Nitrous gear card; iPad layout; Tracks renamed More. Checks: rig card, syntax, types, rail hits at 40 to 120 mph, Hell's Revenge drive.
+- 2026-12-24 10:40 Denver (Matt's asks): tyre and lift scales replace 40s With a Lift; live garage picture. Checks: rig card, models, syntax, types, online, change rig.

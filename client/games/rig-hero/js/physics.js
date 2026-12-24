@@ -21,7 +21,7 @@ export const LOCK_SCRUB = [3.6, 1.1];   // how hard a locked axle fights a turn:
 export const BASE_GAS = 0.18, BASE_MS = [2.24, 4.47];      // the pedal's first touch, and the pace it holds in low and high range (5 and 10 mph)
 export const SWAY_AUTO_MS = 20.1, TURN_ASSIST_MS = 5.4;
 import { SURFACES, MODES, DIRT, GRAVEL, ROCK, SAND, MUD, SNOW, BED, ASPHALT } from "./surfaces.js";
-import { engineOf } from "./rigs.js";
+import { engineOf, fitOf } from "./rigs.js";
 import { PRESSURES } from "./rigs.js";
 
 const G = 9.81;
@@ -43,6 +43,12 @@ export class Vehicle {
     let tireIn = rig.tire, clr = rig.clr, travel = rig.travel, tq = rig.tq, kw = rig.kw, low = rig.low, mass = rig.mass;
     // the card says 40s: every rig gets 40-inch tyres and the lift to clear them, however small it started
     if (has("40s-with-a-lift")) { const big = Math.max(rig.tire, 40); clr += (big - tireIn) * 0.0127 + 0.05; tireIn = big; mass += 60; }
+    // The garage's two scales. Tyres: the axle rides higher or lower by the change in radius, and a bigger tyre weighs more.
+    // Lift: the body goes up on its springs by that much (and its weight with it: cgH below follows clr), the tyres do not.
+    const fit = fitOf(gear);
+    if (fit.tire && !has("40s-with-a-lift")) { clr += (fit.tire - tireIn) * 0.0127; mass += (fit.tire - tireIn) * TIRE_KG; tireIn = fit.tire; }
+    if (fit.lift) { clr += fit.lift * 0.0254; mass += fit.lift * 8; }
+    this.liftIn = fit.lift;
     if (has("portal-axels")) { clr += 0.10; tq *= 1.15; }
     if (has("coilovers")) travel *= 1.3;
     // The V8 swap: a third more on a rig that already has power; a rig under 300 hp gets double (owner's rule).
@@ -779,6 +785,7 @@ const AIDS = 1;                          // 0 turns traction control, the brakin
 const AID_FROM = 4, AID_FULL = 10;       // they fade in between these speeds, m/s
 const ROLL_FROM = 0.62, ROLL_FULL = 0.95, ROLL_CUT = 0.55;   // side grip given up as the inside tyres unload (share of load moved across)
 const NITRO_GAIN = 1.5;
+const TIRE_KG = 9;          // what an inch of tyre diameter adds over the set of four, kg (33s to 40s: about 60)
 const LAT_LOAD = 2;                      // side grip stops growing past this many times the tyre's resting load (at speed)
 const TIP_FROM = 0.3, TIP_FULL = 0.6, TIP_LEAD = 0.3, TIP_CUT = 0.9;   // up on two wheels: lean (rad, plus this many seconds of its roll rate) where the loaded tyres let go, and how much
 const SLIDE_FREE = 0.06, SLIDE_BACK = 1.2;   // steering into a slide: free up to this angle (rad), then lock is taken back at this rate

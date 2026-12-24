@@ -200,7 +200,6 @@ export const GEAR = [
   ["coilovers", "Coilovers", "Longer, better-damped suspension: more wheel travel, calmer over bumps."],
   ["mud-tires", "Mud Tires", "Far more grip in mud. A little less on hard ground."],
   ["limited-slip-differential", "Limited Slip Differential", "With a locker off, the axle still sends some drive to the wheel with grip. Best in sand."],
-  ["40s-with-a-lift", "40s With a Lift", "40-inch tyres and the lift to fit them: more clearance, climbs ledges that stop smaller tyres."],
   ["snorkel", "Snorkel", "Wade deep water without drowning the engine."],
   ["studded-tires", "Studded Tires", "Far more grip on snow."],
   ["winch", "Winch", "Tap where to hook it. It pulls with throttle or on its own, and a snatch block doubles the pull."],
@@ -218,6 +217,12 @@ export const GEAR = [
   ["afterburner", "Afterburner", "A jet strapped to the roof. At full throttle it lights and doubles your power and torque.", 0, 1],
   ["nitrous", "Nitrous", "A bottle on the roof. Hit the key for six seconds of half as much power and torque again, then it takes a minute to recharge.", 0, 1]
 ].map(g => ({ id: g[0], name: g[1], drive: g[2], off: !!g[3], own: !!g[4] }));   // own: its picture is in this game's art folder, not Mud, Steel, and Glory's   // off: greyed out, waiting for a job that needs no damage
+// Tyre size and lift are not cards: each rig has its own pick (the garage's two scales), carried with the gear as the ids
+// "tire-<inches>" and "lift-<inches>" so everything the gear reaches (physics, the model, friends online) gets them too.
+export const TIRE_SIZES = [31, 33, 35, 37, 40], LIFTS = [0, 1, 2, 3];
+export function tireChoices(rig) { return [...new Set([...TIRE_SIZES, rig.tire])].sort((a, b) => a - b); }
+export function fitOf(gearIds) { let tire = 0, lift = 0; for (const g of gearIds || []) { const m = /^(tire|lift)-(\d+(?:\.\d+)?)$/.exec(g); if (m) { if (m[1] === "tire") tire = Math.max(24, Math.min(44, +m[2])); else lift = Math.max(0, Math.min(3, +m[2])); } } return { tire, lift }; }
+export function fitIds(rig, fit) { const o = []; if (fit && fit.tire && fit.tire !== rig.tire) o.push("tire-" + fit.tire); if (fit && fit.lift) o.push("lift-" + fit.lift); return o; }
 export const GEAR_BY_ID = Object.fromEntries(GEAR.map(g => [g.id, g]));
 export const DEFAULT_GEAR = ["winch", "traction-boards", "air-lockers", "shovel", "spotter", "drone-survey"];
 export const GEAR_SLOTS = 6;
