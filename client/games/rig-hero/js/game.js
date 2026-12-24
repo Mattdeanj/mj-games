@@ -354,6 +354,7 @@ export class Game {
   toggleLock(which) {
     const v = this.veh, prop = which === "front" ? "frontLock" : "rearLock";
     if (!(which === "front" ? v.kit.fl : v.kit.rl)) { this._noKit(which + " locker"); return; }
+    if (which === "rear" && v.kit.rlAuto) { this.hud.say("The " + this.rig.name + " locks its rear differential by itself when a wheel slips.", 3); return; }
     if (!v[prop] && !v.canLock(which === "front")) { this.hud.say("The front locker needs four-wheel drive. Shift to 4H or 4L."); return; }
     if (!v[prop] && !v.airLockers && Math.abs(v.fwdSpeed) > 9) { this.hud.say("Slow below 20 mph to lock an axle."); return; }
     v[prop] = !v[prop];
@@ -373,7 +374,7 @@ export class Game {
   toggleCrawl(on) {
     const v = this.veh; if (on === undefined) on = !v.crawl;
     if (!v.kit.crawl) { if (on) this._noKit(this.crawlName().toLowerCase()); return; }
-    if (on && v.tc !== "4L") { this.hud.say(this.crawlName() + " needs low range (4L)."); return; }
+    if (on && !v.crawlOK()) { this.hud.say(this.crawlName() + " needs low range (4L)."); return; }
     if (on === v.crawl) return;
     v.crawl = on;
     this.hud.say(on ? this.crawlName() + " on, " + ["low", "medium", "high"][v.crawlSpeed] + ": feet off the pedals. It holds the pace and brakes any wheel that slips." : this.crawlName() + " off.", on ? 4 : 2);

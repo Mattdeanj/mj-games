@@ -238,7 +238,7 @@ class App {
     // real one has, and the line under it says which stay and which go for the rig picked.
     const stockBox = el("div", "panel stock-row");
     const drawStock = () => {
-      const r = RIG[this.save.rig], on = !!this.save.stock, s = stockSummary(r); stockBox.innerHTML = "";
+      const r = RIG[this.save.rig], on = !!this.save.stock, s = stockSummary(r, this.save.gear); stockBox.innerHTML = "";
       const sw = el("button", "stock-sw"); sw.type = "button"; sw.setAttribute("role", "switch"); sw.setAttribute("aria-checked", on ? "true" : "false"); sw.setAttribute("aria-label", "Stock capability");
       sw.onclick = () => { this.save.stock = !this.save.stock; this.persist(); drawStock(); draw(); };
       stockBox.append(el("h3", null, "Stock capability"), sw);
@@ -250,7 +250,7 @@ class App {
     GEAR.forEach(g => {
       const c = el("button", "card-pick gear-pick"); c.type = "button"; c.dataset.id = g.id; const i = el("img"); i.src = g.own ? "art/gear/" + g.id + ".webp" : ART + "gear/prints/" + g.id + ".webp"; i.alt = ""; i.loading = "lazy"; if (g.off) { c.disabled = true; c.classList.add("off"); }
       const d = el("div"); d.append(el("b", null, g.name), el("small", null, g.drive)); c.append(i, d);
-      c.onclick = () => { const k = this.save.gear.indexOf(g.id); if (k >= 0) this.save.gear.splice(k, 1); else if (this.save.gear.length < GEAR_SLOTS) this.save.gear.push(g.id); else { gh.textContent = "All " + GEAR_SLOTS + " slots are full. Take one off first."; return; } this.persist(); drawGear(); draw(); };
+      c.onclick = () => { const k = this.save.gear.indexOf(g.id); if (k >= 0) this.save.gear.splice(k, 1); else if (this.save.gear.length < GEAR_SLOTS) this.save.gear.push(g.id); else { gh.textContent = "All " + GEAR_SLOTS + " slots are full. Take one off first."; return; } this.persist(); drawGear(); draw(); drawStock(); };
       gg.append(c);
     });
     // the convoy rig: a second rig the computer drives along with you
