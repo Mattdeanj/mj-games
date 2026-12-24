@@ -1147,3 +1147,31 @@ Owner, 2026-12-24: the announcements were "way too much in your face", wanted "s
 long. The banner (trail name, obstacle name, track section) is now a small plate under the top row (15 to 21 px type,
 2.2 s) instead of up to 68 px type across the middle for 3.6 s, and a hint is a slim 13 px line under it that stays
 `min(asked, 3.5, 1.2 + length / 28)` seconds (`Hud.say`). The rules are at the end of `css/app.css`.
+
+## Steering per rig
+
+Matt asked for the steering to be honed, with a Jeep or Bronco looser and a Porsche sharper, and everything still easy
+to drive. Measured with a held steering step on flat asphalt (how soon 63% of the turn arrives, how far the yaw
+overshoots where it settles, steady cornering g).
+
+- `Vehicle.sharp` (0.08 to 1, or `rig.sharp`): from the front axle (solid is looser), tyre size, weight and a low
+  centre of gravity. Wrangler 0.31, Bronco 0.47, Jimny 0.55, 911 GT3 RS 0.97, Grave Digger 0.08.
+- Above a jog a loose rig gets a softer centre (`STEER_SOFT`), a short lag (`STEER_LAG0`, `STEER_LAG`) and a longer
+  centre-to-lock time (`STEER_T0`, `STEER_T`). Crawling is unchanged: all three fade in between 3 and 12 m/s.
+- The lock at speed is sized to the grip the front tyres have right now (`STEER_MU`), so 30% of the stick is about half
+  the grip rather than nearly all of it, on any surface.
+- Grip given up by the roll guard comes back over `GUARD_BACK` s. Given back at once, a truck at the limit rocked on
+  its outside tyres and weaved about once a second.
+- Stability control damps the weave (`WEAVE_GAIN`): it pulls the yaw toward the rate the path is actually bending.
+  The handbrake still switches it off.
+
+| held step | before | after |
+| --- | --- | --- |
+| Wrangler 40 mph, 30% | 0.13 s, 19% over, 0.72 g | 0.37 s, 0%, 0.38 g |
+| Wrangler 70 mph, 30% | 0.07 s, 117% over, 0.56 g | 0.33 s, 0%, 0.55 g |
+| Wrangler 70 mph, full | 92% over | 0.18 s, 48% over, 0.69 g |
+| GT3 RS 40 mph, 30% | 0.15 s, 2%, 0.90 g | 0.15 s, 0%, 0.65 g |
+| GT3 RS 70 mph, full | 52% over, 1.19 g | 0.12 s, 23% over, 1.21 g |
+| Grave Digger 70 mph, full | 146% over | 0.23 s, 63% over, 0.67 g |
+
+Handbrake turn still comes round (Wrangler 60 mph 238 degrees, 180 at 2.4 s). Simulator only; not judged on a phone.
