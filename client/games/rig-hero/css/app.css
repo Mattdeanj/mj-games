@@ -240,7 +240,6 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 
 /* ---- phones and tablets */
 .touch .steer { display: block; left: calc(10px + var(--safe-l)); bottom: calc(14px + var(--safe-b)); width: min(46vw, 250px); height: 84px; border-radius: 42px; background: rgba(24, 20, 15, .6); border: 1px solid var(--line); touch-action: none; }
-.touch .steer::before { content: "◀ STEER ▶"; position: absolute; inset: 0; display: grid; place-items: center; font: 600 12px var(--display); letter-spacing: .2em; color: var(--dim); opacity: .7; }
 .touch .steer i { position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; margin: -32px; border-radius: 50%; background: var(--bone); opacity: .92; box-shadow: 0 2px 10px rgba(0, 0, 0, .5); }
 .touch .pedals { display: flex; gap: 8px; right: calc(10px + var(--safe-r)); bottom: calc(14px + var(--safe-b)); }
 .pedal { appearance: none; width: 78px; height: 96px; border-radius: 12px; border: 1px solid var(--line); background: rgba(24, 20, 15, .66); color: var(--bone); font: 700 15px var(--display); letter-spacing: .08em; text-transform: uppercase; touch-action: none; }
