@@ -1641,3 +1641,32 @@ axles are shown heavier and in black on every rig, an open-wheel front included 
 Measured on the Le Mans straight: Wrangler track 1.64 to 2.60 m, clearance 0.33 to 0.72 m, 0 to 60 in 5.0 s stock and 5.4 s on
 66s; Jimny 53 mph after 15 s stock, 45 on 66s; none tips at full lock at 40 mph. The tyre type is still its own choice.
 
+### Cherry Bomb, the living race car (2026-12-24)
+
+The owner asked for a film studio's talking race car; that character is not ours to copy, and he accepted an original
+one ("Okay, but it better be red"). **Cherry Bomb, No. 7** is this game's own: a red stock car with a white and gold
+sweep, its own number, name and stickers. Name, number and livery are Claude's choices and the owner may change them.
+It must stay original: no lightning bolt, not number 95, nothing taken from that film. Its figures (670 hp, 3,400 lb,
+110 in wheelbase) are this game's choice, set to sit with a typical stock car. It is under More.
+
+- Model: `tools/rig-hero/rigs/cherry-bomb.mjs`. The windscreen is the whites of the eyes (material `Eye`); `EyeL` and
+  `EyeR` are iris nodes lying in the screen; `Lids` and `Mouth` are the face at rest (what the garage picture shows).
+  The nose is one lofted panel whose rule (`nz`) the game repeats, so the mouth lies on it. The build prints the `face`
+  numbers; paste them into the rig's row in `js/rigs.js` if the screen or the nose moves.
+- `js/alive.js` (`rig.alive`): hides the face at rest and draws one that moves. Eyes look into the bend, further up
+  the road with speed, and glance about when stopped; they blink every few seconds. The mood comes from the driving:
+  calm, happy (over about 20 mph), flying (over about 85 mph), launch (hard acceleration), brake (hard braking, a
+  grimace), ouch (a hit or a landing, eyes shut), whoa (in the air), back (reversing). `MOODS` holds each face.
+- Hooked in `js/game.js` beside the gadgets. Only the player's own car is animated: as a convoy rig or another player's
+  car it shows the face at rest. The winch box is not drawn on it (it sat across the face).
+- Checked: `tests/models.mjs` (32 rigs), every mood photographed in the game from the front, five seconds of driving
+  with no errors. Not checked: how the moods feel in a real drive (thresholds are guesses), a hit (only forced).
+
+### Toyota Supra Mk4 (2026-12-24)
+
+Asked for by the owner as the orange film car. Built as the real A80 twin turbo (320 hp, 315 lb-ft, 3,417 lb, 100.4 in
+wheelbase, from memory) in orange with tuner parts of this game's own design (front lip, skirts, bonnet vent, alloy
+wing, five-spoke wheels). It carries **no side graphic**: a film car's graphics are not ours to copy, and the
+coordinator gave the owner two choices (orange with an original graphic in other colours, or a green and silver
+original graphic on another body colour). Never green and silver on the orange car. Under More.
+`tools/rig-hero/rigs/toyota-supra-mk4.mjs`. The shape is a first pass: the lamps and nose are the weakest part.
