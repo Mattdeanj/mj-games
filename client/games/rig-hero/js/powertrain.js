@@ -26,7 +26,8 @@ const SHAPE = {
 export function shapeOf(e) {
   if (!e || e.lay === "ev") return "ev";
   if (e.fuel === "diesel") return "diesel";
-  if (e.tune === 4) return "blower";      // the supercharger stage fills in the bottom whatever the engine was
+  // another induction than the engine was built with (INDUCTIONS in rigs.js): its curve is that induction's
+  if (e.ind && e.ind !== e.ind0) return e.ind === "sc" ? "blower" : e.ind === "twin" ? "twin" : e.ind === "turbo" ? "turbo" : e.tune === 3 || e.red > 7400 ? "rev" : "na";
   if (e.voice === "2jz") return "big";
   if (e.air === "twin") return "twin";
   if (e.air === "turbo") return "turbo";

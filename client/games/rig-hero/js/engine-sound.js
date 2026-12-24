@@ -111,14 +111,24 @@ function profile(e) {
   const key = e.voice || String(e.id || "").split("+")[0];      // a swapped engine brings its own voice; otherwise the rig's
   const P = Object.assign({}, DEF, LAY[e.lay] || LAY.i4, TUNE[key]);
   if (P.pops == null) P.pops = e.pops ? 0.6 : 0;
-  // Upgrade stages (TUNES in rigs.js), each heard: 1 a freer intake and exhaust (a little louder, a little deeper, more
-  // open at revs); 2 headers and straight pipes (raspier, louder, pops on the overrun); 3 a big cam (a lumpy idle, a
-  // harder edge); 4 the blower on top of all that (its whine comes from e.blower), the idle a little smoother again.
+  // Upgrade stages (TUNES in rigs.js), each heard: 1 a freer intake and exhaust (a little louder, more open at revs);
+  // 2 headers and straight pipes (raspier, louder, pops on the overrun); 3 a big cam (a lumpy idle, a harder edge).
   const tn = e.tune || 0;
   if (tn) {
-    P.open = Math.min(1.6, P.open + [0, 0.08, 0.15, 0.2, 0.22][tn]); P.vol = P.vol * [1, 1.06, 1.1, 1.14, 1.18][tn]; P.gain = [1, 1.07, 1.13, 1.18, 1.22][tn];      // gain: after the drive stage, so it is really louder (+0.6 to +1.7 dB)
+    P.open = Math.min(1.6, P.open + [0, 0.08, 0.15, 0.2][tn]); P.vol = P.vol * [1, 1.06, 1.1, 1.14][tn]; P.gain = [1, 1.07, 1.13, 1.18][tn];      // gain: after the drive stage, so it is really louder (+0.6 to +1.4 dB)
     if (tn >= 2) { P.rasp = (P.rasp || 0.3) + (tn >= 3 ? 0.15 : 0.1); P.pops = Math.max(P.pops, tn >= 3 ? 0.7 : 0.55); }
-    if (tn >= 3) { P.lope = Math.max(P.lope, tn === 3 ? 0.45 : 0.3); P.edge = Math.min(1, P.edge + 0.08); }
+    if (tn >= 3) { P.lope = Math.max(P.lope, 0.45); P.edge = Math.min(1, P.edge + 0.08); }
+  }
+  // Another induction than the engine was built with (INDUCTIONS in rigs.js). The whistle, the blow-off and the blower's
+  // whine come from e.air and e.blower, which engineOf has already set. Here: a turbo sits in the exhaust and takes the
+  // edge off it, so a turbo added makes the pipe a little quieter and smoother, and a turbo taken off opens it up; a
+  // blower smooths a lumpy idle a little.
+  if (e.ind && e.ind !== e.ind0) {
+    const was = e.ind0 === "turbo" || e.ind0 === "twin", now = e.ind === "turbo" || e.ind === "twin";
+    if (now && !was) { P.open = Math.max(0.8, P.open - 0.12); P.rasp = Math.max(0.1, (P.rasp || 0.3) - 0.06); P.bov = P.bov || (e.ind === "twin" ? "flutter" : "sigh"); }
+    if (was && !now) { P.open = Math.min(1.6, P.open + 0.15); P.tw = 0; P.als = 0; P.bov = null; }
+    if (e.ind === "sc") P.lope = P.lope * 0.7;
+    P.gain = (P.gain || 1) * (e.ind === "na" ? 1 : 1.04);
   }
   // the second pipe against the first: a minor third on a cross-plane V8, a hair sharp on everything else
   P.f = [P.f[0], P.f[0] * (e.lay === "v8" ? 1.2 : P.bank.indexOf(1) >= 0 ? 1.012 : 1)];
