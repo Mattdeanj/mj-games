@@ -48,7 +48,7 @@ export class Sound {
     const c = this.ctx; if (!c) return;
     const t = c.currentTime, ev = this.ev;
     const rpm = veh.rpm, load = veh.load, dead = veh.stalled > 0 || paused;
-    if (this.voice) this.voice.update(rpm || 0, load || 0, Math.abs(veh.fwdSpeed || 0), dead, paused);
+    if (this.voice) { this.voice.update(rpm || 0, load || 0, Math.abs(veh.fwdSpeed || 0), dead, paused); this.voice.jet(veh.jetOn && !dead && !paused ? 1 : 0); }
     let slip = 0, soft = 0, scrub = 0, wet = 0;
     for (const w of veh.wheels) if (w.contact) {
       const sl = Math.max(w.spin * 0.25, w.slip > 0.85 ? Math.abs(w.vs) * 0.3 : 0);

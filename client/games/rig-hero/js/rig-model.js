@@ -290,7 +290,7 @@ export function buildRig(rig, veh, gear, scene) {
     const rl = Math.min(1.84, end - start - 0.12),
       rz = (start + end) / 2,
       ry = Y(roof + 0.1);
-    if (rig.type !== "open" && rig.type !== "cyber" && rig.type !== "tumbler") {
+    if (rig.type !== "open" && rig.type !== "cyber" && rig.type !== "tumbler" && rig.type !== "pod") {
       if (!rig.rack) for (const sx of [-1, 1]) add(box(0.035, 0.035, rl, sx * w * 0.4, ry, rz), black);
       if (!rig.rack) for (let i = 0; i < 5; i++) add(box(w * 0.8, 0.03, 0.035, 0, ry, rz - rl / 2 + (i * rl) / 4), black);
       if (has("rooftop-tent"))
@@ -337,7 +337,8 @@ export function buildRig(rig, veh, gear, scene) {
     root.add(m);
     return m;
   });
-  if (rig.openFront) axles[0].visible = false; // front wheels on open arms: no axle between them
+  if (rig.openFront) axles[0].visible = false;
+  if (rig.pod) axles[0].visible = axles[1].visible = false; // front wheels on open arms: no axle between them
   const shocks = [0, 1, 2, 3].map(() => {
     const m = new THREE.Mesh(
       new THREE.CylinderGeometry(0.03, 0.03, 1, 6),
@@ -350,7 +351,8 @@ export function buildRig(rig, veh, gear, scene) {
     root.add(m);
     return m;
   });
-  if (rig.openFront) shocks[0].visible = shocks[1].visible = false; // its own dampers are part of the model
+  if (rig.openFront) shocks[0].visible = shocks[1].visible = false;
+  if (rig.pod) for (const s of shocks) s.visible = false; // its own dampers are part of the model
 
   const q = new THREE.Quaternion(),
     qs = new THREE.Quaternion(),

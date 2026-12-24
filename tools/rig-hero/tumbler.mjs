@@ -43,11 +43,11 @@ const SEC = [
   [0.0, [[0, yA], [0.2, yA], [0.26, 0.6], [0.24, 0.7], [0.12, 0.75], [0, 0.77]]],
   [0.16, [[0, yA], [0.26, yA], [0.33, 0.62], [0.31, 0.77], [0.15, 0.84], [0, 0.86]]],
   [aF, [[0, 0.4], [0.3, 0.4], [0.42, 0.6], [0.4, 0.85], [0.2, 0.94], [0, 0.96]]],
-  [1.3, [[0, yB], [0.45, yB], [0.62, 0.58], [0.6, 0.93], [0.3, 1.03], [0, 1.05]]],
-  [1.75, [[0, yB], [0.6, yB], [1.06, 0.55], [1.1, 0.95], [0.44, 1.29], [0, 1.31]]],
-  [2.1, [[0, yB], [0.62, yB], [1.13, 0.55], [1.16, 1.0], [0.5, 1.48], [0, rig.roof]]],
-  [2.88, [[0, yB], [0.62, yB], [1.12, 0.58], [1.13, 1.05], [0.48, 1.45], [0, 1.47]]],
-  [3.04, [[0, 0.4], [0.4, 0.4], [0.47, 0.6], [0.47, 1.05], [0.4, 1.36], [0, 1.38]]],
+  [1.3, [[0, yB], [0.45, yB], [0.62, 0.58], [0.6, 0.9], [0.34, 0.99], [0, 1.0]]],
+  [1.75, [[0, yB], [0.6, yB], [1.04, 0.52], [1.08, 0.86], [0.62, 1.04], [0, 1.06]]],
+  [2.1, [[0, yB], [0.62, yB], [1.12, 0.52], [1.15, 0.9], [0.66, 1.1], [0, 1.12]]],
+  [2.88, [[0, yB], [0.62, yB], [1.12, 0.56], [1.13, 0.98], [0.62, 1.16], [0, 1.18]]],
+  [3.04, [[0, 0.4], [0.4, 0.4], [0.47, 0.6], [0.47, 1.02], [0.4, 1.2], [0, 1.22]]],
   [4.2, [[0, 0.6], [0.38, 0.6], [0.46, 0.7], [0.46, 1.0], [0.38, 1.16], [0, 1.18]]],
   [4.45, [[0, yD], [0.37, yD], [0.44, 0.72], [0.44, 0.97], [0.36, 1.1], [0, 1.12]]],
   [L, [[0, yD], [0.36, yD], [0.42, 0.72], [0.42, 0.95], [0.34, 1.05], [0, 1.06]]],
@@ -101,15 +101,10 @@ plate(M.plate, 2, 2, [[0.1, 0.15], [0.9, 0.15], [0.9, 0.9], [0.1, 0.9]], 0.015);
 // Headlamps: two stacked pairs low on the nose cheeks.
 for (const [u, t] of [[0.35, 0.3], [0.35, 0.68]]) plate(M.day, 0, 2, [[u, t - 0.12], [u + 0.45, t - 0.12], [u + 0.45, t + 0.12], [u, t + 0.12]], 0.012);
 plate(M.trim, 0, 2, [[0.25, 0.05], [0.9, 0.05], [0.9, 0.95], [0.25, 0.95]], 0.006);
-// Windscreen: a pane each side of the spine, and the small side lights on the shoulder slope.
-plate(M.glass, 3, 4, [[0.2, 0.14], [1.0, 0.1], [1.0, 0.9], [0.2, 0.82]], 0.012);
-plate(M.glass, 4, 4, [[0.0, 0.1], [0.7, 0.14], [0.7, 0.9], [0.0, 0.9]], 0.012);
-plate(M.trim, 3, 4, [[0.1, 0.06], [1.0, 0.04], [1.0, 0.96], [0.1, 0.9]], 0.004);
-plate(M.trim, 4, 4, [[0.0, 0.04], [0.78, 0.08], [0.78, 0.96], [0.0, 0.96]], 0.004);
-plate(M.glass, 4, 3, [[0.3, 0.45], [0.95, 0.3], [0.95, 0.88], [0.3, 0.88]], 0.012);
-plate(M.trim, 4, 3, [[0.22, 0.38], [1.0, 0.22], [1.0, 0.94], [0.22, 0.94]], 0.004);
 // Cabin roof, shoulder and flank armour.
-plate(M.plate, 5, 4, [[0.05, 0.08], [0.95, 0.08], [0.95, 0.95], [0.05, 0.95]], 0.025);
+plate(M.plate, 3, 4, [[0.1, 0.1], [0.95, 0.1], [0.95, 0.55], [0.1, 0.55]], 0.02);
+plate(M.plate, 4, 4, [[0.05, 0.08], [0.95, 0.08], [0.95, 0.5], [0.05, 0.5]], 0.02);
+plate(M.plate, 5, 4, [[0.05, 0.08], [0.95, 0.08], [0.95, 0.5], [0.05, 0.5]], 0.025);
 plate(M.plate, 5, 3, [[0.06, 0.1], [0.5, 0.1], [0.5, 0.9], [0.06, 0.9]], 0.022);
 plate(M.plate, 5, 3, [[0.56, 0.1], [0.95, 0.1], [0.95, 0.9], [0.56, 0.9]], 0.022);
 plate(M.plate, 3, 3, [[0.1, 0.12], [0.95, 0.12], [0.95, 0.9], [0.1, 0.9]], 0.02);
@@ -126,6 +121,73 @@ plate(M.plate, 7, 3, [[0.05, 0.15], [0.95, 0.15], [0.95, 0.9], [0.05, 0.9]], 0.0
 // Vents on the engine deck.
 for (let j = 0; j < 5; j++) plate(M.cabin, 7, 4, [[0.1 + j * 0.075, 0.25], [0.15 + j * 0.075, 0.25], [0.15 + j * 0.075, 0.8], [0.1 + j * 0.075, 0.8]], 0.024);
 
+
+// ---------------------------------------------------------------- the cockpit: a low faceted pod with slit windows
+{
+  // Rings from the screen base back to the engine deck: [z, half width at sill, sill y, half width at roof, roof y].
+  const C = [
+    [1.42, 0.3, 0.98, 0.3, 0.99],
+    [2.02, 0.5, 1.07, 0.3, 1.4],
+    [2.5, 0.52, 1.12, 0.33, rig.roof],
+    [2.95, 0.46, 1.16, 0.3, 1.44],
+    [3.5, 0.3, 1.2, 0.2, 1.26],
+  ];
+  const sill = (k, sx) => [sx * C[k][1], C[k][2], F + C[k][0]],
+    top = (k, sx) => [sx * C[k][3], C[k][4], F + C[k][0]];
+  const mix = (a, b, t) => a.map((x, j) => x + (b[j] - x) * t);
+  for (let k = 0; k < C.length - 1; k++) {
+    both(M.paint, [top(k, 1), top(k, -1), top(k + 1, -1), top(k + 1, 1)]); // roof (the first span is the screen)
+    for (const sx of [-1, 1]) both(M.paint, sx > 0 ? [sill(k, sx), top(k, sx), top(k + 1, sx), sill(k + 1, sx)] : [sill(k, sx), sill(k + 1, sx), top(k + 1, sx), top(k, sx)]);
+  }
+  both(M.paint, [sill(4, 1), sill(4, -1), top(4, -1), top(4, 1)]);
+  // A pane on a quad of the pod, inset from its edges, proud of it.
+  const pane = (m, q, [u0, u1, t0, t1], off) => {
+    const [a, b, c, d] = q; // a-b along the bottom, d-c along the top
+    const at = (u, t) => mix(mix(a, b, u), mix(d, c, u), t);
+    const pts = [at(u0, t0), at(u1, t0), at(u1, t1), at(u0, t1)];
+    const n = new T.Vector3(...pts[1]).sub(new T.Vector3(...pts[0])).cross(new T.Vector3(...pts[3]).sub(new T.Vector3(...pts[0]))).normalize();
+    if (n.y < 0 && Math.abs(n.y) > 0.2) n.negate();
+    const cx = pts.reduce((s, p) => s + p[0], 0);
+    if (Math.abs(n.y) <= 0.2 && n.x * cx < 0) n.negate();
+    both(m, pts.map((p) => [p[0] + n.x * off, p[1] + n.y * off, p[2] + n.z * off]));
+  };
+  // The split windscreen: two panes with a centre bar, as on the film car.
+  const scr = (sx) => [sill(0, sx * 1), [0, C[0][4], F + C[0][0]], [0, C[1][4], F + C[1][0]], top(1, sx)];
+  for (const sx of [-1, 1]) {
+    const q = [[sx * 0.04, 1.0, F + 1.46], [sx * 0.29, 1.0, F + 1.46], [sx * 0.29, 1.39, F + 2.0], [sx * 0.04, 1.39, F + 2.0]];
+    pane(M.trim, q, [0, 1, 0.05, 1], 0.004);
+    pane(M.glass, q, [0.08, 0.94, 0.2, 0.93], 0.01);
+    // Side lights: a slit in the forward facet and a small quarter pane behind it.
+    const s1 = [sill(1, sx), sill(2, sx), top(2, sx), top(1, sx)],
+      s0 = [sill(0, sx), sill(1, sx), top(1, sx), top(0, sx)];
+    pane(M.trim, s1, [0.04, 0.96, 0.3, 0.96], 0.004);
+    pane(M.glass, s1, [0.1, 0.9, 0.42, 0.9], 0.01);
+    pane(M.trim, s0, [0.45, 0.98, 0.3, 0.9], 0.004);
+    pane(M.glass, s0, [0.55, 0.95, 0.4, 0.82], 0.01);
+    pane(M.plate, [sill(2, sx), sill(3, sx), top(3, sx), top(2, sx)], [0.06, 0.94, 0.12, 0.9], 0.018);
+    pane(M.plate, [sill(3, sx), sill(4, sx), top(4, sx), top(3, sx)], [0.06, 0.9, 0.15, 0.85], 0.015);
+  }
+  void scr;
+  for (let k = 1; k < 4; k++) pane(M.plate, [top(k, -1), top(k, 1), top(k + 1, 1), top(k + 1, -1)].map((p) => p), [0.1, 0.9, 0.08, 0.92], 0.018);
+  box(M.trim, 0, 1.2, F + 1.73, 0.03, 0.03, 0.68, 0.627); // centre bar of the screen
+}
+// ---------------------------------------------------------------- flank armour: the big wedge plates each side
+for (const sx of [-1, 1]) {
+  const X = sx * 1.2;
+  // A forward-pointing wedge standing off the hull side, with a skirt under it.
+  const w = [[X, 0.5, F + 1.42], [X + sx * 0.04, 0.42, F + 2.86], [X + sx * 0.02, 1.02, F + 2.9], [X - sx * 0.02, 0.9, F + 2.0]];
+  const inn = w.map((p) => [p[0] - sx * 0.05, p[1], p[2]]);
+  both(M.paint, sx > 0 ? w : w.slice().reverse());
+  for (let j = 0; j < 4; j++) both(M.paint, sx > 0 ? [w[j], inn[j], inn[(j + 1) % 4], w[(j + 1) % 4]] : [w[j], w[(j + 1) % 4], inn[(j + 1) % 4], inn[j]]);
+  const pl = [[X + sx * 0.012, 0.58, F + 1.68], [X + sx * 0.05, 0.5, F + 2.78], [X + sx * 0.032, 0.94, F + 2.82], [X + sx * 0.0, 0.86, F + 2.06]];
+  both(M.plate, sx > 0 ? pl : pl.slice().reverse());
+  // The second, smaller blade ahead of the rear tyre, leaning out.
+  const b2 = [[sx * 1.16, 0.98, F + 2.3], [sx * 1.3, 0.9, F + 2.94], [sx * 1.3, 1.3, F + 3.0], [sx * 1.14, 1.12, F + 2.5]];
+  both(M.paint, sx > 0 ? b2 : b2.slice().reverse());
+  both(M.paint, (sx > 0 ? b2.slice().reverse() : b2).map((p) => [p[0] - sx * 0.03, p[1], p[2]]));
+  rod(M.steel, [sx * 1.05, 0.7, F + 1.9], [X, 0.7, F + 1.9], 0.02, 6);
+  rod(M.steel, [sx * 1.05, 0.7, F + 2.7], [X, 0.7, F + 2.7], 0.02, 6);
+}
 // ---------------------------------------------------------------- pods, wings and flaps round the rear tyres
 const zR = F + aR,
   rr = r * kR, // drawn rear tyre radius
@@ -164,6 +226,11 @@ const zR = F + aR,
   box(M.paint, 0, 1.33, F + 4.28, 0.82, 0.03, 0.34, -0.2);
   box(M.plate, 0, 1.347, F + 4.28, 0.7, 0.012, 0.26, -0.2);
   for (const sx of [-1, 1]) rod(M.steel, [sx * 0.28, 1.14, F + 4.22], [sx * 0.28, 1.32, F + 4.3], 0.018, 6);
+  for (const sx of [-1, 1]) {
+    rod(M.steel, [sx * 0.34, 1.22, F + 3.3], [sx * 0.5, 1.52, F + 3.75], 0.016, 6);
+    rod(M.steel, [sx * 0.5, 1.52, F + 3.75], [sx * 0.56, 1.5, F + 4.5], 0.016, 6);
+    rod(M.steel, [sx * 0.56, 1.5, F + 4.5], [sx * 0.5, topR + 0.18, zR + 0.3], 0.016, 6);
+  }
 }
 // ---------------------------------------------------------------- tail: the jet nozzle and lamps
 {
@@ -184,8 +251,10 @@ const zR = F + aR,
   box(M.alloy, 0, 0.71, zT + 0.004, 0.3, 0.07, 0.004); // number plate, for the sake of the law
 }
 // ---------------------------------------------------------------- front arms
+// The film car's front tyres sit well inboard of the rears; the driving model has one track, so they are drawn in by IN.
+const IN = 0.3;
 for (const sx of [-1, 1]) {
-  const hub = [sx * (v.wheels[1].lx - 0.2), r * kF, F + aF],
+  const hub = [sx * (v.wheels[1].lx - IN - 0.24), r * kF, F + aF],
     hi = [sx * 0.4, 0.84, 0],
     lo = [sx * 0.41, 0.52, 0];
   for (const dz of [-0.22, 0.2]) {
@@ -222,9 +291,12 @@ function centre(h, deep) {
   put(M.steel, new T.CylinderGeometry(r * 0.09, r * 0.1, 0.04, 16).rotateZ(-PI / 2), h * deep + 0.02, 0, 0);
 }
 function frontWheel() {
-  const { h } = tyre(K, M, r, 0.31 / kF, { blocks: 36, rimR: 0.52 });
-  centre(h, 0.35);
-  return meshes("Wheel");
+  const { h } = tyre(K, M, r, 0.4 / kF, { blocks: 64, lug: 0, rimR: 0.5 });
+  centre(h, 0.3);
+  const ms = meshes("Wheel");
+  // A racing tyre has no lugs standing off it: grow it so its plain tread is what meets the ground.
+  for (const m of ms) m.geometry.scale(1 / 0.967, 1 / 0.967, 1 / 0.967).translate(-IN / kF, 0, 0);
+  return ms;
 }
 function rearPair() {
   const g = new T.Group(),

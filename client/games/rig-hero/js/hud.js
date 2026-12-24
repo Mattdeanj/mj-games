@@ -71,6 +71,7 @@ export class Hud {
       const jc = this.act.jump = key("Jump to convoy", "Set your rig down right behind the convoy rig, wherever it is", "L"); jc.onclick = () => game.jumpToConvoy(); acts.append(jc);
       const st = this.act.strap = key("Strap", "Hook or unhook the tow strap between the two rigs", "U"); st.onclick = () => game.toggleStrap(); acts.append(st);
     }
+    if (game.rig.jet) { const ej = this.act.eject = key("Eject Batpod", "Self-destruct the Tumbler and ride on with its front wheels. The Batpod cannot roll over.", "E"); ej.onclick = () => game.ejectPod(); acts.append(ej); }
     const rt = this.act.retry = key("Retry obstacle", "Start this obstacle again from its beginning. No time added.", "Y"); rt.onclick = () => game.retry(); rt.hidden = true; acts.append(rt);
     const rst = key("Back to trail", "Put the rig back on the trail. Costs 30 seconds.", "⌫"); rst.onclick = () => game.reset(); acts.append(rst); this.act.reset = rst;
     const cam = key("Camera", "Change the view", "C"); cam.onclick = () => game.nextCamera(); acts.append(cam);

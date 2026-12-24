@@ -213,7 +213,11 @@ export function tyre(K, M, r, tw, { blocks = 30, lug = 1, rimR = 0.56 } = {}) {
   const N = blocks;
   for (let i = 0; i < N; i++) {
     const a = (i * 2 * PI) / N;
-    if (lug > 1) {
+    if (lug === 0) {
+      // A racing tyre: square shouldered, with only shallow cross grooves.
+      solid(M.rubber, new T.BoxGeometry(h * 1.84, r * 0.008, r * 0.07).translate(0, r * 0.963, 0).rotateX(a));
+      for (const sx of [-1, 1]) solid(M.rubber, new T.BoxGeometry(0.01, r * 0.06, r * 0.04).translate(sx * h * 0.985, r * 0.9, 0).rotateX(a + PI / N));
+    } else if (lug > 1) {
       // Deep staggered paddles that wrap the shoulder, like a swamp tyre.
       for (const sx of [-1, 1]) {
         solid(M.rubber, new T.BoxGeometry(h * 1.05, r * 0.05, r * 0.11).rotateY(sx * 0.42).translate(sx * h * 0.46, r * 0.972, 0).rotateX(a + (sx > 0 ? 0 : PI / N)));

@@ -596,3 +596,20 @@ own render at `art/rigs/<id>.webp` (960x540, made from the in-game model), becau
   `tests/models.mjs`. Hooks in `js/rig-model.js` for the Tumbler: `wheelScale`, `openFront` (hides the stock front axle
   beam and dampers; the model has its own arms), `snorkelX`, and no roof rack; `js/gear-looks.js` skips its roll cage.
 - `tools/vercel-build.mjs` and `tools/rig-hero/artifact.mjs` copy the `art` folder.
+
+### The Tumbler's jet and the Batpod (owner's request, 2026-12-24)
+
+- **Look**: reshaped to the owner's reference photo: a low, wide armoured deck with the cockpit as its own pod (split
+  screen, slit side lights), wedge plates on the flanks, rails behind the cockpit, and wide racing front tyres drawn
+  0.3 m inboard of the driving model's track (`IN` in `tumbler.mjs`; `tyre(..., { lug: 0 })` in `bodykit.mjs`).
+- **Jet**: `jet: true` on the rig. With the pedal on its stop (`drive > 0.96`) `physics.js` sets `jetOn` and doubles
+  the drive force limit, which is double the torque and double the power. `game.js` `_jet` draws the flame on the
+  model's `Afterburner` mesh and trails sparks; the engine voice adds a roar (`jet()` in `engine-sound.js`).
+- **Eject Batpod** (gear controls, key E, Tumbler only): `game.js` `ejectPod`. The Tumbler is left burnt out where it
+  stood, without its front wheels, and the same `Vehicle` object is refilled as the Batpod (`POD` in `rigs.js`, model
+  from `tools/rig-hero/batpod.mjs`), so the HUD, camera and convoy carry on. It cannot be undone during a run.
+- **The Batpod stays upright**: for `rig.pod`, `physics.js` swings the frame back to level whatever pushes it, and
+  where it leans past about 6 degrees the tyres roll round the long axis instead (`podRoll`, drawn in `game.js` `_wreck`).
+  It can still pitch end over end on a big drop. Its figures are estimates. The driving model has four wheels, so each
+  tyre is two contact points 0.2 m apart; the right-hand wheel node carries the whole tyre.
+- Not done: other players in an online convoy still see the Tumbler after an eject.

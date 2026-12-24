@@ -49,7 +49,7 @@ export const RIGS = [
   // angles are read off its proportions. The driving model has one tyre size and four driven wheels: it runs on a 38 in
   // tyre, and `wheelScale` draws the fronts smaller and the rears at 44 in (front, rear). Each rear pair counts as one tyre.
   R("tumbler", "Tumbler", "Dark Knight", { mass: 2350, wb: 3.0, track: 1.95, tire: 38, tq: 13500, kw: 373, low: 2.72, travel: 0.30, clr: 0.33, steer: 30,
-    type: "tumbler", color: "#17181a", fo: 0.62, ro: 1.0, w: 2.2, hood: 0.98, belt: 1.02, roof: 1.5, ws: 0.75, rake: 0.85, tail: 0.6, ev: false, art: true, wheelScale: [0.87, 1.16], openFront: true, snorkelX: 0.66 })
+    type: "tumbler", color: "#17181a", fo: 0.62, ro: 1.0, w: 2.2, hood: 0.98, belt: 1.02, roof: 1.5, ws: 0.75, rake: 0.85, tail: 0.6, ev: false, art: true, wheelScale: [0.87, 1.16], openFront: true, snorkelX: 0.66, jet: true })
 ];
 // Published figures for each rig as it sits in the game (stock, at its tallest ride height where it has air suspension):
 //   [ground clearance in, approach°, breakover°, departure°, horsepower, engine or motor torque lb-ft, curb weight lb, source]
@@ -107,16 +107,23 @@ export const ENGINES = {
   "gmc-hummer-ev":    { name: "three electric motors", lay: "ev" },
   "cybertruck":       { name: "three electric motors", lay: "ev" },
   "ineos-grenadier":  { name: "3.0 L turbo straight six", lay: "i6", air: "turbo", fuel: "petrol", idle: 650, red: 6500 },
-  "tumbler":          { name: "5.7 L V8", lay: "v8", air: "na", fuel: "petrol", idle: 750, red: 6400, pops: true }
+  "tumbler":          { name: "5.7 L V8", lay: "v8", air: "na", fuel: "petrol", idle: 750, red: 6400, pops: true, jet: true }
 };
 // blower: the belt-driven supercharger the swap wears on the bonnet. It whines with the revs; there is no lag, so air stays "na".
 const SWAP = { name: "V8 swap, supercharged 6.2 L crate V8", lay: "v8", air: "na", blower: true, fuel: "petrol", idle: 700, red: 6400, pops: true };
 // The engine a rig has with this gear: the V8 Swap card replaces whatever burned fuel under the bonnet (turbos go with it).
 export function engineOf(rig, gearIds) { const e = ENGINES[rig.id] || SWAP, has = gearIds && (gearIds.has ? gearIds.has("v8-swap") : gearIds.indexOf("v8-swap") >= 0); return Object.assign({ id: rig.id + (has && e.lay !== "ev" ? "+v8" : "") }, has && e.lay !== "ev" ? SWAP : e); }
+// The Batpod: not a rig to pick. It is what the Tumbler's driver rides away on after Eject (game.js ejectPod). Its
+// figures are estimates: the film bike's size, a motorcycle engine, and the Tumbler's own front tyres.
+export const POD = R("batpod", "Batpod", "Dark Knight", { mass: 400, wb: 1.9, track: 0.2, tire: 33, tq: 1500, kw: 90, low: 2.72, travel: 0.14, clr: 0.2, steer: 30,
+  type: "pod", color: "#17181a", fo: 0.45, ro: 0.45, w: 0.6, hood: 0.7, belt: 0.75, roof: 1.05, ws: 0.5, rake: 0.5, tail: 0.1, ev: false, pod: true, ax: "ii",
+  gc: 8, app: 60, brk: 30, dep: 60, hp: 160, lbft: 120, lb: 700, src: "estimates from the film bike" });
+ENGINES.batpod = { name: "water-cooled twin", lay: "i4", air: "na", fuel: "petrol", idle: 1100, red: 9000 };
 // Rigs that have had the detailed model rebuild. The rest are greyed out on the rig screen until theirs is done.
 export const DETAILED = ["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx", "mercedes-g-class", "cybertruck", "ineos-grenadier", "tumbler"];
 for (const r of RIGS) r.off = DETAILED.indexOf(r.id) < 0;
 export const RIG = Object.fromEntries(RIGS.map(r => [r.id, r]));
+RIG.batpod = POD;      // found by id (the engine sound check walks ENGINES), but never listed in the garage
 
 // Gear cards: same ids, names and order as Mud, Steel, and Glory. `drive` says what each does behind the wheel.
 export const GEAR = [

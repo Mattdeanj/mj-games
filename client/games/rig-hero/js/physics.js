@@ -302,6 +302,9 @@ export class Vehicle {
     const hurt = dmg > 66 ? 0.72 : dmg > 33 ? 0.88 : 1;
     const ratio = tcLow ? this.low : 1;
     let Fmax = Math.min(this.tq * ratio / r, this.power / Math.max(vd, 0.6)) * hurt;
+    // The Tumbler's jet: with the pedal on the stop it lights, and doubles the power and the torque.
+    this.jetOn = !!this.rig.jet && Math.abs(drive) > 0.96 && this.stalled <= 0;
+    if (this.jetOn) Fmax *= 2;
     const vlim = tcLow ? 15 * 2.72 / this.low * (this.rig.ev ? 1.3 : 1) : 62;
     Fmax *= Math.max(0, Math.min(1, (vlim - vd) / 2));
     // throttle feel by terrain mode
@@ -565,7 +568,13 @@ export class Vehicle {
     let lzc = 0;
     if (this.cage && uy < 0.8) { this.rollDir = this.rollDir || (Math.abs(wz) > 0.25 ? Math.sign(wz) : ry > 0 ? -1 : 1); lzc = this.rollDir * this.mass * G * 1.7; if (Math.abs(wz) > 2.2) lzc = 0; }
     else this.rollDir = 0;
+    // The Batpod never goes over: where it would fall, its tyres roll round the long axis under it and it stays upright.
+    if (this.rig.pod) {
+      const a = this.podRoll || 0, over = Math.abs(ry) - 0.1;
+      this.podRoll = over > 0 ? a + Math.sign(ry) * Math.min(14, 5 + over * 60) * h : a + Math.max(-6 * h, Math.min(6 * h, Math.round(a / Math.PI) * Math.PI - a));
+    }
     wx += lx / this.Ix * h; wy += ly / this.Iy * h; wz += (lz + lzc) / this.Iz * h;
+    if (this.rig.pod) wz = -ry * 14;      // whatever pushed it, the frame swings back to level
     const dampA = 1 - 0.25 * h; wx *= dampA; wy *= dampA; wz *= dampA;
     w[0] = rx * wx + ux * wy + bx * wz; w[1] = ry * wx + uy * wy + by * wz; w[2] = rz * wx + uz * wy + bz * wz;
     p[0] += v[0] * h; p[1] += v[1] * h; p[2] += v[2] * h;

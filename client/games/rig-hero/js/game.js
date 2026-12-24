@@ -6,6 +6,7 @@ import { RIG, PRESSURES, engineOf } from "./rigs.js";
 import { MODES, SURFACES, TERRAIN_NAMES, SAND, MUD, SNOW, ROCK } from "./surfaces.js";
 import { TerrainView, PALETTES } from "./terrain-view.js";
 import { buildRig, loadRig } from "./rig-model.js";
+import { POD } from "./rigs.js";
 import { Convoy, STRAP_REACH } from "./convoy.js";
 import { RemoteRig, pack, SEND_HZ } from "./remote.js";
 import { Grime } from "./grime.js";
@@ -415,6 +416,54 @@ export class Game {
     this._spawn(Math.max(0, ob.s0 - 10)); this.hud.sync(); this.skipped = true; this.hud.say("Skipped ahead to " + ob.name + ". This run will not count as a time.", 3.5); this._click();
   }
   // Catch up with the convoy rig wherever it has got to: set down right behind it.
+  // The Tumbler's jet flame: a pale core inside an orange plume, at the nozzle, lit while the jet is.
+  _jet(dt) {
+    if (!this.rig.jet || this.pod) return;
+    if (!this.flame) {
+      const g = this.flame = new THREE.Group(), cone = (r, l, col, op) => { const m = new THREE.Mesh(new THREE.ConeGeometry(r, l, 14, 1, true).rotateX(Math.PI / 2).translate(0, 0, l / 2), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); g.add(m); return m; };
+      cone(0.2, 1.7, 0xff5a12, 0.55); cone(0.13, 1.15, 0xffb040, 0.8); cone(0.07, 0.7, 0xdfe8ff, 0.95);
+      g.visible = false; let noz = null; this.model.root.traverse(o => { if (o.isMesh && o.material && o.material.name === "Afterburner") noz = o; });
+      if (noz) { this.burn = noz.material; noz.geometry.computeBoundingBox(); noz.geometry.boundingBox.getCenter(g.position); g.position.z += 0.12; noz.add(g); }
+    }
+    const on = this.veh.jetOn, k = this.jetK = (this.jetK || 0) + ((on ? 1 : 0) - (this.jetK || 0)) * Math.min(1, dt * (on ? 9 : 5));
+    this.flame.visible = k > 0.03;
+    if (this.flame.visible) { const f = 0.85 + Math.random() * 0.3; this.flame.scale.set(k * (0.9 + Math.random() * 0.2), k * (0.9 + Math.random() * 0.2), k * f);
+      if (on && this.parts) { const v = this.veh, m = v.m, bx = m[6], by = m[7], bz = m[8], ux = m[3], uy = m[4], uz = m[5], z = v.tailZ + 1.2 + Math.random(), y = 0.86 - v.cgH, R = Math.random;
+        this.parts.emit(v.p[0] + bx * z + ux * y, v.p[1] + by * z + uy * y, v.p[2] + bz * z + uz * y, v.v[0] + bx * 6 + (R() - 0.5), v.v[1] + 0.6 + R(), v.v[2] + bz * 6 + (R() - 0.5), 1, 0.45 + R() * 0.3, 0.12, 0.7, 0.12 + R() * 0.12, 0.35, -1, 1.2); } }
+    if (this.burn) this.burn.emissiveIntensity = 0.9 + k * 7;
+  }
+  // Eject: the Tumbler is finished and its driver rides on with the two front wheels, as the Batpod.
+  async ejectPod() {
+    if (this.pod || !this.rig.jet || this.done || this._ejecting) return; this._ejecting = true;
+    let asset; try { asset = await loadRig(POD); } catch (e) { console.error(e); this._ejecting = false; this.hud.say("The Batpod would not release.", 3); return; }
+    const v = this.veh, m = v.m, fx = -m[6], fz = -m[8], sp = Math.max(9, v.fwdSpeed), at = [v.p[0], v.p[1], v.p[2]], R = Math.random;
+    if (this.convoy && this.convoy.strap) this.convoy.unstrap(); v.winch = null; this.recovery && this.recovery.clear && this.recovery.clear();
+    // The Tumbler stays where it stopped, burnt out, without the wheels that left.
+    const wreck = this.wreck = this.model.root; if (this.flame) this.flame.visible = false;
+    for (const n of ["FL", "FR"]) { const w = wreck.getObjectByName(n); if (w) w.visible = false; }
+    wreck.traverse(o => { if (o.isMesh && o.material && o.material.color && !o.material._burnt) { o.material = o.material.clone(); o.material._burnt = true; o.material.color.multiplyScalar(0.35); if (o.material.emissive) { o.material.emissive.setScalar(0); o.material.emissiveIntensity = 0; } o.material.roughness = 1; if ("clearcoat" in o.material) o.material.clearcoat = 0; } });
+    this.wreckAt = at; this.wreckT = 0;
+    for (let i = 0; i < 160; i++) { const a = R() * 6.283, e = R() * 1.4, s = 4 + R() * 12, hot = R(); this.parts.emit(at[0] + (R() - 0.5) * 2, at[1] + 0.3 + R(), at[2] + (R() - 0.5) * 2, Math.cos(a) * Math.cos(e) * s, Math.sin(e) * s + 2, Math.sin(a) * Math.cos(e) * s, 1, 0.35 + hot * 0.5, 0.08 + hot * 0.2, 0.9, 0.3 + R() * 0.6, 0.5 + R() * 0.7, 3, 2.5); }
+    this.sound.thud && this.sound.thud(1);
+    // The same vehicle object becomes the Batpod, so everything that holds it carries on.
+    const heading = Math.atan2(fx, -fz), keep = { tc: v.tc, mode: v.mode, time: v.time, rain: v.rain };
+    const nv = new Vehicle(POD, [], this.world, { rockMu: this.world.meta.biome === "slickrock" ? 1.16 : 1 });
+    for (const k of Object.keys(v)) if (!(k in nv)) delete v[k];
+    Object.assign(v, nv, keep); v.place(at[0] + fx * 3.2, at[2] + fz * 3.2, heading);
+    v.p[1] += 0.25; v.v[0] = fx * sp; v.v[1] = 2.2; v.v[2] = fz * sp;
+    this.pod = true;
+    this.model = buildRig(POD, v, new Set(), asset); this.scene.add(this.model.root);
+    this.grime = new Grime(this.model, v, this._grimeCols[0], this._grimeCols[1]);
+    this.podWheels = ["FL", "FR", "RL", "RR"].map(n => this.model.root.getObjectByName(n)).map(w => w && w.parent && w.parent.parent).filter(Boolean);
+    this.sound.start(engineOf(POD, []));
+    this.hud.rebuild && this.hud.rebuild(); if (this.hud.act && this.hud.act.eject) this.hud.act.eject.hidden = true;
+    this.hud.say("Batpod away. The Tumbler is gone.", 4); this._ejecting = false;
+  }
+  _wreck(dt) {
+    if (this.wreck && this.wreckT < 40) { this.wreckT += dt; const a = this.wreckAt, R = Math.random, fire = this.wreckT < 14;
+      if (R() < dt * (fire ? 40 : 10)) this.parts.emit(a[0] + (R() - 0.5) * 2.4, a[1] + 0.6 + R() * 0.6, a[2] + (R() - 0.5) * 2.4, (R() - 0.5), 1.5 + R() * 2, (R() - 0.5), fire && R() < 0.5 ? 1 : 0.12, fire && R() < 0.5 ? 0.5 : 0.11, 0.1, 0.6, 0.3 + R() * 0.4, 1.6 + R(), -1.5, 1.6); }
+    if (this.pod && this.podWheels) for (const g of this.podWheels) g.rotateZ(this.veh.podRoll || 0);
+  }
   jumpToConvoy() {
     const c = this.convoy; if (!c || this.done || this.busy > 0) return;
     const who = c.remote ? c.name : c.rig.name;
@@ -533,7 +582,7 @@ export class Game {
     if (code === "Escape" || code === "KeyP") return this.togglePause();
     if (this.paused) return;
     const m = { Digit1: () => this.setTC("2H"), Digit2: () => this.setTC("4H"), Digit3: () => this.setTC("4L"), KeyT: () => this.cyclePressure(), KeyF: () => this.toggleLock("front"), KeyR: () => this.toggleLock("rear"),
-      KeyL: () => this.jumpToConvoy(), KeyO: () => this.skipAhead(), KeyB: () => this.toggleSway(), KeyN: () => this.toggleTurnAssist(), KeyK: () => this.toggleCrawl(), BracketLeft: () => this.setCrawlSpeed(this.veh.crawlSpeed - 1), BracketRight: () => this.setCrawlSpeed(this.veh.crawlSpeed + 1), KeyM: () => this.cycleMode(), KeyC: () => this.nextCamera(), KeyG: () => this.hud.showDash(), KeyX: () => this.useGear("winch"), KeyZ: () => this.useGear("winch-pull"), KeyJ: () => this.toggleConvoy(), KeyU: () => this.toggleStrap(), KeyV: () => this.useGear("traction-boards"), KeyH: () => this.useGear("shovel"), Backspace: () => this.reset(), KeyY: () => this.retry() };
+      KeyE: () => this.ejectPod(), KeyL: () => this.jumpToConvoy(), KeyO: () => this.skipAhead(), KeyB: () => this.toggleSway(), KeyN: () => this.toggleTurnAssist(), KeyK: () => this.toggleCrawl(), BracketLeft: () => this.setCrawlSpeed(this.veh.crawlSpeed - 1), BracketRight: () => this.setCrawlSpeed(this.veh.crawlSpeed + 1), KeyM: () => this.cycleMode(), KeyC: () => this.nextCamera(), KeyG: () => this.hud.showDash(), KeyX: () => this.useGear("winch"), KeyZ: () => this.useGear("winch-pull"), KeyJ: () => this.toggleConvoy(), KeyU: () => this.toggleStrap(), KeyV: () => this.useGear("traction-boards"), KeyH: () => this.useGear("shovel"), Backspace: () => this.reset(), KeyY: () => this.retry() };
     if (m[code]) m[code]();
   }
 
@@ -596,7 +645,7 @@ export class Game {
     const dt = Math.min(0.1, (performance.now() - (this._lr || performance.now())) / 1000 || 0.016); this._lr = performance.now();
     const v = this.veh;
     this.app.fit();
-    this.model.sync(this.inp);
+    this.model.sync(this.inp); this._jet(dt); this._wreck(dt);
     for (const c of this.net ? this.remotes.values() : this.convoy ? [this.convoy] : []) { if (!c) continue; c.sync(); if (c.grime) c.grime.update(dt, this.rain); }
     this.grime.update(dt, this.rain);
     this._camera(this.app.hooks && this.app.hooks.dt || dt);
