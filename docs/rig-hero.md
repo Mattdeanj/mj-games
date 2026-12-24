@@ -1710,3 +1710,19 @@ controls the real one left the factory with.
 - The owner confirmed keeping optional factory lockers (Land Cruiser 80, Grenadier). Not modelled: four-wheel
   steering (Hummer EV, Cybertruck).
 - Check: `node client/games/rig-hero/tests/stock.mjs` ("Stock capability check passed.").
+### Electric motor sound, reworked (Matt, 2026-12-24 12:20 MT)
+
+His words: "Have you reworked the Tesla sound? The old one is a little bit annoying, and I don't think it was realistic.
+Or I guess electric vehicle sound in general."
+
+What the first version did wrong (measured, Roadster): pure sine tones with nothing under them; the main note at
+1,220 Hz at 30 mph, 2,525 Hz at 70 and 4,226 Hz at 120, with a third note at three to four times that and an inverter
+tone above; two motor notes 0.6% apart, so they beat; and a cruise nearly half as loud as flat out.
+
+Now (`EngineVoice`, the `ev` branch, and the `ev` rows of `TUNE` in `js/engine-sound.js`): the whine is two soft notes
+an exact interval apart through a low-pass (404 Hz at 30 mph, 807 at 70, 1,340 at 120 on the Roadster; lower on the
+trucks), its level follows how hard the motor is working (pulling, or regenerating on a lift) and is eased down as the
+pitch rises; a cruise is about an eighth of the level of full power; filtered noise is the drive unit's rush; below about
+20 mph there is a quiet two-note hum, as real electric cars play for people on foot. Flat out it is about half as loud
+as before, and a fifth to a tenth of a petrol engine. Tyres and wind (`js/audio.js`) carry the rest, as they do in a
+real one. Nobody has listened to it yet.
