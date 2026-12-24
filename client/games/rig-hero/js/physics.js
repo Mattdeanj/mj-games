@@ -21,7 +21,7 @@ export const LOCK_SCRUB = [3.6, 1.1];   // how hard a locked axle fights a turn:
 export const BASE_GAS = 0.18, BASE_MS = [2.24, 4.47];      // the pedal's first touch, and the pace it holds in low and high range (5 and 10 mph)
 export const SWAY_AUTO_MS = 20.1, TURN_ASSIST_MS = 5.4;
 import { SURFACES, MODES, DIRT, GRAVEL, ROCK, SAND, MUD, SNOW, BED, ASPHALT } from "./surfaces.js";
-import { engineOf, fitOf } from "./rigs.js";
+import { engineOf, fitOf, treadOf, stockTread, TREAD_BY_ID } from "./rigs.js";
 import { Gearbox } from "./gearbox.js";
 import { curveOf } from "./powertrain.js";
 import { PRESSURES } from "./rigs.js";
@@ -76,7 +76,9 @@ export class Vehicle {
     // independent axle's stiffness side to side) and reaches a tyre down past full droop as the other side comes up.
     const ax = rig.ax || "ss"; this.solidF = ax[0] === "s"; this.solidR = ax[1] === "s";
     this.lsd = has("limited-slip-differential");
-    this.mudTires = has("mud-tires"); this.studs = has("studded-tires");
+    // tyre type (rigs.js TREADS): the rig's own or the garage's pick. `paveK` is what the chassis adds on asphalt over
+    // its factory tyres (aero, geometry), so a rig on its stock tyres grips the track exactly as its sheet says.
+    { const list = gear ? [...gear] : []; this.tread = treadOf(rig, list); this.mudTires = this.tread.id === "mt"; this.studs = this.tread.id === "snow"; }
     this.airLockers = has("air-lockers"); this.beadlocks = has("beadlock-wheels");
     // How the steering feels, 0 loose to 1 sharp, from what the rig is: a solid front axle on tall tyres with a ton of
     // weight on it wanders and answers late; light, low, independent and on low-profile tyres answers at once.
@@ -89,7 +91,7 @@ export class Vehicle {
     this.a = wb * 0.49; this.b = wb - this.a; this.halfTrack = rig.track / 2;
     this.cgH = rig.cg ? rig.cg + (clr - rig.clr) : clr + 0.40 + (rig.type === "open" ? -0.04 : 0);
     // grip on pavement, as a share of the asphalt's own: an all-terrain tyre gives about 0.8 g there, a road tyre more
-    this.pave = (rig.pave || PAVE_OFFROAD) * (this.mudTires ? 0.92 : 1);
+    this.pave = this.tread.pave * (rig.pave ? rig.pave / TREAD_BY_ID[stockTread(rig)].pave : 1);
     this.cs = travel * 0.46;                       // spring compression at rest
     const L = wb + rig.fo + rig.ro, w = rig.w, h = rig.roof - clr;
     this.L = L; this.inv = 1 / mass;
@@ -344,8 +346,7 @@ export class Vehicle {
       const sd = wh.board ? BOARD : SURFACES[wh.surf];
       let mu = sd.mu * (1 + sd.air * air);
       if (wh.surf === ROCK && !wh.board) mu *= this.rockMu;
-      if (this.mudTires) mu *= wh.surf === MUD ? 1.6 : (wh.surf === ROCK ? 0.95 : 1);
-      if (this.studs && wh.surf === SNOW) mu *= 1.8;
+      if (wh.surf < 8 && !wh.board) mu *= this.tread.g[wh.surf];      // the tyre type on this ground
       if (sd.terrain && modeDef.matches.indexOf(sd.terrain) >= 0) mu *= 1.06;
       if (wh.water > 0.02 && wh.surf !== BED) mu *= 0.82;
       // What the tyre carries with it. Out of a creek the tread is wet for a few seconds: slick on rock, a little on dirt.
@@ -368,7 +369,7 @@ export class Vehicle {
       // an oil slick on the ground (js/gadgets.js): next to no grip for any tyre on it
       if (world.slicks && world.slicks.length) for (const sl of world.slicks) { const dx = wh.px - sl.x, dz = wh.pz - sl.z; if (dx * dx + dz * dz < sl.r * sl.r) { mu *= 0.28; break; } }
       if (wh.surf === ASPHALT && !wh.board) mu *= this.pave;
-      else if (wh.surf === SAND && this.rig.sand) mu *= this.rig.sand;
+      else if (wh.surf === SAND && this.rig.sand && this.tread.id === "sand") mu *= this.rig.sand / 1.7;      // the buggy's paddles are bigger than the catalogue's
       else if (this.rig.loose && (wh.surf === DIRT || wh.surf === GRAVEL)) mu *= this.rig.loose;      // gravel rally tyres
       // wings: downforce grows with the square of the speed, and is grip the tyres can use (up to aeroMax times the weight)
       if (this.rig.aero) mu *= 1 + Math.min(this.rig.aeroMax || 0.5, this.rig.aero * this.fwdSpeed * this.fwdSpeed / (this.mass * G));      // paddle tyres dig sand and throw it
@@ -390,7 +391,7 @@ export class Vehicle {
     const paved = world.meta && (world.meta.paved || world.meta.free), vlim = tcLow ? 15 * 2.72 / this.low * (this.ev ? 1.3 : 1) : paved ? this.rig.vmax || Math.max(62, 20 + Math.sqrt(this.power / 1000) * 2.65) : 62;
     // The most the engine can push with right now: its torque and its power at the revs this gear puts it at (the curve in
     // powertrain.js, the gear in gearbox.js), through the range. Power builds toward the redline and falls back at a change.
-    const boxTop = tcLow ? vlim : Math.max(50, paved ? vlim : 0), pl = this.box.pull(this.curve, Math.abs(vd), boxTop, this._pull, tcLow);
+    const boxTop = tcLow ? vlim : Math.max(50, paved ? vlim : 0), pl = (this.box.rev = !!input.reverse, this.box.pull(this.curve, Math.abs(vd), boxTop, this._pull, tcLow));
     let Fmax = Math.min(this.tq * ratio / r * pl[0], this.power * pl[1] / Math.max(vd, 0.6)) * pl[2] * hurt;
     // The Tumbler's jet: with the pedal on the stop it lights, and doubles the power and the torque.
     this.jetOn = (!!this.rig.jet || this.rocket || this.afterburner) && drive > 0.96 && this.stalled <= 0;
@@ -568,7 +569,7 @@ export class Vehicle {
       const soft = wh.board ? 0 : sd.soft * (1 - 0.6 * airN) * (sd.soft > 0.4 ? gp : 1);
       // sand carries a tyre that keeps moving and swallows one that crawls; mud and snow drag harder the faster you push through
       const av = Math.abs(vl), surfDrag = wh.board ? 0 : wh.surf === SAND ? -sd.rr * 0.3 * Math.min(1, av / 7) : wh.surf === MUD ? 0.011 * Math.min(av, 8) : wh.surf === SNOW ? 0.005 * Math.min(av, 10) : 0;
-      let rr = surfDrag + sd.rr * (1 - sd.float * airN) * (sd.soft > 0.4 && !wh.board ? 0.35 + 0.65 * gp : 1) + (sd.soft < 0.2 ? 0.012 * air : 0) + Math.min(0.5, 1.0 * wh.sink / r) + (wh.flat ? 0.12 : 0);
+      let rr = surfDrag + sd.rr * (1 - sd.float * airN) * (sd.soft > 0.4 && !wh.board ? 0.35 + 0.65 * gp : 1) + (sd.soft < 0.2 ? 0.012 * air : 0) + Math.min(0.5, 1.0 * wh.sink / r) + (wh.flat ? 0.12 : 0); if (wh.surf !== ASPHALT) rr *= this.tread.rr;
       fxw -= N * rr * vl / (Math.abs(vl) + 0.25);
       if (wh.water > 0.05) fxw -= vl * Math.abs(vl) * 260 * Math.min(wh.water, 1.0) + vl * 120 * wh.water;
       // a locked axle drags its tyres round a corner
@@ -611,7 +612,7 @@ export class Vehicle {
         // momentum: a tyre that keeps moving rides up on sand, mud and snow; one that crawls settles in until the drag
         // of its own rut stops the rig. Airing down, a light rig on big tyres and mud tyres in mud all settle less.
         const mo = Math.max(0, Math.min(1, (av - SOFT_SLOW) / (SOFT_FAST - SOFT_SLOW))), slow = sd.soft > 0.4 ? 1 - mo * mo * (3 - 2 * mo) : 0;
-        const rest = soft * (0.05 + SOFT_SETTLE * slow * (wh.surf === MUD && this.mudTires ? 0.55 : wh.surf === SAND && this.rig.sand ? 0.4 : wh.surf === SNOW ? 1.7 : 1)) * Math.sqrt(N / wh.nStatic);
+        const rest = soft * (0.05 + SOFT_SETTLE * slow * (wh.surf === MUD ? this.tread.sink[0] : wh.surf === SAND ? this.tread.sink[1] : wh.surf === SNOW ? 1.7 * this.tread.sink[2] : 1)) * Math.sqrt(N / wh.nStatic);
         wh.sink += soft * wh.spin * 0.011 * h;
         const k = Math.min(1, Math.abs(vl) * h / 1.3);
         wh.sink += (rest - wh.sink) * k;

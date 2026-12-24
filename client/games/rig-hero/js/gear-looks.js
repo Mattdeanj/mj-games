@@ -77,7 +77,8 @@ export function gearLooks({ rig, veh, has, root, body, shell, wheels, axles, fin
   const grow = veh.r / (rig.tire * 0.0127); // 40s scale the wheel node
 
   // ---- Mud tyres: tall staggered shoulder lugs and a broken centre rib.
-  if (has("mud-tires")) {
+  const tread = veh.tread ? veh.tread.id : "at";
+  if (tread === "mt") {
     const lug = new THREE.BoxGeometry(hx * 0.5, R * 0.06, R * 0.105),
       biter = new THREE.BoxGeometry(0.014, R * 0.1, R * 0.06);
     const n = 24,
@@ -102,7 +103,7 @@ export function gearLooks({ rig, veh, has, root, body, shell, wheels, axles, fin
   }
 
   // ---- Studded tyres: rows of steel studs, and the pale winter band on the sidewall.
-  if (has("studded-tires")) {
+  if (tread === "snow") {
     const stud = new THREE.CylinderGeometry(0.0045, 0.0065, 0.012, 6),
       metal = std("#e8edf2", 0.22, 1),
       band = std("#bfe3f5", 0.6),
@@ -114,12 +115,25 @@ export function gearLooks({ rig, veh, has, root, body, shell, wheels, axles, fin
       copies(stud, metal, node, rows.length * n, (o, i) => {
         const row = Math.floor(i / n),
           t = ((i % n) + (row % 2) * 0.5) * ((Math.PI * 2) / n);
-        const rr = R * (Math.abs(rows[row]) > 0.5 ? 0.992 : 1) + (has("mud-tires") ? R * 0.035 : 0.002);
+        const rr = R * (Math.abs(rows[row]) > 0.5 ? 0.992 : 1) + 0.002;
         o.rotation.x = t;
         o.position.set(rows[row] * hx, Math.cos(t) * rr, Math.sin(t) * rr);
       });
       for (const s of [-1, 1]) mesh(ring, band, node).position.x = s * (hx - 0.004);
     }
+  }
+
+  // ---- Sand paddles: scoops right across the tread that throw sand behind the tyre.
+  if (tread === "sand") {
+    const scoop = new THREE.BoxGeometry(hx * 1.86, R * 0.085, 0.02), n = 12;
+    for (const wh of wheels) copies(scoop, rubber, wh.spin.children[0], n, (o, i) => { const t = i * Math.PI * 2 / n; o.rotation.x = t - 0.35; o.position.set(0, Math.cos(t) * R * 1.01, Math.sin(t) * R * 1.01); });
+  }
+  // ---- Road tyres: a smooth band over the block tread. Slicks are one band; performance tyres have two grooves cut
+  // round them and street tyres three, shown as the gaps between narrower bands.
+  if (tread === "slick" || tread === "perf" || tread === "street") {
+    const cuts = tread === "slick" ? 0 : tread === "perf" ? 2 : 3, gap = 0.016, wAll = hx * 1.9, wOne = (wAll - cuts * gap) / (cuts + 1), smooth = std("#121212", tread === "slick" ? 0.55 : 0.8);
+    for (const wh of wheels) for (let i = 0; i <= cuts; i++)
+      mesh(new THREE.CylinderGeometry(R * 1.004, R * 1.004, wOne, 40, 1, true).rotateZ(Math.PI / 2), smooth, wh.spin.children[0]).position.x = -wAll / 2 + wOne / 2 + i * (wOne + gap);
   }
 
   // ---- Portal axles: a gear case at each hub that carries the axle above the

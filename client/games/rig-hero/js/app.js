@@ -1,7 +1,7 @@
 // Rig Hero: menus, saved progress, and starting a run.
 import * as THREE from "../vendor/three.module.min.js";
 import { GarageView } from "./garage-view.js";
-import { RIGS, RIG, GEAR, GEAR_BY_ID, DEFAULT_GEAR, GEAR_SLOTS, engineOf, tireChoices, fitIds, LIFTS, engineChoices } from "./rigs.js";
+import { RIGS, RIG, GEAR, GEAR_BY_ID, DEFAULT_GEAR, GEAR_SLOTS, engineOf, tireChoices, fitIds, LIFTS, engineChoices, TREADS, TREAD_BY_ID, stockTread } from "./rigs.js";
 import { TERRAIN_NAMES } from "./surfaces.js";
 import { curveOf } from "./powertrain.js";
 import { boxOf } from "./gearbox.js";
@@ -32,6 +32,7 @@ class App {
     if (!RIG[this.save.convoy]) this.save.convoy = "";
     if (!this.save.fit || typeof this.save.fit !== "object") this.save.fit = {};
     if (this.save.gear.includes("40s-with-a-lift")) this.save.fit[this.save.rig] = Object.assign({}, this.save.fit[this.save.rig], { tire: 40 });      // the old card, now the tyre scale
+    for (const [card, tread] of [["mud-tires", "mt"], ["studded-tires", "snow"]]) if (this.save.gear.includes(card)) this.save.fit[this.save.rig] = Object.assign({ tread }, this.save.fit[this.save.rig]);      // the old tyre cards, now the tyre type row
     this.save.gear = this.save.gear.filter(g => GEAR_BY_ID[g] && !GEAR_BY_ID[g].off).slice(0, GEAR_SLOTS);
     this.input = new Input(); this.sound = new Sound(); this.sound.on = this.settings.sound;
     for (const ev of ["pointerdown", "touchend", "keydown"]) window.addEventListener(ev, () => this.sound.unlock(), { capture: true, passive: true });
@@ -226,6 +227,10 @@ class App {
         scale("Engine", what, engs.map(e => e.id), cur.id, o => { const e = engs.find(x => x.id === o); return [e.stock ? "Stock" : e.short, e.hp.toLocaleString("en-US") + " hp"]; }, o => set("engine", o), "fit-eng");
         fitBox.append(this.dyno(r));
       }
+      // Tyre type, under the engine: what the tread is for, with the rig's own marked stock
+      { const st = stockTread(r), cur = TREAD_BY_ID[f.tread] ? f.tread : st, t = TREAD_BY_ID[cur];
+        scale("Tire type", (cur === st ? "Stock: " : "") + t.name + ". " + t.note, TREADS.map(x => x.id), cur, o => [TREAD_BY_ID[o].short, o === st ? "stock" : TREAD_BY_ID[o].name.split(" ")[0].toLowerCase()], o => set("tread", o === st ? "" : o), "fit-tread");
+        fitBox.append(this.treadChart(t)); }
     };
     const gh = el("h3"), gg = el("div", "gear-grid");
     const drawGear = () => { gh.textContent = "Gear: " + this.save.gear.length + " of " + GEAR_SLOTS + " slots"; [...gg.children].forEach(c => c.setAttribute("aria-pressed", this.save.gear.includes(c.dataset.id))); };
@@ -250,6 +255,15 @@ class App {
 
   // The engine's dyno sheet for the build as it stands: torque and horsepower against revs, from the same curve the
   // driving model pulls with (powertrain.js), with both peaks marked.
+  // How the chosen tyre type grips each ground, as bars against an all-terrain (the tick at 100%).
+  treadChart(t) {
+    const box = el("div", "tread-chart"); box.setAttribute("role", "img");
+    const rows = [["Pavement", t.pave / 0.8], ["Dirt", t.g[0]], ["Gravel", t.g[6]], ["Rock", t.g[1]], ["Sand", t.g[2]], ["Mud", t.g[3]], ["Snow", t.g[4]]];
+    box.setAttribute("aria-label", t.name + " grip against an all-terrain: " + rows.map(([n, k]) => n + " " + Math.round(k * 100) + "%").join(", "));
+    for (const [n, k] of rows) { const r = el("div", "tread-row"), bar = el("div", "tread-bar"), fill = el("i"); fill.style.width = Math.min(100, k / 2 * 100).toFixed(1) + "%"; fill.className = k > 1.04 ? "up" : k < 0.96 ? "down" : ""; bar.append(fill); r.append(el("span", null, n), bar, el("b", null, Math.round(k * 100) + "%")); box.append(r); }
+    return box;
+  }
+
   dyno(r) {
     const e = engineOf(r, this.build()), c = curveOf(e), st = rigStats(r, this.build()), box = boxOf(r, e), W = 320, H = 132, L = 8, R = 8, T = 16, B = 18, wrap = el("div", "dyno");
     const n = x => Math.round(x).toLocaleString("en-US");

@@ -1352,3 +1352,43 @@ Handbrake turn still comes round (Wrangler 60 mph 238 degrees, 180 at 2.4 s). Si
   throttle and, where the rig has no panel of its own, a Thrusters panel (Fly, Jump, Kickflip, Backflip, Flat spin;
   no fans). The DB5, Tumbler and DeLorean keep their own panels and get the rear thrust only. Nozzles in `gear-looks.js`.
 - Thrusters, the Afterburner and the Tumbler's jet no longer fire in reverse (`jetOn` needs forward drive).
+
+## Tyre types (Matt, 12-24)
+
+The Mud Tires and Studded Tires cards are gone. Tyre type is a row in the garage under Engine (`TREADS` in
+`js/rigs.js`): all-terrain, mud-terrain, studded snow, sand paddles, street, performance, slicks. Every rig has a stock
+type (`stockTread`: all-terrain unless named; Grave Digger mud, dune buggy paddles, DB5, DeLorean and the rally cars
+street, Roadster, GT3 RS and ZR1X performance, RB1 slicks). A non-stock pick is `save.fit[rig].tread` and rides in the
+build as the gear id `tread-<id>`; old `mud-tires` / `studded-tires` ids still read as those types.
+
+- Physics: `Vehicle.tread`. Grip on each ground is the surface's all-terrain figure times `tread.g[surface]`; asphalt
+  is `tread.pave` times what the chassis adds over its factory tyres (`rig.pave / stock pave`), so every rig on stock
+  tyres grips pavement as before. `tread.sink` scales how far it settles in mud, sand and snow, `tread.rr` its drag off
+  pavement. Changed for stock rigs: cars on street or performance tyres now have less grip off pavement than a truck
+  on all-terrains (GT3 RS on dirt at 40 mph: 0.50 g on its own tyres, 0.68 g on all-terrains).
+- Measured: Wrangler on asphalt 0.67 g stock, 0.76 performance, 0.81 slicks, 0.52 paddles; on snow 0.27 g stock,
+  0.45 studded. The figures in the table are estimates, not test data.
+- Garage: the row shows the type's note and a bar chart of its grip against an all-terrain (`App.treadChart`).
+- Looks (`js/gear-looks.js`, from `veh.tread`): mud lugs, studs, sand scoops, smooth bands for slicks (one), performance
+  (two grooves) and street (three). Crawl Index: mud +12, snow +8, sand +4, street -8, performance -14, slicks -20.
+## Manual shifting (optional)
+
+Matt, 2026-12-24: "an optional manual mode where you can shift the gears manually. Like the H-pattern shifter ... Clutch
+will just automatically go ... an option in the gear menu ... your shifter will go on and off the screen ... it'll stay in
+that gear till you shift ... it should follow whatever type of transmission you have", "You should be able to downshift,
+obviously, and upshift", "it'll kind of bog down if you're in too high of a gear."
+
+- The "Manual" key is first among the gear keys (keyboard I). It is remembered (`settings.manual`). Electric rigs have one
+  gear, so they have no key.
+- `js/shifter.js` builds the control. A box with a clutch pedal (`manual` in `js/gearbox.js`) gets an H gate with that
+  rig's number of gears: touch a slot or slide to it. Automatics, twin-clutch and sequential boxes get a lever: + up,
+  minus down (keys `.` and `,`). A swapped engine brings its box, so the shifter follows the swap.
+- `Gearbox.manual`: no changes by itself. At the redline the limiter holds the rig at that speed. Above first gear the
+  engine gets no slipped-clutch help: it gives what its curve has at those revs through that gear's ratio, so a tall gear
+  at low speed bogs (Jimny from rest in fifth: 9 mph after 5 s, against 28 in first). The clutch only keeps it from
+  stalling. A change down that would pass the redline is refused (the shifter shakes, "Too fast for that gear").
+  Reverse is still the held brake, and is its own short gear.
+- Where it sits (agreed with the build thread, whose Nitrous key has the right side): left edge above the gear keys in
+  portrait, above the rig controls on a phone on its side and on a tablet.
+- My choices, not Matt's: no neutral and no stalling; skipping gears on the gate is allowed; low range is manual too
+  when the mode is on (first gear in low range is very short).
