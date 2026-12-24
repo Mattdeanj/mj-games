@@ -1149,6 +1149,17 @@ was a grey patch with a stepped outline.
 - `Forest.add`: no tree stands in rock more than 22 cm proud or deep, and ground cover stops at 14 cm.
 - Looks only: the heights the rig drives on are untouched. Checked by eye on Cadillac Hill, the Steps, Lug Nut
   Terraces and Hell's Gate (`/mnt/project-files/rig-hero/obstacles-blended.png` is Cadillac Hill before and after).
-- Not done: the sand, mud, water and snow obstacles. Their ground is painted into the baked tiles as a strip with
-  straight sides (Gambler's Wash on the Backway to Crown King shows it), and their boulders sit in an even row;
-  softening that needs the tiles rewritten.
+- The sand, mud, creek and snow obstacles are done separately, below.
+
+## Sand, mud, snow and dry creeks that look natural (owner, 2026-12-24)
+
+The bake paints each soft zone into the tiles as a strip with straight sides and square ends. `tools/rig-hero/zones-blend.py`
+(run after a bake, before `obstacles-grade.mjs`; needs numpy and Pillow only) reworks the baked tiles of the 23 trails:
+- every sand and mud strip is redrawn as a patch with rounded ends and two sides that swell and pinch on their own; what
+  it gives up takes the surface of the ground beside it. Snow edges are moved by a slow noise warp, the same for the trail;
+- a named creek on ground too steep to hold water (French Creek, Outlaw Crossing) had no water at all: it is now a dry
+  creek bed that winds across the trail, cut up to 26 cm in, with boulders along it, and its note says so (`dry`);
+- boulders are scattered beside the sand washes and round the creek pools, clear of a rig on the trail, so the ones in the
+  wheel tracks no longer stand in a row by themselves.
+A trail is done once (`meta.zonesBlended`): to do it again, restore its data from before. Moving a surface edge moves grip,
+so regrade with `FIX=1` afterwards. The pools keep their oval shape.
