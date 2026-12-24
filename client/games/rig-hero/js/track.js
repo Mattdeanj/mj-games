@@ -7,7 +7,11 @@ function canvas(w, h, draw) { const c = document.createElement("canvas"); c.widt
 
 export class Track {
   constructor(scene, world) {
-    const P = world.meta.paved, hw = P.width / 2, n = world.px.length, px = world.px, pz = world.pz, ps = world.ps, Y = (i) => P.y[i] / 100;
+    const P = world.meta.paved, hw = P.width / 2, n0 = world.px.length;
+    // a lap meets itself: the road, its kerbs and its rails carry on from the last point of the line to the first
+    const lap = P.loop && Math.hypot(world.px[0] - world.px[n0 - 1], world.pz[0] - world.pz[n0 - 1]) < 30, n = lap ? n0 + 1 : n0;
+    const ext = (a, last) => { if (!lap) return a; const o = new Float32Array(n); o.set(a); o[n0] = last; return o; };
+    const px = ext(world.px, world.px[0]), pz = ext(world.pz, world.pz[0]), ps = ext(world.ps, world.ps[n0 - 1] + Math.hypot(world.px[0] - world.px[n0 - 1], world.pz[0] - world.pz[n0 - 1])), Y = (i) => P.y[i === n0 ? 0 : i] / 100;
     const g = this.group = new THREE.Group(); scene.add(g);
     let seed = 7; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const road = canvas(512, 512, x => {
@@ -31,14 +35,17 @@ export class Track {
     // the way the road points at each path point, and how hard it bends there
     const tx = new Float32Array(n), tz = new Float32Array(n), bend = new Float32Array(n);
     for (let i = 0; i < n; i++) { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), dx = px[b] - px[a], dz = pz[b] - pz[a], l = Math.hypot(dx, dz) || 1; tx[i] = dx / l; tz[i] = dz / l; }
+    if (lap) { const dx = px[1] - px[n0 - 1], dz = pz[1] - pz[n0 - 1], l = Math.hypot(dx, dz) || 1; tx[0] = tx[n0] = dx / l; tz[0] = tz[n0] = dz / l; }
     for (let i = 0; i < n; i++) { const a = Math.max(0, i - 4), b = Math.min(n - 1, i + 4); bend[i] = (tx[a] * tz[b] - tz[a] * tx[b]) / Math.max(1, ps[b] - ps[a]); }
+    // the banking and kerbs the ground was given (world.js _bankInit): the road is laid to the same figures
+    const BK = world.bank, bank = i => BK ? BK.slope[i === n0 ? 0 : i] : 0;
     const CH = 200, posts = [];
     for (let a = 0; a < n - 1; a += CH) {
       const b = Math.min(n - 1, a + CH), m = b - a + 1;
       // road: three points across
       { const pos = new Float32Array(m * 9), uv = new Float32Array(m * 6), idx = [];
         for (let k = 0; k < m; k++) { const i = a + k, y = Y(i) + 0.07;
-          for (let j = 0; j < 3; j++) { const o = (j - 1) * hw, q = (k * 3 + j); pos[q * 3] = px[i] - tz[i] * o; pos[q * 3 + 1] = y; pos[q * 3 + 2] = pz[i] + tx[i] * o; uv[q * 2] = j / 2; uv[q * 2 + 1] = ps[i] / 9; }
+          for (let j = 0; j < 3; j++) { const o = (j - 1) * hw, q = (k * 3 + j); pos[q * 3] = px[i] - tz[i] * o; pos[q * 3 + 1] = y + bank(i) * o; pos[q * 3 + 2] = pz[i] + tx[i] * o; uv[q * 2] = j / 2; uv[q * 2 + 1] = ps[i] / 9; }
           if (k) for (let j = 0; j < 2; j++) { const p = (k - 1) * 3 + j, q = k * 3 + j; idx.push(p, p + 1, q, p + 1, q + 1, q); } }
         this._mesh(pos, uv, idx, 0, true); }
       // guard rails both sides, and kerbs where it bends
@@ -49,9 +56,9 @@ export class Track {
           pos.set([x, y + 0.3, z, x, y + 0.84, z], k * 6); uv.set([ps[i] / 4, 0, ps[i] / 4, 1], k * 4);
           if (k) { const p = (k - 1) * 2, q = k * 2; idx.push(p, q, p + 1, p + 1, q, q + 1); }
           if (i % 2 === 0) posts.push(x - tz[i] * sd * 0.08, y + 0.42, z + tx[i] * sd * 0.08);
-          const hard = Math.abs(bend[i]) > 0.0075, v0 = kp.length / 3;
-          { const o1 = sd * (hw - 0.05), o2 = sd * (hw + 0.85); kp.push(px[i] - tz[i] * o1, y + 0.085, pz[i] + tx[i] * o1, px[i] - tz[i] * o2, y + 0.04, pz[i] + tx[i] * o2); ku.push(0, ps[i] / 3, 1, ps[i] / 3);
-            if (k && hard && Math.abs(bend[i - 1]) > 0.0075) ki.push(v0 - 2, v0, v0 - 1, v0 - 1, v0, v0 + 1); }
+          const hardAt = q => BK ? !!BK.kerb[q === n0 ? 0 : q] : Math.abs(bend[q]) > 0.0075, hard = hardAt(i), v0 = kp.length / 3;
+          { const o1 = sd * (hw - 0.05), o2 = sd * (hw + 0.85); kp.push(px[i] - tz[i] * o1, y + 0.085 + bank(i) * o1, pz[i] + tx[i] * o1, px[i] - tz[i] * o2, y + 0.075 + bank(i) * o2 + (BK ? 0.05 : 0), pz[i] + tx[i] * o2); ku.push(0, ps[i] / 3, 1, ps[i] / 3);
+            if (k && hard && hardAt(i - 1)) ki.push(v0 - 2, v0, v0 - 1, v0 - 1, v0, v0 + 1); }
         }
         this._mesh(pos, uv, idx, 2, false);
         if (ki.length) this._mesh(new Float32Array(kp), new Float32Array(ku), ki, 1, true);
@@ -64,6 +71,77 @@ export class Track {
     { const t = canvas(256, 32, x => { for (let i = 0; i < 16; i++) for (let j = 0; j < 2; j++) { x.fillStyle = (i + j) % 2 ? "#111" : "#f2f2ee"; x.fillRect(i * 16, j * 16, 16, 16); } });
       const i = 3, m = new THREE.Mesh(new THREE.PlaneGeometry(hw * 2, 1.2).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: t, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -7 }));
       m.position.set(px[i], Y(i) + 0.085, pz[i]); m.rotation.y = Math.atan2(tx[i], tz[i]); g.add(m); this.mats.push(m.material); }
+    if (P.side && P.side.length) this._side(P.side, world);
+  }
+  // What stands beside the road, from the map (tools/rig-hero/trackside.py): buildings as their own footprints pushed up
+  // to their height, grandstands as banks of seats under a roof facing the road, open roofs on posts.
+  _side(list, world) {
+    let seed = 11; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const wall = canvas(256, 256, x => {
+      x.fillStyle = "#cfc8ba"; x.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 900; i++) { const v = 150 + R() * 70 | 0; x.fillStyle = "rgba(" + v + "," + (v - 4) + "," + (v - 12) + ",.25)"; x.fillRect(R() * 256, R() * 256, 2 + R() * 6, 1 + R() * 3); }
+      for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) { const wx = 14 + c * 64, wy = 26 + r * 128; x.fillStyle = "#26303a"; x.fillRect(wx, wy, 36, 62); x.fillStyle = "rgba(150,190,220,.35)"; x.fillRect(wx + 3, wy + 3, 14, 56); x.fillStyle = "#8d877b"; x.fillRect(wx - 3, wy + 62, 42, 5); }
+      x.fillStyle = "rgba(60,50,40,.35)"; x.fillRect(0, 244, 256, 12);
+    });
+    wall.wrapS = THREE.RepeatWrapping;
+    const seats = canvas(256, 256, x => {
+      x.fillStyle = "#7d8088"; x.fillRect(0, 0, 256, 256);
+      const cols = ["#c9302b", "#2c5fa8", "#e8e6df", "#d9a233", "#2e7d4f", "#1b1d22", "#e07a2e"];
+      // rows of seats, most with someone in them
+      for (let r = 0; r < 16; r++) for (let c = 0; c < 32; c++) { const full = R() < 0.72; x.fillStyle = full ? cols[R() * cols.length | 0] : "#4a4d55"; x.fillRect(c * 8 + 1, r * 16 + 5, 6, 8); if (full) { x.fillStyle = ["#e8c4a0", "#c99873", "#8a5a3c", "#f0d2b6"][R() * 4 | 0]; x.fillRect(c * 8 + 2, r * 16 + 1, 4, 4); } }
+    });
+    seats.wrapS = THREE.RepeatWrapping;
+    const mats = [new THREE.MeshStandardMaterial({ map: wall, roughness: 0.9, vertexColors: true }), new THREE.MeshStandardMaterial({ map: seats, roughness: 0.85 }), new THREE.MeshStandardMaterial({ roughness: 0.6, metalness: 0.25, vertexColors: true, side: THREE.DoubleSide })];
+    this.mats.push(...mats);
+    const B = [0, 1, 2].map(() => ({ pos: [], uv: [], col: [], idx: [] }));
+    const quad = (b, p, u, c) => { const v0 = b.pos.length / 3; b.pos.push(...p); b.uv.push(...u); for (let i = 0; i < 4; i++) b.col.push(...c); b.idx.push(v0, v0 + 1, v0 + 2, v0, v0 + 2, v0 + 3); };
+    const tints = [[1, 1, 1], [0.93, 0.86, 0.76], [0.82, 0.85, 0.88], [0.96, 0.9, 0.82], [0.78, 0.74, 0.7], [0.9, 0.78, 0.66]], roofs = [[0.36, 0.2, 0.17], [0.24, 0.25, 0.28], [0.42, 0.26, 0.2], [0.3, 0.31, 0.33]];
+    const box = (b, cx, cz, ax, az, l, wd, y0, y1, c) => {      // an upright post or beam: centre, long axis, length, width
+      const bx = -az, bz = ax, hl = l / 2, hw2 = wd / 2, P = (i, j) => [cx + ax * hl * i + bx * hw2 * j, cz + az * hl * i + bz * hw2 * j];
+      const q = [P(-1, -1), P(1, -1), P(1, 1), P(-1, 1)];
+      for (let k = 0; k < 4; k++) { const a = q[k], d = q[(k + 1) % 4]; quad(b, [a[0], y0, a[1], d[0], y0, d[1], d[0], y1, d[1], a[0], y1, a[1]], [0, 0, 1, 0, 1, 1, 0, 1], c); }
+      quad(b, [q[0][0], y1, q[0][1], q[1][0], y1, q[1][1], q[2][0], y1, q[2][1], q[3][0], y1, q[3][1]], [0, 0, 1, 0, 1, 1, 0, 1], c);
+    };
+    for (const it of list) {
+      const p = it.p, m = p.length; let cx = 0, cz = 0; for (const q of p) { cx += q[0]; cz += q[1]; } cx /= m; cz /= m;
+      let y0 = Infinity, yT = -Infinity; for (const q of p) { const y = world.height(q[0], q[1]); if (y < y0) y0 = y; if (y > yT) yT = y; } if (!isFinite(y0)) continue;
+      const tint = tints[R() * tints.length | 0], roof = roofs[R() * roofs.length | 0];
+      if (it.k === "b") {
+        const top = yT + it.h, floors = Math.max(1, Math.round(it.h / 3.2));
+        for (let k = 0; k < m; k++) { const a = p[k], d = p[(k + 1) % m], len = Math.hypot(d[0] - a[0], d[1] - a[1]), u = Math.max(1, Math.round(len / 9));
+          quad(B[0], [a[0], y0 - 1.5, a[1], d[0], y0 - 1.5, d[1], d[0], top, d[1], a[0], top, a[1]], [0, 0, u, 0, u, floors / 2, 0, floors / 2], tint); }
+        const tri = THREE.ShapeUtils.triangulateShape(p.map(q => new THREE.Vector2(q[0], q[1])), []), v0 = B[2].pos.length / 3;
+        for (const q of p) { B[2].pos.push(q[0], top + 0.05, q[1]); B[2].uv.push(0, 0); B[2].col.push(...roof); }
+        for (const t of tri) B[2].idx.push(v0 + t[0], v0 + t[1], v0 + t[2]);
+        continue;
+      }
+      // the footprint's long side, and which long side looks at the road
+      let ax = 1, az = 0, best = 0; for (let k = 0; k < m; k++) { const a = p[k], d = p[(k + 1) % m], l = Math.hypot(d[0] - a[0], d[1] - a[1]); if (l > best) { best = l; ax = (d[0] - a[0]) / l; az = (d[1] - a[1]) / l; } }
+      let bx = -az, bz = ax, l0 = Infinity, l1 = -Infinity, w0 = Infinity, w1 = -Infinity;
+      for (const q of p) { const u = (q[0] - cx) * ax + (q[1] - cz) * az, v = (q[0] - cx) * bx + (q[1] - cz) * bz; if (u < l0) l0 = u; if (u > l1) l1 = u; if (v < w0) w0 = v; if (v > w1) w1 = v; }
+      const i = world.nearestOnPath(cx, cz), toRoad = (world.px[i] - cx) * bx + (world.pz[i] - cz) * bz;
+      if (toRoad < 0) { bx = -bx; bz = -bz; const t = w0; w0 = -w1; w1 = -t; }      // now +b looks at the road
+      const len = l1 - l0, dep = w1 - w0, mx = cx + ax * (l0 + l1) / 2, mz = cz + az * (l0 + l1) / 2, at = (u, v) => [mx + ax * u + bx * v, mz + az * u + bz * v];
+      const grey = [0.5, 0.52, 0.55], steel = [0.62, 0.64, 0.67];
+      if (it.k === "roof") {
+        const top = yT + it.h, q = [at(-len / 2, w0), at(len / 2, w0), at(len / 2, w1), at(-len / 2, w1)];
+        quad(B[2], [q[0][0], top, q[0][1], q[1][0], top, q[1][1], q[2][0], top, q[2][1], q[3][0], top, q[3][1]], [0, 0, 1, 0, 1, 1, 0, 1], roof);
+        for (const u of [-1, 1]) for (const v of [w0 + 0.3, w1 - 0.3]) { const c = at(u * (len / 2 - 0.3), v); box(B[2], c[0], c[1], ax, az, 0.25, 0.25, y0 - 1, top, steel); }
+        continue;
+      }
+      // a grandstand: the seats climb away from the road, a wall behind and at each end, a roof on posts over the back half
+      const h = Math.max(5, it.h), front = w1, back = w0, lo = yT + 1.1, hi = yT + h * 0.72, rows = Math.max(4, Math.round(dep / 0.85)), reps = Math.max(1, Math.round(len / 16));
+      { const a = at(-len / 2, front), b2 = at(len / 2, front), c = at(len / 2, back), d = at(-len / 2, back);
+        quad(B[1], [a[0], lo, a[1], b2[0], lo, b2[1], c[0], hi, c[1], d[0], hi, d[1]], [0, 0, reps, 0, reps, rows / 16, 0, rows / 16], [1, 1, 1]);
+        quad(B[2], [a[0], y0 - 1.5, a[1], b2[0], y0 - 1.5, b2[1], b2[0], lo, b2[1], a[0], lo, a[1]], [0, 0, 1, 0, 1, 1, 0, 1], grey);             // the front wall
+        quad(B[2], [d[0], y0 - 1.5, d[1], c[0], y0 - 1.5, c[1], c[0], hi + 1.1, c[1], d[0], hi + 1.1, d[1]], [0, 0, 1, 0, 1, 1, 0, 1], grey);     // the back wall
+        for (const [e, f] of [[a, d], [b2, c]]) { const v0 = B[2].pos.length / 3; B[2].pos.push(e[0], y0 - 1.5, e[1], f[0], y0 - 1.5, f[1], f[0], hi + 1.1, f[1], e[0], lo, e[1]); B[2].uv.push(0, 0, 1, 0, 1, 1, 0, 1); for (let k = 0; k < 4; k++) B[2].col.push(...grey); B[2].idx.push(v0, v0 + 1, v0 + 2, v0, v0 + 2, v0 + 3); }
+        const top = yT + h, r0 = at(-len / 2 - 0.4, back - 0.5), r1 = at(len / 2 + 0.4, back - 0.5), r2 = at(len / 2 + 0.4, front * 0.35 + back * 0.65 + dep * 0.55), r3 = at(-len / 2 - 0.4, front * 0.35 + back * 0.65 + dep * 0.55);
+        quad(B[2], [r0[0], top, r0[1], r1[0], top, r1[1], r2[0], top + 1.2, r2[1], r3[0], top + 1.2, r3[1]], [0, 0, 1, 0, 1, 1, 0, 1], roof);
+        const np = Math.max(2, Math.round(len / 9) + 1); for (let k = 0; k < np; k++) { const c2 = at(-len / 2 + len * k / (np - 1), back + 0.2); box(B[2], c2[0], c2[1], ax, az, 0.3, 0.3, hi, top, steel); }
+      }
+    }
+    B.forEach((b, k) => { if (!b.idx.length) return; const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(b.pos, 3)); geo.setAttribute("uv", new THREE.Float32BufferAttribute(b.uv, 2)); if (k !== 1) geo.setAttribute("color", new THREE.Float32BufferAttribute(b.col, 3)); geo.setIndex(b.idx); geo.computeVertexNormals(); const me = new THREE.Mesh(geo, mats[k]); me.castShadow = me.receiveShadow = true; if (k === 0) mats[k].side = THREE.DoubleSide; if (k === 1) mats[k].side = THREE.DoubleSide; this.group.add(me); });
   }
   _mesh(pos, uv, idx, mat, shadow) {
     const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(pos, 3)); geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();

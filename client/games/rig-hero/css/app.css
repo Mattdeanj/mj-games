@@ -80,20 +80,31 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .trail .foot { margin-top: auto; display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 .medal { font: 700 13px var(--display); letter-spacing: .08em; text-transform: uppercase; padding: 3px 8px; border-radius: 99px; border: 1px solid currentColor; }
 .medal.gold { color: #f2c14e; } .medal.silver { color: #cfd4d8; } .medal.bronze { color: #cf8a52; }
-.garage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.garage { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
 .rig-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
 .card-pick { appearance: none; padding: 0; background: #1d1812; border: 2px solid transparent; border-radius: 8px; overflow: hidden; cursor: pointer; color: var(--bone); text-align: left; display: flex; flex-direction: column; }
 .card-pick img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; display: block; }
 .card-pick span { padding: 6px 8px 7px; font: 600 14px/1.15 var(--display); letter-spacing: .03em; text-transform: uppercase; }
 .card-pick[aria-pressed="true"] { border-color: var(--amber); }
-.rig-detail { padding: 14px; display: flex; flex-direction: column; gap: 10px; position: sticky; top: 0; }
+.rig-detail { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
 .rig-detail img { width: 100%; border-radius: 6px; aspect-ratio: 16 / 9; object-fit: cover; }
 .rig-detail h3 { font-size: 28px; }
+.rig-pic { position: sticky; top: 0; z-index: 3; width: min(100%, 34vh * 16 / 9, 760px); margin: 0 auto; border-radius: 8px; overflow: hidden; aspect-ratio: 16 / 9; background: #15120d; border: 1px solid var(--line); box-shadow: 0 8px 18px rgba(0, 0, 0, .55); flex: none; } .rig-pic img { position: absolute; inset: 0; height: 100%; }
+.rig-live { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; } .rig-live[hidden] { display: none; }
 .stat { display: grid; grid-template-columns: 96px 1fr 62px; gap: 8px; align-items: center; font-size: 14px; color: var(--dim); font-variant-numeric: tabular-nums; }
 .stat b { color: var(--bone); text-align: right; font-weight: 600; }
 .meter { height: 8px; border-radius: 99px; background: rgba(241, 232, 214, .14); overflow: hidden; }
 .meter i { display: block; height: 100%; width: 0; background: var(--amber); border-radius: 99px; }
 .meter.warn i { background: #e58a3a; } .meter.bad i { background: var(--rust); }
+/* the garage's tyre and lift scales: a row of keys each, the one fitted lit amber, stock marked */
+.fit { padding: 12px 14px; display: flex; flex-direction: column; gap: 12px; }
+.fit-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.fit-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; } .fit-head h3 { margin: 0; }
+.fit-keys { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; padding: 4px; border-radius: 10px; background: #14110d; border: 1px solid var(--line); }
+.fit-key { appearance: none; min-height: 48px; padding: 5px 2px; border: 1px solid transparent; border-radius: 7px; background: #241e16; color: var(--bone); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; touch-action: manipulation; }
+.fit-key b { font: 700 19px/1 var(--display); letter-spacing: .02em; } .fit-key small { font: 600 10.5px/1.1 var(--display); letter-spacing: .08em; text-transform: uppercase; color: #cdbf9f; }
+.fit-key[aria-checked="true"] { background: var(--amber); color: #1b1408; border-color: #ffd98c; } .fit-key[aria-checked="true"] small { color: #3a2a0c; }
+.fit-key:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 .gear-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .gear-pick { flex-direction: row; align-items: stretch; }
 .gear-pick img { width: 58px; height: auto; aspect-ratio: 1; flex: none; }
@@ -164,7 +175,7 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .rpm { grid-column: 1 / -1; height: 6px; border-radius: 99px; background: rgba(241, 232, 214, .14); overflow: hidden; } .rpm i { display: block; height: 100%; background: var(--bone); } .rpm.red i { background: var(--rust); }
 .tires { position: relative; width: 44px; height: 54px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px 20px; }
 .tires i { display: block; border-radius: 3px; background: color-mix(in srgb, var(--pine) calc(var(--load, .5) * 100%), #3a352c); border: 1px solid rgba(0, 0, 0, .4); }
-.tires i.airb { background: transparent; border: 1px dashed var(--dim); } .tires i.spin { background: var(--rust); } .tires i.sunk { background: var(--tS); } .tires i.flat { background: #111; border-color: var(--rust); }
+.tires i.airb { background: transparent; border: 1.5px solid var(--amber); box-shadow: 0 0 6px var(--amber); } .tires i.spin { background: #e2452c; box-shadow: 0 0 6px #e2452c; } .tires i.sunk { background: var(--tS); } .tires i.flat { background: #111; border-color: var(--rust); }
 .tires .ax { position: absolute; left: 12px; right: 12px; height: 3px; background: #4a4438; border-radius: 2px; } .tires .ax.f { top: 9px; } .tires .ax.r { bottom: 9px; } .tires .ax.on { background: var(--amber); box-shadow: 0 0 6px var(--amber); }
 .tilt { display: flex; flex-direction: column; gap: 2px; font: 600 14px var(--display); letter-spacing: .04em; color: var(--dim); text-align: right; } .tilt .hot { color: var(--rust); }
 .ground { grid-column: 1 / -1; font-size: 12px; color: var(--dim); text-align: right; }
@@ -262,7 +273,7 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .touch .tele { grid-template-columns: auto auto auto auto; gap: 2px 8px; padding: 4px 8px; }
 .touch .tele .rpm, .touch .tele .ground, .touch .tele .unit { display: none; }
 .touch .range { font-size: 13px; } .touch .tilt { font-size: 11px; gap: 0; }
-.touch .tires { width: 26px; height: 32px; gap: 8px 12px; } .touch .tires .ax { left: 7px; right: 7px; height: 2px; } .touch .tires .ax.f { top: 5px; } .touch .tires .ax.r { bottom: 5px; }
+.touch .tires { width: 30px; height: 36px; gap: 8px 12px; } .touch .tires .ax { left: 7px; right: 7px; height: 2px; } .touch .tires .ax.f { top: 5px; } .touch .tires .ax.r { bottom: 5px; }
 .touch .dash { left: calc(6px + var(--safe-l)); right: calc(6px + var(--safe-r)); width: auto; bottom: calc(140px + var(--safe-b)); grid-template-rows: 58px 44px; padding: 4px; }
 .touch .actions { bottom: calc(256px + var(--safe-b)); flex-direction: row; flex-wrap: wrap; flex-wrap: nowrap; justify-content: space-between; max-width: 100%; left: calc(6px + var(--safe-l)); right: calc(6px + var(--safe-r)); gap: 4px; }
 /* more keys than the row holds (a convoy, a winch, Change rig): the row slides sideways and the fold key stays in reach */
@@ -412,3 +423,21 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 
 /* The DeLorean's time jump: the white flash that fills the view. */
 .timeflash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none !important; z-index: 5; }
+/* tablets (an iPad either way up): the rig controls keep their own shape at the left above the steering pad instead of
+   stretching across the screen, the gear keys stack at the right above the pedals, and the thumbs get bigger pads */
+@media (min-width: 700px) and (min-height: 521px) {
+  .touch .steer { --k: 76px; width: 280px; height: 100px; border-radius: 50px; left: calc(16px + var(--safe-l)); bottom: calc(20px + var(--safe-b)); } .touch .steer i { width: 76px; height: 76px; margin: -38px; }
+  .touch .pedals { right: calc(16px + var(--safe-r)); bottom: calc(20px + var(--safe-b)); gap: 12px; } .pedal { width: 104px; height: 120px; font-size: 17px; } .pedal.gas { height: 148px; }
+  .touch .dash { right: auto; left: calc(12px + var(--safe-l)); width: min(540px, 62vw); bottom: calc(134px + var(--safe-b)); grid-template-rows: 82px 62px; gap: 5px; padding: 5px; }
+  .touch .dash-show { left: calc(16px + var(--safe-l)); bottom: calc(134px + var(--safe-b)); }
+  .touch .actions, .touch.dash-off .actions { left: auto; right: calc(16px + var(--safe-r)); bottom: calc(184px + var(--safe-b)); max-width: min(360px, 34vw); flex-wrap: wrap; justify-content: flex-end; overflow: visible; gap: 6px; }
+  .touch .actions .key { font-size: 15px; padding: 8px 11px; min-height: 42px; } .touch .actions .acts-fold { position: static; }
+  .touch .hint { top: calc(96px + var(--safe-t)); font-size: 16px; }
+}
+/* the Nitrous key is a gauge: blue up to --fill (draining while it burns, refilling while it recharges) */
+.actions .key.nos { --fill: 100%; background: linear-gradient(90deg, #1f58d6 0, #2f7bff var(--fill), #1c1a17 var(--fill)); border-color: #6fb0ff; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .8); min-width: 118px; font-variant-numeric: tabular-nums; }
+.actions .key.nos.wait { background: linear-gradient(90deg, #24457f 0, #2c569c var(--fill), #1c1a17 var(--fill)); border-color: #3d4f6e; color: #dfe8f7; }
+.actions .key.nos.burn { background: linear-gradient(90deg, #7fd0ff 0, #e6f6ff var(--fill), #1c1a17 var(--fill)); border-color: #e6f6ff; color: #06142e; text-shadow: none; box-shadow: 0 0 10px rgba(110, 190, 255, .8); }
+.actions .key.nos:not(.wait):not(.burn) { box-shadow: 0 0 8px rgba(70, 140, 255, .7); }
+/* the brake pedal slid past the top: the handbrake is on */
+.pedal.brake.hand { border-color: #e2452c; box-shadow: 0 0 10px rgba(226, 69, 44, .7); } .pedal.brake.hand .pedal-fill { background: #e2452c; } .pedal.brake.hand span { color: #fff; text-shadow: 0 1px 2px #000; font-size: 13px; }

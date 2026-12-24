@@ -281,6 +281,25 @@ export function gearLooks({ rig, veh, has, root, body, shell, wheels, axles, fin
     mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.085, 8).rotateZ(Math.PI / 2), steel, g).position.set(0, -0.1, 0.01);
   }
 
+  // ---- Nitrous: a blue bottle lying along the edge of the roof (clear of the Afterburner's cradles), valve to the rear with
+  // a braided line down the back. Two empty marks under the tail are where game.js draws the blue flame; no pipes are
+  // added, every rig has its own.
+  if (has("nitrous") && !rig.pod) {
+    const zr = b + (rig.ro || 0.8);
+    if (!rig.ev) for (const sx of [-1, 1]) { const o = new THREE.Object3D(); o.name = "NosFlame"; o.position.set(sx * w * 0.27, Y(Math.max(0.24, veh.r * 0.8)), zr - 0.04); body.add(o); }
+    const zB = -(a - rig.ws) + rig.rake + 1.0, x = Math.max(0.3, w / 2 - 0.34), y0 = top(x, zB, null), y1 = top(x, zB + 0.25, null), y2 = top(x, zB - 0.25, null);
+    if (y0 !== null && y1 !== null && y2 !== null && Math.max(y0, y1, y2) - Math.min(y0, y1, y2) < 0.12) {
+      const rad = 0.09, len = 0.66, cy = Math.max(y0, y1, y2) + rad + 0.03, blue = std("#1f4fd0", 0.3, 0.55), steel = std("#b9bdc2", 0.3, 0.9), dark = std("#141517", 0.5, 0.6);
+      mesh(new THREE.LatheGeometry([[0, -len / 2], [rad * 0.7, -len / 2 + 0.01], [rad, -len / 2 + 0.06], [rad, len / 2 - 0.1], [rad * 0.8, len / 2 - 0.04], [rad * 0.36, len / 2], [0.03, len / 2 + 0.01]].map(([r, z]) => new THREE.Vector2(r, z)), 20).rotateX(Math.PI / 2).translate(x, cy, zB), blue, body);
+      mesh(new THREE.CylinderGeometry(rad + 0.002, rad + 0.002, 0.16, 20, 1, true).rotateX(Math.PI / 2).translate(x, cy, zB - 0.02), std("#e9edf2", 0.5, 0.1), body);   // the label band
+      mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.07, 10).rotateX(Math.PI / 2).translate(x, cy, zB + len / 2 + 0.04), steel, body);
+      mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.012, 12).translate(x, cy + 0.055, zB + len / 2 + 0.045), std("#c22a22", 0.5, 0.3), body);
+      for (const dz of [-0.2, 0.16]) { mesh(new THREE.TorusGeometry(rad + 0.008, 0.012, 6, 20, Math.PI).rotateY(Math.PI / 2).translate(x, cy, zB + dz), steel, body); mesh(new THREE.BoxGeometry(rad * 2.5, 0.03, 0.05).translate(x, cy - rad - 0.015, zB + dz), dark, body); }
+      const zEnd = Math.min(zr - 0.25, zB + 0.9), yEnd = top(x, zEnd, cy - rad);
+      tube(new THREE.Vector3(x, cy, zB + len / 2 + 0.07), new THREE.Vector3(x, yEnd + 0.015, zEnd), 0.011, steel, body, 6);
+    }
+  }
+
   // ---- Afterburner: a jet engine strapped to the roof, nozzle to the rear. The disc inside the nozzle carries a
   // material named Afterburner: game.js finds that mesh and draws the flame on it, as it does on the Tumbler.
   if (has("afterburner") && !rig.jet && !rig.pod) {

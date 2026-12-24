@@ -21,7 +21,7 @@ export const LOCK_SCRUB = [3.6, 1.1];   // how hard a locked axle fights a turn:
 export const BASE_GAS = 0.18, BASE_MS = [2.24, 4.47];      // the pedal's first touch, and the pace it holds in low and high range (5 and 10 mph)
 export const SWAY_AUTO_MS = 20.1, TURN_ASSIST_MS = 5.4;
 import { SURFACES, MODES, DIRT, GRAVEL, ROCK, SAND, MUD, SNOW, BED, ASPHALT } from "./surfaces.js";
-import { engineOf } from "./rigs.js";
+import { engineOf, fitOf } from "./rigs.js";
 import { PRESSURES } from "./rigs.js";
 
 const G = 9.81;
@@ -43,6 +43,12 @@ export class Vehicle {
     let tireIn = rig.tire, clr = rig.clr, travel = rig.travel, tq = rig.tq, kw = rig.kw, low = rig.low, mass = rig.mass;
     // the card says 40s: every rig gets 40-inch tyres and the lift to clear them, however small it started
     if (has("40s-with-a-lift")) { const big = Math.max(rig.tire, 40); clr += (big - tireIn) * 0.0127 + 0.05; tireIn = big; mass += 60; }
+    // The garage's two scales. Tyres: the axle rides higher or lower by the change in radius, and a bigger tyre weighs more.
+    // Lift: the body goes up on its springs by that much (and its weight with it: cgH below follows clr), the tyres do not.
+    const fit = fitOf(gear);
+    if (fit.tire && !has("40s-with-a-lift")) { clr += (fit.tire - tireIn) * 0.0127; mass += (fit.tire - tireIn) * TIRE_KG; tireIn = fit.tire; }
+    if (fit.lift) { clr += fit.lift * 0.0254; mass += fit.lift * 8; }
+    this.liftIn = fit.lift;
     if (has("portal-axels")) { clr += 0.10; tq *= 1.15; }
     if (has("coilovers")) travel *= 1.3;
     // The V8 swap: a third more on a rig that already has power; a rig under 300 hp gets double (owner's rule).
@@ -60,7 +66,7 @@ export class Vehicle {
     this.lsd = has("limited-slip-differential");
     this.mudTires = has("mud-tires"); this.studs = has("studded-tires");
     this.airLockers = has("air-lockers"); this.beadlocks = has("beadlock-wheels");
-    this.afterburner = has("afterburner") && !rig.pod; this.skid = has("skid-plates"); this.cage = has("roll-cage"); this.snorkel = has("snorkel");
+    this.afterburner = has("afterburner") && !rig.pod; this.nitro = 0; this.skid = has("skid-plates"); this.cage = has("roll-cage"); this.snorkel = has("snorkel");
     // --- geometry
     const wb = rig.wb;
     this.a = wb * 0.49; this.b = wb - this.a; this.halfTrack = rig.track / 2;
@@ -352,6 +358,8 @@ export class Vehicle {
     // The Tumbler's jet: with the pedal on the stop it lights, and doubles the power and the torque.
     this.jetOn = (!!this.rig.jet || !!this.rig.rocket || this.afterburner) && Math.abs(drive) > 0.96 && this.stalled <= 0;
     if (this.jetOn) Fmax *= 2;
+    // Nitrous: while the shot lasts, half as much force again, on the pedal or off the line.
+    if (this.nitro > 0) Fmax *= NITRO_GAIN;
     // On a paved circuit a rig runs to the top speed its power would give it (the trails hold everything to 62 m/s).
     const paved = world.meta && world.meta.paved, vlim = tcLow ? 15 * 2.72 / this.low * (this.rig.ev ? 1.3 : 1) : paved ? this.rig.vmax || Math.max(62, 20 + Math.sqrt(this.power / 1000) * 2.65) : 62;
     Fmax *= Math.max(0, Math.min(1, (vlim - vd) / 2));
@@ -505,6 +513,8 @@ export class Vehicle {
         const kb = 160000, cb = 9000;
         let fb = -(kb * wh.dLong + cb * vl);
         let maxB = Math.min(limit, this.mass * G * 0.3 * (wh.front ? 1.25 : 0.75) * bcmd);
+        // the handbrake locks the rear tyres: they slide, with a little less grip than a rolling tyre has (HB_MU)
+        if (input.handbrake && !wh.front) maxB = limit * HB_MU;
         // braking in a bend leaves the tyre what it needs to keep turning (not the handbrake: that is for sliding the tail)
         // (anti-lock: it works from a walking pace up, so a braked rig on a steep side slope still steers and does not slew round)
         const abs = Math.max(aid, Math.min(1, Math.abs(vl) / ABS_FROM));
@@ -537,7 +547,10 @@ export class Vehicle {
       // a tyre's side grip stops growing with load well before its forward grip does: landing in a bend does not trip the rig
       const latCap = wh.nStatic * LAT_LOAD, limL = aid > 0 && N > latCap ? limit * (1 - aid * (1 - latCap / N)) : limit;
       let room = Math.sqrt(Math.max(0, limL * limL - fxw * fxw)) * (wh.spin > 1 ? 0.75 : 1) * (wh.board ? 1 : sd.lat) * guard;
-      if (pivotF > 0 && !wh.front) room *= inner ? 0.25 : 0.6;      // the dragged tyre and its partner let the tail come round
+      if (pivotF > 0 && !wh.front) room *= inner ? 0.25 : 0.6;
+      // a locked tyre's grip all points against the way it is sliding: sliding forward, it holds almost nothing sideways,
+      // so the tail comes round with the steering (a handbrake turn) and catches again as the rig goes sideways
+      if (input.handbrake && !wh.front && Math.hypot(vl, vs) > 1) room = Math.min(room, limit * HB_MU * Math.abs(vs) / (Math.hypot(vl, vs) + 0.3));      // the dragged tyre and its partner let the tail come round
       if (fyw > room) { fyw = room; wh.dLat = -fyw / kLat; } else if (fyw < -room) { fyw = -room; wh.dLat = -fyw / kLat; }
       wh.slip = Math.min(1, Math.hypot(fxw, fyw) / (limit + 1));
       wh.fy = fyw;
@@ -611,6 +624,7 @@ export class Vehicle {
       if (this.engineWater > 1.2) { this.stalled = 6; this.engineWater = 0; this._hit(18, "water"); this.events.push({ type: "stall" }); }
     } else this.engineWater = Math.max(0, this.engineWater - h * 0.5);
     if (this.stalled > 0) this.stalled -= h;
+    if (this.nitro > 0) this.nitro -= h;
     // the winch line (to a fixed point) and the tow strap (to the other rig): each pulls only when taut
     for (let k = 0; k < 2; k++) {
       const wn = k ? this.strap : this.winch; if (!wn) continue;
@@ -775,6 +789,9 @@ const NORMAL_WIDE = 0.9;                 // how much wider (m) the ground slope 
 const AIDS = 1;                          // 0 turns traction control, the braking share and roll mitigation off
 const AID_FROM = 4, AID_FULL = 10;       // they fade in between these speeds, m/s
 const ROLL_FROM = 0.62, ROLL_FULL = 0.95, ROLL_CUT = 0.55;   // side grip given up as the inside tyres unload (share of load moved across)
+const NITRO_GAIN = 1.5;
+const HB_MU = 0.85;          // a locked, sliding tyre against a rolling one
+const TIRE_KG = 9;          // what an inch of tyre diameter adds over the set of four, kg (33s to 40s: about 60)
 const LAT_LOAD = 2;                      // side grip stops growing past this many times the tyre's resting load (at speed)
 const TIP_FROM = 0.3, TIP_FULL = 0.6, TIP_LEAD = 0.3, TIP_CUT = 0.9;   // up on two wheels: lean (rad, plus this many seconds of its roll rate) where the loaded tyres let go, and how much
 const SLIDE_FREE = 0.06, SLIDE_BACK = 1.2;   // steering into a slide: free up to this angle (rad), then lock is taken back at this rate

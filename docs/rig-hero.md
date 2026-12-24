@@ -1038,3 +1038,111 @@ key stays at the right edge.
 
 Rooms can be hosted on the three tracks: the server's room check only took trail ids (`t34`), not track ids (`k3`).
 This is a server change, so it works on the live site only once merged.
+
+## Phone steering at speed
+
+Measured with a made-up thumb on the real pad geometry (a 43 px run each way on a 393 px wide phone): it rests 2 px
+off centre with 3 px of jitter for 6 s, then makes a lane change by moving 40% of the run one way for 0.6 s, the
+same the other way, and back to centre. Flat asphalt.
+
+The curve between pad and steering already bent with speed up to 30 mph and then stopped, while the steering lock
+the physics allows at speed is mostly a fixed slip allowance, so the same thumb movement turned the rig harder the
+faster it went. `STEER_FAST` in `js/input.js` keeps the curve bending between 30 and 75 mph (touch and gamepad
+sticks; keys are untouched). Full lock is still at the end of the pad.
+
+| Wrangler | hold straight, drift in 6 s | lane change peak | lane change moved |
+|---|---|---|---|
+| 25 mph | 0.57 m / 0.57 m | 0.40 g / 0.40 g | 2.6 m / 2.6 m |
+| 45 mph | 0.61 m / 0.33 m | 0.55 g / 0.47 g | 2.9 m / 2.8 m |
+| 70 mph | 1.04 m / 0.19 m | 1.02 g / 0.69 g | 6.9 m / 2.4 m |
+
+(before / after). The 911 GT3 RS at 70 mph: 1.23 g and 6.8 m became 0.83 g and 3.3 m.
+
+The wheel diagram in the readout was too faint on a phone: a wheel in the air is now ringed in amber, a spinning one
+glows red, and the diagram is 30 by 36 px (was 26 by 32). Not checked: a real thumb on a real phone.
+
+## Circuits: the lap join, solid rails, what stands beside the road
+
+- **Lap join.** A loop's last path point stops a few metres short of its first. `Track` now appends point 0 so the road,
+  kerbs and rails are drawn across the start line, and `World.want` also loads the ground packs one lap length either
+  side of `s`, so the end of the lap is there at the start (it used to show bare coarse ground: grass and dirt).
+- **Guard rails hold.** `Game._rails` (tracks only): the rail stands `width/2 + 3.3` m from the line, 0.84 m tall. A rig
+  whose lowest tyre is under the top of the rail is pushed back to its side of it, loses the speed into the rail
+  (`RAIL_BOUNCE`), is scrubbed along it (`RAIL_RUB`) and turned by where it was hit. Which side it is on (`railIn`) only
+  changes while it is above the rail, so jumping or flying over works and the rail then holds it from outside.
+- **Trackside buildings.** `tools/rig-hero/trackside.py` reads OpenStreetMap building footprints within 150 m of the
+  line (`api.openstreetmap.org` map boxes, cached in `~/rh-data/osm`) into `meta.paved.side`: `k` is `stand` (grandstand),
+  `roof` (open roof) or `b`, `h` the height in metres (from the map's height or levels, else a default), `p` the footprint
+  in world metres. `Track._side` draws them: buildings as their footprint pushed up with windowed walls, grandstands as a
+  bank of seats facing the road under a roof on posts. Nothing is placed that the map does not have.
+
+## Nitrous
+
+A gear card of this game's own (`nitrous`, picture `art/gear/nitrous.webp`). The key (G) gives `NITRO_SECS` = 6 s of
+`NITRO_GAIN` = 1.5 times the drive force (`Vehicle.nitro` counts down in the physics), then `NITRO_COOL` = 60 s before it
+can be used again (`Game.nosCool`; the key shows the seconds). `gear-looks.js` straps a blue bottle along the roof edge
+(skipped where the roof is not flat there) and leaves two empty `NosFlame` marks under the tail, where `Game._nos` draws
+the blue flame; no pipes are added. EVs get the boost and no flame. `Sound.nitro` is the hiss. The figures are mine.
+
+## Tablets
+
+Above 700 px wide and 520 px tall a touch screen gets its own layout (end of `css/app.css`): the rig controls keep a
+fixed shape at the left above a larger steering pad, the gear keys wrap at the right above larger pedals. Before, the
+phone layout stretched across an iPad and the terrain keys covered the hero buttons and the pedals. Check with a
+820x1180, 1180x820, 744x1133 and 1366x1024 touch viewport that no two keys overlap.
+
+The trail picker's last entry is now **More** (state id still `TRK`): circuits, the drag strip and other places.
+
+## Tyre size and lift (the garage's two scales), and the live picture
+
+"40s With a Lift" is no longer a card. Each rig has its own tyre size and lift, kept in `save.fit[rigId] = { tire, lift }`
+and carried with the gear as the ids `tire-<inches>` and `lift-<inches>` (`fitOf`, `fitIds`, `tireChoices` in
+`js/rigs.js`; `App.build()` is the gear plus those ids), so physics, the model, the stats and friends online all get them
+with no other plumbing. They take no gear slot. A save that had the old card gets 40s on the rig it was using.
+
+- Tyres: 31, 33, 35, 37, 40 and the rig's own size, up or down. The axle rides higher or lower by the change in radius,
+  the set weighs `TIRE_KG` = 9 kg more per inch, and everything that reads `Vehicle.r` follows: pull at the tyre, gearing,
+  flotation, what ledge it climbs, the wheel on the model.
+- Lift: 0 to 3 in. Clearance and the body go up by that much (so approach, breakover and departure improve), the centre
+  of gravity goes up with it (`cgH` follows `clr`), so the rig leans and tips sooner. 8 kg an inch.
+- Nothing stops 40s on a stock-height Jimny: fitment is not modelled. The figures (weights, no travel gain from a lift)
+  are mine.
+- The stats take the maker's published angles for a build at stock height and size, and add or subtract what the model
+  works out for anything else.
+
+`js/garage-view.js` is the garage picture: a second small WebGL view of the real model (`loadRig` + `buildRig` on a
+`Vehicle` settled on a flat floor) in a studio, rebuilt whenever rig, gear, tyres or lift change. It is sticky at the top
+of the garage so the change is seen while the scales and cards scroll under it; drag turns it, it turns slowly when left
+alone (not with reduced motion), and it frees its context when the garage closes. With no WebGL the print stays.
+
+## Circuits: banking and kerbs
+
+The survey under the circuits is 10 to 30 m a sample, so a road comes out flat across. `World._bankInit` (loops only)
+works a cross slope out of the line: toward the inside of each bend, `BANK_GAIN` (7) times the curvature up to `BANK_MAX`
+(6%), and up to `BANK_KAR` (22%, about 12 degrees) in the sections named Karussell; plus a kerb `KERB_H` (5 cm) high and
+`KERB_W` wide along both edges where the bend is tighter than about 130 m radius. `_bankTile` presses that into each 1 m
+ground tile as it loads, easing back to the surveyed ground over `BANK_EASE` (2.4 m) outside the kerb, so the tyres and
+the picture share one ground; `track.js` lays the road and kerb meshes to the same figures, and `Game._rails` allows for
+the raised edge. The figures are a rule of mine, not measured camber; the real Karussell banks only its concrete inner
+lane and more steeply. Checked: GT3 RS through the Karussell at 60 mph and Le Mans at 90 mph with no roll, snap or lean
+event; rail hits as before.
+
+## The Nitrous key as a gauge, and the sliding brake pedal
+
+- The Nitrous key is drawn each frame in `Hud.frame` (it sat in `sync`, which only runs on a key press, so it never
+  moved): `--fill` drains while the shot burns, refills over the wait with the seconds written on the key, and the key
+  glows when ready (`.key.nos`, `.burn`, `.wait` in `css/app.css`).
+- The touch brake pedal slides like the gas: a plain press is `MIN_BRAKE` (0.4, a 60 mph stop in 73 m in a Wrangler),
+  sliding up `TRAVEL_B` px reaches full braking (44 m), and `HAND_AT` px up sets `input.touch.hand`: the handbrake
+  (rear axle, the stability aids stand down), shown red with "E-brake" on the pedal. It lets go 14 px lower than it
+  came on. Not while reversing, and holding it does not start reverse.
+
+## The handbrake turn
+
+With the e-brake on, the rear tyres are locked (`HB_MU` = 0.85 of a rolling tyre's grip, all of it against the way the
+tyre is sliding): going forward they hold almost nothing sideways, so the tail follows the steering round, and they
+catch again as the rig comes sideways. Before, the rear brakes took 0.225 g a wheel and the tyre kept about 40% of its
+side grip. Measured on Le Mans' start straight, full lock plus e-brake, pedal up: Wrangler at 40 mph turns 193 degrees
+(180 in 1.8 s), GT3 RS 187 degrees (was 167, short of a 180); at 25 mph both stop at 110 to 140 degrees, so a 180 needs
+about 35 mph, which is about right for the real thing. No rig left its wheels up to 80 mph (upright 0.99). Parked (under
+1 m/s) the handbrake holds as before.

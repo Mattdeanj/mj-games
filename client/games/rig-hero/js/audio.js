@@ -132,6 +132,14 @@ export class Sound {
     this.wet = wet;
   }
   // a tyre hitting water: a short burst of hiss that falls in pitch
+  // The nitrous solenoid opening: a sharp hiss that tails off over the shot.
+  nitro(secs) {
+    const c = this.ctx; if (!c) return;
+    const n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime; n.buffer = this.buf; n.loop = true;
+    f.type = "highpass"; f.frequency.setValueAtTime(5200, t); f.frequency.exponentialRampToValueAtTime(2400, t + secs);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.32, t + 0.04); g.gain.exponentialRampToValueAtTime(0.09, t + 0.5); g.gain.setValueAtTime(0.09, t + secs - 0.3); g.gain.exponentialRampToValueAtTime(0.001, t + secs);
+    n.connect(f); f.connect(g); g.connect(this.master); n.start(t, Math.random()); n.stop(t + secs + 0.05);
+  }
   splash(k) {
     const c = this.ctx; if (!c) return;
     const n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime; n.buffer = this.buf;

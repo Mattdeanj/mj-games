@@ -1,7 +1,10 @@
 // Keyboard, touch and gamepad, folded into one set of driving inputs.
+// Past 30 mph the same thumb movement was turning the rig harder the faster it went (0.4 g at 25 mph, 1 g at 70):
+// the curve keeps bending with speed so a lane change is about half a g at any speed. Full lock is still at the end of the pad.
+const STEER_FAST = 0.6;
 export class Input {
   constructor() {
-    this.keys = new Set(); this.touch = { steer: 0, gas: 0, brake: 0 }; this.pressed = []; this.steer = 0;
+    this.keys = new Set(); this.touch = { steer: 0, gas: 0, brake: 0, hand: false }; this.pressed = []; this.steer = 0;
     this.reverse = false; this.holdBrake = 0; this.tilt = false;
     addEventListener("keydown", e => {
       if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
@@ -32,14 +35,15 @@ export class Input {
       this.padButtons(p);
     }
     if (this.touch.gas) gas = this.touch.gas; if (this.touch.brake) brk = this.touch.brake;
+    if (this.touch.hand && !this.reverse) hand = true;      // the brake pedal slid to the top: the handbrake
     if (this.touch.steer) { st = this.touch.steer; analog = true; }
     // keys steer gradually; sticks and the touch wheel go straight through
     // a stick or the touch wheel: a small dead centre, and finer near the middle the faster the rig goes, so holding a
     // straight line does not take a steady thumb
-    if (analog) { const a = Math.abs(st), k = a < 0.05 ? 0 : (a - 0.05) / 0.95; st = Math.sign(st) * Math.pow(k, 1 + 0.7 * Math.min(1, Math.abs(fwdSpeed || 0) / 14)); }
+    if (analog) { const a = Math.abs(st), k = a < 0.05 ? 0 : (a - 0.05) / 0.95; const sp = Math.abs(fwdSpeed || 0); st = Math.sign(st) * Math.pow(k, 1 + 0.7 * Math.min(1, sp / 14) + STEER_FAST * Math.max(0, Math.min(1, (sp - 14) / 20))); }
     if (analog) this.steer = st; else { const rate = (st === 0 ? 4 : 2.6) * dt; this.steer += Math.max(-rate, Math.min(rate, st - this.steer)); }
     // the brake doubles as reverse once the rig has stopped
-    if (brk > 0.1 && gas < 0.1 && Math.abs(fwdSpeed) < 0.4) { this.holdBrake += dt; if (this.holdBrake > 0.25) this.reverse = true; }
+    if (brk > 0.1 && gas < 0.1 && !hand && Math.abs(fwdSpeed) < 0.4) { this.holdBrake += dt; if (this.holdBrake > 0.25) this.reverse = true; }
     else this.holdBrake = 0;
     if (gas > 0.1 && this.reverse && fwdSpeed > -0.6) this.reverse = false;
     let drive, brake;

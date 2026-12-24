@@ -5,6 +5,7 @@ const KEY = (tx, tz) => (tx + 32768) * 65536 + (tz + 32768);
 // How much of an obstacle shape is cut below the ground instead of standing on it.
 const CARVE = 0.42;
 
+export const BANK_MAX = 0.06, BANK_GAIN = 7, BANK_KAR = 0.22, BANK_EASE = 2.4, KERB_W = 0.9, KERB_H = 0.05;
 export class World {
   constructor(meta, loadBytes) {
     this.meta = meta; this.load = loadBytes;
@@ -55,6 +56,7 @@ export class World {
     this.hasRocks = this.rocks.length > 0 || this.feats.length > 0;
     this.obstacles = meta.obstacles || [];
     // a paved circuit has no obstacles: it has the named parts of its lap, which the progress box counts off instead
+    if (meta.paved && meta.paved.loop) this._bankInit();
     if (meta.paved) this.sections = meta.paved.sections.map((q, i, a) => ({ name: q.name, s0: q.s, s1: a[i + 1] ? a[i + 1].s : this.length }));
   }
 
@@ -166,18 +168,55 @@ export class World {
         s.set(simg.data.subarray(o * 3, (o + n) * 3), j * n * 3);
       }
       const tile = { tx: t[0], tz: t[1], h, s };
+      if (this.bank) this._bankTile(tile);
       this.near.set(KEY(t[0], t[1]), tile);
       if (this.onTile) this.onTile("near", t[0], t[1], tile);
     });
     this.packState[i] = 2;
   }
 
+  // A circuit's road is not flat across. Each bend is banked toward its inside, more the tighter it is (BANK_GAIN times
+  // the curvature, to BANK_MAX; the two Karussells to BANK_KAR), and has a raised kerb along both edges. The surveyed ground
+  // has none of this at 10 to 30 m a sample, so it is worked out from the line and pressed into the 1 m ground as each
+  // tile loads: what the tyres feel and what is drawn are the same ground. track.js lays the road to the same figures.
+  _bankInit() {
+    const P = this.meta.paved, n = this.px.length, px = this.px, pz = this.pz, wrap = i => ((i % n) + n) % n;
+    const tx = new Float32Array(n), tz = new Float32Array(n), k = new Float32Array(n), slope = new Float32Array(n), kerb = new Uint8Array(n);
+    for (let i = 0; i < n; i++) { const a = wrap(i - 1), b = wrap(i + 1), dx = px[b] - px[a], dz = pz[b] - pz[a], l = Math.hypot(dx, dz) || 1; tx[i] = dx / l; tz[i] = dz / l; }
+    for (let i = 0; i < n; i++) { const a = wrap(i - 4), b = wrap(i + 4); let d = this.ps[b] - this.ps[a]; if (d <= 0) d += this.length; k[i] = (tx[a] * tz[b] - tz[a] * tx[b]) / Math.max(1, d); }
+    const kar = new Uint8Array(n); (P.sections || []).forEach((q, j, a) => { if (!/karussell/i.test(q.name)) return; const s1 = a[j + 1] ? a[j + 1].s : this.length; for (let i = 0; i < n; i++) if (this.ps[i] >= q.s && this.ps[i] < s1) kar[i] = 1; });
+    const raw = new Float32Array(n);
+    for (let i = 0; i < n; i++) { let m = 0; for (let j = -8; j <= 8; j++) m += k[wrap(i + j)]; m /= 17; const top = kar[i] && Math.abs(m) > 0.012 ? BANK_KAR : BANK_MAX; raw[i] = -Math.sign(m) * Math.min(top, Math.abs(m) * (top === BANK_KAR ? 14 : BANK_GAIN)); kerb[i] = Math.abs(m) > 0.0075 ? 1 : 0; }
+    for (let i = 0; i < n; i++) { let m = 0; for (let j = -10; j <= 10; j++) m += raw[wrap(i + j)]; slope[i] = m / 21; }
+    // which points of the line are near a spot on the ground: a 16 m grid of them
+    const cells = new Map(); for (let i = 0; i < n; i++) { const key = KEY(Math.floor(px[i] / 16), Math.floor(pz[i] / 16)); let c = cells.get(key); if (!c) cells.set(key, c = []); c.push(i); }
+    this.bank = { slope, kerb, tx, tz, cells, hw: P.width / 2 };
+  }
+  // How far the banking and kerbs lift the ground at a spot (negative on the low side).
+  bankAt(x, z) {
+    const B = this.bank, cx = Math.floor(x / 16), cz = Math.floor(z / 16); let best = -1, bd = 400;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const c = B.cells.get(KEY(cx + a, cz + b)); if (!c) continue; for (const i of c) { const dx = this.px[i] - x, dz = this.pz[i] - z, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = i; } } }
+    if (best < 0) return 0;
+    const i = best, o = (x - this.px[i]) * -B.tz[i] + (z - this.pz[i]) * B.tx[i], ao = Math.abs(o), edge = B.hw + KERB_W;
+    if (ao > edge + BANK_EASE) return 0;
+    const fall = ao <= edge ? 1 : 1 - (ao - edge) / BANK_EASE;
+    return (B.slope[i] * Math.max(-edge, Math.min(edge, o)) + (B.kerb[i] && ao > B.hw - 0.2 && ao <= edge ? KERB_H : 0)) * fall;
+  }
+  _bankTile(t) {
+    const n = this.NN, x0 = t.tx * this.NS, z0 = t.tz * this.NS, B = this.bank; let any = false;
+    for (let a = -1; a <= Math.ceil(this.NS / 16) && !any; a++) for (let b = -1; b <= Math.ceil(this.NS / 16); b++) if (B.cells.has(KEY(Math.floor(x0 / 16) + a, Math.floor(z0 / 16) + b))) { any = true; break; }
+    if (!any) return;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const d = this.bankAt(x0 + i, z0 + j); if (d) t.h[j * n + i] += d; }
+  }
+
   // Load the packs for the stretch of trail around s (metres along it). Returns a promise for the ones it started.
   want(s, ahead = 700, behind = 350) {
-    const packs = this.meta.near.packs, jobs = [];
+    const packs = this.meta.near.packs, jobs = [], L = this.length, lap = !!(this.meta.paved && this.meta.paved.loop);
     for (let i = 0; i < packs.length; i++) {
       const a = packs[i].s0, b = i + 1 < packs.length ? packs[i + 1].s0 : this.length;
-      if (!this.packState[i] && a < s + ahead && b > s - behind) jobs.push(this.loadPack(i));
+      if (this.packState[i]) continue;
+      // a lap meets itself: at the start line the ground behind is the end of the line, and the other way round
+      if ((a < s + ahead && b > s - behind) || (lap && ((a < s + L + ahead && b > s + L - behind) || (a < s - L + ahead && b > s - L - behind)))) jobs.push(this.loadPack(i));
     }
     return Promise.all(jobs);
   }

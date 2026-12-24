@@ -12,6 +12,8 @@ import { RemoteRig, pack, SEND_HZ } from "./remote.js";
 import { Grime } from "./grime.js";
 import { Gadgets } from "./gadgets.js";
 import { Post } from "./post.js";
+const NITRO_SECS = 6, NITRO_COOL = 60;
+const RAIL_BOUNCE = 0.15, RAIL_RUB = 0.35;      // a guard rail: how much of the hit comes back, and how hard it scrapes
 const ZOOM_MIN = 0.5, ZOOM_MAX = 2.6;      // pinch: half to about two and a half times the usual camera distance
 import { Track } from "./track.js";
 import { Drag } from "./drag.js";
@@ -59,7 +61,7 @@ export class Game {
     progress(0.3, "Laying out the trail");
     const total = Math.max(1, meta.near.packs.filter(p => p.s0 < 700).length); let got = 0;
     const jobs = meta.near.packs.map((p, i) => p.s0 < 700 ? world.loadPack(i).then(() => progress(0.3 + 0.45 * (++got / total), "Laying out the trail")) : null);
-    const [asset, img, asset2] = await Promise.all([loadRig(this.rig), meta.color ? picture(read(meta.color.file)).catch(() => null) : null, this.convoyRig ? loadRig(this.convoyRig).catch(e => (console.error(e), null)) : null, ...jobs]);
+    const [asset, img, asset2] = await Promise.all([loadRig(this.rig), meta.color ? picture(read(meta.color.file)).catch(() => null) : null, this.convoyRig ? loadRig(this.convoyRig).catch(e => (console.error(e), null)) : null, ...jobs, world.want(0)]);
     progress(0.8, "Building the scene");
     const q = this.q = this.settings.quality === "low" ? 0.6 : this.settings.quality === "high" ? 1.25 : 0.9;
     const canvas = this.app.canvas;
@@ -129,7 +131,7 @@ export class Game {
     if (c && !c.remote && c.mode !== "lead" && !keepConvoy) s = Math.max(s, 12);
     w.pathAt(s, o);
     this.veh.place(o.x, o.z, Math.atan2(o.hx, -o.hz));
-    this.veh.winch = null; this.veh.strap = null; this.veh.push = null; this.aim = false; w.boards.length = 0;
+    this.veh.winch = null; this.veh.strap = null; this.veh.push = null; this.aim = false; w.boards.length = 0; this.railIn = undefined;
     if (c && !c.remote && !keepConvoy) c.place(c.mode === "lead" ? s + 13 : s - 11);
     this.pi = w.nearestOnPath(o.x, o.z); this.s = w.ns; this.camYaw = this.veh.heading();
     // let it settle on its springs
@@ -141,7 +143,7 @@ export class Game {
     this.running = true; this.last = performance.now();
     const m = this.world.meta;
     this.hud.flash(m.name, this.app.stateName(m.state) + " · " + (m.length / 1609.34).toFixed(1) + " miles");
-    this.hud.say(matchMedia("(pointer: coarse)").matches ? "Gas and brake on the right, steer on the left. Hold the brake to reverse." : "W A S D or the arrow keys to drive. Hold S to reverse. The rig's controls are bottom left.", 8);
+    this.hud.say(matchMedia("(pointer: coarse)").matches ? "Gas and brake on the right, steer on the left. Slide a pedal up for more; the brake slid to the top is the e-brake. Hold the brake to reverse." : "W A S D or the arrow keys to drive. Hold S to reverse. The rig's controls are bottom left.", 8);
     requestAnimationFrame(this._frame);
   }
 
@@ -171,6 +173,7 @@ export class Game {
     if (steps === 4) this.acc = 0;
     if (!isFinite(v.p[0] + v.p[1] + v.p[2])) { this._keepDamage = v.damage; this._spawn(this.s); }
     this._trees();
+    if (this.track) this._rails();
     // where we are on the trail
     this.pi = w.nearestOnPath(v.p[0], v.p[2], this.pi, 90); const off = w.nd;
     if (off < 30) this.s = w.ns;
@@ -223,6 +226,39 @@ export class Game {
   }
 
   // Tree trunks: the rig bounces off them.
+  // A circuit's guard rails hold a rig that hits them: it scrapes along and is turned back onto the road. A rig whose
+  // tyres are above the rail (a jump, the Roadster flying) goes over, and the rail then holds it from the other side.
+  _rails() {
+    const v = this.veh, w = this.world, P = w.meta.paved, n = w.px.length, R = P.width / 2 + 3.3, TOP = 0.84;
+    const i = w.nearestOnPath(v.p[0], v.p[2], this.pi, 90), a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1);
+    let tx = w.px[b] - w.px[a], tz = w.pz[b] - w.pz[a]; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
+    const lat = (x, z) => (x - w.px[i]) * -tz + (z - w.pz[i]) * tx, lc = lat(v.p[0], v.p[2]);
+    if (Math.abs(lc) > R + 25) { this.railIn = false; return; }                 // far from this part of the lap: nothing to hit
+    let bottom = Infinity; for (const wh of v.wheels) bottom = Math.min(bottom, wh.cy - v.r);
+    const low = bottom < P.y[i] / 100 + TOP - 0.12 + (w.bank ? Math.abs(w.bank.slope[i]) * (P.width / 2 + 0.9) : 0);      // a banked road stands above the foot of its rail
+    if (this.railIn === undefined) this.railIn = Math.abs(lc) < R;
+    if (!low) { if (Math.abs(lc) > R + 0.3) this.railIn = false; else if (Math.abs(lc) < R - 0.3) this.railIn = true; return; }
+    // the four corners of the body against the rail on the rig's side of the road
+    const m = v.m, hl = v.L / 2, hwd = v.halfTrack + 0.16, sd = lc < 0 ? -1 : 1, inn = this.railIn;
+    let pen = 0, rx = 0, rz = 0;
+    for (let k = 0; k < 4; k++) {
+      const f = k < 2 ? hl : -hl, r = k % 2 ? hwd : -hwd, ox = -m[6] * f + m[0] * r, oz = -m[8] * f + m[2] * r;
+      const d = (lat(v.p[0] + ox, v.p[2] + oz) * sd - R) * (inn ? 1 : -1);      // how far this corner is through the rail
+      if (d > pen) { pen = d; rx = ox; rz = oz; }
+    }
+    if (pen <= 0) return;
+    // the push back: away from the rail, toward the side the rig is on
+    const k = inn ? -sd : sd, nx = -tz * k, nz = tx * k;
+    v.p[0] += nx * pen; v.p[2] += nz * pen;
+    const vcx = v.v[0] + v.w[1] * rz, vcz = v.v[2] - v.w[1] * rx, vn = vcx * nx + vcz * nz;
+    if (vn >= 0) return;
+    const arm = rz * nx - rx * nz, j = -(1 + RAIL_BOUNCE) * vn / (v.inv + arm * arm / v.Iy);
+    v.v[0] += nx * j * v.inv; v.v[2] += nz * j * v.inv; v.w[1] += j * arm / v.Iy;
+    // steel on paint: the scrape takes speed off along the rail
+    const ux = -nz, uz = nx, vt = v.v[0] * ux + v.v[2] * uz, cut = Math.min(Math.abs(vt), RAIL_RUB * j * v.inv) * Math.sign(vt);
+    v.v[0] -= ux * cut; v.v[2] -= uz * cut;
+    if (-vn > 2 && !(this._railT > this.clock)) { this._railT = this.clock + 0.4; this.sound.click(); if (this.parts && this.parts.burst) this.parts.burst(v.p[0] + rx, v.p[1], v.p[2] + rz, 6); }
+  }
   _trees() {
     const v = this.veh, w = this.world; if (!w.trees) return;
     const R = this.rig.w * 0.55;
@@ -341,6 +377,10 @@ export class Game {
   useGear(id) {
     const v = this.veh, w = this.world, u = this.uses;
     if (!this.gear.has(id.startsWith("winch-") ? "winch" : id) || this.done || this.busy > 0) return;
+    if (id === "nitrous") {
+      if (v.nitro > 0 || this.nosCool > 0) return;
+      v.nitro = NITRO_SECS; this.nosCool = NITRO_SECS + NITRO_COOL; this.sound.nitro && this.sound.nitro(NITRO_SECS); this.hud.say("Nitrous!", 1.5); return;
+    }
     if (id === "winch") {
       if (v.winch) { v.winch = null; this.hud.say("Winch line in.", 2); return this._click(); }
       if (this.aim) { this.aim = false; this.hud.say("Winch put away.", 2); return this._click(); }
@@ -431,6 +471,17 @@ export class Game {
   }
   // Catch up with the convoy rig wherever it has got to: set down right behind it.
   // The Tumbler's jet flame: a pale core inside an orange plume, at the nozzle, lit while the jet is.
+  // Nitrous: blue flame from under the tail while the shot lasts (gear-looks.js marks where), and the minute's wait after.
+  _nos(dt) {
+    if (this.nosCool > 0) this.nosCool -= dt;
+    if (!this.gear.has("nitrous")) return;
+    if (!this.nosF) { this.nosF = [];
+      this.model.root.traverse(o => { if (o.name === "NosFlame") this.nosF.push(o); });
+      for (const o of this.nosF) { const cone = (r, l, col, op) => o.add(new THREE.Mesh(new THREE.ConeGeometry(r, l, 12, 1, true).rotateX(Math.PI / 2).translate(0, 0, l / 2), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })));
+        cone(0.075, 0.95, 0x1f5cff, 0.55); cone(0.05, 0.62, 0x53b4ff, 0.8); cone(0.026, 0.36, 0xe6f4ff, 0.95); o.visible = false; } }
+    const on = this.veh.nitro > 0, k = this.nosK = (this.nosK || 0) + ((on ? 1 : 0) - (this.nosK || 0)) * Math.min(1, dt * (on ? 14 : 6));
+    for (const o of this.nosF) { o.visible = k > 0.03; if (o.visible) o.scale.set(k * (0.85 + Math.random() * 0.3), k * (0.85 + Math.random() * 0.3), k * (0.75 + Math.random() * 0.5)); }
+  }
   _jet(dt) {
     if (!(this.rig.jet || this.veh.afterburner) || this.pod) return;
     if (!this.flame) {
@@ -614,7 +665,7 @@ export class Game {
     if (code === "Escape" || code === "KeyP") return this.togglePause();
     if (this.paused) return;
     const m = { Digit1: () => this.setTC("2H"), Digit2: () => this.setTC("4H"), Digit3: () => this.setTC("4L"), KeyT: () => this.cyclePressure(), KeyF: () => this.toggleLock("front"), KeyR: () => this.toggleLock("rear"),
-      KeyE: () => this.ejectPod(), KeyL: () => this.jumpToConvoy(), KeyO: () => this.skipAhead(), KeyB: () => this.toggleSway(), KeyN: () => this.toggleTurnAssist(), KeyK: () => this.toggleCrawl(), BracketLeft: () => this.setCrawlSpeed(this.veh.crawlSpeed - 1), BracketRight: () => this.setCrawlSpeed(this.veh.crawlSpeed + 1), KeyM: () => this.cycleMode(), KeyC: () => this.nextCamera(), KeyG: () => this.hud.showDash(), KeyX: () => this.useGear("winch"), KeyZ: () => this.useGear("winch-pull"), KeyJ: () => this.toggleConvoy(), KeyU: () => this.toggleStrap(), KeyV: () => this.useGear("traction-boards"), KeyH: () => this.useGear("shovel"), Backspace: () => this.reset(), KeyY: () => this.retry() };
+      KeyE: () => this.ejectPod(), KeyG: () => this.useGear("nitrous"), KeyL: () => this.jumpToConvoy(), KeyO: () => this.skipAhead(), KeyB: () => this.toggleSway(), KeyN: () => this.toggleTurnAssist(), KeyK: () => this.toggleCrawl(), BracketLeft: () => this.setCrawlSpeed(this.veh.crawlSpeed - 1), BracketRight: () => this.setCrawlSpeed(this.veh.crawlSpeed + 1), KeyM: () => this.cycleMode(), KeyC: () => this.nextCamera(), KeyG: () => this.hud.showDash(), KeyX: () => this.useGear("winch"), KeyZ: () => this.useGear("winch-pull"), KeyJ: () => this.toggleConvoy(), KeyU: () => this.toggleStrap(), KeyV: () => this.useGear("traction-boards"), KeyH: () => this.useGear("shovel"), Backspace: () => this.reset(), KeyY: () => this.retry() };
     if (m[code]) m[code]();
   }
 
@@ -693,7 +744,7 @@ export class Game {
     const dt = Math.min(0.1, (performance.now() - (this._lr || performance.now())) / 1000 || 0.016); this._lr = performance.now();
     const v = this.veh;
     this.app.fit();
-    this.model.sync(this.inp); this._jet(dt); this._wreck(dt); if (this.gadgets && this.gadgets.post) this.gadgets.post(dt);
+    this.model.sync(this.inp); this._jet(dt); this._nos(dt); this._wreck(dt); if (this.gadgets && this.gadgets.post) this.gadgets.post(dt);
     for (const c of this.net ? this.remotes.values() : this.convoy ? [this.convoy] : []) { if (!c) continue; c.sync(); if (c.grime) c.grime.update(dt, this.rain); }
     this.grime.update(dt, this.rain);
     this._camera(this.app.hooks && this.app.hooks.dt || dt);

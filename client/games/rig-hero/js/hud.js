@@ -8,7 +8,7 @@ const key = (label, title, kbd) => { const b = $("button", "key"); b.type = "but
 export const fmtTime = t => { t = Math.max(0, t); const m = Math.floor(t / 60), s = Math.floor(t % 60); return m + ":" + String(s).padStart(2, "0"); };
 
 // gear you can use from the driver's seat: [id, label, key]
-const ACTIONS = [["winch", "Winch", "X"], ["traction-boards", "Boards", "V"], ["shovel", "Dig", "H"], ["rooftop-tent", "Camp", ""], ["drone-survey", "Drone", ""]];
+const ACTIONS = [["winch", "Winch", "X"], ["traction-boards", "Boards", "V"], ["shovel", "Dig", "H"], ["rooftop-tent", "Camp", ""], ["drone-survey", "Drone", ""], ["nitrous", "Nitrous", "G"]];
 
 export class Hud {
   constructor(root, game) {
@@ -93,15 +93,21 @@ export class Hud {
     // The brake is on or off. The gas is a real pedal: a touch gives the least throttle, and sliding the thumb
     // forward (up the screen) from where it landed opens it the rest of the way.
     const MIN_GAS = 0.18, TRAVEL = 110;
+    // the brake works the same way: a plain press is a firm stop, sliding up brakes harder, and past the top is the handbrake
+    const MIN_BRAKE = 0.4, TRAVEL_B = 70, HAND_AT = 96;
     const pedal = (cls, label, prop) => {
       const b = $("button", "pedal " + cls); b.type = "button"; b.setAttribute("aria-label", label);
       const fill = $("i", "pedal-fill"), cap = $("span", "", label); b.append(fill, cap);
       let y0 = 0;
       const set = (v, e) => { game.input.touch[prop] = v; b.classList.toggle("down", v > 0); fill.style.height = (v * 100) + "%"; if (e) e.preventDefault(); };
-      const slide = e => set(Math.min(1, MIN_GAS + Math.max(0, y0 - e.clientY) / TRAVEL * (1 - MIN_GAS)), e);
-      b.addEventListener("pointerdown", e => { b.setPointerCapture(e.pointerId); y0 = e.clientY; if (prop === "gas") slide(e); else set(1, e); });
-      if (prop === "gas") b.addEventListener("pointermove", e => { if (b.hasPointerCapture(e.pointerId)) slide(e); });
-      b.addEventListener("pointerup", e => set(0, e)); b.addEventListener("pointercancel", e => set(0, e));
+      const hand = on => { if (prop !== "brake" || game.input.touch.hand === on) return; game.input.touch.hand = on; b.classList.toggle("hand", on); cap.textContent = on ? "E-brake" : label; };
+      const slide = e => { const up = Math.max(0, y0 - e.clientY);
+        if (prop === "gas") return set(Math.min(1, MIN_GAS + up / TRAVEL * (1 - MIN_GAS)), e);
+        hand(up >= HAND_AT || (game.input.touch.hand && up >= HAND_AT - 14)); set(Math.min(1, MIN_BRAKE + up / TRAVEL_B * (1 - MIN_BRAKE)), e); };
+      const lift = e => { hand(false); set(0, e); };
+      b.addEventListener("pointerdown", e => { b.setPointerCapture(e.pointerId); y0 = e.clientY; slide(e); });
+      b.addEventListener("pointermove", e => { if (b.hasPointerCapture(e.pointerId)) slide(e); });
+      b.addEventListener("pointerup", lift); b.addEventListener("pointercancel", lift);
       b.addEventListener("contextmenu", e => e.preventDefault());
       return b;
     };
@@ -147,6 +153,12 @@ export class Hud {
     this.root.classList.toggle("dash-off", !on); g.settings.hideDash = !on; if (g.app && g.app.persist) g.app.persist();
   }
   frame(dt) {
+    // Nitrous: the key is its own gauge. It drains while the shot burns, then fills from the left over the minute's wait
+    // with the seconds left written on it, and glows when the bottle is ready again.
+    if (this.act.nitrous) { const b = this.act.nitrous, on = this.g.veh.nitro > 0, wait = !on && this.g.nosCool > 0, t = on ? "Nitrous · " + Math.ceil(this.g.veh.nitro) + "s" : wait ? "Nitrous · " + Math.ceil(this.g.nosCool) + "s" : "Nitrous · ready";
+      if (b.firstChild.textContent !== t) b.firstChild.textContent = t;
+      const f = on ? this.g.veh.nitro / 6 : wait ? 1 - Math.min(60, this.g.nosCool) / 60 : 1, pc = (Math.max(0, Math.min(1, f)) * 100).toFixed(1) + "%"; if (b._pc !== pc) { b._pc = pc; b.style.setProperty("--fill", pc); }
+      b.classList.add("nos"); b.classList.toggle("burn", on); b.classList.toggle("wait", wait); b.setAttribute("aria-disabled", on || wait ? "true" : "false"); }
     { const ob = this.g.retryOb(), on = !!ob; if (this.act.retry.hidden === on) this.act.retry.hidden = !on; if (this.again.hidden === on) this.again.hidden = !on;
       if (on && this.again._ob !== ob) { this.again._ob = ob; this.again.setAttribute("aria-label", "Retry " + ob.name); } }
     const g = this.g, v = g.veh, km = g.settings.units === "km";
