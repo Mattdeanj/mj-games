@@ -537,3 +537,40 @@ simulated twice, so nothing can disagree about who climbed what.
   one instance's memory; if two friends ever land on different instances, the fix is a shared store (Redis).
 - Check before pushing a change to either: `node tools/vercel-build.mjs /tmp/vsite` then, from the game folder,
   `SITE=/tmp/vsite FN=1 node tests/online.mjs`.
+
+## Gear that shows on the rig (`js/gear-looks.js`)
+
+Every gear card must be visible on the rig and change how it drives (the owner's rule). The cards the stock
+models do not show are drawn by `gearLooks()`, called from `buildRig` in `js/rig-model.js`. It adds parts on top
+of whatever model is loaded, and measures the model (ray casts for the bonnet, roof and back bumper, the tyre's
+own size) instead of trusting the rig's nominal dimensions, so it works on every rig.
+
+- Portal axles: a gear case inboard of each hub; the axle beam is drawn `PORTAL_DROP` above the wheel centres.
+- Mud tyres: staggered shoulder lugs and side biters. Studded tyres: rows of studs and a pale sidewall band.
+- Air lockers: red diff covers and a blue air line. Limited slip: finned cover. Re-gear: gold cover with a tag.
+- V8 swap: a blower through the bonnet and twin exhaust tips each side under the back bumper.
+- Tow strap: a rolled strap and shackle at the back. Roll cage on a closed body: an outside cage over the roof.
+
+Check with pictures after changing it: every playable rig, gear on, from the front, back, side, above and low
+from each end (the parts under the rig only show from there).
+
+## Soft ground needs momentum
+
+Sand, mud and snow let a tyre that keeps moving ride on top and swallow one that crawls: below `SOFT_SLOW` m/s a
+tyre settles `SOFT_SETTLE` m deeper (times the ground's softness, the tyre's ground pressure and what airing
+down saves), and the drag of that rut stops the rig. By `SOFT_FAST` m/s it is riding on top. Mud tyres settle
+about half as deep in mud; snow settles deeper than its softness alone. `tests/mechanics.mjs` checks it: crawling
+into level sand or mud bogs a stock Wrangler at street pressure, arriving with speed carries it across, airing
+down lets it crawl across sand, and mud tyres keep going in mud. Lunchbox Headwall (Fins and Things) was eased
+x0.9 because its sand approach now bogs the computer driver at street pressure.
+
+## The Cybertruck model (`tools/rig-hero/cybertruck.mjs`)
+
+Built by its own tool, not `models.mjs` (which skips it). The body is flat panels, so it is drawn as polygons in
+side view and laid onto the body side, which four lines describe: rocker, crease, upper edge and the flat top.
+Each panel is its own piece with shut lines between; the glass is see-through onto a cabin with seats, dash,
+screen and wheel; the stainless is a brushed-grain normal and roughness map made by the tool and packed into the
+glb. It loads through the plain path in `js/rig-model.js` (no detail levels, no reflection probe).
+Rebuild: `node tools/rig-hero/cybertruck.mjs` (needs three in `tools/rig-hero/node_modules`, see above).
+Note: the game draws see-through glass much fainter than its opacity says, so the glass opacities in the tool
+are set high on purpose.

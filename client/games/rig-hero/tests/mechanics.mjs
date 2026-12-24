@@ -1,7 +1,7 @@
 // node tests/mechanics.mjs : the rig card must matter. Each check drives the same ground with and without one setting.
 import { Vehicle } from "../js/physics.js";
 import { RIG } from "../js/rigs.js";
-import { ROCK, SAND, DIRT } from "../js/surfaces.js";
+import { ROCK, SAND, DIRT, MUD, SNOW } from "../js/surfaces.js";
 
 function world(heightFn, surf) {
   return {
@@ -38,6 +38,22 @@ const twist = (x, z) => -z * 0.16 + (z < -3 && z > -40 ? 0.34 * Math.sin(z * 2 *
   const w = world((x, z) => -z * 0.2, SAND);
   const street = drive(w, v => v.setTC("4H"), 12, 0.8).d, aired = drive(w, v => { v.setTC("4H"); v.pressure = 2; }, 12, 0.8).d;
   check("airing down in sand", aired > street * 1.25 + 1, `35 psi ${street.toFixed(1)} m, 12 psi ${aired.toFixed(1)} m`);
+}
+// 2b. Momentum: level sand, mud and snow swallow a rig that crawls in and carry one that arrives with speed.
+{
+  for (const [name, surf] of [["sand", SAND], ["mud", MUD], ["snow", SNOW]]) {
+    const run = (v0, throttle, setup = () => {}, gear = []) => { const v = new Vehicle(RIG["jeep-wrangler-jl"], gear, world(() => 0, surf), {}); v.place(0, 0, 0); v.setTC("4H"); setup(v);
+      for (let t = 0; t < 1; t += 1 / 60) v.step(1 / 60, { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: false });
+      v.v[0] = 0; v.v[2] = -v0; const z0 = v.p[2];
+      for (let t = 0; t < 20; t += 1 / 60) v.step(1 / 60, { drive: throttle, brake: 0, steer: 0, reverse: false, handbrake: false });
+      return { d: z0 - v.p[2], speed: v.fwdSpeed }; };
+    const crawl = run(0, 0.18), fast = run(9, 0.6);
+    console.log(`     ${name}: crawling in ${crawl.d.toFixed(1)} m (ends at ${crawl.speed.toFixed(1)} m/s), with momentum ${fast.d.toFixed(1)} m (ends at ${fast.speed.toFixed(1)} m/s)`);
+    if (surf !== SNOW) check("crawling into level " + name + " bogs the rig", crawl.speed < 0.4 && crawl.d < 25, `${crawl.d.toFixed(1)} m, ${crawl.speed.toFixed(2)} m/s`);
+    check("momentum carries the rig over level " + name, fast.speed > 4 && fast.d > 80, `${fast.d.toFixed(1)} m, ${fast.speed.toFixed(1)} m/s`);
+    if (surf === SAND) { const aired = run(0, 0.18, v => { v.pressure = 2; }); check("aired down, the rig crawls across sand", aired.speed > 0.8, `${aired.d.toFixed(1)} m, ${aired.speed.toFixed(2)} m/s`); }
+    if (surf === MUD) { const mt = run(0, 0.3, () => {}, ["mud-tires"]), at = run(0, 0.3); check("mud tyres keep going where all-terrains bog", mt.d > at.d + 5, `all-terrain ${at.d.toFixed(1)} m, mud tyres ${mt.d.toFixed(1)} m`); }
+  }
 }
 // 3. Steep slickrock: high range runs out of torque, low range crawls up.
 {

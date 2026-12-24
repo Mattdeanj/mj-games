@@ -1,0 +1,362 @@
+// What each gear card looks like on the rig, for the cards the stock models do
+// not show: portal axles, mud and studded tyres, diff covers (air lockers,
+// limited slip, re-gear), the V8 swap, the tow strap and a cage on closed bodies.
+// Called from buildRig in rig-model.js. Everything here is added on top of the
+// loaded model, so it works on every rig whatever its model.
+import * as THREE from "../vendor/three.module.min.js";
+
+export const PORTAL_DROP = 0.105; // metres the axle sits above the hub with portals
+
+const UP = new THREE.Vector3(0, 1, 0);
+const std = (color, roughness, metalness = 0, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra });
+
+function mesh(geo, mat, parent) {
+  const m = new THREE.Mesh(geo, mat);
+  m.castShadow = true;
+  parent.add(m);
+  return m;
+}
+// A tube between two points.
+function tube(a, b, radius, mat, parent, seg = 10) {
+  const d = new THREE.Vector3().subVectors(b, a),
+    len = d.length();
+  const m = mesh(new THREE.CylinderGeometry(radius, radius, len, seg), mat, parent);
+  m.position.copy(a).addScaledVector(d, 0.5);
+  m.quaternion.setFromUnitVectors(UP, d.normalize());
+  return m;
+}
+// Many copies of one shape, each placed by a callback.
+function copies(geo, mat, parent, n, place) {
+  const im = new THREE.InstancedMesh(geo, mat, n),
+    o = new THREE.Object3D();
+  for (let i = 0; i < n; i++) {
+    o.position.set(0, 0, 0);
+    o.rotation.set(0, 0, 0);
+    o.scale.set(1, 1, 1);
+    place(o, i);
+    o.updateMatrix();
+    im.setMatrixAt(i, o.matrix);
+  }
+  im.castShadow = true;
+  parent.add(im);
+  return im;
+}
+
+export function gearLooks({ rig, veh, has, root, body, shell, wheels, axles, finishes, Y }) {
+  const a = veh.a,
+    b = veh.b,
+    w = rig.w,
+    cg = veh.cgH;
+  const paint = finishes.get("Paint"),
+    rubber = finishes.get("Rubber");
+  const steps = [];
+
+  // Height of the bodywork straight down from above, in body axes. Used to sit
+  // parts on the real model instead of on guessed dimensions.
+  body.updateMatrixWorld(true);
+  const ray = new THREE.Raycaster();
+  const top = (x, z, fallback) => {
+    ray.set(new THREE.Vector3(x, Y(rig.roof + 1), z), new THREE.Vector3(0, -1, 0));
+    ray.far = rig.roof + 1;
+    const hit = ray.intersectObject(shell, true)[0];
+    return hit ? hit.point.y : fallback;
+  };
+
+  // The tyre as modelled: radius and half width in the wheel node's own units.
+  const node0 = wheels[0].spin.children[0],
+    tyre = node0.children.find((o) => o.material?.name === "Rubber");
+  let R = rig.tire * 0.0127,
+    hx = R * 0.34;
+  if (tyre) {
+    tyre.geometry.computeBoundingBox();
+    tyre.updateMatrix();
+    const box = tyre.geometry.boundingBox.clone().applyMatrix4(tyre.matrix);
+    R = Math.max(box.max.y, box.max.z);
+    hx = Math.max(box.max.x, -box.min.x);
+  }
+  const grow = veh.r / (rig.tire * 0.0127); // 40s scale the wheel node
+
+  // ---- Mud tyres: tall staggered shoulder lugs and a broken centre rib.
+  if (has("mud-tires")) {
+    const lug = new THREE.BoxGeometry(hx * 0.5, R * 0.06, R * 0.105),
+      biter = new THREE.BoxGeometry(0.014, R * 0.1, R * 0.06);
+    const n = 24,
+      step = (Math.PI * 2) / n;
+    for (const wh of wheels) {
+      const node = wh.spin.children[0];
+      copies(lug, rubber, node, n * 2, (o, i) => {
+        const s = i < n ? 1 : -1,
+          t = ((i % n) + (s > 0 ? 0 : 0.5)) * step;
+        o.rotation.x = t;
+        o.position.set(s * hx * 0.76, Math.cos(t) * R * 0.988, Math.sin(t) * R * 0.988);
+        o.rotateY(s * 0.22);
+      });
+      // Side biters: the blocks that run down onto the sidewall.
+      copies(biter, rubber, node, n * 2, (o, i) => {
+        const s = i < n ? 1 : -1,
+          t = ((i % n) + (s > 0 ? 0 : 0.5)) * step;
+        o.rotation.x = t;
+        o.position.set(s * hx * 0.99, Math.cos(t) * R * 0.895, Math.sin(t) * R * 0.895);
+      });
+    }
+  }
+
+  // ---- Studded tyres: rows of steel studs, and the pale winter band on the sidewall.
+  if (has("studded-tires")) {
+    const stud = new THREE.CylinderGeometry(0.0045, 0.0065, 0.012, 6),
+      metal = std("#e8edf2", 0.22, 1),
+      band = std("#bfe3f5", 0.6),
+      ring = new THREE.TorusGeometry(R * 0.8, 0.0045, 6, 56).rotateY(Math.PI / 2);
+    const rows = [-0.62, -0.22, 0.22, 0.62],
+      n = 34;
+    for (const wh of wheels) {
+      const node = wh.spin.children[0];
+      copies(stud, metal, node, rows.length * n, (o, i) => {
+        const row = Math.floor(i / n),
+          t = ((i % n) + (row % 2) * 0.5) * ((Math.PI * 2) / n);
+        const rr = R * (Math.abs(rows[row]) > 0.5 ? 0.992 : 1) + (has("mud-tires") ? R * 0.035 : 0.002);
+        o.rotation.x = t;
+        o.position.set(rows[row] * hx, Math.cos(t) * rr, Math.sin(t) * rr);
+      });
+      for (const s of [-1, 1]) mesh(ring, band, node).position.x = s * (hx - 0.004);
+    }
+  }
+
+  // ---- Portal axles: a gear case at each hub that carries the axle above the
+  // wheel centre. The axle beam itself is lifted in step() below.
+  const portal = has("portal-axels");
+  if (portal) {
+    const alloy = std("#9ea5ac", 0.38, 0.8),
+      dark = std("#24272b", 0.5, 0.6),
+      brass = std("#c8932e", 0.35, 0.9);
+    const r1 = 0.094,
+      r2 = 0.07,
+      P = PORTAL_DROP;
+    // Outline of the case seen along the axle: two gear housings and the web between.
+    const shape = new THREE.Shape(),
+      k = Math.asin((r1 - r2) / P);
+    shape.absarc(0, 0, r1, Math.PI + k, -k, false);
+    shape.absarc(0, P, r2, -k, Math.PI + k, false);
+    shape.closePath();
+    const deep = 0.115;
+    const caseGeo = new THREE.ExtrudeGeometry(shape, { depth: deep, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.008, bevelSegments: 2, curveSegments: 20 });
+    caseGeo.rotateY(Math.PI / 2); // extrude along +x, outline in (z, y)
+    const bolt = new THREE.CylinderGeometry(0.0075, 0.0075, 0.012, 6).rotateZ(Math.PI / 2),
+      rib = new THREE.BoxGeometry(0.012, P + 0.05, 0.014),
+      plug = new THREE.CylinderGeometry(0.014, 0.014, 0.014, 8).rotateZ(Math.PI / 2),
+      tubeEnd = new THREE.CylinderGeometry(0.058, 0.066, 0.07, 14).rotateZ(Math.PI / 2);
+    for (const [i, wh] of wheels.entries()) {
+      const out = Math.sign(veh.wheels[i].lx) || 1,
+        g = new THREE.Group();
+      // Inboard of the wheel centre: from inside the barrel to just past the tyre's inner wall.
+      const inner = hx * grow + 0.05;
+      g.position.x = -out * inner;
+      g.scale.x = out;
+      wh.g.add(g);
+      mesh(caseGeo, alloy, g);
+      // Cover bolts round the inboard face, and stiffening ribs.
+      copies(bolt, dark, g, 12, (o, n) => {
+        const u = n / 12,
+          t = u * Math.PI * 2;
+        const upper = Math.sin(t) > 0.2;
+        o.position.set(-0.012, upper ? P + Math.sin(t) * (r2 - 0.014) : Math.sin(t) * (r1 - 0.016), Math.cos(t) * ((upper ? r2 : r1) - 0.015));
+      });
+      for (const z of [-0.03, 0.03]) mesh(rib, alloy, g).position.set(-0.011, P / 2, z);
+      mesh(plug, brass, g).position.set(-0.014, -0.045, 0);
+      mesh(tubeEnd, dark, g).position.set(-0.04, P, 0);
+    }
+  }
+
+  // ---- Diff covers. Air lockers: red covers and a blue air line to each axle.
+  // Limited slip: finned alloy cover. Re-gear: gold cover with the ratio tag.
+  const air = has("air-lockers"),
+    lsd = has("limited-slip-differential"),
+    regear = has("re-gear-kit");
+  const hoses = [];
+  if (air || lsd || regear) {
+    const cover = std(air ? "#c8281e" : regear ? "#c99a2c" : "#c9ced3", air ? 0.42 : 0.3, air ? 0.35 : 0.9),
+      dark = std("#1d1f22", 0.5, 0.6),
+      alloy = std("#d5d9dd", 0.3, 0.9),
+      blue = std("#2a78d6", 0.5, 0.1);
+    const disc = new THREE.CylinderGeometry(0.118, 0.126, 0.04, 20).rotateX(Math.PI / 2),
+      dome = new THREE.SphereGeometry(0.105, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2).scale(1, 1, 0.42),
+      bolt = new THREE.CylinderGeometry(0.008, 0.008, 0.014, 6).rotateX(Math.PI / 2),
+      fin = new THREE.BoxGeometry(0.17, 0.011, 0.03),
+      tag = new THREE.BoxGeometry(0.05, 0.028, 0.006),
+      fitting = new THREE.CylinderGeometry(0.012, 0.012, 0.04, 8);
+    const face = (parent, sign, reach) => {
+      const g = new THREE.Group();
+      g.position.z = sign * reach;
+      g.scale.z = sign;
+      parent.add(g);
+      mesh(disc, cover, g);
+      mesh(dome, cover, g).position.z = 0.02;
+      copies(bolt, dark, g, 10, (o, n) => o.position.set(Math.cos(n * 0.628) * 0.108, Math.sin(n * 0.628) * 0.108, 0.024));
+      if (lsd) for (let n = -2; n <= 2; n++) mesh(fin, air || regear ? cover : alloy, g).position.set(0, n * 0.034, 0.058 - Math.abs(n) * 0.008);
+      if (regear) mesh(tag, alloy, g).position.set(0.055, -0.07, 0.027);
+      return g;
+    };
+    const reach = Math.max(0.06, veh.r - veh.clr) + 0.004;
+    for (const [i, axle] of axles.entries()) {
+      const sign = i ? 1 : -1;
+      if (axle.visible) face(axle.children[0], sign, reach);
+      else {
+        // Independent front: the case is on the chassis.
+        const house = body.getObjectByName("Front differential");
+        if (house) face(house, -1, 0.128);
+      }
+      if (air && axle.visible) {
+        mesh(fitting, alloy, axle.children[0]).position.set(0.05, reach * 0.8, 0);
+        const hose = mesh(new THREE.CylinderGeometry(0.008, 0.008, 1, 6), blue, root);
+        hoses.push({ hose, axle, z: i ? b - 0.18 : -a + 0.18 });
+      }
+    }
+  }
+
+  // ---- V8 swap: a blower through the bonnet and twin exhaust tips each side at the back.
+  if (has("v8-swap")) {
+    const chrome = std("#c2c7cb", 0.3, 0.65),
+      soot = std("#0c0c0d", 0.9),
+      alloy = std("#3b3f45", 0.4, 0.75),
+      polished = std("#e4e7ea", 0.16, 1),
+      belt = std("#17181a", 0.8);
+    const zf = -(a + rig.fo) + 0.08,
+      zw = -(a - rig.ws),
+      zc = zf + (zw - zf) * (rig.type === "cyber" ? 0.62 : 0.56);
+    const bw = Math.min(0.3, w * 0.155),
+      bl = Math.min(0.4, (zw - zf) * 0.3);
+    // Sit the case on the lowest bonnet height under it so no edge floats.
+    let lo = Infinity,
+      hi = -Infinity;
+    for (const x of [-bw / 2, 0, bw / 2])
+      for (const z of [zc - bl / 2, zc, zc + bl / 2]) {
+        const y = top(x, z, Y(rig.hood));
+        lo = Math.min(lo, y);
+        hi = Math.max(hi, y);
+      }
+    const g = new THREE.Group();
+    g.position.set(0, hi, zc);
+    body.add(g);
+    const sink = hi - lo + 0.02,
+      ch = 0.12;
+    mesh(new THREE.BoxGeometry(bw, ch + sink, bl), alloy, g).position.y = (ch - sink) / 2;
+    // Ribbed case sides.
+    for (const s of [-1, 1]) for (let n = 0; n < 5; n++) mesh(new THREE.BoxGeometry(0.012, 0.01, bl * 0.9), polished, g).position.set(s * (bw / 2 + 0.004), 0.02 + n * 0.022, 0);
+    // Drive snout, pulley and belt at the front.
+    mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.07, 14).rotateX(Math.PI / 2), alloy, g).position.set(0, 0.065, -bl / 2 - 0.035);
+    mesh(new THREE.CylinderGeometry(0.062, 0.062, 0.03, 18).rotateX(Math.PI / 2), polished, g).position.set(0, 0.065, -bl / 2 - 0.08);
+    mesh(new THREE.BoxGeometry(0.1, 0.11 + sink, 0.022), belt, g).position.set(0, 0.01 - sink / 2, -bl / 2 - 0.08);
+    // The intake scoop on top: three throats facing forward.
+    const sw = bw * 0.86,
+      sl = bl * 0.78,
+      sh = 0.085,
+      sy = ch + 0.012;
+    mesh(new THREE.BoxGeometry(bw * 0.7, 0.03, bl * 0.6), alloy, g).position.y = ch + 0.006;
+    const side = new THREE.Shape();
+    side.moveTo(-sl / 2, 0);
+    side.lineTo(-sl / 2, sh);
+    side.lineTo(sl * 0.1, sh);
+    side.lineTo(sl / 2, sh * 0.25);
+    side.lineTo(sl / 2, 0);
+    side.closePath();
+    const hat = new THREE.ExtrudeGeometry(side, { depth: sw, bevelEnabled: true, bevelSize: 0.006, bevelThickness: 0.006, bevelSegments: 2 });
+    hat.translate(0, 0, -sw / 2).rotateY(-Math.PI / 2); // profile runs front (-z) to back
+    mesh(hat, polished, g).position.y = sy;
+    mesh(new THREE.BoxGeometry(sw * 0.9, sh * 0.74, 0.012), soot, g).position.set(0, sy + sh / 2, -sl / 2 - 0.004);
+    for (const n of [-1, 1]) mesh(new THREE.BoxGeometry(0.012, sh * 0.8, 0.02), polished, g).position.set((n * sw * 0.9) / 6, sy + sh / 2, -sl / 2 - 0.004);
+    // Exhaust tips.
+    const zr = b + rig.ro,
+      under = (x) => {
+        // Underside of the back bumper at this spot, so the tips hang just below it.
+        ray.set(new THREE.Vector3(x, Y(0.03), zr - 0.1), new THREE.Vector3(0, 1, 0));
+        ray.far = 1.2;
+        const hit = ray.intersectObject(shell, true)[0];
+        return hit ? hit.point.y : Y(veh.hDep);
+      };
+    const ye = Math.min(under(w * 0.2), under(w * 0.305), under(-w * 0.2), Y(veh.hDep + 0.06)) - 0.062;
+    const pipe = new THREE.CylinderGeometry(0.047, 0.042, 0.26, 16, 1, true).rotateX(Math.PI / 2),
+      lip = new THREE.TorusGeometry(0.047, 0.006, 6, 18),
+      bore = new THREE.CircleGeometry(0.041, 16);
+    for (const s of [-1, 1])
+      for (const k of [0, 1]) {
+        const x = s * (w * 0.2 + k * 0.105);
+        mesh(pipe, chrome, body).position.set(x, ye, zr - 0.085);
+        mesh(lip, chrome, body).position.set(x, ye, zr + 0.045);
+        mesh(bore, soot, body).position.set(x, ye, zr + 0.02);
+      }
+  }
+
+  // ---- Tow strap: a rolled strap with its shackle, carried on the rear bumper.
+  if (has("tow-strap")) {
+    const web = std("#e8b417", 0.85),
+      red = std("#c7261c", 0.45, 0.5),
+      steel = std("#9aa0a6", 0.35, 0.9);
+    const g = new THREE.Group(),
+      zr = b + rig.ro;
+    g.position.set(-w * 0.3, Y(veh.hDep + 0.2), zr + 0.035);
+    body.add(g);
+    mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.09, 22).rotateX(Math.PI / 2), web, g);
+    for (let n = 1; n < 5; n++) mesh(new THREE.TorusGeometry(0.085 - n * 0.016, 0.0035, 4, 22), std("#a87f0c", 0.9), g).position.z = 0.045;
+    mesh(new THREE.BoxGeometry(0.2, 0.022, 0.1), std("#1b1c1e", 0.8), g); // the tie that holds the roll
+    mesh(new THREE.TorusGeometry(0.036, 0.011, 8, 16, Math.PI * 1.25).rotateZ(-Math.PI * 0.125), red, g).position.set(0, -0.115, 0.01);
+    mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.085, 8).rotateZ(Math.PI / 2), steel, g).position.set(0, -0.1, 0.01);
+  }
+
+  // ---- Roll cage on a closed body: an outside cage that follows the roof.
+  if (has("roll-cage") && rig.type !== "open") {
+    const bar = std("#16181b", 0.42, 0.7),
+      rad = 0.027;
+    const zA = -(a - rig.ws) + rig.rake + 0.06; // top of the windscreen
+    const zEnd = rig.type === "cyber" ? zA + 1.3 : rig.cab ? -(a - rig.ws) + rig.cab - rig.tail : b + rig.ro - rig.tail - 0.14;
+    // Find the roof edge: step outward until the roof falls away.
+    const mid = (zA + zEnd) / 2,
+      roofMid = top(0, mid, Y(rig.roof));
+    let xr = w * 0.26;
+    for (let x = w * 0.26; x < w * 0.5; x += 0.02) {
+      if (top(x, mid, -9) < roofMid - 0.09) break;
+      xr = x;
+    }
+    xr -= 0.03;
+    const V = (x, y, z) => new THREE.Vector3(x, y, z);
+    const zs = [zA, zA + (zEnd - zA) * 0.36, zA + (zEnd - zA) * 0.7, zEnd];
+    const rail = zs.map((z) => top(xr, z, roofMid) + rad + 0.03);
+    for (const s of [-1, 1]) {
+      for (let n = 0; n < 3; n++) tube(V(s * xr, rail[n], zs[n]), V(s * xr, rail[n + 1], zs[n + 1]), rad, bar, body);
+      // Down the windscreen pillar to the scuttle, and down the back corner.
+      const zc = -(a - rig.ws) - 0.03,
+        xc = Math.min(w / 2 - 0.1, xr + 0.12);
+      tube(V(s * xr, rail[0], zs[0]), V(s * xc, top(s * xc, zc, Y(rig.hood)) + rad, zc), rad, bar, body);
+      if (rig.type !== "cyber" && !rig.cab) {
+        const zb = b + rig.ro - 0.02;
+        tube(V(s * xr, rail[3], zs[3]), V(s * (w / 2 - 0.09), Y(rig.belt - 0.05), zb + 0.03), rad, bar, body);
+      }
+      for (const n of [0, 1, 2, 3]) mesh(new THREE.SphereGeometry(rad * 1.25, 10, 8), bar, body).position.set(s * xr, rail[n], zs[n]);
+    }
+    for (const n of [0, 1, 2, 3]) tube(V(-xr, rail[n], zs[n]), V(xr, rail[n], zs[n]), rad, bar, body);
+    // Diagonals across the roof.
+    tube(V(-xr, rail[1], zs[1]), V(xr, rail[2], zs[2]), rad * 0.8, bar, body);
+    tube(V(xr, rail[1], zs[1]), V(-xr, rail[2], zs[2]), rad * 0.8, bar, body);
+  }
+
+  const v1 = new THREE.Vector3(),
+    v2 = new THREE.Vector3(),
+    p = [0, 0, 0];
+  return {
+    // Runs each frame once the axles are placed, before the suspension links follow them.
+    sync() {
+      const m = veh.m;
+      if (portal) for (const axle of axles) axle.position.x += m[3] * PORTAL_DROP, (axle.position.y += m[4] * PORTAL_DROP), (axle.position.z += m[5] * PORTAL_DROP);
+      for (const { hose, axle, z } of hoses) {
+        veh.toWorld(0.16, veh.hBelly - cg + 0.16, z, p);
+        v1.set(p[0], p[1], p[2]);
+        v2.copy(axle.position).addScaledVector(v1.clone().sub(axle.position).normalize(), 0.05);
+        v2.x += m[0] * 0.05;
+        v2.y += m[1] * 0.05;
+        v2.z += m[2] * 0.05;
+        hose.position.lerpVectors(v1, v2, 0.5);
+        hose.scale.y = v1.distanceTo(v2);
+        hose.quaternion.setFromUnitVectors(UP, v1.sub(v2).normalize());
+      }
+    },
+  };
+}

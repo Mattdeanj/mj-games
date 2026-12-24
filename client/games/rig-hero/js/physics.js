@@ -13,6 +13,9 @@
 // trail control speeds: low, medium, high (1.5, 3 and 5 mph)
 export const CRAWL_MS = [0.67, 1.34, 2.24];
 // the sway bar reconnects by itself above 45 mph; trail turn assist works below 12 mph
+// Soft ground needs momentum. Below SOFT_SLOW m/s a tyre settles SOFT_SETTLE m deeper (times the ground's softness);
+// by SOFT_FAST m/s it is riding on top.
+export const SOFT_SLOW = 1.5, SOFT_FAST = 5.5, SOFT_SETTLE = 0.15;
 export const LOCK_STEER = [0.7, 0.86];  // share of full steering lock a locked axle leaves: front, rear (both locked: the two multiplied)
 export const LOCK_SCRUB = [3.6, 1.1];   // how hard a locked axle fights a turn: front, rear (share of its tyre grip times half the track)
 export const BASE_GAS = 0.18, BASE_MS = [2.24, 4.47];      // the pedal's first touch, and the pace it holds in low and high range (5 and 10 mph)
@@ -460,7 +463,10 @@ export class Vehicle {
       Tx += oy * fZ - oz * fY; Ty += oz * fX - ox * fZ; Tz += ox * fY - oy * fX;
       // digging in and climbing out
       if (soft > 0) {
-        const rest = 0.05 * soft * Math.sqrt(N / wh.nStatic);
+        // momentum: a tyre that keeps moving rides up on sand, mud and snow; one that crawls settles in until the drag
+        // of its own rut stops the rig. Airing down, a light rig on big tyres and mud tyres in mud all settle less.
+        const mo = Math.max(0, Math.min(1, (av - SOFT_SLOW) / (SOFT_FAST - SOFT_SLOW))), slow = sd.soft > 0.4 ? 1 - mo * mo * (3 - 2 * mo) : 0;
+        const rest = soft * (0.05 + SOFT_SETTLE * slow * (wh.surf === MUD && this.mudTires ? 0.55 : wh.surf === SNOW ? 1.7 : 1)) * Math.sqrt(N / wh.nStatic);
         wh.sink += soft * wh.spin * 0.011 * h;
         const k = Math.min(1, Math.abs(vl) * h / 1.3);
         wh.sink += (rest - wh.sink) * k;

@@ -5,6 +5,9 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import * as T from "../vendor/three.module.min.js";
 import { GLTFLoader } from "../vendor/GLTFLoader.js";
+// A model may carry its own maps (the Cybertruck's brushed steel). Node has no image decoder: stand one in.
+globalThis.self ??= globalThis;
+globalThis.createImageBitmap ??= async () => ({ width: 1, height: 1, close() {} });
 import { RIGS } from "../js/rigs.js";
 import { Vehicle } from "../js/physics.js";
 import { MUD } from "../js/surfaces.js";
