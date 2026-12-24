@@ -22,6 +22,7 @@ export const BASE_GAS = 0.18, BASE_MS = [2.24, 4.47];      // the pedal's first 
 export const SWAY_AUTO_MS = 20.1, TURN_ASSIST_MS = 5.4;
 import { SURFACES, MODES, DIRT, GRAVEL, ROCK, SAND, MUD, SNOW, BED, ASPHALT } from "./surfaces.js";
 import { engineOf, fitOf } from "./rigs.js";
+import { Gearbox } from "./gearbox.js";
 import { PRESSURES } from "./rigs.js";
 
 const G = 9.81;
@@ -37,7 +38,7 @@ export class Vehicle {
     // The engine decides how the throttle answers: an electric motor gives its torque at once, a petrol engine a beat
     // later, a carburettor or a diesel later still, and a turbo has to build boost before the last of its shove arrives.
     this.eng = engineOf(rig, gear); this.resp = 0; this.boost = 0;
-    this.ev = this.eng.lay === "ev";      // electric by what drives it now, whatever the rig left the factory with
+    this.ev = this.eng.lay === "ev"; this.box = new Gearbox(rig, this.eng);      // electric by what drives it now, whatever the rig left the factory with
     { const e = this.eng; this.respT = e.lay === "ev" ? 0 : e.fuel === "carb" ? 0.2 : e.fuel === "diesel" ? 0.18 : e.air === "na" ? 0 : 0.09; this.boostT = e.air === "twin" ? 0.32 : e.air === "turbo" ? 0.5 : 0; }
     this.rockMu = opts.rockMu || 1;        // slickrock grips better than loose rock
     // --- what the gear changes
@@ -757,13 +758,9 @@ export class Vehicle {
     const ql = 1 / Math.hypot(qx, qy, qz, qw);
     q[0] = qx * ql; q[1] = qy * ql; q[2] = qz * ql; q[3] = qw * ql;
     this._basis();
-    // engine note: a made-up gearbox, only for the tachometer and the sound
-    const top = tcLow ? vlim : 50, gears = this.ev ? 1 : 5;
-    let g = 1, frac = vd / top;
-    if (gears > 1) { g = Math.min(gears, 1 + Math.floor(Math.pow(Math.min(frac, 0.999), 0.8) * gears)); const lo = Math.pow((g - 1) / gears, 1.25), hi = Math.pow(g / gears, 1.25); frac = 0.25 + 0.75 * (frac - lo) / (hi - lo); }
-    this.gearNo = g;
-    const want = Math.max(0.12, Math.min(1, frac * 0.85 + thr * 0.15 + Math.min(0.3, spinMax * 0.04)));
-    this.rpm += (want - this.rpm) * Math.min(1, 8 * h);
+    // engine note: the gearbox in gearbox.js, only for the tachometer and the sound
+    this.rpm = this.box.step(Math.abs(vd), tcLow ? vlim : Math.max(50, paved ? vlim : 0), thr, input.brake || 0, spinMax, h);
+    this.gearNo = this.box.g; this.shiftN = this.box.n; this.shiftDir = this.box.dir; this.boxKind = this.box.kind;
   }
 
   _hit(amount, kind) {
