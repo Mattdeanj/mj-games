@@ -43,7 +43,7 @@ export function car(id, mats = {}) {
     glass: mat("Glass", 0x10161a, 0.3, 0.06, { transparent: true, opacity: 0.9 }),
     trim: mat("Trim", 0x101113, 0.2, 0.7),
     chrome: mat("Chrome", 0xd8dbde, 1, 0.12),
-    rubber: mat("Rubber", 0x161617, 0, 0.92),
+    rubber: mat("Rubber", 0x2f2f2e, 0, 0.8),
     steel: mat("Gunmetal", 0x3a3d42, 0.8, 0.4),
     rim: mat("Rim", 0x2a2c30, 0.9, 0.3),
     disc: mat("Disc", 0x6a6d72, 0.9, 0.45),

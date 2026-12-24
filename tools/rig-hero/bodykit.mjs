@@ -6,6 +6,7 @@ import * as T from "three";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
 import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import fs from "node:fs";
+import { drawTyre, bakeTree, pack } from "./detail.mjs";
 globalThis.FileReader ??= class {
   async readAsArrayBuffer(blob) {
     this.result = await blob.arrayBuffer();
@@ -205,40 +206,20 @@ function meshes(prefix) {
 
 // One road wheel: axle along X, outer face at +X, centred on the hub. r tyre radius, tw tread width.
 // `face(solid, lathe, h)` draws the wheel centre; the tyre is an all-terrain or (lug > 1) a bias-ply mud tyre.
-export function tyre(K, M, r, tw, { blocks = 30, lug = 1, rimR = 0.56 } = {}) {
+export function tyre(K, M, r, tw, { blocks = 30, lug = 1, rimR = 0.56, tread = null, wall = 1 } = {}) {
   const h = tw / 2,
     { solid } = K;
   const lathe = (m, pts, n = 72) => solid(m, new T.LatheGeometry(pts.map(([a, b]) => new T.Vector2(r * a, h * b)), n).rotateZ(-PI / 2));
-  lathe(M.rubber, [[rimR, 1], [rimR + 0.1, 1.03], [0.82, 1.0], [0.925, 0.9], [0.958, 0.7], [0.965, 0], [0.958, -0.7], [0.925, -0.9], [0.82, -1.0], [rimR + 0.1, -1.03], [rimR, -1], [rimR, 1]]);
-  const N = blocks;
-  for (let i = 0; i < N; i++) {
-    const a = (i * 2 * PI) / N;
-    if (lug === 0) {
-      // A racing tyre: square shouldered, with only shallow cross grooves.
-      solid(M.rubber, new T.BoxGeometry(h * 1.84, r * 0.008, r * 0.07).translate(0, r * 0.963, 0).rotateX(a));
-      for (const sx of [-1, 1]) solid(M.rubber, new T.BoxGeometry(0.01, r * 0.06, r * 0.04).translate(sx * h * 0.985, r * 0.9, 0).rotateX(a + PI / N));
-    } else if (lug > 1) {
-      // Deep staggered paddles that wrap the shoulder, like a swamp tyre.
-      for (const sx of [-1, 1]) {
-        solid(M.rubber, new T.BoxGeometry(h * 1.05, r * 0.05, r * 0.11).rotateY(sx * 0.42).translate(sx * h * 0.46, r * 0.972, 0).rotateX(a + (sx > 0 ? 0 : PI / N)));
-        solid(M.rubber, new T.BoxGeometry(0.03, r * 0.16, r * 0.1).translate(sx * h * 0.97, r * 0.86, 0).rotateX(a + (sx > 0 ? 0 : PI / N)));
-      }
-    } else {
-      for (const [x, wd, len, skew, ph] of [[0, 0.3, 0.115, 0.5, 0], [0.42, 0.3, 0.12, -0.35, 0.5], [-0.42, 0.3, 0.12, 0.35, 0.5]])
-        solid(M.rubber, new T.BoxGeometry(h * wd * 2 * 0.62, r * 0.05, r * len).rotateY(skew).translate(x * h, r * 0.972, 0).rotateX(a + (ph * 2 * PI) / N));
-      for (const sx of [-1, 1]) {
-        solid(M.rubber, new T.BoxGeometry(h * 0.36, r * 0.05, r * 0.105).rotateY(sx * 0.2).translate(sx * h * 0.83, r * 0.962, 0).rotateX(a + (sx > 0 ? 0 : PI / N)));
-        solid(M.rubber, new T.BoxGeometry(0.012, r * 0.085, r * 0.07).translate(sx * h * 0.985, r * 0.885, 0).rotateX(a + (sx > 0 ? 0 : PI / N)));
-      }
-    }
-  }
-  for (const [rad, x] of [[0.8, 1.012], [rimR + 0.15, 1.03], [rimR + 0.04, 1.018]]) for (const sx of [-1, 1]) solid(M.rubber, new T.TorusGeometry(r * rad, 0.004, 5, 64).rotateY(PI / 2), sx * h * x, 0, 0);
+  // the tyre itself is the detail kit's: a carcass with a moulded sidewall and a tread for the job
+  drawTyre((g) => solid(M.rubber, g), { R: r, tw, rimR, tread: tread || (lug === 0 ? "road" : lug >= 2 ? "monster" : lug > 1 ? "mt" : "at"), wall });
   return { h, lathe };
 }
 
 export async function save(root, rig, edit) {
+  if (!process.env.DRAFT) bakeTree(root); // light occluded in seams and under arches, in vertex colours
   let file = Buffer.from(await new GLTFExporter().parseAsync(root, { binary: true }));
   if (edit) file = edit(file);
+  file = pack(file);
   fs.writeFileSync(new URL("../../client/games/rig-hero/models/" + rig.id + ".glb", import.meta.url), file);
   let tris = 0;
   root.traverse((o) => o.isMesh && (tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3));

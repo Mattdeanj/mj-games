@@ -9,6 +9,7 @@
 // packed into the file.
 import * as T from "three";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
+import { drawTyre, bakeTree, pack } from "./detail.mjs";
 import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import fs from "node:fs";
 import zlib from "node:zlib";
@@ -36,7 +37,7 @@ const M = {
   glass: mat("Glass", 0x10171d, 0.3, 0.06, { transparent: true, opacity: 0.9 }),
   roof: mat("RoofGlass", 0x07090c, 0.4, 0.05, { transparent: true, opacity: 0.98 }),
   trim: mat("Trim", 0x17181b, 0.1, 0.62),
-  rubber: mat("Rubber", 0x1c1c1e, 0, 0.92),
+  rubber: mat("Rubber", 0x2f2f2e, 0, 0.8),
   steel: mat("Gunmetal", 0x3b3e43, 0.7, 0.42),
   alloy: mat("Alloy", 0xb9bec4, 0.9, 0.3),
   rim: mat("Rim", 0x565a61, 0.8, 0.36),
@@ -522,21 +523,8 @@ body.add(...meshes("Body"));
   const tw = 0.318,
     h = tw / 2;
   const lathe = (m, pts, n = 72) => solid(m, new T.LatheGeometry(pts.map(([a, b]) => new T.Vector2(r * a, h * b)), n).rotateZ(-PI / 2));
-  // Carcass: squared shoulders, a slightly crowned tread.
-  lathe(M.rubber, [[0.56, 1], [0.66, 1.03], [0.82, 1.0], [0.925, 0.9], [0.958, 0.7], [0.965, 0], [0.958, -0.7], [0.925, -0.9], [0.82, -1.0], [0.66, -1.03], [0.56, -1], [0.56, 1]]);
-  // Tread: three ribs of staggered blocks, open shoulder lugs that run onto the sidewall.
-  const N = 30;
-  for (let i = 0; i < N; i++) {
-    const a = (i * 2 * PI) / N;
-    for (const [x, wd, len, skew, ph] of [[0, 0.3, 0.115, 0.5, 0], [0.42, 0.3, 0.12, -0.35, 0.5], [-0.42, 0.3, 0.12, 0.35, 0.5]])
-      solid(M.rubber, new T.BoxGeometry(h * wd * 2 * 0.62, r * 0.05, r * len).rotateY(skew).translate(x * h, r * 0.972, 0).rotateX(a + (ph * 2 * PI) / N));
-    for (const sx of [-1, 1]) {
-      solid(M.rubber, new T.BoxGeometry(h * 0.36, r * 0.05, r * 0.105).rotateY(sx * 0.2).translate(sx * h * 0.83, r * 0.962, 0).rotateX(a + (sx > 0 ? 0 : PI / N)));
-      solid(M.rubber, new T.BoxGeometry(0.012, r * 0.085, r * 0.07).translate(sx * h * 0.985, r * 0.885, 0).rotateX(a + (sx > 0 ? 0 : PI / N)));
-    }
-  }
-  // Sidewall rings: the raised bands round the lettering and the rim guard.
-  for (const [rad, x] of [[0.8, 1.012], [0.71, 1.03], [0.6, 1.018]]) for (const sx of [-1, 1]) solid(M.rubber, new T.TorusGeometry(r * rad, 0.004, 5, 64).rotateY(PI / 2), sx * h * x, 0, 0);
+  // The tyre is the detail kit's: an all-terrain tread on a carcass with a moulded sidewall.
+  drawTyre((g) => solid(M.rubber, g), { R: r, tw, rimR: 0.56, tread: "at" });
   // Wheel barrel and the brake behind it.
   lathe(M.steel, [[0.54, 0.98], [0.57, 1.0], [0.575, 0.86], [0.5, 0.8], [0.5, -0.95], [0.57, -1.0], [0.54, -0.98], [0.47, -0.9], [0.47, 0.7], [0.54, 0.98]], 56);
   solid(M.alloy, new T.CylinderGeometry(r * 0.4, r * 0.4, 0.03, 40).rotateZ(PI / 2), h * 0.25, 0, 0);
@@ -660,9 +648,10 @@ function withMaps(glb, maps) {
   return Buffer.concat([head, jh, text, bh, bin]);
 }
 
+if (!process.env.DRAFT) bakeTree(root);
 const out = Buffer.from(await new GLTFExporter().parseAsync(root, { binary: true }));
-const file = withMaps(out, brushed());
+const file = pack(withMaps(out, brushed()));
 fs.writeFileSync(new URL("../../client/games/rig-hero/models/" + rig.id + ".glb", import.meta.url), file);
 let tris = 0;
-root.traverse((o) => o.isMesh && (tris += o.geometry.attributes.position.count / 3));
+root.traverse((o) => o.isMesh && (tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3));
 console.log(rig.id, file.length + " bytes", Math.round(tris) + " triangles");

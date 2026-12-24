@@ -87,6 +87,207 @@ export function fillet(pts, rad = 0, n = 4, open = false) {
 export const rect = (x, y, w, h, rad = 0, n = 4) => fillet([[x - w / 2, y - h / 2], [x + w / 2, y - h / 2], [x + w / 2, y + h / 2], [x - w / 2, y + h / 2]], rad, n);
 export const circle = (x, y, rad, n = 24) => seq(n, (i) => [x + rad * cos((i * 2 * PI) / n), y + rad * sin((i * 2 * PI) / n)]);
 
+// A moulded box: its top is smaller than its base.
+function taperBox(w, h, d, taper = 0.75) {
+  const g = new T.BoxGeometry(w, h, d),
+    p = g.attributes.position;
+  for (let i = 0; i < p.count; i++)
+    if (p.getY(i) > 0) {
+      p.setX(i, p.getX(i) * taper);
+      p.setZ(i, p.getZ(i) * taper);
+    }
+  g.computeVertexNormals();
+  return g;
+}
+// One tyre about the X axis, handed to `add` a geometry at a time: a carcass with a bulged, moulded sidewall (rim
+// guard, ribs, a band of raised blocks where the lettering sits, buttresses under the shoulder) and a tread.
+//   tread "at" all-terrain | "mt" mud | "bar" military | "monster" | "paddle" sand | "road" grooved | "slick"
+export function drawTyre(add, { R, tw, rimR = 0.52, tread = "at", pitches = 0, wall = 1 }) {
+  const h = tw / 2;
+  const put = (m, g) => add(g);
+  const M = { rubber: null };
+  const block = taperBox;
+  const outward = (g, pts) => {
+    // LatheGeometry about Y, then laid along X: make it face away from the middle of its outline
+    const cr = pts.reduce((t, q) => t + q[0], 0) / pts.length,
+      ca = pts.reduce((t, q) => t + q[1], 0) / pts.length,
+      p = g.attributes.position,
+      nn = g.attributes.normal;
+    let dot = 0;
+    for (let i = 0; i < p.count; i++) {
+      const rad = hypot(p.getX(i), p.getZ(i)) || 1e-9;
+      dot += ((nn.getX(i) * p.getX(i) + nn.getZ(i) * p.getZ(i)) / rad) * (rad - cr) + nn.getY(i) * (p.getY(i) - ca);
+    }
+    if (dot < 0) {
+      const ix = g.index.array;
+      for (let i = 0; i < ix.length; i += 3) [ix[i + 1], ix[i + 2]] = [ix[i + 2], ix[i + 1]];
+      for (let i = 0; i < nn.count; i++) nn.setXYZ(i, -nn.getX(i), -nn.getY(i), -nn.getZ(i));
+    }
+    return g.rotateZ(-PI / 2);
+  };
+  const lx = (m, pts) => {
+    const q = pts.map(([a, b]) => [a * R, b * h]);
+    add(outward(new T.LatheGeometry(q.map(([a, b]) => new T.Vector2(a, b)), 52), q));
+  };
+  const ring = (m, x, y, z, rad, t, { n = 44, k = 4 } = {}) => add(new T.TorusGeometry(rad, t, k, n).rotateY(PI / 2).translate(x, y, z));
+  const N0 = pitches || (tread === "monster" ? 16 : tread === "paddle" ? 12 : tread === "mt" ? 24 : tread === "bar" ? 22 : 30);
+  const deep = tread === "monster" ? 0.06 : tread === "paddle" ? 0.07 : tread === "mt" ? 0.045 : tread === "bar" ? 0.04 : tread === "at" ? 0.03 : 0.012;
+  const base = 1 - deep;
+    const sw = 1.03 + 0.04 * wall;
+    // one half of the carcass, from the bead out to the tread: [radius, how far out from the middle]
+    const half = [[rimR - 0.005, 0.8], [rimR + 0.02, 0.9], [rimR + 0.045, 0.97], [rimR + 0.075, 0.99], [rimR + 0.1, sw - 0.035], [mix(rimR, base, 0.42), sw - 0.008], [mix(rimR, base, 0.6), sw], [base - 0.13, sw - 0.012], [base - 0.075, 0.99], [base - 0.03, 0.91], [base - 0.006, 0.74], [base, 0.4], [base, 0]];
+    lx(M.rubber, [...half, ...half.slice(0, -1).reverse().map(([a, b]) => [a, -b])]);
+    const wallX = (rad) => {
+      let i = 0;
+      while (i < half.length - 2 && rad > half[i + 1][0]) i++;
+      return h * mix(half[i][1], half[i + 1][1], clamp((rad - half[i][0]) / (half[i + 1][0] - half[i][0])));
+    };
+    // the sidewall's moulding: a rim guard, two fine ribs, a band of raised blocks where the lettering sits, and
+    // buttresses running down from the shoulder
+    const span = base - rimR;
+    for (const sx of [-1, 1]) {
+      for (const [f, t] of [[0.2, 0.006], [0.34, 0.0028], [0.72, 0.0028]]) ring(M.rubber, sx * (wallX(rimR + span * f) + 0.001), 0, 0, R * (rimR + span * f), t, { axis: "x", n: 44, k: 4 });
+      const rm = rimR + span * 0.53,
+        bh = R * span * 0.22;
+      for (const arc of [0, PI]) {
+        let a = arc - 0.62;
+        for (const len of [0.07, 0.11, 0.05, 0.09, 0.12, 0.06, 0.1, 0.08, 0.11, 0.05, 0.09]) {
+          put(M.rubber, new T.BoxGeometry(0.006, bh, R * rm * len * 0.78).translate(sx * (wallX(rm) + 0.0015), R * rm, 0).rotateX(a + len / 2));
+          a += len + 0.012;
+        }
+      }
+      const nb = tread === "road" || tread === "slick" ? 0 : N0;
+      for (let i = 0; i < nb; i++) put(M.rubber, new T.BoxGeometry(0.007, R * span * 0.16, R * 0.022).translate(sx * (wallX(base - 0.11) + 0.001), R * (base - 0.11), 0).rotateX((i * 2 * PI) / nb));
+    }
+    const N = pitches || (tread === "monster" ? 16 : tread === "paddle" ? 12 : tread === "mt" ? 24 : tread === "bar" ? 22 : 30),
+      da = (2 * PI) / N,
+      top = R * (1 - deep / 2),
+      pl = R * da; // pitch length at the tread
+    const blk = (w, len, x, a, { skew = 0, hgt = deep * R + 0.002, tilt = 0, rad = top, taper = 0.82 } = {}) => {
+      const g = block(w, hgt, len, taper);
+      if (skew) g.rotateY(skew);
+      if (tilt) g.rotateZ(tilt);
+      g.translate(x, rad, 0).rotateX(a);
+      put(M.rubber, g);
+    };
+    for (let i = 0; i < N; i++) {
+      const a = i * da;
+      if (tread === "at") {
+        blk(h * 0.3, pl * 0.6, -h * 0.17, a, { skew: 0.42 });
+        blk(h * 0.3, pl * 0.6, h * 0.17, a + da / 2, { skew: 0.42 });
+        blk(h * 0.27, pl * 0.56, -h * 0.5, a + da / 2, { skew: -0.3 });
+        blk(h * 0.27, pl * 0.56, h * 0.5, a, { skew: -0.3 });
+        for (const sx of [-1, 1]) {
+          const o = sx > 0 ? 0 : da / 2;
+          blk(h * 0.3, pl * (i % 2 ? 0.58 : 0.7), sx * h * 0.83, a + o, { tilt: -sx * 0.16, rad: top - 0.004 });
+          blk(h * 0.1, pl * 0.5, sx * h * 0.99, a + o, { tilt: -sx * 1.25, rad: R * (base - 0.05), hgt: 0.014 });
+        }
+      } else if (tread === "mt") {
+        blk(h * 0.46, pl * 0.5, -h * 0.22, a, { skew: 0.5 });
+        blk(h * 0.46, pl * 0.5, h * 0.22, a + da / 2, { skew: 0.5 });
+        for (const sx of [-1, 1]) {
+          const o = sx > 0 ? da * 0.25 : da * 0.75;
+          blk(h * 0.42, pl * 0.56, sx * h * 0.78, a + o, { tilt: -sx * 0.2, skew: -sx * 0.25, rad: top - 0.005 });
+          blk(h * 0.14, pl * (i % 2 ? 0.5 : 0.36), sx * h * 1.0, a + o, { tilt: -sx * 1.2, rad: R * (base - 0.07), hgt: 0.022 });
+        }
+      } else if (tread === "monster") {
+        // a flotation tyre: deep bars in a V, a long one and a short one by turns, wrapping the shoulder
+        for (const sx of [-1, 1]) {
+          const o = sx > 0 ? 0 : da / 2;
+          blk(h * 1.0, pl * 0.36, sx * h * 0.52, a + o, { skew: sx * 0.62, taper: 0.8 });
+          blk(h * 0.5, pl * 0.3, sx * h * 0.7, a + o + da / 2, { skew: sx * 0.62, taper: 0.8 });
+          blk(h * 0.16, pl * 0.34, sx * h * 0.99, a + o + sx * 0.05, { tilt: -sx * 1.15, rad: R * (base - 0.08), hgt: 0.05 });
+        }
+      } else if (tread === "paddle") {
+        blk(h * 1.8, pl * 0.16, 0, a, { taper: 0.6, skew: 0 });
+      } else if (tread === "bar") {
+        // military bias-ply: chevron bars from the centre out over each shoulder
+        for (const sx of [-1, 1]) {
+          const o = sx > 0 ? 0 : da / 2;
+          blk(h * 1.0, pl * 0.42, sx * h * 0.5, a + o, { skew: sx * 0.5, taper: 0.86 });
+          blk(h * 0.12, pl * 0.4, sx * h * 0.99, a + o + sx * 0.02, { tilt: -sx * 1.2, rad: R * (base - 0.06), hgt: 0.02 });
+        }
+      }
+    }
+    if (tread === "road" || tread === "slick") {
+      // a road tyre: ribs between grooves round the tyre, with cross sipes on the shoulders
+      const ribs = tread === "slick" ? [[-0.86, 0.86]] : [[-0.9, -0.58], [-0.5, -0.1], [0.1, 0.5], [0.58, 0.9]];
+      for (const [a, b] of ribs) lx(M.rubber, [[base - 0.002, a], [1, a + 0.03], [1, b - 0.03], [base - 0.002, b]]);
+      if (tread === "road") for (let i = 0; i < 64; i++) for (const sx of [-1, 1]) put(M.rubber, new T.BoxGeometry(h * 0.16, 0.004, R * 0.03).rotateZ(-sx * 0.5).translate(sx * h * 0.93, R * (base - 0.012), 0).rotateX((i + (sx > 0 ? 0 : 0.5)) * ((2 * PI) / 64)));
+    }
+  return { h, base, deep };
+}
+
+// Short-range ambient occlusion for a whole model, written to vertex colours (multiplied into any already there).
+// Each child of the root (the body, a wheel, a moving part) is shaded by itself, so a wheel does not shade its arch.
+export function bakeTree(root, { reach = 0.16, strength = 0.75, rays = 28 } = {}) {
+  root.updateMatrixWorld(true);
+  const done = new WeakSet();
+  const dome = seq(rays, (i) => {
+    const z = (2 * (i + 0.5)) / rays - 1,
+      t = i * 2.399963,
+      q = sqrt(1 - z * z);
+    return new T.Vector3(q * cos(t), z, q * sin(t));
+  });
+  const ray = new T.Ray(),
+    p = new T.Vector3(),
+    nv = new T.Vector3();
+  for (const top of root.children) {
+    const meshes = [];
+    top.traverse((o) => o.isMesh && !o.material.transparent && o.geometry.attributes.normal && meshes.push(o));
+    if (!meshes.length) continue;
+    const inv = top.matrixWorld.clone().invert();
+    const parts = meshes.map((o) => {
+      const g = new T.BufferGeometry();
+      g.setAttribute("position", o.geometry.attributes.position.clone());
+      if (o.geometry.index) g.setIndex(o.geometry.index.clone());
+      return (g.index ? g.toNonIndexed() : g).applyMatrix4(new T.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+    });
+    const tree = new MeshBVH(mergeGeometries(parts));
+    for (const o of meshes) {
+      const g = o.geometry,
+        material = o.material;
+      if (material.emissiveIntensity !== 1 || done.has(g)) continue;
+      done.add(g);
+      const rel = new T.Matrix4().multiplyMatrices(inv, o.matrixWorld),
+        nm = new T.Matrix3().getNormalMatrix(rel);
+      const { position, normal, color } = g.attributes,
+        colors = new Float32Array(position.count * 3);
+      for (let i = 0; i < position.count; i++) {
+        p.fromBufferAttribute(position, i).applyMatrix4(rel);
+        nv.fromBufferAttribute(normal, i).applyMatrix3(nm).normalize();
+        ray.origin.copy(p).addScaledVector(nv, 0.002);
+        let total = 0,
+          occluded = 0;
+        for (const dir of dome) {
+          const wgt = dir.dot(nv);
+          if (wgt <= 0) continue;
+          total += wgt;
+          ray.direction.copy(dir);
+          const hit = tree.raycastFirst(ray, T.DoubleSide, 0.0004, reach);
+          if (hit) occluded += wgt * (1 - hit.distance / reach);
+        }
+        const k = pow(1 - strength * (occluded / max(total, 0.01)), 1.2);
+        for (let c = 0; c < 3; c++) colors[3 * i + c] = k * (color ? color.getComponent(i, c) : 1);
+      }
+      material.vertexColors = true;
+      g.setAttribute("color", new T.BufferAttribute(colors, 3));
+    }
+  }
+}
+// Compress a GLB the way the detailed rigs are (meshopt, names and materials kept) and return the bytes.
+export function pack(glb) {
+  const tmp = fs.mkdtempSync(os.tmpdir() + "/rig-");
+  try {
+    fs.writeFileSync(tmp + "/source.glb", glb);
+    const cli = fileURLToPath(new URL("./node_modules/gltfpack/cli.js", import.meta.url));
+    execFileSync(process.execPath, [cli, "-i", tmp + "/source.glb", "-o", tmp + "/out.glb", "-cc", "-kn", "-km", "-vpf", "-vp", "16", "-vn", "12"]);
+    return fs.readFileSync(tmp + "/out.glb");
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
 export function studio(id, opts = {}) {
   const rig = RIGS.find((r) => r.id === id),
     v = new Vehicle(rig, []);
@@ -315,81 +516,7 @@ export function studio(id, opts = {}) {
     const h = tw / 2,
       rr = R * rimR;
     const lx = (m, pts, o = {}) => lathe(m, pts.map(([a, b]) => [a * R, b * h]), { n: 52, ...o });
-    // carcass: bead, sidewall bulge, rounded shoulder, tread base
-    const deep = tread === "mt" ? 0.045 : tread === "bar" ? 0.04 : tread === "at" ? 0.03 : 0.012;
-    const base = 1 - deep;
-    const sw = 1.03 + 0.04 * wall;
-    // one half of the carcass, from the bead out to the tread: [radius, how far out from the middle]
-    const half = [[rimR - 0.005, 0.8], [rimR + 0.02, 0.9], [rimR + 0.045, 0.97], [rimR + 0.075, 0.99], [rimR + 0.1, sw - 0.035], [mix(rimR, base, 0.42), sw - 0.008], [mix(rimR, base, 0.6), sw], [base - 0.13, sw - 0.012], [base - 0.075, 0.99], [base - 0.03, 0.91], [base - 0.006, 0.74], [base, 0.4], [base, 0]];
-    lx(M.rubber, [...half, ...half.slice(0, -1).reverse().map(([a, b]) => [a, -b])]);
-    const wallX = (rad) => {
-      let i = 0;
-      while (i < half.length - 2 && rad > half[i + 1][0]) i++;
-      return h * mix(half[i][1], half[i + 1][1], clamp((rad - half[i][0]) / (half[i + 1][0] - half[i][0])));
-    };
-    // the sidewall's moulding: a rim guard, two fine ribs, a band of raised blocks where the lettering sits, and
-    // buttresses running down from the shoulder
-    const span = base - rimR;
-    for (const sx of [-1, 1]) {
-      for (const [f, t] of [[0.2, 0.006], [0.34, 0.0028], [0.72, 0.0028]]) ring(M.rubber, sx * (wallX(rimR + span * f) + 0.001), 0, 0, R * (rimR + span * f), t, { axis: "x", n: 44, k: 4 });
-      const rm = rimR + span * 0.53,
-        bh = R * span * 0.22;
-      for (const arc of [0, PI]) {
-        let a = arc - 0.62;
-        for (const len of [0.07, 0.11, 0.05, 0.09, 0.12, 0.06, 0.1, 0.08, 0.11, 0.05, 0.09]) {
-          put(M.rubber, new T.BoxGeometry(0.006, bh, R * rm * len * 0.78).translate(sx * (wallX(rm) + 0.0015), R * rm, 0).rotateX(a + len / 2));
-          a += len + 0.012;
-        }
-      }
-      const nb = tread === "road" || tread === "slick" ? 0 : (pitches || (tread === "mt" ? 24 : tread === "bar" ? 22 : 30));
-      for (let i = 0; i < nb; i++) put(M.rubber, new T.BoxGeometry(0.007, R * span * 0.16, R * 0.022).translate(sx * (wallX(base - 0.11) + 0.001), R * (base - 0.11), 0).rotateX((i * 2 * PI) / nb));
-    }
-    const N = pitches || (tread === "mt" ? 24 : tread === "bar" ? 22 : 30),
-      da = (2 * PI) / N,
-      top = R * (1 - deep / 2),
-      pl = R * da; // pitch length at the tread
-    const blk = (w, len, x, a, { skew = 0, hgt = deep * R + 0.002, tilt = 0, rad = top, taper = 0.82 } = {}) => {
-      const g = block(w, hgt, len, taper);
-      if (skew) g.rotateY(skew);
-      if (tilt) g.rotateZ(tilt);
-      g.translate(x, rad, 0).rotateX(a);
-      put(M.rubber, g);
-    };
-    for (let i = 0; i < N; i++) {
-      const a = i * da;
-      if (tread === "at") {
-        blk(h * 0.3, pl * 0.6, -h * 0.17, a, { skew: 0.42 });
-        blk(h * 0.3, pl * 0.6, h * 0.17, a + da / 2, { skew: 0.42 });
-        blk(h * 0.27, pl * 0.56, -h * 0.5, a + da / 2, { skew: -0.3 });
-        blk(h * 0.27, pl * 0.56, h * 0.5, a, { skew: -0.3 });
-        for (const sx of [-1, 1]) {
-          const o = sx > 0 ? 0 : da / 2;
-          blk(h * 0.3, pl * (i % 2 ? 0.58 : 0.7), sx * h * 0.83, a + o, { tilt: -sx * 0.16, rad: top - 0.004 });
-          blk(h * 0.1, pl * 0.5, sx * h * 0.99, a + o, { tilt: -sx * 1.25, rad: R * (base - 0.05), hgt: 0.014 });
-        }
-      } else if (tread === "mt") {
-        blk(h * 0.46, pl * 0.5, -h * 0.22, a, { skew: 0.5 });
-        blk(h * 0.46, pl * 0.5, h * 0.22, a + da / 2, { skew: 0.5 });
-        for (const sx of [-1, 1]) {
-          const o = sx > 0 ? da * 0.25 : da * 0.75;
-          blk(h * 0.42, pl * 0.56, sx * h * 0.78, a + o, { tilt: -sx * 0.2, skew: -sx * 0.25, rad: top - 0.005 });
-          blk(h * 0.14, pl * (i % 2 ? 0.5 : 0.36), sx * h * 1.0, a + o, { tilt: -sx * 1.2, rad: R * (base - 0.07), hgt: 0.022 });
-        }
-      } else if (tread === "bar") {
-        // military bias-ply: chevron bars from the centre out over each shoulder
-        for (const sx of [-1, 1]) {
-          const o = sx > 0 ? 0 : da / 2;
-          blk(h * 1.0, pl * 0.42, sx * h * 0.5, a + o, { skew: sx * 0.5, taper: 0.86 });
-          blk(h * 0.12, pl * 0.4, sx * h * 0.99, a + o + sx * 0.02, { tilt: -sx * 1.2, rad: R * (base - 0.06), hgt: 0.02 });
-        }
-      }
-    }
-    if (tread === "road" || tread === "slick") {
-      // a road tyre: ribs between grooves round the tyre, with cross sipes on the shoulders
-      const ribs = tread === "slick" ? [[-0.86, 0.86]] : [[-0.9, -0.58], [-0.5, -0.1], [0.1, 0.5], [0.58, 0.9]];
-      for (const [a, b] of ribs) lx(M.rubber, [[base - 0.002, a], [1, a + 0.03], [1, b - 0.03], [base - 0.002, b]]);
-      if (tread === "road") for (let i = 0; i < 48; i++) for (const sx of [-1, 1]) put(M.rubber, new T.BoxGeometry(h * 0.2, 0.012, R * 0.035).translate(sx * h * 0.94, R * (base - 0.006), 0).rotateX((i + (sx > 0 ? 0 : 0.5)) * ((2 * PI) / 48)));
-    }
+    const { base } = drawTyre((g) => put(M.rubber, g), { R, tw, rimR, tread, pitches, wall });
     // rim: outer lip, bead seats and barrel (drawn inside and out)
     const hw = 0.8,
       lipR = lip ?? 0.035;
