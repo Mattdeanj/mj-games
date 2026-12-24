@@ -75,6 +75,7 @@ export class Hud {
       const rt = this.act.untumble = key("Reset Tumbler", "Trade the Batpod back for a whole Tumbler, right here", ""); rt.onclick = () => game.resetTumbler(); rt.hidden = true; acts.append(rt); }
     const rt = this.act.retry = key("Retry obstacle", "Start this obstacle again from its beginning. No time added.", "Y"); rt.onclick = () => game.retry(); rt.hidden = true; acts.append(rt);
     const rst = key("Back to trail", "Put the rig back on the trail. Costs 30 seconds.", "⌫"); rst.onclick = () => game.reset(); acts.append(rst); this.act.reset = rst;
+    const sw = this.act.swap = key("Change rig", "Change your rig or its gear right here, without leaving the trail", ""); sw.onclick = () => game.app.swap(); acts.append(sw);
     const cam = key("Camera", "Change the view", "C"); cam.onclick = () => game.nextCamera(); acts.append(cam);
     // the gear keys fold away too, behind one small key, and the choice is remembered
     const fold = this.actsFold = key("▾", "Hide these keys"); fold.classList.add("acts-fold"); fold.onclick = () => this.showActs(); acts.append(fold);

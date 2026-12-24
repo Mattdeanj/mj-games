@@ -17,9 +17,11 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
       dead centre, the curve and the return speed against it (`js/input.js`). Consider a "steering sensitivity" setting.
 - [x] Off road at speed, first half (washboard and whoops on made-up ground): done 2026-12-24, see "Off road at
       speed" in `docs/rig-hero.md`.
-- [ ] Off road at speed, second half: the same on real ground. Run `rough.mjs`-style drives on five trails at 20 to
-      35 mph, find where a rig still snaps sideways or rolls (Hell's Revenge metre 1200 is one) and why. A Jimny still
-      flies 0.7 s through 0.3 m whoops at 25 mph; decide whether that is right (it is close to what the speed gives).
+- [x] Off road at speed, second half (real ground): done 2026-12-24, see "Off road at speed on real ground" in
+      `docs/rig-hero.md`. Landing in a bend no longer trips the rig.
+- [ ] Charging a ledge at 15 to 20 mph with the wheel hard over still rolls a rig slowly onto its side (Hell's Revenge
+      metre 3408). It is below the speed where the aids work. Decide whether that is right or whether the aids
+      should reach lower when the rig is already leaning.
 - [ ] Crawling: wheel placement feedback. A lifted or spinning wheel should be obvious (sound, HUD wheel lamps), and
       easing the throttle should recover grip the way it does in a real rig.
 - [x] Downhill: done 2026-12-24, see "Steep descents" in `docs/rig-hero.md`.
@@ -29,7 +31,8 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 - [ ] For the owner to decide, not for a run: should trail control (Crawl Control) work a bogged rig out of sand, as
       Toyota's does? Today it crawls at 1.5 mph, which is exactly what bogs a rig. And should a gentle start on level
       sand or snow get a stopped rig going without airing down? Today it does not.
-- [ ] 911 GT3 RS after a quick half turn of the wheel at 50 mph: the yaw takes 3.2 s to die away (Wrangler 0.4 s).
+- [x] 911 GT3 RS after a quick half turn at 50 mph: measured 2026-12-24, it settles in 0.23 s on flat ground. The 3.2 s
+      was the test (the car had left the paved strip). Nothing to change.
 - [ ] Camera at speed on circuits: look-ahead into corners, less lag behind a fast car.
 - [ ] Grave Digger rear steering (the real truck steers both axles).
 
@@ -55,3 +58,4 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 - 2026-12-24 05:35 Denver. Off road at speed: the tyre soaks up quick wheel movement (`TYRE_SOAK`, `TYRE_TAU`) and the bump stop no longer springs back (`STOP_BACK`), both only at speed. Washboard body shake at 25 mph: Wrangler 0.66 to 0.34 g, Jimny 0.49 to 0.31 g; Jimny air time through whoops at 25 mph 1.5 to 0.7 s. Checked: rough-ground script on three rigs, one-sided bump (better again: Jimny 4 degrees at 40 mph), cornering grip and manoeuvres unchanged, rig cards, `obstacles.mjs t34` (4 of 5 as before), `all-trails jeep-wrangler-jl t34` (1 reset, 0 undriveable; was 2 and 0), syntax, tsc. Two versions were thrown away on the way: a hard switch on the bump stop and a filtered damper both left the stock Wrangler stuck near metre 5290 of Hell's Revenge.
 - 2026-12-24 06:10 Denver. Steep descents: engine braking now works against the slope (`EB_LOW`, `EB_HIGH`, `EB_GAIN`), with the feet off and with the pedal just touched, and the brakes are anti-lock from a walking pace (`ABS_FROM`). Wrangler in low range, feet off: 5 / 7 / 10 / 20 mph on 15 / 25 / 32 / 36 degrees became 2 mph on all four; pedal just touched on 25 degrees: 50 mph became 5 mph. Full brake on a 32 degree side-tilted ramp: slewed 94 degrees, now 6. Checked: ramp script on two rigs, manoeuvres on the flat unchanged, rig cards, `obstacles.mjs t34` (5 of 5), `all-trails jeep-wrangler-jl t34` (3 resets, 0 undriveable), syntax, tsc.
 - 2026-12-24 07:25 Denver. Two items. Soft ground was measured and left alone (it does what was asked; three soft trails driven end to end with no resets). Braking straight now holds the rig's heading (`BRAKE_HOLD`): on a 2% camber from 60 mph the 911 turned 3.7 degrees and now 0.8, the Corvette 4.1 to 0.7, the Wrangler 4.0 to 2.8; on the drag strip the 911's 6 degrees is 0. Checked: headless braking script on five rigs, manoeuvres, rig cards, `obstacles.mjs t34` (5 of 5), `all-trails jeep-wrangler-jl t34` (3 resets, 0 undriveable, as last run), syntax, tsc.
+- 2026-12-24 08:45 Denver. Off road at speed on real ground: side grip stops growing past twice a tyre's resting load (`LAT_LOAD`) and a rig up on one side lets go (`TIP_*`), both only at speed. Wrangler over a crest in a bend at 35 mph leans 14 degrees (was 20), Jimny on a side slope 15 (was 27); three Hell's Revenge rollover spots gone. The 911 settle item was a test fault. Checked: grip unchanged, obstacles 5/5, all-trails t34 3 resets 0 undriveable, mechanics, syntax, tsc.

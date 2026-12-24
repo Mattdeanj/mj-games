@@ -154,8 +154,10 @@ class App {
   }
 
   // ---------------------------------------------------------------- garage
-  garage() {
-    const bar = el("div", "bar"); bar.append(btn("Back", "key-small", () => this.home()), el("h2", null, "Garage"));
+  // onTrail: opened from the rig controls in the middle of a trail. "Drive on" sets the chosen build down where the old one stood.
+  garage(onTrail) {
+    const bar = el("div", "bar"); bar.append(onTrail ? btn("Drive on", "key-amber", () => this.swapDone()) : btn("Back", "key-small", () => this.home()), el("h2", null, onTrail ? "Change rig or gear" : "Garage"));
+    if (onTrail) bar.append(Object.assign(el("p", "sub", this.net ? "Pick a rig and its gear, then Drive on. Your friends see the new rig." : "Pick a rig and its gear, then Drive on. You are set back down where you were, or at the start of the obstacle you are on."), { style: "flex-basis:100%;margin:0" }));
     const wrap = el("div", "garage"), left = el("div"); left.style.display = "flex"; left.style.flexDirection = "column"; left.style.gap = "10px";
     const grid = el("div", "rig-grid"), detail = el("div", "panel rig-detail");
     const fmt = (x, d) => d ? x.toFixed(d).replace(/\.0+$/, "") : Math.round(x).toLocaleString("en-US");
@@ -206,6 +208,28 @@ class App {
     left.append(el("h3", null, "Rig"), grid, ch, cr);
     wrap.append(left, detail);
     this.show(bar, wrap, gh, gg); draw(); drawGear();
+  }
+
+  // Change rig or gear without leaving the trail: the run holds still behind the Garage, then carries on in the new build.
+  swap() {
+    const g = this.game; if (!g || g.done || g.busy > 0 || this._swap) return;
+    g.paused = true; this.sound.update(g.veh, true);
+    this._swap = { rig: this.save.rig, gear: this.save.gear.join(), convoy: this.save.convoy || "" };
+    this.hudEl.hidden = true; this.garage(true);
+  }
+  async swapDone() {
+    const g = this.game, was = this._swap; if (!g || !was || this._swapBusy) return;
+    const same = was.rig === this.save.rig && was.gear === this.save.gear.join() && (this.net || was.convoy === (this.save.convoy || ""));
+    if (same) { this._swap = null; this.menu.hidden = true; this.menu.innerHTML = ""; this.hudEl.hidden = false; g.paused = false; g.last = performance.now(); return; }
+    this._swapBusy = true;
+    try {
+      const snap = g.snapshot(), n = this.net;
+      // in a room the seat is taken again with the new rig, so everyone else's game swaps the model
+      if (n && n.code) { try { await n._seat("join", { code: n.code, revive: true, trail: n.trail }, this._me()); } catch (e) { this.openSheet(el("h2", null, "Couldn't change rig"), el("p", "sub", String(e.message || e)), btn("OK", "key-amber", () => this.closeSheet())); return; } }
+      this._swap = null;
+      await this.drive(g.trailId);
+      if (this.game && this.game !== g) { this.game.resume(snap); const r = this.game.rig; this.game.hud.say("Now in the " + r.name + ". Your progress is kept" + (this.game.skipped && !snap.skipped ? "; with two builds in one run the time will not count as a record." : "."), 6); }
+    } finally { this._swapBusy = false; }
   }
 
   how() {

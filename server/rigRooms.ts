@@ -87,7 +87,7 @@ function seat(room: Room, socket: RigSocket, p: Json): Driver {
 export function handleRig(socket: RigSocket, ev: string, p: Json): Json {
   switch (ev) {
     case 'create': {
-      if (!idOk(p.trail, /^t\d{1,3}$/)) return { error: 'Pick a trail first.' };
+      if (!idOk(p.trail, /^[tk]\d{1,3}$/)) return { error: 'Pick a trail first.' };
       if (!idOk(p.rig, /^[a-z0-9-]{1,40}$/)) return { error: 'Pick a rig first.' };
       leave(socket); sweep();
       if (rooms.size >= MAX_ROOMS) return { error: 'The server is full right now. Try again in a few minutes.' };
@@ -101,7 +101,7 @@ export function handleRig(socket: RigSocket, ev: string, p: Json): Json {
       let room = rooms.get(code);
       // A driver coming back after a dropped connection finds the room gone if they were the last one in it, or if the
       // host that held it was restarted (on a serverless host a connection lasts minutes). They open it again as it was.
-      if (!room && p.revive && code.length === 4 && idOk(p.trail, /^t\d{1,3}$/) && idOk(p.rig, /^[a-z0-9-]{1,40}$/)) {
+      if (!room && p.revive && code.length === 4 && idOk(p.trail, /^[tk]\d{1,3}$/) && idOk(p.rig, /^[a-z0-9-]{1,40}$/)) {
         sweep();
         if (rooms.size >= MAX_ROOMS) return { error: 'The server is full right now. Try again in a few minutes.' };
         room = { code, trail: p.trail, drivers: new Map(), created: now(), updated: now(), nextId: 1 };
