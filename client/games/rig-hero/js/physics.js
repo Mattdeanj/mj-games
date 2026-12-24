@@ -23,6 +23,7 @@ export const SWAY_AUTO_MS = 20.1, TURN_ASSIST_MS = 5.4;
 import { SURFACES, MODES, DIRT, GRAVEL, ROCK, SAND, MUD, SNOW, BED, ASPHALT } from "./surfaces.js";
 import { engineOf, fitOf } from "./rigs.js";
 import { Gearbox } from "./gearbox.js";
+import { curveOf } from "./powertrain.js";
 import { PRESSURES } from "./rigs.js";
 
 const G = 9.81;
@@ -38,7 +39,7 @@ export class Vehicle {
     // The engine decides how the throttle answers: an electric motor gives its torque at once, a petrol engine a beat
     // later, a carburettor or a diesel later still, and a turbo has to build boost before the last of its shove arrives.
     this.eng = engineOf(rig, gear); this.resp = 0; this.boost = 0;
-    this.ev = this.eng.lay === "ev"; this.box = new Gearbox(rig, this.eng);      // electric by what drives it now, whatever the rig left the factory with
+    this.ev = this.eng.lay === "ev"; this.curve = curveOf(this.eng); this.box = new Gearbox(rig, this.eng, this.curve); this._pull = [1, 1, 1];      // electric by what drives it now, whatever the rig left the factory with
     { const e = this.eng; this.respT = e.lay === "ev" ? 0 : e.fuel === "carb" ? 0.2 : e.fuel === "diesel" ? 0.18 : e.air === "na" ? 0 : 0.09; this.boostT = e.air === "twin" ? 0.32 : e.air === "turbo" ? 0.5 : 0; }
     this.rockMu = opts.rockMu || 1;        // slickrock grips better than loose rock
     // --- what the gear changes
@@ -365,14 +366,17 @@ export class Vehicle {
     const dmg = this.zip > 0 ? 0 : this.damage;
     const hurt = dmg > 66 ? 0.72 : dmg > 33 ? 0.88 : 1;
     const ratio = tcLow ? this.low : 1;
-    let Fmax = Math.min(this.tq * ratio / r, this.power / Math.max(vd, 0.6)) * hurt;
+    const paved = world.meta && world.meta.paved, vlim = tcLow ? 15 * 2.72 / this.low * (this.ev ? 1.3 : 1) : paved ? this.rig.vmax || Math.max(62, 20 + Math.sqrt(this.power / 1000) * 2.65) : 62;
+    // The most the engine can push with right now: its torque and its power at the revs this gear puts it at (the curve in
+    // powertrain.js, the gear in gearbox.js), through the range. Power builds toward the redline and falls back at a change.
+    const boxTop = tcLow ? vlim : Math.max(50, paved ? vlim : 0), pl = this.box.pull(this.curve, Math.abs(vd), boxTop, this._pull, tcLow);
+    let Fmax = Math.min(this.tq * ratio / r * pl[0], this.power * pl[1] / Math.max(vd, 0.6)) * pl[2] * hurt;
     // The Tumbler's jet: with the pedal on the stop it lights, and doubles the power and the torque.
     this.jetOn = (!!this.rig.jet || !!this.rig.rocket || this.afterburner) && Math.abs(drive) > 0.96 && this.stalled <= 0;
     if (this.jetOn) Fmax *= 2;
     // Nitrous: while the shot lasts, half as much force again, on the pedal or off the line.
     if (this.nitro > 0) Fmax *= NITRO_GAIN;
     // On a paved circuit a rig runs to the top speed its power would give it (the trails hold everything to 62 m/s).
-    const paved = world.meta && world.meta.paved, vlim = tcLow ? 15 * 2.72 / this.low * (this.ev ? 1.3 : 1) : paved ? this.rig.vmax || Math.max(62, 20 + Math.sqrt(this.power / 1000) * 2.65) : 62;
     Fmax *= Math.max(0, Math.min(1, (vlim - vd) / 2));
     // throttle feel by terrain mode
     const expo = this.mode === "rock" ? 1.7 : this.mode === "slippery" ? 1.5 : this.mode === "sand" ? 0.8 : 1.15;
@@ -759,7 +763,7 @@ export class Vehicle {
     q[0] = qx * ql; q[1] = qy * ql; q[2] = qz * ql; q[3] = qw * ql;
     this._basis();
     // engine note: the gearbox in gearbox.js, only for the tachometer and the sound
-    this.rpm = this.box.step(Math.abs(vd), tcLow ? vlim : Math.max(50, paved ? vlim : 0), thr, input.brake || 0, spinMax, h);
+    this.rpm = this.box.step(Math.abs(vd), boxTop, thr, input.brake || 0, spinMax, h, this.load, tcLow);
     this.gearNo = this.box.g; this.shiftN = this.box.n; this.shiftDir = this.box.dir; this.boxKind = this.box.kind;
   }
 

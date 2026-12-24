@@ -3,6 +3,8 @@ import * as THREE from "../vendor/three.module.min.js";
 import { GarageView } from "./garage-view.js";
 import { RIGS, RIG, GEAR, GEAR_BY_ID, DEFAULT_GEAR, GEAR_SLOTS, engineOf, tireChoices, fitIds, LIFTS, engineChoices } from "./rigs.js";
 import { TERRAIN_NAMES } from "./surfaces.js";
+import { curveOf } from "./powertrain.js";
+import { boxOf } from "./gearbox.js";
 import { Input } from "./input.js";
 import { Sound } from "./audio.js";
 import { Game } from "./game.js";
@@ -217,6 +219,7 @@ class App {
         const engs = engineChoices(r), cur = engs.find(e => e.id === (f.engine || "")) || engs.find(e => e.stock), was = !!r.ev;
         const what = cur.stock ? "Stock: " + cur.name : cur.name + ": " + cur.hp.toLocaleString("en-US") + " hp, " + cur.lbft.toLocaleString("en-US") + " lb-ft" + (cur.lay === "ev" ? (was ? "" : ". Electric now: no gears, instant torque, motor whine") : was ? ". It burns fuel now: gears, revs and an exhaust note" : "");
         scale("Engine", what, engs.map(e => e.id), cur.id, o => { const e = engs.find(x => x.id === o); return [e.stock ? "Stock" : e.short, e.hp.toLocaleString("en-US") + " hp"]; }, o => set("engine", o), "fit-eng");
+        fitBox.append(this.dyno(r));
       }
     };
     const gh = el("h3"), gg = el("div", "gear-grid");
@@ -238,6 +241,25 @@ class App {
     // and gear scroll under it, so every change is seen as it is made
     wrap.append(left);
     this.show(bar, wrap, pic, detail, fitBox, gh, gg); draw(); drawFit(); drawGear();
+  }
+
+  // The engine's dyno sheet for the build as it stands: torque and horsepower against revs, from the same curve the
+  // driving model pulls with (powertrain.js), with both peaks marked.
+  dyno(r) {
+    const e = engineOf(r, this.build()), c = curveOf(e), st = rigStats(r, this.build()), box = boxOf(r, e), W = 320, H = 132, L = 8, R = 8, T = 16, B = 18, wrap = el("div", "dyno");
+    const n = x => Math.round(x).toLocaleString("en-US");
+    if (c.ev) { wrap.append(el("div", "sub", "Electric: all " + n(st.lbft) + " lb-ft from a standstill, then a steady " + n(st.hp) + " hp. One gear, no curve to climb.")); return wrap; }
+    const x0 = e.idle / e.red, X = x => L + (x - x0) / (1 - x0) * (W - L - R), top = Math.max(st.hp, st.lbft) * 1.08, Y = v => H - B - v / top * (H - T - B);
+    const line = f => { let d = ""; for (let i = 0; i <= 60; i++) { const x = x0 + (1 - x0) * i / 60; d += (i ? "L" : "M") + X(x).toFixed(1) + " " + Y(f(x)).toFixed(1); } return d; };
+    const dot = (x, v, cls) => '<circle class="' + cls + '" cx="' + X(x).toFixed(1) + '" cy="' + Y(v).toFixed(1) + '" r="3.2"/>';
+    const ticks = [0, 0.25, 0.5, 0.75, 1].map(k => { const rpm = e.idle + (e.red - e.idle) * k, x = X(x0 + (1 - x0) * k); return '<line class="g" x1="' + x.toFixed(1) + '" y1="' + T + '" x2="' + x.toFixed(1) + '" y2="' + (H - B) + '"/><text x="' + x.toFixed(1) + '" y="' + (H - 5) + '" text-anchor="' + (k === 0 ? "start" : k === 1 ? "end" : "middle") + '">' + (rpm >= 10000 ? (rpm / 1000).toFixed(0) + "k" : n(Math.round(rpm / 100) * 100)) + "</text>"; }).join("");
+    const svg = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Torque and horsepower against engine speed">' + ticks +
+      '<path class="tq" d="' + line(x => c.tn(x) * st.lbft) + '"/><path class="hp" d="' + line(x => c.pn(x) * st.hp) + '"/>' + dot(c.xT, st.lbft, "tq") + dot(c.xP, st.hp, "hp") + "</svg>";
+    const key = el("div", "dyno-key"); key.innerHTML = '<span class="hp"><i></i>' + n(st.hp) + " hp at " + n(Math.round(c.xP * e.red / 100) * 100) + ' rpm</span><span class="tq"><i></i>' + n(st.lbft) + " lb-ft at " + n(Math.round(c.xT * e.red / 100) * 100) + " rpm</span>";
+    const pic = el("div"); pic.innerHTML = svg;
+    const names = { auto: "automatic", manual: "manual", dct: "twin-clutch", seq: "race sequential" };
+    wrap.append(key, pic.firstChild, el("div", "sub", box.n + "-speed " + (names[box.kind] || "") + ". The rig pulls with this curve: hardest near the power peak, and each change up drops the revs back down it."));
+    return wrap;
   }
 
   // Change rig or gear without leaving the trail: the run holds still behind the Garage, then carries on in the new build.
