@@ -220,7 +220,12 @@ export class EngineVoice {
     // the top taken down and the bottom lifted (see the notes at the head of this file); open pipes keep more of the top
     const hs = ctx.createBiquadFilter(); hs.type = "highshelf"; hs.frequency.value = 3200; hs.gain.value = -7 + Math.min(4, (P.open - 1) * 2.5); last.connect(hs);
     const ls = ctx.createBiquadFilter(); ls.type = "lowshelf"; ls.frequency.value = 160; ls.gain.value = 2.5; hs.connect(ls);
-    const trim = this.trim = ctx.createGain(); trim.gain.value = 0.78; ls.connect(trim); trim.connect(this.cut);
+    const trim = this.trim = ctx.createGain(); trim.gain.value = 0.78; ls.connect(trim);
+    // headroom: the loudest peaks (a big V8 with every upgrade) are rounded off just under full scale instead of
+    // clipping. Anything under three quarters of full scale passes untouched.
+    { const pre = ctx.createGain(), sh = ctx.createWaveShaper(), post = ctx.createGain(), cv = new Float32Array(1025); pre.gain.value = 0.5; post.gain.value = 2;
+      for (let i = 0; i < 1025; i++) { const x = i / 512 - 1, a = Math.abs(x); cv[i] = Math.sign(x) * (a < 0.76 ? a : 0.76 + 0.12 * Math.tanh((a - 0.76) / 0.12)); }
+      sh.curve = cv; trim.connect(pre); pre.connect(sh); sh.connect(post); post.connect(this.cut); }
     const nz = (type, f, q, to) => { const s = keep(ctx.createBufferSource()), fl = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noise; s.loop = true; fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.value = 0; s.connect(fl); fl.connect(g); g.connect(to || this.out); s.start(0, Math.random()); return [fl, g]; };
     const osc = (type, to) => { const o = keep(ctx.createOscillator()), g = ctx.createGain(); o.type = type; g.gain.value = 0; o.connect(g); g.connect(to); o.start(); return [o, g]; };
     [this.inf, this.ing] = nz("bandpass", 420, 0.9, this.cut);                       // air going in
