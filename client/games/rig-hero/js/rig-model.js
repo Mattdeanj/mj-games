@@ -4,6 +4,7 @@ import { detailedRig } from "./wrangler.js";
 import * as THREE from "../vendor/three.module.min.js";
 import { GLTFLoader } from "../vendor/GLTFLoader.js";
 import { MUD, SAND, DIRT, GRAVEL } from "./surfaces.js";
+import { gearLooks } from "./gear-looks.js";
 
 const detailedIds = new Set(["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx", "mercedes-g-class"]);
 
@@ -355,6 +356,8 @@ export function buildRig(rig, veh, gear, scene) {
     detailedIds.has(rig.id) && finishes.has("Crystal")
       ? detailedRig(rig.id, root, shell, wheels, shocks, axles, steel, veh, finishes, coating)
       : null;
+  // Gear the stock models do not show (portals, tyres, diff covers, scoop, cage).
+  const looks = gearLooks({ rig, veh, has, root, body, shell, wheels, axles, finishes, Y });
   if (detail)
     root.traverse((o) => {
       if (o.isMesh) o.receiveShadow = !o.material.transparent;
@@ -406,6 +409,7 @@ export function buildRig(rig, veh, gear, scene) {
       ax.children[0].scale.set(1 / v1.distanceTo(v2), 1, 1);
       ax.quaternion.setFromUnitVectors(_x, v2.sub(v1).normalize());
     }
+    looks.sync();
     detail?.sync(distance, dt);
   }
   function dispose() {

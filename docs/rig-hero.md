@@ -464,7 +464,9 @@ The owner wants no breaks or damage, so no card may depend on something failing.
   (`TerrainView.rockMaterial`, `shadeRock`) so it has the same colour, photo grain, light, wet and tyre tracks: no seam.
 - After any change to shapes run every trail's `tests/obstacles.mjs`; lower what fails with
   `node tools/rig-hero/obstacles-ease.mjs <trail> "<name>" 0.85` (`eased` is kept on the obstacle).
+- Engines (2026-12-23): `ENGINES` in `js/rigs.js` gives each rig its real engine (layout, turbo, fuel, idle, redline; from memory, not a fetched sheet); `engineOf(rig, gear)` returns it, or a V8 when the V8 Swap card is fitted. `js/engine-sound.js` builds the voice from it: baked loops of exhaust pulses in the engine's firing order (two loops, low and high revs, cross-faded), intake roar, diesel knock, turbo whistle with blow-off or wastegate flutter, overrun pops on the loud V8s, motor whine tied to road speed for electric rigs. Check: `node tests/engine-sound.mjs` ("Engine sound check passed."; it checks levels, not how it sounds: nobody has listened to it yet). `physics.js` uses the same engine for throttle response: electric and plain petrol answer at once, carburettor and diesel a beat later, turbos build boost (`respT`, `boostT`).
 - iPhone sound: the ring/silent switch mutes Web Audio. `Sound.unlock()` (every touch) sets `navigator.audioSession.type = "playback"` and keeps a silent looping `<audio>` playing so the game is heard on silent. Not yet confirmed on a real iPhone.
+- Steering pad: the knob runs the whole track (end of track = full lock). A locked axle caps the steering (`LOCK_STEER` in `js/physics.js`: front 0.7, rear 0.86 of full lock, multiplied when both; `veh.steerLimit()`), and the pad shows it as hatched red stops at both ends. This is on top of `LOCK_SCRUB`. 0.62 for the front failed three obstacles.
 - Feel: the camera is steady. The jolt from hits, the tremble on rough ground, the speed zoom and pull-back and the
   look into the turn were removed on 2026-12-23 (the owner: "I do not like the camera shaking and moving"); do not
   bring them back. One finger on the view drags the camera round, two fingers pinch it nearer or farther (mouse wheel
@@ -535,3 +537,40 @@ simulated twice, so nothing can disagree about who climbed what.
   one instance's memory; if two friends ever land on different instances, the fix is a shared store (Redis).
 - Check before pushing a change to either: `node tools/vercel-build.mjs /tmp/vsite` then, from the game folder,
   `SITE=/tmp/vsite FN=1 node tests/online.mjs`.
+
+## Gear that shows on the rig (`js/gear-looks.js`)
+
+Every gear card must be visible on the rig and change how it drives (the owner's rule). The cards the stock
+models do not show are drawn by `gearLooks()`, called from `buildRig` in `js/rig-model.js`. It adds parts on top
+of whatever model is loaded, and measures the model (ray casts for the bonnet, roof and back bumper, the tyre's
+own size) instead of trusting the rig's nominal dimensions, so it works on every rig.
+
+- Portal axles: a gear case inboard of each hub; the axle beam is drawn `PORTAL_DROP` above the wheel centres.
+- Mud tyres: staggered shoulder lugs and side biters. Studded tyres: rows of studs and a pale sidewall band.
+- Air lockers: red diff covers and a blue air line. Limited slip: finned cover. Re-gear: gold cover with a tag.
+- V8 swap: a blower through the bonnet and twin exhaust tips each side under the back bumper.
+- Tow strap: a rolled strap and shackle at the back. Roll cage on a closed body: an outside cage over the roof.
+
+Check with pictures after changing it: every playable rig, gear on, from the front, back, side, above and low
+from each end (the parts under the rig only show from there).
+
+## Soft ground needs momentum
+
+Sand, mud and snow let a tyre that keeps moving ride on top and swallow one that crawls: below `SOFT_SLOW` m/s a
+tyre settles `SOFT_SETTLE` m deeper (times the ground's softness, the tyre's ground pressure and what airing
+down saves), and the drag of that rut stops the rig. By `SOFT_FAST` m/s it is riding on top. Mud tyres settle
+about half as deep in mud; snow settles deeper than its softness alone. `tests/mechanics.mjs` checks it: crawling
+into level sand or mud bogs a stock Wrangler at street pressure, arriving with speed carries it across, airing
+down lets it crawl across sand, and mud tyres keep going in mud. Lunchbox Headwall (Fins and Things) was eased
+x0.9 because its sand approach now bogs the computer driver at street pressure.
+
+## The Cybertruck model (`tools/rig-hero/cybertruck.mjs`)
+
+Built by its own tool, not `models.mjs` (which skips it). The body is flat panels, so it is drawn as polygons in
+side view and laid onto the body side, which four lines describe: rocker, crease, upper edge and the flat top.
+Each panel is its own piece with shut lines between; the glass is see-through onto a cabin with seats, dash,
+screen and wheel; the stainless is a brushed-grain normal and roughness map made by the tool and packed into the
+glb. It loads through the plain path in `js/rig-model.js` (no detail levels, no reflection probe).
+Rebuild: `node tools/rig-hero/cybertruck.mjs` (needs three in `tools/rig-hero/node_modules`, see above).
+Note: the game draws see-through glass much fainter than its opacity says, so the glass opacities in the tool
+are set high on purpose.

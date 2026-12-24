@@ -13,10 +13,15 @@
 // trail control speeds: low, medium, high (1.5, 3 and 5 mph)
 export const CRAWL_MS = [0.67, 1.34, 2.24];
 // the sway bar reconnects by itself above 45 mph; trail turn assist works below 12 mph
+// Soft ground needs momentum. Below SOFT_SLOW m/s a tyre settles SOFT_SETTLE m deeper (times the ground's softness);
+// by SOFT_FAST m/s it is riding on top.
+export const SOFT_SLOW = 1.5, SOFT_FAST = 5.5, SOFT_SETTLE = 0.15;
+export const LOCK_STEER = [0.7, 0.86];  // share of full steering lock a locked axle leaves: front, rear (both locked: the two multiplied)
 export const LOCK_SCRUB = [3.6, 1.1];   // how hard a locked axle fights a turn: front, rear (share of its tyre grip times half the track)
 export const BASE_GAS = 0.18, BASE_MS = [2.24, 4.47];      // the pedal's first touch, and the pace it holds in low and high range (5 and 10 mph)
 export const SWAY_AUTO_MS = 20.1, TURN_ASSIST_MS = 5.4;
 import { SURFACES, MODES, ROCK, SAND, MUD, SNOW, BED } from "./surfaces.js";
+import { engineOf } from "./rigs.js";
 import { PRESSURES } from "./rigs.js";
 
 const G = 9.81;
@@ -29,10 +34,15 @@ export class Vehicle {
     this.rig = rig; this.world = world;
     const has = id => gear.has ? gear.has(id) : gear.includes(id);
     this.gear = { has };
+    // The engine decides how the throttle answers: an electric motor gives its torque at once, a petrol engine a beat
+    // later, a carburettor or a diesel later still, and a turbo has to build boost before the last of its shove arrives.
+    this.eng = engineOf(rig, gear); this.resp = 0; this.boost = 0;
+    { const e = this.eng; this.respT = e.lay === "ev" ? 0 : e.fuel === "carb" ? 0.2 : e.fuel === "diesel" ? 0.18 : e.air === "na" ? 0 : 0.09; this.boostT = e.air === "twin" ? 0.32 : e.air === "turbo" ? 0.5 : 0; }
     this.rockMu = opts.rockMu || 1;        // slickrock grips better than loose rock
     // --- what the gear changes
     let tireIn = rig.tire, clr = rig.clr, travel = rig.travel, tq = rig.tq, kw = rig.kw, low = rig.low, mass = rig.mass;
-    if (has("40s-with-a-lift")) { const big = Math.max(rig.tire + 4, Math.min(40, rig.tire * 1.16)); clr += (big - tireIn) * 0.0127 + 0.05; tireIn = big; mass += 60; }
+    // the card says 40s: every rig gets 40-inch tyres and the lift to clear them, however small it started
+    if (has("40s-with-a-lift")) { const big = Math.max(rig.tire, 40); clr += (big - tireIn) * 0.0127 + 0.05; tireIn = big; mass += 60; }
     if (has("portal-axels")) { clr += 0.10; tq *= 1.15; }
     if (has("coilovers")) travel *= 1.3;
     if (has("v8-swap")) { tq *= 1.33; kw *= 1.33; }
@@ -155,12 +165,14 @@ export class Vehicle {
     if (tc === "2H") this.turnAssist = false;
   }
 
+  // How much of full lock the steering can reach: a locked axle binds it up, the front far more than the rear.
+  steerLimit() { return (this.frontLock ? LOCK_STEER[0] : 1) * (this.rearLock ? LOCK_STEER[1] : 1); }
   step(dt, input) {
     const n = Math.max(1, Math.round(dt * 240)), h = dt / n;
     // steering eases toward the input, slower at speed
     const maxSteer = this.rig.steer * Math.PI / 180 / (1 + Math.abs(this.fwdSpeed) * 0.045);
     // a locked front axle loads the steering up: the wheel is slower to come round
-    const target = input.steer * maxSteer, rate = (this.frontLock ? 0.9 : 1.6) * dt;
+    const lim = this.steerLimit(), target = Math.max(-lim, Math.min(lim, input.steer)) * maxSteer, rate = (this.frontLock ? 0.9 : 1.6) * dt;
     this.steer += Math.max(-rate, Math.min(rate, target - this.steer));
     for (let i = 0; i < n; i++) this._sub(h, input);
     this.time += dt;
@@ -305,8 +317,11 @@ export class Vehicle {
       const err = vB - fwd * dir, top = Math.min(Fmax, this.mass * G * (tcLow ? 0.62 : 0.34));
       this.baseI = over > 0 ? 0 : Math.max(0, Math.min(top * 0.6, (this.baseI || 0) + err * this.mass * 2 * h));
       const gov = Math.max(-this.mass * G * 0.07 * Math.max(0, 1 - over * 4), Math.min(top, err * this.mass * 6 + this.baseI));
-      Fd = Math.min(Fmax, gov + Math.pow(over, expo) * Fmax) * dir;
-    } else this.baseI = 0;
+      this.resp = this.respT ? this.resp + (over - this.resp) * Math.min(1, h / this.respT) : over;
+      if (this.boostT) this.boost += (this.resp - this.boost) * Math.min(1, h / (this.resp > this.boost ? this.boostT : 0.2));
+      const push = Math.min(over, this.resp) * (this.boostT ? 0.62 + 0.38 * Math.min(1, this.boost / Math.max(0.05, this.resp)) : 1);
+      Fd = Math.min(Fmax, gov + Math.pow(push, expo) * Fmax) * dir;
+    } else { this.baseI = 0; this.resp = 0; if (this.boostT) this.boost *= Math.max(0, 1 - h / 0.2); }
     // idle creep and engine braking: with your feet off, the rig settles to a walking pace
     if (this.stalled <= 0 && brake < 0.05) {
       const gearDir = input.reverse ? -1 : 1;
@@ -448,7 +463,10 @@ export class Vehicle {
       Tx += oy * fZ - oz * fY; Ty += oz * fX - ox * fZ; Tz += ox * fY - oy * fX;
       // digging in and climbing out
       if (soft > 0) {
-        const rest = 0.05 * soft * Math.sqrt(N / wh.nStatic);
+        // momentum: a tyre that keeps moving rides up on sand, mud and snow; one that crawls settles in until the drag
+        // of its own rut stops the rig. Airing down, a light rig on big tyres and mud tyres in mud all settle less.
+        const mo = Math.max(0, Math.min(1, (av - SOFT_SLOW) / (SOFT_FAST - SOFT_SLOW))), slow = sd.soft > 0.4 ? 1 - mo * mo * (3 - 2 * mo) : 0;
+        const rest = soft * (0.05 + SOFT_SETTLE * slow * (wh.surf === MUD && this.mudTires ? 0.55 : wh.surf === SNOW ? 1.7 : 1)) * Math.sqrt(N / wh.nStatic);
         wh.sink += soft * wh.spin * 0.011 * h;
         const k = Math.min(1, Math.abs(vl) * h / 1.3);
         wh.sink += (rest - wh.sink) * k;
