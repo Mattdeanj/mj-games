@@ -1221,3 +1221,25 @@ Handbrake turn still comes round (Wrangler 60 mph 238 degrees, 180 at 2.4 s). Si
   throttle and, where the rig has no panel of its own, a Thrusters panel (Fly, Jump, Kickflip, Backflip, Flat spin;
   no fans). The DB5, Tumbler and DeLorean keep their own panels and get the rear thrust only. Nozzles in `gear-looks.js`.
 - Thrusters, the Afterburner and the Tumbler's jet no longer fire in reverse (`jetOn` needs forward drive).
+
+## Manual shifting (optional)
+
+Matt, 2026-12-24: "an optional manual mode where you can shift the gears manually. Like the H-pattern shifter ... Clutch
+will just automatically go ... an option in the gear menu ... your shifter will go on and off the screen ... it'll stay in
+that gear till you shift ... it should follow whatever type of transmission you have", "You should be able to downshift,
+obviously, and upshift", "it'll kind of bog down if you're in too high of a gear."
+
+- The "Manual" key is first among the gear keys (keyboard I). It is remembered (`settings.manual`). Electric rigs have one
+  gear, so they have no key.
+- `js/shifter.js` builds the control. A box with a clutch pedal (`manual` in `js/gearbox.js`) gets an H gate with that
+  rig's number of gears: touch a slot or slide to it. Automatics, twin-clutch and sequential boxes get a lever: + up,
+  minus down (keys `.` and `,`). A swapped engine brings its box, so the shifter follows the swap.
+- `Gearbox.manual`: no changes by itself. At the redline the limiter holds the rig at that speed. Above first gear the
+  engine gets no slipped-clutch help: it gives what its curve has at those revs through that gear's ratio, so a tall gear
+  at low speed bogs (Jimny from rest in fifth: 9 mph after 5 s, against 28 in first). The clutch only keeps it from
+  stalling. A change down that would pass the redline is refused (the shifter shakes, "Too fast for that gear").
+  Reverse is still the held brake, and is its own short gear.
+- Where it sits (agreed with the build thread, whose Nitrous key has the right side): left edge above the gear keys in
+  portrait, above the rig controls on a phone on its side and on a tablet.
+- My choices, not Matt's: no neutral and no stalling; skipping gears on the gate is allowed; low range is manual too
+  when the mode is on (first gear in low range is very short).

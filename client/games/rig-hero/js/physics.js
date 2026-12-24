@@ -383,7 +383,7 @@ export class Vehicle {
     const paved = world.meta && world.meta.paved, vlim = tcLow ? 15 * 2.72 / this.low * (this.ev ? 1.3 : 1) : paved ? this.rig.vmax || Math.max(62, 20 + Math.sqrt(this.power / 1000) * 2.65) : 62;
     // The most the engine can push with right now: its torque and its power at the revs this gear puts it at (the curve in
     // powertrain.js, the gear in gearbox.js), through the range. Power builds toward the redline and falls back at a change.
-    const boxTop = tcLow ? vlim : Math.max(50, paved ? vlim : 0), pl = this.box.pull(this.curve, Math.abs(vd), boxTop, this._pull, tcLow);
+    const boxTop = tcLow ? vlim : Math.max(50, paved ? vlim : 0), pl = (this.box.rev = !!input.reverse, this.box.pull(this.curve, Math.abs(vd), boxTop, this._pull, tcLow));
     let Fmax = Math.min(this.tq * ratio / r * pl[0], this.power * pl[1] / Math.max(vd, 0.6)) * pl[2] * hurt;
     // The Tumbler's jet: with the pedal on the stop it lights, and doubles the power and the torque.
     this.jetOn = (!!this.rig.jet || this.rocket || this.afterburner) && drive > 0.96 && this.stalled <= 0;
