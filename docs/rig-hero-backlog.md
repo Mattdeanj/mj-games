@@ -45,8 +45,8 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 - [ ] Haptics on phones that support them (bumps, lockers engaging, hitting the rev limit).
 
 ## 3. Tracks and trails
-- [ ] Banking and kerbs on the circuits (they come from 10 to 30 m elevation tiles, so they are flat across).
-- [ ] Solid guard rails on circuits.
+- [x] Banking and kerbs on the circuits (they come from 10 to 30 m elevation tiles, so they are flat across).
+- [x] Solid guard rails on circuits.
 - [ ] Lap timing with sectors and a ghost of the best lap on the three tracks.
 - [ ] Real positions for the named obstacles on trails other than Hell's Revenge.
 
@@ -67,3 +67,4 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 - 2026-12-24 09:50 Denver (Matt's asks): track start drawn and loaded across the lap join; guard rails hold; grandstands and buildings from the map on both circuits; Nitrous gear card; iPad layout; Tracks renamed More. Checks: rig card, syntax, types, rail hits at 40 to 120 mph, Hell's Revenge drive.
 - 2026-12-24 10:40 Denver (Matt's asks): tyre and lift scales replace 40s With a Lift; live garage picture. Checks: rig card, models, syntax, types, online, change rig.
 - 2026-12-24 10:55 Denver (Matt's ask): banking and kerbs on both circuits. Checks: Karussell at 60 mph, Le Mans at 90 mph, rail hits, syntax.
+- 2026-12-24 10:10 Denver (hourly run 7): handbrake turn. Locked rear tyres slide (HB_MU): GT3 RS at 40 mph 167 to 187 degrees, Wrangler 186 to 193, 180 in 1.8 s; no roll to 80 mph. Checks: rig card, obstacles t34 5/5, all-trails t34, syntax, types.

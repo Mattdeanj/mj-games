@@ -513,6 +513,8 @@ export class Vehicle {
         const kb = 160000, cb = 9000;
         let fb = -(kb * wh.dLong + cb * vl);
         let maxB = Math.min(limit, this.mass * G * 0.3 * (wh.front ? 1.25 : 0.75) * bcmd);
+        // the handbrake locks the rear tyres: they slide, with a little less grip than a rolling tyre has (HB_MU)
+        if (input.handbrake && !wh.front) maxB = limit * HB_MU;
         // braking in a bend leaves the tyre what it needs to keep turning (not the handbrake: that is for sliding the tail)
         // (anti-lock: it works from a walking pace up, so a braked rig on a steep side slope still steers and does not slew round)
         const abs = Math.max(aid, Math.min(1, Math.abs(vl) / ABS_FROM));
@@ -545,7 +547,10 @@ export class Vehicle {
       // a tyre's side grip stops growing with load well before its forward grip does: landing in a bend does not trip the rig
       const latCap = wh.nStatic * LAT_LOAD, limL = aid > 0 && N > latCap ? limit * (1 - aid * (1 - latCap / N)) : limit;
       let room = Math.sqrt(Math.max(0, limL * limL - fxw * fxw)) * (wh.spin > 1 ? 0.75 : 1) * (wh.board ? 1 : sd.lat) * guard;
-      if (pivotF > 0 && !wh.front) room *= inner ? 0.25 : 0.6;      // the dragged tyre and its partner let the tail come round
+      if (pivotF > 0 && !wh.front) room *= inner ? 0.25 : 0.6;
+      // a locked tyre's grip all points against the way it is sliding: sliding forward, it holds almost nothing sideways,
+      // so the tail comes round with the steering (a handbrake turn) and catches again as the rig goes sideways
+      if (input.handbrake && !wh.front && Math.hypot(vl, vs) > 1) room = Math.min(room, limit * HB_MU * Math.abs(vs) / (Math.hypot(vl, vs) + 0.3));      // the dragged tyre and its partner let the tail come round
       if (fyw > room) { fyw = room; wh.dLat = -fyw / kLat; } else if (fyw < -room) { fyw = -room; wh.dLat = -fyw / kLat; }
       wh.slip = Math.min(1, Math.hypot(fxw, fyw) / (limit + 1));
       wh.fy = fyw;
@@ -785,6 +790,7 @@ const AIDS = 1;                          // 0 turns traction control, the brakin
 const AID_FROM = 4, AID_FULL = 10;       // they fade in between these speeds, m/s
 const ROLL_FROM = 0.62, ROLL_FULL = 0.95, ROLL_CUT = 0.55;   // side grip given up as the inside tyres unload (share of load moved across)
 const NITRO_GAIN = 1.5;
+const HB_MU = 0.85;          // a locked, sliding tyre against a rolling one
 const TIRE_KG = 9;          // what an inch of tyre diameter adds over the set of four, kg (33s to 40s: about 60)
 const LAT_LOAD = 2;                      // side grip stops growing past this many times the tyre's resting load (at speed)
 const TIP_FROM = 0.3, TIP_FULL = 0.6, TIP_LEAD = 0.3, TIP_CUT = 0.9;   // up on two wheels: lean (rad, plus this many seconds of its roll rate) where the loaded tyres let go, and how much
