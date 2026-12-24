@@ -3,9 +3,12 @@
 // (powertrain.js). So the rig pulls harder as the revs climb toward the power peak, sags when a change drops them, is
 // weak when caught in a tall gear until it kicks down, and loses drive for a moment in a hard change.
 //
-// Gears are spaced by a fixed ratio, so every change moves the note by the same musical interval, as a real close
-// gearbox does: boxes with up to five gears step a fifth (3:2), six to eight a fourth (4:3), nine and ten a major
-// third (5:4). Top gear reaches the redline at the rig's top speed (or the low-range limit in 4L).
+// Each rig has its own gearbox's real ratios (Matt: "let's go ahead and do each car's real ratios ... if you can't find
+// it, just do what makes sense for that type of car"). They are from memory of the makers' and gearbox builders'
+// figures, and estimated where marked. One gear, the reference, reaches the redline at the rig's top speed (or the
+// low-range limit in 4L): the direct gear on a truck with overdrives above it, top gear on a sports or race car.
+// A box with no ratios listed gets evenly spaced ones: a fifth apart (3:2) up to five gears, a fourth (4:3) for six
+// to eight, a major third (5:4) for nine and ten.
 // When it changes depends on the right foot, as a driver or an automatic would: early and quiet on a light throttle,
 // at the redline flat out, back down a gear or three when the throttle goes wide (kickdown), and down through the box
 // under braking so the revs stay up, the way a car is driven into a corner.
@@ -20,37 +23,70 @@ export const BOX_KIND = {
   dct:    { t: 0.09, up: [0.4, 0.57], brake: 0.52, slip: 0.2 },
   seq:    { t: 0.05, up: [0.55, 0.43], brake: 0.6, slip: 0.2 }
 };
-// What each rig has, as built (from memory of the makers' specifications). A rig not listed gets an eight-speed automatic.
+// What each rig has, as built: kind, gears, the ratios first to top, and (when it is not the gear nearest 1:1) the
+// reference gear that reaches the redline at top speed. A rig not listed gets a ZF eight-speed automatic.
+const ZF8 = [4.714, 3.143, 2.106, 1.667, 1.285, 1, 0.839, 0.667], F10 = [4.714, 2.997, 2.149, 1.769, 1.521, 1.275, 1, 0.853, 0.689, 0.636];
+const F1 = [2.85, 2.23, 1.83, 1.55, 1.35, 1.2, 1.09];      // estimated: a close seven-speed
 const BOX = {
-  "willys-mb": ["manual", 3], "toyota-fj40": ["manual", 4], "chevy-k5": ["auto", 3], "defender-classic": ["manual", 5], "toyota-older": ["auto", 4], "humvee": ["auto", 4],
-  "jeep-wrangler-jl": ["auto", 8], "ford-bronco": ["auto", 10], "toyota-trd-pro": ["auto", 8], "lexus-gx": ["auto", 10], "suzuki-jimny": ["manual", 5], "mercedes-g-class": ["auto", 9],
-  "defender-new": ["auto", 8], "ineos-grenadier": ["auto", 8], "tumbler": ["auto", 4], "aston-db5": ["manual", 5], "unimog": ["manual", 8], "dune-buggy": ["manual", 4],
-  "audi-quattro-s1": ["manual", 6], "lancia-delta-s4": ["manual", 5], "red-bull-rb1": ["seq", 7], "porsche-gt3-rs": ["dct", 7], "corvette-zr1x": ["dct", 8], "delorean": ["manual", 5],
-  "grave-digger": ["auto", 2], "batpod": ["seq", 6], "ford-ranger-raptor": ["auto", 10], "ford-f150-raptor-r": ["auto", 10]
+  "willys-mb": ["manual", 3, [2.665, 1.564, 1]],                                   // Warner T-84
+  "toyota-fj40": ["manual", 4, [3.555, 2.292, 1.41, 1]],                           // H42
+  "chevy-k5": ["auto", 3, [2.52, 1.52, 1]],                                        // TH350
+  "defender-classic": ["manual", 5, [3.321, 2.132, 1.397, 1, 0.77]],               // R380
+  "toyota-older": ["auto", 4, [2.804, 1.531, 1, 0.705]],                           // A340
+  "humvee": ["auto", 4, [2.48, 1.48, 1, 0.75]],                                    // 4L80-E
+  "jeep-wrangler-jl": ["auto", 8, ZF8], "defender-new": ["auto", 8, ZF8],          // ZF 8HP
+  "ineos-grenadier": ["auto", 8, [5, 3.2, 2.143, 1.72, 1.314, 1, 0.822, 0.64]],    // ZF 8HP51
+  "ford-bronco": ["auto", 10, F10], "ford-ranger-raptor": ["auto", 10, F10], "ford-f150-raptor-r": ["auto", 10, [4.69, 2.98, 2.14, 1.76, 1.52, 1.27, 1, 0.85, 0.69, 0.63]],
+  "toyota-trd-pro": ["auto", 8, [4.596, 2.724, 1.863, 1.464, 1.231, 1, 0.824, 0.685]],
+  "lexus-gx": ["auto", 10, [4.923, 3.153, 2.349, 1.879, 1.462, 1.193, 1, 0.792, 0.64, 0.598]],
+  "suzuki-jimny": ["manual", 5, [4.425, 2.304, 1.674, 1.19, 1]],
+  "mercedes-g-class": ["auto", 9, [5.35, 3.24, 2.25, 1.64, 1.21, 1, 0.87, 0.72, 0.6]],      // 9G-Tronic
+  "tumbler": ["auto", 4, [2.48, 1.48, 1, 0.75]],                                   // a film car: a heavy truck automatic
+  "aston-db5": ["manual", 5, [2.73, 1.76, 1.23, 1, 0.83], 5],                      // ZF S5-325
+  "unimog": ["manual", 8, [9.57, 6.635, 4.375, 3.219, 2.188, 1.517, 1, 0.736]],    // UG 100
+  "dune-buggy": ["manual", 4, [3.8, 2.06, 1.26, 0.89], 4],                         // Beetle transaxle
+  "audi-quattro-s1": ["manual", 6, [3.5, 2.25, 1.68, 1.32, 1.07, 0.89], 6],        // estimated: a close rally six-speed
+  "lancia-delta-s4": ["manual", 5, [2.92, 1.94, 1.44, 1.13, 0.92], 5],             // estimated: a close rally five-speed
+  "red-bull-rb1": ["seq", 7, F1, 7],
+  "porsche-gt3-rs": ["dct", 7, [3.75, 2.38, 1.72, 1.34, 1.11, 0.96, 0.84], 7],     // PDK
+  "corvette-zr1x": ["dct", 8, [2.91, 1.76, 1.22, 0.88, 0.65, 0.51, 0.4, 0.33], 7], // Tremec TR-9080
+  "delorean": ["manual", 5, [3.36, 2.06, 1.38, 1.06, 0.82], 5],
+  "grave-digger": ["auto", 2, [1.8, 1]],                                           // two-speed, as monster trucks run
+  "batpod": ["seq", 6, [2.6, 1.9, 1.5, 1.25, 1.1, 1], 6]                           // estimated: a motorcycle box
 };
 export function boxOf(rig, eng) {
-  if (!eng || eng.lay === "ev") return { kind: "ev", n: 1, step: 1 };
-  const [kind, n] = eng.box || BOX[rig.id] || ["auto", 8];      // a swapped engine brings its own box (SWAPS in rigs.js)
-  return { kind, n, step: n <= 5 ? 1.5 : n <= 8 ? 4 / 3 : 1.25 };
+  if (!eng || eng.lay === "ev") return { kind: "ev", n: 1, step: 1, r: [1], ref: 1 };
+  const [kind, n, rr, rf] = eng.box || BOX[rig.id] || ["auto", 8, ZF8];      // a swapped engine brings its own box (SWAPS in rigs.js)
+  const step = n <= 5 ? 1.5 : n <= 8 ? 4 / 3 : 1.25;
+  let r = rr && rr.length === n ? rr : null, ref = rf || 0;
+  if (!r) { r = []; for (let g = 1; g <= n; g++) r.push(Math.pow(step, n - g)); ref = n; }
+  // the reference gear: the last one that is not an overdrive
+  if (!ref) { ref = 1; for (let g = 1; g <= n; g++) if (r[g - 1] >= 0.95) ref = g; }
+  return { kind, n, step, r, ref };
 }
 
 export class Gearbox {
   constructor(rig, eng, curve) {
-    const b = boxOf(rig, eng); this.kind = b.kind; this.gears = b.n; this.ratio = b.step; this.K = BOX_KIND[b.kind] || null;
+    const b = boxOf(rig, eng); this.kind = b.kind; this.gears = b.n; this.r = b.r; this.ref = b.ref; this.K = BOX_KIND[b.kind] || null;
     this.idle = eng && eng.idle ? eng.idle : 700; this.red = eng && eng.red ? eng.red : 6000;
     // how quickly the revs can move: a race engine has almost no flywheel, a diesel a heavy one
     this.rate = !eng ? 8 : eng.fuel === "diesel" ? 5 : this.red > 7400 ? 14 : 9;
     this.g = 1; this.x = this.idle / this.red; this.shiftT = 0; this.shiftLen = 0; this.from = 0; this.hold = 0;
-    this.n = 0; this.dir = 0; this.noUp = 0; this.hard = 0;
-    // manual mode (the shifter on screen, shifter.js): the box changes only when the driver does. rev is reverse gear.
+    this.n = 0; this.dir = 0; this.noUp = 0; this.hard = 0;      // n counts changes (the sound watches it), dir is the last one: +1 up, -1 down
     // gate: in manual mode this box is worked as a clutch-and-lever manual with an H gate, whatever it is as built
     // (Matt: "most of the rigs to have the H pattern gate ... the F1 is okay not to have it"). Race sequential boxes keep their lever.
     this.gate = this.kind !== "seq" && this.kind !== "ev";
-    this.manual = false; this.rev = false; this._v = 0; this._top = 50; this.refused = 0;
+    // manual mode (the shifter on screen, shifter.js): the box changes only when the driver does. Gear 0 is neutral
+    // and -1 reverse. rev: going backwards (in manual mode that is the gear; otherwise the driving model says so).
+    // over: how far past the redline a change down has put the engine (0..1): the driving model brakes the rig with it.
+    this.manual = false; this.rev = false; this._v = 0; this._top = 50; this.refused = 0; this.over = 0;
     // the revs the engine is held at to pull away: a converter's stall speed, or where a driver slips the clutch (just under peak torque)
-    const i0 = this.idle / this.red; this.xL = this.kind === "auto" || !curve || curve.ev ? i0 + 0.3 : Math.max(i0 + 0.2, Math.min(0.6, curve.xT * 0.85));      // n counts changes (the sound watches it), dir is the last one: +1 up, -1 down
+    const i0 = this.idle / this.red; this.xL = this.kind === "auto" || !curve || curve.ev ? i0 + 0.3 : Math.max(i0 + 0.2, Math.min(0.6, curve.xT * 0.85));
   }
-  // v: speed of the driven wheels (m/s). top: speed at the redline in top gear. thr, brake 0..1. spin: wheelspin (m/s).
+  // the ratio of gear g (reverse is about as short as first), and the road speed that puts it on the redline
+  rat(g) { return this.r[Math.max(1, Math.min(this.gears, g)) - 1]; }
+  vr(g, top) { return top * this.r[this.ref - 1] / this.rat(g); }
+  // v: speed of the driven wheels (m/s). top: speed at the redline in the reference gear. thr, brake 0..1. spin: wheelspin (m/s).
   // Returns the revs as 0..1 of the way from idle to redline.
   // load: how hard the engine is being worked (0..1), whoever is asking: it kicks down and revs up for a climb at the
   // crawl pace as it would for a foot on the floor. low: low range, where the box holds its gears longer.
@@ -58,12 +94,14 @@ export class Gearbox {
     thr = Math.max(thr, Math.min(1, load || 0));
     const i0 = this.idle / this.red;
     if (!this.K) { this.x += (Math.min(1, v / top) - this.x) * Math.min(1, 12 * h); return this.x; }      // electric: one gear, revs are road speed
-    const K = this.K, N = this.gears, st = this.ratio, at = g => v / (top / Math.pow(st, N - g));
+    const K = this.K, N = this.gears, at = g => v / this.vr(g, top);
     if (this.hold > 0) this.hold -= h; if (this.noUp > 0) this.noUp -= h;
     this._v = v; this._top = top; this._thr = thr; const own = this.manual;
-    if (own && this.rev && this.g !== 1) this.g = 1;      // reverse is its own gear, about as short as first
+    if (own) this.rev = this.g < 0;
     if (this.shiftT <= 0 && this.hold <= 0 && !own) {
+      if (this.g < 1) this.g = 1;
       const x = at(this.g), up0 = low ? Math.max(0.5, K.up[0]) : K.up[0], up = Math.min(0.97, up0 + (0.96 - up0) * thr);
+      const st = this.g > 1 ? this.rat(this.g - 1) / this.rat(this.g) : 1.5;      // the step to the next gear down
       // down when a lower gear would still sit under the change-up point with room to spare; under braking, sooner
       const down = Math.max(up / st * 0.72, brake > 0.2 && thr < 0.1 ? K.brake : 0);
       let dir = 0;
@@ -74,11 +112,11 @@ export class Gearbox {
       if (dir) { this.hard = dir > 0 && thr > 0.5 && v > 4 ? this.kind : 0; this.from = this.x; this.g += dir; this.dir = dir; this.n++; this.shiftLen = this.shiftT = K.t * (dir > 0 ? 1 : 0.8); this.hold = this.shiftT + (dir > 0 ? 0.3 : 0.16); }
     }
     // neutral (manual mode): the engine is free, the revs follow the right foot
-    if (this.g === 0) { this.shiftT = 0; this.x += (i0 + thr * (0.96 - i0) - this.x) * Math.min(1, this.rate * 0.6 * h); return Math.max(0, Math.min(1, (this.x - i0) / (1 - i0))); }
+    if (this.g === 0) { this.shiftT = 0; this.over = 0; this.x += (i0 + thr * (0.96 - i0) - this.x) * Math.min(1, this.rate * 0.6 * h); return Math.max(0, Math.min(1, (this.x - i0) / (1 - i0))); }
     let x = at(this.g);
     // pulling away: the converter or clutch lets the engine run ahead of the road
-    // (in manual mode only first gear is slipped like that: in a taller gear the clutch just keeps the engine from
-    // stalling, so the revs sit low and the engine bogs until the driver changes down)
+    // (in manual mode only first gear and reverse are slipped like that: in a taller gear the clutch just keeps the
+    // engine from stalling, so the revs sit low and the engine bogs until the driver changes down)
     const slip = own && this.g > 1 ? i0 : i0 + thr * (this.xL - i0) * (1 - Math.min(1, x / (this.xL + 0.05)));
     x = Math.min(1.02, Math.max(x, slip, i0) + Math.min(0.3, spin * 0.04));
     if (this.shiftT > 0) {
@@ -89,47 +127,54 @@ export class Gearbox {
     return Math.max(0, Math.min(1, (this.x - i0) / (1 - i0)));
   }
   // The driver's lever, in manual mode: go to gear g (shiftTo) or one up or down (shiftBy). The clutch works itself.
-  // A change down that would spin the engine past its redline is refused, as a gate lockout or the box's computer
-  // would refuse it. Gear 0 is neutral. A change up with the throttle down cuts the drive for the length of the change (the
-  // driver's lift), and a change down slides the revs up to meet the lower gear (the blip, which engine-sound.js voices),
-  // so with the clutch working itself every change is smooth. Returns true when the change was made.
+  // Gear 0 is neutral, -1 reverse. A change up with the throttle down cuts the drive for the length of the change (the
+  // driver's lift), and a change down slides the revs up to meet the lower gear (the blip, which engine-sound.js
+  // voices), so with the clutch working itself every change is smooth. A change down always goes in: if it puts the
+  // engine past its redline, the engine holds the rig back hard until the speed is down to the top of that gear
+  // (Matt: "if you downshift, it just engine brakes like crazy to the top of that gear"). Reverse, and a forward gear
+  // from reverse, need the rig all but stopped. Returns true when the change was made.
   shiftTo(g) {
     if (!this.K || !this.manual) return false;
-    g = Math.max(0, Math.min(this.gears, Math.round(g))); if (g === this.g) return true;
+    g = Math.max(-1, Math.min(this.gears, Math.round(g))); if (g === this.g) return true;
     if (g === 0) { this.g = 0; this.hard = 0; this.shiftT = 0; return true; }      // neutral: always there, the engine just lets go
-    const x = this._v / (this._top / Math.pow(this.ratio, this.gears - g));
-    if ((g < this.g || !this.g) && x > 1.04) { this.refused++; return false; }
+    if ((g < 0 || this.g < 0) && this._v > 1.5) { this.refused++; return false; }
+    const x = this._v / this.vr(g, this._top);
     // out of neutral counts as a change down when the engine has to be spun up to meet the road (the blip)
-    const dir = this.g ? (g > this.g ? 1 : -1) : x > this.x ? -1 : 1;
-    this.hard = dir > 0 && (this._thr || 0) > 0.5 && this._v > 4 ? this.feel : 0;
-    this.from = this.x; this.g = g; this.dir = dir; this.n++; this.shiftLen = this.shiftT = (BOX_KIND[this.feel] || this.K).t * (dir > 0 ? 1 : 0.8); this.hold = this.shiftT;
+    const dir = this.g > 0 && g > 0 ? (g > this.g ? 1 : -1) : x > this.x ? -1 : 1;
+    this.hard = dir > 0 && this.g > 0 && (this._thr || 0) > 0.5 && this._v > 4 ? this.feel : 0;
+    this.from = this.x; this.g = g; this.rev = g < 0; this.dir = dir; this.n++; this.shiftLen = this.shiftT = (BOX_KIND[this.feel] || this.K).t * (dir > 0 ? 1 : 0.8); this.hold = this.shiftT;
     return true;
   }
   // what the box behaves and sounds like right now: a manual while the driver has the gate
   get feel() { return this.manual && this.gate ? "manual" : this.kind; }
-  get neutral() { return this.manual && this.g === 0 && !this.rev; }
+  get neutral() { return this.manual && this.g === 0; }
   shiftBy(d) { return this.shiftTo(this.g + d); }
+  // the rig was set down somewhere (a retry, a skip, back to the trail): the lever goes back to first
+  home() { if (this.manual) { this.g = 1; this.rev = false; } this.shiftT = 0; this.over = 0; }
   // What the engine can give right now in this gear at wheel speed v, for the driving model: torque as a share of the
   // peak (out[0]), power as a share of the peak (out[1]), and how much of the drive is getting through (out[2]).
   pull(curve, v, top, out, low) {
+    this.over = 0;
     if (!this.K || curve.ev) { out[0] = 1; out[1] = 1; out[2] = 1; return out; }
-    const xg = v / (top / Math.pow(this.ratio, this.gears - this.g)), i0 = this.idle / this.red;
+    if (this.manual && this.g === 0) { out[0] = out[1] = 0.001; out[2] = 0; return out; }
+    const xg = v / this.vr(this.g, top), i0 = this.idle / this.red;
     // pulling away the engine is held at its launch revs, and the converter (or a slipped clutch) makes up the torque
     // an engine lacks down there: deep in the gear the full first-gear figure is there, as the rig's numbers say
     const away = 1 - Math.min(1, xg / (this.xL + 0.05)), x = Math.min(1.02, Math.max(xg, i0 + (this.xL - i0) * away)), t = curve.tn(x);
     // (In low range the gears are so short that the engine is always on its torque and its power: the full figures, exactly as
     // the crawl was set up. The hardest obstacles are tuned to within a few percent of what a stock rig can do.)
     out[0] = low ? 1 : t + (1 - t) * (1 - Math.min(1, xg / 0.4)); out[1] = Math.max(curve.pn(x), low ? 1 : 0.05);
-    // a hard change up: a manual has the clutch in, a race box cuts the spark, an automatic and a twin-clutch ease it
-    if (this.manual && this.g === 0 && !this.rev) { out[0] = out[1] = 0.001; out[2] = 0; return out; }
     if (this.manual) {
-      // Manual mode. At the redline the limiter holds the rig at that speed until the driver changes up. In a gear above
-      // first the engine gets no help from a slipped clutch: it gives what its curve has at those revs, through a
-      // ratio that much taller than first, so a tall gear at low speed bogs.
-      if (this.g > 1) { const xb = Math.max(xg, i0); out[0] = curve.tn(xb) / Math.pow(this.ratio, this.g - 1); out[1] = Math.max(curve.pn(xb), 0.02); }
+      // Manual mode. At the redline the limiter holds the rig at that speed until the driver changes up; past it (a
+      // change down at speed) the engine holds the rig back. In a gear above first the engine gets no help from a
+      // slipped clutch: it gives what its curve has at those revs, through a ratio that much taller than first, so a
+      // tall gear at low speed bogs.
+      if (this.g > 1) { const xb = Math.max(xg, i0); out[0] = curve.tn(xb) * this.rat(this.g) / this.rat(1); out[1] = Math.max(curve.pn(xb), 0.02); }
       out[2] = (this.shiftT > 0 && this.hard ? (this.hard === "manual" ? 0 : this.hard === "seq" ? 0.3 : this.hard === "dct" ? 0.9 : 0.7) : 1) * Math.max(0, Math.min(1, (1.015 - xg) / 0.02));
+      this.over = Math.max(0, Math.min(1, (xg - 1.005) / 0.05));
       return out;
     }
+    // a hard change up: a manual has the clutch in, a race box cuts the spark, an automatic and a twin-clutch ease it
     out[2] = this.shiftT > 0 && this.hard ? (this.hard === "manual" ? 0 : this.hard === "seq" ? 0.3 : this.hard === "dct" ? 0.9 : 0.7) : 1;
     return out;
   }

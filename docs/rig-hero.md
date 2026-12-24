@@ -1288,3 +1288,27 @@ revs past the redline, upright throughout. Full-throttle runs to 110 mph: revs r
 a shift. Places loaded on the combined phone-copy build with no errors: t34, k2, k4, p1, k20, k21.
 Not built: haptics (a web page on an iPhone cannot vibrate the phone). Surface tug: a tyre sunk deeper on one side
 already drags that side (`rr` includes `sink / r`), so ruts pull the rig through the physics; nothing was added.
+
+### Manual shifting, second round (Matt, 2026-12-24 11:51 MT)
+
+His words: "we should include reverse and a small little rev readout ... a rev readout all the time for everything ... top
+center somewhere small"; "You can drop to first if restart or retry or skip back"; "let's go ahead and do each car's real
+ratios ... if you can't find it, just do what makes sense for that type of car"; "if you downshift, it just engine brakes
+like crazy to the top of that gear."
+
+- Real ratios: `BOX` in `js/gearbox.js` and `box` on each `SWAPS` entry now carry the gearbox's ratios (from memory of the
+  makers' figures; the Quattro, Delta S4, RB1, Batpod and Tumbler are estimates) and, where needed, the reference gear:
+  the one that reaches the redline at the rig's top speed. By default that is the last gear that is not an overdrive, so
+  trucks have real overdrives above it; sports and race cars top out in top gear. This holds in automatic mode too.
+  0 to 60 mph in automatic after the change: Wrangler 4.7 s, Jimny 11.9, GT3 RS 2.8, RB1 1.8 (before: 4.8, 11.6, 2.9, 1.9).
+- A change down always goes in. Past the redline (`Gearbox.over`) the engine holds the rig back at `OVER_REV_G` (0.5 g) in
+  `js/physics.js` until the speed is down to the top of that gear (Jimny, fifth to second at 74 mph: 60 mph in 1.4 s).
+- Reverse is gear -1: the last slot of the gate, or below neutral on a lever. It, and a forward gear from it, need the rig
+  under about 3 mph ("Stop first."). In manual mode the lever decides the direction (`Input.stick`): the gas always
+  drives, and holding the brake at a stop no longer selects reverse.
+- `Vehicle.place` calls `Gearbox.home()`: any retry, skip, reset or jump sets the lever to first.
+- Rev readout (`.revs`, built in `js/shifter.js`): the gear and a rev bar, red near the redline, glowing on the limiter.
+  Every rig, both modes. Top centre on tablets and desktop; on a phone the top row is full, so it sits just under it
+  beside the gauges (upright) or under the gauges (on its side).
+- Dyno chart (Matt: "have it as 1,000, and then for anything above 1,000, it expands to 1,500"): one scale for every
+  engine, with labelled lines, in `App.dyno`.

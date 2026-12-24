@@ -260,14 +260,17 @@ class App {
   }
 
   dyno(r) {
-    const e = engineOf(r, this.build()), c = curveOf(e), st = rigStats(r, this.build()), box = boxOf(r, e), W = 320, H = 132, L = 8, R = 8, T = 16, B = 18, wrap = el("div", "dyno");
+    const e = engineOf(r, this.build()), c = curveOf(e), st = rigStats(r, this.build()), box = boxOf(r, e), W = 320, H = 150, L = 8, R = 8, T = 6, B = 18, wrap = el("div", "dyno");
     const n = x => Math.round(x).toLocaleString("en-US");
     if (c.ev) { wrap.append(el("div", "sub", "Electric: all " + n(st.lbft) + " lb-ft from a standstill, then a steady " + n(st.hp) + " hp. One gear, no curve to climb.")); return wrap; }
-    const x0 = e.idle / e.red, X = x => L + (x - x0) / (1 - x0) * (W - L - R), top = Math.max(st.hp, st.lbft) * 1.08, Y = v => H - B - v / top * (H - T - B);
+    const x0 = e.idle / e.red, X = x => L + (x - x0) / (1 - x0) * (W - L - R), top = Math.max(st.hp, st.lbft) > 1000 ? 1500 : 1000, Y = v => H - B - v / top * (H - T - B);
     const line = f => { let d = ""; for (let i = 0; i <= 60; i++) { const x = x0 + (1 - x0) * i / 60; d += (i ? "L" : "M") + X(x).toFixed(1) + " " + Y(f(x)).toFixed(1); } return d; };
     const dot = (x, v, cls) => '<circle class="' + cls + '" cx="' + X(x).toFixed(1) + '" cy="' + Y(v).toFixed(1) + '" r="3.2"/>';
     const ticks = [0, 0.25, 0.5, 0.75, 1].map(k => { const rpm = e.idle + (e.red - e.idle) * k, x = X(x0 + (1 - x0) * k); return '<line class="g" x1="' + x.toFixed(1) + '" y1="' + T + '" x2="' + x.toFixed(1) + '" y2="' + (H - B) + '"/><text x="' + x.toFixed(1) + '" y="' + (H - 5) + '" text-anchor="' + (k === 0 ? "start" : k === 1 ? "end" : "middle") + '">' + (rpm >= 10000 ? (rpm / 1000).toFixed(0) + "k" : n(Math.round(rpm / 100) * 100)) + "</text>"; }).join("");
-    const svg = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Torque and horsepower against engine speed">' + ticks +
+    // One scale for every engine (Matt: "have it as 1,000, and then for anything above 1,000, it expands to 1,500"), so a
+    // 100 hp engine sits low on the chart and a 900 hp one near the top. The same numbers count hp and lb-ft.
+    const rows = (top > 1000 ? [500, 1000, 1500] : [250, 500, 750, 1000]).map(v => '<line class="g" x1="' + L + '" y1="' + Y(v).toFixed(1) + '" x2="' + (W - R) + '" y2="' + Y(v).toFixed(1) + '"/><text class="yl" x="' + (L + 2) + '" y="' + (Y(v) + 9).toFixed(1) + '">' + n(v) + "</text>").join("");
+    const svg = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Torque and horsepower against engine speed, on a scale to ' + n(top) + '">' + ticks + rows +
       '<path class="tq" d="' + line(x => c.tn(x) * st.lbft) + '"/><path class="hp" d="' + line(x => c.pn(x) * st.hp) + '"/>' + dot(c.xT, st.lbft, "tq") + dot(c.xP, st.hp, "hp") + "</svg>";
     const key = el("div", "dyno-key"); key.innerHTML = '<span class="hp"><i></i>' + n(st.hp) + " hp at " + n(Math.round(c.xP * e.red / 100) * 100) + ' rpm</span><span class="tq"><i></i>' + n(st.lbft) + " lb-ft at " + n(Math.round(c.xT * e.red / 100) * 100) + " rpm</span>";
     const pic = el("div"); pic.innerHTML = svg;

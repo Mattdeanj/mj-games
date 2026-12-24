@@ -23,6 +23,7 @@ export const SWAY_AUTO_MS = 20.1, TURN_ASSIST_MS = 5.4;
 import { SURFACES, MODES, DIRT, GRAVEL, ROCK, SAND, MUD, SNOW, BED, ASPHALT } from "./surfaces.js";
 import { engineOf, fitOf, treadOf, stockTread, TREAD_BY_ID } from "./rigs.js";
 import { Gearbox } from "./gearbox.js";
+const OVER_REV_G = 0.5;      // how hard an over-revved engine holds the rig back, in g
 import { curveOf } from "./powertrain.js";
 import { PRESSURES } from "./rigs.js";
 
@@ -158,6 +159,7 @@ export class Vehicle {
   get squash() { return this.r * 0.44 * 0.11 * this.air; }
 
   place(x, z, heading) {
+    if (this.box) this.box.home();      // manual mode: set down in first gear
     const h = heading / 2;
     this.q = [0, -Math.sin(h), 0, Math.cos(h)];      // heading 0 = north (-z), turning right is positive
     this._basis();
@@ -431,6 +433,9 @@ export class Vehicle {
       if (gearDir > 0) Fi = Math.max(-hold, Math.min(creep, Fi)); else Fi = Math.max(-creep, Math.min(hold, Fi));
       if (thr < 0.02) Fd = Fi; else if (Fi * dir > Math.abs(Fd)) Fd = Fi;
     }
+    // a change down that put the engine past its redline (manual mode, gearbox.js): it holds the rig back hard until the
+    // speed is down to the top of that gear
+    if (this.box.over > 0 && Math.abs(fwd) > 0.5) Fd = -Math.sign(fwd) * this.mass * G * OVER_REV_G * this.box.over;
     // trail control (Crawl Control on a Toyota): low range only. It holds a walking pace up hill and down with no
     // pedal, and brakes each wheel that starts to slip so the drive goes to the tyres that still have grip.
     // The gas pedal can ask for more; the brake pedal takes over while it is held.

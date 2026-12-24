@@ -47,7 +47,9 @@ export class Input {
     else this.holdBrake = 0;
     if (gas > 0.1 && this.reverse && fwdSpeed > -0.6) this.reverse = false;
     let drive, brake;
-    if (this.reverse) { drive = -brk; brake = gas; } else { drive = gas; brake = brk; }
+    // manual mode (shifter.js): the lever says which way, so the gas always drives and the brake always brakes
+    if (this.stick && this.stick.manual) { this.reverse = this.stick.g < 0; this.holdBrake = 0; drive = this.reverse ? -gas : gas; brake = brk; }
+    else if (this.reverse) { drive = -brk; brake = gas; } else { drive = gas; brake = brk; }
     return { drive, brake, steer: this.steer, reverse: this.reverse, handbrake: hand };
   }
   padButtons(p) {
