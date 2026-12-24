@@ -581,6 +581,198 @@ function build(rig) {
     box(trim, 0, R + 0.063, peak + 0.06, w * 0.68, 0.091, 0.113, 0.021);
     for (let i = -8; i <= 8; i++) box(white, i * w * 0.038, R + 0.065, peak, 0.067, 0.046, 0.018);
   }
+
+  // ---- Detail pass (2026-12-24, the owner asked for these ten to be finished and unlocked): what the tyres hang
+  // from, what turns them, and the small fittings each rig is known by. Nothing here sits below the belly line.
+  {
+    const lx = v.wheels[1].lx,
+      ev = !!rig.ev,
+      old = open || fj || k5 || classic || lc,
+      leaf = open || fj || k5,
+      belly = v.hBelly;
+    const chrome = material("Chrome", 0xdfe3e6, 1, 0.12),
+      hook = material("Hook", gmc ? 0xd21a1a : riv ? 0x2f9a48 : 0x3a3d42, 0.4, 0.45),
+      damper = material("Damper", old ? 0xe6e2d6 : 0xd8b21a, 0.3, 0.45),
+      spring = material("Spring", old ? 0x1c1d20 : octa || trd ? 0xb01818 : 0x2a2c30, 0.5, 0.45);
+    const tor = (mat, x, y, z, rad, t, ax = "z", arc = PI * 2) => {
+      const geo = new T.TorusGeometry(rad, t, 6, 18, arc);
+      if (ax === "x") geo.rotateY(PI / 2);
+      if (ax === "y") geo.rotateX(PI / 2);
+      put(mat, geo, x, y, z);
+    };
+    const ball = (mat, x, y, z, rad, sx = 1, sy = 1, sz = 1) => put(mat, new T.SphereGeometry(rad, 14, 10).scale(sx, sy, sz), x, y, z);
+    // Chassis rails and cross members.
+    const railX = max(0.3, min(lx - 0.36, half - 0.28)),
+      railY = belly + 0.16;
+    for (const s of sides) box(steel, s * railX, railY, (F + Z) / 2, 0.07, 0.11, Z - F - 0.42, 0.012);
+    for (const z of [A - 0.3, A + 0.34, D - 0.36, D + 0.3]) if (z > F + 0.2 && z < Z - 0.2) rod(steel, [-railX, railY, z], [railX, railY, z], 0.03, 8);
+    // Axles. A solid axle is a tube with its differential; an independent end has arms, a fixed diff (or a motor) and
+    // half shafts down to the hubs.
+    const dr = max(0.07, min(0.125, r - belly - 0.012)),
+      armY = max(r - 0.11, belly + 0.035);
+    for (const [z, kind, front] of [[A, rig.ax[0], true], [D, rig.ax[1], false]]) {
+      const dx = front && !ev ? 0.2 : 0,
+        away = front ? -1 : 1;
+      if (kind === "s") {
+        rod(steel, [-lx + 0.1, r, z], [lx - 0.1, r, z], 0.043, 12);
+        ball(steel, dx, r, z, dr, 1.05, 1, 1.1);
+        disk(trim, dx, r, z + away * dr * 0.98, dr * 0.74, 0.03, "z", 16);
+        for (let i = 0; i < 10; i++) disk(silver, dx + dr * 0.62 * cos((i * PI) / 5), r + dr * 0.62 * sin((i * PI) / 5), z + away * (dr * 0.98 + 0.016), 0.008, 0.008, "z", 6);
+        rod(steel, [dx, r, z - away * dr], [dx, r, z - away * (dr + 0.13)], 0.04, 8);
+        for (const s of sides) ball(steel, s * (lx - 0.13), r, z, 0.075, 0.7, 1, 1);
+      } else {
+        if (ev) {
+          disk(steel, 0, r + 0.03, z, min(0.14, r - belly), 0.46, "x", 20);
+          for (const s of sides) disk(silver, s * 0.24, r + 0.03, z, min(0.15, r - belly + 0.01), 0.02, "x", 20);
+          box(material("Cable", 0xf26a12, 0.1, 0.5), 0, r + 0.15, z - away * 0.2, 0.05, 0.04, 0.3);
+        } else {
+          ball(steel, dx, r + 0.02, z, dr * 0.95, 1.2, 1, 1.1);
+          rod(steel, [dx, r + 0.02, z - away * dr], [dx, r + 0.02, z - away * (dr + 0.13)], 0.04, 8);
+        }
+        for (const s of sides) {
+          rod(steel, [s * 0.2, r + 0.02, z], [s * (lx - 0.12), r, z], 0.021, 8);
+          for (const q of [0.04, 0.93]) ball(rubber, s * (0.2 + (lx - 0.32) * q), r + 0.02 * (1 - q), z, 0.045, 1.5, 1, 1);
+          for (const dz of [-0.17, 0.17]) {
+            rod(steel, [s * railX, armY + 0.02, z + dz], [s * (lx - 0.13), armY, z], 0.022, 6);
+            rod(steel, [s * railX, r + 0.17, z + dz * 0.8], [s * (lx - 0.16), r + 0.16, z], 0.017, 6);
+          }
+          box(steel, s * (lx - 0.14), r + 0.03, z, 0.05, 0.3, 0.1, 0.012);
+        }
+      }
+      // Dampers, and coil or leaf springs.
+      for (const s of sides) {
+        const bx = s * (lx - 0.2),
+          tx = s * (lx - 0.27),
+          zz = z - away * 0.1;
+        rod(silver, [bx, kind === "s" ? r - 0.02 : armY + 0.03, zz], [tx, r + 0.42, zz], 0.014, 8);
+        rod(damper, [bx + (tx - bx) * 0.38, r + 0.15, zz], [tx, r + 0.42, zz], 0.03, 10);
+        if (leaf) {
+          const x = s * (lx - 0.25);
+          for (let i = 0; i < 4; i++) box(spring, x, r - 0.062 - i * 0.012, z, 0.058, 0.01, 1.02 - i * 0.2);
+          for (const e of [-1, 1]) rod(steel, [x, r - 0.06, z + e * 0.5], [x, railY, z + e * 0.5], 0.012, 6);
+          box(steel, x, r - 0.075, z, 0.075, 0.07, 0.07);
+        } else {
+          const zs = z + away * 0.1,
+            x0 = s * (lx - 0.24);
+          for (let i = 0; i < 7; i++) tor(spring, x0, (kind === "s" ? r + 0.05 : armY + 0.09) + i * 0.043, zs, 0.052, 0.011, "y");
+          disk(steel, x0, r + 0.37, zs, 0.066, 0.02, "y", 14);
+        }
+      }
+    }
+    // Steering: tie rod and damper behind the front axle.
+    rod(steel, [-lx + 0.18, r - 0.02, A + 0.15], [lx - 0.18, r - 0.02, A + 0.15], 0.015, 6);
+    rod(damper, [-0.05, r - 0.02, A + 0.19], [0.3, r - 0.02, A + 0.19], 0.022, 8);
+    if (!ev) {
+      // Transfer case, both propshafts with their joints, and the exhaust: pipe, silencer, tail pipe.
+      const ty = belly + 0.17;
+      box(steel, 0.1, ty + 0.03, M - 0.1, 0.3, 0.2, 0.42, 0.04);
+      rod(silver, [0.2, ty, M - 0.3], [0.2, r, A + dr + 0.13], 0.03, 10);
+      rod(silver, [0, ty, M + 0.1], [0, rig.ax[1] === "s" ? r : r + 0.02, D - dr - 0.13], 0.034, 10);
+      for (const [x, z] of [[0.2, M - 0.3], [0, M + 0.1]]) ball(steel, x, ty, z, 0.05);
+      for (const s of k5 ? sides : [-1]) {
+        const x = s * min(railX + 0.12, half - 0.16),
+          y = belly + 0.12;
+        rod(steel, [x, y, M - 0.5], [x, y, D - 0.55], 0.026, 8);
+        disk(steel, x, y + 0.02, M + 0.25, 0.075, 0.5, "z", 14);
+        rod(steel, [x, y, D - 0.55], [x, r + 0.2, D], 0.026, 8);
+        rod(steel, [x, r + 0.2, D], [x, ra + 0.1, Z - 0.16], 0.026, 8);
+        rod(old ? chrome : steel, [x, ra + 0.1, Z - 0.16], [x, ra + 0.09, Z + 0.03], 0.032, 10);
+        disk(trim, x, ra + 0.09, Z + 0.031, 0.025, 0.004, "z", 10);
+      }
+    }
+    // Recovery points: shackles on the front bumper, and a hitch pin loop at the back.
+    for (const s of sides) {
+      box(hook, s * w * 0.2, fa + 0.085, F - 0.018, 0.045, 0.06, 0.05, 0.008);
+      tor(hook, s * w * 0.2, fa + 0.075, F - 0.055, 0.032, 0.011, "x");
+      if (old || hum) tor(hook, s * w * 0.2, ra + 0.075, Z + 0.05, 0.03, 0.01, "x");
+    }
+    // Mud flaps, fuel filler or charge door, hinges, aerial, side markers.
+    if (old || trd) for (const s of sides) box(rubber, s * (lx - 0.01), max(belly + 0.08, r * 0.62) + r * 0.2, D + arch + 0.04, r * 0.75, r * 0.72, 0.012);
+    if (ev) box(trim, -(half + 0.022), B - 0.13, riv ? A + arch + 0.1 : D + arch + 0.02, 0.008, 0.1, 0.13, 0.003);
+    else if (!open && !hum) {
+      disk(paint, -(half + 0.022), B - 0.2, D + (pickup ? 0.5 : arch * 0.2), 0.062, 0.012, "x", 20);
+      tor(trim, -(half + 0.027), B - 0.2, D + (pickup ? 0.5 : arch * 0.2), 0.063, 0.004, "x");
+    }
+    if (old || hum)
+      for (const s of sides)
+        for (const y of [sill + 0.2, B - 0.1]) {
+          box(open ? paint : trim, s * (half + 0.03), y, ws + 0.02, 0.016, 0.045, 0.085, 0.005);
+          disk(steel, s * (half + 0.036), y, ws + 0.02, 0.009, 0.05, "y", 6);
+        }
+    if (old && !open) {
+      disk(chrome, half - 0.06, H + 0.012, hoodEnd - 0.08, 0.02, 0.024, "y", 10);
+      rod(chrome, [half - 0.06, H, hoodEnd - 0.08], [half - 0.06, H + 0.78, hoodEnd + 0.02], 0.0035, 5);
+    } else if (!open && !hum) put(trim, new T.ConeGeometry(0.035, 0.16, 8).rotateX(-PI / 2 - 0.5).scale(0.6, 1, 1), 0, R + 0.03, (pickup ? ws + rig.cab : Z) - 0.42);
+    if (!open && !hum)
+      for (const s of sides) {
+        box(amber, s * (half + 0.024), H - 0.17, F + 0.2, 0.012, 0.034, 0.09, 0.004);
+        box(red, s * (half + 0.024), B - 0.2, Z - 0.16, 0.012, 0.034, 0.08, 0.004);
+      }
+    // Bonnet catches on the ones that have them outside.
+    if (open || fj || classic || hum) for (const s of sides) {
+      box(rubber, s * (half - 0.015), H - 0.035, F + (hoodEnd - F) * 0.4, 0.026, 0.07, 0.035, 0.006);
+      box(steel, s * (half - 0.004), H - 0.06, F + (hoodEnd - F) * 0.4, 0.012, 0.03, 0.05);
+    }
+    // ---- one of a kind
+    if (open) {
+      // Willys MB: the white star, shovel and axe on the driver's side, a jerry can, grab handles.
+      const star = new T.Shape();
+      for (let i = 0; i < 10; i++) {
+        const a = (i * PI) / 5,
+          q = i % 2 ? 0.085 : 0.22;
+        star[i ? "lineTo" : "moveTo"](q * sin(a), q * cos(a));
+      }
+      put(material("Star", 0xf2f0e6, 0, 0.7), new T.ShapeGeometry(star).rotateX(-PI / 2), 0, H + 0.034, F + (hoodEnd - F) * 0.52);
+      const x = -(half + 0.03),
+        y = sill + 0.3,
+        wood = material("Wood", 0x8a6238, 0, 0.75);
+      rod(wood, [x, y, ws - 0.25], [x, y, ws + 0.55], 0.016, 8);
+      box(steel, x, y, ws - 0.38, 0.012, 0.17, 0.26, 0.004);
+      rod(wood, [x, y - 0.13, ws - 0.1], [x, y - 0.13, ws + 0.5], 0.014, 8);
+      box(steel, x, y - 0.13, ws - 0.14, 0.02, 0.12, 0.09, 0.004);
+      box(paint, -(r + 0.16), B - 0.12, Z + 0.1, 0.16, 0.44, 0.32, 0.03);
+      disk(steel, -(r + 0.16), B + 0.12, Z + 0.02, 0.025, 0.03, "y", 10);
+      box(trim, -(r + 0.16), B - 0.12, Z + 0.1, 0.18, 0.03, 0.34);
+      for (const s of sides) for (const z of [ws + 0.55, D - 0.1]) tor(paint, s * (half + 0.03), B - 0.1, z, 0.06, 0.009, "x", PI);
+      box(material("Blackout", 0x15171a, 0.2, 0.5), -(half - 0.12), H + 0.05, F + 0.2, 0.07, 0.06, 0.1, 0.02);
+    }
+    if (hum) {
+      // Humvee: lifting loops on the bonnet, a brush guard, a whip aerial on its spring.
+      for (const s of sides) tor(steel, s * 0.5, H + 0.022, F + 0.55, 0.035, 0.009, "x");
+      for (const x of [-0.62, -0.25, 0.25, 0.62]) rod(trim, [x, fa + 0.16, F - 0.1], [x, H - 0.06, F - 0.06], 0.022, 8);
+      for (const y of [fa + 0.3, H - 0.1]) rod(trim, [-0.62, y, F - 0.09], [0.62, y, F - 0.07], 0.02, 8);
+      for (let i = 0; i < 6; i++) tor(steel, -(half - 0.1), B + 0.04 + i * 0.014, Z - 0.25, 0.018, 0.005, "y");
+      rod(trim, [-(half - 0.1), B + 0.12, Z - 0.25], [-(half - 0.1), B + 1.5, Z - 0.1], 0.005, 5);
+      box(trim, 0, B + 0.02, ws + 0.02, 0.03, 0.02, 0.06);
+    }
+    if (octa) {
+      // Defender OCTA: the side gear carrier and the roof ladder.
+      box(trim, half + 0.065, B + 0.2, D + 0.28, 0.1, 0.36, 0.52, 0.03);
+      box(steel, half + 0.118, B + 0.2, D + 0.28, 0.006, 0.05, 0.12);
+      for (const z of [D - 0.12, D + 0.12]) rod(trim, [-(half + 0.05), B + 0.02, z], [-(half + 0.02), R + 0.03, z], 0.012, 6);
+      for (let i = 0; i < 5; i++) rod(trim, [-(half + 0.048 - i * 0.006), B + 0.08 + i * 0.1, D - 0.12], [-(half + 0.048 - i * 0.006), B + 0.08 + i * 0.1, D + 0.12], 0.01, 6);
+    }
+    if (classic) {
+      // Defender: wing-top vents, bonnet hinges, the rear step.
+      for (const s of sides) {
+        box(trim, s * (half + 0.024), H - 0.13, ws - 0.24, 0.008, 0.07, 0.22, 0.003);
+        box(steel, s * 0.3, H + 0.008, hoodEnd - 0.03, 0.09, 0.014, 0.05, 0.004);
+      }
+      box(steel, half - 0.3, ra + 0.02, Z + 0.1, 0.34, 0.02, 0.16);
+      for (const dx of [-0.15, 0.15]) rod(steel, [half - 0.3 + dx, ra + 0.03, Z + 0.1], [half - 0.3 + dx, ra + 0.14, Z - 0.02], 0.012, 6);
+    }
+    if (lc) box(paint, 0, R + 0.015, Z - 0.16, w * 0.72, 0.03, 0.2, 0.012);
+    if (riv)
+      for (const s of sides) {
+        // Rivian: the gear tunnel door between the cab and the rear wheel.
+        const z0 = ws + rig.cab + 0.06,
+          z1 = D - arch - 0.1,
+          x = s * (half + 0.023);
+        for (const z of [z0, z1]) box(trim, x, B - 0.36, z, 0.004, 0.36, 0.008);
+        for (const y of [B - 0.54, B - 0.18]) box(trim, x, y, (z0 + z1) / 2, 0.004, 0.008, z1 - z0);
+      }
+    if (gmc || riv) for (const s of sides) box(amber, s * (half - 0.06), H + 0.012, F + 0.5, 0.05, 0.012, 0.03, 0.004);
+  }
   flush(body);
   // Tyre carcass, staggered blocks, machined rim, spokes and studs.
   const wheel = group("Wheel"),
@@ -662,6 +854,43 @@ function build(rig) {
     }
   disk(rim, h * 0.97, 0, 0, r * 0.208, h * 0.22, "x");
   disk(trim, h * 1.09, 0, 0, r * 0.091, 0.017, "x");
+  // Brake behind the spokes, a second row of shoulder lugs and sidewall ribs, and the wheel each era wore.
+  {
+    const old = open || fj || k5 || classic || lc,
+      face = material("Disc", 0x777a80, 0.9, 0.45);
+    for (let i = 0; i < 32; i++)
+      for (const s of sides) {
+        const a = ((i + 0.5 + s * 0.21) * PI) / 16;
+        put(rubber, new T.BoxGeometry(0.014, 0.1 * r, 0.085 * r).translate(s * h * 0.99, 0.875 * r, 0).rotateX(a));
+        put(rubber, new T.BoxGeometry(tw * 0.2, 0.05 * r, 0.1 * r).translate(s * h * 0.12, 0.972 * r, 0).rotateX(a + PI / 32));
+      }
+    for (const q of [0.62, 0.7]) for (const s of sides) put(rubber, new T.TorusGeometry(r * q, 0.004, 5, 48).rotateY(PI / 2), s * h * 1.012, 0, 0);
+    if (old || hum) {
+      // A drum, and a steel wheel: dished centre, vent slots, and a chrome cap or (Humvee) a ring of bolts.
+      disk(steel, -h * 0.3, 0, 0, r * 0.4, h * 0.5, "x", 24);
+      lathe(rim, [
+        [0.46, 0.8],
+        [0.3, 0.98],
+        [0.2, 1.0],
+        [0.2, 0.9],
+        [0.3, 0.88],
+        [0.46, 0.72],
+      ]);
+      const n = hum ? 12 : open ? 5 : 8;
+      for (let i = 0; i < n; i++) {
+        const a = ((i + 0.5) * 2 * PI) / n;
+        if (hum) disk(silver, h * 1.0, 0.33 * r * cos(a), 0.33 * r * sin(a), 0.014, 0.03, "x", 6);
+        else put(trim, new T.CylinderGeometry(0.03 * r, 0.03 * r, 0.02, 10).rotateZ(PI / 2).scale(1, 1, 2.1).translate(h * 0.92, 0.38 * r, 0).rotateX(a));
+      }
+      if (hum) disk(steel, h * 1.05, 0, 0, r * 0.13, 0.08, "x", 12);
+      else put(material("Chrome", 0xdfe3e6, 1, 0.12), new T.SphereGeometry(r * 0.2, 16, 8, 0, PI * 2, 0, PI / 2).rotateZ(-PI / 2).scale(0.45, 1, 1), h * 1.0, 0, 0);
+    } else {
+      // A drilled disc and a caliper.
+      disk(face, -h * 0.15, 0, 0, r * 0.46, 0.03, "x", 32);
+      for (let i = 0; i < 24; i++) disk(trim, -h * 0.15 + 0.016, r * (0.3 + (i % 2) * 0.09) * cos((i * PI) / 12), r * (0.3 + (i % 2) * 0.09) * sin((i * PI) / 12), 0.008, 0.004, "x", 6);
+      put(material("Caliper", gmc || octa ? 0xc01818 : trd ? 0xc01818 : riv ? 0xe0b020 : 0x3a3d42, 0.4, 0.4), new T.BoxGeometry(0.07, r * 0.2, r * 0.36).translate(-h * 0.15, r * 0.4, 0).rotateX(-0.7));
+    }
+  }
   flush(wheel);
   for (const [i, wh] of v.wheels.entries()) {
     const node = wheel.clone();
@@ -703,7 +932,7 @@ function build(rig) {
 }
 for (const rig of RIGS) {
   // Separate panel and wheel source for the two detailed trims.
-  if (["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx", "mercedes-g-class", "cybertruck", "ineos-grenadier", "tumbler", "aston-db5"].includes(rig.id)) continue; // cybertruck: tools/rig-hero/cybertruck.mjs
+  if (["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx", "mercedes-g-class", "cybertruck", "ineos-grenadier", "tumbler", "aston-db5", "tesla-roadster"].includes(rig.id)) continue; // cybertruck: tools/rig-hero/cybertruck.mjs
   const out = await new GLTFExporter().parseAsync(build(rig), { binary: true });
   fs.writeFileSync(new URL("../../client/games/rig-hero/models/" + rig.id + ".glb", import.meta.url), Buffer.from(out));
   console.log(rig.id, out.byteLength);
