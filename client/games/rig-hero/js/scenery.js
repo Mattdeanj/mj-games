@@ -34,9 +34,9 @@ export function buildSky(scene, renderer, biome, time, weather) {
   const sunDir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { uZ: { value: new THREE.Color(S.zenith) }, uH: { value: new THREE.Color(S.horizon) }, uS: { value: new THREE.Color(S.sun) }, uDir: { value: sunDir }, uCloud: { value: S.cloud } },
+    uniforms: { uZ: { value: new THREE.Color(S.zenith) }, uH: { value: new THREE.Color(S.horizon) }, uS: { value: new THREE.Color(S.sun) }, uDir: { value: sunDir }, uCloud: { value: S.cloud }, uW: { value: new THREE.Color(1, 1, 1) } },   // uW: what colour thin cloud is (white by day, js/night.js darkens it)
     vertexShader: "varying vec3 vD; void main(){ vD = normalize(position); vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }",
-    fragmentShader: `uniform vec3 uZ, uH, uS, uDir; uniform float uCloud; varying vec3 vD;
+    fragmentShader: `uniform vec3 uZ, uH, uS, uDir, uW; uniform float uCloud; varying vec3 vD;
       float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
       void main(){ vec3 d = normalize(vD); float t = pow(clamp(d.y, 0.0, 1.0), 0.55);
@@ -45,7 +45,7 @@ export function buildSky(scene, renderer, biome, time, weather) {
         // thin high cloud
         vec2 q = d.xz / (d.y + 0.25) * 1.6; float cl = n(q) * 0.55 + n(q * 2.3) * 0.3 + n(q * 5.1) * 0.15;
         cl = smoothstep(0.6 - uCloud * 0.55, 0.9 - uCloud * 0.3, cl) * smoothstep(0.02, 0.3 - uCloud * 0.2, d.y);
-        c = mix(c, mix(mix(vec3(1.0), uS, 0.3), uH * (0.72 + 0.4 * cl), uCloud), cl * (0.6 + 0.3 * uCloud));
+        c = mix(c, mix(mix(uW, uS, 0.3), uH * (0.72 + 0.4 * cl), uCloud), cl * (0.6 + 0.3 * uCloud));
         c = mix(uH * 0.9, c, smoothstep(-0.08, 0.02, d.y));
         gl_FragColor = vec4(c, 1.0);
         #include <colorspace_fragment>
@@ -783,9 +783,9 @@ export class Particles {
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.BufferAttribute(this.pos, 3)); g.setAttribute("aCol", new THREE.BufferAttribute(this.col, 4)); g.setAttribute("aSize", new THREE.BufferAttribute(this.size, 1));
     this.mat = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, uniforms: { uScale: { value: 600 } },
+      transparent: true, depthWrite: false, uniforms: { uScale: { value: 600 }, uLit: { value: 1 } },      // uLit: how much light there is to see dust by (js/night.js)
       vertexShader: "attribute vec4 aCol; attribute float aSize; varying vec4 vC; uniform float uScale; void main(){ vC = aCol; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = aSize * uScale / max(-mv.z, 0.5); gl_Position = projectionMatrix * mv; }",
-      fragmentShader: "varying vec4 vC; void main(){ vec2 d = gl_PointCoord - 0.5; float a = smoothstep(0.5, 0.12, length(d)); if (a * vC.a < 0.01) discard; gl_FragColor = vec4(vC.rgb, vC.a * a);\n#include <colorspace_fragment>\n}"
+      fragmentShader: "varying vec4 vC; uniform float uLit; void main(){ vec2 d = gl_PointCoord - 0.5; float a = smoothstep(0.5, 0.12, length(d)); if (a * vC.a < 0.01) discard; gl_FragColor = vec4(vC.rgb * uLit, vC.a * a);\n#include <colorspace_fragment>\n}"
     });
     this.points = new THREE.Points(g, this.mat); this.points.frustumCulled = false; this.points.renderOrder = 5; scene.add(this.points); this.scene = scene;
   }

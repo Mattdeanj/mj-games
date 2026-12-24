@@ -1999,3 +1999,19 @@ A circuit through a town, so it needed things the two country circuits do not: `
   road; Le Mans in the GT3 RS still laps clean.
 - Not there: grandstands, the pit building and pit lane, the chapel, kerbs as the real ones are, the real street
   widths, traffic furniture. Building looks are the circuits' plain windowed blocks. Not seen on a real phone.
+## Night wheeling (`js/night.js`; Matt, 2026-12-24: night "like something you decide to turn on", and one gear card, not three)
+
+- Night is the driver's switch: the Night key among the gear keys (0 on a keyboard), or the Playground's Go to list. Every
+  trail starts by day, and nothing in the game turns night on. The one exception is the Playground, which remembers its own
+  last setting (`save.playNight`). The freestyle arena picks its own hour, so the key is hidden there.
+- `Night.set` turns the one sky down in place (sun to a dim moon, sky light, fog, clouds, reflections, the haze in
+  `post.js`), shows stars, and dims what is drawn unlit: painted signs, dust, rain and snow. Day puts every value back exactly.
+- Every rig has headlights at night. The Trail Lights card (`trail-lights`, picture `art/gear/trail-lights.webp`) adds a
+  roof light bar (far), ditch lights (wide) and rock lights (under the rig). `HEAD`, `BAR`, `DITCH` and `ROCK` at the top of
+  `night.js` are their colour, power, reach and spread; the figures are mine, tuned by eye on Hell's Revenge and Black Tail.
+- The parts are in `gear-looks.js`, sat on each model by measuring it. Their lenses share a material named `TrailLamp`.
+  A rig whose model already has a row of lamps up top is listed in `BAR_OWN` (the dune buggy) and gets no second bar.
+- Cost: four lights at most and no shadows from them; by day they are off and cost nothing. Low graphics leaves out the
+  ditch and rock lights' glow on the ground. The first switch each way rebuilds shaders, so expect a short hitch then.
+- Only the player's own rig throws light. Convoy rigs show lit lenses. Night is each player's own: friends online don't share it.
+- Check: `node client/games/rig-hero/tests/night.mjs` ("Night check passed.").

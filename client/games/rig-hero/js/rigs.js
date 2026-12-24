@@ -315,7 +315,8 @@ export const GEAR = [
   ["tow-strap", "Tow Strap", "Pulls back to the trail cost no time."],
   ["afterburner", "Afterburner", "A jet strapped to the roof. At full throttle it lights and doubles your power and torque.", 0, 1],
   ["nitrous", "Nitrous", "A bottle on the roof. Hit the key for six seconds of half as much power and torque again, then it takes a minute to recharge.", 0, 1],
-  ["thrusters", "Thrusters", "The Tesla Roadster's cold-gas thrusters on any rig. Full throttle fires the rear four; the Thrusters keys hover, jump and flip it.", 0, 1]
+  ["thrusters", "Thrusters", "The Tesla Roadster's cold-gas thrusters on any rig. Full throttle fires the rear four; the Thrusters keys hover, jump and flip it.", 0, 1],
+  ["trail-lights", "Trail Lights", "A roof light bar, ditch lights and rock lights in one kit. Switch to night and they light far more of the trail than headlights alone.", 0, 1]
 ].map(g => ({ id: g[0], name: g[1], drive: g[2], off: !!g[3], own: !!g[4] }));   // own: its picture is in this game's art folder, not Mud, Steel, and Glory's   // off: greyed out, waiting for a job that needs no damage
 // Tyre size and lift are not cards: each rig has its own pick (the garage's two scales), carried with the gear as the ids
 // "tire-<inches>", "lift-<inches>" and "eng-<swap id>" so everything the gear reaches (physics, the model, friends online) gets them too.
