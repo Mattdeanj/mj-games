@@ -44,7 +44,7 @@ export function rigStats(rig, gearIds) {
   const lb = Math.round((v.mass - 80) / 0.4536 / 10) * 10, hp = Math.round(rig.hp * boost), tire = Math.round(v.r * 2 / 0.0254 * 10) / 10;
   const s = {
     pull: Math.round(v.tq * (kit.ranges.indexOf("4L") >= 0 ? v.low : 1) / v.r / v.mass / 9.81 * 100) / 100,      // with no low range, first gear in high is all there is
-    hp, lbft: Math.round(v.eng && v.eng.swap ? v.eng.lbft * (hp / v.eng.hp) : rig.lbft * boost), lb, p2w: Math.round(hp / (lb / 2000)),
+    hp, lbft: Math.round(v.eng && (v.eng.swap || v.eng.tune) ? v.eng.lbft * (hp / v.eng.hp) : rig.lbft * boost), lb, p2w: Math.round(hp / (lb / 2000)),
     gc: Math.round(v.clr / 0.0254 * 10) / 10,
     app: angle(rig.fo, v.hApp, v.r), brk: angle(rig.wb / 2, v.hBelly, v.r, true), dep: angle(rig.ro, v.hDep, v.r),
     tire, travel: Math.round(v.travel * 39.37 * 10) / 10, rti: rti(rig, gear, !kit.sway), rtiOn: rti(rig, gear, true),      // a sway bar that cannot be freed stays connected for the ramp

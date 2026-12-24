@@ -1,7 +1,7 @@
 // Rig Hero: menus, saved progress, and starting a run.
 import * as THREE from "../vendor/three.module.min.js";
 import { GarageView } from "./garage-view.js";
-import { RIGS, RIG, GEAR, GEAR_BY_ID, DEFAULT_GEAR, GEAR_SLOTS, engineOf, tireChoices, fitIds, LIFTS, engineChoices, TREADS, TREAD_BY_ID, stockTread } from "./rigs.js";
+import { RIGS, RIG, GEAR, GEAR_BY_ID, DEFAULT_GEAR, GEAR_SLOTS, engineOf, tireChoices, fitIds, LIFTS, engineChoices, TREADS, TREAD_BY_ID, stockTread, TUNES } from "./rigs.js";
 import { TERRAIN_NAMES } from "./surfaces.js";
 import { curveOf } from "./powertrain.js";
 import { boxOf } from "./gearbox.js";
@@ -34,6 +34,7 @@ class App {
     if (!this.save.fit || typeof this.save.fit !== "object") this.save.fit = {};
     if (this.save.gear.includes("40s-with-a-lift")) this.save.fit[this.save.rig] = Object.assign({}, this.save.fit[this.save.rig], { tire: 40 });      // the old card, now the tyre scale
     for (const [card, tread] of [["mud-tires", "mt"], ["studded-tires", "snow"]]) if (this.save.gear.includes(card)) this.save.fit[this.save.rig] = Object.assign({ tread }, this.save.fit[this.save.rig]);      // the old tyre cards, now the tyre type row
+    if (this.save.gear.includes("v8-swap")) this.save.fit[this.save.rig] = Object.assign({ tune: 4 }, this.save.fit[this.save.rig]);      // the old Supercharger card, now the last upgrade stage
     this.save.gear = this.save.gear.filter(g => GEAR_BY_ID[g] && !GEAR_BY_ID[g].off).slice(0, GEAR_SLOTS);
     this.input = new Input(); this.sound = new Sound(); this.sound.on = this.settings.sound;
     for (const ev of ["pointerdown", "touchend", "keydown"]) window.addEventListener(ev, () => this.sound.unlock(), { capture: true, passive: true });
@@ -235,6 +236,11 @@ class App {
         const engs = engineChoices(r), cur = engs.find(e => e.id === (f.engine || "")) || engs.find(e => e.stock), was = !!r.ev;
         const what = cur.stock ? "Stock: " + cur.name : cur.name + ": " + cur.hp.toLocaleString("en-US") + " hp, " + cur.lbft.toLocaleString("en-US") + " lb-ft" + (cur.lay === "ev" ? (was ? "" : ". Electric now: no gears, instant torque, motor whine") : was ? ". It burns fuel now: gears, revs and an exhaust note" : "");
         scale("Engine", what, engs.map(e => e.id), cur.id, o => { const e = engs.find(x => x.id === o); return [e.stock ? "Stock" : e.short, e.hp.toLocaleString("en-US") + " hp"]; }, o => set("engine", o), "fit-eng");
+        // Upgrades, under the engine: one stage at a time on whatever engine is in. Greyed out for electric motors.
+        { const ev = cur.lay === "ev", tn = ev ? 0 : Math.max(0, Math.min(4, f.tune || 0)), T = TUNES[tn], e2 = engineOf(r, this.build());
+          scale("Upgrades", ev ? "Not for electric motors." : tn ? T.name + ": +" + T.hp + " hp, " + e2.hp.toLocaleString("en-US") + " hp and " + e2.lbft.toLocaleString("en-US") + " lb-ft now. " + T.note : "No engine upgrades. Each stage adds power and torque and changes the sound.",
+            TUNES.map(t => t.n), tn, o => [TUNES[o].short, o ? "+" + TUNES[o].hp + " hp" : "as built"], o => set("tune", o), "fit-tune");
+          if (ev) { const keys = fitBox.lastChild.querySelector(".fit-keys"); keys.classList.add("off"); keys.setAttribute("aria-disabled", "true"); for (const k of keys.children) { k.disabled = true; k.setAttribute("aria-checked", "false"); } } }
         fitBox.append(this.dyno(r));
       }
       // Tyre type, under the engine: what the tread is for, with the rig's own marked stock

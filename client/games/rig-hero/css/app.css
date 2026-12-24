@@ -581,3 +581,5 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 /* a phone on its side: the gauges have the top centre, so it sits right under them */
 @media (max-height: 500px) { .touch .revs { right: calc(261px + var(--safe-r)); top: calc(58px + var(--safe-t)); } }
 @media (min-width: 700px) and (min-height: 521px) { .revs, .touch .revs { left: 50%; right: auto; transform: translateX(-50%); top: calc(12px + var(--safe-t)); } .revs-bar { width: 128px; height: 8px; } }
+/* Engine upgrade stages (the Upgrades row in the garage): five keys, greyed out for electric motors */
+.fit-tune .fit-key b { font-size: 14px; } .fit-keys.off { opacity: .45; } .fit-keys.off .fit-key { cursor: default; }

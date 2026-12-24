@@ -9,9 +9,9 @@ page.on("pageerror", e => console.log("pageerror", e.message));
 await page.goto(s.url + "tests/blank.html").catch(() => {}); await page.goto(s.url);
 const rows = await page.evaluate(async () => {
   const { EngineVoice } = await import("./js/engine-sound.js"), { ENGINES, SWAPS, engineOf, RIG } = await import("./js/rigs.js"), out = [];
-  const ids = Object.keys(ENGINES).concat(["suzuki-jimny+sc"], SWAPS.map(s => "suzuki-jimny+" + s.id), ["rivian-r1t+2jz", "jeep-wrangler-jl+tesla-tri+sc"]);
+  const ids = Object.keys(ENGINES).concat(["suzuki-jimny+sc", "jeep-wrangler-jl+t1", "jeep-wrangler-jl+t2", "jeep-wrangler-jl+t3", "jeep-wrangler-jl+t4", "suzuki-jimny+t1", "ford-bronco+t3", "jeep-wrangler-jl+2jz+t4", "rivian-r1t+t4"], SWAPS.map(s => "suzuki-jimny+" + s.id), ["rivian-r1t+2jz", "jeep-wrangler-jl+tesla-tri+sc"]);
   for (const id0 of ids) {
-    const [id, ...mods] = id0.split("+"), e = engineOf(RIG[id], mods.map(m => m === "sc" ? "v8-swap" : "eng-" + m));
+    const [id, ...mods] = id0.split("+"), e = engineOf(RIG[id], mods.map(m => m === "sc" ? "v8-swap" : /^t\d$/.test(m) ? "tune-" + m[1] : "eng-" + m));
     const sr = 44100, c = new OfflineAudioContext(1, sr * 6, sr), nb = c.createBuffer(1, sr * 2, sr), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const master = c.createGain(); master.gain.value = 0.5; master.connect(c.destination);
     const t0 = performance.now(), v = new EngineVoice(c, master, nb, e), bakeMs = performance.now() - t0;

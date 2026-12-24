@@ -59,14 +59,12 @@ export class Vehicle {
     if (has("coilovers")) travel *= 1.3;
     // An engine swap: that engine's power, and its torque through the same gearing.
     let engTq = 1;
-    if (this.eng.swap) {
+    if (this.eng.swap || this.eng.tune) {      // (or an upgrade stage: engineOf has the engine's figures with it)
       engTq = this.eng.lbft / rig.lbft; kw = rig.kw * this.eng.hp / rig.hp;
       // rig.tq is torque through the rig's own first gear. An electric rig has one tall gear and a petrol one a short
       // first, so the swap takes its kind of gearing with it: about twice the reduction for an engine, half for motors.
-      if (!!rig.ev !== this.ev) engTq *= this.ev ? 0.5 : 2;
+      if (this.eng.swap && !!rig.ev !== this.ev) engTq *= this.ev ? 0.5 : 2;
     }
-    // The Supercharger: a third more on an engine that already has power; one under 300 hp gets double (owner's rule). Nothing to blow on an electric motor.
-    if (has("v8-swap") && !this.ev) { const k = this.eng.hp < 300 ? 2 : 1.33; engTq *= k; kw *= k; }
     tq *= engTq; this.engTq = engTq;
     // Monster tyres come with axles geared for them (Grave Digger runs 21.8:1): the rig pushes as hard as it would on 40s.
     if (tireIn > 50 && rig.tire < 50) tq *= tireIn / Math.max(40, rig.tire);

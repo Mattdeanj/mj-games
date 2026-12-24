@@ -26,12 +26,14 @@ const SHAPE = {
 export function shapeOf(e) {
   if (!e || e.lay === "ev") return "ev";
   if (e.fuel === "diesel") return "diesel";
+  if (e.tune === 4) return "blower";      // the supercharger stage fills in the bottom whatever the engine was
   if (e.voice === "2jz") return "big";
   if (e.air === "twin") return "twin";
   if (e.air === "turbo") return "turbo";
   if (e.blower) return "blower";
   if (e.lay === "v10") return "race";
   if (e.fuel === "carb") return "carb";
+  if (e.tune === 3) return "rev";      // a big cam: the torque moves up the revs
   return e.red > 7400 ? "rev" : "na";
 }
 const lerp = (pts, x) => { if (x <= pts[0][0]) return pts[0][1]; for (let i = 1; i < pts.length; i++) if (x <= pts[i][0]) { const a = pts[i - 1], b = pts[i]; return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); } return pts[pts.length - 1][1]; };
