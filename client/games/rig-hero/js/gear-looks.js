@@ -228,7 +228,7 @@ export function gearLooks({ rig, veh, has, root, body, shell, wheels, axles, fin
   }
 
   // ---- Supercharger (the card was the V8 swap; same id): a blower through the bonnet. No exhaust tips: every rig model already has its own.
-  if (veh.eng && veh.eng.tune === 4 && !veh.ev) {      // upgrade stage 4 (TUNES in rigs.js)
+  if (veh.eng && veh.eng.ind === "sc" && veh.eng.ind0 !== "sc" && !veh.ev) {      // a blower added in the garage (INDUCTIONS in rigs.js)
     const soot = std("#0c0c0d", 0.9),
       alloy = std("#3b3f45", 0.4, 0.75),
       polished = std("#e4e7ea", 0.16, 1),

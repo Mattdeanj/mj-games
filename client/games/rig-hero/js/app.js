@@ -1,7 +1,7 @@
 // Rig Hero: menus, saved progress, and starting a run.
 import * as THREE from "../vendor/three.module.min.js";
 import { GarageView } from "./garage-view.js";
-import { RIGS, RIG, GEAR, GEAR_BY_ID, DEFAULT_GEAR, GEAR_SLOTS, engineOf, tireChoices, fitIds, LIFTS, engineChoices, TREADS, TREAD_BY_ID, stockTread, TUNES } from "./rigs.js";
+import { RIGS, RIG, GEAR, GEAR_BY_ID, DEFAULT_GEAR, GEAR_SLOTS, engineOf, tireChoices, fitIds, LIFTS, engineChoices, TREADS, TREAD_BY_ID, stockTread, TUNES, INDUCTIONS, IND_BY_ID, stockInd } from "./rigs.js";
 import { TERRAIN_NAMES } from "./surfaces.js";
 import { curveOf } from "./powertrain.js";
 import { boxOf } from "./gearbox.js";
@@ -33,7 +33,8 @@ class App {
     if (!this.save.fit || typeof this.save.fit !== "object") this.save.fit = {};
     if (this.save.gear.includes("40s-with-a-lift")) this.save.fit[this.save.rig] = Object.assign({}, this.save.fit[this.save.rig], { tire: 40 });      // the old card, now the tyre scale
     for (const [card, tread] of [["mud-tires", "mt"], ["studded-tires", "snow"]]) if (this.save.gear.includes(card)) this.save.fit[this.save.rig] = Object.assign({ tread }, this.save.fit[this.save.rig]);      // the old tyre cards, now the tyre type row
-    if (this.save.gear.includes("v8-swap")) this.save.fit[this.save.rig] = Object.assign({ tune: 4 }, this.save.fit[this.save.rig]);      // the old Supercharger card, now the last upgrade stage
+    if (this.save.gear.includes("v8-swap")) this.save.fit[this.save.rig] = Object.assign({ ind: "sc" }, this.save.fit[this.save.rig]);      // the old Supercharger card, now on the induction row
+    for (const k in this.save.fit) { const f = this.save.fit[k]; if (f && f.tune >= 4) { f.tune = 3; if (!f.ind) f.ind = "sc"; } }      // the blower was briefly a fourth stage
     this.save.gear = this.save.gear.filter(g => GEAR_BY_ID[g] && !GEAR_BY_ID[g].off).slice(0, GEAR_SLOTS);
     this.input = new Input(); this.sound = new Sound(); this.sound.on = this.settings.sound;
     for (const ev of ["pointerdown", "touchend", "keydown"]) window.addEventListener(ev, () => this.sound.unlock(), { capture: true, passive: true });
@@ -220,12 +221,20 @@ class App {
       if (!r.pod) {
         const engs = engineChoices(r), cur = engs.find(e => e.id === (f.engine || "")) || engs.find(e => e.stock), was = !!r.ev;
         const what = cur.stock ? "Stock: " + cur.name : cur.name + ": " + cur.hp.toLocaleString("en-US") + " hp, " + cur.lbft.toLocaleString("en-US") + " lb-ft" + (cur.lay === "ev" ? (was ? "" : ". Electric now: no gears, instant torque, motor whine") : was ? ". It burns fuel now: gears, revs and an exhaust note" : "");
-        scale("Engine", what, engs.map(e => e.id), cur.id, o => { const e = engs.find(x => x.id === o); return [e.stock ? "Stock" : e.short, e.hp.toLocaleString("en-US") + " hp"]; }, o => set("engine", o), "fit-eng");
+        scale("Engine", what, engs.map(e => e.id), cur.id, o => { const e = engs.find(x => x.id === o); return [e.stock ? "Stock" : e.short, e.hp.toLocaleString("en-US") + " hp"]; }, o => { set("engine", o); set("ind", 0); }, "fit-eng");      // a new engine comes with its own induction
         // Upgrades, under the engine: one stage at a time on whatever engine is in. Greyed out for electric motors.
-        { const ev = cur.lay === "ev", tn = ev ? 0 : Math.max(0, Math.min(4, f.tune || 0)), T = TUNES[tn], e2 = engineOf(r, this.build());
-          scale("Upgrades", ev ? "Not for electric motors." : tn ? T.name + ": +" + T.hp + " hp, " + e2.hp.toLocaleString("en-US") + " hp and " + e2.lbft.toLocaleString("en-US") + " lb-ft now. " + T.note : "No engine upgrades. Each stage adds power and torque and changes the sound.",
-            TUNES.map(t => t.n), tn, o => [TUNES[o].short, o ? "+" + TUNES[o].hp + " hp" : "as built"], o => set("tune", o), "fit-tune");
-          if (ev) { const keys = fitBox.lastChild.querySelector(".fit-keys"); keys.classList.add("off"); keys.setAttribute("aria-disabled", "true"); for (const k of keys.children) { k.disabled = true; k.setAttribute("aria-checked", "false"); } } }
+        // Upgrades and induction, under the engine, on whatever engine is in. Each key shows the power the engine would
+        // make with it, the rest of the build as it is. Greyed out for electric motors.
+        { const ev = cur.lay === "ev", ids = this.build(), e2 = engineOf(r, ids), tn = e2.tune, T = TUNES[tn], s0 = e2.ind0, B = IND_BY_ID[e2.ind], num = n => n.toLocaleString("en-US");
+          const hpWith = (pre, id) => engineOf(r, ids.filter(x => !String(x).startsWith(pre) && x !== "v8-swap").concat(id ? [id] : [])).hp;
+          const off = () => { const keys = fitBox.lastChild.querySelector(".fit-keys"); keys.classList.add("off"); keys.setAttribute("aria-disabled", "true"); for (const k of keys.children) { k.disabled = true; k.setAttribute("aria-checked", "false"); } };
+          const now = e2.hp ? num(e2.hp) + " hp and " + num(e2.lbft) + " lb-ft now. " : "";
+          scale("Upgrades", ev ? "Not for electric motors." : tn ? T.name + ": " + now + T.note : "No engine upgrades. Each stage adds power and torque and changes the sound.",
+            TUNES.map(t => t.n), tn, o => [TUNES[o].short, ev ? "" : o ? num(hpWith("tune-", "tune-" + o)) + " hp" : "as built"], o => set("tune", o), "fit-tune");
+          if (ev) off();
+          scale("Induction", ev ? "Not for electric motors." : e2.ind === s0 ? "As built: " + B.name.toLowerCase() + "." : B.name + ": " + now + B.note,
+            INDUCTIONS.map(x => x.id), ev ? "" : e2.ind, o => [IND_BY_ID[o].short, ev ? "" : o === s0 ? "stock" : num(hpWith("ind-", "ind-" + o)) + " hp"], o => set("ind", o === s0 ? 0 : o), "fit-tune fit-ind");
+          if (ev) off(); }
         fitBox.append(this.dyno(r));
       }
       // Tyre type, under the engine: what the tread is for, with the rig's own marked stock
@@ -269,13 +278,14 @@ class App {
     const e = engineOf(r, this.build()), c = curveOf(e), st = rigStats(r, this.build()), box = boxOf(r, e), W = 320, H = 150, L = 8, R = 8, T = 6, B = 18, wrap = el("div", "dyno");
     const n = x => Math.round(x).toLocaleString("en-US");
     if (c.ev) { wrap.append(el("div", "sub", "Electric: all " + n(st.lbft) + " lb-ft from a standstill, then a steady " + n(st.hp) + " hp. One gear, no curve to climb.")); return wrap; }
-    const x0 = e.idle / e.red, X = x => L + (x - x0) / (1 - x0) * (W - L - R), top = Math.max(st.hp, st.lbft) > 1000 ? 1500 : 1000, Y = v => H - B - v / top * (H - T - B);
+    const x0 = e.idle / e.red, X = x => L + (x - x0) / (1 - x0) * (W - L - R), pk = Math.max(st.hp, st.lbft), top = pk > 1500 ? 2000 : pk > 1000 ? 1500 : 1000,      // (2,000 only for the few builds past 1,500: a boosted swap with every stage)
+      Y = v => H - B - v / top * (H - T - B);
     const line = f => { let d = ""; for (let i = 0; i <= 60; i++) { const x = x0 + (1 - x0) * i / 60; d += (i ? "L" : "M") + X(x).toFixed(1) + " " + Y(f(x)).toFixed(1); } return d; };
     const dot = (x, v, cls) => '<circle class="' + cls + '" cx="' + X(x).toFixed(1) + '" cy="' + Y(v).toFixed(1) + '" r="3.2"/>';
     const ticks = [0, 0.25, 0.5, 0.75, 1].map(k => { const rpm = e.idle + (e.red - e.idle) * k, x = X(x0 + (1 - x0) * k); return '<line class="g" x1="' + x.toFixed(1) + '" y1="' + T + '" x2="' + x.toFixed(1) + '" y2="' + (H - B) + '"/><text x="' + x.toFixed(1) + '" y="' + (H - 5) + '" text-anchor="' + (k === 0 ? "start" : k === 1 ? "end" : "middle") + '">' + (rpm >= 10000 ? (rpm / 1000).toFixed(0) + "k" : n(Math.round(rpm / 100) * 100)) + "</text>"; }).join("");
     // One scale for every engine (Matt: "have it as 1,000, and then for anything above 1,000, it expands to 1,500"), so a
     // 100 hp engine sits low on the chart and a 900 hp one near the top. The same numbers count hp and lb-ft.
-    const rows = (top > 1000 ? [500, 1000, 1500] : [250, 500, 750, 1000]).map(v => '<line class="g" x1="' + L + '" y1="' + Y(v).toFixed(1) + '" x2="' + (W - R) + '" y2="' + Y(v).toFixed(1) + '"/><text class="yl" x="' + (L + 2) + '" y="' + (Y(v) + 9).toFixed(1) + '">' + n(v) + "</text>").join("");
+    const rows = (top > 1500 ? [500, 1000, 1500, 2000] : top > 1000 ? [500, 1000, 1500] : [250, 500, 750, 1000]).map(v => '<line class="g" x1="' + L + '" y1="' + Y(v).toFixed(1) + '" x2="' + (W - R) + '" y2="' + Y(v).toFixed(1) + '"/><text class="yl" x="' + (L + 2) + '" y="' + (Y(v) + 9).toFixed(1) + '">' + n(v) + "</text>").join("");
     const svg = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Torque and horsepower against engine speed, on a scale to ' + n(top) + '">' + ticks + rows +
       '<path class="tq" d="' + line(x => c.tn(x) * st.lbft) + '"/><path class="hp" d="' + line(x => c.pn(x) * st.hp) + '"/>' + dot(c.xT, st.lbft, "tq") + dot(c.xP, st.hp, "hp") + "</svg>";
     const key = el("div", "dyno-key"); key.innerHTML = '<span class="hp"><i></i>' + n(st.hp) + " hp at " + n(Math.round(c.xP * e.red / 100) * 100) + ' rpm</span><span class="tq"><i></i>' + n(st.lbft) + " lb-ft at " + n(Math.round(c.xT * e.red / 100) * 100) + " rpm</span>";
