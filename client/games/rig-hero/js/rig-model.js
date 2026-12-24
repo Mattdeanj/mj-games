@@ -5,7 +5,7 @@ import * as THREE from "../vendor/three.module.min.js";
 import { GLTFLoader } from "../vendor/GLTFLoader.js";
 import { MUD, SAND, DIRT, GRAVEL } from "./surfaces.js";
 
-const detailedIds = new Set(["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx"]);
+const detailedIds = new Set(["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx", "mercedes-g-class"]);
 
 export async function loadRig(rig) {
   const url = new URL("../models/" + rig.id + ".glb", import.meta.url);
@@ -265,7 +265,10 @@ export function buildRig(rig, veh, gear, scene) {
     spin.add(mesh);
     g.add(spin);
     root.add(g);
-    return { g, spin };
+    // The left wheel is mirrored by a half turn about Y. Undo the roll
+    // in wheel space so both calipers follow steering and suspension only.
+    const fixed = mesh.children.filter((part) => part.material?.name.startsWith("Caliper"));
+    return { g, spin, fixed, rollSign: Math.abs(mesh.quaternion.y) > 0.9 ? -1 : 1 };
   });
 
   // Removable equipment, separate from the stock model.
@@ -382,6 +385,7 @@ export function buildRig(rig, veh, gear, scene) {
       qs.setFromAxisAngle(yAxis, -wh.steer);
       W.g.quaternion.copy(q).multiply(qs);
       W.spin.rotation.x = -wh.roll;
+      for (const part of W.fixed) part.rotation.x = W.rollSign * wh.roll;
       // strut from the body to the wheel
       veh.toWorld(wh.lx * 0.78, Y(rig.clr + 0.55), wh.lz, _t);
       v1.set(_t[0], _t[1], _t[2]);

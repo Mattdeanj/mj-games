@@ -22,7 +22,8 @@ class App {
     const coarse = matchMedia("(pointer: coarse)").matches;
     this.save = Object.assign({ rig: "jeep-wrangler-jl", gear: DEFAULT_GEAR.slice(), best: {}, last: null }, s);
     this.settings = Object.assign({ units: "mi", quality: coarse ? "medium" : "high", sound: true }, s.settings || {});
-    if (!RIG[this.save.rig]) this.save.rig = "jeep-wrangler-jl";
+    if (!RIG[this.save.rig] || RIG[this.save.rig].off) this.save.rig = "jeep-wrangler-jl";
+    if (this.save.convoy && (!RIG[this.save.convoy] || RIG[this.save.convoy].off)) this.save.convoy = "";
     if (!RIG[this.save.convoy]) this.save.convoy = "";
     this.save.gear = this.save.gear.filter(g => GEAR_BY_ID[g] && !GEAR_BY_ID[g].off).slice(0, GEAR_SLOTS);
     this.input = new Input(); this.sound = new Sound(); this.sound.on = this.settings.sound;
@@ -142,7 +143,7 @@ class App {
       stat("Wheelbase", r.wb / max("wb"), (r.wb * 39.37).toFixed(0) + " in");
       [...grid.children].forEach(c => c.setAttribute("aria-pressed", c.dataset.id === r.id));
     };
-    RIGS.forEach(r => { const c = el("button", "card-pick"); c.type = "button"; c.dataset.id = r.id; const i = el("img"); i.src = this.rigArt(r); i.alt = ""; i.loading = "lazy"; c.append(i, el("span", null, r.name)); c.onclick = () => { this.save.rig = r.id; this.persist(); draw(); }; grid.append(c); });
+    RIGS.forEach(r => { const c = el("button", "card-pick"); c.type = "button"; c.dataset.id = r.id; const i = el("img"); i.src = this.rigArt(r); i.alt = ""; i.loading = "lazy"; c.append(i, el("span", null, r.name)); if (r.off) { c.disabled = true; c.classList.add("off"); c.title = "Model not finished yet"; } c.onclick = () => { this.save.rig = r.id; this.persist(); draw(); }; grid.append(c); });
     const gh = el("h3"), gg = el("div", "gear-grid");
     const drawGear = () => { gh.textContent = "Gear: " + this.save.gear.length + " of " + GEAR_SLOTS + " slots"; [...gg.children].forEach(c => c.setAttribute("aria-pressed", this.save.gear.includes(c.dataset.id))); };
     GEAR.forEach(g => {
@@ -154,7 +155,7 @@ class App {
     // the convoy rig: a second rig the computer drives along with you
     const ch = el("h3", null, "Convoy rig"), cr = el("div", "convoy-pick"), sel = el("select");
     sel.setAttribute("aria-label", "Convoy rig"); sel.append(new Option("None: drive alone", ""));
-    RIGS.forEach(r => sel.append(new Option(r.name, r.id))); sel.value = this.save.convoy || "";
+    RIGS.forEach(r => { const o = new Option(r.off ? r.name + " (not ready)" : r.name, r.id); o.disabled = !!r.off; sel.append(o); }); sel.value = this.save.convoy || "";
     sel.onchange = () => { this.save.convoy = sel.value; this.persist(); };
     cr.append(sel, el("small", null, "The computer drives it behind you, or ahead when you send it. A tow strap lets either rig pull the other."));
     left.append(el("h3", null, "Rig"), grid, ch, cr);

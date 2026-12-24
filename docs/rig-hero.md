@@ -119,6 +119,33 @@ its bundle when the trail has that list, and from the loose file otherwise (`rea
 
 ## Rig models
 
+### Mercedes-AMG G 63
+
+The G 63 follows the rig card's graphite finish, 2.89 m wheelbase, 1.65 m
+track, 1.98 m body width and 32-inch tyres. The polished cover encloses the
+rear spare. Door hinges, fender indicators, side exhausts and the vertical
+grille are separate surfaces. The brake calipers follow steering and travel.
+The renderer cancels wheel roll on the calipers and their lettering, with
+opposite signs for the two sides.
+
+| Camera distance from body | GLB | Triangles including spare | Bytes |
+|---|---|---:|---:|
+| Under 6.25 m on medium or high | mercedes-g-class-close.glb | 556,840 | 2,459,880 |
+| Default through 14 m | mercedes-g-class.glb | 165,064 | 1,048,688 |
+| Above 14 m through 32 m | mercedes-g-class-far.glb | 52,257 | 369,492 |
+| Beyond 32 m | mercedes-g-class-distant.glb | 15,971 | 112,660 |
+
+Use the Wrangler dependencies below and run these commands from the
+repository root. Model checks include rear wheel well coverage, caliper
+orientation under roll and the full mesh count after a close-up switch.
+
+```sh
+node tools/rig-hero/g63.mjs
+node client/games/rig-hero/tests/models.mjs
+node client/games/rig-hero/tests/mechanics.mjs
+node client/games/rig-hero/tests/all-trails.mjs mercedes-g-class
+```
+
 ### Lexus GX 550 Overtrail
 
 The GX retains the rig card's sand paint, 2.85 m wheelbase, 1.69 m track,
@@ -388,3 +415,5 @@ The owner wants no breaks or damage, so no card may depend on something failing.
 - HUD: the progress box is one line and a thin bar with a Skip button (`game.skipAhead`, key O) that sets the rig down before
   the next obstacle. With a convoy rig, Jump to convoy (`game.jumpToConvoy`, key L) sets it down behind that rig; obstacles
   jumped over count as skipped, not conquered.
+- Rigs without the detailed model rebuild are greyed out on the rig screen and in the convoy picker: `DETAILED` in
+  `js/rigs.js` lists the finished ones (add a rig's id when its `-close.glb` lands). A `?rig=` link still loads any rig.

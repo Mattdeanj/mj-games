@@ -66,6 +66,9 @@ for (const r of RIGS) {
   // tq above is this engine torque through first gear, the axle and (for automatics) the converter; weight is curb weight plus a driver
   Object.assign(r, { gc, app, brk, dep, hp, lbft, lb, src, clr: +(gc * 0.0254).toFixed(3), kw: +(hp * 0.7457).toFixed(0), mass: Math.round(lb * 0.4536 + 80) });
 }
+// Rigs that have had the detailed model rebuild. The rest are greyed out on the rig screen until theirs is done.
+export const DETAILED = ["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx", "mercedes-g-class"];
+for (const r of RIGS) r.off = DETAILED.indexOf(r.id) < 0;
 export const RIG = Object.fromEntries(RIGS.map(r => [r.id, r]));
 
 // Gear cards: same ids, names and order as Mud, Steel, and Glory. `drive` says what each does behind the wheel.
