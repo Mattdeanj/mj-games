@@ -46,11 +46,13 @@ export class CityMap {
     const x = c.getContext("2d"), PX = v => (v - X0) * S, PZ = v => (v - Z0) * S;
     x.fillStyle = "#b9b6ad"; x.fillRect(0, 0, c.width, c.height);
     const line = (p, s = 0.1) => { x.beginPath(); for (let i = 0; i < p.length; i += 2) { const a = PX(p[i] * s), b = PZ(p[i + 1] * s); if (i) x.lineTo(a, b); else x.moveTo(a, b); } };
+    if (D.water) { x.fillStyle = "#6f93aa"; for (const w of D.water.polys) { x.beginPath(); for (const r of [w.o, ...w.h]) { for (let i = 0; i < r.length; i += 2) { const a = PX(r[i] / 10), b = PZ(r[i + 1] / 10); if (i) x.lineTo(a, b); else x.moveTo(a, b); } x.closePath(); } x.fill("evenodd"); } }
     x.lineCap = "round"; x.lineJoin = "round"; x.strokeStyle = "#4a4b4f";
     for (const st of D.streets) { line(st.p); x.lineWidth = Math.max(1.2, st.w * S); x.stroke(); }
     x.fillStyle = "#3f8a3a"; for (let i = 0; i < D.trees.length; i += 2) { x.beginPath(); x.arc(PX(D.trees[i] / 10), PZ(D.trees[i + 1] / 10), 2.6, 0, 7); x.fill(); }
     for (const b of D.buildings) { if (b.m > 2.5) continue; line(b.p); x.closePath(); x.fillStyle = b.k ? "#e9dcc0" : b.h > 60 ? "#5c6f86" : b.h > 25 ? "#7d7f86" : b.s === 4 ? "#8f8474" : "#8a7468"; x.fill(); }
     x.strokeStyle = "#6b6258"; x.lineWidth = 1.5; for (const wl of D.walls || []) { line(wl.p); x.stroke(); }
+    for (const sh of D.ships || []) { x.save(); x.translate(PX(sh.x), PZ(sh.z)); x.rotate(-sh.rot); x.fillStyle = "#2a2623"; x.beginPath(); x.ellipse(0, 0, sh.beam / 2 * S, sh.len / 2 * S, 0, 0, 7); x.fill(); x.restore(); }
   }
 
   _draw() {
@@ -69,9 +71,12 @@ export class CityMap {
     for (let i = 0; i < w.px.length; i += 3) { const a = PX(w.px[i]), b = PZ(w.pz[i]); if (i) x.lineTo(a, b); else x.moveTo(a, b); } x.stroke(); x.setLineDash([]);
     // the sights, named
     x.font = "600 11px system-ui, sans-serif"; x.textBaseline = "middle"; x.lineJoin = "round";
+    const used = [];
     for (const s of D.sights) {
       const a = PX(s[1]), b = PZ(s[2]); x.fillStyle = "#1b1408"; x.beginPath(); x.arc(a, b, 4.5, 0, 7); x.fill(); x.fillStyle = "#ffb02e"; x.beginPath(); x.arc(a, b, 3, 0, 7); x.fill();
-      const tw = x.measureText(s[0]).width, lx = a + 7 + tw > r.width - 4 ? a - 7 - tw : a + 7;
+      // a name goes to the right of its dot, or to the left where that is taken; where both are, the dot stands alone until the map is zoomed
+      const tw = x.measureText(s[0]).width, free = lx => lx > 2 && lx + tw < r.width - 2 && !used.some(q => lx < q[0] + q[2] + 3 && lx + tw + 3 > q[0] && Math.abs(q[1] - b) < 13);
+      const lx = free(a + 7) ? a + 7 : free(a - 7 - tw) ? a - 7 - tw : null; if (lx === null) continue; used.push([lx, b, tw]);
       x.lineWidth = 3; x.strokeStyle = "rgba(20,20,22,.85)"; x.strokeText(s[0], lx, b); x.fillStyle = "#fff"; x.fillText(s[0], lx, b);
     }
     // the rig: an arrow the way it points

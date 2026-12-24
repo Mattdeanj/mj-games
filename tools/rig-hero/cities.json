@@ -39,5 +39,53 @@
     },
     "source": "OpenStreetMap (© OpenStreetMap contributors, ODbL): streets, trees, lamps, lawns and the rail lines. Overture Maps: building outlines and heights.",
     "note": "Streets, blocks and building outlines are the mapped ones. Walls, windows and the landmark shapes are drawn by rule, not surveyed. Ground heights are 10 m elevation data, smoothed."
+  },
+  "k21": {
+    "name": "Boston Freedom Trail",
+    "state": "TRK",
+    "difficulty": 1,
+    "city": true,
+    "cache": "bos",
+    "bbox": [-71.0685, 42.3525, -71.0505, 42.3785],
+    "trail": "Freedom Trail",
+    "line": "brick",
+    "brick": true,
+    "walk": 2.4,
+    "wallh": 1.6,
+    "streets": {"residential": 7.0, "minor": 6.5, "lane": 3.2, "side1": 2.2, "side2": 2.6, "min": 6.0},
+    "sights": [
+      ["Boston Common", -71.06389, 42.35546],
+      ["Massachusetts State House", -71.06385, 42.358],
+      ["Park Street Church", -71.06202, 42.35686],
+      ["Granary Burying Ground", -71.0615, 42.3572],
+      ["King's Chapel", -71.06005, 42.35805],
+      ["Boston Latin School site", -71.05969, 42.35781],
+      ["Old Corner Bookstore", -71.0584, 42.35754],
+      ["Old South Meeting House", -71.05838, 42.35699],
+      ["Old State House", -71.05746, 42.35873],
+      ["Boston Massacre site", -71.05717, 42.35878],
+      ["Faneuil Hall", -71.05627, 42.36001],
+      ["Paul Revere House", -71.05369, 42.36374],
+      ["Old North Church", -71.05443, 42.36631],
+      ["Copp's Hill Burying Ground", -71.05569, 42.36737],
+      ["USS Constitution", -71.05655, 42.37244],
+      ["Bunker Hill Monument", -71.06078, 42.37635]
+    ],
+    "marks": {
+      "ship": "USS Constitution",
+      "obelisk": "Bunker Hill Monument",
+      "statehouse": "Massachusetts State House",
+      "oldnorth": "Old North Church",
+      "parkst": "Park Street Church",
+      "oldsouth": "Old South Meeting Place",
+      "oldstate": "Old State House",
+      "faneuil": "Faneuil Hall",
+      "quincy": "Quincy Market",
+      "revere": "Paul Revere House",
+      "corner": "Old Corner Bookstore Building"
+    },
+    "markStyle": {"statehouse": 2, "oldnorth": 2, "parkst": 2, "oldsouth": 2, "oldstate": 2, "faneuil": 2, "quincy": 5, "revere": 4, "corner": 2, "obelisk": 5},
+    "source": "OpenStreetMap (© OpenStreetMap contributors, ODbL): the Freedom Trail's line, streets, trees, lamps, parks, burying grounds and the shore. Overture Maps: building outlines, heights, towers and spires.",
+    "note": "The route is the mapped Freedom Trail, eased a little off the walls so a rig fits. Streets, blocks, the shore and building outlines are the mapped ones. Walls, windows, headstones, the ship and the monument are drawn by rule, not surveyed. Ground heights are 10 m elevation data, smoothed; the bridge to Charlestown is level with its banks."
   }
 }

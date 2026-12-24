@@ -746,6 +746,37 @@ one (its box, the corners its tour runs through, its sights); `python3 tools/rig
 - Check: `node client/games/rig-hero/tests/shot.mjs out.png "?trail=k20&hook=1" 393 852 20 mobile`; `PRE="g._spawn(4200); g._camera(0.1,true);"`
   in front of it jumps to a place on the tour (4200 is State Street below the Capitol).
 
+### Boston: the Freedom Trail (trail `k21`; owner's ask, 2026-12-24: "I really only care about the Freedom Trail")
+
+The same baker and the same `js/city.js`, with what an old harbour town needs. Everything below is switched on by the
+city's entry in `cities.json`, so Salt Lake is untouched.
+
+- **The tour is the mapped walk** (`"trail": "Freedom Trail"`): the OpenStreetMap route relation of that name, taken
+  site to site in the order of `sights` (the 16 official sites, Boston Common to Bunker Hill). Its stretches do not all
+  touch, so the nearest ends are joined. It runs along pavements, so it is eased 2.6 m off walls and water; where two
+  buildings leave less room than a rig is wide, the plain one gives up its corner (13 do); trees and lamps it brushes are
+  drawn but not solid (`soft`), and nothing is parked on it. `lift` in `city.json` says, every 2 m, whether the route is on
+  a street, a square or a pavement, so the line is drawn at the right height.
+- **Dead ends**: where the walk goes up to a site and back, the route gets a turning loop (7.5 m) on the nearest open
+  ground. The walk stops at the Navy Yard gate, about 100 m short of the ship, so there the route runs on across the
+  pier to a loop beside her.
+- **The red brick line** (`"line": "brick"`): drawn from end to end with the orange arrows on it; the game's own orange
+  line is switched off here, because it sat on top of the brick.
+- **Water** (`water` in `city.json`): the sea side of the mapped coastline plus mapped rivers, less piers, bridges and
+  the route. The elevation data reads water as 0, so the banks' height is carried across: the bridge to Charlestown is a
+  level causeway with rails, not an arch. A stone rail runs round every water's edge and is solid: there is no driving in.
+- **Landmarks**: USS Constitution is a ship built in code (hull, gun stripe, three masts, yards, rigging, ensign) on
+  her mapped berth, bow to the harbour (she is turned round each year; this is one of the two). Bunker Hill Monument
+  tapers. The State House dome is gilded. Steeples and cupolas are Overture's building parts (Old North, Park Street,
+  Old State House, Faneuil Hall). `markStyle` makes the named landmarks red brick with round-headed windows and no shop
+  fronts. Burying grounds get rows of slate headstones by rule (not solid).
+- **Streets** are narrower (`"streets"`, `"walk"`), and plain buildings under seven floors are brick (`"brick"`).
+- **The camera** (both cities): `City.sight` brings the chase camera in to the near side of a wall that would hide the rig.
+- Checked: the autopilot drives all 5.5 km with no hits (`node tests/shot.mjs out.png "?trail=k21&hook=1" 960 540 1700`).
+- Not right: the ground beyond the square is bare; few street trees are mapped outside the Common; King's Chapel, the
+  Old Corner Bookstore and the Old South Meeting House are plain blocks (no parts mapped for them); the Charlestown
+  bridge is flat; elevated roads and the tunnels are left out.
+
 ## The drag strip (`js/drag.js`, trail `k3`)
 
 The third entry under Tracks is not a real place: a dead level two-lane strip, 1.55 km long, laid on the Bonneville salt
