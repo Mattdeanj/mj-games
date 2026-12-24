@@ -180,9 +180,10 @@ export const SWAPS = [
   { id: "predator", box: ["dct", 7], short: "Predator", name: "5.2 L Ford Predator supercharged V8 (Shelby GT500)", hp: 760, lbft: 625, lay: "v8", air: "na", blower: true, fuel: "petrol", idle: 750, red: 7500, pops: true },
   { id: "cosworth-v10", box: ["seq", 7], short: "F1 V10", name: "3.0 L Cosworth TJ2005 V10", hp: 915, lbft: 280, own: "red-bull-rb1", voice: "red-bull-rb1", lay: "v10", air: "na", fuel: "petrol", idle: 4000, red: 19000 },
   { id: "2jz", box: ["manual", 6], short: "2JZ", name: "3.0 L Toyota 2JZ-GTE straight six, built, one big turbo (Supra)", hp: 1000, lbft: 800, lay: "i6", air: "turbo", fuel: "petrol", idle: 950, red: 8200, pops: true },
-  { id: "tesla-tri", short: "Tesla", name: "Tesla Plaid tri-motor", hp: 1020, lbft: 1050, lay: "ev" }
+  { id: "tesla-roadster", short: "Roadster", name: "Tesla Roadster motors (1 MW)", hp: 1341, lbft: 1033, own: "tesla-roadster", voice: "tesla-roadster", lay: "ev" }      // the same figures as the Roadster rig (SPEC)
 ];
 export const SWAP_BY_ID = Object.fromEntries(SWAPS.map(s => [s.id, s]));
+SWAP_BY_ID["tesla-tri"] = SWAP_BY_ID["tesla-roadster"];      // what this swap was called for its first hour: builds saved then still find it
 // The swap a build carries ("eng-<id>" among its gear ids, see fitIds), or null. A rig keeps its own engine if the swap is that engine.
 export function swapOf(rig, gearIds) {
   if (!gearIds || rig.pod) return null;
