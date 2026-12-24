@@ -438,3 +438,19 @@ The owner wants no breaks or damage, so no card may depend on something failing.
   the trail's colour by it: real grain, same colours. Read as a texture array, only for the ground types present at a
   pixel. Off on Low and with `?photo=0`. To rebuild the strip, the cloud environment must allow `api.polyhaven.com`
   and `dl.polyhaven.org`.
+
+## Obstacles that belong where they are (owner, 2026-12-23)
+- The owner: obstacles looked "super out of place ... sudden V-notch with nothing to the side of it"; real ones should sit
+  where they really are, as far as the data allows; fitting in matters more than a go-around lane (the maps are open).
+- `tools/rig-hero/obstacles-site.mjs` works on the baked `meta.json` (no bake needed) and marks it `sited`:
+  real obstacles with a published position go there (`GUIDE`: Hell's Revenge only so far, from the csginger.com guide:
+  Hell's Gate about mile 3.3, the Escalator mile 5, Tip-Over Challenge mile 5.2). Every climbing obstacle (ledges,
+  waterfall, notch, hump) is slid up to about 320 m onto a stretch of the surveyed ground that climbs about one in eight on
+  a straight bit, on rock if there is any. Water, mud, sand and snow obstacles stay (their ground is in the tiles).
+  No other real obstacle has a published position in it yet: their spots are still chosen by rule.
+- No `bypass` lanes any more: shapes are full width, both wheel tracks carry rocks. `BYPASSED` in `obstacles.py` is empty.
+- Shapes no longer stop at the trail edge: `World._fade` keeps a shape whole to `core` then thins it out over 7 to 13 m
+  along a ragged edge, so a ledge is a rib of rock across the hillside and a notch is a slot through an outcrop. The tool
+  also scatters broken rock beside each obstacle. The driving line (within about 2 m of the centre) is unchanged.
+- Lockers (owner, 2026-12-23): rear locker works in any range including 2H; front locker in 4H and 4L. The Air Lockers
+  card now means locking at any speed (without it, slow below 20 mph).

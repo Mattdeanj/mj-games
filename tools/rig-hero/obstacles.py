@@ -48,7 +48,8 @@ NOUN = {
     "squeeze": ["Squeeze", "Gate", "Narrows", "Pinch", "Gap"], "twister": ["Twister", "Cross-Up", "Tangle", "Frame Twister", "Teeter"], "creek": ["Crossing", "Ford", "Creek", "Pool"],
     "bog": ["Bog", "Mud Hole", "Pit", "Swamp"], "wash": ["Wash", "Sand Trap", "Dunes"], "drift": ["Drift", "Snowfield", "Cornice"],
 }
-BYPASSED = ("ledges", "waterfall", "boulders", "notch", "slab", "hump", "twister")      # kinds that get an easier line when rated 4 or 5
+BYPASSED = ()      # no built-in easier line (owner, 2026-12-23): the country is open, so drive round if you want round.
+# After a bake, run `node tools/rig-hero/obstacles-site.mjs <trail>`: it sets each obstacle where the ground suits it and beds it in.
 TERRAIN = {"creek": "W", "bog": "M", "wash": "S", "drift": "N"}
 
 

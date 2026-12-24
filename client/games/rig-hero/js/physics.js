@@ -135,8 +135,8 @@ export class Vehicle {
     m[6] = 2 * (x * z + y * w); m[7] = 2 * (y * z - x * w); m[8] = 1 - 2 * (x * x + y * y);
   }
 
-  // Lockers and the sway bar need four-wheel drive, as on the card; plain lockers also need low range.
-  canLock() { return this.tc === "4L" || (this.tc === "4H" && this.airLockers); }
+  // The rear locker works in any range, 2H included. The front one needs the front axle driven: 4H or 4L.
+  canLock(front) { return !front || this.tc !== "2H"; }
   // Where a line hooks on: the front (end 1) or rear (end -1) recovery point, in the world.
   hook(end, out) {
     const m = this.m, p = this.p, z = this.noseZ * end;
@@ -144,8 +144,7 @@ export class Vehicle {
   }
   setTC(tc) {
     this.tc = tc;
-    if (tc === "2H") { this.frontLock = this.rearLock = false; this.sway = false; }
-    else if (!this.canLock()) this.frontLock = this.rearLock = false;
+    if (tc === "2H") { this.frontLock = false; this.sway = false; }
     if (tc !== "4L") this.crawl = false;
     if (tc === "2H") this.turnAssist = false;
   }

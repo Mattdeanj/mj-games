@@ -115,8 +115,7 @@ export function buildDash(game) {
       tc.setAttribute("aria-label", "Transfer case, " + v.tc);
       const P = PRESSURES[v.pressure]; needle.style.transform = `rotate(${NEEDLE[v.pressure]}deg)`; psi.textContent = P.psi + " PSI";
       tp.setAttribute("aria-label", `Tire pressure ${P.psi} psi, ${P.name}. Tap to change.`);
-      const can = v.canLock();
-      [[fl, v.frontLock, !can], [rl, v.rearLock, !can], [sw, v.sway, v.tc === "2H"], [ta, v.turnAssist, v.tc === "2H" || v.frontLock || v.rearLock]].forEach(([b, on, locked]) => {
+      [[fl, v.frontLock, !v.canLock(true)], [rl, v.rearLock, false], [sw, v.sway, v.tc === "2H"], [ta, v.turnAssist, v.tc === "2H" || v.frontLock || v.rearLock]].forEach(([b, on, locked]) => {
         b.setAttribute("aria-pressed", !!on); b.classList.toggle("locked", locked && !on);
       });
       ring.style.transform = `rotate(${CA[v.crawlSpeed]}deg)`;

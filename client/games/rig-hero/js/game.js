@@ -228,7 +228,7 @@ export class Game {
       else if (sunk && this.gear.has("shovel") && this.uses.shovel > 0) msg = "Dug in. Dig the tyres out" + K("H") + ".";
       else if (soft && v.pressure < 2) msg = "Soft ground. Air the tyres down" + K("T") + " so they float instead of digging.";
       else if (v.tc !== "4L" && Math.abs(v.pitch) > 0.2) msg = "Stop and shift to 4L" + K("3") + " for the pulling force.";
-      else if ((lifted || spinning) && !v.rearLock) msg = v.canLock() ? "A wheel is spinning free. Lock the rear axle" + K("R") + "." : "A wheel is spinning free. Shift to 4L" + K("3") + ", then lock the rear axle.";
+      else if ((lifted || spinning) && !v.rearLock) msg = "A wheel is spinning free. Lock the rear axle" + K("R") + ".";
       else if ((lifted || spinning) && !v.frontLock) msg = "Still spinning. Lock the front axle too" + K("F") + ".";
       else if (lifted && !v.sway) msg = "Disconnect the sway bar" + K("B") + " so the front axle can reach the ground.";
       else if (v.pressure < 2) msg = "Air the tyres down" + K("T") + " for more grip.";
@@ -244,11 +244,11 @@ export class Game {
     const v = this.veh; if (v.tc === tc) return;
     if ((tc === "4L" || v.tc === "4L") && Math.abs(v.fwdSpeed) > 1.5) { this.hud.say("Slow to a crawl to shift in or out of low range."); return; }
     if (tc !== "4L" && Math.abs(v.fwdSpeed) > 22 && tc === "4H") { this.hud.say("Too fast to shift into four-wheel drive."); return; }
-    const had = v.frontLock || v.rearLock;
+    const had = v.frontLock;
     const crawled = v.crawl;
     v.setTC(tc);
     if (crawled && !v.crawl) had || this.hud.say(this.crawlName() + " off.", 2);
-    this.hud.say(tc === "2H" ? "2H: rear-wheel drive." + (had ? " Lockers off." : "") : tc === "4H" ? "4H: four-wheel drive, high range." : "4L: low range. Slow, with far more pulling force.", 2.5);
+    this.hud.say(tc === "2H" ? "2H: rear-wheel drive." + (had ? " Front locker off." : "") : tc === "4H" ? "4H: four-wheel drive, high range." : "4L: low range. Slow, with far more pulling force.", 2.5);
     this._click();
   }
   setPressure(i) {
@@ -261,8 +261,8 @@ export class Game {
   cyclePressure() { const v = this.veh, n = v.beadlocks ? 4 : 3; this.setPressure((v.pressure + 1) % n); }
   toggleLock(which) {
     const v = this.veh, prop = which === "front" ? "frontLock" : "rearLock";
-    if (!v[prop] && !v.canLock()) { this.hud.say(v.tc === "2H" ? "Lockers need four-wheel drive." : "The lockers need low range (4L). Air Lockers work in 4H too."); return; }
-    if (!v[prop] && Math.abs(v.fwdSpeed) > 9) { this.hud.say("Slow down to lock an axle."); return; }
+    if (!v[prop] && !v.canLock(which === "front")) { this.hud.say("The front locker needs four-wheel drive. Shift to 4H or 4L."); return; }
+    if (!v[prop] && !v.airLockers && Math.abs(v.fwdSpeed) > 9) { this.hud.say("Slow below 20 mph to lock an axle."); return; }
     v[prop] = !v[prop];
     const ta = v[prop] && v.turnAssist; if (ta) v.turnAssist = false;
     this.hud.say((which === "front" ? "Front" : "Rear") + " locker " + (v[prop] ? "on." : "off.") + (ta ? " Turn assist off." : ""), 2);

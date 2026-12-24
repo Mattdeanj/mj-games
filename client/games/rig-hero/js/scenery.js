@@ -427,26 +427,28 @@ export class Rocks {
     this.fby = new Map(); this.pending = new Set();
     for (const f of world.feats) { const k = Math.floor(f.x / world.NS) + "," + Math.floor(f.z / world.NS); let l = this.fby.get(k); if (!l) this.fby.set(k, l = []); l.push(f); }
     this.fmat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, flatShading: true, envMapIntensity: 0.25 });
-    this.fcol = [c[0] * 0.5, c[1] * 0.47, c[2] * 0.45];
+    this.fcol = [c[0] * 0.64, c[1] * 0.61, c[2] * 0.59];      // close to the ground it grows out of
     this.mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(c[0] * 0.7, c[1] * 0.68, c[2] * 0.66), vertexColors: true, roughness: 1, metalness: 0, flatShading: true, envMapIntensity: 0.25 });
     if (tex) { const band = (PALETTES[world.meta.biome] || PALETTES.forest).band; stoneLook(this.mat, tex, world.meta.biome, band); stoneLook(this.fmat, tex, world.meta.biome, band); this.fcol = this.fcol.map(v => v * 1.25); this.mat.color.multiplyScalar(1.25); }
   }
   // One obstacle shape as a mesh, or null while a tile it stands on has not loaded yet.
   _feat(f) {
-    const w = this.world, D = 0.25, nu = Math.ceil((f.u1 - f.u0) / D) + 1, nv = Math.ceil(2 * f.vw / D) + 1;
+    const w = this.world, D = 0.25, nu = Math.ceil((f.u1 - f.u0) / D) + 1;
+    // fine across the trail, coarser out where the shape thins into the ground
+    const vs = []; for (let v = -f.vw; v < f.vw; v += Math.abs(v + 0.01) > f.core + 0.5 ? 0.6 : D) vs.push(v); vs.push(f.vw); const nv = vs.length;
     for (const [a, b] of [[f.u0, -f.vw], [f.u0, f.vw], [f.u1, -f.vw], [f.u1, f.vw]]) if (!w.nearTile(f.x + a * f.c - b * f.s, f.z + a * f.s + b * f.c)) return null;
     const pos = new Float32Array(nu * nv * 3), col = new Float32Array(nu * nv * 3), add = new Float32Array(nu * nv), idx = [];
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
-      const u = f.u0 + i * D, v = -f.vw + j * D, x = f.x + u * f.c - v * f.s, z = f.z + u * f.s + v * f.c, a = w.featAdd(f, x, z), o = (j * nu + i) * 3;
+      const u = f.u0 + i * D, v = vs[j], x = f.x + u * f.c - v * f.s, z = f.z + u * f.s + v * f.c, a = w.featAdd(f, x, z), o = (j * nu + i) * 3;
       add[j * nu + i] = a; pos[o] = x; pos[o + 1] = w.ground(x, z) + (a > 0.004 ? a : -0.12); pos[o + 2] = z;
     }
     // colour: bedding layers that follow height, darker steep faces and hollows, a pale worn crest, grain, and the
     // black rubber two lines of tyres leave where everyone drives
     const hash = (a, b) => { const q = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return q - Math.floor(q); };
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
-      const k = j * nu + i, o = k * 3, x = pos[o], y = pos[o + 1], z = pos[o + 2], a = add[k], v = -f.vw + j * D;
+      const k = j * nu + i, o = k * 3, x = pos[o], y = pos[o + 1], z = pos[o + 2], a = add[k], v = vs[j];
       const i0 = Math.max(i - 1, 0), i1 = Math.min(i + 1, nu - 1), j0 = Math.max(j - 1, 0), j1 = Math.min(j + 1, nv - 1);
-      const du = (pos[(j * nu + i1) * 3 + 1] - pos[(j * nu + i0) * 3 + 1]) / ((i1 - i0) * D), dv = (pos[(j1 * nu + i) * 3 + 1] - pos[(j0 * nu + i) * 3 + 1]) / ((j1 - j0) * D);
+      const du = (pos[(j * nu + i1) * 3 + 1] - pos[(j * nu + i0) * 3 + 1]) / ((i1 - i0) * D), dv = (pos[(j1 * nu + i) * 3 + 1] - pos[(j0 * nu + i) * 3 + 1]) / (vs[j1] - vs[j0]);
       const steep = Math.min(1, Math.hypot(du, dv) / 1.4);
       const warp = Math.sin(x * 0.9 + z * 0.6) * 0.07 + Math.sin(x * 0.23 - z * 0.31) * 0.12;
       const layer = Math.sin((y + warp) * 15), bed = layer > 0.5 ? 1.16 : layer < -0.6 ? 0.74 : 1;

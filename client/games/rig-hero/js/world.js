@@ -34,6 +34,10 @@ export class World {
       // u0..u1 along the trail and half-width vw: where the shape is not zero
       if (t === "L") { o.u0 = -2.5; o.u1 = p[2] + 2.2; o.vw = p[1]; } else if (t === "H") { o.u0 = -p[2]; o.u1 = p[2]; o.vw = p[1]; }
       else if (t === "S") { o.u0 = -p[2] / 2; o.u1 = p[2] / 2; o.vw = p[1] + 1.5; } else { o.u0 = -p[2] / 2; o.u1 = p[2] / 2; o.vw = p[1]; }
+      // The shape is whole across the trail (out to `core`), then runs on into the ground beside it and thins out
+      // unevenly, as a rib of bedrock does: nothing stops dead at the edge of the trail.
+      const hs = Math.sin(o.x * 12.9898 + o.z * 78.233) * 43758.5453;
+      o.core = o.vw; o.ext = 7 + 6 * (hs - Math.floor(hs)); o.vw = o.core + o.ext;
       o.R = Math.hypot(Math.max(-o.u0, o.u1), o.vw);
       return o;
     });
@@ -56,6 +60,13 @@ export class World {
     const raw = this._feat(f, u, v, av);
     return raw > 0 ? raw * rough : 0;
   }
+  // How much of a shape is left this far out to the side: all of it on the trail, fading to nothing along a ragged edge.
+  _fade(f, u, v, av) {
+    const a0 = f.core - 1; if (av <= a0) return 1;
+    const sd = v >= 0 ? 2.1 : -1.3;
+    const W = f.ext * (0.62 + 0.38 * Math.sin(u * 0.37 + f.x * 0.9 + sd) * Math.sin(u * 0.13 + f.z * 0.7 - sd));
+    const q = 1 - (av - a0) / (W + 1); return q <= 0 ? 0 : q * q * (3 - 2 * q);
+  }
   _feat(f, u, v, av) {
     const p = f.p;
     const sm = (a, b, t) => { t = (t - a) / (b - a); return t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t); };
@@ -65,19 +76,19 @@ export class World {
       const vc = Math.max(-1.6, Math.min(1.6, v));
       const uu = u + 0.35 * Math.sin(v * 1.3 + p[4]) + 0.2 * Math.sin(v * 3.1 + p[4] * 2) - p[3] * vc * 0.9;
       if (uu <= -0.25 || uu >= p[2]) return 0;
-      return p[0] * (1 + p[3] * vc / 1.6 * 0.4) * sm(-0.25, 0.25, uu) * (1 - sm(p[2] * 0.4, p[2], uu)) * (1 - sm(p[1] - 1, p[1], av));
+      return p[0] * (1 + p[3] * vc / 1.6 * 0.4) * sm(-0.25, 0.25, uu) * (1 - sm(p[2] * 0.4, p[2], uu)) * this._fade(f, u, v, av);
     }
-    if (f.t === "H") { const q = u / p[2]; return p[0] * Math.pow(1 - q * q, 1.5) * (1 - sm(p[1] - 1, p[1], av)); }       // h, w, a
+    if (f.t === "H") { const q = u / p[2]; return p[0] * Math.pow(1 - q * q, 1.5) * this._fade(f, u, v, av); }       // h, w, a
     const ends = sm(f.u0, f.u0 + 2.8, u) * (1 - sm(f.u1 - 2.8, f.u1, u));
     if (f.t === "S") {                                   // h, w, len, side
       const across = Math.max(0, Math.min(1, 0.5 + p[3] * v / (2 * p[1])));
-      return p[0] * across * (1 - sm(p[1], p[1] + 1.5, av)) * ends;
+      return p[0] * across * this._fade(f, u, v, av) * ends;
     }
     // bulges that alternate left and right, a wheelbase apart: they lift opposite corners of the rig (cross-axle)
     const tw = Math.max(0, Math.sin((u - f.u0) * 1.122) * (v >= 0 ? 1 : -1));
-    if (f.t === "T") return p[0] * Math.pow(tw, 0.7) * sm(0.1, 0.55, av) * (1 - sm(p[1] - 1, p[1], av)) * ends;      // T: h, w, len
+    if (f.t === "T") return p[0] * Math.pow(tw, 0.7) * sm(0.1, 0.55, av) * this._fade(f, u, v, av) * ends;      // T: h, w, len
     // N: h, w, len. A V whose two walls bulge in turn, so the tyres ride high on one side and low on the other
-    return p[0] * Math.max(0, Math.min(1, (av - 0.2) / 1.4)) * (0.3 + 1.5 * tw) * (1 - sm(p[1] - 1, p[1], av)) * sm(f.u0, f.u0 + 5, u) * (1 - sm(f.u1 - 3.5, f.u1, u));
+    return p[0] * Math.max(0, Math.min(1, (av - 0.2) / 1.4)) * (0.3 + 1.5 * tw) * this._fade(f, u, v, av) * sm(f.u0, f.u0 + 5, u) * (1 - sm(f.u1 - 3.5, f.u1, u));
   }
 
   // Height a rock adds at a point (0 away from the rocks).

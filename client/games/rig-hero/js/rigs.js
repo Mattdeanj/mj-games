@@ -76,7 +76,7 @@ export const GEAR = [
   ["re-gear-kit", "Re-Gear Kit", "Deeper low range: about a third more pulling force in 4L."],
   ["portal-axels", "Portal Axles", "Lifts the axles: 10 cm more clearance under the rig, and more torque at the wheels."],
   ["traction-boards", "Traction Boards", "Three sets. Lay them under the tyres when you're stuck and drive out."],
-  ["air-lockers", "Air Lockers", "Lock or unlock an axle at once, in any range. Without them the lockers only work in 4L."],
+  ["air-lockers", "Air Lockers", "Lock an axle at any speed. Without them you must slow below 20 mph to lock."],
   ["beadlock-wheels", "Beadlock Wheels", "Adds an 8 psi crawl pressure, and a tyre can't come off the rim."],
   ["coilovers", "Coilovers", "Longer, better-damped suspension: more wheel travel, calmer over bumps."],
   ["mud-tires", "Mud Tires", "Far more grip in mud. A little less on hard ground."],
