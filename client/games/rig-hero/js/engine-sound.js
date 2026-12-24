@@ -98,12 +98,13 @@ const TUNE = {
   "toyota-supra-mk4": { f: [120, 120], rasp: 0.25, bright: 0.8, edge: 0.9, fm: [[400, 4, 1.3], [1050, 3, 1.5]], howl: [900, 0.2], tw: 1, pops: 0.35, lim: "soft", open: 1.1 },
   "predator":         { f: [84, 98], rasp: 0.4, off: 0.18, fm: [[105, 5, 1.1], [460, 4, 1.2]], pops: 0.6, vol: 1.15, lim: "soft", open: 1.2 },
   "2jz":              { f: [120, 120], rasp: 0.3, bright: 0.85, edge: 1, fm: [[420, 4, 1.3], [1100, 4, 1.6]], howl: [900, 0.3], tw: 1.6, bov: "flutter", als: 0.3, pops: 0.7, lim: "hard", open: 1.5, vol: 1.15 },   // a big single turbo: whistle, flutter, a hard six
-  // electric: motor note at rest (Hz), how fast it climbs with road speed, the gear mesh above it as a whole-number
-  // interval (3 is an octave and a fifth, 2.5 an octave and a major third, 4 two octaves), the inverter's level
-  "rivian-r1t":       { ev: [210, 66, 3, 0.8] },
-  "gmc-hummer-ev":    { ev: [150, 52, 2.5, 0.6] },
-  "cybertruck":       { ev: [190, 62, 3.5, 1.3] },
-  "tesla-roadster":   { ev: [230, 74, 4, 1.6] }
+  // electric: [the motor note at rest (Hz), how fast it climbs with road speed (Hz per m/s), the gear-mesh note above
+  // it as a musical interval (2 an octave, 3 an octave and a fifth), level, the low-speed hum's root (Hz)]. See the EV
+  // notes at EngineVoice below.
+  "rivian-r1t":       { ev: [84, 19, 2, 0.9, 196] },
+  "gmc-hummer-ev":    { ev: [62, 15, 2, 1, 147] },
+  "cybertruck":       { ev: [78, 20, 3, 0.95, 174.6] },
+  "tesla-roadster":   { ev: [96, 23, 3, 1.15, 220] }
 };
 const DEF = { edge: 0.8, off: 0, lope: 0, open: 1, vol: 1, shift: 0.12, tw: 1, whine: 0, als: 0 };
 function profile(e) {
@@ -178,8 +179,23 @@ export class EngineVoice {
     this.boost = 0; this.lastLoad = 0; this.lastT = ctx.currentTime; this.popT = 0; this.bovT = 0; this.shiftT = 0; this.shiftCut = 1; this.blipT = 0; this.alsT = 0; this.limT = 0; this.gear = null;
     const P = this.P = profile(e), keep = n => { this.nodes.push(n); return n; };
     if (e.lay === "ev") {
-      // motor whine (two motors a touch apart), the gear mesh above it, the inverter's thin high note, a low hum under load
-      this.m = [0, 1, 2, 3].map(i => { const o = keep(ctx.createOscillator()), g = ctx.createGain(); o.type = i === 2 ? "triangle" : "sine"; g.gain.value = 0; o.connect(g); g.connect(this.out); o.start(); return [o, g]; });
+      // Electric. What an electric car sounds like, outside and in: mostly tyres and wind (audio.js has those). The
+      // drive unit adds a soft rush of gears and bearings that grows with speed, and a whine that is only clearly
+      // there when the motor is working hard, pulling or regenerating; cruising, it all but goes. The whine is the
+      // motor's magnetic order and the reduction gear's mesh an octave or so above it: a few hundred hertz at town
+      // speeds, around a kilohertz on the motorway. Below about 20 mph the car plays a quiet hum for people on foot.
+      // (The first version had this wrong in four ways, and was tiring: pure tones with nothing under them; pitched two
+      // to three times too high, up where the ear is sharpest, with a third note at 6 kHz and an inverter tone above
+      // that; two motors detuned so they beat; and nearly as loud at a cruise as flat out.)
+      // So: the whine is two soft notes an exact interval apart through a low-pass, never beating; its level follows the
+      // work the motor is doing and is eased down as the pitch climbs into the ear's sharp range; a low hum sits an
+      // octave under it; filtered noise is the drive unit's rush; and the walking-pace hum is a root and its fifth.
+      this.evlp = ctx.createBiquadFilter(); this.evlp.type = "lowpass"; this.evlp.frequency.value = 1400; this.evlp.Q.value = 0.5; this.evlp.connect(this.out);
+      this.m = [0, 1, 2].map(() => { const o = keep(ctx.createOscillator()), g = ctx.createGain(); o.type = "sine"; g.gain.value = 0; o.connect(g); g.connect(this.evlp); o.start(); return [o, g]; });
+      const nz = (type, f, q) => { const sr = keep(ctx.createBufferSource()), fl = ctx.createBiquadFilter(), g = ctx.createGain(); sr.buffer = noise; sr.loop = true; fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.value = 0; sr.connect(fl); fl.connect(g); g.connect(this.out); sr.start(0, Math.random()); return [fl, g]; };
+      this.evr = nz("lowpass", 300, 0.6); this.evh = nz("bandpass", 2600, 0.8);
+      this.avas = [1, 1.5].map(k => { const o = keep(ctx.createOscillator()), g = ctx.createGain(); o.type = "sine"; o.frequency.value = (P.ev ? P.ev[4] : 196) * k; g.gain.value = 0; o.connect(g); g.connect(this.out); o.start(); return [o, g]; });
+      this.evA = 0;
       return;
     }
     // everything that comes down the exhaust goes through `cut`: the limiter and a gear change silence it together
@@ -213,9 +229,21 @@ export class EngineVoice {
     const c = this.c, t = c.currentTime, e = this.e, P = this.P, dt = Math.min(0.1, Math.max(0.001, t - this.lastT)); this.lastT = t;
     this.out.gain.setTargetAtTime(dead || paused ? 0 : 1, t, 0.05);
     if (e.lay === "ev") {
-      const [f0, fk, mesh, inv] = P.ev || [190, 62, 3.02, 1], f = f0 + sp * fk, a = dead ? 0 : 0.02 + load * 0.085 + Math.min(1, sp / 12) * 0.02;
-      const set = (i, fq, g) => { this.m[i][0].frequency.setTargetAtTime(fq, t, 0.03); this.m[i][1].gain.setTargetAtTime(g, t, 0.05); };
-      set(0, f, a); set(1, f * 1.006, a * 0.7); set(2, f * mesh, a * (0.18 + load * 0.3)); set(3, Math.min(7000, 4200 + sp * 60 + load * 600), dead ? 0 : (0.0015 + load * 0.0035) * inv);
+      const [f0, fk, mesh, lv] = P.ev || [80, 20, 2, 1], f = f0 + sp * fk, on = dead ? 0 : 1, roll = Math.min(1, sp / 3);
+      // how hard the motor is working: the pedal, or regeneration when the foot comes off at speed. It builds and fades
+      // over a moment, so nothing starts or stops with a click.
+      const work = Math.max(load, load < 0.05 ? 0.3 * Math.min(1, sp / 14) : 0); this.evA += (work - this.evA) * Math.min(1, dt / (work > this.evA ? 0.12 : 0.35));
+      const w = this.evA, ear = 1 / Math.sqrt(1 + Math.pow(f / 700, 2)), a = on * lv * (0.004 * roll + 0.075 * Math.pow(w, 1.4)) * ear;
+      const set = (i, fq, g) => { this.m[i][0].frequency.setTargetAtTime(fq, t, 0.06); this.m[i][1].gain.setTargetAtTime(g, t, 0.08); };
+      set(0, f, a); set(1, f * mesh, a * 0.22); set(2, f * 0.5, a * 0.5 * w);
+      this.evlp.frequency.setTargetAtTime(1100 + w * 1300, t, 0.1);
+      // the drive unit's rush: low and soft, up with speed, a little more when it is working
+      this.evr[0].frequency.setTargetAtTime(220 + sp * 14, t, 0.1); this.evr[1].gain.setTargetAtTime(on * lv * Math.min(1, sp / 30) * (0.012 + 0.02 * w), t, 0.1);
+      this.evh[0].frequency.setTargetAtTime(1800 + sp * 30, t, 0.1); this.evh[1].gain.setTargetAtTime(on * lv * Math.min(1, sp / 40) * 0.004 * (0.4 + w), t, 0.1);
+      // the hum for people on foot: there from a standstill, gone by about 20 mph
+      const hum = on * 0.012 * Math.max(0, 1 - sp / 9) * (0.6 + 0.4 * roll);
+      this.avas[0][1].gain.setTargetAtTime(hum, t, 0.15); this.avas[1][1].gain.setTargetAtTime(hum * 0.45, t, 0.15);
+      this.avas[0][0].frequency.setTargetAtTime(P.ev ? P.ev[4] * (1 + sp * 0.012) : 196, t, 0.1); this.avas[1][0].frequency.setTargetAtTime((P.ev ? P.ev[4] : 196) * 1.5 * (1 + sp * 0.012), t, 0.1);
       return;
     }
     const quiet = dead || paused, real = e.idle + rpm * (e.red - e.idle), turbo = e.air !== "na", diesel = e.fuel === "diesel", carb = e.fuel === "carb", pts = this.pts, L = this.loops;
