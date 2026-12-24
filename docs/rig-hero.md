@@ -1016,3 +1016,19 @@ car had turned off the paved strip onto rough ground). On flat ground the 911 se
 Checked: steady cornering grip unchanged (Wrangler 0.71 g, DB5 0.83 g at 30 mph), obstacles 5 of 5, `all-trails`
 Hell's Revenge 3 resets and 0 undriveable (as before), mechanics, syntax and types pass. Not checked: a real phone;
 rigs other than the Wrangler and Jimny on the made-up ground.
+
+## Changing rig or gear on the trail
+
+"Change rig" in the gear keys (`Hud`, `app.swap()`) opens the Garage over the paused run. "Drive on" (`app.swapDone()`)
+with a different rig, gear or convoy rig reloads the trail in the new build and hands the run over with
+`Game.snapshot()` / `Game.resume()`: the clock, penalties, resets, obstacles done, checkpoint and gear uses are kept,
+and the rig is set down where it stood, or at the start of the obstacle it is in or has just failed (that obstacle is
+open again). A run driven in two builds is marked like a skip: its time is not a record. Nothing changed means the
+run just carries on. In an online room the driver takes their seat again with the new rig (`join` with `revive`), so
+the others see the swap.
+
+On a phone in portrait the gear keys are one row that now slides sideways when it holds more keys than fit; the fold
+key stays at the right edge.
+
+Rooms can be hosted on the three tracks: the server's room check only took trail ids (`t34`), not track ids (`k3`).
+This is a server change, so it works on the live site only once merged.

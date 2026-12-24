@@ -122,3 +122,16 @@ test('a driver whose room was lost while they were away opens it again under the
   assert.ok(jb.ok); assert.equal(jb.trail, 't34', 'a room that exists keeps its trail'); assert.equal(jb.drivers.length, 1);
   assert.match(fakeSocketInNoRoom(join).call('join', { code: 'QQ', rig: 'ford-bronco', revive: true, trail: 't9' }).error, /No room/);
 });
+
+test('a room can be hosted on a track, and a driver can take the seat again with another rig', () => {
+  const join = setup();
+  const a = fakeSocket('a'), b = fakeSocket('b');
+  join(a); join(b);
+  const made = a.call('create', { trail: 'k3', rig: 'porsche-gt3-rs', name: 'Ann' });
+  assert.equal(made.trail, 'k3');
+  assert.equal(b.call('join', { code: made.code, rig: 'corvette-zr1x', name: 'Bo' }).trail, 'k3');
+  assert.ok(a.call('create', { trail: 'x9', rig: 'porsche-gt3-rs' }).error);
+  // changing rig mid-run: the same driver joins the same room again
+  const again = b.call('join', { code: made.code, revive: true, trail: 'k3', rig: 'tesla-roadster', name: 'Bo' });
+  assert.equal(again.trail, 'k3'); assert.equal(again.drivers.length, 1);
+});

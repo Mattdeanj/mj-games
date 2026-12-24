@@ -625,7 +625,23 @@ export class Game {
     if (this.net) this.net.event("finish", { n: [Math.round(this.clock), this.skipped ? 1 : 0] });
     setTimeout(() => this.app.finished(this.result), 1600);
   }
-  togglePause() { if (this.done) return; this.paused = !this.paused; this.app.paused(this.paused); this.sound.update(this.veh, this.paused); this.last = performance.now(); }
+  // Changing rig or gear mid-trail: what the run has done so far, and where the new rig is set down (the start of the
+  // obstacle you are in or just failed, else right where you are).
+  snapshot() {
+    const ob = this.retryOb(), inOb = ob && ob === this.obNow();
+    return { s: this.drag ? 0 : ob ? Math.max(0, ob.s0 - 9) : this.s, back: ob && !inOb, clock: this.clock, penalty: this.penalty, points: this.points, resets: this.resets, started: this.started,
+      obNext: this.obNext, obState: this.obState.slice(), checkS: this.checkS, uses: Object.assign({}, this.uses), gear: [...this.gear], rig: this.rig.id, skipped: !!this.skipped };
+  }
+  resume(k) {
+    this.clock = k.clock; this.penalty = k.penalty; this.points = k.points; this.resets = k.resets; this.started = k.started; this.checkS = k.checkS;
+    this.obNext = k.obNext; this.obState = k.obState; this.obHelp = false; this.obIn = 0; this.obLane = 0; this.retries = 0;
+    if (k.back && this.obNext > 0) { this.obNext--; this.obState[this.obNext] = undefined; }      // back for another go at the one just failed
+    for (const id in this.uses) if (k.uses[id] !== undefined && (id !== "tow-strap" || k.gear.includes(id))) this.uses[id] = Math.min(this.uses[id], k.uses[id]);
+    this.skipped = k.skipped || k.rig !== this.rig.id || k.gear.join() !== [...this.gear].join();      // two builds in one run: not a time for either
+    if (!this.drag) this._spawn(k.s);
+    this._camera(1, true); this.hud.sync();
+  }
+  togglePause() { if (this.done || this.app._swap) return; this.paused = !this.paused; this.app.paused(this.paused); this.sound.update(this.veh, this.paused); this.last = performance.now(); }
 
   // ---------------------------------------------------------------- camera and drawing
   _obNote(ob) { return this.settings.units === "km" ? ob.note : ob.note.replace(/(\d+) cm/g, (m, n) => Math.round(n / 2.54) + " in").replace(/(\d+) m\b/g, (m, n) => Math.round(n * 3.281) + " ft"); }
