@@ -777,6 +777,19 @@ city's entry in `cities.json`, so Salt Lake is untouched.
   Old Corner Bookstore and the Old South Meeting House are plain blocks (no parts mapped for them); the Charlestown
   bridge is flat; elevated roads and the tunnels are left out.
 
+**The Boston look** (owner, after the first build: "Looks like Boston still has the worst graphics"). Three keys in
+the city's `cities.json` entry turn it on, so Salt Lake is untouched:
+- `paved: "brick"`: everything in a block that is not lawn is brick paving (herringbone, drawn in `city.js`), not a
+  kerb strip round bare dirt. Lawns keep a paved border, parks and burying grounds push the street a pavement's width
+  back from their railings, and mapped footpaths through lawns are gravel. Each lawn is a hole in its block; the bake
+  cuts a hair-wide slit from every hole so the outlines it writes have no holes (the triangulator got those wrong).
+- `plant: 8.5`: trees and lamps by rule along the kerbs of streets at least that wide, clear of corners, buildings,
+  water, mapped trees and the route. These are not surveyed trees.
+- `narrow: true`: parked cars down one side only.
+- Fronts: the facade shader's `uTown` uniform (set for a city with `line`) gives laid brick, stone lintels, a front
+  door with a white surround on house fronts, dark painted sign boards on a share of blocks, and a stone cornice.
+  The trail's brick line has pale stone edges so it reads on brick paving.
+
 ## The drag strip (`js/drag.js`, trail `k3`)
 
 The third entry under Tracks is not a real place: a dead level two-lane strip, 1.55 km long, laid on the Bonneville salt

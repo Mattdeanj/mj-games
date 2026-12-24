@@ -46,17 +46,18 @@ class Buf {
 
 // Walls whose windows are worked out in the shader from metres along the wall and up it, so they stay sharp near
 // and settle to an even tone far off. aSt: kind of building, a number of its own, 1 where windows belong (2 on an old brick landmark), wall height.
-function facadeMaterial(night) {
+function facadeMaterial(night, town) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0, side: THREE.DoubleSide });      // both sides: a roof's parapet is seen from behind
-  m.userData.night = { value: night };
+  m.userData.night = { value: night }; m.userData.town = { value: town ? 1 : 0 };
   m.onBeforeCompile = sh => {
-    sh.uniforms.uNight = m.userData.night;
+    sh.uniforms.uNight = m.userData.night; sh.uniforms.uTown = m.userData.town;
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 aUv;\nattribute vec4 aSt;\nvarying vec2 vFuv;\nvarying vec4 vSt;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvFuv = aUv; vSt = aSt;");
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vFuv;\nvarying vec4 vSt;\nuniform float uNight;\nfloat cWin = 0.0, cLit = 0.0;")
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vFuv;\nvarying vec4 vSt;\nuniform float uNight;\nuniform float uTown;\nfloat cWin = 0.0, cLit = 0.0;")
       .replace("#include <color_fragment>", `#include <color_fragment>
       {
-        float st = floor(vSt.x + 0.5);
+        float st = floor(vSt.x + 0.5), sd = floor(vSt.y + 0.5), bs = fract(sin(sd * 12.9898) * 43758.5453);
+        bool town = uTown > 0.5;      // an old brick town: laid brick, stone lintels, front doors, quieter shop signs
         float grain = fract(sin(dot(mod(floor(vFuv * vec2(1.6, 4.0)), 97.0), vec2(12.9898, 78.233))) * 43758.5453);
         if (st < 6.5) {
           vec2 cell = st < 0.5 ? vec2(1.7, 3.9) : st < 1.5 ? vec2(3.2, 3.7) : st < 2.5 ? vec2(2.9, 3.8) : st < 3.5 ? vec2(8.0, 3.1) : st < 4.5 ? vec2(3.6, 2.9) : st < 5.5 ? vec2(4.4, 5.6) : vec2(11.0, 6.5);
@@ -64,18 +65,22 @@ function facadeMaterial(night) {
           vec2 hi = st < 0.5 ? vec2(0.97, 1.0) : st < 1.5 ? vec2(0.84, 0.82) : st < 2.5 ? vec2(0.74, 0.80) : st < 3.5 ? vec2(1.0, 0.94) : st < 4.5 ? vec2(0.68, 0.76) : st < 5.5 ? vec2(0.64, 0.84) : vec2(0.92, 0.86);
           // shop fronts at street level on the brick and office blocks
           float old = step(1.5, vSt.z);      // an old brick landmark: no shop fronts, round-headed windows
-          if (st > 0.5 && st < 2.5 && vFuv.y < cell.y && old < 0.5) { lo = vec2(0.07, 0.10); hi = vec2(0.93, 0.78); }
+          // in a town not every block has shops under it: the rest have a front door every few windows
+          bool shops = st > 0.5 && st < 2.5 && old < 0.5 && (!town || bs < (st < 1.5 ? 0.8 : 0.45));
+          if (shops && vFuv.y < cell.y) { lo = vec2(0.07, 0.10); hi = vec2(0.93, 0.78); }
           vec2 g = vFuv / cell, id = floor(g), f = fract(g), fw = fwidth(g) * 0.75 + 1e-4;
+          bool door = town && !shops && old < 0.5 && st > 0.5 && st < 4.5 && !(st > 2.5 && st < 3.5) && id.y == 0.0 && mod(id.x + floor(bs * 7.0), 4.0) < 0.5;
+          if (door) { lo = vec2(0.31, 0.03); hi = vec2(0.69, 0.74); }
           vec2 a = smoothstep(lo - fw, lo + fw, f) * (1.0 - smoothstep(hi - fw, hi + fw, f));
           float far = clamp(max(fw.x, fw.y) * 2.2 - 0.25, 0.0, 1.0), det = 1.0 - clamp(max(fw.x, fw.y) * 7.0, 0.0, 1.0);
           float w = mix(a.x * a.y, (hi.x - lo.x) * (hi.y - lo.y), far);
-          float sd = floor(vSt.y + 0.5), H = vSt.w;
+          float H = vSt.w;
           // nothing below ground; a plain band under the roof line (the parapet); blank walls stay blank
           float top = step(H - 1.0, vFuv.y);
           w *= step(0.0, vFuv.y) * min(vSt.z, 1.0) * (1.0 - top);
           float rnd = fract(sin(dot(mod(id, 61.0) + sd * 0.37, vec2(12.9898, 78.233))) * 43758.5453);
           float rn2 = fract(rnd * 57.31);
-          bool park = st > 2.5 && st < 3.5, shop = st > 0.5 && st < 2.5 && vFuv.y < cell.y && old < 0.5;
+          bool park = st > 2.5 && st < 3.5, shop = shops && vFuv.y < cell.y, brick = st > 1.5 && st < 2.5;
           vec2 wf = clamp((f - lo) / (hi - lo), 0.0, 1.0);
           // stone buildings have round-headed windows
           if ((st > 4.5 && st < 5.5) || old > 0.5) { vec2 q = vec2((wf.x - 0.5) * 2.0, max(0.0, (wf.y - 0.72) / 0.28)); w *= mix(1.0, 1.0 - smoothstep(0.85, 1.0, dot(q, q)), 1.0 - far); }
@@ -85,7 +90,7 @@ function facadeMaterial(night) {
           if (st < 0.5) { glass = mix(glass, diffuseColor.rgb * (0.7 + 0.5 * rn2), 0.6); wall = diffuseColor.rgb * 0.3; }
           else if (!park) {
             // blinds drawn part way down some windows, a bar across the sash, a darker reveal round the frame
-            if (!shop && rn2 > 0.55) glass = mix(glass, vec3(0.42, 0.40, 0.35), step(1.0 - (rn2 - 0.55) * 1.6, wf.y) * det);
+            if (!shop && !door && rn2 > 0.55) glass = mix(glass, vec3(0.42, 0.40, 0.35), step(1.0 - (rn2 - 0.55) * 1.6, wf.y) * det);
             float bar = st > 5.5 ? 0.0 : max(1.0 - smoothstep(0.0, 0.035, abs(wf.x - 0.5)), (st > 1.5 ? 1.0 : 0.0) * (1.0 - smoothstep(0.0, 0.03, abs(wf.y - 0.5))));
             vec3 frame = st > 1.5 && st < 4.5 ? vec3(0.62, 0.60, 0.55) : vec3(0.05);
             glass = mix(glass, frame, bar * det * (shop ? 0.0 : 1.0));
@@ -93,18 +98,40 @@ function facadeMaterial(night) {
             glass = mix(glass, frame * 0.6, edge * det * 0.8);
           }
           // courses of brick or stone
-          if (st > 1.5 && st < 2.5) wall *= 0.9 + 0.1 * step(0.12, fract(vFuv.y / 0.3));
+          if (brick && town) {
+            vec2 bq = vFuv / vec2(0.23, 0.076); bq.x += 0.5 * mod(floor(bq.y), 2.0); vec2 bf = fract(bq);
+            float mortar = 1.0 - step(0.07, bf.x) * step(0.16, bf.y), near = clamp(1.0 - fwidth(bq.y) * 1.5, 0.0, 1.0), each = fract(sin(dot(mod(floor(bq), 89.0), vec2(12.9898, 78.233))) * 43758.5453);
+            wall *= mix(0.93, (0.8 + 0.36 * each) * (1.0 - 0.5 * mortar), near);
+          } else if (brick) wall *= 0.9 + 0.1 * step(0.12, fract(vFuv.y / 0.3));
           if (st > 4.5 && st < 5.5) { wall *= 0.93 + 0.07 * step(0.06, fract(vFuv.y / 1.4)); wall *= 0.9 + 0.1 * smoothstep(0.0, 0.12, abs(f.x - 0.02)); }
           // a sign board over the shop fronts, each shop its own colour; a sill under each window
-          if (shop && f.y > 0.8) { float hue = fract(sin(id.x * 7.13 + sd) * 91.7); wall = mix(wall, 0.10 + 0.32 * (0.5 + 0.5 * cos(6.283 * (hue + vec3(0.0, 0.33, 0.67)))), step(0.35, hue) * 0.85); }
-          if (!shop && st > 0.5 && st < 5.5 && !park) wall *= 1.0 + 0.22 * det * step(lo.y - 0.045, f.y) * step(f.y, lo.y) * step(lo.x - 0.04, f.x) * step(f.x, hi.x + 0.04);
+          if (shop && f.y > 0.8 && !town) { float hue = fract(sin(id.x * 7.13 + sd) * 91.7); wall = mix(wall, 0.10 + 0.32 * (0.5 + 0.5 * cos(6.283 * (hue + vec3(0.0, 0.33, 0.67)))), step(0.35, hue) * 0.85); }
+          if (shop && f.y > 0.8 && town) {
+            // painted boards in dark colours with a line of gilt lettering
+            float hue = fract(sin(id.x * 7.13 + sd) * 91.7);
+            vec3 board = hue < 0.3 ? vec3(0.02, 0.07, 0.045) : hue < 0.55 ? vec3(0.018) : hue < 0.72 ? vec3(0.14, 0.02, 0.025) : hue < 0.86 ? vec3(0.025, 0.04, 0.11) : vec3(0.42, 0.38, 0.28);
+            float letters = step(0.855, f.y) * step(f.y, 0.935) * step(0.2, f.x) * step(f.x, 0.8) * step(0.35, fract(f.x * 11.0 + hue * 5.0)) * det;
+            wall = mix(mix(wall, board, 0.94), hue > 0.86 ? vec3(0.05) : vec3(0.72, 0.58, 0.26), letters);
+          }
+          // a stone lintel over each window of a brick front, a painted surround and a stone step at each door
+          if (brick && town && !shop && !door) wall = mix(wall, vec3(0.56, 0.54, 0.49), det * step(hi.y, f.y) * step(f.y, hi.y + 0.055) * step(lo.x - 0.035, f.x) * step(f.x, hi.x + 0.035) * step(0.0, vFuv.y) * (1.0 - top));
+          if (door) {
+            float inx = step(lo.x - 0.07, f.x) * step(f.x, hi.x + 0.07);
+            wall = mix(wall, vec3(0.74, 0.72, 0.66), inx * step(f.y, hi.y + 0.09) * det);
+            if (vFuv.y < 0.32) wall = mix(wall, vec3(0.5, 0.49, 0.46), step(lo.x - 0.13, f.x) * step(f.x, hi.x + 0.13));
+            vec3 dc = bs < 0.25 ? vec3(0.015, 0.015, 0.02) : bs < 0.5 ? vec3(0.02, 0.075, 0.04) : bs < 0.75 ? vec3(0.15, 0.018, 0.025) : vec3(0.025, 0.04, 0.11);
+            float panel = step(0.14, wf.x) * step(wf.x, 0.86) * (step(0.08, wf.y) * step(wf.y, 0.4) + step(0.48, wf.y) * step(wf.y, 0.8));
+            glass = mix(dc * (1.0 + 0.6 * panel * det), vec3(0.05, 0.07, 0.1), step(0.86, wf.y));      // a fanlight over it
+          }
+          if (!shop && !door && st > 0.5 && st < 5.5 && !park) wall *= 1.0 + 0.22 * det * step(lo.y - 0.045, f.y) * step(f.y, lo.y) * step(lo.x - 0.04, f.x) * step(f.x, hi.x + 0.04);
           // the roof line: a cornice on the old blocks, a dark cap on the glass ones; a darker foot at the pavement
-          if (top > 0.5) wall *= st < 0.5 ? 0.6 : st > 1.5 && st < 2.5 ? 1.18 : 0.84;
-          if (st > 0.5 && vFuv.y < 0.7 && vFuv.y > 0.0) wall *= 0.72;
+          if (top > 0.5 && brick && town) wall = mix(wall, vec3(0.5, 0.48, 0.43) * (0.82 + 0.18 * step(0.5, fract(vFuv.x / 0.44))), step(H - 0.62, vFuv.y) * 0.85 + 0.0);
+          else if (top > 0.5) wall *= st < 0.5 ? 0.6 : st > 1.5 && st < 2.5 ? 1.18 : 0.84;
+          if (st > 0.5 && vFuv.y < 0.7 && vFuv.y > 0.0 && !door) wall *= 0.72;
           // floor bands on the towers
           if (st < 0.5) wall *= 0.8 + 0.4 * fract(sin(id.y * 3.7 + sd) * 17.3);
           diffuseColor.rgb = mix(wall, glass, w);
-          cWin = park ? 0.0 : w; cLit = park ? 0.0 : w * step(0.7, rnd);
+          cWin = park || door ? 0.0 : w; cLit = park || door ? 0.0 : w * step(0.7, rnd);
         } else diffuseColor.rgb *= 0.9 + 0.2 * grain;
       }`)
       .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.07, cWin);")
@@ -158,7 +185,7 @@ export class City {
 
   // ---------------------------------------------------------------- buildings
   _buildings() {
-    const Y = this.Y, chunks = new Map(), mat = this.wall = facadeMaterial(this.night); this.mats.push(mat);
+    const Y = this.Y, chunks = new Map(), mat = this.wall = facadeMaterial(this.night, !!this.data.narrow); this.mats.push(mat);
     let apex = null; const gilt = new Buf(), GOLD = [1.0, 0.72, 0.2];
     for (const b of this.data.buildings) {
       const n = b.p.length / 2, X = new Float64Array(n), Z = new Float64Array(n); let area = 0, cx = 0, cz = 0, g0 = Infinity, g1 = -Infinity;
@@ -260,14 +287,19 @@ export class City {
 
   // ---------------------------------------------------------------- pavements and kerbs
   _walks() {
-    const Y = this.Y, tex = canvasTex(256, 256, x => {
+    const Y = this.Y, brick = this.data.paved === "brick", tex = brick ? canvasTex(256, 256, x => {
+      // herringbone brick, as Boston's pavements are laid
+      x.fillStyle = "#4b2b22"; x.fillRect(0, 0, 256, 256); let s = 7; const R = () => (s = (s * 16807) % 2147483647) / 2147483647;
+      const B = (px, py, w, h) => { const v = 0.82 + R() * 0.36, r = 150 * v | 0, g = (70 + R() * 14) * v | 0, b = (52 + R() * 10) * v | 0; x.fillStyle = "rgb(" + r + "," + g + "," + b + ")"; x.fillRect(px + 1, py + 1, w - 2, h - 2); };
+      for (let j = -1; j < 9; j++) for (let i = -1; i < 9; i++) { const ox = i * 32 + j * 32, oy = j * 32 - i * 32; for (const dx of [-512, -256, 0, 256]) for (const dy of [-256, 0, 256]) { B(ox + dx, oy + dy, 64, 32); B(ox + dx + 32, oy + dy - 32, 32, 64); } }
+    }) : canvasTex(256, 256, x => {
       x.fillStyle = "#b4b1a8"; x.fillRect(0, 0, 256, 256); let s = 11; const R = () => (s = (s * 16807) % 2147483647) / 2147483647;
       for (let i = 0; i < 2600; i++) { const v = 150 + R() * 50 | 0; x.fillStyle = "rgba(" + v + "," + v + "," + (v - 6) + ",.5)"; x.fillRect(R() * 256, R() * 256, 1 + R() * 2, 1 + R() * 2); }
       x.strokeStyle = "rgba(70,68,62,.55)"; x.lineWidth = 2; for (let i = 0; i <= 2; i++) { x.beginPath(); x.moveTo(i * 128, 0); x.lineTo(i * 128, 256); x.moveTo(0, i * 128); x.lineTo(256, i * 128); x.stroke(); }
     });
     this.texs.push(tex);
     const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); this.mats.push(mat);
-    const kerb = new THREE.MeshStandardMaterial({ color: 0x8f8d86, roughness: 0.85 }); this.mats.push(kerb);
+    const kerb = new THREE.MeshStandardMaterial({ color: brick ? 0xa9a7a2 : 0x8f8d86, roughness: 0.85 }); this.mats.push(kerb);
     const chunks = new Map(), bucket = (x, z) => { const k = KEY(Math.floor(x / 512), Math.floor(z / 512)); let c = chunks.get(k); if (!c) chunks.set(k, c = { p: [], u: [], kp: [] }); return c; };
     for (const w of this.data.walks) {
       const ring = f => { const a = []; for (let i = 0; i < f.length; i += 2) a.push(new THREE.Vector2(f[i] / 10, f[i + 1] / 10)); return a; };
@@ -275,7 +307,13 @@ export class City {
       for (const f of THREE.ShapeUtils.triangulateShape(o, holes)) {
         // wound to face up
         const a = all[f[0]], b = all[f[1]], d = all[f[2]], up = (b.x - a.x) * (d.y - a.y) - (b.y - a.y) * (d.x - a.x) < 0;
-        for (const v of up ? [a, b, d] : [a, d, b]) { c.p.push(v.x, Y(v.x, v.y) + KERB_Y, v.y); c.u.push(v.x / 3, v.y / 3); }
+        // where whole blocks are paved, a triangle is cut up until it is small enough to lie on the ground under it
+        const todo = [up ? [a, b, d] : [a, d, b]], MAX = this.data.paved ? 16 : 1e9, K = brick ? 1.05 : 3;
+        while (todo.length) {
+          const t = todo.pop(), l0 = t[0].distanceTo(t[1]), l1 = t[1].distanceTo(t[2]), l2 = t[2].distanceTo(t[0]), m = Math.max(l0, l1, l2);
+          if (m > MAX) { const i = m === l0 ? 0 : m === l1 ? 1 : 2, p = t[i], q = t[(i + 1) % 3], r = t[(i + 2) % 3], h = new THREE.Vector2((p.x + q.x) / 2, (p.y + q.y) / 2); todo.push([p, h, r], [h, q, r]); continue; }
+          for (const v of t) { c.p.push(v.x, Y(v.x, v.y) + KERB_Y, v.y); c.u.push(v.x / K, v.y / K); }
+        }
       }
       // the kerb's face, all the way round the outside
       for (let i = 0; i < o.length; i++) {
@@ -468,9 +506,9 @@ export class City {
     const kinds = [shape(4.5, 0.5, 0.48, 2.3, 0.25), shape(4.7, 0.68, 0.58, 2.9, 0.45), shape(5.3, 0.7, 0.6, 1.7, -0.5)];      // saloon, SUV, pickup
     const PAINT = [[0.75, 0.75, 0.74], [0.42, 0.44, 0.46], [0.03, 0.03, 0.035], [0.16, 0.17, 0.19], [0.55, 0.05, 0.04], [0.05, 0.12, 0.3], [0.62, 0.6, 0.52], [0.08, 0.2, 0.14]];
     for (const st of this.data.streets) {
-      if (st.w < 12.5) continue; const L = new Line(st.p), a = Math.min(st.a, L.len * 0.45) + 9, b = L.len - Math.min(st.b, L.len * 0.45) - 9;
-      for (const sd of st.o ? [1] : [-1, 1]) for (let s = a; s + 6 < b; s += 6.3) {
-        const h = Math.sin(st.p[0] * 0.129 + st.p[1] * 0.782 + s * 3.77 + sd) * 43758.5453, r = h - Math.floor(h); if (r > 0.42) continue;
+      const slim = st.w < 12.5; if (slim && !(this.data.narrow && st.w >= 8.4)) continue; const L = new Line(st.p), a = Math.min(st.a, L.len * 0.45) + 9, b = L.len - Math.min(st.b, L.len * 0.45) - 9;
+      for (const sd of st.o || slim ? [1] : [-1, 1]) for (let s = a; s + 6 < b; s += 6.3) {
+        const h = Math.sin(st.p[0] * 0.129 + st.p[1] * 0.782 + s * 3.77 + sd) * 43758.5453, r = (h - Math.floor(h)) * (slim ? 0.7 : 1); if (r > 0.42) continue;
         L.at(s + 2.6, sd * (st.w / 2 - 1.15), o); if (this._onRoute(o.x, o.z)) continue;
         const k = KEY(Math.floor(o.x / 512), Math.floor(o.z / 512)); let c = cells.get(k); if (!c) cells.set(k, c = [[], [], []]);
         const r2 = r / 0.42, kind = r2 < 0.45 ? 0 : r2 < 0.82 ? 1 : 2;
@@ -571,11 +609,11 @@ export class City {
     // the Freedom Trail's own mark: a line of red brick set in the ground from end to end
     const q = [], uv = []; let pl = null, pr = null, ps = 0;
     for (let s = 0; s <= w.length; s += 1.5) {
-      w.pathAt(s, o); const nx = -o.hz * 0.26, nz = o.hx * 0.26, dy = up(s) - 0.02, l = [o.x - nx, Y(o.x - nx, o.z - nz) + dy, o.z - nz], r = [o.x + nx, Y(o.x + nx, o.z + nz) + dy, o.z + nz];
+      w.pathAt(s, o); const hw = D.paved ? 0.31 : 0.26, nx = -o.hz * hw, nz = o.hx * hw, dy = up(s) - 0.02, l = [o.x - nx, Y(o.x - nx, o.z - nz) + dy, o.z - nz], r = [o.x + nx, Y(o.x + nx, o.z + nz) + dy, o.z + nz];
       if (pl) { for (const v of [pl, l, r, pl, r, pr]) q.push(v[0], v[1], v[2]); uv.push(0, ps, 0, s, 1, s, 0, ps, 1, s, 1, ps); }
       pl = l; pr = r; ps = s;
     }
-    const tex = canvasTex(32, 64, x => { x.fillStyle = "#4a1a12"; x.fillRect(0, 0, 32, 64); for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { const v = 120 + ((i * 7 + j * 13) % 5) * 9; x.fillStyle = "rgb(" + v + "," + (v * 0.3 | 0) + "," + (v * 0.22 | 0) + ")"; x.fillRect(j * 16 + 1, i * 16 + 1, 14, 14); } });
+    const tex = canvasTex(32, 64, x => { x.fillStyle = "#4a1a12"; x.fillRect(0, 0, 32, 64); for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { const v = 120 + ((i * 7 + j * 13) % 5) * 9; x.fillStyle = "rgb(" + v + "," + (v * 0.3 | 0) + "," + (v * 0.22 | 0) + ")"; x.fillRect(j * 16 + 1, i * 16 + 1, 14, 14); } if (D.paved) { x.fillStyle = "#b9b5aa"; x.fillRect(0, 0, 4, 64); x.fillRect(28, 0, 4, 64); } });      // on brick paving the line is edged in pale stone
     tex.repeat.set(1, 1 / 0.42); this.texs.push(tex);
     const bg = new THREE.BufferGeometry(); bg.setAttribute("position", new THREE.BufferAttribute(new Float32Array(q), 3)); bg.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(uv), 2));
     const nrm = new Float32Array(q.length); for (let i = 1; i < nrm.length; i += 3) nrm[i] = 1; bg.setAttribute("normal", new THREE.BufferAttribute(nrm, 3));

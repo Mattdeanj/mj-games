@@ -181,6 +181,33 @@ def bake(cid):
         if len(pts) < 2: continue
         w = street_width(t, SW); strips.append(LineString(pts).buffer(w / 2, resolution=6))
     road = unary_union(strips).buffer(0.01)
+    side_walks = None
+    if C.get("paved"):
+        # an old town's streets are narrower than their lanes suggest: the mapped pavements stay pavement, and every
+        # building keeps a strip of pavement at its foot
+        import ovt
+        sw = [LineString([P[n_] for n_ in nd if n_ in P]) for nd, t in ways.values() if t.get("footway") == "sidewalk" and sum(n_ in P for n_ in nd) > 1]
+        side_walks = unary_union(sw).buffer(1.5, resolution=3) if sw else Polygon()
+        ob_ = list(ovt.scan("buildings", "building", {"c": tuple(C["bbox"])}, ["id", "height", "num_floors", "names", "geometry", "roof_shape", "roof_height", "min_height", "class", "subtype"], os.path.join(cdir, "ovb.pkl")).values())[0]
+        skip_ = {v for k_, v in C.get("marks", {}).items() if k_ == "ship"}; fp_ = []
+        for o in ob_:
+            if (o.get("names") or {}).get("primary") in skip_: continue
+            g = shapely.wkb.loads(o["geometry"])
+            for q in (g.geoms if g.geom_type == "MultiPolygon" else [g]):
+                if q.geom_type == "Polygon":
+                    q2 = Polygon([loc(x, y) for x, y in q.exterior.coords]).buffer(0)
+                    if q2.area > 6 and q2.intersects(city): fp_.append(q2)
+        # parks and burying grounds are mapped to their railings: the street stops a pavement's width short of them
+        gr_ = []
+        for nd, t in ways.values():
+            if "building" not in t and (t.get("landuse") in ("grass", "cemetery", "village_green") or t.get("leisure") in ("park", "garden")) and len(nd) > 3 and nd[0] == nd[-1] and all(n_ in P for n_ in nd):
+                q2 = Polygon([P[n_] for n_ in nd]).buffer(0)
+                if q2.area > 150: gr_.append(q2)
+        for mem, t in rels.values():
+            if t.get("type") == "multipolygon" and t.get("leisure") in ("park", "garden"):
+                for ty, ref, role in mem:
+                    if ty == "way" and role == "outer" and ref in ways and ways[ref][0][0] == ways[ref][0][-1] and all(n_ in P for n_ in ways[ref][0]): gr_.append(Polygon([P[n_] for n_ in ways[ref][0]]).buffer(0))
+        road = road.difference(unary_union([side_walks, unary_union(fp_).buffer(1.8, resolution=2), unary_union(gr_).buffer(2.4, resolution=2)])).buffer(-0.7).buffer(0.7, resolution=3)
 
     # ---- water: the sea side of the mapped coastline, and mapped lakes and rivers; piers, bridges and the tour stay land
     from shapely.ops import polygonize, linemerge
@@ -260,7 +287,7 @@ def bake(cid):
         if len(pts) < 4 or nd[0] != nd[-1]: return None
         g = Polygon(pts); g = g if g.is_valid else g.buffer(0)
         return g if g.area > 4 and g.intersects(city) else None
-    green, lots, service = [], [], []
+    green, lots, service, paths = [], [], [], []
     for k, (nd, t) in ways.items():
         if "building" in t or "building:part" in t: continue
         if t.get("landuse") in ("grass", "flowerbed", "meadow", "cemetery", "village_green") or t.get("leisure") in ("park", "garden", "pitch", "dog_park") or t.get("natural") in ("wood", "scrub", "grassland", "shrubbery"):
@@ -271,6 +298,8 @@ def bake(cid):
             if g is not None: lots.append(g)
         elif t.get("highway") == "service" and t.get("area") != "yes":
             service.append(([P[n_] for n_ in nd if n_ in P], 5.5))
+        elif t.get("highway") in ("footway", "path", "pedestrian") and t.get("area") != "yes" and t.get("footway") not in ("sidewalk", "crossing") and t.get("tunnel") is None and t.get("indoor") is None:
+            paths.append(([P[n_] for n_ in nd if n_ in P], 3.5 if t.get("highway") == "pedestrian" else 2.6))
     for mem, t in rels.values():          # lawns and parks mapped as relations
         if t.get("type") == "multipolygon" and (t.get("leisure") in ("park", "garden") or t.get("landuse") == "grass"):
             for ty, ref, role in mem:
@@ -284,10 +313,20 @@ def bake(cid):
             if g is not None: yards.append(g)
     cls = np.full((GH, GW), DIRT, np.uint8)
     cls[raster(green)] = GRASS
+    PAVED = C.get("paved")
+    if PAVED:           # the walks through the parks are gravel; everything else that is not lawn or street is paved (drawn by js/city.js)
+        cls[raster([], [q for q in paths if len(q[0]) > 1]) & (cls == GRASS)] = DIRT
+        lawn = unary_union(green).buffer(0) if green else Polygon()
+        lawn = lawn.difference(side_walks).buffer(-0.6)          # a border of paving round every lawn
+        cls[raster([side_walks]) & (cls == GRASS)] = DIRT
     cls[raster(lots, service)] = ASPHALT
     raised = raster([b.buffer(-1.0) for b in blocks])
-    walk = raster([b.difference(b.buffer(-WALK)) for b in blocks])
-    cls[walk] = DIRT
+    if PAVED:
+        paving = [b.difference(lawn).buffer(-0.4).buffer(0.4, resolution=2) for b in blocks]
+        walk = raster(paving); cls[walk] = ASPHALT
+    else:
+        walk = raster([b.difference(b.buffer(-WALK)) for b in blocks])
+        cls[walk] = DIRT
     cls[raster([road])] = ASPHALT
 
     # ---- buildings (Overture: outlines with heights; parts carry the towers, spires and domes)
@@ -520,6 +559,24 @@ def bake(cid):
             q = block_edge.interpolate(block_edge.project(Point(p)))
             d = math.hypot(q.x - p[0], q.y - p[1])
             if 2 < d < 17: signals.append((q.x + (q.x - p[0]) / d * 0.7, q.y + (q.y - p[1]) / d * 0.7, p[0], p[1]))
+    if C.get("plant"):
+        # few street trees and lamps are mapped here: stand them along the kerbs by rule, where the pavement has room,
+        # away from corners and from the ones that are mapped
+        have = cKDTree(np.array(trees)) if trees else None; n_t0, n_l0 = len(trees), len(lamps)
+        wide = prep(unary_union([LineString(g["p"]).buffer(g["w"] / 2 + 2.5) for g in segs if g["w"] >= C["plant"]]))
+        for b in blocks:
+            if b.area < 150: continue
+            inner_ = b.buffer(-1.0)
+            for r in ([inner_.exterior] if inner_.geom_type == "Polygon" and not inner_.is_empty else [q.exterior for q in getattr(inner_, "geoms", [])]):
+                for k_, d_ in enumerate(np.arange(6.0, r.length - 6.0, 7.5)):
+                    q = r.interpolate(d_); xy = (q.x, q.y); rr = h01("pl", round(q.x), round(q.y))
+                    a_, b_ = r.interpolate(d_ - 5), r.interpolate(d_ + 5)
+                    if math.hypot(b_.x - a_.x, b_.y - a_.y) < 9.4 or not inside(xy) or not wide.contains(q): continue      # a corner; a lane
+                    if foot_p.contains(q) or footprint.distance(q) < 1.8 or (not water.is_empty and water.distance(q) < 2): continue
+                    if k_ % 2 == 0:
+                        if rr < 0.55 and (have is None or have.query(xy)[0] > 9) and (not TRAIL or tree.query(xy)[0] > 3.4): trees.append(xy)
+                    elif k_ % 4 == 1 and rr < 0.8 and (not TRAIL or tree.query(xy)[0] > 2.6): lamps.append(xy)
+        log("  planted by rule: %d trees, %d lamps" % (len(trees) - n_t0, len(lamps) - n_l0))
     rails = []
     for k, (nd, t) in ways.items():
         if t.get("railway") in ("light_rail", "tram") and t.get("tunnel") != "yes" and t.get("layer", "0") in ("0", "1"):
@@ -681,8 +738,17 @@ def bake(cid):
     # the pavement round each block: its outline with the middle left out (a small island is pavement all through)
     flat = lambda r: [dm(v) for xz in list(r.coords)[:-1] for v in xz]
     walks = []
-    for b in blocks:
-        ring = b.difference(b.buffer(-WALK))
+    for bi, b in enumerate(blocks):
+        ring = paving[bi] if PAVED else b.difference(b.buffer(-WALK))
+        if PAVED:
+            # a paved block has a hole for every lawn; a hair-wide cut from each hole upward leaves outlines with no
+            # holes in them, which the game's triangulator cannot get wrong
+            cuts = []
+            for q in (ring.geoms if ring.geom_type in ("MultiPolygon", "GeometryCollection") else [ring]):
+                if q.geom_type == "Polygon":
+                    for r in q.interiors:
+                        c_ = Polygon(r).representative_point(); cuts.append(LineString([(c_.x, c_.y), (c_.x, q.bounds[3] + 1)]).buffer(0.004, cap_style=2))
+            if cuts: ring = ring.difference(unary_union(cuts))
         for q in (ring.geoms if ring.geom_type in ("MultiPolygon", "GeometryCollection") else [ring]):
             if q.geom_type != "Polygon" or q.area < 2: continue
             q = q.segmentize(5.0)
@@ -709,6 +775,8 @@ def bake(cid):
     if stones: cityj["stones"] = [dm(v) for p in stones for v in p]
     if soft: cityj["soft"] = soft
     if C.get("line"): cityj["line"] = C["line"]
+    if PAVED: cityj["paved"] = PAVED
+    if C.get("narrow"): cityj["narrow"] = 1
     if TRAIL:           # what the route runs over, every 2 m: 0 a street, 1 a square or a path, 2 a pavement (drawn a kerb higher)
         jj = np.clip(np.round(pz[pidx] - Z0).astype(int), 0, GH - 1); ii_ = np.clip(np.round(px[pidx] - X0).astype(int), 0, GW - 1)
         cityj["lift"] = [int(v) for v in np.where(walk[jj, ii_], 2, np.where(raised[jj, ii_], 1, 0))]
