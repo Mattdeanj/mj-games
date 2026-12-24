@@ -353,7 +353,7 @@ export class Vehicle {
     this.jetOn = (!!this.rig.jet || !!this.rig.rocket || this.afterburner) && Math.abs(drive) > 0.96 && this.stalled <= 0;
     if (this.jetOn) Fmax *= 2;
     // On a paved circuit a rig runs to the top speed its power would give it (the trails hold everything to 62 m/s).
-    const paved = world.meta && world.meta.paved, vlim = tcLow ? 15 * 2.72 / this.low * (this.rig.ev ? 1.3 : 1) : paved ? this.rig.vmax || Math.max(62, 20 + Math.sqrt(this.power / 1000) * 2.65) : 62;
+    const paved = world.meta && (world.meta.paved || world.meta.free), vlim = tcLow ? 15 * 2.72 / this.low * (this.rig.ev ? 1.3 : 1) : paved ? this.rig.vmax || Math.max(62, 20 + Math.sqrt(this.power / 1000) * 2.65) : 62;
     Fmax *= Math.max(0, Math.min(1, (vlim - vd) / 2));
     // throttle feel by terrain mode
     const expo = this.mode === "rock" ? 1.7 : this.mode === "slippery" ? 1.5 : this.mode === "sand" ? 0.8 : 1.15;
