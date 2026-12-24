@@ -72,8 +72,33 @@ for (const r of RIGS) {
 // 4Runner, GX and the current G-Class: independent front, solid rear. Humvee, new Defender and the EVs: independent all round.)
 const AXLES = {"willys-mb": "ss", "toyota-fj40": "ss", "chevy-k5": "ss", "defender-classic": "ss", "toyota-older": "ss", "humvee": "ii", "jeep-wrangler-jl": "ss", "ford-bronco": "is", "toyota-trd-pro": "is", "lexus-gx": "is", "suzuki-jimny": "ss", "mercedes-g-class": "is", "defender-new": "ii", "rivian-r1t": "ii", "gmc-hummer-ev": "ii", "cybertruck": "ii"};
 for (const r of RIGS) r.ax = AXLES[r.id];
+// Engines, as each rig is really powered (from memory of the makers' specifications, not a fetched sheet). They set the
+// engine note (js/engine-sound.js) and how the throttle answers (physics.js): cylinders and layout, how it breathes
+// ("na", "turbo", "twin"), fuel ("petrol", "carb" for a carburettor, "diesel"), idle and redline rpm.
+// lay: "v8" cross-plane (the burble), "v6", "i4", "i5", "i6", "ev".
+export const ENGINES = {
+  "willys-mb":        { name: "2.2 L flathead four, carburettor", lay: "i4", air: "na", fuel: "carb", idle: 600, red: 3900 },
+  "toyota-fj40":      { name: "4.2 L straight six, carburettor", lay: "i6", air: "na", fuel: "carb", idle: 600, red: 4000 },
+  "chevy-k5":         { name: "5.7 L small-block V8, carburettor", lay: "v8", air: "na", fuel: "carb", idle: 650, red: 4800 },
+  "defender-classic": { name: "2.5 L five-cylinder turbo diesel", lay: "i5", air: "turbo", fuel: "diesel", idle: 750, red: 4300 },
+  "toyota-older":     { name: "4.5 L straight six", lay: "i6", air: "na", fuel: "petrol", idle: 650, red: 5200 },
+  "humvee":           { name: "6.5 L V8 turbo diesel", lay: "v8", air: "turbo", fuel: "diesel", idle: 650, red: 3600 },
+  "jeep-wrangler-jl": { name: "6.4 L HEMI V8", lay: "v8", air: "na", fuel: "petrol", idle: 650, red: 6200, pops: true },
+  "ford-bronco":      { name: "3.0 L twin-turbo V6", lay: "v6", air: "twin", fuel: "petrol", idle: 700, red: 6200 },
+  "toyota-trd-pro":   { name: "2.4 L turbo four hybrid", lay: "i4", air: "turbo", fuel: "petrol", idle: 750, red: 6000 },
+  "lexus-gx":         { name: "3.4 L twin-turbo V6", lay: "v6", air: "twin", fuel: "petrol", idle: 650, red: 6000 },
+  "suzuki-jimny":     { name: "1.5 L four", lay: "i4", air: "na", fuel: "petrol", idle: 800, red: 6300 },
+  "mercedes-g-class": { name: "4.0 L twin-turbo V8", lay: "v8", air: "twin", fuel: "petrol", idle: 650, red: 6800, pops: true },
+  "defender-new":     { name: "4.4 L twin-turbo V8", lay: "v8", air: "twin", fuel: "petrol", idle: 650, red: 6700, pops: true },
+  "rivian-r1t":       { name: "four electric motors", lay: "ev" },
+  "gmc-hummer-ev":    { name: "three electric motors", lay: "ev" },
+  "cybertruck":       { name: "three electric motors", lay: "ev" }
+};
+const SWAP = { name: "V8 swap, 6.2 L crate V8", lay: "v8", air: "na", fuel: "petrol", idle: 700, red: 6400, pops: true };
+// The engine a rig has with this gear: the V8 Swap card replaces whatever burned fuel under the bonnet (turbos go with it).
+export function engineOf(rig, gearIds) { const e = ENGINES[rig.id] || SWAP, has = gearIds && (gearIds.has ? gearIds.has("v8-swap") : gearIds.indexOf("v8-swap") >= 0); return Object.assign({ id: rig.id + (has && e.lay !== "ev" ? "+v8" : "") }, has && e.lay !== "ev" ? SWAP : e); }
 // Rigs that have had the detailed model rebuild. The rest are greyed out on the rig screen until theirs is done.
-export const DETAILED = ["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx", "mercedes-g-class"];
+export const DETAILED = ["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx", "mercedes-g-class", "cybertruck"];
 for (const r of RIGS) r.off = DETAILED.indexOf(r.id) < 0;
 export const RIG = Object.fromEntries(RIGS.map(r => [r.id, r]));
 

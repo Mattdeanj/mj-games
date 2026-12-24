@@ -18,6 +18,7 @@ export const LOCK_SCRUB = [3.6, 1.1];   // how hard a locked axle fights a turn:
 export const BASE_GAS = 0.18, BASE_MS = [2.24, 4.47];      // the pedal's first touch, and the pace it holds in low and high range (5 and 10 mph)
 export const SWAY_AUTO_MS = 20.1, TURN_ASSIST_MS = 5.4;
 import { SURFACES, MODES, ROCK, SAND, MUD, SNOW, BED } from "./surfaces.js";
+import { engineOf } from "./rigs.js";
 import { PRESSURES } from "./rigs.js";
 
 const G = 9.81;
@@ -30,6 +31,10 @@ export class Vehicle {
     this.rig = rig; this.world = world;
     const has = id => gear.has ? gear.has(id) : gear.includes(id);
     this.gear = { has };
+    // The engine decides how the throttle answers: an electric motor gives its torque at once, a petrol engine a beat
+    // later, a carburettor or a diesel later still, and a turbo has to build boost before the last of its shove arrives.
+    this.eng = engineOf(rig, gear); this.resp = 0; this.boost = 0;
+    { const e = this.eng; this.respT = e.lay === "ev" ? 0 : e.fuel === "carb" ? 0.2 : e.fuel === "diesel" ? 0.18 : e.air === "na" ? 0 : 0.09; this.boostT = e.air === "twin" ? 0.32 : e.air === "turbo" ? 0.5 : 0; }
     this.rockMu = opts.rockMu || 1;        // slickrock grips better than loose rock
     // --- what the gear changes
     let tireIn = rig.tire, clr = rig.clr, travel = rig.travel, tq = rig.tq, kw = rig.kw, low = rig.low, mass = rig.mass;
@@ -308,8 +313,11 @@ export class Vehicle {
       const err = vB - fwd * dir, top = Math.min(Fmax, this.mass * G * (tcLow ? 0.62 : 0.34));
       this.baseI = over > 0 ? 0 : Math.max(0, Math.min(top * 0.6, (this.baseI || 0) + err * this.mass * 2 * h));
       const gov = Math.max(-this.mass * G * 0.07 * Math.max(0, 1 - over * 4), Math.min(top, err * this.mass * 6 + this.baseI));
-      Fd = Math.min(Fmax, gov + Math.pow(over, expo) * Fmax) * dir;
-    } else this.baseI = 0;
+      this.resp = this.respT ? this.resp + (over - this.resp) * Math.min(1, h / this.respT) : over;
+      if (this.boostT) this.boost += (this.resp - this.boost) * Math.min(1, h / (this.resp > this.boost ? this.boostT : 0.2));
+      const push = Math.min(over, this.resp) * (this.boostT ? 0.62 + 0.38 * Math.min(1, this.boost / Math.max(0.05, this.resp)) : 1);
+      Fd = Math.min(Fmax, gov + Math.pow(push, expo) * Fmax) * dir;
+    } else { this.baseI = 0; this.resp = 0; if (this.boostT) this.boost *= Math.max(0, 1 - h / 0.2); }
     // idle creep and engine braking: with your feet off, the rig settles to a walking pace
     if (this.stalled <= 0 && brake < 0.05) {
       const gearDir = input.reverse ? -1 : 1;

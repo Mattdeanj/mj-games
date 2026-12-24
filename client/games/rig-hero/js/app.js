@@ -1,6 +1,6 @@
 // Rig Hero: menus, saved progress, and starting a run.
 import * as THREE from "../vendor/three.module.min.js";
-import { RIGS, RIG, GEAR, GEAR_BY_ID, DEFAULT_GEAR, GEAR_SLOTS } from "./rigs.js";
+import { RIGS, RIG, GEAR, GEAR_BY_ID, DEFAULT_GEAR, GEAR_SLOTS, engineOf } from "./rigs.js";
 import { TERRAIN_NAMES } from "./surfaces.js";
 import { Input } from "./input.js";
 import { Sound } from "./audio.js";
@@ -149,6 +149,7 @@ class App {
         const val = el("b"); if (ch) val.append(el("s", null, fmt(a, d)), " ", el("em", null, fmt(b, d) + unit)); else val.textContent = fmt(a, d) + unit;
         row.append(el("span", null, label), m, val); detail.append(row);
       }
+      detail.append(el("div", "sub stat-note", "Engine: " + engineOf(r, this.save.gear).name + "."));
       detail.append(el("div", "sub stat-note", "Articulation is a ramp test (RTI) run in the game's own suspension with the sway bar disconnected: " + now.rti + ". Connected it is " + now.rtiOn + ", so the Sway key is worth " + Math.round((now.rti / now.rtiOn - 1) * 100) + "% on this rig. Flotation is footprint against weight: higher rides on top of sand, mud and snow."));
       [...grid.children].forEach(c => c.setAttribute("aria-pressed", c.dataset.id === r.id));
     };
@@ -325,7 +326,7 @@ class App {
       g.joinAt = !!(net && net.joined); if (net) net.joined = false;
       await g.load((f, msg) => { bar.style.width = Math.round(f * 100) + "%"; text.textContent = msg; });
       this.game = g; this.loading.hidden = true;
-      this.sound.start(g.rig.ev);
+      this.sound.start(engineOf(g.rig, g.gear));
       g.start(); this.state = "drive";
     } catch (e) {
       console.error(e);
