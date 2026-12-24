@@ -315,7 +315,7 @@ export class Vehicle {
       const bd = world.boards.length ? world.board(wh.px, wh.pz) : null;
       wh.board = !!bd;
       wh.surf = world.surface(wh.px, wh.pz);
-      wh.water = world.waters.length ? world.waterDepth(wh.px, wh.pz, wh.py) : 0;
+      wh.water = world.waters.length || world.sea != null ? world.waterDepth(wh.px, wh.pz, wh.py) : 0;
       if (wh.water > wade) wade = wh.water;
     }
     this.wade = wade;

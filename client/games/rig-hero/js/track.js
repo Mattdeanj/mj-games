@@ -1,13 +1,16 @@
 // A paved circuit: the road surface with its edge lines, kerbs in the corners, guard rails and the start line.
 // The ground under it is already level across the road (tools/rig-hero/bake.py, `paved`); this is what is drawn on it.
 // meta.paved: width (m), y (the road's height at each path point, cm), sections (named parts of the lap).
+// A circuit through a town (Monaco) also has: rail (how far outside the road's edge its barriers stand; 3.3 m if not
+// given), tunnel ([from, to] in metres along the lap), sea (the level of the water), pools (the map's swimming pools).
+export const TUNNEL_H = 5.6;      // road to ceiling, m
 import * as THREE from "../vendor/three.module.min.js";
 
 function canvas(w, h, draw) { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d")); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; }
 
 export class Track {
   constructor(scene, world) {
-    const P = world.meta.paved, hw = P.width / 2, n0 = world.px.length;
+    const P = world.meta.paved, hw = P.width / 2, n0 = world.px.length, RO = P.rail ?? 3.3;
     // a lap meets itself: the road, its kerbs and its rails carry on from the last point of the line to the first
     const lap = P.loop && Math.hypot(world.px[0] - world.px[n0 - 1], world.pz[0] - world.pz[n0 - 1]) < 30, n = lap ? n0 + 1 : n0;
     const ext = (a, last) => { if (!lap) return a; const o = new Float32Array(n); o.set(a); o[n0] = last; return o; };
@@ -50,7 +53,7 @@ export class Track {
         this._mesh(pos, uv, idx, 0, true); }
       // guard rails both sides, and kerbs where it bends
       for (const sd of [-1, 1]) {
-        const pos = new Float32Array(m * 6), uv = new Float32Array(m * 4), idx = [], o = sd * (hw + 3.3);
+        const pos = new Float32Array(m * 6), uv = new Float32Array(m * 4), idx = [], o = sd * (hw + RO);
         const kp = [], ku = [], ki = [];
         for (let k = 0; k < m; k++) { const i = a + k, x = px[i] - tz[i] * o, z = pz[i] + tx[i] * o, y = Y(i);
           pos.set([x, y + 0.3, z, x, y + 0.84, z], k * 6); uv.set([ps[i] / 4, 0, ps[i] / 4, 1], k * 4);
@@ -71,7 +74,76 @@ export class Track {
     { const t = canvas(256, 32, x => { for (let i = 0; i < 16; i++) for (let j = 0; j < 2; j++) { x.fillStyle = (i + j) % 2 ? "#111" : "#f2f2ee"; x.fillRect(i * 16, j * 16, 16, 16); } });
       const i = 3, m = new THREE.Mesh(new THREE.PlaneGeometry(hw * 2, 1.2).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: t, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -7 }));
       m.position.set(px[i], Y(i) + 0.085, pz[i]); m.rotation.y = Math.atan2(tx[i], tz[i]); g.add(m); this.mats.push(m.material); }
+    if (P.tunnel) for (const [s0, s1] of P.tunnel) this._tunnel(px, pz, ps, tx, tz, Y, n, s0, s1, hw + RO + 0.45);
+    if (P.sea != null) this._sea(P.sea, world);
+    if (P.pools) this._pools(P.pools, world);
+    if (P.boats && P.boats.length) this._boats(P.boats, P.sea || 0);
     if (P.side && P.side.length) this._side(P.side, world);
+  }
+  // A tunnel: concrete walls just behind the barriers and a ceiling over the road, a lamp strip along each side of the
+  // ceiling, and a portal face at each end. Whatever the map has standing over it starts above the roof (_side, `o`).
+  _tunnel(px, pz, ps, tx, tz, Y, n, s0, s1, half) {
+    let a = 0, b = n - 1; while (a < n - 1 && ps[a] < s0) a++; while (b > a && ps[b] > s1) b--;
+    const m = b - a + 1; if (m < 2) return;
+    const H = TUNNEL_H, TOP = H + 0.6;
+    if (!this.tmat) {
+      const conc = canvas(128, 128, x => { let sd = 5; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647; x.fillStyle = "#7c7b76"; x.fillRect(0, 0, 128, 128); for (let i = 0; i < 700; i++) { const v = 100 + R() * 50 | 0; x.fillStyle = "rgba(" + v + "," + v + "," + (v - 4) + ",.3)"; x.fillRect(R() * 128, R() * 128, 2 + R() * 5, 1 + R() * 3); } x.fillStyle = "rgba(40,40,40,.35)"; x.fillRect(0, 0, 128, 3); x.fillRect(0, 0, 3, 128); });
+      conc.wrapS = THREE.RepeatWrapping;
+      this.tmat = [new THREE.MeshStandardMaterial({ map: conc, roughness: 0.92, side: THREE.DoubleSide }), new THREE.MeshBasicMaterial({ color: 0xffe9b8 })];
+      this.mats.push(...this.tmat);
+    }
+    // a ring of eight points at each step: floor edge, wall top inside, and the outside of the box, both sides
+    const ring = [[-1, -0.4], [-1, H], [1, H], [1, -0.4], [-1.08, -0.4], [-1.08, TOP], [1.08, TOP], [1.08, -0.4]];
+    const pos = new Float32Array(m * 8 * 3), uv = new Float32Array(m * 8 * 2), idx = [], lp = [], li = [];
+    for (let k = 0; k < m; k++) { const i = a + k, y = Y(i);
+      ring.forEach((q, j) => { const o = q[0] * half, v = k * 8 + j; pos[v * 3] = px[i] - tz[i] * o; pos[v * 3 + 1] = y + q[1]; pos[v * 3 + 2] = pz[i] + tx[i] * o; uv[v * 2] = ps[i] / 6; uv[v * 2 + 1] = j % 4 === 1 || j % 4 === 2 ? 1 : 0; });
+      // the lamp strips: 0.5 m wide, just under the ceiling, lit one metre in two
+      for (const sd of [-1, 1]) { const o1 = sd * (half - 0.9), o2 = sd * (half - 1.4); lp.push(px[i] - tz[i] * o1, y + H - 0.04, pz[i] + tx[i] * o1, px[i] - tz[i] * o2, y + H - 0.04, pz[i] + tx[i] * o2); }
+      if (k) { const p0 = (k - 1) * 8, q0 = k * 8;
+        for (const [u, v] of [[0, 1], [1, 2], [2, 3], [4, 5], [5, 6], [6, 7]]) idx.push(p0 + u, q0 + u, p0 + v, p0 + v, q0 + u, q0 + v);
+        if (k % 3) for (const e of [0, 2]) { const p1 = (k - 1) * 4 + e, q1 = k * 4 + e; li.push(p1, q1, p1 + 1, p1 + 1, q1, q1 + 1); } }
+    }
+    // the portal at each end: the face between the inside and the outside of the box
+    for (const k of [0, m - 1]) { const v = k * 8; for (const [u, w, x2, y2] of [[0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6]]) idx.push(v + u, v + w, v + x2, v + u, v + x2, v + y2); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(pos, 3)); geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+    const me = new THREE.Mesh(geo, this.tmat[0]); me.castShadow = me.receiveShadow = true; this.group.add(me);
+    const lg = new THREE.BufferGeometry(); lg.setAttribute("position", new THREE.Float32BufferAttribute(lp, 3)); lg.setIndex(li);
+    const lm = new THREE.Mesh(lg, this.tmat[1]); this.tmat[1].side = THREE.DoubleSide; this.group.add(lm);
+  }
+  // The sea: level water out to the horizon. The baked ground drops to its bed wherever the map's coastline has sea.
+  _sea(level, world) {
+    const t = canvas(256, 256, x => { let sd = 3; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647; x.fillStyle = "#1d5f7d"; x.fillRect(0, 0, 256, 256); for (let i = 0; i < 1400; i++) { const l = R() < 0.5; x.fillStyle = l ? "rgba(120,190,215,.16)" : "rgba(8,40,66,.18)"; x.fillRect(R() * 256, R() * 256, 6 + R() * 22, 1 + R() * 2); } });
+    t.wrapS = THREE.RepeatWrapping; t.repeat.set(900, 900);
+    const mat = new THREE.MeshStandardMaterial({ map: t, roughness: 0.22, metalness: 0.35 }); this.mats.push(mat);
+    const i = world.px.length >> 1, m = new THREE.Mesh(new THREE.PlaneGeometry(36000, 36000).rotateX(-Math.PI / 2), mat);
+    m.position.set(world.px[i], level, world.pz[i]); m.receiveShadow = true; this.group.add(m);
+  }
+  // Boats at their moorings: one hull shape, drawn once for each [x, z, heading, length] at the water's level. The quays
+  // they lie against are the map's; which berths are taken and by what size of boat is a rule (tools/rig-hero/coast.py).
+  _boats(list, level) {
+    const pos = [], col = [], idx = [];
+    // a deck outline (bow at +z) pushed up between two heights, with a top
+    const slab = (sc, z0, y0, y1, side, top) => { const o = [[-0.5, -0.5], [0.5, -0.5], [0.52, 0.05], [0.3, 0.36], [0, 0.5], [-0.3, 0.36], [-0.52, 0.05]].map(q => [q[0] * 0.27 * sc, q[1] * (sc < 1 ? sc * 0.8 : 1) + z0]), m = o.length, v0 = pos.length / 3;
+      for (const q of o) { pos.push(q[0], y0, q[1], q[0], y1, q[1]); col.push(...side, ...side); }
+      for (let k = 0; k < m; k++) { const a = v0 + k * 2, b = v0 + ((k + 1) % m) * 2; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+      const t0 = pos.length / 3; for (const q of o) { pos.push(q[0], y1, q[1]); col.push(...top); } for (let k = 1; k < m - 1; k++) idx.push(t0, t0 + k + 1, t0 + k); };
+    const white = [0.93, 0.94, 0.95], glass = [0.07, 0.1, 0.14], teak = [0.62, 0.48, 0.33];
+    slab(1, 0, -0.03, 0.075, white, teak); slab(0.74, -0.06, 0.075, 0.135, glass, white); slab(0.5, -0.09, 0.135, 0.185, glass, white);
+    const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.1, side: THREE.DoubleSide }); this.mats.push(mat);
+    const im = new THREE.InstancedMesh(geo, mat, list.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), T = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+    list.forEach((b, k) => { Q.setFromAxisAngle(up, b[2]); S.setScalar(b[3]); T.set(b[0], level, b[1]); M.compose(T, Q, S); im.setMatrixAt(k, M); });
+    im.frustumCulled = false; im.castShadow = true; this.group.add(im);
+  }
+  _pools(list, world) {
+    const mat = new THREE.MeshStandardMaterial({ color: 0x2aa7c9, roughness: 0.15, metalness: 0.2, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); this.mats.push(mat);
+    const pos = [], idx = [];
+    for (const p of list) { let y = -Infinity; for (const q of p) y = Math.max(y, world.height(q[0], q[1])); if (!isFinite(y)) continue;
+      const v0 = pos.length / 3, tri = THREE.ShapeUtils.triangulateShape(p.map(q => new THREE.Vector2(q[0], q[1])), []);
+      for (const q of p) pos.push(q[0], y + 0.12, q[1]); for (const t of tri) idx.push(v0 + t[2], v0 + t[1], v0 + t[0]); }
+    if (!idx.length) return;
+    const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+    const me = new THREE.Mesh(geo, mat); mat.side = THREE.DoubleSide; me.receiveShadow = true; this.group.add(me);
   }
   // What stands beside the road, from the map (tools/rig-hero/trackside.py): buildings as their own footprints pushed up
   // to their height, grandstands as banks of seats under a roof facing the road, open roofs on posts.
@@ -102,12 +174,20 @@ export class Track {
       for (let k = 0; k < 4; k++) { const a = q[k], d = q[(k + 1) % 4]; quad(b, [a[0], y0, a[1], d[0], y0, d[1], d[0], y1, d[1], a[0], y1, a[1]], [0, 0, 1, 0, 1, 1, 0, 1], c); }
       quad(b, [q[0][0], y1, q[0][1], q[1][0], y1, q[1][1], q[2][0], y1, q[2][1], q[3][0], y1, q[3][1]], [0, 0, 1, 0, 1, 1, 0, 1], c);
     };
-    for (const it of list) {
-      const p = it.p, m = p.length; let cx = 0, cz = 0; for (const q of p) { cx += q[0]; cz += q[1]; } cx /= m; cz /= m;
-      let y0 = Infinity, yT = -Infinity; for (const q of p) { const y = world.height(q[0], q[1]); if (y < y0) y0 = y; if (y > yT) yT = y; } if (!isFinite(y0)) continue;
-      const tint = tints[R() * tints.length | 0], roof = roofs[R() * roofs.length | 0];
+    // ground under each footprint; the pieces of one building (`g`, a town's buildings cut at the barriers or split over
+    // a tunnel) stand to one roof height and wear one colour
+    const gLo = [], gHi = [], gTop = new Map(), gLook = new Map();
+    list.forEach((it, k) => { let y0 = Infinity, yT = -Infinity; for (const q of it.p) { const y = world.height(q[0], q[1]); if (y < y0) y0 = y; if (y > yT) yT = y; } gLo[k] = y0; gHi[k] = yT;
+      if (it.g != null && isFinite(yT) && !it.o) gTop.set(it.g, Math.max(gTop.get(it.g) ?? -Infinity, yT + it.h)); });
+    for (let n = 0; n < list.length; n++) {
+      const it = list[n], p = it.p, m = p.length; let cx = 0, cz = 0; for (const q of p) { cx += q[0]; cz += q[1]; } cx /= m; cz /= m;
+      let y0 = gLo[n], yT = gHi[n]; if (!isFinite(y0)) continue;
+      let look = it.g != null ? gLook.get(it.g) : null; if (!look) { look = [tints[R() * tints.length | 0], roofs[R() * roofs.length | 0]]; if (it.g != null) gLook.set(it.g, look); }
+      const tint = look[0], roof = look[1];
       if (it.k === "b") {
-        const top = yT + it.h, floors = Math.max(1, Math.round(it.h / 3.2));
+        let top = yT + it.h; if (it.g != null && gTop.has(it.g)) top = gTop.get(it.g);
+        if (it.o) { y0 = yT + TUNNEL_H + 0.6 + 1.5; top = Math.max(top, y0 + 6); }      // over a tunnel: from its roof up
+        const floors = Math.max(1, Math.round((top - y0) / 3.2));
         for (let k = 0; k < m; k++) { const a = p[k], d = p[(k + 1) % m], len = Math.hypot(d[0] - a[0], d[1] - a[1]), u = Math.max(1, Math.round(len / 9));
           quad(B[0], [a[0], y0 - 1.5, a[1], d[0], y0 - 1.5, d[1], d[0], top, d[1], a[0], top, a[1]], [0, 0, u, 0, u, floors / 2, 0, floors / 2], tint); }
         const tri = THREE.ShapeUtils.triangulateShape(p.map(q => new THREE.Vector2(q[0], q[1])), []), v0 = B[2].pos.length / 3;

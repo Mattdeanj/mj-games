@@ -256,7 +256,7 @@ export class Game {
   // A circuit's guard rails hold a rig that hits them: it scrapes along and is turned back onto the road. A rig whose
   // tyres are above the rail (a jump, the Roadster flying) goes over, and the rail then holds it from the other side.
   _rails() {
-    const v = this.veh, w = this.world, P = w.meta.paved, n = w.px.length, R = P.width / 2 + 3.3, TOP = 0.84;
+    const v = this.veh, w = this.world, P = w.meta.paved, n = w.px.length, R = P.width / 2 + (P.rail ?? 3.3), TOP = 0.84;
     const i = w.nearestOnPath(v.p[0], v.p[2], this.pi, 90), a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1);
     let tx = w.px[b] - w.px[a], tz = w.pz[b] - w.pz[a]; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
     const lat = (x, z) => (x - w.px[i]) * -tz + (z - w.pz[i]) * tx, lc = lat(v.p[0], v.p[2]);

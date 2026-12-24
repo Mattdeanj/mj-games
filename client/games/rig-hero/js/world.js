@@ -47,6 +47,7 @@ export class World {
     this.boards = [];                                   // traction boards laid on the ground: {x,z,ax,az,hl,hw}
     this.props = null;                                  // shapes standing on the ground that are not in the tiles (js/arena.js): add(x, z) and surf(x, z)
     this.waters = meta.water || [];
+    this.sea = meta.paved && meta.paved.sea != null ? meta.paved.sea : null;      // a town by the sea: level water wherever the ground is below it
     for (const w of this.waters) { w.c = Math.cos(w.rot); w.s = Math.sin(w.rot); }
     // rocks of the rock gardens: [x, z, footprint radius, height], found through a 4 m grid
     this.rocks = (meta.rocks || []).map(r => [r[0] / 10, r[1] / 10, r[2] / 100 * 1.25, r[3] / 100]);
@@ -324,6 +325,7 @@ export class World {
 
   // Depth of water above the ground at a point (0 if dry), and the pool's level in `this.wl`.
   waterDepth(x, z, groundY) {
+    if (this.sea != null && groundY < this.sea - 0.02) { this.wl = this.sea; return this.sea - groundY; }
     for (const w of this.waters) {
       const dx = x - w.x, dz = z - w.z, a = (dx * w.c + dz * w.s) / w.rx, b = (-dx * w.s + dz * w.c) / w.rz;
       if (a * a + b * b < 1) { this.wl = w.level; return Math.max(0, w.level - groundY); }

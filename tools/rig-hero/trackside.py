@@ -6,6 +6,13 @@ Mans) and writes their footprints into the baked meta.json as `paved.side`: [{k,
 ("stand" a grandstand, "roof" an open roof, "b" any other building), h the height in metres (the map's own
 height or levels where it has them, else a rule by kind) and p the footprint in the trail's own metres.
 Run from the repo root: python3 tools/rig-hero/trackside.py [k1 k2]
+
+A circuit through a town (`paved.street`, Monaco) stands between its buildings, so there the footprints are cut
+back to the barrier line instead of dropped when they reach the road, the map's multipolygon buildings are read too,
+and a building over a tunnel is split: the part over the road becomes its own piece (`o`: 1) that starts above the
+tunnel roof. Pieces of one building share `g`, so they are drawn to one roof height. A building with no height or
+levels on the map gets one by its footprint (TOWN_H), which is a rule, not a measurement. The map's swimming pools
+near the road go into `paved.pools`.
 """
 import json, math, os, sys, time, urllib.request, xml.etree.ElementTree as ET
 import numpy as np, pyproj
@@ -15,6 +22,8 @@ ROOT = os.path.join(os.path.dirname(__file__), "..", "..")
 DATA = os.path.join(ROOT, "client", "games", "rig-hero", "data")
 CACHE = os.path.expanduser("~/rh-data/osm")
 REACH, STEP = 150, 0.008
+TOWN_REACH = 230
+TOWN_H = ((60, 5), (250, 13), (1200, 19), (1e9, 25))       # footprint up to (m2): height (m), where the map gives none
 
 
 def fetch(w, s, e, n):
@@ -44,13 +53,25 @@ def main(ids):
         cells = sorted({(math.floor(a / STEP), math.floor(b / STEP)) for a, b in zip(lon, lat)} |
                        {(math.floor((a + dx) / STEP), math.floor((b + dy) / STEP)) for a, b in zip(lon[::20], lat[::20]) for dx in (-0.002, 0.002) for dy in (-0.0014, 0.0014)})
         print(tid, len(cells), "map boxes")
-        nodes, ways = {}, {}
+        nodes, ways, allw, pools = {}, {}, {}, {}
+        street = bool(meta["paved"].get("street"))
         for cx, cy in cells:
             root = fetch(cx * STEP, cy * STEP, (cx + 1) * STEP, (cy + 1) * STEP)
             for nd in root.iter("node"): nodes[nd.get("id")] = (float(nd.get("lon")), float(nd.get("lat")))
             for w in root.iter("way"):
                 tags = {t.get("k"): t.get("v") for t in w.iter("tag")}
                 if "building" in tags or tags.get("leisure") == "bleachers" or tags.get("man_made") == "grandstand": ways[w.get("id")] = (tags, [n.get("ref") for n in w.iter("nd")])
+                if street:
+                    allw[w.get("id")] = [n.get("ref") for n in w.iter("nd")]
+                    if tags.get("leisure") == "swimming_pool": pools[w.get("id")] = [n.get("ref") for n in w.iter("nd")]
+            if street:
+                # a building mapped as a multipolygon: its outer rings, where each is one closed way
+                for r in root.iter("relation"):
+                    tags = {t.get("k"): t.get("v") for t in r.iter("tag")}
+                    if tags.get("type") != "multipolygon" or "building" not in tags: continue
+                    for m in r.iter("member"):
+                        if m.get("type") == "way" and m.get("role") in ("outer", "") and m.get("ref") in allw and m.get("ref") not in ways: ways[m.get("ref")] = (tags, allw[m.get("ref")])
+        if street: town(meta, mp, nodes, ways, pools, tr, o, px, pz, hw); continue
         out = []
         for wid, (tags, refs) in ways.items():
             if len(refs) < 4 or refs[0] != refs[-1] or any(r not in nodes for r in refs): continue
@@ -70,6 +91,52 @@ def main(ids):
         meta["paved"]["side"] = out
         json.dump(meta, open(mp, "w"), separators=(",", ":"))
         print(tid, len(out), "buildings:", sum(1 for q in out if q["k"] == "stand"), "grandstands,", sum(1 for q in out if q["k"] == "roof"), "open roofs")
+
+
+def town(meta, mp, nodes, ways, pools, tr, o, px, pz, hw):
+    from shapely.geometry import LineString, Polygon
+    from shapely.ops import unary_union
+    P = meta["paved"]; clear = hw + P.get("rail", 3.3) + 0.3
+    pts = list(zip(px, pz)); pts.append(pts[0]); step = meta.get("pathStep", 2)
+    road = LineString(pts)
+    tun = [(a // step, b // step) for a, b in P.get("tunnel", [])]
+    covered = unary_union([LineString(pts[a:b + 1]).buffer(clear + 1.2, cap_style=2) for a, b in tun]) if tun else None
+    # the open road: the lap less its tunnels
+    cuts = [0] + [k for a, b in tun for k in (a, b)] + [len(pts) - 1]
+    open_band = unary_union([LineString(pts[cuts[i]:cuts[i + 1] + 1]).buffer(clear) for i in range(0, len(cuts), 2) if cuts[i + 1] - cuts[i] > 0])
+    def local(refs):
+        ll = np.array([nodes[r] for r in refs]); e, n = tr.transform(ll[:, 0], ll[:, 1]); return np.c_[e - o["e"], -(n - o["n"])]
+    def rings(g):
+        for q in (g.geoms if hasattr(g, "geoms") else [g]):
+            if q.geom_type != "Polygon" or q.area < 12: continue
+            q = q.simplify(0.25)
+            if q.area >= 12: yield [[round(float(a), 1), round(float(c), 1)] for a, c in list(q.exterior.coords)[:-1]]
+    out = []; cut = over = 0
+    for gi, (wid, (tags, refs)) in enumerate(sorted(ways.items())):
+        if len(refs) < 4 or refs[0] != refs[-1] or any(r not in nodes for r in refs): continue
+        poly = Polygon(local(refs[:-1]))
+        if not poly.is_valid: poly = poly.buffer(0)
+        if poly.is_empty or poly.area < 12 or poly.distance(road) > TOWN_REACH: continue
+        b = tags.get("building", ""); kind = "stand" if b in ("grandstand", "stadium") or tags.get("leisure") == "bleachers" or tags.get("man_made") == "grandstand" else "roof" if b in ("roof", "carport") else "b"
+        h = None
+        try: h = float(str(tags.get("height", "")).replace("m", "").strip())
+        except ValueError: pass
+        if h is None:
+            try: h = float(tags.get("building:levels")) * 3.2 + 1
+            except (TypeError, ValueError): h = 9 if kind == "stand" else 4.5 if kind == "roof" else next(v for a, v in TOWN_H if poly.area < a)
+        h = round(min(h, 70), 1)
+        ground = poly
+        if covered is not None and poly.intersects(covered):
+            top = poly.intersection(covered); ground = poly.difference(covered)
+            if h > 9:
+                for r in rings(top): out.append({"k": "b", "h": h, "p": r, "g": gi, "o": 1}); over += 1
+        if ground.intersects(open_band): ground = ground.difference(open_band); cut += 1
+        for r in rings(ground): out.append({"k": kind, "h": h, "p": r, "g": gi})
+    P["side"] = out
+    P["pools"] = [[[round(float(a), 1), round(float(c), 1)] for a, c in local(refs[:-1])] for refs in pools.values()
+                  if len(refs) > 3 and refs[0] == refs[-1] and all(r in nodes for r in refs) and Polygon(local(refs[:-1])).distance(road) < 60 and Polygon(local(refs[:-1])).area > 150]
+    json.dump(meta, open(mp, "w"), separators=(",", ":"))
+    print(meta["id"], len(out), "building pieces:", cut, "cut back to the barriers,", over, "over a tunnel;", len(P["pools"]), "pools; meta.json %.0f KB" % (os.path.getsize(mp) / 1024))
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 // Draws the ground: detailed 1 m tiles along the trail, 16 m tiles around them, one coarse sheet to the horizon.
 // Coarser layers are pushed down under finer ones that are showing, so they never poke through.
 import * as THREE from "../vendor/three.module.min.js";
-import { DIRT, ROCK, SAND, MUD, SNOW, GRASS, GRAVEL, BED } from "./surfaces.js";
+import { DIRT, ROCK, SAND, MUD, SNOW, GRASS, GRAVEL, BED, ASPHALT } from "./surfaces.js";
 
 const lin = c => Math.pow(c / 255, 2.2);
 // the same curve from a table, for the picture colours read at every point of the ground (16 steps to a byte, read between them)
@@ -9,6 +9,7 @@ const LIN = new Float32Array(255 * 16 + 2); for (let i = 0; i < LIN.length; i++)
 const FAR_PARTS = 4, MID_PARTS = 1, MID_DROP = 80;      // the far sheet and each 16 m sheet are drawn in this many pieces a side (a draw call each: the 16 m sheets gain too little to be worth theirs)
 const linT = c => { const f = c * 16, i = f | 0; return LIN[i] + (LIN[i + 1] - LIN[i]) * (f - i); };
 const L = (r, g, b) => [lin(r), lin(g), lin(b)];
+const TOWN = L(152, 148, 140);      // a town's pavements and squares (a circuit with `paved.street`): pale stone, not road black
 // Ground colours by landscape (sRGB bytes): dirt, rock, sand, mud, snow, grass, gravel, creek bed
 export const PALETTES = {
   slickrock: { cls: [L(168, 116, 86), L(226, 176, 142), L(214, 152, 108), L(84, 56, 40), L(240, 242, 248), L(138, 132, 84), L(180, 140, 112), L(120, 92, 70), L(54, 55, 58)], far: L(196, 138, 104), cliff: L(190, 124, 92), veg: L(96, 104, 62), tint: 0.5, band: 1.0 },
@@ -106,6 +107,11 @@ export class TerrainView {
   constructor(scene, world, colorImg, photos = true) {
     this.scene = scene; this.world = world; this.meta = world.meta;
     this.pal = PALETTES[this.meta.biome] || PALETTES.forest;
+    if (this.meta.paved && this.meta.paved.street) {      // where the town is: a circle round the lap, with room for its edges
+      const P = this.meta.path; let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+      for (const q of P) { x0 = Math.min(x0, q[0] / 10); x1 = Math.max(x1, q[0] / 10); z0 = Math.min(z0, q[1] / 10); z1 = Math.max(z1, q[1] / 10); }
+      this.town = [(x0 + x1) / 2, (z0 + z1) / 2, (Math.hypot(x1 - x0, z1 - z0) / 2 + 250) ** 2];
+    }
     this.colorImg = colorImg;       // {data,w,h} of the satellite picture, or null
     if (colorImg) {
       // its mean, so the picture tints the ground types rather than replacing them
@@ -279,7 +285,9 @@ export class TerrainView {
 
   // Colour of a ground point. Writes linear rgb into col[o..o+2].
   _shade(col, o, x, z, cls, tread, slopeY, ao, coarse) {
-    const p = this.pal, c = p.cls[cls];
+    const p = this.pal, T = this.town;
+    // in a town everything that is not the road itself is paved pale: the near ground off the tread, and the coarse ground round it
+    const c = T && (cls === ASPHALT ? tread < 0.5 : coarse && cls === DIRT && (x - T[0]) ** 2 + (z - T[1]) ** 2 < T[2]) ? TOWN : p.cls[cls];
     let r = c[0], g = c[1], b = c[2];
     if (cls !== MUD && cls !== SNOW && cls !== BED && this._sat(x, z)) {
       const t = this._tint, m = this.cmean, k = p.tint * (cls === GRAVEL ? 0.5 : 1);
