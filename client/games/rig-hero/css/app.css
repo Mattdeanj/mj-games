@@ -443,11 +443,16 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
   .touch .hint { top: calc(96px + var(--safe-t)); font-size: 16px; }
 }
 /* the Nitrous key is a gauge: blue up to --fill (draining while it burns, refilling while it recharges) */
-.actions .key.nos { --fill: 100%; background: linear-gradient(90deg, #1f58d6 0, #2f7bff var(--fill), #1c1a17 var(--fill)); border-color: #6fb0ff; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .8); min-width: 118px; font-variant-numeric: tabular-nums; }
-.actions .key.nos.wait { background: linear-gradient(90deg, #24457f 0, #2c569c var(--fill), #1c1a17 var(--fill)); border-color: #3d4f6e; color: #dfe8f7; }
-.actions .key.nos.burn { background: linear-gradient(90deg, #7fd0ff 0, #e6f6ff var(--fill), #1c1a17 var(--fill)); border-color: #e6f6ff; color: #06142e; text-shadow: none; box-shadow: 0 0 10px rgba(110, 190, 255, .8); }
-.actions .key.nos:not(.wait):not(.burn) { box-shadow: 0 0 8px rgba(70, 140, 255, .7); }
-/* the brake pedal slid past the top: the handbrake is on */
+.nosb { --fill: 100%; position: absolute; right: calc(14px + var(--safe-r)); bottom: calc(176px + var(--safe-b)); z-index: 6; width: 58px; height: 58px; border-radius: 50%; border: 0; padding: 0; appearance: none; touch-action: manipulation; cursor: pointer;
+  background: radial-gradient(circle at 50% 38%, #24324f 0, #121722 62%), #121722; color: #eaf3ff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .6), 0 0 10px rgba(70, 140, 255, .65); }
+.nosb::before { content: ""; position: absolute; inset: 0; border-radius: 50%; padding: 4px; background: conic-gradient(#5aa8ff var(--fill), rgba(255, 255, 255, .14) 0); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); pointer-events: none; }
+.nosb b { font: 700 15px var(--display); letter-spacing: .04em; line-height: 1; }
+.nosb i { font: 600 10px var(--display); font-style: normal; letter-spacing: .08em; text-transform: uppercase; color: #a9c8f5; line-height: 1; font-variant-numeric: tabular-nums; }
+.nosb.wait { box-shadow: 0 2px 6px rgba(0, 0, 0, .6); color: #b9c4d6; } .nosb.wait::before { background: conic-gradient(#3f68ad var(--fill), rgba(255, 255, 255, .12) 0); }
+.nosb.burn { background: radial-gradient(circle at 50% 40%, #e6f6ff 0, #6fc0ff 70%); color: #06142e; box-shadow: 0 0 16px rgba(120, 200, 255, .95); } .nosb.burn i { color: #0b2a55; } .nosb.burn::before { background: conic-gradient(#fff var(--fill), rgba(6, 20, 46, .35) 0); }
+.nosb:active { transform: scale(.94); }
+@media (prefers-reduced-motion: reduce) { .nosb:active { transform: none; } }
 .pedal.brake.hand { border-color: #e2452c; box-shadow: 0 0 10px rgba(226, 69, 44, .7); } .pedal.brake.hand .pedal-fill { background: #e2452c; } .pedal.brake.hand span { color: #fff; text-shadow: 0 1px 2px #000; font-size: 13px; }
 /* announcements kept out of the way (owner: "smaller and higher up", and gone sooner): the banner is a small plate just
    under the top row instead of big type across the view, and a hint is a slim line under it */
@@ -458,3 +463,7 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 @media (orientation: portrait) { .banner, .touch .banner { top: calc(118px + var(--safe-t)); max-width: 78%; } .hint, .touch .hint { top: calc(166px + var(--safe-t)); max-width: 86%; } }
 @media (orientation: landscape) and (max-height: 520px) { .banner, .touch .banner { top: calc(50px + var(--safe-t)); max-width: 40%; } .touch .hint, .hint { top: calc(102px + var(--safe-t)); max-width: 44%; font-size: 12px; } }
 @media (prefers-reduced-motion: reduce) { .banner.show { animation-duration: 2.2s; } }
+.nosb { right: calc(208px + var(--safe-r)); bottom: calc(12px + var(--safe-b)); }
+.touch .nosb { right: calc(10px + var(--safe-r)); bottom: calc(292px + var(--safe-b)); }
+@media (max-height: 500px) { .touch .nosb { bottom: calc(200px + var(--safe-b)); } }
+@media (min-width: 700px) and (min-height: 521px) { .touch .nosb { right: calc(254px + var(--safe-r)); bottom: calc(24px + var(--safe-b)); width: 66px; height: 66px; } }

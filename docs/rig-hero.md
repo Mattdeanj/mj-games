@@ -1210,3 +1210,14 @@ Handbrake turn still comes round (Wrangler 60 mph 238 degrees, 180 at 2.4 s). Si
   within 0.03 g; a provoked handbrake slide recovers in the same time as before (measured, no gain there).
 - The loose-steering lag now fades in from 5 m/s. `tests/obstacles.mjs t34`: Hell's Gate fails for the computer driver
   since the steering tune (it passed marginally before, rolling once on the way); the other four pass.
+
+## Quick air, reusable gear, the Nitrous key, Thrusters (Matt, 12-24)
+
+- Tyre pressure changes on the move in `AIR_DOWN` / `AIR_UP` seconds (0.8 / 1.4); no stop, no hold.
+- Traction boards, the shovel and the tow strap are no longer counted: `Game.uses` never goes down.
+- Nitrous is its own round key (`.nosb`, `Hud.nos`) at the right, outside the gear menu; the ring is the gauge.
+  Positions per layout are at the end of `css/app.css`; no overlap at 393x852, 393x660, 852x393, 1180x820, 744x1133, 1280x720.
+- Thrusters gear card: `Vehicle.rocket` is the Roadster's own or the card's. Any rig gets the rear thrust at full
+  throttle and, where the rig has no panel of its own, a Thrusters panel (Fly, Jump, Kickflip, Backflip, Flat spin;
+  no fans). The DB5, Tumbler and DeLorean keep their own panels and get the rear thrust only. Nozzles in `gear-looks.js`.
+- Thrusters, the Afterburner and the Tumbler's jet no longer fire in reverse (`jetOn` needs forward drive).

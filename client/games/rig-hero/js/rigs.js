@@ -226,7 +226,7 @@ RIG.batpod = POD;      // found by id (the engine sound check walks ENGINES), bu
 export const GEAR = [
   ["re-gear-kit", "Re-Gear Kit", "Deeper low range: about a third more pulling force in 4L."],
   ["portal-axels", "Portal Axles", "Lifts the axles: 10 cm more clearance under the rig, and more torque at the wheels."],
-  ["traction-boards", "Traction Boards", "Three sets. Lay them under the tyres when you're stuck and drive out."],
+  ["traction-boards", "Traction Boards", "Lay them under the tyres when you're stuck, drive out, and they go back on the rig for next time."],
   ["air-lockers", "Air Lockers", "Lock an axle at any speed. Without them you must slow below 20 mph to lock."],
   ["beadlock-wheels", "Beadlock Wheels", "Adds an 8 psi crawl pressure, and a tyre can't come off the rim."],
   ["coilovers", "Coilovers", "Longer, better-damped suspension: more wheel travel, calmer over bumps."],
@@ -235,7 +235,7 @@ export const GEAR = [
   ["snorkel", "Snorkel", "Wade deep water without drowning the engine."],
   ["studded-tires", "Studded Tires", "Far more grip on snow."],
   ["winch", "Winch", "Tap where to hook it. It pulls with throttle or on its own, and a snatch block doubles the pull."],
-  ["shovel", "Shovel", "Three digs. Clears the ground from around buried tyres."],
+  ["shovel", "Shovel", "Clears the ground from around buried tyres, as often as you need."],
   ["spare-tire", "Spare Tire", "Not in use yet.", 1],
   ["zip-ties", "Zip Ties", "Not in use yet.", 1],
   ["roll-cage", "Roll Cage", "Roll it and the rig keeps rolling until it is back on its tyres."],
@@ -245,9 +245,10 @@ export const GEAR = [
   ["gas-cans", "Gas Cans", "Not in use yet.", 1],
   ["drone-survey", "Drone Survey", "Fly the next obstacle from the air before you commit to it."],
   ["rooftop-tent", "Rooftop Tent", "Not in use yet.", 1],
-  ["tow-strap", "Tow Strap", "One free pull back to the trail with no time penalty."],
+  ["tow-strap", "Tow Strap", "Pulls back to the trail cost no time."],
   ["afterburner", "Afterburner", "A jet strapped to the roof. At full throttle it lights and doubles your power and torque.", 0, 1],
-  ["nitrous", "Nitrous", "A bottle on the roof. Hit the key for six seconds of half as much power and torque again, then it takes a minute to recharge.", 0, 1]
+  ["nitrous", "Nitrous", "A bottle on the roof. Hit the key for six seconds of half as much power and torque again, then it takes a minute to recharge.", 0, 1],
+  ["thrusters", "Thrusters", "The Tesla Roadster's cold-gas thrusters on any rig. Full throttle fires the rear four; the Thrusters keys hover, jump and flip it.", 0, 1]
 ].map(g => ({ id: g[0], name: g[1], drive: g[2], off: !!g[3], own: !!g[4] }));   // own: its picture is in this game's art folder, not Mud, Steel, and Glory's   // off: greyed out, waiting for a job that needs no damage
 // Tyre size and lift are not cards: each rig has its own pick (the garage's two scales), carried with the gear as the ids
 // "tire-<inches>", "lift-<inches>" and "eng-<swap id>" so everything the gear reaches (physics, the model, friends online) gets them too.

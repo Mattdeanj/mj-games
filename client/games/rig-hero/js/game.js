@@ -13,6 +13,7 @@ import { Grime } from "./grime.js";
 import { Gadgets } from "./gadgets.js";
 import { Post } from "./post.js";
 const CALM = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;   // no rebound in the body nod
+const AIR_DOWN = 0.8, AIR_UP = 1.4;        // seconds to change tyre pressure, on the move
 const NOD_BASE = 0.25, NOD_LOOSE = 1.7, NOD_HZ = 1.5, NOD_DAMP = 0.4;   // extra body pitch: degrees per g (plus this much for the loosest rig), the hinge's rate (Hz) and damping
 const NITRO_SECS = 6, NITRO_COOL = 60;
 const RAIL_BOUNCE = 0.15, RAIL_RUB = 0.35;      // a guard rail: how much of the hit comes back, and how hard it scrapes
@@ -99,7 +100,7 @@ export class Game {
     this._spawn(0);
     this.hud = new Hud(this.app.hudEl, this);
     if (this.drag) this.drag.ui();
-    if (this.rig.bond || this.rig.jet || this.rig.rocket || this.rig.time) this.gadgets = new Gadgets(this);
+    if (this.rig.bond || this.rig.jet || this.rig.rocket || this.rig.time || this.gear.has("thrusters")) this.gadgets = new Gadgets(this);
     if (this.net) this._online();
     this.par = meta.length / Math.max(1.6, 4.4 - 0.24 * meta.difficulty);
     // bring the ground in round the trailhead before the first frame
@@ -166,6 +167,7 @@ export class Game {
     let inp = this.input.read(dt, v.fwdSpeed);
     if (this.app.hooks && this.app.hooks.input) inp = this.app.hooks.input(this, dt) || inp;
     if (this.drag) inp = this.drag.hold(inp);
+    if (this.air && (this.air.t -= dt) <= 0) { v.pressure = this.air.i; this.air = null; for (const wh of v.wheels) wh.flat = wh.flat; this.hud.sync(); }
     if (this.busy > 0 || this.done) { inp = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true }; if (this.busy > 0) { this.busy -= dt; if (this.busy <= 0) this._busyDone(); } }
     this.inp = inp;
     if (!this.started && (Math.abs(inp.drive) > 0.05)) { this.started = true; this.sound.start(engineOf(this.rig, this.gear)); }
@@ -326,9 +328,9 @@ export class Game {
   setPressure(i) {
     const v = this.veh; if (i === v.pressure) return;
     if (PRESSURES[i].beadlock && !v.beadlocks) return;
-    if (Math.abs(v.fwdSpeed) > 1) { this.hud.say("Stop to change tyre pressure."); return; }
-    const up = i < v.pressure;
-    this._busy(up ? 5 : 3, (up ? "Airing up to " : "Airing down to ") + PRESSURES[i].psi + " psi", () => { v.pressure = i; for (const w of v.wheels) w.flat = w.flat; this.hud.sync(); });
+    // on the move, and quick: an on-board air system (Matt: "a lot quicker ... I don't want to have to stop for it")
+    const up = i < v.pressure; this.air = { i, t: up ? AIR_UP : AIR_DOWN };
+    this.hud.say((up ? "Airing up to " : "Airing down to ") + PRESSURES[i].psi + " psi", 1.6); this._click();
   }
   cyclePressure() { const v = this.veh, n = v.beadlocks ? 4 : 3; this.setPressure((v.pressure + 1) % n); }
   toggleLock(which) {
@@ -405,18 +407,18 @@ export class Game {
       this._busy(3, "Laying the traction boards", () => {
         for (const wh of v.wheels) w.boards.push({ x: wh.cx + fx / l * 0.45, z: wh.cz + fz / l * 0.45, ax: fx / l, az: fz / l, hl: 0.62, hw: 0.2 });
         for (const wh of v.wheels) wh.sink *= 0.4;
-        u[id]--; this.hud.sync(); this.hud.say("Boards down. Ease onto them.", 3);
+        this.hud.sync(); this.hud.say("Boards down. Ease onto them.", 3);
       });
       return;
     }
     if (id === "shovel") {
       if (u[id] <= 0) return; if (v.speed > 1) { this.hud.say("Stop to dig."); return; }
-      this._busy(5, "Digging the tyres out", () => { for (const wh of v.wheels) wh.sink = 0; u[id]--; this.hud.sync(); this.hud.say("Tyres are clear. Go easy on the throttle.", 3); });
+      this._busy(5, "Digging the tyres out", () => { for (const wh of v.wheels) wh.sink = 0; this.hud.sync(); this.hud.say("Tyres are clear. Go easy on the throttle.", 3); });
       return;
     }
     if (id === "rooftop-tent") {
       if (u[id] <= 0) return; if (v.speed > 1) { this.hud.say("Stop to make camp."); return; }
-      this._busy(4, "Making camp", () => { this.checkS = this.s; u[id]--; this.hud.sync(); this.hud.say("Camp made: checkpoint set here.", 4); });
+      this._busy(4, "Making camp", () => { this.checkS = this.s; this.hud.sync(); this.hud.say("Camp made: checkpoint set here.", 4); });
       return;
     }
     if (id === "winch-double") {
@@ -439,7 +441,7 @@ export class Game {
   reset(toCheckpoint) {
     if (this.done || this.busy > 0) return;
     const free = this.uses["tow-strap"] > 0 && !toCheckpoint;
-    if (free) this.uses["tow-strap"]--; else { this.penalty += 30; this.clock += 30; }
+    if (!free) { this.penalty += 30; this.clock += 30; }
     this.resets++;
     { const ob = this.world.obstacles[this.obNext]; if (ob && this.s > ob.s0 - 12) this.obHelp = true; }
     // a third call at the same spot sets the rig down just past it, so nothing on the real ground can end a run
