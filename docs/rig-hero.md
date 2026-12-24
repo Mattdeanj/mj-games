@@ -1264,3 +1264,12 @@ obviously, and upshift", "it'll kind of bog down if you're in too high of a gear
   portrait, above the rig controls on a phone on its side and on a tablet.
 - My choices, not Matt's: no neutral and no stalling; skipping gears on the gate is allowed; low range is manual too
   when the mode is on (first gear in low range is very short).
+
+## Engine braking by gear
+
+With the feet off in high range the hold used to be 0.13 g for every rig in every gear. It now comes from the one
+engine and gearbox state (`veh.box.x`, revs as a share of redline): `EB_MIN + EB_REV * x^2 / speed`, capped at
+`EB_MAX`, 1.3 times that for a diesel, and a flat `EB_EV` of regeneration for electric rigs. Wrangler lifting off at
+60 mph: 0.10 g in 8th, 0.14 g held in 6th; at 30 mph 0.15 g in 5th, 0.22 g held in 3rd (figures include drag and
+rolling resistance). Dropping a gear in the manual mode now slows the rig, and the revs heard are the revs doing it.
+Low range is unchanged.
