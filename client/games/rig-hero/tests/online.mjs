@@ -19,7 +19,7 @@ const [trail = "t34", shot = ""] = process.argv.slice(2);
 const [VW, VH] = (process.env.VIEW || "640x360").split("x").map(Number), QUALITY = process.env.QUALITY || "low";
 
 // SITE=<folder>: drive the built MJ Games site (node tools/vercel-build.mjs <folder>) instead of the source page.
-// FN=1: run the rooms as the Vercel function does (api/rig.ts, WebSocket at /api/rig/socket.io).
+// FN=1: run the rooms as the Vercel function does (api/rig.ts, WebSocket at /api/rig).
 let web, hs, io, server;
 if (process.env.SITE) {
   const fs = await import("node:fs"), root = path.resolve(process.env.SITE), TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".webp": "image/webp", ".jpg": "image/jpeg", ".png": "image/png", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json" };

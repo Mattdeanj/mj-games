@@ -29,8 +29,10 @@ export class Net {
   async open() {
     if (this.sock) return;
     const { io } = await library();
-    const u = new URL(this.base), path = u.pathname.replace(/\/+$/, "") + "/socket.io";
-    const sock = this.sock = io(u.origin + "/rig", { path, auth: cb => cb({ token: token() }), transports: ["websocket"] });
+    // A base with a path (the site's /api/rig function) is the socket's whole address: Vercel sends only that exact
+    // path to the function, so nothing may be added after it. A bare host is the Node server, at /socket.io.
+    const u = new URL(this.base), sub = u.pathname.replace(/\/+$/, "");
+    const sock = this.sock = io(u.origin + "/rig", { path: sub || "/socket.io", addTrailingSlash: !sub, auth: cb => cb({ token: token() }), transports: ["websocket"] });
     sock.on("rig:joined", d => this.onJoined && this.onJoined(d));
     sock.on("rig:left", d => this.onLeft && this.onLeft(d.id));
     sock.on("rig:state", (id, a) => this.onState && this.onState(id, a));

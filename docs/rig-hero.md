@@ -464,8 +464,9 @@ The owner wants no breaks or damage, so no card may depend on something failing.
   (`TerrainView.rockMaterial`, `shadeRock`) so it has the same colour, photo grain, light, wet and tyre tracks: no seam.
 - After any change to shapes run every trail's `tests/obstacles.mjs`; lower what fails with
   `node tools/rig-hero/obstacles-ease.mjs <trail> "<name>" 0.85` (`eased` is kept on the obstacle).
-- Feel: camera jolt from hits and rough ground, view widens with speed, looks into the turn (all off with reduced
-  motion); sounds for steel dragging (`veh.scrape` from the body contacts), gravel, mud, wind, gear whine in low range,
+- Feel: the camera is steady. The jolt from hits, the tremble on rough ground, the speed zoom and pull-back and the
+  look into the turn were removed on 2026-12-23 (the owner: "I do not like the camera shaking and moving"); do not
+  bring them back. Sounds for steel dragging (`veh.scrape` from the body contacts), gravel, mud, wind, gear whine in low range,
   suspension knocks, transfer case clunk and locker hiss and snap (`js/audio.js`).
 - Logbook (`app.logbook()`, `save.log`): trails finished, best time and rig, times by rig, each obstacle conquered clean
   and in which rigs (saved the moment it happens). A run with Skip or a forward Jump to convoy is not a time.
@@ -527,7 +528,7 @@ simulated twice, so nothing can disagree about who climbed what.
   built pages only), points the game at the rooms function with `<meta name="rh-server" content="/api/rig">`, and
   registers the offline worker. Trails and rig models are not fetched up front (over 100 MB): the worker keeps each one
   the first time it loads.
-- `api/rig.ts`: the rooms as a Vercel Function (Socket.IO, WebSocket only, `/api/rig/socket.io`). On the free plan a
+- `api/rig.ts`: the rooms as a Vercel Function (Socket.IO, WebSocket only, at `/api/rig` exactly: Vercel sends only that path to the function). On the free plan a
   connection is cut every 300 s: the game retakes its seat and, with `revive`, reopens a room that was lost. Rooms are in
   one instance's memory; if two friends ever land on different instances, the fix is a shared store (Redis).
 - Check before pushing a change to either: `node tools/vercel-build.mjs /tmp/vsite` then, from the game folder,
