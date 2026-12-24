@@ -44,6 +44,14 @@ export const RIGS = [
   // Ineos: 2,922 mm wheelbase, 1,645 mm track, 1,930 mm wide, 2,050 mm tall, 265/70R17 (31.6 in), two-speed case 2.5:1.
   R("ineos-grenadier", "Ineos Grenadier", "Station Wagon", { mass: 2700, wb: 2.92, track: 1.645, tire: 32, tq: 9200, kw: 210, low: 2.5, travel: 0.26, clr: 0.26, steer: 33,
     type: "suv", color: "#27507c", top: "#eceae3", fo: 0.80, ro: 0.98, w: 1.93, hood: 1.24, belt: 1.30, roof: 2.0, ws: 0.92, rake: 0.30, tail: 0.02, spare: true, round: true, flat: true, ev: false, art: true }),
+  // Ford's two Raptor pickups (Ford technical specifications, 2024). Ranger Raptor: 128.7 in wheelbase, 67.3 in track,
+  // 210.9 x 79.8 x 75.9 in, 33.9 and 48.2 in overhangs, LT285/70R17, 4.714 first and 4.27 axle, 61.59:1 crawl (so 3.06 low).
+  // F-150 Raptor R on 37s: 145.4 in wheelbase, 74.3 in track, 232.6 x 87.0 x 80.6 in, 37x12.5R17, 4.69 first, 4.10 axle,
+  // 2.64 low, 13.0 and 14.1 in of wheel travel. The Ranger's wheel travel and both trucks' body lines are estimates.
+  R("ford-ranger-raptor", "Ford Ranger", "Raptor", { mass: 2500, wb: 3.27, track: 1.71, tire: 33, tq: 11700, kw: 302, low: 3.06, travel: 0.28, clr: 0.27, steer: 34,
+    type: "pickup", color: "#1f4a9c", fo: 0.86, ro: 1.225, w: 2.03, hood: 1.24, belt: 1.31, roof: 1.92, ws: 0.97, rake: 0.52, tail: 0.16, cab: 2.02, flares: true, rack: true, ev: false, art: true }),
+  R("ford-f150-raptor-r", "Ford F-150", "Raptor R", { mass: 2780, wb: 3.69, track: 1.88, tire: 37, tq: 16700, kw: 537, low: 2.64, travel: 0.34, clr: 0.33, steer: 34,
+    type: "pickup", color: "#5c6a5b", fo: 0.965, ro: 1.25, w: 2.21, hood: 1.44, belt: 1.5, roof: 2.045, ws: 1.02, rake: 0.5, tail: 0.14, cab: 2.25, flares: true, rack: true, ev: false, art: true }),
   // The film car: 15 ft 2 in long, 9 ft 4 in across the rear tyres, about 5,000 lb, a 5.7 L V8 of about 500 hp, two
   // front wheels on open arms and four 44 in rear tyres. Nothing else was published, so the wheelbase, clearance and
   // angles are read off its proportions. The driving model has one tyre size and four driven wheels: it runs on a 38 in
@@ -115,6 +123,8 @@ const SPEC = {
   "red-bull-rb1":     [3,    4,    4,    12,   915,  280,  1334, "Wikipedia, Red Bull RB1 (Cosworth TJ2005 3.0 L V10, 915 hp at 19,000 rpm); 605 kg was the 2005 minimum with driver; size, torque and downforce est"],
   "porsche-gt3-rs":   [3.9,  8,    7,    14,   518,  342,  3268, "Porsche 911 GT3 RS (992): 518 hp, 342 lb-ft, 184 mph; weight, size, tyres and 860 kg of downforce at 177 mph from memory; angles est"],
   "corvette-zr1x":    [3.9,  8,    7,    14,   1250, 973,  4000, "GM, 2026 Corvette ZR1X (1,250 hp combined: 1,064 hp LT7 and a 186 hp, 145 lb-ft front motor); weight, size and engine torque from memory"],
+  "ford-ranger-raptor": [10.7, 33, 24.2, 26.4, 405,  430,  5325, "Ford, 2024 Ranger Raptor technical specifications (3.0 L EcoBoost V6, minimum running clearance)"],
+  "ford-f150-raptor-r": [13.1, 33.1, 24.4, 24.9, 720, 640,  5950, "Ford, 2024 F-150 Raptor and Raptor R technical specifications (5.2 L supercharged V8, 37 in tyres); kerb weight about 5,950 lb as reported, not on Ford's sheet"],
   "delorean":         [5.6,  14,   12,   20,   175,  195,  3000, "DMC DeLorean (Wikipedia: wheelbase, weight, 130 hp PRV V6, tyres); power raised and weight added for the film car; clearance and angles est"],
   "grave-digger":     [22,   70,   70,   70,   1450, 1300, 10000, "Edmunds, Testing the Grave Digger Monster Truck (10,000 lb, about 1,450 hp, 66 x 43 in tyres, 21.8:1 drive); torque, wheelbase, track, clearance and angles est"],
   "tesla-roadster":   [4.3,  9,    9,    15,   1341, 1033, 3748, "Tesla's October 2026 reveal as reported (1 MW, over 1,400 N·m, just under 1,700 kg, 2,825 mm wheelbase, 2 m wide); length, height, clearance and angles est"]
@@ -128,7 +138,7 @@ for (const r of RIGS) {
 // decides how it articulates: a solid axle see-saws, pushing one tyre down as the other comes up; independent wheels each
 // work alone, so a tyre lifts sooner on crossed-up ground. (Wrangler, Jimny and the classics: solid both ends. Bronco,
 // 4Runner, GX and the current G-Class: independent front, solid rear. Humvee, new Defender and the EVs: independent all round.)
-const AXLES = {"willys-mb": "ss", "toyota-fj40": "ss", "chevy-k5": "ss", "defender-classic": "ss", "toyota-older": "ss", "humvee": "ii", "jeep-wrangler-jl": "ss", "ford-bronco": "is", "toyota-trd-pro": "is", "lexus-gx": "is", "suzuki-jimny": "ss", "mercedes-g-class": "is", "defender-new": "ii", "rivian-r1t": "ii", "gmc-hummer-ev": "ii", "cybertruck": "ii", "grave-digger": "ss", "delorean": "ii", "unimog": "ss", "dune-buggy": "ii", "audi-quattro-s1": "ii", "lancia-delta-s4": "ii", "red-bull-rb1": "ii", "porsche-gt3-rs": "ii", "corvette-zr1x": "ii", "ineos-grenadier": "ss", "tumbler": "is", "aston-db5": "is", "tesla-roadster": "ii"};
+const AXLES = {"willys-mb": "ss", "toyota-fj40": "ss", "chevy-k5": "ss", "defender-classic": "ss", "toyota-older": "ss", "humvee": "ii", "jeep-wrangler-jl": "ss", "ford-bronco": "is", "toyota-trd-pro": "is", "lexus-gx": "is", "suzuki-jimny": "ss", "mercedes-g-class": "is", "defender-new": "ii", "rivian-r1t": "ii", "gmc-hummer-ev": "ii", "cybertruck": "ii", "grave-digger": "ss", "delorean": "ii", "unimog": "ss", "dune-buggy": "ii", "audi-quattro-s1": "ii", "lancia-delta-s4": "ii", "red-bull-rb1": "ii", "porsche-gt3-rs": "ii", "corvette-zr1x": "ii", "ineos-grenadier": "ss", "ford-ranger-raptor": "is", "ford-f150-raptor-r": "is", "tumbler": "is", "aston-db5": "is", "tesla-roadster": "ii"};
 for (const r of RIGS) r.ax = AXLES[r.id];
 // Engines, as each rig is really powered (from memory of the makers' specifications, not a fetched sheet). They set the
 // engine note (js/engine-sound.js) and how the throttle answers (physics.js): cylinders and layout, how it breathes
@@ -152,6 +162,8 @@ export const ENGINES = {
   "gmc-hummer-ev":    { name: "three electric motors", lay: "ev" },
   "cybertruck":       { name: "three electric motors", lay: "ev" },
   "ineos-grenadier":  { name: "3.0 L turbo straight six", lay: "i6", air: "turbo", fuel: "petrol", idle: 650, red: 6500 },
+  "ford-ranger-raptor": { name: "3.0 L EcoBoost twin-turbo V6", lay: "v6", air: "twin", fuel: "petrol", idle: 700, red: 6500, pops: true },
+  "ford-f150-raptor-r": { name: "5.2 L supercharged Predator V8", lay: "v8", air: "na", fuel: "petrol", idle: 700, red: 7000, pops: true, blower: true },
   "tumbler":          { name: "5.7 L V8", lay: "v8", air: "na", fuel: "petrol", idle: 750, red: 6400, pops: true, jet: true },
   "aston-db5":        { name: "4.0 L straight six, triple carburettors", lay: "i6", air: "na", fuel: "carb", idle: 750, red: 5800 },
   "unimog":           { name: "5.1 L OM 934 turbodiesel four", lay: "i4", air: "turbo", fuel: "diesel", idle: 650, red: 2600 },
@@ -214,11 +226,11 @@ export const POD = R("batpod", "Batpod", "Dark Knight", { mass: 400, wb: 1.9, tr
 ENGINES.batpod = { name: "water-cooled twin", lay: "i4", air: "na", fuel: "petrol", idle: 1100, red: 9000 };
 // Rigs that have had the detailed model rebuild. The rest are greyed out on the rig screen until theirs is done.
 export const DETAILED = ["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx", "mercedes-g-class", "cybertruck", "ineos-grenadier", "tumbler", "aston-db5", "tesla-roadster", "grave-digger", "delorean", "unimog", "dune-buggy", "audi-quattro-s1", "lancia-delta-s4", "porsche-gt3-rs", "corvette-zr1x", "red-bull-rb1",
-  "willys-mb", "toyota-fj40", "chevy-k5", "defender-classic", "toyota-older", "humvee", "toyota-trd-pro", "defender-new", "rivian-r1t", "gmc-hummer-ev"];   // these ten: the shared generator plus its detail pass (tools/rig-hero/models.mjs), unlocked on the owner's word 2026-12-24
+  "willys-mb", "toyota-fj40", "chevy-k5", "defender-classic", "toyota-older", "humvee", "toyota-trd-pro", "defender-new", "rivian-r1t", "gmc-hummer-ev", "ford-ranger-raptor", "ford-f150-raptor-r"];   // the ten before the Raptors: the shared generator plus its detail pass (tools/rig-hero/models.mjs), unlocked on the owner's word 2026-12-24
 for (const r of RIGS) r.off = DETAILED.indexOf(r.id) < 0;
 // The owner's rule: the garage's main list is the off-road rigs. Every other vehicle added since (film cars, track cars)
 // sits under "More", so it is there when looked for and out of the way otherwise. The Grenadier stays in the main list.
-export const MORE = ["tumbler", "aston-db5", "tesla-roadster", "grave-digger", "delorean", "unimog", "dune-buggy", "audi-quattro-s1", "lancia-delta-s4", "red-bull-rb1", "porsche-gt3-rs", "corvette-zr1x"];
+export const MORE = ["ford-ranger-raptor", "ford-f150-raptor-r", "tumbler", "aston-db5", "tesla-roadster", "grave-digger", "delorean", "unimog", "dune-buggy", "audi-quattro-s1", "lancia-delta-s4", "red-bull-rb1", "porsche-gt3-rs", "corvette-zr1x"];
 for (const r of RIGS) r.more = MORE.indexOf(r.id) >= 0;
 export const RIG = Object.fromEntries(RIGS.map(r => [r.id, r]));
 RIG.batpod = POD;      // found by id (the engine sound check walks ENGINES), but never listed in the garage

@@ -1426,3 +1426,35 @@ obviously, and upshift", "it'll kind of bog down if you're in too high of a gear
   portrait, above the rig controls on a phone on its side and on a tablet.
 - My choices, not Matt's: no neutral and no stalling; skipping gears on the gate is allowed; low range is manual too
   when the mode is on (first gear in low range is very short).
+## Rig detail kit (2026-12-24)
+
+Every rig that does not have one of ChatGPT's models is now built on one shared kit, so a new rig starts at the same level
+of detail. ChatGPT's rigs (Wrangler, Bronco, Jimny, GX 550, G 63, Tumbler and Batpod) are not touched by it.
+
+- `tools/rig-hero/detail.mjs`: the studio. Materials, primitives, the tyre (`drawTyre`: a carcass with a bulged sidewall,
+  rim guard, ribs, a lettering band and shoulder buttresses, and treads `at`, `mt`, `bar`, `monster`, `paddle`, `road`,
+  `slick`), wheels with a brake behind the spokes, lamps, mirrors, seats, the baked shading (`bakeTree`: ambient occlusion
+  into vertex colours, so seams and wheel wells are dark without a texture) and the compressed save (`pack`: gltfpack).
+- `tools/rig-hero/truck.mjs`: a 4x4 body from its lines. A rig file gives the plan, shoulder, top and rocker lines as
+  functions of the distance behind the nose, the wheel arches and the cab; the kit makes the pressed body, the glass you
+  can see through, the cabin and an underside that sits exactly where the driving model's approach, departure and belly
+  heights are (it prints a warning when it does not).
+- `tools/rig-hero/rigs/<id>.mjs`: one file per rig, about a hundred lines: the lines of the body, then its own face, tail
+  and fittings. Built this way: Willys MB, FJ40, K5 Blazer, Defender 90, Land Cruiser 80, Humvee, 4Runner TRD Pro,
+  Defender OCTA, Rivian R1T, Hummer EV, Ford Ranger Raptor, Ford F-150 Raptor R.
+- The lofted rigs (`loft.mjs`, `bodykit.mjs`, `coupe.mjs`, `cybertruck.mjs`, `grenadier.mjs`, `db5.mjs`, `roadster.mjs`)
+  keep their bodies and take the kit's tyres, baked shading and compression.
+- Rebuild one: `node tools/rig-hero/rigs/<id>.mjs` (`DRAFT=1` skips the bake, `COUNT=1` prints triangles per part), then
+  `node client/games/rig-hero/tests/models.mjs`. Tools, not committed:
+  `npm install --prefix tools/rig-hero --no-save --package-lock=false three@0.160.0 three-mesh-bvh@0.7.8 gltfpack@0.22.0`.
+- A rig built on the kit must be listed in `kitIds` in `js/rig-model.js` (it needs the meshopt decoder and the studio
+  reflections).
+
+### Ford Ranger Raptor and F-150 Raptor R
+
+Added on the owner's request (2026-12-24), under More until he says where they belong. Figures are from Ford's 2024
+technical specification sheets: Ranger Raptor 405 hp, 430 lb-ft, 5,325 lb, 10.7 in clearance, 33 / 24.2 / 26.4 degrees,
+128.7 in wheelbase, LT285/70R17; F-150 Raptor R on 37s 720 hp, 640 lb-ft, 13.1 in, 33.1 / 24.4 / 24.9 degrees, 145.4 in
+wheelbase, 37x12.5R17, 13.0 and 14.1 in of wheel travel. Not on Ford's sheets: the Raptor R's kerb weight (about 5,950 lb
+as reported), the Ranger's wheel travel (estimated) and the engines' idle and redline. Body lines are estimates from
+photographs. Garage pictures are studio renders of the models (`art/rigs/<id>.webp`).

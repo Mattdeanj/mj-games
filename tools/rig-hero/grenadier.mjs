@@ -19,7 +19,7 @@ const M = {
   top: mat("Top", rig.top, 0.1, 0.5, { clearcoat: 0.6, clearcoatRoughness: 0.2 }),
   glass: mat("Glass", 0x121a1f, 0.3, 0.06, { transparent: true, opacity: 0.88 }),
   trim: mat("Trim", 0x17181b, 0.1, 0.62),
-  rubber: mat("Rubber", 0x1c1c1e, 0, 0.92),
+  rubber: mat("Rubber", 0x2f2f2e, 0, 0.8),
   steel: mat("Gunmetal", 0x3b3e43, 0.7, 0.42),
   alloy: mat("Alloy", 0xc3c7cc, 0.9, 0.28),
   rim: mat("Rim", 0x2b2d31, 0.6, 0.45),

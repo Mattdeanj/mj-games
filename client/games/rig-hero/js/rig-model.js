@@ -8,12 +8,14 @@ import { gearLooks } from "./gear-looks.js";
 import { tyreSquash } from "./tyre-squash.js";
 
 const detailedIds = new Set(["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx", "mercedes-g-class"]);
+// Rigs rebuilt on tools/rig-hero/detail.mjs: compressed like the five above and lit by the same studio probe.
+const kitIds = new Set(["cybertruck", "ineos-grenadier", "aston-db5", "tesla-roadster", "grave-digger", "delorean", "unimog", "dune-buggy", "audi-quattro-s1", "lancia-delta-s4", "red-bull-rb1", "porsche-gt3-rs", "corvette-zr1x", "willys-mb", "toyota-fj40", "chevy-k5", "defender-classic", "toyota-older", "humvee", "toyota-trd-pro", "defender-new", "rivian-r1t", "gmc-hummer-ev", "ford-ranger-raptor", "ford-f150-raptor-r"]);
 
 export async function loadRig(rig) {
   const url = new URL("../models/" + rig.id + ".glb", import.meta.url);
   const response = await fetch(url);
   if (!response.ok) throw new Error("Could not load " + rig.name + " (" + response.status + ")");
-  const hero = detailedIds.has(rig.id);
+  const hero = detailedIds.has(rig.id) || kitIds.has(rig.id);
   const loader = new GLTFLoader();
   if (hero) {
     const { MeshoptDecoder } = await import("../vendor/meshopt_decoder.module.js");

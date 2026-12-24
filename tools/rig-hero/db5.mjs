@@ -21,7 +21,7 @@ const M = {
   paint: mat("Paint", 0xb9bdc0, 0.75, 0.3, { clearcoat: 1, clearcoatRoughness: 0.06 }),
   glass: mat("Glass", 0x0d1418, 0.5, 0.04, { transparent: true, opacity: 0.94 }),
   trim: mat("Trim", 0x0e0f10, 0.2, 0.7),
-  rubber: mat("Rubber", 0x161617, 0, 0.92),
+  rubber: mat("Rubber", 0x2f2f2e, 0, 0.8),
   steel: mat("Gunmetal", 0x3a3d42, 0.8, 0.38),
   alloy: mat("Chrome", 0xdfe3e6, 1, 0.12),
   rim: mat("Rim", 0xcfd3d6, 1, 0.18),
@@ -317,7 +317,7 @@ function wheel() {
   solid(M.alloy, new T.ConeGeometry(r * 0.09, 0.05, 12).rotateZ(-PI / 2), h * 0.95 + 0.025, 0, 0);
   for (const s of [-1, 1]) solid(M.alloy, new T.BoxGeometry(0.02, 0.016, r * 0.2).translate(h * 0.95 + 0.01, 0, s * r * 0.14));
   const ms = meshes("Wheel");
-  for (const m of ms) m.geometry.scale(1 / 0.967, 1 / 0.967, 1 / 0.967);
+  // (the kit tyre is drawn at the tyre radius already)
   // The tyre slasher: a three-bladed cutter that winds out of the hub.
   const g = new T.Group();
   g.add(...ms);

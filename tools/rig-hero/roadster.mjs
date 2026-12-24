@@ -21,7 +21,7 @@ const M = {
   glass: mat("Glass", 0x9a7426, 1, 0.08, { transparent: true, opacity: 0.95 }),
   trim: mat("Trim", 0x0e0f10, 0.2, 0.7),
   carbon: mat("Carbon", 0x141518, 0.35, 0.42, { clearcoat: 0.8, clearcoatRoughness: 0.2 }),
-  rubber: mat("Rubber", 0x161617, 0, 0.92),
+  rubber: mat("Rubber", 0x2f2f2e, 0, 0.8),
   steel: mat("Gunmetal", 0x3a3d42, 0.8, 0.38),
   ti: mat("Titanium", 0x8e8a82, 0.9, 0.3),
   rim: mat("Rim", 0x2a2c30, 0.9, 0.3),
@@ -294,7 +294,7 @@ function wheel(tw) {
   lathe(M.disc, [[0.6, 0.18], [0.6, 0.06], [0.2, 0.06], [0.2, 0.18], [0.6, 0.18]], 40);
   solid(M.ti, new T.BoxGeometry(h * 0.5, r * 0.2, r * 0.42).translate(h * 0.12, r * 0.5, 0).rotateX(-0.6));
   const ms = meshes("Wheel");
-  for (const m of ms) m.geometry.scale(1 / 0.967, 1 / 0.967, 1 / 0.967);
+  // (the kit tyre is drawn at the tyre radius already)
   const g = new T.Group();
   g.add(...ms);
   return g;
