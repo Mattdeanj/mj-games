@@ -84,6 +84,7 @@ node client/games/rig-hero/tests/mechanics.mjs      # lockers, sway bar, airing 
 node client/games/rig-hero/tests/all-trails.mjs     # an autopilot tries every built trail; on real ground it may need a spot of help
 node client/games/rig-hero/tests/drive.mjs t34 jeep-wrangler-jl 10400   # one trail, with a log
 node client/games/rig-hero/tests/shot.mjs out.png "?trail=t34&hook=1" 393 852 20 mobile   # browser screenshot
+node client/games/rig-hero/tests/hud-overlap.mjs      # no control on the driving screen sits on another, on any screen ("HUD overlap check passed.")
 ```
 `?hook=1` exposes `window.__rh` (the app, and `game` while driving).
 
@@ -1900,3 +1901,18 @@ wing, five-spoke wheels). The owner then said "You pick a Fast and Furious inspi
 this game's own, three electric blue blades edged in white, in the period tuner style. It must never be a film car's
 artwork, nor green and silver on the orange car. Under More.
 `tools/rig-hero/rigs/toyota-supra-mk4.mjs`. Lamps are a teardrop lens over three round lamps; the shape is still an estimate from photographs.
+## The driving screen's layout
+Nothing on the driving screen is placed at a fixed spot (the owner, 2026-12-24: the shifter sat on the closed rig
+controls and Nitrous on the thruster keys). `#hud` is a grid (`css/app.css`, "the driving screen's layout"):
+- `.hud-top`: the progress box (or the drag strip's keys), the gauges on a phone or tablet, the clock and Menu. The
+  announcement and the hint share one column (`.hud-msg`) that hangs under this row.
+- `.hud-l`, the left stack, from the bottom up: steering pad, rig controls (or the key that brings them back), shifter.
+- `.hud-r`, the right stack, from the bottom up: Nitrous and the pedals (`.hud-feet`), the gear keys, the gadget keys.
+- On an upright phone the stacks dissolve (`display: contents`) into full rows: shifter and Nitrous, gadget keys, gear
+  keys, rig controls, steering pad and pedals. On a phone on its side the shifter sits beside the steering pad.
+A new control goes into one of these boxes (`hud.left`, `hud.right`, `hud.feet`, `hud.top`), never onto `#hud` with its
+own `position`. The rev readout (the gear and a rev bar, `shifter.js`) is the bottom line of the gauges box, the one
+with the four wheels (the owner asked for the two to be one box).
+`node client/games/rig-hero/tests/hud-overlap.mjs [scene or screen]` opens a drive for each kind of rig and measures every
+pair of controls in every combination of shown and hidden, on phones (upright, on the side, inside the Claude app, with
+a notch), iPads and a desktop; `SHOTS=dir` saves pictures of what fails. Run it after any change to the driving screen.

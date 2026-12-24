@@ -1,0 +1,114 @@
+// node tests/hud-overlap.mjs [filter]
+// The driving screen's controls must never sit on top of each other. This opens a drive for each kind of rig (many
+// gear keys, a wide H gate, a race lever, the gadget rigs, the drag strip, the Playground), then walks every
+// combination of what the driver can show or hide (rig controls, gear keys, manual shifter, gadget panel, winch keys,
+// a hint and an announcement) on a phone upright and on its side, an iPad both ways and a desktop, and measures every
+// pair of boxes. It also fails a control that hangs off the screen.
+// SHOTS=dir saves a picture of each failing layout (and with SHOTS_ALL=1 one of every open layout).
+import fs from "node:fs";
+import { serve } from "./serve.mjs";
+const pw = await import(process.env.PLAYWRIGHT_MODULE || "playwright").catch(() => import("/opt/node22/lib/node_modules/playwright/index.mjs"));
+const { chromium } = pw.default || pw;
+
+const ALL = "winch,traction-boards,shovel,rooftop-tent,drone-survey,nitrous,thrusters";
+const SCENES = [
+  ["many-keys", "?trail=t34&rig=jeep-wrangler-jl&gear=" + ALL + "&convoy=ford-bronco"],
+  ["wide-gate", "?trail=t34&rig=mercedes-g-class&gear=nitrous,thrusters,winch"],
+  ["tumbler", "?trail=t34&rig=tumbler&gear=nitrous"],
+  ["db5", "?trail=t34&rig=aston-db5&gear=nitrous"],
+  ["roadster", "?trail=t34&rig=tesla-roadster&gear=nitrous"],
+  ["delorean", "?trail=t34&rig=delorean&gear=nitrous"],
+  ["lever", "?trail=t34&rig=red-bull-rb1&gear=nitrous,thrusters"],
+  ["drag", "?trail=k3&rig=porsche-gt3-rs&gear=nitrous"],
+  ["playground", "?trail=p1&rig=jeep-wrangler-jl&gear=nitrous,thrusters,winch"],
+  ["track", "?trail=k1&rig=porsche-gt3-rs&gear=nitrous"],
+];
+// [name, width, height, touch, safe areas: top right bottom left]
+const VIEWS = [
+  ["phone", 393, 852, true, [0, 0, 0, 0]],
+  ["phone-app", 393, 852, true, [59, 0, 34, 0]],          // a home screen app: notch and home bar
+  ["phone-short", 393, 660, true, [0, 0, 0, 0]],          // inside the Claude app, under its toolbar
+  ["phone-small", 375, 667, true, [0, 0, 0, 0]],
+  ["phone-side", 852, 393, true, [0, 0, 0, 0]],
+  ["phone-side-app", 852, 393, true, [0, 59, 21, 59]],
+  ["phone-side-short", 760, 340, true, [0, 0, 0, 0]],
+  ["ipad", 820, 1180, true, [24, 0, 20, 0]],
+  ["ipad-side", 1180, 820, true, [24, 0, 20, 0]],
+  ["ipad-mini", 744, 1133, true, [24, 0, 20, 0]],
+  ["ipad-mini-side", 1133, 744, true, [24, 0, 20, 0]],
+  ["desktop", 1280, 720, false, [0, 0, 0, 0]],
+  ["desktop-small", 1024, 640, false, [0, 0, 0, 0]],
+];
+const filter = process.argv[2] || "", SHOTS = process.env.SHOTS || "";
+if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
+const s = await serve();
+const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
+let bad = 0, checked = 0; const seen = new Map();
+
+// in the page: put the screen in one state and measure it
+const measure = (st) => {
+  const g = window.__rh.game, hud = g.hud, root = hud.root;
+  root.classList.toggle("dash-off", !st.dash); hud.showActs(st.acts, true);
+  if (hud.shifter.el) hud.shifter.set(st.manual, true); else root.classList.remove("manual-on");
+  if (g.gadgets && g.gadgets.panel) { g.gadgets.panel.hidden = !st.panel; }
+  if (hud.act.pull) hud.act.pull.hidden = hud.act.dbl.hidden = !st.extra;
+  hud.act.retry.hidden = !st.extra; hud.again.hidden = !st.extra;
+  hud.hint.textContent = "Manual: touch a gear on the gate, the middle for neutral."; hud.hint.style.transition = "none"; hud.hint.classList.toggle("show", !!st.say);
+  hud.banner.innerHTML = "<b>Hell's Gate conquered</b><span>Clean, no reset</span>"; hud.banner.classList.toggle("show", !!st.say); hud.banner.style.animation = "none";
+  for (const e of root.querySelectorAll(".dragtree")) { e.hidden = !st.extra; e.parentNode.classList.toggle("lit", !!st.extra); }      // the start lights, as during a run
+  hud.frame(0); hud.sync();
+  if (hud.act.pull) hud.act.pull.hidden = hud.act.dbl.hidden = !st.extra; hud.act.retry.hidden = !st.extra; hud.again.hidden = !st.extra;
+  const W = innerWidth, H = innerHeight, boxes = [];
+  const name = e => (e.className && String(e.className).split(" ").filter(c => !/^(panel|key|key-small|show|red|lim|gate|lever|bound)$/.test(c))[0]) || e.tagName.toLowerCase();
+  const add = (e, as) => { const cs = getComputedStyle(e); if (cs.display === "none" || cs.visibility === "hidden" || e.hidden) return; const r = e.getBoundingClientRect(); if (r.width < 2 || r.height < 2) return;
+    if (+cs.opacity < 0.05) return; boxes.push({ n: as || name(e), e, x0: r.left, y0: r.top, x1: r.right, y1: r.bottom, soft: cs.pointerEvents === "none" }); };
+  const walk = box => { for (const e of box.children) {
+    if (/^(timeflash|playlist|dragslip)$/.test(e.classList[0])) continue;      // a flash over the whole view, and a list and a time slip that open over it
+    if (/^hud-(top|msg|l|r|feet)$/.test(e.classList[0])) walk(e); else add(e);
+  } };
+  walk(root);
+  const out = [];
+  for (const b of boxes) { if (b.x0 < -1 || b.y0 < -1 || b.x1 > W + 1 || b.y1 > H + 1) out.push(b.n + " off screen " + [b.x0, b.y0, b.x1, b.y1].map(Math.round).join(",")); }
+  // a control must also take the touch at its own middle: nothing see-through may lie over it
+  for (const b of boxes) { if (b.soft) continue; const t = document.elementFromPoint((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2); if (!t || !(b.e === t || b.e.contains(t))) out.push(b.n + " covered by " + (t ? name(t) : "nothing")); }
+  for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+    const a = boxes[i], b = boxes[j], w = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), h = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
+    if (w > 1.5 && h > 1.5) out.push([a.n, b.n].sort().join(" × ") + " " + Math.round(w) + "x" + Math.round(h));
+  }
+  return out;
+};
+
+for (const touch of [true, false]) {
+  const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 1, isMobile: touch, hasTouch: touch });
+  for (const [scene, q] of SCENES) {
+    if (filter && !scene.includes(filter) && !VIEWS.some(v => v[0] === filter)) continue;
+    const page = await ctx.newPage(); const errs = [];
+    page.on("pageerror", e => errs.push(e.message));
+    await page.goto(s.url + q + "&hook=1");
+    await page.waitForFunction(() => window.__rh && window.__rh.game && window.__rh.game.running, null, { timeout: 120000 });
+    await page.evaluate(() => { window.__rh.game.running = false; });
+    const has = await page.evaluate(() => { const g = window.__rh.game; return { panel: !!(g.gadgets && g.gadgets.panel), manual: !!g.hud.shifter.el }; });
+    for (const [view, W, H, t, safe] of VIEWS) {
+      if (t !== touch || (filter && !scene.includes(filter) && view !== filter)) continue;
+      await page.setViewportSize({ width: W, height: H });
+      await page.evaluate(sa => { const r = document.documentElement.style; ["t", "r", "b", "l"].forEach((k, i) => r.setProperty("--safe-" + k, sa[i] + "px")); }, safe);
+      for (let m = 0; m < 64; m++) {
+        const st = { dash: !!(m & 1), acts: !!(m & 2), manual: !!(m & 4), panel: !!(m & 8), extra: !!(m & 16), say: !!(m & 32) };
+        if ((st.panel && !has.panel) || (st.manual && !has.manual)) continue;
+        const out = await page.evaluate(measure, st); checked++;
+        const tag = Object.keys(st).filter(k => st[k]).join("+") || "all hidden";
+        const shot = async () => { if (SHOTS) await page.screenshot({ path: SHOTS + "/" + [scene, view, tag].join("_").replace(/[^a-z0-9_+-]/gi, "-") + ".png" }); };
+        if (out.length) { bad++; for (const o of out) { const k = o.replace(/ \d+x\d+$| off screen.*/, m2 => m2.startsWith(" off") ? " off screen" : ""); if (!seen.has(k)) seen.set(k, []); seen.get(k).push(scene + " / " + view + " / " + tag + (o.match(/ \d+x\d+$/) || [""])[0]); }
+          if (!process.env.SHOTS_ALL && seen.size && SHOTS && [...seen.values()].some(v => v.length === 1 && v[0].startsWith(scene + " / " + view + " / " + tag))) await shot(); }
+        if (process.env.SHOTS_ALL && m === +(process.env.SHOTS_ALL)) await shot();
+      }
+    }
+    if (errs.length) { console.log(scene + ": page errors: " + errs.slice(0, 3).join("; ")); bad++; }
+    await page.close();
+  }
+  await ctx.close();
+}
+await browser.close(); s.close();
+for (const [k, v] of seen) console.log(k + "  (" + v.length + " layouts)\n    " + v.slice(0, 4).join("\n    ") + (v.length > 4 ? "\n    …" : ""));
+console.log(checked + " layouts measured, " + bad + " with something overlapping or off screen.");
+if (bad) process.exit(1); else console.log("HUD overlap check passed.");

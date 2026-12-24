@@ -77,7 +77,7 @@ export class Gadgets {
     const panel = this.panel = el("div", "gadgets"); panel.hidden = true; panel.setAttribute("role", "group"); panel.setAttribute("aria-label", this.rocket ? "SpaceX package" : B ? "Q Branch gadgets" : "Weapons");
     open.onclick = () => { panel.hidden = !panel.hidden; open.setAttribute("aria-expanded", String(!panel.hidden)); open.setAttribute("aria-pressed", String(!panel.hidden)); };
     for (const [id, label, title, toggle] of list) { const b = el("button", "key", label); b.type = "button"; b.title = title; if (toggle) b.setAttribute("aria-pressed", "false"); b.onclick = () => this.use(id); panel.append(b); this.keys[id] = b; }
-    if (acts) acts.insertBefore(open, acts.firstChild); hud.root.append(panel);
+    if (acts) acts.insertBefore(open, acts.firstChild); (hud.right || hud.root).prepend(panel);
   }
   // Find the gadget parts in the rig model (again after the Tumbler becomes the Batpod).
   bind() {
