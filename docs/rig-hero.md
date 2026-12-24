@@ -712,6 +712,40 @@ flats (`tools/rig-hero/tracks.json`, `drag: true`, `flat: true`; the bake levels
 - Check: drive it with `?trail=k3&hook=1`, `game.drag.start(i, wait)` and
   `game.tick`. A stock Wrangler 392 runs the quarter in 12.2 s at 110 mph (the real one: about 13.0 at 104).
 
+## The freestyle arena (`js/arena.js`, trail `k4`; owner's ask, 2026-12-24)
+
+The fourth entry under Tracks is not a real place: a stadium floor, 124 by 80 m with round corners, for Grave Digger.
+
+- **Ground**: `python3 tools/rig-hero/arena.py && node tools/rig-hero/catalog.mjs` writes `data/k4/` (nothing is fetched): a dead
+  level dirt floor in rolling parkland, `meta.arena` (`floor`: half length, half width, corner radius; `y`). `tracks.json` has
+  the entry (`arena: true`), which the catalog passes on so the trail list shows what is in it and the best freestyle score.
+- **What stands on the floor** is made in the browser, and the physics reads the same numbers: `World.props` (set by the
+  arena) adds a height at a point (`add`) and names its surface (`surf`); `World.height` and `World.surface` ask it. Every
+  shape is a profile along its length times a profile across it (`_ramp`, `_car`, `_bus`), or a round mound. The layout
+  (`_layout`): the Wall in the middle (3.25 m, its faces curl up to 60 degrees), a row of six cars and a row of eight
+  between ramps, a deck of three shipping containers 2.6 m up with a ramp at each end, two buses to jump, dirt in the
+  corners, a few wrecks. The edge of the floor is a concrete bank (1.9 m up per metre out) under the stands.
+- **Cars and buses crush**: a wheel carrying weight on one presses it down (to 45% of its height, a bus to 62%), and the
+  drawn car is pressed the same amount. Start puts them all back.
+- **Freestyle**: Start gives 90 seconds from the first touch of the gas. Scores: air (time and height), backflip and front
+  flip 2,500, barrel roll 2,000, spins, wheelie and sky wheelie, nose wheelie (moonwalk in reverse), two wheels, donuts
+  (three turns or more is a cyclone), cars 150 and buses 400. Each trick adds a quarter to a multiplier (to 4) that lasts
+  5 seconds. A jump is judged 0.4 s after it lands and only counts on its wheels; a bounce is part of the jump it came from;
+  the body on the ground the wrong way up is a crash. The best score per rig is `save.freestyle[rig id]`. With the clock
+  stopped it is free driving and tricks are still called out. The scoreboard over the far stands shows the same score.
+- **In the air the pedals turn the rig** (arena only, any rig): gas brings the nose up, brake drops it, steering rolls it
+  (`AIR_PITCH`, `AIR_ROLL`, up to `AIR_MAX`), and with hands off it stops turning (`AIR_DAMP`). So a backflip is: hold the gas
+  up the Wall and through the air, let go as the wheels come round. The camera holds its direction through a flip.
+- "Back to trail" is "Flip upright" here: the rig is set on its wheels where it lies, at no cost. It also happens by
+  itself after two seconds on the roof, or over the wall.
+- **Rear steering** (`rig.rearSteer`, degrees; Grave Digger 24): the rear wheels turn against the fronts, all of their lock
+  below `REAR_STEER_FULL` (3 m/s) and none above `REAR_STEER_OUT` (10 m/s). A "Rear steer" key (Q) with the gear keys turns
+  it off and on; it works on any trail. Full lock at a walking pace: a circle 3.8 m across against 8.2 m without.
+- Check: `node client/games/rig-hero/tests/arena.mjs` ("Arena check passed."): a landed backflip, crushed cars, the
+  turning circle, a cyclone, the wall, Flip upright, a stock Wrangler.
+- Not done: other drivers in an online room do not see which cars you crushed or your score (each browser has its own);
+  nobody has driven it by hand on a phone yet; the stands and lights are the same at any time of day.
+
 ## The garage's "More" list
 
 Owner's rule (2026-12-24): every vehicle added to the game other than the Grenadier (film cars, track cars) sits under a
@@ -763,7 +797,7 @@ estimates. `rig.hNose` / `rig.hTail` give the body's end heights because its bod
 `rig.cg` its centre of gravity (1.18 m). The flanks' graveyard painting is made by `gravedigger-art.py`
 (`gravedigger-art.json`) and laid on as vertex colours, one picture per side so the name reads correctly on both. The
 headlamps are red (material Daylight). The engine entry has `blower: true`, so it has the supercharger whine.
-Not built: rear steering, and the body is a first pass (the same prompt as the other rigs I modelled will go to ChatGPT).
+Rear steering and its arena are under "The freestyle arena". The body is a first pass (the same prompt as the other rigs I modelled will go to ChatGPT).
 
 ## The DeLorean time machine
 

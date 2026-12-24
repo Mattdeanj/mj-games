@@ -20,6 +20,7 @@ export class World {
     this.onTile = null;                                 // callback(kind, tx, tz, tile)
     this._lt = null; this._lk = -1;
     this.boards = [];                                   // traction boards laid on the ground: {x,z,ax,az,hl,hw}
+    this.props = null;                                  // shapes standing on the ground that are not in the tiles (js/arena.js): add(x, z) and surf(x, z)
     this.waters = meta.water || [];
     for (const w of this.waters) { w.c = Math.cos(w.rot); w.s = Math.sin(w.rot); }
     // rocks of the rock gardens: [x, z, footprint radius, height], found through a 4 m grid
@@ -237,7 +238,7 @@ export class World {
       let i = fx | 0, j = fz | 0; if (i >= n - 1) i = n - 2; if (j >= n - 1) j = n - 2;
       const u = fx - i, v = fz - j, o = j * n + i, h = t.h;
       const g = (h[o] * (1 - u) + h[o + 1] * u) * (1 - v) + (h[o + n] * (1 - u) + h[o + n + 1] * u) * v;
-      return this.hasRocks ? g + this.rockAt(x, z) : g;
+      return (this.hasRocks ? g + this.rockAt(x, z) : g) + (this.props ? this.props.add(x, z) : 0);
     }
     return this.coarse(x, z);
   }
@@ -271,6 +272,7 @@ export class World {
   surface(x, z) {
     const t = this.nearTile(x, z);
     if (!t) return 0;
+    if (this.props) { const s = this.props.surf(x, z); if (s >= 0) return s; }
     const n = this.NN;
     let i = Math.round(x - t.tx * this.NS), j = Math.round(z - t.tz * this.NS);
     if (this.hasRocks && Math.abs(this.rockAt(x, z)) > 0.03) return 1;      // on a rock, or in one that is cut away

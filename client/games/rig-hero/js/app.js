@@ -145,7 +145,12 @@ class App {
       const c = el("article", "panel trail"), art = el("div", "art"); art.style.backgroundImage = this.trailArt(t); art.append(el("span", "diff", "Difficulty " + t.difficulty));
       const body = el("div", "body"); body.append(el("h3", null, t.name));
       const foot = el("div", "foot");
-      if (t.built) {
+      if (t.built && t.arena) {
+        // the arena is not a trail: what is in it, and the best freestyle score in any rig
+        body.append(el("div", "sub", "A stadium floor with ramps, a backflip wall, rows of cars to crush, a container deck and a bus jump. Free driving, or a 90 second freestyle run for points. Built for Grave Digger (Garage, More); any rig can drive it."));
+        const fs = this.save.freestyle || {}, top = Object.keys(fs).sort((x, y) => fs[y].score - fs[x].score)[0];
+        foot.append(el("span", "sub", top ? "Best freestyle " + fs[top].score.toLocaleString("en-US") + (RIG[top] ? " · " + RIG[top].name : "") : "Not driven yet"), btn("Drive", "key-amber key-small", () => this.drive(t.id)));
+      } else if (t.built) {
         const f = el("div", "facts"); f.innerHTML = "<span><b>" + miles(t.built.length) + "</b></span><span><b>" + feet(t.built.gain) + "</b> of climbing</span>"; body.append(f);
         body.append(el("div", "sub", t.built.lidar > 0.85 ? "Ground from 1-metre lidar." : t.built.lidar > 0.2 ? "Ground from 1-metre lidar for " + Math.round(t.built.lidar * 100) + "% of the trail, 10-metre data for the rest." : "Ground from 10-metre elevation data (no lidar here yet)."));
         if (t.built.approx) body.append(el("div", "sub", "This trail isn't named on the open map, so you drive a run of the park's mapped tracks."));

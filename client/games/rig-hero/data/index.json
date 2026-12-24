@@ -310,5 +310,17 @@
   "biome": "desert",
   "elevMax": 1285,
   "approx": false
+ },
+ "k4": {
+  "id": "k4",
+  "length": 100,
+  "gain": 0,
+  "lidar": 0.0,
+  "bytes": 405179,
+  "lat": 0,
+  "lon": 0,
+  "biome": "forest",
+  "elevMax": 1300,
+  "approx": false
  }
 }

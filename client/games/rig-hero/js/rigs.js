@@ -66,7 +66,7 @@ export const RIGS = [
   // Grave Digger, the Monster Jam truck: a 1950 Chevrolet panel van body on a tube chassis, 66 by 43 inch tyres, a blown
   // 540 cubic inch Merlin V8 on methanol. Weight, power, tyres and gearing are from Edmunds' test of Grave Digger 20;
   // wheelbase, track, clearance and travel are estimates (tools/rig-hero/gravedigger.mjs).
-  R("grave-digger", "Grave Digger", "Monster Jam", { mass: 4540, wb: 3.56, track: 2.7, tire: 66, tq: 38000, kw: 1081, low: 1, travel: 0.66, clr: 0.56, steer: 30,
+  R("grave-digger", "Grave Digger", "Monster Jam", { mass: 4540, wb: 3.56, track: 2.7, tire: 66, tq: 38000, kw: 1081, low: 1, travel: 0.66, clr: 0.56, steer: 30, rearSteer: 24,
     type: "monster", cg: 1.18, hNose: 1.52, hTail: 1.54, color: "#0c0d0f", fo: 0.62, ro: 0.7, w: 2.0, hood: 2.34, belt: 2.39, roof: 3.19, ws: 1.55, rake: 0.5, tail: 0.2, ev: false, art: true }),
   R("unimog", "Mercedes-Benz Unimog", "U 4023", { mass: 6100, wb: 3.85, track: 1.93, tire: 43, tq: 27000, kw: 170, low: 3.0, travel: 0.30, clr: 0.41, steer: 32,
     type: "unimog", cg: 1.28, hNose: 0.93, hTail: 1.12, color: "#56683f", fo: 0.96, ro: 1.19, w: 2.3, hood: 1.82, belt: 1.9, roof: 2.78, ws: 0.42, rake: 0.16, tail: 0.02, ev: false, art: true }),
