@@ -152,7 +152,7 @@ export class Game {
     this.running = true; this.last = performance.now();
     const m = this.world.meta;
     this.hud.flash(m.name, m.arena ? "Ramps, crush cars and a freestyle clock" : this.app.stateName(m.state) + " · " + (m.length / 1609.34).toFixed(1) + " miles");
-    this.hud.say(matchMedia("(pointer: coarse)").matches ? "Gas and brake on the right, steer on the left. Hold the brake to reverse." : "W A S D or the arrow keys to drive. Hold S to reverse. The rig's controls are bottom left.", 8);
+    this.hud.say(matchMedia("(pointer: coarse)").matches ? "Gas and brake on the right, steer on the left. Slide a pedal up for more; the brake slid to the top is the e-brake. Hold the brake to reverse." : "W A S D or the arrow keys to drive. Hold S to reverse. The rig's controls are bottom left.", 8);
     requestAnimationFrame(this._frame);
   }
 

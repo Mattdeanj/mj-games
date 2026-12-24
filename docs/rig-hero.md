@@ -1221,3 +1221,13 @@ the picture share one ground; `track.js` lays the road and kerb meshes to the sa
 the raised edge. The figures are a rule of mine, not measured camber; the real Karussell banks only its concrete inner
 lane and more steeply. Checked: GT3 RS through the Karussell at 60 mph and Le Mans at 90 mph with no roll, snap or lean
 event; rail hits as before.
+
+## The Nitrous key as a gauge, and the sliding brake pedal
+
+- The Nitrous key is drawn each frame in `Hud.frame` (it sat in `sync`, which only runs on a key press, so it never
+  moved): `--fill` drains while the shot burns, refills over the wait with the seconds written on the key, and the key
+  glows when ready (`.key.nos`, `.burn`, `.wait` in `css/app.css`).
+- The touch brake pedal slides like the gas: a plain press is `MIN_BRAKE` (0.4, a 60 mph stop in 73 m in a Wrangler),
+  sliding up `TRAVEL_B` px reaches full braking (44 m), and `HAND_AT` px up sets `input.touch.hand`: the handbrake
+  (rear axle, the stability aids stand down), shown red with "E-brake" on the pedal. It lets go 14 px lower than it
+  came on. Not while reversing, and holding it does not start reverse.

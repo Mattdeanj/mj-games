@@ -461,3 +461,10 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
   .touch .actions .key { font-size: 15px; padding: 8px 11px; min-height: 42px; } .touch .actions .acts-fold { position: static; }
   .touch .hint { top: calc(96px + var(--safe-t)); font-size: 16px; }
 }
+/* the Nitrous key is a gauge: blue up to --fill (draining while it burns, refilling while it recharges) */
+.actions .key.nos { --fill: 100%; background: linear-gradient(90deg, #1f58d6 0, #2f7bff var(--fill), #1c1a17 var(--fill)); border-color: #6fb0ff; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .8); min-width: 118px; font-variant-numeric: tabular-nums; }
+.actions .key.nos.wait { background: linear-gradient(90deg, #24457f 0, #2c569c var(--fill), #1c1a17 var(--fill)); border-color: #3d4f6e; color: #dfe8f7; }
+.actions .key.nos.burn { background: linear-gradient(90deg, #7fd0ff 0, #e6f6ff var(--fill), #1c1a17 var(--fill)); border-color: #e6f6ff; color: #06142e; text-shadow: none; box-shadow: 0 0 10px rgba(110, 190, 255, .8); }
+.actions .key.nos:not(.wait):not(.burn) { box-shadow: 0 0 8px rgba(70, 140, 255, .7); }
+/* the brake pedal slid past the top: the handbrake is on */
+.pedal.brake.hand { border-color: #e2452c; box-shadow: 0 0 10px rgba(226, 69, 44, .7); } .pedal.brake.hand .pedal-fill { background: #e2452c; } .pedal.brake.hand span { color: #fff; text-shadow: 0 1px 2px #000; font-size: 13px; }
