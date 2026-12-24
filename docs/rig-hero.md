@@ -548,7 +548,7 @@ own size) instead of trusting the rig's nominal dimensions, so it works on every
 - Portal axles: a gear case inboard of each hub; the axle beam is drawn `PORTAL_DROP` above the wheel centres.
 - Mud tyres: staggered shoulder lugs and side biters. Studded tyres: rows of studs and a pale sidewall band.
 - Air lockers: red diff covers and a blue air line. Limited slip: finned cover. Re-gear: gold cover with a tag.
-- V8 swap: a blower through the bonnet and twin exhaust tips each side under the back bumper.
+- V8 swap: a blower through the bonnet, and nothing else. Matt (2026-12-23): no extra exhaust tips, the rig models have their own; and a blower must sound like one. `SWAP.blower` in `js/rigs.js` adds the supercharger whine in `js/engine-sound.js` (pitch geared to the revs, louder with load, no lag).
 - Tow strap: a rolled strap and shackle at the back. Roll cage on a closed body: an outside cage over the roof.
 
 Check with pictures after changing it: every playable rig, gear on, from the front, back, side, above and low

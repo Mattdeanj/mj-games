@@ -213,10 +213,9 @@ export function gearLooks({ rig, veh, has, root, body, shell, wheels, axles, fin
     }
   }
 
-  // ---- V8 swap: a blower through the bonnet and twin exhaust tips each side at the back.
+  // ---- V8 swap: a blower through the bonnet. No exhaust tips: every rig model already has its own.
   if (has("v8-swap")) {
-    const chrome = std("#c2c7cb", 0.3, 0.65),
-      soot = std("#0c0c0d", 0.9),
+    const soot = std("#0c0c0d", 0.9),
       alloy = std("#3b3f45", 0.4, 0.75),
       polished = std("#e4e7ea", 0.16, 1),
       belt = std("#17181a", 0.8);
@@ -264,26 +263,6 @@ export function gearLooks({ rig, veh, has, root, body, shell, wheels, axles, fin
     mesh(hat, polished, g).position.y = sy;
     mesh(new THREE.BoxGeometry(sw * 0.9, sh * 0.74, 0.012), soot, g).position.set(0, sy + sh / 2, -sl / 2 - 0.004);
     for (const n of [-1, 1]) mesh(new THREE.BoxGeometry(0.012, sh * 0.8, 0.02), polished, g).position.set((n * sw * 0.9) / 6, sy + sh / 2, -sl / 2 - 0.004);
-    // Exhaust tips.
-    const zr = b + rig.ro,
-      under = (x) => {
-        // Underside of the back bumper at this spot, so the tips hang just below it.
-        ray.set(new THREE.Vector3(x, Y(0.03), zr - 0.1), new THREE.Vector3(0, 1, 0));
-        ray.far = 1.2;
-        const hit = ray.intersectObject(shell, true)[0];
-        return hit ? hit.point.y : Y(veh.hDep);
-      };
-    const ye = Math.min(under(w * 0.2), under(w * 0.305), under(-w * 0.2), Y(veh.hDep + 0.06)) - 0.062;
-    const pipe = new THREE.CylinderGeometry(0.047, 0.042, 0.26, 16, 1, true).rotateX(Math.PI / 2),
-      lip = new THREE.TorusGeometry(0.047, 0.006, 6, 18),
-      bore = new THREE.CircleGeometry(0.041, 16);
-    for (const s of [-1, 1])
-      for (const k of [0, 1]) {
-        const x = s * (w * 0.2 + k * 0.105);
-        mesh(pipe, chrome, body).position.set(x, ye, zr - 0.085);
-        mesh(lip, chrome, body).position.set(x, ye, zr + 0.045);
-        mesh(bore, soot, body).position.set(x, ye, zr + 0.02);
-      }
   }
 
   // ---- Tow strap: a rolled strap with its shackle, carried on the rear bumper.
