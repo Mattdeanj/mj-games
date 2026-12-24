@@ -21,6 +21,10 @@ export class Sound {
       // everything at once (engine flat out, a slide, a splash) must not clip: a limiter on the way out
       if (c.createDynamicsCompressor) { const lim = c.createDynamicsCompressor(); lim.threshold.value = -9; lim.knee.value = 8; lim.ratio.value = 8; lim.attack.value = 0.004; lim.release.value = 0.18; this.master.connect(lim); lim.connect(c.destination); }
       else this.master.connect(c.destination);
+      // a little open air: a short, dull echo of everything, so the sound sits in a place and not inside the phone
+      if (c.createConvolver) { const n = Math.round(c.sampleRate * 0.45), ir = c.createBuffer(2, n, c.sampleRate);
+        for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); let lp = 0; for (let i = 0; i < n; i++) { lp += ((Math.random() * 2 - 1) - lp) * 0.22; d[i] = lp * Math.pow(1 - i / n, 2.4) * (i < 400 ? i / 400 : 1); } }
+        const cv = c.createConvolver(), wet = c.createGain(); cv.buffer = ir; wet.gain.value = 0.16; this.master.connect(cv); cv.connect(wet); wet.connect(c.destination); }
       const len = c.sampleRate * 2, buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
       for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
       const n = c.createBufferSource(); n.buffer = buf; n.loop = true;
@@ -68,7 +72,7 @@ export class Sound {
     const c = this.ctx; if (!c) return;
     const t = c.currentTime, ev = this.ev;
     const rpm = veh.rpm, load = veh.load, dead = veh.stalled > 0 || paused;
-    if (this.voice) { this.voice.update(rpm || 0, load || 0, Math.abs(veh.fwdSpeed || 0), dead, paused, veh.gearNo); this.voice.jet((veh.jetOn || veh.man) && !dead && !paused ? 1 : 0); }
+    if (this.voice) { this.voice.update(rpm || 0, load || 0, Math.abs(veh.fwdSpeed || 0), dead, paused, veh.gearNo, veh.boxKind); this.voice.jet((veh.jetOn || veh.man) && !dead && !paused ? 1 : 0); }
     // what each tyre is on (ids in surfaces.js) and what it is doing there
     const on = [0, 0, 0, 0, 0, 0, 0, 0, 0], ws = veh.wheels;
     let slip = 0, scrub = 0, wet = 0, mud = 0, jolt = 0, skid = 0, sandSpin = 0, snowSpin = 0, down = 0;
