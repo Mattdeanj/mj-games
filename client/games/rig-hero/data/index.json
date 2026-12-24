@@ -310,5 +310,17 @@
   "biome": "desert",
   "elevMax": 1285,
   "approx": false
+ },
+ "k20": {
+  "id": "k20",
+  "length": 4820,
+  "gain": 107,
+  "lidar": 0.0,
+  "bytes": 2658290,
+  "lat": 40.769275,
+  "lon": -111.902647,
+  "biome": "city",
+  "elevMax": 1374,
+  "approx": false
  }
 }
