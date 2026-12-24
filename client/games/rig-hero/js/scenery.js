@@ -16,7 +16,9 @@ export const SKIES = {
   prairie: { zenith: "#4382c4", horizon: "#e6e2cc", sun: "#ffe6bc", sunEl: 32, sunAz: 235, fog: 0.00016, amb: 1.1 }
 };
 // Time of day and weather change the same sky: where the sun sits and its colour, how much cloud, how thick the air.
-export const TIMES = { trail: null, morning: { sunEl: 16, turn: -95, sun: "#ffd9b0", horizon: "#f4d6c0", k: 0.9 }, noon: { sunEl: 62, turn: -30, sun: "#fff6e6", k: 1.08 }, golden: { sunEl: 9, turn: 25, sun: "#ffb36a", horizon: "#f6b98a", zenith: "#4a6fa8", k: 0.85 }, dusk: { sunEl: 3, turn: 35, sun: "#ff8a52", horizon: "#e8906e", zenith: "#3b4f86", k: 0.5, amb: 0.75 } };
+export const TIMES = { trail: null, morning: { sunEl: 16, turn: -95, sun: "#ffd9b0", horizon: "#f4d6c0", k: 0.9 }, noon: { sunEl: 62, turn: -30, sun: "#fff6e6", k: 1.08 }, golden: { sunEl: 9, turn: 25, sun: "#ffb36a", horizon: "#f6b98a", zenith: "#4a6fa8", k: 0.85 }, dusk: { sunEl: 3, turn: 35, sun: "#ff8a52", horizon: "#e8906e", zenith: "#3b4f86", k: 0.5, amb: 0.75 },
+  // the freestyle arena on the trail's own time of day: a show under floodlights, the last light going out of the sky (not a choice in Settings)
+  stadium: { sunEl: 58, turn: -60, sun: "#f4f6ff", horizon: "#5a3f5e", zenith: "#0a1130", k: 0.92, amb: 0.62 } };
 export const WEATHER = { clear: null, overcast: { cloud: 1, sunK: 0.28, amb: 1.35, fog: 2.5, grey: 0.75 }, rain: { cloud: 1, sunK: 0.2, amb: 1.6, fog: 5, grey: 0.9, dark: 0.85, rain: 1 }, snow: { cloud: 1, sunK: 0.22, amb: 1.5, fog: 7, grey: 0.85, snow: 1 } };
 export function buildSky(scene, renderer, biome, time, weather) {
   const S = Object.assign({}, SKIES[biome] || SKIES.forest), T = TIMES[time], W = WEATHER[weather] || {};
