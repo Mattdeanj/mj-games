@@ -518,3 +518,6 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 @media (min-width: 700px) and (min-height: 521px) { .revs, .touch .revs { left: 50%; right: auto; transform: translateX(-50%); top: calc(12px + var(--safe-t)); } .revs-bar { width: 128px; height: 8px; } }
 /* Engine upgrade stages (the Upgrades row in the garage): five keys, greyed out for electric motors */
 .fit-tune .fit-key b { font-size: 14px; } .fit-keys.off { opacity: .45; } .fit-keys.off .fit-key { cursor: default; }
+/* gear a rig comes with: lit like a picked card, with a small tag */
+.gear-pick.fitted { box-shadow: inset 0 0 0 1px var(--amber); }
+.gear-pick.fitted b::after { content: " · fitted"; color: var(--amber); font-weight: 600; }
