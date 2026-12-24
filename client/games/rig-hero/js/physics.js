@@ -204,7 +204,7 @@ export class Vehicle {
     // a locked front axle loads the steering up: the wheel is slower to come round
     // Per rig (this.sharp): a loose rig's steering has a soft centre and answers a beat late, more so the faster it goes
     // (nothing is held back at a crawl, where the tyre must go exactly where it is pointed); a sharp one is direct.
-    const loose = 1 - this.sharp, spK = Math.max(0, Math.min(1, (Math.abs(this.fwdSpeed) - 3) / 9));
+    const loose = 1 - this.sharp, spK = Math.max(0, Math.min(1, (Math.abs(this.fwdSpeed) - 5) / 9));
     const ask = Math.sign(input.steer) * Math.pow(Math.abs(input.steer), 1 + STEER_SOFT * loose * spK), tau = (STEER_LAG0 + STEER_LAG * loose) * spK;
     this.steerIn += (ask - this.steerIn) * (tau > 0 ? Math.min(1, dt / tau) : 1);
     const lim = this.steerLimit(), target = Math.max(-lim, Math.min(lim, this.steerIn)) * maxSteer, rate = Math.min(this.frontLock ? 0.9 : 1.6, Math.max(0.35 * (1 - spK), maxSteer / (STEER_T0 + STEER_T * loose * spK))) * dt;      // centre to full lock: STEER_T0 s in anything at a crawl, up to STEER_T more in a loose rig at speed
@@ -567,7 +567,13 @@ export class Vehicle {
       // a locked tyre's grip all points against the way it is sliding: sliding forward, it holds almost nothing sideways,
       // so the tail comes round with the steering (a handbrake turn) and catches again as the rig goes sideways
       if (input.handbrake && !wh.front && Math.hypot(vl, vs) > 1) room = Math.min(room, limit * HB_MU * Math.abs(vs) / (Math.hypot(vl, vs) + 0.3));      // the dragged tyre and its partner let the tail come round
-      if (fyw > room) { fyw = room; wh.dLat = -fyw / kLat; } else if (fyw < -room) { fyw = -room; wh.dLat = -fyw / kLat; }
+      // At the limit the grip does not arrive all at once. Above a crawl the last of it builds over LIMIT_SOFT times the
+      // slip (the tread letting go from the back of the patch forward), and a tyre sliding sideways fast holds a little
+      // less than one at its peak: a slide starts gently, says so, and comes back when the driver eases off.
+      { const P = 1 + (LIMIT_SOFT - 1) * Math.max(0, Math.min(1, (Math.abs(vl) - 2) / 6)), slide = Math.max(0, Math.min(1, (Math.abs(vs) - SLIDE_FADE[0]) / (SLIDE_FADE[1] - SLIDE_FADE[0])));
+        const top = room * (1 - (hard ? SLIDE_FADE[2] : SLIDE_FADE[3]) * slide * (P - 1) / (LIMIT_SOFT - 1)), x = Math.abs(fyw) / (top + 1e-6);
+        if (x >= P) { fyw = Math.sign(fyw) * top; wh.dLat = -fyw * P / kLat; }
+        else if (P > 1.001) fyw = Math.sign(fyw) * top * (1 - Math.pow(1 - x / P, P)); }
       wh.slip = Math.min(1, Math.hypot(fxw, fyw) / (limit + 1));
       wh.fy = fyw;
       // add up: load along the ground normal, grip along the ground
@@ -815,6 +821,8 @@ const ROLL_FROM = 0.62, ROLL_FULL = 0.95, ROLL_CUT = 0.55;   // side grip given 
 const NITRO_GAIN = 1.5;
 const HB_MU = 0.85;          // a locked, sliding tyre against a rolling one
 const TIRE_KG = 9;          // what an inch of tyre diameter adds over the set of four, kg (33s to 40s: about 60)
+const LIMIT_SOFT = 2;                    // the slip at which side grip peaks, in times the slip a stiff tyre would need (1 at a crawl)
+const SLIDE_FADE = [1.5, 6, 0.08, 0.04]; // sliding sideways between these speeds (m/s) a tyre gives up to this share of its peak, on pavement and off
 const LAT_LOAD = 2;                      // side grip stops growing past this many times the tyre's resting load (at speed)
 const TIP_FROM = 0.3, TIP_FULL = 0.6, TIP_LEAD = 0.3, TIP_CUT = 0.9;   // up on two wheels: lean (rad, plus this many seconds of its roll rate) where the loaded tyres let go, and how much
 const SLIDE_FREE = 0.06, SLIDE_BACK = 1.2;   // steering into a slide: free up to this angle (rad), then lock is taken back at this rate

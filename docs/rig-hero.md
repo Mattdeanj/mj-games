@@ -1175,3 +1175,16 @@ overshoots where it settles, steady cornering g).
 | Grave Digger 70 mph, full | 146% over | 0.23 s, 63% over, 0.67 g |
 
 Handbrake turn still comes round (Wrangler 60 mph 238 degrees, 180 at 2.4 s). Simulator only; not judged on a phone.
+
+## Weight transfer you can see, and the tyre at its limit
+
+- `Game._nod`: the suspension already dives, squats and leans by real amounts (Wrangler 2.4 degrees in a 0.86 g stop,
+  GT3 RS 0.9, Grave Digger 6.5), which is hard to read from behind. The body shell alone is pitched a little further on
+  a sprung, underdamped hinge (`NOD_BASE`, `NOD_LOOSE` degrees per g by `Vehicle.sharp`, `NOD_HZ`, `NOD_DAMP`): about
+  1.4 degrees more on a Wrangler in a hard stop, 0.3 on the GT3 RS, and it nods back when the rig halts. Looks only:
+  wheels, physics and camera are untouched; no rebound with reduced motion.
+- Side grip no longer arrives all at once (`LIMIT_SOFT`): above a crawl the last of it builds over twice the slip, and
+  a tyre sliding sideways fast gives up to 8% on pavement, 4% off it (`SLIDE_FADE`). Steady cornering g is unchanged
+  within 0.03 g; a provoked handbrake slide recovers in the same time as before (measured, no gain there).
+- The loose-steering lag now fades in from 5 m/s. `tests/obstacles.mjs t34`: Hell's Gate fails for the computer driver
+  since the steering tune (it passed marginally before, rolling once on the way); the other four pass.

@@ -12,6 +12,8 @@ import { RemoteRig, pack, SEND_HZ } from "./remote.js";
 import { Grime } from "./grime.js";
 import { Gadgets } from "./gadgets.js";
 import { Post } from "./post.js";
+const CALM = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;   // no rebound in the body nod
+const NOD_BASE = 0.25, NOD_LOOSE = 1.7, NOD_HZ = 1.5, NOD_DAMP = 0.4;   // extra body pitch: degrees per g (plus this much for the loosest rig), the hinge's rate (Hz) and damping
 const NITRO_SECS = 6, NITRO_COOL = 60;
 const RAIL_BOUNCE = 0.15, RAIL_RUB = 0.35;      // a guard rail: how much of the hit comes back, and how hard it scrapes
 const ZOOM_MIN = 0.5, ZOOM_MAX = 2.6;      // pinch: half to about two and a half times the usual camera distance
@@ -472,6 +474,23 @@ export class Game {
   // Catch up with the convoy rig wherever it has got to: set down right behind it.
   // The Tumbler's jet flame: a pale core inside an orange plume, at the nozzle, lit while the jet is.
   // Nitrous: blue flame from under the tail while the shot lasts (gear-looks.js marks where), and the minute's wait after.
+  // Weight transfer you can see. The suspension already dives, squats and leans by the real amount (a Wrangler dives
+  // 2.4 degrees in a hard stop), which is hard to read from behind. The body shell alone is tipped a little further,
+  // on a sprung, underdamped hinge: it settles into a stop, squats as it pulls away and nods back when the rig halts.
+  // Looks only: the wheels, the physics and the camera are untouched. Soft, loose rigs get more than sports cars.
+  _nod(dt) {
+    const v = this.veh, body = this.model && this.model.body; if (!body || !(dt > 0)) return;
+    const n = this.nod || (this.nod = { a: 0, w: 0, f: v.fwdSpeed, acc: 0 });
+    let on = 0; for (const wh of v.wheels) if (wh.contact) on++;
+    const raw = Math.max(-13, Math.min(13, (v.fwdSpeed - n.f) / dt)); n.f = v.fwdSpeed;
+    n.acc += ((on >= 3 ? raw : 0) - n.acc) * Math.min(1, dt / 0.07);
+    const want = n.acc / 9.81 * (NOD_BASE + NOD_LOOSE * (1 - (v.sharp == null ? 0.5 : v.sharp))) * Math.PI / 180;
+    const om = 2 * Math.PI * NOD_HZ, zeta = CALM ? 1 : NOD_DAMP, h = Math.min(dt, 1 / 30);
+    n.w += (om * om * (want - n.a) - 2 * zeta * om * n.w) * h; n.a += n.w * h;
+    if (!(Math.abs(n.a) < 0.2)) { n.a = 0; n.w = 0; }
+    if (Math.abs(n.a) > 1e-4) body.rotateX(n.a);
+  }
+
   _nos(dt) {
     if (this.nosCool > 0) this.nosCool -= dt;
     if (!this.gear.has("nitrous")) return;
@@ -744,7 +763,7 @@ export class Game {
     const dt = Math.min(0.1, (performance.now() - (this._lr || performance.now())) / 1000 || 0.016); this._lr = performance.now();
     const v = this.veh;
     this.app.fit();
-    this.model.sync(this.inp); this._jet(dt); this._nos(dt); this._wreck(dt); if (this.gadgets && this.gadgets.post) this.gadgets.post(dt);
+    this.model.sync(this.inp); this._nod(dt); this._jet(dt); this._nos(dt); this._wreck(dt); if (this.gadgets && this.gadgets.post) this.gadgets.post(dt);
     for (const c of this.net ? this.remotes.values() : this.convoy ? [this.convoy] : []) { if (!c) continue; c.sync(); if (c.grime) c.grime.update(dt, this.rain); }
     this.grime.update(dt, this.rain);
     this._camera(this.app.hooks && this.app.hooks.dt || dt);
