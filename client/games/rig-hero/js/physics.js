@@ -591,10 +591,11 @@ export class Vehicle {
       // a locked tyre's grip all points against the way it is sliding: sliding forward, it holds almost nothing sideways,
       // so the tail comes round with the steering (a handbrake turn) and catches again as the rig goes sideways
       if (input.handbrake && !wh.front && Math.hypot(vl, vs) > 1) room = Math.min(room, limit * HB_MU * Math.abs(vs) / (Math.hypot(vl, vs) + 0.3));      // the dragged tyre and its partner let the tail come round
-      // At the limit the grip does not arrive all at once. Above a crawl the last of it builds over LIMIT_SOFT times the
+      // At the limit the grip does not arrive all at once. Above trail pace (5 m/s, by the rig's own speed: on an obstacle
+      // the tyre must bite at once, and softening it there cost the computer driver Hell's Gate) the last of it builds over LIMIT_SOFT times the
       // slip (the tread letting go from the back of the patch forward), and a tyre sliding sideways fast holds a little
       // less than one at its peak: a slide starts gently, says so, and comes back when the driver eases off.
-      { const P = 1 + (LIMIT_SOFT - 1) * Math.max(0, Math.min(1, (Math.abs(vl) - 2) / 6)), slide = Math.max(0, Math.min(1, (Math.abs(vs) - SLIDE_FADE[0]) / (SLIDE_FADE[1] - SLIDE_FADE[0])));
+      { const P = 1 + (LIMIT_SOFT - 1) * Math.max(0, Math.min(1, (Math.abs(this.fwdSpeed) - 5) / 7)), slide = Math.max(0, Math.min(1, (Math.abs(vs) - SLIDE_FADE[0]) / (SLIDE_FADE[1] - SLIDE_FADE[0])));
         const top = room * (1 - (hard ? SLIDE_FADE[2] : SLIDE_FADE[3]) * slide * (P - 1) / (LIMIT_SOFT - 1)), x = Math.abs(fyw) / (top + 1e-6);
         if (x >= P) { fyw = Math.sign(fyw) * top; wh.dLat = -fyw * P / kLat; }
         else if (P > 1.001) fyw = Math.sign(fyw) * top * (1 - Math.pow(1 - x / P, P)); }
