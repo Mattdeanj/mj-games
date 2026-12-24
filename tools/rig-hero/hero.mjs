@@ -1,8 +1,9 @@
-// High detail Wrangler 392, Bronco Raptor, Jimny Sierra and Lexus GX. Local axes: right, up, rear.
+// High detail Wrangler 392, Bronco Raptor, Jimny Sierra, Lexus GX and AMG G 63. Local axes: right, up, rear.
 // Dimensions are in metres and tyre centres come from the existing suspension.
 import { exportLevels } from "./export-levels.mjs";
 import { buildSierra } from "./sierra.mjs";
 import { buildGX } from "./overtrail.mjs";
+import { buildG63 } from "./gclass.mjs";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
@@ -241,6 +242,8 @@ function model(rig, closeup = false) {
     5: "40 00 03 33 44 45 36 06",
     2: "01 10 30 41 42 06 46",
     3: "00 30 41 42 33 13/33 44 45 36 06",
+    6: "40 10 01 05 16 36 45 44 33 03",
+    8: "10 30 41 42 33 13 02 01 10/13 04 05 16 36 45 44 33",
     9: "06 36 45 41 30 10 01 02 13 43",
     "-": "03 43",
   };
@@ -286,8 +289,9 @@ function model(rig, closeup = false) {
   function slot(x, y, w, h) {
     return rr(x, y, w, h, w * 0.48);
   }
-  if (rig.id === "suzuki-jimny" || rig.id === "lexus-gx")
-    return (rig.id === "lexus-gx" ? buildGX : buildSierra)({
+  const special = { "suzuki-jimny": buildSierra, "lexus-gx": buildGX, "mercedes-g-class": buildG63 }[rig.id];
+  if (special)
+    return special({
       rig,
       v,
       root,
