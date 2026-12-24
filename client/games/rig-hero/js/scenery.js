@@ -286,6 +286,21 @@ const MIX = {
 const COVER = [[0.22, "tuft", "stone"], [0.1, "stone", "stone"], [0.1, "tuft", "tuft"], [0, "reed", "tuft"], [0.03, "tuft", "stone"], [0.8, "tuft", "tuft"], [0.3, "stone", "tuft"], [0, "stone", "reed"], [0, "stone", "stone"]];
 const DRY = { slickrock: 1, desert: 1 };
 const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+// A street tree for the cities: a clear trunk a rig's roof passes under, limbs forking out, a tall crown of leaf sprays.
+function streetTree(s) {
+  const R = rnd(s + 11), bark = "#4a3a2c", top = 3.1 + R() * 0.5, parts = [limb([0, 0, 0], [0.06, top, 0.03], 0.21, 0.14, bark, 7)], greens = ["#4a8438", "#579242", "#417833", "#3c7031", "#629c47"];
+  for (let i = 0; i < 5; i++) {
+    const a = i * 1.257 + R() * 0.6, r = 1.15 + R() * 0.6, y = top + 1.5 + R() * 1.4, x = Math.cos(a) * r, z = Math.sin(a) * r;
+    parts.push(limb([0.06, top - 0.25, 0.03], [x * 0.8, y - 0.35, z * 0.8], 0.1, 0.045, bark, 4), blob(1.2 + R() * 0.35, y, 1.05, 0.85, greens[i], s + i).translate(x, 0, z));
+  }
+  parts.push(blob(1.55, top + 3.1, 1.0, 0.85, greens[(s + 1) % 5], s + 7), blob(1.15, top + 4.1, 1.0, 0.75, greens[4], s + 8).translate(0.3, 0, -0.2));
+  return merge(parts);
+}
+// What a city needs to draw its trees like a trail's: three shapes, near and far versions, and the leaf materials.
+export function cityTrees(time) {
+  const make = (v, low) => { LOW = low; CELL = 0; const g = streetTree(v * 17 + 3); LOW = false; CELL = -1; if (!g.attributes.luv) g.setAttribute("luv", new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2).fill(-1), 2)); return g; };
+  return { near: [0, 1, 2].map(v => make(v, false)), far: [0, 1, 2].map(v => make(v, true)), mat: swayMaterial(0.0035, time), depth: leafDepth() };
+}
 function swayMaterial(amp, time) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   m.onBeforeCompile = sh => {
