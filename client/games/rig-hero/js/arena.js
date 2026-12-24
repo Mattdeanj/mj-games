@@ -354,7 +354,8 @@ export class Arena {
     bar.append(this.go, read);
     this.call = el("div", "arenacall"); this.call.setAttribute("aria-live", "polite");
     this.card = el("div", "dragslip arenacard"); this.card.hidden = true; this.card.onclick = () => { this.card.hidden = true; };
-    root.append(bar, this.call, this.card); root.classList.add("is-arena");
+    if (g.hud.top) g.hud.top.prepend(bar); else root.append(bar);      // the driving screen is a grid now: the bar rides in its top row, like the drag strip's
+    root.append(this.call, this.card); root.classList.add("is-arena");
     // nothing to follow here: the orange line and the trail's gates go, and Back to trail becomes a way back onto the wheels
     if (g.markers && g.markers.group) g.markers.group.visible = false;
     const rs = g.hud.act && g.hud.act.reset; if (rs) { rs.firstChild.textContent = "Flip upright"; rs.title = "Set the rig back on its wheels where it is"; }
