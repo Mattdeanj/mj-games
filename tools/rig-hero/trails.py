@@ -8,6 +8,10 @@ import json, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 TRAILS = json.load(open(os.path.join(HERE, "msg-trails.json")))
+# Paved circuits (owner, 2026-12-24: a "Tracks" choice after the states). Each has its lap as `line` (lon, lat), taken
+# from OpenStreetMap's raceway ways, so it needs no route steps. `paved` makes bake.py lay a road instead of a trail.
+TRACKS = json.load(open(os.path.join(HERE, "tracks.json")))
+TRAILS.update(TRACKS)
 
 BIOMES = {
     # veg0..veg1: NDVI range mapped to tree/shrub density. rock_slope: steeper than this reads as bare rock.

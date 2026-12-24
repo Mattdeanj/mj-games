@@ -62,7 +62,8 @@ class App {
     this.home();
   }
   show(...nodes) { this.menu.hidden = false; this.menu.innerHTML = ""; const s = el("section", "screen"); s.append(...nodes); this.menu.append(s); this.menu.scrollTop = 0; return s; }
-  trailArt(t) { return "url(" + ART + "trails/" + t.id + ".webp)"; }
+  trailSrc(t) { return (t.paved ? "art/trails/" : ART + "trails/") + t.id + ".webp"; }      // the circuits' pictures are this game's own
+  trailArt(t) { return "url(" + this.trailSrc(t) + ")"; }
   rigArt(r) { const m = { "jeep-wrangler-jl": "wrangler-392", "ford-bronco": "bronco-raptor" }; return r.art ? "art/rigs/" + r.id + ".webp" : ART + "rigs/" + (m[r.id] || r.id + "-print") + ".webp"; }
 
   // ---------------------------------------------------------------- home
@@ -82,7 +83,7 @@ class App {
     const nodes = [nav, hero];
     const next = built.find(t => t.id === this.save.last) || built.find(t => !this.save.best[t.id]) || built[0];
     if (next) {
-      const p = el("div", "panel next-up"), img = el("img"); img.src = ART + "trails/" + next.id + ".webp"; img.alt = "";
+      const p = el("div", "panel next-up"), img = el("img"); img.src = this.trailSrc(next); img.alt = "";
       const mid = el("div"); mid.append(el("p", "kicker", this.save.best[next.id] ? "Run it again" : this.save.last === next.id ? "Pick up where you left off" : "Start here"), el("h3", null, next.name), el("div", "sub", this.stateName(next.state) + " · difficulty " + next.difficulty + " · " + miles(next.built.length)));
       p.append(img, mid, btn("Drive", "key-amber", () => this.drive(next.id))); nodes.push(p);
     }
@@ -97,7 +98,7 @@ class App {
     // Only trails that are built for driving are listed (Matt, 2026-12-23: hide the rest until they can be built), so a
     // state with none does not show either. The catalog keeps them all.
     cat.trails.forEach(t => { if (t.built) (by[t.state] = by[t.state] || []).push(t); });
-    const ids = Object.keys(cat.states).filter(s => by[s]).sort((a, b) => cat.states[a].localeCompare(cat.states[b]));
+    const ids = Object.keys(cat.states).filter(s => by[s]).sort((a, b) => (a === "TRK") - (b === "TRK") || cat.states[a].localeCompare(cat.states[b]));      // Tracks come after the states
     const last = this.save.last && cat.trails.find(t => t.id === this.save.last);
     stateId = [stateId, this.pickedState, last && last.state, ids[0]].find(s => s && by[s]);
     this.pickedState = stateId;
@@ -105,7 +106,7 @@ class App {
     const grid = el("div", "states"); grid.setAttribute("role", "group"); grid.setAttribute("aria-label", "States");
     ids.forEach(s => {
       const n = by[s].length, c = el("button", "chipbtn"); c.type = "button";
-      c.append(cat.states[s], el("small", null, n + (n > 1 ? " trails" : " trail")));
+      c.append(cat.states[s], el("small", null, n + (s === "TRK" ? (n > 1 ? " tracks" : " track") : n > 1 ? " trails" : " trail")));
       c.setAttribute("aria-pressed", s === stateId); c.onclick = () => this.trails(s); grid.append(c);
     });
     const list = el("div", "trail-list");

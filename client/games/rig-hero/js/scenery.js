@@ -283,7 +283,7 @@ const MIX = {
   prairie: [["oak", 0.3, 0.28, 1.15], ["bush", 0.4, 0, 1.2], ["sage", 0.3, 0, 1.2]]
 };
 // ground cover by what the ground is: how often a spot has something, and what [dirt, rock, sand, mud, snow, grass, gravel, creek bed]
-const COVER = [[0.22, "tuft", "stone"], [0.1, "stone", "stone"], [0.1, "tuft", "tuft"], [0, "reed", "tuft"], [0.03, "tuft", "stone"], [0.8, "tuft", "tuft"], [0.3, "stone", "tuft"], [0, "stone", "reed"]];
+const COVER = [[0.22, "tuft", "stone"], [0.1, "stone", "stone"], [0.1, "tuft", "tuft"], [0, "reed", "tuft"], [0.03, "tuft", "stone"], [0.8, "tuft", "tuft"], [0.3, "stone", "tuft"], [0, "stone", "reed"], [0, "stone", "stone"]];
 const DRY = { slickrock: 1, desert: 1 };
 const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 function swayMaterial(amp, time) {
@@ -617,8 +617,8 @@ export class Markers {
       b.position.set(o.x, top - 0.5, o.z); b.rotation.y = Math.atan2(-o.hx, -o.hz); g.add(b);
       this.group.add(g);
     };
-    gate(Math.min(14, world.length * 0.05), m.name.toUpperCase().slice(0, 26), "TRAILHEAD · " + (world.length / 1609.34).toFixed(1) + " MILES", "#e0a33a");
-    gate(world.length - 8, "TRAIL END", m.name.toUpperCase().slice(0, 26), "#e0a33a");
+    gate(Math.min(14, world.length * 0.05), m.name.toUpperCase().slice(0, 26), (m.paved ? "START · " : "TRAILHEAD · ") + (world.length / 1609.34).toFixed(1) + " MILES", "#e0a33a");
+    gate(world.length - 8, m.paved ? "FINISH" : "TRAIL END", m.name.toUpperCase().slice(0, 26), "#e0a33a");
     // a trail sign before each named obstacle: its name, its rating, and which side the easier line is on
     for (const ob of world.obstacles) {
       const o = {}; world.pathAt(Math.max(2, ob.s0 - 7), o);

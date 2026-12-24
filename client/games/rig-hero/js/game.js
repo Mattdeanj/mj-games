@@ -13,6 +13,7 @@ import { Grime } from "./grime.js";
 import { Gadgets } from "./gadgets.js";
 import { Post } from "./post.js";
 const ZOOM_MIN = 0.5, ZOOM_MAX = 2.6;      // pinch: half to about two and a half times the usual camera distance
+import { Track } from "./track.js";
 import { buildSky, SKIES, Forest, Rocks, buildWater, TrackMap, Weather, Markers, Particles, wheelSpray, Recovery, Spotter, Drone } from "./scenery.js";
 import { Hud, fmtTime } from "./hud.js";
 import { rigStats } from "./stats.js";
@@ -75,6 +76,7 @@ export class Game {
     this.view.onActive = (tile, on) => { if (on) { this.forest.add(tile); this.rocks.add(tile); } else { this.forest.remove(tile); this.rocks.remove(tile); } };
     this.water = buildWater(scene, world, this.view.bump); this.tracks = new TrackMap(); this.view.track.tex.value = this.tracks.uniform.tex.value; this.view.track.o = this.tracks.uniform.o; this.view.track.bind();
     this.markers = new Markers(scene, world);
+    if (meta.paved) this.track = new Track(scene, world);
     this.parts = new Particles(scene, this.settings.quality === "low" ? 300 : 800);
     this.recovery = new Recovery(scene);
     if (this.gear.has("spotter")) this.spotter = new Spotter(scene, world);
@@ -167,6 +169,8 @@ export class Game {
     this.pi = w.nearestOnPath(v.p[0], v.p[2], this.pi, 90); const off = w.nd;
     if (off < 30) this.s = w.ns;
     w.want(this.s);
+    // a circuit: name each part of the lap as the rig comes into it
+    if (w.sections && !this.done) { const i = this.secNext || 0, q = w.sections[i]; if (q && this.s >= q.s0 - 5) { this.secNext = i + 1; if (i) this.hud.flash(q.name, "Part " + (i + 1) + " of " + w.sections.length); } }
     // named obstacles: announce the next one as it comes up, tick it off once the rig is past it
     const ob = w.obstacles[this.obNext];
     if (ob && !this.done) {
@@ -683,7 +687,7 @@ export class Game {
     this.running = false; if (this.gadgets) this.gadgets.dispose();
     const c = this.app.canvas; c.removeEventListener("pointerdown", this._pd); c.removeEventListener("pointermove", this._pm); c.removeEventListener("pointerup", this._pu); c.removeEventListener("pointercancel", this._pu); c.removeEventListener("wheel", this._wh);
     this.gone = true; for (const r of this.remotes.values()) if (r) r.dispose(); this.remotes.clear(); if (this.net) { this.net.onJoined = this.net.onLeft = this.net.onState = this.net.onEvent = this.net.onLink = this.net.onRoster = null; this.convoy = null; }
-    for (const k of ["post", "convoy", "model", "view", "forest", "rocks", "water", "tracks", "fall", "markers", "spotter", "droneModel", "parts", "recovery", "sky", "hud"]) if (this[k]) this[k].dispose();
+    for (const k of ["post", "convoy", "model", "view", "forest", "rocks", "water", "tracks", "fall", "markers", "track", "spotter", "droneModel", "parts", "recovery", "sky", "hud"]) if (this[k]) this[k].dispose();
     if (this.scene) this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); });
     this.sound.update({ rpm: 0, load: 0, stalled: 1, wheels: [], fwdSpeed: 0 }, true);
   }

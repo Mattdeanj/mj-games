@@ -156,14 +156,14 @@ export class Hud {
     this.time.textContent = fmtTime(g.clock);
     const left = Math.max(0, g.world.length - g.s) / 1609.34; this.dist.textContent = (left >= 10 ? left.toFixed(0) : left.toFixed(1)) + " mi to go";
     this.fill.style.width = Math.min(100, g.s / g.world.length * 100).toFixed(1) + "%";
-    const obs = g.world.obstacles;
+    const secs = g.world.sections, obs = secs || g.world.obstacles;
     if (obs.length) {
-      const i = g.obNext, o = obs[i]; let line;
+      const i = secs ? g.secNext || 0 : g.obNext, o = obs[i]; let line;
       const pips = o && o.rating ? " ◆" + o.rating : "";
-      if (!o) line = "All " + obs.length + " obstacles behind you";
+      if (!o) line = secs ? obs[obs.length - 1].name + " · last part of the lap" : "All " + obs.length + " obstacles behind you";
       else if (g.s >= o.s0 - 5) line = "▶ " + o.name + pips;
       else { const d = o.s0 - g.s; line = o.name + pips + " · " + (km ? (d >= 1000 ? (d / 1000).toFixed(1) + " km" : Math.round(d / 10) * 10 + " m") : (d >= 320 ? (d / 1609.34).toFixed(1) + " mi" : Math.round(d * 3.281 / 50) * 50 + " ft")); }
-      { const can = !!o && g.s < o.s0 - 14; if (this.skip.disabled === can) this.skip.disabled = !can; }
+      { const can = !secs && !!o && g.s < o.s0 - 14; if (this.skip.disabled === can) this.skip.disabled = !can; }
       if (line !== this._obLine) { this._obLine = line; this.stage.textContent = line; }
       this.obMarks.forEach((m, k) => { const st = g.obState[k] || (k === i && g.s >= o.s0 - 5 ? "on" : ""); if (m._st !== st) { m._st = st; m.className = "ob " + st + (m._hard ? " hard" : ""); } });
     }

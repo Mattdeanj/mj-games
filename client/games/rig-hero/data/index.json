@@ -274,5 +274,17 @@
   "biome": "pine",
   "elevMax": 317,
   "approx": true
+ },
+ "k1": {
+  "id": "k1",
+  "length": 20771,
+  "gain": 568,
+  "lidar": 0.0,
+  "bytes": 5154496,
+  "lat": 50.337712,
+  "lon": 6.95112,
+  "biome": "forest",
+  "elevMax": 628,
+  "approx": false
  }
 }

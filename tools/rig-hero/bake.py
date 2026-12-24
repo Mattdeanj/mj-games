@@ -45,7 +45,7 @@ MIDREACH = 1700
 PACK = 24       # near tiles per pack file
 
 # surface classes (also in js/surfaces.js)
-DIRT, ROCK, SAND, MUD, SNOW, GRASS, GRAVEL, BED = range(8)
+DIRT, ROCK, SAND, MUD, SNOW, GRASS, GRAVEL, BED, ASPHALT = range(9)
 TERRAIN_CLASS = {"R": ROCK, "S": SAND, "W": BED, "N": SNOW, "M": MUD}
 
 
@@ -268,11 +268,12 @@ def snap_to_roadbed(px, pz, zone, e_org, n_org, reach=6):
 def bake(tid):
     import trails
     T = trails.TRAILS[tid]
-    if not T.get("route"):
+    paved = bool(T.get("paved"))
+    if not T.get("route") and not T.get("line"):
         log(tid, T["name"], ": no route yet (%s)" % T.get("note", "not located")); return None
     t_start = time.time()
     log("==", tid, T["name"])
-    ll, length, named = trails.route_for(tid)
+    ll, length, named = ([tuple(p) for p in T["line"]], 1, 1) if T.get("line") else trails.route_for(tid)
     st = T.get("start")
     if st:
         a, b = ll[0], ll[-1]
@@ -284,8 +285,9 @@ def bake(tid):
         if flip: ll = ll[::-1]
     lon0, lat0 = ll[0]
     zone = int((lon0 + 180) // 6) + 1
-    tr = pyproj.Transformer.from_crs(4326, 26900 + zone, always_xy=True)
-    tr_inv = pyproj.Transformer.from_crs(26900 + zone, 4326, always_xy=True)
+    utm = (26900 if lon0 < -30 else 32600) + zone          # NAD83 in North America, WGS84 elsewhere
+    tr = pyproj.Transformer.from_crs(4326, utm, always_xy=True)
+    tr_inv = pyproj.Transformer.from_crs(utm, 4326, always_xy=True)
     E, N = tr.transform([p[0] for p in ll], [p[1] for p in ll])
     E = np.array(E); N = np.array(N)
     e_org = math.floor(E[0]) + 0.5; n_org = math.floor(N[0]) + 0.5
@@ -514,6 +516,10 @@ def bake(tid):
         hc[k] = float(ndimage.map_coordinates(raws[t], [[fz], [fx]], order=1, mode="nearest")[0])
     raws.clear()
     hc = ndimage.gaussian_filter1d(hc, 1.5, mode="nearest")
+    if paved:
+        # a road: its rise and fall is the coarse ground's along the line, with the noise taken out. A lap meets itself.
+        hc = np.asarray(mid_bilinear(px, pz), np.float64)
+        hc = ndimage.gaussian_filter1d(hc, 14.0, mode="wrap" if math.hypot(px[0] - px[-1], pz[0] - pz[-1]) < 5 else "nearest")
     ds = np.maximum(np.diff(s), 0.05); gmax = math.tan(math.radians(T.get("max_grade", 29)))
     for _ in range(60):
         g = np.diff(hc) / ds; over = np.abs(g) > gmax
@@ -547,6 +553,10 @@ def bake(tid):
         lim = 0.1 + np.maximum(d - fw, 0) * cross + np.maximum(d - fw - 2.3, 0) * 0.5
         # only where there is no lidar: measured ground is left exactly as surveyed
         h = h + (hcp + np.clip(h - hcp, -lim, lim) - h) * smooth(8.1 + fw, 2.7 + fw, d) * (1 - wv)
+        if paved:
+            # the road and its verges lie on the line's own profile; the land comes up or down to meet them over 16 m
+            hw = T.get("width", 9) / 2
+            h = h + (hcp - h) * smooth(hw + 20, hw + 4, d)
         gy, gxg = np.gradient(ndimage.gaussian_filter(h, 1.0))
         slope = np.degrees(np.arctan(np.hypot(gxg, gy)))
         relief = ndimage.maximum_filter(h, 9) - ndimage.minimum_filter(h, 9)
@@ -570,6 +580,9 @@ def bake(tid):
             if ok.mean() <= 0.5:
                 h = h - (h - ndimage.gaussian_filter(h, 2.2)) * tread
         veg = np.clip((nd - biome["veg0"]) / (biome["veg1"] - biome["veg0"]), 0, 1) * smooth(4.0, 9.0, d)
+        if paved:
+            cls[d < hw + 7] = GRASS; cls[d < hw + 0.6] = ASPHALT
+            veg = veg * smooth(hw + 9, hw + 16, d); tread = smooth(hw + 1.2, hw, d)
         veg[slope > 38] *= 0.15
         for o in obst:
             if o.get("bypass"): veg[(sp > o["s0"] - 10) & (sp < o["s1"] + 10) & (d < 8)] = 0      # no brush in the easier line
@@ -713,6 +726,15 @@ def bake(tid):
     hstart = math.atan2(px[min(12, len(px) - 1)] - px[0], -(pz[min(12, len(pz) - 1)] - pz[0]))
     elev = [height_at(px[i], pz[i]) for i in range(0, len(px), 10)]
     gain = float(sum(max(0, b - a) for a, b in zip(elev, elev[1:])))
+    sections = []
+    if paved:
+        # where each named part of the lap begins, in metres along it
+        for n_, lo_, la_ in T.get("sections", []):
+            if re.search(r"boxengasse|anbindung|pit", n_, re.I): continue
+            e_, n2_ = tr.transform(lo_, la_); k_ = int(tree.query([e_ - e_org, -(n2_ - n_org)])[1])
+            if any(q["name"] == n_ and k_ - q["s"] < 400 for q in sections): continue
+            if sections and k_ < sections[-1]["s"] + 30: continue
+            sections.append({"name": n_, "s": k_})
     meta = {
         "id": tid, "name": T["name"], "state": T["state"], "difficulty": diff,
         "stages": stage_info, "length": round(L), "gain": round(gain), "elevMin": round(min(elev)), "elevMax": round(max(elev)),
@@ -726,6 +748,7 @@ def bake(tid):
         "obstacles": obst, "feats": feats,
         "rocks": [[round(r[0] * 10), round(r[1] * 10), round(r[2] * 100), round(r[3] * 100)] for r in rocks],
         "zones": [{"kind": z[0], "s0": round(z[1], 1), "s1": round(z[2], 1)} for z in zones if z[0] != "O"],
+        **({"paved": {"width": T.get("width", 9), "loop": True, "y": [int(round(hc[i] * 100)) for i in pidx], "sections": sections}} if paved else {}),
         "source": {"route": T.get("source", "OpenStreetMap via Overture Maps"), "named": round(named / max(length, 1), 2), "note": T.get("note", "")},
     }
     json.dump(meta, open(os.path.join(out, "meta.json"), "w"), separators=(",", ":"))

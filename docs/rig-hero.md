@@ -673,3 +673,17 @@ the flat with it, against 59 without.
   level it, and slow the fall below 1.8 m so it sets down.
 - At full throttle the rear four nozzles fire, as the Tumbler's jet does: motor force doubled, plus 2.2 g pushed
   straight on the car (thrusters do not need the tyres). The gas never runs out; the real car has five or six seconds.
+
+## Tracks: paved circuits (owner's ask, 2026-12-24)
+
+- "Tracks" is a choice after the states on the trail picker (state id `TRK`). A track is an entry in
+  `tools/rig-hero/tracks.json`: its lap as `line` (lon, lat), its named parts, its width. `catalog.mjs` adds them.
+- Where the line comes from: OpenStreetMap's `highway=raceway` ways (© OpenStreetMap contributors, ODbL), read from
+  api.openstreetmap.org (the owner allowed that host), because Overture leaves raceways out. Nordschleife: the ways
+  joined into one 20.7 km lap from T13, with OSM's own names for its parts.
+- Heights are the open worldwide elevation tiles, about 10 to 30 m detail: the lap's rise and fall is real, banking
+  (the Karussell) is not there. `bake.py` with `paved` lays the road level across its width on the line's own
+  smoothed profile, sets the surface to asphalt (`ASPHALT`, class 8: grip 1.02) with grass verges, and keeps trees back.
+- `js/track.js` draws the road, kerbs where it bends, guard rails and the start line. The rails do not stop a rig.
+- On a paved track a rig's top speed follows its power (`physics.js`, `vlim`); trails still hold everything to 62 m/s.
+- One lap is one run: the clock stops at the finish and the best time is kept like a trail's.
