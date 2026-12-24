@@ -1208,8 +1208,11 @@ Handbrake turn still comes round (Wrangler 60 mph 238 degrees, 180 at 2.4 s). Si
 - Side grip no longer arrives all at once (`LIMIT_SOFT`): above a crawl the last of it builds over twice the slip, and
   a tyre sliding sideways fast gives up to 8% on pavement, 4% off it (`SLIDE_FADE`). Steady cornering g is unchanged
   within 0.03 g; a provoked handbrake slide recovers in the same time as before (measured, no gain there).
-- The loose-steering lag now fades in from 5 m/s. `tests/obstacles.mjs t34`: Hell's Gate fails for the computer driver
-  since the steering tune (it passed marginally before, rolling once on the way); the other four pass.
+- The loose-steering lag fades in from 5 m/s, and so does the soft limit (by the rig's own speed, 5 to 12 m/s). The
+  first version softened the tyre from 2 m/s of wheel speed, and that, not the steering, is what failed Hell's Gate
+  for the computer driver: found by switching each change off in turn. Hell's Gate is marginal for that driver
+  either way: started 1 m, 0.5 m either side of its usual spot, it passes 3 of 5 before the change and 3 of 5 after
+  the fix (0 of 5 with the soft limit at crawl speed). `tests/obstacles.mjs t34` is 5 of 5 again.
 
 ## Quick air, reusable gear, the Nitrous key, Thrusters (Matt, 12-24)
 
