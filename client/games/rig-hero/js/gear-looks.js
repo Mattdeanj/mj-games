@@ -403,6 +403,18 @@ export function gearLooks({ rig, veh, has, root, body, shell, wheels, axles, fin
     tube(V(xr, rail[1], zs[1]), V(-xr, rail[2], zs[2]), rad * 0.8, bar, body);
   }
 
+  // Monster truck tyres on a rig not built round them: the axles reach out to the wheels, so they are shown on every rig
+  // (an open-wheel front too), heavier and in black, as a monster truck's are.
+  const beams = [];
+  if (veh.monster && !rig.pod) {
+    const black = new THREE.MeshStandardMaterial({ name: "MonsterAxle", color: 0x17191c, roughness: 0.55, metalness: 0.6 });
+    for (const [k, axle] of axles.entries()) {
+      if (!axle.visible && !(k === 0 && rig.openFront)) continue; // a rig that draws its own axle keeps it
+      axle.visible = true;
+      axle.traverse((o) => { if (o.isMesh) o.material = black; });
+      beams.push(axle);
+    }
+  }
   const v1 = new THREE.Vector3(),
     v2 = new THREE.Vector3(),
     p = [0, 0, 0];
@@ -410,6 +422,7 @@ export function gearLooks({ rig, veh, has, root, body, shell, wheels, axles, fin
     // Runs each frame once the axles are placed, before the suspension links follow them.
     sync() {
       const m = veh.m;
+      for (const axle of beams) axle.scale.y = axle.scale.z = 1.8;
       if (portal) for (const axle of axles) axle.position.x += m[3] * PORTAL_DROP, (axle.position.y += m[4] * PORTAL_DROP), (axle.position.z += m[5] * PORTAL_DROP);
       for (const { hose, axle, z } of hoses) {
         veh.toWorld(0.16, veh.hBelly - cg + 0.16, z, p);

@@ -1325,3 +1325,15 @@ Only with the wheel turned (`TIP_TURN`, 25% to 60% of lock). When the real gear 
 cross-axle test climb in `tests/mechanics.mjs`; a rig driven straight up it rocks onto two wheels from side to side, the
 guard took its side grip and the locked Wrangler slid off at 3 m instead of climbing 82 m. With the turn condition the
 climb is back to 82 m and the ledge test is 1 of 32 for the Jimny.
+
+## Monster truck tyres for any rig
+
+The garage's tyre scale ends in 66 in, Grave Digger's size (`TIRE_SIZES` in `js/rigs.js`; gear id `tire-66`). On a rig not built
+round them (`Vehicle.monster`): the track goes out until the tyres stand clear of the body (body width plus a tyre 36% as wide
+as it is tall, `MONSTER_W`), the axle and belly rise by the change in radius, the set weighs 9 kg more per inch like any size,
+and the axles are geared for the tyres so the rig pushes as hard as it would on 40s (my choice: without it a Jimny could not
+pull them; Grave Digger itself runs 21.8:1). The model draws its wheels at the physics' wheel positions, so it follows; the
+axles are shown heavier and in black on every rig, an open-wheel front included (`js/gear-looks.js`).
+Measured on the Le Mans straight: Wrangler track 1.64 to 2.60 m, clearance 0.33 to 0.72 m, 0 to 60 in 5.0 s stock and 5.4 s on
+66s; Jimny 53 mph after 15 s stock, 45 on 66s; none tips at full lock at 40 mph. The tyre type is still its own choice.
+
