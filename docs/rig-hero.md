@@ -433,3 +433,8 @@ The owner wants no breaks or damage, so no card may depend on something failing.
   then one pass adds crease shading from the depth picture (High only), glow from a quarter-size blur, sun-warmed haze
   with distance, contrast and a vignette. High also widens the shadow area. Far ground gets broad patches, bedding and
   clumped tree cover in the ground shader (`#ifndef RH_NEAR`). Water has foam at the edge and a splash on entry.
+- Ground photos: `textures/ground.jpg` holds eight 512 px photos (rock, slickrock, dirt, gravel, grass, sand, mud, snow)
+  from Poly Haven, CC0 (`textures/README.md`). Each is divided by its own average, so the near ground shader multiplies
+  the trail's colour by it: real grain, same colours. Read as a texture array, only for the ground types present at a
+  pixel. Off on Low and with `?photo=0`. To rebuild the strip, the cloud environment must allow `api.polyhaven.com`
+  and `dl.polyhaven.org`.

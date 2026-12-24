@@ -76,8 +76,28 @@ function bumpTexture() {
   return t;
 }
 
+// Photos of real ground, one layer per ground type (textures/README.md). Each is a photo divided by its own
+// average, so it puts real grain on the ground's colour and leaves the colour to the trail. Grey until it loads.
+const PHOTO_N = 512, PHOTO_LAYERS = 8;
+function photoTexture() {
+  const t = new THREE.DataArrayTexture(new Uint8Array([128, 128, 128, 255]), 1, 1, 1);
+  t.format = THREE.RGBAFormat; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true;
+  const img = new Image();
+  img.onload = () => {
+    if (t.gone || img.width !== PHOTO_N || img.height !== PHOTO_N * PHOTO_LAYERS) return;
+    const c = document.createElement("canvas"); c.width = PHOTO_N; c.height = PHOTO_N * PHOTO_LAYERS;
+    const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(img, 0, 0);
+    const full = new THREE.DataArrayTexture(new Uint8Array(x.getImageData(0, 0, c.width, c.height).data.buffer), PHOTO_N, PHOTO_N, PHOTO_LAYERS);
+    full.format = THREE.RGBAFormat; full.wrapS = full.wrapT = THREE.RepeatWrapping; full.generateMipmaps = true;
+    full.minFilter = THREE.LinearMipmapLinearFilter; full.magFilter = THREE.LinearFilter; full.anisotropy = 4; full.needsUpdate = true;
+    t.swap && t.swap(full);
+  };
+  img.src = new URL("../textures/ground.jpg", import.meta.url).href;
+  return t;
+}
+
 export class TerrainView {
-  constructor(scene, world, colorImg) {
+  constructor(scene, world, colorImg, photos = true) {
     this.scene = scene; this.world = world; this.meta = world.meta;
     this.pal = PALETTES[this.meta.biome] || PALETTES.forest;
     this.colorImg = colorImg;       // {data,w,h} of the satellite picture, or null
@@ -88,6 +108,7 @@ export class TerrainView {
       this.cmean = [r / n, g / n, b / n];
     }
     this.detail = detailTexture(); this.bump = bumpTexture();
+    if (photos) { this.photo = { value: photoTexture() }; this.photo.value.swap = full => { this.photo.value.dispose(); this.photo.value = full; }; }
     // the sun and sky the wet and snowy ground shines with (the game sets these from its sky)
     this.light = { sun: { value: new THREE.Vector3(0.5, 0.6, 0.5).normalize() }, sunCol: { value: new THREE.Color(1, 0.92, 0.8) }, sky: { value: new THREE.Color(0.6, 0.72, 0.9) }, rain: { value: 0 } };
     // the picture of tyre tracks around the rig (the game supplies it)
@@ -109,14 +130,15 @@ export class TerrainView {
   _material(near) {
     const m = new THREE.MeshLambertMaterial({ vertexColors: true });
     const tex = this.detail, bump = this.bump, band = this.pal.band, L = this.light;
-    if (near) m.defines = { RH_NEAR: 1 };
+    if (near) { m.defines = { RH_NEAR: 1 }; if (this.photo) m.defines.RH_PHOTO = 1; }
     m.onBeforeCompile = sh => {
       sh.uniforms.uDetail = { value: tex }; sh.uniforms.uBump = { value: bump }; sh.uniforms.uBand = { value: band };
+      if (this.photo) { sh.uniforms.uPhoto = this.photo; sh.uniforms.uRockL = { value: this.meta.biome === "slickrock" || this.meta.biome === "desert" ? 1 : 0 }; }
       sh.uniforms.uTrack = this.track.tex; sh.uniforms.uTrackO = this.track.uo;
       sh.uniforms.uSun = L.sun; sh.uniforms.uSunCol = L.sunCol; sh.uniforms.uSkyCol = L.sky; sh.uniforms.uRain = L.rain;
       sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aMat;\nattribute vec4 aCls;\nvarying vec4 vMat;\nvarying vec4 vCls;\nvarying vec3 vWp;")
         .replace("#include <begin_vertex>", "#include <begin_vertex>\nvMat = aMat;\nvCls = aCls;\nvWp = (modelMatrix * vec4(position, 1.0)).xyz;");
-      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uDetail;\nuniform sampler2D uBump;\nuniform sampler2D uTrack;\nuniform vec3 uTrackO;\nuniform float uBand;\nuniform vec3 uSun;\nuniform vec3 uSunCol;\nuniform vec3 uSkyCol;\nuniform float uRain;\nvarying vec4 vMat;\nvarying vec4 vCls;\nvarying vec3 vWp;")
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n#ifdef RH_PHOTO\nuniform sampler2DArray uPhoto;\nuniform float uRockL;\n#endif\nuniform sampler2D uDetail;\nuniform sampler2D uBump;\nuniform sampler2D uTrack;\nuniform vec3 uTrackO;\nuniform float uBand;\nuniform vec3 uSun;\nuniform vec3 uSunCol;\nuniform vec3 uSkyCol;\nuniform float uRain;\nvarying vec4 vMat;\nvarying vec4 vCls;\nvarying vec3 vWp;")
         .replace("#include <color_fragment>", `#include <color_fragment>
           float rhDist = length(vWp - cameraPosition);
           float nearK = 1.0 - smoothstep(18.0, 90.0, rhDist);
@@ -167,6 +189,19 @@ export class TerrainView {
             c *= mix(1.0, 0.82 + 0.36 * d1.g, wetK * (1.0 - rhPud) * nearK);
             // snow: wind drifts, a cold tint in the hollows
             c = mix(c, c * vec3(0.9, 0.94, 1.0), snowK * smoothstep(0.6, 0.3, d2.g) * 0.7);
+            #ifdef RH_PHOTO
+            // real ground: the photo for whatever is underfoot, read only for the types that are here
+            { vec2 pu = vWp.xz * 0.34, px = dFdx(pu), py = dFdy(pu); vec3 pc = vec3(0.0); float pw = 0.0, k;
+              k = rockK * (1.0 - snowK); if (k > 0.02) { pc += k * textureGrad(uPhoto, vec3(pu * 0.55, uRockL), px * 0.55, py * 0.55).rgb; pw += k; }
+              k = sandK * (1.0 - rockK); if (k > 0.02) { pc += k * textureGrad(uPhoto, vec3(pu, 5.0), px, py).rgb; pw += k; }
+              k = wetK * (1.0 - gravK); if (k > 0.02) { pc += k * textureGrad(uPhoto, vec3(pu * 0.8, 6.0), px * 0.8, py * 0.8).rgb; pw += k; }
+              k = snowK; if (k > 0.02) { pc += k * mix(vec3(0.502), textureGrad(uPhoto, vec3(pu * 0.7, 7.0), px * 0.7, py * 0.7).rgb, 0.5); pw += k; }
+              k = grassK; if (k > 0.02) { pc += k * textureGrad(uPhoto, vec3(pu, 4.0), px, py).rgb; pw += k; }
+              k = min(gravK, 1.0) * (1.0 - rockK) * (1.0 - snowK); if (k > 0.02) { pc += k * textureGrad(uPhoto, vec3(pu * 1.3, 3.0), px * 1.3, py * 1.3).rgb; pw += k; }
+              k = dirtK; if (k > 0.02) { pc += k * textureGrad(uPhoto, vec3(pu * 1.1, 2.0), px * 1.1, py * 1.1).rgb; pw += k; }
+              float pk = min(pw, 1.0) * (1.0 - smoothstep(30.0, 110.0, rhDist));
+              c *= mix(vec3(1.0), pc / max(pw, 0.001) * 1.992, pk); }
+            #endif
             // tyre marks on the worn line
             float tr = vMat.w * (0.55 + 0.45 * d2.r);
             c *= 1.0 - 0.3 * tr * (0.6 + 0.4 * sin(vWp.x * 1.3) * sin(vWp.z * 1.7));
@@ -435,6 +470,7 @@ export class TerrainView {
   dispose() {
     this.scene.remove(this.group);
     this.group.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+    if (this.photo) { this.photo.value.gone = true; this.photo.value.dispose(); }
     this.detail.dispose(); this.bump.dispose(); this.mat.dispose(); this.matFar.dispose();
   }
 }
