@@ -796,6 +796,13 @@ export class Vehicle {
           wy -= Math.max(-cap, Math.min(cap, (this.yawI * BRAKE_HOLD[0] + wy * BRAKE_HOLD[1]) * h)) * hold * this.aid; } else this.yawI = 0;
       } else this.yawI = 0;
     } else this.yawI = 0;
+    // The brake's heading hold again, below the speed where the road manners wake: stopping hard on a steep fin with a
+    // camber, the rig slewed 20 degrees in its last three metres. Wheel straight, pedal down, from a crawl (HOLD_SLOW).
+    { const lowK = (1 - this.aid) * Math.max(0, Math.min(1, (Math.abs(this.fwdSpeed) - HOLD_SLOW[0]) / (HOLD_SLOW[1] - HOLD_SLOW[0]))),
+        hold = Math.min(1, brake / 0.3) * Math.max(0, 1 - Math.abs(input.steer) / 0.12);
+      let on = 0, mu = 0, N = 0; if (lowK > 0 && hold > 0 && !this.pivoting && !input.handbrake) for (const wh of W) if (wh.contact) { on++; mu += wh.mu; N += wh.N; }
+      if (on >= 2) { this.yawL = (this.yawL || 0) + wy * h; const cap = ESC_MU * mu * N * 0.5 * this.halfTrack / this.Iy * h;
+        wy -= Math.max(-cap, Math.min(cap, (this.yawL * BRAKE_HOLD[0] + wy * BRAKE_HOLD[1]) * h)) * hold * lowK; } else this.yawL = 0; }
     if (this.esc > 0) this.esc -= h;
     let lzc = 0;
     if (this.cage && uy < 0.8) { this.rollDir = this.rollDir || (Math.abs(wz) > 0.25 ? Math.sign(wz) : ry > 0 ? -1 : 1); lzc = this.rollDir * this.mass * G * 1.7; if (Math.abs(wz) > 2.2) lzc = 0; }
@@ -870,6 +877,7 @@ const STOP_BACK = 0.4, STOP_BACK_AT = 0.6;   // share of its force the bump stop
 const EB_MIN = 0.03, EB_REV = 4.2, EB_MAX = 0.2, EB_EV = 0.16;   // feet-off engine braking in high range, in g: the least, what the revs add (times revs squared over speed), the most, and an electric rig's regeneration
 const EB_LOW = 0.9, EB_HIGH = 0.55, EB_GAIN = 2.4;   // engine braking down a hill: the share of the slope's pull it cancels in low and in high range, and the extra hold on speed in low range
 const ABS_FROM = 1.2;                   // anti-lock brakes are fully in by this wheel speed, m/s
+const HOLD_SLOW = [0.4, 1.2];            // the brake's heading hold fades in between these speeds (m/s) below the other aids
 const BRAKE_HOLD = [30, 8];              // braking straight: how hard the heading is held (1/s2 on the angle lost, 1/s on the yaw)
 const BUMP_STOP = 5;                     // past full travel the tyre and the bump stop carry the hit: this many times the spring rate (9 threw a light rig over)
 const NORMAL_WIDE = 0.9;                 // how much wider (m) the ground slope is read under a tyre at speed
