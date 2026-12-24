@@ -66,16 +66,21 @@ const TUNE = {
   "delorean":         { int: [90, 150], f: [100, 112], rasp: 0.25, bright: 0.5, vol: 0.9 },                                                      // the PRV fires unevenly: a lumpy, wheezy six
   "grave-digger":     { f: [80, 96], ring: 0.03, rasp: 0.7, bright: 0.8, edge: 0.9, lope: 0.45, off: 0.2, fm: [[120, 6, 1], [800, 5, 1.2]], pops: 0.9, vol: 1.35, lim: "hard", open: 1.4 },   // methanol and zoomies: a crackle
   "batpod":           { bright: 1, edge: 1, fm: [[800, 4, 1.5]], lim: "hard", shift: 0.06 },
-  "swap":             { f: [80, 94], lope: 0.25, off: 0.2, pops: 0.6, vol: 1.1, lim: "soft" },
+  // engines that only come as swaps (SWAPS in rigs.js)
+  "cummins":          { f: [88, 88], ring: 0.028, fm: [[260, 5, 1.2]], tw: 1.5, vol: 1.05 },
+  "amg-63":           { f: [80, 95], ring: 0.036, rasp: 0.4, off: 0.2, fm: [[110, 6, 1.1], [480, 4, 1.2]], pops: 0.7, vol: 1.15, lim: "soft", open: 1.2 },   // big, natural, a hard bark
+  "predator":         { f: [84, 98], rasp: 0.4, off: 0.18, fm: [[105, 5, 1.1], [460, 4, 1.2]], pops: 0.6, vol: 1.15, lim: "soft", open: 1.2 },
+  "2jz":              { f: [120, 120], rasp: 0.3, bright: 0.85, edge: 1, fm: [[420, 4, 1.3], [1100, 4, 1.6]], howl: [900, 0.3], tw: 1.6, bov: "flutter", als: 0.3, pops: 0.7, lim: "hard", open: 1.5, vol: 1.15 },   // a big single turbo: whistle, flutter, a hard six
   // electric: motor note at rest (Hz), how fast it climbs with road speed, the gear mesh above it, the inverter's level
   "rivian-r1t":       { ev: [210, 66, 3.02, 0.8] },
   "gmc-hummer-ev":    { ev: [150, 52, 2.5, 0.6] },
   "cybertruck":       { ev: [190, 62, 3.4, 1.3] },
-  "tesla-roadster":   { ev: [230, 74, 4.02, 1.6] }
+  "tesla-roadster":   { ev: [230, 74, 4.02, 1.6] },
+  "tesla-tri":        { ev: [200, 70, 3.6, 1.4] }
 };
 const DEF = { edge: 0.8, off: 0, lope: 0, open: 1, vol: 1, shift: 0.12, tw: 1, whine: 0, als: 0 };
 function profile(e) {
-  const id = String(e.id || ""), key = id.indexOf("+v8") >= 0 ? "swap" : id.split("+")[0];
+  const key = e.voice || String(e.id || "").split("+")[0];      // a swapped engine brings its own voice; otherwise the rig's
   const P = Object.assign({}, DEF, LAY[e.lay] || LAY.i4, TUNE[key]);
   if (P.pops == null) P.pops = e.pops ? 0.6 : 0;
   return P;
