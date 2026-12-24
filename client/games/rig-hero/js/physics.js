@@ -427,7 +427,7 @@ export class Vehicle {
       Fd = Math.min(Fmax, gov + Math.pow(push, expo) * Fmax) * dir;
     } else { this.baseI = 0; this.resp = 0; if (this.boostT) this.boost *= Math.max(0, 1 - h / 0.2); }
     // idle creep and engine braking: with your feet off, the rig settles to a walking pace
-    if (this.stalled <= 0 && brake < 0.05) {
+    if (this.stalled <= 0 && brake < 0.05 && !this.box.neutral) {      // (in neutral nothing creeps and nothing holds back: the rig rolls free)
       const gearDir = input.reverse ? -1 : 1;
       const vIdle = (tcLow ? 0.8 : 1.7) * gearDir;
       const along = fwd;
@@ -816,7 +816,7 @@ export class Vehicle {
     this._basis();
     // engine note: the gearbox in gearbox.js, only for the tachometer and the sound
     this.rpm = this.box.step(Math.abs(vd), boxTop, thr, input.brake || 0, spinMax, h, this.load, tcLow);
-    this.gearNo = this.box.g; this.shiftN = this.box.n; this.shiftDir = this.box.dir; this.boxKind = this.box.kind;
+    this.gearNo = this.box.g; this.shiftN = this.box.n; this.shiftDir = this.box.dir; this.boxKind = this.box.feel;
   }
 
   _hit(amount, kind) {
