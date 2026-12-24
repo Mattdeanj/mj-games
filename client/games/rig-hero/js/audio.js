@@ -1,5 +1,10 @@
 const SILENCE = "data:audio/wav;base64,UklGRsQPAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YaAPAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA";      // half a second of silence, looped (see unlock)
-// Tyres on dirt and rock, water, knocks and the running gear, all synthesised (no sound files). The engine: engine-sound.js.
+// Tyres, water, knocks and the running gear, all synthesised (no sound files). The engine: engine-sound.js.
+// Tyres are one loop of noise coloured per surface, plus two pitched parts: the hum of tread blocks on a hard road (its
+// note is the road speed over the block spacing, so knobbly off-road tyres drone and mud tyres drone lower and louder),
+// and the squeal of rubber sliding on asphalt. What is heard is what the four tyres are doing: how many are on each
+// surface, how fast they roll, how much they spin and how far sideways they slide. In the air there is nothing, and
+// coming back down there is a thump.
 import { EngineVoice } from "./engine-sound.js";
 export class Sound {
   constructor() { this.on = true; this.ctx = null; if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => { if (document.hidden && this.keep) this.keep.pause(); }); }
@@ -12,7 +17,10 @@ export class Sound {
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     try {
       const c = this.ctx = new AC();
-      this.master = c.createGain(); this.master.gain.value = 0.5; this.master.connect(c.destination);
+      this.master = c.createGain(); this.master.gain.value = 0.5;
+      // everything at once (engine flat out, a slide, a splash) must not clip: a limiter on the way out
+      if (c.createDynamicsCompressor) { const lim = c.createDynamicsCompressor(); lim.threshold.value = -9; lim.knee.value = 8; lim.ratio.value = 8; lim.attack.value = 0.004; lim.release.value = 0.18; this.master.connect(lim); lim.connect(c.destination); }
+      else this.master.connect(c.destination);
       const len = c.sampleRate * 2, buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
       for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
       const n = c.createBufferSource(); n.buffer = buf; n.loop = true;
@@ -26,6 +34,18 @@ export class Sound {
       [this.cf, this.cg] = band("bandpass", 520, 2.2); [this.c2f, this.c2g] = band("bandpass", 2900, 5);
       [this.gf, this.gg] = band("highpass", 2600, 0.5);
       [this.mf, this.mg] = band("lowpass", 300, 1.4);
+      // asphalt's smooth hiss, sand's dry hiss, snow creaking as it packs, grass brushing past
+      [this.pf, this.pg] = band("bandpass", 1100, 0.5);
+      [this.hf, this.hg] = band("highpass", 4200, 0.4);
+      [this.qf, this.qg] = band("bandpass", 1500, 2.4);
+      [this.rf, this.rg] = band("bandpass", 3200, 0.7);
+      // tread hum: a note and the one a little above it (tread blocks are not all one size), kept dull
+      this.tf = c.createBiquadFilter(); this.tf.type = "lowpass"; this.tf.frequency.value = 700; this.tf.connect(this.master);
+      this.th = [1, 1.31].map(k => { const o = c.createOscillator(), g = c.createGain(); o.type = "triangle"; g.gain.value = 0; o.connect(g); g.connect(this.tf); o.start(); return [o, g, k]; });
+      // squeal: rubber stick-slipping on asphalt sings; two notes that do not agree, through a narrow band, with the scrub noise under them
+      this.qf2 = c.createBiquadFilter(); this.qf2.type = "bandpass"; this.qf2.frequency.value = 1000; this.qf2.Q.value = 4; this.qq = c.createGain(); this.qq.gain.value = 0; this.qf2.connect(this.qq); this.qq.connect(this.master);
+      this.sq = [1, 1.19].map(k => { const o = c.createOscillator(); o.type = "sawtooth"; o.connect(this.qf2); o.start(); return [o, k]; });
+      this.squeal = 0; this.air0 = 0; this.wob = 0;
       // gears: a thin whine that follows road speed, plain in low range
       this.gw = c.createOscillator(); this.gw.type = "triangle"; this.gwg = c.createGain(); this.gwg.gain.value = 0; this.gw.connect(this.gwg); this.gwg.connect(this.master); this.gw.start();
       this.prevC = [0, 0, 0, 0]; this.knockT = 0; this.crunch = 0;
@@ -48,27 +68,58 @@ export class Sound {
     const c = this.ctx; if (!c) return;
     const t = c.currentTime, ev = this.ev;
     const rpm = veh.rpm, load = veh.load, dead = veh.stalled > 0 || paused;
-    if (this.voice) { this.voice.update(rpm || 0, load || 0, Math.abs(veh.fwdSpeed || 0), dead, paused); this.voice.jet((veh.jetOn || veh.man) && !dead && !paused ? 1 : 0); }
-    let slip = 0, soft = 0, scrub = 0, wet = 0;
-    for (const w of veh.wheels) if (w.contact) {
-      const sl = Math.max(w.spin * 0.25, w.slip > 0.85 ? Math.abs(w.vs) * 0.3 : 0);
-      slip = Math.max(slip, sl); soft += w.surf === 1 ? 0 : 1;
-      if (w.surf === 1) scrub = Math.max(scrub, sl, Math.abs(w.vs) * 0.5);      // rubber on rock chirps and squeals
-      if (w.water > 0.03) wet++;
+    if (this.voice) { this.voice.update(rpm || 0, load || 0, Math.abs(veh.fwdSpeed || 0), dead, paused, veh.gearNo); this.voice.jet((veh.jetOn || veh.man) && !dead && !paused ? 1 : 0); }
+    // what each tyre is on (ids in surfaces.js) and what it is doing there
+    const on = [0, 0, 0, 0, 0, 0, 0, 0, 0], ws = veh.wheels;
+    let slip = 0, scrub = 0, wet = 0, mud = 0, jolt = 0, skid = 0, sandSpin = 0, snowSpin = 0, down = 0;
+    for (let i = 0; i < ws.length; i++) {
+      const w = ws[i];
+      if (w.contact) {
+        const side = Math.abs(w.vs || 0), spin = w.spin || 0, sl = Math.max(spin * 0.25, w.slip > 0.85 ? side * 0.3 : 0), sf = w.surf | 0;
+        down++; on[sf] = (on[sf] || 0) + 1; slip = Math.max(slip, sl);
+        if (sf === 1) scrub = Math.max(scrub, sl, side * 0.5);      // rubber on rock chirps and squeals
+        // on asphalt a tyre sings once it is truly sliding: wheelspin, a locked wheel, or the tail coming round
+        if (sf === 8) skid = Math.max(skid, Math.min(1, spin * 0.16), w.slip > 0.9 ? Math.min(1, Math.max(0, side - 1) * 0.3) : 0);
+        if (sf === 3) mud += 0.3 + Math.min(1, spin * 0.3 + side);
+        if (sf === 2) sandSpin = Math.max(sandSpin, Math.min(1, spin * 0.3 + side * 0.25));
+        if (sf === 4) snowSpin = Math.max(snowSpin, Math.min(1, spin * 0.3 + side * 0.3));
+        if (w.water > 0.03) wet++;
+      }
+      if (w.c != null) { const d = (this.prevC[i] || w.c) - w.c; if (d > jolt) jolt = d; this.prevC[i] = w.c; }
     }
-    const sp = Math.abs(veh.fwdSpeed), roll = Math.min(1, sp / 14);
-    this.nf.frequency.setTargetAtTime(soft > 1 ? 500 + roll * 600 : 1100 + slip * 500, t, 0.08);
-    this.ng.gain.setTargetAtTime(paused ? 0 : Math.min(0.3, roll * 0.07 + Math.min(1, slip) * 0.16), t, 0.07);
+    const sp = Math.abs(veh.fwdSpeed), roll = Math.min(1, sp / 14), q = paused ? 0 : 1, n4 = Math.max(1, ws.length);
+    const air = Math.min(1.3, veh.air || 0), softN = on[0] + on[2] + on[3] + on[4] + on[5], hard = (on[1] + on[8]) / n4;
+    this.crunch += (Math.random() - this.crunch) * 0.5; this.wob += (Math.random() - this.wob) * 0.08;
+    // rolling: a low rumble on soft ground, brighter on hard; a soft tyre (aired down) rolls duller
+    this.nf.frequency.setTargetAtTime((softN > 1 ? 500 + roll * 600 : 1100 + slip * 500) * (1 - 0.12 * air), t, 0.08);
+    this.ng.gain.setTargetAtTime(q * Math.min(0.3, (roll * 0.07 + Math.min(1, slip) * 0.16) * (down ? 0.4 + 0.6 * (down - on[8]) / down : 0)), t, 0.07);
     this.sf.frequency.setTargetAtTime(1900 + Math.min(1, scrub) * 900, t, 0.05);
-    this.sg.gain.setTargetAtTime(paused ? 0 : Math.min(0.11, Math.max(0, scrub - 0.12) * 0.16), t, 0.04);
+    this.sg.gain.setTargetAtTime(q * Math.min(0.11, Math.max(0, scrub - 0.12) * 0.16 + skid * 0.05), t, 0.04);
     this.wf.frequency.setTargetAtTime(900 + Math.min(1, sp / 6) * 1400, t, 0.1);
-    this.wg.gain.setTargetAtTime(paused ? 0 : Math.min(0.26, wet * 0.02 + wet * Math.min(1, sp / 5) * 0.06), t, 0.1);
-    // what the tyres are on: gravel crunches in bursts, mud sucks and slaps, and steel on rock grinds
-    let grav = 0, mud = 0, jolt = 0; const ws = veh.wheels;
-    for (let i = 0; i < ws.length; i++) { const w = ws[i]; if (w.contact) { if (w.surf === 6 || w.surf === 7) grav++; if (w.surf === 3) mud += 0.3 + Math.min(1, w.spin * 0.3 + Math.abs(w.vs)); } if (w.c != null) { const d = (this.prevC[i] || w.c) - w.c; if (d > jolt) jolt = d; this.prevC[i] = w.c; } }
-    this.crunch += (Math.random() - this.crunch) * 0.5;
-    this.gg.gain.setTargetAtTime(paused ? 0 : Math.min(0.09, grav * 0.012 * Math.min(1, sp / 4) * (0.4 + 1.2 * this.crunch)), t, 0.03);
-    this.mg.gain.setTargetAtTime(paused ? 0 : Math.min(0.2, mud * 0.035 * (0.5 + this.crunch)), t, 0.06);
+    this.wg.gain.setTargetAtTime(q * Math.min(0.26, wet * 0.02 + wet * Math.min(1, sp / 5) * 0.06), t, 0.1);
+    // gravel crunches in bursts, mud sucks and slaps
+    const grav = on[6] + on[7];
+    this.gg.gain.setTargetAtTime(q * Math.min(0.09, grav * 0.012 * Math.min(1, sp / 4) * (0.4 + 1.2 * this.crunch)), t, 0.03);
+    this.mg.gain.setTargetAtTime(q * Math.min(0.2, mud * 0.035 * (0.5 + this.crunch)), t, 0.06);
+    // asphalt: a hiss that climbs with speed
+    const fast = Math.min(1, sp / 45);
+    this.pf.frequency.setTargetAtTime(800 + fast * 1500, t, 0.1); this.pg.gain.setTargetAtTime(q * on[8] / n4 * Math.min(0.14, Math.sqrt(fast) * 0.13), t, 0.08);
+    // sand hisses, louder when a tyre is throwing it; snow creaks as it packs and squeaks under a spinning tyre
+    this.hg.gain.setTargetAtTime(q * Math.min(0.07, on[2] * (roll * 0.006 + sandSpin * 0.012)), t, 0.08);
+    this.qf.frequency.setTargetAtTime(1200 + this.crunch * 700 + snowSpin * 900, t, 0.04);
+    this.qg.gain.setTargetAtTime(q * Math.min(0.08, on[4] * (Math.min(1, sp / 3) * 0.008 * (0.3 + 1.4 * this.crunch) + snowSpin * 0.012)), t, 0.04);
+    this.rg.gain.setTargetAtTime(q * Math.min(0.04, on[5] * Math.min(1, sp / 8) * 0.008), t, 0.1);
+    // tread hum on a hard road: off-road tread drones, mud tyres more and lower, road tyres barely
+    const road = veh.rig && veh.rig.pave >= 1, block = veh.mudTires ? 0.075 : road ? 0.035 : 0.055, humK = veh.mudTires ? 0.03 : road ? 0.004 : 0.013, hum = sp / block;
+    for (const [o, g, k] of this.th) { o.frequency.setTargetAtTime(Math.min(1400, 20 + hum * k), t, 0.06); g.gain.setTargetAtTime(q * hard * humK * Math.min(1, sp / 9) * (k > 1 ? 0.6 : 1) * (1 - 0.3 * Math.min(1, air)), t, 0.1); }
+    this.tf.frequency.setTargetAtTime(500 + hum * 1.6, t, 0.1);
+    // the squeal comes in fast and lets go slowly, and its note wanders: never one steady tone
+    this.squeal += (skid - this.squeal) * (skid > this.squeal ? 0.35 : 0.12);
+    const sqf = 760 + this.squeal * 260 + this.wob * 160;
+    for (const [o, k] of this.sq) o.frequency.setTargetAtTime(sqf * k, t, 0.04);
+    this.qf2.frequency.setTargetAtTime(sqf * 1.1, t, 0.04); this.qq.gain.setTargetAtTime(q * Math.min(0.05, Math.max(0, this.squeal - 0.08) * 0.06), t, 0.05);
+    // back on the ground after a jump: the tyres slap down
+    const up = veh.airborne || 0; if (this.air0 > 0.3 && up === 0 && !paused) this.land(Math.min(1, this.air0 / 1.2)); this.air0 = up;
     const sc = paused ? 0 : veh.scrape || 0; if (veh.scrape) veh.scrape = 0;
     this.cg.gain.setTargetAtTime(Math.min(0.3, sc * 0.34), t, 0.03); this.c2g.gain.setTargetAtTime(Math.min(0.12, sc * 0.14 * (0.5 + this.crunch)), t, 0.03);
     this.cf.frequency.setTargetAtTime(380 + sc * 300 + this.crunch * 120, t, 0.05);
@@ -87,6 +138,15 @@ export class Sound {
     f.type = "bandpass"; f.Q.value = 0.5; f.frequency.setValueAtTime(2600, t); f.frequency.exponentialRampToValueAtTime(500, t + 0.45);
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.1 + k * 0.25, t + 0.03); g.gain.exponentialRampToValueAtTime(0.001, t + 0.55);
     n.connect(f); f.connect(g); g.connect(this.master); n.start(t, Math.random()); n.stop(t + 0.6);
+  }
+  // all four tyres meeting the ground at once: a low slap and a short burst of whatever they landed on
+  land(k) {
+    const c = this.ctx; if (!c) return;
+    const o = c.createOscillator(), g = c.createGain(), n = c.createBufferSource(), f = c.createBiquadFilter(), ng = c.createGain(), t = c.currentTime;
+    o.type = "sine"; o.frequency.setValueAtTime(95, t); o.frequency.exponentialRampToValueAtTime(38, t + 0.16);
+    g.gain.setValueAtTime(0.12 + k * 0.3, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.22); o.connect(g); g.connect(this.master); o.start(t); o.stop(t + 0.25);
+    n.buffer = this.buf; f.type = "lowpass"; f.frequency.value = 900 + k * 900; ng.gain.setValueAtTime(0.05 + k * 0.14, t); ng.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+    n.connect(f); f.connect(ng); ng.connect(this.master); n.start(t, Math.random()); n.stop(t + 0.2);
   }
   knock(k) {
     const c = this.ctx; if (!c) return;
