@@ -389,7 +389,7 @@ export class Vehicle {
     const dmg = this.zip > 0 ? 0 : this.damage;
     const hurt = dmg > 66 ? 0.72 : dmg > 33 ? 0.88 : 1;
     const ratio = tcLow ? this.low : 1;
-    const paved = world.meta && world.meta.paved, vlim = tcLow ? 15 * 2.72 / this.low * (this.ev ? 1.3 : 1) : paved ? this.rig.vmax || Math.max(62, 20 + Math.sqrt(this.power / 1000) * 2.65) : 62;
+    const paved = world.meta && (world.meta.paved || world.meta.free), vlim = tcLow ? 15 * 2.72 / this.low * (this.ev ? 1.3 : 1) : paved ? this.rig.vmax || Math.max(62, 20 + Math.sqrt(this.power / 1000) * 2.65) : 62;
     // The most the engine can push with right now: its torque and its power at the revs this gear puts it at (the curve in
     // powertrain.js, the gear in gearbox.js), through the range. Power builds toward the redline and falls back at a change.
     const boxTop = tcLow ? vlim : Math.max(50, paved ? vlim : 0), pl = (this.box.rev = !!input.reverse, this.box.pull(this.curve, Math.abs(vd), boxTop, this._pull, tcLow));

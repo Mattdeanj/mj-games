@@ -21,7 +21,7 @@ const tracks = JSON.parse(fs.readFileSync(path.join(here, "tracks.json"), "utf8"
 states.TRK = "More";
 for (const id of Object.keys(tracks)) {
   const t = tracks[id], b = index[id] && fs.existsSync(path.join(out, id, "meta.json")) ? index[id] : null;
-  trails.push({ id, name: t.name, state: "TRK", difficulty: t.difficulty, stages: [], paved: true, drag: !!t.drag,
+  trails.push({ id, name: t.name, state: "TRK", difficulty: t.difficulty, stages: [], paved: true, drag: !!t.drag, ...(t.blurb ? { blurb: t.blurb } : {}),
     built: b ? { length: b.length, gain: b.gain, lidar: b.lidar, mb: +(b.bytes / 1e6).toFixed(1), lat: b.lat, lon: b.lon, approx: !!b.approx } : null });
 }
 fs.writeFileSync(path.join(out, "catalog.json"), JSON.stringify({ states, trails }));

@@ -20,6 +20,7 @@ const RAIL_BOUNCE = 0.15, RAIL_RUB = 0.35;      // a guard rail: how much of the
 const ZOOM_MIN = 0.5, ZOOM_MAX = 2.6;      // pinch: half to about two and a half times the usual camera distance
 import { Track } from "./track.js";
 import { Drag } from "./drag.js";
+import { Playground } from "./playground.js";
 import { buildSky, SKIES, Forest, Rocks, buildWater, TrackMap, Weather, Markers, Particles, wheelSpray, Recovery, Spotter, Drone } from "./scenery.js";
 import { Hud, fmtTime } from "./hud.js";
 import { rigStats } from "./stats.js";
@@ -100,6 +101,7 @@ export class Game {
     this._spawn(0);
     this.hud = new Hud(this.app.hudEl, this);
     if (this.drag) this.drag.ui();
+    if (meta.free) this.play = new Playground(this);      // a place to roam: no trail end, its own keys (js/playground.js)
     if (this.rig.bond || this.rig.jet || this.rig.rocket || this.rig.time || this.gear.has("thrusters")) this.gadgets = new Gadgets(this);
     if (this.net) this._online();
     this.par = meta.length / Math.max(1.6, 4.4 - 0.24 * meta.difficulty);
@@ -179,8 +181,8 @@ export class Game {
     this._trees();
     if (this.track) this._rails();
     // where we are on the trail
-    this.pi = w.nearestOnPath(v.p[0], v.p[2], this.pi, 90); const off = w.nd;
-    if (off < 30) this.s = w.ns;
+    this.pi = w.nearestOnPath(v.p[0], v.p[2], this.play ? -1 : this.pi, 90); const off = w.nd;
+    if (off < 30 || this.play) this.s = w.ns;
     w.want(this.s);
     // a circuit: name each part of the lap as the rig comes into it
     if (w.sections && !this.done) { const i = this.secNext || 0, q = w.sections[i]; if (q && this.s >= q.s0 - 5) { this.secNext = i + 1; if (i) this.hud.flash(q.name, "Part " + (i + 1) + " of " + w.sections.length); } }
@@ -209,7 +211,7 @@ export class Game {
       }
     }
     if (this.drag) this.drag.update(dt);
-    else if (!this.done && this.s >= w.length - 8) this._finish();
+    else if (!this.done && !this.play && this.s >= w.length - 8) this._finish();
     // events from the physics
     for (const e of v.events) {
       if (e.type === "hit") { this.sound.thump(e.amount); if (e.amount > 1.5 && navigator.vibrate && this.settings.sound !== false) navigator.vibrate(Math.min(60, 12 + e.amount * 8)); if (e.amount > 2.5) this.hud.say(e.kind === "roof" ? "The roof took that one." : e.kind === "landing" ? "Hard landing." : e.kind === "water" ? "Water in the engine. It'll restart in a few seconds." : "That hit the " + (e.kind === "belly" || e.kind === "diff" || e.kind === "rocker" ? "underside" : e.kind) + ".", 2.5); }
@@ -226,6 +228,7 @@ export class Game {
     this.tracks.update(v, true); if (this.net) { for (const r of this.remotes.values()) if (r && r.seen) this.tracks.update(r.veh, false); } else if (this.convoy) this.tracks.update(this.convoy.veh, false); this.tracks.flush();
     if (this.gadgets) this.gadgets.update(dt);
     this.hud.frame(dt);
+    if (this.play) this.play.update(dt);
     this.sound.update(v, false);
   }
 
@@ -288,7 +291,7 @@ export class Game {
     this.hintCool -= dt;
     const trying = Math.abs(inp.drive) > 0.35 && Math.abs(v.fwdSpeed) < 0.35 && this.busy <= 0;
     this.stuckT = trying ? this.stuckT + dt : Math.max(0, this.stuckT - dt * 2);
-    if (off > 45) { this.offT += dt; if (this.offT > 3 && this.hintCool <= 0) { h.say("You're off the trail. Back to trail (⌫) puts you on it again.", 5); this.hintCool = 12; } } else this.offT = 0;
+    if (off > 45 && !this.play) { this.offT += dt; if (this.offT > 3 && this.hintCool <= 0) { h.say("You're off the trail. Back to trail (⌫) puts you on it again.", 5); this.hintCool = 12; } } else this.offT = 0;
     if (this.hintCool > 0 || this.done) return;
     const touch = this.hud.root.classList.contains("touch"), K = k => touch ? "" : " (" + k + ")";
     const W = v.wheels, lifted = W.some(w => !w.contact || w.N < w.nStatic * 0.15), spinning = W.some(w => w.spin > 1.2), sunk = W.some(w => w.sink > 0.12);
@@ -439,6 +442,7 @@ export class Game {
     }
   }
   reset(toCheckpoint) {
+    if (this.play) return this.play.reset();
     if (this.done || this.busy > 0) return;
     const free = this.uses["tow-strap"] > 0 && !toCheckpoint;
     if (!free) { this.penalty += 30; this.clock += 30; }
@@ -466,6 +470,7 @@ export class Game {
   }
   // Skip the plain driving: set down at the start of the next obstacle. No time added.
   skipAhead() {
+    if (this.play) return this.play.list(this.play.panel.hidden);      // nothing to skip to: the key opens the Go to list
     if (this.done || this.busy > 0) return;
     const ob = this.world.obstacles[this.obNext];
     if (!ob) { this.hud.say("No obstacles left. The trail end is ahead."); return; }
@@ -571,6 +576,7 @@ export class Game {
     const c = this.convoy; if (!c || this.done || this.busy > 0) return;
     const who = c.remote ? c.name : c.rig.name;
     if (c.remote && !c.seen) return;
+    if (this.play) { if (Math.hypot(c.veh.p[0] - this.veh.p[0], c.veh.p[2] - this.veh.p[2]) < 25) this.hud.say(who + " is right here."); else this.play.jumpTo(c); return; }
     if (Math.abs(c.s - this.s) < 25) { this.hud.say(who + " is right here."); return; }
     if (c.strap) c.unstrap(true);
     if (c.s > this.s) this.skipped = true;      // jumping forward is a skip: the run is not a time
@@ -783,7 +789,7 @@ export class Game {
     this.running = false; if (this.gadgets) this.gadgets.dispose();
     const c = this.app.canvas; c.removeEventListener("pointerdown", this._pd); c.removeEventListener("pointermove", this._pm); c.removeEventListener("pointerup", this._pu); c.removeEventListener("pointercancel", this._pu); c.removeEventListener("wheel", this._wh);
     this.gone = true; for (const r of this.remotes.values()) if (r) r.dispose(); this.remotes.clear(); if (this.net) { this.net.onJoined = this.net.onLeft = this.net.onState = this.net.onEvent = this.net.onLink = this.net.onRoster = null; this.convoy = null; }
-    for (const k of ["post", "convoy", "model", "view", "forest", "rocks", "water", "tracks", "fall", "markers", "track", "drag", "spotter", "droneModel", "parts", "recovery", "sky", "hud"]) if (this[k]) this[k].dispose();
+    for (const k of ["post", "convoy", "model", "view", "forest", "rocks", "water", "tracks", "fall", "markers", "track", "drag", "play", "spotter", "droneModel", "parts", "recovery", "sky", "hud"]) if (this[k]) this[k].dispose();
     if (this.scene) this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); });
     this.sound.update({ rpm: 0, load: 0, stalled: 1, wheels: [], fwdSpeed: 0 }, true);
   }
