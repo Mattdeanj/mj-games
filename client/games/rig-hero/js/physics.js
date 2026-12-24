@@ -469,11 +469,14 @@ export class Vehicle {
     // roll mitigation: as the inside tyres go light the outside ones give up some side grip, so on its own tyres a rig
     // slides wide before it trips over them (a slope, a ledge or a rut can still put it on its side)
     let guard = 1;
-    if (aid > 0) { const nl = W[0].N + W[2].N, nr = W[1].N + W[3].N, ltr = Math.abs(nl - nr) / (nl + nr + 1), k = Math.max(0, Math.min(1, (ltr - ROLL_FROM) / (ROLL_FULL - ROLL_FROM))); guard = 1 - ROLL_CUT * aid * k * k * (3 - 2 * k);
+    // (the second part, a rig already up on two wheels, reaches down to a jog: TIP_SLOW. Below the speed where the other
+    // aids wake, a narrow rig turned hard across rough rock at 12 to 20 mph was still tipping onto its side.)
+    const aidTip = Math.max(aid, AIDS * Math.max(0, Math.min(1, (Math.abs(fwd) - TIP_SLOW[0]) / (TIP_SLOW[1] - TIP_SLOW[0]))));
+    if (aidTip > 0) { const nl = W[0].N + W[2].N, nr = W[1].N + W[3].N, ltr = Math.abs(nl - nr) / (nl + nr + 1), k = Math.max(0, Math.min(1, (ltr - ROLL_FROM) / (ROLL_FULL - ROLL_FROM))); guard = 1 - ROLL_CUT * aid * k * k * (3 - 2 * k);
       // and once it is up on two wheels and still going over, they give up most of the rest: it slides and drops back
       const m = this.m, rollNow = Math.atan2(m[1], m[4]), rate = (rollNow - (this.rollSub === undefined ? rollNow : this.rollSub)) / h, tip = Math.abs(rollNow) + TIP_LEAD * Math.max(0, rate * (rollNow < 0 ? -1 : 1));
       this.rollSub = rollNow;
-      if (ltr > 0.5 && tip > TIP_FROM) { const q = Math.min(1, (tip - TIP_FROM) / (TIP_FULL - TIP_FROM)); guard = Math.min(guard, 1 - TIP_CUT * aid * q * q * (3 - 2 * q)); } }
+      if (ltr > 0.5 && tip > TIP_FROM) { const q = Math.min(1, (tip - TIP_FROM) / (TIP_FULL - TIP_FROM)); guard = Math.min(guard, 1 - TIP_CUT * aidTip * q * q * (3 - 2 * q)); } }
     else this.rollSub = undefined;
     // the grip is taken away at once and given back slowly (GUARD_BACK s): given back as fast as it was taken, the rig
     // rocked on its outside tyres at the limit, grip coming and going about once a second, and weaved through a long bend
@@ -844,6 +847,7 @@ const TIRE_KG = 9;          // what an inch of tyre diameter adds over the set o
 const LIMIT_SOFT = 2;                    // the slip at which side grip peaks, in times the slip a stiff tyre would need (1 at a crawl)
 const SLIDE_FADE = [1.5, 6, 0.08, 0.04]; // sliding sideways between these speeds (m/s) a tyre gives up to this share of its peak, on pavement and off
 const LAT_LOAD = 2;                      // side grip stops growing past this many times the tyre's resting load (at speed)
+const TIP_SLOW = [2.5, 5];                // the two-wheel guard fades in between these speeds (m/s), well below the other aids
 const TIP_FROM = 0.3, TIP_FULL = 0.6, TIP_LEAD = 0.3, TIP_CUT = 0.9;   // up on two wheels: lean (rad, plus this many seconds of its roll rate) where the loaded tyres let go, and how much
 const SLIDE_FREE = 0.06, SLIDE_BACK = 1.2;   // steering into a slide: free up to this angle (rad), then lock is taken back at this rate
 const WEAVE_GAIN = 8;                     // how hard the weave is damped (1/s)

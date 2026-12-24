@@ -1282,3 +1282,12 @@ revs past the redline, upright throughout. Full-throttle runs to 110 mph: revs r
 a shift. Places loaded on the combined phone-copy build with no errors: t34, k2, k4, p1, k20, k21.
 Not built: haptics (a web page on an iPhone cannot vibrate the phone). Surface tug: a tyre sunk deeper on one side
 already drags that side (`rr` includes `sink / r`), so ruts pull the rig through the physics; nothing was added.
+
+## Tipping at a jog
+
+The roll aids fade in between 4 and 10 m/s, so a narrow rig turned hard across rough rock at 12 to 20 mph (5 to 9 m/s)
+had little of them and went over slowly. The second half of the guard, the one that lets the loaded tyres slide once
+the rig is already up on two wheels and still going over, now has its own fade from 2.5 to 5 m/s (`TIP_SLOW`). Crawling
+is untouched, and nothing changes for a rig with four wheels on the ground. Measured with full lock at 12, 15, 18 and
+22 mph, left and right, from four spots on Hell's Revenge (32 runs a rig): Jimny on its side 8 times before, 2 after
+(both at 22 mph); Wrangler and Bronco 0 before and after.
