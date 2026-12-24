@@ -2,6 +2,7 @@
 import { SURFACES } from "./surfaces.js";
 import { GEAR_BY_ID } from "./rigs.js";
 import { buildDash } from "./dash.js";
+import { Shifter } from "./shifter.js";
 
 const $ = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const key = (label, title, kbd) => { const b = $("button", "key"); b.type = "button"; b.innerHTML = "<span></span>" + (kbd ? "<kbd>" + kbd + "</kbd>" : ""); b.firstChild.textContent = label; if (title) b.title = title; return b; };
@@ -76,6 +77,8 @@ export class Hud {
     const rt = this.act.retry = key("Retry obstacle", "Start this obstacle again from its beginning. No time added.", "Y"); rt.onclick = () => game.retry(); rt.hidden = true; acts.append(rt);
     const rst = key("Back to trail", "Put the rig back on the trail. Costs 30 seconds.", "⌫"); rst.onclick = () => game.reset(); acts.append(rst); this.act.reset = rst;
     const sw = this.act.swap = key("Change rig", "Change your rig or its gear right here, without leaving the trail", ""); sw.onclick = () => game.app.swap(); acts.append(sw);
+    // manual shifting (shifter.js, the sound and gearbox thread's): the key puts the shifter on screen and takes it off
+    const man = this.act.manual = game.veh.ev ? null : key("Manual", "Shift the gears yourself: the shifter comes on screen. The clutch works itself.", "I"); if (man) { man.onclick = () => this.shifter.toggle(); acts.prepend(man); }      // first in the row, so it is always in reach on a phone
     const cam = key("Camera", "Change the view", "C"); cam.onclick = () => game.nextCamera(); acts.append(cam);
     // the gear keys fold away too, behind one small key, and the choice is remembered
     const fold = this.actsFold = key("▾", "Hide these keys"); fold.classList.add("acts-fold"); fold.onclick = () => this.showActs(); acts.append(fold);
@@ -118,6 +121,7 @@ export class Hud {
     this.nos = null;
     if (game.gear.has("nitrous")) { const b = this.nos = $("button", "nosb"); b.type = "button"; b.title = "Nitrous (G)"; b.append($("b", "", "N\u2082O"), $("i", "", "ready")); b.onclick = () => game.useGear("nitrous"); root.append(b); }
     this.hintT = 0; this.lastHint = "";
+    this.shifter = new Shifter(root, game, this.act.manual);
     this.sync();
   }
   // Light the keys from the rig's state.
@@ -157,6 +161,7 @@ export class Hud {
     this.root.classList.toggle("dash-off", !on); g.settings.hideDash = !on; if (g.app && g.app.persist) g.app.persist();
   }
   frame(dt) {
+    this.shifter.frame();
     // Nitrous key: the ring drains while the shot burns, then fills over the minute's wait with the seconds left under
     // the name, and glows when the bottle is ready again.
     if (this.nos) { const b = this.nos, on = this.g.veh.nitro > 0, wait = !on && this.g.nosCool > 0, t = on ? Math.ceil(this.g.veh.nitro) + "s" : wait ? Math.ceil(this.g.nosCool) + "s" : "ready";
@@ -167,7 +172,7 @@ export class Hud {
       if (on && this.again._ob !== ob) { this.again._ob = ob; this.again.setAttribute("aria-label", "Retry " + ob.name); } }
     const g = this.g, v = g.veh, km = g.settings.units === "km";
     this.speed.textContent = Math.round(Math.abs(v.fwdSpeed) * (km ? 3.6 : 2.237));
-    this.range.textContent = v.tc + " · " + (v.stalled > 0 ? "stalled" : g.inp && g.inp.reverse ? "R" : v.ev ? "D" : "D" + v.gearNo);
+    this.range.textContent = v.tc + " · " + (v.stalled > 0 ? "stalled" : g.inp && g.inp.reverse ? "R" : v.ev ? "D" : (v.box.manual ? "M" : "D") + v.gearNo);
     this.rpmFill.style.width = (v.rpm * 100).toFixed(0) + "%";
     this.rpm.classList.toggle("red", v.rpm > 0.92);
     this.time.textContent = fmtTime(g.clock);

@@ -95,8 +95,7 @@ const TUNE = {
   "rivian-r1t":       { ev: [210, 66, 3, 0.8] },
   "gmc-hummer-ev":    { ev: [150, 52, 2.5, 0.6] },
   "cybertruck":       { ev: [190, 62, 3.5, 1.3] },
-  "tesla-roadster":   { ev: [230, 74, 4, 1.6] },
-  "tesla-tri":        { ev: [200, 70, 3, 1.4] }
+  "tesla-roadster":   { ev: [230, 74, 4, 1.6] }
 };
 const DEF = { edge: 0.8, off: 0, lope: 0, open: 1, vol: 1, shift: 0.12, tw: 1, whine: 0, als: 0 };
 function profile(e) {

@@ -484,8 +484,8 @@ The owner wants no breaks or damage, so no card may depend on something failing.
   - Garage: a dyno chart under the Engine scale (`App.dyno`), drawn from the same curve, with both peaks and the gearbox named.
 - Supercharger and engine swaps (2026-12-24, Matt: "turn the V8 swap into just a supercharger", an engine swap option below the lift with the stock engine "lined up wherever it does in that lineup for horsepower, similar to what you do with the tires").
   - The card keeps its id `v8-swap` (saves, rooms, art) but is now the Supercharger: the rig keeps its own engine and voice and gains a blower (same owner's rule for power: double under 300 hp, a third more otherwise, judged on the engine fitted). It does nothing on electric motors, and shows no blower there. My choice, not asked: before, the card also added power to electric rigs.
-  - A swap brings its own gearbox (Matt: "when you do an engine swap, the gearbox should come with it"): `box` on each entry of `SWAPS` (Cummins 6-speed manual, 392 8-speed automatic, AMG 7-speed automatic, Quattro 6-speed manual, Predator 7-speed twin-clutch, F1 7-speed sequential, 2JZ 6-speed manual, Tesla one gear).
-  - `SWAPS` in `js/rigs.js`: Cummins 5.9 (325 hp), 392 HEMI (470), AMG 6.3 (518), Quattro five (540), Ford Predator (760), Cosworth F1 V10 (915), 1,000 hp 2JZ, Tesla tri-motor (1,020). Matt named all but the Cummins and the V10, which are my suggestions. Figures are from memory. A rig that has one of these from the factory (Wrangler, Quattro, RB1) shows it as Stock and is not offered it twice.
+  - A swap brings its own gearbox (Matt: "when you do an engine swap, the gearbox should come with it"): `box` on each entry of `SWAPS` (Cummins 6-speed manual, 392 8-speed automatic, AMG 7-speed automatic, Quattro 6-speed manual, Predator 7-speed twin-clutch, F1 7-speed sequential, 2JZ 6-speed manual, Roadster one gear).
+  - `SWAPS` in `js/rigs.js`: Cummins 5.9 (325 hp), 392 HEMI (470), AMG 6.3 (518), Quattro five (540), Ford Predator (760), Cosworth F1 V10 (915), 1,000 hp 2JZ, Tesla Roadster motors (1,341 hp, 1,033 lb-ft: the Roadster rig's own figures; Matt: it "should say Tesla Roadster and be however much horsepower that is"; first built as a 1,020 hp tri-motor under the id `tesla-tri`, which still resolves). Matt named all but the Cummins and the V10, which are my suggestions. Figures are from memory. A rig that has one of these from the factory (Wrangler, Quattro, RB1) shows it as Stock and is not offered it twice.
   - The pick is saved per rig in `save.fit[rig].engine` and travels as the gear id `eng-<swap id>` (like `tire-` and `lift-`). `engineOf` returns the swapped engine (`swap`, `hp`, `lbft`, `voice`); `Vehicle` takes its power, scales torque by lb-ft, and sets `veh.ev` from the engine, not the rig (gears, top speed in low range, the D readout, exhaust flames all follow `veh.ev`). Going between electric and fuel also changes the gearing by a factor of two (single tall gear against a short first), my estimate.
   - Garage: `engineChoices(rig)` feeds a third scale under Lift, in order of horsepower, three keys to a row on a phone.
 - Steering pad: the knob runs the whole track (end of track = full lock). A locked axle caps the steering (`LOCK_STEER` in `js/physics.js`: front 0.7, rear 0.86 of full lock, multiplied when both; `veh.steerLimit()`), and the pad shows it as hatched red stops at both ends. This is on top of `LOCK_SCRUB`. 0.62 for the front failed three obstacles.
@@ -1240,3 +1240,24 @@ build as the gear id `tread-<id>`; old `mud-tires` / `studded-tires` ids still r
 - Garage: the row shows the type's note and a bar chart of its grip against an all-terrain (`App.treadChart`).
 - Looks (`js/gear-looks.js`, from `veh.tread`): mud lugs, studs, sand scoops, smooth bands for slicks (one), performance
   (two grooves) and street (three). Crawl Index: mud +12, snow +8, sand +4, street -8, performance -14, slicks -20.
+## Manual shifting (optional)
+
+Matt, 2026-12-24: "an optional manual mode where you can shift the gears manually. Like the H-pattern shifter ... Clutch
+will just automatically go ... an option in the gear menu ... your shifter will go on and off the screen ... it'll stay in
+that gear till you shift ... it should follow whatever type of transmission you have", "You should be able to downshift,
+obviously, and upshift", "it'll kind of bog down if you're in too high of a gear."
+
+- The "Manual" key is first among the gear keys (keyboard I). It is remembered (`settings.manual`). Electric rigs have one
+  gear, so they have no key.
+- `js/shifter.js` builds the control. A box with a clutch pedal (`manual` in `js/gearbox.js`) gets an H gate with that
+  rig's number of gears: touch a slot or slide to it. Automatics, twin-clutch and sequential boxes get a lever: + up,
+  minus down (keys `.` and `,`). A swapped engine brings its box, so the shifter follows the swap.
+- `Gearbox.manual`: no changes by itself. At the redline the limiter holds the rig at that speed. Above first gear the
+  engine gets no slipped-clutch help: it gives what its curve has at those revs through that gear's ratio, so a tall gear
+  at low speed bogs (Jimny from rest in fifth: 9 mph after 5 s, against 28 in first). The clutch only keeps it from
+  stalling. A change down that would pass the redline is refused (the shifter shakes, "Too fast for that gear").
+  Reverse is still the held brake, and is its own short gear.
+- Where it sits (agreed with the build thread, whose Nitrous key has the right side): left edge above the gear keys in
+  portrait, above the rig controls on a phone on its side and on a tablet.
+- My choices, not Matt's: no neutral and no stalling; skipping gears on the gate is allowed; low range is manual too
+  when the mode is on (first gear in low range is very short).
