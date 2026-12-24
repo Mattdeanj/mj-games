@@ -1416,6 +1416,9 @@ pull them; Grave Digger itself runs 21.8:1). The model draws its wheels at the p
 axles are shown heavier and in black on every rig, an open-wheel front included (`js/gear-looks.js`).
 Measured on the Le Mans straight: Wrangler track 1.64 to 2.60 m, clearance 0.33 to 0.72 m, 0 to 60 in 5.0 s stock and 5.4 s on
 66s; Jimny 53 mph after 15 s stock, 45 on 66s; none tips at full lock at 40 mph. The tyre type is still its own choice.
+The wheel stays the rig's own (owner, 2026-12-24: "keep the wheels what they are stock, just increase sidewall"; he also
+confirmed the gearing): `js/gear-looks.js` brings everything in the scaled wheel node that is not rubber back to its stock
+diameter and adds a sloped sidewall from the stock rim's bead out to the scaled tyre.
 
 
 ### Engine upgrade stages (Matt, 2026-12-24 12:45 MT)
