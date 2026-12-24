@@ -161,6 +161,7 @@ export class Hud {
     this.root.classList.toggle("dash-off", !on); g.settings.hideDash = !on; if (g.app && g.app.persist) g.app.persist();
   }
   frame(dt) {
+    { const v = this.g.veh; if (v.kit.swayAuto && v.sway !== this._autoSway) { this._autoSway = v.sway; this.dash.sync(); } }      // the AUTO sway lamp follows the suspension
     this.shifter.frame();
     // Nitrous key: the ring drains while the shot burns, then fills over the minute's wait with the seconds left under
     // the name, and glows when the bottle is ready again.

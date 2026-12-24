@@ -1208,8 +1208,11 @@ Handbrake turn still comes round (Wrangler 60 mph 238 degrees, 180 at 2.4 s). Si
 - Side grip no longer arrives all at once (`LIMIT_SOFT`): above a crawl the last of it builds over twice the slip, and
   a tyre sliding sideways fast gives up to 8% on pavement, 4% off it (`SLIDE_FADE`). Steady cornering g is unchanged
   within 0.03 g; a provoked handbrake slide recovers in the same time as before (measured, no gain there).
-- The loose-steering lag now fades in from 5 m/s. `tests/obstacles.mjs t34`: Hell's Gate fails for the computer driver
-  since the steering tune (it passed marginally before, rolling once on the way); the other four pass.
+- The loose-steering lag fades in from 5 m/s, and so does the soft limit (by the rig's own speed, 5 to 12 m/s). The
+  first version softened the tyre from 2 m/s of wheel speed, and that, not the steering, is what failed Hell's Gate
+  for the computer driver: found by switching each change off in turn. Hell's Gate is marginal for that driver
+  either way: started 1 m, 0.5 m either side of its usual spot, it passes 3 of 5 before the change and 3 of 5 after
+  the fix (0 of 5 with the soft limit at crawl speed). `tests/obstacles.mjs t34` is 5 of 5 again.
 
 ## Quick air, reusable gear, the Nitrous key, Thrusters (Matt, 12-24)
 
@@ -1262,6 +1265,15 @@ obviously, and upshift", "it'll kind of bog down if you're in too high of a gear
 - My choices, not Matt's: no neutral and no stalling; skipping gears on the gate is allowed; low range is manual too
   when the mode is on (first gear in low range is very short).
 
+## Engine braking by gear
+
+With the feet off in high range the hold used to be 0.13 g for every rig in every gear. It now comes from the one
+engine and gearbox state (`veh.box.x`, revs as a share of redline): `EB_MIN + EB_REV * x^2 / speed`, capped at
+`EB_MAX`, 1.3 times that for a diesel, and a flat `EB_EV` of regeneration for electric rigs. Wrangler lifting off at
+60 mph: 0.10 g in 8th, 0.14 g held in 6th; at 30 mph 0.15 g in 5th, 0.22 g held in 3rd (figures include drag and
+rolling resistance). Dropping a gear in the manual mode now slows the rig, and the revs heard are the revs doing it.
+Low range is unchanged.
+
 ## Stock capability (owner's ask, 2026-12-24)
 
 By default every rig has the full off-road kit. The Garage has one switch at the head of the Gear section, **Stock
@@ -1286,8 +1298,12 @@ controls the real one left the factory with.
 - The Crawl Index of a stock build drops for each missing control (`stockCost` in `js/stats.js`; the weights are a
   judgement), low range no longer counts in pulling force where there is none, and articulation is measured with the
   sway bar connected where it cannot be freed.
-- Judgements to know about: optional factory lockers are kept on the Land Cruiser 80 and the Grenadier; suspensions
-  that free their roll bars by themselves (GX 550 E-KDSS, G 63, Defender OCTA, Rivian) get the sway key; the OCTA's
+- Roll bars that free themselves (owner, 2026-12-24: "let's have it free by itself ... leave the button there and just
+  says auto ... it'll light up when it's doing it"): `sway: "auto"` on the G 63, Defender OCTA and Rivian. The key
+  reads AUTO, cannot be pressed, and its lamp is lit while the bars are free: off the pavement below 20 mph, held to
+  25 mph (`SWAY_FREE_MS`, `SWAY_BACK_MS` in `js/physics.js`; the speeds are a judgement). The GX 550 keeps a key the
+  driver switches, as the owner asked.
+- The owner confirmed keeping optional factory lockers (Land Cruiser 80, Grenadier). Still judgements: the OCTA's
   self-locking rear differential gets the rear key; trail control needs low range in this game, so the Cybertruck's
   Trail Assist is left off; four-wheel steering (Hummer EV, Cybertruck) is not modelled.
 - Check: `node client/games/rig-hero/tests/stock.mjs` ("Stock capability check passed.").

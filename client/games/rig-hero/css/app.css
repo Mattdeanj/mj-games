@@ -524,3 +524,4 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .stock-sw[aria-checked="true"]::after { transform: translateX(26px); background: #14110d; }
 .stock-sw:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .stock-sw::after { transition: none; } }
+.d-hero.auto { cursor: default; } .d-hero.auto .hb-pad, .d-hero.auto .hb-rib { opacity: .35; }

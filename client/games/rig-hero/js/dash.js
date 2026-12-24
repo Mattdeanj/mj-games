@@ -69,7 +69,8 @@ export function buildDash(game) {
     b.setAttribute("aria-pressed", "false"); b.onclick = fn; heroes.append(b);
     return b;
   };
-  const sw = hero("sway", "SWAY", "Sway bar disconnect", "Sway bar disconnect: lets the front axle flex so the tires stay on the ground. Reconnects by itself above 45 mph.", () => game.toggleSway(), kit.sway);
+  const sw = kit.swayAuto ? hero("sway", "AUTO", "Sway bars, automatic", "The suspension frees its sway bars by itself off road below 20 mph. The lamp is lit while they are free.", () => game.toggleSway(), true) : hero("sway", "SWAY", "Sway bar disconnect", "Sway bar disconnect: lets the front axle flex so the tires stay on the ground. Reconnects by itself above 45 mph.", () => game.toggleSway(), kit.sway);
+  if (sw && kit.swayAuto) { sw.classList.add("auto"); sw.setAttribute("aria-disabled", "true"); }
   const fl = hero("front", "FRONT", "Front locker", "Front locker: both front wheels turn together", () => game.toggleLock("front"), kit.fl);
   const rl = hero("rear", "REAR", "Rear locker", "Rear locker: both rear wheels turn together", () => game.toggleLock("rear"), kit.rl);
   const ta = hero("turn", "TURN", "Trail turn assist", "Trail turn assist: at full lock under 12 mph it brakes the inside rear wheel so the rig pivots round it. Lockers must be off.", () => game.toggleTurnAssist(), kit.turn);
@@ -130,7 +131,7 @@ export function buildDash(game) {
       tc.setAttribute("aria-label", "Transfer case, " + v.tc);
       const P = PRESSURES[v.pressure]; needle.style.transform = `rotate(${NEEDLE[v.pressure]}deg)`; psi.textContent = P.psi + " PSI";
       tp.setAttribute("aria-label", `Tire pressure ${P.psi} psi, ${P.name}. Tap to change.`);
-      [[fl, v.frontLock, !v.canLock(true)], [rl, v.rearLock, false], [sw, v.sway, v.tc === "2H"], [ta, v.turnAssist, v.tc === "2H" || v.frontLock || v.rearLock]].forEach(([b, on, locked]) => {
+      [[fl, v.frontLock, !v.canLock(true)], [rl, v.rearLock, false], [sw, v.sway, !kit.swayAuto && v.tc === "2H"], [ta, v.turnAssist, v.tc === "2H" || v.frontLock || v.rearLock]].forEach(([b, on, locked]) => {
         if (!b) return;
         b.setAttribute("aria-pressed", !!on); b.classList.toggle("locked", locked && !on);
       });

@@ -10,7 +10,8 @@
 //             ["4H"]            all-wheel drive, no low range: no transfer-case lever at all
 //             ["2H"]            rear-wheel drive only: no lever at all
 //   fl, rl  a front / rear locking differential the driver can switch
-//   sway    a sway bar the driver can free, or a suspension that frees it by itself off road (the key stands in for it)
+//   sway    a sway bar the driver can free; "auto" for a suspension that frees its roll bars by itself off road: the key
+//           stays, reads AUTO, cannot be pressed and lights while the bars are free (the owner, 2026-12-24)
 //   turn    a brake-pivot turn assist (Ford's Trail Turn Assist)
 //   crawl   an off-road cruise control that needs low range (Trail Control, Crawl Control, Selec-Speed Control ...)
 //   modes   a terrain-mode selector (G.O.A.T. Modes, Multi-Terrain Select, Terrain Response ...)
@@ -41,14 +42,14 @@ export const STOCK = {
   "toyota-trd-pro": { ranges: PT, rl: true, sway: true, crawl: true, modes: true, tcs: true, has: "Part-time four-wheel drive with low range, locking rear differential, Stabilizer Disconnect, CRAWL Control, Multi-Terrain Select. No front locker.",
     src: "Toyota 2025 4Runner sales product guide: TRD Pro \"PT 4WD\", locking rear differential, MTS and CRAWL standard, SDM \"standard on Trailhunter and TRD Pro\"" },
   "lexus-gx": { ranges: FT, rl: true, sway: true, crawl: true, modes: true, tcs: true, has: "Full-time four-wheel drive with low range and a locking Torsen centre differential, locking rear differential, E-KDSS, Crawl Control, Multi-Terrain Select. No front locker.",
-    src: "Lexus pressroom, 2024 GX: full-time 4WD, Torsen locking centre diff, rear locker and E-KDSS on Overtrail, Crawl Control in L4, MTS", unsure: "E-KDSS frees the stabilizer bars by itself; the sway key stands in for it" },
+    src: "Lexus pressroom, 2024 GX: full-time 4WD, Torsen locking centre diff, rear locker and E-KDSS on Overtrail, Crawl Control in L4, MTS", unsure: "E-KDSS works the stabilizer bars by itself on the real one; the owner asked for the key to stay selectable" },
   "suzuki-jimny": { ranges: PT, tcs: true, has: "Part-time four-wheel drive with a low-range transfer gear, brake LSD traction control. No lockers.",
     src: "globalsuzuki.com Jimny: low-range transfer gear, brake LSD traction control, hill descent control, rigid axles", unsure: "the page shows 4L only; 2H and 4H are from memory" },
-  "mercedes-g-class": { ranges: FT, fl: true, rl: true, sway: true, modes: true, tcs: true, has: "Four-wheel drive with low range and three locking differentials, AMG Active Ride Control, Trail, Sand and Rock programs. No crawl control.",
-    src: "Edmunds 2025 AMG G 63 first drive (\"three locking differentials and a low-range four-wheel-drive system\", hydraulic roll stabilization); Mercedes G-Class story page (Trail, Rock and Sand programmes)", unsure: "that the four-wheel drive is permanent is from memory; Active Ride Control frees the roll bars by itself and the sway key stands in for it" },
-  "defender-new": { ranges: FT, rl: true, sway: true, crawl: true, modes: true, tcs: true, has: "Permanent all-wheel drive with low range, active locking centre and rear differentials, 6D Dynamics suspension with no anti-roll bars, Terrain Response. No front locker.",
+  "mercedes-g-class": { ranges: FT, fl: true, rl: true, sway: "auto", modes: true, tcs: true, has: "Four-wheel drive with low range and three locking differentials, AMG Active Ride Control, Trail, Sand and Rock programs. No crawl control.",
+    src: "Edmunds 2025 AMG G 63 first drive (\"three locking differentials and a low-range four-wheel-drive system\", hydraulic roll stabilization); Mercedes G-Class story page (Trail, Rock and Sand programmes)", unsure: "that the four-wheel drive is permanent is from memory" },
+  "defender-new": { ranges: FT, rl: true, sway: "auto", crawl: true, modes: true, tcs: true, has: "Permanent all-wheel drive with low range, active locking centre and rear differentials, 6D Dynamics suspension with no anti-roll bars, Terrain Response. No front locker.",
     src: "PistonHeads OCTA review: \"selectable high and low range transfer case\", \"anti-roll bars are gone completely, replaced by the 6D Dynamics system\", Terrain Response modes", unsure: "the active rear locker and All Terrain Progress Control are from memory; the rear locker works by itself on the real car" },
-  "rivian-r1t": { ranges: AWD, tv: true, sway: true, modes: true, tcs: true, has: "Four motors, one for each wheel: no transfer case, no low range and no lockers to switch. Drive modes including Rock Crawl.",
+  "rivian-r1t": { ranges: AWD, tv: true, sway: "auto", modes: true, tcs: true, has: "Four motors, one for each wheel: no transfer case, no low range and no lockers to switch. Drive modes including Rock Crawl.",
     src: "rivian.com drive systems article: Quad drive modes (All-Terrain, Rock Crawl, Rally, Drift, Soft Sand), \"torque control at each wheel\"", unsure: "no lockers, no low range and the hydraulic roll control (in place of anti-roll bars) are from memory" },
   "gmc-hummer-ev": { ranges: AWD, fl: true, rl: true, modes: true, tcs: true, has: "Three motors, no low range. Locking front and rear differentials, 4 Wheel Steer and CrabWalk, Extract Mode, Terrain Mode.",
     src: "gmc.com Hummer EV 2X/3X page: \"electronically locking front- and rear-differentials\", CrabWalk, 4-Wheel Steer, Extract Mode, five drive modes", unsure: "the page is silent on low range (none, from memory); four-wheel steering is not in the game" },
@@ -86,14 +87,14 @@ export const STOCK = {
 STOCK.batpod = { ranges: RWD, has: "One driven rear tyre.", src: "none", unsure: "everything" };
 
 // Everything, as every rig has had it until now.
-export const FULL_KIT = Object.freeze({ stock: false, ranges: PT, fl: true, rl: true, sway: true, turn: true, crawl: true, modes: true, tcs: true, lsd: false, tv: false });
+export const FULL_KIT = Object.freeze({ stock: false, ranges: PT, fl: true, rl: true, sway: true, turn: true, crawl: true, modes: true, tcs: true, lsd: false, tv: false, swayAuto: false });
 const hasId = (gearIds, id) => !!gearIds && (gearIds.has ? gearIds.has(id) : gearIds.indexOf(id) >= 0);
 // What a build can do: the full kit, or with "stock" among its gear ids only what the rig really has. A rig that is
 // not in the table yet keeps the full kit, so a new rig never breaks.
 export function kitOf(rig, gearIds) {
   const s = hasId(gearIds, "stock") && rig && STOCK[rig.id];
   if (!s) return FULL_KIT;
-  return { stock: true, ranges: s.ranges, fl: !!s.fl, rl: !!s.rl, sway: !!s.sway, turn: !!s.turn, crawl: !!s.crawl && s.ranges.indexOf("4L") >= 0, modes: !!s.modes, tcs: !!s.tcs, lsd: !!s.lsd, tv: !!s.tv };
+  return { stock: true, ranges: s.ranges, fl: !!s.fl, rl: !!s.rl, sway: !!s.sway, swayAuto: s.sway === "auto", turn: !!s.turn, crawl: !!s.crawl && s.ranges.indexOf("4L") >= 0, modes: !!s.modes, tcs: !!s.tcs, lsd: !!s.lsd, tv: !!s.tv };
 }
 export const DRIVE_NAME = k => k.ranges.length > 1 ? "" : k.ranges[0] === "2H" ? "RWD" : "AWD";
 // The Garage's line under the switch: the controls a rig keeps and the ones it loses.
@@ -102,6 +103,6 @@ export function stockSummary(rig) {
   const k = kitOf(rig, ["stock"]), keeps = [], loses = [];
   (k.ranges.length > 1 ? keeps : loses).push(k.ranges.length === 3 ? "2H, 4H and 4L" : k.ranges.length === 2 ? "4H and 4L" : "transfer case");
   if (k.ranges.length === 2) loses.push("2H");
-  [["fl", "front locker"], ["rl", "rear locker"], ["sway", "sway bar disconnect"], ["turn", "turn assist"], ["crawl", /^(toyota|lexus)/.test(rig.id) ? "crawl control" : "trail control"], ["modes", "terrain modes"]].forEach(([p, n]) => (k[p] ? keeps : loses).push(n));
+  [["fl", "front locker"], ["rl", "rear locker"], ["sway", k.swayAuto ? "sway bars that free themselves" : "sway bar disconnect"], ["turn", "turn assist"], ["crawl", /^(toyota|lexus)/.test(rig.id) ? "crawl control" : "trail control"], ["modes", "terrain modes"]].forEach(([p, n]) => (k[p] ? keeps : loses).push(n));
   return { has: s.has, keeps, loses, unsure: s.unsure || "", drive: DRIVE_NAME(k) };
 }
