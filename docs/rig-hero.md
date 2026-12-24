@@ -750,7 +750,7 @@ The fourth entry under Tracks is not a real place: a stadium floor, 124 by 80 m 
   try, a filtered drone: "That doesn't really sound like people, keep trying"). No sound files. Every voice is sung by a
   small model of a throat and mouth (`sing`): the buzz of the vocal folds at a moving, slightly unsteady pitch, with
   breath, through the four resonances of a mouth on a vowel (`VOW`), which move as the vowel changes; men, women and
-  children differ in pitch and mouth length. While the arena loads `bakeCrowd` makes, from that: people talking
+  children differ in pitch and mouth length. While the arena loads `bakeCrowd` makes, from that: people talking, all far off (the owner on near talkers: "a weird bumbling noise"; made-up syllables heard close are babble)
   (syllables, pauses, consonants; the murmur), 240 shouts of "yeah", "wooo" and "aaah" (the roar, heard through a filter
   that opens as it gets louder, "oooh" to "aaah"), one falling "ohhh" from a hundred people, a few single shouts, and claps.
   Three numbers move the levels: the baseline murmur; `excite`, what is happening now (air time, how far round a

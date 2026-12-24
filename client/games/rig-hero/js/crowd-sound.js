@@ -56,9 +56,11 @@ function sing(d, start, wrap, v, R) {
 // Who is shouting: a man, a woman or a child, and how.
 function person(R) { const k = R(); return k < 0.5 ? { f0: 120 + R() * 60, tract: 0.96 + R() * 0.1 } : k < 0.88 ? { f0: 200 + R() * 80, tract: 1.12 + R() * 0.1 } : { f0: 270 + R() * 70, tract: 1.26 + R() * 0.1 }; }
 function shout(R, kind) {
-  const p = person(R), k = kind || (R() < 0.45 ? "yeah" : R() < 0.2 ? "woo" : "aah"), v = { tract: p.tract, amp: 0.4 + R() * 0.6, rough: 0.02 + R() * 0.05, breath: 0.1 + R() * 0.2, tilt: 2000 + R() * 1600, vib: 0.003 + R() * 0.004 };
+  const p = person(R), k = kind || (R() < 0.4 ? "yeah" : R() < 0.2 ? "woo" : R() < 0.2 ? "wow" : R() < 0.15 ? "hey" : "aah"), v = { tract: p.tract, amp: 0.25 + Math.pow(R(), 3) * 1.5, rough: 0.02 + R() * 0.05, breath: 0.1 + R() * 0.2, tilt: 2000 + R() * 1600, vib: 0.003 + R() * 0.004 };
   if (k === "yeah") { v.dur = 0.5 + R() * 0.8; v.f0 = p.f0 * (1.45 + R() * 0.5); v.pitch = [[0, 0.85], [0.18, 1.12], [0.5, 1], [1, 0.72 + R() * 0.15]]; v.vowels = [[0, "i"], [0.1, "e"], [0.35, "ae"], [1, "a"]]; v.env = [[0, 0], [0.06, 1], [0.55, 0.8], [1, 0]]; }
   else if (k === "woo") { v.dur = 0.45 + R() * 0.7; v.f0 = Math.min(820, p.f0 * (2.4 + R() * 0.8)); v.pitch = [[0, 0.6], [0.2, 1.1], [0.45, 1], [1, 0.45 + R() * 0.2]]; v.amp *= 0.4; v.vowels = [[0, "u"], [1, "u"]]; v.env = [[0, 0], [0.1, 1], [0.7, 0.85], [1, 0]]; v.breath *= 1.3; v.tilt = 1500 + R() * 800; }
+  else if (k === "wow") { v.dur = 0.5 + R() * 0.5; v.f0 = p.f0 * (1.5 + R() * 0.5); v.pitch = [[0, 0.8], [0.3, 1.15], [1, 0.7]]; v.vowels = [[0, "u"], [0.3, "a"], [0.7, "a"], [1, "u"]]; v.env = [[0, 0], [0.15, 1], [0.7, 0.8], [1, 0]]; }
+  else if (k === "hey") { v.dur = 0.3 + R() * 0.3; v.f0 = p.f0 * (1.6 + R() * 0.5); v.pitch = [[0, 1], [0.3, 1.1], [1, 0.85]]; v.vowels = [[0, "e"], [0.6, "e"], [1, "i"]]; v.env = [[0, 0], [0.08, 1], [0.6, 0.8], [1, 0]]; v.breath += 0.15; }
   else { v.dur = 0.9 + R() * 1.4; v.f0 = p.f0 * (1.5 + R() * 0.6); v.pitch = [[0, 0.9], [0.12, 1.06], [0.7, 1], [1, 0.82]]; v.vowels = [[0, "uh"], [0.12, "a"], [0.8, "a"], [1, "uh"]]; v.env = [[0, 0], [0.08, 1], [0.3, 0.75 + R() * 0.25], [0.75, 0.7], [1, 0]]; }
   return v;
 }
@@ -81,7 +83,7 @@ const level = (d, to) => { let q = 0; for (let i = 0; i < d.length; i++) q += d[
 function talkLoop(secs, n, seed) {
   const d = new Float32Array(Math.floor(SR * secs)), R = rnd(seed), names = Object.keys(VOW);
   for (let p = 0; p < n; p++) {
-    const who = person(R), amp = p < 7 ? 1.5 : 0.3 + R() * 0.4; let t = R() * secs;      // a few are near enough to almost follow, the rest are the room
+    const who = person(R), amp = 0.3 + R() * 0.4; let t = R() * secs;      // nobody near enough to follow (made-up syllables heard close are babble): all of them are the room
     for (let said = 0; said < secs * 0.62;) {
       const syl = 3 + (R() * 6 | 0), dur = syl * (0.15 + R() * 0.08), pitch = [], vowels = [], env = [];
       for (let k = 0; k < syl; k++) { const a = k / syl, b = (k + 1) / syl, m = (a + b) / 2, acc = 1.12 - 0.22 * a + (R() < 0.3 ? 0.14 : 0) + (R() - 0.5) * 0.08;
@@ -93,7 +95,7 @@ function talkLoop(secs, n, seed) {
       said += dur; t += dur + 0.25 + R() * 1.1;
     }
   }
-  return level(hall(d, 0.5, 1.5, true), 0.1);
+  return level(hall(d, 0.75, 1.8, true), 0.1);
 }
 function roarLoop(secs, n, seed) {
   const d = new Float32Array(Math.floor(SR * secs)), R = rnd(seed);
@@ -110,7 +112,7 @@ function ohhShot(n, seed) {
 // Single voices close by.
 function shoutShots(seed) {
   const R = rnd(seed), out = [];
-  for (const kind of ["woo", "yeah", "woo", "aah", "yeah", "woo"]) { const d = new Float32Array(Math.floor(SR * 2.4)), v = shout(R, kind); v.amp = 1; sing(d, 200, false, v, R); out.push(level(hall(d, 0.25, 1.2, false), 0.09)); }
+  for (const kind of ["woo", "yeah", "wow", "aah", "yeah", "woo", "hey", "yeah", "wow", "aah"]) { const d = new Float32Array(Math.floor(SR * 2.4)), v = shout(R, kind); v.amp = 1; sing(d, 200, false, v, R); out.push(level(hall(d, 0.25, 1.2, false), 0.09)); }
   return out;
 }
 function clapsLoop(secs, n, seed) {
@@ -124,7 +126,7 @@ function clapsLoop(secs, n, seed) {
 }
 
 // The loops, worked out ahead of time (the arena does it while the trail loads, so the first touch of the gas does not stutter).
-export function bakeCrowd() { return { talk: talkLoop(7, 34, 5), roar: roarLoop(6, 240, 7), ohh: ohhShot(100, 11), shouts: shoutShots(17), claps: clapsLoop(3, 2200, 13) }; }
+export function bakeCrowd() { return { talk: talkLoop(7, 60, 5), roar: roarLoop(6, 240, 7), ohh: ohhShot(100, 11), shouts: shoutShots(17), claps: clapsLoop(3, 2200, 13) }; }
 
 export class CrowdSound {
   // ctx: the game's audio context; dest: where to play (the game's master gain); noise: the game's white noise loop; loops: from bakeCrowd()
@@ -137,7 +139,7 @@ export class CrowdSound {
     const loop = (buf, rate, at) => { const n = c.createBufferSource(); n.buffer = buf; n.loop = true; n.playbackRate.value = rate; n.start(0, at % buf.duration); this.srcs.push(n); return n; };
     const chain = (src, type, f, q, gain) => { const fl = c.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = c.createGain(); g.gain.value = gain; src.connect(fl); fl.connect(g); g.connect(out); this.nodes.push(fl, g); return [fl, g]; };
     // the murmur: people talking, heard from across the arena (the top rolled off), and the air of a big room under them
-    [, this.gMur] = chain(loop(toBuf(L.talk), 1, 0), "lowpass", 2400, 0.5, 0);
+    [, this.gMur] = chain(loop(toBuf(L.talk), 1, 0), "lowpass", 1500, 0.5, 0);
     [, this.gBed] = chain(loop(noise, 1, 0.3), "bandpass", 420, 0.5, 0);
     // the roar: the shouts twice over, the second copy a little slower (bigger people, and no shout heard twice together).
     // Quiet, it is heard through a closed filter, an "oooh"; the louder it gets the more it opens
@@ -151,7 +153,7 @@ export class CrowdSound {
     k = clamp(k, 0, 1);
     if (k * 1.02 < this.cheerE) { this.clapE = Math.max(this.clapE, k); return; }      // a small one inside a big one changes nothing
     this.cheerE = Math.max(this.cheerE, k); this.cheerDecay = 0.9 + k * 2.6; this.clapE = Math.max(this.clapE, 0.25 + 0.75 * k); this.groanT = 0;
-    const n = 1 + Math.round(k * 5); for (let i = 0; i < n; i++) this._shout(0.1 + Math.random() * (0.6 + k * 1.6), 0.5 + 0.5 * k);
+    const n = 2 + Math.round(k * 7); for (let i = 0; i < n; i++) this._shout(0.05 + Math.random() * (0.6 + k * 1.8), 0.6 + 0.6 * k);
   }
   // one voice close by, somewhere in the stands
   _shout(after, vol) {
@@ -174,19 +176,19 @@ export class CrowdSound {
     this.clapE = Math.max(0, this.clapE - dt / (2.2 + this.cheerDecay));
     if (this.groanT > 0) this.groanT -= dt;
     // a crowd breathes: its level drifts a little all the time
-    this.wobT -= dt; if (this.wobT <= 0) { this.wobT = 0.25 + Math.random() * 0.5; this.wobTo = Math.random(); } this.wob += ((this.wobTo || 0.5) - this.wob) * Math.min(1, dt * 2);
-    const w = 0.85 + 0.3 * this.wob, hush = this.groanT > 0 ? 0.45 : 1;
+    this.wobT -= dt; if (this.wobT <= 0) { this.wobT = 1 + Math.random() * 1.5; this.wobTo = Math.random(); } this.wob += ((this.wobTo || 0.5) - this.wob) * Math.min(1, dt * 0.8);
+    const w = 0.92 + 0.16 * this.wob, hush = this.groanT > 0 ? 0.45 : 1;
     const loud = this.lvl = clamp(Math.max(this.cheerE, this.excite * 0.6) * hush, 0, 1), set = (g, v, tc = 0.09) => g.gain.setTargetAtTime(v, t, tc);
     set(this.gMur, (MUR + MUR * 0.5 * this.excite) * w * (1 - 0.5 * loud)); set(this.gBed, 0.03);
     const pw = Math.pow(loud, 1.25); set(this.gA1, (pw * ROAR + this.excite * ROAR * 0.04) * w); set(this.gA2, (pw * ROAR * 0.8 + this.excite * ROAR * 0.04) * w);
     set(this.gClap, this.clapE * (0.5 + 0.7 * (1 - loud)) * hush * CLAP, 0.15);
     // louder is also more open: people go from "oooh" to "aaah"
-    const open = 1100 + 5400 * Math.pow(loud, 0.7); this.fA1.frequency.setTargetAtTime(open, t, 0.2); this.fA2.frequency.setTargetAtTime(open, t, 0.2);
+    const open = 2000 + 4500 * Math.pow(loud, 0.7); this.fA1.frequency.setTargetAtTime(open, t, 0.2); this.fA2.frequency.setTargetAtTime(open, t, 0.2);
     // now and then somebody shouts by themselves while something is going on
-    this.shoutT -= dt * (0.3 + loud * 3); if (this.shoutT <= 0) { this.shoutT = 1.5 + Math.random() * 3; if (loud > 0.12) this._shout(0, 0.3 + 0.5 * loud); }
+    this.shoutT -= dt * (0.3 + loud * 3); if (this.shoutT <= 0) { this.shoutT = 1.5 + Math.random() * 3; this._shout(0, loud > 0.12 ? 0.35 + 0.6 * loud : 0.1); }      // and, far off and seldom, even when nothing is
     // heard only while the game is running: each frame renews the sound for half a second, so a pause fades it out
     const o = this.out.gain; o.cancelScheduledValues(t); o.setTargetAtTime(0.75, t, 0.12); o.setTargetAtTime(0, t + 0.5, 0.25);
   }
   dispose() { for (const n of this.srcs) { try { n.stop(); } catch (e) {} n.disconnect(); } for (const n of this.nodes) n.disconnect(); }
 }
-const MUR = 0.4, ROAR = 2.6, CLAP = 0.6;      // how loud the talk, the roar and the applause are against each other
+const MUR = 0.3, ROAR = 2.6, CLAP = 0.6;      // how loud the talk, the roar and the applause are against each other
