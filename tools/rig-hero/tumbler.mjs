@@ -15,6 +15,11 @@ const F = v.noseZ,
   aR = v.b - F,
   r = v.r,
   [kF, kR] = rig.wheelScale;
+// The model was first laid out from a nose 0.62 m ahead of the front axle. The film car's nose is far shorter, so
+// lengths below are measured from that datum, F0, and the hull starts at the axle line. All that reaches the
+// datum is the low carrier plate between the tyres, which is also what the approach angle is measured to.
+const F0 = -v.a - 0.62,
+  D = F - F0;
 
 const M = {
   paint: mat("Paint", 0x1b1c1f, 0.55, 0.5, { clearcoat: 0.6, clearcoatRoughness: 0.55 }),
@@ -40,19 +45,19 @@ const yA = v.hApp,
   yD = v.hDep,
   yB = v.hBelly;
 const SEC = [
-  [0.0, [[0, yA], [0.2, yA], [0.26, 0.6], [0.24, 0.7], [0.12, 0.75], [0, 0.77]]],
-  [0.16, [[0, yA], [0.26, yA], [0.33, 0.62], [0.31, 0.77], [0.15, 0.84], [0, 0.86]]],
-  [aF, [[0, 0.4], [0.3, 0.4], [0.42, 0.6], [0.4, 0.85], [0.2, 0.94], [0, 0.96]]],
-  [1.3, [[0, yB], [0.45, yB], [0.62, 0.58], [0.6, 0.9], [0.34, 0.99], [0, 1.0]]],
-  [1.75, [[0, yB], [0.6, yB], [1.04, 0.52], [1.08, 0.86], [0.62, 1.04], [0, 1.06]]],
+  [0.5, [[0, 0.42], [0.14, 0.42], [0.18, 0.5], [0.17, 0.56], [0.09, 0.6], [0, 0.61]]],
+  [0.66, [[0, 0.4], [0.2, 0.4], [0.25, 0.54], [0.24, 0.66], [0.12, 0.72], [0, 0.74]]],
+  [0.86, [[0, 0.4], [0.26, 0.4], [0.31, 0.56], [0.3, 0.8], [0.16, 0.9], [0, 0.92]]],
+  [1.14, [[0, yB], [0.36, yB], [0.43, 0.55], [0.42, 0.92], [0.26, 1.02], [0, 1.03]]],
+  [1.44, [[0, yB], [0.6, yB], [1.02, 0.52], [1.06, 0.86], [0.62, 1.04], [0, 1.06]]],
   [2.1, [[0, yB], [0.62, yB], [1.12, 0.52], [1.15, 0.9], [0.66, 1.1], [0, 1.12]]],
   [2.88, [[0, yB], [0.62, yB], [1.12, 0.56], [1.13, 0.98], [0.62, 1.16], [0, 1.18]]],
   [3.04, [[0, 0.4], [0.4, 0.4], [0.47, 0.6], [0.47, 1.02], [0.4, 1.2], [0, 1.22]]],
   [4.2, [[0, 0.6], [0.38, 0.6], [0.46, 0.7], [0.46, 1.0], [0.38, 1.16], [0, 1.18]]],
   [4.45, [[0, yD], [0.37, yD], [0.44, 0.72], [0.44, 0.97], [0.36, 1.1], [0, 1.12]]],
-  [L, [[0, yD], [0.36, yD], [0.42, 0.72], [0.42, 0.95], [0.34, 1.05], [0, 1.06]]],
+  [L + D, [[0, yD], [0.36, yD], [0.42, 0.72], [0.42, 0.95], [0.34, 1.05], [0, 1.06]]],
 ];
-const P = (k, i) => [SEC[k][1][i][0], SEC[k][1][i][1], F + SEC[k][0]];
+const P = (k, i) => [SEC[k][1][i][0], SEC[k][1][i][1], F0 + SEC[k][0]];
 for (let k = 0; k < SEC.length - 1; k++)
   for (let i = 0; i < 5; i++) {
     const a = P(k, i),
@@ -126,14 +131,14 @@ for (let j = 0; j < 5; j++) plate(M.cabin, 7, 4, [[0.1 + j * 0.075, 0.25], [0.15
 {
   // Rings from the screen base back to the engine deck: [z, half width at sill, sill y, half width at roof, roof y].
   const C = [
-    [1.42, 0.3, 0.98, 0.3, 0.99],
-    [2.02, 0.5, 1.07, 0.3, 1.4],
-    [2.5, 0.52, 1.12, 0.33, rig.roof],
-    [2.95, 0.46, 1.16, 0.3, 1.44],
-    [3.5, 0.3, 1.2, 0.2, 1.26],
+    [0.98, 0.12, 1.0, 0.1, 1.02],
+    [1.5, 0.78, 1.0, 0.52, 1.4],
+    [2.0, 0.8, 1.06, 0.55, rig.roof],
+    [2.7, 0.62, 1.14, 0.4, 1.44],
+    [3.45, 0.3, 1.2, 0.2, 1.26],
   ];
-  const sill = (k, sx) => [sx * C[k][1], C[k][2], F + C[k][0]],
-    top = (k, sx) => [sx * C[k][3], C[k][4], F + C[k][0]];
+  const sill = (k, sx) => [sx * C[k][1], C[k][2], F0 + C[k][0]],
+    top = (k, sx) => [sx * C[k][3], C[k][4], F0 + C[k][0]];
   const mix = (a, b, t) => a.map((x, j) => x + (b[j] - x) * t);
   for (let k = 0; k < C.length - 1; k++) {
     both(M.paint, [top(k, 1), top(k, -1), top(k + 1, -1), top(k + 1, 1)]); // roof (the first span is the screen)
@@ -152,41 +157,35 @@ for (let j = 0; j < 5; j++) plate(M.cabin, 7, 4, [[0.1 + j * 0.075, 0.25], [0.15
     both(m, pts.map((p) => [p[0] + n.x * off, p[1] + n.y * off, p[2] + n.z * off]));
   };
   // The split windscreen: two panes with a centre bar, as on the film car.
-  const scr = (sx) => [sill(0, sx * 1), [0, C[0][4], F + C[0][0]], [0, C[1][4], F + C[1][0]], top(1, sx)];
   for (const sx of [-1, 1]) {
-    const q = [[sx * 0.04, 1.0, F + 1.46], [sx * 0.29, 1.0, F + 1.46], [sx * 0.29, 1.39, F + 2.0], [sx * 0.04, 1.39, F + 2.0]];
-    pane(M.trim, q, [0, 1, 0.05, 1], 0.004);
-    pane(M.glass, q, [0.08, 0.94, 0.2, 0.93], 0.01);
     // Side lights: a slit in the forward facet and a small quarter pane behind it.
     const s1 = [sill(1, sx), sill(2, sx), top(2, sx), top(1, sx)],
       s0 = [sill(0, sx), sill(1, sx), top(1, sx), top(0, sx)];
-    pane(M.trim, s1, [0.04, 0.96, 0.3, 0.96], 0.004);
-    pane(M.glass, s1, [0.1, 0.9, 0.42, 0.9], 0.01);
-    pane(M.trim, s0, [0.45, 0.98, 0.3, 0.9], 0.004);
-    pane(M.glass, s0, [0.55, 0.95, 0.4, 0.82], 0.01);
+    pane(M.trim, s1, [0.04, 0.9, 0.25, 0.92], 0.004);
+    pane(M.glass, s1, [0.1, 0.82, 0.36, 0.85], 0.01);
+    pane(M.trim, s0, [0.16, 0.97, 0.1, 0.95], 0.004);
+    pane(M.glass, s0, [0.24, 0.93, 0.2, 0.9], 0.01);
     pane(M.plate, [sill(2, sx), sill(3, sx), top(3, sx), top(2, sx)], [0.06, 0.94, 0.12, 0.9], 0.018);
     pane(M.plate, [sill(3, sx), sill(4, sx), top(4, sx), top(3, sx)], [0.06, 0.9, 0.15, 0.85], 0.015);
   }
-  void scr;
   for (let k = 1; k < 4; k++) pane(M.plate, [top(k, -1), top(k, 1), top(k + 1, 1), top(k + 1, -1)].map((p) => p), [0.1, 0.9, 0.08, 0.92], 0.018);
-  box(M.trim, 0, 1.2, F + 1.73, 0.03, 0.03, 0.68, 0.627); // centre bar of the screen
 }
 // ---------------------------------------------------------------- flank armour: the big wedge plates each side
 for (const sx of [-1, 1]) {
   const X = sx * 1.2;
   // A forward-pointing wedge standing off the hull side, with a skirt under it.
-  const w = [[X, 0.5, F + 1.42], [X + sx * 0.04, 0.42, F + 2.86], [X + sx * 0.02, 1.02, F + 2.9], [X - sx * 0.02, 0.9, F + 2.0]];
+  const w = [[X - sx * 0.1, 0.36, F0 + 1.36], [X + sx * 0.04, 0.42, F0 + 2.86], [X + sx * 0.02, 1.02, F0 + 2.9], [X - sx * 0.12, 1.0, F0 + 1.44]];
   const inn = w.map((p) => [p[0] - sx * 0.05, p[1], p[2]]);
   both(M.paint, sx > 0 ? w : w.slice().reverse());
   for (let j = 0; j < 4; j++) both(M.paint, sx > 0 ? [w[j], inn[j], inn[(j + 1) % 4], w[(j + 1) % 4]] : [w[j], w[(j + 1) % 4], inn[(j + 1) % 4], inn[j]]);
-  const pl = [[X + sx * 0.012, 0.58, F + 1.68], [X + sx * 0.05, 0.5, F + 2.78], [X + sx * 0.032, 0.94, F + 2.82], [X + sx * 0.0, 0.86, F + 2.06]];
+  const pl = [[X - sx * 0.07, 0.46, F0 + 1.52], [X + sx * 0.05, 0.5, F0 + 2.78], [X + sx * 0.032, 0.94, F0 + 2.82], [X - sx * 0.09, 0.92, F0 + 1.58]];
   both(M.plate, sx > 0 ? pl : pl.slice().reverse());
   // The second, smaller blade ahead of the rear tyre, leaning out.
-  const b2 = [[sx * 1.16, 0.98, F + 2.3], [sx * 1.3, 0.9, F + 2.94], [sx * 1.3, 1.3, F + 3.0], [sx * 1.14, 1.12, F + 2.5]];
+  const b2 = [[sx * 1.16, 0.98, F0 + 2.3], [sx * 1.3, 0.9, F0 + 2.94], [sx * 1.3, 1.3, F0 + 3.0], [sx * 1.14, 1.12, F0 + 2.5]];
   both(M.paint, sx > 0 ? b2 : b2.slice().reverse());
   both(M.paint, (sx > 0 ? b2.slice().reverse() : b2).map((p) => [p[0] - sx * 0.03, p[1], p[2]]));
-  rod(M.steel, [sx * 1.05, 0.7, F + 1.9], [X, 0.7, F + 1.9], 0.02, 6);
-  rod(M.steel, [sx * 1.05, 0.7, F + 2.7], [X, 0.7, F + 2.7], 0.02, 6);
+  rod(M.steel, [sx * 1.05, 0.7, F0 + 1.9], [X, 0.7, F0 + 1.9], 0.02, 6);
+  rod(M.steel, [sx * 1.05, 0.7, F0 + 2.7], [X, 0.7, F0 + 2.7], 0.02, 6);
 }
 // ---------------------------------------------------------------- pods, wings and flaps round the rear tyres
 const zR = F + aR,
@@ -197,7 +196,7 @@ const zR = F + aR,
   const x0 = 0.5,
     x1 = 1.4;
   const g = [
-    [[x0, 1.06, F + 2.9], [x1 - 0.05, 0.98, F + 2.9], [x1, topR + 0.1, zR - 0.42], [x0, topR + 0.2, zR - 0.42]],
+    [[x0, 1.06, F0 + 2.9], [x1 - 0.05, 0.98, F0 + 2.9], [x1, topR + 0.1, zR - 0.42], [x0, topR + 0.2, zR - 0.42]],
     [[x0, topR + 0.2, zR - 0.42], [x1, topR + 0.1, zR - 0.42], [x1, topR + 0.07, zR + 0.36], [x0, topR + 0.17, zR + 0.36]],
     [[x0, topR + 0.17, zR + 0.36], [x1, topR + 0.07, zR + 0.36], [x1 - 0.06, topR - 0.1, zR + 0.74], [x0, topR - 0.02, zR + 0.74]],
   ];
@@ -223,13 +222,13 @@ const zR = F + aR,
       rod(M.steel, [x, topR - 0.02, zR + 0.5], [x, topR + 0.16 - j * 0.03, zR + 0.56], 0.012, 6);
     }
   // Top wing across the spine, on two posts.
-  box(M.paint, 0, 1.33, F + 4.28, 0.82, 0.03, 0.34, -0.2);
-  box(M.plate, 0, 1.347, F + 4.28, 0.7, 0.012, 0.26, -0.2);
-  for (const sx of [-1, 1]) rod(M.steel, [sx * 0.28, 1.14, F + 4.22], [sx * 0.28, 1.32, F + 4.3], 0.018, 6);
+  box(M.paint, 0, 1.33, F0 + 4.28, 0.82, 0.03, 0.34, -0.2);
+  box(M.plate, 0, 1.347, F0 + 4.28, 0.7, 0.012, 0.26, -0.2);
+  for (const sx of [-1, 1]) rod(M.steel, [sx * 0.28, 1.14, F0 + 4.22], [sx * 0.28, 1.32, F0 + 4.3], 0.018, 6);
   for (const sx of [-1, 1]) {
-    rod(M.steel, [sx * 0.34, 1.22, F + 3.3], [sx * 0.5, 1.52, F + 3.75], 0.016, 6);
-    rod(M.steel, [sx * 0.5, 1.52, F + 3.75], [sx * 0.56, 1.5, F + 4.5], 0.016, 6);
-    rod(M.steel, [sx * 0.56, 1.5, F + 4.5], [sx * 0.5, topR + 0.18, zR + 0.3], 0.016, 6);
+    rod(M.steel, [sx * 0.34, 1.22, F0 + 3.3], [sx * 0.5, 1.52, F0 + 3.75], 0.016, 6);
+    rod(M.steel, [sx * 0.5, 1.52, F0 + 3.75], [sx * 0.56, 1.5, F0 + 4.5], 0.016, 6);
+    rod(M.steel, [sx * 0.56, 1.5, F0 + 4.5], [sx * 0.5, topR + 0.18, zR + 0.3], 0.016, 6);
   }
 }
 // ---------------------------------------------------------------- tail: the jet nozzle and lamps
@@ -255,20 +254,25 @@ const zR = F + aR,
 const IN = 0.3;
 for (const sx of [-1, 1]) {
   const hub = [sx * (v.wheels[1].lx - IN - 0.24), r * kF, F + aF],
-    hi = [sx * 0.4, 0.84, 0],
-    lo = [sx * 0.41, 0.52, 0];
+    hi = [sx * 0.2, 0.62, 0],
+    lo = [sx * 0.2, 0.46, 0];
   for (const dz of [-0.22, 0.2]) {
     rod(M.steel, [hi[0], hi[1], F + aF + dz], [hub[0], hub[1] + 0.13, hub[2]], 0.024, 8);
     rod(M.steel, [lo[0], lo[1], F + aF + dz * 1.3], [hub[0], hub[1] - 0.14, hub[2]], 0.03, 8);
   }
-  rod(M.alloy, [sx * 0.4, 0.7, F + aF - 0.26], [hub[0], hub[1], hub[2] - 0.12], 0.014, 6); // steering link
+  rod(M.alloy, [sx * 0.27, 0.62, F + aF - 0.14], [hub[0], hub[1], hub[2] - 0.12], 0.014, 6); // steering link
   rod(M.steel, [hub[0], hub[1] - 0.16, hub[2]], [hub[0], hub[1] + 0.16, hub[2]], 0.035, 8); // upright
   // Long-travel damper leaning in to the top of the nose.
-  rod(M.alloy, [sx * 0.33, 0.93, F + aF + 0.06], [hub[0] - sx * 0.08, hub[1] - 0.1, hub[2] + 0.02], 0.03, 10);
-  rod(M.trim, [sx * 0.33, 0.93, F + aF + 0.06], [sx * (0.33 + (Math.abs(hub[0]) - 0.41) * 0.5), (0.93 + hub[1] - 0.1) / 2, F + aF + 0.04], 0.045, 10);
+  rod(M.alloy, [sx * 0.3, 0.88, F + aF + 0.34], [hub[0] - sx * 0.08, hub[1] - 0.1, hub[2] + 0.02], 0.03, 10);
+  rod(M.trim, [sx * 0.3, 0.88, F + aF + 0.34], [sx * (0.27 + (Math.abs(hub[0]) - 0.35) * 0.5), (0.9 + hub[1] - 0.1) / 2, F + aF + 0.04], 0.045, 10);
 }
+// The carrier plate low between the front tyres, with its lugs and the number plate.
+box(M.trim, 0, yA + 0.012, F + 0.3, 0.44, 0.02, 0.6);
+box(M.trim, 0, yA + 0.06, F + 0.5, 0.36, 0.1, 0.1);
+box(M.plate, 0, yA + 0.06, F + 0.012, 0.26, 0.07, 0.006);
+for (const sx of [-1, 1]) box(M.trim, sx * 0.18, yA + 0.045, F + 0.06, 0.03, 0.06, 0.1);
 // Belly pan under the cabin.
-box(M.steel, 0, yB + 0.012, F + 2.1, 1.0, 0.02, 1.4);
+box(M.steel, 0, yB + 0.012, F0 + 2.1, 1.0, 0.02, 1.4);
 
 const root = Object.assign(new T.Group(), { name: rig.id }),
   body = Object.assign(new T.Group(), { name: "Body" });
