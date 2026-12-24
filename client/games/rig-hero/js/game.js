@@ -170,6 +170,7 @@ export class Game {
     for (const code of this.input.take()) this._key(code);
     let inp = this.input.read(dt, v.fwdSpeed);
     if (this.app.hooks && this.app.hooks.input) inp = this.app.hooks.input(this, dt) || inp;
+    this._pad(dt, inp);
     if (this.drag) inp = this.drag.hold(inp);
     if (this.air && (this.air.t -= dt) <= 0) { v.pressure = this.air.i; this.air = null; for (const wh of v.wheels) wh.flat = wh.flat; this.hud.sync(); }
     if (this.busy > 0 || this.done) { inp = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true }; if (this.busy > 0) { this.busy -= dt; if (this.busy <= 0) this._busyDone(); } }
@@ -216,7 +217,7 @@ export class Game {
     else if (!this.done && !this.play && this.s >= w.length - 8) this._finish();
     // events from the physics
     for (const e of v.events) {
-      if (e.type === "hit") { this.sound.thump(e.amount); if (e.amount > 1.5 && navigator.vibrate && this.settings.sound !== false) navigator.vibrate(Math.min(60, 12 + e.amount * 8)); if (e.amount > 2.5) this.hud.say(e.kind === "roof" ? "The roof took that one." : e.kind === "landing" ? "Hard landing." : e.kind === "water" ? "Water in the engine. It'll restart in a few seconds." : "That hit the " + (e.kind === "belly" || e.kind === "diff" || e.kind === "rocker" ? "underside" : e.kind) + ".", 2.5); }
+      if (e.type === "hit") { this.sound.thump(e.amount); if (this.input.pads) this.input.pads.pulse(Math.min(1, 0.15 + e.amount / 4), 90 + Math.min(200, e.amount * 35)); if (e.amount > 1.5 && navigator.vibrate && this.settings.sound !== false) navigator.vibrate(Math.min(60, 12 + e.amount * 8)); if (e.amount > 2.5) this.hud.say(e.kind === "roof" ? "The roof took that one." : e.kind === "landing" ? "Hard landing." : e.kind === "water" ? "Water in the engine. It'll restart in a few seconds." : "That hit the " + (e.kind === "belly" || e.kind === "diff" || e.kind === "rocker" ? "underside" : e.kind) + ".", 2.5); }
             else if (e.type === "sway-auto") { this.hud.say("Sway bar reconnected at speed.", 3); this.hud.sync(); }
     }
     v.events.length = 0;
@@ -688,6 +689,21 @@ export class Game {
     this.skipped = true; this._spawn(Math.max(0, c.s - 10), true); this.hud.sync();
     this.hud.say("You are with " + c.name + ", part way down the trail. This run will not count as a time.", 5);
   }
+  // A controller in the hand (gamepad.js): the right stick looks around, one button looks behind, and the rumble
+  // carries what the rig is doing: the engine under load, tyres spinning or sliding, the limiter, a gear going in.
+  _pad(dt, inp) {
+    const P = this.input.pads; if (!P || !P.connected) { this.lookBack = false; return; }
+    const v = this.veh;
+    if (P.lookX || P.lookY) { this.orbit += P.lookX * 2.6 * dt; this.camPitch = Math.max(-0.2, Math.min(0.9, this.camPitch + P.lookY * 1.3 * dt)); this.orbitT = 1.2; }
+    this.lookBack = !!P.held.lookback;
+    if (this.paused || this.done || this.busy > 0) return P.quiet();
+    let spin = 0, on = 0; for (const w of v.wheels) if (w.contact) { on++; spin = Math.max(spin, Math.min(1, (w.spin || 0) / 3)); }
+    const sp = Math.abs(v.fwdSpeed), thr = Math.abs(inp.drive);
+    const eng = this.started && !v.ev && !(v.stalled > 0) ? 0.03 + 0.1 * v.rpm * (0.35 + 0.65 * thr) : 0, lim = !v.ev && v.rpm > 0.985 && thr > 0.5 ? 0.22 : 0;
+    const road = on ? Math.min(1, sp / 25) * 0.1 : 0, slide = on && inp.handbrake && sp > 2 ? 0.35 : 0, hard = on && inp.brake > 0.85 && sp > 4 ? 0.25 : 0;
+    P.rumble(eng + lim + spin * 0.45, road + spin * 0.25 + slide + hard * 0.6, spin * 0.6, Math.max(slide, hard));
+    if (v.gearNo !== this._padGear) { if (this._padGear !== undefined && !v.ev) P.pulse(0.22, 70); this._padGear = v.gearNo; }
+  }
   nextCamera() { this.cam = (this.cam + 1) % 4; this.orbit = 0; this.camPitch = 0; }
 
   _key(code) {
@@ -735,7 +751,7 @@ export class Game {
     if (this.orbitT > 0 && !this.drag) { this.orbitT -= dt; } else if (!this.drag) this.orbit *= 1 - Math.min(1, dt * 2.5);
     let dy = hd - this.camYaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
     this.camYaw += dy * (snap ? 1 : Math.min(1, dt * 3.2));
-    const yaw = this.camYaw + this.orbit;
+    const yaw = this.camYaw + this.orbit + (this.lookBack ? Math.PI : 0);
     let tx, ty, tz, lx, ly, lz;
     if (this.drone > 0 && this.droneT < DRONE_UP) {
       // lift-off: watch the drone climb away from the roof before the view cuts to its camera

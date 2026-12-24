@@ -6,6 +6,7 @@ import { TERRAIN_NAMES } from "./surfaces.js";
 import { curveOf } from "./powertrain.js";
 import { boxOf } from "./gearbox.js";
 import { Input } from "./input.js";
+import { PadUI } from "./pad-ui.js";
 import { Sound } from "./audio.js";
 import { Game } from "./game.js";
 import { fmtTime } from "./hud.js";
@@ -36,7 +37,7 @@ class App {
     if (this.save.gear.includes("v8-swap")) this.save.fit[this.save.rig] = Object.assign({ ind: "sc" }, this.save.fit[this.save.rig]);      // the old Supercharger card, now on the induction row
     for (const k in this.save.fit) { const f = this.save.fit[k]; if (f && f.tune >= 4) { f.tune = 3; if (!f.ind) f.ind = "sc"; } }      // the blower was briefly a fourth stage
     this.save.gear = this.save.gear.filter(g => GEAR_BY_ID[g] && !GEAR_BY_ID[g].off).slice(0, GEAR_SLOTS);
-    this.input = new Input(); this.sound = new Sound(); this.sound.on = this.settings.sound;
+    this.input = new Input(); this.padUI = new PadUI(this); this.sound = new Sound(); this.sound.on = this.settings.sound;
     for (const ev of ["pointerdown", "touchend", "keydown"]) window.addEventListener(ev, () => this.sound.unlock(), { capture: true, passive: true });
     this.hooks = null; this.game = null; this.state = null;
     this.params = new URLSearchParams(location.search);
@@ -348,6 +349,7 @@ class App {
     opt("Time of day", "time", [["trail", "Trail default"], ["morning", "Morning"], ["noon", "Noon"], ["golden", "Golden hour"], ["dusk", "Dusk"]]);
     opt("Weather", "weather", [["clear", "Clear"], ["overcast", "Overcast"], ["rain", "Rain"], ["snow", "Snow"]]);
     opt("Sound", "sound", [[true, "On"], [false, "Off"]]);
+    { const r = el("div", "row"), p = this.padUI.pads; r.append(el("span", "lab", "Controller"), btn(p.connected ? "Feel and buttons" : "Set up", "key-small", () => this.padUI.sheet())); rows.push(r); }
     return rows;
   }
   settingsSheet() { this.openSheet(el("h2", null, "Settings"), ...this.settingsRows(), el("p", "sub", "Graphics changes apply to the next run."), btn("Done", "key-amber", () => this.closeSheet())); }
@@ -355,10 +357,12 @@ class App {
     if (!on) return this.closeSheet();
     const g = this.game, help = el("div", "keys-help");
     [["W A S D", "Drive"], ["Space", "Handbrake"], ["1 2 3", "2H, 4H, 4L"], ["F  R", "Front and rear lockers"], ["B", "Sway bar"], ["N", "Turn assist"], ["K  [  ]", "Trail control, slower, faster"], ["T", "Tire pressure"], ["M", "Terrain mode"], ["X  V  H", "Winch, boards, dig"], ["Z", "Winch pull in"], ["J  U", "Convoy ahead or behind, tow strap"], ["Y", "Retry the obstacle"], ["O", "Skip to the next obstacle"], ["L", "Jump to the convoy rig"], ["C", "Camera"], ["⌫", "Back to trail"]].forEach(([k, t]) => { const kb = el("kbd", null, k); help.append(kb, el("span", null, t)); });
+    // with a controller in the hand, its layout comes first
+    if (this.padUI.pads.connected) { const ph = el("div", "keys-help pad-help"); this.padUI.helpRows().forEach(([k, t]) => ph.append(el("kbd", null, k), el("span", null, t))); this._padHelp = ph; } else this._padHelp = null;
     this.openSheet(el("h2", null, "Paused"), el("p", "sub", g.world.meta.name + " · " + fmtTime(g.clock)),
       btn("Resume", "key-amber", () => g.togglePause()),
       (() => { const r = el("div", "row"); r.append(btn("Last checkpoint", "", () => { g.togglePause(); g.reset(true); }), btn("Restart trail", "", () => { this.closeSheet(); this.drive(g.trailId); }), btn("Quit to trails", "", () => { this.closeSheet(); this.quit(); })); return r; })(),
-      ...this.settingsRows(k => { if (k === "units") g.hud.unit.textContent = this.settings.units === "km" ? "km/h" : "mph"; }), help);
+      ...this.settingsRows(k => { if (k === "units") g.hud.unit.textContent = this.settings.units === "km" ? "km/h" : "mph"; }), ...(this._padHelp ? [this._padHelp] : []), help);
   }
   // ---------------------------------------------------------------- online convoy: host a room or join one with its code
   _me() { return { name: (this.save.name || "").trim().slice(0, 16), rig: this.save.rig, gear: this.build() }; }
