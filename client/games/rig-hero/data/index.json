@@ -286,5 +286,17 @@
   "biome": "forest",
   "elevMax": 628,
   "approx": false
+ },
+ "k2": {
+  "id": "k2",
+  "length": 13619,
+  "gain": 138,
+  "lidar": 0.0,
+  "bytes": 2322015,
+  "lat": 47.952655,
+  "lon": 0.207681,
+  "biome": "prairie",
+  "elevMax": 83,
+  "approx": false
  }
 }
