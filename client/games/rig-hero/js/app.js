@@ -195,7 +195,7 @@ class App {
   paused(on) {
     if (!on) return this.closeSheet();
     const g = this.game, help = el("div", "keys-help");
-    [["W A S D", "Drive"], ["Space", "Handbrake"], ["1 2 3", "2H, 4H, 4L"], ["F  R", "Front and rear lockers"], ["B", "Sway bar"], ["N", "Turn assist"], ["K  [  ]", "Trail control, slower, faster"], ["T", "Tire pressure"], ["M", "Terrain mode"], ["X  V  H", "Winch, boards, dig"], ["Z", "Winch pull in"], ["J  U", "Convoy ahead or behind, tow strap"], ["Y", "Retry the obstacle"], ["C", "Camera"], ["⌫", "Back to trail"]].forEach(([k, t]) => { const kb = el("kbd", null, k); help.append(kb, el("span", null, t)); });
+    [["W A S D", "Drive"], ["Space", "Handbrake"], ["1 2 3", "2H, 4H, 4L"], ["F  R", "Front and rear lockers"], ["B", "Sway bar"], ["N", "Turn assist"], ["K  [  ]", "Trail control, slower, faster"], ["T", "Tire pressure"], ["M", "Terrain mode"], ["X  V  H", "Winch, boards, dig"], ["Z", "Winch pull in"], ["J  U", "Convoy ahead or behind, tow strap"], ["Y", "Retry the obstacle"], ["O", "Skip to the next obstacle"], ["L", "Jump to the convoy rig"], ["C", "Camera"], ["⌫", "Back to trail"]].forEach(([k, t]) => { const kb = el("kbd", null, k); help.append(kb, el("span", null, t)); });
     this.openSheet(el("h2", null, "Paused"), el("p", "sub", g.world.meta.name + " · " + fmtTime(g.clock)),
       btn("Resume", "key-amber", () => g.togglePause()),
       (() => { const r = el("div", "row"); r.append(btn("Last checkpoint", "", () => { g.togglePause(); g.reset(true); }), btn("Restart trail", "", () => { this.closeSheet(); this.drive(g.trailId); }), btn("Quit to trails", "", () => { this.closeSheet(); this.quit(); })); return r; })(),

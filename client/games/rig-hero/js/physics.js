@@ -64,7 +64,7 @@ export class Vehicle {
         front, left, lx: left ? -this.halfTrack : this.halfTrack, lz: front ? -this.a : this.b,
         k, damp: 2 * this.zeta * Math.sqrt(k * mass * share), nStatic: mass * G * share,
         c: this.cs, cPrev: this.cs, N: 0, contact: false, mu: 0.7, surf: 0, spin: 0, sink: 0, dLat: 0, dLong: 0,
-        px: 0, py: 0, pz: 0, nx: 0, ny: 1, nz: 0, vl: 0, vs: 0, fx: 0, fy: 0, cap: 0, roll: 0, steer: 0, water: 0, board: false, flat: false,
+        wet: 0, clog: 0, px: 0, py: 0, pz: 0, nx: 0, ny: 1, nz: 0, vl: 0, vs: 0, fx: 0, fy: 0, cap: 0, roll: 0, steer: 0, water: 0, board: false, flat: false,
         cx: 0, cy: 0, cz: 0, slip: 0
       });
     }
@@ -124,7 +124,7 @@ export class Vehicle {
     }
     this.p = [x, y + this.cgH + 0.06, z];
     this.v = [0, 0, 0]; this.w = [0, 0, 0];
-    for (const wh of this.wheels) { wh.c = wh.cPrev = this.cs; wh.spin = 0; wh.sink = 0; wh.dLat = 0; wh.dLong = 0; }
+    for (const wh of this.wheels) { wh.c = wh.cPrev = this.cs; wh.spin = 0; wh.sink = 0; wh.dLat = 0; wh.dLong = 0; wh.wet = 0; wh.clog = 0; }
     this._basis();
   }
 
@@ -245,7 +245,21 @@ export class Vehicle {
       if (this.studs && wh.surf === SNOW) mu *= 1.8;
       if (sd.terrain && modeDef.matches.indexOf(sd.terrain) >= 0) mu *= 1.06;
       if (wh.water > 0.02 && wh.surf !== BED) mu *= 0.82;
-      const drop = wh.surf === SNOW ? 0.3 : wh.surf === MUD ? (this.mudTires ? -0.08 : 0.1) : wh.surf === SAND ? 0.1 : 0.15;
+      // What the tyre carries with it. Out of a creek the tread is wet for a few seconds: slick on rock, a little on dirt.
+      // Mud packs the tread until wheelspin flings it out; a packed tyre is a slick, in the mud and on whatever comes after it.
+      const roll = Math.abs(wh.vl);
+      if (wh.water > 0.03) { wh.wet = 1; wh.clog = Math.max(0, wh.clog - 0.8 * h); }
+      else wh.wet = Math.max(0, wh.wet - h * (0.1 + roll * 0.035 + wh.spin * 0.05));
+      if (wh.surf === MUD && !wh.board) wh.clog = Math.min(1, wh.clog + h * (this.mudTires ? 0.08 : 0.2) * (0.25 + Math.min(1, roll)));
+      else wh.clog = Math.max(0, wh.clog - h * (0.02 + roll * 0.035));
+      wh.clog = Math.max(0, wh.clog - h * wh.spin * (this.mudTires ? 0.5 : 0.2));
+      if (!wh.board) {
+        if (wh.surf === MUD) mu *= 1.1 - 0.28 * wh.clog;
+        else { mu *= 1 - wh.clog * (wh.surf === ROCK ? 0.28 : 0.18); if (wh.water <= 0.02) mu *= 1 - wh.wet * (wh.surf === ROCK ? 0.2 : sd.soft < 0.2 ? 0.1 : 0); }
+      }
+      // deep water takes weight off the tyres
+      if (wh.water > 0.3) mu *= 1 - Math.min(0.28, (wh.water - 0.3) * 0.6);
+      const drop = wh.board ? 0.1 : wh.surf === MUD && this.mudTires ? -0.08 : sd.drop;
       mu *= 1 - drop * Math.min(1, wh.spin / 4);
       if (wh.flat) mu *= 0.55;
       wh.mu = mu; wh.cap = mu * wh.N * r;
@@ -392,7 +406,9 @@ export class Vehicle {
       } else wh.dLong = 0;
       // rolling drag: soft ground, sunk tyres, deep water
       const soft = wh.board ? 0 : sd.soft * (1 - 0.6 * airN);
-      let rr = sd.rr * (1 - sd.float * airN) + (sd.soft < 0.2 ? 0.012 * air : 0) + Math.min(0.5, 1.0 * wh.sink / r) + (wh.flat ? 0.12 : 0);
+      // sand carries a tyre that keeps moving and swallows one that crawls; mud and snow drag harder the faster you push through
+      const av = Math.abs(vl), surfDrag = wh.board ? 0 : wh.surf === SAND ? -sd.rr * 0.3 * Math.min(1, av / 7) : wh.surf === MUD ? 0.011 * Math.min(av, 8) : wh.surf === SNOW ? 0.005 * Math.min(av, 10) : 0;
+      let rr = surfDrag + sd.rr * (1 - sd.float * airN) + (sd.soft < 0.2 ? 0.012 * air : 0) + Math.min(0.5, 1.0 * wh.sink / r) + (wh.flat ? 0.12 : 0);
       fxw -= N * rr * vl / (Math.abs(vl) + 0.25);
       if (wh.water > 0.05) fxw -= vl * Math.abs(vl) * 260 * Math.min(wh.water, 1.0) + vl * 120 * wh.water;
       // a locked axle drags its tyres round a corner
@@ -404,7 +420,7 @@ export class Vehicle {
       const vroll = Math.abs(vl) + wh.spin * 0.5;
       wh.dLat = (wh.dLat + vs * h) / (1 + vroll * h / sigma);
       let fyw = -(kLat * wh.dLat + 1400 * vs);
-      let room = Math.sqrt(Math.max(0, limit * limit - fxw * fxw)) * (wh.spin > 1 ? 0.75 : 1);
+      let room = Math.sqrt(Math.max(0, limit * limit - fxw * fxw)) * (wh.spin > 1 ? 0.75 : 1) * (wh.board ? 1 : sd.lat);
       if (pivotF > 0 && !wh.front) room *= inner ? 0.25 : 0.6;      // the dragged tyre and its partner let the tail come round
       if (fyw > room) { fyw = room; wh.dLat = -fyw / kLat; } else if (fyw < -room) { fyw = -room; wh.dLat = -fyw / kLat; }
       wh.slip = Math.min(1, Math.hypot(fxw, fyw) / (limit + 1));
@@ -548,7 +564,7 @@ export class Vehicle {
   stuck(input) { return Math.abs(input.drive) > 0.4 && Math.abs(this.fwdSpeed) < 0.25; }
 }
 
-const BOARD = { mu: 1.05, rr: 0.02, soft: 0, air: 0, float: 0, terrain: null };
+const BOARD = { mu: 1.05, rr: 0.02, soft: 0, air: 0, float: 0, lat: 1, drop: 0.1, terrain: null };
 
 function qmul(a, b) {
   return [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],

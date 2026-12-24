@@ -368,3 +368,23 @@ The owner wants no breaks or damage, so no card may depend on something failing.
 - Retry obstacle (`game.retry()`, key Y, shown only while `game.obNow()`): back to 9 m before the obstacle's start with no time added; the attempt still counts as conquered if it is clean.
 - A locked axle fights the turn (`LOCK_SCRUB` in `physics.js`: front, rear) and a locked front slows the steering. Measured on dirt at pedal pace in 4L with the Wrangler: turning radius about 5.3 m open, 6 m rear locked, 7 to 8 m front locked, 8 to 9 m both.
 - The convoy driver locks up before obstacles rated 3 and up (rear at 3, front and sway bar from 4) as well as when it gets stuck.
+
+## Terrain looks and terrain feel
+
+- Ground (`js/terrain-view.js`): each vertex carries what it is (`aMat` rock, sand, gloss, worn line; `aCls` wet, snow, grass, loose stone).
+  The shader gives each its own look: jointed and bedded rock with lichen, stones of different shades on gravel, blades and dry
+  patches on grass, wind ripples on sand, puddles that reflect the sky in mud, sparkle and blue shadow on snow. A second texture
+  of slopes (`bumpTexture`) lets the sun catch the surface near the camera. The game hands it the sun and sky (`view.light`).
+- Plants (`js/scenery.js`): every kind is built from a seed in three shapes, with a cheap far version shown beyond 150 m
+  (`LOW`). `MIX` says what grows in each biome, `COVER` what small ground cover each ground type gets (kept off the trail and
+  drawn only near the rig). Leaves sway unless the system asks for reduced motion.
+- Boulders and ledges take `stoneLook` (grain, joints, bedding, streaks, moss or lichen on top by biome). Water ripples.
+  `Tracks` lays the lines the tyres leave: ruts in mud, pressed lines in snow and sand, wet or muddy prints carried onto rock.
+- Feel (`js/physics.js`, `js/surfaces.js`): `lat` is the share of grip left for holding a line sideways, `drop` the grip lost
+  to wheelspin. A tyre out of water is wet for a few seconds (`wh.wet`: less grip on rock, a little less on dirt). Mud packs
+  the tread (`wh.clog`) until wheelspin or water clears it; a packed tyre grips less in the mud and on what follows. Sand
+  drags less the faster the tyre rolls, mud and snow drag more with speed, and deep water takes weight off the tyres.
+  Rock keeps `drop` 0.15: lowering it changed lines enough to fail two Rubicon obstacles in `tests/obstacles.mjs`.
+- HUD: the progress box is one line and a thin bar with a Skip button (`game.skipAhead`, key O) that sets the rig down before
+  the next obstacle. With a convoy rig, Jump to convoy (`game.jumpToConvoy`, key L) sets it down behind that rig; obstacles
+  jumped over count as skipped, not conquered.

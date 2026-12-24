@@ -24,7 +24,10 @@ export class Hud {
     const L = game.world.length;
     // the named obstacles: a marker each on the bar, ticked off as they are conquered
     this.obMarks = game.world.obstacles.map((o, i) => { const m = $("b", "ob"); m.style.left = ((o.s0 + o.s1) / 2 / L * 100).toFixed(2) + "%"; m.title = o.name; if (o.rating >= 4) m.classList.add("hard"); m._hard = o.rating >= 4; this.bar.append(m); return m; });
-    tb.append(this.name, this.stage, this.bar);
+    // one line and a thin bar, so it stays out of the view; the button skips the plain driving to the next obstacle
+    this.skip = $("button", "t-skip", "Skip ▸▸"); this.skip.type = "button"; this.skip.title = "Skip ahead to the next obstacle (O)"; this.skip.setAttribute("aria-label", "Skip ahead to the next obstacle"); this.skip.onclick = () => game.skipAhead();
+    const row = $("div", "t-row"); row.append(this.stage, this.skip);
+    tb.append(row, this.bar);
     const stats = $("div", "panel stats");
     this.time = $("div", "s-time", "0:00"); this.time.setAttribute("aria-label", "Time");
     this.dist = $("div", "s-pts", "");
@@ -63,6 +66,7 @@ export class Hud {
     // the convoy rig: send it ahead or call it back, and the tow strap between the two
     if (game.convoy) {
       const c = this.act.convoy = key("Convoy", "Send the convoy rig ahead of you, or call it back behind", "J"); c.onclick = () => game.toggleConvoy(); acts.append(c);
+      const jc = this.act.jump = key("Jump to convoy", "Set your rig down right behind the convoy rig, wherever it is", "L"); jc.onclick = () => game.jumpToConvoy(); acts.append(jc);
       const st = this.act.strap = key("Strap", "Hook or unhook the tow strap between the two rigs", "U"); st.onclick = () => game.toggleStrap(); acts.append(st);
     }
     const rt = this.act.retry = key("Retry obstacle", "Start this obstacle again from its beginning. No time added.", "Y"); rt.onclick = () => game.retry(); rt.hidden = true; acts.append(rt);
@@ -137,10 +141,11 @@ export class Hud {
     const obs = g.world.obstacles;
     if (obs.length) {
       const i = g.obNext, o = obs[i]; let line;
-      const pips = o && o.rating ? " " + "◆".repeat(o.rating) + "◇".repeat(5 - o.rating) : "";
+      const pips = o && o.rating ? " ◆" + o.rating : "";
       if (!o) line = "All " + obs.length + " obstacles behind you";
       else if (g.s >= o.s0 - 5) line = "▶ " + o.name + pips;
       else { const d = o.s0 - g.s; line = o.name + pips + " · " + (km ? (d >= 1000 ? (d / 1000).toFixed(1) + " km" : Math.round(d / 10) * 10 + " m") : (d >= 320 ? (d / 1609.34).toFixed(1) + " mi" : Math.round(d * 3.281 / 50) * 50 + " ft")); }
+      { const can = !!o && g.s < o.s0 - 14; if (this.skip.disabled === can) this.skip.disabled = !can; }
       if (line !== this._obLine) { this._obLine = line; this.stage.textContent = line; }
       this.obMarks.forEach((m, k) => { const st = g.obState[k] || (k === i && g.s >= o.s0 - 5 ? "on" : ""); if (m._st !== st) { m._st = st; m.className = "ob " + st + (m._hard ? " hard" : ""); } });
     }

@@ -1,6 +1,6 @@
 // Everything in the world that isn't ground or rig: sky and light, trees, water, trail markers, dust and spray.
 import * as THREE from "../vendor/three.module.min.js";
-import { ROCK, SAND, MUD, SNOW, BED, GRASS, SURFACES, TERRAIN_NAMES } from "./surfaces.js";
+import { ROCK, SAND, MUD, SNOW, BED, GRASS, GRAVEL, SURFACES, TERRAIN_NAMES } from "./surfaces.js";
 import { PALETTES } from "./terrain-view.js";
 
 function rnd(seed) { let s = seed >>> 0 || 1; return () => { s = Math.imul(s ^ (s >>> 15), 2246822507) ^ Math.imul(s ^ (s >>> 13), 3266489909); s ^= s >>> 16; return (s >>> 0) / 4294967296; }; }
@@ -73,76 +73,245 @@ function merge(list) {
   const out = new THREE.BufferGeometry(); out.setAttribute("position", new THREE.BufferAttribute(pos, 3)); out.setAttribute("normal", new THREE.BufferAttribute(nor, 3)); out.setAttribute("color", new THREE.BufferAttribute(col, 3)); out.setIndex(new THREE.BufferAttribute(idx, 1));
   return out;
 }
-function blob(r, y, sx, sy, color, seed) {
-  const g = new THREE.IcosahedronGeometry(r, 1), p = g.attributes.position, R = rnd(seed);
+let LOW = false;       // set while building the far-away version of a plant
+function blob(r, y, sx, sy, color, seed, detail = 1) {
+  const g = new THREE.IcosahedronGeometry(r, LOW ? 0 : detail), p = g.attributes.position;
   const g2 = g.index ? g : (() => { const t = new THREE.BufferGeometry(); t.setAttribute("position", p); t.setAttribute("normal", g.attributes.normal); const ix = new Uint16Array(p.count); for (let i = 0; i < p.count; i++) ix[i] = i; t.setIndex(new THREE.BufferAttribute(ix, 1)); return t; })();
   // move each corner by a hash of where it is, so the faces that share it stay joined
   for (let i = 0; i < p.count; i++) { const X = p.getX(i), Yv = p.getY(i), Z = p.getZ(i), hsh = Math.sin(X * 12.9898 + Yv * 78.233 + Z * 37.719 + seed) * 43758.5453, k = 0.8 + 0.4 * (hsh - Math.floor(hsh)); p.setXYZ(i, X * sx * k, Yv * sy * k + y, Z * sx * k); }
-  g2.computeVertexNormals(); return paintGeo(g2, color);
+  { const nr = g2.attributes.normal; for (let i = 0; i < p.count; i++) { const X = p.getX(i), Yv = (p.getY(i) - y) * sx / sy, Z = p.getZ(i), l = 1 / (Math.hypot(X, Yv, Z) || 1); nr.setXYZ(i, X * l, Yv * l * 0.8 + 0.25, Z * l); } }
+  paintGeo(g2, color);
+  // shaded underneath and inside, sunlit on top, with a few faces a shade off
+  const c = g2.attributes.color.array, h = r * sy;
+  for (let i = 0; i < p.count; i++) { const t = Math.max(0, Math.min(1, (p.getY(i) - y + h) / (2 * h))), q = Math.sin(i * 91.7 + seed) * 43758.5453, k = (0.62 + 0.5 * t) * (0.93 + 0.14 * (q - Math.floor(q))); c[i * 3] *= k; c[i * 3 + 1] *= k; c[i * 3 + 2] *= k; }
+  return g2;
 }
-function cyl(r0, r1, h, y, color, seg = 6) { const g = new THREE.CylinderGeometry(r0, r1, h, seg, 1); g.translate(0, y + h / 2, 0); return paintGeo(g, color); }
+function cyl(r0, r1, h, y, color, seg = 6) { if (LOW) seg = 4; const g = new THREE.CylinderGeometry(r0, r1, h, seg, 1); g.translate(0, y + h / 2, 0); return paintGeo(g, color); }
 function cone(r, h, y, color) { const g = new THREE.ConeGeometry(r, h, 7, 1); g.translate(0, y + h / 2, 0); return paintGeo(g, color); }
+// A limb from one point to another.
+function limb(a, b, r0, r1, color, seg = 5) {
+  if (LOW) seg = 3;
+  const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), len = d.length(), g = new THREE.CylinderGeometry(r1, r0, len, seg, 1);
+  g.translate(0, len / 2, 0); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())); g.translate(a[0], a[1], a[2]);
+  return paintGeo(g, color);
+}
+// One whorl of conifer boughs: a skirt with long and short branch tips that droop, dark at the trunk and lighter at the tips.
+function tier(r, h, y, color, seed, seg = 10, droop = 0.3) {
+  if (LOW) seg = 6;
+  const g = new THREE.ConeGeometry(r, h, seg, 1, true), p = g.attributes.position, R = rnd(seed), c = new THREE.Color(color), col = new Float32Array(p.count * 3), k = [];
+  for (let i = 0; i < seg; i++) k.push(i % 2 ? 0.62 + R() * 0.2 : 0.95 + R() * 0.3); k.push(k[0]);
+  for (let i = 0; i < p.count; i++) {
+    const rim = p.getY(i) < 0, q = k[i % (seg + 1)], sh = rim ? 0.8 + 0.4 * q : 0.55;
+    if (rim) p.setXYZ(i, p.getX(i) * q, p.getY(i) - droop * h * (q - 0.6), p.getZ(i) * q);
+    col[i * 3] = c.r * sh; col[i * 3 + 1] = c.g * sh; col[i * 3 + 2] = c.b * sh;
+  }
+  g.translate((R() - 0.5) * r * 0.12, y + h / 2, (R() - 0.5) * r * 0.12); g.computeVertexNormals();
+  g.setAttribute("color", new THREE.BufferAttribute(col, 3)); return g;
+}
+function conifer(seed, H, R0, n, green, bark, bare = 0.12) {
+  const R = rnd(seed), parts = [cyl(0.05, 0.11 + H * 0.014, H * 0.92, 0, bark)], y0 = H * bare, c = new THREE.Color(green);
+  if (LOW) n = Math.ceil(n / 2);
+  for (let t = 0; t < n; t++) {
+    const f = t / (n - 1), r = R0 * (1 - 0.8 * Math.pow(f, 0.85)) * (0.9 + R() * 0.2), hh = (H - y0) / n * 2.1;
+    const cc = c.clone().multiplyScalar(0.82 + 0.3 * f + (R() - 0.5) * 0.1);
+    parts.push(tier(r, hh, y0 + (H - y0 - hh * 0.75) * f, cc, seed * 7 + t, t > n - 3 ? 8 : 10, 0.34 - 0.2 * f));
+  }
+  return merge(parts);
+}
+// Thin blades from one root: grass, reeds, yucca and palmetto, by size and stiffness.
+function blades(n, h, w, lean, color, seed, tip = 1.25) {
+  if (LOW) { n = Math.ceil(n / 2); w *= 1.6; }
+  const R = rnd(seed), pos = [], nor = [], col = [], idx = [], c = new THREE.Color(color);
+  for (let i = 0; i < n; i++) {
+    const a = (i + R() * 0.8) / n * 6.2832, hh = h * (0.6 + R() * 0.6), l = lean * (0.5 + R()), bx = Math.cos(a) * w * 0.8 * R(), bz = Math.sin(a) * w * 0.8 * R(), o = pos.length / 3;
+    const px = -Math.sin(a) * w * 0.5, pz = Math.cos(a) * w * 0.5, k = 0.5 + R() * 0.2, t = tip * (0.9 + R() * 0.2);
+    pos.push(bx - px, 0, bz - pz, bx + px, 0, bz + pz, bx + Math.cos(a) * hh * l, hh, bz + Math.sin(a) * hh * l);
+    // lit like the ground they stand on, not like a wall
+    for (let q = 0; q < 3; q++) nor.push(Math.cos(a) * 0.25, 0.95, Math.sin(a) * 0.25);
+    col.push(c.r * k, c.g * k, c.b * k, c.r * k, c.g * k, c.b * k, c.r * t, c.g * t, c.b * t); idx.push(o, o + 1, o + 2);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
+  return g;
+}
+function stone(seed) {
+  const g = new THREE.IcosahedronGeometry(1, 0), p = g.attributes.position, R = rnd(seed), t = new THREE.BufferGeometry(), ix = new Uint16Array(p.count); for (let i = 0; i < p.count; i++) ix[i] = i;
+  for (let i = 0; i < p.count; i++) { const X = p.getX(i), Yv = p.getY(i), Z = p.getZ(i), q = Math.sin(X * 12.9898 + Yv * 78.233 + Z * 37.719 + seed) * 43758.5453, k = 0.7 + 0.5 * (q - Math.floor(q)); p.setXYZ(i, X * k, Math.max(-0.25, Yv * k * 0.62), Z * k * (0.7 + 0.3 * R())); }
+  t.setAttribute("position", p); t.setIndex(new THREE.BufferAttribute(ix, 1)); t.computeVertexNormals(); paintGeo(t, "#ffffff");
+  const c = t.attributes.color.array; for (let i = 0; i < p.count; i += 3) { const k = 0.8 + R() * 0.3; for (let q = 0; q < 9; q++) c[i * 3 + q] = k * (0.75 + 0.25 * Math.max(0, p.getY(i + (q / 3 | 0)))); }
+  return t;
+}
+// Every plant is built from a seed, so each kind comes in a few shapes.
 const TREES = {
-  conifer: () => merge([cyl(0.12, 0.2, 2.2, 0, "#4b3a2a"), cone(1.5, 2.6, 1.3, "#2d5236"), cone(1.15, 2.4, 2.9, "#315a3a"), cone(0.75, 2.2, 4.4, "#37633f")]),
-  pine: () => merge([cyl(0.13, 0.2, 5.2, 0, "#6a4a32"), blob(1.5, 6.2, 1.1, 0.7, "#3e6a3c", 3), blob(1.1, 7.2, 1.0, 0.7, "#487642", 5)]),
-  juniper: () => merge([cyl(0.1, 0.18, 0.9, 0, "#5a4634"), blob(1.1, 1.5, 1.0, 0.85, "#5d6f45", 7), blob(0.8, 2.1, 0.9, 0.8, "#66784a", 9)]),
-  shrub: () => merge([blob(0.55, 0.3, 1.0, 0.6, "#7c8456", 11)]),
-  leafy: () => merge([cyl(0.13, 0.22, 2.6, 0, "#4d3b2b"), blob(1.7, 3.6, 1.0, 0.85, "#4f8a3c", 13), blob(1.3, 4.7, 0.95, 0.8, "#5c9644", 15), blob(1.1, 3.2, 1.2, 0.7, "#457c36", 17)]),
-  aspen: () => merge([cyl(0.08, 0.12, 3.8, 0, "#dcd8c8"), blob(1.1, 4.4, 0.9, 1.15, "#d9b13a", 19)]),
-  saguaro: () => merge([cyl(0.22, 0.25, 4.2, 0, "#55733f", 8), cyl(0.13, 0.13, 1.5, 2.0, "#55733f", 6).translate(0.55, 0, 0), cyl(0.13, 0.13, 0.5, 1.9, "#55733f", 6).rotateZ(Math.PI / 2).translate(1.2, 1.75, 0)]),
-  palmetto: () => merge([blob(0.8, 0.5, 1.1, 0.6, "#5c8a3e", 21)])
+  spruce: s => conifer(s, 6.6 + (s % 3) * 0.5, 1.55, 7, "#2f5a3a", "#4b3a2a"),
+  fir: s => conifer(s + 40, 8.2 + (s % 3) * 0.6, 1.05, 9, "#2c5244", "#54433a", 0.16),
+  pinyon: s => merge([limb([0, 0, 0], [0.15, 1.3, 0.05], 0.17, 0.11, "#5a4634"), limb([0.15, 1.2, 0.05], [0.7, 2.0, 0.3], 0.1, 0.05, "#5a4634"), limb([0.15, 1.2, 0.05], [-0.5, 2.1, -0.3], 0.1, 0.05, "#5a4634"),
+    blob(1.0, 2.3, 1.1, 0.8, "#42603a", s), blob(0.8, 2.6, 1.0, 0.8, "#4b6a3e", s + 1).translate(0.7, 0, 0.3), blob(0.75, 2.7, 1.0, 0.8, "#3c5a36", s + 2).translate(-0.55, 0, -0.35), blob(0.6, 3.3, 1.0, 0.8, "#506f42", s + 3)]),
+  pine: s => { // tall, bare orange trunk, an open crown of flat plates
+    const R = rnd(s + 9), H = 8 + R() * 1.5, parts = [limb([0, 0, 0], [0.12, H * 0.55, 0], 0.26, 0.19, "#8a5a3a", 7), limb([0.12, H * 0.55, 0], [0, H, 0.1], 0.19, 0.06, "#7c5236", 6)];
+    for (let i = 0; i < 6; i++) {
+      const a = i * 2.4 + R(), y = H * (0.52 + 0.08 * i), r = (1.9 - i * 0.2) * (0.8 + R() * 0.3), x = Math.cos(a) * r * 0.75, z = Math.sin(a) * r * 0.75;
+      parts.push(limb([0.05, y - 0.25, 0.03], [x, y, z], 0.07, 0.03, "#6a4a32", 4), blob(r * 0.62, y + 0.1, 1.2, 0.72, i % 2 ? "#3e6a3c" : "#487642", s + i).translate(x, 0, z));
+    }
+    parts.push(blob(0.9, H + 0.1, 1.0, 0.75, "#4f7e46", s + 8)); return merge(parts);
+  },
+  oak: s => { // short trunk, heavy spreading limbs, a wide crown of many clumps
+    const R = rnd(s + 5), parts = [limb([0, 0, 0], [0.1, 2.1, 0], 0.27, 0.2, "#4d3b2b", 7)], greens = ["#4f8a3c", "#5c9644", "#457c36", "#3f7434", "#67a04a"];
+    for (let i = 0; i < 5; i++) {
+      const a = i * 1.257 + R() * 0.6, r = 1.3 + R() * 0.7, y = 3.2 + R() * 1.3, x = Math.cos(a) * r, z = Math.sin(a) * r;
+      parts.push(limb([0.1, 1.9 + R() * 0.3, 0], [x * 0.8, y - 0.3, z * 0.8], 0.13, 0.05, "#4d3b2b", 4), blob(1.15 + R() * 0.35, y, 1.05, 0.8, greens[i], s + i).translate(x, 0, z));
+    }
+    parts.push(blob(1.5, 4.7, 1.0, 0.8, greens[(s + 1) % 5], s + 7), blob(1.1, 5.5, 1.0, 0.7, greens[4], s + 8).translate(0.3, 0, -0.2)); return merge(parts);
+  },
+  aspen: s => { // white bark with dark scars, a small trembling crown
+    const R = rnd(s + 3), H = 5 + R() * 1.2, leaf = s % 3 === 0 ? "#b9c044" : "#d9b13a", parts = [limb([0, 0, 0], [0.08, H, 0.05], 0.1, 0.05, "#dcd8c8", 6)];
+    for (let i = 0; i < 4; i++) parts.push(cyl(0.085 - i * 0.006, 0.09 - i * 0.006, 0.07, 0.6 + i * 0.85 + R() * 0.3, "#3a3832", 6));
+    for (let i = 0; i < 4; i++) { const a = i * 1.7 + R(), y = H * (0.62 + 0.11 * i), r = 0.85 - i * 0.1; parts.push(blob(r, y, 0.95, 1.0, i % 2 ? leaf : "#e2c04a", s + i).translate(Math.cos(a) * 0.45, 0, Math.sin(a) * 0.45)); }
+    return merge(parts);
+  },
+  juniper: s => { // twisted, half dead, dusty green
+    const R = rnd(s + 11), parts = [limb([0, 0, 0], [0.25, 0.9, 0.1], 0.2, 0.14, "#6b5a48", 6), limb([0.25, 0.9, 0.1], [-0.3, 1.8, -0.2], 0.14, 0.07, "#6b5a48", 5), limb([0.25, 0.9, 0.1], [1.0, 1.7, 0.4], 0.11, 0.05, "#6b5a48", 5),
+      limb([0.2, 0.8, 0.1], [0.3 + R(), 2.3, -0.9], 0.07, 0.015, "#9a9488", 4)];
+    parts.push(blob(0.95, 2.0, 1.1, 0.75, "#5d6f45", s).translate(-0.3, 0, -0.2), blob(0.75, 1.9, 1.1, 0.75, "#66784a", s + 1).translate(1.0, 0, 0.4), blob(0.6, 2.6, 1.0, 0.8, "#556a42", s + 2).translate(0.1, 0, 0.1));
+    return merge(parts);
+  },
+  sage: s => merge([blob(0.42, 0.28, 1.0, 0.7, "#8a9070", s), blob(0.34, 0.3, 1.0, 0.75, "#7c8456", s + 1).translate(0.38, 0, 0.12), blob(0.3, 0.24, 1.0, 0.7, "#949a7a", s + 2).translate(-0.2, 0, 0.34), blades(5, 0.5, 0.04, 0.5, "#6b6252", s + 3)]),
+  rabbitbrush: s => merge([blob(0.45, 0.3, 1.0, 0.75, "#6f8048", s), blob(0.36, 0.56, 1.1, 0.45, "#d7b53a", s + 1), blob(0.28, 0.42, 1.0, 0.5, "#c9a834", s + 2).translate(0.35, 0, -0.1)]),
+  bush: s => merge([blob(0.6, 0.4, 1.1, 0.75, "#3f7a35", s), blob(0.48, 0.52, 1.0, 0.75, "#4c8a3e", s + 1).translate(0.45, 0, 0.2), blob(0.4, 0.36, 1.0, 0.7, "#356b2f", s + 2).translate(-0.3, 0, 0.4)]),
+  manzanita: s => merge([limb([0, 0, 0], [0.3, 0.7, 0.1], 0.06, 0.03, "#7a3326", 4), limb([0, 0, 0], [-0.35, 0.6, -0.2], 0.06, 0.03, "#7a3326", 4), blob(0.55, 0.8, 1.1, 0.7, "#5b7a4a", s).translate(0.25, 0, 0.1), blob(0.5, 0.7, 1.1, 0.7, "#668452", s + 1).translate(-0.35, 0, -0.2)]),
+  yucca: s => merge([blades(16, 0.85, 0.09, 0.75, "#7f9a66", s, 1.15), cyl(0.025, 0.035, 1.5, 0.2, "#b9ab84", 4), blob(0.16, 1.8, 0.8, 1.6, "#e6dfc0", s + 1, 0)]),
+  pricklypear: s => { const R = rnd(s + 2), parts = []; for (let i = 0; i < 6; i++) { const a = R() * 6.28, d = R() * 0.45; parts.push(blob(0.3, 0.26 + (i > 2 ? 0.42 : 0), 1.0, 1.1, i % 2 ? "#6d8f4e" : "#7c9a58", s + i, 0).scale(1, 1, 0.3).rotateY(a).translate(Math.cos(a * 1.7) * d, 0, Math.sin(a * 1.7) * d)); } return merge(parts); },
+  saguaro: s => { const R = rnd(s + 4), H = 4 + R() * 1.6, g = "#55733f", parts = [cyl(0.2, 0.25, H, 0, g, 9), blob(0.2, H, 1, 0.8, g, s, 0)];
+    for (let i = 0; i < 1 + (s % 3); i++) { const a = i * 2.6 + R() * 1.2, y = H * (0.35 + R() * 0.2), ex = Math.cos(a) * 0.75, ez = Math.sin(a) * 0.75, top = y + 1 + R() * 1.2; parts.push(limb([Math.cos(a) * 0.15, y, Math.sin(a) * 0.15], [ex, y + 0.15, ez], 0.14, 0.14, g, 7), limb([ex, y + 0.05, ez], [ex, top, ez], 0.14, 0.12, g, 7), blob(0.13, top, 1, 0.8, g, s + i, 0).translate(ex, 0, ez)); }
+    return merge(parts); },
+  palmetto: s => merge([blades(18, 1.0, 0.22, 0.9, "#5c8a3e", s, 1.2), blades(8, 1.25, 0.18, 0.35, "#6a9a48", s + 1, 1.2)]),
+  snag: s => { const R = rnd(s + 6), H = 4.5 + R() * 2.5, c = "#8d877c", parts = [limb([0, 0, 0], [0.15, H, 0.1], 0.2, 0.05, c, 6)]; for (let i = 0; i < 5; i++) { const a = R() * 6.28, y = H * (0.35 + R() * 0.5), l = 0.5 + R() * 0.9; parts.push(limb([0.05, y, 0.03], [Math.cos(a) * l, y + l * 0.35, Math.sin(a) * l], 0.05, 0.012, c, 4)); } return merge(parts); },
+  // ground cover: instance colour carries the shade
+  tuft: s => merge([blades(10, 0.46, 0.075, 0.5, "#ffffff", s), blades(7, 0.32, 0.07, 0.9, "#e0e0e0", s + 1).translate(0.24, 0, 0.1), blades(7, 0.36, 0.07, 0.8, "#eeeeee", s + 2).translate(-0.14, 0, 0.26)]),
+  reed: s => blades(12, 1.05, 0.05, 0.22, "#ffffff", s),
+  stone: s => stone(s)
 };
+const SMALL = { sage: 1, rabbitbrush: 1, bush: 1, manzanita: 1, yucca: 1, pricklypear: 1, palmetto: 1, tuft: 1, reed: 1, stone: 1 };
 // what grows where: [type, share, trunk radius for bumping into (0 = drive through), scale]
 const MIX = {
-  slickrock: [["juniper", 0.35, 0.3, 1], ["shrub", 0.65, 0, 1]], desert: [["shrub", 0.75, 0, 1], ["juniper", 0.15, 0.3, 1], ["saguaro", 0.1, 0.3, 1]],
-  alpine: [["conifer", 0.8, 0.28, 1.5], ["aspen", 0.2, 0.2, 1.3]], sierra: [["conifer", 0.7, 0.3, 1.7], ["pine", 0.2, 0.3, 1.3], ["shrub", 0.1, 0, 1.2]],
-  forest: [["leafy", 0.65, 0.28, 1.4], ["conifer", 0.2, 0.26, 1.3], ["shrub", 0.15, 0, 1.3]], pine: [["pine", 0.6, 0.26, 1.3], ["palmetto", 0.3, 0, 1], ["leafy", 0.1, 0.26, 1.1]],
-  prairie: [["leafy", 0.35, 0.28, 1.2], ["shrub", 0.65, 0, 1.2]]
+  slickrock: [["juniper", 0.22, 0.3, 1], ["pinyon", 0.08, 0.28, 1], ["sage", 0.4, 0, 1], ["rabbitbrush", 0.14, 0, 1], ["yucca", 0.12, 0, 0.9], ["snag", 0.04, 0.2, 0.6]],
+  desert: [["sage", 0.46, 0, 1.1], ["pricklypear", 0.14, 0, 1], ["yucca", 0.12, 0, 1], ["juniper", 0.12, 0.3, 1], ["saguaro", 0.1, 0.3, 1], ["rabbitbrush", 0.06, 0, 1]],
+  alpine: [["spruce", 0.45, 0.28, 1.45], ["fir", 0.3, 0.28, 1.35], ["aspen", 0.2, 0.2, 1.15], ["snag", 0.05, 0.22, 1.2]],
+  sierra: [["fir", 0.34, 0.3, 1.45], ["pine", 0.3, 0.3, 1.25], ["spruce", 0.18, 0.3, 1.6], ["manzanita", 0.13, 0, 1.3], ["snag", 0.05, 0.25, 1.4]],
+  forest: [["oak", 0.5, 0.28, 1.35], ["spruce", 0.14, 0.26, 1.3], ["aspen", 0.1, 0.2, 1.3], ["bush", 0.22, 0, 1.3], ["snag", 0.04, 0.22, 1.1]],
+  pine: [["pine", 0.55, 0.26, 1.05], ["palmetto", 0.3, 0, 1], ["oak", 0.15, 0.26, 1.1]],
+  prairie: [["oak", 0.3, 0.28, 1.15], ["bush", 0.4, 0, 1.2], ["sage", 0.3, 0, 1.2]]
 };
+// ground cover by what the ground is: how often a spot has something, and what [dirt, rock, sand, mud, snow, grass, gravel, creek bed]
+const COVER = [[0.22, "tuft", "stone"], [0.1, "stone", "stone"], [0.1, "tuft", "tuft"], [0, "reed", "tuft"], [0.03, "tuft", "stone"], [0.8, "tuft", "tuft"], [0.3, "stone", "tuft"], [0, "stone", "reed"]];
+const DRY = { slickrock: 1, desert: 1 };
+const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+function swayMaterial(amp, time) {
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uTime = time; sh.uniforms.uAmp = { value: amp };
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uTime;\nuniform float uAmp;")
+      .replace("#include <common>", "#include <common>\nvarying vec3 vLp;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvLp = position;\n#ifdef USE_INSTANCING\n{ float ph = instanceMatrix[3][0] * 0.21 + instanceMatrix[3][2] * 0.17, hg = max(position.y, 0.0); float sw = (sin(uTime * 1.1 + ph) + 0.5 * sin(uTime * 2.7 + ph * 1.7 + position.x)) * uAmp * hg * sqrt(hg); transformed.x += sw; transformed.z += sw * 0.6; }\n#endif");
+    // leaves and needles: light and dark clusters, so a crown is not one flat colour
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vLp;\nfloat rhH(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }\nfloat rhN(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(rhH(i), rhH(i + vec3(1,0,0)), f.x), mix(rhH(i + vec3(0,1,0)), rhH(i + vec3(1,1,0)), f.x), f.y), mix(mix(rhH(i + vec3(0,0,1)), rhH(i + vec3(1,0,1)), f.x), mix(rhH(i + vec3(0,1,1)), rhH(i + vec3(1,1,1)), f.x), f.y), f.z); }")
+      .replace("#include <color_fragment>", "#include <color_fragment>\n{ float n = rhN(vLp * 5.5) * 0.6 + rhN(vLp * 13.0) * 0.4; diffuseColor.rgb *= 0.62 + 0.76 * n * n * 1.6; }");
+  };
+  return m;
+}
 export class Forest {
   constructor(scene, world, quality = 1) {
-    this.scene = scene; this.world = world; this.q = quality; this.tiles = new Map();
-    this.mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    this.scene = scene; this.world = world; this.q = quality; this.tiles = new Map(); this.time = { value: 0 };
+    this.mat = swayMaterial(0.0045, this.time); this.matLow = swayMaterial(0.06, this.time);
     this.geo = {}; this.mix = MIX[world.meta.biome] || MIX.forest;
     this.spacing = { slickrock: 9, desert: 8, prairie: 9 }[world.meta.biome] || 6.5;
+    const pal = PALETTES[world.meta.biome] || PALETTES.forest, g = pal.cls[GRASS];
+    // grass the colour of this trail's grass; straw in dry country
+    this.grass = DRY[world.meta.biome] ? [0.46, 0.36, 0.14] : [g[0] * 1.25, g[1] * 1.25, g[2] * 1.25];
+    this.rock = pal.cls[ROCK].map(c => c * 0.85);
     world.trees = new Map();
+    this.onTrail = new Set(); for (let i = 0; i < world.px.length; i++) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) this.onTrail.add((Math.floor(world.px[i] / 3) + a) * 100003 + Math.floor(world.pz[i] / 3) + b);
   }
+  _geo(type, v, low) { const key = type + v + (low ? "L" : ""); if (!this.geo[key]) { LOW = !!low; this.geo[key] = TREES[type](v * 17 + 3); LOW = false; } return this.geo[key]; }
   add(tile) {
     const w = this.world, NS = w.NS, N = w.NN, x0 = tile.tx * NS, z0 = tile.tz * NS, R = rnd((tile.tx * 7919) ^ (tile.tz * 104729) ^ 5);
-    const sp = this.spacing / Math.sqrt(this.q), per = this.mix.map(() => []), trunks = [];
+    const sp = this.spacing / Math.sqrt(this.q), per = new Map(), trunks = [], dry = DRY[w.meta.biome];
+    const put = (type, v, x, y, z, sc, rot, r, g, b) => { const key = type + "|" + v; let a = per.get(key); if (!a) per.set(key, a = []); a.push(x, y, z, sc, rot, r, g, b); };
     for (let z = sp / 2; z < NS; z += sp) for (let x = sp / 2; x < NS; x += sp) {
       const px = x + (R() - 0.5) * sp * 0.9, pz = z + (R() - 0.5) * sp * 0.9, pick = R(), sc = 0.7 + R() * 0.7, rot = R() * 6.283, tint = 0.8 + R() * 0.4;
       const i = Math.min(N - 1, Math.max(0, Math.round(px))), j = Math.min(N - 1, Math.max(0, Math.round(pz))), o = (j * N + i) * 3;
       const veg = tile.s[o + 2] / 255, cls = tile.s[o];
-      if (R() > veg * 1.15 || cls === BED || cls === MUD || cls === SAND && w.meta.biome !== "slickrock" && w.meta.biome !== "desert") continue;
+      if (R() > veg * 1.15 || cls === BED || cls === MUD || cls === SAND && !dry) continue;
       const h = tile.h[j * N + i], sl = Math.abs(tile.h[j * N + Math.min(i + 1, N - 1)] - h) + Math.abs(tile.h[Math.min(j + 1, N - 1) * N + i] - h);
       if (sl > 0.8) continue;
       let acc = 0, k = 0; for (; k < this.mix.length - 1; k++) { acc += this.mix[k][1]; if (pick < acc) break; }
-      per[k].push(x0 + px, h - 0.08, z0 + pz, sc * this.mix[k][3], rot, tint);
-      if (this.mix[k][2]) trunks.push(x0 + px, z0 + pz, this.mix[k][2] * sc);
+      const m = this.mix[k], warm = 0.94 + ((px * 7.3 + pz * 3.1) % 1) * 0.12;
+      put(m[0], (i + j * 3) % 3, x0 + px, h - 0.08, z0 + pz, sc * m[3], rot, tint * warm, tint, tint * (2 - warm) * 0.96);
+      if (m[2]) trunks.push(x0 + px, z0 + pz, m[2] * sc);
+    }
+    // ground cover between them, kept off the driven line
+    const cs = 2.6 / Math.sqrt(this.q), G = this.grass, K = this.rock;
+    for (let z = cs / 2; z < NS; z += cs) for (let x = cs / 2; x < NS; x += cs) {
+      const px = x + (R() - 0.5) * cs, pz = z + (R() - 0.5) * cs, a = R(), b = R(), sc = 0.7 + R() * 0.8, rot = R() * 6.283;
+      const i = Math.min(N - 1, Math.max(0, Math.round(px))), j = Math.min(N - 1, Math.max(0, Math.round(pz))), o = (j * N + i) * 3, cls = tile.s[o], cv = COVER[cls];
+      if (a > cv[0] || tile.s[o + 1] > 50 || this.onTrail.has(Math.floor((x0 + px) / 3) * 100003 + Math.floor((z0 + pz) / 3))) continue;
+      const type = cv[b < 0.7 ? 1 : 2], h = tile.h[j * N + i];
+      if (type === "stone") { const t = 0.75 + b * 0.5; put("stone", i % 3, x0 + px, h - 0.02, z0 + pz, (0.1 + sc * sc * 0.14), rot, K[0] * t, K[1] * t, K[2] * t); }
+      else { const t = 0.75 + b * 0.5, dryK = cls === GRASS ? b * 0.5 : 0.9, wet = type === "reed" ? 0.7 : 1; put(type, i % 3, x0 + px, h - 0.03, z0 + pz, sc * (cls === GRASS ? 1.15 : 0.9), rot, (G[0] + (0.45 - G[0]) * dryK * 0.6) * t * wet, (G[1] + (0.34 - G[1]) * dryK * 0.5) * t, (G[2] + (0.1 - G[2]) * dryK * 0.4) * t * wet); }
     }
     const meshes = [], m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
-    per.forEach((arr, k) => {
-      if (!arr.length) return;
-      const type = this.mix[k][0]; if (!this.geo[type]) this.geo[type] = TREES[type]();
-      const im = new THREE.InstancedMesh(this.geo[type], this.mat, arr.length / 6);
-      for (let i = 0; i < arr.length; i += 6) {
-        p.set(arr[i], arr[i + 1], arr[i + 2]); q.setFromAxisAngle(Y, arr[i + 4]); s.set(arr[i + 3], arr[i + 3] * (0.85 + (arr[i + 5] - 0.8) * 0.6), arr[i + 3]);
-        m4.compose(p, q, s); im.setMatrixAt(i / 6, m4); c.setScalar(arr[i + 5]); im.setColorAt(i / 6, c);
+    for (const [key, arr] of per) {
+      const [type, v] = key.split("|"), low = type === "tuft" || type === "reed" || type === "stone";
+      // two versions of everything that stands up: full shape near the rig, a cheap one far off
+      for (const lod of low ? [0] : [0, 1]) {
+        const im = new THREE.InstancedMesh(this._geo(type, +v, lod), low && type !== "stone" ? this.matLow : this.mat, arr.length / 8);
+        for (let i = 0; i < arr.length; i += 8) {
+          p.set(arr[i], arr[i + 1], arr[i + 2]); q.setFromAxisAngle(Y, arr[i + 4]); s.set(arr[i + 3], arr[i + 3] * (low ? 1 : 0.85 + ((i * 0.37) % 1) * 0.3), arr[i + 3]);
+          m4.compose(p, q, s); im.setMatrixAt(i / 8, m4); c.setRGB(arr[i + 5], arr[i + 6], arr[i + 7]); im.setColorAt(i / 8, c);
+        }
+        im.castShadow = !SMALL[type] && !lod; im.receiveShadow = false; im.frustumCulled = false; im.userData.kind = low ? 2 : lod; im.visible = false;
+        this.scene.add(im); meshes.push(im);
       }
-      im.castShadow = type !== "shrub" && type !== "palmetto"; im.receiveShadow = false; im.frustumCulled = false;
-      this.scene.add(im); meshes.push(im);
-    });
+    }
+    meshes.cx = x0 + NS / 2; meshes.cz = z0 + NS / 2;
     this.tiles.set(tile, meshes); this.world.trees.set(tile, trunks);
   }
+  // Wind in the leaves, and ground cover only drawn near the rig.
+  update(dt, x, z) {
+    if (!still) this.time.value += dt;
+    for (const m of this.tiles.values()) { const d = Math.hypot(m.cx - x, m.cz - z), near = d < 150; for (const im of m) { const k = im.userData.kind; im.visible = k === 2 ? d < 115 : k === 0 ? near : !near; } }
+  }
   remove(tile) { const m = this.tiles.get(tile); if (m) for (const im of m) { this.scene.remove(im); im.dispose(); } this.tiles.delete(tile); this.world.trees.delete(tile); }
-  dispose() { for (const t of [...this.tiles.keys()]) this.remove(t); for (const k in this.geo) this.geo[k].dispose(); this.mat.dispose(); }
+  dispose() { for (const t of [...this.tiles.keys()]) this.remove(t); for (const k in this.geo) this.geo[k].dispose(); this.mat.dispose(); this.matLow.dispose(); }
 }
 
 // ---------------------------------------------------------------- rocks
 // The rocks of the rock gardens. Each one is the shape the physics drives over (world.rockAt), sheared to sit on the slope.
+// Stone you can read: grain, joints, bedding on the faces, dark streaks down the steep sides and whatever grows on top.
+const ROCK_TOP = { forest: [[0.1, 0.17, 0.05], 0.6], pine: [[0.12, 0.17, 0.06], 0.45], sierra: [[0.3, 0.33, 0.24], 0.4], alpine: [[0.32, 0.34, 0.27], 0.4], prairie: [[0.16, 0.2, 0.08], 0.35], desert: [[0.1, 0.07, 0.05], 0.25], slickrock: [[0.1, 0.06, 0.05], 0.22] };
+function stoneLook(m, tex, biome, band) {
+  const top = ROCK_TOP[biome] || ROCK_TOP.forest;
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uDetail = { value: tex }; sh.uniforms.uTop = { value: new THREE.Vector4(top[0][0], top[0][1], top[0][2], top[1]) }; sh.uniforms.uBand = { value: band };
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vWp;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\n{ vec4 w = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nw = instanceMatrix * w;\n#endif\nvWp = (modelMatrix * w).xyz; }");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uDetail;\nuniform vec4 uTop;\nuniform float uBand;\nvarying vec3 vWp;")
+      .replace("#include <color_fragment>", `#include <color_fragment>
+      {
+        vec3 fn = normalize(cross(dFdx(vWp), dFdy(vWp))); fn *= sign(dot(fn, cameraPosition - vWp)); vec3 aw = abs(fn);
+        vec2 uv = aw.y > 0.6 ? vWp.xz : (aw.x > aw.z ? vWp.zy : vWp.xy);
+        vec4 r1 = texture2D(uDetail, uv * 0.57), r2 = texture2D(uDetail, uv * 0.093 + 0.3);
+        float side = 1.0 - smoothstep(0.35, 0.8, aw.y);
+        float strata = 0.8 + 0.4 * texture2D(uDetail, vec2(vWp.y * 0.83 + r2.g * 0.4, vWp.y * 0.11)).g;
+        vec3 c = diffuseColor.rgb * (0.8 + 0.4 * r1.r) * (0.6 + 0.4 * r1.b) * (0.78 + 0.22 * r2.b) * mix(1.0, strata, side * (0.35 + uBand));
+        c *= mix(1.0, 0.66, side * smoothstep(0.5, 0.72, texture2D(uDetail, vec2(uv.x * 0.21, uv.y * 0.027)).g));
+        c = mix(c, uTop.rgb * (0.7 + 0.6 * r1.r), smoothstep(0.5, 0.9, fn.y) * smoothstep(0.42, 0.62, r2.g) * uTop.a);
+        diffuseColor.rgb = c;
+      }`);
+  };
+  return m;
+}
 export class Rocks {
-  constructor(scene, world) {
+  constructor(scene, world, tex) {
     this.scene = scene; this.world = world; this.tiles = new Map(); this.by = new Map();
     for (const r of world.rocks) { const k = Math.floor(r[0] / world.NS) + "," + Math.floor(r[1] / world.NS); let l = this.by.get(k); if (!l) this.by.set(k, l = []); l.push(r); }
     const pos = [], idx = [], RING = [0, 0.3, 0.55, 0.78, 0.93, 1, 1.04], SEG = 9, R = rnd(77);
@@ -167,6 +336,7 @@ export class Rocks {
     this.fmat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, flatShading: true, envMapIntensity: 0.25 });
     this.fcol = [c[0] * 0.5, c[1] * 0.47, c[2] * 0.45];
     this.mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(c[0] * 0.7, c[1] * 0.68, c[2] * 0.66), vertexColors: true, roughness: 1, metalness: 0, flatShading: true, envMapIntensity: 0.25 });
+    if (tex) { const band = (PALETTES[world.meta.biome] || PALETTES.forest).band; stoneLook(this.mat, tex, world.meta.biome, band); stoneLook(this.fmat, tex, world.meta.biome, band); this.fcol = this.fcol.map(v => v * 1.25); this.mat.color.multiplyScalar(1.25); }
   }
   // One obstacle shape as a mesh, or null while a tile it stands on has not loaded yet.
   _feat(f) {
@@ -233,14 +403,66 @@ export class Rocks {
 }
 
 // ---------------------------------------------------------------- water
-export function buildWater(scene, world) {
-  const mat = new THREE.MeshPhysicalMaterial({ color: world.meta.biome === "slickrock" ? "#5a6a58" : "#31575c", transparent: true, opacity: 0.78, roughness: 0.06, metalness: 0.1, envMapIntensity: 1.6 });
+export function buildWater(scene, world, bump) {
+  const mat = new THREE.MeshPhysicalMaterial({ color: world.meta.biome === "slickrock" ? "#5a6a58" : "#31575c", transparent: true, opacity: 0.8, roughness: 0.05, metalness: 0.1, envMapIntensity: 1.7 });
+  const time = { value: 0 };
+  // moving ripples that bend the sky's reflection, and a clear, shallow edge instead of a hard rim
+  if (bump) mat.onBeforeCompile = sh => {
+    sh.uniforms.uBump = { value: bump }; sh.uniforms.uTime = time;
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vWp;\nvarying vec2 vLc;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvLc = position.xz;\nvWp = (modelMatrix * vec4(position, 1.0)).xyz;");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uBump;\nuniform float uTime;\nvarying vec3 vWp;\nvarying vec2 vLc;")
+      .replace("#include <color_fragment>", "#include <color_fragment>\n{ float e = length(vLc); diffuseColor.a *= smoothstep(1.0, 0.8, e); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.7 + 0.03, smoothstep(0.6, 1.0, e)); }")
+      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n{ vec2 n = (texture2D(uBump, vWp.xz * 0.11 + uTime * vec2(0.021, 0.013)).ba - 0.5) + (texture2D(uBump, vWp.xz * 0.29 - uTime * vec2(0.017, 0.026)).ba - 0.5) * 0.7; normal = normalize(normal + (viewMatrix * vec4(n.x, 0.0, n.y, 0.0)).xyz * 0.28); }");
+  };
   const list = [];
   for (const w of world.waters) {
     const m = new THREE.Mesh(new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), mat);
     m.scale.set(w.rx, 1, w.rz); m.rotation.y = -w.rot; m.position.set(w.x, w.level, w.z); m.renderOrder = 2; scene.add(m); list.push(m);
   }
-  return { dispose() { for (const m of list) { scene.remove(m); m.geometry.dispose(); } mat.dispose(); } };
+  return { update(dt) { if (!still) time.value += dt; }, dispose() { for (const m of list) { scene.remove(m); m.geometry.dispose(); } mat.dispose(); } };
+}
+
+// ---------------------------------------------------------------- tyre tracks
+// What the tyres leave behind: ruts in mud, pressed lines in snow and sand, a faint line on dirt, and wet or muddy prints
+// carried onto rock. A ring of flat strips laid on the ground; the oldest are reused.
+const TRACK = [[0.05, 0.035, 0.02, 0.16], null, [0.2, 0.13, 0.07, 0.3], [0.035, 0.022, 0.012, 0.55], [0.42, 0.5, 0.62, 0.42], [0.05, 0.06, 0.02, 0.22], [0.06, 0.05, 0.04, 0.14], [0.04, 0.03, 0.02, 0.3]];
+export class Tracks {
+  constructor(scene, max = 2600) {
+    this.n = max; this.i = 0; this.last = new Map();
+    this.pos = new Float32Array(max * 12); this.col = new Float32Array(max * 16);
+    const idx = new Uint16Array(max * 6); for (let q = 0; q < max; q++) idx.set([q * 4, q * 4 + 2, q * 4 + 1, q * 4 + 1, q * 4 + 2, q * 4 + 3], q * 6);
+    const g = this.geo = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(this.pos, 3)); g.setAttribute("color", new THREE.BufferAttribute(this.col, 4)); g.setIndex(new THREE.BufferAttribute(idx, 1));
+    this.mat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide });
+    this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 1; scene.add(this.mesh); this.scene = scene;
+  }
+  update(veh, world) {
+    const rx = veh.m[0], rz = veh.m[2], hw = 0.13; let dirty = false;
+    for (const wh of veh.wheels) {
+      let st = this.last.get(wh); if (!st) this.last.set(wh, st = { on: false, x: 0, z: 0, l: [0, 0, 0], r: [0, 0, 0], a: 0 });
+      if (!wh.contact || wh.water > 0.05 || wh.board) { st.on = false; continue; }
+      let t = TRACK[wh.surf], cr, cg, cb, a;
+      if (t) { cr = t[0]; cg = t[1]; cb = t[2]; a = t[3] * (0.75 + Math.min(0.6, wh.sink * 3 + wh.spin * 0.1)); }
+      else a = 0;
+      // carried on the tread: mud first, then plain wet
+      const carry = Math.max(wh.clog * 0.6, wh.wet * 0.38);
+      if (wh.surf !== MUD && wh.surf !== SNOW && carry > a) { a = carry; if (wh.clog * 0.6 >= wh.wet * 0.38) { cr = 0.05; cg = 0.032; cb = 0.018; } else { cr = 0.02; cg = 0.02; cb = 0.022; } }
+      if (a < 0.04) { st.on = false; continue; }
+      const dx = wh.px - st.x, dz = wh.pz - st.z, d = Math.hypot(dx, dz);
+      if (st.on && d < 0.3) continue;
+      const lx = wh.px - rx * hw, lz = wh.pz - rz * hw, qx = wh.px + rx * hw, qz = wh.pz + rz * hw, ly = world.height(lx, lz) + 0.025, qy = world.height(qx, qz) + 0.025;
+      if (st.on && d < 1.6) {
+        const q = this.i; this.i = (q + 1) % this.n; const p = this.pos, c = this.col, o = q * 12, k = q * 16;
+        p[o] = st.l[0]; p[o + 1] = st.l[1]; p[o + 2] = st.l[2]; p[o + 3] = st.r[0]; p[o + 4] = st.r[1]; p[o + 5] = st.r[2];
+        p[o + 6] = lx; p[o + 7] = ly; p[o + 8] = lz; p[o + 9] = qx; p[o + 10] = qy; p[o + 11] = qz;
+        for (let v = 0; v < 4; v++) { c[k + v * 4] = cr; c[k + v * 4 + 1] = cg; c[k + v * 4 + 2] = cb; c[k + v * 4 + 3] = v < 2 ? st.a : a; }
+        dirty = true;
+      }
+      st.on = true; st.x = wh.px; st.z = wh.pz; st.l[0] = lx; st.l[1] = ly; st.l[2] = lz; st.r[0] = qx; st.r[1] = qy; st.r[2] = qz; st.a = a;
+    }
+    if (dirty) { this.geo.attributes.position.needsUpdate = true; this.geo.attributes.color.needsUpdate = true; }
+  }
+  clear() { this.pos.fill(0); this.col.fill(0); this.last.clear(); this.geo.attributes.position.needsUpdate = true; this.geo.attributes.color.needsUpdate = true; }
+  dispose() { this.scene.remove(this.mesh); this.geo.dispose(); this.mat.dispose(); }
 }
 
 // ---------------------------------------------------------------- trail markers
@@ -365,7 +587,9 @@ export function wheelSpray(parts, veh, palette, dt, budget) {
     for (let k = 0; k < n; k++) {
       const jx = (R() - 0.5) * 0.3, jz = (R() - 0.5) * 0.3;
       if (wh.water > 0.08) parts.emit(wh.px + jx, wh.py + wh.water, wh.pz + jz, bx * back * dirS * (1 + act) + (R() - 0.5) * 3, 2 + R() * 2.5 + sp * 0.3, bz * back * dirS * (1 + act) + (R() - 0.5) * 3, 0.86, 0.92, 0.95, 0.7, 0.18 + R() * 0.2, 0.9, 9.8, 0.25);
-      else if (wh.surf === MUD) parts.emit(wh.px + jx, wh.py + 0.1, wh.pz + jz, bx * back * dirS * (1.5 + act * 1.2) + (R() - 0.5) * 2, 1.5 + R() * 2.5 + act * 0.5, bz * back * dirS * (1.5 + act * 1.2) + (R() - 0.5) * 2, Math.pow(c[0], 0.45) * 0.8, Math.pow(c[1], 0.45) * 0.8, Math.pow(c[2], 0.45) * 0.8, 1, 0.09 + R() * 0.1, 1.2, 9.8, 0);
+      else if (wh.clog > 0.25 && wh.spin > 0.8 && wh.surf !== MUD) parts.emit(wh.px + jx, wh.py + 0.3, wh.pz + jz, bx * back * dirS * (2 + act) + (R() - 0.5) * 3, 2 + R() * 3, bz * back * dirS * (2 + act) + (R() - 0.5) * 3, 0.2, 0.14, 0.09, 1, 0.07 + R() * 0.08, 1.1, 9.8, 0);
+      else if ((wh.surf === GRAVEL || wh.surf === SAND) && wh.spin > 0.7 && k === 0) parts.emit(wh.px + jx, wh.py + 0.1, wh.pz + jz, bx * back * dirS * (2 + act * 1.5) + (R() - 0.5) * 2, 1.2 + R() * 2.2, bz * back * dirS * (2 + act * 1.5) + (R() - 0.5) * 2, Math.pow(c[0], 0.45) * 0.9, Math.pow(c[1], 0.45) * 0.9, Math.pow(c[2], 0.45) * 0.9, 1, wh.surf === SAND ? 0.05 : 0.06 + R() * 0.05, 1.0, 9.8, 0);
+      else if (wh.surf === MUD) parts.emit(wh.px + jx, wh.py + 0.1, wh.pz + jz, bx * back * dirS * (1.5 + act * 1.2) + (R() - 0.5) * 2, 1.5 + R() * 2.5 + act * 0.5, bz * back * dirS * (1.5 + act * 1.2) + (R() - 0.5) * 2, Math.pow(c[0], 0.45) * 0.42, Math.pow(c[1], 0.45) * 0.42, Math.pow(c[2], 0.45) * 0.42, 1, 0.07 + R() * 0.08, 1.2, 9.8, 0);
       else if (wh.surf === SNOW) parts.emit(wh.px + jx, wh.py + 0.1, wh.pz + jz, bx * back * dirS * (1 + act) + (R() - 0.5) * 2, 1 + R() * 2, bz * back * dirS * (1 + act) + (R() - 0.5) * 2, 0.97, 0.98, 1, 0.75, 0.2 + R() * 0.25, 0.9, 5, 0.5);
       else if (sd.dust > 0.05) parts.emit(wh.px + jx, wh.py + 0.15, wh.pz + jz, bx * back * dirS * (0.5 + act * 0.4) + (R() - 0.5) * 1.2, 0.4 + R() * 0.9, bz * back * dirS * (0.5 + act * 0.4) + (R() - 0.5) * 1.2,
         Math.pow(c[0], 0.45) * 1.05, Math.pow(c[1], 0.45) * 1.05, Math.pow(c[2], 0.45) * 1.05, 0.26 * sd.dust * Math.min(1, act * 0.5), 0.7 + R() * 0.6, 1.6 + R() * 1.2, -0.25, 1.4);

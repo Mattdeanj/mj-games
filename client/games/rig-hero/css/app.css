@@ -129,21 +129,24 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 #hud > * { pointer-events: auto; position: absolute; }
 .hud-top { top: calc(8px + var(--safe-t)); left: calc(8px + var(--safe-l)); right: calc(8px + var(--safe-r)); display: flex; gap: 8px; align-items: flex-start; pointer-events: none !important; }
 .hud-top > * { pointer-events: auto; }
-.trailbox { padding: 8px 10px; min-width: 0; flex: 1; max-width: 420px; }
+.trailbox { padding: 4px 8px 5px; min-width: 0; flex: 1; max-width: 290px; }
+.t-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.t-skip { flex: none; font: 700 11px/1 var(--display); letter-spacing: .04em; text-transform: uppercase; color: var(--ink); background: var(--amber); border: 0; border-radius: 6px; padding: 6px 8px; min-height: 26px; cursor: pointer; }
+.t-skip:disabled { opacity: .35; }
 .t-name { font: 700 19px/1.1 var(--display); text-transform: uppercase; letter-spacing: .04em; overflow-wrap: anywhere; }
-.t-stage { font-size: 13px; color: var(--amber); margin: 3px 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.t-bar { position: relative; height: 10px; border-radius: 99px; background: rgba(241, 232, 214, .12); margin: 5px 4px 3px; }
-.t-bar .ob { position: absolute; top: 50%; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; transform: rotate(45deg); background: var(--ink); border: 2px solid var(--bone); border-radius: 2px; z-index: 3; }
+.t-stage { flex: 1; min-width: 0; font-size: 11.5px; color: var(--amber); margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t-bar { position: relative; height: 5px; border-radius: 99px; background: rgba(241, 232, 214, .12); margin: 5px 4px 2px; }
+.t-bar .ob { position: absolute; top: 50%; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; transform: rotate(45deg); background: var(--ink); border: 1.5px solid var(--bone); border-radius: 2px; z-index: 3; }
 .t-bar .ob.on { border-color: var(--amber); background: var(--amber); }
 .t-bar .ob.done { border-color: #7fd08a; background: #2f8f45; }
-.t-bar .ob.hard { width: 13px; height: 13px; margin: -6.5px 0 0 -6.5px; border-color: #e58a5a; }
+.t-bar .ob.hard { width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-color: #e58a5a; }
 .t-bar .ob.hard.on { border-color: var(--amber); } .t-bar .ob.hard.done { border-color: #7fd08a; }
 .t-bar .ob.byp { border-color: var(--amber); background: #4a443b; }
 .t-bar .ob.skip { border-color: var(--dim); background: #4a443b; }
 .t-bar .tick { position: absolute; top: 0; bottom: 0; opacity: .38; border-left: 2px solid var(--ink); }
 .t-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; background: var(--bone); mix-blend-mode: overlay; border-right: 3px solid #fff; z-index: 2; }
-.stats { padding: 8px 10px; margin-left: auto; display: grid; grid-template-columns: auto auto; gap: 2px 12px; align-items: center; }
-.s-time { font: 700 24px/1 var(--display); } .s-pts { font: 600 15px var(--display); color: var(--amber); text-align: right; letter-spacing: .04em; }
+.stats { padding: 5px 8px; margin-left: auto; display: grid; grid-template-columns: auto auto; gap: 2px 8px; align-items: center; }
+.s-time { font: 700 15px/1 var(--display); } .s-pts { font: 600 11px var(--display); color: var(--amber); text-align: right; letter-spacing: .04em; }
 .s-dmg { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: center; font-size: 12px; color: var(--dim); min-width: 150px; }
 .pause { flex: none; }
 .hint { left: 50%; top: calc(92px + var(--safe-t)); transform: translate(-50%, -8px); max-width: min(560px, calc(100% - 24px)); background: rgba(20, 17, 13, .9); border: 1px solid var(--amber); border-radius: 8px; padding: 8px 14px; font-size: 15px; text-align: center; opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none !important; }
@@ -277,7 +280,7 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
   .touch .actions, .touch.dash-off .actions { left: auto; bottom: calc(112px + var(--safe-b)); max-width: 44%; flex-wrap: wrap; justify-content: flex-end; }
   .touch .hint { top: calc(84px + var(--safe-t)); font-size: 13px; padding: 5px 12px; max-width: 46%; }
   .banner { top: 46%; }
-  .trailbox { max-width: 300px; }
+  .trailbox { max-width: 250px; }
 }
 @media (prefers-reduced-motion: reduce) { .tc-knob, .needle, .cr-ring, .d-sw, .sway-left, .sway-right { transition: none; } .banner.show { animation-duration: 3.6s; animation-timing-function: step-end; } .hint { transition: none; } }
 

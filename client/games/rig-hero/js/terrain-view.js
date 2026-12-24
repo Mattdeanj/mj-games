@@ -16,6 +16,8 @@ export const PALETTES = {
   prairie:   { cls: [L(120, 96, 66), L(140, 130, 116), L(196, 172, 128), L(68, 50, 34), L(242, 244, 250), L(128, 140, 70), L(156, 142, 120), L(104, 94, 78)], far: L(124, 136, 78), cliff: L(134, 122, 106), veg: L(76, 104, 50), tint: 0.55, band: 0.2 }
 };
 // how each class reads to the shader: [rockiness, smooth-sand, gloss, -]
+// and what it is made of: [wet, snow, grass, loose stone]
+const KLS = [[0, 0, 0, 0.22], [0, 0, 0, 0], [0, 0, 0, 0], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1], [0.55, 0, 0, 0.75]];
 const MAT = [[0.25, 0.2, 0, 0], [1, 0, 0.05, 0], [0, 1, 0, 0], [0.1, 0.5, 0.7, 0], [0, 0.9, 0.5, 0], [0.1, 0.3, 0, 0], [0.5, 0.2, 0, 0], [0.6, 0.2, 0.6, 0]];
 
 function hash2(x, z) { let h = Math.imul(x | 0, 374761393) ^ Math.imul(z | 0, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
@@ -49,6 +51,31 @@ function detailTexture() {
   return t;
 }
 
+// Slopes of two tiling height fields, for light to catch: RG broken rock, BA lumps and stones.
+function bumpTexture() {
+  const n = 256, d = new Uint8Array(n * n * 4);
+  const per = (x, z, s, k) => {
+    const f = n / s, X = x / s, Z = z / s, ix = Math.floor(X), iz = Math.floor(Z); let fx = X - ix, fz = Z - iz; fx = fx * fx * (3 - 2 * fx); fz = fz * fz * (3 - 2 * fz);
+    const w = (a, b) => hash2(((a % f) + f) % f + s * 57 + k, ((b % f) + f) % f + k * 13);
+    return (w(ix, iz) + (w(ix + 1, iz) - w(ix, iz)) * fx) * (1 - fz) + (w(ix, iz + 1) + (w(ix + 1, iz + 1) - w(ix, iz + 1)) * fx) * fz;
+  };
+  const rock = new Float32Array(n * n), lump = new Float32Array(n * n);
+  for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) {
+    const ridge = v => 1 - Math.abs(v * 2 - 1);
+    rock[z * n + x] = ridge(per(x, z, 32, 1)) * 0.5 + ridge(per(x, z, 16, 2)) * 0.3 + per(x, z, 8, 3) * 0.14 + per(x, z, 4, 4) * 0.06;
+    lump[z * n + x] = Math.pow(per(x, z, 8, 5), 2) * 0.55 + per(x, z, 16, 6) * 0.3 + per(x, z, 4, 7) * 0.15;
+  }
+  const at = (a, x, z) => a[((z + n) % n) * n + (x + n) % n];
+  for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) {
+    const o = (z * n + x) * 4, e = v => Math.max(0, Math.min(255, 127.5 + v * 127.5));
+    d[o] = e((at(rock, x + 1, z) - at(rock, x - 1, z)) * 5); d[o + 1] = e((at(rock, x, z + 1) - at(rock, x, z - 1)) * 5);
+    d[o + 2] = e((at(lump, x + 1, z) - at(lump, x - 1, z)) * 5); d[o + 3] = e((at(lump, x, z + 1) - at(lump, x, z - 1)) * 5);
+  }
+  const t = new THREE.DataTexture(d, n, n, THREE.RGBAFormat); t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.premultiplyAlpha = false;
+  return t;
+}
+
 export class TerrainView {
   constructor(scene, world, colorImg) {
     this.scene = scene; this.world = world; this.meta = world.meta;
@@ -60,7 +87,9 @@ export class TerrainView {
       for (let i = 0; i < d.length; i += 4 * 37) { r += lin(d[i]); g += lin(d[i + 1]); b += lin(d[i + 2]); n++; }
       this.cmean = [r / n, g / n, b / n];
     }
-    this.detail = detailTexture();
+    this.detail = detailTexture(); this.bump = bumpTexture();
+    // the sun and sky the wet and snowy ground shines with (the game sets these from its sky)
+    this.light = { sun: { value: new THREE.Vector3(0.5, 0.6, 0.5).normalize() }, sunCol: { value: new THREE.Color(1, 0.92, 0.8) }, sky: { value: new THREE.Color(0.6, 0.72, 0.9) } };
     this.mat = this._material(1);
     this.matFar = this._material(0);
     this.group = new THREE.Group(); scene.add(this.group);
@@ -76,35 +105,90 @@ export class TerrainView {
 
   _material(near) {
     const m = new THREE.MeshLambertMaterial({ vertexColors: true });
-    const tex = this.detail, band = this.pal.band;
+    const tex = this.detail, bump = this.bump, band = this.pal.band, L = this.light;
+    if (near) m.defines = { RH_NEAR: 1 };
     m.onBeforeCompile = sh => {
-      sh.uniforms.uDetail = { value: tex }; sh.uniforms.uBand = { value: band };
-      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aMat;\nvarying vec4 vMat;\nvarying vec3 vWp;")
-        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvMat = aMat;\nvWp = (modelMatrix * vec4(position, 1.0)).xyz;");
-      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uDetail;\nuniform float uBand;\nvarying vec4 vMat;\nvarying vec3 vWp;")
+      sh.uniforms.uDetail = { value: tex }; sh.uniforms.uBump = { value: bump }; sh.uniforms.uBand = { value: band };
+      sh.uniforms.uSun = L.sun; sh.uniforms.uSunCol = L.sunCol; sh.uniforms.uSkyCol = L.sky;
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aMat;\nattribute vec4 aCls;\nvarying vec4 vMat;\nvarying vec4 vCls;\nvarying vec3 vWp;")
+        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvMat = aMat;\nvCls = aCls;\nvWp = (modelMatrix * vec4(position, 1.0)).xyz;");
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uDetail;\nuniform sampler2D uBump;\nuniform float uBand;\nuniform vec3 uSun;\nuniform vec3 uSunCol;\nuniform vec3 uSkyCol;\nvarying vec4 vMat;\nvarying vec4 vCls;\nvarying vec3 vWp;")
         .replace("#include <color_fragment>", `#include <color_fragment>
-        {
-          float dist = length(vWp - cameraPosition);
-          float nearK = 1.0 - smoothstep(18.0, 90.0, dist);
+          float rhDist = length(vWp - cameraPosition);
+          float nearK = 1.0 - smoothstep(18.0, 90.0, rhDist);
+          float closeK = 1.0 - smoothstep(8.0, 45.0, rhDist);
           vec4 d1 = texture2D(uDetail, vWp.xz * 0.61);
           vec4 d2 = texture2D(uDetail, vWp.xz * 0.073 + 0.37);
           vec4 d3 = texture2D(uDetail, vWp.xz * 0.0091 + 0.11);
-          float grain = mix(1.0, 0.8 + 0.4 * d1.r, nearK);
-          float blotch = 0.9 + 0.2 * d2.g;
-          float far = 0.9 + 0.2 * d3.g;
-          float crack = mix(1.0, 0.82 + 0.18 * d2.b, vMat.x * 0.7) * mix(1.0, 0.7 + 0.3 * d1.b, vMat.x * nearK * 0.5);
-          float pebble = mix(1.0, 1.0 - 0.45 * d1.a, (1.0 - vMat.y) * (1.0 - vMat.x * 0.5) * nearK);
-          // sandstone banding follows the bedding, level across the slope
-          float bandv = texture2D(uDetail, vec2(vWp.y * 0.19 + d3.g * 0.6, vWp.y * 0.023)).g;
-          float band = mix(1.0, 0.86 + 0.28 * bandv, vMat.x * uBand);
-          // ripples on sand
-          float rip = mix(1.0, 0.93 + 0.14 * sin(vWp.x * 5.1 + vWp.z * 3.3 + d2.g * 9.0), vMat.y * nearK * 0.7);
-          diffuseColor.rgb *= grain * blotch * far * crack * pebble * band * rip;
-          // tyre marks on the worn line
-          float tr = vMat.w * (0.55 + 0.45 * d2.r);
-          diffuseColor.rgb *= 1.0 - 0.3 * tr * (0.6 + 0.4 * sin(vWp.x * 1.3) * sin(vWp.z * 1.7));
-        }`)
-        .replace("#include <dithering_fragment>", "#include <dithering_fragment>\n{ float gloss = vMat.z; vec3 vd = normalize(cameraPosition - vWp); float fres = pow(1.0 - max(dot(vd, vec3(0.0, 1.0, 0.0)), 0.0), 3.0); gl_FragColor.rgb += gloss * fres * 0.22; }");
+          // what the ground is here: x wet (mud, creek bed), y snow, z grass, w loose stone
+          float wetK = vCls.x, snowK = vCls.y, grassK = vCls.z, gravK = vCls.w, rockK = vMat.x;
+          float sandK = vMat.y * (1.0 - snowK) * (1.0 - wetK);
+          vec2 rhN = vec2(0.0); float rhSpec = 0.0, rhShine = 28.0, rhSpark = 0.0, rhPud = 0.0;
+          {
+            vec3 c = diffuseColor.rgb;
+            float grain = mix(1.0, 0.8 + 0.4 * d1.r, nearK);
+            float blotch = 0.9 + 0.2 * d2.g;
+            float far = 0.9 + 0.2 * d3.g;
+            // rock: joints at two sizes, bedding that runs level across the slope, pale lichen and dark water stain
+            float crack = mix(1.0, 0.76 + 0.24 * d2.b, rockK * 0.8) * mix(1.0, 0.6 + 0.4 * d1.b, rockK * nearK * 0.6);
+            float bandv = texture2D(uDetail, vec2(vWp.y * 0.19 + d3.g * 0.6, vWp.y * 0.023)).g;
+            float band = mix(1.0, 0.84 + 0.32 * bandv, rockK * uBand);
+            float pebble = mix(1.0, 1.0 - 0.45 * d1.a, (1.0 - vMat.y) * (1.0 - rockK * 0.5) * (1.0 - grassK) * (1.0 - wetK * 0.6) * nearK);
+            c *= grain * blotch * far * crack * band * pebble;
+            c = mix(c, c * vec3(0.84, 0.9, 0.8) + 0.015, rockK * smoothstep(0.58, 0.78, d3.g * 0.45 + d2.g * 0.55) * 0.45);
+            c *= mix(1.0, 0.8, rockK * smoothstep(0.42, 0.25, d3.r * 0.5 + d2.r * 0.5) * 0.6);
+            // plain dirt: drier pale patches, damp dark ones, and a scatter of pale stones and litter
+            float dirtK = clamp(1.0 - rockK - sandK - wetK - snowK - grassK - max(gravK - 0.25, 0.0) * 1.3, 0.0, 1.0);
+            c = mix(c, c * vec3(1.22, 1.16, 1.05), dirtK * smoothstep(0.5, 0.75, d2.g * 0.6 + d3.r * 0.4) * 0.6);
+            c *= mix(1.0, 0.8, dirtK * smoothstep(0.45, 0.25, d2.r) * 0.7);
+            c = mix(c, c * vec3(1.7, 1.5, 1.2) + 0.01, dirtK * nearK * step(0.78, d1.a) * step(0.5, d1.g) * 0.55);
+            // loose stone: each stone its own shade, some warm, some grey
+            c *= mix(1.0, 0.66 + 0.7 * d1.a, gravK * nearK);
+            c = mix(c, c * vec3(1.1, 1.0, 0.9), gravK * d2.r * 0.45);
+            // grass: blades, dry straw patches and darker lush ones
+            #ifdef RH_NEAR
+            float blade = texture2D(uDetail, vec2(vWp.x * 2.3 + vWp.z * 0.4, vWp.z * 0.33 - vWp.x * 0.06)).r;
+            c *= mix(1.0, 0.68 + 0.64 * blade, grassK * nearK);
+            #endif
+            c = mix(c, c * vec3(1.28, 1.12, 0.68), grassK * smoothstep(0.5, 0.78, d2.g) * 0.5);
+            c = mix(c, c * vec3(0.72, 0.9, 0.7), grassK * smoothstep(0.5, 0.22, d3.g) * 0.5);
+            // sand: wind ripples that catch the light
+            float ph = vWp.x * 5.1 + vWp.z * 3.3 + d2.g * 9.0, ripK = sandK * nearK * 0.7;
+            c *= mix(1.0, 0.95 + 0.1 * sin(ph), ripK);
+            rhN -= vec2(5.1, 3.3) * cos(ph) * 0.05 * ripK;
+            // mud: standing water in the low spots, churned and lumpy between them
+            rhPud = wetK * smoothstep(0.46, 0.36, d2.g + (d3.g - 0.5) * 0.3) * (1.0 - gravK);
+            c *= mix(1.0, 0.7, rhPud);
+            c = mix(c, c * vec3(1.25, 1.14, 1.0), wetK * (1.0 - rhPud) * smoothstep(0.55, 0.75, d2.g) * 0.7);
+            c *= mix(1.0, 0.82 + 0.36 * d1.g, wetK * (1.0 - rhPud) * nearK);
+            // snow: wind drifts, a cold tint in the hollows
+            c = mix(c, c * vec3(0.9, 0.94, 1.0), snowK * smoothstep(0.6, 0.3, d2.g) * 0.7);
+            // tyre marks on the worn line
+            float tr = vMat.w * (0.55 + 0.45 * d2.r);
+            c *= 1.0 - 0.3 * tr * (0.6 + 0.4 * sin(vWp.x * 1.3) * sin(vWp.z * 1.7));
+            diffuseColor.rgb = c;
+            #ifdef RH_NEAR
+            vec4 b1 = texture2D(uBump, vWp.xz * 0.43);
+            vec4 b2 = texture2D(uBump, vWp.xz * 0.097 + 0.21);
+            vec2 rk = (b1.rg - 0.5) * 0.9 + (b2.rg - 0.5) * 1.5, lp = (b1.ba - 0.5) * 1.2 + (b2.ba - 0.5) * 0.6;
+            rhN -= (rk * rockK * 1.1 + lp * (0.3 + gravK * 1.0 + wetK * (1.0 - rhPud) * 1.1 + snowK * 0.2 + grassK * 0.5) * (1.0 - rockK * 0.7)) * nearK;
+            #endif
+            rhSpec = wetK * (0.3 + 0.7 * rhPud) + snowK * 0.1 + sandK * 0.04;
+            rhShine = mix(26.0, 220.0, rhPud);
+            rhSpark = (snowK * 1.0 + sandK * 0.35) * closeK * step(0.82, d1.a) * step(0.55, d1.r);
+          }`)
+        .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\nnormal = normalize(normal + (viewMatrix * vec4(rhN.x, 0.0, rhN.y, 0.0)).xyz);")
+        .replace("#include <opaque_fragment>", `{
+          vec3 vd = normalize(cameraPosition - vWp), wn = normalize((vec4(normal, 0.0) * viewMatrix).xyz), hv = normalize(vd + uSun);
+          float lit = clamp(dot(reflectedLight.directDiffuse, vec3(0.333)) / max(dot(diffuseColor.rgb, vec3(0.333)), 0.002) * 1.6, 0.0, 1.0);
+          float fres = pow(1.0 - max(dot(vd, wn), 0.0), 4.0);
+          outgoingLight += uSunCol * pow(max(dot(wn, hv), 0.0), rhShine) * rhSpec * lit * 1.4;
+          outgoingLight += uSkyCol * fres * (vMat.z * 0.3 + rhPud * 0.35);
+          outgoingLight = mix(outgoingLight, uSkyCol * 0.5, rhPud * (0.06 + 0.45 * fres));
+          outgoingLight += uSunCol * rhSpark * lit * 1.3 * step(0.55, fract(dot(vd, vec3(31.0, 17.0, 23.0)) + d1.g * 9.0));
+          outgoingLight = mix(outgoingLight, outgoingLight * vec3(0.8, 0.9, 1.14), snowK * (1.0 - lit) * 0.8);
+        }
+        #include <opaque_fragment>`);
     };
     return m;
   }
@@ -141,7 +225,7 @@ export class TerrainView {
   // ---------------------------------------------------------------- far and mid
   _grid(n, size, heightAt, colorAt, skirt) {
     const m = n, verts = m * m + (skirt ? 4 * m : 0);
-    const pos = new Float32Array(verts * 3), col = new Float32Array(verts * 3), nor = new Float32Array(verts * 3), mat = new Uint8Array(verts * 4);
+    const pos = new Float32Array(verts * 3), col = new Float32Array(verts * 3), nor = new Float32Array(verts * 3), mat = new Uint8Array(verts * 4), kls = new Uint8Array(verts * 4);
     const step = size / (m - 1);
     for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) {
       const o = (j * m + i) * 3;
@@ -154,7 +238,7 @@ export class TerrainView {
       const sx = (i > 0 && i < m - 1) ? 2 * step : step, sz = (j > 0 && j < m - 1) ? 2 * step : step;
       let nx = -(hr - hl) / sx, nz = -(hd - hu) / sz, l = 1 / Math.hypot(nx, 1, nz);
       nor[o] = nx * l; nor[o + 1] = l; nor[o + 2] = nz * l;
-      colorAt(col, o, i, j, l, mat);
+      colorAt(col, o, i, j, l, mat, kls);
     }
     const idx = new Uint32Array(((m - 1) * (m - 1) + (skirt ? 4 * (m - 1) : 0)) * 6); let q = 0;
     for (let j = 0; j < m - 1; j++) for (let i = 0; i < m - 1; i++) {
@@ -168,7 +252,7 @@ export class TerrainView {
           const src = get(k), o = src * 3, t = (s + k) * 3;
           pos[t] = pos[o]; pos[t + 1] = pos[o + 1] - skirt; pos[t + 2] = pos[o + 2];
           col[t] = col[o]; col[t + 1] = col[o + 1]; col[t + 2] = col[o + 2]; nor[t] = nor[o]; nor[t + 1] = nor[o + 1]; nor[t + 2] = nor[o + 2];
-          mat[(s + k) * 4] = mat[src * 4]; mat[(s + k) * 4 + 1] = mat[src * 4 + 1]; mat[(s + k) * 4 + 2] = mat[src * 4 + 2];
+          for (let c = 0; c < 4; c++) { if (c < 3) mat[(s + k) * 4 + c] = mat[src * 4 + c]; kls[(s + k) * 4 + c] = kls[src * 4 + c]; }
           if (k < m - 1) { const a = src, b = get(k + 1), c = s + k, d = s + k + 1; if (flip) { idx[q++] = a; idx[q++] = b; idx[q++] = c; idx[q++] = b; idx[q++] = d; idx[q++] = c; } else { idx[q++] = a; idx[q++] = c; idx[q++] = b; idx[q++] = b; idx[q++] = c; idx[q++] = d; } }
         }
         s += m;
@@ -177,7 +261,7 @@ export class TerrainView {
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.BufferAttribute(col, 3));
-    g.setAttribute("normal", new THREE.BufferAttribute(nor, 3)); g.setAttribute("aMat", new THREE.BufferAttribute(mat, 4, true));
+    g.setAttribute("normal", new THREE.BufferAttribute(nor, 3)); g.setAttribute("aMat", new THREE.BufferAttribute(mat, 4, true)); g.setAttribute("aCls", new THREE.BufferAttribute(kls, 4, true));
     g.setIndex(new THREE.BufferAttribute(idx, 1));
     return g;
   }
@@ -253,7 +337,7 @@ export class TerrainView {
   _buildNear(tile, lod) {
     const w = this.world, N = w.NN, stride = 1 << lod, m = (N - 1) / stride + 1, x0 = tile.tx * w.NS, z0 = tile.tz * w.NS, h = tile.h, s = tile.s;
     const H = (i, j) => (i >= 0 && j >= 0 && i < N && j < N) ? h[j * N + i] : w.height(x0 + i, z0 + j);
-    const g = this._grid(m, w.NS, (i, j) => h[(j * stride) * N + i * stride], (col, o, i, j, ny0, mat) => {
+    const g = this._grid(m, w.NS, (i, j) => h[(j * stride) * N + i * stride], (col, o, i, j, ny0, mat, kls) => {
       const I = i * stride, J = j * stride, e = stride;
       const hc = h[J * N + I], hl = H(I - e, J), hr = H(I + e, J), hu = H(I, J - e), hd = H(I, J + e);
       const ao = Math.max(0.6, Math.min(1.12, 1 + (hc - (hl + hr + hu + hd) / 4) * (0.9 / e)));
@@ -261,6 +345,7 @@ export class TerrainView {
       const ny = 1 / Math.hypot((hr - hl) / (2 * e), 1, (hd - hu) / (2 * e));
       this._shade(col, o, x0 + I, z0 + J, cls, tread, ny, ao, false);
       const mm = MAT[cls], i4 = o / 3 * 4;
+      const kk = KLS[cls]; kls[i4] = kk[0] * 255; kls[i4 + 1] = kk[1] * 255; kls[i4 + 2] = kk[2] * 255; kls[i4 + 3] = kk[3] * 255;
       mat[i4] = mm[0] * 255; mat[i4 + 1] = mm[1] * 255; mat[i4 + 2] = mm[2] * 255; mat[i4 + 3] = (cls === SNOW || cls === MUD || cls === BED ? 0.4 : 1) * tread * 255;
     }, 2.5);
     // true normals from the 1 m data, also across tile edges
@@ -321,6 +406,6 @@ export class TerrainView {
   dispose() {
     this.scene.remove(this.group);
     this.group.traverse(o => { if (o.geometry) o.geometry.dispose(); });
-    this.detail.dispose(); this.mat.dispose(); this.matFar.dispose();
+    this.detail.dispose(); this.bump.dispose(); this.mat.dispose(); this.matFar.dispose();
   }
 }
