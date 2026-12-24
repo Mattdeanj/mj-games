@@ -121,9 +121,9 @@ export class Vehicle {
     this.winch = null;                           // { ax, ay, az, len, pull: bool, tension }
     this.strap = null;                           // tow strap to another rig: { ax, ay, az, len, end, vr }, the far end moved by the game
     this.push = null;
-    this.steer = 0; this.speed = 0; this.fwdSpeed = 0; this.rpm = 0.1; this.gearNo = 1; this.drive = 0;
+    this.steer = 0; this.rearSteer = 0; this.rearOn = !!this.rig.rearSteer; this.speed = 0; this.fwdSpeed = 0; this.rpm = 0.1; this.gearNo = 1; this.drive = 0;
     this.pitch = 0; this.roll = 0; this.upY = 1; this.engineWater = 0; this.stalled = 0; this.zip = 0;
-    this.load = 0; this.spinMax = 0; this.time = 0; this.airborne = 0; this.wade = 0;
+    this.load = 0; this.spinMax = 0; this.time = 0; this.bodyAt = -1; this.airborne = 0; this.wade = 0;
     this._basis();
   }
 
@@ -191,6 +191,13 @@ export class Vehicle {
     // a locked front axle loads the steering up: the wheel is slower to come round
     const lim = this.steerLimit(), target = Math.max(-lim, Math.min(lim, input.steer)) * maxSteer, rate = Math.min(this.frontLock ? 0.9 : 1.6, Math.max(0.35, maxSteer * 5)) * dt;
     this.steer += Math.max(-rate, Math.min(rate, target - this.steer));
+    // Rear steering (a monster truck's second steering axle): the rear wheels turn against the fronts, all of their lock
+    // at a crawl and none by REAR_STEER_OUT, so the truck pivots in its own length in the arena and is itself at speed.
+    if (this.rig.rearSteer) {
+      const sp = Math.abs(this.fwdSpeed), k = this.rearOn ? Math.max(0, Math.min(1, (REAR_STEER_OUT - sp) / (REAR_STEER_OUT - REAR_STEER_FULL))) : 0;
+      const want = -Math.max(-1, Math.min(1, input.steer)) * this.rig.rearSteer * Math.PI / 180 * k;
+      this.rearSteer += Math.max(-1.6 * dt, Math.min(1.6 * dt, want - this.rearSteer));
+    }
     for (let i = 0; i < n; i++) this._sub(h, input);
     this.time += dt;
     if (this.zip > 0) this.zip -= dt;
@@ -225,9 +232,9 @@ export class Vehicle {
       const wh = W[i];
       const st = wh.front ? 1 : 0;
       // with turn assist working, the dragged inside rear lets the tail step out: the rear tyres track as if turned a little the other way
-      const rs = !st && this.pivotK > 0 ? -this.steer * 0.42 * this.pivotK : 0, wc = st ? cs : rs ? Math.cos(rs) : 1, wsn = st ? sn : rs ? Math.sin(rs) : 0;
+      const rs = st ? 0 : (this.pivotK > 0 ? -this.steer * 0.42 * this.pivotK : 0) + this.rearSteer, wc = st ? cs : rs ? Math.cos(rs) : 1, wsn = st ? sn : rs ? Math.sin(rs) : 0;
       const fwx = fx0 * wc + rx * wsn, fwy = fy0 * wc + ry * wsn, fwz = fz0 * wc + rz * wsn;
-      wh.fwx = fwx; wh.fwy = fwy; wh.fwz = fwz; wh.steer = st ? this.steer : 0;
+      wh.fwx = fwx; wh.fwy = fwy; wh.fwz = fwz; wh.steer = st ? this.steer : this.rearSteer;
       const cx = p[0] + rx * wh.lx + ux * yw0 + bx * wh.lz, cy = p[1] + ry * wh.lx + uy * yw0 + by * wh.lz, cz = p[2] + rz * wh.lx + uz * yw0 + bz * wh.lz;
       let best = -1e9, bi = 2, bpx = 0, bpy = 0, bpz = 0;
       const rr = wh.flat ? r * 0.86 : r - this.squash;
@@ -589,6 +596,7 @@ export class Vehicle {
         }
       }
       let Fn = kc * Math.min(pen, 0.35) - ccn * vn; if (Fn < 0) Fn = 0;
+      if (Fn > 0) this.bodyAt = this.time;      // when the body last touched the ground (the arena reads it: a rig on its roof is not in the air)
       const tvx = vx - nx * vn, tvy = vy - ny * vn, tvz = vz - nz * vn, tv = Math.hypot(tvx, tvy, tvz);
       // metal dragging over the ground, for the sound: how hard and how fast (the game reads it and clears it)
       if (Fn > 0 && tv > 0.12 && pt.kind !== "roof") { const sc = Math.min(1, tv * 0.7) * Math.min(1, Fn / (this.mass * 4)); if (sc > (this.scrape || 0)) this.scrape = sc; }
@@ -678,7 +686,7 @@ export class Vehicle {
       let on = 0, mu = 0, N = 0; for (const wh of W) if (wh.contact) { on++; mu += wh.mu; N += wh.N; }
       const fw = this.fwdSpeed;
       if (on >= 2 && fw > 4) {
-        mu /= on; const lim = mu * G / fw, want = Math.max(-lim, Math.min(lim, -fw * Math.tan(this.steer) / (this.a + this.b)));
+        mu /= on; const lim = mu * G / fw, want = Math.max(-lim, Math.min(lim, -fw * (Math.tan(this.steer) - Math.tan(this.rearSteer)) / (this.a + this.b)));
         // more yaw than asked, in either direction
         const e = wy - want, over = want === 0 ? e : (Math.sign(e) === Math.sign(want) || Math.abs(want) < Math.abs(e) ? e : 0);
         const ex = Math.abs(over) - ESC_DEAD;
@@ -779,6 +787,7 @@ const LAT_LOAD = 2;                      // side grip stops growing past this ma
 const TIP_FROM = 0.3, TIP_FULL = 0.6, TIP_LEAD = 0.3, TIP_CUT = 0.9;   // up on two wheels: lean (rad, plus this many seconds of its roll rate) where the loaded tyres let go, and how much
 const SLIDE_FREE = 0.06, SLIDE_BACK = 1.2;   // steering into a slide: free up to this angle (rad), then lock is taken back at this rate
 const ESC_DEAD = 0.05, ESC_GAIN = 7, ESC_MU = 0.55;   // stability control: slack (rad/s), how hard it pulls the yaw back (1/s), share of one tyre's grip it may use
+const REAR_STEER_FULL = 3, REAR_STEER_OUT = 10;      // rear steering: all of it below the first speed, none above the second (m/s)
 const STEER_G = 11.8, STEER_SLIP = 0.15; // steering at speed: the lock for this much cornering (m/s²) plus this much slip (rad)
 const PAVE_OFFROAD = 0.8;                // an off-road tyre's grip on asphalt, as a share of a road tyre's
 const ARB_SOLID = 0.7;                   // a solid front axle's sway bar, as a share of the spring rate (0.9 on an independent front)

@@ -377,6 +377,33 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .dragslip p { margin: 6px 0 0; }
 .dragslip .win { font-weight: 700; color: var(--amber); }
 @media (max-height: 500px) { .dragtree { top: calc(52px + var(--safe-t)); } .dragslip { top: calc(52px + var(--safe-t)); } }
+/* The freestyle arena: Start, the score and the clock along the top, the trick just landed, and the score card. */
+.is-arena .trailbox, .is-arena .s-pts { display: none !important; }
+.arenabar { left: calc(8px + var(--safe-l)); top: calc(8px + var(--safe-t)); display: flex; align-items: center; gap: 8px; padding: 5px 10px 5px 5px; border-radius: 10px; background: rgba(16, 14, 11, .72); border: 1px solid var(--line); }
+.arenabar .key-go { min-height: 34px; min-width: 62px; padding: 6px 10px; font-size: 13px; font-weight: 700; background: var(--amber); color: #14110d; white-space: nowrap; }
+.arenabar.live .key-go { background: var(--panel); color: inherit; }
+.arenabar .a-read { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
+.arenabar .a-score { font: 700 22px var(--display); letter-spacing: .04em; min-width: 3ch; text-align: right; }
+.arenabar .a-mult { font: 700 15px var(--display); color: var(--amber); }
+.arenabar .a-mult:empty { display: none; }
+.arenabar .a-time { font-size: 14px; font-variant-numeric: tabular-nums; opacity: .9; }
+.arenabar:not(.live) .a-read { display: none; }
+.arenacall { left: 50%; top: calc(176px + var(--safe-t)); transform: translateX(-50%); display: flex; align-items: baseline; gap: 10px; padding: 6px 14px; border-radius: 10px; background: rgba(16, 14, 11, .8); border: 1px solid var(--line); white-space: nowrap; opacity: 0; pointer-events: none !important; }
+.arenacall b { font: 700 19px var(--display); letter-spacing: .06em; text-transform: uppercase; }
+.arenacall span { font-weight: 700; color: var(--amber); }
+.arenacall.big { border-color: var(--amber); }
+.arenacall.big b { font-size: 24px; color: var(--amber); }
+.arenacall.show { animation: arenacall 2.2s ease-out both; }
+@keyframes arenacall { 0% { opacity: 0; transform: translateX(-50%) scale(.8); } 8% { opacity: 1; transform: translateX(-50%) scale(1.06); } 14% { transform: translateX(-50%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .arenacall.show { animation: arenacall-plain 2.2s linear both; } }
+@keyframes arenacall-plain { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
+.arenacard { top: calc(112px + var(--safe-t)); }
+.arenacard .a-final { margin: 0; font: 700 44px var(--display); letter-spacing: .04em; line-height: 1.05; }
+.arenacard .a-rows { grid-template-columns: minmax(0, 1fr) auto; margin-top: 8px; }
+.arenacard .a-rows span { text-align: right; font-variant-numeric: tabular-nums; }
+.arenacard .sub { opacity: .75; font-size: 12px; }
+@media (min-width: 700px) { .arenacall { top: calc(64px + var(--safe-t)); } }
+@media (max-height: 500px) { .arenacall { top: calc(100px + var(--safe-t)); } .arenacard { top: calc(52px + var(--safe-t)); } }
 .more-rigs { grid-column: 1 / -1; min-height: 40px; justify-content: center; text-align: center; letter-spacing: .08em; }
 .card-pick[hidden] { display: none; }
 

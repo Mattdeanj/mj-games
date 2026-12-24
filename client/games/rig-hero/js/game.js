@@ -15,6 +15,7 @@ import { Post } from "./post.js";
 const ZOOM_MIN = 0.5, ZOOM_MAX = 2.6;      // pinch: half to about two and a half times the usual camera distance
 import { Track } from "./track.js";
 import { Drag } from "./drag.js";
+import { Arena, rearSteerKey } from "./arena.js";
 import { buildSky, SKIES, Forest, Rocks, buildWater, TrackMap, Weather, Markers, Particles, wheelSpray, Recovery, Spotter, Drone } from "./scenery.js";
 import { Hud, fmtTime } from "./hud.js";
 import { rigStats } from "./stats.js";
@@ -80,6 +81,7 @@ export class Game {
     this.markers = new Markers(scene, world);
     if (meta.paved) this.track = new Track(scene, world);
     if (meta.drag) this.drag = new Drag(this);
+    if (meta.arena) this.arena = new Arena(this);      // the freestyle arena: its ramps and cars are in the world before the rig is set down
     this.parts = new Particles(scene, this.settings.quality === "low" ? 300 : 800);
     this.recovery = new Recovery(scene);
     if (this.gear.has("spotter")) this.spotter = new Spotter(scene, world);
@@ -95,6 +97,8 @@ export class Game {
     this._spawn(0);
     this.hud = new Hud(this.app.hudEl, this);
     if (this.drag) this.drag.ui();
+    if (this.arena) this.arena.ui();
+    if (this.rig.rearSteer) rearSteerKey(this);
     if (this.rig.bond || this.rig.jet || this.rig.rocket || this.rig.time) this.gadgets = new Gadgets(this);
     if (this.net) this._online();
     this.par = meta.length / Math.max(1.6, 4.4 - 0.24 * meta.difficulty);
@@ -124,6 +128,7 @@ export class Game {
 
   _spawn(s, keepConvoy) {
     if (this.drag) return this.drag.stage();            // the strip lines its rigs up side by side on the start line
+    if (this.arena) return this.arena.stage();
     const w = this.world, o = {}, c = this.convoy;
     // with a convoy rig the two start a few lengths apart, the leader in front
     if (c && !c.remote && c.mode !== "lead" && !keepConvoy) s = Math.max(s, 12);
@@ -140,7 +145,7 @@ export class Game {
   start() {
     this.running = true; this.last = performance.now();
     const m = this.world.meta;
-    this.hud.flash(m.name, this.app.stateName(m.state) + " · " + (m.length / 1609.34).toFixed(1) + " miles");
+    this.hud.flash(m.name, m.arena ? "Ramps, crush cars and a freestyle clock" : this.app.stateName(m.state) + " · " + (m.length / 1609.34).toFixed(1) + " miles");
     this.hud.say(matchMedia("(pointer: coarse)").matches ? "Gas and brake on the right, steer on the left. Hold the brake to reverse." : "W A S D or the arrow keys to drive. Hold S to reverse. The rig's controls are bottom left.", 8);
     requestAnimationFrame(this._frame);
   }
@@ -202,6 +207,7 @@ export class Game {
       }
     }
     if (this.drag) this.drag.update(dt);
+    else if (this.arena) this.arena.update(dt);
     else if (!this.done && this.s >= w.length - 8) this._finish();
     // events from the physics
     for (const e of v.events) {
@@ -248,13 +254,13 @@ export class Game {
     this.hintCool -= dt;
     const trying = Math.abs(inp.drive) > 0.35 && Math.abs(v.fwdSpeed) < 0.35 && this.busy <= 0;
     this.stuckT = trying ? this.stuckT + dt : Math.max(0, this.stuckT - dt * 2);
-    if (off > 45) { this.offT += dt; if (this.offT > 3 && this.hintCool <= 0) { h.say("You're off the trail. Back to trail (⌫) puts you on it again.", 5); this.hintCool = 12; } } else this.offT = 0;
+    if (off > 45 && !this.arena) { this.offT += dt; if (this.offT > 3 && this.hintCool <= 0) { h.say("You're off the trail. Back to trail (⌫) puts you on it again.", 5); this.hintCool = 12; } } else this.offT = 0;
     if (this.hintCool > 0 || this.done) return;
     const touch = this.hud.root.classList.contains("touch"), K = k => touch ? "" : " (" + k + ")";
     const W = v.wheels, lifted = W.some(w => !w.contact || w.N < w.nStatic * 0.15), spinning = W.some(w => w.spin > 1.2), sunk = W.some(w => w.sink > 0.12);
     const soft = W.filter(w => w.contact && (w.surf === SAND || w.surf === MUD || w.surf === SNOW)).length >= 2;
     let msg = "";
-    if (v.upY < 0.25 && v.speed < 1 && !v.man) msg = "The rig is on its side. Back to trail" + K("⌫") + " sets it upright.";
+    if (v.upY < 0.25 && v.speed < 1 && !v.man) msg = "The rig is on its side. " + (this.arena ? "Flip upright" : "Back to trail") + K("⌫") + " sets it upright.";
     else if (this.stuckT > 1.2) {
       if (v.tc === "2H") msg = "Rear wheels only won't do it. Shift to 4H" + K("2") + ".";
       else if (W.filter(w => w.clog > 0.7).length >= 2 && !spinning) msg = "Mud has packed the tread. A burst of wheelspin throws it clear.";
@@ -396,6 +402,7 @@ export class Game {
   }
   reset(toCheckpoint) {
     if (this.done || this.busy > 0) return;
+    if (this.arena) return this.arena.upright();      // no trail to go back to: the rig is set on its wheels where it lies, at no cost
     const free = this.uses["tow-strap"] > 0 && !toCheckpoint;
     if (free) this.uses["tow-strap"]--; else { this.penalty += 30; this.clock += 30; }
     this.resets++;
@@ -614,7 +621,7 @@ export class Game {
     if (code === "Escape" || code === "KeyP") return this.togglePause();
     if (this.paused) return;
     const m = { Digit1: () => this.setTC("2H"), Digit2: () => this.setTC("4H"), Digit3: () => this.setTC("4L"), KeyT: () => this.cyclePressure(), KeyF: () => this.toggleLock("front"), KeyR: () => this.toggleLock("rear"),
-      KeyE: () => this.ejectPod(), KeyL: () => this.jumpToConvoy(), KeyO: () => this.skipAhead(), KeyB: () => this.toggleSway(), KeyN: () => this.toggleTurnAssist(), KeyK: () => this.toggleCrawl(), BracketLeft: () => this.setCrawlSpeed(this.veh.crawlSpeed - 1), BracketRight: () => this.setCrawlSpeed(this.veh.crawlSpeed + 1), KeyM: () => this.cycleMode(), KeyC: () => this.nextCamera(), KeyG: () => this.hud.showDash(), KeyX: () => this.useGear("winch"), KeyZ: () => this.useGear("winch-pull"), KeyJ: () => this.toggleConvoy(), KeyU: () => this.toggleStrap(), KeyV: () => this.useGear("traction-boards"), KeyH: () => this.useGear("shovel"), Backspace: () => this.reset(), KeyY: () => this.retry() };
+      KeyQ: () => this.toggleRearSteer && this.toggleRearSteer(), KeyE: () => this.ejectPod(), KeyL: () => this.jumpToConvoy(), KeyO: () => this.skipAhead(), KeyB: () => this.toggleSway(), KeyN: () => this.toggleTurnAssist(), KeyK: () => this.toggleCrawl(), BracketLeft: () => this.setCrawlSpeed(this.veh.crawlSpeed - 1), BracketRight: () => this.setCrawlSpeed(this.veh.crawlSpeed + 1), KeyM: () => this.cycleMode(), KeyC: () => this.nextCamera(), KeyG: () => this.hud.showDash(), KeyX: () => this.useGear("winch"), KeyZ: () => this.useGear("winch-pull"), KeyJ: () => this.toggleConvoy(), KeyU: () => this.toggleStrap(), KeyV: () => this.useGear("traction-boards"), KeyH: () => this.useGear("shovel"), Backspace: () => this.reset(), KeyY: () => this.retry() };
     if (m[code]) m[code]();
   }
 
@@ -654,6 +661,7 @@ export class Game {
     const hd = v.heading();
     if (this.orbitT > 0 && !this.drag) { this.orbitT -= dt; } else if (!this.drag) this.orbit *= 1 - Math.min(1, dt * 2.5);
     let dy = hd - this.camYaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
+    if (this.arena && v.airborne > 0.12 && !snap) dy = 0;      // in the arena the camera holds its line through a flip instead of swinging round with the nose
     this.camYaw += dy * (snap ? 1 : Math.min(1, dt * 3.2));
     const yaw = this.camYaw + this.orbit;
     let tx, ty, tz, lx, ly, lz;
@@ -711,7 +719,7 @@ export class Game {
     this.running = false; if (this.gadgets) this.gadgets.dispose();
     const c = this.app.canvas; c.removeEventListener("pointerdown", this._pd); c.removeEventListener("pointermove", this._pm); c.removeEventListener("pointerup", this._pu); c.removeEventListener("pointercancel", this._pu); c.removeEventListener("wheel", this._wh);
     this.gone = true; for (const r of this.remotes.values()) if (r) r.dispose(); this.remotes.clear(); if (this.net) { this.net.onJoined = this.net.onLeft = this.net.onState = this.net.onEvent = this.net.onLink = this.net.onRoster = null; this.convoy = null; }
-    for (const k of ["post", "convoy", "model", "view", "forest", "rocks", "water", "tracks", "fall", "markers", "track", "drag", "spotter", "droneModel", "parts", "recovery", "sky", "hud"]) if (this[k]) this[k].dispose();
+    for (const k of ["post", "convoy", "model", "view", "forest", "rocks", "water", "tracks", "fall", "markers", "track", "drag", "arena", "spotter", "droneModel", "parts", "recovery", "sky", "hud"]) if (this[k]) this[k].dispose();
     if (this.scene) this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); });
     this.sound.update({ rpm: 0, load: 0, stalled: 1, wheels: [], fwdSpeed: 0 }, true);
   }
