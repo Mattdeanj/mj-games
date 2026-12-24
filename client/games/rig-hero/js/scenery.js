@@ -504,7 +504,7 @@ export function buildWater(scene, world, bump) {
     sh.uniforms.uBump = { value: bump }; sh.uniforms.uTime = time;
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vWp;\nvarying vec2 vLc;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvLc = position.xz;\nvWp = (modelMatrix * vec4(position, 1.0)).xyz;");
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uBump;\nuniform float uTime;\nvarying vec3 vWp;\nvarying vec2 vLc;")
-      .replace("#include <color_fragment>", "#include <color_fragment>\n{ float e = length(vLc); diffuseColor.a *= smoothstep(1.0, 0.8, e); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.7 + 0.03, smoothstep(0.6, 1.0, e)); }")
+      .replace("#include <color_fragment>", "#include <color_fragment>\n{ float e = length(vLc); diffuseColor.a *= smoothstep(1.0, 0.8, e); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.7 + 0.03, smoothstep(0.6, 1.0, e));\n float fm = texture2D(uBump, vWp.xz * 0.9 + uTime * vec2(0.03, -0.02)).b * texture2D(uBump, vWp.xz * 0.37 - uTime * vec2(0.02, 0.03)).a; float foam = smoothstep(0.74, 0.92, e + (fm - 0.25) * 0.5) * smoothstep(1.0, 0.94, e); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9, 0.93, 0.92), foam * 0.7); diffuseColor.a = max(diffuseColor.a, foam * 0.8); }")
       .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n{ vec2 n = (texture2D(uBump, vWp.xz * 0.11 + uTime * vec2(0.021, 0.013)).ba - 0.5) + (texture2D(uBump, vWp.xz * 0.29 - uTime * vec2(0.017, 0.026)).ba - 0.5) * 0.7; normal = normalize(normal + (viewMatrix * vec4(n.x, 0.0, n.y, 0.0)).xyz * 0.28); }");
   };
   const list = [];
@@ -708,6 +708,8 @@ export function wheelSpray(parts, veh, palette, dt, budget) {
   const R = Math.random;
   for (let i = 0; i < 4; i++) {
     const wh = veh.wheels[i]; if (!wh.contact) continue;
+    // hitting water throws a sheet of it up and out
+    { const inW = wh.water > 0.06; if (inW && !wh._inW && Math.abs(wh.vl) > 0.8) { const n = Math.min(26, Math.round(6 + Math.abs(wh.vl) * 5 * budget)), fx = -veh.m[6], fz = -veh.m[8], side = (i & 1) ? 1 : -1, rx = veh.m[0], rz = veh.m[2], sp0 = Math.abs(wh.vl); for (let k = 0; k < n; k++) parts.emit(wh.px + (R() - 0.5) * 0.5, wh.py + wh.water, wh.pz + (R() - 0.5) * 0.5, fx * sp0 * (0.2 + R() * 0.5) + rx * side * sp0 * (0.3 + R() * 0.7) + (R() - 0.5), 1.5 + R() * 1.2 * sp0, fz * sp0 * (0.2 + R() * 0.5) + rz * side * sp0 * (0.3 + R() * 0.7) + (R() - 0.5), 0.88, 0.93, 0.96, 0.75, 0.16 + R() * 0.25, 1.1, 9.8, 0.3); } wh._inW = inW; }
     const sp = Math.abs(wh.vl), act = wh.spin * 1.6 + sp * 0.25 * (wh.slip > 0.6 ? 1.5 : 0.6);
     if (act < 0.4) continue;
     const sd = SURFACES[wh.surf], c = palette.cls[wh.surf], s = 1 / 0.45;

@@ -170,6 +170,14 @@ export class TerrainView {
             // tyre marks on the worn line
             float tr = vMat.w * (0.55 + 0.45 * d2.r);
             c *= 1.0 - 0.3 * tr * (0.6 + 0.4 * sin(vWp.x * 1.3) * sin(vWp.z * 1.7));
+            #ifndef RH_NEAR
+            // far country: broad patches of light and dark, bedding on the bare slopes, and the clumped look of tree cover
+            { vec4 f1 = texture2D(uDetail, vWp.xz * 0.0023 + 0.5), f2 = texture2D(uDetail, vWp.xz * 0.019);
+              c *= 0.86 + 0.28 * f1.g;
+              float green = smoothstep(0.0, 0.06, c.g - max(c.r, c.b) * 0.98);
+              c *= mix(1.0, 0.62 + 0.7 * smoothstep(0.35, 0.65, f2.r * 0.5 + f2.a * 0.5), green * 0.8);
+              c *= mix(1.0, 0.86 + 0.28 * texture2D(uDetail, vec2(vWp.y * 0.021 + f1.g * 0.3, vWp.y * 0.003)).g, (1.0 - green) * 0.8); }
+            #endif
             diffuseColor.rgb = c;
             #ifdef RH_NEAR
             vec4 b1 = texture2D(uBump, vWp.xz * 0.43);
