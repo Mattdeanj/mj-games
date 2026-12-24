@@ -13,6 +13,7 @@
 // trail control speeds: low, medium, high (1.5, 3 and 5 mph)
 export const CRAWL_MS = [0.67, 1.34, 2.24];
 // the sway bar reconnects by itself above 45 mph; trail turn assist works below 12 mph
+export const LOCK_STEER = [0.7, 0.86];  // share of full steering lock a locked axle leaves: front, rear (both locked: the two multiplied)
 export const LOCK_SCRUB = [3.6, 1.1];   // how hard a locked axle fights a turn: front, rear (share of its tyre grip times half the track)
 export const BASE_GAS = 0.18, BASE_MS = [2.24, 4.47];      // the pedal's first touch, and the pace it holds in low and high range (5 and 10 mph)
 export const SWAY_AUTO_MS = 20.1, TURN_ASSIST_MS = 5.4;
@@ -155,12 +156,14 @@ export class Vehicle {
     if (tc === "2H") this.turnAssist = false;
   }
 
+  // How much of full lock the steering can reach: a locked axle binds it up, the front far more than the rear.
+  steerLimit() { return (this.frontLock ? LOCK_STEER[0] : 1) * (this.rearLock ? LOCK_STEER[1] : 1); }
   step(dt, input) {
     const n = Math.max(1, Math.round(dt * 240)), h = dt / n;
     // steering eases toward the input, slower at speed
     const maxSteer = this.rig.steer * Math.PI / 180 / (1 + Math.abs(this.fwdSpeed) * 0.045);
     // a locked front axle loads the steering up: the wheel is slower to come round
-    const target = input.steer * maxSteer, rate = (this.frontLock ? 0.9 : 1.6) * dt;
+    const lim = this.steerLimit(), target = Math.max(-lim, Math.min(lim, input.steer)) * maxSteer, rate = (this.frontLock ? 0.9 : 1.6) * dt;
     this.steer += Math.max(-rate, Math.min(rate, target - this.steer));
     for (let i = 0; i < n; i++) this._sub(h, input);
     this.time += dt;

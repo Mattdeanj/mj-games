@@ -79,7 +79,10 @@ export class Hud {
     root.append(acts); this.showActs(!game.settings.hideActs, true);
     // --- touch: a steering pad on the left, pedals on the right
     const pad = $("div", "steer"); pad.innerHTML = "<i></i>"; const knob = pad.firstChild;
-    const steerTo = e => { const r = pad.getBoundingClientRect(); const x = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width - 0.5) * 2.3)); game.input.touch.steer = Math.abs(x) < 0.06 ? 0 : x; knob.style.transform = "translateX(" + (x * 40) + "%)"; };
+    // The knob runs the whole track: at the end of it the steering is at full lock. A locked axle shortens the run
+    // (the hatched stops at the ends, see sync), so the player sees how much turning the locker costs.
+    this.pad = pad;
+    const steerTo = e => { const r = pad.getBoundingClientRect(), run = (r.width - knob.offsetWidth) / 2 - 4, lim = game.veh.steerLimit(); const x = Math.max(-lim, Math.min(lim, (e.clientX - r.left - r.width / 2) / Math.max(1, run))); game.input.touch.steer = Math.abs(x) < 0.05 ? 0 : x; knob.style.transform = "translateX(" + (x * run) + "px)"; };
     pad.addEventListener("pointerdown", e => { pad.setPointerCapture(e.pointerId); steerTo(e); e.preventDefault(); });
     pad.addEventListener("pointermove", e => { if (pad.hasPointerCapture(e.pointerId)) steerTo(e); });
     const end = e => { game.input.touch.steer = 0; knob.style.transform = ""; };
@@ -106,6 +109,7 @@ export class Hud {
   }
   // Light the keys from the rig's state.
   sync() {
+    if (this.pad) { const lim = this.g.veh.steerLimit(); this.pad.style.setProperty("--lim", lim.toFixed(3)); this.pad.classList.toggle("bound", lim < 0.999); }
     const v = this.g.veh, g = this.g;
     this.dash.sync();
     const uses = g.uses;

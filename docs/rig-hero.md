@@ -465,6 +465,7 @@ The owner wants no breaks or damage, so no card may depend on something failing.
 - After any change to shapes run every trail's `tests/obstacles.mjs`; lower what fails with
   `node tools/rig-hero/obstacles-ease.mjs <trail> "<name>" 0.85` (`eased` is kept on the obstacle).
 - iPhone sound: the ring/silent switch mutes Web Audio. `Sound.unlock()` (every touch) sets `navigator.audioSession.type = "playback"` and keeps a silent looping `<audio>` playing so the game is heard on silent. Not yet confirmed on a real iPhone.
+- Steering pad: the knob runs the whole track (end of track = full lock). A locked axle caps the steering (`LOCK_STEER` in `js/physics.js`: front 0.7, rear 0.86 of full lock, multiplied when both; `veh.steerLimit()`), and the pad shows it as hatched red stops at both ends. This is on top of `LOCK_SCRUB`. 0.62 for the front failed three obstacles.
 - Feel: the camera is steady. The jolt from hits, the tremble on rough ground, the speed zoom and pull-back and the
   look into the turn were removed on 2026-12-23 (the owner: "I do not like the camera shaking and moving"); do not
   bring them back. One finger on the view drags the camera round, two fingers pinch it nearer or farther (mouse wheel
