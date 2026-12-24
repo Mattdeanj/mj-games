@@ -216,5 +216,5 @@ export class Hud {
     this.banner.innerHTML = ""; this.banner.append($("b", null, title), $("span", null, sub || ""));
     this.banner.classList.remove("show"); void this.banner.offsetWidth; this.banner.classList.add("show");
   }
-  dispose() { this.root.innerHTML = ""; this.root.hidden = true; this.root.className = ""; }
+  dispose() { if (this.shifter) this.shifter.dispose(); this.root.innerHTML = ""; this.root.hidden = true; this.root.className = ""; }
 }

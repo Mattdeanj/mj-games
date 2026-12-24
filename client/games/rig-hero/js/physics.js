@@ -24,6 +24,7 @@ const SWAY_FREE_MS = 8.9, SWAY_BACK_MS = 11.2;      // 20 and 25 mph
 import { SURFACES, MODES, DIRT, GRAVEL, ROCK, SAND, MUD, SNOW, BED, ASPHALT } from "./surfaces.js";
 import { engineOf, fitOf, treadOf, stockTread, TREAD_BY_ID } from "./rigs.js";
 import { Gearbox } from "./gearbox.js";
+const OVER_REV_G = 0.5;      // how hard an over-revved engine holds the rig back, in g
 import { curveOf } from "./powertrain.js";
 import { PRESSURES } from "./rigs.js";
 import { kitOf } from "./stock.js";
@@ -162,6 +163,7 @@ export class Vehicle {
   get squash() { return this.r * 0.44 * 0.11 * this.air; }
 
   place(x, z, heading) {
+    if (this.box) this.box.home();      // manual mode: set down in first gear
     const h = heading / 2;
     this.q = [0, -Math.sin(h), 0, Math.cos(h)];      // heading 0 = north (-z), turning right is positive
     this._basis();
@@ -452,6 +454,9 @@ export class Vehicle {
       if (gearDir > 0) Fi = Math.max(-hold, Math.min(creep, Fi)); else Fi = Math.max(-creep, Math.min(hold, Fi));
       if (thr < 0.02) Fd = Fi; else if (Fi * dir > Math.abs(Fd)) Fd = Fi;
     }
+    // a change down that put the engine past its redline (manual mode, gearbox.js): it holds the rig back hard until the
+    // speed is down to the top of that gear
+    if (this.box.over > 0 && Math.abs(fwd) > 0.5) Fd = -Math.sign(fwd) * this.mass * G * OVER_REV_G * this.box.over;
     // trail control (Crawl Control on a Toyota): low range only. It holds a walking pace up hill and down with no
     // pedal, and brakes each wheel that starts to slip so the drive goes to the tyres that still have grip.
     // The gas pedal can ask for more; the brake pedal takes over while it is held.
@@ -492,7 +497,10 @@ export class Vehicle {
     let guard = 1;
     // (the second part, a rig already up on two wheels, reaches down to a jog: TIP_SLOW. Below the speed where the other
     // aids wake, a narrow rig turned hard across rough rock at 12 to 20 mph was still tipping onto its side.)
-    const aidTip = Math.max(aid, AIDS * Math.max(0, Math.min(1, (Math.abs(fwd) - TIP_SLOW[0]) / (TIP_SLOW[1] - TIP_SLOW[0]))));
+    // Only with the wheel turned: driven straight up a cross-axle climb a rig rocks from side to side on two wheels
+    // too, and there the side grip is what holds its line (with the real gear ratios 4 low passed 2.5 m/s on the
+    // test climb and the locked rig slid off it at 3 m).
+    const aidTip = Math.max(aid, AIDS * Math.max(0, Math.min(1, (Math.abs(fwd) - TIP_SLOW[0]) / (TIP_SLOW[1] - TIP_SLOW[0]))) * Math.max(0, Math.min(1, (Math.abs(this.steerIn) - TIP_TURN[0]) / (TIP_TURN[1] - TIP_TURN[0]))));
     if (aidTip > 0) { const nl = W[0].N + W[2].N, nr = W[1].N + W[3].N, ltr = Math.abs(nl - nr) / (nl + nr + 1), k = Math.max(0, Math.min(1, (ltr - ROLL_FROM) / (ROLL_FULL - ROLL_FROM))); guard = 1 - ROLL_CUT * aid * k * k * (3 - 2 * k);
       // and once it is up on two wheels and still going over, they give up most of the rest: it slides and drops back
       const m = this.m, rollNow = Math.atan2(m[1], m[4]), rate = (rollNow - (this.rollSub === undefined ? rollNow : this.rollSub)) / h, tip = Math.abs(rollNow) + TIP_LEAD * Math.max(0, rate * (rollNow < 0 ? -1 : 1));
@@ -871,6 +879,7 @@ const TIRE_KG = 9;          // what an inch of tyre diameter adds over the set o
 const LIMIT_SOFT = 2;                    // the slip at which side grip peaks, in times the slip a stiff tyre would need (1 at a crawl)
 const SLIDE_FADE = [1.5, 6, 0.08, 0.04]; // sliding sideways between these speeds (m/s) a tyre gives up to this share of its peak, on pavement and off
 const LAT_LOAD = 2;                      // side grip stops growing past this many times the tyre's resting load (at speed)
+const TIP_TURN = [0.25, 0.6];           // and only as the wheel is turned this far (share of full lock)
 const TIP_SLOW = [2.5, 5];                // the two-wheel guard fades in between these speeds (m/s), well below the other aids
 const TIP_FROM = 0.3, TIP_FULL = 0.6, TIP_LEAD = 0.3, TIP_CUT = 0.9;   // up on two wheels: lean (rad, plus this many seconds of its roll rate) where the loaded tyres let go, and how much
 const SLIDE_FREE = 0.06, SLIDE_BACK = 1.2;   // steering into a slide: free up to this angle (rad), then lock is taken back at this rate
