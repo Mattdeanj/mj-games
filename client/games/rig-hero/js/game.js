@@ -363,6 +363,7 @@ export class Game {
   }
   toggleSway() {
     const v = this.veh; if (!v.kit.sway) { this._noKit("sway bar disconnect"); return; }
+    if (v.kit.swayAuto) { this.hud.say("The " + this.rig.name + " frees its sway bars by itself off road, below 20 mph.", 3); return; }
     if (!v.sway && v.tc === "2H") { this.hud.say("The sway bar disconnect needs 4H or 4L."); return; }
     if (!v.sway && Math.abs(v.fwdSpeed) > 20) { this.hud.say("Slow down to disconnect the sway bar."); return; }
     v.sway = !v.sway; this.hud.say(v.sway ? "Sway bar disconnected: the front axle can flex." : "Sway bar connected.", 2.5); this._click();

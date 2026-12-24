@@ -35,6 +35,10 @@ check("an unknown rig keeps the full kit", kitOf({ id: "not-a-rig" }, ["stock"])
   check("stock Willys: low range, no lockers, no sway disconnect", v.tc === "4L" && !v.frontLock && !v.rearLock && !v.sway); }
 { const v = mk("rivian-r1t", ["stock"]); v.setTC("4L"); v.setTC("2H"); check("stock Rivian: all-wheel drive, no lever", v.tc === "4H" && v.kit.ranges.length === 1 && !v.kit.crawl); }
 
+{ const v = mk("mercedes-g-class", ["stock"]); v.step(1 / 60, IDLE); const free = v.sway; v.fwdSpeed = 15; v.step(1 / 60, IDLE); const fast = v.sway; v.sway = true; v.fwdSpeed = 15; v.step(1 / 60, IDLE);
+  check("stock G 63: the sway bars free themselves at a crawl and reconnect at speed, whatever is pressed", v.kit.swayAuto && free && !fast && !v.sway); }
+{ const v = mk("lexus-gx", ["stock"]); v.step(1 / 60, IDLE); const off = !v.sway; v.sway = true; v.step(1 / 60, IDLE); check("stock GX 550: the sway bar disconnect is still the driver's to switch", !v.kit.swayAuto && off && v.sway); }
+
 // 4. it changes the drive: a cross-axle climb that the full kit's lockers walk up stops a stock Willys short
 { const twist = (x, z) => -z * 0.16 + (z < -3 && z > -40 ? 0.34 * Math.sin(z * 2 * Math.PI / 5.4) * (x > 0 ? 1 : -1) : 0);
   const w = Object.assign({}, flat, { height: twist, normal(x, z, o, e = 0.35) { const dx = twist(x + e, z) - twist(x - e, z), dz = twist(x, z + e) - twist(x, z - e), l = Math.hypot(dx, 2 * e, dz); o[0] = -dx / l; o[1] = 2 * e / l; o[2] = -dz / l; return o; } });
