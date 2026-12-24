@@ -428,7 +428,12 @@ export class Vehicle {
       // Down a hill the engine holds the rig back against the slope itself: nearly all of it in low range (a walking
       // pace down anything the tyres can hold), some of it in high range (the rig gathers speed, slowly).
       const down = Math.max(0, -fy0 * gearDir), ff = down * (tcLow ? EB_LOW : EB_HIGH);
-      const hold = this.mass * G * Math.min(0.92, (tcLow ? 0.5 : 0.13) + ff), creep = this.mass * G * (tcLow ? 0.22 : 0.07);
+      // On the level, high range: what the engine itself holds back with the feet off. Its drag grows with its revs and is
+      // multiplied by the gear, so it is strong in a low gear near the redline and faint in top (drop a gear, in the
+      // manual mode, to slow for a bend or hold a descent). A diesel holds more; electric motors regenerate at one rate.
+      const bx = this.box, eb = this.ev ? EB_EV : Math.min(EB_MAX, EB_MIN + (this.eng.fuel === "diesel" ? 1.3 : 1) * EB_REV * bx.x * bx.x / Math.max(4, Math.abs(fwd)));
+      this.eb = eb;
+      const hold = this.mass * G * Math.min(0.92, (tcLow ? 0.5 : eb) + ff), creep = this.mass * G * (tcLow ? 0.22 : 0.07);
       let Fi = (vIdle - along) * this.mass * (tcLow ? 1.6 + EB_GAIN * Math.min(1, down * 4) : 1.6) - gearDir * this.mass * G * ff;
       if (gearDir > 0) Fi = Math.max(-hold, Math.min(creep, Fi)); else Fi = Math.max(-creep, Math.min(hold, Fi));
       if (thr < 0.02) Fd = Fi; else if (Fi * dir > Math.abs(Fd)) Fd = Fi;
@@ -831,6 +836,7 @@ const TYRE_GIVE = 0.14, TYRE_RATE = 1.6;   // the sidewall: how far it squashes 
 const HIT_G = 2.3, HIT_SOFT = 0.8, HIT_PITCH = 0.6;      // road manners: load at one corner past HIT_G times its resting load is cut by HIT_SOFT at speed
 const TYRE_SOAK = 0.025, TYRE_TAU = 0.04;   // the carcass at speed: how much quick wheel movement (m either way) it swallows, and how quick is quick (s)
 const STOP_BACK = 0.4, STOP_BACK_AT = 0.6;   // share of its force the bump stop gives back on the way out, at speed and once the wheel is leaving it this fast (m/s); crawling it gives it all back
+const EB_MIN = 0.03, EB_REV = 4.2, EB_MAX = 0.2, EB_EV = 0.16;   // feet-off engine braking in high range, in g: the least, what the revs add (times revs squared over speed), the most, and an electric rig's regeneration
 const EB_LOW = 0.9, EB_HIGH = 0.55, EB_GAIN = 2.4;   // engine braking down a hill: the share of the slope's pull it cancels in low and in high range, and the extra hold on speed in low range
 const ABS_FROM = 1.2;                   // anti-lock brakes are fully in by this wheel speed, m/s
 const BRAKE_HOLD = [30, 8];              // braking straight: how hard the heading is held (1/s2 on the angle lost, 1/s on the yaw)
