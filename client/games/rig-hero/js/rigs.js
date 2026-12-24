@@ -196,16 +196,35 @@ export function engineChoices(rig) {
   const st = ENGINES[rig.id] || {};
   return [{ id: "", short: "Stock", name: st.name || "", hp: rig.hp, lbft: rig.lbft, lay: st.lay, stock: true }].concat(SWAPS.filter(s => s.own !== rig.id)).sort((a, b) => a.hp - b.hp);
 }
-// The engine a rig has with this gear: its own or a swap, and what the cards add to it. The Supercharger card ("v8-swap"
-// by id, from when it was a V8 swap) bolts a belt-driven blower to whatever burns fuel under the bonnet: it whines with
-// the revs and has no lag. The Afterburner card gives any engine the jet's roar.
+// Engine upgrades (Matt: "Instead of just having a supercharger ... several upgrades below the engine swap that can
+// increase power by 50, 100, 150, and finally the supercharger at 200. Have torque increase and the curve change
+// appropriately as well and each of those changes should have the accompanying change in engine and exhaust sound.
+// Electric vehicles and electric swaps will have that section greyed out"). One stage at a time, on whatever engine is
+// under the bonnet, stock or swapped. `tq`: how much of the power gain's share the torque gains (bolt-ons and a cam make
+// their power higher up, so torque gains less; a blower lifts the whole curve). What each one is and the torque shares
+// are my choice. They travel with a build as the gear id "tune-<n>"; the old Supercharger card ("v8-swap") reads as stage 4.
+export const TUNES = [
+  { n: 0, short: "Stock", name: "As built", hp: 0, tq: 0, note: "No engine upgrades." },
+  { n: 1, short: "Stage 1", name: "Intake and exhaust", hp: 50, tq: 0.9, note: "A cold-air intake and a freer exhaust: it breathes easier and sounds a little louder and deeper." },
+  { n: 2, short: "Stage 2", name: "Headers and a tune", hp: 100, tq: 0.85, note: "Long headers, straight-through pipes and a remap: raspier, louder, and it pops when you lift." },
+  { n: 3, short: "Stage 3", name: "Cam and heads", hp: 150, tq: 0.7, note: "A big cam and ported heads: a lumpy idle, less down low, and it pulls hardest near the redline." },
+  { n: 4, short: "Blower", name: "Supercharger", hp: 200, tq: 1, note: "A belt-driven blower on top of it all: torque everywhere from idle, and the whine to go with it." }
+];
+export function tuneOf(gearIds) {
+  if (!gearIds) return 0; let n = 0;
+  for (const id of gearIds) { if (id === "v8-swap") n = Math.max(n, 4); else if (typeof id === "string" && id.startsWith("tune-")) n = Math.max(n, Math.min(4, +id.slice(5) || 0)); }
+  return n;
+}
+// The engine a rig has with this gear: its own or a swap, and what the upgrade stage adds to it. Electric motors take no
+// upgrades.
 export function engineOf(rig, gearIds) {
   const in_ = (id) => !!gearIds && (gearIds.has ? gearIds.has(id) : gearIds.indexOf(id) >= 0);
   const stock = ENGINES[rig.id] || ENGINES["jeep-wrangler-jl"], sw = swapOf(rig, gearIds);
   const base = sw ? { name: sw.name, lay: sw.lay, air: sw.air, fuel: sw.fuel, idle: sw.idle, red: sw.red, pops: sw.pops, blower: sw.blower, voice: sw.voice || sw.id, box: sw.box, jet: stock.jet } : stock;
-  const sc = in_("v8-swap") && base.lay !== "ev", jet = in_("afterburner") && !rig.pod;
-  return Object.assign({ id: rig.id + (sw ? "+" + sw.id : "") + (sc ? "+sc" : "") + (jet ? "+jet" : ""), swap: sw ? sw.id : "", hp: sw ? sw.hp : rig.hp, lbft: sw ? sw.lbft : rig.lbft }, base,
-    sc ? { blower: true, name: base.name + ", supercharged" } : null, jet ? { jet: true } : null);
+  const tn = base.lay === "ev" ? 0 : tuneOf(gearIds), T = TUNES[tn], jet = in_("afterburner") && !rig.pod;
+  const hp0 = sw ? sw.hp : rig.hp, lb0 = sw ? sw.lbft : rig.lbft, hp = hp0 + T.hp, lbft = Math.round(lb0 * (1 + T.tq * T.hp / hp0));
+  return Object.assign({ id: rig.id + (sw ? "+" + sw.id : "") + (tn ? "+t" + tn : "") + (jet ? "+jet" : ""), swap: sw ? sw.id : "", tune: tn, hp, lbft }, base,
+    tn ? { name: base.name + ", " + (tn === 4 ? "supercharged" : T.short.toLowerCase()) } : null, tn === 4 ? { blower: true } : null, tn >= 2 ? { pops: true } : null, jet ? { jet: true } : null);
 }
 // The Batpod: not a rig to pick. It is what the Tumbler's driver rides away on after Eject (game.js ejectPod). Its
 // figures are estimates: the film bike's size, a motorcycle engine, and the Tumbler's own front tyres.
@@ -241,7 +260,6 @@ export const GEAR = [
   ["roll-cage", "Roll Cage", "Roll it and the rig keeps rolling until it is back on its tyres."],
   ["skid-plates", "Skid Plates", "The belly slides over rock instead of hanging the rig up."],
   ["spotter", "Spotter", "Stands at each obstacle and signals the line: come ahead, driver left or right, stop."],
-  ["v8-swap", "Supercharger", "A blower on the engine you have: double the power and torque under 300 hp, a third more on the rest. Nothing for electric motors."],
   ["gas-cans", "Gas Cans", "Not in use yet.", 1],
   ["drone-survey", "Drone Survey", "Fly the next obstacle from the air before you commit to it."],
   ["rooftop-tent", "Rooftop Tent", "Not in use yet.", 1],
@@ -281,7 +299,7 @@ export function treadOf(rig, gearIds) {
 }
 export function tireChoices(rig) { return [...new Set([...TIRE_SIZES, rig.tire])].sort((a, b) => a - b); }
 export function fitOf(gearIds) { let tire = 0, lift = 0; for (const g of gearIds || []) { const m = /^(tire|lift)-(\d+(?:\.\d+)?)$/.exec(g); if (m) { if (m[1] === "tire") tire = Math.max(24, Math.min(66, +m[2])); else lift = Math.max(0, Math.min(3, +m[2])); } } return { tire, lift }; }
-export function fitIds(rig, fit) { const o = []; if (fit && fit.tire && fit.tire !== rig.tire) o.push("tire-" + fit.tire); if (fit && fit.lift) o.push("lift-" + fit.lift); if (fit && fit.tread && TREAD_BY_ID[fit.tread] && fit.tread !== stockTread(rig)) o.push("tread-" + fit.tread); if (fit && fit.engine && SWAP_BY_ID[fit.engine] && SWAP_BY_ID[fit.engine].own !== rig.id) o.push("eng-" + fit.engine); return o; }
+export function fitIds(rig, fit) { const o = []; if (fit && fit.tire && fit.tire !== rig.tire) o.push("tire-" + fit.tire); if (fit && fit.lift) o.push("lift-" + fit.lift); if (fit && fit.tread && TREAD_BY_ID[fit.tread] && fit.tread !== stockTread(rig)) o.push("tread-" + fit.tread); if (fit && fit.engine && SWAP_BY_ID[fit.engine] && SWAP_BY_ID[fit.engine].own !== rig.id) o.push("eng-" + fit.engine); { const sw = fit && fit.engine && SWAP_BY_ID[fit.engine] && SWAP_BY_ID[fit.engine].own !== rig.id ? SWAP_BY_ID[fit.engine] : null, ev = sw ? sw.lay === "ev" : !!rig.ev; if (fit && fit.tune > 0 && fit.tune <= 4 && !ev) o.push("tune-" + fit.tune); } return o; }
 export const GEAR_BY_ID = Object.fromEntries(GEAR.map(g => [g.id, g]));
 export const DEFAULT_GEAR = ["winch", "traction-boards", "air-lockers", "shovel", "spotter", "drone-survey"];
 export const GEAR_SLOTS = 6;

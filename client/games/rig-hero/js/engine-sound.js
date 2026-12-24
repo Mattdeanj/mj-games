@@ -111,6 +111,15 @@ function profile(e) {
   const key = e.voice || String(e.id || "").split("+")[0];      // a swapped engine brings its own voice; otherwise the rig's
   const P = Object.assign({}, DEF, LAY[e.lay] || LAY.i4, TUNE[key]);
   if (P.pops == null) P.pops = e.pops ? 0.6 : 0;
+  // Upgrade stages (TUNES in rigs.js), each heard: 1 a freer intake and exhaust (a little louder, a little deeper, more
+  // open at revs); 2 headers and straight pipes (raspier, louder, pops on the overrun); 3 a big cam (a lumpy idle, a
+  // harder edge); 4 the blower on top of all that (its whine comes from e.blower), the idle a little smoother again.
+  const tn = e.tune || 0;
+  if (tn) {
+    P.open = Math.min(1.6, P.open + [0, 0.08, 0.15, 0.2, 0.22][tn]); P.vol = P.vol * [1, 1.06, 1.1, 1.14, 1.18][tn]; P.gain = [1, 1.07, 1.13, 1.18, 1.22][tn];      // gain: after the drive stage, so it is really louder (+0.6 to +1.7 dB)
+    if (tn >= 2) { P.rasp = (P.rasp || 0.3) + (tn >= 3 ? 0.15 : 0.1); P.pops = Math.max(P.pops, tn >= 3 ? 0.7 : 0.55); }
+    if (tn >= 3) { P.lope = Math.max(P.lope, tn === 3 ? 0.45 : 0.3); P.edge = Math.min(1, P.edge + 0.08); }
+  }
   // the second pipe against the first: a minor third on a cross-plane V8, a hair sharp on everything else
   P.f = [P.f[0], P.f[0] * (e.lay === "v8" ? 1.2 : P.bank.indexOf(1) >= 0 ? 1.012 : 1)];
   return P;
@@ -211,7 +220,7 @@ export class EngineVoice {
     // the top taken down and the bottom lifted (see the notes at the head of this file); open pipes keep more of the top
     const hs = ctx.createBiquadFilter(); hs.type = "highshelf"; hs.frequency.value = 3200; hs.gain.value = -7 + Math.min(4, (P.open - 1) * 2.5); last.connect(hs);
     const ls = ctx.createBiquadFilter(); ls.type = "lowshelf"; ls.frequency.value = 160; ls.gain.value = 2.5; hs.connect(ls);
-    const trim = ctx.createGain(); trim.gain.value = 0.78; ls.connect(trim); trim.connect(this.cut);
+    const trim = this.trim = ctx.createGain(); trim.gain.value = 0.78; ls.connect(trim); trim.connect(this.cut);
     const nz = (type, f, q, to) => { const s = keep(ctx.createBufferSource()), fl = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noise; s.loop = true; fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.value = 0; s.connect(fl); fl.connect(g); g.connect(to || this.out); s.start(0, Math.random()); return [fl, g]; };
     const osc = (type, to) => { const o = keep(ctx.createOscillator()), g = ctx.createGain(); o.type = type; g.gain.value = 0; o.connect(g); g.connect(to); o.start(); return [o, g]; };
     [this.inf, this.ing] = nz("bandpass", 420, 0.9, this.cut);                       // air going in
@@ -246,6 +255,7 @@ export class EngineVoice {
       this.avas[0][0].frequency.setTargetAtTime(P.ev ? P.ev[4] * (1 + sp * 0.012) : 196, t, 0.1); this.avas[1][0].frequency.setTargetAtTime((P.ev ? P.ev[4] : 196) * 1.5 * (1 + sp * 0.012), t, 0.1);
       return;
     }
+    if (P.gain > 1) this.trim.gain.setTargetAtTime(0.78 * (1 + (P.gain - 1) * Math.min(1, rpm * 2 + load)), t, 0.08);      // an upgraded engine is louder when it is working, not at idle
     const quiet = dead || paused, real = e.idle + rpm * (e.red - e.idle), turbo = e.air !== "na", diesel = e.fuel === "diesel", carb = e.fuel === "carb", pts = this.pts, L = this.loops;
     // which two loops this speed sits between, and how far from one to the other
     let i = 0; while (i < pts.length - 2 && real > pts[i + 1]) i++;

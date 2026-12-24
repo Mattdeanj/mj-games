@@ -1417,3 +1417,25 @@ axles are shown heavier and in black on every rig, an open-wheel front included 
 Measured on the Le Mans straight: Wrangler track 1.64 to 2.60 m, clearance 0.33 to 0.72 m, 0 to 60 in 5.0 s stock and 5.4 s on
 66s; Jimny 53 mph after 15 s stock, 45 on 66s; none tips at full lock at 40 mph. The tyre type is still its own choice.
 
+
+### Engine upgrade stages (Matt, 2026-12-24 12:45 MT)
+
+His words: "Instead of just having a supercharger, let's get rid of that and have several upgrades below the engine swap
+that can increase power by 50, 100, 150, and finally the supercharger at 200. Have torque increase and the curve change
+appropriately as well and each of those changes should have the accompanying change in engine and exhaust sound.
+Electric vehicles and electric swaps will have that section greyed out".
+
+- `TUNES` in `js/rigs.js`: Stock, Stage 1 intake and exhaust (+50 hp), Stage 2 headers and a tune (+100), Stage 3 cam
+  and heads (+150), Supercharger (+200). One at a time, on the stock engine or a swap. What each stage is, and how much
+  torque comes with the power (90%, 85%, 70% and 100% of the power gain's share), are my choices.
+- It travels with a build as the gear id `tune-<n>` (`save.fit[rig].tune`). The Supercharger gear card is gone; a saved
+  build that had it gets stage 4, and the old id `v8-swap` still reads as stage 4. The old rule "double under 300 hp, a
+  third more above" is replaced by the flat +200 hp.
+- Curve (`shapeOf` in `js/powertrain.js`): stages 1 and 2 keep the engine's shape with more at the top; stage 3 moves
+  the torque peak up the revs on an unblown engine; the supercharger gives the flat blower curve to anything but a diesel.
+- Sound (`profile` in `js/engine-sound.js`): each stage opens the exhaust and is 0.6 to 1.7 dB louder when working;
+  stage 2 adds rasp and overrun pops; stage 3 a lumpy idle and a harder edge; the supercharger its whine. The blower
+  on the bonnet (`js/gear-looks.js`) shows at stage 4 only.
+- Garage: an Upgrades row between the Engine row and the dyno chart; its keys are disabled and dimmed for electric rigs
+  and the Roadster motor swap.
+- Example: Jimny 101 hp / 96 lb-ft stock, 301 hp / 286 lb-ft supercharged; Wrangler 470 / 470 to 670 / 670.
