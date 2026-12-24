@@ -59,7 +59,7 @@ export class Vehicle {
     if (has("coilovers")) travel *= 1.3;
     // An engine swap: that engine's power, and its torque through the same gearing.
     let engTq = 1;
-    if (this.eng.swap || this.eng.tune) {      // (or an upgrade stage: engineOf has the engine's figures with it)
+    if (this.eng.swap || this.eng.mod) {      // (or an upgrade stage or another induction: engineOf has the engine's figures with it)
       engTq = this.eng.lbft / rig.lbft; kw = rig.kw * this.eng.hp / rig.hp;
       // rig.tq is torque through the rig's own first gear. An electric rig has one tall gear and a petrol one a short
       // first, so the swap takes its kind of gearing with it: about twice the reduction for an engine, half for motors.

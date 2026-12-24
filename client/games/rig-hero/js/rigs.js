@@ -222,35 +222,58 @@ export function engineChoices(rig) {
   const st = ENGINES[rig.id] || {};
   return [{ id: "", short: "Stock", name: st.name || "", hp: rig.hp, lbft: rig.lbft, lay: st.lay, stock: true }].concat(SWAPS.filter(s => s.own !== rig.id)).sort((a, b) => a.hp - b.hp);
 }
-// Engine upgrades (Matt: "Instead of just having a supercharger ... several upgrades below the engine swap that can
-// increase power by 50, 100, 150, and finally the supercharger at 200. Have torque increase and the curve change
-// appropriately as well and each of those changes should have the accompanying change in engine and exhaust sound.
-// Electric vehicles and electric swaps will have that section greyed out"). One stage at a time, on whatever engine is
-// under the bonnet, stock or swapped. `tq`: how much of the power gain's share the torque gains (bolt-ons and a cam make
-// their power higher up, so torque gains less; a blower lifts the whole curve). What each one is and the torque shares
-// are my choice. They travel with a build as the gear id "tune-<n>"; the old Supercharger card ("v8-swap") reads as stage 4.
+// Engine upgrades, two rows under the engine swaps in the garage (Matt: "several upgrades below the engine swap ... Have
+// torque increase and the curve change appropriately as well and each of those changes should have the accompanying
+// change in engine and exhaust sound. Electric vehicles and electric swaps will have that section greyed out"; then:
+// "have stage 1 through 3 and then below that you can pick naturally aspirated, single turbo, supercharged, and then twin
+// turboed. The rig is preselected for what's stock. I want you to decide how much power is added for each, it should
+// probably depend on the engine and stage already selected").
+// Stages: what is done to the engine itself. `hp` is what the stage adds to the engine as it would be with no boost;
+// `tq` is how much of that gain's share the torque gets (a cam makes its power higher up, so torque gains less).
 export const TUNES = [
   { n: 0, short: "Stock", name: "As built", hp: 0, tq: 0, note: "No engine upgrades." },
-  { n: 1, short: "Stage 1", name: "Intake and exhaust", hp: 50, tq: 0.9, note: "A cold-air intake and a freer exhaust: it breathes easier and sounds a little louder and deeper." },
+  { n: 1, short: "Stage 1", name: "Intake and exhaust", hp: 50, tq: 0.9, note: "A cold-air intake and a freer exhaust: it breathes easier and sounds a little louder and more open." },
   { n: 2, short: "Stage 2", name: "Headers and a tune", hp: 100, tq: 0.85, note: "Long headers, straight-through pipes and a remap: raspier, louder, and it pops when you lift." },
-  { n: 3, short: "Stage 3", name: "Cam and heads", hp: 150, tq: 0.7, note: "A big cam and ported heads: a lumpy idle, less down low, and it pulls hardest near the redline." },
-  { n: 4, short: "Blower", name: "Supercharger", hp: 200, tq: 1, note: "A belt-driven blower on top of it all: torque everywhere from idle, and the whine to go with it." }
+  { n: 3, short: "Stage 3", name: "Cam and heads", hp: 150, tq: 0.7, note: "A big cam and ported heads: a lumpy idle, less down low, and it pulls hardest near the redline." }
 ];
+// Induction: how the air gets in. `hp` and `tq` are what it multiplies an unboosted engine's power and torque by (my
+// figures: typical street boost). It multiplies the engine with its stage, so boost on a built engine adds more than on
+// a stock one, and it is worked out from the engine's own starting point: taking the turbo off a turbo engine loses
+// what the turbo gave.
+export const INDUCTIONS = [
+  { id: "na", short: "N/A", name: "Naturally aspirated", hp: 1, tq: 1, note: "No boost: the sharpest throttle and the cleanest exhaust note." },
+  { id: "turbo", short: "Turbo", name: "Single turbo", hp: 1.35, tq: 1.45, note: "One turbo: a surge of torque once it spools, a whistle, and a sigh when you lift." },
+  { id: "sc", short: "Blower", name: "Supercharged", hp: 1.5, tq: 1.5, note: "A belt-driven blower: torque from idle with no wait, and its whine." },
+  { id: "twin", short: "Twin turbo", name: "Twin turbo", hp: 1.7, tq: 1.75, note: "Two turbos: the most power, quick to spool, two whistles." }
+];
+export const IND_BY_ID = Object.fromEntries(INDUCTIONS.map(x => [x.id, x]));
+// what an engine has as built
+export const stockInd = e => e.air === "twin" ? "twin" : e.air === "turbo" ? "turbo" : e.blower ? "sc" : "na";
+// The stage and the induction a build carries: gear ids "tune-<n>" and "ind-<id>". Older builds: the Supercharger card
+// ("v8-swap") is the blower, and "tune-4" (when the blower was the fourth stage) is stage 3 with the blower.
 export function tuneOf(gearIds) {
   if (!gearIds) return 0; let n = 0;
-  for (const id of gearIds) { if (id === "v8-swap") n = Math.max(n, 4); else if (typeof id === "string" && id.startsWith("tune-")) n = Math.max(n, Math.min(4, +id.slice(5) || 0)); }
+  for (const id of gearIds) if (typeof id === "string" && id.startsWith("tune-")) n = Math.max(n, Math.min(3, +id.slice(5) || 0));
   return n;
 }
-// The engine a rig has with this gear: its own or a swap, and what the upgrade stage adds to it. Electric motors take no
-// upgrades.
+export function indOf(gearIds) {
+  if (!gearIds) return ""; let v = "";
+  for (const id of gearIds) { if (id === "v8-swap" || id === "tune-4") v = v || "sc"; else if (typeof id === "string" && id.startsWith("ind-") && IND_BY_ID[id.slice(4)]) v = id.slice(4); }
+  return v;
+}
+// The engine a rig has with this gear: its own or a swap, with its upgrade stage and its induction. Electric motors take
+// neither.
 export function engineOf(rig, gearIds) {
   const in_ = (id) => !!gearIds && (gearIds.has ? gearIds.has(id) : gearIds.indexOf(id) >= 0);
   const stock = ENGINES[rig.id] || ENGINES["jeep-wrangler-jl"], sw = swapOf(rig, gearIds);
   const base = sw ? { name: sw.name, lay: sw.lay, air: sw.air, fuel: sw.fuel, idle: sw.idle, red: sw.red, pops: sw.pops, blower: sw.blower, voice: sw.voice || sw.id, box: sw.box, jet: stock.jet } : stock;
-  const tn = base.lay === "ev" ? 0 : tuneOf(gearIds), T = TUNES[tn], jet = in_("afterburner") && !rig.pod;
-  const hp0 = sw ? sw.hp : rig.hp, lb0 = sw ? sw.lbft : rig.lbft, hp = hp0 + T.hp, lbft = Math.round(lb0 * (1 + T.tq * T.hp / hp0));
-  return Object.assign({ id: rig.id + (sw ? "+" + sw.id : "") + (tn ? "+t" + tn : "") + (jet ? "+jet" : ""), swap: sw ? sw.id : "", tune: tn, hp, lbft }, base,
-    tn ? { name: base.name + ", " + (tn === 4 ? "supercharged" : T.short.toLowerCase()) } : null, tn === 4 ? { blower: true } : null, tn >= 2 ? { pops: true } : null, jet ? { jet: true } : null);
+  const ev = base.lay === "ev", jet = in_("afterburner") && !rig.pod, hp0 = sw ? sw.hp : rig.hp, lb0 = sw ? sw.lbft : rig.lbft;
+  const tn = ev ? 0 : tuneOf(gearIds), T = TUNES[tn], s0 = stockInd(base), ind = ev ? s0 : indOf(gearIds) || s0, A = IND_BY_ID[s0], B = IND_BY_ID[ind], mod = tn > 0 || ind !== s0;
+  // back to the engine with no boost, add the stage, then the induction picked
+  const hpN = hp0 / A.hp, lbN = lb0 / A.tq, hp = mod ? Math.round((hpN + T.hp) * B.hp) : hp0, lbft = mod ? Math.round(lbN * (1 + T.tq * T.hp / hpN) * B.tq) : lb0;
+  const add = []; if (tn) add.push(T.short.toLowerCase()); if (ind !== s0) add.push(B.name.toLowerCase());
+  return Object.assign({ id: rig.id + (sw ? "+" + sw.id : "") + (tn ? "+t" + tn : "") + (ind !== s0 ? "+i" + ind : "") + (jet ? "+jet" : ""), swap: sw ? sw.id : "", tune: tn, ind, ind0: s0, mod, hp, lbft }, base,
+    mod ? { name: base.name + ", " + add.join(", ") } : null, ind !== s0 ? { air: ind === "turbo" || ind === "twin" ? ind : "na", blower: ind === "sc" } : null, tn >= 2 ? { pops: true } : null, jet ? { jet: true } : null);
 }
 // The Batpod: not a rig to pick. It is what the Tumbler's driver rides away on after Eject (game.js ejectPod). Its
 // figures are estimates: the film bike's size, a motorcycle engine, and the Tumbler's own front tyres.
@@ -325,7 +348,7 @@ export function treadOf(rig, gearIds) {
 }
 export function tireChoices(rig) { return [...new Set([...TIRE_SIZES, rig.tire])].sort((a, b) => a - b); }
 export function fitOf(gearIds) { let tire = 0, lift = 0; for (const g of gearIds || []) { const m = /^(tire|lift)-(\d+(?:\.\d+)?)$/.exec(g); if (m) { if (m[1] === "tire") tire = Math.max(24, Math.min(66, +m[2])); else lift = Math.max(0, Math.min(3, +m[2])); } } return { tire, lift }; }
-export function fitIds(rig, fit) { const o = []; if (fit && fit.tire && fit.tire !== rig.tire) o.push("tire-" + fit.tire); if (fit && fit.lift) o.push("lift-" + fit.lift); if (fit && fit.tread && TREAD_BY_ID[fit.tread] && fit.tread !== stockTread(rig)) o.push("tread-" + fit.tread); if (fit && fit.engine && SWAP_BY_ID[fit.engine] && SWAP_BY_ID[fit.engine].own !== rig.id) o.push("eng-" + fit.engine); { const sw = fit && fit.engine && SWAP_BY_ID[fit.engine] && SWAP_BY_ID[fit.engine].own !== rig.id ? SWAP_BY_ID[fit.engine] : null, ev = sw ? sw.lay === "ev" : !!rig.ev; if (fit && fit.tune > 0 && fit.tune <= 4 && !ev) o.push("tune-" + fit.tune); } return o; }
+export function fitIds(rig, fit) { const o = []; if (fit && fit.tire && fit.tire !== rig.tire) o.push("tire-" + fit.tire); if (fit && fit.lift) o.push("lift-" + fit.lift); if (fit && fit.tread && TREAD_BY_ID[fit.tread] && fit.tread !== stockTread(rig)) o.push("tread-" + fit.tread); if (fit && fit.engine && SWAP_BY_ID[fit.engine] && SWAP_BY_ID[fit.engine].own !== rig.id) o.push("eng-" + fit.engine); { const sw = fit && fit.engine && SWAP_BY_ID[fit.engine] && SWAP_BY_ID[fit.engine].own !== rig.id ? SWAP_BY_ID[fit.engine] : null, ev = sw ? sw.lay === "ev" : !!rig.ev; if (fit && !ev) { if (fit.tune > 0) o.push("tune-" + Math.min(3, fit.tune)); const ind = fit.ind || (fit.tune >= 4 ? "sc" : ""); if (IND_BY_ID[ind]) o.push("ind-" + ind); } } return o; }
 export const GEAR_BY_ID = Object.fromEntries(GEAR.map(g => [g.id, g]));
 export const DEFAULT_GEAR = ["winch", "traction-boards", "air-lockers", "shovel", "spotter", "drone-survey"];
 export const GEAR_SLOTS = 6;

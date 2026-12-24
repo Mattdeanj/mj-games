@@ -1791,3 +1791,32 @@ in): 1 degree in 4 low and 3 in 4 high. Any steering still ends the hold, so bra
 Low range by itself holds 1.6 to 1.9 mph down those slopes with no pedal, 5 to 6 mph in high: as a 4:1 transfer case
 does. Trail control is not made pointless by it: it still brakes each wheel and works up hill.
 
+## Stages and induction (replaces the fourth "blower" stage)
+
+Matt: "Let's have stage 1 through 3 and then below that you can pick naturally aspirated, single turbo, supercharged,
+and then twin turboed. The rig is preselected for what's stock. I want you to decide how much power is added for each,
+it should probably depend on the engine and stage already selected".
+
+- Two rows under the Engine row in the garage: **Upgrades** (Stock, Stage 1 to 3: `TUNES` in `js/rigs.js`, gear id
+  `tune-<n>`, `save.fit[rig].tune`) and **Induction** (`INDUCTIONS`: N/A, single turbo, supercharged, twin turbo; gear id
+  `ind-<id>`, `save.fit[rig].ind`, nothing stored when it is the engine's own). The engine's own induction
+  (`stockInd`) is the one selected and marked "stock". Picking another engine puts the induction back to that engine's
+  own. Both rows are greyed out for electric rigs and electric swaps.
+- The figures (mine): `engineOf` takes the engine back to what it would make with no boost (its published figure divided
+  by its own induction's factor), adds the stage (50, 100, 150 hp on that unboosted engine, with torque as before), then
+  multiplies by the induction picked: single turbo 1.35 power and 1.45 torque, supercharger 1.5 and 1.5, twin turbo
+  1.7 and 1.75. So boost adds more to a bigger or a built engine, a stage adds more to a boosted engine, and taking the
+  turbos off a turbo engine loses what they gave. Examples: Wrangler 392 470 hp; turbo 635, blower 705, twin 799; with
+  stage 3 620, 837, 930, 1,054. Jimny 101; 136, 152, 172; with stage 3 251, 339, 377, 427. Bronco Raptor (twin turbo as
+  built, 418): 246 with them off, stage 1 with them on 503.
+- Each key shows the horsepower the engine would make with it, the rest of the build as it is.
+- Curve (`shapeOf` in `js/powertrain.js`): an induction other than the engine's own takes that induction's curve
+  (turbo soft then flat, twin sooner, blower nearly flat from idle, none: the plain or the cammed curve).
+- Sound (`profile` in `js/engine-sound.js`): `engineOf` sets `air` and `blower`, so the whistle and blow-off or the
+  blower whine come or go with the pick; a turbo added takes a little edge and level off the pipe, turbos removed open
+  it up, a blower smooths a cammed idle a little. The blower on the hood shows for a supercharger that was added.
+- Older builds: the Supercharger card and the short-lived fourth stage read as stage 3 plus supercharger (the card
+  alone: supercharger, no stage).
+- The dyno chart goes to 2,000 for the few builds past 1,500 (the F1 V10 with twin turbos and stage 3 is about 1,800).
+- Not done: nobody has listened; the turbo lag in the driving model (the build thread's) follows `eng.air`, not checked
+  with an added turbo beyond starting a drive.
