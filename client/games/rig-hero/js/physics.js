@@ -189,17 +189,19 @@ export class Vehicle {
   }
 
   // The rear locker works in any range, 2H included. The front one needs the front axle driven: 4H or 4L.
-  canLock(front) { return (front ? this.kit.fl : this.kit.rl) && (!front || this.tc !== "2H"); }
+  canLock(front) { return (front ? this.kit.fl : this.kit.rl && !this.kit.rlAuto) && (!front || this.tc !== "2H"); }
   // Where a line hooks on: the front (end 1) or rear (end -1) recovery point, in the world.
   hook(end, out) {
     const m = this.m, p = this.p, z = this.noseZ * end;
     out[0] = p[0] + m[3] * this.bumperY + m[6] * z; out[1] = p[1] + m[4] * this.bumperY + m[7] * z; out[2] = p[2] + m[5] * this.bumperY + m[8] * z; return out;
   }
+  // Trail control needs low range, except on a rig with none whose own works in high (kit.crawlHigh)
+  crawlOK() { return this.tc === "4L" || this.kit.crawlHigh; }
   setTC(tc) {
     if (this.kit.ranges.indexOf(tc) < 0) return;      // a position this rig does not have
     this.tc = tc;
     if (tc === "2H") { this.frontLock = false; this.sway = false; }
-    if (tc !== "4L") this.crawl = false;
+    if (!this.crawlOK()) this.crawl = false;
     if (tc === "2H") this.turnAssist = false;
   }
 
@@ -209,6 +211,9 @@ export class Vehicle {
     // Stock capability: whatever set them (a key, the convoy driver, a friend's rig over the wire), nothing the rig lacks stays on
     if (this.kit.stock) { const k = this.kit; if (!k.fl) this.frontLock = false; if (!k.rl) this.rearLock = false; if (!k.sway) this.sway = false; if (!k.turn) this.turnAssist = false; if (!k.crawl) this.crawl = false; if (!k.modes) this.mode = "auto"; if (k.ranges.indexOf(this.tc) < 0) this.tc = k.ranges[0];
       // roll bars that free themselves: off the pavement below SWAY_FREE_MS, and held until SWAY_BACK_MS so they do not chatter
+      // a rear differential that locks itself: when a rear tyre spins or hangs in the air below 25 mph, and for two seconds after
+      if (k.rlAuto) { const W = this.wheels, sp = Math.abs(this.fwdSpeed || 0), slip = !W[2].contact || !W[3].contact || W[2].spin > 0.6 || W[3].spin > 0.6;
+        this._rlT = slip && sp < 11.2 ? 2 : Math.max(0, (this._rlT || 0) - dt); this.rearLock = this._rlT > 0 && sp < 13; }
       if (k.swayAuto) { const sp = Math.abs(this.fwdSpeed || 0), road = this.wheels.every(w => w.surf === ASPHALT); this.sway = !road && sp < (this.sway ? SWAY_BACK_MS : SWAY_FREE_MS); } }
     const n = Math.max(1, Math.round(dt * 240)), h = dt / n;
     // steering eases toward the input, slower at speed
@@ -255,7 +260,7 @@ export class Vehicle {
     const fx0 = -bx, fy0 = -by, fz0 = -bz;
     let Fx = 0, Fy = -this.mass * G, Fz = 0, Tx = 0, Ty = 0, Tz = 0;
     const air = this.air, airN = Math.min(air, 1);
-    const tcLow = this.tc === "4L";
+    const tcLow = this.tc === "4L", crawlOk = tcLow || this.kit.crawlHigh;
     const modeDef = MODES.find(o => o.id === this.mode) || MODES[0];
     const yw0 = r - this.cgH - this.cs;
     const uyS = Math.max(uy, 0.35);
@@ -444,7 +449,7 @@ export class Vehicle {
     // pedal, and brakes each wheel that starts to slip so the drive goes to the tyres that still have grip.
     // The gas pedal can ask for more; the brake pedal takes over while it is held.
     let crawling = false;
-    if (this.crawl && tcLow && this.stalled <= 0 && brake < 0.05) {
+    if (this.crawl && crawlOk && this.stalled <= 0 && brake < 0.05) {
       const gearDir = input.reverse ? -1 : 1, vT = CRAWL_MS[this.crawlSpeed] * gearDir, err = vT - fwd;
       const lim = this.mass * G * 0.75;
       this.crawlI = Math.max(-lim, Math.min(lim, this.crawlI + err * this.mass * 2.2 * h));
@@ -493,7 +498,7 @@ export class Vehicle {
     if (!this.kit.tcs) tbr = 1;      // no traction control: an open axle pulls only as hard as its lighter tyre
     if (this.lsd) tbr = Math.max(tbr, 2.8);
     if (this.kit.tv) tbr = Math.max(tbr, 4.5);      // a motor for each wheel sends the torque to the tyre with grip
-    if (this.crawl && tcLow) tbr = Math.max(tbr, 4.5);
+    if (this.crawl && crawlOk) tbr = Math.max(tbr, 4.5);
     const A = [0, 0];
     const lock = [this.frontLock, this.rearLock];
     for (let a = 0; a < 2; a++) {

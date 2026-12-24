@@ -1303,7 +1303,14 @@ controls the real one left the factory with.
   reads AUTO, cannot be pressed, and its lamp is lit while the bars are free: off the pavement below 20 mph, held to
   25 mph (`SWAY_FREE_MS`, `SWAY_BACK_MS` in `js/physics.js`; the speeds are a judgement). The GX 550 keeps a key the
   driver switches, as the owner asked.
-- The owner confirmed keeping optional factory lockers (Land Cruiser 80, Grenadier). Still judgements: the OCTA's
-  self-locking rear differential gets the rear key; trail control needs low range in this game, so the Cybertruck's
-  Trail Assist is left off; four-wheel steering (Hummer EV, Cybertruck) is not modelled.
+- The same for a differential that locks itself (owner: "if it locks by itself, let's give it the auto treatment"):
+  `rl: "auto"` on the Defender OCTA. It locks when a rear tyre spins or hangs in the air below 25 mph and stays
+  locked two seconds after (the rule is a judgement).
+- The Air Lockers card is a fitted mod (owner: "if you add air lockers, then you should get lockers on something that
+  doesn't normally have lockers"): on a stock rig it adds a rear locker, a front one where the front axle is driven,
+  and turns a self-locking one into a key.
+- Trail control in high range (owner: "let's have trail control work in high range ... the Cybertruck has instant
+  torque"): `crawl: "high"` on a rig with no low range, today the Cybertruck (its Trail Assist). `Vehicle.crawlOK()`.
+- The owner confirmed keeping optional factory lockers (Land Cruiser 80, Grenadier). Not modelled: four-wheel
+  steering (Hummer EV, Cybertruck).
 - Check: `node client/games/rig-hero/tests/stock.mjs` ("Stock capability check passed.").

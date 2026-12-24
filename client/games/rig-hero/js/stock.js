@@ -9,11 +9,13 @@
 //             ["4H","4L"]       full-time four-wheel drive with a low range (no rear-drive position)
 //             ["4H"]            all-wheel drive, no low range: no transfer-case lever at all
 //             ["2H"]            rear-wheel drive only: no lever at all
-//   fl, rl  a front / rear locking differential the driver can switch
+//   fl, rl  a front / rear locking differential the driver can switch; "auto" for one that locks by itself when a
+//           wheel slips: the key stays, reads AUTO, cannot be pressed and lights while it is locked (the owner, 2026-12-24)
 //   sway    a sway bar the driver can free; "auto" for a suspension that frees its roll bars by itself off road: the key
 //           stays, reads AUTO, cannot be pressed and lights while the bars are free (the owner, 2026-12-24)
 //   turn    a brake-pivot turn assist (Ford's Trail Turn Assist)
-//   crawl   an off-road cruise control that needs low range (Trail Control, Crawl Control, Selec-Speed Control ...)
+//   crawl   an off-road cruise control that needs low range (Trail Control, Crawl Control, Selec-Speed Control ...);
+//           "high" for one on a rig with no low range, where it works in high (the Cybertruck's Trail Assist)
 //   modes   a terrain-mode selector (G.O.A.T. Modes, Multi-Terrain Select, Terrain Response ...)
 //   tcs     brake traction control that pushes drive across an open axle (off: an open diff spins its light wheel)
 //   lsd     limited-slip or torque-biasing differentials from the factory
@@ -47,14 +49,14 @@ export const STOCK = {
     src: "globalsuzuki.com Jimny: low-range transfer gear, brake LSD traction control, hill descent control, rigid axles", unsure: "the page shows 4L only; 2H and 4H are from memory" },
   "mercedes-g-class": { ranges: FT, fl: true, rl: true, sway: "auto", modes: true, tcs: true, has: "Four-wheel drive with low range and three locking differentials, AMG Active Ride Control, Trail, Sand and Rock programs. No crawl control.",
     src: "Edmunds 2025 AMG G 63 first drive (\"three locking differentials and a low-range four-wheel-drive system\", hydraulic roll stabilization); Mercedes G-Class story page (Trail, Rock and Sand programmes)", unsure: "that the four-wheel drive is permanent is from memory" },
-  "defender-new": { ranges: FT, rl: true, sway: "auto", crawl: true, modes: true, tcs: true, has: "Permanent all-wheel drive with low range, active locking centre and rear differentials, 6D Dynamics suspension with no anti-roll bars, Terrain Response. No front locker.",
-    src: "PistonHeads OCTA review: \"selectable high and low range transfer case\", \"anti-roll bars are gone completely, replaced by the 6D Dynamics system\", Terrain Response modes", unsure: "the active rear locker and All Terrain Progress Control are from memory; the rear locker works by itself on the real car" },
+  "defender-new": { ranges: FT, rl: "auto", sway: "auto", crawl: true, modes: true, tcs: true, has: "Permanent all-wheel drive with low range, active locking centre and rear differentials, 6D Dynamics suspension with no anti-roll bars, Terrain Response. No front locker.",
+    src: "PistonHeads OCTA review: \"selectable high and low range transfer case\", \"anti-roll bars are gone completely, replaced by the 6D Dynamics system\", Terrain Response modes", unsure: "the active rear locker and All Terrain Progress Control are from memory" },
   "rivian-r1t": { ranges: AWD, tv: true, sway: "auto", modes: true, tcs: true, has: "Four motors, one for each wheel: no transfer case, no low range and no lockers to switch. Drive modes including Rock Crawl.",
     src: "rivian.com drive systems article: Quad drive modes (All-Terrain, Rock Crawl, Rally, Drift, Soft Sand), \"torque control at each wheel\"", unsure: "no lockers, no low range and the hydraulic roll control (in place of anti-roll bars) are from memory" },
   "gmc-hummer-ev": { ranges: AWD, fl: true, rl: true, modes: true, tcs: true, has: "Three motors, no low range. Locking front and rear differentials, 4 Wheel Steer and CrabWalk, Extract Mode, Terrain Mode.",
     src: "gmc.com Hummer EV 2X/3X page: \"electronically locking front- and rear-differentials\", CrabWalk, 4-Wheel Steer, Extract Mode, five drive modes", unsure: "the page is silent on low range (none, from memory); four-wheel steering is not in the game" },
-  "cybertruck": { ranges: AWD, fl: true, tv: true, modes: true, tcs: true, has: "Three motors, no low range. A locking front differential; the two rear motors act as a rear locker by themselves. Overland and Rally modes, Trail Assist.",
-    src: "Tesla Cybertruck owner's manual, Locking Differentials and Off-Road Driving: tri-motor has \"a mechanical front locking differential, and a virtual rear locking differential\" that \"cannot be manually engaged or disengaged\"", unsure: "Trail Assist is real, but this game's trail control needs low range, so it is left off" },
+  "cybertruck": { ranges: AWD, fl: true, crawl: "high", tv: true, modes: true, tcs: true, has: "Three motors, no low range. A locking front differential; the two rear motors act as a rear locker by themselves. Overland and Rally modes, Trail Assist (trail control, in high range).",
+    src: "Tesla Cybertruck owner's manual, Locking Differentials and Off-Road Driving: tri-motor has \"a mechanical front locking differential, and a virtual rear locking differential\" that \"cannot be manually engaged or disengaged\"" },
   "ineos-grenadier": { ranges: FT, fl: true, rl: true, tcs: true, has: "Permanent four-wheel drive, two-speed transfer case (2.5:1) with a locking centre differential, front and rear differential locks. No sway bar disconnect.",
     src: "Ineos media site, Grenadier Station Wagon: permanent four-wheel drive, centre diff lockable in both ranges, \"front and rear diff locks are standard on Trialmaster models, and optional on all other variants\"", unsure: "the axle lockers are an option below the Trialmaster; kept" },
   "tumbler": { ranges: RWD, has: "Rear-wheel drive through the four rear tyres. No transfer case, nothing else.",
@@ -87,22 +89,26 @@ export const STOCK = {
 STOCK.batpod = { ranges: RWD, has: "One driven rear tyre.", src: "none", unsure: "everything" };
 
 // Everything, as every rig has had it until now.
-export const FULL_KIT = Object.freeze({ stock: false, ranges: PT, fl: true, rl: true, sway: true, turn: true, crawl: true, modes: true, tcs: true, lsd: false, tv: false, swayAuto: false });
+export const FULL_KIT = Object.freeze({ stock: false, ranges: PT, fl: true, rl: true, sway: true, turn: true, crawl: true, modes: true, tcs: true, lsd: false, tv: false, swayAuto: false, rlAuto: false, crawlHigh: false });
 const hasId = (gearIds, id) => !!gearIds && (gearIds.has ? gearIds.has(id) : gearIds.indexOf(id) >= 0);
 // What a build can do: the full kit, or with "stock" among its gear ids only what the rig really has. A rig that is
 // not in the table yet keeps the full kit, so a new rig never breaks.
 export function kitOf(rig, gearIds) {
   const s = hasId(gearIds, "stock") && rig && STOCK[rig.id];
   if (!s) return FULL_KIT;
-  return { stock: true, ranges: s.ranges, fl: !!s.fl, rl: !!s.rl, sway: !!s.sway, swayAuto: s.sway === "auto", turn: !!s.turn, crawl: !!s.crawl && s.ranges.indexOf("4L") >= 0, modes: !!s.modes, tcs: !!s.tcs, lsd: !!s.lsd, tv: !!s.tv };
+  // The Air Lockers card is a fitted mod: it gives a stock rig lockers it never had (the owner, 2026-12-24: "if you add
+  // air lockers, then you should get lockers on something that doesn't normally have lockers"). The front one needs a
+  // driven front axle, and a locker that worked by itself becomes the driver's to switch.
+  const air = hasId(gearIds, "air-lockers"), low = s.ranges.indexOf("4L") >= 0, crawlHigh = s.crawl === "high" && !low;
+  return { stock: true, ranges: s.ranges, fl: !!s.fl || (air && s.ranges.indexOf("4H") >= 0), rl: !!s.rl || air, rlAuto: s.rl === "auto" && !air, sway: !!s.sway, swayAuto: s.sway === "auto", turn: !!s.turn, crawl: !!s.crawl && (low || crawlHigh), crawlHigh, modes: !!s.modes, tcs: !!s.tcs, lsd: !!s.lsd, tv: !!s.tv };
 }
 export const DRIVE_NAME = k => k.ranges.length > 1 ? "" : k.ranges[0] === "2H" ? "RWD" : "AWD";
 // The Garage's line under the switch: the controls a rig keeps and the ones it loses.
-export function stockSummary(rig) {
+export function stockSummary(rig, gearIds) {
   const s = STOCK[rig.id]; if (!s) return { has: "Not looked up yet: this rig keeps the full kit.", keeps: [], loses: [], unsure: "" };
-  const k = kitOf(rig, ["stock"]), keeps = [], loses = [];
+  const k = kitOf(rig, ["stock"].concat(gearIds || [])), keeps = [], loses = [];
   (k.ranges.length > 1 ? keeps : loses).push(k.ranges.length === 3 ? "2H, 4H and 4L" : k.ranges.length === 2 ? "4H and 4L" : "transfer case");
   if (k.ranges.length === 2) loses.push("2H");
-  [["fl", "front locker"], ["rl", "rear locker"], ["sway", k.swayAuto ? "sway bars that free themselves" : "sway bar disconnect"], ["turn", "turn assist"], ["crawl", /^(toyota|lexus)/.test(rig.id) ? "crawl control" : "trail control"], ["modes", "terrain modes"]].forEach(([p, n]) => (k[p] ? keeps : loses).push(n));
+  [["fl", "front locker"], ["rl", k.rlAuto ? "a rear locker that works itself" : "rear locker"], ["sway", k.swayAuto ? "sway bars that free themselves" : "sway bar disconnect"], ["turn", "turn assist"], ["crawl", /^(toyota|lexus)/.test(rig.id) ? "crawl control" : "trail control"], ["modes", "terrain modes"]].forEach(([p, n]) => (k[p] ? keeps : loses).push(n));
   return { has: s.has, keeps, loses, unsure: s.unsure || "", drive: DRIVE_NAME(k) };
 }

@@ -39,13 +39,22 @@ check("an unknown rig keeps the full kit", kitOf({ id: "not-a-rig" }, ["stock"])
   check("stock G 63: the sway bars free themselves at a crawl and reconnect at speed, whatever is pressed", v.kit.swayAuto && free && !fast && !v.sway); }
 { const v = mk("lexus-gx", ["stock"]); v.step(1 / 60, IDLE); const off = !v.sway; v.sway = true; v.step(1 / 60, IDLE); check("stock GX 550: the sway bar disconnect is still the driver's to switch", !v.kit.swayAuto && off && v.sway); }
 
+{ const v = mk("defender-new", ["stock"]); for (let i = 0; i < 240; i++) v.step(1 / 60, IDLE); const rest = v.rearLock; v.rearLock = true; v.step(1 / 60, IDLE); const pressed = v.rearLock;
+  v.wheels[2].spin = 2; v.step(1 / 60, IDLE); const slip = v.rearLock; for (let i = 0; i < 200; i++) v.step(1 / 60, IDLE);
+  check("stock Defender OCTA: the rear locker works itself (open at rest, locked on wheelspin, open again after)", v.kit.rlAuto && !v.canLock(false) && !rest && !pressed && slip && !v.rearLock); }
+{ const v = mk("suzuki-jimny", ["stock", "air-lockers"]); v.setTC("4L"); v.frontLock = v.rearLock = true; v.step(1 / 60, IDLE); const d = mk("aston-db5", ["stock", "air-lockers"]), o = mk("defender-new", ["stock", "air-lockers"]);
+  check("Air Lockers card on a stock rig: the Jimny gets both, a rear-drive DB5 the rear only, the OCTA's becomes a key", v.frontLock && v.rearLock && d.kit.rl && !d.kit.fl && o.kit.rl && !o.kit.rlAuto && o.kit.fl); }
+{ const v = mk("cybertruck", ["stock"]); v.crawl = true; v.crawlSpeed = 1; const GO = { drive: 0, brake: 0, steer: 0, reverse: false, handbrake: false }; for (let i = 0; i < 600; i++) v.step(1 / 60, GO); const mph = v.fwdSpeed * 2.237;
+  const r = mk("rivian-r1t", ["stock"]); r.crawl = true; r.step(1 / 60, GO);
+  check("stock Cybertruck: trail control holds its pace in high range; the Rivian has none", v.tc === "4H" && v.crawl && mph > 2 && mph < 4 && !r.crawl, mph.toFixed(1) + " mph on medium"); }
+
 // 4. it changes the drive: a cross-axle climb that the full kit's lockers walk up stops a stock Willys short
 { const twist = (x, z) => -z * 0.16 + (z < -3 && z > -40 ? 0.34 * Math.sin(z * 2 * Math.PI / 5.4) * (x > 0 ? 1 : -1) : 0);
   const w = Object.assign({}, flat, { height: twist, normal(x, z, o, e = 0.35) { const dx = twist(x + e, z) - twist(x - e, z), dz = twist(x, z + e) - twist(x, z - e), l = Math.hypot(dx, 2 * e, dz); o[0] = -dx / l; o[1] = 2 * e / l; o[2] = -dz / l; return o; } });
   const go = gear => { const v = new Vehicle(RIG["willys-mb"], gear, w, {}); v.place(0, 0, 0); v.setTC("4L");
     for (let t = 0; t < 2; t += 1 / 60) v.step(1 / 60, IDLE); const z0 = v.p[2];
     for (let t = 0; t < 14; t += 1 / 60) { v.frontLock = v.rearLock = true; v.step(1 / 60, { drive: 0.7, brake: 0, steer: 0, reverse: false, handbrake: false }); } return z0 - v.p[2]; };
-  const full = go(["air-lockers"]), stock = go(["air-lockers", "stock"]);
+  const full = go([]), stock = go(["stock"]);
   check("cross-axle climb: the stock Willys gets less far than the fully kitted one", stock < full * 0.8, "full " + full.toFixed(1) + " m, stock " + stock.toFixed(1) + " m"); }
 
 // 5. the score and the Garage line

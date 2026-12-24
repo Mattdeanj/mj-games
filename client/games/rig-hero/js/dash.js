@@ -72,11 +72,12 @@ export function buildDash(game) {
   const sw = kit.swayAuto ? hero("sway", "AUTO", "Sway bars, automatic", "The suspension frees its sway bars by itself off road below 20 mph. The lamp is lit while they are free.", () => game.toggleSway(), true) : hero("sway", "SWAY", "Sway bar disconnect", "Sway bar disconnect: lets the front axle flex so the tires stay on the ground. Reconnects by itself above 45 mph.", () => game.toggleSway(), kit.sway);
   if (sw && kit.swayAuto) { sw.classList.add("auto"); sw.setAttribute("aria-disabled", "true"); }
   const fl = hero("front", "FRONT", "Front locker", "Front locker: both front wheels turn together", () => game.toggleLock("front"), kit.fl);
-  const rl = hero("rear", "REAR", "Rear locker", "Rear locker: both rear wheels turn together", () => game.toggleLock("rear"), kit.rl);
+  const rl = kit.rlAuto ? hero("rear", "AUTO", "Rear locker, automatic", "The rear differential locks by itself when a rear wheel slips. The lamp is lit while it is locked.", () => game.toggleLock("rear"), true) : hero("rear", "REAR", "Rear locker", "Rear locker: both rear wheels turn together", () => game.toggleLock("rear"), kit.rl);
+  if (rl && kit.rlAuto) { rl.classList.add("auto"); rl.setAttribute("aria-disabled", "true"); }
   const ta = hero("turn", "TURN", "Trail turn assist", "Trail turn assist: at full lock under 12 mph it brakes the inside rear wheel so the rig pivots round it. Lockers must be off.", () => game.toggleTurnAssist(), kit.turn);
   // --- trail control: a dial like the one in a Toyota. The centre is ON/OFF; the ring turns from L through M to H.
   // Tap to switch it on or off, slide a thumb across it (or tap either end) to turn the speed ring.
-  const crawlName = game.crawlName(), cw = btn("d-crawl", crawlName, crawlName + ": holds a walking pace with your feet off the pedals and brakes any wheel that slips. Needs 4L. Tap for on and off, slide across it for low, medium or high.");
+  const crawlName = game.crawlName(), cw = btn("d-crawl", crawlName, crawlName + ": holds a walking pace with your feet off the pedals and brakes any wheel that slips. " + (kit.crawlHigh ? "" : "Needs 4L. ") + "Tap for on and off, slide across it for low, medium or high.");
   const cg = svg(60, 62, cw), CA = [-56, 0, 56];
   s("circle", { cx: 30, cy: 31, r: 21, class: "cr-bezel" }, cg);
   const carc = (a0, a1, R) => { const p = a => [30 + R * Math.sin(a * Math.PI / 180), 31 - R * Math.cos(a * Math.PI / 180)]; const A = p(a0), B = p(a1); return `M${A[0].toFixed(1)} ${A[1].toFixed(1)}A${R} ${R} 0 0 1 ${B[0].toFixed(1)} ${B[1].toFixed(1)}`; };
@@ -136,7 +137,7 @@ export function buildDash(game) {
         b.setAttribute("aria-pressed", !!on); b.classList.toggle("locked", locked && !on);
       });
       ring.style.transform = `rotate(${CA[v.crawlSpeed]}deg)`;
-      cw.setAttribute("aria-pressed", !!v.crawl); cw.classList.toggle("locked", v.tc !== "4L");
+      cw.setAttribute("aria-pressed", !!v.crawl); cw.classList.toggle("locked", !v.crawlOK());
       cst.textContent = v.crawl ? "ON" : "OFF";
       cl.forEach((t, i) => t.classList.toggle("cur", v.crawl && i === v.crawlSpeed));
       segs.forEach((g, i) => g.classList.toggle("lit", v.crawl && i <= [0, 2, 3][v.crawlSpeed]));
