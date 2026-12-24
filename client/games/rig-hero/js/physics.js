@@ -78,7 +78,12 @@ export class Vehicle {
     this.lsd = has("limited-slip-differential");
     this.mudTires = has("mud-tires"); this.studs = has("studded-tires");
     this.airLockers = has("air-lockers"); this.beadlocks = has("beadlock-wheels");
-    this.afterburner = has("afterburner") && !rig.pod; this.nitro = 0; this.skid = has("skid-plates"); this.cage = has("roll-cage"); this.snorkel = has("snorkel");
+    // How the steering feels, 0 loose to 1 sharp, from what the rig is: a solid front axle on tall tyres with a ton of
+    // weight on it wanders and answers late; light, low, independent and on low-profile tyres answers at once.
+    this.sharp = rig.sharp != null ? rig.sharp : Math.max(0.08, Math.min(1, 0.55 + ((rig.ax || "ss")[0] === "i" ? 0.1 : -0.12) - (tireIn - 30) * 0.018 - (mass - 2000) / 12000 + (rig.cg && rig.cg < 0.6 ? 0.25 : 0)));
+    this.steerIn = 0;
+    this.afterburner = has("afterburner") && !rig.pod; this.rocket = !!rig.rocket || has("thrusters") && !rig.pod;      // the Roadster's cold-gas thrusters, its own or the gear card's
+    this.nitro = 0; this.skid = has("skid-plates"); this.cage = has("roll-cage"); this.snorkel = has("snorkel");
     // --- geometry
     const wb = rig.wb;
     this.a = wb * 0.49; this.b = wb - this.a; this.halfTrack = rig.track / 2;
@@ -204,10 +209,18 @@ export class Vehicle {
         if (this.fwdSpeed < 0) beta = 0;
         // Steering against a slide gets the slide's angle back, for catching it. Steering further into one gets less
         // lock the further the tail is out: holding the wheel over through a lift or a bump must not wind the rig into a spin.
-        const base = Math.atan((this.a + this.b) * STEER_G / (sp * sp)) + STEER_SLIP, ab = Math.abs(beta), counter = input.steer * beta > 0;
+        // (the cornering the lock is sized for is what the front tyres have right now, so the whole of the thumb's travel is
+        // usable: half the pad is about half the grip, on pavement or on ice, in a Jeep or a race car)
+        const muF = ((this.wheels[0].muNow || 1) + (this.wheels[1].muNow || 1)) / 2, hardF = this.wheels[0].surf === ASPHALT;
+        const base = Math.atan((this.a + this.b) * Math.min(STEER_G, muF * G * STEER_MU) / (sp * sp)) + STEER_SLIP * (hardF ? STEER_SLIP_HARD : 1), ab = Math.abs(beta), counter = input.steer * beta > 0;
         maxSteer = Math.min(maxSteer, counter ? base + Math.min(0.5, ab) : Math.max(base * 0.3, base - Math.max(0, ab - SLIDE_FREE) * SLIDE_BACK)); } }
     // a locked front axle loads the steering up: the wheel is slower to come round
-    const lim = this.steerLimit(), target = Math.max(-lim, Math.min(lim, input.steer)) * maxSteer, rate = Math.min(this.frontLock ? 0.9 : 1.6, Math.max(0.35, maxSteer * 5)) * dt;
+    // Per rig (this.sharp): a loose rig's steering has a soft centre and answers a beat late, more so the faster it goes
+    // (nothing is held back at a crawl, where the tyre must go exactly where it is pointed); a sharp one is direct.
+    const loose = 1 - this.sharp, spK = Math.max(0, Math.min(1, (Math.abs(this.fwdSpeed) - 5) / 9));
+    const ask = Math.sign(input.steer) * Math.pow(Math.abs(input.steer), 1 + STEER_SOFT * loose * spK), tau = (STEER_LAG0 + STEER_LAG * loose) * spK;
+    this.steerIn += (ask - this.steerIn) * (tau > 0 ? Math.min(1, dt / tau) : 1);
+    const lim = this.steerLimit(), target = Math.max(-lim, Math.min(lim, this.steerIn)) * maxSteer, rate = Math.min(this.frontLock ? 0.9 : 1.6, Math.max(0.35 * (1 - spK), maxSteer / (STEER_T0 + STEER_T * loose * spK))) * dt;      // centre to full lock: STEER_T0 s in anything at a crawl, up to STEER_T more in a loose rig at speed
     this.steer += Math.max(-rate, Math.min(rate, target - this.steer));
     for (let i = 0; i < n; i++) this._sub(h, input);
     this.time += dt;
@@ -353,6 +366,7 @@ export class Vehicle {
       // wings: downforce grows with the square of the speed, and is grip the tyres can use (up to aeroMax times the weight)
       if (this.rig.aero) mu *= 1 + Math.min(this.rig.aeroMax || 0.5, this.rig.aero * this.fwdSpeed * this.fwdSpeed / (this.mass * G));      // paddle tyres dig sand and throw it
       if (this.suck) mu *= 2.2;      // the Roadster's fans: two g of downforce the tyres can use
+      wh.muNow = mu;
       wh.mu = mu; wh.cap = mu * wh.N * r;
     }
 
@@ -372,7 +386,7 @@ export class Vehicle {
     const boxTop = tcLow ? vlim : Math.max(50, paved ? vlim : 0), pl = this.box.pull(this.curve, Math.abs(vd), boxTop, this._pull, tcLow);
     let Fmax = Math.min(this.tq * ratio / r * pl[0], this.power * pl[1] / Math.max(vd, 0.6)) * pl[2] * hurt;
     // The Tumbler's jet: with the pedal on the stop it lights, and doubles the power and the torque.
-    this.jetOn = (!!this.rig.jet || !!this.rig.rocket || this.afterburner) && Math.abs(drive) > 0.96 && this.stalled <= 0;
+    this.jetOn = (!!this.rig.jet || this.rocket || this.afterburner) && drive > 0.96 && this.stalled <= 0;
     if (this.jetOn) Fmax *= 2;
     // Nitrous: while the shot lasts, half as much force again, on the pedal or off the line.
     if (this.nitro > 0) Fmax *= NITRO_GAIN;
@@ -455,6 +469,9 @@ export class Vehicle {
       this.rollSub = rollNow;
       if (ltr > 0.5 && tip > TIP_FROM) { const q = Math.min(1, (tip - TIP_FROM) / (TIP_FULL - TIP_FROM)); guard = Math.min(guard, 1 - TIP_CUT * aid * q * q * (3 - 2 * q)); } }
     else this.rollSub = undefined;
+    // the grip is taken away at once and given back slowly (GUARD_BACK s): given back as fast as it was taken, the rig
+    // rocked on its outside tyres at the limit, grip coming and going about once a second, and weaved through a long bend
+    { const gp = this.guardF === undefined ? 1 : this.guardF; guard = this.guardF = guard < gp ? guard : gp + (guard - gp) * Math.min(1, h / GUARD_BACK); }
     // traction-control strength: the rig brakes a spinning wheel to push drive across an open axle
     const matched = W.some(wh => wh.contact && SURFACES[wh.surf].terrain && modeDef.matches.indexOf(SURFACES[wh.surf].terrain) >= 0);
     let tbr = this.mode === "auto" ? 1.7 : matched ? 2.6 : 1.35;
@@ -566,7 +583,13 @@ export class Vehicle {
       // a locked tyre's grip all points against the way it is sliding: sliding forward, it holds almost nothing sideways,
       // so the tail comes round with the steering (a handbrake turn) and catches again as the rig goes sideways
       if (input.handbrake && !wh.front && Math.hypot(vl, vs) > 1) room = Math.min(room, limit * HB_MU * Math.abs(vs) / (Math.hypot(vl, vs) + 0.3));      // the dragged tyre and its partner let the tail come round
-      if (fyw > room) { fyw = room; wh.dLat = -fyw / kLat; } else if (fyw < -room) { fyw = -room; wh.dLat = -fyw / kLat; }
+      // At the limit the grip does not arrive all at once. Above a crawl the last of it builds over LIMIT_SOFT times the
+      // slip (the tread letting go from the back of the patch forward), and a tyre sliding sideways fast holds a little
+      // less than one at its peak: a slide starts gently, says so, and comes back when the driver eases off.
+      { const P = 1 + (LIMIT_SOFT - 1) * Math.max(0, Math.min(1, (Math.abs(vl) - 2) / 6)), slide = Math.max(0, Math.min(1, (Math.abs(vs) - SLIDE_FADE[0]) / (SLIDE_FADE[1] - SLIDE_FADE[0])));
+        const top = room * (1 - (hard ? SLIDE_FADE[2] : SLIDE_FADE[3]) * slide * (P - 1) / (LIMIT_SOFT - 1)), x = Math.abs(fyw) / (top + 1e-6);
+        if (x >= P) { fyw = Math.sign(fyw) * top; wh.dLat = -fyw * P / kLat; }
+        else if (P > 1.001) fyw = Math.sign(fyw) * top * (1 - Math.pow(1 - x / P, P)); }
       wh.slip = Math.min(1, Math.hypot(fxw, fyw) / (limit + 1));
       wh.fy = fyw;
       // add up: load along the ground normal, grip along the ground
@@ -668,8 +691,8 @@ export class Vehicle {
     // ground. And `man`, set by the SpaceX keys (js/gadgets.js), is a flight on the thrusters: a hover, or a jump with a
     // whole turn about one of its axes, levelled and set down gently at the end.
     const mn = this.man;
-    if (this.rig.rocket || this.rig.hover) {
-      if (this.rig.rocket && this.jetOn && !mn) { const k = this.mass * G * 2.2 * (drive < 0 ? -1 : 1) * Math.max(0, Math.min(1, (70 - Math.abs(fwd)) / 8)); Fx += fx0 * k; Fy += fy0 * k; Fz += fz0 * k; }
+    if (this.rocket || this.rig.hover) {
+      if (this.rocket && this.jetOn && !mn) { const k = this.mass * G * 2.2 * (drive < 0 ? -1 : 1) * Math.max(0, Math.min(1, (70 - Math.abs(fwd)) / 8)); Fx += fx0 * k; Fy += fy0 * k; Fz += fz0 * k; }
       let on = 0; for (const wh of W) if (wh.contact) on++;
       if (this.suck && on > 1) { const k = this.mass * G * 0.5; Fx -= ux * k; Fy -= uy * k; Fz -= uz * k; }
       if (mn) {
@@ -714,6 +737,12 @@ export class Vehicle {
         if (ex > 0) { const cap = ESC_MU * mu * N * 0.5 * this.halfTrack / this.Iy * h, d = Math.min(ex * ESC_GAIN * h, cap, ex) * this.aid;
           wy -= Math.sign(over) * d; this.esc = 0.25;
           const k = 1 - Math.min(0.02, d * this.Iy / this.halfTrack / (this.mass * Math.max(4, fw)) ); v[0] *= k; v[2] *= k; }
+        // And it damps the weave: the rig should turn as fast as its path is bending. Turning faster or slower than that is
+        // the tail swinging out or back, and left alone a tall rig at speed swings about once a second through a long bend.
+        { const pv = this.vEsc || (this.vEsc = [v[0], v[2]]), ax = (v[0] - pv[0]) / h, az = (v[2] - pv[1]) / h, s2 = v[0] * v[0] + v[2] * v[2]; pv[0] = v[0]; pv[1] = v[2];
+          const path = this.pathRate = (this.pathRate || 0) + ((v[2] * ax - v[0] * az) / s2 - (this.pathRate || 0)) * Math.min(1, h / 0.08);
+          const sw = wy - path, capW = ESC_MU * mu * N * 0.5 * this.halfTrack / this.Iy * h, dW = Math.max(-capW, Math.min(capW, sw * WEAVE_GAIN * h)) * this.aid;
+          this.swing = sw; wy -= dW; }
         // Braking with the wheel straight, the brakes are shared side to side to hold the heading the rig had when the
         // pedal went down: a camber or a rough patch no longer pulls a braking rig off its line. Any steering ends it.
         const hold = Math.min(1, brake / 0.3) * Math.max(0, 1 - Math.abs(input.steer) / 0.12);
@@ -799,14 +828,20 @@ const BUMP_STOP = 5;                     // past full travel the tyre and the bu
 const NORMAL_WIDE = 0.9;                 // how much wider (m) the ground slope is read under a tyre at speed
 const AIDS = 1;                          // 0 turns traction control, the braking share and roll mitigation off
 const AID_FROM = 4, AID_FULL = 10;       // they fade in between these speeds, m/s
+const GUARD_BACK = 0.6;
 const ROLL_FROM = 0.62, ROLL_FULL = 0.95, ROLL_CUT = 0.55;   // side grip given up as the inside tyres unload (share of load moved across)
 const NITRO_GAIN = 1.5;
 const HB_MU = 0.85;          // a locked, sliding tyre against a rolling one
 const TIRE_KG = 9;          // what an inch of tyre diameter adds over the set of four, kg (33s to 40s: about 60)
+const LIMIT_SOFT = 2;                    // the slip at which side grip peaks, in times the slip a stiff tyre would need (1 at a crawl)
+const SLIDE_FADE = [1.5, 6, 0.08, 0.04]; // sliding sideways between these speeds (m/s) a tyre gives up to this share of its peak, on pavement and off
 const LAT_LOAD = 2;                      // side grip stops growing past this many times the tyre's resting load (at speed)
 const TIP_FROM = 0.3, TIP_FULL = 0.6, TIP_LEAD = 0.3, TIP_CUT = 0.9;   // up on two wheels: lean (rad, plus this many seconds of its roll rate) where the loaded tyres let go, and how much
 const SLIDE_FREE = 0.06, SLIDE_BACK = 1.2;   // steering into a slide: free up to this angle (rad), then lock is taken back at this rate
+const WEAVE_GAIN = 8;                     // how hard the weave is damped (1/s)
 const ESC_DEAD = 0.05, ESC_GAIN = 7, ESC_MU = 0.55;   // stability control: slack (rad/s), how hard it pulls the yaw back (1/s), share of one tyre's grip it may use
+const STEER_MU = 1.12, STEER_SLIP_HARD = 0.55;      // the lock at speed: this much over the grip the fronts have, and this share of the slip on pavement
+const STEER_SOFT = 0.35, STEER_LAG0 = 0.03, STEER_LAG = 0.2, STEER_T0 = 0.14, STEER_T = 0.5;      // per-rig steering feel (this.sharp)
 const STEER_G = 11.8, STEER_SLIP = 0.15; // steering at speed: the lock for this much cornering (m/s²) plus this much slip (rad)
 const PAVE_OFFROAD = 0.8;                // an off-road tyre's grip on asphalt, as a share of a road tyre's
 const ARB_SOLID = 0.7;                   // a solid front axle's sway bar, as a share of the spring rate (0.9 on an independent front)

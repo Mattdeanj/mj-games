@@ -1162,3 +1162,62 @@ side grip. Measured on Le Mans' start straight, full lock plus e-brake, pedal up
 (180 in 1.8 s), GT3 RS 187 degrees (was 167, short of a 180); at 25 mph both stop at 110 to 140 degrees, so a 180 needs
 about 35 mph, which is about right for the real thing. No rig left its wheels up to 80 mph (upright 0.99). Parked (under
 1 m/s) the handbrake holds as before.
+
+## Announcements kept small
+
+Owner, 2026-12-24: the announcements were "way too much in your face", wanted "smaller and higher up", and they stayed too
+long. The banner (trail name, obstacle name, track section) is now a small plate under the top row (15 to 21 px type,
+2.2 s) instead of up to 68 px type across the middle for 3.6 s, and a hint is a slim 13 px line under it that stays
+`min(asked, 3.5, 1.2 + length / 28)` seconds (`Hud.say`). The rules are at the end of `css/app.css`.
+
+## Steering per rig
+
+Matt asked for the steering to be honed, with a Jeep or Bronco looser and a Porsche sharper, and everything still easy
+to drive. Measured with a held steering step on flat asphalt (how soon 63% of the turn arrives, how far the yaw
+overshoots where it settles, steady cornering g).
+
+- `Vehicle.sharp` (0.08 to 1, or `rig.sharp`): from the front axle (solid is looser), tyre size, weight and a low
+  centre of gravity. Wrangler 0.31, Bronco 0.47, Jimny 0.55, 911 GT3 RS 0.97, Grave Digger 0.08.
+- Above a jog a loose rig gets a softer centre (`STEER_SOFT`), a short lag (`STEER_LAG0`, `STEER_LAG`) and a longer
+  centre-to-lock time (`STEER_T0`, `STEER_T`). Crawling is unchanged: all three fade in between 3 and 12 m/s.
+- The lock at speed is sized to the grip the front tyres have right now (`STEER_MU`), so 30% of the stick is about half
+  the grip rather than nearly all of it, on any surface.
+- Grip given up by the roll guard comes back over `GUARD_BACK` s. Given back at once, a truck at the limit rocked on
+  its outside tyres and weaved about once a second.
+- Stability control damps the weave (`WEAVE_GAIN`): it pulls the yaw toward the rate the path is actually bending.
+  The handbrake still switches it off.
+
+| held step | before | after |
+| --- | --- | --- |
+| Wrangler 40 mph, 30% | 0.13 s, 19% over, 0.72 g | 0.37 s, 0%, 0.38 g |
+| Wrangler 70 mph, 30% | 0.07 s, 117% over, 0.56 g | 0.33 s, 0%, 0.55 g |
+| Wrangler 70 mph, full | 92% over | 0.18 s, 48% over, 0.69 g |
+| GT3 RS 40 mph, 30% | 0.15 s, 2%, 0.90 g | 0.15 s, 0%, 0.65 g |
+| GT3 RS 70 mph, full | 52% over, 1.19 g | 0.12 s, 23% over, 1.21 g |
+| Grave Digger 70 mph, full | 146% over | 0.23 s, 63% over, 0.67 g |
+
+Handbrake turn still comes round (Wrangler 60 mph 238 degrees, 180 at 2.4 s). Simulator only; not judged on a phone.
+
+## Weight transfer you can see, and the tyre at its limit
+
+- `Game._nod`: the suspension already dives, squats and leans by real amounts (Wrangler 2.4 degrees in a 0.86 g stop,
+  GT3 RS 0.9, Grave Digger 6.5), which is hard to read from behind. The body shell alone is pitched a little further on
+  a sprung, underdamped hinge (`NOD_BASE`, `NOD_LOOSE` degrees per g by `Vehicle.sharp`, `NOD_HZ`, `NOD_DAMP`): about
+  1.4 degrees more on a Wrangler in a hard stop, 0.3 on the GT3 RS, and it nods back when the rig halts. Looks only:
+  wheels, physics and camera are untouched; no rebound with reduced motion.
+- Side grip no longer arrives all at once (`LIMIT_SOFT`): above a crawl the last of it builds over twice the slip, and
+  a tyre sliding sideways fast gives up to 8% on pavement, 4% off it (`SLIDE_FADE`). Steady cornering g is unchanged
+  within 0.03 g; a provoked handbrake slide recovers in the same time as before (measured, no gain there).
+- The loose-steering lag now fades in from 5 m/s. `tests/obstacles.mjs t34`: Hell's Gate fails for the computer driver
+  since the steering tune (it passed marginally before, rolling once on the way); the other four pass.
+
+## Quick air, reusable gear, the Nitrous key, Thrusters (Matt, 12-24)
+
+- Tyre pressure changes on the move in `AIR_DOWN` / `AIR_UP` seconds (0.8 / 1.4); no stop, no hold.
+- Traction boards, the shovel and the tow strap are no longer counted: `Game.uses` never goes down.
+- Nitrous is its own round key (`.nosb`, `Hud.nos`) at the right, outside the gear menu; the ring is the gauge.
+  Positions per layout are at the end of `css/app.css`; no overlap at 393x852, 393x660, 852x393, 1180x820, 744x1133, 1280x720.
+- Thrusters gear card: `Vehicle.rocket` is the Roadster's own or the card's. Any rig gets the rear thrust at full
+  throttle and, where the rig has no panel of its own, a Thrusters panel (Fly, Jump, Kickflip, Backflip, Flat spin;
+  no fans). The DB5, Tumbler and DeLorean keep their own panels and get the rear thrust only. Nozzles in `gear-looks.js`.
+- Thrusters, the Afterburner and the Tumbler's jet no longer fire in reverse (`jetOn` needs forward drive).

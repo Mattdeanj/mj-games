@@ -32,7 +32,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 
 export class Gadgets {
   constructor(game) {
-    this.g = game; this.bond = !!game.rig.bond; this.rocket = !!game.rig.rocket; this.time = !!game.rig.time; this.tj = { state: "idle", k: 0, t: 0, n: 0 }; this.foldK = 0; this.fanK = 0; this.wingK = 0; this.t = 0; this.on = {}; this.keys = {}; this.mines = []; this.rockets = []; this.slickMesh = [];
+    this.g = game; this.bond = !!game.rig.bond; this.strap = !game.rig.rocket && !game.rig.bond && !game.rig.jet && !game.rig.time && !game.rig.pod && game.gear.has("thrusters"); this.rocket = !!game.rig.rocket || this.strap; this.time = !!game.rig.time; this.tj = { state: "idle", k: 0, t: 0, n: 0 }; this.foldK = 0; this.fanK = 0; this.wingK = 0; this.t = 0; this.on = {}; this.keys = {}; this.mines = []; this.rockets = []; this.slickMesh = [];
     this.fire = { guns: 0, minis: 0, cannons: 0 }; this.fireT = 0; this.oilT = 0; this.smokeT = 0; this.washT = 0; this.ramT = 0; this.ramK = 0; this.shieldK = 0; this.slashK = 0;
     this.seat = null; this.camT = 0; this.plate = 0; this.plateT = 0; this.obSeen = game.obNext; this.cork = 0;
     game.world.slicks = [];
@@ -69,10 +69,11 @@ export class Gadgets {
       ["mine", "Mines", "Drop a mine from the tail. It goes off after two and a half seconds and shoves any rig near it."],
       ["stealth", "Stealth", "Lights out and the engine hushed", true],
     ];
+    if (this.strap) { const i = list.findIndex(x => x[0] === "fans"); if (i >= 0) list.splice(i, 1); }      // the gear card has the thrusters, not the fans
     // the keys
     if (this.open) { this.open.remove(); this.panel.remove(); } this.keys = {}; for (const k in this.on) this.on[k] = false; for (const k in this.fire) this.fire[k] = 0;
     const hud = game.hud, acts = hud.root.querySelector(".actions");
-    const open = this.open = el("button", "key", this.time ? "Flux" : this.rocket ? "SpaceX" : B ? "Q Branch" : "Weapons"); this.open = open; open.type = "button"; open.title = this.rocket ? "Open the thruster panel" : B ? "Open the gadget panel" : "Open the weapons panel"; open.setAttribute("aria-expanded", "false");
+    const open = this.open = el("button", "key", this.time ? "Flux" : this.strap ? "Thrusters" : this.rocket ? "SpaceX" : B ? "Q Branch" : "Weapons"); this.open = open; open.type = "button"; open.title = this.rocket ? "Open the thruster panel" : B ? "Open the gadget panel" : "Open the weapons panel"; open.setAttribute("aria-expanded", "false");
     const panel = this.panel = el("div", "gadgets"); panel.hidden = true; panel.setAttribute("role", "group"); panel.setAttribute("aria-label", this.rocket ? "SpaceX package" : B ? "Q Branch gadgets" : "Weapons");
     open.onclick = () => { panel.hidden = !panel.hidden; open.setAttribute("aria-expanded", String(!panel.hidden)); open.setAttribute("aria-pressed", String(!panel.hidden)); };
     for (const [id, label, title, toggle] of list) { const b = el("button", "key", label); b.type = "button"; b.title = title; if (toggle) b.setAttribute("aria-pressed", "false"); b.onclick = () => this.use(id); panel.append(b); this.keys[id] = b; }

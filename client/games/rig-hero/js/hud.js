@@ -8,7 +8,7 @@ const key = (label, title, kbd) => { const b = $("button", "key"); b.type = "but
 export const fmtTime = t => { t = Math.max(0, t); const m = Math.floor(t / 60), s = Math.floor(t % 60); return m + ":" + String(s).padStart(2, "0"); };
 
 // gear you can use from the driver's seat: [id, label, key]
-const ACTIONS = [["winch", "Winch", "X"], ["traction-boards", "Boards", "V"], ["shovel", "Dig", "H"], ["rooftop-tent", "Camp", ""], ["drone-survey", "Drone", ""], ["nitrous", "Nitrous", "G"]];
+const ACTIONS = [["winch", "Winch", "X"], ["traction-boards", "Boards", "V"], ["shovel", "Dig", "H"], ["rooftop-tent", "Camp", ""], ["drone-survey", "Drone", ""]];
 
 export class Hud {
   constructor(root, game) {
@@ -113,6 +113,10 @@ export class Hud {
     };
     const peds = $("div", "pedals"); peds.append(pedal("brake", "Brake", "brake"), pedal("gas", "Gas", "gas"));
     this.touchEls = [pad, peds]; root.append(pad, peds);
+    // Nitrous has its own small round key at the right, always in reach and outside the gear menu (Matt: "its own
+    // dedicated button ... off to the right side and reasonably sized"). The ring around it is the gauge.
+    this.nos = null;
+    if (game.gear.has("nitrous")) { const b = this.nos = $("button", "nosb"); b.type = "button"; b.title = "Nitrous (G)"; b.append($("b", "", "N\u2082O"), $("i", "", "ready")); b.onclick = () => game.useGear("nitrous"); root.append(b); }
     this.hintT = 0; this.lastHint = "";
     this.sync();
   }
@@ -122,7 +126,7 @@ export class Hud {
     const v = this.g.veh, g = this.g;
     this.dash.sync();
     const uses = g.uses;
-    for (const id of ["traction-boards", "shovel", "rooftop-tent"]) if (this.act[id]) { this.act[id].firstChild.textContent = ACTIONS.find(a => a[0] === id)[1] + " · " + uses[id]; this.act[id].disabled = uses[id] <= 0; }
+    for (const id of ["traction-boards", "shovel", "rooftop-tent"]) if (this.act[id]) { this.act[id].firstChild.textContent = ACTIONS.find(a => a[0] === id)[1] ; this.act[id].disabled = uses[id] <= 0; }
     if (this.act.winch) {
       this.act.winch.setAttribute("aria-pressed", !!v.winch || g.aim); this.act.winch.firstChild.textContent = v.winch ? "Unhook" : g.aim ? "Cancel" : "Winch";
       this.act.pull.hidden = this.act.dbl.hidden = !v.winch; this.act.dbl.setAttribute("aria-pressed", !!(v.winch && v.winch.double)); this.act.pull.setAttribute("aria-pressed", !!(v.winch && v.winch.auto));
@@ -140,7 +144,7 @@ export class Hud {
       this.room.textContent = g.net.up ? "Room " + g.net.code + " · " + (n > 1 ? n + " drivers" : "waiting for a friend") : "Room " + g.net.code + " · offline";
       this.room.classList.toggle("alone", n < 2); this.room.classList.toggle("down", !g.net.up);
     }
-    if (this.act.reset) this.act.reset.firstChild.textContent = uses["tow-strap"] > 0 ? "Tow to trail · free" : "Back to trail";
+    if (this.act.reset) this.act.reset.firstChild.textContent = uses["tow-strap"] > 0 ? "Tow to trail" : "Back to trail";
   }
   showActs(on, quiet) {
     const g = this.g; if (on == null) on = this.root.classList.contains("acts-off");
@@ -153,12 +157,12 @@ export class Hud {
     this.root.classList.toggle("dash-off", !on); g.settings.hideDash = !on; if (g.app && g.app.persist) g.app.persist();
   }
   frame(dt) {
-    // Nitrous: the key is its own gauge. It drains while the shot burns, then fills from the left over the minute's wait
-    // with the seconds left written on it, and glows when the bottle is ready again.
-    if (this.act.nitrous) { const b = this.act.nitrous, on = this.g.veh.nitro > 0, wait = !on && this.g.nosCool > 0, t = on ? "Nitrous · " + Math.ceil(this.g.veh.nitro) + "s" : wait ? "Nitrous · " + Math.ceil(this.g.nosCool) + "s" : "Nitrous · ready";
-      if (b.firstChild.textContent !== t) b.firstChild.textContent = t;
+    // Nitrous key: the ring drains while the shot burns, then fills over the minute's wait with the seconds left under
+    // the name, and glows when the bottle is ready again.
+    if (this.nos) { const b = this.nos, on = this.g.veh.nitro > 0, wait = !on && this.g.nosCool > 0, t = on ? Math.ceil(this.g.veh.nitro) + "s" : wait ? Math.ceil(this.g.nosCool) + "s" : "ready";
+      if (b.lastChild.textContent !== t) { b.lastChild.textContent = t; b.setAttribute("aria-label", "Nitrous, " + (on ? "burning, " + t + " left" : wait ? "ready in " + t : "ready")); }
       const f = on ? this.g.veh.nitro / 6 : wait ? 1 - Math.min(60, this.g.nosCool) / 60 : 1, pc = (Math.max(0, Math.min(1, f)) * 100).toFixed(1) + "%"; if (b._pc !== pc) { b._pc = pc; b.style.setProperty("--fill", pc); }
-      b.classList.add("nos"); b.classList.toggle("burn", on); b.classList.toggle("wait", wait); b.setAttribute("aria-disabled", on || wait ? "true" : "false"); }
+      b.classList.toggle("burn", on); b.classList.toggle("wait", wait); b.setAttribute("aria-disabled", on || wait ? "true" : "false"); }
     { const ob = this.g.retryOb(), on = !!ob; if (this.act.retry.hidden === on) this.act.retry.hidden = !on; if (this.again.hidden === on) this.again.hidden = !on;
       if (on && this.again._ob !== ob) { this.again._ob = ob; this.again.setAttribute("aria-label", "Retry " + ob.name); } }
     const g = this.g, v = g.veh, km = g.settings.units === "km";
@@ -199,7 +203,8 @@ export class Hud {
   say(text, secs = 4) {
     if (!text) return;
     if (text === this.lastHint && this.hintT > 0) return;
-    this.lastHint = text; this.hint.textContent = text; this.hint.classList.add("show"); this.hintT = secs;
+    // a line stays long enough to read (about 14 characters a second) and no longer: 3.5 s at the very most
+    this.lastHint = text; this.hint.textContent = text; this.hint.classList.add("show"); this.hintT = Math.min(secs, 3.5, 1.2 + text.length / 28);
   }
   flash(title, sub) {
     this.banner.innerHTML = ""; this.banner.append($("b", null, title), $("span", null, sub || ""));
