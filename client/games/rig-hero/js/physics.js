@@ -184,7 +184,10 @@ export class Vehicle {
     { const sp = Math.abs(this.fwdSpeed);
       if (sp > 6) { const hd = this.heading(); let beta = Math.atan2(this.v[0], -this.v[2]) - hd; while (beta > Math.PI) beta -= 2 * Math.PI; while (beta < -Math.PI) beta += 2 * Math.PI;
         if (this.fwdSpeed < 0) beta = 0;
-        maxSteer = Math.min(maxSteer, Math.atan((this.a + this.b) * STEER_G / (sp * sp)) + STEER_SLIP + Math.min(0.5, Math.abs(beta))); } }
+        // Steering against a slide gets the slide's angle back, for catching it. Steering further into one gets less
+        // lock the further the tail is out: holding the wheel over through a lift or a bump must not wind the rig into a spin.
+        const base = Math.atan((this.a + this.b) * STEER_G / (sp * sp)) + STEER_SLIP, ab = Math.abs(beta), counter = input.steer * beta > 0;
+        maxSteer = Math.min(maxSteer, counter ? base + Math.min(0.5, ab) : Math.max(base * 0.3, base - Math.max(0, ab - SLIDE_FREE) * SLIDE_BACK)); } }
     // a locked front axle loads the steering up: the wheel is slower to come round
     const lim = this.steerLimit(), target = Math.max(-lim, Math.min(lim, input.steer)) * maxSteer, rate = Math.min(this.frontLock ? 0.9 : 1.6, Math.max(0.35, maxSteer * 5)) * dt;
     this.steer += Math.max(-rate, Math.min(rate, target - this.steer));
@@ -634,6 +637,23 @@ export class Vehicle {
       for (let a = 0; a < 2; a++) { const L = W[a * 2], R = W[a * 2 + 1]; if ((a ? this.rearLock : this.frontLock) && L.contact && R.contact) cap += Math.min(L.mu * L.N, R.mu * R.N) * this.halfTrack * (a ? LOCK_SCRUB[1] : LOCK_SCRUB[0]); }
       wy -= Math.max(-cap, Math.min(cap, wy * cap / 0.12)) / this.Iy * h;
     }
+    // Stability control (with the other road manners, above a jog): when the rig turns faster than the steering asks,
+    // or keeps turning with the wheel straight, one front brake pulls it back in line. It can use part of one tyre's
+    // grip, so a rig thrown hard enough still slides, and what it takes scrubs a little speed.
+    if (this.aid > 0 && !this.pivoting && !input.handbrake) {      // the handbrake is the driver asking for the slide
+      let on = 0, mu = 0, N = 0; for (const wh of W) if (wh.contact) { on++; mu += wh.mu; N += wh.N; }
+      const fw = this.fwdSpeed;
+      if (on >= 2 && fw > 4) {
+        mu /= on; const lim = mu * G / fw, want = Math.max(-lim, Math.min(lim, -fw * Math.tan(this.steer) / (this.a + this.b)));
+        // more yaw than asked, in either direction
+        const e = wy - want, over = want === 0 ? e : (Math.sign(e) === Math.sign(want) || Math.abs(want) < Math.abs(e) ? e : 0);
+        const ex = Math.abs(over) - ESC_DEAD;
+        if (ex > 0) { const cap = ESC_MU * mu * N * 0.5 * this.halfTrack / this.Iy * h, d = Math.min(ex * ESC_GAIN * h, cap, ex) * this.aid;
+          wy -= Math.sign(over) * d; this.esc = 0.25;
+          const k = 1 - Math.min(0.02, d * this.Iy / this.halfTrack / (this.mass * Math.max(4, fw)) ); v[0] *= k; v[2] *= k; }
+      }
+    }
+    if (this.esc > 0) this.esc -= h;
     let lzc = 0;
     if (this.cage && uy < 0.8) { this.rollDir = this.rollDir || (Math.abs(wz) > 0.25 ? Math.sign(wz) : ry > 0 ? -1 : 1); lzc = this.rollDir * this.mass * G * 1.7; if (Math.abs(wz) > 2.2) lzc = 0; }
     else this.rollDir = 0;
@@ -709,6 +729,8 @@ const NORMAL_WIDE = 0.9;                 // how much wider (m) the ground slope 
 const AIDS = 1;                          // 0 turns traction control, the braking share and roll mitigation off
 const AID_FROM = 4, AID_FULL = 10;       // they fade in between these speeds, m/s
 const ROLL_FROM = 0.62, ROLL_FULL = 0.95, ROLL_CUT = 0.55;   // side grip given up as the inside tyres unload (share of load moved across)
+const SLIDE_FREE = 0.06, SLIDE_BACK = 1.2;   // steering into a slide: free up to this angle (rad), then lock is taken back at this rate
+const ESC_DEAD = 0.05, ESC_GAIN = 7, ESC_MU = 0.55;   // stability control: slack (rad/s), how hard it pulls the yaw back (1/s), share of one tyre's grip it may use
 const STEER_G = 11.8, STEER_SLIP = 0.15; // steering at speed: the lock for this much cornering (m/s²) plus this much slip (rad)
 const PAVE_OFFROAD = 0.8;                // an off-road tyre's grip on asphalt, as a share of a road tyre's
 const ARB_SOLID = 0.7;                   // a solid front axle's sway bar, as a share of the spring rate (0.9 on an independent front)

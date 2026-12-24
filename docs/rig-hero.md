@@ -814,3 +814,24 @@ New rig fields, all read in `js/physics.js`:
 
 The RB1 rides at 75 mm, not the real 30 to 50: the circuits come from 10 to 30 m elevation tiles and it grounded on
 crests. It still cannot be driven over one crest of the Nordschleife at walking pace (metre 10,838 in the test drive).
+
+### Road manners, third pass: lift-off, lane changes, stability control
+
+Measured with a scripted set of manoeuvres on the level strip (braking from 60, a step of steering, a lane change at
+55 mph, lifting off / braking / full power in a bend at 50, a launch with steering), on asphalt and dirt:
+
+| | Before | After |
+| --- | --- | --- |
+| Lift off the gas in a bend at 50 mph (Wrangler / Jimny) | slides 64° / 120° (a spin) | 13° / 14° |
+| Lane change at 55 mph, Wrangler | 23° slide, 4 s to settle, ends 39° off line | 5°, 0.7 s, 4° |
+| Lane change at 55 mph, Jimny | 38° slide, ends 61° off line | 6°, 0.7 s, 5° |
+| Hands off after a steering step | 2 to 3.3 s to stop turning | 0.4 to 0.6 s |
+
+Two causes, both in `js/physics.js`:
+- The steering limit at speed gave back the slide's angle in *either* direction, so holding the wheel over while the
+  tail stepped out wound on more lock. Now only steering against a slide gets the angle back; steering into one loses
+  lock past `SLIDE_FREE` at the rate `SLIDE_BACK`.
+- There was no yaw damping beyond the tyres. Stability control (`ESC_DEAD`, `ESC_GAIN`, `ESC_MU`) pulls the yaw rate
+  back toward what the steering asks whenever the rig turns faster than that, using at most 55% of one tyre's grip and
+  scrubbing a little speed. It fades in with the other aids (4 to 10 m/s), is off while the handbrake is held and
+  during trail turn assist. Cornering grip, braking distances, drag times and the obstacle results are unchanged.
