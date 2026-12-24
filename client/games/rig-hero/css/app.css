@@ -471,3 +471,12 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .actions .key.nos:not(.wait):not(.burn) { box-shadow: 0 0 8px rgba(70, 140, 255, .7); }
 /* the brake pedal slid past the top: the handbrake is on */
 .pedal.brake.hand { border-color: #e2452c; box-shadow: 0 0 10px rgba(226, 69, 44, .7); } .pedal.brake.hand .pedal-fill { background: #e2452c; } .pedal.brake.hand span { color: #fff; text-shadow: 0 1px 2px #000; font-size: 13px; }
+/* announcements kept out of the way (owner: "smaller and higher up", and gone sooner): the banner is a small plate just
+   under the top row instead of big type across the view, and a hint is a slim line under it */
+.banner, .touch .banner { top: calc(56px + var(--safe-t)); transform: translate(-50%, 0); width: auto; max-width: min(430px, 58%); padding: 5px 12px 6px; border-radius: 8px; background: rgba(20, 17, 13, .72); text-shadow: 0 1px 3px rgba(0, 0, 0, .8); }
+.banner b { font: 700 clamp(15px, 2.6vw, 21px)/1.1 var(--display); letter-spacing: .05em; } .banner span { font: 600 11px/1.2 var(--display); letter-spacing: .08em; }
+.banner.show { animation: banner 2.2s ease-out both; }
+.hint, .touch .hint { top: calc(104px + var(--safe-t)); font-size: 13px; padding: 4px 10px; max-width: min(420px, 62%); border-color: rgba(224, 163, 58, .55); background: rgba(20, 17, 13, .8); }
+@media (orientation: portrait) { .banner, .touch .banner { top: calc(118px + var(--safe-t)); max-width: 78%; } .hint, .touch .hint { top: calc(166px + var(--safe-t)); max-width: 86%; } }
+@media (orientation: landscape) and (max-height: 520px) { .banner, .touch .banner { top: calc(50px + var(--safe-t)); max-width: 40%; } .touch .hint, .hint { top: calc(102px + var(--safe-t)); max-width: 44%; font-size: 12px; } }
+@media (prefers-reduced-motion: reduce) { .banner.show { animation-duration: 2.2s; } }
