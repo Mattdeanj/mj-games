@@ -1,0 +1,170 @@
+// Game controllers: PlayStation (DualSense, DualShock 4), Nintendo Switch Pro, Xbox, and clip-on phone grips.
+// The browser hands every one of them over in the same "standard" layout, so the buttons here are named by where they
+// sit, and only the labels change with the make (labelsFor).
+//
+// What this file is for is the feel:
+// - Gas: the trigger is read over its whole travel. The first part of the pull is the pace zone (the same rule as the
+//   touch pedal: about 5 mph in low range and 10 mph in high), the rest adds real throttle on a curve that is fine at
+//   the top of the pull and fuller at the bottom, so a rig can be held on the edge of wheelspin (gasCurve).
+// - Brake: light at the top of the pull, the last third does the hard stopping (brakeCurve), so trail braking works.
+// - A Switch Pro controller's ZL and ZR are on or off, with no travel to read. For a pad like that the trigger ramps
+//   (a press is the pace, holding it builds to full throttle, a tap feathers it) and the right stick becomes a real
+//   pedal: forward for gas, back for brake, as far as it is pushed.
+// - Steering: a round dead centre on the stick, then the wheel follows the thumb quickly but not instantly, and comes
+//   back to the middle faster than it goes out (Input.read does the speed curve on top).
+// - Rumble: the engine, wheelspin, sliding tyres, locked brakes, knocks and landings (where the browser has rumble;
+//   Safari on the iPhone and iPad does not).
+// Nothing here touches the page: pad-ui.js does the menus, the prompts and the settings sheet.
+import { BASE_GAS } from "./physics.js";
+
+export const PACE_ZONE = 0.22;      // the share of the trigger's travel that asks for the pace
+const THR_EXP = { soft: 1.6, std: 1.25, direct: 1 };
+const STEER_EXP = { soft: 1.25, std: 1, quick: 0.8 };
+
+// trigger travel 0..1 -> throttle 0..1
+export function gasCurve(t, feel = "std") {
+  if (!(t > 0)) return 0; if (t >= 1) return 1;
+  if (t <= PACE_ZONE) return BASE_GAS * t / PACE_ZONE;
+  return BASE_GAS + (1 - BASE_GAS) * Math.pow((t - PACE_ZONE) / (1 - PACE_ZONE), THR_EXP[feel] || THR_EXP.std);
+}
+// trigger travel 0..1 -> brake 0..1
+export function brakeCurve(t) { return !(t > 0) ? 0 : t >= 1 ? 1 : Math.pow(t, 1.5); }
+// raw trigger value -> travel, with a little slack at each end so a worn trigger still rests at 0 and reaches 1
+export function travel(v, dead = 0.04) { return Math.max(0, Math.min(1, ((v || 0) - dead) / (0.96 - 2 * dead + dead))); }
+// one stick axis with the other beside it -> -1..1 with a round dead centre
+export function stickAxis(x, y, dead = 0.08) { const m = Math.hypot(x || 0, y || 0); if (m <= dead) return 0; const k = Math.min(1, (m - dead) / (1 - dead)) / m; return Math.max(-1, Math.min(1, x * k)); }
+
+export function padType(id) {
+  const s = String(id || "").toLowerCase();
+  if (/dualsense|dualshock|playstation|ps[345]\b|054c|wireless controller/.test(s) && !/xbox|nintendo|switch/.test(s)) return "ps";
+  if (/switch|pro controller|joy-?con|nintendo|057e/.test(s)) return "switch";
+  if (/xbox|xinput|045e/.test(s)) return "xbox";
+  return "pad";
+}
+export const TYPE_NAME = { ps: "PlayStation controller", switch: "Switch Pro controller", xbox: "Xbox controller", pad: "Controller" };
+const LABELS = {
+  ps: ["\u2715", "\u25CB", "\u25A1", "\u25B3", "L1", "R1", "L2", "R2", "Create", "Options", "L3", "R3", "\u2191", "\u2193", "\u2190", "\u2192", "PS", "Pad"],
+  switch: ["B", "A", "Y", "X", "L", "R", "ZL", "ZR", "\u2212", "+", "LS", "RS", "\u2191", "\u2193", "\u2190", "\u2192", "Home", "Capture"],
+  xbox: ["A", "B", "X", "Y", "LB", "RB", "LT", "RT", "View", "Menu", "LS", "RS", "\u2191", "\u2193", "\u2190", "\u2192", "Xbox", "Share"],
+};
+LABELS.pad = LABELS.xbox;
+export const labelsFor = type => LABELS[type] || LABELS.pad;
+// Said aloud by a screen reader, where the label is only a shape.
+const SPOKEN = { "\u2715": "Cross", "\u25CB": "Circle", "\u25A1": "Square", "\u25B3": "Triangle", "\u2191": "D-pad up", "\u2193": "D-pad down", "\u2190": "D-pad left", "\u2192": "D-pad right", "\u2212": "Minus", "+": "Plus" };
+export const spoken = label => SPOKEN[label] || label;
+
+// What a button can do while driving: [id, name, button by default]. Gas and brake read how far the button is pulled.
+export const ACTIONS = [
+  ["gas", "Gas", 7], ["brake", "Brake and reverse", 6], ["handbrake", "Handbrake", 0],
+  ["up", "Change up (manual), higher range", 5], ["down", "Change down (manual), lower range", 4],
+  ["front", "Front locker", 12], ["rear", "Rear locker", 13], ["sway", "Sway bar", 14], ["crawl", "Trail control", 15],
+  ["special", "Nitrous, jet or thrusters", 1], ["winch", "Winch", 2], ["camera", "Camera", 3],
+  ["turn", "Turn assist", 10], ["lookback", "Look behind", 11], ["rig", "Rig and gear controls", 8], ["pause", "Pause", 9],
+];
+export const DEFAULT_MAP = Object.fromEntries(ACTIONS.map(a => [a[0], a[2]]));
+export const DEFAULTS = { rumble: 1, steer: "std", thr: "std", dead: 0.08, sticks: "auto", invert: false, map: {} };
+
+export class Pads {
+  // settings: the app's saved settings (the controller's own live under settings.pad)
+  constructor(settings) {
+    this.settings = settings; this.ok = true; this.pad = null; this.type = "pad"; this.id = ""; this.index = -1;
+    this.steer = 0; this.gas = 0; this.brake = 0; this.lookX = 0; this.lookY = 0; this.navX = 0; this.navY = 0;
+    this.held = {}; this.edges = []; this.used = 0; this.digital = false; this.stickPedals = false;
+    this._down = []; this._ramp = { gas: 0, brake: 0 }; this._mid = false; this._full = 0; this._t = 0;
+    this._rw = 0; this._rs = 0; this._pulse = 0; this._pt = 0; this._rt = 0; this._tr = [0, 0];
+    this.onchange = null;
+    if (typeof addEventListener === "function") {
+      // Safari only lists a controller after one of its buttons is pressed; these wake the list up
+      addEventListener("gamepadconnected", () => this.poll()); addEventListener("gamepaddisconnected", () => this.poll());
+    }
+  }
+  get cfg() { const s = this.settings; if (!s.pad || typeof s.pad !== "object") s.pad = {}; for (const k in DEFAULTS) if (s.pad[k] === undefined) s.pad[k] = k === "map" ? {} : DEFAULTS[k]; return s.pad; }
+  button(action) { const m = this.cfg.map[action]; return Number.isInteger(m) ? m : DEFAULT_MAP[action]; }
+  label(action) { return labelsFor(this.type)[this.button(action)] || "B" + this.button(action); }
+  get connected() { return !!this.pad; }
+  // On a Switch controller the right-hand button (A) says yes and the lower one (B) goes back; on the others the lower one says yes.
+  get yes() { return this.type === "switch" ? 1 : 0; }
+  get no() { return this.type === "switch" ? 0 : 1; }
+  _list() {
+    if (!this.ok || typeof navigator === "undefined" || !navigator.getGamepads) return [];
+    // inside a frame that is not allowed controllers the call throws: remember, and stop asking
+    try { return navigator.getGamepads() || []; } catch (e) { this.ok = false; this.blocked = true; return []; }
+  }
+  // Read the controller. Safe to call more than once a frame: button presses are queued once, on the way down.
+  poll(now = typeof performance !== "undefined" ? performance.now() : 0) {
+    const dt = Math.max(0, Math.min(0.1, (now - (this._t || now)) / 1000)); this._t = now;
+    let best = null;
+    for (const p of this._list()) {
+      if (!p || !p.connected || !p.buttons || p.buttons.length < 4) continue;
+      // the one in the hand: the last to have had a button or a stick moved
+      let live = false; for (const b of p.buttons) if (b && (b.pressed || b.value > 0.15)) { live = true; break; }
+      if (!live) for (let i = 0; i < Math.min(4, p.axes.length); i++) if (Math.abs(p.axes[i]) > 0.3) { live = true; break; }
+      if (live && p.index !== this.index) { best = p; break; }
+      if (p.index === this.index) best = best || p; else if (!best && this.index < 0) best = p;
+    }
+    if (!best) { if (this.pad) { this._drop(); if (this.onchange) this.onchange("off"); } return this; }
+    const fresh = !this.pad;
+    if (best.index !== this.index || best.id !== this.id) { this.index = best.index; this.id = best.id; this.type = padType(best.id); this._down = []; this._mid = false; this._full = 0; this.digital = this.type === "switch"; }
+    const p = this.pad = best, c = this.cfg, B = p.buttons, A = p.axes, val = i => { const b = B[i]; return b ? Math.max(b.value || 0, b.pressed ? 1 : 0) : 0; };
+    // buttons going down
+    let any = false;
+    for (let i = 0; i < B.length; i++) { const d = val(i) > 0.5; if (d) any = true; if (d && !this._down[i]) this.edges.push(i); this._down[i] = d; }
+    this.held = {}; for (const [a] of ACTIONS) this.held[a] = !!this._down[this.button(a)];
+    // sticks
+    const lx = A[0] || 0, ly = A[1] || 0, rx = A[2] || 0, ry = A[3] || 0;
+    this.steer = stickAxis(lx, ly, c.dead); this.navX = stickAxis(lx, ly, 0.35); this.navY = stickAxis(ly, lx, 0.35);
+    this.lookX = stickAxis(rx, ry, 0.14); const ryv = stickAxis(ry, rx, 0.14);
+    // triggers: has this one any travel, or is it a switch? (two full presses with nothing in between: a switch)
+    const gi = this.button("gas"), bi = this.button("brake"), gv = val(gi), bv = val(bi);
+    for (const v of [gv, bv]) if (v > 0.08 && v < 0.92) this._mid = true;
+    if (this.type !== "switch") { const full = gv >= 0.99 || bv >= 0.99; if (full && !this._wasFull) this._full++; this._wasFull = full; this.digital = !this._mid && this._full >= 2; }
+    const ped = (name, v, first, secs, fall) => {
+      if (!this.digital) { this._ramp[name] = 0; return travel(v); }
+      // on or off: a press is the first touch at once, holding it runs the pedal down over a moment, and it comes
+      // back up faster than it went down, so tapping it holds a part throttle
+      const r = this._ramp; if (v > 0.5) r[name] = r[name] <= 0 ? first : Math.min(1, r[name] + (1 - first) * dt / secs); else r[name] = Math.max(0, r[name] - dt * fall);
+      return r[name];
+    };
+    const gt = ped("gas", gv, PACE_ZONE, 0.6, 2.5), bt = ped("brake", bv, 0.5, 0.35, 6);
+    this.stickPedals = c.sticks === "on" || (c.sticks === "auto" && this.digital);
+    if (this.wheelOpen) this.lookX = 0;      // the rig wheel has the right stick
+    let g = gasCurve(gt, c.thr), b = brakeCurve(bt);
+    if (this.wheelOpen) this.lookY = 0; else if (this.stickPedals) { if (ryv < 0) g = Math.max(g, gasCurve(-ryv, c.thr)); else if (ryv > 0) b = Math.max(b, brakeCurve(ryv)); this.lookY = 0; }
+    else this.lookY = c.invert ? -ryv : ryv;
+    this.gas = g; this.brake = b;
+    if (any || g > 0.03 || b > 0.03 || Math.abs(this.steer) > 0.2 || Math.abs(this.lookX) > 0.3 || Math.abs(ryv) > 0.3) this.used = now;
+    this._rumble(now, dt);
+    if (fresh && this.onchange) this.onchange("on");
+    return this;
+  }
+  _drop() { this.pad = null; this.index = -1; this.id = ""; this.steer = this.gas = this.brake = this.lookX = this.lookY = this.navX = this.navY = 0; this.held = {}; this._down = []; this._ramp.gas = this._ramp.brake = 0; }
+  // Button presses since the last call (button numbers).
+  take() { const e = this.edges; this.edges = []; return e; }
+  // The action a button is set to, if any.
+  actionOf(i) { for (const [a] of ACTIONS) if (this.button(a) === i) return a; return null; }
+  // Give an action a button; the action that had it takes the old one, so nothing is left without.
+  bind(action, i) { const m = this.cfg.map, was = this.button(action), other = this.actionOf(i); if (other && other !== action) m[other] = was; m[action] = i; for (const k in m) if (m[k] === DEFAULT_MAP[k]) delete m[k]; }
+  steerExp() { return STEER_EXP[this.cfg.steer] || 1; }
+
+  // ---- rumble
+  // The steady part, set every frame while driving: weak is the light fast motor, strong the heavy slow one;
+  // rt and lt are for triggers that have their own motors.
+  rumble(weak, strong, rt = 0, lt = 0) { this._rw = weak; this._rs = strong; this._tr = [lt, rt]; }
+  // A knock: full for a moment, then it dies away.
+  pulse(amount, ms = 140) { this._pulse = Math.max(this._pulse, Math.min(1, amount)); this._pt = Math.max(this._pt, ms / 1000); }
+  quiet() { this._rw = this._rs = this._pulse = 0; this._tr = [0, 0]; }
+  get canRumble() { const a = this.pad && this.pad.vibrationActuator; return !!(a && a.playEffect); }
+  _rumble(now, dt) {
+    const k = this.cfg.rumble, a = this.pad && this.pad.vibrationActuator;
+    if (this._pt > 0) { this._pt -= dt; if (this._pt <= 0) this._pulse = 0; }
+    if (!a || !a.playEffect || !(k > 0)) return;
+    const strong = Math.min(1, (this._rs + this._pulse) * k), weak = Math.min(1, (this._rw + this._pulse * 0.6) * k), on = strong > 0.015 || weak > 0.015;
+    if (!on && !this._wasOn) return;
+    if (now - this._rt < 70) return; this._rt = now; this._wasOn = on;
+    try {
+      const fx = a.effects && a.effects.includes && a.effects.includes("trigger-rumble") && (this._tr[0] > 0.02 || this._tr[1] > 0.02) ? "trigger-rumble" : "dual-rumble";
+      const pr = a.playEffect(fx, { startDelay: 0, duration: on ? 120 : 1, weakMagnitude: on ? weak : 0, strongMagnitude: on ? strong : 0, leftTrigger: Math.min(1, this._tr[0] * k), rightTrigger: Math.min(1, this._tr[1] * k) });
+      if (pr && pr.catch) pr.catch(() => {});
+    } catch (e) { /* this pad has no motors after all */ }
+  }
+}

@@ -597,3 +597,41 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .gear-pick.fitted b::after { content: " · fitted"; color: var(--amber); font-weight: 600; }
 /* combined build: the arena's call-out floats over the grid as the drag slip does */
 .arenacall { position: absolute; z-index: 8; }
+
+/* ---- game controllers (js/gamepad.js, js/pad-ui.js) ---- */
+/* with a controller in the hand the touch steering pad and pedals step aside; a touch brings them back */
+body.pad .touch .steer, body.pad .touch .pedals { display: none; }
+body.pad .touch .key kbd { display: inline-block; } body.pad .key kbd[hidden] { display: none; }
+.pad-tag { position: absolute; top: 2px; right: 2px; z-index: 2; font: 700 10px/1 var(--body); padding: 2px 4px; border-radius: 4px; background: rgba(12, 10, 8, .88); color: var(--bone); border: 1px solid rgba(241, 232, 214, .35); pointer-events: none; white-space: nowrap; }
+body.pad .d-hero, body.pad .d-crawl, body.pad .acts-fold { position: relative; }
+body.pad .acts-fold { position: sticky; } .acts-fold .pad-tag { top: -7px; right: -3px; }
+.shifter > .pad-tag { top: -9px; right: 4px; } .nosb .pad-tag { top: -4px; right: -4px; }
+.pad-toast { position: fixed; left: 50%; top: calc(10px + var(--safe-t, 0px)); transform: translate(-50%, -8px); z-index: 60; max-width: calc(100% - 24px); padding: 7px 14px; border-radius: 8px; background: rgba(20, 17, 13, .94); border: 1px solid var(--amber); color: var(--bone); font: 500 14px var(--body); text-align: center; opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s; }
+.pad-toast.show { opacity: 1; transform: translate(-50%, 0); }
+/* focus you can see from the couch */
+body.pad #menu :focus, body.pad #sheet :focus { outline: 3px solid var(--amber); outline-offset: 2px; }
+/* the rig wheel */
+.pad-wheel { --rx: min(40vw, 250px); --ry: min(30vh, 190px); position: fixed; inset: 0; z-index: 40; pointer-events: none; background: radial-gradient(ellipse at 50% 50%, rgba(10, 8, 6, .72) 0, rgba(10, 8, 6, .5) 45%, rgba(10, 8, 6, .15) 75%, transparent 100%); }
+.pw-mid { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(44vw, 230px); text-align: center; color: var(--bone); display: flex; flex-direction: column; gap: 4px; }
+.pw-mid b { font: 700 24px/1 var(--display); letter-spacing: .04em; text-transform: uppercase; color: var(--amber); }
+.pw-mid span { font: 500 13px/1.25 var(--body); color: var(--bone); }
+.pw-item { position: absolute; left: calc(50% + var(--x) * var(--rx) * var(--k)); top: calc(50% + var(--y) * var(--ry) * var(--k)); transform: translate(-50%, -50%); padding: 6px 9px; border-radius: 8px; background: rgba(24, 20, 15, .94); border: 1px solid var(--line); color: var(--bone); font: 700 14px/1 var(--display); letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; max-width: 30vw; overflow: hidden; text-overflow: ellipsis; }
+.pw-item.on { border-color: var(--lamp, #ffb22e); box-shadow: inset 0 3px 0 -1px #ffb22e; }
+.pw-item.pick { background: var(--amber); color: #1b1408; border-color: var(--bone); transform: translate(-50%, -50%) scale(1.14); z-index: 2; }
+@media (max-width: 520px) { .pw-item { font-size: 12px; padding: 5px 7px; } .pad-wheel { --rx: 37vw; --ry: 27vh; } }
+/* the Controller sheet */
+.pad-status { margin: 0; color: var(--bone); }
+.pad-test { display: grid; gap: 6px; }
+.pad-meter { display: grid; grid-template-columns: 76px 1fr 44px; gap: 8px; align-items: center; font-size: 14px; color: var(--dim); }
+.pad-meter u { position: relative; height: 12px; border-radius: 6px; background: rgba(241, 232, 214, .12); overflow: hidden; text-decoration: none; }
+.pad-meter i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--amber); }
+.pad-meter.brake i { background: var(--bone); } .pad-meter.steer u::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--bone); opacity: .6; }
+.pad-meter b { font-weight: 600; color: var(--bone); text-align: right; font-variant-numeric: tabular-nums; }
+.sheet-box h3 { margin: 4px 0 0; font: 700 20px var(--display); letter-spacing: .04em; text-transform: uppercase; }
+.pad-binds { display: grid; gap: 4px; }
+.pad-bind { appearance: none; display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 40px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: rgba(24, 20, 15, .6); color: var(--bone); font: 500 15px var(--body); text-align: left; cursor: pointer; }
+.pad-bind kbd { font: 700 13px var(--body); background: rgba(241, 232, 214, .14); border-radius: 5px; padding: 3px 8px; min-width: 30px; text-align: center; color: var(--bone); }
+.pad-bind.changed kbd { background: var(--amber); color: #1b1408; } .pad-bind.learn { border-color: var(--amber); }
+.pad-bind:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.pad-help { margin-bottom: 4px; }
+@media (prefers-reduced-motion: reduce) { .pad-toast { transition: none; } .pw-item.pick { transform: translate(-50%, -50%); } }

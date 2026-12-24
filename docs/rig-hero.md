@@ -83,6 +83,7 @@ of 1 m lidar tiles. Hosts used: `overturemaps-us-west-2`, `prd-tnm`, `elevation-
 node client/games/rig-hero/tests/mechanics.mjs      # lockers, sway bar, airing down and low range each change the outcome
 node client/games/rig-hero/tests/all-trails.mjs     # an autopilot tries every built trail; on real ground it may need a spot of help
 node client/games/rig-hero/tests/drive.mjs t34 jeep-wrangler-jl 10400   # one trail, with a log
+node client/games/rig-hero/tests/gamepad.mjs            # controllers, with made-up pads: feel, buttons, rig wheel, menus
 node client/games/rig-hero/tests/shot.mjs out.png "?trail=t34&hook=1" 393 852 20 mobile   # browser screenshot
 node client/games/rig-hero/tests/hud-overlap.mjs      # no control on the driving screen sits on another, on any screen ("HUD overlap check passed.")
 ```
@@ -126,6 +127,41 @@ table, the low point of each bumper sits on the approach or departure line off t
 breakover lines, and the axles sit at the ground clearance (`physics.js`, "Heights above level ground"). `tests/mechanics.mjs`
 checks that a 36 degree face stops a GX 550's bumper and not a Wrangler's, and that a 34 cm ridge touches a Land
 Cruiser 80's belly and not a Hummer EV's. Changing a number in `SPEC` is the owner's call.
+
+## Controllers
+
+`js/gamepad.js` reads the controller and holds the feel; `js/pad-ui.js` does everything on the page (buttons while
+driving, the rig wheel, menus, prompts, the Controller sheet). The browser gives PlayStation, Switch Pro, Xbox and
+phone-grip controllers in one "standard" layout, so buttons are named by position and only the labels change
+(`padType`, `labelsFor`). Asked for by the owner 2026-12-24, with PlayStation and Switch Pro first.
+
+- **Gas** (`gasCurve`): the first 22% of the trigger's travel is the pace zone, ending exactly on `BASE_GAS`, so a
+  light pull holds the same 5 or 10 mph as a plain press of the touch pedal; the rest adds throttle on a curve.
+  **Brake** (`brakeCurve`): half the trigger is about a third of the brakes.
+- **Triggers that are on or off** (a Switch Pro's ZL and ZR, or any pad whose triggers only ever read 0 or 1): the
+  trigger ramps (a press is the pace at once, held it builds to full in 0.6 s, it falls back faster) and the right
+  stick becomes the pedal, forward for gas and back for brake. "Right stick" in the Controller sheet forces either way.
+- **Steering**: a round dead centre, the speed curve `Input.read` already had, then the wheel follows the stick at a
+  limited rate (slower with speed) and centres faster than it turns.
+- **Buttons** (defaults in `ACTIONS`; any can be traded for another in the Controller sheet, saved in
+  `settings.pad.map`): triggers gas and brake, lower face button handbrake, bumpers change gear in manual and step
+  the range otherwise, D-pad up and down the lockers, left sway bar, right trail control, right face button nitrous
+  or the rig's first gadget key, left face button winch (then the handbrake button hooks it 12 m ahead), upper face
+  button camera, left stick click turn assist, right stick click look behind, Start pause.
+- **The rig wheel** (Select, Create or Minus): every other control in a ring, built from the range, tire pressure,
+  terrain mode and whatever gear keys are on screen. Hold, point the right stick, let go; or tap it and use the D-pad.
+- **Menus**: the D-pad or left stick moves the focus to the nearest control that way, the lower face button picks
+  (the right-hand one on a Switch pad, as on a Switch) and the other goes back.
+- **On screen**: once the controller is used the touch steering pad and pedals step aside and the keys show that
+  controller's button names (`body.pad`); a touch brings the touch controls back. Nothing new is placed in `#hud`:
+  the prompts sit inside the keys they belong to, and the wheel and the connect note are on the page above it.
+- **Rumble** (`Game._pad`): engine under load, wheelspin, limiter, handbrake slides, hard braking, knocks and gear
+  changes, through `vibrationActuator.playEffect`. Safari on the iPhone and iPad has no rumble (WebKit bug 263022,
+  open when this was written), so there it is silent.
+- A page inside a frame that is not allowed controllers gets an error from `navigator.getGamepads()`; `Pads` stops
+  asking and the Controller sheet says so. Whether the claude.ai phone copy passes controllers through is not known.
+- `node client/games/rig-hero/tests/gamepad.mjs [dir for screenshots]` drives all of this with made-up DualSense,
+  Switch Pro and Xbox pads and prints "Gamepad check passed." It has not been tried with a real controller.
 
 ## The dashboard
 
