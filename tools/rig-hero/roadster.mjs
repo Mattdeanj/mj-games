@@ -177,7 +177,6 @@ patch(M.day, 0.07, 0.4, 4.98, 5.1, 0.005, [1, -1], 14, 1);
 patch(M.tail, L - 0.2, L - 0.004, 4.72, 4.84, 0.004, [1, -1], 8, 1);
 box(M.tail, 0, yDeck(L) - 0.075, F + L + 0.004, 2 * xDeck(L) * 0.86 - 0.04, 0.022, 0.012);
 // Air through the wing behind the front wheel, and the barge boards that stand out of the sill there.
-patch(M.cabin, aF + RA + 0.06, aF + RA + 0.1, 3.3, 4.7, 0.006, [1, -1], 3, 14);
 for (const sx of [-1, 1])
   for (let j = 0; j < 3; j++) box(M.carbon, sx * (xWide(1.5) + 0.012 + j * 0.012), 0.33 + j * 0.03, F + 1.42 + j * 0.05, 0.006, 0.2 + j * 0.04, 0.2, 0, sx * 0.12);
 // The duct ahead of each rear wheel.

@@ -68,7 +68,7 @@ export class Gadgets {
       const c = this.plateC = document.createElement("canvas"); c.width = 512; c.height = 128;
       const tex = this.plateTex = new THREE.CanvasTexture(c); tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
       const m = new THREE.MeshStandardMaterial({ name: "Plate", map: tex, roughness: 0.45, metalness: 0.1, side: THREE.DoubleSide });
-      this.n.pf.material = this.n.pr.material = m; this._plate();
+      this.n.pf.material = this.n.pr.material = m; this.n.pf.scale.x = -1; this._plate();   // the front plate faces the other way: turn its lettering round
     }
   }
   _plate() {
