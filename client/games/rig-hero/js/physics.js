@@ -242,7 +242,9 @@ export class Vehicle {
       const cc = Math.min(best, this.travel + 0.04);
       wh.cx = cx + ux * cc; wh.cy = cy + uy * cc; wh.cz = cz + uz * cc;
       wh.px = bpx + ux * cc; wh.py = bpy + uy * cc; wh.pz = bpz + uz * cc;
-      world.normal(wh.px, wh.pz, TMPN, 0.3);
+      // the faster the rig goes the wider the patch of ground the tyre answers to: at speed it rides over the small
+      // stuff, which pushes it up but does not shove it sideways or off its line
+      world.normal(wh.px, wh.pz, TMPN, 0.3 + Math.min(NORMAL_WIDE, this.speed * 0.07));
       wh.nx = TMPN[0]; wh.ny = TMPN[1]; wh.nz = TMPN[2];
       // surface under the tyre
       const bd = world.boards.length ? world.board(wh.px, wh.pz) : null;
@@ -265,11 +267,14 @@ export class Vehicle {
       // their difference is resisted only ROLL_SOLID as much, so the low tyre keeps weight on it far longer
       const g = Math.min(wh.c, this.travel); let Fs = wh.k * g;
       if (wh.rf < 1) { const lim = -g * (1 - wh.rf) / (1 + wh.rf); let go = other.contact ? Math.min(other.c, this.travel) : lim; if (go < lim) go = lim; Fs = wh.k * ((g + go) * 0.5 + wh.rf * (g - go) * 0.5); }
-      let F = Fs + wh.damp * cdot * (cdot < 0 ? 1.5 : 1);
+      // dampers are digressive, as real off-road shocks are: firm for body movement, then they blow off, so a sharp hit
+      // at speed moves the wheel instead of throwing the rig (past the knee the force climbs a quarter as fast)
+      const knee = cdot < 0 ? DAMP_KNEE_REB : DAMP_KNEE, av = Math.abs(cdot), dv = av <= knee ? av : knee + (av - knee) * DAMP_BLOW;
+      let F = Fs + wh.damp * dv * (cdot < 0 ? -1.5 : 1);
       F += (wh.front ? arbF : arbR) * (Math.min(wh.c, this.travel) - Math.min(other.c, this.travel)) * 0.5;
       if (wh.c > this.travel) {
         const over = wh.c - this.travel;
-        F += wh.k * 9 * over + wh.damp * 2.5 * Math.max(cdot, 0);
+        F += wh.k * BUMP_STOP * over + wh.damp * 2.5 * (cdot > 0 ? dv : 0);
         if (cdot > 2.2 && !wh.bottomed) { wh.bottomed = true; this._hit((cdot - 2.2) * 2.2, "landing"); }
       } else wh.bottomed = false;
       if (F < 0) F = 0;
@@ -691,6 +696,9 @@ export class Vehicle {
 
 // Road manners (the owner, 2026-12-24: "You roll too easy in this game, like unrealistically easy", "pavement does not
 // handle like pavement", "going straight should not be as hard as it is").
+const DAMP_KNEE = 0.55, DAMP_KNEE_REB = 0.9, DAMP_BLOW = 0.25;   // damper: the wheel speed (m/s) where it blows off in bump and in rebound, and the slope beyond
+const BUMP_STOP = 5;                     // past full travel the tyre and the bump stop carry the hit: this many times the spring rate (9 threw a light rig over)
+const NORMAL_WIDE = 0.9;                 // how much wider (m) the ground slope is read under a tyre at speed
 const AIDS = 1;                          // 0 turns traction control, the braking share and roll mitigation off
 const AID_FROM = 4, AID_FULL = 10;       // they fade in between these speeds, m/s
 const ROLL_FROM = 0.62, ROLL_FULL = 0.95, ROLL_CUT = 0.55;   // side grip given up as the inside tyres unload (share of load moved across)

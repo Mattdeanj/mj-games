@@ -731,3 +731,15 @@ and then tripped sideways. What changed:
   middle the faster the rig goes (`js/input.js`).
 - After: Wrangler and Jimny corner at 0.72 to 0.76 g on asphalt at full lock from 30 to 80 mph without going over; the
   Roadster holds about 1.1 g. Obstacles (low speed) test as before.
+
+Second pass, off road (same day; the owner: "we need big improvements still in the drivability both on and off road"):
+
+- **Digressive dampers** (`DAMP_KNEE`, `DAMP_KNEE_REB`, `DAMP_BLOW`): firm for body movement, a quarter of the slope
+  past the knee, so a sharp hit moves the wheel instead of throwing the rig. The bump stop is a tyre's stiffness
+  (`BUMP_STOP` 5, was 9) and its damping is digressive too.
+- **Ground slope read wider at speed** (`NORMAL_WIDE`): a tyre answers to 0.3 m of ground at a crawl and up to 1.2 m at
+  speed, so small stuff pushes it up without shoving it off line.
+- Measured with a one-foot half-sine bump under the left wheels only (made-up flat world): Wrangler at 40 mph leaned
+  15 degrees and ended 4.5 m off line, now 6 degrees and 0.2 m; the Jimny rolled over at 40 mph, now leans 29 degrees
+  and stays up. `tests/obstacles.mjs t34` passes the same four of five; Tip-Over Challenge now goes in 4H where it took
+  4L and the rear locker, so obstacles are a little easier than before.
