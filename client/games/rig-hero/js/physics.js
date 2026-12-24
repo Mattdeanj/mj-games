@@ -83,7 +83,7 @@ export class Vehicle {
         rf: (front ? this.solidF : this.solidR) ? ROLL_SOLID : 1, ext: (front ? this.solidF : this.solidR) ? travel * 0.45 : 0,
         k, damp: 2 * this.zeta * Math.sqrt(k * mass * share), nStatic: mass * G * share,
         c: this.cs, cPrev: this.cs, N: 0, contact: false, mu: 0.7, surf: 0, spin: 0, sink: 0, dLat: 0, dLong: 0,
-        wet: 0, clog: 0, px: 0, py: 0, pz: 0, nx: 0, ny: 1, nz: 0, vl: 0, vs: 0, fx: 0, fy: 0, cap: 0, roll: 0, steer: 0, water: 0, board: false, flat: false,
+        wet: 0, clog: 0, Nc: 0, px: 0, py: 0, pz: 0, nx: 0, ny: 1, nz: 0, vl: 0, vs: 0, fx: 0, fy: 0, cap: 0, roll: 0, steer: 0, water: 0, board: false, flat: false,
         cx: 0, cy: 0, cz: 0, slip: 0
       });
     }
@@ -263,6 +263,7 @@ export class Vehicle {
     // ---- 2. springs, dampers, anti-roll bars -> load on each tyre
     // the front anti-roll (sway) bar: disconnected it is gone. A solid axle's bar is the lighter one, as fitted for real
     const arbF = this.sway ? 0 : W[0].k * (this.solidF ? ARB_SOLID : 0.9), arbR = W[2].k * 0.28;
+    const aidS = AIDS * Math.max(0, Math.min(1, (this.speed - AID_FROM) / (AID_FULL - AID_FROM)));
     for (let i = 0; i < 4; i++) {
       const wh = W[i];
       if (!wh.contact) continue;
@@ -279,10 +280,16 @@ export class Vehicle {
       F += (wh.front ? arbF : arbR) * (Math.min(wh.c, this.travel) - Math.min(other.c, this.travel)) * 0.5;
       if (wh.c > this.travel) {
         const over = wh.c - this.travel;
-        F += wh.k * BUMP_STOP * over + wh.damp * 2.5 * (cdot > 0 ? dv : 0);
+        // the tyre's own sidewall gives first (softly, for TYRE_GIVE of its radius), then the bump stop takes the hit
+        const give = r * TYRE_GIVE * aidS;      // (crawling, the stop is as hard as it was)
+        F += wh.k * (over < give ? TYRE_RATE * over : TYRE_RATE * give + BUMP_STOP * (over - give)) + wh.damp * 2.5 * (cdot > 0 ? dv : 0);
         if (cdot > 2.2 && !wh.bottomed) { wh.bottomed = true; this._hit((cdot - 2.2) * 2.2, "landing"); }
       } else wh.bottomed = false;
       if (F < 0) F = 0;
+      // at speed a sharp hit is swallowed, not passed on: what one corner sends into the body past HIT_G times its
+      // resting load is cut by HIT_SOFT, so a bump under one side lifts the rig rather than throwing it onto its door
+      wh.Nc = 0;
+      if (aidS > 0) { const lim = wh.nStatic * HIT_G; if (F > lim) { wh.Nc = (F - lim) * HIT_SOFT * aidS; F -= wh.Nc; } }
       const nd = wh.nx * ux + wh.ny * uy + wh.nz * uz;
       wh.N = F / Math.max(0.5, Math.min(1, nd));
       // grip here
@@ -514,6 +521,9 @@ export class Vehicle {
       const fX = nx * N + tx * fxw + sx * fyw, fY = ny * N + ty * fxw + sy * fyw, fZ = nz * N + tz * fxw + sz * fyw;
       Fx += fX; Fy += fY; Fz += fZ;
       Tx += oy * fZ - oz * fY; Ty += oz * fX - ox * fZ; Tz += ox * fY - oy * fX;
+      // the swallowed part of a hit (HIT_G) still lifts the rig, but from the middle of the axle and nearer the middle of the rig: no tipping moment, less of a buck
+      if (wh.Nc > 0) { const l = ox * rx + oy * ry + oz * rz, lb = (ox * bx + oy * by + oz * bz) * HIT_PITCH, qx = ox - rx * l - bx * lb, qy = oy - ry * l - by * lb, qz = oz - rz * l - bz * lb, cX = ux * wh.Nc, cY = uy * wh.Nc, cZ = uz * wh.Nc;
+        Fx += cX; Fy += cY; Fz += cZ; Tx += qy * cZ - qz * cY; Ty += qz * cX - qx * cZ; Tz += qx * cY - qy * cX; }
       // digging in and climbing out
       if (soft > 0) {
         // momentum: a tyre that keeps moving rides up on sand, mud and snow; one that crawls settles in until the drag
@@ -724,6 +734,8 @@ export class Vehicle {
 // Road manners (the owner, 2026-12-24: "You roll too easy in this game, like unrealistically easy", "pavement does not
 // handle like pavement", "going straight should not be as hard as it is").
 const DAMP_KNEE = 0.55, DAMP_KNEE_REB = 0.9, DAMP_BLOW = 0.25;   // damper: the wheel speed (m/s) where it blows off in bump and in rebound, and the slope beyond
+const TYRE_GIVE = 0.14, TYRE_RATE = 1.6;   // the sidewall: how far it squashes past full travel (share of the tyre's radius) and how stiff it is (times the spring)
+const HIT_G = 2.3, HIT_SOFT = 0.8, HIT_PITCH = 0.6;      // road manners: load at one corner past HIT_G times its resting load is cut by HIT_SOFT at speed
 const BUMP_STOP = 5;                     // past full travel the tyre and the bump stop carry the hit: this many times the spring rate (9 threw a light rig over)
 const NORMAL_WIDE = 0.9;                 // how much wider (m) the ground slope is read under a tyre at speed
 const AIDS = 1;                          // 0 turns traction control, the braking share and roll mitigation off

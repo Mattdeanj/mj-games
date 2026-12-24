@@ -6,14 +6,16 @@ the top section that still has open items, does it properly, and logs it at the 
 them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.md`.
 
 ## 1. Drivability (first, until the owner says it feels right)
-- [ ] Launch: full throttle from rest takes the Wrangler 392 2.8 s to 30 mph (real: under 2 s). Find what holds it back
-      (base-gas governor, traction control cap, gearing) without bringing wheelspin back.
+- [x] Launch: measured 2026-12-24. In a straight line the Wrangler 392 does 0-30 in 1.88 s and 0-60 in 4.23 s (real:
+      about 4.5 s to 60), the 911 GT3 RS 1.18 s and 2.58 s. The 2.8 s figure was a launch with a third of full steering
+      held, where the tyres share their grip with the turn. Nothing to change.
 - [ ] Braking in a straight line pulls the 911 6 degrees off line from 60 mph. Find the cause (wheelScale, brake bias).
-- [ ] Jimny over a one-sided 0.3 m bump at 40 mph still leans 30 degrees and ends 4.8 m off line. Short, narrow rigs
-      need more roll damping or a softer first hit.
+- [x] Light rigs over a one-sided bump at speed (Jimny leaned 21 degrees, the Willys rolled over at 40 mph): done
+      2026-12-24, see "Road manners, fourth pass" in `docs/rig-hero.md`.
 - [ ] Phone steering feel: record what the touch steering sends during a real lane change and a hairpin, and tune the
       dead centre, the curve and the return speed against it (`js/input.js`). Consider a "steering sensitivity" setting.
-- [ ] Off road at speed (20 to 35 mph on dirt and rock): whoops, washboard and ledges. Measure with `rough.mjs`-style
+- [ ] Off road at speed (20 to 35 mph on dirt and rock): whoops, washboard and ledges. (The fourth pass halved the
+      buck over a whoop above 25 mph; at 15 mph a Jimny still pitches 23 degrees and flies 0.4 s over a 0.3 m whoop.) Measure with `rough.mjs`-style
       runs on five trails and tune damping so the rig neither pogo-sticks nor snaps sideways.
 - [ ] Crawling: wheel placement feedback. A lifted or spinning wheel should be obvious (sound, HUD wheel lamps), and
       easing the throttle should recover grip the way it does in a real rig.
@@ -41,3 +43,4 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 
 ## Log
 (one line per run: date and time in Denver, what changed, how it was checked)
+- 2026-12-24 04:40 Denver. Hits at speed are swallowed: the load at one corner past 2.3 times its resting load lifts the rig from the middle instead of tipping it, and the tyre sidewall gives before the bump stop (`HIT_G`, `HIT_SOFT`, `HIT_PITCH`, `TYRE_GIVE` in `js/physics.js`). One-sided 0.3 m bump at 40 mph: Jimny 21 to 7 degrees of lean, Willys rolled over to 13 degrees, FJ40 22 to 8. Launch item measured and closed without a change. Checked: bump script on four rigs, cornering grip unchanged, rig cards, `obstacles.mjs t34` (4 of 5, same as before the change: Hell's Gate fails the stock test either way), `all-trails jeep-wrangler-jl t34` (2 resets, 0 undriveable, same as before), syntax, tsc.

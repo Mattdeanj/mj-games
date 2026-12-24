@@ -835,3 +835,40 @@ Two causes, both in `js/physics.js`:
   back toward what the steering asks whenever the rig turns faster than that, using at most 55% of one tyre's grip and
   scrubbing a little speed. It fades in with the other aids (4 to 10 m/s), is off while the handbrake is held and
   during trail turn assist. Cornering grip, braking distances, drag times and the obstacle results are unchanged.
+
+## Road manners, fourth pass: hits at speed
+
+Measured with a made-up bump on the level strip (half a sine, 0.3 m tall and 1.2 m long, under the left wheel track
+only, hands off the wheel). Heavy rigs with long travel shrugged it off; light, narrow rigs with short travel went
+past full travel into the bump stop, which is five times the spring rate, on one side only:
+
+| One-sided bump, lean | 15 mph | 25 mph | 40 mph |
+| :-- | :-- | :-- | :-- |
+| Jimny, before | 13° | 17° | 21°, 4.5 m off line |
+| Jimny, after | 11° | 10° | 7°, 0.8 m off line |
+| Willys MB, before | 19° | 25° | rolled over |
+| Willys MB, after | 19° | 14° | 13° |
+| FJ40, before | 14° | 17° | 22° |
+| FJ40, after | 13° | 10° | 8° |
+| Wrangler, before and after | 6° and 5° | 8° and 3° | 6° and 2° |
+
+(The bump alone tilts a 1.25 m track 13 degrees if the rig creeps over it, so the low-speed figures are geometry.)
+Over the same bump under both sides (a whoop) the Jimny's pitch went from 27 to 14 degrees at 25 mph and from 25 to 9
+at 40 mph; at 15 mph it still bucks 23 degrees.
+
+What changed in `js/physics.js`, all of it faded in with speed like the other road manners (nothing below 4 m/s, all
+of it from 10 m/s, so crawling, ledges and obstacles are as they were):
+
+- `HIT_G`, `HIT_SOFT`: what one corner sends into the body past 2.3 times its resting load is a hit, not cornering
+  (flat-out cornering stays under that; grip figures did not move). 80% of that excess still lifts the rig, but it is
+  applied at the middle of the axle, so it cannot tip the rig onto its door.
+- `HIT_PITCH`: the same excess is also moved 60% of the way from the axle toward the middle of the rig, so a whoop
+  lifts more than it bucks.
+- `TYRE_GIVE`, `TYRE_RATE`: past full travel the tyre's sidewall gives first (14% of its radius at 1.6 times the
+  spring rate) before the bump stop. Applying this while crawling let the body sit lower on ledges and left the stock
+  Wrangler stuck at two places on Hell's Revenge, which is why it is tied to speed.
+
+Launch was on the list as too slow (2.8 s to 30 mph). Measured straight, the Wrangler 392 does 0-30 in 1.88 s and 0-60
+in 4.23 s and the 911 GT3 RS 1.18 s and 2.58 s; the 2.8 s was with steering held. No change made.
+
+Not checked: how this feels by hand on a phone; whoops in a row (washboard) on real trail ground.
