@@ -1,4 +1,4 @@
-// Parts the two Raptor pickups share: block letters, the open bed, the C-clamp lamps.
+// Parts several rig files share: block letters and numbers, and the open bed of a pickup.
 // Letters are laid out to read correctly from outside: `dir` -1 on the nose (seen from the front), +1 on the tail.
 const GLYPH = {
   // each stroke: [x, y, w, h] in a cell 1 high and 0.72 wide, origin at the cell's bottom left
@@ -11,6 +11,12 @@ const GLYPH = {
   T: [[0.26, 0, 0.2, 1], [0, 0.8, 0.72, 0.2]],
   N: [[0, 0, 0.2, 1], [0.52, 0, 0.2, 1], [0.1, 0.62, 0.3, 0.38], [0.32, 0, 0.3, 0.38], [0.22, 0.3, 0.28, 0.4]],
   G: [[0, 0, 0.2, 1], [0, 0, 0.72, 0.2], [0, 0.8, 0.72, 0.2], [0.52, 0, 0.2, 0.5], [0.36, 0.36, 0.36, 0.16]],
+  C: [[0, 0, 0.2, 1], [0, 0, 0.72, 0.2], [0, 0.8, 0.72, 0.2]],
+  H: [[0, 0, 0.2, 1], [0.52, 0, 0.2, 1], [0, 0.41, 0.72, 0.18]],
+  Y: [[0, 0.5, 0.2, 0.5], [0.52, 0.5, 0.2, 0.5], [0, 0.41, 0.72, 0.18], [0.26, 0, 0.2, 0.5]],
+  B: [[0, 0, 0.2, 1], [0, 0, 0.62, 0.2], [0, 0.8, 0.62, 0.2], [0, 0.41, 0.62, 0.18], [0.52, 0.1, 0.2, 0.8]],
+  M: [[0, 0, 0.2, 1], [0.52, 0, 0.2, 1], [0, 0.8, 0.72, 0.2], [0.26, 0.4, 0.2, 0.6]],
+  7: [[0, 0.8, 0.72, 0.2], [0.48, 0.42, 0.22, 0.4], [0.3, 0, 0.22, 0.44]],
   E: [[0, 0, 0.2, 1], [0, 0.8, 0.72, 0.2], [0, 0.41, 0.56, 0.18], [0, 0, 0.72, 0.2]],
 };
 // word centred on x = cx, its foot at y, on the plane z; h letter height, gap between letters as a share of h

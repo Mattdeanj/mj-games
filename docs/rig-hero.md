@@ -1073,3 +1073,24 @@ technical specification sheets: Ranger Raptor 405 hp, 430 lb-ft, 5,325 lb, 10.7 
 wheelbase, 37x12.5R17, 13.0 and 14.1 in of wheel travel. Not on Ford's sheets: the Raptor R's kerb weight (about 5,950 lb
 as reported), the Ranger's wheel travel (estimated) and the engines' idle and redline. Body lines are estimates from
 photographs. Garage pictures are studio renders of the models (`art/rigs/<id>.webp`).
+
+### Cherry Bomb, the living race car (2026-12-24)
+
+The owner asked for a film studio's talking race car; that character is not ours to copy, and he accepted an original
+one ("Okay, but it better be red"). **Cherry Bomb, No. 7** is this game's own: a red stock car with a white and gold
+sweep, its own number, name and stickers. Name, number and livery are Claude's choices and the owner may change them.
+It must stay original: no lightning bolt, not number 95, nothing taken from that film. Its figures (670 hp, 3,400 lb,
+110 in wheelbase) are this game's choice, set to sit with a typical stock car. It is under More.
+
+- Model: `tools/rig-hero/rigs/cherry-bomb.mjs`. The windscreen is the whites of the eyes (material `Eye`); `EyeL` and
+  `EyeR` are iris nodes lying in the screen; `Lids` and `Mouth` are the face at rest (what the garage picture shows).
+  The nose is one lofted panel whose rule (`nz`) the game repeats, so the mouth lies on it. The build prints the `face`
+  numbers; paste them into the rig's row in `js/rigs.js` if the screen or the nose moves.
+- `js/alive.js` (`rig.alive`): hides the face at rest and draws one that moves. Eyes look into the bend, further up
+  the road with speed, and glance about when stopped; they blink every few seconds. The mood comes from the driving:
+  calm, happy (over about 20 mph), flying (over about 85 mph), launch (hard acceleration), brake (hard braking, a
+  grimace), ouch (a hit or a landing, eyes shut), whoa (in the air), back (reversing). `MOODS` holds each face.
+- Hooked in `js/game.js` beside the gadgets. Only the player's own car is animated: as a convoy rig or another player's
+  car it shows the face at rest. The winch box is not drawn on it (it sat across the face).
+- Checked: `tests/models.mjs` (32 rigs), every mood photographed in the game from the front, five seconds of driving
+  with no errors. Not checked: how the moods feel in a real drive (thresholds are guesses), a hit (only forced).
