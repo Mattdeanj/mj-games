@@ -43,8 +43,16 @@ class App {
   }
   persist() { try { localStorage.setItem(SAVE, JSON.stringify(Object.assign({}, this.save, { settings: this.settings }))); } catch (e) { /* ignore */ } }
   fit() {
-    const w = this.canvas.clientWidth, h = this.canvas.clientHeight, cap = this.settings.quality === "low" ? 1 : this.settings.quality === "high" ? 2 : 1.5;
-    const pr = Math.min(window.devicePixelRatio || 1, cap), key = w + "x" + h + "@" + pr;
+    // The canvas is measured when something has changed, not every frame: asking the page for a size makes it lay itself
+    // out again on the spot, and the HUD has just been written to.
+    if (!this._box || !this._fitKey || !window.ResizeObserver) {
+      this._box = [this.canvas.clientWidth, this.canvas.clientHeight];
+      if (!this._boxWatch && window.ResizeObserver) (this._boxWatch = new ResizeObserver(() => { this._box = null; })).observe(this.canvas);
+    }
+    const w = this._box[0], h = this._box[1], cap = this.settings.quality === "low" ? 1 : this.settings.quality === "high" ? 2 : 1.5;
+    if (!w || !h) this._box = null;
+    // resScale: js/pace.js draws fewer pixels on a device that cannot keep up
+    const pr = Math.min(window.devicePixelRatio || 1, cap) * (this.resScale || 1), key = w + "x" + h + "@" + pr;
     if (key !== this._fitKey && w && h) { this._fitKey = key; this.renderer.setPixelRatio(pr); this.renderer.setSize(w, h, false); }
   }
   stateName(id) { return this.catalog.states[id] || id; }

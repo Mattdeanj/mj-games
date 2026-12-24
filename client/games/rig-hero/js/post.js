@@ -58,7 +58,7 @@ export class Post {
     this.final.uniforms.px.value.set(1 / w, 1 / h);
   }
   render(scene, camera) {
-    const r = this.r, s = r.getDrawingBufferSize(new THREE.Vector2()); this.size(s.x, s.y);
+    const r = this.r, s = r.getDrawingBufferSize(this._s || (this._s = new THREE.Vector2())); this.size(s.x, s.y);
     r.setRenderTarget(this.rt); r.render(scene, camera);
     const pass = (mat, to) => { this.quad.material = mat; r.setRenderTarget(to); r.render(this.scene, this.cam); };
     this.bright.uniforms.t.value = this.rt.texture; this.bright.uniforms.px.value.set(1 / this.b1.width, 0); pass(this.bright, this.b1);

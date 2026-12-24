@@ -4,6 +4,10 @@ import * as THREE from "../vendor/three.module.min.js";
 import { DIRT, ROCK, SAND, MUD, SNOW, GRASS, GRAVEL, BED } from "./surfaces.js";
 
 const lin = c => Math.pow(c / 255, 2.2);
+// the same curve from a table, for the picture colours read at every point of the ground (16 steps to a byte, read between them)
+const LIN = new Float32Array(255 * 16 + 2); for (let i = 0; i < LIN.length; i++) LIN[i] = Math.pow(i / (255 * 16), 2.2);
+const FAR_PARTS = 4, MID_PARTS = 1, MID_DROP = 80;      // the far sheet and each 16 m sheet are drawn in this many pieces a side (a draw call each: the 16 m sheets gain too little to be worth theirs)
+const linT = c => { const f = c * 16, i = f | 0; return LIN[i] + (LIN[i + 1] - LIN[i]) * (f - i); };
 const L = (r, g, b) => [lin(r), lin(g), lin(b)];
 // Ground colours by landscape (sRGB bytes): dirt, rock, sand, mud, snow, grass, gravel, creek bed
 export const PALETTES = {
@@ -266,7 +270,7 @@ export class TerrainView {
     const i = fx | 0, j = fz | 0, u = fx - i, v = fz - j, d = im.data, o = (j * im.w + i) * 4, t = this._tint;
     for (let k = 0; k < 3; k++) {
       const a = d[o + k], b = d[o + 4 + k], cc = d[o + im.w * 4 + k], dd = d[o + im.w * 4 + 4 + k];
-      t[k] = lin((a * (1 - u) + b * u) * (1 - v) + (cc * (1 - u) + dd * u) * v);
+      t[k] = linT((a * (1 - u) + b * u) * (1 - v) + (cc * (1 - u) + dd * u) * v);
     }
     return true;
   }
@@ -341,12 +345,42 @@ export class TerrainView {
     const i4 = o / 3 * 4; mat[i4] = cls === ROCK ? 200 : 60; mat[i4 + 1] = cls === SAND ? 200 : 40; mat[i4 + 2] = 0; mat[i4 + 3] = 0;
   }
 
+  // A sheet of ground as several meshes that share its points, so the parts of it outside the view are not drawn
+  // (one mesh for the whole sheet is drawn whole whenever any of it shows). m: points along a side; parts: pieces along a side.
+  _pieces(g, m, parts, mat, x0, z0, drop) {
+    const idx = g.index.array, pos = g.attributes.position.array, out = [], per = Math.ceil((m - 1) / parts);
+    const piece = (sub, i0, i1, j0, j1) => {
+      const cg = new THREE.BufferGeometry(); for (const k in g.attributes) cg.setAttribute(k, g.attributes[k]);
+      cg.setIndex(new THREE.BufferAttribute(sub, 1));
+      const mesh = new THREE.Mesh(cg, mat); mesh.position.set(x0, 0, z0); mesh.matrixAutoUpdate = false; mesh.updateMatrix(); mesh.receiveShadow = false;
+      mesh.userData.rect = [i0, i1, j0, j1, m, drop]; this._bound(mesh, pos);
+      this.group.add(mesh); out.push(mesh);
+    };
+    if (parts === 1) { piece(idx, 0, m - 1, 0, m - 1); return out; }
+    for (let cj = 0; cj < parts; cj++) for (let ci = 0; ci < parts; ci++) {
+      const i0 = ci * per, i1 = Math.min(m - 1, i0 + per), j0 = cj * per, j1 = Math.min(m - 1, j0 + per); if (i0 >= i1 || j0 >= j1) continue;
+      const sub = new Uint32Array((i1 - i0) * (j1 - j0) * 6); let q = 0;
+      for (let j = j0; j < j1; j++) { const o = (j * (m - 1) + i0) * 6; sub.set(idx.subarray(o, o + (i1 - i0) * 6), q); q += (i1 - i0) * 6; }
+      piece(sub, i0, i1, j0, j1);
+    }
+    const main = (m - 1) * (m - 1) * 6; if (idx.length > main) piece(idx.slice(main), 0, m - 1, 0, m - 1);      // the skirt round the edge
+    return out;
+  }
+  // The ball round a piece that the view test uses: its points as they are now, and room below for ones that get pushed down.
+  _bound(mesh, pos) {
+    const [i0, i1, j0, j1, m, drop] = mesh.userData.rect; let lo = Infinity, hi = -Infinity;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const y = pos[(j * m + i) * 3 + 1]; if (y < lo) lo = y; if (y > hi) hi = y; }
+    lo -= drop;
+    const a = (j0 * m + i0) * 3, b = (j1 * m + i1) * 3, g = mesh.geometry;
+    if (!g.boundingSphere) g.boundingSphere = new THREE.Sphere();
+    g.boundingSphere.center.set((pos[a] + pos[b]) / 2, (lo + hi) / 2, (pos[a + 2] + pos[b + 2]) / 2);
+    g.boundingSphere.radius = Math.hypot(pos[b] - pos[a], hi - lo, pos[b + 2] - pos[a + 2]) / 2 + 1;
+  }
   _buildFar() {
     const f = this.world.far, n = f.n;
     const g = this._grid(n, f.res * (n - 1), (i, j) => f.h[j * n + i],
       (col, o, i, j, ny, mat) => this._coarseColor(col, o, f.x0 + i * f.res, f.z0 + j * f.res, 0, ny, mat), 0);
-    const m = new THREE.Mesh(g, this.matFar); m.position.set(f.x0, 0, f.z0); m.matrixAutoUpdate = false; m.updateMatrix();
-    m.frustumCulled = false; this.group.add(m); this.farMesh = m;
+    this.farMeshes = this._pieces(g, n, FAR_PARTS, this.matFar, f.x0, f.z0, 0); this.farMesh = this.farMeshes[0];
   }
   _depressFar() {
     const f = this.world.far, n = f.n, w = this.world, pos = this.farMesh.geometry.attributes.position;
@@ -360,14 +394,14 @@ export class TerrainView {
       }
     }
     pos.needsUpdate = true;
+    for (const m of this.farMeshes) this._bound(m, pos.array);
   }
   _buildMid(t) {
     const w = this.world, n = (w.MN - 1) / 2 + 1, x0 = t.tx * w.MS, z0 = t.tz * w.MS, st = w.MR * 2;
     const g = this._grid(n, w.MS, (i, j) => t.h[(j * 2) * w.MN + i * 2],
       (col, o, i, j, ny, mat) => this._coarseColor(col, o, x0 + i * st, z0 + j * st, 0, ny, mat), 70);
-    const m = new THREE.Mesh(g, this.mat); m.position.set(x0, 0, z0); m.matrixAutoUpdate = false; m.updateMatrix();
-    g.computeBoundingSphere(); m.receiveShadow = false;
-    this.group.add(m);
+    // (a point of this sheet is pushed down under detailed ground that is showing: MID_DROP is room for that in the view test)
+    const all = this._pieces(g, n, MID_PARTS, this.mat, x0, z0, MID_DROP), m = all[0];
     this.midMesh.set(t, { mesh: m, n, base: g.attributes.position.array.slice() });
   }
   // Push the 16 m sheet down wherever a detailed tile is showing (or put it back).
@@ -380,18 +414,27 @@ export class TerrainView {
       // a vertex on a tile edge only drops when every tile round it is showing
       const all = shown(Math.floor((x - 1) / NS), Math.floor((z - 1) / NS)) && shown(Math.floor((x + 1) / NS), Math.floor((z - 1) / NS)) && shown(Math.floor((x - 1) / NS), Math.floor((z + 1) / NS)) && shown(Math.floor((x + 1) / NS), Math.floor((z + 1) / NS));
       // a mid vertex can sit on the seam of two mid tiles: move it in each
+      // (a point in the middle of a tile is found four times over: the lowest ground round it is worked out once, and
+      // a point that is already where it should be is left alone, so the sheet is only sent to the graphics chip again when it moved)
+      let lo = Infinity, settled = 1, pmx = NaN, pmz = NaN, qmx = NaN, qmz = NaN;
       for (let e = 0; e < 4; e++) {
         const mx = Math.floor((x - (e & 1 ? 0.5 : -0.5)) / w.MS), mz = Math.floor((z - (e & 2 ? 0.5 : -0.5)) / w.MS);
+        if ((mx === pmx && mz === pmz) || (mx === qmx && mz === qmz)) continue; qmx = pmx; qmz = pmz; pmx = mx; pmz = mz;
         const mt = w.mid.get((mx + 32768) * 65536 + mz + 32768); if (!mt) continue;
         const mm = this.midMesh.get(mt); if (!mm) continue;
         const i = Math.round((x - mx * w.MS) / st), j = Math.round((z - mz * w.MS) / st);
         if (i < 0 || j < 0 || i >= mm.n || j >= mm.n) continue;
-        const o = (j * mm.n + i) * 3 + 1, arr = mm.mesh.geometry.attributes.position.array;
+        const o = (j * mm.n + i) * 3 + 1, arr = mm.mesh.geometry.attributes.position.array, down = mm.down || (mm.down = new Uint8Array(mm.n * mm.n)), di = j * mm.n + i;
         if (on && all) {
-          let lo = Infinity;
-          for (let dz = -st; dz <= st; dz += 4) for (let dx = -st; dx <= st; dx += 4) lo = Math.min(lo, w.height(x + dx, z + dz));
-          arr[o] = Math.min(mm.base[o], lo) - 0.6;
-        } else arr[o] = mm.base[o];
+          if (down[di] === 2) continue;
+          if (lo === Infinity) {
+            for (let dz = -st; dz <= st; dz += 4) for (let dx = -st; dx <= st; dx += 4) lo = Math.min(lo, w.height(x + dx, z + dz));
+            // settled once all the detailed ground it was measured on has arrived (until then part of it was the coarse ground)
+            const a0 = Math.floor((x - st) / NS), a1 = Math.floor((x + st) / NS), b0 = Math.floor((z - st) / NS), b1 = Math.floor((z + st) / NS);
+            settled = w.near.has((a0 + 32768) * 65536 + b0 + 32768) && w.near.has((a1 + 32768) * 65536 + b0 + 32768) && w.near.has((a0 + 32768) * 65536 + b1 + 32768) && w.near.has((a1 + 32768) * 65536 + b1 + 32768) ? 2 : 1;
+          }
+          arr[o] = Math.min(mm.base[o], lo) - 0.6; down[di] = settled;
+        } else { if (!down[di]) continue; arr[o] = mm.base[o]; down[di] = 0; }
         mm.mesh.geometry.attributes.position.needsUpdate = true;
       }
     }

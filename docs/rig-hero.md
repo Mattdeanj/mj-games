@@ -87,6 +87,35 @@ node client/games/rig-hero/tests/shot.mjs out.png "?trail=t34&hook=1" 393 852 20
 ```
 `?hook=1` exposes `window.__rh` (the app, and `game` while driving).
 
+## Keeping it smooth (owner, 2026-12-24: "make sure this isn't laggy ... like a production game")
+
+What a frame costs is measured with `node client/games/rig-hero/tests/perf.mjs t34,t38,k1 medium 393 852 3` (draw calls,
+triangles, memory, script time, and what each part of the scene adds). Headless Chrome draws in software here, so its
+drawing times say nothing about a phone's graphics chip: go by draw calls, triangles and script time, and try the real
+device. A phone's browser pays for every draw call, so a change that saves triangles by adding calls is not a clear win.
+
+- `js/pace.js` watches real frame times and, when a device cannot hold 60 a second, gives the canvas fewer pixels
+  (`app.resScale`, read by `app.fit()`), down to 0.55 of its size (0.7 on Low), then tries the full size again now and
+  then. If the smallest picture is no faster, pixels are not the limit (Low Power Mode caps the screen at 30; a slow
+  processor) and the full picture goes back. Where a device settled is kept in `settings.pace` for the next drive.
+  `node client/games/rig-hero/tests/pace.mjs` runs it against made-up devices. The HUD is page elements and stays sharp.
+- Trail data is unpacked by a worker (`js/decode-worker.js`, used by `decode()` in `js/world.js`); the tiles of a pack are
+  then cut out a few milliseconds at a time. Without a worker (Node, a page that may not start one, a worker that fails
+  or does not answer in 10 s) the same work is done on the main thread, as before.
+- Ground (`js/terrain-view.js`): the sheet to the horizon is drawn as 4 by 4 pieces so the ones out of view are skipped
+  (`_pieces`; the pieces share one set of points). Lowering the 16 m sheet under detailed ground (`_depress`) works a
+  point out once and leaves it alone once it is settled. The picture's colours come from a table (`linT`).
+- Trees (`Forest` in `js/scenery.js`): every plant mesh has a bounding ball, so a square of forest out of view is not
+  drawn. A tree wears its full shape by its own distance from the rig (`FULL_TREE` times the quality's reach), not by the
+  square it stands in: each square's meshes keep their lists in order of distance (`_order`) and draw the front of them.
+  Only the trees near enough to fall in the sun's shadow box go into the shadow picture (`shadowFew`). Squares beyond
+  the full shapes are drawn one mesh per kind of tree (all oaks in the first oak's cheap shape), a third of the calls.
+- The HUD's read-outs drop a write that changes nothing (`js/hud-lean.js`), and the canvas is measured when its size
+  changes, not every frame: together the page no longer lays itself out again on every frame.
+
+Still to do, largest first: the rig model is about 110 draw calls and is drawn twice (once for shadows); near ground is
+up to a million triangles mid-trail; trail data is never let go of, so a 45 km trail ends up holding about 100 MB.
+
 ## The rigs' real numbers
 
 `js/rigs.js` holds a `SPEC` table with each rig's published ground clearance, approach, breakover and departure

@@ -2,6 +2,31 @@
 import { decodePNG } from "./png.js";
 
 const KEY = (tx, tz) => (tx + 32768) * 65536 + (tz + 32768);
+
+// Unpacking a file of heights takes 10 to 20 ms, long enough to drop a frame, so in a browser it is done by a worker
+// (js/decode-worker.js). Where there is no worker (Node, or a page that may not start one) or it fails, it is done here.
+let worker = null, workerOff = typeof Worker === "undefined", jobId = 0;
+const jobs = new Map();
+function workerFail() {
+  workerOff = true; if (worker) { try { worker.terminate(); } catch (e) { /* ignore */ } worker = null; }
+  for (const j of jobs.values()) { clearTimeout(j.timer); try { j.ok(decodePNG(j.buf)); } catch (e) { j.no(e); } }
+  jobs.clear();
+}
+export function decode(buf) {
+  if (workerOff) return Promise.resolve().then(() => decodePNG(buf));
+  if (!worker) {
+    try {
+      worker = new Worker(new URL("./decode-worker.js", import.meta.url), { type: "module" });
+      worker.onmessage = e => { const j = jobs.get(e.data.id); if (!j) return; jobs.delete(e.data.id); clearTimeout(j.timer); if (e.data.img) j.ok(e.data.img); else { try { j.ok(decodePNG(j.buf)); } catch (err) { j.no(err); } } };
+      worker.onerror = e => { if (e && e.preventDefault) e.preventDefault(); workerFail(); };
+    } catch (e) { workerOff = true; return Promise.resolve().then(() => decodePNG(buf)); }
+  }
+  return new Promise((ok, no) => { const id = ++jobId; jobs.set(id, { ok, no, buf, timer: setTimeout(workerFail, 10000) }); worker.postMessage({ id, buf }); });
+}
+// Lets the page draw a frame when a long job has held the thread for a few milliseconds.
+const pause = typeof MessageChannel === "undefined" ? () => new Promise(r => setTimeout(r, 0)) : () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
+const clock = () => (typeof performance === "undefined" ? Date.now() : performance.now());
+const SLICE_MS = 4;
 // How much of an obstacle shape is cut below the ground instead of standing on it.
 const CARVE = 0.42;
 
@@ -134,7 +159,7 @@ export class World {
 
   async init() {
     const f = this.meta.far;
-    const img = decodePNG(await this.load(f.file));
+    const img = await decode(await this.load(f.file));
     const h = new Float32Array(img.data.length);
     for (let i = 0; i < h.length; i++) h[i] = f.base + img.data[i] * f.q;
     this.far = { h, n: f.n, x0: f.x0, z0: f.z0, res: f.size / (f.n - 1) };
@@ -142,7 +167,7 @@ export class World {
   }
 
   async _loadMid(p) {
-    const img = decodePNG(await this.load(p.h)), n = this.MN, q = this.meta.mid.q;
+    const img = await decode(await this.load(p.h)), n = this.MN, q = this.meta.mid.q;
     p.tiles.forEach((t, k) => {
       const r = Math.floor(k / p.cols), c = k % p.cols, h = new Float32Array(n * n);
       for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) h[j * n + i] = t[2] + img.data[(r * n + j) * img.w + c * n + i] * q;
@@ -157,8 +182,11 @@ export class World {
     this.packState[i] = 1;
     const p = this.meta.near.packs[i];
     const [hb, sb] = await Promise.all([this.load(p.h), this.load(p.s)]);
-    const img = decodePNG(hb), simg = decodePNG(sb), n = this.NN, q = this.meta.near.q;
-    p.tiles.forEach((t, k) => {
+    const [img, simg] = await Promise.all([decode(hb), decode(sb)]), n = this.NN, q = this.meta.near.q;
+    // the tiles are cut out a few at a time: a pack of them is too much work for one frame
+    let t0 = clock();
+    for (let k = 0; k < p.tiles.length; k++) {
+      const t = p.tiles[k];
       const r = Math.floor(k / p.cols), c = k % p.cols, h = new Float32Array(n * n), s = new Uint8Array(n * n * 3);
       for (let j = 0; j < n; j++) {
         const o = (r * n + j) * img.w + c * n;
@@ -168,7 +196,8 @@ export class World {
       const tile = { tx: t[0], tz: t[1], h, s };
       this.near.set(KEY(t[0], t[1]), tile);
       if (this.onTile) this.onTile("near", t[0], t[1], tile);
-    });
+      if (clock() - t0 > SLICE_MS) { await pause(); t0 = clock(); }
+    }
     this.packState[i] = 2;
   }
 
