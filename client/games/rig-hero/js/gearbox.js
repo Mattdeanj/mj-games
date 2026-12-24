@@ -51,6 +51,8 @@ const BOX = {
   "porsche-gt3-rs": ["dct", 7, [3.75, 2.38, 1.72, 1.34, 1.11, 0.96, 0.84], 7],     // PDK
   "corvette-zr1x": ["dct", 8, [2.91, 1.76, 1.22, 0.88, 0.65, 0.51, 0.4, 0.33], 7], // Tremec TR-9080
   "delorean": ["manual", 5, [3.36, 2.06, 1.38, 1.06, 0.82], 5],
+  "cherry-bomb": ["manual", 4, [2.64, 1.75, 1.33, 1], 4],                         // estimated: a stock-car four-speed
+  "toyota-supra-mk4": ["manual", 6, [3.827, 2.36, 1.685, 1.312, 1, 0.793]],        // Getrag V160
   "grave-digger": ["auto", 2, [1.8, 1]],                                           // two-speed, as monster trucks run
   "batpod": ["seq", 6, [2.6, 1.9, 1.5, 1.25, 1.1, 1], 6]                           // estimated: a motorcycle box
 };
