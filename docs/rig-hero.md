@@ -1528,3 +1528,11 @@ controls the real one left the factory with.
   self-locking rear differential gets the rear key; trail control needs low range in this game, so the Cybertruck's
   Trail Assist is left off; four-wheel steering (Hummer EV, Cybertruck) is not modelled.
 - Check: `node client/games/rig-hero/tests/stock.mjs` ("Stock capability check passed.").
+## Combined build check, 12-24 (curves, gears, steering, tyres together)
+
+Quarter mile on the drag strip with the torque curves and gearbox driving the rig (`/tmp` script, flat out from the
+green): Wrangler 392 12.95 s at 103 mph through seven gears, GT3 RS 10.76 s at 123 mph, Jimny 17.99 s at 72 mph; no
+revs past the redline, upright throughout. Full-throttle runs to 110 mph: revs rise within each gear and fall only at
+a shift. Places loaded on the combined phone-copy build with no errors: t34, k2, k4, p1, k20, k21.
+Not built: haptics (a web page on an iPhone cannot vibrate the phone). Surface tug: a tyre sunk deeper on one side
+already drags that side (`rr` includes `sink / r`), so ruts pull the rig through the physics; nothing was added.
