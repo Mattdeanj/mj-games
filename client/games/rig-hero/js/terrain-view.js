@@ -483,6 +483,22 @@ export class TerrainView {
     mat[i4] = mm[0] * 255; mat[i4 + 1] = mm[1] * 255; mat[i4 + 2] = mm[2] * 255; mat[i4 + 3] = tread * 255;
   }
 
+  // The same, for a point that is only part bare rock (bare 0 to 1): the rest is whatever ground the shape stands in
+  // there, with that ground's own colour, grain and tyre wear, so soil laps onto the edge of an outcrop.
+  shadeEdge(col, mat, kls, k, x, z, ny, ao, tread, bare) {
+    const w = this.world, t = bare < 1 ? w.nearTile(x, z) : null;
+    if (!t) return this.shadeRock(col, mat, kls, k, x, z, ny, ao, tread);
+    const n = w.NN, i = Math.max(0, Math.min(n - 1, Math.round(x - t.tx * w.NS))), j = Math.max(0, Math.min(n - 1, Math.round(z - t.tz * w.NS))), so = (j * n + i) * 3, cls = t.s[so];
+    if (cls === ROCK) return this.shadeRock(col, mat, kls, k, x, z, ny, ao, tread);
+    const gt = t.s[so + 1] / 255, E = this._edge || (this._edge = new Float32Array(3)), o = k * 3, i4 = k * 4, g = 1 - bare;
+    this._shade(E, 0, x, z, cls, gt, ny, ao, false); this._shade(col, o, x, z, ROCK, tread, ny, ao, false);
+    for (let c = 0; c < 3; c++) col[o + c] = col[o + c] * bare + E[c] * g;
+    const mr = MAT[ROCK], kr = KLS[ROCK], mg = MAT[cls], kg = KLS[cls];
+    for (let c = 0; c < 4; c++) kls[i4 + c] = (kr[c] * bare + kg[c] * g) * 255;
+    for (let c = 0; c < 3; c++) mat[i4 + c] = (mr[c] * bare + mg[c] * g) * 255;
+    mat[i4 + 3] = (tread * bare + (cls === SNOW || cls === MUD || cls === BED ? 0.4 : 1) * gt * g) * 255;
+  }
+
   // Call every frame with the camera position: brings tiles in and out and picks their detail.
   update(cx, cz, budget = 1, quality = 1) {
     const w = this.world, NS = w.NS, R = 430 * quality, R0 = 105 * quality, R1 = 250 * quality;

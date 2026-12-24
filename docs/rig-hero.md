@@ -493,6 +493,7 @@ The owner wants no breaks or damage, so no card may depend on something failing.
   (`TerrainView.rockMaterial`, `shadeRock`) so it has the same colour, photo grain, light, wet and tyre tracks: no seam.
 - After any change to shapes run every trail's `tests/obstacles.mjs`; lower what fails with
   `node tools/rig-hero/obstacles-ease.mjs <trail> "<name>" 0.85` (`eased` is kept on the obstacle).
+  (Since 2026-12-24 heights are set by `obstacles-grade.mjs` instead: see "Obstacle grades that are tested".)
 - Engines (2026-12-23): `ENGINES` in `js/rigs.js` gives each rig its real engine (layout, turbo, fuel, idle, redline; from memory, not a fetched sheet); `engineOf(rig, gear)` returns it, or a V8 when the V8 Swap card is fitted. `js/engine-sound.js` builds the voice from it: baked loops of exhaust pulses in the engine's firing order (two loops, low and high revs, cross-faded), intake roar, diesel knock, turbo whistle with blow-off or wastegate flutter, overrun pops on the loud V8s, motor whine tied to road speed for electric rigs. Check: `node tests/engine-sound.mjs` ("Engine sound check passed."; it checks levels, not how it sounds: nobody has listened to it yet). `physics.js` uses the same engine for throttle response: electric and plain petrol answer at once, carburettor and diesel a beat later, turbos build boost (`respT`, `boostT`).
 - iPhone sound: the ring/silent switch mutes Web Audio. `Sound.unlock()` (every touch) sets `navigator.audioSession.type = "playback"` and keeps a silent looping `<audio>` playing so the game is heard on silent. Not yet confirmed on a real iPhone.
 - Sound pass (2026-12-24, Matt: "Engine and tire sound pass", each car sounding like itself, especially the V10 and the Group B cars). Still no sound files, and still nobody has listened to it: the checks measure levels and spectra only.
@@ -1837,3 +1838,57 @@ Measured with a GT3 RS at Le Mans (marked cells of 12.5 cm, smoke puffs): gentle
 Not covered: the cities' streets and the Playground's oval (their own meshes, other threads' files), and the picture
 only reaches 32 m round the rig, so marks are gone when you come round the lap again.
 
+## Obstacle grades that are tested, and a test driver that drives (owner, 2026-12-24)
+
+The owner: the obstacles on the regular trails had become too easy for the rigs ("improve your standards"), and
+"your hardest obstacles are passable with 35-inch tires. That's unrealistic. Like the Rubicon, some of these really
+difficult trails, you should have at least 37s, if not higher". Monster trucks are outside the standard. He also asked
+for a smarter computer test driver "so that our tests are more accurate".
+
+- **The test driver** is `tests/driver.mjs` (`Autopilot`, same interface as before; `harness.mjs` re-exports it and
+  keeps the old one as `SimpleAutopilot`). It reads the ground ahead and takes the cheapest line within 1.6 m of the
+  trail line (lean, axle twist, belly, diffs, rock beside the sills, the face the front tyres meet), slows for what it
+  sees, goes to low range and drops the sway bar before the rough part, locks the rear for the hard ones and the front
+  only when a wheel spins, feeds the throttle in against a ledge and eases it when tyres spin, keeps its pace up on
+  sand, mud and snow, and when it stops making ground airs down, backs off and comes again on a line a little to one
+  side with more pace each time. It backs down before it rolls. With the old driver a pass turned on the starting
+  line (Hell's Gate 3 of 5); with this one bigger tyres get further in order: 33s, 35s, 37s, 40s, 40s with a lift.
+- **A grade is the obstacle's `rating`, 1 to 5, and it is measured** on a Wrangler Rubicon from three starting lines:
+  5 stops it on 35s with everything locked and goes on 37s (or, where 37s stop too, on 40s with a lift: the note
+  says which); 4 goes on locked 35s and would stop them 15% taller; 3 goes on locked 35s and either open diffs do
+  not, or it would stop locked 35s a third taller; 2 goes with open diffs; 1 is comfortably inside that.
+- `node tools/rig-hero/obstacles-grade.mjs [trail ...]` does the sizing: it only changes heights. For each obstacle it
+  finds how tall it can be before each test rig stops and sets the height for the grade aimed at, then rates it by
+  what the saved heights did in the test. The step from 35s to 37s is about 5% of an obstacle's height, so it is
+  searched 2% at a time. Kept on the obstacle: `scaled`, `was` (the old rule's rating), `needs` (also the last
+  sentence of its note). Aims: `PIN` (the well-known ones, my reading of the guides: Little Sluice, Big Sluice,
+  Cadillac Hill, the Rock Pile, Yellow Hill, Rocker Knocker, Axle Hill, the Escalator, Cleveland Rock and Thompson
+  Hill at 5; Hell's Gate, Tip-Over Challenge, Walker Hill, the Waterfall, the Wedgie and the Steps at 4) and `GRADES`
+  (shares by trail difficulty: fives only on trails rated 8 and up). Water, mud, sand and snow obstacles are never a
+  tyre-size gate and grow by half at most; nothing grows past twice its height.
+- `node tests/obstacles.mjs <trail>` now checks that every obstacle holds its grade
+  ("N of N obstacles hold their grade"); with a rig named it drives each obstacle once as before.
+- Run the grading after `obstacles-site.mjs` on a new bake, and again after any change to crawl grip, clearance,
+  wheel size or articulation. `RH_GAME=<checkout>/client/games/rig-hero` measures with another checkout's physics.
+  A trail with a 5 on it cannot be finished on 35s without driving round it or Skip: that is the point.
+- **Physics moves, grades drift.** A grade sits within a few percent of a limit, so a change to gearing, grip or the
+  tip guard on another branch moves some of them (17 of 140 after one afternoon of changes). `FIX=1 node
+  tools/rig-hero/obstacles-grade.mjs` (3 minutes on 4 cores) leaves every obstacle that still holds its grade alone
+  and resizes only the ones that do not, aiming at the grade they had; `ONLY='Cadillac Hill=5'` regrades the named
+  ones. Run `FIX=1` before a phone copy or a merge whenever the driving physics changed, then `tests/obstacles.mjs`.
+
+## Obstacles that grow out of the trail (owner, 2026-12-24)
+
+The owner, after the obstacles were made taller: "Reimplement the obstacles into the trail around them. Make it all
+look natural". An obstacle's mesh was painted as bare rock right to its last vertex, so on a dirt or forest trail it
+was a grey patch with a stepped outline.
+- `Rocks._feat` (`js/scenery.js`) now works out how bare each point is: rock where the shape stands well proud, is cut
+  into the ground or is steep; towards the edges the ground it stands in laps onto it along an uneven line.
+  `TerrainView.shadeEdge` mixes the rock with that ground's own class, colour, grain and tyre wear, read from the
+  tile. On slickrock and granite the ground is rock already and nothing changes.
+- `Forest.add`: no tree stands in rock more than 22 cm proud or deep, and ground cover stops at 14 cm.
+- Looks only: the heights the rig drives on are untouched. Checked by eye on Cadillac Hill, the Steps, Lug Nut
+  Terraces and Hell's Gate (`/mnt/project-files/rig-hero/obstacles-blended.png` is Cadillac Hill before and after).
+- Not done: the sand, mud, water and snow obstacles. Their ground is painted into the baked tiles as a strip with
+  straight sides (Gambler's Wash on the Backway to Crown King shows it), and their boulders sit in an even row;
+  softening that needs the tiles rewritten.

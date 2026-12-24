@@ -357,6 +357,7 @@ export class Forest {
       const i = Math.min(N - 1, Math.max(0, Math.round(px))), j = Math.min(N - 1, Math.max(0, Math.round(pz))), o = (j * N + i) * 3;
       const veg = tile.s[o + 2] / 255, cls = tile.s[o];
       if (R() > veg * 1.15 || cls === BED || cls === MUD || cls === SAND && !dry) continue;
+      if (w.feats.length && Math.abs(w.rockAtFeats(x0 + px, z0 + pz)) > 0.22) continue;      // nothing grows out of the rock of an obstacle
       const h = tile.h[j * N + i], sl = Math.abs(tile.h[j * N + Math.min(i + 1, N - 1)] - h) + Math.abs(tile.h[Math.min(j + 1, N - 1) * N + i] - h);
       if (sl > 0.8) continue;
       let acc = 0, k = 0; for (; k < this.mix.length - 1; k++) { acc += this.mix[k][1]; if (pick < acc) break; }
@@ -370,6 +371,7 @@ export class Forest {
       const px = x + (R() - 0.5) * cs, pz = z + (R() - 0.5) * cs, a = R(), b = R(), sc = 0.7 + R() * 0.8, rot = R() * 6.283;
       const i = Math.min(N - 1, Math.max(0, Math.round(px))), j = Math.min(N - 1, Math.max(0, Math.round(pz))), o = (j * N + i) * 3, cls = tile.s[o], cv = COVER[cls];
       if (a > cv[0] || tile.s[o + 1] > 50 || this.onTrail.has(Math.floor((x0 + px) / 3) * 100003 + Math.floor((z0 + pz) / 3))) continue;
+      if (w.feats.length && Math.abs(w.rockAtFeats(x0 + px, z0 + pz)) > 0.14) continue;      // grass stops where the bare rock starts
       const type = cv[b < 0.7 ? 1 : 2], h = tile.h[j * N + i];
       if (type === "stone") { const t = 0.75 + b * 0.5; put("stone", i % 3, x0 + px, h - 0.02, z0 + pz, (0.1 + sc * sc * 0.14), rot, K[0] * t, K[1] * t, K[2] * t); }
       else { const t = 0.75 + b * 0.5, dryK = cls === GRASS ? b * 0.5 : 0.9, wet = type === "reed" ? 0.7 : 1; put(type, i % 3, x0 + px, h - 0.03, z0 + pz, sc * (cls === GRASS ? 1.15 : 0.9), rot, (G[0] + (0.45 - G[0]) * dryK * 0.6) * t * wet, (G[1] + (0.34 - G[1]) * dryK * 0.5) * t, (G[2] + (0.1 - G[2]) * dryK * 0.4) * t * wet); }
@@ -531,7 +533,13 @@ export class Rocks {
       const ao = on[k] ? Math.max(0.58, Math.min(1.1, 1 + (pos[o + 1] - (Y(i - 3, j) + Y(i + 3, j) + Y(i, j - 3) + Y(i, j + 3)) / 4) * 1.1)) : 1;
       const track = Math.abs(Math.abs(v) - 0.85), wander = 0.12 * Math.sin((U0 + i * D) * 0.8 + f.x);
       const rub = Math.abs(a) > 0.02 ? Math.max(0, 1 - Math.abs(track + wander) / 0.3) * (0.45 + 0.4 * hash(i * 3.1, j * 0.2)) : 0;
-      this.view.shadeRock(col, mat, kls, k, pos[o], pos[o + 2], ny, ao * (1 - rub * 0.3), rub);
+      // Bare rock where the shape stands well proud of the ground, is cut into it, or is steep. Towards its edges the
+      // ground it rises out of laps onto it (soil, grass, gravel: whatever is there), along an uneven line, so an
+      // outcrop grows out of the trail and has no outline. On slickrock and granite the ground is rock already.
+      const px_ = pos[o], pz_ = pos[o + 2], grain = 0.5 + 0.5 * Math.sin(px_ * 0.83 + pz_ * 0.47) * Math.sin(pz_ * 0.71 - px_ * 0.29) + 0.35 * (hash(Math.floor(px_ * 1.7), Math.floor(pz_ * 1.7)) - 0.5);
+      let bare = (Math.abs(a) * (0.55 + 0.9 * grain) - 0.035) / 0.2; bare = bare <= 0 ? 0 : bare >= 1 ? 1 : bare * bare * (3 - 2 * bare);
+      if (ny < 0.86) bare = Math.max(bare, Math.min(1, (0.86 - ny) * 8));
+      this.view.shadeEdge(col, mat, kls, k, px_, pz_, ny, ao * (1 - rub * 0.3 * bare), rub, on[k] ? bare : 0);
     }
     for (let j = 0; j < nv - 1; j++) for (let i = 0; i < nu - 1; i++) {
       const a = j * nu + i, b = a + 1, c = a + nu, d = c + 1;
