@@ -20,7 +20,7 @@ const run = async (q, swapTo = "", w = 393, h = 852) => {
     const out = { startsDay: !g.night.on, day: look() }, key = [...document.querySelectorAll(".key")].find(k => k.textContent.startsWith("Night"));
     out.key = !!key; out.lensDay = lens(); key.click(); g.render(); out.on = g.night.on; out.label = key.firstChild.textContent; out.night = look(); out.lamps = lamps(); out.lensNight = lens();
     if (swapTo) {      // fetching the card at night: the same trail, still night, now with the lamps
-      const a = window.__rh; a.save.gear = [swapTo]; a.params.delete("gear"); a.swap(); await a.swapDone(); const n = a.game; n.running = false; n.render();
+      const a = window.__rh; a.swap(); a.save.gear = [swapTo]; await a.swapDone(); const n = a.game; n.running = false; n.render();
       const K = n.night.lights || {}; out.swapped = n !== g && n.night.on; out.swapLamps = Object.keys(K).filter(k => K[k] && K[k].visible).sort().join(); return out;
     }
     key.click(); g.render(); out.off = !g.night.on; out.back = look(); out.lampsDay = lamps();
