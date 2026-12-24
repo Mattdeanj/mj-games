@@ -583,7 +583,7 @@ Two rigs that are not in Mud, Steel, and Glory, added on the owner's request (20
 (his words), which is why the film car is in it. Both are marked `art: true` in `js/rigs.js`: their garage picture is the game's
 own render at `art/rigs/<id>.webp` (960x540, made from the in-game model), because there is no board game print to borrow.
 
-- **Ineos Grenadier Station Wagon** (`tools/rig-hero/grenadier.mjs`): figures from the published petrol specification
+- **Ineos Grenadier Station Wagon** (`tools/rig-hero/rigs/ineos-grenadier.mjs`): figures from the published petrol specification
   (281 hp, 331 lb-ft, 5,827 lb, 10.4 in clearance, 36.2 / 28.2 / 36.1 degrees, 2,922 mm wheelbase, beam axles both ends,
   3.0 L turbo straight six).
 - **Tumbler** (`tools/rig-hero/tumbler.mjs`): the film car's published figures are 2.5 tons, 500 hp from a 5.7 L V8, about
@@ -625,7 +625,7 @@ Jimny, Grenadier) and adds a third on the rest. Doubling torque as well as power
 
 ## James Bond's DB5, Q Branch, and the Tumbler's weapons
 
-- The Aston Martin DB5 (`aston-db5`) is a game-only rig built by `tools/rig-hero/db5.mjs`: one smooth lofted surface
+- The Aston Martin DB5 (`aston-db5`) is a game-only rig built by `tools/rig-hero/rigs/aston-db5.mjs`: one smooth lofted surface
   `surf(s, u)` for the body, with glass, shut lines and the roof hatch as patches of the same surface. Its figures in
   `js/rigs.js` are from memory (the web search gave no sheet): 282 hp, 288 lb ft, 3,311 lb, 98 in wheelbase. Clearance
   (5 in) and the angles are estimates. It has no low range. The computer driver needs about 22 lifts back to the trail
@@ -665,7 +665,7 @@ the flat with it, against 59 without.
 
 - The second Roadster in its Rocket trim, from reports of the October 2026 reveal (1 MW, over 1,400 N·m through 8.4:1
   gears, just under 1,700 kg, 2,825 mm wheelbase, four 20 kW suction fans with dropping skirts, ten cold-gas thrusters
-  fed from 690 bar tanks). Length, height, clearance and angles are estimates. Model: `tools/rig-hero/roadster.mjs`
+  fed from 690 bar tanks). Length, height, clearance and angles are estimates. Model: `tools/rig-hero/rigs/tesla-roadster.mjs`
   (mine, on the DB5's lofted-surface pattern); nodes `Fan` (four), `Skirts`, `Wing`.
 - `rig.rocket` gives it the SpaceX panel in `js/gadgets.js`: Fans (`veh.suck`: tyre grip times 2.2 and half its
   weight again pulling it down, skirts drop, a whine), Fly (hover 2.2 m up; gas and steering fly it), Jump, Kickflip,
@@ -761,7 +761,7 @@ Not built: rear steering, and the body is a first pass (the same prompt as the o
 
 ## The DeLorean time machine
 
-Under More in the garage. `tools/rig-hero/delorean.mjs` builds the model on the lofted-body kit: the stainless wedge,
+Under More in the garage. `tools/rig-hero/rigs/delorean.mjs` builds the model on the lofted-body kit: the stainless wedge,
 grey bumpers, louvres, and the film car's flux bands (material `Coil`), cables, reactor vents and Mr. Fusion. The rig
 entry has `time: true` and `hover: true`; figures are the real DMC-12's (2.85 L PRV V6, 130 hp).
 
@@ -783,10 +783,10 @@ entry has `time: true` and `hover: true`; figures are the real DMC-12's (2.85 L 
 
 Both under More, both on the lofted-body kit.
 
-- **Unimog U 4023** (`tools/rig-hero/unimog.mjs`): cab, drop-side bed, raised air intake, and portal axles drawn with
+- **Unimog U 4023** (`tools/rig-hero/rigs/unimog.mjs`): cab, drop-side bed, raised air intake, and portal axles drawn with
   the tube above the wheel centre. 170 kW, 900 Nm, 3.85 m wheelbase and 6.0 m length are from Mercedes-Benz Trucks;
   clearance (410 mm), angles (44/34/51) and kerb weight (6.1 t) are from memory. Very low gearing (`low: 3.0`).
-- **VW dune buggy** (`tools/rig-hero/dunebuggy.mjs`): a Manx-style tub on a Beetle pan shortened 14.25 in (2.04 m
+- **VW dune buggy** (`tools/rig-hero/rigs/dune-buggy.mjs`): a Manx-style tub on a Beetle pan shortened 14.25 in (2.04 m
   wheelbase) with a 6.2 L LS3 (430 hp) in the open behind, 790 kg. Paddle tyres at the back: `sand: 1.45` in the rig
   entry multiplies grip on sand and cuts how far a slow tyre settles into it (`js/physics.js`), so it is quick on dunes
   and ordinary elsewhere. Weight, clearance and angles are estimates.
@@ -798,8 +798,8 @@ spoked wheel, level beads and painted bands on the flank); each car's file holds
 
 | Rig | File | Real figures used | From memory or estimated |
 | --- | --- | --- | --- |
-| Audi Sport Quattro S1 E2 | `quattro.mjs` | 540 bhp, 590 Nm, 1,090 kg, 2,224 mm wheelbase, size (ultimatecarpage.com) | clearance, angles |
-| Lancia Delta S4 | `deltas4.mjs` | 490 PS, 890 kg, 2,440 mm wheelbase, size (Wikipedia) | torque, clearance, angles |
+| Audi Sport Quattro S1 E2 | `rigs/audi-quattro-s1.mjs` | 540 bhp, 590 Nm, 1,090 kg, 2,224 mm wheelbase, size (ultimatecarpage.com) | clearance, angles |
+| Lancia Delta S4 | `rigs/lancia-delta-s4.mjs` | 490 PS, 890 kg, 2,440 mm wheelbase, size (Wikipedia) | torque, clearance, angles |
 | Red Bull RB1 (2005) | `rb1.mjs` | Cosworth TJ2005 3.0 V10, 915 hp at 19,000 rpm (Wikipedia). It is the only V10 Red Bull: the team started in 2005 and V10s were banned for 2006. | 605 kg, size, torque, downforce |
 | Porsche 911 GT3 RS (992) | `rigs/porsche-gt3-rs.mjs` | 518 hp, 342 lb-ft, 184 mph | weight, size, tyres, downforce |
 | Corvette ZR1X | `rigs/corvette-zr1x.mjs` | 1,250 hp combined, front motor 186 hp (GM) | weight, size, engine torque |
@@ -1050,8 +1050,15 @@ of detail. ChatGPT's rigs (Wrangler, Bronco, Jimny, GX 550, G 63, Tumbler and Ba
   and fittings. Built this way: Willys MB, FJ40, K5 Blazer, Defender 90, Land Cruiser 80, Humvee, 4Runner TRD Pro,
   Defender OCTA, Rivian R1T, Hummer EV, Ford Ranger Raptor, Ford F-150 Raptor R, and the two low cars that were the
   roughest shapes, the 911 GT3 RS and the Corvette ZR1X (the kit draws a low car as well as a tall one).
-- The lofted rigs (`loft.mjs`, `bodykit.mjs`, `coupe.mjs`, `cybertruck.mjs`, `grenadier.mjs`, `db5.mjs`, `roadster.mjs`)
-  keep their bodies and take the kit's tyres, baked shading and compression.
+- On the owner's word (2026-12-24, "reshape all of them, other than the ones chat has done") the lofted cars were
+  rebuilt on the kit too: Quattro S1, Delta S4, DeLorean, Grenadier, Unimog, dune buggy, DB5, Roadster. Their old build
+  files are gone. Three keep their own builders and only take the kit's tyres, shading and compression, because their
+  shapes are not a pressed body: Grave Digger (`gravedigger.mjs`, with its painted livery), the RB1 (`rb1.mjs`) and the
+  Cybertruck (`cybertruck.mjs`, flat panels by design).
+- Parts the game moves (`js/gadgets.js`): `c.part(name, draw, pivot)` in a rig file makes a node of its own inside Body
+  (the DB5's Shield, Rams, Guns, Minis, Hatch, Passenger; the Roadster's Fan, Skirts, Wing), and `after(root, ctx)`
+  adds what must be its own mesh (the DB5's number plates and the Slasher in each wheel). The DeLorean's flux bands
+  are the material named Coil.
 - Rebuild one: `node tools/rig-hero/rigs/<id>.mjs` (`DRAFT=1` skips the bake, `COUNT=1` prints triangles per part), then
   `node client/games/rig-hero/tests/models.mjs`. Tools, not committed:
   `npm install --prefix tools/rig-hero --no-save --package-lock=false three@0.160.0 three-mesh-bvh@0.7.8 gltfpack@0.22.0`.
