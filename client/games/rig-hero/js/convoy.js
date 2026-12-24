@@ -1,5 +1,7 @@
-// The convoy rig: a second rig, driven by the computer, that runs the trail with you. It follows behind unless told
-// to lead, climbs with its own lockers and low range when it stops moving, and can be joined to your rig by a tow
+// The convoy rig: a second rig, driven by the computer, that runs the trail with you. Behind you it follows your own
+// tracks, wherever you go, on the route or off it (owner, 2026-12-24: "even if you go off the map, they follow you. With
+// the exception being if you told them to go ahead, then they're following the map"); sent ahead it drives the route.
+// It climbs with its own lockers and low range when it stops moving, and can be joined to your rig by a tow
 // strap so that either one can pull the other. The two rigs push each other aside but do not crash.
 import { Vehicle } from "./physics.js";
 import { buildRig } from "./rig-model.js";
@@ -15,6 +17,27 @@ export class Convoy {
     this.mode = "follow"; this.i = 0; this.s = 0; this.inp = IDLE; this.strap = false; this.pulling = false;
     this.stuckT = 0; this.tries = 0; this.back = 0; this.charge = 0; this.downT = 0; this.stuck = false; this.easyT = 0;
     this._a = [0, 0, 0]; this._b = [0, 0, 0];
+    this.cr = []; this.k = 0;       // the player's tracks: [x, z, distance along them], and the one this rig is heading for
+  }
+  // Drop the tracks and start again from where the player is now.
+  _fresh() { const me = this.g.veh; this.cr = me ? [[me.p[0], me.p[2], 0]] : []; this.k = 0; }
+  // Lay a track point every 1.5 m the player moves; a jump (reset, Go to, map) starts a new trail. True on a jump.
+  _track() {
+    const me = this.g.veh, C = this.cr; if (!C.length) { this._fresh(); return false; }
+    const l = C[C.length - 1], d = Math.hypot(me.p[0] - l[0], me.p[2] - l[1]);
+    if (d > 25) { this._fresh(); return true; }
+    if (d > 1.5) { C.push([me.p[0], me.p[2], l[2] + d]); if (this.k > 600) { C.splice(0, 400); this.k -= 400; } }
+    return false;
+  }
+  // Set down just behind the player, facing the same way: on the route when the player is on it, else on the ground behind.
+  placeBehind() {
+    const w = this.w, me = this.g.veh, v = this.veh; w.nearestOnPath(me.p[0], me.p[2], -1, 200);
+    if (w.nd < 12 && !w.meta.free) { this.place(w.ns - GAP_BEHIND); return; }
+    const hd = me.heading(), fx = Math.sin(hd), fz = -Math.cos(hd); let x = me.p[0] - fx * GAP_BEHIND, z = me.p[2] - fz * GAP_BEHIND;
+    for (const a of [0.6, -0.6, 1.2, -1.2, 2.2, -2.2]) { if (w.waterDepth(x, z, w.height(x, z)) < 0.6) break; x = me.p[0] - Math.sin(hd + a) * GAP_BEHIND; z = me.p[2] + Math.cos(hd + a) * GAP_BEHIND; }
+    v.place(x, z, hd); v.winch = null; this.unstrap(); for (let i = 0; i < 90; i++) v.step(1 / 60, IDLE);
+    v.events.length = 0; this.i = w.nearestOnPath(x, z, -1, 200); this.s = w.ns;
+    this.stuckT = 0; this.tries = 0; this.back = 0; this.charge = 0; this.downT = 0; this.stuck = false; this._fresh();
   }
   // Set down on the trail at s and let it settle.
   place(s) {
@@ -22,9 +45,10 @@ export class Convoy {
     v.place(o.x, o.z, Math.atan2(o.hx, -o.hz)); v.winch = null; this.unstrap();
     for (let i = 0; i < 90; i++) v.step(1 / 60, IDLE);
     v.events.length = 0; this.i = this.w.nearestOnPath(o.x, o.z); this.s = this.w.ns;
-    this.stuckT = 0; this.tries = 0; this.back = 0; this.charge = 0; this.downT = 0; this.stuck = false;
+    this.stuckT = 0; this.tries = 0; this.back = 0; this.charge = 0; this.downT = 0; this.stuck = false; this._fresh();
   }
-  ahead() { return this.s > this.g.s; }
+  // In front of the player's rig, the way it points.
+  ahead() { const me = this.g.veh, v = this.veh, hd = me.heading(); return (v.p[0] - me.p[0]) * Math.sin(hd) - (v.p[2] - me.p[2]) * Math.cos(hd) > 0; }
   // The strap runs from the back of whichever rig is in front to the front of the one behind.
   strapOn() {
     const me = this.g.veh, v = this.veh, front = this.ahead(), a = me.hook(front ? 1 : -1, this._a), b = v.hook(front ? -1 : 1, this._b);
@@ -42,14 +66,25 @@ export class Convoy {
   _drive(dt) {
     const w = this.w, v = this.veh, g = this.g, me = g.veh;
     this.i = w.nearestOnPath(v.p[0], v.p[2], this.i, 60); const s = this.s = w.ns; this.off = w.nd;
-    const lead = this.mode === "lead", goal = lead ? g.s + GAP_AHEAD : g.s - GAP_BEHIND, ds = goal - s;
-    // pull out to the side to get past the player, and tuck back in once clear
-    const passing = lead && s < g.s + 7 && s > g.s - 16;
-    const o = {}; w.pathAt(s + 4 + Math.abs(v.fwdSpeed) * 0.9, o);
-    const side = passing ? -3.3 : 0, tx = o.x - o.hz * side, tz = o.z + o.hx * side;
+    const lead = this.mode === "lead"; let ds, tx, tz, grade;
+    if (lead) {
+      ds = g.s + GAP_AHEAD - s;
+      // pull out to the side to get past the player, and tuck back in once clear
+      const passing = s < g.s + 7 && s > g.s - 16;
+      const o = {}; w.pathAt(s + 4 + Math.abs(v.fwdSpeed) * 0.9, o);
+      const side = passing ? -3.3 : 0; tx = o.x - o.hz * side; tz = o.z + o.hx * side;
+      const a = {}, b = {}; w.pathAt(s + 2, a); w.pathAt(s + 9, b);
+      grade = (w.height(b.x, b.z) - w.height(a.x, a.z)) / 7;
+    } else {
+      // behind: along the player's own tracks, to a point a gap short of the player
+      const C = this.cr, n = C.length - 1, dk = q => Math.hypot(C[q][0] - v.p[0], C[q][1] - v.p[2]);
+      while (this.k < n && (dk(this.k) < 4 || dk(this.k + 1) <= dk(this.k))) this.k++;
+      const k = Math.min(this.k, n), j = Math.min(n, k + Math.floor((2.5 + Math.abs(v.fwdSpeed) * 0.9) / 1.5));
+      ds = dk(k) + C[n][2] - C[k][2] - GAP_BEHIND; tx = C[j][0]; tz = C[j][1];
+      if (Math.hypot(me.p[0] - v.p[0], me.p[2] - v.p[2]) < GAP_BEHIND - 2) ds = Math.min(ds, 0);      // close enough, however the tracks wind
+      const dj = Math.max(3, dk(j)); grade = (w.height(tx, tz) - w.height(v.p[0], v.p[2])) / dj; if (dk(j) < 3) grade = 0;
+    }
     let err = Math.atan2(tx - v.p[0], -(tz - v.p[2])) - v.heading(); while (err > Math.PI) err -= 2 * Math.PI; while (err < -Math.PI) err += 2 * Math.PI;
-    const a = {}, b = {}; w.pathAt(s + 2, a); w.pathAt(s + 9, b);
-    const grade = (w.height(b.x, b.z) - w.height(a.x, a.z)) / 7;
     let target;
     if (this.strap && this.pulling) target = 1.5;                                  // towing the player: a steady crawl
     else if (this.strap) target = Math.max(0, me.fwdSpeed) + 0.4;                  // being towed: help, never push
@@ -91,15 +126,18 @@ export class Convoy {
       const f = Math.min(40000, (reach - d) * 30000), fx = dx / d * f, fz = dz / d * f;
       v.push = [fx, fz]; me.push = [-fx, -fz];
     } else { v.push = null; me.push = null; }
+    const jumped = this._track();
+    if (this.mode !== this._mode) { this._mode = this.mode; this._fresh(); }
     this.inp = this.g.done || this.g.busy > 0 ? IDLE : this.drag ? this.drag(dt) : this._drive(dt);      // drag: the strip drives it (js/drag.js)
     v.step(dt, this.inp);
     // on its roof, lost, or left far behind: set it back down near the player, out of the way
     this.downT = v.upY < 0.35 ? this.downT + dt : 0;
-    const gap = Math.abs(this.s - this.g.s);
     if (this.drag) return note;
-    if (!isFinite(v.p[0] + v.p[1] + v.p[2]) || this.downT > 4 || gap > 130 || this.off > 40) {
+    const lead = this.mode === "lead", far = Math.hypot(v.p[0] - me.p[0], v.p[2] - me.p[2]);
+    // on its roof, lost, or left far behind: leading, back onto the route ahead; following, set down behind the player wherever that is
+    if (!isFinite(v.p[0] + v.p[1] + v.p[2]) || this.downT > 4 || (lead ? Math.abs(this.s - this.g.s) > 130 || this.off > 40 : far > 130 || jumped && far > 30)) {
       const was = this.downT > 4 ? " is back on its wheels." : " caught up.";
-      this.place(this.mode === "lead" ? this.g.s + GAP_AHEAD : this.g.s - GAP_BEHIND); note = this.rig.name + was;
+      if (lead) this.place(this.g.s + GAP_AHEAD); else this.placeBehind(); note = this.rig.name + was;
     }
     return note;
   }

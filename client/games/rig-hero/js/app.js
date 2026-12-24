@@ -147,7 +147,7 @@ class App {
         foot.append(el("span", "sub", top ? "Best freestyle " + fs[top].score.toLocaleString("en-US") + (RIG[top] ? " · " + RIG[top].name : "") : "Not driven yet"), btn("Drive", "key-amber key-small", () => this.drive(t.id)));
       } else if (t.built) {
         const f = el("div", "facts"); f.innerHTML = "<span><b>" + miles(t.built.length) + "</b></span><span><b>" + feet(t.built.gain) + "</b> of climbing</span>"; body.append(f);
-        body.append(el("div", "sub", t.built.lidar > 0.85 ? "Ground from 1-metre lidar." : t.built.lidar > 0.2 ? "Ground from 1-metre lidar for " + Math.round(t.built.lidar * 100) + "% of the trail, 10-metre data for the rest." : "Ground from 10-metre elevation data (no lidar here yet)."));
+        body.append(el("div", "sub", t.blurb ? t.blurb : t.built.lidar > 0.85 ? "Ground from 1-metre lidar." : t.built.lidar > 0.2 ? "Ground from 1-metre lidar for " + Math.round(t.built.lidar * 100) + "% of the trail, 10-metre data for the rest." : "Ground from 10-metre elevation data (no lidar here yet)."));
         if (t.built.approx) body.append(el("div", "sub", "This trail isn't named on the open map, so you drive a run of the park's mapped tracks."));
         const best = this.save.best[t.id];
         const lg = this.save.log[t.id], nClean = lg ? (lg.names || []).filter(n => lg.clean[n]).length : 0;
