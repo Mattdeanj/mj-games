@@ -171,14 +171,15 @@ export const ENGINES = {
 // from then on (gears, revs, an exhaust); any rig given the Tesla motors drives and sounds electric. `own`: the rig
 // that has this engine from the factory, where it is the stock engine and not offered twice. `voice`: whose voice it
 // has in js/engine-sound.js (TUNE), when that is a rig's.
+// `box`: the gearbox that comes with it (kind and gears, see js/gearbox.js): a swap brings its own box, as the owner asked.
 export const SWAPS = [
-  { id: "cummins", short: "Cummins", name: "5.9 L Cummins turbo diesel straight six", hp: 325, lbft: 610, lay: "i6", air: "turbo", fuel: "diesel", idle: 750, red: 3400 },
-  { id: "hemi-392", short: "392 HEMI", name: "6.4 L 392 HEMI V8", hp: 470, lbft: 470, own: "jeep-wrangler-jl", voice: "jeep-wrangler-jl", lay: "v8", air: "na", fuel: "petrol", idle: 650, red: 6200, pops: true },
-  { id: "amg-63", short: "AMG 6.3", name: "6.2 L AMG V8 (the M156, badged 6.3)", hp: 518, lbft: 465, lay: "v8", air: "na", fuel: "petrol", idle: 700, red: 7200, pops: true },
-  { id: "audi-i5", short: "Quattro I5", name: "2.1 L Audi Sport Quattro turbo five", hp: 540, lbft: 435, own: "audi-quattro-s1", voice: "audi-quattro-s1", lay: "i5", air: "turbo", fuel: "petrol", idle: 1100, red: 8000 },
-  { id: "predator", short: "Predator", name: "5.2 L Ford Predator supercharged V8 (Shelby GT500)", hp: 760, lbft: 625, lay: "v8", air: "na", blower: true, fuel: "petrol", idle: 750, red: 7500, pops: true },
-  { id: "cosworth-v10", short: "F1 V10", name: "3.0 L Cosworth TJ2005 V10", hp: 915, lbft: 280, own: "red-bull-rb1", voice: "red-bull-rb1", lay: "v10", air: "na", fuel: "petrol", idle: 4000, red: 19000 },
-  { id: "2jz", short: "2JZ", name: "3.0 L Toyota 2JZ-GTE straight six, built, one big turbo (Supra)", hp: 1000, lbft: 800, lay: "i6", air: "turbo", fuel: "petrol", idle: 950, red: 8200, pops: true },
+  { id: "cummins", box: ["manual", 6], short: "Cummins", name: "5.9 L Cummins turbo diesel straight six", hp: 325, lbft: 610, lay: "i6", air: "turbo", fuel: "diesel", idle: 750, red: 3400 },
+  { id: "hemi-392", box: ["auto", 8], short: "392 HEMI", name: "6.4 L 392 HEMI V8", hp: 470, lbft: 470, own: "jeep-wrangler-jl", voice: "jeep-wrangler-jl", lay: "v8", air: "na", fuel: "petrol", idle: 650, red: 6200, pops: true },
+  { id: "amg-63", box: ["auto", 7], short: "AMG 6.3", name: "6.2 L AMG V8 (the M156, badged 6.3)", hp: 518, lbft: 465, lay: "v8", air: "na", fuel: "petrol", idle: 700, red: 7200, pops: true },
+  { id: "audi-i5", box: ["manual", 6], short: "Quattro I5", name: "2.1 L Audi Sport Quattro turbo five", hp: 540, lbft: 435, own: "audi-quattro-s1", voice: "audi-quattro-s1", lay: "i5", air: "turbo", fuel: "petrol", idle: 1100, red: 8000 },
+  { id: "predator", box: ["dct", 7], short: "Predator", name: "5.2 L Ford Predator supercharged V8 (Shelby GT500)", hp: 760, lbft: 625, lay: "v8", air: "na", blower: true, fuel: "petrol", idle: 750, red: 7500, pops: true },
+  { id: "cosworth-v10", box: ["seq", 7], short: "F1 V10", name: "3.0 L Cosworth TJ2005 V10", hp: 915, lbft: 280, own: "red-bull-rb1", voice: "red-bull-rb1", lay: "v10", air: "na", fuel: "petrol", idle: 4000, red: 19000 },
+  { id: "2jz", box: ["manual", 6], short: "2JZ", name: "3.0 L Toyota 2JZ-GTE straight six, built, one big turbo (Supra)", hp: 1000, lbft: 800, lay: "i6", air: "turbo", fuel: "petrol", idle: 950, red: 8200, pops: true },
   { id: "tesla-tri", short: "Tesla", name: "Tesla Plaid tri-motor", hp: 1020, lbft: 1050, lay: "ev" }
 ];
 export const SWAP_BY_ID = Object.fromEntries(SWAPS.map(s => [s.id, s]));
@@ -199,7 +200,7 @@ export function engineChoices(rig) {
 export function engineOf(rig, gearIds) {
   const in_ = (id) => !!gearIds && (gearIds.has ? gearIds.has(id) : gearIds.indexOf(id) >= 0);
   const stock = ENGINES[rig.id] || ENGINES["jeep-wrangler-jl"], sw = swapOf(rig, gearIds);
-  const base = sw ? { name: sw.name, lay: sw.lay, air: sw.air, fuel: sw.fuel, idle: sw.idle, red: sw.red, pops: sw.pops, blower: sw.blower, voice: sw.voice || sw.id, jet: stock.jet } : stock;
+  const base = sw ? { name: sw.name, lay: sw.lay, air: sw.air, fuel: sw.fuel, idle: sw.idle, red: sw.red, pops: sw.pops, blower: sw.blower, voice: sw.voice || sw.id, box: sw.box, jet: stock.jet } : stock;
   const sc = in_("v8-swap") && base.lay !== "ev", jet = in_("afterburner") && !rig.pod;
   return Object.assign({ id: rig.id + (sw ? "+" + sw.id : "") + (sc ? "+sc" : "") + (jet ? "+jet" : ""), swap: sw ? sw.id : "", hp: sw ? sw.hp : rig.hp, lbft: sw ? sw.lbft : rig.lbft }, base,
     sc ? { blower: true, name: base.name + ", supercharged" } : null, jet ? { jet: true } : null);
@@ -225,7 +226,7 @@ RIG.batpod = POD;      // found by id (the engine sound check walks ENGINES), bu
 export const GEAR = [
   ["re-gear-kit", "Re-Gear Kit", "Deeper low range: about a third more pulling force in 4L."],
   ["portal-axels", "Portal Axles", "Lifts the axles: 10 cm more clearance under the rig, and more torque at the wheels."],
-  ["traction-boards", "Traction Boards", "Three sets. Lay them under the tyres when you're stuck and drive out."],
+  ["traction-boards", "Traction Boards", "Lay them under the tyres when you're stuck, drive out, and they go back on the rig for next time."],
   ["air-lockers", "Air Lockers", "Lock an axle at any speed. Without them you must slow below 20 mph to lock."],
   ["beadlock-wheels", "Beadlock Wheels", "Adds an 8 psi crawl pressure, and a tyre can't come off the rim."],
   ["coilovers", "Coilovers", "Longer, better-damped suspension: more wheel travel, calmer over bumps."],
@@ -234,7 +235,7 @@ export const GEAR = [
   ["snorkel", "Snorkel", "Wade deep water without drowning the engine."],
   ["studded-tires", "Studded Tires", "Far more grip on snow."],
   ["winch", "Winch", "Tap where to hook it. It pulls with throttle or on its own, and a snatch block doubles the pull."],
-  ["shovel", "Shovel", "Three digs. Clears the ground from around buried tyres."],
+  ["shovel", "Shovel", "Clears the ground from around buried tyres, as often as you need."],
   ["spare-tire", "Spare Tire", "Not in use yet.", 1],
   ["zip-ties", "Zip Ties", "Not in use yet.", 1],
   ["roll-cage", "Roll Cage", "Roll it and the rig keeps rolling until it is back on its tyres."],
@@ -244,9 +245,10 @@ export const GEAR = [
   ["gas-cans", "Gas Cans", "Not in use yet.", 1],
   ["drone-survey", "Drone Survey", "Fly the next obstacle from the air before you commit to it."],
   ["rooftop-tent", "Rooftop Tent", "Not in use yet.", 1],
-  ["tow-strap", "Tow Strap", "One free pull back to the trail with no time penalty."],
+  ["tow-strap", "Tow Strap", "Pulls back to the trail cost no time."],
   ["afterburner", "Afterburner", "A jet strapped to the roof. At full throttle it lights and doubles your power and torque.", 0, 1],
-  ["nitrous", "Nitrous", "A bottle on the roof. Hit the key for six seconds of half as much power and torque again, then it takes a minute to recharge.", 0, 1]
+  ["nitrous", "Nitrous", "A bottle on the roof. Hit the key for six seconds of half as much power and torque again, then it takes a minute to recharge.", 0, 1],
+  ["thrusters", "Thrusters", "The Tesla Roadster's cold-gas thrusters on any rig. Full throttle fires the rear four; the Thrusters keys hover, jump and flip it.", 0, 1]
 ].map(g => ({ id: g[0], name: g[1], drive: g[2], off: !!g[3], own: !!g[4] }));   // own: its picture is in this game's art folder, not Mud, Steel, and Glory's   // off: greyed out, waiting for a job that needs no damage
 // Tyre size and lift are not cards: each rig has its own pick (the garage's two scales), carried with the gear as the ids
 // "tire-<inches>", "lift-<inches>" and "eng-<swap id>" so everything the gear reaches (physics, the model, friends online) gets them too.

@@ -476,8 +476,15 @@ The owner wants no breaks or damage, so no card may depend on something failing.
   - `js/gearbox.js` replaces the made-up five gears in `physics.js` (which swept two octaves per gear and pinned the revs at the redline above 112 mph). It is still only for the tachometer and the sound. Each rig has its real kind of box and number of gears (`BOX`); gears are a fixed ratio apart, so each change moves the note by one interval (a fifth for up to five gears, a fourth for six to eight, a major third for nine and ten). It changes up early on a light throttle and at the redline flat out, kicks down, and comes down through the box under braking; pulling away the revs follow the throttle (converter or clutch slip). `veh.shiftN`, `veh.shiftDir`, `veh.boxKind` tell the sound.
   - Shift sounds by box: automatic slurs (drive eased), manual lifts off and the lever knocks home, twin-clutch barely breaks with a soft thump, race sequential cuts dead and cracks. Coming down the box off the throttle, every box but the automatic blips the engine, with a pop on engines that pop.
   - Tone: the pipe's ring is its note plus odd harmonics 3 and 5 (a quarter-wave tube), not unrelated partials. Banks are tuned a minor third apart on cross-plane V8s and a hair apart on everything else, to keep roughness where it belongs. Each voice ends in a high shelf down and a low shelf up; idle sits back; whistles are lower and capped; the limiter hammers only on race engines; electric motor partials are whole-number intervals. Two-bank engines are baked in stereo, one bank each side. A short dull echo on the master gives it some open air.
+- Torque and power curves (2026-12-24, Matt: "every engine should have ... a plot ... the torque curve ... the horsepower curve, and have the rig react in relation to the gear, to its speed"; and "have it all play nicely together ... one coherent experience").
+  - One engine state, owned by `js/gearbox.js` and `js/powertrain.js`: `veh.box` (gear, revs `box.x` as a share of redline, kind, ratio), `veh.curve` (`tn(x)` torque and `pn(x)` power as shares of their peaks), and from them `veh.rpm`, `veh.gearNo`, `veh.shiftN`. The sound, the tachometer and the drive force all read that one state; nothing else keeps a second rpm or gear (agreed with the main build thread, which reads it for engine braking, crawl and haptics).
+  - `powertrain.js`: a torque shape per kind of engine (`SHAPE`: naturally aspirated, high-revving, race, carburettor, turbo, twin turbo, one big turbo, diesel, blower, electric), with the last stretch to the redline fitted so that torque times revs peaks at the published horsepower (hp = lb-ft x rpm / 5252). The shapes are my estimates of how each kind breathes, not dyno data. Boost build-up over time is not in the curve: turbo lag stays `respT`/`boostT` in `physics.js`.
+  - `physics.js`: the one `Fmax` line. In high range it is the old envelope (first-gear torque, power over speed) times the curve at the revs the current gear gives (`box.pull`): power builds toward the redline, a change up drops it back, a tall gear is weak until kickdown, and a hard change up interrupts the drive (manual fully, race box briefly, automatic and twin-clutch a little). Pulling away, the converter or slipped clutch holds launch revs and makes up the torque. In low range the force is exactly as before: the hardest obstacles are tuned within a few percent of a stock rig (Hell's Gate failed the obstacle test at 85% power), so the crawl was left alone.
+  - Measured on flat asphalt, before and after (0 to 60 mph, s): Wrangler 392 4.3 to 4.8, Jimny 8.8 to 11.6, Bronco Raptor 4.9 to 5.5, GT3 RS 2.7 to 2.9, RB1 1.8 to 1.9, Rivian unchanged 3.8. Top speeds within 3 mph. Obstacle test: same passes as before on the 16 trails tried, one more on t36.
+  - Garage: a dyno chart under the Engine scale (`App.dyno`), drawn from the same curve, with both peaks and the gearbox named.
 - Supercharger and engine swaps (2026-12-24, Matt: "turn the V8 swap into just a supercharger", an engine swap option below the lift with the stock engine "lined up wherever it does in that lineup for horsepower, similar to what you do with the tires").
   - The card keeps its id `v8-swap` (saves, rooms, art) but is now the Supercharger: the rig keeps its own engine and voice and gains a blower (same owner's rule for power: double under 300 hp, a third more otherwise, judged on the engine fitted). It does nothing on electric motors, and shows no blower there. My choice, not asked: before, the card also added power to electric rigs.
+  - A swap brings its own gearbox (Matt: "when you do an engine swap, the gearbox should come with it"): `box` on each entry of `SWAPS` (Cummins 6-speed manual, 392 8-speed automatic, AMG 7-speed automatic, Quattro 6-speed manual, Predator 7-speed twin-clutch, F1 7-speed sequential, 2JZ 6-speed manual, Tesla one gear).
   - `SWAPS` in `js/rigs.js`: Cummins 5.9 (325 hp), 392 HEMI (470), AMG 6.3 (518), Quattro five (540), Ford Predator (760), Cosworth F1 V10 (915), 1,000 hp 2JZ, Tesla tri-motor (1,020). Matt named all but the Cummins and the V10, which are my suggestions. Figures are from memory. A rig that has one of these from the factory (Wrangler, Quattro, RB1) shows it as Stock and is not offered it twice.
   - The pick is saved per rig in `save.fit[rig].engine` and travels as the gear id `eng-<swap id>` (like `tire-` and `lift-`). `engineOf` returns the swapped engine (`swap`, `hp`, `lbft`, `voice`); `Vehicle` takes its power, scales torque by lb-ft, and sets `veh.ev` from the engine, not the rig (gears, top speed in low range, the D readout, exhaust flames all follow `veh.ev`). Going between electric and fuel also changes the gearing by a factor of two (single tall gear against a short first), my estimate.
   - Garage: `engineChoices(rig)` feeds a third scale under Lift, in order of horsepower, three keys to a row on a phone.
@@ -1321,3 +1328,27 @@ overshoots where it settles, steady cornering g).
 | Grave Digger 70 mph, full | 146% over | 0.23 s, 63% over, 0.67 g |
 
 Handbrake turn still comes round (Wrangler 60 mph 238 degrees, 180 at 2.4 s). Simulator only; not judged on a phone.
+
+## Weight transfer you can see, and the tyre at its limit
+
+- `Game._nod`: the suspension already dives, squats and leans by real amounts (Wrangler 2.4 degrees in a 0.86 g stop,
+  GT3 RS 0.9, Grave Digger 6.5), which is hard to read from behind. The body shell alone is pitched a little further on
+  a sprung, underdamped hinge (`NOD_BASE`, `NOD_LOOSE` degrees per g by `Vehicle.sharp`, `NOD_HZ`, `NOD_DAMP`): about
+  1.4 degrees more on a Wrangler in a hard stop, 0.3 on the GT3 RS, and it nods back when the rig halts. Looks only:
+  wheels, physics and camera are untouched; no rebound with reduced motion.
+- Side grip no longer arrives all at once (`LIMIT_SOFT`): above a crawl the last of it builds over twice the slip, and
+  a tyre sliding sideways fast gives up to 8% on pavement, 4% off it (`SLIDE_FADE`). Steady cornering g is unchanged
+  within 0.03 g; a provoked handbrake slide recovers in the same time as before (measured, no gain there).
+- The loose-steering lag now fades in from 5 m/s. `tests/obstacles.mjs t34`: Hell's Gate fails for the computer driver
+  since the steering tune (it passed marginally before, rolling once on the way); the other four pass.
+
+## Quick air, reusable gear, the Nitrous key, Thrusters (Matt, 12-24)
+
+- Tyre pressure changes on the move in `AIR_DOWN` / `AIR_UP` seconds (0.8 / 1.4); no stop, no hold.
+- Traction boards, the shovel and the tow strap are no longer counted: `Game.uses` never goes down.
+- Nitrous is its own round key (`.nosb`, `Hud.nos`) at the right, outside the gear menu; the ring is the gauge.
+  Positions per layout are at the end of `css/app.css`; no overlap at 393x852, 393x660, 852x393, 1180x820, 744x1133, 1280x720.
+- Thrusters gear card: `Vehicle.rocket` is the Roadster's own or the card's. Any rig gets the rear thrust at full
+  throttle and, where the rig has no panel of its own, a Thrusters panel (Fly, Jump, Kickflip, Backflip, Flat spin;
+  no fans). The DB5, Tumbler and DeLorean keep their own panels and get the rear thrust only. Nozzles in `gear-looks.js`.
+- Thrusters, the Afterburner and the Tumbler's jet no longer fire in reverse (`jetOn` needs forward drive).

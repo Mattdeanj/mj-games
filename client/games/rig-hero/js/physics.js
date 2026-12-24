@@ -23,6 +23,7 @@ export const SWAY_AUTO_MS = 20.1, TURN_ASSIST_MS = 5.4;
 import { SURFACES, MODES, DIRT, GRAVEL, ROCK, SAND, MUD, SNOW, BED, ASPHALT } from "./surfaces.js";
 import { engineOf, fitOf } from "./rigs.js";
 import { Gearbox } from "./gearbox.js";
+import { curveOf } from "./powertrain.js";
 import { PRESSURES } from "./rigs.js";
 
 const G = 9.81;
@@ -38,7 +39,7 @@ export class Vehicle {
     // The engine decides how the throttle answers: an electric motor gives its torque at once, a petrol engine a beat
     // later, a carburettor or a diesel later still, and a turbo has to build boost before the last of its shove arrives.
     this.eng = engineOf(rig, gear); this.resp = 0; this.boost = 0;
-    this.ev = this.eng.lay === "ev"; this.box = new Gearbox(rig, this.eng);      // electric by what drives it now, whatever the rig left the factory with
+    this.ev = this.eng.lay === "ev"; this.curve = curveOf(this.eng); this.box = new Gearbox(rig, this.eng, this.curve); this._pull = [1, 1, 1];      // electric by what drives it now, whatever the rig left the factory with
     { const e = this.eng; this.respT = e.lay === "ev" ? 0 : e.fuel === "carb" ? 0.2 : e.fuel === "diesel" ? 0.18 : e.air === "na" ? 0 : 0.09; this.boostT = e.air === "twin" ? 0.32 : e.air === "turbo" ? 0.5 : 0; }
     this.rockMu = opts.rockMu || 1;        // slickrock grips better than loose rock
     // --- what the gear changes
@@ -81,7 +82,8 @@ export class Vehicle {
     // weight on it wanders and answers late; light, low, independent and on low-profile tyres answers at once.
     this.sharp = rig.sharp != null ? rig.sharp : Math.max(0.08, Math.min(1, 0.55 + ((rig.ax || "ss")[0] === "i" ? 0.1 : -0.12) - (tireIn - 30) * 0.018 - (mass - 2000) / 12000 + (rig.cg && rig.cg < 0.6 ? 0.25 : 0)));
     this.steerIn = 0;
-    this.afterburner = has("afterburner") && !rig.pod; this.nitro = 0; this.skid = has("skid-plates"); this.cage = has("roll-cage"); this.snorkel = has("snorkel");
+    this.afterburner = has("afterburner") && !rig.pod; this.rocket = !!rig.rocket || has("thrusters") && !rig.pod;      // the Roadster's cold-gas thrusters, its own or the gear card's
+    this.nitro = 0; this.skid = has("skid-plates"); this.cage = has("roll-cage"); this.snorkel = has("snorkel");
     // --- geometry
     const wb = rig.wb;
     this.a = wb * 0.49; this.b = wb - this.a; this.halfTrack = rig.track / 2;
@@ -215,7 +217,7 @@ export class Vehicle {
     // a locked front axle loads the steering up: the wheel is slower to come round
     // Per rig (this.sharp): a loose rig's steering has a soft centre and answers a beat late, more so the faster it goes
     // (nothing is held back at a crawl, where the tyre must go exactly where it is pointed); a sharp one is direct.
-    const loose = 1 - this.sharp, spK = Math.max(0, Math.min(1, (Math.abs(this.fwdSpeed) - 3) / 9));
+    const loose = 1 - this.sharp, spK = Math.max(0, Math.min(1, (Math.abs(this.fwdSpeed) - 5) / 9));
     const ask = Math.sign(input.steer) * Math.pow(Math.abs(input.steer), 1 + STEER_SOFT * loose * spK), tau = (STEER_LAG0 + STEER_LAG * loose) * spK;
     this.steerIn += (ask - this.steerIn) * (tau > 0 ? Math.min(1, dt / tau) : 1);
     const lim = this.steerLimit(), target = Math.max(-lim, Math.min(lim, this.steerIn)) * maxSteer, rate = Math.min(this.frontLock ? 0.9 : 1.6, Math.max(0.35 * (1 - spK), maxSteer / (STEER_T0 + STEER_T * loose * spK))) * dt;      // centre to full lock: STEER_T0 s in anything at a crawl, up to STEER_T more in a loose rig at speed
@@ -385,14 +387,17 @@ export class Vehicle {
     const dmg = this.zip > 0 ? 0 : this.damage;
     const hurt = dmg > 66 ? 0.72 : dmg > 33 ? 0.88 : 1;
     const ratio = tcLow ? this.low : 1;
-    let Fmax = Math.min(this.tq * ratio / r, this.power / Math.max(vd, 0.6)) * hurt;
+    const paved = world.meta && (world.meta.paved || world.meta.free), vlim = tcLow ? 15 * 2.72 / this.low * (this.ev ? 1.3 : 1) : paved ? this.rig.vmax || Math.max(62, 20 + Math.sqrt(this.power / 1000) * 2.65) : 62;
+    // The most the engine can push with right now: its torque and its power at the revs this gear puts it at (the curve in
+    // powertrain.js, the gear in gearbox.js), through the range. Power builds toward the redline and falls back at a change.
+    const boxTop = tcLow ? vlim : Math.max(50, paved ? vlim : 0), pl = this.box.pull(this.curve, Math.abs(vd), boxTop, this._pull, tcLow);
+    let Fmax = Math.min(this.tq * ratio / r * pl[0], this.power * pl[1] / Math.max(vd, 0.6)) * pl[2] * hurt;
     // The Tumbler's jet: with the pedal on the stop it lights, and doubles the power and the torque.
-    this.jetOn = (!!this.rig.jet || !!this.rig.rocket || this.afterburner) && Math.abs(drive) > 0.96 && this.stalled <= 0;
+    this.jetOn = (!!this.rig.jet || this.rocket || this.afterburner) && drive > 0.96 && this.stalled <= 0;
     if (this.jetOn) Fmax *= 2;
     // Nitrous: while the shot lasts, half as much force again, on the pedal or off the line.
     if (this.nitro > 0) Fmax *= NITRO_GAIN;
     // On a paved circuit a rig runs to the top speed its power would give it (the trails hold everything to 62 m/s).
-    const paved = world.meta && (world.meta.paved || world.meta.free), vlim = tcLow ? 15 * 2.72 / this.low * (this.ev ? 1.3 : 1) : paved ? this.rig.vmax || Math.max(62, 20 + Math.sqrt(this.power / 1000) * 2.65) : 62;
     Fmax *= Math.max(0, Math.min(1, (vlim - vd) / 2));
     // throttle feel by terrain mode
     const expo = this.mode === "rock" ? 1.7 : this.mode === "slippery" ? 1.5 : this.mode === "sand" ? 0.8 : 1.15;
@@ -585,7 +590,13 @@ export class Vehicle {
       // a locked tyre's grip all points against the way it is sliding: sliding forward, it holds almost nothing sideways,
       // so the tail comes round with the steering (a handbrake turn) and catches again as the rig goes sideways
       if (input.handbrake && !wh.front && Math.hypot(vl, vs) > 1) room = Math.min(room, limit * HB_MU * Math.abs(vs) / (Math.hypot(vl, vs) + 0.3));      // the dragged tyre and its partner let the tail come round
-      if (fyw > room) { fyw = room; wh.dLat = -fyw / kLat; } else if (fyw < -room) { fyw = -room; wh.dLat = -fyw / kLat; }
+      // At the limit the grip does not arrive all at once. Above a crawl the last of it builds over LIMIT_SOFT times the
+      // slip (the tread letting go from the back of the patch forward), and a tyre sliding sideways fast holds a little
+      // less than one at its peak: a slide starts gently, says so, and comes back when the driver eases off.
+      { const P = 1 + (LIMIT_SOFT - 1) * Math.max(0, Math.min(1, (Math.abs(vl) - 2) / 6)), slide = Math.max(0, Math.min(1, (Math.abs(vs) - SLIDE_FADE[0]) / (SLIDE_FADE[1] - SLIDE_FADE[0])));
+        const top = room * (1 - (hard ? SLIDE_FADE[2] : SLIDE_FADE[3]) * slide * (P - 1) / (LIMIT_SOFT - 1)), x = Math.abs(fyw) / (top + 1e-6);
+        if (x >= P) { fyw = Math.sign(fyw) * top; wh.dLat = -fyw * P / kLat; }
+        else if (P > 1.001) fyw = Math.sign(fyw) * top * (1 - Math.pow(1 - x / P, P)); }
       wh.slip = Math.min(1, Math.hypot(fxw, fyw) / (limit + 1));
       wh.fy = fyw;
       // add up: load along the ground normal, grip along the ground
@@ -688,8 +699,8 @@ export class Vehicle {
     // ground. And `man`, set by the SpaceX keys (js/gadgets.js), is a flight on the thrusters: a hover, or a jump with a
     // whole turn about one of its axes, levelled and set down gently at the end.
     const mn = this.man;
-    if (this.rig.rocket || this.rig.hover) {
-      if (this.rig.rocket && this.jetOn && !mn) { const k = this.mass * G * 2.2 * (drive < 0 ? -1 : 1) * Math.max(0, Math.min(1, (70 - Math.abs(fwd)) / 8)); Fx += fx0 * k; Fy += fy0 * k; Fz += fz0 * k; }
+    if (this.rocket || this.rig.hover) {
+      if (this.rocket && this.jetOn && !mn) { const k = this.mass * G * 2.2 * (drive < 0 ? -1 : 1) * Math.max(0, Math.min(1, (70 - Math.abs(fwd)) / 8)); Fx += fx0 * k; Fy += fy0 * k; Fz += fz0 * k; }
       let on = 0; for (const wh of W) if (wh.contact) on++;
       if (this.suck && on > 1) { const k = this.mass * G * 0.5; Fx -= ux * k; Fy -= uy * k; Fz -= uz * k; }
       if (mn) {
@@ -789,7 +800,7 @@ export class Vehicle {
     q[0] = qx * ql; q[1] = qy * ql; q[2] = qz * ql; q[3] = qw * ql;
     this._basis();
     // engine note: the gearbox in gearbox.js, only for the tachometer and the sound
-    this.rpm = this.box.step(Math.abs(vd), tcLow ? vlim : Math.max(50, paved ? vlim : 0), thr, input.brake || 0, spinMax, h);
+    this.rpm = this.box.step(Math.abs(vd), boxTop, thr, input.brake || 0, spinMax, h, this.load, tcLow);
     this.gearNo = this.box.g; this.shiftN = this.box.n; this.shiftDir = this.box.dir; this.boxKind = this.box.kind;
   }
 
@@ -830,6 +841,8 @@ const ROLL_FROM = 0.62, ROLL_FULL = 0.95, ROLL_CUT = 0.55;   // side grip given 
 const NITRO_GAIN = 1.5;
 const HB_MU = 0.85;          // a locked, sliding tyre against a rolling one
 const TIRE_KG = 9;          // what an inch of tyre diameter adds over the set of four, kg (33s to 40s: about 60)
+const LIMIT_SOFT = 2;                    // the slip at which side grip peaks, in times the slip a stiff tyre would need (1 at a crawl)
+const SLIDE_FADE = [1.5, 6, 0.08, 0.04]; // sliding sideways between these speeds (m/s) a tyre gives up to this share of its peak, on pavement and off
 const LAT_LOAD = 2;                      // side grip stops growing past this many times the tyre's resting load (at speed)
 const TIP_FROM = 0.3, TIP_FULL = 0.6, TIP_LEAD = 0.3, TIP_CUT = 0.9;   // up on two wheels: lean (rad, plus this many seconds of its roll rate) where the loaded tyres let go, and how much
 const SLIDE_FREE = 0.06, SLIDE_BACK = 1.2;   // steering into a slide: free up to this angle (rad), then lock is taken back at this rate
