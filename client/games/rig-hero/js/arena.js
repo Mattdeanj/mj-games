@@ -8,6 +8,7 @@
 // are still called out.
 import * as THREE from "../vendor/three.module.min.js";
 import { ROCK, ASPHALT } from "./surfaces.js";
+import { CrowdSound, bakeCrowd } from "./crowd-sound.js";
 
 const RUN = 90;                           // a freestyle run, seconds
 const WALL_SLOPE = 1.9, WALL_TOP = 10;    // the bank at the floor's edge: rise per metre out, and where it stops, m
@@ -48,6 +49,7 @@ export class Arena {
     this.air = null; this.land = null; this.wheelie = null; this.nose = null; this.donut = null; this.bike = null; this.outT = 0; this.downT = 0;
     this._f = [0, 0, -1]; this._u = [0, 1, 0]; this._r = [1, 0, 0]; this._have = false;
     this._layout();
+    try { this.crowdLoops = bakeCrowd(); } catch (e) { this.crowdLoops = null; }      // the crowd's voices, made now so the first touch of the gas does not stutter
     this.w.props = this;
     this._build();
   }
@@ -410,8 +412,15 @@ export class Arena {
     if (live) { this.score += got; this.list.push([name, got]); this.chain = CHAIN; this.mult = Math.min(4, this.mult + 0.25); }
     if (this.call) { const c = this.call; c.innerHTML = ""; c.append(el("b", null, name), el("span", null, "+" + got.toLocaleString("en-US"))); c.classList.remove("show"); void c.offsetWidth; c.classList.add("show"); c.classList.toggle("big", !!big); }
     const g = this.g; g.sound.click && g.sound.click(); if (big) this._pyro();
+    // the crowd answers every trick, as loudly as it deserves: a car crushed gets a hand, a backflip in a combo brings the house down
+    if (this.crowd) this.crowd.cheer(0.14 + got / 3400 + (big ? 0.12 : 0));
     if (g.net && big) g.net.event("conquer", { text: name });
     this._keys();
+  }
+  // A jump that did not end on the wheels: the multiplier is lost and the crowd lets you know. The bigger the jump, the bigger the groan.
+  _crash(a) {
+    this.chain = 0; this.mult = 1; this._keys(); this.g.hud.say("That one did not land on its wheels.", 2.5);
+    if (this.crowd) this.crowd.groan(Math.min(1, 0.3 + a.t * 0.22 + (Math.abs(a.pitch) + Math.abs(a.roll)) / TAU * 0.3));
   }
   // Flame pots at the four corners of the floor answer a big trick.
   _pyro() {
@@ -442,7 +451,7 @@ export class Arena {
     // air: from all four wheels leaving the ground to the landing, judged a moment after it
     // the body on the ground is not air: on its side or its roof that is a crash, the right way up it is a hard landing
     const body = v.bodyAt >= 0 && v.time - v.bodyAt < 0.08, down = body && u[1] < 0.4;
-    if (down && this.air) { if (this.air.t > 0.8) { this.chain = 0; this.mult = 1; this._keys(); g.hud.say("That one did not land on its wheels.", 2.5); } this.air = null; }
+    if (down && this.air) { if (this.air.t > 0.8) this._crash(this.air); this.air = null; }
     if (nOn === 0 && !body) {
       if (!this.air) this.air = this.land || { t: 0, h: 0, pitch: 0, roll: 0, yaw: 0 };      // a bounce carries on the jump it came from
       const a = this.air; a.t += dt; a.h = Math.max(a.h, v.p[1] - v.cgH - floorY); a.pitch += dPitch; a.roll += dRoll; a.yaw += dYaw; this.land = null;
@@ -469,7 +478,7 @@ export class Arena {
           if (rolls) this._award(n(rolls) + "Barrel roll", 2000 * rolls, true);
           if (spins && !flips && !rolls) this._award(spins * 180 + " spin", 250 * spins * spins, spins >= 2);
           this._award(a.t > 2 ? "Huge air" : a.t > 1.1 ? "Big air" : "Air", 130 * Math.pow(a.t, 1.4) + 70 * a.h, a.t > 2);
-        } else if (a.t > 0.8) { this.chain = 0; this.mult = 1; this._keys(); g.hud.say("That one did not land on its wheels.", 2.5); }
+        } else if (a.t > 0.8) this._crash(a);
       }
     }
     // held tricks: scored when they end
@@ -497,6 +506,16 @@ export class Arena {
         const P = g.parts; if (P) for (let k = 0; k < 14; k++) P.emit(p.x + (Math.random() - 0.5) * 2, this.y0 + 1 + Math.random() * 0.5, p.z + (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 5, 1.5 + Math.random() * 3, (Math.random() - 0.5) * 5, 0.8, 0.85, 0.9, 0.9, 0.08, 0.9, 9, 0); }
     }
     // over the wall, or left lying on its roof: set it back without being asked
+    // the crowd: there from the first touch of the gas (the game's sound starts then), louder the more is going on
+    { const S = g.sound; if (!this.crowd && S && S.ctx && S.buf && S.master && S.on !== false) { try { this.crowd = new CrowdSound(S.ctx, S.master, S.buf, this.crowdLoops); } catch (e) { this.crowd = null; } }
+      if (this.crowd) { const a = this.air; let ex = this.state === "run" ? 0.06 : 0;
+        if (a && a.t > 0.25) ex = Math.max(ex, 0.2 + a.t * 0.16 + (Math.abs(a.pitch) + Math.abs(a.roll)) / TAU * 0.3 + a.h * 0.02);
+        for (const k of ["wheelie", "nose", "bike"]) if (this[k] && this[k].t > 0.5) ex = Math.max(ex, 0.18 + this[k].t * 0.1);
+        if (this.donut) ex = Math.max(ex, 0.12 + Math.abs(this.donut.a) / TAU * 0.11);
+        ex += (this.mult - 1) * 0.07;
+        // going over on the floor with no jump behind it still gets a groan
+        if (u[1] < 0.15 && this._wasUp && !a) this.crowd.groan(0.35); this._wasUp = u[1] > 0.6 ? true : u[1] < 0.15 ? false : this._wasUp;
+        this.crowd.update(dt, ex); } }
     this.outT = this.out(v.p[0], v.p[2]) > 3.2 ? this.outT + dt : 0;
     this.downT = u[1] < 0.2 && v.speed < 1.5 && !this.air ? this.downT + dt : 0;
     if (this.outT > 0.6 || this.downT > 2.2 || v.p[1] < this.y0 - 20) { this.outT = 0; this.downT = 0; this.upright(); }
@@ -521,9 +540,11 @@ export class Arena {
     if (sum.size) s.append(rows); else s.append(el("p", null, "No tricks landed. Hit the ramps with some speed, or spin it round on the floor."));
     s.append(el("p", "sub", "Tap to close. Start runs it again."));
     s.hidden = false; g.sound.click && g.sound.click(); this._pyro(); this._keys(); this._board(true);
+    if (this.crowd) this.crowd.cheer(0.3 + score / 14000 + (best ? 0.15 : 0));
   }
   dispose() {
     if (this.w.props === this) this.w.props = null;
+    if (this.crowd) this.crowd.dispose();
     this.group.traverse(o => { if (o.geometry) o.geometry.dispose(); }); for (const m of this.mats) m.dispose(); for (const t of this.texs) t.dispose(); this.group.removeFromParent();
     for (const e of [this.bar, this.call, this.card]) if (e) e.remove();
     if (this.g.hud && this.g.hud.root) this.g.hud.root.classList.remove("is-arena");
