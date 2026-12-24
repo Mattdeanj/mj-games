@@ -92,6 +92,10 @@ const TUNE = {
   // engines that only come as swaps (SWAPS in rigs.js)
   "cummins":          { f: [88, 88], ring: 0.028, fm: [[260, 5, 1.2]], tw: 1.5, vol: 1.05 },
   "amg-63":           { f: [80, 95], ring: 0.036, rasp: 0.4, off: 0.2, fm: [[110, 6, 1.1], [480, 4, 1.2]], pops: 0.7, vol: 1.15, lim: "soft", open: 1.2 },   // big, natural, a hard bark
+  // a stock car V8 on open side pipes: a hard-edged roar with a cam lope at idle; and the Supra as built, the 2JZ with
+  // its two small turbos: the same straight-six note as the built swap, quieter, less whistle, no anti-lag
+  "cherry-bomb":      { f: [92, 108], ring: 0.028, rasp: 0.6, bright: 0.8, edge: 0.9, lope: 0.4, off: 0.2, fm: [[125, 5, 1], [640, 4, 1.2]], pops: 0.7, vol: 1.2, lim: "soft", open: 1.35 },
+  "toyota-supra-mk4": { f: [120, 120], rasp: 0.25, bright: 0.8, edge: 0.9, fm: [[400, 4, 1.3], [1050, 3, 1.5]], howl: [900, 0.2], tw: 1, pops: 0.35, lim: "soft", open: 1.1 },
   "predator":         { f: [84, 98], rasp: 0.4, off: 0.18, fm: [[105, 5, 1.1], [460, 4, 1.2]], pops: 0.6, vol: 1.15, lim: "soft", open: 1.2 },
   "2jz":              { f: [120, 120], rasp: 0.3, bright: 0.85, edge: 1, fm: [[420, 4, 1.3], [1100, 4, 1.6]], howl: [900, 0.3], tw: 1.6, bov: "flutter", als: 0.3, pops: 0.7, lim: "hard", open: 1.5, vol: 1.15 },   // a big single turbo: whistle, flutter, a hard six
   // electric: motor note at rest (Hz), how fast it climbs with road speed, the gear mesh above it as a whole-number

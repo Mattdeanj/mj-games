@@ -264,7 +264,7 @@ export const GEAR = [
 ].map(g => ({ id: g[0], name: g[1], drive: g[2], off: !!g[3], own: !!g[4] }));   // own: its picture is in this game's art folder, not Mud, Steel, and Glory's   // off: greyed out, waiting for a job that needs no damage
 // Tyre size and lift are not cards: each rig has its own pick (the garage's two scales), carried with the gear as the ids
 // "tire-<inches>", "lift-<inches>" and "eng-<swap id>" so everything the gear reaches (physics, the model, friends online) gets them too.
-export const TIRE_SIZES = [31, 33, 35, 37, 40], LIFTS = [0, 1, 2, 3];
+export const TIRE_SIZES = [31, 33, 35, 37, 40, 66], LIFTS = [0, 1, 2, 3];
 // Tyre type: what the tread is for. Each row is the grip it has on each ground as a share of an all-terrain's there
 // (ids as in surfaces.js: dirt, rock, sand, mud, snow, grass, gravel, creek bed), `pave` its grip on asphalt as a share
 // of the asphalt's own figure, `sink` how much of the usual settling into soft ground it does (mud, sand, snow), `rr`
@@ -283,7 +283,7 @@ export const TREADS = [
 export const TREAD_BY_ID = Object.fromEntries(TREADS.map(t => [t.id, t]));
 // What each rig leaves the factory on. Most are all-terrains; the rest are named here.
 const STOCK_TREAD = { "grave-digger": "mt", "dune-buggy": "sand", "aston-db5": "street", delorean: "street", "audi-quattro-s1": "street", "lancia-delta-s4": "street",
-  "tesla-roadster": "perf", "porsche-gt3-rs": "perf", "corvette-zr1x": "perf", "red-bull-rb1": "slick", cybertruck: "at" };
+  "tesla-roadster": "perf", "porsche-gt3-rs": "perf", "corvette-zr1x": "perf", "red-bull-rb1": "slick", cybertruck: "at", "cherry-bomb": "slick", "toyota-supra-mk4": "perf" };
 export function stockTread(rig) { return STOCK_TREAD[rig.id] || "at"; }
 // The tyre type a build carries: "tread-<id>" among its gear ids, else the rig's own. The old Mud Tires and Studded
 // Tires cards still read as those types, so an old save or an old room keeps its tyres.
@@ -292,7 +292,7 @@ export function treadOf(rig, gearIds) {
   return TREAD_BY_ID[id] || TREAD_BY_ID[stockTread(rig)];
 }
 export function tireChoices(rig) { return [...new Set([...TIRE_SIZES, rig.tire])].sort((a, b) => a - b); }
-export function fitOf(gearIds) { let tire = 0, lift = 0; for (const g of gearIds || []) { const m = /^(tire|lift)-(\d+(?:\.\d+)?)$/.exec(g); if (m) { if (m[1] === "tire") tire = Math.max(24, Math.min(44, +m[2])); else lift = Math.max(0, Math.min(3, +m[2])); } } return { tire, lift }; }
+export function fitOf(gearIds) { let tire = 0, lift = 0; for (const g of gearIds || []) { const m = /^(tire|lift)-(\d+(?:\.\d+)?)$/.exec(g); if (m) { if (m[1] === "tire") tire = Math.max(24, Math.min(66, +m[2])); else lift = Math.max(0, Math.min(3, +m[2])); } } return { tire, lift }; }
 export function fitIds(rig, fit) { const o = []; if (fit && fit.tire && fit.tire !== rig.tire) o.push("tire-" + fit.tire); if (fit && fit.lift) o.push("lift-" + fit.lift); if (fit && fit.tread && TREAD_BY_ID[fit.tread] && fit.tread !== stockTread(rig)) o.push("tread-" + fit.tread); if (fit && fit.engine && SWAP_BY_ID[fit.engine] && SWAP_BY_ID[fit.engine].own !== rig.id) o.push("eng-" + fit.engine); return o; }
 export const GEAR_BY_ID = Object.fromEntries(GEAR.map(g => [g.id, g]));
 export const DEFAULT_GEAR = ["winch", "traction-boards", "air-lockers", "shovel", "spotter", "drone-survey"];
