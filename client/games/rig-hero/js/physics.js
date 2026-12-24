@@ -25,6 +25,7 @@ import { engineOf, fitOf, treadOf, stockTread, TREAD_BY_ID } from "./rigs.js";
 import { Gearbox } from "./gearbox.js";
 import { curveOf } from "./powertrain.js";
 import { PRESSURES } from "./rigs.js";
+import { kitOf } from "./stock.js";
 
 const G = 9.81;
 const SAMPLE_ANG = [-0.95, -0.5, 0, 0.5, 0.95];
@@ -75,7 +76,9 @@ export class Vehicle {
     // Solid axles roll about their springs, which sit well inboard of the tyres: the axle tilts easily (ROLL_SOLID of an
     // independent axle's stiffness side to side) and reaches a tyre down past full droop as the other side comes up.
     const ax = rig.ax || "ss"; this.solidF = ax[0] === "s"; this.solidR = ax[1] === "s";
-    this.lsd = has("limited-slip-differential");
+    // what the driver can switch: the full kit, or with Stock capability only what the real rig has (js/stock.js)
+    this.kit = kitOf(rig, gear);
+    this.lsd = has("limited-slip-differential") || this.kit.lsd;
     // tyre type (rigs.js TREADS): the rig's own or the garage's pick. `paveK` is what the chassis adds on asphalt over
     // its factory tyres (aero, geometry), so a rig on its stock tyres grips the track exactly as its sheet says.
     { const list = gear ? [...gear] : []; this.tread = treadOf(rig, list); this.mudTires = this.tread.id === "mt"; this.studs = this.tread.id === "snow"; }
@@ -139,7 +142,7 @@ export class Vehicle {
     this.p = [0, 0, 0]; this.q = [0, 0, 0, 1]; this.v = [0, 0, 0]; this.w = [0, 0, 0];
     this.m = new Float64Array(9);                // rotation matrix, columns right / up / back
     // --- the rig card
-    this.tc = "4H"; this.frontLock = false; this.rearLock = false; this.sway = false; this.mode = "auto"; this.pressure = 0;
+    this.tc = this.kit.ranges.indexOf("4H") >= 0 ? "4H" : this.kit.ranges[0]; this.frontLock = false; this.rearLock = false; this.sway = false; this.mode = "auto"; this.pressure = 0;
     this.crawl = false; this.crawlSpeed = 0; this.crawlI = 0; this.turnAssist = false; this.pivotK = 0;      // trail control: on/off, speed step (0 low, 1 medium, 2 high), its integrator
     // --- the rest
     this.damage = 0; this.events = [];
@@ -185,13 +188,14 @@ export class Vehicle {
   }
 
   // The rear locker works in any range, 2H included. The front one needs the front axle driven: 4H or 4L.
-  canLock(front) { return !front || this.tc !== "2H"; }
+  canLock(front) { return (front ? this.kit.fl : this.kit.rl) && (!front || this.tc !== "2H"); }
   // Where a line hooks on: the front (end 1) or rear (end -1) recovery point, in the world.
   hook(end, out) {
     const m = this.m, p = this.p, z = this.noseZ * end;
     out[0] = p[0] + m[3] * this.bumperY + m[6] * z; out[1] = p[1] + m[4] * this.bumperY + m[7] * z; out[2] = p[2] + m[5] * this.bumperY + m[8] * z; return out;
   }
   setTC(tc) {
+    if (this.kit.ranges.indexOf(tc) < 0) return;      // a position this rig does not have
     this.tc = tc;
     if (tc === "2H") { this.frontLock = false; this.sway = false; }
     if (tc !== "4L") this.crawl = false;
@@ -201,6 +205,8 @@ export class Vehicle {
   // How much of full lock the steering can reach: a locked axle binds it up, the front far more than the rear.
   steerLimit() { return (this.frontLock ? LOCK_STEER[0] : 1) * (this.rearLock ? LOCK_STEER[1] : 1); }
   step(dt, input) {
+    // Stock capability: whatever set them (a key, the convoy driver, a friend's rig over the wire), nothing the rig lacks stays on
+    if (this.kit.stock) { const k = this.kit; if (!k.fl) this.frontLock = false; if (!k.rl) this.rearLock = false; if (!k.sway) this.sway = false; if (!k.turn) this.turnAssist = false; if (!k.crawl) this.crawl = false; if (!k.modes) this.mode = "auto"; if (k.ranges.indexOf(this.tc) < 0) this.tc = k.ranges[0]; }
     const n = Math.max(1, Math.round(dt * 240)), h = dt / n;
     // steering eases toward the input, slower at speed
     let maxSteer = this.rig.steer * Math.PI / 180 / (1 + Math.abs(this.fwdSpeed) * 0.045);
@@ -488,7 +494,9 @@ export class Vehicle {
     // traction-control strength: the rig brakes a spinning wheel to push drive across an open axle
     const matched = W.some(wh => wh.contact && SURFACES[wh.surf].terrain && modeDef.matches.indexOf(SURFACES[wh.surf].terrain) >= 0);
     let tbr = this.mode === "auto" ? 1.7 : matched ? 2.6 : 1.35;
+    if (!this.kit.tcs) tbr = 1;      // no traction control: an open axle pulls only as hard as its lighter tyre
     if (this.lsd) tbr = Math.max(tbr, 2.8);
+    if (this.kit.tv) tbr = Math.max(tbr, 4.5);      // a motor for each wheel sends the torque to the tyre with grip
     if (this.crawl && tcLow) tbr = Math.max(tbr, 4.5);
     const A = [0, 0];
     const lock = [this.frontLock, this.rearLock];

@@ -1467,3 +1467,33 @@ engine and gearbox state (`veh.box.x`, revs as a share of redline): `EB_MIN + EB
 60 mph: 0.10 g in 8th, 0.14 g held in 6th; at 30 mph 0.15 g in 5th, 0.22 g held in 3rd (figures include drag and
 rolling resistance). Dropping a gear in the manual mode now slows the rig, and the revs heard are the revs doing it.
 Low range is unchanged.
+
+## Stock capability (owner's ask, 2026-12-24)
+
+By default every rig has the full off-road kit. The Garage has one switch at the head of the Gear section, **Stock
+capability** (`save.stock`). On, the build carries the gear id `stock` (it takes no slot, and rides with `tire-N`,
+`lift-N` and the rest through `App.build`, Change rig and the online room), and the rig keeps only the drivetrain
+controls the real one left the factory with.
+
+- The table is `js/stock.js` (`STOCK`, one entry per rig id): the transfer-case positions it has, front and rear
+  lockers, sway bar disconnect, turn assist, trail or crawl control, terrain modes, traction control, factory
+  limited-slip differentials, and a motor per wheel. Each entry carries `has` (the Garage's line), `src` (the page it
+  was read from, fetched 2026-12-24) and `unsure` (what could not be confirmed and is from memory or a judgement).
+  A rig with no entry keeps the full kit, so a new rig never breaks. The Ranger Raptor and F-150 Raptor R are in the
+  table ahead of their models.
+- `Vehicle.kit` (`kitOf(rig, gear)`) is what the build can switch. `setTC` and `canLock` refuse what is missing, and
+  the top of `step` clears anything the rig lacks, whoever set it (a key, the convoy driver, a friend's rig).
+  A rear-wheel-drive car sits in `2H`, an all-wheel-drive one with no low range in `4H`; the speed readout says RWD or
+  AWD. With no traction control an open axle pulls only as hard as its lighter tyre (`tbr = 1`); a motor per wheel
+  shares torque as if locked.
+- The dashboard (`js/dash.js`) does not build a control the rig lacks: the lever loses its 2H leg on a full-time rig
+  and goes altogether with one range, hero keys and the crawl dial drop out, the terrain row goes, and the plate
+  closes up round what is left (`.dash.stock` in the stylesheet). Keyboard keys for a missing control say so.
+- The Crawl Index of a stock build drops for each missing control (`stockCost` in `js/stats.js`; the weights are a
+  judgement), low range no longer counts in pulling force where there is none, and articulation is measured with the
+  sway bar connected where it cannot be freed.
+- Judgements to know about: optional factory lockers are kept on the Land Cruiser 80 and the Grenadier; suspensions
+  that free their roll bars by themselves (GX 550 E-KDSS, G 63, Defender OCTA, Rivian) get the sway key; the OCTA's
+  self-locking rear differential gets the rear key; trail control needs low range in this game, so the Cybertruck's
+  Trail Assist is left off; four-wheel steering (Hummer EV, Cybertruck) is not modelled.
+- Check: `node client/games/rig-hero/tests/stock.mjs` ("Stock capability check passed.").

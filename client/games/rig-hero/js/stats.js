@@ -40,14 +40,14 @@ function angle(reach, height, r, half) {
 const cache = new Map();
 export function rigStats(rig, gearIds) {
   const key = rig.id + "|" + [...gearIds].sort().join(","); if (cache.has(key)) return cache.get(key);
-  const gear = new Set(gearIds), v = new Vehicle(rig, gear, rampWorld), boost = v.power / (rig.kw * 1000 * 0.85);
+  const gear = new Set(gearIds), v = new Vehicle(rig, gear, rampWorld), kit = v.kit, boost = v.power / (rig.kw * 1000 * 0.85);
   const lb = Math.round((v.mass - 80) / 0.4536 / 10) * 10, hp = Math.round(rig.hp * boost), tire = Math.round(v.r * 2 / 0.0254 * 10) / 10;
   const s = {
-    pull: Math.round(v.tq * v.low / v.r / v.mass / 9.81 * 100) / 100,
+    pull: Math.round(v.tq * (kit.ranges.indexOf("4L") >= 0 ? v.low : 1) / v.r / v.mass / 9.81 * 100) / 100,      // with no low range, first gear in high is all there is
     hp, lbft: Math.round(v.eng && v.eng.swap ? v.eng.lbft * (hp / v.eng.hp) : rig.lbft * boost), lb, p2w: Math.round(hp / (lb / 2000)),
     gc: Math.round(v.clr / 0.0254 * 10) / 10,
     app: angle(rig.fo, v.hApp, v.r), brk: angle(rig.wb / 2, v.hBelly, v.r, true), dep: angle(rig.ro, v.hDep, v.r),
-    tire, travel: Math.round(v.travel * 39.37 * 10) / 10, rti: rti(rig, gear), rtiOn: rti(rig, gear, true),
+    tire, travel: Math.round(v.travel * 39.37 * 10) / 10, rti: rti(rig, gear, !kit.sway), rtiOn: rti(rig, gear, true),      // a sway bar that cannot be freed stays connected for the ramp
     float: Math.round(100 / (v.mass * 9.81 / 4 / (v.r * v.r) * (0.4445 * 0.4445 / 5980))),
     wb: Math.round(rig.wb * 39.37), axles: rig.ax
   };
@@ -55,7 +55,7 @@ export function rigStats(rig, gearIds) {
   if (v.clr === rig.clr && v.r === rig.tire * 0.0127) { s.app = rig.app; s.brk = rig.brk; s.dep = rig.dep; s.gc = rig.gc; }
   else { const b = rigStats(rig, []), k = (x, st, pub) => Math.round((pub + x - st) * 10) / 10; s.app = k(s.app, b._app, rig.app); s.brk = k(s.brk, b._brk, rig.brk); s.dep = k(s.dep, b._dep, rig.dep); s.gc = Math.round((rig.gc + (v.clr - rig.clr) / 0.0254) * 10) / 10; }
   if (!gearIds.length) { s._app = angle(rig.fo, v.hApp, v.r); s._brk = angle(rig.wb / 2, v.hBelly, v.r, true); s._dep = angle(rig.ro, v.hDep, v.r); }
-  s.score = crawlIndex(s, gear);
+  s.score = Math.max(0, crawlIndex(s, gear) - stockCost(kit));
   cache.set(key, s); return s;
 }
 
@@ -68,6 +68,12 @@ export const STAT_ROWS = [
 ];
 // Gear whose help does not show in any number above still makes the build more capable.
 const EXTRA = { "air-lockers": 12, "limited-slip-differential": 14, "mud-tires": 12, "studded-tires": 8, "tread-mt": 12, "tread-snow": 8, "tread-sand": 4, "tread-street": -8, "tread-perf": -14, "tread-slick": -20, "beadlock-wheels": 12, "skid-plates": 14, "roll-cage": 8, snorkel: 10, winch: 16, "traction-boards": 6, shovel: 4, "tow-strap": 4, coilovers: 6 };
+// Stock capability: what a build gives up in the score for each control the real rig never had (the weights are a
+// judgement, like EXTRA above: drive to the front axle and a rear locker count most).
+function stockCost(k) {
+  if (!k.stock) return 0;
+  return (k.ranges.indexOf("4H") < 0 ? 60 : 0) + (k.rl ? 0 : k.tv ? 6 : 30) + (k.fl ? 0 : k.tv ? 4 : 20) + (k.crawl ? 0 : 6) + (k.turn ? 0 : 3) + (k.modes ? 0 : 5) + (k.tcs || k.lsd ? 0 : 15) - (k.lsd ? 8 : 0);
+}
 export function crawlIndex(s, gear) {
   let sum = 0, wsum = 0;
   for (const [k, , lo, hi, , , w] of STAT_ROWS) { if (!w) continue; sum += w * Math.max(0, Math.min(1.15, (s[k] - lo) / (hi - lo))); wsum += w; }

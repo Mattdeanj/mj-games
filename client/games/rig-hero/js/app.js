@@ -11,6 +11,7 @@ import { Game } from "./game.js";
 import { fmtTime } from "./hud.js";
 import { Net, serverBase } from "./net.js";
 import { rigStats, STAT_ROWS, AXLE_NAMES } from "./stats.js";
+import { stockSummary } from "./stock.js";
 
 const ART = window.RH_ART || "../mud-steel-glory/assets/";
 const SAVE = "rig-hero-v1";
@@ -48,7 +49,8 @@ class App {
     this.boot();
   }
   // The gear cards picked plus this rig's own tyre size and lift (see fitIds in rigs.js).
-  build(rigId) { const r = RIG[rigId || this.save.rig]; return this.save.gear.concat(fitIds(r, this.save.fit[r.id])); }
+  // With Stock capability on, "stock" rides along too: the rig keeps only the controls the real one has (js/stock.js).
+  build(rigId) { const r = RIG[rigId || this.save.rig]; return this.save.gear.concat(fitIds(r, this.save.fit[r.id]), this.save.stock ? ["stock"] : []); }
   persist() { try { localStorage.setItem(SAVE, JSON.stringify(Object.assign({}, this.save, { settings: this.settings }))); } catch (e) { /* ignore */ } }
   fit() {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight, cap = this.settings.quality === "low" ? 1 : this.settings.quality === "high" ? 2 : 1.5;
@@ -184,7 +186,7 @@ class App {
       detail.append(el("h3", null, r.name), el("div", "sub", r.trim + " · " + AXLE_NAMES[r.ax]));
       // every number as the rig left the factory, then what the gear on it adds: the bar carries on in red past where
       // stock ended, and the new total is written in red
-      const st = rigStats(r, []), now = rigStats(r, this.build()), up = now.score - st.score;
+      const st = rigStats(r, this.save.stock ? ["stock"] : []), now = rigStats(r, this.build()), up = now.score - st.score;      // with Stock capability on, "stock" is the rig with only its real controls
       const ci = el("div", "ci"), big = el("b", up ? "new" : "", String(now.score)); ci.append(el("span", "ci-lab", "Crawl Index"), big);
       ci.append(el("span", "sub", up ? "stock " + st.score + ", " + (up > 0 ? "+" : "") + up + " from gear" : "stock build"));
       ci.title = "One score for the whole build: pulling force, clearance, angles, tires, articulation, flotation and gear. Conquering a trail with a low score is the bigger flex.";
@@ -201,7 +203,7 @@ class App {
       [...grid.children].forEach(c => c.setAttribute("aria-pressed", c.dataset.id === r.id));
     };
     const extra = []; let open = !!(RIG[this.save.rig] && RIG[this.save.rig].more);
-    RIGS.forEach(r => { const c = el("button", "card-pick"); c.type = "button"; c.dataset.id = r.id; const i = el("img"); i.src = this.rigArt(r); i.alt = ""; i.loading = "lazy"; c.append(i, el("span", null, r.name)); if (r.off) { c.disabled = true; c.classList.add("off"); c.title = "Model not finished yet"; } c.onclick = () => { this.save.rig = r.id; this.persist(); draw(); drawFit(); }; c.hidden = !!r.more && !open; if (r.more) extra.push(c); else grid.append(c); });
+    RIGS.forEach(r => { const c = el("button", "card-pick"); c.type = "button"; c.dataset.id = r.id; const i = el("img"); i.src = this.rigArt(r); i.alt = ""; i.loading = "lazy"; c.append(i, el("span", null, r.name)); if (r.off) { c.disabled = true; c.classList.add("off"); c.title = "Model not finished yet"; } c.onclick = () => { this.save.rig = r.id; this.persist(); draw(); drawFit(); drawStock(); }; c.hidden = !!r.more && !open; if (r.more) extra.push(c); else grid.append(c); });
     // the film and track cars wait under "More", which opens on its own when one of them is the rig in use
     if (extra.length) {
       const more = el("button", "key more-rigs"); more.type = "button";
@@ -232,6 +234,17 @@ class App {
         scale("Tire type", (cur === st ? "Stock: " : "") + t.name + ". " + t.note, TREADS.map(x => x.id), cur, o => [TREAD_BY_ID[o].short, o === st ? "stock" : TREAD_BY_ID[o].name.split(" ")[0].toLowerCase()], o => set("tread", o === st ? "" : o), "fit-tread");
         fitBox.append(this.treadChart(t)); }
     };
+    // Stock capability: one switch at the head of the gear. On, the rig drives with only the drivetrain controls the
+    // real one has, and the line under it says which stay and which go for the rig picked.
+    const stockBox = el("div", "panel stock-row");
+    const drawStock = () => {
+      const r = RIG[this.save.rig], on = !!this.save.stock, s = stockSummary(r); stockBox.innerHTML = "";
+      const sw = el("button", "stock-sw"); sw.type = "button"; sw.setAttribute("role", "switch"); sw.setAttribute("aria-checked", on ? "true" : "false"); sw.setAttribute("aria-label", "Stock capability");
+      sw.onclick = () => { this.save.stock = !this.save.stock; this.persist(); drawStock(); draw(); };
+      stockBox.append(el("h3", null, "Stock capability"), sw);
+      stockBox.append(el("p", "sub", on ? r.name + ": " + s.has : "Off: every rig has the full off-road kit. On: each rig keeps only the controls the real one has."));
+      if (on && (s.keeps.length || s.loses.length)) stockBox.append(el("p", "sub stock-lost", (s.keeps.length ? "Keeps " + s.keeps.join(", ") + ". " : s.drive === "RWD" ? "Rear-wheel drive only. " : "") + (s.loses.length ? "No " + s.loses.join(", ") + "." : "")));
+    };
     const gh = el("h3"), gg = el("div", "gear-grid");
     const drawGear = () => { gh.textContent = "Gear: " + this.save.gear.length + " of " + GEAR_SLOTS + " slots"; [...gg.children].forEach(c => c.setAttribute("aria-pressed", this.save.gear.includes(c.dataset.id))); };
     GEAR.forEach(g => {
@@ -250,7 +263,7 @@ class App {
     // one column: the rigs, then the live picture, which stays at the top of the screen while the numbers, tyres, lift
     // and gear scroll under it, so every change is seen as it is made
     wrap.append(left);
-    this.show(bar, wrap, pic, detail, fitBox, gh, gg); draw(); drawFit(); drawGear();
+    this.show(bar, wrap, pic, detail, fitBox, stockBox, gh, gg); draw(); drawFit(); drawGear(); drawStock();
   }
 
   // The engine's dyno sheet for the build as it stands: torque and horsepower against revs, from the same curve the

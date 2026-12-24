@@ -1,0 +1,107 @@
+// Stock capability (the owner, 2026-12-24): "if something usually doesn't have a front locker, it doesn't have it ...
+// if it's just a rear wheel drive car, then that's all it gets ... if it doesn't have a transfer case, it doesn't have
+// it. If it doesn't have trail control or crawl control, then that disappears."
+// By default every rig has the full off-road kit. With "Stock capability" switched on in the Garage (carried with the
+// gear as the id "stock"), a rig keeps only what the real one left the factory with, from this table.
+//
+//   ranges  the transfer-case positions it has, in the game's terms:
+//             ["2H","4H","4L"]  part-time four-wheel drive with a low range (or one with a 2H position)
+//             ["4H","4L"]       full-time four-wheel drive with a low range (no rear-drive position)
+//             ["4H"]            all-wheel drive, no low range: no transfer-case lever at all
+//             ["2H"]            rear-wheel drive only: no lever at all
+//   fl, rl  a front / rear locking differential the driver can switch
+//   sway    a sway bar the driver can free, or a suspension that frees it by itself off road (the key stands in for it)
+//   turn    a brake-pivot turn assist (Ford's Trail Turn Assist)
+//   crawl   an off-road cruise control that needs low range (Trail Control, Crawl Control, Selec-Speed Control ...)
+//   modes   a terrain-mode selector (G.O.A.T. Modes, Multi-Terrain Select, Terrain Response ...)
+//   tcs     brake traction control that pushes drive across an open axle (off: an open diff spins its light wheel)
+//   lsd     limited-slip or torque-biasing differentials from the factory
+//   tv      a motor for each wheel of an axle (or all four): the torque goes where the grip is, as if locked, with no key
+//   has     one line for the Garage: what it really has, in the maker's own names
+//   src     where it was read (fetched 2026-12-24)
+//   unsure  what could NOT be confirmed from a fetched page and is from memory or a judgement
+const PT = ["2H", "4H", "4L"], FT = ["4H", "4L"], AWD = ["4H"], RWD = ["2H"];
+export const STOCK = {
+  "willys-mb": { ranges: PT, has: "Part-time four-wheel drive, two-speed transfer case. Open differentials, nothing else.",
+    src: "cj3apage.com Spicer 18 page (two-speed case, 1.97:1 low)", unsure: "that the differentials are open is from memory" },
+  "toyota-fj40": { ranges: PT, has: "Part-time four-wheel drive, two-speed transfer case (2.31:1 low). No locking differentials.",
+    src: "uniquecarsandparts.com.au FJ40: \"high and low range\", \"no locking differentials\"" },
+  "chevy-k5": { ranges: PT, has: "Part-time four-wheel drive with the NP205 two-speed case. Open differentials.",
+    src: "ck5.com K5 specifications 1969-1979 (NP205 1.96:1 with a manual gearbox, NP203 full-time with an automatic; limited slip was an option)", unsure: "automatics had full-time four-wheel drive; the manual's part-time case is used here" },
+  "defender-classic": { ranges: FT, has: "Permanent four-wheel drive, two-speed transfer box with a locking centre differential. Open axle differentials.",
+    src: "Wikipedia, Land Rover Defender: \"two-speed transfer gearbox with a lockable centre differential\"; ABS and traction control only on some late trims", unsure: "traction control was an option on the Td5 and is left off" },
+  "toyota-older": { ranges: FT, fl: true, rl: true, has: "Full-time four-wheel drive with low range and a locking centre differential; factory front and rear differential locks.",
+    src: "4x4australia.com.au 80 Series retrospective: full-time 4x4, lockable centre diff, front and rear locks \"standard on VX Sahara and optional on the GXL\"", unsure: "the axle lockers were an option on most 80s; kept because the 80 is known for them" },
+  "humvee": { ranges: FT, lsd: true, has: "Full-time four-wheel drive, two-speed locking transfer case, torque-biasing differentials and geared hubs. No axle lockers.",
+    src: "US Army OD1615 lessons (armyordnance.tpub.com): always in four-wheel drive, three ranges and neutral, \"limited slip (torque biasing) differential\", geared hubs" },
+  "jeep-wrangler-jl": { ranges: FT, fl: true, rl: true, sway: true, crawl: true, tcs: true, has: "Selec-Trac full-time transfer case (4WD Auto, 4H, 4L: no 2H on the 392), Tru-Lok front and rear lockers, electronic sway bar disconnect, Selec-Speed Control.",
+    src: "Stellantis media release 22244 and Hagerty's engineering piece: \"four driver-selectable modes: 4WD Auto, 4WD High, Neutral and 4WD Low\", \"electronic front sway-bar disconnect\", Selec-Speed Control in 4L", unsure: "the release names Tru-Lok lockers on the Dana 44 axles without saying front and rear separately" },
+  "ford-bronco": { ranges: PT, fl: true, rl: true, sway: true, turn: true, crawl: true, modes: true, tcs: true, has: "Advanced 4x4 with automatic engagement, front and rear lockers, stabilizer bar disconnect, Trail Turn Assist, Trail Control, seven G.O.A.T. Modes.",
+    src: "ford.com Bronco Raptor page (locking front and rear axle, Trail Control, Trail Turn Assist, Trail One-Pedal Drive, G.O.A.T. Modes); cjponyparts.com spec table (Performa-Trak lockers, disconnecting sway bar)", unsure: "one source lists only 4H, 4L and 4A; the 2H position is from memory" },
+  "toyota-trd-pro": { ranges: PT, rl: true, sway: true, crawl: true, modes: true, tcs: true, has: "Part-time four-wheel drive with low range, locking rear differential, Stabilizer Disconnect, CRAWL Control, Multi-Terrain Select. No front locker.",
+    src: "Toyota 2025 4Runner sales product guide: TRD Pro \"PT 4WD\", locking rear differential, MTS and CRAWL standard, SDM \"standard on Trailhunter and TRD Pro\"" },
+  "lexus-gx": { ranges: FT, rl: true, sway: true, crawl: true, modes: true, tcs: true, has: "Full-time four-wheel drive with low range and a locking Torsen centre differential, locking rear differential, E-KDSS, Crawl Control, Multi-Terrain Select. No front locker.",
+    src: "Lexus pressroom, 2024 GX: full-time 4WD, Torsen locking centre diff, rear locker and E-KDSS on Overtrail, Crawl Control in L4, MTS", unsure: "E-KDSS frees the stabilizer bars by itself; the sway key stands in for it" },
+  "suzuki-jimny": { ranges: PT, tcs: true, has: "Part-time four-wheel drive with a low-range transfer gear, brake LSD traction control. No lockers.",
+    src: "globalsuzuki.com Jimny: low-range transfer gear, brake LSD traction control, hill descent control, rigid axles", unsure: "the page shows 4L only; 2H and 4H are from memory" },
+  "mercedes-g-class": { ranges: FT, fl: true, rl: true, sway: true, modes: true, tcs: true, has: "Four-wheel drive with low range and three locking differentials, AMG Active Ride Control, Trail, Sand and Rock programs. No crawl control.",
+    src: "Edmunds 2025 AMG G 63 first drive (\"three locking differentials and a low-range four-wheel-drive system\", hydraulic roll stabilization); Mercedes G-Class story page (Trail, Rock and Sand programmes)", unsure: "that the four-wheel drive is permanent is from memory; Active Ride Control frees the roll bars by itself and the sway key stands in for it" },
+  "defender-new": { ranges: FT, rl: true, sway: true, crawl: true, modes: true, tcs: true, has: "Permanent all-wheel drive with low range, active locking centre and rear differentials, 6D Dynamics suspension with no anti-roll bars, Terrain Response. No front locker.",
+    src: "PistonHeads OCTA review: \"selectable high and low range transfer case\", \"anti-roll bars are gone completely, replaced by the 6D Dynamics system\", Terrain Response modes", unsure: "the active rear locker and All Terrain Progress Control are from memory; the rear locker works by itself on the real car" },
+  "rivian-r1t": { ranges: AWD, tv: true, sway: true, modes: true, tcs: true, has: "Four motors, one for each wheel: no transfer case, no low range and no lockers to switch. Drive modes including Rock Crawl.",
+    src: "rivian.com drive systems article: Quad drive modes (All-Terrain, Rock Crawl, Rally, Drift, Soft Sand), \"torque control at each wheel\"", unsure: "no lockers, no low range and the hydraulic roll control (in place of anti-roll bars) are from memory" },
+  "gmc-hummer-ev": { ranges: AWD, fl: true, rl: true, modes: true, tcs: true, has: "Three motors, no low range. Locking front and rear differentials, 4 Wheel Steer and CrabWalk, Extract Mode, Terrain Mode.",
+    src: "gmc.com Hummer EV 2X/3X page: \"electronically locking front- and rear-differentials\", CrabWalk, 4-Wheel Steer, Extract Mode, five drive modes", unsure: "the page is silent on low range (none, from memory); four-wheel steering is not in the game" },
+  "cybertruck": { ranges: AWD, fl: true, tv: true, modes: true, tcs: true, has: "Three motors, no low range. A locking front differential; the two rear motors act as a rear locker by themselves. Overland and Rally modes, Trail Assist.",
+    src: "Tesla Cybertruck owner's manual, Locking Differentials and Off-Road Driving: tri-motor has \"a mechanical front locking differential, and a virtual rear locking differential\" that \"cannot be manually engaged or disengaged\"", unsure: "Trail Assist is real, but this game's trail control needs low range, so it is left off" },
+  "ineos-grenadier": { ranges: FT, fl: true, rl: true, tcs: true, has: "Permanent four-wheel drive, two-speed transfer case (2.5:1) with a locking centre differential, front and rear differential locks. No sway bar disconnect.",
+    src: "Ineos media site, Grenadier Station Wagon: permanent four-wheel drive, centre diff lockable in both ranges, \"front and rear diff locks are standard on Trialmaster models, and optional on all other variants\"", unsure: "the axle lockers are an option below the Trialmaster; kept" },
+  "tumbler": { ranges: RWD, has: "Rear-wheel drive through the four rear tyres. No transfer case, nothing else.",
+    src: "none fetched", unsure: "everything: the film car's rear-wheel drive is from memory" },
+  "aston-db5": { ranges: RWD, has: "Front engine, rear-wheel drive. Nothing else.", src: "Wikipedia, Aston Martin DB5: \"Front-engine, rear-wheel-drive\", live rear axle" },
+  "tesla-roadster": { ranges: RWD, tv: true, tcs: true, has: "Two rear motors: rear-wheel drive, with the torque shared between them by itself.",
+    src: "this game's own Roadster (two rear motors, see rigs.js)", unsure: "everything: the car is not on sale and its layout here is the game's" },
+  "delorean": { ranges: RWD, has: "Rear engine, rear-wheel drive. Nothing else.", src: "Wikipedia, DMC DeLorean: rear-engine, rear-wheel drive" },
+  "grave-digger": { ranges: AWD, fl: true, rl: true, has: "Four-wheel drive through a two-speed gearbox, with both axles locked. No low range.",
+    src: "HowStuffWorks and MotorBiscuit on Monster Jam trucks (two-speed Powerglide, front and rear steering)", unsure: "permanent four-wheel drive and locked axles are from memory" },
+  "unimog": { ranges: PT, fl: true, rl: true, has: "Engageable all-wheel drive, off-road gear group, three differential locks, portal axles, TireControl plus.",
+    src: "mercedes-benz-trucks.com Unimog U 4023/U 5023: \"Engageable all-wheel drive\", \"3 individually engageable differential locks\", \"8-speed EPS transmission with off-road gear group\"" },
+  "dune-buggy": { ranges: RWD, has: "Rear engine, rear-wheel drive on a Beetle floorpan. Nothing else.", src: "none fetched", unsure: "everything: a Beetle-based buggy being rear-wheel drive is from memory" },
+  "audi-quattro-s1": { ranges: AWD, fl: true, rl: true, has: "Permanent four-wheel drive with three locking differentials. No low range.",
+    src: "Audi MediaCenter, the quattro competition models: \"a quattro powertrain with three locking differentials\"" },
+  "lancia-delta-s4": { ranges: AWD, lsd: true, has: "Four-wheel drive through a Ferguson centre differential with a viscous coupling, limited-slip differentials front and rear. No low range.",
+    src: "supercarnostalgia.com Delta S4 Corsa guide: \"central Ferguson differential with viscous coupling\", self-locking differentials on both axles, 30:70 on gravel" },
+  "red-bull-rb1": { ranges: RWD, lsd: true, tcs: true, has: "Rear-wheel drive with a limited-slip differential and traction control.",
+    src: "none fetched", unsure: "everything: rear-wheel drive, the differential and 2005's traction control are from memory" },
+  "porsche-gt3-rs": { ranges: RWD, lsd: true, tcs: true, has: "Rear engine, rear-wheel drive with an electronically controlled differential lock.",
+    src: "none fetched (the page found was behind a paywall)", unsure: "everything: rear-wheel drive and the differential are from memory" },
+  "corvette-zr1x": { ranges: AWD, lsd: true, tcs: true, has: "All-wheel drive: the V8 drives the rear wheels and an electric motor the front. No low range.",
+    src: "GM newsroom, 5 facts about the 2026 Corvette ZR1X: \"an e-axle up front and the LT7 V8 driving the rear\"", unsure: "the electronic limited-slip differential is from memory" },
+  "ford-ranger-raptor": { ranges: PT, fl: true, rl: true, crawl: true, modes: true, tcs: true, has: "Two-speed transfer case with 4A, front and rear locking differentials, Trail Control, drive modes. No sway bar disconnect.",
+    src: "Ford 2024 Ranger Raptor technical specifications: \"2-speed transfer case with 4H, 4L and 4A mode\", \"Electronic locking front and rear differentials\", Trail Control", unsure: "the sheet lists no 2H position (kept, from memory) and does not mention Trail Turn Assist (left off)" },
+  "ford-f150-raptor-r": { ranges: PT, rl: true, lsd: true, turn: true, crawl: true, modes: true, tcs: true, has: "Two-speed automatic four-wheel-drive transfer case (2.64:1 low), locking rear differential, Trail Control, Trail Turn Assist, Trail 1-Pedal Drive. No front locker.",
+    src: "Ford 2024 Raptor and Raptor R technical specifications: \"electronic locking rear differential with 4.10 axle\", \"Trail Control, Trail 1 Pedal Drive, Trail Turn Assist\"", unsure: "the 2H position and the Torsen front differential are from memory" }
+};
+// The Batpod drives its one rear tyre.
+STOCK.batpod = { ranges: RWD, has: "One driven rear tyre.", src: "none", unsure: "everything" };
+
+// Everything, as every rig has had it until now.
+export const FULL_KIT = Object.freeze({ stock: false, ranges: PT, fl: true, rl: true, sway: true, turn: true, crawl: true, modes: true, tcs: true, lsd: false, tv: false });
+const hasId = (gearIds, id) => !!gearIds && (gearIds.has ? gearIds.has(id) : gearIds.indexOf(id) >= 0);
+// What a build can do: the full kit, or with "stock" among its gear ids only what the rig really has. A rig that is
+// not in the table yet keeps the full kit, so a new rig never breaks.
+export function kitOf(rig, gearIds) {
+  const s = hasId(gearIds, "stock") && rig && STOCK[rig.id];
+  if (!s) return FULL_KIT;
+  return { stock: true, ranges: s.ranges, fl: !!s.fl, rl: !!s.rl, sway: !!s.sway, turn: !!s.turn, crawl: !!s.crawl && s.ranges.indexOf("4L") >= 0, modes: !!s.modes, tcs: !!s.tcs, lsd: !!s.lsd, tv: !!s.tv };
+}
+export const DRIVE_NAME = k => k.ranges.length > 1 ? "" : k.ranges[0] === "2H" ? "RWD" : "AWD";
+// The Garage's line under the switch: the controls a rig keeps and the ones it loses.
+export function stockSummary(rig) {
+  const s = STOCK[rig.id]; if (!s) return { has: "Not looked up yet: this rig keeps the full kit.", keeps: [], loses: [], unsure: "" };
+  const k = kitOf(rig, ["stock"]), keeps = [], loses = [];
+  (k.ranges.length > 1 ? keeps : loses).push(k.ranges.length === 3 ? "2H, 4H and 4L" : k.ranges.length === 2 ? "4H and 4L" : "transfer case");
+  if (k.ranges.length === 2) loses.push("2H");
+  [["fl", "front locker"], ["rl", "rear locker"], ["sway", "sway bar disconnect"], ["turn", "turn assist"], ["crawl", /^(toyota|lexus)/.test(rig.id) ? "crawl control" : "trail control"], ["modes", "terrain modes"]].forEach(([p, n]) => (k[p] ? keeps : loses).push(n));
+  return { has: s.has, keeps, loses, unsure: s.unsure || "", drive: DRIVE_NAME(k) };
+}
