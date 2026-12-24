@@ -267,7 +267,7 @@ for (const sx of [-1, 1]) {
   rod(M.trim, [sx * 0.3, 0.88, F + aF + 0.34], [sx * (0.27 + (Math.abs(hub[0]) - 0.35) * 0.5), (0.9 + hub[1] - 0.1) / 2, F + aF + 0.04], 0.045, 10);
 }
 // The carrier plate low between the front tyres, with its lugs and the number plate.
-box(M.trim, 0, yA + 0.012, F + 0.3, 0.44, 0.02, 0.6);
+box(M.trim, 0, yA + 0.01, F + 0.3, 0.44, 0.02, 0.6);
 box(M.trim, 0, yA + 0.06, F + 0.5, 0.36, 0.1, 0.1);
 box(M.plate, 0, yA + 0.06, F + 0.012, 0.26, 0.07, 0.006);
 for (const sx of [-1, 1]) box(M.trim, sx * 0.18, yA + 0.045, F + 0.06, 0.03, 0.06, 0.1);

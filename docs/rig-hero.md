@@ -613,3 +613,12 @@ own render at `art/rigs/<id>.webp` (960x540, made from the in-game model), becau
   It can still pitch end over end on a big drop. Its figures are estimates. The driving model has four wheels, so each
   tyre is two contact points 0.2 m apart; the right-hand wheel node carries the whole tyre.
 - Not done: other players in an online convoy still see the Tumbler after an eject.
+- **Front, second pass** (owner: "you're not getting the front right"): nothing stands ahead of the front tyres but a low
+  carrier plate (it is what the approach angle is measured to, so `fo` stays 0.62); the hull starts at the axle line and
+  the cockpit sits forward between the tyres with a wide V windscreen. `tumbler.mjs` measures from the datum `F0`.
+
+### V8 swap power (owner's rule, 2026-12-24)
+
+"If something has less than 300 horsepower, the V8 swap should double its horsepower": in `physics.js` the card doubles
+power and torque on a rig whose stock `hp` is under 300 (Willys, FJ40, K5, classic Defender, Land Cruiser 80, Humvee,
+Jimny, Grenadier) and adds a third on the rest. Doubling torque as well as power is my reading; he said horsepower.

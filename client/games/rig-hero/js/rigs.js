@@ -145,7 +145,7 @@ export const GEAR = [
   ["roll-cage", "Roll Cage", "Roll it and the rig keeps rolling until it is back on its tyres."],
   ["skid-plates", "Skid Plates", "The belly slides over rock instead of hanging the rig up."],
   ["spotter", "Spotter", "Stands at each obstacle and signals the line: come ahead, driver left or right, stop."],
-  ["v8-swap", "V8 Swap", "A third more power and torque."],
+  ["v8-swap", "V8 Swap", "Double the power and torque on a rig under 300 hp. A third more on the rest."],
   ["gas-cans", "Gas Cans", "Not in use yet.", 1],
   ["drone-survey", "Drone Survey", "Fly the next obstacle from the air before you commit to it."],
   ["rooftop-tent", "Rooftop Tent", "Not in use yet.", 1],
