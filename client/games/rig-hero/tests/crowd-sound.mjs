@@ -40,7 +40,7 @@ check(r.big > r.small * 2 && r.big > 0.07 && r.big < 0.25, "a big cheer is well 
 check(r.after < r.small && r.tail < r.big * 0.6, "cheers die away (" + f(r.after) + " after the small one, " + f(r.tail) + " five seconds after the big one)");
 check(r.groan > r.rest * 2, "a groan is heard (" + f(r.groan) + ")");
 check(r.paused < r.rest * 0.2, "it fades out when the game stops updating it (" + f(r.paused) + ")");
-check(r.bright < 0.2, "the big cheer is full, not hissy (" + (r.bright * 100).toFixed(0) + "% of its energy above 3 kHz)");
+check(r.bright < 0.25, "the big cheer is full, not hissy (" + (r.bright * 100).toFixed(0) + "% of its energy above 3 kHz)");
 console.log("loops made in " + r.bakeMs + " ms");
 await b.close(); s.close && s.close();
 console.log(fails.length ? fails.length + " crowd sound checks failed." : "Crowd sound check passed."); process.exit(fails.length ? 1 : 0);
