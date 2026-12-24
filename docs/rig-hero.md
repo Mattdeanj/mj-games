@@ -1094,3 +1094,12 @@ It must stay original: no lightning bolt, not number 95, nothing taken from that
   car it shows the face at rest. The winch box is not drawn on it (it sat across the face).
 - Checked: `tests/models.mjs` (32 rigs), every mood photographed in the game from the front, five seconds of driving
   with no errors. Not checked: how the moods feel in a real drive (thresholds are guesses), a hit (only forced).
+
+### Toyota Supra Mk4 (2026-12-24)
+
+Asked for by the owner as the orange film car. Built as the real A80 twin turbo (320 hp, 315 lb-ft, 3,417 lb, 100.4 in
+wheelbase, from memory) in orange with tuner parts of this game's own design (front lip, skirts, bonnet vent, alloy
+wing, five-spoke wheels). It carries **no side graphic**: a film car's graphics are not ours to copy, and the
+coordinator gave the owner two choices (orange with an original graphic in other colours, or a green and silver
+original graphic on another body colour). Never green and silver on the orange car. Under More.
+`tools/rig-hero/rigs/toyota-supra-mk4.mjs`. The shape is a first pass: the lamps and nose are the weakest part.
