@@ -171,15 +171,16 @@ export const ENGINES = {
 // from then on (gears, revs, an exhaust); any rig given the Tesla motors drives and sounds electric. `own`: the rig
 // that has this engine from the factory, where it is the stock engine and not offered twice. `voice`: whose voice it
 // has in js/engine-sound.js (TUNE), when that is a rig's.
-// `box`: the gearbox that comes with it (kind and gears, see js/gearbox.js): a swap brings its own box, as the owner asked.
+// `box`: the gearbox that comes with it (kind, gears, its ratios and the gear that tops out, see js/gearbox.js: NV5600, ZF 8HP,
+// AMG Speedshift 7, a close rally six, Tremec TR-9070, a close F1 seven, Getrag V160): a swap brings its own box, as the owner asked.
 export const SWAPS = [
-  { id: "cummins", box: ["manual", 6], short: "Cummins", name: "5.9 L Cummins turbo diesel straight six", hp: 325, lbft: 610, lay: "i6", air: "turbo", fuel: "diesel", idle: 750, red: 3400 },
-  { id: "hemi-392", box: ["auto", 8], short: "392 HEMI", name: "6.4 L 392 HEMI V8", hp: 470, lbft: 470, own: "jeep-wrangler-jl", voice: "jeep-wrangler-jl", lay: "v8", air: "na", fuel: "petrol", idle: 650, red: 6200, pops: true },
-  { id: "amg-63", box: ["auto", 7], short: "AMG 6.3", name: "6.2 L AMG V8 (the M156, badged 6.3)", hp: 518, lbft: 465, lay: "v8", air: "na", fuel: "petrol", idle: 700, red: 7200, pops: true },
-  { id: "audi-i5", box: ["manual", 6], short: "Quattro I5", name: "2.1 L Audi Sport Quattro turbo five", hp: 540, lbft: 435, own: "audi-quattro-s1", voice: "audi-quattro-s1", lay: "i5", air: "turbo", fuel: "petrol", idle: 1100, red: 8000 },
-  { id: "predator", box: ["dct", 7], short: "Predator", name: "5.2 L Ford Predator supercharged V8 (Shelby GT500)", hp: 760, lbft: 625, lay: "v8", air: "na", blower: true, fuel: "petrol", idle: 750, red: 7500, pops: true },
-  { id: "cosworth-v10", box: ["seq", 7], short: "F1 V10", name: "3.0 L Cosworth TJ2005 V10", hp: 915, lbft: 280, own: "red-bull-rb1", voice: "red-bull-rb1", lay: "v10", air: "na", fuel: "petrol", idle: 4000, red: 19000 },
-  { id: "2jz", box: ["manual", 6], short: "2JZ", name: "3.0 L Toyota 2JZ-GTE straight six, built, one big turbo (Supra)", hp: 1000, lbft: 800, lay: "i6", air: "turbo", fuel: "petrol", idle: 950, red: 8200, pops: true },
+  { id: "cummins", box: ["manual", 6, [5.63, 3.38, 2.04, 1.39, 1, 0.73]], short: "Cummins", name: "5.9 L Cummins turbo diesel straight six", hp: 325, lbft: 610, lay: "i6", air: "turbo", fuel: "diesel", idle: 750, red: 3400 },
+  { id: "hemi-392", box: ["auto", 8, [4.714, 3.143, 2.106, 1.667, 1.285, 1, 0.839, 0.667]], short: "392 HEMI", name: "6.4 L 392 HEMI V8", hp: 470, lbft: 470, own: "jeep-wrangler-jl", voice: "jeep-wrangler-jl", lay: "v8", air: "na", fuel: "petrol", idle: 650, red: 6200, pops: true },
+  { id: "amg-63", box: ["auto", 7, [4.38, 2.86, 1.92, 1.37, 1, 0.82, 0.73]], short: "AMG 6.3", name: "6.2 L AMG V8 (the M156, badged 6.3)", hp: 518, lbft: 465, lay: "v8", air: "na", fuel: "petrol", idle: 700, red: 7200, pops: true },
+  { id: "audi-i5", box: ["manual", 6, [3.5, 2.25, 1.68, 1.32, 1.07, 0.89], 6], short: "Quattro I5", name: "2.1 L Audi Sport Quattro turbo five", hp: 540, lbft: 435, own: "audi-quattro-s1", voice: "audi-quattro-s1", lay: "i5", air: "turbo", fuel: "petrol", idle: 1100, red: 8000 },
+  { id: "predator", box: ["dct", 7, [3.25, 2.23, 1.61, 1.24, 1, 0.8, 0.63]], short: "Predator", name: "5.2 L Ford Predator supercharged V8 (Shelby GT500)", hp: 760, lbft: 625, lay: "v8", air: "na", blower: true, fuel: "petrol", idle: 750, red: 7500, pops: true },
+  { id: "cosworth-v10", box: ["seq", 7, [2.85, 2.23, 1.83, 1.55, 1.35, 1.2, 1.09], 7], short: "F1 V10", name: "3.0 L Cosworth TJ2005 V10", hp: 915, lbft: 280, own: "red-bull-rb1", voice: "red-bull-rb1", lay: "v10", air: "na", fuel: "petrol", idle: 4000, red: 19000 },
+  { id: "2jz", box: ["manual", 6, [3.827, 2.36, 1.685, 1.312, 1, 0.793]], short: "2JZ", name: "3.0 L Toyota 2JZ-GTE straight six, built, one big turbo (Supra)", hp: 1000, lbft: 800, lay: "i6", air: "turbo", fuel: "petrol", idle: 950, red: 8200, pops: true },
   { id: "tesla-roadster", short: "Roadster", name: "Tesla Roadster motors (1 MW)", hp: 1341, lbft: 1033, own: "tesla-roadster", voice: "tesla-roadster", lay: "ev" }      // the same figures as the Roadster rig (SPEC)
 ];
 export const SWAP_BY_ID = Object.fromEntries(SWAPS.map(s => [s.id, s]));

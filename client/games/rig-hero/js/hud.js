@@ -172,7 +172,7 @@ export class Hud {
       if (on && this.again._ob !== ob) { this.again._ob = ob; this.again.setAttribute("aria-label", "Retry " + ob.name); } }
     const g = this.g, v = g.veh, km = g.settings.units === "km";
     this.speed.textContent = Math.round(Math.abs(v.fwdSpeed) * (km ? 3.6 : 2.237));
-    this.range.textContent = v.tc + " · " + (v.stalled > 0 ? "stalled" : g.inp && g.inp.reverse ? "R" : v.ev ? "D" : (v.box.manual ? "M" : "D") + v.gearNo);
+    this.range.textContent = v.tc + " · " + (v.stalled > 0 ? "stalled" : g.inp && g.inp.reverse ? "R" : v.ev ? "D" : (v.box.manual ? (v.gearNo ? "M" + v.gearNo : "N") : "D" + v.gearNo));
     this.rpmFill.style.width = (v.rpm * 100).toFixed(0) + "%";
     this.rpm.classList.toggle("red", v.rpm > 0.92);
     this.time.textContent = fmtTime(g.clock);
@@ -215,5 +215,5 @@ export class Hud {
     this.banner.innerHTML = ""; this.banner.append($("b", null, title), $("span", null, sub || ""));
     this.banner.classList.remove("show"); void this.banner.offsetWidth; this.banner.classList.add("show");
   }
-  dispose() { this.root.innerHTML = ""; this.root.hidden = true; this.root.className = ""; }
+  dispose() { if (this.shifter) this.shifter.dispose(); this.root.innerHTML = ""; this.root.hidden = true; this.root.className = ""; }
 }
