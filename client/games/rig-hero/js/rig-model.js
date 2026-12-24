@@ -5,6 +5,7 @@ import * as THREE from "../vendor/three.module.min.js";
 import { GLTFLoader } from "../vendor/GLTFLoader.js";
 import { MUD, SAND, DIRT, GRAVEL } from "./surfaces.js";
 import { gearLooks } from "./gear-looks.js";
+import { tyreSquash } from "./tyre-squash.js";
 
 const detailedIds = new Set(["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx", "mercedes-g-class"]);
 
@@ -290,7 +291,7 @@ export function buildRig(rig, veh, gear, scene) {
     const rl = Math.min(1.84, end - start - 0.12),
       rz = (start + end) / 2,
       ry = Y(roof + 0.1);
-    if (rig.type !== "open" && rig.type !== "cyber" && rig.type !== "tumbler" && rig.type !== "pod") {
+    if (rig.type !== "open" && rig.type !== "cyber" && rig.type !== "tumbler" && rig.type !== "pod" && rig.type !== "db5") {
       if (!rig.rack) for (const sx of [-1, 1]) add(box(0.035, 0.035, rl, sx * w * 0.4, ry, rz), black);
       if (!rig.rack) for (let i = 0; i < 5; i++) add(box(w * 0.8, 0.03, 0.035, 0, ry, rz - rl / 2 + (i * rl) / 4), black);
       if (has("rooftop-tent"))
@@ -367,6 +368,7 @@ export function buildRig(rig, veh, gear, scene) {
       : null;
   // Gear the stock models do not show (portals, tyres, diff covers, scoop, cage).
   const looks = gearLooks({ rig, veh, has, root, body, shell, wheels, axles, finishes, Y });
+  const squash = tyreSquash({ veh, wheels });
   if (detail)
     root.traverse((o) => {
       if (o.isMesh) o.receiveShadow = !o.material.transparent;
@@ -419,6 +421,7 @@ export function buildRig(rig, veh, gear, scene) {
       ax.quaternion.setFromUnitVectors(_x, v2.sub(v1).normalize());
     }
     looks.sync();
+    squash.update();
     detail?.sync(distance, dt);
   }
   function dispose() {

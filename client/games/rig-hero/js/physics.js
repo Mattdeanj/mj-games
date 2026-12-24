@@ -124,6 +124,9 @@ export class Vehicle {
   }
 
   get air() { return PRESSURES[this.pressure].air; }
+  // How far an aired-down tyre sits lower, in metres: the sidewall (44% of the radius) gives 11% of its height at 12 psi.
+  // A 33 in tyre drops 0.45 in at 20 psi, 0.8 in at 12 and just over an inch at 8, and the whole rig comes down with it.
+  get squash() { return this.r * 0.44 * 0.11 * this.air; }
 
   place(x, z, heading) {
     const h = heading / 2;
@@ -214,7 +217,7 @@ export class Vehicle {
       wh.fwx = fwx; wh.fwy = fwy; wh.fwz = fwz; wh.steer = st ? this.steer : 0;
       const cx = p[0] + rx * wh.lx + ux * yw0 + bx * wh.lz, cy = p[1] + ry * wh.lx + uy * yw0 + by * wh.lz, cz = p[2] + rz * wh.lx + uz * yw0 + bz * wh.lz;
       let best = -1e9, bi = 2, bpx = 0, bpy = 0, bpz = 0;
-      const rr = wh.flat ? r * 0.86 : r - 0.018 * airN;
+      const rr = wh.flat ? r * 0.86 : r - this.squash;
       for (let k = 0; k < 5; k++) {
         const s = SAMPLE_SIN[k] * rr, c = SAMPLE_COS[k] * rr;
         const qx = cx + fwx * s - ux * c, qy = cy + fwy * s - uy * c, qz = cz + fwz * s - uz * c;
@@ -289,6 +292,8 @@ export class Vehicle {
       const drop = wh.board ? 0.1 : wh.surf === MUD && this.mudTires ? -0.08 : sd.drop;
       mu *= 1 - drop * Math.min(1, wh.spin / 4);
       if (wh.flat) mu *= 0.55;
+      // an oil slick on the ground (js/gadgets.js): next to no grip for any tyre on it
+      if (world.slicks && world.slicks.length) for (const sl of world.slicks) { const dx = wh.px - sl.x, dz = wh.pz - sl.z; if (dx * dx + dz * dz < sl.r * sl.r) { mu *= 0.28; break; } }
       wh.mu = mu; wh.cap = mu * wh.N * r;
     }
 
@@ -543,7 +548,7 @@ export class Vehicle {
       }
       wn.tension = Tn;
       // the winch motor: with `auto` it reels in on its own; otherwise it only takes up line while you feed in throttle
-      if (!k && wn.pull && Tn < maxPull * 0.98 && (wn.auto || Math.abs(input.drive) > 0.02)) wn.len = Math.max(1.5, wn.len - (wn.auto ? 0.75 : 0.55) * (wn.double ? 0.5 : 1) * h);
+      if (!k && wn.pull && Tn < maxPull * 0.98 && (wn.auto || Math.abs(input.drive) > 0.02)) wn.len = Math.max(1.5, wn.len - (wn.auto ? 0.75 : 0.55) * (wn.double ? 0.5 : 1) * (wn.fast || 1) * h);
       if (Tn > 0) {
         const fX = dx / dist * Tn, fY = dy / dist * Tn, fZ = dz / dist * Tn;
         Fx += fX; Fy += fY; Fz += fZ;
@@ -572,7 +577,17 @@ export class Vehicle {
     // The Batpod never goes over: where it would fall, its tyres roll round the long axis under it and it stays upright.
     if (this.rig.pod) {
       const a = this.podRoll || 0, over = Math.abs(ry) - 0.1;
-      this.podRoll = over > 0 ? a + Math.sign(ry) * Math.min(14, 5 + over * 60) * h : a + Math.max(-6 * h, Math.min(6 * h, Math.round(a / Math.PI) * Math.PI - a));
+      // They also flip half a turn sideways, as in the film, whenever it is thrown about: a sideways slide, full lock
+      // at speed, or the handbrake in a turn. One flip each time, and the next once it has straightened up.
+      const lat = v[0] * m[0] + v[1] * m[1] + v[2] * m[2], st = input ? input.steer || 0 : 0, sp = Math.abs(this.fwdSpeed);
+      const trig = Math.abs(lat) > 0.9 ? Math.sign(lat) : Math.abs(st) > 0.7 && sp > 4 ? Math.sign(st) : input && input.handbrake && Math.abs(st) > 0.25 && sp > 1.5 ? Math.sign(st) : 0;
+      if (over > 0) { this.podRoll = a + Math.sign(ry) * Math.min(14, 5 + over * 60) * h; this.podTo = null; }
+      else {
+        if (trig && !this.podTrig) this.podTo = (Math.round(a / Math.PI) + trig) * Math.PI;
+        const to = this.podTo != null ? this.podTo : Math.round(a / Math.PI) * Math.PI, rate = (this.podTo != null ? 13 : 6) * h;
+        this.podRoll = a + Math.max(-rate, Math.min(rate, to - a)); if (this.podTo != null && Math.abs(to - this.podRoll) < 1e-3) this.podTo = null;
+      }
+      this.podTrig = !!trig;
     }
     wx += lx / this.Ix * h; wy += ly / this.Iy * h; wz += (lz + lzc) / this.Iz * h;
     if (this.rig.pod) wz = -ry * 14;      // whatever pushed it, the frame swings back to level

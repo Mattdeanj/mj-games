@@ -622,3 +622,33 @@ own render at `art/rigs/<id>.webp` (960x540, made from the in-game model), becau
 "If something has less than 300 horsepower, the V8 swap should double its horsepower": in `physics.js` the card doubles
 power and torque on a rig whose stock `hp` is under 300 (Willys, FJ40, K5, classic Defender, Land Cruiser 80, Humvee,
 Jimny, Grenadier) and adds a third on the rest. Doubling torque as well as power is my reading; he said horsepower.
+
+## James Bond's DB5, Q Branch, and the Tumbler's weapons
+
+- The Aston Martin DB5 (`aston-db5`) is a game-only rig built by `tools/rig-hero/db5.mjs`: one smooth lofted surface
+  `surf(s, u)` for the body, with glass, shut lines and the roof hatch as patches of the same surface. Its figures in
+  `js/rigs.js` are from memory (the web search gave no sheet): 282 hp, 288 lb ft, 3,311 lb, 98 in wheelbase. Clearance
+  (5 in) and the angles are estimates. It has no low range. The computer driver needs about 22 lifts back to the trail
+  on Hell's Revenge in it, with four spots it cannot drive: it is a low road car, and that is left as it is.
+- Gadget parts are separate named nodes in the model (`Shield`, `Rams`, `Guns`, `Minis`, `Hatch`, `Passenger`,
+  `PlateF`, `PlateR`, a `Slasher` in each wheel). The exporter drops hidden nodes, so they are exported visible and
+  `js/gadgets.js` hides them. The loader numbers repeated names (`Slasher_1`), so find them by prefix.
+- `js/gadgets.js` (`Gadgets`, made in `game.js` for a rig with `bond` or `jet`) adds one key to the action row, Q Branch
+  or Weapons, that opens a panel of keys. DB5: ejector seat (overhead view for four seconds), revolving plates, machine
+  guns, miniguns, rear shield (stops a blast from behind), oil slick (`world.slicks`; `physics.js` cuts a tyre's grip
+  to 28% on one, for 45 seconds, yours included), smoke, tyre slashers (push a rig alongside away), bumper rams (shove
+  a rig close ahead), tracker map, water jets (wash the grime off you and a rig behind), door phone (next obstacle),
+  champagne (also opens after a clean obstacle), mines. Tumbler: cannons, rockets, mines, stealth (lights out, sound
+  down). Batpod: cannons, machine guns, grapple (a fast winch line fired 24 m ahead). Blasts shove rigs; nothing breaks.
+- Not done: other drivers online do not see or feel any gadget; mines and rockets leave no crater.
+- Reset Tumbler (action row, shown once the Batpod is out) puts a whole Tumbler back where the Batpod stands; Eject
+  works again after it. The Batpod's tyres now also flip half a turn sideways on a slide, full lock above about 9 mph,
+  or the handbrake in a turn (`podTo` in `physics.js`), one flip per event.
+
+## Aired-down tyres
+
+`Vehicle.squash` is how far the tyre sits lower: the sidewall (44% of the radius) gives 11% of its height at 12 psi
+(a 33 in tyre: 0.45 in at 20 psi, 0.8 in at 12, just over 1 in at 8). The physics uses it as the loss of rolling
+radius, so clearance and the belly drop by the same amount (it was a fixed 18 mm). `js/tyre-squash.js` draws it on
+every rig: each wheel part is flattened at the ground and the sidewall bulges above the flat, in the hub's frame, so
+the wheel still turns. Grip and flotation from pressure are unchanged.

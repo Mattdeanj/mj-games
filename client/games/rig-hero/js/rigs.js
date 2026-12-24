@@ -49,7 +49,10 @@ export const RIGS = [
   // angles are read off its proportions. The driving model has one tyre size and four driven wheels: it runs on a 38 in
   // tyre, and `wheelScale` draws the fronts smaller and the rears at 44 in (front, rear). Each rear pair counts as one tyre.
   R("tumbler", "Tumbler", "Dark Knight", { mass: 2350, wb: 3.0, track: 1.95, tire: 38, tq: 13500, kw: 373, low: 2.72, travel: 0.30, clr: 0.33, steer: 30,
-    type: "tumbler", color: "#17181a", fo: 0.62, ro: 1.0, w: 2.2, hood: 0.98, belt: 1.02, roof: 1.5, ws: 0.75, rake: 0.85, tail: 0.6, ev: false, art: true, wheelScale: [0.87, 1.16], openFront: true, snorkelX: 0.66, jet: true })
+    type: "tumbler", color: "#17181a", fo: 0.62, ro: 1.0, w: 2.2, hood: 0.98, belt: 1.02, roof: 1.5, ws: 0.75, rake: 0.85, tail: 0.6, ev: false, art: true, wheelScale: [0.87, 1.16], openFront: true, snorkelX: 0.66, jet: true }),
+  // James Bond's Aston Martin DB5. A road car: low, on narrow tyres, with no low range (low: 1). `bond` turns on its gadgets (js/bond.js).
+  R("aston-db5", "Aston Martin DB5", "007", { mass: 1580, wb: 2.49, track: 1.37, tire: 27, tq: 5200, kw: 210, low: 1, travel: 0.14, clr: 0.13, steer: 33,
+    type: "db5", color: "#b9bdc0", fo: 0.9, ro: 1.18, w: 1.68, hood: 0.93, belt: 0.86, roof: 1.35, ws: 0.85, rake: 0.55, tail: 0.5, ev: false, art: true, bond: true })
 ];
 // Published figures for each rig as it sits in the game (stock, at its tallest ride height where it has air suspension):
 //   [ground clearance in, approach°, breakover°, departure°, horsepower, engine or motor torque lb-ft, curb weight lb, source]
@@ -72,7 +75,8 @@ const SPEC = {
   "gmc-hummer-ev":    [15.9, 49.7, 32.2, 38.4, 1000, 1200, 9063, "GMC Hummer EV pickup, Extract mode"],
   "cybertruck":       [16.0, 39.9, 26,   27.6, 845,  864,  6843, "Tesla Cybertruck off-road guide, Extract height"],
   "ineos-grenadier":  [10.4, 36.2, 28.2, 36.1, 281,  331,  5827, "Ineos Grenadier Station Wagon specification (petrol)"],
-  "tumbler":          [13,   55,   24,   38,   500,  500,  5000, "film car figures (weight, power); clearance, angles and torque est from its proportions"]
+  "tumbler":          [13,   55,   24,   38,   500,  500,  5000, "film car figures (weight, power); clearance, angles and torque est from its proportions"],
+  "aston-db5":        [5,    22,   12,   18,   282,  288,  3311, "Aston Martin DB5 figures from memory (power, torque, weight, size); clearance and angles est"]
 };
 for (const r of RIGS) {
   const [gc, app, brk, dep, hp, lbft, lb, src] = SPEC[r.id];
@@ -83,7 +87,7 @@ for (const r of RIGS) {
 // decides how it articulates: a solid axle see-saws, pushing one tyre down as the other comes up; independent wheels each
 // work alone, so a tyre lifts sooner on crossed-up ground. (Wrangler, Jimny and the classics: solid both ends. Bronco,
 // 4Runner, GX and the current G-Class: independent front, solid rear. Humvee, new Defender and the EVs: independent all round.)
-const AXLES = {"willys-mb": "ss", "toyota-fj40": "ss", "chevy-k5": "ss", "defender-classic": "ss", "toyota-older": "ss", "humvee": "ii", "jeep-wrangler-jl": "ss", "ford-bronco": "is", "toyota-trd-pro": "is", "lexus-gx": "is", "suzuki-jimny": "ss", "mercedes-g-class": "is", "defender-new": "ii", "rivian-r1t": "ii", "gmc-hummer-ev": "ii", "cybertruck": "ii", "ineos-grenadier": "ss", "tumbler": "is"};
+const AXLES = {"willys-mb": "ss", "toyota-fj40": "ss", "chevy-k5": "ss", "defender-classic": "ss", "toyota-older": "ss", "humvee": "ii", "jeep-wrangler-jl": "ss", "ford-bronco": "is", "toyota-trd-pro": "is", "lexus-gx": "is", "suzuki-jimny": "ss", "mercedes-g-class": "is", "defender-new": "ii", "rivian-r1t": "ii", "gmc-hummer-ev": "ii", "cybertruck": "ii", "ineos-grenadier": "ss", "tumbler": "is", "aston-db5": "is"};
 for (const r of RIGS) r.ax = AXLES[r.id];
 // Engines, as each rig is really powered (from memory of the makers' specifications, not a fetched sheet). They set the
 // engine note (js/engine-sound.js) and how the throttle answers (physics.js): cylinders and layout, how it breathes
@@ -107,7 +111,8 @@ export const ENGINES = {
   "gmc-hummer-ev":    { name: "three electric motors", lay: "ev" },
   "cybertruck":       { name: "three electric motors", lay: "ev" },
   "ineos-grenadier":  { name: "3.0 L turbo straight six", lay: "i6", air: "turbo", fuel: "petrol", idle: 650, red: 6500 },
-  "tumbler":          { name: "5.7 L V8", lay: "v8", air: "na", fuel: "petrol", idle: 750, red: 6400, pops: true, jet: true }
+  "tumbler":          { name: "5.7 L V8", lay: "v8", air: "na", fuel: "petrol", idle: 750, red: 6400, pops: true, jet: true },
+  "aston-db5":        { name: "4.0 L straight six, triple carburettors", lay: "i6", air: "na", fuel: "carb", idle: 750, red: 5800 }
 };
 // blower: the belt-driven supercharger the swap wears on the bonnet. It whines with the revs; there is no lag, so air stays "na".
 const SWAP = { name: "V8 swap, supercharged 6.2 L crate V8", lay: "v8", air: "na", blower: true, fuel: "petrol", idle: 700, red: 6400, pops: true };
@@ -120,7 +125,7 @@ export const POD = R("batpod", "Batpod", "Dark Knight", { mass: 400, wb: 1.9, tr
   gc: 8, app: 60, brk: 30, dep: 60, hp: 160, lbft: 120, lb: 700, src: "estimates from the film bike" });
 ENGINES.batpod = { name: "water-cooled twin", lay: "i4", air: "na", fuel: "petrol", idle: 1100, red: 9000 };
 // Rigs that have had the detailed model rebuild. The rest are greyed out on the rig screen until theirs is done.
-export const DETAILED = ["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx", "mercedes-g-class", "cybertruck", "ineos-grenadier", "tumbler"];
+export const DETAILED = ["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx", "mercedes-g-class", "cybertruck", "ineos-grenadier", "tumbler", "aston-db5"];
 for (const r of RIGS) r.off = DETAILED.indexOf(r.id) < 0;
 export const RIG = Object.fromEntries(RIGS.map(r => [r.id, r]));
 RIG.batpod = POD;      // found by id (the engine sound check walks ENGINES), but never listed in the garage

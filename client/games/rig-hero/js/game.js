@@ -10,6 +10,7 @@ import { POD } from "./rigs.js";
 import { Convoy, STRAP_REACH } from "./convoy.js";
 import { RemoteRig, pack, SEND_HZ } from "./remote.js";
 import { Grime } from "./grime.js";
+import { Gadgets } from "./gadgets.js";
 import { Post } from "./post.js";
 const ZOOM_MIN = 0.5, ZOOM_MAX = 2.6;      // pinch: half to about two and a half times the usual camera distance
 import { buildSky, SKIES, Forest, Rocks, buildWater, TrackMap, Weather, Markers, Particles, wheelSpray, Recovery, Spotter, Drone } from "./scenery.js";
@@ -88,6 +89,7 @@ export class Game {
     if (this.convoy) this.convoy.grime = new Grime(this.convoy.model, this.convoy.veh, this._grimeCols[0], this._grimeCols[1]);
     this._spawn(0);
     this.hud = new Hud(this.app.hudEl, this);
+    if (this.rig.bond || this.rig.jet) this.gadgets = new Gadgets(this);
     if (this.net) this._online();
     this.par = meta.length / Math.max(1.6, 4.4 - 0.24 * meta.difficulty);
     // bring the ground in round the trailhead before the first frame
@@ -204,6 +206,7 @@ export class Game {
     wheelSpray(this.parts, v, this.view.pal, dt, this.q);
     this.forest.update(dt, v.p[0], v.p[2]); this.water.update(dt);
     this.tracks.update(v, true); if (this.net) { for (const r of this.remotes.values()) if (r && r.seen) this.tracks.update(r.veh, false); } else if (this.convoy) this.tracks.update(this.convoy.veh, false); this.tracks.flush();
+    if (this.gadgets) this.gadgets.update(dt);
     this.hud.frame(dt);
     this.sound.update(v, false);
   }
@@ -456,8 +459,25 @@ export class Game {
     this.grime = new Grime(this.model, v, this._grimeCols[0], this._grimeCols[1]);
     this.podWheels = ["FL", "FR", "RL", "RR"].map(n => this.model.root.getObjectByName(n)).map(w => w && w.parent && w.parent.parent).filter(Boolean);
     this.sound.start(engineOf(POD, []));
-    this.hud.rebuild && this.hud.rebuild(); if (this.hud.act && this.hud.act.eject) this.hud.act.eject.hidden = true;
+    this.hud.rebuild && this.hud.rebuild(); if (this.hud.act && this.hud.act.eject) { this.hud.act.eject.hidden = true; this.hud.act.untumble.hidden = false; } if (this.gadgets) this.gadgets.podded();
     this.hud.say("Batpod away. The Tumbler is gone.", 4); this._ejecting = false;
+  }
+  // Reset Tumbler: the Batpod is traded back for a whole Tumbler, where the Batpod stands.
+  async resetTumbler() {
+    if (!this.pod || this.done || this._ejecting) return; this._ejecting = true;
+    let asset; try { asset = await loadRig(this.rig); } catch (e) { console.error(e); this._ejecting = false; this.hud.say("The Tumbler would not come back.", 3); return; }
+    const v = this.veh, m = v.m, fx = -m[6], fz = -m[8], heading = Math.atan2(fx, -fz), at = [v.p[0], v.p[2]], keep = { tc: v.tc, mode: v.mode, time: v.time, rain: v.rain };
+    this.scene.remove(this.model.root); if (this.wreck) { this.scene.remove(this.wreck); this.wreck = null; }
+    v.winch = null;
+    const nv = new Vehicle(this.rig, this.gear, this.world, { rockMu: this.world.meta.biome === "slickrock" ? 1.16 : 1 });
+    for (const k of Object.keys(v)) if (!(k in nv)) delete v[k];
+    Object.assign(v, nv, keep); v.place(at[0], at[1], heading);
+    this.pod = false; this.podWheels = null; this.flame = null; this.burn = null; this.jetK = 0;
+    this.model = buildRig(this.rig, v, this.gear, asset); this.scene.add(this.model.root);
+    this.grime = new Grime(this.model, v, this._grimeCols[0], this._grimeCols[1]);
+    this.sound.start(engineOf(this.rig, this.gear));
+    this.hud.rebuild && this.hud.rebuild(); if (this.hud.act && this.hud.act.eject) { this.hud.act.eject.hidden = false; this.hud.act.untumble.hidden = true; } if (this.gadgets) this.gadgets.podded();
+    this.hud.say("The Tumbler is back.", 3); this._ejecting = false;
   }
   _wreck(dt) {
     if (this.wreck && this.wreckT < 40) { this.wreckT += dt; const a = this.wreckAt, R = Math.random, fire = this.wreckT < 14;
@@ -660,7 +680,7 @@ export class Game {
     if (this.post) this.post.render(this.scene, this.camera); else this.renderer.render(this.scene, this.camera);
   }
   dispose() {
-    this.running = false;
+    this.running = false; if (this.gadgets) this.gadgets.dispose();
     const c = this.app.canvas; c.removeEventListener("pointerdown", this._pd); c.removeEventListener("pointermove", this._pm); c.removeEventListener("pointerup", this._pu); c.removeEventListener("pointercancel", this._pu); c.removeEventListener("wheel", this._wh);
     this.gone = true; for (const r of this.remotes.values()) if (r) r.dispose(); this.remotes.clear(); if (this.net) { this.net.onJoined = this.net.onLeft = this.net.onState = this.net.onEvent = this.net.onLink = this.net.onRoster = null; this.convoy = null; }
     for (const k of ["post", "convoy", "model", "view", "forest", "rocks", "water", "tracks", "fall", "markers", "spotter", "droneModel", "parts", "recovery", "sky", "hud"]) if (this[k]) this[k].dispose();
