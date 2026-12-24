@@ -819,6 +819,12 @@ the city's `cities.json` entry turn it on, so Salt Lake is untouched:
   door with a white surround on house fronts, dark painted sign boards on a share of blocks, and a stone cornice.
   The trail's brick line has pale stone edges so it reads on brick paving.
 
+**City trees** (owner: "The trees are still the old poor graphics one in Boston"). Both cities now use the trails'
+leafy trees: `cityTrees()` in `js/scenery.js` builds a street tree (clear trunk, forked limbs, crown of leaf sprays)
+in three shapes with the trails' leaf material, sway and leaf shadows. `city.js` keeps them in 192 m groves; a grove
+within about 130 m of the rig shows the full tree (about 800 triangles), the rest a plain one (about 200), and Low
+quality always the plain one.
+
 ## The drag strip (`js/drag.js`, trail `k3`)
 
 The third entry under Tracks is not a real place: a dead level two-lane strip, 1.55 km long, laid on the Bonneville salt

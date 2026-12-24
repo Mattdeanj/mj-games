@@ -4,6 +4,7 @@
 // level anywhere in town, the blocks stand a kerb above it, and everything here is set on those heights.
 import * as THREE from "../vendor/three.module.min.js";
 import { CityMap } from "./city-map.js";
+import { cityTrees } from "./scenery.js";
 
 const CELL = 16;                      // m, the grid the solid things are found through
 const KEY = (cx, cz) => (cx + 32768) * 65536 + (cz + 32768);
@@ -466,35 +467,27 @@ export class City {
   // ---------------------------------------------------------------- street trees
   _trees() {
     const Y = this.Y, T = this.data.trees, cells = new Map(), soft = this.data.soft ? this.data.soft.trees : undefined;      // from `soft` on they stand on the walked route: drawn, not solid
-    for (let i = 0; i < T.length; i += 2) { const x = T[i] / 10, z = T[i + 1] / 10, k = KEY(Math.floor(x / 256), Math.floor(z / 256)); let c = cells.get(k); if (!c) cells.set(k, c = []); c.push(x, z, soft === undefined || i / 2 < soft ? 1 : 0); }
-    // a crown is a few lumps run together, darker underneath where the light does not reach
-    const crown = new THREE.BufferGeometry();
-    { const P = [], C = [], lumps = [[0, 0, 0, 1, this.low ? 0 : 1], [0.55, -0.18, 0.2, 0.68, 0], [-0.5, -0.1, -0.3, 0.72, 0], [0.05, 0.42, -0.1, 0.66, 0], [-0.1, -0.22, 0.55, 0.6, 0]];
-      for (const [ox, oy, oz, r, det] of lumps.slice(0, this.low ? 3 : 5)) {
-        const g = new THREE.IcosahedronGeometry(r, det), p = g.attributes.position;
-        for (let i = 0; i < p.count; i++) { const h = Math.sin(p.getX(i) * 12.9 + p.getY(i) * 78.2 + p.getZ(i) * 37.7 + ox * 9) * 43758.5, k = 0.86 + 0.28 * (h - Math.floor(h)), y = p.getY(i) * k * 0.9 + oy;
-          P.push(p.getX(i) * k + ox, y, p.getZ(i) * k + oz); const sh = 0.5 + 0.6 * Math.max(0, Math.min(1, (y + 0.9) / 1.8)); C.push(sh, sh, sh); }
-        g.dispose();
-      }
-      crown.setAttribute("position", new THREE.BufferAttribute(new Float32Array(P), 3)); crown.setAttribute("color", new THREE.BufferAttribute(new Float32Array(C), 3)); crown.computeVertexNormals(); }
-    const trunk = new THREE.CylinderGeometry(0.12, 0.19, 1, 6); trunk.translate(0, 0.5, 0);
-    const leaf = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, flatShading: true, vertexColors: true }), bark = new THREE.MeshStandardMaterial({ color: 0x4a3a2c, roughness: 1 }); this.mats.push(leaf, bark);
-    this.geos = [crown, trunk];
+    for (let i = 0; i < T.length; i += 2) { const x = T[i] / 10, z = T[i + 1] / 10, k = KEY(Math.floor(x / 192), Math.floor(z / 192)); let c = cells.get(k); if (!c) cells.set(k, c = []); c.push(x, z, soft === undefined || i / 2 < soft ? 1 : 0); }
+    // the trail's leafy trees: three shapes, a full one near the rig and a plain one further off
+    const K = cityTrees(this.time = { value: 0 }); this.mats.push(K.mat, K.depth); this.geos = [...K.near, ...K.far]; this.groves = [];
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), Pv = new THREE.Vector3(), C = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
     for (const c of cells.values()) {
-      const n = c.length / 3, a = new THREE.InstancedMesh(crown, leaf, n), b = new THREE.InstancedMesh(trunk, bark, n);
-      let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-      for (let i = 0; i < n; i++) {
-        const x = c[i * 3], z = c[i * 3 + 1], h1 = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453, r1 = h1 - Math.floor(h1), h2 = Math.sin(x * 39.34 + z * 11.13) * 24634.63, r2 = h2 - Math.floor(h2);
-        const y = Y(x, z) + 0.08, H = 5.5 + 5 * r1, cr = 1.5 + 1.5 * r2, th = H - cr * 1.25;
-        Q.setFromAxisAngle(up, r1 * 6.28); M.compose(Pv.set(x, y + th + cr * 0.8, z), Q, S.set(cr, cr * 1.05, cr)); a.setMatrixAt(i, M);
-        M.compose(Pv.set(x, y - 0.2, z), Q, S.set(1 + r2, th + cr * 0.6, 1 + r2)); b.setMatrixAt(i, M);
-        a.setColorAt(i, C.setRGB(0.07 + 0.07 * r2, 0.17 + 0.09 * r1, 0.035 + 0.03 * r2));
-        if (c[i * 3 + 2]) this._dot(x, z, 0.24, y + 3);
-        x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); y0 = Math.min(y0, y); y1 = Math.max(y1, y + H);
-      }
-      const sph = new THREE.Sphere(new THREE.Vector3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2 + 5);
-      for (const m of [a, b]) { m.boundingSphere = sph; m.castShadow = !this.low; m.receiveShadow = false; this.group.add(m); }
+      const n = c.length / 3, by = [[], [], []]; let sx = 0, sz = 0;
+      for (let i = 0; i < n; i++) { const x = c[i * 3], z = c[i * 3 + 1]; by[Math.abs(Math.round(x * 3 + z * 7)) % 3].push(i); sx += x; sz += z; }
+      const grove = { x: sx / n, z: sz / n, near: [], far: [] }; this.groves.push(grove);
+      by.forEach((list, v) => {
+        if (!list.length) return;
+        const a = new THREE.InstancedMesh(K.near[v], K.mat, list.length), b = new THREE.InstancedMesh(K.far[v], K.mat, list.length);
+        list.forEach((i, k) => {
+          const x = c[i * 3], z = c[i * 3 + 1], h1 = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453, r1 = h1 - Math.floor(h1), h2 = Math.sin(x * 39.34 + z * 11.13) * 24634.63, r2 = h2 - Math.floor(h2);
+          const y = Y(x, z) + 0.02, sc = 0.95 + 0.55 * r1, w = 0.9 + 0.3 * r2, t = 0.82 + 0.3 * r2;
+          Q.setFromAxisAngle(up, r1 * 6.28); M.compose(Pv.set(x, y, z), Q, S.set(sc * w, sc, sc * w)); a.setMatrixAt(k, M); b.setMatrixAt(k, M);
+          C.setRGB(t * (0.96 + 0.1 * r1), t, t * 0.94); a.setColorAt(k, C); b.setColorAt(k, C);
+          if (c[i * 3 + 2]) this._dot(x, z, 0.24, y + 3);
+        });
+        for (const m of [a, b]) { m.computeBoundingSphere(); m.customDepthMaterial = K.depth; m.castShadow = !this.low; m.receiveShadow = false; this.group.add(m); }
+        a.visible = false; grove.near.push(a); grove.far.push(b);
+      });
     }
   }
 
@@ -683,6 +676,8 @@ export class City {
     const v = game.veh, w = this.world;
     if (!this.map && game.hud) this.map = new CityMap(game, this);      // the Map key, once the rig controls exist
     if (this.data.line && game.markers && game.markers.lineMat.visible) game.markers.lineMat.visible = false;      // the brick line and its arrows mark the way here
+    if (this.groves) { this.time.value += dt; const px = v.p[0], pz = v.p[2];
+      for (const g of this.groves) { const d = Math.hypot(g.x - px, g.z - pz), near = !this.low && d < (g.on ? 150 : 130); if (near !== !!g.on) { g.on = near; for (const m of g.near) m.visible = near; for (const m of g.far) m.visible = !near; } } }
     this.collide(v, game.rig.w * 0.55);
     if (game.convoy && game.convoy.veh && !game.convoy.remote) this.collide(game.convoy.veh, (game.convoyRig ? game.convoyRig.w : game.rig.w) * 0.55);
     this.t += dt; if ((this.t * 2 | 0) !== this._lt) { this._lt = this.t * 2 | 0; this._lights(); }
