@@ -139,6 +139,10 @@ ENGINES.batpod = { name: "water-cooled twin", lay: "i4", air: "na", fuel: "petro
 export const DETAILED = ["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx", "mercedes-g-class", "cybertruck", "ineos-grenadier", "tumbler", "aston-db5", "tesla-roadster",
   "willys-mb", "toyota-fj40", "chevy-k5", "defender-classic", "toyota-older", "humvee", "toyota-trd-pro", "defender-new", "rivian-r1t", "gmc-hummer-ev"];   // these ten: the shared generator plus its detail pass (tools/rig-hero/models.mjs), unlocked on the owner's word 2026-12-24
 for (const r of RIGS) r.off = DETAILED.indexOf(r.id) < 0;
+// The owner's rule: the garage's main list is the off-road rigs. Every other vehicle added since (film cars, track cars)
+// sits under "More", so it is there when looked for and out of the way otherwise. The Grenadier stays in the main list.
+export const MORE = ["tumbler", "aston-db5", "tesla-roadster"];
+for (const r of RIGS) r.more = MORE.indexOf(r.id) >= 0;
 export const RIG = Object.fromEntries(RIGS.map(r => [r.id, r]));
 RIG.batpod = POD;      // found by id (the engine sound check walks ENGINES), but never listed in the garage
 

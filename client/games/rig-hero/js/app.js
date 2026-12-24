@@ -155,7 +155,14 @@ class App {
       detail.append(el("div", "sub stat-note", "Articulation is a ramp test (RTI) run in the game's own suspension with the sway bar disconnected: " + now.rti + ". Connected it is " + now.rtiOn + ", so the Sway key is worth " + Math.round((now.rti / now.rtiOn - 1) * 100) + "% on this rig. Flotation is footprint against weight: higher rides on top of sand, mud and snow."));
       [...grid.children].forEach(c => c.setAttribute("aria-pressed", c.dataset.id === r.id));
     };
-    RIGS.forEach(r => { const c = el("button", "card-pick"); c.type = "button"; c.dataset.id = r.id; const i = el("img"); i.src = this.rigArt(r); i.alt = ""; i.loading = "lazy"; c.append(i, el("span", null, r.name)); if (r.off) { c.disabled = true; c.classList.add("off"); c.title = "Model not finished yet"; } c.onclick = () => { this.save.rig = r.id; this.persist(); draw(); }; grid.append(c); });
+    const extra = []; let open = !!(RIG[this.save.rig] && RIG[this.save.rig].more);
+    RIGS.forEach(r => { const c = el("button", "card-pick"); c.type = "button"; c.dataset.id = r.id; const i = el("img"); i.src = this.rigArt(r); i.alt = ""; i.loading = "lazy"; c.append(i, el("span", null, r.name)); if (r.off) { c.disabled = true; c.classList.add("off"); c.title = "Model not finished yet"; } c.onclick = () => { this.save.rig = r.id; this.persist(); draw(); }; c.hidden = !!r.more && !open; if (r.more) extra.push(c); else grid.append(c); });
+    // the film and track cars wait under "More", which opens on its own when one of them is the rig in use
+    if (extra.length) {
+      const more = el("button", "key more-rigs"); more.type = "button";
+      const show = () => { more.textContent = (open ? "Fewer ▴" : "More · " + extra.length + " ▾"); more.setAttribute("aria-expanded", open ? "true" : "false"); extra.forEach(c => { c.hidden = !open; }); };
+      more.onclick = () => { open = !open; show(); }; grid.append(more, ...extra); show();
+    }
     const gh = el("h3"), gg = el("div", "gear-grid");
     const drawGear = () => { gh.textContent = "Gear: " + this.save.gear.length + " of " + GEAR_SLOTS + " slots"; [...gg.children].forEach(c => c.setAttribute("aria-pressed", this.save.gear.includes(c.dataset.id))); };
     GEAR.forEach(g => {

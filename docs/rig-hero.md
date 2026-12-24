@@ -687,3 +687,26 @@ the flat with it, against 59 without.
 - `js/track.js` draws the road, kerbs where it bends, guard rails and the start line. The rails do not stop a rig.
 - On a paved track a rig's top speed follows its power (`physics.js`, `vlim`); trails still hold everything to 62 m/s.
 - One lap is one run: the clock stops at the finish and the best time is kept like a trail's.
+
+## The drag strip (`js/drag.js`, trail `k3`)
+
+The third entry under Tracks is not a real place: a dead level two-lane strip, 1.55 km long, laid on the Bonneville salt
+flats (`tools/rig-hero/tracks.json`, `drag: true`, `flat: true`; the bake levels it and `meta.drag` switches the game over).
+
+- The progress box is replaced by the strip's keys: 1/8, 1/4, 1/2 (mile) and Start. Start runs the tree: three ambers half
+  a second apart after a random wait, then green. The rig is held on its brakes on the line until it gets throttle.
+- Timing is a real strip's: reaction is green to the nose rolling 0.3 m past the line, elapsed time is from there to the
+  finish line, trap speed is the speed across it. Crossing times are interpolated inside the physics step. Leaving before
+  the green is a red light and loses.
+- The other lane is the convoy rig (the same rig as the player's when none is picked), driven by `Drag._cpu`: brakes until
+  its own reaction (0.16 to 0.46 s), then flat out, holding its lane. Winner is the lower reaction plus elapsed time.
+- Online, whoever presses Start sends `drag` (distance, wait) and every browser runs the same tree; each rig is timed in
+  its own browser and sends `dragdone` (the server's `EVENTS` list in `server/rigRooms.ts` allows both). Lanes are by id order.
+- Best time and trap speed per rig and distance are kept in the save (`save.drag`).
+- Check: drive it with `?trail=k3&hook=1`, `game.drag.start(i, wait)` and
+  `game.tick`. A stock Wrangler 392 runs the quarter in 12.2 s at 110 mph (the real one: about 13.0 at 104).
+
+## The garage's "More" list
+
+Owner's rule (2026-12-24): every vehicle added to the game other than the Grenadier (film cars, track cars) sits under a
+"More" key at the end of the rig list, "so it doesn't take from the off roading experience". `MORE` in `js/rigs.js`.

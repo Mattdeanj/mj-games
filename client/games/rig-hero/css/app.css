@@ -351,3 +351,28 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .touch .gadgets { right: auto; left: calc(6px + var(--safe-l)); bottom: calc(298px + var(--safe-b)); max-width: min(250px, calc(100vw - 12px)); }
 .touch.dash-off .gadgets { left: auto; right: calc(6px + var(--safe-r)); bottom: calc(236px + var(--safe-b)); }
 @media (max-height: 500px) { .gadgets { grid-template-columns: repeat(5, auto); max-width: none; } .touch .gadgets, .touch.dash-off .gadgets { left: auto; right: calc(6px + var(--safe-r)); bottom: calc(200px + var(--safe-b)); max-width: none; } .gadgets .key { font-size: 12px; padding: 6px 6px; } .tracker { top: calc(64px + var(--safe-t)); width: 90px; height: 90px; } }
+
+/* The drag strip: distance keys and Start along the top, the start lights, and the time slip. */
+.is-drag .trailbox, .no-drag { display: none !important; }
+.dragbar { left: calc(8px + var(--safe-l)); top: calc(8px + var(--safe-t)); display: flex; gap: 5px; padding: 5px; border-radius: 10px; background: rgba(16, 14, 11, .72); border: 1px solid var(--line); }
+.dragbar .key { min-height: 34px; min-width: 46px; padding: 6px 9px; font-size: 13px; letter-spacing: .03em; background: var(--panel); white-space: nowrap; }
+.dragbar .key[aria-pressed="true"] { background: var(--amber); color: #14110d; }
+.dragbar .key-go { background: var(--amber); color: #14110d; font-weight: 700; min-width: 68px; }
+.dragbar .key:disabled { opacity: .45; }
+.dragtree { left: 50%; top: calc(122px + var(--safe-t)); transform: translateX(-50%); display: flex; gap: 9px; padding: 8px 12px; border-radius: 22px; background: rgba(10, 9, 8, .86); border: 1px solid var(--line); pointer-events: none !important; }
+.dragtree[hidden], .dragslip[hidden] { display: none; }
+.dragtree i { width: 22px; height: 22px; border-radius: 50%; background: #2a2622; box-shadow: inset 0 0 0 2px #14110d; }
+.dragtree i.a.on { background: #ffb21a; box-shadow: 0 0 14px #ffb21a; }
+.dragtree i.g.on { background: #2cff5a; box-shadow: 0 0 16px #2cff5a; }
+.dragtree i.r.on { background: #ff3a2a; box-shadow: 0 0 16px #ff3a2a; }
+.dragslip { left: 50%; top: calc(170px + var(--safe-t)); transform: translateX(-50%); width: min(350px, calc(100% - 20px)); padding: 10px 12px; border-radius: 10px; background: rgba(20, 17, 13, .93); border: 1px solid var(--amber); font-size: 14px; }
+.dragslip h4 { margin: 0 0 6px; font: 700 17px var(--display); letter-spacing: .08em; text-transform: uppercase; color: var(--amber); }
+.dragslip .rows { display: grid; grid-template-columns: minmax(0, 1.5fr) auto auto auto; gap: 3px 10px; align-items: baseline; }
+.dragslip .rows .h { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; opacity: .75; }
+.dragslip .rows b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dragslip .rows .big { font-weight: 700; font-size: 16px; }
+.dragslip p { margin: 6px 0 0; }
+.dragslip .win { font-weight: 700; color: var(--amber); }
+@media (max-height: 500px) { .dragtree { top: calc(52px + var(--safe-t)); } .dragslip { top: calc(52px + var(--safe-t)); } }
+.more-rigs { grid-column: 1 / -1; min-height: 40px; justify-content: center; text-align: center; letter-spacing: .08em; }
+.card-pick[hidden] { display: none; }

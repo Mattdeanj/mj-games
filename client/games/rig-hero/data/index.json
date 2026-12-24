@@ -298,5 +298,17 @@
   "biome": "prairie",
   "elevMax": 83,
   "approx": false
+ },
+ "k3": {
+  "id": "k3",
+  "length": 1549,
+  "gain": 0,
+  "lidar": 0.0,
+  "bytes": 256804,
+  "lat": 40.762,
+  "lon": -113.9,
+  "biome": "desert",
+  "elevMax": 1285,
+  "approx": false
  }
 }

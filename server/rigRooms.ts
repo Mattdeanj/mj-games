@@ -32,7 +32,7 @@ const STATE_MAX = 48;                   // numbers in one position message
 const STATE_GAP_MS = 30;                // a driver's position messages closer together than this are dropped
 const EVENT_GAP_MS = 150;               // and so are their other messages
 const IDLE_MS = 6 * 60 * 60 * 1000;     // a room nobody has moved in for this long is closed
-const EVENTS = new Set(['strap', 'unstrap', 'conquer', 'finish', 'horn']);
+const EVENTS = new Set(['strap', 'unstrap', 'conquer', 'finish', 'horn', 'drag', 'dragdone']);      // drag: a start on the strip; dragdone: a racer's time
 
 interface Driver { id: string; socket: RigSocket; name: string; rig: string; gear: string[]; userId: number | null; lastState: number; lastEvent: number }
 interface Room { code: string; trail: string; drivers: Map<string, Driver>; created: number; updated: number; nextId: number }
