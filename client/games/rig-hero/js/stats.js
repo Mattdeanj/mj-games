@@ -67,7 +67,7 @@ export const STAT_ROWS = [
   ["tire", "Tires", 26, 41, " in", 1, 0.10], ["travel", "Wheel travel", 6, 17, " in", 1, 0.04], ["rti", "Articulation", 250, 900, " RTI", 0, 0.17], ["float", "Flotation", 50, 135, "", 0, 0.05]
 ];
 // Gear whose help does not show in any number above still makes the build more capable.
-const EXTRA = { "air-lockers": 12, "limited-slip-differential": 14, "mud-tires": 12, "studded-tires": 8, "beadlock-wheels": 12, "skid-plates": 14, "roll-cage": 8, snorkel: 10, winch: 16, "traction-boards": 6, shovel: 4, "tow-strap": 4, coilovers: 6 };
+const EXTRA = { "air-lockers": 12, "limited-slip-differential": 14, "mud-tires": 12, "studded-tires": 8, "tread-mt": 12, "tread-snow": 8, "tread-sand": 4, "tread-street": -8, "tread-perf": -14, "tread-slick": -20, "beadlock-wheels": 12, "skid-plates": 14, "roll-cage": 8, snorkel: 10, winch: 16, "traction-boards": 6, shovel: 4, "tow-strap": 4, coilovers: 6 };
 export function crawlIndex(s, gear) {
   let sum = 0, wsum = 0;
   for (const [k, , lo, hi, , , w] of STAT_ROWS) { if (!w) continue; sum += w * Math.max(0, Math.min(1.15, (s[k] - lo) / (hi - lo))); wsum += w; }

@@ -230,10 +230,8 @@ export const GEAR = [
   ["air-lockers", "Air Lockers", "Lock an axle at any speed. Without them you must slow below 20 mph to lock."],
   ["beadlock-wheels", "Beadlock Wheels", "Adds an 8 psi crawl pressure, and a tyre can't come off the rim."],
   ["coilovers", "Coilovers", "Longer, better-damped suspension: more wheel travel, calmer over bumps."],
-  ["mud-tires", "Mud Tires", "Far more grip in mud. A little less on hard ground."],
   ["limited-slip-differential", "Limited Slip Differential", "With a locker off, the axle still sends some drive to the wheel with grip. Best in sand."],
   ["snorkel", "Snorkel", "Wade deep water without drowning the engine."],
-  ["studded-tires", "Studded Tires", "Far more grip on snow."],
   ["winch", "Winch", "Tap where to hook it. It pulls with throttle or on its own, and a snatch block doubles the pull."],
   ["shovel", "Shovel", "Clears the ground from around buried tyres, as often as you need."],
   ["spare-tire", "Spare Tire", "Not in use yet.", 1],
@@ -253,9 +251,35 @@ export const GEAR = [
 // Tyre size and lift are not cards: each rig has its own pick (the garage's two scales), carried with the gear as the ids
 // "tire-<inches>", "lift-<inches>" and "eng-<swap id>" so everything the gear reaches (physics, the model, friends online) gets them too.
 export const TIRE_SIZES = [31, 33, 35, 37, 40], LIFTS = [0, 1, 2, 3];
+// Tyre type: what the tread is for. Each row is the grip it has on each ground as a share of an all-terrain's there
+// (ids as in surfaces.js: dirt, rock, sand, mud, snow, grass, gravel, creek bed), `pave` its grip on asphalt as a share
+// of the asphalt's own figure, `sink` how much of the usual settling into soft ground it does (mud, sand, snow), `rr`
+// its rolling drag off pavement, and `ci` what it does to the Crawl Index. The figures are this game's estimates from
+// how such tyres are known to behave: paddles dig in sand and skate on rock, slicks are superb on a dry track and
+// helpless on anything loose or wet.
+export const TREADS = [
+  { id: "at",     name: "All-terrain", short: "A/T",    note: "The all-rounder: fair on everything, best at nothing",                       g: [1, 1, 1, 1, 1, 1, 1, 1],                         pave: 0.8,  sink: [1, 1, 1],       rr: 1,    ci: 0 },
+  { id: "mt",     name: "Mud-terrain", short: "Mud",    note: "Big lugs that clear themselves: far more grip in mud, a little less on rock and pavement", g: [1, 0.95, 1.05, 1.6, 1.1, 1.05, 1, 1.05],  pave: 0.74, sink: [0.55, 0.95, 0.9], rr: 1.08, ci: 12 },
+  { id: "snow",   name: "Studded snow", short: "Snow",  note: "Soft rubber and steel studs: far more grip on snow, less on dry ground",       g: [0.95, 0.9, 0.95, 1, 1.8, 1, 0.95, 1],            pave: 0.72, sink: [1, 1, 0.8],     rr: 1.03, ci: 8 },
+  { id: "sand",   name: "Sand paddles", short: "Sand",  note: "Scoops that throw sand and float on it: superb on dunes, poor on rock and pavement", g: [0.9, 0.75, 1.7, 1.15, 1.05, 0.9, 0.85, 0.9], pave: 0.56, sink: [0.9, 0.4, 0.9],   rr: 1.12, ci: 4 },
+  { id: "street", name: "Street",      short: "Street", note: "Quiet road tyres: good on pavement, soon out of their depth off it",          g: [0.85, 0.9, 0.75, 0.6, 0.7, 0.8, 0.85, 0.8],      pave: 0.95, sink: [1.15, 1.15, 1.1], rr: 0.9,  ci: -8 },
+  { id: "perf",   name: "Performance", short: "Sport",  note: "Sticky summer rubber: strong on pavement, poor on dirt, hopeless in mud and snow", g: [0.72, 0.85, 0.6, 0.45, 0.5, 0.65, 0.72, 0.65], pave: 1.15, sink: [1.25, 1.2, 1.2], rr: 0.92, ci: -14 },
+  { id: "slick",  name: "Slicks",      short: "Slicks", note: "No tread at all: the most grip there is on a dry track, next to none off it",  g: [0.55, 0.8, 0.5, 0.35, 0.4, 0.45, 0.55, 0.5],      pave: 1.45, sink: [1.3, 1.25, 1.3], rr: 0.95, ci: -20 }
+];
+export const TREAD_BY_ID = Object.fromEntries(TREADS.map(t => [t.id, t]));
+// What each rig leaves the factory on. Most are all-terrains; the rest are named here.
+const STOCK_TREAD = { "grave-digger": "mt", "dune-buggy": "sand", "aston-db5": "street", delorean: "street", "audi-quattro-s1": "street", "lancia-delta-s4": "street",
+  "tesla-roadster": "perf", "porsche-gt3-rs": "perf", "corvette-zr1x": "perf", "red-bull-rb1": "slick", cybertruck: "at" };
+export function stockTread(rig) { return STOCK_TREAD[rig.id] || "at"; }
+// The tyre type a build carries: "tread-<id>" among its gear ids, else the rig's own. The old Mud Tires and Studded
+// Tires cards still read as those types, so an old save or an old room keeps its tyres.
+export function treadOf(rig, gearIds) {
+  let id = ""; for (const g of gearIds || []) { if (g === "mud-tires") id = id || "mt"; else if (g === "studded-tires") id = id || "snow"; else if (typeof g === "string" && g.slice(0, 6) === "tread-" && TREAD_BY_ID[g.slice(6)]) id = g.slice(6); }
+  return TREAD_BY_ID[id] || TREAD_BY_ID[stockTread(rig)];
+}
 export function tireChoices(rig) { return [...new Set([...TIRE_SIZES, rig.tire])].sort((a, b) => a - b); }
 export function fitOf(gearIds) { let tire = 0, lift = 0; for (const g of gearIds || []) { const m = /^(tire|lift)-(\d+(?:\.\d+)?)$/.exec(g); if (m) { if (m[1] === "tire") tire = Math.max(24, Math.min(44, +m[2])); else lift = Math.max(0, Math.min(3, +m[2])); } } return { tire, lift }; }
-export function fitIds(rig, fit) { const o = []; if (fit && fit.tire && fit.tire !== rig.tire) o.push("tire-" + fit.tire); if (fit && fit.lift) o.push("lift-" + fit.lift); if (fit && fit.engine && SWAP_BY_ID[fit.engine] && SWAP_BY_ID[fit.engine].own !== rig.id) o.push("eng-" + fit.engine); return o; }
+export function fitIds(rig, fit) { const o = []; if (fit && fit.tire && fit.tire !== rig.tire) o.push("tire-" + fit.tire); if (fit && fit.lift) o.push("lift-" + fit.lift); if (fit && fit.tread && TREAD_BY_ID[fit.tread] && fit.tread !== stockTread(rig)) o.push("tread-" + fit.tread); if (fit && fit.engine && SWAP_BY_ID[fit.engine] && SWAP_BY_ID[fit.engine].own !== rig.id) o.push("eng-" + fit.engine); return o; }
 export const GEAR_BY_ID = Object.fromEntries(GEAR.map(g => [g.id, g]));
 export const DEFAULT_GEAR = ["winch", "traction-boards", "air-lockers", "shovel", "spotter", "drone-survey"];
 export const GEAR_SLOTS = 6;

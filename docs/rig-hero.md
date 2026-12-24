@@ -1221,3 +1221,22 @@ Handbrake turn still comes round (Wrangler 60 mph 238 degrees, 180 at 2.4 s). Si
   throttle and, where the rig has no panel of its own, a Thrusters panel (Fly, Jump, Kickflip, Backflip, Flat spin;
   no fans). The DB5, Tumbler and DeLorean keep their own panels and get the rear thrust only. Nozzles in `gear-looks.js`.
 - Thrusters, the Afterburner and the Tumbler's jet no longer fire in reverse (`jetOn` needs forward drive).
+
+## Tyre types (Matt, 12-24)
+
+The Mud Tires and Studded Tires cards are gone. Tyre type is a row in the garage under Engine (`TREADS` in
+`js/rigs.js`): all-terrain, mud-terrain, studded snow, sand paddles, street, performance, slicks. Every rig has a stock
+type (`stockTread`: all-terrain unless named; Grave Digger mud, dune buggy paddles, DB5, DeLorean and the rally cars
+street, Roadster, GT3 RS and ZR1X performance, RB1 slicks). A non-stock pick is `save.fit[rig].tread` and rides in the
+build as the gear id `tread-<id>`; old `mud-tires` / `studded-tires` ids still read as those types.
+
+- Physics: `Vehicle.tread`. Grip on each ground is the surface's all-terrain figure times `tread.g[surface]`; asphalt
+  is `tread.pave` times what the chassis adds over its factory tyres (`rig.pave / stock pave`), so every rig on stock
+  tyres grips pavement as before. `tread.sink` scales how far it settles in mud, sand and snow, `tread.rr` its drag off
+  pavement. Changed for stock rigs: cars on street or performance tyres now have less grip off pavement than a truck
+  on all-terrains (GT3 RS on dirt at 40 mph: 0.50 g on its own tyres, 0.68 g on all-terrains).
+- Measured: Wrangler on asphalt 0.67 g stock, 0.76 performance, 0.81 slicks, 0.52 paddles; on snow 0.27 g stock,
+  0.45 studded. The figures in the table are estimates, not test data.
+- Garage: the row shows the type's note and a bar chart of its grip against an all-terrain (`App.treadChart`).
+- Looks (`js/gear-looks.js`, from `veh.tread`): mud lugs, studs, sand scoops, smooth bands for slicks (one), performance
+  (two grooves) and street (three). Crawl Index: mud +12, snow +8, sand +4, street -8, performance -14, slicks -20.
