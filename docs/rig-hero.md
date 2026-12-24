@@ -890,6 +890,17 @@ file, in the form `bake.py` writes a surveyed trail, and adds its line to `data/
   20, 30 and 40 degree lanes topped with an 18 mph run and 32 ft up the 50, teeter crossed, all eight cars flattened, RTI 239 and
   2 pyramid steps for a driver that does not stop (it rolled the rig both times, which is what the far end of each is for).
 
+### The convoy rig follows the player anywhere (owner, 2026-12-24: "even if you go off the map, they follow you. With the exception being if you told them to go ahead, then they're following the map")
+- This is in the shared `js/convoy.js`, so it holds on every trail, track and city. Behind you (`mode` "follow") the computer steers along
+  your own tracks: `Convoy._track` lays a point every 1.5 m you move and `_drive` aims a little way along them, stopping a gap short of you.
+  Sent ahead (`mode` "lead") it drives the route exactly as before.
+- Left more than 130 m behind, rolled, or after you jump somewhere (reset, Go to, map), it is set down behind you with `placeBehind`:
+  on the route if you are on it, else on the ground behind your rig. `ahead()` (which end the strap hooks to) now goes by where the rig
+  actually is relative to yours.
+- Checked in a browser with a scripted player: in the Playground it left the oval after the player, doubled back, waited 9 m behind and
+  reappeared after a Go to; on t34 it followed 8 m off the trail; sent ahead it went back to the route. Not checked: long drives far
+  from the route on a surveyed trail, where the ground beyond the trail corridor is coarse.
+
 ## The garage's "More" list
 
 Owner's rule (2026-12-24): every vehicle added to the game other than the Grenadier (film cars, track cars) sits under a
