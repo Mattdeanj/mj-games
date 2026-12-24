@@ -12,6 +12,7 @@ import { Grime } from "./grime.js";
 import { Post } from "./post.js";
 import { buildSky, SKIES, Forest, Rocks, buildWater, TrackMap, Weather, Markers, Particles, wheelSpray, Recovery, Spotter, Drone } from "./scenery.js";
 import { Hud, fmtTime } from "./hud.js";
+import { rigStats } from "./stats.js";
 const STILL = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;      // no camera shake or speed zoom then
 
 const DATA = new URL("../data/", import.meta.url).href;
@@ -170,7 +171,7 @@ export class Game {
         const clean = told && !this.obHelp && !round;
         this.obState[this.obNext] = clean ? "done" : round && !this.obHelp ? "byp" : "skip";
         if (told) this.hud.say(clean ? "Conquered: " + ob.name + "." : round && !this.obHelp ? ob.name + ": taken by the easier line." : ob.name + ": passed with a lift back to the trail.", 4);
-        if (clean) { this.sound.click(); if (this.app.conquer) this.app.conquer(this.trailId, ob.name, this.rig.id); if (this.net) this.net.event("conquer", { text: ob.name }); }
+        if (clean) { this.sound.click(); if (this.app.conquer) this.app.conquer(this.trailId, ob.name, this.rig.id, this.ci || (this.ci = rigStats(this.rig, [...this.gear]).score)); if (this.net) this.net.event("conquer", { text: ob.name }); }
         this.obNext++; this.obHelp = false; this.retries = 0;
       }
     }
@@ -526,7 +527,7 @@ export class Game {
   // ---------------------------------------------------------------- rules
   _finish() {
     this.done = true;
-    this.result = { trail: this.trailId, rig: this.rig.id, skipped: !!this.skipped, time: this.clock, resets: this.resets, length: this.world.length, obstacles: this.world.obstacles.length, conquered: this.obState.filter(x => x === "done").length, bypassed: this.obState.filter(x => x === "byp").length };
+    this.result = { trail: this.trailId, rig: this.rig.id, ci: this.ci || (this.ci = rigStats(this.rig, [...this.gear]).score), skipped: !!this.skipped, time: this.clock, resets: this.resets, length: this.world.length, obstacles: this.world.obstacles.length, conquered: this.obState.filter(x => x === "done").length, bypassed: this.obState.filter(x => x === "byp").length };
     if (this.net) this.net.event("finish", { n: [Math.round(this.clock), this.skipped ? 1 : 0] });
     setTimeout(() => this.app.finished(this.result), 1600);
   }

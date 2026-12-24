@@ -66,6 +66,12 @@ for (const r of RIGS) {
   // tq above is this engine torque through first gear, the axle and (for automatics) the converter; weight is curb weight plus a driver
   Object.assign(r, { gc, app, brk, dep, hp, lbft, lb, src, clr: +(gc * 0.0254).toFixed(3), kw: +(hp * 0.7457).toFixed(0), mass: Math.round(lb * 0.4536 + 80) });
 }
+// Axles, front then rear: "s" a solid (beam) axle, "i" independent suspension. This is how each rig is really built, and it
+// decides how it articulates: a solid axle see-saws, pushing one tyre down as the other comes up; independent wheels each
+// work alone, so a tyre lifts sooner on crossed-up ground. (Wrangler, Jimny and the classics: solid both ends. Bronco,
+// 4Runner, GX and the current G-Class: independent front, solid rear. Humvee, new Defender and the EVs: independent all round.)
+const AXLES = {"willys-mb": "ss", "toyota-fj40": "ss", "chevy-k5": "ss", "defender-classic": "ss", "toyota-older": "ss", "humvee": "ii", "jeep-wrangler-jl": "ss", "ford-bronco": "is", "toyota-trd-pro": "is", "lexus-gx": "is", "suzuki-jimny": "ss", "mercedes-g-class": "is", "defender-new": "ii", "rivian-r1t": "ii", "gmc-hummer-ev": "ii", "cybertruck": "ii"};
+for (const r of RIGS) r.ax = AXLES[r.id];
 // Rigs that have had the detailed model rebuild. The rest are greyed out on the rig screen until theirs is done.
 export const DETAILED = ["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx", "mercedes-g-class"];
 for (const r of RIGS) r.off = DETAILED.indexOf(r.id) < 0;

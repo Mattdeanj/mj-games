@@ -7,6 +7,7 @@ import { Sound } from "./audio.js";
 import { Game } from "./game.js";
 import { fmtTime } from "./hud.js";
 import { Net, serverBase } from "./net.js";
+import { rigStats, STAT_ROWS, AXLE_NAMES } from "./stats.js";
 
 const ART = window.RH_ART || "../mud-steel-glory/assets/";
 const SAVE = "rig-hero-v1";
@@ -129,23 +130,26 @@ class App {
     const bar = el("div", "bar"); bar.append(btn("Back", "key-small", () => this.home()), el("h2", null, "Garage"));
     const wrap = el("div", "garage"), left = el("div"); left.style.display = "flex"; left.style.flexDirection = "column"; left.style.gap = "10px";
     const grid = el("div", "rig-grid"), detail = el("div", "panel rig-detail");
-    const max = k => Math.max(...RIGS.map(r => r[k]));
+    const fmt = (x, d) => d ? x.toFixed(d).replace(/\.0+$/, "") : Math.round(x).toLocaleString("en-US");
     const draw = () => {
       const r = RIG[this.save.rig]; detail.innerHTML = "";
       const img = el("img"); img.src = this.rigArt(r); img.alt = r.name;
-      detail.append(img, el("h3", null, r.name), el("div", "sub", r.trim));
-      const stat = (label, frac, text) => { const s = el("div", "stat"), m = el("div", "meter"), i = el("i"); i.style.width = Math.round(frac * 100) + "%"; m.append(i); s.append(el("span", null, label), m, el("b", null, text)); detail.append(s); };
-      stat("Pulling force", r.tq * r.low / (r.tire * 0.0127) / r.mass / 16, Math.round(r.tq * r.low / (r.tire * 0.0127) / r.mass / 9.81 * 10) / 10 + " g");
-      stat("Power", r.hp / max("hp"), r.hp.toLocaleString("en-US") + " hp");
-      stat("Torque", r.lbft / max("lbft"), r.lbft.toLocaleString("en-US") + " lb-ft");
-      stat("Weight", r.lb / max("lb"), r.lb.toLocaleString("en-US") + " lb");
-      stat("Clearance", r.gc / max("gc"), r.gc + " in");
-      stat("Approach", r.app / max("app"), r.app + "°");
-      stat("Breakover", r.brk / max("brk"), r.brk + "°");
-      stat("Departure", r.dep / max("dep"), r.dep + "°");
-      stat("Tires", r.tire / 40, r.tire + " in");
-      stat("Wheel travel", r.travel / max("travel"), (r.travel * 39.37).toFixed(1) + " in");
-      stat("Wheelbase", r.wb / max("wb"), (r.wb * 39.37).toFixed(0) + " in");
+      detail.append(img, el("h3", null, r.name), el("div", "sub", r.trim + " · " + AXLE_NAMES[r.ax]));
+      // every number as the rig left the factory, then what the gear on it adds: the bar carries on in red past where
+      // stock ended, and the new total is written in red
+      const st = rigStats(r, []), now = rigStats(r, this.save.gear), up = now.score - st.score;
+      const ci = el("div", "ci"), big = el("b", up ? "new" : "", String(now.score)); ci.append(el("span", "ci-lab", "Crawl Index"), big);
+      ci.append(el("span", "sub", up ? "stock " + st.score + ", " + (up > 0 ? "+" : "") + up + " from gear" : "stock build"));
+      ci.title = "One score for the whole build: pulling force, clearance, angles, tires, articulation, flotation and gear. Conquering a trail with a low score is the bigger flex.";
+      detail.append(ci);
+      for (const [k, label, lo, hi, unit, d] of STAT_ROWS) {
+        const a = st[k], b = now[k], fa = Math.max(0.02, Math.min(1, (a - lo) / (hi - lo))), fb = Math.max(0.02, Math.min(1, (b - lo) / (hi - lo))), ch = fmt(a, d) !== fmt(b, d);
+        const row = el("div", "stat" + (ch ? " changed" : "")), m = el("div", "meter"), base = el("i"); base.style.width = (Math.min(fa, fb) * 100).toFixed(1) + "%"; m.append(base);
+        if (ch) { const g = el("i", b > a ? "gain" : "loss"); g.style.left = (Math.min(fa, fb) * 100).toFixed(1) + "%"; g.style.width = Math.max(1.5, Math.abs(fb - fa) * 100).toFixed(1) + "%"; m.append(g); }
+        const val = el("b"); if (ch) val.append(el("s", null, fmt(a, d)), " ", el("em", null, fmt(b, d) + unit)); else val.textContent = fmt(a, d) + unit;
+        row.append(el("span", null, label), m, val); detail.append(row);
+      }
+      detail.append(el("div", "sub stat-note", "Articulation is a ramp test (RTI) run in the game's own suspension, sway bar disconnected. Flotation is footprint against weight: higher rides on top of sand, mud and snow."));
       [...grid.children].forEach(c => c.setAttribute("aria-pressed", c.dataset.id === r.id));
     };
     RIGS.forEach(r => { const c = el("button", "card-pick"); c.type = "button"; c.dataset.id = r.id; const i = el("img"); i.src = this.rigArt(r); i.alt = ""; i.loading = "lazy"; c.append(i, el("span", null, r.name)); if (r.off) { c.disabled = true; c.classList.add("off"); c.title = "Model not finished yet"; } c.onclick = () => { this.save.rig = r.id; this.persist(); draw(); }; grid.append(c); });
@@ -154,7 +158,7 @@ class App {
     GEAR.forEach(g => {
       const c = el("button", "card-pick gear-pick"); c.type = "button"; c.dataset.id = g.id; const i = el("img"); i.src = ART + "gear/prints/" + g.id + ".webp"; i.alt = ""; i.loading = "lazy"; if (g.off) { c.disabled = true; c.classList.add("off"); }
       const d = el("div"); d.append(el("b", null, g.name), el("small", null, g.drive)); c.append(i, d);
-      c.onclick = () => { const k = this.save.gear.indexOf(g.id); if (k >= 0) this.save.gear.splice(k, 1); else if (this.save.gear.length < GEAR_SLOTS) this.save.gear.push(g.id); else { gh.textContent = "All " + GEAR_SLOTS + " slots are full. Take one off first."; return; } this.persist(); drawGear(); };
+      c.onclick = () => { const k = this.save.gear.indexOf(g.id); if (k >= 0) this.save.gear.splice(k, 1); else if (this.save.gear.length < GEAR_SLOTS) this.save.gear.push(g.id); else { gh.textContent = "All " + GEAR_SLOTS + " slots are full. Take one off first."; return; } this.persist(); drawGear(); draw(); };
       gg.append(c);
     });
     // the convoy rig: a second rig the computer drives along with you
@@ -257,7 +261,7 @@ class App {
   _log(tid) { const l = this.save.log; return l[tid] || (l[tid] = { names: [], clean: {}, runs: 0, rigs: {} }); }
   logStart(tid, names) { this._log(tid).names = names; this.persist(); }
   // an obstacle driven clean: kept the moment it happens, so it counts even if the run is not finished
-  conquer(tid, name, rig) { const c = this._log(tid).clean, e = c[name] || (c[name] = { rig, n: 0, rigs: [] }); e.n++; if (!e.rigs.includes(rig)) e.rigs.push(rig); this.persist(); }
+  conquer(tid, name, rig, ci) { const c = this._log(tid).clean, e = c[name] || (c[name] = { rig, n: 0, rigs: [] }); e.n++; if (!e.rigs.includes(rig)) e.rigs.push(rig); if (ci && !(e.ci <= ci)) { e.ci = ci; e.ciRig = rig; } this.persist(); }
   rigName(id) { const r = RIG[id]; return r ? r.name : id; }
   logbook() {
     const cat = this.catalog, log = this.save.log, built = cat.trails.filter(t => t.built);
@@ -279,9 +283,10 @@ class App {
       head.append(title, bt); c.append(head);
       const times = Object.entries(l.rigs).sort((a, b) => a[1] - b[1]);
       if (times.length > 1) c.append(el("div", "sub", "By rig: " + times.map(([r, s]) => this.rigName(r) + " " + fmtTime(s)).join(" · ")));
+      if (l.flex) c.append(el("div", "sub log-flex", "Biggest flex: finished in the " + this.rigName(l.flex.rig) + " at Crawl Index " + l.flex.ci));
       if (l.names.length) {
         const ul = el("ul", "log-obs");
-        l.names.forEach(n => { const e = l.clean[n], li = el("li", e ? "done" : ""); li.append(el("span", "mark", e ? "✓" : "○"), el("span", null, n), el("span", "sub", e ? (e.rigs || [e.rig]).map(r => this.rigName(r)).join(", ") : "not yet")); ul.append(li); });
+        l.names.forEach(n => { const e = l.clean[n], li = el("li", e ? "done" : ""); li.append(el("span", "mark", e ? "✓" : "○"), el("span", null, n), el("span", "sub", e ? (e.rigs || [e.rig]).map(r => this.rigName(r)).join(", ") + (e.ci ? " · CI " + e.ci : "") : "not yet")); ul.append(li); });
         c.append(ul);
       }
       const f = el("div", "foot"); f.append(btn("Drive", "key-amber key-small", () => this.drive(t.id))); c.append(f);
@@ -294,10 +299,10 @@ class App {
     // a run with a skip in it is not a time: the obstacles driven clean still count
     const isBest = !r.skipped && (!best || !best.time || r.time < best.time);
     if (isBest) this.save.best[r.trail] = { time: Math.round(r.time), rig: r.rig };
-    if (!r.skipped) { l.runs++; if (!(l.rigs[r.rig] <= r.time)) l.rigs[r.rig] = Math.round(r.time); }
+    if (!r.skipped) { l.runs++; if (!(l.rigs[r.rig] <= r.time)) l.rigs[r.rig] = Math.round(r.time); if (r.ci && !(l.flex && l.flex.ci <= r.ci)) l.flex = { ci: r.ci, rig: r.rig }; }
     this.persist();
     const dl = el("dl", "result"), row = (a, b, cls) => { const dt = el("dt", cls, a), dd = el("dd", cls, b); dl.append(dt, dd); };
-    row("Distance", (r.length / 1609.34).toFixed(1) + " miles"); row("Time", fmtTime(r.time) + (r.skipped ? " (not counted: you skipped ahead)" : isBest && best && best.time ? " · new best, was " + fmtTime(best.time) : isBest ? " · first time on record" : best && best.time ? " · best " + fmtTime(best.time) : ""), "total"); if (r.obstacles) row("Obstacles conquered", r.conquered + " of " + r.obstacles + (r.bypassed ? " (" + r.bypassed + " by the easier line)" : "")); row("Put back on the trail", r.resets + (r.resets === 1 ? " time" : " times"));
+    row("Distance", (r.length / 1609.34).toFixed(1) + " miles"); if (r.ci) row("Rig", this.rigName(r.rig) + " · Crawl Index " + r.ci + (!r.skipped && l.flex && l.flex.ci === r.ci && l.runs > 1 ? " · your lowest yet on this trail" : "")); row("Time", fmtTime(r.time) + (r.skipped ? " (not counted: you skipped ahead)" : isBest && best && best.time ? " · new best, was " + fmtTime(best.time) : isBest ? " · first time on record" : best && best.time ? " · best " + fmtTime(best.time) : ""), "total"); if (r.obstacles) row("Obstacles conquered", r.conquered + " of " + r.obstacles + (r.bypassed ? " (" + r.bypassed + " by the easier line)" : "")); row("Put back on the trail", r.resets + (r.resets === 1 ? " time" : " times"));
     this.openSheet(el("p", "kicker", t.name + " · " + this.stateName(t.state)), el("h2", null, "Trail complete"), dl,
       (() => { const row2 = el("div", "row"); row2.append(btn("Pick another trail", "key-amber", () => { this.closeSheet(); this.quit(); }), btn("Drive it again", "", () => { this.closeSheet(); this.drive(r.trail); }), btn("Logbook", "", () => { this.closeSheet(); this.quit(); this.logbook(); })); return row2; })());
   }

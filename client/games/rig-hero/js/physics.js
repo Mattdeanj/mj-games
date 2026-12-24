@@ -40,7 +40,12 @@ export class Vehicle {
     if (has("roll-cage")) mass += 40;
     if (has("skid-plates")) mass += 50;
     this.mass = mass; this.r = tireIn * 0.0254 / 2; this.clr = clr; this.travel = travel; this.tq = tq; this.power = kw * 1000 * 0.85; this.low = low;
-    this.zeta = has("coilovers") ? 0.46 : 0.36;
+    // a light rig is sprung and damped for its weight, but its tyres and axles are not that much lighter: it skips and
+    // hops over rough ground where a heavy one stays planted
+    this.zeta = (has("coilovers") ? 0.46 : 0.36) * Math.max(0.82, Math.min(1.14, Math.pow(mass / 2300, 0.22)));
+    // Solid axles roll about their springs, which sit well inboard of the tyres: the axle tilts easily (ROLL_SOLID of an
+    // independent axle's stiffness side to side) and reaches a tyre down past full droop as the other side comes up.
+    const ax = rig.ax || "ss"; this.solidF = ax[0] === "s"; this.solidR = ax[1] === "s";
     this.lsd = has("limited-slip-differential");
     this.mudTires = has("mud-tires"); this.studs = has("studded-tires");
     this.airLockers = has("air-lockers"); this.beadlocks = has("beadlock-wheels");
@@ -62,6 +67,7 @@ export class Vehicle {
       const k = mass * G * share / this.cs;
       this.wheels.push({
         front, left, lx: left ? -this.halfTrack : this.halfTrack, lz: front ? -this.a : this.b,
+        rf: (front ? this.solidF : this.solidR) ? ROLL_SOLID : 1, ext: (front ? this.solidF : this.solidR) ? travel * 0.45 : 0,
         k, damp: 2 * this.zeta * Math.sqrt(k * mass * share), nStatic: mass * G * share,
         c: this.cs, cPrev: this.cs, N: 0, contact: false, mu: 0.7, surf: 0, spin: 0, sink: 0, dLat: 0, dLong: 0,
         wet: 0, clog: 0, px: 0, py: 0, pz: 0, nx: 0, ny: 1, nz: 0, vl: 0, vs: 0, fx: 0, fy: 0, cap: 0, roll: 0, steer: 0, water: 0, board: false, flat: false,
@@ -203,7 +209,11 @@ export class Vehicle {
         if (need > best) { best = need; bi = k; bpx = qx; bpy = qy; bpz = qz; }
       }
       wh.cPrev = wh.c;
-      if (best <= 0) { wh.contact = false; wh.c = 0; wh.N = 0; wh.cap = 0; wh.cx = cx; wh.cy = cy; wh.cz = cz; wh.water = 0; continue; }
+      if (best <= -wh.ext) {
+        // in the air. On a solid axle the tyre hangs lower the more the other side is pushed up
+        const hang = wh.ext ? -Math.min(wh.ext, Math.max(0, W[i ^ 1].c) * (1 - wh.rf) / (1 + wh.rf)) : 0;
+        wh.contact = false; wh.c = hang; wh.N = 0; wh.cap = 0; wh.cx = cx + ux * hang; wh.cy = cy + uy * hang; wh.cz = cz + uz * hang; wh.water = 0; continue;
+      }
       wh.contact = true; wh.c = best;
       const cc = Math.min(best, this.travel + 0.04);
       wh.cx = cx + ux * cc; wh.cy = cy + uy * cc; wh.cz = cz + uz * cc;
@@ -226,7 +236,11 @@ export class Vehicle {
       if (!wh.contact) continue;
       const other = W[i ^ 1];
       const cdot = Math.max(-6, Math.min(6, (wh.c - wh.cPrev) / h));
-      let F = wh.k * Math.min(wh.c, this.travel) + wh.damp * cdot * (cdot < 0 ? 1.5 : 1);
+      // spring: an independent wheel works alone. A solid axle shares: the pair's average travel carries the load and
+      // their difference is resisted only ROLL_SOLID as much, so the low tyre keeps weight on it far longer
+      const g = Math.min(wh.c, this.travel); let Fs = wh.k * g;
+      if (wh.rf < 1) { const lim = -g * (1 - wh.rf) / (1 + wh.rf); let go = other.contact ? Math.min(other.c, this.travel) : lim; if (go < lim) go = lim; Fs = wh.k * ((g + go) * 0.5 + wh.rf * (g - go) * 0.5); }
+      let F = Fs + wh.damp * cdot * (cdot < 0 ? 1.5 : 1);
       F += (wh.front ? arbF : arbR) * (Math.min(wh.c, this.travel) - Math.min(other.c, this.travel)) * 0.5;
       if (wh.c > this.travel) {
         const over = wh.c - this.travel;
@@ -404,10 +418,13 @@ export class Vehicle {
         fxw += fb;
       } else wh.dLong = 0;
       // rolling drag: soft ground, sunk tyres, deep water
-      const soft = wh.board ? 0 : sd.soft * (1 - 0.6 * airN);
+      // ground pressure: the load on this tyre against its footprint (which grows with the tyre). A light rig on big
+      // tyres floats over sand, mud and snow; a heavy one on small tyres cuts in. 1 is a 5,100 lb rig on 35s.
+      const gp = Math.max(0.55, Math.min(1.9, wh.N / (r * r) * GP_REF));
+      const soft = wh.board ? 0 : sd.soft * (1 - 0.6 * airN) * (sd.soft > 0.4 ? gp : 1);
       // sand carries a tyre that keeps moving and swallows one that crawls; mud and snow drag harder the faster you push through
       const av = Math.abs(vl), surfDrag = wh.board ? 0 : wh.surf === SAND ? -sd.rr * 0.3 * Math.min(1, av / 7) : wh.surf === MUD ? 0.011 * Math.min(av, 8) : wh.surf === SNOW ? 0.005 * Math.min(av, 10) : 0;
-      let rr = surfDrag + sd.rr * (1 - sd.float * airN) + (sd.soft < 0.2 ? 0.012 * air : 0) + Math.min(0.5, 1.0 * wh.sink / r) + (wh.flat ? 0.12 : 0);
+      let rr = surfDrag + sd.rr * (1 - sd.float * airN) * (sd.soft > 0.4 && !wh.board ? 0.35 + 0.65 * gp : 1) + (sd.soft < 0.2 ? 0.012 * air : 0) + Math.min(0.5, 1.0 * wh.sink / r) + (wh.flat ? 0.12 : 0);
       fxw -= N * rr * vl / (Math.abs(vl) + 0.25);
       if (wh.water > 0.05) fxw -= vl * Math.abs(vl) * 260 * Math.min(wh.water, 1.0) + vl * 120 * wh.water;
       // a locked axle drags its tyres round a corner
@@ -565,6 +582,8 @@ export class Vehicle {
   stuck(input) { return Math.abs(input.drive) > 0.4 && Math.abs(this.fwdSpeed) < 0.25; }
 }
 
+const ROLL_SOLID = 0.5;                  // a solid axle's side-to-side stiffness, as a share of an independent one's
+const GP_REF = 0.4445 * 0.4445 / 5980;   // 1 / (load per tyre over radius squared) for the reference rig
 const BOARD = { mu: 1.05, rr: 0.02, soft: 0, air: 0, float: 0, lat: 1, drop: 0.1, terrain: null };
 
 function qmul(a, b) {

@@ -497,3 +497,23 @@ simulated twice, so nothing can disagree about who climbed what.
   process needs the Socket.IO Redis adapter or sticky rooms; a public room list or invites; voice or quick chat;
   reporting and name filtering; cheating is not policed (a driver's own browser says where their rig is and what it
   conquered, fine among friends, not for public leaderboards).
+
+## Axles, articulation, weight and the Crawl Index (owner asked 2026-12-23)
+- `AXLES` in `js/rigs.js` (`rig.ax`, front then rear, `s` solid or `i` independent) is how each rig is really built.
+- Physics (`js/physics.js`): an independent wheel's spring works alone. A solid axle's pair share: their average travel
+  carries the load, their difference is resisted only `ROLL_SOLID` (0.5) as much, and a tyre can reach `ext` (0.45 of
+  travel) below full droop as the other side comes up. So a solid axle keeps weight on the low tyre far longer and an
+  open differential keeps driving; an independent rig lifts a tyre sooner and needs its lockers. With lockers held off
+  the Wrangler now clears more obstacles than before (Hell's Revenge 4 of 5, was 2 of 5; Hell's Gate still needs them).
+- Weight: `gp` is load per tyre over footprint (radius squared), 1 for a 5,100 lb rig on 35s. On sand, mud and snow it
+  scales how fast and deep a spinning tyre digs and the drag of the ground. Damping scales gently with mass
+  (`zeta`), so a light rig skips where a heavy one stays planted. Power to weight was already in the drive model.
+- `js/stats.js`: `rigStats(rig, gear)` builds the real `Vehicle` and reads its numbers, so gear that changes the driving
+  changes the readout. Articulation is a ramp travel index measured in the physics (one front tyre raised until
+  another unloads, sway bar disconnected). Published clearance and angles are shown as published for a stock rig; a
+  lift or bigger tyres add the worked-out gain.
+- Crawl Index (`crawlIndex`, my working name): weights in `STAT_ROWS` (pull 13, power to weight 8, clearance 14,
+  approach 9, breakover 9, departure 6, tyres 10, travel 4, articulation 17, flotation 5) scaled to about 900, plus
+  fixed points for gear whose help is not in a number (`EXTRA`). Stock: Willys 246, Jimny 252, Wrangler 444, Bronco 439.
+  The logbook keeps the lowest index that finished each trail and conquered each obstacle ("Biggest flex").
+- Garage readout: amber bar for stock, red continuing for what gear adds (hatched red for a loss), new total in red.

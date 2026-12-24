@@ -318,3 +318,20 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .net-code { flex: 0 0 5.2em; text-align: center; letter-spacing: 0.22em; text-transform: uppercase; }
 .net-msg { min-height: 1.3em; color: var(--amber); font-size: 14px; margin: 0; }
 .net-in { -webkit-user-select: text; user-select: text; touch-action: manipulation; }
+
+/* ---- garage readout: stock, then what the gear adds in red; the Crawl Index ---- */
+.stat { grid-template-columns: 92px 1fr minmax(62px, auto); }
+.stat b { white-space: nowrap; }
+.stat b s { color: var(--dim); text-decoration: none; font-weight: 500; }
+.stat b s::after { content: " \2192"; }
+.stat b em { color: #ff7a66; font-style: normal; }
+.meter { position: relative; }
+.meter i { position: absolute; left: 0; top: 0; }
+.meter i.gain { background: #ff5a44; border-radius: 0 99px 99px 0; box-shadow: -1.5px 0 0 #14110d; }
+.meter i.loss { background: repeating-linear-gradient(90deg, rgba(255, 90, 68, .75) 0 3px, transparent 3px 6px); border-radius: 0 99px 99px 0; }
+.ci { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 0 10px; padding: 8px 10px; border-radius: 8px; background: rgba(241, 232, 214, .06); box-shadow: inset 0 0 0 1px rgba(224, 163, 58, .35); }
+.ci-lab { font: 700 13px/1 var(--display); letter-spacing: .12em; text-transform: uppercase; color: var(--amber); }
+.ci b { font: 700 34px/1 var(--display); color: var(--bone); grid-row: span 2; align-self: center; font-variant-numeric: tabular-nums; }
+.ci b.new { color: #ff7a66; }
+.stat-note { font-size: 12.5px; line-height: 1.35; }
+.log-flex { color: var(--amber); }
