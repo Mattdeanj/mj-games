@@ -1670,3 +1670,43 @@ wing, five-spoke wheels). It carries **no side graphic**: a film car's graphics 
 coordinator gave the owner two choices (orange with an original graphic in other colours, or a green and silver
 original graphic on another body colour). Never green and silver on the orange car. Under More.
 `tools/rig-hero/rigs/toyota-supra-mk4.mjs`. The shape is a first pass: the lamps and nose are the weakest part.
+## Stock capability (owner's ask, 2026-12-24)
+
+By default every rig has the full off-road kit. The Garage has one switch at the head of the Gear section, **Stock
+capability** (`save.stock`). On, the build carries the gear id `stock` (it takes no slot, and rides with `tire-N`,
+`lift-N` and the rest through `App.build`, Change rig and the online room), and the rig keeps only the drivetrain
+controls the real one left the factory with.
+
+- The table is `js/stock.js` (`STOCK`, one entry per rig id): the transfer-case positions it has, front and rear
+  lockers, sway bar disconnect, turn assist, trail or crawl control, terrain modes, traction control, factory
+  limited-slip differentials, and a motor per wheel. Each entry carries `has` (the Garage's line), `src` (the page it
+  was read from, fetched 2026-12-24) and `unsure` (what could not be confirmed and is from memory or a judgement).
+  A rig with no entry keeps the full kit, so a new rig never breaks. The Ranger Raptor and F-150 Raptor R are in the
+  table ahead of their models.
+- `Vehicle.kit` (`kitOf(rig, gear)`) is what the build can switch. `setTC` and `canLock` refuse what is missing, and
+  the top of `step` clears anything the rig lacks, whoever set it (a key, the convoy driver, a friend's rig).
+  A rear-wheel-drive car sits in `2H`, an all-wheel-drive one with no low range in `4H`; the speed readout says RWD or
+  AWD. With no traction control an open axle pulls only as hard as its lighter tyre (`tbr = 1`); a motor per wheel
+  shares torque as if locked.
+- The dashboard (`js/dash.js`) does not build a control the rig lacks: the lever loses its 2H leg on a full-time rig
+  and goes altogether with one range, hero keys and the crawl dial drop out, the terrain row goes, and the plate
+  closes up round what is left (`.dash.stock` in the stylesheet). Keyboard keys for a missing control say so.
+- The Crawl Index of a stock build drops for each missing control (`stockCost` in `js/stats.js`; the weights are a
+  judgement), low range no longer counts in pulling force where there is none, and articulation is measured with the
+  sway bar connected where it cannot be freed.
+- Roll bars that free themselves (owner, 2026-12-24: "let's have it free by itself ... leave the button there and just
+  says auto ... it'll light up when it's doing it"): `sway: "auto"` on the G 63, Defender OCTA and Rivian. The key
+  reads AUTO, cannot be pressed, and its lamp is lit while the bars are free: off the pavement below 20 mph, held to
+  25 mph (`SWAY_FREE_MS`, `SWAY_BACK_MS` in `js/physics.js`; the speeds are a judgement). The GX 550 keeps a key the
+  driver switches, as the owner asked.
+- The same for a differential that locks itself (owner: "if it locks by itself, let's give it the auto treatment"):
+  `rl: "auto"` on the Defender OCTA. It locks when a rear tyre spins or hangs in the air below 25 mph and stays
+  locked two seconds after (the rule is a judgement).
+- The Air Lockers card is a fitted mod (owner: "if you add air lockers, then you should get lockers on something that
+  doesn't normally have lockers"): on a stock rig it adds a rear locker, a front one where the front axle is driven,
+  and turns a self-locking one into a key.
+- Trail control in high range (owner: "let's have trail control work in high range ... the Cybertruck has instant
+  torque"): `crawl: "high"` on a rig with no low range, today the Cybertruck (its Trail Assist). `Vehicle.crawlOK()`.
+- The owner confirmed keeping optional factory lockers (Land Cruiser 80, Grenadier). Not modelled: four-wheel
+  steering (Hummer EV, Cybertruck).
+- Check: `node client/games/rig-hero/tests/stock.mjs` ("Stock capability check passed.").

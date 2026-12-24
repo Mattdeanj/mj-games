@@ -17,7 +17,8 @@ const missing = RIGS.filter(r => !STOCK[r.id]).map(r => r.id);
 check("every rig has a stock entry", !missing.length, missing.join(", ") || RIGS.length + " rigs");
 const badRow = Object.keys(STOCK).filter(id => { const s = STOCK[id]; return !Array.isArray(s.ranges) || !s.ranges.length || s.ranges.some(x => ["2H", "4H", "4L"].indexOf(x) < 0) || !s.has || !s.src; });
 check("every entry has ranges, a description and a source", !badRow.length, badRow.join(", "));
-check("the two Raptors are in the table for when their models land", !!STOCK["ford-ranger-raptor"] && !!STOCK["ford-f150-raptor-r"]);
+check("the rig model thread's rigs are in the table for when they land", ["ford-ranger-raptor", "ford-f150-raptor-r", "toyota-supra-mk4", "cherry-bomb"].every(id => STOCK[id]));
+{ const a = kitOf(RIG["jeep-wrangler-jl"], ["stock"]), b = kitOf(RIG["jeep-wrangler-jl"], ["stock", "tire-66", "lift-2"]); check("tyre size and lift do not change what a stock rig can switch", JSON.stringify(a) === JSON.stringify(b)); }
 
 // 2. off: the full kit, exactly as before
 check("without the switch every rig has the full kit", RIGS.every(r => kitOf(r, ["winch"]) === FULL_KIT && kitOf(r, new Set(["winch"])) === FULL_KIT));

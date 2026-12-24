@@ -530,6 +530,21 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 @media (max-height: 500px) { .touch .shifter { bottom: calc(196px + var(--safe-b)); } .touch.dash-off .shifter { bottom: calc(96px + var(--safe-b)); } .shifter.gate .sh-plate { --mid: 16px; grid-template-rows: 30px 16px 30px; } .shifter.lever { grid-template-rows: 38px 28px 38px; } }
 /* tablets: above the rig controls */
 @media (min-width: 700px) and (min-height: 521px) { .touch .shifter { left: calc(16px + var(--safe-l)); bottom: calc(298px + var(--safe-b)); } .touch.dash-off .shifter { left: calc(16px + var(--safe-l)); bottom: calc(132px + var(--safe-b)); } .shifter.gate .sh-plate { grid-template-columns: repeat(var(--cols), 44px); grid-template-rows: 40px 26px 40px; --mid: 26px; } .shifter.lever { width: 66px; } }
+/* The rev readout (js/shifter.js): the gear and a rev bar, small, top centre, on every rig. */
+.revs { position: absolute; z-index: 5; left: 50%; top: calc(58px + var(--safe-t)); transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 3px 8px 3px 7px; border-radius: 9px; background: rgba(24, 20, 15, .72); border: 1px solid var(--line); pointer-events: none; }
+.revs b { min-width: 13px; text-align: center; color: var(--bone); font: 700 15px/1 var(--display); font-variant-numeric: tabular-nums; }
+.revs-bar { position: relative; display: block; width: 92px; height: 7px; border-radius: 4px; background: rgba(241, 232, 214, .16); overflow: hidden; }
+.revs-bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--amber); border-radius: 4px; }
+.revs-bar u { position: absolute; right: 0; top: 0; bottom: 0; width: 10%; background: rgba(226, 69, 44, .5); }
+.revs.red .revs-bar i, .revs.lim .revs-bar i { background: #e2452c; }
+.revs.lim { border-color: #e2452c; box-shadow: 0 0 8px rgba(226, 69, 44, .8); } .revs.lim b { color: #ff8b76; }
+/* a phone upright: the top row is full, so it sits just under it, beside the gauges */
+.touch .revs { left: auto; right: calc(166px + var(--safe-r)); transform: none; top: calc(85px + var(--safe-t)); }
+/* a phone on its side: the gauges have the top centre, so it sits right under them */
+@media (max-height: 500px) { .touch .revs { right: calc(261px + var(--safe-r)); top: calc(58px + var(--safe-t)); } }
+@media (min-width: 700px) and (min-height: 521px) { .revs, .touch .revs { left: 50%; right: auto; transform: translateX(-50%); top: calc(12px + var(--safe-t)); } .revs-bar { width: 128px; height: 8px; } }
+
+@media (min-width: 700px) and (min-height: 521px) { .touch .shifter { left: calc(16px + var(--safe-l)); bottom: calc(298px + var(--safe-b)); } .touch.dash-off .shifter { left: calc(16px + var(--safe-l)); bottom: calc(132px + var(--safe-b)); } .shifter.gate .sh-plate { grid-template-columns: repeat(var(--cols), 44px); grid-template-rows: 40px 26px 40px; } .shifter.lever { width: 66px; } }
 
 /* Stock capability (js/stock.js): the plate carries only the controls the rig really has, so it closes up round them.
    --dash-fill is the share of the full plate's width in use (set in dash.js). */
