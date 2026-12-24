@@ -310,6 +310,7 @@ export class Vehicle {
       // an oil slick on the ground (js/gadgets.js): next to no grip for any tyre on it
       if (world.slicks && world.slicks.length) for (const sl of world.slicks) { const dx = wh.px - sl.x, dz = wh.pz - sl.z; if (dx * dx + dz * dz < sl.r * sl.r) { mu *= 0.28; break; } }
       if (wh.surf === ASPHALT && !wh.board) mu *= this.pave;
+      else if (wh.surf === SAND && this.rig.sand) mu *= this.rig.sand;      // paddle tyres dig sand and throw it
       if (this.suck) mu *= 2.2;      // the Roadster's fans: two g of downforce the tyres can use
       wh.mu = mu; wh.cap = mu * wh.N * r;
     }
@@ -512,7 +513,7 @@ export class Vehicle {
         // momentum: a tyre that keeps moving rides up on sand, mud and snow; one that crawls settles in until the drag
         // of its own rut stops the rig. Airing down, a light rig on big tyres and mud tyres in mud all settle less.
         const mo = Math.max(0, Math.min(1, (av - SOFT_SLOW) / (SOFT_FAST - SOFT_SLOW))), slow = sd.soft > 0.4 ? 1 - mo * mo * (3 - 2 * mo) : 0;
-        const rest = soft * (0.05 + SOFT_SETTLE * slow * (wh.surf === MUD && this.mudTires ? 0.55 : wh.surf === SNOW ? 1.7 : 1)) * Math.sqrt(N / wh.nStatic);
+        const rest = soft * (0.05 + SOFT_SETTLE * slow * (wh.surf === MUD && this.mudTires ? 0.55 : wh.surf === SAND && this.rig.sand ? 0.4 : wh.surf === SNOW ? 1.7 : 1)) * Math.sqrt(N / wh.nStatic);
         wh.sink += soft * wh.spin * 0.011 * h;
         const k = Math.min(1, Math.abs(vl) * h / 1.3);
         wh.sink += (rest - wh.sink) * k;

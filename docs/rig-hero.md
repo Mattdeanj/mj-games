@@ -778,3 +778,15 @@ entry has `time: true` and `hover: true`; figures are the real DMC-12's (2.85 L 
 - Sparks are their own additive points (`Sparks`), the flames one instanced mesh per jump, so neither uses up the
   shared dust particles. Under `prefers-reduced-motion` the white flash is a third as strong.
 - Not done: the sky does not change with the date shown on arrival (the sky cannot be rebuilt mid-run).
+
+## Unimog and the V8 dune buggy
+
+Both under More, both on the lofted-body kit.
+
+- **Unimog U 4023** (`tools/rig-hero/unimog.mjs`): cab, drop-side bed, raised air intake, and portal axles drawn with
+  the tube above the wheel centre. 170 kW, 900 Nm, 3.85 m wheelbase and 6.0 m length are from Mercedes-Benz Trucks;
+  clearance (410 mm), angles (44/34/51) and kerb weight (6.1 t) are from memory. Very low gearing (`low: 3.0`).
+- **VW dune buggy** (`tools/rig-hero/dunebuggy.mjs`): a Manx-style tub on a Beetle pan shortened 14.25 in (2.04 m
+  wheelbase) with a 6.2 L LS3 (430 hp) in the open behind, 790 kg. Paddle tyres at the back: `sand: 1.45` in the rig
+  entry multiplies grip on sand and cuts how far a slow tyre settles into it (`js/physics.js`), so it is quick on dunes
+  and ordinary elsewhere. Weight, clearance and angles are estimates.

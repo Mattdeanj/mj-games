@@ -67,7 +67,11 @@ export const RIGS = [
   // 540 cubic inch Merlin V8 on methanol. Weight, power, tyres and gearing are from Edmunds' test of Grave Digger 20;
   // wheelbase, track, clearance and travel are estimates (tools/rig-hero/gravedigger.mjs).
   R("grave-digger", "Grave Digger", "Monster Jam", { mass: 4540, wb: 3.56, track: 2.7, tire: 66, tq: 38000, kw: 1081, low: 1, travel: 0.66, clr: 0.56, steer: 30,
-    type: "monster", cg: 1.18, hNose: 1.52, hTail: 1.54, color: "#0c0d0f", fo: 0.62, ro: 0.7, w: 2.0, hood: 2.34, belt: 2.39, roof: 3.19, ws: 1.55, rake: 0.5, tail: 0.2, ev: false, art: true })
+    type: "monster", cg: 1.18, hNose: 1.52, hTail: 1.54, color: "#0c0d0f", fo: 0.62, ro: 0.7, w: 2.0, hood: 2.34, belt: 2.39, roof: 3.19, ws: 1.55, rake: 0.5, tail: 0.2, ev: false, art: true }),
+  R("unimog", "Mercedes-Benz Unimog", "U 4023", { mass: 6100, wb: 3.85, track: 1.93, tire: 43, tq: 27000, kw: 170, low: 3.0, travel: 0.30, clr: 0.41, steer: 32,
+    type: "unimog", cg: 1.28, hNose: 0.93, hTail: 1.12, color: "#56683f", fo: 0.96, ro: 1.19, w: 2.3, hood: 1.82, belt: 1.9, roof: 2.78, ws: 0.42, rake: 0.16, tail: 0.02, ev: false, art: true }),
+  R("dune-buggy", "VW Dune Buggy", "V8 Manx", { mass: 790, wb: 2.04, track: 1.52, tire: 31, tq: 9400, kw: 321, low: 1, travel: 0.30, clr: 0.3, steer: 34,
+    type: "buggy", cg: 0.56, sand: 1.45, color: "#f07c12", fo: 0.62, ro: 0.72, w: 1.84, hood: 0.92, belt: 0.92, roof: 1.42, ws: 0.9, rake: 0.5, tail: 0.3, ev: false, art: true, wheelScale: [0.88, 1.0] })
 ];
 // Published figures for each rig as it sits in the game (stock, at its tallest ride height where it has air suspension):
 //   [ground clearance in, approach°, breakover°, departure°, horsepower, engine or motor torque lb-ft, curb weight lb, source]
@@ -92,6 +96,8 @@ const SPEC = {
   "ineos-grenadier":  [10.4, 36.2, 28.2, 36.1, 281,  331,  5827, "Ineos Grenadier Station Wagon specification (petrol)"],
   "tumbler":          [13,   55,   24,   38,   500,  500,  5000, "film car figures (weight, power); clearance, angles and torque est from its proportions"],
   "aston-db5":        [5,    22,   12,   18,   282,  288,  3311, "Aston Martin DB5 figures from memory (power, torque, weight, size); clearance and angles est"],
+  "unimog":           [16.1, 44,   34,   51,   231,  664,  13450, "Mercedes-Benz Trucks, Unimog U 4023 (170 kW, 900 Nm, 3,850 mm wheelbase, 6.0 m long, 1.2 m fording); clearance, angles and kerb weight from memory"],
+  "dune-buggy":       [11.8, 62,   38,   48,   430,  425,  1740, "Meyers Manx layout: a Beetle floorpan shortened 14.25 in (Wikipedia), with a 6.2 L LS3 crate V8 (430 hp, 425 lb-ft); weight, clearance and angles est"],
   "delorean":         [5.6,  14,   12,   20,   175,  195,  3000, "DMC DeLorean (Wikipedia: wheelbase, weight, 130 hp PRV V6, tyres); power raised and weight added for the film car; clearance and angles est"],
   "grave-digger":     [22,   70,   70,   70,   1450, 1300, 10000, "Edmunds, Testing the Grave Digger Monster Truck (10,000 lb, about 1,450 hp, 66 x 43 in tyres, 21.8:1 drive); torque, wheelbase, track, clearance and angles est"],
   "tesla-roadster":   [4.3,  9,    9,    15,   1341, 1033, 3748, "Tesla's October 2026 reveal as reported (1 MW, over 1,400 N·m, just under 1,700 kg, 2,825 mm wheelbase, 2 m wide); length, height, clearance and angles est"]
@@ -105,7 +111,7 @@ for (const r of RIGS) {
 // decides how it articulates: a solid axle see-saws, pushing one tyre down as the other comes up; independent wheels each
 // work alone, so a tyre lifts sooner on crossed-up ground. (Wrangler, Jimny and the classics: solid both ends. Bronco,
 // 4Runner, GX and the current G-Class: independent front, solid rear. Humvee, new Defender and the EVs: independent all round.)
-const AXLES = {"willys-mb": "ss", "toyota-fj40": "ss", "chevy-k5": "ss", "defender-classic": "ss", "toyota-older": "ss", "humvee": "ii", "jeep-wrangler-jl": "ss", "ford-bronco": "is", "toyota-trd-pro": "is", "lexus-gx": "is", "suzuki-jimny": "ss", "mercedes-g-class": "is", "defender-new": "ii", "rivian-r1t": "ii", "gmc-hummer-ev": "ii", "cybertruck": "ii", "grave-digger": "ss", "delorean": "ii", "ineos-grenadier": "ss", "tumbler": "is", "aston-db5": "is", "tesla-roadster": "ii"};
+const AXLES = {"willys-mb": "ss", "toyota-fj40": "ss", "chevy-k5": "ss", "defender-classic": "ss", "toyota-older": "ss", "humvee": "ii", "jeep-wrangler-jl": "ss", "ford-bronco": "is", "toyota-trd-pro": "is", "lexus-gx": "is", "suzuki-jimny": "ss", "mercedes-g-class": "is", "defender-new": "ii", "rivian-r1t": "ii", "gmc-hummer-ev": "ii", "cybertruck": "ii", "grave-digger": "ss", "delorean": "ii", "unimog": "ss", "dune-buggy": "ii", "ineos-grenadier": "ss", "tumbler": "is", "aston-db5": "is", "tesla-roadster": "ii"};
 for (const r of RIGS) r.ax = AXLES[r.id];
 // Engines, as each rig is really powered (from memory of the makers' specifications, not a fetched sheet). They set the
 // engine note (js/engine-sound.js) and how the throttle answers (physics.js): cylinders and layout, how it breathes
@@ -131,6 +137,8 @@ export const ENGINES = {
   "ineos-grenadier":  { name: "3.0 L turbo straight six", lay: "i6", air: "turbo", fuel: "petrol", idle: 650, red: 6500 },
   "tumbler":          { name: "5.7 L V8", lay: "v8", air: "na", fuel: "petrol", idle: 750, red: 6400, pops: true, jet: true },
   "aston-db5":        { name: "4.0 L straight six, triple carburettors", lay: "i6", air: "na", fuel: "carb", idle: 750, red: 5800 },
+  "unimog":           { name: "5.1 L OM 934 turbodiesel four", lay: "i4", air: "turbo", fuel: "diesel", idle: 650, red: 2600 },
+  "dune-buggy":       { name: "6.2 L LS3 V8 on open headers", lay: "v8", air: "na", fuel: "petrol", idle: 850, red: 6600 },
   "delorean":         { name: "2.85 L PRV V6 and a flux capacitor", lay: "v6", air: "na", fuel: "petrol", idle: 800, red: 6500 },
   "grave-digger":     { name: "8.8 L (540 cu in) supercharged Merlin V8 on methanol", lay: "v8", air: "na", fuel: "petrol", idle: 1100, red: 8000, blower: true },
   "tesla-roadster":   { name: "two rear motors, 1 MW, and ten cold-gas thrusters", lay: "ev", jet: true }
@@ -150,12 +158,12 @@ export const POD = R("batpod", "Batpod", "Dark Knight", { mass: 400, wb: 1.9, tr
   gc: 8, app: 60, brk: 30, dep: 60, hp: 160, lbft: 120, lb: 700, src: "estimates from the film bike" });
 ENGINES.batpod = { name: "water-cooled twin", lay: "i4", air: "na", fuel: "petrol", idle: 1100, red: 9000 };
 // Rigs that have had the detailed model rebuild. The rest are greyed out on the rig screen until theirs is done.
-export const DETAILED = ["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx", "mercedes-g-class", "cybertruck", "ineos-grenadier", "tumbler", "aston-db5", "tesla-roadster", "grave-digger", "delorean",
+export const DETAILED = ["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx", "mercedes-g-class", "cybertruck", "ineos-grenadier", "tumbler", "aston-db5", "tesla-roadster", "grave-digger", "delorean", "unimog", "dune-buggy",
   "willys-mb", "toyota-fj40", "chevy-k5", "defender-classic", "toyota-older", "humvee", "toyota-trd-pro", "defender-new", "rivian-r1t", "gmc-hummer-ev"];   // these ten: the shared generator plus its detail pass (tools/rig-hero/models.mjs), unlocked on the owner's word 2026-12-24
 for (const r of RIGS) r.off = DETAILED.indexOf(r.id) < 0;
 // The owner's rule: the garage's main list is the off-road rigs. Every other vehicle added since (film cars, track cars)
 // sits under "More", so it is there when looked for and out of the way otherwise. The Grenadier stays in the main list.
-export const MORE = ["tumbler", "aston-db5", "tesla-roadster", "grave-digger", "delorean"];
+export const MORE = ["tumbler", "aston-db5", "tesla-roadster", "grave-digger", "delorean", "unimog", "dune-buggy"];
 for (const r of RIGS) r.more = MORE.indexOf(r.id) >= 0;
 export const RIG = Object.fromEntries(RIGS.map(r => [r.id, r]));
 RIG.batpod = POD;      // found by id (the engine sound check walks ENGINES), but never listed in the garage
