@@ -52,7 +52,12 @@ export const RIGS = [
     type: "tumbler", color: "#17181a", fo: 0.62, ro: 1.0, w: 2.2, hood: 0.98, belt: 1.02, roof: 1.5, ws: 0.75, rake: 0.85, tail: 0.6, ev: false, art: true, wheelScale: [0.87, 1.16], openFront: true, snorkelX: 0.66, jet: true }),
   // James Bond's Aston Martin DB5. A road car: low, on narrow tyres, with no low range (low: 1). `bond` turns on its gadgets (js/bond.js).
   R("aston-db5", "Aston Martin DB5", "007", { mass: 1580, wb: 2.49, track: 1.37, tire: 27, tq: 5200, kw: 210, low: 1, travel: 0.14, clr: 0.13, steer: 33,
-    type: "db5", color: "#b9bdc0", fo: 0.9, ro: 1.18, w: 1.68, hood: 0.93, belt: 0.86, roof: 1.35, ws: 0.85, rake: 0.55, tail: 0.5, ev: false, art: true, bond: true })
+    type: "db5", color: "#b9bdc0", fo: 0.9, ro: 1.18, w: 1.68, hood: 0.93, belt: 0.86, roof: 1.35, ws: 0.85, rake: 0.55, tail: 0.5, ev: false, art: true, bond: true }),
+  // Tesla's second Roadster in its Rocket trim, as shown in October 2026: two rear motors, four suction fans with skirts,
+  // and ten cold-gas thrusters fed from carbon-wrapped tanks. `rocket` gives it the SpaceX panel (js/gadgets.js) and the
+  // thrusters (physics.js): at full throttle the rear four fire, as the Tumbler's jet does.
+  R("tesla-roadster", "Tesla Roadster", "Rocket", { mass: 1700, wb: 2.825, track: 1.66, tire: 28, tq: 11760, kw: 1000, low: 1, travel: 0.11, clr: 0.11, steer: 32,
+    type: "roadster", color: "#eef0f1", fo: 0.86, ro: 0.78, w: 2.0, hood: 0.7, belt: 0.82, roof: 1.14, ws: 0.55, rake: 0.9, tail: 0.9, ev: true, art: true, rocket: true })
 ];
 // Published figures for each rig as it sits in the game (stock, at its tallest ride height where it has air suspension):
 //   [ground clearance in, approach°, breakover°, departure°, horsepower, engine or motor torque lb-ft, curb weight lb, source]
@@ -76,7 +81,8 @@ const SPEC = {
   "cybertruck":       [16.0, 39.9, 26,   27.6, 845,  864,  6843, "Tesla Cybertruck off-road guide, Extract height"],
   "ineos-grenadier":  [10.4, 36.2, 28.2, 36.1, 281,  331,  5827, "Ineos Grenadier Station Wagon specification (petrol)"],
   "tumbler":          [13,   55,   24,   38,   500,  500,  5000, "film car figures (weight, power); clearance, angles and torque est from its proportions"],
-  "aston-db5":        [5,    22,   12,   18,   282,  288,  3311, "Aston Martin DB5 figures from memory (power, torque, weight, size); clearance and angles est"]
+  "aston-db5":        [5,    22,   12,   18,   282,  288,  3311, "Aston Martin DB5 figures from memory (power, torque, weight, size); clearance and angles est"],
+  "tesla-roadster":   [4.3,  9,    9,    15,   1341, 1033, 3748, "Tesla's October 2026 reveal as reported (1 MW, over 1,400 N·m, just under 1,700 kg, 2,825 mm wheelbase, 2 m wide); length, height, clearance and angles est"]
 };
 for (const r of RIGS) {
   const [gc, app, brk, dep, hp, lbft, lb, src] = SPEC[r.id];
@@ -87,7 +93,7 @@ for (const r of RIGS) {
 // decides how it articulates: a solid axle see-saws, pushing one tyre down as the other comes up; independent wheels each
 // work alone, so a tyre lifts sooner on crossed-up ground. (Wrangler, Jimny and the classics: solid both ends. Bronco,
 // 4Runner, GX and the current G-Class: independent front, solid rear. Humvee, new Defender and the EVs: independent all round.)
-const AXLES = {"willys-mb": "ss", "toyota-fj40": "ss", "chevy-k5": "ss", "defender-classic": "ss", "toyota-older": "ss", "humvee": "ii", "jeep-wrangler-jl": "ss", "ford-bronco": "is", "toyota-trd-pro": "is", "lexus-gx": "is", "suzuki-jimny": "ss", "mercedes-g-class": "is", "defender-new": "ii", "rivian-r1t": "ii", "gmc-hummer-ev": "ii", "cybertruck": "ii", "ineos-grenadier": "ss", "tumbler": "is", "aston-db5": "is"};
+const AXLES = {"willys-mb": "ss", "toyota-fj40": "ss", "chevy-k5": "ss", "defender-classic": "ss", "toyota-older": "ss", "humvee": "ii", "jeep-wrangler-jl": "ss", "ford-bronco": "is", "toyota-trd-pro": "is", "lexus-gx": "is", "suzuki-jimny": "ss", "mercedes-g-class": "is", "defender-new": "ii", "rivian-r1t": "ii", "gmc-hummer-ev": "ii", "cybertruck": "ii", "ineos-grenadier": "ss", "tumbler": "is", "aston-db5": "is", "tesla-roadster": "ii"};
 for (const r of RIGS) r.ax = AXLES[r.id];
 // Engines, as each rig is really powered (from memory of the makers' specifications, not a fetched sheet). They set the
 // engine note (js/engine-sound.js) and how the throttle answers (physics.js): cylinders and layout, how it breathes
@@ -112,7 +118,8 @@ export const ENGINES = {
   "cybertruck":       { name: "three electric motors", lay: "ev" },
   "ineos-grenadier":  { name: "3.0 L turbo straight six", lay: "i6", air: "turbo", fuel: "petrol", idle: 650, red: 6500 },
   "tumbler":          { name: "5.7 L V8", lay: "v8", air: "na", fuel: "petrol", idle: 750, red: 6400, pops: true, jet: true },
-  "aston-db5":        { name: "4.0 L straight six, triple carburettors", lay: "i6", air: "na", fuel: "carb", idle: 750, red: 5800 }
+  "aston-db5":        { name: "4.0 L straight six, triple carburettors", lay: "i6", air: "na", fuel: "carb", idle: 750, red: 5800 },
+  "tesla-roadster":   { name: "two rear motors, 1 MW, and ten cold-gas thrusters", lay: "ev", jet: true }
 };
 // blower: the belt-driven supercharger the swap wears on the bonnet. It whines with the revs; there is no lag, so air stays "na".
 const SWAP = { name: "V8 swap, supercharged 6.2 L crate V8", lay: "v8", air: "na", blower: true, fuel: "petrol", idle: 700, red: 6400, pops: true };
@@ -129,7 +136,7 @@ export const POD = R("batpod", "Batpod", "Dark Knight", { mass: 400, wb: 1.9, tr
   gc: 8, app: 60, brk: 30, dep: 60, hp: 160, lbft: 120, lb: 700, src: "estimates from the film bike" });
 ENGINES.batpod = { name: "water-cooled twin", lay: "i4", air: "na", fuel: "petrol", idle: 1100, red: 9000 };
 // Rigs that have had the detailed model rebuild. The rest are greyed out on the rig screen until theirs is done.
-export const DETAILED = ["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx", "mercedes-g-class", "cybertruck", "ineos-grenadier", "tumbler", "aston-db5"];
+export const DETAILED = ["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx", "mercedes-g-class", "cybertruck", "ineos-grenadier", "tumbler", "aston-db5", "tesla-roadster"];
 for (const r of RIGS) r.off = DETAILED.indexOf(r.id) < 0;
 export const RIG = Object.fromEntries(RIGS.map(r => [r.id, r]));
 RIG.batpod = POD;      // found by id (the engine sound check walks ENGINES), but never listed in the garage

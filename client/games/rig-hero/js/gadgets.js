@@ -9,7 +9,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 
 export class Gadgets {
   constructor(game) {
-    this.g = game; this.bond = !!game.rig.bond; this.t = 0; this.on = {}; this.keys = {}; this.mines = []; this.rockets = []; this.slickMesh = [];
+    this.g = game; this.bond = !!game.rig.bond; this.rocket = !!game.rig.rocket; this.fanK = 0; this.wingK = 0; this.t = 0; this.on = {}; this.keys = {}; this.mines = []; this.rockets = []; this.slickMesh = [];
     this.fire = { guns: 0, minis: 0, cannons: 0 }; this.fireT = 0; this.oilT = 0; this.smokeT = 0; this.washT = 0; this.ramT = 0; this.ramK = 0; this.shieldK = 0; this.slashK = 0;
     this.seat = null; this.camT = 0; this.plate = 0; this.plateT = 0; this.obSeen = game.obNext; this.cork = 0;
     game.world.slicks = [];
@@ -23,6 +23,13 @@ export class Gadgets {
       ["cannons", "Cannons", "Fire the twin blast cannons beside the front wheel", true],
       ["guns", "Machine guns", "Fire the machine guns under the cannons", true],
       ["grapple", "Grapple", "Fire the grappling hook into the ground ahead and reel the Batpod to it"],
+    ] : this.rocket ? [
+      ["fans", "Fans", "Run the four suction fans and drop the skirts: two g of downforce, so the tyres grip far harder", true],
+      ["fly", "Fly", "Hover on the thrusters. Gas and steering fly it; press again to set down.", true],
+      ["jump", "Jump", "Fire the corner thrusters and leap"],
+      ["kick", "Kickflip", "Leap and roll a full turn, as at the reveal"],
+      ["back", "Backflip", "Leap and go over backwards, a full turn"],
+      ["spin", "Flat spin", "Leap and spin a full turn, level"],
     ] : B ? [
       ["seat", "Ejector seat", "Fire the passenger out through the roof"],
       ["minis", "Miniguns", "Fire the miniguns behind the headlamps", true],
@@ -39,8 +46,8 @@ export class Gadgets {
     // the keys
     if (this.open) { this.open.remove(); this.panel.remove(); } this.keys = {}; for (const k in this.on) this.on[k] = false; for (const k in this.fire) this.fire[k] = 0;
     const hud = game.hud, acts = hud.root.querySelector(".actions");
-    const open = this.open = el("button", "key", B ? "Q Branch" : "Weapons"); this.open = open; open.type = "button"; open.title = B ? "Open the gadget panel" : "Open the weapons panel"; open.setAttribute("aria-expanded", "false");
-    const panel = this.panel = el("div", "gadgets"); panel.hidden = true; panel.setAttribute("role", "group"); panel.setAttribute("aria-label", B ? "Q Branch gadgets" : "Weapons");
+    const open = this.open = el("button", "key", this.rocket ? "SpaceX" : B ? "Q Branch" : "Weapons"); this.open = open; open.type = "button"; open.title = this.rocket ? "Open the thruster panel" : B ? "Open the gadget panel" : "Open the weapons panel"; open.setAttribute("aria-expanded", "false");
+    const panel = this.panel = el("div", "gadgets"); panel.hidden = true; panel.setAttribute("role", "group"); panel.setAttribute("aria-label", this.rocket ? "SpaceX package" : B ? "Q Branch gadgets" : "Weapons");
     open.onclick = () => { panel.hidden = !panel.hidden; open.setAttribute("aria-expanded", String(!panel.hidden)); open.setAttribute("aria-pressed", String(!panel.hidden)); };
     for (const [id, label, title, toggle] of list) { const b = el("button", "key", label); b.type = "button"; b.title = title; if (toggle) b.setAttribute("aria-pressed", "false"); b.onclick = () => this.use(id); panel.append(b); this.keys[id] = b; }
     if (acts) acts.insertBefore(open, acts.firstChild); hud.root.append(panel);
@@ -49,6 +56,8 @@ export class Gadgets {
   bind() {
     const root = this.g.model.root, n = (name) => root.getObjectByName(name);
     this.n = { shield: n("Shield"), rams: n("Rams"), guns: n("Guns"), minis: n("Minis"), hatch: n("Hatch"), pass: n("Passenger"), pf: n("PlateF"), pr: n("PlateR") };
+    this.fans = []; root.traverse(o => { if (o.name.startsWith("Fan") && !o.isMesh) this.fans.push(o); }); this.n.skirts = n("Skirts"); this.n.wing = n("Wing");
+    if (this.n.skirts) this.skirt0 = this.n.skirts.position.y; if (this.n.wing) this.wing0 = this.n.wing.position.y;
     this.slashers = []; root.traverse(o => { if (o.name.startsWith("Slasher") && !o.isMesh) this.slashers.push(o); });   // the loader numbers repeated names
     this.lamps = []; root.traverse(o => { if (o.isMesh && o.material && (o.material.name === "Daylight" || o.material.name === "Tail")) this.lamps.push([o.material, o.material.emissiveIntensity]); });
     for (const k of ["guns", "minis", "pass"]) if (this.n[k]) this.n[k].visible = false;
@@ -111,6 +120,20 @@ export class Gadgets {
         this.hiss(0.4); this.shot(true); for (let i = 0; i < 8; i++) g.parts.emit(x, y, z, (Math.random() - 0.5) * 3, 1 + Math.random() * 3, (Math.random() - 0.5) * 3, 0.6, 0.48, 0.36, 0.7, 0.25, 0.8, 2, 1.4);
         say("Grapple in. Reeling.", 3); break;
       }
+      case "fans": { const on = !this.on.fans; this.set("fans", on); v.suck = on; g.sound.clunk(); say(on ? "Fans on, skirts down. Two g of downforce." : "Fans off."); break; }
+      case "fly": {
+        if (v.man && !v.man.hover) return;
+        const on = !this.on.fly; this.set("fly", on);
+        if (on) { v.man = { t: 0, hover: true, alt: 2.2 }; this.boom(0.4); say("Thrusters holding. Gas and steering fly it.", 4); } else v.man = { t: 1 };
+        break;
+      }
+      case "jump": case "kick": case "back": case "spin": {
+        if (v.man || v.airborne > 0.2) return;
+        v.man = { t: 0, ang: 0, total: id === "jump" ? 0 : Math.PI * 2, T: 1.25, axis: id === "kick" ? 2 : id === "back" ? 0 : id === "spin" ? 1 : null, dir: 1 };
+        v.v[1] += id === "jump" ? 9 : 10.5; this.boom(0.7); this.hiss(1.4); this.puff = 0.5;
+        if (id !== "jump") say(id === "kick" ? "Kickflip." : id === "back" ? "Backflip." : "Flat spin.", 2);
+        break;
+      }
       case "stealth": {
         const on = !this.on[id]; this.set(id, on);
         for (const [m, e] of this.lamps) m.emissiveIntensity = on ? 0 : e;
@@ -125,6 +148,12 @@ export class Gadgets {
     const c = this._noise(), s = this.g.sound; if (!c || !s.master) return;
     const t = c.currentTime, n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); n.buffer = this.nb; f.type = type; f.frequency.value = freq; f.Q.value = q;
     g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.001, t + len); n.connect(f); f.connect(g); g.connect(s.master); n.start(t, Math.random() * 0.5); n.stop(t + len + 0.02);
+  }
+  // The fans' whine: two detuned saws through a band-pass, pitch and level with the rotor speed.
+  _whine(k) {
+    const s = this.g.sound, c = s.ctx; if (!c || !s.master) return;
+    if (!this.wh || this.whC !== c) { if (k < 0.02) return; const g = c.createGain(), f = c.createBiquadFilter(); f.type = "bandpass"; f.Q.value = 2.5; g.gain.value = 0; const o = [0, 7].map(d => { const x = c.createOscillator(); x.type = "sawtooth"; x.detune.value = d * 9; x.connect(f); x.start(); return x; }); f.connect(g); g.connect(s.master); this.wh = { g, f, o }; this.whC = c; }
+    const w = this.wh, t = c.currentTime, hz = 180 + k * 760; for (const x of w.o) x.frequency.setTargetAtTime(hz, t, 0.05); w.f.frequency.setTargetAtTime(hz * 2.2, t, 0.05); w.g.gain.setTargetAtTime(this.g.paused ? 0 : k * 0.07, t, 0.08);
   }
   shot(heavy) { this._burst(heavy ? 420 : 900, "bandpass", 0.7, heavy ? 0.5 : 0.3, heavy ? 0.16 : 0.07); if (heavy) this.g.sound.thump(0.6); }
   hiss(len) { this._burst(2600, "highpass", 0.5, 0.16, len); }
@@ -148,7 +177,8 @@ export class Gadgets {
     const g = this.g, v = g.veh, m = v.m, P = g.parts, R = Math.random, w = g.world;
     let any = false; for (const k in this.fire) if (this.fire[k] > 0) { this.fire[k] -= dt; any = true; if (this.fire[k] <= 0) { this.set(k, false); if (this.n[k]) this.n[k].visible = false; } }
     if (!any) return; this.fireT -= dt; if (this.fireT > 0) return;
-    const heavy = this.fire.cannons > 0; this.fireT = heavy ? 0.16 : this.fire.minis > 0 ? 0.03 : 0.11;   // the miniguns: about 130 rounds a second between them, six barrels a side this.shot(heavy);
+    const heavy = this.fire.cannons > 0; this.fireT = heavy ? 0.16 : this.fire.minis > 0 ? 0.03 : 0.11;   // the miniguns: about 130 rounds a second between them, six barrels a side
+    this.shot(heavy);
     const f = [-m[6], -m[7], -m[8]], muz = [];
     if (this.fire.guns > 0) muz.push(...(g.pod ? [[0.3, 0.38], [-0.3, 0.38]] : [[0.5, 0.455], [-0.5, 0.455]]));
     if (this.fire.minis > 0) for (let i = 0; i < 2; i++) muz.push([0.49 + (R() - 0.5) * 0.06, 0.6 + (R() - 0.5) * 0.06], [-0.49 + (R() - 0.5) * 0.06, 0.6 + (R() - 0.5) * 0.06]);
@@ -167,6 +197,28 @@ export class Gadgets {
     const g = this.g, v = g.veh, P = g.parts, R = Math.random, m = v.m, n = this.n, ease = (a, on, r) => a + ((on ? 1 : 0) - a) * Math.min(1, dt * r);
     this.t += dt; if (this.camT > 0) this.camT -= dt;
     this._fire(dt);
+    // the Roadster: fan rotors, skirts, the wing, and cold gas wherever a thruster is firing
+    if (this.rocket) {
+      const fk = this.fanK = ease(this.fanK, this.on.fans, 3), jet = v.jetOn && !v.man, mn = v.man;
+      for (const f of this.fans) f.rotation.z += (4 + fk * 70) * dt;
+      if (n.skirts) n.skirts.position.y = this.skirt0 - fk * 0.055;
+      const wk = this.wingK = ease(this.wingK, this.on.fans || jet || Math.abs(v.fwdSpeed) > 22 || (g.inp && g.inp.brake > 0.5 && v.fwdSpeed > 8), 4), air = g.inp && g.inp.brake > 0.5 && v.fwdSpeed > 8;
+      if (n.wing) { n.wing.position.y = this.wing0 + wk * 0.15; n.wing.rotation.x = ease(n.wing.rotation.x / 0.9, air, 6) * 0.9 + wk * 0.0; }
+      if (this.on.fly && (!mn || !mn.hover)) this.set("fly", false);
+      const gas = (x, y, z, dx, dy, dz, sp, sz) => { const a = this.at(x, y, z), wx = m[0] * dx + m[3] * dy + m[6] * dz, wy = m[1] * dx + m[4] * dy + m[7] * dz, wz = m[2] * dx + m[5] * dy + m[8] * dz, c = 0.9 + R() * 0.1;
+        P.emit(a[0], a[1], a[2], v.v[0] + wx * sp + (R() - 0.5) * 2, v.v[1] + wy * sp + (R() - 0.5) * 2, v.v[2] + wz * sp + (R() - 0.5) * 2, c, c, c + 0.02, 0.55, sz, 0.45, -0.4, 3.2); };
+      if (jet) for (const x of [-0.6, -0.36, 0.36, 0.6]) for (let i = 0; i < 2; i++) gas(x, 0.32, v.tailZ + 0.12 + i * 0.4, 0, 0, 1, 26, 0.24);
+      if (mn) {
+        const up = mn.hover || v.v[1] < -1 || this.puff > 0;
+        if (up) for (const x of [-0.9, 0.9]) for (const z of [v.noseZ + 0.35, v.tailZ - 0.3]) gas(x, 0.3, z, 0, -1, 0, 18, 0.2);
+        if (!mn.hover && mn.axis != null && mn.ang < mn.total) for (const x of [-0.95, 0.95]) gas(x, 0.45, 0, Math.sign(x), 0, 0, 14, 0.14);
+        this.hissT = (this.hissT || 0) - dt; if (up && this.hissT <= 0) { this.hissT = 0.25; this.hiss(0.35); }
+      }
+      if (this.puff > 0) this.puff -= dt;
+      // fans: a whine that climbs as they spin up, and the dust they pull from under the car out of the tail
+      if (fk > 0.05 && R() < 0.5) { const a = this.at((R() - 0.5) * 1.3, 0.56, v.tailZ + 0.1), gs = g.world.ground(a[0], a[2]) != null ? 1 : 1; P.emit(a[0], a[1], a[2], v.v[0] + m[6] * 7 + (R() - 0.5), v.v[1] + 0.5 + R(), v.v[2] + m[8] * 7 + (R() - 0.5), 0.62, 0.5, 0.38, 0.35 * fk * gs, 0.3, 0.9, -0.3, 2.4); }
+      this._whine(fk);
+    }
     // the moving parts
     this.slashK = ease(this.slashK, this.on.slash, 5);
     for (const s of this.slashers) { s.visible = this.slashK > 0.02; s.position.x = -(1 - this.slashK) * 0.3; }
@@ -197,5 +249,5 @@ export class Gadgets {
   }
   // The Tumbler has become the Batpod, or the Batpod a Tumbler again: new parts, new keys.
   podded() { if (this.on.stealth) this.use("stealth"); for (const mn of this.mines) this.g.scene.remove(mn.m); this.mines.length = 0; this.bind(); this._panel(); }
-  dispose() { const g = this.g; for (const d of this.slickMesh) g.scene.remove(d); for (const mn of this.mines) g.scene.remove(mn.m); for (const r of this.rockets) g.scene.remove(r.m); g.world.slicks = []; if (this.on.stealth && g.sound.master && g.sound.on) g.sound.master.gain.value = 0.5; this.open.remove(); this.panel.remove() }
+  dispose() { const g = this.g; if (this.wh) { try { this.wh.g.gain.value = 0; for (const x of this.wh.o) x.stop(); } catch (e) {} this.wh = null; } g.veh.suck = false; g.veh.man = null; for (const d of this.slickMesh) g.scene.remove(d); for (const mn of this.mines) g.scene.remove(mn.m); for (const r of this.rockets) g.scene.remove(r.m); g.world.slicks = []; if (this.on.stealth && g.sound.master && g.sound.on) g.sound.master.gain.value = 0.5; this.open.remove(); this.panel.remove() }
 }

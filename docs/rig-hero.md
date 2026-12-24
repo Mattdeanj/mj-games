@@ -660,3 +660,16 @@ A gear card of this game's own (not in Mud, Steel, and Glory; `own` in `GEAR`, p
 is the Tumbler's jet: `Vehicle.afterburner` lights `jetOn` at full throttle and doubles the drive force, `game._jet`
 draws the flame on the disc, and `engineOf` adds the jet's roar to the engine. A Jimny reaches 82 mph in 10 seconds on
 the flat with it, against 59 without.
+
+## Tesla Roadster (owner's ask, 2026-12-24)
+
+- The second Roadster in its Rocket trim, from reports of the October 2026 reveal (1 MW, over 1,400 N·m through 8.4:1
+  gears, just under 1,700 kg, 2,825 mm wheelbase, four 20 kW suction fans with dropping skirts, ten cold-gas thrusters
+  fed from 690 bar tanks). Length, height, clearance and angles are estimates. Model: `tools/rig-hero/roadster.mjs`
+  (mine, on the DB5's lofted-surface pattern); nodes `Fan` (four), `Skirts`, `Wing`.
+- `rig.rocket` gives it the SpaceX panel in `js/gadgets.js`: Fans (`veh.suck`: tyre grip times 2.2 and half its
+  weight again pulling it down, skirts drop, a whine), Fly (hover 2.2 m up; gas and steering fly it), Jump, Kickflip,
+  Backflip, Flat spin. `veh.man` in `physics.js` is the flight: the thrusters turn it one whole turn about an axis,
+  level it, and slow the fall below 1.8 m so it sets down.
+- At full throttle the rear four nozzles fire, as the Tumbler's jet does: motor force doubled, plus 2.2 g pushed
+  straight on the car (thrusters do not need the tyres). The gas never runs out; the real car has five or six seconds.
