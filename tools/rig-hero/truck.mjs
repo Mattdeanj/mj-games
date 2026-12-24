@@ -439,11 +439,27 @@ export async function truck(id, spec) {
   }
 
   const ctx = { wing, handles, rack, S, M, rig, v, F, Z, L, r, aF, aR, zs, B, cab, arches, archPt, archY, rocker, bottom, flankX, onFlank, topAt, edgeX, section, stations, patch, seam, seamTop, topPatch, archTrim, wells, side, sideTop, belt, rail, drawCabin, drawUnder, bumper, flap };
+  // ctx.part(name, draw): what draw() draws becomes a node of its own inside Body, for the parts the game moves
+  // (js/gadgets.js). Call it after everything that belongs to the body itself.
+  let bodyNode = null;
+  const partNodes = [];
+  ctx.part = (name, fn, at = null) => {
+    if (!bodyNode) bodyNode = S.flush(S.node("Body"));
+    fn();
+    const n = S.flush(S.node(name));
+    if (at) {
+      // the node sits at its pivot, with its solids drawn around it
+      n.position.set(...at);
+      for (const m of n.children) m.geometry.translate(-at[0], -at[1], -at[2]);
+    }
+    partNodes.push(n); // joined to Body after the shading is baked, so a part that hides inside the body is not baked dark
+    return n;
+  };
   drawBody();
   wells();
   if (cab) drawCab();
   spec.draw(ctx);
-  const body = S.flush(S.node("Body"));
+  const body = S.flush(bodyNode || S.node("Body"));
   // the checks the game's own test makes, said here so a rig file is fixed before the file is written
   body.updateMatrixWorld(true);
   for (const [name, z, y] of [["nose", v.noseZ + 0.05, v.hApp], ["tail", v.tailZ - 0.05, v.hDep], ["belly", (v.b - v.a) / 2, v.hBelly]]) {
@@ -453,6 +469,6 @@ export async function truck(id, spec) {
   const bb = new T.Box3().setFromObject(body);
   if (abs(bb.min.z - F) > 0.06 || abs(bb.max.z - Z) > (spec.spareOut || 0.03)) console.warn("  !! " + id + " length: body " + bb.min.z.toFixed(2) + ".." + bb.max.z.toFixed(2) + " but nose and tail are " + F.toFixed(2) + ".." + Z.toFixed(2));
   const wf = spec.wheel || spec.wheels(M);
-  await S.save(body, { front: wf, rear: spec.rearWheel || wf });
+  await S.save(body, { front: wf, rear: spec.rearWheel || wf, after: (root) => { if (partNodes.length) body.add(...partNodes); if (spec.after) spec.after(root, ctx); } }); // after(root, ctx): last touches to the finished tree
   return ctx;
 }
