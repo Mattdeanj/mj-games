@@ -1,0 +1,75 @@
+// Online convoy: the link to the MJ Games server (Socket.IO namespace "/rig").
+// Each browser drives its own rig and tells the room where it is; this file only connects, asks and passes on.
+// Where the server is: ?server=https://host[/base], else <meta name="rh-server" content="...">, else the site
+// the page came from when that site is the game server (the page lives under /client/games/rig-hero/).
+// A copy with no server (the offline copy, a plain file host) has no online convoy: serverBase() is "".
+const TIMEOUT = 8000;
+
+export function serverBase(params) {
+  const clean = s => String(s || "").trim().replace(/\/+$/, "");
+  const q = params && params.get("server"); if (q) return /^https?:\/\//.test(q) ? clean(q) : "";
+  const m = document.querySelector('meta[name="rh-server"]'); if (m && m.content) return clean(m.content);
+  const i = location.pathname.indexOf("/client/games/rig-hero");
+  return i >= 0 && /^https?:$/.test(location.protocol) ? location.origin + location.pathname.slice(0, i) : "";
+}
+// a signed-in MJ Games player keeps their name; everyone else drives as a guest
+function token() { try { const s = JSON.parse(localStorage.getItem("naval-warfare-auth") || "null"); return s && s.token ? s.token : ""; } catch (e) { return ""; } }
+
+let lib = null;
+function library(base) {
+  if (window.io) return Promise.resolve();
+  return lib || (lib = new Promise((res, rej) => {
+    const s = document.createElement("script"); s.src = base + "/socket.io/socket.io.js";
+    s.onload = () => res(); s.onerror = () => { lib = null; rej(new Error("Can't reach the game server.")); };
+    document.head.append(s);
+  }));
+}
+
+export class Net {
+  constructor(base) {
+    this.base = base; this.sock = null; this.code = ""; this.you = ""; this.info = null; this.up = false;
+    this.onJoined = this.onLeft = this.onState = this.onEvent = this.onLink = this.onRoster = null;
+  }
+  async open() {
+    if (this.sock) return;
+    await library(this.base);
+    const u = new URL(this.base), path = u.pathname.replace(/\/+$/, "") + "/socket.io";
+    const sock = this.sock = window.io(u.origin + "/rig", { path, auth: cb => cb({ token: token() }), transports: ["websocket", "polling"] });
+    sock.on("rig:joined", d => this.onJoined && this.onJoined(d));
+    sock.on("rig:left", d => this.onLeft && this.onLeft(d.id));
+    sock.on("rig:state", (id, a) => this.onState && this.onState(id, a));
+    sock.on("rig:event", e => this.onEvent && this.onEvent(e));
+    sock.on("disconnect", () => { this.up = false; if (this.onLink) this.onLink(false); });
+    // after a dropped connection the server has forgotten this driver: take the seat again
+    sock.on("connect", () => {
+      const again = this.code && !this.up; this.up = true;
+      if (again) this._ask("join", Object.assign({ code: this.code }, this.info)).then(r => {
+        if (r.error) { this.code = ""; if (this.onLink) this.onLink(false, r.error); return; }
+        this.you = r.you; if (this.onRoster) this.onRoster(r.drivers); if (this.onLink) this.onLink(true);
+      });
+    });
+    await new Promise((res, rej) => {
+      const t = setTimeout(() => rej(new Error("Can't reach the game server.")), TIMEOUT);
+      sock.once("connect", () => { clearTimeout(t); res(); });
+      sock.once("connect_error", e => { clearTimeout(t); rej(new Error(/Unauthorized/.test(e && e.message) ? "Sign in on the MJ Games site to drive online." : "Can't reach the game server.")); });
+    }).catch(e => { this.close(); throw e; });
+  }
+  _ask(ev, p) {
+    return new Promise(res => {
+      if (!this.sock || !this.sock.connected) return res({ error: "Not connected to the game server." });
+      const t = setTimeout(() => res({ error: "The server didn't answer. Check your connection." }), TIMEOUT);
+      this.sock.emit("rig:" + ev, p, r => { clearTimeout(t); res(r || { error: "The server didn't answer." }); });
+    });
+  }
+  async _seat(ev, p, info) {
+    const r = await this._ask(ev, Object.assign({}, p, info)); if (r.error) throw new Error(r.error);
+    this.code = r.code; this.you = r.you; this.info = info; this.trail = r.trail; this.drivers = r.drivers; return r;
+  }
+  // info: { name, rig, gear }
+  create(trail, info) { return this._seat("create", { trail }, info); }
+  join(code, info) { return this._seat("join", { code }, info); }
+  async peek(code) { const r = await this._ask("join", { code, peek: true }); if (r.error) throw new Error(r.error); return r; }
+  state(a) { if (this.up && this.code) this.sock.volatile.emit("rig:state", a); }
+  event(kind, more) { if (this.up && this.code) this.sock.emit("rig:event", Object.assign({ kind }, more)); }
+  close() { const s = this.sock; this.sock = null; this.code = ""; this.up = false; if (s) { try { s.emit("rig:leave", {}); s.disconnect(); } catch (e) { /* already gone */ } } }
+}

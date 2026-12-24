@@ -29,6 +29,7 @@ export class Hud {
     this.again = $("button", "t-skip t-again", "↺ Retry"); this.again.type = "button"; this.again.hidden = true; this.again.title = "Try the obstacle again from its start (Y)"; this.again.onclick = () => game.retry();
     const row = $("div", "t-row"); row.append(this.stage, this.again, this.skip);
     tb.append(row, this.bar);
+    if (game.net) { this.room = $("div", "t-room"); this.room.setAttribute("role", "status"); tb.append(this.room); }
     const stats = $("div", "panel stats");
     this.time = $("div", "s-time", "0:00"); this.time.setAttribute("aria-label", "Time");
     this.dist = $("div", "s-pts", "");
@@ -65,8 +66,8 @@ export class Hud {
         const d = this.act.dbl = key("2x line", "Snatch block: run the line back to the rig for twice the pull at half the speed", ""); d.onclick = () => game.useGear("winch-double"); d.hidden = true; acts.append(d); }
     });
     // the convoy rig: send it ahead or call it back, and the tow strap between the two
-    if (game.convoy) {
-      const c = this.act.convoy = key("Convoy", "Send the convoy rig ahead of you, or call it back behind", "J"); c.onclick = () => game.toggleConvoy(); acts.append(c);
+    if (game.convoy || game.net) {
+      if (!game.net) { const c = this.act.convoy = key("Convoy", "Send the convoy rig ahead of you, or call it back behind", "J"); c.onclick = () => game.toggleConvoy(); acts.append(c); }
       const jc = this.act.jump = key("Jump to convoy", "Set your rig down right behind the convoy rig, wherever it is", "L"); jc.onclick = () => game.jumpToConvoy(); acts.append(jc);
       const st = this.act.strap = key("Strap", "Hook or unhook the tow strap between the two rigs", "U"); st.onclick = () => game.toggleStrap(); acts.append(st);
     }
@@ -116,6 +117,15 @@ export class Hud {
     if (this.act.convoy) {
       const c = g.convoy; this.act.convoy.firstChild.textContent = c.mode === "lead" ? "Convoy · ahead" : "Convoy · behind"; this.act.convoy.setAttribute("aria-pressed", c.mode === "lead");
       this.act.strap.firstChild.textContent = c.strap ? "Strap off" : "Strap"; this.act.strap.setAttribute("aria-pressed", c.strap);
+    }
+    // online: the Jump and Strap keys act on the nearest other driver, and the room chip says who is here
+    if (g.net) {
+      const c = g.convoy, on = !!(c && c.seen);
+      this.act.jump.hidden = this.act.strap.hidden = !on;
+      if (on) { this.act.jump.firstChild.textContent = "Jump to " + c.name; this.act.strap.firstChild.textContent = c.strap ? "Strap off" : "Strap"; this.act.strap.setAttribute("aria-pressed", c.strap); }
+      let n = 1; for (const r of g.remotes.values()) if (r) n++;
+      this.room.textContent = g.net.up ? "Room " + g.net.code + " · " + (n > 1 ? n + " drivers" : "waiting for a friend") : "Room " + g.net.code + " · offline";
+      this.room.classList.toggle("alone", n < 2); this.room.classList.toggle("down", !g.net.up);
     }
     if (this.act.reset) this.act.reset.firstChild.textContent = uses["tow-strap"] > 0 ? "Tow to trail · free" : "Back to trail";
   }

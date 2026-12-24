@@ -6,6 +6,7 @@ import { Input } from "./input.js";
 import { Sound } from "./audio.js";
 import { Game } from "./game.js";
 import { fmtTime } from "./hud.js";
+import { Net, serverBase } from "./net.js";
 
 const ART = window.RH_ART || "../mud-steel-glory/assets/";
 const SAVE = "rig-hero-v1";
@@ -53,6 +54,9 @@ class App {
     if (this.noGL) { this.menu.append(el("p", "lede", "This browser can't show 3D graphics (WebGL is off), so the game can't run here.")); return; }
     if (this.params.get("hook")) window.__rh = this;
     const t = this.params.get("trail");
+    // a link with ?room=CODE joins that room; ?trail=..&host=1 hosts one (both use the saved rig and gear)
+    if (this.params.get("room")) { this.home(); return this.joinRoom(this.params.get("room")).catch(e => this.onlineSheet(e.message)); }
+    if (t && this.params.get("host") && this.catalog.trails.find(x => x.id === t && x.built)) { this.home(); return this.hostRoom(t).catch(e => this.onlineSheet(e.message)); }
     if (t && this.catalog.trails.find(x => x.id === t && x.built)) return this.drive(t, this.params.get("rig") || this.save.rig, (this.params.get("gear") || this.save.gear.join(",")).split(",").filter(Boolean));
     this.home();
   }
@@ -70,7 +74,7 @@ class App {
     const h1 = el("h1"); h1.append("Rig ", el("span", null, "Hero")); left.append(h1);
     left.append(el("p", "lede", "The same rigs, trails and gear, but this time you're behind the wheel. Every trail is rebuilt from real elevation data. Shift into low, lock the diffs, air down, and pick your line."));
     const acts = el("div", "home-actions"); acts.style.marginTop = "18px";
-    acts.append(btn("Pick a trail", "key-amber", () => this.trails()), btn("Garage", "", () => this.garage()), btn("Logbook", "", () => this.logbook()), btn("How to drive", "", () => this.how()), btn("Settings", "", () => this.settingsSheet()));
+    acts.append(btn("Pick a trail", "key-amber", () => this.trails()), btn("Drive with friends", "", () => this.onlineSheet()), btn("Garage", "", () => this.garage()), btn("Logbook", "", () => this.logbook()), btn("How to drive", "", () => this.how()), btn("Settings", "", () => this.settingsSheet()));
     left.append(acts);
     const fig = el("figure", "hero-art"); fig.style.margin = "0"; fig.style.backgroundImage = "url(" + this.rigArt(rig) + ")"; fig.append(el("figcaption", null, "Your rig: " + rig.name + " " + rig.trim));
     hero.append(left, fig);
@@ -205,6 +209,49 @@ class App {
       (() => { const r = el("div", "row"); r.append(btn("Last checkpoint", "", () => { g.togglePause(); g.reset(true); }), btn("Restart trail", "", () => { this.closeSheet(); this.drive(g.trailId); }), btn("Quit to trails", "", () => { this.closeSheet(); this.quit(); })); return r; })(),
       ...this.settingsRows(k => { if (k === "units") g.hud.unit.textContent = this.settings.units === "km" ? "km/h" : "mph"; }), help);
   }
+  // ---------------------------------------------------------------- online convoy: host a room or join one with its code
+  _me() { return { name: (this.save.name || "").trim().slice(0, 16), rig: this.save.rig, gear: this.save.gear.slice() }; }
+  async _link() { const base = serverBase(this.params); if (!base) throw new Error("This copy has no game server."); const n = new Net(base); await n.open(); return n; }
+  async hostRoom(trailId) {
+    const n = await this._link();
+    try { await n.create(trailId, this._me()); } catch (e) { n.close(); throw e; }
+    this.closeSheet(); await this.drive(trailId, null, null, n);
+    if (this.game && this.game.net === n) this.game.hud.say("Room " + n.code + ". Give your friends the code: they tap Drive with friends and type it in.", 9);
+  }
+  async joinRoom(code) {
+    const n = await this._link();
+    try {
+      const room = await n.peek(code);
+      if (!this.catalog.trails.find(x => x.id === room.trail && x.built)) throw new Error("That room is on a trail this copy of the game does not have.");
+      if (room.full) throw new Error("That room is full.");
+      await n.join(code, this._me()); n.joined = true;
+    } catch (e) { n.close(); throw e; }
+    this.closeSheet(); await this.drive(n.trail, null, null, n);
+  }
+  onlineSheet(problem) {
+    const base = serverBase(this.params), built = this.catalog.trails.filter(t => t.built);
+    if (!base) return this.openSheet(el("h2", null, "Drive with friends"), el("p", "sub", "Online convoys run on the MJ Games site, where the game server is. This copy has no server, so it drives offline only: the computer can still drive a convoy rig for you (pick one in the Garage)."), btn("OK", "key-amber", () => this.closeSheet()));
+    const msg = el("p", "net-msg", problem || ""); msg.setAttribute("role", "status");
+    const name = el("input", "net-in"); name.maxLength = 16; name.placeholder = "Your name"; name.value = this.save.name || ""; name.autocomplete = "nickname"; name.setAttribute("aria-label", "Your name");
+    const code = el("input", "net-in net-code"); code.maxLength = 4; code.placeholder = "CODE"; code.autocapitalize = "characters"; code.autocomplete = "off"; code.spellcheck = false; code.setAttribute("aria-label", "Room code");
+    code.oninput = () => { code.value = code.value.toUpperCase().replace(/[^A-Z]/g, ""); };
+    const sel = el("select", "net-in"); sel.setAttribute("aria-label", "Trail to host"); built.forEach(t => sel.append(new Option(t.name + " · " + this.stateName(t.state), t.id))); sel.value = built.find(t => t.id === this.save.last) ? this.save.last : built[0].id;
+    let busy = false;
+    const go = async (what, fn) => {
+      if (busy) return; const nm = name.value.trim();
+      if (!nm) { msg.textContent = "Type a name first, so your friends know which rig is you."; name.focus(); return; }
+      this.save.name = nm; this.persist(); busy = true; msg.textContent = what;
+      try { await fn(); } catch (e) { busy = false; msg.textContent = e.message || String(e); }
+    };
+    const join = btn("Join", "key-amber", () => { if (code.value.length !== 4) { msg.textContent = "The room code is four letters."; code.focus(); return; } go("Joining room " + code.value + "…", () => this.joinRoom(code.value)); });
+    const host = btn("Host", "", () => go("Opening a room…", () => this.hostRoom(sel.value)));
+    code.onkeydown = e => { if (e.key === "Enter") join.click(); };
+    const r1 = el("div", "row"); r1.append(el("span", "lab", "Name"), name);
+    const r2 = el("div", "row"); r2.append(el("span", "lab", "Join a room"), code, join);
+    const r3 = el("div", "row"); r3.append(el("span", "lab", "Host a room"), sel, host);
+    this.openSheet(el("h2", null, "Drive with friends"), el("p", "sub", "Up to four drivers on the same trail, each in their own rig (yours is the " + RIG[this.save.rig].name + " with the gear from your Garage). Hook a strap to pull each other, or jump to whoever is ahead."),
+      r1, r2, r3, msg, btn("Cancel", "", () => this.closeSheet()));
+  }
   // ---------------------------------------------------------------- the logbook: what you have done, in which rig
   // save.log[trail] = { names: [obstacle names], clean: { name: { rig, n } }, runs, rigs: { rig: best seconds } }
   _log(tid) { const l = this.save.log; return l[tid] || (l[tid] = { names: [], clean: {}, runs: 0, rigs: {} }); }
@@ -256,8 +303,12 @@ class App {
   }
 
   // ---------------------------------------------------------------- running a trail
-  async drive(trailId, rigId, gear) {
+  // net: the online room to drive in. Left out, a room already open on this same trail is kept (restart, drive again).
+  async drive(trailId, rigId, gear, net) {
     if (this.game) { this.game.dispose(); this.game = null; }
+    if (net === undefined && this.net && this.net.code && this.net.trail === trailId) net = this.net;
+    if (this.net && this.net !== net) this.net.close();
+    this.net = net || null; if (net) { rigId = net.info.rig; gear = net.info.gear; }
     const t = this.catalog.trails.find(x => x.id === trailId);
     this.menu.hidden = true; this.loading.hidden = false;
     document.getElementById("load-title").textContent = t.name;
@@ -265,7 +316,8 @@ class App {
     this.save.last = trailId; this.persist();
     this.fit();
     try {
-      const g = new Game(this, trailId, rigId || this.save.rig, gear || this.save.gear, this.params.has("convoy") ? this.params.get("convoy") : this.save.convoy);
+      const g = new Game(this, trailId, rigId || this.save.rig, gear || this.save.gear, this.params.has("convoy") ? this.params.get("convoy") : this.save.convoy, this.net);
+      g.joinAt = !!(net && net.joined); if (net) net.joined = false;
       await g.load((f, msg) => { bar.style.width = Math.round(f * 100) + "%"; text.textContent = msg; });
       this.game = g; this.loading.hidden = true;
       this.sound.start(g.rig.ev);
@@ -273,10 +325,11 @@ class App {
     } catch (e) {
       console.error(e);
       this.loading.hidden = true; this.hudEl.hidden = true;
+      if (this.net) { this.net.close(); this.net = null; }
       this.trails(t.state);
       this.openSheet(el("h2", null, "That trail didn't load"), el("p", "sub", String(e.message || e)), btn("OK", "key-amber", () => this.closeSheet()));
     }
   }
-  quit() { if (this.game) { const s = this.game.world.meta.state; this.game.dispose(); this.game = null; this.renderer.clear(); this.trails(s); } this.state = "menu"; }
+  quit() { if (this.net) { this.net.close(); this.net = null; } if (this.game) { const s = this.game.world.meta.state; this.game.dispose(); this.game = null; this.renderer.clear(); this.trails(s); } this.state = "menu"; }
 }
 new App();

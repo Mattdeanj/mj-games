@@ -7,6 +7,7 @@ import { MODES, SURFACES, TERRAIN_NAMES, SAND, MUD, SNOW, ROCK } from "./surface
 import { TerrainView, PALETTES } from "./terrain-view.js";
 import { buildRig, loadRig } from "./rig-model.js";
 import { Convoy, STRAP_REACH } from "./convoy.js";
+import { RemoteRig, pack, SEND_HZ } from "./remote.js";
 import { Grime } from "./grime.js";
 import { Post } from "./post.js";
 import { buildSky, SKIES, Forest, Rocks, buildWater, TrackMap, Weather, Markers, Particles, wheelSpray, Recovery, Spotter, Drone } from "./scenery.js";
@@ -30,8 +31,9 @@ async function picture(data) {
 
 const DRONE_UP = 1.6;   // seconds of lift-off before the view cuts to the drone's camera
 export class Game {
-  constructor(app, trailId, rigId, gearIds, convoyId) {
-    this.app = app; this.trailId = trailId; this.rig = RIG[rigId]; this.convoyRig = RIG[convoyId] || null; this.convoy = null; this.aim = false; this.gear = new Set(gearIds); this.settings = app.settings;
+  constructor(app, trailId, rigId, gearIds, convoyId, net) {
+    this.app = app; this.trailId = trailId; this.rig = RIG[rigId]; this.net = net || null; this.remotes = new Map(); this.netT = 0; this.pickT = 0;
+    this.convoyRig = net ? null : RIG[convoyId] || null; this.convoy = null; this.aim = false; this.gear = new Set(gearIds); this.settings = app.settings;
     this.input = app.input; this.sound = app.sound;
     this.running = false; this.paused = false; this.done = false;
     this.clock = 0; this.penalty = 0; this.points = 0; this.resets = 0; this.started = false;
@@ -84,6 +86,7 @@ export class Game {
     if (this.convoy) this.convoy.grime = new Grime(this.convoy.model, this.convoy.veh, this._grimeCols[0], this._grimeCols[1]);
     this._spawn(0);
     this.hud = new Hud(this.app.hudEl, this);
+    if (this.net) this._online();
     this.par = meta.length / Math.max(1.6, 4.4 - 0.24 * meta.difficulty);
     // bring the ground in round the trailhead before the first frame
     for (let i = 0; i < 40; i++) if (!this.view.update(veh.p[0], veh.p[2], 6, q)) break;
@@ -99,11 +102,11 @@ export class Game {
   _spawn(s, keepConvoy) {
     const w = this.world, o = {}, c = this.convoy;
     // with a convoy rig the two start a few lengths apart, the leader in front
-    if (c && c.mode !== "lead" && !keepConvoy) s = Math.max(s, 12);
+    if (c && !c.remote && c.mode !== "lead" && !keepConvoy) s = Math.max(s, 12);
     w.pathAt(s, o);
     this.veh.place(o.x, o.z, Math.atan2(o.hx, -o.hz));
     this.veh.winch = null; this.veh.strap = null; this.veh.push = null; this.aim = false; w.boards.length = 0;
-    if (c && !keepConvoy) c.place(c.mode === "lead" ? s + 13 : s - 11);
+    if (c && !c.remote && !keepConvoy) c.place(c.mode === "lead" ? s + 13 : s - 11);
     this.pi = w.nearestOnPath(o.x, o.z); this.s = w.ns; this.camYaw = this.veh.heading();
     // let it settle on its springs
     for (let i = 0; i < 90; i++) this.veh.step(1 / 60, { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true });
@@ -124,6 +127,7 @@ export class Game {
     let dt = Math.min(0.1, (now - this.last) / 1000); this.last = now;
     if (this.app.hooks && this.app.hooks.dt) dt = this.app.hooks.dt;
     if (!this.paused) this.tick(dt);
+    if (this.net) this._net(dt);          // paused or not, the room still hears where this rig is
     this.render();
   }
 
@@ -138,7 +142,7 @@ export class Game {
     if (!this.started && (Math.abs(inp.drive) > 0.05)) { this.started = true; this.sound.start(this.rig.ev); }
     if (this.started && !this.done) this.clock += dt;
     this.acc += dt; let steps = 0;
-    while (this.acc >= 1 / 60 && steps < 4) { v.step(1 / 60, inp); if (this.convoy) { const note = this.convoy.step(1 / 60); if (note) { this.hud.say(note, 3); this.hud.sync(); } } this.acc -= 1 / 60; steps++; }
+    while (this.acc >= 1 / 60 && steps < 4) { if (this.net) v.push = null; v.step(1 / 60, inp); if (this.net) { for (const r of this.remotes.values()) { const note = r && r.step(); if (note) { this.hud.say(note, 3); this.hud.sync(); } } } else if (this.convoy) { const note = this.convoy.step(1 / 60); if (note) { this.hud.say(note, 3); this.hud.sync(); } } this.acc -= 1 / 60; steps++; }
     if (steps === 4) this.acc = 0;
     if (!isFinite(v.p[0] + v.p[1] + v.p[2])) { this._keepDamage = v.damage; this._spawn(this.s); }
     this._trees();
@@ -166,7 +170,7 @@ export class Game {
         const clean = told && !this.obHelp && !round;
         this.obState[this.obNext] = clean ? "done" : round && !this.obHelp ? "byp" : "skip";
         if (told) this.hud.say(clean ? "Conquered: " + ob.name + "." : round && !this.obHelp ? ob.name + ": taken by the easier line." : ob.name + ": passed with a lift back to the trail.", 4);
-        if (clean) { this.sound.click(); if (this.app.conquer) this.app.conquer(this.trailId, ob.name, this.rig.id); }
+        if (clean) { this.sound.click(); if (this.app.conquer) this.app.conquer(this.trailId, ob.name, this.rig.id); if (this.net) this.net.event("conquer", { text: ob.name }); }
         this.obNext++; this.obHelp = false; this.retries = 0;
       }
     }
@@ -184,7 +188,7 @@ export class Game {
     this.parts.update(dt, this.app.canvas.height);
     wheelSpray(this.parts, v, this.view.pal, dt, this.q);
     this.forest.update(dt, v.p[0], v.p[2]); this.water.update(dt);
-    this.tracks.update(v, true); if (this.convoy) this.tracks.update(this.convoy.veh, false); this.tracks.flush();
+    this.tracks.update(v, true); if (this.net) { for (const r of this.remotes.values()) if (r && r.seen) this.tracks.update(r.veh, false); } else if (this.convoy) this.tracks.update(this.convoy.veh, false); this.tracks.flush();
     this.hud.frame(dt);
     this.sound.update(v, false);
   }
@@ -399,13 +403,15 @@ export class Game {
   // Catch up with the convoy rig wherever it has got to: set down right behind it.
   jumpToConvoy() {
     const c = this.convoy; if (!c || this.done || this.busy > 0) return;
-    if (Math.abs(c.s - this.s) < 25) { this.hud.say(c.rig.name + " is right here."); return; }
-    if (c.strap) c.unstrap();
+    const who = c.remote ? c.name : c.rig.name;
+    if (c.remote && !c.seen) return;
+    if (Math.abs(c.s - this.s) < 25) { this.hud.say(who + " is right here."); return; }
+    if (c.strap) c.unstrap(true);
     if (c.s > this.s) this.skipped = true;      // jumping forward is a skip: the run is not a time
     // obstacles jumped over are not conquered
     for (let ob; (ob = this.world.obstacles[this.obNext]) && ob.s1 < c.s - 10;) { this.obState[this.obNext++] = "skip"; this.obHelp = false; this.retries = 0; }
     { const ob = this.world.obstacles[this.obNext]; if (ob && c.s - 10 > ob.s0 - 4) this.obHelp = true; }
-    this._spawn(Math.max(0, c.s - 10), true); this.hud.sync(); this.hud.say("Caught up with " + c.rig.name + ".", 3); this._click();
+    this._spawn(Math.max(0, c.s - 10), true); this.hud.sync(); this.hud.say("Caught up with " + who + ".", 3); this._click();
   }
   // the obstacle the rig is at or in, if any
   obNow() { const ob = this.world.obstacles[this.obNext]; return ob && this.s > ob.s0 - 4 && this.s < ob.s1 + 6 ? ob : null; }
@@ -429,7 +435,7 @@ export class Game {
   }
   // Convoy: send the other rig ahead or call it back behind, and the tow strap between the two.
   toggleConvoy() {
-    const c = this.convoy; if (!c || this.done) return;
+    const c = this.convoy; if (!c || c.remote || this.done) return;
     if (c.strap) { this.hud.say("Take the strap off first."); return; }
     c.mode = c.mode === "lead" ? "follow" : "lead";
     this.hud.say(c.mode === "lead" ? c.rig.name + " is coming past to lead. Hold still or keep right." : c.rig.name + " will drop in behind you. Drive on past.", 4);
@@ -437,13 +443,75 @@ export class Game {
   }
   toggleStrap() {
     const c = this.convoy, v = this.veh; if (!c || this.done) return;
-    if (c.strap) { c.unstrap(); this.hud.say("Strap off.", 2); return this._click(); }
+    const who = c.remote ? c.name : c.rig.name;
+    if (c.strap) { c.unstrap(true); this.hud.say("Strap off.", 2); this.hud.sync(); return this._click(); }
     if (v.speed > 1.5 || c.veh.speed > 1.5) { this.hud.say("Both rigs need to be stopped to hook the strap."); return; }
-    const d = c.strapOn();
+    const d = c.strapOn(true);
     if (d) { this.hud.say("Too far apart for the strap (" + this._len(d) + "). Get within " + this._len(STRAP_REACH) + "."); return; }
     { const ob = this.world.obstacles[this.obNext]; if (ob && this.s > ob.s0 - 12 && c.pulling) this.obHelp = true; }
-    this.hud.say(c.pulling ? "Strap on: " + c.rig.name + " will pull you. Help with a little throttle." : "Strap on: you are pulling " + c.rig.name + ". Take up the slack gently.", 5);
+    this.hud.say(c.remote ? (c.pulling ? "Strap on: " + who + " is in front and can pull you." : "Strap on: you are in front of " + who + ". Take up the slack gently.") : c.pulling ? "Strap on: " + who + " will pull you. Help with a little throttle." : "Strap on: you are pulling " + who + ". Take up the slack gently.", 5); this.hud.sync();
     this._click();
+  }
+  // ---------------------------------------------------------------- online convoy
+  // Other drivers in the room. Each is a RemoteRig; `this.convoy` is the one nearest, which the Strap and Jump keys act on.
+  _online() {
+    const n = this.net;
+    n.onJoined = d => { this._driver(d); this.hud.say(d.name + " joined the convoy.", 4); };
+    n.onLeft = id => { const r = this.remotes.get(id); this._drop(id); if (!r) return; this.hud.say(r.name + " left the convoy.", 4); };
+    n.onState = (id, a) => { const r = this.remotes.get(id); if (r) r.take(a, performance.now() / 1000); };
+    n.onRoster = list => { for (const id of [...this.remotes.keys()]) this._drop(id); list.forEach(d => this._driver(d)); };
+    n.onLink = (up, why) => { this.hud.say(up ? "Back online." : why || "Connection lost. Trying to get back to the room…", up ? 3 : 6); this.hud.sync(); };
+    n.onEvent = e => {
+      const r = this.remotes.get(e.from); if (!r) return;
+      if (e.kind === "strap" && e.n && r.seen && !this.done) {
+        if (this.convoy && this.convoy !== r && this.convoy.strap) this.convoy.unstrap(true);
+        this.convoy = r; r.strapOn(false, Math.max(3, Math.min(20, e.n[0])), !!e.n[1]);
+        { const ob = this.world.obstacles[this.obNext]; if (ob && this.s > ob.s0 - 12 && r.pulling) this.obHelp = true; }
+        this.hud.say(r.name + " hooked a strap to you" + (r.pulling ? " and can pull you." : ". You are in front."), 5);
+      } else if (e.kind === "unstrap") { if (r.strap) { r.unstrap(false); this.hud.say(r.name + " took the strap off.", 3); } }
+      else if (e.kind === "conquer" && e.text) this.hud.say(r.name + " conquered " + e.text + ".", 3);
+      else if (e.kind === "finish" && e.n) this.hud.say(r.name + " finished the trail" + (e.n[1] ? "." : " in " + fmtTime(e.n[0]) + "."), 5);
+      this.hud.sync();
+    };
+    (n.drivers || []).forEach(d => this._driver(d));
+  }
+  async _driver(d) {
+    const rig = RIG[d.rig] || this.rig; if (this.remotes.has(d.id) || !this.net) return;
+    this.remotes.set(d.id, null);                       // the seat is taken while the model loads
+    let asset = null; try { asset = await loadRig(rig); } catch (e) { console.error(e); }
+    if (this.gone || !this.remotes.has(d.id) || this.remotes.get(d.id)) return;
+    if (!asset) { this.remotes.delete(d.id); return; }
+    const r = new RemoteRig(this, d, rig, asset); r.veh.rain = this.rain; r.grime = new Grime(r.model, r.veh, this._grimeCols[0], this._grimeCols[1]);
+    this.remotes.set(d.id, r); this.hud.sync();
+  }
+  _drop(id) { const r = this.remotes.get(id); this.remotes.delete(id); if (r) { if (this.convoy === r) this.convoy = null; r.dispose(); } this.hud.sync(); }
+  // Once a frame: say where we are, move the others to where they were a moment ago, and pick the nearest.
+  _net(dt) {
+    const now = performance.now() / 1000;
+    for (const r of this.remotes.values()) if (r) r.advance(dt, now);
+    this.netT += dt;
+    if (this.netT >= 1 / SEND_HZ && this.veh) { this.netT = Math.min(this.netT - 1 / SEND_HZ, 1 / SEND_HZ); this.net.state(pack(this.veh, this.s, this.inp, now)); }
+    this.pickT -= dt;
+    if (this.pickT <= 0) {
+      this.pickT = 0.5; const was = this.convoy;
+      if (!(was && was.strap && this.remotes.get(was.id) === was)) {
+        let best = null, bd = 1e9;
+        for (const r of this.remotes.values()) { if (!r || !r.seen) continue; const d = Math.hypot(r.veh.p[0] - this.veh.p[0], r.veh.p[2] - this.veh.p[2]); if (d < bd) { bd = d; best = r; } }
+        this.convoy = best;
+      }
+      // a driver who joins a run in progress is set down behind whoever is there, once
+      if (this.joinAt && this.convoy) {
+        this.joinAt = false; const c = this.convoy;
+        if (!this.started) { if (c.s > 30) this._joinBehind(c); else if (Math.abs(c.s - this.s) < 10) this._spawn(c.s >= 11 ? c.s - 10 : c.s + 11, true); }   // at the trailhead: a rig's length clear of them
+      }
+      if (was !== this.convoy) this.hud.sync();
+    }
+  }
+  _joinBehind(c) {
+    for (let ob; (ob = this.world.obstacles[this.obNext]) && ob.s1 < c.s - 10;) this.obState[this.obNext++] = "skip";
+    { const ob = this.world.obstacles[this.obNext]; if (ob && c.s - 10 > ob.s0 - 4) this.obHelp = true; }
+    this.skipped = true; this._spawn(Math.max(0, c.s - 10), true); this.hud.sync();
+    this.hud.say("You are with " + c.name + ", part way down the trail. This run will not count as a time.", 5);
   }
   nextCamera() { this.cam = (this.cam + 1) % 4; this.orbit = 0; this.camPitch = 0; }
 
@@ -459,6 +527,7 @@ export class Game {
   _finish() {
     this.done = true;
     this.result = { trail: this.trailId, rig: this.rig.id, skipped: !!this.skipped, time: this.clock, resets: this.resets, length: this.world.length, obstacles: this.world.obstacles.length, conquered: this.obState.filter(x => x === "done").length, bypassed: this.obState.filter(x => x === "byp").length };
+    if (this.net) this.net.event("finish", { n: [Math.round(this.clock), this.skipped ? 1 : 0] });
     setTimeout(() => this.app.finished(this.result), 1600);
   }
   togglePause() { if (this.done) return; this.paused = !this.paused; this.app.paused(this.paused); this.sound.update(this.veh, this.paused); this.last = performance.now(); }
@@ -522,8 +591,9 @@ export class Game {
     const dt = Math.min(0.1, (performance.now() - (this._lr || performance.now())) / 1000 || 0.016); this._lr = performance.now();
     const v = this.veh;
     this.app.fit();
-    this.model.sync(this.inp); if (this.convoy) this.convoy.sync();
-    this.grime.update(dt, this.rain); if (this.convoy && this.convoy.grime) this.convoy.grime.update(dt, this.rain);
+    this.model.sync(this.inp);
+    for (const c of this.net ? this.remotes.values() : this.convoy ? [this.convoy] : []) { if (!c) continue; c.sync(); if (c.grime) c.grime.update(dt, this.rain); }
+    this.grime.update(dt, this.rain);
     this._camera(this.app.hooks && this.app.hooks.dt || dt);
     const c = this.camera.position;
     this.view.update(v.p[0], v.p[2], 1, this.q);
@@ -532,12 +602,13 @@ export class Game {
     this.markers.update(flyby ? this.droneA - 3 : this.s, true);   // the orange line down the trail shows for everyone, with or without a spotter
     if (this.spotter) this.spotter.update(dt, v, this.s, this.world.obstacles[this.obNext] || this.world.obstacles[this.world.obstacles.length - 1]);
     this.recovery.update(v, this.world);
-    this.model.view?.(this.renderer,this.scene,this.camera,this.settings.quality); this.convoy?.model.view?.(this.renderer,this.scene,this.camera,this.settings.quality);
+    this.model.view?.(this.renderer,this.scene,this.camera,this.settings.quality); for (const c of this.net ? this.remotes.values() : this.convoy ? [this.convoy] : []) c?.model.view?.(this.renderer,this.scene,this.camera,this.settings.quality);
     if (this.post) this.post.render(this.scene, this.camera); else this.renderer.render(this.scene, this.camera);
   }
   dispose() {
     this.running = false;
     const c = this.app.canvas; c.removeEventListener("pointerdown", this._pd); c.removeEventListener("pointermove", this._pm); c.removeEventListener("pointerup", this._pu); c.removeEventListener("pointercancel", this._pu);
+    this.gone = true; for (const r of this.remotes.values()) if (r) r.dispose(); this.remotes.clear(); if (this.net) { this.net.onJoined = this.net.onLeft = this.net.onState = this.net.onEvent = this.net.onLink = this.net.onRoster = null; this.convoy = null; }
     for (const k of ["post", "convoy", "model", "view", "forest", "rocks", "water", "tracks", "fall", "markers", "spotter", "droneModel", "parts", "recovery", "sky", "hud"]) if (this[k]) this[k].dispose();
     if (this.scene) this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); });
     this.sound.update({ rpm: 0, load: 0, stalled: 1, wheels: [], fwdSpeed: 0 }, true);

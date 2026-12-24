@@ -1,0 +1,167 @@
+// Rig Hero online convoy rooms, on their own Socket.IO namespace ("/rig") so they never touch the other games.
+// A room is a handful of drivers on the same trail. Each browser drives its own rig with its own physics and
+// sends where the rig is about fifteen times a second; the server only checks and passes those on. It owns the
+// room list, who is in each room, and the limits (room size, message size and rate), nothing about the driving.
+// Rooms live in memory only: a room is a drive in progress and is gone when the last driver leaves.
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+type Json = any;
+export interface RigAuth { userId: number; username: string }
+export interface RigSocket {
+  id: string;
+  data: { rig?: RigAuth | null };
+  handshake: { auth?: Record<string, unknown> };
+  on(event: string, fn: (...args: any[]) => void): void;
+  emit(event: string, ...args: any[]): void;
+  volatile?: { emit(event: string, ...args: any[]): void };
+}
+export interface RigNamespace {
+  use(fn: (socket: RigSocket, next: (err?: Error) => void) => void): void;
+  on(event: 'connection', fn: (socket: RigSocket) => void): void;
+}
+export interface RigOptions {
+  /** Turn a sign-in token into the user; throw when it is not valid. Left out: everyone is a guest. */
+  verify?: (token: string) => RigAuth;
+  /** When true a driver must be signed in (for the day the game is sold). Guests are let in otherwise. */
+  requireSignIn?: boolean;
+}
+
+export const RIG_MAX_DRIVERS = 4;       // drivers in one room
+const MAX_ROOMS = 400;                  // rooms at once, over the whole server
+const STATE_MAX = 48;                   // numbers in one position message
+const STATE_GAP_MS = 30;                // a driver's position messages closer together than this are dropped
+const EVENT_GAP_MS = 150;               // and so are their other messages
+const IDLE_MS = 6 * 60 * 60 * 1000;     // a room nobody has moved in for this long is closed
+const EVENTS = new Set(['strap', 'unstrap', 'conquer', 'finish', 'horn']);
+
+interface Driver { id: string; socket: RigSocket; name: string; rig: string; gear: string[]; userId: number | null; lastState: number; lastEvent: number }
+interface Room { code: string; trail: string; drivers: Map<string, Driver>; created: number; updated: number; nextId: number }
+
+const rooms = new Map<string, Room>();
+const where = new Map<string, string>();   // socket id -> room code
+let now: () => number = () => Date.now();
+
+function newCode(): string {
+  const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  for (let tries = 0; tries < 80; tries++) {
+    let c = '';
+    for (let i = 0; i < 4; i++) c += letters[Math.floor(Math.random() * letters.length)];
+    if (!rooms.has(c)) return c;
+  }
+  throw new Error('No room codes left. Try again in a minute.');
+}
+const idOk = (s: unknown, re: RegExp): s is string => typeof s === 'string' && re.test(s);
+function cleanName(raw: unknown, fallback: string): string {
+  const s = typeof raw === 'string' ? raw.replace(/[^\p{L}\p{N} _.'-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16) : '';
+  return s || fallback;
+}
+function cleanGear(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((g) => idOk(g, /^[a-z0-9-]{1,40}$/)).slice(0, 24) as string[];
+}
+const publicDriver = (d: Driver): Json => ({ id: d.id, name: d.name, rig: d.rig, gear: d.gear });
+
+function sweep(): void {
+  const t = now();
+  for (const r of rooms.values()) if (!r.drivers.size || t - r.updated > IDLE_MS) { for (const d of r.drivers.values()) where.delete(d.socket.id); rooms.delete(r.code); }
+}
+function leave(socket: RigSocket): void {
+  const code = where.get(socket.id); if (!code) return;
+  where.delete(socket.id);
+  const room = rooms.get(code); if (!room) return;
+  const me = room.drivers.get(socket.id); room.drivers.delete(socket.id);
+  if (!room.drivers.size) { rooms.delete(code); return; }
+  if (me) for (const d of room.drivers.values()) d.socket.emit('rig:left', { id: me.id });
+}
+function seat(room: Room, socket: RigSocket, p: Json): Driver {
+  const who = socket.data.rig || null;
+  const d: Driver = {
+    id: 'd' + room.nextId++, socket, name: cleanName(p.name, who ? who.username.slice(0, 16) : 'Driver ' + room.nextId), rig: p.rig, gear: cleanGear(p.gear),
+    userId: who ? who.userId : null, lastState: 0, lastEvent: 0,
+  };
+  room.drivers.set(socket.id, d); where.set(socket.id, room.code); room.updated = now();
+  return d;
+}
+
+/** One request from a driver. Returns what goes back to that driver. */
+export function handleRig(socket: RigSocket, ev: string, p: Json): Json {
+  switch (ev) {
+    case 'create': {
+      if (!idOk(p.trail, /^t\d{1,3}$/)) return { error: 'Pick a trail first.' };
+      if (!idOk(p.rig, /^[a-z0-9-]{1,40}$/)) return { error: 'Pick a rig first.' };
+      leave(socket); sweep();
+      if (rooms.size >= MAX_ROOMS) return { error: 'The server is full right now. Try again in a few minutes.' };
+      const room: Room = { code: newCode(), trail: p.trail, drivers: new Map(), created: now(), updated: now(), nextId: 1 };
+      rooms.set(room.code, room);
+      const me = seat(room, socket, p);
+      return { ok: true, code: room.code, trail: room.trail, you: me.id, drivers: [] };
+    }
+    case 'join': {
+      const code = typeof p.code === 'string' ? p.code.toUpperCase().replace(/[^A-Z]/g, '') : '';
+      const room = rooms.get(code);
+      if (!room) return { error: 'No room with that code. Check it with whoever is hosting.' };
+      // the trail is known once the code is: a joiner asks first, loads that trail, then takes the seat
+      if (p.peek) return { ok: true, code, trail: room.trail, drivers: [...room.drivers.values()].map(publicDriver), full: room.drivers.size >= RIG_MAX_DRIVERS };
+      if (!idOk(p.rig, /^[a-z0-9-]{1,40}$/)) return { error: 'Pick a rig first.' };
+      if (where.get(socket.id) === code) leave(socket);
+      if (room.drivers.size >= RIG_MAX_DRIVERS) return { error: 'That room is full (' + RIG_MAX_DRIVERS + ' drivers).' };
+      leave(socket);
+      const others = [...room.drivers.values()];
+      const me = seat(room, socket, p);
+      for (const d of others) d.socket.emit('rig:joined', publicDriver(me));
+      return { ok: true, code, trail: room.trail, you: me.id, drivers: others.map(publicDriver) };
+    }
+    case 'state': {
+      const room = rooms.get(where.get(socket.id) || ''), me = room && room.drivers.get(socket.id);
+      if (!room || !me) return null;
+      const t = now(); if (t - me.lastState < STATE_GAP_MS) return null;
+      if (!Array.isArray(p) || p.length > STATE_MAX || p.length < 8) return null;
+      for (let i = 0; i < p.length; i++) if (typeof p[i] !== 'number' || !Number.isFinite(p[i])) return null;
+      me.lastState = t; room.updated = t;
+      for (const d of room.drivers.values()) if (d !== me) (d.socket.volatile || d.socket).emit('rig:state', me.id, p);
+      return null;
+    }
+    case 'event': {
+      const room = rooms.get(where.get(socket.id) || ''), me = room && room.drivers.get(socket.id);
+      if (!room || !me) return { error: 'You are not in a room.' };
+      const t = now(); if (t - me.lastEvent < EVENT_GAP_MS) return { error: 'Too fast.' };
+      if (!p || !EVENTS.has(p.kind)) return { error: 'Unknown message.' };
+      me.lastEvent = t;
+      const out: Json = { from: me.id, kind: p.kind };
+      if (typeof p.to === 'string') out.to = p.to.slice(0, 8);
+      if (typeof p.text === 'string') out.text = p.text.slice(0, 60);
+      if (Array.isArray(p.n) && p.n.length <= 12 && p.n.every((x: unknown) => typeof x === 'number' && Number.isFinite(x))) out.n = p.n;
+      for (const d of room.drivers.values()) if (d !== me && (!out.to || out.to === d.id)) d.socket.emit('rig:event', out);
+      return { ok: true };
+    }
+    case 'leave': leave(socket); return { ok: true };
+  }
+  return { error: 'Unknown request.' };
+}
+
+/** Wire the namespace. */
+export function attachRigRooms(nsp: RigNamespace, opts: RigOptions = {}): void {
+  nsp.use((socket, next) => {
+    const token = socket.handshake.auth && typeof socket.handshake.auth.token === 'string' ? socket.handshake.auth.token : '';
+    let who: RigAuth | null = null;
+    if (token && opts.verify) { try { who = opts.verify(token); } catch { who = null; } }
+    if (!who && opts.requireSignIn) return next(new Error('Unauthorized'));
+    socket.data.rig = who;
+    next();
+  });
+  nsp.on('connection', (socket) => {
+    for (const ev of ['create', 'join', 'event', 'leave']) {
+      socket.on('rig:' + ev, (payload: Json, reply?: (res: Json) => void) => {
+        let res: Json;
+        try { res = handleRig(socket, ev, payload || {}); } catch (err) { res = { error: err instanceof Error ? err.message : 'Something went wrong.' }; }
+        if (typeof reply === 'function') reply(res);
+      });
+    }
+    socket.on('rig:state', (payload: Json) => { try { handleRig(socket, 'state', payload); } catch { /* a bad position message is dropped */ } });
+    socket.on('disconnect', () => leave(socket));
+  });
+}
+
+/** Tests only. */
+export function resetRigRoomsForTests(clock?: () => number): void { rooms.clear(); where.clear(); now = clock || (() => Date.now()); }
+export function rigRoomCountForTests(): number { return rooms.size; }

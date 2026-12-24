@@ -308,3 +308,13 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .log-obs .mark { color: var(--amber); font-weight: 700; }
 .log-obs li .sub { text-align: right; }
 .log-trail .foot { display: flex; justify-content: flex-end; margin-top: auto; }
+
+/* ---- online convoy: the room line in the progress box, and the host / join sheet ---- */
+.t-room { font-size: 11px; line-height: 1.2; color: var(--dim); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: 0.02em; }
+.t-room.alone { color: var(--amber); }
+.t-room.down { color: #ff8f7a; }
+.net-in { font: 600 16px/1.2 var(--body); color: var(--bone); background: #241f18; border: 1px solid #5a4c38; border-radius: 8px; padding: 10px 12px; min-width: 0; flex: 1; }
+.net-in:focus-visible { outline: 2px solid var(--amber); outline-offset: 1px; }
+.net-code { flex: 0 0 5.2em; text-align: center; letter-spacing: 0.22em; text-transform: uppercase; }
+.net-msg { min-height: 1.3em; color: var(--amber); font-size: 14px; margin: 0; }
+.net-in { -webkit-user-select: text; user-select: text; touch-action: manipulation; }

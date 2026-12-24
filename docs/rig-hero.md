@@ -469,3 +469,31 @@ The owner wants no breaks or damage, so no card may depend on something failing.
   suspension knocks, transfer case clunk and locker hiss and snap (`js/audio.js`).
 - Logbook (`app.logbook()`, `save.log`): trails finished, best time and rig, times by rig, each obstacle conquered clean
   and in which rigs (saved the moment it happens). A run with Skip or a forward Jump to convoy is not a time.
+
+## Online convoy (owner asked 2026-12-23: "make the convoy rig a real online player", built to be clean at launch)
+Up to four drivers in a room on the same trail. Each browser drives its own rig with its own physics; nobody's rig is
+simulated twice, so nothing can disagree about who climbed what.
+- Server: `server/rigRooms.ts`, Socket.IO namespace `/rig`, wired in `server/index.ts`. It only keeps rooms (four-letter
+  code, the trail, who is in) and passes messages on, after checking them: a position report is at most 48 finite
+  numbers and at most one per 30 ms per driver; other messages are from a fixed list (`strap`, `unstrap`, `conquer`,
+  `finish`, `horn`) and at most one per 150 ms. Rooms are memory only and close when empty. Tests:
+  `server/tests/rigRooms.test.ts`.
+- Who may drive: guests, with a typed name. A signed-in MJ Games player's token is read if present and their username
+  used. `RIG_REQUIRE_SIGN_IN=1` on the server turns guests away: that is the switch for "only buyers drive online",
+  once there is something that says who bought the game.
+- Client: `js/net.js` (the link; finds the server from `?server=`, a `<meta name="rh-server">`, or the page's own site
+  when the page is under `/client/games/rig-hero/`), `js/remote.js` (`RemoteRig`: another driver's rig, shown 0.13 s
+  behind and eased between reports; wheels set on the ground from the reported spring travel; a name tag). In `game.js`
+  the nearest other driver stands in as `game.convoy`, so Strap and Jump work on them. A report is 23 numbers, 15 a second.
+- Strap: the driver who taps Strap sends the line length and which rig is in front; each side then pulls only its own
+  rig toward the other's hook, so both feel it. Rigs that touch push only the local rig aside (each side does its own).
+- Joining a run in progress sets the joiner down 10 m behind the nearest driver (a skip: no time for that run).
+  A dropped connection re-takes the seat by itself. A link with `?room=CODE` joins straight away.
+- Check: `node tests/online.mjs` (two browsers, the real room code): "Online convoy check passed."
+- Where it does not work: the phone copy artifact and the static site on Vercel have no game server, so the
+  Drive with friends sheet says so there. It needs the Node server from this repo running (`npm start`) and the game
+  page either served by it or pointed at it with the meta tag.
+- Still to do for a sale launch (none built): accounts that say who bought the game; a hosted server with more than one
+  process needs the Socket.IO Redis adapter or sticky rooms; a public room list or invites; voice or quick chat;
+  reporting and name filtering; cheating is not policed (a driver's own browser says where their rig is and what it
+  conquered, fine among friends, not for public leaderboards).
