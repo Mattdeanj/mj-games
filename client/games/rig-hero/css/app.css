@@ -164,7 +164,7 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .rpm { grid-column: 1 / -1; height: 6px; border-radius: 99px; background: rgba(241, 232, 214, .14); overflow: hidden; } .rpm i { display: block; height: 100%; background: var(--bone); } .rpm.red i { background: var(--rust); }
 .tires { position: relative; width: 44px; height: 54px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px 20px; }
 .tires i { display: block; border-radius: 3px; background: color-mix(in srgb, var(--pine) calc(var(--load, .5) * 100%), #3a352c); border: 1px solid rgba(0, 0, 0, .4); }
-.tires i.airb { background: transparent; border: 1px dashed var(--dim); } .tires i.spin { background: var(--rust); } .tires i.sunk { background: var(--tS); } .tires i.flat { background: #111; border-color: var(--rust); }
+.tires i.airb { background: transparent; border: 1.5px solid var(--amber); box-shadow: 0 0 6px var(--amber); } .tires i.spin { background: #e2452c; box-shadow: 0 0 6px #e2452c; } .tires i.sunk { background: var(--tS); } .tires i.flat { background: #111; border-color: var(--rust); }
 .tires .ax { position: absolute; left: 12px; right: 12px; height: 3px; background: #4a4438; border-radius: 2px; } .tires .ax.f { top: 9px; } .tires .ax.r { bottom: 9px; } .tires .ax.on { background: var(--amber); box-shadow: 0 0 6px var(--amber); }
 .tilt { display: flex; flex-direction: column; gap: 2px; font: 600 14px var(--display); letter-spacing: .04em; color: var(--dim); text-align: right; } .tilt .hot { color: var(--rust); }
 .ground { grid-column: 1 / -1; font-size: 12px; color: var(--dim); text-align: right; }
@@ -262,7 +262,7 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .touch .tele { grid-template-columns: auto auto auto auto; gap: 2px 8px; padding: 4px 8px; }
 .touch .tele .rpm, .touch .tele .ground, .touch .tele .unit { display: none; }
 .touch .range { font-size: 13px; } .touch .tilt { font-size: 11px; gap: 0; }
-.touch .tires { width: 26px; height: 32px; gap: 8px 12px; } .touch .tires .ax { left: 7px; right: 7px; height: 2px; } .touch .tires .ax.f { top: 5px; } .touch .tires .ax.r { bottom: 5px; }
+.touch .tires { width: 30px; height: 36px; gap: 8px 12px; } .touch .tires .ax { left: 7px; right: 7px; height: 2px; } .touch .tires .ax.f { top: 5px; } .touch .tires .ax.r { bottom: 5px; }
 .touch .dash { left: calc(6px + var(--safe-l)); right: calc(6px + var(--safe-r)); width: auto; bottom: calc(140px + var(--safe-b)); grid-template-rows: 58px 44px; padding: 4px; }
 .touch .actions { bottom: calc(256px + var(--safe-b)); flex-direction: row; flex-wrap: wrap; flex-wrap: nowrap; justify-content: space-between; max-width: 100%; left: calc(6px + var(--safe-l)); right: calc(6px + var(--safe-r)); gap: 4px; }
 /* more keys than the row holds (a convoy, a winch, Change rig): the row slides sideways and the fold key stays in reach */

@@ -1032,3 +1032,25 @@ key stays at the right edge.
 
 Rooms can be hosted on the three tracks: the server's room check only took trail ids (`t34`), not track ids (`k3`).
 This is a server change, so it works on the live site only once merged.
+
+## Phone steering at speed
+
+Measured with a made-up thumb on the real pad geometry (a 43 px run each way on a 393 px wide phone): it rests 2 px
+off centre with 3 px of jitter for 6 s, then makes a lane change by moving 40% of the run one way for 0.6 s, the
+same the other way, and back to centre. Flat asphalt.
+
+The curve between pad and steering already bent with speed up to 30 mph and then stopped, while the steering lock
+the physics allows at speed is mostly a fixed slip allowance, so the same thumb movement turned the rig harder the
+faster it went. `STEER_FAST` in `js/input.js` keeps the curve bending between 30 and 75 mph (touch and gamepad
+sticks; keys are untouched). Full lock is still at the end of the pad.
+
+| Wrangler | hold straight, drift in 6 s | lane change peak | lane change moved |
+|---|---|---|---|
+| 25 mph | 0.57 m / 0.57 m | 0.40 g / 0.40 g | 2.6 m / 2.6 m |
+| 45 mph | 0.61 m / 0.33 m | 0.55 g / 0.47 g | 2.9 m / 2.8 m |
+| 70 mph | 1.04 m / 0.19 m | 1.02 g / 0.69 g | 6.9 m / 2.4 m |
+
+(before / after). The 911 GT3 RS at 70 mph: 1.23 g and 6.8 m became 0.83 g and 3.3 m.
+
+The wheel diagram in the readout was too faint on a phone: a wheel in the air is now ringed in amber, a spinning one
+glows red, and the diagram is 30 by 36 px (was 26 by 32). Not checked: a real thumb on a real phone.
