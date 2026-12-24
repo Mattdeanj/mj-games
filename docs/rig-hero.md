@@ -1498,3 +1498,44 @@ Measured with a GT3 RS at Le Mans (marked cells of 12.5 cm, smoke puffs): gentle
 Not covered: the cities' streets and the Playground's oval (their own meshes, other threads' files), and the picture
 only reaches 32 m round the rig, so marks are gone when you come round the lap again.
 
+
+## Monaco Grand Prix (trail `k5`; owner, 2026-12-24: "to the same standard of the other 2 tracks")
+
+A circuit through a town, so it needed things the two country circuits do not: `street` in `tracks.json`.
+
+- **The lap** (`tools/rig-hero/monaco.py`, which writes the `k5` entry): OpenStreetMap's relation 148194 "Circuit de
+  Monaco" (the town's own streets plus the short raceway links), its ways joined end to end from the line on Boulevard
+  Albert 1er the way the race runs. 3,319 m against the published 3,337 m. The pit lane and pit exit are left out. The
+  map leaves a few metres open at Massenet, closed with a straight join.
+- **Heights are not surveyed.** The open elevation tiles see roofs and cliffs here (they put the harbour front at 15 m
+  and the tunnel at 30), so the road's profile is `pins` in `monaco.py`: heights at places along the lap, set from what
+  is published (Casino Square 42 to 44 m above the lowest part, which is just before La Rascasse; about 12% at the
+  steepest, on Avenue d'Ostende), the quays a little above the water, and the tiles where the street is open
+  hillside. `bake.py` runs the profile through them and builds the town's ground from the road outward (each spot
+  takes after the road nearest it), handing over to the tiles 120 to 350 m out.
+- **The sea, parks and quays** (`tools/rig-hero/coast.py`): the mapped coastline, flooded from a point in Port
+  Hercule, is the sea (the ground drops to a bed at -3 m and `track.js` lays level water at 0); mapped parks, gardens
+  and woods are the only places with grass and trees; everything else on land is paved (surface class asphalt, drawn
+  pale off the road: `TOWN` in `terrain-view.js`). A rig that goes in the harbour sinks to the bed; "Back to trail"
+  brings it back.
+- **Barriers at the road's edge**: `rail` (0.9 m outside the edge; the country circuits keep 3.3 m) is read by
+  `track.js` and `Game._rails`. The road is 8 m wide, 9.8 m between barriers. Widths are a rule, not the real street's.
+- **The tunnel** (`paved.tunnel`, metres along the lap): where the map marks the road as a tunnel (a short covered
+  piece at Portier, then 362 m under the hotel). `Track._tunnel` draws walls, a ceiling 5.6 m up, lamp strips and
+  portals. The roof is drawn, not solid.
+- **Buildings** (`trackside.py`, town branch): the map's footprints within 230 m, multipolygons included, cut back to
+  the barrier line where they reach the road instead of dropped; a building over the tunnel is split so the part
+  above the road starts over the roof (`o`); pieces of one building share `g` and one roof height. 390 of the map's
+  1,659 buildings carry a height or levels; the rest get one from their footprint (`TOWN_H`), a rule.
+- **Boats** (`paved.boats`, from `Town.moorings`): moored stern-to along the mapped quays. The quays are real; which
+  berths are taken and by what size of boat is a rule. **Pools**: the map's swimming pools near the road.
+- **Named parts**: Sainte-Dévote, Beau Rivage, Massenet, Casino, Mirabeau Haute, Grand Hotel Hairpin, Mirabeau Bas,
+  Portier, Tunnel, Nouvelle Chicane, Tabac, Louis Chiron, Piscine, La Rascasse, Antony Noghès, each begun at its bend
+  of the mapped line (`PARTS`).
+- Rebuild: `python3 tools/rig-hero/monaco.py && RH_CACHE=~/rh-data python3 tools/rig-hero/bake.py k5 &&
+  python3 tools/rig-hero/trackside.py k5 && node tools/rig-hero/catalog.mjs` (pip also needs `shapely`).
+- Check: `node client/games/rig-hero/tests/lap.mjs k5 [rig] [grip]` drives a lap in the real game with the barriers
+  on. Wrangler 2:56 with 2 barrier touches, 911 GT3 RS 2:30 with 3, RB1 2:15 with 21 (a simple driver), none left the
+  road; Le Mans in the GT3 RS still laps clean.
+- Not there: grandstands, the pit building and pit lane, the chapel, kerbs as the real ones are, the real street
+  widths, traffic furniture. Building looks are the circuits' plain windowed blocks. Not seen on a real phone.
