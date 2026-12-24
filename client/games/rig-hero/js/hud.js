@@ -8,7 +8,7 @@ const key = (label, title, kbd) => { const b = $("button", "key"); b.type = "but
 export const fmtTime = t => { t = Math.max(0, t); const m = Math.floor(t / 60), s = Math.floor(t % 60); return m + ":" + String(s).padStart(2, "0"); };
 
 // gear you can use from the driver's seat: [id, label, key]
-const ACTIONS = [["winch", "Winch", "X"], ["traction-boards", "Boards", "V"], ["shovel", "Dig", "H"], ["rooftop-tent", "Camp", ""], ["drone-survey", "Drone", ""]];
+const ACTIONS = [["winch", "Winch", "X"], ["traction-boards", "Boards", "V"], ["shovel", "Dig", "H"], ["rooftop-tent", "Camp", ""], ["drone-survey", "Drone", ""], ["nitrous", "Nitrous", "G"]];
 
 export class Hud {
   constructor(root, game) {
@@ -116,6 +116,7 @@ export class Hud {
     const v = this.g.veh, g = this.g;
     this.dash.sync();
     const uses = g.uses;
+    if (this.act.nitrous) { const b = this.act.nitrous, t = g.veh.nitro > 0 ? "Nitrous · on" : g.nosCool > 0 ? "Nitrous · " + Math.ceil(g.nosCool) + "s" : "Nitrous"; if (b.firstChild.textContent !== t) b.firstChild.textContent = t; b.disabled = g.nosCool > 0; b.classList.toggle("on", g.veh.nitro > 0); }
     for (const id of ["traction-boards", "shovel", "rooftop-tent"]) if (this.act[id]) { this.act[id].firstChild.textContent = ACTIONS.find(a => a[0] === id)[1] + " · " + uses[id]; this.act[id].disabled = uses[id] <= 0; }
     if (this.act.winch) {
       this.act.winch.setAttribute("aria-pressed", !!v.winch || g.aim); this.act.winch.firstChild.textContent = v.winch ? "Unhook" : g.aim ? "Cancel" : "Winch";

@@ -215,7 +215,8 @@ export const GEAR = [
   ["drone-survey", "Drone Survey", "Fly the next obstacle from the air before you commit to it."],
   ["rooftop-tent", "Rooftop Tent", "Not in use yet.", 1],
   ["tow-strap", "Tow Strap", "One free pull back to the trail with no time penalty."],
-  ["afterburner", "Afterburner", "A jet strapped to the roof. At full throttle it lights and doubles your power and torque.", 0, 1]
+  ["afterburner", "Afterburner", "A jet strapped to the roof. At full throttle it lights and doubles your power and torque.", 0, 1],
+  ["nitrous", "Nitrous", "A bottle on the roof. Hit the key for six seconds of half as much power and torque again, then it takes a minute to recharge.", 0, 1]
 ].map(g => ({ id: g[0], name: g[1], drive: g[2], off: !!g[3], own: !!g[4] }));   // own: its picture is in this game's art folder, not Mud, Steel, and Glory's   // off: greyed out, waiting for a job that needs no damage
 export const GEAR_BY_ID = Object.fromEntries(GEAR.map(g => [g.id, g]));
 export const DEFAULT_GEAR = ["winch", "traction-boards", "air-lockers", "shovel", "spotter", "drone-survey"];

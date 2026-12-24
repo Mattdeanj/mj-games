@@ -1054,3 +1054,35 @@ sticks; keys are untouched). Full lock is still at the end of the pad.
 
 The wheel diagram in the readout was too faint on a phone: a wheel in the air is now ringed in amber, a spinning one
 glows red, and the diagram is 30 by 36 px (was 26 by 32). Not checked: a real thumb on a real phone.
+
+## Circuits: the lap join, solid rails, what stands beside the road
+
+- **Lap join.** A loop's last path point stops a few metres short of its first. `Track` now appends point 0 so the road,
+  kerbs and rails are drawn across the start line, and `World.want` also loads the ground packs one lap length either
+  side of `s`, so the end of the lap is there at the start (it used to show bare coarse ground: grass and dirt).
+- **Guard rails hold.** `Game._rails` (tracks only): the rail stands `width/2 + 3.3` m from the line, 0.84 m tall. A rig
+  whose lowest tyre is under the top of the rail is pushed back to its side of it, loses the speed into the rail
+  (`RAIL_BOUNCE`), is scrubbed along it (`RAIL_RUB`) and turned by where it was hit. Which side it is on (`railIn`) only
+  changes while it is above the rail, so jumping or flying over works and the rail then holds it from outside.
+- **Trackside buildings.** `tools/rig-hero/trackside.py` reads OpenStreetMap building footprints within 150 m of the
+  line (`api.openstreetmap.org` map boxes, cached in `~/rh-data/osm`) into `meta.paved.side`: `k` is `stand` (grandstand),
+  `roof` (open roof) or `b`, `h` the height in metres (from the map's height or levels, else a default), `p` the footprint
+  in world metres. `Track._side` draws them: buildings as their footprint pushed up with windowed walls, grandstands as a
+  bank of seats facing the road under a roof on posts. Nothing is placed that the map does not have.
+
+## Nitrous
+
+A gear card of this game's own (`nitrous`, picture `art/gear/nitrous.webp`). The key (G) gives `NITRO_SECS` = 6 s of
+`NITRO_GAIN` = 1.5 times the drive force (`Vehicle.nitro` counts down in the physics), then `NITRO_COOL` = 60 s before it
+can be used again (`Game.nosCool`; the key shows the seconds). `gear-looks.js` straps a blue bottle along the roof edge
+(skipped where the roof is not flat there) and leaves two empty `NosFlame` marks under the tail, where `Game._nos` draws
+the blue flame; no pipes are added. EVs get the boost and no flame. `Sound.nitro` is the hiss. The figures are mine.
+
+## Tablets
+
+Above 700 px wide and 520 px tall a touch screen gets its own layout (end of `css/app.css`): the rig controls keep a
+fixed shape at the left above a larger steering pad, the gear keys wrap at the right above larger pedals. Before, the
+phone layout stretched across an iPad and the terrain keys covered the hero buttons and the pedals. Check with a
+820x1180, 1180x820, 744x1133 and 1366x1024 touch viewport that no two keys overlap.
+
+The trail picker's last entry is now **More** (state id still `TRK`): circuits, the drag strip and other places.

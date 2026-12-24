@@ -174,10 +174,12 @@ export class World {
 
   // Load the packs for the stretch of trail around s (metres along it). Returns a promise for the ones it started.
   want(s, ahead = 700, behind = 350) {
-    const packs = this.meta.near.packs, jobs = [];
+    const packs = this.meta.near.packs, jobs = [], L = this.length, lap = !!(this.meta.paved && this.meta.paved.loop);
     for (let i = 0; i < packs.length; i++) {
       const a = packs[i].s0, b = i + 1 < packs.length ? packs[i + 1].s0 : this.length;
-      if (!this.packState[i] && a < s + ahead && b > s - behind) jobs.push(this.loadPack(i));
+      if (this.packState[i]) continue;
+      // a lap meets itself: at the start line the ground behind is the end of the line, and the other way round
+      if ((a < s + ahead && b > s - behind) || (lap && ((a < s + L + ahead && b > s + L - behind) || (a < s - L + ahead && b > s - L - behind)))) jobs.push(this.loadPack(i));
     }
     return Promise.all(jobs);
   }

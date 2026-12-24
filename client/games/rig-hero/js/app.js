@@ -103,7 +103,7 @@ class App {
     const grid = el("div", "home-grid");
     grid.append(
       tile("trails", "Trails", trails.length + " real trails in " + states + " states", () => this.trails(this.pickedState === "TRK" ? [...new Set(trails.map(t => t.state))].sort((a, b) => this.stateName(a).localeCompare(this.stateName(b)))[0] : undefined)),
-      tile("tracks", "Tracks", tracks.length ? "Two circuits and a drag strip" : "None yet", () => this.trails("TRK")),
+      tile("tracks", "More", tracks.length ? "Race circuits, the drag strip and other places" : "None yet", () => this.trails("TRK")),
       tile("garage", "Garage", rig.name + " · " + (gear ? gear + " gear" : "no gear"), () => this.garage()),
       tile("friends", "Drive with friends", "Host a room or join one", () => this.onlineSheet()),
       tile("logbook", "Logbook", done ? done + " finished of " + built.length : "Nothing finished yet", () => this.logbook()),
@@ -132,7 +132,7 @@ class App {
     const grid = el("div", "states"); grid.setAttribute("role", "group"); grid.setAttribute("aria-label", "States");
     ids.forEach(s => {
       const n = by[s].length, c = el("button", "chipbtn"); c.type = "button";
-      c.append(cat.states[s], el("small", null, n + (s === "TRK" ? (n > 1 ? " tracks" : " track") : n > 1 ? " trails" : " trail")));
+      c.append(cat.states[s], el("small", null, n + (s === "TRK" ? (n > 1 ? " places" : " place") : n > 1 ? " trails" : " trail")));
       c.setAttribute("aria-pressed", s === stateId); c.onclick = () => this.trails(s); grid.append(c);
     });
     const list = el("div", "trail-list");

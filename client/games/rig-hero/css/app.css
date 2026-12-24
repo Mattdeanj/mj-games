@@ -412,3 +412,14 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 
 /* The DeLorean's time jump: the white flash that fills the view. */
 .timeflash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none !important; z-index: 5; }
+/* tablets (an iPad either way up): the rig controls keep their own shape at the left above the steering pad instead of
+   stretching across the screen, the gear keys stack at the right above the pedals, and the thumbs get bigger pads */
+@media (min-width: 700px) and (min-height: 521px) {
+  .touch .steer { --k: 76px; width: 280px; height: 100px; border-radius: 50px; left: calc(16px + var(--safe-l)); bottom: calc(20px + var(--safe-b)); } .touch .steer i { width: 76px; height: 76px; margin: -38px; }
+  .touch .pedals { right: calc(16px + var(--safe-r)); bottom: calc(20px + var(--safe-b)); gap: 12px; } .pedal { width: 104px; height: 120px; font-size: 17px; } .pedal.gas { height: 148px; }
+  .touch .dash { right: auto; left: calc(12px + var(--safe-l)); width: min(540px, 62vw); bottom: calc(134px + var(--safe-b)); grid-template-rows: 82px 62px; gap: 5px; padding: 5px; }
+  .touch .dash-show { left: calc(16px + var(--safe-l)); bottom: calc(134px + var(--safe-b)); }
+  .touch .actions, .touch.dash-off .actions { left: auto; right: calc(16px + var(--safe-r)); bottom: calc(184px + var(--safe-b)); max-width: min(360px, 34vw); flex-wrap: wrap; justify-content: flex-end; overflow: visible; gap: 6px; }
+  .touch .actions .key { font-size: 15px; padding: 8px 11px; min-height: 42px; } .touch .actions .acts-fold { position: static; }
+  .touch .hint { top: calc(96px + var(--safe-t)); font-size: 16px; }
+}
