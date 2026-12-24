@@ -1273,3 +1273,12 @@ engine and gearbox state (`veh.box.x`, revs as a share of redline): `EB_MIN + EB
 60 mph: 0.10 g in 8th, 0.14 g held in 6th; at 30 mph 0.15 g in 5th, 0.22 g held in 3rd (figures include drag and
 rolling resistance). Dropping a gear in the manual mode now slows the rig, and the revs heard are the revs doing it.
 Low range is unchanged.
+
+## Combined build check, 12-24 (curves, gears, steering, tyres together)
+
+Quarter mile on the drag strip with the torque curves and gearbox driving the rig (`/tmp` script, flat out from the
+green): Wrangler 392 12.95 s at 103 mph through seven gears, GT3 RS 10.76 s at 123 mph, Jimny 17.99 s at 72 mph; no
+revs past the redline, upright throughout. Full-throttle runs to 110 mph: revs rise within each gear and fall only at
+a shift. Places loaded on the combined phone-copy build with no errors: t34, k2, k4, p1, k20, k21.
+Not built: haptics (a web page on an iPhone cannot vibrate the phone). Surface tug: a tyre sunk deeper on one side
+already drags that side (`rr` includes `sink / r`), so ruts pull the rig through the physics; nothing was added.
