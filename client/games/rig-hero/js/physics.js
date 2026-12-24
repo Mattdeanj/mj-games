@@ -20,7 +20,7 @@ export const LOCK_STEER = [0.7, 0.86];  // share of full steering lock a locked 
 export const LOCK_SCRUB = [3.6, 1.1];   // how hard a locked axle fights a turn: front, rear (share of its tyre grip times half the track)
 export const BASE_GAS = 0.18, BASE_MS = [2.24, 4.47];      // the pedal's first touch, and the pace it holds in low and high range (5 and 10 mph)
 export const SWAY_AUTO_MS = 20.1, TURN_ASSIST_MS = 5.4;
-import { SURFACES, MODES, ROCK, SAND, MUD, SNOW, BED, ASPHALT } from "./surfaces.js";
+import { SURFACES, MODES, DIRT, GRAVEL, ROCK, SAND, MUD, SNOW, BED, ASPHALT } from "./surfaces.js";
 import { engineOf } from "./rigs.js";
 import { PRESSURES } from "./rigs.js";
 
@@ -310,7 +310,10 @@ export class Vehicle {
       // an oil slick on the ground (js/gadgets.js): next to no grip for any tyre on it
       if (world.slicks && world.slicks.length) for (const sl of world.slicks) { const dx = wh.px - sl.x, dz = wh.pz - sl.z; if (dx * dx + dz * dz < sl.r * sl.r) { mu *= 0.28; break; } }
       if (wh.surf === ASPHALT && !wh.board) mu *= this.pave;
-      else if (wh.surf === SAND && this.rig.sand) mu *= this.rig.sand;      // paddle tyres dig sand and throw it
+      else if (wh.surf === SAND && this.rig.sand) mu *= this.rig.sand;
+      else if (this.rig.loose && (wh.surf === DIRT || wh.surf === GRAVEL)) mu *= this.rig.loose;      // gravel rally tyres
+      // wings: downforce grows with the square of the speed, and is grip the tyres can use (up to aeroMax times the weight)
+      if (this.rig.aero) mu *= 1 + Math.min(this.rig.aeroMax || 0.5, this.rig.aero * this.fwdSpeed * this.fwdSpeed / (this.mass * G));      // paddle tyres dig sand and throw it
       if (this.suck) mu *= 2.2;      // the Roadster's fans: two g of downforce the tyres can use
       wh.mu = mu; wh.cap = mu * wh.N * r;
     }
@@ -330,7 +333,7 @@ export class Vehicle {
     this.jetOn = (!!this.rig.jet || !!this.rig.rocket || this.afterburner) && Math.abs(drive) > 0.96 && this.stalled <= 0;
     if (this.jetOn) Fmax *= 2;
     // On a paved circuit a rig runs to the top speed its power would give it (the trails hold everything to 62 m/s).
-    const paved = world.meta && world.meta.paved, vlim = tcLow ? 15 * 2.72 / this.low * (this.rig.ev ? 1.3 : 1) : paved ? Math.max(62, 20 + Math.sqrt(this.power / 1000) * 2.65) : 62;
+    const paved = world.meta && world.meta.paved, vlim = tcLow ? 15 * 2.72 / this.low * (this.rig.ev ? 1.3 : 1) : paved ? this.rig.vmax || Math.max(62, 20 + Math.sqrt(this.power / 1000) * 2.65) : 62;
     Fmax *= Math.max(0, Math.min(1, (vlim - vd) / 2));
     // throttle feel by terrain mode
     const expo = this.mode === "rock" ? 1.7 : this.mode === "slippery" ? 1.5 : this.mode === "sand" ? 0.8 : 1.15;

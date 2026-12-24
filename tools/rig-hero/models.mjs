@@ -932,7 +932,7 @@ function build(rig) {
 }
 for (const rig of RIGS) {
   // Separate panel and wheel source for the two detailed trims.
-  if (["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx", "mercedes-g-class", "cybertruck", "ineos-grenadier", "tumbler", "aston-db5", "tesla-roadster", "grave-digger", "delorean", "unimog", "dune-buggy"].includes(rig.id)) continue; // cybertruck: tools/rig-hero/cybertruck.mjs
+  if (["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx", "mercedes-g-class", "cybertruck", "ineos-grenadier", "tumbler", "aston-db5", "tesla-roadster", "grave-digger", "delorean", "unimog", "dune-buggy", "audi-quattro-s1", "lancia-delta-s4", "red-bull-rb1", "porsche-gt3-rs", "corvette-zr1x"].includes(rig.id)) continue; // cybertruck: tools/rig-hero/cybertruck.mjs
   const out = await new GLTFExporter().parseAsync(build(rig), { binary: true });
   fs.writeFileSync(new URL("../../client/games/rig-hero/models/" + rig.id + ".glb", import.meta.url), Buffer.from(out));
   console.log(rig.id, out.byteLength);

@@ -7,14 +7,17 @@
 // carburettor roars and stumbles), diesel clatter, turbo whistle that builds with boost and a blow-off or wastegate
 // flutter when the throttle shuts, pops on the overrun for the loud V8s. Electric rigs have no pulses at all: motor
 // whine tied to road speed, because there are no gears to change.
-const BANKS = { v8: [0, 1, 1, 0, 1, 0, 0, 1], v6: [0, 1, 0, 1, 0, 1], i4: [0, 0, 0, 0], i5: [0, 0, 0, 0, 0], i6: [0, 0, 0, 0, 0, 0] };
+const BANKS = { v8: [0, 1, 1, 0, 1, 0, 0, 1], v6: [0, 1, 0, 1, 0, 1], i4: [0, 0, 0, 0], i5: [0, 0, 0, 0, 0], i6: [0, 0, 0, 0, 0, 0], f6: [0, 1, 0, 1, 0, 1], v8f: [0, 1, 0, 1, 0, 1, 0, 1], v10: [0, 1, 0, 1, 0, 1, 0, 1, 0, 1] };
 // exhaust pipe note (Hz) for the two banks, ring time (s), rasp (noise in the pulse), brightness
 const VOICE = {
   v8: { f: [82, 97], ring: 0.034, rasp: 0.34, bright: 0.5 },
   v6: { f: [108, 116], ring: 0.024, rasp: 0.22, bright: 0.6 },
   i4: { f: [128, 128], ring: 0.018, rasp: 0.3, bright: 0.8 },
   i5: { f: [104, 104], ring: 0.022, rasp: 0.2, bright: 0.5 },
-  i6: { f: [112, 112], ring: 0.024, rasp: 0.18, bright: 0.7 }
+  i6: { f: [112, 112], ring: 0.024, rasp: 0.18, bright: 0.7 },
+  f6: { f: [118, 126], ring: 0.02, rasp: 0.3, bright: 0.85 },       // a flat six: even, hard-edged, howls at the top
+  v8f: { f: [112, 120], ring: 0.02, rasp: 0.3, bright: 0.85 },      // a flat-plane V8 fires side to side: no burble
+  v10: { f: [150, 162], ring: 0.012, rasp: 0.22, bright: 1 }        // a racing V10: a scream
 };
 const LOW_RPM = 900, HIGH_RPM = 3400;
 function rnd(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }

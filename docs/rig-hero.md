@@ -790,3 +790,27 @@ Both under More, both on the lofted-body kit.
   wheelbase) with a 6.2 L LS3 (430 hp) in the open behind, 790 kg. Paddle tyres at the back: `sand: 1.45` in the rig
   entry multiplies grip on sand and cuts how far a slow tyre settles into it (`js/physics.js`), so it is quick on dunes
   and ordinary elsewhere. Weight, clearance and angles are estimates.
+
+## Group B, the track cars and the F1 car
+
+All under More. `tools/rig-hero/coupe.mjs` holds what the closed cars share (shell, glass, shut lines, wells, a
+spoked wheel, level beads and painted bands on the flank); each car's file holds its lines and its own parts.
+
+| Rig | File | Real figures used | From memory or estimated |
+| --- | --- | --- | --- |
+| Audi Sport Quattro S1 E2 | `quattro.mjs` | 540 bhp, 590 Nm, 1,090 kg, 2,224 mm wheelbase, size (ultimatecarpage.com) | clearance, angles |
+| Lancia Delta S4 | `deltas4.mjs` | 490 PS, 890 kg, 2,440 mm wheelbase, size (Wikipedia) | torque, clearance, angles |
+| Red Bull RB1 (2005) | `rb1.mjs` | Cosworth TJ2005 3.0 V10, 915 hp at 19,000 rpm (Wikipedia). It is the only V10 Red Bull: the team started in 2005 and V10s were banned for 2006. | 605 kg, size, torque, downforce |
+| Porsche 911 GT3 RS (992) | `gt3rs.mjs` | 518 hp, 342 lb-ft, 184 mph | weight, size, tyres, downforce |
+| Corvette ZR1X | `zr1x.mjs` | 1,250 hp combined, front motor 186 hp (GM) | weight, size, engine torque |
+
+New rig fields, all read in `js/physics.js`:
+- `loose`: grip multiplier on dirt and gravel (rally tyres; 1.18 for both Group B cars).
+- `aero` and `aeroMax`: downforce in newtons per (m/s) squared, used as extra grip up to `aeroMax` times the car's
+  weight (the springs are not loaded with it, so cars do not bottom out). RB1 2.3 up to 2.6 g, GT3 RS 1.35, ZR1X 0.78.
+- `vmax`: top speed on a circuit in m/s, in place of the rule from power.
+- `diffR` (read in `js/rig-model.js`): caps the generic diff ball, which showed between the F1 car's open wheels.
+- Engine voices `f6`, `v8f` (flat-plane) and `v10` in `js/engine-sound.js`.
+
+The RB1 rides at 75 mm, not the real 30 to 50: the circuits come from 10 to 30 m elevation tiles and it grounded on
+crests. It still cannot be driven over one crest of the Nordschleife at walking pace (metre 10,838 in the test drive).
