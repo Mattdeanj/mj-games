@@ -10,18 +10,20 @@
 // reverse. Only a race sequential box (the F1 car, the Batpod) keeps a lever that is pushed for the next gear up or
 // down: below first is neutral, below that reverse.
 // An electric rig has one gear, so it has no shifter.
-// Also here: the rev readout, a small strip at the top centre that every rig has in either mode (Matt: "a rev readout
-// all the time for everything ... top center somewhere small").
+// Also here: the rev readout that every rig has in either mode (Matt: "a rev readout all the time for everything"): the
+// gear and a rev bar along the bottom of the gauges, in the same box as the wheels (Matt: "incorporate it into the
+// bottom part of that menu", the one that reads out wheel slip).
 const $ = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const KIND = { manual: "H-pattern manual", auto: "automatic, manual mode", dct: "twin-clutch", seq: "sequential" };
 
 export class Shifter {
   // root: the driving screen. key: the "Manual" key among the gear keys (or null: no gears to change).
-  constructor(root, game, key) {
-    this.g = game; this.key = key; this.root = root; this.el = null; this._g = -9;
+  // stack: the left stack of controls, which the shifter joins. gauges: the box the rev readout sits at the bottom of.
+  constructor(root, game, key, stack, gauges) {
+    this.g = game; this.key = key; this.root = root; this.stack = stack || root; this.el = null; this._g = -9;
     // the rev readout: the gear, and a bar that turns red near the redline and flashes on the limiter
     const rv = this.revs = $("div", "revs"); rv.setAttribute("role", "img"); rv.setAttribute("aria-label", "Revs");
-    this.rvGear = $("b", "", "1"); const bar = $("span", "revs-bar"); this.rvFill = $("i"); bar.append(this.rvFill, $("u")); rv.append(this.rvGear, bar); root.prepend(rv);      // first, so a passing announcement draws over it
+    this.rvGear = $("b", "", "1"); const bar = $("span", "revs-bar"); this.rvFill = $("i"); bar.append(this.rvFill, $("u")); rv.append(this.rvGear, bar); (gauges || root).append(rv);
     this._rw = ""; this._rg = ""; this._rc = "";
     this._build(!!game.settings.manual);
   }
@@ -32,7 +34,7 @@ export class Shifter {
     const el = this.el = $("div", "shifter " + (box.gate ? "gate" : "lever")); el.setAttribute("role", "group");
     el.setAttribute("aria-label", "Shifter, " + box.gears + "-speed " + (box.gate ? KIND.manual : KIND[box.kind] || ""));
     if (box.gate) this._gate(el, box); else this._lever(el, box);
-    this.root.append(el);
+    this.stack.prepend(el);
     this.set(on, true);
   }
   // H gate: odd gears along the top, even along the bottom, reverse in the last slot, neutral across the middle, and a
@@ -67,7 +69,7 @@ export class Shifter {
     if (!on && b.g < 1) { b.g = 1; b.rev = false; g.input.reverse = false; }      // left in neutral or reverse: the box takes first again
     b.manual = !!on; this.el.hidden = !on; this._g = -9; g.input.stick = on ? b : null;
     if (this.key) { this.key.setAttribute("aria-pressed", !!on); }
-    g.hud && g.hud.root.classList.toggle("manual-on", !!on);
+    this.root.classList.toggle("manual-on", !!on);
     if (!quiet) { g.settings.manual = !!on; if (g.app && g.app.persist) g.app.persist();
       if (g.hud) g.hud.say(on ? (b.gate ? "Manual: touch a gear on the gate, the middle for neutral." : "Manual: + changes up, \u2212 changes down.") : "The gearbox changes by itself again.", 3); }
   }

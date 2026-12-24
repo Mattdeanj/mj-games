@@ -36,27 +36,33 @@ export class Hud {
     this.dist = $("div", "s-pts", "");
     stats.append(this.time, this.dist);
     this.pause = key("Menu", "Pause", "Esc"); this.pause.classList.add("key-small", "pause"); this.pause.onclick = () => game.togglePause();
-    top.append(tb, stats, this.pause); root.append(top);
-    // --- hints
-    this.hint = $("div", "hint"); this.hint.setAttribute("role", "status"); root.append(this.hint);
-    this.banner = $("div", "banner"); root.append(this.banner);
-    // --- gauges
-    const tele = $("div", "panel tele");
+    top.append(tb, stats, this.pause); this.top = top; root.append(top);
+    // --- announcements and hints: one column under the top row, so the two never sit on each other
+    const msg = this.msg = $("div", "hud-msg");
+    this.banner = $("div", "banner"); this.banner.addEventListener("animationend", () => this.banner.classList.remove("show"));
+    this.hint = $("div", "hint"); this.hint.setAttribute("role", "status"); msg.append(this.banner, this.hint); top.insertBefore(msg, stats);      // in the top row's box: on an upright phone it shares the second line with the gauges
+    // --- everything at the bottom lives in two stacks (css/app.css, "the driving screen's layout"): the left one holds the
+    // shifter, the rig controls and the steering pad, the right one the gadget keys, the gear keys, Nitrous and the pedals.
+    // Each control takes the room it needs and pushes the next one along, so none can sit on another.
+    const left = this.left = $("div", "hud-l"), right = this.right = $("div", "hud-r"), feet = this.feet = $("div", "hud-feet");
+    // --- gauges, with the rev readout (shifter.js) along the bottom
+    const tele = this.tele = $("div", "panel tele");
     this.speed = $("div", "speed", "0"); this.unit = $("div", "unit", game.settings.units === "km" ? "km/h" : "mph");
-    this.range = $("div", "range", "4H"); this.rpm = $("div", "rpm"); this.rpmFill = $("i"); this.rpm.append(this.rpmFill);
+    this.range = $("div", "range", "4H");
     this.tilt = $("div", "tilt"); this.tilt.innerHTML = "<span class='pitch'></span><span class='roll'></span>";
     this.tires = $("div", "tires"); this.tires.setAttribute("role", "img");
     this.tireEls = [0, 1, 2, 3].map(() => { const t = $("i"); this.tires.append(t); return t; });
     this.axF = $("u", "ax f"); this.axR = $("u", "ax r"); this.tires.append(this.axF, this.axR);
     this.ground = $("div", "ground");
     const sp = $("div", "spd"); sp.append(this.speed, this.unit);
-    tele.append(sp, this.range, this.rpm, this.tires, this.tilt, this.ground); root.append(tele);
+    tele.append(sp, this.range, this.tires, this.tilt, this.ground);
+    if (touch) top.insertBefore(tele, stats); else feet.append(tele);      // a phone or tablet has it in the top row; a desktop at the bottom right
     // --- the rig's controls, always on screen above the steering pad
-    this.dash = buildDash(game); root.append(this.dash.el);
+    this.dash = buildDash(game); left.append(this.dash.el);
     // a handle on the dashboard hides it; a small key brings it back. The choice is remembered.
     const hide = $("button", "d-hide", "▾"); hide.type = "button"; hide.title = "Hide the rig controls (G)"; hide.setAttribute("aria-label", "Hide the rig controls"); hide.onclick = () => this.showDash(false);
     this.dash.el.append(hide);
-    this.dashShow = key("Rig controls ▴", "Show the rig controls", "G"); this.dashShow.classList.add("dash-show"); this.dashShow.onclick = () => this.showDash(true); root.append(this.dashShow);
+    this.dashShow = key("Rig controls ▴", "Show the rig controls", "G"); this.dashShow.classList.add("dash-show"); this.dashShow.onclick = () => this.showDash(true); left.append(this.dashShow);
     root.classList.toggle("dash-off", !!game.settings.hideDash);
     // --- gear keys
     const acts = this.acts = $("div", "actions"); this.act = {};
@@ -82,7 +88,7 @@ export class Hud {
     const cam = key("Camera", "Change the view", "C"); cam.onclick = () => game.nextCamera(); acts.append(cam);
     // the gear keys fold away too, behind one small key, and the choice is remembered
     const fold = this.actsFold = key("▾", "Hide these keys"); fold.classList.add("acts-fold"); fold.onclick = () => this.showActs(); acts.append(fold);
-    root.append(acts); this.showActs(!game.settings.hideActs, true);
+    right.append(acts, feet); root.append(left, right); this.showActs(!game.settings.hideActs, true);
     // --- touch: a steering pad on the left, pedals on the right
     const pad = $("div", "steer"); pad.innerHTML = "<i></i>"; const knob = pad.firstChild;
     // The knob runs the whole track: at the end of it the steering is at full lock. A locked axle shortens the run
@@ -115,13 +121,13 @@ export class Hud {
       return b;
     };
     const peds = $("div", "pedals"); peds.append(pedal("brake", "Brake", "brake"), pedal("gas", "Gas", "gas"));
-    this.touchEls = [pad, peds]; root.append(pad, peds);
+    this.touchEls = [pad, peds]; left.append(pad); feet.append(peds);
     // Nitrous has its own small round key at the right, always in reach and outside the gear menu (Matt: "its own
     // dedicated button ... off to the right side and reasonably sized"). The ring around it is the gauge.
     this.nos = null;
-    if (game.gear.has("nitrous")) { const b = this.nos = $("button", "nosb"); b.type = "button"; b.title = "Nitrous (G)"; b.append($("b", "", "N\u2082O"), $("i", "", "ready")); b.onclick = () => game.useGear("nitrous"); root.append(b); }
+    if (game.gear.has("nitrous")) { const b = this.nos = $("button", "nosb"); b.type = "button"; b.title = "Nitrous (G)"; b.append($("b", "", "N\u2082O"), $("i", "", "ready")); b.onclick = () => game.useGear("nitrous"); feet.prepend(b); }
     this.hintT = 0; this.lastHint = "";
-    this.shifter = new Shifter(root, game, this.act.manual);
+    this.shifter = new Shifter(root, game, this.act.manual, left, tele);
     this.sync();
   }
   // Light the keys from the rig's state.
@@ -172,9 +178,7 @@ export class Hud {
       if (on && this.again._ob !== ob) { this.again._ob = ob; this.again.setAttribute("aria-label", "Retry " + ob.name); } }
     const g = this.g, v = g.veh, km = g.settings.units === "km";
     this.speed.textContent = Math.round(Math.abs(v.fwdSpeed) * (km ? 3.6 : 2.237));
-    this.range.textContent = v.tc + " · " + (v.stalled > 0 ? "stalled" : g.inp && g.inp.reverse ? "R" : v.ev ? "D" : (v.box.manual ? (v.gearNo ? "M" + v.gearNo : "N") : "D" + v.gearNo));
-    this.rpmFill.style.width = (v.rpm * 100).toFixed(0) + "%";
-    this.rpm.classList.toggle("red", v.rpm > 0.92);
+    { const r = v.tc + (v.stalled > 0 ? " · stalled" : ""); if (r !== this._range) { this._range = r; this.range.textContent = r; } }      // the gear is on the rev readout under it
     this.time.textContent = fmtTime(g.clock);
     const left = Math.max(0, g.world.length - g.s) / 1609.34; this.dist.textContent = (left >= 10 ? left.toFixed(0) : left.toFixed(1)) + " mi to go";
     this.fill.style.width = Math.min(100, g.s / g.world.length * 100).toFixed(1) + "%";

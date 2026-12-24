@@ -84,7 +84,7 @@ export class Drag {
     this.bulbs.forEach((m, k) => { m.emissiveIntensity = (n >= 0 && n < 3 ? k === n : k === n) ? 3.2 : 0; });
     this.glow.intensity = n < 0 ? 0 : 5; this.glow.color.setHex(n === 3 ? 0x2cff5a : n === 4 ? 0xff2a1a : 0xffb21a);
     if (this.dots) this.dots.forEach((d, k) => d.classList.toggle("on", k === n));
-    if (this.treeEl) this.treeEl.hidden = n < 0;
+    if (this.treeEl) { this.treeEl.hidden = n < 0; this.bar.classList.toggle("lit", n >= 0); }
   }
 
   // ------------------------------------------------------------ the keys and the time slip
@@ -94,7 +94,8 @@ export class Drag {
     this.go = el("button", "key key-go", "Start"); this.go.type = "button"; this.go.onclick = () => this.press(); bar.append(this.go);
     const tree = this.treeEl = el("div", "dragtree"); tree.hidden = true; this.dots = ["a", "a", "a", "g", "r"].map(c => { const d = el("i", c); tree.append(d); return d; });
     const slip = this.slip = el("div", "dragslip"); slip.hidden = true; slip.onclick = () => { slip.hidden = true; };
-    root.append(bar, tree, slip); this._keys();
+    const hud = this.g.hud; if (hud.top) hud.top.prepend(bar); else root.append(bar);      // the distance keys take the progress box's place in the top row
+    bar.append(tree); root.append(slip); this._keys();      // the start lights take the distance keys' place while a run is on (the keys are off then anyway)
     // the strip has no trail to follow: its own keys take the progress box's place, and the convoy keys and the orange line go
     root.classList.add("is-drag"); const act = this.g.hud.act || {}; for (const k of ["convoy", "jump", "strap"]) if (act[k]) act[k].classList.add("no-drag");
     if (this.g.markers && this.g.markers.group) this.g.markers.group.visible = false;
