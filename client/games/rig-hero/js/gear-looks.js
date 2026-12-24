@@ -403,6 +403,26 @@ export function gearLooks({ rig, veh, has, root, body, shell, wheels, axles, fin
     tube(V(xr, rail[1], zs[1]), V(-xr, rail[2], zs[2]), rad * 0.8, bar, body);
   }
 
+  // Monster truck tyres keep the rig's own wheel (owner's rule): the wheel node is scaled up whole for the tyre, so
+  // everything in it that is not rubber is brought back to its stock diameter (its width stays the tyre's), and a
+  // sloped sidewall fills from the stock rim's bead out to where the scaled tyre's own sidewall begins.
+  if (veh.monster && grow > 1.2) {
+    for (const wh of wheels) {
+      const node = wh.spin.children[0]; if (!node) continue;
+      let rim = 0;
+      for (const part of node.children) {
+        if (!part.isMesh || part.material?.name === "Rubber") continue;
+        part.geometry.computeBoundingBox(); part.updateMatrix();
+        const bx = part.geometry.boundingBox.clone().applyMatrix4(part.matrix);
+        if (part.material?.name === "Rim") rim = Math.max(rim, bx.max.y, bx.max.z);
+        part.scale.y /= grow; part.scale.z /= grow; part.position.y /= grow; part.position.z /= grow;
+      }
+      if (!rim) rim = R * 0.55;
+      const wall = new THREE.CylinderGeometry(rim * 1.04, (rim / grow) * 0.97, hx * 0.16, 40, 1, true).rotateZ(-Math.PI / 2);
+      const side = new THREE.MeshStandardMaterial({ name: "Sidewall", color: rubber.color, roughness: 0.92, metalness: 0, side: THREE.DoubleSide });
+      for (const sx of [-1, 1]) { const m = new THREE.Mesh(wall, side); m.scale.x = sx; m.position.x = sx * hx * 0.8; m.castShadow = true; node.add(m); }
+    }
+  }
   // Monster truck tyres on a rig not built round them: the axles reach out to the wheels, so they are shown on every rig
   // (an open-wheel front too), heavier and in black, as a monster truck's are.
   const beams = [];
