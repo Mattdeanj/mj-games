@@ -199,7 +199,8 @@ export class Hud {
   say(text, secs = 4) {
     if (!text) return;
     if (text === this.lastHint && this.hintT > 0) return;
-    this.lastHint = text; this.hint.textContent = text; this.hint.classList.add("show"); this.hintT = secs;
+    // a line stays long enough to read (about 14 characters a second) and no longer: 3.5 s at the very most
+    this.lastHint = text; this.hint.textContent = text; this.hint.classList.add("show"); this.hintT = Math.min(secs, 3.5, 1.2 + text.length / 28);
   }
   flash(title, sub) {
     this.banner.innerHTML = ""; this.banner.append($("b", null, title), $("span", null, sub || ""));

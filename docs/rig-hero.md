@@ -1140,3 +1140,10 @@ side grip. Measured on Le Mans' start straight, full lock plus e-brake, pedal up
 (180 in 1.8 s), GT3 RS 187 degrees (was 167, short of a 180); at 25 mph both stop at 110 to 140 degrees, so a 180 needs
 about 35 mph, which is about right for the real thing. No rig left its wheels up to 80 mph (upright 0.99). Parked (under
 1 m/s) the handbrake holds as before.
+
+## Announcements kept small
+
+Owner, 2026-12-24: the announcements were "way too much in your face", wanted "smaller and higher up", and they stayed too
+long. The banner (trail name, obstacle name, track section) is now a small plate under the top row (15 to 21 px type,
+2.2 s) instead of up to 68 px type across the middle for 3.6 s, and a hint is a slim 13 px line under it that stays
+`min(asked, 3.5, 1.2 + length / 28)` seconds (`Hud.say`). The rules are at the end of `css/app.css`.
