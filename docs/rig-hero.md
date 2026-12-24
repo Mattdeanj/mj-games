@@ -1665,7 +1665,8 @@ Measured on the Le Mans straight: Wrangler track 1.64 to 2.60 m, clearance 0.33 
 
 The owner asked for a film studio's talking race car; that character is not ours to copy, and he accepted an original
 one ("Okay, but it better be red"). **Cherry Bomb, No. 7** is this game's own: a red stock car with a white and gold
-sweep, its own number, name and stickers. Name, number and livery are Claude's choices and the owner may change them.
+sweep, its own number, name and stickers. Name, number and livery were Claude's choices; the owner approved them
+("I'm fine with Cherry Bomb with how he is right now").
 It must stay original: no lightning bolt, not number 95, nothing taken from that film. Its figures (670 hp, 3,400 lb,
 110 in wheelbase) are this game's choice, set to sit with a typical stock car. It is under More.
 
@@ -1895,3 +1896,7 @@ was a grey patch with a stepped outline.
 - Not done: the sand, mud, water and snow obstacles. Their ground is painted into the baked tiles as a strip with
   straight sides (Gambler's Wash on the Backway to Crown King shows it), and their boulders sit in an even row;
   softening that needs the tiles rewritten.
+wing, five-spoke wheels). The owner then said "You pick a Fast and Furious inspired graphic": the side graphic is
+this game's own, three electric blue blades edged in white, in the period tuner style. It must never be a film car's
+artwork, nor green and silver on the orange car. Under More.
+`tools/rig-hero/rigs/toyota-supra-mk4.mjs`. Lamps are a teardrop lens over three round lamps; the shape is still an estimate from photographs.

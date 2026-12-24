@@ -1,7 +1,7 @@
 // node tools/rig-hero/rigs/toyota-supra-mk4.mjs : builds client/games/rig-hero/models/toyota-supra-mk4.glb.
 // Toyota Supra Mk4 (A80), the twin-turbo car, in orange with a tuner look of this game's own design: a deep front
-// lip, side skirts, a vented bonnet, a tall alloy wing on two uprights and five-spoke wheels. No side graphic
-// (and never a film car's graphics). The Supra shape: a long round bonnet falling to a low
+// lip, side skirts, a vented bonnet, a tall alloy wing on two uprights, five-spoke wheels and a side graphic of blue
+// blades (ours; never a film car's artwork or its colours). The Supra shape: a long round bonnet falling to a low
 // nose with three openings, lamp clusters laid back under clear covers, a short cabin set well back, round hips, a
 // glass hatch and four round lamps a side in a dark tail panel. Lines are an estimate from photographs.
 import { truck, curve, mix, seq, PI } from "../truck.mjs";
@@ -18,6 +18,8 @@ await truck("toyota-supra-mk4", {
     alloy: mat("Alloy", 0xb9bdc2, 0.9, 0.3),
     caliper: mat("Caliper", 0x1c4fb8, 0.3, 0.4),
     amber: mat("Amber", 0xf59a1b, 0.1, 0.3),
+    blade: mat("Blade", 0x1638c8, 0.35, 0.3, { clearcoat: 1 }),
+    white: mat("White", 0xf4f4f0, 0.1, 0.35, { clearcoat: 1 }),
   }),
   body: {
     s0: 0.05,
@@ -39,8 +41,16 @@ await truck("toyota-supra-mk4", {
   draw(c) {
     const { S, M, v, zs, flankX, seam, seamTop, bumper, handles, patch, topAt, side, sideTop, belt } = c;
     S.sheet(M.paint, seq(13, (i) => { const s = mix(3.2, b1 - 0.01, i / 12); return seq(4, (k) => side(s, mix(belt(s) - 0.005, sideTop(s) + 0.012, k / 3), 0.006)); }), { two: true });
-    // tuner parts: skirts. The flanks stay plain orange: a side graphic waits on the owner's choice (docs/rig-hero.md)
+    // tuner parts: skirts
     patch(M.carbon, 1.42, 3.06, 0.16, 0.22, { off: 0.014, ny: 2 });
+    // The side graphic, this game's own: three blades in electric blue edged in white, fanning back from the front
+    // wheel and rising toward the hip. (Not any film car's artwork or colours.)
+    for (const [sa, sb, ya, rise, h0] of [[1.46, 3.02, 0.36, 0.16, 0.075], [1.62, 3.04, 0.5, 0.2, 0.06], [1.9, 3.04, 0.62, 0.17, 0.04]]) {
+      const mid = (s) => { const t = (s - sa) / (sb - sa); return ya + rise * t * t; },
+        hh = (s, g) => { const t = Math.min(1, Math.max(0, (s - sa) / (sb - sa))); return (h0 + g) * 2.1 * Math.pow(t, 0.45) * Math.pow(1 - t, 1.3) + g * 0.3; };
+      patch(M.white, sa - 0.01, sb, (s) => mid(s) - hh(s, 0.012), (s) => mid(s) + hh(s, 0.012), { off: 0.004, ny: 2, step: 0.03 });
+      patch(M.blade, sa, sb - 0.02, (s) => mid(s) - hh(s, 0), (s) => mid(s) + hh(s, 0), { off: 0.006, ny: 2, step: 0.03 });
+    }
     seam([[1.5, 0.2], [1.5, 0.8]]);
     seam([[2.84, 0.2], [2.84, 0.88]]);
     handles([[2.66, 0.77]], { m: M.paint, w: 0.13, h: 0.025 });
@@ -52,11 +62,16 @@ await truck("toyota-supra-mk4", {
     S.wiper([0.45, 0.86, zs(a0 - 0.01)], [0.1, 0.97, zs(a0 + 0.26)]);
     // the face: long lamp clusters laid back on the wings (three round lamps under a clear cover)
     for (const sx of [-1, 1]) {
-      // a long dark lens lying in the wing, three round lamps in a row inside it, largest outboard
-      for (const [x, st, r, m] of [[0.7, 0.5, 0.05, M.day], [0.6, 0.4, 0.044, M.lens], [0.51, 0.32, 0.034, M.amber]]) {
-        const q = topAt(st, x);
-        S.ball(M.black, sx * x, q[1] - 0.004, zs(st), r + 0.022, { sy: 0.3, sz: 1.25 });
-        S.ball(m, sx * x, q[1] + 0.004, zs(st), r, { sy: 0.34, sz: 1.1 });
+      // one long teardrop lens lying in the wing, wide at the nose and drawn to a point up the bonnet line; under it
+      // a chrome bed with three round lamps in a row (main beam outboard and largest), and an amber corner lamp
+      const s0 = 0.17, s1 = 0.7, cx = (t) => 0.64 - 0.02 * t, hw = (t) => 0.012 + 0.135 * Math.sqrt(Math.sin(PI * (0.1 + 0.9 * t))) * (1 - 0.5 * t);
+      const lens = (m, grow, lift) => S.sheet(m, seq(15, (i) => { const t = i / 14, st = mix(s0 - grow, s1 + grow, t); return seq(9, (j) => topAt(st, sx * (cx(t) + (hw(t) + grow) * (j / 4 - 1)), lift)); }), { from: [0, -5, 0] });
+      lens(M.chrome, 0.012, 0.003);
+      lens(M.black, 0, 0.006);
+      for (const [t, dx, r, m] of [[0.2, 0.045, 0.05, M.day], [0.2, -0.065, 0.04, M.lens], [0.46, -0.01, 0.036, M.lens], [0.68, -0.005, 0.022, M.amber]]) {
+        const st = mix(s0, s1, t), q = topAt(st, sx * (cx(t) + dx), 0.008);
+        S.ball(M.chrome, q[0], q[1], q[2], r + 0.008, { sy: 0.22 });
+        S.ball(m, q[0], q[1] + 0.004, q[2], r, { sy: 0.3 });
       }
       // side intakes with turn lamps, the front lip's end plates
       S.box(M.black, sx * 0.6, 0.34, zs(0.1) + Math.abs(0.6) * 0.12, 0.3, 0.13, 0.03, { b: 0.012, ry: -sx * 0.35 });
