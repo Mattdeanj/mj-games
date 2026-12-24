@@ -7,7 +7,7 @@ import { CityMap } from "./city-map.js";
 
 const CELL = 16;                      // m, the grid the solid things are found through
 const KEY = (cx, cz) => (cx + 32768) * 65536 + (cz + 32768);
-const KERB_Y = 0.15;                  // how high the pavement is drawn above the street
+const KERB_Y = 0.17;                  // how high the pavement is drawn above the street
 // Wall colours by kind of building (linear): glass tower, office block, brick, car park, house, stone, big hall
 const TINT = [
   [[0.16, 0.24, 0.32], [0.10, 0.17, 0.20], [0.22, 0.26, 0.28], [0.06, 0.09, 0.12], [0.20, 0.18, 0.13], [0.12, 0.20, 0.18]],
@@ -24,7 +24,7 @@ const STYLE_ROOF = 7;
 
 // Triangles gathered for one mesh.
 class Buf {
-  constructor() { this.p = []; this.n = []; this.c = []; this.u = []; this.s = []; }
+  constructor() { this.p = []; this.n = []; this.c = []; this.u = []; this.s = []; this.h = 0; }      // h: height of the wall being added, for the shader
   // one triangle, turned to face `want` (wx, wy, wz)
   tri(a, b, c, col, st, seed, win, ua, ub, uc, wx, wy, wz) {
     const ex = b[0] - a[0], ey = b[1] - a[1], ez = b[2] - a[2], fx = c[0] - a[0], fy = c[1] - a[1], fz = c[2] - a[2];
@@ -32,7 +32,7 @@ class Buf {
     nx /= l; ny /= l; nz /= l;
     if (nx * wx + ny * wy + nz * wz < 0) { const t = b; b = c; c = t; const tu = ub; ub = uc; uc = tu; nx = -nx; ny = -ny; nz = -nz; }
     this.p.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
-    for (let i = 0; i < 3; i++) { this.n.push(nx, ny, nz); this.c.push(col[0], col[1], col[2]); this.s.push(st, seed, win); }
+    for (let i = 0; i < 3; i++) { this.n.push(nx, ny, nz); this.c.push(col[0], col[1], col[2]); this.s.push(st, seed, win, this.h); }
     this.u.push(ua[0], ua[1], ub[0], ub[1], uc[0], uc[1]);
   }
   quad(a, b, c, d, col, st, seed, win, ua, ub, uc, ud, wx, wy, wz) { this.tri(a, b, c, col, st, seed, win, ua, ub, uc, wx, wy, wz); this.tri(a, c, d, col, st, seed, win, ua, uc, ud, wx, wy, wz); }
@@ -40,20 +40,20 @@ class Buf {
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(this.p), 3)); g.setAttribute("normal", new THREE.BufferAttribute(new Float32Array(this.n), 3));
     g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(this.c), 3)); g.setAttribute("aUv", new THREE.BufferAttribute(new Float32Array(this.u), 2));
-    g.setAttribute("aSt", new THREE.BufferAttribute(new Float32Array(this.s), 3)); g.computeBoundingSphere(); return g;
+    g.setAttribute("aSt", new THREE.BufferAttribute(new Float32Array(this.s), 4)); g.computeBoundingSphere(); return g;
   }
 }
 
 // Walls whose windows are worked out in the shader from metres along the wall and up it, so they stay sharp near
-// and settle to an even tone far off. aSt: kind of building, a number of its own, 1 where windows belong.
+// and settle to an even tone far off. aSt: kind of building, a number of its own, 1 where windows belong, wall height.
 function facadeMaterial(night) {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 });
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0, side: THREE.DoubleSide });      // both sides: a roof's parapet is seen from behind
   m.userData.night = { value: night };
   m.onBeforeCompile = sh => {
     sh.uniforms.uNight = m.userData.night;
-    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 aUv;\nattribute vec3 aSt;\nvarying vec2 vFuv;\nvarying vec3 vSt;")
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 aUv;\nattribute vec4 aSt;\nvarying vec2 vFuv;\nvarying vec4 vSt;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvFuv = aUv; vSt = aSt;");
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vFuv;\nvarying vec3 vSt;\nuniform float uNight;\nfloat cWin = 0.0, cLit = 0.0;")
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vFuv;\nvarying vec4 vSt;\nuniform float uNight;\nfloat cWin = 0.0, cLit = 0.0;")
       .replace("#include <color_fragment>", `#include <color_fragment>
       {
         float st = floor(vSt.x + 0.5);
@@ -66,16 +66,42 @@ function facadeMaterial(night) {
           if (st > 0.5 && st < 2.5 && vFuv.y < cell.y) { lo = vec2(0.07, 0.10); hi = vec2(0.93, 0.78); }
           vec2 g = vFuv / cell, id = floor(g), f = fract(g), fw = fwidth(g) * 0.75 + 1e-4;
           vec2 a = smoothstep(lo - fw, lo + fw, f) * (1.0 - smoothstep(hi - fw, hi + fw, f));
-          float w = mix(a.x * a.y, (hi.x - lo.x) * (hi.y - lo.y), clamp(max(fw.x, fw.y) * 2.2 - 0.25, 0.0, 1.0));
-          w *= step(0.0, vFuv.y) * vSt.z;
-          float rnd = fract(sin(dot(mod(id, 61.0) + floor(vSt.y + 0.5) * 0.37, vec2(12.9898, 78.233))) * 43758.5453);
-          bool park = st > 2.5 && st < 3.5;
-          vec3 glass = park ? vec3(0.012) : mix(vec3(0.02, 0.03, 0.045), vec3(0.10, 0.15, 0.20), rnd * rnd);
+          float far = clamp(max(fw.x, fw.y) * 2.2 - 0.25, 0.0, 1.0), det = 1.0 - clamp(max(fw.x, fw.y) * 7.0, 0.0, 1.0);
+          float w = mix(a.x * a.y, (hi.x - lo.x) * (hi.y - lo.y), far);
+          float sd = floor(vSt.y + 0.5), H = vSt.w;
+          // nothing below ground; a plain band under the roof line (the parapet); blank walls stay blank
+          float top = step(H - 1.0, vFuv.y);
+          w *= step(0.0, vFuv.y) * vSt.z * (1.0 - top);
+          float rnd = fract(sin(dot(mod(id, 61.0) + sd * 0.37, vec2(12.9898, 78.233))) * 43758.5453);
+          float rn2 = fract(rnd * 57.31);
+          bool park = st > 2.5 && st < 3.5, shop = st > 0.5 && st < 2.5 && vFuv.y < cell.y;
+          vec2 wf = clamp((f - lo) / (hi - lo), 0.0, 1.0);
+          // stone buildings have round-headed windows
+          if (st > 4.5 && st < 5.5) { vec2 q = vec2((wf.x - 0.5) * 2.0, max(0.0, (wf.y - 0.72) / 0.28)); w *= mix(1.0, 1.0 - smoothstep(0.85, 1.0, dot(q, q)), 1.0 - far); }
+          // glass takes the sky: lighter toward the top of each pane, each pane its own shade
+          vec3 glass = park ? vec3(0.012) : mix(vec3(0.015, 0.022, 0.035), vec3(0.09, 0.14, 0.19), rnd * rnd) * (0.7 + 0.6 * wf.y);
           vec3 wall = diffuseColor.rgb * (0.92 + 0.16 * grain);
-          if (st < 0.5) { glass = mix(glass, diffuseColor.rgb, 0.6); wall = diffuseColor.rgb * 0.3; }
-          // courses of brick or stone, and a band at each floor on the plain blocks
+          if (st < 0.5) { glass = mix(glass, diffuseColor.rgb * (0.7 + 0.5 * rn2), 0.6); wall = diffuseColor.rgb * 0.3; }
+          else if (!park) {
+            // blinds drawn part way down some windows, a bar across the sash, a darker reveal round the frame
+            if (!shop && rn2 > 0.55) glass = mix(glass, vec3(0.42, 0.40, 0.35), step(1.0 - (rn2 - 0.55) * 1.6, wf.y) * det);
+            float bar = st > 5.5 ? 0.0 : max(1.0 - smoothstep(0.0, 0.035, abs(wf.x - 0.5)), (st > 1.5 ? 1.0 : 0.0) * (1.0 - smoothstep(0.0, 0.03, abs(wf.y - 0.5))));
+            vec3 frame = st > 1.5 && st < 4.5 ? vec3(0.62, 0.60, 0.55) : vec3(0.05);
+            glass = mix(glass, frame, bar * det * (shop ? 0.0 : 1.0));
+            float edge = 1.0 - smoothstep(0.0, 0.06, min(min(wf.x, 1.0 - wf.x), min(wf.y, 1.0 - wf.y)));
+            glass = mix(glass, frame * 0.6, edge * det * 0.8);
+          }
+          // courses of brick or stone
           if (st > 1.5 && st < 2.5) wall *= 0.9 + 0.1 * step(0.12, fract(vFuv.y / 0.3));
-          if (st > 4.5 && st < 5.5) wall *= 0.93 + 0.07 * step(0.06, fract(vFuv.y / 1.4));
+          if (st > 4.5 && st < 5.5) { wall *= 0.93 + 0.07 * step(0.06, fract(vFuv.y / 1.4)); wall *= 0.9 + 0.1 * smoothstep(0.0, 0.12, abs(f.x - 0.02)); }
+          // a sign board over the shop fronts, each shop its own colour; a sill under each window
+          if (shop && f.y > 0.8) { float hue = fract(sin(id.x * 7.13 + sd) * 91.7); wall = mix(wall, 0.10 + 0.32 * (0.5 + 0.5 * cos(6.283 * (hue + vec3(0.0, 0.33, 0.67)))), step(0.35, hue) * 0.85); }
+          if (!shop && st > 0.5 && st < 5.5 && !park) wall *= 1.0 + 0.22 * det * step(lo.y - 0.045, f.y) * step(f.y, lo.y) * step(lo.x - 0.04, f.x) * step(f.x, hi.x + 0.04);
+          // the roof line: a cornice on the old blocks, a dark cap on the glass ones; a darker foot at the pavement
+          if (top > 0.5) wall *= st < 0.5 ? 0.6 : st > 1.5 && st < 2.5 ? 1.18 : 0.84;
+          if (st > 0.5 && vFuv.y < 0.7 && vFuv.y > 0.0) wall *= 0.72;
+          // floor bands on the towers
+          if (st < 0.5) wall *= 0.8 + 0.4 * fract(sin(id.y * 3.7 + sd) * 17.3);
           diffuseColor.rgb = mix(wall, glass, w);
           cWin = park ? 0.0 : w; cLit = park ? 0.0 : w * step(0.7, rnd);
         } else diffuseColor.rgb *= 0.9 + 0.2 * grain;
@@ -115,7 +141,7 @@ export class City {
     this.grid = new Map();            // cell -> { seg: [ax, az, bx, bz, nx, nz, top, ...], dot: [x, z, r, top, ...] }
     const el = sky && sky.S ? sky.S.sunEl : 30; this.night = Math.max(0, Math.min(1, (9 - el) / 6));
     const Y = this.Y = (x, z) => world.coarse(x, z);
-    this._buildings(); this._walls(); this._walks(); this._paint(); this._trees(); this._posts(); this._gate(); this._guide();
+    this._buildings(); this._walls(); this._walks(); this._paint(); this._trees(); this._cars(); this._posts(); this._gate(); this._guide();
   }
 
   _cell(cx, cz) { const k = KEY(cx, cz); let c = this.grid.get(k); if (!c) this.grid.set(k, c = { seg: [], dot: [] }); return c; }
@@ -140,7 +166,7 @@ export class City {
       const st = b.s, tints = TINT[st] || TINT[1], col = tints[b.c % tints.length], seed = b.c;
       const rh = b.rh || 0, base = b.m ? g1 + b.m : g0 - 0.6, top = g1 + b.h, eave = top - rh;
       const solid = !b.m || b.m < 2.5, blank = st === 6 && b.c % 3 === 0 ? 0 : 1;
-      let u = 0;
+      let u = 0; B.h = eave - g1;
       for (let i = 0; i < n; i++) {
         const j = (i + 1) % n, dx = X[j] - X[i], dz = Z[j] - Z[i], l = Math.hypot(dx, dz); if (l < 0.05) continue;
         const nx = -dz / l * sign, nz = dx / l * sign;
@@ -172,8 +198,23 @@ export class City {
         const inset = shape === "hipped" ? Math.min(wd, (hi - lo) * 0.4) : 0, R = i => { const q = Math.max(lo + inset, Math.min(hi - inset, pr(i))); return [cx + ax * q, top, cz + az * q]; };
         for (let i = 0; i < n; i++) { const j = (i + 1) % n, mx = (X[i] + X[j]) / 2 - cx, mz = (Z[i] + Z[j]) / 2 - cz; B.quad(P(i), P(j), R(j), R(i), rc, STYLE_ROOF, seed, 0, uv, uv, uv, uv, mx, 0.4, mz); }
       } else {
+        // a flat roof sits below the top of its walls, which stand up round it as a parapet
+        const A = Math.abs(area) / 2, ry = b.h > 7 && st !== 4 ? top - 0.8 : top;
         const pts = []; for (let i = 0; i < n; i++) pts.push(new THREE.Vector2(X[i], Z[i]));
-        for (const f of THREE.ShapeUtils.triangulateShape(pts, [])) B.tri([X[f[0]], top, Z[f[0]]], [X[f[1]], top, Z[f[1]]], [X[f[2]], top, Z[f[2]]], rc, STYLE_ROOF, seed, 0, uv, uv, uv, 0, 1, 0);
+        for (const f of THREE.ShapeUtils.triangulateShape(pts, [])) B.tri([X[f[0]], ry, Z[f[0]]], [X[f[1]], ry, Z[f[1]]], [X[f[2]], ry, Z[f[2]]], rc, STYLE_ROOF, seed, 0, uv, uv, uv, 0, 1, 0);
+        // what stands on it: plant rooms and air handlers, where there is room for them
+        if (A > 260 && b.h > 9 && !b.k) {
+          const inPoly = (x, z) => { let hit = false; for (let i = 0, j = n - 1; i < n; j = i++) if ((Z[i] > z) !== (Z[j] > z) && x < (X[j] - X[i]) * (z - Z[i]) / (Z[j] - Z[i]) + X[i]) hit = !hit; return hit; };
+          const R = Math.sqrt(A), cnt = 1 + b.c % 3, pc = [rc[0] * 1.5 + 0.06, rc[1] * 1.5 + 0.06, rc[2] * 1.5 + 0.06];
+          for (let k = 0; k < cnt; k++) {
+            const h1 = Math.sin(b.c * 12.9898 + k * 78.233) * 43758.5453, r1 = h1 - Math.floor(h1), h2 = Math.sin(b.c * 39.3 + k * 11.1) * 24634.6, r2 = h2 - Math.floor(h2);
+            const hx = Math.min(9, Math.max(1.6, R * (0.07 + 0.09 * r1))), hz = Math.min(9, Math.max(1.6, R * (0.07 + 0.09 * r2))), px = cx + (r1 - 0.5) * R * 0.4, pz = cz + (r2 - 0.5) * R * 0.4, ph = (b.h > 50 ? 4.5 : 1.6) + 2 * r1;
+            if (![[-1, -1], [1, -1], [1, 1], [-1, 1]].every(q => inPoly(px + q[0] * (hx + 1.2), pz + q[1] * (hz + 1.2)))) continue;
+            const c4 = [[px - hx, pz - hz], [px + hx, pz - hz], [px + hx, pz + hz], [px - hx, pz + hz]];
+            for (let i = 0; i < 4; i++) { const a = c4[i], d = c4[(i + 1) % 4]; B.quad([a[0], ry, a[1]], [d[0], ry, d[1]], [d[0], ry + ph, d[1]], [a[0], ry + ph, a[1]], pc, STYLE_ROOF, seed, 0, uv, uv, uv, uv, (a[0] + d[0]) / 2 - px, 0, (a[1] + d[1]) / 2 - pz); }
+            B.quad([c4[0][0], ry + ph, c4[0][1]], [c4[1][0], ry + ph, c4[1][1]], [c4[2][0], ry + ph, c4[2][1]], [c4[3][0], ry + ph, c4[3][1]], pc, STYLE_ROOF, seed, 0, uv, uv, uv, uv, 0, 1, 0);
+          }
+        }
       }
     }
     for (const B of chunks.values()) if (B.p.length) this._add(B.geometry(), mat);
@@ -216,7 +257,7 @@ export class City {
       x.strokeStyle = "rgba(70,68,62,.55)"; x.lineWidth = 2; for (let i = 0; i <= 2; i++) { x.beginPath(); x.moveTo(i * 128, 0); x.lineTo(i * 128, 256); x.moveTo(0, i * 128); x.lineTo(256, i * 128); x.stroke(); }
     });
     this.texs.push(tex);
-    const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); this.mats.push(mat);
+    const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); this.mats.push(mat);
     const kerb = new THREE.MeshStandardMaterial({ color: 0x8f8d86, roughness: 0.85 }); this.mats.push(kerb);
     const chunks = new Map(), bucket = (x, z) => { const k = KEY(Math.floor(x / 512), Math.floor(z / 512)); let c = chunks.get(k); if (!c) chunks.set(k, c = { p: [], u: [], kp: [] }); return c; };
     for (const w of this.data.walks) {
@@ -269,7 +310,7 @@ export class City {
       if (st.a && run > 16) { for (let x = -w / 2 + 1; x <= w / 2 - 1; x += 1.3) band(L, a, a + 3, x, 0.3, WHITE); if (!st.o) band(L, a + 4, a + 4.4, -w / 4, w / 4 - 0.3, WHITE); }
       if (st.b && run > 16) { for (let x = -w / 2 + 1; x <= w / 2 - 1; x += 1.3) band(L, L.len - b - 3, L.len - b, x, 0.3, WHITE); band(L, L.len - b - 4.4, L.len - b - 4, st.o ? 0 : w / 4, st.o ? w / 2 - 0.4 : w / 4 - 0.3, WHITE); }
       if (m1 - m0 < 6) continue;
-      const park = w >= 15 ? 2.4 : 0, lw = Math.max(2.8, Math.min(3.6, (w - park * 2) / Math.max(1, st.l)));
+      const park = w >= 12.5 ? 2.4 : 0, lw = Math.max(2.8, Math.min(3.6, (w - park * 2) / Math.max(1, st.l)));
       if (st.o) { for (let k = 1; k < st.l; k++) dashes(L, m0, m1, (k - st.l / 2) * lw, WHITE); }
       else {
         band(L, m0, m1, -0.14, 0.06, YELLOW); band(L, m0, m1, 0.14, 0.06, YELLOW);
@@ -293,9 +334,18 @@ export class City {
   _trees() {
     const Y = this.Y, T = this.data.trees, cells = new Map();
     for (let i = 0; i < T.length; i += 2) { const x = T[i] / 10, z = T[i + 1] / 10, k = KEY(Math.floor(x / 512), Math.floor(z / 512)); let c = cells.get(k); if (!c) cells.set(k, c = []); c.push(x, z); }
-    const crown = new THREE.IcosahedronGeometry(1, this.low ? 0 : 1); { const p = crown.attributes.position; for (let i = 0; i < p.count; i++) { const h = Math.sin(p.getX(i) * 12.9 + p.getY(i) * 78.2 + p.getZ(i) * 37.7) * 43758.5; const k = 0.86 + 0.28 * (h - Math.floor(h)); p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k); } crown.computeVertexNormals(); }
+    // a crown is a few lumps run together, darker underneath where the light does not reach
+    const crown = new THREE.BufferGeometry();
+    { const P = [], C = [], lumps = [[0, 0, 0, 1, this.low ? 0 : 1], [0.55, -0.18, 0.2, 0.68, 0], [-0.5, -0.1, -0.3, 0.72, 0], [0.05, 0.42, -0.1, 0.66, 0], [-0.1, -0.22, 0.55, 0.6, 0]];
+      for (const [ox, oy, oz, r, det] of lumps.slice(0, this.low ? 3 : 5)) {
+        const g = new THREE.IcosahedronGeometry(r, det), p = g.attributes.position;
+        for (let i = 0; i < p.count; i++) { const h = Math.sin(p.getX(i) * 12.9 + p.getY(i) * 78.2 + p.getZ(i) * 37.7 + ox * 9) * 43758.5, k = 0.86 + 0.28 * (h - Math.floor(h)), y = p.getY(i) * k * 0.9 + oy;
+          P.push(p.getX(i) * k + ox, y, p.getZ(i) * k + oz); const sh = 0.5 + 0.6 * Math.max(0, Math.min(1, (y + 0.9) / 1.8)); C.push(sh, sh, sh); }
+        g.dispose();
+      }
+      crown.setAttribute("position", new THREE.BufferAttribute(new Float32Array(P), 3)); crown.setAttribute("color", new THREE.BufferAttribute(new Float32Array(C), 3)); crown.computeVertexNormals(); }
     const trunk = new THREE.CylinderGeometry(0.12, 0.19, 1, 6); trunk.translate(0, 0.5, 0);
-    const leaf = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, flatShading: true }), bark = new THREE.MeshStandardMaterial({ color: 0x4a3a2c, roughness: 1 }); this.mats.push(leaf, bark);
+    const leaf = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, flatShading: true, vertexColors: true }), bark = new THREE.MeshStandardMaterial({ color: 0x4a3a2c, roughness: 1 }); this.mats.push(leaf, bark);
     this.geos = [crown, trunk];
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), Pv = new THREE.Vector3(), C = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
     for (const c of cells.values()) {
@@ -306,13 +356,42 @@ export class City {
         const y = Y(x, z) + 0.08, H = 5.5 + 5 * r1, cr = 1.5 + 1.5 * r2, th = H - cr * 1.25;
         Q.setFromAxisAngle(up, r1 * 6.28); M.compose(Pv.set(x, y + th + cr * 0.8, z), Q, S.set(cr, cr * 1.05, cr)); a.setMatrixAt(i, M);
         M.compose(Pv.set(x, y - 0.2, z), Q, S.set(1 + r2, th + cr * 0.6, 1 + r2)); b.setMatrixAt(i, M);
-        a.setColorAt(i, C.setRGB(0.05 + 0.04 * r2, 0.13 + 0.07 * r1, 0.03 + 0.02 * r2));
+        a.setColorAt(i, C.setRGB(0.07 + 0.07 * r2, 0.17 + 0.09 * r1, 0.035 + 0.03 * r2));
         this._dot(x, z, 0.24, y + 3);
         x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); y0 = Math.min(y0, y); y1 = Math.max(y1, y + H);
       }
       const sph = new THREE.Sphere(new THREE.Vector3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2 + 5);
       for (const m of [a, b]) { m.boundingSphere = sph; m.castShadow = !this.low; m.receiveShadow = false; this.group.add(m); }
     }
+  }
+
+  // ---------------------------------------------------------------- parked cars along the kerbs of the wide streets
+  _cars() {
+    const Y = this.Y, o = {}, cells = new Map();
+    const box = (P, C, w, h, l, y, z, c) => { const g = new THREE.BoxGeometry(w, h, l).toNonIndexed(), p = g.attributes.position; for (let i = 0; i < p.count; i++) { P.push(p.getX(i), p.getY(i) + y, p.getZ(i) + z); C.push(c, c, c); } g.dispose(); };
+    const shape = (len, body, cabin, cl, cz) => { const P = [], C = [];
+      box(P, C, 1.84, 0.34, len - 0.5, 0.27, 0, 0.04); box(P, C, 1.8, body, len, 0.36 + body / 2, 0, 1); box(P, C, 1.62, cabin, cl, 0.36 + body + cabin / 2, cz, 0.05); box(P, C, 1.5, 0.05, cl - 0.5, 0.39 + body + cabin, cz, 1);
+      const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(P), 3)); g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(C), 3)); g.computeVertexNormals(); return g; };
+    const kinds = [shape(4.5, 0.5, 0.48, 2.3, 0.25), shape(4.7, 0.68, 0.58, 2.9, 0.45), shape(5.3, 0.7, 0.6, 1.7, -0.5)];      // saloon, SUV, pickup
+    const PAINT = [[0.75, 0.75, 0.74], [0.42, 0.44, 0.46], [0.03, 0.03, 0.035], [0.16, 0.17, 0.19], [0.55, 0.05, 0.04], [0.05, 0.12, 0.3], [0.62, 0.6, 0.52], [0.08, 0.2, 0.14]];
+    for (const st of this.data.streets) {
+      if (st.w < 12.5) continue; const L = new Line(st.p), a = Math.min(st.a, L.len * 0.45) + 9, b = L.len - Math.min(st.b, L.len * 0.45) - 9;
+      for (const sd of st.o ? [1] : [-1, 1]) for (let s = a; s + 6 < b; s += 6.3) {
+        const h = Math.sin(st.p[0] * 0.129 + st.p[1] * 0.782 + s * 3.77 + sd) * 43758.5453, r = h - Math.floor(h); if (r > 0.42) continue;
+        L.at(s + 2.6, sd * (st.w / 2 - 1.15), o);
+        const k = KEY(Math.floor(o.x / 512), Math.floor(o.z / 512)); let c = cells.get(k); if (!c) cells.set(k, c = [[], [], []]);
+        const r2 = r / 0.42, kind = r2 < 0.45 ? 0 : r2 < 0.82 ? 1 : 2;
+        c[kind].push(o.x, o.z, Math.atan2(-o.tx * sd, -o.tz * sd), Math.floor(r2 * 97) % PAINT.length);
+        for (const q of [-1.25, 1.25]) this._dot(o.x + o.tx * q, o.z + o.tz * q, 0.95, Y(o.x, o.z) + 1.7);
+      }
+    }
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.35 }); this.mats.push(mat); this.geos.push(...kinds);
+    const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(1, 1, 1), Pv = new THREE.Vector3(), C = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
+    for (const c of cells.values()) c.forEach((list, kind) => {
+      const n = list.length / 4; if (!n) return; const m = new THREE.InstancedMesh(kinds[kind], mat, n); let sx = 0, sy = 0, sz = 0;
+      for (let i = 0; i < n; i++) { const x = list[i * 4], z = list[i * 4 + 1], y = Y(x, z); Q.setFromAxisAngle(up, list[i * 4 + 2]); M.compose(Pv.set(x, y, z), Q, S); m.setMatrixAt(i, M); const p = PAINT[list[i * 4 + 3]]; m.setColorAt(i, C.setRGB(p[0], p[1], p[2])); sx += x; sy += y; sz += z; }
+      m.boundingSphere = new THREE.Sphere(new THREE.Vector3(sx / n, sy / n, sz / n), 380); m.castShadow = !this.low; m.receiveShadow = true; this.group.add(m);
+    });
   }
 
   // ---------------------------------------------------------------- lamps and traffic lights

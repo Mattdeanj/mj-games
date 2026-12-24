@@ -100,7 +100,7 @@ export class CityMap {
     g.veh.place(x, z, hd); g.veh.winch = null; g.veh.strap = null; g.aim = false;
     for (let i = 0; i < 60; i++) g.veh.step(1 / 60, { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true });
     const w = g.world; g.pi = w.nearestOnPath(x, z); if (w.nd < 30) g.s = w.ns; g.camYaw = g.veh.heading();
-    this.toggle(); g._camera(0.1, true); g.hud.say("Set down here.", 2);
+    if (this.open) this.toggle(); g._camera(0.1, true); g.hud.say("Set down here.", 2);
   }
   _near(x, z) {
     const c = this.city.grid.get((Math.floor(x / 16) + 32768) * 65536 + Math.floor(z / 16) + 32768); if (!c) return false;

@@ -711,11 +711,15 @@ one (its box, the corners its tour runs through, its sights); `python3 tools/rig
   round Temple Square, down State Street to the City and County Building and back up through Eagle Gate to the Capitol.
   The sights are the lap's `sections`. Leaving it is allowed (no "off the trail" hint); coming back anywhere picks it up
   again, and a run only counts as a time if 80% of the tour was driven (`City.step`).
+- **Graphics pass** (owner's ask, 2026-12-24): the wall shader adds window frames, sills, blinds, shop fronts with sign boards, a
+  cornice or cap at the roof line and round-headed windows on stone buildings; flat roofs sit 0.8 m below their walls (a
+  parapet) and carry plant rooms; tree crowns are several lumps shaded from below; parked cars (three shapes, eight paints,
+  solid) stand along the kerbs of streets 12.5 m and wider, placed by rule, not surveyed.
 - **Map** (`js/city-map.js`; owner's ask, 2026-12-24): a Map key in the rig's action keys (Q) opens the city from above: streets,
   buildings, trees, the tour and the named sights, the rig as a red arrow. Drag to move it, pinch or wheel to zoom. A tap
   sets the rig down there, facing along the nearest street; a tap inside a building or against a wall lands on that street.
   The game is paused while it is open. Only cities have it so far.
-- Not there yet: traffic and people, parked cars, signs, night lighting beyond lit windows, the ground beyond the square
+- Not there yet: traffic and people, signs, night lighting beyond lit windows, the ground beyond the square
   (it is plain), and the look of the buildings is generic apart from their real outline and height.
 - Check: `node client/games/rig-hero/tests/shot.mjs out.png "?trail=k20&hook=1" 393 852 20 mobile`; `PRE="g._spawn(4200); g._camera(0.1,true);"`
   in front of it jumps to a place on the tour (4200 is State Street below the Capitol).

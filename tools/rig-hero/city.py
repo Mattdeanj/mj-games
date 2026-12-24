@@ -32,7 +32,7 @@ from shapely.geometry import Polygon, MultiPolygon, LineString, Point, box
 from shapely.ops import unary_union
 import shapely.wkb
 
-KERB = 0.10        # how far the blocks stand above the street in the ground the rig drives on (drawn 0.15)
+KERB = 0.08        # how far the blocks stand above the street in the ground the rig drives on (drawn 0.17)
 WALK = 3.6         # pavement width inside the kerb, m
 DRIVE = {"primary", "secondary", "tertiary", "unclassified", "residential", "living_street", "primary_link", "secondary_link", "tertiary_link"}
 
