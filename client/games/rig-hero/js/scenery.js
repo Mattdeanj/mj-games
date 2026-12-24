@@ -1,6 +1,6 @@
 // Everything in the world that isn't ground or rig: sky and light, trees, water, trail markers, dust and spray.
 import * as THREE from "../vendor/three.module.min.js";
-import { ROCK, SAND, MUD, SNOW, BED, GRASS, GRAVEL, SURFACES, TERRAIN_NAMES } from "./surfaces.js";
+import { ROCK, SAND, MUD, SNOW, BED, GRASS, GRAVEL, ASPHALT, SURFACES, TERRAIN_NAMES } from "./surfaces.js";
 import { PALETTES } from "./terrain-view.js";
 
 function rnd(seed) { let s = seed >>> 0 || 1; return () => { s = Math.imul(s ^ (s >>> 15), 2246822507) ^ Math.imul(s ^ (s >>> 13), 3266489909); s ^= s >>> 16; return (s >>> 0) / 4294967296; }; }
@@ -630,6 +630,16 @@ export class Weather {
 // spot has been pressed (ruts in mud, snow and sand, a faint line on dirt) and how stained it is (wet or muddy prints
 // carried onto hard ground). The picture follows the rig; what scrolls off the edge is forgotten.
 const PRESS = [0.3, 0, 0.75, 1, 0.9, 0.4, 0.3, 0];      // by ground type
+// Rubber left on hard ground, 0 to 1: how fast the tyre's contact patch is sliding over it. A tyre at its limit in a bend
+// (its sideways speed), a spinning one, and a rear tyre locked by the handbrake. Braking does not count: the brakes are
+// anti-lock. Pavement takes it all; bare rock (slickrock's black lines) takes less. The same number makes the smoke.
+const BURN_FROM = 1.5, BURN_FULL = 6, BURN_ROCK = 0.6;
+export function tyreBurn(wh) {
+  if (!wh.contact || wh.board || (wh.surf !== ASPHALT && wh.surf !== ROCK) || wh.water > 0.05 || wh.wet > 0.5) return 0;
+  const slide = (wh.slip > 0.85 ? Math.abs(wh.vs || 0) : 0) + wh.spin * 0.6 + (wh.hbLock ? Math.abs(wh.vl || 0) : 0);
+  return Math.sqrt(Math.max(0, Math.min(1, (slide - BURN_FROM) / (BURN_FULL - BURN_FROM)))) * (wh.surf === ASPHALT ? 1 : BURN_ROCK);
+}
+
 export class TrackMap {
   constructor(n = 512, cell = 0.125) {
     this.n = n; this.cell = cell; this.size = n * cell; this.data = new Uint8Array(n * n * 2); this.last = new Map(); this.ox = 1e9; this.oz = 1e9;
@@ -657,7 +667,7 @@ export class TrackMap {
     for (const wh of veh.wheels) {
       let st = this.last.get(wh); if (!st) this.last.set(wh, st = { on: false, x: 0, z: 0 });
       if (!wh.contact || wh.water > 0.05 || wh.board) { st.on = false; continue; }
-      const soft = PRESS[wh.surf], press = soft * Math.min(1, 0.55 + wh.sink * 3 + wh.spin * 0.12), stain = soft > 0.5 ? 0 : Math.max(wh.clog * 0.9, wh.wet * 0.6);
+      const soft = PRESS[wh.surf] || 0, press = soft * Math.min(1, 0.55 + wh.sink * 3 + wh.spin * 0.12), stain = soft > 0.5 ? 0 : Math.max(wh.clog * 0.9, wh.wet * 0.6, tyreBurn(wh));
       if (press < 0.03 && stain < 0.05) { st.on = false; continue; }
       const dx = wh.px - st.x, dz = wh.pz - st.z, dist = Math.hypot(dx, dz);
       if (st.on && dist < 0.06) continue;
@@ -668,6 +678,19 @@ export class TrackMap {
   }
   flush() { if (this.dirty) { this.tex.needsUpdate = true; this.dirty = false; } }
   dispose() { this.tex.dispose(); }
+}
+
+// A road laid over the ground as its own mesh (the circuits) hides the ground's tyre prints: this lets its material show
+// the rubber from the same picture. Standard material only; the road's own look is untouched where nothing is laid.
+export function rubberOn(material, trackMap) {
+  const prev = material.onBeforeCompile;
+  material.onBeforeCompile = (sh, r) => { if (prev) prev(sh, r);
+    sh.uniforms.uRubber = trackMap.uniform.tex; sh.uniforms.uRubberO = trackMap.uniform.o;
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vRubXZ;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvRubXZ = (modelMatrix * vec4(transformed, 1.0)).xz;");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uRubber; uniform vec3 uRubberO; varying vec2 vRubXZ;")
+      .replace("#include <map_fragment>", "#include <map_fragment>\n{ vec2 tuv = (vRubXZ - uRubberO.xy) * uRubberO.z; if (tuv.x > 0.002 && tuv.y > 0.002 && tuv.x < 0.998 && tuv.y < 0.998) { float g = texture2D(uRubber, tuv).g; diffuseColor.rgb *= 1.0 - g * 0.55 - g * g * 0.33; } }");
+  };
+  material.needsUpdate = true;
 }
 
 // ---------------------------------------------------------------- trail markers
@@ -786,6 +809,9 @@ export function wheelSpray(parts, veh, palette, dt, budget) {
     const wh = veh.wheels[i]; if (!wh.contact) continue;
     // hitting water throws a sheet of it up and out
     { const inW = wh.water > 0.06; if (inW && !wh._inW && Math.abs(wh.vl) > 0.8) { const n = Math.min(26, Math.round(6 + Math.abs(wh.vl) * 5 * budget)), fx = -veh.m[6], fz = -veh.m[8], side = (i & 1) ? 1 : -1, rx = veh.m[0], rz = veh.m[2], sp0 = Math.abs(wh.vl); for (let k = 0; k < n; k++) parts.emit(wh.px + (R() - 0.5) * 0.5, wh.py + wh.water, wh.pz + (R() - 0.5) * 0.5, fx * sp0 * (0.2 + R() * 0.5) + rx * side * sp0 * (0.3 + R() * 0.7) + (R() - 0.5), 1.5 + R() * 1.2 * sp0, fz * sp0 * (0.2 + R() * 0.5) + rz * side * sp0 * (0.3 + R() * 0.7) + (R() - 0.5), 0.88, 0.93, 0.96, 0.75, 0.16 + R() * 0.25, 1.1, 9.8, 0.3); } wh._inW = inW; }
+    // tyre smoke off pavement: pale, slow, hanging and spreading, as much as the tyre is burning
+    { const burn = wh.surf === ASPHALT ? tyreBurn(wh) : 0; if (burn > 0.2) { let n = burn * dt * 22 * budget; n = Math.floor(n) + (R() < n % 1 ? 1 : 0);
+        for (let k = 0; k < n; k++) parts.emit(wh.px + (R() - 0.5) * 0.3, wh.py + 0.08, wh.pz + (R() - 0.5) * 0.3, veh.v[0] * 0.25 + (R() - 0.5) * 1.2, 0.5 + R() * 0.9, veh.v[2] * 0.25 + (R() - 0.5) * 1.2, 0.93, 0.93, 0.95, 0.22 * burn, 0.5 + R() * 0.5, 1.6 + R() * 1.2, -0.3, 1.8); } }
     const sp = Math.abs(wh.vl), act = wh.spin * 1.6 + sp * 0.25 * (wh.slip > 0.6 ? 1.5 : 0.6);
     if (act < 0.4) continue;
     const sd = SURFACES[wh.surf], c = palette.cls[wh.surf], s = 1 / 0.45;

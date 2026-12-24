@@ -238,7 +238,7 @@ export class TerrainView {
                 vec3 floorTone = mix(vec3(0.8), vec3(0.74, 0.82, 0.95), snowK); floorTone = mix(floorTone, vec3(0.58), wetK);
                 diffuseColor.rgb *= mix(vec3(1.0), floorTone, t0.r * deep);
                 rhPud = max(rhPud, t0.r * wetK * 0.75);
-                diffuseColor.rgb *= 1.0 - t0.g * 0.55;
+                diffuseColor.rgb *= 1.0 - t0.g * 0.55 - t0.g * t0.g * 0.33;      // (the square: laid rubber goes nearly black, a muddy print stays a stain)
               }
             }
             // rain: everything darkens and shines, and water stands in the low spots of bare ground

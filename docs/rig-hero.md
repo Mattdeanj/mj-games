@@ -1820,3 +1820,20 @@ it should probably depend on the engine and stage already selected".
 - The dyno chart goes to 2,000 for the few builds past 1,500 (the F1 V10 with twin turbos and stage 3 is about 1,800).
 - Not done: nobody has listened; the turbo lag in the driving model (the build thread's) follows `eng.air`, not checked
   with an added turbo beyond starting a drive.
+
+## Rubber and smoke
+
+Hourly run 11. Until now only soft ground kept a tyre's print (ruts) and hard ground only mud or water carried onto it.
+`tyreBurn(wh)` in `js/scenery.js` is how hard a tyre is sliding over pavement or bare rock: its sideways speed while it
+is at its limit (`wh.slip > 0.85`), its wheelspin, and the rig's speed while the handbrake has it locked (`wh.hbLock`,
+set in `physics.js`). From 1.5 m/s of sliding to 6 it lays rubber (square root, so a short slide already shows) into the
+stain channel of the tyre-print picture (`TrackMap`); rock takes 60% of what pavement does. Braking lays none: the
+brakes are anti-lock. On pavement the same number makes pale smoke that hangs and spreads (`wheelSpray`).
+The circuits draw their road as a mesh of its own over the ground, which hid every print: `rubberOn(material, trackMap)`
+patches a standard material to show the stain, and `Game` applies it to the circuit road. The ground shader darkens a
+strong stain further (the squared term), so rubber reads black and a muddy print stays a stain.
+Measured with a GT3 RS at Le Mans (marked cells of 12.5 cm, smoke puffs): gentle driving to 40 mph 0 and 0; lane change
+0 and 0; full lock at 40 mph 213 and 4; handbrake turn 979 and 118; full-throttle launch 89 and 12; hard stop 0 and 0.
+Not covered: the cities' streets and the Playground's oval (their own meshes, other threads' files), and the picture
+only reaches 32 m round the rig, so marks are gone when you come round the lap again.
+

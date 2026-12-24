@@ -581,6 +581,7 @@ export class Vehicle {
       let fxw = wh.fx;
       // brakes (and the handbrake on the rear axle): hold like a spring, slide at the limit
       const bcmd = Math.max(brake, autoHold ? 1 : 0, (!wh.front && input.handbrake) ? 1 : 0);
+      wh.hbLock = !!input.handbrake && !wh.front;      // for the rubber it lays down (scenery.js tyreBurn)
       // the dragging inside rear brake takes about half of what the engine is pushing with, so the rig keeps moving
       const inner = pivotF > 0 && i === (this.steer > 0 ? 3 : 2);
       if (inner) fxw -= sgn * Math.min(limit * 0.9, pivotF);
