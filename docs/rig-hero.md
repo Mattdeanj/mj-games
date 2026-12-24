@@ -791,7 +791,7 @@ estimates. `rig.hNose` / `rig.hTail` give the body's end heights because its bod
 `rig.cg` its centre of gravity (1.18 m). The flanks' graveyard painting is made by `gravedigger-art.py`
 (`gravedigger-art.json`) and laid on as vertex colours, one picture per side so the name reads correctly on both. The
 headlamps are red (material Daylight). The engine entry has `blower: true`, so it has the supercharger whine.
-Not built: rear steering, and the body is a first pass (the same prompt as the other rigs I modelled will go to ChatGPT).
+Rear steering and its arena are under "The freestyle arena". The body is a first pass (the same prompt as the other rigs I modelled will go to ChatGPT).
 
 ## The DeLorean time machine
 
