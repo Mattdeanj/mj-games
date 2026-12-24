@@ -520,6 +520,7 @@ def bake(tid):
         # a road: its rise and fall is the coarse ground's along the line, with the noise taken out. A lap meets itself.
         hc = np.asarray(mid_bilinear(px, pz), np.float64)
         hc = ndimage.gaussian_filter1d(hc, 14.0, mode="wrap" if math.hypot(px[0] - px[-1], pz[0] - pz[-1]) < 5 else "nearest")
+        if T.get("flat"): hc[:] = float(hc.mean())            # a drag strip is dead level
     ds = np.maximum(np.diff(s), 0.05); gmax = math.tan(math.radians(T.get("max_grade", 29)))
     for _ in range(60):
         g = np.diff(hc) / ds; over = np.abs(g) > gmax
@@ -748,7 +749,8 @@ def bake(tid):
         "obstacles": obst, "feats": feats,
         "rocks": [[round(r[0] * 10), round(r[1] * 10), round(r[2] * 100), round(r[3] * 100)] for r in rocks],
         "zones": [{"kind": z[0], "s0": round(z[1], 1), "s1": round(z[2], 1)} for z in zones if z[0] != "O"],
-        **({"paved": {"width": T.get("width", 9), "loop": True, "y": [int(round(hc[i] * 100)) for i in pidx], "sections": sections}} if paved else {}),
+        **({"paved": {"width": T.get("width", 9), "loop": not T.get("drag"), "y": [int(round(hc[i] * 100)) for i in pidx], "sections": sections}} if paved else {}),
+        **({"drag": True} if T.get("drag") else {}),
         "source": {"route": T.get("source", "OpenStreetMap via Overture Maps"), "named": round(named / max(length, 1), 2), "note": T.get("note", "")},
     }
     json.dump(meta, open(os.path.join(out, "meta.json"), "w"), separators=(",", ":"))

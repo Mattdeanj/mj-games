@@ -351,3 +351,61 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .touch .gadgets { right: auto; left: calc(6px + var(--safe-l)); bottom: calc(298px + var(--safe-b)); max-width: min(250px, calc(100vw - 12px)); }
 .touch.dash-off .gadgets { left: auto; right: calc(6px + var(--safe-r)); bottom: calc(236px + var(--safe-b)); }
 @media (max-height: 500px) { .gadgets { grid-template-columns: repeat(5, auto); max-width: none; } .touch .gadgets, .touch.dash-off .gadgets { left: auto; right: calc(6px + var(--safe-r)); bottom: calc(200px + var(--safe-b)); max-width: none; } .gadgets .key { font-size: 12px; padding: 6px 6px; } .tracker { top: calc(64px + var(--safe-t)); width: 90px; height: 90px; } }
+
+/* The drag strip: distance keys and Start along the top, the start lights, and the time slip. */
+.is-drag .trailbox, .no-drag { display: none !important; }
+.dragbar { left: calc(8px + var(--safe-l)); top: calc(8px + var(--safe-t)); display: flex; gap: 5px; padding: 5px; border-radius: 10px; background: rgba(16, 14, 11, .72); border: 1px solid var(--line); }
+.dragbar .key { min-height: 34px; min-width: 46px; padding: 6px 9px; font-size: 13px; letter-spacing: .03em; background: var(--panel); white-space: nowrap; }
+.dragbar .key[aria-pressed="true"] { background: var(--amber); color: #14110d; }
+.dragbar .key-go { background: var(--amber); color: #14110d; font-weight: 700; min-width: 68px; }
+.dragbar .key:disabled { opacity: .45; }
+.dragtree { left: 50%; top: calc(122px + var(--safe-t)); transform: translateX(-50%); display: flex; gap: 9px; padding: 8px 12px; border-radius: 22px; background: rgba(10, 9, 8, .86); border: 1px solid var(--line); pointer-events: none !important; }
+.dragtree[hidden], .dragslip[hidden] { display: none; }
+.dragtree i { width: 22px; height: 22px; border-radius: 50%; background: #2a2622; box-shadow: inset 0 0 0 2px #14110d; }
+.dragtree i.a.on { background: #ffb21a; box-shadow: 0 0 14px #ffb21a; }
+.dragtree i.g.on { background: #2cff5a; box-shadow: 0 0 16px #2cff5a; }
+.dragtree i.r.on { background: #ff3a2a; box-shadow: 0 0 16px #ff3a2a; }
+.dragslip { left: 50%; top: calc(170px + var(--safe-t)); transform: translateX(-50%); width: min(350px, calc(100% - 20px)); padding: 10px 12px; border-radius: 10px; background: rgba(20, 17, 13, .93); border: 1px solid var(--amber); font-size: 14px; }
+.dragslip h4 { margin: 0 0 6px; font: 700 17px var(--display); letter-spacing: .08em; text-transform: uppercase; color: var(--amber); }
+.dragslip .rows { display: grid; grid-template-columns: minmax(0, 1.5fr) auto auto auto; gap: 3px 10px; align-items: baseline; }
+.dragslip .rows .h { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; opacity: .75; }
+.dragslip .rows b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dragslip .rows .big { font-weight: 700; font-size: 16px; }
+.dragslip p { margin: 6px 0 0; }
+.dragslip .win { font-weight: 700; color: var(--amber); }
+@media (max-height: 500px) { .dragtree { top: calc(52px + var(--safe-t)); } .dragslip { top: calc(52px + var(--safe-t)); } }
+.more-rigs { grid-column: 1 / -1; min-height: 40px; justify-content: center; text-align: center; letter-spacing: .08em; }
+.card-pick[hidden] { display: none; }
+
+/* Home: the rig across the top, one big Drive key, then a tile for each place to go. */
+.home-hero { position: relative; min-height: clamp(230px, 46vw, 420px); border-radius: 14px; overflow: hidden; border: 1px solid var(--line); background: #241d14 center 40% / cover no-repeat; display: flex; flex-direction: column; justify-content: space-between; padding: 16px; isolation: isolate; }
+.home-hero::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(12, 10, 8, .82) 0%, rgba(12, 10, 8, .25) 38%, rgba(12, 10, 8, .1) 60%, rgba(12, 10, 8, .88) 100%); }
+.home-title .kicker { margin: 0 0 4px; text-shadow: 0 1px 8px rgba(0, 0, 0, .9); }
+.home-title h1 { margin: 0; font-size: clamp(46px, 12vw, 104px); line-height: .86; text-shadow: 0 2px 18px rgba(0, 0, 0, .75); }
+.home-title h1 span { color: var(--amber); }
+.rig-chip { appearance: none; align-self: flex-start; display: grid; grid-template-columns: auto auto; column-gap: 12px; align-items: baseline; text-align: left; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: rgba(16, 14, 11, .78); color: var(--bone); cursor: pointer; max-width: 100%; }
+.rig-chip span { grid-column: 1 / -1; font: 600 11px var(--display); letter-spacing: .14em; text-transform: uppercase; color: var(--amber); }
+.rig-chip b { font: 700 17px/1.15 var(--display); letter-spacing: .04em; text-transform: uppercase; }
+.rig-chip i { font: 600 13px var(--display); font-style: normal; letter-spacing: .08em; text-transform: uppercase; opacity: .85; white-space: nowrap; }
+.home-drive { appearance: none; display: grid; grid-template-columns: 108px minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; padding: 10px; border-radius: 14px; border: 1px solid var(--amber); background: linear-gradient(180deg, #2a2218, #1d1812); color: var(--bone); text-align: left; cursor: pointer; }
+.home-drive img { width: 108px; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 9px; display: block; }
+.home-drive .kicker { margin: 0 0 2px; }
+.home-drive h3 { margin: 0 0 3px; font-size: clamp(18px, 5vw, 26px); line-height: 1.05; }
+.home-drive .go { padding: 14px 18px; border-radius: 10px; background: var(--amber); color: #14110d; font: 700 18px var(--display); letter-spacing: .08em; text-transform: uppercase; box-shadow: 0 3px 0 #8a611c; }
+.home-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.tile { appearance: none; display: flex; gap: 11px; align-items: center; min-height: 72px; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); color: var(--bone); text-align: left; cursor: pointer; }
+.tile svg { flex: none; width: 30px; height: 30px; fill: none; stroke: var(--amber); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.tile b { display: block; font: 700 16px/1.1 var(--display); letter-spacing: .06em; text-transform: uppercase; }
+.tile span { display: block; margin-top: 3px; font-size: 13px; line-height: 1.25; color: #cfc6b4; }
+.tile.wide { grid-column: 1 / -1; min-height: 56px; }
+.tile:hover, .home-drive:hover, .rig-chip:hover { border-color: var(--amber); }
+.tile:active, .home-drive:active { transform: translateY(1px); }
+.tile:focus-visible, .home-drive:focus-visible, .rig-chip:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.home-foot { opacity: .9; margin-top: 6px; }
+@media (min-width: 760px) { .home-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .tile.wide { grid-column: auto; min-height: 72px; } .home-drive { grid-template-columns: 150px minmax(0, 1fr) auto; } .home-drive img { width: 150px; } }
+@media (max-width: 380px) { .home-drive { grid-template-columns: 84px minmax(0, 1fr) auto; } .home-drive img { width: 84px; } .home-drive .go { padding: 12px 12px; font-size: 16px; } }
+@media (max-height: 500px) and (orientation: landscape) { .home-hero { min-height: 150px; background-position: center 30%; } .home-title h1 { font-size: 54px; } .home-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } .tile.wide { grid-column: auto; min-height: 72px; } }
+@media (prefers-reduced-motion: reduce) { .tile:active, .home-drive:active { transform: none; } }
+
+/* The DeLorean's time jump: the white flash that fills the view. */
+.timeflash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none !important; z-index: 5; }

@@ -332,7 +332,7 @@ export function buildRig(rig, veh, gear, scene) {
   const axMat = steel;
   const axles = [0, 1].map(() => {
     const m = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 1, 8).rotateZ(Math.PI / 2), axMat);
-    const d = new THREE.Mesh(new THREE.SphereGeometry(Math.max(0.06, r - veh.clr), 12, 8), axMat);
+    const d = new THREE.Mesh(new THREE.SphereGeometry(Math.max(0.06, Math.min(r - veh.clr, rig.diffR || 9)), 12, 8), axMat);
     m.add(d);
     m.castShadow = true;
     root.add(m);

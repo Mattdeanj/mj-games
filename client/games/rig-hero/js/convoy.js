@@ -91,11 +91,12 @@ export class Convoy {
       const f = Math.min(40000, (reach - d) * 30000), fx = dx / d * f, fz = dz / d * f;
       v.push = [fx, fz]; me.push = [-fx, -fz];
     } else { v.push = null; me.push = null; }
-    this.inp = this.g.done || this.g.busy > 0 ? IDLE : this._drive(dt);
+    this.inp = this.g.done || this.g.busy > 0 ? IDLE : this.drag ? this.drag(dt) : this._drive(dt);      // drag: the strip drives it (js/drag.js)
     v.step(dt, this.inp);
     // on its roof, lost, or left far behind: set it back down near the player, out of the way
     this.downT = v.upY < 0.35 ? this.downT + dt : 0;
     const gap = Math.abs(this.s - this.g.s);
+    if (this.drag) return note;
     if (!isFinite(v.p[0] + v.p[1] + v.p[2]) || this.downT > 4 || gap > 130 || this.off > 40) {
       const was = this.downT > 4 ? " is back on its wheels." : " caught up.";
       this.place(this.mode === "lead" ? this.g.s + GAP_AHEAD : this.g.s - GAP_BEHIND); note = this.rig.name + was;

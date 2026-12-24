@@ -49,15 +49,41 @@ export const RIGS = [
   // angles are read off its proportions. The driving model has one tyre size and four driven wheels: it runs on a 38 in
   // tyre, and `wheelScale` draws the fronts smaller and the rears at 44 in (front, rear). Each rear pair counts as one tyre.
   R("tumbler", "Tumbler", "Dark Knight", { mass: 2350, wb: 3.0, track: 1.95, tire: 38, tq: 13500, kw: 373, low: 2.72, travel: 0.30, clr: 0.33, steer: 30,
-    type: "tumbler", color: "#17181a", fo: 0.62, ro: 1.0, w: 2.2, hood: 0.98, belt: 1.02, roof: 1.5, ws: 0.75, rake: 0.85, tail: 0.6, ev: false, art: true, wheelScale: [0.87, 1.16], openFront: true, snorkelX: 0.66, jet: true }),
+    type: "tumbler", pave: 0.86, color: "#17181a", fo: 0.62, ro: 1.0, w: 2.2, hood: 0.98, belt: 1.02, roof: 1.5, ws: 0.75, rake: 0.85, tail: 0.6, ev: false, art: true, wheelScale: [0.87, 1.16], openFront: true, snorkelX: 0.66, jet: true }),
   // James Bond's Aston Martin DB5. A road car: low, on narrow tyres, with no low range (low: 1). `bond` turns on its gadgets (js/bond.js).
   R("aston-db5", "Aston Martin DB5", "007", { mass: 1580, wb: 2.49, track: 1.37, tire: 27, tq: 5200, kw: 210, low: 1, travel: 0.14, clr: 0.13, steer: 33,
-    type: "db5", color: "#b9bdc0", fo: 0.9, ro: 1.18, w: 1.68, hood: 0.93, belt: 0.86, roof: 1.35, ws: 0.85, rake: 0.55, tail: 0.5, ev: false, art: true, bond: true }),
+    type: "db5", pave: 0.9, color: "#b9bdc0", fo: 0.9, ro: 1.18, w: 1.68, hood: 0.93, belt: 0.86, roof: 1.35, ws: 0.85, rake: 0.55, tail: 0.5, ev: false, art: true, bond: true }),
   // Tesla's second Roadster in its Rocket trim, as shown in October 2026: two rear motors, four suction fans with skirts,
   // and ten cold-gas thrusters fed from carbon-wrapped tanks. `rocket` gives it the SpaceX panel (js/gadgets.js) and the
   // thrusters (physics.js): at full throttle the rear four fire, as the Tumbler's jet does.
   R("tesla-roadster", "Tesla Roadster", "Rocket", { mass: 1700, wb: 2.825, track: 1.66, tire: 28, tq: 11760, kw: 1000, low: 1, travel: 0.11, clr: 0.11, steer: 32,
-    type: "roadster", color: "#eef0f1", fo: 0.86, ro: 0.78, w: 2.0, hood: 0.7, belt: 0.82, roof: 1.14, ws: 0.55, rake: 0.9, tail: 0.9, ev: true, art: true, rocket: true })
+    type: "roadster", cg: 0.42, pave: 1.12, color: "#eef0f1", fo: 0.86, ro: 0.78, w: 2.0, hood: 0.7, belt: 0.82, roof: 1.14, ws: 0.55, rake: 0.9, tail: 0.9, ev: true, art: true, rocket: true }),
+  // The DeLorean time machine. The car's figures are the DMC DeLorean's (Wikipedia: 2,413 mm wheelbase, 1,233 kg, 2.85 L
+  // PRV V6) with the weight of the machinery added and the engine given 175 hp, so 88 mph comes up in the length of a car
+  // park as it does on film. `time` gives it the time circuits and `hover` the flying conversion (js/gadgets.js).
+  R("delorean", "DeLorean", "Time Machine", { mass: 1360, wb: 2.413, track: 1.59, tire: 25, tq: 3600, kw: 130, low: 1, travel: 0.13, clr: 0.14, steer: 33,
+    type: "delorean", pave: 0.95, cg: 0.48, color: "#c9ccce", fo: 0.93, ro: 0.92, w: 1.99, hood: 0.8, belt: 0.8, roof: 1.14, ws: 0.35, rake: 0.85, tail: 0.5, ev: false, art: true, time: true, hover: true, wheelScale: [0.93, 1.04] }),
+  // Grave Digger, the Monster Jam truck: a 1950 Chevrolet panel van body on a tube chassis, 66 by 43 inch tyres, a blown
+  // 540 cubic inch Merlin V8 on methanol. Weight, power, tyres and gearing are from Edmunds' test of Grave Digger 20;
+  // wheelbase, track, clearance and travel are estimates (tools/rig-hero/gravedigger.mjs).
+  R("grave-digger", "Grave Digger", "Monster Jam", { mass: 4540, wb: 3.56, track: 2.7, tire: 66, tq: 38000, kw: 1081, low: 1, travel: 0.66, clr: 0.56, steer: 30,
+    type: "monster", cg: 1.18, hNose: 1.52, hTail: 1.54, color: "#0c0d0f", fo: 0.62, ro: 0.7, w: 2.0, hood: 2.34, belt: 2.39, roof: 3.19, ws: 1.55, rake: 0.5, tail: 0.2, ev: false, art: true }),
+  R("unimog", "Mercedes-Benz Unimog", "U 4023", { mass: 6100, wb: 3.85, track: 1.93, tire: 43, tq: 27000, kw: 170, low: 3.0, travel: 0.30, clr: 0.41, steer: 32,
+    type: "unimog", cg: 1.28, hNose: 0.93, hTail: 1.12, color: "#56683f", fo: 0.96, ro: 1.19, w: 2.3, hood: 1.82, belt: 1.9, roof: 2.78, ws: 0.42, rake: 0.16, tail: 0.02, ev: false, art: true }),
+  R("dune-buggy", "VW Dune Buggy", "V8 Manx", { mass: 790, wb: 2.04, track: 1.52, tire: 31, tq: 9400, kw: 321, low: 1, travel: 0.30, clr: 0.3, steer: 34,
+    type: "buggy", cg: 0.56, sand: 1.45, color: "#f07c12", fo: 0.62, ro: 0.72, w: 1.84, hood: 0.92, belt: 0.92, roof: 1.42, ws: 0.9, rake: 0.5, tail: 0.3, ev: false, art: true, wheelScale: [0.88, 1.0] }),
+  // Group B rally cars: gravel tyres and long-travel suspension, so `loose` gives them their grip on dirt and gravel.
+  R("audi-quattro-s1", "Audi Sport Quattro", "S1 E2 Group B", { mass: 1090, wb: 2.224, track: 1.48, tire: 25.5, tq: 9400, kw: 403, low: 1, travel: 0.2, clr: 0.17, steer: 34,
+    type: "rally", pave: 1.0, loose: 1.18, aero: 0.55, cg: 0.47, color: "#f2f0e8", fo: 0.98, ro: 1.036, w: 1.86, hood: 0.92, belt: 0.95, roof: 1.344, ws: 0.9, rake: 0.6, tail: 0.3, ev: false, art: true }),
+  R("lancia-delta-s4", "Lancia Delta S4", "Group B", { mass: 890, wb: 2.44, track: 1.52, tire: 25.5, tq: 7900, kw: 360, low: 1, travel: 0.2, clr: 0.17, steer: 34,
+    type: "rally", pave: 1.0, loose: 1.18, aero: 0.35, cg: 0.45, color: "#f4f2ea", fo: 0.8, ro: 0.75, w: 1.88, hood: 0.9, belt: 0.94, roof: 1.36, ws: 0.8, rake: 0.6, tail: 0.3, ev: false, art: true }),
+  // Road and track cars. `aero` is downforce (newtons per (m/s) squared) the tyres can use; `vmax` their top speed on a circuit.
+  R("red-bull-rb1", "Red Bull RB1", "2005 V10", { mass: 605, wb: 3.1, track: 1.47, tire: 26, tq: 5600, kw: 682, low: 1, travel: 0.07, clr: 0.075, steer: 22,
+    type: "f1", diffR: 0.06, pave: 1.5, aero: 2.3, aeroMax: 2.6, vmax: 96, cg: 0.25, color: "#14224a", fo: 0.95, ro: 0.55, w: 1.8, hood: 0.5, belt: 0.5, roof: 0.95, ws: 1.2, rake: 0.8, tail: 0.3, ev: false, art: true }),
+  R("porsche-gt3-rs", "Porsche 911 GT3 RS", "992", { mass: 1450, wb: 2.457, track: 1.6, tire: 28, tq: 7400, kw: 386, low: 1, travel: 0.09, clr: 0.1, steer: 33,
+    type: "sports", pave: 1.2, aero: 1.35, aeroMax: 0.7, vmax: 82, cg: 0.42, color: "#f3f3f1", fo: 1.04, ro: 1.075, w: 1.9, hood: 0.78, belt: 0.86, roof: 1.322, ws: 0.9, rake: 0.75, tail: 0.5, ev: false, art: true, wheelScale: [0.94, 1.03] }),
+  R("corvette-zr1x", "Chevrolet Corvette", "ZR1X", { mass: 1815, wb: 2.722, track: 1.65, tire: 27, tq: 17000, kw: 932, low: 1, travel: 0.09, clr: 0.1, steer: 33,
+    type: "sports", pave: 1.18, aero: 0.78, aeroMax: 0.35, vmax: 104, cg: 0.44, color: "#d7281f", fo: 0.98, ro: 1.0, w: 2.025, hood: 0.8, belt: 0.86, roof: 1.234, ws: 1.2, rake: 0.8, tail: 0.5, ev: false, art: true, wheelScale: [0.98, 1.03] })
 ];
 // Published figures for each rig as it sits in the game (stock, at its tallest ride height where it has air suspension):
 //   [ground clearance in, approach°, breakover°, departure°, horsepower, engine or motor torque lb-ft, curb weight lb, source]
@@ -82,6 +108,15 @@ const SPEC = {
   "ineos-grenadier":  [10.4, 36.2, 28.2, 36.1, 281,  331,  5827, "Ineos Grenadier Station Wagon specification (petrol)"],
   "tumbler":          [13,   55,   24,   38,   500,  500,  5000, "film car figures (weight, power); clearance, angles and torque est from its proportions"],
   "aston-db5":        [5,    22,   12,   18,   282,  288,  3311, "Aston Martin DB5 figures from memory (power, torque, weight, size); clearance and angles est"],
+  "unimog":           [16.1, 44,   34,   51,   231,  664,  13450, "Mercedes-Benz Trucks, Unimog U 4023 (170 kW, 900 Nm, 3,850 mm wheelbase, 6.0 m long, 1.2 m fording); clearance, angles and kerb weight from memory"],
+  "dune-buggy":       [11.8, 62,   38,   48,   430,  425,  1740, "Meyers Manx layout: a Beetle floorpan shortened 14.25 in (Wikipedia), with a 6.2 L LS3 crate V8 (430 hp, 425 lb-ft); weight, clearance and angles est"],
+  "audi-quattro-s1":  [6.7,  16,   13,   18,   540,  435,  2403, "ultimatecarpage.com, Audi Sport Quattro S1 (540 bhp, 590 Nm, 1,090 kg, 2,224 mm wheelbase, 4,240 x 1,860 x 1,344 mm); clearance and angles est"],
+  "lancia-delta-s4":  [6.7,  18,   13,   22,   483,  361,  1962, "Wikipedia, Lancia Delta S4 (1,759 cc twincharged four, 490 PS, 890 kg, 2,440 mm wheelbase, 3,990 x 1,880 mm); torque, clearance and angles est"],
+  "red-bull-rb1":     [3,    4,    4,    12,   915,  280,  1334, "Wikipedia, Red Bull RB1 (Cosworth TJ2005 3.0 L V10, 915 hp at 19,000 rpm); 605 kg was the 2005 minimum with driver; size, torque and downforce est"],
+  "porsche-gt3-rs":   [3.9,  8,    7,    14,   518,  342,  3268, "Porsche 911 GT3 RS (992): 518 hp, 342 lb-ft, 184 mph; weight, size, tyres and 860 kg of downforce at 177 mph from memory; angles est"],
+  "corvette-zr1x":    [3.9,  8,    7,    14,   1250, 973,  4000, "GM, 2026 Corvette ZR1X (1,250 hp combined: 1,064 hp LT7 and a 186 hp, 145 lb-ft front motor); weight, size and engine torque from memory"],
+  "delorean":         [5.6,  14,   12,   20,   175,  195,  3000, "DMC DeLorean (Wikipedia: wheelbase, weight, 130 hp PRV V6, tyres); power raised and weight added for the film car; clearance and angles est"],
+  "grave-digger":     [22,   70,   70,   70,   1450, 1300, 10000, "Edmunds, Testing the Grave Digger Monster Truck (10,000 lb, about 1,450 hp, 66 x 43 in tyres, 21.8:1 drive); torque, wheelbase, track, clearance and angles est"],
   "tesla-roadster":   [4.3,  9,    9,    15,   1341, 1033, 3748, "Tesla's October 2026 reveal as reported (1 MW, over 1,400 N·m, just under 1,700 kg, 2,825 mm wheelbase, 2 m wide); length, height, clearance and angles est"]
 };
 for (const r of RIGS) {
@@ -93,7 +128,7 @@ for (const r of RIGS) {
 // decides how it articulates: a solid axle see-saws, pushing one tyre down as the other comes up; independent wheels each
 // work alone, so a tyre lifts sooner on crossed-up ground. (Wrangler, Jimny and the classics: solid both ends. Bronco,
 // 4Runner, GX and the current G-Class: independent front, solid rear. Humvee, new Defender and the EVs: independent all round.)
-const AXLES = {"willys-mb": "ss", "toyota-fj40": "ss", "chevy-k5": "ss", "defender-classic": "ss", "toyota-older": "ss", "humvee": "ii", "jeep-wrangler-jl": "ss", "ford-bronco": "is", "toyota-trd-pro": "is", "lexus-gx": "is", "suzuki-jimny": "ss", "mercedes-g-class": "is", "defender-new": "ii", "rivian-r1t": "ii", "gmc-hummer-ev": "ii", "cybertruck": "ii", "ineos-grenadier": "ss", "tumbler": "is", "aston-db5": "is", "tesla-roadster": "ii"};
+const AXLES = {"willys-mb": "ss", "toyota-fj40": "ss", "chevy-k5": "ss", "defender-classic": "ss", "toyota-older": "ss", "humvee": "ii", "jeep-wrangler-jl": "ss", "ford-bronco": "is", "toyota-trd-pro": "is", "lexus-gx": "is", "suzuki-jimny": "ss", "mercedes-g-class": "is", "defender-new": "ii", "rivian-r1t": "ii", "gmc-hummer-ev": "ii", "cybertruck": "ii", "grave-digger": "ss", "delorean": "ii", "unimog": "ss", "dune-buggy": "ii", "audi-quattro-s1": "ii", "lancia-delta-s4": "ii", "red-bull-rb1": "ii", "porsche-gt3-rs": "ii", "corvette-zr1x": "ii", "ineos-grenadier": "ss", "tumbler": "is", "aston-db5": "is", "tesla-roadster": "ii"};
 for (const r of RIGS) r.ax = AXLES[r.id];
 // Engines, as each rig is really powered (from memory of the makers' specifications, not a fetched sheet). They set the
 // engine note (js/engine-sound.js) and how the throttle answers (physics.js): cylinders and layout, how it breathes
@@ -119,6 +154,15 @@ export const ENGINES = {
   "ineos-grenadier":  { name: "3.0 L turbo straight six", lay: "i6", air: "turbo", fuel: "petrol", idle: 650, red: 6500 },
   "tumbler":          { name: "5.7 L V8", lay: "v8", air: "na", fuel: "petrol", idle: 750, red: 6400, pops: true, jet: true },
   "aston-db5":        { name: "4.0 L straight six, triple carburettors", lay: "i6", air: "na", fuel: "carb", idle: 750, red: 5800 },
+  "unimog":           { name: "5.1 L OM 934 turbodiesel four", lay: "i4", air: "turbo", fuel: "diesel", idle: 650, red: 2600 },
+  "dune-buggy":       { name: "6.2 L LS3 V8 on open headers", lay: "v8", air: "na", fuel: "petrol", idle: 850, red: 6600 },
+  "audi-quattro-s1":  { name: "2.1 L turbo five", lay: "i5", air: "turbo", fuel: "petrol", idle: 1100, red: 8000 },
+  "lancia-delta-s4":  { name: "1.8 L four with a supercharger and a turbo", lay: "i4", air: "turbo", fuel: "petrol", idle: 1100, red: 8400, blower: true },
+  "red-bull-rb1":     { name: "3.0 L Cosworth TJ2005 V10", lay: "v10", air: "na", fuel: "petrol", idle: 4000, red: 19000 },
+  "porsche-gt3-rs":   { name: "4.0 L flat six", lay: "f6", air: "na", fuel: "petrol", idle: 900, red: 9000 },
+  "corvette-zr1x":    { name: "5.5 L twin-turbo flat-plane V8 and a front motor", lay: "v8f", air: "turbo", fuel: "petrol", idle: 800, red: 8000 },
+  "delorean":         { name: "2.85 L PRV V6 and a flux capacitor", lay: "v6", air: "na", fuel: "petrol", idle: 800, red: 6500 },
+  "grave-digger":     { name: "8.8 L (540 cu in) supercharged Merlin V8 on methanol", lay: "v8", air: "na", fuel: "petrol", idle: 1100, red: 8000, blower: true },
   "tesla-roadster":   { name: "two rear motors, 1 MW, and ten cold-gas thrusters", lay: "ev", jet: true }
 };
 // blower: the belt-driven supercharger the swap wears on the bonnet. It whines with the revs; there is no lag, so air stays "na".
@@ -136,9 +180,13 @@ export const POD = R("batpod", "Batpod", "Dark Knight", { mass: 400, wb: 1.9, tr
   gc: 8, app: 60, brk: 30, dep: 60, hp: 160, lbft: 120, lb: 700, src: "estimates from the film bike" });
 ENGINES.batpod = { name: "water-cooled twin", lay: "i4", air: "na", fuel: "petrol", idle: 1100, red: 9000 };
 // Rigs that have had the detailed model rebuild. The rest are greyed out on the rig screen until theirs is done.
-export const DETAILED = ["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx", "mercedes-g-class", "cybertruck", "ineos-grenadier", "tumbler", "aston-db5", "tesla-roadster",
+export const DETAILED = ["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx", "mercedes-g-class", "cybertruck", "ineos-grenadier", "tumbler", "aston-db5", "tesla-roadster", "grave-digger", "delorean", "unimog", "dune-buggy", "audi-quattro-s1", "lancia-delta-s4", "porsche-gt3-rs", "corvette-zr1x", "red-bull-rb1",
   "willys-mb", "toyota-fj40", "chevy-k5", "defender-classic", "toyota-older", "humvee", "toyota-trd-pro", "defender-new", "rivian-r1t", "gmc-hummer-ev"];   // these ten: the shared generator plus its detail pass (tools/rig-hero/models.mjs), unlocked on the owner's word 2026-12-24
 for (const r of RIGS) r.off = DETAILED.indexOf(r.id) < 0;
+// The owner's rule: the garage's main list is the off-road rigs. Every other vehicle added since (film cars, track cars)
+// sits under "More", so it is there when looked for and out of the way otherwise. The Grenadier stays in the main list.
+export const MORE = ["tumbler", "aston-db5", "tesla-roadster", "grave-digger", "delorean", "unimog", "dune-buggy", "audi-quattro-s1", "lancia-delta-s4", "red-bull-rb1", "porsche-gt3-rs", "corvette-zr1x"];
+for (const r of RIGS) r.more = MORE.indexOf(r.id) >= 0;
 export const RIG = Object.fromEntries(RIGS.map(r => [r.id, r]));
 RIG.batpod = POD;      // found by id (the engine sound check walks ENGINES), but never listed in the garage
 

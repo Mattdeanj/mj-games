@@ -687,3 +687,295 @@ the flat with it, against 59 without.
 - `js/track.js` draws the road, kerbs where it bends, guard rails and the start line. The rails do not stop a rig.
 - On a paved track a rig's top speed follows its power (`physics.js`, `vlim`); trails still hold everything to 62 m/s.
 - One lap is one run: the clock stops at the finish and the best time is kept like a trail's.
+
+## The drag strip (`js/drag.js`, trail `k3`)
+
+The third entry under Tracks is not a real place: a dead level two-lane strip, 1.55 km long, laid on the Bonneville salt
+flats (`tools/rig-hero/tracks.json`, `drag: true`, `flat: true`; the bake levels it and `meta.drag` switches the game over).
+
+- The progress box is replaced by the strip's keys: 1/8, 1/4, 1/2 (mile) and Start. Start runs the tree: three ambers half
+  a second apart after a random wait, then green. The rig is held on its brakes on the line until it gets throttle.
+- Timing is a real strip's: reaction is green to the nose rolling 0.3 m past the line, elapsed time is from there to the
+  finish line, trap speed is the speed across it. Crossing times are interpolated inside the physics step. Leaving before
+  the green is a red light and loses.
+- The other lane is the convoy rig (the same rig as the player's when none is picked), driven by `Drag._cpu`: brakes until
+  its own reaction (0.16 to 0.46 s), then flat out, holding its lane. Winner is the lower reaction plus elapsed time.
+- Online, whoever presses Start sends `drag` (distance, wait) and every browser runs the same tree; each rig is timed in
+  its own browser and sends `dragdone` (the server's `EVENTS` list in `server/rigRooms.ts` allows both). Lanes are by id order.
+- Best time and trap speed per rig and distance are kept in the save (`save.drag`).
+- Check: drive it with `?trail=k3&hook=1`, `game.drag.start(i, wait)` and
+  `game.tick`. A stock Wrangler 392 runs the quarter in 12.2 s at 110 mph (the real one: about 13.0 at 104).
+
+## The garage's "More" list
+
+Owner's rule (2026-12-24): every vehicle added to the game other than the Grenadier (film cars, track cars) sits under a
+"More" key at the end of the rig list, "so it doesn't take from the off roading experience". `MORE` in `js/rigs.js`.
+
+## Road manners (`js/physics.js`, 2026-12-24)
+
+The owner: "You roll too easy in this game, like unrealistically easy. Also your pavement does not handle like pavement",
+and "going straight should not be as hard as it is". What was measured on the level strip (`?trail=k3`): on a side slope
+every rig slides (about 37 degrees on rock) before it tips, so the standing balance was right; the rollovers came from
+driving. A Wrangler at full lock rolled at 45 mph and up on asphalt (1.02 g of grip under a 1.19 stability factor on soft
+springs), and any rig given full power in a bend spun (all of a tyre's grip went to drive, none was left to hold the tail)
+and then tripped sideways. What changed:
+
+- **Aids** (`AIDS`, fading in from 4 to 10 m/s, so crawling is untouched): traction control holds the engine to what the
+  driven tyres have left after cornering (`wh.fyWant`); braking leaves the tyre its cornering share (not the handbrake);
+  roll mitigation gives up side grip as the inside tyres unload (`ROLL_*`), so a rig slides wide before it trips.
+- **Pavement tyres**: asphalt grip is scaled by `rig.pave` (0.8 for an off-road tyre, `PAVE_OFFROAD`; Roadster 1.12,
+  DB5 0.9, Tumbler 0.86), and the tread is stiffer there (less slip, shorter build-up). `rig.cg` sets a centre of
+  gravity height where clearance plus 0.40 m is wrong (Roadster 0.42).
+- **Steering at speed** is limited to the lock for about 1.2 g plus working slip (`STEER_G`, `STEER_SLIP`), with the
+  slide angle added back for catching a slide. The touch wheel and sticks have a 5% dead centre and are finer near the
+  middle the faster the rig goes (`js/input.js`).
+- After: Wrangler and Jimny corner at 0.72 to 0.76 g on asphalt at full lock from 30 to 80 mph without going over; the
+  Roadster holds about 1.1 g. Obstacles (low speed) test as before.
+
+Second pass, off road (same day; the owner: "we need big improvements still in the drivability both on and off road"):
+
+- **Digressive dampers** (`DAMP_KNEE`, `DAMP_KNEE_REB`, `DAMP_BLOW`): firm for body movement, a quarter of the slope
+  past the knee, so a sharp hit moves the wheel instead of throwing the rig. The bump stop is a tyre's stiffness
+  (`BUMP_STOP` 5, was 9) and its damping is digressive too.
+- **Ground slope read wider at speed** (`NORMAL_WIDE`): a tyre answers to 0.3 m of ground at a crawl and up to 1.2 m at
+  speed, so small stuff pushes it up without shoving it off line.
+- Measured with a one-foot half-sine bump under the left wheels only (made-up flat world): Wrangler at 40 mph leaned
+  15 degrees and ended 4.5 m off line, now 6 degrees and 0.2 m; the Jimny rolled over at 40 mph, now leans 29 degrees
+  and stays up. `tests/obstacles.mjs t34` passes the same four of five; Tip-Over Challenge now goes in 4H where it took
+  4L and the rear locker, so obstacles are a little easier than before.
+
+## Grave Digger and the lofted-body kit (`tools/rig-hero/loft.mjs`, `gravedigger.mjs`)
+
+`loft.mjs` is the DB5 and Roadster method made reusable for the vehicles added after them: `car(id)` gives the rig's
+figures, default materials and mesh helpers; `shell({ yTop, yDeck, xDeck, yBot, ... })` gives one smooth body surface
+with `patch()` for glass, lamps and shut lines; `finish(wheel)` assembles, sizes the wheels to the tyre's exact radius
+and saves. A patch can carry vertex colours (`colour(s, y, side)`), which is how a painted body is done with no texture.
+
+Grave Digger (`grave-digger`, under More): 10,000 lb, about 1,450 hp, 66 x 43 inch tyres and the 21.8:1 drive are from
+Edmunds' test of Grave Digger 20; torque, wheelbase (3.56 m), track (2.7 m), 26 in of travel and the heights are
+estimates. `rig.hNose` / `rig.hTail` give the body's end heights because its body ends inside its own tyres, and
+`rig.cg` its centre of gravity (1.18 m). The flanks' graveyard painting is made by `gravedigger-art.py`
+(`gravedigger-art.json`) and laid on as vertex colours, one picture per side so the name reads correctly on both. The
+headlamps are red (material Daylight). The engine entry has `blower: true`, so it has the supercharger whine.
+Not built: rear steering, and the body is a first pass (the same prompt as the other rigs I modelled will go to ChatGPT).
+
+## The DeLorean time machine
+
+Under More in the garage. `tools/rig-hero/delorean.mjs` builds the model on the lofted-body kit: the stainless wedge,
+grey bumpers, louvres, and the film car's flux bands (material `Coil`), cables, reactor vents and Mr. Fusion. The rig
+entry has `time: true` and `hover: true`; figures are the real DMC-12's (2.85 L PRV V6, 130 hp).
+
+- **Time circuits** (`_time` in `js/gadgets.js`, on by default, a key under "Flux"). From 60 mph the flux bands start to
+  glow; sparks, arcs over the body and a field of light on the nose build until 88 mph. At 88 there is a white flash,
+  the car is gone and two rows of flame burn where its tyres ran (in the air if it was flying). The camera stays on the
+  fire for 1.7 s. The car comes back with three flashes, each a ring of sparks closing on the spot, frosted white, and
+  the frost clears in about 7 s. It re-arms once the speed has dropped under 70 mph.
+- **Where it comes out.** On a trail: 30 m short of the next obstacle at 25 mph, and the run counts as skipped (no best
+  time). With no obstacle ahead, or on a circuit: the straightest stretch 350 to 950 m up the road, still at 88 on
+  pavement. On the drag strip: 150 m straight ahead, and never during a timed race.
+- **Fly**: the same hover as the Roadster (`rig.hover` in `js/physics.js`, less air drag so it can reach 88 flying); the
+  wheels fold flat under the car (`Gadgets.post`, after the model is posed each frame).
+- Sparks are their own additive points (`Sparks`), the flames one instanced mesh per jump, so neither uses up the
+  shared dust particles. Under `prefers-reduced-motion` the white flash is a third as strong.
+- Not done: the sky does not change with the date shown on arrival (the sky cannot be rebuilt mid-run).
+
+## Unimog and the V8 dune buggy
+
+Both under More, both on the lofted-body kit.
+
+- **Unimog U 4023** (`tools/rig-hero/unimog.mjs`): cab, drop-side bed, raised air intake, and portal axles drawn with
+  the tube above the wheel centre. 170 kW, 900 Nm, 3.85 m wheelbase and 6.0 m length are from Mercedes-Benz Trucks;
+  clearance (410 mm), angles (44/34/51) and kerb weight (6.1 t) are from memory. Very low gearing (`low: 3.0`).
+- **VW dune buggy** (`tools/rig-hero/dunebuggy.mjs`): a Manx-style tub on a Beetle pan shortened 14.25 in (2.04 m
+  wheelbase) with a 6.2 L LS3 (430 hp) in the open behind, 790 kg. Paddle tyres at the back: `sand: 1.45` in the rig
+  entry multiplies grip on sand and cuts how far a slow tyre settles into it (`js/physics.js`), so it is quick on dunes
+  and ordinary elsewhere. Weight, clearance and angles are estimates.
+
+## Group B, the track cars and the F1 car
+
+All under More. `tools/rig-hero/coupe.mjs` holds what the closed cars share (shell, glass, shut lines, wells, a
+spoked wheel, level beads and painted bands on the flank); each car's file holds its lines and its own parts.
+
+| Rig | File | Real figures used | From memory or estimated |
+| --- | --- | --- | --- |
+| Audi Sport Quattro S1 E2 | `quattro.mjs` | 540 bhp, 590 Nm, 1,090 kg, 2,224 mm wheelbase, size (ultimatecarpage.com) | clearance, angles |
+| Lancia Delta S4 | `deltas4.mjs` | 490 PS, 890 kg, 2,440 mm wheelbase, size (Wikipedia) | torque, clearance, angles |
+| Red Bull RB1 (2005) | `rb1.mjs` | Cosworth TJ2005 3.0 V10, 915 hp at 19,000 rpm (Wikipedia). It is the only V10 Red Bull: the team started in 2005 and V10s were banned for 2006. | 605 kg, size, torque, downforce |
+| Porsche 911 GT3 RS (992) | `gt3rs.mjs` | 518 hp, 342 lb-ft, 184 mph | weight, size, tyres, downforce |
+| Corvette ZR1X | `zr1x.mjs` | 1,250 hp combined, front motor 186 hp (GM) | weight, size, engine torque |
+
+New rig fields, all read in `js/physics.js`:
+- `loose`: grip multiplier on dirt and gravel (rally tyres; 1.18 for both Group B cars).
+- `aero` and `aeroMax`: downforce in newtons per (m/s) squared, used as extra grip up to `aeroMax` times the car's
+  weight (the springs are not loaded with it, so cars do not bottom out). RB1 2.3 up to 2.6 g, GT3 RS 1.35, ZR1X 0.78.
+- `vmax`: top speed on a circuit in m/s, in place of the rule from power.
+- `diffR` (read in `js/rig-model.js`): caps the generic diff ball, which showed between the F1 car's open wheels.
+- Engine voices `f6`, `v8f` (flat-plane) and `v10` in `js/engine-sound.js`.
+
+The RB1 rides at 75 mm, not the real 30 to 50: the circuits come from 10 to 30 m elevation tiles and it grounded on
+crests. It still cannot be driven over one crest of the Nordschleife at walking pace (metre 10,838 in the test drive).
+
+### Road manners, third pass: lift-off, lane changes, stability control
+
+Measured with a scripted set of manoeuvres on the level strip (braking from 60, a step of steering, a lane change at
+55 mph, lifting off / braking / full power in a bend at 50, a launch with steering), on asphalt and dirt:
+
+| | Before | After |
+| --- | --- | --- |
+| Lift off the gas in a bend at 50 mph (Wrangler / Jimny) | slides 64° / 120° (a spin) | 13° / 14° |
+| Lane change at 55 mph, Wrangler | 23° slide, 4 s to settle, ends 39° off line | 5°, 0.7 s, 4° |
+| Lane change at 55 mph, Jimny | 38° slide, ends 61° off line | 6°, 0.7 s, 5° |
+| Hands off after a steering step | 2 to 3.3 s to stop turning | 0.4 to 0.6 s |
+
+Two causes, both in `js/physics.js`:
+- The steering limit at speed gave back the slide's angle in *either* direction, so holding the wheel over while the
+  tail stepped out wound on more lock. Now only steering against a slide gets the angle back; steering into one loses
+  lock past `SLIDE_FREE` at the rate `SLIDE_BACK`.
+- There was no yaw damping beyond the tyres. Stability control (`ESC_DEAD`, `ESC_GAIN`, `ESC_MU`) pulls the yaw rate
+  back toward what the steering asks whenever the rig turns faster than that, using at most 55% of one tyre's grip and
+  scrubbing a little speed. It fades in with the other aids (4 to 10 m/s), is off while the handbrake is held and
+  during trail turn assist. Cornering grip, braking distances, drag times and the obstacle results are unchanged.
+
+## Road manners, fourth pass: hits at speed
+
+Measured with a made-up bump on the level strip (half a sine, 0.3 m tall and 1.2 m long, under the left wheel track
+only, hands off the wheel). Heavy rigs with long travel shrugged it off; light, narrow rigs with short travel went
+past full travel into the bump stop, which is five times the spring rate, on one side only:
+
+| One-sided bump, lean | 15 mph | 25 mph | 40 mph |
+| :-- | :-- | :-- | :-- |
+| Jimny, before | 13° | 17° | 21°, 4.5 m off line |
+| Jimny, after | 11° | 10° | 7°, 0.8 m off line |
+| Willys MB, before | 19° | 25° | rolled over |
+| Willys MB, after | 19° | 14° | 13° |
+| FJ40, before | 14° | 17° | 22° |
+| FJ40, after | 13° | 10° | 8° |
+| Wrangler, before and after | 6° and 5° | 8° and 3° | 6° and 2° |
+
+(The bump alone tilts a 1.25 m track 13 degrees if the rig creeps over it, so the low-speed figures are geometry.)
+Over the same bump under both sides (a whoop) the Jimny's pitch went from 27 to 14 degrees at 25 mph and from 25 to 9
+at 40 mph; at 15 mph it still bucks 23 degrees.
+
+What changed in `js/physics.js`, all of it faded in with speed like the other road manners (nothing below 4 m/s, all
+of it from 10 m/s, so crawling, ledges and obstacles are as they were):
+
+- `HIT_G`, `HIT_SOFT`: what one corner sends into the body past 2.3 times its resting load is a hit, not cornering
+  (flat-out cornering stays under that; grip figures did not move). 80% of that excess still lifts the rig, but it is
+  applied at the middle of the axle, so it cannot tip the rig onto its door.
+- `HIT_PITCH`: the same excess is also moved 60% of the way from the axle toward the middle of the rig, so a whoop
+  lifts more than it bucks.
+- `TYRE_GIVE`, `TYRE_RATE`: past full travel the tyre's sidewall gives first (14% of its radius at 1.6 times the
+  spring rate) before the bump stop. Applying this while crawling let the body sit lower on ledges and left the stock
+  Wrangler stuck at two places on Hell's Revenge, which is why it is tied to speed.
+
+Launch was on the list as too slow (2.8 s to 30 mph). Measured straight, the Wrangler 392 does 0-30 in 1.88 s and 0-60
+in 4.23 s and the 911 GT3 RS 1.18 s and 2.58 s; the 2.8 s was with steering held. No change made.
+
+Not checked: how this feels by hand on a phone; whoops in a row (washboard) on real trail ground.
+
+## Off road at speed: washboard and whoops
+
+Measured on made-up ground on the level strip, hands off, speed held (`body g` is the rms of the body's vertical
+acceleration over the section, `light` the share of the time the four tyres together carry under half the rig's weight):
+
+- washboard: 6 cm ripples every 0.6 m for 30 m;
+- whoops: seven 0.3 m whoops 4 m apart;
+- a ledge: 18 cm up, 8 m on, 18 cm down.
+
+| | Before | After |
+| :-- | :-- | :-- |
+| Wrangler, washboard 15 / 25 / 35 mph, body g | 0.63 / 0.66 / 0.60 | 0.48 / 0.34 / 0.32 |
+| Wrangler, washboard, light | 31 / 35 / 38% | 24 / 19 / 23% |
+| Jimny, washboard, body g | 0.48 / 0.49 / 0.45 | 0.38 / 0.31 / 0.35 |
+| 4Runner TRD Pro, washboard, body g | 0.49 / 0.49 / 0.45 | 0.37 / 0.30 / 0.30 |
+| Jimny, whoops 25 mph | 22° pitch, 1.50 s in the air | 21°, 0.70 s |
+| Jimny, whoops 35 mph | 30°, 0.78 s | 16°, 0.55 s |
+| 4Runner, whoops 25 mph | 16°, 0.70 s | 11°, 0.23 s |
+| Wrangler, whoops 25 mph, body g | 0.88 | 0.75 |
+| Wrangler, ledge, landing hits | 4 at each speed | none |
+
+Why it shook: there is no wheel weight or tyre between the ground and the spring in this model, so every ripple went
+straight through the damper into the body. What changed in `js/physics.js`, all faded in with speed (off below 4 m/s):
+
+- `TYRE_SOAK`, `TYRE_TAU`: the springs and dampers see the wheel's travel less up to 2.5 cm either side of where it
+  was 0.04 s ago. Ripples vanish; slow body movement and big hits pass whole. The delay would cost damping on slow
+  movement (the spring answers late), so the damper is given `k * TYRE_TAU` more to make it up.
+- `STOP_BACK`, `STOP_BACK_AT`: a wheel leaving the bump stop quickly gets back only 40% of the stop's force. A
+  bottomed rig is no longer fired back into the air, which is most of the whoops result.
+
+Tried and dropped: the same bump stop rule as a hard switch at any speed, and a damper that answered a filtered wheel
+speed. Both left the stock Wrangler stuck near metre 5290 of Hell's Revenge in `tests/all-trails.mjs`, and the filtered
+damper made whoops worse (less damping where it is needed). A light rig at 25 mph still flies through 0.3 m whoops:
+the ground alone throws it up at about 2.6 m/s there, so slowing down is the answer, as it is for real.
+
+Not checked: real trail ground beyond Hell's Revenge; how it feels by hand on a phone.
+
+## Steep descents
+
+Measured on a made-up rock ramp on the level strip (15, 25, 32 and 36 degrees, tilted 4 degrees to one side), rolled
+onto at 3 mph. Wrangler; the Jimny's figures are within a few tenths.
+
+| | 15° | 25° | 32° | 36° |
+| :-- | :-- | :-- | :-- | :-- |
+| Low range, feet off, before | 5.1 mph | 7.3 | 10.3 | 20.0 and climbing |
+| Low range, feet off, after | 1.8 | 1.9 | 1.9 | 2.0 |
+| Low range, pedal just touched, before | 26 mph | 50 | 67 | |
+| Low range, pedal just touched, after | 5.0 | 5.1 | 5.1 | |
+| High range, feet off, after 12 s, before | 24.5 mph | 52.9 | 71.6 | 81.7 |
+| High range, feet off, after 12 s, after | 5.1 | 13.1 | 22.1 | 27.1 |
+| Full brake from 10 mph: how far the rig slewed, before | 13° | 29° | 94° | 27° |
+| Full brake from 10 mph, after | 13° | 6° | 6° | 5° |
+
+Trail control already held 1.5 mph on all of them and still does. Stopping distances did not change (1.7, 3.9, 9 and
+19 m: on 36 degrees the rock barely holds a rig at all).
+
+What was wrong, in `js/physics.js`:
+
+- Engine braking only answered speed (and weakly), so the steeper the hill the faster the rig settled, and past 30
+  degrees it ran out of hold altogether. Now it also works against the slope itself: `EB_LOW` (90% of the slope's
+  pull in low range) and `EB_HIGH` (55% in high range, so high range still gathers speed), with a firmer hold on speed
+  in low range (`EB_GAIN`). The limit is the tyres.
+- With the pedal touched at all, engine braking was switched off and the pace governor could only hold back 7% of the
+  rig's weight, so touching the gas on a descent meant a runaway. The governor now holds its pace (5 mph in low range,
+  10 in high) against the slope with the same engine braking; it fades out as the pedal goes down.
+- The brakes left the tyre no side grip below 9 mph (the anti-lock share only came in with the road manners), so a
+  hard stop on a side slope slewed the rig round. They are anti-lock from a walking pace now (`ABS_FROM`); a parked
+  rig holds as before.
+
+Not checked: braking while steering down a real fin by hand; reverse down a climb (the code is symmetric, not run).
+
+## Soft ground, checked
+
+The "needs momentum" rule was checked on a made-up strip (50 m of dirt, then 80 m of level sand, mud or snow, or the
+same on a 12% hill) with the Wrangler, Jimny, GX 550, 4Runner and Hummer EV, physics only, no browser:
+
+- Crawling in at the pedal's first touch bogs every rig in all three (after 11 to 53 m). Arriving at 15 or 25 mph
+  and keeping the pedal in carries every rig across level sand and snow; in mud the light Jimny and the heavy Hummer
+  need 25 mph. Lifting off half way bogs the rig in mud, and the heavier rigs in sand.
+- A rig that stops in it stays there at any throttle, with or without lockers (all four tyres sit the same on level
+  ground) and with trail control. Airing down to 20 psi gets it going again in most cases, 12 psi in all of them, and
+  it can back out along its own length (not the 4Runner in mud).
+- `tests/all-trails.mjs` with the stock Wrangler drove Peters Mill Run (1.9 km of mud), Rocky Gap (1.8 km of sand)
+  and Black Tail Wild Bill (1.8 km of snow) end to end with no resets.
+
+That is what was asked for, so nothing was changed. Two things are the owner's call and are on the backlog: whether
+trail control should work a bogged rig out, and whether a gentle start should get a stopped rig going on level sand
+or snow without airing down.
+
+## Braking in a straight line
+
+Hard braking pulled a rig off its line wherever the ground was not dead flat (the 911 turned 6 degrees stopping from
+60 mph on the drag strip). On perfectly flat ground every rig stops straight; on a made-up 2% camber, hands off:
+
+| Full brake, 2% camber, how far the rig turned | from 60 mph | from 100 mph |
+| :-- | :-- | :-- |
+| 911 GT3 RS, before and after | 3.7° and 0.8° | 5.5° and 1.4° |
+| Corvette ZR1X | 4.1° and 0.7° | 5.7° and 2.0° |
+| Wrangler | 4.0° and 2.8° | 3.9° and 2.4° |
+| Jimny | 3.0° and 1.6° | |
+
+The tyres on the low side carry a little more and brake a little harder, and the turn that makes was slower than
+stability control's slack, so nothing answered it. Now, braking with the wheel straight, the brakes are shared side
+to side to hold the heading the rig had when the pedal went down (`BRAKE_HOLD` in `js/physics.js`; it uses the same
+share of grip as stability control and ends the moment the wheel is turned). What is left happens in the last few
+mph, where the road manners fade out. Stopping distances are unchanged (911: 32 m from 60, 86 m from 100).
