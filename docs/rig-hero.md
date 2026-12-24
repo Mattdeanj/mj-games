@@ -380,6 +380,21 @@ frame rate or memory measurements were taken.
 - Winch: the Winch key enters aim mode and the next tap on the ground (3 to 30 m from the hook, ahead or behind) sets the anchor (`game._aimAt`). It takes up line with throttle; Pull in (Z) sets `winch.auto` and reels with no throttle.
 - Checked with a headless script only (follow, lead, strap both ways, tap to hook, pull in); there is no test file for it yet.
 
+## Recovery jobs (`js/recovery-jobs.js`; owner, 2026-12-24: "recovery jobs sounds like fun. Let's have that be a game mode")
+
+- The "Recovery jobs" tile on the home screen opens the trail list in jobs mode (`app.mode`, link `?mode=jobs`; `&seed=7` fixes the
+  jobs, `&stuck=<rig id>` picks the first rig). Real trails only: not tracks, the Playground or an online room.
+- Two to five rigs by trail length (`jobCount`), one in each equal share of it, clear of the named obstacles. `Jobs._site` picks the most
+  level, softest spot beside the line. They are real off-road rigs from the main garage list, never yours. Jobs get harder down the trail (level 1 to 3).
+- The stuck rig is a real `Vehicle` in the game's convoy slot (`isJob`), so there is no convoy rig in this mode. `Vehicle.mire` holds it:
+  a grip on the spot worth `HOLD` of its weight, fading to nothing `HOLE` metres out. `holdOf` scales that by the trail's grip and caps it for a
+  light puller, and it works loose under a steady hard pull (`LOOSEN`), so no job is a dead end.
+- Strap (within `STRAP_REACH`), or Winch and tap the rig (`Jobs.aim`). One tension is worked out at your end and handed to the other (`give`, `imp`,
+  `vr` in `physics.js`): two ends working it out apart made pull out of nothing. The convoy strap still does the latter.
+- Score (`jobScore`): level x 500, quick (up to 400, gone at two minutes), heavier than you (up to 300), first hook-up 150, less 100 for each
+  Back to trail during a job, never under 100. Best per trail in `save.jobs`; a jobs run is never a trail time.
+- Check: `node client/games/rig-hero/tests/recovery-jobs.mjs [folder]` (about 30 s). Also swept once by script over all 23 trails with a Wrangler in 4L, locked and aired down.
+
 ## Gear cards you can see (no damage, nothing breaks)
 
 The owner wants no breaks or damage, so no card may depend on something failing.

@@ -40,6 +40,7 @@ class App {
     for (const ev of ["pointerdown", "touchend", "keydown"]) window.addEventListener(ev, () => this.sound.unlock(), { capture: true, passive: true });
     this.hooks = null; this.game = null; this.state = null;
     this.params = new URLSearchParams(location.search);
+    this.mode = this.params.get("mode") === "jobs" ? "jobs" : "";      // "jobs": recovery jobs (js/recovery-jobs.js); "": a plain run
     try {
       this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: !coarse, powerPreference: "high-performance" });
       this.renderer.outputColorSpace = THREE.SRGBColorSpace; this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 0.82;
@@ -78,6 +79,7 @@ class App {
 
   // ---------------------------------------------------------------- home
   home() {
+    if (this.state) this.mode = ""; this.state = "menu";      // back at the home screen: a plain run again (a link with ?mode=jobs keeps it)
     const built = this.catalog.trails.filter(t => t.built), rig = RIG[this.save.rig], trails = built.filter(t => t.state !== "TRK"), tracks = built.filter(t => t.state === "TRK");
     // the top of the page is the rig you drive: its picture, the title over it, and a tap to change it
     const hero = el("header", "home-hero"); hero.style.backgroundImage = "url(" + this.rigArt(rig) + ")";
@@ -101,6 +103,7 @@ class App {
       friends: "M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M16 11a3 3 0 1 0 0-6 M2 20c0-3 3-5 6-5s6 2 6 5 M16 15c3 0 6 2 6 5",
       logbook: "M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z M9 9h6 M9 13h6",
       how: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z M3.5 10.5 10 12 M20.5 10.5 14 12 M12 14v7",
+      jobs: "M3 15h6l2-5h6l3 5h1v3H3z M7 18.5a1.5 1.5 0 1 0 0-.01 M17 18.5a1.5 1.5 0 1 0 0-.01 M9 10l3-6 M12 4l2 2",
       settings: "M4 7h10 M18 7h2 M4 17h2 M10 17h10 M16 5v4 M8 15v4"
     };
     const tile = (id, title, sub, go, wide) => {
@@ -114,11 +117,12 @@ class App {
     grid.append(
       tile("trails", "Trails", trails.length + " real trails in " + states + " states", () => this.trails(this.pickedState === "TRK" ? [...new Set(trails.map(t => t.state))].sort((a, b) => this.stateName(a).localeCompare(this.stateName(b)))[0] : undefined)),
       tile("tracks", "More", tracks.length ? "Race circuits, the drag strip and other places" : "None yet", () => this.trails("TRK")),
+      tile("jobs", "Recovery jobs", "Pull stuck rigs out for a score", () => { this.mode = "jobs"; this.trails(this.pickedState === "TRK" ? [...new Set(trails.map(t => t.state))].sort((a, b) => this.stateName(a).localeCompare(this.stateName(b)))[0] : undefined); }),
       tile("garage", "Garage", rig.name + " · " + (gear ? gear + " gear" : "no gear"), () => this.garage()),
       tile("friends", "Drive with friends", "Host a room or join one", () => this.onlineSheet()),
       tile("logbook", "Logbook", done ? done + " finished of " + built.length : "Nothing finished yet", () => this.logbook()),
       tile("how", "How to drive", "Controls and tips", () => this.how()),
-      tile("settings", "Settings", "Graphics, weather, time of day, sound", () => this.settingsSheet(), true));
+      tile("settings", "Settings", "Graphics, weather, time of day, sound", () => this.settingsSheet()));
     nodes.push(grid);
     // the other MJ Games, out of the way at the foot of the page
     if (!window.RH_STANDALONE) {
@@ -133,12 +137,14 @@ class App {
     const cat = this.catalog, by = {};
     // Only trails that are built for driving are listed (Matt, 2026-12-23: hide the rest until they can be built), so a
     // state with none does not show either. The catalog keeps them all.
-    cat.trails.forEach(t => { if (t.built) (by[t.state] = by[t.state] || []).push(t); });
+    const jobs = this.mode === "jobs";      // recovery jobs are on the real trails only
+    cat.trails.forEach(t => { if (t.built && !(jobs && t.state === "TRK")) (by[t.state] = by[t.state] || []).push(t); });
     const ids = Object.keys(cat.states).filter(s => by[s]).sort((a, b) => (a === "TRK") - (b === "TRK") || cat.states[a].localeCompare(cat.states[b]));      // Tracks come after the states
     const last = this.save.last && cat.trails.find(t => t.id === this.save.last);
     stateId = [stateId, this.pickedState, last && last.state, ids[0]].find(s => s && by[s]);
     this.pickedState = stateId;
-    const bar = el("div", "bar"); bar.append(btn("Back", "key-small", () => this.home()), el("h2", null, "Pick a state, then a trail"));
+    const bar = el("div", "bar"); bar.append(btn("Back", "key-small", () => this.home()), el("h2", null, jobs ? "Recovery jobs: pick a trail" : "Pick a state, then a trail"));
+    if (jobs) bar.append(Object.assign(el("p", "sub", "Rigs are stuck beside the trail. Find each one, hook up your strap or winch, and pull it clear. Bring the Winch card for the heavy ones."), { style: "flex-basis:100%;margin:0" }));
     const grid = el("div", "states"); grid.setAttribute("role", "group"); grid.setAttribute("aria-label", "States");
     ids.forEach(s => {
       const n = by[s].length, c = el("button", "chipbtn"); c.type = "button";
@@ -156,7 +162,9 @@ class App {
         if (t.built.approx) body.append(el("div", "sub", "This trail isn't named on the open map, so you drive a run of the park's mapped tracks."));
         const best = this.save.best[t.id];
         const lg = this.save.log[t.id], nClean = lg ? (lg.names || []).filter(n => lg.clean[n]).length : 0;
-        foot.append(el("span", "sub", (best && best.time ? "Best run " + fmtTime(best.time) : "Not driven yet") + (lg && lg.names && lg.names.length ? " · " + nClean + " of " + lg.names.length + " obstacles clean" : "")), btn("Drive", "key-amber key-small", () => this.drive(t.id)));
+        const jb = jobs && this.save.jobs && this.save.jobs[t.id];
+        if (jobs) foot.append(el("span", "sub", jb ? "Best " + jb.score.toLocaleString("en-US") + " points" : "No jobs done here yet"), btn("Take the call", "key-amber key-small", () => this.drive(t.id)));
+        else foot.append(el("span", "sub", (best && best.time ? "Best run " + fmtTime(best.time) : "Not driven yet") + (lg && lg.names && lg.names.length ? " · " + nClean + " of " + lg.names.length + " obstacles clean" : "")), btn("Drive", "key-amber key-small", () => this.drive(t.id)));
       } else { body.append(el("div", "sub", "Not mapped yet.")); }
       body.append(foot); c.append(art, body); list.append(c);
     });
@@ -332,6 +340,7 @@ class App {
       ["Tire pressure", "Lower pressure means a longer footprint: more grip on rock and far less digging in sand, mud and snow."],
       ["Terrain mode", "Matches throttle and traction control to the ground. The right mode sends more drive across an open axle."],
       ["Recovery", "Dug in? Lay traction boards or dig. Out of grip on a climb? Press Winch, then tap the spot to hook it to, ahead or behind, within 100 feet. It takes up line while you give it throttle, or press Pull in and it pulls on its own. Rolled it? Back to trail sets the rig upright for 30 seconds."],
+      ["Recovery jobs", "A game mode from the home screen. A few rigs are stuck beside the trail and the bar at the top shows where. Pull up within 40 feet and press Strap, then drive away gently until the strap is tight and pull the rig out of its hole. Low range and lockers give you the pull; a gentle run at the strap helps when grip runs out. With the Winch card, press Winch and tap the stuck rig instead, then hold your brake while it reels in. You score more for a quick job, for a first hook-up that works, and for pulling out a rig heavier than yours. Skip sets you down beside the next one."],
       ["Convoy", "Pick a convoy rig on the rig screen and the computer drives it behind you. The Convoy key sends it ahead or calls it back. With both rigs stopped within 40 feet, the Strap key joins them: the rig in front pulls the one behind, so get in front to pull it out, or send it ahead to pull you."]
     ].forEach(([t, p]) => { const c = el("div", "panel"); c.append(el("h3", null, t), el("p", null, p)); g.append(c); });
     const cr = el("p", "credits"); cr.innerHTML = "Trail lines © OpenStreetMap contributors, via Overture Maps (ODbL). Elevation: USGS 3D Elevation Program lidar and Mapzen terrain tiles on AWS. Ground colour: Copernicus Sentinel-2. The ground is the surveyed ground: nothing is added to it.";
@@ -441,7 +450,19 @@ class App {
     });
     nodes.push(list); this.show(...nodes);
   }
+  // Recovery jobs: what each pull paid, and the best total on this trail.
+  jobsDone(r) {
+    const t = this.catalog.trails.find(x => x.id === r.trail), J = r.jobs, all = this.save.jobs || (this.save.jobs = {}), was = all[r.trail], n = J.jobs.filter(j => j.done).length;
+    const isBest = J.total > 0 && (!was || J.total > was.score); if (isBest) { all[r.trail] = { score: J.total, rig: r.rig, n }; this.persist(); }
+    const num = x => x.toLocaleString("en-US"), dl = el("dl", "result"), row = (a, b, cls) => { dl.append(el("dt", cls, a), el("dd", cls, b)); };
+    J.jobs.forEach(j => { const s = j.score; row(this.rigName(j.rig), j.done ? num(s.total) : "Left on the trail");
+      if (j.done) dl.append(el("dd", "why", [j.what, (j.how === "winch" ? "winched" : "strapped") + " out in " + fmtTime(j.t), s.quick ? "quick +" + s.quick : "", s.heavy ? "heavier than you +" + s.heavy : "", s.first ? "first hook-up +" + s.first : "", s.lost ? "put back on the trail -" + s.lost : ""].filter(Boolean).join(" · "))); });
+    row("Rig", this.rigName(r.rig)); row("Score", num(J.total) + (isBest && was ? " · new best, was " + num(was.score) : isBest ? " · first score here" : was ? " · best " + num(was.score) : ""), "total");
+    this.openSheet(el("p", "kicker", t.name + " · " + this.stateName(t.state)), el("h2", null, n === J.jobs.length ? "Every rig is out" : n + " of " + J.jobs.length + " rigs out"), dl,
+      (() => { const row2 = el("div", "row"); row2.append(btn("More jobs", "key-amber", () => { this.closeSheet(); this.quit(); }), btn("New calls here", "", () => { this.closeSheet(); this.drive(r.trail); })); return row2; })());
+  }
   finished(r) {
+    if (r.jobs) return this.jobsDone(r);
     const t = this.catalog.trails.find(x => x.id === r.trail), best = this.save.best[r.trail], l = this._log(r.trail);
     // a run with a skip in it is not a time: the obstacles driven clean still count
     const isBest = !r.skipped && (!best || !best.time || r.time < best.time);
@@ -465,7 +486,7 @@ class App {
     this.menu.hidden = true; this.loading.hidden = false;
     document.getElementById("load-title").textContent = t.name;
     const bar = document.getElementById("load-bar"), text = document.getElementById("load-text");
-    this.save.last = trailId; this.persist();
+    if (this.mode !== "jobs") this.save.last = trailId; this.persist();
     this.fit();
     try {
       const g = new Game(this, trailId, rigId || this.save.rig, gear || this.build(rigId), this.params.has("convoy") ? this.params.get("convoy") : this.save.convoy, this.net);

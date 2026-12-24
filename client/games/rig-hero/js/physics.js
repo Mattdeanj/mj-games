@@ -150,6 +150,7 @@ export class Vehicle {
     this.damage = 0; this.events = [];
     this.winch = null;                           // { ax, ay, az, len, pull: bool, tension }
     this.strap = null;                           // tow strap to another rig: { ax, ay, az, len, end, vr }, the far end moved by the game
+    this.mire = null;                            // a stuck rig waiting for a recovery (js/recovery-jobs.js): { x, z, r, k, sink }; the ground holds it with k of its weight, fading to nothing r metres out
     this.push = null;
     this.steer = 0; this.speed = 0; this.fwdSpeed = 0; this.rpm = 0.1; this.gearNo = 1; this.drive = 0;
     this.pitch = 0; this.roll = 0; this.upY = 1; this.engineWater = 0; this.stalled = 0; this.zip = 0;
@@ -634,6 +635,7 @@ export class Vehicle {
         if (this.crawling) wh.sink -= Math.min(wh.sink, 0.035 * h);      // pulsing the brakes walks a dug-in tyre back up
         const maxS = 0.3 * soft + 0.02; if (wh.sink > maxS) wh.sink = maxS;
       } else wh.sink *= 1 - Math.min(1, 6 * h);
+      if (this.mire && this.mire.f > 0 && wh.sink < this.mire.sink * this.mire.f) wh.sink = this.mire.sink * this.mire.f;      // a mired rig sits down in its hole
       wh.roll += (vl / r + sgn * wh.spin / r) * h;
       // a tyre at crawl pressure can roll off the rim in a hard, fast corner
       if (air >= 1 && !this.beadlocks && !wh.flat && Math.abs(fyw) > 0.9 * limit && Math.abs(vl) > 11) {
@@ -694,12 +696,13 @@ export class Vehicle {
       wn.hx = p[0] + ox; wn.hy = p[1] + oy; wn.hz = p[2] + oz; wn.dist = dist;
       const maxPull = this.mass * G * (k ? 1.6 : wn.double ? 2.3 : 1.15);
       let Tn = 0;
-      if (dist > wn.len) {
+      if (wn.give !== undefined) Tn = wn.give;      // the far rig's end of a line whose pull is worked out at the other end (recovery jobs)
+      else if (dist > wn.len) {
         const vx = v[0] + w[1] * oz - w[2] * oy, vy = v[1] + w[2] * ox - w[0] * oz, vz = v[2] + w[0] * oy - w[1] * ox;
-        const vr = -(vx * dx + vy * dy + vz * dz) / dist - (k ? wn.vr || 0 : 0);                 // closing speed (positive = moving in)
+        const vr = -(vx * dx + vy * dy + vz * dz) / dist - (wn.vr || 0);                 // closing speed (positive = moving in)
         Tn = Math.max(0, Math.min(maxPull, (dist - wn.len) * (k ? 60000 : 120000) + (-vr) * 9000));
       }
-      wn.tension = Tn;
+      wn.tension = Tn; wn.imp = (wn.imp || 0) + Tn * h;
       // the winch motor: with `auto` it reels in on its own; otherwise it only takes up line while you feed in throttle
       if (!k && wn.pull && Tn < maxPull * 0.98 && (wn.auto || Math.abs(input.drive) > 0.02)) wn.len = Math.max(1.5, wn.len - (wn.auto ? 0.75 : 0.55) * (wn.double ? 0.5 : 1) * (wn.fast || 1) * h);
       if (Tn > 0) {
@@ -709,6 +712,18 @@ export class Vehicle {
       }
     }
     if (this.push) { Fx += this.push[0]; Fz += this.push[1]; }      // another rig shouldering this one aside
+    // Mired (a recovery job): the ground holds the rig with a share of its weight and lets go as it is dragged clear.
+    // It is a grip on the spot (hx, hz) with a limit: a pull that is too weak leaves the rig where it is, a stronger one
+    // drags the spot along behind it.
+    if (this.mire) {
+      const M = this.mire, u = Math.hypot(p[0] - M.x, p[2] - M.z) / M.r, f = M.f = Math.max(0, 1 - u * u);
+      if (M.hx === undefined) { M.hx = p[0]; M.hz = p[2]; }
+      if (f > 0) {
+        const max = M.k * f * this.mass * G, st = this.mass * 60, dx = p[0] - M.hx, dz = p[2] - M.hz, d = Math.hypot(dx, dz), far = max / st;
+        const F = Math.min(max, st * d) / (d || 1); Fx -= dx * F + v[0] * this.mass * 4 * f; Fz -= dz * F + v[2] * this.mass * 4 * f;
+        if (d > far) { M.hx = p[0] - dx / d * far; M.hz = p[2] - dz / d * far; }
+      }
+    }
 
     // The Roadster. Its rear thrusters push on the car itself, not through the tyres. Its fans pull it down onto the
     // ground. And `man`, set by the SpaceX keys (js/gadgets.js), is a flight on the thrusters: a hover, or a jump with a

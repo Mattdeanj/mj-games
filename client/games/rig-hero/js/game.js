@@ -8,6 +8,7 @@ import { TerrainView, PALETTES } from "./terrain-view.js";
 import { buildRig, loadRig } from "./rig-model.js";
 import { POD } from "./rigs.js";
 import { Convoy, STRAP_REACH } from "./convoy.js";
+import { Jobs } from "./recovery-jobs.js";
 import { RemoteRig, pack, SEND_HZ } from "./remote.js";
 import { Grime } from "./grime.js";
 import { Gadgets } from "./gadgets.js";
@@ -44,7 +45,8 @@ const DRONE_UP = 1.6;   // seconds of lift-off before the view cuts to the drone
 export class Game {
   constructor(app, trailId, rigId, gearIds, convoyId, net) {
     this.app = app; this.trailId = trailId; this.rig = RIG[rigId]; this.net = net || null; this.remotes = new Map(); this.netT = 0; this.pickT = 0;
-    this.convoyRig = net ? null : RIG[convoyId] || null; this.convoy = null; this.aim = false; this.gear = new Set([...gearIds, ...(this.rig.comes || [])]);      // and what the rig comes with
+    this.jobsMode = !net && app.mode === "jobs";      // recovery jobs (js/recovery-jobs.js): the stuck rig takes the convoy rig's place
+    this.convoyRig = net || this.jobsMode ? null : RIG[convoyId] || null; this.convoy = null; this.aim = false; this.gear = new Set([...gearIds, ...(this.rig.comes || [])]);      // and what the rig comes with
     this.settings = app.settings;
     this.input = app.input; this.sound = app.sound;
     this.running = false; this.paused = false; this.done = false;
@@ -62,6 +64,7 @@ export class Game {
     const meta = await (await fetch(dir + "meta.json")).json();
     const read = reader(dir, meta), world = this.world = new World(meta, read); if (this.app.logStart) this.app.logStart(this.trailId, (meta.obstacles || []).map(o => o.name));
     await world.init();
+    if (meta.drag || meta.free || meta.paved) this.jobsMode = false;      // jobs are for trails
     if (meta.drag && !this.net && !this.convoyRig) this.convoyRig = this.rig;      // the drag strip always has a rig in the other lane
     progress(0.3, "Laying out the trail");
     const total = Math.max(1, meta.near.packs.filter(p => p.s0 < 700).length); let got = 0;
@@ -100,6 +103,7 @@ export class Game {
     if (asset2) this.convoy = new Convoy(this, this.convoyRig, asset2);
     if (this.convoy) this.convoy.veh.rain = this.rain;
     if (this.convoy) this.convoy.grime = new Grime(this.convoy.model, this.convoy.veh, this._grimeCols[0], this._grimeCols[1]);
+    if (this.jobsMode) this.jobs = new Jobs(this);
     this._spawn(0);
     this.hud = new Hud(this.app.hudEl, this);
     if (this.drag) this.drag.ui();
@@ -135,7 +139,7 @@ export class Game {
     if (this.drag) return this.drag.stage();            // the strip lines its rigs up side by side on the start line
     const w = this.world, o = {}, c = this.convoy;
     // with a convoy rig the two start a few lengths apart, the leader in front
-    if (c && !c.remote && c.mode !== "lead" && !keepConvoy) s = Math.max(s, 12);
+    if (c && !c.remote && !c.isJob && c.mode !== "lead" && !keepConvoy) s = Math.max(s, 12);
     w.pathAt(s, o);
     this.veh.place(o.x, o.z, Math.atan2(o.hx, -o.hz));
     this.veh.winch = null; this.veh.strap = null; this.veh.push = null; this.aim = false; w.boards.length = 0; this.railIn = undefined;
@@ -149,7 +153,8 @@ export class Game {
   start() {
     this.running = true; this.last = performance.now();
     const m = this.world.meta;
-    this.hud.flash(m.name, this.app.stateName(m.state) + " · " + (m.length / 1609.34).toFixed(1) + " miles");
+    if (this.jobs) this.hud.flash("Recovery jobs", m.name + " · " + this.jobs.list.length + (this.jobs.list.length > 1 ? " rigs to pull out" : " rig to pull out"));
+    else this.hud.flash(m.name, this.app.stateName(m.state) + " · " + (m.length / 1609.34).toFixed(1) + " miles");
     this.hud.say(matchMedia("(pointer: coarse)").matches ? "Steer left, pedals right. Slide a pedal up for more; brake to the top is the e-brake. Hold the brake to reverse." : "W A S D or the arrow keys to drive. Hold S to reverse. The rig's controls are bottom left.", 8);
     requestAnimationFrame(this._frame);
   }
@@ -212,6 +217,7 @@ export class Game {
         this.obNext++; this.obHelp = false; this.retries = 0;
       }
     }
+    if (this.jobs) this.jobs.update(dt);
     if (this.drag) this.drag.update(dt);
     else if (!this.done && !this.play && this.s >= w.length - 8) this._finish();
     // events from the physics
@@ -222,7 +228,7 @@ export class Game {
     v.events.length = 0;
     // boards come back once you've driven off them
     if (w.boards.length) { let near = false; for (const b of w.boards) if (Math.hypot(b.x - v.p[0], b.z - v.p[2]) < 6) near = true; if (!near) { w.boards.length = 0; this.hud.say("Boards back on the rack.", 2.5); } }
-    if (v.winch && (v.winch.dist < 3.2 || v.winch.len <= 1.6)) { v.winch = null; this.hud.say("Winch line in.", 2.5); this.hud.sync(); }
+    if (v.winch && (v.winch.dist < 3.2 || v.winch.len <= 1.6)) { const rig = v.winch.rig; v.winch = null; this.hud.say(rig ? "The line is all the way in. Pull forward for more room and hook up again." : "Winch line in.", 2.5); this.hud.sync(); }
     this._coach(dt, inp, off);
     this.parts.update(dt, this.app.canvas.height);
     wheelSpray(this.parts, v, this.view.pal, dt, this.q);
@@ -446,6 +452,7 @@ export class Game {
   reset(toCheckpoint) {
     if (this.play) return this.play.reset();
     if (this.done || this.busy > 0) return;
+    if (this.jobs) this.jobs.onReset();
     const free = this.uses["tow-strap"] > 0 && !toCheckpoint;
     if (!free) { this.penalty += 30; this.clock += 30; }
     this.resets++;
@@ -460,6 +467,7 @@ export class Game {
   // Which obstacle Retry would take you to: the one you are in, or the last one if you came out of it without conquering it.
   // That offer stands until the next obstacle is behind you, when it passes to that one or goes away.
   retryOb() {
+    if (this.jobs) return null;      // recovery jobs: the trail's obstacles are just ground on the way
     const now = this.obNow(); if (now) return now;
     const i = this.obNext - 1, st = this.obState[i];
     return i >= 0 && st && st !== "done" ? this.world.obstacles[i] : null;
@@ -474,6 +482,7 @@ export class Game {
   skipAhead() {
     if (this.play) return this.play.list(this.play.panel.hidden);      // nothing to skip to: the key opens the Go to list
     if (this.done || this.busy > 0) return;
+    if (this.jobs) return this.jobs.skipTo();      // recovery jobs: the next rig that needs pulling out
     const ob = this.world.obstacles[this.obNext];
     if (!ob) { this.hud.say("No obstacles left. The trail end is ahead."); return; }
     if (this.s > ob.s0 - 14) { this.hud.say(ob.name + " is right here."); return; }
@@ -575,7 +584,7 @@ export class Game {
     if (this.pod && this.podWheels) for (const g of this.podWheels) g.rotateZ(this.veh.podRoll || 0);
   }
   jumpToConvoy() {
-    const c = this.convoy; if (!c || this.done || this.busy > 0) return;
+    const c = this.convoy; if (!c || c.isJob || this.done || this.busy > 0) return;
     const who = c.remote ? c.name : c.rig.name;
     if (c.remote && !c.seen) return;
     if (this.play) { if (Math.hypot(c.veh.p[0] - this.veh.p[0], c.veh.p[2] - this.veh.p[2]) < 25) this.hud.say(who + " is right here."); else this.play.jumpTo(c); return; }
@@ -596,6 +605,7 @@ export class Game {
     const ray = (this._ray || (this._ray = new THREE.Raycaster()));
     ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), this.camera);
     const o = ray.ray.origin, d = ray.ray.direction; let hit = null;
+    if (this.jobs && this.jobs.aim(ray.ray)) return this.hud.sync();      // a tap on the stuck rig: the line goes to it
     for (let t = 0.5; t < 160; t += 0.35) { const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t; if (y <= w.height(x, z)) { hit = [x, w.height(x, z) + 0.25, z]; break; } }
     if (!hit) { this.hud.say("Tap the ground, not the sky."); return; }
     const fwd = (hit[0] - v.p[0]) * -v.m[6] + (hit[2] - v.p[2]) * -v.m[8], end = fwd >= 0 ? 1 : -1, h = v.hook(end, []);
@@ -609,7 +619,7 @@ export class Game {
   }
   // Convoy: send the other rig ahead or call it back behind, and the tow strap between the two.
   toggleConvoy() {
-    const c = this.convoy; if (!c || c.remote || this.done) return;
+    const c = this.convoy; if (!c || c.remote || c.isJob || this.done) return;
     if (c.strap) { this.hud.say("Take the strap off first."); return; }
     c.mode = c.mode === "lead" ? "follow" : "lead";
     this.hud.say(c.mode === "lead" ? c.rig.name + " is coming past to lead. Hold still or keep right." : c.rig.name + " will drop in behind you. Drive on past.", 4);
@@ -617,13 +627,14 @@ export class Game {
   }
   toggleStrap() {
     const c = this.convoy, v = this.veh; if (!c || this.done) return;
+    if (c.isJob && c.free && !c.strap) { this.hud.say("The " + c.rig.name + " is already out."); return; }
     const who = c.remote ? c.name : c.rig.name;
     if (c.strap) { c.unstrap(true); this.hud.say("Strap off.", 2); this.hud.sync(); return this._click(); }
     if (v.speed > 1.5 || c.veh.speed > 1.5) { this.hud.say("Both rigs need to be stopped to hook the strap."); return; }
     const d = c.strapOn(true);
     if (d) { this.hud.say("Too far apart for the strap (" + this._len(d) + "). Get within " + this._len(STRAP_REACH) + "."); return; }
     { const ob = this.world.obstacles[this.obNext]; if (ob && this.s > ob.s0 - 12 && c.pulling) this.obHelp = true; }
-    this.hud.say(c.remote ? (c.pulling ? "Strap on: " + who + " is in front and can pull you." : "Strap on: you are in front of " + who + ". Take up the slack gently.") : c.pulling ? "Strap on: " + who + " will pull you. Help with a little throttle." : "Strap on: you are pulling " + who + ". Take up the slack gently.", 5); this.hud.sync();
+    this.hud.say(c.isJob ? "Strap on the " + who + ". Take up the slack gently, then pull it clear." : c.remote ? (c.pulling ? "Strap on: " + who + " is in front and can pull you." : "Strap on: you are in front of " + who + ". Take up the slack gently.") : c.pulling ? "Strap on: " + who + " will pull you. Help with a little throttle." : "Strap on: you are pulling " + who + ". Take up the slack gently.", 5); this.hud.sync();
     this._click();
   }
   // ---------------------------------------------------------------- online convoy
@@ -701,7 +712,7 @@ export class Game {
   // ---------------------------------------------------------------- rules
   _finish() {
     this.done = true;
-    this.result = { trail: this.trailId, rig: this.rig.id, ci: this.ci || (this.ci = rigStats(this.rig, [...this.gear]).score), skipped: !!this.skipped, time: this.clock, resets: this.resets, length: this.world.length, obstacles: this.world.obstacles.length, conquered: this.obState.filter(x => x === "done").length, bypassed: this.obState.filter(x => x === "byp").length };
+    this.result = { jobs: this.jobs ? this.jobs.result() : null, trail: this.trailId, rig: this.rig.id, ci: this.ci || (this.ci = rigStats(this.rig, [...this.gear]).score), skipped: !!this.skipped, time: this.clock, resets: this.resets, length: this.world.length, obstacles: this.world.obstacles.length, conquered: this.obState.filter(x => x === "done").length, bypassed: this.obState.filter(x => x === "byp").length };
     if (this.net) this.net.event("finish", { n: [Math.round(this.clock), this.skipped ? 1 : 0] });
     setTimeout(() => this.app.finished(this.result), 1600);
   }
@@ -710,7 +721,7 @@ export class Game {
   snapshot() {
     const ob = this.retryOb(), inOb = ob && ob === this.obNow();
     return { s: this.drag ? 0 : ob ? Math.max(0, ob.s0 - 9) : this.s, back: ob && !inOb, clock: this.clock, penalty: this.penalty, points: this.points, resets: this.resets, started: this.started,
-      obNext: this.obNext, obState: this.obState.slice(), checkS: this.checkS, uses: Object.assign({}, this.uses), gear: [...this.gear], rig: this.rig.id, skipped: !!this.skipped };
+      jobs: this.jobs ? this.jobs.snapshot() : null, obNext: this.obNext, obState: this.obState.slice(), checkS: this.checkS, uses: Object.assign({}, this.uses), gear: [...this.gear], rig: this.rig.id, skipped: !!this.skipped };
   }
   resume(k) {
     this.clock = k.clock; this.penalty = k.penalty; this.points = k.points; this.resets = k.resets; this.started = k.started; this.checkS = k.checkS;
@@ -718,6 +729,7 @@ export class Game {
     if (k.back && this.obNext > 0) { this.obNext--; this.obState[this.obNext] = undefined; }      // back for another go at the one just failed
     for (const id in this.uses) if (k.uses[id] !== undefined && (id !== "tow-strap" || k.gear.includes(id))) this.uses[id] = Math.min(this.uses[id], k.uses[id]);
     this.skipped = k.skipped || k.rig !== this.rig.id || k.gear.join() !== [...this.gear].join();      // two builds in one run: not a time for either
+    if (this.jobs) this.jobs.resume(k.jobs);
     if (!this.drag) this._spawn(k.s);
     this._camera(1, true); this.hud.sync();
   }
@@ -754,7 +766,9 @@ export class Game {
       const t = [0, 0, 0]; v.toWorld(-this.rig.w * 1.35, 0.25, -v.a - 2.6, t); tx = t[0]; ty = Math.max(t[1], w.height(t[0], t[2]) + 0.5); tz = t[2];
       v.toWorld(0, -0.1, -v.a * 0.3, t); lx = t[0]; ly = t[1]; lz = t[2];
     } else {
-      const far = this.cam === 1, dist = ((far ? 12.5 : 7.2) + v.L * 0.35 + (portrait ? 1.8 : 0)) * z, pitch = (far ? 0.42 : 0.24) + this.camPitch;
+      // a recovery job: with the stuck rig hooked on behind, the view eases back and up until both rigs are in it
+      const want = this.jobs && this.jobs.behind() ? 1 : 0, tow = this.tow = snap ? want : (this.tow || 0) + (want - (this.tow || 0)) * Math.min(1, dt * 2);
+      const far = this.cam === 1, dist = ((far ? 12.5 : 7.2) + v.L * 0.35 + (portrait ? 1.8 : 0)) * z + tow * (far ? 4 : 8), pitch = (far ? 0.42 : 0.24 + tow * 0.2) + this.camPitch;
       tx = p[0] - Math.sin(yaw) * dist * Math.cos(pitch); tz = p[2] + Math.cos(yaw) * dist * Math.cos(pitch); ty = p[1] + 0.9 + dist * Math.sin(pitch);
       // keep the ground from getting between the camera and the rig
       let lift = 0;
@@ -791,7 +805,7 @@ export class Game {
     this.running = false; if (this.gadgets) this.gadgets.dispose();
     const c = this.app.canvas; c.removeEventListener("pointerdown", this._pd); c.removeEventListener("pointermove", this._pm); c.removeEventListener("pointerup", this._pu); c.removeEventListener("pointercancel", this._pu); c.removeEventListener("wheel", this._wh);
     this.gone = true; for (const r of this.remotes.values()) if (r) r.dispose(); this.remotes.clear(); if (this.net) { this.net.onJoined = this.net.onLeft = this.net.onState = this.net.onEvent = this.net.onLink = this.net.onRoster = null; this.convoy = null; }
-    for (const k of ["post", "convoy", "model", "view", "forest", "rocks", "water", "tracks", "fall", "markers", "track", "drag", "play", "spotter", "droneModel", "parts", "recovery", "sky", "hud"]) if (this[k]) this[k].dispose();
+    for (const k of ["post", "jobs", "convoy", "model", "view", "forest", "rocks", "water", "tracks", "fall", "markers", "track", "drag", "play", "spotter", "droneModel", "parts", "recovery", "sky", "hud"]) if (this[k]) this[k].dispose();
     if (this.scene) this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); });
     this.sound.update({ rpm: 0, load: 0, stalled: 1, wheels: [], fwdSpeed: 0 }, true);
   }

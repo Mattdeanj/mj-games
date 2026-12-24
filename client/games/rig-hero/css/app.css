@@ -424,6 +424,9 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .tile:active, .home-drive:active { transform: translateY(1px); }
 .tile:focus-visible, .home-drive:focus-visible, .rig-chip:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 .home-foot { opacity: .9; margin-top: 6px; }
+/* recovery jobs: the stuck rigs on the trail bar, and what each pull paid */
+.result .why { grid-column: 1 / -1; text-align: left; margin: -4px 0 4px; font-size: 13px; line-height: 1.35; color: #cfc6b4; }
+.t-bar .ob.job { transform: none; border-radius: 50%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-color: var(--amber); }
 @media (min-width: 760px) { .home-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .tile.wide { grid-column: auto; min-height: 72px; } .home-drive { grid-template-columns: 150px minmax(0, 1fr) auto; } .home-drive img { width: 150px; } }
 @media (max-width: 380px) { .home-drive { grid-template-columns: 84px minmax(0, 1fr) auto; } .home-drive img { width: 84px; } .home-drive .go { padding: 12px 12px; font-size: 16px; } }
 @media (max-height: 500px) and (orientation: landscape) { .home-hero { min-height: 150px; background-position: center 30%; } .home-title h1 { font-size: 54px; } .home-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } .tile.wide { grid-column: auto; min-height: 72px; } }

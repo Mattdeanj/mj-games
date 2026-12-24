@@ -24,9 +24,11 @@ export class Hud {
     this.bar = $("div", "t-bar"); this.fill = $("i"); this.bar.append(this.fill);
     const L = game.world.length;
     // the named obstacles: a marker each on the bar, ticked off as they are conquered
-    this.obMarks = game.world.obstacles.map((o, i) => { const m = $("b", "ob"); m.style.left = ((o.s0 + o.s1) / 2 / L * 100).toFixed(2) + "%"; m.title = o.name; if (o.rating >= 4) m.classList.add("hard"); m._hard = o.rating >= 4; this.bar.append(m); return m; });
+    this.obMarks = game.jobs ? [] : game.world.obstacles.map((o, i) => { const m = $("b", "ob"); m.style.left = ((o.s0 + o.s1) / 2 / L * 100).toFixed(2) + "%"; m.title = o.name; if (o.rating >= 4) m.classList.add("hard"); m._hard = o.rating >= 4; this.bar.append(m); return m; });
     // one line and a thin bar, so it stays out of the view; the button skips the plain driving to the next obstacle
-    this.skip = $("button", "t-skip", "Skip ▸▸"); this.skip.type = "button"; this.skip.title = "Skip ahead to the next obstacle (O)"; this.skip.setAttribute("aria-label", "Skip ahead to the next obstacle"); this.skip.onclick = () => game.skipAhead();
+    // recovery jobs: the bar marks the stuck rigs instead
+    if (game.jobs) { this.jobMarks = game.jobs.list.map(j => { const m = $("b", "ob job"); m.style.left = (j.s / L * 100).toFixed(2) + "%"; m.title = j.rig.name; this.bar.append(m); return m; }); }
+    this.skip = $("button", "t-skip", "Skip ▸▸"); if (game.jobs) { this.skip.title = "Skip ahead to the next recovery job (O)"; } this.skip.type = "button"; this.skip.title = "Skip ahead to the next obstacle (O)"; this.skip.setAttribute("aria-label", "Skip ahead to the next obstacle"); this.skip.onclick = () => game.skipAhead();
     this.again = $("button", "t-skip t-again", "↺ Retry"); this.again.type = "button"; this.again.hidden = true; this.again.title = "Try the obstacle again from its start (Y)"; this.again.onclick = () => game.retry();
     const row = $("div", "t-row"); row.append(this.stage, this.again, this.skip);
     tb.append(row, this.bar);
@@ -67,9 +69,9 @@ export class Hud {
         const d = this.act.dbl = key("2x line", "Snatch block: run the line back to the rig for twice the pull at half the speed", ""); d.onclick = () => game.useGear("winch-double"); d.hidden = true; acts.append(d); }
     });
     // the convoy rig: send it ahead or call it back, and the tow strap between the two
-    if (game.convoy || game.net) {
-      if (!game.net) { const c = this.act.convoy = key("Convoy", "Send the convoy rig ahead of you, or call it back behind", "J"); c.onclick = () => game.toggleConvoy(); acts.append(c); }
-      const jc = this.act.jump = key("Jump to convoy", "Set your rig down right behind the convoy rig, wherever it is", "L"); jc.onclick = () => game.jumpToConvoy(); acts.append(jc);
+    if (game.convoy || game.net || game.jobs) {
+      if (!game.net && !game.jobs) { const c = this.act.convoy = key("Convoy", "Send the convoy rig ahead of you, or call it back behind", "J"); c.onclick = () => game.toggleConvoy(); acts.append(c); }
+      const jc = this.act.jump = key("Jump to convoy", "Set your rig down right behind the convoy rig, wherever it is", "L"); jc.onclick = () => game.jumpToConvoy(); acts.append(jc); if (game.jobs) jc.hidden = true;
       const st = this.act.strap = key("Strap", "Hook or unhook the tow strap between the two rigs", "U"); st.onclick = () => game.toggleStrap(); acts.append(st);
     }
     if (game.rig.jet) { const ej = this.act.eject = key("Eject Batpod", "Self-destruct the Tumbler and ride on with its front wheels. The Batpod cannot roll over.", "E"); ej.onclick = () => game.ejectPod(); acts.append(ej);
@@ -135,6 +137,8 @@ export class Hud {
       this.act.winch.setAttribute("aria-pressed", !!v.winch || g.aim); this.act.winch.firstChild.textContent = v.winch ? "Unhook" : g.aim ? "Cancel" : "Winch";
       this.act.pull.hidden = this.act.dbl.hidden = !v.winch; this.act.dbl.setAttribute("aria-pressed", !!(v.winch && v.winch.double)); this.act.pull.setAttribute("aria-pressed", !!(v.winch && v.winch.auto));
     }
+    // recovery jobs: the Strap key is there while the stuck rig is in reach
+    if (g.jobs) { const c = g.jobs.c, on = !!(c && (c.strap || (g.jobs.reach && !c.free))); this.act.strap.hidden = !on; this.act.strap.firstChild.textContent = c && c.strap ? "Strap off" : "Strap"; this.act.strap.setAttribute("aria-pressed", !!(c && c.strap)); }
     if (this.act.convoy) {
       const c = g.convoy; this.act.convoy.firstChild.textContent = c.mode === "lead" ? "Convoy · ahead" : "Convoy · behind"; this.act.convoy.setAttribute("aria-pressed", c.mode === "lead");
       this.act.strap.firstChild.textContent = c.strap ? "Strap off" : "Strap"; this.act.strap.setAttribute("aria-pressed", c.strap);
@@ -176,10 +180,15 @@ export class Hud {
     this.rpmFill.style.width = (v.rpm * 100).toFixed(0) + "%";
     this.rpm.classList.toggle("red", v.rpm > 0.92);
     this.time.textContent = fmtTime(g.clock);
-    const left = Math.max(0, g.world.length - g.s) / 1609.34; this.dist.textContent = (left >= 10 ? left.toFixed(0) : left.toFixed(1)) + " mi to go";
+    const left = Math.max(0, g.world.length - g.s) / 1609.34; if (!g.jobs) this.dist.textContent = (left >= 10 ? left.toFixed(0) : left.toFixed(1)) + " mi to go";
     this.fill.style.width = Math.min(100, g.s / g.world.length * 100).toFixed(1) + "%";
     const secs = g.world.sections, obs = secs || g.world.obstacles;
-    if (obs.length) {
+    if (g.jobs) {
+      const J = g.jobs, line = J.line(km), j = J.job; if (line !== this._obLine) { this._obLine = line; this.stage.textContent = line; }
+      { const can = !!j; if (this.skip.disabled === can) this.skip.disabled = !can; }
+      this.jobMarks.forEach((m, k) => { const q = J.list[k], st = q.state === "done" ? "done" : k === J.i && (q.state === "there" || q.state === "pull") ? "on" : k < J.i ? "skip" : ""; if (m._st !== st) { m._st = st; m.className = "ob job " + st; } });
+      this.dist.textContent = J.total.toLocaleString("en-US") + " pts";
+    } else if (obs.length) {
       const i = secs ? g.secNext || 0 : g.obNext, o = obs[i]; let line;
       const pips = o && o.rating ? " ◆" + o.rating : "";
       if (!o) line = secs ? obs[obs.length - 1].name + " · last part of the lap" : "All " + obs.length + " obstacles behind you";
