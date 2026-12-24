@@ -93,6 +93,8 @@ export class Vehicle {
     const rad = Math.PI / 180, r0 = rig.tire * 0.0127, lift = clr - rig.clr + (this.r - r0);
     const off = (d, ang) => Math.max(0.12, (d - r0 * Math.tan(ang * rad / 2)) * Math.tan(ang * rad));
     this.hApp = off(rig.fo, rig.app) + lift; this.hDep = off(rig.ro, rig.dep) + lift;
+    // a body that ends inside its own tyres (a monster truck) has no approach line to sit on: it gives the heights
+    if (rig.hNose != null) this.hApp = rig.hNose + lift; if (rig.hTail != null) this.hDep = rig.hTail + lift;
     this.hBelly = Math.max(rig.clr, (wb / 2 - r0 * Math.tan(rig.brk * rad / 4)) * Math.tan(rig.brk * rad / 2)) + lift;
     const yd = clr - this.cgH, yb = this.hBelly - this.cgH, yr = rig.roof - this.cgH - 0.02, hw = w / 2 - 0.08, zf = -(this.a + rig.fo), zr = this.b + rig.ro;
     const ybump = this.hApp - this.cgH, ytail = this.hDep - this.cgH, yhood = rig.hood - this.cgH, zm = (this.b - this.a) / 2;

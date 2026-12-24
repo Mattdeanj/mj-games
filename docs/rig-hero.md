@@ -743,3 +743,18 @@ Second pass, off road (same day; the owner: "we need big improvements still in t
   15 degrees and ended 4.5 m off line, now 6 degrees and 0.2 m; the Jimny rolled over at 40 mph, now leans 29 degrees
   and stays up. `tests/obstacles.mjs t34` passes the same four of five; Tip-Over Challenge now goes in 4H where it took
   4L and the rear locker, so obstacles are a little easier than before.
+
+## Grave Digger and the lofted-body kit (`tools/rig-hero/loft.mjs`, `gravedigger.mjs`)
+
+`loft.mjs` is the DB5 and Roadster method made reusable for the vehicles added after them: `car(id)` gives the rig's
+figures, default materials and mesh helpers; `shell({ yTop, yDeck, xDeck, yBot, ... })` gives one smooth body surface
+with `patch()` for glass, lamps and shut lines; `finish(wheel)` assembles, sizes the wheels to the tyre's exact radius
+and saves. A patch can carry vertex colours (`colour(s, y, side)`), which is how a painted body is done with no texture.
+
+Grave Digger (`grave-digger`, under More): 10,000 lb, about 1,450 hp, 66 x 43 inch tyres and the 21.8:1 drive are from
+Edmunds' test of Grave Digger 20; torque, wheelbase (3.56 m), track (2.7 m), 26 in of travel and the heights are
+estimates. `rig.hNose` / `rig.hTail` give the body's end heights because its body ends inside its own tyres, and
+`rig.cg` its centre of gravity (1.18 m). The flanks' graveyard painting is made by `gravedigger-art.py`
+(`gravedigger-art.json`) and laid on as vertex colours, one picture per side so the name reads correctly on both. The
+headlamps are red (material Daylight). The engine entry has `blower: true`, so it has the supercharger whine.
+Not built: rear steering, and the body is a first pass (the same prompt as the other rigs I modelled will go to ChatGPT).
