@@ -517,3 +517,18 @@ simulated twice, so nothing can disagree about who climbed what.
   fixed points for gear whose help is not in a number (`EXTRA`). Stock: Willys 246, Jimny 252, Wrangler 444, Bronco 439.
   The logbook keeps the lowest index that finished each trail and conquered each obstacle ("Biggest flex").
 - Garage readout: amber bar for stock, red continuing for what gear adds (hatched red for a loss), new total in red.
+- Sway bar: the front bar is `0.9` of the spring rate on an independent front and `ARB_SOLID` (0.7) on a solid one;
+  disconnected it is zero. `rigStats` gives both ramp scores (`rtiOn` connected, `rti` disconnected): Wrangler 440 and
+  610 (+39%), Bronco 460 and 560 (+22%), new Defender 290 and 380 (+31%). A softer solid-axle bar (0.5, +30%) rolled the
+  rig in three notches, so 0.7 it is.
+
+## On the MJ Games site (owner, 2026-12-23: "I would like the game on MJ games ... only ... if you're able to keep it free")
+- `tools/vercel-build.mjs` copies the game into the site, adds a Rig Hero tab to the other two games' switcher (in the
+  built pages only), points the game at the rooms function with `<meta name="rh-server" content="/api/rig">`, and
+  registers the offline worker. Trails and rig models are not fetched up front (over 100 MB): the worker keeps each one
+  the first time it loads.
+- `api/rig.ts`: the rooms as a Vercel Function (Socket.IO, WebSocket only, `/api/rig/socket.io`). On the free plan a
+  connection is cut every 300 s: the game retakes its seat and, with `revive`, reopens a room that was lost. Rooms are in
+  one instance's memory; if two friends ever land on different instances, the fix is a shared store (Redis).
+- Check before pushing a change to either: `node tools/vercel-build.mjs /tmp/vsite` then, from the game folder,
+  `SITE=/tmp/vsite FN=1 node tests/online.mjs`.

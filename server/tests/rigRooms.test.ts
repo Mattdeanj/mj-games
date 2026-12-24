@@ -107,3 +107,18 @@ test('guests are let in unless sign-in is required; a signed-in driver gets thei
   assert.match(String(join(fakeSocket('g2'))), /Unauthorized/);
   assert.equal(join(fakeSocket('u2', 'good')), undefined);
 });
+
+test('a driver whose room was lost while they were away opens it again under the same code', () => {
+  const join = setup();
+  const a = fakeSocket('a'); join(a);
+  const { code } = a.call('create', { trail: 't34', rig: 'jeep-wrangler-jl', name: 'Ann' });
+  a.fire('disconnect');
+  assert.equal(rigRoomCountForTests(), 0);
+  const a2 = fakeSocket('a2'), b = fakeSocket('b'); join(a2); join(b);
+  assert.match(b.call('join', { code, rig: 'ford-bronco' }).error, /No room/);
+  const back = a2.call('join', { code, rig: 'jeep-wrangler-jl', name: 'Ann', revive: true, trail: 't34' });
+  assert.ok(back.ok); assert.equal(back.trail, 't34'); assert.equal(back.code, code);
+  const jb = b.call('join', { code, rig: 'ford-bronco', revive: true, trail: 't9' });
+  assert.ok(jb.ok); assert.equal(jb.trail, 't34', 'a room that exists keeps its trail'); assert.equal(jb.drivers.length, 1);
+  assert.match(fakeSocketInNoRoom(join).call('join', { code: 'QQ', rig: 'ford-bronco', revive: true, trail: 't9' }).error, /No room/);
+});

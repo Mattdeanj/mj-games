@@ -16,9 +16,9 @@ const HOLD = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true };
 
 // Ramp travel index: how far one front tyre can climb a 20 degree ramp before another tyre comes off the ground, over
 // the wheelbase, times 1000. Measured with the sway bar disconnected, the way it is done for real.
-function rti(rig, gear) {
+function rti(rig, gear, connected) {
   const lifts = h => {
-    rig4.h = 0; const v = new Vehicle(rig, gear, rampWorld); v.sway = true; rig4.zEdge = -v.a + rig.wb * 0.5;
+    rig4.h = 0; const v = new Vehicle(rig, gear, rampWorld); v.sway = !connected; rig4.zEdge = -v.a + rig.wb * 0.5;
     v.place(0, 0, 0);
     for (let i = 0; i < 380; i++) { rig4.h = h * Math.min(1, i / 180); v.step(1 / 60, HOLD); }
     rig4.h = 0;
@@ -47,7 +47,7 @@ export function rigStats(rig, gearIds) {
     hp, lbft: Math.round(rig.lbft * boost), lb, p2w: Math.round(hp / (lb / 2000)),
     gc: Math.round(v.clr / 0.0254 * 10) / 10,
     app: angle(rig.fo, v.hApp, v.r), brk: angle(rig.wb / 2, v.hBelly, v.r, true), dep: angle(rig.ro, v.hDep, v.r),
-    tire, travel: Math.round(v.travel * 39.37 * 10) / 10, rti: rti(rig, gear),
+    tire, travel: Math.round(v.travel * 39.37 * 10) / 10, rti: rti(rig, gear), rtiOn: rti(rig, gear, true),
     float: Math.round(100 / (v.mass * 9.81 / 4 / (v.r * v.r) * (0.4445 * 0.4445 / 5980))),
     wb: Math.round(rig.wb * 39.37), axles: rig.ax
   };

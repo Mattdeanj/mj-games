@@ -2,13 +2,16 @@
 // Each browser drives its own rig and tells the room where it is; this file only connects, asks and passes on.
 // Where the server is: ?server=https://host[/base], else <meta name="rh-server" content="...">, else the site
 // the page came from when that site is the game server (the page lives under /client/games/rig-hero/).
+// The meta tag may hold a path on the same site ("/api/rig": the MJ Games site, where the rooms run as a function).
 // A copy with no server (the offline copy, a plain file host) has no online convoy: serverBase() is "".
+// Only a WebSocket is used: on a host that runs several copies of the server, each long-poll request could reach a
+// different copy, while a socket stays on one.
 const TIMEOUT = 8000;
 
 export function serverBase(params) {
   const clean = s => String(s || "").trim().replace(/\/+$/, "");
   const q = params && params.get("server"); if (q) return /^https?:\/\//.test(q) ? clean(q) : "";
-  const m = document.querySelector('meta[name="rh-server"]'); if (m && m.content) return clean(m.content);
+  const m = document.querySelector('meta[name="rh-server"]'); if (m && m.content) return clean(new URL(m.content, location.href).href);
   const i = location.pathname.indexOf("/client/games/rig-hero");
   return i >= 0 && /^https?:$/.test(location.protocol) ? location.origin + location.pathname.slice(0, i) : "";
 }
@@ -16,14 +19,7 @@ export function serverBase(params) {
 function token() { try { const s = JSON.parse(localStorage.getItem("naval-warfare-auth") || "null"); return s && s.token ? s.token : ""; } catch (e) { return ""; } }
 
 let lib = null;
-function library(base) {
-  if (window.io) return Promise.resolve();
-  return lib || (lib = new Promise((res, rej) => {
-    const s = document.createElement("script"); s.src = base + "/socket.io/socket.io.js";
-    s.onload = () => res(); s.onerror = () => { lib = null; rej(new Error("Can't reach the game server.")); };
-    document.head.append(s);
-  }));
-}
+function library() { return lib || (lib = import("../vendor/socket.io.esm.min.js").catch(e => { lib = null; throw new Error("Can't load the online part of the game."); })); }
 
 export class Net {
   constructor(base) {
@@ -32,9 +28,9 @@ export class Net {
   }
   async open() {
     if (this.sock) return;
-    await library(this.base);
+    const { io } = await library();
     const u = new URL(this.base), path = u.pathname.replace(/\/+$/, "") + "/socket.io";
-    const sock = this.sock = window.io(u.origin + "/rig", { path, auth: cb => cb({ token: token() }), transports: ["websocket", "polling"] });
+    const sock = this.sock = io(u.origin + "/rig", { path, auth: cb => cb({ token: token() }), transports: ["websocket"] });
     sock.on("rig:joined", d => this.onJoined && this.onJoined(d));
     sock.on("rig:left", d => this.onLeft && this.onLeft(d.id));
     sock.on("rig:state", (id, a) => this.onState && this.onState(id, a));
@@ -43,7 +39,7 @@ export class Net {
     // after a dropped connection the server has forgotten this driver: take the seat again
     sock.on("connect", () => {
       const again = this.code && !this.up; this.up = true;
-      if (again) this._ask("join", Object.assign({ code: this.code }, this.info)).then(r => {
+      if (again) this._ask("join", Object.assign({ code: this.code, revive: true, trail: this.trail }, this.info)).then(r => {
         if (r.error) { this.code = ""; if (this.onLink) this.onLink(false, r.error); return; }
         this.you = r.you; if (this.onRoster) this.onRoster(r.drivers); if (this.onLink) this.onLink(true);
       });

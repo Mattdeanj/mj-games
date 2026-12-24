@@ -230,7 +230,8 @@ export class Vehicle {
     this.wade = wade;
 
     // ---- 2. springs, dampers, anti-roll bars -> load on each tyre
-    const arbF = this.sway ? 0 : W[0].k * 0.9, arbR = W[2].k * 0.28;
+    // the front anti-roll (sway) bar: disconnected it is gone. A solid axle's bar is the lighter one, as fitted for real
+    const arbF = this.sway ? 0 : W[0].k * (this.solidF ? ARB_SOLID : 0.9), arbR = W[2].k * 0.28;
     for (let i = 0; i < 4; i++) {
       const wh = W[i];
       if (!wh.contact) continue;
@@ -582,6 +583,7 @@ export class Vehicle {
   stuck(input) { return Math.abs(input.drive) > 0.4 && Math.abs(this.fwdSpeed) < 0.25; }
 }
 
+const ARB_SOLID = 0.7;                   // a solid front axle's sway bar, as a share of the spring rate (0.9 on an independent front)
 const ROLL_SOLID = 0.5;                  // a solid axle's side-to-side stiffness, as a share of an independent one's
 const GP_REF = 0.4445 * 0.4445 / 5980;   // 1 / (load per tyre over radius squared) for the reference rig
 const BOARD = { mu: 1.05, rr: 0.02, soft: 0, air: 0, float: 0, lat: 1, drop: 0.1, terrain: null };

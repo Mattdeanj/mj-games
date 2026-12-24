@@ -18,10 +18,19 @@ const { chromium } = pw.default || pw;
 const [trail = "t34", shot = ""] = process.argv.slice(2);
 const [VW, VH] = (process.env.VIEW || "640x360").split("x").map(Number), QUALITY = process.env.QUALITY || "low";
 
-const web = await serve();
-const hs = http.createServer(); const io = new Server(hs); attachRigRooms(io.of("/rig"));
+// SITE=<folder>: drive the built MJ Games site (node tools/vercel-build.mjs <folder>) instead of the source page.
+// FN=1: run the rooms as the Vercel function does (api/rig.ts, WebSocket at /api/rig/socket.io).
+let web, hs, io, server;
+if (process.env.SITE) {
+  const fs = await import("node:fs"), root = path.resolve(process.env.SITE), TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".webp": "image/webp", ".jpg": "image/jpeg", ".png": "image/png", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json" };
+  const st = http.createServer((req, res) => { let p = decodeURIComponent(req.url.split("?")[0]); if (p.endsWith("/")) p += "index.html"; const f = path.join(root, p); if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end("not found"); } res.writeHead(200, { "content-type": TYPES[path.extname(f)] || "application/octet-stream" }); fs.createReadStream(f).pipe(res); });
+  await new Promise(r => st.listen(0, "127.0.0.1", r));
+  web = { url: "http://127.0.0.1:" + st.address().port + "/client/games/rig-hero/", close: () => st.close() };
+} else web = await serve();
+if (process.env.FN) { hs = require(path.join(repo, "api/rig.ts")).default; io = { close() {} }; }
+else { hs = http.createServer(); io = new Server(hs); attachRigRooms(io.of("/rig")); }
 await new Promise(r => hs.listen(0, "127.0.0.1", r));
-const server = "http://127.0.0.1:" + hs.address().port;
+server = "http://127.0.0.1:" + hs.address().port + (process.env.FN ? "/api/rig" : "");
 
 const b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 const errs = [];

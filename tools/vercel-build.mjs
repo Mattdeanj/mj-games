@@ -54,6 +54,25 @@ edit("index.html", (t) => {
 });
 edit("client/games/mud-steel-glory/index.html", (t) => swap(t, "</body>", "  " + register + "\n  </body>", "Mud, Steel & Glory </body>"));
 
+// Rig Hero: the driving game, a standalone page that borrows Mud, Steel & Glory's art from next door. It gets a tab
+// in the other two games' switcher, and its online convoy talks to the rooms function (api/rig.ts) on this same site.
+const rhSrc = path.join(repo, "client/games/rig-hero"), rhOut = path.join(out, "client/games/rig-hero");
+for (const part of ["index.html", "manifest.webmanifest", "css", "js", "vendor", "textures", "models", "data", "icons"]) fs.cpSync(path.join(rhSrc, part), path.join(rhOut, part), { recursive: true });
+edit("client/games/rig-hero/index.html", (t) => {
+  t = swap(t, '<link rel="manifest"', '<meta name="rh-server" content="/api/rig" />\n    <link rel="manifest"', "Rig Hero manifest link");
+  return swap(t, "</body>", "  " + register + "\n  </body>", "Rig Hero </body>");
+});
+const rigTab = (t, href, what) => {
+  const m = t.match(/^(\s*)<a class="mj-tab" href="[^"]*"[^>]*>Mud, Steel &amp; Glory<\/a>$/m);
+  if (!m) throw new Error("vercel-build: couldn't find the game tabs in " + what);
+  return t.replace(m[0], m[0] + "\n" + m[1] + '<a class="mj-tab" href="' + href + '">Rig Hero</a>');
+};
+edit("index.html", (t) => rigTab(t, "client/games/rig-hero/", "Naval Warfare"));
+edit("client/games/mud-steel-glory/index.html", (t) => rigTab(t, "../rig-hero/", "Mud, Steel & Glory"));
+// Rig Hero's trails and rig models are big (over 100 MB together): the worker does not fetch them up front. It keeps
+// each one the first time a player loads it, so a trail already driven still opens with no connection.
+const tooBigToPrefetch = (f) => /^\/client\/games\/rig-hero\/(data|models)\//.test(f) && !/\/data\/(catalog|index)\.json$/.test(f);
+
 // Every file, for the worker to keep (iOS reads launch screens itself, once).
 const files = [];
 (function walk(d) {
@@ -62,12 +81,12 @@ const files = [];
     if (fs.statSync(p).isDirectory()) walk(p); else files.push("/" + path.relative(out, p).split(path.sep).join("/"));
   }
 })(out);
-const keep = files.filter((f) => !f.startsWith("/client/assets/app-icon/splash/"));
+const keep = files.filter((f) => !f.startsWith("/client/assets/app-icon/splash/") && !tooBigToPrefetch(f));
 const hash = crypto.createHash("sha1");
-for (const f of keep) hash.update(f).update(fs.readFileSync(path.join(out, f)));
+for (const f of files) if (!f.startsWith("/client/assets/app-icon/splash/")) hash.update(f).update(fs.readFileSync(path.join(out, f)));
 const version = hash.digest("hex").slice(0, 12);
 
-fs.writeFileSync(path.join(out, "offline-sw.js"), `/* MJ Games offline worker (tools/vercel-build.mjs). Keeps both games on the device. */
+fs.writeFileSync(path.join(out, "offline-sw.js"), `/* MJ Games offline worker (tools/vercel-build.mjs). Keeps the games on the device. */
 const VERSION = ${JSON.stringify(version)};
 const PREFIX = 'mj-offline-';
 const CACHE = PREFIX + VERSION;
@@ -105,6 +124,9 @@ function withTimeout(promise, ms) {
 }
 
 const isPicture = (p) => /\\.(png|jpe?g|webp|gif|svg|ico|woff2?|mp3|ogg|wav)$/i.test(p);
+// Rig Hero's trails, rig models and libraries: large, and they only change with a deploy. Saved copy first; a
+// first load goes to the network with no time limit and is kept.
+const isBig = (p) => /^\\/client\\/games\\/rig-hero\\/(data|models|textures|vendor)\\//.test(p);
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
@@ -118,6 +140,13 @@ self.addEventListener('fetch', (event) => {
     if (isPicture(cacheKey)) {
       const hit = await cache.match(cacheKey);
       if (hit) return hit;
+    }
+    if (isBig(cacheKey)) {
+      const hit = await cache.match(cacheKey);
+      if (hit) return hit;
+      const response = await fetch(request);
+      if (response.ok && response.type === 'basic') cache.put(cacheKey, response.clone());
+      return response;
     }
     // Pages, code and rules: a fresh copy when online (kept), the saved one when offline or slow.
     try {

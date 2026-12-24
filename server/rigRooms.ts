@@ -98,7 +98,15 @@ export function handleRig(socket: RigSocket, ev: string, p: Json): Json {
     }
     case 'join': {
       const code = typeof p.code === 'string' ? p.code.toUpperCase().replace(/[^A-Z]/g, '') : '';
-      const room = rooms.get(code);
+      let room = rooms.get(code);
+      // A driver coming back after a dropped connection finds the room gone if they were the last one in it, or if the
+      // host that held it was restarted (on a serverless host a connection lasts minutes). They open it again as it was.
+      if (!room && p.revive && code.length === 4 && idOk(p.trail, /^t\d{1,3}$/) && idOk(p.rig, /^[a-z0-9-]{1,40}$/)) {
+        sweep();
+        if (rooms.size >= MAX_ROOMS) return { error: 'The server is full right now. Try again in a few minutes.' };
+        room = { code, trail: p.trail, drivers: new Map(), created: now(), updated: now(), nextId: 1 };
+        rooms.set(code, room);
+      }
       if (!room) return { error: 'No room with that code. Check it with whoever is hosting.' };
       // the trail is known once the code is: a joiner asks first, loads that trail, then takes the seat
       if (p.peek) return { ok: true, code, trail: room.trail, drivers: [...room.drivers.values()].map(publicDriver), full: room.drivers.size >= RIG_MAX_DRIVERS };
