@@ -1,0 +1,488 @@
+// Draws the ground: detailed 1 m tiles along the trail, 16 m tiles around them, one coarse sheet to the horizon.
+// Coarser layers are pushed down under finer ones that are showing, so they never poke through.
+import * as THREE from "../vendor/three.module.min.js";
+import { DIRT, ROCK, SAND, MUD, SNOW, GRASS, GRAVEL, BED } from "./surfaces.js";
+
+const lin = c => Math.pow(c / 255, 2.2);
+const L = (r, g, b) => [lin(r), lin(g), lin(b)];
+// Ground colours by landscape (sRGB bytes): dirt, rock, sand, mud, snow, grass, gravel, creek bed
+export const PALETTES = {
+  slickrock: { cls: [L(168, 116, 86), L(226, 176, 142), L(214, 152, 108), L(84, 56, 40), L(240, 242, 248), L(138, 132, 84), L(180, 140, 112), L(120, 92, 70)], far: L(196, 138, 104), cliff: L(190, 124, 92), veg: L(96, 104, 62), tint: 0.5, band: 1.0 },
+  desert:    { cls: [L(150, 118, 88), L(150, 126, 110), L(206, 176, 132), L(82, 60, 44), L(240, 242, 248), L(140, 134, 84), L(166, 148, 124), L(118, 100, 80)], far: L(170, 140, 108), cliff: L(134, 108, 92), veg: L(104, 110, 66), tint: 0.55, band: 0.5 },
+  alpine:    { cls: [L(112, 90, 68), L(136, 132, 128), L(180, 160, 128), L(66, 50, 38), L(242, 244, 250), L(104, 128, 66), L(140, 132, 122), L(104, 100, 92)], far: L(96, 112, 84), cliff: L(128, 124, 122), veg: L(52, 78, 48), tint: 0.5, band: 0.15 },
+  sierra:    { cls: [L(128, 104, 80), L(176, 172, 164), L(200, 184, 150), L(72, 54, 40), L(242, 244, 250), L(112, 128, 70), L(160, 152, 138), L(120, 116, 106)], far: L(120, 124, 100), cliff: L(170, 166, 158), veg: L(58, 82, 50), tint: 0.5, band: 0.1 },
+  forest:    { cls: [L(104, 80, 56), L(124, 118, 108), L(176, 152, 112), L(64, 46, 32), L(242, 244, 250), L(86, 122, 58), L(138, 126, 110), L(96, 88, 74)], far: L(66, 98, 60), cliff: L(118, 110, 100), veg: L(46, 82, 42), tint: 0.5, band: 0.2 },
+  pine:      { cls: [L(128, 104, 74), L(132, 124, 112), L(214, 196, 152), L(70, 52, 36), L(242, 244, 250), L(104, 132, 66), L(160, 148, 126), L(110, 100, 82)], far: L(84, 110, 66), cliff: L(126, 116, 104), veg: L(58, 92, 48), tint: 0.5, band: 0.1 },
+  prairie:   { cls: [L(120, 96, 66), L(140, 130, 116), L(196, 172, 128), L(68, 50, 34), L(242, 244, 250), L(128, 140, 70), L(156, 142, 120), L(104, 94, 78)], far: L(124, 136, 78), cliff: L(134, 122, 106), veg: L(76, 104, 50), tint: 0.55, band: 0.2 }
+};
+// how each class reads to the shader: [rockiness, smooth-sand, gloss, -]
+// and what it is made of: [wet, snow, grass, loose stone]
+const KLS = [[0, 0, 0, 0.22], [0, 0, 0, 0], [0, 0, 0, 0], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1], [0.55, 0, 0, 0.75]];
+const MAT = [[0.25, 0.2, 0, 0], [1, 0, 0.05, 0], [0, 1, 0, 0], [0.1, 0.5, 0.7, 0], [0, 0.9, 0.5, 0], [0.1, 0.3, 0, 0], [0.5, 0.2, 0, 0], [0.6, 0.2, 0.6, 0]];
+
+function hash2(x, z) { let h = Math.imul(x | 0, 374761393) ^ Math.imul(z | 0, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+function vnoise(x, z) {
+  const ix = Math.floor(x), iz = Math.floor(z); let fx = x - ix, fz = z - iz; fx = fx * fx * (3 - 2 * fx); fz = fz * fz * (3 - 2 * fz);
+  const a = hash2(ix, iz), b = hash2(ix + 1, iz), c = hash2(ix, iz + 1), d = hash2(ix + 1, iz + 1);
+  return (a + (b - a) * fx) * (1 - fz) + (c + (d - c) * fx) * fz;
+}
+
+function detailTexture() {
+  // R fine grain, G soft blotches, B cracks, A pebbles. Tiles.
+  const n = 256, c = document.createElement("canvas"); c.width = c.height = n;
+  const g = c.getContext("2d"), img = g.createImageData(n, n), d = img.data;
+  const per = (x, z, s) => { // tiling value noise
+    const f = n / s, X = x / s, Z = z / s, ix = Math.floor(X), iz = Math.floor(Z); let fx = X - ix, fz = Z - iz; fx = fx * fx * (3 - 2 * fx); fz = fz * fz * (3 - 2 * fz);
+    const w = (a, b) => hash2(((a % f) + f) % f + s * 131, ((b % f) + f) % f);
+    return (w(ix, iz) + (w(ix + 1, iz) - w(ix, iz)) * fx) * (1 - fz) + (w(ix, iz + 1) + (w(ix + 1, iz + 1) - w(ix, iz + 1)) * fx) * fz;
+  };
+  for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) {
+    const o = (z * n + x) * 4;
+    const grain = per(x, z, 2) * 0.5 + per(x, z, 4) * 0.3 + hash2(x, z) * 0.2;
+    const blot = per(x, z, 32) * 0.6 + per(x, z, 16) * 0.4;
+    const cr = Math.abs(per(x, z, 16) * 0.6 + per(x, z, 8) * 0.4 - 0.5); const crack = Math.min(1, cr * 9);
+    const peb = Math.pow(per(x, z, 4) * 0.6 + per(x, z, 8) * 0.4, 3) * 2.2;
+    d[o] = grain * 255; d[o + 1] = blot * 255; d[o + 2] = crack * 255; d[o + 3] = Math.min(1, peb) * 255;
+  }
+  g.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.premultiplyAlpha = false;
+  return t;
+}
+
+// Slopes of two tiling height fields, for light to catch: RG broken rock, BA lumps and stones.
+function bumpTexture() {
+  const n = 256, d = new Uint8Array(n * n * 4);
+  const per = (x, z, s, k) => {
+    const f = n / s, X = x / s, Z = z / s, ix = Math.floor(X), iz = Math.floor(Z); let fx = X - ix, fz = Z - iz; fx = fx * fx * (3 - 2 * fx); fz = fz * fz * (3 - 2 * fz);
+    const w = (a, b) => hash2(((a % f) + f) % f + s * 57 + k, ((b % f) + f) % f + k * 13);
+    return (w(ix, iz) + (w(ix + 1, iz) - w(ix, iz)) * fx) * (1 - fz) + (w(ix, iz + 1) + (w(ix + 1, iz + 1) - w(ix, iz + 1)) * fx) * fz;
+  };
+  const rock = new Float32Array(n * n), lump = new Float32Array(n * n);
+  for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) {
+    const ridge = v => 1 - Math.abs(v * 2 - 1);
+    rock[z * n + x] = ridge(per(x, z, 32, 1)) * 0.5 + ridge(per(x, z, 16, 2)) * 0.3 + per(x, z, 8, 3) * 0.14 + per(x, z, 4, 4) * 0.06;
+    lump[z * n + x] = Math.pow(per(x, z, 8, 5), 2) * 0.55 + per(x, z, 16, 6) * 0.3 + per(x, z, 4, 7) * 0.15;
+  }
+  const at = (a, x, z) => a[((z + n) % n) * n + (x + n) % n];
+  for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) {
+    const o = (z * n + x) * 4, e = v => Math.max(0, Math.min(255, 127.5 + v * 127.5));
+    d[o] = e((at(rock, x + 1, z) - at(rock, x - 1, z)) * 5); d[o + 1] = e((at(rock, x, z + 1) - at(rock, x, z - 1)) * 5);
+    d[o + 2] = e((at(lump, x + 1, z) - at(lump, x - 1, z)) * 5); d[o + 3] = e((at(lump, x, z + 1) - at(lump, x, z - 1)) * 5);
+  }
+  const t = new THREE.DataTexture(d, n, n, THREE.RGBAFormat); t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.premultiplyAlpha = false;
+  return t;
+}
+
+// Photos of real ground, one layer per ground type (textures/README.md). Each is a photo divided by its own
+// average, so it puts real grain on the ground's colour and leaves the colour to the trail. Grey until it loads.
+const PHOTO_N = 512, PHOTO_LAYERS = 8;
+function photoTexture() {
+  const t = new THREE.DataArrayTexture(new Uint8Array([128, 128, 128, 255]), 1, 1, 1);
+  t.format = THREE.RGBAFormat; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true;
+  const img = new Image();
+  img.onload = () => {
+    if (t.gone || img.width !== PHOTO_N || img.height !== PHOTO_N * PHOTO_LAYERS) return;
+    const c = document.createElement("canvas"); c.width = PHOTO_N; c.height = PHOTO_N * PHOTO_LAYERS;
+    const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(img, 0, 0);
+    const full = new THREE.DataArrayTexture(new Uint8Array(x.getImageData(0, 0, c.width, c.height).data.buffer), PHOTO_N, PHOTO_N, PHOTO_LAYERS);
+    full.format = THREE.RGBAFormat; full.wrapS = full.wrapT = THREE.RepeatWrapping; full.generateMipmaps = true;
+    full.minFilter = THREE.LinearMipmapLinearFilter; full.magFilter = THREE.LinearFilter; full.anisotropy = 4; full.needsUpdate = true;
+    t.swap && t.swap(full);
+  };
+  img.src = new URL("../textures/ground.jpg", import.meta.url).href;
+  return t;
+}
+
+export class TerrainView {
+  constructor(scene, world, colorImg, photos = true) {
+    this.scene = scene; this.world = world; this.meta = world.meta;
+    this.pal = PALETTES[this.meta.biome] || PALETTES.forest;
+    this.colorImg = colorImg;       // {data,w,h} of the satellite picture, or null
+    if (colorImg) {
+      // its mean, so the picture tints the ground types rather than replacing them
+      let r = 0, g = 0, b = 0, n = 0; const d = colorImg.data;
+      for (let i = 0; i < d.length; i += 4 * 37) { r += lin(d[i]); g += lin(d[i + 1]); b += lin(d[i + 2]); n++; }
+      this.cmean = [r / n, g / n, b / n];
+    }
+    this.detail = detailTexture(); this.bump = bumpTexture();
+    if (photos) { this.photo = { value: photoTexture() }; this.photo.value.swap = full => { this.photo.value.dispose(); this.photo.value = full; }; }
+    // the sun and sky the wet and snowy ground shines with (the game sets these from its sky)
+    this.light = { sun: { value: new THREE.Vector3(0.5, 0.6, 0.5).normalize() }, sunCol: { value: new THREE.Color(1, 0.92, 0.8) }, sky: { value: new THREE.Color(0.6, 0.72, 0.9) }, rain: { value: 0 } };
+    // the picture of tyre tracks around the rig (the game supplies it)
+    this.track = { tex: { value: null }, o: { value: new THREE.Vector3(0, 0, 0) }, bind: () => { this.track.uo.value = this.track.o.value; }, uo: { value: null } };
+    this.track.uo.value = this.track.o.value;
+    this.mat = this._material(1);
+    this.matFar = this._material(0);
+    this.group = new THREE.Group(); scene.add(this.group);
+    this.active = new Map();          // near tiles being drawn: key -> {mesh, lod, tile}
+    this.midMesh = new Map();
+    this.queue = [];
+    this.onActive = null;             // callback(tile, on) for the scenery
+    this._tint = [0, 0, 0];
+    this._buildFar();
+    for (const t of world.mid.values()) this._buildMid(t);
+    this._depressFar();
+  }
+
+  _material(near) {
+    const m = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const tex = this.detail, bump = this.bump, band = this.pal.band, L = this.light;
+    if (near) { m.defines = { RH_NEAR: 1 }; if (this.photo) m.defines.RH_PHOTO = 1; }
+    m.onBeforeCompile = sh => {
+      sh.uniforms.uDetail = { value: tex }; sh.uniforms.uBump = { value: bump }; sh.uniforms.uBand = { value: band };
+      if (this.photo) { sh.uniforms.uPhoto = this.photo; sh.uniforms.uRockL = { value: this.meta.biome === "slickrock" || this.meta.biome === "desert" ? 1 : 0 }; }
+      sh.uniforms.uTrack = this.track.tex; sh.uniforms.uTrackO = this.track.uo;
+      sh.uniforms.uSun = L.sun; sh.uniforms.uSunCol = L.sunCol; sh.uniforms.uSkyCol = L.sky; sh.uniforms.uRain = L.rain;
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aMat;\nattribute vec4 aCls;\nvarying vec4 vMat;\nvarying vec4 vCls;\nvarying vec3 vWp;")
+        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvMat = aMat;\nvCls = aCls;\nvWp = (modelMatrix * vec4(position, 1.0)).xyz;");
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n#ifdef RH_PHOTO\nuniform sampler2DArray uPhoto;\nuniform float uRockL;\n#endif\nuniform sampler2D uDetail;\nuniform sampler2D uBump;\nuniform sampler2D uTrack;\nuniform vec3 uTrackO;\nuniform float uBand;\nuniform vec3 uSun;\nuniform vec3 uSunCol;\nuniform vec3 uSkyCol;\nuniform float uRain;\nvarying vec4 vMat;\nvarying vec4 vCls;\nvarying vec3 vWp;")
+        .replace("#include <color_fragment>", `#include <color_fragment>
+          float rhDist = length(vWp - cameraPosition);
+          float nearK = 1.0 - smoothstep(18.0, 90.0, rhDist);
+          float closeK = 1.0 - smoothstep(8.0, 45.0, rhDist);
+          vec4 d1 = texture2D(uDetail, vWp.xz * 0.61);
+          vec4 d2 = texture2D(uDetail, vWp.xz * 0.073 + 0.37);
+          vec4 d3 = texture2D(uDetail, vWp.xz * 0.0091 + 0.11);
+          // what the ground is here: x wet (mud, creek bed), y snow, z grass, w loose stone
+          float wetK = vCls.x, snowK = vCls.y, grassK = vCls.z, gravK = vCls.w, rockK = vMat.x;
+          float sandK = vMat.y * (1.0 - snowK) * (1.0 - wetK);
+          vec2 rhN = vec2(0.0); float rhSpec = 0.0, rhShine = 28.0, rhSpark = 0.0, rhPud = 0.0;
+          {
+            vec3 c = diffuseColor.rgb;
+            float grain = mix(1.0, 0.8 + 0.4 * d1.r, nearK);
+            float blotch = 0.9 + 0.2 * d2.g;
+            float far = 0.9 + 0.2 * d3.g;
+            // rock: joints at two sizes, bedding that runs level across the slope, pale lichen and dark water stain
+            float crack = mix(1.0, 0.76 + 0.24 * d2.b, rockK * 0.8) * mix(1.0, 0.6 + 0.4 * d1.b, rockK * nearK * 0.6);
+            float bandv = texture2D(uDetail, vec2(vWp.y * 0.19 + d3.g * 0.6, vWp.y * 0.023)).g;
+            float band = mix(1.0, 0.84 + 0.32 * bandv, rockK * uBand);
+            float pebble = mix(1.0, 1.0 - 0.45 * d1.a, (1.0 - vMat.y) * (1.0 - rockK * 0.5) * (1.0 - grassK) * (1.0 - wetK * 0.6) * nearK);
+            c *= grain * blotch * far * crack * band * pebble;
+            c = mix(c, c * vec3(0.84, 0.9, 0.8) + 0.015, rockK * smoothstep(0.58, 0.78, d3.g * 0.45 + d2.g * 0.55) * 0.45);
+            c *= mix(1.0, 0.8, rockK * smoothstep(0.42, 0.25, d3.r * 0.5 + d2.r * 0.5) * 0.6);
+            // plain dirt: drier pale patches, damp dark ones, and a scatter of pale stones and litter
+            float dirtK = clamp(1.0 - rockK - sandK - wetK - snowK - grassK - max(gravK - 0.25, 0.0) * 1.3, 0.0, 1.0);
+            c = mix(c, c * vec3(1.22, 1.16, 1.05), dirtK * smoothstep(0.5, 0.75, d2.g * 0.6 + d3.r * 0.4) * 0.6);
+            c *= mix(1.0, 0.8, dirtK * smoothstep(0.45, 0.25, d2.r) * 0.7);
+            c = mix(c, c * vec3(1.7, 1.5, 1.2) + 0.01, dirtK * nearK * step(0.78, d1.a) * step(0.5, d1.g) * 0.55);
+            // loose stone: each stone its own shade, some warm, some grey
+            c *= mix(1.0, 0.66 + 0.7 * d1.a, gravK * nearK);
+            c = mix(c, c * vec3(1.1, 1.0, 0.9), gravK * d2.r * 0.45);
+            // grass: blades, dry straw patches and darker lush ones
+            #ifdef RH_NEAR
+            float blade = texture2D(uDetail, vec2(vWp.x * 2.3 + vWp.z * 0.4, vWp.z * 0.33 - vWp.x * 0.06)).r;
+            c *= mix(1.0, 0.68 + 0.64 * blade, grassK * nearK);
+            #endif
+            c = mix(c, c * vec3(1.28, 1.12, 0.68), grassK * smoothstep(0.5, 0.78, d2.g) * 0.5);
+            c = mix(c, c * vec3(0.72, 0.9, 0.7), grassK * smoothstep(0.5, 0.22, d3.g) * 0.5);
+            // sand: wind ripples that catch the light
+            float ph = vWp.x * 5.1 + vWp.z * 3.3 + d2.g * 9.0, ripK = sandK * nearK * 0.7;
+            c *= mix(1.0, 0.95 + 0.1 * sin(ph), ripK);
+            rhN -= vec2(5.1, 3.3) * cos(ph) * 0.05 * ripK;
+            // mud: standing water in the low spots, churned and lumpy between them
+            rhPud = wetK * smoothstep(0.46, 0.36, d2.g + (d3.g - 0.5) * 0.3) * (1.0 - gravK);
+            c *= mix(1.0, 0.7, rhPud);
+            c = mix(c, c * vec3(1.25, 1.14, 1.0), wetK * (1.0 - rhPud) * smoothstep(0.55, 0.75, d2.g) * 0.7);
+            c *= mix(1.0, 0.82 + 0.36 * d1.g, wetK * (1.0 - rhPud) * nearK);
+            // snow: wind drifts, a cold tint in the hollows
+            c = mix(c, c * vec3(0.9, 0.94, 1.0), snowK * smoothstep(0.6, 0.3, d2.g) * 0.7);
+            #ifdef RH_PHOTO
+            // real ground: the photo for whatever is underfoot, read only for the types that are here
+            { vec2 pu = vWp.xz * 0.34, px = dFdx(pu), py = dFdy(pu); vec3 pc = vec3(0.0); float pw = 0.0, k;
+              k = rockK * (1.0 - snowK); if (k > 0.02) { pc += k * textureGrad(uPhoto, vec3(pu * 0.55, uRockL), px * 0.55, py * 0.55).rgb; pw += k; }
+              k = sandK * (1.0 - rockK); if (k > 0.02) { pc += k * textureGrad(uPhoto, vec3(pu, 5.0), px, py).rgb; pw += k; }
+              k = wetK * (1.0 - gravK); if (k > 0.02) { pc += k * textureGrad(uPhoto, vec3(pu * 0.8, 6.0), px * 0.8, py * 0.8).rgb; pw += k; }
+              k = snowK; if (k > 0.02) { pc += k * mix(vec3(0.502), textureGrad(uPhoto, vec3(pu * 0.7, 7.0), px * 0.7, py * 0.7).rgb, 0.5); pw += k; }
+              k = grassK; if (k > 0.02) { pc += k * textureGrad(uPhoto, vec3(pu, 4.0), px, py).rgb; pw += k; }
+              k = min(gravK, 1.0) * (1.0 - rockK) * (1.0 - snowK); if (k > 0.02) { pc += k * textureGrad(uPhoto, vec3(pu * 1.3, 3.0), px * 1.3, py * 1.3).rgb; pw += k; }
+              k = dirtK; if (k > 0.02) { pc += k * textureGrad(uPhoto, vec3(pu * 1.1, 2.0), px * 1.1, py * 1.1).rgb; pw += k; }
+              float pk = min(pw, 1.0) * (1.0 - smoothstep(30.0, 110.0, rhDist));
+              c *= mix(vec3(1.0), pc / max(pw, 0.001) * 1.992, pk); }
+            #endif
+            // tyre marks on the worn line
+            float tr = vMat.w * (0.55 + 0.45 * d2.r);
+            c *= 1.0 - 0.3 * tr * (0.6 + 0.4 * sin(vWp.x * 1.3) * sin(vWp.z * 1.7));
+            #ifndef RH_NEAR
+            // far country: broad patches of light and dark, bedding on the bare slopes, and the clumped look of tree cover
+            { vec4 f1 = texture2D(uDetail, vWp.xz * 0.0023 + 0.5), f2 = texture2D(uDetail, vWp.xz * 0.019);
+              c *= 0.86 + 0.28 * f1.g;
+              float green = smoothstep(0.0, 0.06, c.g - max(c.r, c.b) * 0.98);
+              c *= mix(1.0, 0.62 + 0.7 * smoothstep(0.35, 0.65, f2.r * 0.5 + f2.a * 0.5), green * 0.8);
+              c *= mix(1.0, 0.86 + 0.28 * texture2D(uDetail, vec2(vWp.y * 0.021 + f1.g * 0.3, vWp.y * 0.003)).g, (1.0 - green) * 0.8); }
+            #endif
+            diffuseColor.rgb = c;
+            #ifdef RH_NEAR
+            vec4 b1 = texture2D(uBump, vWp.xz * 0.43);
+            vec4 b2 = texture2D(uBump, vWp.xz * 0.097 + 0.21);
+            vec2 rk = (b1.rg - 0.5) * 0.9 + (b2.rg - 0.5) * 1.5, lp = (b1.ba - 0.5) * 1.2 + (b2.ba - 0.5) * 0.6;
+            rhN -= (rk * rockK * 1.1 + lp * (0.3 + gravK * 1.0 + wetK * (1.0 - rhPud) * 1.1 + snowK * 0.2 + grassK * 0.5) * (1.0 - rockK * 0.7)) * nearK;
+            #endif
+            // tyre tracks: pressed-in ruts catch the light on their walls, hold water in mud, and prints stain hard ground
+            {
+              vec2 tuv = (vWp.xz - uTrackO.xy) * uTrackO.z;
+              if (tuv.x > 0.002 && tuv.y > 0.002 && tuv.x < 0.998 && tuv.y < 0.998) {
+                float e = uTrackO.z * 0.14;
+                vec2 t0 = texture2D(uTrack, tuv).rg;
+                float tx = texture2D(uTrack, tuv + vec2(e, 0.0)).r - texture2D(uTrack, tuv - vec2(e, 0.0)).r, tz = texture2D(uTrack, tuv + vec2(0.0, e)).r - texture2D(uTrack, tuv - vec2(0.0, e)).r;
+                float deep = wetK + snowK * 0.9 + sandK * 0.8 + (1.0 - wetK - snowK - sandK) * 0.45;
+                rhN += vec2(tx, tz) * deep * 1.5;
+                vec3 floorTone = mix(vec3(0.8), vec3(0.74, 0.82, 0.95), snowK); floorTone = mix(floorTone, vec3(0.58), wetK);
+                diffuseColor.rgb *= mix(vec3(1.0), floorTone, t0.r * deep);
+                rhPud = max(rhPud, t0.r * wetK * 0.75);
+                diffuseColor.rgb *= 1.0 - t0.g * 0.55;
+              }
+            }
+            // rain: everything darkens and shines, and water stands in the low spots of bare ground
+            if (uRain > 0.0) { float rp = uRain * (1.0 - snowK) * (1.0 - grassK * 0.7) * smoothstep(0.42, 0.3, d2.g + (d3.g - 0.5) * 0.3) * (1.0 - rockK * 0.6); rhPud = max(rhPud, rp); diffuseColor.rgb *= 1.0 - uRain * 0.28 * (1.0 - snowK); }
+            rhSpec = uRain * 0.3 * (1.0 - snowK) + wetK * (0.3 + 0.7 * rhPud) + snowK * 0.1 + sandK * 0.04;
+            rhShine = mix(26.0, 220.0, rhPud);
+            rhSpark = (snowK * 1.0 + sandK * 0.35) * closeK * step(0.82, d1.a) * step(0.55, d1.r);
+          }`)
+        .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\nnormal = normalize(normal + (viewMatrix * vec4(rhN.x, 0.0, rhN.y, 0.0)).xyz);")
+        .replace("#include <opaque_fragment>", `{
+          vec3 vd = normalize(cameraPosition - vWp), wn = normalize((vec4(normal, 0.0) * viewMatrix).xyz), hv = normalize(vd + uSun);
+          float lit = clamp(dot(reflectedLight.directDiffuse, vec3(0.333)) / max(dot(diffuseColor.rgb, vec3(0.333)), 0.002) * 1.6, 0.0, 1.0);
+          float fres = pow(1.0 - max(dot(vd, wn), 0.0), 4.0);
+          outgoingLight += uSunCol * pow(max(dot(wn, hv), 0.0), rhShine) * rhSpec * lit * 1.4;
+          outgoingLight += uSkyCol * fres * (vMat.z * 0.3 + rhPud * 0.35);
+          outgoingLight = mix(outgoingLight, uSkyCol * 0.5, rhPud * (0.06 + 0.45 * fres));
+          outgoingLight += uSunCol * rhSpark * lit * 1.3 * step(0.55, fract(dot(vd, vec3(31.0, 17.0, 23.0)) + d1.g * 9.0));
+          outgoingLight = mix(outgoingLight, outgoingLight * vec3(0.8, 0.9, 1.14), snowK * (1.0 - lit) * 0.8);
+        }
+        #include <opaque_fragment>`);
+    };
+    return m;
+  }
+
+  // Satellite colour at a point, linear rgb in this._tint; false if outside the picture.
+  _sat(x, z) {
+    const c = this.meta.color, im = this.colorImg;
+    if (!c || !im) return false;
+    const fx = (x - c.x0) / c.res - 0.5, fz = (z - c.z0) / c.res - 0.5;
+    if (fx < 0 || fz < 0 || fx >= im.w - 1 || fz >= im.h - 1) return false;
+    const i = fx | 0, j = fz | 0, u = fx - i, v = fz - j, d = im.data, o = (j * im.w + i) * 4, t = this._tint;
+    for (let k = 0; k < 3; k++) {
+      const a = d[o + k], b = d[o + 4 + k], cc = d[o + im.w * 4 + k], dd = d[o + im.w * 4 + 4 + k];
+      t[k] = lin((a * (1 - u) + b * u) * (1 - v) + (cc * (1 - u) + dd * u) * v);
+    }
+    return true;
+  }
+
+  // Colour of a ground point. Writes linear rgb into col[o..o+2].
+  _shade(col, o, x, z, cls, tread, slopeY, ao, coarse) {
+    const p = this.pal, c = p.cls[cls];
+    let r = c[0], g = c[1], b = c[2];
+    if (cls !== MUD && cls !== SNOW && cls !== BED && this._sat(x, z)) {
+      const t = this._tint, m = this.cmean, k = p.tint * (cls === GRAVEL ? 0.5 : 1);
+      // keep the class's own brightness, borrow the picture's hue and its light-and-dark
+      r *= 1 + k * (Math.min(2.2, t[0] / m[0]) - 1); g *= 1 + k * (Math.min(2.2, t[1] / m[1]) - 1); b *= 1 + k * (Math.min(2.2, t[2] / m[2]) - 1);
+    }
+    if (slopeY < 0.72 && cls !== SNOW) { const k = Math.min(1, (0.72 - slopeY) * 4) * 0.6; r += (p.cliff[0] - r) * k; g += (p.cliff[1] - g) * k; b += (p.cliff[2] - b) * k; }
+    const n = 0.9 + 0.2 * vnoise(x * 0.13, z * 0.13) + (coarse ? 0 : 0.08 * (vnoise(x * 0.9, z * 0.9) - 0.5));
+    const k = n * ao;
+    col[o] = r * k; col[o + 1] = g * k; col[o + 2] = b * k;
+  }
+
+  // ---------------------------------------------------------------- far and mid
+  _grid(n, size, heightAt, colorAt, skirt) {
+    const m = n, verts = m * m + (skirt ? 4 * m : 0);
+    const pos = new Float32Array(verts * 3), col = new Float32Array(verts * 3), nor = new Float32Array(verts * 3), mat = new Uint8Array(verts * 4), kls = new Uint8Array(verts * 4);
+    const step = size / (m - 1);
+    for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) {
+      const o = (j * m + i) * 3;
+      pos[o] = i * step; pos[o + 1] = heightAt(i, j); pos[o + 2] = j * step;
+    }
+    for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) {
+      const o = (j * m + i) * 3;
+      const hl = pos[(j * m + Math.max(i - 1, 0)) * 3 + 1], hr = pos[(j * m + Math.min(i + 1, m - 1)) * 3 + 1];
+      const hu = pos[(Math.max(j - 1, 0) * m + i) * 3 + 1], hd = pos[(Math.min(j + 1, m - 1) * m + i) * 3 + 1];
+      const sx = (i > 0 && i < m - 1) ? 2 * step : step, sz = (j > 0 && j < m - 1) ? 2 * step : step;
+      let nx = -(hr - hl) / sx, nz = -(hd - hu) / sz, l = 1 / Math.hypot(nx, 1, nz);
+      nor[o] = nx * l; nor[o + 1] = l; nor[o + 2] = nz * l;
+      colorAt(col, o, i, j, l, mat, kls);
+    }
+    const idx = new Uint32Array(((m - 1) * (m - 1) + (skirt ? 4 * (m - 1) : 0)) * 6); let q = 0;
+    for (let j = 0; j < m - 1; j++) for (let i = 0; i < m - 1; i++) {
+      const a = j * m + i, b = a + 1, c = a + m, d = c + 1;
+      idx[q++] = a; idx[q++] = c; idx[q++] = b; idx[q++] = b; idx[q++] = c; idx[q++] = d;
+    }
+    if (skirt) {
+      let s = m * m;
+      const edge = (get, flip) => {
+        for (let k = 0; k < m; k++) {
+          const src = get(k), o = src * 3, t = (s + k) * 3;
+          pos[t] = pos[o]; pos[t + 1] = pos[o + 1] - skirt; pos[t + 2] = pos[o + 2];
+          col[t] = col[o]; col[t + 1] = col[o + 1]; col[t + 2] = col[o + 2]; nor[t] = nor[o]; nor[t + 1] = nor[o + 1]; nor[t + 2] = nor[o + 2];
+          for (let c = 0; c < 4; c++) { if (c < 3) mat[(s + k) * 4 + c] = mat[src * 4 + c]; kls[(s + k) * 4 + c] = kls[src * 4 + c]; }
+          if (k < m - 1) { const a = src, b = get(k + 1), c = s + k, d = s + k + 1; if (flip) { idx[q++] = a; idx[q++] = b; idx[q++] = c; idx[q++] = b; idx[q++] = d; idx[q++] = c; } else { idx[q++] = a; idx[q++] = c; idx[q++] = b; idx[q++] = b; idx[q++] = c; idx[q++] = d; } }
+        }
+        s += m;
+      };
+      edge(k => k, true); edge(k => (m - 1) * m + k, false); edge(k => k * m, false); edge(k => k * m + m - 1, true);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    g.setAttribute("normal", new THREE.BufferAttribute(nor, 3)); g.setAttribute("aMat", new THREE.BufferAttribute(mat, 4, true)); g.setAttribute("aCls", new THREE.BufferAttribute(kls, 4, true));
+    g.setIndex(new THREE.BufferAttribute(idx, 1));
+    return g;
+  }
+
+  _coarseColor(col, o, x, z, y, ny, mat, elevSnow) {
+    const cls = ny < 0.8 ? ROCK : (this.meta.biome === "slickrock" ? (ny < 0.985 ? ROCK : SAND) : DIRT);
+    if (!this._sat(x, z) && cls !== ROCK) {
+      // beyond the picture: the landscape's far colour
+      const p = this.pal, n = 0.85 + 0.3 * vnoise(x * 0.004, z * 0.004);
+      const k = Math.min(1, Math.max(0, (0.8 - ny) * 3));
+      col[o] = (p.far[0] + (p.cliff[0] - p.far[0]) * k) * n; col[o + 1] = (p.far[1] + (p.cliff[1] - p.far[1]) * k) * n; col[o + 2] = (p.far[2] + (p.cliff[2] - p.far[2]) * k) * n;
+    } else this._shade(col, o, x, z, cls, 0, ny, 1, true);
+    const i4 = o / 3 * 4; mat[i4] = cls === ROCK ? 200 : 60; mat[i4 + 1] = cls === SAND ? 200 : 40; mat[i4 + 2] = 0; mat[i4 + 3] = 0;
+  }
+
+  _buildFar() {
+    const f = this.world.far, n = f.n;
+    const g = this._grid(n, f.res * (n - 1), (i, j) => f.h[j * n + i],
+      (col, o, i, j, ny, mat) => this._coarseColor(col, o, f.x0 + i * f.res, f.z0 + j * f.res, 0, ny, mat), 0);
+    const m = new THREE.Mesh(g, this.matFar); m.position.set(f.x0, 0, f.z0); m.matrixAutoUpdate = false; m.updateMatrix();
+    m.frustumCulled = false; this.group.add(m); this.farMesh = m;
+  }
+  _depressFar() {
+    const f = this.world.far, n = f.n, w = this.world, pos = this.farMesh.geometry.attributes.position;
+    const has = (x, z) => w.mid.has((Math.floor(x / w.MS) + 32768) * 65536 + Math.floor(z / w.MS) + 32768);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const x = f.x0 + i * f.res, z = f.z0 + j * f.res, r = f.res * 1.01;
+      if (has(x - r, z - r) && has(x + r, z - r) && has(x - r, z + r) && has(x + r, z + r) && has(x, z)) {
+        let lo = Infinity;
+        for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) lo = Math.min(lo, w.coarse(x + a * f.res / 2, z + b * f.res / 2));
+        pos.array[(j * n + i) * 3 + 1] = lo - 12;
+      }
+    }
+    pos.needsUpdate = true;
+  }
+  _buildMid(t) {
+    const w = this.world, n = (w.MN - 1) / 2 + 1, x0 = t.tx * w.MS, z0 = t.tz * w.MS, st = w.MR * 2;
+    const g = this._grid(n, w.MS, (i, j) => t.h[(j * 2) * w.MN + i * 2],
+      (col, o, i, j, ny, mat) => this._coarseColor(col, o, x0 + i * st, z0 + j * st, 0, ny, mat), 70);
+    const m = new THREE.Mesh(g, this.mat); m.position.set(x0, 0, z0); m.matrixAutoUpdate = false; m.updateMatrix();
+    g.computeBoundingSphere(); m.receiveShadow = false;
+    this.group.add(m);
+    this.midMesh.set(t, { mesh: m, n, base: g.attributes.position.array.slice() });
+  }
+  // Push the 16 m sheet down wherever a detailed tile is showing (or put it back).
+  _depress(tile, on) {
+    const w = this.world, NS = w.NS, st = w.MR * 2;
+    const x0 = tile.tx * NS, z0 = tile.tz * NS;
+    const shown = (tx, tz) => this.active.has((tx + 32768) * 65536 + tz + 32768);
+    for (let b = 0; b <= NS / st; b++) for (let a = 0; a <= NS / st; a++) {
+      const x = x0 + a * st, z = z0 + b * st;
+      // a vertex on a tile edge only drops when every tile round it is showing
+      const all = shown(Math.floor((x - 1) / NS), Math.floor((z - 1) / NS)) && shown(Math.floor((x + 1) / NS), Math.floor((z - 1) / NS)) && shown(Math.floor((x - 1) / NS), Math.floor((z + 1) / NS)) && shown(Math.floor((x + 1) / NS), Math.floor((z + 1) / NS));
+      // a mid vertex can sit on the seam of two mid tiles: move it in each
+      for (let e = 0; e < 4; e++) {
+        const mx = Math.floor((x - (e & 1 ? 0.5 : -0.5)) / w.MS), mz = Math.floor((z - (e & 2 ? 0.5 : -0.5)) / w.MS);
+        const mt = w.mid.get((mx + 32768) * 65536 + mz + 32768); if (!mt) continue;
+        const mm = this.midMesh.get(mt); if (!mm) continue;
+        const i = Math.round((x - mx * w.MS) / st), j = Math.round((z - mz * w.MS) / st);
+        if (i < 0 || j < 0 || i >= mm.n || j >= mm.n) continue;
+        const o = (j * mm.n + i) * 3 + 1, arr = mm.mesh.geometry.attributes.position.array;
+        if (on && all) {
+          let lo = Infinity;
+          for (let dz = -st; dz <= st; dz += 4) for (let dx = -st; dx <= st; dx += 4) lo = Math.min(lo, w.height(x + dx, z + dz));
+          arr[o] = Math.min(mm.base[o], lo) - 0.6;
+        } else arr[o] = mm.base[o];
+        mm.mesh.geometry.attributes.position.needsUpdate = true;
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- near tiles
+  _buildNear(tile, lod) {
+    const w = this.world, N = w.NN, stride = 1 << lod, m = (N - 1) / stride + 1, x0 = tile.tx * w.NS, z0 = tile.tz * w.NS, h = tile.h, s = tile.s;
+    const H = (i, j) => (i >= 0 && j >= 0 && i < N && j < N) ? h[j * N + i] : w.height(x0 + i, z0 + j);
+    // where an obstacle is cut into the rock, the ground mesh drops out of the way and the obstacle's own mesh shows the cut
+    const open = w.featTiles && w.featTiles.has((tile.tx + 32768) * 65536 + (tile.tz + 32768)), X0 = tile.tx * w.NS, Z0 = tile.tz * w.NS;
+    const g = this._grid(m, w.NS, !open ? (i, j) => h[(j * stride) * N + i * stride] : (i, j) => { const c = w.cutNear(X0 + i * stride, Z0 + j * stride, 1.1); return h[(j * stride) * N + i * stride] + (c < -0.02 ? c - 0.3 : 0); }, (col, o, i, j, ny0, mat, kls) => {
+      const I = i * stride, J = j * stride, e = stride;
+      const hc = h[J * N + I], hl = H(I - e, J), hr = H(I + e, J), hu = H(I, J - e), hd = H(I, J + e);
+      const ao = Math.max(0.6, Math.min(1.12, 1 + (hc - (hl + hr + hu + hd) / 4) * (0.9 / e)));
+      const so = (J * N + I) * 3, cls = s[so], tread = s[so + 1] / 255;
+      const ny = 1 / Math.hypot((hr - hl) / (2 * e), 1, (hd - hu) / (2 * e));
+      this._shade(col, o, x0 + I, z0 + J, cls, tread, ny, ao, false);
+      const mm = MAT[cls], i4 = o / 3 * 4;
+      const kk = KLS[cls]; kls[i4] = kk[0] * 255; kls[i4 + 1] = kk[1] * 255; kls[i4 + 2] = kk[2] * 255; kls[i4 + 3] = kk[3] * 255;
+      mat[i4] = mm[0] * 255; mat[i4 + 1] = mm[1] * 255; mat[i4 + 2] = mm[2] * 255; mat[i4 + 3] = (cls === SNOW || cls === MUD || cls === BED ? 0.4 : 1) * tread * 255;
+    }, 2.5);
+    // true normals from the 1 m data, also across tile edges
+    const nor = g.attributes.normal.array;
+    for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) {
+      const I = i * stride, J = j * stride;
+      const nx = -(H(I + 1, J) - H(I - 1, J)) / 2, nz = -(H(I, J + 1) - H(I, J - 1)) / 2, l = 1 / Math.hypot(nx, 1, nz), o = (j * m + i) * 3;
+      nor[o] = nx * l; nor[o + 1] = l; nor[o + 2] = nz * l;
+    }
+    const mesh = new THREE.Mesh(g, this.mat);
+    mesh.position.set(x0, 0, z0); mesh.matrixAutoUpdate = false; mesh.updateMatrix();
+    g.computeBoundingSphere();
+    mesh.receiveShadow = true; mesh.castShadow = lod === 0;
+    return mesh;
+  }
+
+  // For the obstacle shapes (scenery.js `Rocks`): they are drawn as this same ground, rock underfoot, so a ledge or a
+  // slot has the grain, colour, light and wet of the slickrock or granite it is cut from and no seam shows.
+  rockMaterial() { const m = this._material(true); m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -2; return m; }
+  shadeRock(col, mat, kls, k, x, z, ny, ao, tread) {
+    this._shade(col, k * 3, x, z, ROCK, tread, ny, ao, false);
+    const mm = MAT[ROCK], kk = KLS[ROCK], i4 = k * 4;
+    for (let c = 0; c < 4; c++) kls[i4 + c] = kk[c] * 255;
+    mat[i4] = mm[0] * 255; mat[i4 + 1] = mm[1] * 255; mat[i4 + 2] = mm[2] * 255; mat[i4 + 3] = tread * 255;
+  }
+
+  // Call every frame with the camera position: brings tiles in and out and picks their detail.
+  update(cx, cz, budget = 1, quality = 1) {
+    const w = this.world, NS = w.NS, R = 430 * quality, R0 = 105 * quality, R1 = 250 * quality;
+    const want = [];
+    const t0 = Math.floor((cx - R) / NS), t1 = Math.floor((cx + R) / NS), u0 = Math.floor((cz - R) / NS), u1 = Math.floor((cz + R) / NS);
+    for (let tz = u0; tz <= u1; tz++) for (let tx = t0; tx <= t1; tx++) {
+      const key = (tx + 32768) * 65536 + tz + 32768, tile = w.near.get(key); if (!tile) continue;
+      const dx = Math.max(tx * NS - cx, 0, cx - (tx + 1) * NS), dz = Math.max(tz * NS - cz, 0, cz - (tz + 1) * NS), d = Math.hypot(dx, dz);
+      if (d > R) continue;
+      const lod = d < R0 ? 0 : d < R1 ? 1 : 2, cur = this.active.get(key);
+      if (!cur || (cur.lod !== lod && !(cur.lod < lod && d < (lod === 1 ? R0 : R1) + 24))) want.push({ key, tile, lod, d });
+      if (cur) cur.seen = true;
+    }
+    want.sort((a, b) => a.d - b.d);
+    let built = 0;
+    for (const j of want) {
+      if (built >= budget && j.d > 40) break;
+      const cur = this.active.get(j.key);
+      const mesh = this._buildNear(j.tile, j.lod); this.group.add(mesh);
+      if (cur) { this.group.remove(cur.mesh); cur.mesh.geometry.dispose(); cur.mesh = mesh; cur.lod = j.lod; }
+      else { this.active.set(j.key, { mesh, lod: j.lod, tile: j.tile, seen: true }); this._depress(j.tile, true); for (const nb of this._around(j.tile)) this._depress(nb, true); if (this.onActive) this.onActive(j.tile, true); }
+      built++;
+    }
+    for (const [key, a] of this.active) {
+      if (!a.seen) {
+        this.group.remove(a.mesh); a.mesh.geometry.dispose(); this.active.delete(key);
+        this._depress(a.tile, false); for (const nb of this._around(a.tile)) this._depress(nb, true);
+        if (this.onActive) this.onActive(a.tile, false);
+      }
+      a.seen = false;
+    }
+    return want.length - built;
+  }
+  _around(tile) {
+    const out = [];
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+      if (!dx && !dz) continue;
+      const a = this.active.get((tile.tx + dx + 32768) * 65536 + tile.tz + dz + 32768); if (a) out.push(a.tile);
+    }
+    return out;
+  }
+  dispose() {
+    this.scene.remove(this.group);
+    this.group.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+    if (this.photo) { this.photo.value.gone = true; this.photo.value.dispose(); }
+    this.detail.dispose(); this.bump.dispose(); this.mat.dispose(); this.matFar.dispose();
+  }
+}

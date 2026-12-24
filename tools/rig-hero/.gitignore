@@ -1,0 +1,5 @@
+all_seg.pkl
+__pycache__/
+*.pkl
+
+node_modules/

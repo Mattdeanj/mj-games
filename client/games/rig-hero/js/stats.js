@@ -1,0 +1,77 @@
+// A rig's numbers as it sits right now, gear and all, worked out from the same driving model the trail uses, so a
+// gear card that changes how the rig drives changes its numbers here too. Also the Crawl Index: one score for the build.
+import { Vehicle } from "./physics.js";
+
+const SIN20 = Math.sin(20 * Math.PI / 180);
+// A flat floor with a block under the front left tyre that can be raised: a ramp travel index (RTI) test, done by
+// lifting the tyre straight up instead of driving up the ramp (the same crossed-up stance, with nothing sliding).
+const rig4 = { h: 0, zEdge: 0 };
+const rampWorld = {
+  waters: [], boards: [], meta: {},
+  height(x, z) { return x < 0 && z < rig4.zEdge ? rig4.h : 0; },
+  normal(x, z, out) { out[0] = 0; out[1] = 1; out[2] = 0; return out; },
+  surface() { return 1; }, waterDepth() { return 0; }, board() { return null; }
+};
+const HOLD = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true };
+
+// Ramp travel index: how far one front tyre can climb a 20 degree ramp before another tyre comes off the ground, over
+// the wheelbase, times 1000. Measured with the sway bar disconnected, the way it is done for real.
+function rti(rig, gear, connected) {
+  const lifts = h => {
+    rig4.h = 0; const v = new Vehicle(rig, gear, rampWorld); v.sway = !connected; rig4.zEdge = -v.a + rig.wb * 0.5;
+    v.place(0, 0, 0);
+    for (let i = 0; i < 380; i++) { rig4.h = h * Math.min(1, i / 180); v.step(1 / 60, HOLD); }
+    rig4.h = 0;
+    if (!(v.upY > 0.5)) return true;
+    for (const wh of v.wheels) if (!wh.contact || wh.N < wh.nStatic * 0.05) return true;
+    return false;
+  };
+  let lo = 0.02, hi = 1.4;
+  for (let i = 0; i < 9; i++) { const mid = (lo + hi) / 2; if (lifts(mid)) hi = mid; else lo = mid; }
+  return Math.round(lo / SIN20 / rig.wb * 100) * 10;
+}
+// The angle a bumper or the belly really clears, from where its lowest point sits now (a lift or bigger tyres raise it).
+function angle(reach, height, r, half) {
+  let lo = 2, hi = 88;
+  for (let i = 0; i < 30; i++) { const a = (lo + hi) / 2, t = a * Math.PI / 180, h = half ? (reach - r * Math.tan(t / 4)) * Math.tan(t / 2) : (reach - r * Math.tan(t / 2)) * Math.tan(t); if (h < height) lo = a; else hi = a; }
+  return Math.round((lo + hi) * 5) / 10;
+}
+
+const cache = new Map();
+export function rigStats(rig, gearIds) {
+  const key = rig.id + "|" + [...gearIds].sort().join(","); if (cache.has(key)) return cache.get(key);
+  const gear = new Set(gearIds), v = new Vehicle(rig, gear, rampWorld), boost = v.power / (rig.kw * 1000 * 0.85);
+  const lb = Math.round((v.mass - 80) / 0.4536 / 10) * 10, hp = Math.round(rig.hp * boost), tire = Math.round(v.r * 2 / 0.0254 * 10) / 10;
+  const s = {
+    pull: Math.round(v.tq * v.low / v.r / v.mass / 9.81 * 100) / 100,
+    hp, lbft: Math.round(rig.lbft * boost), lb, p2w: Math.round(hp / (lb / 2000)),
+    gc: Math.round(v.clr / 0.0254 * 10) / 10,
+    app: angle(rig.fo, v.hApp, v.r), brk: angle(rig.wb / 2, v.hBelly, v.r, true), dep: angle(rig.ro, v.hDep, v.r),
+    tire, travel: Math.round(v.travel * 39.37 * 10) / 10, rti: rti(rig, gear), rtiOn: rti(rig, gear, true),
+    float: Math.round(100 / (v.mass * 9.81 / 4 / (v.r * v.r) * (0.4445 * 0.4445 / 5980))),
+    wb: Math.round(rig.wb * 39.37), axles: rig.ax
+  };
+  // the angles a maker publishes are the truth for a stock rig; the worked-out ones only add what the gear changes
+  if (!gear.has("40s-with-a-lift") && !gear.has("portal-axels")) { s.app = rig.app; s.brk = rig.brk; s.dep = rig.dep; s.gc = rig.gc; }
+  else { const b = rigStats(rig, []), k = (x, st, pub) => Math.round((pub + Math.max(0, x - st)) * 10) / 10; s.app = k(s.app, b._app, rig.app); s.brk = k(s.brk, b._brk, rig.brk); s.dep = k(s.dep, b._dep, rig.dep); }
+  if (!gearIds.length) { s._app = angle(rig.fo, v.hApp, v.r); s._brk = angle(rig.wb / 2, v.hBelly, v.r, true); s._dep = angle(rig.ro, v.hDep, v.r); }
+  s.score = crawlIndex(s, gear);
+  cache.set(key, s); return s;
+}
+
+// The rows of the garage readout: [key, label, low end of the bar, high end, unit, digits]. The same ranges weigh the score.
+export const STAT_ROWS = [
+  ["pull", "Pulling force", 0.5, 5.5, " g", 2, 0.13], ["hp", "Power", 40, 1100, " hp", 0, 0], ["lbft", "Torque", 80, 1300, " lb-ft", 0, 0],
+  ["lb", "Weight", 2000, 9500, " lb", 0, 0], ["p2w", "Power to weight", 40, 260, " hp/ton", 0, 0.08],
+  ["gc", "Clearance", 7, 25, " in", 1, 0.14], ["app", "Approach", 22, 75, "°", 1, 0.09], ["brk", "Breakover", 18, 62, "°", 1, 0.09], ["dep", "Departure", 18, 70, "°", 1, 0.06],
+  ["tire", "Tires", 26, 41, " in", 1, 0.10], ["travel", "Wheel travel", 6, 17, " in", 1, 0.04], ["rti", "Articulation", 250, 900, " RTI", 0, 0.17], ["float", "Flotation", 50, 135, "", 0, 0.05]
+];
+// Gear whose help does not show in any number above still makes the build more capable.
+const EXTRA = { "air-lockers": 12, "limited-slip-differential": 14, "mud-tires": 12, "studded-tires": 8, "beadlock-wheels": 12, "skid-plates": 14, "roll-cage": 8, snorkel: 10, winch: 16, "traction-boards": 6, shovel: 4, "tow-strap": 4, coilovers: 6 };
+export function crawlIndex(s, gear) {
+  let sum = 0, wsum = 0;
+  for (const [k, , lo, hi, , , w] of STAT_ROWS) { if (!w) continue; sum += w * Math.max(0, Math.min(1.15, (s[k] - lo) / (hi - lo))); wsum += w; }
+  let extra = 0; for (const id of gear) extra += EXTRA[id] || 0;
+  return Math.round(sum / wsum * 900 + extra);
+}
+export const AXLE_NAMES = { ss: "Solid axles front and rear", is: "Independent front, solid rear axle", ii: "Independent suspension all round" };

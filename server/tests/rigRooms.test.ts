@@ -1,0 +1,124 @@
+// Rig Hero online convoy rooms: create, join, passing positions on, limits, leaving.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { attachRigRooms, resetRigRoomsForTests, rigRoomCountForTests, RIG_MAX_DRIVERS, type RigSocket, type RigOptions } from '../rigRooms';
+
+function fakeSocket(id: string, token = '') {
+  const sent: { ev: string; args: any[] }[] = [];
+  const handlers: Record<string, (...a: any[]) => void> = {};
+  const s: RigSocket & { sent: typeof sent; call: (ev: string, p: any) => any; fire: (ev: string, p?: any) => void; got: (ev: string) => any[][] } = {
+    id, data: {}, handshake: { auth: { token } }, sent,
+    on(ev, fn) { handlers[ev] = fn; },
+    emit(ev, ...args) { sent.push({ ev, args }); },
+    call(ev, p) { let out: any; handlers['rig:' + ev](p, (r: any) => { out = r; }); return out; },
+    fire(ev, p) { handlers[ev](p); },
+    got(ev) { return sent.filter((m) => m.ev === ev).map((m) => m.args); },
+  };
+  return s;
+}
+let clock = 1000;
+function setup(opts: RigOptions = {}) {
+  clock = 1000; resetRigRoomsForTests(() => clock);
+  let connect: (s: RigSocket) => void = () => {};
+  const uses: ((s: RigSocket, n: (e?: Error) => void) => void)[] = [];
+  attachRigRooms({ use: (fn) => uses.push(fn), on: (_ev, fn) => { connect = fn; } }, opts);
+  return (s: RigSocket) => { let err: Error | undefined; uses.forEach((u) => u(s, (e) => { err = e; })); if (!err) connect(s); return err; };
+}
+const pos = (x: number) => [x, 1, 2, 3, 0, 0, 0, 1, 0, 0, 0, 0];
+
+test('host a room, a friend joins with the code and gets the trail', () => {
+  const join = setup();
+  const a = fakeSocket('a'), b = fakeSocket('b');
+  join(a); join(b);
+  const made = a.call('create', { trail: 't34', rig: 'ford-bronco', name: 'Ann', gear: ['winch', 'BAD ID', 'air-lockers'] });
+  assert.match(made.code, /^[A-Z]{4}$/);
+  assert.equal(made.trail, 't34');
+  const peek = b.call('join', { code: made.code.toLowerCase(), peek: true });
+  assert.equal(peek.trail, 't34'); assert.equal(peek.drivers.length, 1); assert.equal(peek.drivers[0].name, 'Ann');
+  assert.deepEqual(peek.drivers[0].gear, ['winch', 'air-lockers']);
+  assert.equal(a.got('rig:joined').length, 0, 'asking about a room does not take a seat');
+  const got = b.call('join', { code: made.code, rig: 'suzuki-jimny', name: '<b>Bo</b>  the   Great and Terrible' });
+  assert.ok(got.ok); assert.equal(got.drivers.length, 1); assert.notEqual(got.you, made.you);
+  const told = a.got('rig:joined')[0][0];
+  assert.equal(told.rig, 'suzuki-jimny'); assert.equal(told.name, 'bBob the Great a');
+  assert.equal(b.call('join', { code: 'ZZZZ', rig: 'x' }).error, 'No room with that code. Check it with whoever is hosting.');
+});
+
+test('positions reach the others in the room only, and bad or rushed ones are dropped', () => {
+  const join = setup();
+  const a = fakeSocket('a'), b = fakeSocket('b'), c = fakeSocket('c');
+  join(a); join(b); join(c);
+  const { code, you } = a.call('create', { trail: 't5', rig: 'jeep-wrangler-jl' });
+  b.call('join', { code, rig: 'ford-bronco' });
+  c.call('create', { trail: 't5', rig: 'ford-bronco' });
+  a.fire('rig:state', pos(7));
+  assert.deepEqual(b.got('rig:state'), [[you, pos(7)]]);
+  assert.equal(c.got('rig:state').length, 0); assert.equal(a.got('rig:state').length, 0);
+  a.fire('rig:state', pos(8));                                   // same instant: dropped
+  clock += 100; a.fire('rig:state', [1, 2, 'x', 4, 5, 6, 7, 8]); // not all numbers
+  clock += 100; a.fire('rig:state', [1, 2, Infinity, 4, 5, 6, 7, 8]);
+  clock += 100; a.fire('rig:state', new Array(200).fill(1));     // too long
+  clock += 100; a.fire('rig:state', { length: 12 });
+  assert.equal(b.got('rig:state').length, 1);
+  clock += 100; a.fire('rig:state', pos(9));
+  assert.equal(b.got('rig:state').length, 2);
+});
+
+test('a strap message goes to the driver it names; unknown messages are refused', () => {
+  const join = setup();
+  const a = fakeSocket('a'), b = fakeSocket('b'), c = fakeSocket('c');
+  join(a); join(b); join(c);
+  const { code, you } = a.call('create', { trail: 't5', rig: 'jeep-wrangler-jl' });
+  const jb = b.call('join', { code, rig: 'ford-bronco' }); c.call('join', { code, rig: 'ford-bronco' });
+  assert.ok(a.call('event', { kind: 'strap', to: jb.you, n: [1, 4.5] }).ok);
+  assert.deepEqual(b.got('rig:event')[0][0], { from: you, kind: 'strap', to: jb.you, n: [1, 4.5] });
+  assert.equal(c.got('rig:event').length, 0);
+  assert.equal(a.call('event', { kind: 'strap' }).error, 'Too fast.');
+  clock += 1000;
+  assert.equal(a.call('event', { kind: 'rm -rf' }).error, 'Unknown message.');
+  assert.equal(fakeSocketInNoRoom(join).call('event', { kind: 'strap' }).error, 'You are not in a room.');
+});
+function fakeSocketInNoRoom(join: (s: RigSocket) => unknown) { const s = fakeSocket('lone'); join(s); return s; }
+
+test('a room is full at the limit, tells the rest when a driver drops, and closes when empty', () => {
+  const join = setup();
+  const host = fakeSocket('h'); join(host);
+  const { code } = host.call('create', { trail: 't9', rig: 'jeep-wrangler-jl' });
+  const rest = [];
+  for (let i = 1; i < RIG_MAX_DRIVERS; i++) { const s = fakeSocket('s' + i); join(s); assert.ok(s.call('join', { code, rig: 'ford-bronco' }).ok); rest.push(s); }
+  const late = fakeSocket('late'); join(late);
+  assert.match(late.call('join', { code, rig: 'ford-bronco' }).error, /full/);
+  assert.equal(late.call('join', { code, peek: true }).full, true);
+  rest[0].fire('disconnect');
+  assert.equal(host.got('rig:left').length, 1);
+  assert.ok(late.call('join', { code, rig: 'ford-bronco' }).ok);
+  host.call('leave', {}); late.fire('disconnect'); for (const s of rest.slice(1)) s.fire('disconnect');
+  assert.equal(rigRoomCountForTests(), 0);
+});
+
+test('guests are let in unless sign-in is required; a signed-in driver gets their own name', () => {
+  const verify = (t: string) => { if (t !== 'good') throw new Error('bad'); return { userId: 7, username: 'matt' }; };
+  let join = setup({ verify });
+  const guest = fakeSocket('g'), user = fakeSocket('u', 'good');
+  assert.equal(join(guest), undefined); assert.equal(join(user), undefined);
+  const { code } = user.call('create', { trail: 't9', rig: 'jeep-wrangler-jl' });
+  assert.equal(guest.call('join', { code, peek: true }).drivers[0].name, 'matt');
+  join = setup({ verify, requireSignIn: true });
+  assert.match(String(join(fakeSocket('g2'))), /Unauthorized/);
+  assert.equal(join(fakeSocket('u2', 'good')), undefined);
+});
+
+test('a driver whose room was lost while they were away opens it again under the same code', () => {
+  const join = setup();
+  const a = fakeSocket('a'); join(a);
+  const { code } = a.call('create', { trail: 't34', rig: 'jeep-wrangler-jl', name: 'Ann' });
+  a.fire('disconnect');
+  assert.equal(rigRoomCountForTests(), 0);
+  const a2 = fakeSocket('a2'), b = fakeSocket('b'); join(a2); join(b);
+  assert.match(b.call('join', { code, rig: 'ford-bronco' }).error, /No room/);
+  const back = a2.call('join', { code, rig: 'jeep-wrangler-jl', name: 'Ann', revive: true, trail: 't34' });
+  assert.ok(back.ok); assert.equal(back.trail, 't34'); assert.equal(back.code, code);
+  const jb = b.call('join', { code, rig: 'ford-bronco', revive: true, trail: 't9' });
+  assert.ok(jb.ok); assert.equal(jb.trail, 't34', 'a room that exists keeps its trail'); assert.equal(jb.drivers.length, 1);
+  assert.match(fakeSocketInNoRoom(join).call('join', { code: 'QQ', rig: 'ford-bronco', revive: true, trail: 't9' }).error, /No room/);
+});

@@ -1,0 +1,424 @@
+import { detailedRig } from "./wrangler.js";
+// Bind one self-contained glTF to the simulation. Ground-space Body and four
+// axle-centred wheel nodes use metres, right/up/back, just like Vehicle.
+import * as THREE from "../vendor/three.module.min.js";
+import { GLTFLoader } from "../vendor/GLTFLoader.js";
+import { MUD, SAND, DIRT, GRAVEL } from "./surfaces.js";
+
+const detailedIds = new Set(["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx", "mercedes-g-class"]);
+
+export async function loadRig(rig) {
+  const url = new URL("../models/" + rig.id + ".glb", import.meta.url);
+  const response = await fetch(url);
+  if (!response.ok) throw new Error("Could not load " + rig.name + " (" + response.status + ")");
+  const hero = detailedIds.has(rig.id);
+  const loader = new GLTFLoader();
+  if (hero) {
+    const { MeshoptDecoder } = await import("../vendor/meshopt_decoder.module.js");
+    loader.setMeshoptDecoder(MeshoptDecoder);
+  }
+  const [sceneData, probe] = await Promise.all([
+    response.arrayBuffer().then((data) => loader.parseAsync(data, "")),
+    hero ? loadProbe().catch(() => null) : null,
+  ]);
+  const { scene } = sceneData;
+  if (probe) {
+    scene.userData.probe = probe;
+    scene.traverse((mesh) => {
+      if (!mesh.isMesh) return;
+      const mat = mesh.material;
+      mat.envMap = probe;
+      mat.envMapIntensity = mat.name === "Paint" ? 1.44 : 0.98;
+    });
+  }
+  return scene;
+}
+
+// Per-vehicle reflection probe. The game's sky remains the fallback.
+async function loadProbe() {
+  const { RGBELoader } = await import("../vendor/RGBELoader.js");
+  const response = await fetch(new URL("../models/gamrig.hdr", import.meta.url));
+  if (!response.ok) throw new Error("HDR probe unavailable");
+  const image = new RGBELoader().parse(await response.arrayBuffer());
+  const texture = new THREE.DataTexture(image.data, image.width, image.height, THREE.RGBAFormat, image.type);
+  texture.colorSpace = THREE.LinearSRGBColorSpace;
+  texture.flipY = true;
+  texture.magFilter = texture.minFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+
+  texture.mapping = THREE.EquirectangularReflectionMapping;
+  return texture;
+}
+
+// Seamless channels for fine mineral grain, dried spray and broad mud patches.
+// Generated once per active vehicle, with mipmaps for distant chase views.
+function trailTexture() {
+  const n = 256,
+    data = new Uint8Array(4 * n * n);
+  let seed = 9631;
+  function random() {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  }
+  for (let i = 0; i < n * n; i++) {
+    data[i * 4] = 255 * random();
+    data[i * 4 + 3] = 255;
+  }
+  for (let i = 0; i < 942; i++) {
+    const cx = random() * n,
+      cy = random() * n;
+    const radius = 0.69 + Math.pow(random(), 7) * 8;
+    const streak = random() * 1.8 + 1;
+    const strength = 105 + random() * 150;
+    const span = Math.ceil(streak * radius);
+    for (let y = -span; y <= span; y++)
+      for (let x = -span; x <= span; x++) {
+        const d = Math.hypot((x - 0.52 * y) / streak, y);
+        const pos = 4 * ((Math.floor(cx + x) & 255) + 256 * (Math.floor(cy + y) & 255)) + 1;
+        data[pos] = Math.max(data[pos], strength * Math.min(1, Math.max(0, (radius - d) * 1.9)));
+      }
+  }
+  for (let step = 32; step >= 2; step /= 2) {
+    const k = n / step,
+      field = Float32Array.from({ length: k * k }, random);
+    const get = (x, y) => field[(x % k) + k * (y % k)];
+    for (let y = 0; y < n; y++)
+      for (let x = 0; x < n; x++) {
+        const a = Math.floor(x / step),
+          b = Math.floor(y / step);
+        const u = x / step - a,
+          v = y / step - b;
+        data[4 * (x + y * n) + 2] += Math.floor(
+          51 * ((1 - v) * ((1 - u) * get(a, b) + u * get(a + 1, b)) + v * ((1 - u) * get(a, b + 1) + u * get(a + 1, b + 1))),
+        );
+      }
+  }
+  const map = new THREE.DataTexture(data, n, n);
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.magFilter = THREE.LinearFilter;
+  map.minFilter = THREE.LinearMipmapLinearFilter;
+  map.generateMipmaps = true;
+  map.needsUpdate = true;
+  return map;
+}
+function finish(material, dirt, texture, rig, veh) {
+  const compact = rig.id === "suzuki-jimny";
+  const tyre = material.name === "Rubber";
+  material.customProgramCacheKey = () => "trail-" + material.name;
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.trailDirt = dirt;
+    shader.uniforms.sprayMap = { value: texture };
+    shader.vertexShader =
+      "varying vec3 panelPos;\n" +
+      shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n panelPos = position;");
+    shader.fragmentShader =
+      `
+      varying vec3 panelPos;
+      uniform float trailDirt;
+      uniform sampler2D sprayMap;
+    ` +
+      shader.fragmentShader
+        .replace(
+          "#include <color_fragment>",
+          `
+      #include <color_fragment>
+      vec2 uvD=panelPos.zy+panelPos.x*vec2(.69,.05);
+      vec3 mask=texture2D(sprayMap,uvD*.92).rgb;
+      vec3 micro=texture2D(sprayMap,uvD*3.8).rgb;
+      float arc=exp(-3.5*pow(abs(panelPos.z-.89*panelPos.y+${compact ? veh.a.toFixed(4) : "1.41"}),2.));
+      float band=1.-smoothstep(${compact ? ".355,1.01" : ".46,1.19"},panelPos.y-.23*arc+.38*(mask.b-.5));
+      float heightFade=1.-smoothstep(${compact ? ".84,1.32" : "1.04,1.56"},panelPos.y);
+      float deposit=heightFade*clamp(trailDirt*(.37+band*.94+arc*.37),0.,1.);
+      float soil=${tyre ? "trailDirt*(.34+.38*mask.b+.26*micro.g)" : "deposit*(.34*band+mask.g+.65*micro.g+band*max(0.,mask.b-.42))"};
+      soil=min(.94,soil);
+      vec3 sediment=mix(vec3(.075,.034,.012),vec3(.36,.218,.107),clamp(mask.b*1.48-.29+micro.r*.23,0.,1.));
+      diffuseColor.rgb*=.955+.09*micro.r;
+      diffuseColor.rgb=mix(diffuseColor.rgb,sediment,soil);
+    `,
+        )
+        .replace(
+          "#include <roughnessmap_fragment>",
+          `
+      #include <roughnessmap_fragment>
+      roughnessFactor=mix(roughnessFactor+.047*(micro.r-.5),.94,soil);
+    `,
+        )
+        .replace(
+          "#include <metalnessmap_fragment>",
+          `
+      #include <metalnessmap_fragment>
+      metalnessFactor *= 1.-soil;
+    `,
+        )
+        .replace(
+          "#include <lights_physical_fragment>",
+          `
+      #include <lights_physical_fragment>
+      #ifdef USE_CLEARCOAT
+        material.clearcoat *= 1.-soil;
+      #endif
+    `,
+        );
+  };
+}
+
+// Use local coordinates so flecks stay attached as the truck moves.
+// The same mask dulls the clear coat instead of tinting the reflections.
+function weather(material, dirt) {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.trailDirt = dirt;
+    shader.vertexShader =
+      "varying vec3 panelPos;\n" +
+      shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n panelPos = position;");
+    shader.fragmentShader =
+      `
+      varying vec3 panelPos;
+      uniform float trailDirt;
+      float fleck(vec3 p) {
+        p = fract(floor(p) * vec3(.1031,.1030,.0973));
+        p += dot(p,p.yzx+33.33);
+        return fract((p.x+p.y)*p.z);
+      }
+    ` +
+      shader.fragmentShader
+        .replace(
+          "#include <color_fragment>",
+          `
+      #include <color_fragment>
+      float band = 1.0 - smoothstep(.43, 1.27, panelPos.y);
+      float grain = fleck(panelPos * 137.);
+      float spots = fleck(panelPos * 44.) * .48 + grain * .52;
+      float soil = trailDirt * (band * .44 + smoothstep(.92,1.,spots + .28*band) * .79);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.21,.116,.054)*(.52+grain), min(.97,soil));
+    `,
+        )
+        .replace(
+          "#include <roughnessmap_fragment>",
+          `
+      #include <roughnessmap_fragment>
+      roughnessFactor = mix(roughnessFactor,.95,min(soil,1.));
+    `,
+        )
+        .replace(
+          "#include <lights_physical_fragment>",
+          `
+      #include <lights_physical_fragment>
+      #ifdef USE_CLEARCOAT
+        material.clearcoat *= 1. - min(1.,soil);
+      #endif
+    `,
+        );
+  };
+}
+
+function box(w, h, d, x, y, z) {
+  const g = new THREE.BoxGeometry(w, h, d);
+  g.translate(x, y, z);
+  return g;
+}
+export function buildRig(rig, veh, gear, scene) {
+  const has = (id) => (gear.has ? gear.has(id) : gear.includes(id));
+  const r = veh.r,
+    a = veh.a,
+    b = veh.b,
+    cg = veh.cgH,
+    lift = veh.clr - rig.clr + r - rig.tire * 0.0127;
+  const Y = (y) => y + lift - cg; // height above the ground -> rig axes
+  const fX = a + rig.fo,
+    rX = -(b + rig.ro),
+    w = rig.w;
+  const sill = rig.clr + 0.07,
+    belt = rig.belt,
+    hood = rig.hood,
+    roof = rig.roof,
+    wsX = a - rig.ws;
+  const root = new THREE.Group(),
+    body = new THREE.Group();
+  root.add(body);
+  const shell = scene.getObjectByName("Body");
+  const finishes = new Map(),
+    dirt = { value: 0.09 };
+  scene.traverse((o) => {
+    if (!o.isMesh) return;
+    o.castShadow = true;
+    finishes.set(o.material.name, o.material);
+  });
+  const paint = finishes.get("Paint"),
+    black = finishes.get("Trim"),
+    steel = finishes.get("Gunmetal");
+  const tail = finishes.get("Tail"),
+    rim = finishes.get("Rim");
+  const coating = finishes.has("Optic") ? trailTexture() : null;
+  if (coating) {
+    for (const key of ["Paint", "Rubber", "Trim"]) finish(finishes.get(key), dirt, coating, rig, veh);
+  } else weather(paint, dirt);
+  finishes.get("Glass").envMapIntensity = 1.65;
+  if (has("beadlock-wheels")) rim.color.set("#ab904c");
+  shell.position.y = Y(0);
+  body.add(shell);
+  const wheels = ["FL", "FR", "RL", "RR"].map((name) => {
+    const g = new THREE.Group(),
+      spin = new THREE.Group(),
+      mesh = scene.getObjectByName(name);
+    mesh.position.setScalar(0);
+    mesh.scale.setScalar(r / (rig.tire * 0.0127));
+    spin.add(mesh);
+    g.add(spin);
+    root.add(g);
+    // The left wheel is mirrored by a half turn about Y. Undo the roll
+    // in wheel space so both calipers follow steering and suspension only.
+    const fixed = mesh.children.filter((part) => part.material?.name.startsWith("Caliper"));
+    return { g, spin, fixed, rollSign: Math.abs(mesh.quaternion.y) > 0.9 ? -1 : 1 };
+  });
+
+  // Removable equipment, separate from the stock model.
+  const add = (geo, mat, parent = body) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.castShadow = true;
+    m.receiveShadow = false;
+    parent.add(m);
+    return m;
+  };
+  if (has("rooftop-tent") || has("traction-boards") || has("gas-cans")) {
+    const start = -wsX + rig.rake;
+    const end = rig.cab ? -wsX + rig.cab - rig.tail : rig.wide ? b - 0.25 : -rX - rig.tail - 0.096;
+    const rl = Math.min(1.84, end - start - 0.12),
+      rz = (start + end) / 2,
+      ry = Y(roof + 0.1);
+    if (rig.type !== "open" && rig.type !== "cyber") {
+      if (!rig.rack) for (const sx of [-1, 1]) add(box(0.035, 0.035, rl, sx * w * 0.4, ry, rz), black);
+      if (!rig.rack) for (let i = 0; i < 5; i++) add(box(w * 0.8, 0.03, 0.035, 0, ry, rz - rl / 2 + (i * rl) / 4), black);
+      if (has("rooftop-tent"))
+        add(
+          box(w * 0.72, 0.26, Math.min(1.3, rl * 0.7), 0, ry + 0.16, rz + rl * 0.12),
+          new THREE.MeshStandardMaterial({ color: "#5d5a4e", roughness: 0.95 }),
+        );
+      if (has("traction-boards"))
+        for (let i = 0; i < 2; i++)
+          add(
+            box(0.05, 0.3, 1.1, -w * 0.44 - 0.03 * i, ry + 0.17, rz),
+            new THREE.MeshStandardMaterial({ color: "#d1621e", roughness: 0.8 }),
+          );
+    }
+  }
+  if (has("gas-cans"))
+    for (const sx of [-1, 1])
+      add(
+        box(0.16, 0.42, 0.32, sx * w * 0.3, Y(belt + 0.02), -(rX - 0.1)),
+        new THREE.MeshStandardMaterial({ color: "#a3261d", roughness: 0.6 }),
+      );
+  if (has("snorkel")) {
+    add(box(0.09, roof - hood + 0.1, 0.09, w / 2 + 0.03, Y((roof + hood) / 2 + 0.05), -(wsX + 0.05)), black);
+    add(box(0.13, 0.16, 0.13, w / 2 + 0.03, Y(roof + 0.12), -(wsX + 0.03)), black);
+  }
+  if (has("winch")) {
+    add(box(0.5, 0.16, 0.2, 0, Y(sill + 0.4), -(fX + 0.07)), steel);
+    add(new THREE.CylinderGeometry(0.07, 0.07, 0.3, 10).rotateZ(Math.PI / 2).translate(0, Y(sill + 0.4), -(fX + 0.13)), black);
+  }
+  if (has("roll-cage") && rig.type === "open") {
+    for (const sx of [-1, 1]) add(box(0.05, 0.75, 0.05, sx * w * 0.42, Y(belt + 0.36), -(wsX - 1.1)), black);
+    add(box(w * 0.84, 0.05, 0.05, 0, Y(belt + 0.73), -(wsX - 1.1)), black);
+  }
+  if (has("shovel"))
+    add(box(0.05, 0.05, 1.0, w / 2 + 0.03, Y(belt - 0.12), -(rX + 1.0)), new THREE.MeshStandardMaterial({ color: "#8a6a3c" }));
+  if (has("skid-plates")) add(box(w * 0.6, 0.02, a + b - 0.3, 0, veh.hBelly - cg + 0.01, (b - a) / 2), steel);
+  const axMat = steel;
+  const axles = [0, 1].map(() => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 1, 8).rotateZ(Math.PI / 2), axMat);
+    const d = new THREE.Mesh(new THREE.SphereGeometry(Math.max(0.06, r - veh.clr), 12, 8), axMat);
+    m.add(d);
+    m.castShadow = true;
+    root.add(m);
+    return m;
+  });
+  const shocks = [0, 1, 2, 3].map(() => {
+    const m = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.03, 0.03, 1, 6),
+      new THREE.MeshStandardMaterial({
+        color: has("coilovers") ? "#c9372c" : rig.id === "ford-bronco" ? "#446e90" : "#c8a53a",
+        roughness: 0.5,
+        metalness: 0.4,
+      }),
+    );
+    root.add(m);
+    return m;
+  });
+
+  const q = new THREE.Quaternion(),
+    qs = new THREE.Quaternion(),
+    up = new THREE.Vector3(0, 1, 0),
+    v1 = new THREE.Vector3(),
+    v2 = new THREE.Vector3(),
+    mm = new THREE.Matrix4();
+  const yAxis = new THREE.Vector3(0, 1, 0);
+  const detail =
+    detailedIds.has(rig.id) && finishes.has("Crystal")
+      ? detailedRig(rig.id, root, shell, wheels, shocks, axles, steel, veh, finishes, coating)
+      : null;
+  if (detail)
+    root.traverse((o) => {
+      if (o.isMesh) o.receiveShadow = !o.material.transparent;
+    });
+  let previous = veh.time;
+  function sync(input) {
+    tail.emissiveIntensity = input?.brake > 0.05 || input?.handbrake ? 4 : 0.62;
+    const dt = Math.max(0, veh.time - previous);
+    const distance = dt * Math.abs(veh.fwdSpeed);
+    previous = veh.time;
+    let rate = 0;
+    for (const wh of veh.wheels) {
+      if (!wh.contact) continue;
+      const s = wh.surf;
+      rate += wh.water > 0.14 ? -0.006 : s === MUD ? 0.005 : s === DIRT || s === SAND || s === GRAVEL ? 0.00038 : 0.00003;
+    }
+    dirt.value = THREE.MathUtils.clamp(dirt.value + (rate * distance) / 4, 0.04, 1);
+    const m = veh.m,
+      p = veh.p;
+    mm.set(m[0], m[3], m[6], 0, m[1], m[4], m[7], 0, m[2], m[5], m[8], 0, 0, 0, 0, 1);
+    q.setFromRotationMatrix(mm);
+    body.position.set(p[0], p[1], p[2]);
+    body.quaternion.copy(q);
+    for (let i = 0; i < 4; i++) {
+      const wh = veh.wheels[i],
+        W = wheels[i];
+      W.g.position.set(wh.cx, wh.cy, wh.cz);
+      qs.setFromAxisAngle(yAxis, -wh.steer);
+      W.g.quaternion.copy(q).multiply(qs);
+      W.spin.rotation.x = -wh.roll;
+      for (const part of W.fixed) part.rotation.x = W.rollSign * wh.roll;
+      // strut from the body to the wheel
+      veh.toWorld(wh.lx * 0.78, Y(rig.clr + 0.55), wh.lz, _t);
+      v1.set(_t[0], _t[1], _t[2]);
+      v2.set(wh.cx - m[0] * wh.lx * 0.2, wh.cy - m[1] * wh.lx * 0.2, wh.cz - m[2] * wh.lx * 0.2);
+      const s = shocks[i];
+      s.position.copy(v1).add(v2).multiplyScalar(0.5);
+      s.scale.set(1, v1.distanceTo(v2), 1);
+      s.quaternion.setFromUnitVectors(up, v1.sub(v2).normalize());
+    }
+    for (let k = 0; k < 2; k++) {
+      const L = veh.wheels[k * 2],
+        R = veh.wheels[k * 2 + 1],
+        ax = axles[k];
+      v1.set(L.cx, L.cy, L.cz);
+      v2.set(R.cx, R.cy, R.cz);
+      ax.position.copy(v1).add(v2).multiplyScalar(0.5);
+      ax.scale.set(v1.distanceTo(v2), 1, 1);
+      ax.children[0].scale.set(1 / v1.distanceTo(v2), 1, 1);
+      ax.quaternion.setFromUnitVectors(_x, v2.sub(v1).normalize());
+    }
+    detail?.sync(distance, dt);
+  }
+  function dispose() {
+    detail?.dispose();
+    coating?.dispose();
+    scene.userData.probe?.dispose();
+    const materials = new Set();
+    root.traverse((o) => {
+      if (o.material) materials.add(o.material);
+    });
+    materials.forEach((m) => m.dispose());
+  }
+  return { root, body, sync, paint, dispose, view: detail?.view };
+}
+const _t = [0, 0, 0],
+  _x = new THREE.Vector3(1, 0, 0);

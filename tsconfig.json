@@ -14,6 +14,7 @@
   },
   "include": [
     "server/**/*.ts",
+    "api/**/*.ts",
     "server/**/*.d.ts",
     "shared/**/*.ts",
     "shared/**/*.d.ts",

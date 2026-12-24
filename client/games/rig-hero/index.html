@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+  <!-- Rig Hero: drive the trails of Mud, Steel, and Glory. Standalone page (not part of the Naval Warfare build).
+       Notes: docs/rig-hero.md -->
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
+    <title>Rig Hero</title>
+    <meta name="claude:search" content="Rig Hero is a third-person off-road driving game. Pick a state and a trail, choose a rig and gear, then drive real American 4x4 trails rebuilt from lidar elevation data, using lockers, low range, tyre pressure, a winch and traction boards. Dark trail-guide look with amber keys over a 3D view. Also known as the Mud, Steel and Glory driving game." />
+    <meta name="description" content="Drive real off-road trails. Lock the diffs, air down, shift into low, and crawl." />
+    <meta name="theme-color" content="#14110d" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Rig Hero" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="icons/icon-180.png" />
+    <link rel="icon" type="image/png" href="icons/icon-192.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap" />
+    <link rel="stylesheet" href="css/app.css" />
+  </head>
+  <body>
+    <canvas id="view" aria-label="Driving view"></canvas>
+    <div id="hud" hidden></div>
+    <main id="menu"></main>
+    <div id="loading" hidden role="status"><div class="load-box"><b id="load-title">Loading</b><div class="meter"><i id="load-bar"></i></div><span id="load-text"></span></div></div>
+    <div id="sheet" hidden role="dialog" aria-modal="true"></div>
+    <script type="module" src="js/app.js"></script>
+  </body>
+</html>

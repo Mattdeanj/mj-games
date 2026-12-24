@@ -10,6 +10,7 @@ import { Server as SocketIOServer } from 'socket.io';
 import { db, init as initDb } from './db';
 import { resolveProjectPath } from './paths';
 import { attachRoomManager, endRoomForUser } from './roomManager';
+import { attachRigRooms, type RigNamespace } from './rigRooms';
 import { attachMsgRooms, type MsgNamespace } from './msgRooms';
 import { addSubscription, getVapidKeys, hasSubscriptions, isValidSubscription, removeSubscription, sendPushToUser } from './push';
 
@@ -434,6 +435,16 @@ io.use((socket, next) => {
 });
 
 attachRoomManager(io);
+
+// Rig Hero online convoy rooms (own namespace). Guests may drive; a signed-in driver keeps their name.
+// Set RIG_REQUIRE_SIGN_IN=1 to let only signed-in drivers in.
+attachRigRooms(io.of('/rig') as unknown as RigNamespace, {
+  verify: (token: string) => {
+    const decoded = jwt.verify(token, jwtSecret) as unknown as JwtPayload;
+    return { userId: decoded.userId, username: decoded.username };
+  },
+  requireSignIn: process.env.RIG_REQUIRE_SIGN_IN === '1',
+});
 
 // Mud, Steel & Glory online rooms (own namespace, same sign-in).
 attachMsgRooms(

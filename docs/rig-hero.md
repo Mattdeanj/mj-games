@@ -1,0 +1,534 @@
+# Rig Hero
+
+A third-person off-road driving game built on Mud, Steel, and Glory: the same rigs, gear cards,
+terrain types and trails, but you drive. It lives at `client/games/rig-hero/` as a standalone page
+(ES modules, no build step; three.js 0.160 and fflate are vendored under `vendor/`).
+
+## What is real
+The owner's rule (2026-12-22): the trails must be legit. No stages, no damage or repair; the game is
+the drive. So the ground is never altered where it was surveyed.
+- **Route**: the trail's own named line on OpenStreetMap (read through Overture Maps). A trail whose
+  line is not on the map is **not built**: do not stand in other tracks from the same park for it.
+  It needs a GPS track of the real trail (see the commented entries in `tools/rig-hero/trails.py`).
+- **Ground**: USGS 3DEP 1 m lidar, exactly as surveyed. Older lidar projects name their tiles
+  `USGS_one_meter_x..y..` with no UTM zone; `idx1m.py` files those under zone 0 and `bake.py` checks the
+  zone when it opens them (missing these is what left the Hell's Revenge trailhead without lidar at first).
+  Where no lidar exists the trail falls back to 10 to 30 m elevation (AWS Terrain Tiles) with a levelled
+  tread; `meta.json` records the lidar share (`lidar`) and the trail picker shows it.
+- **Colour and vegetation**: Sentinel-2 summer imagery (true colour and NDVI). Surface type (rock, sand,
+  dirt, grass) is inferred from slope and vegetation, not surveyed.
+- **Terrain zones** (asked for by the owner, 2026-12-23): on top of the surveyed ground each trail gets the terrain
+  types of its Mud, Steel, and Glory card (rock, sand, mud, water, snow), plus a little of the others where the
+  country would have them. There are no stages: `bake.py` puts each kind where it fits the ground (snow on the
+  highest ground, fords and mud in level hollows, sand on the flats, rock gardens on the climbs). The places are
+  chosen by rule, not surveyed. `obstacles=False` in `trails.py` turns them off for a trail.
+- **Named obstacles** (owner's design, 2026-12-23): about one every 1.3 miles, with easy driving between, each a real
+  test with its own name. `tools/rig-hero/obstacles.py` plans them: staircases of ledges, one tall "waterfall" ledge,
+  boulder fields, V-notches, off-camber slabs, humps, squeezes, and mixes with water, mud, sand or snow. Real obstacle
+  names are used where a trail has them (`REAL` in that file, with sources), in their real order, but the spot is
+  chosen by rule, not surveyed. Invented names are unique across the game (`obstacle-names.json`). The shapes are
+  exact height functions (`World.featAdd`) that `Rocks` in `scenery.js` also draws. `meta.obstacles` feeds the
+  progress bar: next obstacle and distance, ticked off when passed without Back to trail.
+  `node tests/obstacles.mjs <trail> [rig] [gear,gear]` sends the autopilot at each obstacle on its own.
+  The owner found the first version too easy ("Hell's Gate was underwhelming ... not take two seconds with no
+  lockers", 2026-12-23), so every type is long (20 to 60 m), tall, and twists the rig: ledge edges run skewed,
+  notch walls bulge in turn, and the "T" twister shape lifts opposite wheels so open diffs spin.
+  `OPEN=1 node tests/obstacles.mjs <trail>` drives them with lockers held off; most should fail that way.
+  Each has a `rating`, 1 to 5, worked out from its own size (a rule, not a tested score), shown as diamonds in the
+  HUD and on a trail sign before it. Rock obstacles rated 4 or 5 get `bypass` (+1 right, -1 left): the shapes sit to
+  one side and the other side is plain ground. Driving that side marks the obstacle "taken by the easier line", not
+  conquered (`game.js`, `obLane`).
+- **Sound** (`js/audio.js`): all synthesised. Engine voices plus exhaust rumble that follow revs and load, tyre roll,
+  rubber scrub on rock, water hiss and a splash on entering water. Phones only start sound from a touch, so
+  `app.js` calls `sound.unlock()` on every tap; the iPhone ring/silent switch still mutes it.
+- **Home screen app**: `manifest.webmanifest`, `icons/`, and the `apple-mobile-web-app-*` tags in `index.html` make
+  the site copy run full screen from the home screen. The claude.ai phone copy leaves these out (`artifact.mjs`).
+- **Rock gardens** are separate rocks, not part of the 1 m height grid: `meta.rocks` lists `[x, z, radius, height]`
+  (0.1 m and cm), `World.rockAt` adds them to the ground the physics drives on, and `Rocks` in `scenery.js` draws the
+  same shape. Rocks in the wheel tracks are kept low enough for a stock rig; the big ones sit beside the line.
+- Google Maps is not used: its terms do not allow extracting terrain, and open data is better here.
+- `node tools/rig-hero/report.mjs` prints a table (length, climb, start and end coordinates, lidar share)
+  for checking each trail against the real one.
+
+## Layout
+- `js/physics.js`: the rig (240 Hz): suspension, anti-roll bars (sway bar disconnect), open and
+  locked axles, transfer case, tyre pressure, sinkage, wading, winch, traction boards.
+  Trail control (`crawl`, named Crawl Control on the Toyotas and the Lexus; low range only) holds 1.5, 3 or 5 mph
+  with no pedal and limits wheel slip. Trail turn assist (`turnAssist`: four-wheel drive, lockers open, under
+  12 mph, near full lock) drags the inside rear wheel and lets the tail step out; the sway bar reconnects by itself
+  above 45 mph. The touch gas pedal is progressive (`hud.js`): its first touch
+  (`BASE_GAS`) asks the physics for a pace (`BASE_MS`: 5 mph in low range, 10 mph in high), sliding forward adds
+  throttle on top, and sliding back coasts down to the base pace.
+- `js/world.js`: terrain heights, surfaces and the trail line; `js/terrain-view.js`, `js/scenery.js`,
+  `js/rig-model.js`: what you see; `js/game.js`: one drive; `js/app.js`: menus and saved progress
+  (`localStorage` key `rig-hero-v1`); `js/rigs.js`: rig numbers and what each gear card does when driving.
+- `data/<trail id>/`: one baked trail (height atlases as 16-bit PNG, surface PNG, colour JPEG,
+  `meta.json`); `data/catalog.json`: every trail of the board game and which are built.
+- Rig and gear art is read from `../mud-steel-glory/assets/`. Names and stats of rigs, gear and trails
+  come from Mud, Steel, and Glory and are not changed here.
+
+## Baking a trail
+```
+pip install numpy scipy rasterio pyarrow fsspec aiohttp pillow
+RH_CACHE=~/rh-data python3 tools/rig-hero/bake.py t34     # or: all
+node tools/rig-hero/catalog.mjs
+```
+`tools/rig-hero/trails.py` holds where each trail is and how its route is found (`route.py` walks
+Overture segments, cached by `ovt.py` as `all_seg.pkl` in the cache folder). `idx1m.py` builds the index
+of 1 m lidar tiles. Hosts used: `overturemaps-us-west-2`, `prd-tnm`, `elevation-tiles-prod` and
+`sentinel-cogs` on amazonaws.com.
+
+## Checks
+```
+node client/games/rig-hero/tests/mechanics.mjs      # lockers, sway bar, airing down and low range each change the outcome
+node client/games/rig-hero/tests/all-trails.mjs     # an autopilot tries every built trail; on real ground it may need a spot of help
+node client/games/rig-hero/tests/drive.mjs t34 jeep-wrangler-jl 10400   # one trail, with a log
+node client/games/rig-hero/tests/shot.mjs out.png "?trail=t34&hook=1" 393 852 20 mobile   # browser screenshot
+```
+`?hook=1` exposes `window.__rh` (the app, and `game` while driving).
+
+## The rigs' real numbers
+
+`js/rigs.js` holds a `SPEC` table with each rig's published ground clearance, approach, breakover and departure
+angles, horsepower, torque and curb weight, with the source beside each row. Breakover angles marked "est" were not
+published and are worked out from the wheelbase. The driving model uses them directly: weight and power come from the
+table, the low point of each bumper sits on the approach or departure line off the tyre, the belly sits on the
+breakover lines, and the axles sit at the ground clearance (`physics.js`, "Heights above level ground"). `tests/mechanics.mjs`
+checks that a 36 degree face stops a GX 550's bumper and not a Wrangler's, and that a 34 cm ridge touches a Land
+Cruiser 80's belly and not a Hummer EV's. Changing a number in `SPEC` is the owner's call.
+
+## The dashboard
+
+`js/dash.js` draws the rig's controls in the style of the Mud, Steel, and Glory dashboard (gated transfer-case lever,
+tyre-pressure gauge, rocker switches, terrain keys). They are always on screen above the steering pad; nothing is in a
+sub menu.
+
+## Checking a trail's line
+
+A name on the map is not always the trail. "Holcomb Creek Road" covers trail 3N93 and the easy road
+3N08 beyond it; "Crown King Trail" is only the middle of the Backway. After tracing a route in
+`tools/rig-hero/trails.py`, compare its length and its two ends with a published guide before baking,
+and use a `via` step with waypoints where the name runs short or long.
+
+## The phone copy
+
+`node tools/rig-hero/artifact.mjs <dir>` builds a copy of the game that runs as a claude.ai artifact.
+An artifact holds at most 512 files, so the build packs each trail's tiles into a few bundle files
+(`base.bin`, `nNN.bin`) and lists where each tile sits in `meta.bundles`. The game reads a tile from
+its bundle when the trail has that list, and from the loose file otherwise (`reader` in `js/game.js`).
+
+## Rig models
+
+### Mercedes-AMG G 63
+
+The G 63 follows the rig card's graphite finish, 2.89 m wheelbase, 1.65 m
+track, 1.98 m body width and 32-inch tyres. The polished cover encloses the
+rear spare. Door hinges, fender indicators, side exhausts and the vertical
+grille are separate surfaces. The brake calipers follow steering and travel.
+The renderer cancels wheel roll on the calipers and their lettering, with
+opposite signs for the two sides.
+
+| Camera distance from body | GLB | Triangles including spare | Bytes |
+|---|---|---:|---:|
+| Under 6.25 m on medium or high | mercedes-g-class-close.glb | 556,840 | 2,459,880 |
+| Default through 14 m | mercedes-g-class.glb | 165,064 | 1,048,688 |
+| Above 14 m through 32 m | mercedes-g-class-far.glb | 52,257 | 369,492 |
+| Beyond 32 m | mercedes-g-class-distant.glb | 15,971 | 112,660 |
+
+Use the Wrangler dependencies below and run these commands from the
+repository root. Model checks include rear wheel well coverage, caliper
+orientation under roll and the full mesh count after a close-up switch.
+
+```sh
+node tools/rig-hero/g63.mjs
+node client/games/rig-hero/tests/models.mjs
+node client/games/rig-hero/tests/mechanics.mjs
+node client/games/rig-hero/tests/all-trails.mjs mercedes-g-class
+```
+
+### Lexus GX 550 Overtrail
+
+The GX retains the rig card's sand paint, 2.85 m wheelbase, 1.69 m track,
+2.00 m body width and stock 33-inch tyres. The independent front links
+and rear live axle follow the simulated wheel positions. The spare lies
+under the cargo floor. The black roof, stepped quarter glass, recessed
+grille, projector units and liftgate light bar are part of the GLBs.
+
+| Camera distance from body | GLB | Triangles including spare | Bytes |
+|---|---|---:|---:|
+| Under 6.25 m on medium or high | lexus-gx-close.glb | 550,618 | 2,279,276 |
+| Default through 14 m | lexus-gx.glb | 165,622 | 964,856 |
+| Above 14 m through 32 m | lexus-gx-far.glb | 47,083 | 295,476 |
+| Beyond 32 m | lexus-gx-distant.glb | 15,212 | 105,836 |
+
+Use the Wrangler build dependencies below. Run `node tools/rig-hero/gx.mjs`
+from the repository root to regenerate all four files. The model test checks
+both door skins, underbody spare position and the rendered close-up triangle
+count after switching levels. Compare the trail run with the baseline.
+
+```sh
+node client/games/rig-hero/tests/models.mjs
+node client/games/rig-hero/tests/mechanics.mjs
+node client/games/rig-hero/tests/all-trails.mjs lexus-gx
+```
+
+### Suzuki Jimny Sierra
+
+The three-door Jimny uses Kinetic Yellow paint, a black roof, round lamps,
+a covered spare and a separate cabin. Its 2.25 m wheelbase, 1.40 m track,
+1.65 m body width and 27-inch stock tyres follow the existing rig card.
+The renderer scales tyre flex and weathering for this smaller body.
+
+| Camera distance from body | GLB | Triangles with spare | Bytes |
+|---|---|---:|---:|
+| Under 6.25 m on medium or high | suzuki-jimny-close.glb | 545,724 | 2,438,788 |
+| Default through 14 m | suzuki-jimny.glb | 161,991 | 928,284 |
+| Above 14 m through 32 m | suzuki-jimny-far.glb | 52,159 | 366,832 |
+| Beyond 32 m | suzuki-jimny-distant.glb | 15,545 | 108,996 |
+
+Use the Wrangler build dependencies below. From the repository root run
+`node tools/rig-hero/jimny.mjs` to regenerate all four levels, then
+`node client/games/rig-hero/tests/models.mjs` to check fit and switching.
+Run `node client/games/rig-hero/tests/all-trails.mjs suzuki-jimny`
+to check the trail results against a baseline.
+
+### Orange Bronco Raptor
+
+The Bronco uses four original models and the same switching distances, lighting
+and surface effects as the Wrangler. The default download stays under 1 MB.
+The 37-inch tyres, 2.95 m wheelbase, 1.87 m track and 2.18 m body width follow
+the existing rig card. The independent front links, half-shafts, chassis-mounted
+differential and rear live axle are visual components driven by the existing
+wheel positions. Driving, controls and trail data are unchanged.
+
+| Camera distance from body | GLB | Triangles with spare | Bytes |
+|---|---|---:|---:|
+| Under 6.25 m on medium or high | ford-bronco-close.glb | 541,728 | 2,322,512 |
+| Default through 14 m | ford-bronco.glb | 177,455 | 994,712 |
+| Above 14 m through 32 m | ford-bronco-far.glb | 55,369 | 375,896 |
+| Beyond 32 m | ford-bronco-distant.glb | 17,568 | 119,992 |
+
+The shared exporter bakes the wheel and shell separately. Both models use
+the renderer in `js/wrangler.js`. Optional downloads, shaders and reflection
+caches are scoped to the selected vehicle. The close mesh adds cellular grille
+openings, lens detail, tyre shoulder blocks and finer panel curvature.
+
+Run the dependency install below, then use these commands for the Bronco.
+
+```sh
+node tools/rig-hero/hero.mjs
+node client/games/rig-hero/tests/models.mjs
+node client/games/rig-hero/tests/mechanics.mjs
+node client/games/rig-hero/tests/all-trails.mjs ford-bronco
+```
+
+All four Bronco GLBs passed the Khronos validator with zero errors or warnings.
+The game decoder checks all four levels, both vehicle configurations and
+the stock clearance planes. The 23 Bronco autopilot results matched the
+75724e6 baseline byte for byte. Physical phone performance remains unmeasured.
+
+### Forest green Wrangler Rubicon 392 detail study
+
+The Wrangler update at 75724e6 followed 211f2f0. Its original meshes use the game's
+wheelbase, tyre size and clearance planes. The exporter bakes short-range ambient
+occlusion into vertex colors separately for the shell and rotating wheels.
+
+| Camera distance from body | GLB | Triangles with spare | Bytes |
+|---|---|---:|---:|
+| Under 6.25 m on medium or high | jeep-wrangler-jl-close.glb | 603,732 | 3,024,776 |
+| Default through 14 m | jeep-wrangler-jl.glb | 184,627 | 1,147,396 |
+| Above 14 m through 32 m | jeep-wrangler-jl-far.glb | 59,803 | 439,108 |
+| Beyond 32 m | jeep-wrangler-jl-distant.glb | 18,541 | 135,532 |
+
+The driving GLB loads first. Optional geometry is fetched on demand and cached
+until the drive ends. Missing detail files fall back to the driving GLB. The
+renderer keeps wheel transforms, brake lights and trail accumulation across
+switches. The HDR panorama supplies base lighting. Nearby on medium or high,
+a 64-pixel cube face updates every eight or four frames respectively until a
+capture completes, then restarts after two metres of motion. The probe omits
+the rig. Fast motion can leave stale reflections. Low quality skips capture.
+
+The suspension links, spring compression and tyre deformation follow the
+existing vehicle state. Mud spray, dust, water sheen and drying are cosmetic.
+The updated body has curved grille corners, individual door crowns, recessed handles,
+a vent, a framed plate and machined wheel lips. A mipmapped noise texture adds
+paint flakes and varies surface roughness. Splash along the lower windows and
+the spare is lighter than the deposits on the rolling tyres. Four soft contact
+shadows follow the sampled ground normal, including when a tyre lifts clear.
+No collision or handling parameters change. The close geometry and shader
+effects still need frame-time and memory profiling on physical phones.
+
+Rebuild from the repository root with Node 24. Leave DRAFT unset to bake shading.
+
+```sh
+npm install --prefix tools/rig-hero --no-save --package-lock=false three@0.160.0 gltfpack@1.3.0 three-mesh-bvh@0.7.8
+node tools/rig-hero/wrangler.mjs
+node client/games/rig-hero/tests/models.mjs
+node client/games/rig-hero/tests/mechanics.mjs
+node client/games/rig-hero/tests/all-trails.mjs
+```
+
+For a WebGL smoke test, run `node client/games/rig-hero/tests/wrangler-browser.mjs`
+with Playwright and Chromium installed. Set PLAYWRIGHT_MODULE and CHROMIUM_PATH
+to override their locations. It exercises both stock and lifted versions of each rig, all
+four cameras, a full cube refresh and the close-up shader in two viewport sizes.
+
+The four GLBs passed the Khronos validator with zero errors and warnings.
+The shipped decoder and model tests checked all four levels and the stock
+and equipped versions of all 16 rigs. The mechanics checks passed and the
+23 trail runs matched the prior baseline byte for byte.
+
+### Earlier Wrangler Rubicon 392 and Bronco Raptor study
+
+Commit 211f2f0 replaced only the two GLBs below relative to 8f04510. The original
+contact sheets further down the page show the earlier versions of these two vehicles.
+The body panels, wheels and interior in each study are original offline mesh work,
+based on the game's trim illustrations and existing Vehicle dimensions.
+
+| Model | Triangles with spare and four road wheels | GLB bytes |
+|---|---:|---:|
+| Wrangler Rubicon 392 | 168,492 | 683,836 |
+| Bronco Raptor | 164,692 | 641,440 |
+
+The game decodes the selected model with MeshoptDecoder 0.22.0 (MIT, see
+vendor/meshopt.LICENSE). Only these two vehicles request the 1,609,207-byte
+[Gamrig HDR panorama from Poly Haven](https://polyhaven.com/a/gamrig) (CC0).
+RGBELoader comes from Three.js r160 under vendor/three.LICENSE. The probe
+gives view-dependent reflections of a fixed outdoor environment. It does not
+capture moving objects or the trail itself. The existing sky is the fallback.
+Physical paint, tinted glass, lamp optics, tread blocks, beadlock rings,
+seats and instruments are in the GLBs. The renderer adds a seeded mipmapped
+spray mask, roughness variation and washing with immersion. The other vehicles
+retain their original shader. Standard equipment remains separately attached.
+
+To reproduce this earlier pair, run these commands at 211f2f0. On the current branch hero.mjs exports only the Bronco.
+
+```sh
+npm install --prefix tools/rig-hero --no-save --package-lock=false three@0.160.0 gltfpack@1.3.0
+node tools/rig-hero/hero.mjs
+node client/games/rig-hero/tests/models.mjs
+```
+
+The exporter for the other fourteen skips this pair. Rebuilding the detailed
+models reproduced both binaries byte for byte. The Khronos validator returned
+zero errors or warnings, with informational messages for meshopt compression and
+its buffer. The game loader separately decoded both payloads and the tests
+checked the resulting triangle counts and contact geometry. The suite exercised
+all 16 rigs stock and equipped. The mechanics suite passed, and all 23 autopilot
+logs matched the 8f04510 baseline exactly.
+
+Chromium with SwiftShader ran all four camera modes in the packaged build,
+including a lifted Jeep in desktop layout and a lifted Bronco in portrait touch
+emulation. The external Barlow stylesheet was unavailable in the test environment.
+Physical iPhone frame time, memory use and thermal performance remain unmeasured.
+
+### Original model set
+
+[Front views](rig-hero-front.jpg) · [Rear views](rig-hero-rear.jpg)
+
+The game loads only the selected vehicle from `client/games/rig-hero/models/<id>.glb`.
+Each file is an original, stylized game asset built offline from the rig's dimensions.
+The body meshes are interpretations of the trims, not manufacturer scans. The Three.js
+r160 GLTFLoader and its utility dependency are bundled in vendor with the same MIT
+license as Three.js. No model server, decoder or build step is needed to play.
+
+The asset uses metres and +Y up, with the front facing -Z. Body is in ground coordinates.
+FL, FR, RL and RR are wheel pivots at the stock hub centres. The game moves those
+pivots to the simulated contacts, scales for upgraded tyres and applies suspension,
+steering and roll. The spare stays on Body. Optional equipment and articulated axle
+and shock links are separate. The original sky environment provides reflections.
+Paint uses clear coat except on the stainless truck. Lamps are emissive, with
+brake-responsive tails. Dirt builds on painted panels with distance and surface
+type and washes off in deep water. These effects do not alter traction or contacts.
+
+### Maintenance
+
+From the repository root, run the checks with Node 22 or newer.
+
+```sh
+node client/games/rig-hero/tests/models.mjs
+node client/games/rig-hero/tests/mechanics.mjs
+node client/games/rig-hero/tests/all-trails.mjs
+```
+
+The model check parses the actual files twice per rig, stock and equipped.
+It probes the underbody and bumpers, checks hub locations and tyre sizes,
+then exercises wheel motion, lift, brake lamps and dirt. To regenerate the assets
+after a spec edit, install Three.js 0.160.0 in tools/rig-hero and run the exporter.
+
+```sh
+npm install --prefix tools/rig-hero --no-save --package-lock=false three@0.160.0
+node tools/rig-hero/models.mjs
+node client/games/rig-hero/tests/models.mjs
+```
+
+### Original model verification on 23 December 2026
+
+All 16 GLBs passed Khronos glTF Validator without messages. The 32 stock and
+equipped checks and the mechanics suite passed. All 23 built trails finished
+with the same autopilot output as before the model change, including resets.
+Chromium with SwiftShader rendered both angles of every rig. On Hell's Revenge
+the Wrangler ran through all four cameras and the Bronco ran in portrait
+emulation with the bundled phone copy. The existing Google Fonts request
+failed in this environment, so the UI used fallback fonts. No physical device
+frame rate or memory measurements were taken.
+
+## Convoy rig, tow strap and winch
+
+- `js/convoy.js`: a second rig the computer drives (`?convoy=<rig id>` or the "Convoy rig" picker on the rig screen, saved as `save.convoy`). It follows about 11 m behind, or leads about 13 m ahead after the Convoy key (J). It escalates 4L, lockers, sway bar and tire pressure when stuck, and is set back near the player if it rolls or falls far behind. The two rigs push apart when close; they do not truly collide.
+- Tow strap (Strap key, U): both rigs stopped within `STRAP_REACH` (12 m). The rig in front pulls. It is a second tether in `physics.js` beside the winch (`veh.strap`), with no reel.
+- Winch: the Winch key enters aim mode and the next tap on the ground (3 to 30 m from the hook, ahead or behind) sets the anchor (`game._aimAt`). It takes up line with throttle; Pull in (Z) sets `winch.auto` and reels with no throttle.
+- Checked with a headless script only (follow, lead, strap both ways, tap to hook, pull in); there is no test file for it yet.
+
+## Gear cards you can see (no damage, nothing breaks)
+
+The owner wants no breaks or damage, so no card may depend on something failing.
+- Spotter (`Spotter` in `js/scenery.js`): a figure at the next obstacle who walks ahead of the rig and signals come ahead, driver left or right, easy, stop (rig tipping) and through. The signal comes from where the nose points against the trail line.
+- Drone Survey (`Drone`, `game.useGear("drone-survey")`): lifts off the roof, then the view flies the next obstacle end to end with its note on screen. Needs the rig stopped.
+- Winch snatch block (`winch.double`, the "2x line" key): twice the pull limit, half the reel speed.
+- Roll Cage: on its side or roof the rig keeps rolling until it is back on its tyres, every time (`rollDir` in `physics.js`).
+- Skid Plates: lower belly friction on rock.
+- Spare Tire, Zip Ties, Rooftop Tent and Gas Cans are greyed out in the picker (`off` in `GEAR`) until they get a job.
+
+## Retry, and what lockers cost
+
+- Retry obstacle (`game.retry()`, key Y, shown only while `game.obNow()`): back to 9 m before the obstacle's start with no time added; the attempt still counts as conquered if it is clean.
+- A locked axle fights the turn (`LOCK_SCRUB` in `physics.js`: front, rear) and a locked front slows the steering. Measured on dirt at pedal pace in 4L with the Wrangler: turning radius about 5.3 m open, 6 m rear locked, 7 to 8 m front locked, 8 to 9 m both.
+- The convoy driver locks up before obstacles rated 3 and up (rear at 3, front and sway bar from 4) as well as when it gets stuck.
+
+## Terrain looks and terrain feel
+
+- Ground (`js/terrain-view.js`): each vertex carries what it is (`aMat` rock, sand, gloss, worn line; `aCls` wet, snow, grass, loose stone).
+  The shader gives each its own look: jointed and bedded rock with lichen, stones of different shades on gravel, blades and dry
+  patches on grass, wind ripples on sand, puddles that reflect the sky in mud, sparkle and blue shadow on snow. A second texture
+  of slopes (`bumpTexture`) lets the sun catch the surface near the camera. The game hands it the sun and sky (`view.light`).
+- Plants (`js/scenery.js`): every kind is built from a seed in three shapes, with a cheap far version shown beyond 150 m
+  (`LOW`). `MIX` says what grows in each biome, `COVER` what small ground cover each ground type gets (kept off the trail and
+  drawn only near the rig). Leaves sway unless the system asks for reduced motion.
+- Boulders and ledges take `stoneLook` (grain, joints, bedding, streaks, moss or lichen on top by biome). Water ripples.
+  `Tracks` lays the lines the tyres leave: ruts in mud, pressed lines in snow and sand, wet or muddy prints carried onto rock.
+- Feel (`js/physics.js`, `js/surfaces.js`): `lat` is the share of grip left for holding a line sideways, `drop` the grip lost
+  to wheelspin. A tyre out of water is wet for a few seconds (`wh.wet`: less grip on rock, a little less on dirt). Mud packs
+  the tread (`wh.clog`) until wheelspin or water clears it; a packed tyre grips less in the mud and on what follows. Sand
+  drags less the faster the tyre rolls, mud and snow drag more with speed, and deep water takes weight off the tyres.
+  Rock keeps `drop` 0.15: lowering it changed lines enough to fail two Rubicon obstacles in `tests/obstacles.mjs`.
+- HUD: the progress box is one line and a thin bar with a Skip button (`game.skipAhead`, key O) that sets the rig down before
+  the next obstacle. With a convoy rig, Jump to convoy (`game.jumpToConvoy`, key L) sets it down behind that rig; obstacles
+  jumped over count as skipped, not conquered.
+- Rigs without the detailed model rebuild are greyed out on the rig screen and in the convoy picker: `DETAILED` in
+  `js/rigs.js` lists the finished ones (add a rig's id when its `-close.glb` lands). A `?rig=` link still loads any rig.
+
+## Graphics, second pass
+- Trees near the rig wear leaf pictures (`leafAtlas` in `js/scenery.js`: broad leaves, a conifer bough, small round leaves,
+  needle tufts, drawn once on a canvas). `blob()` turns into a dark core plus `card()` sprays when a plant has a `LEAF`
+  entry; conifers get `bough()` rings. The far version stays solid shapes. `leafDepth()` makes shadows follow the leaves.
+- `TrackMap` replaces the painted track strips: a 64 m picture around the rig of how far each spot is pressed in and how
+  stained it is. The ground shader reads it for rut walls that catch light, darker floors, water standing in mud ruts and
+  wet or muddy prints on hard ground.
+- `js/grime.js` adds mud, dust and a wet shine to any rig by wrapping the rig's own materials (it does not edit the rig
+  model files). It chains each material's `onBeforeCompile` and cache key, and skips a shader that is already wrapped.
+- Time of day and weather: `TIMES` and `WEATHER` in `js/scenery.js`, chosen in Settings or with `?time=` and `?weather=`.
+  Rain darkens and wets the ground, adds puddles, keeps tyres wet (less grip on rock and dirt) and washes dust off the rig.
+- `js/post.js` is the finishing pass (Medium and High; `?post=0` turns it off): the frame is drawn to a half-float target,
+  then one pass adds crease shading from the depth picture (High only), glow from a quarter-size blur, sun-warmed haze
+  with distance, contrast and a vignette. High also widens the shadow area. Far ground gets broad patches, bedding and
+  clumped tree cover in the ground shader (`#ifndef RH_NEAR`). Water has foam at the edge and a splash on entry.
+- Ground photos: `textures/ground.jpg` holds eight 512 px photos (rock, slickrock, dirt, gravel, grass, sand, mud, snow)
+  from Poly Haven, CC0 (`textures/README.md`). Each is divided by its own average, so the near ground shader multiplies
+  the trail's colour by it: real grain, same colours. Read as a texture array, only for the ground types present at a
+  pixel. Off on Low and with `?photo=0`. To rebuild the strip, the cloud environment must allow `api.polyhaven.com`
+  and `dl.polyhaven.org`.
+
+## Obstacles that belong where they are (owner, 2026-12-23)
+- The owner: obstacles looked "super out of place ... sudden V-notch with nothing to the side of it"; real ones should sit
+  where they really are, as far as the data allows; fitting in matters more than a go-around lane (the maps are open).
+- `tools/rig-hero/obstacles-site.mjs` works on the baked `meta.json` (no bake needed) and marks it `sited`:
+  real obstacles with a published position go there (`GUIDE`: Hell's Revenge only so far, from the csginger.com guide:
+  Hell's Gate about mile 3.3, the Escalator mile 5, Tip-Over Challenge mile 5.2). Every climbing obstacle (ledges,
+  waterfall, notch, hump) is slid up to about 320 m onto a stretch of the surveyed ground that climbs about one in eight on
+  a straight bit, on rock if there is any. Water, mud, sand and snow obstacles stay (their ground is in the tiles).
+  No other real obstacle has a published position in it yet: their spots are still chosen by rule.
+- No `bypass` lanes any more: shapes are full width, both wheel tracks carry rocks. `BYPASSED` in `obstacles.py` is empty.
+- Shapes no longer stop at the trail edge: `World._fade` keeps a shape whole to `core` then thins it out over 7 to 13 m
+  along a ragged edge, so a ledge is a rib of rock across the hillside and a notch is a slot through an outcrop. The tool
+  also scatters broken rock beside each obstacle. The driving line (within about 2 m of the centre) is unchanged.
+- Lockers (owner, 2026-12-23): rear locker works in any range including 2H; front locker in 4H and 4L. The Air Lockers
+  card now means locking at any speed (without it, slow below 20 mph).
+
+## Carved obstacles, driving feel, logbook (owner approved 2026-12-23)
+- Shapes cut below the ground as well as standing on it (`CARVE` in `js/world.js`, 0.42 of a shape's height): a notch is a
+  slot whose floor is below grade, a ledge has a scoured hollow at its foot (same face height), twister bulges have holes
+  opposite, a slab's low side is worn down. `featAdd` is signed; `rockAt` = deepest cut + tallest rock; `cutAt`, `cutNear`.
+- Drawing a cut: near ground tiles a shape reaches (`world.featTiles`) drop their vertices under a cut (`_buildNear`), and
+  the shape's own mesh covers the cut and a 2.4 m strip round it. That mesh uses the ground's own material
+  (`TerrainView.rockMaterial`, `shadeRock`) so it has the same colour, photo grain, light, wet and tyre tracks: no seam.
+- After any change to shapes run every trail's `tests/obstacles.mjs`; lower what fails with
+  `node tools/rig-hero/obstacles-ease.mjs <trail> "<name>" 0.85` (`eased` is kept on the obstacle).
+- Feel: camera jolt from hits and rough ground, view widens with speed, looks into the turn (all off with reduced
+  motion); sounds for steel dragging (`veh.scrape` from the body contacts), gravel, mud, wind, gear whine in low range,
+  suspension knocks, transfer case clunk and locker hiss and snap (`js/audio.js`).
+- Logbook (`app.logbook()`, `save.log`): trails finished, best time and rig, times by rig, each obstacle conquered clean
+  and in which rigs (saved the moment it happens). A run with Skip or a forward Jump to convoy is not a time.
+
+## Online convoy (owner asked 2026-12-23: "make the convoy rig a real online player", built to be clean at launch)
+Up to four drivers in a room on the same trail. Each browser drives its own rig with its own physics; nobody's rig is
+simulated twice, so nothing can disagree about who climbed what.
+- Server: `server/rigRooms.ts`, Socket.IO namespace `/rig`, wired in `server/index.ts`. It only keeps rooms (four-letter
+  code, the trail, who is in) and passes messages on, after checking them: a position report is at most 48 finite
+  numbers and at most one per 30 ms per driver; other messages are from a fixed list (`strap`, `unstrap`, `conquer`,
+  `finish`, `horn`) and at most one per 150 ms. Rooms are memory only and close when empty. Tests:
+  `server/tests/rigRooms.test.ts`.
+- Who may drive: guests, with a typed name. A signed-in MJ Games player's token is read if present and their username
+  used. `RIG_REQUIRE_SIGN_IN=1` on the server turns guests away: that is the switch for "only buyers drive online",
+  once there is something that says who bought the game.
+- Client: `js/net.js` (the link; finds the server from `?server=`, a `<meta name="rh-server">`, or the page's own site
+  when the page is under `/client/games/rig-hero/`), `js/remote.js` (`RemoteRig`: another driver's rig, shown 0.13 s
+  behind and eased between reports; wheels set on the ground from the reported spring travel; a name tag). In `game.js`
+  the nearest other driver stands in as `game.convoy`, so Strap and Jump work on them. A report is 23 numbers, 15 a second.
+- Strap: the driver who taps Strap sends the line length and which rig is in front; each side then pulls only its own
+  rig toward the other's hook, so both feel it. Rigs that touch push only the local rig aside (each side does its own).
+- Joining a run in progress sets the joiner down 10 m behind the nearest driver (a skip: no time for that run).
+  A dropped connection re-takes the seat by itself. A link with `?room=CODE` joins straight away.
+- Check: `node tests/online.mjs` (two browsers, the real room code): "Online convoy check passed."
+- Where it does not work: the phone copy artifact and the static site on Vercel have no game server, so the
+  Drive with friends sheet says so there. It needs the Node server from this repo running (`npm start`) and the game
+  page either served by it or pointed at it with the meta tag.
+- Still to do for a sale launch (none built): accounts that say who bought the game; a hosted server with more than one
+  process needs the Socket.IO Redis adapter or sticky rooms; a public room list or invites; voice or quick chat;
+  reporting and name filtering; cheating is not policed (a driver's own browser says where their rig is and what it
+  conquered, fine among friends, not for public leaderboards).
+
+## Axles, articulation, weight and the Crawl Index (owner asked 2026-12-23)
+- `AXLES` in `js/rigs.js` (`rig.ax`, front then rear, `s` solid or `i` independent) is how each rig is really built.
+- Physics (`js/physics.js`): an independent wheel's spring works alone. A solid axle's pair share: their average travel
+  carries the load, their difference is resisted only `ROLL_SOLID` (0.5) as much, and a tyre can reach `ext` (0.45 of
+  travel) below full droop as the other side comes up. So a solid axle keeps weight on the low tyre far longer and an
+  open differential keeps driving; an independent rig lifts a tyre sooner and needs its lockers. With lockers held off
+  the Wrangler now clears more obstacles than before (Hell's Revenge 4 of 5, was 2 of 5; Hell's Gate still needs them).
+- Weight: `gp` is load per tyre over footprint (radius squared), 1 for a 5,100 lb rig on 35s. On sand, mud and snow it
+  scales how fast and deep a spinning tyre digs and the drag of the ground. Damping scales gently with mass
+  (`zeta`), so a light rig skips where a heavy one stays planted. Power to weight was already in the drive model.
+- `js/stats.js`: `rigStats(rig, gear)` builds the real `Vehicle` and reads its numbers, so gear that changes the driving
+  changes the readout. Articulation is a ramp travel index measured in the physics (one front tyre raised until
+  another unloads, sway bar disconnected). Published clearance and angles are shown as published for a stock rig; a
+  lift or bigger tyres add the worked-out gain.
+- Crawl Index (`crawlIndex`, my working name): weights in `STAT_ROWS` (pull 13, power to weight 8, clearance 14,
+  approach 9, breakover 9, departure 6, tyres 10, travel 4, articulation 17, flotation 5) scaled to about 900, plus
+  fixed points for gear whose help is not in a number (`EXTRA`). Stock: Willys 246, Jimny 252, Wrangler 444, Bronco 439.
+  The logbook keeps the lowest index that finished each trail and conquered each obstacle ("Biggest flex").
+- Garage readout: amber bar for stock, red continuing for what gear adds (hatched red for a loss), new total in red.
+- Sway bar: the front bar is `0.9` of the spring rate on an independent front and `ARB_SOLID` (0.7) on a solid one;
+  disconnected it is zero. `rigStats` gives both ramp scores (`rtiOn` connected, `rti` disconnected): Wrangler 440 and
+  610 (+39%), Bronco 460 and 560 (+22%), new Defender 290 and 380 (+31%). A softer solid-axle bar (0.5, +30%) rolled the
+  rig in three notches, so 0.7 it is.
+
+## On the MJ Games site (owner, 2026-12-23: "I would like the game on MJ games ... only ... if you're able to keep it free")
+- `tools/vercel-build.mjs` copies the game into the site, adds a Rig Hero tab to the other two games' switcher (in the
+  built pages only), points the game at the rooms function with `<meta name="rh-server" content="/api/rig">`, and
+  registers the offline worker. Trails and rig models are not fetched up front (over 100 MB): the worker keeps each one
+  the first time it loads.
+- `api/rig.ts`: the rooms as a Vercel Function (Socket.IO, WebSocket only, `/api/rig/socket.io`). On the free plan a
+  connection is cut every 300 s: the game retakes its seat and, with `revive`, reopens a room that was lost. Rooms are in
+  one instance's memory; if two friends ever land on different instances, the fix is a shared store (Redis).
+- Check before pushing a change to either: `node tools/vercel-build.mjs /tmp/vsite` then, from the game folder,
+  `SITE=/tmp/vsite FN=1 node tests/online.mjs`.

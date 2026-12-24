@@ -1,0 +1,115 @@
+// The sixteen rigs of Mud, Steel, and Glory, with the numbers the driving model needs.
+// Same ids, names and paint as client/games/mud-steel-glory/js/data.js + rigs.js.
+//   mass kg · wb wheelbase m · track m · tire diameter in · tq wheel torque in first gear, high range, N·m
+//   kw peak power · low low-range ratio · travel suspension travel m · clr ground clearance m · steer max wheel angle deg
+//   (mass, kw and clr are overwritten from the published figures in SPEC below)
+//   Body shape (metres): fo/ro front and rear overhang, hood height of the bonnet line, belt of the window sills, roof,
+//   ws where the windscreen base sits behind the front axle, rake how far its top leans back, tail how far the rear glass leans in.
+function R(id, name, trim, o) { return Object.assign({ id, name, trim }, o); }
+export const RIGS = [
+  R("willys-mb", "Willys MB", "1941", { mass: 1250, wb: 2.03, track: 1.25, tire: 29, tq: 1900, kw: 45, low: 1.97, travel: 0.17, clr: 0.22, steer: 33,
+    type: "open", color: "#84783d", fo: 0.55, ro: 0.72, w: 1.57, hood: 1.02, belt: 1.02, roof: 1.75, ws: 0.72, rake: 0.06, tail: 0, spare: true, round: true, flat: true, ev: false }),
+  R("toyota-fj40", "Toyota FJ40 Land Cruiser", "1960s", { mass: 1650, wb: 2.29, track: 1.40, tire: 31, tq: 3900, kw: 93, low: 2.31, travel: 0.19, clr: 0.22, steer: 34,
+    type: "suv", color: "#67accb", top: "#eceae3", fo: 0.62, ro: 0.93, w: 1.67, hood: 1.12, belt: 1.18, roof: 1.93, ws: 0.82, rake: 0.10, tail: 0.02, spare: true, round: true, ev: false }),
+  R("chevy-k5", "Chevy K5 Blazer", "1970s", { mass: 2100, wb: 2.71, track: 1.68, tire: 33, tq: 5600, kw: 123, low: 2.0, travel: 0.21, clr: 0.23, steer: 34,
+    type: "suv", color: "#be3026", top: "#eceae3", stripe: "#eceae3", fo: 0.82, ro: 1.15, w: 2.02, hood: 1.17, belt: 1.25, roof: 1.90, ws: 1.02, rake: 0.30, tail: 0.10, ev: false }),
+  R("defender-classic", "Land Rover Defender", "Classic", { mass: 1900, wb: 2.36, track: 1.49, tire: 32, tq: 5400, kw: 91, low: 3.32, travel: 0.25, clr: 0.25, steer: 34,
+    type: "suv", color: "#829782", top: "#eceae3", fo: 0.68, ro: 0.96, w: 1.79, hood: 1.20, belt: 1.27, roof: 2.02, ws: 0.84, rake: 0.08, tail: 0.02, spare: true, rack: true, flat: true, ev: false }),
+  R("toyota-older", "Toyota Land Cruiser 80", "1990s", { mass: 2300, wb: 2.85, track: 1.60, tire: 32, tq: 7600, kw: 158, low: 2.49, travel: 0.24, clr: 0.24, steer: 35,
+    type: "suv", color: "#862a38", fo: 0.88, ro: 1.10, w: 1.93, hood: 1.15, belt: 1.24, roof: 1.87, ws: 1.02, rake: 0.36, tail: 0.14, ev: false }),
+  R("humvee", "AM General Humvee", "HMMWV", { mass: 2800, wb: 3.30, track: 1.82, tire: 37, tq: 9000, kw: 119, low: 2.72, travel: 0.22, clr: 0.41, steer: 32,
+    type: "suv", color: "#c7a56d", fo: 0.62, ro: 0.72, w: 2.18, hood: 1.28, belt: 1.34, roof: 1.83, ws: 1.36, rake: 0.20, tail: 0.24, flat: true, wide: true, ev: false }),
+  R("jeep-wrangler-jl", "Jeep Wrangler", "Rubicon 392", { mass: 2350, wb: 3.01, track: 1.64, tire: 35, tq: 13600, kw: 350, low: 2.72, travel: 0.29, clr: 0.29, steer: 36,
+    type: "suv", color: "#2f5a3d", top: "#1b1e21", fo: 0.72, ro: 1.05, w: 1.90, hood: 1.24, belt: 1.30, roof: 1.92, ws: 1.02, rake: 0.16, tail: 0.03, spare: true, round: true, flares: true, flat: true, ev: false }),
+  R("ford-bronco", "Ford Bronco", "Raptor", { mass: 2600, wb: 2.95, track: 1.87, tire: 37, tq: 13200, kw: 312, low: 3.06, travel: 0.33, clr: 0.33, steer: 35,
+    type: "suv", color: "#e07a2b", top: "#1b1e21", fo: 0.78, ro: 1.08, w: 2.18, hood: 1.28, belt: 1.34, roof: 1.98, ws: 1.0, rake: 0.20, tail: 0.04, spare: true, round: true, flares: true, lightbar: true, ev: false }),
+  R("toyota-trd-pro", "Toyota 4Runner", "TRD Pro", { mass: 2350, wb: 2.85, track: 1.65, tire: 33, tq: 12000, kw: 243, low: 2.57, travel: 0.25, clr: 0.26, steer: 35,
+    type: "suv", color: "#f4f0df", fo: 0.92, ro: 1.18, w: 1.98, hood: 1.16, belt: 1.24, roof: 1.85, ws: 1.0, rake: 0.52, tail: 0.20, rack: true, flares: true, ev: false }),
+  R("lexus-gx", "Lexus GX 550", "Overtrail", { mass: 2550, wb: 2.85, track: 1.69, tire: 33, tq: 11200, kw: 260, low: 2.57, travel: 0.26, clr: 0.27, steer: 35,
+    type: "suv", color: "#c3a27e", fo: 0.92, ro: 1.20, w: 2.0, hood: 1.20, belt: 1.28, roof: 1.92, ws: 1.02, rake: 0.36, tail: 0.10, rack: true, ev: false }),
+  R("suzuki-jimny", "Suzuki Jimny", "Sierra", { mass: 1150, wb: 2.25, track: 1.40, tire: 27, tq: 2500, kw: 75, low: 2.0, travel: 0.20, clr: 0.21, steer: 37,
+    type: "suv", color: "#d0e32e", top: "#1b1e21", fo: 0.62, ro: 0.70, w: 1.65, hood: 1.05, belt: 1.12, roof: 1.72, ws: 0.84, rake: 0.10, tail: 0.02, spare: true, round: true, flares: true, flat: true, ev: false }),
+  R("mercedes-g-class", "Mercedes-AMG G 63", "G-Class", { mass: 2600, wb: 2.89, track: 1.65, tire: 32, tq: 15000, kw: 430, low: 2.93, travel: 0.23, clr: 0.24, steer: 34,
+    type: "suv", color: "#262a31", fo: 0.80, ro: 0.98, w: 1.98, hood: 1.22, belt: 1.30, roof: 1.97, ws: 1.02, rake: 0.10, tail: 0.02, spare: true, round: true, chrome: true, flat: true, ev: false }),
+  R("defender-new", "Land Rover Defender", "110 OCTA", { mass: 2600, wb: 3.02, track: 1.73, tire: 33, tq: 14600, kw: 467, low: 2.93, travel: 0.28, clr: 0.32, steer: 35,
+    type: "suv", color: "#bc7953", top: "#1b1e21", fo: 0.85, ro: 1.05, w: 2.06, hood: 1.22, belt: 1.30, roof: 1.97, ws: 1.0, rake: 0.26, tail: 0.04, spare: true, rack: true, ev: false }),
+  R("rivian-r1t", "Rivian R1T", "Electric", { mass: 3200, wb: 3.45, track: 1.72, tire: 34, tq: 15500, kw: 620, low: 2.0, travel: 0.29, clr: 0.37, steer: 34,
+    type: "pickup", color: "#217cc8", fo: 0.90, ro: 1.16, w: 2.08, hood: 1.16, belt: 1.25, roof: 1.86, ws: 0.92, rake: 0.55, tail: 0.18, cab: 2.05, oval: true, ev: true }),
+  R("gmc-hummer-ev", "GMC Hummer EV", "Pickup", { mass: 4100, wb: 3.44, track: 1.87, tire: 35, tq: 15600, kw: 745, low: 2.0, travel: 0.31, clr: 0.40, steer: 34,
+    type: "pickup", color: "#ecebe1", top: "#1b1e21", fo: 0.95, ro: 1.12, w: 2.20, hood: 1.28, belt: 1.36, roof: 2.0, ws: 1.05, rake: 0.30, tail: 0.10, cab: 2.2, lightbar: true, flares: true, ev: true }),
+  R("cybertruck", "Tesla Cybertruck", "Electric", { mass: 3000, wb: 3.63, track: 1.80, tire: 35, tq: 14000, kw: 630, low: 2.0, travel: 0.30, clr: 0.41, steer: 34,
+    type: "cyber", color: "#b9bfc5", fo: 0.95, ro: 1.10, w: 2.03, hood: 1.20, belt: 1.25, roof: 1.80, ws: 0.2, rake: 1.5, tail: 2.6, ev: true })
+];
+// Published figures for each rig as it sits in the game (stock, at its tallest ride height where it has air suspension):
+//   [ground clearance in, approach°, breakover°, departure°, horsepower, engine or motor torque lb-ft, curb weight lb, source]
+// "est" marks a breakover angle no maker published: it is worked out from the wheelbase and the height of the belly.
+const SPEC = {
+  "willys-mb":        [8.75, 45,   28,   35,   60,   105,  2453, "US Army TM 9-803; breakover est"],
+  "toyota-fj40":      [8.3,  42,   25,   29,   125,  209,  3430, "Toyota FJ40 brochure figures; breakover est"],
+  "chevy-k5":         [8.0,  33,   21,   22,   165,  255,  4600, "1970s Chevrolet Blazer data book figures; breakover est"],
+  "defender-classic": [9.0,  47,   33,   47,   122,  221,  3913, "Land Rover Defender 90 Td5 specification"],
+  "toyota-older":     [8.7,  37,   22,   25,   212,  275,  4760, "auto-data.net Land Cruiser J80; breakover est"],
+  "humvee":           [16,   54,   31.5, 38,   160,  290,  5900, "AM General HMMWV A2 specifications and performance data"],
+  "jeep-wrangler-jl": [12.9, 47.4, 26.7, 40.4, 470,  470,  5103, "Jeep, Xtreme Recon package on 35s"],
+  "ford-bronco":      [13.1, 47.2, 30.8, 40.5, 418,  440,  5733, "Ford Bronco Raptor technical specifications"],
+  "toyota-trd-pro":   [10.1, 33,   24,   24,   326,  465,  5455, "Toyota 2025 4Runner TRD Pro"],
+  "lexus-gx":         [8.9,  26,   24,   21,   349,  479,  5675, "Lexus 2024 GX 550 specification sheet"],
+  "suzuki-jimny":     [8.3,  37,   28,   49,   101,  96,   2502, "Suzuki Jimny 3-door specifications"],
+  "mercedes-g-class": [9.4,  27,   24,   29,   577,  627,  5842, "Mercedes-AMG G 63 figures"],
+  "defender-new":     [12.7, 40.2, 29,   42.8, 626,  553,  5699, "Land Rover Defender OCTA specification, off-road height"],
+  "rivian-r1t":       [14.9, 34,   25.7, 29.3, 835,  908,  7148, "Rivian R1T quad motor launch figures, highest ride height"],
+  "gmc-hummer-ev":    [15.9, 49.7, 32.2, 38.4, 1000, 1200, 9063, "GMC Hummer EV pickup, Extract mode"],
+  "cybertruck":       [16.0, 39.9, 26,   27.6, 845,  864,  6843, "Tesla Cybertruck off-road guide, Extract height"]
+};
+for (const r of RIGS) {
+  const [gc, app, brk, dep, hp, lbft, lb, src] = SPEC[r.id];
+  // tq above is this engine torque through first gear, the axle and (for automatics) the converter; weight is curb weight plus a driver
+  Object.assign(r, { gc, app, brk, dep, hp, lbft, lb, src, clr: +(gc * 0.0254).toFixed(3), kw: +(hp * 0.7457).toFixed(0), mass: Math.round(lb * 0.4536 + 80) });
+}
+// Axles, front then rear: "s" a solid (beam) axle, "i" independent suspension. This is how each rig is really built, and it
+// decides how it articulates: a solid axle see-saws, pushing one tyre down as the other comes up; independent wheels each
+// work alone, so a tyre lifts sooner on crossed-up ground. (Wrangler, Jimny and the classics: solid both ends. Bronco,
+// 4Runner, GX and the current G-Class: independent front, solid rear. Humvee, new Defender and the EVs: independent all round.)
+const AXLES = {"willys-mb": "ss", "toyota-fj40": "ss", "chevy-k5": "ss", "defender-classic": "ss", "toyota-older": "ss", "humvee": "ii", "jeep-wrangler-jl": "ss", "ford-bronco": "is", "toyota-trd-pro": "is", "lexus-gx": "is", "suzuki-jimny": "ss", "mercedes-g-class": "is", "defender-new": "ii", "rivian-r1t": "ii", "gmc-hummer-ev": "ii", "cybertruck": "ii"};
+for (const r of RIGS) r.ax = AXLES[r.id];
+// Rigs that have had the detailed model rebuild. The rest are greyed out on the rig screen until theirs is done.
+export const DETAILED = ["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx", "mercedes-g-class"];
+for (const r of RIGS) r.off = DETAILED.indexOf(r.id) < 0;
+export const RIG = Object.fromEntries(RIGS.map(r => [r.id, r]));
+
+// Gear cards: same ids, names and order as Mud, Steel, and Glory. `drive` says what each does behind the wheel.
+export const GEAR = [
+  ["re-gear-kit", "Re-Gear Kit", "Deeper low range: about a third more pulling force in 4L."],
+  ["portal-axels", "Portal Axles", "Lifts the axles: 10 cm more clearance under the rig, and more torque at the wheels."],
+  ["traction-boards", "Traction Boards", "Three sets. Lay them under the tyres when you're stuck and drive out."],
+  ["air-lockers", "Air Lockers", "Lock an axle at any speed. Without them you must slow below 20 mph to lock."],
+  ["beadlock-wheels", "Beadlock Wheels", "Adds an 8 psi crawl pressure, and a tyre can't come off the rim."],
+  ["coilovers", "Coilovers", "Longer, better-damped suspension: more wheel travel, calmer over bumps."],
+  ["mud-tires", "Mud Tires", "Far more grip in mud. A little less on hard ground."],
+  ["limited-slip-differential", "Limited Slip Differential", "With a locker off, the axle still sends some drive to the wheel with grip. Best in sand."],
+  ["40s-with-a-lift", "40s With a Lift", "Bigger tyres and a lift: more clearance, climbs ledges that stop smaller tyres."],
+  ["snorkel", "Snorkel", "Wade deep water without drowning the engine."],
+  ["studded-tires", "Studded Tires", "Far more grip on snow."],
+  ["winch", "Winch", "Tap where to hook it. It pulls with throttle or on its own, and a snatch block doubles the pull."],
+  ["shovel", "Shovel", "Three digs. Clears the ground from around buried tyres."],
+  ["spare-tire", "Spare Tire", "Not in use yet.", 1],
+  ["zip-ties", "Zip Ties", "Not in use yet.", 1],
+  ["roll-cage", "Roll Cage", "Roll it and the rig keeps rolling until it is back on its tyres."],
+  ["skid-plates", "Skid Plates", "The belly slides over rock instead of hanging the rig up."],
+  ["spotter", "Spotter", "Stands at each obstacle and signals the line: come ahead, driver left or right, stop."],
+  ["v8-swap", "V8 Swap", "A third more power and torque."],
+  ["gas-cans", "Gas Cans", "Not in use yet.", 1],
+  ["drone-survey", "Drone Survey", "Fly the next obstacle from the air before you commit to it."],
+  ["rooftop-tent", "Rooftop Tent", "Not in use yet.", 1],
+  ["tow-strap", "Tow Strap", "One free pull back to the trail with no time penalty."]
+].map(g => ({ id: g[0], name: g[1], drive: g[2], off: !!g[3] }));   // off: greyed out, waiting for a job that needs no damage
+export const GEAR_BY_ID = Object.fromEntries(GEAR.map(g => [g.id, g]));
+export const DEFAULT_GEAR = ["winch", "traction-boards", "air-lockers", "shovel", "spotter", "drone-survey"];
+export const GEAR_SLOTS = 6;
+// Tyre pressure steps, as the three-position switch on the rig card (plus a crawl step with beadlocks).
+export const PRESSURES = [
+  { id: "H", name: "Street", psi: 35, air: 0 },
+  { id: "M", name: "Trail", psi: 20, air: 0.55 },
+  { id: "L", name: "Aired down", psi: 12, air: 1 },
+  { id: "X", name: "Crawl", psi: 8, air: 1.3, beadlock: true }
+];
