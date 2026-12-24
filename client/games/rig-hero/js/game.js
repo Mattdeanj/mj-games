@@ -49,7 +49,8 @@ const DRONE_UP = 1.6;   // seconds of lift-off before the view cuts to the drone
 export class Game {
   constructor(app, trailId, rigId, gearIds, convoyId, net) {
     this.app = app; this.trailId = trailId; this.rig = RIG[rigId]; this.net = net || null; this.remotes = new Map(); this.netT = 0; this.pickT = 0;
-    this.convoyRig = net ? null : RIG[convoyId] || null; this.convoy = null; this.aim = false; this.gear = new Set(gearIds); this.settings = app.settings;
+    this.convoyRig = net ? null : RIG[convoyId] || null; this.convoy = null; this.aim = false; this.gear = new Set([...gearIds, ...(this.rig.comes || [])]);      // and what the rig comes with
+    this.settings = app.settings;
     this.input = app.input; this.sound = app.sound;
     this.running = false; this.paused = false; this.done = false;
     this.clock = 0; this.penalty = 0; this.points = 0; this.resets = 0; this.started = false;
