@@ -5,6 +5,9 @@
 // loaded model, so it works on every rig whatever its model.
 import * as THREE from "../vendor/three.module.min.js";
 
+// Where a rig's own tailpipes end, for rigs that do not have one each side: [metres right of centre, metres above hDep].
+const PIPES = { "toyota-supra-mk4": [[0.5, 0.09]] };
+
 export const PORTAL_DROP = 0.105; // metres the axle sits above the hub with portals
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -300,7 +303,10 @@ export function gearLooks({ rig, veh, has, root, body, shell, wheels, axles, fin
   // added, every rig has its own.
   if (has("nitrous") && !rig.pod) {
     const zr = b + (rig.ro || 0.8);
-    if (!veh.ev) for (const sx of [-1, 1]) { const o = new THREE.Object3D(); o.name = "NosFlame"; o.position.set(sx * w * 0.27, Y(Math.max(0.24, veh.r * 0.8)), zr - 0.04); body.add(o); }
+    // a rig whose model has one tailpipe gets one flame, out of that pipe (metres right of centre, metres above its departure height)
+    const pipes = PIPES[rig.id];
+    if (!veh.ev && pipes) for (const [x, dy] of pipes) { const o = new THREE.Object3D(); o.name = "NosFlame"; o.position.set(x, Y(veh.hDep + dy), zr + 0.06); body.add(o); }
+    else if (!veh.ev) for (const sx of [-1, 1]) { const o = new THREE.Object3D(); o.name = "NosFlame"; o.position.set(sx * w * 0.27, Y(Math.max(0.24, veh.r * 0.8)), zr - 0.04); body.add(o); }
     const zB = -(a - rig.ws) + rig.rake + 1.0, x = Math.max(0.3, w / 2 - 0.34), y0 = top(x, zB, null), y1 = top(x, zB + 0.25, null), y2 = top(x, zB - 0.25, null);
     if (y0 !== null && y1 !== null && y2 !== null && Math.max(y0, y1, y2) - Math.min(y0, y1, y2) < 0.12) {
       const rad = 0.09, len = 0.66, cy = Math.max(y0, y1, y2) + rad + 0.03, blue = std("#1f4fd0", 0.3, 0.55), steel = std("#b9bdc2", 0.3, 0.9), dark = std("#141517", 0.5, 0.6);
