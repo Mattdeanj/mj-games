@@ -26,7 +26,7 @@ const BOX = {
   "jeep-wrangler-jl": ["auto", 8], "ford-bronco": ["auto", 10], "toyota-trd-pro": ["auto", 8], "lexus-gx": ["auto", 10], "suzuki-jimny": ["manual", 5], "mercedes-g-class": ["auto", 9],
   "defender-new": ["auto", 8], "ineos-grenadier": ["auto", 8], "tumbler": ["auto", 4], "aston-db5": ["manual", 5], "unimog": ["manual", 8], "dune-buggy": ["manual", 4],
   "audi-quattro-s1": ["manual", 6], "lancia-delta-s4": ["manual", 5], "red-bull-rb1": ["seq", 7], "porsche-gt3-rs": ["dct", 7], "corvette-zr1x": ["dct", 8], "delorean": ["manual", 5],
-  "grave-digger": ["auto", 2], "batpod": ["seq", 6]
+  "grave-digger": ["auto", 2], "batpod": ["seq", 6], "ford-ranger-raptor": ["auto", 10], "ford-f150-raptor-r": ["auto", 10]
 };
 export function boxOf(rig, eng) {
   if (!eng || eng.lay === "ev") return { kind: "ev", n: 1, step: 1 };

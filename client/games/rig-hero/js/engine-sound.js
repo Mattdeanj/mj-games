@@ -65,6 +65,10 @@ const TUNE = {
   "humvee":           { f: [70, 80], ring: 0.036, off: 0.1, vol: 1.05 },
   "jeep-wrangler-jl": { f: [78, 92], ring: 0.036, rasp: 0.36, off: 0.2, fm: [[100, 6, 1.1], [450, 4, 1.2]], pops: 0.6, vol: 1.1, lim: "soft" },    // the HEMI: deep, hard-edged
   "ford-bronco":      { f: [104, 112], rasp: 0.3, fm: [[260, 4, 1], [900, 2, 1.5]], pops: 0.35, tw: 0.8 },
+  // the Ranger Raptor shares the Bronco Raptor's 3.0 twin-turbo V6; the F-150 Raptor R has the Predator V8 in a truck's
+  // longer exhaust, so a little lower and softer than the GT500 swap voice
+  "ford-ranger-raptor": { f: [104, 112], rasp: 0.3, fm: [[260, 4, 1], [900, 2, 1.5]], pops: 0.4, tw: 0.8 },
+  "ford-f150-raptor-r": { f: [78, 92], rasp: 0.36, off: 0.18, fm: [[100, 5, 1.1], [430, 4, 1.2]], pops: 0.5, vol: 1.12, lim: "soft", open: 1.15 },
   "toyota-trd-pro":   { f: [124, 124], rasp: 0.2, tw: 0.8, vol: 0.85 },
   "lexus-gx":         { rasp: 0.15, tw: 0.6, vol: 0.85 },
   "suzuki-jimny":     { f: [140, 140], bright: 0.9, fm: [[600, 3, 1.5]], vol: 0.8 },                                                              // a small four working hard: a buzz
