@@ -54,7 +54,7 @@ export const RIGS = [
     type: "pickup", color: "#5c6a5b", fo: 0.965, ro: 1.25, w: 2.21, hood: 1.44, belt: 1.5, roof: 2.045, ws: 1.02, rake: 0.5, tail: 0.14, cab: 2.25, flares: true, rack: true, ev: false, art: true }),
   // Toyota Supra Mk4 (A80) twin turbo, in orange with a tuner look of this game's own design (not a film car's graphics).
   R("toyota-supra-mk4", "Toyota Supra", "Mk4 Turbo", { mass: 1550, wb: 2.55, track: 1.52, tire: 26, tq: 5100, kw: 239, low: 1, travel: 0.1, clr: 0.12, steer: 33,
-    type: "sports", pave: 1.1, aero: 0.4, aeroMax: 0.25, vmax: 79, cg: 0.46, color: "#f2680c", fo: 0.94, ro: 1.02, w: 1.81, hood: 0.8, belt: 0.86, roof: 1.265, ws: 0.9, rake: 0.75, tail: 0.5, ev: false, art: true, wheelScale: [0.97, 1.03] }),
+    type: "sports", pave: 1.1, aero: 0.4, aeroMax: 0.25, vmax: 79, cg: 0.46, color: "#f2680c", fo: 0.94, ro: 1.02, w: 1.81, hood: 0.8, belt: 0.86, roof: 1.265, ws: 0.9, rake: 0.75, tail: 0.5, ev: false, art: true, wheelScale: [0.97, 1.03], comes: ["nitrous"] }),   // comes: gear cards this rig always carries (owner: "come with nitrous equipped")
   // Cherry Bomb: this game's own living race car, not a real car and not anyone's character. A red stock car of the usual
   // kind (a 5.9 L pushrod V8, about 670 hp, 3,400 lb, 110 in wheelbase), so every figure is this game's choice.
   // `alive`: js/alive.js moves its windscreen eyes and its mouth; `face` says where they are on the model (metres, model
