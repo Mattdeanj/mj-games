@@ -1,7 +1,7 @@
 // Rig Hero: menus, saved progress, and starting a run.
 import * as THREE from "../vendor/three.module.min.js";
 import { GarageView } from "./garage-view.js";
-import { RIGS, RIG, GEAR, GEAR_BY_ID, DEFAULT_GEAR, GEAR_SLOTS, engineOf, tireChoices, fitIds, LIFTS } from "./rigs.js";
+import { RIGS, RIG, GEAR, GEAR_BY_ID, DEFAULT_GEAR, GEAR_SLOTS, engineOf, tireChoices, fitIds, LIFTS, engineChoices } from "./rigs.js";
 import { TERRAIN_NAMES } from "./surfaces.js";
 import { Input } from "./input.js";
 import { Sound } from "./audio.js";
@@ -204,7 +204,7 @@ class App {
     const fitBox = el("div", "panel fit");
     const drawFit = () => {
       const r = RIG[this.save.rig], f = this.save.fit[r.id] || {}, tire = f.tire || r.tire, lift = f.lift || 0; fitBox.innerHTML = "";
-      const scale = (title, note, opts, cur, label, pick) => { const row = el("div", "fit-row"), keys = el("div", "fit-keys"); keys.setAttribute("role", "radiogroup"); keys.setAttribute("aria-label", title);
+      const scale = (title, note, opts, cur, label, pick, cls) => { const row = el("div", "fit-row"), keys = el("div", "fit-keys" + (cls ? " " + cls : "")); keys.setAttribute("role", "radiogroup"); keys.setAttribute("aria-label", title);
         for (const o of opts) { const k = el("button", "fit-key"); k.type = "button"; k.setAttribute("role", "radio"); k.setAttribute("aria-checked", o === cur ? "true" : "false"); const [big, small] = label(o); k.append(el("b", null, big), el("small", null, small)); k.onclick = () => { pick(o); this.persist(); drawFit(); draw(); }; keys.append(k); }
         const head = el("div", "fit-head"); head.append(el("h3", null, title), el("span", "sub", note)); row.append(head, keys); fitBox.append(row); };
       const set = (k, v) => { const n = Object.assign({}, this.save.fit[r.id]); if (v) n[k] = v; else delete n[k]; this.save.fit[r.id] = n; };
@@ -212,6 +212,12 @@ class App {
         tireChoices(r), tire, o => [String(o).replace(/\.0$/, "") + "\u2033", o === r.tire ? "stock" : o > r.tire ? "bigger" : "smaller"], o => set("tire", o === r.tire ? 0 : o));
       scale("Lift", lift ? "+" + lift + " in: more clearance and better angles, and it sits higher so it tips sooner" : "Stock height",
         LIFTS, lift, o => [o ? "+" + o + "\u2033" : "0", o ? "lift" : "stock"], o => set("lift", o));
+      // Engine: the rig's own, where its horsepower puts it among the swaps
+      if (!r.pod) {
+        const engs = engineChoices(r), cur = engs.find(e => e.id === (f.engine || "")) || engs.find(e => e.stock), was = !!r.ev;
+        const what = cur.stock ? "Stock: " + cur.name : cur.name + ": " + cur.hp.toLocaleString("en-US") + " hp, " + cur.lbft.toLocaleString("en-US") + " lb-ft" + (cur.lay === "ev" ? (was ? "" : ". Electric now: no gears, instant torque, motor whine") : was ? ". It burns fuel now: gears, revs and an exhaust note" : "");
+        scale("Engine", what, engs.map(e => e.id), cur.id, o => { const e = engs.find(x => x.id === o); return [e.stock ? "Stock" : e.short, e.hp.toLocaleString("en-US") + " hp"]; }, o => set("engine", o), "fit-eng");
+      }
     };
     const gh = el("h3"), gg = el("div", "gear-grid");
     const drawGear = () => { gh.textContent = "Gear: " + this.save.gear.length + " of " + GEAR_SLOTS + " slots"; [...gg.children].forEach(c => c.setAttribute("aria-pressed", this.save.gear.includes(c.dataset.id))); };

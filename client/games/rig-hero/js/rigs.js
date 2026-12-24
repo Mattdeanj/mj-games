@@ -165,13 +165,44 @@ export const ENGINES = {
   "grave-digger":     { name: "8.8 L (540 cu in) supercharged Merlin V8 on methanol", lay: "v8", air: "na", fuel: "petrol", idle: 1100, red: 8000, blower: true },
   "tesla-roadster":   { name: "two rear motors, 1 MW, and ten cold-gas thrusters", lay: "ev", jet: true }
 };
-// blower: the belt-driven supercharger the swap wears on the bonnet. It whines with the revs; there is no lag, so air stays "na".
-const SWAP = { name: "V8 swap, supercharged 6.2 L crate V8", lay: "v8", air: "na", blower: true, fuel: "petrol", idle: 700, red: 6400, pops: true };
-// The engine a rig has with this gear: the V8 Swap card replaces whatever burned fuel under the bonnet (turbos go with it).
+// Engine swaps (the garage's Engine scale, under Tires and Lift). Each is a real engine with its published power and
+// torque (from memory of the makers' figures, not a fetched sheet; the 2JZ is a built one, as the owner asked: 1,000 hp).
+// The rig takes that engine's power, torque, throttle manners and voice. An electric rig given one of these burns fuel
+// from then on (gears, revs, an exhaust); any rig given the Tesla motors drives and sounds electric. `own`: the rig
+// that has this engine from the factory, where it is the stock engine and not offered twice. `voice`: whose voice it
+// has in js/engine-sound.js (TUNE), when that is a rig's.
+export const SWAPS = [
+  { id: "cummins", short: "Cummins", name: "5.9 L Cummins turbo diesel straight six", hp: 325, lbft: 610, lay: "i6", air: "turbo", fuel: "diesel", idle: 750, red: 3400 },
+  { id: "hemi-392", short: "392 HEMI", name: "6.4 L 392 HEMI V8", hp: 470, lbft: 470, own: "jeep-wrangler-jl", voice: "jeep-wrangler-jl", lay: "v8", air: "na", fuel: "petrol", idle: 650, red: 6200, pops: true },
+  { id: "amg-63", short: "AMG 6.3", name: "6.2 L AMG V8 (the M156, badged 6.3)", hp: 518, lbft: 465, lay: "v8", air: "na", fuel: "petrol", idle: 700, red: 7200, pops: true },
+  { id: "audi-i5", short: "Quattro I5", name: "2.1 L Audi Sport Quattro turbo five", hp: 540, lbft: 435, own: "audi-quattro-s1", voice: "audi-quattro-s1", lay: "i5", air: "turbo", fuel: "petrol", idle: 1100, red: 8000 },
+  { id: "predator", short: "Predator", name: "5.2 L Ford Predator supercharged V8 (Shelby GT500)", hp: 760, lbft: 625, lay: "v8", air: "na", blower: true, fuel: "petrol", idle: 750, red: 7500, pops: true },
+  { id: "cosworth-v10", short: "F1 V10", name: "3.0 L Cosworth TJ2005 V10", hp: 915, lbft: 280, own: "red-bull-rb1", voice: "red-bull-rb1", lay: "v10", air: "na", fuel: "petrol", idle: 4000, red: 19000 },
+  { id: "2jz", short: "2JZ", name: "3.0 L Toyota 2JZ-GTE straight six, built, one big turbo (Supra)", hp: 1000, lbft: 800, lay: "i6", air: "turbo", fuel: "petrol", idle: 950, red: 8200, pops: true },
+  { id: "tesla-tri", short: "Tesla", name: "Tesla Plaid tri-motor", hp: 1020, lbft: 1050, lay: "ev" }
+];
+export const SWAP_BY_ID = Object.fromEntries(SWAPS.map(s => [s.id, s]));
+// The swap a build carries ("eng-<id>" among its gear ids, see fitIds), or null. A rig keeps its own engine if the swap is that engine.
+export function swapOf(rig, gearIds) {
+  if (!gearIds || rig.pod) return null;
+  for (const g of gearIds.has ? gearIds.keys ? gearIds.keys() : [] : gearIds) if (typeof g === "string" && g.indexOf("eng-") === 0) { const s = SWAP_BY_ID[g.slice(4)]; return s && s.own !== rig.id ? s : null; }
+  return null;
+}
+// The garage's Engine scale for a rig: its stock engine and every swap, in order of horsepower.
+export function engineChoices(rig) {
+  const st = ENGINES[rig.id] || {};
+  return [{ id: "", short: "Stock", name: st.name || "", hp: rig.hp, lbft: rig.lbft, lay: st.lay, stock: true }].concat(SWAPS.filter(s => s.own !== rig.id)).sort((a, b) => a.hp - b.hp);
+}
+// The engine a rig has with this gear: its own or a swap, and what the cards add to it. The Supercharger card ("v8-swap"
+// by id, from when it was a V8 swap) bolts a belt-driven blower to whatever burns fuel under the bonnet: it whines with
+// the revs and has no lag. The Afterburner card gives any engine the jet's roar.
 export function engineOf(rig, gearIds) {
   const in_ = (id) => !!gearIds && (gearIds.has ? gearIds.has(id) : gearIds.indexOf(id) >= 0);
-  const e = ENGINES[rig.id] || SWAP, swap = in_("v8-swap") && e.lay !== "ev", jet = in_("afterburner") && !rig.pod;   // the Afterburner card gives any engine the jet's roar
-  return Object.assign({ id: rig.id + (swap ? "+v8" : "") + (jet ? "+jet" : "") }, swap ? SWAP : e, jet ? { jet: true } : null);
+  const stock = ENGINES[rig.id] || ENGINES["jeep-wrangler-jl"], sw = swapOf(rig, gearIds);
+  const base = sw ? { name: sw.name, lay: sw.lay, air: sw.air, fuel: sw.fuel, idle: sw.idle, red: sw.red, pops: sw.pops, blower: sw.blower, voice: sw.voice || sw.id, jet: stock.jet } : stock;
+  const sc = in_("v8-swap") && base.lay !== "ev", jet = in_("afterburner") && !rig.pod;
+  return Object.assign({ id: rig.id + (sw ? "+" + sw.id : "") + (sc ? "+sc" : "") + (jet ? "+jet" : ""), swap: sw ? sw.id : "", hp: sw ? sw.hp : rig.hp, lbft: sw ? sw.lbft : rig.lbft }, base,
+    sc ? { blower: true, name: base.name + ", supercharged" } : null, jet ? { jet: true } : null);
 }
 // The Batpod: not a rig to pick. It is what the Tumbler's driver rides away on after Eject (game.js ejectPod). Its
 // figures are estimates: the film bike's size, a motorcycle engine, and the Tumbler's own front tyres.
@@ -209,7 +240,7 @@ export const GEAR = [
   ["roll-cage", "Roll Cage", "Roll it and the rig keeps rolling until it is back on its tyres."],
   ["skid-plates", "Skid Plates", "The belly slides over rock instead of hanging the rig up."],
   ["spotter", "Spotter", "Stands at each obstacle and signals the line: come ahead, driver left or right, stop."],
-  ["v8-swap", "V8 Swap", "Double the power and torque on a rig under 300 hp. A third more on the rest."],
+  ["v8-swap", "Supercharger", "A blower on the engine you have: double the power and torque under 300 hp, a third more on the rest. Nothing for electric motors."],
   ["gas-cans", "Gas Cans", "Not in use yet.", 1],
   ["drone-survey", "Drone Survey", "Fly the next obstacle from the air before you commit to it."],
   ["rooftop-tent", "Rooftop Tent", "Not in use yet.", 1],
@@ -218,11 +249,11 @@ export const GEAR = [
   ["nitrous", "Nitrous", "A bottle on the roof. Hit the key for six seconds of half as much power and torque again, then it takes a minute to recharge.", 0, 1]
 ].map(g => ({ id: g[0], name: g[1], drive: g[2], off: !!g[3], own: !!g[4] }));   // own: its picture is in this game's art folder, not Mud, Steel, and Glory's   // off: greyed out, waiting for a job that needs no damage
 // Tyre size and lift are not cards: each rig has its own pick (the garage's two scales), carried with the gear as the ids
-// "tire-<inches>" and "lift-<inches>" so everything the gear reaches (physics, the model, friends online) gets them too.
+// "tire-<inches>", "lift-<inches>" and "eng-<swap id>" so everything the gear reaches (physics, the model, friends online) gets them too.
 export const TIRE_SIZES = [31, 33, 35, 37, 40], LIFTS = [0, 1, 2, 3];
 export function tireChoices(rig) { return [...new Set([...TIRE_SIZES, rig.tire])].sort((a, b) => a - b); }
 export function fitOf(gearIds) { let tire = 0, lift = 0; for (const g of gearIds || []) { const m = /^(tire|lift)-(\d+(?:\.\d+)?)$/.exec(g); if (m) { if (m[1] === "tire") tire = Math.max(24, Math.min(44, +m[2])); else lift = Math.max(0, Math.min(3, +m[2])); } } return { tire, lift }; }
-export function fitIds(rig, fit) { const o = []; if (fit && fit.tire && fit.tire !== rig.tire) o.push("tire-" + fit.tire); if (fit && fit.lift) o.push("lift-" + fit.lift); return o; }
+export function fitIds(rig, fit) { const o = []; if (fit && fit.tire && fit.tire !== rig.tire) o.push("tire-" + fit.tire); if (fit && fit.lift) o.push("lift-" + fit.lift); if (fit && fit.engine && SWAP_BY_ID[fit.engine] && SWAP_BY_ID[fit.engine].own !== rig.id) o.push("eng-" + fit.engine); return o; }
 export const GEAR_BY_ID = Object.fromEntries(GEAR.map(g => [g.id, g]));
 export const DEFAULT_GEAR = ["winch", "traction-boards", "air-lockers", "shovel", "spotter", "drone-survey"];
 export const GEAR_SLOTS = 6;

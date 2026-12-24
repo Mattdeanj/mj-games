@@ -213,8 +213,8 @@ export function gearLooks({ rig, veh, has, root, body, shell, wheels, axles, fin
     }
   }
 
-  // ---- V8 swap: a blower through the bonnet. No exhaust tips: every rig model already has its own.
-  if (has("v8-swap")) {
+  // ---- Supercharger (the card was the V8 swap; same id): a blower through the bonnet. No exhaust tips: every rig model already has its own.
+  if (has("v8-swap") && !veh.ev) {
     const soot = std("#0c0c0d", 0.9),
       alloy = std("#3b3f45", 0.4, 0.75),
       polished = std("#e4e7ea", 0.16, 1),
@@ -286,7 +286,7 @@ export function gearLooks({ rig, veh, has, root, body, shell, wheels, axles, fin
   // added, every rig has its own.
   if (has("nitrous") && !rig.pod) {
     const zr = b + (rig.ro || 0.8);
-    if (!rig.ev) for (const sx of [-1, 1]) { const o = new THREE.Object3D(); o.name = "NosFlame"; o.position.set(sx * w * 0.27, Y(Math.max(0.24, veh.r * 0.8)), zr - 0.04); body.add(o); }
+    if (!veh.ev) for (const sx of [-1, 1]) { const o = new THREE.Object3D(); o.name = "NosFlame"; o.position.set(sx * w * 0.27, Y(Math.max(0.24, veh.r * 0.8)), zr - 0.04); body.add(o); }
     const zB = -(a - rig.ws) + rig.rake + 1.0, x = Math.max(0.3, w / 2 - 0.34), y0 = top(x, zB, null), y1 = top(x, zB + 0.25, null), y2 = top(x, zB - 0.25, null);
     if (y0 !== null && y1 !== null && y2 !== null && Math.max(y0, y1, y2) - Math.min(y0, y1, y2) < 0.12) {
       const rad = 0.09, len = 0.66, cy = Math.max(y0, y1, y2) + rad + 0.03, blue = std("#1f4fd0", 0.3, 0.55), steel = std("#b9bdc2", 0.3, 0.9), dark = std("#141517", 0.5, 0.6);
