@@ -26,7 +26,8 @@ export class Hud {
     this.obMarks = game.world.obstacles.map((o, i) => { const m = $("b", "ob"); m.style.left = ((o.s0 + o.s1) / 2 / L * 100).toFixed(2) + "%"; m.title = o.name; if (o.rating >= 4) m.classList.add("hard"); m._hard = o.rating >= 4; this.bar.append(m); return m; });
     // one line and a thin bar, so it stays out of the view; the button skips the plain driving to the next obstacle
     this.skip = $("button", "t-skip", "Skip ▸▸"); this.skip.type = "button"; this.skip.title = "Skip ahead to the next obstacle (O)"; this.skip.setAttribute("aria-label", "Skip ahead to the next obstacle"); this.skip.onclick = () => game.skipAhead();
-    const row = $("div", "t-row"); row.append(this.stage, this.skip);
+    this.again = $("button", "t-skip t-again", "↺ Retry"); this.again.type = "button"; this.again.hidden = true; this.again.title = "Try the obstacle again from its start (Y)"; this.again.onclick = () => game.retry();
+    const row = $("div", "t-row"); row.append(this.stage, this.again, this.skip);
     tb.append(row, this.bar);
     const stats = $("div", "panel stats");
     this.time = $("div", "s-time", "0:00"); this.time.setAttribute("aria-label", "Time");
@@ -129,7 +130,8 @@ export class Hud {
     this.root.classList.toggle("dash-off", !on); g.settings.hideDash = !on; if (g.app && g.app.persist) g.app.persist();
   }
   frame(dt) {
-    { const on = !!this.g.obNow(); if (this.act.retry.hidden === on) this.act.retry.hidden = !on; }
+    { const ob = this.g.retryOb(), on = !!ob; if (this.act.retry.hidden === on) this.act.retry.hidden = !on; if (this.again.hidden === on) this.again.hidden = !on;
+      if (on && this.again._ob !== ob) { this.again._ob = ob; this.again.setAttribute("aria-label", "Retry " + ob.name); } }
     const g = this.g, v = g.veh, km = g.settings.units === "km";
     this.speed.textContent = Math.round(Math.abs(v.fwdSpeed) * (km ? 3.6 : 2.237));
     this.range.textContent = v.tc + " · " + (v.stalled > 0 ? "stalled" : g.inp && g.inp.reverse ? "R" : v.rig.ev ? "D" : "D" + v.gearNo);

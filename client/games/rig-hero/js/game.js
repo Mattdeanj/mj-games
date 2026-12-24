@@ -373,8 +373,16 @@ export class Game {
     this.hud.sync(); this.hud.say(past ? "Spotted through: set down just past the obstacle." : free ? "Towed back to the trail." : "Back on the trail. 30 seconds added.", 3);
   }
   // Another go at the obstacle you are in: back to its start, no time added, and it still counts as conquered if this one is clean.
+  // Which obstacle Retry would take you to: the one you are in, or the last one if you came out of it without conquering it.
+  // That offer stands until the next obstacle is behind you, when it passes to that one or goes away.
+  retryOb() {
+    const now = this.obNow(); if (now) return now;
+    const i = this.obNext - 1, st = this.obState[i];
+    return i >= 0 && st && st !== "done" ? this.world.obstacles[i] : null;
+  }
   retry() {
-    const ob = this.obNow(); if (!ob || this.done || this.busy > 0) return;
+    const ob = this.retryOb(); if (!ob || this.done || this.busy > 0) return;
+    if (ob !== this.world.obstacles[this.obNext]) { this.obNext--; this.obState[this.obNext] = undefined; this.retries = 0; if (this.convoy && this.convoy.strap) this.convoy.unstrap(); }
     this.retries = (this.retries || 0) + 1; this.obHelp = false; this.obIn = 0; this.obLane = 0;
     this._spawn(Math.max(0, ob.s0 - 9)); this.hud.sync(); this.hud.say("Back at the start of " + ob.name + ". Attempt " + (this.retries + 1) + ".", 3); this._click();
   }
