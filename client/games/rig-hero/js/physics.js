@@ -426,7 +426,12 @@ export class Vehicle {
     // roll mitigation: as the inside tyres go light the outside ones give up some side grip, so on its own tyres a rig
     // slides wide before it trips over them (a slope, a ledge or a rut can still put it on its side)
     let guard = 1;
-    if (aid > 0) { const nl = W[0].N + W[2].N, nr = W[1].N + W[3].N, ltr = Math.abs(nl - nr) / (nl + nr + 1), k = Math.max(0, Math.min(1, (ltr - ROLL_FROM) / (ROLL_FULL - ROLL_FROM))); guard = 1 - ROLL_CUT * aid * k * k * (3 - 2 * k); }
+    if (aid > 0) { const nl = W[0].N + W[2].N, nr = W[1].N + W[3].N, ltr = Math.abs(nl - nr) / (nl + nr + 1), k = Math.max(0, Math.min(1, (ltr - ROLL_FROM) / (ROLL_FULL - ROLL_FROM))); guard = 1 - ROLL_CUT * aid * k * k * (3 - 2 * k);
+      // and once it is up on two wheels and still going over, they give up most of the rest: it slides and drops back
+      const m = this.m, rollNow = Math.atan2(m[1], m[4]), rate = (rollNow - (this.rollSub === undefined ? rollNow : this.rollSub)) / h, tip = Math.abs(rollNow) + TIP_LEAD * Math.max(0, rate * (rollNow < 0 ? -1 : 1));
+      this.rollSub = rollNow;
+      if (ltr > 0.5 && tip > TIP_FROM) { const q = Math.min(1, (tip - TIP_FROM) / (TIP_FULL - TIP_FROM)); guard = Math.min(guard, 1 - TIP_CUT * aid * q * q * (3 - 2 * q)); } }
+    else this.rollSub = undefined;
     // traction-control strength: the rig brakes a spinning wheel to push drive across an open axle
     const matched = W.some(wh => wh.contact && SURFACES[wh.surf].terrain && modeDef.matches.indexOf(SURFACES[wh.surf].terrain) >= 0);
     let tbr = this.mode === "auto" ? 1.7 : matched ? 2.6 : 1.35;
@@ -529,7 +534,9 @@ export class Vehicle {
       wh.dLat = (wh.dLat + vs * h) / (1 + vroll * h / sg);
       let fyw = -(kLat * wh.dLat + 1400 * vs);
       wh.fyWant = fyw;
-      let room = Math.sqrt(Math.max(0, limit * limit - fxw * fxw)) * (wh.spin > 1 ? 0.75 : 1) * (wh.board ? 1 : sd.lat) * guard;
+      // a tyre's side grip stops growing with load well before its forward grip does: landing in a bend does not trip the rig
+      const latCap = wh.nStatic * LAT_LOAD, limL = aid > 0 && N > latCap ? limit * (1 - aid * (1 - latCap / N)) : limit;
+      let room = Math.sqrt(Math.max(0, limL * limL - fxw * fxw)) * (wh.spin > 1 ? 0.75 : 1) * (wh.board ? 1 : sd.lat) * guard;
       if (pivotF > 0 && !wh.front) room *= inner ? 0.25 : 0.6;      // the dragged tyre and its partner let the tail come round
       if (fyw > room) { fyw = room; wh.dLat = -fyw / kLat; } else if (fyw < -room) { fyw = -room; wh.dLat = -fyw / kLat; }
       wh.slip = Math.min(1, Math.hypot(fxw, fyw) / (limit + 1));
@@ -768,6 +775,8 @@ const NORMAL_WIDE = 0.9;                 // how much wider (m) the ground slope 
 const AIDS = 1;                          // 0 turns traction control, the braking share and roll mitigation off
 const AID_FROM = 4, AID_FULL = 10;       // they fade in between these speeds, m/s
 const ROLL_FROM = 0.62, ROLL_FULL = 0.95, ROLL_CUT = 0.55;   // side grip given up as the inside tyres unload (share of load moved across)
+const LAT_LOAD = 2;                      // side grip stops growing past this many times the tyre's resting load (at speed)
+const TIP_FROM = 0.3, TIP_FULL = 0.6, TIP_LEAD = 0.3, TIP_CUT = 0.9;   // up on two wheels: lean (rad, plus this many seconds of its roll rate) where the loaded tyres let go, and how much
 const SLIDE_FREE = 0.06, SLIDE_BACK = 1.2;   // steering into a slide: free up to this angle (rad), then lock is taken back at this rate
 const ESC_DEAD = 0.05, ESC_GAIN = 7, ESC_MU = 0.55;   // stability control: slack (rad/s), how hard it pulls the yaw back (1/s), share of one tyre's grip it may use
 const STEER_G = 11.8, STEER_SLIP = 0.15; // steering at speed: the lock for this much cornering (m/s²) plus this much slip (rad)

@@ -979,3 +979,40 @@ stability control's slack, so nothing answered it. Now, braking with the wheel s
 to side to hold the heading the rig had when the pedal went down (`BRAKE_HOLD` in `js/physics.js`; it uses the same
 share of grip as stability control and ends the moment the wheel is turned). What is left happens in the last few
 mph, where the road manners fade out. Stopping distances are unchanged (911: 32 m from 60, 86 m from 100).
+
+## Off road at speed on real ground: landing in a bend
+
+A computer driver that slows for bends the way a person would was sent down five trails (Hell's Revenge, t5, t10,
+t21, t38) at 20 and 30 mph from three starts each, logging every rollover, slide past 25 degrees and lean past 30. The
+rollovers at speed were all the same thing: the rig comes over a crest or off a drop while turning, lands on its
+outside tyres with two or three times their resting load, and because grip grew with load without limit the landing
+tyres bit with up to 1.5 g of side force and threw it over (Hell's Revenge metres 1008, 1252 and 1628).
+
+Two changes in `js/physics.js`, both faded in with speed like the other road manners (nothing changes while crawling):
+- `LAT_LOAD = 2`: a tyre's side grip stops growing past twice its resting load. Steady cornering never reaches that
+  (measured grip on the level is unchanged), only landings and hits do.
+- `TIP_FROM`, `TIP_FULL`, `TIP_LEAD`, `TIP_CUT`: once the rig is up on one side and still going over (lean past 17
+  degrees, counting 0.3 s of its roll rate, with most of its load on one side), the loaded tyres give up to 90% of
+  their side grip, so it slides and drops back onto its wheels instead of tripping.
+
+Measured on made-up ground (rock, a third of full steering held), peak lean before and after:
+
+| | 20 mph | 25 mph | 30 mph | 35 mph |
+|---|---|---|---|---|
+| Wrangler, 0.6 m crest in a bend | 9 / 6 | 12 / 10 | 17 / 13 | 20 / 14 |
+| Wrangler, 0.4 m drop in a bend | 7 / 6 | 10 / 9 | 12 / 9 | 13 / 11 |
+| Wrangler, 12 degree side slope | 7 / 7 | 8 / 7 | 13 / 9 | 18 / 11 |
+| Jimny, 12 degree side slope | 7 / 7 | 10 / 10 | 16 / 13 | 27 / 15 |
+
+On the real trails the three Hell's Revenge rollover spots are gone. Rigs still go over where a driver charges a
+ledge or an obstacle at 15 to 20 mph with the wheel hard over (Hell's Revenge metre 3408, on the climb to Tip-Over
+Challenge): that happens below the speed where the aids work and is left as it is. The trail scan itself is too
+jumpy to quote totals from (the same drive changes with a metre's difference in line).
+
+Also checked this run: the "911 takes 3.2 s to settle after a quick half turn" backlog item was the test's fault (the
+car had turned off the paved strip onto rough ground). On flat ground the 911 settles in 0.23 s, the Wrangler in
+0.38 s, the Unimog in 0.87 s. Nothing changed.
+
+Checked: steady cornering grip unchanged (Wrangler 0.71 g, DB5 0.83 g at 30 mph), obstacles 5 of 5, `all-trails`
+Hell's Revenge 3 resets and 0 undriveable (as before), mechanics, syntax and types pass. Not checked: a real phone;
+rigs other than the Wrangler and Jimny on the made-up ground.
