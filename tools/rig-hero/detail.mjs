@@ -742,7 +742,7 @@ export function studio(id, opts = {}) {
 
   // --- assemble and save -----------------------------------------------------------------------------------------
   // body: the Body node, already flushed. front, rear: wheel specs. extra: other nodes for the root.
-  async function save(body, { front, rear = front, extra = [], bakeOpts = {} } = {}) {
+  async function save(body, { front, rear = front, extra = [], bakeOpts = {}, after = null } = {}) {
     const root = node(rig.id);
     root.add(body);
     for (const e of extra) root.add(e);
@@ -769,6 +769,7 @@ export function studio(id, opts = {}) {
       if (wh.left) n.rotation.y = PI;
       root.add(n);
     }
+    if (after) after(root);
     const glb = Buffer.from(await new GLTFExporter().parseAsync(root, { binary: true }));
     const out = fileURLToPath(new URL("../../client/games/rig-hero/models/" + rig.id + ".glb", import.meta.url));
     const tmp = fs.mkdtempSync(os.tmpdir() + "/rig-");
