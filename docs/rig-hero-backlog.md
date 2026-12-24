@@ -66,3 +66,4 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 
 - 2026-12-24 09:50 Denver (Matt's asks): track start drawn and loaded across the lap join; guard rails hold; grandstands and buildings from the map on both circuits; Nitrous gear card; iPad layout; Tracks renamed More. Checks: rig card, syntax, types, rail hits at 40 to 120 mph, Hell's Revenge drive.
 - 2026-12-24 10:40 Denver (Matt's asks): tyre and lift scales replace 40s With a Lift; live garage picture. Checks: rig card, models, syntax, types, online, change rig.
+- 2026-12-24 10:55 Denver (Matt's ask): banking and kerbs on both circuits. Checks: Karussell at 60 mph, Le Mans at 90 mph, rail hits, syntax.

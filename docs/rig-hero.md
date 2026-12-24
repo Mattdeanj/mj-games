@@ -1108,3 +1108,15 @@ with no other plumbing. They take no gear slot. A save that had the old card get
 `Vehicle` settled on a flat floor) in a studio, rebuilt whenever rig, gear, tyres or lift change. It is sticky at the top
 of the garage so the change is seen while the scales and cards scroll under it; drag turns it, it turns slowly when left
 alone (not with reduced motion), and it frees its context when the garage closes. With no WebGL the print stays.
+
+## Circuits: banking and kerbs
+
+The survey under the circuits is 10 to 30 m a sample, so a road comes out flat across. `World._bankInit` (loops only)
+works a cross slope out of the line: toward the inside of each bend, `BANK_GAIN` (7) times the curvature up to `BANK_MAX`
+(6%), and up to `BANK_KAR` (22%, about 12 degrees) in the sections named Karussell; plus a kerb `KERB_H` (5 cm) high and
+`KERB_W` wide along both edges where the bend is tighter than about 130 m radius. `_bankTile` presses that into each 1 m
+ground tile as it loads, easing back to the surveyed ground over `BANK_EASE` (2.4 m) outside the kerb, so the tyres and
+the picture share one ground; `track.js` lays the road and kerb meshes to the same figures, and `Game._rails` allows for
+the raised edge. The figures are a rule of mine, not measured camber; the real Karussell banks only its concrete inner
+lane and more steeply. Checked: GT3 RS through the Karussell at 60 mph and Le Mans at 90 mph with no roll, snap or lean
+event; rail hits as before.

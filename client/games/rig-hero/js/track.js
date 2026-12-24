@@ -37,13 +37,15 @@ export class Track {
     for (let i = 0; i < n; i++) { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), dx = px[b] - px[a], dz = pz[b] - pz[a], l = Math.hypot(dx, dz) || 1; tx[i] = dx / l; tz[i] = dz / l; }
     if (lap) { const dx = px[1] - px[n0 - 1], dz = pz[1] - pz[n0 - 1], l = Math.hypot(dx, dz) || 1; tx[0] = tx[n0] = dx / l; tz[0] = tz[n0] = dz / l; }
     for (let i = 0; i < n; i++) { const a = Math.max(0, i - 4), b = Math.min(n - 1, i + 4); bend[i] = (tx[a] * tz[b] - tz[a] * tx[b]) / Math.max(1, ps[b] - ps[a]); }
+    // the banking and kerbs the ground was given (world.js _bankInit): the road is laid to the same figures
+    const BK = world.bank, bank = i => BK ? BK.slope[i === n0 ? 0 : i] : 0;
     const CH = 200, posts = [];
     for (let a = 0; a < n - 1; a += CH) {
       const b = Math.min(n - 1, a + CH), m = b - a + 1;
       // road: three points across
       { const pos = new Float32Array(m * 9), uv = new Float32Array(m * 6), idx = [];
         for (let k = 0; k < m; k++) { const i = a + k, y = Y(i) + 0.07;
-          for (let j = 0; j < 3; j++) { const o = (j - 1) * hw, q = (k * 3 + j); pos[q * 3] = px[i] - tz[i] * o; pos[q * 3 + 1] = y; pos[q * 3 + 2] = pz[i] + tx[i] * o; uv[q * 2] = j / 2; uv[q * 2 + 1] = ps[i] / 9; }
+          for (let j = 0; j < 3; j++) { const o = (j - 1) * hw, q = (k * 3 + j); pos[q * 3] = px[i] - tz[i] * o; pos[q * 3 + 1] = y + bank(i) * o; pos[q * 3 + 2] = pz[i] + tx[i] * o; uv[q * 2] = j / 2; uv[q * 2 + 1] = ps[i] / 9; }
           if (k) for (let j = 0; j < 2; j++) { const p = (k - 1) * 3 + j, q = k * 3 + j; idx.push(p, p + 1, q, p + 1, q + 1, q); } }
         this._mesh(pos, uv, idx, 0, true); }
       // guard rails both sides, and kerbs where it bends
@@ -54,9 +56,9 @@ export class Track {
           pos.set([x, y + 0.3, z, x, y + 0.84, z], k * 6); uv.set([ps[i] / 4, 0, ps[i] / 4, 1], k * 4);
           if (k) { const p = (k - 1) * 2, q = k * 2; idx.push(p, q, p + 1, p + 1, q, q + 1); }
           if (i % 2 === 0) posts.push(x - tz[i] * sd * 0.08, y + 0.42, z + tx[i] * sd * 0.08);
-          const hard = Math.abs(bend[i]) > 0.0075, v0 = kp.length / 3;
-          { const o1 = sd * (hw - 0.05), o2 = sd * (hw + 0.85); kp.push(px[i] - tz[i] * o1, y + 0.085, pz[i] + tx[i] * o1, px[i] - tz[i] * o2, y + 0.04, pz[i] + tx[i] * o2); ku.push(0, ps[i] / 3, 1, ps[i] / 3);
-            if (k && hard && Math.abs(bend[i - 1]) > 0.0075) ki.push(v0 - 2, v0, v0 - 1, v0 - 1, v0, v0 + 1); }
+          const hardAt = q => BK ? !!BK.kerb[q === n0 ? 0 : q] : Math.abs(bend[q]) > 0.0075, hard = hardAt(i), v0 = kp.length / 3;
+          { const o1 = sd * (hw - 0.05), o2 = sd * (hw + 0.85); kp.push(px[i] - tz[i] * o1, y + 0.085 + bank(i) * o1, pz[i] + tx[i] * o1, px[i] - tz[i] * o2, y + 0.075 + bank(i) * o2 + (BK ? 0.05 : 0), pz[i] + tx[i] * o2); ku.push(0, ps[i] / 3, 1, ps[i] / 3);
+            if (k && hard && hardAt(i - 1)) ki.push(v0 - 2, v0, v0 - 1, v0 - 1, v0, v0 + 1); }
         }
         this._mesh(pos, uv, idx, 2, false);
         if (ki.length) this._mesh(new Float32Array(kp), new Float32Array(ku), ki, 1, true);

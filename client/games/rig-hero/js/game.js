@@ -235,7 +235,7 @@ export class Game {
     const lat = (x, z) => (x - w.px[i]) * -tz + (z - w.pz[i]) * tx, lc = lat(v.p[0], v.p[2]);
     if (Math.abs(lc) > R + 25) { this.railIn = false; return; }                 // far from this part of the lap: nothing to hit
     let bottom = Infinity; for (const wh of v.wheels) bottom = Math.min(bottom, wh.cy - v.r);
-    const low = bottom < P.y[i] / 100 + TOP - 0.12;
+    const low = bottom < P.y[i] / 100 + TOP - 0.12 + (w.bank ? Math.abs(w.bank.slope[i]) * (P.width / 2 + 0.9) : 0);      // a banked road stands above the foot of its rail
     if (this.railIn === undefined) this.railIn = Math.abs(lc) < R;
     if (!low) { if (Math.abs(lc) > R + 0.3) this.railIn = false; else if (Math.abs(lc) < R - 0.3) this.railIn = true; return; }
     // the four corners of the body against the rail on the rig's side of the road
