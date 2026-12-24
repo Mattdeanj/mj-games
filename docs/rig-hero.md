@@ -1208,8 +1208,11 @@ Handbrake turn still comes round (Wrangler 60 mph 238 degrees, 180 at 2.4 s). Si
 - Side grip no longer arrives all at once (`LIMIT_SOFT`): above a crawl the last of it builds over twice the slip, and
   a tyre sliding sideways fast gives up to 8% on pavement, 4% off it (`SLIDE_FADE`). Steady cornering g is unchanged
   within 0.03 g; a provoked handbrake slide recovers in the same time as before (measured, no gain there).
-- The loose-steering lag now fades in from 5 m/s. `tests/obstacles.mjs t34`: Hell's Gate fails for the computer driver
-  since the steering tune (it passed marginally before, rolling once on the way); the other four pass.
+- The loose-steering lag fades in from 5 m/s, and so does the soft limit (by the rig's own speed, 5 to 12 m/s). The
+  first version softened the tyre from 2 m/s of wheel speed, and that, not the steering, is what failed Hell's Gate
+  for the computer driver: found by switching each change off in turn. Hell's Gate is marginal for that driver
+  either way: started 1 m, 0.5 m either side of its usual spot, it passes 3 of 5 before the change and 3 of 5 after
+  the fix (0 of 5 with the soft limit at crawl speed). `tests/obstacles.mjs t34` is 5 of 5 again.
 
 ## Quick air, reusable gear, the Nitrous key, Thrusters (Matt, 12-24)
 
@@ -1222,6 +1225,24 @@ Handbrake turn still comes round (Wrangler 60 mph 238 degrees, 180 at 2.4 s). Si
   no fans). The DB5, Tumbler and DeLorean keep their own panels and get the rear thrust only. Nozzles in `gear-looks.js`.
 - Thrusters, the Afterburner and the Tumbler's jet no longer fire in reverse (`jetOn` needs forward drive).
 
+## Tyre types (Matt, 12-24)
+
+The Mud Tires and Studded Tires cards are gone. Tyre type is a row in the garage under Engine (`TREADS` in
+`js/rigs.js`): all-terrain, mud-terrain, studded snow, sand paddles, street, performance, slicks. Every rig has a stock
+type (`stockTread`: all-terrain unless named; Grave Digger mud, dune buggy paddles, DB5, DeLorean and the rally cars
+street, Roadster, GT3 RS and ZR1X performance, RB1 slicks). A non-stock pick is `save.fit[rig].tread` and rides in the
+build as the gear id `tread-<id>`; old `mud-tires` / `studded-tires` ids still read as those types.
+
+- Physics: `Vehicle.tread`. Grip on each ground is the surface's all-terrain figure times `tread.g[surface]`; asphalt
+  is `tread.pave` times what the chassis adds over its factory tyres (`rig.pave / stock pave`), so every rig on stock
+  tyres grips pavement as before. `tread.sink` scales how far it settles in mud, sand and snow, `tread.rr` its drag off
+  pavement. Changed for stock rigs: cars on street or performance tyres now have less grip off pavement than a truck
+  on all-terrains (GT3 RS on dirt at 40 mph: 0.50 g on its own tyres, 0.68 g on all-terrains).
+- Measured: Wrangler on asphalt 0.67 g stock, 0.76 performance, 0.81 slicks, 0.52 paddles; on snow 0.27 g stock,
+  0.45 studded. The figures in the table are estimates, not test data.
+- Garage: the row shows the type's note and a bar chart of its grip against an all-terrain (`App.treadChart`).
+- Looks (`js/gear-looks.js`, from `veh.tread`): mud lugs, studs, sand scoops, smooth bands for slicks (one), performance
+  (two grooves) and street (three). Crawl Index: mud +12, snow +8, sand +4, street -8, performance -14, slicks -20.
 ## Manual shifting (optional)
 
 Matt, 2026-12-24: "an optional manual mode where you can shift the gears manually. Like the H-pattern shifter ... Clutch
@@ -1249,3 +1270,21 @@ obviously, and upshift", "it'll kind of bog down if you're in too high of a gear
   0.3 s of the change, a change down slides the revs up to the lower gear with the blip sound.
 - My choices, not Matt's: no stalling; skipping gears on the gate is allowed; low range is manual too
   when the mode is on (first gear in low range is very short).
+
+## Engine braking by gear
+
+With the feet off in high range the hold used to be 0.13 g for every rig in every gear. It now comes from the one
+engine and gearbox state (`veh.box.x`, revs as a share of redline): `EB_MIN + EB_REV * x^2 / speed`, capped at
+`EB_MAX`, 1.3 times that for a diesel, and a flat `EB_EV` of regeneration for electric rigs. Wrangler lifting off at
+60 mph: 0.10 g in 8th, 0.14 g held in 6th; at 30 mph 0.15 g in 5th, 0.22 g held in 3rd (figures include drag and
+rolling resistance). Dropping a gear in the manual mode now slows the rig, and the revs heard are the revs doing it.
+Low range is unchanged.
+
+## Combined build check, 12-24 (curves, gears, steering, tyres together)
+
+Quarter mile on the drag strip with the torque curves and gearbox driving the rig (`/tmp` script, flat out from the
+green): Wrangler 392 12.95 s at 103 mph through seven gears, GT3 RS 10.76 s at 123 mph, Jimny 17.99 s at 72 mph; no
+revs past the redline, upright throughout. Full-throttle runs to 110 mph: revs rise within each gear and fall only at
+a shift. Places loaded on the combined phone-copy build with no errors: t34, k2, k4, p1, k20, k21.
+Not built: haptics (a web page on an iPhone cannot vibrate the phone). Surface tug: a tyre sunk deeper on one side
+already drags that side (`rr` includes `sink / r`), so ruts pull the rig through the physics; nothing was added.

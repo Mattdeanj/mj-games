@@ -467,6 +467,14 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .touch .nosb { right: calc(10px + var(--safe-r)); bottom: calc(292px + var(--safe-b)); }
 @media (max-height: 500px) { .touch .nosb { bottom: calc(200px + var(--safe-b)); } }
 @media (min-width: 700px) and (min-height: 521px) { .touch .nosb { right: calc(254px + var(--safe-r)); bottom: calc(24px + var(--safe-b)); width: 66px; height: 66px; } }
+.tread-chart { display: grid; gap: 3px; margin-top: 6px; }
+.tread-row { display: grid; grid-template-columns: 74px 1fr 44px; align-items: center; gap: 8px; font: 600 12px var(--display); letter-spacing: .04em; color: var(--bone); }
+.tread-row b { text-align: right; font-variant-numeric: tabular-nums; }
+.tread-bar { position: relative; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, .1); overflow: hidden; }
+.tread-bar::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: rgba(255, 255, 255, .55); }
+.tread-bar i { display: block; height: 100%; background: #b9ae98; border-radius: 4px; } .tread-bar i.up { background: var(--amber); } .tread-bar i.down { background: #8c7f6c; }
+.fit-keys.fit-tread { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); } .fit-tread .fit-key b { font-size: 15px; }
+@media (min-width: 700px) { .fit-keys.fit-tread { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
 /* The shifter (js/shifter.js): manual mode. Left side, above the gear keys; the Nitrous key has the right. */
 .shifter { position: absolute; z-index: 6; left: calc(14px + var(--safe-l)); bottom: calc(150px + var(--safe-b)); padding: 6px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 2px 10px rgba(0, 0, 0, .5); touch-action: none; }
 .shifter[hidden] { display: none; }
