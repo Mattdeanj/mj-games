@@ -1,6 +1,7 @@
 {
   "k20": {
     "name": "Downtown Salt Lake City",
+    "traffic": true,
     "state": "TRK",
     "difficulty": 1,
     "city": true,
@@ -42,6 +43,7 @@
   },
   "k21": {
     "name": "Boston Freedom Trail",
+    "traffic": true,
     "state": "TRK",
     "difficulty": 1,
     "city": true,
