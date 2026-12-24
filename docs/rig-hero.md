@@ -1231,9 +1231,11 @@ obviously, and upshift", "it'll kind of bog down if you're in too high of a gear
 
 - The "Manual" key is first among the gear keys (keyboard I). It is remembered (`settings.manual`). Electric rigs have one
   gear, so they have no key.
-- `js/shifter.js` builds the control. A box with a clutch pedal (`manual` in `js/gearbox.js`) gets an H gate with that
-  rig's number of gears: touch a slot or slide to it. Automatics, twin-clutch and sequential boxes get a lever: + up,
-  minus down (keys `.` and `,`). A swapped engine brings its box, so the shifter follows the swap.
+- `js/shifter.js` builds the control. Every rig gets an H gate with its own number of gears (touch a slot or slide to
+  it) and shifts and sounds like a manual while the mode is on, even if built as an automatic or twin-clutch (Matt: "most
+  of the rigs to have the H pattern gate, with the exception being like the F1 ... Pretty much everything else I'd like to
+  actually be a manual"): `Gearbox.gate`, `Gearbox.feel`. Only race sequential boxes (RB1, Batpod, the F1 V10 swap) keep
+  a lever: + up, minus down. Keys `.` and `,` change up and down on either. A swapped engine brings its box, so the shifter follows the swap.
 - `Gearbox.manual`: no changes by itself. At the redline the limiter holds the rig at that speed. Above first gear the
   engine gets no slipped-clutch help: it gives what its curve has at those revs through that gear's ratio, so a tall gear
   at low speed bogs (Jimny from rest in fifth: 9 mph after 5 s, against 28 in first). The clutch only keeps it from
@@ -1241,5 +1243,9 @@ obviously, and upshift", "it'll kind of bog down if you're in too high of a gear
   Reverse is still the held brake, and is its own short gear.
 - Where it sits (agreed with the build thread, whose Nitrous key has the right side): left edge above the gear keys in
   portrait, above the rig controls on a phone on its side and on a tablet.
-- My choices, not Matt's: no neutral and no stalling; skipping gears on the gate is allowed; low range is manual too
+- Neutral (Matt: "I want you to be able to put in neutral too"): the middle of the gate, or minus below first on a
+  lever. The engine revs freely and nothing drives. Smooth changes (Matt: "auto blipping the throttle if I'm trying to
+  downshift, and then getting off the throttle if I'm shifting"): a change up under throttle cuts the drive for the
+  0.3 s of the change, a change down slides the revs up to the lower gear with the blip sound.
+- My choices, not Matt's: no stalling; skipping gears on the gate is allowed; low range is manual too
   when the mode is on (first gear in low range is very short).
