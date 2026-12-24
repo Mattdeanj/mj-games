@@ -68,27 +68,53 @@ class App {
 
   // ---------------------------------------------------------------- home
   home() {
-    const built = this.catalog.trails.filter(t => t.built), rig = RIG[this.save.rig];
-    const nav = el("nav", "mj-switch"); nav.setAttribute("aria-label", "MJ Games");
-    if (!window.RH_STANDALONE) { nav.append(el("span", null, "MJ Games")); const tabs = el("div", "mj-tabs"); [["../../../", "Naval Warfare"], ["../mud-steel-glory/", "Mud, Steel & Glory"], ["./", "Rig Hero"]].forEach(([h, n], i) => { const a = el("a", "mj-tab", n); a.href = h; if (i === 2) a.setAttribute("aria-current", "page"); tabs.append(a); }); nav.append(tabs); }
-    const hero = el("header", "hero"), left = el("div");
-    left.append(el("p", "kicker", "A Mud, Steel & Glory driving game"));
-    const h1 = el("h1"); h1.append("Rig ", el("span", null, "Hero")); left.append(h1);
-    left.append(el("p", "lede", "The same rigs, trails and gear, but this time you're behind the wheel. Every trail is rebuilt from real elevation data. Shift into low, lock the diffs, air down, and pick your line."));
-    const acts = el("div", "home-actions"); acts.style.marginTop = "18px";
-    acts.append(btn("Pick a trail", "key-amber", () => this.trails()), btn("Drive with friends", "", () => this.onlineSheet()), btn("Garage", "", () => this.garage()), btn("Logbook", "", () => this.logbook()), btn("How to drive", "", () => this.how()), btn("Settings", "", () => this.settingsSheet()));
-    left.append(acts);
-    const fig = el("figure", "hero-art"); fig.style.margin = "0"; fig.style.backgroundImage = "url(" + this.rigArt(rig) + ")"; fig.append(el("figcaption", null, "Your rig: " + rig.name + " " + rig.trim));
-    hero.append(left, fig);
-    const nodes = [nav, hero];
+    const built = this.catalog.trails.filter(t => t.built), rig = RIG[this.save.rig], trails = built.filter(t => t.state !== "TRK"), tracks = built.filter(t => t.state === "TRK");
+    // the top of the page is the rig you drive: its picture, the title over it, and a tap to change it
+    const hero = el("header", "home-hero"); hero.style.backgroundImage = "url(" + this.rigArt(rig) + ")";
+    const head = el("div", "home-title"); head.append(el("p", "kicker", "A Mud, Steel & Glory driving game"));
+    const h1 = el("h1"); h1.append("Rig ", el("span", null, "Hero")); head.append(h1);
+    const chip = el("button", "rig-chip"); chip.type = "button"; chip.append(el("span", null, "Your rig"), el("b", null, rig.name + " " + rig.trim), el("i", null, "Change ▸")); chip.onclick = () => this.garage();
+    hero.append(head, chip);
+    const nodes = [hero];
+    // one big key for the thing done most: carry on with the last trail, or start the first one not yet finished
     const next = built.find(t => t.id === this.save.last) || built.find(t => !this.save.best[t.id]) || built[0];
     if (next) {
-      const p = el("div", "panel next-up"), img = el("img"); img.src = this.trailSrc(next); img.alt = "";
-      const mid = el("div"); mid.append(el("p", "kicker", this.save.best[next.id] ? "Run it again" : this.save.last === next.id ? "Pick up where you left off" : "Start here"), el("h3", null, next.name), el("div", "sub", this.stateName(next.state) + " · difficulty " + next.difficulty + " · " + miles(next.built.length)));
-      p.append(img, mid, btn("Drive", "key-amber", () => this.drive(next.id))); nodes.push(p);
+      const p = el("button", "home-drive"); p.type = "button"; p.onclick = () => this.drive(next.id);
+      const img = el("img"); img.src = this.trailSrc(next); img.alt = "";
+      const mid = el("div", "mid"); mid.append(el("p", "kicker", this.save.best[next.id] ? "Run it again" : this.save.last === next.id ? "Pick up where you left off" : "Start here"), el("h3", null, next.name), el("div", "sub", this.stateName(next.state) + " · difficulty " + next.difficulty + " · " + miles(next.built.length)));
+      p.append(img, mid, el("span", "go", "Drive")); nodes.push(p);
     }
-    const done = Object.keys(this.save.best).length;
-    nodes.push(el("p", "sub", built.length + " trails to drive. " + (done ? "You've finished " + done + "." : "")));
+    const ICON = {
+      trails: "M2 20 9 7l4 7 3-4 6 10z M9 7v0",
+      tracks: "M5 21V3 M5 4h13l-3 4 3 4H5",
+      garage: "M3 21V10l9-6 9 6v11 M7 21v-7h10v7 M7 17h10",
+      friends: "M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M16 11a3 3 0 1 0 0-6 M2 20c0-3 3-5 6-5s6 2 6 5 M16 15c3 0 6 2 6 5",
+      logbook: "M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z M9 9h6 M9 13h6",
+      how: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z M3.5 10.5 10 12 M20.5 10.5 14 12 M12 14v7",
+      settings: "M4 7h10 M18 7h2 M4 17h2 M10 17h10 M16 5v4 M8 15v4"
+    };
+    const tile = (id, title, sub, go, wide) => {
+      const b = el("button", "tile" + (wide ? " wide" : "")); b.type = "button"; b.onclick = go;
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"); svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("aria-hidden", "true");
+      const path = document.createElementNS("http://www.w3.org/2000/svg", "path"); path.setAttribute("d", ICON[id]); svg.append(path);
+      const t = el("div"); t.append(el("b", null, title), el("span", null, sub)); b.append(svg, t); return b;
+    };
+    const done = Object.keys(this.save.best).length, states = new Set(trails.map(t => t.state)).size, gear = this.save.gear.length;
+    const grid = el("div", "home-grid");
+    grid.append(
+      tile("trails", "Trails", trails.length + " real trails in " + states + " states", () => this.trails(this.pickedState === "TRK" ? [...new Set(trails.map(t => t.state))].sort((a, b) => this.stateName(a).localeCompare(this.stateName(b)))[0] : undefined)),
+      tile("tracks", "Tracks", tracks.length ? "Two circuits and a drag strip" : "None yet", () => this.trails("TRK")),
+      tile("garage", "Garage", rig.name + " · " + (gear ? gear + " gear" : "no gear"), () => this.garage()),
+      tile("friends", "Drive with friends", "Host a room or join one", () => this.onlineSheet()),
+      tile("logbook", "Logbook", done ? done + " finished of " + built.length : "Nothing finished yet", () => this.logbook()),
+      tile("how", "How to drive", "Controls and tips", () => this.how()),
+      tile("settings", "Settings", "Graphics, weather, time of day, sound", () => this.settingsSheet(), true));
+    nodes.push(grid);
+    // the other MJ Games, out of the way at the foot of the page
+    if (!window.RH_STANDALONE) {
+      const nav = el("nav", "mj-switch home-foot"); nav.setAttribute("aria-label", "MJ Games"); nav.append(el("span", null, "MJ Games"));
+      const tabs = el("div", "mj-tabs"); [["../../../", "Naval Warfare"], ["../mud-steel-glory/", "Mud, Steel & Glory"], ["./", "Rig Hero"]].forEach(([h, n], i) => { const a = el("a", "mj-tab", n); a.href = h; if (i === 2) a.setAttribute("aria-current", "page"); tabs.append(a); }); nav.append(tabs); nodes.push(nav);
+    }
     this.show(...nodes);
   }
 
