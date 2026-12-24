@@ -249,7 +249,7 @@ export class Vehicle {
       // Mud packs the tread until wheelspin flings it out; a packed tyre is a slick, in the mud and on whatever comes after it.
       const roll = Math.abs(wh.vl);
       if (wh.water > 0.03) { wh.wet = 1; wh.clog = Math.max(0, wh.clog - 0.8 * h); }
-      else wh.wet = Math.max(0, wh.wet - h * (0.1 + roll * 0.035 + wh.spin * 0.05));
+      else wh.wet = Math.max(this.rain ? 0.7 : 0, wh.wet - h * (0.1 + roll * 0.035 + wh.spin * 0.05));
       if (wh.surf === MUD && !wh.board) wh.clog = Math.min(1, wh.clog + h * (this.mudTires ? 0.08 : 0.2) * (0.25 + Math.min(1, roll)));
       else wh.clog = Math.max(0, wh.clog - h * (0.02 + roll * 0.035));
       wh.clog = Math.max(0, wh.clog - h * wh.spin * (this.mudTires ? 0.5 : 0.2));

@@ -7,7 +7,8 @@ import { MODES, SURFACES, TERRAIN_NAMES, SAND, MUD, SNOW, ROCK } from "./surface
 import { TerrainView, PALETTES } from "./terrain-view.js";
 import { buildRig, loadRig } from "./rig-model.js";
 import { Convoy, STRAP_REACH } from "./convoy.js";
-import { buildSky, SKIES, Forest, Rocks, buildWater, Tracks, Markers, Particles, wheelSpray, Recovery, Spotter, Drone } from "./scenery.js";
+import { Grime } from "./grime.js";
+import { buildSky, SKIES, Forest, Rocks, buildWater, TrackMap, Weather, Markers, Particles, wheelSpray, Recovery, Spotter, Drone } from "./scenery.js";
 import { Hud, fmtTime } from "./hud.js";
 
 const DATA = new URL("../data/", import.meta.url).href;
@@ -56,14 +57,15 @@ export class Game {
     r.shadowMap.enabled = this.settings.quality !== "low"; r.shadowMap.type = THREE.PCFSoftShadowMap;
     const scene = this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(62, 1, 0.3, 90000);
-    this.sky = buildSky(scene, r, meta.biome);
+    this.sky = buildSky(scene, r, meta.biome, this.app.params.get("time") || this.settings.time, this.app.params.get("weather") || this.settings.weather);
+    this.rain = !!this.sky.weather.rain; if (this.sky.weather.rain || this.sky.weather.snow) this.fall = new Weather(scene, this.sky.weather.snow ? "snow" : "rain", this.settings.quality === "low" ? 400 : 900);
     if (this.settings.quality === "low") this.sky.sun.castShadow = false; else this.sky.sun.shadow.mapSize.setScalar(this.settings.quality === "high" ? 4096 : 2048);
     this.view = new TerrainView(scene, world, img);
-    { const S = SKIES[meta.biome] || SKIES.forest, L = this.view.light; L.sun.value.copy(this.sky.sunDir); L.sunCol.value.set(S.sun); L.sky.value.set(S.zenith).lerp(new THREE.Color(S.horizon), 0.5); }
+    { const S = this.sky.S, L = this.view.light; L.rain.value = this.rain ? 1 : 0; L.sun.value.copy(this.sky.sunDir); L.sunCol.value.set(S.sun).multiplyScalar(Math.min(1, this.sky.sunK)); L.sky.value.set(S.zenith).lerp(new THREE.Color(S.horizon), 0.5); }
     this.forest = new Forest(scene, world, q);
     this.rocks = new Rocks(scene, world, this.view.detail);
     this.view.onActive = (tile, on) => { if (on) { this.forest.add(tile); this.rocks.add(tile); } else { this.forest.remove(tile); this.rocks.remove(tile); } };
-    this.water = buildWater(scene, world, this.view.bump); this.tracks = new Tracks(scene, this.settings.quality === "low" ? 1200 : 2600);
+    this.water = buildWater(scene, world, this.view.bump); this.tracks = new TrackMap(); this.view.track.tex.value = this.tracks.uniform.tex.value; this.view.track.o = this.tracks.uniform.o; this.view.track.bind();
     this.markers = new Markers(scene, world);
     this.parts = new Particles(scene, this.settings.quality === "low" ? 300 : 800);
     this.recovery = new Recovery(scene);
@@ -71,8 +73,12 @@ export class Game {
     if (this.gear.has("drone-survey")) this.droneModel = new Drone(scene);
     // the rig
     const veh = this.veh = new Vehicle(this.rig, this.gear, world, { rockMu: meta.biome === "slickrock" ? 1.16 : 1 });
+    veh.rain = this.rain;
     this.model = buildRig(this.rig, veh, this.gear, asset); scene.add(this.model.root);
+    { const P = this.view.pal.cls, lin = c => [c[0] * 0.55, c[1] * 0.5, c[2] * 0.45], pale = c => [c[0] * 1.5 + 0.05, c[1] * 1.45 + 0.05, c[2] * 1.4 + 0.045]; this.grime = new Grime(this.model, veh, lin(P[3]), pale(P[0])); this._grimeCols = [lin(P[3]), pale(P[0])]; }
     if (asset2) this.convoy = new Convoy(this, this.convoyRig, asset2);
+    if (this.convoy) this.convoy.veh.rain = this.rain;
+    if (this.convoy) this.convoy.grime = new Grime(this.convoy.model, this.convoy.veh, this._grimeCols[0], this._grimeCols[1]);
     this._spawn(0);
     this.hud = new Hud(this.app.hudEl, this);
     this.par = meta.length / Math.max(1.6, 4.4 - 0.24 * meta.difficulty);
@@ -175,7 +181,7 @@ export class Game {
     this.parts.update(dt, this.app.canvas.height);
     wheelSpray(this.parts, v, this.view.pal, dt, this.q);
     this.forest.update(dt, v.p[0], v.p[2]); this.water.update(dt);
-    this.tracks.update(v, this.world); if (this.convoy) this.tracks.update(this.convoy.veh, this.world);
+    this.tracks.update(v, true); if (this.convoy) this.tracks.update(this.convoy.veh, false); this.tracks.flush();
     this.hud.frame(dt);
     this.sound.update(v, false);
   }
@@ -494,10 +500,11 @@ export class Game {
     const v = this.veh;
     this.app.fit();
     this.model.sync(this.inp); if (this.convoy) this.convoy.sync();
+    this.grime.update(dt, this.rain); if (this.convoy && this.convoy.grime) this.convoy.grime.update(dt, this.rain);
     this._camera(this.app.hooks && this.app.hooks.dt || dt);
     const c = this.camera.position;
     this.view.update(v.p[0], v.p[2], 1, this.q);
-    this.sky.follow(v.p, c);
+    this.sky.follow(v.p, c); if (this.fall) this.fall.update(dt, c);
     const flyby = this.drone > 0;
     this.markers.update(flyby ? this.droneA - 3 : this.s, true);   // the orange line down the trail shows for everyone, with or without a spotter
     if (this.spotter) this.spotter.update(dt, v, this.s, this.world.obstacles[this.obNext] || this.world.obstacles[this.world.obstacles.length - 1]);
@@ -508,7 +515,7 @@ export class Game {
   dispose() {
     this.running = false;
     const c = this.app.canvas; c.removeEventListener("pointerdown", this._pd); c.removeEventListener("pointermove", this._pm); c.removeEventListener("pointerup", this._pu); c.removeEventListener("pointercancel", this._pu);
-    for (const k of ["convoy", "model", "view", "forest", "rocks", "water", "tracks", "markers", "spotter", "droneModel", "parts", "recovery", "sky", "hud"]) if (this[k]) this[k].dispose();
+    for (const k of ["convoy", "model", "view", "forest", "rocks", "water", "tracks", "fall", "markers", "spotter", "droneModel", "parts", "recovery", "sky", "hud"]) if (this[k]) this[k].dispose();
     if (this.scene) this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); });
     this.sound.update({ rpm: 0, load: 0, stalled: 1, wheels: [], fwdSpeed: 0 }, true);
   }

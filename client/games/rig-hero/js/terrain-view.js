@@ -89,7 +89,10 @@ export class TerrainView {
     }
     this.detail = detailTexture(); this.bump = bumpTexture();
     // the sun and sky the wet and snowy ground shines with (the game sets these from its sky)
-    this.light = { sun: { value: new THREE.Vector3(0.5, 0.6, 0.5).normalize() }, sunCol: { value: new THREE.Color(1, 0.92, 0.8) }, sky: { value: new THREE.Color(0.6, 0.72, 0.9) } };
+    this.light = { sun: { value: new THREE.Vector3(0.5, 0.6, 0.5).normalize() }, sunCol: { value: new THREE.Color(1, 0.92, 0.8) }, sky: { value: new THREE.Color(0.6, 0.72, 0.9) }, rain: { value: 0 } };
+    // the picture of tyre tracks around the rig (the game supplies it)
+    this.track = { tex: { value: null }, o: { value: new THREE.Vector3(0, 0, 0) }, bind: () => { this.track.uo.value = this.track.o.value; }, uo: { value: null } };
+    this.track.uo.value = this.track.o.value;
     this.mat = this._material(1);
     this.matFar = this._material(0);
     this.group = new THREE.Group(); scene.add(this.group);
@@ -109,10 +112,11 @@ export class TerrainView {
     if (near) m.defines = { RH_NEAR: 1 };
     m.onBeforeCompile = sh => {
       sh.uniforms.uDetail = { value: tex }; sh.uniforms.uBump = { value: bump }; sh.uniforms.uBand = { value: band };
-      sh.uniforms.uSun = L.sun; sh.uniforms.uSunCol = L.sunCol; sh.uniforms.uSkyCol = L.sky;
+      sh.uniforms.uTrack = this.track.tex; sh.uniforms.uTrackO = this.track.uo;
+      sh.uniforms.uSun = L.sun; sh.uniforms.uSunCol = L.sunCol; sh.uniforms.uSkyCol = L.sky; sh.uniforms.uRain = L.rain;
       sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aMat;\nattribute vec4 aCls;\nvarying vec4 vMat;\nvarying vec4 vCls;\nvarying vec3 vWp;")
         .replace("#include <begin_vertex>", "#include <begin_vertex>\nvMat = aMat;\nvCls = aCls;\nvWp = (modelMatrix * vec4(position, 1.0)).xyz;");
-      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uDetail;\nuniform sampler2D uBump;\nuniform float uBand;\nuniform vec3 uSun;\nuniform vec3 uSunCol;\nuniform vec3 uSkyCol;\nvarying vec4 vMat;\nvarying vec4 vCls;\nvarying vec3 vWp;")
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uDetail;\nuniform sampler2D uBump;\nuniform sampler2D uTrack;\nuniform vec3 uTrackO;\nuniform float uBand;\nuniform vec3 uSun;\nuniform vec3 uSunCol;\nuniform vec3 uSkyCol;\nuniform float uRain;\nvarying vec4 vMat;\nvarying vec4 vCls;\nvarying vec3 vWp;")
         .replace("#include <color_fragment>", `#include <color_fragment>
           float rhDist = length(vWp - cameraPosition);
           float nearK = 1.0 - smoothstep(18.0, 90.0, rhDist);
@@ -173,7 +177,24 @@ export class TerrainView {
             vec2 rk = (b1.rg - 0.5) * 0.9 + (b2.rg - 0.5) * 1.5, lp = (b1.ba - 0.5) * 1.2 + (b2.ba - 0.5) * 0.6;
             rhN -= (rk * rockK * 1.1 + lp * (0.3 + gravK * 1.0 + wetK * (1.0 - rhPud) * 1.1 + snowK * 0.2 + grassK * 0.5) * (1.0 - rockK * 0.7)) * nearK;
             #endif
-            rhSpec = wetK * (0.3 + 0.7 * rhPud) + snowK * 0.1 + sandK * 0.04;
+            // tyre tracks: pressed-in ruts catch the light on their walls, hold water in mud, and prints stain hard ground
+            {
+              vec2 tuv = (vWp.xz - uTrackO.xy) * uTrackO.z;
+              if (tuv.x > 0.002 && tuv.y > 0.002 && tuv.x < 0.998 && tuv.y < 0.998) {
+                float e = uTrackO.z * 0.14;
+                vec2 t0 = texture2D(uTrack, tuv).rg;
+                float tx = texture2D(uTrack, tuv + vec2(e, 0.0)).r - texture2D(uTrack, tuv - vec2(e, 0.0)).r, tz = texture2D(uTrack, tuv + vec2(0.0, e)).r - texture2D(uTrack, tuv - vec2(0.0, e)).r;
+                float deep = wetK + snowK * 0.9 + sandK * 0.8 + (1.0 - wetK - snowK - sandK) * 0.45;
+                rhN += vec2(tx, tz) * deep * 1.5;
+                vec3 floorTone = mix(vec3(0.8), vec3(0.74, 0.82, 0.95), snowK); floorTone = mix(floorTone, vec3(0.58), wetK);
+                diffuseColor.rgb *= mix(vec3(1.0), floorTone, t0.r * deep);
+                rhPud = max(rhPud, t0.r * wetK * 0.75);
+                diffuseColor.rgb *= 1.0 - t0.g * 0.55;
+              }
+            }
+            // rain: everything darkens and shines, and water stands in the low spots of bare ground
+            if (uRain > 0.0) { float rp = uRain * (1.0 - snowK) * (1.0 - grassK * 0.7) * smoothstep(0.42, 0.3, d2.g + (d3.g - 0.5) * 0.3) * (1.0 - rockK * 0.6); rhPud = max(rhPud, rp); diffuseColor.rgb *= 1.0 - uRain * 0.28 * (1.0 - snowK); }
+            rhSpec = uRain * 0.3 * (1.0 - snowK) + wetK * (0.3 + 0.7 * rhPud) + snowK * 0.1 + sandK * 0.04;
             rhShine = mix(26.0, 220.0, rhPud);
             rhSpark = (snowK * 1.0 + sandK * 0.35) * closeK * step(0.82, d1.a) * step(0.55, d1.r);
           }`)

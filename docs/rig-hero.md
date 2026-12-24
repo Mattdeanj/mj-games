@@ -417,3 +417,15 @@ The owner wants no breaks or damage, so no card may depend on something failing.
   jumped over count as skipped, not conquered.
 - Rigs without the detailed model rebuild are greyed out on the rig screen and in the convoy picker: `DETAILED` in
   `js/rigs.js` lists the finished ones (add a rig's id when its `-close.glb` lands). A `?rig=` link still loads any rig.
+
+## Graphics, second pass
+- Trees near the rig wear leaf pictures (`leafAtlas` in `js/scenery.js`: broad leaves, a conifer bough, small round leaves,
+  needle tufts, drawn once on a canvas). `blob()` turns into a dark core plus `card()` sprays when a plant has a `LEAF`
+  entry; conifers get `bough()` rings. The far version stays solid shapes. `leafDepth()` makes shadows follow the leaves.
+- `TrackMap` replaces the painted track strips: a 64 m picture around the rig of how far each spot is pressed in and how
+  stained it is. The ground shader reads it for rut walls that catch light, darker floors, water standing in mud ruts and
+  wet or muddy prints on hard ground.
+- `js/grime.js` adds mud, dust and a wet shine to any rig by wrapping the rig's own materials (it does not edit the rig
+  model files). It chains each material's `onBeforeCompile` and cache key, and skips a shader that is already wrapped.
+- Time of day and weather: `TIMES` and `WEATHER` in `js/scenery.js`, chosen in Settings or with `?time=` and `?weather=`.
+  Rain darkens and wets the ground, adds puddles, keeps tyres wet (less grip on rock and dirt) and washes dust off the rig.
