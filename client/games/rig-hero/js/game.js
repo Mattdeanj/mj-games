@@ -10,6 +10,7 @@ import { Convoy, STRAP_REACH } from "./convoy.js";
 import { RemoteRig, pack, SEND_HZ } from "./remote.js";
 import { Grime } from "./grime.js";
 import { Post } from "./post.js";
+const ZOOM_MIN = 0.5, ZOOM_MAX = 2.6;      // pinch: half to about two and a half times the usual camera distance
 import { buildSky, SKIES, Forest, Rocks, buildWater, TrackMap, Weather, Markers, Particles, wheelSpray, Recovery, Spotter, Drone } from "./scenery.js";
 import { Hud, fmtTime } from "./hud.js";
 import { rigStats } from "./stats.js";
@@ -92,9 +93,22 @@ export class Game {
     for (let i = 0; i < 40; i++) if (!this.view.update(veh.p[0], veh.p[2], 6, q)) break;
     this._camera(1, true);
     progress(1, "Ready");
-    canvas.addEventListener("pointerdown", this._pd = e => { if (e.target !== canvas) return; if (this.aim) return this._aimAt(e); this.drag = { x: e.clientX, y: e.clientY, id: e.pointerId }; canvas.setPointerCapture(e.pointerId); });
-    canvas.addEventListener("pointermove", this._pm = e => { if (!this.drag || this.drag.id !== e.pointerId) return; this.orbit -= (e.clientX - this.drag.x) * 0.006; this.camPitch = Math.max(-0.2, Math.min(0.9, this.camPitch + (e.clientY - this.drag.y) * 0.004)); this.drag.x = e.clientX; this.drag.y = e.clientY; this.orbitT = 3; });
-    canvas.addEventListener("pointerup", this._pu = e => { this.drag = null; });
+    // One finger on the view drags the camera round; two fingers pinch it nearer or farther (the mouse wheel does the same).
+    // The zoom stays where it is set, through camera changes too, until the trail is left.
+    this.zoom = 1; this.pts = new Map();
+    const spread = () => { const [a, b] = [...this.pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+    canvas.addEventListener("pointerdown", this._pd = e => {
+      if (e.target !== canvas) return; if (this.aim) return this._aimAt(e);
+      this.pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); canvas.setPointerCapture(e.pointerId);
+      if (this.pts.size === 2) { this.drag = null; this.pinch = spread(); } else if (this.pts.size === 1) this.drag = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    });
+    canvas.addEventListener("pointermove", this._pm = e => {
+      const pt = this.pts.get(e.pointerId); if (pt) { pt.x = e.clientX; pt.y = e.clientY; }
+      if (this.pts.size === 2 && this.pinch) { const d = spread(); if (d > 8) { this.zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, this.zoom * this.pinch / d)); this.pinch = d; } this.orbitT = 3; return; }
+      if (!this.drag || this.drag.id !== e.pointerId) return; this.orbit -= (e.clientX - this.drag.x) * 0.006; this.camPitch = Math.max(-0.2, Math.min(0.9, this.camPitch + (e.clientY - this.drag.y) * 0.004)); this.drag.x = e.clientX; this.drag.y = e.clientY; this.orbitT = 3;
+    });
+    canvas.addEventListener("pointerup", this._pu = e => { this.pts.delete(e.pointerId); this.pinch = 0; this.drag = null; });
+    canvas.addEventListener("wheel", this._wh = e => { if (e.target !== canvas) return; e.preventDefault(); this.zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, this.zoom * Math.exp(e.deltaY * 0.0012))); }, { passive: false });
     canvas.addEventListener("pointercancel", this._pu);
     return this;
   }
@@ -538,7 +552,8 @@ export class Game {
     const v = this.veh, w = this.world, cam = this.camera, p = v.p, canvas = this.app.canvas;
     const aspect = canvas.width / Math.max(1, canvas.height), portrait = aspect < 0.9;
     // a steady camera: no shake, no speed zoom, no lean into turns (the owner asked for all of that to go)
-    cam.aspect = aspect; cam.fov = portrait ? 72 : 60; cam.updateProjectionMatrix();
+    const z = this.zoom || 1;
+    cam.aspect = aspect; cam.fov = (portrait ? 72 : 60) * (this.cam >= 2 ? Math.max(0.6, Math.min(1.25, z)) : 1); cam.updateProjectionMatrix();
     const hd = v.heading();
     if (this.orbitT > 0 && !this.drag) { this.orbitT -= dt; } else if (!this.drag) this.orbit *= 1 - Math.min(1, dt * 2.5);
     let dy = hd - this.camYaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
@@ -562,7 +577,7 @@ export class Game {
       const t = [0, 0, 0]; v.toWorld(-this.rig.w * 1.35, 0.25, -v.a - 2.6, t); tx = t[0]; ty = Math.max(t[1], w.height(t[0], t[2]) + 0.5); tz = t[2];
       v.toWorld(0, -0.1, -v.a * 0.3, t); lx = t[0]; ly = t[1]; lz = t[2];
     } else {
-      const far = this.cam === 1, dist = (far ? 12.5 : 7.2) + v.L * 0.35 + (portrait ? 1.8 : 0), pitch = (far ? 0.42 : 0.24) + this.camPitch;
+      const far = this.cam === 1, dist = ((far ? 12.5 : 7.2) + v.L * 0.35 + (portrait ? 1.8 : 0)) * z, pitch = (far ? 0.42 : 0.24) + this.camPitch;
       tx = p[0] - Math.sin(yaw) * dist * Math.cos(pitch); tz = p[2] + Math.cos(yaw) * dist * Math.cos(pitch); ty = p[1] + 0.9 + dist * Math.sin(pitch);
       // keep the ground from getting between the camera and the rig
       let lift = 0;
@@ -597,7 +612,7 @@ export class Game {
   }
   dispose() {
     this.running = false;
-    const c = this.app.canvas; c.removeEventListener("pointerdown", this._pd); c.removeEventListener("pointermove", this._pm); c.removeEventListener("pointerup", this._pu); c.removeEventListener("pointercancel", this._pu);
+    const c = this.app.canvas; c.removeEventListener("pointerdown", this._pd); c.removeEventListener("pointermove", this._pm); c.removeEventListener("pointerup", this._pu); c.removeEventListener("pointercancel", this._pu); c.removeEventListener("wheel", this._wh);
     this.gone = true; for (const r of this.remotes.values()) if (r) r.dispose(); this.remotes.clear(); if (this.net) { this.net.onJoined = this.net.onLeft = this.net.onState = this.net.onEvent = this.net.onLink = this.net.onRoster = null; this.convoy = null; }
     for (const k of ["post", "convoy", "model", "view", "forest", "rocks", "water", "tracks", "fall", "markers", "spotter", "droneModel", "parts", "recovery", "sky", "hud"]) if (this[k]) this[k].dispose();
     if (this.scene) this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); });

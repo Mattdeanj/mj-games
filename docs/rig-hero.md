@@ -466,7 +466,8 @@ The owner wants no breaks or damage, so no card may depend on something failing.
   `node tools/rig-hero/obstacles-ease.mjs <trail> "<name>" 0.85` (`eased` is kept on the obstacle).
 - Feel: the camera is steady. The jolt from hits, the tremble on rough ground, the speed zoom and pull-back and the
   look into the turn were removed on 2026-12-23 (the owner: "I do not like the camera shaking and moving"); do not
-  bring them back. Sounds for steel dragging (`veh.scrape` from the body contacts), gravel, mud, wind, gear whine in low range,
+  bring them back. One finger on the view drags the camera round, two fingers pinch it nearer or farther (mouse wheel
+  too): `game.zoom`, 0.5 to 2.6 times the usual distance, kept until the trail is left. Sounds for steel dragging (`veh.scrape` from the body contacts), gravel, mud, wind, gear whine in low range,
   suspension knocks, transfer case clunk and locker hiss and snap (`js/audio.js`).
 - Logbook (`app.logbook()`, `save.log`): trails finished, best time and rig, times by rig, each obstacle conquered clean
   and in which rigs (saved the moment it happens). A run with Skip or a forward Jump to convoy is not a time.
