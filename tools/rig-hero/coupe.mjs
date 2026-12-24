@@ -1,4 +1,4 @@
-// Shared by the closed cars built on loft.mjs (quattro.mjs, deltas4.mjs, gt3rs.mjs, zr1x.mjs): the parts every one of
+// Shared by the closed cars built on loft.mjs (quattro.mjs, deltas4.mjs): the parts every one of
 // them has (painted shell with an optional livery, sills, glass with its surrounds, door shut lines, wheel wells and
 // a spoked wheel), so each car's own file holds only its lines and what makes it that car.
 import { T, PI, car, mat, tyre } from "./loft.mjs";

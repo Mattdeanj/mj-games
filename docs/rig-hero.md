@@ -985,8 +985,8 @@ spoked wheel, level beads and painted bands on the flank); each car's file holds
 | Audi Sport Quattro S1 E2 | `quattro.mjs` | 540 bhp, 590 Nm, 1,090 kg, 2,224 mm wheelbase, size (ultimatecarpage.com) | clearance, angles |
 | Lancia Delta S4 | `deltas4.mjs` | 490 PS, 890 kg, 2,440 mm wheelbase, size (Wikipedia) | torque, clearance, angles |
 | Red Bull RB1 (2005) | `rb1.mjs` | Cosworth TJ2005 3.0 V10, 915 hp at 19,000 rpm (Wikipedia). It is the only V10 Red Bull: the team started in 2005 and V10s were banned for 2006. | 605 kg, size, torque, downforce |
-| Porsche 911 GT3 RS (992) | `gt3rs.mjs` | 518 hp, 342 lb-ft, 184 mph | weight, size, tyres, downforce |
-| Corvette ZR1X | `zr1x.mjs` | 1,250 hp combined, front motor 186 hp (GM) | weight, size, engine torque |
+| Porsche 911 GT3 RS (992) | `rigs/porsche-gt3-rs.mjs` | 518 hp, 342 lb-ft, 184 mph | weight, size, tyres, downforce |
+| Corvette ZR1X | `rigs/corvette-zr1x.mjs` | 1,250 hp combined, front motor 186 hp (GM) | weight, size, engine torque |
 
 New rig fields, all read in `js/physics.js`:
 - `loose`: grip multiplier on dirt and gravel (rally tyres; 1.18 for both Group B cars).
@@ -1447,7 +1447,8 @@ of detail. ChatGPT's rigs (Wrangler, Bronco, Jimny, GX 550, G 63, Tumbler and Ba
   heights are (it prints a warning when it does not).
 - `tools/rig-hero/rigs/<id>.mjs`: one file per rig, about a hundred lines: the lines of the body, then its own face, tail
   and fittings. Built this way: Willys MB, FJ40, K5 Blazer, Defender 90, Land Cruiser 80, Humvee, 4Runner TRD Pro,
-  Defender OCTA, Rivian R1T, Hummer EV, Ford Ranger Raptor, Ford F-150 Raptor R.
+  Defender OCTA, Rivian R1T, Hummer EV, Ford Ranger Raptor, Ford F-150 Raptor R, and the two low cars that were the
+  roughest shapes, the 911 GT3 RS and the Corvette ZR1X (the kit draws a low car as well as a tall one).
 - The lofted rigs (`loft.mjs`, `bodykit.mjs`, `coupe.mjs`, `cybertruck.mjs`, `grenadier.mjs`, `db5.mjs`, `roadster.mjs`)
   keep their bodies and take the kit's tyres, baked shading and compression.
 - Rebuild one: `node tools/rig-hero/rigs/<id>.mjs` (`DRAFT=1` skips the bake, `COUNT=1` prints triangles per part), then
