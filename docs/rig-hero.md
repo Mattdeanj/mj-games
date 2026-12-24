@@ -574,3 +574,5 @@ glb. It loads through the plain path in `js/rig-model.js` (no detail levels, no 
 Rebuild: `node tools/rig-hero/cybertruck.mjs` (needs three in `tools/rig-hero/node_modules`, see above).
 Note: the game draws see-through glass much fainter than its opacity says, so the glass opacities in the tool
 are set high on purpose.
+
+- Trail picker (Matt, 2026-12-23: "let's hide those for now"): only built trails and the states that have one are listed. The 17 unbuilt trails stay in `data/catalog.json`; they show again as soon as each is baked.

@@ -87,28 +87,29 @@ class App {
       p.append(img, mid, btn("Drive", "key-amber", () => this.drive(next.id))); nodes.push(p);
     }
     const done = Object.keys(this.save.best).length;
-    nodes.push(el("p", "sub", built.length + " of " + this.catalog.trails.length + " trails are built for driving so far. " + (done ? "You've finished " + done + "." : "")));
+    nodes.push(el("p", "sub", built.length + " trails to drive. " + (done ? "You've finished " + done + "." : "")));
     this.show(...nodes);
   }
 
   // ---------------------------------------------------------------- state and trail picker
   trails(stateId) {
     const cat = this.catalog, by = {};
-    cat.trails.forEach(t => (by[t.state] = by[t.state] || []).push(t));
-    const ready = s => by[s].some(t => t.built) ? 0 : 1;
-    const ids = Object.keys(cat.states).sort((a, b) => ready(a) - ready(b) || cat.states[a].localeCompare(cat.states[b]));
-    const firstBuilt = ids.find(s => by[s].some(t => t.built));
-    stateId = stateId || this.pickedState || (this.save.last && cat.trails.find(t => t.id === this.save.last).state) || firstBuilt || ids[0];
+    // Only trails that are built for driving are listed (Matt, 2026-12-23: hide the rest until they can be built), so a
+    // state with none does not show either. The catalog keeps them all.
+    cat.trails.forEach(t => { if (t.built) (by[t.state] = by[t.state] || []).push(t); });
+    const ids = Object.keys(cat.states).filter(s => by[s]).sort((a, b) => cat.states[a].localeCompare(cat.states[b]));
+    const last = this.save.last && cat.trails.find(t => t.id === this.save.last);
+    stateId = [stateId, this.pickedState, last && last.state, ids[0]].find(s => s && by[s]);
     this.pickedState = stateId;
     const bar = el("div", "bar"); bar.append(btn("Back", "key-small", () => this.home()), el("h2", null, "Pick a state, then a trail"));
     const grid = el("div", "states"); grid.setAttribute("role", "group"); grid.setAttribute("aria-label", "States");
     ids.forEach(s => {
-      const n = by[s].length, b = by[s].filter(t => t.built).length, c = el("button", "chipbtn" + (b ? "" : " none")); c.type = "button";
-      c.append(cat.states[s], el("small", null, b ? (b === n ? n + (n > 1 ? " trails" : " trail") : b + " of " + n + " ready") : "not mapped yet"));
+      const n = by[s].length, c = el("button", "chipbtn"); c.type = "button";
+      c.append(cat.states[s], el("small", null, n + (n > 1 ? " trails" : " trail")));
       c.setAttribute("aria-pressed", s === stateId); c.onclick = () => this.trails(s); grid.append(c);
     });
     const list = el("div", "trail-list");
-    by[stateId].forEach(t => {
+    (by[stateId] || []).forEach(t => {
       const c = el("article", "panel trail"), art = el("div", "art"); art.style.backgroundImage = this.trailArt(t); art.append(el("span", "diff", "Difficulty " + t.difficulty));
       const body = el("div", "body"); body.append(el("h3", null, t.name));
       const foot = el("div", "foot");
