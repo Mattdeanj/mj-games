@@ -281,6 +281,42 @@ export function gearLooks({ rig, veh, has, root, body, shell, wheels, axles, fin
     mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.085, 8).rotateZ(Math.PI / 2), steel, g).position.set(0, -0.1, 0.01);
   }
 
+  // ---- Afterburner: a jet engine strapped to the roof, nozzle to the rear. The disc inside the nozzle carries a
+  // material named Afterburner: game.js finds that mesh and draws the flame on it, as it does on the Tumbler.
+  if (has("afterburner") && !rig.jet && !rig.pod) {
+    const zA = -(a - rig.ws) + rig.rake + 0.1,
+      len = 1.25,
+      rad = 0.17,
+      z0 = zA + len / 2 + 0.05;
+    const roofY = Math.max(top(0, z0 - 0.35, Y(rig.roof)), top(0, z0 + 0.35, Y(rig.roof)), top(0.2, z0, Y(rig.roof))),
+      cy = roofY + rad + 0.09;
+    const casing = std("#3b3f45", 0.38, 0.85),
+      dark = std("#141517", 0.5, 0.6),
+      hot = std("#6b5a48", 0.45, 0.9),
+      strap = std("#c8a53a", 0.8, 0);
+    const lathe = (pts, mat) => mesh(new THREE.LatheGeometry(pts.map(([r, z]) => new THREE.Vector2(r, z)), 28).rotateX(Math.PI / 2).translate(0, cy, z0), mat, body);
+    // intake lip, compressor casing with two flanges, the hot section, and the nozzle petals closing in
+    lathe([[rad * 0.72, -len / 2 + 0.04], [rad * 1.04, -len / 2], [rad * 1.08, -len / 2 + 0.06], [rad, -len / 2 + 0.14], [rad, 0.05], [rad * 1.07, 0.06], [rad * 1.07, 0.1], [rad, 0.11], [rad * 0.98, 0.34]], casing);
+    lathe([[rad * 0.98, 0.34], [rad * 1.02, 0.36], [rad * 0.94, len / 2 - 0.08], [rad * 0.8, len / 2], [rad * 0.74, len / 2], [rad * 0.86, len / 2 - 0.1], [rad * 0.86, 0.3]], hot);
+    lathe([[0, -len / 2 - 0.07], [rad * 0.3, -len / 2 + 0.03], [rad * 0.34, -len / 2 + 0.1], [0, -len / 2 + 0.1]], casing); // spinner
+    for (let i = 0; i < 12; i++) { const f = mesh(new THREE.BoxGeometry(0.008, rad * 0.62, 0.05), dark, body); f.position.set(0, cy, z0 - len / 2 + 0.11); f.rotation.z = (i * Math.PI) / 6; f.translateY(rad * 0.62); f.rotateY(0.5); }
+    lathe([[0, -len / 2 + 0.13], [rad * 0.97, -len / 2 + 0.13]], dark);
+    mesh(new THREE.CircleGeometry(rad * 0.84, 24).translate(0, cy, z0 + len / 2 - 0.14), new THREE.MeshStandardMaterial({ name: "Afterburner", color: "#1a0d06", emissive: "#ff6a1a", emissiveIntensity: 0.9, roughness: 0.6 }), body);
+    // fuel line along the side, then two cradles on feet and a ratchet strap over each
+    tube(new THREE.Vector3(rad * 0.8, cy + rad * 0.72, z0 - len / 2 + 0.2), new THREE.Vector3(rad * 0.8, cy + rad * 0.72, z0 + 0.3), 0.012, dark, body, 6);
+    for (const dz of [-0.36, 0.3]) {
+      const z = z0 + dz;
+      mesh(new THREE.BoxGeometry(rad * 2.5, 0.035, 0.07).translate(0, cy - rad - 0.02, z), dark, body);
+      for (const sx of [-1, 1]) {
+        const foot = top(sx * rad * 1.15, z, roofY);
+        tube(new THREE.Vector3(sx * rad * 1.15, cy - rad - 0.02, z), new THREE.Vector3(sx * rad * 1.15, foot, z), 0.018, dark, body, 6);
+        mesh(new THREE.BoxGeometry(0.09, 0.014, 0.09).translate(sx * rad * 1.15, foot + 0.007, z), dark, body);
+      }
+      mesh(new THREE.TorusGeometry(rad + 0.008, 0.012, 4, 20, Math.PI).scale(1, 1, 2.6).translate(0, cy, z + 0.09), strap, body);
+      mesh(new THREE.BoxGeometry(0.05, 0.03, 0.07).translate(rad * 0.75, cy + rad * 0.72, z + 0.09), casing, body); // ratchet
+    }
+  }
+
   // ---- Roll cage on a closed body: an outside cage that follows the roof.
   if (has("roll-cage") && rig.type !== "open" && rig.type !== "tumbler") {
     const bar = std("#16181b", 0.42, 0.7),

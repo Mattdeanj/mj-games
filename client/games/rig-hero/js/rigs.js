@@ -117,7 +117,11 @@ export const ENGINES = {
 // blower: the belt-driven supercharger the swap wears on the bonnet. It whines with the revs; there is no lag, so air stays "na".
 const SWAP = { name: "V8 swap, supercharged 6.2 L crate V8", lay: "v8", air: "na", blower: true, fuel: "petrol", idle: 700, red: 6400, pops: true };
 // The engine a rig has with this gear: the V8 Swap card replaces whatever burned fuel under the bonnet (turbos go with it).
-export function engineOf(rig, gearIds) { const e = ENGINES[rig.id] || SWAP, has = gearIds && (gearIds.has ? gearIds.has("v8-swap") : gearIds.indexOf("v8-swap") >= 0); return Object.assign({ id: rig.id + (has && e.lay !== "ev" ? "+v8" : "") }, has && e.lay !== "ev" ? SWAP : e); }
+export function engineOf(rig, gearIds) {
+  const in_ = (id) => !!gearIds && (gearIds.has ? gearIds.has(id) : gearIds.indexOf(id) >= 0);
+  const e = ENGINES[rig.id] || SWAP, swap = in_("v8-swap") && e.lay !== "ev", jet = in_("afterburner") && !rig.pod;   // the Afterburner card gives any engine the jet's roar
+  return Object.assign({ id: rig.id + (swap ? "+v8" : "") + (jet ? "+jet" : "") }, swap ? SWAP : e, jet ? { jet: true } : null);
+}
 // The Batpod: not a rig to pick. It is what the Tumbler's driver rides away on after Eject (game.js ejectPod). Its
 // figures are estimates: the film bike's size, a motorcycle engine, and the Tumbler's own front tyres.
 export const POD = R("batpod", "Batpod", "Dark Knight", { mass: 400, wb: 1.9, track: 0.2, tire: 33, tq: 1500, kw: 90, low: 2.72, travel: 0.14, clr: 0.2, steer: 30,
@@ -154,8 +158,9 @@ export const GEAR = [
   ["gas-cans", "Gas Cans", "Not in use yet.", 1],
   ["drone-survey", "Drone Survey", "Fly the next obstacle from the air before you commit to it."],
   ["rooftop-tent", "Rooftop Tent", "Not in use yet.", 1],
-  ["tow-strap", "Tow Strap", "One free pull back to the trail with no time penalty."]
-].map(g => ({ id: g[0], name: g[1], drive: g[2], off: !!g[3] }));   // off: greyed out, waiting for a job that needs no damage
+  ["tow-strap", "Tow Strap", "One free pull back to the trail with no time penalty."],
+  ["afterburner", "Afterburner", "A jet strapped to the roof. At full throttle it lights and doubles your power and torque.", 0, 1]
+].map(g => ({ id: g[0], name: g[1], drive: g[2], off: !!g[3], own: !!g[4] }));   // own: its picture is in this game's art folder, not Mud, Steel, and Glory's   // off: greyed out, waiting for a job that needs no damage
 export const GEAR_BY_ID = Object.fromEntries(GEAR.map(g => [g.id, g]));
 export const DEFAULT_GEAR = ["winch", "traction-boards", "air-lockers", "shovel", "spotter", "drone-survey"];
 export const GEAR_SLOTS = 6;

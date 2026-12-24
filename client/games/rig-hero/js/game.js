@@ -421,7 +421,7 @@ export class Game {
   // Catch up with the convoy rig wherever it has got to: set down right behind it.
   // The Tumbler's jet flame: a pale core inside an orange plume, at the nozzle, lit while the jet is.
   _jet(dt) {
-    if (!this.rig.jet || this.pod) return;
+    if (!(this.rig.jet || this.veh.afterburner) || this.pod) return;
     if (!this.flame) {
       const g = this.flame = new THREE.Group(), cone = (r, l, col, op) => { const m = new THREE.Mesh(new THREE.ConeGeometry(r, l, 14, 1, true).rotateX(Math.PI / 2).translate(0, 0, l / 2), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); g.add(m); return m; };
       cone(0.2, 1.7, 0xff5a12, 0.55); cone(0.13, 1.15, 0xffb040, 0.8); cone(0.07, 0.7, 0xdfe8ff, 0.95);
@@ -431,8 +431,8 @@ export class Game {
     const on = this.veh.jetOn, k = this.jetK = (this.jetK || 0) + ((on ? 1 : 0) - (this.jetK || 0)) * Math.min(1, dt * (on ? 9 : 5));
     this.flame.visible = k > 0.03;
     if (this.flame.visible) { const f = 0.85 + Math.random() * 0.3; this.flame.scale.set(k * (0.9 + Math.random() * 0.2), k * (0.9 + Math.random() * 0.2), k * f);
-      if (on && this.parts) { const v = this.veh, m = v.m, bx = m[6], by = m[7], bz = m[8], ux = m[3], uy = m[4], uz = m[5], z = v.tailZ + 1.2 + Math.random(), y = 0.86 - v.cgH, R = Math.random;
-        this.parts.emit(v.p[0] + bx * z + ux * y, v.p[1] + by * z + uy * y, v.p[2] + bz * z + uz * y, v.v[0] + bx * 6 + (R() - 0.5), v.v[1] + 0.6 + R(), v.v[2] + bz * 6 + (R() - 0.5), 1, 0.45 + R() * 0.3, 0.12, 0.7, 0.12 + R() * 0.12, 0.35, -1, 1.2); } }
+      if (on && this.parts) { const v = this.veh, m = v.m, bx = m[6], by = m[7], bz = m[8], ux = m[3], uy = m[4], uz = m[5], z = 1.1 + Math.random(), R = Math.random, o = this.flame.getWorldPosition(this._fw || (this._fw = new THREE.Vector3()));
+        this.parts.emit(o.x + bx * z, o.y + by * z, o.z + bz * z, v.v[0] + bx * 6 + (R() - 0.5), v.v[1] + 0.6 + R(), v.v[2] + bz * 6 + (R() - 0.5), 1, 0.45 + R() * 0.3, 0.12, 0.7, 0.12 + R() * 0.12, 0.35, -1, 1.2); } }
     if (this.burn) this.burn.emissiveIntensity = 0.9 + k * 7;
   }
   // Eject: the Tumbler is finished and its driver rides on with the two front wheels, as the Batpod.

@@ -652,3 +652,11 @@ Jimny, Grenadier) and adds a third on the rest. Doubling torque as well as power
 radius, so clearance and the belly drop by the same amount (it was a fixed 18 mm). `js/tyre-squash.js` draws it on
 every rig: each wheel part is flattened at the ground and the sidewall bulges above the flat, in the hub's frame, so
 the wheel still turns. Grip and flotation from pressure are unchanged.
+
+## Afterburner card
+
+A gear card of this game's own (not in Mud, Steel, and Glory; `own` in `GEAR`, picture in `art/gear/afterburner.webp`).
+`js/gear-looks.js` straps a jet to the roof of any rig, with a disc whose material is named `Afterburner`; from there it
+is the Tumbler's jet: `Vehicle.afterburner` lights `jetOn` at full throttle and doubles the drive force, `game._jet`
+draws the flame on the disc, and `engineOf` adds the jet's roar to the engine. A Jimny reaches 82 mph in 10 seconds on
+the flat with it, against 59 without.

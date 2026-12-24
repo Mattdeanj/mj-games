@@ -60,7 +60,7 @@ export class Vehicle {
     this.lsd = has("limited-slip-differential");
     this.mudTires = has("mud-tires"); this.studs = has("studded-tires");
     this.airLockers = has("air-lockers"); this.beadlocks = has("beadlock-wheels");
-    this.skid = has("skid-plates"); this.cage = has("roll-cage"); this.snorkel = has("snorkel");
+    this.afterburner = has("afterburner") && !rig.pod; this.skid = has("skid-plates"); this.cage = has("roll-cage"); this.snorkel = has("snorkel");
     // --- geometry
     const wb = rig.wb;
     this.a = wb * 0.49; this.b = wb - this.a; this.halfTrack = rig.track / 2;
@@ -309,7 +309,7 @@ export class Vehicle {
     const ratio = tcLow ? this.low : 1;
     let Fmax = Math.min(this.tq * ratio / r, this.power / Math.max(vd, 0.6)) * hurt;
     // The Tumbler's jet: with the pedal on the stop it lights, and doubles the power and the torque.
-    this.jetOn = !!this.rig.jet && Math.abs(drive) > 0.96 && this.stalled <= 0;
+    this.jetOn = (!!this.rig.jet || this.afterburner) && Math.abs(drive) > 0.96 && this.stalled <= 0;
     if (this.jetOn) Fmax *= 2;
     const vlim = tcLow ? 15 * 2.72 / this.low * (this.rig.ev ? 1.3 : 1) : 62;
     Fmax *= Math.max(0, Math.min(1, (vlim - vd) / 2));
