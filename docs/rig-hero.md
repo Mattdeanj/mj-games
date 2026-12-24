@@ -1439,3 +1439,16 @@ Electric vehicles and electric swaps will have that section greyed out".
 - Garage: an Upgrades row between the Engine row and the dyno chart; its keys are disabled and dimmed for electric rigs
   and the Roadster motor swap.
 - Example: Jimny 101 hp / 96 lb-ft stock, 301 hp / 286 lb-ft supercharged; Wrangler 470 / 470 to 670 / 670.
+
+## Braking down a real fin
+
+Hourly run 10. The made-up ramp of "Steep descents" could not show this, so the test (`/tmp/w/down.mjs` at the time) finds
+the four steepest descents on Hell's Revenge (20, 19, 14 and 14 degrees over 30 m), rolls a stock Wrangler into each at
+8.5 mph in 4 low and 4 high, and brakes at half and full pedal, wheel straight and half turned.
+What it found: stops take 1 to 4 m and no wheel locks, but on the 20 degree fin, which has a camber, a full-pedal stop
+with the wheel straight swung the rig 18 to 21 degrees. The brake's heading hold belongs to the road manners, which sleep
+below 4 m/s. It now has its own fade from a crawl (`HOLD_SLOW`, 0.4 to 1.2 m/s, only where the other aids are not yet
+in): 1 degree in 4 low and 3 in 4 high. Any steering still ends the hold, so braking with the wheel turned is unchanged.
+Low range by itself holds 1.6 to 1.9 mph down those slopes with no pedal, 5 to 6 mph in high: as a 4:1 transfer case
+does. Trail control is not made pointless by it: it still brakes each wheel and works up hill.
+
