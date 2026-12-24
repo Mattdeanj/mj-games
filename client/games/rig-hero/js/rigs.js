@@ -112,7 +112,7 @@ export const GEAR = [
   ["coilovers", "Coilovers", "Longer, better-damped suspension: more wheel travel, calmer over bumps."],
   ["mud-tires", "Mud Tires", "Far more grip in mud. A little less on hard ground."],
   ["limited-slip-differential", "Limited Slip Differential", "With a locker off, the axle still sends some drive to the wheel with grip. Best in sand."],
-  ["40s-with-a-lift", "40s With a Lift", "Bigger tyres and a lift: more clearance, climbs ledges that stop smaller tyres."],
+  ["40s-with-a-lift", "40s With a Lift", "40-inch tyres and the lift to fit them: more clearance, climbs ledges that stop smaller tyres."],
   ["snorkel", "Snorkel", "Wade deep water without drowning the engine."],
   ["studded-tires", "Studded Tires", "Far more grip on snow."],
   ["winch", "Winch", "Tap where to hook it. It pulls with throttle or on its own, and a snatch block doubles the pull."],

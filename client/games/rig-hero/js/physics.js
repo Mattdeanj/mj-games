@@ -38,7 +38,8 @@ export class Vehicle {
     this.rockMu = opts.rockMu || 1;        // slickrock grips better than loose rock
     // --- what the gear changes
     let tireIn = rig.tire, clr = rig.clr, travel = rig.travel, tq = rig.tq, kw = rig.kw, low = rig.low, mass = rig.mass;
-    if (has("40s-with-a-lift")) { const big = Math.max(rig.tire + 4, Math.min(40, rig.tire * 1.16)); clr += (big - tireIn) * 0.0127 + 0.05; tireIn = big; mass += 60; }
+    // the card says 40s: every rig gets 40-inch tyres and the lift to clear them, however small it started
+    if (has("40s-with-a-lift")) { const big = Math.max(rig.tire, 40); clr += (big - tireIn) * 0.0127 + 0.05; tireIn = big; mass += 60; }
     if (has("portal-axels")) { clr += 0.10; tq *= 1.15; }
     if (has("coilovers")) travel *= 1.3;
     if (has("v8-swap")) { tq *= 1.33; kw *= 1.33; }
