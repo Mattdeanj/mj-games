@@ -1078,7 +1078,8 @@ photographs. Garage pictures are studio renders of the models (`art/rigs/<id>.we
 
 The owner asked for a film studio's talking race car; that character is not ours to copy, and he accepted an original
 one ("Okay, but it better be red"). **Cherry Bomb, No. 7** is this game's own: a red stock car with a white and gold
-sweep, its own number, name and stickers. Name, number and livery are Claude's choices and the owner may change them.
+sweep, its own number, name and stickers. Name, number and livery were Claude's choices; the owner approved them
+("I'm fine with Cherry Bomb with how he is right now").
 It must stay original: no lightning bolt, not number 95, nothing taken from that film. Its figures (670 hp, 3,400 lb,
 110 in wheelbase) are this game's choice, set to sit with a typical stock car. It is under More.
 
@@ -1099,7 +1100,7 @@ It must stay original: no lightning bolt, not number 95, nothing taken from that
 
 Asked for by the owner as the orange film car. Built as the real A80 twin turbo (320 hp, 315 lb-ft, 3,417 lb, 100.4 in
 wheelbase, from memory) in orange with tuner parts of this game's own design (front lip, skirts, bonnet vent, alloy
-wing, five-spoke wheels). It carries **no side graphic**: a film car's graphics are not ours to copy, and the
-coordinator gave the owner two choices (orange with an original graphic in other colours, or a green and silver
-original graphic on another body colour). Never green and silver on the orange car. Under More.
-`tools/rig-hero/rigs/toyota-supra-mk4.mjs`. The shape is a first pass: the lamps and nose are the weakest part.
+wing, five-spoke wheels). The owner then said "You pick a Fast and Furious inspired graphic": the side graphic is
+this game's own, three electric blue blades edged in white, in the period tuner style. It must never be a film car's
+artwork, nor green and silver on the orange car. Under More.
+`tools/rig-hero/rigs/toyota-supra-mk4.mjs`. Lamps are a teardrop lens over three round lamps; the shape is still an estimate from photographs.
