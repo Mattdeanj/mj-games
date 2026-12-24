@@ -313,6 +313,12 @@ function leafDepth() {
   };
   return m;
 }
+// A tree wears its full shape within this many metres of the rig (times the quality's reach: 78 m on Low, 117 on Medium,
+// 162 on High), and the lists are put in order again when the rig has moved RESORT metres.
+const FULL_TREE = 130, RESORT = 6;
+// Into the shadow picture go only the trees near enough to fall inside it: the front `sh` of the list.
+function shadowFew() { this.userData.all = this.count; this.count = this.userData.sh || 0; }
+function shadowAll() { this.count = this.userData.all; }
 export class Forest {
   constructor(scene, world, quality = 1) {
     this.scene = scene; this.world = world; this.q = quality; this.tiles = new Map(); this.time = { value: 0 };
@@ -353,27 +359,79 @@ export class Forest {
       if (type === "stone") { const t = 0.75 + b * 0.5; put("stone", i % 3, x0 + px, h - 0.02, z0 + pz, (0.1 + sc * sc * 0.14), rot, K[0] * t, K[1] * t, K[2] * t); }
       else { const t = 0.75 + b * 0.5, dryK = cls === GRASS ? b * 0.5 : 0.9, wet = type === "reed" ? 0.7 : 1; put(type, i % 3, x0 + px, h - 0.03, z0 + pz, sc * (cls === GRASS ? 1.15 : 0.9), rot, (G[0] + (0.45 - G[0]) * dryK * 0.6) * t * wet, (G[1] + (0.34 - G[1]) * dryK * 0.5) * t, (G[2] + (0.1 - G[2]) * dryK * 0.4) * t * wet); }
     }
-    const meshes = [], m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
+    const meshes = [], pairs = [], cover = [], m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
     for (const [key, arr] of per) {
       const [type, v] = key.split("|"), low = type === "tuft" || type === "reed" || type === "stone";
       // two versions of everything that stands up: full shape near the rig, a cheap one far off
+      const pair = low ? null : { n: arr.length / 8, xz: new Float32Array(arr.length / 4) };
+      if (pair) { for (let i = 0; i < arr.length; i += 8) { pair.xz[i / 4] = arr[i]; pair.xz[i / 4 + 1] = arr[i + 2]; } pairs.push(pair); }
       for (const lod of low ? [0] : [0, 1]) {
         const im = new THREE.InstancedMesh(this._geo(type, +v, lod), low && type !== "stone" ? this.matLow : this.mat, arr.length / 8);
         for (let i = 0; i < arr.length; i += 8) {
           p.set(arr[i], arr[i + 1], arr[i + 2]); q.setFromAxisAngle(Y, arr[i + 4]); s.set(arr[i + 3], arr[i + 3] * (low ? 1 : 0.85 + ((i * 0.37) % 1) * 0.3), arr[i + 3]);
           m4.compose(p, q, s); im.setMatrixAt(i / 8, m4); c.setRGB(arr[i + 5], arr[i + 6], arr[i + 7]); im.setColorAt(i / 8, c);
         }
-        if (!low && !lod) im.customDepthMaterial = this.depth; im.castShadow = !SMALL[type] && !lod; im.receiveShadow = false; im.frustumCulled = false; im.userData.kind = low ? 2 : lod; im.visible = false;
+        if (!low && !lod) im.customDepthMaterial = this.depth; im.castShadow = !SMALL[type] && !lod; im.receiveShadow = false; im.userData.kind = low ? 2 : lod; im.visible = false;
+        // only drawn when some of it is in view (and only into the shadow picture when it is near enough to cast there): the ball round all of its plants, with room for the wind
+        im.computeBoundingSphere(); im.boundingSphere.radius += 1.5;
+        im.userData.type = type; if (pair) { if (lod) pair.far = im; else { pair.full = im; pair.m = im.instanceMatrix.array.slice(); pair.c = im.instanceColor.array.slice(); im.onBeforeShadow = shadowFew; im.onAfterShadow = shadowAll; } } else cover.push(im);
         this.scene.add(im); meshes.push(im);
       }
     }
-    meshes.cx = x0 + NS / 2; meshes.cz = z0 + NS / 2;
+    // Past the reach of the full shapes a square's trees are drawn kind by kind, not shape by shape: one mesh for all its
+    // oaks in the first oak's cheap shape, and so on, which is a third of the draw calls for the same trees.
+    const kinds = new Map(), dist = [];
+    for (const p of pairs) { const t = p.far.userData.type; let a = kinds.get(t); if (!a) kinds.set(t, a = []); a.push(p); }
+    for (const [type, list] of kinds) {
+      const n = list.reduce((a, p) => a + p.n, 0), im = new THREE.InstancedMesh(this._geo(type, 0, 1), this.mat, n); let o = 0;
+      for (const p of list) { im.instanceMatrix.array.set(p.m, o * 16); im.instanceColor || im.setColorAt(0, c); im.instanceColor.array.set(p.c, o * 3); o += p.n; }
+      im.receiveShadow = false; im.visible = false; im.userData.kind = 3; im.computeBoundingSphere(); im.boundingSphere.radius += 1.5;
+      this.scene.add(im); meshes.push(im); dist.push(im);
+    }
+    meshes.dist = dist;
+    meshes.cx = x0 + NS / 2; meshes.cz = z0 + NS / 2; meshes.pairs = pairs; meshes.cover = cover; meshes.sx = meshes.sz = Infinity; meshes.out = null;
     this.tiles.set(tile, meshes); this.world.trees.set(tile, trunks);
   }
-  // Wind in the leaves, and ground cover only drawn near the rig.
+  // Wind in the leaves, ground cover only drawn near the rig, and each tree in its full shape or its cheap one by how far
+  // it is from the rig (not by which 128 m square it stands in). A square's trees of one kind are two meshes, full and
+  // cheap; each draws the front of its list, so the lists are put in order of distance (nearest first for the full
+  // shapes, farthest first for the cheap ones) every few metres the rig moves, a couple of squares a frame.
   update(dt, x, z) {
     if (!still) this.time.value += dt;
-    for (const m of this.tiles.values()) { const d = Math.hypot(m.cx - x, m.cz - z), near = d < 150; for (const im of m) { const k = im.userData.kind; im.visible = k === 2 ? d < 115 : k === 0 ? near : !near; } }
+    const R = FULL_TREE * this.q, reach = this._reach(), far = Math.max(R, reach), half = this.world.NS * 0.7072;
+    let a = null, b = null;
+    for (const m of this.tiles.values()) {
+      const d = Math.hypot(m.cx - x, m.cz - z);
+      for (const im of m.cover) im.visible = d < 115;
+      if (d - half > far + RESORT) { if (!m.out) { m.out = true; m.sx = Infinity; for (const p of m.pairs) p.full.visible = p.far.visible = false; for (const im of m.dist) im.visible = true; } continue; }
+      m.moved = Math.hypot(x - m.sx, z - m.sz); if (m.moved < RESORT) continue;
+      if (!a || m.moved > a.moved) { b = a; a = m; } else if (!b || m.moved > b.moved) b = m;
+    }
+    if (a) this._order(a, x, z, R, reach); if (b) this._order(b, x, z, R, reach);
+  }
+  // How far from the rig a tree can stand and still be inside the box the sun's shadow picture is drawn from.
+  _reach() {
+    if (this._sun === undefined) this._sun = this.scene.children.find(o => o.isDirectionalLight) || null;
+    const L = this._sun; if (!L || !L.castShadow) return 0;
+    const c = L.shadow.camera, dx = L.position.x - L.target.position.x, dy = L.position.y - L.target.position.y, dz = L.position.z - L.target.position.z;
+    return Math.hypot(c.right, c.top) / Math.max(0.2, dy / (Math.hypot(dx, dy, dz) || 1)) + 12;
+  }
+  _order(m, x, z, R, reach) {
+    m.sx = x; m.sz = z; if (m.out !== false) { m.out = false; for (const im of m.dist) im.visible = false; }
+    for (const p of m.pairs) {
+      const n = p.n, d = p.d || (p.d = new Float32Array(n)), o = p.o || (p.o = Array.from({ length: n }, (_, i) => i)); let k = 0, sh = 0;
+      for (let i = 0; i < n; i++) { const e = Math.hypot(p.xz[i * 2] - x, p.xz[i * 2 + 1] - z); d[i] = e; if (e < R) { k++; if (e < reach) sh++; } }
+      p.full.visible = k > 0; p.full.count = k; p.full.userData.sh = sh; p.far.visible = k < n; p.far.count = n - k;
+      if (k === 0 || (k === n && (sh === 0 || sh === n))) continue;      // all one shape, and all or none of them in the shadow picture: the order does not matter
+      o.sort((i, j) => d[i] - d[j]);
+      const fm = p.full.instanceMatrix.array, fc = p.full.instanceColor.array, gm = p.far.instanceMatrix.array, gc = p.far.instanceColor.array;
+      for (let r = 0; r < n; r++) {
+        const i = o[r], q = n - 1 - r;
+        for (let e = 0; e < 16; e++) fm[r * 16 + e] = gm[q * 16 + e] = p.m[i * 16 + e];
+        for (let e = 0; e < 3; e++) fc[r * 3 + e] = gc[q * 3 + e] = p.c[i * 3 + e];
+      }
+      p.full.instanceMatrix.needsUpdate = p.full.instanceColor.needsUpdate = p.far.instanceMatrix.needsUpdate = p.far.instanceColor.needsUpdate = true;
+    }
   }
   remove(tile) { const m = this.tiles.get(tile); if (m) for (const im of m) { this.scene.remove(im); im.dispose(); } this.tiles.delete(tile); this.world.trees.delete(tile); }
   dispose() { for (const t of [...this.tiles.keys()]) this.remove(t); for (const k in this.geo) this.geo[k].dispose(); this.mat.dispose(); this.matLow.dispose(); this.depth.dispose(); }
