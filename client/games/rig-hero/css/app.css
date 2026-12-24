@@ -406,3 +406,6 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 @media (max-width: 380px) { .home-drive { grid-template-columns: 84px minmax(0, 1fr) auto; } .home-drive img { width: 84px; } .home-drive .go { padding: 12px 12px; font-size: 16px; } }
 @media (max-height: 500px) and (orientation: landscape) { .home-hero { min-height: 150px; background-position: center 30%; } .home-title h1 { font-size: 54px; } .home-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } .tile.wide { grid-column: auto; min-height: 72px; } }
 @media (prefers-reduced-motion: reduce) { .tile:active, .home-drive:active { transform: none; } }
+
+/* The DeLorean's time jump: the white flash that fills the view. */
+.timeflash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none !important; z-index: 5; }

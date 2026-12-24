@@ -95,7 +95,7 @@ export class Game {
     this._spawn(0);
     this.hud = new Hud(this.app.hudEl, this);
     if (this.drag) this.drag.ui();
-    if (this.rig.bond || this.rig.jet || this.rig.rocket) this.gadgets = new Gadgets(this);
+    if (this.rig.bond || this.rig.jet || this.rig.rocket || this.rig.time) this.gadgets = new Gadgets(this);
     if (this.net) this._online();
     this.par = meta.length / Math.max(1.6, 4.4 - 0.24 * meta.difficulty);
     // bring the ground in round the trailhead before the first frame
@@ -677,7 +677,7 @@ export class Game {
     const dt = Math.min(0.1, (performance.now() - (this._lr || performance.now())) / 1000 || 0.016); this._lr = performance.now();
     const v = this.veh;
     this.app.fit();
-    this.model.sync(this.inp); this._jet(dt); this._wreck(dt);
+    this.model.sync(this.inp); this._jet(dt); this._wreck(dt); if (this.gadgets && this.gadgets.post) this.gadgets.post(dt);
     for (const c of this.net ? this.remotes.values() : this.convoy ? [this.convoy] : []) { if (!c) continue; c.sync(); if (c.grime) c.grime.update(dt, this.rain); }
     this.grime.update(dt, this.rain);
     this._camera(this.app.hooks && this.app.hooks.dt || dt);

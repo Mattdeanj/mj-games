@@ -758,3 +758,23 @@ estimates. `rig.hNose` / `rig.hTail` give the body's end heights because its bod
 (`gravedigger-art.json`) and laid on as vertex colours, one picture per side so the name reads correctly on both. The
 headlamps are red (material Daylight). The engine entry has `blower: true`, so it has the supercharger whine.
 Not built: rear steering, and the body is a first pass (the same prompt as the other rigs I modelled will go to ChatGPT).
+
+## The DeLorean time machine
+
+Under More in the garage. `tools/rig-hero/delorean.mjs` builds the model on the lofted-body kit: the stainless wedge,
+grey bumpers, louvres, and the film car's flux bands (material `Coil`), cables, reactor vents and Mr. Fusion. The rig
+entry has `time: true` and `hover: true`; figures are the real DMC-12's (2.85 L PRV V6, 130 hp).
+
+- **Time circuits** (`_time` in `js/gadgets.js`, on by default, a key under "Flux"). From 60 mph the flux bands start to
+  glow; sparks, arcs over the body and a field of light on the nose build until 88 mph. At 88 there is a white flash,
+  the car is gone and two rows of flame burn where its tyres ran (in the air if it was flying). The camera stays on the
+  fire for 1.7 s. The car comes back with three flashes, each a ring of sparks closing on the spot, frosted white, and
+  the frost clears in about 7 s. It re-arms once the speed has dropped under 70 mph.
+- **Where it comes out.** On a trail: 30 m short of the next obstacle at 25 mph, and the run counts as skipped (no best
+  time). With no obstacle ahead, or on a circuit: the straightest stretch 350 to 950 m up the road, still at 88 on
+  pavement. On the drag strip: 150 m straight ahead, and never during a timed race.
+- **Fly**: the same hover as the Roadster (`rig.hover` in `js/physics.js`, less air drag so it can reach 88 flying); the
+  wheels fold flat under the car (`Gadgets.post`, after the model is posed each frame).
+- Sparks are their own additive points (`Sparks`), the flames one instanced mesh per jump, so neither uses up the
+  shared dust particles. Under `prefers-reduced-motion` the white flash is a third as strong.
+- Not done: the sky does not change with the date shown on arrival (the sky cannot be rebuilt mid-run).

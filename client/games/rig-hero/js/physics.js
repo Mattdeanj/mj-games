@@ -598,8 +598,8 @@ export class Vehicle {
     // ground. And `man`, set by the SpaceX keys (js/gadgets.js), is a flight on the thrusters: a hover, or a jump with a
     // whole turn about one of its axes, levelled and set down gently at the end.
     const mn = this.man;
-    if (this.rig.rocket) {
-      if (this.jetOn && !mn) { const k = this.mass * G * 2.2 * (drive < 0 ? -1 : 1) * Math.max(0, Math.min(1, (70 - Math.abs(fwd)) / 8)); Fx += fx0 * k; Fy += fy0 * k; Fz += fz0 * k; }
+    if (this.rig.rocket || this.rig.hover) {
+      if (this.rig.rocket && this.jetOn && !mn) { const k = this.mass * G * 2.2 * (drive < 0 ? -1 : 1) * Math.max(0, Math.min(1, (70 - Math.abs(fwd)) / 8)); Fx += fx0 * k; Fy += fy0 * k; Fz += fz0 * k; }
       let on = 0; for (const wh of W) if (wh.contact) on++;
       if (this.suck && on > 1) { const k = this.mass * G * 0.5; Fx -= ux * k; Fy -= uy * k; Fz -= uz * k; }
       if (mn) {
@@ -607,7 +607,8 @@ export class Vehicle {
         if (mn.hover) {
           Fy += this.mass * Math.max(0, Math.min(3 * G, G + (mn.alt - alt) * 14 - v[1] * 6));
           const hl = Math.hypot(fx0, fz0) || 1, d = (input.drive || 0) * 7 * this.mass / hl;
-          Fx += fx0 * d - v[0] * this.mass * 0.3; Fz += fz0 * d - v[2] * this.mass * 0.3;
+          const dr = this.rig.hover ? 0.12 : 0.3;      // the time machine has to reach 88 in the air
+          Fx += fx0 * d - v[0] * this.mass * dr; Fz += fz0 * d - v[2] * this.mass * dr;
         } else {
           if (v[1] < -2.2 && alt < 1.8 && mn.t > 0.3) Fy += this.mass * Math.min(5 * G, G + (-v[1] - 2.2) * 14);      // the thrusters catch it before the ground does
           if ((on && mn.t > 0.45) || mn.t > 8) this.man = null;
