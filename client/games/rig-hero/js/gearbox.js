@@ -30,8 +30,7 @@ const BOX = {
 };
 export function boxOf(rig, eng) {
   if (!eng || eng.lay === "ev") return { kind: "ev", n: 1, step: 1 };
-  let [kind, n] = BOX[rig.id] || ["auto", 8];
-  if (eng.swap === "cosworth-v10") { kind = "seq"; n = 7; }      // the F1 engine brings its own box
+  const [kind, n] = eng.box || BOX[rig.id] || ["auto", 8];      // a swapped engine brings its own box (SWAPS in rigs.js)
   return { kind, n, step: n <= 5 ? 1.5 : n <= 8 ? 4 / 3 : 1.25 };
 }
 
