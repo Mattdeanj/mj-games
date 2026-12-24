@@ -72,7 +72,9 @@ export class Game {
     r.shadowMap.enabled = this.settings.quality !== "low"; r.shadowMap.type = THREE.PCFSoftShadowMap;
     const scene = this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(62, 1, 0.3, 90000);
-    this.sky = buildSky(scene, r, meta.biome, this.app.params.get("time") || this.settings.time, this.app.params.get("weather") || this.settings.weather);
+    // the arena is a night show under its lights unless a time of day has been chosen in Settings
+    const tod = this.app.params.get("time") || this.settings.time; this.stadiumNight = !!meta.arena && (!tod || tod === "trail");
+    this.sky = buildSky(scene, r, meta.biome, this.stadiumNight ? "stadium" : tod, this.app.params.get("weather") || this.settings.weather);
     this.rain = !!this.sky.weather.rain; if (this.sky.weather.rain || this.sky.weather.snow) this.fall = new Weather(scene, this.sky.weather.snow ? "snow" : "rain", this.settings.quality === "low" ? 400 : 900);
     if (this.settings.quality === "low") this.sky.sun.castShadow = false; else { this.sky.sun.shadow.mapSize.setScalar(this.settings.quality === "high" ? 4096 : 2048); if (this.settings.quality === "high") { const sc = this.sky.sun.shadow.camera; sc.left = sc.bottom = -56; sc.right = sc.top = 56; sc.updateProjectionMatrix(); } }
     this.view = new TerrainView(scene, world, img, this.settings.quality !== "low" && this.app.params.get("photo") !== "0");

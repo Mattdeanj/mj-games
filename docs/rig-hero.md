@@ -776,8 +776,16 @@ The fourth entry under Tracks is not a real place: a stadium floor, 124 by 80 m 
   it off and on; it works on any trail. Full lock at a walking pace: a circle 3.8 m across against 8.2 m without.
 - Check: `node client/games/rig-hero/tests/arena.mjs` ("Arena check passed."): a landed backflip, crushed cars, the
   turning circle, a cyclone, the wall, Flip upright, a stock Wrangler.
+- **How it looks** (second pass, the owner: "I think you can do better graphics than that"): two tiers of stepped rows with
+  a walkway and doorways between them and a roof over the top tier; a person in nearly every seat (a body, a head, some
+  standing with their arms up; about 44,000 at high quality, fewer at medium and low, one mesh); camera flashes in the
+  stands, more of them during a jump or a combo; advertising boards, a ribbon of lights and flags; light towers with a
+  glow; tyre marks, ruts and damp patches laid over the floor (the ground's own fresh tracks still show under them); cars
+  and buses made from a side view pushed out to width, with glass, lamps and bumpers. On the trail's default time of day
+  the arena is a night show (`TIMES.stadium` in `js/scenery.js`, `game.stadiumNight`): a dark sky, the one shadow-casting
+  light high overhead as the floodlights, and a soft fill. Any time of day chosen in Settings is used instead.
 - Not done: other drivers in an online room do not see which cars you crushed or your score (each browser has its own);
-  nobody has driven it by hand on a phone yet; the stands and lights are the same at any time of day.
+  nobody has driven it by hand on a phone yet, so its frame rate there is not measured.
 
 ## The Playground (`js/playground.js`, trail `p1`; owner's ask, 2026-12-24)
 
