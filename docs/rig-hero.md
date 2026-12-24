@@ -1231,3 +1231,13 @@ event; rail hits as before.
   sliding up `TRAVEL_B` px reaches full braking (44 m), and `HAND_AT` px up sets `input.touch.hand`: the handbrake
   (rear axle, the stability aids stand down), shown red with "E-brake" on the pedal. It lets go 14 px lower than it
   came on. Not while reversing, and holding it does not start reverse.
+
+## The handbrake turn
+
+With the e-brake on, the rear tyres are locked (`HB_MU` = 0.85 of a rolling tyre's grip, all of it against the way the
+tyre is sliding): going forward they hold almost nothing sideways, so the tail follows the steering round, and they
+catch again as the rig comes sideways. Before, the rear brakes took 0.225 g a wheel and the tyre kept about 40% of its
+side grip. Measured on Le Mans' start straight, full lock plus e-brake, pedal up: Wrangler at 40 mph turns 193 degrees
+(180 in 1.8 s), GT3 RS 187 degrees (was 167, short of a 180); at 25 mph both stop at 110 to 140 degrees, so a 180 needs
+about 35 mph, which is about right for the real thing. No rig left its wheels up to 80 mph (upright 0.99). Parked (under
+1 m/s) the handbrake holds as before.
