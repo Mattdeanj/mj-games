@@ -1131,3 +1131,24 @@ for a smarter computer test driver "so that our tests are more accurate".
 - Run the grading after `obstacles-site.mjs` on a new bake, and again after any change to crawl grip, clearance,
   wheel size or articulation. `RH_GAME=<checkout>/client/games/rig-hero` measures with another checkout's physics.
   A trail with a 5 on it cannot be finished on 35s without driving round it or Skip: that is the point.
+- **Physics moves, grades drift.** A grade sits within a few percent of a limit, so a change to gearing, grip or the
+  tip guard on another branch moves some of them (17 of 140 after one afternoon of changes). `FIX=1 node
+  tools/rig-hero/obstacles-grade.mjs` (3 minutes on 4 cores) leaves every obstacle that still holds its grade alone
+  and resizes only the ones that do not, aiming at the grade they had; `ONLY='Cadillac Hill=5'` regrades the named
+  ones. Run `FIX=1` before a phone copy or a merge whenever the driving physics changed, then `tests/obstacles.mjs`.
+
+## Obstacles that grow out of the trail (owner, 2026-12-24)
+
+The owner, after the obstacles were made taller: "Reimplement the obstacles into the trail around them. Make it all
+look natural". An obstacle's mesh was painted as bare rock right to its last vertex, so on a dirt or forest trail it
+was a grey patch with a stepped outline.
+- `Rocks._feat` (`js/scenery.js`) now works out how bare each point is: rock where the shape stands well proud, is cut
+  into the ground or is steep; towards the edges the ground it stands in laps onto it along an uneven line.
+  `TerrainView.shadeEdge` mixes the rock with that ground's own class, colour, grain and tyre wear, read from the
+  tile. On slickrock and granite the ground is rock already and nothing changes.
+- `Forest.add`: no tree stands in rock more than 22 cm proud or deep, and ground cover stops at 14 cm.
+- Looks only: the heights the rig drives on are untouched. Checked by eye on Cadillac Hill, the Steps, Lug Nut
+  Terraces and Hell's Gate (`/mnt/project-files/rig-hero/obstacles-blended.png` is Cadillac Hill before and after).
+- Not done: the sand, mud, water and snow obstacles. Their ground is painted into the baked tiles as a strip with
+  straight sides (Gambler's Wash on the Backway to Crown King shows it), and their boulders sit in an even row;
+  softening that needs the tiles rewritten.

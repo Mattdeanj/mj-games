@@ -26,6 +26,9 @@ const GAME = process.env.RH_GAME || OWN, imp = f => import(pathToFileURL(path.jo
 const { World } = await imp("js/world.js"), { Vehicle } = await imp("js/physics.js"), { RIG } = await imp("js/rigs.js");
 // ONLY='Cadillac Hill=5;The Steps=4' regrades just those obstacles, aiming at the grade given, and leaves the rest alone
 const ONLY = process.env.ONLY ? Object.fromEntries(process.env.ONLY.split(";").map(t => { const [n, g] = t.split("="); return [n, Number(g)]; })) : null;
+// FIX=1 leaves every obstacle that still holds its grade as it is and resizes only the ones that do not, aiming at the
+// grade they had: the quick run after a change to the driving physics.
+const FIX = !!process.env.FIX;
 const ROOT = path.join(OWN, "data"), RIG_ID = "jeep-wrangler-jl";
 
 // The well-known ones, graded as the trail guides describe them (my reading of them, not a survey).
@@ -85,6 +88,14 @@ async function grade(id) {
   const want = targets(meta), lines = [id + " " + meta.name + " (difficulty " + meta.difficulty + ")"];
   for (const o of meta.obstacles) {
     if (ONLY && !(o.name in ONLY)) continue;
+    if (FIX) {
+      // does it still hold the grade it has (the same questions tests/obstacles.mjs asks)? Then leave it alone.
+      const now = obstacleParts(w, o, meta), at = (cfg, t = 1) => { now.set(t); let n = 0; for (const l of LINES) if (attempt(w, o, cfg, l)) n++; now.set(1); return n; };
+      const g = o.rating, l35 = at("L35");
+      const ok = g >= 5 ? l35 === 0 && (at("L37") >= 2 || at("BIG") >= 2) : l35 >= 2 && (g === 4 ? at("L35", 1.15) <= 1 : g === 3 ? at("O35") <= 1 || at("L35", 1.35) <= 1 : at("O35") >= 2);
+      if (ok) continue;
+      want.set(o, g);
+    }
     if (ONLY) want.set(o, ONLY[o.name]);
     const pt = obstacleParts(w, o, meta), set = pt.set;
     const memo = new Map();
