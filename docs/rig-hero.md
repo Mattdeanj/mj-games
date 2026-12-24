@@ -728,6 +728,70 @@ flats (`tools/rig-hero/tracks.json`, `drag: true`, `flat: true`; the bake levels
 - Check: drive it with `?trail=k3&hook=1`, `game.drag.start(i, wait)` and
   `game.tick`. A stock Wrangler 392 runs the quarter in 12.2 s at 110 mph (the real one: about 13.0 at 104).
 
+## The Playground (`js/playground.js`, trail `p1`; owner's ask, 2026-12-24)
+
+"A playground that has all the terrain types, really difficult obstacles, like even more difficult obstacles than we've put
+into the trails ... an oval track ... some jumps. Really pretty scenery ... the ultimate hangout spot." It is not a real
+place and nothing in it is fetched: `node tools/rig-hero/playground.mjs` writes `data/p1/` from height functions in that
+file, in the form `bake.py` writes a surveyed trail, and adds its line to `data/index.json`. It is listed with the tracks
+(`tools/rig-hero/tracks.json`, `made` and `blurb`; `bake.py` skips it because it has no route). Run `catalog.mjs` after.
+
+- Layout (x east, z south, metres): a one mile oval, 16 m wide, banked 2 degrees on the straights and 14 in the turns
+  (in the ground itself). Inside it, west to east: Mount Frostbite (snow, 20 m), two lanes of rock obstacles driven north,
+  The Cauldron (a rock bowl), Boulder Alley, The Whaleback (a rock fin whose west face goes from 25 degrees at the south
+  end to 45 at the north, "The Wall"), the camp with Hog Wallow (mud) north of it and Gator Hole (a pond) south, Little
+  Sahara (dunes, with the 16 m Big Kahuna), and the jump park (three tabletops, the Moon Shot gap jump, whoops). Outside:
+  a lake with a beach, forest, hills, and mountains.
+- `meta.free` makes it a place to roam: `game.js` skips the trail end and the off-trail hint, takes the rig's place on the
+  route from anywhere, and hands Back to trail, Skip and Jump to convoy to `Playground`. `physics.js` gives it the
+  circuits' top speed. `meta.play.spots` is the Go to list; a spot with `ex`, `ez` is an obstacle, conquered by driving
+  from its start to its end without Set upright (kept in the logbook under `p1`). Laps of the oval are timed from the
+  line while the rig stays on the road; the best per rig is `save.playLap`.
+- Harder than the trails: the tallest trail ledge is 0.73 (shape height), notch 1.05, slab 1.43, twister 0.73; here they
+  are 0.96, 1.08, 1.55 and 0.92, and the boulders are up to 110 cm. `node tests/playground.mjs` ("Playground check
+  passed.") drives every obstacle: a stock Jimny on open diffs gets through 7 of 13, a built Wrangler 10 of 13 (it needs a
+  snorkel for the middle of Gator Hole), and it laps the oval and checks the banking and that all nine ground types are
+  there. `node tests/playground.mjs <rig> <gear,gear>` prints one build's results. Sizes were tuned with it; ratings are
+  my judgement from those runs.
+- Drawn by `playground.js`, not by the ground: the road surface and gantry, signs, the camp (shelter, fire, flags, tents,
+  lights), a grandstand, light masts, a dock, balloons, and snow peaks on the skyline. Posts and the like are solid
+  (`solid`, circles); the dock and grandstand are blocked the same way. Flags, fire and balloons hold still under
+  reduced motion.
+- Not done: the convoy computer rig only knows the oval; banking and kerbs from the circuits are separate (`track.js` is
+  not used here, so its guard rails do not fence the infield); the phone copy needs `data/p1`, `js/playground.js` and
+  `art/trails/p1.webp` added by whoever updates it.
+
+### Second round (owner: "go ahead and add all of those, as well as a pyramid", then "pull up a map ... click on different spots to teleport there", 2026-12-24)
+- In the ground (`playground.mjs`): the rally loop (gravel round the lake, centre line = the lake's ellipse times `rallyF`, sampled into
+  `meta.play.rally`), the mega ramp (`RAMP`, aimed at the lake), the hill climb ladder (`HILL`: 20, 30, 40 and 50 degree lanes up one
+  14 m hill, rounded foot), two mud run lanes (`MUDRUN`) and the tug of war pad (`PAD`).
+- On the ground (`Playground._structs`): flex ramp, step pyramid, teeter-totter and crush cars are heights laid over the world's own.
+  `world.height` is wrapped for the life of the playground and restored in `dispose()`. The teeter's slope and the cars' squash change live.
+- Measured (`Playground._scores`, bests per rig in `save.playBest`): RTI (left front wheel's distance up the ramp over the wheelbase,
+  times 1000, while the other three wheels carry weight), pyramid steps (same rule), hill height per lane, jump distance from the ramp's
+  lip to touchdown, rally time (must stay within 13 m of the line), mud run time (stop on the line, 3-2-1-GO, a jumped start is void).
+  Tug of war calls a winner when a strapped pair on the pad moves 6 m: not tested with two real players.
+- Challenges: `GOALS` in `playground.js`, ticks in `save.playDone`, listed under the places on the Go to list. Every figure in them is my choice.
+- Night: the Night key on the Go to list (`Playground.night`, saved in `save.playNight`) dims the sun, sky and fog in place, shows stars,
+  and turns on four floodlights and a beam ahead of the rig.
+- Map: the Map key in the rig controls (`js/play-map.js`, Q). Same look and gestures as the city's `js/city-map.js` on the Salt Lake
+  branch, on purpose; they are separate files so the branches do not collide. A tap on a named place goes to its start; a tap anywhere
+  else sets the rig down there, nudged off trees, rocks and structures.
+- Test driven in the browser by a scripted driver (stock Wrangler): jump 175 ft at full throttle, rally 1:31 at 29 mph, mud run 10.7 s,
+  20, 30 and 40 degree lanes topped with an 18 mph run and 32 ft up the 50, teeter crossed, all eight cars flattened, RTI 239 and
+  2 pyramid steps for a driver that does not stop (it rolled the rig both times, which is what the far end of each is for).
+
+### The convoy rig follows the player anywhere (owner, 2026-12-24: "even if you go off the map, they follow you. With the exception being if you told them to go ahead, then they're following the map")
+- This is in the shared `js/convoy.js`, so it holds on every trail, track and city. Behind you (`mode` "follow") the computer steers along
+  your own tracks: `Convoy._track` lays a point every 1.5 m you move and `_drive` aims a little way along them, stopping a gap short of you.
+  Sent ahead (`mode` "lead") it drives the route exactly as before.
+- Left more than 130 m behind, rolled, or after you jump somewhere (reset, Go to, map), it is set down behind you with `placeBehind`:
+  on the route if you are on it, else on the ground behind your rig. `ahead()` (which end the strap hooks to) now goes by where the rig
+  actually is relative to yours.
+- Checked in a browser with a scripted player: in the Playground it left the oval after the player, doubled back, waited 9 m behind and
+  reappeared after a Go to; on t34 it followed 8 m off the trail; sent ahead it went back to the route. Not checked: long drives far
+  from the route on a surveyed trail, where the ground beyond the trail corridor is coarse.
+
 ## The garage's "More" list
 
 Owner's rule (2026-12-24): every vehicle added to the game other than the Grenadier (film cars, track cars) sits under a
@@ -1342,3 +1406,14 @@ pitch rises; a cruise is about an eighth of the level of full power; filtered no
 20 mph there is a quiet two-note hum, as real electric cars play for people on foot. Flat out it is about half as loud
 as before, and a fifth to a tenth of a petrol engine. Tyres and wind (`js/audio.js`) carry the rest, as they do in a
 real one. Nobody has listened to it yet.
+## Monster truck tyres for any rig
+
+The garage's tyre scale ends in 66 in, Grave Digger's size (`TIRE_SIZES` in `js/rigs.js`; gear id `tire-66`). On a rig not built
+round them (`Vehicle.monster`): the track goes out until the tyres stand clear of the body (body width plus a tyre 36% as wide
+as it is tall, `MONSTER_W`), the axle and belly rise by the change in radius, the set weighs 9 kg more per inch like any size,
+and the axles are geared for the tyres so the rig pushes as hard as it would on 40s (my choice: without it a Jimny could not
+pull them; Grave Digger itself runs 21.8:1). The model draws its wheels at the physics' wheel positions, so it follows; the
+axles are shown heavier and in black on every rig, an open-wheel front included (`js/gear-looks.js`).
+Measured on the Le Mans straight: Wrangler track 1.64 to 2.60 m, clearance 0.33 to 0.72 m, 0 to 60 in 5.0 s stock and 5.4 s on
+66s; Jimny 53 mph after 15 s stock, 45 on 66s; none tips at full lock at 40 mph. The tyre type is still its own choice.
+

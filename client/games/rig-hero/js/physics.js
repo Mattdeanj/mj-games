@@ -66,6 +66,8 @@ export class Vehicle {
     // The Supercharger: a third more on an engine that already has power; one under 300 hp gets double (owner's rule). Nothing to blow on an electric motor.
     if (has("v8-swap") && !this.ev) { const k = this.eng.hp < 300 ? 2 : 1.33; engTq *= k; kw *= k; }
     tq *= engTq; this.engTq = engTq;
+    // Monster tyres come with axles geared for them (Grave Digger runs 21.8:1): the rig pushes as hard as it would on 40s.
+    if (tireIn > 50 && rig.tire < 50) tq *= tireIn / Math.max(40, rig.tire);
     if (has("re-gear-kit")) low *= 1.35;
     if (has("roll-cage")) mass += 40;
     if (has("skid-plates")) mass += 50;
@@ -90,6 +92,10 @@ export class Vehicle {
     // --- geometry
     const wb = rig.wb;
     this.a = wb * 0.49; this.b = wb - this.a; this.halfTrack = rig.track / 2;
+    // Monster truck tyres (the 66s on the garage's tyre scale) on a rig that was not built round them: the axles go out
+    // until the tyres stand clear of the body, as on a monster truck. The model draws its wheels where these are.
+    this.monster = this.r > MONSTER_R && rig.tire < 50;
+    if (this.monster) this.halfTrack = Math.max(this.halfTrack, (rig.w || 1.9) / 2 + this.r * 2 * MONSTER_W / 2 + 0.05);
     this.cgH = rig.cg ? rig.cg + (clr - rig.clr) : clr + 0.40 + (rig.type === "open" ? -0.04 : 0);
     // grip on pavement, as a share of the asphalt's own: an all-terrain tyre gives about 0.8 g there, a road tyre more
     this.pave = this.tread.pave * (rig.pave ? rig.pave / TREAD_BY_ID[stockTread(rig)].pave : 1);
@@ -383,7 +389,7 @@ export class Vehicle {
     const dmg = this.zip > 0 ? 0 : this.damage;
     const hurt = dmg > 66 ? 0.72 : dmg > 33 ? 0.88 : 1;
     const ratio = tcLow ? this.low : 1;
-    const paved = world.meta && world.meta.paved, vlim = tcLow ? 15 * 2.72 / this.low * (this.ev ? 1.3 : 1) : paved ? this.rig.vmax || Math.max(62, 20 + Math.sqrt(this.power / 1000) * 2.65) : 62;
+    const paved = world.meta && (world.meta.paved || world.meta.free), vlim = tcLow ? 15 * 2.72 / this.low * (this.ev ? 1.3 : 1) : paved ? this.rig.vmax || Math.max(62, 20 + Math.sqrt(this.power / 1000) * 2.65) : 62;
     // The most the engine can push with right now: its torque and its power at the revs this gear puts it at (the curve in
     // powertrain.js, the gear in gearbox.js), through the range. Power builds toward the redline and falls back at a change.
     const boxTop = tcLow ? vlim : Math.max(50, paved ? vlim : 0), pl = (this.box.rev = !!input.reverse, this.box.pull(this.curve, Math.abs(vd), boxTop, this._pull, tcLow));
@@ -851,6 +857,7 @@ const GUARD_BACK = 0.6;
 const ROLL_FROM = 0.62, ROLL_FULL = 0.95, ROLL_CUT = 0.55;   // side grip given up as the inside tyres unload (share of load moved across)
 const NITRO_GAIN = 1.5;
 const HB_MU = 0.85;          // a locked, sliding tyre against a rolling one
+const MONSTER_R = 0.7, MONSTER_W = 0.36;   // tyres past this radius (m) push the track out; their width as a share of their height
 const TIRE_KG = 9;          // what an inch of tyre diameter adds over the set of four, kg (33s to 40s: about 60)
 const LIMIT_SOFT = 2;                    // the slip at which side grip peaks, in times the slip a stiff tyre would need (1 at a crawl)
 const SLIDE_FADE = [1.5, 6, 0.08, 0.04]; // sliding sideways between these speeds (m/s) a tyre gives up to this share of its peak, on pavement and off
