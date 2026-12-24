@@ -20,7 +20,7 @@ export const LOCK_STEER = [0.7, 0.86];  // share of full steering lock a locked 
 export const LOCK_SCRUB = [3.6, 1.1];   // how hard a locked axle fights a turn: front, rear (share of its tyre grip times half the track)
 export const BASE_GAS = 0.18, BASE_MS = [2.24, 4.47];      // the pedal's first touch, and the pace it holds in low and high range (5 and 10 mph)
 export const SWAY_AUTO_MS = 20.1, TURN_ASSIST_MS = 5.4;
-import { SURFACES, MODES, ROCK, SAND, MUD, SNOW, BED } from "./surfaces.js";
+import { SURFACES, MODES, ROCK, SAND, MUD, SNOW, BED, ASPHALT } from "./surfaces.js";
 import { engineOf } from "./rigs.js";
 import { PRESSURES } from "./rigs.js";
 
@@ -64,7 +64,9 @@ export class Vehicle {
     // --- geometry
     const wb = rig.wb;
     this.a = wb * 0.49; this.b = wb - this.a; this.halfTrack = rig.track / 2;
-    this.cgH = clr + 0.40 + (rig.type === "open" ? -0.04 : 0);
+    this.cgH = rig.cg ? rig.cg + (clr - rig.clr) : clr + 0.40 + (rig.type === "open" ? -0.04 : 0);
+    // grip on pavement, as a share of the asphalt's own: an all-terrain tyre gives about 0.8 g there, a road tyre more
+    this.pave = (rig.pave || PAVE_OFFROAD) * (this.mudTires ? 0.92 : 1);
     this.cs = travel * 0.46;                       // spring compression at rest
     const L = wb + rig.fo + rig.ro, w = rig.w, h = rig.roof - clr;
     this.L = L; this.inv = 1 / mass;
@@ -174,9 +176,15 @@ export class Vehicle {
   step(dt, input) {
     const n = Math.max(1, Math.round(dt * 240)), h = dt / n;
     // steering eases toward the input, slower at speed
-    const maxSteer = this.rig.steer * Math.PI / 180 / (1 + Math.abs(this.fwdSpeed) * 0.045);
+    let maxSteer = this.rig.steer * Math.PI / 180 / (1 + Math.abs(this.fwdSpeed) * 0.045);
+    // At speed the wheel only turns as far as the tyres can use (the angle for about 1.2 g, plus the slip a tyre works
+    // at), so a thumb's worth of steering is a lane change and not a spin. A slide gives the angle back for catching it.
+    { const sp = Math.abs(this.fwdSpeed);
+      if (sp > 6) { const hd = this.heading(); let beta = Math.atan2(this.v[0], -this.v[2]) - hd; while (beta > Math.PI) beta -= 2 * Math.PI; while (beta < -Math.PI) beta += 2 * Math.PI;
+        if (this.fwdSpeed < 0) beta = 0;
+        maxSteer = Math.min(maxSteer, Math.atan((this.a + this.b) * STEER_G / (sp * sp)) + STEER_SLIP + Math.min(0.5, Math.abs(beta))); } }
     // a locked front axle loads the steering up: the wheel is slower to come round
-    const lim = this.steerLimit(), target = Math.max(-lim, Math.min(lim, input.steer)) * maxSteer, rate = (this.frontLock ? 0.9 : 1.6) * dt;
+    const lim = this.steerLimit(), target = Math.max(-lim, Math.min(lim, input.steer)) * maxSteer, rate = Math.min(this.frontLock ? 0.9 : 1.6, Math.max(0.35, maxSteer * 5)) * dt;
     this.steer += Math.max(-rate, Math.min(rate, target - this.steer));
     for (let i = 0; i < n; i++) this._sub(h, input);
     this.time += dt;
@@ -294,6 +302,7 @@ export class Vehicle {
       if (wh.flat) mu *= 0.55;
       // an oil slick on the ground (js/gadgets.js): next to no grip for any tyre on it
       if (world.slicks && world.slicks.length) for (const sl of world.slicks) { const dx = wh.px - sl.x, dz = wh.pz - sl.z; if (dx * dx + dz * dz < sl.r * sl.r) { mu *= 0.28; break; } }
+      if (wh.surf === ASPHALT && !wh.board) mu *= this.pave;
       if (this.suck) mu *= 2.2;      // the Roadster's fans: two g of downforce the tyres can use
       wh.mu = mu; wh.cap = mu * wh.N * r;
     }
@@ -367,7 +376,21 @@ export class Vehicle {
     this.pivotK = this.pivoting ? pivot : 0;
     if (pivotF) Fd += (Fd < 0 ? -1 : 1) * pivotF * 0.85;
     this.drive = Fd;
-    const T = Math.abs(Fd) * r, sgn = Fd < 0 ? -1 : 1;
+    let T = Math.abs(Fd) * r; const sgn = Fd < 0 ? -1 : 1;
+    // Road manners: above a jog every rig drives as a car with traction and stability control does. `aid` fades them in
+    // (none while crawling, so wheelspin, lifted wheels and slides off a ledge are as they were).
+    const aid = AIDS * Math.max(0, Math.min(1, (Math.abs(fwd) - AID_FROM) / (AID_FULL - AID_FROM)));
+    this.aid = aid;
+    if (aid > 0) {
+      // traction control: the engine is held to what the driven tyres have left after cornering, so power cannot spin the rig
+      let cap = 0;
+      for (let i = this.tc === "2H" ? 2 : 0; i < 4; i++) { const wh = W[i]; if (!wh.contact) continue; const lim = wh.mu * wh.N, fy = Math.min(Math.abs(wh.fyWant || 0), 0.92 * lim); cap += Math.sqrt(lim * lim - fy * fy) * r; }
+      if (T > cap) { T += (cap - T) * aid; this.tcCut = true; } else this.tcCut = false;
+    } else this.tcCut = false;
+    // roll mitigation: as the inside tyres go light the outside ones give up some side grip, so on its own tyres a rig
+    // slides wide before it trips over them (a slope, a ledge or a rut can still put it on its side)
+    let guard = 1;
+    if (aid > 0) { const nl = W[0].N + W[2].N, nr = W[1].N + W[3].N, ltr = Math.abs(nl - nr) / (nl + nr + 1), k = Math.max(0, Math.min(1, (ltr - ROLL_FROM) / (ROLL_FULL - ROLL_FROM))); guard = 1 - ROLL_CUT * aid * k * k * (3 - 2 * k); }
     // traction-control strength: the rig brakes a spinning wheel to push drive across an open axle
     const matched = W.some(wh => wh.contact && SURFACES[wh.surf].terrain && modeDef.matches.indexOf(SURFACES[wh.surf].terrain) >= 0);
     let tbr = this.mode === "auto" ? 1.7 : matched ? 2.6 : 1.35;
@@ -417,7 +440,7 @@ export class Vehicle {
     const mvl = [(W[0].vl + W[1].vl) / 2, (W[2].vl + W[3].vl) / 2];
     for (let i = 0; i < 4; i++) {
       const wh = W[i];
-      if (!wh.contact || wh.N <= 0) { wh.dLat = 0; wh.dLong = 0; wh.vl = fwd; wh.slip = 0; wh.roll += (fwd / r + wh.spin / r * sgn) * h; continue; }
+      if (!wh.contact || wh.N <= 0) { wh.dLat = 0; wh.dLong = 0; wh.vl = fwd; wh.slip = 0; wh.fyWant = 0; wh.roll += (fwd / r + wh.spin / r * sgn) * h; continue; }
       const nx = wh.nx, ny = wh.ny, nz = wh.nz, N = wh.N;
       // tyre axes on the ground
       let d = wh.fwx * nx + wh.fwy * ny + wh.fwz * nz;
@@ -440,7 +463,9 @@ export class Vehicle {
         wh.dLong += vl * h;
         const kb = 160000, cb = 9000;
         let fb = -(kb * wh.dLong + cb * vl);
-        const maxB = Math.min(limit, this.mass * G * 0.3 * (wh.front ? 1.25 : 0.75) * bcmd);
+        let maxB = Math.min(limit, this.mass * G * 0.3 * (wh.front ? 1.25 : 0.75) * bcmd);
+        // braking in a bend leaves the tyre what it needs to keep turning (not the handbrake: that is for sliding the tail)
+        if (aid > 0 && !(input.handbrake && !wh.front)) { const fy = Math.min(Math.abs(wh.fyWant || 0), 0.92 * limit); maxB = Math.min(maxB, limit + (Math.sqrt(limit * limit - fy * fy) - limit) * aid); }
         if (fb > maxB) { fb = maxB; wh.dLong = -fb / kb; } else if (fb < -maxB) { fb = -maxB; wh.dLong = -fb / kb; }
         fxw += fb;
       } else wh.dLong = 0;
@@ -459,11 +484,14 @@ export class Vehicle {
       if (lock[a]) { const k = Math.max(-0.45 * limit, Math.min(0.45 * limit, -3500 * (vl - mvl[a]))); fxw += k; }
       if (fxw > limit) fxw = limit; else if (fxw < -limit) fxw = -limit;
       // sideways: brush model
-      const kLat = limit / (sigma * tanA) + 1;
+      // on pavement the tread is stiff: it builds its grip in less slip and less distance than on dirt
+      const hard = wh.surf === ASPHALT && !wh.board, sg = hard ? sigma * 0.62 : sigma, tA = hard ? tanA * 0.62 : tanA;
+      const kLat = limit / (sg * tA) + 1;
       const vroll = Math.abs(vl) + wh.spin * 0.5;
-      wh.dLat = (wh.dLat + vs * h) / (1 + vroll * h / sigma);
+      wh.dLat = (wh.dLat + vs * h) / (1 + vroll * h / sg);
       let fyw = -(kLat * wh.dLat + 1400 * vs);
-      let room = Math.sqrt(Math.max(0, limit * limit - fxw * fxw)) * (wh.spin > 1 ? 0.75 : 1) * (wh.board ? 1 : sd.lat);
+      wh.fyWant = fyw;
+      let room = Math.sqrt(Math.max(0, limit * limit - fxw * fxw)) * (wh.spin > 1 ? 0.75 : 1) * (wh.board ? 1 : sd.lat) * guard;
       if (pivotF > 0 && !wh.front) room *= inner ? 0.25 : 0.6;      // the dragged tyre and its partner let the tail come round
       if (fyw > room) { fyw = room; wh.dLat = -fyw / kLat; } else if (fyw < -room) { fyw = -room; wh.dLat = -fyw / kLat; }
       wh.slip = Math.min(1, Math.hypot(fxw, fyw) / (limit + 1));
@@ -661,6 +689,13 @@ export class Vehicle {
   stuck(input) { return Math.abs(input.drive) > 0.4 && Math.abs(this.fwdSpeed) < 0.25; }
 }
 
+// Road manners (the owner, 2026-12-24: "You roll too easy in this game, like unrealistically easy", "pavement does not
+// handle like pavement", "going straight should not be as hard as it is").
+const AIDS = 1;                          // 0 turns traction control, the braking share and roll mitigation off
+const AID_FROM = 4, AID_FULL = 10;       // they fade in between these speeds, m/s
+const ROLL_FROM = 0.62, ROLL_FULL = 0.95, ROLL_CUT = 0.55;   // side grip given up as the inside tyres unload (share of load moved across)
+const STEER_G = 11.8, STEER_SLIP = 0.15; // steering at speed: the lock for this much cornering (m/s²) plus this much slip (rad)
+const PAVE_OFFROAD = 0.8;                // an off-road tyre's grip on asphalt, as a share of a road tyre's
 const ARB_SOLID = 0.7;                   // a solid front axle's sway bar, as a share of the spring rate (0.9 on an independent front)
 const ROLL_SOLID = 0.5;                  // a solid axle's side-to-side stiffness, as a share of an independent one's
 const GP_REF = 0.4445 * 0.4445 / 5980;   // 1 / (load per tyre over radius squared) for the reference rig

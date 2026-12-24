@@ -710,3 +710,24 @@ flats (`tools/rig-hero/tracks.json`, `drag: true`, `flat: true`; the bake levels
 
 Owner's rule (2026-12-24): every vehicle added to the game other than the Grenadier (film cars, track cars) sits under a
 "More" key at the end of the rig list, "so it doesn't take from the off roading experience". `MORE` in `js/rigs.js`.
+
+## Road manners (`js/physics.js`, 2026-12-24)
+
+The owner: "You roll too easy in this game, like unrealistically easy. Also your pavement does not handle like pavement",
+and "going straight should not be as hard as it is". What was measured on the level strip (`?trail=k3`): on a side slope
+every rig slides (about 37 degrees on rock) before it tips, so the standing balance was right; the rollovers came from
+driving. A Wrangler at full lock rolled at 45 mph and up on asphalt (1.02 g of grip under a 1.19 stability factor on soft
+springs), and any rig given full power in a bend spun (all of a tyre's grip went to drive, none was left to hold the tail)
+and then tripped sideways. What changed:
+
+- **Aids** (`AIDS`, fading in from 4 to 10 m/s, so crawling is untouched): traction control holds the engine to what the
+  driven tyres have left after cornering (`wh.fyWant`); braking leaves the tyre its cornering share (not the handbrake);
+  roll mitigation gives up side grip as the inside tyres unload (`ROLL_*`), so a rig slides wide before it trips.
+- **Pavement tyres**: asphalt grip is scaled by `rig.pave` (0.8 for an off-road tyre, `PAVE_OFFROAD`; Roadster 1.12,
+  DB5 0.9, Tumbler 0.86), and the tread is stiffer there (less slip, shorter build-up). `rig.cg` sets a centre of
+  gravity height where clearance plus 0.40 m is wrong (Roadster 0.42).
+- **Steering at speed** is limited to the lock for about 1.2 g plus working slip (`STEER_G`, `STEER_SLIP`), with the
+  slide angle added back for catching a slide. The touch wheel and sticks have a 5% dead centre and are finer near the
+  middle the faster the rig goes (`js/input.js`).
+- After: Wrangler and Jimny corner at 0.72 to 0.76 g on asphalt at full lock from 30 to 80 mph without going over; the
+  Roadster holds about 1.1 g. Obstacles (low speed) test as before.

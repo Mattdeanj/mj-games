@@ -34,6 +34,9 @@ export class Input {
     if (this.touch.gas) gas = this.touch.gas; if (this.touch.brake) brk = this.touch.brake;
     if (this.touch.steer) { st = this.touch.steer; analog = true; }
     // keys steer gradually; sticks and the touch wheel go straight through
+    // a stick or the touch wheel: a small dead centre, and finer near the middle the faster the rig goes, so holding a
+    // straight line does not take a steady thumb
+    if (analog) { const a = Math.abs(st), k = a < 0.05 ? 0 : (a - 0.05) / 0.95; st = Math.sign(st) * Math.pow(k, 1 + 0.7 * Math.min(1, Math.abs(fwdSpeed || 0) / 14)); }
     if (analog) this.steer = st; else { const rate = (st === 0 ? 4 : 2.6) * dt; this.steer += Math.max(-rate, Math.min(rate, st - this.steer)); }
     // the brake doubles as reverse once the rig has stopped
     if (brk > 0.1 && gas < 0.1 && Math.abs(fwdSpeed) < 0.4) { this.holdBrake += dt; if (this.holdBrake > 0.25) this.reverse = true; }

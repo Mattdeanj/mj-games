@@ -108,11 +108,12 @@ export class Drag {
   // the lights are running or this rig is still on its way down the strip
   racing() { return (this.state === "tree" || this.state === "run") && !!this.me && this.me.et == null && !this.me.foul; }
   // On the line the rig is held on its brakes until the driver gives it throttle, so it cannot creep through the beam.
-  hold(inp) { return (this.state === "staged" || this.state === "tree") && inp.drive < 0.05 && this.nose(this.g.veh) < ROLL ? Object.assign({}, inp, { drive: 0, brake: 1 }) : inp; }
+  // For a moment after lining up it is held whatever the pedal says, so a thumb still on the gas does not roll it off again.
+  hold(inp) { return (this.state === "staged" || this.state === "tree") && (inp.drive < 0.05 || this.held > 0) && this.nose(this.g.veh) < ROLL ? Object.assign({}, inp, { drive: 0, brake: 1 }) : inp; }
   pick(k) { if (this.racing()) return; this.i = k; const a = this.g.app; if (a.save) { a.save.dragDist = k; a.persist && a.persist(); } this._keys(); }
   press() {
     if (this.state === "staged") { const pre = 1.1 + Math.random() * 1.3; if (this.g.net) this.g.net.event("drag", { n: [this.i, Math.round(pre * 1000)] }); this.start(this.i, pre); }
-    else { this.g._spawn(0); this.g.hud.say("Lined up. Press Start when you are ready.", 3); }
+    else { this.g._spawn(0); this.held = 0.8; this.g.hud.say("Lined up. Press Start when you are ready.", 3); }
   }
 
   // ------------------------------------------------------------ a run
@@ -122,6 +123,8 @@ export class Drag {
       let a = -3;
       for (let k = 0; k < 2; k++) {
         veh.place(o.x + o.hx * a - o.hz * lat, o.z + o.hz * a + o.hx * lat, Math.atan2(o.hx, -o.hz)); veh.winch = null; veh.strap = null; veh.push = null;
+        // a rig comes back from the far end with its wheels turned, its tyres spinning or still in the air on its thrusters
+        veh.steer = 0; veh.man = null; for (const wh of veh.wheels) { wh.spin = 0; wh.dLat = 0; wh.dLong = 0; }
         for (let i = 0; i < 90; i++) veh.step(1 / 60, HOLD);
         a += -0.12 - this.nose(veh);
       }
@@ -132,6 +135,8 @@ export class Drag {
     g.pi = this.w.nearestOnPath(g.veh.p[0], g.veh.p[2]); g.s = this.w.ns; g.camYaw = g.veh.heading(); g.aim = false;
     g.veh.damage = 0;
     this.state = "staged"; this.t = 0; this.me = null; this.cpu = null; this.others.clear(); this._lights(-1); if (this.slip) this.slip.hidden = true; this._keys();
+    // the view comes with it at once: the ground round the line, and the camera behind the rig instead of flying back up the strip
+    if (g.hud && g.view) { g.world.want(g.s); for (let i = 0; i < 12; i++) if (!g.view.update(g.veh.p[0], g.veh.p[2], 6)) break; g.input.steer = 0; g._camera(1, true); }
   }
   start(i, pre) {
     if (this.state === "tree" || this.state === "run") return;
@@ -148,7 +153,7 @@ export class Drag {
     return false;
   }
   update(dt) {
-    const g = this.g, v = g.veh;
+    const g = this.g, v = g.veh; if (this.held > 0) this.held -= dt;
     if (this.state === "tree" || this.state === "run") {
       this.t += dt;
       const lamp = this.me.foul ? 4 : this.t >= 0 ? 3 : this.t >= -0.5 ? 2 : this.t >= -1.0 ? 1 : this.t >= -1.5 ? 0 : -1;

@@ -49,15 +49,15 @@ export const RIGS = [
   // angles are read off its proportions. The driving model has one tyre size and four driven wheels: it runs on a 38 in
   // tyre, and `wheelScale` draws the fronts smaller and the rears at 44 in (front, rear). Each rear pair counts as one tyre.
   R("tumbler", "Tumbler", "Dark Knight", { mass: 2350, wb: 3.0, track: 1.95, tire: 38, tq: 13500, kw: 373, low: 2.72, travel: 0.30, clr: 0.33, steer: 30,
-    type: "tumbler", color: "#17181a", fo: 0.62, ro: 1.0, w: 2.2, hood: 0.98, belt: 1.02, roof: 1.5, ws: 0.75, rake: 0.85, tail: 0.6, ev: false, art: true, wheelScale: [0.87, 1.16], openFront: true, snorkelX: 0.66, jet: true }),
+    type: "tumbler", pave: 0.86, color: "#17181a", fo: 0.62, ro: 1.0, w: 2.2, hood: 0.98, belt: 1.02, roof: 1.5, ws: 0.75, rake: 0.85, tail: 0.6, ev: false, art: true, wheelScale: [0.87, 1.16], openFront: true, snorkelX: 0.66, jet: true }),
   // James Bond's Aston Martin DB5. A road car: low, on narrow tyres, with no low range (low: 1). `bond` turns on its gadgets (js/bond.js).
   R("aston-db5", "Aston Martin DB5", "007", { mass: 1580, wb: 2.49, track: 1.37, tire: 27, tq: 5200, kw: 210, low: 1, travel: 0.14, clr: 0.13, steer: 33,
-    type: "db5", color: "#b9bdc0", fo: 0.9, ro: 1.18, w: 1.68, hood: 0.93, belt: 0.86, roof: 1.35, ws: 0.85, rake: 0.55, tail: 0.5, ev: false, art: true, bond: true }),
+    type: "db5", pave: 0.9, color: "#b9bdc0", fo: 0.9, ro: 1.18, w: 1.68, hood: 0.93, belt: 0.86, roof: 1.35, ws: 0.85, rake: 0.55, tail: 0.5, ev: false, art: true, bond: true }),
   // Tesla's second Roadster in its Rocket trim, as shown in October 2026: two rear motors, four suction fans with skirts,
   // and ten cold-gas thrusters fed from carbon-wrapped tanks. `rocket` gives it the SpaceX panel (js/gadgets.js) and the
   // thrusters (physics.js): at full throttle the rear four fire, as the Tumbler's jet does.
   R("tesla-roadster", "Tesla Roadster", "Rocket", { mass: 1700, wb: 2.825, track: 1.66, tire: 28, tq: 11760, kw: 1000, low: 1, travel: 0.11, clr: 0.11, steer: 32,
-    type: "roadster", color: "#eef0f1", fo: 0.86, ro: 0.78, w: 2.0, hood: 0.7, belt: 0.82, roof: 1.14, ws: 0.55, rake: 0.9, tail: 0.9, ev: true, art: true, rocket: true })
+    type: "roadster", cg: 0.42, pave: 1.12, color: "#eef0f1", fo: 0.86, ro: 0.78, w: 2.0, hood: 0.7, belt: 0.82, roof: 1.14, ws: 0.55, rake: 0.9, tail: 0.9, ev: true, art: true, rocket: true })
 ];
 // Published figures for each rig as it sits in the game (stock, at its tallest ride height where it has air suspension):
 //   [ground clearance in, approach°, breakover°, departure°, horsepower, engine or motor torque lb-ft, curb weight lb, source]
