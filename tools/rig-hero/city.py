@@ -30,10 +30,11 @@ from scipy import ndimage
 from scipy.spatial import cKDTree
 from shapely.geometry import Polygon, MultiPolygon, LineString, Point, box
 from shapely.ops import unary_union
+from shapely.prepared import prep
 import shapely.wkb
 
 KERB = 0.08        # how far the blocks stand above the street in the ground the rig drives on (drawn 0.17)
-WALK = 3.6         # pavement width inside the kerb, m
+WALK_ = 3.6        # pavement width inside the kerb, m (a city can give its own: "walk")
 DRIVE = {"primary", "secondary", "tertiary", "unclassified", "residential", "living_street", "primary_link", "secondary_link", "tertiary_link"}
 
 
@@ -54,16 +55,17 @@ def osm(cfg, cdir):
     return nodes, ways, rels
 
 
-def street_width(t):
-    """Kerb to kerb, from the mapped lanes. Salt Lake's streets are 132 feet between property lines."""
+def street_width(t, S={}):
+    """Kerb to kerb, from the mapped lanes. Salt Lake's streets are 132 feet between property lines; an old town
+    like Boston gives its own figures in cities.json ("streets")."""
     try: return float(t["width"])
     except Exception: pass
     hw = t["highway"]
     try: lanes = int(t.get("lanes", ""))
     except ValueError: lanes = {"primary": 4, "secondary": 4, "tertiary": 2}.get(hw, 2)
     one = t.get("oneway") == "yes"
-    if hw in ("residential", "living_street", "unclassified") and "lanes" not in t: return 8.0 if hw != "residential" else 10.0
-    return float(np.clip(lanes * 3.5 + (2.6 if one else 5.2), 7, 32))
+    if hw in ("residential", "living_street", "unclassified") and "lanes" not in t: return S.get("minor", 8.0) if hw != "residential" else S.get("residential", 10.0)
+    return float(np.clip(lanes * S.get("lane", 3.5) + (S.get("side1", 2.6) if one else S.get("side2", 5.2)), S.get("min", 7), 32))
 
 
 def h01(*a):
@@ -78,7 +80,8 @@ def bake(cid):
     W_, S_, E_, N_ = C["bbox"]
 
     # ---- the street graph and the tour through it
-    streets = {k: v for k, v in ways.items() if v[1].get("highway") in DRIVE and v[1].get("area") != "yes"}
+    SW = C.get("streets", {}); WALK = C.get("walk", WALK_)
+    streets = {k: v for k, v in ways.items() if v[1].get("highway") in DRIVE and v[1].get("area") != "yes" and v[1].get("tunnel") != "yes"}
     use = {}
     for k, (nd, t) in streets.items():
         for n_ in nd: use[n_] = use.get(n_, 0) + 1
@@ -89,7 +92,8 @@ def bake(cid):
         # no shared node (a divided street): the closest pair
         best = min(((nodes[p][0] - nodes[q][0]) ** 2 + (nodes[p][1] - nodes[q][1]) ** 2, p) for p in A for q in Bn)
         return best[1]
-    lon0, lat0 = nodes[corner(*C["tour"][0])][:2]
+    TRAIL = C.get("trail")
+    lon0, lat0 = C["sights"][0][1:3] if TRAIL else nodes[corner(*C["tour"][0])][:2]
     zone = int((lon0 + 180) // 6) + 1
     utm = (26900 if lon0 < -30 else 32600) + zone
     tr = pyproj.Transformer.from_crs(4326, utm, always_xy=True); tr_inv = pyproj.Transformer.from_crs(utm, 4326, always_xy=True)
@@ -129,7 +133,30 @@ def bake(cid):
         out.reverse()
         for u, v in zip(out, out[1:]): used.add((min(u, v), max(u, v)))
         return out
-    wp = [corner(*c) for c in C["tour"]]
+    if TRAIL:
+        # the tour is a mapped walking route (a route relation), taken site to site in the order the sights are listed
+        mem = next(m for m, t in rels.values() if t.get("type") == "route" and t.get("name") == TRAIL)
+        G = {}
+        def link(a, b):
+            d = math.hypot(P[a][0] - P[b][0], P[a][1] - P[b][1]); G.setdefault(a, []).append((b, d)); G.setdefault(b, []).append((a, d))
+        for ty, ref, role in mem:
+            if ty == "way" and ref in ways and "highway" in ways[ref][1]:
+                nd = [n_ for n_ in ways[ref][0] if n_ in P and inner.contains(Point(P[n_]))]
+                for a, b in zip(nd, nd[1:]): link(a, b)
+        # the mapped stretches do not all touch: join what is left apart, nearest ends first
+        while True:
+            k0 = next(iter(G)); seen = {k0}; st = [k0]
+            while st:
+                for v, _ in G[st.pop()]:
+                    if v not in seen: seen.add(v); st.append(v)
+            rest = [k for k in G if k not in seen]
+            if not rest: break
+            ta = list(seen); tq = cKDTree(np.array([P[k] for k in ta])); d, j = tq.query(np.array([P[k] for k in rest])); i = int(np.argmin(d))
+            if d[i] > 80: log("  a stretch of the route is %.0f m from the rest: left out" % d[i]); [G.pop(k) for k in rest]; break
+            link(rest[i], ta[j[i]])
+        tk = list(G); tt = cKDTree(np.array([P[k] for k in tk]))
+        wp = [tk[tt.query(loc(lo, la))[1]] for name, lo, la in C["sights"]]
+    else: wp = [corner(*c) for c in C["tour"]]
     tour = [wp[0]]
     for a, b in zip(wp, wp[1:]): tour += route(a, b)[1:]
     px = np.array([P[k][0] for k in tour]); pz = np.array([P[k][1] for k in tour])
@@ -137,24 +164,66 @@ def bake(cid):
     seg = np.hypot(np.diff(px), np.diff(pz)); keep = np.r_[True, seg > 0.01]; px, pz = px[keep], pz[keep]
     s = np.r_[0, np.cumsum(np.hypot(np.diff(px), np.diff(pz)))]
     si = np.linspace(0, s[-1], int(s[-1]) + 1)
-    px = ndimage.gaussian_filter1d(np.interp(si, s, px), 5.0, mode="nearest"); pz = ndimage.gaussian_filter1d(np.interp(si, s, pz), 5.0, mode="nearest")
-    for _ in range(2):
-        s = np.r_[0, np.cumsum(np.hypot(np.diff(px), np.diff(pz)))]; si = np.arange(0, int(s[-1]) + 1, dtype=np.float64)
-        px = np.interp(si, s, px); pz = np.interp(si, s, pz)
-    s = np.r_[0, np.cumsum(np.hypot(np.diff(px), np.diff(pz)))]; L = float(s[-1])
-    tree = cKDTree(np.c_[px, pz])
-    log("  tour %.2f km" % (L / 1000))
+    ease = 2.0 if TRAIL else 5.0
+    px = ndimage.gaussian_filter1d(np.interp(si, s, px), ease, mode="nearest"); pz = ndimage.gaussian_filter1d(np.interp(si, s, pz), ease, mode="nearest")
+    def respace(px, pz):
+        for _ in range(2):
+            s = np.r_[0, np.cumsum(np.hypot(np.diff(px), np.diff(pz)))]; si = np.arange(0, int(s[-1]) + 1, dtype=np.float64)
+            px = np.interp(si, s, px); pz = np.interp(si, s, pz)
+        return px, pz
+    px, pz = respace(px, pz)
+    trail_line = LineString(np.c_[px, pz]) if TRAIL else None
 
     # ---- the streets as ground: every street's kerb-to-kerb strip, joined; what is left inside the square is blocks
     strips = []; segs = []
     for k, (nd, t) in streets.items():
         pts = [P[n_] for n_ in nd if n_ in P]
         if len(pts) < 2: continue
-        w = street_width(t); strips.append(LineString(pts).buffer(w / 2, resolution=6))
+        w = street_width(t, SW); strips.append(LineString(pts).buffer(w / 2, resolution=6))
     road = unary_union(strips).buffer(0.01)
+
+    # ---- water: the sea side of the mapped coastline, and mapped lakes and rivers; piers, bridges and the tour stay land
+    from shapely.ops import polygonize, linemerge
+    fb = Polygon(bx); water = Polygon(); ship_marks = []
+    coast = [LineString([P[n_] for n_ in nd if n_ in P]) for nd, t in ways.values() if t.get("natural") == "coastline" and sum(n_ in P for n_ in nd) > 1]
+    if coast:
+        wet = []
+        for g in polygonize(unary_union(coast + [fb.exterior])):
+            if not fb.buffer(1).contains(g.representative_point()): continue
+            yes = no = 0
+            for c in coast:                      # the sea lies to the right of the way a coastline is drawn
+                xy = list(c.coords)
+                for (ax, az), (bx_, bz_) in zip(xy[::3], xy[1::3]):
+                    l = math.hypot(bx_ - ax, bz_ - az)
+                    if l < 2: continue
+                    mx_, mz_ = (ax + bx_) / 2, (az + bz_) / 2; rx, rz = -(bz_ - az) / l, (bx_ - ax) / l
+                    if g.contains(Point(mx_ + rx * 0.8, mz_ + rz * 0.8)): yes += 1
+                    elif g.contains(Point(mx_ - rx * 0.8, mz_ - rz * 0.8)): no += 1
+            if yes > no: wet.append(g)
+        water = unary_union(wet)
+    lakes = []
+    for k, (nd, t) in ways.items():
+        if t.get("natural") == "water" and nd[0] == nd[-1] and sum(n_ in P for n_ in nd) > 3: lakes.append(Polygon([P[n_] for n_ in nd if n_ in P]).buffer(0))
+    for mem, t in rels.values():
+        if t.get("type") == "multipolygon" and t.get("natural") == "water":
+            outer = [LineString([P[n_] for n_ in ways[ref][0] if n_ in P]) for ty, ref, role in mem if ty == "way" and role != "inner" and ref in ways and sum(n_ in P for n_ in ways[ref][0]) > 1]
+            if outer:
+                # a river runs on past the fetched box: close it along the box
+                for g in polygonize(unary_union(outer + [fb.exterior])):
+                    if unary_union(outer).distance(g.representative_point()) < 400 and g.area < fb.area * 0.45: lakes.append(g)
+    if lakes: water = unary_union([water] + lakes)
+    if not water.is_empty:
+        dry = [road.buffer(1.2)]
+        for k, (nd, t) in ways.items():
+            if t.get("man_made") in ("pier", "quay", "breakwater", "groyne"):
+                pts = [P[n_] for n_ in nd if n_ in P]
+                if len(pts) > 3 and nd[0] == nd[-1]: dry.append(Polygon(pts).buffer(0.3))
+                elif len(pts) > 1: dry.append(LineString(pts).buffer(1.6))
+        if trail_line is not None: dry.append(trail_line.buffer(4.5))
+        water = water.intersection(city).difference(unary_union(dry)).buffer(-1.0).buffer(1.0, resolution=2)
     # markings are drawn per stretch between junctions
     for k, (nd, t) in streets.items():
-        w = street_width(t)
+        w = street_width(t, SW)
         try: lanes = int(t.get("lanes", ""))
         except ValueError: lanes = max(1, int((w - 4) // 3.5))
         cut = [0] + [i for i in range(1, len(nd) - 1) if use.get(nd[i], 0) > 1] + [len(nd) - 1]
@@ -168,7 +237,7 @@ def bake(cid):
         for e_ in (g["a"], g["b"]):
             if use.get(e_, 0) > 1: reach[e_] = max(reach.get(e_, 0), g["w"] / 2 + 1.5)
     blocks = []
-    land = city.difference(road)
+    land = city.difference(road).difference(water)
     for g in (land.geoms if land.geom_type == "MultiPolygon" else [land]):
         g = g.buffer(-3.0).buffer(3.0, resolution=4)           # round the corners, drop slivers
         for q in (g.geoms if g.geom_type == "MultiPolygon" else [g]):
@@ -208,6 +277,11 @@ def bake(cid):
                 if ty == "way" and role == "outer" and ref in ways:
                     g = way_poly(ways[ref][0])
                     if g is not None: green.append(g)
+    yards = []          # burying grounds: slate headstones stand in them
+    for k, (nd, t) in ways.items():
+        if t.get("landuse") == "cemetery":
+            g = way_poly(nd)
+            if g is not None: yards.append(g)
     cls = np.full((GH, GW), DIRT, np.uint8)
     cls[raster(green)] = GRASS
     cls[raster(lots, service)] = ASPHALT
@@ -222,18 +296,18 @@ def bake(cid):
     OB = ovt.scan("buildings", "building", bb, ["id", "height", "num_floors", "names", "geometry", "roof_shape", "roof_height", "min_height", "class", "subtype"], os.path.join(cdir, "ovb.pkl"))
     OP = ovt.scan("buildings", "building_part", bb, ["id", "height", "num_floors", "names", "geometry", "roof_shape", "roof_height", "min_height"], os.path.join(cdir, "ovbp.pkl"))
     OB = list(OB.values())[0]; OP = list(OP.values())[0]
-    def geom(o):
+    def geom(o, part=False):
         g = shapely.wkb.loads(o["geometry"]); out = []
         for q in (g.geoms if g.geom_type == "MultiPolygon" else [g]):
             if q.geom_type != "Polygon": continue
             xy = [loc(x, y) for x, y in q.exterior.coords]
             q2 = Polygon(xy)
             if not q2.is_valid: q2 = q2.buffer(0)
-            if q2.geom_type == "Polygon" and q2.area > 6: out.append(q2.simplify(0.25))
+            if q2.geom_type == "Polygon" and q2.area > (2 if part else 6): out.append(q2.simplify(0.1 if q2.area < 40 else 0.25))
         return out
-    parts = [(o, g) for o in OP for g in geom(o)]
+    parts = [(o, g) for o in OP for g in geom(o, True)]
     ptree = cKDTree(np.array([[g.centroid.x, g.centroid.y] for o, g in parts])) if parts else None
-    marks = {v: k for k, v in C.get("marks", {}).items()}
+    marks = {v: k for k, v in C.get("marks", {}).items()}; mstyle = C.get("markStyle", {}); BRICK = C.get("brick")
     out_b = []; cover = []
     def height(o, g, parent=None):
         if o.get("height"): return float(o["height"])
@@ -246,10 +320,12 @@ def bake(cid):
         return 6 + 8 * r if a < 1500 else 9 + 9 * r
     def style(o, g, h, name, mark):
         c = o.get("class"); st = o.get("subtype"); a = g.area
+        if mark in mstyle: return mstyle[mark]
         if mark or c in ("temple", "church", "cathedral", "public", "government") or st in ("religious",) or (st == "civic" and h > 12): return 5        # stone
         if c == "parking" or "parking" in (name or "").lower() or "terrace" == (name or "").lower()[-7:]: return 3
-        if c in ("house", "terrace", "garage", "shed", "carport") or (st == "residential" and a < 320 and h < 11): return 4
+        if c in ("house", "terrace", "garage", "shed", "carport") or (st == "residential" and a < 320 and h < 11): return 2 if BRICK else 4
         if h >= 42: return 0
+        if BRICK and h < 27 and a < 2500: return 2          # an old brick town: brick up to seven floors
         if c in ("stadium",) or (a > 6000 and h < 22): return 6
         if h >= 15: return 1
         return 2
@@ -262,12 +338,23 @@ def bake(cid):
         if roof and roof != "flat": e["r"] = roof; e["rh"] = round(rh, 1)
         if name: e["n"] = name
         if mark: e["k"] = mark
+        if mark in mstyle and st == 2: e["o"] = 1; e["c"] = 7 * (e["c"] // 7)               # an old brick landmark: red brick, round-headed windows, no shop fronts
         out_b.append(e)
         if not mh or mh < 2.5: cover.append(g)
     for o in OB:
         name = (o.get("names") or {}).get("primary")
         for g in geom(o):
             mark = marks.get(name)
+            if mark == "ship":              # a ship at her berth is drawn as a ship
+                r = g.minimum_rotated_rectangle; c4 = list(r.exterior.coords)[:4]
+                e1 = math.hypot(c4[1][0] - c4[0][0], c4[1][1] - c4[0][1]); e2 = math.hypot(c4[2][0] - c4[1][0], c4[2][1] - c4[1][1])
+                a_, b_ = (c4[0], c4[1]) if e1 > e2 else (c4[1], c4[2])
+                dx, dz = b_[0] - a_[0], b_[1] - a_[1]
+                if dx - dz < 0: dx, dz = -dx, -dz             # bow to the south-east, out to the harbour
+                ship_marks.append({"name": name, "x": round(r.centroid.x, 1), "z": round(r.centroid.y, 1), "rot": round(math.atan2(dx, dz), 3), "len": round(max(e1, e2), 1), "beam": round(min(e1, e2), 1)})
+                continue
+            if mark == "obelisk":
+                add(o, g, height(o, g), 0, "obelisk", 5.0, name, mark, 5); continue
             mine = [parts[i] for i in ptree.query_ball_point([g.centroid.x, g.centroid.y], math.sqrt(g.area) * 1.6 + 20)] if ptree is not None else []
             mine = [(po, pg) for po, pg in mine if g.buffer(1).contains(pg.centroid)]
             h = height(o, g)
@@ -279,7 +366,7 @@ def bake(cid):
                     if mark == "temple" and roof == "gabled": ph = 36.0          # the body of the temple; its towers carry the height
                     w_ = math.sqrt(pg.area)
                     rh = po.get("roof_height") or {"pyramidal": min(ph * 0.3, w_ * 1.6), "cone": min(ph * 0.3, w_ * 1.6), "dome": w_ * 0.5, "onion": w_ * 0.9, "gabled": min(w_ * 0.3, 6), "hipped": min(w_ * 0.3, 6)}.get(roof, 0)
-                    add(po, pg, ph, po.get("min_height") or 0, roof, min(rh, ph * 0.6), name, mark, st)
+                    add(po, pg, ph, po.get("min_height") or 0, roof, min(rh, ph * 0.6), name, mark, 5 if (mstyle.get(mark) == 2 and pg.area < 30) else st)
                 cover.append(g)
             else:
                 roof = o.get("roof_shape") or ("gabled" if st == 4 and g.area < 420 else "flat")
@@ -287,15 +374,136 @@ def bake(cid):
                 rh = o.get("roof_height") or {"dome": min(w_ * 0.28, h * 0.6), "gabled": min(w_ * 0.28, 3.2), "hipped": min(w_ * 0.28, 3.2), "pyramidal": min(h * 0.3, w_)}.get(roof, 0)
                 if roof in ("gabled", "hipped") and not o.get("height"): h += rh
                 add(o, g, h, o.get("min_height") or 0, roof, min(rh, h * 0.7), name, mark, st)
+                # towers, spires and domes that stand above a building mapped as one block
+                for po, pg in mine:
+                    ph = height(po, pg, h); roof = po.get("roof_shape") or "flat"; w_ = math.sqrt(pg.area)
+                    if roof not in ("dome", "onion", "pyramidal", "cone") and ph < h + 1.5: continue
+                    if roof in ("gabled", "hipped", "skillion", "round"): roof = "flat"
+                    rh = po.get("roof_height") or {"pyramidal": min(ph * 0.3, w_ * 1.6), "cone": min(ph * 0.3, w_ * 1.6), "dome": w_ * 0.45, "onion": w_ * 0.9}.get(roof, 0)
+                    if ph < h + 1.5: ph = h + rh
+                    add(po, pg, ph, 0, roof, min(rh, ph * 0.6), name, mark, 5 if (mark in mstyle and pg.area < 30) else st)
     footprint = unary_union(cover) if cover else Polygon()
     cls[raster([footprint]) & (cls == GRASS)] = DIRT
     log("  %d buildings and parts" % len(out_b))
+    if not water.is_empty:
+        # nothing built stands in the water, and no water under what is built (sheds on piers)
+        water = water.difference(footprint.buffer(1.5)).buffer(-1.0).buffer(1.0, resolution=2)
+        # no specks: small pools go, and so do piles and floats too small to stand a rig on
+        water = MultiPolygon([Polygon(q.exterior, [r for r in q.interiors if Polygon(r).area > 150]) for q in (water.geoms if water.geom_type == "MultiPolygon" else [water]) if q.area > 60]).simplify(0.4)
+        log("  water %.0f ha" % (water.area / 1e4))
+    wmask = raster([water]) if not water.is_empty else np.zeros((GH, GW), bool)
+    cls[wmask] = DIRT
+
+    # ---- garden and boundary walls (the wall round Temple Square is mapped stretch by stretch, with its gates left open)
+    wall_lines = []; wb = C.get("wall")
+    def feet(v):
+        try: return float(v.replace("'", "")) * (0.3048 if "'" in v else 1)
+        except Exception: return 0
+    for k, (nd, t) in ways.items():
+        if t.get("barrier") == "wall":
+            ll = [nodes[n_] for n_ in nd if n_ in nodes]; pts = [P[n_] for n_ in nd if n_ in P and X0 + 3 < P[n_][0] < X1 - 3 and Z0 + 3 < P[n_][1] < Z1 - 3]
+            if len(pts) < 2: continue
+            tall = wb and all(wb["bbox"][0] < q[0] < wb["bbox"][2] and wb["bbox"][1] < q[1] < wb["bbox"][3] for q in ll)
+            wall_lines.append((pts, feet(t.get("height", "")) or (wb["h"] if tall else C.get("wallh", 2.2))))
+
+    # ---- a walked route runs along pavements: ease it off the walls so a rig can follow it
+    if TRAIL:
+        im = Image.new("L", (GW * 2, GH * 2), 0); d = ImageDraw.Draw(im); q2 = lambda x, z: ((x - X0) * 2, (z - Z0) * 2)
+        for g in (footprint.geoms if footprint.geom_type == "MultiPolygon" else [footprint]):
+            d.polygon([q2(x, z) for x, z in g.exterior.coords], fill=1)
+            for r in g.interiors: d.polygon([q2(x, z) for x, z in r.coords], fill=0)
+        for g in (water.geoms if water.geom_type == "MultiPolygon" else [water] if not water.is_empty else []): d.polygon([q2(x, z) for x, z in g.exterior.coords], fill=1)
+        ob = np.asarray(im, bool)
+        sd = (ndimage.distance_transform_edt(~ob) - ndimage.distance_transform_edt(ob)).astype(np.float32) * 0.5; del ob
+        sd = ndimage.gaussian_filter(sd, 1.5); gz_, gx_ = np.gradient(sd)
+        at = lambda a: ndimage.map_coordinates(a, [(pz - Z0) * 2, (px - X0) * 2], order=1, mode="nearest")
+        # Where the walk goes up to a site and back the same way, a rig needs room to turn: a loop at the end of each
+        # such spur. Where the site itself is still some way off across open ground (the ship at her pier), the spur
+        # runs on to it first.
+        sdat = lambda x, z: float(ndimage.map_coordinates(sd, [[(z - Z0) * 2], [(x - X0) * 2]], order=1, mode="nearest")[0])
+        RT = 7.5; K = 12
+        dd_ = np.c_[np.diff(px), np.diff(pz)]; hh = dd_ / (np.hypot(dd_[:, 0], dd_[:, 1])[:, None] + 1e-9)
+        rev = np.where((hh[:-K] * hh[K:]).sum(1) < -0.8)[0]; tips = []
+        for i in rev:
+            if tips and i - tips[-1][-1] < 12: tips[-1].append(i)
+            else: tips.append([i])
+        loops = 0
+        for grp in reversed(tips):
+            i = int(grp[len(grp) // 2] + K // 2); T = np.array([px[i], pz[i]]); goal = T; far = False
+            for name, lo, la in C["sights"]:
+                S = np.array(loc(lo, la)); dS = np.hypot(px - S[0], pz - S[1])
+                if 45 < dS.min() < 260 and dS[i] < dS.min() + 20: goal = S; far = True
+            # a way over open ground (3 m clear of walls and water) from the end of the spur to the nearest spot with room for the loop
+            pad = 70; xs = np.arange(min(T[0], goal[0]) - pad, max(T[0], goal[0]) + pad, 2.0); zs = np.arange(min(T[1], goal[1]) - pad, max(T[1], goal[1]) + pad, 2.0)
+            XX, ZZ = np.meshgrid(xs, zs); SW_ = ndimage.map_coordinates(sd, [(ZZ - Z0) * 2, (XX - X0) * 2], order=1, mode="nearest"); ok = SW_ > 3.2
+            dT = np.hypot(XX - T[0], ZZ - T[1]); st_ = np.unravel_index(np.argmin(np.where(ok, dT, 1e9)), ok.shape)
+            if dT[st_] > 8: continue
+            dist = np.full(ok.shape, 1e9); dist[st_] = 0; prev = {}; pq = [(0.0, st_)]
+            while pq:
+                d0, (r, c) = heapq.heappop(pq)
+                if d0 > dist[r, c]: continue
+                for dr in (-1, 0, 1):
+                    for dc in (-1, 0, 1):
+                        r2, c2 = r + dr, c + dc
+                        if (dr or dc) and 0 <= r2 < ok.shape[0] and 0 <= c2 < ok.shape[1] and ok[r2, c2]:
+                            nd_ = d0 + 2.0 * math.hypot(dr, dc) + max(0, 6 - SW_[r2, c2]) * 0.6
+                            if nd_ < dist[r2, c2]: dist[r2, c2] = nd_; prev[(r2, c2)] = (r, c); heapq.heappush(pq, (nd_, (r2, c2)))
+            room = (dist < 1e8) & (SW_ > RT + 2.5)
+            if not room.any(): continue
+            cost = np.where(room, np.hypot(XX - goal[0], ZZ - goal[1]), 1e9); g_ = np.unravel_index(np.argmin(cost), cost.shape)
+            if not far and dT[g_] > 45: continue
+            cells = [g_]
+            while cells[-1] != st_: cells.append(prev[cells[-1]])
+            Cc = np.array([XX[g_], ZZ[g_]]); run = [T] + [np.array([XX[q], ZZ[q]]) for q in cells[::-1]]
+            while len(run) > 1 and np.hypot(*(run[-1] - Cc)) < RT * 1.7: run.pop()
+            if np.hypot(*(run[-1] - Cc)) < RT * 1.7:
+                # the loop is right at the end of the spur: leave the walked line a little early and rejoin it as far on
+                j0 = next((j for j in range(i, max(i - 40, 0), -1) if math.hypot(px[j] - Cc[0], pz[j] - Cc[1]) >= RT * 1.7), None)
+                j1 = next((j for j in range(i, min(i + 40, len(px))) if math.hypot(px[j] - Cc[0], pz[j] - Cc[1]) >= RT * 1.7), None)
+                if j0 is None or j1 is None: continue
+                Bp = np.array([px[j0], pz[j0]]); pre = []; post = []
+            else:
+                Bp = run[-1]; pre = run[:-1]; post = pre[::-1]; j0, j1 = i - 1, i + 1
+            a0 = math.atan2(Bp[1] - Cc[1], Bp[0] - Cc[0]); half = math.acos(RT / np.hypot(*(Bp - Cc)))
+            arc = [Cc + RT * np.array([math.cos(a_), math.sin(a_)]) for a_ in np.linspace(a0 + half, a0 + 2 * math.pi - half, 40)]
+            seg_ = pre + [Bp] + arc + [Bp] + post
+            px = np.r_[px[:j0], [q[0] for q in seg_], px[j1:]]; pz = np.r_[pz[:j0], [q[1] for q in seg_], pz[j1:]]; loops += 1
+        if loops:
+            px, pz = respace(px, pz); px = ndimage.gaussian_filter1d(px, 2.0, mode="nearest"); pz = ndimage.gaussian_filter1d(pz, 2.0, mode="nearest"); px, pz = respace(px, pz)
+            log("  %d turning loops at the ends of spurs (of %d)" % (loops, len(tips)))
+        CLEAR = 2.6
+        for it in range(60):
+            dd = at(sd); ux = at(gx_); uz = at(gz_); l = np.hypot(ux, uz) + 1e-6; push = np.clip(CLEAR - dd, 0, 3) * 0.5
+            px = px + ux / l * push; pz = pz + uz / l * push
+            px = 0.6 * px + 0.4 * ndimage.gaussian_filter1d(px, 2.0, mode="nearest"); pz = 0.6 * pz + 0.4 * ndimage.gaussian_filter1d(pz, 2.0, mode="nearest")
+        px, pz = respace(px, pz); dd = at(sd)
+        log("  route eased off the walls: nearest %.1f m, %d m of it closer than 1.5 m" % (dd.min(), int((dd < 1.5).sum())))
+        tight = [(int(i), round(float(px[i])), round(float(pz[i])), round(float(dd[i]), 1)) for i in np.where(dd < 1.5)[0][::8]]
+        if tight: log("   tight at", tight[:12])
+        del sd, gx_, gz_
+        # where the way between two buildings is narrower than a rig, the plain one gives up its corner
+        line_ = LineString(np.c_[px, pz]); cor = line_.buffer(2.0); corp = prep(cor); cut = 0; keep_ = []
+        for e in out_b:
+            if not e.get("k") and e.get("m", 0) < 2.5:
+                g = Polygon(np.array(e["p"]).reshape(-1, 2) / 10.0)
+                if g.is_valid and corp.intersects(g):
+                    g = g.difference(cor); g = max(g.geoms, key=lambda q: q.area) if g.geom_type in ("MultiPolygon", "GeometryCollection") and len(g.geoms) else g
+                    cut += 1
+                    if g.geom_type != "Polygon" or g.area < 12: continue
+                    ring = list(g.simplify(0.1).exterior.coords)[:-1]
+                    if Polygon(ring).exterior.is_ccw: ring = ring[::-1]
+                    e["p"] = [int(round(v * 10)) for xz in ring for v in xz]
+            keep_.append(e)
+        out_b[:] = keep_
+        if cut: log("  %d buildings gave way to the route" % cut)
+    s = np.r_[0, np.cumsum(np.hypot(np.diff(px), np.diff(pz)))]; L = float(s[-1])
+    tree = cKDTree(np.c_[px, pz])
+    log("  tour %.2f km" % (L / 1000))
 
     # ---- street furniture
     trees, lamps, signals = [], [], []
     inside = lambda p: X0 + 3 < p[0] < X1 - 3 and Z0 + 3 < p[1] < Z1 - 3
     block_edge = unary_union([b.exterior for b in blocks])
-    from shapely.prepared import prep
     road_in = prep(road.buffer(-1.2)); road_lamp = prep(road.buffer(-0.8)); foot_p = prep(footprint)
     for k, (lo, la, t) in nodes.items():
         if not t: continue
@@ -314,21 +522,53 @@ def bake(cid):
             if 2 < d < 17: signals.append((q.x + (q.x - p[0]) / d * 0.7, q.y + (q.y - p[1]) / d * 0.7, p[0], p[1]))
     rails = []
     for k, (nd, t) in ways.items():
-        if t.get("railway") in ("light_rail", "tram") and t.get("tunnel") != "yes":
+        if t.get("railway") in ("light_rail", "tram") and t.get("tunnel") != "yes" and t.get("layer", "0") in ("0", "1"):
             pts = [P[n_] for n_ in nd if n_ in P and inside(P[n_])]
             if len(pts) > 1: rails.append(pts)
-    # garden and boundary walls (the wall round Temple Square is mapped stretch by stretch, with its gates left open)
-    walls = []; wb = C.get("wall")
-    def feet(v):
-        try: return float(v.replace("'", "")) * (0.3048 if "'" in v else 1)
-        except Exception: return 0
-    for k, (nd, t) in ways.items():
-        if t.get("barrier") == "wall":
-            ll = [nodes[n_] for n_ in nd if n_ in nodes]; pts = [P[n_] for n_ in nd if n_ in P and inside(P[n_])]
-            if len(pts) < 2: continue
-            tall = wb and all(wb["bbox"][0] < q[0] < wb["bbox"][2] and wb["bbox"][1] < q[1] < wb["bbox"][3] for q in ll)
-            walls.append({"p": [int(round(v * 10)) for xz in pts for v in xz], "h": feet(t.get("height", "")) or (wb["h"] if tall else 2.2)})
-    log("  %d trees, %d lamps, %d signals, %d rails" % (len(trees), len(lamps), len(signals), len(rails)))
+    walls = []; soft = None; stones = []
+    def add_wall(pts, h, kind=None):
+        e = {"p": [int(round(v * 10)) for xz in pts for v in xz], "h": h}
+        if kind: e["k"] = kind
+        walls.append(e)
+    if TRAIL:
+        # on the walked route a rig must get by: the trees and lamps it brushes are drawn but not solid, the lights
+        # and walls in its way are left out
+        near_ = lambda p, r: tree.query(p)[0] < r
+        def split(pts_):
+            hard = [p for p in pts_ if not near_(p, 2.4)]; return hard + [p for p in pts_ if near_(p, 2.4)], len(hard)
+        trees, n_t = split(trees); lamps, n_l = split(lamps); soft = {"trees": n_t, "lamps": n_l}
+        signals = [q for q in signals if not near_(q[:2], 2.6)]
+        def gated(pts, h, kind=None):
+            ln = LineString(pts).segmentize(2.0); run = []
+            for q in ln.coords:
+                if near_(q, 3.0):
+                    if len(run) > 1: add_wall(run, h, kind)
+                    run = []
+                else: run.append(q)
+            if len(run) > 1: add_wall(run, h, kind)
+    else:
+        gated = add_wall
+    for pts, h in wall_lines: gated(pts, h)
+    # the water's edge: a quay rail all the way round, so nobody drives in
+    if not water.is_empty:
+        edge_box = box(X0 + 1.5, Z0 + 1.5, X1 - 1.5, Z1 - 1.5)
+        for g in (water.geoms if water.geom_type == "MultiPolygon" else [water]):
+            for r in [g.exterior] + list(g.interiors):
+                ln = LineString(r.coords).intersection(edge_box)
+                for q in (ln.geoms if ln.geom_type in ("MultiLineString", "GeometryCollection") else [ln]):
+                    if q.geom_type == "LineString" and q.length > 3: gated(list(q.simplify(0.3).coords), 1.05, "rail")
+    # headstones in the burying grounds: rows of slate, clear of the paths, the buildings and the route
+    for g in yards:
+        g2 = g.buffer(-1.5).difference(footprint.buffer(1.0))
+        if g2.is_empty: continue
+        gp = prep(g2); x0_, z0_, x1_, z1_ = g2.bounds
+        for zi, zz in enumerate(np.arange(z0_, z1_, 2.6)):
+            for xi, xx in enumerate(np.arange(x0_, x1_, 1.9)):
+                r1 = h01("st", round(xx, 1), round(zz, 1)); r2 = h01("su", round(xx, 1), round(zz, 1))
+                if r1 > 0.62: continue
+                q = (xx + (r2 - 0.5) * 0.9, zz + (r1 - 0.3) * 1.2)
+                if gp.contains(Point(q)) and (not TRAIL or tree.query(q)[0] > 2.5): stones.append(q)
+    log("  %d trees, %d lamps, %d signals, %d rails, %d walls, %d headstones" % (len(trees), len(lamps), len(signals), len(rails), len(walls), len(stones)))
 
     # ---- ground heights
     near = {(tx, tz) for tx in range(X0 // NEAR, X1 // NEAR) for tz in range(Z0 // NEAR, Z1 // NEAR)}
@@ -345,6 +585,18 @@ def bake(cid):
     glon, glat = tr_inv.transform(e_org + GX, n_org - GZ)
     terr = Terr(14, glon.min() - 0.002, glat.min() - 0.002, glon.max() + 0.002, glat.max() + 0.002)
     midh = terr.sample(glon, glat).astype(np.float32)
+    level = None
+    if wmask.any():
+        # the survey reads the water as 0: carry the land's height out over it, so the quays and the bridges stand at
+        # the height of the banks; the water itself is cut into the 1 m ground below
+        ji = np.clip(np.round(GZ - Z0).astype(int), 0, GH - 1); ii = np.clip(np.round(GX - X0).astype(int), 0, GW - 1)
+        inbox = (GX >= X0) & (GX <= X1) & (GZ >= Z0) & (GZ <= Z1)
+        wm = ndimage.binary_dilation(wmask, iterations=10)[ji, ii] & inbox
+        idx = ndimage.distance_transform_edt(wm, return_distances=False, return_indices=True)
+        shore = ndimage.binary_dilation(wm, iterations=6) & ~wm & inbox
+        level = max(0.0, float(np.percentile(midh[shore], 20)) - 1.4) if shore.any() else 0.0
+        midh = midh[idx[0], idx[1]]
+        midh = np.where(inbox, np.maximum(midh, level + 1.5), midh).astype(np.float32)
     # in town the ground is graded: take the lumps of the 10 m survey out, keep the lie of the land
     town = smooth(260, 60, np.maximum(np.maximum(X0 - GX, GX - X1), np.maximum(Z0 - GZ, GZ - Z1)))
     midh = ndimage.gaussian_filter(midh, 0.6) * (1 - town) + ndimage.gaussian_filter(midh, 3.0) * town
@@ -368,6 +620,7 @@ def bake(cid):
         X, Z = np.meshgrid(xs.astype(np.float64), zs.astype(np.float64))
         i0 = tx * NEAR - X0; j0 = tz * NEAR - Z0
         near_h[(tx, tz)] = (street(X, Z) + KERB * raised[j0:j0 + NEAR + 1, i0:i0 + NEAR + 1]).astype(np.float32)
+        if level is not None: near_h[(tx, tz)] = np.where(wmask[j0:j0 + NEAR + 1, i0:i0 + NEAR + 1], level - 2.5, near_h[(tx, tz)]).astype(np.float32)
         c = cls[j0:j0 + NEAR + 1, i0:i0 + NEAR + 1]
         near_s[(tx, tz)] = (c, (c == ASPHALT).astype(np.float32), np.zeros(c.shape, np.float32))
 
@@ -380,6 +633,7 @@ def bake(cid):
     pal = np.array([(150, 148, 142), (0, 0, 0), (0, 0, 0), (0, 0, 0), (0, 0, 0), (84, 120, 60), (0, 0, 0), (0, 0, 0), (58, 59, 62)], np.uint8)
     a = pal[cls[cres // 2::cres, cres // 2::cres]]
     r0 = (Z0 - cz0) // cres; c0 = (X0 - cx0) // cres
+    a[wmask[cres // 2::cres, cres // 2::cres]] = (30, 52, 62)
     rgb[r0:r0 + a.shape[0], c0:c0 + a.shape[1]] = a
 
     # ---- write (the same files bake.py writes)
@@ -417,18 +671,21 @@ def bake(cid):
         x, z = loc(lo, la); d, k_ = tree.query([x, z])
         sections.append({"name": name, "s": int(k_), "x": round(x, 1), "z": round(z, 1)})
     sections.sort(key=lambda q: q["s"])
-    sections = [q for i, q in enumerate(sections) if i == 0 or q["s"] > sections[i - 1]["s"] + 30]
+    gap = 10 if TRAIL else 30; kept = []
+    for q in sections:
+        if not kept or q["s"] > kept[-1]["s"] + gap: kept.append(q)
+    sections = kept
     sections[0]["s"] = 0
     elev = [float(v) for v in hc[::10]]
     dm = lambda v: int(round(v * 10))
     # the pavement round each block: its outline with the middle left out (a small island is pavement all through)
+    flat = lambda r: [dm(v) for xz in list(r.coords)[:-1] for v in xz]
     walks = []
     for b in blocks:
         ring = b.difference(b.buffer(-WALK))
         for q in (ring.geoms if ring.geom_type in ("MultiPolygon", "GeometryCollection") else [ring]):
             if q.geom_type != "Polygon" or q.area < 2: continue
             q = q.segmentize(5.0)
-            flat = lambda r: [dm(v) for xz in list(r.coords)[:-1] for v in xz]
             walks.append({"o": flat(q.exterior), "h": [flat(r) for r in q.interiors if Polygon(r).area > 1]})
     cityj = {
         "box": [X0, Z0, X1, Z1], "kerb": KERB, "walk": WALK,
@@ -440,6 +697,21 @@ def bake(cid):
         "signals": [dm(v) for q in signals for v in q], "rails": [[dm(v) for xz in r for v in xz] for r in rails], "walls": walls,
         "sights": [[q["name"], q["x"], q["z"]] for q in sections],
     }
+    def rings(geom_, seg_=None):
+        out_ = []
+        for q in (geom_.geoms if geom_.geom_type in ("MultiPolygon", "GeometryCollection") else [geom_]):
+            if q.geom_type != "Polygon" or q.area < 2: continue
+            if seg_: q = q.segmentize(seg_)
+            out_.append({"o": flat(q.exterior), "h": [flat(r) for r in q.interiors if Polygon(r).area > 1]})
+        return out_
+    if level is not None: cityj["water"] = {"y": round(level, 2), "polys": rings(water)}
+    if ship_marks: cityj["ships"] = ship_marks
+    if stones: cityj["stones"] = [dm(v) for p in stones for v in p]
+    if soft: cityj["soft"] = soft
+    if C.get("line"): cityj["line"] = C["line"]
+    if TRAIL:           # what the route runs over, every 2 m: 0 a street, 1 a square or a path, 2 a pavement (drawn a kerb higher)
+        jj = np.clip(np.round(pz[pidx] - Z0).astype(int), 0, GH - 1); ii_ = np.clip(np.round(px[pidx] - X0).astype(int), 0, GW - 1)
+        cityj["lift"] = [int(v) for v in np.where(walk[jj, ii_], 2, np.where(raised[jj, ii_], 1, 0))]
     json.dump(cityj, open(os.path.join(out, "city.json"), "w"), separators=(",", ":"))
     hstart = math.atan2(px[12] - px[0], -(pz[12] - pz[0]))
     meta = {

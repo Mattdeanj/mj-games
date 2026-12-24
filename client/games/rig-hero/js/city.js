@@ -45,7 +45,7 @@ class Buf {
 }
 
 // Walls whose windows are worked out in the shader from metres along the wall and up it, so they stay sharp near
-// and settle to an even tone far off. aSt: kind of building, a number of its own, 1 where windows belong, wall height.
+// and settle to an even tone far off. aSt: kind of building, a number of its own, 1 where windows belong (2 on an old brick landmark), wall height.
 function facadeMaterial(night) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0, side: THREE.DoubleSide });      // both sides: a roof's parapet is seen from behind
   m.userData.night = { value: night };
@@ -63,7 +63,8 @@ function facadeMaterial(night) {
           vec2 lo = st < 0.5 ? vec2(0.03, 0.24) : st < 1.5 ? vec2(0.16, 0.30) : st < 2.5 ? vec2(0.26, 0.26) : st < 3.5 ? vec2(0.0, 0.40) : st < 4.5 ? vec2(0.32, 0.34) : st < 5.5 ? vec2(0.36, 0.16) : vec2(0.08, 0.58);
           vec2 hi = st < 0.5 ? vec2(0.97, 1.0) : st < 1.5 ? vec2(0.84, 0.82) : st < 2.5 ? vec2(0.74, 0.80) : st < 3.5 ? vec2(1.0, 0.94) : st < 4.5 ? vec2(0.68, 0.76) : st < 5.5 ? vec2(0.64, 0.84) : vec2(0.92, 0.86);
           // shop fronts at street level on the brick and office blocks
-          if (st > 0.5 && st < 2.5 && vFuv.y < cell.y) { lo = vec2(0.07, 0.10); hi = vec2(0.93, 0.78); }
+          float old = step(1.5, vSt.z);      // an old brick landmark: no shop fronts, round-headed windows
+          if (st > 0.5 && st < 2.5 && vFuv.y < cell.y && old < 0.5) { lo = vec2(0.07, 0.10); hi = vec2(0.93, 0.78); }
           vec2 g = vFuv / cell, id = floor(g), f = fract(g), fw = fwidth(g) * 0.75 + 1e-4;
           vec2 a = smoothstep(lo - fw, lo + fw, f) * (1.0 - smoothstep(hi - fw, hi + fw, f));
           float far = clamp(max(fw.x, fw.y) * 2.2 - 0.25, 0.0, 1.0), det = 1.0 - clamp(max(fw.x, fw.y) * 7.0, 0.0, 1.0);
@@ -71,13 +72,13 @@ function facadeMaterial(night) {
           float sd = floor(vSt.y + 0.5), H = vSt.w;
           // nothing below ground; a plain band under the roof line (the parapet); blank walls stay blank
           float top = step(H - 1.0, vFuv.y);
-          w *= step(0.0, vFuv.y) * vSt.z * (1.0 - top);
+          w *= step(0.0, vFuv.y) * min(vSt.z, 1.0) * (1.0 - top);
           float rnd = fract(sin(dot(mod(id, 61.0) + sd * 0.37, vec2(12.9898, 78.233))) * 43758.5453);
           float rn2 = fract(rnd * 57.31);
-          bool park = st > 2.5 && st < 3.5, shop = st > 0.5 && st < 2.5 && vFuv.y < cell.y;
+          bool park = st > 2.5 && st < 3.5, shop = st > 0.5 && st < 2.5 && vFuv.y < cell.y && old < 0.5;
           vec2 wf = clamp((f - lo) / (hi - lo), 0.0, 1.0);
           // stone buildings have round-headed windows
-          if (st > 4.5 && st < 5.5) { vec2 q = vec2((wf.x - 0.5) * 2.0, max(0.0, (wf.y - 0.72) / 0.28)); w *= mix(1.0, 1.0 - smoothstep(0.85, 1.0, dot(q, q)), 1.0 - far); }
+          if ((st > 4.5 && st < 5.5) || old > 0.5) { vec2 q = vec2((wf.x - 0.5) * 2.0, max(0.0, (wf.y - 0.72) / 0.28)); w *= mix(1.0, 1.0 - smoothstep(0.85, 1.0, dot(q, q)), 1.0 - far); }
           // glass takes the sky: lighter toward the top of each pane, each pane its own shade
           vec3 glass = park ? vec3(0.012) : mix(vec3(0.015, 0.022, 0.035), vec3(0.09, 0.14, 0.19), rnd * rnd) * (0.7 + 0.6 * wf.y);
           vec3 wall = diffuseColor.rgb * (0.92 + 0.16 * grain);
@@ -141,7 +142,9 @@ export class City {
     this.grid = new Map();            // cell -> { seg: [ax, az, bx, bz, nx, nz, top, ...], dot: [x, z, r, top, ...] }
     const el = sky && sky.S ? sky.S.sunEl : 30; this.night = Math.max(0, Math.min(1, (9 - el) / 6));
     const Y = this.Y = (x, z) => world.coarse(x, z);
-    this._buildings(); this._walls(); this._walks(); this._paint(); this._trees(); this._cars(); this._posts(); this._gate(); this._guide();
+    // a walked route hugs the kerb: note where it runs, 3 m squares, so nothing is parked on it
+    if (data.soft) { const S = this.route = new Set(); for (let i = 0; i < world.px.length; i++) S.add(KEY(Math.floor(world.px[i] / 3), Math.floor(world.pz[i] / 3))); }
+    this._buildings(); this._walls(); this._walks(); this._water(); this._paint(); this._trees(); this._stones(); this._cars(); this._posts(); this._gate(); this._ships(); this._guide();
   }
 
   _cell(cx, cz) { const k = KEY(cx, cz); let c = this.grid.get(k); if (!c) this.grid.set(k, c = { seg: [], dot: [] }); return c; }
@@ -150,12 +153,13 @@ export class City {
     const P = 3;
     for (let cz = Math.floor((Math.min(az, bz) - P) / CELL); cz <= Math.floor((Math.max(az, bz) + P) / CELL); cz++) for (let cx = Math.floor((Math.min(ax, bx) - P) / CELL); cx <= Math.floor((Math.max(ax, bx) + P) / CELL); cx++) this._cell(cx, cz).seg.push(ax, az, bx, bz, nx, nz, top);
   }
+  _onRoute(x, z) { if (!this.route) return false; const cx = Math.floor(x / 3), cz = Math.floor(z / 3); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (this.route.has(KEY(cx + a, cz + b))) return true; return false; }
   _add(geo, mat, shadow = true) { const m = new THREE.Mesh(geo, mat); m.castShadow = shadow; m.receiveShadow = true; this.group.add(m); return m; }
 
   // ---------------------------------------------------------------- buildings
   _buildings() {
     const Y = this.Y, chunks = new Map(), mat = this.wall = facadeMaterial(this.night); this.mats.push(mat);
-    let apex = null;
+    let apex = null; const gilt = new Buf(), GOLD = [1.0, 0.72, 0.2];
     for (const b of this.data.buildings) {
       const n = b.p.length / 2, X = new Float64Array(n), Z = new Float64Array(n); let area = 0, cx = 0, cz = 0, g0 = Infinity, g1 = -Infinity;
       for (let i = 0; i < n; i++) { X[i] = b.p[i * 2] / 10; Z[i] = b.p[i * 2 + 1] / 10; cx += X[i]; cz += Z[i]; const y = Y(X[i], Z[i]); if (y < g0) g0 = y; if (y > g1) g1 = y; }
@@ -163,30 +167,34 @@ export class City {
       for (let i = 0; i < n; i++) { const j = (i + 1) % n; area += X[i] * Z[j] - X[j] * Z[i]; }
       const sign = area < 0 ? 1 : -1;       // which way the outside lies as the outline is walked
       const key = KEY(Math.floor(cx / 256), Math.floor(cz / 256)); let B = chunks.get(key); if (!B) chunks.set(key, B = new Buf());
-      const st = b.s, tints = TINT[st] || TINT[1], col = tints[b.c % tints.length], seed = b.c;
+      const st = b.s, tints = TINT[st] || TINT[1], col = b.r === "obelisk" ? [0.47, 0.47, 0.45] : tints[b.c % tints.length], seed = b.c;      // the monument is grey granite
       const rh = b.rh || 0, base = b.m ? g1 + b.m : g0 - 0.6, top = g1 + b.h, eave = top - rh;
-      const solid = !b.m || b.m < 2.5, blank = st === 6 && b.c % 3 === 0 ? 0 : 1;
+      const solid = !b.m || b.m < 2.5, blank = b.r === "obelisk" || (st === 6 && b.c % 3 === 0) ? 0 : b.o ? 2 : 1;
+      // an obelisk draws in as it rises
+      const tp = b.r === "obelisk" ? 0.5 : 1, TX = i => cx + (X[i] - cx) * tp, TZ = i => cz + (Z[i] - cz) * tp;
       let u = 0; B.h = eave - g1;
       for (let i = 0; i < n; i++) {
         const j = (i + 1) % n, dx = X[j] - X[i], dz = Z[j] - Z[i], l = Math.hypot(dx, dz); if (l < 0.05) continue;
         const nx = -dz / l * sign, nz = dx / l * sign;
-        B.quad([X[i], base, Z[i]], [X[j], base, Z[j]], [X[j], eave, Z[j]], [X[i], eave, Z[i]], col, st, seed, l > 2.2 ? blank : 0,
+        B.quad([X[i], base, Z[i]], [X[j], base, Z[j]], [TX(j), eave, TZ(j)], [TX(i), eave, TZ(i)], col, st, seed, l > 2.2 ? blank : 0,
           [u, base - g1], [u + l, base - g1], [u + l, eave - g1], [u, eave - g1], nx, 0, nz);
         if (solid) this._seg(X[i], Z[i], X[j], Z[j], nx, nz, top);
         u += l;
       }
       // the roof
-      const shape = b.r, house = st === 4, rc = shape === "dome" || shape === "onion" ? [0.34, 0.37, 0.39] : st === 5 && shape ? col : house ? SHINGLE[b.c % 4] : ROOF[b.c % 4];
-      const uv = [0, 0], P = i => [X[i], eave, Z[i]];
-      if (shape === "pyramidal" || shape === "cone") {
-        const a = [cx, top, cz]; for (let i = 0; i < n; i++) { const j = (i + 1) % n; B.tri(P(i), P(j), a, rc, STYLE_ROOF, seed, 0, uv, uv, uv, (X[i] + X[j]) / 2 - cx, 1, (Z[i] + Z[j]) / 2 - cz); }
+      const shape = b.r, house = st === 4, rc = (shape === "dome" || shape === "onion" ? [0.34, 0.37, 0.39] : st === 5 && shape ? col : house || (b.o && shape) ? SHINGLE[b.c % 4] : ROOF[b.c % 4]).slice();
+      const uv = [0, 0], P = i => [TX(i), eave, TZ(i)];
+      // the State House dome and the lantern on it are gilded
+      const gold = b.k === "statehouse" && (shape === "dome" || (shape === "pyramidal" && Math.abs(area) < 60)), RB = gold ? gilt : B; if (gold) rc[0] = GOLD[0], rc[1] = GOLD[1], rc[2] = GOLD[2];
+      if (shape === "pyramidal" || shape === "cone" || shape === "obelisk") {
+        const a = [cx, top, cz]; for (let i = 0; i < n; i++) { const j = (i + 1) % n; RB.tri(P(i), P(j), a, rc, STYLE_ROOF, seed, 0, uv, uv, uv, (X[i] + X[j]) / 2 - cx, 1, (Z[i] + Z[j]) / 2 - cz); }
         if (b.k === "temple" && (!apex || top > apex[1])) apex = a;
       } else if (shape === "dome" || shape === "onion") {
         const K = 6; let prev = null;
         for (let k = 0; k <= K; k++) {
           const a = k / K * Math.PI / 2, sc = Math.cos(a) * (shape === "onion" ? 1 + 0.35 * Math.sin(a * 2) : 1), y = eave + Math.sin(a) * rh, ring = [];
           for (let i = 0; i < n; i++) ring.push([cx + (X[i] - cx) * sc, y, cz + (Z[i] - cz) * sc]);
-          if (prev) for (let i = 0; i < n; i++) { const j = (i + 1) % n; B.quad(prev[i], prev[j], ring[j], ring[i], rc, STYLE_ROOF, seed, 0, uv, uv, uv, uv, X[i] + X[j] - 2 * cx, 0.6 + k, Z[i] + Z[j] - 2 * cz); }
+          if (prev) for (let i = 0; i < n; i++) { const j = (i + 1) % n; RB.quad(prev[i], prev[j], ring[j], ring[i], rc, STYLE_ROOF, seed, 0, uv, uv, uv, uv, X[i] + X[j] - 2 * cx, 0.6 + k, Z[i] + Z[j] - 2 * cz); }
           prev = ring;
         }
       } else if (shape === "gabled" || shape === "hipped") {
@@ -218,6 +226,7 @@ export class City {
       }
     }
     for (const B of chunks.values()) if (B.p.length) this._add(B.geometry(), mat);
+    if (gilt.p.length) { const gm = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.55, roughness: 0.3, emissive: 0x3a2600 }); this.mats.push(gm); this._add(gilt.geometry(), gm); }
     // the gilded figure on the temple's tallest spire
     if (apex) {
       const gold = new THREE.MeshStandardMaterial({ color: 0xd9a520, metalness: 1, roughness: 0.28 }); this.mats.push(gold);
@@ -236,10 +245,10 @@ export class City {
       const h = w.h, p = w.p;
       for (let i = 0; i + 3 < p.length; i += 2) {
         const ax = p[i] / 10, az = p[i + 1] / 10, bx = p[i + 2] / 10, bz = p[i + 3] / 10, l = Math.hypot(bx - ax, bz - az); if (l < 0.2) continue;
-        const nx = -(bz - az) / l * T, nz = (bx - ax) / l * T, y0 = Math.min(Y(ax, az), Y(bx, bz)) - 0.4, y1 = Math.max(Y(ax, az), Y(bx, bz)) + h;
+        const nx = -(bz - az) / l * T, nz = (bx - ax) / l * T, y0 = w.k === "rail" && this.data.water ? this.data.water.y - 0.4 : Math.min(Y(ax, az), Y(bx, bz)) - 0.4, y1 = Math.max(Y(ax, az), Y(bx, bz)) + h;
         for (const sd of [-1, 1]) {
           const a = [ax + nx * sd, y0, az + nz * sd], b = [bx + nx * sd, y0, bz + nz * sd], c = [bx + nx * sd, y1, bz + nz * sd], d = [ax + nx * sd, y1, az + nz * sd];
-          B.quad(a, b, c, d, col, 5, 3, 0, [0, 0], [l, 0], [l, h], [0, h], nx * sd, 0, nz * sd);
+          B.quad(a, b, c, d, col, 5, 3, 0, [0, y0 - y1 + h], [l, y0 - y1 + h], [l, h], [0, h], nx * sd, 0, nz * sd);
           if (sd > 0) this._seg(a[0], a[2], b[0], b[2], nx / T, nz / T, y1); else this._seg(b[0], b[2], a[0], a[2], -nx / T, -nz / T, y1);
         }
         B.quad([ax - nx, y1, az - nz], [bx - nx, y1, bz - nz], [bx + nx, y1, bz + nz], [ax + nx, y1, az + nz], col, STYLE_ROOF, 3, 0, [0, 0], [0, 0], [0, 0], [0, 0], 0, 1, 0);
@@ -282,7 +291,91 @@ export class City {
     }
   }
 
+  // ---------------------------------------------------------------- the harbour and the river
+  _water() {
+    const W = this.data.water; if (!W) return; const p = [];
+    for (const w of W.polys) {
+      const ring = f => { const a = []; for (let i = 0; i < f.length; i += 2) a.push(new THREE.Vector2(f[i] / 10, f[i + 1] / 10)); return a; };
+      const o = ring(w.o), holes = w.h.map(ring), all = o.concat(...holes);
+      for (const f of THREE.ShapeUtils.triangulateShape(o, holes)) {
+        const a = all[f[0]], b = all[f[1]], d = all[f[2]], up = (b.x - a.x) * (d.y - a.y) - (b.y - a.y) * (d.x - a.x) < 0;
+        for (const v of up ? [a, b, d] : [a, d, b]) p.push(v.x, W.y, v.y);
+      }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(p), 3));
+    const nrm = new Float32Array(p.length); for (let i = 1; i < nrm.length; i += 3) nrm[i] = 1; g.setAttribute("normal", new THREE.BufferAttribute(nrm, 3));
+    const mat = new THREE.MeshStandardMaterial({ color: 0x1f4254, roughness: 0.16, metalness: 0.25 }); this.mats.push(mat);
+    this._add(g, mat, false);
+  }
+
+  // ---------------------------------------------------------------- slate headstones in the burying grounds
+  _stones() {
+    const T = this.data.stones; if (!T || !T.length) return; const Y = this.Y, n = T.length / 2;
+    const geo = new THREE.BoxGeometry(0.5, 0.72, 0.08); { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) p.setX(i, p.getX(i) * 0.86); geo.translate(0, 0.3, 0); }
+    const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }); this.mats.push(mat); this.geos.push(geo);
+    const m = new THREE.InstancedMesh(geo, mat, n), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = new THREE.Vector3(), Pv = new THREE.Vector3(), C = new THREE.Color();
+    for (let i = 0; i < n; i++) {
+      const x = T[i * 2] / 10, z = T[i * 2 + 1] / 10, h1 = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453, r1 = h1 - Math.floor(h1), h2 = Math.sin(x * 39.34 + z * 11.13) * 24634.63, r2 = h2 - Math.floor(h2);
+      E.set((r1 - 0.5) * 0.22, 0.4 + (r2 - 0.5) * 0.3, (r2 - 0.5) * 0.16); Q.setFromEuler(E);
+      M.compose(Pv.set(x, Y(x, z) + 0.06, z), Q, S.set(0.8 + r1 * 0.5, 0.6 + r2 * 0.6, 1)); m.setMatrixAt(i, M);
+      const v = 0.05 + 0.08 * r1; m.setColorAt(i, C.setRGB(v, v * 1.03, v * 1.06));
+    }
+    m.frustumCulled = false; m.castShadow = !this.low; m.receiveShadow = true; this.group.add(m);
+  }
+
+  // ---------------------------------------------------------------- a frigate at her berth (USS Constitution)
+  _ships() {
+    const W = this.data.water; if (!this.data.ships || !W) return;
+    const black = new THREE.MeshStandardMaterial({ color: 0x0c0c0d, roughness: 0.6 }), white = new THREE.MeshStandardMaterial({ color: 0xe6e2d6, roughness: 0.8 }), wood = new THREE.MeshStandardMaterial({ color: 0x8a6a3e, roughness: 0.85 }),
+      spar = new THREE.MeshStandardMaterial({ color: 0xb48a4e, roughness: 0.7 }), copper = new THREE.MeshStandardMaterial({ color: 0x5a3a26, roughness: 0.7 }), rope = new THREE.LineBasicMaterial({ color: 0x1a1612 });
+    this.mats.push(black, white, wood, spar, copper, rope);
+    for (const sh of this.data.ships) {
+      const L = Math.min(sh.len, 64), Bm = Math.min(sh.beam, 13.4) / 2, g = new THREE.Group(); g.position.set(sh.x, W.y, sh.z); g.rotation.y = sh.rot;
+      // the hull: half-breadths along her length, bluff at the bow, drawn in at the stern
+      const N = 22, half = t => Bm * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(t * 2 - 1), t > 0.5 ? 2.6 : 3.4)), 0.55) * (t < 0.12 ? 0.82 + t * 1.5 : 1), zAt = t => (t - 0.5) * L;
+      const sheer = t => 0.9 * Math.pow(Math.abs(t * 2 - 1), 2);            // the deck rises toward the ends
+      const bands = [[-1.2, 0.5, copper, 0.82], [0.5, 2.5, black, 1], [2.5, 3.5, white, 1.02], [3.5, 5.6, black, 1]];
+      for (const [y0, y1, mat, fl] of bands) {
+        const p = [];
+        for (let i = 0; i < N; i++) for (const sd of [-1, 1]) {
+          const t0 = i / N, t1 = (i + 1) / N, a0 = half(t0) * sd, a1 = half(t1) * sd, k0 = y0 < 0 ? 0.7 : fl, s0 = y1 > 5 ? sheer(t0) : 0, s1 = y1 > 5 ? sheer(t1) : 0;
+          const q = [[a0 * k0, y0, zAt(t0)], [a1 * k0, y0, zAt(t1)], [a1 * fl, y1 + s1, zAt(t1)], [a0 * fl, y1 + s0, zAt(t0)]];
+          for (const k of sd > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) p.push(q[k][0], q[k][1], q[k][2]);
+        }
+        const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(p), 3)); geo.computeVertexNormals();
+        const m = new THREE.Mesh(geo, mat); m.castShadow = true; mat.side = THREE.DoubleSide; g.add(m);
+      }
+      // gun ports along the white band, the deck
+      { const port = new THREE.BoxGeometry(0.12, 0.62, 0.74), n = 15, im = new THREE.InstancedMesh(port, black, n * 2), M = new THREE.Matrix4(); this.geos.push(port);
+        for (let i = 0; i < n; i++) for (const sd of [-1, 1]) { const t = 0.17 + i / (n - 1) * 0.66; M.makeTranslation(half(t) * 1.02 * sd, 3.0, zAt(t)); im.setMatrixAt(i * 2 + (sd > 0 ? 1 : 0), M); }
+        im.frustumCulled = false; g.add(im);
+        const dk = new THREE.Shape(); for (let i = 0; i <= N; i++) { const t = i / N; if (i) dk.lineTo(half(t) * 0.96, zAt(t)); else dk.moveTo(half(t) * 0.96, zAt(t)); } for (let i = N; i >= 0; i--) dk.lineTo(-half(i / N) * 0.96, zAt(i / N));
+        const dg = new THREE.ShapeGeometry(dk); dg.rotateX(Math.PI / 2); const d = new THREE.Mesh(dg, wood); d.position.y = 4.9; wood.side = THREE.DoubleSide; g.add(d); }
+      // three masts, their yards with the sails furled, the tops, the bowsprit
+      const lines = [], cyl = (r0, r1, len, mat) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, len, 8), mat); c.castShadow = true; return c; };
+      for (const [t, H] of [[0.74, 50], [0.45, 56], [0.2, 43]]) {
+        const z = zAt(t), mast = cyl(0.48, 0.14, H, spar); mast.position.set(0, 4.9 + H / 2, z); g.add(mast);
+        [[0.3, 27], [0.55, 21], [0.76, 15], [0.9, 10]].forEach(([f, wd], k) => {
+          const y = 4.9 + H * f, yard = cyl(0.17, 0.17, wd, spar); yard.rotation.z = Math.PI / 2; yard.position.set(0, y, z + 0.5); g.add(yard);
+          const sail = cyl(0.3, 0.3, wd * 0.86, white); sail.rotation.z = Math.PI / 2; sail.position.set(0, y + 0.36, z + 0.5); g.add(sail);
+          lines.push(-wd / 2, y, z + 0.5, 0, 4.9 + H * Math.min(1, f + 0.16), z, wd / 2, y, z + 0.5, 0, 4.9 + H * Math.min(1, f + 0.16), z);
+          if (k < 2) { const top = new THREE.Mesh(new THREE.BoxGeometry(3.4 - k, 0.18, 2.6 - k * 0.6), black); top.position.set(0, y + 2.2, z); g.add(top); }
+        });
+        // shrouds down to the sides, a stay forward
+        for (const sd of [-1, 1]) for (let k = -1; k <= 1; k++) lines.push(half(t) * sd, 5.3, z - 2.2 + k * 1.3, sd * 1.2, 4.9 + H * 0.34, z);
+        lines.push(0, 4.9 + H, z, 0, 5.6, Math.min(L / 2 + 14, z + H * 0.62));
+      }
+      { const bl = 25, tilt = 0.36, b = cyl(0.42, 0.16, bl, spar); b.rotation.x = Math.PI / 2 - tilt; b.position.set(0, 5.6 + Math.sin(tilt) * bl / 2, L / 2 - 3 + Math.cos(tilt) * bl / 2); g.add(b); }
+      const lg = new THREE.BufferGeometry(); lg.setAttribute("position", new THREE.BufferAttribute(new Float32Array(lines), 3)); g.add(new THREE.LineSegments(lg, rope));
+      // the ensign at the stern
+      { const fl = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 2.4), new THREE.MeshBasicMaterial({ map: canvasTex(64, 36, x => { for (let i = 0; i < 13; i++) { x.fillStyle = i % 2 ? "#e9e6df" : "#a3202a"; x.fillRect(0, i * 36 / 13, 64, 36 / 13 + 0.5); } x.fillStyle = "#1c2a5a"; x.fillRect(0, 0, 26, 19.5); }), side: THREE.DoubleSide }));
+        this.mats.push(fl.material); this.texs.push(fl.material.map); fl.rotation.y = Math.PI / 2; fl.position.set(0, 11.2, -L / 2 - 1.6); g.add(fl); const st = cyl(0.07, 0.05, 8, spar); st.position.set(0, 9, -L / 2 + 0.4); st.rotation.x = -0.25; g.add(st); }
+      this.group.add(g);
+    }
+  }
+
   // ---------------------------------------------------------------- what is painted on the streets, and the rails
+
   _paint() {
     const Y = this.Y, chunks = new Map(), o = {}, q = {};
     const WHITE = [0.82, 0.82, 0.78], YELLOW = [0.85, 0.6, 0.06], STEEL = [0.5, 0.5, 0.52], BED = [0.2, 0.2, 0.2];
@@ -332,8 +425,8 @@ export class City {
 
   // ---------------------------------------------------------------- street trees
   _trees() {
-    const Y = this.Y, T = this.data.trees, cells = new Map();
-    for (let i = 0; i < T.length; i += 2) { const x = T[i] / 10, z = T[i + 1] / 10, k = KEY(Math.floor(x / 512), Math.floor(z / 512)); let c = cells.get(k); if (!c) cells.set(k, c = []); c.push(x, z); }
+    const Y = this.Y, T = this.data.trees, cells = new Map(), soft = this.data.soft ? this.data.soft.trees : undefined;      // from `soft` on they stand on the walked route: drawn, not solid
+    for (let i = 0; i < T.length; i += 2) { const x = T[i] / 10, z = T[i + 1] / 10, k = KEY(Math.floor(x / 512), Math.floor(z / 512)); let c = cells.get(k); if (!c) cells.set(k, c = []); c.push(x, z, soft === undefined || i / 2 < soft ? 1 : 0); }
     // a crown is a few lumps run together, darker underneath where the light does not reach
     const crown = new THREE.BufferGeometry();
     { const P = [], C = [], lumps = [[0, 0, 0, 1, this.low ? 0 : 1], [0.55, -0.18, 0.2, 0.68, 0], [-0.5, -0.1, -0.3, 0.72, 0], [0.05, 0.42, -0.1, 0.66, 0], [-0.1, -0.22, 0.55, 0.6, 0]];
@@ -349,15 +442,15 @@ export class City {
     this.geos = [crown, trunk];
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), Pv = new THREE.Vector3(), C = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
     for (const c of cells.values()) {
-      const n = c.length / 2, a = new THREE.InstancedMesh(crown, leaf, n), b = new THREE.InstancedMesh(trunk, bark, n);
+      const n = c.length / 3, a = new THREE.InstancedMesh(crown, leaf, n), b = new THREE.InstancedMesh(trunk, bark, n);
       let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity, y0 = Infinity, y1 = -Infinity;
       for (let i = 0; i < n; i++) {
-        const x = c[i * 2], z = c[i * 2 + 1], h1 = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453, r1 = h1 - Math.floor(h1), h2 = Math.sin(x * 39.34 + z * 11.13) * 24634.63, r2 = h2 - Math.floor(h2);
+        const x = c[i * 3], z = c[i * 3 + 1], h1 = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453, r1 = h1 - Math.floor(h1), h2 = Math.sin(x * 39.34 + z * 11.13) * 24634.63, r2 = h2 - Math.floor(h2);
         const y = Y(x, z) + 0.08, H = 5.5 + 5 * r1, cr = 1.5 + 1.5 * r2, th = H - cr * 1.25;
         Q.setFromAxisAngle(up, r1 * 6.28); M.compose(Pv.set(x, y + th + cr * 0.8, z), Q, S.set(cr, cr * 1.05, cr)); a.setMatrixAt(i, M);
         M.compose(Pv.set(x, y - 0.2, z), Q, S.set(1 + r2, th + cr * 0.6, 1 + r2)); b.setMatrixAt(i, M);
         a.setColorAt(i, C.setRGB(0.07 + 0.07 * r2, 0.17 + 0.09 * r1, 0.035 + 0.03 * r2));
-        this._dot(x, z, 0.24, y + 3);
+        if (c[i * 3 + 2]) this._dot(x, z, 0.24, y + 3);
         x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); y0 = Math.min(y0, y); y1 = Math.max(y1, y + H);
       }
       const sph = new THREE.Sphere(new THREE.Vector3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2 + 5);
@@ -378,7 +471,7 @@ export class City {
       if (st.w < 12.5) continue; const L = new Line(st.p), a = Math.min(st.a, L.len * 0.45) + 9, b = L.len - Math.min(st.b, L.len * 0.45) - 9;
       for (const sd of st.o ? [1] : [-1, 1]) for (let s = a; s + 6 < b; s += 6.3) {
         const h = Math.sin(st.p[0] * 0.129 + st.p[1] * 0.782 + s * 3.77 + sd) * 43758.5453, r = h - Math.floor(h); if (r > 0.42) continue;
-        L.at(s + 2.6, sd * (st.w / 2 - 1.15), o);
+        L.at(s + 2.6, sd * (st.w / 2 - 1.15), o); if (this._onRoute(o.x, o.z)) continue;
         const k = KEY(Math.floor(o.x / 512), Math.floor(o.z / 512)); let c = cells.get(k); if (!c) cells.set(k, c = [[], [], []]);
         const r2 = r / 0.42, kind = r2 < 0.45 ? 0 : r2 < 0.82 ? 1 : 2;
         c[kind].push(o.x, o.z, Math.atan2(-o.tx * sd, -o.tz * sd), Math.floor(r2 * 97) % PAINT.length);
@@ -402,7 +495,7 @@ export class City {
     { const n = D.lamps.length / 2, pole = new THREE.CylinderGeometry(0.06, 0.1, 4.3, 6); pole.translate(0, 2.15, 0);
       const globe = new THREE.MeshBasicMaterial({ color: this.night > 0.5 ? 0xfff2cc : 0xe9e6da }); this.mats.push(globe);
       const a = inst(pole, dark, n), b = inst(new THREE.SphereGeometry(0.27, 10, 8), globe, n);
-      for (let i = 0; i < n; i++) { const x = D.lamps[i * 2] / 10, z = D.lamps[i * 2 + 1] / 10, y = Y(x, z) + KERB_Y; M.makeTranslation(x, y, z); a.setMatrixAt(i, M); M.makeTranslation(x, y + 4.5, z); b.setMatrixAt(i, M); this._dot(x, z, 0.14, y + 4.6); } }
+      for (let i = 0; i < n; i++) { const x = D.lamps[i * 2] / 10, z = D.lamps[i * 2 + 1] / 10, y = Y(x, z) + KERB_Y; M.makeTranslation(x, y, z); a.setMatrixAt(i, M); M.makeTranslation(x, y + 4.5, z); b.setMatrixAt(i, M); if (!D.soft || i < D.soft.lamps) this._dot(x, z, 0.14, y + 4.6); } }
     // traffic lights: a mast on the kerb, an arm out over the street, a head on the end of it
     { const n = D.signals.length / 4, H = 6.3;
       const pole = new THREE.CylinderGeometry(0.1, 0.15, H + 0.3, 6); pole.translate(0, (H + 0.3) / 2, 0);
@@ -463,15 +556,31 @@ export class City {
 
   // ---------------------------------------------------------------- the tour: arrows on the street to follow
   _guide() {
-    const w = this.world, Y = this.Y, p = [], o = {};
+    const w = this.world, Y = this.Y, p = [], o = {}, D = this.data;
+    // on a walked route the line runs over pavements and squares as well as streets: `lift` says which, 2 m apart
+    const up = s => { if (!D.lift) return 0.06; const i = Math.min(D.lift.length - 2, Math.max(0, Math.floor(s / 2))), u = Math.min(1, Math.max(0, s / 2 - i)), H = [0.06, 0.15, KERB_Y + 0.05]; return H[D.lift[i]] * (1 - u) + H[D.lift[i + 1]] * u; };
     for (let s = 20; s < w.length - 6; s += 13) {
-      w.pathAt(s, o); const x = o.x, z = o.z, tx = o.hx, tz = o.hz, nx = -tz, nz = tx;
-      const P = (a, b) => { const X = x + tx * a + nx * b, Z = z + tz * a + nz * b; p.push(X, Y(X, Z) + 0.06, Z); };
+      w.pathAt(s, o); const x = o.x, z = o.z, tx = o.hx, tz = o.hz, nx = -tz, nz = tx, dy = up(s) + (D.line ? 0.03 : 0);
+      const P = (a, b) => { const X = x + tx * a + nx * b, Z = z + tz * a + nz * b; p.push(X, Y(X, Z) + dy, Z); };
       for (const sd of [-1, 1]) { P(1.1, 0); P(-0.2, sd * 1.15); P(-0.75, sd * 1.15); P(1.1, 0); P(-0.75, sd * 1.15); P(0.5, 0); }
     }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(p), 3));
     const mat = new THREE.MeshBasicMaterial({ color: 0xffb02e, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }); this.mats.push(mat);
     const m = new THREE.Mesh(g, mat); m.renderOrder = 2; this.group.add(m);
+    if (D.line !== "brick") return;
+    // the Freedom Trail's own mark: a line of red brick set in the ground from end to end
+    const q = [], uv = []; let pl = null, pr = null, ps = 0;
+    for (let s = 0; s <= w.length; s += 1.5) {
+      w.pathAt(s, o); const nx = -o.hz * 0.26, nz = o.hx * 0.26, dy = up(s) - 0.02, l = [o.x - nx, Y(o.x - nx, o.z - nz) + dy, o.z - nz], r = [o.x + nx, Y(o.x + nx, o.z + nz) + dy, o.z + nz];
+      if (pl) { for (const v of [pl, l, r, pl, r, pr]) q.push(v[0], v[1], v[2]); uv.push(0, ps, 0, s, 1, s, 0, ps, 1, s, 1, ps); }
+      pl = l; pr = r; ps = s;
+    }
+    const tex = canvasTex(32, 64, x => { x.fillStyle = "#4a1a12"; x.fillRect(0, 0, 32, 64); for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { const v = 120 + ((i * 7 + j * 13) % 5) * 9; x.fillStyle = "rgb(" + v + "," + (v * 0.3 | 0) + "," + (v * 0.22 | 0) + ")"; x.fillRect(j * 16 + 1, i * 16 + 1, 14, 14); } });
+    tex.repeat.set(1, 1 / 0.42); this.texs.push(tex);
+    const bg = new THREE.BufferGeometry(); bg.setAttribute("position", new THREE.BufferAttribute(new Float32Array(q), 3)); bg.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(uv), 2));
+    const nrm = new Float32Array(q.length); for (let i = 1; i < nrm.length; i += 3) nrm[i] = 1; bg.setAttribute("normal", new THREE.BufferAttribute(nrm, 3));
+    const bm = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 }); this.mats.push(bm);
+    const line = new THREE.Mesh(bg, bm); line.receiveShadow = true; line.renderOrder = 1; this.group.add(line);
   }
 
   // ---------------------------------------------------------------- what is solid
@@ -506,10 +615,28 @@ export class City {
     if (hit > 1.5) v._hit((hit - 1.5) * 4, "wall");
   }
 
+  // How far along the line from the rig (ax, az) to the camera (bx, bz, at height y) the view stays clear of walls: 1 for
+  // all of it, less where a wall taller than the camera stands in the way.
+  sight(ax, az, bx, bz, y) {
+    const dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz); if (len < 0.5) return 1; let best = 1, last = -1;
+    for (let d = 0; d <= len + 7.9; d += 8) {
+      const u = Math.min(1, d / len), k = KEY(Math.floor((ax + dx * u) / CELL), Math.floor((az + dz * u) / CELL)); if (k === last) continue; last = k;
+      const c = this.grid.get(k); if (!c) continue; const sg = c.seg;
+      for (let i = 0; i < sg.length; i += 7) {
+        if (sg[i + 6] < y + 0.3) continue;
+        const ex = sg[i + 2] - sg[i], ez = sg[i + 3] - sg[i + 1], den = dx * ez - dz * ex; if (Math.abs(den) < 1e-9) continue;
+        const t = ((sg[i] - ax) * ez - (sg[i + 1] - az) * ex) / den, q = ((sg[i] - ax) * dz - (sg[i + 1] - az) * dx) / den;
+        if (t > 0 && t < best && q >= 0 && q <= 1) best = t;
+      }
+    }
+    return best < 1 ? Math.max(0.22, best - 0.7 / len) : 1;
+  }
+
   // Once a frame: keep the rig out of the walls, run the lights, and keep track of the tour.
   step(game, dt) {
     const v = game.veh, w = this.world;
     if (!this.map && game.hud) this.map = new CityMap(game, this);      // the Map key, once the rig controls exist
+    if (this.data.line && game.markers && game.markers.lineMat.visible) game.markers.lineMat.visible = false;      // the brick line and its arrows mark the way here
     this.collide(v, game.rig.w * 0.55);
     if (game.convoy && game.convoy.veh && !game.convoy.remote) this.collide(game.convoy.veh, (game.convoyRig ? game.convoyRig.w : game.rig.w) * 0.55);
     this.t += dt; if ((this.t * 2 | 0) !== this._lt) { this._lt = this.t * 2 | 0; this._lights(); }
