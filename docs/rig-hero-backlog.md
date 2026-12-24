@@ -21,9 +21,8 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
       speed" in `docs/rig-hero.md`.
 - [x] Off road at speed, second half (real ground): done 2026-12-24, see "Off road at speed on real ground" in
       `docs/rig-hero.md`. Landing in a bend no longer trips the rig.
-- [ ] Charging a ledge at 15 to 20 mph with the wheel hard over still rolls a rig slowly onto its side (Hell's Revenge
-      metre 3408). It is below the speed where the aids work. Decide whether that is right or whether the aids
-      should reach lower when the rig is already leaning.
+- [x] Charging a ledge at 15 to 20 mph with the wheel hard over rolled a rig slowly onto its side. Done 2026-12-24
+      (run 9): the two-wheel guard now reaches down to a jog (`TIP_SLOW`). See "Tipping at a jog" in `docs/rig-hero.md`.
 - [x] Crawling: wheel placement feedback. Looked at 2026-12-24: the wheel diagram, the coach's hints, the scrub sound
       and grip lost to wheelspin (`drop`) were already there; on a phone the diagram was too faint to read, so a lifted
       wheel is now ringed in amber and a spinning one glows red, and the diagram is a little bigger.
@@ -68,3 +67,5 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 - 2026-12-24 10:40 Denver (Matt's asks): tyre and lift scales replace 40s With a Lift; live garage picture. Checks: rig card, models, syntax, types, online, change rig.
 - 2026-12-24 10:55 Denver (Matt's ask): banking and kerbs on both circuits. Checks: Karussell at 60 mph, Le Mans at 90 mph, rail hits, syntax.
 - 2026-12-24 10:10 Denver (hourly run 7): handbrake turn. Locked rear tyres slide (HB_MU): GT3 RS at 40 mph 167 to 187 degrees, Wrangler 186 to 193, 180 in 1.8 s; no roll to 80 mph. Checks: rig card, obstacles t34 5/5, all-trails t34, syntax, types.
+- 2026-12-24 11:35 Denver (hourly run 8, with Matt's driving-feel asks): steering per rig and no weave at the limit (Wrangler full lock at 70 mph: yaw overshoot 92% to 37%; at 30% stick 117% to 0%), body nod, soft tyre limit above trail pace, engine braking by gear (Wrangler lift-off at 30 mph: 0.15 g in 5th, 0.22 g held in 3rd), tyre types, quick air, Nitrous key, Thrusters. Checks: rig card, obstacles t34 5/5, all-trails t34, models, engine sound, syntax, types, quarter mile 12.95 s at 103 mph.
+- 2026-12-24 12:00 Denver (hourly run 9): tipping at a jog. Full lock across slickrock at 12 to 22 mph from four spots on Hell's Revenge, 32 runs a rig: Jimny on its side 8 times before, 2 after; Wrangler and Bronco 0 before and after. Checks: rig card, obstacles t34 5/5, all-trails t34, handbrake turn, syntax, types.

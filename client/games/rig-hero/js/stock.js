@@ -85,6 +85,11 @@ export const STOCK = {
   "ford-f150-raptor-r": { ranges: PT, rl: true, lsd: true, turn: true, crawl: true, modes: true, tcs: true, has: "Two-speed automatic four-wheel-drive transfer case (2.64:1 low), locking rear differential, Trail Control, Trail Turn Assist, Trail 1-Pedal Drive. No front locker.",
     src: "Ford 2024 Raptor and Raptor R technical specifications: \"electronic locking rear differential with 4.10 axle\", \"Trail Control, Trail 1 Pedal Drive, Trail Turn Assist\"", unsure: "the 2H position and the Torsen front differential are from memory" }
 };
+// Rigs from the rig model thread (PR 18)
+STOCK["toyota-supra-mk4"] = { ranges: RWD, lsd: true, tcs: true, has: "Front engine, rear-wheel drive with a torque-sensing limited-slip differential and traction control.",
+  src: "Toyota 1997 Supra New Car Features: \"a worm gear type torque-sensing LSD is used on the model with the 2JZ-GTE engine and manual transmission\"", unsure: "rear-wheel drive and the turbo's traction control (TRAC) are from memory" };
+STOCK["cherry-bomb"] = { ranges: RWD, lsd: true, has: "Front engine, rear-wheel drive with a locking rear differential, as a stock car has. No driver aids.",
+  src: "this game's own car (see rigs.js)", unsure: "everything: the car is invented; a typical stock car's layout is used" };
 // The Batpod drives its one rear tyre.
 STOCK.batpod = { ranges: RWD, has: "One driven rear tyre.", src: "none", unsure: "everything" };
 

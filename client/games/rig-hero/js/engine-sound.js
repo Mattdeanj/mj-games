@@ -65,6 +65,10 @@ const TUNE = {
   "humvee":           { f: [70, 80], ring: 0.036, off: 0.1, vol: 1.05 },
   "jeep-wrangler-jl": { f: [78, 92], ring: 0.036, rasp: 0.36, off: 0.2, fm: [[100, 6, 1.1], [450, 4, 1.2]], pops: 0.6, vol: 1.1, lim: "soft" },    // the HEMI: deep, hard-edged
   "ford-bronco":      { f: [104, 112], rasp: 0.3, fm: [[260, 4, 1], [900, 2, 1.5]], pops: 0.35, tw: 0.8 },
+  // the Ranger Raptor shares the Bronco Raptor's 3.0 twin-turbo V6; the F-150 Raptor R has the Predator V8 in a truck's
+  // longer exhaust, so a little lower and softer than the GT500 swap voice
+  "ford-ranger-raptor": { f: [104, 112], rasp: 0.3, fm: [[260, 4, 1], [900, 2, 1.5]], pops: 0.4, tw: 0.8 },
+  "ford-f150-raptor-r": { f: [78, 92], rasp: 0.36, off: 0.18, fm: [[100, 5, 1.1], [430, 4, 1.2]], pops: 0.5, vol: 1.12, lim: "soft", open: 1.15 },
   "toyota-trd-pro":   { f: [124, 124], rasp: 0.2, tw: 0.8, vol: 0.85 },
   "lexus-gx":         { rasp: 0.15, tw: 0.6, vol: 0.85 },
   "suzuki-jimny":     { f: [140, 140], bright: 0.9, fm: [[600, 3, 1.5]], vol: 0.8 },                                                              // a small four working hard: a buzz
@@ -88,6 +92,10 @@ const TUNE = {
   // engines that only come as swaps (SWAPS in rigs.js)
   "cummins":          { f: [88, 88], ring: 0.028, fm: [[260, 5, 1.2]], tw: 1.5, vol: 1.05 },
   "amg-63":           { f: [80, 95], ring: 0.036, rasp: 0.4, off: 0.2, fm: [[110, 6, 1.1], [480, 4, 1.2]], pops: 0.7, vol: 1.15, lim: "soft", open: 1.2 },   // big, natural, a hard bark
+  // a stock car V8 on open side pipes: a hard-edged roar with a cam lope at idle; and the Supra as built, the 2JZ with
+  // its two small turbos: the same straight-six note as the built swap, quieter, less whistle, no anti-lag
+  "cherry-bomb":      { f: [92, 108], ring: 0.028, rasp: 0.6, bright: 0.8, edge: 0.9, lope: 0.4, off: 0.2, fm: [[125, 5, 1], [640, 4, 1.2]], pops: 0.7, vol: 1.2, lim: "soft", open: 1.35 },
+  "toyota-supra-mk4": { f: [120, 120], rasp: 0.25, bright: 0.8, edge: 0.9, fm: [[400, 4, 1.3], [1050, 3, 1.5]], howl: [900, 0.2], tw: 1, pops: 0.35, lim: "soft", open: 1.1 },
   "predator":         { f: [84, 98], rasp: 0.4, off: 0.18, fm: [[105, 5, 1.1], [460, 4, 1.2]], pops: 0.6, vol: 1.15, lim: "soft", open: 1.2 },
   "2jz":              { f: [120, 120], rasp: 0.3, bright: 0.85, edge: 1, fm: [[420, 4, 1.3], [1100, 4, 1.6]], howl: [900, 0.3], tw: 1.6, bov: "flutter", als: 0.3, pops: 0.7, lim: "hard", open: 1.5, vol: 1.15 },   // a big single turbo: whistle, flutter, a hard six
   // electric: motor note at rest (Hz), how fast it climbs with road speed, the gear mesh above it as a whole-number

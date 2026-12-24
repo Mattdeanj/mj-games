@@ -1252,9 +1252,11 @@ obviously, and upshift", "it'll kind of bog down if you're in too high of a gear
 
 - The "Manual" key is first among the gear keys (keyboard I). It is remembered (`settings.manual`). Electric rigs have one
   gear, so they have no key.
-- `js/shifter.js` builds the control. A box with a clutch pedal (`manual` in `js/gearbox.js`) gets an H gate with that
-  rig's number of gears: touch a slot or slide to it. Automatics, twin-clutch and sequential boxes get a lever: + up,
-  minus down (keys `.` and `,`). A swapped engine brings its box, so the shifter follows the swap.
+- `js/shifter.js` builds the control. Every rig gets an H gate with its own number of gears (touch a slot or slide to
+  it) and shifts and sounds like a manual while the mode is on, even if built as an automatic or twin-clutch (Matt: "most
+  of the rigs to have the H pattern gate, with the exception being like the F1 ... Pretty much everything else I'd like to
+  actually be a manual"): `Gearbox.gate`, `Gearbox.feel`. Only race sequential boxes (RB1, Batpod, the F1 V10 swap) keep
+  a lever: + up, minus down. Keys `.` and `,` change up and down on either. A swapped engine brings its box, so the shifter follows the swap.
 - `Gearbox.manual`: no changes by itself. At the redline the limiter holds the rig at that speed. Above first gear the
   engine gets no slipped-clutch help: it gives what its curve has at those revs through that gear's ratio, so a tall gear
   at low speed bogs (Jimny from rest in fifth: 9 mph after 5 s, against 28 in first). The clutch only keeps it from
@@ -1262,7 +1264,11 @@ obviously, and upshift", "it'll kind of bog down if you're in too high of a gear
   Reverse is still the held brake, and is its own short gear.
 - Where it sits (agreed with the build thread, whose Nitrous key has the right side): left edge above the gear keys in
   portrait, above the rig controls on a phone on its side and on a tablet.
-- My choices, not Matt's: no neutral and no stalling; skipping gears on the gate is allowed; low range is manual too
+- Neutral (Matt: "I want you to be able to put in neutral too"): the middle of the gate, or minus below first on a
+  lever. The engine revs freely and nothing drives. Smooth changes (Matt: "auto blipping the throttle if I'm trying to
+  downshift, and then getting off the throttle if I'm shifting"): a change up under throttle cuts the drive for the
+  0.3 s of the change, a change down slides the revs up to the lower gear with the blip sound.
+- My choices, not Matt's: no stalling; skipping gears on the gate is allowed; low range is manual too
   when the mode is on (first gear in low range is very short).
 
 ## Engine braking by gear
@@ -1273,6 +1279,63 @@ engine and gearbox state (`veh.box.x`, revs as a share of redline): `EB_MIN + EB
 60 mph: 0.10 g in 8th, 0.14 g held in 6th; at 30 mph 0.15 g in 5th, 0.22 g held in 3rd (figures include drag and
 rolling resistance). Dropping a gear in the manual mode now slows the rig, and the revs heard are the revs doing it.
 Low range is unchanged.
+
+## Combined build check, 12-24 (curves, gears, steering, tyres together)
+
+Quarter mile on the drag strip with the torque curves and gearbox driving the rig (`/tmp` script, flat out from the
+green): Wrangler 392 12.95 s at 103 mph through seven gears, GT3 RS 10.76 s at 123 mph, Jimny 17.99 s at 72 mph; no
+revs past the redline, upright throughout. Full-throttle runs to 110 mph: revs rise within each gear and fall only at
+a shift. Places loaded on the combined phone-copy build with no errors: t34, k2, k4, p1, k20, k21.
+Not built: haptics (a web page on an iPhone cannot vibrate the phone). Surface tug: a tyre sunk deeper on one side
+already drags that side (`rr` includes `sink / r`), so ruts pull the rig through the physics; nothing was added.
+
+## Tipping at a jog
+
+The roll aids fade in between 4 and 10 m/s, so a narrow rig turned hard across rough rock at 12 to 20 mph (5 to 9 m/s)
+had little of them and went over slowly. The second half of the guard, the one that lets the loaded tyres slide once
+the rig is already up on two wheels and still going over, now has its own fade from 2.5 to 5 m/s (`TIP_SLOW`). Crawling
+is untouched, and nothing changes for a rig with four wheels on the ground. Measured with full lock at 12, 15, 18 and
+22 mph, left and right, from four spots on Hell's Revenge (32 runs a rig): Jimny on its side 8 times before, 2 after
+(both at 22 mph); Wrangler and Bronco 0 before and after.
+### Manual shifting, second round (Matt, 2026-12-24 11:51 MT)
+
+His words: "we should include reverse and a small little rev readout ... a rev readout all the time for everything ... top
+center somewhere small"; "You can drop to first if restart or retry or skip back"; "let's go ahead and do each car's real
+ratios ... if you can't find it, just do what makes sense for that type of car"; "if you downshift, it just engine brakes
+like crazy to the top of that gear."
+
+- Real ratios: `BOX` in `js/gearbox.js` and `box` on each `SWAPS` entry now carry the gearbox's ratios (from memory of the
+  makers' figures; the Quattro, Delta S4, RB1, Batpod and Tumbler are estimates) and, where needed, the reference gear:
+  the one that reaches the redline at the rig's top speed. By default that is the last gear that is not an overdrive, so
+  trucks have real overdrives above it; sports and race cars top out in top gear. This holds in automatic mode too.
+  0 to 60 mph in automatic after the change: Wrangler 4.7 s, Jimny 11.9, GT3 RS 2.8, RB1 1.8 (before: 4.8, 11.6, 2.9, 1.9).
+- A change down always goes in. Past the redline (`Gearbox.over`) the engine holds the rig back at `OVER_REV_G` (0.5 g) in
+  `js/physics.js` until the speed is down to the top of that gear (Jimny, fifth to second at 74 mph: 60 mph in 1.4 s).
+- Reverse is gear -1: the last slot of the gate, or below neutral on a lever. It, and a forward gear from it, need the rig
+  under about 3 mph ("Stop first."). In manual mode the lever decides the direction (`Input.stick`): the gas always
+  drives, and holding the brake at a stop no longer selects reverse.
+- `Vehicle.place` calls `Gearbox.home()`: any retry, skip, reset or jump sets the lever to first.
+- Rev readout (`.revs`, built in `js/shifter.js`): the gear and a rev bar, red near the redline, glowing on the limiter.
+  Every rig, both modes. Top centre on tablets and desktop; on a phone the top row is full, so it sits just under it
+  beside the gauges (upright) or under the gauges (on its side).
+- Dyno chart (Matt: "have it as 1,000, and then for anything above 1,000, it expands to 1,500"): one scale for every
+  engine, with labelled lines, in `App.dyno`.
+
+Only with the wheel turned (`TIP_TURN`, 25% to 60% of lock). When the real gear ratios arrived, 4 low passed 2.5 m/s on the
+cross-axle test climb in `tests/mechanics.mjs`; a rig driven straight up it rocks onto two wheels from side to side, the
+guard took its side grip and the locked Wrangler slid off at 3 m instead of climbing 82 m. With the turn condition the
+climb is back to 82 m and the ledge test is 1 of 32 for the Jimny.
+
+## Monster truck tyres for any rig
+
+The garage's tyre scale ends in 66 in, Grave Digger's size (`TIRE_SIZES` in `js/rigs.js`; gear id `tire-66`). On a rig not built
+round them (`Vehicle.monster`): the track goes out until the tyres stand clear of the body (body width plus a tyre 36% as wide
+as it is tall, `MONSTER_W`), the axle and belly rise by the change in radius, the set weighs 9 kg more per inch like any size,
+and the axles are geared for the tyres so the rig pushes as hard as it would on 40s (my choice: without it a Jimny could not
+pull them; Grave Digger itself runs 21.8:1). The model draws its wheels at the physics' wheel positions, so it follows; the
+axles are shown heavier and in black on every rig, an open-wheel front included (`js/gear-looks.js`).
+Measured on the Le Mans straight: Wrangler track 1.64 to 2.60 m, clearance 0.33 to 0.72 m, 0 to 60 in 5.0 s stock and 5.4 s on
+66s; Jimny 53 mph after 15 s stock, 45 on 66s; none tips at full lock at 40 mph. The tyre type is still its own choice.
 
 ## Stock capability (owner's ask, 2026-12-24)
 
