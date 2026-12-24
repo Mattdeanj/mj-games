@@ -63,6 +63,8 @@ export class EngineVoice {
     this.lp.connect(this.sh2); this.sh2.connect(this.out);
     const nz = (type, f, q) => { const s = keep(ctx.createBufferSource()), fl = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noise; s.loop = true; fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.value = 0; s.connect(fl); fl.connect(g); g.connect(this.out); s.start(0, Math.random()); return [fl, g]; };
     [this.inf, this.ing] = nz("bandpass", 420, 0.9);                       // air going in
+    // A belt-driven blower: the rotors' whine (a note and the one above it, a hair apart so it beats) and the rush of air through them.
+    if (e.blower) { this.sc = [[1, "sawtooth"], [1.006, "sawtooth"], [2, "sine"]].map(([k, type]) => { const o = keep(ctx.createOscillator()), g = ctx.createGain(); o.type = type; g.gain.value = 0; o.connect(g); g.connect(this.scf || (this.scf = ctx.createBiquadFilter())); o.start(); return [o, g, k]; }); this.scf.type = "bandpass"; this.scf.Q.value = 1.4; this.scf.connect(this.out); [this.sf, this.sg] = nz("bandpass", 3000, 1.8); }
     if (e.air !== "na") { this.wh = (e.air === "twin" ? [1, 1.07] : [1]).map(k => { const o = keep(ctx.createOscillator()), g = ctx.createGain(); o.type = "sine"; g.gain.value = 0; o.connect(g); g.connect(this.out); o.start(); return [o, g, k]; }); [this.hf, this.hg] = nz("bandpass", 5200, 2.5); }
   }
   // rpm 0..1 of the rev range, load 0..1, sp road speed m/s
@@ -81,6 +83,12 @@ export class EngineVoice {
     this.gl.gain.setTargetAtTime(vol * Math.cos(x * 1.5708), t, 0.05); this.gh.gain.setTargetAtTime(vol * Math.sin(x * 1.5708) * 0.85, t, 0.05);
     this.lp.frequency.setTargetAtTime((diesel ? 520 : 380) + rpm * 2600 + load * (turbo ? 1700 : 3200), t, 0.05);
     this.inf.frequency.setTargetAtTime(300 + rpm * 1100, t, 0.06); this.ing.gain.setTargetAtTime(load * load * (carb ? 0.2 : 0.07) * (0.4 + rpm), t, 0.06);
+    if (this.sc) {
+      // geared to the crank, so the pitch is the revs and nothing else; it is there at idle and screams under load
+      const f = real * 0.4, a = (0.012 + Math.pow(load, 1.3) * 0.13) * (0.45 + rpm * 0.75);
+      for (const [o, g, k] of this.sc) { o.frequency.setTargetAtTime(f * k, t, 0.03); g.gain.setTargetAtTime(a * (k === 2 ? 0.5 : 0.6), t, 0.05); }
+      this.scf.frequency.setTargetAtTime(f * 1.5, t, 0.03); this.sf.frequency.setTargetAtTime(1800 + rpm * 2600, t, 0.05); this.sg.gain.setTargetAtTime(load * (0.3 + rpm) * 0.05, t, 0.05);
+    }
     if (turbo) {
       // boost builds a moment behind the throttle and falls away fast; the whistle rides it
       const want = load * Math.max(0, Math.min(1, (rpm - 0.12) / 0.3)); this.boost += (want - this.boost) * Math.min(1, dt / (want > this.boost ? (e.air === "twin" ? 0.3 : 0.45) : 0.12));

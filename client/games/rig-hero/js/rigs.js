@@ -94,7 +94,8 @@ export const ENGINES = {
   "gmc-hummer-ev":    { name: "three electric motors", lay: "ev" },
   "cybertruck":       { name: "three electric motors", lay: "ev" }
 };
-const SWAP = { name: "V8 swap, 6.2 L crate V8", lay: "v8", air: "na", fuel: "petrol", idle: 700, red: 6400, pops: true };
+// blower: the belt-driven supercharger the swap wears on the bonnet. It whines with the revs; there is no lag, so air stays "na".
+const SWAP = { name: "V8 swap, supercharged 6.2 L crate V8", lay: "v8", air: "na", blower: true, fuel: "petrol", idle: 700, red: 6400, pops: true };
 // The engine a rig has with this gear: the V8 Swap card replaces whatever burned fuel under the bonnet (turbos go with it).
 export function engineOf(rig, gearIds) { const e = ENGINES[rig.id] || SWAP, has = gearIds && (gearIds.has ? gearIds.has("v8-swap") : gearIds.indexOf("v8-swap") >= 0); return Object.assign({ id: rig.id + (has && e.lay !== "ev" ? "+v8" : "") }, has && e.lay !== "ev" ? SWAP : e); }
 // Rigs that have had the detailed model rebuild. The rest are greyed out on the rig screen until theirs is done.
