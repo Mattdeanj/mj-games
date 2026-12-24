@@ -401,7 +401,9 @@ export class TerrainView {
   _buildNear(tile, lod) {
     const w = this.world, N = w.NN, stride = 1 << lod, m = (N - 1) / stride + 1, x0 = tile.tx * w.NS, z0 = tile.tz * w.NS, h = tile.h, s = tile.s;
     const H = (i, j) => (i >= 0 && j >= 0 && i < N && j < N) ? h[j * N + i] : w.height(x0 + i, z0 + j);
-    const g = this._grid(m, w.NS, (i, j) => h[(j * stride) * N + i * stride], (col, o, i, j, ny0, mat, kls) => {
+    // where an obstacle is cut into the rock, the ground mesh drops out of the way and the obstacle's own mesh shows the cut
+    const open = w.featTiles && w.featTiles.has((tile.tx + 32768) * 65536 + (tile.tz + 32768)), X0 = tile.tx * w.NS, Z0 = tile.tz * w.NS;
+    const g = this._grid(m, w.NS, !open ? (i, j) => h[(j * stride) * N + i * stride] : (i, j) => { const c = w.cutNear(X0 + i * stride, Z0 + j * stride, 1.1); return h[(j * stride) * N + i * stride] + (c < -0.02 ? c - 0.3 : 0); }, (col, o, i, j, ny0, mat, kls) => {
       const I = i * stride, J = j * stride, e = stride;
       const hc = h[J * N + I], hl = H(I - e, J), hr = H(I + e, J), hu = H(I, J - e), hd = H(I, J + e);
       const ao = Math.max(0.6, Math.min(1.12, 1 + (hc - (hl + hr + hu + hd) / 4) * (0.9 / e)));
@@ -424,6 +426,16 @@ export class TerrainView {
     g.computeBoundingSphere();
     mesh.receiveShadow = true; mesh.castShadow = lod === 0;
     return mesh;
+  }
+
+  // For the obstacle shapes (scenery.js `Rocks`): they are drawn as this same ground, rock underfoot, so a ledge or a
+  // slot has the grain, colour, light and wet of the slickrock or granite it is cut from and no seam shows.
+  rockMaterial() { const m = this._material(true); m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -2; return m; }
+  shadeRock(col, mat, kls, k, x, z, ny, ao, tread) {
+    this._shade(col, k * 3, x, z, ROCK, tread, ny, ao, false);
+    const mm = MAT[ROCK], kk = KLS[ROCK], i4 = k * 4;
+    for (let c = 0; c < 4; c++) kls[i4 + c] = kk[c] * 255;
+    mat[i4] = mm[0] * 255; mat[i4 + 1] = mm[1] * 255; mat[i4 + 2] = mm[2] * 255; mat[i4 + 3] = tread * 255;
   }
 
   // Call every frame with the camera position: brings tiles in and out and picks their detail.

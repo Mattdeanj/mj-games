@@ -454,3 +454,18 @@ The owner wants no breaks or damage, so no card may depend on something failing.
   also scatters broken rock beside each obstacle. The driving line (within about 2 m of the centre) is unchanged.
 - Lockers (owner, 2026-12-23): rear locker works in any range including 2H; front locker in 4H and 4L. The Air Lockers
   card now means locking at any speed (without it, slow below 20 mph).
+
+## Carved obstacles, driving feel, logbook (owner approved 2026-12-23)
+- Shapes cut below the ground as well as standing on it (`CARVE` in `js/world.js`, 0.42 of a shape's height): a notch is a
+  slot whose floor is below grade, a ledge has a scoured hollow at its foot (same face height), twister bulges have holes
+  opposite, a slab's low side is worn down. `featAdd` is signed; `rockAt` = deepest cut + tallest rock; `cutAt`, `cutNear`.
+- Drawing a cut: near ground tiles a shape reaches (`world.featTiles`) drop their vertices under a cut (`_buildNear`), and
+  the shape's own mesh covers the cut and a 2.4 m strip round it. That mesh uses the ground's own material
+  (`TerrainView.rockMaterial`, `shadeRock`) so it has the same colour, photo grain, light, wet and tyre tracks: no seam.
+- After any change to shapes run every trail's `tests/obstacles.mjs`; lower what fails with
+  `node tools/rig-hero/obstacles-ease.mjs <trail> "<name>" 0.85` (`eased` is kept on the obstacle).
+- Feel: camera jolt from hits and rough ground, view widens with speed, looks into the turn (all off with reduced
+  motion); sounds for steel dragging (`veh.scrape` from the body contacts), gravel, mud, wind, gear whine in low range,
+  suspension knocks, transfer case clunk and locker hiss and snap (`js/audio.js`).
+- Logbook (`app.logbook()`, `save.log`): trails finished, best time and rig, times by rig, each obstacle conquered clean
+  and in which rigs (saved the moment it happens). A run with Skip or a forward Jump to convoy is not a time.

@@ -467,6 +467,8 @@ export class Vehicle {
       }
       let Fn = kc * Math.min(pen, 0.35) - ccn * vn; if (Fn < 0) Fn = 0;
       const tvx = vx - nx * vn, tvy = vy - ny * vn, tvz = vz - nz * vn, tv = Math.hypot(tvx, tvy, tvz);
+      // metal dragging over the ground, for the sound: how hard and how fast (the game reads it and clears it)
+      if (Fn > 0 && tv > 0.12 && pt.kind !== "roof") { const sc = Math.min(1, tv * 0.7) * Math.min(1, Fn / (this.mass * 4)); if (sc > (this.scrape || 0)) this.scrape = sc; }
       const muC = (pt.kind === "belly" || pt.kind === "diff" || pt.kind === "rocker") ? (this.skid ? 0.3 : 0.55) : 0.6;
       const Ft = tv > 1e-4 ? -Math.min(muC * Fn, tv * this.mass * 12) / tv : 0;
       const fX = nx * Fn + tvx * Ft, fY = ny * Fn + tvy * Ft, fZ = nz * Fn + tvz * Ft;

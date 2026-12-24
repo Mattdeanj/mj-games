@@ -11,6 +11,7 @@ import { Grime } from "./grime.js";
 import { Post } from "./post.js";
 import { buildSky, SKIES, Forest, Rocks, buildWater, TrackMap, Weather, Markers, Particles, wheelSpray, Recovery, Spotter, Drone } from "./scenery.js";
 import { Hud, fmtTime } from "./hud.js";
+const STILL = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;      // no camera shake or speed zoom then
 
 const DATA = new URL("../data/", import.meta.url).href;
 async function bytes(url) { const r = await fetch(url); if (!r.ok) throw new Error("Couldn't load " + url.split("/").pop() + " (" + r.status + ")"); return new Uint8Array(await r.arrayBuffer()); }
@@ -45,7 +46,7 @@ export class Game {
     const dir = DATA + this.trailId + "/";
     progress(0.05, "Reading the map");
     const meta = await (await fetch(dir + "meta.json")).json();
-    const read = reader(dir, meta), world = this.world = new World(meta, read);
+    const read = reader(dir, meta), world = this.world = new World(meta, read); if (this.app.logStart) this.app.logStart(this.trailId, (meta.obstacles || []).map(o => o.name));
     await world.init();
     progress(0.3, "Laying out the trail");
     const total = Math.max(1, meta.near.packs.filter(p => p.s0 < 700).length); let got = 0;
@@ -65,7 +66,7 @@ export class Game {
     if (this.settings.quality !== "low" && this.app.params.get("post") !== "0") this.post = new Post(r, this.settings.quality, this.sky.sunDir, new THREE.Color(this.sky.S.sun).multiplyScalar(Math.min(1, this.sky.sunK)), new THREE.Color(this.sky.S.horizon));
     { const S = this.sky.S, L = this.view.light; L.rain.value = this.rain ? 1 : 0; L.sun.value.copy(this.sky.sunDir); L.sunCol.value.set(S.sun).multiplyScalar(Math.min(1, this.sky.sunK)); L.sky.value.set(S.zenith).lerp(new THREE.Color(S.horizon), 0.5); }
     this.forest = new Forest(scene, world, q);
-    this.rocks = new Rocks(scene, world, this.view.detail);
+    this.rocks = new Rocks(scene, world, this.view.detail, this.view);
     this.view.onActive = (tile, on) => { if (on) { this.forest.add(tile); this.rocks.add(tile); } else { this.forest.remove(tile); this.rocks.remove(tile); } };
     this.water = buildWater(scene, world, this.view.bump); this.tracks = new TrackMap(); this.view.track.tex.value = this.tracks.uniform.tex.value; this.view.track.o = this.tracks.uniform.o; this.view.track.bind();
     this.markers = new Markers(scene, world);
@@ -165,14 +166,14 @@ export class Game {
         const clean = told && !this.obHelp && !round;
         this.obState[this.obNext] = clean ? "done" : round && !this.obHelp ? "byp" : "skip";
         if (told) this.hud.say(clean ? "Conquered: " + ob.name + "." : round && !this.obHelp ? ob.name + ": taken by the easier line." : ob.name + ": passed with a lift back to the trail.", 4);
-        if (clean) this.sound.click();
+        if (clean) { this.sound.click(); if (this.app.conquer) this.app.conquer(this.trailId, ob.name, this.rig.id); }
         this.obNext++; this.obHelp = false; this.retries = 0;
       }
     }
     if (!this.done && this.s >= w.length - 8) this._finish();
     // events from the physics
     for (const e of v.events) {
-      if (e.type === "hit") { this.sound.thump(e.amount); if (e.amount > 2.5) this.hud.say(e.kind === "roof" ? "The roof took that one." : e.kind === "landing" ? "Hard landing." : e.kind === "water" ? "Water in the engine. It'll restart in a few seconds." : "That hit the " + (e.kind === "belly" || e.kind === "diff" || e.kind === "rocker" ? "underside" : e.kind) + ".", 2.5); }
+      if (e.type === "hit") { this.sound.thump(e.amount); this.shake = Math.min(1, (this.shake || 0) + e.amount * 0.12); if (e.amount > 1.5 && navigator.vibrate && this.settings.sound !== false) navigator.vibrate(Math.min(60, 12 + e.amount * 8)); if (e.amount > 2.5) this.hud.say(e.kind === "roof" ? "The roof took that one." : e.kind === "landing" ? "Hard landing." : e.kind === "water" ? "Water in the engine. It'll restart in a few seconds." : "That hit the " + (e.kind === "belly" || e.kind === "diff" || e.kind === "rocker" ? "underside" : e.kind) + ".", 2.5); }
             else if (e.type === "sway-auto") { this.hud.say("Sway bar reconnected at speed.", 3); this.hud.sync(); }
     }
     v.events.length = 0;
@@ -249,7 +250,7 @@ export class Game {
     v.setTC(tc);
     if (crawled && !v.crawl) had || this.hud.say(this.crawlName() + " off.", 2);
     this.hud.say(tc === "2H" ? "2H: rear-wheel drive." + (had ? " Front locker off." : "") : tc === "4H" ? "4H: four-wheel drive, high range." : "4L: low range. Slow, with far more pulling force.", 2.5);
-    this._click();
+    this.sound.clunk(); this.hud.sync();
   }
   setPressure(i) {
     const v = this.veh; if (i === v.pressure) return;
@@ -266,7 +267,7 @@ export class Game {
     v[prop] = !v[prop];
     const ta = v[prop] && v.turnAssist; if (ta) v.turnAssist = false;
     this.hud.say((which === "front" ? "Front" : "Rear") + " locker " + (v[prop] ? "on." : "off.") + (ta ? " Turn assist off." : ""), 2);
-    this._click();
+    this.sound.lock(v[prop]); this.hud.sync();
   }
   toggleSway() {
     const v = this.veh;
@@ -393,13 +394,14 @@ export class Game {
     if (!ob) { this.hud.say("No obstacles left. The trail end is ahead."); return; }
     if (this.s > ob.s0 - 14) { this.hud.say(ob.name + " is right here."); return; }
     if (this.convoy && this.convoy.strap) this.convoy.unstrap();
-    this._spawn(Math.max(0, ob.s0 - 10)); this.hud.sync(); this.hud.say("Skipped ahead to " + ob.name + ".", 3); this._click();
+    this._spawn(Math.max(0, ob.s0 - 10)); this.hud.sync(); this.skipped = true; this.hud.say("Skipped ahead to " + ob.name + ". This run will not count as a time.", 3.5); this._click();
   }
   // Catch up with the convoy rig wherever it has got to: set down right behind it.
   jumpToConvoy() {
     const c = this.convoy; if (!c || this.done || this.busy > 0) return;
     if (Math.abs(c.s - this.s) < 25) { this.hud.say(c.rig.name + " is right here."); return; }
     if (c.strap) c.unstrap();
+    if (c.s > this.s) this.skipped = true;      // jumping forward is a skip: the run is not a time
     // obstacles jumped over are not conquered
     for (let ob; (ob = this.world.obstacles[this.obNext]) && ob.s1 < c.s - 10;) { this.obState[this.obNext++] = "skip"; this.obHelp = false; this.retries = 0; }
     { const ob = this.world.obstacles[this.obNext]; if (ob && c.s - 10 > ob.s0 - 4) this.obHelp = true; }
@@ -456,7 +458,7 @@ export class Game {
   // ---------------------------------------------------------------- rules
   _finish() {
     this.done = true;
-    this.result = { trail: this.trailId, rig: this.rig.id, time: this.clock, resets: this.resets, length: this.world.length, obstacles: this.world.obstacles.length, conquered: this.obState.filter(x => x === "done").length, bypassed: this.obState.filter(x => x === "byp").length };
+    this.result = { trail: this.trailId, rig: this.rig.id, skipped: !!this.skipped, time: this.clock, resets: this.resets, length: this.world.length, obstacles: this.world.obstacles.length, conquered: this.obState.filter(x => x === "done").length, bypassed: this.obState.filter(x => x === "byp").length };
     setTimeout(() => this.app.finished(this.result), 1600);
   }
   togglePause() { if (this.done) return; this.paused = !this.paused; this.app.paused(this.paused); this.sound.update(this.veh, this.paused); this.last = performance.now(); }
@@ -466,7 +468,9 @@ export class Game {
   _camera(dt, snap) {
     const v = this.veh, w = this.world, cam = this.camera, p = v.p, canvas = this.app.canvas;
     const aspect = canvas.width / Math.max(1, canvas.height), portrait = aspect < 0.9;
-    cam.aspect = aspect; cam.fov = portrait ? 72 : 60; cam.updateProjectionMatrix();
+    // the view opens up a little with speed
+    this._fov = (this._fov || 0) + ((STILL ? 0 : Math.min(9, v.speed * 0.42)) - (this._fov || 0)) * Math.min(1, dt * 2);
+    cam.aspect = aspect; cam.fov = (portrait ? 72 : 60) + this._fov; cam.updateProjectionMatrix();
     const hd = v.heading();
     if (this.orbitT > 0 && !this.drag) { this.orbitT -= dt; } else if (!this.drag) this.orbit *= 1 - Math.min(1, dt * 2.5);
     let dy = hd - this.camYaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
@@ -497,6 +501,8 @@ export class Game {
       for (let k = 1; k <= 6; k++) { const u = k / 6, x = p[0] + (tx - p[0]) * u, z = p[2] + (tz - p[2]) * u, y = p[1] + 0.9 + (ty - p[1] - 0.9) * u; lift = Math.max(lift, (w.height(x, z) + 0.7 - y) / u); }
       ty += Math.min(lift, 14);
       lx = p[0] + Math.sin(yaw) * 2.5; lz = p[2] - Math.cos(yaw) * 2.5; ly = p[1] + (portrait ? -0.9 : 0.7);
+      // look a little into the turn, as a driver does
+      { const k = v.steer * 1.6 * Math.min(1, v.speed / 6); lx += Math.cos(yaw) * k; lz += Math.sin(yaw) * k; }
     }
     const flying = this.drone > 0 && this.droneT >= DRONE_UP;
     if (snap || this.cam >= 2 && !flying) cam.position.set(tx, ty, tz);
@@ -504,6 +510,13 @@ export class Game {
     this._look = this._look || new THREE.Vector3(lx, ly, lz);
     const k = snap ? 1 : Math.min(1, dt * 10); this._look.x += (lx - this._look.x) * k; this._look.y += (ly - this._look.y) * k; this._look.z += (lz - this._look.z) * k;
     cam.lookAt(this._look);
+    // the ground comes up through the seat: a jolt on a hard hit, a tremble over rough going (not with reduced motion)
+    if (!STILL && !flying) {
+      let rough = 0; for (const wh of v.wheels) { const d = Math.abs((wh._cc ?? wh.c) - wh.c); wh._cc = wh.c; if (d > rough) rough = d; }
+      this.shake = Math.max((this.shake || 0) * Math.exp(-dt * 7), Math.min(0.35, rough * 5 * Math.min(1, v.speed / 3)));
+      const s = this.shake, tt = performance.now() * 0.001;
+      if (s > 0.004) { cam.position.y += Math.sin(tt * 61) * s * 0.09; cam.rotateZ(Math.sin(tt * 47 + 1.3) * s * 0.012); cam.rotateX(Math.sin(tt * 53 + 0.4) * s * 0.01); }
+    }
   }
   render() {
     const dt = Math.min(0.1, (performance.now() - (this._lr || performance.now())) / 1000 || 0.016); this._lr = performance.now();

@@ -2,6 +2,8 @@
 import { decodePNG } from "./png.js";
 
 const KEY = (tx, tz) => (tx + 32768) * 65536 + (tz + 32768);
+// How much of an obstacle shape is cut below the ground instead of standing on it.
+const CARVE = 0.42;
 
 export class World {
   constructor(meta, loadBytes) {
@@ -32,7 +34,7 @@ export class World {
     this.feats = (meta.feats || []).map(f => {
       const t = f[0], p = f.slice(4), o = { t, x: f[1], z: f[2], c: Math.cos(f[3]), s: Math.sin(f[3]), p };
       // u0..u1 along the trail and half-width vw: where the shape is not zero
-      if (t === "L") { o.u0 = -2.5; o.u1 = p[2] + 2.2; o.vw = p[1]; } else if (t === "H") { o.u0 = -p[2]; o.u1 = p[2]; o.vw = p[1]; }
+      if (t === "L") { o.u0 = -6.4; o.u1 = p[2] + 2.2; o.vw = p[1]; } else if (t === "H") { o.u0 = -p[2]; o.u1 = p[2]; o.vw = p[1]; }
       else if (t === "S") { o.u0 = -p[2] / 2; o.u1 = p[2] / 2; o.vw = p[1] + 1.5; } else { o.u0 = -p[2] / 2; o.u1 = p[2] / 2; o.vw = p[1]; }
       // The shape is whole across the trail (out to `core`), then runs on into the ground beside it and thins out
       // unevenly, as a rib of bedrock does: nothing stops dead at the edge of the trail.
@@ -47,6 +49,9 @@ export class World {
         const k = KEY(cx, cz); let l = this.featGrid.get(k); if (!l) this.featGrid.set(k, l = []); l.push(f);
       }
     });
+    // the near tiles a shape reaches (with room to spare): only those need the ground mesh opened up for a cut
+    this.featTiles = new Set();
+    this.feats.forEach(f => { const R = f.R + 6; for (let tz = Math.floor((f.z - R) / this.NS); tz <= Math.floor((f.z + R) / this.NS); tz++) for (let tx = Math.floor((f.x - R) / this.NS); tx <= Math.floor((f.x + R) / this.NS); tx++) this.featTiles.add(KEY(tx, tz)); });
     this.hasRocks = this.rocks.length > 0 || this.feats.length > 0;
     this.obstacles = meta.obstacles || [];
   }
@@ -57,8 +62,7 @@ export class World {
     if (av >= f.vw || u <= f.u0 || u >= f.u1) return 0;
     // every shape carries the same broken, blocky surface: facets about a metre across
     const rough = 1 + 0.1 * Math.sin(u * 2.9 + v * 1.3) * Math.sin(v * 3.3 - u * 0.7) + 0.06 * Math.sin(u * 6.1) * Math.sin(v * 5.3);
-    const raw = this._feat(f, u, v, av);
-    return raw > 0 ? raw * rough : 0;
+    return this._feat(f, u, v, av) * rough;      // above the ground where it is rock standing proud, below it where the rock is cut away
   }
   // How much of a shape is left this far out to the side: all of it on the trail, fading to nothing along a ragged edge.
   _fade(f, u, v, av) {
@@ -75,33 +79,55 @@ export class World {
       // and it stands taller on one side: the rig is twisted as it climbs
       const vc = Math.max(-1.6, Math.min(1.6, v));
       const uu = u + 0.35 * Math.sin(v * 1.3 + p[4]) + 0.2 * Math.sin(v * 3.1 + p[4] * 2) - p[3] * vc * 0.9;
-      if (uu <= -0.25 || uu >= p[2]) return 0;
-      return p[0] * (1 + p[3] * vc / 1.6 * 0.4) * sm(-0.25, 0.25, uu) * (1 - sm(p[2] * 0.4, p[2], uu)) * this._fade(f, u, v, av);
+      if (uu <= -4.4 || uu >= p[2]) return 0;
+      // the face is as tall as ever, but part of it is below grade: water has scoured a hollow at its foot
+      const face = sm(-0.25, 0.25, uu);
+      return p[0] * (1 + p[3] * vc / 1.6 * 0.4) * ((1 - CARVE) * face * (1 - sm(p[2] * 0.4, p[2], uu)) - CARVE * sm(-4.4, -1.4, uu) * (1 - face)) * this._fade(f, u, v, av);
     }
     if (f.t === "H") { const q = u / p[2]; return p[0] * Math.pow(1 - q * q, 1.5) * this._fade(f, u, v, av); }       // h, w, a
     const ends = sm(f.u0, f.u0 + 2.8, u) * (1 - sm(f.u1 - 2.8, f.u1, u));
     if (f.t === "S") {                                   // h, w, len, side
       const across = Math.max(0, Math.min(1, 0.5 + p[3] * v / (2 * p[1])));
-      return p[0] * across * this._fade(f, u, v, av) * ends;
+      return p[0] * (across - CARVE) * this._fade(f, u, v, av) * ends;      // the low side is worn below grade
     }
     // bulges that alternate left and right, a wheelbase apart: they lift opposite corners of the rig (cross-axle)
-    const tw = Math.max(0, Math.sin((u - f.u0) * 1.122) * (v >= 0 ? 1 : -1));
-    if (f.t === "T") return p[0] * Math.pow(tw, 0.7) * sm(0.1, 0.55, av) * this._fade(f, u, v, av) * ends;      // T: h, w, len
+    const ts = Math.sin((u - f.u0) * 1.122) * (v >= 0 ? 1 : -1), tw = Math.max(0, ts);
+    // T: h, w, len. Each bulge has a hole dug opposite it, so the drop from crest to hole is the full height
+    if (f.t === "T") return p[0] * ((1 - CARVE) * Math.pow(tw, 0.7) - CARVE * Math.pow(Math.max(0, -ts), 0.7)) * sm(0.1, 0.55, av) * this._fade(f, u, v, av) * ends;
     // N: h, w, len. A V whose two walls bulge in turn, so the tyres ride high on one side and low on the other
-    return p[0] * Math.max(0, Math.min(1, (av - 0.2) / 1.4)) * (0.3 + 1.5 * tw) * this._fade(f, u, v, av) * sm(f.u0, f.u0 + 5, u) * (1 - sm(f.u1 - 3.5, f.u1, u));
+    // the slot is cut down into the rock: its floor is below grade and the walls stand that much less above it
+    return p[0] * (Math.max(0, Math.min(1, (av - 0.2) / 1.4)) * (0.3 + 1.5 * tw) - CARVE) * this._fade(f, u, v, av) * sm(f.u0, f.u0 + 5, u) * (1 - sm(f.u1 - 3.5, f.u1, u));
   }
 
   // Height a rock adds at a point (0 away from the rocks).
   rockAt(x, z) {
     const k = KEY(Math.floor(x / 4), Math.floor(z / 4)), l = this.rockGrid.get(k), fl = this.featGrid.get(k);
-    let top = 0;
-    if (fl) for (let i = 0; i < fl.length; i++) { const h = this.featAdd(fl[i], x, z); if (h > top) top = h; }
-    if (!l) return top;
+    let top = 0, cut = 0;
+    if (fl) for (let i = 0; i < fl.length; i++) { const h = this.featAdd(fl[i], x, z); if (h > top) top = h; else if (h < cut) cut = h; }
+    if (!l) return top + cut;
     for (let i = 0; i < l.length; i++) {
       const r = l[i], dx = x - r[0], dz = z - r[1], q2 = (dx * dx + dz * dz) / (r[2] * r[2]);
       if (q2 < 1) { const h = r[3] * (1 - Math.pow(q2, 1.2)); if (h > top) top = h; }
     }
-    return top;
+    return top + cut;
+  }
+  // What all the shapes together do to the ground here, without the loose rocks (what the shape meshes draw).
+  rockAtFeats(x, z) {
+    const fl = this.featGrid.get(KEY(Math.floor(x / 4), Math.floor(z / 4))); let top = 0, cut = 0;
+    if (fl) for (let i = 0; i < fl.length; i++) { const h = this.featAdd(fl[i], x, z); if (h > top) top = h; else if (h < cut) cut = h; }
+    return top + cut;
+  }
+  // How far the rock is cut below the surveyed ground here (0 or negative).
+  cutAt(x, z) {
+    const fl = this.featGrid.get(KEY(Math.floor(x / 4), Math.floor(z / 4))); let cut = 0;
+    if (fl) for (let i = 0; i < fl.length; i++) { const h = this.featAdd(fl[i], x, z); if (h < cut) cut = h; }
+    return cut;
+  }
+  // The deepest cut within r of a point: what the ground mesh must get out of the way of.
+  cutNear(x, z, r = 1) {
+    let lo = 0;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const c = this.cutAt(x + i * r, z + j * r); if (c < lo) lo = c; }
+    return lo;
   }
 
   async init() {
@@ -206,7 +232,7 @@ export class World {
     if (!t) return 0;
     const n = this.NN;
     let i = Math.round(x - t.tx * this.NS), j = Math.round(z - t.tz * this.NS);
-    if (this.hasRocks && this.rockAt(x, z) > 0.03) return 1;      // on a rock
+    if (this.hasRocks && Math.abs(this.rockAt(x, z)) > 0.03) return 1;      // on a rock, or in one that is cut away
     return t.s[(j * n + i) * 3];
   }
   tread(x, z) {

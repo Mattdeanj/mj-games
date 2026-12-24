@@ -291,3 +291,20 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .convoy-pick small { color: var(--dim); max-width: 46ch; }
 .actions .key[hidden] { display: none; }
 .gear-pick.off, .card-pick.off { opacity: .42; filter: grayscale(1); cursor: default; }
+
+/* logbook */
+.log-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 6px 0 14px; }
+.log-stat { padding: 12px 10px; text-align: center; display: flex; flex-direction: column; gap: 4px; }
+.log-stat b { font: 700 clamp(20px, 5vw, 30px)/1 var(--display); color: var(--amber); letter-spacing: .02em; }
+.log-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 12px; }
+.log-trail { padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+.log-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.log-head h3 { margin: 0 0 2px; }
+.log-best { text-align: right; flex: none; display: flex; flex-direction: column; gap: 2px; }
+.log-best b { font: 700 20px/1 var(--display); color: var(--amber); }
+.log-obs { list-style: none; margin: 2px 0 0; padding: 0; display: grid; gap: 4px; }
+.log-obs li { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 6px; align-items: baseline; font-size: 14px; opacity: .72; }
+.log-obs li.done { opacity: 1; }
+.log-obs .mark { color: var(--amber); font-weight: 700; }
+.log-obs li .sub { text-align: right; }
+.log-trail .foot { display: flex; justify-content: flex-end; margin-top: auto; }

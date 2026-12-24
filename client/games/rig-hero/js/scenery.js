@@ -404,7 +404,7 @@ function stoneLook(m, tex, biome, band) {
   return m;
 }
 export class Rocks {
-  constructor(scene, world, tex) {
+  constructor(scene, world, tex, view) {
     this.scene = scene; this.world = world; this.tiles = new Map(); this.by = new Map();
     for (const r of world.rocks) { const k = Math.floor(r[0] / world.NS) + "," + Math.floor(r[1] / world.NS); let l = this.by.get(k); if (!l) this.by.set(k, l = []); l.push(r); }
     const pos = [], idx = [], RING = [0, 0.3, 0.55, 0.78, 0.93, 1, 1.04], SEG = 9, R = rnd(77);
@@ -426,44 +426,43 @@ export class Rocks {
     // ledges, slabs, humps and notches: drawn from the same height function the rig drives on
     this.fby = new Map(); this.pending = new Set();
     for (const f of world.feats) { const k = Math.floor(f.x / world.NS) + "," + Math.floor(f.z / world.NS); let l = this.fby.get(k); if (!l) this.fby.set(k, l = []); l.push(f); }
-    this.fmat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, flatShading: true, envMapIntensity: 0.25 });
-    this.fcol = [c[0] * 0.64, c[1] * 0.61, c[2] * 0.59];      // close to the ground it grows out of
+    this.view = view; this.fmat = view.rockMaterial();
     this.mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(c[0] * 0.7, c[1] * 0.68, c[2] * 0.66), vertexColors: true, roughness: 1, metalness: 0, flatShading: true, envMapIntensity: 0.25 });
-    if (tex) { const band = (PALETTES[world.meta.biome] || PALETTES.forest).band; stoneLook(this.mat, tex, world.meta.biome, band); stoneLook(this.fmat, tex, world.meta.biome, band); this.fcol = this.fcol.map(v => v * 1.25); this.mat.color.multiplyScalar(1.25); }
+    if (tex) { const band = (PALETTES[world.meta.biome] || PALETTES.forest).band; stoneLook(this.mat, tex, world.meta.biome, band); this.mat.color.multiplyScalar(1.25); }
   }
   // One obstacle shape as a mesh, or null while a tile it stands on has not loaded yet.
   _feat(f) {
-    const w = this.world, D = 0.25, nu = Math.ceil((f.u1 - f.u0) / D) + 1;
+    const w = this.world, D = 0.25, U0 = f.u0 - 2.5, nu = Math.ceil((f.u1 + 2.5 - U0) / D) + 1;      // a little past each end: the ground mesh is opened up round a cut
     // fine across the trail, coarser out where the shape thins into the ground
     const vs = []; for (let v = -f.vw; v < f.vw; v += Math.abs(v + 0.01) > f.core + 0.5 ? 0.6 : D) vs.push(v); vs.push(f.vw); const nv = vs.length;
     for (const [a, b] of [[f.u0, -f.vw], [f.u0, f.vw], [f.u1, -f.vw], [f.u1, f.vw]]) if (!w.nearTile(f.x + a * f.c - b * f.s, f.z + a * f.s + b * f.c)) return null;
-    const pos = new Float32Array(nu * nv * 3), col = new Float32Array(nu * nv * 3), add = new Float32Array(nu * nv), idx = [];
+    const pos = new Float32Array(nu * nv * 3), col = new Float32Array(nu * nv * 3), add = new Float32Array(nu * nv), on = new Uint8Array(nu * nv), idx = [];
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
-      const u = f.u0 + i * D, v = vs[j], x = f.x + u * f.c - v * f.s, z = f.z + u * f.s + v * f.c, a = w.featAdd(f, x, z), o = (j * nu + i) * 3;
-      add[j * nu + i] = a; pos[o] = x; pos[o + 1] = w.ground(x, z) + (a > 0.004 ? a : -0.12); pos[o + 2] = z;
+      const u = U0 + i * D, v = vs[j], x = f.x + u * f.c - v * f.s, z = f.z + u * f.s + v * f.c, a = w.rockAtFeats(x, z), o = (j * nu + i) * 3;
+      // drawn wherever rock stands proud or is cut away, and over the strip beside a cut where the ground mesh has been dropped out of the way
+      const live = a > 0.004 || a < -0.004 || w.cutNear(x, z, 2.4) < -0.015; on[j * nu + i] = live ? 1 : 0;
+      add[j * nu + i] = a; pos[o] = x; pos[o + 1] = w.ground(x, z) + (live ? a : -0.12); pos[o + 2] = z;
     }
-    // colour: bedding layers that follow height, darker steep faces and hollows, a pale worn crest, grain, and the
-    // black rubber two lines of tyres leave where everyone drives
+    // coloured as the ground itself, rock underfoot (TerrainView.shadeRock): darker in the hollows and on steep faces,
+    // and worn dark along the two lines where everyone's tyres go
+    const mat = new Uint8Array(nu * nv * 4), kls = new Uint8Array(nu * nv * 4);
     const hash = (a, b) => { const q = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return q - Math.floor(q); };
+    const Y = (i, j) => pos[(Math.max(0, Math.min(nv - 1, j)) * nu + Math.max(0, Math.min(nu - 1, i))) * 3 + 1];
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
-      const k = j * nu + i, o = k * 3, x = pos[o], y = pos[o + 1], z = pos[o + 2], a = add[k], v = vs[j];
+      const k = j * nu + i, o = k * 3, a = add[k], v = vs[j];
       const i0 = Math.max(i - 1, 0), i1 = Math.min(i + 1, nu - 1), j0 = Math.max(j - 1, 0), j1 = Math.min(j + 1, nv - 1);
       const du = (pos[(j * nu + i1) * 3 + 1] - pos[(j * nu + i0) * 3 + 1]) / ((i1 - i0) * D), dv = (pos[(j1 * nu + i) * 3 + 1] - pos[(j0 * nu + i) * 3 + 1]) / (vs[j1] - vs[j0]);
-      const steep = Math.min(1, Math.hypot(du, dv) / 1.4);
-      const warp = Math.sin(x * 0.9 + z * 0.6) * 0.07 + Math.sin(x * 0.23 - z * 0.31) * 0.12;
-      const layer = Math.sin((y + warp) * 15), bed = layer > 0.5 ? 1.16 : layer < -0.6 ? 0.74 : 1;
-      let n = (0.86 + ((Math.sin(x * 2.3 + z * 1.7) + Math.sin(x * 0.71 - z * 1.13)) * 0.5 + 1) * 0.12) * (1 - 0.34 * steep) * (1 + (bed - 1) * (0.35 + 0.65 * steep)) * (0.94 + hash(i + f.x, j + f.z) * 0.12);
-      if (steep < 0.35 && a > 0.05) n *= 1.08;                                      // worn, sun-bleached tops
-      const track = Math.abs(Math.abs(v) - 0.85), wander = 0.12 * Math.sin((f.u0 + i * D) * 0.8 + f.x);
-      const rub = a > 0.02 ? Math.max(0, 1 - Math.abs(track + wander) / 0.3) * (0.45 + 0.4 * hash(i * 3.1, j * 0.2)) : 0;
-      const m = n * (1 - rub * 0.55), tint = Math.sin(x * 0.37 + z * 0.29) * 0.04;
-      col[o] = this.fcol[0] * m * (1 + tint) + rub * 0.012; col[o + 1] = this.fcol[1] * m + rub * 0.012; col[o + 2] = this.fcol[2] * m * (1 - tint) + rub * 0.014;
+      const ny = 1 / Math.hypot(du, 1, dv);
+      const ao = on[k] ? Math.max(0.58, Math.min(1.1, 1 + (pos[o + 1] - (Y(i - 3, j) + Y(i + 3, j) + Y(i, j - 3) + Y(i, j + 3)) / 4) * 1.1)) : 1;
+      const track = Math.abs(Math.abs(v) - 0.85), wander = 0.12 * Math.sin((U0 + i * D) * 0.8 + f.x);
+      const rub = Math.abs(a) > 0.02 ? Math.max(0, 1 - Math.abs(track + wander) / 0.3) * (0.45 + 0.4 * hash(i * 3.1, j * 0.2)) : 0;
+      this.view.shadeRock(col, mat, kls, k, pos[o], pos[o + 2], ny, ao * (1 - rub * 0.3), rub);
     }
     for (let j = 0; j < nv - 1; j++) for (let i = 0; i < nu - 1; i++) {
       const a = j * nu + i, b = a + 1, c = a + nu, d = c + 1;
-      if (add[a] > 0.004 || add[b] > 0.004 || add[c] > 0.004 || add[d] > 0.004) idx.push(a, c, b, b, c, d);
+      if (on[a] || on[b] || on[c] || on[d]) idx.push(a, c, b, b, c, d);
     }
-    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.BufferAttribute(col, 3)); g.setAttribute("aMat", new THREE.BufferAttribute(mat, 4, true)); g.setAttribute("aCls", new THREE.BufferAttribute(kls, 4, true)); g.setIndex(idx); g.computeVertexNormals();
     const m = new THREE.Mesh(g, this.fmat); m.castShadow = true; m.receiveShadow = true; return m;
   }
   _feats(tile) {
@@ -482,7 +481,7 @@ export class Rocks {
       const x = r[0], z = r[1], e = 0.5, gx = (w.ground(x + e, z) - w.ground(x - e, z)) / (2 * e), gz = (w.ground(x, z + e) - w.ground(x, z - e)) / (2 * e);
       const a = (x * 12.9898 + z * 78.233) % 6.2832, t = 0.7 + ((x * 3.7 + z * 1.3) % 1 + 1) % 1 * 0.5;
       m.makeRotationY(a).scale(new THREE.Vector3(r[2], r[3], r[2]));
-      sh.set(1, 0, 0, x, gx, 1, gz, w.ground(x, z), 0, 0, 1, z, 0, 0, 0, 1);
+      sh.set(1, 0, 0, x, gx, 1, gz, w.ground(x, z) + w.cutAt(x, z), 0, 0, 1, z, 0, 0, 0, 1);
       im.setMatrixAt(i, sh.multiply(m)); im.setColorAt(i, col.setScalar(t));
     });
     im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere();

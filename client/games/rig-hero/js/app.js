@@ -20,7 +20,7 @@ class App {
     this.loading = document.getElementById("loading"); this.sheet = document.getElementById("sheet");
     let s = {}; try { s = JSON.parse(localStorage.getItem(SAVE) || "{}"); } catch (e) { /* private mode: play without saving */ }
     const coarse = matchMedia("(pointer: coarse)").matches;
-    this.save = Object.assign({ rig: "jeep-wrangler-jl", gear: DEFAULT_GEAR.slice(), best: {}, last: null }, s);
+    this.save = Object.assign({ rig: "jeep-wrangler-jl", gear: DEFAULT_GEAR.slice(), best: {}, last: null, log: {} }, s);
     this.settings = Object.assign({ units: "mi", quality: coarse ? "medium" : "high", sound: true, time: "trail", weather: "clear" }, s.settings || {});
     if (!RIG[this.save.rig] || RIG[this.save.rig].off) this.save.rig = "jeep-wrangler-jl";
     if (this.save.convoy && (!RIG[this.save.convoy] || RIG[this.save.convoy].off)) this.save.convoy = "";
@@ -70,7 +70,7 @@ class App {
     const h1 = el("h1"); h1.append("Rig ", el("span", null, "Hero")); left.append(h1);
     left.append(el("p", "lede", "The same rigs, trails and gear, but this time you're behind the wheel. Every trail is rebuilt from real elevation data. Shift into low, lock the diffs, air down, and pick your line."));
     const acts = el("div", "home-actions"); acts.style.marginTop = "18px";
-    acts.append(btn("Pick a trail", "key-amber", () => this.trails()), btn("Garage", "", () => this.garage()), btn("How to drive", "", () => this.how()), btn("Settings", "", () => this.settingsSheet()));
+    acts.append(btn("Pick a trail", "key-amber", () => this.trails()), btn("Garage", "", () => this.garage()), btn("Logbook", "", () => this.logbook()), btn("How to drive", "", () => this.how()), btn("Settings", "", () => this.settingsSheet()));
     left.append(acts);
     const fig = el("figure", "hero-art"); fig.style.margin = "0"; fig.style.backgroundImage = "url(" + this.rigArt(rig) + ")"; fig.append(el("figcaption", null, "Your rig: " + rig.name + " " + rig.trim));
     hero.append(left, fig);
@@ -112,7 +112,8 @@ class App {
         body.append(el("div", "sub", t.built.lidar > 0.85 ? "Ground from 1-metre lidar." : t.built.lidar > 0.2 ? "Ground from 1-metre lidar for " + Math.round(t.built.lidar * 100) + "% of the trail, 10-metre data for the rest." : "Ground from 10-metre elevation data (no lidar here yet)."));
         if (t.built.approx) body.append(el("div", "sub", "This trail isn't named on the open map, so you drive a run of the park's mapped tracks."));
         const best = this.save.best[t.id];
-        foot.append(el("span", "sub", best && best.time ? "Best run " + fmtTime(best.time) : "Not driven yet"), btn("Drive", "key-amber key-small", () => this.drive(t.id)));
+        const lg = this.save.log[t.id], nClean = lg ? (lg.names || []).filter(n => lg.clean[n]).length : 0;
+        foot.append(el("span", "sub", (best && best.time ? "Best run " + fmtTime(best.time) : "Not driven yet") + (lg && lg.names && lg.names.length ? " · " + nClean + " of " + lg.names.length + " obstacles clean" : "")), btn("Drive", "key-amber key-small", () => this.drive(t.id)));
       } else { body.append(el("div", "sub", "Not mapped yet.")); }
       body.append(foot); c.append(art, body); list.append(c);
     });
@@ -204,14 +205,54 @@ class App {
       (() => { const r = el("div", "row"); r.append(btn("Last checkpoint", "", () => { g.togglePause(); g.reset(true); }), btn("Restart trail", "", () => { this.closeSheet(); this.drive(g.trailId); }), btn("Quit to trails", "", () => { this.closeSheet(); this.quit(); })); return r; })(),
       ...this.settingsRows(k => { if (k === "units") g.hud.unit.textContent = this.settings.units === "km" ? "km/h" : "mph"; }), help);
   }
+  // ---------------------------------------------------------------- the logbook: what you have done, in which rig
+  // save.log[trail] = { names: [obstacle names], clean: { name: { rig, n } }, runs, rigs: { rig: best seconds } }
+  _log(tid) { const l = this.save.log; return l[tid] || (l[tid] = { names: [], clean: {}, runs: 0, rigs: {} }); }
+  logStart(tid, names) { this._log(tid).names = names; this.persist(); }
+  // an obstacle driven clean: kept the moment it happens, so it counts even if the run is not finished
+  conquer(tid, name, rig) { const c = this._log(tid).clean, e = c[name] || (c[name] = { rig, n: 0, rigs: [] }); e.n++; if (!e.rigs.includes(rig)) e.rigs.push(rig); this.persist(); }
+  rigName(id) { const r = RIG[id]; return r ? r.name : id; }
+  logbook() {
+    const cat = this.catalog, log = this.save.log, built = cat.trails.filter(t => t.built);
+    const driven = built.filter(t => this.save.best[t.id] || (log[t.id] && (log[t.id].runs || Object.keys(log[t.id].clean).length)));
+    const fin = built.filter(t => this.save.best[t.id] && this.save.best[t.id].time).length;
+    let clean = 0, known = 0; const rigs = new Set();
+    for (const t of built) { const l = log[t.id]; if (!l) continue; known += l.names.length; clean += l.names.filter(n => l.clean[n]).length; Object.keys(l.rigs).forEach(r => rigs.add(r)); Object.values(l.clean).forEach(c => (c.rigs || [c.rig]).forEach(r => rigs.add(r))); }
+    const bar = el("div", "bar"); bar.append(btn("Back", "key-small", () => this.home()), el("h2", null, "Logbook"));
+    const stats = el("div", "log-stats"), stat = (n, lab) => { const d = el("div", "panel log-stat"); d.append(el("b", null, n), el("span", "sub", lab)); stats.append(d); };
+    stat(fin + " / " + built.length, "trails finished"); stat(clean + (known ? " / " + known : ""), "obstacles conquered clean"); stat(String(rigs.size), rigs.size === 1 ? "rig driven" : "rigs driven");
+    const nodes = [bar, stats];
+    if (!driven.length) nodes.push(el("p", "lede", "Nothing here yet. Finish a trail, or drive an obstacle clean (no lift back to the trail), and it is written down here with the rig you did it in."));
+    const list = el("div", "log-list");
+    driven.forEach(t => {
+      const l = log[t.id] || { names: [], clean: {}, runs: 0, rigs: {} }, best = this.save.best[t.id];
+      const c = el("article", "panel log-trail"), head = el("div", "log-head");
+      const title = el("div"); title.append(el("h3", null, t.name), el("div", "sub", this.stateName(t.state) + " · difficulty " + t.difficulty + (l.runs ? " · finished " + l.runs + (l.runs === 1 ? " time" : " times") : "")));
+      const bt = el("div", "log-best"); bt.append(el("b", null, best && best.time ? fmtTime(best.time) : "–"), el("span", "sub", best && best.time ? "best, " + this.rigName(best.rig) : "not finished yet"));
+      head.append(title, bt); c.append(head);
+      const times = Object.entries(l.rigs).sort((a, b) => a[1] - b[1]);
+      if (times.length > 1) c.append(el("div", "sub", "By rig: " + times.map(([r, s]) => this.rigName(r) + " " + fmtTime(s)).join(" · ")));
+      if (l.names.length) {
+        const ul = el("ul", "log-obs");
+        l.names.forEach(n => { const e = l.clean[n], li = el("li", e ? "done" : ""); li.append(el("span", "mark", e ? "✓" : "○"), el("span", null, n), el("span", "sub", e ? (e.rigs || [e.rig]).map(r => this.rigName(r)).join(", ") : "not yet")); ul.append(li); });
+        c.append(ul);
+      }
+      const f = el("div", "foot"); f.append(btn("Drive", "key-amber key-small", () => this.drive(t.id))); c.append(f);
+      list.append(c);
+    });
+    nodes.push(list); this.show(...nodes);
+  }
   finished(r) {
-    const t = this.catalog.trails.find(x => x.id === r.trail), best = this.save.best[r.trail];
-    if (!best || !best.time || r.time < best.time) this.save.best[r.trail] = { time: Math.round(r.time), rig: r.rig };
+    const t = this.catalog.trails.find(x => x.id === r.trail), best = this.save.best[r.trail], l = this._log(r.trail);
+    // a run with a skip in it is not a time: the obstacles driven clean still count
+    const isBest = !r.skipped && (!best || !best.time || r.time < best.time);
+    if (isBest) this.save.best[r.trail] = { time: Math.round(r.time), rig: r.rig };
+    if (!r.skipped) { l.runs++; if (!(l.rigs[r.rig] <= r.time)) l.rigs[r.rig] = Math.round(r.time); }
     this.persist();
     const dl = el("dl", "result"), row = (a, b, cls) => { const dt = el("dt", cls, a), dd = el("dd", cls, b); dl.append(dt, dd); };
-    row("Distance", (r.length / 1609.34).toFixed(1) + " miles"); row("Time", fmtTime(r.time), "total"); if (r.obstacles) row("Obstacles conquered", r.conquered + " of " + r.obstacles + (r.bypassed ? " (" + r.bypassed + " by the easier line)" : "")); row("Put back on the trail", r.resets + (r.resets === 1 ? " time" : " times"));
+    row("Distance", (r.length / 1609.34).toFixed(1) + " miles"); row("Time", fmtTime(r.time) + (r.skipped ? " (not counted: you skipped ahead)" : isBest && best && best.time ? " · new best, was " + fmtTime(best.time) : isBest ? " · first time on record" : best && best.time ? " · best " + fmtTime(best.time) : ""), "total"); if (r.obstacles) row("Obstacles conquered", r.conquered + " of " + r.obstacles + (r.bypassed ? " (" + r.bypassed + " by the easier line)" : "")); row("Put back on the trail", r.resets + (r.resets === 1 ? " time" : " times"));
     this.openSheet(el("p", "kicker", t.name + " · " + this.stateName(t.state)), el("h2", null, "Trail complete"), dl,
-      (() => { const row2 = el("div", "row"); row2.append(btn("Pick another trail", "key-amber", () => { this.closeSheet(); this.quit(); }), btn("Drive it again", "", () => { this.closeSheet(); this.drive(r.trail); })); return row2; })());
+      (() => { const row2 = el("div", "row"); row2.append(btn("Pick another trail", "key-amber", () => { this.closeSheet(); this.quit(); }), btn("Drive it again", "", () => { this.closeSheet(); this.drive(r.trail); }), btn("Logbook", "", () => { this.closeSheet(); this.quit(); this.logbook(); })); return row2; })());
   }
 
   // ---------------------------------------------------------------- running a trail
