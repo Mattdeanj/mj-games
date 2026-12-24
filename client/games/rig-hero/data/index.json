@@ -322,5 +322,17 @@
   "biome": "forest",
   "elevMax": 1300,
   "approx": false
+ },
+ "p1": {
+  "id": "p1",
+  "length": 1594,
+  "gain": 0,
+  "lidar": 0,
+  "bytes": 719647,
+  "lat": 38.9,
+  "lon": -106.9,
+  "biome": "alpine",
+  "elevMax": 2120,
+  "approx": false
  }
 }

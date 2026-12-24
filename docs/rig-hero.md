@@ -746,6 +746,39 @@ The fourth entry under Tracks is not a real place: a stadium floor, 124 by 80 m 
 - Not done: other drivers in an online room do not see which cars you crushed or your score (each browser has its own);
   nobody has driven it by hand on a phone yet; the stands and lights are the same at any time of day.
 
+## The Playground (`js/playground.js`, trail `p1`; owner's ask, 2026-12-24)
+
+"A playground that has all the terrain types, really difficult obstacles, like even more difficult obstacles than we've put
+into the trails ... an oval track ... some jumps. Really pretty scenery ... the ultimate hangout spot." It is not a real
+place and nothing in it is fetched: `node tools/rig-hero/playground.mjs` writes `data/p1/` from height functions in that
+file, in the form `bake.py` writes a surveyed trail, and adds its line to `data/index.json`. It is listed with the tracks
+(`tools/rig-hero/tracks.json`, `made` and `blurb`; `bake.py` skips it because it has no route). Run `catalog.mjs` after.
+
+- Layout (x east, z south, metres): a one mile oval, 16 m wide, banked 2 degrees on the straights and 14 in the turns
+  (in the ground itself). Inside it, west to east: Mount Frostbite (snow, 20 m), two lanes of rock obstacles driven north,
+  The Cauldron (a rock bowl), Boulder Alley, The Whaleback (a rock fin whose west face goes from 25 degrees at the south
+  end to 45 at the north, "The Wall"), the camp with Hog Wallow (mud) north of it and Gator Hole (a pond) south, Little
+  Sahara (dunes, with the 16 m Big Kahuna), and the jump park (three tabletops, the Moon Shot gap jump, whoops). Outside:
+  a lake with a beach, forest, hills, and mountains.
+- `meta.free` makes it a place to roam: `game.js` skips the trail end and the off-trail hint, takes the rig's place on the
+  route from anywhere, and hands Back to trail, Skip and Jump to convoy to `Playground`. `physics.js` gives it the
+  circuits' top speed. `meta.play.spots` is the Go to list; a spot with `ex`, `ez` is an obstacle, conquered by driving
+  from its start to its end without Set upright (kept in the logbook under `p1`). Laps of the oval are timed from the
+  line while the rig stays on the road; the best per rig is `save.playLap`.
+- Harder than the trails: the tallest trail ledge is 0.73 (shape height), notch 1.05, slab 1.43, twister 0.73; here they
+  are 0.96, 1.08, 1.55 and 0.92, and the boulders are up to 110 cm. `node tests/playground.mjs` ("Playground check
+  passed.") drives every obstacle: a stock Jimny on open diffs gets through 7 of 13, a built Wrangler 10 of 13 (it needs a
+  snorkel for the middle of Gator Hole), and it laps the oval and checks the banking and that all nine ground types are
+  there. `node tests/playground.mjs <rig> <gear,gear>` prints one build's results. Sizes were tuned with it; ratings are
+  my judgement from those runs.
+- Drawn by `playground.js`, not by the ground: the road surface and gantry, signs, the camp (shelter, fire, flags, tents,
+  lights), a grandstand, light masts, a dock, balloons, and snow peaks on the skyline. Posts and the like are solid
+  (`solid`, circles); the dock and grandstand are blocked the same way. Flags, fire and balloons hold still under
+  reduced motion.
+- Not done: the convoy computer rig only knows the oval; banking and kerbs from the circuits are separate (`track.js` is
+  not used here, so its guard rails do not fence the infield); the phone copy needs `data/p1`, `js/playground.js` and
+  `art/trails/p1.webp` added by whoever updates it.
+
 ## The garage's "More" list
 
 Owner's rule (2026-12-24): every vehicle added to the game other than the Grenadier (film cars, track cars) sits under a
