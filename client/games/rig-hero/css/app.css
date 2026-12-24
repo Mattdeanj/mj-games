@@ -340,3 +340,14 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .ci b.new { color: #ff7a66; }
 .stat-note { font-size: 12.5px; line-height: 1.35; }
 .log-flex { color: var(--amber); }
+
+/* Q Branch and the Tumbler's weapons: a panel of small keys beside the action column, and the tracking map */
+.gadgets { right: calc(150px + var(--safe-r)); bottom: calc(150px + var(--safe-b)); display: grid; grid-template-columns: 1fr 1fr; gap: 5px; max-width: min(250px, calc(100vw - 170px)); padding: 6px; border-radius: 10px; background: rgba(16, 14, 11, .72); border: 1px solid var(--line); }
+.gadgets[hidden], .tracker[hidden] { display: none; }
+.gadgets .key { min-height: 34px; padding: 6px 8px; font-size: 13px; letter-spacing: .03em; background: var(--panel); }
+.gadgets .key[aria-pressed="true"] { background: var(--amber); }
+.tracker { left: calc(8px + var(--safe-l)); top: calc(96px + var(--safe-t)); width: 110px; height: 110px; pointer-events: none !important; }
+/* on a phone the action keys run in a row above the rig controls: the panel opens above that row */
+.touch .gadgets { right: auto; left: calc(6px + var(--safe-l)); bottom: calc(298px + var(--safe-b)); max-width: min(250px, calc(100vw - 12px)); }
+.touch.dash-off .gadgets { left: auto; right: calc(6px + var(--safe-r)); bottom: calc(236px + var(--safe-b)); }
+@media (max-height: 500px) { .gadgets { grid-template-columns: repeat(5, auto); max-width: none; } .touch .gadgets, .touch.dash-off .gadgets { left: auto; right: calc(6px + var(--safe-r)); bottom: calc(200px + var(--safe-b)); max-width: none; } .gadgets .key { font-size: 12px; padding: 6px 6px; } .tracker { top: calc(64px + var(--safe-t)); width: 90px; height: 90px; } }

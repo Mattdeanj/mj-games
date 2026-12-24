@@ -62,8 +62,9 @@ class App {
     this.home();
   }
   show(...nodes) { this.menu.hidden = false; this.menu.innerHTML = ""; const s = el("section", "screen"); s.append(...nodes); this.menu.append(s); this.menu.scrollTop = 0; return s; }
-  trailArt(t) { return "url(" + ART + "trails/" + t.id + ".webp)"; }
-  rigArt(r) { const m = { "jeep-wrangler-jl": "wrangler-392", "ford-bronco": "bronco-raptor" }; return ART + "rigs/" + (m[r.id] || r.id + "-print") + ".webp"; }
+  trailSrc(t) { return (t.paved ? "art/trails/" : ART + "trails/") + t.id + ".webp"; }      // the circuits' pictures are this game's own
+  trailArt(t) { return "url(" + this.trailSrc(t) + ")"; }
+  rigArt(r) { const m = { "jeep-wrangler-jl": "wrangler-392", "ford-bronco": "bronco-raptor" }; return r.art ? "art/rigs/" + r.id + ".webp" : ART + "rigs/" + (m[r.id] || r.id + "-print") + ".webp"; }
 
   // ---------------------------------------------------------------- home
   home() {
@@ -82,33 +83,34 @@ class App {
     const nodes = [nav, hero];
     const next = built.find(t => t.id === this.save.last) || built.find(t => !this.save.best[t.id]) || built[0];
     if (next) {
-      const p = el("div", "panel next-up"), img = el("img"); img.src = ART + "trails/" + next.id + ".webp"; img.alt = "";
+      const p = el("div", "panel next-up"), img = el("img"); img.src = this.trailSrc(next); img.alt = "";
       const mid = el("div"); mid.append(el("p", "kicker", this.save.best[next.id] ? "Run it again" : this.save.last === next.id ? "Pick up where you left off" : "Start here"), el("h3", null, next.name), el("div", "sub", this.stateName(next.state) + " · difficulty " + next.difficulty + " · " + miles(next.built.length)));
       p.append(img, mid, btn("Drive", "key-amber", () => this.drive(next.id))); nodes.push(p);
     }
     const done = Object.keys(this.save.best).length;
-    nodes.push(el("p", "sub", built.length + " of " + this.catalog.trails.length + " trails are built for driving so far. " + (done ? "You've finished " + done + "." : "")));
+    nodes.push(el("p", "sub", built.length + " trails to drive. " + (done ? "You've finished " + done + "." : "")));
     this.show(...nodes);
   }
 
   // ---------------------------------------------------------------- state and trail picker
   trails(stateId) {
     const cat = this.catalog, by = {};
-    cat.trails.forEach(t => (by[t.state] = by[t.state] || []).push(t));
-    const ready = s => by[s].some(t => t.built) ? 0 : 1;
-    const ids = Object.keys(cat.states).sort((a, b) => ready(a) - ready(b) || cat.states[a].localeCompare(cat.states[b]));
-    const firstBuilt = ids.find(s => by[s].some(t => t.built));
-    stateId = stateId || this.pickedState || (this.save.last && cat.trails.find(t => t.id === this.save.last).state) || firstBuilt || ids[0];
+    // Only trails that are built for driving are listed (Matt, 2026-12-23: hide the rest until they can be built), so a
+    // state with none does not show either. The catalog keeps them all.
+    cat.trails.forEach(t => { if (t.built) (by[t.state] = by[t.state] || []).push(t); });
+    const ids = Object.keys(cat.states).filter(s => by[s]).sort((a, b) => (a === "TRK") - (b === "TRK") || cat.states[a].localeCompare(cat.states[b]));      // Tracks come after the states
+    const last = this.save.last && cat.trails.find(t => t.id === this.save.last);
+    stateId = [stateId, this.pickedState, last && last.state, ids[0]].find(s => s && by[s]);
     this.pickedState = stateId;
     const bar = el("div", "bar"); bar.append(btn("Back", "key-small", () => this.home()), el("h2", null, "Pick a state, then a trail"));
     const grid = el("div", "states"); grid.setAttribute("role", "group"); grid.setAttribute("aria-label", "States");
     ids.forEach(s => {
-      const n = by[s].length, b = by[s].filter(t => t.built).length, c = el("button", "chipbtn" + (b ? "" : " none")); c.type = "button";
-      c.append(cat.states[s], el("small", null, b ? (b === n ? n + (n > 1 ? " trails" : " trail") : b + " of " + n + " ready") : "not mapped yet"));
+      const n = by[s].length, c = el("button", "chipbtn"); c.type = "button";
+      c.append(cat.states[s], el("small", null, n + (s === "TRK" ? (n > 1 ? " tracks" : " track") : n > 1 ? " trails" : " trail")));
       c.setAttribute("aria-pressed", s === stateId); c.onclick = () => this.trails(s); grid.append(c);
     });
     const list = el("div", "trail-list");
-    by[stateId].forEach(t => {
+    (by[stateId] || []).forEach(t => {
       const c = el("article", "panel trail"), art = el("div", "art"); art.style.backgroundImage = this.trailArt(t); art.append(el("span", "diff", "Difficulty " + t.difficulty));
       const body = el("div", "body"); body.append(el("h3", null, t.name));
       const foot = el("div", "foot");
@@ -157,7 +159,7 @@ class App {
     const gh = el("h3"), gg = el("div", "gear-grid");
     const drawGear = () => { gh.textContent = "Gear: " + this.save.gear.length + " of " + GEAR_SLOTS + " slots"; [...gg.children].forEach(c => c.setAttribute("aria-pressed", this.save.gear.includes(c.dataset.id))); };
     GEAR.forEach(g => {
-      const c = el("button", "card-pick gear-pick"); c.type = "button"; c.dataset.id = g.id; const i = el("img"); i.src = ART + "gear/prints/" + g.id + ".webp"; i.alt = ""; i.loading = "lazy"; if (g.off) { c.disabled = true; c.classList.add("off"); }
+      const c = el("button", "card-pick gear-pick"); c.type = "button"; c.dataset.id = g.id; const i = el("img"); i.src = g.own ? "art/gear/" + g.id + ".webp" : ART + "gear/prints/" + g.id + ".webp"; i.alt = ""; i.loading = "lazy"; if (g.off) { c.disabled = true; c.classList.add("off"); }
       const d = el("div"); d.append(el("b", null, g.name), el("small", null, g.drive)); c.append(i, d);
       c.onclick = () => { const k = this.save.gear.indexOf(g.id); if (k >= 0) this.save.gear.splice(k, 1); else if (this.save.gear.length < GEAR_SLOTS) this.save.gear.push(g.id); else { gh.textContent = "All " + GEAR_SLOTS + " slots are full. Take one off first."; return; } this.persist(); drawGear(); draw(); };
       gg.append(c);

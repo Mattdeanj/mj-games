@@ -28,7 +28,7 @@ const equipped = [
   "shovel",
   "roll-cage",
 ];
-assert.equal(RIGS.length, 16);
+assert.equal(RIGS.length, 20);
 for (const rig of RIGS) {
   const bytes = await fs.readFile(new URL("../models/" + rig.id + ".glb", import.meta.url));
   const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
@@ -164,10 +164,12 @@ for (const rig of RIGS) {
     for (const [i, axis] of axes.entries()) {
       const p = axis.getWorldPosition(new T.Vector3()),
         w = veh.wheels[i];
+      // A rig drawn on different tyre sizes front and rear (wheelScale) keeps each tyre's foot where the driving model has it.
+      const drawn = rig.wheelScale ? rig.wheelScale[i < 2 ? 0 : 1] : 1;
       close(p.x, w.cx);
-      close(p.y, w.cy);
+      close(p.y, w.cy + (drawn - 1) * veh.r);
       close(p.z, w.cz);
-      close(axis.scale.x * stock.r, veh.r);
+      close(axis.scale.x * stock.r, veh.r * drawn);
       close(axis.parent.rotation.x, -w.roll);
       if (rig.id === "mercedes-g-class") {
         const caliper = axis.children.find((o) => o.material.name === "Caliper");
@@ -271,5 +273,49 @@ for (const rig of RIGS.filter((r) => ["jeep-wrangler-jl", "ford-bronco", "suzuki
   } finally {
     globalThis.fetch = originalFetch;
     model.dispose();
+  }
+}
+
+// The ejected bike uses the Tumbler's two front tyres. Count every instance,
+// including the duplicated rear wheels, rather than just unique GLB meshes.
+{
+  const load = async (id) => {
+    const data = await fs.readFile(new URL("../models/" + id + ".glb", import.meta.url));
+    assert.ok(data.length <= 2000000, id + " exceeds 2 MB");
+    const { scene } = await new GLTFLoader().parseAsync(Uint8Array.from(data).buffer, "");
+    let triangles = 0;
+    scene.traverse((o) => {
+      if (o.isMesh) triangles += o.geometry.index.count / 3;
+    });
+    assert.ok(triangles <= 120000, id + " exceeds triangle budget");
+    console.log(id, data.length, "bytes", triangles, "triangles");
+    return scene;
+  };
+  const car = await load("tumbler"), bike = await load("batpod");
+  const body = car.getObjectByName("Body");
+  const burner = body.children.filter((o) => o.material.name === "Afterburner");
+  assert.equal(burner.length, 1);
+  burner[0].geometry.computeBoundingBox();
+  const nozzle = burner[0].geometry.boundingBox.getCenter(new T.Vector3());
+  close(nozzle.x, 0);
+  close(nozzle.y, 0.86);
+  assert.ok(nozzle.z > 2.5);
+  assert.ok(bike.getObjectByName("Body").children.some((o) => o.material.name === "Cape"));
+  const rubber = (node) => node.children.find((o) => o.material.name === "Rubber").geometry;
+  const rig = RIGS.find((r) => r.id === "tumbler");
+  const front = rubber(car.getObjectByName("FR"));
+  const [factor] = rig.wheelScale;
+  for (const name of ["FR", "RR"]) {
+    const node = bike.getObjectByName(name);
+    const wheel = rubber(node);
+    wheel.computeBoundingBox();
+    close(wheel.boundingBox.getCenter(new T.Vector3()).x + node.position.x, 0);
+    const a = front.attributes.position, b = wheel.attributes.position;
+    assert.equal(a.count, b.count);
+    for (let i = 0; i < a.count; i++) {
+      close((a.getX(i) - a.getX(0)) * factor, b.getX(i) - b.getX(0));
+      close(a.getY(i) * 33 / rig.tire, b.getY(i));
+      close(a.getZ(i) * 33 / rig.tire, b.getZ(i));
+    }
   }
 }

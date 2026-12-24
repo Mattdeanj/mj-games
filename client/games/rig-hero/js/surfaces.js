@@ -1,7 +1,7 @@
 // Ground types. Ids match tools/rig-hero/bake.py. Numbers are for an all-terrain tyre at street pressure.
 //   mu    grip      rr   rolling resistance (share of the load)     soft  how far a spinning tyre digs in
 //   air   how much grip airing down adds        float  how much airing down cuts the drag of soft ground
-export const DIRT = 0, ROCK = 1, SAND = 2, MUD = 3, SNOW = 4, GRASS = 5, GRAVEL = 6, BED = 7;
+export const DIRT = 0, ROCK = 1, SAND = 2, MUD = 3, SNOW = 4, GRASS = 5, GRAVEL = 6, BED = 7, ASPHALT = 8;
 // lat: share of the grip left for holding a line sideways (loose ground lets the tail step out, mud slides off camber)
 // drop: grip lost when the tyre is spinning hard (snow polishes, grass tears, gravel rolls; on rock and dirt it is the same modest loss)
 export const SURFACES = [
@@ -12,7 +12,9 @@ export const SURFACES = [
   { id: "snow",   name: "Snow",   mu: 0.44, rr: 0.06, soft: 0.5,  air: 0.26, float: 0.4, dust: 0.0, lat: 0.82, drop: 0.3, terrain: "N" },
   { id: "grass",  name: "Grass",  mu: 0.60, rr: 0.05,  soft: 0.18, air: 0.08, float: 0.2, dust: 0.15, lat: 0.92, drop: 0.22, terrain: null },
   { id: "gravel", name: "Gravel", mu: 0.68, rr: 0.03,  soft: 0.06, air: 0.08, float: 0.1, dust: 0.8, lat: 0.88, drop: 0.24, terrain: null },
-  { id: "bed",    name: "Creek bed", mu: 0.50, rr: 0.06, soft: 0.22, air: 0.14, float: 0.2, dust: 0.0, lat: 0.9, drop: 0.18, terrain: "W" }
+  { id: "bed",    name: "Creek bed", mu: 0.50, rr: 0.06, soft: 0.22, air: 0.14, float: 0.2, dust: 0.0, lat: 0.9, drop: 0.18, terrain: "W" },
+  // the paved circuits under Tracks: a dry race surface
+  { id: "asphalt", name: "Asphalt", mu: 1.02, rr: 0.012, soft: 0.0, air: 0.0, float: 0.0, dust: 0.0, lat: 1, drop: 0.12, terrain: null }
 ];
 // Terrain-response modes, as on the rig card in Mud, Steel, and Glory. Slippery covers snow and water.
 export const MODES = [

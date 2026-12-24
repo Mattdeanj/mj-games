@@ -5,6 +5,7 @@ import * as THREE from "../vendor/three.module.min.js";
 import { GLTFLoader } from "../vendor/GLTFLoader.js";
 import { MUD, SAND, DIRT, GRAVEL } from "./surfaces.js";
 import { gearLooks } from "./gear-looks.js";
+import { tyreSquash } from "./tyre-squash.js";
 
 const detailedIds = new Set(["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx", "mercedes-g-class"]);
 
@@ -263,6 +264,10 @@ export function buildRig(rig, veh, gear, scene) {
       mesh = scene.getObjectByName(name);
     mesh.position.setScalar(0);
     mesh.scale.setScalar(r / (rig.tire * 0.0127));
+    // A rig drawn with a different tyre size front and rear (rigs.js wheelScale) keeps each tyre on the ground.
+    const drawn = rig.wheelScale ? rig.wheelScale[name[0] === "F" ? 0 : 1] : 1;
+    mesh.scale.multiplyScalar(drawn);
+    spin.position.y = (drawn - 1) * r;
     spin.add(mesh);
     g.add(spin);
     root.add(g);
@@ -286,7 +291,7 @@ export function buildRig(rig, veh, gear, scene) {
     const rl = Math.min(1.84, end - start - 0.12),
       rz = (start + end) / 2,
       ry = Y(roof + 0.1);
-    if (rig.type !== "open" && rig.type !== "cyber") {
+    if (rig.type !== "open" && rig.type !== "cyber" && rig.type !== "tumbler" && rig.type !== "pod" && rig.type !== "db5" && rig.type !== "roadster") {
       if (!rig.rack) for (const sx of [-1, 1]) add(box(0.035, 0.035, rl, sx * w * 0.4, ry, rz), black);
       if (!rig.rack) for (let i = 0; i < 5; i++) add(box(w * 0.8, 0.03, 0.035, 0, ry, rz - rl / 2 + (i * rl) / 4), black);
       if (has("rooftop-tent"))
@@ -309,8 +314,9 @@ export function buildRig(rig, veh, gear, scene) {
         new THREE.MeshStandardMaterial({ color: "#a3261d", roughness: 0.6 }),
       );
   if (has("snorkel")) {
-    add(box(0.09, roof - hood + 0.1, 0.09, w / 2 + 0.03, Y((roof + hood) / 2 + 0.05), -(wsX + 0.05)), black);
-    add(box(0.13, 0.16, 0.13, w / 2 + 0.03, Y(roof + 0.12), -(wsX + 0.03)), black);
+    const sx = rig.snorkelX || w / 2 + 0.03; // where the body side is at the screen pillar
+    add(box(0.09, roof - hood + 0.1, 0.09, sx, Y((roof + hood) / 2 + 0.05), -(wsX + 0.05)), black);
+    add(box(0.13, 0.16, 0.13, sx, Y(roof + 0.12), -(wsX + 0.03)), black);
   }
   if (has("winch")) {
     add(box(0.5, 0.16, 0.2, 0, Y(sill + 0.4), -(fX + 0.07)), steel);
@@ -332,6 +338,8 @@ export function buildRig(rig, veh, gear, scene) {
     root.add(m);
     return m;
   });
+  if (rig.openFront) axles[0].visible = false;
+  if (rig.pod) axles[0].visible = axles[1].visible = false; // front wheels on open arms: no axle between them
   const shocks = [0, 1, 2, 3].map(() => {
     const m = new THREE.Mesh(
       new THREE.CylinderGeometry(0.03, 0.03, 1, 6),
@@ -344,6 +352,8 @@ export function buildRig(rig, veh, gear, scene) {
     root.add(m);
     return m;
   });
+  if (rig.openFront) shocks[0].visible = shocks[1].visible = false;
+  if (rig.pod) for (const s of shocks) s.visible = false; // its own dampers are part of the model
 
   const q = new THREE.Quaternion(),
     qs = new THREE.Quaternion(),
@@ -358,6 +368,7 @@ export function buildRig(rig, veh, gear, scene) {
       : null;
   // Gear the stock models do not show (portals, tyres, diff covers, scoop, cage).
   const looks = gearLooks({ rig, veh, has, root, body, shell, wheels, axles, finishes, Y });
+  const squash = tyreSquash({ veh, wheels });
   if (detail)
     root.traverse((o) => {
       if (o.isMesh) o.receiveShadow = !o.material.transparent;
@@ -410,6 +421,7 @@ export function buildRig(rig, veh, gear, scene) {
       ax.quaternion.setFromUnitVectors(_x, v2.sub(v1).normalize());
     }
     looks.sync();
+    squash.update();
     detail?.sync(distance, dt);
   }
   function dispose() {

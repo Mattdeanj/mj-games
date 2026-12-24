@@ -45,7 +45,8 @@ export class Vehicle {
     if (has("40s-with-a-lift")) { const big = Math.max(rig.tire, 40); clr += (big - tireIn) * 0.0127 + 0.05; tireIn = big; mass += 60; }
     if (has("portal-axels")) { clr += 0.10; tq *= 1.15; }
     if (has("coilovers")) travel *= 1.3;
-    if (has("v8-swap")) { tq *= 1.33; kw *= 1.33; }
+    // The V8 swap: a third more on a rig that already has power; a rig under 300 hp gets double (owner's rule).
+    if (has("v8-swap")) { const k = rig.hp < 300 ? 2 : 1.33; tq *= k; kw *= k; }
     if (has("re-gear-kit")) low *= 1.35;
     if (has("roll-cage")) mass += 40;
     if (has("skid-plates")) mass += 50;
@@ -59,7 +60,7 @@ export class Vehicle {
     this.lsd = has("limited-slip-differential");
     this.mudTires = has("mud-tires"); this.studs = has("studded-tires");
     this.airLockers = has("air-lockers"); this.beadlocks = has("beadlock-wheels");
-    this.skid = has("skid-plates"); this.cage = has("roll-cage"); this.snorkel = has("snorkel");
+    this.afterburner = has("afterburner") && !rig.pod; this.skid = has("skid-plates"); this.cage = has("roll-cage"); this.snorkel = has("snorkel");
     // --- geometry
     const wb = rig.wb;
     this.a = wb * 0.49; this.b = wb - this.a; this.halfTrack = rig.track / 2;
@@ -123,6 +124,9 @@ export class Vehicle {
   }
 
   get air() { return PRESSURES[this.pressure].air; }
+  // How far an aired-down tyre sits lower, in metres: the sidewall (44% of the radius) gives 11% of its height at 12 psi.
+  // A 33 in tyre drops 0.45 in at 20 psi, 0.8 in at 12 and just over an inch at 8, and the whole rig comes down with it.
+  get squash() { return this.r * 0.44 * 0.11 * this.air; }
 
   place(x, z, heading) {
     const h = heading / 2;
@@ -213,7 +217,7 @@ export class Vehicle {
       wh.fwx = fwx; wh.fwy = fwy; wh.fwz = fwz; wh.steer = st ? this.steer : 0;
       const cx = p[0] + rx * wh.lx + ux * yw0 + bx * wh.lz, cy = p[1] + ry * wh.lx + uy * yw0 + by * wh.lz, cz = p[2] + rz * wh.lx + uz * yw0 + bz * wh.lz;
       let best = -1e9, bi = 2, bpx = 0, bpy = 0, bpz = 0;
-      const rr = wh.flat ? r * 0.86 : r - 0.018 * airN;
+      const rr = wh.flat ? r * 0.86 : r - this.squash;
       for (let k = 0; k < 5; k++) {
         const s = SAMPLE_SIN[k] * rr, c = SAMPLE_COS[k] * rr;
         const qx = cx + fwx * s - ux * c, qy = cy + fwy * s - uy * c, qz = cz + fwz * s - uz * c;
@@ -288,6 +292,9 @@ export class Vehicle {
       const drop = wh.board ? 0.1 : wh.surf === MUD && this.mudTires ? -0.08 : sd.drop;
       mu *= 1 - drop * Math.min(1, wh.spin / 4);
       if (wh.flat) mu *= 0.55;
+      // an oil slick on the ground (js/gadgets.js): next to no grip for any tyre on it
+      if (world.slicks && world.slicks.length) for (const sl of world.slicks) { const dx = wh.px - sl.x, dz = wh.pz - sl.z; if (dx * dx + dz * dz < sl.r * sl.r) { mu *= 0.28; break; } }
+      if (this.suck) mu *= 2.2;      // the Roadster's fans: two g of downforce the tyres can use
       wh.mu = mu; wh.cap = mu * wh.N * r;
     }
 
@@ -302,7 +309,11 @@ export class Vehicle {
     const hurt = dmg > 66 ? 0.72 : dmg > 33 ? 0.88 : 1;
     const ratio = tcLow ? this.low : 1;
     let Fmax = Math.min(this.tq * ratio / r, this.power / Math.max(vd, 0.6)) * hurt;
-    const vlim = tcLow ? 15 * 2.72 / this.low * (this.rig.ev ? 1.3 : 1) : 62;
+    // The Tumbler's jet: with the pedal on the stop it lights, and doubles the power and the torque.
+    this.jetOn = (!!this.rig.jet || !!this.rig.rocket || this.afterburner) && Math.abs(drive) > 0.96 && this.stalled <= 0;
+    if (this.jetOn) Fmax *= 2;
+    // On a paved circuit a rig runs to the top speed its power would give it (the trails hold everything to 62 m/s).
+    const paved = world.meta && world.meta.paved, vlim = tcLow ? 15 * 2.72 / this.low * (this.rig.ev ? 1.3 : 1) : paved ? Math.max(62, 20 + Math.sqrt(this.power / 1000) * 2.65) : 62;
     Fmax *= Math.max(0, Math.min(1, (vlim - vd) / 2));
     // throttle feel by terrain mode
     const expo = this.mode === "rock" ? 1.7 : this.mode === "slippery" ? 1.5 : this.mode === "sand" ? 0.8 : 1.15;
@@ -539,7 +550,7 @@ export class Vehicle {
       }
       wn.tension = Tn;
       // the winch motor: with `auto` it reels in on its own; otherwise it only takes up line while you feed in throttle
-      if (!k && wn.pull && Tn < maxPull * 0.98 && (wn.auto || Math.abs(input.drive) > 0.02)) wn.len = Math.max(1.5, wn.len - (wn.auto ? 0.75 : 0.55) * (wn.double ? 0.5 : 1) * h);
+      if (!k && wn.pull && Tn < maxPull * 0.98 && (wn.auto || Math.abs(input.drive) > 0.02)) wn.len = Math.max(1.5, wn.len - (wn.auto ? 0.75 : 0.55) * (wn.double ? 0.5 : 1) * (wn.fast || 1) * h);
       if (Tn > 0) {
         const fX = dx / dist * Tn, fY = dy / dist * Tn, fZ = dz / dist * Tn;
         Fx += fX; Fy += fY; Fz += fZ;
@@ -547,6 +558,27 @@ export class Vehicle {
       }
     }
     if (this.push) { Fx += this.push[0]; Fz += this.push[1]; }      // another rig shouldering this one aside
+
+    // The Roadster. Its rear thrusters push on the car itself, not through the tyres. Its fans pull it down onto the
+    // ground. And `man`, set by the SpaceX keys (js/gadgets.js), is a flight on the thrusters: a hover, or a jump with a
+    // whole turn about one of its axes, levelled and set down gently at the end.
+    const mn = this.man;
+    if (this.rig.rocket) {
+      if (this.jetOn && !mn) { const k = this.mass * G * 2.2 * (drive < 0 ? -1 : 1) * Math.max(0, Math.min(1, (70 - Math.abs(fwd)) / 8)); Fx += fx0 * k; Fy += fy0 * k; Fz += fz0 * k; }
+      let on = 0; for (const wh of W) if (wh.contact) on++;
+      if (this.suck && on > 1) { const k = this.mass * G * 0.5; Fx -= ux * k; Fy -= uy * k; Fz -= uz * k; }
+      if (mn) {
+        mn.t += h; const alt = p[1] - this.cgH - world.ground(p[0], p[2]);
+        if (mn.hover) {
+          Fy += this.mass * Math.max(0, Math.min(3 * G, G + (mn.alt - alt) * 14 - v[1] * 6));
+          const hl = Math.hypot(fx0, fz0) || 1, d = (input.drive || 0) * 7 * this.mass / hl;
+          Fx += fx0 * d - v[0] * this.mass * 0.3; Fz += fz0 * d - v[2] * this.mass * 0.3;
+        } else {
+          if (v[1] < -2.2 && alt < 1.8 && mn.t > 0.3) Fy += this.mass * Math.min(5 * G, G + (-v[1] - 2.2) * 14);      // the thrusters catch it before the ground does
+          if ((on && mn.t > 0.45) || mn.t > 8) this.man = null;
+        }
+      }
+    }
 
     // ---- 7. integrate
     v[0] += Fx * this.inv * h; v[1] += Fy * this.inv * h; v[2] += Fz * this.inv * h;
@@ -565,9 +597,37 @@ export class Vehicle {
     let lzc = 0;
     if (this.cage && uy < 0.8) { this.rollDir = this.rollDir || (Math.abs(wz) > 0.25 ? Math.sign(wz) : ry > 0 ? -1 : 1); lzc = this.rollDir * this.mass * G * 1.7; if (Math.abs(wz) > 2.2) lzc = 0; }
     else this.rollDir = 0;
+    // The Batpod never goes over: where it would fall, its tyres roll round the long axis under it and it stays upright.
+    if (this.rig.pod) {
+      const a = this.podRoll || 0, over = Math.abs(ry) - 0.1;
+      // They also flip half a turn sideways, as in the film, whenever it is thrown about: a sideways slide, full lock
+      // at speed, or the handbrake in a turn. One flip each time, and the next once it has straightened up.
+      const lat = v[0] * m[0] + v[1] * m[1] + v[2] * m[2], st = input ? input.steer || 0 : 0, sp = Math.abs(this.fwdSpeed);
+      const trig = Math.abs(lat) > 0.9 ? Math.sign(lat) : Math.abs(st) > 0.7 && sp > 4 ? Math.sign(st) : input && input.handbrake && Math.abs(st) > 0.25 && sp > 1.5 ? Math.sign(st) : 0;
+      if (over > 0) { this.podRoll = a + Math.sign(ry) * Math.min(14, 5 + over * 60) * h; this.podTo = null; }
+      else {
+        if (trig && !this.podTrig) this.podTo = (Math.round(a / Math.PI) + trig) * Math.PI;
+        const to = this.podTo != null ? this.podTo : Math.round(a / Math.PI) * Math.PI, rate = (this.podTo != null ? 13 : 6) * h;
+        this.podRoll = a + Math.max(-rate, Math.min(rate, to - a)); if (this.podTo != null && Math.abs(to - this.podRoll) < 1e-3) this.podTo = null;
+      }
+      this.podTrig = !!trig;
+    }
     wx += lx / this.Ix * h; wy += ly / this.Iy * h; wz += (lz + lzc) / this.Iz * h;
+    if (this.rig.pod) wz = -ry * 14;      // whatever pushed it, the frame swings back to level
     const dampA = 1 - 0.25 * h; wx *= dampA; wy *= dampA; wz *= dampA;
     w[0] = rx * wx + ux * wy + bx * wz; w[1] = ry * wx + uy * wy + by * wz; w[2] = rz * wx + uz * wy + bz * wz;
+    if (mn) {
+      // in flight the thrusters hold the car where the manoeuvre wants it: turning about one of its own axes, or level
+      const spin = !mn.hover && mn.axis != null && mn.ang < mn.total;
+      if (spin) {
+        const ts = Math.min(mn.t, mn.T), rate = Math.max(1.6, Math.PI / 2 * mn.total / mn.T * Math.sin(Math.PI * ts / mn.T)), a = mn.axis * 3, k = rate * mn.dir;
+        mn.ang += rate * h; w[0] = m[a] * k; w[1] = m[a + 1] * k; w[2] = m[a + 2] * k;
+      } else {
+        let lx2 = -uz, lz2 = ux; const l = Math.hypot(lx2, lz2);
+        if (uy < 0) { const s = l > 1e-3 ? 1 / l : 0; lx2 = s ? lx2 * s : 1; lz2 *= s; }      // past half way over: keep coming round at full rate
+        w[0] = lx2 * 7; w[2] = lz2 * 7; w[1] = mn.hover ? -(input.steer || 0) * 1.5 : w[1] * (1 - 4 * h);
+      }
+    }
     p[0] += v[0] * h; p[1] += v[1] * h; p[2] += v[2] * h;
     const q = this.q, hx = w[0] * h * 0.5, hy = w[1] * h * 0.5, hz = w[2] * h * 0.5;
     const qx = q[0] + hx * q[3] + hy * q[2] - hz * q[1], qy = q[1] + hy * q[3] + hz * q[0] - hx * q[2], qz = q[2] + hz * q[3] + hx * q[1] - hy * q[0], qw = q[3] - hx * q[0] - hy * q[1] - hz * q[2];

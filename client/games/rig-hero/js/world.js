@@ -54,6 +54,8 @@ export class World {
     this.feats.forEach(f => { const R = f.R + 6; for (let tz = Math.floor((f.z - R) / this.NS); tz <= Math.floor((f.z + R) / this.NS); tz++) for (let tx = Math.floor((f.x - R) / this.NS); tx <= Math.floor((f.x + R) / this.NS); tx++) this.featTiles.add(KEY(tx, tz)); });
     this.hasRocks = this.rocks.length > 0 || this.feats.length > 0;
     this.obstacles = meta.obstacles || [];
+    // a paved circuit has no obstacles: it has the named parts of its lap, which the progress box counts off instead
+    if (meta.paved) this.sections = meta.paved.sections.map((q, i, a) => ({ name: q.name, s0: q.s, s1: a[i + 1] ? a[i + 1].s : this.length }));
   }
 
   // Height one obstacle shape adds at a point.

@@ -65,6 +65,7 @@ export class EngineVoice {
     [this.inf, this.ing] = nz("bandpass", 420, 0.9);                       // air going in
     // A belt-driven blower: the rotors' whine (a note and the one above it, a hair apart so it beats) and the rush of air through them.
     if (e.blower) { this.sc = [[1, "sawtooth"], [1.006, "sawtooth"], [2, "sine"]].map(([k, type]) => { const o = keep(ctx.createOscillator()), g = ctx.createGain(); o.type = type; g.gain.value = 0; o.connect(g); g.connect(this.scf || (this.scf = ctx.createBiquadFilter())); o.start(); return [o, g, k]; }); this.scf.type = "bandpass"; this.scf.Q.value = 1.4; this.scf.connect(this.out); [this.sf, this.sg] = nz("bandpass", 3000, 1.8); }
+    if (e.jet) { [this.jf, this.jg] = nz("lowpass", 420, 0.9); [this.jf2, this.jg2] = nz("bandpass", 2300, 0.5); }      // the jet: a low roar and the tearing hiss over it
     if (e.air !== "na") { this.wh = (e.air === "twin" ? [1, 1.07] : [1]).map(k => { const o = keep(ctx.createOscillator()), g = ctx.createGain(); o.type = "sine"; g.gain.value = 0; o.connect(g); g.connect(this.out); o.start(); return [o, g, k]; }); [this.hf, this.hg] = nz("bandpass", 5200, 2.5); }
   }
   // rpm 0..1 of the rev range, load 0..1, sp road speed m/s
@@ -117,5 +118,7 @@ export class EngineVoice {
     f.type = "lowpass"; f.frequency.value = 500 + k * 900; g.gain.setValueAtTime(0.1 + k * 0.16, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.05 + k * 0.03);
     n.connect(f); f.connect(g); g.connect(this.out); n.start(t, Math.random()); n.stop(t + 0.1);
   }
+  // k 0..1: the jet lit or not
+  jet(k) { if (!this.jg) return; const t = this.c.currentTime; this.jg.gain.setTargetAtTime(k * 0.5, t, k ? 0.06 : 0.18); this.jg2.gain.setTargetAtTime(k * 0.16, t, k ? 0.06 : 0.18); this.jf.frequency.setTargetAtTime(k ? 620 : 300, t, 0.2); }
   stop() { const t = this.c.currentTime; this.out.gain.setTargetAtTime(0, t, 0.02); for (const n of this.nodes) { try { n.stop(t + 0.15); } catch (e) {} } setTimeout(() => { try { this.out.disconnect(); } catch (e) {} }, 400); }
 }

@@ -574,3 +574,116 @@ glb. It loads through the plain path in `js/rig-model.js` (no detail levels, no 
 Rebuild: `node tools/rig-hero/cybertruck.mjs` (needs three in `tools/rig-hero/node_modules`, see above).
 Note: the game draws see-through glass much fainter than its opacity says, so the glass opacities in the tool
 are set high on purpose.
+
+- Trail picker (Matt, 2026-12-23: "let's hide those for now"): only built trails and the states that have one are listed. The 17 unbuilt trails stay in `data/catalog.json`; they show again as soon as each is baked.
+
+## Game-only rigs: Ineos Grenadier and the Tumbler
+
+Two rigs that are not in Mud, Steel, and Glory, added on the owner's request (2026-12-24). The game is for fun and not for sale
+(his words), which is why the film car is in it. Both are marked `art: true` in `js/rigs.js`: their garage picture is the game's
+own render at `art/rigs/<id>.webp` (960x540, made from the in-game model), because there is no board game print to borrow.
+
+- **Ineos Grenadier Station Wagon** (`tools/rig-hero/grenadier.mjs`): figures from the published petrol specification
+  (281 hp, 331 lb-ft, 5,827 lb, 10.4 in clearance, 36.2 / 28.2 / 36.1 degrees, 2,922 mm wheelbase, beam axles both ends,
+  3.0 L turbo straight six).
+- **Tumbler** (`tools/rig-hero/tumbler.mjs`): the film car's published figures are 2.5 tons, 500 hp from a 5.7 L V8, about
+  9 ft wide and 15 ft long, on 44 inch rear tyres. Everything else is an estimate from its proportions: wheelbase 3.0 m,
+  13 in clearance, 55 / 24 / 38 degrees, 500 lb-ft. Assumptions made for the driving model, which has one tyre size and
+  one track for all four wheels: it drives on a 38 inch tyre (drawn 33 inch at the front and 44 inch doubled at the rear,
+  `wheelScale`), all four wheels are driven so the transfer case and lockers work as on every other rig, and its
+  suspension counts as independent.
+- Both generators share `tools/rig-hero/bodykit.mjs` (panels, tyres, saving). They follow the model rules in
+  `tests/models.mjs`. Hooks in `js/rig-model.js` for the Tumbler: `wheelScale`, `openFront` (hides the stock front axle
+  beam and dampers; the model has its own arms), `snorkelX`, and no roof rack; `js/gear-looks.js` skips its roll cage.
+- `tools/vercel-build.mjs` and `tools/rig-hero/artifact.mjs` copy the `art` folder.
+
+### The Tumbler's jet and the Batpod (owner's request, 2026-12-24)
+
+- **Look**: reshaped to the owner's reference photo: a low, wide armoured deck with the cockpit as its own pod (split
+  screen, slit side lights), wedge plates on the flanks, rails behind the cockpit, and wide racing front tyres drawn
+  0.3 m inboard of the driving model's track (`IN` in `tumbler.mjs`; `tyre(..., { lug: 0 })` in `bodykit.mjs`).
+- **Jet**: `jet: true` on the rig. With the pedal on its stop (`drive > 0.96`) `physics.js` sets `jetOn` and doubles
+  the drive force limit, which is double the torque and double the power. `game.js` `_jet` draws the flame on the
+  model's `Afterburner` mesh and trails sparks; the engine voice adds a roar (`jet()` in `engine-sound.js`).
+- **Eject Batpod** (gear controls, key E, Tumbler only): `game.js` `ejectPod`. The Tumbler is left burnt out where it
+  stood, without its front wheels, and the same `Vehicle` object is refilled as the Batpod (`POD` in `rigs.js`, model
+  from `tools/rig-hero/batpod.mjs`), so the HUD, camera and convoy carry on. It cannot be undone during a run.
+- **The Batpod stays upright**: for `rig.pod`, `physics.js` swings the frame back to level whatever pushes it, and
+  where it leans past about 6 degrees the tyres roll round the long axis instead (`podRoll`, drawn in `game.js` `_wreck`).
+  It can still pitch end over end on a big drop. Its figures are estimates. The driving model has four wheels, so each
+  tyre is two contact points 0.2 m apart; the right-hand wheel node carries the whole tyre.
+- Not done: other players in an online convoy still see the Tumbler after an eject.
+- **Front, second pass** (owner: "you're not getting the front right"): nothing stands ahead of the front tyres but a low
+  carrier plate (it is what the approach angle is measured to, so `fo` stays 0.62); the hull starts at the axle line and
+  the cockpit sits forward between the tyres with a wide V windscreen. `tumbler.mjs` measures from the datum `F0`.
+
+### V8 swap power (owner's rule, 2026-12-24)
+
+"If something has less than 300 horsepower, the V8 swap should double its horsepower": in `physics.js` the card doubles
+power and torque on a rig whose stock `hp` is under 300 (Willys, FJ40, K5, classic Defender, Land Cruiser 80, Humvee,
+Jimny, Grenadier) and adds a third on the rest. Doubling torque as well as power is my reading; he said horsepower.
+
+## James Bond's DB5, Q Branch, and the Tumbler's weapons
+
+- The Aston Martin DB5 (`aston-db5`) is a game-only rig built by `tools/rig-hero/db5.mjs`: one smooth lofted surface
+  `surf(s, u)` for the body, with glass, shut lines and the roof hatch as patches of the same surface. Its figures in
+  `js/rigs.js` are from memory (the web search gave no sheet): 282 hp, 288 lb ft, 3,311 lb, 98 in wheelbase. Clearance
+  (5 in) and the angles are estimates. It has no low range. The computer driver needs about 22 lifts back to the trail
+  on Hell's Revenge in it, with four spots it cannot drive: it is a low road car, and that is left as it is.
+- Gadget parts are separate named nodes in the model (`Shield`, `Rams`, `Guns`, `Minis`, `Hatch`, `Passenger`,
+  `PlateF`, `PlateR`, a `Slasher` in each wheel). The exporter drops hidden nodes, so they are exported visible and
+  `js/gadgets.js` hides them. The loader numbers repeated names (`Slasher_1`), so find them by prefix.
+- `js/gadgets.js` (`Gadgets`, made in `game.js` for a rig with `bond` or `jet`) adds one key to the action row, Q Branch
+  or Weapons, that opens a panel of keys. DB5 (trimmed by the owner to six): ejector seat (overhead view for
+  four seconds), miniguns (about 130 rounds a second), oil slick (`world.slicks`;
+  `physics.js` cuts a tyre's grip to 28% on one, for 45 seconds, yours included), smoke, tyre slashers (push a rig
+  alongside away), mines. Removed on his word: machine guns, plates, rear shield, bumper rams, tracker, water jets, door phone,
+  champagne; their model parts stay (shield hidden, plates fixed at BMT 216A). Tumbler: cannons, rockets, mines, stealth (lights out, sound
+  down). Batpod: cannons, machine guns, grapple (a fast winch line fired 24 m ahead). Blasts shove rigs; nothing breaks.
+- Not done: other drivers online do not see or feel any gadget; mines and rockets leave no crater.
+- Reset Tumbler (action row, shown once the Batpod is out) puts a whole Tumbler back where the Batpod stands; Eject
+  works again after it. The Batpod's tyres now also flip half a turn sideways on a slide, full lock above about 9 mph,
+  or the handbrake in a turn (`podTo` in `physics.js`), one flip per event.
+
+## Aired-down tyres
+
+`Vehicle.squash` is how far the tyre sits lower: the sidewall (44% of the radius) gives 11% of its height at 12 psi
+(a 33 in tyre: 0.45 in at 20 psi, 0.8 in at 12, just over 1 in at 8). The physics uses it as the loss of rolling
+radius, so clearance and the belly drop by the same amount (it was a fixed 18 mm). `js/tyre-squash.js` draws it on
+every rig: each wheel part is flattened at the ground and the sidewall bulges above the flat, in the hub's frame, so
+the wheel still turns. Grip and flotation from pressure are unchanged.
+
+## Afterburner card
+
+A gear card of this game's own (not in Mud, Steel, and Glory; `own` in `GEAR`, picture in `art/gear/afterburner.webp`).
+`js/gear-looks.js` straps a jet to the roof of any rig, with a disc whose material is named `Afterburner`; from there it
+is the Tumbler's jet: `Vehicle.afterburner` lights `jetOn` at full throttle and doubles the drive force, `game._jet`
+draws the flame on the disc, and `engineOf` adds the jet's roar to the engine. A Jimny reaches 82 mph in 10 seconds on
+the flat with it, against 59 without.
+
+## Tesla Roadster (owner's ask, 2026-12-24)
+
+- The second Roadster in its Rocket trim, from reports of the October 2026 reveal (1 MW, over 1,400 N·m through 8.4:1
+  gears, just under 1,700 kg, 2,825 mm wheelbase, four 20 kW suction fans with dropping skirts, ten cold-gas thrusters
+  fed from 690 bar tanks). Length, height, clearance and angles are estimates. Model: `tools/rig-hero/roadster.mjs`
+  (mine, on the DB5's lofted-surface pattern); nodes `Fan` (four), `Skirts`, `Wing`.
+- `rig.rocket` gives it the SpaceX panel in `js/gadgets.js`: Fans (`veh.suck`: tyre grip times 2.2 and half its
+  weight again pulling it down, skirts drop, a whine), Fly (hover 2.2 m up; gas and steering fly it), Jump, Kickflip,
+  Backflip, Flat spin. `veh.man` in `physics.js` is the flight: the thrusters turn it one whole turn about an axis,
+  level it, and slow the fall below 1.8 m so it sets down.
+- At full throttle the rear four nozzles fire, as the Tumbler's jet does: motor force doubled, plus 2.2 g pushed
+  straight on the car (thrusters do not need the tyres). The gas never runs out; the real car has five or six seconds.
+
+## Tracks: paved circuits (owner's ask, 2026-12-24)
+
+- "Tracks" is a choice after the states on the trail picker (state id `TRK`). A track is an entry in
+  `tools/rig-hero/tracks.json`: its lap as `line` (lon, lat), its named parts, its width. `catalog.mjs` adds them.
+- Where the line comes from: OpenStreetMap's `highway=raceway` ways (© OpenStreetMap contributors, ODbL), read from
+  api.openstreetmap.org (the owner allowed that host), because Overture leaves raceways out. Nordschleife: the ways
+  joined into one 20.7 km lap from T13, with OSM's own names for its parts.
+- Heights are the open worldwide elevation tiles, about 10 to 30 m detail: the lap's rise and fall is real, banking
+  (the Karussell) is not there. `bake.py` with `paved` lays the road level across its width on the line's own
+  smoothed profile, sets the surface to asphalt (`ASPHALT`, class 8: grip 1.02) with grass verges, and keeps trees back.
+- `js/track.js` draws the road, kerbs where it bends, guard rails and the start line. The rails do not stop a rig.
+- On a paved track a rig's top speed follows its power (`physics.js`, `vlim`); trails still hold everything to 62 m/s.
+- One lap is one run: the clock stops at the finish and the best time is kept like a trail's.
