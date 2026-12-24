@@ -367,6 +367,54 @@ export function gearLooks({ rig, veh, has, root, body, shell, wheels, axles, fin
     }
   }
 
+  // ---- Trail Lights: one card, three sets of lamps. A light bar across the top of the windscreen, a ditch light on
+  // each corner of the scuttle, and a rock light in each wheel arch. Every lens carries the material named TrailLamp:
+  // js/night.js turns it up at night, and the light the lamps throw on the trail is made there too.
+  // A rig whose model already has a row of lamps up top (BAR_OWN) keeps its own and gets no second bar.
+  if (has("trail-lights") && !rig.pod) {
+    const BAR_OWN = { "dune-buggy": 1 };
+    const house = std("#121316", 0.5, 0.6), bracket = std("#1b1d21", 0.45, 0.8);
+    const lens = new THREE.MeshStandardMaterial({ name: "TrailLamp", color: "#dfe6ee", emissive: "#eef4ff", emissiveIntensity: 0.25, roughness: 0.25, metalness: 0.1 });
+    const zA = -(a - rig.ws) + rig.rake + 0.02;                       // the top of the windscreen
+    const roofY = Math.max(top(0, zA + 0.08, null) ?? -9, top(w * 0.18, zA + 0.08, null) ?? -9, top(-w * 0.18, zA + 0.08, null) ?? -9);
+    if (!BAR_OWN[rig.id] && roofY > Y(rig.hood) + 0.15) {
+      // the roof edge: as wide as the roof is here, less a margin
+      let half = w * 0.2;
+      for (let x = w * 0.2; x < w * 0.5; x += 0.02) { const y = top(x, zA + 0.08, null); if (y === null || y < roofY - 0.1) break; half = x; }
+      half = Math.max(0.3, Math.min(0.62, half - 0.05));
+      const y = roofY + 0.075 + (has("roll-cage") && rig.type !== "open" && rig.type !== "tumbler" ? 0.07 : 0), z = zA - 0.02, n = Math.max(6, Math.round(half * 2 / 0.085));
+      mesh(new THREE.BoxGeometry(half * 2, 0.07, 0.075).translate(0, y, z), house, body);
+      mesh(new THREE.BoxGeometry(half * 2 - 0.03, 0.046, 0.012).translate(0, y, z - 0.04), lens, body);
+      // the dividers between the LEDs, and a finned back
+      copies(new THREE.BoxGeometry(0.008, 0.05, 0.016), house, body, n - 1, (o, i) => o.position.set(-half + ((i + 1) * half * 2) / n, y, z - 0.041));
+      copies(new THREE.BoxGeometry(half * 2 - 0.04, 0.006, 0.02), bracket, body, 5, (o, i) => o.position.set(0, y - 0.026 + i * 0.013, z + 0.045));
+      for (const sx of [-1, 1]) {
+        mesh(new THREE.BoxGeometry(0.014, 0.1, 0.06).translate(sx * (half + 0.007), y - 0.02, z), bracket, body);
+        const foot = top(sx * half, zA + 0.08, roofY);
+        tube(new THREE.Vector3(sx * (half + 0.007), y - 0.06, z), new THREE.Vector3(sx * half, foot, zA + 0.08), 0.012, bracket, body, 6);
+      }
+    }
+    // Ditch lights: a round pod on a stalk at each corner of the scuttle, turned outward.
+    {
+      const zc = -(a - rig.ws) - 0.06;
+      for (const sx of [-1, 1]) {
+        let x = sx * (w / 2 - 0.12), y0 = top(x, zc, null);
+        if (y0 === null || y0 < Y(rig.hood) - 0.25) { x = sx * (w / 2 - 0.24); y0 = top(x, zc, null); }
+        if (y0 === null || y0 > Y(rig.hood) + 0.3) continue;       // nothing to stand it on here (or a screen that comes this far forward)
+        const g = new THREE.Group(); g.position.set(x, y0, zc); g.rotation.y = -sx * 0.38; body.add(g);
+        tube(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0.07, 0), 0.01, bracket, g, 6);
+        mesh(new THREE.CylinderGeometry(0.048, 0.04, 0.06, 16).rotateX(Math.PI / 2).translate(0, 0.105, 0), house, g);
+        mesh(new THREE.CircleGeometry(0.041, 16).rotateY(Math.PI).translate(0, 0.105, -0.031), lens, g);
+      }
+    }
+    // Rock lights: a small puck under the top of each wheel arch.
+    for (const sx of [-1, 1]) for (const zz of [-a, b]) {
+      const x = sx * Math.max(0.2, veh.halfTrack - 0.2), y = Y(Math.min(rig.hood - 0.12, veh.r * 2 + 0.2));
+      mesh(new THREE.CylinderGeometry(0.03, 0.036, 0.018, 12).translate(x, y, zz), house, body);
+      mesh(new THREE.CircleGeometry(0.026, 12).rotateX(Math.PI / 2).translate(x, y - 0.0095, zz), lens, body);
+    }
+  }
+
   // ---- Roll cage on a closed body: an outside cage that follows the roof.
   if (has("roll-cage") && rig.type !== "open" && rig.type !== "tumbler") {
     const bar = std("#16181b", 0.42, 0.7),
