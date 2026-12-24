@@ -694,6 +694,34 @@ the flat with it, against 59 without.
 - On a paved track a rig's top speed follows its power (`physics.js`, `vlim`); trails still hold everything to 62 m/s.
 - One lap is one run: the clock stops at the finish and the best time is kept like a trail's.
 
+## Cities: downtown Salt Lake City (`js/city.js`, trail `k20`; owner's ask, 2026-12-24)
+
+A city is a square of real streets to drive round freely, listed with the tracks. `tools/rig-hero/cities.json` holds each
+one (its box, the corners its tour runs through, its sights); `python3 tools/rig-hero/city.py k20` bakes it and
+`catalog.mjs` lists it. The first is 2.0 by 2.3 km of Salt Lake City round Temple Square, from 400 South to the Capitol.
+
+- **What is real**: every street, its width from the mapped lanes, the trees, lamps, traffic lights, lawns, tram rails and
+  the wall round Temple Square are OpenStreetMap's (read from api.openstreetmap.org, cached under `$RH_CACHE/slc`).
+  Building outlines, heights and roof shapes are Overture Maps' buildings and building parts: the temple's six spires,
+  the Tabernacle's dome and the Capitol's dome come from those parts, not from hand modelling. Where a building has no
+  height it gets one by rule from its kind and size.
+- **What is by rule**: walls and windows (a shader in `city.js` works them out from metres along the wall and up it; seven
+  kinds: glass tower, office, brick, car park, house, stone, big hall), crossings and lane lines, the figure on the
+  temple's tallest spire and Eagle Gate (four arms over State Street with the eagle on top, placed at its mapped spot).
+- **Ground**: the 10 m elevation tiles, smoothed in town. The 8 m grid in 0.1 m steps is the street level; the 1 m tiles
+  are that grid interpolated plus 0.10 m inside the blocks (`KERB`). So `world.coarse(x, z)` is the street level anywhere,
+  and everything `city.js` draws sits on it: pavements 0.15 m up with a kerb face, paint 3.5 cm up.
+- **Solid**: walls of anything that reaches the ground, tree trunks, lamp and signal posts, the gate's piers
+  (`City.collide`, a 16 m grid of wall stretches and posts, tested at the rig's nose, middle and tail once a frame).
+- **The tour**: `meta.path` is a 3 mile signposted drive (amber arrows on the street) from Delta Center along South Temple,
+  round Temple Square, down State Street to the City and County Building and back up through Eagle Gate to the Capitol.
+  The sights are the lap's `sections`. Leaving it is allowed (no "off the trail" hint); coming back anywhere picks it up
+  again, and a run only counts as a time if 80% of the tour was driven (`City.step`).
+- Not there yet: traffic and people, parked cars, signs, night lighting beyond lit windows, the ground beyond the square
+  (it is plain), and the look of the buildings is generic apart from their real outline and height.
+- Check: `node client/games/rig-hero/tests/shot.mjs out.png "?trail=k20&hook=1" 393 852 20 mobile`; `PRE="g._spawn(4200); g._camera(0.1,true);"`
+  in front of it jumps to a place on the tour (4200 is State Street below the Capitol).
+
 ## The drag strip (`js/drag.js`, trail `k3`)
 
 The third entry under Tracks is not a real place: a dead level two-lane strip, 1.55 km long, laid on the Bonneville salt

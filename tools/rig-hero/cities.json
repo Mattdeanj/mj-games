@@ -1,0 +1,43 @@
+{
+  "k20": {
+    "name": "Downtown Salt Lake City",
+    "state": "TRK",
+    "difficulty": 1,
+    "city": true,
+    "cache": "slc",
+    "bbox": [-111.906, 40.7585, -111.880, 40.7800],
+    "tour": [
+      ["South Temple", "400 West"],
+      ["South Temple", "West Temple"],
+      ["North Temple", "West Temple"],
+      ["North Temple", "State Street"],
+      ["South Temple", "State Street"],
+      ["400 South", "State Street"],
+      ["400 South", "200 East"],
+      ["South Temple", "200 East"],
+      ["State Street", "300 North"]
+    ],
+    "sights": [
+      ["Delta Center", -111.90107, 40.76829],
+      ["Salt Palace", -111.8956, 40.7672],
+      ["Tabernacle", -111.89312, 40.77043],
+      ["Conference Center", -111.89241, 40.77276],
+      ["Salt Lake Temple", -111.89191, 40.77074],
+      ["Church Office Building", -111.88936, 40.77098],
+      ["Eagle Gate", -111.88812, 40.76978],
+      ["City Creek Center", -111.8893, 40.7679],
+      ["City and County Building", -111.8868, 40.75956],
+      ["Utah State Capitol", -111.88822, 40.77741]
+    ],
+    "wall": { "bbox": [-111.8945, 40.769, -111.890, 40.772], "h": 4.5 },
+    "marks": {
+      "temple": "Salt Lake Temple",
+      "tabernacle": "Salt Lake Tabernacle",
+      "assembly": "Assembly Hall",
+      "capitol": "Utah State Capitol Building",
+      "county": "Salt Lake City and County Building"
+    },
+    "source": "OpenStreetMap (© OpenStreetMap contributors, ODbL): streets, trees, lamps, lawns and the rail lines. Overture Maps: building outlines and heights.",
+    "note": "Streets, blocks and building outlines are the mapped ones. Walls, windows and the landmark shapes are drawn by rule, not surveyed. Ground heights are 10 m elevation data, smoothed."
+  }
+}
