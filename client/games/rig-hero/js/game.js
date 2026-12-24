@@ -296,15 +296,16 @@ export class Game {
     let msg = "";
     if (v.upY < 0.25 && v.speed < 1 && !v.man) msg = "The rig is on its side. Back to trail" + K("⌫") + " sets it upright.";
     else if (this.stuckT > 1.2) {
-      if (v.tc === "2H") msg = "Rear wheels only won't do it. Shift to 4H" + K("2") + ".";
+      const kit = v.kit;
+      if (v.tc === "2H" && kit.ranges.indexOf("4H") >= 0) msg = "Rear wheels only won't do it. Shift to 4H" + K("2") + ".";
       else if (W.filter(w => w.clog > 0.7).length >= 2 && !spinning) msg = "Mud has packed the tread. A burst of wheelspin throws it clear.";
       else if (sunk && this.gear.has("traction-boards") && this.uses["traction-boards"] > 0 && !this.world.boards.length) msg = "Dug in. Ease off and lay the traction boards" + K("V") + ".";
       else if (sunk && this.gear.has("shovel") && this.uses.shovel > 0) msg = "Dug in. Dig the tyres out" + K("H") + ".";
       else if (soft && v.pressure < 2) msg = "Soft ground. Air the tyres down" + K("T") + " so they float instead of digging.";
-      else if (v.tc !== "4L" && Math.abs(v.pitch) > 0.2) msg = "Stop and shift to 4L" + K("3") + " for the pulling force.";
-      else if ((lifted || spinning) && !v.rearLock) msg = "A wheel is spinning free. Lock the rear axle" + K("R") + ".";
-      else if ((lifted || spinning) && !v.frontLock) msg = "Still spinning. Lock the front axle too" + K("F") + ".";
-      else if (lifted && !v.sway) msg = "Disconnect the sway bar" + K("B") + " so the front axle can reach the ground.";
+      else if (v.tc !== "4L" && kit.ranges.indexOf("4L") >= 0 && Math.abs(v.pitch) > 0.2) msg = "Stop and shift to 4L" + K("3") + " for the pulling force.";
+      else if ((lifted || spinning) && !v.rearLock && kit.rl) msg = "A wheel is spinning free. Lock the rear axle" + K("R") + ".";
+      else if ((lifted || spinning) && !v.frontLock && v.canLock(true)) msg = "Still spinning. Lock the front axle too" + K("F") + ".";
+      else if (lifted && !v.sway && kit.sway && v.tc !== "2H") msg = "Disconnect the sway bar" + K("B") + " so the front axle can reach the ground.";
       else if (v.pressure < 2) msg = "Air the tyres down" + K("T") + " for more grip.";
       else if (this.gear.has("winch") && !v.winch && this.stuckT > 3) msg = "Out of grip. Run the winch" + K("X") + ".";
       else if (this.stuckT > 5) msg = "Try another line: back up and take it a little to one side.";
@@ -314,8 +315,11 @@ export class Game {
 
   // ---------------------------------------------------------------- the rig card
   _click() { this.sound.click(); this.hud.sync(); }
+  // Stock capability: a key for something this rig never had (the dashboard hides them; this is for the keyboard)
+  _noKit(what) { this.hud.say("Stock capability: the " + this.rig.name + " has no " + what + ".", 2.5); }
   setTC(tc) {
     const v = this.veh; if (v.tc === tc) return;
+    if (v.kit.ranges.indexOf(tc) < 0) { this._noKit(tc === "2H" ? "rear-wheel-drive position" : tc === "4L" ? "low range" : "four-wheel drive"); return; }
     if ((tc === "4L" || v.tc === "4L") && Math.abs(v.fwdSpeed) > 1.5) { this.hud.say("Slow to a crawl to shift in or out of low range."); return; }
     if (tc !== "4L" && Math.abs(v.fwdSpeed) > 22 && tc === "4H") { this.hud.say("Too fast to shift into four-wheel drive."); return; }
     const had = v.frontLock;
@@ -335,6 +339,7 @@ export class Game {
   cyclePressure() { const v = this.veh, n = v.beadlocks ? 4 : 3; this.setPressure((v.pressure + 1) % n); }
   toggleLock(which) {
     const v = this.veh, prop = which === "front" ? "frontLock" : "rearLock";
+    if (!(which === "front" ? v.kit.fl : v.kit.rl)) { this._noKit(which + " locker"); return; }
     if (!v[prop] && !v.canLock(which === "front")) { this.hud.say("The front locker needs four-wheel drive. Shift to 4H or 4L."); return; }
     if (!v[prop] && !v.airLockers && Math.abs(v.fwdSpeed) > 9) { this.hud.say("Slow below 20 mph to lock an axle."); return; }
     v[prop] = !v[prop];
@@ -343,7 +348,7 @@ export class Game {
     this.sound.lock(v[prop]); this.hud.sync();
   }
   toggleSway() {
-    const v = this.veh;
+    const v = this.veh; if (!v.kit.sway) { this._noKit("sway bar disconnect"); return; }
     if (!v.sway && v.tc === "2H") { this.hud.say("The sway bar disconnect needs 4H or 4L."); return; }
     if (!v.sway && Math.abs(v.fwdSpeed) > 20) { this.hud.say("Slow down to disconnect the sway bar."); return; }
     v.sway = !v.sway; this.hud.say(v.sway ? "Sway bar disconnected: the front axle can flex." : "Sway bar connected.", 2.5); this._click();
@@ -352,6 +357,7 @@ export class Game {
   crawlName() { return /^(toyota|lexus)/.test(this.rig.id) ? "Crawl Control" : "Trail Control"; }
   toggleCrawl(on) {
     const v = this.veh; if (on === undefined) on = !v.crawl;
+    if (!v.kit.crawl) { if (on) this._noKit(this.crawlName().toLowerCase()); return; }
     if (on && v.tc !== "4L") { this.hud.say(this.crawlName() + " needs low range (4L)."); return; }
     if (on === v.crawl) return;
     v.crawl = on;
@@ -359,20 +365,20 @@ export class Game {
     this._click();
   }
   setCrawlSpeed(i) {
-    const v = this.veh; i = Math.max(0, Math.min(2, i)); if (i === v.crawlSpeed) return;
+    const v = this.veh; i = Math.max(0, Math.min(2, i)); if (i === v.crawlSpeed || !v.kit.crawl) return;
     v.crawlSpeed = i; if (v.crawl) this.hud.say(this.crawlName() + ": " + ["low, 1.5 mph", "medium, 3 mph", "high, 5 mph"][i] + ".", 2);
     this._click();
   }
   // Trail turn assist: drags the inside rear brake near full lock so the rig pivots round that wheel.
   toggleTurnAssist() {
-    const v = this.veh;
+    const v = this.veh; if (!v.kit.turn) { this._noKit("turn assist"); return; }
     if (!v.turnAssist && v.tc === "2H") { this.hud.say("Turn assist needs 4H or 4L."); return; }
     if (!v.turnAssist && (v.frontLock || v.rearLock)) { this.hud.say("Turn assist needs both lockers off."); return; }
     v.turnAssist = !v.turnAssist;
     this.hud.say(v.turnAssist ? "Turn assist on: under 12 mph, full lock brakes the inside rear wheel and the rig pivots round it." : "Turn assist off.", v.turnAssist ? 4 : 2); this._click();
   }
-  setMode(id) { this.veh.mode = id; this._click(); }
-  cycleMode() { const i = MODES.findIndex(m => m.id === this.veh.mode); this.setMode(MODES[(i + 1) % MODES.length].id); this.hud.say("Terrain: " + MODES.find(m => m.id === this.veh.mode).name, 1.5); }
+  setMode(id) { if (!this.veh.kit.modes) return; this.veh.mode = id; this._click(); }
+  cycleMode() { if (!this.veh.kit.modes) { this._noKit("terrain modes"); return; } const i = MODES.findIndex(m => m.id === this.veh.mode); this.setMode(MODES[(i + 1) % MODES.length].id); this.hud.say("Terrain: " + MODES.find(m => m.id === this.veh.mode).name, 1.5); }
 
   _busy(secs, what, then) { this.busy = secs; this.busyWhat = what; this._then = then; this.hud.say(what + "…", secs); }
   _busyDone() { const f = this._then; this._then = null; if (f) f(); }

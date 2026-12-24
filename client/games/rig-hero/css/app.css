@@ -502,3 +502,25 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 @media (max-height: 500px) { .touch .shifter { bottom: calc(196px + var(--safe-b)); } .touch.dash-off .shifter { bottom: calc(96px + var(--safe-b)); } .shifter.gate .sh-plate { grid-template-rows: 30px 16px 30px; } .shifter.lever { grid-template-rows: 38px 28px 38px; } }
 /* tablets: above the rig controls */
 @media (min-width: 700px) and (min-height: 521px) { .touch .shifter { left: calc(16px + var(--safe-l)); bottom: calc(298px + var(--safe-b)); } .touch.dash-off .shifter { left: calc(16px + var(--safe-l)); bottom: calc(132px + var(--safe-b)); } .shifter.gate .sh-plate { grid-template-columns: repeat(var(--cols), 44px); grid-template-rows: 40px 26px 40px; } .shifter.lever { width: 66px; } }
+
+/* Stock capability (js/stock.js): the plate carries only the controls the rig really has, so it closes up round them.
+   --dash-fill is the share of the full plate's width in use (set in dash.js). */
+.dash.stock { --dash-w: 470px; width: calc(var(--dash-fill, 1) * (var(--dash-w) - 44px) + 44px); }
+.dash.stock .d-hide { grid-column: -2 / -1; grid-row: 1 / -1; }
+.dash.stock .d-terr { grid-column: 1 / -2; }
+.dash.stock.no-terr { grid-template-rows: 64px; }
+.touch .dash.stock { --dash-w: calc(100vw - 12px - var(--safe-l) - var(--safe-r)); right: auto; width: calc(var(--dash-fill, 1) * (var(--dash-w) - 40px) + 40px); }
+.touch .dash.stock.no-terr { grid-template-rows: 58px; }
+@media (orientation: landscape) and (max-height: 520px) { .touch .dash.stock { --dash-w: min(400px, 47vw); } .touch .dash.stock.no-terr { grid-template-rows: 50px; } }
+@media (min-width: 700px) and (min-height: 521px) { .touch .dash.stock { --dash-w: min(540px, 62vw); } .touch .dash.stock.no-terr { grid-template-rows: 82px; } }
+/* the Garage's switch, at the head of the Gear section */
+.stock-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 10px 12px; margin: 0 0 10px; }
+.stock-row h3 { margin: 0; }
+.stock-row .sub { grid-column: 1 / -1; margin: 0; }
+.stock-row .stock-lost { color: var(--dim); }
+.stock-sw { appearance: none; border: 1px solid var(--line); border-radius: 99px; width: 58px; height: 32px; padding: 0; background: rgba(241, 232, 214, .1); position: relative; cursor: pointer; touch-action: manipulation; }
+.stock-sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: var(--bone); transition: transform .15s; }
+.stock-sw[aria-checked="true"] { background: var(--amber); border-color: var(--amber); }
+.stock-sw[aria-checked="true"]::after { transform: translateX(26px); background: #14110d; }
+.stock-sw:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .stock-sw::after { transition: none; } }
