@@ -3,6 +3,7 @@
 // the buildings, trunks and posts solid. The streets themselves are the ground: `world.coarse(x, z)` is the street
 // level anywhere in town, the blocks stand a kerb above it, and everything here is set on those heights.
 import * as THREE from "../vendor/three.module.min.js";
+import { CityMap } from "./city-map.js";
 
 const CELL = 16;                      // m, the grid the solid things are found through
 const KEY = (cx, cz) => (cx + 32768) * 65536 + (cz + 32768);
@@ -429,6 +430,7 @@ export class City {
   // Once a frame: keep the rig out of the walls, run the lights, and keep track of the tour.
   step(game, dt) {
     const v = game.veh, w = this.world;
+    if (!this.map && game.hud) this.map = new CityMap(game, this);      // the Map key, once the rig controls exist
     this.collide(v, game.rig.w * 0.55);
     if (game.convoy && game.convoy.veh && !game.convoy.remote) this.collide(game.convoy.veh, (game.convoyRig ? game.convoyRig.w : game.rig.w) * 0.55);
     this.t += dt; if ((this.t * 2 | 0) !== this._lt) { this._lt = this.t * 2 | 0; this._lights(); }
@@ -444,6 +446,7 @@ export class City {
   }
 
   dispose() {
+    if (this.map) this.map.dispose();
     this.group.traverse(o => { if (o.geometry) o.geometry.dispose(); });
     for (const m of this.mats) m.dispose(); for (const t of this.texs) t.dispose();
     this.group.removeFromParent();

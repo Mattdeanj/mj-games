@@ -711,6 +711,10 @@ one (its box, the corners its tour runs through, its sights); `python3 tools/rig
   round Temple Square, down State Street to the City and County Building and back up through Eagle Gate to the Capitol.
   The sights are the lap's `sections`. Leaving it is allowed (no "off the trail" hint); coming back anywhere picks it up
   again, and a run only counts as a time if 80% of the tour was driven (`City.step`).
+- **Map** (`js/city-map.js`; owner's ask, 2026-12-24): a Map key in the rig's action keys (Q) opens the city from above: streets,
+  buildings, trees, the tour and the named sights, the rig as a red arrow. Drag to move it, pinch or wheel to zoom. A tap
+  sets the rig down there, facing along the nearest street; a tap inside a building or against a wall lands on that street.
+  The game is paused while it is open. Only cities have it so far.
 - Not there yet: traffic and people, parked cars, signs, night lighting beyond lit windows, the ground beyond the square
   (it is plain), and the look of the buildings is generic apart from their real outline and height.
 - Check: `node client/games/rig-hero/tests/shot.mjs out.png "?trail=k20&hook=1" 393 852 20 mobile`; `PRE="g._spawn(4200); g._camera(0.1,true);"`
