@@ -14,9 +14,11 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
       2026-12-24, see "Road manners, fourth pass" in `docs/rig-hero.md`.
 - [ ] Phone steering feel: record what the touch steering sends during a real lane change and a hairpin, and tune the
       dead centre, the curve and the return speed against it (`js/input.js`). Consider a "steering sensitivity" setting.
-- [ ] Off road at speed (20 to 35 mph on dirt and rock): whoops, washboard and ledges. (The fourth pass halved the
-      buck over a whoop above 25 mph; at 15 mph a Jimny still pitches 23 degrees and flies 0.4 s over a 0.3 m whoop.) Measure with `rough.mjs`-style
-      runs on five trails and tune damping so the rig neither pogo-sticks nor snaps sideways.
+- [x] Off road at speed, first half (washboard and whoops on made-up ground): done 2026-12-24, see "Off road at
+      speed" in `docs/rig-hero.md`.
+- [ ] Off road at speed, second half: the same on real ground. Run `rough.mjs`-style drives on five trails at 20 to
+      35 mph, find where a rig still snaps sideways or rolls (Hell's Revenge metre 1200 is one) and why. A Jimny still
+      flies 0.7 s through 0.3 m whoops at 25 mph; decide whether that is right (it is close to what the speed gives).
 - [ ] Crawling: wheel placement feedback. A lifted or spinning wheel should be obvious (sound, HUD wheel lamps), and
       easing the throttle should recover grip the way it does in a real rig.
 - [ ] Downhill: engine braking in low range and trail control should hold steep slickrock descents without sliding.
@@ -43,4 +45,5 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 
 ## Log
 (one line per run: date and time in Denver, what changed, how it was checked)
-- 2026-12-24 04:40 Denver. Hits at speed are swallowed: the load at one corner past 2.3 times its resting load lifts the rig from the middle instead of tipping it, and the tyre sidewall gives before the bump stop (`HIT_G`, `HIT_SOFT`, `HIT_PITCH`, `TYRE_GIVE` in `js/physics.js`). One-sided 0.3 m bump at 40 mph: Jimny 21 to 7 degrees of lean, Willys rolled over to 13 degrees, FJ40 22 to 8. Launch item measured and closed without a change. Checked: bump script on four rigs, cornering grip unchanged, rig cards, `obstacles.mjs t34` (4 of 5, same as before the change: Hell's Gate fails the stock test either way), `all-trails jeep-wrangler-jl t34` (2 resets, 0 undriveable, same as before), syntax, tsc.
+- 2026-12-24 04:05 Denver. Hits at speed are swallowed: the load at one corner past 2.3 times its resting load lifts the rig from the middle instead of tipping it, and the tyre sidewall gives before the bump stop (`HIT_G`, `HIT_SOFT`, `HIT_PITCH`, `TYRE_GIVE` in `js/physics.js`). One-sided 0.3 m bump at 40 mph: Jimny 21 to 7 degrees of lean, Willys rolled over to 13 degrees, FJ40 22 to 8. Launch item measured and closed without a change. Checked: bump script on four rigs, cornering grip unchanged, rig cards, `obstacles.mjs t34` (4 of 5, same as before the change: Hell's Gate fails the stock test either way), `all-trails jeep-wrangler-jl t34` (2 resets, 0 undriveable, same as before), syntax, tsc.
+- 2026-12-24 05:35 Denver. Off road at speed: the tyre soaks up quick wheel movement (`TYRE_SOAK`, `TYRE_TAU`) and the bump stop no longer springs back (`STOP_BACK`), both only at speed. Washboard body shake at 25 mph: Wrangler 0.66 to 0.34 g, Jimny 0.49 to 0.31 g; Jimny air time through whoops at 25 mph 1.5 to 0.7 s. Checked: rough-ground script on three rigs, one-sided bump (better again: Jimny 4 degrees at 40 mph), cornering grip and manoeuvres unchanged, rig cards, `obstacles.mjs t34` (4 of 5 as before), `all-trails jeep-wrangler-jl t34` (1 reset, 0 undriveable; was 2 and 0), syntax, tsc. Two versions were thrown away on the way: a hard switch on the bump stop and a filtered damper both left the stock Wrangler stuck near metre 5290 of Hell's Revenge.

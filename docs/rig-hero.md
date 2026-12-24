@@ -872,3 +872,40 @@ Launch was on the list as too slow (2.8 s to 30 mph). Measured straight, the Wra
 in 4.23 s and the 911 GT3 RS 1.18 s and 2.58 s; the 2.8 s was with steering held. No change made.
 
 Not checked: how this feels by hand on a phone; whoops in a row (washboard) on real trail ground.
+
+## Off road at speed: washboard and whoops
+
+Measured on made-up ground on the level strip, hands off, speed held (`body g` is the rms of the body's vertical
+acceleration over the section, `light` the share of the time the four tyres together carry under half the rig's weight):
+
+- washboard: 6 cm ripples every 0.6 m for 30 m;
+- whoops: seven 0.3 m whoops 4 m apart;
+- a ledge: 18 cm up, 8 m on, 18 cm down.
+
+| | Before | After |
+| :-- | :-- | :-- |
+| Wrangler, washboard 15 / 25 / 35 mph, body g | 0.63 / 0.66 / 0.60 | 0.48 / 0.34 / 0.32 |
+| Wrangler, washboard, light | 31 / 35 / 38% | 24 / 19 / 23% |
+| Jimny, washboard, body g | 0.48 / 0.49 / 0.45 | 0.38 / 0.31 / 0.35 |
+| 4Runner TRD Pro, washboard, body g | 0.49 / 0.49 / 0.45 | 0.37 / 0.30 / 0.30 |
+| Jimny, whoops 25 mph | 22° pitch, 1.50 s in the air | 21°, 0.70 s |
+| Jimny, whoops 35 mph | 30°, 0.78 s | 16°, 0.55 s |
+| 4Runner, whoops 25 mph | 16°, 0.70 s | 11°, 0.23 s |
+| Wrangler, whoops 25 mph, body g | 0.88 | 0.75 |
+| Wrangler, ledge, landing hits | 4 at each speed | none |
+
+Why it shook: there is no wheel weight or tyre between the ground and the spring in this model, so every ripple went
+straight through the damper into the body. What changed in `js/physics.js`, all faded in with speed (off below 4 m/s):
+
+- `TYRE_SOAK`, `TYRE_TAU`: the springs and dampers see the wheel's travel less up to 2.5 cm either side of where it
+  was 0.04 s ago. Ripples vanish; slow body movement and big hits pass whole. The delay would cost damping on slow
+  movement (the spring answers late), so the damper is given `k * TYRE_TAU` more to make it up.
+- `STOP_BACK`, `STOP_BACK_AT`: a wheel leaving the bump stop quickly gets back only 40% of the stop's force. A
+  bottomed rig is no longer fired back into the air, which is most of the whoops result.
+
+Tried and dropped: the same bump stop rule as a hard switch at any speed, and a damper that answered a filtered wheel
+speed. Both left the stock Wrangler stuck near metre 5290 of Hell's Revenge in `tests/all-trails.mjs`, and the filtered
+damper made whoops worse (less damping where it is needed). A light rig at 25 mph still flies through 0.3 m whoops:
+the ground alone throws it up at about 2.6 m/s there, so slowing down is the answer, as it is for real.
+
+Not checked: real trail ground beyond Hell's Revenge; how it feels by hand on a phone.

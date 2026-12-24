@@ -82,7 +82,7 @@ export class Vehicle {
         front, left, lx: left ? -this.halfTrack : this.halfTrack, lz: front ? -this.a : this.b,
         rf: (front ? this.solidF : this.solidR) ? ROLL_SOLID : 1, ext: (front ? this.solidF : this.solidR) ? travel * 0.45 : 0,
         k, damp: 2 * this.zeta * Math.sqrt(k * mass * share), nStatic: mass * G * share,
-        c: this.cs, cPrev: this.cs, N: 0, contact: false, mu: 0.7, surf: 0, spin: 0, sink: 0, dLat: 0, dLong: 0,
+        c: this.cs, cPrev: this.cs, cf: this.cs, ce: this.cs, cePrev: this.cs, N: 0, contact: false, mu: 0.7, surf: 0, spin: 0, sink: 0, dLat: 0, dLong: 0,
         wet: 0, clog: 0, Nc: 0, px: 0, py: 0, pz: 0, nx: 0, ny: 1, nz: 0, vl: 0, vs: 0, fx: 0, fy: 0, cap: 0, roll: 0, steer: 0, water: 0, board: false, flat: false,
         cx: 0, cy: 0, cz: 0, slip: 0
       });
@@ -148,7 +148,7 @@ export class Vehicle {
     }
     this.p = [x, y + this.cgH + 0.06, z];
     this.v = [0, 0, 0]; this.w = [0, 0, 0];
-    for (const wh of this.wheels) { wh.c = wh.cPrev = this.cs; wh.spin = 0; wh.sink = 0; wh.dLat = 0; wh.dLong = 0; wh.wet = 0; wh.clog = 0; }
+    for (const wh of this.wheels) { wh.c = wh.cPrev = wh.cf = wh.ce = wh.cePrev = this.cs; wh.spin = 0; wh.sink = 0; wh.dLat = 0; wh.dLong = 0; wh.wet = 0; wh.clog = 0; }
     this._basis();
   }
 
@@ -264,25 +264,35 @@ export class Vehicle {
     // the front anti-roll (sway) bar: disconnected it is gone. A solid axle's bar is the lighter one, as fitted for real
     const arbF = this.sway ? 0 : W[0].k * (this.solidF ? ARB_SOLID : 0.9), arbR = W[2].k * 0.28;
     const aidS = AIDS * Math.max(0, Math.min(1, (this.speed - AID_FROM) / (AID_FULL - AID_FROM)));
+    // At speed the tyre soaks up the small, quick stuff (washboard, stones): what the springs and dampers see is the
+    // wheel's travel less up to TYRE_SOAK either side of where it was a moment (TYRE_TAU) ago. Slow moves and big hits
+    // pass whole, and crawling it is off. The moment's delay would cost damping, so `soakD` gives that much back.
+    const soak = TYRE_SOAK * aidS;
+    for (const wh of W) {
+      if (!wh.contact) { wh.cf = wh.ce = wh.cePrev = wh.c; continue; }
+      const dev = wh.c - wh.cf; wh.cePrev = wh.ce;
+      wh.ce = wh.c - Math.max(-soak, Math.min(soak, dev)); wh.cf += dev * Math.min(1, h / TYRE_TAU);
+    }
     for (let i = 0; i < 4; i++) {
       const wh = W[i];
       if (!wh.contact) continue;
       const other = W[i ^ 1];
-      const cdot = Math.max(-6, Math.min(6, (wh.c - wh.cPrev) / h));
+      const oc = other.ce, cdot = Math.max(-6, Math.min(6, (wh.ce - wh.cePrev) / h));
       // spring: an independent wheel works alone. A solid axle shares: the pair's average travel carries the load and
       // their difference is resisted only ROLL_SOLID as much, so the low tyre keeps weight on it far longer
-      const g = Math.min(wh.c, this.travel); let Fs = wh.k * g;
-      if (wh.rf < 1) { const lim = -g * (1 - wh.rf) / (1 + wh.rf); let go = other.contact ? Math.min(other.c, this.travel) : lim; if (go < lim) go = lim; Fs = wh.k * ((g + go) * 0.5 + wh.rf * (g - go) * 0.5); }
+      const g = Math.min(wh.ce, this.travel); let Fs = wh.k * g;
+      if (wh.rf < 1) { const lim = -g * (1 - wh.rf) / (1 + wh.rf); let go = other.contact ? Math.min(oc, this.travel) : lim; if (go < lim) go = lim; Fs = wh.k * ((g + go) * 0.5 + wh.rf * (g - go) * 0.5); }
       // dampers are digressive, as real off-road shocks are: firm for body movement, then they blow off, so a sharp hit
       // at speed moves the wheel instead of throwing the rig (past the knee the force climbs a quarter as fast)
       const knee = cdot < 0 ? DAMP_KNEE_REB : DAMP_KNEE, av = Math.abs(cdot), dv = av <= knee ? av : knee + (av - knee) * DAMP_BLOW;
-      let F = Fs + wh.damp * dv * (cdot < 0 ? -1.5 : 1);
-      F += (wh.front ? arbF : arbR) * (Math.min(wh.c, this.travel) - Math.min(other.c, this.travel)) * 0.5;
-      if (wh.c > this.travel) {
-        const over = wh.c - this.travel;
+      let F = Fs + (wh.damp + wh.k * TYRE_TAU * aidS) * dv * (cdot < 0 ? -1.5 : 1);
+      F += (wh.front ? arbF : arbR) * (Math.min(wh.ce, this.travel) - Math.min(oc, this.travel)) * 0.5;
+      if (wh.ce > this.travel) {
+        const over = wh.ce - this.travel;
         // the tyre's own sidewall gives first (softly, for TYRE_GIVE of its radius), then the bump stop takes the hit
         const give = r * TYRE_GIVE * aidS;      // (crawling, the stop is as hard as it was)
-        F += wh.k * (over < give ? TYRE_RATE * over : TYRE_RATE * give + BUMP_STOP * (over - give)) + wh.damp * 2.5 * (cdot > 0 ? dv : 0);
+        // the stop is rubber and foam, not a spring: coming off it fast it gives back only STOP_BACK of what it took, so a bottomed rig is not fired back up
+        F += wh.k * (over < give ? TYRE_RATE * over : TYRE_RATE * give + BUMP_STOP * (over - give)) * (cdot < 0 ? 1 - (1 - STOP_BACK) * aidS * Math.min(1, -cdot / STOP_BACK_AT) : 1) + wh.damp * 2.5 * (cdot > 0 ? dv : 0);
         if (cdot > 2.2 && !wh.bottomed) { wh.bottomed = true; this._hit((cdot - 2.2) * 2.2, "landing"); }
       } else wh.bottomed = false;
       if (F < 0) F = 0;
@@ -736,6 +746,8 @@ export class Vehicle {
 const DAMP_KNEE = 0.55, DAMP_KNEE_REB = 0.9, DAMP_BLOW = 0.25;   // damper: the wheel speed (m/s) where it blows off in bump and in rebound, and the slope beyond
 const TYRE_GIVE = 0.14, TYRE_RATE = 1.6;   // the sidewall: how far it squashes past full travel (share of the tyre's radius) and how stiff it is (times the spring)
 const HIT_G = 2.3, HIT_SOFT = 0.8, HIT_PITCH = 0.6;      // road manners: load at one corner past HIT_G times its resting load is cut by HIT_SOFT at speed
+const TYRE_SOAK = 0.025, TYRE_TAU = 0.04;   // the carcass at speed: how much quick wheel movement (m either way) it swallows, and how quick is quick (s)
+const STOP_BACK = 0.4, STOP_BACK_AT = 0.6;   // share of its force the bump stop gives back on the way out, at speed and once the wheel is leaving it this fast (m/s); crawling it gives it all back
 const BUMP_STOP = 5;                     // past full travel the tyre and the bump stop carry the hit: this many times the spring rate (9 threw a light rig over)
 const NORMAL_WIDE = 0.9;                 // how much wider (m) the ground slope is read under a tyre at speed
 const AIDS = 1;                          // 0 turns traction control, the braking share and roll mitigation off
