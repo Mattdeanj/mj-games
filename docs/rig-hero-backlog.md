@@ -36,11 +36,11 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 - [x] 911 GT3 RS after a quick half turn at 50 mph: measured 2026-12-24, it settles in 0.23 s on flat ground. The 3.2 s
       was the test (the car had left the paved strip). Nothing to change.
 - [ ] Camera at speed on circuits: look-ahead into corners, less lag behind a fast car.
-- [ ] Grave Digger rear steering (the real truck steers both axles).
+- [x] Grave Digger rear steering: built by the arena thread (PR 15).
 
 ## 2. Feel and feedback
 - [ ] Tyre and surface sound: scrub when sliding, gravel ping, splash; nobody has confirmed sound on a real iPhone yet.
-- [ ] Skid marks and dust that match slip, on every surface.
+- [x] Skid marks and dust that match slip (2026-12-24, see "Rubber and smoke" in `docs/rig-hero.md`): pavement and bare rock done; loose ground already threw dust and roost by wheelspin. Not done: the cities' and the Playground oval's own road meshes (other threads' files; `rubberOn` in `js/scenery.js` is the hook).
 - [ ] Haptics on phones that support them (bumps, lockers engaging, hitting the rev limit).
 
 ## 3. Tracks and trails
@@ -70,3 +70,4 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 - 2026-12-24 11:35 Denver (hourly run 8, with Matt's driving-feel asks): steering per rig and no weave at the limit (Wrangler full lock at 70 mph: yaw overshoot 92% to 37%; at 30% stick 117% to 0%), body nod, soft tyre limit above trail pace, engine braking by gear (Wrangler lift-off at 30 mph: 0.15 g in 5th, 0.22 g held in 3rd), tyre types, quick air, Nitrous key, Thrusters. Checks: rig card, obstacles t34 5/5, all-trails t34, models, engine sound, syntax, types, quarter mile 12.95 s at 103 mph.
 - 2026-12-24 12:00 Denver (hourly run 9): tipping at a jog. Full lock across slickrock at 12 to 22 mph from four spots on Hell's Revenge, 32 runs a rig: Jimny on its side 8 times before, 2 after; Wrangler and Bronco 0 before and after. Checks: rig card, obstacles t34 5/5, all-trails t34, handbrake turn, syntax, types.
 - 2026-12-24 13:00 Denver, run 10: braking down Hell's Revenge's four steepest descents (14 to 20 degrees) measured by script. A full-pedal stop on the cambered 20 degree fin slewed the rig 18 to 21 degrees because the brake's heading hold slept below 9 mph; it now works from a crawl (`HOLD_SLOW`): 1 to 3 degrees. Low range holds 1.6 to 1.9 mph on those slopes by itself, as a real 4:1 case does; trail control still adds per-wheel braking. Checks: mechanics, engine-sound, all-trails t34 (0 spots), syntax, tsc pass; obstacles t34 4 of 5 (Hell's Gate, failing since the real gear ratios, before this run; the obstacles thread is regrading on PR 21).
+- 2026-12-24 16:00 Denver, run 11 (runs at 14:00 and 15:00 did not happen: the account's usage limit): skid marks and tyre smoke. A tyre sliding on pavement or bare rock (at its limit in a bend, spinning, or locked by the handbrake) lays rubber in the tyre-print picture and, on pavement, smokes; the circuits' road mesh now shows the prints. Measured GT3 RS at Le Mans: gentle driving and a lane change 0 marked cells and 0 puffs; full lock at 40 mph 213 cells; handbrake turn 979 cells and 118 puffs; launch 89 cells; hard braking 0 (anti-lock). Before: 0 everywhere on dry pavement. Checks: mechanics, syntax, tsc pass, four places load; obstacles t34 4 of 5 (Hell's Gate, second run in a row, unchanged since the real gear ratios; regrade pending on PR 21).
