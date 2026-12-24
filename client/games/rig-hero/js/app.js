@@ -63,7 +63,7 @@ class App {
   }
   show(...nodes) { this.menu.hidden = false; this.menu.innerHTML = ""; const s = el("section", "screen"); s.append(...nodes); this.menu.append(s); this.menu.scrollTop = 0; return s; }
   trailArt(t) { return "url(" + ART + "trails/" + t.id + ".webp)"; }
-  rigArt(r) { const m = { "jeep-wrangler-jl": "wrangler-392", "ford-bronco": "bronco-raptor" }; return ART + "rigs/" + (m[r.id] || r.id + "-print") + ".webp"; }
+  rigArt(r) { const m = { "jeep-wrangler-jl": "wrangler-392", "ford-bronco": "bronco-raptor" }; return r.art ? "art/rigs/" + r.id + ".webp" : ART + "rigs/" + (m[r.id] || r.id + "-print") + ".webp"; }
 
   // ---------------------------------------------------------------- home
   home() {

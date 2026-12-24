@@ -28,7 +28,7 @@ const equipped = [
   "shovel",
   "roll-cage",
 ];
-assert.equal(RIGS.length, 16);
+assert.equal(RIGS.length, 18);
 for (const rig of RIGS) {
   const bytes = await fs.readFile(new URL("../models/" + rig.id + ".glb", import.meta.url));
   const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
@@ -164,10 +164,12 @@ for (const rig of RIGS) {
     for (const [i, axis] of axes.entries()) {
       const p = axis.getWorldPosition(new T.Vector3()),
         w = veh.wheels[i];
+      // A rig drawn on different tyre sizes front and rear (wheelScale) keeps each tyre's foot where the driving model has it.
+      const drawn = rig.wheelScale ? rig.wheelScale[i < 2 ? 0 : 1] : 1;
       close(p.x, w.cx);
-      close(p.y, w.cy);
+      close(p.y, w.cy + (drawn - 1) * veh.r);
       close(p.z, w.cz);
-      close(axis.scale.x * stock.r, veh.r);
+      close(axis.scale.x * stock.r, veh.r * drawn);
       close(axis.parent.rotation.x, -w.roll);
       if (rig.id === "mercedes-g-class") {
         const caliper = axis.children.find((o) => o.material.name === "Caliper");

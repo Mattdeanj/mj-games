@@ -576,3 +576,23 @@ Note: the game draws see-through glass much fainter than its opacity says, so th
 are set high on purpose.
 
 - Trail picker (Matt, 2026-12-23: "let's hide those for now"): only built trails and the states that have one are listed. The 17 unbuilt trails stay in `data/catalog.json`; they show again as soon as each is baked.
+
+## Game-only rigs: Ineos Grenadier and the Tumbler
+
+Two rigs that are not in Mud, Steel, and Glory, added on the owner's request (2026-12-24). The game is for fun and not for sale
+(his words), which is why the film car is in it. Both are marked `art: true` in `js/rigs.js`: their garage picture is the game's
+own render at `art/rigs/<id>.webp` (960x540, made from the in-game model), because there is no board game print to borrow.
+
+- **Ineos Grenadier Station Wagon** (`tools/rig-hero/grenadier.mjs`): figures from the published petrol specification
+  (281 hp, 331 lb-ft, 5,827 lb, 10.4 in clearance, 36.2 / 28.2 / 36.1 degrees, 2,922 mm wheelbase, beam axles both ends,
+  3.0 L turbo straight six).
+- **Tumbler** (`tools/rig-hero/tumbler.mjs`): the film car's published figures are 2.5 tons, 500 hp from a 5.7 L V8, about
+  9 ft wide and 15 ft long, on 44 inch rear tyres. Everything else is an estimate from its proportions: wheelbase 3.0 m,
+  13 in clearance, 55 / 24 / 38 degrees, 500 lb-ft. Assumptions made for the driving model, which has one tyre size and
+  one track for all four wheels: it drives on a 38 inch tyre (drawn 33 inch at the front and 44 inch doubled at the rear,
+  `wheelScale`), all four wheels are driven so the transfer case and lockers work as on every other rig, and its
+  suspension counts as independent.
+- Both generators share `tools/rig-hero/bodykit.mjs` (panels, tyres, saving). They follow the model rules in
+  `tests/models.mjs`. Hooks in `js/rig-model.js` for the Tumbler: `wheelScale`, `openFront` (hides the stock front axle
+  beam and dampers; the model has its own arms), `snorkelX`, and no roof rack; `js/gear-looks.js` skips its roll cage.
+- `tools/vercel-build.mjs` and `tools/rig-hero/artifact.mjs` copy the `art` folder.

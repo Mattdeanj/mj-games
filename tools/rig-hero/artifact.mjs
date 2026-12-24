@@ -13,6 +13,7 @@ const copy = (from, to, keep) => { fs.mkdirSync(path.join(OUT, to), { recursive:
 copy("trails", "art/trails", f => /^t\d+\.webp$/.test(f));
 copy("gear/prints", "art/gear/prints", f => f.endsWith(".webp"));
 copy("rigs", "art/rigs", f => /-print\.webp$/.test(f) || f === "wrangler-392.webp" || f === "bronco-raptor.webp");
+if (fs.existsSync(path.join(SRC, "art/rigs"))) fs.cpSync(path.join(SRC, "art/rigs"), path.join(OUT, "art/rigs"), { recursive: true });   // rigs that are only in this game
 // An artifact holds at most 512 files, so each trail's files are bundled: one for the far and middle ground and the
 // colour picture, then one per four stretches of near ground. meta.json says where each file sits (js/game.js, reader).
 for (const t of fs.readdirSync(path.join(OUT, "data"))) {

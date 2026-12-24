@@ -282,7 +282,7 @@ export function gearLooks({ rig, veh, has, root, body, shell, wheels, axles, fin
   }
 
   // ---- Roll cage on a closed body: an outside cage that follows the roof.
-  if (has("roll-cage") && rig.type !== "open") {
+  if (has("roll-cage") && rig.type !== "open" && rig.type !== "tumbler") {
     const bar = std("#16181b", 0.42, 0.7),
       rad = 0.027;
     const zA = -(a - rig.ws) + rig.rake + 0.06; // top of the windscreen
