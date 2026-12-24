@@ -909,3 +909,37 @@ damper made whoops worse (less damping where it is needed). A light rig at 25 mp
 the ground alone throws it up at about 2.6 m/s there, so slowing down is the answer, as it is for real.
 
 Not checked: real trail ground beyond Hell's Revenge; how it feels by hand on a phone.
+
+## Steep descents
+
+Measured on a made-up rock ramp on the level strip (15, 25, 32 and 36 degrees, tilted 4 degrees to one side), rolled
+onto at 3 mph. Wrangler; the Jimny's figures are within a few tenths.
+
+| | 15° | 25° | 32° | 36° |
+| :-- | :-- | :-- | :-- | :-- |
+| Low range, feet off, before | 5.1 mph | 7.3 | 10.3 | 20.0 and climbing |
+| Low range, feet off, after | 1.8 | 1.9 | 1.9 | 2.0 |
+| Low range, pedal just touched, before | 26 mph | 50 | 67 | |
+| Low range, pedal just touched, after | 5.0 | 5.1 | 5.1 | |
+| High range, feet off, after 12 s, before | 24.5 mph | 52.9 | 71.6 | 81.7 |
+| High range, feet off, after 12 s, after | 5.1 | 13.1 | 22.1 | 27.1 |
+| Full brake from 10 mph: how far the rig slewed, before | 13° | 29° | 94° | 27° |
+| Full brake from 10 mph, after | 13° | 6° | 6° | 5° |
+
+Trail control already held 1.5 mph on all of them and still does. Stopping distances did not change (1.7, 3.9, 9 and
+19 m: on 36 degrees the rock barely holds a rig at all).
+
+What was wrong, in `js/physics.js`:
+
+- Engine braking only answered speed (and weakly), so the steeper the hill the faster the rig settled, and past 30
+  degrees it ran out of hold altogether. Now it also works against the slope itself: `EB_LOW` (90% of the slope's
+  pull in low range) and `EB_HIGH` (55% in high range, so high range still gathers speed), with a firmer hold on speed
+  in low range (`EB_GAIN`). The limit is the tyres.
+- With the pedal touched at all, engine braking was switched off and the pace governor could only hold back 7% of the
+  rig's weight, so touching the gas on a descent meant a runaway. The governor now holds its pace (5 mph in low range,
+  10 in high) against the slope with the same engine braking; it fades out as the pedal goes down.
+- The brakes left the tyre no side grip below 9 mph (the anti-lock share only came in with the road manners), so a
+  hard stop on a side slope slewed the rig round. They are anti-lock from a walking pace now (`ABS_FROM`); a parked
+  rig holds as before.
+
+Not checked: braking while steering down a real fin by hand; reverse down a climb (the code is symmetric, not run).

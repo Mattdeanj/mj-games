@@ -367,7 +367,9 @@ export class Vehicle {
       const vB = BASE_MS[tcLow ? 0 : 1] * Math.min(1, dAbs / BASE_GAS);
       const err = vB - fwd * dir, top = Math.min(Fmax, this.mass * G * (tcLow ? 0.62 : 0.34));
       this.baseI = over > 0 ? 0 : Math.max(0, Math.min(top * 0.6, (this.baseI || 0) + err * this.mass * 2 * h));
-      const gov = Math.max(-this.mass * G * 0.07 * Math.max(0, 1 - over * 4), Math.min(top, err * this.mass * 6 + this.baseI));
+      // down a hill the engine holds that pace against the slope too (the same engine braking as with the feet off)
+      const ebD = Math.max(0, -fy0 * dir) * (tcLow ? EB_LOW : EB_HIGH) * Math.max(0, 1 - over * 4);
+      const gov = Math.max(-this.mass * G * (0.07 * Math.max(0, 1 - over * 4) + ebD), Math.min(top, err * this.mass * 6 + this.baseI - this.mass * G * ebD));
       this.resp = this.respT ? this.resp + (over - this.resp) * Math.min(1, h / this.respT) : over;
       if (this.boostT) this.boost += (this.resp - this.boost) * Math.min(1, h / (this.resp > this.boost ? this.boostT : 0.2));
       const push = Math.min(over, this.resp) * (this.boostT ? 0.62 + 0.38 * Math.min(1, this.boost / Math.max(0.05, this.resp)) : 1);
@@ -378,8 +380,11 @@ export class Vehicle {
       const gearDir = input.reverse ? -1 : 1;
       const vIdle = (tcLow ? 0.8 : 1.7) * gearDir;
       const along = fwd;
-      const hold = this.mass * G * (tcLow ? 0.5 : 0.13), creep = this.mass * G * (tcLow ? 0.22 : 0.07);
-      let Fi = (vIdle - along) * this.mass * 1.6;
+      // Down a hill the engine holds the rig back against the slope itself: nearly all of it in low range (a walking
+      // pace down anything the tyres can hold), some of it in high range (the rig gathers speed, slowly).
+      const down = Math.max(0, -fy0 * gearDir), ff = down * (tcLow ? EB_LOW : EB_HIGH);
+      const hold = this.mass * G * Math.min(0.92, (tcLow ? 0.5 : 0.13) + ff), creep = this.mass * G * (tcLow ? 0.22 : 0.07);
+      let Fi = (vIdle - along) * this.mass * (tcLow ? 1.6 + EB_GAIN * Math.min(1, down * 4) : 1.6) - gearDir * this.mass * G * ff;
       if (gearDir > 0) Fi = Math.max(-hold, Math.min(creep, Fi)); else Fi = Math.max(-creep, Math.min(hold, Fi));
       if (thr < 0.02) Fd = Fi; else if (Fi * dir > Math.abs(Fd)) Fd = Fi;
     }
@@ -496,7 +501,9 @@ export class Vehicle {
         let fb = -(kb * wh.dLong + cb * vl);
         let maxB = Math.min(limit, this.mass * G * 0.3 * (wh.front ? 1.25 : 0.75) * bcmd);
         // braking in a bend leaves the tyre what it needs to keep turning (not the handbrake: that is for sliding the tail)
-        if (aid > 0 && !(input.handbrake && !wh.front)) { const fy = Math.min(Math.abs(wh.fyWant || 0), 0.92 * limit); maxB = Math.min(maxB, limit + (Math.sqrt(limit * limit - fy * fy) - limit) * aid); }
+        // (anti-lock: it works from a walking pace up, so a braked rig on a steep side slope still steers and does not slew round)
+        const abs = Math.max(aid, Math.min(1, Math.abs(vl) / ABS_FROM));
+        if (abs > 0 && !(input.handbrake && !wh.front)) { const fy = Math.min(Math.abs(wh.fyWant || 0), 0.92 * limit); maxB = Math.min(maxB, limit + (Math.sqrt(limit * limit - fy * fy) - limit) * abs); }
         if (fb > maxB) { fb = maxB; wh.dLong = -fb / kb; } else if (fb < -maxB) { fb = -maxB; wh.dLong = -fb / kb; }
         fxw += fb;
       } else wh.dLong = 0;
@@ -748,6 +755,8 @@ const TYRE_GIVE = 0.14, TYRE_RATE = 1.6;   // the sidewall: how far it squashes 
 const HIT_G = 2.3, HIT_SOFT = 0.8, HIT_PITCH = 0.6;      // road manners: load at one corner past HIT_G times its resting load is cut by HIT_SOFT at speed
 const TYRE_SOAK = 0.025, TYRE_TAU = 0.04;   // the carcass at speed: how much quick wheel movement (m either way) it swallows, and how quick is quick (s)
 const STOP_BACK = 0.4, STOP_BACK_AT = 0.6;   // share of its force the bump stop gives back on the way out, at speed and once the wheel is leaving it this fast (m/s); crawling it gives it all back
+const EB_LOW = 0.9, EB_HIGH = 0.55, EB_GAIN = 2.4;   // engine braking down a hill: the share of the slope's pull it cancels in low and in high range, and the extra hold on speed in low range
+const ABS_FROM = 1.2;                   // anti-lock brakes are fully in by this wheel speed, m/s
 const BUMP_STOP = 5;                     // past full travel the tyre and the bump stop carry the hit: this many times the spring rate (9 threw a light rig over)
 const NORMAL_WIDE = 0.9;                 // how much wider (m) the ground slope is read under a tyre at speed
 const AIDS = 1;                          // 0 turns traction control, the braking share and roll mitigation off
