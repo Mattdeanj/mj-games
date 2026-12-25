@@ -14,6 +14,7 @@ for (const rig of ["jeep-wrangler-jl", "suzuki-jimny", "ford-f150-raptor-r"]) {
     d[kit] = x1 - x0;
   }
   check(`${rig} turn assist tightens the turn by a quarter to a half`, d.assist < 0.75 * d.open && d.assist > 0.5 * d.open, Object.keys(d).map(k => k + " " + d[k].toFixed(1) + " m").join(", "));
+  check(`${rig} comes round with the lockers in, but wider than without`, d.front > 1.2 * d.open && d.front < 1.8 * d.open && d.both > 1.5 * d.open && d.both < 2.4 * d.open, `front ${(d.front / d.open).toFixed(2)}, both ${(d.both / d.open).toFixed(2)} times the open circle`);
 }
 // 2. round every hairpin of three trails at trail pace, as a player who follows the hint and as one who leaves the lockers in.
 //    (Not all of them can be made in one go: Black Bear Pass has switchbacks that turn 90 degrees in 4 m, which take a
