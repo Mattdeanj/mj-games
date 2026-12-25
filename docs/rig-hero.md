@@ -878,6 +878,20 @@ in three shapes with the trails' leaf material, sway and leaf shadows. `city.js`
 within about 130 m of the rig shows the full tree (about 800 triangles), the rest a plain one (about 200), and Low
 quality always the plain one.
 
+**City traffic** (owner, 2026-12-24: "I'm okay with city traffic for Salt Lake and Boston, but not Monaco"). On for a
+city with `"traffic": true` in `cities.json`; `js/city-traffic.js` drives it, `js/city-cars.js` builds the bodies.
+- 28 cars (12 on Low) live within 280 m of the rig on the city's own streets; one left behind is put back ahead. They
+  keep right, queue, stop at the lights the city shows, wait at a junction for anyone whose way through meets theirs,
+  and brake for the rig. It is made-up traffic on real streets: turn restrictions are not read.
+- The bake writes `c` for each street: how far left and right of its middle line stays clear of pavements and
+  buildings. A stretch with no room for a lane gets no cars.
+- The rig can never be walled in: a car it blocks pulls over, can be nudged aside, after 5 s drives on unless the rig
+  is square in front of it, and after 25 s is taken away. Nudging does no damage.
+- Walk signals on the light masts share the lights' clock: figure, flashing hand, steady hand.
+- Three made-up bodies (saloon, SUV, pickup), used for parked cars too: full near the rig, plain further off.
+- `k20`'s ground was baked by an older `city.py`; only its `streets[].c` came from a new bake, so a full rebake will
+  change its tiles a little.
+
 ## The drag strip (`js/drag.js`, trail `k3`)
 
 The third entry under Tracks is not a real place: a dead level two-lane strip, 1.55 km long, laid on the Bonneville salt

@@ -29,6 +29,7 @@ import pyproj, requests
 from scipy import ndimage
 from scipy.spatial import cKDTree
 from shapely.geometry import Polygon, MultiPolygon, LineString, Point, box
+from shapely.strtree import STRtree
 from shapely.ops import unary_union
 from shapely.prepared import prep
 import shapely.wkb
@@ -753,12 +754,32 @@ def bake(cid):
             if q.geom_type != "Polygon" or q.area < 2: continue
             q = q.segmentize(5.0)
             walks.append({"o": flat(q.exterior), "h": [flat(r) for r in q.interiors if Polygon(r).area > 1]})
+    # the roadway traffic can really use: for each stretch, how far left and right of its middle line stays clear of
+    # pavements and buildings from one junction to the next (an old town's lanes narrow, and some are squares now)
+    shut = [b for b in blocks] + [Polygon([(b["p"][i] / 10, b["p"][i + 1] / 10) for i in range(0, len(b["p"]), 2)]).buffer(0) for b in out_b if b.get("m", 0) < 3 and len(b["p"]) >= 6]
+    shut_t = STRtree(shut)
+    def clear_way(g):
+        L_ = LineString(g["p"]); a_ = min(reach.get(g["a"], 0), L_.length * 0.45); b_ = min(reach.get(g["b"], 0), L_.length * 0.45); h_ = g["w"] / 2; lo, hi = -h_, h_
+        for s_ in np.arange(a_, L_.length - b_ + 1.5, 3.0):
+            s_ = min(s_, L_.length - b_); p0 = L_.interpolate(max(0, s_ - 0.5)); p1 = L_.interpolate(min(L_.length, s_ + 0.5)); d_ = math.hypot(p1.x - p0.x, p1.y - p0.y) or 1
+            tx_, tz_ = (p1.x - p0.x) / d_, (p1.y - p0.y) / d_; m_ = L_.interpolate(s_)
+            cut_ = LineString([(m_.x + tz_ * h_, m_.y - tx_ * h_), (m_.x - tz_ * h_, m_.y + tx_ * h_)])      # from the left kerb to the right one
+            near_s = [shut[i] for i in shut_t.query(cut_)]
+            if near_s: cut_ = cut_.difference(unary_union([q for q in near_s]))
+            best = None
+            for q in (cut_.geoms if hasattr(cut_, "geoms") else [cut_]):
+                if q.is_empty: continue
+                o_ = sorted(-(x - m_.x) * tz_ + (z - m_.y) * tx_ for x, z in (q.coords[0], q.coords[-1])); r_ = (max(lo, o_[0]), min(hi, o_[1]))
+                if best is None or r_[1] - r_[0] > best[1] - best[0]: best = r_
+            if best is None or best[1] - best[0] < 2: return [0, 0]
+            lo, hi = best
+        return [round(lo, 1), round(hi, 1)]
     cityj = {
         "box": [X0, Z0, X1, Z1], "kerb": KERB, "walk": WALK,
         "buildings": out_b,
         "walks": walks,
         "streets": [{"p": [dm(v) for xz in g["p"] for v in xz], "w": round(g["w"], 1), "l": g["l"], "o": g["o"],
-                     "a": round(reach.get(g["a"], 0), 1), "b": round(reach.get(g["b"], 0), 1)} for g in segs],
+                     "a": round(reach.get(g["a"], 0), 1), "b": round(reach.get(g["b"], 0), 1), **({"c": clear_way(g)} if C.get("traffic") else {})} for g in segs],
         "trees": [dm(v) for p in trees for v in p], "lamps": [dm(v) for p in lamps for v in p],
         "signals": [dm(v) for q in signals for v in q], "rails": [[dm(v) for xz in r for v in xz] for r in rails], "walls": walls,
         "sights": [[q["name"], q["x"], q["z"]] for q in sections],
@@ -777,6 +798,7 @@ def bake(cid):
     if C.get("line"): cityj["line"] = C["line"]
     if PAVED: cityj["paved"] = PAVED
     if C.get("narrow"): cityj["narrow"] = 1
+    if C.get("traffic"): cityj["traffic"] = 1      # moving cars and walk signals (js/city-traffic.js)
     if TRAIL:           # what the route runs over, every 2 m: 0 a street, 1 a square or a path, 2 a pavement (drawn a kerb higher)
         jj = np.clip(np.round(pz[pidx] - Z0).astype(int), 0, GH - 1); ii_ = np.clip(np.round(px[pidx] - X0).astype(int), 0, GW - 1)
         cityj["lift"] = [int(v) for v in np.where(walk[jj, ii_], 2, np.where(raised[jj, ii_], 1, 0))]

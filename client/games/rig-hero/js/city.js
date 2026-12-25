@@ -5,6 +5,8 @@
 import * as THREE from "../vendor/three.module.min.js";
 import { CityMap } from "./city-map.js";
 import { cityTrees } from "./scenery.js";
+import { Traffic } from "./city-traffic.js";
+import { cityCar, carPaint } from "./city-cars.js";
 
 const CELL = 16;                      // m, the grid the solid things are found through
 const KEY = (cx, cz) => (cx + 32768) * 65536 + (cz + 32768);
@@ -145,7 +147,8 @@ function facadeMaterial(night, town) {
 function canvasTex(w, h, draw) { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d")); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; }
 
 // A line on the map with distances along it.
-class Line {
+const NONE = { seg: [], dot: [] };
+export class Line {
   constructor(flat, k = 0.1) {
     const n = flat.length / 2; this.x = new Float32Array(n); this.z = new Float32Array(n); this.s = new Float32Array(n);
     for (let i = 0; i < n; i++) { this.x[i] = flat[i * 2] * k; this.z[i] = flat[i * 2 + 1] * k; if (i) this.s[i] = this.s[i - 1] + Math.hypot(this.x[i] - this.x[i - 1], this.z[i] - this.z[i - 1]); }
@@ -173,6 +176,7 @@ export class City {
     // a walked route hugs the kerb: note where it runs, 3 m squares, so nothing is parked on it
     if (data.soft) { const S = this.route = new Set(); for (let i = 0; i < world.px.length; i++) S.add(KEY(Math.floor(world.px[i] / 3), Math.floor(world.pz[i] / 3))); }
     this._buildings(); this._walls(); this._walks(); this._water(); this._paint(); this._trees(); this._stones(); this._cars(); this._posts(); this._gate(); this._ships(); this._guide();
+    if (data.traffic) this.traffic = new Traffic(this, Line, ...this.carKit);
   }
 
   _cell(cx, cz) { const k = KEY(cx, cz); let c = this.grid.get(k); if (!c) this.grid.set(k, c = { seg: [], dot: [] }); return c; }
@@ -494,30 +498,32 @@ export class City {
   // ---------------------------------------------------------------- parked cars along the kerbs of the wide streets
   _cars() {
     const Y = this.Y, o = {}, cells = new Map();
-    const box = (P, C, w, h, l, y, z, c) => { const g = new THREE.BoxGeometry(w, h, l).toNonIndexed(), p = g.attributes.position; for (let i = 0; i < p.count; i++) { P.push(p.getX(i), p.getY(i) + y, p.getZ(i) + z); C.push(c, c, c); } g.dispose(); };
-    const shape = (len, body, cabin, cl, cz) => { const P = [], C = [];
-      box(P, C, 1.84, 0.34, len - 0.5, 0.27, 0, 0.04); box(P, C, 1.8, body, len, 0.36 + body / 2, 0, 1); box(P, C, 1.62, cabin, cl, 0.36 + body + cabin / 2, cz, 0.05); box(P, C, 1.5, 0.05, cl - 0.5, 0.39 + body + cabin, cz, 1);
-      const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(P), 3)); g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(C), 3)); g.computeVertexNormals(); return g; };
-    const kinds = [shape(4.5, 0.5, 0.48, 2.3, 0.25), shape(4.7, 0.68, 0.58, 2.9, 0.45), shape(5.3, 0.7, 0.6, 1.7, -0.5)];      // saloon, SUV, pickup
+    const names = ["saloon", "suv", "pickup"], kinds = names.map(k => cityCar(k, this.low)), plain = names.map(k => cityCar(k, true));
     const PAINT = [[0.75, 0.75, 0.74], [0.42, 0.44, 0.46], [0.03, 0.03, 0.035], [0.16, 0.17, 0.19], [0.55, 0.05, 0.04], [0.05, 0.12, 0.3], [0.62, 0.6, 0.52], [0.08, 0.2, 0.14]];
     for (const st of this.data.streets) {
       const slim = st.w < 12.5; if (slim && !(this.data.narrow && st.w >= 8.4)) continue; const L = new Line(st.p), a = Math.min(st.a, L.len * 0.45) + 9, b = L.len - Math.min(st.b, L.len * 0.45) - 9;
       for (const sd of st.o || slim ? [1] : [-1, 1]) for (let s = a; s + 6 < b; s += 6.3) {
         const h = Math.sin(st.p[0] * 0.129 + st.p[1] * 0.782 + s * 3.77 + sd) * 43758.5453, r = (h - Math.floor(h)) * (slim ? 0.7 : 1); if (r > 0.42) continue;
-        L.at(s + 2.6, sd * (st.w / 2 - 1.15), o); if (this._onRoute(o.x, o.z)) continue;
-        const k = KEY(Math.floor(o.x / 512), Math.floor(o.z / 512)); let c = cells.get(k); if (!c) cells.set(k, c = [[], [], []]);
+        const kerb = Math.min(st.w / 2, st.c ? (sd > 0 ? st.c[1] : -st.c[0]) : 99); if (st.c && st.c[1] - st.c[0] < 5.3) continue;      // the real kerb, and room left to pass
+        L.at(s + 2.6, sd * (kerb - 1.15), o); if (this._onRoute(o.x, o.z)) continue;
+        const k = KEY(Math.floor(o.x / 192), Math.floor(o.z / 192)); let c = cells.get(k); if (!c) cells.set(k, c = [[], [], []]);
         const r2 = r / 0.42, kind = r2 < 0.45 ? 0 : r2 < 0.82 ? 1 : 2;
         c[kind].push(o.x, o.z, Math.atan2(-o.tx * sd, -o.tz * sd), Math.floor(r2 * 97) % PAINT.length);
         for (const q of [-1.25, 1.25]) this._dot(o.x + o.tx * q, o.z + o.tz * q, 0.95, Y(o.x, o.z) + 1.7);
       }
     }
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.35 }); this.mats.push(mat); this.geos.push(...kinds);
+    const mat = carPaint(this.night); this.mats.push(mat); this.geos.push(...kinds, ...plain); this.lots = [];
+    this.carKit = [kinds, mat, PAINT];
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(1, 1, 1), Pv = new THREE.Vector3(), C = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
-    for (const c of cells.values()) c.forEach((list, kind) => {
-      const n = list.length / 4; if (!n) return; const m = new THREE.InstancedMesh(kinds[kind], mat, n); let sx = 0, sy = 0, sz = 0;
-      for (let i = 0; i < n; i++) { const x = list[i * 4], z = list[i * 4 + 1], y = Y(x, z); Q.setFromAxisAngle(up, list[i * 4 + 2]); M.compose(Pv.set(x, y, z), Q, S); m.setMatrixAt(i, M); const p = PAINT[list[i * 4 + 3]]; m.setColorAt(i, C.setRGB(p[0], p[1], p[2])); sx += x; sy += y; sz += z; }
-      m.boundingSphere = new THREE.Sphere(new THREE.Vector3(sx / n, sy / n, sz / n), 380); m.castShadow = !this.low; m.receiveShadow = true; this.group.add(m);
-    });
+    // full bodies in the squares near the rig, plain ones further off, like the trees
+    for (const c of cells.values()) { const lot = { x: 0, z: 0, near: [], far: [] }; let all = 0; this.lots.push(lot);
+      c.forEach((list, kind) => {
+        const n = list.length / 4; if (!n) return; const a = new THREE.InstancedMesh(kinds[kind], mat, n), b = new THREE.InstancedMesh(plain[kind], mat, n);
+        for (let i = 0; i < n; i++) { const x = list[i * 4], z = list[i * 4 + 1], p = PAINT[list[i * 4 + 3]]; Q.setFromAxisAngle(up, list[i * 4 + 2]); M.compose(Pv.set(x, Y(x, z), z), Q, S); C.setRGB(p[0], p[1], p[2]); for (const m of [a, b]) { m.setMatrixAt(i, M); m.setColorAt(i, C); } lot.x += x; lot.z += z; all++; }
+        for (const m of [a, b]) { m.computeBoundingSphere(); m.castShadow = !this.low; m.receiveShadow = true; this.group.add(m); }
+        a.visible = false; lot.near.push(a); lot.far.push(b);
+      });
+      lot.x /= all || 1; lot.z /= all || 1; }
   }
 
   // ---------------------------------------------------------------- lamps and traffic lights
@@ -627,7 +633,7 @@ export class City {
   collide(v, R) {
     let hit = 0;
     for (let k = -0.5; k <= 0.5; k += 0.5) {
-      const cx = v.p[0] - v.m[6] * v.L * k, cz = v.p[2] - v.m[8] * v.L * k, c = this.grid.get(KEY(Math.floor(cx / CELL), Math.floor(cz / CELL))); if (!c) continue;
+      const cx = v.p[0] - v.m[6] * v.L * k, cz = v.p[2] - v.m[8] * v.L * k, c = this.grid.get(KEY(Math.floor(cx / CELL), Math.floor(cz / CELL))) || NONE;
       const push = (nx, nz, pen) => {
         v.p[0] += nx * pen; v.p[2] += nz * pen;
         const vn = v.v[0] * nx + v.v[2] * nz;
@@ -650,6 +656,7 @@ export class City {
         const ex = cx - dt[i], ez = cz - dt[i + 1], d = Math.hypot(ex, ez), min = R + dt[i + 2];
         if (d < min && d > 1e-3) push(ex / d, ez / d, (min - d) * 0.6);
       }
+      if (this.traffic) this.traffic.dots(cx, cz, v.p[1], (x, z, r) => { const ex = cx - x, ez = cz - z, d = Math.hypot(ex, ez), min = R + r; if (d >= min || d < 1e-3) return false; push(ex / d, ez / d, (min - d) * 0.6); return true; });
     }
     if (hit > 1.5) v._hit((hit - 1.5) * 4, "wall");
   }
@@ -677,7 +684,8 @@ export class City {
     if (!this.map && game.hud) this.map = new CityMap(game, this);      // the Map key, once the rig controls exist
     if (this.data.line && game.markers && game.markers.lineMat.visible) game.markers.lineMat.visible = false;      // the brick line and its arrows mark the way here
     if (this.groves) { this.time.value += dt; const px = v.p[0], pz = v.p[2];
-      for (const g of this.groves) { const d = Math.hypot(g.x - px, g.z - pz), near = !this.low && d < (g.on ? 150 : 130); if (near !== !!g.on) { g.on = near; for (const m of g.near) m.visible = near; for (const m of g.far) m.visible = !near; } } }
+      for (const g of [...this.groves, ...this.lots]) { const d = Math.hypot(g.x - px, g.z - pz), near = !this.low && d < (g.on ? 150 : 130); if (near !== !!g.on) { g.on = near; for (const m of g.near) m.visible = near; for (const m of g.far) m.visible = !near; } } }
+    if (this.traffic) this.traffic.step(game, dt);
     this.collide(v, game.rig.w * 0.55);
     if (game.convoy && game.convoy.veh && !game.convoy.remote) this.collide(game.convoy.veh, (game.convoyRig ? game.convoyRig.w : game.rig.w) * 0.55);
     this.t += dt; if ((this.t * 2 | 0) !== this._lt) { this._lt = this.t * 2 | 0; this._lights(); }

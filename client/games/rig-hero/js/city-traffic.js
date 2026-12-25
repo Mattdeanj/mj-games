@@ -1,0 +1,249 @@
+// Rig Hero: traffic in a city (owner, 2026-12-24: "I'm okay with city traffic for Salt Lake and Boston").
+// Cars drive the city's own streets (`city.json` "streets": one stretch between junctions each), keep to the right,
+// queue behind each other, stop at the lights the city already shows, take turns at junctions without lights, and
+// brake for the rig. Only the streets round the rig have cars: one that falls behind is put back on a street ahead.
+// The walk signals on the light masts run off the same clock as the lights. Nothing here is surveyed traffic.
+import * as THREE from "../vendor/three.module.min.js";
+
+const CAR = 4.8, GAP = 2.6, BRAKE = 3.2, STOP_BACK = 7.2;      // car length, bumper gap when queued, braking, car centre to the far side of a crossing
+const rnd = seed => { let s = seed >>> 0 || 1; return () => { s = Math.imul(s ^ (s >>> 15), 2246822507) ^ Math.imul(s ^ (s >>> 13), 3266489909); s ^= s >>> 16; return (s >>> 0) / 4294967296; }; };
+
+export class Traffic {
+  // `Line` is the city's polyline class; `kinds` the parked cars' three shapes, `mat` their paint, `paints` their colours
+  constructor(city, Line, kinds, mat, paints) {
+    this.city = city; this.R = rnd(90210); this.o = {}; this.last = null;
+    const D = city.data, slimPark = !!D.narrow, fast = D.narrow ? 7.5 : 11;
+    const nodes = this.nodes = new Map(), lanes = this.lanes = [];
+    const node = (x, z) => { const k = x + "," + z; let n = nodes.get(k); if (!n) nodes.set(k, n = { x: x / 10, z: z / 10, inn: [], out: [], sig: false, n: 0 }); return n; };
+    for (const st of D.streets) {
+      if (st.w < 6) continue;
+      const L = new Line(st.p), w = st.w, n = st.p.length, A = node(st.p[0], st.p[1]), B = node(st.p[n - 2], st.p[n - 1]);
+      const ra = Math.min(st.a, L.len * 0.45), rb = Math.min(st.b, L.len * 0.45); if (L.len - ra - rb < 3) continue;
+      // the room between the parked cars: one lane down the middle of it, or one each way
+      // (`c`: what the bake found clear of pavements and buildings all the way along)
+      const c = st.c || [-w / 2, w / 2], k0 = Math.max(-w / 2, c[0]), k1 = Math.min(w / 2, c[1]), room = k1 - k0 >= 5.3, wide = room && w >= 12.5;
+      const lo = k0 + (wide && !st.o ? 2.4 : 0.3), hi = k1 - (wide || room && slimPark && w >= 8.4 ? 2.4 : 0.3), mid = (lo + hi) / 2, q = Math.min((hi - lo) / 4, 1.9);
+      if (hi - lo < 2.4) continue;
+      const lane = (dir, off, from, to, r0, r1) => { const l = { L, dir, off, from, to, s0: r0, s1: L.len - r1, len: L.len, cross: r1 > 0, vmax: w < 9 ? Math.min(fast, 6.5) : fast, links: [], id: lanes.length }; lanes.push(l); from.out.push(l); to.inn.push(l); };
+      if (st.o) lane(1, mid, A, B, ra, rb);
+      else if (hi - lo >= 4.4) { lane(1, mid + q, A, B, ra, rb); lane(-1, mid - q, B, A, rb, ra); }
+    }
+    // which junctions have lights: a mapped signal head within reach
+    const sig = D.signals || [];
+    for (const nd of nodes.values()) { for (let i = 0; i < sig.length; i += 4) if (Math.hypot(sig[i + 2] / 10 - nd.x, sig[i + 3] / 10 - nd.z) < 24) { nd.sig = true; break; } }
+    // the ways through each junction: a curve from the end of one lane to the start of another
+    const a = {}, b = {};
+    for (const nd of nodes.values()) for (const A of nd.inn) for (const B of nd.out) {
+      if (A.L === B.L) continue;
+      this._at(A, A.s1, a); this._at(B, B.s0, b);
+      const d = Math.hypot(b.x - a.x, b.z - a.z); if (d < 0.5 || d > 70) continue;
+      const turn = Math.atan2(a.tx * b.tz - a.tz * b.tx, a.tx * b.tx + a.tz * b.tz), k = d * 0.38, P = [];      // + is a right turn (z runs down the map)
+      if (Math.abs(turn) > 2.6) continue;      // no doubling back
+      let len = 0;
+      for (let i = 0; i <= 8; i++) { const t = i / 8, u = 1 - t, c0 = u * u * u, c1 = 3 * u * u * t, c2 = 3 * u * t * t, c3 = t * t * t;
+        const x = c0 * a.x + c1 * (a.x + a.tx * k) + c2 * (b.x - b.tx * k) + c3 * b.x, z = c0 * a.z + c1 * (a.z + a.tz * k) + c2 * (b.z - b.tz * k) + c3 * b.z;
+        if (i) len += Math.hypot(x - P[i * 3 - 3], z - P[i * 3 - 2]); P.push(x, z, len); }
+      const kind = Math.abs(turn) < 0.6 ? 0 : turn > 0 ? 1 : 2;
+      A.links.push({ from: A, meet: new Map(), to: B, P, len, kind, node: nd, vmax: kind ? 4.5 : Math.min(A.vmax, B.vmax) * 0.85 });
+    }
+    for (const l of lanes) { this._at(l, (l.s0 + l.s1) / 2, a); l.mx = a.x; l.mz = a.z; l.axis = Math.abs(this._at(l, l.s1, a).tx) > Math.abs(a.tz) ? 1 : 0; }      // lights: set 0 hangs over the streets that run along z
+    this.live = lanes.filter(l => l.s1 - l.s0 > 14);
+    // the cars: a fixed number, each one of the parked cars' three shapes
+    const N = this.live.length ? (city.low ? 12 : 28) : 0, R = this.R; this.cars = []; this.mesh = [];
+    const per = [0, 0, 0];
+    for (let i = 0; i < N; i++) { const kind = i % 5 < 2 ? 0 : i % 5 < 4 ? 1 : 2; this.cars.push({ i, kind, k: per[kind]++, on: false, lane: null, link: null, next: null, s: 0, v: 0, lock: null, still: 0, off: 0, wait: 0, x: 0, z: 0, tx: 1, tz: 0, hold: 0 }); }
+    const C = new THREE.Color(), Z = new THREE.Matrix4().makeScale(0, 0, 0);
+    kinds.forEach((geo, kind) => {
+      if (!per[kind]) { this.mesh.push(null); return; }
+      const m = new THREE.InstancedMesh(geo, mat, per[kind]); m.frustumCulled = false; m.castShadow = !city.low; m.receiveShadow = true;
+      for (let i = 0; i < per[kind]; i++) { m.setMatrixAt(i, Z); const p = paints[Math.floor(R() * paints.length)]; m.setColorAt(i, C.setRGB(p[0], p[1], p[2])); }
+      city.group.add(m); this.mesh.push(m);
+    });
+    this._walkSignals();
+  }
+
+  // where a lane is at s (s runs the way the lane drives), with the way it points
+  _at(l, s, out) { const o = l.L.at(l.dir > 0 ? s : l.len - s, l.off, out); if (l.dir < 0) { o.tx = -o.tx; o.tz = -o.tz; } return o; }
+  _onLink(k, d, out) {
+    const P = k.P; let i = 1; while (i < 8 && P[i * 3 + 2] < d) i++;
+    const d0 = P[i * 3 - 1], d1 = P[i * 3 + 2], u = Math.max(0, Math.min(1, (d - d0) / Math.max(d1 - d0, 1e-4))), dx = P[i * 3] - P[i * 3 - 3], dz = P[i * 3 + 1] - P[i * 3 - 2], l = Math.hypot(dx, dz) || 1;
+    out.x = P[i * 3 - 3] + dx * u; out.z = P[i * 3 - 2] + dz * u; out.tx = dx / l; out.tz = dz / l; return out;
+  }
+  // green for a lane's direction? the same clock as City._lights: each set is green 9 s, amber 2 s, red 11 s
+  _green(axis) { return (this.city.t + axis * 11) % 22 < 9; }
+  _pick(l) {
+    const K = l.links; if (!K.length) return null;
+    let sum = 0; const w = K.map(k => { const v = (k.kind === 0 ? 6 : k.kind === 1 ? 2 : l.to.sig ? 0.3 : 1.2) * (k.to.s1 - k.to.s0 > 8 ? 1 : 0.2); sum += v; return v; });
+    let r = this.R() * sum; for (let i = 0; i < K.length; i++) { r -= w[i]; if (r <= 0) return K[i]; } return K[K.length - 1];
+  }
+  _take(c, nd) { if (!c.lock) { c.lock = nd; nd.n++; } }
+  _free(c) { if (c.lock) c.lock.n--; c.lock = null; }
+  // do two ways through a junction come within a car's width of each other? (two from the same lane just follow on)
+  _meet(k, m) {
+    if (!k || !m || k === m || k.from === m.from) return false; if (k.to === m.to) return true;
+    let r = k.meet.get(m);
+    if (r === undefined) { r = false; const a = {}, b = {};
+      for (let i = 0; i <= 12 && !r; i++) { this._onLink(k, k.len * i / 12, a); for (let j = 0; j <= 12; j++) { this._onLink(m, m.len * j / 12, b); if (Math.hypot(a.x - b.x, a.z - b.z) < 2.5) { r = true; break; } } }
+      k.meet.set(m, r); m.meet.set(k, r); }
+    return r;
+  }
+  _place(c, px, pz, near) {
+    // somewhere round the rig but not on top of it, with room on the lane
+    const live = this.live, R = this.R, o = this.o, far = this.city.low ? 210 : 280;
+    for (let tries = 0; tries < 14; tries++) {
+      const l = live[Math.floor(R() * live.length)], dm = Math.hypot(l.mx - px, l.mz - pz); if (dm > far + 60) continue;
+      const s = l.s0 + 2 + R() * (l.s1 - l.s0 - 11); this._at(l, s, o);
+      const d = Math.hypot(o.x - px, o.z - pz); if (d > far - 15 || d < near) continue;
+      let clear = true; for (const q of this.cars) if (q.on && Math.hypot(q.x - o.x, q.z - o.z) < 13) { clear = false; break; }
+      if (!clear) continue;
+      c.on = true; c.lane = l; c.link = null; c.s = s; c.v = l.vmax * (0.5 + 0.4 * R()); c.lock = null; c.still = 0; c.hold = 0; c.off = 0; c.wait = 0; c.next = this._pick(l); c.x = o.x; c.z = o.z; c.tx = o.tx; c.tz = o.tz; return true;
+    }
+    return false;
+  }
+
+  step(game, dt) {
+    const cars = this.cars; if (!cars.length) return;
+    const v = game.veh, px = v.p[0], pz = v.p[2], o = this.o, far = this.city.low ? 210 : 280;
+    const jumped = !this.last || Math.hypot(px - this.last[0], pz - this.last[1]) > 40; this.last = [px, pz];
+    const rvx = v.v[0], rvz = v.v[2], rl = (v.L || 4.6) / 2;
+    dt = Math.min(dt, 0.1);
+    for (const c of cars) {
+      if (!c.on) { this._place(c, px, pz, jumped ? 45 : 110); continue; }
+      const dR = Math.hypot(c.x - px, c.z - pz);
+      if (dR > far || c.still > 50 && dR > 70) { this._free(c); c.on = false; c.lane = c.link = null; continue; }
+      // how fast the road ahead allows
+      let want, room = 1e9;
+      if (c.lane) {
+        const l = c.lane, end = l.s1 - c.s, k = c.next; want = l.vmax;
+        for (const q of cars) { if (q === c || !q.on) continue;
+          if (q.lane === l && q.s > c.s) room = Math.min(room, q.s - c.s);
+          else if (k && q.link === k) room = Math.min(room, end + q.s);
+          else if (k && q.lane === k.to) room = Math.min(room, end + k.len + q.s - k.to.s0); }
+        if (!c.lock) {
+          const nd = l.to, stop = l.cross ? Math.max(l.s0 + 0.5, l.s1 - STOP_BACK) : l.s1 - 1, dist = stop - c.s;
+          if (!k) { if (end < 1.5) { this._free(c); c.on = false; c.lane = null; continue; } }      // the street ends at the edge of the map
+          else {
+            const ph = (this.city.t + l.axis * 11) % 22; let ok = nd.sig ? ph < 9 || ph < 11 && dist < c.v * c.v / (2 * BRAKE) - 1.5 : true;      // too close to stop for an amber: carry on
+            // wait for anyone already in the junction whose way through it meets this one
+            if (ok) for (const q of cars) if (q !== c && q.lock === nd && this._meet(k, q.link || q.next)) { ok = false; break; }
+            if (ok) for (const q of cars) if (q !== c && q.on && q.lane === k.to && q.s < k.to.s0 + CAR + GAP + 1 && q.v < 1.5) { ok = false; break; }      // never stop on the crossing
+            if (ok && !nd.sig && dist < 14) want = Math.min(want, 5.5);
+            if (ok && dist < 1.2 || dist < -2) this._take(c, nd);      // (over the line anyway: clear the junction)
+            else if (!ok) room = Math.min(room, Math.max(0, dist) + CAR + GAP);
+          }
+        }
+        if (k && end < 12) want = Math.min(want, Math.max(k.vmax, 2.5 + end * 0.6));
+      } else {
+        const k = c.link, end = k.len - c.s; want = k.vmax;
+        for (const q of cars) { if (q === c || !q.on) continue;
+          if (q.link === k && q.s > c.s) room = Math.min(room, q.s - c.s);
+          else if (q.lane === k.to) room = Math.min(room, end + q.s - k.to.s0); }
+      }
+      // whatever the lanes say, never drive into a car that is in front: where two ways through a junction meet,
+      // the one behind gives way (and of two that each see the other, the later-numbered)
+      for (let j = 0; j < cars.length; j++) { const q = cars[j]; if (q === c || !q.on) continue;
+        const dx = q.x - c.x, dz = q.z - c.z; if (Math.abs(dx) > 13 || Math.abs(dz) > 13) continue;
+        const f = dx * c.tx + dz * c.tz; if (f <= 0.5 || f > 12 || Math.abs(dx * c.tz - dz * c.tx) > 1.9 || c.tx * q.tx + c.tz * q.tz < -0.5) continue;
+        const back = -(dx * q.tx + dz * q.tz); if (back > 0.5 && Math.abs(dx * q.tz - dz * q.tx) < 1.9 && j > c.i) continue;
+        room = Math.min(room, f + 0.6); }
+      c.rig = c.hold > 0;
+      // the rig in the way: brake for it as for a car, allowing for how fast it is pulling away
+      if (Math.abs(v.p[1] - this.city.Y(px, pz)) < 5) { const dx = px - c.x, dz = pz - c.z, f = dx * c.tx + dz * c.tz, side = Math.abs(dx * c.tz - dz * c.tx);
+        if (f > (c.wait > 5 ? rl + 1.5 : 0) && f < 34 && side < (c.wait > 5 ? 1.5 : 2.3)) { const away = Math.max(0, rvx * c.tx + rvz * c.tz); room = Math.min(room, f - rl + 2.4 + away * 1.2); if (f < rl + 5.5 && away < 1) { room = 0; c.rig = true; } } }
+      if (c.hold > 0) { c.hold -= dt; if (c.wait < 5) room = 0; }
+      // held up by the rig for a while: pull over to the right to let it by, and swing back once it has gone
+      // (after five seconds it drives on unless the rig is square in front; after 25 it gives up and is taken away)
+      if (c.rig) c.wait += dt; else if (dR > 16) c.wait = 0;
+      if (c.wait > 25) { this._free(c); c.on = false; c.lane = c.link = null; continue; }
+      { const aim = c.wait > 2.5 ? Math.max(c.off, 1.9) : dR > 9 ? 0 : c.off; c.off += Math.max(-1.1 * dt, Math.min(1.1 * dt, aim - c.off)); }
+      const gap = room - CAR - GAP; want = Math.min(want, gap > 0 ? Math.sqrt(2 * BRAKE * gap) : 0);
+      const acc = Math.max(-7, Math.min(1.9, (want - c.v) * (want < c.v ? 9 : 2.5))); c.v = Math.max(0, c.v + acc * dt); if (want === 0 && c.v < 0.25) c.v = 0;
+      c.s += c.v * dt; c.still = c.v < 0.2 ? c.still + dt : 0;
+      // off the end of a lane onto the curve through the junction, off the curve onto the next lane
+      if (c.lane && c.s >= c.lane.s1) {
+        if (c.next) { this._take(c, c.lane.to); c.s -= c.lane.s1; c.link = c.next; c.lane = null; c.next = null; }
+        else { this._free(c); c.on = false; c.lane = null; continue; }
+      }
+      if (c.link && c.s >= c.link.len) { const k = c.link; this._free(c); c.s = k.to.s0 + (c.s - k.len); c.lane = k.to; c.link = null; c.next = this._pick(c.lane); }
+      if (c.lane) this._at(c.lane, c.s, o); else this._onLink(c.link, c.s, o);
+      // ease the heading round, so a car does not snap where two straight pieces meet
+      const e = Math.min(1, dt * 9), tx = c.tx + (o.tx - c.tx) * e, tz = c.tz + (o.tz - c.tz) * e, tl = Math.hypot(tx, tz) || 1;
+      c.tx = tx / tl; c.tz = tz / tl; c.x = o.x - c.tz * c.off; c.z = o.z + c.tx * c.off;
+    }
+    this._draw();
+    this._walk();
+  }
+
+  _draw() {
+    const Y = this.city.Y, M = this._M || (this._M = new THREE.Matrix4()), e = M.elements, Z = 0;
+    for (const c of this.cars) {
+      const m = this.mesh[c.kind];
+      if (!c.on) { e.fill(Z); e[15] = 1; m.setMatrixAt(c.k, M); continue; }
+      // nose and tail each on the street, so a car lies along a hill
+      const ya = Y(c.x + c.tx * 1.5, c.z + c.tz * 1.5), yb = Y(c.x - c.tx * 1.5, c.z - c.tz * 1.5), sl = (ya - yb) / 3, n = 1 / Math.hypot(1, sl);
+      const fx = c.tx * n, fy = sl * n, fz = c.tz * n;      // forward
+      const rx = -c.tz, rz = c.tx;                          // right (level)
+      const ux = -(fy * rz), uy = fx * rz - fz * rx, uz = fy * rx;      // up = forward x right, turned to point up
+      // the shapes are built nose toward -z
+      e[0] = rx; e[1] = 0; e[2] = rz; e[3] = 0; e[4] = ux; e[5] = uy; e[6] = uz; e[7] = 0; e[8] = -fx; e[9] = -fy; e[10] = -fz; e[11] = 0; e[12] = c.x; e[13] = (ya + yb) / 2; e[14] = c.z; e[15] = 1;
+      m.setMatrixAt(c.k, M);
+    }
+    for (const m of this.mesh) if (m) m.instanceMatrix.needsUpdate = true;
+  }
+
+  // the rig against the cars near it: `hit(x, z, r)` is the city's own test for a round post
+  dots(cx, cz, y, hit) {
+    for (const c of this.cars) {
+      if (!c.on || Math.abs(c.x - cx) > 6 || Math.abs(c.z - cz) > 6 || y - 1.2 > this.city.Y(c.x, c.z) + 1.7) continue;
+      let touched = false;
+      for (const q of [-1.3, 0, 1.3]) if (hit(c.x + c.tx * q, c.z + c.tz * q, 0.92)) touched = true;
+      if (!touched) continue;
+      // nudged: it gives way sideways, whichever side the rig is not, so it can never wall a street off
+      if (c.wait < 5) c.v = 0; c.hold = 1.2; const side = (cx - c.x) * -c.tz + (cz - c.z) * c.tx; c.off = Math.max(-3.2, Math.min(3.2, c.off + (side > 0 ? -0.03 : 0.03))); c.wait = Math.max(c.wait, 3);
+    }
+  }
+
+  // ---------------------------------------------------------------- walk signals on the light masts
+  // Each mast's arm reaches over the street its lights control; the box on the mast faces across that street, for
+  // people crossing it. It shows the walking figure while the other street has green, then a flashing and a steady hand.
+  _walkSignals() {
+    const city = this.city, sig = city.data.signals || [], n = sig.length / 4; if (!n) return;
+    const cv = document.createElement("canvas"); cv.width = 128; cv.height = 64; const g = cv.getContext("2d");
+    g.fillStyle = "#050505"; g.fillRect(0, 0, 128, 64);
+    // left half: the walking figure
+    g.strokeStyle = g.fillStyle = "#f4f6ee"; g.lineCap = "round"; g.lineJoin = "round"; g.lineWidth = 6;
+    g.beginPath(); g.arc(34, 11, 6, 0, 6.3); g.fill();
+    g.beginPath(); g.moveTo(33, 21); g.lineTo(30, 38); g.lineTo(40, 56); g.moveTo(30, 38); g.lineTo(20, 56); g.moveTo(32, 23); g.lineTo(44, 32); g.lineTo(47, 28); g.moveTo(32, 24); g.lineTo(21, 34); g.stroke();
+    // right half: the raised hand
+    g.strokeStyle = g.fillStyle = "#ff7a1a"; g.lineWidth = 6;
+    g.beginPath(); g.moveTo(84, 34); g.lineTo(84, 16); g.moveTo(92, 32); g.lineTo(92, 10); g.moveTo(100, 32); g.lineTo(100, 12); g.moveTo(108, 34); g.lineTo(108, 18); g.stroke();
+    g.beginPath(); g.moveTo(81, 34); g.lineTo(111, 34); g.lineTo(108, 52); g.lineTo(90, 56); g.lineTo(76, 42); g.lineTo(79, 38); g.lineTo(84, 42); g.closePath(); g.fill();
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; city.texs.push(tex);
+    const box = new THREE.BoxGeometry(0.4, 0.44, 0.16), face = new THREE.PlaneGeometry(0.34, 0.38); city.geos.push(box, face);
+    { const uv = face.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * 0.5); }
+    const dark = new THREE.MeshStandardMaterial({ color: 0x14181a, roughness: 0.6, metalness: 0.3 }); city.mats.push(dark);
+    const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(1, 1, 1), Pv = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), lists = [[], []];
+    const boxes = new THREE.InstancedMesh(box, dark, n); boxes.frustumCulled = false; city.group.add(boxes);
+    for (let i = 0; i < n; i++) {
+      const x = sig[i * 4] / 10, z = sig[i * 4 + 1] / 10, dx = sig[i * 4 + 2] / 10 - x, dz = sig[i * 4 + 3] / 10 - z, l = Math.hypot(dx, dz) || 1, y = city.Y(x, z) + 0.08 + 2.75;
+      Q.setFromAxisAngle(up, Math.atan2(dx, dz));      // the face looks along the arm, across the street
+      M.compose(Pv.set(x + dx / l * 0.2, y, z + dz / l * 0.2), Q, S); boxes.setMatrixAt(i, M);
+      lists[Math.abs(dx) > Math.abs(dz) ? 0 : 1].push([x + dx / l * 0.285, y, z + dz / l * 0.285, Q.clone()]);
+    }
+    this.walkMats = lists.map(list => {
+      const t = tex.clone(); t.needsUpdate = true; city.texs.push(t);
+      const mat = new THREE.MeshBasicMaterial({ map: t }); city.mats.push(mat);
+      if (list.length) { const m = new THREE.InstancedMesh(face, mat, list.length); m.frustumCulled = false; list.forEach((q, i) => { M.compose(Pv.set(q[0], q[1], q[2]), q[3], S); m.setMatrixAt(i, M); }); city.group.add(m); }
+      return mat;
+    });
+    this._walk();
+  }
+  _walk() {
+    if (!this.walkMats) return; const t = this.city.t, tick = Math.floor(t * 2); if (tick === this._wt) return; this._wt = tick;
+    this.walkMats.forEach((m, g) => {
+      // set g's street may be crossed while the other set has its green
+      const u = (t + (1 - g) * 11) % 22, walk = u < 5, flash = u >= 5 && u < 9;
+      m.map.offset.x = walk ? 0 : 0.5; m.color.setScalar(flash && tick % 2 ? 0.08 : 1);
+    });
+  }
+}
