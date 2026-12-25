@@ -13,6 +13,8 @@ import { fmtTime } from "./hud.js";
 import { Net, serverBase } from "./net.js";
 import { rigStats, STAT_ROWS, AXLE_NAMES } from "./stats.js";
 import { stockSummary } from "./stock.js";
+import { AXLE, axleChoices, axleOf, matchedAxle, crawlRatio, gearTire, tireOf, setupOf, SETUPS, SETUP_BY_ID } from "./tuning.js";
+const ANY_AXLE = AXLE["ford-f150-raptor-r"];      // the keys shown, greyed, where there is nothing to regear
 import { Feel } from "./feel.js";
 
 const ART = window.RH_ART || "../mud-steel-glory/assets/";
@@ -242,6 +244,26 @@ class App {
         tireChoices(r), tire, o => [String(o).replace(/\.0$/, "") + "\u2033", o === r.tire ? "stock" : o > r.tire ? "bigger" : "smaller"], o => set("tire", o === r.tire ? 0 : o));
       scale("Lift", lift ? "+" + lift + " in: more clearance and better angles, and it sits higher so it tips sooner" : "Stock height",
         LIFTS, lift, o => [o ? "+" + o + "\u2033" : "0", o ? "lift" : "stock"], o => set("lift", o));
+      // Regear and suspension (js/tuning.js): a row of the real axle ratios for this rig with the one that suits the
+      // tyres marked "matched", and one pick of three suspension setups. Stock capability locks both to the factory's.
+      { const ids = this.build(), locked = !!this.save.stock, ax = axleChoices(r, ids), num = n => Math.round(n).toLocaleString("en-US"), rat = o => o >= 10 ? o.toFixed(1) : o.toFixed(2);
+        const off = () => { const keys = fitBox.lastChild.querySelector(".fit-keys"); keys.classList.add("off"); keys.setAttribute("aria-disabled", "true"); for (const k of keys.children) k.disabled = true; };
+        if (!r.pod) {
+          if (!ax) { scale("Regear", "Not for electric motors: they have one fixed reduction and nothing to swap.", ANY_AXLE.opts, 0, o => [rat(o), ""], () => {}, "fit-axle"); off(); for (const k of fitBox.lastChild.querySelectorAll(".fit-key")) k.setAttribute("aria-checked", "false"); }
+          else { const cur = axleOf(r, ids), match = matchedAxle(r, ids), cr = crawlRatio(r, ids), box = boxOf(r, engineOf(r, ids)), tin = gearTire(r, tireOf(r, ids)), rpm = 60 * cur * box.r[box.r.length - 1] * 336 / tin, red = engineOf(r, ids).red || 6000;
+            const facts = "Crawl ratio " + cr.toFixed(1) + ":1. " + (rpm > red ? "Top gear runs out of revs at " + Math.floor(60 * red / rpm) + " mph." : "60 mph is " + num(Math.round(rpm / 50) * 50) + " rpm in top gear.");
+            const fits = Math.abs(cur - match) < 1e-6, tyres = String(tire).replace(/\.0$/, "") + "\u2033 tires";
+            const what = locked ? "Stock capability: the factory " + rat(ax.stock) + " gears. " + facts
+              : fits ? (cur === ax.stock ? "Factory gears, right for " : "Matched to ") + tyres + ". " + facts
+              : cur > match ? "Deeper than " + tyres + " need: more punch and crawl, higher revs, less top speed. " + facts
+              : "Tall for " + tyres + ": lazy off the line and on climbs. " + rat(match) + " is the match. " + facts;
+            scale("Regear", what, ax.opts, cur, o => [rat(o), o === ax.stock ? "stock" : Math.abs(o - match) < 1e-6 ? "matched" : o > ax.stock ? "deeper" : "taller"], o => set("axle", o === ax.stock ? 0 : o), "fit-axle");
+            // the matched ratio is ringed when it is not the one fitted, so it can be found at a glance
+            if (!locked && !fits) { const k = fitBox.lastChild.querySelectorAll(".fit-key")[ax.opts.indexOf(match)]; if (k) k.classList.add("match"); }
+            if (locked) off(); }
+          const su = setupOf(r, ids);
+          scale("Suspension", locked ? "Stock capability: the rig's own springs, bars and dampers." : su.note, SETUPS.map(x => x.id), su.id, o => [SETUP_BY_ID[o].short, SETUP_BY_ID[o].tag], o => set("susp", o), "fit-susp");
+          if (locked) off(); } }
       // Engine: the rig's own, where its horsepower puts it among the swaps
       if (!r.pod) {
         const engs = engineChoices(r), cur = engs.find(e => e.id === (f.engine || "")) || engs.find(e => e.stock), was = !!r.ev;
@@ -273,7 +295,7 @@ class App {
     const drawStock = () => {
       const r = RIG[this.save.rig], on = !!this.save.stock, s = stockSummary(r, this.save.gear); stockBox.innerHTML = "";
       const sw = el("button", "stock-sw"); sw.type = "button"; sw.setAttribute("role", "switch"); sw.setAttribute("aria-checked", on ? "true" : "false"); sw.setAttribute("aria-label", "Stock capability");
-      sw.onclick = () => { this.save.stock = !this.save.stock; this.persist(); drawStock(); draw(); };
+      sw.onclick = () => { this.save.stock = !this.save.stock; this.persist(); drawStock(); drawFit(); draw(); };
       stockBox.append(el("h3", null, "Stock capability"), sw);
       stockBox.append(el("p", "sub", on ? r.name + ": " + s.has : "Off: every rig has the full off-road kit. On: each rig keeps only the controls the real one has."));
       if (on && (s.keeps.length || s.loses.length)) stockBox.append(el("p", "sub stock-lost", (s.keeps.length ? "Keeps " + s.keeps.join(", ") + ". " : s.drive === "RWD" ? "Rear-wheel drive only. " : "") + (s.loses.length ? "No " + s.loses.join(", ") + "." : "")));
@@ -285,7 +307,7 @@ class App {
     GEAR.forEach(g => {
       const c = el("button", "card-pick gear-pick"); c.type = "button"; c.dataset.id = g.id; const i = el("img"); i.src = g.own ? "art/gear/" + g.id + ".webp" : ART + "gear/prints/" + g.id + ".webp"; i.alt = ""; i.loading = "lazy"; if (g.off) { c.disabled = true; c.classList.add("off"); }
       const d = el("div"); d.append(el("b", null, g.name), el("small", null, g.drive)); c.append(i, d);
-      c.onclick = () => { if (comes(g.id)) { gh.textContent = g.name + " comes with this rig."; return; } const k = this.save.gear.indexOf(g.id); if (k >= 0) this.save.gear.splice(k, 1); else if (this.save.gear.filter(x => !comes(x)).length < GEAR_SLOTS) this.save.gear.push(g.id); else { gh.textContent = "All " + GEAR_SLOTS + " slots are full. Take one off first."; return; } this.persist(); drawGear(); draw(); drawStock(); };
+      c.onclick = () => { if (comes(g.id)) { gh.textContent = g.name + " comes with this rig."; return; } const k = this.save.gear.indexOf(g.id); if (k >= 0) this.save.gear.splice(k, 1); else if (this.save.gear.filter(x => !comes(x)).length < GEAR_SLOTS) this.save.gear.push(g.id); else { gh.textContent = "All " + GEAR_SLOTS + " slots are full. Take one off first."; return; } this.persist(); drawGear(); drawFit(); draw(); drawStock(); };
       gg.append(c);
     });
     // the convoy rig: a second rig the computer drives along with you
