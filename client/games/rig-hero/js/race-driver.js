@@ -37,7 +37,7 @@ export class RaceDriver {
     this.log = []; this.back = 0; this.recov = 0; this.charge = 0; this.tries = 0; this.stuckT = 0; this.wait = 0;
     this._cost = new Map(); this._pace_ = new Map(); this._bump_ = new Map(); this._plan = null; this._planT = 0; this._rough = 0;
     this._bestS = -1e9; this._bestT = 0; this._t = 0; this._push = 0; this._kitT = 0; this._smooth = 0; this._aim = 0; this._aimS = -1e9; this._spinT = 0;
-    this._o = {}; this._q = {}; this._a = {}; this._b = {}; this._tv = 0; this._tvT = 0; this._pass = 0; this._liftT = 6 + ((opts.seed || 0) * 7.3) % 9; this._lift = 0;
+    this._o = {}; this._q = {}; this._a = {}; this._b = {}; this._tv = 0; this._tvT = 0; this._pass = 0; this._liftT = 6 + ((opts.seed || 0) * 7.3) % 9; this._lift = 0; this._shoveT = 0; this._passT = 0;
     this.s = 0; this.off = 0; this.lat = 0;
     // how much of the grip it has been promised it believes: it comes down when the rig runs wide or goes over, and creeps back
     this.trust = 1; this._wideT = 0;
@@ -87,7 +87,7 @@ export class RaceDriver {
   plan(s, d, n) {
     const s0 = Math.max(1, Math.round(s)); n = Math.min(n, Math.floor(this.w.length - 2 - s0));
     if (n < 2 || this.paved) return this._plan = { s0, d: [this._pass], c: [0], b: [0] };      // a paved road is read by its bends alone
-    const retry = s0 < this._aimS + 14, aim = retry ? this._aim : this._pass, wAim = retry ? 1.2 : this._pass ? 0.5 : 0.1;
+    const retry = s0 < this._aimS + 14, aim = retry ? this._aim : this._pass, wAim = retry ? 1.2 : this._pass ? 1.5 : 0.1;
     const best = [], from = [];
     for (let k = n; k >= 0; k--) {
       best[k] = new Float64Array(ND); from[k] = new Int8Array(ND);
@@ -138,21 +138,38 @@ export class RaceDriver {
     }
     this.why = why; return v;
   }
-  // The other rigs: one close in front and slower is driven round, on the side with more room, or waited behind.
+  // Is the line `to` metres off the trail's own fit to drive at pace for the next `len` metres?
+  _clear(s, to, len) {
+    if (this.paved) return true;
+    const j = Math.round(to / DSTEP + MID), s0 = Math.round(s); if (j < 0 || j >= ND) return false;
+    for (let k = 0; k <= len; k += 2) { if (s0 + k > this.w.length - 3) break; this.cost(s0 + k, j); const key = (s0 + k) * 64 + j; if (this._pace_.get(key) > 0.3 || this._bump_.get(key) > 0.5) return false; }
+    return true;
+  }
+  // The other rigs. One close in front and slower is driven round where the ground beside it is fit to drive on (the side
+  // nearer the middle of the trail first), and followed at its own pace where it is not. Rigs that touch only push each
+  // other, so it goes by close. Returns the pace the rigs in front allow.
   _traffic(s, lat, sp) {
-    let cap = Infinity, pass = 0; const list = this.others ? this.others() : null; if (!list) { this._pass = 0; return cap; }
-    const o = this._o, w = this.w;
+    let cap = Infinity, pass = 0, any = false; const list = this.others ? this.others() : null; if (!list) { this._pass = 0; return cap; }
+    const o = this._o, w = this.w, me = this.v, lim = this.paved && w.halfAt ? Math.max(LAT, w.halfAt(Math.min(w.px.length - 1, this.i)) - 1.3) : LAT - 0.25;
     for (const q of list) {
-      if (q.veh === this.v) continue;
-      const ds = q.s - s; if (ds < -2 || ds > 26) continue;
-      const u = q.veh; w.pathAt(q.s, o); const ql = (u.p[0] - o.x) * -o.hz + (u.p[2] - o.z) * o.hx, gap = ds - (u.L + this.v.L) / 2, side = Math.abs(ql - lat), need = u.halfTrack + this.v.halfTrack + 0.7, osp = Math.max(0, u.fwdSpeed);
-      if (osp > sp + 0.5 && gap > 2) continue;                               // pulling away: nothing to do
-      // round it: on the side that keeps the rig nearer the middle of the trail
-      const way = ql > 0.3 ? -1 : ql < -0.3 ? 1 : this._pass ? Math.sign(this._pass) : lat >= ql ? 1 : -1;
-      const to = ql + way * (need + 0.4); if (Math.abs(to) <= LAT - 0.2) pass = to;
-      if (side < need && gap < 9) cap = Math.min(cap, Math.max(0, osp + (gap - 1.5) * 0.8));      // right behind it: its pace, closing gently
+      if (q.veh === me || !q.veh || q.done || this._t < this._shoveT) continue;      // (one over the line is no longer racing; one it has waited behind long enough is shouldered past)
+      const ds = q.s - s; if (ds < -4 || ds > 30) continue;
+      const u = q.veh; w.pathAt(q.s, o); const ql = (u.p[0] - o.x) * -o.hz + (u.p[2] - o.z) * o.hx, gap = ds - (u.L + me.L) / 2, side = Math.abs(ql - lat), need = u.halfTrack + me.halfTrack + 0.45, osp = Math.max(0, u.fwdSpeed);
+      if (ds < 1) { if (side < need + 1.2 && this._pass) { pass = this._pass; any = true; } continue; }      // alongside it: hold the line until clear
+      if (osp > sp + 0.5 && gap > 3) continue;                               // pulling away: nothing to do
+      any = true;
+      const held = this._pass && gap < 7 && this._t < (this._commitT || 0) ? Math.sign(this._pass - ql) : 0;
+      if (held) { const to = ql + held * (need + 0.2); pass = Math.abs(to) <= lim + 0.6 ? to : this._pass; }      // going by: it does not think again every metre
+      else if (this._t >= this._passT || !this._pass) {
+        this._passT = this._t + 0.6; const first = ql > 0.2 ? -1 : ql < -0.2 ? 1 : lat >= ql ? 1 : -1;
+        for (const way of [first, -first]) { const to = ql + way * (need + 0.2); if (Math.abs(to) <= lim && this._clear(s, to, Math.min(40, ds + 16))) { pass = to; if (!this._pass) this._commitT = this._t + 9; break; } }
+      } else pass = this._pass;
+      if (side < need && gap < 10) cap = Math.min(cap, Math.max(0, osp + (gap - 1.2) * 0.8));      // right behind it: its pace, closing gently
     }
+    if (!any && this._pass && this._t < this._passT) pass = this._pass;      // just clear of it: a moment more before tucking back in
     if (pass !== this._pass) { this._pass = pass; this._planT = 0; }
+    // stopped behind a rig that is not moving: that is not a race. After a few seconds it goes anyway and the two push past each other.
+    if (cap < 0.6) { this._jamT = (this._jamT || 0) + 0.0167; if (this._jamT > 4) { this._shoveT = this._t + 6; this._jamT = 0; } } else this._jamT = 0;
     return cap;
   }
   input(dt) {

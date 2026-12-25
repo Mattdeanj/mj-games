@@ -13,8 +13,9 @@ const GAP_BEHIND = 11, GAP_AHEAD = 13, IDLE = { drive: 0, brake: 1, steer: 0, re
 export class Convoy {
   constructor(game, rig, asset) {
     this.g = game; this.rig = rig; this.w = game.world;
-    this.veh = new Vehicle(rig, game.gear, this.w, { rockMu: this.w.meta.biome === "slickrock" ? 1.16 : 1 });
-    this.model = buildRig(rig, this.veh, game.gear, asset); game.scene.add(this.model.root);
+    const gear = game.convoyGear || game.gear;      // its own gear and mods when it has been given any (the Garage), else the same as yours
+    this.veh = new Vehicle(rig, gear, this.w, { rockMu: this.w.meta.biome === "slickrock" ? 1.16 : 1 });
+    this.model = buildRig(rig, this.veh, gear, asset); game.scene.add(this.model.root);
     this.mode = "follow"; this.i = 0; this.s = 0; this.inp = IDLE; this.strap = false; this.pulling = false;
     this.stuckT = 0; this.tries = 0; this.back = 0; this.charge = 0; this.downT = 0; this.stuck = false; this.easyT = 0;
     this._a = [0, 0, 0]; this._b = [0, 0, 0];
