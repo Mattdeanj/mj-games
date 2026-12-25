@@ -991,12 +991,24 @@ file, in the form `bake.py` writes a surveyed trail, and adds its line to `data/
   circuits' top speed. `meta.play.spots` is the Go to list; a spot with `ex`, `ez` is an obstacle, conquered by driving
   from its start to its end without Set upright (kept in the logbook under `p1`). Laps of the oval are timed from the
   line while the rig stays on the road; the best per rig is `save.playLap`.
-- Harder than the trails: the tallest trail ledge is 0.73 (shape height), notch 1.05, slab 1.43, twister 0.73; here they
-  are 0.96, 1.08, 1.55 and 0.92, and the boulders are up to 110 cm. `node tests/playground.mjs` ("Playground check
-  passed.") drives every obstacle: a stock Jimny on open diffs gets through 7 of 13, a built Wrangler 10 of 13 (it needs a
-  snorkel for the middle of Gator Hole), and it laps the oval and checks the banking and that all nine ground types are
-  there. `node tests/playground.mjs <rig> <gear,gear>` prints one build's results. Sizes were tuned with it; ratings are
-  my judgement from those runs.
+- How hard it is, and how that is checked (regraded 2026-12-24 evening): `node tests/playground.mjs` ("Playground check
+  passed.", 45 s) drives every obstacle. A stock Jimny on open diffs gets through 4 of 13, a built Wrangler 11 of 13 (it
+  wants a snorkel for Gator Hole and a full-pedal run for Avalanche Chute). The five fives, all rock, follow the owner's
+  rule for the trails: a Wrangler on 35s with both lockers in is stopped, a built one goes. Five starting lines each.
+  `node tests/playground.mjs <rig> <gear,gear>` prints one build's results. Unlike the trails there is no 37s rule for all
+  of them: The Vise and (on two lines of three) Twisted Sister go on 37s, the other three want 40s and a lift.
+- Why it was regraded: the check used a driver that held a straight line and never looked at the ground. The trail test
+  driver now takes the rock (sand, snow, mud, water and the bare climbs keep the plain one, which carries speed; the trail
+  driver crawls into those and stops). It found what a player would have:
+  - Widowmaker let 35s up on 2 lines of 3. Its first ledge was the tallest here but tilted so much that one end was easy.
+    Both ledges now stand about the same height (0.92 and 0.9) and hardly tilt: 35s 0 of 5, built 5 of 5.
+  - The Vise was backwards: 35s walked it, 37s mostly did not, and 40s ended on their side every time. A deep notch leans
+    a wide rig further than a narrow one, so the notch went from 1.08 to 0.75 and its exit ledge from 0.7 to 0.82:
+    35s 0 of 5, 37s 5 of 5, built 5 of 5.
+  - Boulder Alley: the boulders are 10% lower. Built 1 of 5 lines before, 5 of 5 after; 35s still 0 of 5.
+  - The Wall: the slope met the flat at a square 45 degree corner, and a rig on 40s with a lift that took a run at it
+    rammed it and stopped, 12 pulls of 12. The foot of the whole fin is now rounded over 5 m, and all 12 go up.
+  - The Wall and Avalanche Chute are fours now, not fives: speed gets a stock rig up them, so they are not tyre gates.
 - Drawn by `playground.js`, not by the ground: the road surface and gantry, signs, the camp (shelter, fire, flags, tents,
   lights), a grandstand, light masts, a dock, balloons, and snow peaks on the skyline. Posts and the like are solid
   (`solid`, circles); the dock and grandstand are blocked the same way. Flags, fire and balloons hold still under

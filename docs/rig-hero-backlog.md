@@ -38,8 +38,8 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
       was the test (the car had left the paved strip). Nothing to change.
 - [x] Camera at speed: the lag behind a fast car is gone (2026-12-24, run 13). Look-ahead into corners is dropped: the owner
       had the look into the turn removed.
-- [ ] The Playground needs a regrade: the body dive and tyre changes made it harder (`tests/playground.mjs`: a built Wrangler
-      clears 8 of 13, the check wants 9; Widowmaker and The Vise now roll it).
+- [x] The Playground regrade (2026-12-24, see "The Playground" in `docs/rig-hero.md`): the check drove rock with a driver
+      that never looked at it. All five fives now stop locked 35s and let a built rig through.
 - [x] Grave Digger rear steering: built by the arena thread (PR 15).
 
 ## 2. Feel and feedback
@@ -79,3 +79,4 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 - 2026-12-24 16:00 Denver, run 11 (runs at 14:00 and 15:00 did not happen: the account's usage limit): skid marks and tyre smoke. A tyre sliding on pavement or bare rock (at its limit in a bend, spinning, or locked by the handbrake) lays rubber in the tyre-print picture and, on pavement, smokes; the circuits' road mesh now shows the prints. Measured GT3 RS at Le Mans: gentle driving and a lane change 0 marked cells and 0 puffs; full lock at 40 mph 213 cells; handbrake turn 979 cells and 118 puffs; launch 89 cells; hard braking 0 (anti-lock). Before: 0 everywhere on dry pavement. Checks: mechanics, syntax, tsc pass, four places load; obstacles t34 4 of 5 (Hell's Gate, second run in a row, unchanged since the real gear ratios; regrade pending on PR 21).
 - 2026-12-24 17:00 Denver, run 12: measured pavement on the drag strip first (8 rigs; 60 to 0 mph: Wrangler 43.8 m, GT3 RS 31.9 m, RB1 29.1 m; full lock at 60 mph: Wrangler 0.79 g, Jimny 0.72 g, GT3 RS 1.26 g, RB1 1.77 g): all near real figures, nothing changed there. Built split times on circuits (`Game._split`, `save.sect`, `save.best[trail].splits`). Checked with three scripted Le Mans laps (splits, gap to best, sheet row), mechanics, syntax, tsc.
 - 2026-12-24 18:52 Denver, run 13 (first on Opus 5.6): camera and phone steering at speed. Chase distance at 140 mph 19.7 to 10.4 m (10.4 parked); the thumb lane change at 70 mph in a Wrangler 0.14 to 0.26 g, with a Calm, Normal, Quick setting. Checks: new `tests/camera.mjs`, rig card, gamepad, obstacles t34, all-trails t34, recovery jobs, arena (its score check raced a late award, fixed), syntax, tsc.
+- 2026-12-24 19:52 Denver, run 14: the Playground regraded with the trail test driver. Locked 35s against a built Wrangler, before: Widowmaker 2 of 3 and 3 of 3, The Vise 2 of 3 and 0 of 3 (40s rolled every time), Boulder Alley 0 of 5 and 1 of 5; after, all five fives 0 of 5 and 5 of 5. The Wall's foot is rounded: full-pedal runs on 40s 0 of 12 before, 12 of 12 after. Checks: playground (failing since 11:02, passes now with two checks added), rig card, syntax, tsc, night, control overlap, opened in a browser.
