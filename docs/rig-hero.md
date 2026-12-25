@@ -444,7 +444,7 @@ frame rate or memory measurements were taken.
 - `js/convoy.js`: a second rig the computer drives (`?convoy=<rig id>` or the "Convoy rig" picker on the rig screen, saved as `save.convoy`). It follows about 11 m behind, or leads about 13 m ahead after the Convoy key (J). It escalates 4L, lockers, sway bar and tire pressure when stuck, and is set back near the player if it rolls or falls far behind. The two rigs push apart when close; they do not truly collide.
 - Tow strap (Strap key, U): both rigs stopped within `STRAP_REACH` (12 m). The rig in front pulls. It is a second tether in `physics.js` beside the winch (`veh.strap`), with no reel.
 - Winch: the Winch key enters aim mode and the next tap on the ground (3 to 30 m from the hook, ahead or behind) sets the anchor (`game._aimAt`). It takes up line with throttle; Pull in (Z) sets `winch.auto` and reels with no throttle.
-- Checked with a headless script only (follow, lead, strap both ways, tap to hook, pull in); there is no test file for it yet.
+- Check: `node tests/convoy.mjs`. How it drives now: "A convoy rig that keeps up" below.
 
 ## Recovery jobs (`js/recovery-jobs.js`; owner, 2026-12-24: "recovery jobs sounds like fun. Let's have that be a game mode")
 
@@ -2464,3 +2464,26 @@ driven with a Wrangler, a Jimny and an F-150 Raptor R. Unlocked in 4H, 37, 26 an
 - **Tried and left out:** a tighter circle with the lockers in. It is 43 m across for a Wrangler with both in (10 m open; an older note here says 16 to 18). Every version
   that narrowed it moved two to twelve rated obstacles off their grade, because a locked rig holds its line there by the same force. It is on the backlog.
 - Check: `node tests/hairpins.mjs`.
+
+## A convoy rig that keeps up (`js/convoy.js`; hourly run 25, 2026-12-25)
+
+The computer's convoy rig had no test. `tests/convoy.mjs` runs it with the game's own code beside the test driver, following and leading, and counts what a player
+would mind: it is set back near you (on its side, or left behind), or it stands in your way for 20 seconds. All 23 trails, a stock Bronco behind and ahead of a Wrangler, 557 km:
+
+| | before | now |
+|---|---|---|
+| set back near you | 57 | 29 |
+| of those, on its side | 14 | 3 |
+| in your way for 20 s | 108 | 18 |
+| set back after you went over an edge yourself | 24 | 34 |
+
+A Jimny on the four hardest trails (101 km): 19 to 11 set back, 57 to 4 in your way.
+
+- **Stuck**, it now does what the hints call (`Coach` in `js/coach.js`), one thing at a time: terrain mode, air, low range, lockers, sway bar, digging, its winch, another line. Its winch line
+  is drawn (`line2` in `js/game.js`). After 16 tries at one place it is set back near you. The lockers come out again once it is past: before, it kept them in and ran wide at bends.
+- **It makes room** (`_makeWay`): back up or turn round towards it and it backs up the way it came. Backing up 15 m for another go at a ledge, you were stopped by its bumper after 7 m on two of three places;
+  now there are 5 m between the two.
+- **Bends** (`_bendSpeed`, `_look`): it slows ahead of a bend, aims nearer in a tight one, and uses turn assist. **Shelf roads** (`_shelf`): it keeps off the side where the ground falls away.
+- **You go over a drop**: following, it stays at the top (`_drop`) and carries on by the road once you are back on it (`_byRoad`); leading, it waits. Off the map over drivable ground it follows as before.
+- **Leading round a hairpin** it stopped with its full gap of trail ahead but a few metres from you in a straight line, and neither could move. The straight line now counts too.
+- Left over: Black Bear Pass and the last 5 km of t3, where it slides off the leaning road, are 16 of the 29. The test's own driver falls off Black Bear Pass about 20 times.

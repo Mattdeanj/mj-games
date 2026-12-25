@@ -51,6 +51,7 @@ async function picture(data) {
 }
 
 const DRONE_UP = 1.6;   // seconds of lift-off before the view cuts to the drone's camera
+const NO_BOARDS = { boards: [] };
 export class Game {
   constructor(app, trailId, rigId, gearIds, convoyId, net) {
     this.app = app; this.trailId = trailId; this.rig = RIG[rigId]; this.net = net || null; this.remotes = new Map(); this.netT = 0; this.pickT = 0;
@@ -928,6 +929,7 @@ export class Game {
     this.markers.update(flyby ? this.droneA - 3 : this.s, true);   // the orange line down the trail shows for everyone, with or without a spotter
     if (this.spotter) this.spotter.update(dt, v, this.s, this.world.obstacles[this.obNext] || this.world.obstacles[this.world.obstacles.length - 1]);
     this.recovery.update(v, this.world);
+    { const c = this.convoy, W = c && !c.remote && !c.isJob && c.veh.winch; if (W && !this.line2) this.line2 = new Recovery(this.scene); if (this.line2) this.line2.update({ winch: W || null }, NO_BOARDS); }      // the convoy rig's own winch line
     this.model.view?.(this.renderer,this.scene,this.camera,this.settings.quality); for (const c of this.net ? this.remotes.values() : this.convoy ? [this.convoy] : []) c?.model.view?.(this.renderer,this.scene,this.camera,this.settings.quality);
     if (this.post) this.post.render(this.scene, this.camera); else this.renderer.render(this.scene, this.camera);
   }
@@ -936,7 +938,7 @@ export class Game {
     this.running = false; if (this.gadgets) this.gadgets.dispose(); if (this.alive) this.alive.dispose();
     const c = this.app.canvas; c.removeEventListener("pointerdown", this._pd); c.removeEventListener("pointermove", this._pm); c.removeEventListener("pointerup", this._pu); c.removeEventListener("pointercancel", this._pu); c.removeEventListener("wheel", this._wh);
     this.gone = true; for (const r of this.remotes.values()) if (r) r.dispose(); this.remotes.clear(); if (this.net) { this.net.onJoined = this.net.onLeft = this.net.onState = this.net.onEvent = this.net.onLink = this.net.onRoster = null; this.convoy = null; }
-    for (const k of ["night", "post", "jobs", "convoy", "model", "view", "forest", "rocks", "water", "tracks", "fall", "markers", "track", "city", "drag", "arena", "play", "spotter", "droneModel", "parts", "recovery", "sky", "hud"]) if (this[k]) this[k].dispose();
+    for (const k of ["night", "post", "jobs", "convoy", "model", "view", "forest", "rocks", "water", "tracks", "fall", "markers", "track", "city", "drag", "arena", "play", "spotter", "droneModel", "parts", "recovery", "line2", "sky", "hud"]) if (this[k]) this[k].dispose();
     if (this.scene) this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); });
     this.sound.update({ rpm: 0, load: 0, stalled: 1, wheels: [], fwdSpeed: 0 }, true);
   }
