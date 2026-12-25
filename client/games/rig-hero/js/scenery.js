@@ -476,10 +476,10 @@ export class Forest {
       if (a > cv[0] || tile.s[o + 1] > 50 || this.onTrail.has(Math.floor((x0 + px) / 3) * 100003 + Math.floor((z0 + pz) / 3))) continue;
       if (w.feats.length && Math.abs(w.rockAtFeats(x0 + px, z0 + pz)) > 0.14) continue;      // grass stops where the bare rock starts
       const type = cv[3] && b > 0.965 ? cv[3] : cv[b < 0.7 ? 1 : 2], h = tile.h[j * N + i];
-      if (type === "log") { const t = 0.7 + a * 0.6; put("log", i % 3, x0 + px, h - 0.03, z0 + pz, 0.8 + sc * 0.4, rot, t, t * 0.97, t * 0.92); }
-      else if (type === "fern") { const t = 0.7 + b * 0.5; put("fern", i % 3, x0 + px, h - 0.02, z0 + pz, 0.6 + sc * 0.4, rot, 0.085 * t, 0.19 * t, 0.055 * t); }
+      if (type === "log") { const t = 0.7 + a * 0.6; put("log", 0, x0 + px, h - 0.03, z0 + pz, 0.8 + sc * 0.4, rot, t, t * 0.97, t * 0.92); }
+      else if (type === "fern") { const t = 0.7 + b * 0.5; put("fern", i % 2, x0 + px, h - 0.02, z0 + pz, 0.6 + sc * 0.4, rot, 0.085 * t, 0.19 * t, 0.055 * t); }
       else if (type === "stone") { const t = 0.75 + b * 0.5; put("stone", i % 3, x0 + px, h - 0.02, z0 + pz, (0.1 + sc * sc * 0.14), rot, K[0] * t, K[1] * t, K[2] * t); }
-      else { const t = (0.75 + b * 0.5) * (type === "clump" ? (cls === GRASS ? 1.35 : 0.8) : 1), dryK = cls === GRASS ? b * 0.5 : type === "clump" ? 0.55 : 0.9, wet = type === "reed" ? 0.7 : 1; put(type, i % 3, x0 + px, h - 0.03, z0 + pz, sc * (cls === GRASS ? 1.15 : 0.9), rot, (G[0] + (0.45 - G[0]) * dryK * 0.6) * t * wet, (G[1] + (0.34 - G[1]) * dryK * 0.5) * t, (G[2] + (0.1 - G[2]) * dryK * 0.4) * t * wet); }
+      else { const t = (0.75 + b * 0.5) * (type === "clump" ? (cls === GRASS ? 1.35 : 0.8) : 1), dryK = cls === GRASS ? b * 0.5 : type === "clump" ? 0.55 : 0.9, wet = type === "reed" ? 0.7 : 1; put(type, type === "clump" ? i % 2 : i % 3, x0 + px, h - 0.03, z0 + pz, sc * (cls === GRASS ? 1.15 : 0.9), rot, (G[0] + (0.45 - G[0]) * dryK * 0.6) * t * wet, (G[1] + (0.34 - G[1]) * dryK * 0.5) * t, (G[2] + (0.1 - G[2]) * dryK * 0.4) * t * wet); }
     }
     const meshes = [], pairs = [], cover = [], m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
     for (const [key, arr] of per) {

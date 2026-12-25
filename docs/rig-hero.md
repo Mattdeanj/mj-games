@@ -2101,3 +2101,39 @@ The bake paints each soft zone into the tiles as a strip with straight sides and
   wheel tracks no longer stand in a row by themselves.
 A trail is done once (`meta.zonesBlended`): to do it again, restore its data from before. Moving a surface edge moves grip,
 so regrade with `FIX=1` afterwards. The pools keep their oval shape.
+
+## Graphics, third pass (owner, 2026-12-24: "Go ahead with all of these")
+
+Nine weak spots from a review of the game at the Medium setting (what a phone gets), all in the drawing code:
+- Sky (`buildSky` in `js/scenery.js`): heaped clouds on a flat deck (`deck()`), lit on the sun's side by a second look
+  toward the sun, with wisps between them; they drift (`uT`) unless the system asks for reduced motion. `uCloud`, `uW`
+  and the rest are as before, so night and weather still drive it.
+- Light: the sky's light (`HemisphereLight`) went from 1.15 to 1.6 and the sun from 2.7 to 2.5, so shade is a cool darker
+  patch, not a black one. Morning, golden hour and dusk have their own `amb`. Night's `AMB` came down to match. The sun's
+  shadow box is 46 m a side on Medium (was 38). The ground under the rig is shaded in the ground shader (`light.rig`,
+  `light.rigBox`, set each frame in `Game.render`).
+- Far country (`js/terrain-view.js`): the 16 m sheets have their own material (`matMid`); it and the far sheet paint tree
+  cover where no tree is drawn (`RH_TREES`, how much by biome in `TREE_COVER`), and the far sheet gets ridges lit on the
+  sun's side.
+- Edges (`js/post.js`): with no smoothing from the graphics chip (touch devices), the finishing pass smooths edges
+  (`RH_FXAA`), in the same pass as before.
+- Plants (`js/scenery.js`): the leaf picture is now four cells by two (fern frond, grass clump and an open spray added);
+  leaves are hand sized. Conifers have many narrow boughs that sag and lift (`bough`), aspens an open crown (`sprays`),
+  wood has bark (`wood()` marks it with `luv` -2), and leaves glow when you look through them toward the sun.
+  `WOODS` adds ferns, grass clumps and fallen logs to the floor of wooded country, and the ground shader adds moss and
+  leaf litter there (`RH_WOODS`).
+- Water (`buildWater`): shallow and clear at a wandering shoreline, dark in the middle, calm ripples, the bank mirrored
+  along the edge. Mud in the ground shader is smoother, with flat puddles that take the sky.
+- Weather on the ground: falling snow lies on level ground, plants and stones (`light.snow`, `SNOWFALL`); it is looks
+  only, grip is unchanged. Rain puddles have a dark wet rim and rings from the drops (`light.time`).
+- Dust and spray (`Particles`): puffs are ragged, each its own shape (`aSeed`), small thrown things are solid and lit from
+  above, and all of it takes the colour of the day's light (`uTint`). Dust is a stream of small puffs and next to none at
+  a crawl.
+- Circuits (`js/track.js`): trackside walls, the seats and the sea are redrawn at twice the size.
+
+Cost, from `tests/perf.mjs t38,t9,t34,k1 medium 393 852 3` against the version before: 3 to 6 percent more draw calls
+and 5 to 12 percent more triangles in wooded country (ferns, clumps, logs and the fuller conifers), none on slickrock.
+The extra work per pixel (edge smoothing, clouds) is not measured here: headless Chrome draws in software. `js/pace.js`
+gives the picture fewer pixels if a device cannot hold 60.
+Not seen on a real phone. `tests/playground.mjs` fails one check ("a built rig gets through most of it") before and
+after this change.
