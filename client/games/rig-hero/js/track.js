@@ -117,9 +117,12 @@ export class Track {
   }
   // The sea: level water out to the horizon. The baked ground drops to its bed wherever the map's coastline has sea.
   _sea(level, world) {
-    const t = canvas(256, 256, x => { let sd = 3; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647; x.fillStyle = "#1d5f7d"; x.fillRect(0, 0, 256, 256); for (let i = 0; i < 1400; i++) { const l = R() < 0.5; x.fillStyle = l ? "rgba(120,190,215,.16)" : "rgba(8,40,66,.18)"; x.fillRect(R() * 256, R() * 256, 6 + R() * 22, 1 + R() * 2); } });
-    t.wrapS = THREE.RepeatWrapping; t.repeat.set(900, 900);
-    const mat = new THREE.MeshStandardMaterial({ map: t, roughness: 0.22, metalness: 0.35 }); this.mats.push(mat);
+    const t = canvas(512, 512, x => { let sd = 3; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647; x.fillStyle = "#1b5876"; x.fillRect(0, 0, 512, 512);
+      // long, soft swells drawn so they join across the picture's edges, light on the crest and dark in the trough
+      for (let i = 0; i < 520; i++) { const l = R() < 0.5, w = 30 + R() * 90, h = 1.5 + R() * 3, px0 = R() * 512, py0 = R() * 512; x.fillStyle = l ? "rgba(140,200,222,.10)" : "rgba(6,34,58,.13)";
+        for (const ox of [0, -512]) for (const oy of [0, -512]) { x.beginPath(); x.ellipse(px0 + ox + w / 2, py0 + oy, w / 2, h, 0, 0, 6.283); x.fill(); } } });
+    t.wrapS = THREE.RepeatWrapping; t.repeat.set(700, 700);
+    const mat = new THREE.MeshStandardMaterial({ map: t, roughness: 0.14, metalness: 0.4, envMapIntensity: 1.3 }); this.mats.push(mat);
     const i = world.px.length >> 1, m = new THREE.Mesh(new THREE.PlaneGeometry(36000, 36000).rotateX(-Math.PI / 2), mat);
     m.position.set(world.px[i], level, world.pz[i]); m.receiveShadow = true; this.group.add(m);
   }
@@ -154,19 +157,37 @@ export class Track {
   // to their height, grandstands as banks of seats under a roof facing the road, open roofs on posts.
   _side(list, world) {
     let seed = 11; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    const wall = canvas(256, 256, x => {
-      x.fillStyle = "#cfc8ba"; x.fillRect(0, 0, 256, 256);
-      for (let i = 0; i < 900; i++) { const v = 150 + R() * 70 | 0; x.fillStyle = "rgba(" + v + "," + (v - 4) + "," + (v - 12) + ",.25)"; x.fillRect(R() * 256, R() * 256, 2 + R() * 6, 1 + R() * 3); }
-      for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) { const wx = 14 + c * 64, wy = 26 + r * 128; x.fillStyle = "#26303a"; x.fillRect(wx, wy, 36, 62); x.fillStyle = "rgba(150,190,220,.35)"; x.fillRect(wx + 3, wy + 3, 14, 56); x.fillStyle = "#8d877b"; x.fillRect(wx - 3, wy + 62, 42, 5); }
-      x.fillStyle = "rgba(60,50,40,.35)"; x.fillRect(0, 244, 256, 12);
+    // a wall of two floors and four bays: stone courses, each window set back in its opening with a frame, a glazing bar,
+    // glass that takes the sky (lighter toward the top), a sill with its shadow, and a band between the floors
+    const wall = canvas(512, 512, x => {
+      x.fillStyle = "#cfc8ba"; x.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 2600; i++) { const v = 150 + R() * 70 | 0; x.fillStyle = "rgba(" + v + "," + (v - 4) + "," + (v - 12) + ",.22)"; x.fillRect(R() * 512, R() * 512, 3 + R() * 12, 1 + R() * 4); }
+      x.fillStyle = "rgba(70,62,50,.12)"; for (let y = 0; y < 512; y += 32) x.fillRect(0, y, 512, 2);
+      for (let r = 0; r < 2; r++) {
+        x.fillStyle = "#b9b2a4"; x.fillRect(0, r * 256, 512, 12); x.fillStyle = "rgba(40,34,26,.3)"; x.fillRect(0, r * 256 + 12, 512, 4);
+        for (let c = 0; c < 4; c++) { const wx = 28 + c * 128, wy = 52 + r * 256;
+          x.fillStyle = "#ded8cc"; x.fillRect(wx - 8, wy - 8, 88, 140);                        // the surround
+          x.fillStyle = "#1a2129"; x.fillRect(wx, wy, 72, 124);                               // the opening, in shadow
+          const gl = x.createLinearGradient(0, wy, 0, wy + 124); gl.addColorStop(0, "#8fb4d2"); gl.addColorStop(0.45, "#3f5a72"); gl.addColorStop(1, "#1d2a36"); x.fillStyle = gl; x.fillRect(wx + 5, wy + 8, 62, 112);
+          x.fillStyle = "rgba(255,255,255,.16)"; x.beginPath(); x.moveTo(wx + 5, wy + 70); x.lineTo(wx + 40, wy + 8); x.lineTo(wx + 58, wy + 8); x.lineTo(wx + 5, wy + 100); x.fill();      // a streak of sky across the pane
+          x.fillStyle = "#e9e5dc"; x.fillRect(wx + 34, wy + 8, 4, 112); x.fillRect(wx + 5, wy + 56, 62, 4);                                                   // glazing bars
+          if (R() < 0.4) { x.fillStyle = "rgba(226,220,204,.85)"; x.fillRect(wx + 5, wy + 8, 62, 18 + R() * 44); }                                           // a blind part way down
+          x.fillStyle = "#9a9486"; x.fillRect(wx - 12, wy + 124, 96, 9); x.fillStyle = "rgba(40,34,26,.35)"; x.fillRect(wx - 10, wy + 133, 92, 5); }
+      }
+      x.fillStyle = "rgba(60,50,40,.35)"; x.fillRect(0, 488, 512, 24);
     });
     wall.wrapS = THREE.RepeatWrapping;
-    const seats = canvas(256, 256, x => {
-      x.fillStyle = "#7d8088"; x.fillRect(0, 0, 256, 256);
-      const cols = ["#c9302b", "#2c5fa8", "#e8e6df", "#d9a233", "#2e7d4f", "#1b1d22", "#e07a2e"];
-      // rows of seats, most with someone in them
-      for (let r = 0; r < 16; r++) for (let c = 0; c < 32; c++) { const full = R() < 0.72; x.fillStyle = full ? cols[R() * cols.length | 0] : "#4a4d55"; x.fillRect(c * 8 + 1, r * 16 + 5, 6, 8); if (full) { x.fillStyle = ["#e8c4a0", "#c99873", "#8a5a3c", "#f0d2b6"][R() * 4 | 0]; x.fillRect(c * 8 + 2, r * 16 + 1, 4, 4); } }
+    // a bank of seats: sixteen rows stepping up, a shadow under each step, stairways between the blocks, most seats taken
+    const seats = canvas(512, 512, x => {
+      x.fillStyle = "#7d8088"; x.fillRect(0, 0, 512, 512);
+      const cols = ["#c9302b", "#2c5fa8", "#e8e6df", "#d9a233", "#2e7d4f", "#1b1d22", "#e07a2e", "#7a3fa0", "#3aa0b8"];
+      for (let r = 0; r < 16; r++) { x.fillStyle = "rgba(20,22,28,.45)"; x.fillRect(0, r * 32 + 27, 512, 5);
+        for (let c = 0; c < 32; c++) { if (c % 8 === 7) { x.fillStyle = "#a9abb0"; x.fillRect(c * 16 + 2, r * 32, 12, 27); continue; }      // a stairway
+          const full = R() < 0.74; x.fillStyle = full ? "#3c3f47" : "#4a4d55"; x.fillRect(c * 16 + 2, r * 32 + 12, 12, 15);
+          if (full) { x.fillStyle = cols[R() * cols.length | 0]; x.fillRect(c * 16 + 3, r * 32 + 10, 10, 13); x.fillStyle = ["#e8c4a0", "#c99873", "#8a5a3c", "#f0d2b6"][R() * 4 | 0]; x.beginPath(); x.arc(c * 16 + 8, r * 32 + 6, 4, 0, 6.283); x.fill(); if (R() < 0.3) { x.fillStyle = cols[R() * cols.length | 0]; x.fillRect(c * 16 + 4, r * 32 + 1, 8, 3); } } }
+      }
     });
+
     seats.wrapS = THREE.RepeatWrapping;
     const mats = [new THREE.MeshStandardMaterial({ map: wall, roughness: 0.9, vertexColors: true }), new THREE.MeshStandardMaterial({ map: seats, roughness: 0.85 }), new THREE.MeshStandardMaterial({ roughness: 0.6, metalness: 0.25, vertexColors: true, side: THREE.DoubleSide })];
     this.mats.push(...mats);
