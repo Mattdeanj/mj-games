@@ -71,10 +71,9 @@ const measure = (st) => {
   for (const b of boxes) { if (b.x0 < -1 || b.y0 < -1 || b.x1 > W + 1 || b.y1 > H + 1) out.push(b.n + " off screen " + [b.x0, b.y0, b.x1, b.y1].map(Math.round).join(",")); }
   // a control must also take the touch at its own middle: nothing see-through may lie over it
   for (const b of boxes) { if (b.soft) continue; const t = document.elementFromPoint((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2); if (!t || !(b.e === t || b.e.contains(t))) out.push(b.n + " covered by " + (t ? name(t) : "nothing")); }
-  // the keys that hide and bring back the rig controls and the gear keys, and Camera, must be in sight and take a touch
-  // whatever else is shown: inside a row that slides they can be scrolled or clipped away without overlapping anything
-  hud.acts.scrollLeft = hud.acts.scrollTop = 0;
-  for (const [sel, n] of [[".acts-fold", "gear keys hide key"], [st.dash ? ".dash .d-hide" : ".dash-show", "rig controls hide key"]].concat(st.acts ? [[hud.act.camera, "Camera key"]] : [])) {
+  // the keys that hide and bring back the rig controls and the gear keys, and every gear and gadget key, must be in
+  // sight and take a touch whatever else is shown (inside a box that slides or clips, a key can vanish without overlapping anything)
+  for (const [sel, n] of [[".acts-fold", "gear keys hide key"], [st.dash ? ".dash .d-hide" : ".dash-show", "rig controls hide key"]].concat([...root.querySelectorAll(".actions .key, .gadgets .key")].filter(b => !b.hidden && getComputedStyle(b).display !== "none" && b.offsetParent && !b.classList.contains("acts-fold")).map(b => [b, "key " + b.textContent.trim().slice(0, 14)]))) {
     const e = typeof sel === "string" ? root.querySelector(sel) : sel, r = e && e.getBoundingClientRect(), t = r && document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
     if (!e || r.width < 18 || r.height < 18) out.push(n + " missing"); else if (!t || !(e === t || e.contains(t))) out.push(n + " out of sight");
   }

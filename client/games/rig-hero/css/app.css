@@ -546,9 +546,10 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
   .touch .nosb { grid-area: nos; justify-self: end; } .touch .gadgets { grid-area: gad; } .touch .actions { grid-area: acts; } .touch .pedals { grid-area: pedals; }
   .touch .steer { justify-self: start; } .touch .dash-show { justify-self: start; }
   .touch .gadgets { max-width: none; } .touch .gadgets .key { flex: 1 1 auto; }
-  /* more gear keys than the row holds (a convoy, a winch, Change rig): the row slides sideways and the fold key stays in reach */
-  .touch .actions { max-width: none; flex-wrap: nowrap; justify-content: space-between; gap: 4px; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; min-width: 0; min-height: 36px; } .touch .actions::-webkit-scrollbar { display: none; }
-  .touch .actions .acts-fold { position: sticky; right: 0; }
+  /* more gear keys than a row holds (a convoy, a winch, Change rig): they take another row. No key is ever out of sight
+     (the owner, 2026-12-25: "if things get pushed to a third row I guess do a third row, not showing options is not an option") */
+  .touch .actions { max-width: none; flex-wrap: wrap; justify-content: flex-start; gap: 4px; min-width: 0; min-height: 36px; }
+  .touch .actions .key { flex: 1 1 auto; } .touch .actions .acts-fold { flex: 0 0 auto; margin-left: auto; }
   .touch.acts-off .actions { justify-content: flex-end; }
   /* the top row: the progress box, the clock and Menu; under them a second line with the gauges at the right and any
      announcement or hint in the room beside them */
@@ -556,8 +557,9 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
   .touch .hud-top .stats { margin-left: auto; }
   .touch .hud-msg { position: static; transform: none; order: 5; flex: 1 1 0; width: auto; max-width: none; min-width: 0; align-self: flex-start; }
   .touch .hud-top .tele { order: 6; margin-left: 0; }
-  /* a short screen (the game inside the Claude app): a lower gate */
-  @media (max-height: 700px) { .shifter.gate .sh-plate { --mid: 16px; grid-template-rows: 30px 16px 30px; } .shifter.lever { grid-template-rows: 36px 26px 36px; } }
+  /* a short screen (the game inside the Claude app): a lower gate, and lower keys so that every row of them fits */
+  @media (max-height: 700px) { .touch .actions, .touch .gadgets { gap: 3px; } .touch .actions .key, .touch .gadgets .key { min-height: 29px; padding: 3px 6px; font-size: 12px; } .touch .shifter, .touch .nosb, .touch .gadgets, .touch .actions, .touch .dash, .touch .dash-show, .touch .steer, .touch .pedals { margin-top: 4px; }
+    .shifter.gate .sh-plate { --mid: 16px; grid-template-rows: 30px 16px 30px; } .shifter.lever { grid-template-rows: 36px 26px 36px; } }
   /* the drag strip: the distance keys and Menu, then the clock and the gauges */
   .touch.is-drag .hud-top .stats { order: 5; margin-left: 0; } .touch.is-drag .hud-msg { order: 7; flex-basis: 100%; } .touch.is-drag .pause { margin-left: auto; } .touch .dragbar .key { min-width: 40px; }
 }
@@ -570,13 +572,10 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
   .touch .dash { width: min(400px, 47vw); width: min(400px, 47cqw); grid-template-rows: 50px 38px; gap: 3px; padding: 3px; }
   .touch.manual-on .steer { width: min(22vw, 150px); }
   .touch .actions, .touch .gadgets { max-width: 40vw; max-width: 40cqw; gap: 4px; }
-  /* at most two rows of gear keys and one of gadget keys: the rest slide into view */
-  .touch .actions { max-height: 76px; overflow-y: auto; scrollbar-width: none; touch-action: pan-y; } .touch .actions::-webkit-scrollbar { display: none; }
-  /* the key that hides the row keeps a strip of its own at the right, so it is in reach however far the rows have slid
-     (it used to be the last key, and went out of sight under the second row once a rig had more than two rows of keys) */
-  .touch .actions { padding-right: 27px; max-width: calc(40vw + 27px); max-width: calc(40cqw + 27px); } .touch .actions .acts-fold { position: sticky; bottom: 0; margin-right: -27px; align-self: flex-end; }
-  .touch.acts-off .actions { padding-right: 0; } .touch.acts-off .actions .acts-fold { margin-right: 0; }
-  .touch .gadgets { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; padding: 4px; } .touch .gadgets::-webkit-scrollbar { display: none; } .touch .gadgets .key { flex: none; }
+  /* gear and gadget keys take as many rows as they need: none slides out of sight */
+  .touch .gadgets { padding: 3px; gap: 3px; } .touch .actions { gap: 3px; }
+  .touch .actions .key, .touch .gadgets .key { min-height: 30px; padding: 3px 6px; font-size: 12px; flex: 1 1 auto; } .touch .actions .acts-fold { flex: 0 0 auto; }
+  .touch .actions, .touch .gadgets { max-width: 45vw; max-width: 45cqw; }
   /* the gauges no taller than the progress box, and announcements left of centre, over the rig controls and clear of the right stack */
   .hud-top .tele { padding: 3px 8px 4px; gap: 2px 8px; } .touch .tires { height: 28px; gap: 6px 12px; } .touch .tires .ax.f { top: 4px; } .touch .tires .ax.r { bottom: 4px; } .touch .speed { font-size: 22px; } .revs b { font-size: 13px; } .revs-bar { height: 6px; }
   .banner { padding: 3px 10px 4px; }
@@ -584,7 +583,7 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
   .shifter.gate .sh-plate { --mid: 16px; grid-template-rows: 28px 16px 28px; } .shifter.lever { grid-template-rows: 26px 22px 26px; } .shifter { padding: 4px 6px; }
   .trailbox { max-width: 250px; }
   .dragslip { top: calc(60px + var(--safe-t)); }
-  .hud-msg { left: 36%; max-width: 44%; gap: 4px; } .hint { font-size: 12px; padding: 3px 9px; } .banner b { font-size: 15px; } .banner span { font-size: 10px; }
+  .hud-msg { left: 34%; max-width: 42%; gap: 3px; } .hint { font-size: 12px; padding: 3px 9px; } .banner b { font-size: 15px; } .banner span { font-size: 10px; }
 }
 /* ---- tablets (an iPad either way up): the same two stacks with bigger pads for the thumbs, Nitrous above the pedals */
 @media (min-width: 700px) and (min-height: 521px) {
