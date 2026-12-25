@@ -99,7 +99,7 @@ export class Track {
     if (P.bores && view) for (const b of P.bores) this._lid(b, view, px, pz, tx, tz, Y);
     if (P.lakes) this._lakes(P.lakes);
     if (P.spans && P.spans.length) this._spans(P.spans, px, pz, ps, tx, tz, Y, HW, RO);
-    if (P.streams && P.streams.length) this._streams(P.streams);
+    if (P.streams && P.streams.length) this._streams(P.streams, P.falls || []);
     if (P.falls && P.falls.length) this._falls(P.falls);
     if (P.cable) this._cable(P.cable, world);
     if (P.sea != null) this._sea(P.sea, world);
@@ -162,7 +162,7 @@ export class Track {
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.BufferAttribute(col, 3)); g.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
     g.setAttribute("aMat", new THREE.BufferAttribute(mat, 4, true)); g.setAttribute("aCls", new THREE.BufferAttribute(kls, 4, true)); g.setIndex(idx); g.computeVertexNormals();
     if (!this.lmat) { this.lmat = view.rockMaterial(); this.lmat.side = THREE.DoubleSide; this.mats.push(this.lmat); }
-    const me = new THREE.Mesh(g, this.lmat); me.castShadow = me.receiveShadow = true; me.visible = false; this.group.add(me);
+    const me = new THREE.Mesh(g, this.lmat); me.castShadow = me.receiveShadow = true; me.renderOrder = 2; me.visible = false; this.group.add(me);
     // Only the close-up ground has the slot (the coarse mountain is whole), so the roof is only wanted near it.
     const at = []; for (let k = 0; k < m; k += 8) at.push(px[b.i + k], pz[b.i + k]); (this.lids || (this.lids = [])).push({ me, at });
   }
@@ -198,7 +198,7 @@ export class Track {
 
   // The mapped streams: a ribbon of water down each, teal where it runs quietly and whiter where it runs steep. The picture on
   // it slides downstream (js update), so a waterfall is seen to fall. Heights are the bake's (the ground at each point).
-  _streams(list) {
+  _streams(list, falls) {
     let seed = 41; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const tex = canvas(64, 256, x => { x.fillStyle = "#b9c4c8"; x.fillRect(0, 0, 64, 256); x.globalCompositeOperation = "source-over"; for (let i = 0; i < 150; i++) { const l = 10 + R() * 46, v = R(); x.fillStyle = v < 0.6 ? "rgba(255,255,255," + (0.25 + R() * 0.6) + ")" : "rgba(70,96,104," + (0.2 + R() * 0.3) + ")"; const xx = R() * 64, yy = R() * 256, w = 1 + R() * 3; x.fillRect(xx, yy, w, l); if (yy + l > 256) x.fillRect(xx, yy - 256, w, l); }
       // the water thins out to nothing at each bank, so a stream has no hard edge
@@ -208,7 +208,9 @@ export class Track {
     const mat = new THREE.MeshStandardMaterial({ map: tex, vertexColors: true, roughness: 0.3, metalness: 0, envMapIntensity: 0.5, side: THREE.DoubleSide, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); this.mats.push(mat);
     const pos = [], uv = [], col = [], idx = [];
     for (const st of list) {
-      const p = st.p, m = p.length / 3, hw = st.w / 2, v0 = pos.length / 3; let run = 0;
+      const p = st.p, m = p.length / 3, hw = st.w / 2, v0 = pos.length / 3; let run = 0, was = true;
+      // at a named fall the stream stops short of the lip and starts again below the pool: the fall itself is _falls
+      const atFall = (x, z) => falls.some(f => { const a = (x - f.x) * f.ux + (z - f.z) * f.uz, l = Math.abs((x - f.x) * -f.uz + (z - f.z) * f.ux); return a > -2.5 && a < 11 && l < 16; });
       for (let j = 0; j < m; j++) {
         const a = Math.max(0, j - 2), b = Math.min(m - 1, j + 2), x = p[j * 3] / 10, z = p[j * 3 + 1] / 10, y = p[j * 3 + 2] / 100;
         let dx = (p[b * 3] - p[a * 3]) / 10, dz = (p[b * 3 + 1] - p[a * 3 + 1]) / 10; const l = Math.hypot(dx, dz) || 1, dy = (p[b * 3 + 2] - p[a * 3 + 2]) / 100, fall = Math.abs(dy) / l, out = dy < 0 ? 1 : -1; dx /= l; dz /= l;
@@ -216,8 +218,8 @@ export class Track {
         if (j) run += Math.hypot(x - p[j * 3 - 3] / 10, z - p[j * 3 - 2] / 10, y - p[j * 3 - 1] / 100);
         const ox = dx * out * foam * 0.9, oz = dz * out * foam * 0.9;      // falling water stands off the rock
         pos.push(x - dz * w + ox, yy, z + dx * w + oz, x + dz * w + ox, yy, z - dx * w + oz); uv.push(0, -run / 7, 1, -run / 7);
-        const wh = foam * 0.6, c = [0.2 + 0.78 * wh, 0.5 + 0.48 * wh, 0.52 + 0.48 * wh];      // white water on a steep run; the named falls are _falls col.push(...c, ...c);
-        if (j) { const q = v0 + j * 2, o = q - 2; idx.push(o, q, o + 1, o + 1, q, q + 1); }
+        const wh = foam * 0.6, c = [0.2 + 0.78 * wh, 0.5 + 0.48 * wh, 0.52 + 0.48 * wh]; col.push(...c, ...c);      // whiter on a steep run; the named falls are _falls
+        const gap = atFall(x, z); if (j && !gap && !was) { const q = v0 + j * 2, o = q - 2; idx.push(o, q, o + 1, o + 1, q, q + 1); } was = gap;
       }
     }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
@@ -225,7 +227,7 @@ export class Track {
   }
 
   // A named waterfall. The bake stands a rock step in the stream there; over it falls water in three ragged veils that
-  // leave the lip narrow, spread and lean out as they drop, and end in a pool of foam with spray standing over it.
+  // leave the lip narrow, spread as they drop, keep close to the rock face (which the bake stands 3 m out from top to foot), and end in a pool of foam with spray standing over it.
   _falls(list) {
     let seed = 57; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const veil = canvas(128, 512, x => {
@@ -241,14 +243,15 @@ export class Track {
     const quad = (a, b, c, d) => { const v0 = pp.length / 3; pp.push(...a, ...b, ...c, ...d); pu.push(0, 0, 1, 0, 1, 1, 0, 1); pi.push(v0, v0 + 1, v0 + 2, v0, v0 + 2, v0 + 3); };
     for (const f of list) {
       const H = f.y0 - f.y1, bx = -f.uz, bz = f.ux, N = 14; if (!(H > 4)) continue;
-      for (const [side, w0, w1, lean, vs] of [[0, 2.6, 6.5, 1, 1], [-1.6, 1.4, 4.2, 1.5, 1.3], [1.9, 1.2, 3.6, 0.6, 0.8]]) {
+      for (const [side, w0, w1, lean, vs] of [[0, 2.6, 6.5, 0.3, 1], [-1.6, 1.4, 4.2, 0.55, 1.3], [1.9, 1.2, 3.6, 0.42, 0.8]]) {
         const v0 = vp.length / 3;
-        for (let k = 0; k <= N; k++) { const t = k / N, out = 0.6 + (2.6 + 3.2 * lean) * Math.sqrt(t), y = f.y0 + 0.5 - (H + 1.2) * t * (0.25 + 0.75 * t), w = w0 + (w1 - w0) * t, cx = f.x + f.ux * out + bx * side * (0.6 + t), cz = f.z + f.uz * out + bz * side * (0.6 + t);
+        for (let k = 0; k <= N; k++) { const t = k / N, out = -1.5 + (4.6 + lean) * Math.min(1, t * 1.12 + 0.12) + lean * t, y = t < 0.1 ? f.y0 + 0.25 - t * 3 : f.y0 - 0.05 - (H + 0.6) * (t - 0.1) / 0.9,      // over the lip, then down the face a hand's breadth off the rock
+          w = w0 + (w1 - w0) * t, cx = f.x + f.ux * out + bx * side * (0.6 + t), cz = f.z + f.uz * out + bz * side * (0.6 + t);
           vp.push(cx - bx * w, y, cz - bz * w, cx + bx * w, y, cz + bz * w); vu.push(0, t * H / 14 * vs, 1, t * H / 14 * vs);
           if (k) { const q = v0 + k * 2, o = q - 2; vi.push(o, q, o + 1, o + 1, q, q + 1); } }
       }
       // the pool of foam at the foot, and spray standing over it
-      const fx = f.x + f.ux * 6.5, fz = f.z + f.uz * 6.5, y = f.y1 + 0.35, r = 8;
+      const fx = f.x + f.ux * 5, fz = f.z + f.uz * 5, y = f.y1 + 0.35, r = 7;
       quad([fx - r, y, fz - r], [fx + r, y, fz - r], [fx + r, y, fz + r], [fx - r, y, fz + r]);
       for (const [a, s, h] of [[0, 7, 9], [1.05, 6, 7], [2.1, 8, 11]]) { const cx = Math.cos(a) * s, cz = Math.sin(a) * s; quad([fx - cx, y - 1, fz - cz], [fx + cx, y - 1, fz + cz], [fx + cx, y + h, fz + cz], [fx - cx, y + h, fz - cz]); }
     }
