@@ -25,7 +25,7 @@ export class Convoy {
   }
   // Nothing in hand: a fresh start for the driver, with the rig as it is.
   _calm() {
-    this.coach = new Coach(); this.cool = 0; this.wait = 0; this.then = null; this.back = 0; this.half = 0; this.shift = 0; this.stuck = false; this.easyT = 0; this.way = 0;
+    this.coach = new Coach(false); this.cool = 0; this.wait = 0; this.then = null; this.back = 0; this.half = 0; this.burst = 0; this.shift = 0; this.stuck = false; this.easyT = 0; this.way = 0;
     this.hx = [];      // where this rig itself has been, to back up along
   }
   // Drop the tracks and start again from where the player is now.
@@ -140,6 +140,7 @@ export class Convoy {
     else if (id === "air") v.pressure = Math.min(2, v.pressure + 1);
     else if (id.startsWith("mode-")) v.mode = id.slice(5);
     else if (id === "rear") v.rearLock = true; else if (id === "front") v.frontLock = true; else if (id === "sway") v.sway = true;
+    else if (id === "burst") this.burst = 2;      // mud packed in the tread: spin it clear
     else if (this.strap) return false;      // on the strap: no backing up, no winch
     else if (id === "half") { this.back = 2.5; this.half = 10; }
     else if (id === "line") { this.back = 3; this.shift = this.shift > 0 ? -0.8 : 0.8; }
@@ -214,6 +215,7 @@ export class Convoy {
     const away = this._makeWay(dt); if (away) return away;
     let steer = Math.max(-1, Math.min(1, err * 2.2 - drift * EDGE_STEER));
     if (this.back > 0) { this.back -= dt; steer *= -0.5; if (v.fwdSpeed > -1.2) { drive = -0.5; brake = 0; } else { drive = 0; brake = 0.6; } }
+    else if (this.burst > 0) { this.burst -= dt; if (target > 0.1) { drive = 1; brake = 0; } }
     else if (this.half > 0) { this.half -= dt; drive = Math.min(drive, 0.5); }
     if (this._unstick(dt, drive)) return { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: false };
     this._setup(dt, s);
