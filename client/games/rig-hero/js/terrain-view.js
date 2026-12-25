@@ -11,6 +11,8 @@ const linT = c => { const f = c * 16, i = f | 0; return LIN[i] + (LIN[i + 1] - L
 const L = (r, g, b) => [lin(r), lin(g), lin(b)];
 const TOWN = L(152, 148, 140);      // a town's pavements and squares (a circuit with `paved.street`): pale stone, not road black
 // Ground colours by landscape (sRGB bytes): dirt, rock, sand, mud, snow, grass, gravel, creek bed
+// How much of the far country is under trees, by the kind of country (what the trail's own trees would add up to from a distance).
+const TREE_COVER = { forest: 0.95, pine: 0.8, alpine: 0.75, sierra: 0.65, prairie: 0.3, desert: 0.14, slickrock: 0.1 };
 export const PALETTES = {
   slickrock: { cls: [L(168, 116, 86), L(226, 176, 142), L(214, 152, 108), L(84, 56, 40), L(240, 242, 248), L(138, 132, 84), L(180, 140, 112), L(120, 92, 70), L(54, 55, 58)], far: L(196, 138, 104), cliff: L(190, 124, 92), veg: L(96, 104, 62), tint: 0.5, band: 1.0 },
   desert:    { cls: [L(150, 118, 88), L(150, 126, 110), L(206, 176, 132), L(82, 60, 44), L(240, 242, 248), L(140, 134, 84), L(166, 148, 124), L(118, 100, 80), L(54, 55, 58)], far: L(170, 140, 108), cliff: L(134, 108, 92), veg: L(104, 110, 66), tint: 0.55, band: 0.5 },
@@ -128,6 +130,7 @@ export class TerrainView {
     this.track = { tex: { value: null }, o: { value: new THREE.Vector3(0, 0, 0) }, bind: () => { this.track.uo.value = this.track.o.value; }, uo: { value: null } };
     this.track.uo.value = this.track.o.value;
     this.mat = this._material(1);
+    this.matMid = this._material(2);      // the 16 m sheets beyond the detailed ground: the same look, plus the tree cover no tree stands there to give
     this.matFar = this._material(0);
     this.group = new THREE.Group(); scene.add(this.group);
     this.active = new Map();          // near tiles being drawn: key -> {mesh, lod, tile}
@@ -144,14 +147,16 @@ export class TerrainView {
     const m = new THREE.MeshLambertMaterial({ vertexColors: true });
     const tex = this.detail, bump = this.bump, band = this.pal.band, L = this.light;
     if (near) { m.defines = { RH_NEAR: 1 }; if (this.photo) m.defines.RH_PHOTO = 1; }
+    const cover = this.meta.city || (this.meta.paved && this.meta.paved.street) ? 0 : TREE_COVER[this.meta.biome] || 0;
+    if (near !== 1 && cover > 0) (m.defines || (m.defines = {})).RH_TREES = 1;
     m.onBeforeCompile = sh => {
       sh.uniforms.uDetail = { value: tex }; sh.uniforms.uBump = { value: bump }; sh.uniforms.uBand = { value: band };
       if (this.photo) { sh.uniforms.uPhoto = this.photo; sh.uniforms.uRockL = { value: this.meta.biome === "slickrock" || this.meta.biome === "desert" ? 1 : 0 }; }
       sh.uniforms.uTrack = this.track.tex; sh.uniforms.uTrackO = this.track.uo;
-      sh.uniforms.uSun = L.sun; sh.uniforms.uSunCol = L.sunCol; sh.uniforms.uSkyCol = L.sky; sh.uniforms.uRain = L.rain; sh.uniforms.uRig = L.rig; sh.uniforms.uRigBox = L.rigBox;
+      sh.uniforms.uSun = L.sun; sh.uniforms.uSunCol = L.sunCol; sh.uniforms.uSkyCol = L.sky; sh.uniforms.uRain = L.rain; sh.uniforms.uRig = L.rig; sh.uniforms.uRigBox = L.rigBox; sh.uniforms.uVeg = { value: new THREE.Vector4(this.pal.veg[0], this.pal.veg[1], this.pal.veg[2], cover) };
       sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aMat;\nattribute vec4 aCls;\nvarying vec4 vMat;\nvarying vec4 vCls;\nvarying vec3 vWp;")
         .replace("#include <begin_vertex>", "#include <begin_vertex>\nvMat = aMat;\nvCls = aCls;\nvWp = (modelMatrix * vec4(position, 1.0)).xyz;");
-      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n#ifdef RH_PHOTO\nuniform sampler2DArray uPhoto;\nuniform float uRockL;\n#endif\nuniform sampler2D uDetail;\nuniform sampler2D uBump;\nuniform sampler2D uTrack;\nuniform vec3 uTrackO;\nuniform float uBand;\nuniform vec3 uSun;\nuniform vec3 uSunCol;\nuniform vec3 uSkyCol;\nuniform float uRain;\nuniform vec4 uRig;\nuniform vec4 uRigBox;\nvarying vec4 vMat;\nvarying vec4 vCls;\nvarying vec3 vWp;")
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n#ifdef RH_PHOTO\nuniform sampler2DArray uPhoto;\nuniform float uRockL;\n#endif\nuniform sampler2D uDetail;\nuniform sampler2D uBump;\nuniform sampler2D uTrack;\nuniform vec3 uTrackO;\nuniform float uBand;\nuniform vec3 uSun;\nuniform vec3 uSunCol;\nuniform vec3 uSkyCol;\nuniform float uRain;\nuniform vec4 uRig;\nuniform vec4 uRigBox;\nuniform vec4 uVeg;\nvarying vec4 vMat;\nvarying vec4 vCls;\nvarying vec3 vWp;")
         .replace("#include <color_fragment>", `#include <color_fragment>
           float rhDist = length(vWp - cameraPosition);
           float nearK = 1.0 - smoothstep(18.0, 90.0, rhDist);
@@ -224,7 +229,21 @@ export class TerrainView {
               c *= 0.86 + 0.28 * f1.g;
               float green = smoothstep(0.0, 0.06, c.g - max(c.r, c.b) * 0.98);
               c *= mix(1.0, 0.62 + 0.7 * smoothstep(0.35, 0.65, f2.r * 0.5 + f2.a * 0.5), green * 0.8);
-              c *= mix(1.0, 0.86 + 0.28 * texture2D(uDetail, vec2(vWp.y * 0.021 + f1.g * 0.3, vWp.y * 0.003)).g, (1.0 - green) * 0.8); }
+              c *= mix(1.0, 0.86 + 0.28 * texture2D(uDetail, vec2(vWp.y * 0.021 + f1.g * 0.3, vWp.y * 0.003)).g, (1.0 - green) * 0.8);
+              // ridges and gullies too small for the far sheet's own shape: lit on the sun's side, dark on the other
+              float rel = texture2D(uDetail, vWp.xz * 0.0043).b - texture2D(uDetail, vWp.xz * 0.0043 + uSun.xz * 0.011).b;
+              c *= clamp(1.0 + rel * 2.4 * (1.0 - green * 0.6), 0.7, 1.28); }
+            #endif
+            #ifdef RH_TREES
+            // country no tree is drawn on: woods seen from far off. Clumps of crowns on ground level enough to hold them, each
+            // clump lit on the side the sun is on, with the bare ground showing between them and on rock, water and snow
+            { float upY = dot(normalize(vNormal), (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+              vec2 tp = vWp.xz * 0.011; vec4 t1 = texture2D(uDetail, tp), t2 = texture2D(uDetail, vWp.xz * 0.0019 + 0.3), t3 = texture2D(uDetail, tp + uSun.xz * 0.02);
+              float clump = t1.r * 0.45 + t1.a * 0.25 + t2.g * 0.5;
+              float cov = smoothstep(0.78 - uVeg.w * 0.5, 0.9 - uVeg.w * 0.42, clump) * smoothstep(0.7, 0.86, upY) * (1.0 - rockK * 0.85) * (1.0 - snowK) * (1.0 - wetK) * (1.0 - vMat.w);
+              cov *= smoothstep(70.0, 190.0, rhDist);
+              float side = clamp(0.8 + (t1.r - t3.r) * 2.6, 0.45, 1.25);
+              c = mix(c, uVeg.rgb * side * (0.62 + 0.5 * t1.g), cov * 0.9); }
             #endif
             diffuseColor.rgb = c;
             #ifdef RH_NEAR
@@ -418,7 +437,7 @@ export class TerrainView {
     const g = this._grid(n, w.MS, (i, j) => t.h[(j * 2) * w.MN + i * 2],
       (col, o, i, j, ny, mat) => this._coarseColor(col, o, x0 + i * st, z0 + j * st, 0, ny, mat), 70);
     // (a point of this sheet is pushed down under detailed ground that is showing: MID_DROP is room for that in the view test)
-    const all = this._pieces(g, n, MID_PARTS, this.mat, x0, z0, MID_DROP), m = all[0];
+    const all = this._pieces(g, n, MID_PARTS, this.matMid, x0, z0, MID_DROP), m = all[0];
     this.midMesh.set(t, { mesh: m, n, base: g.attributes.position.array.slice() });
   }
   // Push the 16 m sheet down wherever a detailed tile is showing (or put it back).
@@ -559,6 +578,6 @@ export class TerrainView {
     this.scene.remove(this.group);
     this.group.traverse(o => { if (o.geometry) o.geometry.dispose(); });
     if (this.photo) { this.photo.value.gone = true; this.photo.value.dispose(); }
-    this.detail.dispose(); this.bump.dispose(); this.mat.dispose(); this.matFar.dispose();
+    this.detail.dispose(); this.bump.dispose(); this.mat.dispose(); this.matMid.dispose(); this.matFar.dispose();
   }
 }

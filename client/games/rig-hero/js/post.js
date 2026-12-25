@@ -17,15 +17,41 @@ export class Post {
       fragmentShader: "uniform sampler2D t; uniform vec2 px; varying vec2 vUv; void main(){ vec3 c = vec3(0.0); for (int i = -2; i <= 2; i++) { vec3 s = min(texture2D(t, vUv + vec2(float(i) * px.x * 2.0, 0.0)).rgb, vec3(8.0)); c += max(s - 1.15, 0.0) * (i == 0 ? 0.3 : abs(float(i)) < 1.5 ? 0.22 : 0.13); } gl_FragColor = vec4(c, 1.0); }" });
     this.blur = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: { t: { value: null }, px: { value: new THREE.Vector2() } }, vertexShader: VERT,
       fragmentShader: "uniform sampler2D t; uniform vec2 px; varying vec2 vUv; void main(){ vec3 c = vec3(0.0); for (int i = -3; i <= 3; i++) { float w = i == 0 ? 0.22 : abs(float(i)) < 1.5 ? 0.18 : abs(float(i)) < 2.5 ? 0.13 : 0.08; c += texture2D(t, vUv + px * float(i) * 1.6).rgb * w; } gl_FragColor = vec4(c, 1.0); }" });
+    // with no smoothing from the graphics chip (a phone or tablet is given none), edges are smoothed here: where the picture
+    // steps sharply from light to dark, it is blended a little way along the edge
+    const defs = this.ao ? { RH_AO: 1 } : {}; if (!this.rt.samples) defs.RH_FXAA = 1;
     this.final = new THREE.ShaderMaterial({
-      depthTest: false, depthWrite: false, defines: this.ao ? { RH_AO: 1 } : {},
+      depthTest: false, depthWrite: false, defines: defs,
       uniforms: { tColor: { value: null }, tDepth: { value: null }, tBloom: { value: null }, px: { value: new THREE.Vector2() }, nf: { value: new THREE.Vector2(0.3, 90000) }, proj: { value: new THREE.Vector2(1, 1) }, camRot: { value: new THREE.Matrix3() }, sunDir: { value: sunDir.clone() }, sunCol: { value: sunCol.clone() }, hazeCol: { value: hazeCol.clone() } },
       vertexShader: VERT,
       fragmentShader: `uniform sampler2D tColor, tDepth, tBloom; uniform vec2 px, nf, proj; uniform mat3 camRot; uniform vec3 sunDir, sunCol, hazeCol; varying vec2 vUv;
         #include <common>
         float lin(vec2 uv){ float d = texture2D(tDepth, uv).x * 2.0 - 1.0; return 2.0 * nf.x * nf.y / (nf.y + nf.x - d * (nf.y - nf.x)); }
+        #ifdef RH_FXAA
+        vec3 tk(vec2 uv){ vec3 x = min(texture2D(tColor, uv).rgb, vec3(16.0)); return x / (1.0 + x); }
+        float lm(vec3 x){ return dot(x, vec3(0.299, 0.587, 0.114)); }
+        vec3 smoothed(vec2 uv){
+          vec3 cM = tk(uv), cNW = tk(uv + vec2(-0.5, -0.5) * px), cNE = tk(uv + vec2(0.5, -0.5) * px), cSW = tk(uv + vec2(-0.5, 0.5) * px), cSE = tk(uv + vec2(0.5, 0.5) * px);
+          float lM = lm(cM), lNW = lm(cNW), lNE = lm(cNE), lSW = lm(cSW), lSE = lm(cSE);
+          float lo = min(lM, min(min(lNW, lNE), min(lSW, lSE))), hi = max(lM, max(max(lNW, lNE), max(lSW, lSE)));
+          vec3 o = cM;
+          if (hi - lo > max(0.03, hi * 0.11)) {
+            vec2 dir = vec2(-((lNW + lNE) - (lSW + lSE)), (lNW + lSW) - (lNE + lSE));
+            dir = clamp(dir / (min(abs(dir.x), abs(dir.y)) + max((lNW + lNE + lSW + lSE) * 0.03125, 0.0078)), -8.0, 8.0) * px;
+            vec3 a = 0.5 * (tk(uv + dir * (1.0 / 3.0 - 0.5)) + tk(uv + dir * (2.0 / 3.0 - 0.5)));
+            vec3 b = a * 0.5 + 0.25 * (tk(uv - dir * 0.5) + tk(uv + dir * 0.5));
+            float lB = lm(b); o = lB < lo || lB > hi ? a : b;
+          }
+          return o / max(1.0 - o, vec3(0.0588));
+        }
+        #endif
         void main(){
-          vec3 c = texture2D(tColor, vUv).rgb; float z = lin(vUv);
+          #ifdef RH_FXAA
+          vec3 c = smoothed(vUv);
+          #else
+          vec3 c = texture2D(tColor, vUv).rgb;
+          #endif
+          float z = lin(vUv);
           #ifdef RH_AO
           if (z < 140.0) {
             // creases: where the ground on both sides of a spot is nearer than the spot itself
