@@ -4,6 +4,7 @@
 // It climbs with its own lockers and low range when it stops moving, and can be joined to your rig by a tow
 // strap so that either one can pull the other. The two rigs push each other aside but do not crash.
 import { Vehicle } from "./physics.js";
+import { setDown } from "./set-down.js";
 import { buildRig } from "./rig-model.js";
 
 export const STRAP_REACH = 12;      // how far apart the two recovery points can be when the strap goes on, m
@@ -40,10 +41,9 @@ export class Convoy {
     this.stuckT = 0; this.tries = 0; this.back = 0; this.charge = 0; this.downT = 0; this.stuck = false; this._fresh();
   }
   // Set down on the trail at s and let it settle.
-  place(s) {
-    const o = {}, v = this.veh; s = Math.max(0, Math.min(this.w.length - 4, s)); this.w.pathAt(s, o);
-    v.place(o.x, o.z, Math.atan2(o.hx, -o.hz)); v.winch = null; this.unstrap();
-    for (let i = 0; i < 90; i++) v.step(1 / 60, IDLE);
+  place(s, way = 0) {
+    const o = {}, v = this.veh; s = Math.max(0, Math.min(this.w.length - 4, s)); v.winch = null; this.unstrap();
+    s = setDown(this.w, v, s, way); this.w.pathAt(s, o);
     v.events.length = 0; this.i = this.w.nearestOnPath(o.x, o.z); this.s = this.w.ns;
     this.stuckT = 0; this.tries = 0; this.back = 0; this.charge = 0; this.downT = 0; this.stuck = false; this._fresh();
   }
