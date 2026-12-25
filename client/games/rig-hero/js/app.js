@@ -298,7 +298,9 @@ class App {
     // one column: the rigs, then the live picture, which stays at the top of the screen while the numbers, tyres, lift
     // and gear scroll under it, so every change is seen as it is made
     wrap.append(left);
-    this.show(bar, wrap, pic, detail, fitBox, stockBox, gh, gg); draw(); drawFit(); drawGear(); drawStock();
+    // at the foot of the long list, the way on: straight to the trails (or back to the drive), with no scroll back up to the top
+    const foot = el("div", "garage-foot"); foot.append(onTrail ? btn("Drive on", "key-amber", () => this.swapDone()) : btn("Continue to trails", "key-amber", () => this.trails()));
+    this.show(bar, wrap, pic, detail, fitBox, stockBox, gh, gg, foot); draw(); drawFit(); drawGear(); drawStock();
   }
 
   // The engine's dyno sheet for the build as it stands: torque and horsepower against revs, from the same curve the

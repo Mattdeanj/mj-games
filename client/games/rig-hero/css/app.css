@@ -80,6 +80,7 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .trail .foot { margin-top: auto; display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 .medal { font: 700 13px var(--display); letter-spacing: .08em; text-transform: uppercase; padding: 3px 8px; border-radius: 99px; border: 1px solid currentColor; }
 .medal.gold { color: #f2c14e; } .medal.silver { color: #cfd4d8; } .medal.bronze { color: #cf8a52; }
+.garage-foot { display: flex; padding-bottom: 8px; } .garage-foot .key-amber { flex: 1; }
 .garage { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
 .rig-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
 .card-pick { appearance: none; padding: 0; background: #1d1812; border: 2px solid transparent; border-radius: 8px; overflow: hidden; cursor: pointer; color: var(--bone); text-align: left; display: flex; flex-direction: column; }
