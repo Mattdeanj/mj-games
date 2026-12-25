@@ -44,6 +44,24 @@ export const RIGS = [
   // Ineos: 2,922 mm wheelbase, 1,645 mm track, 1,930 mm wide, 2,050 mm tall, 265/70R17 (31.6 in), two-speed case 2.5:1.
   R("ineos-grenadier", "Ineos Grenadier", "Station Wagon", { mass: 2700, wb: 2.92, track: 1.645, tire: 32, tq: 9200, kw: 210, low: 2.5, travel: 0.26, clr: 0.26, steer: 33,
     type: "suv", color: "#27507c", top: "#eceae3", fo: 0.80, ro: 0.98, w: 1.93, hood: 1.24, belt: 1.30, roof: 2.0, ws: 0.92, rake: 0.30, tail: 0.02, spare: true, round: true, flat: true, ev: false, art: true }),
+  // Ford's two Raptor pickups (Ford technical specifications, 2024). Ranger Raptor: 128.7 in wheelbase, 67.3 in track,
+  // 210.9 x 79.8 x 75.9 in, 33.9 and 48.2 in overhangs, LT285/70R17, 4.714 first and 4.27 axle, 61.59:1 crawl (so 3.06 low).
+  // F-150 Raptor R on 37s: 145.4 in wheelbase, 74.3 in track, 232.6 x 87.0 x 80.6 in, 37x12.5R17, 4.69 first, 4.10 axle,
+  // 2.64 low, 13.0 and 14.1 in of wheel travel. The Ranger's wheel travel and both trucks' body lines are estimates.
+  R("ford-ranger-raptor", "Ford Ranger", "Raptor", { mass: 2500, wb: 3.27, track: 1.71, tire: 33, tq: 11700, kw: 302, low: 3.06, travel: 0.28, clr: 0.27, steer: 34,
+    type: "pickup", color: "#1f4a9c", fo: 0.86, ro: 1.225, w: 2.03, hood: 1.24, belt: 1.31, roof: 1.92, ws: 0.97, rake: 0.52, tail: 0.16, cab: 2.02, flares: true, rack: true, ev: false, art: true }),
+  R("ford-f150-raptor-r", "Ford F-150", "Raptor R", { mass: 2780, wb: 3.69, track: 1.88, tire: 37, tq: 16700, kw: 537, low: 2.64, travel: 0.34, clr: 0.33, steer: 34,
+    type: "pickup", color: "#5c6a5b", fo: 0.965, ro: 1.25, w: 2.21, hood: 1.44, belt: 1.5, roof: 2.045, ws: 1.02, rake: 0.5, tail: 0.14, cab: 2.25, flares: true, rack: true, ev: false, art: true }),
+  // Toyota Supra Mk4 (A80) twin turbo, in orange with a tuner look of this game's own design (not a film car's graphics).
+  R("toyota-supra-mk4", "Toyota Supra", "Mk4 Turbo", { mass: 1550, wb: 2.55, track: 1.52, tire: 26, tq: 5100, kw: 239, low: 1, travel: 0.1, clr: 0.12, steer: 33,
+    type: "sports", pave: 1.1, aero: 0.4, aeroMax: 0.25, vmax: 79, cg: 0.46, color: "#f2680c", fo: 0.94, ro: 1.02, w: 1.81, hood: 0.8, belt: 0.86, roof: 1.265, ws: 0.9, rake: 0.75, tail: 0.5, ev: false, art: true, wheelScale: [0.97, 1.03], comes: ["nitrous"] }),   // comes: gear cards this rig always carries (owner: "come with nitrous equipped")
+  // Cherry Bomb: this game's own living race car, not a real car and not anyone's character. A red stock car of the usual
+  // kind (a 5.9 L pushrod V8, about 670 hp, 3,400 lb, 110 in wheelbase), so every figure is this game's choice.
+  // `alive`: js/alive.js moves its windscreen eyes and its mouth; `face` says where they are on the model (metres, model
+  // space; printed by tools/rig-hero/rigs/cherry-bomb.mjs).
+  R("cherry-bomb", "Cherry Bomb", "No. 7 stock car", { mass: 1620, wb: 2.79, track: 1.6, tire: 28, tq: 6700, kw: 500, low: 1, travel: 0.1, clr: 0.1, steer: 30,
+    type: "sports", pave: 1.16, aero: 0.5, aeroMax: 0.3, vmax: 89, cg: 0.44, color: "#d3121a", fo: 0.95, ro: 1.15, w: 1.95, hood: 0.84, belt: 0.9, roof: 1.3, ws: 0.8, rake: 0.75, tail: 0.5, ev: false, art: true, alive: true,
+    face: { p0: [0.8563, -0.5721], p1: [1.2313, 0.2079], xb: 0.812, xt: 0.61, mouth: { y: 0.346, nose: { yb: 0.146, h: 0.53, z: -2.3171, hw: 0.875, sweep: 0.17, lean: 0.14 } } } }),
   // The film car: 15 ft 2 in long, 9 ft 4 in across the rear tyres, about 5,000 lb, a 5.7 L V8 of about 500 hp, two
   // front wheels on open arms and four 44 in rear tyres. Nothing else was published, so the wheelbase, clearance and
   // angles are read off its proportions. The driving model has one tyre size and four driven wheels: it runs on a 38 in
@@ -66,7 +84,7 @@ export const RIGS = [
   // Grave Digger, the Monster Jam truck: a 1950 Chevrolet panel van body on a tube chassis, 66 by 43 inch tyres, a blown
   // 540 cubic inch Merlin V8 on methanol. Weight, power, tyres and gearing are from Edmunds' test of Grave Digger 20;
   // wheelbase, track, clearance and travel are estimates (tools/rig-hero/gravedigger.mjs).
-  R("grave-digger", "Grave Digger", "Monster Jam", { mass: 4540, wb: 3.56, track: 2.7, tire: 66, tq: 38000, kw: 1081, low: 1, travel: 0.66, clr: 0.56, steer: 30,
+  R("grave-digger", "Grave Digger", "Monster Jam", { mass: 4540, wb: 3.56, track: 2.7, tire: 66, tq: 38000, kw: 1081, low: 1, travel: 0.66, clr: 0.56, steer: 30, rearSteer: 24,
     type: "monster", cg: 1.18, hNose: 1.52, hTail: 1.54, color: "#0c0d0f", fo: 0.62, ro: 0.7, w: 2.0, hood: 2.34, belt: 2.39, roof: 3.19, ws: 1.55, rake: 0.5, tail: 0.2, ev: false, art: true }),
   R("unimog", "Mercedes-Benz Unimog", "U 4023", { mass: 6100, wb: 3.85, track: 1.93, tire: 43, tq: 27000, kw: 170, low: 3.0, travel: 0.30, clr: 0.41, steer: 32,
     type: "unimog", cg: 1.28, hNose: 0.93, hTail: 1.12, color: "#56683f", fo: 0.96, ro: 1.19, w: 2.3, hood: 1.82, belt: 1.9, roof: 2.78, ws: 0.42, rake: 0.16, tail: 0.02, ev: false, art: true }),
@@ -115,6 +133,10 @@ const SPEC = {
   "red-bull-rb1":     [3,    4,    4,    12,   915,  280,  1334, "Wikipedia, Red Bull RB1 (Cosworth TJ2005 3.0 L V10, 915 hp at 19,000 rpm); 605 kg was the 2005 minimum with driver; size, torque and downforce est"],
   "porsche-gt3-rs":   [3.9,  8,    7,    14,   518,  342,  3268, "Porsche 911 GT3 RS (992): 518 hp, 342 lb-ft, 184 mph; weight, size, tyres and 860 kg of downforce at 177 mph from memory; angles est"],
   "corvette-zr1x":    [3.9,  8,    7,    14,   1250, 973,  4000, "GM, 2026 Corvette ZR1X (1,250 hp combined: 1,064 hp LT7 and a 186 hp, 145 lb-ft front motor); weight, size and engine torque from memory"],
+  "ford-ranger-raptor": [10.7, 33, 24.2, 26.4, 405,  430,  5325, "Ford, 2024 Ranger Raptor technical specifications (3.0 L EcoBoost V6, minimum running clearance)"],
+  "ford-f150-raptor-r": [13.1, 33.1, 24.4, 24.9, 720, 640,  5950, "Ford, 2024 F-150 Raptor and Raptor R technical specifications (5.2 L supercharged V8, 37 in tyres); kerb weight about 5,950 lb as reported, not on Ford's sheet"],
+  "toyota-supra-mk4": [4.7,  10,   9,    15,   320,  315,  3417, "Toyota Supra Turbo (A80, US 6-speed): 2JZ-GTE 320 hp, 315 lb-ft, 100.4 in wheelbase, all from memory; angles est. Top speed without the 155 mph limiter"],
+  "cherry-bomb":      [4,    9,    8,    14,   670,  530,  3400, "This game's own car: figures chosen to sit with a typical stock car (5.9 L pushrod V8, 110 in wheelbase)"],
   "delorean":         [5.6,  14,   12,   20,   175,  195,  3000, "DMC DeLorean (Wikipedia: wheelbase, weight, 130 hp PRV V6, tyres); power raised and weight added for the film car; clearance and angles est"],
   "grave-digger":     [22,   70,   70,   70,   1450, 1300, 10000, "Edmunds, Testing the Grave Digger Monster Truck (10,000 lb, about 1,450 hp, 66 x 43 in tyres, 21.8:1 drive); torque, wheelbase, track, clearance and angles est"],
   "tesla-roadster":   [4.3,  9,    9,    15,   1341, 1033, 3748, "Tesla's October 2026 reveal as reported (1 MW, over 1,400 N·m, just under 1,700 kg, 2,825 mm wheelbase, 2 m wide); length, height, clearance and angles est"]
@@ -128,7 +150,7 @@ for (const r of RIGS) {
 // decides how it articulates: a solid axle see-saws, pushing one tyre down as the other comes up; independent wheels each
 // work alone, so a tyre lifts sooner on crossed-up ground. (Wrangler, Jimny and the classics: solid both ends. Bronco,
 // 4Runner, GX and the current G-Class: independent front, solid rear. Humvee, new Defender and the EVs: independent all round.)
-const AXLES = {"willys-mb": "ss", "toyota-fj40": "ss", "chevy-k5": "ss", "defender-classic": "ss", "toyota-older": "ss", "humvee": "ii", "jeep-wrangler-jl": "ss", "ford-bronco": "is", "toyota-trd-pro": "is", "lexus-gx": "is", "suzuki-jimny": "ss", "mercedes-g-class": "is", "defender-new": "ii", "rivian-r1t": "ii", "gmc-hummer-ev": "ii", "cybertruck": "ii", "grave-digger": "ss", "delorean": "ii", "unimog": "ss", "dune-buggy": "ii", "audi-quattro-s1": "ii", "lancia-delta-s4": "ii", "red-bull-rb1": "ii", "porsche-gt3-rs": "ii", "corvette-zr1x": "ii", "ineos-grenadier": "ss", "tumbler": "is", "aston-db5": "is", "tesla-roadster": "ii"};
+const AXLES = {"willys-mb": "ss", "toyota-fj40": "ss", "chevy-k5": "ss", "defender-classic": "ss", "toyota-older": "ss", "humvee": "ii", "jeep-wrangler-jl": "ss", "ford-bronco": "is", "toyota-trd-pro": "is", "lexus-gx": "is", "suzuki-jimny": "ss", "mercedes-g-class": "is", "defender-new": "ii", "rivian-r1t": "ii", "gmc-hummer-ev": "ii", "cybertruck": "ii", "grave-digger": "ss", "delorean": "ii", "unimog": "ss", "dune-buggy": "ii", "audi-quattro-s1": "ii", "lancia-delta-s4": "ii", "red-bull-rb1": "ii", "porsche-gt3-rs": "ii", "corvette-zr1x": "ii", "ineos-grenadier": "ss", "cherry-bomb": "is", "toyota-supra-mk4": "ii", "ford-ranger-raptor": "is", "ford-f150-raptor-r": "is", "tumbler": "is", "aston-db5": "is", "tesla-roadster": "ii"};
 for (const r of RIGS) r.ax = AXLES[r.id];
 // Engines, as each rig is really powered (from memory of the makers' specifications, not a fetched sheet). They set the
 // engine note (js/engine-sound.js) and how the throttle answers (physics.js): cylinders and layout, how it breathes
@@ -152,6 +174,10 @@ export const ENGINES = {
   "gmc-hummer-ev":    { name: "three electric motors", lay: "ev" },
   "cybertruck":       { name: "three electric motors", lay: "ev" },
   "ineos-grenadier":  { name: "3.0 L turbo straight six", lay: "i6", air: "turbo", fuel: "petrol", idle: 650, red: 6500 },
+  "ford-ranger-raptor": { name: "3.0 L EcoBoost twin-turbo V6", lay: "v6", air: "twin", fuel: "petrol", idle: 700, red: 6500, pops: true },
+  "ford-f150-raptor-r": { name: "5.2 L supercharged Predator V8", lay: "v8", air: "na", fuel: "petrol", idle: 700, red: 7000, pops: true, blower: true },
+  "toyota-supra-mk4": { name: "3.0 L twin-turbo straight six (2JZ-GTE)", lay: "i6", air: "twin", fuel: "petrol", idle: 750, red: 6800, pops: true },
+  "cherry-bomb":      { name: "5.9 L pushrod V8 on open pipes", lay: "v8", air: "na", fuel: "petrol", idle: 900, red: 9000, pops: true },
   "tumbler":          { name: "5.7 L V8", lay: "v8", air: "na", fuel: "petrol", idle: 750, red: 6400, pops: true, jet: true },
   "aston-db5":        { name: "4.0 L straight six, triple carburettors", lay: "i6", air: "na", fuel: "carb", idle: 750, red: 5800 },
   "unimog":           { name: "5.1 L OM 934 turbodiesel four", lay: "i4", air: "turbo", fuel: "diesel", idle: 650, red: 2600 },
@@ -165,13 +191,89 @@ export const ENGINES = {
   "grave-digger":     { name: "8.8 L (540 cu in) supercharged Merlin V8 on methanol", lay: "v8", air: "na", fuel: "petrol", idle: 1100, red: 8000, blower: true },
   "tesla-roadster":   { name: "two rear motors, 1 MW, and ten cold-gas thrusters", lay: "ev", jet: true }
 };
-// blower: the belt-driven supercharger the swap wears on the bonnet. It whines with the revs; there is no lag, so air stays "na".
-const SWAP = { name: "V8 swap, supercharged 6.2 L crate V8", lay: "v8", air: "na", blower: true, fuel: "petrol", idle: 700, red: 6400, pops: true };
-// The engine a rig has with this gear: the V8 Swap card replaces whatever burned fuel under the bonnet (turbos go with it).
+// Engine swaps (the garage's Engine scale, under Tires and Lift). Each is a real engine with its published power and
+// torque (from memory of the makers' figures, not a fetched sheet; the 2JZ is a built one, as the owner asked: 1,000 hp).
+// The rig takes that engine's power, torque, throttle manners and voice. An electric rig given one of these burns fuel
+// from then on (gears, revs, an exhaust); any rig given the Tesla motors drives and sounds electric. `own`: the rig
+// that has this engine from the factory, where it is the stock engine and not offered twice. `voice`: whose voice it
+// has in js/engine-sound.js (TUNE), when that is a rig's.
+// `box`: the gearbox that comes with it (kind, gears, its ratios and the gear that tops out, see js/gearbox.js: NV5600, ZF 8HP,
+// AMG Speedshift 7, a close rally six, Tremec TR-9070, a close F1 seven, Getrag V160): a swap brings its own box, as the owner asked.
+export const SWAPS = [
+  { id: "cummins", box: ["manual", 6, [5.63, 3.38, 2.04, 1.39, 1, 0.73]], short: "Cummins", name: "5.9 L Cummins turbo diesel straight six", hp: 325, lbft: 610, lay: "i6", air: "turbo", fuel: "diesel", idle: 750, red: 3400 },
+  { id: "hemi-392", box: ["auto", 8, [4.714, 3.143, 2.106, 1.667, 1.285, 1, 0.839, 0.667]], short: "392 HEMI", name: "6.4 L 392 HEMI V8", hp: 470, lbft: 470, own: "jeep-wrangler-jl", voice: "jeep-wrangler-jl", lay: "v8", air: "na", fuel: "petrol", idle: 650, red: 6200, pops: true },
+  { id: "amg-63", box: ["auto", 7, [4.38, 2.86, 1.92, 1.37, 1, 0.82, 0.73]], short: "AMG 6.3", name: "6.2 L AMG V8 (the M156, badged 6.3)", hp: 518, lbft: 465, lay: "v8", air: "na", fuel: "petrol", idle: 700, red: 7200, pops: true },
+  { id: "audi-i5", box: ["manual", 6, [3.5, 2.25, 1.68, 1.32, 1.07, 0.89], 6], short: "Quattro I5", name: "2.1 L Audi Sport Quattro turbo five", hp: 540, lbft: 435, own: "audi-quattro-s1", voice: "audi-quattro-s1", lay: "i5", air: "turbo", fuel: "petrol", idle: 1100, red: 8000 },
+  { id: "predator", box: ["dct", 7, [3.25, 2.23, 1.61, 1.24, 1, 0.8, 0.63]], short: "Predator", name: "5.2 L Ford Predator supercharged V8 (Shelby GT500)", hp: 760, lbft: 625, lay: "v8", air: "na", blower: true, fuel: "petrol", idle: 750, red: 7500, pops: true },
+  { id: "cosworth-v10", box: ["seq", 7, [2.85, 2.23, 1.83, 1.55, 1.35, 1.2, 1.09], 7], short: "F1 V10", name: "3.0 L Cosworth TJ2005 V10", hp: 915, lbft: 280, own: "red-bull-rb1", voice: "red-bull-rb1", lay: "v10", air: "na", fuel: "petrol", idle: 4000, red: 19000 },
+  { id: "2jz", box: ["manual", 6, [3.827, 2.36, 1.685, 1.312, 1, 0.793]], short: "2JZ", name: "3.0 L Toyota 2JZ-GTE straight six, built, one big turbo (Supra)", hp: 1000, lbft: 800, lay: "i6", air: "turbo", fuel: "petrol", idle: 950, red: 8200, pops: true },
+  { id: "tesla-roadster", short: "Roadster", name: "Tesla Roadster motors (1 MW)", hp: 1341, lbft: 1033, own: "tesla-roadster", voice: "tesla-roadster", lay: "ev" }      // the same figures as the Roadster rig (SPEC)
+];
+export const SWAP_BY_ID = Object.fromEntries(SWAPS.map(s => [s.id, s]));
+SWAP_BY_ID["tesla-tri"] = SWAP_BY_ID["tesla-roadster"];      // what this swap was called for its first hour: builds saved then still find it
+// The swap a build carries ("eng-<id>" among its gear ids, see fitIds), or null. A rig keeps its own engine if the swap is that engine.
+export function swapOf(rig, gearIds) {
+  if (!gearIds || rig.pod) return null;
+  for (const g of gearIds.has ? gearIds.keys ? gearIds.keys() : [] : gearIds) if (typeof g === "string" && g.indexOf("eng-") === 0) { const s = SWAP_BY_ID[g.slice(4)]; return s && s.own !== rig.id ? s : null; }
+  return null;
+}
+// The garage's Engine scale for a rig: its stock engine and every swap, in order of horsepower.
+export function engineChoices(rig) {
+  const st = ENGINES[rig.id] || {};
+  return [{ id: "", short: "Stock", name: st.name || "", hp: rig.hp, lbft: rig.lbft, lay: st.lay, stock: true }].concat(SWAPS.filter(s => s.own !== rig.id)).sort((a, b) => a.hp - b.hp);
+}
+// Engine upgrades, two rows under the engine swaps in the garage (Matt: "several upgrades below the engine swap ... Have
+// torque increase and the curve change appropriately as well and each of those changes should have the accompanying
+// change in engine and exhaust sound. Electric vehicles and electric swaps will have that section greyed out"; then:
+// "have stage 1 through 3 and then below that you can pick naturally aspirated, single turbo, supercharged, and then twin
+// turboed. The rig is preselected for what's stock. I want you to decide how much power is added for each, it should
+// probably depend on the engine and stage already selected").
+// Stages: what is done to the engine itself. `hp` is what the stage adds to the engine as it would be with no boost;
+// `tq` is how much of that gain's share the torque gets (a cam makes its power higher up, so torque gains less).
+export const TUNES = [
+  { n: 0, short: "Stock", name: "As built", hp: 0, tq: 0, note: "No engine upgrades." },
+  { n: 1, short: "Stage 1", name: "Intake and exhaust", hp: 50, tq: 0.9, note: "A cold-air intake and a freer exhaust: it breathes easier and sounds a little louder and more open." },
+  { n: 2, short: "Stage 2", name: "Headers and a tune", hp: 100, tq: 0.85, note: "Long headers, straight-through pipes and a remap: raspier, louder, and it pops when you lift." },
+  { n: 3, short: "Stage 3", name: "Cam and heads", hp: 150, tq: 0.7, note: "A big cam and ported heads: a lumpy idle, less down low, and it pulls hardest near the redline." }
+];
+// Induction: how the air gets in. `hp` and `tq` are what it multiplies an unboosted engine's power and torque by (my
+// figures: typical street boost). It multiplies the engine with its stage, so boost on a built engine adds more than on
+// a stock one, and it is worked out from the engine's own starting point: taking the turbo off a turbo engine loses
+// what the turbo gave.
+export const INDUCTIONS = [
+  { id: "na", short: "N/A", name: "Naturally aspirated", hp: 1, tq: 1, note: "No boost: the sharpest throttle and the cleanest exhaust note." },
+  { id: "turbo", short: "Turbo", name: "Single turbo", hp: 1.35, tq: 1.45, note: "One turbo: a surge of torque once it spools, a whistle, and a sigh when you lift." },
+  { id: "sc", short: "Blower", name: "Supercharged", hp: 1.5, tq: 1.5, note: "A belt-driven blower: torque from idle with no wait, and its whine." },
+  { id: "twin", short: "Twin turbo", name: "Twin turbo", hp: 1.7, tq: 1.75, note: "Two turbos: the most power, quick to spool, two whistles." }
+];
+export const IND_BY_ID = Object.fromEntries(INDUCTIONS.map(x => [x.id, x]));
+// what an engine has as built
+export const stockInd = e => e.air === "twin" ? "twin" : e.air === "turbo" ? "turbo" : e.blower ? "sc" : "na";
+// The stage and the induction a build carries: gear ids "tune-<n>" and "ind-<id>". Older builds: the Supercharger card
+// ("v8-swap") is the blower, and "tune-4" (when the blower was the fourth stage) is stage 3 with the blower.
+export function tuneOf(gearIds) {
+  if (!gearIds) return 0; let n = 0;
+  for (const id of gearIds) if (typeof id === "string" && id.startsWith("tune-")) n = Math.max(n, Math.min(3, +id.slice(5) || 0));
+  return n;
+}
+export function indOf(gearIds) {
+  if (!gearIds) return ""; let v = "";
+  for (const id of gearIds) { if (id === "v8-swap" || id === "tune-4") v = v || "sc"; else if (typeof id === "string" && id.startsWith("ind-") && IND_BY_ID[id.slice(4)]) v = id.slice(4); }
+  return v;
+}
+// The engine a rig has with this gear: its own or a swap, with its upgrade stage and its induction. Electric motors take
+// neither.
 export function engineOf(rig, gearIds) {
   const in_ = (id) => !!gearIds && (gearIds.has ? gearIds.has(id) : gearIds.indexOf(id) >= 0);
-  const e = ENGINES[rig.id] || SWAP, swap = in_("v8-swap") && e.lay !== "ev", jet = in_("afterburner") && !rig.pod;   // the Afterburner card gives any engine the jet's roar
-  return Object.assign({ id: rig.id + (swap ? "+v8" : "") + (jet ? "+jet" : "") }, swap ? SWAP : e, jet ? { jet: true } : null);
+  const stock = ENGINES[rig.id] || ENGINES["jeep-wrangler-jl"], sw = swapOf(rig, gearIds);
+  const base = sw ? { name: sw.name, lay: sw.lay, air: sw.air, fuel: sw.fuel, idle: sw.idle, red: sw.red, pops: sw.pops, blower: sw.blower, voice: sw.voice || sw.id, box: sw.box, jet: stock.jet } : stock;
+  const ev = base.lay === "ev", jet = in_("afterburner") && !rig.pod, hp0 = sw ? sw.hp : rig.hp, lb0 = sw ? sw.lbft : rig.lbft;
+  const tn = ev ? 0 : tuneOf(gearIds), T = TUNES[tn], s0 = stockInd(base), ind = ev ? s0 : indOf(gearIds) || s0, A = IND_BY_ID[s0], B = IND_BY_ID[ind], mod = tn > 0 || ind !== s0;
+  // back to the engine with no boost, add the stage, then the induction picked
+  const hpN = hp0 / A.hp, lbN = lb0 / A.tq, hp = mod ? Math.round((hpN + T.hp) * B.hp) : hp0, lbft = mod ? Math.round(lbN * (1 + T.tq * T.hp / hpN) * B.tq) : lb0;
+  const add = []; if (tn) add.push(T.short.toLowerCase()); if (ind !== s0) add.push(B.name.toLowerCase());
+  return Object.assign({ id: rig.id + (sw ? "+" + sw.id : "") + (tn ? "+t" + tn : "") + (ind !== s0 ? "+i" + ind : "") + (jet ? "+jet" : ""), swap: sw ? sw.id : "", tune: tn, ind, ind0: s0, mod, hp, lbft }, base,
+    mod ? { name: base.name + ", " + add.join(", ") } : null, ind !== s0 ? { air: ind === "turbo" || ind === "twin" ? ind : "na", blower: ind === "sc" } : null, tn >= 2 ? { pops: true } : null, jet ? { jet: true } : null);
 }
 // The Batpod: not a rig to pick. It is what the Tumbler's driver rides away on after Eject (game.js ejectPod). Its
 // figures are estimates: the film bike's size, a motorcycle engine, and the Tumbler's own front tyres.
@@ -181,11 +283,11 @@ export const POD = R("batpod", "Batpod", "Dark Knight", { mass: 400, wb: 1.9, tr
 ENGINES.batpod = { name: "water-cooled twin", lay: "i4", air: "na", fuel: "petrol", idle: 1100, red: 9000 };
 // Rigs that have had the detailed model rebuild. The rest are greyed out on the rig screen until theirs is done.
 export const DETAILED = ["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx", "mercedes-g-class", "cybertruck", "ineos-grenadier", "tumbler", "aston-db5", "tesla-roadster", "grave-digger", "delorean", "unimog", "dune-buggy", "audi-quattro-s1", "lancia-delta-s4", "porsche-gt3-rs", "corvette-zr1x", "red-bull-rb1",
-  "willys-mb", "toyota-fj40", "chevy-k5", "defender-classic", "toyota-older", "humvee", "toyota-trd-pro", "defender-new", "rivian-r1t", "gmc-hummer-ev"];   // these ten: the shared generator plus its detail pass (tools/rig-hero/models.mjs), unlocked on the owner's word 2026-12-24
+  "willys-mb", "toyota-fj40", "chevy-k5", "defender-classic", "toyota-older", "humvee", "toyota-trd-pro", "defender-new", "rivian-r1t", "gmc-hummer-ev", "ford-ranger-raptor", "ford-f150-raptor-r", "cherry-bomb", "toyota-supra-mk4"];   // the ten before the Raptors: the shared generator plus its detail pass (tools/rig-hero/models.mjs), unlocked on the owner's word 2026-12-24
 for (const r of RIGS) r.off = DETAILED.indexOf(r.id) < 0;
 // The owner's rule: the garage's main list is the off-road rigs. Every other vehicle added since (film cars, track cars)
 // sits under "More", so it is there when looked for and out of the way otherwise. The Grenadier stays in the main list.
-export const MORE = ["tumbler", "aston-db5", "tesla-roadster", "grave-digger", "delorean", "unimog", "dune-buggy", "audi-quattro-s1", "lancia-delta-s4", "red-bull-rb1", "porsche-gt3-rs", "corvette-zr1x"];
+export const MORE = ["cherry-bomb", "toyota-supra-mk4", "tumbler", "aston-db5", "tesla-roadster", "grave-digger", "delorean", "unimog", "dune-buggy", "audi-quattro-s1", "lancia-delta-s4", "red-bull-rb1", "porsche-gt3-rs", "corvette-zr1x"];
 for (const r of RIGS) r.more = MORE.indexOf(r.id) >= 0;
 export const RIG = Object.fromEntries(RIGS.map(r => [r.id, r]));
 RIG.batpod = POD;      // found by id (the engine sound check walks ENGINES), but never listed in the garage
@@ -194,29 +296,61 @@ RIG.batpod = POD;      // found by id (the engine sound check walks ENGINES), bu
 export const GEAR = [
   ["re-gear-kit", "Re-Gear Kit", "Deeper low range: about a third more pulling force in 4L."],
   ["portal-axels", "Portal Axles", "Lifts the axles: 10 cm more clearance under the rig, and more torque at the wheels."],
-  ["traction-boards", "Traction Boards", "Three sets. Lay them under the tyres when you're stuck and drive out."],
+  ["traction-boards", "Traction Boards", "Lay them under the tyres when you're stuck, drive out, and they go back on the rig for next time."],
   ["air-lockers", "Air Lockers", "Lock an axle at any speed. Without them you must slow below 20 mph to lock."],
   ["beadlock-wheels", "Beadlock Wheels", "Adds an 8 psi crawl pressure, and a tyre can't come off the rim."],
   ["coilovers", "Coilovers", "Longer, better-damped suspension: more wheel travel, calmer over bumps."],
-  ["mud-tires", "Mud Tires", "Far more grip in mud. A little less on hard ground."],
   ["limited-slip-differential", "Limited Slip Differential", "With a locker off, the axle still sends some drive to the wheel with grip. Best in sand."],
-  ["40s-with-a-lift", "40s With a Lift", "40-inch tyres and the lift to fit them: more clearance, climbs ledges that stop smaller tyres."],
   ["snorkel", "Snorkel", "Wade deep water without drowning the engine."],
-  ["studded-tires", "Studded Tires", "Far more grip on snow."],
   ["winch", "Winch", "Tap where to hook it. It pulls with throttle or on its own, and a snatch block doubles the pull."],
-  ["shovel", "Shovel", "Three digs. Clears the ground from around buried tyres."],
+  ["shovel", "Shovel", "Clears the ground from around buried tyres, as often as you need."],
   ["spare-tire", "Spare Tire", "Not in use yet.", 1],
   ["zip-ties", "Zip Ties", "Not in use yet.", 1],
   ["roll-cage", "Roll Cage", "Roll it and the rig keeps rolling until it is back on its tyres."],
   ["skid-plates", "Skid Plates", "The belly slides over rock instead of hanging the rig up."],
   ["spotter", "Spotter", "Stands at each obstacle and signals the line: come ahead, driver left or right, stop."],
-  ["v8-swap", "V8 Swap", "Double the power and torque on a rig under 300 hp. A third more on the rest."],
   ["gas-cans", "Gas Cans", "Not in use yet.", 1],
   ["drone-survey", "Drone Survey", "Fly the next obstacle from the air before you commit to it."],
   ["rooftop-tent", "Rooftop Tent", "Not in use yet.", 1],
-  ["tow-strap", "Tow Strap", "One free pull back to the trail with no time penalty."],
-  ["afterburner", "Afterburner", "A jet strapped to the roof. At full throttle it lights and doubles your power and torque.", 0, 1]
+  ["tow-strap", "Tow Strap", "Pulls back to the trail cost no time."],
+  ["afterburner", "Afterburner", "A jet strapped to the roof. At full throttle it lights and doubles your power and torque.", 0, 1],
+  ["nitrous", "Nitrous", "A bottle on the roof. Hit the key for six seconds of half as much power and torque again, then it takes a minute to recharge.", 0, 1],
+  ["thrusters", "Thrusters", "The Tesla Roadster's cold-gas thrusters on any rig. Full throttle fires the rear four; the Thrusters keys hover, jump and flip it.", 0, 1],
+  ["trail-lights", "Trail Lights", "A roof light bar, ditch lights and rock lights in one kit. Switch to night and they light far more of the trail than headlights alone.", 0, 1]
 ].map(g => ({ id: g[0], name: g[1], drive: g[2], off: !!g[3], own: !!g[4] }));   // own: its picture is in this game's art folder, not Mud, Steel, and Glory's   // off: greyed out, waiting for a job that needs no damage
+// Tyre size and lift are not cards: each rig has its own pick (the garage's two scales), carried with the gear as the ids
+// "tire-<inches>", "lift-<inches>" and "eng-<swap id>" so everything the gear reaches (physics, the model, friends online) gets them too.
+export const TIRE_SIZES = [31, 33, 35, 37, 40, 66], LIFTS = [0, 1, 2, 3];
+// Tyre type: what the tread is for. Each row is the grip it has on each ground as a share of an all-terrain's there
+// (ids as in surfaces.js: dirt, rock, sand, mud, snow, grass, gravel, creek bed), `pave` its grip on asphalt as a share
+// of the asphalt's own figure, `sink` how much of the usual settling into soft ground it does (mud, sand, snow), `rr`
+// its rolling drag off pavement, and `ci` what it does to the Crawl Index. The figures are this game's estimates from
+// how such tyres are known to behave: paddles dig in sand and skate on rock, slicks are superb on a dry track and
+// helpless on anything loose or wet.
+export const TREADS = [
+  { id: "at",     name: "All-terrain", short: "A/T",    note: "The all-rounder: fair on everything, best at nothing",                       g: [1, 1, 1, 1, 1, 1, 1, 1],                         pave: 0.8,  sink: [1, 1, 1],       rr: 1,    ci: 0 },
+  { id: "mt",     name: "Mud-terrain", short: "Mud",    note: "Big lugs that clear themselves: far more grip in mud, a little less on rock and pavement", g: [1, 0.95, 1.05, 1.6, 1.1, 1.05, 1, 1.05],  pave: 0.74, sink: [0.55, 0.95, 0.9], rr: 1.08, ci: 12 },
+  { id: "snow",   name: "Studded snow", short: "Snow",  note: "Soft rubber and steel studs: far more grip on snow, less on dry ground",       g: [0.95, 0.9, 0.95, 1, 1.8, 1, 0.95, 1],            pave: 0.72, sink: [1, 1, 0.8],     rr: 1.03, ci: 8 },
+  { id: "sand",   name: "Sand paddles", short: "Sand",  note: "Scoops that throw sand and float on it: superb on dunes, poor on rock and pavement", g: [0.9, 0.75, 1.7, 1.15, 1.05, 0.9, 0.85, 0.9], pave: 0.56, sink: [0.9, 0.4, 0.9],   rr: 1.12, ci: 4 },
+  { id: "street", name: "Street",      short: "Street", note: "Quiet road tyres: good on pavement, soon out of their depth off it",          g: [0.85, 0.9, 0.75, 0.6, 0.7, 0.8, 0.85, 0.8],      pave: 0.95, sink: [1.15, 1.15, 1.1], rr: 0.9,  ci: -8 },
+  { id: "perf",   name: "Performance", short: "Sport",  note: "Sticky summer rubber: strong on pavement, poor on dirt, hopeless in mud and snow", g: [0.72, 0.85, 0.6, 0.45, 0.5, 0.65, 0.72, 0.65], pave: 1.15, sink: [1.25, 1.2, 1.2], rr: 0.92, ci: -14 },
+  { id: "slick",  name: "Slicks",      short: "Slicks", note: "No tread at all: the most grip there is on a dry track, next to none off it",  g: [0.55, 0.8, 0.5, 0.35, 0.4, 0.45, 0.55, 0.5],      pave: 1.45, sink: [1.3, 1.25, 1.3], rr: 0.95, ci: -20 }
+];
+export const TREAD_BY_ID = Object.fromEntries(TREADS.map(t => [t.id, t]));
+// What each rig leaves the factory on. Most are all-terrains; the rest are named here.
+const STOCK_TREAD = { "grave-digger": "mt", "dune-buggy": "sand", "aston-db5": "street", delorean: "street", "audi-quattro-s1": "street", "lancia-delta-s4": "street",
+  "tesla-roadster": "perf", "porsche-gt3-rs": "perf", "corvette-zr1x": "perf", "red-bull-rb1": "slick", cybertruck: "at", "cherry-bomb": "slick", "toyota-supra-mk4": "perf" };
+export function stockTread(rig) { return STOCK_TREAD[rig.id] || "at"; }
+// The tyre type a build carries: "tread-<id>" among its gear ids, else the rig's own. The old Mud Tires and Studded
+// Tires cards still read as those types, so an old save or an old room keeps its tyres.
+export function treadOf(rig, gearIds) {
+  let id = ""; for (const g of gearIds || []) { if (g === "mud-tires") id = id || "mt"; else if (g === "studded-tires") id = id || "snow"; else if (typeof g === "string" && g.slice(0, 6) === "tread-" && TREAD_BY_ID[g.slice(6)]) id = g.slice(6); }
+  return TREAD_BY_ID[id] || TREAD_BY_ID[stockTread(rig)];
+}
+export function tireChoices(rig) { return [...new Set([...TIRE_SIZES, rig.tire])].sort((a, b) => a - b); }
+export function fitOf(gearIds) { let tire = 0, lift = 0; for (const g of gearIds || []) { const m = /^(tire|lift)-(\d+(?:\.\d+)?)$/.exec(g); if (m) { if (m[1] === "tire") tire = Math.max(24, Math.min(66, +m[2])); else lift = Math.max(0, Math.min(3, +m[2])); } } return { tire, lift }; }
+// (a rig can come with gear already fitted, `comes` on its row: it rides along with every build and takes no slot)
+export function fitIds(rig, fit) { const o = []; for (const id of rig.comes || []) o.push(id); if (fit && fit.tire && fit.tire !== rig.tire) o.push("tire-" + fit.tire); if (fit && fit.lift) o.push("lift-" + fit.lift); if (fit && fit.tread && TREAD_BY_ID[fit.tread] && fit.tread !== stockTread(rig)) o.push("tread-" + fit.tread); if (fit && fit.engine && SWAP_BY_ID[fit.engine] && SWAP_BY_ID[fit.engine].own !== rig.id) o.push("eng-" + fit.engine); { const sw = fit && fit.engine && SWAP_BY_ID[fit.engine] && SWAP_BY_ID[fit.engine].own !== rig.id ? SWAP_BY_ID[fit.engine] : null, ev = sw ? sw.lay === "ev" : !!rig.ev; if (fit && !ev) { if (fit.tune > 0) o.push("tune-" + Math.min(3, fit.tune)); const ind = fit.ind || (fit.tune >= 4 ? "sc" : ""); if (IND_BY_ID[ind]) o.push("ind-" + ind); } } return o; }
 export const GEAR_BY_ID = Object.fromEntries(GEAR.map(g => [g.id, g]));
 export const DEFAULT_GEAR = ["winch", "traction-boards", "air-lockers", "shovel", "spotter", "drone-survey"];
 export const GEAR_SLOTS = 6;

@@ -1,13 +1,22 @@
 // A paved circuit: the road surface with its edge lines, kerbs in the corners, guard rails and the start line.
 // The ground under it is already level across the road (tools/rig-hero/bake.py, `paved`); this is what is drawn on it.
 // meta.paved: width (m), y (the road's height at each path point, cm), sections (named parts of the lap).
+// A circuit through a town (Monaco) also has: rail (how far outside the road's edge its barriers stand; 3.3 m if not
+// given), tunnel ([from, to] in metres along the lap), sea (the level of the water), pools (the map's swimming pools).
+export const TUNNEL_H = 5.6;      // road to ceiling, m
 import * as THREE from "../vendor/three.module.min.js";
+import { Street } from "./street.js";
 
 function canvas(w, h, draw) { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d")); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; }
 
 export class Track {
   constructor(scene, world) {
-    const P = world.meta.paved, hw = P.width / 2, n = world.px.length, px = world.px, pz = world.pz, ps = world.ps, Y = (i) => P.y[i] / 100;
+    this.world = world; const P = world.meta.paved, n0 = world.px.length, RO = P.rail ?? 3.3;
+    // a lap meets itself: the road, its kerbs and its rails carry on from the last point of the line to the first
+    const lap = P.loop && Math.hypot(world.px[0] - world.px[n0 - 1], world.pz[0] - world.pz[n0 - 1]) < 30, n = lap ? n0 + 1 : n0;
+    const ext = (a, last) => { if (!lap) return a; const o = new Float32Array(n); o.set(a); o[n0] = last; return o; };
+    const px = ext(world.px, world.px[0]), pz = ext(world.pz, world.pz[0]), ps = ext(world.ps, world.ps[n0 - 1] + Math.hypot(world.px[0] - world.px[n0 - 1], world.pz[0] - world.pz[n0 - 1])), Y = (i) => P.y[i === n0 ? 0 : i] / 100;
+    const HW = i => world.halfAt(i);
     const g = this.group = new THREE.Group(); scene.add(g);
     let seed = 7; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const road = canvas(512, 512, x => {
@@ -31,27 +40,30 @@ export class Track {
     // the way the road points at each path point, and how hard it bends there
     const tx = new Float32Array(n), tz = new Float32Array(n), bend = new Float32Array(n);
     for (let i = 0; i < n; i++) { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), dx = px[b] - px[a], dz = pz[b] - pz[a], l = Math.hypot(dx, dz) || 1; tx[i] = dx / l; tz[i] = dz / l; }
+    if (lap) { const dx = px[1] - px[n0 - 1], dz = pz[1] - pz[n0 - 1], l = Math.hypot(dx, dz) || 1; tx[0] = tx[n0] = dx / l; tz[0] = tz[n0] = dz / l; }
     for (let i = 0; i < n; i++) { const a = Math.max(0, i - 4), b = Math.min(n - 1, i + 4); bend[i] = (tx[a] * tz[b] - tz[a] * tx[b]) / Math.max(1, ps[b] - ps[a]); }
+    // the banking and kerbs the ground was given (world.js _bankInit): the road is laid to the same figures
+    const BK = world.bank, bank = i => BK ? BK.slope[i === n0 ? 0 : i] : 0;
     const CH = 200, posts = [];
     for (let a = 0; a < n - 1; a += CH) {
       const b = Math.min(n - 1, a + CH), m = b - a + 1;
       // road: three points across
       { const pos = new Float32Array(m * 9), uv = new Float32Array(m * 6), idx = [];
-        for (let k = 0; k < m; k++) { const i = a + k, y = Y(i) + 0.07;
-          for (let j = 0; j < 3; j++) { const o = (j - 1) * hw, q = (k * 3 + j); pos[q * 3] = px[i] - tz[i] * o; pos[q * 3 + 1] = y; pos[q * 3 + 2] = pz[i] + tx[i] * o; uv[q * 2] = j / 2; uv[q * 2 + 1] = ps[i] / 9; }
+        for (let k = 0; k < m; k++) { const i = a + k, hw = HW(i), y = Y(i) + 0.07;
+          for (let j = 0; j < 3; j++) { const o = (j - 1) * hw, q = (k * 3 + j); pos[q * 3] = px[i] - tz[i] * o; pos[q * 3 + 1] = y + bank(i) * o; pos[q * 3 + 2] = pz[i] + tx[i] * o; uv[q * 2] = j / 2; uv[q * 2 + 1] = ps[i] / 9; }
           if (k) for (let j = 0; j < 2; j++) { const p = (k - 1) * 3 + j, q = k * 3 + j; idx.push(p, p + 1, q, p + 1, q + 1, q); } }
         this._mesh(pos, uv, idx, 0, true); }
       // guard rails both sides, and kerbs where it bends
       for (const sd of [-1, 1]) {
-        const pos = new Float32Array(m * 6), uv = new Float32Array(m * 4), idx = [], o = sd * (hw + 3.3);
-        const kp = [], ku = [], ki = [];
-        for (let k = 0; k < m; k++) { const i = a + k, x = px[i] - tz[i] * o, z = pz[i] + tx[i] * o, y = Y(i);
+        const pos = new Float32Array(m * 6), uv = new Float32Array(m * 4), idx = [];
+        const kp = [], ku = [], ki = []; let was = false;
+        for (let k = 0; k < m; k++) { const i = a + k, hw = HW(i), o = sd * (hw + RO), x = px[i] - tz[i] * o, z = pz[i] + tx[i] * o, y = Y(i), open = world.pitAt(x, z) >= 0;      // no rail across the mouth of a pit lane
           pos.set([x, y + 0.3, z, x, y + 0.84, z], k * 6); uv.set([ps[i] / 4, 0, ps[i] / 4, 1], k * 4);
-          if (k) { const p = (k - 1) * 2, q = k * 2; idx.push(p, q, p + 1, p + 1, q, q + 1); }
-          if (i % 2 === 0) posts.push(x - tz[i] * sd * 0.08, y + 0.42, z + tx[i] * sd * 0.08);
-          const hard = Math.abs(bend[i]) > 0.0075, v0 = kp.length / 3;
-          { const o1 = sd * (hw - 0.05), o2 = sd * (hw + 0.85); kp.push(px[i] - tz[i] * o1, y + 0.085, pz[i] + tx[i] * o1, px[i] - tz[i] * o2, y + 0.04, pz[i] + tx[i] * o2); ku.push(0, ps[i] / 3, 1, ps[i] / 3);
-            if (k && hard && Math.abs(bend[i - 1]) > 0.0075) ki.push(v0 - 2, v0, v0 - 1, v0 - 1, v0, v0 + 1); }
+          if (k && !open && !was) { const p = (k - 1) * 2, q = k * 2; idx.push(p, q, p + 1, p + 1, q, q + 1); }
+          was = open; if (i % 2 === 0 && !open) posts.push(x - tz[i] * sd * 0.08, y + 0.42, z + tx[i] * sd * 0.08);
+          const hardAt = q => BK ? !!(BK.kerb[q === n0 ? 0 : q] & (sd > 0 ? 2 : 1)) : Math.abs(bend[q]) > 0.0075, hard = hardAt(i), v0 = kp.length / 3;
+          { const o1 = sd * (hw - 0.05), o2 = sd * (hw + 0.85); kp.push(px[i] - tz[i] * o1, y + 0.085 + bank(i) * o1, pz[i] + tx[i] * o1, px[i] - tz[i] * o2, y + 0.075 + bank(i) * o2 + (BK ? 0.05 : 0), pz[i] + tx[i] * o2); ku.push(0, ps[i] / 3, 1, ps[i] / 3);
+            if (k && hard && hardAt(i - 1)) ki.push(v0 - 2, v0, v0 - 1, v0 - 1, v0, v0 + 1); }
         }
         this._mesh(pos, uv, idx, 2, false);
         if (ki.length) this._mesh(new Float32Array(kp), new Float32Array(ku), ki, 1, true);
@@ -62,12 +74,155 @@ export class Track {
       for (let i = 0; i < posts.length / 3; i++) { M.makeTranslation(posts[i * 3], posts[i * 3 + 1], posts[i * 3 + 2]); im.setMatrixAt(i, M); } im.frustumCulled = false; g.add(im); this.posts = im; }
     // the start and finish line: a chequered band across the road
     { const t = canvas(256, 32, x => { for (let i = 0; i < 16; i++) for (let j = 0; j < 2; j++) { x.fillStyle = (i + j) % 2 ? "#111" : "#f2f2ee"; x.fillRect(i * 16, j * 16, 16, 16); } });
-      const i = 3, m = new THREE.Mesh(new THREE.PlaneGeometry(hw * 2, 1.2).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: t, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -7 }));
+      const i = 3, m = new THREE.Mesh(new THREE.PlaneGeometry(HW(3) * 2, 1.2).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: t, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -7 }));
       m.position.set(px[i], Y(i) + 0.085, pz[i]); m.rotation.y = Math.atan2(tx[i], tz[i]); g.add(m); this.mats.push(m.material); }
+    if (P.tunnel) for (const [s0, s1] of P.tunnel) this._tunnel(px, pz, ps, tx, tz, Y, n, s0, s1, HW);
+    if (P.sea != null) this._sea(P.sea, world);
+    if (P.pools) this._pools(P.pools, world);
+    if (P.boats && P.boats.length) this._boats(P.boats, P.sea || 0);
+    if (P.stands) this.street = new Street(this, world, { px, pz, ps, tx, tz, Y, n, HW, RO, bank });
+    else if (P.side && P.side.length) this._side(P.side, world);
+  }
+  update(dt, x, z) { if (this.street) this.street.update(dt, x, z); }
+  // A tunnel: concrete walls just behind the barriers and a ceiling over the road, a lamp strip along each side of the
+  // ceiling, and a portal face at each end. Whatever the map has standing over it starts above the roof (_side, `o`).
+  _tunnel(px, pz, ps, tx, tz, Y, n, s0, s1, HW) {
+    const RO = 0.45 + (this.world.meta.paved.rail ?? 3.3);
+    let a = 0, b = n - 1; while (a < n - 1 && ps[a] < s0) a++; while (b > a && ps[b] > s1) b--;
+    const m = b - a + 1; if (m < 2) return;
+    const H = TUNNEL_H, TOP = H + 0.6;
+    if (!this.tmat) {
+      const conc = canvas(128, 128, x => { let sd = 5; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647; x.fillStyle = "#7c7b76"; x.fillRect(0, 0, 128, 128); for (let i = 0; i < 700; i++) { const v = 100 + R() * 50 | 0; x.fillStyle = "rgba(" + v + "," + v + "," + (v - 4) + ",.3)"; x.fillRect(R() * 128, R() * 128, 2 + R() * 5, 1 + R() * 3); } x.fillStyle = "rgba(40,40,40,.35)"; x.fillRect(0, 0, 128, 3); x.fillRect(0, 0, 3, 128); });
+      conc.wrapS = THREE.RepeatWrapping;
+      this.tmat = [new THREE.MeshStandardMaterial({ map: conc, roughness: 0.92, side: THREE.DoubleSide }), new THREE.MeshBasicMaterial({ color: 0xffe9b8 })];
+      this.mats.push(...this.tmat);
+    }
+    // a ring of eight points at each step: floor edge, wall top inside, and the outside of the box, both sides
+    const ring = [[-1, -0.4], [-1, H], [1, H], [1, -0.4], [-1.08, -0.4], [-1.08, TOP], [1.08, TOP], [1.08, -0.4]];
+    const pos = new Float32Array(m * 8 * 3), uv = new Float32Array(m * 8 * 2), idx = [], lp = [], li = [];
+    for (let k = 0; k < m; k++) { const i = a + k, y = Y(i), half = HW(i) + RO;
+      ring.forEach((q, j) => { const o = q[0] * half, v = k * 8 + j; pos[v * 3] = px[i] - tz[i] * o; pos[v * 3 + 1] = y + q[1]; pos[v * 3 + 2] = pz[i] + tx[i] * o; uv[v * 2] = ps[i] / 6; uv[v * 2 + 1] = j % 4 === 1 || j % 4 === 2 ? 1 : 0; });
+      // the lamp strips: 0.5 m wide, just under the ceiling, lit one metre in two
+      for (const sd of [-1, 1]) { const o1 = sd * (half - 0.9), o2 = sd * (half - 1.4); lp.push(px[i] - tz[i] * o1, y + H - 0.04, pz[i] + tx[i] * o1, px[i] - tz[i] * o2, y + H - 0.04, pz[i] + tx[i] * o2); }
+      if (k) { const p0 = (k - 1) * 8, q0 = k * 8;
+        for (const [u, v] of [[0, 1], [1, 2], [2, 3], [4, 5], [5, 6], [6, 7]]) idx.push(p0 + u, q0 + u, p0 + v, p0 + v, q0 + u, q0 + v);
+        if (k % 3) for (const e of [0, 2]) { const p1 = (k - 1) * 4 + e, q1 = k * 4 + e; li.push(p1, q1, p1 + 1, p1 + 1, q1, q1 + 1); } }
+    }
+    // the portal at each end: the face between the inside and the outside of the box
+    for (const k of [0, m - 1]) { const v = k * 8; for (const [u, w, x2, y2] of [[0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6]]) idx.push(v + u, v + w, v + x2, v + u, v + x2, v + y2); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(pos, 3)); geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+    const me = new THREE.Mesh(geo, this.tmat[0]); me.castShadow = me.receiveShadow = true; this.group.add(me);
+    const lg = new THREE.BufferGeometry(); lg.setAttribute("position", new THREE.Float32BufferAttribute(lp, 3)); lg.setIndex(li);
+    const lm = new THREE.Mesh(lg, this.tmat[1]); this.tmat[1].side = THREE.DoubleSide; this.group.add(lm);
+  }
+  // The sea: level water out to the horizon. The baked ground drops to its bed wherever the map's coastline has sea.
+  _sea(level, world) {
+    const t = canvas(256, 256, x => { let sd = 3; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647; x.fillStyle = "#1d5f7d"; x.fillRect(0, 0, 256, 256); for (let i = 0; i < 1400; i++) { const l = R() < 0.5; x.fillStyle = l ? "rgba(120,190,215,.16)" : "rgba(8,40,66,.18)"; x.fillRect(R() * 256, R() * 256, 6 + R() * 22, 1 + R() * 2); } });
+    t.wrapS = THREE.RepeatWrapping; t.repeat.set(900, 900);
+    const mat = new THREE.MeshStandardMaterial({ map: t, roughness: 0.22, metalness: 0.35 }); this.mats.push(mat);
+    const i = world.px.length >> 1, m = new THREE.Mesh(new THREE.PlaneGeometry(36000, 36000).rotateX(-Math.PI / 2), mat);
+    m.position.set(world.px[i], level, world.pz[i]); m.receiveShadow = true; this.group.add(m);
+  }
+  // Boats at their moorings: one hull shape, drawn once for each [x, z, heading, length] at the water's level. The quays
+  // they lie against are the map's; which berths are taken and by what size of boat is a rule (tools/rig-hero/coast.py).
+  _boats(list, level) {
+    const pos = [], col = [], idx = [];
+    // a deck outline (bow at +z) pushed up between two heights, with a top
+    const slab = (sc, z0, y0, y1, side, top) => { const o = [[-0.5, -0.5], [0.5, -0.5], [0.52, 0.05], [0.3, 0.36], [0, 0.5], [-0.3, 0.36], [-0.52, 0.05]].map(q => [q[0] * 0.27 * sc, q[1] * (sc < 1 ? sc * 0.8 : 1) + z0]), m = o.length, v0 = pos.length / 3;
+      for (const q of o) { pos.push(q[0], y0, q[1], q[0], y1, q[1]); col.push(...side, ...side); }
+      for (let k = 0; k < m; k++) { const a = v0 + k * 2, b = v0 + ((k + 1) % m) * 2; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+      const t0 = pos.length / 3; for (const q of o) { pos.push(q[0], y1, q[1]); col.push(...top); } for (let k = 1; k < m - 1; k++) idx.push(t0, t0 + k + 1, t0 + k); };
+    const white = [0.93, 0.94, 0.95], glass = [0.07, 0.1, 0.14], teak = [0.62, 0.48, 0.33];
+    slab(1, 0, -0.03, 0.075, white, teak); slab(0.74, -0.06, 0.075, 0.135, glass, white); slab(0.5, -0.09, 0.135, 0.185, glass, white);
+    const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.1, side: THREE.DoubleSide }); this.mats.push(mat);
+    const im = new THREE.InstancedMesh(geo, mat, list.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), T = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+    list.forEach((b, k) => { Q.setFromAxisAngle(up, b[2]); S.setScalar(b[3]); T.set(b[0], level, b[1]); M.compose(T, Q, S); im.setMatrixAt(k, M); });
+    im.frustumCulled = false; im.castShadow = true; this.group.add(im);
+  }
+  _pools(list, world) {
+    const mat = new THREE.MeshStandardMaterial({ color: 0x2aa7c9, roughness: 0.15, metalness: 0.2, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); this.mats.push(mat);
+    const pos = [], idx = [];
+    for (const p of list) { let y = -Infinity; for (const q of p) y = Math.max(y, world.height(q[0], q[1])); if (!isFinite(y)) continue;
+      const v0 = pos.length / 3, tri = THREE.ShapeUtils.triangulateShape(p.map(q => new THREE.Vector2(q[0], q[1])), []);
+      for (const q of p) pos.push(q[0], y + 0.12, q[1]); for (const t of tri) idx.push(v0 + t[2], v0 + t[1], v0 + t[0]); }
+    if (!idx.length) return;
+    const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+    const me = new THREE.Mesh(geo, mat); mat.side = THREE.DoubleSide; me.receiveShadow = true; this.group.add(me);
+  }
+  // What stands beside the road, from the map (tools/rig-hero/trackside.py): buildings as their own footprints pushed up
+  // to their height, grandstands as banks of seats under a roof facing the road, open roofs on posts.
+  _side(list, world) {
+    let seed = 11; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const wall = canvas(256, 256, x => {
+      x.fillStyle = "#cfc8ba"; x.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 900; i++) { const v = 150 + R() * 70 | 0; x.fillStyle = "rgba(" + v + "," + (v - 4) + "," + (v - 12) + ",.25)"; x.fillRect(R() * 256, R() * 256, 2 + R() * 6, 1 + R() * 3); }
+      for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) { const wx = 14 + c * 64, wy = 26 + r * 128; x.fillStyle = "#26303a"; x.fillRect(wx, wy, 36, 62); x.fillStyle = "rgba(150,190,220,.35)"; x.fillRect(wx + 3, wy + 3, 14, 56); x.fillStyle = "#8d877b"; x.fillRect(wx - 3, wy + 62, 42, 5); }
+      x.fillStyle = "rgba(60,50,40,.35)"; x.fillRect(0, 244, 256, 12);
+    });
+    wall.wrapS = THREE.RepeatWrapping;
+    const seats = canvas(256, 256, x => {
+      x.fillStyle = "#7d8088"; x.fillRect(0, 0, 256, 256);
+      const cols = ["#c9302b", "#2c5fa8", "#e8e6df", "#d9a233", "#2e7d4f", "#1b1d22", "#e07a2e"];
+      // rows of seats, most with someone in them
+      for (let r = 0; r < 16; r++) for (let c = 0; c < 32; c++) { const full = R() < 0.72; x.fillStyle = full ? cols[R() * cols.length | 0] : "#4a4d55"; x.fillRect(c * 8 + 1, r * 16 + 5, 6, 8); if (full) { x.fillStyle = ["#e8c4a0", "#c99873", "#8a5a3c", "#f0d2b6"][R() * 4 | 0]; x.fillRect(c * 8 + 2, r * 16 + 1, 4, 4); } }
+    });
+    seats.wrapS = THREE.RepeatWrapping;
+    const mats = [new THREE.MeshStandardMaterial({ map: wall, roughness: 0.9, vertexColors: true }), new THREE.MeshStandardMaterial({ map: seats, roughness: 0.85 }), new THREE.MeshStandardMaterial({ roughness: 0.6, metalness: 0.25, vertexColors: true, side: THREE.DoubleSide })];
+    this.mats.push(...mats);
+    const B = [0, 1, 2].map(() => ({ pos: [], uv: [], col: [], idx: [] }));
+    const quad = (b, p, u, c) => { const v0 = b.pos.length / 3; b.pos.push(...p); b.uv.push(...u); for (let i = 0; i < 4; i++) b.col.push(...c); b.idx.push(v0, v0 + 1, v0 + 2, v0, v0 + 2, v0 + 3); };
+    const tints = [[1, 1, 1], [0.93, 0.86, 0.76], [0.82, 0.85, 0.88], [0.96, 0.9, 0.82], [0.78, 0.74, 0.7], [0.9, 0.78, 0.66]], roofs = [[0.36, 0.2, 0.17], [0.24, 0.25, 0.28], [0.42, 0.26, 0.2], [0.3, 0.31, 0.33]];
+    const box = (b, cx, cz, ax, az, l, wd, y0, y1, c) => {      // an upright post or beam: centre, long axis, length, width
+      const bx = -az, bz = ax, hl = l / 2, hw2 = wd / 2, P = (i, j) => [cx + ax * hl * i + bx * hw2 * j, cz + az * hl * i + bz * hw2 * j];
+      const q = [P(-1, -1), P(1, -1), P(1, 1), P(-1, 1)];
+      for (let k = 0; k < 4; k++) { const a = q[k], d = q[(k + 1) % 4]; quad(b, [a[0], y0, a[1], d[0], y0, d[1], d[0], y1, d[1], a[0], y1, a[1]], [0, 0, 1, 0, 1, 1, 0, 1], c); }
+      quad(b, [q[0][0], y1, q[0][1], q[1][0], y1, q[1][1], q[2][0], y1, q[2][1], q[3][0], y1, q[3][1]], [0, 0, 1, 0, 1, 1, 0, 1], c);
+    };
+    for (const it of list) {
+      const p = it.p, m = p.length; let cx = 0, cz = 0; for (const q of p) { cx += q[0]; cz += q[1]; } cx /= m; cz /= m;
+      let y0 = Infinity, yT = -Infinity; for (const q of p) { const y = world.height(q[0], q[1]); if (y < y0) y0 = y; if (y > yT) yT = y; } if (!isFinite(y0)) continue;
+      const tint = tints[R() * tints.length | 0], roof = roofs[R() * roofs.length | 0];
+      if (it.k === "b") {
+        const top = yT + it.h, floors = Math.max(1, Math.round(it.h / 3.2));
+        for (let k = 0; k < m; k++) { const a = p[k], d = p[(k + 1) % m], len = Math.hypot(d[0] - a[0], d[1] - a[1]), u = Math.max(1, Math.round(len / 9));
+          quad(B[0], [a[0], y0 - 1.5, a[1], d[0], y0 - 1.5, d[1], d[0], top, d[1], a[0], top, a[1]], [0, 0, u, 0, u, floors / 2, 0, floors / 2], tint); }
+        const tri = THREE.ShapeUtils.triangulateShape(p.map(q => new THREE.Vector2(q[0], q[1])), []), v0 = B[2].pos.length / 3;
+        for (const q of p) { B[2].pos.push(q[0], top + 0.05, q[1]); B[2].uv.push(0, 0); B[2].col.push(...roof); }
+        for (const t of tri) B[2].idx.push(v0 + t[0], v0 + t[1], v0 + t[2]);
+        continue;
+      }
+      // the footprint's long side, and which long side looks at the road
+      let ax = 1, az = 0, best = 0; for (let k = 0; k < m; k++) { const a = p[k], d = p[(k + 1) % m], l = Math.hypot(d[0] - a[0], d[1] - a[1]); if (l > best) { best = l; ax = (d[0] - a[0]) / l; az = (d[1] - a[1]) / l; } }
+      let bx = -az, bz = ax, l0 = Infinity, l1 = -Infinity, w0 = Infinity, w1 = -Infinity;
+      for (const q of p) { const u = (q[0] - cx) * ax + (q[1] - cz) * az, v = (q[0] - cx) * bx + (q[1] - cz) * bz; if (u < l0) l0 = u; if (u > l1) l1 = u; if (v < w0) w0 = v; if (v > w1) w1 = v; }
+      const i = world.nearestOnPath(cx, cz), toRoad = (world.px[i] - cx) * bx + (world.pz[i] - cz) * bz;
+      if (toRoad < 0) { bx = -bx; bz = -bz; const t = w0; w0 = -w1; w1 = -t; }      // now +b looks at the road
+      const len = l1 - l0, dep = w1 - w0, mx = cx + ax * (l0 + l1) / 2, mz = cz + az * (l0 + l1) / 2, at = (u, v) => [mx + ax * u + bx * v, mz + az * u + bz * v];
+      const grey = [0.5, 0.52, 0.55], steel = [0.62, 0.64, 0.67];
+      if (it.k === "roof") {
+        const top = yT + it.h, q = [at(-len / 2, w0), at(len / 2, w0), at(len / 2, w1), at(-len / 2, w1)];
+        quad(B[2], [q[0][0], top, q[0][1], q[1][0], top, q[1][1], q[2][0], top, q[2][1], q[3][0], top, q[3][1]], [0, 0, 1, 0, 1, 1, 0, 1], roof);
+        for (const u of [-1, 1]) for (const v of [w0 + 0.3, w1 - 0.3]) { const c = at(u * (len / 2 - 0.3), v); box(B[2], c[0], c[1], ax, az, 0.25, 0.25, y0 - 1, top, steel); }
+        continue;
+      }
+      // a grandstand: the seats climb away from the road, a wall behind and at each end, a roof on posts over the back half
+      const h = Math.max(5, it.h), front = w1, back = w0, lo = yT + 1.1, hi = yT + h * 0.72, rows = Math.max(4, Math.round(dep / 0.85)), reps = Math.max(1, Math.round(len / 16));
+      { const a = at(-len / 2, front), b2 = at(len / 2, front), c = at(len / 2, back), d = at(-len / 2, back);
+        quad(B[1], [a[0], lo, a[1], b2[0], lo, b2[1], c[0], hi, c[1], d[0], hi, d[1]], [0, 0, reps, 0, reps, rows / 16, 0, rows / 16], [1, 1, 1]);
+        quad(B[2], [a[0], y0 - 1.5, a[1], b2[0], y0 - 1.5, b2[1], b2[0], lo, b2[1], a[0], lo, a[1]], [0, 0, 1, 0, 1, 1, 0, 1], grey);             // the front wall
+        quad(B[2], [d[0], y0 - 1.5, d[1], c[0], y0 - 1.5, c[1], c[0], hi + 1.1, c[1], d[0], hi + 1.1, d[1]], [0, 0, 1, 0, 1, 1, 0, 1], grey);     // the back wall
+        for (const [e, f] of [[a, d], [b2, c]]) { const v0 = B[2].pos.length / 3; B[2].pos.push(e[0], y0 - 1.5, e[1], f[0], y0 - 1.5, f[1], f[0], hi + 1.1, f[1], e[0], lo, e[1]); B[2].uv.push(0, 0, 1, 0, 1, 1, 0, 1); for (let k = 0; k < 4; k++) B[2].col.push(...grey); B[2].idx.push(v0, v0 + 1, v0 + 2, v0, v0 + 2, v0 + 3); }
+        const top = yT + h, r0 = at(-len / 2 - 0.4, back - 0.5), r1 = at(len / 2 + 0.4, back - 0.5), r2 = at(len / 2 + 0.4, front * 0.35 + back * 0.65 + dep * 0.55), r3 = at(-len / 2 - 0.4, front * 0.35 + back * 0.65 + dep * 0.55);
+        quad(B[2], [r0[0], top, r0[1], r1[0], top, r1[1], r2[0], top + 1.2, r2[1], r3[0], top + 1.2, r3[1]], [0, 0, 1, 0, 1, 1, 0, 1], roof);
+        const np = Math.max(2, Math.round(len / 9) + 1); for (let k = 0; k < np; k++) { const c2 = at(-len / 2 + len * k / (np - 1), back + 0.2); box(B[2], c2[0], c2[1], ax, az, 0.3, 0.3, hi, top, steel); }
+      }
+    }
+    B.forEach((b, k) => { if (!b.idx.length) return; const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(b.pos, 3)); geo.setAttribute("uv", new THREE.Float32BufferAttribute(b.uv, 2)); if (k !== 1) geo.setAttribute("color", new THREE.Float32BufferAttribute(b.col, 3)); geo.setIndex(b.idx); geo.computeVertexNormals(); const me = new THREE.Mesh(geo, mats[k]); me.castShadow = me.receiveShadow = true; if (k === 0) mats[k].side = THREE.DoubleSide; if (k === 1) mats[k].side = THREE.DoubleSide; this.group.add(me); });
   }
   _mesh(pos, uv, idx, mat, shadow) {
     const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(pos, 3)); geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
     const m = new THREE.Mesh(geo, this.mats[mat]); m.receiveShadow = shadow; this.group.add(m);
   }
-  dispose() { this.group.traverse(o => { if (o.geometry) o.geometry.dispose(); }); for (const m of this.mats) { if (m.map) m.map.dispose(); m.dispose(); } this.group.removeFromParent(); }
+  dispose() { if (this.street) this.street.dispose(); this.group.traverse(o => { if (o.geometry) o.geometry.dispose(); }); for (const m of this.mats) { if (m.map) m.map.dispose(); m.dispose(); } this.group.removeFromParent(); }
 }

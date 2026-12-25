@@ -80,20 +80,39 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .trail .foot { margin-top: auto; display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 .medal { font: 700 13px var(--display); letter-spacing: .08em; text-transform: uppercase; padding: 3px 8px; border-radius: 99px; border: 1px solid currentColor; }
 .medal.gold { color: #f2c14e; } .medal.silver { color: #cfd4d8; } .medal.bronze { color: #cf8a52; }
-.garage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.garage { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
 .rig-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
 .card-pick { appearance: none; padding: 0; background: #1d1812; border: 2px solid transparent; border-radius: 8px; overflow: hidden; cursor: pointer; color: var(--bone); text-align: left; display: flex; flex-direction: column; }
 .card-pick img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; display: block; }
 .card-pick span { padding: 6px 8px 7px; font: 600 14px/1.15 var(--display); letter-spacing: .03em; text-transform: uppercase; }
 .card-pick[aria-pressed="true"] { border-color: var(--amber); }
-.rig-detail { padding: 14px; display: flex; flex-direction: column; gap: 10px; position: sticky; top: 0; }
+.rig-detail { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
 .rig-detail img { width: 100%; border-radius: 6px; aspect-ratio: 16 / 9; object-fit: cover; }
 .rig-detail h3 { font-size: 28px; }
+.rig-pic { position: sticky; top: 0; z-index: 3; width: min(100%, 34vh * 16 / 9, 760px); margin: 0 auto; border-radius: 8px; overflow: hidden; aspect-ratio: 16 / 9; background: #15120d; border: 1px solid var(--line); box-shadow: 0 8px 18px rgba(0, 0, 0, .55); flex: none; } .rig-pic img { position: absolute; inset: 0; height: 100%; }
+.rig-live { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; } .rig-live[hidden] { display: none; }
 .stat { display: grid; grid-template-columns: 96px 1fr 62px; gap: 8px; align-items: center; font-size: 14px; color: var(--dim); font-variant-numeric: tabular-nums; }
 .stat b { color: var(--bone); text-align: right; font-weight: 600; }
 .meter { height: 8px; border-radius: 99px; background: rgba(241, 232, 214, .14); overflow: hidden; }
 .meter i { display: block; height: 100%; width: 0; background: var(--amber); border-radius: 99px; }
 .meter.warn i { background: #e58a3a; } .meter.bad i { background: var(--rust); }
+/* the garage's tyre and lift scales: a row of keys each, the one fitted lit amber, stock marked */
+.fit { padding: 12px 14px; display: flex; flex-direction: column; gap: 12px; }
+.fit-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.fit-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; } .fit-head h3 { margin: 0; }
+.fit-keys { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; padding: 4px; border-radius: 10px; background: #14110d; border: 1px solid var(--line); }
+.fit-key { appearance: none; min-height: 48px; padding: 5px 2px; border: 1px solid transparent; border-radius: 7px; background: #241e16; color: var(--bone); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; touch-action: manipulation; }
+.fit-key b { font: 700 19px/1 var(--display); letter-spacing: .02em; } .fit-key small { font: 600 10.5px/1.1 var(--display); letter-spacing: .08em; text-transform: uppercase; color: #cdbf9f; }
+.fit-key[aria-checked="true"] { background: var(--amber); color: #1b1408; border-color: #ffd98c; } .fit-key[aria-checked="true"] small { color: #3a2a0c; }
+/* the engine scale has more steps and longer names: three to a row (more on a wide screen), still in order of horsepower */
+.fit-keys.fit-eng { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); } .fit-eng .fit-key b { font-size: 15px; }
+@media (min-width: 700px) { .fit-keys.fit-eng { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+/* the dyno sheet under the engine scale: torque amber, horsepower light, peaks dotted */
+.dyno { display: flex; flex-direction: column; gap: 6px; } .dyno svg { width: 100%; height: auto; display: block; background: #14110d; border: 1px solid var(--line); border-radius: 10px; }
+.dyno path { fill: none; stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; } .dyno .tq { stroke: var(--amber); } .dyno .hp { stroke: #f1e9d6; } .dyno circle.tq { fill: var(--amber); stroke: #14110d; stroke-width: 1.5; } .dyno circle.hp { fill: #f1e9d6; stroke: #14110d; stroke-width: 1.5; }
+.dyno line.g { stroke: #3a3126; stroke-width: 1; } .dyno text { fill: #cdbf9f; font: 600 9.5px var(--display); letter-spacing: .04em; }
+.dyno-key { display: flex; flex-wrap: wrap; gap: 4px 16px; font: 700 14px/1.2 var(--display); letter-spacing: .03em; color: var(--bone); } .dyno-key i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; } .dyno-key .hp i { background: #f1e9d6; } .dyno-key .tq i { background: var(--amber); }
+.fit-key:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 .gear-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .gear-pick { flex-direction: row; align-items: stretch; }
 .gear-pick img { width: 58px; height: auto; aspect-ratio: 1; flex: none; }
@@ -124,11 +143,6 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .keys-help kbd { font: 600 12px var(--body); background: rgba(241, 232, 214, .12); border-radius: 4px; padding: 1px 6px; color: var(--bone); }
 
 /* ---- driving screen */
-#hud { position: fixed; inset: 0; pointer-events: none; font-variant-numeric: tabular-nums; }
-#hud[hidden] { display: none; }
-#hud > * { pointer-events: auto; position: absolute; }
-.hud-top { top: calc(8px + var(--safe-t)); left: calc(8px + var(--safe-l)); right: calc(8px + var(--safe-r)); display: flex; gap: 8px; align-items: flex-start; pointer-events: none !important; }
-.hud-top > * { pointer-events: auto; }
 .trailbox { padding: 4px 8px 5px; min-width: 0; flex: 1; max-width: 290px; }
 .t-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .t-skip { flex: none; font: 700 11px/1 var(--display); letter-spacing: .04em; text-transform: uppercase; color: var(--ink); background: var(--amber); border: 0; border-radius: 6px; padding: 6px 8px; min-height: 26px; cursor: pointer; }
@@ -150,21 +164,14 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .s-time { font: 700 15px/1 var(--display); } .s-pts { font: 600 11px var(--display); color: var(--amber); text-align: right; letter-spacing: .04em; }
 .s-dmg { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: center; font-size: 12px; color: var(--dim); min-width: 150px; }
 .pause { flex: none; }
-.hint { left: 50%; top: calc(92px + var(--safe-t)); transform: translate(-50%, -8px); max-width: min(560px, calc(100% - 24px)); background: rgba(20, 17, 13, .9); border: 1px solid var(--amber); border-radius: 8px; padding: 8px 14px; font-size: 15px; text-align: center; opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none !important; }
-.hint.show { opacity: 1; transform: translate(-50%, 0); }
-.banner { left: 50%; top: 30%; transform: translate(-50%, -50%); text-align: center; opacity: 0; pointer-events: none !important; text-shadow: 0 2px 16px rgba(0, 0, 0, .8); width: calc(100% - 32px); }
-.banner b { display: block; font: 700 clamp(30px, min(8vw, 13vh), 68px)/1 var(--display); text-transform: uppercase; letter-spacing: .04em; }
-.banner span { font: 600 clamp(15px, 3vw, 20px) var(--display); letter-spacing: .1em; text-transform: uppercase; color: var(--amber); }
-.banner.show { animation: banner 3.6s ease-out both; }
 @keyframes banner { 0% { opacity: 0; } 10% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
-.tele { right: calc(8px + var(--safe-r)); bottom: calc(8px + var(--safe-b)); padding: 8px 12px; display: grid; grid-template-columns: auto auto; gap: 4px 12px; align-items: center; min-width: 190px; }
+.tele { padding: 8px 12px; display: grid; grid-template-columns: auto auto; gap: 4px 12px; align-items: center; min-width: 190px; }
 .spd { display: flex; align-items: baseline; gap: 5px; }
 .speed { font: 700 46px/0.9 var(--display); min-width: 1.6ch; text-align: right; } .unit { font: 600 13px var(--display); color: var(--dim); letter-spacing: .08em; text-transform: uppercase; }
 .range { font: 700 17px var(--display); letter-spacing: .05em; color: var(--amber); text-align: right; }
-.rpm { grid-column: 1 / -1; height: 6px; border-radius: 99px; background: rgba(241, 232, 214, .14); overflow: hidden; } .rpm i { display: block; height: 100%; background: var(--bone); } .rpm.red i { background: var(--rust); }
 .tires { position: relative; width: 44px; height: 54px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px 20px; }
 .tires i { display: block; border-radius: 3px; background: color-mix(in srgb, var(--pine) calc(var(--load, .5) * 100%), #3a352c); border: 1px solid rgba(0, 0, 0, .4); }
-.tires i.airb { background: transparent; border: 1px dashed var(--dim); } .tires i.spin { background: var(--rust); } .tires i.sunk { background: var(--tS); } .tires i.flat { background: #111; border-color: var(--rust); }
+.tires i.airb { background: transparent; border: 1.5px solid var(--amber); box-shadow: 0 0 6px var(--amber); } .tires i.spin { background: #e2452c; box-shadow: 0 0 6px #e2452c; } .tires i.sunk { background: var(--tS); } .tires i.flat { background: #111; border-color: var(--rust); }
 .tires .ax { position: absolute; left: 12px; right: 12px; height: 3px; background: #4a4438; border-radius: 2px; } .tires .ax.f { top: 9px; } .tires .ax.r { bottom: 9px; } .tires .ax.on { background: var(--amber); box-shadow: 0 0 6px var(--amber); }
 .tilt { display: flex; flex-direction: column; gap: 2px; font: 600 14px var(--display); letter-spacing: .04em; color: var(--dim); text-align: right; } .tilt .hot { color: var(--rust); }
 .ground { grid-column: 1 / -1; font-size: 12px; color: var(--dim); text-align: right; }
@@ -231,11 +238,9 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .terr-ring { fill: #fffaf0; stroke: var(--park); stroke-width: 1.6; } .terr-ic { fill: none; stroke: var(--park); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; } .terr-lbl { font-size: 10.5px; fill: var(--dash-ink); font-weight: 800; }
 .d-mode[aria-checked="true"] { background: linear-gradient(180deg, var(--park-hi), var(--park-deep)); box-shadow: inset 0 0 0 1px var(--lamp), 0 0 8px rgba(255, 178, 46, .4); }
 .d-mode[aria-checked="true"]::after { background: var(--lamp); box-shadow: 0 0 6px var(--lamp); } .d-mode[aria-checked="true"] .terr-lbl { fill: var(--ivory); }
-.actions { right: calc(8px + var(--safe-r)); bottom: calc(150px + var(--safe-b)); display: flex; flex-direction: column; gap: 5px; align-items: flex-end; }
 .actions .key { min-height: 34px; padding: 6px 10px; font-size: 14px; background: var(--panel); }
 .actions .key[aria-pressed="true"] { background: var(--amber); }
 .acts-off .actions .key:not(.acts-fold) { display: none; }
-.touch.acts-off .actions { left: auto; justify-content: flex-end; }
 .steer, .pedals { display: none; }
 
 /* ---- phones and tablets */
@@ -256,42 +261,22 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .pedal.brake .pedal-fill { background: var(--bone); }
 .pedal.down { color: #1b1408; border-color: var(--bone); }
 .pedal.gas.down { color: var(--bone); text-shadow: 0 1px 2px #000; }
-.touch .tele { bottom: auto; top: calc(74px + var(--safe-t)); right: calc(8px + var(--safe-r)); min-width: 0; padding: 6px 9px; }
+.touch .tele { min-width: 0; }
 .touch .speed { font-size: 24px; }
 /* on a phone the gauges are one short strip, so the trail ahead stays in view */
 .touch .tele { grid-template-columns: auto auto auto auto; gap: 2px 8px; padding: 4px 8px; }
 .touch .tele .rpm, .touch .tele .ground, .touch .tele .unit { display: none; }
 .touch .range { font-size: 13px; } .touch .tilt { font-size: 11px; gap: 0; }
-.touch .tires { width: 26px; height: 32px; gap: 8px 12px; } .touch .tires .ax { left: 7px; right: 7px; height: 2px; } .touch .tires .ax.f { top: 5px; } .touch .tires .ax.r { bottom: 5px; }
-.touch .dash { left: calc(6px + var(--safe-l)); right: calc(6px + var(--safe-r)); width: auto; bottom: calc(140px + var(--safe-b)); grid-template-rows: 58px 44px; padding: 4px; }
-.touch .actions { bottom: calc(256px + var(--safe-b)); flex-direction: row; flex-wrap: wrap; flex-wrap: nowrap; justify-content: space-between; max-width: 100%; left: calc(6px + var(--safe-l)); right: calc(6px + var(--safe-r)); gap: 4px; }
-/* more keys than the row holds (a convoy, a winch, Change rig): the row slides sideways and the fold key stays in reach */
-.touch .actions { overflow-x: auto; scrollbar-width: none; touch-action: pan-x; } .touch .actions::-webkit-scrollbar { display: none; }
-.touch .actions .key { flex: 0 0 auto; } .touch .actions .acts-fold { position: sticky; right: 0; }
-.touch .dash-show { left: calc(10px + var(--safe-l)); bottom: calc(106px + var(--safe-b)); }
-.touch.dash-off .actions { bottom: calc(148px + var(--safe-b)); left: auto; max-width: 62%; flex-wrap: wrap; justify-content: flex-end; }
+.touch .tires { width: 30px; height: 36px; gap: 8px 12px; } .touch .tires .ax { left: 7px; right: 7px; height: 2px; } .touch .tires .ax.f { top: 5px; } .touch .tires .ax.r { bottom: 5px; }
+.touch .dash { width: auto; grid-template-rows: 58px 44px; padding: 4px; }
 .touch .actions .key { padding: 6px 7px; font-size: 13px; letter-spacing: .03em; min-height: 36px; flex: 0 1 auto; }
-.touch .hint { top: calc(130px + var(--safe-t)); font-size: 14px; }
-@media (orientation: portrait) { .touch .banner { top: 44%; } }
 @media (max-width: 760px) {
   .hero { grid-template-columns: 1fr; } .garage { grid-template-columns: 1fr; } .rig-detail { position: static; }
   .next-up { grid-template-columns: 96px 1fr; } .next-up img { width: 96px; height: 60px; } .next-up .key { grid-column: 1 / -1; }
   .stats { min-width: 0; } .s-dmg { min-width: 110px; } .t-name { font-size: 16px; }
 }
 /* phones on their side: keep the middle of the screen clear */
-@media (orientation: landscape) and (max-height: 520px) {
-  .touch .steer { --k: 54px; height: 70px; width: min(30vw, 200px); } .touch .steer i { width: 54px; height: 54px; margin: -27px; }
-  .pedal { height: 76px; width: 72px; } .pedal.gas { height: 92px; }
-  .touch .tele { top: calc(8px + var(--safe-t)); right: calc(250px + var(--safe-r)); grid-template-columns: auto auto auto auto; }
-  .touch .tele .rpm, .touch .tele .ground { display: none; }
-  .touch .dash { right: auto; width: min(400px, 47%); bottom: calc(90px + var(--safe-b)); grid-template-rows: 50px 38px; gap: 3px; padding: 3px; }
-  .touch .dash-show { bottom: calc(90px + var(--safe-b)); }
-  .touch .actions, .touch.dash-off .actions { left: auto; bottom: calc(112px + var(--safe-b)); max-width: 44%; flex-wrap: wrap; justify-content: flex-end; }
-  .touch .hint { top: calc(84px + var(--safe-t)); font-size: 13px; padding: 5px 12px; max-width: 46%; }
-  .banner { top: 46%; }
-  .trailbox { max-width: 250px; }
-}
-@media (prefers-reduced-motion: reduce) { .tc-knob, .needle, .cr-ring, .d-sw, .sway-left, .sway-right { transition: none; } .banner.show { animation-duration: 3.6s; animation-timing-function: step-end; } .hint { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .tc-knob, .needle, .cr-ring, .d-sw, .sway-left, .sway-right { transition: none; } .banner.show { animation-timing-function: step-end; } .hint { transition: none; } }
 
 /* convoy rig picker on the rig screen */
 .convoy-pick { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 14px; }
@@ -345,30 +330,25 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .log-flex { color: var(--amber); }
 
 /* Q Branch and the Tumbler's weapons: a panel of small keys beside the action column, and the tracking map */
-.gadgets { right: calc(150px + var(--safe-r)); bottom: calc(150px + var(--safe-b)); display: grid; grid-template-columns: 1fr 1fr; gap: 5px; max-width: min(250px, calc(100vw - 170px)); padding: 6px; border-radius: 10px; background: rgba(16, 14, 11, .72); border: 1px solid var(--line); }
-.gadgets[hidden], .tracker[hidden] { display: none; }
+.gadgets[hidden] { display: none; }
 .gadgets .key { min-height: 34px; padding: 6px 8px; font-size: 13px; letter-spacing: .03em; background: var(--panel); }
 .gadgets .key[aria-pressed="true"] { background: var(--amber); }
-.tracker { left: calc(8px + var(--safe-l)); top: calc(96px + var(--safe-t)); width: 110px; height: 110px; pointer-events: none !important; }
-/* on a phone the action keys run in a row above the rig controls: the panel opens above that row */
-.touch .gadgets { right: auto; left: calc(6px + var(--safe-l)); bottom: calc(298px + var(--safe-b)); max-width: min(250px, calc(100vw - 12px)); }
-.touch.dash-off .gadgets { left: auto; right: calc(6px + var(--safe-r)); bottom: calc(236px + var(--safe-b)); }
-@media (max-height: 500px) { .gadgets { grid-template-columns: repeat(5, auto); max-width: none; } .touch .gadgets, .touch.dash-off .gadgets { left: auto; right: calc(6px + var(--safe-r)); bottom: calc(200px + var(--safe-b)); max-width: none; } .gadgets .key { font-size: 12px; padding: 6px 6px; } .tracker { top: calc(64px + var(--safe-t)); width: 90px; height: 90px; } }
 
 /* The drag strip: distance keys and Start along the top, the start lights, and the time slip. */
 .is-drag .trailbox, .no-drag { display: none !important; }
-.dragbar { left: calc(8px + var(--safe-l)); top: calc(8px + var(--safe-t)); display: flex; gap: 5px; padding: 5px; border-radius: 10px; background: rgba(16, 14, 11, .72); border: 1px solid var(--line); }
+.dragbar { display: flex; gap: 5px; padding: 5px; border-radius: 10px; background: rgba(16, 14, 11, .72); border: 1px solid var(--line); min-width: 0; }
 .dragbar .key { min-height: 34px; min-width: 46px; padding: 6px 9px; font-size: 13px; letter-spacing: .03em; background: var(--panel); white-space: nowrap; }
 .dragbar .key[aria-pressed="true"] { background: var(--amber); color: #14110d; }
 .dragbar .key-go { background: var(--amber); color: #14110d; font-weight: 700; min-width: 68px; }
 .dragbar .key:disabled { opacity: .45; }
-.dragtree { left: 50%; top: calc(122px + var(--safe-t)); transform: translateX(-50%); display: flex; gap: 9px; padding: 8px 12px; border-radius: 22px; background: rgba(10, 9, 8, .86); border: 1px solid var(--line); pointer-events: none !important; }
+.dragtree { display: flex; align-items: center; gap: 9px; padding: 5px 10px; border-radius: 22px; background: rgba(10, 9, 8, .86); border: 1px solid var(--line); pointer-events: none !important; }
+.dragbar.lit .key:not(.key-go) { display: none; }
 .dragtree[hidden], .dragslip[hidden] { display: none; }
 .dragtree i { width: 22px; height: 22px; border-radius: 50%; background: #2a2622; box-shadow: inset 0 0 0 2px #14110d; }
 .dragtree i.a.on { background: #ffb21a; box-shadow: 0 0 14px #ffb21a; }
 .dragtree i.g.on { background: #2cff5a; box-shadow: 0 0 16px #2cff5a; }
 .dragtree i.r.on { background: #ff3a2a; box-shadow: 0 0 16px #ff3a2a; }
-.dragslip { left: 50%; top: calc(170px + var(--safe-t)); transform: translateX(-50%); width: min(350px, calc(100% - 20px)); padding: 10px 12px; border-radius: 10px; background: rgba(20, 17, 13, .93); border: 1px solid var(--amber); font-size: 14px; }
+.dragslip { position: absolute; z-index: 8; left: 50%; top: calc(170px + var(--safe-t)); transform: translateX(-50%); width: min(350px, calc(100vw - 20px)); padding: 10px 12px; border-radius: 10px; background: rgba(20, 17, 13, .93); border: 1px solid var(--amber); font-size: 14px; pointer-events: auto; }
 .dragslip h4 { margin: 0 0 6px; font: 700 17px var(--display); letter-spacing: .08em; text-transform: uppercase; color: var(--amber); }
 .dragslip .rows { display: grid; grid-template-columns: minmax(0, 1.5fr) auto auto auto; gap: 3px 10px; align-items: baseline; }
 .dragslip .rows .h { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; opacity: .75; }
@@ -376,7 +356,33 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .dragslip .rows .big { font-weight: 700; font-size: 16px; }
 .dragslip p { margin: 6px 0 0; }
 .dragslip .win { font-weight: 700; color: var(--amber); }
-@media (max-height: 500px) { .dragtree { top: calc(52px + var(--safe-t)); } .dragslip { top: calc(52px + var(--safe-t)); } }
+/* The freestyle arena: Start, the score and the clock along the top, the trick just landed, and the score card. */
+.is-arena .trailbox, .is-arena .s-pts { display: none !important; }
+.arenabar { left: calc(8px + var(--safe-l)); top: calc(8px + var(--safe-t)); display: flex; align-items: center; gap: 8px; padding: 5px 10px 5px 5px; border-radius: 10px; background: rgba(16, 14, 11, .72); border: 1px solid var(--line); }
+.arenabar .key-go { min-height: 34px; min-width: 62px; padding: 6px 10px; font-size: 13px; font-weight: 700; background: var(--amber); color: #14110d; white-space: nowrap; }
+.arenabar.live .key-go { background: var(--panel); color: inherit; }
+.arenabar .a-read { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
+.arenabar .a-score { font: 700 22px var(--display); letter-spacing: .04em; min-width: 3ch; text-align: right; }
+.arenabar .a-mult { font: 700 15px var(--display); color: var(--amber); }
+.arenabar .a-mult:empty { display: none; }
+.arenabar .a-time { font-size: 14px; font-variant-numeric: tabular-nums; opacity: .9; }
+.arenabar:not(.live) .a-read { display: none; }
+.arenacall { left: 50%; top: calc(176px + var(--safe-t)); transform: translateX(-50%); display: flex; align-items: baseline; gap: 10px; padding: 6px 14px; border-radius: 10px; background: rgba(16, 14, 11, .8); border: 1px solid var(--line); white-space: nowrap; opacity: 0; pointer-events: none !important; }
+.arenacall b { font: 700 19px var(--display); letter-spacing: .06em; text-transform: uppercase; }
+.arenacall span { font-weight: 700; color: var(--amber); }
+.arenacall.big { border-color: var(--amber); }
+.arenacall.big b { font-size: 24px; color: var(--amber); }
+.arenacall.show { animation: arenacall 2.2s ease-out both; }
+@keyframes arenacall { 0% { opacity: 0; transform: translateX(-50%) scale(.8); } 8% { opacity: 1; transform: translateX(-50%) scale(1.06); } 14% { transform: translateX(-50%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .arenacall.show { animation: arenacall-plain 2.2s linear both; } }
+@keyframes arenacall-plain { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
+.arenacard { top: calc(112px + var(--safe-t)); }
+.arenacard .a-final { margin: 0; font: 700 44px var(--display); letter-spacing: .04em; line-height: 1.05; }
+.arenacard .a-rows { grid-template-columns: minmax(0, 1fr) auto; margin-top: 8px; }
+.arenacard .a-rows span { text-align: right; font-variant-numeric: tabular-nums; }
+.arenacard .sub { opacity: .75; font-size: 12px; }
+@media (min-width: 700px) { .arenacall { top: calc(64px + var(--safe-t)); } }
+@media (max-height: 500px) { .arenacall { top: calc(100px + var(--safe-t)); } .arenacard { top: calc(52px + var(--safe-t)); } }
 .more-rigs { grid-column: 1 / -1; min-height: 40px; justify-content: center; text-align: center; letter-spacing: .08em; }
 .card-pick[hidden] { display: none; }
 
@@ -405,6 +411,9 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .tile:active, .home-drive:active { transform: translateY(1px); }
 .tile:focus-visible, .home-drive:focus-visible, .rig-chip:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 .home-foot { opacity: .9; margin-top: 6px; }
+/* recovery jobs: the stuck rigs on the trail bar, and what each pull paid */
+.result .why { grid-column: 1 / -1; text-align: left; margin: -4px 0 4px; font-size: 13px; line-height: 1.35; color: #cfc6b4; }
+.t-bar .ob.job { transform: none; border-radius: 50%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-color: var(--amber); }
 @media (min-width: 760px) { .home-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .tile.wide { grid-column: auto; min-height: 72px; } .home-drive { grid-template-columns: 150px minmax(0, 1fr) auto; } .home-drive img { width: 150px; } }
 @media (max-width: 380px) { .home-drive { grid-template-columns: 84px minmax(0, 1fr) auto; } .home-drive img { width: 84px; } .home-drive .go { padding: 12px 12px; font-size: 16px; } }
 @media (max-height: 500px) and (orientation: landscape) { .home-hero { min-height: 150px; background-position: center 30%; } .home-title h1 { font-size: 54px; } .home-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } .tile.wide { grid-column: auto; min-height: 72px; } }
@@ -412,3 +421,220 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 
 /* The DeLorean's time jump: the white flash that fills the view. */
 .timeflash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none !important; z-index: 5; }
+/* the Nitrous key is a gauge: blue up to --fill (draining while it burns, refilling while it recharges) */
+.nosb { --fill: 100%; position: relative; flex: none; width: 58px; height: 58px; border-radius: 50%; border: 0; padding: 0; appearance: none; touch-action: manipulation; cursor: pointer;
+  background: radial-gradient(circle at 50% 38%, #24324f 0, #121722 62%), #121722; color: #eaf3ff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .6), 0 0 10px rgba(70, 140, 255, .65); }
+.nosb::before { content: ""; position: absolute; inset: 0; border-radius: 50%; padding: 4px; background: conic-gradient(#5aa8ff var(--fill), rgba(255, 255, 255, .14) 0); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); pointer-events: none; }
+.nosb b { font: 700 15px var(--display); letter-spacing: .04em; line-height: 1; }
+.nosb i { font: 600 10px var(--display); font-style: normal; letter-spacing: .08em; text-transform: uppercase; color: #a9c8f5; line-height: 1; font-variant-numeric: tabular-nums; }
+.nosb.wait { box-shadow: 0 2px 6px rgba(0, 0, 0, .6); color: #b9c4d6; } .nosb.wait::before { background: conic-gradient(#3f68ad var(--fill), rgba(255, 255, 255, .12) 0); }
+.nosb.burn { background: radial-gradient(circle at 50% 40%, #e6f6ff 0, #6fc0ff 70%); color: #06142e; box-shadow: 0 0 16px rgba(120, 200, 255, .95); } .nosb.burn i { color: #0b2a55; } .nosb.burn::before { background: conic-gradient(#fff var(--fill), rgba(6, 20, 46, .35) 0); }
+.nosb:active { transform: scale(.94); }
+@media (prefers-reduced-motion: reduce) { .nosb:active { transform: none; } }
+.pedal.brake.hand { border-color: #e2452c; box-shadow: 0 0 10px rgba(226, 69, 44, .7); } .pedal.brake.hand .pedal-fill { background: #e2452c; } .pedal.brake.hand span { color: #fff; text-shadow: 0 1px 2px #000; font-size: 13px; }
+.tread-chart { display: grid; gap: 3px; margin-top: 6px; }
+.tread-row { display: grid; grid-template-columns: 74px 1fr 44px; align-items: center; gap: 8px; font: 600 12px var(--display); letter-spacing: .04em; color: var(--bone); }
+.tread-row b { text-align: right; font-variant-numeric: tabular-nums; }
+.tread-bar { position: relative; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, .1); overflow: hidden; }
+.tread-bar::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: rgba(255, 255, 255, .55); }
+.tread-bar i { display: block; height: 100%; background: #b9ae98; border-radius: 4px; } .tread-bar i.up { background: var(--amber); } .tread-bar i.down { background: #8c7f6c; }
+.fit-keys.fit-tread { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); } .fit-tread .fit-key b { font-size: 15px; }
+@media (min-width: 700px) { .fit-keys.fit-tread { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
+/* The shifter (js/shifter.js): manual mode. It sits in the left stack of controls. */
+.shifter { position: relative; padding: 6px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 2px 10px rgba(0, 0, 0, .5); touch-action: none; }
+.shifter[hidden] { display: none; }
+.shifter.gate .sh-plate { position: relative; display: grid; grid-template-columns: repeat(var(--cols), 36px); grid-template-rows: 34px 22px 34px; touch-action: none; }
+.sh-slot { appearance: none; position: relative; z-index: 2; border: 0; background: none; padding: 0; color: var(--bone); font: 700 17px var(--display); line-height: 1; cursor: pointer; touch-action: none; display: flex; justify-content: center; align-items: flex-start; }
+.sh-slot.bot { align-items: flex-end; }
+.sh-slot.in { color: var(--amber); }
+.sh-slot.sh-n { color: transparent; align-items: center; }
+/* the gate: legs up and down from a rail across the middle */
+.sh-leg { grid-row: 1 / 4; justify-self: center; width: 6px; margin: 18px 0; border-radius: 3px; background: #0c0a07; box-shadow: inset 0 0 0 1px rgba(241, 232, 214, .2); pointer-events: none; }
+.sh-leg.low { grid-row: 2 / 4; margin-top: calc(var(--mid, 22px) / 2 - 3px); }
+.sh-rail { position: absolute; left: 15px; right: 15px; top: 50%; height: 6px; margin-top: -3px; border-radius: 3px; background: #0c0a07; box-shadow: inset 0 0 0 1px rgba(241, 232, 214, .2); pointer-events: none; }
+.sh-knob { position: absolute; z-index: 1; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff4dc, var(--amber) 55%, #7a5413); box-shadow: 0 2px 5px rgba(0, 0, 0, .7); pointer-events: none; transition: left .12s, top .12s; color: #1b1408; font: 700 13px/22px var(--display); text-align: center; }
+.shifter.gate .sh-slot.in { color: transparent; }
+.shifter.lever { display: grid; grid-template-rows: 44px 34px 44px; width: 56px; gap: 3px; }
+.sh-step { appearance: none; border: 1px solid var(--line); border-radius: 9px; background: rgba(241, 232, 214, .08); color: var(--bone); font: 700 26px/1 var(--display); cursor: pointer; touch-action: manipulation; }
+.sh-step.up { border-color: var(--amber); background: rgba(224, 163, 58, .28); }
+.sh-step:active { background: var(--amber); color: #1b1408; }
+.sh-num { align-self: center; text-align: center; color: var(--amber); font: 700 28px/1 var(--display); font-variant-numeric: tabular-nums; }
+.shifter.no { animation: sh-no .28s; }
+@keyframes sh-no { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+@media (prefers-reduced-motion: reduce) { .sh-knob { transition: none; } .shifter.no { animation: none; outline: 2px solid #e2543c; } }
+/* Stock capability (js/stock.js): the plate carries only the controls the rig really has, so it closes up round them.
+   --dash-fill is the share of the full plate's width in use (set in dash.js). */
+.dash.stock { --dash-w: 470px; width: calc(var(--dash-fill, 1) * (var(--dash-w) - 44px) + 44px); }
+.dash.stock .d-hide { grid-column: -2 / -1; grid-row: 1 / -1; }
+.dash.stock .d-terr { grid-column: 1 / -2; }
+.dash.stock.no-terr { grid-template-rows: 64px; }
+.touch .dash.stock { --dash-w: calc(100vw - 12px - var(--safe-l) - var(--safe-r)); right: auto; width: calc(var(--dash-fill, 1) * (var(--dash-w) - 40px) + 40px); }
+.touch .dash.stock.no-terr { grid-template-rows: 58px; }
+@media (orientation: landscape) and (max-height: 520px) { .touch .dash.stock { --dash-w: min(400px, 47vw); } .touch .dash.stock.no-terr { grid-template-rows: 50px; } }
+@media (min-width: 700px) and (min-height: 521px) { .touch .dash.stock { --dash-w: min(540px, 62vw); } .touch .dash.stock.no-terr { grid-template-rows: 82px; } }
+/* the Garage's switch, at the head of the Gear section */
+.stock-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 10px 12px; margin: 0 0 10px; }
+.stock-row h3 { margin: 0; }
+.stock-row .sub { grid-column: 1 / -1; margin: 0; }
+.stock-row .stock-lost { color: var(--dim); }
+.stock-sw { appearance: none; border: 1px solid var(--line); border-radius: 99px; width: 58px; height: 32px; padding: 0; background: rgba(241, 232, 214, .1); position: relative; cursor: pointer; touch-action: manipulation; }
+.stock-sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: var(--bone); transition: transform .15s; }
+.stock-sw[aria-checked="true"] { background: var(--amber); border-color: var(--amber); }
+.stock-sw[aria-checked="true"]::after { transform: translateX(26px); background: #14110d; }
+.stock-sw:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .stock-sw::after { transition: none; } }
+.d-hero.auto { cursor: default; } .d-hero.auto .hb-pad, .d-hero.auto .hb-rib { opacity: .35; }
+/* Engine upgrade stages (the Upgrades row in the garage): five keys, greyed out for electric motors */
+.fit-tune .fit-key b { font-size: 14px; } .fit-keys.off { opacity: .45; } .fit-keys.off .fit-key { cursor: default; }
+/* ---- the driving screen's layout -------------------------------------------------------------------------------
+   Nothing on the driving screen is placed at a fixed spot any more. The screen is a grid: the top row, and under it
+   two stacks that grow up from the bottom corners. The left stack (.hud-l) holds the shifter, the rig controls and the
+   steering pad; the right stack (.hud-r) holds the gadget keys, the gear keys, and Nitrous beside the pedals (.hud-feet).
+   Every control takes the room it needs and pushes the next one along, so showing, hiding or adding one can never put
+   it on top of another. `node tests/hud-overlap.mjs` measures every combination on every screen. */
+#hud { position: fixed; inset: 0; pointer-events: none; font-variant-numeric: tabular-nums; display: grid; gap: 0 8px; container-type: inline-size;      /* so widths can be a share of the room inside the notch and the rounded corners (cqw) */
+  padding: calc(8px + var(--safe-t)) calc(8px + var(--safe-r)) calc(10px + var(--safe-b)) calc(8px + var(--safe-l));
+  grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "top top top" "l . r"; }
+#hud[hidden] { display: none; }
+.hud-top { grid-area: top; position: relative; display: flex; gap: 8px; align-items: flex-start; min-width: 0; pointer-events: none; }
+.hud-l, .hud-r, .hud-feet, .hud-msg { pointer-events: none; min-width: 0; }
+.hud-top > *:not(.hud-msg), .hud-l > *, .hud-r > *, .hud-feet > * { pointer-events: auto; }
+.hud-r > .hud-feet { pointer-events: none; }
+.hud-l { grid-area: l; align-self: end; display: grid; justify-items: start; align-items: end; gap: 6px; grid-template-areas: "shift" "dash" "steer"; }
+.shifter { grid-area: shift; } .dash, .dash-show { grid-area: dash; } .steer { grid-area: steer; }
+.hud-r { grid-area: r; align-self: end; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.hud-feet { display: flex; align-items: flex-end; justify-content: flex-end; gap: 10px; }
+/* the gear keys and the gadget keys: rows of small keys that wrap, against the right edge */
+.actions, .gadgets { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px; max-width: 360px; }
+.gadgets { padding: 5px; border-radius: 10px; background: rgba(16, 14, 11, .72); border: 1px solid var(--line); }
+/* announcements and hints (owner: "smaller and higher up", and gone sooner): one column under the top row, the
+   announcement a small plate and the hint a slim line under it */
+.hud-msg { position: absolute; z-index: 4; left: 50%; top: calc(100% + 5px); transform: translateX(-50%); width: max-content; max-width: min(430px, 58%); display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.banner { display: none; text-align: center; padding: 5px 12px 6px; border-radius: 8px; background: rgba(20, 17, 13, .72); text-shadow: 0 1px 3px rgba(0, 0, 0, .8); pointer-events: none; }
+.banner b { display: block; font: 700 clamp(15px, 2.6vw, 21px)/1.1 var(--display); text-transform: uppercase; letter-spacing: .05em; }
+.banner span { display: block; font: 600 11px/1.2 var(--display); letter-spacing: .08em; text-transform: uppercase; color: var(--amber); }
+.banner.show { display: block; animation: banner 2.2s ease-out both; }
+.hint { font-size: 13px; padding: 4px 10px; border-radius: 8px; text-align: center; border: 1px solid rgba(224, 163, 58, .55); background: rgba(20, 17, 13, .8); opacity: 0; transform: translateY(-8px); transition: opacity .25s, transform .25s; pointer-events: none; }
+.hint.show { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) { .hint { transition: none; transform: none; } }
+/* the rev readout (js/shifter.js): the gear and a rev bar along the bottom of the gauges, on every rig */
+.revs { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; min-width: 0; }
+.revs b { min-width: 13px; text-align: center; color: var(--amber); font: 700 15px/1 var(--display); font-variant-numeric: tabular-nums; }
+.revs-bar { position: relative; display: block; flex: 1; min-width: 70px; height: 7px; border-radius: 4px; background: rgba(241, 232, 214, .16); overflow: hidden; }
+.revs-bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--bone); border-radius: 4px; }
+.revs-bar u { position: absolute; right: 0; top: 0; bottom: 0; width: 10%; background: rgba(226, 69, 44, .5); }
+.revs.red .revs-bar i, .revs.lim .revs-bar i { background: #e2452c; }
+.revs.lim .revs-bar { box-shadow: 0 0 0 1px #e2452c, 0 0 8px rgba(226, 69, 44, .8); } .revs.lim b { color: #ff8b76; }
+/* a desktop: the gauges sit at the bottom right with Nitrous beside them */
+.hud-feet .tele { order: 2; } .tele .ground { order: 3; }
+/* ---- phones and tablets: the gauges are one short strip in the top row */
+.hud-top .tele { margin-left: auto; grid-template-columns: auto auto auto auto; gap: 3px 8px; padding: 4px 8px 5px; } .hud-top .tele + .stats { margin-left: 0; }
+.touch .actions .key { flex: 0 0 auto; }
+.touch .pedals { display: flex; gap: 8px; }
+.touch .steer { position: relative; left: auto; bottom: auto; }
+/* ---- a phone held upright: full rows across the bottom. From the top: the shifter (left) and Nitrous (right), the
+   gadget keys, the gear keys, the rig controls, then the steering pad and the pedals. A hidden row takes no room. */
+@media (orientation: portrait) and (max-width: 699px) {
+  /* four columns, so the shifter can run past the steering pad's width and Nitrous need not be as wide as the pedals */
+  #hud.touch { gap: 0; grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-rows: auto minmax(0, 1fr) repeat(5, auto); grid-template-areas: "top top top top" ". . . ." "shift shift shift nos" "gad gad gad gad" "acts acts acts acts" "dash dash dash dash" "steer steer pedals pedals"; }
+  #hud.touch.dash-off { grid-template-rows: auto minmax(0, 1fr) repeat(4, auto); grid-template-areas: "top top top top" ". . . ." "shift shift shift nos" "gad gad gad gad" "dash acts acts acts" "steer steer pedals pedals"; }
+  .touch .shifter { justify-self: start; } .touch .nosb { margin-left: 8px; } .touch.dash-off .actions { margin-left: 8px; }
+  .touch .hud-l, .touch .hud-r, .touch .hud-feet { display: contents; }
+  .touch .shifter, .touch .nosb, .touch .gadgets, .touch .actions, .touch .dash, .touch .dash-show, .touch .steer, .touch .pedals { margin-top: 6px; align-self: end; }
+  .touch .nosb { grid-area: nos; justify-self: end; } .touch .gadgets { grid-area: gad; } .touch .actions { grid-area: acts; } .touch .pedals { grid-area: pedals; }
+  .touch .steer { justify-self: start; } .touch .dash-show { justify-self: start; }
+  .touch .gadgets { max-width: none; } .touch .gadgets .key { flex: 1 1 auto; }
+  /* more gear keys than the row holds (a convoy, a winch, Change rig): the row slides sideways and the fold key stays in reach */
+  .touch .actions { max-width: none; flex-wrap: nowrap; justify-content: space-between; gap: 4px; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; min-width: 0; min-height: 36px; } .touch .actions::-webkit-scrollbar { display: none; }
+  .touch .actions .acts-fold { position: sticky; right: 0; }
+  .touch.acts-off .actions { justify-content: flex-end; }
+  /* the top row: the progress box, the clock and Menu; under them a second line with the gauges at the right and any
+     announcement or hint in the room beside them */
+  .touch .hud-top { flex-wrap: wrap; gap: 6px 8px; } .touch .hud-top::after { content: ""; order: 4; flex-basis: 100%; height: 0; margin-top: -6px; }
+  .touch .hud-top .stats { margin-left: auto; }
+  .touch .hud-msg { position: static; transform: none; order: 5; flex: 1 1 0; width: auto; max-width: none; min-width: 0; align-self: flex-start; }
+  .touch .hud-top .tele { order: 6; margin-left: 0; }
+  /* a short screen (the game inside the Claude app): a lower gate */
+  @media (max-height: 700px) { .shifter.gate .sh-plate { --mid: 16px; grid-template-rows: 30px 16px 30px; } .shifter.lever { grid-template-rows: 36px 26px 36px; } }
+  /* the drag strip: the distance keys and Menu, then the clock and the gauges */
+  .touch.is-drag .hud-top .stats { order: 5; margin-left: 0; } .touch.is-drag .hud-msg { order: 7; flex-basis: 100%; } .touch.is-drag .pause { margin-left: auto; } .touch .dragbar .key { min-width: 40px; }
+}
+/* ---- a phone on its side: the two stacks, kept low so the middle of the screen stays clear. The shifter sits beside
+   the steering pad instead of on top of the rig controls. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .touch .steer { --k: 54px; height: 70px; width: min(30vw, 200px); } .touch .steer i { width: 54px; height: 54px; margin: -27px; }
+  .pedal { height: 76px; width: 72px; } .pedal.gas { height: 92px; }
+  .touch .hud-l { grid-template-columns: auto auto; grid-template-areas: "dash dash" "steer shift"; gap: 5px 8px; }
+  .touch .dash { width: min(400px, 47vw); width: min(400px, 47cqw); grid-template-rows: 50px 38px; gap: 3px; padding: 3px; }
+  .touch.manual-on .steer { width: min(22vw, 150px); }
+  .touch .actions, .touch .gadgets { max-width: 40vw; max-width: 40cqw; gap: 4px; }
+  /* at most two rows of gear keys and one of gadget keys: the rest slide into view */
+  .touch .actions { max-height: 76px; overflow-y: auto; scrollbar-width: none; touch-action: pan-y; } .touch .actions::-webkit-scrollbar { display: none; }
+  .touch .gadgets { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; padding: 4px; } .touch .gadgets::-webkit-scrollbar { display: none; } .touch .gadgets .key { flex: none; }
+  /* the gauges no taller than the progress box, and announcements left of centre, over the rig controls and clear of the right stack */
+  .hud-top .tele { padding: 3px 8px 4px; gap: 2px 8px; } .touch .tires { height: 28px; gap: 6px 12px; } .touch .tires .ax.f { top: 4px; } .touch .tires .ax.r { bottom: 4px; } .touch .speed { font-size: 22px; } .revs b { font-size: 13px; } .revs-bar { height: 6px; }
+  .banner { padding: 3px 10px 4px; }
+  .gadgets .key { font-size: 12px; padding: 6px 6px; }
+  .shifter.gate .sh-plate { --mid: 16px; grid-template-rows: 28px 16px 28px; } .shifter.lever { grid-template-rows: 26px 22px 26px; } .shifter { padding: 4px 6px; }
+  .trailbox { max-width: 250px; }
+  .dragslip { top: calc(60px + var(--safe-t)); }
+  .hud-msg { left: 36%; max-width: 44%; gap: 4px; } .hint { font-size: 12px; padding: 3px 9px; } .banner b { font-size: 15px; } .banner span { font-size: 10px; }
+}
+/* ---- tablets (an iPad either way up): the same two stacks with bigger pads for the thumbs, Nitrous above the pedals */
+@media (min-width: 700px) and (min-height: 521px) {
+  #hud.touch { padding: calc(10px + var(--safe-t)) calc(14px + var(--safe-r)) calc(18px + var(--safe-b)) calc(14px + var(--safe-l)); }
+  .touch .steer { --k: 76px; width: 280px; height: 100px; border-radius: 50px; } .touch .steer i { width: 76px; height: 76px; margin: -38px; }
+  .touch .pedals { gap: 12px; } .pedal { width: 104px; height: 120px; font-size: 17px; } .pedal.gas { height: 148px; }
+  .touch .dash { width: min(540px, 60vw); width: min(540px, 60cqw); grid-template-rows: 82px 62px; gap: 5px; padding: 5px; }
+  .touch .hud-l { gap: 8px; } .touch .hud-r { gap: 8px; }
+  .touch .hud-feet { flex-direction: column; } .touch .nosb { width: 66px; height: 66px; }
+  .touch .actions, .touch .gadgets { max-width: min(360px, 34vw); max-width: min(360px, 34cqw); gap: 6px; }
+  .touch .actions .key, .touch .gadgets .key { font-size: 15px; padding: 8px 11px; min-height: 42px; }
+  .shifter.gate .sh-plate { grid-template-columns: repeat(var(--cols), 44px); grid-template-rows: 40px 26px 40px; --mid: 26px; } .shifter.lever { width: 66px; }
+  .touch .hint { font-size: 15px; }
+  .hud-top .tele { gap: 4px 10px; padding: 6px 10px; } .touch .speed { font-size: 30px; }
+}
+/* gear a rig comes with: lit like a picked card, with a small tag */
+.gear-pick.fitted { box-shadow: inset 0 0 0 1px var(--amber); }
+.gear-pick.fitted b::after { content: " · fitted"; color: var(--amber); font-weight: 600; }
+/* combined build: the arena's call-out floats over the grid as the drag slip does */
+.arenacall { position: absolute; z-index: 8; }
+
+/* ---- game controllers (js/gamepad.js, js/pad-ui.js) ---- */
+/* with a controller in the hand the touch steering pad and pedals step aside; a touch brings them back */
+body.pad .touch .steer, body.pad .touch .pedals { display: none; }
+body.pad .touch .key kbd { display: inline-block; } body.pad .key kbd[hidden] { display: none; }
+.pad-tag { position: absolute; top: 2px; right: 2px; z-index: 2; font: 700 10px/1 var(--body); padding: 2px 4px; border-radius: 4px; background: rgba(12, 10, 8, .88); color: var(--bone); border: 1px solid rgba(241, 232, 214, .35); pointer-events: none; white-space: nowrap; }
+body.pad .d-hero, body.pad .d-crawl, body.pad .acts-fold { position: relative; }
+body.pad .acts-fold { position: sticky; } .acts-fold .pad-tag { top: -7px; right: -3px; }
+.shifter > .pad-tag { top: -9px; right: 4px; } .nosb .pad-tag { top: -4px; right: -4px; }
+.pad-toast { position: fixed; left: 50%; top: calc(10px + var(--safe-t, 0px)); transform: translate(-50%, -8px); z-index: 60; max-width: calc(100% - 24px); padding: 7px 14px; border-radius: 8px; background: rgba(20, 17, 13, .94); border: 1px solid var(--amber); color: var(--bone); font: 500 14px var(--body); text-align: center; opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s; }
+.pad-toast.show { opacity: 1; transform: translate(-50%, 0); }
+/* focus you can see from the couch */
+body.pad #menu :focus, body.pad #sheet :focus { outline: 3px solid var(--amber); outline-offset: 2px; }
+/* the rig wheel */
+.pad-wheel { --rx: min(40vw, 250px); --ry: min(30vh, 190px); position: fixed; inset: 0; z-index: 40; pointer-events: none; background: radial-gradient(ellipse at 50% 50%, rgba(10, 8, 6, .72) 0, rgba(10, 8, 6, .5) 45%, rgba(10, 8, 6, .15) 75%, transparent 100%); }
+.pw-mid { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(44vw, 230px); text-align: center; color: var(--bone); display: flex; flex-direction: column; gap: 4px; }
+.pw-mid b { font: 700 24px/1 var(--display); letter-spacing: .04em; text-transform: uppercase; color: var(--amber); }
+.pw-mid span { font: 500 13px/1.25 var(--body); color: var(--bone); }
+.pw-item { position: absolute; left: calc(50% + var(--x) * var(--rx) * var(--k)); top: calc(50% + var(--y) * var(--ry) * var(--k)); transform: translate(-50%, -50%); padding: 6px 9px; border-radius: 8px; background: rgba(24, 20, 15, .94); border: 1px solid var(--line); color: var(--bone); font: 700 14px/1 var(--display); letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; max-width: 30vw; overflow: hidden; text-overflow: ellipsis; }
+.pw-item.on { border-color: var(--lamp, #ffb22e); box-shadow: inset 0 3px 0 -1px #ffb22e; }
+.pw-item.pick { background: var(--amber); color: #1b1408; border-color: var(--bone); transform: translate(-50%, -50%) scale(1.14); z-index: 2; }
+@media (max-width: 520px) { .pw-item { font-size: 12px; padding: 5px 7px; } .pad-wheel { --rx: 37vw; --ry: 27vh; } }
+/* the Controller sheet */
+.pad-status { margin: 0; color: var(--bone); }
+.pad-test { display: grid; gap: 6px; }
+.pad-meter { display: grid; grid-template-columns: 76px 1fr 44px; gap: 8px; align-items: center; font-size: 14px; color: var(--dim); }
+.pad-meter u { position: relative; height: 12px; border-radius: 6px; background: rgba(241, 232, 214, .12); overflow: hidden; text-decoration: none; }
+.pad-meter i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--amber); }
+.pad-meter.brake i { background: var(--bone); } .pad-meter.steer u::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--bone); opacity: .6; }
+.pad-meter b { font-weight: 600; color: var(--bone); text-align: right; font-variant-numeric: tabular-nums; }
+.sheet-box h3 { margin: 4px 0 0; font: 700 20px var(--display); letter-spacing: .04em; text-transform: uppercase; }
+.pad-binds { display: grid; gap: 4px; }
+.pad-bind { appearance: none; display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 40px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: rgba(24, 20, 15, .6); color: var(--bone); font: 500 15px var(--body); text-align: left; cursor: pointer; }
+.pad-bind kbd { font: 700 13px var(--body); background: rgba(241, 232, 214, .14); border-radius: 5px; padding: 3px 8px; min-width: 30px; text-align: center; color: var(--bone); }
+.pad-bind.changed kbd { background: var(--amber); color: #1b1408; } .pad-bind.learn { border-color: var(--amber); }
+.pad-bind:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.pad-help { margin-bottom: 4px; }
+@media (prefers-reduced-motion: reduce) { .pad-toast { transition: none; } .pw-item.pick { transform: translate(-50%, -50%); } }

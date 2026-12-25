@@ -15,7 +15,7 @@ import { buildRig } from "../js/rig-model.js";
 
 const close = (x, y, tolerance = 0.0001) => assert.ok(Math.abs(x - y) < tolerance, x + " vs " + y);
 const equipped = [
-  "40s-with-a-lift",
+  "tire-40", "lift-2",
   "portal-axels",
   "coilovers",
   "beadlock-wheels",
@@ -28,7 +28,7 @@ const equipped = [
   "shovel",
   "roll-cage",
 ];
-assert.equal(RIGS.length, 29);
+assert.equal(RIGS.length, 33);
 for (const rig of RIGS) {
   const bytes = await fs.readFile(new URL("../models/" + rig.id + ".glb", import.meta.url));
   const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);

@@ -5,6 +5,9 @@
 // loaded model, so it works on every rig whatever its model.
 import * as THREE from "../vendor/three.module.min.js";
 
+// Where a rig's own tailpipes end, for rigs that do not have one each side: [metres right of centre, metres above hDep].
+const PIPES = { "toyota-supra-mk4": [[0.5, 0.09]] };
+
 export const PORTAL_DROP = 0.105; // metres the axle sits above the hub with portals
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -77,7 +80,8 @@ export function gearLooks({ rig, veh, has, root, body, shell, wheels, axles, fin
   const grow = veh.r / (rig.tire * 0.0127); // 40s scale the wheel node
 
   // ---- Mud tyres: tall staggered shoulder lugs and a broken centre rib.
-  if (has("mud-tires")) {
+  const tread = veh.tread ? veh.tread.id : "at";
+  if (tread === "mt") {
     const lug = new THREE.BoxGeometry(hx * 0.5, R * 0.06, R * 0.105),
       biter = new THREE.BoxGeometry(0.014, R * 0.1, R * 0.06);
     const n = 24,
@@ -102,7 +106,7 @@ export function gearLooks({ rig, veh, has, root, body, shell, wheels, axles, fin
   }
 
   // ---- Studded tyres: rows of steel studs, and the pale winter band on the sidewall.
-  if (has("studded-tires")) {
+  if (tread === "snow") {
     const stud = new THREE.CylinderGeometry(0.0045, 0.0065, 0.012, 6),
       metal = std("#e8edf2", 0.22, 1),
       band = std("#bfe3f5", 0.6),
@@ -114,12 +118,25 @@ export function gearLooks({ rig, veh, has, root, body, shell, wheels, axles, fin
       copies(stud, metal, node, rows.length * n, (o, i) => {
         const row = Math.floor(i / n),
           t = ((i % n) + (row % 2) * 0.5) * ((Math.PI * 2) / n);
-        const rr = R * (Math.abs(rows[row]) > 0.5 ? 0.992 : 1) + (has("mud-tires") ? R * 0.035 : 0.002);
+        const rr = R * (Math.abs(rows[row]) > 0.5 ? 0.992 : 1) + 0.002;
         o.rotation.x = t;
         o.position.set(rows[row] * hx, Math.cos(t) * rr, Math.sin(t) * rr);
       });
       for (const s of [-1, 1]) mesh(ring, band, node).position.x = s * (hx - 0.004);
     }
+  }
+
+  // ---- Sand paddles: scoops right across the tread that throw sand behind the tyre.
+  if (tread === "sand") {
+    const scoop = new THREE.BoxGeometry(hx * 1.86, R * 0.085, 0.02), n = 12;
+    for (const wh of wheels) copies(scoop, rubber, wh.spin.children[0], n, (o, i) => { const t = i * Math.PI * 2 / n; o.rotation.x = t - 0.35; o.position.set(0, Math.cos(t) * R * 1.01, Math.sin(t) * R * 1.01); });
+  }
+  // ---- Road tyres: a smooth band over the block tread. Slicks are one band; performance tyres have two grooves cut
+  // round them and street tyres three, shown as the gaps between narrower bands.
+  if (tread === "slick" || tread === "perf" || tread === "street") {
+    const cuts = tread === "slick" ? 0 : tread === "perf" ? 2 : 3, gap = 0.016, wAll = hx * 1.9, wOne = (wAll - cuts * gap) / (cuts + 1), smooth = std("#121212", tread === "slick" ? 0.55 : 0.8);
+    for (const wh of wheels) for (let i = 0; i <= cuts; i++)
+      mesh(new THREE.CylinderGeometry(R * 1.004, R * 1.004, wOne, 40, 1, true).rotateZ(Math.PI / 2), smooth, wh.spin.children[0]).position.x = -wAll / 2 + wOne / 2 + i * (wOne + gap);
   }
 
   // ---- Portal axles: a gear case at each hub that carries the axle above the
@@ -213,8 +230,8 @@ export function gearLooks({ rig, veh, has, root, body, shell, wheels, axles, fin
     }
   }
 
-  // ---- V8 swap: a blower through the bonnet. No exhaust tips: every rig model already has its own.
-  if (has("v8-swap")) {
+  // ---- Supercharger (the card was the V8 swap; same id): a blower through the bonnet. No exhaust tips: every rig model already has its own.
+  if (veh.eng && veh.eng.ind === "sc" && veh.eng.ind0 !== "sc" && !veh.ev) {      // a blower added in the garage (INDUCTIONS in rigs.js)
     const soot = std("#0c0c0d", 0.9),
       alloy = std("#3b3f45", 0.4, 0.75),
       polished = std("#e4e7ea", 0.16, 1),
@@ -281,6 +298,45 @@ export function gearLooks({ rig, veh, has, root, body, shell, wheels, axles, fin
     mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.085, 8).rotateZ(Math.PI / 2), steel, g).position.set(0, -0.1, 0.01);
   }
 
+  // ---- Nitrous: a blue bottle lying along the edge of the roof (clear of the Afterburner's cradles), valve to the rear with
+  // a braided line down the back. Two empty marks under the tail are where game.js draws the blue flame; no pipes are
+  // added, every rig has its own.
+  if (has("nitrous") && !rig.pod) {
+    const zr = b + (rig.ro || 0.8);
+    // a rig whose model has one tailpipe gets one flame, out of that pipe (metres right of centre, metres above its departure height)
+    const pipes = PIPES[rig.id];
+    if (!veh.ev && pipes) for (const [x, dy] of pipes) { const o = new THREE.Object3D(); o.name = "NosFlame"; o.position.set(x, Y(veh.hDep + dy), zr + 0.06); body.add(o); }
+    else if (!veh.ev) for (const sx of [-1, 1]) { const o = new THREE.Object3D(); o.name = "NosFlame"; o.position.set(sx * w * 0.27, Y(Math.max(0.24, veh.r * 0.8)), zr - 0.04); body.add(o); }
+    const zB = -(a - rig.ws) + rig.rake + 1.0, x = Math.max(0.3, w / 2 - 0.34), y0 = top(x, zB, null), y1 = top(x, zB + 0.25, null), y2 = top(x, zB - 0.25, null);
+    if (y0 !== null && y1 !== null && y2 !== null && Math.max(y0, y1, y2) - Math.min(y0, y1, y2) < 0.12) {
+      const rad = 0.09, len = 0.66, cy = Math.max(y0, y1, y2) + rad + 0.03, blue = std("#1f4fd0", 0.3, 0.55), steel = std("#b9bdc2", 0.3, 0.9), dark = std("#141517", 0.5, 0.6);
+      mesh(new THREE.LatheGeometry([[0, -len / 2], [rad * 0.7, -len / 2 + 0.01], [rad, -len / 2 + 0.06], [rad, len / 2 - 0.1], [rad * 0.8, len / 2 - 0.04], [rad * 0.36, len / 2], [0.03, len / 2 + 0.01]].map(([r, z]) => new THREE.Vector2(r, z)), 20).rotateX(Math.PI / 2).translate(x, cy, zB), blue, body);
+      mesh(new THREE.CylinderGeometry(rad + 0.002, rad + 0.002, 0.16, 20, 1, true).rotateX(Math.PI / 2).translate(x, cy, zB - 0.02), std("#e9edf2", 0.5, 0.1), body);   // the label band
+      mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.07, 10).rotateX(Math.PI / 2).translate(x, cy, zB + len / 2 + 0.04), steel, body);
+      mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.012, 12).translate(x, cy + 0.055, zB + len / 2 + 0.045), std("#c22a22", 0.5, 0.3), body);
+      for (const dz of [-0.2, 0.16]) { mesh(new THREE.TorusGeometry(rad + 0.008, 0.012, 6, 20, Math.PI).rotateY(Math.PI / 2).translate(x, cy, zB + dz), steel, body); mesh(new THREE.BoxGeometry(rad * 2.5, 0.03, 0.05).translate(x, cy - rad - 0.015, zB + dz), dark, body); }
+      const zEnd = Math.min(zr - 0.25, zB + 0.9), yEnd = top(x, zEnd, cy - rad);
+      tube(new THREE.Vector3(x, cy, zB + len / 2 + 0.07), new THREE.Vector3(x, yEnd + 0.015, zEnd), 0.011, steel, body, 6);
+    }
+  }
+
+  // ---- Thrusters: the Roadster's cold-gas pack on any rig. Four nozzles in a carbon bar across the tail (they fire at
+  // full throttle), one pointing down at each corner (hover, jump and flips).
+  if (has("thrusters") && !rig.rocket && !rig.pod) {
+    const zr = b + (rig.ro || 0.8), zf = -(a + (rig.fo || 0.8)), carbon = std("#1a1c20", 0.45, 0.35), steel = std("#c3c8ce", 0.28, 0.95), dark = std("#0b0c0e", 0.6, 0.4);
+    const yT = Y(veh.hDep + 0.07), half = Math.min(0.72, w / 2 - 0.12);
+    mesh(new THREE.BoxGeometry(half * 2 + 0.2, 0.11, 0.09).translate(0, yT, zr + 0.03), carbon, body);
+    for (const x of [-half, -half * 0.45, half * 0.45, half]) {
+      mesh(new THREE.LatheGeometry([[0.022, 0], [0.03, 0.02], [0.03, 0.05], [0.05, 0.13], [0.052, 0.135]].map(([r, z]) => new THREE.Vector2(r, z)), 16).rotateX(Math.PI / 2).translate(x, yT, zr + 0.06), steel, body);
+      mesh(new THREE.CircleGeometry(0.03, 14).translate(x, yT, zr + 0.1), dark, body);
+    }
+    for (const sx of [-1, 1]) for (const z of [zf + 0.3, zr - 0.3]) {
+      const x = sx * (w / 2 - 0.12), y = Y((z < 0 ? veh.hApp : veh.hDep) + 0.0);
+      mesh(new THREE.BoxGeometry(0.07, 0.09, 0.16).translate(x, y + 0.05, z), carbon, body);
+      mesh(new THREE.LatheGeometry([[0.018, 0], [0.024, -0.02], [0.04, -0.09]].map(([r, yy]) => new THREE.Vector2(r, yy)), 14).translate(x, y + 0.01, z), steel, body);
+    }
+  }
+
   // ---- Afterburner: a jet engine strapped to the roof, nozzle to the rear. The disc inside the nozzle carries a
   // material named Afterburner: game.js finds that mesh and draws the flame on it, as it does on the Tumbler.
   if (has("afterburner") && !rig.jet && !rig.pod) {
@@ -314,6 +370,54 @@ export function gearLooks({ rig, veh, has, root, body, shell, wheels, axles, fin
       }
       mesh(new THREE.TorusGeometry(rad + 0.008, 0.012, 4, 20, Math.PI).scale(1, 1, 2.6).translate(0, cy, z + 0.09), strap, body);
       mesh(new THREE.BoxGeometry(0.05, 0.03, 0.07).translate(rad * 0.75, cy + rad * 0.72, z + 0.09), casing, body); // ratchet
+    }
+  }
+
+  // ---- Trail Lights: one card, three sets of lamps. A light bar across the top of the windscreen, a ditch light on
+  // each corner of the scuttle, and a rock light in each wheel arch. Every lens carries the material named TrailLamp:
+  // js/night.js turns it up at night, and the light the lamps throw on the trail is made there too.
+  // A rig whose model already has a row of lamps up top (BAR_OWN) keeps its own and gets no second bar.
+  if (has("trail-lights") && !rig.pod) {
+    const BAR_OWN = { "dune-buggy": 1 };
+    const house = std("#121316", 0.5, 0.6), bracket = std("#1b1d21", 0.45, 0.8);
+    const lens = new THREE.MeshStandardMaterial({ name: "TrailLamp", color: "#dfe6ee", emissive: "#eef4ff", emissiveIntensity: 0.25, roughness: 0.25, metalness: 0.1 });
+    const zA = -(a - rig.ws) + rig.rake + 0.02;                       // the top of the windscreen
+    const roofY = Math.max(top(0, zA + 0.08, null) ?? -9, top(w * 0.18, zA + 0.08, null) ?? -9, top(-w * 0.18, zA + 0.08, null) ?? -9);
+    if (!BAR_OWN[rig.id] && roofY > Y(rig.hood) + 0.15) {
+      // the roof edge: as wide as the roof is here, less a margin
+      let half = w * 0.2;
+      for (let x = w * 0.2; x < w * 0.5; x += 0.02) { const y = top(x, zA + 0.08, null); if (y === null || y < roofY - 0.1) break; half = x; }
+      half = Math.max(0.3, Math.min(0.62, half - 0.05));
+      const y = roofY + 0.075 + (has("roll-cage") && rig.type !== "open" && rig.type !== "tumbler" ? 0.07 : 0), z = zA - 0.02, n = Math.max(6, Math.round(half * 2 / 0.085));
+      mesh(new THREE.BoxGeometry(half * 2, 0.07, 0.075).translate(0, y, z), house, body);
+      mesh(new THREE.BoxGeometry(half * 2 - 0.03, 0.046, 0.012).translate(0, y, z - 0.04), lens, body);
+      // the dividers between the LEDs, and a finned back
+      copies(new THREE.BoxGeometry(0.008, 0.05, 0.016), house, body, n - 1, (o, i) => o.position.set(-half + ((i + 1) * half * 2) / n, y, z - 0.041));
+      copies(new THREE.BoxGeometry(half * 2 - 0.04, 0.006, 0.02), bracket, body, 5, (o, i) => o.position.set(0, y - 0.026 + i * 0.013, z + 0.045));
+      for (const sx of [-1, 1]) {
+        mesh(new THREE.BoxGeometry(0.014, 0.1, 0.06).translate(sx * (half + 0.007), y - 0.02, z), bracket, body);
+        const foot = top(sx * half, zA + 0.08, roofY);
+        tube(new THREE.Vector3(sx * (half + 0.007), y - 0.06, z), new THREE.Vector3(sx * half, foot, zA + 0.08), 0.012, bracket, body, 6);
+      }
+    }
+    // Ditch lights: a round pod on a stalk at each corner of the scuttle, turned outward.
+    {
+      const zc = -(a - rig.ws) - 0.06;
+      for (const sx of [-1, 1]) {
+        let x = sx * (w / 2 - 0.12), y0 = top(x, zc, null);
+        if (y0 === null || y0 < Y(rig.hood) - 0.25) { x = sx * (w / 2 - 0.24); y0 = top(x, zc, null); }
+        if (y0 === null || y0 > Y(rig.hood) + 0.3) continue;       // nothing to stand it on here (or a screen that comes this far forward)
+        const g = new THREE.Group(); g.position.set(x, y0, zc); g.rotation.y = -sx * 0.38; body.add(g);
+        tube(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0.07, 0), 0.01, bracket, g, 6);
+        mesh(new THREE.CylinderGeometry(0.048, 0.04, 0.06, 16).rotateX(Math.PI / 2).translate(0, 0.105, 0), house, g);
+        mesh(new THREE.CircleGeometry(0.041, 16).rotateY(Math.PI).translate(0, 0.105, -0.031), lens, g);
+      }
+    }
+    // Rock lights: a small puck under the top of each wheel arch.
+    for (const sx of [-1, 1]) for (const zz of [-a, b]) {
+      const x = sx * Math.max(0.2, veh.halfTrack - 0.2), y = Y(Math.min(rig.hood - 0.12, veh.r * 2 + 0.2));
+      mesh(new THREE.CylinderGeometry(0.03, 0.036, 0.018, 12).translate(x, y, zz), house, body);
+      mesh(new THREE.CircleGeometry(0.026, 12).rotateX(Math.PI / 2).translate(x, y - 0.0095, zz), lens, body);
     }
   }
 
@@ -353,6 +457,38 @@ export function gearLooks({ rig, veh, has, root, body, shell, wheels, axles, fin
     tube(V(xr, rail[1], zs[1]), V(-xr, rail[2], zs[2]), rad * 0.8, bar, body);
   }
 
+  // Monster truck tyres keep the rig's own wheel (owner's rule): the wheel node is scaled up whole for the tyre, so
+  // everything in it that is not rubber is brought back to its stock diameter (its width stays the tyre's), and a
+  // sloped sidewall fills from the stock rim's bead out to where the scaled tyre's own sidewall begins.
+  if (veh.monster && grow > 1.2) {
+    for (const wh of wheels) {
+      const node = wh.spin.children[0]; if (!node) continue;
+      let rim = 0;
+      for (const part of node.children) {
+        if (!part.isMesh || part.material?.name === "Rubber") continue;
+        part.geometry.computeBoundingBox(); part.updateMatrix();
+        const bx = part.geometry.boundingBox.clone().applyMatrix4(part.matrix);
+        if (part.material?.name === "Rim") rim = Math.max(rim, bx.max.y, bx.max.z);
+        part.scale.y /= grow; part.scale.z /= grow; part.position.y /= grow; part.position.z /= grow;
+      }
+      if (!rim) rim = R * 0.55;
+      const wall = new THREE.CylinderGeometry(rim * 1.04, (rim / grow) * 0.97, hx * 0.16, 40, 1, true).rotateZ(-Math.PI / 2);
+      const side = new THREE.MeshStandardMaterial({ name: "Sidewall", color: rubber.color, roughness: 0.92, metalness: 0, side: THREE.DoubleSide });
+      for (const sx of [-1, 1]) { const m = new THREE.Mesh(wall, side); m.scale.x = sx; m.position.x = sx * hx * 0.8; m.castShadow = true; node.add(m); }
+    }
+  }
+  // Monster truck tyres on a rig not built round them: the axles reach out to the wheels, so they are shown on every rig
+  // (an open-wheel front too), heavier and in black, as a monster truck's are.
+  const beams = [];
+  if (veh.monster && !rig.pod) {
+    const black = new THREE.MeshStandardMaterial({ name: "MonsterAxle", color: 0x17191c, roughness: 0.55, metalness: 0.6 });
+    for (const [k, axle] of axles.entries()) {
+      if (!axle.visible && !(k === 0 && rig.openFront)) continue; // a rig that draws its own axle keeps it
+      axle.visible = true;
+      axle.traverse((o) => { if (o.isMesh) o.material = black; });
+      beams.push(axle);
+    }
+  }
   const v1 = new THREE.Vector3(),
     v2 = new THREE.Vector3(),
     p = [0, 0, 0];
@@ -360,6 +496,7 @@ export function gearLooks({ rig, veh, has, root, body, shell, wheels, axles, fin
     // Runs each frame once the axles are placed, before the suspension links follow them.
     sync() {
       const m = veh.m;
+      for (const axle of beams) axle.scale.y = axle.scale.z = 1.8;
       if (portal) for (const axle of axles) axle.position.x += m[3] * PORTAL_DROP, (axle.position.y += m[4] * PORTAL_DROP), (axle.position.z += m[5] * PORTAL_DROP);
       for (const { hose, axle, z } of hoses) {
         veh.toWorld(0.16, veh.hBelly - cg + 0.16, z, p);

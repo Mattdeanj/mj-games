@@ -13,19 +13,21 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
       straight line" in `docs/rig-hero.md`.
 - [x] Light rigs over a one-sided bump at speed (Jimny leaned 21 degrees, the Willys rolled over at 40 mph): done
       2026-12-24, see "Road manners, fourth pass" in `docs/rig-hero.md`.
-- [ ] Phone steering feel: record what the touch steering sends during a real lane change and a hairpin, and tune the
-      dead centre, the curve and the return speed against it (`js/input.js`). Consider a "steering sensitivity" setting.
+- [x] Phone steering feel at speed: done 2026-12-24 with a simulated thumb, see "Phone steering at speed" in
+      `docs/rig-hero.md`.
+- [ ] Phone steering, the rest: nobody has recorded a real thumb yet (the test's thumb is made up: 3 px of jitter on a
+      43 px run). A "steering sensitivity" setting, and whether touching the pad off centre should ease in.
 - [x] Off road at speed, first half (washboard and whoops on made-up ground): done 2026-12-24, see "Off road at
       speed" in `docs/rig-hero.md`.
 - [x] Off road at speed, second half (real ground): done 2026-12-24, see "Off road at speed on real ground" in
       `docs/rig-hero.md`. Landing in a bend no longer trips the rig.
-- [ ] Charging a ledge at 15 to 20 mph with the wheel hard over still rolls a rig slowly onto its side (Hell's Revenge
-      metre 3408). It is below the speed where the aids work. Decide whether that is right or whether the aids
-      should reach lower when the rig is already leaning.
-- [ ] Crawling: wheel placement feedback. A lifted or spinning wheel should be obvious (sound, HUD wheel lamps), and
-      easing the throttle should recover grip the way it does in a real rig.
+- [x] Charging a ledge at 15 to 20 mph with the wheel hard over rolled a rig slowly onto its side. Done 2026-12-24
+      (run 9): the two-wheel guard now reaches down to a jog (`TIP_SLOW`). See "Tipping at a jog" in `docs/rig-hero.md`.
+- [x] Crawling: wheel placement feedback. Looked at 2026-12-24: the wheel diagram, the coach's hints, the scrub sound
+      and grip lost to wheelspin (`drop`) were already there; on a phone the diagram was too faint to read, so a lifted
+      wheel is now ringed in amber and a spinning one glows red, and the diagram is a little bigger.
 - [x] Downhill: done 2026-12-24, see "Steep descents" in `docs/rig-hero.md`.
-- [ ] Downhill, by hand: braking while steering down a steep fin (the made-up ramp could not test it well), and
+- [x] Downhill, by hand (2026-12-24, see "Braking down a real fin" in `docs/rig-hero.md`): braking while steering down a steep fin (the made-up ramp could not test it well), and
       whether low range now makes trail control pointless on descents (it still does the work up hill and per wheel).
 - [x] Sand, mud and snow: checked 2026-12-24 and left alone, see "Soft ground, checked" in `docs/rig-hero.md`.
 - [ ] For the owner to decide, not for a run: should trail control (Crawl Control) work a bogged rig out of sand, as
@@ -34,17 +36,19 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 - [x] 911 GT3 RS after a quick half turn at 50 mph: measured 2026-12-24, it settles in 0.23 s on flat ground. The 3.2 s
       was the test (the car had left the paved strip). Nothing to change.
 - [ ] Camera at speed on circuits: look-ahead into corners, less lag behind a fast car.
-- [ ] Grave Digger rear steering (the real truck steers both axles).
+- [x] Grave Digger rear steering: built by the arena thread (PR 15).
 
 ## 2. Feel and feedback
 - [ ] Tyre and surface sound: scrub when sliding, gravel ping, splash; nobody has confirmed sound on a real iPhone yet.
-- [ ] Skid marks and dust that match slip, on every surface.
+- [x] Skid marks and dust that match slip (2026-12-24, see "Rubber and smoke" in `docs/rig-hero.md`): pavement and bare rock done; loose ground already threw dust and roost by wheelspin. Not done: the cities' and the Playground oval's own road meshes (other threads' files; `rubberOn` in `js/scenery.js` is the hook).
 - [ ] Haptics on phones that support them (bumps, lockers engaging, hitting the rev limit).
 
 ## 3. Tracks and trails
-- [ ] Banking and kerbs on the circuits (they come from 10 to 30 m elevation tiles, so they are flat across).
-- [ ] Solid guard rails on circuits.
-- [ ] Lap timing with sectors and a ghost of the best lap on the three tracks.
+- [x] Banking and kerbs on the circuits (they come from 10 to 30 m elevation tiles, so they are flat across).
+- [x] Solid guard rails on circuits.
+- [x] Lap timing with sectors on the circuits (run 12): each named part of the lap is timed, the note under the next part's name
+  gives the split and the gap to your best lap, the finish sheet counts fastest parts and the ideal lap. A ghost car is
+  not built (the owner did not pick ghost runs).
 - [ ] Real positions for the named obstacles on trails other than Hell's Revenge.
 
 ## 4. Vehicles
@@ -59,3 +63,14 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 - 2026-12-24 06:10 Denver. Steep descents: engine braking now works against the slope (`EB_LOW`, `EB_HIGH`, `EB_GAIN`), with the feet off and with the pedal just touched, and the brakes are anti-lock from a walking pace (`ABS_FROM`). Wrangler in low range, feet off: 5 / 7 / 10 / 20 mph on 15 / 25 / 32 / 36 degrees became 2 mph on all four; pedal just touched on 25 degrees: 50 mph became 5 mph. Full brake on a 32 degree side-tilted ramp: slewed 94 degrees, now 6. Checked: ramp script on two rigs, manoeuvres on the flat unchanged, rig cards, `obstacles.mjs t34` (5 of 5), `all-trails jeep-wrangler-jl t34` (3 resets, 0 undriveable), syntax, tsc.
 - 2026-12-24 07:25 Denver. Two items. Soft ground was measured and left alone (it does what was asked; three soft trails driven end to end with no resets). Braking straight now holds the rig's heading (`BRAKE_HOLD`): on a 2% camber from 60 mph the 911 turned 3.7 degrees and now 0.8, the Corvette 4.1 to 0.7, the Wrangler 4.0 to 2.8; on the drag strip the 911's 6 degrees is 0. Checked: headless braking script on five rigs, manoeuvres, rig cards, `obstacles.mjs t34` (5 of 5), `all-trails jeep-wrangler-jl t34` (3 resets, 0 undriveable, as last run), syntax, tsc.
 - 2026-12-24 08:45 Denver. Off road at speed on real ground: side grip stops growing past twice a tyre's resting load (`LAT_LOAD`) and a rig up on one side lets go (`TIP_*`), both only at speed. Wrangler over a crest in a bend at 35 mph leans 14 degrees (was 20), Jimny on a side slope 15 (was 27); three Hell's Revenge rollover spots gone. The 911 settle item was a test fault. Checked: grip unchanged, obstacles 5/5, all-trails t34 3 resets 0 undriveable, mechanics, syntax, tsc.
+- 2026-12-24 09:25 Denver. Phone steering at speed: the touch and stick curve keeps bending past 30 mph (`STEER_FAST` in `js/input.js`). The same thumb lane change at 70 mph in a Wrangler peaks at 0.69 g and moves one lane (was 1.02 g and two lanes); holding straight with a jittery thumb drifts 0.19 m in 6 s (was 1.04 m). Wheel diagram on phones made readable. Checked: mechanics, syntax, tsc (physics untouched).
+
+- 2026-12-24 09:50 Denver (Matt's asks): track start drawn and loaded across the lap join; guard rails hold; grandstands and buildings from the map on both circuits; Nitrous gear card; iPad layout; Tracks renamed More. Checks: rig card, syntax, types, rail hits at 40 to 120 mph, Hell's Revenge drive.
+- 2026-12-24 10:40 Denver (Matt's asks): tyre and lift scales replace 40s With a Lift; live garage picture. Checks: rig card, models, syntax, types, online, change rig.
+- 2026-12-24 10:55 Denver (Matt's ask): banking and kerbs on both circuits. Checks: Karussell at 60 mph, Le Mans at 90 mph, rail hits, syntax.
+- 2026-12-24 10:10 Denver (hourly run 7): handbrake turn. Locked rear tyres slide (HB_MU): GT3 RS at 40 mph 167 to 187 degrees, Wrangler 186 to 193, 180 in 1.8 s; no roll to 80 mph. Checks: rig card, obstacles t34 5/5, all-trails t34, syntax, types.
+- 2026-12-24 11:35 Denver (hourly run 8, with Matt's driving-feel asks): steering per rig and no weave at the limit (Wrangler full lock at 70 mph: yaw overshoot 92% to 37%; at 30% stick 117% to 0%), body nod, soft tyre limit above trail pace, engine braking by gear (Wrangler lift-off at 30 mph: 0.15 g in 5th, 0.22 g held in 3rd), tyre types, quick air, Nitrous key, Thrusters. Checks: rig card, obstacles t34 5/5, all-trails t34, models, engine sound, syntax, types, quarter mile 12.95 s at 103 mph.
+- 2026-12-24 12:00 Denver (hourly run 9): tipping at a jog. Full lock across slickrock at 12 to 22 mph from four spots on Hell's Revenge, 32 runs a rig: Jimny on its side 8 times before, 2 after; Wrangler and Bronco 0 before and after. Checks: rig card, obstacles t34 5/5, all-trails t34, handbrake turn, syntax, types.
+- 2026-12-24 13:00 Denver, run 10: braking down Hell's Revenge's four steepest descents (14 to 20 degrees) measured by script. A full-pedal stop on the cambered 20 degree fin slewed the rig 18 to 21 degrees because the brake's heading hold slept below 9 mph; it now works from a crawl (`HOLD_SLOW`): 1 to 3 degrees. Low range holds 1.6 to 1.9 mph on those slopes by itself, as a real 4:1 case does; trail control still adds per-wheel braking. Checks: mechanics, engine-sound, all-trails t34 (0 spots), syntax, tsc pass; obstacles t34 4 of 5 (Hell's Gate, failing since the real gear ratios, before this run; the obstacles thread is regrading on PR 21).
+- 2026-12-24 16:00 Denver, run 11 (runs at 14:00 and 15:00 did not happen: the account's usage limit): skid marks and tyre smoke. A tyre sliding on pavement or bare rock (at its limit in a bend, spinning, or locked by the handbrake) lays rubber in the tyre-print picture and, on pavement, smokes; the circuits' road mesh now shows the prints. Measured GT3 RS at Le Mans: gentle driving and a lane change 0 marked cells and 0 puffs; full lock at 40 mph 213 cells; handbrake turn 979 cells and 118 puffs; launch 89 cells; hard braking 0 (anti-lock). Before: 0 everywhere on dry pavement. Checks: mechanics, syntax, tsc pass, four places load; obstacles t34 4 of 5 (Hell's Gate, second run in a row, unchanged since the real gear ratios; regrade pending on PR 21).
+- 2026-12-24 17:00 Denver, run 12: measured pavement on the drag strip first (8 rigs; 60 to 0 mph: Wrangler 43.8 m, GT3 RS 31.9 m, RB1 29.1 m; full lock at 60 mph: Wrangler 0.79 g, Jimny 0.72 g, GT3 RS 1.26 g, RB1 1.77 g): all near real figures, nothing changed there. Built split times on circuits (`Game._split`, `save.sect`, `save.best[trail].splits`). Checked with three scripted Le Mans laps (splits, gap to best, sheet row), mechanics, syntax, tsc.

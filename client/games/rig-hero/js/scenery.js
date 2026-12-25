@@ -1,6 +1,6 @@
 // Everything in the world that isn't ground or rig: sky and light, trees, water, trail markers, dust and spray.
 import * as THREE from "../vendor/three.module.min.js";
-import { ROCK, SAND, MUD, SNOW, BED, GRASS, GRAVEL, SURFACES, TERRAIN_NAMES } from "./surfaces.js";
+import { ROCK, SAND, MUD, SNOW, BED, GRASS, GRAVEL, ASPHALT, SURFACES, TERRAIN_NAMES } from "./surfaces.js";
 import { PALETTES } from "./terrain-view.js";
 
 function rnd(seed) { let s = seed >>> 0 || 1; return () => { s = Math.imul(s ^ (s >>> 15), 2246822507) ^ Math.imul(s ^ (s >>> 13), 3266489909); s ^= s >>> 16; return (s >>> 0) / 4294967296; }; }
@@ -16,7 +16,9 @@ export const SKIES = {
   prairie: { zenith: "#4382c4", horizon: "#e6e2cc", sun: "#ffe6bc", sunEl: 32, sunAz: 235, fog: 0.00016, amb: 1.1 }
 };
 // Time of day and weather change the same sky: where the sun sits and its colour, how much cloud, how thick the air.
-export const TIMES = { trail: null, morning: { sunEl: 16, turn: -95, sun: "#ffd9b0", horizon: "#f4d6c0", k: 0.9 }, noon: { sunEl: 62, turn: -30, sun: "#fff6e6", k: 1.08 }, golden: { sunEl: 9, turn: 25, sun: "#ffb36a", horizon: "#f6b98a", zenith: "#4a6fa8", k: 0.85 }, dusk: { sunEl: 3, turn: 35, sun: "#ff8a52", horizon: "#e8906e", zenith: "#3b4f86", k: 0.5, amb: 0.75 } };
+export const TIMES = { trail: null, morning: { sunEl: 16, turn: -95, sun: "#ffd9b0", horizon: "#f4d6c0", k: 0.9 }, noon: { sunEl: 62, turn: -30, sun: "#fff6e6", k: 1.08 }, golden: { sunEl: 9, turn: 25, sun: "#ffb36a", horizon: "#f6b98a", zenith: "#4a6fa8", k: 0.85 }, dusk: { sunEl: 3, turn: 35, sun: "#ff8a52", horizon: "#e8906e", zenith: "#3b4f86", k: 0.5, amb: 0.75 },
+  // the freestyle arena on the trail's own time of day: a show under floodlights, the last light going out of the sky (not a choice in Settings)
+  stadium: { sunEl: 58, turn: -60, sun: "#f4f6ff", horizon: "#5a3f5e", zenith: "#0a1130", k: 0.92, amb: 0.62 } };
 export const WEATHER = { clear: null, overcast: { cloud: 1, sunK: 0.28, amb: 1.35, fog: 2.5, grey: 0.75 }, rain: { cloud: 1, sunK: 0.2, amb: 1.6, fog: 5, grey: 0.9, dark: 0.85, rain: 1 }, snow: { cloud: 1, sunK: 0.22, amb: 1.5, fog: 7, grey: 0.85, snow: 1 } };
 export function buildSky(scene, renderer, biome, time, weather) {
   const S = Object.assign({}, SKIES[biome] || SKIES.forest), T = TIMES[time], W = WEATHER[weather] || {};
@@ -32,9 +34,9 @@ export function buildSky(scene, renderer, biome, time, weather) {
   const sunDir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { uZ: { value: new THREE.Color(S.zenith) }, uH: { value: new THREE.Color(S.horizon) }, uS: { value: new THREE.Color(S.sun) }, uDir: { value: sunDir }, uCloud: { value: S.cloud } },
+    uniforms: { uZ: { value: new THREE.Color(S.zenith) }, uH: { value: new THREE.Color(S.horizon) }, uS: { value: new THREE.Color(S.sun) }, uDir: { value: sunDir }, uCloud: { value: S.cloud }, uW: { value: new THREE.Color(1, 1, 1) } },   // uW: what colour thin cloud is (white by day, js/night.js darkens it)
     vertexShader: "varying vec3 vD; void main(){ vD = normalize(position); vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }",
-    fragmentShader: `uniform vec3 uZ, uH, uS, uDir; uniform float uCloud; varying vec3 vD;
+    fragmentShader: `uniform vec3 uZ, uH, uS, uDir, uW; uniform float uCloud; varying vec3 vD;
       float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
       void main(){ vec3 d = normalize(vD); float t = pow(clamp(d.y, 0.0, 1.0), 0.55);
@@ -43,7 +45,7 @@ export function buildSky(scene, renderer, biome, time, weather) {
         // thin high cloud
         vec2 q = d.xz / (d.y + 0.25) * 1.6; float cl = n(q) * 0.55 + n(q * 2.3) * 0.3 + n(q * 5.1) * 0.15;
         cl = smoothstep(0.6 - uCloud * 0.55, 0.9 - uCloud * 0.3, cl) * smoothstep(0.02, 0.3 - uCloud * 0.2, d.y);
-        c = mix(c, mix(mix(vec3(1.0), uS, 0.3), uH * (0.72 + 0.4 * cl), uCloud), cl * (0.6 + 0.3 * uCloud));
+        c = mix(c, mix(mix(uW, uS, 0.3), uH * (0.72 + 0.4 * cl), uCloud), cl * (0.6 + 0.3 * uCloud));
         c = mix(uH * 0.9, c, smoothstep(-0.08, 0.02, d.y));
         gl_FragColor = vec4(c, 1.0);
         #include <colorspace_fragment>
@@ -222,6 +224,7 @@ function stone(seed) {
 }
 // Every plant is built from a seed, so each kind comes in a few shapes.
 const TREES = {
+  stonepine: s => stonePine(s),
   spruce: s => conifer(s, 6.6 + (s % 3) * 0.5, 1.55, 7, "#2f5a3a", "#4b3a2a"),
   fir: s => conifer(s + 40, 8.2 + (s % 3) * 0.6, 1.05, 9, "#2c5244", "#54433a", 0.16),
   pinyon: s => merge([limb([0, 0, 0], [0.15, 1.3, 0.05], 0.17, 0.11, "#5a4634"), limb([0.15, 1.2, 0.05], [0.7, 2.0, 0.3], 0.1, 0.05, "#5a4634"), limb([0.15, 1.2, 0.05], [-0.5, 2.1, -0.3], 0.1, 0.05, "#5a4634"),
@@ -270,7 +273,7 @@ const TREES = {
   reed: s => blades(12, 1.05, 0.05, 0.22, "#ffffff", s),
   stone: s => stone(s)
 };
-const LEAF = { oak: 0, bush: 0, manzanita: 0, rabbitbrush: 2, sage: 2, aspen: 2, pine: 3, pinyon: 3, juniper: 3, spruce: 1, fir: 1 };
+const LEAF = { oak: 0, bush: 0, manzanita: 0, rabbitbrush: 2, sage: 2, aspen: 2, pine: 3, stonepine: 3, pinyon: 3, juniper: 3, spruce: 1, fir: 1 };
 const SMALL = { sage: 1, rabbitbrush: 1, bush: 1, manzanita: 1, yucca: 1, pricklypear: 1, palmetto: 1, tuft: 1, reed: 1, stone: 1 };
 // what grows where: [type, share, trunk radius for bumping into (0 = drive through), scale]
 const MIX = {
@@ -280,12 +283,28 @@ const MIX = {
   sierra: [["fir", 0.34, 0.3, 1.45], ["pine", 0.3, 0.3, 1.25], ["spruce", 0.18, 0.3, 1.6], ["manzanita", 0.13, 0, 1.3], ["snag", 0.05, 0.25, 1.4]],
   forest: [["oak", 0.5, 0.28, 1.35], ["spruce", 0.14, 0.26, 1.3], ["aspen", 0.1, 0.2, 1.3], ["bush", 0.22, 0, 1.3], ["snag", 0.04, 0.22, 1.1]],
   pine: [["pine", 0.55, 0.26, 1.05], ["palmetto", 0.3, 0, 1], ["oak", 0.15, 0.26, 1.1]],
+  riviera: [["stonepine", 0.4, 0.28, 1], ["oak", 0.3, 0.28, 1.05], ["bush", 0.3, 0, 1.2]],      // a town by the Mediterranean (`paved.street`)
   prairie: [["oak", 0.3, 0.28, 1.15], ["bush", 0.4, 0, 1.2], ["sage", 0.3, 0, 1.2]]
 };
 // ground cover by what the ground is: how often a spot has something, and what [dirt, rock, sand, mud, snow, grass, gravel, creek bed]
 const COVER = [[0.22, "tuft", "stone"], [0.1, "stone", "stone"], [0.1, "tuft", "tuft"], [0, "reed", "tuft"], [0.03, "tuft", "stone"], [0.8, "tuft", "tuft"], [0.3, "stone", "tuft"], [0, "stone", "reed"], [0, "stone", "stone"]];
 const DRY = { slickrock: 1, desert: 1 };
 const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+// A street tree for the cities: a clear trunk a rig's roof passes under, limbs forking out, a tall crown of leaf sprays.
+function streetTree(s) {
+  const R = rnd(s + 11), bark = "#4a3a2c", top = 3.1 + R() * 0.5, parts = [limb([0, 0, 0], [0.06, top, 0.03], 0.21, 0.14, bark, 7)], greens = ["#4a8438", "#579242", "#417833", "#3c7031", "#629c47"];
+  for (let i = 0; i < 5; i++) {
+    const a = i * 1.257 + R() * 0.6, r = 1.15 + R() * 0.6, y = top + 1.5 + R() * 1.4, x = Math.cos(a) * r, z = Math.sin(a) * r;
+    parts.push(limb([0.06, top - 0.25, 0.03], [x * 0.8, y - 0.35, z * 0.8], 0.1, 0.045, bark, 4), blob(1.2 + R() * 0.35, y, 1.05, 0.85, greens[i], s + i).translate(x, 0, z));
+  }
+  parts.push(blob(1.55, top + 3.1, 1.0, 0.85, greens[(s + 1) % 5], s + 7), blob(1.15, top + 4.1, 1.0, 0.75, greens[4], s + 8).translate(0.3, 0, -0.2));
+  return merge(parts);
+}
+// What a city needs to draw its trees like a trail's: three shapes, near and far versions, and the leaf materials.
+export function cityTrees(time) {
+  const make = (v, low) => { LOW = low; CELL = 0; const g = streetTree(v * 17 + 3); LOW = false; CELL = -1; if (!g.attributes.luv) g.setAttribute("luv", new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2).fill(-1), 2)); return g; };
+  return { near: [0, 1, 2].map(v => make(v, false)), far: [0, 1, 2].map(v => make(v, true)), mat: swayMaterial(0.0035, time), depth: leafDepth() };
+}
 function swayMaterial(amp, time) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   m.onBeforeCompile = sh => {
@@ -311,11 +330,42 @@ function leafDepth() {
   };
   return m;
 }
+// A tree wears its full shape within this many metres of the rig (times the quality's reach: 78 m on Low, 117 on Medium,
+// 162 on High), and the lists are put in order again when the rig has moved RESORT metres.
+const FULL_TREE = 130, RESORT = 6;
+// Into the shadow picture go only the trees near enough to fall inside it: the front `sh` of the list.
+function shadowFew() { this.userData.all = this.count; this.count = this.userData.sh || 0; }
+function shadowAll() { this.count = this.userData.all; }
+// Trees for a town's streets and squares, near and far versions: a palm, a broad-leaved street tree and a pine.
+function palm(seed) {
+  const R = rnd(seed), H = 6.4 + R() * 1.8, parts = [], n = LOW ? 9 : 17, bend = (R() - 0.5) * 0.7, green = new THREE.Color("#5d8a3a");
+  const top = [bend, H, bend * 0.4]; parts.push(limb([0, 0, 0], [bend * 0.35, H * 0.5, bend * 0.1], 0.24, 0.19, "#8a7356", 7), limb([bend * 0.35, H * 0.5, bend * 0.1], top, 0.19, 0.2, "#94795a", 7), solidBlob(0.34, H, 1, 1.1, "#7a6a3c", seed, 0).translate(bend, 0, bend * 0.4));
+  const pos = [], nor = [], col = [], idx = [];
+  for (let i = 0; i < n; i++) {
+    // a frond: a spine that rises and then droops, a folded blade either side of it
+    const a = (i + R() * 0.6) / n * 6.283, len = 2.5 + R() * 0.8, up = 0.25 + R() * 1.0, cx = Math.cos(a), cz = Math.sin(a), k = LOW ? 3 : 5, c = green.clone().multiplyScalar(0.75 + R() * 0.5);
+    for (let j = 0; j <= k; j++) { const t = j / k, r = len * t * (1 - 0.18 * t * t), y = H + 0.2 + up * t * 1.7 - (1.5 + up) * t * t * 1.35, w = 0.46 * Math.sin(Math.PI * Math.min(1, 0.16 + t * 0.86)) + 0.02, o = pos.length / 3;
+      for (const sd of [-1, 0, 1]) { pos.push(top[0] + cx * r - cz * w * sd, y - Math.abs(sd) * w * 0.55, top[2] + cz * r + cx * w * sd); nor.push(cx * 0.3 - cz * sd * 0.4, 0.85, cz * 0.3 + cx * sd * 0.4); const q = sd ? 0.95 : 0.6; col.push(c.r * q, c.g * q, c.b * q); }
+      if (j) for (const e of [0, 1]) idx.push(o - 3 + e, o + e, o - 2 + e, o - 2 + e, o + e, o + 1 + e); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
+  return merge([...parts, g]);
+}
+// a stone pine: a bare leaning trunk that forks high up under a flat umbrella
+function stonePine(seed) {
+  const R = rnd(seed), H = 7.5 + R(), parts = [limb([0, 0, 0], [0.35, H * 0.62, 0.1], 0.27, 0.19, "#6b5545", 7)];
+  for (let i = 0; i < 6; i++) { const a = i * 1.047 + R() * 0.5, r = 1.7 + R() * 0.8, x = 0.35 + Math.cos(a) * r, z = 0.1 + Math.sin(a) * r; parts.push(limb([0.35, H * 0.6, 0.1], [x * 0.85, H * 0.9, z * 0.85], 0.12, 0.05, "#6b5545", 4), blob(1.35 + R() * 0.3, H, 1.1, 0.5, i % 2 ? "#4a6e35" : "#557a3c", seed + i).translate(x, 0, z)); }
+  parts.push(blob(1.8, H + 0.35, 1.1, 0.5, "#5c8240", seed + 8)); return merge(parts);
+}
+export function townTrees(time) {
+  const make = (type, seed, low) => { LOW = low; CELL = type in LEAF ? LEAF[type] : -1; const g = type === "palm" ? palm(seed) : TREES[type](seed); LOW = false; CELL = -1; if (!g.attributes.luv) g.setAttribute("luv", new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2).fill(-1), 2)); return g; };
+  return { kinds: ["palm", "oak", "stonepine"].map((k, i) => ({ near: make(k, 11 + i * 17, false), far: make(k, 11 + i * 17, true) })), mat: swayMaterial(0.0035, time), depth: leafDepth() };
+}
 export class Forest {
   constructor(scene, world, quality = 1) {
     this.scene = scene; this.world = world; this.q = quality; this.tiles = new Map(); this.time = { value: 0 };
     this.mat = swayMaterial(0.0045, this.time); this.matLow = swayMaterial(0.06, this.time); this.depth = leafDepth();
-    this.geo = {}; this.mix = MIX[world.meta.biome] || MIX.forest;
+    this.geo = {}; this.mix = world.meta.paved && world.meta.paved.street ? MIX.riviera : MIX[world.meta.biome] || MIX.forest;
     this.spacing = { slickrock: 9, desert: 8, prairie: 9 }[world.meta.biome] || 6.5;
     const pal = PALETTES[world.meta.biome] || PALETTES.forest, g = pal.cls[GRASS];
     // grass the colour of this trail's grass; straw in dry country
@@ -334,6 +384,7 @@ export class Forest {
       const i = Math.min(N - 1, Math.max(0, Math.round(px))), j = Math.min(N - 1, Math.max(0, Math.round(pz))), o = (j * N + i) * 3;
       const veg = tile.s[o + 2] / 255, cls = tile.s[o];
       if (R() > veg * 1.15 || cls === BED || cls === MUD || cls === SAND && !dry) continue;
+      if (w.feats.length && Math.abs(w.rockAtFeats(x0 + px, z0 + pz)) > 0.22) continue;      // nothing grows out of the rock of an obstacle
       const h = tile.h[j * N + i], sl = Math.abs(tile.h[j * N + Math.min(i + 1, N - 1)] - h) + Math.abs(tile.h[Math.min(j + 1, N - 1) * N + i] - h);
       if (sl > 0.8) continue;
       let acc = 0, k = 0; for (; k < this.mix.length - 1; k++) { acc += this.mix[k][1]; if (pick < acc) break; }
@@ -347,31 +398,84 @@ export class Forest {
       const px = x + (R() - 0.5) * cs, pz = z + (R() - 0.5) * cs, a = R(), b = R(), sc = 0.7 + R() * 0.8, rot = R() * 6.283;
       const i = Math.min(N - 1, Math.max(0, Math.round(px))), j = Math.min(N - 1, Math.max(0, Math.round(pz))), o = (j * N + i) * 3, cls = tile.s[o], cv = COVER[cls];
       if (a > cv[0] || tile.s[o + 1] > 50 || this.onTrail.has(Math.floor((x0 + px) / 3) * 100003 + Math.floor((z0 + pz) / 3))) continue;
+      if (w.feats.length && Math.abs(w.rockAtFeats(x0 + px, z0 + pz)) > 0.14) continue;      // grass stops where the bare rock starts
       const type = cv[b < 0.7 ? 1 : 2], h = tile.h[j * N + i];
       if (type === "stone") { const t = 0.75 + b * 0.5; put("stone", i % 3, x0 + px, h - 0.02, z0 + pz, (0.1 + sc * sc * 0.14), rot, K[0] * t, K[1] * t, K[2] * t); }
       else { const t = 0.75 + b * 0.5, dryK = cls === GRASS ? b * 0.5 : 0.9, wet = type === "reed" ? 0.7 : 1; put(type, i % 3, x0 + px, h - 0.03, z0 + pz, sc * (cls === GRASS ? 1.15 : 0.9), rot, (G[0] + (0.45 - G[0]) * dryK * 0.6) * t * wet, (G[1] + (0.34 - G[1]) * dryK * 0.5) * t, (G[2] + (0.1 - G[2]) * dryK * 0.4) * t * wet); }
     }
-    const meshes = [], m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
+    const meshes = [], pairs = [], cover = [], m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
     for (const [key, arr] of per) {
       const [type, v] = key.split("|"), low = type === "tuft" || type === "reed" || type === "stone";
       // two versions of everything that stands up: full shape near the rig, a cheap one far off
+      const pair = low ? null : { n: arr.length / 8, xz: new Float32Array(arr.length / 4) };
+      if (pair) { for (let i = 0; i < arr.length; i += 8) { pair.xz[i / 4] = arr[i]; pair.xz[i / 4 + 1] = arr[i + 2]; } pairs.push(pair); }
       for (const lod of low ? [0] : [0, 1]) {
         const im = new THREE.InstancedMesh(this._geo(type, +v, lod), low && type !== "stone" ? this.matLow : this.mat, arr.length / 8);
         for (let i = 0; i < arr.length; i += 8) {
           p.set(arr[i], arr[i + 1], arr[i + 2]); q.setFromAxisAngle(Y, arr[i + 4]); s.set(arr[i + 3], arr[i + 3] * (low ? 1 : 0.85 + ((i * 0.37) % 1) * 0.3), arr[i + 3]);
           m4.compose(p, q, s); im.setMatrixAt(i / 8, m4); c.setRGB(arr[i + 5], arr[i + 6], arr[i + 7]); im.setColorAt(i / 8, c);
         }
-        if (!low && !lod) im.customDepthMaterial = this.depth; im.castShadow = !SMALL[type] && !lod; im.receiveShadow = false; im.frustumCulled = false; im.userData.kind = low ? 2 : lod; im.visible = false;
+        if (!low && !lod) im.customDepthMaterial = this.depth; im.castShadow = !SMALL[type] && !lod; im.receiveShadow = false; im.userData.kind = low ? 2 : lod; im.visible = false;
+        // only drawn when some of it is in view (and only into the shadow picture when it is near enough to cast there): the ball round all of its plants, with room for the wind
+        im.computeBoundingSphere(); im.boundingSphere.radius += 1.5;
+        im.userData.type = type; if (pair) { if (lod) pair.far = im; else { pair.full = im; pair.m = im.instanceMatrix.array.slice(); pair.c = im.instanceColor.array.slice(); im.onBeforeShadow = shadowFew; im.onAfterShadow = shadowAll; } } else cover.push(im);
         this.scene.add(im); meshes.push(im);
       }
     }
-    meshes.cx = x0 + NS / 2; meshes.cz = z0 + NS / 2;
+    // Past the reach of the full shapes a square's trees are drawn kind by kind, not shape by shape: one mesh for all its
+    // oaks in the first oak's cheap shape, and so on, which is a third of the draw calls for the same trees.
+    const kinds = new Map(), dist = [];
+    for (const p of pairs) { const t = p.far.userData.type; let a = kinds.get(t); if (!a) kinds.set(t, a = []); a.push(p); }
+    for (const [type, list] of kinds) {
+      const n = list.reduce((a, p) => a + p.n, 0), im = new THREE.InstancedMesh(this._geo(type, 0, 1), this.mat, n); let o = 0;
+      for (const p of list) { im.instanceMatrix.array.set(p.m, o * 16); im.instanceColor || im.setColorAt(0, c); im.instanceColor.array.set(p.c, o * 3); o += p.n; }
+      im.receiveShadow = false; im.visible = false; im.userData.kind = 3; im.computeBoundingSphere(); im.boundingSphere.radius += 1.5;
+      this.scene.add(im); meshes.push(im); dist.push(im);
+    }
+    meshes.dist = dist;
+    meshes.cx = x0 + NS / 2; meshes.cz = z0 + NS / 2; meshes.pairs = pairs; meshes.cover = cover; meshes.sx = meshes.sz = Infinity; meshes.out = null;
     this.tiles.set(tile, meshes); this.world.trees.set(tile, trunks);
   }
-  // Wind in the leaves, and ground cover only drawn near the rig.
+  // Wind in the leaves, ground cover only drawn near the rig, and each tree in its full shape or its cheap one by how far
+  // it is from the rig (not by which 128 m square it stands in). A square's trees of one kind are two meshes, full and
+  // cheap; each draws the front of its list, so the lists are put in order of distance (nearest first for the full
+  // shapes, farthest first for the cheap ones) every few metres the rig moves, a couple of squares a frame.
   update(dt, x, z) {
     if (!still) this.time.value += dt;
-    for (const m of this.tiles.values()) { const d = Math.hypot(m.cx - x, m.cz - z), near = d < 150; for (const im of m) { const k = im.userData.kind; im.visible = k === 2 ? d < 115 : k === 0 ? near : !near; } }
+    const R = FULL_TREE * this.q, reach = this._reach(), far = Math.max(R, reach), half = this.world.NS * 0.7072;
+    let a = null, b = null;
+    for (const m of this.tiles.values()) {
+      const d = Math.hypot(m.cx - x, m.cz - z);
+      for (const im of m.cover) im.visible = d < 115;
+      if (d - half > far + RESORT) { if (!m.out) { m.out = true; m.sx = Infinity; for (const p of m.pairs) p.full.visible = p.far.visible = false; for (const im of m.dist) im.visible = true; } continue; }
+      m.moved = Math.hypot(x - m.sx, z - m.sz); if (m.moved < RESORT) continue;
+      if (!a || m.moved > a.moved) { b = a; a = m; } else if (!b || m.moved > b.moved) b = m;
+    }
+    if (a) this._order(a, x, z, R, reach); if (b) this._order(b, x, z, R, reach);
+  }
+  // How far from the rig a tree can stand and still be inside the box the sun's shadow picture is drawn from.
+  _reach() {
+    if (this._sun === undefined) this._sun = this.scene.children.find(o => o.isDirectionalLight) || null;
+    const L = this._sun; if (!L || !L.castShadow) return 0;
+    const c = L.shadow.camera, dx = L.position.x - L.target.position.x, dy = L.position.y - L.target.position.y, dz = L.position.z - L.target.position.z;
+    return Math.hypot(c.right, c.top) / Math.max(0.2, dy / (Math.hypot(dx, dy, dz) || 1)) + 12;
+  }
+  _order(m, x, z, R, reach) {
+    m.sx = x; m.sz = z; if (m.out !== false) { m.out = false; for (const im of m.dist) im.visible = false; }
+    for (const p of m.pairs) {
+      const n = p.n, d = p.d || (p.d = new Float32Array(n)), o = p.o || (p.o = Array.from({ length: n }, (_, i) => i)); let k = 0, sh = 0;
+      for (let i = 0; i < n; i++) { const e = Math.hypot(p.xz[i * 2] - x, p.xz[i * 2 + 1] - z); d[i] = e; if (e < R) { k++; if (e < reach) sh++; } }
+      p.full.visible = k > 0; p.full.count = k; p.full.userData.sh = sh; p.far.visible = k < n; p.far.count = n - k;
+      if (k === 0 || (k === n && (sh === 0 || sh === n))) continue;      // all one shape, and all or none of them in the shadow picture: the order does not matter
+      o.sort((i, j) => d[i] - d[j]);
+      const fm = p.full.instanceMatrix.array, fc = p.full.instanceColor.array, gm = p.far.instanceMatrix.array, gc = p.far.instanceColor.array;
+      for (let r = 0; r < n; r++) {
+        const i = o[r], q = n - 1 - r;
+        for (let e = 0; e < 16; e++) fm[r * 16 + e] = gm[q * 16 + e] = p.m[i * 16 + e];
+        for (let e = 0; e < 3; e++) fc[r * 3 + e] = gc[q * 3 + e] = p.c[i * 3 + e];
+      }
+      p.full.instanceMatrix.needsUpdate = p.full.instanceColor.needsUpdate = p.far.instanceMatrix.needsUpdate = p.far.instanceColor.needsUpdate = true;
+    }
   }
   remove(tile) { const m = this.tiles.get(tile); if (m) for (const im of m) { this.scene.remove(im); im.dispose(); } this.tiles.delete(tile); this.world.trees.delete(tile); }
   dispose() { for (const t of [...this.tiles.keys()]) this.remove(t); for (const k in this.geo) this.geo[k].dispose(); this.mat.dispose(); this.matLow.dispose(); this.depth.dispose(); }
@@ -456,7 +560,13 @@ export class Rocks {
       const ao = on[k] ? Math.max(0.58, Math.min(1.1, 1 + (pos[o + 1] - (Y(i - 3, j) + Y(i + 3, j) + Y(i, j - 3) + Y(i, j + 3)) / 4) * 1.1)) : 1;
       const track = Math.abs(Math.abs(v) - 0.85), wander = 0.12 * Math.sin((U0 + i * D) * 0.8 + f.x);
       const rub = Math.abs(a) > 0.02 ? Math.max(0, 1 - Math.abs(track + wander) / 0.3) * (0.45 + 0.4 * hash(i * 3.1, j * 0.2)) : 0;
-      this.view.shadeRock(col, mat, kls, k, pos[o], pos[o + 2], ny, ao * (1 - rub * 0.3), rub);
+      // Bare rock where the shape stands well proud of the ground, is cut into it, or is steep. Towards its edges the
+      // ground it rises out of laps onto it (soil, grass, gravel: whatever is there), along an uneven line, so an
+      // outcrop grows out of the trail and has no outline. On slickrock and granite the ground is rock already.
+      const px_ = pos[o], pz_ = pos[o + 2], grain = 0.5 + 0.5 * Math.sin(px_ * 0.83 + pz_ * 0.47) * Math.sin(pz_ * 0.71 - px_ * 0.29) + 0.35 * (hash(Math.floor(px_ * 1.7), Math.floor(pz_ * 1.7)) - 0.5);
+      let bare = (Math.abs(a) * (0.55 + 0.9 * grain) - 0.035) / 0.2; bare = bare <= 0 ? 0 : bare >= 1 ? 1 : bare * bare * (3 - 2 * bare);
+      if (ny < 0.86) bare = Math.max(bare, Math.min(1, (0.86 - ny) * 8));
+      this.view.shadeEdge(col, mat, kls, k, px_, pz_, ny, ao * (1 - rub * 0.3 * bare), rub, on[k] ? bare : 0);
     }
     for (let j = 0; j < nv - 1; j++) for (let i = 0; i < nu - 1; i++) {
       const a = j * nu + i, b = a + 1, c = a + nu, d = c + 1;
@@ -555,6 +665,16 @@ export class Weather {
 // spot has been pressed (ruts in mud, snow and sand, a faint line on dirt) and how stained it is (wet or muddy prints
 // carried onto hard ground). The picture follows the rig; what scrolls off the edge is forgotten.
 const PRESS = [0.3, 0, 0.75, 1, 0.9, 0.4, 0.3, 0];      // by ground type
+// Rubber left on hard ground, 0 to 1: how fast the tyre's contact patch is sliding over it. A tyre at its limit in a bend
+// (its sideways speed), a spinning one, and a rear tyre locked by the handbrake. Braking does not count: the brakes are
+// anti-lock. Pavement takes it all; bare rock (slickrock's black lines) takes less. The same number makes the smoke.
+const BURN_FROM = 1.5, BURN_FULL = 6, BURN_ROCK = 0.6;
+export function tyreBurn(wh) {
+  if (!wh.contact || wh.board || (wh.surf !== ASPHALT && wh.surf !== ROCK) || wh.water > 0.05 || wh.wet > 0.5) return 0;
+  const slide = (wh.slip > 0.85 ? Math.abs(wh.vs || 0) : 0) + wh.spin * 0.6 + (wh.hbLock ? Math.abs(wh.vl || 0) : 0);
+  return Math.sqrt(Math.max(0, Math.min(1, (slide - BURN_FROM) / (BURN_FULL - BURN_FROM)))) * (wh.surf === ASPHALT ? 1 : BURN_ROCK);
+}
+
 export class TrackMap {
   constructor(n = 512, cell = 0.125) {
     this.n = n; this.cell = cell; this.size = n * cell; this.data = new Uint8Array(n * n * 2); this.last = new Map(); this.ox = 1e9; this.oz = 1e9;
@@ -582,7 +702,7 @@ export class TrackMap {
     for (const wh of veh.wheels) {
       let st = this.last.get(wh); if (!st) this.last.set(wh, st = { on: false, x: 0, z: 0 });
       if (!wh.contact || wh.water > 0.05 || wh.board) { st.on = false; continue; }
-      const soft = PRESS[wh.surf], press = soft * Math.min(1, 0.55 + wh.sink * 3 + wh.spin * 0.12), stain = soft > 0.5 ? 0 : Math.max(wh.clog * 0.9, wh.wet * 0.6);
+      const soft = PRESS[wh.surf] || 0, press = soft * Math.min(1, 0.55 + wh.sink * 3 + wh.spin * 0.12), stain = soft > 0.5 ? 0 : Math.max(wh.clog * 0.9, wh.wet * 0.6, tyreBurn(wh));
       if (press < 0.03 && stain < 0.05) { st.on = false; continue; }
       const dx = wh.px - st.x, dz = wh.pz - st.z, dist = Math.hypot(dx, dz);
       if (st.on && dist < 0.06) continue;
@@ -593,6 +713,19 @@ export class TrackMap {
   }
   flush() { if (this.dirty) { this.tex.needsUpdate = true; this.dirty = false; } }
   dispose() { this.tex.dispose(); }
+}
+
+// A road laid over the ground as its own mesh (the circuits) hides the ground's tyre prints: this lets its material show
+// the rubber from the same picture. Standard material only; the road's own look is untouched where nothing is laid.
+export function rubberOn(material, trackMap) {
+  const prev = material.onBeforeCompile;
+  material.onBeforeCompile = (sh, r) => { if (prev) prev(sh, r);
+    sh.uniforms.uRubber = trackMap.uniform.tex; sh.uniforms.uRubberO = trackMap.uniform.o;
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vRubXZ;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvRubXZ = (modelMatrix * vec4(transformed, 1.0)).xz;");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uRubber; uniform vec3 uRubberO; varying vec2 vRubXZ;")
+      .replace("#include <map_fragment>", "#include <map_fragment>\n{ vec2 tuv = (vRubXZ - uRubberO.xy) * uRubberO.z; if (tuv.x > 0.002 && tuv.y > 0.002 && tuv.x < 0.998 && tuv.y < 0.998) { float g = texture2D(uRubber, tuv).g; diffuseColor.rgb *= 1.0 - g * 0.55 - g * g * 0.33; } }");
+  };
+  material.needsUpdate = true;
 }
 
 // ---------------------------------------------------------------- trail markers
@@ -677,9 +810,9 @@ export class Particles {
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.BufferAttribute(this.pos, 3)); g.setAttribute("aCol", new THREE.BufferAttribute(this.col, 4)); g.setAttribute("aSize", new THREE.BufferAttribute(this.size, 1));
     this.mat = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, uniforms: { uScale: { value: 600 } },
+      transparent: true, depthWrite: false, uniforms: { uScale: { value: 600 }, uLit: { value: 1 } },      // uLit: how much light there is to see dust by (js/night.js)
       vertexShader: "attribute vec4 aCol; attribute float aSize; varying vec4 vC; uniform float uScale; void main(){ vC = aCol; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = aSize * uScale / max(-mv.z, 0.5); gl_Position = projectionMatrix * mv; }",
-      fragmentShader: "varying vec4 vC; void main(){ vec2 d = gl_PointCoord - 0.5; float a = smoothstep(0.5, 0.12, length(d)); if (a * vC.a < 0.01) discard; gl_FragColor = vec4(vC.rgb, vC.a * a);\n#include <colorspace_fragment>\n}"
+      fragmentShader: "varying vec4 vC; uniform float uLit; void main(){ vec2 d = gl_PointCoord - 0.5; float a = smoothstep(0.5, 0.12, length(d)); if (a * vC.a < 0.01) discard; gl_FragColor = vec4(vC.rgb * uLit, vC.a * a);\n#include <colorspace_fragment>\n}"
     });
     this.points = new THREE.Points(g, this.mat); this.points.frustumCulled = false; this.points.renderOrder = 5; scene.add(this.points); this.scene = scene;
   }
@@ -711,6 +844,9 @@ export function wheelSpray(parts, veh, palette, dt, budget) {
     const wh = veh.wheels[i]; if (!wh.contact) continue;
     // hitting water throws a sheet of it up and out
     { const inW = wh.water > 0.06; if (inW && !wh._inW && Math.abs(wh.vl) > 0.8) { const n = Math.min(26, Math.round(6 + Math.abs(wh.vl) * 5 * budget)), fx = -veh.m[6], fz = -veh.m[8], side = (i & 1) ? 1 : -1, rx = veh.m[0], rz = veh.m[2], sp0 = Math.abs(wh.vl); for (let k = 0; k < n; k++) parts.emit(wh.px + (R() - 0.5) * 0.5, wh.py + wh.water, wh.pz + (R() - 0.5) * 0.5, fx * sp0 * (0.2 + R() * 0.5) + rx * side * sp0 * (0.3 + R() * 0.7) + (R() - 0.5), 1.5 + R() * 1.2 * sp0, fz * sp0 * (0.2 + R() * 0.5) + rz * side * sp0 * (0.3 + R() * 0.7) + (R() - 0.5), 0.88, 0.93, 0.96, 0.75, 0.16 + R() * 0.25, 1.1, 9.8, 0.3); } wh._inW = inW; }
+    // tyre smoke off pavement: pale, slow, hanging and spreading, as much as the tyre is burning
+    { const burn = wh.surf === ASPHALT ? tyreBurn(wh) : 0; if (burn > 0.2) { let n = burn * dt * 22 * budget; n = Math.floor(n) + (R() < n % 1 ? 1 : 0);
+        for (let k = 0; k < n; k++) parts.emit(wh.px + (R() - 0.5) * 0.3, wh.py + 0.08, wh.pz + (R() - 0.5) * 0.3, veh.v[0] * 0.25 + (R() - 0.5) * 1.2, 0.5 + R() * 0.9, veh.v[2] * 0.25 + (R() - 0.5) * 1.2, 0.93, 0.93, 0.95, 0.22 * burn, 0.5 + R() * 0.5, 1.6 + R() * 1.2, -0.3, 1.8); } }
     const sp = Math.abs(wh.vl), act = wh.spin * 1.6 + sp * 0.25 * (wh.slip > 0.6 ? 1.5 : 0.6);
     if (act < 0.4) continue;
     const sd = SURFACES[wh.surf], c = palette.cls[wh.surf], s = 1 / 0.45;

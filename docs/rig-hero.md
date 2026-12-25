@@ -83,9 +83,40 @@ of 1 m lidar tiles. Hosts used: `overturemaps-us-west-2`, `prd-tnm`, `elevation-
 node client/games/rig-hero/tests/mechanics.mjs      # lockers, sway bar, airing down and low range each change the outcome
 node client/games/rig-hero/tests/all-trails.mjs     # an autopilot tries every built trail; on real ground it may need a spot of help
 node client/games/rig-hero/tests/drive.mjs t34 jeep-wrangler-jl 10400   # one trail, with a log
+node client/games/rig-hero/tests/gamepad.mjs            # controllers, with made-up pads: feel, buttons, rig wheel, menus
 node client/games/rig-hero/tests/shot.mjs out.png "?trail=t34&hook=1" 393 852 20 mobile   # browser screenshot
+node client/games/rig-hero/tests/hud-overlap.mjs      # no control on the driving screen sits on another, on any screen ("HUD overlap check passed.")
 ```
 `?hook=1` exposes `window.__rh` (the app, and `game` while driving).
+
+## Keeping it smooth (owner, 2026-12-24: "make sure this isn't laggy ... like a production game")
+
+What a frame costs is measured with `node client/games/rig-hero/tests/perf.mjs t34,t38,k1 medium 393 852 3` (draw calls,
+triangles, memory, script time, and what each part of the scene adds). Headless Chrome draws in software here, so its
+drawing times say nothing about a phone's graphics chip: go by draw calls, triangles and script time, and try the real
+device. A phone's browser pays for every draw call, so a change that saves triangles by adding calls is not a clear win.
+
+- `js/pace.js` watches real frame times and, when a device cannot hold 60 a second, gives the canvas fewer pixels
+  (`app.resScale`, read by `app.fit()`), down to 0.55 of its size (0.7 on Low), then tries the full size again now and
+  then. If the smallest picture is no faster, pixels are not the limit (Low Power Mode caps the screen at 30; a slow
+  processor) and the full picture goes back. Where a device settled is kept in `settings.pace` for the next drive.
+  `node client/games/rig-hero/tests/pace.mjs` runs it against made-up devices. The HUD is page elements and stays sharp.
+- Trail data is unpacked by a worker (`js/decode-worker.js`, used by `decode()` in `js/world.js`); the tiles of a pack are
+  then cut out a few milliseconds at a time. Without a worker (Node, a page that may not start one, a worker that fails
+  or does not answer in 10 s) the same work is done on the main thread, as before.
+- Ground (`js/terrain-view.js`): the sheet to the horizon is drawn as 4 by 4 pieces so the ones out of view are skipped
+  (`_pieces`; the pieces share one set of points). Lowering the 16 m sheet under detailed ground (`_depress`) works a
+  point out once and leaves it alone once it is settled. The picture's colours come from a table (`linT`).
+- Trees (`Forest` in `js/scenery.js`): every plant mesh has a bounding ball, so a square of forest out of view is not
+  drawn. A tree wears its full shape by its own distance from the rig (`FULL_TREE` times the quality's reach), not by the
+  square it stands in: each square's meshes keep their lists in order of distance (`_order`) and draw the front of them.
+  Only the trees near enough to fall in the sun's shadow box go into the shadow picture (`shadowFew`). Squares beyond
+  the full shapes are drawn one mesh per kind of tree (all oaks in the first oak's cheap shape), a third of the calls.
+- The HUD's read-outs drop a write that changes nothing (`js/hud-lean.js`), and the canvas is measured when its size
+  changes, not every frame: together the page no longer lays itself out again on every frame.
+
+Still to do, largest first: the rig model is about 110 draw calls and is drawn twice (once for shadows); near ground is
+up to a million triangles mid-trail; trail data is never let go of, so a 45 km trail ends up holding about 100 MB.
 
 ## The rigs' real numbers
 
@@ -96,6 +127,41 @@ table, the low point of each bumper sits on the approach or departure line off t
 breakover lines, and the axles sit at the ground clearance (`physics.js`, "Heights above level ground"). `tests/mechanics.mjs`
 checks that a 36 degree face stops a GX 550's bumper and not a Wrangler's, and that a 34 cm ridge touches a Land
 Cruiser 80's belly and not a Hummer EV's. Changing a number in `SPEC` is the owner's call.
+
+## Controllers
+
+`js/gamepad.js` reads the controller and holds the feel; `js/pad-ui.js` does everything on the page (buttons while
+driving, the rig wheel, menus, prompts, the Controller sheet). The browser gives PlayStation, Switch Pro, Xbox and
+phone-grip controllers in one "standard" layout, so buttons are named by position and only the labels change
+(`padType`, `labelsFor`). Asked for by the owner 2026-12-24, with PlayStation and Switch Pro first.
+
+- **Gas** (`gasCurve`): the first 22% of the trigger's travel is the pace zone, ending exactly on `BASE_GAS`, so a
+  light pull holds the same 5 or 10 mph as a plain press of the touch pedal; the rest adds throttle on a curve.
+  **Brake** (`brakeCurve`): half the trigger is about a third of the brakes.
+- **Triggers that are on or off** (a Switch Pro's ZL and ZR, or any pad whose triggers only ever read 0 or 1): the
+  trigger ramps (a press is the pace at once, held it builds to full in 0.6 s, it falls back faster) and the right
+  stick becomes the pedal, forward for gas and back for brake. "Right stick" in the Controller sheet forces either way.
+- **Steering**: a round dead centre, the speed curve `Input.read` already had, then the wheel follows the stick at a
+  limited rate (slower with speed) and centres faster than it turns.
+- **Buttons** (defaults in `ACTIONS`; any can be traded for another in the Controller sheet, saved in
+  `settings.pad.map`): triggers gas and brake, lower face button handbrake, bumpers change gear in manual and step
+  the range otherwise, D-pad up and down the lockers, left sway bar, right trail control, right face button nitrous
+  or the rig's first gadget key, left face button winch (then the handbrake button hooks it 12 m ahead), upper face
+  button camera, left stick click turn assist, right stick click look behind, Start pause.
+- **The rig wheel** (Select, Create or Minus): every other control in a ring, built from the range, tire pressure,
+  terrain mode and whatever gear keys are on screen. Hold, point the right stick, let go; or tap it and use the D-pad.
+- **Menus**: the D-pad or left stick moves the focus to the nearest control that way, the lower face button picks
+  (the right-hand one on a Switch pad, as on a Switch) and the other goes back.
+- **On screen**: once the controller is used the touch steering pad and pedals step aside and the keys show that
+  controller's button names (`body.pad`); a touch brings the touch controls back. Nothing new is placed in `#hud`:
+  the prompts sit inside the keys they belong to, and the wheel and the connect note are on the page above it.
+- **Rumble** (`Game._pad`): engine under load, wheelspin, limiter, handbrake slides, hard braking, knocks and gear
+  changes, through `vibrationActuator.playEffect`. Safari on the iPhone and iPad has no rumble (WebKit bug 263022,
+  open when this was written), so there it is silent.
+- A page inside a frame that is not allowed controllers gets an error from `navigator.getGamepads()`; `Pads` stops
+  asking and the Controller sheet says so. Whether the claude.ai phone copy passes controllers through is not known.
+- `node client/games/rig-hero/tests/gamepad.mjs [dir for screenshots]` drives all of this with made-up DualSense,
+  Switch Pro and Xbox pads and prints "Gamepad check passed." It has not been tried with a real controller.
 
 ## The dashboard
 
@@ -380,6 +446,22 @@ frame rate or memory measurements were taken.
 - Winch: the Winch key enters aim mode and the next tap on the ground (3 to 30 m from the hook, ahead or behind) sets the anchor (`game._aimAt`). It takes up line with throttle; Pull in (Z) sets `winch.auto` and reels with no throttle.
 - Checked with a headless script only (follow, lead, strap both ways, tap to hook, pull in); there is no test file for it yet.
 
+## Recovery jobs (`js/recovery-jobs.js`; owner, 2026-12-24: "recovery jobs sounds like fun. Let's have that be a game mode")
+
+- The "Recovery jobs" tile on the home screen opens the trail list in jobs mode (`app.mode`, link `?mode=jobs`; `&seed=7` fixes the
+  jobs, `&stuck=<rig id>` picks the first rig). Real trails only: not tracks, the Playground or an online room.
+- Two to five rigs by trail length (`jobCount`), one in each equal share of it, clear of the named obstacles. `Jobs._site` picks the most
+  level, softest spot beside the line. It waits for every ground tile within 12 m (`World.groundIn`): tiles
+  come in a few at a time, and with only the trail's own tile in, a rig could be set down 2 m from the line, on top of yours. They are real off-road rigs from the main garage list, never yours. Jobs get harder down the trail (level 1 to 3).
+- The stuck rig is a real `Vehicle` in the game's convoy slot (`isJob`), so there is no convoy rig in this mode. `Vehicle.mire` holds it:
+  a grip on the spot worth `HOLD` of its weight, fading to nothing `HOLE` metres out. `holdOf` scales that by the trail's grip and caps it for a
+  light puller, and it works loose under a steady hard pull (`LOOSEN`), so no job is a dead end.
+- Strap (within `STRAP_REACH`), or Winch and tap the rig (`Jobs.aim`). One tension is worked out at your end and handed to the other (`give`, `imp`,
+  `vr` in `physics.js`): two ends working it out apart made pull out of nothing. The convoy strap still does the latter.
+- Score (`jobScore`): level x 500, quick (up to 400, gone at two minutes), heavier than you (up to 300), first hook-up 150, less 100 for each
+  Back to trail during a job, never under 100. Best per trail in `save.jobs`; a jobs run is never a trail time.
+- Check: `node client/games/rig-hero/tests/recovery-jobs.mjs [folder]` (about 30 s). Also swept once by script over all 23 trails with a Wrangler in 4L, locked and aired down.
+
 ## Gear cards you can see (no damage, nothing breaks)
 
 The owner wants no breaks or damage, so no card may depend on something failing.
@@ -464,8 +546,31 @@ The owner wants no breaks or damage, so no card may depend on something failing.
   (`TerrainView.rockMaterial`, `shadeRock`) so it has the same colour, photo grain, light, wet and tyre tracks: no seam.
 - After any change to shapes run every trail's `tests/obstacles.mjs`; lower what fails with
   `node tools/rig-hero/obstacles-ease.mjs <trail> "<name>" 0.85` (`eased` is kept on the obstacle).
+  (Since 2026-12-24 heights are set by `obstacles-grade.mjs` instead: see "Obstacle grades that are tested".)
 - Engines (2026-12-23): `ENGINES` in `js/rigs.js` gives each rig its real engine (layout, turbo, fuel, idle, redline; from memory, not a fetched sheet); `engineOf(rig, gear)` returns it, or a V8 when the V8 Swap card is fitted. `js/engine-sound.js` builds the voice from it: baked loops of exhaust pulses in the engine's firing order (two loops, low and high revs, cross-faded), intake roar, diesel knock, turbo whistle with blow-off or wastegate flutter, overrun pops on the loud V8s, motor whine tied to road speed for electric rigs. Check: `node tests/engine-sound.mjs` ("Engine sound check passed."; it checks levels, not how it sounds: nobody has listened to it yet). `physics.js` uses the same engine for throttle response: electric and plain petrol answer at once, carburettor and diesel a beat later, turbos build boost (`respT`, `boostT`).
 - iPhone sound: the ring/silent switch mutes Web Audio. `Sound.unlock()` (every touch) sets `navigator.audioSession.type = "playback"` and keeps a silent looping `<audio>` playing so the game is heard on silent. Not yet confirmed on a real iPhone.
+- Sound pass (2026-12-24, Matt: "Engine and tire sound pass", each car sounding like itself, especially the V10 and the Group B cars). Still no sound files, and still nobody has listened to it: the checks measure levels and spectra only.
+  - Engine (`js/engine-sound.js`): two tables. `LAY` is the voice a cylinder layout gives; `TUNE` is each rig's own engine by rig id (pipe notes, rasp, cam lope, fixed resonances, induction howl, gear whine, limiter, shift cut, pops, anti-lag, blow-off kind, loudness). A new vehicle needs no entry (it gets its layout's voice); add one to `TUNE` to make it its own. The sound code keys on the rig id so `ENGINES` in `js/rigs.js` did not change.
+  - The loops: up to five per engine, spread from idle to redline (`points`), each baked for its revs and cross-faded, so no loop is played far from the speed it was made for (before: two loops, one stretched up to five times for the V10). Each exhaust pulse is a puff plus a ringing pipe; the puff takes over as revs rise, which is what gives the firing note its harmonics (the V10's scream, the flat six's wail). Fixed resonances (`fm`) sit after the drive stage and do not move with revs.
+  - Per car: the Audi's five warbles (unequal runners, `run`), chirps its wastegate and bangs on anti-lag after a lift; the Lancia's blower whine fades as the turbo comes in, wastegate flutter, lighter anti-lag; both and the RB1 have straight-cut gear whine and a hard limiter. The RB1 and GT3 RS have an induction howl. Upshifts cut the drive (`shift`: 35 ms and total on the RB1, a soft dip on road cars) using `veh.gearNo`. The DeLorean's PRV V6 fires unevenly (`int`). Cammed V8s (K5, dune buggy, Grave Digger, Tumbler, the swap) lope at idle. The four electric rigs each have their own motor note.
+  - Tyres (`js/audio.js`): counted per surface each frame. New: asphalt hiss that climbs with speed, tread hum on rock and asphalt (pitch is road speed over the tread block spacing; mud tyres lower and louder, road tyres nearly silent), a squeal on asphalt for wheelspin, a locked wheel or a slide (it wanders in pitch and lets go slowly), sand hiss, snow creak and squeak, grass brush, a duller roll when aired down, silence in the air and a slap on landing. A limiter sits on the master output so everything at once cannot clip.
+  - Check: `node tests/engine-sound.mjs` now also renders the tyres on every surface, a slide, wheelspin, a jump and the landing.
+- Sound refinement (2026-12-24, Matt: "refine engine sounds even more. And shift sounds and downshifts when you're braking ... it should sound pleasant ... Not annoying"; he asked for the acoustics and music theory behind it). The reasoning is written at the head of `js/engine-sound.js` and `js/gearbox.js`.
+  - `js/gearbox.js` replaces the made-up five gears in `physics.js` (which swept two octaves per gear and pinned the revs at the redline above 112 mph). It is still only for the tachometer and the sound. Each rig has its real kind of box and number of gears (`BOX`); gears are a fixed ratio apart, so each change moves the note by one interval (a fifth for up to five gears, a fourth for six to eight, a major third for nine and ten). It changes up early on a light throttle and at the redline flat out, kicks down, and comes down through the box under braking; pulling away the revs follow the throttle (converter or clutch slip). `veh.shiftN`, `veh.shiftDir`, `veh.boxKind` tell the sound.
+  - Shift sounds by box: automatic slurs (drive eased), manual lifts off and the lever knocks home, twin-clutch barely breaks with a soft thump, race sequential cuts dead and cracks. Coming down the box off the throttle, every box but the automatic blips the engine, with a pop on engines that pop.
+  - Tone: the pipe's ring is its note plus odd harmonics 3 and 5 (a quarter-wave tube), not unrelated partials. Banks are tuned a minor third apart on cross-plane V8s and a hair apart on everything else, to keep roughness where it belongs. Each voice ends in a high shelf down and a low shelf up; idle sits back; whistles are lower and capped; the limiter hammers only on race engines; electric motor partials are whole-number intervals. Two-bank engines are baked in stereo, one bank each side. A short dull echo on the master gives it some open air.
+- Torque and power curves (2026-12-24, Matt: "every engine should have ... a plot ... the torque curve ... the horsepower curve, and have the rig react in relation to the gear, to its speed"; and "have it all play nicely together ... one coherent experience").
+  - One engine state, owned by `js/gearbox.js` and `js/powertrain.js`: `veh.box` (gear, revs `box.x` as a share of redline, kind, ratio), `veh.curve` (`tn(x)` torque and `pn(x)` power as shares of their peaks), and from them `veh.rpm`, `veh.gearNo`, `veh.shiftN`. The sound, the tachometer and the drive force all read that one state; nothing else keeps a second rpm or gear (agreed with the main build thread, which reads it for engine braking, crawl and haptics).
+  - `powertrain.js`: a torque shape per kind of engine (`SHAPE`: naturally aspirated, high-revving, race, carburettor, turbo, twin turbo, one big turbo, diesel, blower, electric), with the last stretch to the redline fitted so that torque times revs peaks at the published horsepower (hp = lb-ft x rpm / 5252). The shapes are my estimates of how each kind breathes, not dyno data. Boost build-up over time is not in the curve: turbo lag stays `respT`/`boostT` in `physics.js`.
+  - `physics.js`: the one `Fmax` line. In high range it is the old envelope (first-gear torque, power over speed) times the curve at the revs the current gear gives (`box.pull`): power builds toward the redline, a change up drops it back, a tall gear is weak until kickdown, and a hard change up interrupts the drive (manual fully, race box briefly, automatic and twin-clutch a little). Pulling away, the converter or slipped clutch holds launch revs and makes up the torque. In low range the force is exactly as before: the hardest obstacles are tuned within a few percent of a stock rig (Hell's Gate failed the obstacle test at 85% power), so the crawl was left alone.
+  - Measured on flat asphalt, before and after (0 to 60 mph, s): Wrangler 392 4.3 to 4.8, Jimny 8.8 to 11.6, Bronco Raptor 4.9 to 5.5, GT3 RS 2.7 to 2.9, RB1 1.8 to 1.9, Rivian unchanged 3.8. Top speeds within 3 mph. Obstacle test: same passes as before on the 16 trails tried, one more on t36.
+  - Garage: a dyno chart under the Engine scale (`App.dyno`), drawn from the same curve, with both peaks and the gearbox named.
+- Supercharger and engine swaps (2026-12-24, Matt: "turn the V8 swap into just a supercharger", an engine swap option below the lift with the stock engine "lined up wherever it does in that lineup for horsepower, similar to what you do with the tires").
+  - The card keeps its id `v8-swap` (saves, rooms, art) but is now the Supercharger: the rig keeps its own engine and voice and gains a blower (same owner's rule for power: double under 300 hp, a third more otherwise, judged on the engine fitted). It does nothing on electric motors, and shows no blower there. My choice, not asked: before, the card also added power to electric rigs.
+  - A swap brings its own gearbox (Matt: "when you do an engine swap, the gearbox should come with it"): `box` on each entry of `SWAPS` (Cummins 6-speed manual, 392 8-speed automatic, AMG 7-speed automatic, Quattro 6-speed manual, Predator 7-speed twin-clutch, F1 7-speed sequential, 2JZ 6-speed manual, Roadster one gear).
+  - `SWAPS` in `js/rigs.js`: Cummins 5.9 (325 hp), 392 HEMI (470), AMG 6.3 (518), Quattro five (540), Ford Predator (760), Cosworth F1 V10 (915), 1,000 hp 2JZ, Tesla Roadster motors (1,341 hp, 1,033 lb-ft: the Roadster rig's own figures; Matt: it "should say Tesla Roadster and be however much horsepower that is"; first built as a 1,020 hp tri-motor under the id `tesla-tri`, which still resolves). Matt named all but the Cummins and the V10, which are my suggestions. Figures are from memory. A rig that has one of these from the factory (Wrangler, Quattro, RB1) shows it as Stock and is not offered it twice.
+  - The pick is saved per rig in `save.fit[rig].engine` and travels as the gear id `eng-<swap id>` (like `tire-` and `lift-`). `engineOf` returns the swapped engine (`swap`, `hp`, `lbft`, `voice`); `Vehicle` takes its power, scales torque by lb-ft, and sets `veh.ev` from the engine, not the rig (gears, top speed in low range, the D readout, exhaust flames all follow `veh.ev`). Going between electric and fuel also changes the gearing by a factor of two (single tall gear against a short first), my estimate.
+  - Garage: `engineChoices(rig)` feeds a third scale under Lift, in order of horsepower, three keys to a row on a phone.
 - Steering pad: the knob runs the whole track (end of track = full lock). A locked axle caps the steering (`LOCK_STEER` in `js/physics.js`: front 0.7, rear 0.86 of full lock, multiplied when both; `veh.steerLimit()`), and the pad shows it as hatched red stops at both ends. This is on top of `LOCK_SCRUB`. 0.62 for the front failed three obstacles.
 - Feel: the camera is steady. The jolt from hits, the tremble on rough ground, the speed zoom and pull-back and the
   look into the turn were removed on 2026-12-23 (the owner: "I do not like the camera shaking and moving"); do not
@@ -583,7 +688,7 @@ Two rigs that are not in Mud, Steel, and Glory, added on the owner's request (20
 (his words), which is why the film car is in it. Both are marked `art: true` in `js/rigs.js`: their garage picture is the game's
 own render at `art/rigs/<id>.webp` (960x540, made from the in-game model), because there is no board game print to borrow.
 
-- **Ineos Grenadier Station Wagon** (`tools/rig-hero/grenadier.mjs`): figures from the published petrol specification
+- **Ineos Grenadier Station Wagon** (`tools/rig-hero/rigs/ineos-grenadier.mjs`): figures from the published petrol specification
   (281 hp, 331 lb-ft, 5,827 lb, 10.4 in clearance, 36.2 / 28.2 / 36.1 degrees, 2,922 mm wheelbase, beam axles both ends,
   3.0 L turbo straight six).
 - **Tumbler** (`tools/rig-hero/tumbler.mjs`): the film car's published figures are 2.5 tons, 500 hp from a 5.7 L V8, about
@@ -625,7 +730,7 @@ Jimny, Grenadier) and adds a third on the rest. Doubling torque as well as power
 
 ## James Bond's DB5, Q Branch, and the Tumbler's weapons
 
-- The Aston Martin DB5 (`aston-db5`) is a game-only rig built by `tools/rig-hero/db5.mjs`: one smooth lofted surface
+- The Aston Martin DB5 (`aston-db5`) is a game-only rig built by `tools/rig-hero/rigs/aston-db5.mjs`: one smooth lofted surface
   `surf(s, u)` for the body, with glass, shut lines and the roof hatch as patches of the same surface. Its figures in
   `js/rigs.js` are from memory (the web search gave no sheet): 282 hp, 288 lb ft, 3,311 lb, 98 in wheelbase. Clearance
   (5 in) and the angles are estimates. It has no low range. The computer driver needs about 22 lifts back to the trail
@@ -665,7 +770,7 @@ the flat with it, against 59 without.
 
 - The second Roadster in its Rocket trim, from reports of the October 2026 reveal (1 MW, over 1,400 N·m through 8.4:1
   gears, just under 1,700 kg, 2,825 mm wheelbase, four 20 kW suction fans with dropping skirts, ten cold-gas thrusters
-  fed from 690 bar tanks). Length, height, clearance and angles are estimates. Model: `tools/rig-hero/roadster.mjs`
+  fed from 690 bar tanks). Length, height, clearance and angles are estimates. Model: `tools/rig-hero/rigs/tesla-roadster.mjs`
   (mine, on the DB5's lofted-surface pattern); nodes `Fan` (four), `Skirts`, `Wing`.
 - `rig.rocket` gives it the SpaceX panel in `js/gadgets.js`: Fans (`veh.suck`: tyre grip times 2.2 and half its
   weight again pulling it down, skirts drop, a whine), Fly (hover 2.2 m up; gas and steering fly it), Jump, Kickflip,
@@ -688,6 +793,106 @@ the flat with it, against 59 without.
 - On a paved track a rig's top speed follows its power (`physics.js`, `vlim`); trails still hold everything to 62 m/s.
 - One lap is one run: the clock stops at the finish and the best time is kept like a trail's.
 
+## Cities: downtown Salt Lake City (`js/city.js`, trail `k20`; owner's ask, 2026-12-24)
+
+A city is a square of real streets to drive round freely, listed with the tracks. `tools/rig-hero/cities.json` holds each
+one (its box, the corners its tour runs through, its sights); `python3 tools/rig-hero/city.py k20` bakes it and
+`catalog.mjs` lists it. The first is 2.0 by 2.3 km of Salt Lake City round Temple Square, from 400 South to the Capitol.
+
+- **What is real**: every street, its width from the mapped lanes, the trees, lamps, traffic lights, lawns, tram rails and
+  the wall round Temple Square are OpenStreetMap's (read from api.openstreetmap.org, cached under `$RH_CACHE/slc`).
+  Building outlines, heights and roof shapes are Overture Maps' buildings and building parts: the temple's six spires,
+  the Tabernacle's dome and the Capitol's dome come from those parts, not from hand modelling. Where a building has no
+  height it gets one by rule from its kind and size.
+- **What is by rule**: walls and windows (a shader in `city.js` works them out from metres along the wall and up it; seven
+  kinds: glass tower, office, brick, car park, house, stone, big hall), crossings and lane lines, the figure on the
+  temple's tallest spire and Eagle Gate (four arms over State Street with the eagle on top, placed at its mapped spot).
+- **Ground**: the 10 m elevation tiles, smoothed in town. The 8 m grid in 0.1 m steps is the street level; the 1 m tiles
+  are that grid interpolated plus 0.10 m inside the blocks (`KERB`). So `world.coarse(x, z)` is the street level anywhere,
+  and everything `city.js` draws sits on it: pavements 0.15 m up with a kerb face, paint 3.5 cm up.
+- **Solid**: walls of anything that reaches the ground, tree trunks, lamp and signal posts, the gate's piers
+  (`City.collide`, a 16 m grid of wall stretches and posts, tested at the rig's nose, middle and tail once a frame).
+- **The tour**: `meta.path` is a 3 mile signposted drive (amber arrows on the street) from Delta Center along South Temple,
+  round Temple Square, down State Street to the City and County Building and back up through Eagle Gate to the Capitol.
+  The sights are the lap's `sections`. Leaving it is allowed (no "off the trail" hint); coming back anywhere picks it up
+  again, and a run only counts as a time if 80% of the tour was driven (`City.step`).
+- **Graphics pass** (owner's ask, 2026-12-24): the wall shader adds window frames, sills, blinds, shop fronts with sign boards, a
+  cornice or cap at the roof line and round-headed windows on stone buildings; flat roofs sit 0.8 m below their walls (a
+  parapet) and carry plant rooms; tree crowns are several lumps shaded from below; parked cars (three shapes, eight paints,
+  solid) stand along the kerbs of streets 12.5 m and wider, placed by rule, not surveyed.
+- **Map** (`js/city-map.js`; owner's ask, 2026-12-24): a Map key in the rig's action keys (Q) opens the city from above: streets,
+  buildings, trees, the tour and the named sights, the rig as a red arrow. Drag to move it, pinch or wheel to zoom. A tap
+  sets the rig down there, facing along the nearest street; a tap inside a building or against a wall lands on that street.
+  The game is paused while it is open. Only cities have it so far.
+- Not there yet: traffic and people, signs, night lighting beyond lit windows, the ground beyond the square
+  (it is plain), and the look of the buildings is generic apart from their real outline and height.
+- Check: `node client/games/rig-hero/tests/shot.mjs out.png "?trail=k20&hook=1" 393 852 20 mobile`; `PRE="g._spawn(4200); g._camera(0.1,true);"`
+  in front of it jumps to a place on the tour (4200 is State Street below the Capitol).
+
+### Boston: the Freedom Trail (trail `k21`; owner's ask, 2026-12-24: "I really only care about the Freedom Trail")
+
+The same baker and the same `js/city.js`, with what an old harbour town needs. Everything below is switched on by the
+city's entry in `cities.json`, so Salt Lake is untouched.
+
+- **The tour is the mapped walk** (`"trail": "Freedom Trail"`): the OpenStreetMap route relation of that name, taken
+  site to site in the order of `sights` (the 16 official sites, Boston Common to Bunker Hill). Its stretches do not all
+  touch, so the nearest ends are joined. It runs along pavements, so it is eased 2.6 m off walls and water; where two
+  buildings leave less room than a rig is wide, the plain one gives up its corner (13 do); trees and lamps it brushes are
+  drawn but not solid (`soft`), and nothing is parked on it. `lift` in `city.json` says, every 2 m, whether the route is on
+  a street, a square or a pavement, so the line is drawn at the right height.
+- **Dead ends**: where the walk goes up to a site and back, the route gets a turning loop (7.5 m) on the nearest open
+  ground. The walk stops at the Navy Yard gate, about 100 m short of the ship, so there the route runs on across the
+  pier to a loop beside her.
+- **The red brick line** (`"line": "brick"`): drawn from end to end with the orange arrows on it; the game's own orange
+  line is switched off here, because it sat on top of the brick.
+- **Water** (`water` in `city.json`): the sea side of the mapped coastline plus mapped rivers, less piers, bridges and
+  the route. The elevation data reads water as 0, so the banks' height is carried across: the bridge to Charlestown is a
+  level causeway with rails, not an arch. A stone rail runs round every water's edge and is solid: there is no driving in.
+- **Landmarks**: USS Constitution is a ship built in code (hull, gun stripe, three masts, yards, rigging, ensign) on
+  her mapped berth, bow to the harbour (she is turned round each year; this is one of the two). Bunker Hill Monument
+  tapers. The State House dome is gilded. Steeples and cupolas are Overture's building parts (Old North, Park Street,
+  Old State House, Faneuil Hall). `markStyle` makes the named landmarks red brick with round-headed windows and no shop
+  fronts. Burying grounds get rows of slate headstones by rule (not solid).
+- **Streets** are narrower (`"streets"`, `"walk"`), and plain buildings under seven floors are brick (`"brick"`).
+- **The camera** (both cities): `City.sight` brings the chase camera in to the near side of a wall that would hide the rig.
+- Checked: the autopilot drives all 5.5 km with no hits (`node tests/shot.mjs out.png "?trail=k21&hook=1" 960 540 1700`).
+- Not right: the ground beyond the square is bare; few street trees are mapped outside the Common; King's Chapel, the
+  Old Corner Bookstore and the Old South Meeting House are plain blocks (no parts mapped for them); the Charlestown
+  bridge is flat; elevated roads and the tunnels are left out.
+
+**The Boston look** (owner, after the first build: "Looks like Boston still has the worst graphics"). Three keys in
+the city's `cities.json` entry turn it on, so Salt Lake is untouched:
+- `paved: "brick"`: everything in a block that is not lawn is brick paving (herringbone, drawn in `city.js`), not a
+  kerb strip round bare dirt. Lawns keep a paved border, parks and burying grounds push the street a pavement's width
+  back from their railings, and mapped footpaths through lawns are gravel. Each lawn is a hole in its block; the bake
+  cuts a hair-wide slit from every hole so the outlines it writes have no holes (the triangulator got those wrong).
+- `plant: 8.5`: trees and lamps by rule along the kerbs of streets at least that wide, clear of corners, buildings,
+  water, mapped trees and the route. These are not surveyed trees.
+- `narrow: true`: parked cars down one side only.
+- Fronts: the facade shader's `uTown` uniform (set for a city with `line`) gives laid brick, stone lintels, a front
+  door with a white surround on house fronts, dark painted sign boards on a share of blocks, and a stone cornice.
+  The trail's brick line has pale stone edges so it reads on brick paving.
+
+**City trees** (owner: "The trees are still the old poor graphics one in Boston"). Both cities now use the trails'
+leafy trees: `cityTrees()` in `js/scenery.js` builds a street tree (clear trunk, forked limbs, crown of leaf sprays)
+in three shapes with the trails' leaf material, sway and leaf shadows. `city.js` keeps them in 192 m groves; a grove
+within about 130 m of the rig shows the full tree (about 800 triangles), the rest a plain one (about 200), and Low
+quality always the plain one.
+
+**City traffic** (owner, 2026-12-24: "I'm okay with city traffic for Salt Lake and Boston, but not Monaco"). On for a
+city with `"traffic": true` in `cities.json`; `js/city-traffic.js` drives it, `js/city-cars.js` builds the bodies.
+- 28 cars (12 on Low) live within 280 m of the rig on the city's own streets; one left behind is put back ahead. They
+  keep right, queue, stop at the lights the city shows, wait at a junction for anyone whose way through meets theirs,
+  and brake for the rig. It is made-up traffic on real streets: turn restrictions are not read.
+- The bake writes `c` for each street: how far left and right of its middle line stays clear of pavements and
+  buildings. A stretch with no room for a lane gets no cars.
+- The rig can never be walled in: a car it blocks pulls over, can be nudged aside, after 5 s drives on unless the rig
+  is square in front of it, and after 25 s is taken away. Nudging does no damage.
+- Walk signals on the light masts share the lights' clock: figure, flashing hand, steady hand.
+- Three made-up bodies (saloon, SUV, pickup), used for parked cars too: full near the rig, plain further off.
+- `k20`'s ground was baked by an older `city.py`; only its `streets[].c` came from a new bake, so a full rebake will
+  change its tiles a little.
+
 ## The drag strip (`js/drag.js`, trail `k3`)
 
 The third entry under Tracks is not a real place: a dead level two-lane strip, 1.55 km long, laid on the Bonneville salt
@@ -705,6 +910,67 @@ flats (`tools/rig-hero/tracks.json`, `drag: true`, `flat: true`; the bake levels
 - Best time and trap speed per rig and distance are kept in the save (`save.drag`).
 - Check: drive it with `?trail=k3&hook=1`, `game.drag.start(i, wait)` and
   `game.tick`. A stock Wrangler 392 runs the quarter in 12.2 s at 110 mph (the real one: about 13.0 at 104).
+
+## The freestyle arena (`js/arena.js`, trail `k4`; owner's ask, 2026-12-24)
+
+The fourth entry under Tracks is not a real place: a stadium floor, 124 by 80 m with round corners, for Grave Digger.
+
+- **Ground**: `python3 tools/rig-hero/arena.py && node tools/rig-hero/catalog.mjs` writes `data/k4/` (nothing is fetched): a dead
+  level dirt floor in rolling parkland, `meta.arena` (`floor`: half length, half width, corner radius; `y`). `tracks.json` has
+  the entry (`arena: true`), which the catalog passes on so the trail list shows what is in it and the best freestyle score.
+- **What stands on the floor** is made in the browser, and the physics reads the same numbers: `World.props` (set by the
+  arena) adds a height at a point (`add`) and names its surface (`surf`); `World.height` and `World.surface` ask it. Every
+  shape is a profile along its length times a profile across it (`_ramp`, `_car`, `_bus`), or a round mound. The layout
+  (`_layout`): the Wall in the middle (3.25 m, its faces curl up to 60 degrees), a row of six cars and a row of eight
+  between ramps, a deck of three shipping containers 2.6 m up with a ramp at each end, two buses to jump, dirt in the
+  corners, a few wrecks. The edge of the floor is a concrete bank (1.9 m up per metre out) under the stands.
+- **Cars and buses crush**: a wheel carrying weight on one presses it down (to 45% of its height, a bus to 62%), and the
+  drawn car is pressed the same amount. Start puts them all back.
+- **Freestyle**: Start gives 90 seconds from the first touch of the gas. Scores: air (time and height), backflip and front
+  flip 2,500, barrel roll 2,000, spins, wheelie and sky wheelie, nose wheelie (moonwalk in reverse), two wheels, donuts
+  (three turns or more is a cyclone), cars 150 and buses 400. Each trick adds a quarter to a multiplier (to 4) that lasts
+  5 seconds. A jump is judged 0.4 s after it lands and only counts on its wheels; a bounce is part of the jump it came from;
+  the body on the ground the wrong way up is a crash. The best score per rig is `save.freestyle[rig id]`. With the clock
+  stopped it is free driving and tricks are still called out. The scoreboard over the far stands shows the same score.
+- **In the air the pedals turn the rig** (arena only, any rig): gas brings the nose up, brake drops it, steering rolls it
+  (`AIR_PITCH`, `AIR_ROLL`, up to `AIR_MAX`), and with hands off it stops turning (`AIR_DAMP`). So a backflip is: hold the gas
+  up the Wall and through the air, let go as the wheels come round. The camera holds its direction through a flip.
+- "Back to trail" is "Flip upright" here: the rig is set on its wheels where it lies, at no cost. It also happens by
+  itself after two seconds on the roof, or over the wall.
+- **Rear steering** (`rig.rearSteer`, degrees; Grave Digger 24): the rear wheels turn against the fronts, all of their lock
+  below `REAR_STEER_FULL` (3 m/s) and none above `REAR_STEER_OUT` (10 m/s). A "Rear steer" key (Q) with the gear keys turns
+  it off and on; it works on any trail. Full lock at a walking pace: a circle 3.8 m across against 8.2 m without.
+- Check: `node client/games/rig-hero/tests/arena.mjs` ("Arena check passed."): a landed backflip, crushed cars, the
+  turning circle, a cyclone, the wall, Flip upright, a stock Wrangler.
+- **How it looks** (second pass, the owner: "I think you can do better graphics than that"): two tiers of stepped rows with
+  a walkway and doorways between them and a roof over the top tier; a person in nearly every seat (a body, a head, some
+  standing with their arms up; about 44,000 at high quality, fewer at medium and low, one mesh); camera flashes in the
+  stands, more of them during a jump or a combo; advertising boards, a ribbon of lights and flags; light towers with a
+  glow; tyre marks, ruts and damp patches laid over the floor (the ground's own fresh tracks still show under them); cars
+  and buses made from a side view pushed out to width, with glass, lamps and bumpers. On the trail's default time of day
+  the arena is a night show (`TIMES.stadium` in `js/scenery.js`, `game.stadiumNight`): a dark sky, the one shadow-casting
+  light high overhead as the floodlights, and a soft fill. Any time of day chosen in Settings is used instead.
+- **The crowd is heard** (`js/crowd-sound.js`; the owner: "a low baseline and then incrementally louder cheering depending
+  on how awesome the trick is ... maybe some disappointment sounds if you don't stick the landing"; then, of the first
+  try, a filtered drone: "That doesn't really sound like people, keep trying"). No sound files. Every voice is sung by a
+  small model of a throat and mouth (`sing`): the buzz of the vocal folds at a moving, slightly unsteady pitch, with
+  breath, through the four resonances of a mouth on a vowel (`VOW`), which move as the vowel changes; men, women and
+  children differ in pitch and mouth length. While the arena loads `bakeCrowd` makes, from that: people talking, all far off (the owner on near talkers: "a weird bumbling noise"; made-up syllables heard close are babble)
+  (syllables, pauses, consonants; the murmur), 240 shouts of "yeah", "wooo" and "aaah" (the roar, heard through a filter
+  that opens as it gets louder, "oooh" to "aaah"), one falling "ohhh" from a hundred people, a few single shouts, and claps.
+  Three numbers move the levels: the baseline murmur; `excite`, what is happening now (air time, how far round a
+  flip is, a held wheelie, donuts, the multiplier), so the noise builds while a jump is still in the air; and
+  `cheer(k)`, set by each landed trick from its points with the multiplier (a crushed car about 0.2, a backflip about 1),
+  which dies away into applause, with single voices close by shouting over the big ones. `groan(k)` is a hundred people's
+  falling "ohhh" that cuts the cheer off:
+  a jump that does not land on its wheels (bigger jump, bigger groan), or going over on the floor. The end of a run gets
+  a cheer sized by the score. It plays through the game's own sound (starts with the first touch of the gas, obeys the
+  Sound setting) and fades out when the game is paused. Check: `node client/games/rig-hero/tests/crowd-sound.mjs`
+  ("Crowd sound check passed."; levels and balance only. Give it a file name and it writes what it rendered as a WAV;
+  a spectrogram of that is the only other check there is from here, and it shows harmonics that glide and stop, as voices
+  do. Whether it passes for people is for ears to say).
+- Not done: other drivers in an online room do not see which cars you crushed or your score (each browser has its own);
+  nobody has driven it by hand on a phone yet, so its frame rate there is not measured.
 
 ## The Playground (`js/playground.js`, trail `p1`; owner's ask, 2026-12-24)
 
@@ -821,11 +1087,11 @@ estimates. `rig.hNose` / `rig.hTail` give the body's end heights because its bod
 `rig.cg` its centre of gravity (1.18 m). The flanks' graveyard painting is made by `gravedigger-art.py`
 (`gravedigger-art.json`) and laid on as vertex colours, one picture per side so the name reads correctly on both. The
 headlamps are red (material Daylight). The engine entry has `blower: true`, so it has the supercharger whine.
-Not built: rear steering, and the body is a first pass (the same prompt as the other rigs I modelled will go to ChatGPT).
+Rear steering and its arena are under "The freestyle arena". The body is a first pass (the same prompt as the other rigs I modelled will go to ChatGPT).
 
 ## The DeLorean time machine
 
-Under More in the garage. `tools/rig-hero/delorean.mjs` builds the model on the lofted-body kit: the stainless wedge,
+Under More in the garage. `tools/rig-hero/rigs/delorean.mjs` builds the model on the lofted-body kit: the stainless wedge,
 grey bumpers, louvres, and the film car's flux bands (material `Coil`), cables, reactor vents and Mr. Fusion. The rig
 entry has `time: true` and `hover: true`; figures are the real DMC-12's (2.85 L PRV V6, 130 hp).
 
@@ -847,10 +1113,10 @@ entry has `time: true` and `hover: true`; figures are the real DMC-12's (2.85 L 
 
 Both under More, both on the lofted-body kit.
 
-- **Unimog U 4023** (`tools/rig-hero/unimog.mjs`): cab, drop-side bed, raised air intake, and portal axles drawn with
+- **Unimog U 4023** (`tools/rig-hero/rigs/unimog.mjs`): cab, drop-side bed, raised air intake, and portal axles drawn with
   the tube above the wheel centre. 170 kW, 900 Nm, 3.85 m wheelbase and 6.0 m length are from Mercedes-Benz Trucks;
   clearance (410 mm), angles (44/34/51) and kerb weight (6.1 t) are from memory. Very low gearing (`low: 3.0`).
-- **VW dune buggy** (`tools/rig-hero/dunebuggy.mjs`): a Manx-style tub on a Beetle pan shortened 14.25 in (2.04 m
+- **VW dune buggy** (`tools/rig-hero/rigs/dune-buggy.mjs`): a Manx-style tub on a Beetle pan shortened 14.25 in (2.04 m
   wheelbase) with a 6.2 L LS3 (430 hp) in the open behind, 790 kg. Paddle tyres at the back: `sand: 1.45` in the rig
   entry multiplies grip on sand and cuts how far a slow tyre settles into it (`js/physics.js`), so it is quick on dunes
   and ordinary elsewhere. Weight, clearance and angles are estimates.
@@ -862,11 +1128,11 @@ spoked wheel, level beads and painted bands on the flank); each car's file holds
 
 | Rig | File | Real figures used | From memory or estimated |
 | --- | --- | --- | --- |
-| Audi Sport Quattro S1 E2 | `quattro.mjs` | 540 bhp, 590 Nm, 1,090 kg, 2,224 mm wheelbase, size (ultimatecarpage.com) | clearance, angles |
-| Lancia Delta S4 | `deltas4.mjs` | 490 PS, 890 kg, 2,440 mm wheelbase, size (Wikipedia) | torque, clearance, angles |
+| Audi Sport Quattro S1 E2 | `rigs/audi-quattro-s1.mjs` | 540 bhp, 590 Nm, 1,090 kg, 2,224 mm wheelbase, size (ultimatecarpage.com) | clearance, angles |
+| Lancia Delta S4 | `rigs/lancia-delta-s4.mjs` | 490 PS, 890 kg, 2,440 mm wheelbase, size (Wikipedia) | torque, clearance, angles |
 | Red Bull RB1 (2005) | `rb1.mjs` | Cosworth TJ2005 3.0 V10, 915 hp at 19,000 rpm (Wikipedia). It is the only V10 Red Bull: the team started in 2005 and V10s were banned for 2006. | 605 kg, size, torque, downforce |
-| Porsche 911 GT3 RS (992) | `gt3rs.mjs` | 518 hp, 342 lb-ft, 184 mph | weight, size, tyres, downforce |
-| Corvette ZR1X | `zr1x.mjs` | 1,250 hp combined, front motor 186 hp (GM) | weight, size, engine torque |
+| Porsche 911 GT3 RS (992) | `rigs/porsche-gt3-rs.mjs` | 518 hp, 342 lb-ft, 184 mph | weight, size, tyres, downforce |
+| Corvette ZR1X | `rigs/corvette-zr1x.mjs` | 1,250 hp combined, front motor 186 hp (GM) | weight, size, engine torque |
 
 New rig fields, all read in `js/physics.js`:
 - `loose`: grip multiplier on dirt and gravel (rally tyres; 1.18 for both Group B cars).
@@ -1096,3 +1362,742 @@ key stays at the right edge.
 
 Rooms can be hosted on the three tracks: the server's room check only took trail ids (`t34`), not track ids (`k3`).
 This is a server change, so it works on the live site only once merged.
+
+## Phone steering at speed
+
+Measured with a made-up thumb on the real pad geometry (a 43 px run each way on a 393 px wide phone): it rests 2 px
+off centre with 3 px of jitter for 6 s, then makes a lane change by moving 40% of the run one way for 0.6 s, the
+same the other way, and back to centre. Flat asphalt.
+
+The curve between pad and steering already bent with speed up to 30 mph and then stopped, while the steering lock
+the physics allows at speed is mostly a fixed slip allowance, so the same thumb movement turned the rig harder the
+faster it went. `STEER_FAST` in `js/input.js` keeps the curve bending between 30 and 75 mph (touch and gamepad
+sticks; keys are untouched). Full lock is still at the end of the pad.
+
+| Wrangler | hold straight, drift in 6 s | lane change peak | lane change moved |
+|---|---|---|---|
+| 25 mph | 0.57 m / 0.57 m | 0.40 g / 0.40 g | 2.6 m / 2.6 m |
+| 45 mph | 0.61 m / 0.33 m | 0.55 g / 0.47 g | 2.9 m / 2.8 m |
+| 70 mph | 1.04 m / 0.19 m | 1.02 g / 0.69 g | 6.9 m / 2.4 m |
+
+(before / after). The 911 GT3 RS at 70 mph: 1.23 g and 6.8 m became 0.83 g and 3.3 m.
+
+The wheel diagram in the readout was too faint on a phone: a wheel in the air is now ringed in amber, a spinning one
+glows red, and the diagram is 30 by 36 px (was 26 by 32). Not checked: a real thumb on a real phone.
+
+## Circuits: the lap join, solid rails, what stands beside the road
+
+- **Lap join.** A loop's last path point stops a few metres short of its first. `Track` now appends point 0 so the road,
+  kerbs and rails are drawn across the start line, and `World.want` also loads the ground packs one lap length either
+  side of `s`, so the end of the lap is there at the start (it used to show bare coarse ground: grass and dirt).
+- **Guard rails hold.** `Game._rails` (tracks only): the rail stands `width/2 + 3.3` m from the line, 0.84 m tall. A rig
+  whose lowest tyre is under the top of the rail is pushed back to its side of it, loses the speed into the rail
+  (`RAIL_BOUNCE`), is scrubbed along it (`RAIL_RUB`) and turned by where it was hit. Which side it is on (`railIn`) only
+  changes while it is above the rail, so jumping or flying over works and the rail then holds it from outside.
+- **Trackside buildings.** `tools/rig-hero/trackside.py` reads OpenStreetMap building footprints within 150 m of the
+  line (`api.openstreetmap.org` map boxes, cached in `~/rh-data/osm`) into `meta.paved.side`: `k` is `stand` (grandstand),
+  `roof` (open roof) or `b`, `h` the height in metres (from the map's height or levels, else a default), `p` the footprint
+  in world metres. `Track._side` draws them: buildings as their footprint pushed up with windowed walls, grandstands as a
+  bank of seats facing the road under a roof on posts. Nothing is placed that the map does not have.
+
+## Nitrous
+
+A gear card of this game's own (`nitrous`, picture `art/gear/nitrous.webp`). The key (G) gives `NITRO_SECS` = 6 s of
+`NITRO_GAIN` = 1.5 times the drive force (`Vehicle.nitro` counts down in the physics), then `NITRO_COOL` = 60 s before it
+can be used again (`Game.nosCool`; the key shows the seconds). `gear-looks.js` straps a blue bottle along the roof edge
+(skipped where the roof is not flat there) and leaves two empty `NosFlame` marks under the tail, where `Game._nos` draws
+the blue flame; no pipes are added. EVs get the boost and no flame. `Sound.nitro` is the hiss. The figures are mine.
+
+## Tablets
+
+Above 700 px wide and 520 px tall a touch screen gets its own layout (end of `css/app.css`): the rig controls keep a
+fixed shape at the left above a larger steering pad, the gear keys wrap at the right above larger pedals. Before, the
+phone layout stretched across an iPad and the terrain keys covered the hero buttons and the pedals. Check with a
+820x1180, 1180x820, 744x1133 and 1366x1024 touch viewport that no two keys overlap.
+
+The trail picker's last entry is now **More** (state id still `TRK`): circuits, the drag strip and other places.
+
+## Tyre size and lift (the garage's two scales), and the live picture
+
+"40s With a Lift" is no longer a card. Each rig has its own tyre size and lift, kept in `save.fit[rigId] = { tire, lift }`
+and carried with the gear as the ids `tire-<inches>` and `lift-<inches>` (`fitOf`, `fitIds`, `tireChoices` in
+`js/rigs.js`; `App.build()` is the gear plus those ids), so physics, the model, the stats and friends online all get them
+with no other plumbing. They take no gear slot. A save that had the old card gets 40s on the rig it was using.
+
+- Tyres: 31, 33, 35, 37, 40 and the rig's own size, up or down. The axle rides higher or lower by the change in radius,
+  the set weighs `TIRE_KG` = 9 kg more per inch, and everything that reads `Vehicle.r` follows: pull at the tyre, gearing,
+  flotation, what ledge it climbs, the wheel on the model.
+- Lift: 0 to 3 in. Clearance and the body go up by that much (so approach, breakover and departure improve), the centre
+  of gravity goes up with it (`cgH` follows `clr`), so the rig leans and tips sooner. 8 kg an inch.
+- Nothing stops 40s on a stock-height Jimny: fitment is not modelled. The figures (weights, no travel gain from a lift)
+  are mine.
+- The stats take the maker's published angles for a build at stock height and size, and add or subtract what the model
+  works out for anything else.
+
+`js/garage-view.js` is the garage picture: a second small WebGL view of the real model (`loadRig` + `buildRig` on a
+`Vehicle` settled on a flat floor) in a studio, rebuilt whenever rig, gear, tyres or lift change. It is sticky at the top
+of the garage so the change is seen while the scales and cards scroll under it; drag turns it, it turns slowly when left
+alone (not with reduced motion), and it frees its context when the garage closes. With no WebGL the print stays.
+
+## Circuits: banking and kerbs
+
+The survey under the circuits is 10 to 30 m a sample, so a road comes out flat across. `World._bankInit` (loops only)
+works a cross slope out of the line: toward the inside of each bend, `BANK_GAIN` (7) times the curvature up to `BANK_MAX`
+(6%), and up to `BANK_KAR` (22%, about 12 degrees) in the sections named Karussell; plus a kerb `KERB_H` (5 cm) high and
+`KERB_W` wide along both edges where the bend is tighter than about 130 m radius. `_bankTile` presses that into each 1 m
+ground tile as it loads, easing back to the surveyed ground over `BANK_EASE` (2.4 m) outside the kerb, so the tyres and
+the picture share one ground; `track.js` lays the road and kerb meshes to the same figures, and `Game._rails` allows for
+the raised edge. The figures are a rule of mine, not measured camber; the real Karussell banks only its concrete inner
+lane and more steeply. Checked: GT3 RS through the Karussell at 60 mph and Le Mans at 90 mph with no roll, snap or lean
+event; rail hits as before.
+
+## The Nitrous key as a gauge, and the sliding brake pedal
+
+- The Nitrous key is drawn each frame in `Hud.frame` (it sat in `sync`, which only runs on a key press, so it never
+  moved): `--fill` drains while the shot burns, refills over the wait with the seconds written on the key, and the key
+  glows when ready (`.key.nos`, `.burn`, `.wait` in `css/app.css`).
+- The touch brake pedal slides like the gas: a plain press is `MIN_BRAKE` (0.4, a 60 mph stop in 73 m in a Wrangler),
+  sliding up `TRAVEL_B` px reaches full braking (44 m), and `HAND_AT` px up sets `input.touch.hand`: the handbrake
+  (rear axle, the stability aids stand down), shown red with "E-brake" on the pedal. It lets go 14 px lower than it
+  came on. Not while reversing, and holding it does not start reverse.
+
+## The handbrake turn
+
+With the e-brake on, the rear tyres are locked (`HB_MU` = 0.85 of a rolling tyre's grip, all of it against the way the
+tyre is sliding): going forward they hold almost nothing sideways, so the tail follows the steering round, and they
+catch again as the rig comes sideways. Before, the rear brakes took 0.225 g a wheel and the tyre kept about 40% of its
+side grip. Measured on Le Mans' start straight, full lock plus e-brake, pedal up: Wrangler at 40 mph turns 193 degrees
+(180 in 1.8 s), GT3 RS 187 degrees (was 167, short of a 180); at 25 mph both stop at 110 to 140 degrees, so a 180 needs
+about 35 mph, which is about right for the real thing. No rig left its wheels up to 80 mph (upright 0.99). Parked (under
+1 m/s) the handbrake holds as before.
+
+## Announcements kept small
+
+Owner, 2026-12-24: the announcements were "way too much in your face", wanted "smaller and higher up", and they stayed too
+long. The banner (trail name, obstacle name, track section) is now a small plate under the top row (15 to 21 px type,
+2.2 s) instead of up to 68 px type across the middle for 3.6 s, and a hint is a slim 13 px line under it that stays
+`min(asked, 3.5, 1.2 + length / 28)` seconds (`Hud.say`). The rules are at the end of `css/app.css`.
+
+## Steering per rig
+
+Matt asked for the steering to be honed, with a Jeep or Bronco looser and a Porsche sharper, and everything still easy
+to drive. Measured with a held steering step on flat asphalt (how soon 63% of the turn arrives, how far the yaw
+overshoots where it settles, steady cornering g).
+
+- `Vehicle.sharp` (0.08 to 1, or `rig.sharp`): from the front axle (solid is looser), tyre size, weight and a low
+  centre of gravity. Wrangler 0.31, Bronco 0.47, Jimny 0.55, 911 GT3 RS 0.97, Grave Digger 0.08.
+- Above a jog a loose rig gets a softer centre (`STEER_SOFT`), a short lag (`STEER_LAG0`, `STEER_LAG`) and a longer
+  centre-to-lock time (`STEER_T0`, `STEER_T`). Crawling is unchanged: all three fade in between 3 and 12 m/s.
+- The lock at speed is sized to the grip the front tyres have right now (`STEER_MU`), so 30% of the stick is about half
+  the grip rather than nearly all of it, on any surface.
+- Grip given up by the roll guard comes back over `GUARD_BACK` s. Given back at once, a truck at the limit rocked on
+  its outside tyres and weaved about once a second.
+- Stability control damps the weave (`WEAVE_GAIN`): it pulls the yaw toward the rate the path is actually bending.
+  The handbrake still switches it off.
+
+| held step | before | after |
+| --- | --- | --- |
+| Wrangler 40 mph, 30% | 0.13 s, 19% over, 0.72 g | 0.37 s, 0%, 0.38 g |
+| Wrangler 70 mph, 30% | 0.07 s, 117% over, 0.56 g | 0.33 s, 0%, 0.55 g |
+| Wrangler 70 mph, full | 92% over | 0.18 s, 48% over, 0.69 g |
+| GT3 RS 40 mph, 30% | 0.15 s, 2%, 0.90 g | 0.15 s, 0%, 0.65 g |
+| GT3 RS 70 mph, full | 52% over, 1.19 g | 0.12 s, 23% over, 1.21 g |
+| Grave Digger 70 mph, full | 146% over | 0.23 s, 63% over, 0.67 g |
+
+Handbrake turn still comes round (Wrangler 60 mph 238 degrees, 180 at 2.4 s). Simulator only; not judged on a phone.
+
+## Weight transfer you can see, and the tyre at its limit
+
+- `Game._nod`: the suspension already dives, squats and leans by real amounts (Wrangler 2.4 degrees in a 0.86 g stop,
+  GT3 RS 0.9, Grave Digger 6.5), which is hard to read from behind. The body shell alone is pitched a little further on
+  a sprung, underdamped hinge (`NOD_BASE`, `NOD_LOOSE` degrees per g by `Vehicle.sharp`, `NOD_HZ`, `NOD_DAMP`): about
+  1.4 degrees more on a Wrangler in a hard stop, 0.3 on the GT3 RS, and it nods back when the rig halts. Looks only:
+  wheels, physics and camera are untouched; no rebound with reduced motion.
+- Side grip no longer arrives all at once (`LIMIT_SOFT`): above a crawl the last of it builds over twice the slip, and
+  a tyre sliding sideways fast gives up to 8% on pavement, 4% off it (`SLIDE_FADE`). Steady cornering g is unchanged
+  within 0.03 g; a provoked handbrake slide recovers in the same time as before (measured, no gain there).
+- The loose-steering lag fades in from 5 m/s, and so does the soft limit (by the rig's own speed, 5 to 12 m/s). The
+  first version softened the tyre from 2 m/s of wheel speed, and that, not the steering, is what failed Hell's Gate
+  for the computer driver: found by switching each change off in turn. Hell's Gate is marginal for that driver
+  either way: started 1 m, 0.5 m either side of its usual spot, it passes 3 of 5 before the change and 3 of 5 after
+  the fix (0 of 5 with the soft limit at crawl speed). `tests/obstacles.mjs t34` is 5 of 5 again.
+
+## Quick air, reusable gear, the Nitrous key, Thrusters (Matt, 12-24)
+
+- Tyre pressure changes on the move in `AIR_DOWN` / `AIR_UP` seconds (0.8 / 1.4); no stop, no hold.
+- Traction boards, the shovel and the tow strap are no longer counted: `Game.uses` never goes down.
+- Nitrous is its own round key (`.nosb`, `Hud.nos`) at the right, outside the gear menu; the ring is the gauge.
+  Positions per layout are at the end of `css/app.css`; no overlap at 393x852, 393x660, 852x393, 1180x820, 744x1133, 1280x720.
+- Thrusters gear card: `Vehicle.rocket` is the Roadster's own or the card's. Any rig gets the rear thrust at full
+  throttle and, where the rig has no panel of its own, a Thrusters panel (Fly, Jump, Kickflip, Backflip, Flat spin;
+  no fans). The DB5, Tumbler and DeLorean keep their own panels and get the rear thrust only. Nozzles in `gear-looks.js`.
+- Thrusters, the Afterburner and the Tumbler's jet no longer fire in reverse (`jetOn` needs forward drive).
+
+## Tyre types (Matt, 12-24)
+
+The Mud Tires and Studded Tires cards are gone. Tyre type is a row in the garage under Engine (`TREADS` in
+`js/rigs.js`): all-terrain, mud-terrain, studded snow, sand paddles, street, performance, slicks. Every rig has a stock
+type (`stockTread`: all-terrain unless named; Grave Digger mud, dune buggy paddles, DB5, DeLorean and the rally cars
+street, Roadster, GT3 RS and ZR1X performance, RB1 slicks). A non-stock pick is `save.fit[rig].tread` and rides in the
+build as the gear id `tread-<id>`; old `mud-tires` / `studded-tires` ids still read as those types.
+
+- Physics: `Vehicle.tread`. Grip on each ground is the surface's all-terrain figure times `tread.g[surface]`; asphalt
+  is `tread.pave` times what the chassis adds over its factory tyres (`rig.pave / stock pave`), so every rig on stock
+  tyres grips pavement as before. `tread.sink` scales how far it settles in mud, sand and snow, `tread.rr` its drag off
+  pavement. Changed for stock rigs: cars on street or performance tyres now have less grip off pavement than a truck
+  on all-terrains (GT3 RS on dirt at 40 mph: 0.50 g on its own tyres, 0.68 g on all-terrains).
+- Measured: Wrangler on asphalt 0.67 g stock, 0.76 performance, 0.81 slicks, 0.52 paddles; on snow 0.27 g stock,
+  0.45 studded. The figures in the table are estimates, not test data.
+- Garage: the row shows the type's note and a bar chart of its grip against an all-terrain (`App.treadChart`).
+- Looks (`js/gear-looks.js`, from `veh.tread`): mud lugs, studs, sand scoops, smooth bands for slicks (one), performance
+  (two grooves) and street (three). Crawl Index: mud +12, snow +8, sand +4, street -8, performance -14, slicks -20.
+## Manual shifting (optional)
+
+Matt, 2026-12-24: "an optional manual mode where you can shift the gears manually. Like the H-pattern shifter ... Clutch
+will just automatically go ... an option in the gear menu ... your shifter will go on and off the screen ... it'll stay in
+that gear till you shift ... it should follow whatever type of transmission you have", "You should be able to downshift,
+obviously, and upshift", "it'll kind of bog down if you're in too high of a gear."
+
+- The "Manual" key is first among the gear keys (keyboard I). It is remembered (`settings.manual`). Electric rigs have one
+  gear, so they have no key.
+- `js/shifter.js` builds the control. Every rig gets an H gate with its own number of gears (touch a slot or slide to
+  it) and shifts and sounds like a manual while the mode is on, even if built as an automatic or twin-clutch (Matt: "most
+  of the rigs to have the H pattern gate, with the exception being like the F1 ... Pretty much everything else I'd like to
+  actually be a manual"): `Gearbox.gate`, `Gearbox.feel`. Only race sequential boxes (RB1, Batpod, the F1 V10 swap) keep
+  a lever: + up, minus down. Keys `.` and `,` change up and down on either. A swapped engine brings its box, so the shifter follows the swap.
+- `Gearbox.manual`: no changes by itself. At the redline the limiter holds the rig at that speed. Above first gear the
+  engine gets no slipped-clutch help: it gives what its curve has at those revs through that gear's ratio, so a tall gear
+  at low speed bogs (Jimny from rest in fifth: 9 mph after 5 s, against 28 in first). The clutch only keeps it from
+  stalling. A change down that would pass the redline is refused (the shifter shakes, "Too fast for that gear").
+  Reverse is still the held brake, and is its own short gear.
+- Where it sits (agreed with the build thread, whose Nitrous key has the right side): left edge above the gear keys in
+  portrait, above the rig controls on a phone on its side and on a tablet.
+- Neutral (Matt: "I want you to be able to put in neutral too"): the middle of the gate, or minus below first on a
+  lever. The engine revs freely and nothing drives. Smooth changes (Matt: "auto blipping the throttle if I'm trying to
+  downshift, and then getting off the throttle if I'm shifting"): a change up under throttle cuts the drive for the
+  0.3 s of the change, a change down slides the revs up to the lower gear with the blip sound.
+- My choices, not Matt's: no stalling; skipping gears on the gate is allowed; low range is manual too
+  when the mode is on (first gear in low range is very short).
+## Rig detail kit (2026-12-24)
+
+Every rig that does not have one of ChatGPT's models is now built on one shared kit, so a new rig starts at the same level
+of detail. ChatGPT's rigs (Wrangler, Bronco, Jimny, GX 550, G 63, Tumbler and Batpod) are not touched by it.
+
+- `tools/rig-hero/detail.mjs`: the studio. Materials, primitives, the tyre (`drawTyre`: a carcass with a bulged sidewall,
+  rim guard, ribs, a lettering band and shoulder buttresses, and treads `at`, `mt`, `bar`, `monster`, `paddle`, `road`,
+  `slick`), wheels with a brake behind the spokes, lamps, mirrors, seats, the baked shading (`bakeTree`: ambient occlusion
+  into vertex colours, so seams and wheel wells are dark without a texture) and the compressed save (`pack`: gltfpack).
+- `tools/rig-hero/truck.mjs`: a 4x4 body from its lines. A rig file gives the plan, shoulder, top and rocker lines as
+  functions of the distance behind the nose, the wheel arches and the cab; the kit makes the pressed body, the glass you
+  can see through, the cabin and an underside that sits exactly where the driving model's approach, departure and belly
+  heights are (it prints a warning when it does not).
+- `tools/rig-hero/rigs/<id>.mjs`: one file per rig, about a hundred lines: the lines of the body, then its own face, tail
+  and fittings. Built this way: Willys MB, FJ40, K5 Blazer, Defender 90, Land Cruiser 80, Humvee, 4Runner TRD Pro,
+  Defender OCTA, Rivian R1T, Hummer EV, Ford Ranger Raptor, Ford F-150 Raptor R, and the two low cars that were the
+  roughest shapes, the 911 GT3 RS and the Corvette ZR1X (the kit draws a low car as well as a tall one).
+- On the owner's word (2026-12-24, "reshape all of them, other than the ones chat has done") the lofted cars were
+  rebuilt on the kit too: Quattro S1, Delta S4, DeLorean, Grenadier, Unimog, dune buggy, DB5, Roadster. Their old build
+  files are gone. Three keep their own builders and only take the kit's tyres, shading and compression, because their
+  shapes are not a pressed body: Grave Digger (`gravedigger.mjs`, with its painted livery), the RB1 (`rb1.mjs`) and the
+  Cybertruck (`cybertruck.mjs`, flat panels by design).
+- Parts the game moves (`js/gadgets.js`): `c.part(name, draw, pivot)` in a rig file makes a node of its own inside Body
+  (the DB5's Shield, Rams, Guns, Minis, Hatch, Passenger; the Roadster's Fan, Skirts, Wing), and `after(root, ctx)`
+  adds what must be its own mesh (the DB5's number plates and the Slasher in each wheel). The DeLorean's flux bands
+  are the material named Coil.
+- Rebuild one: `node tools/rig-hero/rigs/<id>.mjs` (`DRAFT=1` skips the bake, `COUNT=1` prints triangles per part), then
+  `node client/games/rig-hero/tests/models.mjs`. Tools, not committed:
+  `npm install --prefix tools/rig-hero --no-save --package-lock=false three@0.160.0 three-mesh-bvh@0.7.8 gltfpack@0.22.0`.
+- A rig built on the kit must be listed in `kitIds` in `js/rig-model.js` (it needs the meshopt decoder and the studio
+  reflections).
+
+### Ford Ranger Raptor and F-150 Raptor R
+
+Added on the owner's request (2026-12-24), under More until he says where they belong. Figures are from Ford's 2024
+technical specification sheets: Ranger Raptor 405 hp, 430 lb-ft, 5,325 lb, 10.7 in clearance, 33 / 24.2 / 26.4 degrees,
+128.7 in wheelbase, LT285/70R17; F-150 Raptor R on 37s 720 hp, 640 lb-ft, 13.1 in, 33.1 / 24.4 / 24.9 degrees, 145.4 in
+wheelbase, 37x12.5R17, 13.0 and 14.1 in of wheel travel. Not on Ford's sheets: the Raptor R's kerb weight (about 5,950 lb
+as reported), the Ranger's wheel travel (estimated) and the engines' idle and redline. Body lines are estimates from
+photographs. Garage pictures are studio renders of the models (`art/rigs/<id>.webp`).
+
+## Engine braking by gear
+
+With the feet off in high range the hold used to be 0.13 g for every rig in every gear. It now comes from the one
+engine and gearbox state (`veh.box.x`, revs as a share of redline): `EB_MIN + EB_REV * x^2 / speed`, capped at
+`EB_MAX`, 1.3 times that for a diesel, and a flat `EB_EV` of regeneration for electric rigs. Wrangler lifting off at
+60 mph: 0.10 g in 8th, 0.14 g held in 6th; at 30 mph 0.15 g in 5th, 0.22 g held in 3rd (figures include drag and
+rolling resistance). Dropping a gear in the manual mode now slows the rig, and the revs heard are the revs doing it.
+Low range is unchanged.
+
+## Engine braking by gear
+
+With the feet off in high range the hold used to be 0.13 g for every rig in every gear. It now comes from the one
+engine and gearbox state (`veh.box.x`, revs as a share of redline): `EB_MIN + EB_REV * x^2 / speed`, capped at
+`EB_MAX`, 1.3 times that for a diesel, and a flat `EB_EV` of regeneration for electric rigs. Wrangler lifting off at
+60 mph: 0.10 g in 8th, 0.14 g held in 6th; at 30 mph 0.15 g in 5th, 0.22 g held in 3rd (figures include drag and
+rolling resistance). Dropping a gear in the manual mode now slows the rig, and the revs heard are the revs doing it.
+Low range is unchanged.
+
+## Stock capability (owner's ask, 2026-12-24)
+
+By default every rig has the full off-road kit. The Garage has one switch at the head of the Gear section, **Stock
+capability** (`save.stock`). On, the build carries the gear id `stock` (it takes no slot, and rides with `tire-N`,
+`lift-N` and the rest through `App.build`, Change rig and the online room), and the rig keeps only the drivetrain
+controls the real one left the factory with.
+
+- The table is `js/stock.js` (`STOCK`, one entry per rig id): the transfer-case positions it has, front and rear
+  lockers, sway bar disconnect, turn assist, trail or crawl control, terrain modes, traction control, factory
+  limited-slip differentials, and a motor per wheel. Each entry carries `has` (the Garage's line), `src` (the page it
+  was read from, fetched 2026-12-24) and `unsure` (what could not be confirmed and is from memory or a judgement).
+  A rig with no entry keeps the full kit, so a new rig never breaks. The Ranger Raptor and F-150 Raptor R are in the
+  table ahead of their models.
+- `Vehicle.kit` (`kitOf(rig, gear)`) is what the build can switch. `setTC` and `canLock` refuse what is missing, and
+  the top of `step` clears anything the rig lacks, whoever set it (a key, the convoy driver, a friend's rig).
+  A rear-wheel-drive car sits in `2H`, an all-wheel-drive one with no low range in `4H`; the speed readout says RWD or
+  AWD. With no traction control an open axle pulls only as hard as its lighter tyre (`tbr = 1`); a motor per wheel
+  shares torque as if locked.
+- The dashboard (`js/dash.js`) does not build a control the rig lacks: the lever loses its 2H leg on a full-time rig
+  and goes altogether with one range, hero keys and the crawl dial drop out, the terrain row goes, and the plate
+  closes up round what is left (`.dash.stock` in the stylesheet). Keyboard keys for a missing control say so.
+- The Crawl Index of a stock build drops for each missing control (`stockCost` in `js/stats.js`; the weights are a
+  judgement), low range no longer counts in pulling force where there is none, and articulation is measured with the
+  sway bar connected where it cannot be freed.
+- Roll bars that free themselves (owner, 2026-12-24: "let's have it free by itself ... leave the button there and just
+  says auto ... it'll light up when it's doing it"): `sway: "auto"` on the G 63, Defender OCTA and Rivian. The key
+  reads AUTO, cannot be pressed, and its lamp is lit while the bars are free: off the pavement below 20 mph, held to
+  25 mph (`SWAY_FREE_MS`, `SWAY_BACK_MS` in `js/physics.js`; the speeds are a judgement). The GX 550 keeps a key the
+  driver switches, as the owner asked.
+- The same for a differential that locks itself (owner: "if it locks by itself, let's give it the auto treatment"):
+  `rl: "auto"` on the Defender OCTA. It locks when a rear tyre spins or hangs in the air below 25 mph and stays
+  locked two seconds after (the rule is a judgement).
+- The Air Lockers card is a fitted mod (owner: "if you add air lockers, then you should get lockers on something that
+  doesn't normally have lockers"): on a stock rig it adds a rear locker, a front one where the front axle is driven,
+  and turns a self-locking one into a key.
+- Trail control in high range (owner: "let's have trail control work in high range ... the Cybertruck has instant
+  torque"): `crawl: "high"` on a rig with no low range, today the Cybertruck (its Trail Assist). `Vehicle.crawlOK()`.
+- The owner confirmed keeping optional factory lockers (Land Cruiser 80, Grenadier). Not modelled: four-wheel
+  steering (Hummer EV, Cybertruck).
+- Check: `node client/games/rig-hero/tests/stock.mjs` ("Stock capability check passed.").
+## Combined build check, 12-24 (curves, gears, steering, tyres together)
+
+Quarter mile on the drag strip with the torque curves and gearbox driving the rig (`/tmp` script, flat out from the
+green): Wrangler 392 12.95 s at 103 mph through seven gears, GT3 RS 10.76 s at 123 mph, Jimny 17.99 s at 72 mph; no
+revs past the redline, upright throughout. Full-throttle runs to 110 mph: revs rise within each gear and fall only at
+a shift. Places loaded on the combined phone-copy build with no errors: t34, k2, k4, p1, k20, k21.
+Not built: haptics (a web page on an iPhone cannot vibrate the phone). Surface tug: a tyre sunk deeper on one side
+already drags that side (`rr` includes `sink / r`), so ruts pull the rig through the physics; nothing was added.
+
+## Tipping at a jog
+
+The roll aids fade in between 4 and 10 m/s, so a narrow rig turned hard across rough rock at 12 to 20 mph (5 to 9 m/s)
+had little of them and went over slowly. The second half of the guard, the one that lets the loaded tyres slide once
+the rig is already up on two wheels and still going over, now has its own fade from 2.5 to 5 m/s (`TIP_SLOW`). Crawling
+is untouched, and nothing changes for a rig with four wheels on the ground. Measured with full lock at 12, 15, 18 and
+22 mph, left and right, from four spots on Hell's Revenge (32 runs a rig): Jimny on its side 8 times before, 2 after
+(both at 22 mph); Wrangler and Bronco 0 before and after.
+### Manual shifting, second round (Matt, 2026-12-24 11:51 MT)
+
+His words: "we should include reverse and a small little rev readout ... a rev readout all the time for everything ... top
+center somewhere small"; "You can drop to first if restart or retry or skip back"; "let's go ahead and do each car's real
+ratios ... if you can't find it, just do what makes sense for that type of car"; "if you downshift, it just engine brakes
+like crazy to the top of that gear."
+
+- Real ratios: `BOX` in `js/gearbox.js` and `box` on each `SWAPS` entry now carry the gearbox's ratios (from memory of the
+  makers' figures; the Quattro, Delta S4, RB1, Batpod and Tumbler are estimates) and, where needed, the reference gear:
+  the one that reaches the redline at the rig's top speed. By default that is the last gear that is not an overdrive, so
+  trucks have real overdrives above it; sports and race cars top out in top gear. This holds in automatic mode too.
+  0 to 60 mph in automatic after the change: Wrangler 4.7 s, Jimny 11.9, GT3 RS 2.8, RB1 1.8 (before: 4.8, 11.6, 2.9, 1.9).
+- A change down always goes in. Past the redline (`Gearbox.over`) the engine holds the rig back at `OVER_REV_G` (0.5 g) in
+  `js/physics.js` until the speed is down to the top of that gear (Jimny, fifth to second at 74 mph: 60 mph in 1.4 s).
+- Reverse is gear -1: the last slot of the gate, or below neutral on a lever. It, and a forward gear from it, need the rig
+  under about 3 mph ("Stop first."). In manual mode the lever decides the direction (`Input.stick`): the gas always
+  drives, and holding the brake at a stop no longer selects reverse.
+- `Vehicle.place` calls `Gearbox.home()`: any retry, skip, reset or jump sets the lever to first.
+- Rev readout (`.revs`, built in `js/shifter.js`): the gear and a rev bar, red near the redline, glowing on the limiter.
+  Every rig, both modes. Top centre on tablets and desktop; on a phone the top row is full, so it sits just under it
+  beside the gauges (upright) or under the gauges (on its side).
+- Dyno chart (Matt: "have it as 1,000, and then for anything above 1,000, it expands to 1,500"): one scale for every
+  engine, with labelled lines, in `App.dyno`.
+
+Only with the wheel turned (`TIP_TURN`, 25% to 60% of lock). When the real gear ratios arrived, 4 low passed 2.5 m/s on the
+cross-axle test climb in `tests/mechanics.mjs`; a rig driven straight up it rocks onto two wheels from side to side, the
+guard took its side grip and the locked Wrangler slid off at 3 m instead of climbing 82 m. With the turn condition the
+climb is back to 82 m and the ledge test is 1 of 32 for the Jimny.
+
+## Monster truck tyres for any rig
+
+The garage's tyre scale ends in 66 in, Grave Digger's size (`TIRE_SIZES` in `js/rigs.js`; gear id `tire-66`). On a rig not built
+round them (`Vehicle.monster`): the track goes out until the tyres stand clear of the body (body width plus a tyre 36% as wide
+as it is tall, `MONSTER_W`), the axle and belly rise by the change in radius, the set weighs 9 kg more per inch like any size,
+and the axles are geared for the tyres so the rig pushes as hard as it would on 40s (my choice: without it a Jimny could not
+pull them; Grave Digger itself runs 21.8:1). The model draws its wheels at the physics' wheel positions, so it follows; the
+axles are shown heavier and in black on every rig, an open-wheel front included (`js/gear-looks.js`).
+Measured on the Le Mans straight: Wrangler track 1.64 to 2.60 m, clearance 0.33 to 0.72 m, 0 to 60 in 5.0 s stock and 5.4 s on
+66s; Jimny 53 mph after 15 s stock, 45 on 66s; none tips at full lock at 40 mph. The tyre type is still its own choice.
+
+### Cherry Bomb, the living race car (2026-12-24)
+
+The owner asked for a film studio's talking race car; that character is not ours to copy, and he accepted an original
+one ("Okay, but it better be red"). **Cherry Bomb, No. 7** is this game's own: a red stock car with a white and gold
+sweep, its own number, name and stickers. Name, number and livery were Claude's choices; the owner approved them
+("I'm fine with Cherry Bomb with how he is right now").
+It must stay original: no lightning bolt, not number 95, nothing taken from that film. Its figures (670 hp, 3,400 lb,
+110 in wheelbase) are this game's choice, set to sit with a typical stock car. It is under More.
+
+- Model: `tools/rig-hero/rigs/cherry-bomb.mjs`. The windscreen is the whites of the eyes (material `Eye`); `EyeL` and
+  `EyeR` are iris nodes lying in the screen; `Lids` and `Mouth` are the face at rest (what the garage picture shows).
+  The nose is one lofted panel whose rule (`nz`) the game repeats, so the mouth lies on it. The build prints the `face`
+  numbers; paste them into the rig's row in `js/rigs.js` if the screen or the nose moves.
+- `js/alive.js` (`rig.alive`): hides the face at rest and draws one that moves. Eyes look into the bend, further up
+  the road with speed, and glance about when stopped; they blink every few seconds. The mood comes from the driving:
+  calm, happy (over about 20 mph), flying (over about 85 mph), launch (hard acceleration), brake (hard braking, a
+  grimace), ouch (a hit or a landing, eyes shut), whoa (in the air), back (reversing). `MOODS` holds each face.
+- Hooked in `js/game.js` beside the gadgets. Only the player's own car is animated: as a convoy rig or another player's
+  car it shows the face at rest. The winch box is not drawn on it (it sat across the face).
+- Checked: `tests/models.mjs` (32 rigs), every mood photographed in the game from the front, five seconds of driving
+  with no errors. Not checked: how the moods feel in a real drive (thresholds are guesses), a hit (only forced).
+
+### Toyota Supra Mk4 (2026-12-24)
+
+Asked for by the owner as the orange film car. Built as the real A80 twin turbo (320 hp, 315 lb-ft, 3,417 lb, 100.4 in
+wheelbase, from memory) in orange with tuner parts of this game's own design (front lip, skirts, bonnet vent, alloy
+wing, five-spoke wheels). It carries **no side graphic**: a film car's graphics are not ours to copy, and the
+coordinator gave the owner two choices (orange with an original graphic in other colours, or a green and silver
+original graphic on another body colour). Never green and silver on the orange car. Under More.
+`tools/rig-hero/rigs/toyota-supra-mk4.mjs`. The shape is a first pass: the lamps and nose are the weakest part.
+## Stock capability (owner's ask, 2026-12-24)
+
+By default every rig has the full off-road kit. The Garage has one switch at the head of the Gear section, **Stock
+capability** (`save.stock`). On, the build carries the gear id `stock` (it takes no slot, and rides with `tire-N`,
+`lift-N` and the rest through `App.build`, Change rig and the online room), and the rig keeps only the drivetrain
+controls the real one left the factory with.
+
+- The table is `js/stock.js` (`STOCK`, one entry per rig id): the transfer-case positions it has, front and rear
+  lockers, sway bar disconnect, turn assist, trail or crawl control, terrain modes, traction control, factory
+  limited-slip differentials, and a motor per wheel. Each entry carries `has` (the Garage's line), `src` (the page it
+  was read from, fetched 2026-12-24) and `unsure` (what could not be confirmed and is from memory or a judgement).
+  A rig with no entry keeps the full kit, so a new rig never breaks. The Ranger Raptor and F-150 Raptor R are in the
+  table ahead of their models.
+- `Vehicle.kit` (`kitOf(rig, gear)`) is what the build can switch. `setTC` and `canLock` refuse what is missing, and
+  the top of `step` clears anything the rig lacks, whoever set it (a key, the convoy driver, a friend's rig).
+  A rear-wheel-drive car sits in `2H`, an all-wheel-drive one with no low range in `4H`; the speed readout says RWD or
+  AWD. With no traction control an open axle pulls only as hard as its lighter tyre (`tbr = 1`); a motor per wheel
+  shares torque as if locked.
+- The dashboard (`js/dash.js`) does not build a control the rig lacks: the lever loses its 2H leg on a full-time rig
+  and goes altogether with one range, hero keys and the crawl dial drop out, the terrain row goes, and the plate
+  closes up round what is left (`.dash.stock` in the stylesheet). Keyboard keys for a missing control say so.
+- The Crawl Index of a stock build drops for each missing control (`stockCost` in `js/stats.js`; the weights are a
+  judgement), low range no longer counts in pulling force where there is none, and articulation is measured with the
+  sway bar connected where it cannot be freed.
+- Roll bars that free themselves (owner, 2026-12-24: "let's have it free by itself ... leave the button there and just
+  says auto ... it'll light up when it's doing it"): `sway: "auto"` on the G 63, Defender OCTA and Rivian. The key
+  reads AUTO, cannot be pressed, and its lamp is lit while the bars are free: off the pavement below 20 mph, held to
+  25 mph (`SWAY_FREE_MS`, `SWAY_BACK_MS` in `js/physics.js`; the speeds are a judgement). The GX 550 keeps a key the
+  driver switches, as the owner asked.
+- The same for a differential that locks itself (owner: "if it locks by itself, let's give it the auto treatment"):
+  `rl: "auto"` on the Defender OCTA. It locks when a rear tyre spins or hangs in the air below 25 mph and stays
+  locked two seconds after (the rule is a judgement).
+- The Air Lockers card is a fitted mod (owner: "if you add air lockers, then you should get lockers on something that
+  doesn't normally have lockers"): on a stock rig it adds a rear locker, a front one where the front axle is driven,
+  and turns a self-locking one into a key.
+- Trail control in high range (owner: "let's have trail control work in high range ... the Cybertruck has instant
+  torque"): `crawl: "high"` on a rig with no low range, today the Cybertruck (its Trail Assist). `Vehicle.crawlOK()`.
+- The owner confirmed keeping optional factory lockers (Land Cruiser 80, Grenadier). Not modelled: four-wheel
+  steering (Hummer EV, Cybertruck).
+- Check: `node client/games/rig-hero/tests/stock.mjs` ("Stock capability check passed.").
+### Electric motor sound, reworked (Matt, 2026-12-24 12:20 MT)
+
+His words: "Have you reworked the Tesla sound? The old one is a little bit annoying, and I don't think it was realistic.
+Or I guess electric vehicle sound in general."
+
+What the first version did wrong (measured, Roadster): pure sine tones with nothing under them; the main note at
+1,220 Hz at 30 mph, 2,525 Hz at 70 and 4,226 Hz at 120, with a third note at three to four times that and an inverter
+tone above; two motor notes 0.6% apart, so they beat; and a cruise nearly half as loud as flat out.
+
+Now (`EngineVoice`, the `ev` branch, and the `ev` rows of `TUNE` in `js/engine-sound.js`): the whine is two soft notes
+an exact interval apart through a low-pass (404 Hz at 30 mph, 807 at 70, 1,340 at 120 on the Roadster; lower on the
+trucks), its level follows how hard the motor is working (pulling, or regenerating on a lift) and is eased down as the
+pitch rises; a cruise is about an eighth of the level of full power; filtered noise is the drive unit's rush; below about
+20 mph there is a quiet two-note hum, as real electric cars play for people on foot. Flat out it is about half as loud
+as before, and a fifth to a tenth of a petrol engine. Tyres and wind (`js/audio.js`) carry the rest, as they do in a
+real one. Nobody has listened to it yet.
+## Monster truck tyres for any rig
+
+The garage's tyre scale ends in 66 in, Grave Digger's size (`TIRE_SIZES` in `js/rigs.js`; gear id `tire-66`). On a rig not built
+round them (`Vehicle.monster`): the track goes out until the tyres stand clear of the body (body width plus a tyre 36% as wide
+as it is tall, `MONSTER_W`), the axle and belly rise by the change in radius, the set weighs 9 kg more per inch like any size,
+and the axles are geared for the tyres so the rig pushes as hard as it would on 40s (my choice: without it a Jimny could not
+pull them; Grave Digger itself runs 21.8:1). The model draws its wheels at the physics' wheel positions, so it follows; the
+axles are shown heavier and in black on every rig, an open-wheel front included (`js/gear-looks.js`).
+Measured on the Le Mans straight: Wrangler track 1.64 to 2.60 m, clearance 0.33 to 0.72 m, 0 to 60 in 5.0 s stock and 5.4 s on
+66s; Jimny 53 mph after 15 s stock, 45 on 66s; none tips at full lock at 40 mph. The tyre type is still its own choice.
+The wheel stays the rig's own (owner, 2026-12-24: "keep the wheels what they are stock, just increase sidewall"; he also
+confirmed the gearing): `js/gear-looks.js` brings everything in the scaled wheel node that is not rubber back to its stock
+diameter and adds a sloped sidewall from the stock rim's bead out to the scaled tyre.
+
+
+### Engine upgrade stages (Matt, 2026-12-24 12:45 MT)
+
+His words: "Instead of just having a supercharger, let's get rid of that and have several upgrades below the engine swap
+that can increase power by 50, 100, 150, and finally the supercharger at 200. Have torque increase and the curve change
+appropriately as well and each of those changes should have the accompanying change in engine and exhaust sound.
+Electric vehicles and electric swaps will have that section greyed out".
+
+- `TUNES` in `js/rigs.js`: Stock, Stage 1 intake and exhaust (+50 hp), Stage 2 headers and a tune (+100), Stage 3 cam
+  and heads (+150), Supercharger (+200). One at a time, on the stock engine or a swap. What each stage is, and how much
+  torque comes with the power (90%, 85%, 70% and 100% of the power gain's share), are my choices.
+- It travels with a build as the gear id `tune-<n>` (`save.fit[rig].tune`). The Supercharger gear card is gone; a saved
+  build that had it gets stage 4, and the old id `v8-swap` still reads as stage 4. The old rule "double under 300 hp, a
+  third more above" is replaced by the flat +200 hp.
+- Curve (`shapeOf` in `js/powertrain.js`): stages 1 and 2 keep the engine's shape with more at the top; stage 3 moves
+  the torque peak up the revs on an unblown engine; the supercharger gives the flat blower curve to anything but a diesel.
+- Sound (`profile` in `js/engine-sound.js`): each stage opens the exhaust and is 0.6 to 1.7 dB louder when working;
+  stage 2 adds rasp and overrun pops; stage 3 a lumpy idle and a harder edge; the supercharger its whine. The blower
+  on the bonnet (`js/gear-looks.js`) shows at stage 4 only.
+- Garage: an Upgrades row between the Engine row and the dyno chart; its keys are disabled and dimmed for electric rigs
+  and the Roadster motor swap.
+- Example: Jimny 101 hp / 96 lb-ft stock, 301 hp / 286 lb-ft supercharged; Wrangler 470 / 470 to 670 / 670.
+
+## Braking down a real fin
+
+Hourly run 10. The made-up ramp of "Steep descents" could not show this, so the test (`/tmp/w/down.mjs` at the time) finds
+the four steepest descents on Hell's Revenge (20, 19, 14 and 14 degrees over 30 m), rolls a stock Wrangler into each at
+8.5 mph in 4 low and 4 high, and brakes at half and full pedal, wheel straight and half turned.
+What it found: stops take 1 to 4 m and no wheel locks, but on the 20 degree fin, which has a camber, a full-pedal stop
+with the wheel straight swung the rig 18 to 21 degrees. The brake's heading hold belongs to the road manners, which sleep
+below 4 m/s. It now has its own fade from a crawl (`HOLD_SLOW`, 0.4 to 1.2 m/s, only where the other aids are not yet
+in): 1 degree in 4 low and 3 in 4 high. Any steering still ends the hold, so braking with the wheel turned is unchanged.
+Low range by itself holds 1.6 to 1.9 mph down those slopes with no pedal, 5 to 6 mph in high: as a 4:1 transfer case
+does. Trail control is not made pointless by it: it still brakes each wheel and works up hill.
+
+## Stages and induction (replaces the fourth "blower" stage)
+
+Matt: "Let's have stage 1 through 3 and then below that you can pick naturally aspirated, single turbo, supercharged,
+and then twin turboed. The rig is preselected for what's stock. I want you to decide how much power is added for each,
+it should probably depend on the engine and stage already selected".
+
+- Two rows under the Engine row in the garage: **Upgrades** (Stock, Stage 1 to 3: `TUNES` in `js/rigs.js`, gear id
+  `tune-<n>`, `save.fit[rig].tune`) and **Induction** (`INDUCTIONS`: N/A, single turbo, supercharged, twin turbo; gear id
+  `ind-<id>`, `save.fit[rig].ind`, nothing stored when it is the engine's own). The engine's own induction
+  (`stockInd`) is the one selected and marked "stock". Picking another engine puts the induction back to that engine's
+  own. Both rows are greyed out for electric rigs and electric swaps.
+- The figures (mine): `engineOf` takes the engine back to what it would make with no boost (its published figure divided
+  by its own induction's factor), adds the stage (50, 100, 150 hp on that unboosted engine, with torque as before), then
+  multiplies by the induction picked: single turbo 1.35 power and 1.45 torque, supercharger 1.5 and 1.5, twin turbo
+  1.7 and 1.75. So boost adds more to a bigger or a built engine, a stage adds more to a boosted engine, and taking the
+  turbos off a turbo engine loses what they gave. Examples: Wrangler 392 470 hp; turbo 635, blower 705, twin 799; with
+  stage 3 620, 837, 930, 1,054. Jimny 101; 136, 152, 172; with stage 3 251, 339, 377, 427. Bronco Raptor (twin turbo as
+  built, 418): 246 with them off, stage 1 with them on 503.
+- Each key shows the horsepower the engine would make with it, the rest of the build as it is.
+- Curve (`shapeOf` in `js/powertrain.js`): an induction other than the engine's own takes that induction's curve
+  (turbo soft then flat, twin sooner, blower nearly flat from idle, none: the plain or the cammed curve).
+- Sound (`profile` in `js/engine-sound.js`): `engineOf` sets `air` and `blower`, so the whistle and blow-off or the
+  blower whine come or go with the pick; a turbo added takes a little edge and level off the pipe, turbos removed open
+  it up, a blower smooths a cammed idle a little. The blower on the hood shows for a supercharger that was added.
+- Older builds: the Supercharger card and the short-lived fourth stage read as stage 3 plus supercharger (the card
+  alone: supercharger, no stage).
+- The dyno chart goes to 2,000 for the few builds past 1,500 (the F1 V10 with twin turbos and stage 3 is about 1,800).
+- Not done: nobody has listened; the turbo lag in the driving model (the build thread's) follows `eng.air`, not checked
+  with an added turbo beyond starting a drive.
+
+## Rubber and smoke
+
+Hourly run 11. Until now only soft ground kept a tyre's print (ruts) and hard ground only mud or water carried onto it.
+`tyreBurn(wh)` in `js/scenery.js` is how hard a tyre is sliding over pavement or bare rock: its sideways speed while it
+is at its limit (`wh.slip > 0.85`), its wheelspin, and the rig's speed while the handbrake has it locked (`wh.hbLock`,
+set in `physics.js`). From 1.5 m/s of sliding to 6 it lays rubber (square root, so a short slide already shows) into the
+stain channel of the tyre-print picture (`TrackMap`); rock takes 60% of what pavement does. Braking lays none: the
+brakes are anti-lock. On pavement the same number makes pale smoke that hangs and spreads (`wheelSpray`).
+The circuits draw their road as a mesh of its own over the ground, which hid every print: `rubberOn(material, trackMap)`
+patches a standard material to show the stain, and `Game` applies it to the circuit road. The ground shader darkens a
+strong stain further (the squared term), so rubber reads black and a muddy print stays a stain.
+Measured with a GT3 RS at Le Mans (marked cells of 12.5 cm, smoke puffs): gentle driving to 40 mph 0 and 0; lane change
+0 and 0; full lock at 40 mph 213 and 4; handbrake turn 979 and 118; full-throttle launch 89 and 12; hard stop 0 and 0.
+Not covered: the cities' streets and the Playground's oval (their own meshes, other threads' files), and the picture
+only reaches 32 m round the rig, so marks are gone when you come round the lap again.
+
+## Obstacle grades that are tested, and a test driver that drives (owner, 2026-12-24)
+
+The owner: the obstacles on the regular trails had become too easy for the rigs ("improve your standards"), and
+"your hardest obstacles are passable with 35-inch tires. That's unrealistic. Like the Rubicon, some of these really
+difficult trails, you should have at least 37s, if not higher". Monster trucks are outside the standard. He also asked
+for a smarter computer test driver "so that our tests are more accurate".
+
+- **The test driver** is `tests/driver.mjs` (`Autopilot`, same interface as before; `harness.mjs` re-exports it and
+  keeps the old one as `SimpleAutopilot`). It reads the ground ahead and takes the cheapest line within 1.6 m of the
+  trail line (lean, axle twist, belly, diffs, rock beside the sills, the face the front tyres meet), slows for what it
+  sees, goes to low range and drops the sway bar before the rough part, locks the rear for the hard ones and the front
+  only when a wheel spins, feeds the throttle in against a ledge and eases it when tyres spin, keeps its pace up on
+  sand, mud and snow, and when it stops making ground airs down, backs off and comes again on a line a little to one
+  side with more pace each time. It backs down before it rolls. With the old driver a pass turned on the starting
+  line (Hell's Gate 3 of 5); with this one bigger tyres get further in order: 33s, 35s, 37s, 40s, 40s with a lift.
+- **A grade is the obstacle's `rating`, 1 to 5, and it is measured** on a Wrangler Rubicon from three starting lines:
+  5 stops it on 35s with everything locked and goes on 37s (or, where 37s stop too, on 40s with a lift: the note
+  says which); 4 goes on locked 35s and would stop them 15% taller; 3 goes on locked 35s and either open diffs do
+  not, or it would stop locked 35s a third taller; 2 goes with open diffs; 1 is comfortably inside that.
+- `node tools/rig-hero/obstacles-grade.mjs [trail ...]` does the sizing: it only changes heights. For each obstacle it
+  finds how tall it can be before each test rig stops and sets the height for the grade aimed at, then rates it by
+  what the saved heights did in the test. The step from 35s to 37s is about 5% of an obstacle's height, so it is
+  searched 2% at a time. Kept on the obstacle: `scaled`, `was` (the old rule's rating), `needs` (also the last
+  sentence of its note). Aims: `PIN` (the well-known ones, my reading of the guides: Little Sluice, Big Sluice,
+  Cadillac Hill, the Rock Pile, Yellow Hill, Rocker Knocker, Axle Hill, the Escalator, Cleveland Rock and Thompson
+  Hill at 5; Hell's Gate, Tip-Over Challenge, Walker Hill, the Waterfall, the Wedgie and the Steps at 4) and `GRADES`
+  (shares by trail difficulty: fives only on trails rated 8 and up). Water, mud, sand and snow obstacles are never a
+  tyre-size gate and grow by half at most; nothing grows past twice its height.
+- `node tests/obstacles.mjs <trail>` now checks that every obstacle holds its grade
+  ("N of N obstacles hold their grade"); with a rig named it drives each obstacle once as before.
+- Run the grading after `obstacles-site.mjs` on a new bake, and again after any change to crawl grip, clearance,
+  wheel size or articulation. `RH_GAME=<checkout>/client/games/rig-hero` measures with another checkout's physics.
+  A trail with a 5 on it cannot be finished on 35s without driving round it or Skip: that is the point.
+- **Physics moves, grades drift.** A grade sits within a few percent of a limit, so a change to gearing, grip or the
+  tip guard on another branch moves some of them (17 of 140 after one afternoon of changes). `FIX=1 node
+  tools/rig-hero/obstacles-grade.mjs` (3 minutes on 4 cores) leaves every obstacle that still holds its grade alone
+  and resizes only the ones that do not, aiming at the grade they had; `ONLY='Cadillac Hill=5'` regrades the named
+  ones. Run `FIX=1` before a phone copy or a merge whenever the driving physics changed, then `tests/obstacles.mjs`.
+
+## Obstacles that grow out of the trail (owner, 2026-12-24)
+
+The owner, after the obstacles were made taller: "Reimplement the obstacles into the trail around them. Make it all
+look natural". An obstacle's mesh was painted as bare rock right to its last vertex, so on a dirt or forest trail it
+was a grey patch with a stepped outline.
+- `Rocks._feat` (`js/scenery.js`) now works out how bare each point is: rock where the shape stands well proud, is cut
+  into the ground or is steep; towards the edges the ground it stands in laps onto it along an uneven line.
+  `TerrainView.shadeEdge` mixes the rock with that ground's own class, colour, grain and tyre wear, read from the
+  tile. On slickrock and granite the ground is rock already and nothing changes.
+- `Forest.add`: no tree stands in rock more than 22 cm proud or deep, and ground cover stops at 14 cm.
+- Looks only: the heights the rig drives on are untouched. Checked by eye on Cadillac Hill, the Steps, Lug Nut
+  Terraces and Hell's Gate (`/mnt/project-files/rig-hero/obstacles-blended.png` is Cadillac Hill before and after).
+- Not done: the sand, mud, water and snow obstacles. Their ground is painted into the baked tiles as a strip with
+  straight sides (Gambler's Wash on the Backway to Crown King shows it), and their boulders sit in an even row;
+  softening that needs the tiles rewritten.
+wing, five-spoke wheels). The owner then said "You pick a Fast and Furious inspired graphic": the side graphic is
+this game's own, three electric blue blades edged in white, in the period tuner style. It must never be a film car's
+artwork, nor green and silver on the orange car. Under More.
+`tools/rig-hero/rigs/toyota-supra-mk4.mjs`. Lamps are a teardrop lens over three round lamps; the shape is still an estimate from photographs.
+## The driving screen's layout
+Nothing on the driving screen is placed at a fixed spot (the owner, 2026-12-24: the shifter sat on the closed rig
+controls and Nitrous on the thruster keys). `#hud` is a grid (`css/app.css`, "the driving screen's layout"):
+- `.hud-top`: the progress box (or the drag strip's keys), the gauges on a phone or tablet, the clock and Menu. The
+  announcement and the hint share one column (`.hud-msg`) that hangs under this row.
+- `.hud-l`, the left stack, from the bottom up: steering pad, rig controls (or the key that brings them back), shifter.
+- `.hud-r`, the right stack, from the bottom up: Nitrous and the pedals (`.hud-feet`), the gear keys, the gadget keys.
+- On an upright phone the stacks dissolve (`display: contents`) into full rows: shifter and Nitrous, gadget keys, gear
+  keys, rig controls, steering pad and pedals. On a phone on its side the shifter sits beside the steering pad.
+A new control goes into one of these boxes (`hud.left`, `hud.right`, `hud.feet`, `hud.top`), never onto `#hud` with its
+own `position`. The rev readout (the gear and a rev bar, `shifter.js`) is the bottom line of the gauges box, the one
+with the four wheels (the owner asked for the two to be one box).
+`node client/games/rig-hero/tests/hud-overlap.mjs [scene or screen]` opens a drive for each kind of rig and measures every
+pair of controls in every combination of shown and hidden, on phones (upright, on the side, inside the Claude app, with
+a notch), iPads and a desktop; `SHOTS=dir` saves pictures of what fails. Run it after any change to the driving screen.
+
+## Monaco Grand Prix (trail `k5`; owner, 2026-12-24: "to the same standard of the other 2 tracks")
+
+A circuit through a town, so it needed things the two country circuits do not: `street` in `tracks.json`.
+
+- **The lap** (`tools/rig-hero/monaco.py`, which writes the `k5` entry): OpenStreetMap's relation 148194 "Circuit de
+  Monaco" (the town's own streets plus the short raceway links), its ways joined end to end from the line on Boulevard
+  Albert 1er the way the race runs. 3,319 m against the published 3,337 m. The
+  map leaves a few metres open at Massenet, closed with a straight join.
+- **Heights are not surveyed.** The open elevation tiles see roofs and cliffs here (they put the harbour front at 15 m
+  and the tunnel at 30), so the road's profile is `pins` in `monaco.py`: heights at places along the lap, set from what
+  is published (Casino Square 42 to 44 m above the lowest part, which is just before La Rascasse; about 12% at the
+  steepest, on Avenue d'Ostende), the quays a little above the water, and the tiles where the street is open
+  hillside. `bake.py` runs the profile through them and builds the town's ground from the road outward (each spot
+  takes after the road nearest it), handing over to the tiles 120 to 350 m out.
+- **The sea, parks and quays** (`tools/rig-hero/coast.py`): the mapped coastline, flooded from a point in Port
+  Hercule, is the sea (the ground drops to a bed at -3 m and `track.js` lays level water at 0); mapped parks, gardens
+  and woods are the only places with grass and trees; everything else on land is paved (surface class asphalt, drawn
+  pale off the road: `TOWN` in `terrain-view.js`). A rig that goes in the harbour sinks to the bed; "Back to trail"
+  brings it back.
+- **Barriers at the road's edge**: `rail` (0.9 m outside the edge; the country circuits keep 3.3 m) is read by
+  `track.js` and `Game._rails`. The road's width changes along the lap (`paved.hw`, half of it in cm at each path
+  point; `World.halfAt`): `pavements()` in `monaco.py` measures between the mapped pavements, which cover 69% of the
+  lap, and gives 7.8 to 11.0 m; the rest is filled in between.
+- **The tunnel** (`paved.tunnel`, metres along the lap): where the map marks the road as a tunnel (a short covered
+  piece at Portier, then 362 m under the hotel). `Track._tunnel` draws walls, a ceiling 5.6 m up, lamp strips and
+  portals. The roof is drawn, not solid.
+- **Buildings** (`trackside.py`, town branch): the map's footprints within 230 m, multipolygons included, cut back to
+  the barrier line where they reach the road instead of dropped; a building over the tunnel is split so the part
+  above the road starts over the roof (`o`); pieces of one building share `g` and one roof height. 390 of the map's
+  1,659 buildings carry a height or levels; the rest get one from their footprint (`TOWN_H`), a rule.
+- **Boats** (`paved.boats`, from `Town.moorings`): moored stern-to along the mapped quays. The quays are real; which
+  berths are taken and by what size of boat is a rule. **Pools**: the map's swimming pools near the road.
+- **Named parts**: Sainte-Dévote, Beau Rivage, Massenet, Casino, Mirabeau Haute, Grand Hotel Hairpin, Mirabeau Bas,
+  Portier, Tunnel, Nouvelle Chicane, Tabac, Louis Chiron, Piscine, La Rascasse, Antony Noghès, each begun at its bend
+  of the mapped line (`PARTS`).
+- **What stands round it** (owner, 2026-12-24: "build the stuff that you said is still lacking"): placed by
+  `tools/rig-hero/street.py`, drawn by `js/street.js` in place of `Track._side` when `paved.stands` is there, in
+  160 m squares so what is behind the camera is skipped.
+  - *Pit lane* (`paved.pit`): the mapped way, drivable. You leave the lap after La Rascasse and rejoin before
+    Sainte-Dévote; its walls hold a rig (`Game._pitWalls`), and crossing the start line in the lane finishes the lap
+    (`Game._pitS`). The pit building between lane and straight faces the lane, as the real one does; its length is what
+    fits (224 m), its look is mine. No pit stop and no speed limit.
+  - *Grandstands*: twelve, named and placed at the corners the ticket guides give (`STANDS`: A1, B, C, K, L, N, O, P,
+    T, V, X1, X2). Their exact outline, height and the people are a rule.
+  - *Kerbs, crash barriers, catch fences*: at the bends I listed (`KERBS`, `BLOCKS`, the stands' stretches), not surveyed.
+  - *Grid*: 20 painted slots, 8 m apart.
+  - *Building looks* (`look()` in `trackside.py`): old stucco with shutters and tiles, towers with balconies, plain
+    modern, stone hotels, churches (the Sainte-Dévote chapel at its mapped spot) and the casino with two copper-capped
+    towers. By the map's tags where it has them, by size otherwise; shops on the ground floor within 80 m are invented.
+  - *Trees and lamps*: palms, stone pines and broad-leaved street trees (`townTrees` in `js/scenery.js`, leaves as on
+    the trails). Each stands where the map has one; its kind is mostly a guess. Lamps are by rule.
+- Rebuild: `python3 tools/rig-hero/monaco.py && RH_CACHE=~/rh-data python3 tools/rig-hero/bake.py k5 &&
+  python3 tools/rig-hero/trackside.py k5 && node tools/rig-hero/catalog.mjs` (pip also needs `shapely`).
+- Check: `node client/games/rig-hero/tests/lap.mjs k5 [rig] [grip]` drives a lap in the real game with the barriers
+  on. Wrangler 2:56 with 2 barrier touches, 911 GT3 RS 2:30 with 3, RB1 2:15 with 21 (a simple driver), none left the
+  road; Le Mans in the GT3 RS still laps clean.
+- Not there: grandstands, the pit building and pit lane, the chapel, kerbs as the real ones are, the real street
+  widths, traffic furniture. Building looks are the circuits' plain windowed blocks. Not seen on a real phone.
+## Night wheeling (`js/night.js`; Matt, 2026-12-24: night "like something you decide to turn on", and one gear card, not three)
+
+- Night is the driver's switch: the Night key among the gear keys (0 on a keyboard), or the Playground's Go to list. Every
+  trail starts by day, and nothing in the game turns night on. The one exception is the Playground, which remembers its own
+  last setting (`save.playNight`). The freestyle arena picks its own hour, so the key is hidden there.
+- `Night.set` turns the one sky down in place (sun to a dim moon, sky light, fog, clouds, reflections, the haze in
+  `post.js`), shows stars, and dims what is drawn unlit: painted signs, dust, rain and snow. Day puts every value back exactly.
+- Every rig has headlights at night. The Trail Lights card (`trail-lights`, picture `art/gear/trail-lights.webp`) adds a
+  roof light bar (far), ditch lights (wide) and rock lights (under the rig). `HEAD`, `BAR`, `DITCH` and `ROCK` at the top of
+  `night.js` are their colour, power, reach and spread; the figures are mine, tuned by eye on Hell's Revenge and Black Tail.
+- The parts are in `gear-looks.js`, sat on each model by measuring it. Their lenses share a material named `TrailLamp`.
+  A rig whose model already has a row of lamps up top is listed in `BAR_OWN` (the dune buggy) and gets no second bar.
+- Cost: four lights at most and no shadows from them; by day they are off and cost nothing. Low graphics leaves out the
+  ditch and rock lights' glow on the ground. The first switch each way rebuilds shaders, so expect a short hitch then.
+- Only the player's own rig throws light. Convoy rigs show lit lenses. Night is each player's own: friends online don't share it.
+- Check: `node client/games/rig-hero/tests/night.mjs` ("Night check passed.").
+  on; add `pit` to come home by the pit lane. Wrangler 2:56 and 911 GT3 RS 2:30 with no barrier touches, RB1 2:12 with
+  49 (a simple driver, too fast for it); all three also finish through the pits. Draws 0.9 to 1.3 million triangles a
+  frame at phone size against 3 million on the Nordschleife.
+- Not there: marshals, pit crews and cars in the garages, advertising, pavement kerbs, the casino's real carving.
+  Not seen on a real phone.
+
+## Split times on the circuits
+
+A circuit's `meta.paved.sections` are the named parts of its lap. `Game._split(j)` runs as the rig leaves part `j`: it
+stores what the part took and returns the note shown under the next part's name. On a first lap that is
+"Part 4 of 20 · 8.3 s". Once a best lap is on record the note is the split and the gap to that lap at this point,
+"8.3 s (fastest) · −1.5 vs best lap", kept to one line of the small plate. `(fastest)` means the quickest that part
+has ever been driven here. A lap with a skip, a jump or a change of rig in it is not timed (`this.skipped`).
+
+At the finish the result carries `splits` (tenths of a second). `App.finished` keeps two things in the save: the best
+lap's own splits in `save.best[trail].splits` (what the next lap is measured against) and the fastest time ever through
+each part in `save.sect[trail]`. The finish sheet adds a "Parts of the lap" row: how many parts were your fastest yet
+and the ideal lap (the sum of the fastest parts). Nothing is drawn straight onto the driving screen: the note uses the
+existing banner. There is no ghost car.
+
+Before building this, run 12 measured pavement grip on the drag strip (stock tyres, full pedal): 60 to 0 mph in
+43.8 m for the Wrangler, 43.4 m Jimny, 31.9 m GT3 RS, 32.1 m ZR1X, 29.1 m RB1, 37.0 m DeLorean, 43.9 m Cybertruck;
+full steering lock at 60 mph gives 0.79 g Wrangler, 0.72 g Jimny, 1.26 g GT3 RS, 1.77 g RB1, 0.96 g DeLorean, 0.77 g
+Cybertruck. These are close to the real cars, so pavement grip was left alone.
+- The sand, mud, creek and snow obstacles are done separately, below.
+
+## Sand, mud, snow and dry creeks that look natural (owner, 2026-12-24)
+
+The bake paints each soft zone into the tiles as a strip with straight sides and square ends. `tools/rig-hero/zones-blend.py`
+(run after a bake, before `obstacles-grade.mjs`; needs numpy and Pillow only) reworks the baked tiles of the 23 trails:
+- every sand and mud strip is redrawn as a patch with rounded ends and two sides that swell and pinch on their own; what
+  it gives up takes the surface of the ground beside it. Snow edges are moved by a slow noise warp, the same for the trail;
+- a named creek on ground too steep to hold water (French Creek, Outlaw Crossing) had no water at all: it is now a dry
+  creek bed that winds across the trail, cut up to 26 cm in, with boulders along it, and its note says so (`dry`);
+- boulders are scattered beside the sand washes and round the creek pools, clear of a rig on the trail, so the ones in the
+  wheel tracks no longer stand in a row by themselves.
+A trail is done once (`meta.zonesBlended`): to do it again, restore its data from before. Moving a surface edge moves grip,
+so regrade with `FIX=1` afterwards. The pools keep their oval shape.

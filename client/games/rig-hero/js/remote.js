@@ -93,7 +93,7 @@ export class RemoteRig {
       wh.c = c; wh.contact = on; wh.N = on ? wh.nStatic : 0; wh.roll = L(16 + i); wh.steer = wh.front ? v.steer : 0; wh.vl = v.fwdSpeed;
       wh.slip = (slip % 10) / 9; slip = Math.floor(slip / 10); wh.spin = wh.slip > 0.5 ? wh.slip * 3 : 0;
       wh.nx = m[3]; wh.ny = m[4]; wh.nz = m[5];
-      if (on) { wh.surf = this.w.surface(wh.px, wh.pz); wh.water = this.w.waters.length ? this.w.waterDepth(wh.px, wh.pz, wh.py) : 0; if (wh.water > 0.02) wet = true; } else wh.water = 0;
+      if (on) { wh.surf = this.w.surface(wh.px, wh.pz); wh.water = this.w.waters.length || this.w.sea != null ? this.w.waterDepth(wh.px, wh.pz, wh.py) : 0; if (wh.water > 0.02) wet = true; } else wh.water = 0;
     }
     v.wade = wet ? 0.3 : 0;
   }

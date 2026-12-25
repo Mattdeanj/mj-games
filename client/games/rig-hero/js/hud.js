@@ -2,6 +2,7 @@
 import { SURFACES } from "./surfaces.js";
 import { GEAR_BY_ID } from "./rigs.js";
 import { buildDash } from "./dash.js";
+import { Shifter } from "./shifter.js";
 
 const $ = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const key = (label, title, kbd) => { const b = $("button", "key"); b.type = "button"; b.innerHTML = "<span></span>" + (kbd ? "<kbd>" + kbd + "</kbd>" : ""); b.firstChild.textContent = label; if (title) b.title = title; return b; };
@@ -23,9 +24,11 @@ export class Hud {
     this.bar = $("div", "t-bar"); this.fill = $("i"); this.bar.append(this.fill);
     const L = game.world.length;
     // the named obstacles: a marker each on the bar, ticked off as they are conquered
-    this.obMarks = game.world.obstacles.map((o, i) => { const m = $("b", "ob"); m.style.left = ((o.s0 + o.s1) / 2 / L * 100).toFixed(2) + "%"; m.title = o.name; if (o.rating >= 4) m.classList.add("hard"); m._hard = o.rating >= 4; this.bar.append(m); return m; });
+    this.obMarks = game.jobs ? [] : game.world.obstacles.map((o, i) => { const m = $("b", "ob"); m.style.left = ((o.s0 + o.s1) / 2 / L * 100).toFixed(2) + "%"; m.title = o.name; if (o.rating >= 4) m.classList.add("hard"); m._hard = o.rating >= 4; this.bar.append(m); return m; });
     // one line and a thin bar, so it stays out of the view; the button skips the plain driving to the next obstacle
-    this.skip = $("button", "t-skip", "Skip ▸▸"); this.skip.type = "button"; this.skip.title = "Skip ahead to the next obstacle (O)"; this.skip.setAttribute("aria-label", "Skip ahead to the next obstacle"); this.skip.onclick = () => game.skipAhead();
+    // recovery jobs: the bar marks the stuck rigs instead
+    if (game.jobs) { this.jobMarks = game.jobs.list.map(j => { const m = $("b", "ob job"); m.style.left = (j.s / L * 100).toFixed(2) + "%"; m.title = j.rig.name; this.bar.append(m); return m; }); }
+    this.skip = $("button", "t-skip", "Skip ▸▸"); if (game.jobs) { this.skip.title = "Skip ahead to the next recovery job (O)"; } this.skip.type = "button"; this.skip.title = "Skip ahead to the next obstacle (O)"; this.skip.setAttribute("aria-label", "Skip ahead to the next obstacle"); this.skip.onclick = () => game.skipAhead();
     this.again = $("button", "t-skip t-again", "↺ Retry"); this.again.type = "button"; this.again.hidden = true; this.again.title = "Try the obstacle again from its start (Y)"; this.again.onclick = () => game.retry();
     const row = $("div", "t-row"); row.append(this.stage, this.again, this.skip);
     tb.append(row, this.bar);
@@ -35,27 +38,33 @@ export class Hud {
     this.dist = $("div", "s-pts", "");
     stats.append(this.time, this.dist);
     this.pause = key("Menu", "Pause", "Esc"); this.pause.classList.add("key-small", "pause"); this.pause.onclick = () => game.togglePause();
-    top.append(tb, stats, this.pause); root.append(top);
-    // --- hints
-    this.hint = $("div", "hint"); this.hint.setAttribute("role", "status"); root.append(this.hint);
-    this.banner = $("div", "banner"); root.append(this.banner);
-    // --- gauges
-    const tele = $("div", "panel tele");
+    top.append(tb, stats, this.pause); this.top = top; root.append(top);
+    // --- announcements and hints: one column under the top row, so the two never sit on each other
+    const msg = this.msg = $("div", "hud-msg");
+    this.banner = $("div", "banner"); this.banner.addEventListener("animationend", () => this.banner.classList.remove("show"));
+    this.hint = $("div", "hint"); this.hint.setAttribute("role", "status"); msg.append(this.banner, this.hint); top.insertBefore(msg, stats);      // in the top row's box: on an upright phone it shares the second line with the gauges
+    // --- everything at the bottom lives in two stacks (css/app.css, "the driving screen's layout"): the left one holds the
+    // shifter, the rig controls and the steering pad, the right one the gadget keys, the gear keys, Nitrous and the pedals.
+    // Each control takes the room it needs and pushes the next one along, so none can sit on another.
+    const left = this.left = $("div", "hud-l"), right = this.right = $("div", "hud-r"), feet = this.feet = $("div", "hud-feet");
+    // --- gauges, with the rev readout (shifter.js) along the bottom
+    const tele = this.tele = $("div", "panel tele");
     this.speed = $("div", "speed", "0"); this.unit = $("div", "unit", game.settings.units === "km" ? "km/h" : "mph");
-    this.range = $("div", "range", "4H"); this.rpm = $("div", "rpm"); this.rpmFill = $("i"); this.rpm.append(this.rpmFill);
+    this.range = $("div", "range", "4H");
     this.tilt = $("div", "tilt"); this.tilt.innerHTML = "<span class='pitch'></span><span class='roll'></span>";
     this.tires = $("div", "tires"); this.tires.setAttribute("role", "img");
     this.tireEls = [0, 1, 2, 3].map(() => { const t = $("i"); this.tires.append(t); return t; });
     this.axF = $("u", "ax f"); this.axR = $("u", "ax r"); this.tires.append(this.axF, this.axR);
     this.ground = $("div", "ground");
     const sp = $("div", "spd"); sp.append(this.speed, this.unit);
-    tele.append(sp, this.range, this.rpm, this.tires, this.tilt, this.ground); root.append(tele);
+    tele.append(sp, this.range, this.tires, this.tilt, this.ground);
+    if (touch) top.insertBefore(tele, stats); else feet.append(tele);      // a phone or tablet has it in the top row; a desktop at the bottom right
     // --- the rig's controls, always on screen above the steering pad
-    this.dash = buildDash(game); root.append(this.dash.el);
+    this.dash = buildDash(game); left.append(this.dash.el);
     // a handle on the dashboard hides it; a small key brings it back. The choice is remembered.
     const hide = $("button", "d-hide", "▾"); hide.type = "button"; hide.title = "Hide the rig controls (G)"; hide.setAttribute("aria-label", "Hide the rig controls"); hide.onclick = () => this.showDash(false);
     this.dash.el.append(hide);
-    this.dashShow = key("Rig controls ▴", "Show the rig controls", "G"); this.dashShow.classList.add("dash-show"); this.dashShow.onclick = () => this.showDash(true); root.append(this.dashShow);
+    this.dashShow = key("Rig controls ▴", "Show the rig controls", "G"); this.dashShow.classList.add("dash-show"); this.dashShow.onclick = () => this.showDash(true); left.append(this.dashShow);
     root.classList.toggle("dash-off", !!game.settings.hideDash);
     // --- gear keys
     const acts = this.acts = $("div", "actions"); this.act = {};
@@ -66,9 +75,9 @@ export class Hud {
         const d = this.act.dbl = key("2x line", "Snatch block: run the line back to the rig for twice the pull at half the speed", ""); d.onclick = () => game.useGear("winch-double"); d.hidden = true; acts.append(d); }
     });
     // the convoy rig: send it ahead or call it back, and the tow strap between the two
-    if (game.convoy || game.net) {
-      if (!game.net) { const c = this.act.convoy = key("Convoy", "Send the convoy rig ahead of you, or call it back behind", "J"); c.onclick = () => game.toggleConvoy(); acts.append(c); }
-      const jc = this.act.jump = key("Jump to convoy", "Set your rig down right behind the convoy rig, wherever it is", "L"); jc.onclick = () => game.jumpToConvoy(); acts.append(jc);
+    if (game.convoy || game.net || game.jobs) {
+      if (!game.net && !game.jobs) { const c = this.act.convoy = key("Convoy", "Send the convoy rig ahead of you, or call it back behind", "J"); c.onclick = () => game.toggleConvoy(); acts.append(c); }
+      const jc = this.act.jump = key("Jump to convoy", "Set your rig down right behind the convoy rig, wherever it is", "L"); jc.onclick = () => game.jumpToConvoy(); acts.append(jc); if (game.jobs) jc.hidden = true;
       const st = this.act.strap = key("Strap", "Hook or unhook the tow strap between the two rigs", "U"); st.onclick = () => game.toggleStrap(); acts.append(st);
     }
     if (game.rig.jet) { const ej = this.act.eject = key("Eject Batpod", "Self-destruct the Tumbler and ride on with its front wheels. The Batpod cannot roll over.", "E"); ej.onclick = () => game.ejectPod(); acts.append(ej);
@@ -76,10 +85,14 @@ export class Hud {
     const rt = this.act.retry = key("Retry obstacle", "Start this obstacle again from its beginning. No time added.", "Y"); rt.onclick = () => game.retry(); rt.hidden = true; acts.append(rt);
     const rst = key("Back to trail", "Put the rig back on the trail. Costs 30 seconds.", "⌫"); rst.onclick = () => game.reset(); acts.append(rst); this.act.reset = rst;
     const sw = this.act.swap = key("Change rig", "Change your rig or its gear right here, without leaving the trail", ""); sw.onclick = () => game.app.swap(); acts.append(sw);
+    // manual shifting (shifter.js, the sound and gearbox thread's): the key puts the shifter on screen and takes it off
+    const man = this.act.manual = game.veh.ev ? null : key("Manual", "Shift the gears yourself: the shifter comes on screen. The clutch works itself.", "I"); if (man) { man.onclick = () => this.shifter.toggle(); acts.prepend(man); }      // first in the row, so it is always in reach on a phone
+    // night is something the driver switches on, never something that happens by itself
+    const nt = this.act.night = key("Night", "Switch between day and night. At night the rig's lights are what you see by.", "0"); nt.onclick = () => game.toggleNight(); nt.hidden = !!game.arena; acts.append(nt);      // the arena has its own lights and picks its own hour
     const cam = key("Camera", "Change the view", "C"); cam.onclick = () => game.nextCamera(); acts.append(cam);
     // the gear keys fold away too, behind one small key, and the choice is remembered
     const fold = this.actsFold = key("▾", "Hide these keys"); fold.classList.add("acts-fold"); fold.onclick = () => this.showActs(); acts.append(fold);
-    root.append(acts); this.showActs(!game.settings.hideActs, true);
+    right.append(acts, feet); root.append(left, right); this.showActs(!game.settings.hideActs, true);
     // --- touch: a steering pad on the left, pedals on the right
     const pad = $("div", "steer"); pad.innerHTML = "<i></i>"; const knob = pad.firstChild;
     // The knob runs the whole track: at the end of it the steering is at full lock. A locked axle shortens the run
@@ -93,21 +106,32 @@ export class Hud {
     // The brake is on or off. The gas is a real pedal: a touch gives the least throttle, and sliding the thumb
     // forward (up the screen) from where it landed opens it the rest of the way.
     const MIN_GAS = 0.18, TRAVEL = 110;
+    // the brake works the same way: a plain press is a firm stop, sliding up brakes harder, and past the top is the handbrake
+    const MIN_BRAKE = 0.4, TRAVEL_B = 70, HAND_AT = 96;
     const pedal = (cls, label, prop) => {
       const b = $("button", "pedal " + cls); b.type = "button"; b.setAttribute("aria-label", label);
       const fill = $("i", "pedal-fill"), cap = $("span", "", label); b.append(fill, cap);
       let y0 = 0;
       const set = (v, e) => { game.input.touch[prop] = v; b.classList.toggle("down", v > 0); fill.style.height = (v * 100) + "%"; if (e) e.preventDefault(); };
-      const slide = e => set(Math.min(1, MIN_GAS + Math.max(0, y0 - e.clientY) / TRAVEL * (1 - MIN_GAS)), e);
-      b.addEventListener("pointerdown", e => { b.setPointerCapture(e.pointerId); y0 = e.clientY; if (prop === "gas") slide(e); else set(1, e); });
-      if (prop === "gas") b.addEventListener("pointermove", e => { if (b.hasPointerCapture(e.pointerId)) slide(e); });
-      b.addEventListener("pointerup", e => set(0, e)); b.addEventListener("pointercancel", e => set(0, e));
+      const hand = on => { if (prop !== "brake" || game.input.touch.hand === on) return; game.input.touch.hand = on; b.classList.toggle("hand", on); cap.textContent = on ? "E-brake" : label; };
+      const slide = e => { const up = Math.max(0, y0 - e.clientY);
+        if (prop === "gas") return set(Math.min(1, MIN_GAS + up / TRAVEL * (1 - MIN_GAS)), e);
+        hand(up >= HAND_AT || (game.input.touch.hand && up >= HAND_AT - 14)); set(Math.min(1, MIN_BRAKE + up / TRAVEL_B * (1 - MIN_BRAKE)), e); };
+      const lift = e => { hand(false); set(0, e); };
+      b.addEventListener("pointerdown", e => { b.setPointerCapture(e.pointerId); y0 = e.clientY; slide(e); });
+      b.addEventListener("pointermove", e => { if (b.hasPointerCapture(e.pointerId)) slide(e); });
+      b.addEventListener("pointerup", lift); b.addEventListener("pointercancel", lift);
       b.addEventListener("contextmenu", e => e.preventDefault());
       return b;
     };
     const peds = $("div", "pedals"); peds.append(pedal("brake", "Brake", "brake"), pedal("gas", "Gas", "gas"));
-    this.touchEls = [pad, peds]; root.append(pad, peds);
+    this.touchEls = [pad, peds]; left.append(pad); feet.append(peds);
+    // Nitrous has its own small round key at the right, always in reach and outside the gear menu (Matt: "its own
+    // dedicated button ... off to the right side and reasonably sized"). The ring around it is the gauge.
+    this.nos = null;
+    if (game.gear.has("nitrous")) { const b = this.nos = $("button", "nosb"); b.type = "button"; b.title = "Nitrous (G)"; b.append($("b", "", "N\u2082O"), $("i", "", "ready")); b.onclick = () => game.useGear("nitrous"); feet.prepend(b); }
     this.hintT = 0; this.lastHint = "";
+    this.shifter = new Shifter(root, game, this.act.manual, left, tele);
     this.sync();
   }
   // Light the keys from the rig's state.
@@ -116,11 +140,14 @@ export class Hud {
     const v = this.g.veh, g = this.g;
     this.dash.sync();
     const uses = g.uses;
-    for (const id of ["traction-boards", "shovel", "rooftop-tent"]) if (this.act[id]) { this.act[id].firstChild.textContent = ACTIONS.find(a => a[0] === id)[1] + " · " + uses[id]; this.act[id].disabled = uses[id] <= 0; }
+    for (const id of ["traction-boards", "shovel", "rooftop-tent"]) if (this.act[id]) { this.act[id].firstChild.textContent = ACTIONS.find(a => a[0] === id)[1] ; this.act[id].disabled = uses[id] <= 0; }
     if (this.act.winch) {
       this.act.winch.setAttribute("aria-pressed", !!v.winch || g.aim); this.act.winch.firstChild.textContent = v.winch ? "Unhook" : g.aim ? "Cancel" : "Winch";
       this.act.pull.hidden = this.act.dbl.hidden = !v.winch; this.act.dbl.setAttribute("aria-pressed", !!(v.winch && v.winch.double)); this.act.pull.setAttribute("aria-pressed", !!(v.winch && v.winch.auto));
     }
+    if (this.act.night && g.night) { this.act.night.setAttribute("aria-pressed", g.night.on); this.act.night.firstChild.textContent = g.night.on ? "Day" : "Night"; }
+    // recovery jobs: the Strap key is there while the stuck rig is in reach
+    if (g.jobs) { const c = g.jobs.c, on = !!(c && (c.strap || (g.jobs.reach && !c.free))); this.act.strap.hidden = !on; this.act.strap.firstChild.textContent = c && c.strap ? "Strap off" : "Strap"; this.act.strap.setAttribute("aria-pressed", !!(c && c.strap)); }
     if (this.act.convoy) {
       const c = g.convoy; this.act.convoy.firstChild.textContent = c.mode === "lead" ? "Convoy · ahead" : "Convoy · behind"; this.act.convoy.setAttribute("aria-pressed", c.mode === "lead");
       this.act.strap.firstChild.textContent = c.strap ? "Strap off" : "Strap"; this.act.strap.setAttribute("aria-pressed", c.strap);
@@ -134,7 +161,7 @@ export class Hud {
       this.room.textContent = g.net.up ? "Room " + g.net.code + " · " + (n > 1 ? n + " drivers" : "waiting for a friend") : "Room " + g.net.code + " · offline";
       this.room.classList.toggle("alone", n < 2); this.room.classList.toggle("down", !g.net.up);
     }
-    if (this.act.reset) this.act.reset.firstChild.textContent = uses["tow-strap"] > 0 ? "Tow to trail · free" : "Back to trail";
+    if (this.act.reset) this.act.reset.firstChild.textContent = uses["tow-strap"] > 0 ? "Tow to trail" : "Back to trail";
   }
   showActs(on, quiet) {
     const g = this.g; if (on == null) on = this.root.classList.contains("acts-off");
@@ -147,18 +174,29 @@ export class Hud {
     this.root.classList.toggle("dash-off", !on); g.settings.hideDash = !on; if (g.app && g.app.persist) g.app.persist();
   }
   frame(dt) {
+    { const v = this.g.veh; const a = v.kit.swayAuto || v.kit.rlAuto ? (v.sway ? 1 : 0) + (v.rearLock ? 2 : 0) : 0; if (a !== (this._autoLamps || 0)) { this._autoLamps = a; this.dash.sync(); } }      // the AUTO sway lamp follows the suspension
+    this.shifter.frame();
+    // Nitrous key: the ring drains while the shot burns, then fills over the minute's wait with the seconds left under
+    // the name, and glows when the bottle is ready again.
+    if (this.nos) { const b = this.nos, on = this.g.veh.nitro > 0, wait = !on && this.g.nosCool > 0, t = on ? Math.ceil(this.g.veh.nitro) + "s" : wait ? Math.ceil(this.g.nosCool) + "s" : "ready";
+      if (b.lastChild.textContent !== t) { b.lastChild.textContent = t; b.setAttribute("aria-label", "Nitrous, " + (on ? "burning, " + t + " left" : wait ? "ready in " + t : "ready")); }
+      const f = on ? this.g.veh.nitro / 6 : wait ? 1 - Math.min(60, this.g.nosCool) / 60 : 1, pc = (Math.max(0, Math.min(1, f)) * 100).toFixed(1) + "%"; if (b._pc !== pc) { b._pc = pc; b.style.setProperty("--fill", pc); }
+      b.classList.toggle("burn", on); b.classList.toggle("wait", wait); b.setAttribute("aria-disabled", on || wait ? "true" : "false"); }
     { const ob = this.g.retryOb(), on = !!ob; if (this.act.retry.hidden === on) this.act.retry.hidden = !on; if (this.again.hidden === on) this.again.hidden = !on;
       if (on && this.again._ob !== ob) { this.again._ob = ob; this.again.setAttribute("aria-label", "Retry " + ob.name); } }
     const g = this.g, v = g.veh, km = g.settings.units === "km";
     this.speed.textContent = Math.round(Math.abs(v.fwdSpeed) * (km ? 3.6 : 2.237));
-    this.range.textContent = v.tc + " · " + (v.stalled > 0 ? "stalled" : g.inp && g.inp.reverse ? "R" : v.rig.ev ? "D" : "D" + v.gearNo);
-    this.rpmFill.style.width = (v.rpm * 100).toFixed(0) + "%";
-    this.rpm.classList.toggle("red", v.rpm > 0.92);
+    { const r = (v.kit.ranges.length > 1 ? v.tc : v.tc === "2H" ? "RWD" : "AWD") + (v.stalled > 0 ? " · stalled" : ""); if (r !== this._range) { this._range = r; this.range.textContent = r; } }      // the gear is on the rev readout under it
     this.time.textContent = fmtTime(g.clock);
-    const left = Math.max(0, g.world.length - g.s) / 1609.34; this.dist.textContent = (left >= 10 ? left.toFixed(0) : left.toFixed(1)) + " mi to go";
+    const left = Math.max(0, g.world.length - g.s) / 1609.34; if (!g.jobs) this.dist.textContent = (left >= 10 ? left.toFixed(0) : left.toFixed(1)) + " mi to go";
     this.fill.style.width = Math.min(100, g.s / g.world.length * 100).toFixed(1) + "%";
     const secs = g.world.sections, obs = secs || g.world.obstacles;
-    if (obs.length) {
+    if (g.jobs) {
+      const J = g.jobs, line = J.line(km), j = J.job; if (line !== this._obLine) { this._obLine = line; this.stage.textContent = line; }
+      { const can = !!j; if (this.skip.disabled === can) this.skip.disabled = !can; }
+      this.jobMarks.forEach((m, k) => { const q = J.list[k], st = q.state === "done" ? "done" : k === J.i && (q.state === "there" || q.state === "pull") ? "on" : k < J.i ? "skip" : ""; if (m._st !== st) { m._st = st; m.className = "ob job " + st; } });
+      this.dist.textContent = J.total.toLocaleString("en-US") + " pts";
+    } else if (obs.length) {
       const i = secs ? g.secNext || 0 : g.obNext, o = obs[i]; let line;
       const pips = o && o.rating ? " ◆" + o.rating : "";
       if (!o) line = secs ? obs[obs.length - 1].name + " · last part of the lap" : "All " + obs.length + " obstacles behind you";
@@ -187,11 +225,12 @@ export class Hud {
   say(text, secs = 4) {
     if (!text) return;
     if (text === this.lastHint && this.hintT > 0) return;
-    this.lastHint = text; this.hint.textContent = text; this.hint.classList.add("show"); this.hintT = secs;
+    // a line stays long enough to read (about 14 characters a second) and no longer: 3.5 s at the very most
+    this.lastHint = text; this.hint.textContent = text; this.hint.classList.add("show"); this.hintT = Math.min(secs, 3.5, 1.2 + text.length / 28);
   }
   flash(title, sub) {
     this.banner.innerHTML = ""; this.banner.append($("b", null, title), $("span", null, sub || ""));
     this.banner.classList.remove("show"); void this.banner.offsetWidth; this.banner.classList.add("show");
   }
-  dispose() { this.root.innerHTML = ""; this.root.hidden = true; this.root.className = ""; }
+  dispose() { if (this.shifter) this.shifter.dispose(); this.root.innerHTML = ""; this.root.hidden = true; this.root.className = ""; }
 }

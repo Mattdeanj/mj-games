@@ -52,7 +52,7 @@ const twist = (x, z) => -z * 0.16 + (z < -3 && z > -40 ? 0.34 * Math.sin(z * 2 *
     if (surf !== SNOW) check("crawling into level " + name + " bogs the rig", crawl.speed < 0.4 && crawl.d < 25, `${crawl.d.toFixed(1)} m, ${crawl.speed.toFixed(2)} m/s`);
     check("momentum carries the rig over level " + name, fast.speed > 4 && fast.d > 80, `${fast.d.toFixed(1)} m, ${fast.speed.toFixed(1)} m/s`);
     if (surf === SAND) { const aired = run(0, 0.18, v => { v.pressure = 2; }); check("aired down, the rig crawls across sand", aired.speed > 0.8, `${aired.d.toFixed(1)} m, ${aired.speed.toFixed(2)} m/s`); }
-    if (surf === MUD) { const mt = run(0, 0.3, () => {}, ["mud-tires"]), at = run(0, 0.3); check("mud tyres keep going where all-terrains bog", mt.d > at.d + 5, `all-terrain ${at.d.toFixed(1)} m, mud tyres ${mt.d.toFixed(1)} m`); }
+    if (surf === MUD) { const mt = run(0, 0.3, () => {}, ["tread-mt"]), at = run(0, 0.3); check("mud tyres keep going where all-terrains bog", mt.d > at.d + 5, `all-terrain ${at.d.toFixed(1)} m, mud tyres ${mt.d.toFixed(1)} m`); }
   }
 }
 // 3. Steep slickrock: high range runs out of torque, low range crawls up.

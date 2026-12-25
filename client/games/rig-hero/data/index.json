@@ -311,6 +311,18 @@
   "elevMax": 1285,
   "approx": false
  },
+ "k4": {
+  "id": "k4",
+  "length": 100,
+  "gain": 0,
+  "lidar": 0.0,
+  "bytes": 405179,
+  "lat": 0,
+  "lon": 0,
+  "biome": "forest",
+  "elevMax": 1300,
+  "approx": false
+ },
  "p1": {
   "id": "p1",
   "length": 1594,
@@ -321,6 +333,42 @@
   "lon": -106.9,
   "biome": "alpine",
   "elevMax": 2120,
+  "approx": false
+ },
+ "k20": {
+  "id": "k20",
+  "length": 4820,
+  "gain": 107,
+  "lidar": 0.0,
+  "bytes": 2647241,
+  "lat": 40.769275,
+  "lon": -111.902647,
+  "biome": "city",
+  "elevMax": 1374,
+  "approx": false
+ },
+ "k21": {
+  "id": "k21",
+  "length": 5506,
+  "gain": 62,
+  "lidar": 0.0,
+  "bytes": 2788360,
+  "lat": 42.35546,
+  "lon": -71.06389,
+  "biome": "city",
+  "elevMax": 26,
+  "approx": false
+ },
+ "k5": {
+  "id": "k5",
+  "length": 3311,
+  "gain": 43,
+  "lidar": 0.0,
+  "bytes": 623725,
+  "lat": 43.734679,
+  "lon": 7.421328,
+  "biome": "pine",
+  "elevMax": 46,
   "approx": false
  }
 }

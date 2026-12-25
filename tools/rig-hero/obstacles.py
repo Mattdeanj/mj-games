@@ -50,6 +50,8 @@ NOUN = {
 }
 BYPASSED = ()      # no built-in easier line (owner, 2026-12-23): the country is open, so drive round if you want round.
 # After a bake, run `node tools/rig-hero/obstacles-site.mjs <trail>`: it sets each obstacle where the ground suits it and beds it in.
+# Then `node tools/rig-hero/obstacles-grade.mjs <trail>`: it sizes each one to a grade it earns in a test drive, and that
+# grade replaces the `rating` worked out from size below.
 TERRAIN = {"creek": "W", "bog": "M", "wash": "S", "drift": "N"}
 
 

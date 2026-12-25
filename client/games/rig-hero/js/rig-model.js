@@ -8,12 +8,14 @@ import { gearLooks } from "./gear-looks.js";
 import { tyreSquash } from "./tyre-squash.js";
 
 const detailedIds = new Set(["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx", "mercedes-g-class"]);
+// Rigs rebuilt on tools/rig-hero/detail.mjs: compressed like the five above and lit by the same studio probe.
+const kitIds = new Set(["cybertruck", "ineos-grenadier", "aston-db5", "tesla-roadster", "grave-digger", "delorean", "unimog", "dune-buggy", "audi-quattro-s1", "lancia-delta-s4", "red-bull-rb1", "porsche-gt3-rs", "corvette-zr1x", "willys-mb", "toyota-fj40", "chevy-k5", "defender-classic", "toyota-older", "humvee", "toyota-trd-pro", "defender-new", "rivian-r1t", "gmc-hummer-ev", "ford-ranger-raptor", "ford-f150-raptor-r", "cherry-bomb", "toyota-supra-mk4"]);
 
 export async function loadRig(rig) {
   const url = new URL("../models/" + rig.id + ".glb", import.meta.url);
   const response = await fetch(url);
   if (!response.ok) throw new Error("Could not load " + rig.name + " (" + response.status + ")");
-  const hero = detailedIds.has(rig.id);
+  const hero = detailedIds.has(rig.id) || kitIds.has(rig.id);
   const loader = new GLTFLoader();
   if (hero) {
     const { MeshoptDecoder } = await import("../vendor/meshopt_decoder.module.js");
@@ -318,7 +320,7 @@ export function buildRig(rig, veh, gear, scene) {
     add(box(0.09, roof - hood + 0.1, 0.09, sx, Y((roof + hood) / 2 + 0.05), -(wsX + 0.05)), black);
     add(box(0.13, 0.16, 0.13, sx, Y(roof + 0.12), -(wsX + 0.03)), black);
   }
-  if (has("winch")) {
+  if (has("winch") && !rig.alive) {      // not across the living car's face
     add(box(0.5, 0.16, 0.2, 0, Y(sill + 0.4), -(fX + 0.07)), steel);
     add(new THREE.CylinderGeometry(0.07, 0.07, 0.3, 10).rotateZ(Math.PI / 2).translate(0, Y(sill + 0.4), -(fX + 0.13)), black);
   }

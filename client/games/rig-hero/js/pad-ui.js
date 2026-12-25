@@ -1,0 +1,264 @@
+// What a controller does on the page: the buttons while driving, the rig wheel (hold a button, point, let go), getting
+// round the menus without a touch, the button prompts on the keys, and the Controller sheet (feel, live test, layout).
+// Reading the controller itself, and the pedal and steering feel, are in gamepad.js.
+import * as THREE from "../vendor/three.module.min.js";
+import { Pads, ACTIONS, DEFAULT_MAP, TYPE_NAME, labelsFor, spoken } from "./gamepad.js";
+
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const btn = (label, cls, fn) => { const b = el("button", "key " + (cls || ""), label); b.type = "button"; b.onclick = fn; return b; };
+const shown = e => !!(e && e.getClientRects().length) && getComputedStyle(e).visibility !== "hidden";
+const FOCUS = "button, a[href], input, select, textarea, [tabindex]:not([tabindex='-1'])";
+
+export class PadUI {
+  constructor(app) {
+    this.app = app; const pads = this.pads = new Pads(app.settings); app.input.pads = pads;
+    this.wheel = null; this.rep = { dir: "", t: 0 }; this.on = false; this._tagKey = ""; this.learn = null; this.sheetOpen = false;
+    this.toast = el("div", "pad-toast"); this.toast.setAttribute("role", "status"); document.body.append(this.toast);
+    pads.onchange = what => { if (what === "on") this.say(TYPE_NAME[pads.type] + " connected. Pause for the layout."); else if (!pads.connected) { this.say("Controller disconnected."); this._mode(false); const g = app.game; if (g && this._driving() && !g.done) g.togglePause(); } };
+    // a touch or a key hands the screen back to the touch controls
+    addEventListener("pointerdown", e => { if (e.pointerType === "touch" && e.isTrusted) this._mode(false); }, { capture: true, passive: true });
+    addEventListener("keydown", e => { if (e.isTrusted) this._mode(false); }, { capture: true, passive: true });
+    const loop = now => { requestAnimationFrame(loop); this.frame(now); };
+    if (typeof requestAnimationFrame === "function") requestAnimationFrame(loop);
+  }
+  say(text) { const t = this.toast; t.textContent = text; t.classList.add("show"); clearTimeout(this._tt); this._tt = setTimeout(() => t.classList.remove("show"), 3200); }
+  _driving() { const a = this.app, g = a.game; return !!(g && a.menu.hidden && a.sheet.hidden && a.loading.hidden && !g.paused); }
+  _mode(on) {
+    if (this.on === on) return; this.on = on; document.body.classList.toggle("pad", on); this._tagKey = "";
+    if (!on) { this._closeWheel(false); this._tags(); }
+  }
+
+  // Once a frame (and from the tests): read the controller and send each button press where it belongs.
+  frame(now = performance.now()) {
+    const p = this.pads, dt = Math.max(0, Math.min(0.1, (now - (this._now || now)) / 1000)); this._now = now;
+    const had = p.used; p.poll(now); const edges = p.take();
+    if (p.connected && (p.used !== had || edges.length)) this._mode(true);
+    if (!p.connected) { if (this.sheetOpen) this._meters(); return; }
+    const driving = this._driving();
+    if (this.learn) { if (edges.length) this._learned(edges[0]); }
+    else if (this.wheel) this._wheelFrame(edges, driving);
+    else if (driving) { for (const i of edges) this._drive(p.actionOf(i)); }
+    else this._menu(edges, dt);
+    if (!driving || this.app.game.done) p.quiet();
+    if (this.on) this._tags();
+    if (this.sheetOpen) this._meters();
+  }
+
+  // ---------------------------------------------------------------- driving
+  _drive(action) {
+    const g = this.app.game, hud = g.hud; if (!action || g.done) return;
+    switch (action) {
+      case "pause": return g.togglePause();
+      case "handbrake": if (g.aim) this._aimAhead(); return;
+      case "up": case "down": {
+        const d = action === "up" ? 1 : -1;
+        if (hud.shifter && hud.shifter.on) return hud.shifter.by(d);
+        const R = g.veh.kit.ranges, k = R.indexOf(g.veh.tc) - d; if (k >= 0 && k < R.length) g.setTC(R[k]); return;      // up is the higher range: 4L, 4H, 2H
+      }
+      case "front": return g.toggleLock("front");
+      case "rear": return g.toggleLock("rear");
+      case "sway": return g.toggleSway();
+      case "crawl": return g.toggleCrawl();
+      case "turn": return g.toggleTurnAssist();
+      case "camera": return g.nextCamera();
+      case "winch": return g.gear.has("winch") ? g.useGear("winch") : hud.say("No winch on this rig.", 2);
+      case "special": return this._special();
+      case "rig": return this._openWheel();
+    }
+  }
+  // The rig's own party piece: the nitrous bottle if it has one, else the first key of its gadget panel.
+  _special() {
+    const g = this.app.game;
+    if (g.gear.has("nitrous")) return g.useGear("nitrous");
+    const k = g.gadgets && g.gadgets.keys && Object.values(g.gadgets.keys)[0];
+    if (k) return k.click();
+    g.hud.say("Nothing special fitted. Nitrous goes on this button.", 2.5);
+  }
+  // The winch with no finger to point it: hook to the ground 12 m ahead of the bumper.
+  _aimAhead() {
+    const g = this.app.game, v = g.veh, w = g.world, r = this.app.canvas.getBoundingClientRect();
+    const x = v.p[0] - v.m[6] * 12, z = v.p[2] - v.m[8] * 12, pt = new THREE.Vector3(x, w.height(x, z) + 0.1, z).project(g.camera);
+    g._aimAt({ clientX: r.left + (pt.x + 1) / 2 * r.width, clientY: r.top + (1 - pt.y) / 2 * r.height });
+  }
+
+  // ---------------------------------------------------------------- the rig wheel
+  // Every rig and gear control that has no button of its own, in a ring. Hold the button, point the right stick at one
+  // and let go. A short tap leaves the ring open instead: the D-pad steps round it, then yes picks and no closes.
+  _items() {
+    const g = this.app.game, v = g.veh, hud = g.hud, out = [];
+    const add = (label, name, run, on) => out.push({ label, name, run, on: !!on });
+    // only what this rig can switch (Stock capability, js/stock.js): no lever, no range keys; no selector, no Terrain
+    if (v.kit.ranges.length > 1) for (const tc of v.kit.ranges) add(tc, tc === "2H" ? "Two-wheel drive" : tc === "4H" ? "Four high" : "Four low", () => g.setTC(tc), v.tc === tc);
+    add("Tires", "Tire pressure: next setting", () => g.cyclePressure());
+    if (v.kit.modes) add("Terrain", "Terrain mode: next", () => g.cycleMode());
+    if (v.crawl) { add("Pace \u2212", "Trail control slower", () => g.setCrawlSpeed(v.crawlSpeed - 1)); add("Pace +", "Trail control faster", () => g.setCrawlSpeed(v.crawlSpeed + 1)); }
+    // the gear keys on screen now, and the gadget panel's
+    const keys = [...hud.root.querySelectorAll(".actions .key"), ...(g.gadgets && g.gadgets.panel ? g.gadgets.panel.querySelectorAll(".key") : [])];
+    for (const b of keys) {
+      if (b.hidden || b.disabled || b.classList.contains("acts-fold") || b === (g.gadgets && g.gadgets.open)) continue;
+      const t = (b.firstChild && b.firstChild.textContent || b.textContent || "").trim(); if (!t || t === "Camera") continue;
+      add(t, b.title || t, () => b.click(), b.getAttribute("aria-pressed") === "true");
+    }
+    return out;
+  }
+  _openWheel() {
+    if (this.wheel) return; const items = this._items(), n = items.length, root = el("div", "pad-wheel"); root.setAttribute("role", "menu"); root.setAttribute("aria-label", "Rig and gear controls");
+    const mid = el("div", "pw-mid"); mid.append(el("b", "", "Rig and gear"), el("span", "", "")); root.append(mid);
+    items.forEach((it, i) => {
+      const a = i / n * Math.PI * 2, b = it.el = el("div", "pw-item" + (it.on ? " on" : ""), it.label); b.setAttribute("role", "menuitem");
+      b.style.setProperty("--x", Math.sin(a).toFixed(4)); b.style.setProperty("--y", (-Math.cos(a)).toFixed(4)); b.style.setProperty("--k", i % 2 && n > 10 ? "0.78" : "1"); root.append(b);
+    });
+    document.body.append(root);
+    this.pads.wheelOpen = true;
+    this.wheel = { root, mid, items, pick: -1, t0: this._now, sticky: false, moved: false };
+    this._wheelHelp();
+  }
+  _wheelHelp() { const w = this.wheel, p = this.pads, L = labelsFor(p.type), it = w.items[w.pick]; w.mid.lastChild.textContent = it ? it.name : w.sticky ? "D-pad to choose, " + L[p.yes] + " to pick, " + L[p.no] + " to close" : "Point the right stick and let go"; w.mid.firstChild.textContent = it ? it.label : "Rig and gear"; }
+  _wheelPick(i) { const w = this.wheel; if (i === w.pick) return; if (w.items[w.pick]) w.items[w.pick].el.classList.remove("pick"); w.pick = i; if (w.items[i]) w.items[i].el.classList.add("pick"); this._wheelHelp(); }
+  _wheelFrame(edges, driving) {
+    const w = this.wheel, p = this.pads, n = w.items.length;
+    if (!driving) return this._closeWheel(false);
+    // the right stick as it is, pedals or not
+    const a = p.pad.axes, rx = a[2] || 0, ry = a[3] || 0, m = Math.hypot(rx, ry);
+    if (m > 0.55) { let k = Math.round(Math.atan2(rx, -ry) / (Math.PI * 2) * n); k = ((k % n) + n) % n; this._wheelPick(k); w.moved = true; }
+    else if (!w.sticky && w.moved && m < 0.25 && p.held.rig) { /* stick let go with the button still down: keep the last one pointed at */ }
+    for (const i of edges) {
+      if (i === 15 || i === 13) { this._wheelPick(((w.pick < 0 ? -1 : w.pick) + 1) % n); w.sticky = true; }
+      else if (i === 14 || i === 12) { this._wheelPick(((w.pick < 0 ? 0 : w.pick) - 1 + n) % n); w.sticky = true; }
+      else if (i === p.yes && w.sticky) return this._closeWheel(true);
+      else if (i === p.no || (w.sticky && i === p.button("rig")) || i === p.button("pause")) return this._closeWheel(false);
+    }
+    if (!w.sticky && !p.held.rig) {
+      if (w.pick >= 0) return this._closeWheel(true);
+      if (this._now - w.t0 < 400) { w.sticky = true; this._wheelPick(0); } else this._closeWheel(false);
+    }
+  }
+  _closeWheel(run) { const w = this.wheel; if (!w) return; this.wheel = null; this.pads.wheelOpen = false; w.root.remove(); const it = run && w.items[w.pick]; if (it) it.run(); }
+  // True while the wheel is open: the right stick is pointing at it, not working the pedals or the camera.
+  get busy() { return !!this.wheel; }
+
+  // ---------------------------------------------------------------- menus
+  _scope() { const a = this.app; return !a.sheet.hidden ? a.sheet : !a.menu.hidden ? a.menu : null; }
+  _menu(edges, dt) {
+    const p = this.pads, scope = this._scope(); if (!scope) return;
+    for (const i of edges) {
+      if (i === p.yes) { const f = document.activeElement; if (f && scope.contains(f)) f.click(); else this._move(scope, "down"); }
+      else if (i === p.no || i === 9) this._back(scope);
+      else if (i === 4 || i === 5) this._scroller(scope).scrollBy({ top: (i === 5 ? 0.7 : -0.7) * innerHeight });
+    }
+    // the D-pad or the left stick, with a repeat while it is held
+    const d = p._down, dir = d[12] || p.navY < -0.5 ? "up" : d[13] || p.navY > 0.5 ? "down" : d[14] || p.navX < -0.5 ? "left" : d[15] || p.navX > 0.5 ? "right" : "";
+    const r = this.rep;
+    if (dir !== r.dir) { r.dir = dir; r.t = 0.4; if (dir) this._move(scope, dir); }
+    else if (dir && (r.t -= dt) <= 0) { r.t = 0.13; this._move(scope, dir); }
+    const ry = p.pad.axes[3] || 0; if (Math.abs(ry) > 0.2) this._scroller(scope).scrollTop += ry * 1100 * dt;
+  }
+  _scroller(scope) { let e = document.activeElement && scope.contains(document.activeElement) ? document.activeElement : scope.firstElementChild; for (; e && e !== document.body; e = e.parentElement) if (e.scrollHeight > e.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(e).overflowY)) return e; return scope; }
+  _back(scope) {
+    const a = this.app, g = a.game;
+    const b = [...scope.querySelectorAll("button")].find(x => shown(x) && /^(back|done|resume|cancel|close|not now)$/i.test(x.textContent.trim()));
+    if (b) return b.click();
+    if (scope === a.sheet) { if (g && g.paused) g.togglePause(); else a.closeSheet(); }
+  }
+  _move(scope, dir) {
+    const cur = document.activeElement && scope.contains(document.activeElement) && shown(document.activeElement) ? document.activeElement : null;
+    // a slider or a list takes left and right itself
+    if (cur && (dir === "left" || dir === "right")) {
+      if (cur.tagName === "INPUT" && cur.type === "range") { dir === "right" ? cur.stepUp() : cur.stepDown(); cur.dispatchEvent(new Event("input", { bubbles: true })); cur.dispatchEvent(new Event("change", { bubbles: true })); return; }
+      if (cur.tagName === "SELECT") { const i = cur.selectedIndex + (dir === "right" ? 1 : -1); if (i >= 0 && i < cur.options.length) { cur.selectedIndex = i; cur.dispatchEvent(new Event("change", { bubbles: true })); } return; }
+    }
+    const all = [...scope.querySelectorAll(FOCUS)].filter(e => !e.disabled && shown(e));
+    if (!all.length) return;
+    let best = null;
+    if (!cur) { best = all.find(e => { const r = e.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; }) || all[0]; }
+    else {
+      const c = cur.getBoundingClientRect(), cx = (c.left + c.right) / 2, cy = (c.top + c.bottom) / 2, hz = dir === "left" || dir === "right", sg = dir === "left" || dir === "up" ? -1 : 1; let bs = Infinity;
+      for (const e of all) {
+        if (e === cur) continue; const r = e.getBoundingClientRect(), ex = (r.left + r.right) / 2, ey = (r.top + r.bottom) / 2;
+        const along = hz ? (ex - cx) * sg : (ey - cy) * sg; if (along < 3) continue;
+        // how far to the side it is, forgiven where the two overlap on that side
+        const lap = hz ? Math.min(c.bottom, r.bottom) - Math.max(c.top, r.top) : Math.min(c.right, r.right) - Math.max(c.left, r.left);
+        const off = lap > 2 ? 0 : hz ? Math.abs(ey - cy) : Math.abs(ex - cx);
+        const edge = hz ? (sg > 0 ? r.left - c.right : c.left - r.right) : (sg > 0 ? r.top - c.bottom : c.top - r.bottom);
+        const s = Math.max(0, edge) + off * 3 + along * 0.05; if (s < bs) { bs = s; best = e; }
+      }
+    }
+    if (!best) { if (dir === "up" || dir === "down") this._scroller(scope).scrollBy({ top: dir === "down" ? 140 : -140 }); return; }
+    best.focus({ preventScroll: true }); best.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+
+  // ---------------------------------------------------------------- prompts
+  // The button for each control, written on the key it works (and taken off again when the touch controls come back).
+  _tags() {
+    const g = this.app.game, hud = g && g.hud && g.hud.root; if (!hud || hud.hidden) return;
+    const p = this.pads, key = (this.on ? p.type + JSON.stringify(p.cfg.map) : "off") + hud.childElementCount + (g.hud.shifter && g.hud.shifter.on ? "m" : "a");
+    if (key === this._tagKey && hud._padTagged === g) return; this._tagKey = key; hud._padTagged = g;
+    for (const t of hud.querySelectorAll(".pad-tag")) t.remove();
+    for (const k of hud.querySelectorAll("kbd[data-k]")) { k.textContent = k.dataset.k; k.hidden = false; }
+    if (!this.on) return;
+    const tag = (target, action, text) => { if (!target) return; const t = el("kbd", "pad-tag", text || p.label(action)); t.setAttribute("aria-label", spoken(text || p.label(action))); target.append(t); };
+    const KEYS = { X: "winch", C: "camera", Esc: "pause" };
+    for (const k of hud.querySelectorAll(".key kbd:not(.pad-tag)")) { if (k.dataset.k == null) k.dataset.k = k.textContent; const a = KEYS[k.dataset.k]; if (a) k.textContent = p.label(a); else k.hidden = true; }
+    const by = s => hud.querySelector(s);
+    tag(by('.d-hero[aria-label="Front locker"]'), "front"); tag(by('.d-hero[aria-label="Rear locker"]'), "rear"); tag(by('.d-hero[aria-label="Sway bar disconnect"]'), "sway");
+    tag(by('.d-hero[aria-label="Trail turn assist"]'), "turn"); tag(by(".d-crawl"), "crawl"); tag(by(".nosb"), "special");
+    const sh = by(".shifter"); if (sh && g.hud.shifter.on) tag(sh, "up", p.label("down") + " " + p.label("up"));
+    tag(by(".acts-fold"), "rig");
+  }
+  // The layout as lines for the pause sheet.
+  helpRows() {
+    const p = this.pads, out = [], L = a => p.label(a);
+    out.push(["Left stick", "Steer"], [L("gas"), "Gas: a light pull holds a walking pace, more adds power"], [L("brake"), "Brake; hold it at a stop to reverse"]);
+    if (p.stickPedals) out.push(["Right stick \u2191 \u2193", "Gas and brake, as far as you push it"]);
+    out.push([p.stickPedals ? "Right stick \u2190 \u2192" : "Right stick", "Look around"], [L("handbrake"), "Handbrake"], [L("down") + "  " + L("up"), "Change gear in manual, else lower and higher range"],
+      [L("front") + "  " + L("rear"), "Front and rear lockers"], [L("sway"), "Sway bar"], [L("crawl"), "Trail control"], [L("turn"), "Turn assist"], [L("special"), "Nitrous or the rig's special gear"],
+      [L("winch"), "Winch (then " + L("handbrake") + " hooks it ahead)"], [L("camera"), "Camera"], [L("lookback"), "Look behind"], [L("rig"), "Hold: every other rig and gear control"], [L("pause"), "Pause"]);
+    return out;
+  }
+
+  // ---------------------------------------------------------------- the Controller sheet
+  sheet() {
+    const a = this.app, p = this.pads, c = p.cfg, save = () => { a.persist(); this._tagKey = ""; };
+    const opt = (label, key, opts, note) => { const r = el("div", "row"); r.append(el("span", "lab", label)); opts.forEach(([v, n]) => { const b = btn(n, "key-small", () => { c[key] = v; save(); [...r.querySelectorAll("button")].forEach(x => x.setAttribute("aria-pressed", x === b)); if (key === "rumble" && v) { p.pulse(1, 250); } }); b.setAttribute("aria-pressed", c[key] === v); r.append(b); }); if (note) { const s = el("span", "sub pad-note", note); r.append(s); } return r; };
+    const status = this.status = el("p", "sub pad-status"); status.setAttribute("role", "status");
+    const meter = (name, cls) => { const m = el("div", "pad-meter " + cls), i = el("i"); m.append(el("span", "", name), el("u"), el("b", "", "0%")); m.children[1].append(i); return m; };
+    const test = el("div", "pad-test"); this.mS = meter("Steering", "steer"); this.mG = meter("Gas", "gas"); this.mB = meter("Brake", "brake"); test.append(this.mS, this.mG, this.mB);
+    const list = this.bindList = el("div", "pad-binds");
+    const done = btn("Done", "key-amber", () => { this.sheetOpen = false; this.learn = null; if (a.game && a.game.paused) a.paused(true); else a.settingsSheet(); });
+    const reset = btn("Standard layout", "key-small", () => { c.map = {}; save(); this._binds(); });
+    a.openSheet(el("h2", null, "Controller"), status, test,
+      opt("Throttle", "thr", [["soft", "Gentle"], ["std", "Standard"], ["direct", "Direct"]]),
+      opt("Steering", "steer", [["soft", "Calm"], ["std", "Standard"], ["quick", "Quick"]]),
+      opt("Stick centre", "dead", [[0.04, "Tight"], [0.08, "Standard"], [0.16, "Loose"]]),
+      opt("Right stick", "sticks", [["auto", "Auto"], ["on", "Pedals"], ["off", "Camera"]]),
+      el("p", "sub", "Auto puts gas and brake on the right stick only when the triggers are on or off with no travel, as on a Switch Pro controller."),
+      opt("Look up/down", "invert", [[false, "Normal"], [true, "Inverted"]]),
+      opt("Rumble", "rumble", [[0, "Off"], [0.5, "Light"], [1, "Full"]]),
+      el("h3", null, "Buttons"), el("p", "sub", "Pick a line, then press the button you want for it."), list, reset, done);
+    this.sheetOpen = true; this._binds(); this._meters();
+  }
+  _binds() {
+    const p = this.pads, list = this.bindList; if (!list) return; list.innerHTML = "";
+    for (const [id, name] of ACTIONS) {
+      const b = el("button", "pad-bind"); b.type = "button"; const k = el("kbd", "", p.label(id)); b.append(el("span", "", name), k); b.setAttribute("aria-label", name + ": " + spoken(p.label(id)) + ". Change");
+      if (p.button(id) !== DEFAULT_MAP[id]) b.classList.add("changed");
+      b.onclick = () => { if (!p.connected) return this.say("Press a button on the controller first."); this.learn = { id, b, t: this._now }; k.textContent = "Press\u2026"; b.classList.add("learn"); };
+      list.append(b);
+    }
+  }
+  _learned(i) {
+    const L = this.learn, p = this.pads; if (this._now - L.t < 180) return;      // the press that picked the line
+    this.learn = null; p.bind(L.id, i); this.app.persist(); this._tagKey = ""; this._binds();
+    const again = [...this.bindList.children][ACTIONS.findIndex(a => a[0] === L.id)]; if (again) again.focus({ preventScroll: true });
+  }
+  _meters() {
+    const p = this.pads, s = this.status; if (!s || !s.isConnected) { this.sheetOpen = false; return; }
+    const text = p.blocked ? "This window does not pass controllers through to the game. Open the game in Safari or Chrome instead."
+      : !(typeof navigator !== "undefined" && navigator.getGamepads) ? "This browser has no controller support."
+      : !p.connected ? "No controller yet. Pair it in Bluetooth settings, then press any button on it."
+      : TYPE_NAME[p.type] + (p.pad.mapping === "standard" ? "" : " (unusual layout: check the buttons below)") + ". " + (p.digital ? "Its triggers are on or off, so the right stick is the pedal." : "Triggers read over their whole travel.") + (p.canRumble ? "" : " No rumble in this browser.");
+    if (s.textContent !== text) { s.textContent = text; this._binds(); }
+    const set = (m, v, signed) => { const i = m.children[1].firstChild; if (signed) { i.style.left = (v < 0 ? 50 + v * 50 : 50) + "%"; i.style.width = Math.abs(v) * 50 + "%"; } else i.style.width = v * 100 + "%"; m.lastChild.textContent = Math.round(Math.abs(v) * 100) + "%"; };
+    set(this.mS, p.steer, true); set(this.mG, p.gas); set(this.mB, p.brake);
+  }
+}

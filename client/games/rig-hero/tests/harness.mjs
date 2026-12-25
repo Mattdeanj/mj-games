@@ -21,8 +21,10 @@ export function makeRig(world, rigId = "jeep-wrangler-jl", gear = [], s = 0) {
   v.place(o.x, o.z, Math.atan2(o.hx, -o.hz));
   return v;
 }
-// A careful driver: follows the line, slows for steep and rough ground, and uses the rig card when it stops moving.
-export class Autopilot {
+// The test driver is in driver.mjs. This is the plain one it replaced: it follows the middle of the line, slows for steep
+// ground, and works through the rig card when it stops moving. Kept to compare against.
+export { Autopilot } from "./driver.mjs";
+export class SimpleAutopilot {
   constructor(world, v, opts = {}) { this.w = world; this.v = v; this.i = 0; this.stuckT = 0; this.cruise = opts.cruise || 5; this.smart = opts.smart !== false; this.log = []; this.back = 0; this.recov = 0; }
   input(dt) {
     const { w, v } = this;
@@ -84,4 +86,18 @@ export function run(world, v, ap, seconds, until = Infinity, each = null, opts =
     if (s >= until || !isFinite(v.p[1])) break;
   }
   return { s, t, maxOff };
+}
+
+// The shapes and rocks one named obstacle is made of (the same reach as tools/rig-hero/obstacles-ease.mjs), and a way
+// to try it taller or lower in the loaded world: set(k) makes it k times its baked height, rounded as the trail file
+// rounds (shapes to the centimetre, rocks to the centimetre), so a test of a height is a test of what would be saved.
+export function obstacleParts(w, o, meta = w.meta) {
+  const st = meta.pathStep, P = meta.path.map(p => [p[0] / 10, p[1] / 10]);
+  const a = Math.max(0, Math.floor((o.s0 - 16) / st)), b = Math.min(P.length - 1, Math.ceil((o.s1 + 16) / st));
+  const near = (x, z, lim) => { for (let i = a; i <= b; i++) if ((P[i][0] - x) ** 2 + (P[i][1] - z) ** 2 < lim * lim) return true; return false; };
+  const fi = [], ri = [];
+  meta.feats.forEach((f, i) => { if (near(f[1], f[2], 2.5)) fi.push(i); }); meta.rocks.forEach((r, i) => { if (near(r[0] / 10, r[1] / 10, 3.4)) ri.push(i); });
+  const f0 = fi.map(i => meta.feats[i][4]), r0 = ri.map(i => meta.rocks[i][3]);
+  const fk = k => f0.map(h => +(h * k).toFixed(2)), rk = k => r0.map(h => Math.round(h * k));
+  return { fi, ri, fk, rk, set(k) { const F = fk(k), R = rk(k); fi.forEach((i, j) => { w.feats[i].p[0] = F[j]; }); ri.forEach((i, j) => { w.rocks[i][3] = R[j] / 100; }); } };
 }

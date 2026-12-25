@@ -1,13 +1,18 @@
 // Rig Hero: menus, saved progress, and starting a run.
 import * as THREE from "../vendor/three.module.min.js";
-import { RIGS, RIG, GEAR, GEAR_BY_ID, DEFAULT_GEAR, GEAR_SLOTS, engineOf } from "./rigs.js";
+import { GarageView } from "./garage-view.js";
+import { RIGS, RIG, GEAR, GEAR_BY_ID, DEFAULT_GEAR, GEAR_SLOTS, engineOf, tireChoices, fitIds, LIFTS, engineChoices, TREADS, TREAD_BY_ID, stockTread, TUNES, INDUCTIONS, IND_BY_ID, stockInd } from "./rigs.js";
 import { TERRAIN_NAMES } from "./surfaces.js";
+import { curveOf } from "./powertrain.js";
+import { boxOf } from "./gearbox.js";
 import { Input } from "./input.js";
+import { PadUI } from "./pad-ui.js";
 import { Sound } from "./audio.js";
 import { Game } from "./game.js";
 import { fmtTime } from "./hud.js";
 import { Net, serverBase } from "./net.js";
 import { rigStats, STAT_ROWS, AXLE_NAMES } from "./stats.js";
+import { stockSummary } from "./stock.js";
 
 const ART = window.RH_ART || "../mud-steel-glory/assets/";
 const SAVE = "rig-hero-v1";
@@ -27,11 +32,17 @@ class App {
     if (!RIG[this.save.rig] || RIG[this.save.rig].off) this.save.rig = "jeep-wrangler-jl";
     if (this.save.convoy && (!RIG[this.save.convoy] || RIG[this.save.convoy].off)) this.save.convoy = "";
     if (!RIG[this.save.convoy]) this.save.convoy = "";
+    if (!this.save.fit || typeof this.save.fit !== "object") this.save.fit = {};
+    if (this.save.gear.includes("40s-with-a-lift")) this.save.fit[this.save.rig] = Object.assign({}, this.save.fit[this.save.rig], { tire: 40 });      // the old card, now the tyre scale
+    for (const [card, tread] of [["mud-tires", "mt"], ["studded-tires", "snow"]]) if (this.save.gear.includes(card)) this.save.fit[this.save.rig] = Object.assign({ tread }, this.save.fit[this.save.rig]);      // the old tyre cards, now the tyre type row
+    if (this.save.gear.includes("v8-swap")) this.save.fit[this.save.rig] = Object.assign({ ind: "sc" }, this.save.fit[this.save.rig]);      // the old Supercharger card, now on the induction row
+    for (const k in this.save.fit) { const f = this.save.fit[k]; if (f && f.tune >= 4) { f.tune = 3; if (!f.ind) f.ind = "sc"; } }      // the blower was briefly a fourth stage
     this.save.gear = this.save.gear.filter(g => GEAR_BY_ID[g] && !GEAR_BY_ID[g].off).slice(0, GEAR_SLOTS);
-    this.input = new Input(); this.sound = new Sound(); this.sound.on = this.settings.sound;
+    this.input = new Input(); this.padUI = new PadUI(this); this.sound = new Sound(); this.sound.on = this.settings.sound;
     for (const ev of ["pointerdown", "touchend", "keydown"]) window.addEventListener(ev, () => this.sound.unlock(), { capture: true, passive: true });
     this.hooks = null; this.game = null; this.state = null;
     this.params = new URLSearchParams(location.search);
+    this.mode = this.params.get("mode") === "jobs" ? "jobs" : "";      // "jobs": recovery jobs (js/recovery-jobs.js); "": a plain run
     try {
       this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: !coarse, powerPreference: "high-performance" });
       this.renderer.outputColorSpace = THREE.SRGBColorSpace; this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 0.82;
@@ -41,10 +52,21 @@ class App {
     if (window.visualViewport) visualViewport.addEventListener("resize", refit);
     this.boot();
   }
+  // The gear cards picked plus this rig's own tyre size and lift (see fitIds in rigs.js).
+  // With Stock capability on, "stock" rides along too: the rig keeps only the controls the real one has (js/stock.js).
+  build(rigId) { const r = RIG[rigId || this.save.rig]; return this.save.gear.concat(fitIds(r, this.save.fit[r.id]), this.save.stock ? ["stock"] : []); }
   persist() { try { localStorage.setItem(SAVE, JSON.stringify(Object.assign({}, this.save, { settings: this.settings }))); } catch (e) { /* ignore */ } }
   fit() {
-    const w = this.canvas.clientWidth, h = this.canvas.clientHeight, cap = this.settings.quality === "low" ? 1 : this.settings.quality === "high" ? 2 : 1.5;
-    const pr = Math.min(window.devicePixelRatio || 1, cap), key = w + "x" + h + "@" + pr;
+    // The canvas is measured when something has changed, not every frame: asking the page for a size makes it lay itself
+    // out again on the spot, and the HUD has just been written to.
+    if (!this._box || !this._fitKey || !window.ResizeObserver) {
+      this._box = [this.canvas.clientWidth, this.canvas.clientHeight];
+      if (!this._boxWatch && window.ResizeObserver) (this._boxWatch = new ResizeObserver(() => { this._box = null; })).observe(this.canvas);
+    }
+    const w = this._box[0], h = this._box[1], cap = this.settings.quality === "low" ? 1 : this.settings.quality === "high" ? 2 : 1.5;
+    if (!w || !h) this._box = null;
+    // resScale: js/pace.js draws fewer pixels on a device that cannot keep up
+    const pr = Math.min(window.devicePixelRatio || 1, cap) * (this.resScale || 1), key = w + "x" + h + "@" + pr;
     if (key !== this._fitKey && w && h) { this._fitKey = key; this.renderer.setPixelRatio(pr); this.renderer.setSize(w, h, false); }
   }
   stateName(id) { return this.catalog.states[id] || id; }
@@ -58,7 +80,7 @@ class App {
     // a link with ?room=CODE joins that room; ?trail=..&host=1 hosts one (both use the saved rig and gear)
     if (this.params.get("room")) { this.home(); return this.joinRoom(this.params.get("room")).catch(e => this.onlineSheet(e.message)); }
     if (t && this.params.get("host") && this.catalog.trails.find(x => x.id === t && x.built)) { this.home(); return this.hostRoom(t).catch(e => this.onlineSheet(e.message)); }
-    if (t && this.catalog.trails.find(x => x.id === t && x.built)) return this.drive(t, this.params.get("rig") || this.save.rig, (this.params.get("gear") || this.save.gear.join(",")).split(",").filter(Boolean));
+    if (t && this.catalog.trails.find(x => x.id === t && x.built)) return this.drive(t, this.params.get("rig") || this.save.rig, (this.params.get("gear") || this.build().join(",")).split(",").filter(Boolean));
     this.home();
   }
   show(...nodes) { this.menu.hidden = false; this.menu.innerHTML = ""; const s = el("section", "screen"); s.append(...nodes); this.menu.append(s); this.menu.scrollTop = 0; return s; }
@@ -68,6 +90,7 @@ class App {
 
   // ---------------------------------------------------------------- home
   home() {
+    if (this.state) this.mode = ""; this.state = "menu";      // back at the home screen: a plain run again (a link with ?mode=jobs keeps it)
     const built = this.catalog.trails.filter(t => t.built), rig = RIG[this.save.rig], trails = built.filter(t => t.state !== "TRK"), tracks = built.filter(t => t.state === "TRK");
     // the top of the page is the rig you drive: its picture, the title over it, and a tap to change it
     const hero = el("header", "home-hero"); hero.style.backgroundImage = "url(" + this.rigArt(rig) + ")";
@@ -91,6 +114,7 @@ class App {
       friends: "M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M16 11a3 3 0 1 0 0-6 M2 20c0-3 3-5 6-5s6 2 6 5 M16 15c3 0 6 2 6 5",
       logbook: "M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z M9 9h6 M9 13h6",
       how: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z M3.5 10.5 10 12 M20.5 10.5 14 12 M12 14v7",
+      jobs: "M3 15h6l2-5h6l3 5h1v3H3z M7 18.5a1.5 1.5 0 1 0 0-.01 M17 18.5a1.5 1.5 0 1 0 0-.01 M9 10l3-6 M12 4l2 2",
       settings: "M4 7h10 M18 7h2 M4 17h2 M10 17h10 M16 5v4 M8 15v4"
     };
     const tile = (id, title, sub, go, wide) => {
@@ -103,12 +127,13 @@ class App {
     const grid = el("div", "home-grid");
     grid.append(
       tile("trails", "Trails", trails.length + " real trails in " + states + " states", () => this.trails(this.pickedState === "TRK" ? [...new Set(trails.map(t => t.state))].sort((a, b) => this.stateName(a).localeCompare(this.stateName(b)))[0] : undefined)),
-      tile("tracks", "Tracks", tracks.length ? "Two circuits and a drag strip" : "None yet", () => this.trails("TRK")),
+      tile("tracks", "More", tracks.length ? "Race circuits, the drag strip and other places" : "None yet", () => this.trails("TRK")),
+      tile("jobs", "Recovery jobs", "Pull stuck rigs out for a score", () => { this.mode = "jobs"; this.trails(this.pickedState === "TRK" ? [...new Set(trails.map(t => t.state))].sort((a, b) => this.stateName(a).localeCompare(this.stateName(b)))[0] : undefined); }),
       tile("garage", "Garage", rig.name + " · " + (gear ? gear + " gear" : "no gear"), () => this.garage()),
       tile("friends", "Drive with friends", "Host a room or join one", () => this.onlineSheet()),
       tile("logbook", "Logbook", done ? done + " finished of " + built.length : "Nothing finished yet", () => this.logbook()),
       tile("how", "How to drive", "Controls and tips", () => this.how()),
-      tile("settings", "Settings", "Graphics, weather, time of day, sound", () => this.settingsSheet(), true));
+      tile("settings", "Settings", "Graphics, weather, time of day, sound", () => this.settingsSheet()));
     nodes.push(grid);
     // the other MJ Games, out of the way at the foot of the page
     if (!window.RH_STANDALONE) {
@@ -123,16 +148,18 @@ class App {
     const cat = this.catalog, by = {};
     // Only trails that are built for driving are listed (Matt, 2026-12-23: hide the rest until they can be built), so a
     // state with none does not show either. The catalog keeps them all.
-    cat.trails.forEach(t => { if (t.built) (by[t.state] = by[t.state] || []).push(t); });
+    const jobs = this.mode === "jobs";      // recovery jobs are on the real trails only
+    cat.trails.forEach(t => { if (t.built && !(jobs && t.state === "TRK")) (by[t.state] = by[t.state] || []).push(t); });
     const ids = Object.keys(cat.states).filter(s => by[s]).sort((a, b) => (a === "TRK") - (b === "TRK") || cat.states[a].localeCompare(cat.states[b]));      // Tracks come after the states
     const last = this.save.last && cat.trails.find(t => t.id === this.save.last);
     stateId = [stateId, this.pickedState, last && last.state, ids[0]].find(s => s && by[s]);
     this.pickedState = stateId;
-    const bar = el("div", "bar"); bar.append(btn("Back", "key-small", () => this.home()), el("h2", null, "Pick a state, then a trail"));
+    const bar = el("div", "bar"); bar.append(btn("Back", "key-small", () => this.home()), el("h2", null, jobs ? "Recovery jobs: pick a trail" : "Pick a state, then a trail"));
+    if (jobs) bar.append(Object.assign(el("p", "sub", "Rigs are stuck beside the trail. Find each one, hook up your strap or winch, and pull it clear. Bring the Winch card for the heavy ones."), { style: "flex-basis:100%;margin:0" }));
     const grid = el("div", "states"); grid.setAttribute("role", "group"); grid.setAttribute("aria-label", "States");
     ids.forEach(s => {
       const n = by[s].length, c = el("button", "chipbtn"); c.type = "button";
-      c.append(cat.states[s], el("small", null, n + (s === "TRK" ? (n > 1 ? " tracks" : " track") : n > 1 ? " trails" : " trail")));
+      c.append(cat.states[s], el("small", null, n + (s === "TRK" ? (n > 1 ? " places" : " place") : n > 1 ? " trails" : " trail")));
       c.setAttribute("aria-pressed", s === stateId); c.onclick = () => this.trails(s); grid.append(c);
     });
     const list = el("div", "trail-list");
@@ -140,13 +167,20 @@ class App {
       const c = el("article", "panel trail"), art = el("div", "art"); art.style.backgroundImage = this.trailArt(t); art.append(el("span", "diff", "Difficulty " + t.difficulty));
       const body = el("div", "body"); body.append(el("h3", null, t.name));
       const foot = el("div", "foot");
-      if (t.built) {
+      if (t.built && t.arena) {
+        // the arena is not a trail: what is in it, and the best freestyle score in any rig
+        body.append(el("div", "sub", "A stadium floor with ramps, a backflip wall, rows of cars to crush, a container deck and a bus jump. Free driving, or a 90 second freestyle run for points. Built for Grave Digger (Garage, More); any rig can drive it."));
+        const fs = this.save.freestyle || {}, top = Object.keys(fs).sort((x, y) => fs[y].score - fs[x].score)[0];
+        foot.append(el("span", "sub", top ? "Best freestyle " + fs[top].score.toLocaleString("en-US") + (RIG[top] ? " · " + RIG[top].name : "") : "Not driven yet"), btn("Drive", "key-amber key-small", () => this.drive(t.id)));
+      } else if (t.built) {
         const f = el("div", "facts"); f.innerHTML = "<span><b>" + miles(t.built.length) + "</b></span><span><b>" + feet(t.built.gain) + "</b> of climbing</span>"; body.append(f);
         body.append(el("div", "sub", t.blurb ? t.blurb : t.built.lidar > 0.85 ? "Ground from 1-metre lidar." : t.built.lidar > 0.2 ? "Ground from 1-metre lidar for " + Math.round(t.built.lidar * 100) + "% of the trail, 10-metre data for the rest." : "Ground from 10-metre elevation data (no lidar here yet)."));
         if (t.built.approx) body.append(el("div", "sub", "This trail isn't named on the open map, so you drive a run of the park's mapped tracks."));
         const best = this.save.best[t.id];
         const lg = this.save.log[t.id], nClean = lg ? (lg.names || []).filter(n => lg.clean[n]).length : 0;
-        foot.append(el("span", "sub", (best && best.time ? "Best run " + fmtTime(best.time) : "Not driven yet") + (lg && lg.names && lg.names.length ? " · " + nClean + " of " + lg.names.length + " obstacles clean" : "")), btn("Drive", "key-amber key-small", () => this.drive(t.id)));
+        const jb = jobs && this.save.jobs && this.save.jobs[t.id];
+        if (jobs) foot.append(el("span", "sub", jb ? "Best " + jb.score.toLocaleString("en-US") + " points" : "No jobs done here yet"), btn("Take the call", "key-amber key-small", () => this.drive(t.id)));
+        else foot.append(el("span", "sub", (best && best.time ? "Best run " + fmtTime(best.time) : "Not driven yet") + (lg && lg.names && lg.names.length ? " · " + nClean + " of " + lg.names.length + " obstacles clean" : "")), btn("Drive", "key-amber key-small", () => this.drive(t.id)));
       } else { body.append(el("div", "sub", "Not mapped yet.")); }
       body.append(foot); c.append(art, body); list.append(c);
     });
@@ -161,13 +195,17 @@ class App {
     const wrap = el("div", "garage"), left = el("div"); left.style.display = "flex"; left.style.flexDirection = "column"; left.style.gap = "10px";
     const grid = el("div", "rig-grid"), detail = el("div", "panel rig-detail");
     const fmt = (x, d) => d ? x.toFixed(d).replace(/\.0+$/, "") : Math.round(x).toLocaleString("en-US");
+    const pic = el("div", "rig-pic"), img = el("img"); pic.append(img); let view;
     const draw = () => {
       const r = RIG[this.save.rig]; detail.innerHTML = "";
-      const img = el("img"); img.src = this.rigArt(r); img.alt = r.name;
-      detail.append(img, el("h3", null, r.name), el("div", "sub", r.trim + " · " + AXLE_NAMES[r.ax]));
+      // the picture is the model itself, as built (garage-view.js); the print shows until it is ready, or stays if there is no WebGL
+      img.src = this.rigArt(r); img.alt = r.name;
+      if (view === undefined) { try { view = new GarageView(pic); } catch (e) { console.error(e); view = null; } }
+      if (view) view.show(r, this.build());
+      detail.append(el("h3", null, r.name), el("div", "sub", r.trim + " · " + AXLE_NAMES[r.ax]));
       // every number as the rig left the factory, then what the gear on it adds: the bar carries on in red past where
       // stock ended, and the new total is written in red
-      const st = rigStats(r, []), now = rigStats(r, this.save.gear), up = now.score - st.score;
+      const st = rigStats(r, this.save.stock ? ["stock"] : []), now = rigStats(r, this.build()), up = now.score - st.score;      // with Stock capability on, "stock" is the rig with only its real controls
       const ci = el("div", "ci"), big = el("b", up ? "new" : "", String(now.score)); ci.append(el("span", "ci-lab", "Crawl Index"), big);
       ci.append(el("span", "sub", up ? "stock " + st.score + ", " + (up > 0 ? "+" : "") + up + " from gear" : "stock build"));
       ci.title = "One score for the whole build: pulling force, clearance, angles, tires, articulation, flotation and gear. Conquering a trail with a low score is the bigger flex.";
@@ -179,24 +217,74 @@ class App {
         const val = el("b"); if (ch) val.append(el("s", null, fmt(a, d)), " ", el("em", null, fmt(b, d) + unit)); else val.textContent = fmt(a, d) + unit;
         row.append(el("span", null, label), m, val); detail.append(row);
       }
-      detail.append(el("div", "sub stat-note", "Engine: " + engineOf(r, this.save.gear).name + "."));
+      detail.append(el("div", "sub stat-note", "Engine: " + engineOf(r, this.build()).name + "."));
       detail.append(el("div", "sub stat-note", "Articulation is a ramp test (RTI) run in the game's own suspension with the sway bar disconnected: " + now.rti + ". Connected it is " + now.rtiOn + ", so the Sway key is worth " + Math.round((now.rti / now.rtiOn - 1) * 100) + "% on this rig. Flotation is footprint against weight: higher rides on top of sand, mud and snow."));
       [...grid.children].forEach(c => c.setAttribute("aria-pressed", c.dataset.id === r.id));
     };
     const extra = []; let open = !!(RIG[this.save.rig] && RIG[this.save.rig].more);
-    RIGS.forEach(r => { const c = el("button", "card-pick"); c.type = "button"; c.dataset.id = r.id; const i = el("img"); i.src = this.rigArt(r); i.alt = ""; i.loading = "lazy"; c.append(i, el("span", null, r.name)); if (r.off) { c.disabled = true; c.classList.add("off"); c.title = "Model not finished yet"; } c.onclick = () => { this.save.rig = r.id; this.persist(); draw(); }; c.hidden = !!r.more && !open; if (r.more) extra.push(c); else grid.append(c); });
+    RIGS.forEach(r => { const c = el("button", "card-pick"); c.type = "button"; c.dataset.id = r.id; const i = el("img"); i.src = this.rigArt(r); i.alt = ""; i.loading = "lazy"; c.append(i, el("span", null, r.name)); if (r.off) { c.disabled = true; c.classList.add("off"); c.title = "Model not finished yet"; } c.onclick = () => { this.save.rig = r.id; this.persist(); draw(); drawFit(); drawStock(); }; c.hidden = !!r.more && !open; if (r.more) extra.push(c); else grid.append(c); });
     // the film and track cars wait under "More", which opens on its own when one of them is the rig in use
     if (extra.length) {
       const more = el("button", "key more-rigs"); more.type = "button";
       const show = () => { more.textContent = (open ? "Fewer ▴" : "More · " + extra.length + " ▾"); more.setAttribute("aria-expanded", open ? "true" : "false"); extra.forEach(c => { c.hidden = !open; }); };
       more.onclick = () => { open = !open; show(); }; grid.append(more, ...extra); show();
     }
+    // Tyres and lift: a scale each for the rig picked, stock marked, one step either way at a tap.
+    const fitBox = el("div", "panel fit");
+    const drawFit = () => {
+      const r = RIG[this.save.rig], f = this.save.fit[r.id] || {}, tire = f.tire || r.tire, lift = f.lift || 0; fitBox.innerHTML = "";
+      const scale = (title, note, opts, cur, label, pick, cls) => { const row = el("div", "fit-row"), keys = el("div", "fit-keys" + (cls ? " " + cls : "")); keys.setAttribute("role", "radiogroup"); keys.setAttribute("aria-label", title);
+        for (const o of opts) { const k = el("button", "fit-key"); k.type = "button"; k.setAttribute("role", "radio"); k.setAttribute("aria-checked", o === cur ? "true" : "false"); const [big, small] = label(o); k.append(el("b", null, big), el("small", null, small)); k.onclick = () => { pick(o); this.persist(); drawFit(); draw(); }; keys.append(k); }
+        const head = el("div", "fit-head"); head.append(el("h3", null, title), el("span", "sub", note)); row.append(head, keys); fitBox.append(row); };
+      const set = (k, v) => { const n = Object.assign({}, this.save.fit[r.id]); if (v) n[k] = v; else delete n[k]; this.save.fit[r.id] = n; };
+      scale("Tires", tire === r.tire ? "Stock size" : (tire > r.tire ? "+" : "") + (tire - r.tire).toFixed(1).replace(/\.0$/, "") + " in over stock: " + (tire > r.tire ? "more clearance and float, less pull at the tyre, more weight" : "less clearance and float, more pull at the tyre, less weight"),
+        tireChoices(r), tire, o => [String(o).replace(/\.0$/, "") + "\u2033", o === r.tire ? "stock" : o > r.tire ? "bigger" : "smaller"], o => set("tire", o === r.tire ? 0 : o));
+      scale("Lift", lift ? "+" + lift + " in: more clearance and better angles, and it sits higher so it tips sooner" : "Stock height",
+        LIFTS, lift, o => [o ? "+" + o + "\u2033" : "0", o ? "lift" : "stock"], o => set("lift", o));
+      // Engine: the rig's own, where its horsepower puts it among the swaps
+      if (!r.pod) {
+        const engs = engineChoices(r), cur = engs.find(e => e.id === (f.engine || "")) || engs.find(e => e.stock), was = !!r.ev;
+        const what = cur.stock ? "Stock: " + cur.name : cur.name + ": " + cur.hp.toLocaleString("en-US") + " hp, " + cur.lbft.toLocaleString("en-US") + " lb-ft" + (cur.lay === "ev" ? (was ? "" : ". Electric now: no gears, instant torque, motor whine") : was ? ". It burns fuel now: gears, revs and an exhaust note" : "");
+        scale("Engine", what, engs.map(e => e.id), cur.id, o => { const e = engs.find(x => x.id === o); return [e.stock ? "Stock" : e.short, e.hp.toLocaleString("en-US") + " hp"]; }, o => { set("engine", o); set("ind", 0); }, "fit-eng");      // a new engine comes with its own induction
+        // Upgrades, under the engine: one stage at a time on whatever engine is in. Greyed out for electric motors.
+        // Upgrades and induction, under the engine, on whatever engine is in. Each key shows the power the engine would
+        // make with it, the rest of the build as it is. Greyed out for electric motors.
+        { const ev = cur.lay === "ev", ids = this.build(), e2 = engineOf(r, ids), tn = e2.tune, T = TUNES[tn], s0 = e2.ind0, B = IND_BY_ID[e2.ind], num = n => n.toLocaleString("en-US");
+          const hpWith = (pre, id) => engineOf(r, ids.filter(x => !String(x).startsWith(pre) && x !== "v8-swap").concat(id ? [id] : [])).hp;
+          const off = () => { const keys = fitBox.lastChild.querySelector(".fit-keys"); keys.classList.add("off"); keys.setAttribute("aria-disabled", "true"); for (const k of keys.children) { k.disabled = true; k.setAttribute("aria-checked", "false"); } };
+          const now = e2.hp ? num(e2.hp) + " hp and " + num(e2.lbft) + " lb-ft now. " : "";
+          scale("Upgrades", ev ? "Not for electric motors." : tn ? T.name + ": " + now + T.note : "No engine upgrades. Each stage adds power and torque and changes the sound.",
+            TUNES.map(t => t.n), tn, o => [TUNES[o].short, ev ? "" : o ? num(hpWith("tune-", "tune-" + o)) + " hp" : "as built"], o => set("tune", o), "fit-tune");
+          if (ev) off();
+          scale("Induction", ev ? "Not for electric motors." : e2.ind === s0 ? "As built: " + B.name.toLowerCase() + "." : B.name + ": " + now + B.note,
+            INDUCTIONS.map(x => x.id), ev ? "" : e2.ind, o => [IND_BY_ID[o].short, ev ? "" : o === s0 ? "stock" : num(hpWith("ind-", "ind-" + o)) + " hp"], o => set("ind", o === s0 ? 0 : o), "fit-tune fit-ind");
+          if (ev) off(); }
+        fitBox.append(this.dyno(r));
+      }
+      // Tyre type, under the engine: what the tread is for, with the rig's own marked stock
+      { const st = stockTread(r), cur = TREAD_BY_ID[f.tread] ? f.tread : st, t = TREAD_BY_ID[cur];
+        scale("Tire type", (cur === st ? "Stock: " : "") + t.name + ". " + t.note, TREADS.map(x => x.id), cur, o => [TREAD_BY_ID[o].short, o === st ? "stock" : TREAD_BY_ID[o].name.split(" ")[0].toLowerCase()], o => set("tread", o === st ? "" : o), "fit-tread");
+        fitBox.append(this.treadChart(t)); }
+    };
+    // Stock capability: one switch at the head of the gear. On, the rig drives with only the drivetrain controls the
+    // real one has, and the line under it says which stay and which go for the rig picked.
+    const stockBox = el("div", "panel stock-row");
+    const drawStock = () => {
+      const r = RIG[this.save.rig], on = !!this.save.stock, s = stockSummary(r, this.save.gear); stockBox.innerHTML = "";
+      const sw = el("button", "stock-sw"); sw.type = "button"; sw.setAttribute("role", "switch"); sw.setAttribute("aria-checked", on ? "true" : "false"); sw.setAttribute("aria-label", "Stock capability");
+      sw.onclick = () => { this.save.stock = !this.save.stock; this.persist(); drawStock(); draw(); };
+      stockBox.append(el("h3", null, "Stock capability"), sw);
+      stockBox.append(el("p", "sub", on ? r.name + ": " + s.has : "Off: every rig has the full off-road kit. On: each rig keeps only the controls the real one has."));
+      if (on && (s.keeps.length || s.loses.length)) stockBox.append(el("p", "sub stock-lost", (s.keeps.length ? "Keeps " + s.keeps.join(", ") + ". " : s.drive === "RWD" ? "Rear-wheel drive only. " : "") + (s.loses.length ? "No " + s.loses.join(", ") + "." : "")));
+    };
     const gh = el("h3"), gg = el("div", "gear-grid");
-    const drawGear = () => { gh.textContent = "Gear: " + this.save.gear.length + " of " + GEAR_SLOTS + " slots"; [...gg.children].forEach(c => c.setAttribute("aria-pressed", this.save.gear.includes(c.dataset.id))); };
+    // gear a rig comes with (rig.comes) shows as fitted, takes no slot and cannot be taken off
+    const comes = id => (RIG[this.save.rig].comes || []).includes(id);
+    const drawGear = () => { gh.textContent = "Gear: " + this.save.gear.filter(g => !comes(g)).length + " of " + GEAR_SLOTS + " slots"; [...gg.children].forEach(c => { const on = comes(c.dataset.id); c.setAttribute("aria-pressed", on || this.save.gear.includes(c.dataset.id)); c.classList.toggle("fitted", on); const sm = c.querySelector("small"); if (sm) { if (c._drive === undefined) c._drive = sm.textContent; sm.textContent = on ? "Comes with this rig. " + c._drive : c._drive; } }); };
     GEAR.forEach(g => {
       const c = el("button", "card-pick gear-pick"); c.type = "button"; c.dataset.id = g.id; const i = el("img"); i.src = g.own ? "art/gear/" + g.id + ".webp" : ART + "gear/prints/" + g.id + ".webp"; i.alt = ""; i.loading = "lazy"; if (g.off) { c.disabled = true; c.classList.add("off"); }
       const d = el("div"); d.append(el("b", null, g.name), el("small", null, g.drive)); c.append(i, d);
-      c.onclick = () => { const k = this.save.gear.indexOf(g.id); if (k >= 0) this.save.gear.splice(k, 1); else if (this.save.gear.length < GEAR_SLOTS) this.save.gear.push(g.id); else { gh.textContent = "All " + GEAR_SLOTS + " slots are full. Take one off first."; return; } this.persist(); drawGear(); draw(); };
+      c.onclick = () => { if (comes(g.id)) { gh.textContent = g.name + " comes with this rig."; return; } const k = this.save.gear.indexOf(g.id); if (k >= 0) this.save.gear.splice(k, 1); else if (this.save.gear.filter(x => !comes(x)).length < GEAR_SLOTS) this.save.gear.push(g.id); else { gh.textContent = "All " + GEAR_SLOTS + " slots are full. Take one off first."; return; } this.persist(); drawGear(); draw(); drawStock(); };
       gg.append(c);
     });
     // the convoy rig: a second rig the computer drives along with you
@@ -206,20 +294,54 @@ class App {
     sel.onchange = () => { this.save.convoy = sel.value; this.persist(); };
     cr.append(sel, el("small", null, "The computer drives it behind you, or ahead when you send it. A tow strap lets either rig pull the other."));
     left.append(el("h3", null, "Rig"), grid, ch, cr);
-    wrap.append(left, detail);
-    this.show(bar, wrap, gh, gg); draw(); drawGear();
+    // one column: the rigs, then the live picture, which stays at the top of the screen while the numbers, tyres, lift
+    // and gear scroll under it, so every change is seen as it is made
+    wrap.append(left);
+    this.show(bar, wrap, pic, detail, fitBox, stockBox, gh, gg); draw(); drawFit(); drawGear(); drawStock();
+  }
+
+  // The engine's dyno sheet for the build as it stands: torque and horsepower against revs, from the same curve the
+  // driving model pulls with (powertrain.js), with both peaks marked.
+  // How the chosen tyre type grips each ground, as bars against an all-terrain (the tick at 100%).
+  treadChart(t) {
+    const box = el("div", "tread-chart"); box.setAttribute("role", "img");
+    const rows = [["Pavement", t.pave / 0.8], ["Dirt", t.g[0]], ["Gravel", t.g[6]], ["Rock", t.g[1]], ["Sand", t.g[2]], ["Mud", t.g[3]], ["Snow", t.g[4]]];
+    box.setAttribute("aria-label", t.name + " grip against an all-terrain: " + rows.map(([n, k]) => n + " " + Math.round(k * 100) + "%").join(", "));
+    for (const [n, k] of rows) { const r = el("div", "tread-row"), bar = el("div", "tread-bar"), fill = el("i"); fill.style.width = Math.min(100, k / 2 * 100).toFixed(1) + "%"; fill.className = k > 1.04 ? "up" : k < 0.96 ? "down" : ""; bar.append(fill); r.append(el("span", null, n), bar, el("b", null, Math.round(k * 100) + "%")); box.append(r); }
+    return box;
+  }
+
+  dyno(r) {
+    const e = engineOf(r, this.build()), c = curveOf(e), st = rigStats(r, this.build()), box = boxOf(r, e), W = 320, H = 150, L = 8, R = 8, T = 6, B = 18, wrap = el("div", "dyno");
+    const n = x => Math.round(x).toLocaleString("en-US");
+    if (c.ev) { wrap.append(el("div", "sub", "Electric: all " + n(st.lbft) + " lb-ft from a standstill, then a steady " + n(st.hp) + " hp. One gear, no curve to climb.")); return wrap; }
+    const x0 = e.idle / e.red, X = x => L + (x - x0) / (1 - x0) * (W - L - R), pk = Math.max(st.hp, st.lbft), top = pk > 1500 ? 2000 : pk > 1000 ? 1500 : 1000,      // (2,000 only for the few builds past 1,500: a boosted swap with every stage)
+      Y = v => H - B - v / top * (H - T - B);
+    const line = f => { let d = ""; for (let i = 0; i <= 60; i++) { const x = x0 + (1 - x0) * i / 60; d += (i ? "L" : "M") + X(x).toFixed(1) + " " + Y(f(x)).toFixed(1); } return d; };
+    const dot = (x, v, cls) => '<circle class="' + cls + '" cx="' + X(x).toFixed(1) + '" cy="' + Y(v).toFixed(1) + '" r="3.2"/>';
+    const ticks = [0, 0.25, 0.5, 0.75, 1].map(k => { const rpm = e.idle + (e.red - e.idle) * k, x = X(x0 + (1 - x0) * k); return '<line class="g" x1="' + x.toFixed(1) + '" y1="' + T + '" x2="' + x.toFixed(1) + '" y2="' + (H - B) + '"/><text x="' + x.toFixed(1) + '" y="' + (H - 5) + '" text-anchor="' + (k === 0 ? "start" : k === 1 ? "end" : "middle") + '">' + (rpm >= 10000 ? (rpm / 1000).toFixed(0) + "k" : n(Math.round(rpm / 100) * 100)) + "</text>"; }).join("");
+    // One scale for every engine (Matt: "have it as 1,000, and then for anything above 1,000, it expands to 1,500"), so a
+    // 100 hp engine sits low on the chart and a 900 hp one near the top. The same numbers count hp and lb-ft.
+    const rows = (top > 1500 ? [500, 1000, 1500, 2000] : top > 1000 ? [500, 1000, 1500] : [250, 500, 750, 1000]).map(v => '<line class="g" x1="' + L + '" y1="' + Y(v).toFixed(1) + '" x2="' + (W - R) + '" y2="' + Y(v).toFixed(1) + '"/><text class="yl" x="' + (L + 2) + '" y="' + (Y(v) + 9).toFixed(1) + '">' + n(v) + "</text>").join("");
+    const svg = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Torque and horsepower against engine speed, on a scale to ' + n(top) + '">' + ticks + rows +
+      '<path class="tq" d="' + line(x => c.tn(x) * st.lbft) + '"/><path class="hp" d="' + line(x => c.pn(x) * st.hp) + '"/>' + dot(c.xT, st.lbft, "tq") + dot(c.xP, st.hp, "hp") + "</svg>";
+    const key = el("div", "dyno-key"); key.innerHTML = '<span class="hp"><i></i>' + n(st.hp) + " hp at " + n(Math.round(c.xP * e.red / 100) * 100) + ' rpm</span><span class="tq"><i></i>' + n(st.lbft) + " lb-ft at " + n(Math.round(c.xT * e.red / 100) * 100) + " rpm</span>";
+    const pic = el("div"); pic.innerHTML = svg;
+    const names = { auto: "automatic", manual: "manual", dct: "twin-clutch", seq: "race sequential" };
+    wrap.append(key, pic.firstChild, el("div", "sub", box.n + "-speed " + (names[box.kind] || "") + ". The rig pulls with this curve: hardest near the power peak, and each change up drops the revs back down it."));
+    return wrap;
   }
 
   // Change rig or gear without leaving the trail: the run holds still behind the Garage, then carries on in the new build.
   swap() {
     const g = this.game; if (!g || g.done || g.busy > 0 || this._swap) return;
     g.paused = true; this.sound.update(g.veh, true);
-    this._swap = { rig: this.save.rig, gear: this.save.gear.join(), convoy: this.save.convoy || "" };
+    this._swap = { rig: this.save.rig, gear: this.build().join(), convoy: this.save.convoy || "" };
     this.hudEl.hidden = true; this.garage(true);
   }
   async swapDone() {
     const g = this.game, was = this._swap; if (!g || !was || this._swapBusy) return;
-    const same = was.rig === this.save.rig && was.gear === this.save.gear.join() && (this.net || was.convoy === (this.save.convoy || ""));
+    const same = was.rig === this.save.rig && was.gear === this.build().join() && (this.net || was.convoy === (this.save.convoy || ""));
     if (same) { this._swap = null; this.menu.hidden = true; this.menu.innerHTML = ""; this.hudEl.hidden = false; g.paused = false; g.last = performance.now(); return; }
     this._swapBusy = true;
     try {
@@ -245,6 +367,8 @@ class App {
       ["Tire pressure", "Lower pressure means a longer footprint: more grip on rock and far less digging in sand, mud and snow."],
       ["Terrain mode", "Matches throttle and traction control to the ground. The right mode sends more drive across an open axle."],
       ["Recovery", "Dug in? Lay traction boards or dig. Out of grip on a climb? Press Winch, then tap the spot to hook it to, ahead or behind, within 100 feet. It takes up line while you give it throttle, or press Pull in and it pulls on its own. Rolled it? Back to trail sets the rig upright for 30 seconds."],
+      ["Night", "The Night key turns the trail to night, and the same key brings the day back. It never gets dark by itself. Every rig has headlights; the Trail Lights gear card adds a roof light bar, ditch lights and rock lights that show far more of the trail."],
+      ["Recovery jobs", "A game mode from the home screen. A few rigs are stuck beside the trail and the bar at the top shows where. Pull up within 40 feet and press Strap, then drive away gently until the strap is tight and pull the rig out of its hole. Low range and lockers give you the pull; a gentle run at the strap helps when grip runs out. With the Winch card, press Winch and tap the stuck rig instead, then hold your brake while it reels in. You score more for a quick job, for a first hook-up that works, and for pulling out a rig heavier than yours. Skip sets you down beside the next one."],
       ["Convoy", "Pick a convoy rig on the rig screen and the computer drives it behind you. The Convoy key sends it ahead or calls it back. With both rigs stopped within 40 feet, the Strap key joins them: the rig in front pulls the one behind, so get in front to pull it out, or send it ahead to pull you."]
     ].forEach(([t, p]) => { const c = el("div", "panel"); c.append(el("h3", null, t), el("p", null, p)); g.append(c); });
     const cr = el("p", "credits"); cr.innerHTML = "Trail lines © OpenStreetMap contributors, via Overture Maps (ODbL). Elevation: USGS 3D Elevation Program lidar and Mapzen terrain tiles on AWS. Ground colour: Copernicus Sentinel-2. The ground is the surveyed ground: nothing is added to it.";
@@ -261,6 +385,7 @@ class App {
     opt("Time of day", "time", [["trail", "Trail default"], ["morning", "Morning"], ["noon", "Noon"], ["golden", "Golden hour"], ["dusk", "Dusk"]]);
     opt("Weather", "weather", [["clear", "Clear"], ["overcast", "Overcast"], ["rain", "Rain"], ["snow", "Snow"]]);
     opt("Sound", "sound", [[true, "On"], [false, "Off"]]);
+    { const r = el("div", "row"), p = this.padUI.pads; r.append(el("span", "lab", "Controller"), btn(p.connected ? "Feel and buttons" : "Set up", "key-small", () => this.padUI.sheet())); rows.push(r); }
     return rows;
   }
   settingsSheet() { this.openSheet(el("h2", null, "Settings"), ...this.settingsRows(), el("p", "sub", "Graphics changes apply to the next run."), btn("Done", "key-amber", () => this.closeSheet())); }
@@ -268,13 +393,15 @@ class App {
     if (!on) return this.closeSheet();
     const g = this.game, help = el("div", "keys-help");
     [["W A S D", "Drive"], ["Space", "Handbrake"], ["1 2 3", "2H, 4H, 4L"], ["F  R", "Front and rear lockers"], ["B", "Sway bar"], ["N", "Turn assist"], ["K  [  ]", "Trail control, slower, faster"], ["T", "Tire pressure"], ["M", "Terrain mode"], ["X  V  H", "Winch, boards, dig"], ["Z", "Winch pull in"], ["J  U", "Convoy ahead or behind, tow strap"], ["Y", "Retry the obstacle"], ["O", "Skip to the next obstacle"], ["L", "Jump to the convoy rig"], ["C", "Camera"], ["⌫", "Back to trail"]].forEach(([k, t]) => { const kb = el("kbd", null, k); help.append(kb, el("span", null, t)); });
+    // with a controller in the hand, its layout comes first
+    if (this.padUI.pads.connected) { const ph = el("div", "keys-help pad-help"); this.padUI.helpRows().forEach(([k, t]) => ph.append(el("kbd", null, k), el("span", null, t))); this._padHelp = ph; } else this._padHelp = null;
     this.openSheet(el("h2", null, "Paused"), el("p", "sub", g.world.meta.name + " · " + fmtTime(g.clock)),
       btn("Resume", "key-amber", () => g.togglePause()),
       (() => { const r = el("div", "row"); r.append(btn("Last checkpoint", "", () => { g.togglePause(); g.reset(true); }), btn("Restart trail", "", () => { this.closeSheet(); this.drive(g.trailId); }), btn("Quit to trails", "", () => { this.closeSheet(); this.quit(); })); return r; })(),
-      ...this.settingsRows(k => { if (k === "units") g.hud.unit.textContent = this.settings.units === "km" ? "km/h" : "mph"; }), help);
+      ...this.settingsRows(k => { if (k === "units") g.hud.unit.textContent = this.settings.units === "km" ? "km/h" : "mph"; }), ...(this._padHelp ? [this._padHelp] : []), help);
   }
   // ---------------------------------------------------------------- online convoy: host a room or join one with its code
-  _me() { return { name: (this.save.name || "").trim().slice(0, 16), rig: this.save.rig, gear: this.save.gear.slice() }; }
+  _me() { return { name: (this.save.name || "").trim().slice(0, 16), rig: this.save.rig, gear: this.build() }; }
   async _link() { const base = serverBase(this.params); if (!base) throw new Error("This copy has no game server."); const n = new Net(base); await n.open(); return n; }
   async hostRoom(trailId) {
     const n = await this._link();
@@ -354,15 +481,33 @@ class App {
     });
     nodes.push(list); this.show(...nodes);
   }
+  // Recovery jobs: what each pull paid, and the best total on this trail.
+  jobsDone(r) {
+    const t = this.catalog.trails.find(x => x.id === r.trail), J = r.jobs, all = this.save.jobs || (this.save.jobs = {}), was = all[r.trail], n = J.jobs.filter(j => j.done).length;
+    const isBest = J.total > 0 && (!was || J.total > was.score); if (isBest) { all[r.trail] = { score: J.total, rig: r.rig, n }; this.persist(); }
+    const num = x => x.toLocaleString("en-US"), dl = el("dl", "result"), row = (a, b, cls) => { dl.append(el("dt", cls, a), el("dd", cls, b)); };
+    J.jobs.forEach(j => { const s = j.score; row(this.rigName(j.rig), j.done ? num(s.total) : "Left on the trail");
+      if (j.done) dl.append(el("dd", "why", [j.what, (j.how === "winch" ? "winched" : "strapped") + " out in " + fmtTime(j.t), s.quick ? "quick +" + s.quick : "", s.heavy ? "heavier than you +" + s.heavy : "", s.first ? "first hook-up +" + s.first : "", s.lost ? "put back on the trail -" + s.lost : ""].filter(Boolean).join(" · "))); });
+    row("Rig", this.rigName(r.rig)); row("Score", num(J.total) + (isBest && was ? " · new best, was " + num(was.score) : isBest ? " · first score here" : was ? " · best " + num(was.score) : ""), "total");
+    this.openSheet(el("p", "kicker", t.name + " · " + this.stateName(t.state)), el("h2", null, n === J.jobs.length ? "Every rig is out" : n + " of " + J.jobs.length + " rigs out"), dl,
+      (() => { const row2 = el("div", "row"); row2.append(btn("More jobs", "key-amber", () => { this.closeSheet(); this.quit(); }), btn("New calls here", "", () => { this.closeSheet(); this.drive(r.trail); })); return row2; })());
+  }
   finished(r) {
+    if (r.jobs) return this.jobsDone(r);
     const t = this.catalog.trails.find(x => x.id === r.trail), best = this.save.best[r.trail], l = this._log(r.trail);
     // a run with a skip in it is not a time: the obstacles driven clean still count
     const isBest = !r.skipped && (!best || !best.time || r.time < best.time);
     if (isBest) this.save.best[r.trail] = { time: Math.round(r.time), rig: r.rig };
+    // a circuit lap keeps its splits: the best lap's own (to race against next time) and the fastest ever through each part
+    let parts = null;
+    if (r.splits && !r.skipped) { const all = this.save.sect || (this.save.sect = {}), old = all[r.trail], had = old && old.length === r.splits.length;
+      let fast = 0; const gold = r.splits.map((x, i) => { if (!had || x < old[i]) { fast++; return x; } return old[i]; });
+      all[r.trail] = gold; if (isBest) this.save.best[r.trail].splits = r.splits;
+      parts = { n: r.splits.length, fast: had ? fast : -1, ideal: gold.reduce((a, b) => a + b, 0) }; }
     if (!r.skipped) { l.runs++; if (!(l.rigs[r.rig] <= r.time)) l.rigs[r.rig] = Math.round(r.time); if (r.ci && !(l.flex && l.flex.ci <= r.ci)) l.flex = { ci: r.ci, rig: r.rig }; }
     this.persist();
     const dl = el("dl", "result"), row = (a, b, cls) => { const dt = el("dt", cls, a), dd = el("dd", cls, b); dl.append(dt, dd); };
-    row("Distance", (r.length / 1609.34).toFixed(1) + " miles"); if (r.ci) row("Rig", this.rigName(r.rig) + " · Crawl Index " + r.ci + (!r.skipped && l.flex && l.flex.ci === r.ci && l.runs > 1 ? " · your lowest yet on this trail" : "")); row("Time", fmtTime(r.time) + (r.skipped ? " (not counted: you skipped ahead)" : isBest && best && best.time ? " · new best, was " + fmtTime(best.time) : isBest ? " · first time on record" : best && best.time ? " · best " + fmtTime(best.time) : ""), "total"); if (r.obstacles) row("Obstacles conquered", r.conquered + " of " + r.obstacles + (r.bypassed ? " (" + r.bypassed + " by the easier line)" : "")); row("Put back on the trail", r.resets + (r.resets === 1 ? " time" : " times"));
+    row("Distance", (r.length / 1609.34).toFixed(1) + " miles"); if (r.ci) row("Rig", this.rigName(r.rig) + " · Crawl Index " + r.ci + (!r.skipped && l.flex && l.flex.ci === r.ci && l.runs > 1 ? " · your lowest yet on this trail" : "")); row("Time", fmtTime(r.time) + (r.skipped ? " (not counted: you skipped ahead)" : isBest && best && best.time ? " · new best, was " + fmtTime(best.time) : isBest ? " · first time on record" : best && best.time ? " · best " + fmtTime(best.time) : ""), "total"); if (parts) row("Parts of the lap", (parts.fast < 0 ? parts.n + " timed, yours to beat next lap" : parts.fast + " of " + parts.n + " your fastest yet") + " · ideal lap " + fmtTime(parts.ideal)); if (r.obstacles) row("Obstacles conquered", r.conquered + " of " + r.obstacles + (r.bypassed ? " (" + r.bypassed + " by the easier line)" : "")); row("Put back on the trail", r.resets + (r.resets === 1 ? " time" : " times"));
     this.openSheet(el("p", "kicker", t.name + " · " + this.stateName(t.state)), el("h2", null, "Trail complete"), dl,
       (() => { const row2 = el("div", "row"); row2.append(btn("Pick another trail", "key-amber", () => { this.closeSheet(); this.quit(); }), btn("Drive it again", "", () => { this.closeSheet(); this.drive(r.trail); }), btn("Logbook", "", () => { this.closeSheet(); this.quit(); this.logbook(); })); return row2; })());
   }
@@ -378,10 +523,10 @@ class App {
     this.menu.hidden = true; this.loading.hidden = false;
     document.getElementById("load-title").textContent = t.name;
     const bar = document.getElementById("load-bar"), text = document.getElementById("load-text");
-    this.save.last = trailId; this.persist();
+    if (this.mode !== "jobs") this.save.last = trailId; this.persist();
     this.fit();
     try {
-      const g = new Game(this, trailId, rigId || this.save.rig, gear || this.save.gear, this.params.has("convoy") ? this.params.get("convoy") : this.save.convoy, this.net);
+      const g = new Game(this, trailId, rigId || this.save.rig, gear || this.build(rigId), this.params.has("convoy") ? this.params.get("convoy") : this.save.convoy, this.net);
       g.joinAt = !!(net && net.joined); if (net) net.joined = false;
       await g.load((f, msg) => { bar.style.width = Math.round(f * 100) + "%"; text.textContent = msg; });
       this.game = g; this.loading.hidden = true;

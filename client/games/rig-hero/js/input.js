@@ -1,7 +1,10 @@
 // Keyboard, touch and gamepad, folded into one set of driving inputs.
+// Past 30 mph the same thumb movement was turning the rig harder the faster it went (0.4 g at 25 mph, 1 g at 70):
+// the curve keeps bending with speed so a lane change is about half a g at any speed. Full lock is still at the end of the pad.
+const STEER_FAST = 0.6;
 export class Input {
   constructor() {
-    this.keys = new Set(); this.touch = { steer: 0, gas: 0, brake: 0 }; this.pressed = []; this.steer = 0;
+    this.keys = new Set(); this.touch = { steer: 0, gas: 0, brake: 0, hand: false }; this.pressed = []; this.steer = 0;
     this.reverse = false; this.holdBrake = 0; this.tilt = false;
     addEventListener("keydown", e => {
       if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
@@ -21,34 +24,28 @@ export class Input {
     let st = (k.has("KeyD") || k.has("ArrowRight") ? 1 : 0) - (k.has("KeyA") || k.has("ArrowLeft") ? 1 : 0);
     let hand = k.has("Space");
     let analog = false;
-    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-    for (const p of pads) {
-      if (!p) continue;
-      const ax = Math.abs(p.axes[0]) > 0.12 ? p.axes[0] : 0;
-      if (ax) { st = ax; analog = true; }
-      const rt = p.buttons[7] ? p.buttons[7].value : 0, lt = p.buttons[6] ? p.buttons[6].value : 0;
-      if (rt > 0.05) gas = rt; if (lt > 0.05) brk = lt;
-      if (p.buttons[0] && p.buttons[0].pressed) hand = true;
-      this.padButtons(p);
-    }
+    // a controller (gamepad.js): the stick, and pedals read over their whole travel
+    const P = this.pads; let pad = false;
+    if (P) { if (P.connected) { if (P.steer) { st = P.steer; analog = pad = true; } if (P.gas > 0.01) gas = P.gas; if (P.brake > 0.01) brk = P.brake; if (P.held.handbrake) hand = true; } }
     if (this.touch.gas) gas = this.touch.gas; if (this.touch.brake) brk = this.touch.brake;
-    if (this.touch.steer) { st = this.touch.steer; analog = true; }
+    if (this.touch.hand && !this.reverse) hand = true;      // the brake pedal slid to the top: the handbrake
+    if (this.touch.steer) { st = this.touch.steer; analog = true; pad = false; }
     // keys steer gradually; sticks and the touch wheel go straight through
     // a stick or the touch wheel: a small dead centre, and finer near the middle the faster the rig goes, so holding a
     // straight line does not take a steady thumb
-    if (analog) { const a = Math.abs(st), k = a < 0.05 ? 0 : (a - 0.05) / 0.95; st = Math.sign(st) * Math.pow(k, 1 + 0.7 * Math.min(1, Math.abs(fwdSpeed || 0) / 14)); }
-    if (analog) this.steer = st; else { const rate = (st === 0 ? 4 : 2.6) * dt; this.steer += Math.max(-rate, Math.min(rate, st - this.steer)); }
+    if (analog) { const a = Math.abs(st), k = a < 0.05 ? 0 : (a - 0.05) / 0.95; const sp = Math.abs(fwdSpeed || 0); st = Math.sign(st) * Math.pow(k, (1 + 0.7 * Math.min(1, sp / 14) + STEER_FAST * Math.max(0, Math.min(1, (sp - 14) / 20))) * (pad ? P.steerExp() : 1)); }
+    // a thumbstick can go from lock to lock in a frame; a steering wheel cannot. The wheel follows the stick quickly
+    // (slower the faster the rig goes) and comes back to the middle faster than it goes out, which is what catches a slide.
+    if (pad || (this._padS && !analog && P && P.connected)) { const sp = Math.abs(fwdSpeed || 0), out = Math.abs(st) > Math.abs(this.steer) && st * this.steer >= 0, rate = (out ? 7.5 - 3 * Math.min(1, sp / 30) : 12) * dt; this.steer += Math.max(-rate, Math.min(rate, st - this.steer)); this._padS = pad || Math.abs(this.steer) > 0.01; }
+    else if (analog) this.steer = st; else { const rate = (st === 0 ? 4 : 2.6) * dt; this.steer += Math.max(-rate, Math.min(rate, st - this.steer)); }
     // the brake doubles as reverse once the rig has stopped
-    if (brk > 0.1 && gas < 0.1 && Math.abs(fwdSpeed) < 0.4) { this.holdBrake += dt; if (this.holdBrake > 0.25) this.reverse = true; }
+    if (brk > 0.1 && gas < 0.1 && !hand && Math.abs(fwdSpeed) < 0.4) { this.holdBrake += dt; if (this.holdBrake > 0.25) this.reverse = true; }
     else this.holdBrake = 0;
     if (gas > 0.1 && this.reverse && fwdSpeed > -0.6) this.reverse = false;
     let drive, brake;
-    if (this.reverse) { drive = -brk; brake = gas; } else { drive = gas; brake = brk; }
+    // manual mode (shifter.js): the lever says which way, so the gas always drives and the brake always brakes
+    if (this.stick && this.stick.manual) { this.reverse = this.stick.g < 0; this.holdBrake = 0; drive = this.reverse ? -gas : gas; brake = brk; }
+    else if (this.reverse) { drive = -brk; brake = gas; } else { drive = gas; brake = brk; }
     return { drive, brake, steer: this.steer, reverse: this.reverse, handbrake: hand };
-  }
-  padButtons(p) {
-    this._pb = this._pb || [];
-    const map = { 1: "KeyX", 2: "KeyR", 3: "KeyF", 4: "Digit2", 5: "Digit3", 9: "Escape", 12: "KeyT", 13: "KeyM", 14: "KeyB", 15: "KeyC" };
-    for (const i in map) { const d = p.buttons[i] && p.buttons[i].pressed; if (d && !this._pb[i]) this.pressed.push(map[i]); this._pb[i] = d; }
   }
 }

@@ -1,10 +1,15 @@
 // Draws the ground: detailed 1 m tiles along the trail, 16 m tiles around them, one coarse sheet to the horizon.
 // Coarser layers are pushed down under finer ones that are showing, so they never poke through.
 import * as THREE from "../vendor/three.module.min.js";
-import { DIRT, ROCK, SAND, MUD, SNOW, GRASS, GRAVEL, BED } from "./surfaces.js";
+import { DIRT, ROCK, SAND, MUD, SNOW, GRASS, GRAVEL, BED, ASPHALT } from "./surfaces.js";
 
 const lin = c => Math.pow(c / 255, 2.2);
+// the same curve from a table, for the picture colours read at every point of the ground (16 steps to a byte, read between them)
+const LIN = new Float32Array(255 * 16 + 2); for (let i = 0; i < LIN.length; i++) LIN[i] = Math.pow(i / (255 * 16), 2.2);
+const FAR_PARTS = 4, MID_PARTS = 1, MID_DROP = 80;      // the far sheet and each 16 m sheet are drawn in this many pieces a side (a draw call each: the 16 m sheets gain too little to be worth theirs)
+const linT = c => { const f = c * 16, i = f | 0; return LIN[i] + (LIN[i + 1] - LIN[i]) * (f - i); };
 const L = (r, g, b) => [lin(r), lin(g), lin(b)];
+const TOWN = L(152, 148, 140);      // a town's pavements and squares (a circuit with `paved.street`): pale stone, not road black
 // Ground colours by landscape (sRGB bytes): dirt, rock, sand, mud, snow, grass, gravel, creek bed
 export const PALETTES = {
   slickrock: { cls: [L(168, 116, 86), L(226, 176, 142), L(214, 152, 108), L(84, 56, 40), L(240, 242, 248), L(138, 132, 84), L(180, 140, 112), L(120, 92, 70), L(54, 55, 58)], far: L(196, 138, 104), cliff: L(190, 124, 92), veg: L(96, 104, 62), tint: 0.5, band: 1.0 },
@@ -13,7 +18,9 @@ export const PALETTES = {
   sierra:    { cls: [L(128, 104, 80), L(176, 172, 164), L(200, 184, 150), L(72, 54, 40), L(242, 244, 250), L(112, 128, 70), L(160, 152, 138), L(120, 116, 106), L(54, 55, 58)], far: L(120, 124, 100), cliff: L(170, 166, 158), veg: L(58, 82, 50), tint: 0.5, band: 0.1 },
   forest:    { cls: [L(104, 80, 56), L(124, 118, 108), L(176, 152, 112), L(64, 46, 32), L(242, 244, 250), L(86, 122, 58), L(138, 126, 110), L(96, 88, 74), L(54, 55, 58)], far: L(66, 98, 60), cliff: L(118, 110, 100), veg: L(46, 82, 42), tint: 0.5, band: 0.2 },
   pine:      { cls: [L(128, 104, 74), L(132, 124, 112), L(214, 196, 152), L(70, 52, 36), L(242, 244, 250), L(104, 132, 66), L(160, 148, 126), L(110, 100, 82), L(54, 55, 58)], far: L(84, 110, 66), cliff: L(126, 116, 104), veg: L(58, 92, 48), tint: 0.5, band: 0.1 },
-  prairie:   { cls: [L(120, 96, 66), L(140, 130, 116), L(196, 172, 128), L(68, 50, 34), L(242, 244, 250), L(128, 140, 70), L(156, 142, 120), L(104, 94, 78), L(54, 55, 58)], far: L(124, 136, 78), cliff: L(134, 122, 106), veg: L(76, 104, 50), tint: 0.55, band: 0.2 }
+  prairie:   { cls: [L(120, 96, 66), L(140, 130, 116), L(196, 172, 128), L(68, 50, 34), L(242, 244, 250), L(128, 140, 70), L(156, 142, 120), L(104, 94, 78), L(54, 55, 58)], far: L(124, 136, 78), cliff: L(134, 122, 106), veg: L(76, 104, 50), tint: 0.55, band: 0.2 },
+  // a city (js/city.js): open ground is concrete, lawns are kept green
+  city:      { cls: [L(168, 166, 158), L(150, 146, 138), L(196, 180, 150), L(84, 70, 56), L(242, 244, 250), L(84, 124, 58), L(150, 146, 138), L(110, 104, 94), L(98, 98, 101)], far: L(150, 140, 118), cliff: L(134, 122, 106), veg: L(70, 100, 50), tint: 0.25, band: 0.2 }
 };
 // how each class reads to the shader: [rockiness, smooth-sand, gloss, -]
 // and what it is made of: [wet, snow, grass, loose stone]
@@ -100,6 +107,11 @@ export class TerrainView {
   constructor(scene, world, colorImg, photos = true) {
     this.scene = scene; this.world = world; this.meta = world.meta;
     this.pal = PALETTES[this.meta.biome] || PALETTES.forest;
+    if (this.meta.paved && this.meta.paved.street) {      // where the town is: a circle round the lap, with room for its edges
+      const P = this.meta.path; let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+      for (const q of P) { x0 = Math.min(x0, q[0] / 10); x1 = Math.max(x1, q[0] / 10); z0 = Math.min(z0, q[1] / 10); z1 = Math.max(z1, q[1] / 10); }
+      this.town = [(x0 + x1) / 2, (z0 + z1) / 2, (Math.hypot(x1 - x0, z1 - z0) / 2 + 250) ** 2];
+    }
     this.colorImg = colorImg;       // {data,w,h} of the satellite picture, or null
     if (colorImg) {
       // its mean, so the picture tints the ground types rather than replacing them
@@ -232,7 +244,7 @@ export class TerrainView {
                 vec3 floorTone = mix(vec3(0.8), vec3(0.74, 0.82, 0.95), snowK); floorTone = mix(floorTone, vec3(0.58), wetK);
                 diffuseColor.rgb *= mix(vec3(1.0), floorTone, t0.r * deep);
                 rhPud = max(rhPud, t0.r * wetK * 0.75);
-                diffuseColor.rgb *= 1.0 - t0.g * 0.55;
+                diffuseColor.rgb *= 1.0 - t0.g * 0.55 - t0.g * t0.g * 0.33;      // (the square: laid rubber goes nearly black, a muddy print stays a stain)
               }
             }
             // rain: everything darkens and shines, and water stands in the low spots of bare ground
@@ -266,14 +278,16 @@ export class TerrainView {
     const i = fx | 0, j = fz | 0, u = fx - i, v = fz - j, d = im.data, o = (j * im.w + i) * 4, t = this._tint;
     for (let k = 0; k < 3; k++) {
       const a = d[o + k], b = d[o + 4 + k], cc = d[o + im.w * 4 + k], dd = d[o + im.w * 4 + 4 + k];
-      t[k] = lin((a * (1 - u) + b * u) * (1 - v) + (cc * (1 - u) + dd * u) * v);
+      t[k] = linT((a * (1 - u) + b * u) * (1 - v) + (cc * (1 - u) + dd * u) * v);
     }
     return true;
   }
 
   // Colour of a ground point. Writes linear rgb into col[o..o+2].
   _shade(col, o, x, z, cls, tread, slopeY, ao, coarse) {
-    const p = this.pal, c = p.cls[cls];
+    const p = this.pal, T = this.town;
+    // in a town everything that is not the road itself is paved pale: the near ground off the tread, and the coarse ground round it
+    const c = T && (cls === ASPHALT ? tread < 0.5 : coarse && cls === DIRT && (x - T[0]) ** 2 + (z - T[1]) ** 2 < T[2]) ? TOWN : p.cls[cls];
     let r = c[0], g = c[1], b = c[2];
     if (cls !== MUD && cls !== SNOW && cls !== BED && this._sat(x, z)) {
       const t = this._tint, m = this.cmean, k = p.tint * (cls === GRAVEL ? 0.5 : 1);
@@ -341,12 +355,42 @@ export class TerrainView {
     const i4 = o / 3 * 4; mat[i4] = cls === ROCK ? 200 : 60; mat[i4 + 1] = cls === SAND ? 200 : 40; mat[i4 + 2] = 0; mat[i4 + 3] = 0;
   }
 
+  // A sheet of ground as several meshes that share its points, so the parts of it outside the view are not drawn
+  // (one mesh for the whole sheet is drawn whole whenever any of it shows). m: points along a side; parts: pieces along a side.
+  _pieces(g, m, parts, mat, x0, z0, drop) {
+    const idx = g.index.array, pos = g.attributes.position.array, out = [], per = Math.ceil((m - 1) / parts);
+    const piece = (sub, i0, i1, j0, j1) => {
+      const cg = new THREE.BufferGeometry(); for (const k in g.attributes) cg.setAttribute(k, g.attributes[k]);
+      cg.setIndex(new THREE.BufferAttribute(sub, 1));
+      const mesh = new THREE.Mesh(cg, mat); mesh.position.set(x0, 0, z0); mesh.matrixAutoUpdate = false; mesh.updateMatrix(); mesh.receiveShadow = false;
+      mesh.userData.rect = [i0, i1, j0, j1, m, drop]; this._bound(mesh, pos);
+      this.group.add(mesh); out.push(mesh);
+    };
+    if (parts === 1) { piece(idx, 0, m - 1, 0, m - 1); return out; }
+    for (let cj = 0; cj < parts; cj++) for (let ci = 0; ci < parts; ci++) {
+      const i0 = ci * per, i1 = Math.min(m - 1, i0 + per), j0 = cj * per, j1 = Math.min(m - 1, j0 + per); if (i0 >= i1 || j0 >= j1) continue;
+      const sub = new Uint32Array((i1 - i0) * (j1 - j0) * 6); let q = 0;
+      for (let j = j0; j < j1; j++) { const o = (j * (m - 1) + i0) * 6; sub.set(idx.subarray(o, o + (i1 - i0) * 6), q); q += (i1 - i0) * 6; }
+      piece(sub, i0, i1, j0, j1);
+    }
+    const main = (m - 1) * (m - 1) * 6; if (idx.length > main) piece(idx.slice(main), 0, m - 1, 0, m - 1);      // the skirt round the edge
+    return out;
+  }
+  // The ball round a piece that the view test uses: its points as they are now, and room below for ones that get pushed down.
+  _bound(mesh, pos) {
+    const [i0, i1, j0, j1, m, drop] = mesh.userData.rect; let lo = Infinity, hi = -Infinity;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const y = pos[(j * m + i) * 3 + 1]; if (y < lo) lo = y; if (y > hi) hi = y; }
+    lo -= drop;
+    const a = (j0 * m + i0) * 3, b = (j1 * m + i1) * 3, g = mesh.geometry;
+    if (!g.boundingSphere) g.boundingSphere = new THREE.Sphere();
+    g.boundingSphere.center.set((pos[a] + pos[b]) / 2, (lo + hi) / 2, (pos[a + 2] + pos[b + 2]) / 2);
+    g.boundingSphere.radius = Math.hypot(pos[b] - pos[a], hi - lo, pos[b + 2] - pos[a + 2]) / 2 + 1;
+  }
   _buildFar() {
     const f = this.world.far, n = f.n;
     const g = this._grid(n, f.res * (n - 1), (i, j) => f.h[j * n + i],
       (col, o, i, j, ny, mat) => this._coarseColor(col, o, f.x0 + i * f.res, f.z0 + j * f.res, 0, ny, mat), 0);
-    const m = new THREE.Mesh(g, this.matFar); m.position.set(f.x0, 0, f.z0); m.matrixAutoUpdate = false; m.updateMatrix();
-    m.frustumCulled = false; this.group.add(m); this.farMesh = m;
+    this.farMeshes = this._pieces(g, n, FAR_PARTS, this.matFar, f.x0, f.z0, 0); this.farMesh = this.farMeshes[0];
   }
   _depressFar() {
     const f = this.world.far, n = f.n, w = this.world, pos = this.farMesh.geometry.attributes.position;
@@ -360,14 +404,14 @@ export class TerrainView {
       }
     }
     pos.needsUpdate = true;
+    for (const m of this.farMeshes) this._bound(m, pos.array);
   }
   _buildMid(t) {
     const w = this.world, n = (w.MN - 1) / 2 + 1, x0 = t.tx * w.MS, z0 = t.tz * w.MS, st = w.MR * 2;
     const g = this._grid(n, w.MS, (i, j) => t.h[(j * 2) * w.MN + i * 2],
       (col, o, i, j, ny, mat) => this._coarseColor(col, o, x0 + i * st, z0 + j * st, 0, ny, mat), 70);
-    const m = new THREE.Mesh(g, this.mat); m.position.set(x0, 0, z0); m.matrixAutoUpdate = false; m.updateMatrix();
-    g.computeBoundingSphere(); m.receiveShadow = false;
-    this.group.add(m);
+    // (a point of this sheet is pushed down under detailed ground that is showing: MID_DROP is room for that in the view test)
+    const all = this._pieces(g, n, MID_PARTS, this.mat, x0, z0, MID_DROP), m = all[0];
     this.midMesh.set(t, { mesh: m, n, base: g.attributes.position.array.slice() });
   }
   // Push the 16 m sheet down wherever a detailed tile is showing (or put it back).
@@ -380,18 +424,27 @@ export class TerrainView {
       // a vertex on a tile edge only drops when every tile round it is showing
       const all = shown(Math.floor((x - 1) / NS), Math.floor((z - 1) / NS)) && shown(Math.floor((x + 1) / NS), Math.floor((z - 1) / NS)) && shown(Math.floor((x - 1) / NS), Math.floor((z + 1) / NS)) && shown(Math.floor((x + 1) / NS), Math.floor((z + 1) / NS));
       // a mid vertex can sit on the seam of two mid tiles: move it in each
+      // (a point in the middle of a tile is found four times over: the lowest ground round it is worked out once, and
+      // a point that is already where it should be is left alone, so the sheet is only sent to the graphics chip again when it moved)
+      let lo = Infinity, settled = 1, pmx = NaN, pmz = NaN, qmx = NaN, qmz = NaN;
       for (let e = 0; e < 4; e++) {
         const mx = Math.floor((x - (e & 1 ? 0.5 : -0.5)) / w.MS), mz = Math.floor((z - (e & 2 ? 0.5 : -0.5)) / w.MS);
+        if ((mx === pmx && mz === pmz) || (mx === qmx && mz === qmz)) continue; qmx = pmx; qmz = pmz; pmx = mx; pmz = mz;
         const mt = w.mid.get((mx + 32768) * 65536 + mz + 32768); if (!mt) continue;
         const mm = this.midMesh.get(mt); if (!mm) continue;
         const i = Math.round((x - mx * w.MS) / st), j = Math.round((z - mz * w.MS) / st);
         if (i < 0 || j < 0 || i >= mm.n || j >= mm.n) continue;
-        const o = (j * mm.n + i) * 3 + 1, arr = mm.mesh.geometry.attributes.position.array;
+        const o = (j * mm.n + i) * 3 + 1, arr = mm.mesh.geometry.attributes.position.array, down = mm.down || (mm.down = new Uint8Array(mm.n * mm.n)), di = j * mm.n + i;
         if (on && all) {
-          let lo = Infinity;
-          for (let dz = -st; dz <= st; dz += 4) for (let dx = -st; dx <= st; dx += 4) lo = Math.min(lo, w.height(x + dx, z + dz));
-          arr[o] = Math.min(mm.base[o], lo) - 0.6;
-        } else arr[o] = mm.base[o];
+          if (down[di] === 2) continue;
+          if (lo === Infinity) {
+            for (let dz = -st; dz <= st; dz += 4) for (let dx = -st; dx <= st; dx += 4) lo = Math.min(lo, w.height(x + dx, z + dz));
+            // settled once all the detailed ground it was measured on has arrived (until then part of it was the coarse ground)
+            const a0 = Math.floor((x - st) / NS), a1 = Math.floor((x + st) / NS), b0 = Math.floor((z - st) / NS), b1 = Math.floor((z + st) / NS);
+            settled = w.near.has((a0 + 32768) * 65536 + b0 + 32768) && w.near.has((a1 + 32768) * 65536 + b0 + 32768) && w.near.has((a0 + 32768) * 65536 + b1 + 32768) && w.near.has((a1 + 32768) * 65536 + b1 + 32768) ? 2 : 1;
+          }
+          arr[o] = Math.min(mm.base[o], lo) - 0.6; down[di] = settled;
+        } else { if (!down[di]) continue; arr[o] = mm.base[o]; down[di] = 0; }
         mm.mesh.geometry.attributes.position.needsUpdate = true;
       }
     }
@@ -436,6 +489,22 @@ export class TerrainView {
     const mm = MAT[ROCK], kk = KLS[ROCK], i4 = k * 4;
     for (let c = 0; c < 4; c++) kls[i4 + c] = kk[c] * 255;
     mat[i4] = mm[0] * 255; mat[i4 + 1] = mm[1] * 255; mat[i4 + 2] = mm[2] * 255; mat[i4 + 3] = tread * 255;
+  }
+
+  // The same, for a point that is only part bare rock (bare 0 to 1): the rest is whatever ground the shape stands in
+  // there, with that ground's own colour, grain and tyre wear, so soil laps onto the edge of an outcrop.
+  shadeEdge(col, mat, kls, k, x, z, ny, ao, tread, bare) {
+    const w = this.world, t = bare < 1 ? w.nearTile(x, z) : null;
+    if (!t) return this.shadeRock(col, mat, kls, k, x, z, ny, ao, tread);
+    const n = w.NN, i = Math.max(0, Math.min(n - 1, Math.round(x - t.tx * w.NS))), j = Math.max(0, Math.min(n - 1, Math.round(z - t.tz * w.NS))), so = (j * n + i) * 3, cls = t.s[so];
+    if (cls === ROCK) return this.shadeRock(col, mat, kls, k, x, z, ny, ao, tread);
+    const gt = t.s[so + 1] / 255, E = this._edge || (this._edge = new Float32Array(3)), o = k * 3, i4 = k * 4, g = 1 - bare;
+    this._shade(E, 0, x, z, cls, gt, ny, ao, false); this._shade(col, o, x, z, ROCK, tread, ny, ao, false);
+    for (let c = 0; c < 3; c++) col[o + c] = col[o + c] * bare + E[c] * g;
+    const mr = MAT[ROCK], kr = KLS[ROCK], mg = MAT[cls], kg = KLS[cls];
+    for (let c = 0; c < 4; c++) kls[i4 + c] = (kr[c] * bare + kg[c] * g) * 255;
+    for (let c = 0; c < 3; c++) mat[i4 + c] = (mr[c] * bare + mg[c] * g) * 255;
+    mat[i4 + 3] = (tread * bare + (cls === SNOW || cls === MUD || cls === BED ? 0.4 : 1) * gt * g) * 255;
   }
 
   // Call every frame with the camera position: brings tiles in and out and picks their detail.

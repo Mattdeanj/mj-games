@@ -100,7 +100,7 @@ export class Convoy {
       // not moving under power: work through the rig's own controls, the way a driver would
       this.stuckT += dt;
       if (this.stuckT > 1.5) {
-        if (v.tc !== "4L") v.setTC("4L"); else if (!v.rearLock) v.rearLock = true; else if (!v.frontLock) v.frontLock = true; else if (!v.sway) v.sway = true; else if (v.pressure < 2) v.pressure = 2;
+        if (v.tc !== "4L" && v.kit.ranges.indexOf("4L") >= 0) v.setTC("4L"); else if (!v.rearLock && v.kit.rl) v.rearLock = true; else if (!v.frontLock && v.canLock(true)) v.frontLock = true; else if (!v.sway && v.kit.sway) v.sway = true; else if (v.pressure < 2) v.pressure = 2;
         else { this.tries++; if (this.tries > 3 && !this.strap) { this.back = 2.0; this.charge = 2.5; this.tries = 0; } if (this.tries > 1) this.stuck = true; }
         this.stuckT = 0.6;
       }

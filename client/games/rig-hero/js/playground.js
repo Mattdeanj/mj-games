@@ -278,7 +278,7 @@ export class Playground {
       return h;
     };
   }
-  // The rally gate, the hill's lane signs, the tug of war pad's lines and the lamp heads and stars for the night.
+  // The rally gate, the hill's lane signs, the tug of war pad's lines.
   _extras() {
     const w = this.w, P = this.P, K = new Kit();
     { const [x, z] = P.rally[0]; for (const dz of [-5.5, 5.5]) { const y = w.height(x + 6, z + dz); K.cyl(0.14, 0.18, 5.4, x + 6, y + 2.7, z + dz, "#5a4632", 8); this.solid.push([x + 6, z + dz, 0.3]); }
@@ -288,28 +288,18 @@ export class Playground {
     { const T = P.pad, y = w.height(T.x, T.z) + 0.04, m = this._mat(new THREE.MeshBasicMaterial({ color: "#f2f2ee", polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
       for (const [dx, wd] of [[0, 0.5], [-6, 0.2], [6, 0.2]]) { const l = new THREE.Mesh(new THREE.PlaneGeometry(wd, T.hw * 2 - 2).rotateX(-Math.PI / 2), m); l.position.set(T.x + dx, y, T.z); this.group.add(l); } }
     this.group.add(K.mesh(this.matKit));
-    // stars, shown at night
-    const R = rnd(99), sp = []; for (let i = 0; i < 700; i++) { const a = R() * 6.2832, e = Math.asin(0.05 + R() * 0.95), r = 800; sp.push(Math.cos(a) * Math.cos(e) * r, Math.sin(e) * r, Math.sin(a) * Math.cos(e) * r); }
-    const sg = new THREE.BufferGeometry(); sg.setAttribute("position", new THREE.Float32BufferAttribute(sp, 3));
-    this.stars = new THREE.Points(sg, this._mat(new THREE.PointsMaterial({ color: 0xdfe8ff, size: 1.6, sizeAttenuation: false, fog: false, depthWrite: false }))); this.stars.visible = false; this.stars.frustumCulled = false; this.group.add(this.stars);
   }
-  // Night and day. The game's sky is built once, so this turns its lights and colours down and puts the lamps on.
+  // Night and day. The sky, the stars and the rig's own lamps are the game's (js/night.js, the same night every trail
+  // has); the Playground adds its four lamp heads and a brighter campfire.
   night(on, quiet) {
-    const g = this.g, sky = g.sky, scene = g.scene, L = g.view.light;
-    if (!this._day) {
-      const hemi = scene.children.find(o => o.isHemisphereLight), U = sky.dome.material.uniforms;
-      this._day = { hemi, sun: sky.sun.intensity, sunC: sky.sun.color.clone(), hk: hemi ? hemi.intensity : 0, z: U.uZ.value.clone(), h: U.uH.value.clone(), s: U.uS.value.clone(), fog: scene.fog.color.clone(), lc: L.sunCol.value.clone(), ls: L.sky.value.clone() };
-      this.lamps = []; const O = this.P.oval;
-      for (const [x, z] of [[-O.a, -(O.r + O.hw + 9)], [O.a, O.r + O.hw + 9], [-(O.a + O.r) * 0.55, 0], [(O.a + O.r) * 0.55, 0]]) { const l = new THREE.PointLight(0xfff0d0, 0, 420, 1.6); l.position.set(x, this.P.base + 26, z); this.group.add(l); this.lamps.push(l); }
-      this.beam = new THREE.SpotLight(0xfff4dc, 0, 90, 0.5, 0.6, 1.4); this.group.add(this.beam, this.beam.target);
-    }
-    const D = this._day, U = sky.dome.material.uniforms; this.isNight = !!on;
-    sky.sun.intensity = D.sun * (on ? 0.06 : 1); sky.sun.color.copy(on ? new THREE.Color("#9db4ff") : D.sunC); if (D.hemi) D.hemi.intensity = D.hk * (on ? 0.2 : 1);
-    U.uZ.value.copy(on ? new THREE.Color("#04060d") : D.z); U.uH.value.copy(on ? new THREE.Color("#141b2e") : D.h); U.uS.value.copy(on ? D.s.clone().multiplyScalar(0.1) : D.s);
-    scene.fog.color.copy(on ? new THREE.Color("#0b101b") : D.fog); L.sunCol.value.copy(on ? D.lc.clone().multiplyScalar(0.07) : D.lc); L.sky.value.copy(on ? D.ls.clone().multiplyScalar(0.12) : D.ls);
-    for (const l of this.lamps) l.intensity = on ? 2600 : 0; this.beam.intensity = on ? 900 : 0; this.stars.visible = !!on; this.glow.distance = on ? 40 : 22;
-    const sv = g.app.save; if (sv && !quiet) { sv.playNight = !!on; if (g.app.persist) g.app.persist(); }
+    const g = this.g; on = !!on;
+    if (!this.lamps) { this.lamps = []; const O = this.P.oval;
+      for (const [x, z] of [[-O.a, -(O.r + O.hw + 9)], [O.a, O.r + O.hw + 9], [-(O.a + O.r) * 0.55, 0], [(O.a + O.r) * 0.55, 0]]) { const l = new THREE.PointLight(0xfff0d0, 2600, 420, 1.6); l.position.set(x, this.P.base + 26, z); l.visible = false; this.group.add(l); this.lamps.push(l); } }
+    this.isNight = on; g.night.set(on, true);
+    for (const l of this.lamps) l.visible = on; this.glow.distance = on ? 40 : 22;
+    const sv = g.app.save; if (sv && !quiet) { sv.playNight = on; if (g.app.persist) g.app.persist(); }
     if (!quiet) g.hud.say(on ? "Night. The lamps are on and so are your lights." : "Day.", 3);
+    if (g.hud && g.hud.sync) g.hud.sync();
   }
   // A result worth keeping: best per rig, saved. lower: a time (less is better).
   _rec(id, val, lower, title, text) {
@@ -385,7 +375,6 @@ export class Playground {
         else if (Math.abs(mid - C.tug) > 6) { const mine = (x - c.veh.p[0]) * (mid - C.tug) > 0; hud.flash(mine ? "You win" : (c.remote ? c.name : c.rig.name) + " wins", "Tug of war"); C.tug = mid; } live = live || "Tug of war"; }
       else C.tug = null; }
     this.pz = z; this.live = live;
-    if (this.isNight) { const hd = v.heading(), fx = Math.sin(hd), fz = -Math.cos(hd); this.beam.position.set(x + fx * 1.2, v.p[1] + 0.3, z + fz * 1.2); this.beam.target.position.set(x + fx * 30, v.p[1] - 1.5, z + fz * 30); this.stars.position.copy(g.camera.position); }
   }
 
   // ---------------------------------------------------------------- the Go to list and the top-left box
@@ -517,7 +506,6 @@ export class Playground {
     this.group.traverse(o => { if (o.geometry) o.geometry.dispose(); }); this.group.removeFromParent();
     if (this.map) this.map.dispose();
     delete this.w.height;       // the world's own again
-    if (this._day) this.night(false, true);
     for (const t of this.tex) t.dispose(); for (const m of this.mats) m.dispose();
   }
 }
