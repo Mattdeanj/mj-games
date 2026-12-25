@@ -369,7 +369,11 @@ export class Vehicle {
       if (defl <= 0) { wh.contact = false; wh.N = 0; wh.Ft = 0; wh.Nu = 0; wh.cap = 0; wh.water = 0; wh.bPrev = undefined; continue; }
       wh.contact = true;
       { const dd = wh.bPrev === undefined ? 0 : Math.max(-4, Math.min(4, (best - wh.bPrev) / h - wh.zd)); wh.bPrev = best;
-        wh.Ft = Math.max(0, Math.min(wh.nStatic * TYRE_MAX, kt * defl + wh.ct * dd)); }
+        // A tyre can only push so hard: past TYRE_MAX times its resting load it folds (a square edge or a wall met at
+        // speed goes into it rather than throwing the rig), and the bump stop takes what is left, as it always did.
+        const cap = wh.nStatic * TYRE_MAX, soft = kt * defl + wh.ct * dd;
+        // a folded tyre is no spring: coming back out it returns only TYRE_BACK of what went in (a hard landing is spent, not bounced)
+        wh.Ft = soft <= cap ? Math.max(0, soft) : cap * (dd < 0 ? 1 - (1 - TYRE_BACK) * Math.min(1, -dd / TYRE_BACK_AT) : 1); }
       const cg = Math.min(best, this.travel + 0.2);
       wh.px = bpx + ux * cg; wh.py = bpy + uy * cg; wh.pz = bpz + uz * cg;
       // the faster the rig goes the wider the patch of ground the tyre answers to: at speed it rides over the small
@@ -473,9 +477,9 @@ export class Vehicle {
 
     // the hubs move: the tyre (and a rock under the axle, section 5b) pushes each one up, its spring and shock push it down
     for (const wh of W) {
-      wh.zd = Math.max(-12, Math.min(12, wh.zd + (wh.Nu + wh.lift - wh.Fh) / wh.um * h)); wh.c += wh.zd * h; wh.lift = 0;
-      const lo = -wh.ext, hi = this.travel + 0.1;      // full droop (a beam axle reaches a tyre down further as the other comes up) and metal to metal
-      if (wh.c < lo) { wh.c = lo; if (wh.zd < 0) wh.zd = 0; } else if (wh.c > hi) { wh.c = hi; if (wh.zd > 0) wh.zd = 0; }
+      wh.zd = Math.max(-12, Math.min(12, wh.zd + (wh.Nu + wh.lift - wh.Fh) / wh.um * h)); wh.c += wh.zd * h; wh.lift0 = wh.lift; wh.lift = 0;
+      const lo = -wh.ext, hi = this.travel + HUB_OVER;      // full droop (a beam axle reaches a tyre down further as the other comes up), and as far into the bump stop as it can be driven
+      if (wh.c < lo) { wh.c = lo; if (wh.zd < 0) wh.zd = 0; } else if (wh.c > hi) { wh.c = hi; if (wh.zd > 0) wh.zd = 0; const up = wh.Nu + wh.lift0; if (up > wh.Fh) wh.Fh = up; }      // metal to metal: what the tyre takes goes straight into the body
     }
 
     // ---- 3. drive: how much each tyre is asked to push
@@ -1111,7 +1115,7 @@ const CD = { "jeep-wrangler-jl": 0.454, "ford-bronco": 0.55, "suzuki-jimny": 0.5
 const CD_TYPE = { open: 0.62, suv: 0.48, pickup: 0.46, cyber: 0.34, sports: 0.34, f1: 0.92, rally: 0.46, pod: 0.6 };
 const RHO0 = 1.225, AIR_H = 8400;         // air at sea level (kg/m3) and the height (m) over which it thins by 1/e
 // The wheel as a thing with weight, width and spin, and the ground it marks (2026-12-25).
-const TYRE_SAG = 0.022, TYRE_ZETA = 0.08, TYRE_SOFT = 0.45, TYRE_MAX = 5;   // a 35's squash under its resting load (m), the carcass's damping, how much softer it is at crawl pressure, the most it can push (times its resting load)
+const TYRE_SAG = 0.022, TYRE_ZETA = 0.08, TYRE_SOFT = 0.45, TYRE_MAX = 5, TYRE_BACK = 0.3, TYRE_BACK_AT = 0.8;   // a 35's squash under its resting load (m), the carcass's damping, how much softer it is at crawl pressure, the most it can push (times its resting load)
 const TYRE_LEAN = 0.16;                    // the lean (rise over run across the tread) a tyre takes up in its sidewalls: about 9 degrees
 const TYRE_WRAP0 = 0.012, TYRE_WRAP_AIR = 0.9, TYRE_WRAP = 0.6;   // how far the tread gives over an edge (m), what airing down adds (times the squash), and how far the tyre settles into what it wraps
 const PATCH_MIN = 0.85;                   // grip left with only one shoulder of the tread down
@@ -1119,6 +1123,7 @@ const J_MAX = 900, SPIN_EB = 0.1, SPIN_LOSS = 20;   // most engine flywheel the 
 const TC_BITE = 0.3;                      // how far under the tyres' grip traction control goes while one is still spinning
 const STALL_T = 1.2;                      // seconds a clutch box can be leant on at a standstill before the engine stalls
 const RUT_KEEP = 0.6, RUT_MAX = 0.22;     // share of a tyre's sinking that stays in the ground, and the deepest a rut gets (m, times the ground's softness)
+const HUB_OVER = 1.2;                    // the bump stop is a spring that keeps getting firmer (as it always was here): past this much of it the hub is solid with the body, m
 const DIFF_HALF = 0.13;                   // half the width of a differential housing, m
 const FLOOR_UP = 0.18;                     // the cabin floor above the lowest point of the belly, m (the frame below it holds no water out)
 const CURRENT_K = 550;                    // water's push on a square metre at 1 m/s, N

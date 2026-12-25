@@ -2101,3 +2101,67 @@ The bake paints each soft zone into the tiles as a strip with straight sides and
   wheel tracks no longer stand in a row by themselves.
 A trail is done once (`meta.zonesBlended`): to do it again, restore its data from before. Moving a surface edge moves grip,
 so regrade with `FIX=1` afterwards. The pools keep their oval shape.
+
+## Wheels, axles and ground with physics of their own (owner, 2026-12-24)
+
+The owner asked what the driving model neglected, was given eleven items, and said: "Implement everything with fable
+except 6, 8, 9, and 10". Built: 1 wheel weight and spin, 2 real solid axles, 3 ground that changes, 4 tyre width,
+5 engine load, 7 water, 11 drag and gear weight. Declined, do not build unprompted: 6 transfer case binding, 8 taking
+ABS and traction control off old rigs, 9 brake fade, 10 winch load and angle.
+
+All of it is in `js/physics.js` and `js/world.js`; the check is `node tests/wheels-ground.mjs`
+("Wheels, axles and ground checks passed.").
+
+- **Wheels with weight and spin.** Each hub is its own mass (`wh.um`: tyre and wheel, plus a share of the axle on a
+  solid end) between the tyre's spring (`wh.kt`, `TYRE_SAG`) and the strut. The body feels the strut, the ground feels
+  the tyre. A spinning wheel has a flywheel (`wh.J`, plus the engine's reflected through gear and range, `J_MAX`), so
+  it takes time to spin up, keeps turning when the throttle shuts and brings its speed back to the ground on landing.
+- **Solid axles.** On a solid end the differential hangs from the two hubs (`this.axle`, `this.axDrop`, section 5b),
+  not from the body. A suspension lift no longer raises it: only taller tyres (or portals) do. When it lands on a rock
+  the axle carries weight and the tyres beside it go light. Independent ends keep the body-mounted point.
+- **Ground that changes.** `World` keeps ruts on a sparse grid (`press`, `rutAt`, `fill`, `restore`; `RUT_CELL`).
+  Soft ground is pressed into ruts that the next tyre runs in more easily (`RUT_KEEP`, `RUT_MAX`); a spinning tyre
+  digs its own hole and it stays. Traction boards and the shovel fill the hole in. About half the smaller trail rocks
+  are loose (`LOOSE_SHARE`, by weight under `LOOSE_KG`): a tyre or the belly can shove them (`World.shove`), and
+  `Rocks.sync` redraws them. A restart of the trail puts everything back (`World.restore`).
+- **Tyre width.** The contact is read on three rows across the tread (`this.tw`): `wh.patch` is how much of the
+  width is on the ground, `wh.side` which edge. A tyre half on a ledge has less grip (`PATCH_MIN`), and an aired-down
+  tyre wraps further over an edge (`TYRE_WRAP_AIR`).
+- **Engine load.** Low range follows the engine's own curve (`js/gearbox.js`, `pull`). A clutch gearbox lugged at full
+  load with the rig held still stalls (`STALL_T`, event `stall` with `why: "lug"`); automatics and electric rigs do
+  not. Power falls with altitude on real trails (`AIR_H`, `this.thin` by induction: carburettor most, turbo little,
+  electric none) and the screen says so once above about a tenth lost.
+- **Water.** Tyres and the body below the floor float (`FLOOR_UP`), so a light rig in deep water loses grip and can
+  drift; `World.flowAt` gives each creek pool a current from the fall of the ground along it (`FLOW_MIN`, `FLOW_MAX`),
+  which pushes on what is under water (`CURRENT_K`).
+- **Drag and weight.** Each rig has its own drag coefficient (`CD`, `CD_TYPE`) and frontal area from its size, and
+  air thins with height. Every gear card has a weight and a place (`GEAR_LOAD`): a rooftop tent raises the centre of
+  gravity, skid plates lower it, a winch moves weight forward.
+
+Hard hits: a tyre pushes at most `TYRE_MAX` times its resting load, then folds and gives back only `TYRE_BACK` of
+it; the hub then works into the bump stop as far as `HUB_OVER`, as the wheel always did here. A hard stop at the end
+of the suspension's travel was tried and turned the arena's mound into a wall, and a tyre with no limit threw the
+truck off the crushed cars, so leave these three alone without running `tests/arena.mjs`.
+
+After this change the obstacle grades were resized with `FIX=1 node tools/rig-hero/obstacles-grade.mjs` (heights
+only; 140 of 140 hold). The crawl limit moved by roughly a tenth, mostly because a beam axle's differential now
+catches. The tool and the tests start every drive from untouched ground (`World.restore`): ruts and moved rocks left
+by one test drive change the next.
+
+`tests/arena.mjs` now takes the turning circle from distance travelled per radian on clear floor. Its old measure ran
+a full circle into the row of cars, and where the truck hung up decided the number (on the old physics too).
+
+Creek current is kept to wading speed (`FLOW_MAX` 1.3 m/s). At 2.4 m/s a grade 2 crossing that runs along its
+creek (Bighorn Crossing) stopped the Wrangler and carried it into deep water.
+
+Choices the owner has not confirmed: the drag coefficients (from memory of published figures, not looked up), the gear
+weights, how many rocks are loose and how heavy, the stall rule, altitude loss by induction type, and the creek
+current being worked out from the terrain rather than from real flow data.
+
+Not done: the water does not look like it flows; ruts show only through the existing tyre track marks and the
+lowered ground under the wheel, the terrain mesh itself is not re-shaped; nobody has driven it on a phone.
+Measured and not chased: a Nordschleife lap by the test driver is 2% slower (859 s against 840 s) and brushes the
+barriers more often (345 ticks against 119); cornering grip on flat tarmac is unchanged. The Grave Digger flies a
+little higher off the mound than before.
+Known and left alone: a rig with a roll cage parked across a slope past about 37 degrees is turned over by the cage
+logic (it did the same before).

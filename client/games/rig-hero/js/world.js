@@ -33,7 +33,7 @@ const CARVE = 0.42;
 // Ground that changes (2026-12-25): ruts and loose rocks.
 const RUT_CELL = 0.2, RUT_N = 20, RUT_BLOCKS = 1200;      // a rut square (m), squares to a 4 m block, most blocks kept (the oldest goes first)
 const LOOSE_KG = 170, LOOSE_SHARE = 0.55, LOOSE_MU = 0.8, LOOSE_ROLL = 0.22, LOOSE_REACH = 0.9, LOOSE_SPEED = 0.7;      // rocks lighter than this can be loose, this share of them are; rock on ground grip; how far one can go (m) and how fast (m/s)
-const FLOW_MIN = 0.012, FLOW_MAX = 2.4, F2 = [0, 0];      // a creek needs this much fall along it to run; the fastest it runs (m/s)
+const FLOW_MIN = 0.012, FLOW_MAX = 1.3, F2 = [0, 0];      // a creek needs this much fall along it to run; the fastest it runs (m/s)
 export const BANK_MAX = 0.06, BANK_GAIN = 7, BANK_KAR = 0.22, BANK_EASE = 2.4, KERB_W = 0.9, KERB_H = 0.05;
 export class World {
   constructor(meta, loadBytes) {
@@ -178,7 +178,7 @@ export class World {
         const long = w.rz >= w.rx, lx = long ? -w.s : w.c, lz = long ? w.c : w.s, R = Math.max(w.rx, w.rz), r = Math.min(w.rx, w.rz);
         const h1 = this.ground(w.x + lx * R * 1.1, w.z + lz * R * 1.1), h0 = this.ground(w.x - lx * R * 1.1, w.z - lz * R * 1.1), fall = (h0 - h1) / (2.2 * R);
         if (!this.nearTile(w.x, w.z)) return null;      // its ground is not in yet: ask again
-        w.flow = R / r < 1.25 || Math.abs(fall) < FLOW_MIN ? null : [lx * Math.sign(fall), lz * Math.sign(fall), Math.min(FLOW_MAX, 0.5 + 6 * Math.sqrt(Math.abs(fall)))];
+        w.flow = R / r < 1.25 || Math.abs(fall) < FLOW_MIN ? null : [lx * Math.sign(fall), lz * Math.sign(fall), Math.min(FLOW_MAX, 0.3 + 3 * Math.sqrt(Math.abs(fall)))];
       }
       if (!w.flow) return null;
       const k = w.flow[2] * (1 - q * q); F2[0] = w.flow[0] * k; F2[1] = w.flow[1] * k; return F2;      // fastest in the middle of the stream, still at the banks
