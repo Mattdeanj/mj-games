@@ -153,6 +153,7 @@ export class Jobs {
     let x = seed || (Math.random() * 2 ** 31) | 0 || 1; const rnd = this.rnd = () => { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; return ((x >>> 0) % 100000) / 100000; };
     // who is stuck: real off-road rigs, never your own, no two the same on one trail
     const pool = RIGS.filter(r => !r.off && !r.more && !r.pod && r.id !== g.rig.id), want = g.app.params.get("stuck");
+    if (RIG[want]) { const k = pool.indexOf(RIG[want]); if (k >= 0) pool.splice(k, 1); }      // picked by the link: not drawn a second time
     this.list = jobSpots(w, rnd).map((s, i, all) => {
       const rig = (i === 0 && RIG[want]) || pool.splice(Math.floor(rnd() * pool.length), 1)[0] || RIG["jeep-wrangler-jl"];
       return { s, rig, level: Math.min(3, 1 + Math.round(i * 2 / Math.max(1, all.length - 1)) + (all.length === 1 ? 1 : 0)), state: "", t: 0, hooks: 0, resets: 0, pulled: 0, side: rnd() < 0.5 ? -1 : 1, turn: (rnd() - 0.5) * 0.9, score: null };
