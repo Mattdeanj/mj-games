@@ -2124,7 +2124,7 @@ Nine weak spots from a review of the game at the Medium setting (what a phone ge
   leaf litter there (`RH_WOODS`).
 - Water (`buildWater`): shallow and clear at a wandering shoreline, dark in the middle, calm ripples, the bank mirrored
   along the edge. Mud in the ground shader is smoother, with flat puddles that take the sky.
-- Weather on the ground: falling snow lies on level ground, plants and stones (`light.snow`, `SNOWFALL`); it is looks
+- Weather on the ground: falling snow lies on level ground, plants and stones (`light.snow`, `SNOWFALL`); this changes looks
   only, grip is unchanged. Rain puddles have a dark wet rim and rings from the drops (`light.time`).
 - Dust and spray (`Particles`): puffs are ragged, each its own shape (`aSeed`), small thrown things are solid and lit from
   above, and all of it takes the colour of the day's light (`uTint`). Dust is a stream of small puffs and next to none at
