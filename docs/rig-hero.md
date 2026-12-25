@@ -495,7 +495,11 @@ The owner wants no breaks or damage, so no card may depend on something failing.
   drags less the faster the tyre rolls, mud and snow drag more with speed, and deep water takes weight off the tyres.
   Rock keeps `drop` 0.15: lowering it changed lines enough to fail two Rubicon obstacles in `tests/obstacles.mjs`.
 - HUD: the progress box is one line and a thin bar with a Skip button (`game.skipAhead`, key O) that sets the rig down before
-  the next obstacle. With a convoy rig, Jump to convoy (`game.jumpToConvoy`, key L) sets it down behind that rig; obstacles
+  the next obstacle. At or inside an obstacle Skip goes on to the one after (owner, 2026-12-25: "instead of being forced to
+  pass it"), and from the last one to just past it. The bar itself takes touches (`game.skipTo(i)`): the marker nearest the
+  finger, named in the hint while the finger is down, and lifting goes there, ahead or back; sliding off the bar calls it
+  off. Going back keeps what was conquered and makes the skipped ones ahead again. `node tests/skip.mjs` checks all of it
+  with taps on phone screens ("Skip check passed."). With a convoy rig, Jump to convoy (`game.jumpToConvoy`, key L) sets it down behind that rig; obstacles
   jumped over count as skipped, not conquered.
 - Rigs without the detailed model rebuild are greyed out on the rig screen and in the convoy picker: `DETAILED` in
   `js/rigs.js` lists the finished ones (add a rig's id when its `-close.glb` lands). A `?rig=` link still loads any rig.
