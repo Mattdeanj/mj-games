@@ -17,6 +17,8 @@ export const CRAWL_MS = [0.67, 1.34, 2.24];
 // by SOFT_FAST m/s it is riding on top.
 export const SOFT_SLOW = 1.5, SOFT_FAST = 5.5, SOFT_SETTLE = 0.15;
 export const LOCK_STEER = [0.7, 0.86];  // share of full steering lock a locked axle leaves: front, rear (both locked: the two multiplied)
+const SCRUB_HELD = 0.9;                 // how much of that gives way once the wheel is held hard over on even ground: the inside tyres have broken loose and go on scrubbing
+const SCRUB_TILT = [0.985, 0.995];      // and only near level (nothing past 10 degrees of lean or climb, all of it below 6): on a climb a locked rig holds its line
 export const LOCK_SCRUB = [3.6, 1.1];   // how hard a locked axle fights a turn: front, rear (share of its tyre grip times half the track)
 export const BASE_GAS = 0.18, BASE_MS = [2.24, 4.47];      // the pedal's first touch, and the pace it holds in low and high range (5 and 10 mph)
 export const SWAY_AUTO_MS = 20.1, TURN_ASSIST_MS = 5.4;
@@ -978,8 +980,8 @@ export class Vehicle {
     // widens the turn. The front costs most, since those are the wheels being steered. Loose ground lets the tyres slip
     // and takes most of the fight away.
     if ((this.frontLock || this.rearLock) && Math.abs(this.fwdSpeed) > 0.15) {
-      let cap = 0;
-      for (let a = 0; a < 2; a++) { const L = W[a * 2], R = W[a * 2 + 1]; if ((a ? this.rearLock : this.frontLock) && L.contact && R.contact) cap += Math.min(L.mu * L.N, R.mu * R.N) * this.halfTrack * (a ? LOCK_SCRUB[1] : LOCK_SCRUB[0]); }
+      let cap = 0; const ease = 1 - SCRUB_HELD * this.held * Math.max(0, Math.min(1, (this.upY - SCRUB_TILT[0]) / (SCRUB_TILT[1] - SCRUB_TILT[0])));
+      for (let a = 0; a < 2; a++) { const L = W[a * 2], R = W[a * 2 + 1]; if ((a ? this.rearLock : this.frontLock) && L.contact && R.contact) cap += Math.min(L.mu * L.N, R.mu * R.N) * this.halfTrack * (a ? LOCK_SCRUB[1] : LOCK_SCRUB[0]) * ease; }
       wy -= Math.max(-cap, Math.min(cap, wy * cap / 0.12)) / this.Iy * h;
     }
     // Stability control (with the other road manners, above a jog): when the rig turns faster than the steering asks,

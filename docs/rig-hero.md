@@ -2561,8 +2561,18 @@ driven with a Wrangler, a Jimny and an F-150 Raptor R. Unlocked in 4H, 37, 26 an
 - **A hint before each hairpin** (`hairpins()` and `beforeBend()` in `js/coach.js`): unlock, if a locker is in; otherwise, for a bend tight for this rig, turn assist, or
   for a switchback too sharp to make in one go, swing wide or back up. Those two at most four times a drive. With the lockers left in the test driver makes 0 or 1 of 47 on
   three trails; doing what the hint says, about 30. The rest are the switchbacks that turn 90 degrees in 4 m, which take a three-point turn in life too.
-- **Tried and left out:** a tighter circle with the lockers in. It is 43 m across for a Wrangler with both in (10 m open; an older note here says 16 to 18). Every version
-  that narrowed it moved two to twelve rated obstacles off their grade, because a locked rig holds its line there by the same force. It is on the backlog.
+- **The circle with the lockers in** (hourly run 32). It was 43 m for a Wrangler with both in, 10 m open. The scrub (`LOCK_SCRUB`) now gives way by `SCRUB_HELD` (0.9)
+  once the wheel is held hard over (`this.held`), and only within `SCRUB_TILT` of level: past 10 degrees of lean or climb nothing has changed, because there a locked rig
+  holds its line by the same force. Without that tilt limit 11 of 140 obstacles moved off their grade; with it 4, which were resized.
+
+  | circle, m | open | rear | front | both |
+  |---|---|---|---|---|
+  | Wrangler, before | 10.2 | 14.5 | 36.4 | 42.6 |
+  | Wrangler, now | 10.2 | 12.8 | 14.8 | 19.4 |
+  | Jimny, now | 7.5 | 9.6 | 11.3 | 15.8 |
+  | Raptor R, now | 13.2 | 16.3 | 19.2 | 24.9 |
+
+  A hairpin still wants the lockers out: with both left in the test driver makes none of 25 on Black Bear Pass, as before.
 - Check: `node tests/hairpins.mjs`.
 
 ## A convoy rig that keeps up (`js/convoy.js`; hourly run 25, 2026-12-25)
