@@ -1397,6 +1397,22 @@ sticks; keys are untouched). Full lock is still at the end of the pad.
 The wheel diagram in the readout was too faint on a phone: a wheel in the air is now ringed in amber, a spinning one
 glows red, and the diagram is 30 by 36 px (was 26 by 32). Not checked: a real thumb on a real phone.
 
+## Set down where it can stand
+
+Hourly run 18. Check: `node tests/set-down.mjs [trails] [metres between spots]` ("Set-down check passed."; all trails at the default
+120 m take a few minutes on one core).
+
+Retry, Skip, Back to trail and catching up used to put the rig on the trail's line at one fixed spot. On real ground a few of those
+spots are sidehills or slabs a parked rig slides off or rolls over on, and pressing the key again did the same. `setDown` in
+`js/set-down.js` tries the spot with the brakes on (the 1.5 s of settling there always was, and up to 2.5 s more if the rig is still
+moving) and goes to the next one along if it slides 0.35 m or leans past 37 degrees. Retry and Skip only look back from the obstacle,
+so nothing of it is skipped; "set down just past" only looks ahead. If no spot within 20 m will do, it is the least bad one.
+
+23,448 set-downs, three rigs, 23 trails, every 40 m and before every obstacle: 61 slid or rolled before, 0 after. Most moved 0 to 4 m,
+the furthest 12 m (Hell's Revenge). A Skip takes 12 ms in a browser here. The convoy rig is set down the same way. Not changed: recovery
+jobs' stuck rigs, the arena, the drag strip and the Playground, which have their own places. It tries spots with whatever
+physics the game has, so it should carry over to the new wheels and axles; rerun the check then.
+
 ## Where the thumb lands
 
 Hourly run 17. Check: `node tests/thumb.mjs` ("Thumb check passed."). The thumb is made up; no real one has been recorded.

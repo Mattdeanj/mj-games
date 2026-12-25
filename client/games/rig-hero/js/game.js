@@ -12,6 +12,7 @@ import { Jobs } from "./recovery-jobs.js";
 import { RemoteRig, pack, SEND_HZ } from "./remote.js";
 import { Pace } from "./pace.js";
 import { Feel } from "./feel.js";
+import { setDown } from "./set-down.js";
 import { leanHud } from "./hud-lean.js";
 import { Grime } from "./grime.js";
 import { Gadgets } from "./gadgets.js";
@@ -151,20 +152,18 @@ export class Game {
     return this;
   }
 
-  _spawn(s, keepConvoy) {
+  // way: which way along the trail it may move the spot if a rig cannot stand on it (set-down.js)
+  _spawn(s, keepConvoy, way = 0) {
     this.feel.reset();
     if (this.drag) return this.drag.stage();            // the strip lines its rigs up side by side on the start line
     if (this.arena) return this.arena.stage();
     const w = this.world, o = {}, c = this.convoy;
     // with a convoy rig the two start a few lengths apart, the leader in front
     if (c && !c.remote && !c.isJob && c.mode !== "lead" && !keepConvoy) s = Math.max(s, 12);
-    w.pathAt(s, o);
-    this.veh.place(o.x, o.z, Math.atan2(o.hx, -o.hz));
     this.veh.winch = null; this.veh.strap = null; this.veh.push = null; this.aim = false; w.boards.length = 0; this.railIn = undefined;
-    if (c && !c.remote && !keepConvoy) c.place(c.mode === "lead" ? s + 13 : s - 11);
+    s = setDown(w, this.veh, s, way); w.pathAt(s, o);      // tried out, and settled on its springs
+    if (c && !c.remote && !keepConvoy) c.mode === "lead" ? c.place(s + 13, 1) : c.place(s - 11, -1);
     this.pi = w.nearestOnPath(o.x, o.z); this.s = w.ns; this.camYaw = this.veh.heading();
-    // let it settle on its springs
-    for (let i = 0; i < 90; i++) this.veh.step(1 / 60, { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true });
     this.veh.events.length = 0; this.veh.damage = this._keepDamage || 0;
   }
 
@@ -525,7 +524,7 @@ export class Game {
     // a third call at the same spot sets the rig down just past it, so nothing on the real ground can end a run
     this._resetN = Math.abs(this.s - (this._resetS ?? -99)) < 15 ? (this._resetN || 0) + 1 : 0; this._resetS = this.s;
     const past = !toCheckpoint && this._resetN >= 2; if (past) this._resetN = 0;
-    this._spawn(toCheckpoint ? this.checkS : past ? Math.min(this.world.length - 10, this.s + 10) : Math.max(0, this.s - 6));
+    this._spawn(toCheckpoint ? this.checkS : past ? Math.min(this.world.length - 10, this.s + 10) : Math.max(0, this.s - 6), false, past ? 1 : 0);
     this.hud.sync(); this.hud.say(past ? "Spotted through: set down just past the obstacle." : free ? "Towed back to the trail." : "Back on the trail. 30 seconds added.", 3);
   }
   // Another go at the obstacle you are in: back to its start, no time added, and it still counts as conquered if this one is clean.
@@ -541,7 +540,7 @@ export class Game {
     const ob = this.retryOb(); if (!ob || this.done || this.busy > 0) return;
     if (ob !== this.world.obstacles[this.obNext]) { this.obNext--; this.obState[this.obNext] = undefined; this.retries = 0; if (this.convoy && this.convoy.strap) this.convoy.unstrap(); }
     this.retries = (this.retries || 0) + 1; this.obHelp = false; this.obIn = 0; this.obLane = 0;
-    this._spawn(Math.max(0, ob.s0 - 9)); this.hud.sync(); this.hud.say("Back at the start of " + ob.name + ". Attempt " + (this.retries + 1) + ".", 3); this._click();
+    this._spawn(Math.max(0, ob.s0 - 9), false, -1); this.hud.sync(); this.hud.say("Back at the start of " + ob.name + ". Attempt " + (this.retries + 1) + ".", 3); this._click();
   }
   // Skip the plain driving: set down at the start of the next obstacle. No time added.
   skipAhead() {
@@ -552,7 +551,7 @@ export class Game {
     if (!ob) { this.hud.say("No obstacles left. The trail end is ahead."); return; }
     if (this.s > ob.s0 - 14) { this.hud.say(ob.name + " is right here."); return; }
     if (this.convoy && this.convoy.strap) this.convoy.unstrap();
-    this._spawn(Math.max(0, ob.s0 - 10)); this.hud.sync(); this.skipped = true; this.hud.say("Skipped ahead to " + ob.name + ". This run will not count as a time.", 3.5); this._click();
+    this._spawn(Math.max(0, ob.s0 - 10), false, -1); this.hud.sync(); this.skipped = true; this.hud.say("Skipped ahead to " + ob.name + ". This run will not count as a time.", 3.5); this._click();
   }
   // Catch up with the convoy rig wherever it has got to: set down right behind it.
   // The Tumbler's jet flame: a pale core inside an orange plume, at the nozzle, lit while the jet is.
