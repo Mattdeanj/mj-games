@@ -89,7 +89,9 @@ export class Hud {
     const man = this.act.manual = game.veh.ev ? null : key("Manual", "Shift the gears yourself: the shifter comes on screen. The clutch works itself.", "I"); if (man) { man.onclick = () => this.shifter.toggle(); acts.prepend(man); }      // first in the row, so it is always in reach on a phone
     // night is something the driver switches on, never something that happens by itself
     const nt = this.act.night = key("Night", "Switch between day and night. At night the rig's lights are what you see by.", "0"); nt.onclick = () => game.toggleNight(); nt.hidden = !!game.arena; acts.append(nt);      // the arena has its own lights and picks its own hour
-    const cam = key("Camera", "Change the view", "C"); cam.onclick = () => game.nextCamera(); acts.append(cam);
+    // Camera sits right after Manual: on a phone the row slides, and a key at its far end goes out of sight whenever
+    // another appears (Retry obstacle, at an obstacle: just when the driver wants to look at the rig behind)
+    const cam = this.act.camera = key("Camera", "Change the view", "C"); cam.onclick = () => game.nextCamera(); if (man) man.after(cam); else acts.prepend(cam);
     // the gear keys fold away too, behind one small key, and the choice is remembered
     const fold = this.actsFold = key("▾", "Hide these keys"); fold.classList.add("acts-fold"); fold.onclick = () => this.showActs(); acts.append(fold);
     right.append(acts, feet); root.append(left, right); this.showActs(!game.settings.hideActs, true);

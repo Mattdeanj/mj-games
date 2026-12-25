@@ -1988,6 +1988,10 @@ with the four wheels (the owner asked for the two to be one box).
 `node client/games/rig-hero/tests/hud-overlap.mjs [scene or screen]` opens a drive for each kind of rig and measures every
 pair of controls in every combination of shown and hidden, on phones (upright, on the side, inside the Claude app, with
 a notch), iPads and a desktop; `SHOTS=dir` saves pictures of what fails. Run it after any change to the driving screen.
+It also checks that the two hide keys (rig controls, gear keys) and Camera are in sight and take a touch (the owner,
+2026-12-25: the gear keys' hide key had gone, and Camera went at obstacles). The gear keys slide inside their box on a
+phone, so a key at the far end can vanish without overlapping anything: on a phone on its side the hide key has a strip
+of its own at the right of the box, and Camera sits right after Manual, ahead of the keys that come and go.
 
 ## Monaco Grand Prix (trail `k5`; owner, 2026-12-24: "to the same standard of the other 2 tracks")
 
