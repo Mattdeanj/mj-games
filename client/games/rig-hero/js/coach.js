@@ -3,12 +3,12 @@
 import { MODES, SURFACES, SAND, MUD, SNOW } from "./surfaces.js";
 
 export class Coach {
-  constructor() { this.stuckT = 0; this.slowT = 0; this.said = []; this.at = null; this.from = null; }
+  constructor(rests = true) { this.rests = rests; this.stuckT = 0; this.slowT = 0; this.said = []; this.at = null; this.from = null; }
   // Watches the pedal and the rig. Stuck is standing still with the pedal down, or rocking and slewing about on one spot.
   watch(dt, v, drive, busy) {
     const on = Math.abs(drive) > 0.35 && !busy, x = v.p[0], z = v.p[2];
     this.stuckT = on && Math.abs(v.fwdSpeed) < 0.35 ? this.stuckT + dt : Math.max(0, this.stuckT - dt * 2);
-    if (!this.from || Math.hypot(x - this.from[0], z - this.from[1]) > 1.5) { this.from = [x, z]; this.slowT = 0; } else if (on) this.slowT += dt;
+    if (!this.from || Math.hypot(x - this.from[0], z - this.from[1]) > 1.5) { this.from = [x, z]; this.slowT = 0; } else if (on) this.slowT += dt; else if (this.rests && !busy && Math.abs(drive) < 0.05) this.slowT = Math.max(0, this.slowT - dt);      // (off the pedal it winds down: a rig parked and revved now and then is not stuck. Not for the convoy rig: it stops to wait for you in the middle of being stuck, and was left behind twice as often)
     if (this.at && Math.hypot(x - this.at[0], z - this.at[1]) > 8) { this.at = null; this.said.length = 0; }      // a new place: nothing has been tried here yet
   }
   get stuck() { return Math.max(this.stuckT, this.slowT - 5); }
