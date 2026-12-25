@@ -729,10 +729,10 @@ export function rubberOn(material, trackMap) {
 }
 
 // ---------------------------------------------------------------- trail markers
-function banner(text, sub, color, size = 58) {
+function banner(text, sub, color, size = 58, ink = "#1b1c1e") {
   const c = document.createElement("canvas"); c.width = 512; c.height = 128; const g = c.getContext("2d");
   g.fillStyle = color; g.fillRect(0, 0, 512, 128); g.fillStyle = "rgba(0,0,0,.25)"; g.fillRect(0, 0, 512, 10); g.fillRect(0, 118, 512, 10);
-  g.fillStyle = "#1b1c1e"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = "700 " + size + "px Georgia, serif"; g.fillText(text, 256, 52, 490);
+  g.fillStyle = ink; g.textAlign = "center"; g.textBaseline = "middle"; g.font = "700 " + size + "px Georgia, serif"; g.fillText(text, 256, sub ? 52 : 66, 490);
   g.font = "600 30px Georgia, serif"; g.fillText(sub, 256, 98);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
@@ -760,6 +760,18 @@ export class Markers {
       const g = new THREE.Group(), p = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 2.6, 6), post); p.position.set(x, y + 1.15, z); p.castShadow = true; g.add(p);
       const b = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.85), new THREE.MeshBasicMaterial({ map: banner(ob.name.toUpperCase().slice(0, 24), sub, ob.rating >= 4 ? "#d9783f" : "#d8c9a3", 44), side: THREE.DoubleSide }));
       b.position.set(x, y + 2.3, z); b.rotation.y = Math.atan2(-o.hx, -o.hz); g.add(b);
+      this.group.add(g);
+    }
+    // a brown park sign where a real landmark is beside the trail: its name, and which way and how far if it is off the line
+    // (`meta.marks`, from tools/rig-hero/obstacles-real.mjs). Set clear of an obstacle's own sign.
+    for (const mk of m.marks || []) {
+      const o = {}; let s = mk.s; for (const ob of world.obstacles) if (s > ob.s0 - 16 && s < ob.s1 + 6) s = ob.s0 - 16;
+      world.pathAt(Math.max(24, s), o);
+      const d = 4.6 * mk.side, x = o.x - o.hz * d, z = o.z + o.hx * d, y = world.height(x, z), ft = Math.round(mk.off * 3.281 / 10) * 10;
+      const far = mk.off < 12 ? "" : mk.side > 0 ? ft + " FT  →" : "←  " + ft + " FT";
+      const g = new THREE.Group(), p = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 2.2, 6), post); p.position.set(x, y + 0.95, z); p.castShadow = true; g.add(p);
+      const b = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 0.7), new THREE.MeshBasicMaterial({ map: banner(mk.name, far, "#5b3d26", 50, "#f3ead6"), side: THREE.DoubleSide }));
+      b.position.set(x, y + 1.95, z); b.rotation.y = Math.atan2(-o.hx, -o.hz); g.add(b);
       this.group.add(g);
     }
     // painted dashes on rock, as on the slickrock trails; small cairns elsewhere

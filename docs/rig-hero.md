@@ -26,7 +26,7 @@ the drive. So the ground is never altered where it was surveyed.
   test with its own name. `tools/rig-hero/obstacles.py` plans them: staircases of ledges, one tall "waterfall" ledge,
   boulder fields, V-notches, off-camber slabs, humps, squeezes, and mixes with water, mud, sand or snow. Real obstacle
   names are used where a trail has them (`REAL` in that file, with sources), in their real order, but the spot is
-  chosen by rule, not surveyed. Invented names are unique across the game (`obstacle-names.json`). The shapes are
+  chosen by rule, not surveyed, except where "Real places" below moved it. Invented names are unique across the game (`obstacle-names.json`). The shapes are
   exact height functions (`World.featAdd`) that `Rocks` in `scenery.js` also draws. `meta.obstacles` feeds the
   progress bar: next obstacle and distance, ticked off when passed without Back to trail.
   `node tests/obstacles.mjs <trail> [rig] [gear,gear]` sends the autopilot at each obstacle on its own.
@@ -2137,3 +2137,37 @@ The bake paints each soft zone into the tiles as a strip with straight sides and
   wheel tracks no longer stand in a row by themselves.
 A trail is done once (`meta.zonesBlended`): to do it again, restore its data from before. Moving a surface edge moves grip,
 so regrade with `FIX=1` afterwards. The pools keep their oval shape.
+
+## Real places: obstacles where they are, and landmark signs (hourly run 15, 2026-12-24)
+
+`node tools/rig-hero/obstacles-real.mjs [trail]` works on the baked `meta.json`, no bake needed. It moves an obstacle with its
+shapes, its rocks and the broken rock beside it; run `obstacles-grade.mjs` with `ONLY=` on the moved ones after.
+
+- Where from: OpenStreetMap points (© OpenStreetMap contributors, ODbL), turned into the trail's UTM metres. Done that way, mapped
+  points on the Rubicon land 1 to 3 m from our line. A flat degrees-to-metres sum is 450 m out at the far end: do not use one.
+- Metres along the trail, before and after:
+
+| Trail | Obstacle | Was | Now | Known from |
+| --- | --- | --- | --- | --- |
+| Rubicon | Walker Hill | 5,091 | 3,309 | a mapped point |
+| Rubicon | Little Sluice | 9,095 | 5,035 | mapped: between the two ends of its bypass |
+| Rubicon | Granite Slab | 13,843 | 5,915 | order only |
+| Rubicon | Big Sluice | 18,374 | 9,450 | between Buck Island's dam and the Rubicon River bridge |
+| Rubicon | Cadillac Hill | 22,550 | 13,105 | the climb from Rubicon Springs to Observation Point |
+| Black Bear Pass | The Steps | 9,757 | 10,240 | a mapped point, 24 m before |
+| Poison Spider | The Waterfall | 2,324 | 3,906 | a guide's mile 2.3 |
+| Poison Spider | The Wedgie | 10,319 | 4,660 | a guide's mile 2.8 |
+
+- So the Rubicon's hard part is now its first eight miles, as it is, and the run out to Tahoe is easy.
+- Cadillac Hill is a five again (new ground let it be sized to one). The Steps came out a two: the surveyed ground there drops 18
+  degrees beside a cliff, and ledges tall enough to stop 35s rolled the rig off it. The exposure is the test, as in life.
+- The Steps starts 24 m late on purpose: a rig set down by Retry on the sidehill before the mapped point slid and rolled.
+- `meta.marks`: 36 landmarks on 13 trails from `tools/rig-hero/landmarks.json`, as brown signs beside the trail with the way and the
+  distance if they are off it (`Markers` in `js/scenery.js`). No pop-ups.
+- Not placed: Pritchett Canyon, Fins and Things, Dusy Ershim and Cleveland Rock (no open source gives a spot). Holy Cross's French Creek
+  is water in the baked tiles, so moving it takes a bake; the mapped stream meets the trail at 4,094 and 4,312 m, ours is at 761.
+- Cost: the scripted Wrangler on 35s now fails to drive two spots on the whole Rubicon (Blacksmith's Gap and Big Sluice), none before.
+  Big Sluice is a five and should stop it. The Gap was not touched and passes when driven by itself.
+
+Also measured, nothing changed: 12 rigs at up to 30 mph down 14 stretches each of eight trails. None rolled or spun except where the script
+drove flat out into a rated obstacle.

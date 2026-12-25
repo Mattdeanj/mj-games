@@ -53,7 +53,9 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 - [x] Lap timing with sectors on the circuits (run 12): each named part of the lap is timed, the note under the next part's name
   gives the split and the gap to your best lap, the finish sheet counts fastest parts and the ideal lap. A ghost car is
   not built (the owner did not pick ghost runs).
-- [ ] Real positions for the named obstacles on trails other than Hell's Revenge.
+- [x] Real positions for the named obstacles, where an open source gives one (2026-12-24, see "Real places" in `docs/rig-hero.md`):
+      eight moved on the Rubicon, Black Bear Pass and Poison Spider; 36 landmark signs.
+- [ ] Holy Cross: French Creek is 3.5 km from the real crossing; it is water, so it needs a bake.
 
 ## 4. Vehicles
 - [ ] The models built by loft (see `chatgpt-rigs-prompt.md` in the project files) are waiting for a redo by ChatGPT;
@@ -80,3 +82,4 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 - 2026-12-24 17:00 Denver, run 12: measured pavement on the drag strip first (8 rigs; 60 to 0 mph: Wrangler 43.8 m, GT3 RS 31.9 m, RB1 29.1 m; full lock at 60 mph: Wrangler 0.79 g, Jimny 0.72 g, GT3 RS 1.26 g, RB1 1.77 g): all near real figures, nothing changed there. Built split times on circuits (`Game._split`, `save.sect`, `save.best[trail].splits`). Checked with three scripted Le Mans laps (splits, gap to best, sheet row), mechanics, syntax, tsc.
 - 2026-12-24 18:52 Denver, run 13 (first on Opus 5.6): camera and phone steering at speed. Chase distance at 140 mph 19.7 to 10.4 m (10.4 parked); the thumb lane change at 70 mph in a Wrangler 0.14 to 0.26 g, with a Calm, Normal, Quick setting. Checks: new `tests/camera.mjs`, rig card, gamepad, obstacles t34, all-trails t34, recovery jobs, arena (its score check raced a late award, fixed), syntax, tsc.
 - 2026-12-24 19:52 Denver, run 14: the Playground regraded with the trail test driver. Locked 35s against a built Wrangler, before: Widowmaker 2 of 3 and 3 of 3, The Vise 2 of 3 and 0 of 3 (40s rolled every time), Boulder Alley 0 of 5 and 1 of 5; after, all five fives 0 of 5 and 5 of 5. The Wall's foot is rounded: full-pedal runs on 40s 0 of 12 before, 12 of 12 after. Checks: playground (failing since 11:02, passes now with two checks added), rig card, syntax, tsc, night, control overlap, opened in a browser.
+- 2026-12-24 20:52 Denver, run 15: real places. Drove 12 rigs down 8 trails at pace first: no driving fault found. Then moved eight real obstacles to their mapped spots (Cadillac Hill was 9.4 km off, Little Sluice 4.1 km, Walker Hill 1.8 km), regraded them, and put up 36 landmark signs. Checks: obstacles t8 11/11, t9 9/9, t35 7/7, t34 5/5; all-trails on the same four; rigs set down before each obstacle stay put; rig card, recovery jobs, syntax, tsc, seen in a browser.
