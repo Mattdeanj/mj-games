@@ -11,8 +11,8 @@ import { loadWorld, makeRig, Autopilot, run, obstacleParts } from "./harness.mjs
 const [tid, rig, gear = ""] = process.argv.slice(2);
 if (!tid) { console.error("which trail?"); process.exit(1); }
 const w = await loadWorld(tid);
-function drive(o, rigId, gearIds, open, line = 0) {
-  const v = makeRig(w, rigId, gearIds, 0), ap = new Autopilot(w, v);
+function drive(o, rigId, gearIds, open, [line, phase] = [0, 0]) {
+  const v = makeRig(w, rigId, gearIds, 0), ap = new Autopilot(w, v, { phase });
   const p = {}; w.pathAt(o.s0 - 14, p); v.place(p.x - p.hz * line, p.z + p.hx * line, Math.atan2(p.hx, -p.hz)); ap.i = Math.round((o.s0 - 14) / w.meta.pathStep);
   let maxRoll = 0, maxPitch = 0;
   const r = run(w, v, ap, rig ? 240 : 150, o.s1 + 4, () => { if (open) { v.rearLock = false; v.frontLock = false; } maxRoll = Math.max(maxRoll, Math.abs(v.roll)); maxPitch = Math.max(maxPitch, Math.abs(v.pitch)); });
@@ -26,7 +26,7 @@ if (rig) {
   }
   console.log(`${tid} ${rig} [${gear}] ${pass}/${w.obstacles.length}\n  ` + out.join("\n  "));
 } else {
-  const W = "jeep-wrangler-jl", LINES = [0, -0.7, 0.7];
+  const W = "jeep-wrangler-jl", LINES = [[0, 0], [-0.7, 0.5], [0.7, 0.25]];      // metres to the side, and where the driver's one-metre look at the ground begins
   const n = (o, g, open) => LINES.filter(l => drive(o, W, g, open, l).ok).length;
   let held = 0; const out = [];
   for (const o of w.obstacles) {

@@ -44,9 +44,8 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 - [x] Shelf roads narrower than a rig, on 15 trails: done 2026-12-25 (run 26), see "Shelf roads" in `docs/rig-hero.md`.
 - [x] Black Bear Pass (t9) gets the wider shelf, and the convoy rig no longer cuts bends over the edge: done 2026-12-25 (run 27), see
   "The convoy rig minds the edge" in `docs/rig-hero.md`. What is left there is switchbacks and snow (next item).
-- [ ] For the owner (asked 2026-12-25 12:35 Denver): resize 60 of 140 obstacles so their ratings are true? Found why grades flip: two
-  faults in the test driver, fixed in the saved files, see "Why obstacle grades flipped" in `docs/rig-hero.md`. On a yes: unpack
-  `regrade-2026-12-25.tgz` over the repository, run every check, ship. The line at 113 switchbacks goes with it.
+- [x] 60 of 140 obstacles resized so their ratings are true, and the line at 113 switchbacks: the owner said yes, done 2026-12-25, see
+  "Why obstacle grades flipped, and the ratings made true" in `docs/rig-hero.md`.
 - [x] Pavement with a jolt every 128 m and 2 cm steps all along it: done 2026-12-25 (run 29), see "Even pavement" in `docs/rig-hero.md`.
 - [ ] Once PR 36 is on main (it changes the same line): in `bake.py`, blur the tread of coarse ground on
       `np.pad(h, 9, mode="reflect", reflect_type="odd")` and cut the 9 off again, so new bakes have no jolts at tile edges.

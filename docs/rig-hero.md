@@ -2528,7 +2528,7 @@ the middle (`EDGE_FREE`, `EDGE_STEER`) and slows past 1 m. With that, Black Bear
 `tests/convoy.mjs`: 7 set back in 101 km (10 before). Still open on Black Bear Pass: switchbacks and snow (near 1700, 7100, 10790,
 10950 and 12690 m), where the line cuts inside the turning pad.
 
-## Why obstacle grades flipped (hourly run 28, 2026-12-25; not in the game, waits for the owner)
+## Why obstacle grades flipped, and the ratings made true (hourly run 28; the owner said yes 2026-12-25 14:21 Denver)
 Run 26 put it down to test drives starting 2 mm off. That was wrong. The obstacles, ground and line were identical; the faults are
 in the test driver (`tests/driver.mjs`):
 - It judged the ground once per metre along the line, counted from the trailhead, so a ledge face could fall between two looks.
@@ -2536,9 +2536,10 @@ in the test driver (`tests/driver.mjs`):
 - With tyres spinning it eases to exactly 0.3 throttle, but only counted itself stuck above 0.3. It could sit spinning for two
   minutes without locking the front or trying again, and that counted as "stops 35s". Fix: stuck counts from 0.2.
 With both fixed, 9 of the 10 fives checked go on locked 35s in at least one of six starts, and 36 of 84 obstacles on 9 trails are
-easier than their rating. Making the ratings true (heights only) makes 51 of 140 taller and 9 lower, by a tenth in the middle, 18
-ratings change, and all 140 then hold. It is a choice about how hard the trails are, so the owner was asked. The finished files,
-with the trail line moved onto the turning pads too, are in the project files: `rig-hero/regrade/regrade-2026-12-25.tgz`.
+easier than their rating. The ratings were made true by height alone: 51 of 140 obstacles taller, 9 lower, by a tenth in the
+middle. 20 ratings changed (five up, fifteen down), 10 obstacles are fives, and all 140 hold (`tests/obstacles.mjs`).
+Shipped with it: `tools/rig-hero/hairpin-line.mjs` moves the trail's line onto the turning pad at 113 switchbacks, where the
+mapped line cut across the inside. After a new bake the order is hairpin-line, seam-fix (no lidar), shelves, obstacles-grade.
 
 ## Even pavement (`World._roadTile`, `World._evenTile`; hourly run 29, 2026-12-25)
 
