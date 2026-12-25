@@ -1,15 +1,20 @@
 // node tests/mechanics.mjs : the rig card must matter. Each check drives the same ground with and without one setting.
 import { Vehicle } from "../js/physics.js";
+import { World } from "../js/world.js";
 import { RIG } from "../js/rigs.js";
 import { ROCK, SAND, DIRT, MUD, SNOW } from "../js/surfaces.js";
 
-function world(heightFn, surf) {
-  return {
-    boards: [], waters: [], wl: 0,
+// Made-up ground. It keeps ruts as the real ground does (World's own code, borrowed): soft ground is judged with them.
+const P = World.prototype;
+function world(base, surf) {
+  const heightFn = (x, z) => base(x, z) - (w.rutN ? w.rutAt(x, z) : 0);
+  const w = {
+    boards: [], waters: [], wl: 0, ruts: new Map(), rutN: 0, _rb: null, _rbk: -1, rutAt: P.rutAt, _rutSet: P._rutSet, press: P.press, fill: P.fill,
     height: heightFn,
     normal(x, z, out, e = 0.35) { const dx = heightFn(x + e, z) - heightFn(x - e, z), dz = heightFn(x, z + e) - heightFn(x, z - e); const l = Math.hypot(dx, 2 * e, dz); out[0] = -dx / l; out[1] = 2 * e / l; out[2] = -dz / l; return out; },
     surface: () => surf, tread: () => 1, board: () => false, waterDepth: () => 0
   };
+  return w;
 }
 // Drive north (-z) for some seconds at a fixed throttle; return metres gained.
 function drive(w, setup, secs = 14, throttle = 0.7, rig = "jeep-wrangler-jl", gear = ["air-lockers"]) {
@@ -55,11 +60,12 @@ const twist = (x, z) => -z * 0.16 + (z < -3 && z > -40 ? 0.34 * Math.sin(z * 2 *
     if (surf === MUD) { const mt = run(0, 0.3, () => {}, ["tread-mt"]), at = run(0, 0.3); check("mud tyres keep going where all-terrains bog", mt.d > at.d + 5, `all-terrain ${at.d.toFixed(1)} m, mud tyres ${mt.d.toFixed(1)} m`); }
   }
 }
-// 3. Steep slickrock: high range runs out of torque, low range crawls up.
+// 3. Steep slickrock: high range runs out of torque, low range crawls up. (A 60 hp Willys: the Wrangler's V8 has the
+// torque for this slope in either range, and low range no longer hands any engine more than it has.)
 {
   const w = world((x, z) => -z * 0.5, ROCK);
-  const hi = drive(w, v => v.setTC("4H"), 10, 0.5).d, lo = drive(w, v => v.setTC("4L"), 10, 0.5).d;
-  check("low range on a steep climb", lo > hi + 2, `4H ${hi.toFixed(1)} m, 4L ${lo.toFixed(1)} m`);
+  const hi = drive(w, v => v.setTC("4H"), 10, 0.8, "willys-mb", []).d, lo = drive(w, v => v.setTC("4L"), 10, 0.8, "willys-mb", []).d;
+  check("low range on a steep climb", lo > hi + 2, `Willys: 4H ${hi.toFixed(1)} m, 4L ${lo.toFixed(1)} m`);
   const two = drive(w, v => v.setTC("2H"), 10, 1).d, four = drive(w, v => v.setTC("4L"), 10, 1).d;
   check("four-wheel drive on a steep climb", four > two + 2, `2H ${two.toFixed(1)} m, 4L ${four.toFixed(1)} m`);
 }

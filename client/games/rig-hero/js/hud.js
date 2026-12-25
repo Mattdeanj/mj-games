@@ -214,7 +214,7 @@ export class Hud {
       const w = v.wheels[i], e = this.tireEls[i];
       const load = w.contact ? Math.min(1, w.N / (w.nStatic * 2)) : 0;
       e.style.setProperty("--load", load.toFixed(2));
-      e.className = !w.contact ? "airb" : w.spin > 0.8 ? "spin" : w.sink > 0.1 ? "sunk" : w.flat ? "flat" : "";
+      e.className = !w.contact ? "airb" : w.spin > 0.8 ? "spin" : w.sink + (w.rut || 0) > 0.1 ? "sunk" : w.flat ? "flat" : "";
       label += ["Front left", "Front right", "Rear left", "Rear right"][i] + (e.className === "airb" ? " in the air" : e.className === "spin" ? " spinning" : e.className === "sunk" ? " dug in" : " gripping") + ". ";
     }
     this.tires.setAttribute("aria-label", label);

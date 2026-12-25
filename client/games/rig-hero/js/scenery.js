@@ -586,16 +586,29 @@ export class Rocks {
     this.live = this.live || new Set(); this.live.add(tile);
     this._feats(tile); for (const t of [...this.pending]) if (t !== tile) this._feats(t);
     const l = this.by.get(tile.tx + "," + tile.tz); if (!l || this.tiles.has(tile)) return;
-    const w = this.world, im = new THREE.InstancedMesh(this.geo, this.mat, l.length), m = new THREE.Matrix4(), sh = new THREE.Matrix4(), col = new THREE.Color();
+    const w = this.world, im = new THREE.InstancedMesh(this.geo, this.mat, l.length), col = new THREE.Color();
     l.forEach((r, i) => {
-      const x = r[0], z = r[1], e = 0.5, gx = (w.ground(x + e, z) - w.ground(x - e, z)) / (2 * e), gz = (w.ground(x, z + e) - w.ground(x, z - e)) / (2 * e);
-      const a = (x * 12.9898 + z * 78.233) % 6.2832, t = 0.7 + ((x * 3.7 + z * 1.3) % 1 + 1) % 1 * 0.5;
-      m.makeRotationY(a).scale(new THREE.Vector3(r[2], r[3], r[2]));
-      sh.set(1, 0, 0, x, gx, 1, gz, w.ground(x, z) + w.cutAt(x, z), 0, 0, 1, z, 0, 0, 0, 1);
-      im.setMatrixAt(i, sh.multiply(m)); im.setColorAt(i, col.setScalar(t));
+      const x = r.home ? r.home[0] : r[0], z = r.home ? r.home[1] : r[1], t = 0.7 + ((x * 3.7 + z * 1.3) % 1 + 1) % 1 * 0.5;
+      r.im = im; r.ii = i; im.setMatrixAt(i, this._place(r)); im.setColorAt(i, col.setScalar(t));
     });
     im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere();
     this.scene.add(im); this.tiles.set(tile, im);
+  }
+  // Where a rock is drawn: on the ground under it, leaning with the slope. (A loose one keeps the turn it was baked
+  // with, taken from where it first lay, and rolls a little as it is pushed along.)
+  _place(r) {
+    const w = this.world, m = this._m || (this._m = new THREE.Matrix4()), sh = this._sh || (this._sh = new THREE.Matrix4()), sc = this._sc || (this._sc = new THREE.Vector3());
+    const x = r[0], z = r[1], hx = r.home ? r.home[0] : x, hz = r.home ? r.home[1] : z, e = 0.5, gx = (w.ground(x + e, z) - w.ground(x - e, z)) / (2 * e), gz = (w.ground(x, z + e) - w.ground(x, z - e)) / (2 * e);
+    const a = (hx * 12.9898 + hz * 78.233) % 6.2832 + (r.home ? Math.hypot(x - hx, z - hz) * 1.6 : 0);
+    m.makeRotationY(a).scale(sc.set(r[2], r[3], r[2]));
+    sh.set(1, 0, 0, x, gx, 1, gz, w.ground(x, z) + w.cutAt(x, z), 0, 0, 1, z, 0, 0, 0, 1);
+    return sh.multiply(m);
+  }
+  // Loose rocks that a tyre or a bumper has moved (world.moved) are drawn where they are now.
+  sync() {
+    const mv = this.world.moved;
+    for (const r of mv) { r.dirty = false; if (r.im && r.im.parent) { r.im.setMatrixAt(r.ii, this._place(r)); r.im.instanceMatrix.needsUpdate = true; } }
+    mv.length = 0;
   }
   remove(tile) {
     const im = this.tiles.get(tile); if (im) { this.scene.remove(im); im.dispose(); this.tiles.delete(tile); }
@@ -702,7 +715,7 @@ export class TrackMap {
     for (const wh of veh.wheels) {
       let st = this.last.get(wh); if (!st) this.last.set(wh, st = { on: false, x: 0, z: 0 });
       if (!wh.contact || wh.water > 0.05 || wh.board) { st.on = false; continue; }
-      const soft = PRESS[wh.surf] || 0, press = soft * Math.min(1, 0.55 + wh.sink * 3 + wh.spin * 0.12), stain = soft > 0.5 ? 0 : Math.max(wh.clog * 0.9, wh.wet * 0.6, tyreBurn(wh));
+      const soft = PRESS[wh.surf] || 0, press = soft * Math.min(1, 0.55 + (wh.sink + (this.world && this.world.rutN ? this.world.rutAt(wh.px, wh.pz) : 0)) * 3 + wh.spin * 0.12), stain = soft > 0.5 ? 0 : Math.max(wh.clog * 0.9, wh.wet * 0.6, tyreBurn(wh));
       if (press < 0.03 && stain < 0.05) { st.on = false; continue; }
       const dx = wh.px - st.x, dz = wh.pz - st.z, dist = Math.hypot(dx, dz);
       if (st.on && dist < 0.06) continue;

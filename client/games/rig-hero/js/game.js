@@ -95,7 +95,7 @@ export class Game {
     this.forest = new Forest(scene, world, q);
     this.rocks = new Rocks(scene, world, this.view.detail, this.view);
     this.view.onActive = (tile, on) => { if (on) { this.forest.add(tile); this.rocks.add(tile); } else { this.forest.remove(tile); this.rocks.remove(tile); } };
-    this.water = buildWater(scene, world, this.view.bump); this.tracks = new TrackMap(); this.view.track.tex.value = this.tracks.uniform.tex.value; this.view.track.o = this.tracks.uniform.o; this.view.track.bind();
+    this.water = buildWater(scene, world, this.view.bump); this.tracks = new TrackMap(); this.tracks.world = world; this.view.track.tex.value = this.tracks.uniform.tex.value; this.view.track.o = this.tracks.uniform.o; this.view.track.bind();
     this.markers = new Markers(scene, world);
     if (meta.city) this.city = new City(scene, world, await City.read(read, meta), this.settings.quality, this.sky);      // a city draws its own streets
     else if (meta.paved) this.track = new Track(scene, world);
@@ -245,6 +245,9 @@ export class Game {
     for (const e of v.events) {
       if (e.type === "hit") { this.sound.thump(e.amount); if (this.input.pads) this.input.pads.pulse(Math.min(1, 0.15 + e.amount / 4), 90 + Math.min(200, e.amount * 35)); if (e.amount > 1.5 && navigator.vibrate && this.settings.sound !== false) navigator.vibrate(Math.min(60, 12 + e.amount * 8)); if (e.amount > 2.5) this.hud.say(e.kind === "roof" ? "The roof took that one." : e.kind === "landing" ? "Hard landing." : e.kind === "water" ? "Water in the engine. It'll restart in a few seconds." : "That hit the " + (e.kind === "belly" || e.kind === "diff" || e.kind === "rocker" ? "underside" : e.kind) + ".", 2.5); }
             else if (e.type === "sway-auto") { this.hud.say("Sway bar reconnected at speed.", 3); this.hud.sync(); }
+            // a clutch box leant on at a standstill; and, once a drive, how much the height is costing this engine
+            else if (e.type === "stall" && e.why === "lug") this.hud.say("Stalled it. Less load or more revs: back off and take a run, or use a lower gear.", 3.5);
+            else if (e.type === "thin-air") this.hud.say("Thin air at " + (Math.round(e.ft / 100) * 100).toLocaleString() + " ft: the engine is down " + Math.round(e.loss * 100) + "%.", 4);
     }
     v.events.length = 0;
     // boards come back once you've driven off them
@@ -253,6 +256,7 @@ export class Game {
     this._coach(dt, inp, off);
     this.parts.update(dt, this.app.canvas.height);
     wheelSpray(this.parts, v, this.view.pal, dt, this.q);
+    if (w.moved && w.moved.length) this.rocks.sync();
     this.forest.update(dt, v.p[0], v.p[2]); this.water.update(dt); if (this.track) this.track.update(dt, v.p[0], v.p[2]);
     this.tracks.update(v, true); if (this.net) { for (const r of this.remotes.values()) if (r && r.seen) this.tracks.update(r.veh, false); } else if (this.convoy) this.tracks.update(this.convoy.veh, false); this.tracks.flush();
     if (this.gadgets) this.gadgets.update(dt);
@@ -351,7 +355,7 @@ export class Game {
     if (off > 45 && !this.arena && !this.play && !this.city) { this.offT += dt; if (this.offT > 3 && this.hintCool <= 0) { h.say("You're off the trail. Back to trail (⌫) puts you on it again.", 5); this.hintCool = 12; } } else this.offT = 0;
     if (this.hintCool > 0 || this.done) return;
     const touch = this.hud.root.classList.contains("touch"), K = k => touch ? "" : " (" + k + ")";
-    const W = v.wheels, lifted = W.some(w => !w.contact || w.N < w.nStatic * 0.15), spinning = W.some(w => w.spin > 1.2), sunk = W.some(w => w.sink > 0.12);
+    const W = v.wheels, lifted = W.some(w => !w.contact || w.N < w.nStatic * 0.15), spinning = W.some(w => w.spin > 1.2), sunk = W.some(w => w.sink + (w.rut || 0) > 0.12);
     const soft = W.filter(w => w.contact && (w.surf === SAND || w.surf === MUD || w.surf === SNOW)).length >= 2;
     let msg = "";
     if (v.upY < 0.25 && v.speed < 1 && !v.man) msg = "The rig is on its side. " + (this.arena ? "Flip upright" : "Back to trail") + K("⌫") + " sets it upright.";
@@ -474,14 +478,14 @@ export class Game {
       const dir = this.inp && this.inp.reverse ? -1 : 1, fx = -v.m[6] * dir, fz = -v.m[8] * dir, l = Math.hypot(fx, fz) || 1;
       this._busy(3, "Laying the traction boards", () => {
         for (const wh of v.wheels) w.boards.push({ x: wh.cx + fx / l * 0.45, z: wh.cz + fz / l * 0.45, ax: fx / l, az: fz / l, hl: 0.62, hw: 0.2 });
-        for (const wh of v.wheels) wh.sink *= 0.4;
+        for (const wh of v.wheels) { wh.sink *= 0.4; if (w.fill) w.fill(wh.px, wh.pz, 0.8, 0.5); }      // the boards bridge the holes the tyres have dug
         this.hud.sync(); this.hud.say("Boards down. Ease onto them.", 3);
       });
       return;
     }
     if (id === "shovel") {
       if (u[id] <= 0) return; if (v.speed > 1) { this.hud.say("Stop to dig."); return; }
-      this._busy(5, "Digging the tyres out", () => { for (const wh of v.wheels) wh.sink = 0; this.hud.sync(); this.hud.say("Tyres are clear. Go easy on the throttle.", 3); });
+      this._busy(5, "Digging the tyres out", () => { for (const wh of v.wheels) { wh.sink = 0; if (w.fill) w.fill(wh.px, wh.pz, 1.1, 0.15); } this.hud.sync(); this.hud.say("Tyres are clear. Go easy on the throttle.", 3); });      // the holes are filled in too
       return;
     }
     if (id === "rooftop-tent") {
