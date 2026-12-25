@@ -46,7 +46,9 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 ## 3. Tracks and trails
 - [x] Banking and kerbs on the circuits (they come from 10 to 30 m elevation tiles, so they are flat across).
 - [x] Solid guard rails on circuits.
-- [ ] Lap timing with sectors and a ghost of the best lap on the three tracks.
+- [x] Lap timing with sectors on the circuits (run 12): each named part of the lap is timed, the note under the next part's name
+  gives the split and the gap to your best lap, the finish sheet counts fastest parts and the ideal lap. A ghost car is
+  not built (the owner did not pick ghost runs).
 - [ ] Real positions for the named obstacles on trails other than Hell's Revenge.
 
 ## 4. Vehicles
@@ -71,3 +73,4 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 - 2026-12-24 12:00 Denver (hourly run 9): tipping at a jog. Full lock across slickrock at 12 to 22 mph from four spots on Hell's Revenge, 32 runs a rig: Jimny on its side 8 times before, 2 after; Wrangler and Bronco 0 before and after. Checks: rig card, obstacles t34 5/5, all-trails t34, handbrake turn, syntax, types.
 - 2026-12-24 13:00 Denver, run 10: braking down Hell's Revenge's four steepest descents (14 to 20 degrees) measured by script. A full-pedal stop on the cambered 20 degree fin slewed the rig 18 to 21 degrees because the brake's heading hold slept below 9 mph; it now works from a crawl (`HOLD_SLOW`): 1 to 3 degrees. Low range holds 1.6 to 1.9 mph on those slopes by itself, as a real 4:1 case does; trail control still adds per-wheel braking. Checks: mechanics, engine-sound, all-trails t34 (0 spots), syntax, tsc pass; obstacles t34 4 of 5 (Hell's Gate, failing since the real gear ratios, before this run; the obstacles thread is regrading on PR 21).
 - 2026-12-24 16:00 Denver, run 11 (runs at 14:00 and 15:00 did not happen: the account's usage limit): skid marks and tyre smoke. A tyre sliding on pavement or bare rock (at its limit in a bend, spinning, or locked by the handbrake) lays rubber in the tyre-print picture and, on pavement, smokes; the circuits' road mesh now shows the prints. Measured GT3 RS at Le Mans: gentle driving and a lane change 0 marked cells and 0 puffs; full lock at 40 mph 213 cells; handbrake turn 979 cells and 118 puffs; launch 89 cells; hard braking 0 (anti-lock). Before: 0 everywhere on dry pavement. Checks: mechanics, syntax, tsc pass, four places load; obstacles t34 4 of 5 (Hell's Gate, second run in a row, unchanged since the real gear ratios; regrade pending on PR 21).
+- 2026-12-24 17:00 Denver, run 12: measured pavement on the drag strip first (8 rigs; 60 to 0 mph: Wrangler 43.8 m, GT3 RS 31.9 m, RB1 29.1 m; full lock at 60 mph: Wrangler 0.79 g, Jimny 0.72 g, GT3 RS 1.26 g, RB1 1.77 g): all near real figures, nothing changed there. Built split times on circuits (`Game._split`, `save.sect`, `save.best[trail].splits`). Checked with three scripted Le Mans laps (splits, gap to best, sheet row), mechanics, syntax, tsc.

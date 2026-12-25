@@ -1501,3 +1501,21 @@ Measured with a GT3 RS at Le Mans (marked cells of 12.5 cm, smoke puffs): gentle
 Not covered: the cities' streets and the Playground's oval (their own meshes, other threads' files), and the picture
 only reaches 32 m round the rig, so marks are gone when you come round the lap again.
 
+## Split times on the circuits
+
+A circuit's `meta.paved.sections` are the named parts of its lap. `Game._split(j)` runs as the rig leaves part `j`: it
+stores what the part took and returns the note shown under the next part's name. On a first lap that is
+"Part 4 of 20 · 8.3 s". Once a best lap is on record the note is the split and the gap to that lap at this point,
+"8.3 s (fastest) · −1.5 vs best lap", kept to one line of the small plate. `(fastest)` means the quickest that part
+has ever been driven here. A lap with a skip, a jump or a change of rig in it is not timed (`this.skipped`).
+
+At the finish the result carries `splits` (tenths of a second). `App.finished` keeps two things in the save: the best
+lap's own splits in `save.best[trail].splits` (what the next lap is measured against) and the fastest time ever through
+each part in `save.sect[trail]`. The finish sheet adds a "Parts of the lap" row: how many parts were your fastest yet
+and the ideal lap (the sum of the fastest parts). Nothing is drawn straight onto the driving screen: the note uses the
+existing banner. There is no ghost car.
+
+Before building this, run 12 measured pavement grip on the drag strip (stock tyres, full pedal): 60 to 0 mph in
+43.8 m for the Wrangler, 43.4 m Jimny, 31.9 m GT3 RS, 32.1 m ZR1X, 29.1 m RB1, 37.0 m DeLorean, 43.9 m Cybertruck;
+full steering lock at 60 mph gives 0.79 g Wrangler, 0.72 g Jimny, 1.26 g GT3 RS, 1.77 g RB1, 0.96 g DeLorean, 0.77 g
+Cybertruck. These are close to the real cars, so pavement grip was left alone.
