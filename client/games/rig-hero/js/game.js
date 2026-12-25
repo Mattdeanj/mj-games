@@ -122,7 +122,7 @@ export class Game {
     if (this.drag) this.drag.ui();
     if (this.arena) this.arena.ui();
     if (this.rig.rearSteer) rearSteerKey(this);
-    if (meta.free) this.play = new Playground(this);      // a place to roam: no trail end, its own keys (js/playground.js)
+    if (meta.free) { this.play = new Playground(this); rubberOn(this.play.road, this.tracks); }      // a place to roam: no trail end, its own keys (js/playground.js)
     if (this.rig.bond || this.rig.jet || this.rig.rocket || this.rig.time || this.gear.has("thrusters")) this.gadgets = new Gadgets(this);
     if (this.rig.alive) this.alive = new Alive(this.model, veh, this.rig);        // the living race car's eyes and mouth
     if (this.net) this._online();

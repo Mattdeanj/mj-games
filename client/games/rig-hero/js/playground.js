@@ -91,7 +91,7 @@ export class Playground {
     x.fillStyle = "#e3b23a"; x.fillRect(10, 0, 8, 512);                     // yellow on the inside
     x.fillStyle = "#e9e9e4"; x.fillRect(494, 0, 8, 512); x.fillRect(170, 0, 5, 256); x.fillRect(337, 0, 5, 256);      // white outside, dashes between lanes
     const tex = this._tex(new THREE.CanvasTexture(c)); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = 8;
-    const mat = this._mat(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.86, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+    const mat = this.road = this._mat(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.86, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
     const m = n + 1, pos = new Float32Array(m * (ACROSS + 1) * 3), uv = new Float32Array(m * (ACROSS + 1) * 2), idx = [];
     for (let k = 0; k < m; k++) {
       const i = k % n, a = (i + n - 1) % n, b = (i + 1) % n, dx = px[b] - px[a], dz = pz[b] - pz[a], l = Math.hypot(dx, dz) || 1, tx = dx / l, tz = dz / l;

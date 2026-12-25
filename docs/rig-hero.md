@@ -1397,6 +1397,28 @@ sticks; keys are untouched). Full lock is still at the end of the pad.
 The wheel diagram in the readout was too faint on a phone: a wheel in the air is now ringed in amber, a spinning one
 glows red, and the diagram is 30 by 36 px (was 26 by 32). Not checked: a real thumb on a real phone.
 
+## Where the thumb lands
+
+Hourly run 17. Check: `node tests/thumb.mjs` ("Thumb check passed."). The thumb is made up; no real one has been recorded.
+
+The steering pad read the thumb's place literally, so a thumb put back down without looking steered by however far it missed the
+middle. `landing` and `slideFrom` in `js/input.js`: a landing within 28% of the run is taken as the middle for as long as that thumb
+is down; from 60% out it steers at once by that much, as before; in between, some of each. The slide from there does the same
+wherever it started, and both ends are still full lock. A landing dead on is exactly as it was. The knob shows the steering, so it
+can sit a little beside the thumb.
+
+| Before / after | 12 px off and held 2 s, meant straight | same lane change from three landings, how much it varied |
+|---|---|---|
+| Wrangler 6 mph | 1.21 / 0 m | 1.38 / 0.08 m |
+| Wrangler 25 mph | 2.83 / 0 m | 3.32 / 0.32 m |
+| Wrangler 45 mph | 1.87 / 0 m | 2.78 / 0.28 m |
+| Jimny 45 mph | 2.97 / 0 m | 3.75 / 0.40 m |
+| GT3 RS 70 mph | 4.93 / 0 m | 6.31 / 0.67 m |
+
+Same run, **tyre marks**: `rubberOn` now covers the Playground's oval too, and lifts the asphalt of the laid roads (oval, circuits, drag
+strip) from near black to a worn grey (`WORN` in `js/scenery.js`), lines untouched. Rubber was being laid on the circuits but could not be
+seen against the black. City streets are the ground itself and already showed it.
+
 ## Circuits: the lap join, solid rails, what stands beside the road
 
 - **Lap join.** A loop's last path point stops a few metres short of its first. `Track` now appends point 0 so the road,

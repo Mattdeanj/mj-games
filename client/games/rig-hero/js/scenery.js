@@ -716,14 +716,16 @@ export class TrackMap {
 }
 
 // A road laid over the ground as its own mesh (the circuits) hides the ground's tyre prints: this lets its material show
-// the rubber from the same picture. Standard material only; the road's own look is untouched where nothing is laid.
+// the rubber from the same picture. Standard material only. These roads were painted so near black that rubber on them could
+// not be seen: the dark of the asphalt (not its lines) is lifted to a worn grey, WORN times lighter.
+const WORN = "vec3(2.4, 2.3, 2.1)";
 export function rubberOn(material, trackMap) {
   const prev = material.onBeforeCompile;
   material.onBeforeCompile = (sh, r) => { if (prev) prev(sh, r);
     sh.uniforms.uRubber = trackMap.uniform.tex; sh.uniforms.uRubberO = trackMap.uniform.o;
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vRubXZ;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvRubXZ = (modelMatrix * vec4(transformed, 1.0)).xz;");
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uRubber; uniform vec3 uRubberO; varying vec2 vRubXZ;")
-      .replace("#include <map_fragment>", "#include <map_fragment>\n{ vec2 tuv = (vRubXZ - uRubberO.xy) * uRubberO.z; if (tuv.x > 0.002 && tuv.y > 0.002 && tuv.x < 0.998 && tuv.y < 0.998) { float g = texture2D(uRubber, tuv).g; diffuseColor.rgb *= 1.0 - g * 0.55 - g * g * 0.33; } }");
+      .replace("#include <map_fragment>", "#include <map_fragment>\ndiffuseColor.rgb *= mix(" + WORN + ", vec3(1.0), smoothstep(0.06, 0.3, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b))));\n{ vec2 tuv = (vRubXZ - uRubberO.xy) * uRubberO.z; if (tuv.x > 0.002 && tuv.y > 0.002 && tuv.x < 0.998 && tuv.y < 0.998) { float g = texture2D(uRubber, tuv).g; diffuseColor.rgb *= 1.0 - g * 0.55 - g * g * 0.33; } }");
   };
   material.needsUpdate = true;
 }

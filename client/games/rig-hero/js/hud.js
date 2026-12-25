@@ -3,6 +3,7 @@ import { SURFACES } from "./surfaces.js";
 import { GEAR_BY_ID } from "./rigs.js";
 import { buildDash } from "./dash.js";
 import { Shifter } from "./shifter.js";
+import { landing, slideFrom } from "./input.js";
 
 const $ = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const key = (label, title, kbd) => { const b = $("button", "key"); b.type = "button"; b.innerHTML = "<span></span>" + (kbd ? "<kbd>" + kbd + "</kbd>" : ""); b.firstChild.textContent = label; if (title) b.title = title; return b; };
@@ -98,8 +99,9 @@ export class Hud {
     // The knob runs the whole track: at the end of it the steering is at full lock. A locked axle shortens the run
     // (the hatched stops at the ends, see sync), so the player sees how much turning the locker costs.
     this.pad = pad;
-    const steerTo = e => { const r = pad.getBoundingClientRect(), run = (r.width - knob.offsetWidth) / 2 - 4, lim = game.veh.steerLimit(); const x = Math.max(-lim, Math.min(lim, (e.clientX - r.left - r.width / 2) / Math.max(1, run))); game.input.touch.steer = Math.abs(x) < 0.05 ? 0 : x; knob.style.transform = "translateX(" + (x * run) + "px)"; };
-    pad.addEventListener("pointerdown", e => { pad.setPointerCapture(e.pointerId); steerTo(e); e.preventDefault(); });
+    let landed = 0;       // what this thumb's landing was forgiven (landing in input.js)
+    const steerTo = (e, down) => { const r = pad.getBoundingClientRect(), run = (r.width - knob.offsetWidth) / 2 - 4, lim = game.veh.steerLimit(); const at = (e.clientX - r.left - r.width / 2) / Math.max(1, run); if (down) landed = landing(at); const x = Math.max(-lim, Math.min(lim, slideFrom(at, landed))); game.input.touch.steer = Math.abs(x) < 0.05 ? 0 : x; knob.style.transform = "translateX(" + (x * run) + "px)"; };
+    pad.addEventListener("pointerdown", e => { pad.setPointerCapture(e.pointerId); steerTo(e, true); e.preventDefault(); });
     pad.addEventListener("pointermove", e => { if (pad.hasPointerCapture(e.pointerId)) steerTo(e); });
     const end = e => { game.input.touch.steer = 0; knob.style.transform = ""; };
     pad.addEventListener("pointerup", end); pad.addEventListener("pointercancel", end);

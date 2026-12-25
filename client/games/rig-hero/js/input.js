@@ -7,6 +7,16 @@ const STEER_FAST = 0.6;
 // got softer in the middle later on (STEER_SOFT in physics.js), which on top of this curve left a phone numb at speed:
 // Normal takes that back, Calm is the curve without it. A controller has its own setting (gamepad.js).
 export const TOUCH_EXP = { calm: 1, normal: 0.75, quick: 0.56 };
+// The touch steering pad. A thumb coming back to it without looking lands beside the middle, not on it, and used to steer
+// the rig by however far it missed. Now a landing near the middle IS the middle: the miss (LAND_FREE of the run, or
+// less) is forgiven for as long as that thumb is down, and the steering is the slide from there. A landing well out on
+// the pad (LAND_FULL and beyond) is a driver asking for that much steering, and gets it at once. In between, a bit of
+// each. The first part of a slide does the same wherever it started; the difference in room is made up towards the ends,
+// which are still full lock both ways.
+export const LAND_FREE = 0.28, LAND_FULL = 0.6;
+export function landing(x) { const a = Math.abs(x); return a >= LAND_FULL ? 0 : x * Math.min(1, (LAND_FULL - a) / (LAND_FULL - LAND_FREE)); }
+// x: where the thumb is (-1 to 1 across the run), off: what its landing was forgiven -> steering, -1 to 1
+export function slideFrom(x, off) { const d = x - off, room = d >= 0 ? 1 - off : 1 + off, u = Math.min(1, Math.abs(d) / room); return Math.max(-1, Math.min(1, d + Math.sign(d) * (1 - room) * u * u * u)); }
 export class Input {
   constructor() {
     this.keys = new Set(); this.touch = { steer: 0, gas: 0, brake: 0, hand: false }; this.pressed = []; this.steer = 0;

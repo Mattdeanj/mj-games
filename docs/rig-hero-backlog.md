@@ -16,8 +16,10 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 - [x] Phone steering feel at speed: done 2026-12-24 with a simulated thumb, see "Phone steering at speed" in
       `docs/rig-hero.md`.
 - [x] Phone steering, the setting: done 2026-12-24 (run 13), "Touch steering" in Settings, and the numbness at speed taken out.
-- [ ] Phone steering, the rest: nobody has recorded a real thumb yet (the test's thumb is made up: 3 px of jitter on a
-      43 px run), and whether touching the pad off centre should ease in.
+- [x] Phone steering, a thumb that lands off centre: done 2026-12-24 (run 17), see "Where the thumb lands" in `docs/rig-hero.md`.
+- [ ] Phone steering, for the owner: nobody has recorded a real thumb yet (the test's thumb is made up).
+- [ ] Wheels, axles, ground, tyre width, low range engine, water and drag are being rebuilt by the "Add missing driving physics"
+      thread (branch `claude/project-thread-184fhx`). Hourly runs stay out of `js/physics.js` until it has merged.
 - [x] Off road at speed, first half (washboard and whoops on made-up ground): done 2026-12-24, see "Off road at
       speed" in `docs/rig-hero.md`.
 - [x] Off road at speed, second half (real ground): done 2026-12-24, see "Off road at speed on real ground" in
@@ -44,7 +46,7 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 
 ## 2. Feel and feedback
 - [x] Tyre and surface sound: scrub when sliding, gravel ping, splash (run 16). Nobody has confirmed sound on a real iPhone yet.
-- [x] Skid marks and dust that match slip (2026-12-24, see "Rubber and smoke" in `docs/rig-hero.md`): pavement and bare rock done; loose ground already threw dust and roost by wheelspin. Not done: the cities' and the Playground oval's own road meshes (other threads' files; `rubberOn` in `js/scenery.js` is the hook).
+- [x] Skid marks and dust that match slip (2026-12-24, see "Rubber and smoke" in `docs/rig-hero.md`): pavement and bare rock done; loose ground already threw dust and roost by wheelspin. The Playground's oval followed in run 17 (cities already showed it: their streets are the ground itself).
 - [x] Haptics on phones that support them (bumps, lockers engaging, hitting the rev limit), and the ground through a controller (run 16).
 
 ## 3. Tracks and trails
@@ -84,3 +86,4 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 - 2026-12-24 19:52 Denver, run 14: the Playground regraded with the trail test driver. Locked 35s against a built Wrangler, before: Widowmaker 2 of 3 and 3 of 3, The Vise 2 of 3 and 0 of 3 (40s rolled every time), Boulder Alley 0 of 5 and 1 of 5; after, all five fives 0 of 5 and 5 of 5. The Wall's foot is rounded: full-pedal runs on 40s 0 of 12 before, 12 of 12 after. Checks: playground (failing since 11:02, passes now with two checks added), rig card, syntax, tsc, night, control overlap, opened in a browser.
 - 2026-12-24 20:52 Denver, run 15: real places. Drove 12 rigs down 8 trails at pace first: no driving fault found. Then moved eight real obstacles to their mapped spots (Cadillac Hill was 9.4 km off, Little Sluice 4.1 km, Walker Hill 1.8 km), regraded them, and put up 36 landmark signs. Checks: obstacles t8 11/11, t9 9/9, t35 7/7, t34 5/5; all-trails on the same four; rigs set down before each obstacle stay put; rig card, recovery jobs, syntax, tsc, seen in a browser.
 - 2026-12-24 21:52 Denver, run 16: tyres you can hear and feel (`js/feel.js`, `js/audio.js`). Stones tick off the body on gravel (0 a second before, 5 to 6 at 27 mph now), a gravel slide sounds 26% louder than it did, deep water is 45% louder than a puddle (same before), and ripples no longer set the splash off over and over (29 in 3 s before, 4 now, one a wheel). A controller's rumble was the same on every surface; now each differs and bumps come from the springs. Android phones tap for bumps, lockers, the range shift and the limiter, with a Vibration switch. Checks: new `tests/feel.mjs`, engine-sound, gamepad, rig card, syntax, tsc, phone-size browser with and without vibration.
+- 2026-12-24 22:52 Denver, run 17: phone steering and tyre marks. A thumb landing 12 px (2 mm) beside the middle of the pad and staying there drifted a Wrangler 2.8 m in 2 s at 25 mph and a GT3 RS 4.9 m at 70; now 0. The same lane change from three landings differed by 2.8 m at 45 mph, now 0.3. Tyre marks: the Playground's oval had none and the circuits' roads were too black to show them (0.00 and 0.05% of the picture changed, now 2.2 and 0.75%). Checks: new `tests/thumb.mjs`, the real pad in a phone-size browser, camera, gamepad, rig card, syntax, tsc.
