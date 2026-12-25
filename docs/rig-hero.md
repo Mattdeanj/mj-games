@@ -1016,6 +1016,9 @@ file, in the form `bake.py` writes a surveyed trail, and adds its line to `data/
   The wheel and axle physics (PR 33) made crawling harder and the sizes were left alone, so Widowmaker and Stairway are now
   rated 6: a built Wrangler on 40s gets up them 0 and 3 times in 5, Grave Digger 5 in 5 (Widowmaker also goes on 66s). Big
   Kahuna wants sand tires. Do not shrink the Playground when the trails are regraded. The figures below are from before.
+- **Three older rocks made taller** (the owner said yes, 2026-12-25 15:48): with the better test driver, 40s got up Widowmaker and
+  Stairway (both 6) every time and locked 35s got up The Vise (5) every time. Ledges are now 20%, 10% and 15% taller. Over 11 lines:
+  35s none at any of them; 40s 2 at Widowmaker, 3 at Stairway, 11 at The Vise; Grave Digger 11 at each. `tests/playground.mjs` passes.
 - How hard it is, and how that is checked (regraded 2026-12-24 evening): `node tests/playground.mjs` ("Playground check
   passed.", 45 s) drives every obstacle. A stock Jimny on open diffs gets through 4 of 13, a built Wrangler 11 of 13 (it
   wants a snorkel for Gator Hole and a full-pedal run for Avalanche Chute). The five fives, all rock, follow the owner's

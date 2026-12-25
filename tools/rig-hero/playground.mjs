@@ -209,13 +209,13 @@ const F = (t, x, zc, along, ...p) => feats.push([t, x, +(zc - along).toFixed(1),
 // through. A ledge that tilts a lot has an easy end, so these hardly do; a deep notch leans a wide rig further than a narrow
 // one and put 40s on their side while 35s walked it, so the Vise is shallower and its ledge does the stopping.
 // Widowmaker: offset holes, then a ledge as tall as a tyre, then another
-F("T", LANE1, 50, -11, 0.62, 3.2, 14); F("L", LANE1, 50, 0, 0.92, 3.4, 6, 0.15, 311); F("L", LANE1, 50, 8.5, 0.9, 3.2, 3.5, -0.25, 97);
+F("T", LANE1, 50, -11, 0.62, 3.2, 14); F("L", LANE1, 50, 0, 1.1, 3.4, 6, 0.15, 311); F("L", LANE1, 50, 8.5, 1.08, 3.2, 3.5, -0.25, 97);
 // The Vise: a deep notch and a ledge out of it
-F("N", LANE1, -46, 0, 0.75, 3.2, 34); F("L", LANE1, -46, 21, 0.82, 3.2, 4, -0.4, 512);
+F("N", LANE1, -46, 0, 0.75, 3.2, 34); F("L", LANE1, -46, 21, 0.94, 3.2, 4, -0.4, 512);
 // Twisted Sister: a hard lean, then holes that lift a wheel, then a ledge
 F("S", LANE2, 62, 0, 1.55, 3, 24, 1); F("T", LANE2, 36, 0, 0.92, 3.2, 26); F("L", LANE2, 36, 17.5, 0.7, 3.2, 4, -1, 44);
 // Stairway: eight ledges up the ramp
-for (let j = 0; j < 8; j++) F("L", LANE2, -11, j * 5.6, [0.6, 0.66, 0.72, 0.62, 0.78, 0.68, 0.74, 0.8][j], 3.2, 3.6, (j % 2 ? -1 : 1) * 0.8, 700 + j * 13);
+for (let j = 0; j < 8; j++) F("L", LANE2, -11, j * 5.6, [0.66, 0.73, 0.79, 0.68, 0.86, 0.75, 0.81, 0.88][j], 3.2, 3.6, (j % 2 ? -1 : 1) * 0.8, 700 + j * 13);
 // Devil's Backbone. Sizes are set by tests/playground.mjs too: see "past the trail scale" there.
 const KB = (process.env.BACK || "1,1,1,1").split(",").map(Number), U = u => BACK.z - u;      // BACK=1.1,1,1,1 tries other sizes
 // Knucklebuster: three ledges, each taller than a 40 inch tyre's axle
@@ -246,10 +246,10 @@ const spots = [
   { id: "rack", name: "The Rack", kind: "slab", rating: 7, x: BACK.x, z: U(52), hd: N0, ex: BACK.x, ez: U(102), note: "36 m of humps and holes that pick up two wheels at a time, then a ledge while you are still crossed up. Go slow." },
   { id: "marbles", name: "Giant's Marbles", kind: "boulders", rating: 7, x: BACK.x, z: U(103), hd: N0, ex: BACK.x, ez: U(154), note: "38 m of boulders as tall as a 40 inch tire, side by side. There is no way round." },
   { id: "throne", name: "The Throne", kind: "ledges", rating: 8, x: BACK.x, z: U(156), hd: N0, ex: BACK.x, ez: U(206), note: "The top of Devil's Backbone: 9 m up over three ledges, 145 to 160 cm each. Only Grave Digger has made it in testing." },
-  { id: "widow", name: "Widowmaker", kind: "waterfall", rating: 6, x: LANE1, z: 84, hd: N0, ex: LANE1, ez: 24, note: "Offset holes, then two ledges in a row, each over 110 cm. Past the trail scale: 40s with a lift are not enough. Bring 66s, or Grave Digger." },
-  { id: "vise", name: "The Vise", kind: "notch", rating: 5, x: LANE1, z: -10, hd: N0, ex: LANE1, ez: -84, note: "A 34 m notch cut in the rock, its walls bulging in turn, and a 110 cm ledge to climb out of it. Bring 37s or bigger." },
+  { id: "widow", name: "Widowmaker", kind: "waterfall", rating: 6, x: LANE1, z: 84, hd: N0, ex: LANE1, ez: 24, note: "Offset holes, then two ledges in a row, each about 130 cm. Past the trail scale: 40s with a lift are not enough. Bring 66s, or Grave Digger." },
+  { id: "vise", name: "The Vise", kind: "notch", rating: 5, x: LANE1, z: -10, hd: N0, ex: LANE1, ez: -84, note: "A 34 m notch cut in the rock, its walls bulging in turn, and a 126 cm ledge to climb out of it. Bring 37s or bigger." },
   { id: "sister", name: "Twisted Sister", kind: "slab", rating: 5, x: LANE2, z: 90, hd: N0, ex: LANE2, ez: 8, note: "A slab that leans the rig hard to the right for 24 m, then 26 m of holes that hang a wheel, then a ledge." },
-  { id: "stairs", name: "Stairway", kind: "ledges", rating: 6, x: LANE2, z: 1, hd: N0, ex: LANE2, ez: -62, note: "Eight ledges up a rock ramp, the tallest 112 cm. Past the trail scale: 40s with a lift need the right line. A steep slide down the far side." },
+  { id: "stairs", name: "Stairway", kind: "ledges", rating: 6, x: LANE2, z: 1, hd: N0, ex: LANE2, ez: -62, note: "Eight ledges up a rock ramp, the tallest 123 cm. Past the trail scale: 40s with a lift are not enough. A steep slide down the far side." },
   { id: "pit", name: "The Cauldron", kind: "pit", rating: 4, x: PIT.x, z: 82, hd: N0, ex: PIT.x, ez: 36, note: "A rock bowl over 4 m deep. Dropping in is easy; the walls are 40 degrees, and steeper on the east." },
   { id: "boulders", name: "Boulder Alley", kind: "boulders", rating: 5, x: -95, z: 2, hd: N0, ex: -95, ez: -90, note: "76 m of boulders up to a metre tall with no clear line. Pick each tyre's rock." },
   { id: "fin", name: "The Whaleback", kind: "climb", rating: 3, x: -92, z: 44, hd: E0, ex: -30, ez: 44, note: "A rock fin. 25 degrees up at this end; every metre north is steeper." },
