@@ -451,7 +451,8 @@ frame rate or memory measurements were taken.
 - The "Recovery jobs" tile on the home screen opens the trail list in jobs mode (`app.mode`, link `?mode=jobs`; `&seed=7` fixes the
   jobs, `&stuck=<rig id>` picks the first rig). Real trails only: not tracks, the Playground or an online room.
 - Two to five rigs by trail length (`jobCount`), one in each equal share of it, clear of the named obstacles. `Jobs._site` picks the most
-  level, softest spot beside the line. They are real off-road rigs from the main garage list, never yours. Jobs get harder down the trail (level 1 to 3).
+  level, softest spot beside the line. It waits for every ground tile within 12 m (`World.groundIn`): tiles
+  come in a few at a time, and with only the trail's own tile in, a rig could be set down 2 m from the line, on top of yours. They are real off-road rigs from the main garage list, never yours. Jobs get harder down the trail (level 1 to 3).
 - The stuck rig is a real `Vehicle` in the game's convoy slot (`isJob`), so there is no convoy rig in this mode. `Vehicle.mire` holds it:
   a grip on the spot worth `HOLD` of its weight, fading to nothing `HOLE` metres out. `holdOf` scales that by the trail's grip and caps it for a
   light puller, and it works loose under a steady hard pull (`LOOSEN`), so no job is a dead end.

@@ -203,9 +203,9 @@ export class Jobs {
       this._ready = asset;
     }).catch(e => { console.error(e); if (this.loading === j && this.job === j) { this.loading = null; this.i++; this.endT = 0.1; } });      // a model that will not load: that call is dropped
   }
-  // Set the rig down once the ground under it is in.
+  // Set the rig down once the ground is in, under it and at every other place `_site` looks at beside the trail.
   _spawn(j) {
-    const w = this.g.world, o = w.pathAt(j.s, {}); if (!w.nearTile(o.x, o.z)) return;
+    const w = this.g.world, o = w.pathAt(j.s, {}); if (!w.groundIn(o.x, o.z)) return;
     this._site(j);
     if (this.c) this.c.dispose();
     this.c = this.g.convoy = new Stranded(this, j, this._ready); this._ready = null; this.loading = null; j.state = "wait";
@@ -233,7 +233,7 @@ export class Jobs {
     if (g.convoy && g.convoy.strap) g.convoy.unstrap();
     // the ground there may still be loading: set the rig down again once it is in, so it never stands on the coarse map
     const at = Math.max(0, j.s - 24), w = g.world, o = w.pathAt(at, {}), bare = !w.nearTile(o.x, o.z);
-    g._spawn(at); if (bare) w.want(at).then(() => { if (!g.gone && !g.done && this.job === j && Math.abs(g.s - at) < 12) g._spawn(at); }).catch(e => console.error(e));
+    g._spawn(at); this.land = bare ? { j, at, x: o.x, z: o.z } : null; if (bare) w.want(at).catch(e => console.error(e));
     g.hud.sync(); g.hud.say("Set down just short of the " + j.rig.name + ".", 3); g._click();
     return true;
   }
@@ -262,6 +262,7 @@ export class Jobs {
       else g.hud.say("Next call: " + j.rig.name + ", " + far(Math.abs(j.s - g.s), g.settings.units === "km") + (j.s < g.s ? " back down the trail." : " up the trail."), 5);
     }
     if (!j || g.done) { this.mark.visible = false; return; }
+    if (this.land && g.world.groundIn(this.land.x, this.land.z, 4)) { const l = this.land; this.land = null; if (l.j === j && Math.abs(g.s - l.at) < 12) g._spawn(l.at); }
     // bring the next rig in: its model first, then the rig itself once you are near and the last one is out of sight
     if (!j.state) {
       if (!this._ready) this._load(j);

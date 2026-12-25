@@ -278,6 +278,19 @@ export class World {
   }
   async loadAll() { for (let i = 0; i < this.packState.length; i++) await this.loadPack(i); }
 
+  // Is all the close-up ground within r of a point in? A pack comes in a few tiles at a time, and the tile next door can
+  // belong to another pack, so one tile being there says nothing about the one beside it. A pack still needed is sent for.
+  // Where the trail has no close-up ground at all there is nothing to wait for.
+  groundIn(x, z, r = 12) {
+    const packs = this.meta.near.packs, NS = this.NS; let all = true;
+    if (!this._packOf) { this._packOf = new Map(); packs.forEach((p, i) => p.tiles.forEach(t => this._packOf.set(KEY(t[0], t[1]), i))); }
+    for (let tx = Math.floor((x - r) / NS); tx <= Math.floor((x + r) / NS); tx++) for (let tz = Math.floor((z - r) / NS); tz <= Math.floor((z + r) / NS); tz++) {
+      const i = this._packOf.get(KEY(tx, tz)); if (i === undefined || this.packState[i] === 2) continue;
+      all = false; if (!this.packState[i]) this.loadPack(i).catch(e => console.error(e));
+    }
+    return all;
+  }
+
   nearTile(x, z) {
     const tx = Math.floor(x / this.NS), tz = Math.floor(z / this.NS), k = KEY(tx, tz);
     if (k === this._lk) return this._lt;
