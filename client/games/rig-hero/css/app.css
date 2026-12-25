@@ -572,6 +572,10 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
   .touch .actions, .touch .gadgets { max-width: 40vw; max-width: 40cqw; gap: 4px; }
   /* at most two rows of gear keys and one of gadget keys: the rest slide into view */
   .touch .actions { max-height: 76px; overflow-y: auto; scrollbar-width: none; touch-action: pan-y; } .touch .actions::-webkit-scrollbar { display: none; }
+  /* the key that hides the row keeps a strip of its own at the right, so it is in reach however far the rows have slid
+     (it used to be the last key, and went out of sight under the second row once a rig had more than two rows of keys) */
+  .touch .actions { padding-right: 27px; max-width: calc(40vw + 27px); max-width: calc(40cqw + 27px); } .touch .actions .acts-fold { position: sticky; bottom: 0; margin-right: -27px; align-self: flex-end; }
+  .touch.acts-off .actions { padding-right: 0; } .touch.acts-off .actions .acts-fold { margin-right: 0; }
   .touch .gadgets { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; padding: 4px; } .touch .gadgets::-webkit-scrollbar { display: none; } .touch .gadgets .key { flex: none; }
   /* the gauges no taller than the progress box, and announcements left of centre, over the rig controls and clear of the right stack */
   .hud-top .tele { padding: 3px 8px 4px; gap: 2px 8px; } .touch .tires { height: 28px; gap: 6px 12px; } .touch .tires .ax.f { top: 4px; } .touch .tires .ax.r { bottom: 4px; } .touch .speed { font-size: 22px; } .revs b { font-size: 13px; } .revs-bar { height: 6px; }
