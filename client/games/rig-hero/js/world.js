@@ -35,6 +35,7 @@ const RUT_CELL = 0.2, RUT_N = 20, RUT_BLOCKS = 1200;      // a rut square (m), s
 const LOOSE_KG = 170, LOOSE_SHARE = 0.55, LOOSE_MU = 0.8, LOOSE_ROLL = 0.22, LOOSE_REACH = 0.9, LOOSE_SPEED = 0.7;      // rocks lighter than this can be loose, this share of them are; rock on ground grip; how far one can go (m) and how fast (m/s)
 const FLOW_MIN = 0.012, FLOW_MAX = 1.3, F2 = [0, 0];      // a creek needs this much fall along it to run; the fastest it runs (m/s)
 export const BANK_MAX = 0.06, BANK_GAIN = 7, BANK_KAR = 0.22, BANK_EASE = 2.4, KERB_W = 0.9, KERB_H = 0.05;
+export const SHELF_HALF = 1.6;      // half of the level part of a one lane shelf road, m
 export class World {
   constructor(meta, loadBytes) {
     this.meta = meta; this.load = loadBytes;
@@ -88,6 +89,7 @@ export class World {
     // the near tiles a shape reaches (with room to spare): only those need the ground mesh opened up for a cut
     this.featTiles = new Set();
     this.feats.forEach(f => { const R = f.R + 6; for (let tz = Math.floor((f.z - R) / this.NS); tz <= Math.floor((f.z + R) / this.NS); tz++) for (let tx = Math.floor((f.x - R) / this.NS); tx <= Math.floor((f.x + R) / this.NS); tx++) this.featTiles.add(KEY(tx, tz)); });
+    this.shelves = meta.shelf ? meta.shelf.map(q => { const o = { i: q[0], y: q.slice(1).map(v => v / 100), x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9 }; for (let k = 0; k < o.y.length; k++) { const x = this.px[o.i + k], z = this.pz[o.i + k]; o.x0 = Math.min(o.x0, x); o.x1 = Math.max(o.x1, x); o.z0 = Math.min(o.z0, z); o.z1 = Math.max(o.z1, z); } return o; }) : null;
     this.hasRocks = this.rocks.length > 0 || this.feats.length > 0;
     this.obstacles = meta.obstacles || [];
     // a paved circuit has no obstacles: it has the named parts of its lap, which the progress box counts off instead
@@ -297,7 +299,7 @@ export class World {
         s.set(simg.data.subarray(o * 3, (o + n) * 3), j * n * 3);
       }
       const tile = { tx: t[0], tz: t[1], h, s };
-      if (this.bank) this._bankTile(tile);
+      if (this.bank) this._bankTile(tile); else if (this.shelves) this._shelfTile(tile);
       this.near.set(KEY(t[0], t[1]), tile);
       if (this.onTile) this.onTile("near", t[0], t[1], tile);
       if (clock() - t0 > SLICE_MS) { await pause(); t0 = clock(); }
@@ -360,6 +362,33 @@ export class World {
     for (let a = -1; a <= Math.ceil(this.NS / 16) && !any; a++) for (let b = -1; b <= Math.ceil(this.NS / 16); b++) if (B.cells.has(KEY(Math.floor(x0 / 16) + a, Math.floor(z0 / 16) + b))) { any = true; break; }
     if (!any) return;
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const d = this.bankAt(x0 + i, z0 + j); if (d) t.h[j * n + i] += d; }
+  }
+
+  // Shelf roads (meta.shelf, written by tools/rig-hero/shelves.mjs): [first point of the line, then the height of the line at it and at
+  // each point after it, cm]. Cut into the hill and filled on the drop side to a bench SHELF_HALF either side of the line, as
+  // such a road is built. What lies within the banks either side is the surveyed ground.
+  _shelfTile(t) {
+    const n = this.NN, x0 = t.tx * this.NS, z0 = t.tz * this.NS, R = 7; let near = null;
+    for (const q of this.shelves) {
+      if (q.x1 < x0 - R || q.x0 > x0 + n + R || q.z1 < z0 - R || q.z0 > z0 + n + R) continue;
+      const m = q.y.length;
+      for (let k = 0; k + 1 < m; k++) {
+        const ax = this.px[q.i + k] - x0, az = this.pz[q.i + k] - z0, bx = this.px[q.i + k + 1] - x0 - ax, bz = this.pz[q.i + k + 1] - z0 - az, l2 = bx * bx + bz * bz || 1;
+        const i0 = Math.max(0, Math.ceil(Math.min(ax, ax + bx) - R)), i1 = Math.min(n - 1, Math.floor(Math.max(ax, ax + bx) + R)), j0 = Math.max(0, Math.ceil(Math.min(az, az + bz) - R)), j1 = Math.min(n - 1, Math.floor(Math.max(az, az + bz) + R));
+        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+          let u = ((i - ax) * bx + (j - az) * bz) / l2; if (k > 0 && u < 0) u = 0; if (k + 2 < m && u > 1) u = 1; if (u < 0 || u > 1) continue;      // nothing beyond the two ends
+          const d = Math.hypot(i - ax - bx * u, j - az - bz * u), o = j * n + i; if (d > R) continue;
+          if (!near) near = new Map(); const was = near.get(o); if (was && was[0] <= d) continue;
+          const at = k + u, y = q.y[k] + (q.y[k + 1] - q.y[k]) * u, w = Math.min(1, (at + 0.3) / 3, (m - 1 - at + 0.3) / 3) * Math.min(1, (R - d) / 2);
+          near.set(o, [d, y, w]);
+        }
+      }
+    }
+    if (!near) return;
+    for (const [o, [d, y, w]] of near) {
+      const flat = Math.min(d, SHELF_HALF + 0.5) * 0.05 + 0.04, out = Math.max(0, d - SHELF_HALF - 0.5), h = t.h[o] - y;      // half a metre more than the bench: the ground between two samples 1 m apart is a straight line
+      t.h[o] += (Math.max(-flat - out * 1.2, Math.min(flat + out * 2.2, h)) - h) * w;
+    }
   }
 
   // Load the packs for the stretch of trail around s (metres along it). Returns a promise for the ones it started.

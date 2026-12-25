@@ -2487,3 +2487,28 @@ A Jimny on the four hardest trails (101 km): 19 to 11 set back, 57 to 4 in your 
 - **You go over a drop**: following, it stays at the top (`_drop`) and carries on by the road once you are back on it (`_byRoad`); leading, it waits. Off the map over drivable ground it follows as before.
 - **Leading round a hairpin** it stopped with its full gap of trail ahead but a few metres from you in a straight line, and neither could move. The straight line now counts too.
 - Left over: Black Bear Pass and the last 5 km of t3, where it slides off the leaning road, are 16 of the 29. The test's own driver falls off Black Bear Pass about 20 times.
+
+## Shelf roads (`meta.shelf`, `World._shelfTile`; hourly run 26, 2026-12-25)
+The survey's 1 m grid rounds the edges of a road cut into a mountainside, so a 3 m road came out about 2 m wide, less than the
+track of a full size truck. `tools/rig-hero/shelves.mjs` finds those stretches and writes them into the trail file as `shelf`;
+as the ground loads, `js/world.js` presses a 3.2 m level bench into it, blended out within 7 m. The line's own rise and fall is
+the surveyed one. Left alone: slickrock, water, paved ground, and 24 m either side of a named obstacle (10 m moved the grades
+of Dynamite Boulder Field and Coyote Tilt). 8.4 km on 15 trails. Rerun it after a re-bake or after an obstacle moves.
+
+| 15 trails, before and after | before | after |
+| --- | --- | --- |
+| Shelf stretches driven one by one by a simple driver (376, three rigs): over the edge or on its side | 77 | 31 |
+| 21 convoy drives on Holy Cross, t22, t7 and t3: your Back to trail | 52 | 33 |
+| The same drives: the convoy rig set back | 32 | 27 |
+
+Stretches where that driver just stops are about the same for the two bigger rigs (77 both times) and fewer for the Jimny (48 to 33).
+Check: `node tests/shelves.mjs`.
+
+Tried and left out:
+- Black Bear Pass (t9). Your own resets fell there too (106 to 70 over five drives), but the convoy rig following in a Bronco was
+  left behind or tipped 13 times instead of 4, and `tests/convoy.mjs` failed. The tool skips it. Having the convoy rig winch itself
+  back to the road did not help (100 set backs without, 105 with, over 27 drives).
+- Moving the trail line onto the turning pad at 113 switchbacks, which the mapped line cuts inside of. It took losses there from 187
+  to 165 of 756 tries, but every mark further along shifts, and starting a test drive 2 mm off is enough to flip about 1 in 12
+  obstacle grades. The obstacles themselves had not changed. The grades need a steadier test first. Note for whoever tries: distance
+  along the line is added up in 32 bits, which drifts 0.2 m over 20 km, so a tool must add it up the same way.
