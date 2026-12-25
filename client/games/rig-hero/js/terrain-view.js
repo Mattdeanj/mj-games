@@ -122,7 +122,8 @@ export class TerrainView {
     this.detail = detailTexture(); this.bump = bumpTexture();
     if (photos) { this.photo = { value: photoTexture() }; this.photo.value.swap = full => { this.photo.value.dispose(); this.photo.value = full; }; }
     // the sun and sky the wet and snowy ground shines with (the game sets these from its sky)
-    this.light = { sun: { value: new THREE.Vector3(0.5, 0.6, 0.5).normalize() }, sunCol: { value: new THREE.Color(1, 0.92, 0.8) }, sky: { value: new THREE.Color(0.6, 0.72, 0.9) }, rain: { value: 0 } };
+    this.light = { sun: { value: new THREE.Vector3(0.5, 0.6, 0.5).normalize() }, sunCol: { value: new THREE.Color(1, 0.92, 0.8) }, sky: { value: new THREE.Color(0.6, 0.72, 0.9) }, rain: { value: 0 },
+      rig: { value: new THREE.Vector4(0, -1e5, 0, 0) }, rigBox: { value: new THREE.Vector4(1, 0, 1, 2.4) } };      // where the rig stands (x, y, z), its heading (cos, sin) and half its width and length: the ground under it is in its shade
     // the picture of tyre tracks around the rig (the game supplies it)
     this.track = { tex: { value: null }, o: { value: new THREE.Vector3(0, 0, 0) }, bind: () => { this.track.uo.value = this.track.o.value; }, uo: { value: null } };
     this.track.uo.value = this.track.o.value;
@@ -147,10 +148,10 @@ export class TerrainView {
       sh.uniforms.uDetail = { value: tex }; sh.uniforms.uBump = { value: bump }; sh.uniforms.uBand = { value: band };
       if (this.photo) { sh.uniforms.uPhoto = this.photo; sh.uniforms.uRockL = { value: this.meta.biome === "slickrock" || this.meta.biome === "desert" ? 1 : 0 }; }
       sh.uniforms.uTrack = this.track.tex; sh.uniforms.uTrackO = this.track.uo;
-      sh.uniforms.uSun = L.sun; sh.uniforms.uSunCol = L.sunCol; sh.uniforms.uSkyCol = L.sky; sh.uniforms.uRain = L.rain;
+      sh.uniforms.uSun = L.sun; sh.uniforms.uSunCol = L.sunCol; sh.uniforms.uSkyCol = L.sky; sh.uniforms.uRain = L.rain; sh.uniforms.uRig = L.rig; sh.uniforms.uRigBox = L.rigBox;
       sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aMat;\nattribute vec4 aCls;\nvarying vec4 vMat;\nvarying vec4 vCls;\nvarying vec3 vWp;")
         .replace("#include <begin_vertex>", "#include <begin_vertex>\nvMat = aMat;\nvCls = aCls;\nvWp = (modelMatrix * vec4(position, 1.0)).xyz;");
-      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n#ifdef RH_PHOTO\nuniform sampler2DArray uPhoto;\nuniform float uRockL;\n#endif\nuniform sampler2D uDetail;\nuniform sampler2D uBump;\nuniform sampler2D uTrack;\nuniform vec3 uTrackO;\nuniform float uBand;\nuniform vec3 uSun;\nuniform vec3 uSunCol;\nuniform vec3 uSkyCol;\nuniform float uRain;\nvarying vec4 vMat;\nvarying vec4 vCls;\nvarying vec3 vWp;")
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n#ifdef RH_PHOTO\nuniform sampler2DArray uPhoto;\nuniform float uRockL;\n#endif\nuniform sampler2D uDetail;\nuniform sampler2D uBump;\nuniform sampler2D uTrack;\nuniform vec3 uTrackO;\nuniform float uBand;\nuniform vec3 uSun;\nuniform vec3 uSunCol;\nuniform vec3 uSkyCol;\nuniform float uRain;\nuniform vec4 uRig;\nuniform vec4 uRigBox;\nvarying vec4 vMat;\nvarying vec4 vCls;\nvarying vec3 vWp;")
         .replace("#include <color_fragment>", `#include <color_fragment>
           float rhDist = length(vWp - cameraPosition);
           float nearK = 1.0 - smoothstep(18.0, 90.0, rhDist);
@@ -249,6 +250,12 @@ export class TerrainView {
             }
             // rain: everything darkens and shines, and water stands in the low spots of bare ground
             if (uRain > 0.0) { float rp = uRain * (1.0 - snowK) * (1.0 - grassK * 0.7) * smoothstep(0.42, 0.3, d2.g + (d3.g - 0.5) * 0.3) * (1.0 - rockK * 0.6); rhPud = max(rhPud, rp); diffuseColor.rgb *= 1.0 - uRain * 0.28 * (1.0 - snowK); }
+            #ifdef RH_NEAR
+            // right under the rig the sky is shut out as well as the sun: a soft dark patch that sits it on the ground
+            { vec2 rd = vWp.xz - uRig.xz; rd = vec2(rd.x * uRigBox.x + rd.y * uRigBox.y, rd.y * uRigBox.x - rd.x * uRigBox.y) / uRigBox.zw;
+              float under = (1.0 - smoothstep(0.55, 1.5, length(rd))) * (1.0 - smoothstep(0.5, 2.2, uRig.y - vWp.y));
+              diffuseColor.rgb *= 1.0 - 0.5 * under; }
+            #endif
             rhSpec = uRain * 0.3 * (1.0 - snowK) + wetK * (0.3 + 0.7 * rhPud) + snowK * 0.1 + sandK * 0.04;
             rhShine = mix(26.0, 220.0, rhPud);
             rhSpark = (snowK * 1.0 + sandK * 0.35) * closeK * step(0.82, d1.a) * step(0.55, d1.r);

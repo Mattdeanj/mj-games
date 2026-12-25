@@ -889,6 +889,7 @@ export class Game {
     this._camera(this.app.hooks && this.app.hooks.dt || dt);
     const c = this.camera.position;
     this.view.update(v.p[0], v.p[2], 1, this.q);
+    { const L = this.view.light, fx = v.m[6], fz = v.m[8], fl = Math.hypot(fx, fz) || 1; L.rig.value.set(v.p[0], v.p[1], v.p[2], 0); L.rigBox.value.set(fz / fl, -fx / fl, v.halfTrack + 0.45, v.L * 0.5 + 0.95); }      // the shade the ground wears under the rig
     this.sky.follow(v.p, c); if (this.fall) this.fall.update(dt, c); this.night.update();
     const flyby = this.drone > 0;
     this.markers.update(flyby ? this.droneA - 3 : this.s, true);   // the orange line down the trail shows for everyone, with or without a spotter

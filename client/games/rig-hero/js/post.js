@@ -47,8 +47,8 @@ export class Post {
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
           // a little more contrast and colour, darker toward the corners
-          vec3 g = gl_FragColor.rgb; g = mix(g, g * g * (3.0 - 2.0 * g), 0.22); float l = dot(g, vec3(0.299, 0.587, 0.114)); g = mix(vec3(l), g, 1.1);
-          vec2 q = vUv - 0.5; g *= 1.0 - dot(q, q) * 0.3;
+          vec3 g = gl_FragColor.rgb; g = mix(g, g * g * (3.0 - 2.0 * g), 0.15); float l = dot(g, vec3(0.299, 0.587, 0.114)); g = mix(vec3(l), g, 1.1);
+          vec2 q = vUv - 0.5; g *= 1.0 - dot(q, q) * 0.22;
           gl_FragColor.rgb = g;
         }` });
   }

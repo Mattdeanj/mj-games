@@ -16,7 +16,7 @@ export const SKIES = {
   prairie: { zenith: "#4382c4", horizon: "#e6e2cc", sun: "#ffe6bc", sunEl: 32, sunAz: 235, fog: 0.00016, amb: 1.1 }
 };
 // Time of day and weather change the same sky: where the sun sits and its colour, how much cloud, how thick the air.
-export const TIMES = { trail: null, morning: { sunEl: 16, turn: -95, sun: "#ffd9b0", horizon: "#f4d6c0", k: 0.9 }, noon: { sunEl: 62, turn: -30, sun: "#fff6e6", k: 1.08 }, golden: { sunEl: 9, turn: 25, sun: "#ffb36a", horizon: "#f6b98a", zenith: "#4a6fa8", k: 0.85 }, dusk: { sunEl: 3, turn: 35, sun: "#ff8a52", horizon: "#e8906e", zenith: "#3b4f86", k: 0.5, amb: 0.75 },
+export const TIMES = { trail: null, morning: { sunEl: 16, turn: -95, sun: "#ffd9b0", horizon: "#f4d6c0", k: 0.9, amb: 1.15 }, noon: { sunEl: 62, turn: -30, sun: "#fff6e6", k: 1.08 }, golden: { sunEl: 9, turn: 25, sun: "#ffb36a", horizon: "#f6b98a", zenith: "#4a6fa8", k: 0.85, amb: 1.3 }, dusk: { sunEl: 3, turn: 35, sun: "#ff8a52", horizon: "#e8906e", zenith: "#3b4f86", k: 0.5, amb: 1.1 },
   // the freestyle arena on the trail's own time of day: a show under floodlights, the last light going out of the sky (not a choice in Settings)
   stadium: { sunEl: 58, turn: -60, sun: "#f4f6ff", horizon: "#5a3f5e", zenith: "#0a1130", k: 0.92, amb: 0.62 } };
 export const WEATHER = { clear: null, overcast: { cloud: 1, sunK: 0.28, amb: 1.35, fog: 2.5, grey: 0.75 }, rain: { cloud: 1, sunK: 0.2, amb: 1.6, fog: 5, grey: 0.9, dark: 0.85, rain: 1 }, snow: { cloud: 1, sunK: 0.22, amb: 1.5, fog: 7, grey: 0.85, snow: 1 } };
@@ -32,20 +32,37 @@ export function buildSky(scene, renderer, biome, time, weather) {
   S.cloud = W.cloud || 0;
   const el = S.sunEl * Math.PI / 180, az = S.sunAz * Math.PI / 180;
   const sunDir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
+  const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;      // clouds drift unless the system asks for less motion
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { uZ: { value: new THREE.Color(S.zenith) }, uH: { value: new THREE.Color(S.horizon) }, uS: { value: new THREE.Color(S.sun) }, uDir: { value: sunDir }, uCloud: { value: S.cloud }, uW: { value: new THREE.Color(1, 1, 1) } },   // uW: what colour thin cloud is (white by day, js/night.js darkens it)
+    uniforms: { uZ: { value: new THREE.Color(S.zenith) }, uH: { value: new THREE.Color(S.horizon) }, uS: { value: new THREE.Color(S.sun) }, uDir: { value: sunDir }, uCloud: { value: S.cloud }, uT: { value: 0 }, uW: { value: new THREE.Color(1, 1, 1) } },   // uW: what colour thin cloud is (white by day, js/night.js darkens it)
     vertexShader: "varying vec3 vD; void main(){ vD = normalize(position); vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }",
-    fragmentShader: `uniform vec3 uZ, uH, uS, uDir, uW; uniform float uCloud; varying vec3 vD;
+    fragmentShader: `uniform vec3 uZ, uH, uS, uDir, uW; uniform float uCloud, uT; varying vec3 vD;
       float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
-      void main(){ vec3 d = normalize(vD); float t = pow(clamp(d.y, 0.0, 1.0), 0.55);
-        vec3 c = mix(uH, uZ, t); float s = max(dot(d, uDir), 0.0);
-        c += uS * (pow(s, 6.0) * 0.25 + pow(s, 600.0) * 6.0) * (1.0 - uCloud * 0.93);
-        // thin high cloud
-        vec2 q = d.xz / (d.y + 0.25) * 1.6; float cl = n(q) * 0.55 + n(q * 2.3) * 0.3 + n(q * 5.1) * 0.15;
-        cl = smoothstep(0.6 - uCloud * 0.55, 0.9 - uCloud * 0.3, cl) * smoothstep(0.02, 0.3 - uCloud * 0.2, d.y);
-        c = mix(c, mix(mix(uW, uS, 0.3), uH * (0.72 + 0.4 * cl), uCloud), cl * (0.6 + 0.3 * uCloud));
+      float fbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * n(p); p = p * 2.03 + vec2(17.0, 9.0); a *= 0.5; } return s; }
+      // how much cloud stands over a spot of the cloud deck: heaped shapes with soft, broken edges
+      float deck(vec2 q, float det, float cov){ return smoothstep(cov, cov + 0.2, fbm(q) * 0.86 + det * 0.24); }
+      void main(){ vec3 d = normalize(vD); float up = clamp(d.y, 0.0, 1.0), clear = 1.0 - uCloud * 0.93;
+        // the air: pale and bright at the horizon, deeper overhead, warmer on the sun's side
+        vec3 c = mix(uH, uZ, pow(up, 0.5)); c = mix(c, uZ * 0.78, pow(up, 1.6) * 0.4);
+        float s = max(dot(d, uDir), 0.0);
+        c += uS * pow(1.0 - up, 5.0) * (0.08 + 0.3 * s * s) * clear;
+        c += uS * (pow(s, 8.0) * 0.2 + pow(s, 90.0) * 0.45 + smoothstep(0.99955, 0.99985, s) * 9.0) * clear;
+        // clouds on a flat deck far overhead, drifting slowly; a second look toward the sun says which side is lit
+        float k = 1.0 / (d.y + 0.14); vec2 q = d.xz * k * 0.95 + uT * vec2(0.0035, 0.0012);
+        float det = fbm(q * 4.3 + 3.1), cov = mix(0.53, 0.3, uCloud);
+        float dn = deck(q, det, cov), ds = deck(q + normalize(uDir.xz + vec2(1e-4)) * 0.16, det, cov);
+        // wisps of high thin cloud between the heaps
+        float wisp = smoothstep(0.52, 0.9, fbm(q * vec2(0.35, 1.3) + 40.0)) * 0.35 * (1.0 - uCloud);
+        float lit = clamp(1.0 - ds * 0.75 + (dn - ds) * 0.6, 0.0, 1.0);
+        vec3 bright = mix(uW, uS, 0.35) * 1.06, dim = mix(mix(uH, uZ, 0.45) * 0.7, uW * 0.55, 0.4);
+        vec3 cc = mix(dim, bright, lit) + uS * pow(s, 10.0) * dn * (1.0 - dn) * 2.2 * clear;      // a bright rim on the sun's side
+        cc = mix(cc, uH * (0.62 + 0.36 * lit), uCloud);                                        // a grey sky has no bright side
+        cc = mix(cc, uH, exp(-up * 7.0) * 0.7);                                               // far cloud fades into the horizon
+        float fade = smoothstep(0.0, 0.14, d.y);
+        c = mix(c, mix(uW, uS, 0.3), wisp * fade * 0.6);
+        c = mix(c, cc, dn * fade * (0.92 + 0.08 * uCloud));
         c = mix(uH * 0.9, c, smoothstep(-0.08, 0.02, d.y));
         gl_FragColor = vec4(c, 1.0);
         #include <colorspace_fragment>
@@ -54,12 +71,14 @@ export function buildSky(scene, renderer, biome, time, weather) {
   const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), mat); dome.frustumCulled = false; dome.renderOrder = -10; dome.scale.setScalar(1000);
   scene.add(dome);
   scene.fog = new THREE.FogExp2(new THREE.Color(S.horizon).multiplyScalar(0.96), S.fog);
-  const sun = new THREE.DirectionalLight(S.sun, 2.7 * sunK); sun.position.copy(sunDir).multiplyScalar(120);
+  const sun = new THREE.DirectionalLight(S.sun, 2.5 * sunK); sun.position.copy(sunDir).multiplyScalar(120);
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
-  const sc = sun.shadow.camera; sc.left = -38; sc.right = 38; sc.top = 38; sc.bottom = -38; sc.near = 10; sc.far = 320;
+  const sc = sun.shadow.camera; sc.left = -46; sc.right = 46; sc.top = 46; sc.bottom = -46; sc.near = 10; sc.far = 320;
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.06;
   scene.add(sun); scene.add(sun.target);
-  const hemi = new THREE.HemisphereLight(new THREE.Color(S.zenith).lerp(new THREE.Color("#ffffff"), 0.45), new THREE.Color(S.horizon).multiplyScalar(0.55), 1.15 * S.amb);
+  // the light of the whole sky, which is all that reaches shade: strong enough that a shadow is a cool, darker patch you can
+  // still see into, not a black hole (the sun gave up the same amount, so open ground is as bright as before)
+  const hemi = new THREE.HemisphereLight(new THREE.Color(S.zenith).lerp(new THREE.Color("#ffffff"), 0.4), new THREE.Color(S.horizon).multiplyScalar(0.6), 1.6 * S.amb);
   scene.add(hemi);
   // reflections for paint and glass, from the same sky
   const envScene = new THREE.Scene(); envScene.add(dome.clone());
@@ -68,7 +87,7 @@ export function buildSky(scene, renderer, biome, time, weather) {
   scene.environment = env;
   return {
     S, sunK, weather: W, sunDir, dome, sun, follow(p, cam) {
-      dome.position.copy(cam);
+      dome.position.copy(cam); if (!still) mat.uniforms.uT.value = performance.now() / 1000;
       sun.target.position.set(p[0], p[1], p[2]); sun.position.set(p[0] + sunDir.x * 160, p[1] + sunDir.y * 160, p[2] + sunDir.z * 160);
     }, dispose() { env.dispose(); mat.dispose(); }
   };
