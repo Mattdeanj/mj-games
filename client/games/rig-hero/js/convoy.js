@@ -11,6 +11,7 @@ import { SAND, MUD, SNOW } from "./surfaces.js";
 
 export const STRAP_REACH = 12;      // how far apart the two recovery points can be when the strap goes on, m
 const GAP_BEHIND = 11, GAP_AHEAD = 13, ROOM = 10.5, BEND_G = 0.9, BEND_BRAKE = 1.2, IDLE = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true };
+const EDGE_FREE = 0.4, EDGE_STEER = 0.6;      // m off the middle before it minds the edge; wheel per metre beyond that
 
 export class Convoy {
   constructor(game, rig, asset) {
@@ -87,6 +88,15 @@ export class Convoy {
     const H = q => w.height(x - o.hz * q, z + o.hx * q), y = H(0), l = H(-1.6) - y, r = H(1.6) - y, L = l < -0.45, R = r < -0.45;
     const side = R && !L && l < 0.7 ? -0.6 : L && !R && r < 0.7 ? 0.6 : 0;
     return [-o.hz * side, o.hx * side, L || R || Math.abs(l - r) > 0.8 ? 0.5 : 1];
+  }
+  // How far it has drifted from the middle of the road towards a side where the ground falls away, m: plus to the right, 0 where
+  // there is no drop on that side. Aiming at a point ahead cuts the inside of a bend, and on a shelf road that can be the edge.
+  _drift(s) {
+    if (this.off > 5) return 0;
+    const o = this._do || (this._do = {}), w = this.w, p = this.veh.p; w.pathAt(s, o);
+    const d = -(p[0] - o.x) * o.hz + (p[2] - o.z) * o.hx, q = Math.sign(d); if (Math.abs(d) < EDGE_FREE) return 0;
+    const drop = m => w.height(o.x, o.z) - w.height(o.x - o.hz * q * m, o.z + o.hx * q * m);
+    return Math.max(drop(3), drop(4)) > 0.7 ? d - q * EDGE_FREE : 0;
   }
   // You are over the edge or well off the route (looked up twice a second).
   _youOff() {
@@ -188,6 +198,7 @@ export class Convoy {
     target = Math.min(target, 9 / (1 + Math.abs(grade) * 5 + Math.abs(err) * 2.5)); if (grade < -0.2) target = Math.min(target, 2.2);
     if (v.upY < 0.94) target = Math.min(target, v.upY < 0.88 ? 1.3 : 2.2);      // leaning over: at a crawl
     if (shelf < 1) target = Math.min(target, 2.2);
+    const drift = this._drift(s); if (Math.abs(drift) > 0.6) target = Math.min(target, 1.5);
     if (lead && this._youOff() && s > g.s - 5) target = 0;      // you have left the road: it waits for you
     // You are on your side, or down a drop off the edge of the road: it stays up here. Back to trail brings you back to it.
     if (!lead && !this.strap && me.upY < 0.5) target = 0;
@@ -201,7 +212,7 @@ export class Convoy {
     if (target < 0.1) { drive = 0; brake = 1; } else if (v.fwdSpeed > target + 1.2) { brake = Math.min(1, (v.fwdSpeed - target) * 0.4); drive = 0; }
     // You are coming back at it: it backs up the way it came until there is room again.
     const away = this._makeWay(dt); if (away) return away;
-    let steer = Math.max(-1, Math.min(1, err * 2.2));
+    let steer = Math.max(-1, Math.min(1, err * 2.2 - drift * EDGE_STEER));
     if (this.back > 0) { this.back -= dt; steer *= -0.5; if (v.fwdSpeed > -1.2) { drive = -0.5; brake = 0; } else { drive = 0; brake = 0.6; } }
     else if (this.half > 0) { this.half -= dt; drive = Math.min(drive, 0.5); }
     if (this._unstick(dt, drive)) return { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: false };

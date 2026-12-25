@@ -2493,7 +2493,7 @@ The survey's 1 m grid rounds the edges of a road cut into a mountainside, so a 3
 track of a full size truck. `tools/rig-hero/shelves.mjs` finds those stretches and writes them into the trail file as `shelf`;
 as the ground loads, `js/world.js` presses a 3.2 m level bench into it, blended out within 7 m. The line's own rise and fall is
 the surveyed one. Left alone: slickrock, water, paved ground, and 24 m either side of a named obstacle (10 m moved the grades
-of Dynamite Boulder Field and Coyote Tilt). 8.4 km on 15 trails. Rerun it after a re-bake or after an obstacle moves.
+of Dynamite Boulder Field and Coyote Tilt). 11.2 km on 16 trails (Black Bear Pass since run 27). Rerun it after a re-bake or after an obstacle moves.
 
 | 15 trails, before and after | before | after |
 | --- | --- | --- |
@@ -2505,10 +2505,25 @@ Stretches where that driver just stops are about the same for the two bigger rig
 Check: `node tests/shelves.mjs`.
 
 Tried and left out:
-- Black Bear Pass (t9). Your own resets fell there too (106 to 70 over five drives), but the convoy rig following in a Bronco was
-  left behind or tipped 13 times instead of 4, and `tests/convoy.mjs` failed. The tool skips it. Having the convoy rig winch itself
+- Black Bear Pass (t9), until run 27 (next section). Your own resets fell there too (106 to 70 over five drives), but the convoy rig following in a Bronco was
+  left behind or tipped 13 times instead of 4, and `tests/convoy.mjs` failed. Having the convoy rig winch itself
   back to the road did not help (100 set backs without, 105 with, over 27 drives).
 - Moving the trail line onto the turning pad at 113 switchbacks, which the mapped line cuts inside of. It took losses there from 187
   to 165 of 756 tries, but every mark further along shifts, and starting a test drive 2 mm off is enough to flip about 1 in 12
   obstacle grades. The obstacles themselves had not changed. The grades need a steadier test first. Note for whoever tries: distance
   along the line is added up in 32 bits, which drifts 0.2 m over 20 km, so a tool must add it up the same way.
+
+## The convoy rig minds the edge (`Convoy._drift`; hourly run 27, 2026-12-25)
+It steered at a point about 6 m ahead on your track, which cuts the inside of a bend, and on a shelf road the inside can be the
+drop. On Black Bear Pass at 404 to 420 m it drifted from 0.3 to 2.6 m off the line with the wheel nearly straight, then slid down.
+Now, where the ground beside the road falls more than 0.7 m within 4 m on the side it has drifted to, it steers back from 0.4 m off
+the middle (`EDGE_FREE`, `EDGE_STEER`) and slows past 1 m. With that, Black Bear Pass gets the one lane bench too.
+
+| Bronco, Wrangler, Jimny, each following and leading | before | after |
+| --- | --- | --- |
+| Black Bear Pass, 6 drives: convoy rig set back, counting after you went over the edge | 89 | 57 |
+| The same drives: your Back to trail | 121 | 93 |
+| t10, t22, t7 and t3, 24 drives: convoy rig set back | 35 | 13 |
+
+`tests/convoy.mjs`: 7 set back in 101 km (10 before). Still open on Black Bear Pass: switchbacks and snow (near 1700, 7100, 10790,
+10950 and 12690 m), where the line cuts inside the turning pad.

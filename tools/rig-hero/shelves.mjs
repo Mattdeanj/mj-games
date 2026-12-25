@@ -9,14 +9,11 @@ import { ROOT } from "../../client/games/rig-hero/tests/harness.mjs";
 import { World, SHELF_HALF } from "../../client/games/rig-hero/js/world.js";
 const ids = (process.argv[2] || fs.readdirSync(path.join(ROOT, "data")).filter(f => /^t\d+$/.test(f)).join()).split(",");
 const NARROW = 3, KEEP = 24, EASE = 3, JOIN = 6;      // m of flat ground; m left alone either side of an obstacle; points of the line eased in and out; gap (points) closed up
-// Black Bear Pass is left as surveyed: with the bench the computer's convoy rig was left behind there far more often (4 to 13
-// times following in a Bronco, tests/convoy.mjs). See docs/rig-hero-backlog.md.
-const SKIP = ["t9"];
 let all = 0;
 for (const id of ids) {
   const file = path.join(ROOT, "data", id, "meta.json"), text = fs.readFileSync(file, "utf8"), meta = JSON.parse(text), had = !!meta.shelf; delete meta.shelf;
   const out = [];
-  if (meta.biome !== "slickrock" && !meta.paved && !SKIP.includes(id)) {
+  if (meta.biome !== "slickrock" && !meta.paved) {
     const w = new World(JSON.parse(JSON.stringify(meta)), async f => fs.readFileSync(path.join(ROOT, "data", id, f))); await w.init(); await w.loadAll();      // the surveyed ground: `shelf` is out of the file
     const n = w.px.length, y = new Float64Array(n), on = new Uint8Array(n), free = new Uint8Array(n), o = {};
     for (let i = 0; i < n; i++) {
