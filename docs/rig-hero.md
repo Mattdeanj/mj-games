@@ -2231,6 +2231,11 @@ to Piscu Negru. It is listed under More with the circuits, but it is a public ro
   fall is 60 m), moved up the stream where needed to stand 55 m clear of the road, and paints the step as wet rock.
   `Track._falls` hangs three ragged veils of falling water over it, narrow at the lip and spreading as they drop,
   with a foam pool and standing spray at the foot. The step is a rule: the 30 m survey shows only a slope there.
+  The water lies a hand's breadth off the rock (owner: "This one appears to float above rock": the first veils
+  leaned up to 6 m out, and their heights came from `natural()`, which by then counted the step twice). Anything
+  laid on the ground after the tiles are made (streams, falls, bridge walls) is measured with `ground_at`, the
+  finished close-up ground. A stream's ribbon stops short of a fall's lip and starts again below its pool.
+  Seen from far off, on the coarse ground, the step is a slope and the lower half of the water is hidden by it.
 - **Viaducts**: the map's bridges on DN7C (`bridge`, 28 on this stretch). The 30 m survey cannot see the gully under
   a bridge, so the bake cuts one by rule: down to 6 m under the deck mid-span, fading out 45 m either side of the
   road (`gully`). The bank under the deck stands as a wall, both sides get a parapet, and `Track._spans` faces each

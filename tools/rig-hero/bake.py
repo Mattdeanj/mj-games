@@ -1007,8 +1007,19 @@ def bake(tid):
             dq, iq = tree.query(q)
             if dq.min() < hw_ + 2.5 or dq.min() > 160 or bore[iq].any(): continue
             side.append({"k": "b", "h": b_["h"], "p": [[round(float(x), 1), round(float(z), 1)] for x, z in q]})
-        def foot(i, sd_):      # the ground at the foot of a bridge's wall, 3.2 m out from the road's edge
-            o = sd_ * (hw_ + 3.2); return float(natural(np.array([[px[i] - tz_[i] * o]]), np.array([[pz[i] + tx_[i] * o]]))[0, 0]) - float(gully[i]) * float(smooth(45, 6, hw_ + 3.2))
+        def ground_at(xs, zs):
+            # the finished close-up ground at points (what the game drives and draws); the coarse ground where there is none.
+            # By now the coarse heights have been rewritten from the close-up tiles, so natural() would count a gully or a
+            # waterfall's step twice: everything laid on the ground (streams, falls, bridge walls) is measured here instead.
+            xs = np.atleast_1d(np.asarray(xs, float)); zs = np.atleast_1d(np.asarray(zs, float)); out = mid_bilinear(xs, zs).astype(float)
+            for j in range(len(xs)):
+                t = (int(xs[j] // NEAR), int(zs[j] // NEAR))
+                if t not in near_h: continue
+                hh = near_h[t]; fx_ = xs[j] - t[0] * NEAR; fz_ = zs[j] - t[1] * NEAR; i0 = min(int(fx_), NEAR - 1); j0 = min(int(fz_), NEAR - 1); u = fx_ - i0; v = fz_ - j0
+                out[j] = (hh[j0, i0] * (1 - u) + hh[j0, i0 + 1] * u) * (1 - v) + (hh[j0 + 1, i0] * (1 - u) + hh[j0 + 1, i0 + 1] * u) * v
+            return out
+        def foot(i, sd_):      # the ground at the foot of a bridge's wall, 3.6 m out from the road's edge
+            o = sd_ * (hw_ + 3.6); return float(ground_at(px[i] - tz_[i] * o, pz[i] + tx_[i] * o)[0])
         span_meta = []
         for ka, kb in spans:
             k = pidx[(pidx >= ka) & (pidx <= kb)]
@@ -1027,14 +1038,14 @@ def bake(tid):
                 lp = np.array(lk["p"]); x0_, z0_ = lp.T; x1_, z1_ = np.roll(lp, -1, axis=0).T      # inside the lake's shore: crossings of a ray
                 cr = ((z0_[None] > sz[:, None]) != (z1_[None] > sz[:, None])) & (sx[:, None] < (x1_ - x0_)[None] * (sz[:, None] - z0_[None]) / (z1_ - z0_ + 1e-12)[None] + x0_[None])
                 ok &= cr.sum(1) % 2 == 0
-            sy = natural(sx[None], sz[None])[0] - np.where(span[iq], gully_at(iq, dq), 0)
+            sy = ground_at(sx, sz)
             run = []
             for j in range(len(m_) + 1):
                 if j < len(m_) and ok[j]: run.append(j); continue
                 if len(run) >= 8: stream_meta.append({"w": 3.4 if st.get("k") == "river" else 2.2, "p": [v for j2 in run for v in (int(round(sx[j2] * 10)), int(round(sz[j2] * 10)), int(round(sy[j2] * 100)))]})
                 run = []
         loc_ = lambda ll_: [[round(float(tr.transform(*q)[0] - e_org), 1), round(float(-(tr.transform(*q)[1] - n_org)), 1)] for q in ll_]
-        road_meta = {"road": True, "rails": "".join(map(str, rails[pidx])), "bores": [lid(a, b) for a, b in bores], "side": side, "lakes": lakes, "spans": span_meta, "streams": stream_meta, "falls": [{"name": f_[5], "x": round(f_[0], 1), "z": round(f_[1], 1), "ux": round(f_[2], 3), "uz": round(f_[3], 3), "h": round(f_[4], 1), "y0": round(float(natural(np.array([[f_[0] - 1.5 * f_[2]]]), np.array([[f_[1] - 1.5 * f_[3]]]))[0, 0]), 2), "y1": round(float(natural(np.array([[f_[0] + 6 * f_[2]]]), np.array([[f_[1] + 6 * f_[3]]]))[0, 0]), 2)} for f_ in falls],
+        road_meta = {"road": True, "rails": "".join(map(str, rails[pidx])), "bores": [lid(a, b) for a, b in bores], "side": side, "lakes": lakes, "spans": span_meta, "streams": stream_meta, "falls": [{"name": f_[5], "x": round(f_[0], 1), "z": round(f_[1], 1), "ux": round(f_[2], 3), "uz": round(f_[3], 3), "h": round(f_[4], 1), "y0": round(float(ground_at(f_[0] - 1.5 * f_[2], f_[1] - 1.5 * f_[3])[0]), 2), "y1": round(float(ground_at(f_[0] + 6 * f_[2], f_[1] + 6 * f_[3])[0]), 2)} for f_ in falls],
                      **({"treeline": T["treeline"]} if T.get("treeline") else {}), **({"summer": True} if T.get("summer") else {}), **({"cable": {"line": loc_(T["cable"]["line"]), "pylons": loc_(T["cable"]["pylons"])}} if T.get("cable") else {})}
         log("  road: %d tunnels and sheds, %d bored (%s m), barriers on %.0f%% of the sides, %d buildings, %d lakes" % (len(tunnels), len(bores), ", ".join(str(b - a) for a, b in bores), 50 * np.mean((rails & 1) + (rails >> 1)), len(side), len(lakes)))
     meta = {
