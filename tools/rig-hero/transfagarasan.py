@@ -88,7 +88,7 @@ def main():
     for k, (nd, t) in ways.items():
         if t.get("aerialway") == "cable_car" and all(n in nodes for n in nd):
             cable = {"name": t.get("name"), "line": [list(nodes[n][:2]) for n in nd], "pylons": [list(nodes[n][:2]) for n in nd[1:-1] if nodes[n][2].get("aerialway") == "pylon"]}
-    T = {"name": "Transfăgărășan", "state": "TRK", "difficulty": 3, "stages": [], "paved": True, "road": True, "open": True, "pass": True, "ease": 60, "treeline": [1600, 1780], "lidar": False, "obstacles": False,
+    T = {"name": "Transfăgărășan", "state": "TRK", "difficulty": 3, "stages": [], "paved": True, "road": True, "open": True, "pass": True, "ease": 60, "treeline": [1600, 1780], "crags": 70, "summer": True, "lidar": False, "obstacles": False,
          "biome": "alpine", "width": 7, "rail": 0.8, "max_grade": 5.4, "line": [[round(p[0], 6), round(p[1], 6)] for p in line], "sections": sections,
          "tunnel": tunnel, "lakes": lakes, "houses": houses, **({"cable": cable} if cable else {}),
          "source": "OpenStreetMap (© OpenStreetMap contributors, ODbL): the ways of national road DN7C joined into one drive over the pass, north to south; its tunnels, the lake, the cabins and the cable car are the map's too",

@@ -32,6 +32,7 @@ import { Arena, rearSteerKey } from "./arena.js";
 import { Playground } from "./playground.js";
 import { buildSky, SKIES, SNOWFALL, Forest, Rocks, buildWater, TrackMap, Weather, Markers, Particles, wheelSpray, Recovery, Spotter, Drone, rubberOn } from "./scenery.js";
 import { Hud, fmtTime } from "./hud.js";
+import { RoadMap } from "./road-map.js";
 import { rigStats } from "./stats.js";
 
 const DATA = new URL("../data/", import.meta.url).href;
@@ -121,6 +122,7 @@ export class Game {
     this._spawn(0);
     this.night = new Night(this);                          // night is the driver's choice (the Night key): js/night.js
     this.hud = new Hud(this.app.hudEl, this); leanHud(this.hud);
+    if (this.world.meta.paved && this.world.meta.paved.road) this.map = new RoadMap(this);      // a road has the fast-travel map (the Map key), like the cities and the Playground
     if (this.drag) this.drag.ui();
     if (this.arena) this.arena.ui();
     if (this.rig.rearSteer) rearSteerKey(this);
@@ -937,6 +939,7 @@ export class Game {
   }
   dispose() {
     if (this.pace) this.pace.dispose();
+    if (this.map) this.map.dispose();
     this.running = false; if (this.gadgets) this.gadgets.dispose(); if (this.alive) this.alive.dispose();
     const c = this.app.canvas; c.removeEventListener("pointerdown", this._pd); c.removeEventListener("pointermove", this._pm); c.removeEventListener("pointerup", this._pu); c.removeEventListener("pointercancel", this._pu); c.removeEventListener("wheel", this._wh);
     this.gone = true; for (const r of this.remotes.values()) if (r) r.dispose(); this.remotes.clear(); if (this.net) { this.net.onJoined = this.net.onLeft = this.net.onState = this.net.onEvent = this.net.onLink = this.net.onRoster = null; this.convoy = null; }

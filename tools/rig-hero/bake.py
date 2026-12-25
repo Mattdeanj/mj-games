@@ -399,6 +399,15 @@ def bake(tid):
     far_at_mid = ndimage.map_coordinates(farh.astype(np.float32), [(GZ - fz0) / fres, (GX - fx0) / fres], order=1, mode="nearest")
     wmid = smooth(60, 520, dmg)
     midh = (far_at_mid + (midh - far_at_mid) * wmid).astype(np.float32)
+    if road and T.get("crags"):
+        # The tiles are 30 m here and round every ridge off. Steep ground gets the ribs and gullies such mountains have:
+        # ridged noise running down the fall line's scale, grown with the slope, none within 60 m of the road. A rule,
+        # not surveyed shape.
+        gz_, gx_ = np.gradient(ndimage.gaussian_filter(midh, 3.0), MIDRES); slope_ = np.hypot(gx_, gz_)
+        def ridged(sc, seed): return 1 - np.abs(2 * fbm(GX, GZ, sc, seed, 3) - 1)
+        rib = (ridged(300, 31) ** 2 - 0.4) * 1.0 + (ridged(110, 47) ** 2 - 0.4) * 0.5 + (ridged(42, 53) ** 2 - 0.4) * 0.22
+        droad = tree.query(np.c_[GX.ravel(), GZ.ravel()])[0].reshape(GX.shape)
+        midh = (midh + rib * float(T["crags"]) * smooth(0.25, 0.9, slope_) * smooth(60, 220, droad)).astype(np.float32)
     lakes = []
     for lk in T.get("lakes", []):
         # a mapped lake lies level: its surface is the middle height the tiles give inside its shore, its bed a little under
@@ -429,6 +438,29 @@ def bake(tid):
     s2 = s2_read(lat0, lon0, tr_inv, cx0, cz0, cx1, cz1, e_org, n_org, cres)
     biome = trails.biome(T)
     if s2: rgb, ndvi = s2
+    snow_map = None
+    if s2 and road and T.get("summer"):
+        # The clear satellite pass is late August, brown and deep in shadow. Graded to high summer: growth goes meadow
+        # green, bare ground goes rock grey, shadows are lifted, and above 1,950 m the north-facing hollows keep old snow
+        # (placed by rule). The game tints the ground with this picture, near and far, so both get the same look.
+        ch, cw = ndvi.shape; CX, CZ = np.meshgrid(cx0 + (np.arange(cw) + 0.5) * cres, cz0 + (np.arange(ch) + 0.5) * cres)
+        ce = ndimage.map_coordinates(midh, [(CZ - gz[0]) / MIDRES, (CX - gx[0]) / MIDRES], order=1, mode="nearest")
+        f = rgb.astype(np.float32) / 255; lum = f.mean(2, keepdims=True); lum = np.clip(lum * 2.2, 0, 1) ** 0.8
+        # how green the picture itself is (this pass's near-infrared reads full everywhere, so NDVI says nothing here);
+        # it also stands in for NDVI below, where the ground's kind and the tree cover are worked out
+        exg = ndimage.gaussian_filter((2 * f[..., 1] - f[..., 0] - f[..., 2]) / (f.sum(2) + 0.02), 0.7)
+        ndvi = (0.1 + 0.8 * smooth(0.07, 0.25, exg)).astype(np.float32)
+        sz_, sx_ = np.gradient(ce, cres); steep = smooth(0.6, 0.95, np.hypot(sx_, sz_))      # faces too steep to hold turf are bare crag
+        grow = (smooth(0.075, 0.18, exg) * (1 - steep * 0.85))[..., None]; bare = 1 - grow
+        crag = (0.62 + 0.62 * fbm(CX, CZ, 38, 13, 4) - 0.22 * steep)[..., None]             # rock is streaked light and dark
+        woods = (smooth(0.2, 0.3, exg) * smooth(T["treeline"][1], T["treeline"][0], ce))[..., None] if T.get("treeline") else 0
+        g_ = np.array([0.27, 0.44, 0.15]) * (0.3 + lum * 1.35) * (0.86 + 0.3 * fbm(CX, CZ, 60, 29, 3))[..., None]; w_ = np.array([0.20, 0.36, 0.17]) * (0.3 + lum * 1.3); r_ = np.array([0.56, 0.55, 0.53]) * np.minimum(0.3 + lum * 1.3, 1.12) * crag
+        o_ = f * 2.0; o_ = o_ + (g_ - o_) * grow * 0.7; o_ = o_ + (r_ - o_) * bare * 0.93; o_ = o_ + (w_ - o_) * woods * 0.6
+        ez, ex = np.gradient(ndimage.gaussian_filter(ce, 2.0), cres); hollow_ = ce - ndimage.gaussian_filter(ce, 9.0)
+        north = smooth(0.05, 0.5, ez)                      # z runs south: ground that rises to the south faces north
+        snow = smooth(1950, 2150, ce) * smooth(0.52, 0.66, fbm(CX, CZ, 140, 71, 4) * 0.55 + north * 0.3 + smooth(2.0, -6.0, hollow_) * 0.35) * smooth(1.1, 0.5, np.hypot(ex, ez))
+        o_ = o_ + (np.array([0.96, 0.97, 1.0]) - o_) * snow[..., None] * 0.92; snow_map = snow.astype(np.float32)
+        rgb = np.clip(o_ * 255, 0, 255).astype(np.uint8)
     else:
         rgb = None; ndvi = np.full(((cz1 - cz0) // cres, (cx1 - cx0) // cres), biome["ndvi"], np.float32)
     def ndvi_at(X, Z):
@@ -674,7 +706,7 @@ def bake(tid):
         if paved:
             # the road and its verges lie on the line's own profile; the land comes up or down to meet them over 16 m
             hw = half[i2].reshape(X.shape)
-            h = h + (hcp - h) * (smooth(hw + 9, hw + 3, d) if street else np.where(bz, smooth(hw + 9.0, hw + 7.5, d), smooth(hw + 20, hw + 4, d)))
+            h = h + (hcp - h) * (smooth(hw + 9, hw + 3, d) if street else np.where(bz, smooth(hw + 9.0, hw + 7.5, d), smooth(hw + 13, hw + 2.6, d)))
             if h_nat is not None: nat_tiles[(tx, tzz)] = np.where(bz & (d < hw + 9.1), h_nat, h).astype(np.float32)      # for the coarse ground: no slot
             if pit:
                 dp, ip = pit["tree"].query(np.c_[X.ravel(), Z.ravel()]); dp = dp.reshape(X.shape); yp = pit["y"][ip].reshape(X.shape)
@@ -705,7 +737,11 @@ def bake(tid):
         if road and T.get("treeline"):
             # above the tree line the mountain is grass and rock: no forest, and green where the satellite sees growth
             up = smooth(T["treeline"][0], T["treeline"][1], h); veg = veg * (1 - up)
-            cls[(up > 0.5) & (nd > 0.25) & (slope < 30) & (cls == DIRT)] = GRASS
+            hi = up > 0.5
+            cls[hi & (nd > 0.3) & (slope < 46)] = GRASS; cls[hi & (nd <= 0.3) & (slope > 14)] = ROCK; cls[hi & (nd <= 0.3) & (slope <= 14)] = GRAVEL
+            if snow_map is not None:      # old snow in the high hollows, never on or beside the road
+                sn = ndimage.map_coordinates(snow_map, [(Z - cz0) / cres - 0.5, (X - cx0) / cres - 0.5], order=1, mode="nearest")
+                cls[(sn > 0.5) & (d > hw + 30)] = SNOW
         if paved and road:
             # a mountain road: a gravel shoulder, then whatever the mountainside is; the forest comes close
             cls[d < hw + 1.7] = GRAVEL; cls[d < hw + 0.6] = ASPHALT
@@ -897,7 +933,7 @@ def bake(tid):
             side.append({"k": "b", "h": b_["h"], "p": [[round(float(x), 1), round(float(z), 1)] for x, z in q]})
         loc_ = lambda ll_: [[round(float(tr.transform(*q)[0] - e_org), 1), round(float(-(tr.transform(*q)[1] - n_org)), 1)] for q in ll_]
         road_meta = {"road": True, "rails": "".join(map(str, rails[pidx])), "bores": [lid(a, b) for a, b in bores], "side": side, "lakes": lakes,
-                     **({"treeline": T["treeline"]} if T.get("treeline") else {}), **({"cable": {"line": loc_(T["cable"]["line"]), "pylons": loc_(T["cable"]["pylons"])}} if T.get("cable") else {})}
+                     **({"treeline": T["treeline"]} if T.get("treeline") else {}), **({"summer": True} if T.get("summer") else {}), **({"cable": {"line": loc_(T["cable"]["line"]), "pylons": loc_(T["cable"]["pylons"])}} if T.get("cable") else {})}
         log("  road: %d tunnels and sheds, %d bored (%s m), barriers on %.0f%% of the sides, %d buildings, %d lakes" % (len(tunnels), len(bores), ", ".join(str(b - a) for a, b in bores), 50 * np.mean((rails & 1) + (rails >> 1)), len(side), len(lakes)))
     meta = {
         "id": tid, "name": T["name"], "state": T["state"], "difficulty": diff,

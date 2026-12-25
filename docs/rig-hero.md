@@ -2197,6 +2197,31 @@ to Piscu Negru. It is listed under More with the circuits, but it is a public ro
   snow sheds are closed boxes, not open-sided; buildings look like the circuits' blocks; a rig that leaves the road
   beside a shed can end up outside its barrier (Back to trail); the lakes are not solid water; not seen on a real phone.
 
+### Graphics pass and the map (owner, 2026-12-25: "We need the improved graphics now", with two photos; and "you don't have a map like we did for the playground and cities to fast travel places. Make sure you add that here and on similar builds in the future")
+
+- **Standing rule: every new place (a road, a city, a track, a playground) ships with the fast-travel map.** For a
+  road that is `js/road-map.js` (`RoadMap`), made by `game.js` for any trail whose `paved.road` is set: the Map key
+  in the rig controls (Q on a keyboard) shows the trail's satellite picture with the road drawn on it, a dot and a
+  name where each named stretch begins, the lakes and the rig. A tap on a dot goes to the start of that stretch; a tap
+  anywhere near the road goes to the nearest point of the road. The ground there is fetched first (`world.want`), a
+  jump forward marks the run as skipped (no time), and `secNext` is set so the stretch names carry on from there.
+- **The picture is graded, and the ground takes its colour straight from it.** The only clear Sentinel pass is late
+  August: brown, and deep in shadow. Its near-infrared reads full everywhere (NDVI 0.999), so greenness is measured
+  from the picture's own colours (excess green). `summer` in the trail's entry makes the bake repaint the picture:
+  growth goes meadow green, bare ground and faces too steep to hold turf go streaked grey rock, the woods below the
+  tree line stay dark, and above 1,950 m the north-facing hollows keep old snow (placed by rule, not seen). The game
+  then mixes 85% of that picture into the ground colour (`direct` in the palette, `terrain-view.js`) instead of only
+  tinting by it, near and far. Old snow is also the SNOW surface in the near ground, but never within 30 m of the road.
+- `crags` (metres) adds ridged noise to the coarse ground's heights away from the road, so the 30 m survey's round
+  hills get ribs. It does not touch the ground within 60 m of the road.
+- **The road**: pale sun-bleached asphalt; where the first build had steel rails there is now a stone parapet 0.75 m
+  high whose outer face runs 3.4 m down the bank as the retaining wall (`stone` in `track.js`). The barrier the rig
+  hits is where it was (`_rails`), so nothing about the driving changed.
+- **Bâlea Lac**: the mapped buildings are cabins with pale walls on a stone foot and steep red roofs (`_side`, when
+  the trail is a road); the lake is the teal of the photo.
+- Not done: the streams and waterfalls, the pylons' cables beyond the one cable car, the viaduct arches, people and
+  parked cars at the top. The crag faces are colour and coarse shape only: up close the rock is still smooth.
+
 ## Night wheeling (`js/night.js`; Matt, 2026-12-24: night "like something you decide to turn on", and one gear card, not three)
 
 - Night is the driver's switch: the Night key among the gear keys (0 on a keyboard), or the Playground's Go to list. Every

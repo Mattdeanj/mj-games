@@ -14,7 +14,7 @@ export class Track {
     this.world = world; const P = world.meta.paved, n0 = world.px.length, RO = P.rail ?? 3.3;
     // A public road over a mountain (`road`, the Transfăgărășan): a centre line, no kerbs and no start line, a barrier
     // only on the side the bake found a drop (`rails`: 1 left, 2 right at each path point), none drawn under cover.
-    const RD = !!P.road, RM = P.rails || null, cover = new Uint8Array(n0 + 1);
+    const RD = this.road = !!P.road, RM = P.rails || null, cover = new Uint8Array(n0 + 1);
     if (RD) for (const [a, b] of P.tunnel || []) for (let i = 0; i < n0; i++) if (world.ps[i] >= a && world.ps[i] <= b) cover[i] = 1;
     // a lap meets itself: the road, its kerbs and its rails carry on from the last point of the line to the first
     const lap = P.loop && Math.hypot(world.px[0] - world.px[n0 - 1], world.pz[0] - world.pz[n0 - 1]) < 30, n = lap ? n0 + 1 : n0;
@@ -24,8 +24,8 @@ export class Track {
     const g = this.group = new THREE.Group(); scene.add(g);
     let seed = 7; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const road = canvas(512, 512, x => {
-      x.fillStyle = "#313236"; x.fillRect(0, 0, 512, 512);
-      for (let i = 0; i < 5200; i++) { const v = 34 + R() * 40 | 0; x.fillStyle = "rgba(" + v + "," + v + "," + (v + 3) + ",.55)"; x.fillRect(R() * 512, R() * 512, 1 + R() * 2, 1 + R() * 2); }
+      x.fillStyle = RD ? "#5f6062" : "#313236"; x.fillRect(0, 0, 512, 512);      // a mountain road: sun-bleached, pale grey
+      for (let i = 0; i < 5200; i++) { const v = (RD ? 74 : 34) + R() * 40 | 0; x.fillStyle = "rgba(" + v + "," + v + "," + (v + 3) + ",.55)"; x.fillRect(R() * 512, R() * 512, 1 + R() * 2, 1 + R() * 2); }
       // the darker band tyres have laid down, patches, and the white lines at each edge
       const gr = x.createLinearGradient(0, 0, 512, 0); gr.addColorStop(0.15, "rgba(0,0,0,0)"); gr.addColorStop(0.5, "rgba(0,0,0,.22)"); gr.addColorStop(0.85, "rgba(0,0,0,0)"); x.fillStyle = gr; x.fillRect(0, 0, 512, 512);
       for (let i = 0; i < 5; i++) { x.fillStyle = "rgba(20,20,22,.25)"; x.fillRect(40 + R() * 380, R() * 512, 30 + R() * 90, 40 + R() * 120); }
@@ -35,6 +35,13 @@ export class Track {
     const kerb = canvas(32, 64, x => { x.fillStyle = "#c8201c"; x.fillRect(0, 0, 32, 32); x.fillStyle = "#ecece6"; x.fillRect(0, 32, 32, 32); });
     const rail = canvas(64, 64, x => { x.fillStyle = "#9aa0a6"; x.fillRect(0, 0, 64, 64); x.fillStyle = "#6c7278"; x.fillRect(0, 14, 64, 5); x.fillRect(0, 30, 64, 5); x.fillRect(0, 46, 64, 5); x.fillStyle = "#c3c8cc"; x.fillRect(0, 6, 64, 4); x.fillRect(0, 38, 64, 4); });
     rail.wrapS = THREE.RepeatWrapping;
+    // a mountain road's parapet and the retaining wall under it: grey fieldstone laid in rough courses
+    const stone = RD ? canvas(256, 256, x => {
+      x.fillStyle = "#6f6d68"; x.fillRect(0, 0, 256, 256);
+      for (let r = 0; r < 8; r++) for (let c0 = -20 + (r % 2) * 14 + R() * 10; c0 < 256;) { const w = 22 + R() * 30, v = 128 + R() * 62 | 0; x.fillStyle = "rgb(" + v + "," + (v - 3) + "," + (v - 10) + ")"; x.fillRect(c0 + 2, r * 32 + 2, w - 3, 28); x.fillStyle = "rgba(255,255,255,.1)"; x.fillRect(c0 + 2, r * 32 + 2, w - 3, 4); x.fillStyle = "rgba(0,0,0,.14)"; x.fillRect(c0 + 2, r * 32 + 25, w - 3, 5); c0 += w; }
+      for (let i = 0; i < 900; i++) { x.fillStyle = R() < 0.5 ? "rgba(40,44,36,.16)" : "rgba(230,228,220,.12)"; x.fillRect(R() * 256, R() * 256, 2 + R() * 5, 1 + R() * 3); }
+    }) : null;
+    if (stone) stone.wrapS = stone.wrapT = THREE.RepeatWrapping;
     const off = { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 };
     this.mats = [
       new THREE.MeshStandardMaterial({ map: road, roughness: 0.86, metalness: 0, ...off }),
@@ -42,6 +49,8 @@ export class Track {
       new THREE.MeshStandardMaterial({ map: rail, roughness: 0.45, metalness: 0.7, side: THREE.DoubleSide }),
       new THREE.MeshStandardMaterial({ color: 0x5d6166, roughness: 0.6, metalness: 0.5 }),
     ];
+    if (stone) this.mats.push(new THREE.MeshStandardMaterial({ map: stone, roughness: 0.95, metalness: 0, side: THREE.DoubleSide }));
+    const STONE = this.mats.length - 1;
     // the way the road points at each path point, and how hard it bends there
     const tx = new Float32Array(n), tz = new Float32Array(n), bend = new Float32Array(n);
     for (let i = 0; i < n; i++) { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), dx = px[b] - px[a], dz = pz[b] - pz[a], l = Math.hypot(dx, dz) || 1; tx[i] = dx / l; tz[i] = dz / l; }
@@ -61,16 +70,21 @@ export class Track {
       // guard rails both sides, and kerbs where it bends
       for (const sd of [-1, 1]) {
         const pos = new Float32Array(m * 6), uv = new Float32Array(m * 4), idx = [];
-        const kp = [], ku = [], ki = []; let was = false;
+        const kp = [], ku = [], ki = [], wp = [], wu = [], wi = []; let was = false;
         for (let k = 0; k < m; k++) { const i = a + k, hw = HW(i), o = sd * (hw + RO), x = px[i] - tz[i] * o, z = pz[i] + tx[i] * o, y = Y(i), open = world.pitAt(x, z) >= 0 || (RD && (cover[i] || !(RM && (RM.charCodeAt(i) - 48) & (sd > 0 ? 2 : 1))));      // no rail across the mouth of a pit lane
           pos.set([x, y + 0.3, z, x, y + 0.84, z], k * 6); uv.set([ps[i] / 4, 0, ps[i] / 4, 1], k * 4);
-          if (k && !open && !was) { const p = (k - 1) * 2, q = k * 2; idx.push(p, q, p + 1, p + 1, q, q + 1); }
-          was = open; if (i % 2 === 0 && !open) posts.push(x - tz[i] * sd * 0.08, y + 0.42, z + tx[i] * sd * 0.08);
+          if (RD) {      // a stone parapet 0.75 m high and 0.45 m thick, its outer face carried down the bank as the retaining wall
+            const o2 = o + sd * 0.45, x2 = px[i] - tz[i] * o2, z2 = pz[i] + tx[i] * o2, u = ps[i] / 2.4;
+            wp.push(x, y - 0.1, z, x, y + 0.75, z, x, y + 0.75, z, x2, y + 0.75, z2, x2, y + 0.75, z2, x2, y - 3.4, z2); wu.push(u, 0, u, 0.35, u, 0.35, u, 0.54, u, 0.54, u, 2.27);
+            if (k && !open && !was) for (let f = 0; f < 3; f++) { const p = (k - 1) * 6 + f * 2, q = k * 6 + f * 2; wi.push(p, q, p + 1, p + 1, q, q + 1); }
+          } else if (k && !open && !was) { const p = (k - 1) * 2, q = k * 2; idx.push(p, q, p + 1, p + 1, q, q + 1); }
+          was = open; if (!RD && i % 2 === 0 && !open) posts.push(x - tz[i] * sd * 0.08, y + 0.42, z + tx[i] * sd * 0.08);
           const hardAt = q => RD ? false : BK ? !!(BK.kerb[q === n0 ? 0 : q] & (sd > 0 ? 2 : 1)) : Math.abs(bend[q]) > 0.0075, hard = hardAt(i), v0 = kp.length / 3;
           { const o1 = sd * (hw - 0.05), o2 = sd * (hw + 0.85); kp.push(px[i] - tz[i] * o1, y + 0.085 + bank(i) * o1, pz[i] + tx[i] * o1, px[i] - tz[i] * o2, y + 0.075 + bank(i) * o2 + (BK ? 0.05 : 0), pz[i] + tx[i] * o2); ku.push(0, ps[i] / 3, 1, ps[i] / 3);
             if (k && hard && hardAt(i - 1)) ki.push(v0 - 2, v0, v0 - 1, v0 - 1, v0, v0 + 1); }
         }
-        this._mesh(pos, uv, idx, 2, false);
+        if (idx.length) this._mesh(pos, uv, idx, 2, false);
+        if (wi.length) this._mesh(new Float32Array(wp), new Float32Array(wu), wi, STONE, true);
         if (ki.length) this._mesh(new Float32Array(kp), new Float32Array(ku), ki, 1, true);
       }
     }
@@ -150,7 +164,7 @@ export class Track {
   }
   // The map's lakes beside the road: level water inside the mapped shore (the bake put the bed a little under it).
   _lakes(list) {
-    const mat = new THREE.MeshStandardMaterial({ color: 0x1f5a6e, roughness: 0.22, metalness: 0.1, envMapIntensity: 0.7 }); this.mats.push(mat);
+    const mat = new THREE.MeshStandardMaterial({ color: 0x1b8f8c, roughness: 0.3, metalness: 0, envMapIntensity: 0.4 }); this.mats.push(mat);
     const pos = [], idx = [];
     for (const l of list) { const v0 = pos.length / 3, tri = THREE.ShapeUtils.triangulateShape(l.p.map(q => new THREE.Vector2(q[0], q[1])), []);
       for (const q of l.p) pos.push(q[0], l.y, q[1]); for (const t of tri) idx.push(v0 + t[2], v0 + t[1], v0 + t[0]); }
@@ -262,6 +276,23 @@ export class Track {
       const p = it.p, m = p.length; let cx = 0, cz = 0; for (const q of p) { cx += q[0]; cz += q[1]; } cx /= m; cz /= m;
       let y0 = Infinity, yT = -Infinity; for (const q of p) { const y = world.height(q[0], q[1]); if (y < y0) y0 = y; if (y > yT) yT = y; } if (!isFinite(y0)) continue;
       const tint = tints[R() * tints.length | 0], roof = roofs[R() * roofs.length | 0];
+      if (it.k === "b" && this.road) {
+        // a mountain cabin: pale walls on a stone foot, and a steep red roof with deep eaves over the footprint's long axis
+        let ax = 1, az = 0, best = 0; for (let k = 0; k < m; k++) { const a = p[k], d = p[(k + 1) % m], l = Math.hypot(d[0] - a[0], d[1] - a[1]); if (l > best) { best = l; ax = (d[0] - a[0]) / l; az = (d[1] - a[1]) / l; } }
+        const bx = -az, bz = ax; let l0 = Infinity, l1 = -Infinity, w0 = Infinity, w1 = -Infinity;
+        for (const q of p) { const u = (q[0] - cx) * ax + (q[1] - cz) * az, v = (q[0] - cx) * bx + (q[1] - cz) * bz; if (u < l0) l0 = u; if (u > l1) l1 = u; if (v < w0) w0 = v; if (v > w1) w1 = v; }
+        const at = (u, v) => [cx + ax * u + bx * v, cz + az * u + bz * v], eave = yT + Math.max(2.8, it.h * 0.62), dep = w1 - w0, ridge = eave + Math.min(6, Math.max(1.8, dep * 0.42)), wm = (w0 + w1) / 2, ov = 0.7;
+        const wallC = [[0.96, 0.93, 0.86], [0.9, 0.86, 0.78], [0.7, 0.52, 0.36], [0.93, 0.9, 0.84]][R() * 4 | 0], red = [[0.62, 0.17, 0.12], [0.56, 0.2, 0.14], [0.66, 0.22, 0.13], [0.5, 0.16, 0.13]][R() * 4 | 0], foot = [0.5, 0.49, 0.47];
+        const c4 = [at(l0, w0), at(l1, w0), at(l1, w1), at(l0, w1)], floors = Math.max(1, Math.round((eave - yT) / 3.2));
+        for (let k = 0; k < 4; k++) { const a = c4[k], d = c4[(k + 1) % 4], len = Math.hypot(d[0] - a[0], d[1] - a[1]), u = Math.max(1, Math.round(len / 9));
+          quad(B[2], [a[0], y0 - 1.5, a[1], d[0], y0 - 1.5, d[1], d[0], yT + 0.7, d[1], a[0], yT + 0.7, a[1]], [0, 0, 1, 0, 1, 1, 0, 1], foot);
+          quad(B[0], [a[0], yT + 0.7, a[1], d[0], yT + 0.7, d[1], d[0], eave, d[1], a[0], eave, a[1]], [0, 0, u, 0, u, floors / 2, 0, floors / 2], wallC); }
+        for (const e of [l0, l1]) { const a = at(e, w0), b2 = at(e, w1), t = at(e, wm); quad(B[2], [a[0], eave, a[1], b2[0], eave, b2[1], t[0], ridge, t[1], t[0], ridge, t[1]], [0, 0, 1, 0, 1, 1, 0, 1], wallC); }      // the gables
+        const drop = ov * (ridge - eave) / (dep / 2);
+        for (const sgn of [-1, 1]) { const we = sgn < 0 ? w0 - ov : w1 + ov, a = at(l0 - ov, we), b2 = at(l1 + ov, we), c = at(l1 + ov, wm), d = at(l0 - ov, wm);
+          quad(B[2], [a[0], eave - drop, a[1], b2[0], eave - drop, b2[1], c[0], ridge + 0.06, c[1], d[0], ridge + 0.06, d[1]], [0, 0, 1, 0, 1, 1, 0, 1], red); }
+        continue;
+      }
       if (it.k === "b") {
         const top = yT + it.h, floors = Math.max(1, Math.round(it.h / 3.2));
         for (let k = 0; k < m; k++) { const a = p[k], d = p[(k + 1) % m], len = Math.hypot(d[0] - a[0], d[1] - a[1]), u = Math.max(1, Math.round(len / 9));
