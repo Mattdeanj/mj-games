@@ -66,7 +66,7 @@ function attempt(sp, rigId, gear, open) {
 function all(rigId, gear, open, quiet) {
   let pass = 0; const out = [];
   for (const sp of P.spots) {
-    if (sp.ex == null) continue;
+    if (sp.ex == null || sp.rating > 6) continue;      // Devil's Backbone has its own check
     const r = (ROCK.has(sp.kind) ? crawl : attempt)(sp, rigId, sp.kind === "wash" && gear.length ? [...gear, "tread-sand"] : gear, open); if (r.ok) pass++;
     out.push(`${r.ok ? "pass" : "FAIL"} ${sp.name.padEnd(16)} ${"◆".repeat(sp.rating)}  ${r.t.toFixed(0).padStart(3)} s, ${r.got.toFixed(0)} of ${r.len.toFixed(0)} m, roll ${(r.roll * 57.3).toFixed(0)}${r.over ? " (rolled over)" : ""} ${r.v.tc}${r.v.rearLock ? " RL" : ""}${r.v.frontLock ? " FL" : ""}`);
   }
@@ -97,7 +97,7 @@ check("a built rig gets through most of it, not all", built.pass >= built.n * 0.
 // the owner's rule for the hardest obstacles: 35s do not get up them, bigger tyres do. Five starting lines each.
 for (const sp of P.spots) if (sp.rating >= 5) {
   const n = (gear, id = "jeep-wrangler-jl") => [-0.8, -0.4, 0, 0.4, 0.8].filter(line => crawl(sp, id, gear, false, line).ok).length, on35 = n([]), big = n(BUILT);
-  if (sp.rating > 5) { const gd = n([], "grave-digger"); check(`${sp.name} is past a five, and can be done`, on35 === 0 && big <= 3 && gd >= 4, `locked 35s ${on35} of 5, built ${big} of 5, Grave Digger ${gd} of 5`); continue; }
+  if (sp.rating > 5) { const gd = n([], "grave-digger"); check(`${sp.name} is past a five, and can be done`, on35 === 0 && big <= (sp.rating > 6 ? 0 : 3) && gd >= 4, `locked 35s ${on35} of 5, built ${big} of 5, Grave Digger ${gd} of 5`); continue; }
   check(`${sp.name} needs more than 35s`, on35 <= 1 && big >= 4, `locked 35s ${on35} of 5, built ${big} of 5`);
 }
 // speed is no use if the foot of the climb stops the rig dead: full pedal at The Wall, stock and on 40s with a lift

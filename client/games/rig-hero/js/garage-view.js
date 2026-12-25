@@ -78,7 +78,7 @@ export class GarageView {
     if (this.dead) return;
     if (!this.canvas.isConnected) return this.dispose();      // the garage has gone: free the graphics memory
     this.raf = requestAnimationFrame(this._frame);
-    const dt = Math.min(0.1, (now - this.last) / 1000); this.last = now; this.idle += dt;
+    const dt = Math.max(0, Math.min(0.1, (now - this.last) / 1000)); this.last = now; this.idle += dt;
     if (this.idle > 2.5 && !still()) { this.yaw += dt * 0.12; this.dirty = true; }      // left alone, it turns slowly
     const w = this.host.clientWidth | 0, h = Math.round(w * 9 / 16);
     if (w && (w !== this.w || h !== this.h)) { this.w = w; this.h = h; this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); this.renderer.setSize(w, h, false); this.canvas.style.aspectRatio = "16 / 9"; this.dirty = true; }

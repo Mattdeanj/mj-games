@@ -3,10 +3,11 @@ import * as THREE from "../vendor/three.module.min.js";
 import { World } from "./world.js";
 import { Vehicle } from "./physics.js";
 import { RIG, PRESSURES, engineOf } from "./rigs.js";
-import { MODES, SURFACES, TERRAIN_NAMES, SAND, MUD, SNOW, ROCK } from "./surfaces.js";
+import { MODES } from "./surfaces.js";
 import { TerrainView, PALETTES } from "./terrain-view.js";
 import { buildRig, loadRig } from "./rig-model.js";
 import { POD } from "./rigs.js";
+import { Coach, hairpins, beforeBend } from "./coach.js";
 import { Convoy, STRAP_REACH } from "./convoy.js";
 import { Jobs } from "./recovery-jobs.js";
 import { RemoteRig, pack, SEND_HZ } from "./remote.js";
@@ -51,6 +52,7 @@ async function picture(data) {
 }
 
 const DRONE_UP = 1.6;   // seconds of lift-off before the view cuts to the drone's camera
+const NO_BOARDS = { boards: [] };
 export class Game {
   constructor(app, trailId, rigId, gearIds, convoyId, net) {
     this.app = app; this.trailId = trailId; this.rig = RIG[rigId]; this.net = net || null; this.remotes = new Map(); this.netT = 0; this.pickT = 0;
@@ -63,7 +65,7 @@ export class Game {
     this.obNext = 0; this.obState = []; this.obTold = -1; this.obHelp = false; this.obIn = 0; this.obLane = 0;
     this.s = 0; this.pi = 0; this.stage = -1; this.checkS = 0; this.cam = 0; this.camYaw = 0; this.camPitch = 0; this.drag = null; this.orbit = 0; this.orbitT = 0;
     this.uses = { "traction-boards": 3, shovel: 3, "spare-tire": 1, "zip-ties": 1, "rooftop-tent": 1, "tow-strap": this.gear.has("tow-strap") ? 1 : 0 };
-    this.stuckT = 0; this.hintCool = 0; this.busy = 0; this.busyWhat = ""; this.drone = 0; this.acc = 0; this.offT = 0; this.stageResets = 0; this.stageLog = [];
+    this.coach = new Coach(); this.bends = null; this.bendN = 0; this.bendTold = 0; this.hintCool = 0; this.busy = 0; this.busyWhat = ""; this.drone = 0; this.acc = 0; this.offT = 0; this.stageResets = 0; this.stageLog = [];
     this._frame = this._frame.bind(this);
   }
 
@@ -126,6 +128,7 @@ export class Game {
     if (this.drag) this.drag.ui();
     if (this.arena) this.arena.ui();
     if (this.rig.rearSteer) rearSteerKey(this);
+    if (!meta.city && !meta.paved && !meta.drag && !meta.arena && !meta.free) this.bends = hairpins(world);
     if (meta.free) { this.play = new Playground(this); rubberOn(this.play.road, this.tracks); }      // a place to roam: no trail end, its own keys (js/playground.js)
     if (this.rig.bond || this.rig.jet || this.rig.rocket || this.rig.time || this.gear.has("thrusters")) this.gadgets = new Gadgets(this);
     if (this.rig.alive) this.alive = new Alive(this.model, veh, this.rig);        // the living race car's eyes and mouth
@@ -164,6 +167,7 @@ export class Game {
     // with a convoy rig the two start a few lengths apart, the leader in front
     if (c && !c.remote && !c.isJob && c.mode !== "lead" && !keepConvoy) s = Math.max(s, 12);
     this.veh.winch = null; this.veh.strap = null; this.veh.push = null; this.aim = false; w.boards.length = 0; this.railIn = undefined;
+    this.bendN = 0;
     s = setDown(w, this.veh, s, way); w.pathAt(s, o);      // tried out, and settled on its springs
     if (c && !c.remote && !keepConvoy) c.mode === "lead" ? c.place(s + 13, 1) : c.place(s - 11, -1);
     this.pi = w.nearestOnPath(o.x, o.z); this.s = w.ns; this.camYaw = this.veh.heading();
@@ -182,7 +186,7 @@ export class Game {
   _frame(now) {
     if (!this.running) return;
     requestAnimationFrame(this._frame);
-    let dt = Math.min(0.1, (now - this.last) / 1000); this.last = now;
+    let dt = Math.max(0, Math.min(0.1, (now - this.last) / 1000)); this.last = now;      // (a frame can carry a time from before start() ran: the rig then stood dead until it was made up)
     if (this.app.hooks && this.app.hooks.dt) dt = this.app.hooks.dt;
     if (!this.paused) this.tick(dt);
     if (this.net) this._net(dt);          // paused or not, the room still hears where this rig is
@@ -358,30 +362,24 @@ export class Game {
   _coach(dt, inp, off) {
     const v = this.veh, h = this.hud;
     this.hintCool -= dt;
-    const trying = Math.abs(inp.drive) > 0.35 && Math.abs(v.fwdSpeed) < 0.35 && this.busy <= 0;
-    this.stuckT = trying ? this.stuckT + dt : Math.max(0, this.stuckT - dt * 2);
+    this.coach.watch(dt, v, inp.drive, this.busy > 0);
     if (off > 45 && !this.arena && !this.play && !this.city) { this.offT += dt; if (this.offT > 3 && this.hintCool <= 0) { h.say("You're off the trail. Back to trail (⌫) puts you on it again.", 5); this.hintCool = 12; } } else this.offT = 0;
     if (this.hintCool > 0 || this.done) return;
     const touch = this.hud.root.classList.contains("touch"), K = k => touch ? "" : " (" + k + ")";
-    const W = v.wheels, lifted = W.some(w => !w.contact || w.N < w.nStatic * 0.15), spinning = W.some(w => w.spin > 1.2), sunk = W.some(w => w.sink + (w.rut || 0) > 0.12);
-    const soft = W.filter(w => w.contact && (w.surf === SAND || w.surf === MUD || w.surf === SNOW)).length >= 2;
     let msg = "";
     if (v.upY < 0.25 && v.speed < 1 && !v.man) msg = "The rig is on its side. " + (this.arena ? "Flip upright" : "Back to trail") + K("⌫") + " sets it upright.";
-    else if (this.stuckT > 1.2) {
-      const kit = v.kit;
-      if (v.tc === "2H" && kit.ranges.indexOf("4H") >= 0) msg = "Rear wheels only won't do it. Shift to 4H" + K("2") + ".";
-      else if (W.filter(w => w.clog > 0.7).length >= 2 && !spinning) msg = "Mud has packed the tread. A burst of wheelspin throws it clear.";
-      else if (sunk && this.gear.has("traction-boards") && this.uses["traction-boards"] > 0 && !this.world.boards.length) msg = "Dug in. Ease off and lay the traction boards" + K("V") + ".";
-      else if (sunk && this.gear.has("shovel") && this.uses.shovel > 0) msg = "Dug in. Dig the tyres out" + K("H") + ".";
-      else if (soft && v.pressure < 2) msg = "Soft ground. Air the tyres down" + K("T") + " so they float instead of digging.";
-      else if (v.tc !== "4L" && kit.ranges.indexOf("4L") >= 0 && Math.abs(v.pitch) > 0.2) msg = "Stop and shift to 4L" + K("3") + " for the pulling force.";
-      else if ((lifted || spinning) && !v.rearLock && kit.rl) msg = "A wheel is spinning free. Lock the rear axle" + K("R") + ".";
-      else if ((lifted || spinning) && !v.frontLock && v.canLock(true)) msg = "Still spinning. Lock the front axle too" + K("F") + ".";
-      else if (lifted && !v.sway && kit.sway && v.tc !== "2H") msg = "Disconnect the sway bar" + K("B") + " so the front axle can reach the ground.";
-      else if (v.pressure < 2) msg = "Air the tyres down" + K("T") + " for more grip.";
-      else if (this.gear.has("winch") && !v.winch && this.stuckT > 3) msg = "Out of grip. Run the winch" + K("X") + ".";
-      else if (this.stuckT > 5) msg = "Try another line: back up and take it a little to one side.";
-    } else if (v.wade > 0.45 && v.speed > 3.5 && !v.snorkel) msg = "Slow down in deep water or the engine will swallow it.";
+    else if (this.coach.stuck > 1.2) {
+      const a = this.coach.next(v, { drive: inp.drive, has: id => this.gear.has(id) && (this.uses[id] === undefined || this.uses[id] > 0), boards: this.world.boards.length });
+      if (a) msg = a.text.replace("%", a.key ? K(a.key) : "");
+    } else if (this.bends && off < 5 && v.fwdSpeed > 0.5) {
+      while (this.bendN < this.bends.length && this.bends[this.bendN].s < this.s + 3) this.bendN++;
+      const b = this.bends[this.bendN];
+      if (b && b.s - this.s < 16 + v.fwdSpeed * 3) {
+        const a = beforeBend(v, b); this.bendN++;      // once a bend; the tips for a tight one only a few times a drive
+        if (a && (/^unlock/.test(a.do) || this.bendTold++ < 4)) msg = a.text.replace("%", a.key ? K(a.key) : "");
+      }
+    }
+    if (!msg && v.wade > 0.45 && v.speed > 3.5 && !v.snorkel) msg = "Slow down in deep water or the engine will swallow it.";
     if (msg) { h.say(msg, 5); this.hintCool = 6; }
   }
 
@@ -934,6 +932,7 @@ export class Game {
     this.markers.update(flyby ? this.droneA - 3 : this.s, true);   // the orange line down the trail shows for everyone, with or without a spotter
     if (this.spotter) this.spotter.update(dt, v, this.s, this.world.obstacles[this.obNext] || this.world.obstacles[this.world.obstacles.length - 1]);
     this.recovery.update(v, this.world);
+    { const c = this.convoy, W = c && !c.remote && !c.isJob && c.veh.winch; if (W && !this.line2) this.line2 = new Recovery(this.scene); if (this.line2) this.line2.update({ winch: W || null }, NO_BOARDS); }      // the convoy rig's own winch line
     this.model.view?.(this.renderer,this.scene,this.camera,this.settings.quality); for (const c of this.net ? this.remotes.values() : this.convoy ? [this.convoy] : []) c?.model.view?.(this.renderer,this.scene,this.camera,this.settings.quality);
     if (this.post) this.post.render(this.scene, this.camera); else this.renderer.render(this.scene, this.camera);
   }
@@ -943,7 +942,7 @@ export class Game {
     this.running = false; if (this.gadgets) this.gadgets.dispose(); if (this.alive) this.alive.dispose();
     const c = this.app.canvas; c.removeEventListener("pointerdown", this._pd); c.removeEventListener("pointermove", this._pm); c.removeEventListener("pointerup", this._pu); c.removeEventListener("pointercancel", this._pu); c.removeEventListener("wheel", this._wh);
     this.gone = true; for (const r of this.remotes.values()) if (r) r.dispose(); this.remotes.clear(); if (this.net) { this.net.onJoined = this.net.onLeft = this.net.onState = this.net.onEvent = this.net.onLink = this.net.onRoster = null; this.convoy = null; }
-    for (const k of ["night", "post", "jobs", "convoy", "model", "view", "forest", "rocks", "water", "tracks", "fall", "markers", "track", "city", "drag", "arena", "play", "spotter", "droneModel", "parts", "recovery", "sky", "hud"]) if (this[k]) this[k].dispose();
+    for (const k of ["night", "post", "jobs", "convoy", "model", "view", "forest", "rocks", "water", "tracks", "fall", "markers", "track", "city", "drag", "arena", "play", "spotter", "droneModel", "parts", "recovery", "line2", "sky", "hud"]) if (this[k]) this[k].dispose();
     if (this.scene) this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); });
     this.sound.update({ rpm: 0, load: 0, stalled: 1, wheels: [], fwdSpeed: 0 }, true);
   }

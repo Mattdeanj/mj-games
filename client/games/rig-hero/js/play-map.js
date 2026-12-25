@@ -2,7 +2,7 @@
 // It looks and works like the city's map (js/city-map.js on the Salt Lake City branch): drag, pinch, tap, Q to open.
 // The picture is drawn once from the ground itself (surface type, shaded by slope), with every place named.
 const COL = [[124, 96, 66], [128, 124, 118], [214, 190, 132], [74, 56, 40], [236, 240, 244], [84, 128, 62], [150, 144, 132], [140, 132, 120], [58, 60, 64]];
-const BOX = [-540, -230, 470, 470];
+const BOX = [-540, -410, 470, 470];
 export class PlayMap {
   constructor(game, play) {
     this.game = game; this.play = play; this.open = false;

@@ -55,7 +55,9 @@ const withNeeds = (note, needs) => { for (const t of [...NEEDS, NEEDS_BIG]) if (
 const KS = []; for (let k = 0.62; k < 2.05; k *= 1.06) KS.push(+k.toFixed(3));
 const SOFT_TOP = KS.findIndex(k => k > 1.5) - 1;
 const CFG = { O35: [[], true], L33: [["tire-33"], false], L35: [[], false], L37: [["tire-37"], false], BIG: [["tire-40", "lift-3"], false] };
-const LINES = [0, -0.7, 0.7];
+// three starts: metres to the side, and where the driver's one-metre look at the ground begins (so that no height is right for
+// one way of looking at it only)
+const LINES = [[0, 0], [-0.7, 0.5], [0.7, 0.25]];
 
 export function targets(meta) {
   const obs = meta.obstacles, [f5, f4, low] = GRADES(meta.difficulty), rock = obs.filter(o => !SOFT.has(o.kind));
@@ -72,9 +74,9 @@ export function targets(meta) {
   return out;
 }
 
-function attempt(w, o, cfg, line) {
+function attempt(w, o, cfg, [line, phase]) {
   if (w.restore) w.restore();      // every test drive starts on the ground as it was baked: no ruts, no rocks out of place
-  const [gear, open] = CFG[cfg], v = new Vehicle(RIG[RIG_ID], gear, w, { rockMu: w.meta.biome === "slickrock" ? 1.16 : 1 }), ap = new Autopilot(w, v);
+  const [gear, open] = CFG[cfg], v = new Vehicle(RIG[RIG_ID], gear, w, { rockMu: w.meta.biome === "slickrock" ? 1.16 : 1 }), ap = new Autopilot(w, v, { phase });
   const p = {}; w.pathAt(o.s0 - 14, p); v.place(p.x - p.hz * line, p.z + p.hx * line, Math.atan2(p.hx, -p.hz)); ap.i = Math.round((o.s0 - 14) / w.meta.pathStep);
   const dt = 1 / 60, end = o.s1 + 4; let s = 0;
   for (let t = 0; t < 150; t += dt) { const inp = ap.input(dt); s = inp.s; v.step(dt, inp); if (open) { v.rearLock = false; v.frontLock = false; } if (s >= end || !isFinite(v.p[1])) break; }

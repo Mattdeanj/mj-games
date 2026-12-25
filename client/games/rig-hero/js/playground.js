@@ -16,7 +16,7 @@ const level = n => "Difficulty " + n + (n > 5 ? ", past the trail scale" : " of 
 const pips = n => "◆".repeat(n) + "◇".repeat(Math.max(0, 5 - n));
 // Things to tick off, listed under the places on the Go to list.
 const GOALS = [["lap50", "Lap the oval in under 50 seconds"], ["moon", "Clear the Moon Shot gap and land it"], ["kahuna", "Summit Big Kahuna on street pressure"], ["wall", "Conquer The Wall"],
-  ["five", "Conquer every five-diamond obstacle"], ["jump", "Jump 150 feet off the mega ramp"], ["rti", "Score 600 on the flex ramp"], ["steps", "Climb 5 steps of the pyramid"],
+  ["back", "Conquer all four on Devil's Backbone"], ["five", "Conquer every five and six-diamond obstacle"], ["jump", "Jump 150 feet off the mega ramp"], ["rti", "Score 600 on the flex ramp"], ["steps", "Climb 5 steps of the pyramid"],
   ["teeter", "Cross the teeter-totter without falling off"], ["rally", "Run the rally loop in under 1:20"], ["hill", "Top the 30 degree hill climb"], ["crush", "Flatten all eight cars"]];
 
 const CSS = `
@@ -72,7 +72,7 @@ export class Playground {
     if (g.markers && g.markers.group) g.markers.group.visible = false;       // no trail to mark
     this.matKit = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.05 }); this.mats.push(this.matKit);
     this.bests = ((save.playBest || {})[g.rig.id]) || {}; this.cur = {};
-    this._road(); this._signs(); this._camp(); this._stand(); this._dock(); this._balloons(); this._peaks(); this._structs(); this._extras();
+    this._road(); this._signs(); this._camp(); this._backbone(); this._stand(); this._dock(); this._balloons(); this._peaks(); this._structs(); this._extras();
     this._ui();
     if (save.playNight) this.night(true, true);
     this.map = new PlayMap(g, this);
@@ -177,6 +177,19 @@ export class Playground {
   }
   // an A-frame tent: two sloped sides and a floor
   add4(K, x, y, z, col, ry) { for (const sd of [-1, 1]) K.box(2.6, 0.05, 1.9, x + Math.sin(ry) * sd * 0.62, y + 0.72, z + Math.cos(ry) * sd * 0.62, col, ry, sd * 0.86); K.box(2.6, 0.04, 2.3, x, y + 0.03, z, "#2e2a24", ry); }
+  // Devil's Backbone: a timber gate at its foot, and a flag to reach at the top.
+  _backbone() {
+    const b = this.P.back; if (!b) return;
+    const w = this.w, K = new Kit(), z = b.z + 2, y = w.height(b.x, z), fx = b.x + 7, fz = b.z - 216, fy = w.height(fx, fz);
+    for (const sd of [-7, 7]) { const py = w.height(b.x + sd, z); K.cyl(0.24, 0.3, y + 6.6 - py, b.x + sd, (py + y + 6.6) / 2, z, "#4a3422", 8); this.solid.push([b.x + sd, z, 0.4]); }
+    K.box(15.4, 0.4, 0.4, b.x, y + 6.4, z, "#4a3422");
+    const s = new THREE.Mesh(new THREE.PlaneGeometry(9, 2.25), this._mat(new THREE.MeshBasicMaterial({ map: this._tex(board("DEVIL'S BACKBONE", "PAST THE TRAIL SCALE", "#c8553a", 44)), side: THREE.DoubleSide })));
+    s.position.set(b.x, y + 5.1, z + 0.1); this.group.add(s);
+    K.cyl(0.05, 0.07, 7.4, fx, fy + 3.7, fz, "#c9ccd0", 8); this.solid.push([fx, fz, 0.25]);
+    const geo = new THREE.PlaneGeometry(2.6, 1.5, 10, 3).translate(1.3, 0, 0), f = new THREE.Mesh(geo, this._mat(new THREE.MeshStandardMaterial({ color: "#c8553a", side: THREE.DoubleSide, roughness: 0.8 })));
+    f.position.set(fx, fy + 6.5, fz); f.rotation.y = 0.5; f.castShadow = true; f.userData = { base: geo.attributes.position.array.slice(), ph: 2.3 }; this.group.add(f); this.flags.push(f);
+    this.group.add(K.mesh(this.matKit));
+  }
   // A covered grandstand outside the north straight.
   _stand() {
     const w = this.w, O = this.P.oval, K = new Kit(), z0 = -(O.r + O.hw + 15), len = 72, y0 = w.height(0, z0) + 0.2;
@@ -468,11 +481,11 @@ export class Playground {
         if (g.app.conquer) g.app.conquer(g.trailId, a.name, g.rig.id, g.ci || (g.ci = rigStats(g.rig, [...g.gear]).score));
         if (g.net) g.net.event("conquer", { text: a.name });
         if (a.id === "wall") this._goal("wall"); if (a.id === "kahuna" && v.pressure === 0) this._goal("kahuna");
-        { const lg = ((g.app.save || {}).log || {})[g.trailId]; if (lg && this.spots.every(q => q.rating < 5 || lg.clean[q.name])) this._goal("five"); }
+        { const lg = ((g.app.save || {}).log || {})[g.trailId]; if (lg && this.spots.every(q => !(q.rating >= 5 && q.rating <= 6) || lg.clean[q.name])) this._goal("five"); if (lg && ["knuckle", "rack", "marbles", "throne"].every(id => lg.clean[this.spots.find(q => q.id === id).name])) this._goal("back"); }
       } else if (Math.hypot(a.x - x, a.z - z) + dEnd > len + 44) this.armed = null;      // drove off somewhere else
     }
     this._scores(dt);
-    const line = this.live || (a ? "▶ " + a.name + " " + "◆".repeat(a.rating) : near ? near.name : "The Playground");
+    const line = this.live || (a ? "▶ " + a.name + " " + (a.rating > 5 ? "◆" + a.rating : "◆".repeat(a.rating)) : near ? near.name : "The Playground");
     if (line !== this._line) { this._line = line; hud.stage.textContent = line; }
     // laps: timed from the line, as long as the rig stays on the road
     const on = w.nd < this.P.oval.hw + 2.5, s = g.s;

@@ -444,7 +444,7 @@ frame rate or memory measurements were taken.
 - `js/convoy.js`: a second rig the computer drives (`?convoy=<rig id>` or the "Convoy rig" picker on the rig screen, saved as `save.convoy`). It follows about 11 m behind, or leads about 13 m ahead after the Convoy key (J). It escalates 4L, lockers, sway bar and tire pressure when stuck, and is set back near the player if it rolls or falls far behind. The two rigs push apart when close; they do not truly collide.
 - Tow strap (Strap key, U): both rigs stopped within `STRAP_REACH` (12 m). The rig in front pulls. It is a second tether in `physics.js` beside the winch (`veh.strap`), with no reel.
 - Winch: the Winch key enters aim mode and the next tap on the ground (3 to 30 m from the hook, ahead or behind) sets the anchor (`game._aimAt`). It takes up line with throttle; Pull in (Z) sets `winch.auto` and reels with no throttle.
-- Checked with a headless script only (follow, lead, strap both ways, tap to hook, pull in); there is no test file for it yet.
+- Check: `node tests/convoy.mjs`. How it drives now: "A convoy rig that keeps up" below.
 
 ## Recovery jobs (`js/recovery-jobs.js`; owner, 2026-12-24: "recovery jobs sounds like fun. Let's have that be a game mode")
 
@@ -995,6 +995,20 @@ file, in the form `bake.py` writes a surveyed trail, and adds its line to `data/
   circuits' top speed. `meta.play.spots` is the Go to list; a spot with `ex`, `ez` is an obstacle, conquered by driving
   from its start to its end without Set upright (kept in the logbook under `p1`). Laps of the oval are timed from the
   line while the rig stays on the road; the best per rig is `save.playLap`.
+- **Devil's Backbone** (hourly run 19, 2026-12-25, on the same ask): a 226 m rock trail north of the oval, through a timber gate and
+  up to a flag. `BACK` and `SPINE` in `tools/rig-hero/playground.mjs` place it; `BACK=1.1,1,1,1` with `OUT=<folder>` builds other
+  sizes to try without touching the game's data. Four obstacles in a row, each its own place on the Go to list. Five starting lines:
+
+  | | rating | 35s locked | built, 40s | 66s | Grave Digger |
+  |---|---|---|---|---|---|
+  | Knucklebuster (three ledges, over 120 cm) | 7 | 0 | 0 | 2 | 5 |
+  | The Rack (cross-axle holes, then a ledge) | 7 | 0 | 0 | 0 | 5 |
+  | Giant's Marbles (120 boulders, 0.6 to 1.5 m) | 7 | 0 | 0 | 3 | 5 |
+  | The Throne (15 m up 27 degrees, four ledges) | 8 | 0 | 0 | 0 | 5 |
+
+  (The 66s column is from before the 66s were given their real weight; see "Monster tyres that weigh what they weigh".) Ratings: 6 beats 40s or leaves it to luck, 7 and
+  8 stop them every time; every one must go for Grave Digger at least 4 times in 5, so nothing there is impossible. New challenge:
+  all four on Devil's Backbone.
 - **Past the trail scale** (owner, 2026-12-25: "The playground should have trails and stuff that is past 5 in difficulty").
   The wheel and axle physics (PR 33) made crawling harder and the sizes were left alone, so Widowmaker and Stairway are now
   rated 6: a built Wrangler on 40s gets up them 0 and 3 times in 5, Grave Digger 5 in 5 (Widowmaker also goes on 66s). Big
@@ -1827,7 +1841,7 @@ climb is back to 82 m and the ledge test is 1 of 32 for the Jimny.
 
 The garage's tyre scale ends in 66 in, Grave Digger's size (`TIRE_SIZES` in `js/rigs.js`; gear id `tire-66`). On a rig not built
 round them (`Vehicle.monster`): the track goes out until the tyres stand clear of the body (body width plus a tyre 36% as wide
-as it is tall, `MONSTER_W`), the axle and belly rise by the change in radius, the set weighs 9 kg more per inch like any size,
+as it is tall, `MONSTER_W`), the axle and belly rise by the change in radius, the set weighs what four such tyres weigh (`tyreMass`, below),
 and the axles are geared for the tyres so the rig pushes as hard as it would on 40s (my choice: without it a Jimny could not
 pull them; Grave Digger itself runs 21.8:1). The model draws its wheels at the physics' wheel positions, so it follows; the
 axles are shown heavier and in black on every rig, an open-wheel front included (`js/gear-looks.js`).
@@ -1924,7 +1938,7 @@ real one. Nobody has listened to it yet.
 
 The garage's tyre scale ends in 66 in, Grave Digger's size (`TIRE_SIZES` in `js/rigs.js`; gear id `tire-66`). On a rig not built
 round them (`Vehicle.monster`): the track goes out until the tyres stand clear of the body (body width plus a tyre 36% as wide
-as it is tall, `MONSTER_W`), the axle and belly rise by the change in radius, the set weighs 9 kg more per inch like any size,
+as it is tall, `MONSTER_W`), the axle and belly rise by the change in radius, the set weighs what four such tyres weigh (`tyreMass`, below),
 and the axles are geared for the tyres so the rig pushes as hard as it would on 40s (my choice: without it a Jimny could not
 pull them; Grave Digger itself runs 21.8:1). The model draws its wheels at the physics' wheel positions, so it follows; the
 axles are shown heavier and in black on every rig, an open-wheel front included (`js/gear-looks.js`).
@@ -2425,3 +2439,223 @@ barriers more often (345 ticks against 119); cornering grip on flat tarmac is un
 little higher off the mound than before.
 Known and left alone: a rig with a roll cage parked across a slope past about 37 degrees is turned over by the cage
 logic (it did the same before).
+
+## Monster tyres that weigh what they weigh (hourly run 20, 2026-12-25)
+
+A rig on the garage's 66s rolled over on almost anything rough, and a Jimny or a Willys went over at full lock on flat asphalt. Cause: a
+66 in monster tyre on its wheel is about 290 kg, and the wheel physics already used that, but the rig as a whole gained only 9 kg an inch
+(303 kg on a Wrangler, not the 1,000 it should) and its resistance to rolling was the body's alone. Half the rig was missing from the sum.
+Now (`Vehicle.monster` only; every other tyre size is as it was, to the last digit): the set adds its real weight at axle height, which
+also brings the centre of gravity down (Wrangler 1.15 to 1.09 m), and the tyres out at the corners count toward `Ix`, `Iy` and `Iz`.
+
+| on 66s | before | after |
+|---|---|---|
+| Wrangler, six Playground obstacles, five lines each: made it / rolled over | 9 / 20 of 30 | 17 / 7 |
+| Jimny, the same | 0 / 30 | 14 / 6 |
+| Jimny, full lock at 25 mph on asphalt | rolls over | leans 4 degrees |
+| Willys, full lock at 40 mph | rolls over | leans 4 degrees |
+| Wrangler, a 30 cm bump under one side at 40 mph | leans 23 degrees | 7 |
+| Wrangler, 0 to 60 | 6.0 s | 6.8 s |
+| Jimny, 0 to 60 | 17 s | 26 s |
+
+What still goes over goes over backwards, on ledges taller than a metre: a short wheelbase with that much low gearing does.
+
+## Wheels that hopped on a smooth road (hourly run 21, 2026-12-25)
+
+The wheel physics of PR 33 (a hub with its own weight on a springy tyre) left the low, stiff cars shaking their own wheels off the road. On
+a smooth straight, one tyre or more was light or in the air 43 to 78% of the time on eight cars: 911 GT3 RS, Corvette ZR1X, RB1, Supra,
+Tesla Roadster, DeLorean, DB5 and Cherry Bomb. No off-road rig did it. Cause: `TYRE_SOAK` hides small quick wheel movement from the spring and
+the shock, so washboard does not reach the body. That was harmless while a wheel had no weight. With weight, the shock no longer saw the
+hub's shaking, and the 40 ms lag fed it. Now the quick part of a hub's movement is damped directly (`HOP_ZETA`), above `HOP_FROM`
+(7 m/s) only, so nothing done on an obstacle changes. Traction control on asphalt also cuts less while a tyre spins (`TC_BITE_ROAD`).
+
+| Le Mans straight | before PR 33 | with it | now |
+|---|---|---|---|
+| 911 GT3 RS, 60 mph to 0 | 32.6 m | 52.8 m | 33.0 m |
+| Corvette ZR1X, the same | 32.9 m | 57.4 m | 33.5 m |
+| RB1, the same | 29.5 m | 52.8 m | 31.7 m |
+| 911, full lock at 60 mph | 1.10 g | 0.51 g | 1.10 g |
+| 911, 0 to 60 | 3.0 s | 3.6 s | 3.2 s |
+| Wrangler, 0 to 60 | 4.8 s | 5.5 s | 5.3 s |
+
+What is left in 0 to 60 is the wheels' and engine's own inertia, which PR 33 meant to add. `tests/road-grip.mjs` drives every rig and fails if
+a tyre goes light. Ten rigs were also measured on a bump, washboard, gravel, sand, snow, mud and a 27 degree slope: PR 33 changed nothing
+there for the worse.
+
+## Full throttle in mud, sand and snow (hourly run 22, 2026-12-25)
+
+The second half of the check on PR 33's physics. A physics step costs 0.07 to 0.18 ms (0.04 to 0.12 before), the
+ruts kept are bounded, and handbrake turns are as they were. A Wrangler and a Jimny were then driven down all 23 trails
+end to end on the physics before and after. Most trails came out even; some got better (Wrangler: the Rubicon 9 resets to 3) and some worse (Wrangler on Black Bear Pass 17 to 27, Jimny on the Rubicon 5 to 22).
+Many of the new stops are inside graded obstacles, whose places and heights changed between the two as well, so those
+counts do not compare the physics alone. Fourteen of the stops were driven again on both
+physics, aired down in 4 low with both lockers in: half throttle gets through 12 of them (14 before PR 33) and full
+throttle 9 (10 before), so it is mostly the throttle that stops a rig, and holes that stay in the ground make it a little worse.
+
+Spinning tyres dig, and the terrain modes, which say they match the throttle to the ground, hardly did: Mud and Sand
+allowed as much wheelspin as Auto, Slippery about half. Now the right mode for the ground holds the tread to 1.5 m/s
+faster than the ground (`MODE_SPIN` in `js/physics.js`), on rigs that have traction control. 0.5 packed the tread with mud and 3
+still dug in. Every other case is untouched: Auto, Rock, a mode on ground it is not made for, trail control.
+
+`tests/terrain-modes.mjs`: full throttle through every stretch of mud, sand and snow on t9, t10, t21 and t25, three rigs:
+
+| | Auto | right mode, before | right mode, now |
+|---|---|---|---|
+| Snow, of 177 | 128 | 144 | 157 |
+| Mud, of 150 | 123 | 131 | 146 |
+
+On sand the modes make little difference (tried on every trail: 214 of 225 before, 216 now). The coach's hints now name the
+mode when tyres are digging, and if that is not to be had say to back up and come again on half throttle.
+
+## Hints that get you out (`js/coach.js`; hourly run 23, 2026-12-25)
+
+The hints a stuck rig gets ("Dig the tyres out", "Lock the rear axle") had never been followed to see whether they work. `tests/coach.mjs`
+does: a made-up player who knows nothing follows the middle of the trail with the gas held flat to 10 mph, touches no switch,
+and when stuck does exactly what the hint says, a second and a half after it shows. All 23 trails, default gear:
+
+| | Wrangler before | now | Jimny before | now |
+|---|---|---|---|---|
+| Stuck at | 1,198 places | 638 | 1,193 | 655 |
+| Not out after following the hints | 62 | 8 | 69 | 5 |
+| Took over 30 s | 226 | 47 | 282 | 62 |
+| Time at a place | 21 s | 14 s | 24 s | 15 s |
+| On its side | 27 | 26 | 29 | 27 |
+
+- Nearly every failure was the same: on soft ground the boards and the shovel came first, full throttle dug the tyres straight back in, and the
+  player was told to dig again, for ever. The terrain mode and airing down were never reached. Now what is free and lasting comes
+  first (terrain mode, then air), the boards and the shovel are called once each at a place, then 4 low and the lockers.
+- The coach remembers what it has said at this spot and forgets it 8 m on. It also notices a rig that slews about on one spot
+  without standing still; before, that one got no hint at all.
+- The order is in `advise()`. `COACH=<file> node tests/coach.mjs <rig> <trails>` tries another one; `V=1` lists every place.
+- Found on the way: the first picture can carry a time from before `start()` ran, so the game's clock began behind and the rig stood
+  dead on the gas until it caught up (0.6 s on the slow test machine; not measured on a phone). Time can no longer run backwards (`Game._frame`).
+
+## Hairpins (hourly run 24, 2026-12-25)
+
+The made-up player of `tests/coach.mjs` went off the edge at the same switchbacks on Black Bear Pass in every rig. All 126 hairpins on the 23 trails were then
+driven with a Wrangler, a Jimny and an F-150 Raptor R. Unlocked in 4H, 37, 26 and 45 were not made cleanly; with both lockers in, 123 or 124.
+
+- **Turn assist did next to nothing.** It let go whenever the pedal was off, so at 1.5 m/s the Wrangler's circle went from 10.2 m to 10.1. It now holds on for
+  0.6 s between dabs (`PIVOT_HOLD`) and the tail steps out further (`PIVOT_TAIL`): 7.0 m, Jimny 7.5 to 4.8, Raptor R 13.2 to 9.0, about a third less.
+  Fox News gives Ford's system about 40 percent.
+- **Down a steep grade in low range the wheel did nothing.** Engine braking could take all the grip the tyres had: on a 25% grade, dabbing the pedal at full
+  lock, the Wrangler had turned 2 degrees after 6 seconds. With the wheel held over on even ground (`held`), it leaves half the grip for turning (`EB_TURN`): 57 degrees in
+  8 m. Driving straight, up on rocks and in every short correction it is as before.
+- **A hint before each hairpin** (`hairpins()` and `beforeBend()` in `js/coach.js`): unlock, if a locker is in; otherwise, for a bend tight for this rig, turn assist, or
+  for a switchback too sharp to make in one go, swing wide or back up. Those two at most four times a drive. With the lockers left in the test driver makes 0 or 1 of 47 on
+  three trails; doing what the hint says, about 30. The rest are the switchbacks that turn 90 degrees in 4 m, which take a three-point turn in life too.
+- **Tried and left out:** a tighter circle with the lockers in. It is 43 m across for a Wrangler with both in (10 m open; an older note here says 16 to 18). Every version
+  that narrowed it moved two to twelve rated obstacles off their grade, because a locked rig holds its line there by the same force. It is on the backlog.
+- Check: `node tests/hairpins.mjs`.
+
+## A convoy rig that keeps up (`js/convoy.js`; hourly run 25, 2026-12-25)
+
+The computer's convoy rig had no test. `tests/convoy.mjs` runs it with the game's own code beside the test driver, following and leading, and counts what a player
+would mind: it is set back near you (on its side, or left behind), or it stands in your way for 20 seconds. All 23 trails, a stock Bronco behind and ahead of a Wrangler, 557 km:
+
+| | before | now |
+|---|---|---|
+| set back near you | 57 | 29 |
+| of those, on its side | 14 | 3 |
+| in your way for 20 s | 108 | 18 |
+| set back after you went over an edge yourself | 24 | 34 |
+
+A Jimny on the four hardest trails (101 km): 19 to 11 set back, 57 to 4 in your way.
+
+- **Stuck**, it now does what the hints call (`Coach` in `js/coach.js`), one thing at a time: terrain mode, air, low range, lockers, sway bar, digging, its winch, another line. Its winch line
+  is drawn (`line2` in `js/game.js`). After 16 tries at one place it is set back near you. The lockers come out again once it is past: before, it kept them in and ran wide at bends.
+- **It makes room** (`_makeWay`): back up or turn round towards it and it backs up the way it came. Backing up 15 m for another go at a ledge, you were stopped by its bumper after 7 m on two of three places;
+  now there are 5 m between the two.
+- **Bends** (`_bendSpeed`, `_look`): it slows ahead of a bend, aims nearer in a tight one, and uses turn assist. **Shelf roads** (`_shelf`): it keeps off the side where the ground falls away.
+- **You go over a drop**: following, it stays at the top (`_drop`) and carries on by the road once you are back on it (`_byRoad`); leading, it waits. Off the map over drivable ground it follows as before.
+- **Leading round a hairpin** it stopped with its full gap of trail ahead but a few metres from you in a straight line, and neither could move. The straight line now counts too.
+- Left over: Black Bear Pass and the last 5 km of t3, where it slides off the leaning road, are 16 of the 29. The test's own driver falls off Black Bear Pass about 20 times.
+
+## Shelf roads (`meta.shelf`, `World._shelfTile`; hourly run 26, 2026-12-25)
+The survey's 1 m grid rounds the edges of a road cut into a mountainside, so a 3 m road came out about 2 m wide, less than the
+track of a full size truck. `tools/rig-hero/shelves.mjs` finds those stretches and writes them into the trail file as `shelf`;
+as the ground loads, `js/world.js` presses a 3.2 m level bench into it, blended out within 7 m. The line's own rise and fall is
+the surveyed one. Left alone: slickrock, water, paved ground, and 24 m either side of a named obstacle (10 m moved the grades
+of Dynamite Boulder Field and Coyote Tilt). 11.2 km on 16 trails (Black Bear Pass since run 27). Rerun it after a re-bake or after an obstacle moves.
+
+| 15 trails, before and after | before | after |
+| --- | --- | --- |
+| Shelf stretches driven one by one by a simple driver (376, three rigs): over the edge or on its side | 77 | 31 |
+| 21 convoy drives on Holy Cross, t22, t7 and t3: your Back to trail | 52 | 33 |
+| The same drives: the convoy rig set back | 32 | 27 |
+
+Stretches where that driver just stops are about the same for the two bigger rigs (77 both times) and fewer for the Jimny (48 to 33).
+Check: `node tests/shelves.mjs`.
+
+Tried and left out:
+- Black Bear Pass (t9), until run 27 (next section). Your own resets fell there too (106 to 70 over five drives), but the convoy rig following in a Bronco was
+  left behind or tipped 13 times instead of 4, and `tests/convoy.mjs` failed. Having the convoy rig winch itself
+  back to the road did not help (100 set backs without, 105 with, over 27 drives).
+- Moving the trail line onto the turning pad at 113 switchbacks, which the mapped line cuts inside of. It took losses there from 187
+  to 165 of 756 tries, but every mark further along shifts, and about 1 in 12
+  obstacle grades flipped (why: see run 28, "Why obstacle grades flipped"). The obstacles themselves had not changed. The grades need a steadier test first. Note for whoever tries: distance
+  along the line is added up in 32 bits, which drifts 0.2 m over 20 km, so a tool must add it up the same way.
+
+## The convoy rig minds the edge (`Convoy._drift`; hourly run 27, 2026-12-25)
+It steered at a point about 6 m ahead on your track, which cuts the inside of a bend, and on a shelf road the inside can be the
+drop. On Black Bear Pass at 404 to 420 m it drifted from 0.3 to 2.6 m off the line with the wheel nearly straight, then slid down.
+Now, where the ground beside the road falls more than 0.7 m within 4 m on the side it has drifted to, it steers back from 0.4 m off
+the middle (`EDGE_FREE`, `EDGE_STEER`) and slows past 1 m. With that, Black Bear Pass gets the one lane bench too.
+
+| Bronco, Wrangler, Jimny, each following and leading | before | after |
+| --- | --- | --- |
+| Black Bear Pass, 6 drives: convoy rig set back, counting after you went over the edge | 89 | 57 |
+| The same drives: your Back to trail | 121 | 93 |
+| t10, t22, t7 and t3, 24 drives: convoy rig set back | 35 | 13 |
+
+`tests/convoy.mjs`: 7 set back in 101 km (10 before). Still open on Black Bear Pass: switchbacks and snow (near 1700, 7100, 10790,
+10950 and 12690 m), where the line cuts inside the turning pad.
+
+## Why obstacle grades flipped, and the ratings made true (hourly run 28; the owner said yes 2026-12-25 14:21 Denver)
+Run 26 put it down to test drives starting 2 mm off. That was wrong. The obstacles, ground and line were identical; the faults are
+in the test driver (`tests/driver.mjs`):
+- It judged the ground once per metre along the line, counted from the trailhead, so a ledge face could fall between two looks.
+  Moving the line anywhere earlier on the trail moved the looks. Fix: three looks per metre, keeping the worst.
+- With tyres spinning it eases to exactly 0.3 throttle, but only counted itself stuck above 0.3. It could sit spinning for two
+  minutes without locking the front or trying again, and that counted as "stops 35s". Fix: stuck counts from 0.2.
+With both fixed, 9 of the 10 fives checked go on locked 35s in at least one of six starts, and 36 of 84 obstacles on 9 trails are
+easier than their rating. The ratings were made true by height alone: 51 of 140 obstacles taller, 9 lower, by a tenth in the
+middle. 20 ratings changed (five up, fifteen down), 10 obstacles are fives, and all 140 hold (`tests/obstacles.mjs`).
+Shipped with it: `tools/rig-hero/hairpin-line.mjs` moves the trail's line onto the turning pad at 113 switchbacks, where the
+mapped line cut across the inside. After a new bake the order is hairpin-line, seam-fix (no lidar), shelves, obstacles-grade.
+
+## Even pavement (`World._roadTile`, `World._evenTile`; hourly run 29, 2026-12-25)
+
+Found by driving five rigs down the first 3.5 km of the Transfăgărășan at 0.4, 0.6 and 0.8 g in the bends: tyres went light
+on a road that should be smooth, and cars left it in bends they have the grip for. Both causes were in the ground, not the rigs.
+
+- **A jolt every 128 m.** `bake.py` evens the tread of coarse ground tile by tile with a blur that mirrors the ground at
+  the tile's edge. On a slope that mirror is a crease, so the middle 5 m of the road got a step of up to 1.5 m times the
+  grade wherever the line went from one tile to the next: up to 27 cm on the Nordschleife (32 over 10 cm), 14 cm at Monaco,
+  13 cm on the Transfăgărășan (40), 31 cm on Dickey Bell Trail (25 of its 49 edges). Trails with lidar never had it.
+- **Steps of 2 cm.** Heights are stored in 2 cm steps, 1 m apart: a washboard under a stiff tyre at 40 mph.
+- `_roadTile` lays a track's road on its line's own profile (`paved.y`, evened within its rounding) as far as 1 m past the
+  edges. `_evenTile` finds the evenest ground that would have been stored as the same numbers (never more than 1 cm off),
+  on every paved place, the cities too. About 3 ms a tile, inside the loader's time slices. Trails are not touched.
+- `tools/rig-hero/seam-fix.py` takes the same jolts out of a baked trail; run once, on t24 (12 m either side of an
+  obstacle left alone, and all three still hold their grade). A new bake of a trail without lidar needs it too, until the
+  line in `bake.py` is changed (see the backlog).
+
+| | before | now |
+|---|---|---|
+| Tile edges with a jolt over 10 cm, four tracks | 74 | 0 |
+| Same, Dickey Bell Trail | 25 | 3 |
+| Two tyres light, 911 at 0.8 g, Transfăgărășan / Nordschleife | 3.2% / 4.8% | 0% / 0% |
+| Off the road, 911 / Supra at 0.8 g, Transfăgărășan | 4.7% / 4.4% | 0% / 0% |
+| Test lap of the Nordschleife, barrier touches | 211 | 45 |
+
+A stock Wrangler or Bronco still runs wide on the Transfăgărășan when asked for 0.6 g: that is the loose steering, as wanted.
+Check: `node tests/smooth-road.mjs`.
+
+## The convoy rig does not roll back (`js/convoy.js`; 2026-12-25)
+
+A trace of the convoy rig going over the edge at a Black Bear Pass switchback (10,790 m) showed it had not driven off: it ran
+its nose up the bank, lost way, and rolled backwards across the pad and over the drop with its foot lightly on the gas. Now, rolling
+back at over 0.3 m/s when it means to go on, it brakes to a stop first and then pulls away with at least 65% pedal for 1.5 s.
+Eight drives of the pass (four rigs, following and leading): set back 41 times before, 22 now; after you went over the edge
+yourself 44 before, 37 now. The new obstacle heights were not the cause: 28 set backs with them, 26 without (three rigs).
