@@ -362,6 +362,7 @@ export class Game {
     const touch = this.hud.root.classList.contains("touch"), K = k => touch ? "" : " (" + k + ")";
     const W = v.wheels, lifted = W.some(w => !w.contact || w.N < w.nStatic * 0.15), spinning = W.some(w => w.spin > 1.2), sunk = W.some(w => w.sink + (w.rut || 0) > 0.12);
     const soft = W.filter(w => w.contact && (w.surf === SAND || w.surf === MUD || w.surf === SNOW)).length >= 2;
+    const under = soft ? [SAND, MUD, SNOW].find(k => W.filter(w => w.contact && w.surf === k).length >= 2) : undefined, want = under === undefined ? null : MODES.find(m => m.matches.indexOf(SURFACES[under].terrain) >= 0);
     let msg = "";
     if (v.upY < 0.25 && v.speed < 1 && !v.man) msg = "The rig is on its side. " + (this.arena ? "Flip upright" : "Back to trail") + K("⌫") + " sets it upright.";
     else if (this.stuckT > 1.2) {
@@ -371,6 +372,8 @@ export class Game {
       else if (sunk && this.gear.has("traction-boards") && this.uses["traction-boards"] > 0 && !this.world.boards.length) msg = "Dug in. Ease off and lay the traction boards" + K("V") + ".";
       else if (sunk && this.gear.has("shovel") && this.uses.shovel > 0) msg = "Dug in. Dig the tyres out" + K("H") + ".";
       else if (soft && v.pressure < 2) msg = "Soft ground. Air the tyres down" + K("T") + " so they float instead of digging.";
+      else if (soft && spinning && want && v.mode !== want.id && kit.modes) msg = "Digging in. Terrain mode " + want.name + K("M") + " holds the wheelspin.";
+      else if (soft && spinning && !(want && v.mode === want.id && kit.tcs) && Math.abs(inp.drive) > 0.6) msg = "Digging in. Back up a little and come again on half throttle.";
       else if (v.tc !== "4L" && kit.ranges.indexOf("4L") >= 0 && Math.abs(v.pitch) > 0.2) msg = "Stop and shift to 4L" + K("3") + " for the pulling force.";
       else if ((lifted || spinning) && !v.rearLock && kit.rl) msg = "A wheel is spinning free. Lock the rear axle" + K("R") + ".";
       else if ((lifted || spinning) && !v.frontLock && v.canLock(true)) msg = "Still spinning. Lock the front axle too" + K("F") + ".";

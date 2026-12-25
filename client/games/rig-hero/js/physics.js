@@ -609,6 +609,9 @@ export class Vehicle {
     // traction-control strength: the rig brakes a spinning wheel to push drive across an open axle
     const matched = W.some(wh => wh.contact && SURFACES[wh.surf].terrain && modeDef.matches.indexOf(SURFACES[wh.surf].terrain) >= 0);
     let tbr = this.mode === "auto" ? 1.7 : matched ? 2.6 : 1.35;
+    // The right mode for soft ground also holds the throttle, as Mud, Sand and Snow modes do in a real rig: the tyres may
+    // turn a little faster than the ground, enough to clear the tread, and no more. Free to spin they dig their own hole.
+    const hold = matched && this.kit.tcs && this.mode !== "rock" ? MODE_SPIN : Infinity;
     if (!this.kit.tcs) tbr = 1;      // no traction control: an open axle pulls only as hard as its lighter tyre
     if (this.lsd) tbr = Math.max(tbr, 2.8);
     if (this.kit.tv) tbr = Math.max(tbr, 4.5);      // a motor for each wheel sends the torque to the tyre with grip
@@ -640,7 +643,7 @@ export class Vehicle {
       const axleEx = driven ? (this.tc === "2H" ? excess : excess * 0.5) : 0;
       // an open axle with one tyre light spins that tyre even when the other axle is carrying the rig
       const openLoss = driven && !lock[a] ? Math.max(0, Math.min(T * (this.tc === "2H" ? 1 : 0.5), 4000) - Ta) : 0;
-      const cap = crawling ? 0.35 : thr * (tcLow ? 7 : 20) * (matched && this.mode !== "sand" && this.mode !== "mud" ? 0.55 : 1);
+      const cap = Math.min(hold, crawling ? 0.35 : thr * (tcLow ? 7 : 20) * (matched && this.mode !== "sand" && this.mode !== "mud" ? 0.55 : 1));
       for (const wh of [L, R]) {
         let ex = 0, idle = 0;
         if (lock[a]) ex = axleEx * 0.5;
@@ -1081,6 +1084,7 @@ const BRAKE_HOLD = [30, 8];              // braking straight: how hard the headi
 const BUMP_STOP = 5;                     // past full travel the tyre and the bump stop carry the hit: this many times the spring rate (9 threw a light rig over)
 const NORMAL_WIDE = 0.9;                 // how much wider (m) the ground slope is read under a tyre at speed
 const AIDS = 1;                          // 0 turns traction control, the braking share and roll mitigation off
+const MODE_SPIN = 1.5;                    // the most wheelspin (m/s of tread) a terrain mode allows on the soft ground it is made for
 const AID_FROM = 4, AID_FULL = 10;       // they fade in between these speeds, m/s
 const GUARD_BACK = 0.6;
 const ROLL_FROM = 0.62, ROLL_FULL = 0.95, ROLL_CUT = 0.55;   // side grip given up as the inside tyres unload (share of load moved across)

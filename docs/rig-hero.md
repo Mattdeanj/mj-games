@@ -2398,3 +2398,28 @@ hub's shaking, and the 40 ms lag fed it. Now the quick part of a hub's movement 
 What is left in 0 to 60 is the wheels' and engine's own inertia, which PR 33 meant to add. `tests/road-grip.mjs` drives every rig and fails if
 a tyre goes light. Ten rigs were also measured on a bump, washboard, gravel, sand, snow, mud and a 27 degree slope: PR 33 changed nothing
 there for the worse.
+
+## Full throttle in mud, sand and snow (hourly run 22, 2026-12-25)
+
+The second half of the check on PR 33's physics. A physics step costs 0.07 to 0.18 ms (0.04 to 0.12 before), the
+ruts kept are bounded, and handbrake turns are as they were. A Wrangler and a Jimny were then driven down all 23 trails
+end to end on the physics before and after. Most trails came out even; some got better (Wrangler: the Rubicon 9 resets to 3) and some worse (Wrangler on Black Bear Pass 17 to 27, Jimny on the Rubicon 5 to 22).
+Many of the new stops are inside graded obstacles, whose places and heights changed between the two as well, so those
+counts do not compare the physics alone. Fourteen of the stops were driven again on both
+physics, aired down in 4 low with both lockers in: half throttle gets through 12 of them (14 before PR 33) and full
+throttle 9 (10 before), so it is mostly the throttle that stops a rig, and holes that stay in the ground make it a little worse.
+
+Spinning tyres dig, and the terrain modes, which say they match the throttle to the ground, hardly did: Mud and Sand
+allowed as much wheelspin as Auto, Slippery about half. Now the right mode for the ground holds the tread to 1.5 m/s
+faster than the ground (`MODE_SPIN` in `js/physics.js`), on rigs that have traction control. 0.5 packed the tread with mud and 3
+still dug in. Every other case is untouched: Auto, Rock, a mode on ground it is not made for, trail control.
+
+`tests/terrain-modes.mjs`: full throttle through every stretch of mud, sand and snow on t9, t10, t21 and t25, three rigs:
+
+| | Auto | right mode, before | right mode, now |
+|---|---|---|---|
+| Snow, of 177 | 128 | 144 | 157 |
+| Mud, of 150 | 123 | 131 | 146 |
+
+On sand the modes make little difference (tried on every trail: 214 of 225 before, 216 now). The coach's hints now name the
+mode when tyres are digging, and if that is not to be had say to back up and come again on half throttle.
