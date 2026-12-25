@@ -2617,7 +2617,7 @@ the middle (`EDGE_FREE`, `EDGE_STEER`) and slows past 1 m. With that, Black Bear
 `tests/convoy.mjs`: 7 set back in 101 km (10 before). Still open on Black Bear Pass: switchbacks and snow (near 1700, 7100, 10790,
 10950 and 12690 m), where the line cuts inside the turning pad.
 
-## Why obstacle grades flipped, and the ratings made true (hourly run 28; the owner said yes 2026-12-25 14:21 Denver)
+## Why obstacle grades flipped, and the ratings made true (hourly run 28; the owner said yes 2026-12-25 13:21 Denver)
 Run 26 put it down to test drives starting 2 mm off. That was wrong. The obstacles, ground and line were identical; the faults are
 in the test driver (`tests/driver.mjs`):
 - It judged the ground once per metre along the line, counted from the trailhead, so a ledge face could fall between two looks.
