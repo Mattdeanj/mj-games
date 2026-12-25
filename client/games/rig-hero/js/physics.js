@@ -147,7 +147,7 @@ export class Vehicle {
         // the tyre and wheel plus half a beam axle or an independent corner's hub and arms. It rides on the tyre, which is
         // a spring too (`kt`, with `ct` of damping; `d0` is how far it is squashed at rest), so it can hop, and be thrown
         // up by a ledge and come down again. `J` is the wheel as a flywheel. zd: how fast the hub is moving on its strut.
-        sinkG: 0, rut: 0, rutDir: 1, um, J: 0.75 * tyreKg * this.r * this.r, kt: mass * G * share / d0, ct: 2 * TYRE_ZETA * Math.sqrt(mass * G * share / d0 * um), zd: 0, lift: 0, Fh: 0, Ft: 0, Nu: 0, spinDir: 1, patch: 1, side: 0, subT: 0, wl: -1e9
+        sinkG: 0, rut: 0, rutDir: 1, um, J: 0.75 * tyreKg * this.r * this.r, kt: mass * G * share / d0, ct: 2 * TYRE_ZETA * Math.sqrt(mass * G * share / d0 * um), zd: 0, zs: 0, hop: Math.sqrt((mass * G * share / d0 + k) / um), lift: 0, Fh: 0, Ft: 0, Nu: 0, spinDir: 1, patch: 1, side: 0, subT: 0, wl: -1e9
       });
     }
     // the engine as a flywheel (kg m2), and how much of it the wheels feel: a torque converter lets it run free of them
@@ -225,7 +225,7 @@ export class Vehicle {
     }
     this.p = [x, y + this.cgH + 0.06, z];
     this.v = [0, 0, 0]; this.w = [0, 0, 0];
-    for (const wh of this.wheels) { wh.c = wh.cPrev = wh.cf = wh.ce = wh.cePrev = this.cs; wh.zd = 0; wh.lift = 0; wh.bPrev = undefined; wh.spin = 0; wh.sink = 0; wh.sinkG = 0; wh.dLat = 0; wh.dLong = 0; wh.wet = 0; wh.clog = 0; }
+    for (const wh of this.wheels) { wh.c = wh.cPrev = wh.cf = wh.ce = wh.cePrev = this.cs; wh.zd = wh.zs = 0; wh.lift = 0; wh.bPrev = undefined; wh.spin = 0; wh.sink = 0; wh.sinkG = 0; wh.dLat = 0; wh.dLong = 0; wh.wet = 0; wh.clog = 0; }
     this._basis();
   }
 
@@ -399,7 +399,7 @@ export class Vehicle {
     // At speed the tyre soaks up the small, quick stuff (washboard, stones): what the springs and dampers see is the
     // wheel's travel less up to TYRE_SOAK either side of where it was a moment (TYRE_TAU) ago. Slow moves and big hits
     // pass whole, and crawling it is off. The moment's delay would cost damping, so `soakD` gives that much back.
-    const soak = TYRE_SOAK * aidS;
+    const soak = TYRE_SOAK * aidS, hopS = Math.max(0, Math.min(1, (this.speed - HOP_FROM) / 4));
     for (const wh of W) {
       const dev = wh.c - wh.cf; wh.cePrev = wh.ce;
       wh.ce = wh.c - Math.max(-soak, Math.min(soak, dev)); wh.cf += dev * Math.min(1, h / TYRE_TAU);
@@ -480,7 +480,9 @@ export class Vehicle {
 
     // the hubs move: the tyre (and a rock under the axle, section 5b) pushes each one up, its spring and shock push it down
     for (const wh of W) {
-      wh.zd = Math.max(-12, Math.min(12, wh.zd + (wh.Nu + wh.lift - wh.Fh) / wh.um * h)); wh.c += wh.zd * h; wh.lift0 = wh.lift; wh.lift = 0;
+      wh.zd = Math.max(-12, Math.min(12, wh.zd + (wh.Nu + wh.lift - wh.Fh) / wh.um * h));
+      // what the tyre soaks up the spring and shock never see (section 2), so nothing would stop the hub shaking on its tyre: the quick part of its movement is damped here
+      wh.zs += (wh.zd - wh.zs) * Math.min(1, h / TYRE_TAU); if (hopS > 0) wh.zd -= (wh.zd - wh.zs) * Math.min(0.5, 2 * HOP_ZETA * wh.hop * h * hopS); wh.c += wh.zd * h; wh.lift0 = wh.lift; wh.lift = 0;
       const lo = -wh.ext, hi = this.travel + HUB_OVER;      // full droop (a beam axle reaches a tyre down further as the other comes up), and as far into the bump stop as it can be driven
       if (wh.c < lo) { wh.c = lo; if (wh.zd < 0) wh.zd = 0; } else if (wh.c > hi) { wh.c = hi; if (wh.zd > 0) wh.zd = 0; const up = wh.Nu + wh.lift0; if (up > wh.Fh) wh.Fh = up; }      // metal to metal: what the tyre takes goes straight into the body
     }
@@ -583,7 +585,7 @@ export class Vehicle {
       for (let i = this.tc === "2H" ? 2 : 0; i < 4; i++) { const wh = W[i]; if (!wh.contact) continue; const lim = wh.mu * wh.N, fy = Math.min(Math.abs(wh.fyWant || 0), 0.92 * lim); cap += Math.sqrt(lim * lim - fy * fy) * r; }
       // (a tyre that is already spinning does not stop when the torque is only brought down to what it can hold:
       // it has to be given less than that until it catches, as a real system does)
-      cap *= 1 - TC_BITE * Math.min(1, (this.spinMax || 0) / 2);
+      cap *= 1 - (W[2].surf === ASPHALT && W[3].surf === ASPHALT ? TC_BITE_ROAD : TC_BITE) * Math.min(1, (this.spinMax || 0) / 2);
       if (T > cap) { T += (cap - T) * aid; this.tcCut = true; } else this.tcCut = false;
     } else this.tcCut = false;
     // roll mitigation: as the inside tyres go light the outside ones give up some side grip, so on its own tyres a rig
@@ -1124,9 +1126,11 @@ const TYRE_LEAN = 0.16;                    // the lean (rise over run across the
 const TYRE_WRAP0 = 0.012, TYRE_WRAP_AIR = 0.9, TYRE_WRAP = 0.6;   // how far the tread gives over an edge (m), what airing down adds (times the squash), and how far the tyre settles into what it wraps
 const PATCH_MIN = 0.85;                   // grip left with only one shoulder of the tread down
 const J_MAX = 900, SPIN_EB = 0.1, SPIN_LOSS = 20;   // most engine flywheel the wheels can feel (kg m2), a shut throttle's drag on a spinning wheel (share of first-gear torque), and the tyre's own churning loss (N m per m/s)
+const TC_BITE_ROAD = 0.1;                 // the same on asphalt, where a tyre catches again at once
 const TC_BITE = 0.3;                      // how far under the tyres' grip traction control goes while one is still spinning
 const STALL_T = 1.2;                      // seconds a clutch box can be leant on at a standstill before the engine stalls
 const RUT_KEEP = 0.6, RUT_MAX = 0.22;     // share of a tyre's sinking that stays in the ground, and the deepest a rut gets (m, times the ground's softness)
+const HOP_ZETA = 0.35, HOP_FROM = 7;     // how well the shock holds a hub still on its tyre at speed (1 is dead at once), and the speed it starts from, m/s: above anything done on an obstacle
 const HUB_OVER = 1.2;                    // the bump stop is a spring that keeps getting firmer (as it always was here): past this much of it the hub is solid with the body, m
 const DIFF_HALF = 0.13;                   // half the width of a differential housing, m
 const FLOOR_UP = 0.18;                     // the cabin floor above the lowest point of the belly, m (the frame below it holds no water out)

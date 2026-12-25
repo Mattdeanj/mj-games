@@ -22,6 +22,8 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 - [ ] Phone steering, for the owner: nobody has recorded a real thumb yet (the test's thumb is made up).
 - [x] Wheels, axles, ground, tyre width, low range engine, water and drag: built in PR 33 and live 2026-12-25. `js/physics.js` is open
       to hourly runs again.
+- [x] Low, stiff cars lost grip with the new wheel physics (911 60 to 0 in 53 m, not 33): done 2026-12-25 (run 21), see "Wheels that
+      hopped on a smooth road" in `docs/rig-hero.md`. Run `tests/road-grip.mjs` after any physics change.
 - [x] Rigs on 66s rolled over on almost anything: done 2026-12-25 (run 20), see "Monster tyres that weigh what they weigh" in `docs/rig-hero.md`.
 - [x] Off road at speed, first half (washboard and whoops on made-up ground): done 2026-12-24, see "Off road at
       speed" in `docs/rig-hero.md`.
@@ -94,3 +96,4 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 - 2026-12-24 23:52 Denver, run 18: being set down. 23,448 set-downs with a Wrangler, a Jimny and a Willys on all 23 trails (before every obstacle, and every 40 m along the way): 61 slid off or rolled over, now 0. The spot is tried out first and moved along the trail if a rig cannot stand on it (`js/set-down.js`), 12 m at most and 0 to 4 m nearly always. Checks: new `tests/set-down.mjs`, Skip and Back to trail in a browser with a convoy rig, recovery jobs, arena, gamepad, rig card, syntax, tsc.
 - 2026-12-25 00:52 Denver, run 19: Devil's Backbone in the Playground, a 226 m rock trail with four obstacles rated 7, 7, 7 and 8 (the hardest was 6). Five tries each: locked 35s 0 of 20, a built Wrangler on 40s 0 of 20, Grave Digger 20 of 20. No existing Playground obstacle was touched. Checks: Playground, rig card, night, online, syntax, tsc, seen in a browser at phone size.
 - 2026-12-25 01:52 Denver, run 20: 66 inch tyres weigh what they weigh. A Wrangler on them rolled over on 20 of 30 tries at the Playground's hardest six, now 7; a Jimny 30 of 30, now 6, and it no longer rolls at full lock on flat road. Only rigs on 66s change. Checks: rig card, wheels and ground, stock, arena, Playground, Hell's Revenge obstacles and full drive, syntax, tsc.
+- 2026-12-25 02:52 Denver, run 21: checked the road manners again after PR 33's physics. Off-road rigs held; eight low cars' wheels hopped on smooth road. 911 60 to 0 mph 52.8 m, now 33.0 (32.6 before PR 33); full lock 0.51 g, now 1.10. Checks: new `tests/road-grip.mjs` (all 33 rigs), obstacles on every trail, Playground, laps, arena, rig card, wheels and ground, stock, recovery jobs, camera, thumb, syntax, tsc.

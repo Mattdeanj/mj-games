@@ -2376,3 +2376,25 @@ also brings the centre of gravity down (Wrangler 1.15 to 1.09 m), and the tyres 
 | Jimny, 0 to 60 | 17 s | 26 s |
 
 What still goes over goes over backwards, on ledges taller than a metre: a short wheelbase with that much low gearing does.
+
+## Wheels that hopped on a smooth road (hourly run 21, 2026-12-25)
+
+The wheel physics of PR 33 (a hub with its own weight on a springy tyre) left the low, stiff cars shaking their own wheels off the road. On
+a smooth straight, one tyre or more was light or in the air 43 to 78% of the time on eight cars: 911 GT3 RS, Corvette ZR1X, RB1, Supra,
+Tesla Roadster, DeLorean, DB5 and Cherry Bomb. No off-road rig did it. Cause: `TYRE_SOAK` hides small quick wheel movement from the spring and
+the shock, so washboard does not reach the body. That was harmless while a wheel had no weight. With weight, the shock no longer saw the
+hub's shaking, and the 40 ms lag fed it. Now the quick part of a hub's movement is damped directly (`HOP_ZETA`), above `HOP_FROM`
+(7 m/s) only, so nothing done on an obstacle changes. Traction control on asphalt also cuts less while a tyre spins (`TC_BITE_ROAD`).
+
+| Le Mans straight | before PR 33 | with it | now |
+|---|---|---|---|
+| 911 GT3 RS, 60 mph to 0 | 32.6 m | 52.8 m | 33.0 m |
+| Corvette ZR1X, the same | 32.9 m | 57.4 m | 33.5 m |
+| RB1, the same | 29.5 m | 52.8 m | 31.7 m |
+| 911, full lock at 60 mph | 1.10 g | 0.51 g | 1.10 g |
+| 911, 0 to 60 | 3.0 s | 3.6 s | 3.2 s |
+| Wrangler, 0 to 60 | 4.8 s | 5.5 s | 5.3 s |
+
+What is left in 0 to 60 is the wheels' and engine's own inertia, which PR 33 meant to add. `tests/road-grip.mjs` drives every rig and fails if
+a tyre goes light. Ten rigs were also measured on a bump, washboard, gravel, sand, snow, mud and a 27 degree slope: PR 33 changed nothing
+there for the worse.
