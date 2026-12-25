@@ -124,7 +124,7 @@ export class TerrainView {
     this.detail = detailTexture(); this.bump = bumpTexture();
     if (photos) { this.photo = { value: photoTexture() }; this.photo.value.swap = full => { this.photo.value.dispose(); this.photo.value = full; }; }
     // the sun and sky the wet and snowy ground shines with (the game sets these from its sky)
-    this.light = { sun: { value: new THREE.Vector3(0.5, 0.6, 0.5).normalize() }, sunCol: { value: new THREE.Color(1, 0.92, 0.8) }, sky: { value: new THREE.Color(0.6, 0.72, 0.9) }, rain: { value: 0 },
+    this.light = { sun: { value: new THREE.Vector3(0.5, 0.6, 0.5).normalize() }, sunCol: { value: new THREE.Color(1, 0.92, 0.8) }, sky: { value: new THREE.Color(0.6, 0.72, 0.9) }, rain: { value: 0 }, snow: { value: 0 }, time: { value: 0 },      // snow: fresh snow lying (falling-snow weather); time: seconds, for rain rings
       rig: { value: new THREE.Vector4(0, -1e5, 0, 0) }, rigBox: { value: new THREE.Vector4(1, 0, 1, 2.4) } };      // where the rig stands (x, y, z), its heading (cos, sin) and half its width and length: the ground under it is in its shade
     // the picture of tyre tracks around the rig (the game supplies it)
     this.track = { tex: { value: null }, o: { value: new THREE.Vector3(0, 0, 0) }, bind: () => { this.track.uo.value = this.track.o.value; }, uo: { value: null } };
@@ -154,10 +154,10 @@ export class TerrainView {
       sh.uniforms.uDetail = { value: tex }; sh.uniforms.uBump = { value: bump }; sh.uniforms.uBand = { value: band };
       if (this.photo) { sh.uniforms.uPhoto = this.photo; sh.uniforms.uRockL = { value: this.meta.biome === "slickrock" || this.meta.biome === "desert" ? 1 : 0 }; }
       sh.uniforms.uTrack = this.track.tex; sh.uniforms.uTrackO = this.track.uo;
-      sh.uniforms.uSun = L.sun; sh.uniforms.uSunCol = L.sunCol; sh.uniforms.uSkyCol = L.sky; sh.uniforms.uRain = L.rain; sh.uniforms.uRig = L.rig; sh.uniforms.uRigBox = L.rigBox; sh.uniforms.uVeg = { value: new THREE.Vector4(this.pal.veg[0], this.pal.veg[1], this.pal.veg[2], cover) };
+      sh.uniforms.uSun = L.sun; sh.uniforms.uSunCol = L.sunCol; sh.uniforms.uSkyCol = L.sky; sh.uniforms.uRain = L.rain; sh.uniforms.uSnow = L.snow; sh.uniforms.uTime = L.time; sh.uniforms.uRig = L.rig; sh.uniforms.uRigBox = L.rigBox; sh.uniforms.uVeg = { value: new THREE.Vector4(this.pal.veg[0], this.pal.veg[1], this.pal.veg[2], cover) };
       sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aMat;\nattribute vec4 aCls;\nvarying vec4 vMat;\nvarying vec4 vCls;\nvarying vec3 vWp;")
         .replace("#include <begin_vertex>", "#include <begin_vertex>\nvMat = aMat;\nvCls = aCls;\nvWp = (modelMatrix * vec4(position, 1.0)).xyz;");
-      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n#ifdef RH_PHOTO\nuniform sampler2DArray uPhoto;\nuniform float uRockL;\n#endif\nuniform sampler2D uDetail;\nuniform sampler2D uBump;\nuniform sampler2D uTrack;\nuniform vec3 uTrackO;\nuniform float uBand;\nuniform vec3 uSun;\nuniform vec3 uSunCol;\nuniform vec3 uSkyCol;\nuniform float uRain;\nuniform vec4 uRig;\nuniform vec4 uRigBox;\nuniform vec4 uVeg;\nvarying vec4 vMat;\nvarying vec4 vCls;\nvarying vec3 vWp;")
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n#ifdef RH_PHOTO\nuniform sampler2DArray uPhoto;\nuniform float uRockL;\n#endif\nuniform sampler2D uDetail;\nuniform sampler2D uBump;\nuniform sampler2D uTrack;\nuniform vec3 uTrackO;\nuniform float uBand;\nuniform vec3 uSun;\nuniform vec3 uSunCol;\nuniform vec3 uSkyCol;\nuniform float uRain;\nuniform float uSnow;\nuniform float uTime;\nuniform vec4 uRig;\nuniform vec4 uRigBox;\nuniform vec4 uVeg;\nvarying vec4 vMat;\nvarying vec4 vCls;\nvarying vec3 vWp;")
         .replace("#include <color_fragment>", `#include <color_fragment>
           float rhDist = length(vWp - cameraPosition);
           float nearK = 1.0 - smoothstep(18.0, 90.0, rhDist);
@@ -167,10 +167,16 @@ export class TerrainView {
           vec4 d3 = texture2D(uDetail, vWp.xz * 0.0091 + 0.11);
           // what the ground is here: x wet (mud, creek bed), y snow, z grass, w loose stone
           float wetK = vCls.x, snowK = vCls.y, grassK = vCls.z, gravK = vCls.w, rockK = vMat.x;
+          // snow that is falling lies where it can: on ground level enough to hold it, thin on the driven line, none in water,
+          // with the ground still showing through in patches
+          float snowW = 0.0;
+          if (uSnow > 0.0) { float upY = dot(normalize(vNormal), (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+            snowW = uSnow * smoothstep(0.6, 0.86, upY) * smoothstep(0.22, 0.42, d2.g * 0.55 + d3.g * 0.6 + d1.r * 0.12 * nearK) * (1.0 - vMat.w * 0.75) * (1.0 - wetK);
+            snowK = max(snowK, snowW); grassK *= 1.0 - snowW; gravK *= 1.0 - snowW * 0.8; }
           float sandK = vMat.y * (1.0 - snowK) * (1.0 - wetK);
           vec2 rhN = vec2(0.0); float rhSpec = 0.0, rhShine = 28.0, rhSpark = 0.0, rhPud = 0.0;
           {
-            vec3 c = diffuseColor.rgb;
+            vec3 c = mix(diffuseColor.rgb, vec3(0.8, 0.84, 0.9), snowW * 0.94);
             float grain = mix(1.0, 0.8 + 0.4 * d1.r, nearK);
             float blotch = 0.9 + 0.2 * d2.g;
             float far = 0.9 + 0.2 * d3.g;
@@ -210,7 +216,7 @@ export class TerrainView {
             c *= mix(1.0, 0.95 + 0.1 * sin(ph), ripK);
             rhN -= vec2(5.1, 3.3) * cos(ph) * 0.05 * ripK;
             // mud: standing water in the low spots, churned and lumpy between them
-            rhPud = wetK * smoothstep(0.46, 0.36, d2.g + (d3.g - 0.5) * 0.3) * (1.0 - gravK);
+            rhPud = wetK * smoothstep(0.43, 0.385, d2.g + (d3.g - 0.5) * 0.3) * (1.0 - gravK);
             c *= mix(1.0, 0.7, rhPud);
             c = mix(c, c * vec3(1.25, 1.14, 1.0), wetK * (1.0 - rhPud) * smoothstep(0.55, 0.75, d2.g) * 0.7);
             c *= mix(1.0, 0.82 + 0.36 * d1.g, wetK * (1.0 - rhPud) * nearK);
@@ -259,7 +265,7 @@ export class TerrainView {
             vec4 b1 = texture2D(uBump, vWp.xz * 0.43);
             vec4 b2 = texture2D(uBump, vWp.xz * 0.097 + 0.21);
             vec2 rk = (b1.rg - 0.5) * 0.9 + (b2.rg - 0.5) * 1.5, lp = (b1.ba - 0.5) * 1.2 + (b2.ba - 0.5) * 0.6;
-            rhN -= (rk * rockK * 1.1 + lp * (0.3 + gravK * 1.0 + wetK * (1.0 - rhPud) * 1.1 + snowK * 0.2 + grassK * 0.5) * (1.0 - rockK * 0.7)) * nearK;
+            rhN -= (rk * rockK * 1.1 + lp * (0.3 + gravK * 1.0 + wetK * (1.0 - rhPud) * 0.5 + snowK * 0.2 + grassK * 0.5) * (1.0 - rockK * 0.7)) * nearK;
             #endif
             // tyre tracks: pressed-in ruts catch the light on their walls, hold water in mud, and prints stain hard ground
             {
@@ -277,14 +283,16 @@ export class TerrainView {
               }
             }
             // rain: everything darkens and shines, and water stands in the low spots of bare ground
-            if (uRain > 0.0) { float rp = uRain * (1.0 - snowK) * (1.0 - grassK * 0.7) * smoothstep(0.42, 0.3, d2.g + (d3.g - 0.5) * 0.3) * (1.0 - rockK * 0.6); rhPud = max(rhPud, rp); diffuseColor.rgb *= 1.0 - uRain * 0.28 * (1.0 - snowK); }
+            if (uRain > 0.0) { float low = d2.g + (d3.g - 0.5) * 0.3, rp = uRain * (1.0 - snowK) * (1.0 - grassK * 0.7) * smoothstep(0.385, 0.35, low) * (1.0 - rockK * 0.6); rhPud = max(rhPud, rp);
+              diffuseColor.rgb *= 1.0 - uRain * (0.28 + 0.22 * smoothstep(0.47, 0.385, low) * (1.0 - rp)) * (1.0 - snowK); }      // (wet all over, and darker still in a ring round each puddle)
+            rhN *= 1.0 - 0.92 * rhPud;      // standing water lies flat
             #ifdef RH_NEAR
             // right under the rig the sky is shut out as well as the sun: a soft dark patch that sits it on the ground
             { vec2 rd = vWp.xz - uRig.xz; rd = vec2(rd.x * uRigBox.x + rd.y * uRigBox.y, rd.y * uRigBox.x - rd.x * uRigBox.y) / uRigBox.zw;
               float under = (1.0 - smoothstep(0.55, 1.5, length(rd))) * (1.0 - smoothstep(0.5, 2.2, uRig.y - vWp.y));
               diffuseColor.rgb *= 1.0 - 0.5 * under; }
             #endif
-            rhSpec = uRain * 0.3 * (1.0 - snowK) + wetK * (0.3 + 0.7 * rhPud) + snowK * 0.1 + sandK * 0.04;
+            rhSpec = uRain * 0.3 * (1.0 - snowK) + wetK * (0.14 + 0.86 * rhPud) + uRain * rhPud * 0.5 + snowK * 0.1 + sandK * 0.04;
             rhShine = mix(26.0, 220.0, rhPud);
             rhSpark = (snowK * 1.0 + sandK * 0.35) * closeK * step(0.82, d1.a) * step(0.55, d1.r);
           }`)
@@ -295,7 +303,12 @@ export class TerrainView {
           float fres = pow(1.0 - max(dot(vd, wn), 0.0), 4.0);
           outgoingLight += uSunCol * pow(max(dot(wn, hv), 0.0), rhShine) * rhSpec * lit * 1.4;
           outgoingLight += uSkyCol * fres * (vMat.z * 0.3 + rhPud * 0.35);
-          outgoingLight = mix(outgoingLight, uSkyCol * 0.5, rhPud * (0.06 + 0.45 * fres));
+          outgoingLight = mix(outgoingLight, uSkyCol * 0.62, rhPud * (0.14 + 0.62 * fres));
+          #ifdef RH_NEAR
+          if (uRain > 0.0 && rhPud > 0.05) {      // rain on standing water: a ring opens from each drop and fades
+            vec2 gq = vWp.xz * 2.6, id = floor(gq), f = fract(gq) - 0.5; float hsh = fract(sin(dot(id, vec2(127.1, 311.7))) * 43758.5453), t = fract(uTime * (0.7 + hsh * 0.5) + hsh * 7.0), r = length(f + (vec2(hsh, fract(hsh * 13.7)) - 0.5) * 0.4);
+            outgoingLight += uSkyCol * smoothstep(0.045, 0.0, abs(r - t * 0.42)) * (1.0 - t) * rhPud * uRain * 0.5 * (1.0 - smoothstep(20.0, 60.0, rhDist)); }
+          #endif
           outgoingLight += uSunCol * rhSpark * lit * 1.3 * step(0.55, fract(dot(vd, vec3(31.0, 17.0, 23.0)) + d1.g * 9.0));
           outgoingLight = mix(outgoingLight, outgoingLight * vec3(0.8, 0.9, 1.14), snowK * (1.0 - lit) * 0.8);
         }

@@ -373,6 +373,8 @@ export function cityTrees(time) {
   const make = (v, low) => { LOW = low; CELL = 0; const g = streetTree(v * 17 + 3); LOW = false; CELL = -1; if (!g.attributes.luv) g.setAttribute("luv", new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2).fill(-1), 2)); return g; };
   return { near: [0, 1, 2].map(v => make(v, false)), far: [0, 1, 2].map(v => make(v, true)), mat: swayMaterial(0.0035, time), depth: leafDepth() };
 }
+// Fresh snow lying on plants and stones (falling-snow weather): the game sets it with the sky.
+export const SNOWFALL = { value: 0 };
 function swayMaterial(amp, time) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   m.onBeforeCompile = sh => {
@@ -381,9 +383,9 @@ function swayMaterial(amp, time) {
       .replace("#include <common>", "#include <common>\nattribute vec2 luv;\nvarying vec2 vLuv;\nvarying vec3 vLp;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvLp = position;\nvLuv = luv;\n#ifdef USE_INSTANCING\n{ float ph = instanceMatrix[3][0] * 0.21 + instanceMatrix[3][2] * 0.17, hg = max(position.y, 0.0); float sw = (sin(uTime * 1.1 + ph) + 0.5 * sin(uTime * 2.7 + ph * 1.7 + position.x)) * uAmp * hg * sqrt(hg); transformed.x += sw; transformed.z += sw * 0.6; }\n#endif");
     // leaves and needles: light and dark clusters, so a crown is not one flat colour
-    sh.uniforms.uLeaf = { value: leafAtlas() };
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uLeaf;\nvarying vec2 vLuv;\nvarying vec3 vLp;\nfloat rhH(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }\nfloat rhN(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(rhH(i), rhH(i + vec3(1,0,0)), f.x), mix(rhH(i + vec3(0,1,0)), rhH(i + vec3(1,1,0)), f.x), f.y), mix(mix(rhH(i + vec3(0,0,1)), rhH(i + vec3(1,0,1)), f.x), mix(rhH(i + vec3(0,1,1)), rhH(i + vec3(1,1,1)), f.x), f.y), f.z); }")
-      .replace("#include <color_fragment>", "#include <color_fragment>\nif (vLuv.x >= 0.0) { vec4 t = texture2D(uLeaf, vLuv); if (t.a < 0.42) discard; diffuseColor.rgb *= t.rgb * 1.6; } else if (vLuv.x < -1.5) {\n"
+    sh.uniforms.uLeaf = { value: leafAtlas() }; sh.uniforms.uSnowfall = SNOWFALL;
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uLeaf;\nuniform float uSnowfall;\nvarying vec2 vLuv;\nvarying vec3 vLp;\nfloat rhH(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }\nfloat rhN(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(rhH(i), rhH(i + vec3(1,0,0)), f.x), mix(rhH(i + vec3(0,1,0)), rhH(i + vec3(1,1,0)), f.x), f.y), mix(mix(rhH(i + vec3(0,0,1)), rhH(i + vec3(1,0,1)), f.x), mix(rhH(i + vec3(0,1,1)), rhH(i + vec3(1,1,1)), f.x), f.y), f.z); }")
+      .replace("#include <color_fragment>", "#include <color_fragment>\nif (vLuv.x >= 0.0) { vec4 t = texture2D(uLeaf, vLuv); if (t.a < 0.42) discard; diffuseColor.rgb *= t.rgb * 1.6; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.82, 0.86, 0.92), uSnowfall * smoothstep(0.5, 0.72, t.r) * 0.85); } else if (vLuv.x < -1.5) {\n"
         // bark: deep furrows running up a dark trunk; a pale one (aspen, birch) is smooth with dark scars across it
         + "float pale = smoothstep(0.3, 0.5, dot(diffuseColor.rgb, vec3(0.333))), fur = rhN(vec3(vLp.x * 16.0, vLp.y * 1.7, vLp.z * 16.0)), fine = rhN(vLp * vec3(46.0, 7.0, 46.0)), scar = step(0.72, rhN(vec3(vLp.x * 4.0, vLp.y * 11.0, vLp.z * 4.0))) * step(0.35, rhN(vec3(vLp.x * 9.0, vLp.y * 2.0, vLp.z * 9.0)));\n"
         + "diffuseColor.rgb *= mix((0.5 + 0.8 * smoothstep(0.25, 0.7, fur)) * (0.85 + 0.3 * fine), (0.92 + 0.14 * fine) * (1.0 - 0.72 * scar), pale); }\n"
@@ -564,10 +566,10 @@ const ROCK_TOP = { forest: [[0.1, 0.17, 0.05], 0.6], pine: [[0.12, 0.17, 0.06], 
 function stoneLook(m, tex, biome, band) {
   const top = ROCK_TOP[biome] || ROCK_TOP.forest;
   m.onBeforeCompile = sh => {
-    sh.uniforms.uDetail = { value: tex }; sh.uniforms.uTop = { value: new THREE.Vector4(top[0][0], top[0][1], top[0][2], top[1]) }; sh.uniforms.uBand = { value: band };
+    sh.uniforms.uDetail = { value: tex }; sh.uniforms.uSnowfall = SNOWFALL; sh.uniforms.uTop = { value: new THREE.Vector4(top[0][0], top[0][1], top[0][2], top[1]) }; sh.uniforms.uBand = { value: band };
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vWp;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\n{ vec4 w = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nw = instanceMatrix * w;\n#endif\nvWp = (modelMatrix * w).xyz; }");
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uDetail;\nuniform vec4 uTop;\nuniform float uBand;\nvarying vec3 vWp;")
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uDetail;\nuniform float uSnowfall;\nuniform vec4 uTop;\nuniform float uBand;\nvarying vec3 vWp;")
       .replace("#include <color_fragment>", `#include <color_fragment>
       {
         vec3 fn = normalize(cross(dFdx(vWp), dFdy(vWp))); fn *= sign(dot(fn, cameraPosition - vWp)); vec3 aw = abs(fn);
@@ -578,6 +580,7 @@ function stoneLook(m, tex, biome, band) {
         vec3 c = diffuseColor.rgb * (0.8 + 0.4 * r1.r) * (0.6 + 0.4 * r1.b) * (0.78 + 0.22 * r2.b) * mix(1.0, strata, side * (0.35 + uBand));
         c *= mix(1.0, 0.66, side * smoothstep(0.5, 0.72, texture2D(uDetail, vec2(uv.x * 0.21, uv.y * 0.027)).g));
         c = mix(c, uTop.rgb * (0.7 + 0.6 * r1.r), smoothstep(0.5, 0.9, fn.y) * smoothstep(0.42, 0.62, r2.g) * uTop.a);
+        c = mix(c, vec3(0.8, 0.84, 0.9), uSnowfall * smoothstep(0.45, 0.8, fn.y) * 0.92);
         diffuseColor.rgb = c;
       }`);
   };
@@ -684,15 +687,36 @@ export class Rocks {
 
 // ---------------------------------------------------------------- water
 export function buildWater(scene, world, bump) {
-  const mat = new THREE.MeshPhysicalMaterial({ color: world.meta.biome === "slickrock" ? "#5a6a58" : "#31575c", transparent: true, opacity: 0.8, roughness: 0.05, metalness: 0.1, envMapIntensity: 1.7 });
+  const wooded = { forest: 1, pine: 1, alpine: 1, sierra: 1, prairie: 1 }[world.meta.biome], deep = new THREE.Color(world.meta.biome === "slickrock" || world.meta.biome === "desert" ? "#4a5a48" : "#1f3f44");
+  const mat = new THREE.MeshPhysicalMaterial({ color: deep, transparent: true, opacity: 0.94, roughness: 0.06, metalness: 0.05, envMapIntensity: 1.25 });
   const time = { value: 0 };
-  // moving ripples that bend the sky's reflection, and a clear, shallow edge instead of a hard rim
+  // Water you can read as water: clear and shallow over the bed at its edge, darker and closed over the deep middle; a
+  // shoreline that wanders instead of a drawn oval; slow, broad ripples near and a calm sheet far off; the banks and what
+  // grows on them mirrored along the far edge; a line of foam where it laps the shore.
   if (bump) mat.onBeforeCompile = sh => {
     sh.uniforms.uBump = { value: bump }; sh.uniforms.uTime = time;
+    sh.uniforms.uBank = { value: wooded ? new THREE.Color("#16260f") : new THREE.Color("#3a2a1e") }; sh.uniforms.uShallow = { value: deep.clone().lerp(new THREE.Color(wooded ? "#7a8a5a" : "#b0906a"), 0.55) };
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vWp;\nvarying vec2 vLc;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvLc = position.xz;\nvWp = (modelMatrix * vec4(position, 1.0)).xyz;");
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uBump;\nuniform float uTime;\nvarying vec3 vWp;\nvarying vec2 vLc;")
-      .replace("#include <color_fragment>", "#include <color_fragment>\n{ float e = length(vLc); diffuseColor.a *= smoothstep(1.0, 0.8, e); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.7 + 0.03, smoothstep(0.6, 1.0, e));\n float fm = texture2D(uBump, vWp.xz * 0.9 + uTime * vec2(0.03, -0.02)).b * texture2D(uBump, vWp.xz * 0.37 - uTime * vec2(0.02, 0.03)).a; float foam = smoothstep(0.74, 0.92, e + (fm - 0.25) * 0.5) * smoothstep(1.0, 0.94, e); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9, 0.93, 0.92), foam * 0.7); diffuseColor.a = max(diffuseColor.a, foam * 0.8); }")
-      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n{ vec2 n = (texture2D(uBump, vWp.xz * 0.11 + uTime * vec2(0.021, 0.013)).ba - 0.5) + (texture2D(uBump, vWp.xz * 0.29 - uTime * vec2(0.017, 0.026)).ba - 0.5) * 0.7; normal = normalize(normal + (viewMatrix * vec4(n.x, 0.0, n.y, 0.0)).xyz * 0.28); }");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uBump;\nuniform float uTime;\nuniform vec3 uBank;\nuniform vec3 uShallow;\nvarying vec3 vWp;\nvarying vec2 vLc;\nfloat rhEdge = 0.0, rhFoam = 0.0;")
+      .replace("#include <color_fragment>", `#include <color_fragment>
+        { vec4 w1 = texture2D(uBump, vWp.xz * 0.06), w2 = texture2D(uBump, vWp.xz * 0.21 + 0.4);
+          float e = length(vLc) + (w1.b - 0.5) * 0.22 + (w2.a - 0.5) * 0.08; rhEdge = e;
+          float depth = 1.0 - smoothstep(0.35, 0.98, e);                       // 0 at the shore, 1 over the deep middle
+          diffuseColor.rgb = mix(uShallow, diffuseColor.rgb, depth);
+          diffuseColor.a = mix(0.0, mix(0.5, diffuseColor.a, depth), smoothstep(1.0, 0.93, e));
+          float fm = texture2D(uBump, vWp.xz * 0.9 + uTime * vec2(0.03, -0.02)).b * texture2D(uBump, vWp.xz * 0.37 - uTime * vec2(0.02, 0.03)).a;
+          rhFoam = smoothstep(0.86, 0.96, e + (fm - 0.25) * 0.3 + 0.02 * sin(uTime * 0.9 + vWp.x * 0.7 + vWp.z * 0.5)) * smoothstep(1.0, 0.95, e);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.9, 0.88), rhFoam * 0.75); diffuseColor.a = max(diffuseColor.a, rhFoam * 0.8); }`)
+      .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+        { float rd = length(vWp - cameraPosition), calm = 1.0 - smoothstep(25.0, 120.0, rd);
+          vec2 n = (texture2D(uBump, vWp.xz * 0.045 + uTime * vec2(0.012, 0.008)).ba - 0.5) * 1.2 + (texture2D(uBump, vWp.xz * 0.13 - uTime * vec2(0.011, 0.016)).ba - 0.5) * 0.6 * calm;
+          normal = normalize(normal + (viewMatrix * vec4(n.x, 0.0, n.y, 0.0)).xyz * (0.05 + 0.09 * calm)); }`)
+      .replace("#include <opaque_fragment>", `{ // the far bank standing in the water: dark along the edge, in wavering upright streaks, strongest at a low angle
+          float fres = pow(1.0 - max(dot(normalize(vViewPosition), normal), 0.0), 3.0);
+          float streak = texture2D(uBump, vec2(vWp.x * 0.35 + vWp.z * 0.21, uTime * 0.02)).b;
+          float bank = smoothstep(0.45, 0.95, rhEdge + (streak - 0.5) * 0.35) * (1.0 - rhFoam) * (0.25 + 0.75 * fres);
+          outgoingLight = mix(outgoingLight, uBank * (0.7 + 0.6 * streak), bank * 0.7); }
+        #include <opaque_fragment>`);
   };
   const list = [];
   for (const w of world.waters) {
@@ -882,20 +906,32 @@ export class Particles {
   constructor(scene, max = 700) {
     this.n = max; this.i = 0;
     this.pos = new Float32Array(max * 3); this.col = new Float32Array(max * 4); this.size = new Float32Array(max);
-    this.vel = new Float32Array(max * 3); this.life = new Float32Array(max); this.ttl = new Float32Array(max); this.grav = new Float32Array(max); this.grow = new Float32Array(max);
+    this.vel = new Float32Array(max * 3); this.life = new Float32Array(max); this.ttl = new Float32Array(max); this.grav = new Float32Array(max); this.grow = new Float32Array(max); this.seed = new Float32Array(max);
     const g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.BufferAttribute(this.pos, 3)); g.setAttribute("aCol", new THREE.BufferAttribute(this.col, 4)); g.setAttribute("aSize", new THREE.BufferAttribute(this.size, 1));
+    g.setAttribute("position", new THREE.BufferAttribute(this.pos, 3)); g.setAttribute("aCol", new THREE.BufferAttribute(this.col, 4)); g.setAttribute("aSize", new THREE.BufferAttribute(this.size, 1)); g.setAttribute("aSeed", new THREE.BufferAttribute(this.seed, 1));
     this.mat = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, uniforms: { uScale: { value: 600 }, uLit: { value: 1 } },      // uLit: how much light there is to see dust by (js/night.js)
-      vertexShader: "attribute vec4 aCol; attribute float aSize; varying vec4 vC; uniform float uScale; void main(){ vC = aCol; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = aSize * uScale / max(-mv.z, 0.5); gl_Position = projectionMatrix * mv; }",
-      fragmentShader: "varying vec4 vC; uniform float uLit; void main(){ vec2 d = gl_PointCoord - 0.5; float a = smoothstep(0.5, 0.12, length(d)); if (a * vC.a < 0.01) discard; gl_FragColor = vec4(vC.rgb * uLit, vC.a * a);\n#include <colorspace_fragment>\n}"
+      // uLit: how much light there is to see dust by (js/night.js); uTint: the colour of the day's light (the game sets it from the sky)
+      transparent: true, depthWrite: false, uniforms: { uScale: { value: 600 }, uLit: { value: 1 }, uTint: { value: new THREE.Color(1, 1, 1) } },
+      vertexShader: "attribute vec4 aCol; attribute float aSize; attribute float aSeed; varying vec4 vC; varying float vSeed; varying float vHard; uniform float uScale; void main(){ vC = aCol; vSeed = aSeed; vHard = step(aSize, 0.13); vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = aSize * uScale / max(-mv.z, 0.5); gl_Position = projectionMatrix * mv; }",
+      // a thrown clod or drop is a small solid thing, lit from above; dust, smoke and mist are ragged puffs, each its own shape
+      fragmentShader: `varying vec4 vC; varying float vSeed; varying float vHard; uniform float uLit; uniform vec3 uTint;
+        float hh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float nn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hh(i), hh(i + vec2(1.0, 0.0)), f.x), mix(hh(i + vec2(0.0, 1.0)), hh(i + vec2(1.0, 1.0)), f.x), f.y); }
+        void main(){ vec2 d = gl_PointCoord - 0.5; float r = length(d), a; vec3 col = vC.rgb;
+          if (vHard > 0.5) { a = smoothstep(0.5, 0.34, r); col *= 0.78 + 0.5 * (0.5 - d.y); }
+          else { float cs = cos(vSeed), sn = sin(vSeed); vec2 q = vec2(d.x * cs - d.y * sn, d.x * sn + d.y * cs);
+            float n = nn(q * 5.0 + vSeed * 3.0) * 0.65 + nn(q * 11.0 - vSeed) * 0.35;
+            a = smoothstep(0.5, 0.1, r + (n - 0.5) * 0.34) * (0.5 + 0.5 * n); col *= 0.84 + 0.3 * (0.5 - d.y) + (n - 0.5) * 0.18; }
+          if (a * vC.a < 0.01) discard; gl_FragColor = vec4(col * uTint * uLit, vC.a * a);
+          #include <colorspace_fragment>
+        }`
     });
     this.points = new THREE.Points(g, this.mat); this.points.frustumCulled = false; this.points.renderOrder = 5; scene.add(this.points); this.scene = scene;
   }
   emit(x, y, z, vx, vy, vz, r, g, b, a, size, ttl, grav, grow) {
     const i = this.i; this.i = (i + 1) % this.n;
     this.pos[i * 3] = x; this.pos[i * 3 + 1] = y; this.pos[i * 3 + 2] = z; this.vel[i * 3] = vx; this.vel[i * 3 + 1] = vy; this.vel[i * 3 + 2] = vz;
-    this.col[i * 4] = r; this.col[i * 4 + 1] = g; this.col[i * 4 + 2] = b; this.col[i * 4 + 3] = a; this.size[i] = size; this.life[i] = ttl; this.ttl[i] = ttl; this.grav[i] = grav; this.grow[i] = grow;
+    this.col[i * 4] = r; this.col[i * 4 + 1] = g; this.col[i * 4 + 2] = b; this.col[i * 4 + 3] = a; this.size[i] = size; this.life[i] = ttl; this.ttl[i] = ttl; this.grav[i] = grav; this.grow[i] = grow; this.seed[i] = Math.random() * 6.283;
   }
   update(dt, h) {
     const { pos, vel, life, col, size, n } = this;
@@ -908,7 +944,7 @@ export class Particles {
       col[i * 4 + 3] *= 1 - Math.min(1, dt / Math.max(life[i], 0.05) * 0.9);
       if (life[i] <= 0) col[i * 4 + 3] = 0;
     }
-    const g = this.points.geometry; g.attributes.position.needsUpdate = true; g.attributes.aCol.needsUpdate = true; g.attributes.aSize.needsUpdate = true;
+    const g = this.points.geometry; g.attributes.position.needsUpdate = true; g.attributes.aCol.needsUpdate = true; g.attributes.aSize.needsUpdate = true; g.attributes.aSeed.needsUpdate = true;
     this.mat.uniforms.uScale.value = h * 0.9;
   }
   dispose() { this.scene.remove(this.points); this.points.geometry.dispose(); this.mat.dispose(); }
@@ -919,7 +955,8 @@ export function wheelSpray(parts, veh, palette, dt, budget) {
   for (let i = 0; i < 4; i++) {
     const wh = veh.wheels[i]; if (!wh.contact) continue;
     // hitting water throws a sheet of it up and out
-    { const inW = wh.water > 0.06; if (inW && !wh._inW && Math.abs(wh.vl) > 0.8) { const n = Math.min(26, Math.round(6 + Math.abs(wh.vl) * 5 * budget)), fx = -veh.m[6], fz = -veh.m[8], side = (i & 1) ? 1 : -1, rx = veh.m[0], rz = veh.m[2], sp0 = Math.abs(wh.vl); for (let k = 0; k < n; k++) parts.emit(wh.px + (R() - 0.5) * 0.5, wh.py + wh.water, wh.pz + (R() - 0.5) * 0.5, fx * sp0 * (0.2 + R() * 0.5) + rx * side * sp0 * (0.3 + R() * 0.7) + (R() - 0.5), 1.5 + R() * 1.2 * sp0, fz * sp0 * (0.2 + R() * 0.5) + rz * side * sp0 * (0.3 + R() * 0.7) + (R() - 0.5), 0.88, 0.93, 0.96, 0.75, 0.16 + R() * 0.25, 1.1, 9.8, 0.3); } wh._inW = inW; }
+    { const inW = wh.water > 0.06; if (inW && !wh._inW && Math.abs(wh.vl) > 0.8) { const n = Math.min(26, Math.round(6 + Math.abs(wh.vl) * 5 * budget)), fx = -veh.m[6], fz = -veh.m[8], side = (i & 1) ? 1 : -1, rx = veh.m[0], rz = veh.m[2], sp0 = Math.abs(wh.vl); for (let k = 0; k < n; k++) parts.emit(wh.px + (R() - 0.5) * 0.5, wh.py + wh.water, wh.pz + (R() - 0.5) * 0.5, fx * sp0 * (0.2 + R() * 0.5) + rx * side * sp0 * (0.3 + R() * 0.7) + (R() - 0.5), 1.5 + R() * 1.2 * sp0, fz * sp0 * (0.2 + R() * 0.5) + rz * side * sp0 * (0.3 + R() * 0.7) + (R() - 0.5), 0.88, 0.93, 0.96, 0.8, k % 3 ? 0.06 + R() * 0.06 : 0.2 + R() * 0.25, 1.1, 9.8, k % 3 ? 0 : 0.3);
+        for (let k = 0; k < 3 * budget; k++) parts.emit(wh.px + (R() - 0.5) * 0.6, wh.py + wh.water + 0.2, wh.pz + (R() - 0.5) * 0.6, veh.v[0] * 0.3 + (R() - 0.5) * 2, 0.8 + R() * 1.2, veh.v[2] * 0.3 + (R() - 0.5) * 2, 0.9, 0.94, 0.96, 0.22, 0.6 + R() * 0.5, 1.3, 0.6, 1.2); } wh._inW = inW; }
     // tyre smoke off pavement: pale, slow, hanging and spreading, as much as the tyre is burning
     { const burn = wh.surf === ASPHALT ? tyreBurn(wh) : 0; if (burn > 0.2) { let n = burn * dt * 22 * budget; n = Math.floor(n) + (R() < n % 1 ? 1 : 0);
         for (let k = 0; k < n; k++) parts.emit(wh.px + (R() - 0.5) * 0.3, wh.py + 0.08, wh.pz + (R() - 0.5) * 0.3, veh.v[0] * 0.25 + (R() - 0.5) * 1.2, 0.5 + R() * 0.9, veh.v[2] * 0.25 + (R() - 0.5) * 1.2, 0.93, 0.93, 0.95, 0.22 * burn, 0.5 + R() * 0.5, 1.6 + R() * 1.2, -0.3, 1.8); } }
@@ -930,13 +967,14 @@ export function wheelSpray(parts, veh, palette, dt, budget) {
     let n = Math.min(3, act * dt * 14 * budget); if (R() < n % 1) n++; n = Math.floor(n);
     for (let k = 0; k < n; k++) {
       const jx = (R() - 0.5) * 0.3, jz = (R() - 0.5) * 0.3;
-      if (wh.water > 0.08) parts.emit(wh.px + jx, wh.py + wh.water, wh.pz + jz, bx * back * dirS * (1 + act) + (R() - 0.5) * 3, 2 + R() * 2.5 + sp * 0.3, bz * back * dirS * (1 + act) + (R() - 0.5) * 3, 0.86, 0.92, 0.95, 0.7, 0.18 + R() * 0.2, 0.9, 9.8, 0.25);
+      if (wh.water > 0.08) parts.emit(wh.px + jx, wh.py + wh.water, wh.pz + jz, bx * back * dirS * (1 + act) + (R() - 0.5) * 3, 2 + R() * 2.5 + sp * 0.3, bz * back * dirS * (1 + act) + (R() - 0.5) * 3, 0.86, 0.92, 0.95, 0.75, k ? 0.06 + R() * 0.06 : 0.18 + R() * 0.2, 0.9, 9.8, k ? 0 : 0.25);
       else if (wh.clog > 0.25 && wh.spin > 0.8 && wh.surf !== MUD) parts.emit(wh.px + jx, wh.py + 0.3, wh.pz + jz, bx * back * dirS * (2 + act) + (R() - 0.5) * 3, 2 + R() * 3, bz * back * dirS * (2 + act) + (R() - 0.5) * 3, 0.2, 0.14, 0.09, 1, 0.07 + R() * 0.08, 1.1, 9.8, 0);
       else if ((wh.surf === GRAVEL || wh.surf === SAND) && wh.spin > 0.7 && k === 0) parts.emit(wh.px + jx, wh.py + 0.1, wh.pz + jz, bx * back * dirS * (2 + act * 1.5) + (R() - 0.5) * 2, 1.2 + R() * 2.2, bz * back * dirS * (2 + act * 1.5) + (R() - 0.5) * 2, Math.pow(c[0], 0.45) * 0.9, Math.pow(c[1], 0.45) * 0.9, Math.pow(c[2], 0.45) * 0.9, 1, wh.surf === SAND ? 0.05 : 0.06 + R() * 0.05, 1.0, 9.8, 0);
-      else if (wh.surf === MUD) parts.emit(wh.px + jx, wh.py + 0.1, wh.pz + jz, bx * back * dirS * (1.5 + act * 1.2) + (R() - 0.5) * 2, 1.5 + R() * 2.5 + act * 0.5, bz * back * dirS * (1.5 + act * 1.2) + (R() - 0.5) * 2, Math.pow(c[0], 0.45) * 0.42, Math.pow(c[1], 0.45) * 0.42, Math.pow(c[2], 0.45) * 0.42, 1, 0.07 + R() * 0.08, 1.2, 9.8, 0);
+      else if (wh.surf === MUD) parts.emit(wh.px + jx, wh.py + 0.1, wh.pz + jz, bx * back * dirS * (1.5 + act * 1.2) + (R() - 0.5) * 2, 1.5 + R() * 2.5 + act * 0.5, bz * back * dirS * (1.5 + act * 1.2) + (R() - 0.5) * 2, Math.pow(c[0], 0.45) * 0.42, Math.pow(c[1], 0.45) * 0.42, Math.pow(c[2], 0.45) * 0.42, 1, 0.035 + R() * 0.05, 1.2, 9.8, 0), wh.spin > 1.2 && k === 0 && parts.emit(wh.px + jx, wh.py + 0.25, wh.pz + jz, bx * back * dirS * (1 + act * 0.5) + (R() - 0.5), 0.8 + R(), bz * back * dirS * (1 + act * 0.5) + (R() - 0.5), Math.pow(c[0], 0.45) * 0.6, Math.pow(c[1], 0.45) * 0.6, Math.pow(c[2], 0.45) * 0.6, 0.16, 0.5 + R() * 0.3, 0.9, 1.5, 1.0);
       else if (wh.surf === SNOW) parts.emit(wh.px + jx, wh.py + 0.1, wh.pz + jz, bx * back * dirS * (1 + act) + (R() - 0.5) * 2, 1 + R() * 2, bz * back * dirS * (1 + act) + (R() - 0.5) * 2, 0.97, 0.98, 1, 0.75, 0.2 + R() * 0.25, 0.9, 5, 0.5);
-      else if (sd.dust > 0.05) parts.emit(wh.px + jx, wh.py + 0.15, wh.pz + jz, bx * back * dirS * (0.5 + act * 0.4) + (R() - 0.5) * 1.2, 0.4 + R() * 0.9, bz * back * dirS * (0.5 + act * 0.4) + (R() - 0.5) * 1.2,
-        Math.pow(c[0], 0.45) * 1.05, Math.pow(c[1], 0.45) * 1.05, Math.pow(c[2], 0.45) * 1.05, 0.26 * sd.dust * Math.min(1, act * 0.5), 0.7 + R() * 0.6, 1.6 + R() * 1.2, -0.25, 1.4);
+      else if (sd.dust > 0.05) { const much = Math.min(1, Math.max(0, act - 0.45) * 0.55);      // crawling raises next to none; speed and wheelspin raise a plume
+        parts.emit(wh.px + jx - bx * 0.3, wh.py + 0.12, wh.pz + jz - bz * 0.3, bx * back * dirS * (0.6 + act * 0.5) + veh.v[0] * 0.12 + (R() - 0.5) * 1.4, 0.3 + R() * 0.8 + much * 0.5, bz * back * dirS * (0.6 + act * 0.5) + veh.v[2] * 0.12 + (R() - 0.5) * 1.4,
+          Math.pow(c[0], 0.45) * 1.02, Math.pow(c[1], 0.45) * 1.02, Math.pow(c[2], 0.45) * 1.02, 0.3 * sd.dust * much, 0.4 + R() * 0.45, 1.5 + R() * 1.3, -0.2, 0.75 + much * 0.5); }
     }
   }
 }
