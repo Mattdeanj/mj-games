@@ -163,9 +163,10 @@ export class Gearbox {
     // pulling away the engine is held at its launch revs, and the converter (or a slipped clutch) makes up the torque
     // an engine lacks down there: deep in the gear the full first-gear figure is there, as the rig's numbers say
     const away = 1 - Math.min(1, xg / (this.xL + 0.05)), x = Math.min(1.02, Math.max(xg, i0 + (this.xL - i0) * away)), t = curve.tn(x);
-    // (In low range the gears are so short that the engine is always on its torque and its power: the full figures, exactly as
-    // the crawl was set up. The hardest obstacles are tuned to within a few percent of what a stock rig can do.)
-    out[0] = low ? 1 : t + (1 - t) * (1 - Math.min(1, xg / 0.4)); out[1] = Math.max(curve.pn(x), low ? 1 : 0.05);
+    // (Low range was once given the full figures whatever the engine was doing. It now runs on the engine too: the
+    // gears are short, so a crawl is still on the converter and near full torque, but at pace in low the box is up a
+    // gear or two and the engine gives what it has at those revs. Only a torque converter multiplies; a clutch does not.)
+    out[0] = this.kind === "auto" ? t + (1 - t) * (1 - Math.min(1, xg / 0.4)) : t; out[1] = Math.max(curve.pn(x), 0.05);
     if (this.manual) {
       // Manual mode. At the redline the limiter holds the rig at that speed until the driver changes up; past it (a
       // change down at speed) the engine holds the rig back. In a gear above first the engine gets no help from a

@@ -73,6 +73,7 @@ export function targets(meta) {
 }
 
 function attempt(w, o, cfg, line) {
+  if (w.restore) w.restore();      // every test drive starts on the ground as it was baked: no ruts, no rocks out of place
   const [gear, open] = CFG[cfg], v = new Vehicle(RIG[RIG_ID], gear, w, { rockMu: w.meta.biome === "slickrock" ? 1.16 : 1 }), ap = new Autopilot(w, v);
   const p = {}; w.pathAt(o.s0 - 14, p); v.place(p.x - p.hz * line, p.z + p.hx * line, Math.atan2(p.hx, -p.hz)); ap.i = Math.round((o.s0 - 14) / w.meta.pathStep);
   const dt = 1 / 60, end = o.s1 + 4; let s = 0;

@@ -44,8 +44,10 @@ const gd = await go("grave-digger", () => {
   r.crushed = A.cars.filter(c => c.k < 0.6).length; r.crushLog = log.filter(n => n === "Car crushed").length; r.up = v.m[4];
   // Start puts every car back
   A.start(); r.fresh = A.cars.every(c => c.k === 1);
-  // full lock at a walking pace, with and without the rear wheels steering: how wide the circle is
-  for (const on of [true, false]) { v.rearOn = on; set(-20, 14); let lo = 1e9, hi = -1e9; run(9, () => K(mph() < 6 ? 0.4 : 0, 0, 1), t => { if (t > 3) { lo = Math.min(lo, v.p[0]); hi = Math.max(hi, v.p[0]); } }); r[on ? "circleRear" : "circle"] = hi - lo; }
+  // full lock at a walking pace, with and without the rear wheels steering: how wide the circle is. Taken from how far
+  // the rig goes for each bit it turns, on the clear floor in the second and third seconds (a full circle from here
+  // runs into the cars, and where the truck then hangs up decided the old measure, not its steering).
+  for (const on of [true, false]) { v.rearOn = on; set(-20, 14); let far = 0, turned = 0, px, pz, ph; run(3.3, () => K(mph() < 6 ? 0.4 : 0, 0, 1), t => { const hd = v.heading(); if (t > 2 && px !== undefined) { far += Math.hypot(v.p[0] - px, v.p[2] - pz); let d = hd - ph; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; turned += d; } px = v.p[0]; pz = v.p[2]; ph = hd; }); r[on ? "circleRear" : "circle"] = 2 * far / Math.abs(turned); }
   v.rearOn = true;
   // flat out and full lock: a cyclone, and still on its wheels
   set(-20, 14); log.length = 0; run(7, () => K(1, 0, 1)); run(2, () => K(0, 1)); r.cyclone = log.slice(); r.cycloneUp = v.m[4];
