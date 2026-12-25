@@ -320,6 +320,15 @@ def bake(tid):
     s = np.r_[0, np.cumsum(np.hypot(np.diff(px), np.diff(pz)))]; L = float(s[-1])
     tree = cKDTree(np.c_[px, pz])
     log("  route %.1f km, %d%% on named ways" % (L / 1000, 100 * named / max(length, 1)))
+    tunnels = []
+    for a_, b_ in T.get("tunnel", []):
+        # where the map marks the road as covered, in metres along the lap; pieces that touch are one tunnel
+        ka, kb = sorted(int(tree.query([tr.transform(*q)[0] - e_org, -(tr.transform(*q)[1] - n_org)])[1]) for q in (a_, b_))
+        if tunnels and ka - tunnels[-1][1] < 12: tunnels[-1][1] = kb
+        else: tunnels.append([ka, kb])
+    # A public road over a mountain (`road`, the Transfăgărășan): no kerbs or start line, a steadier grade than a
+    # circuit's, barriers only where the ground falls away, and tunnels that really go through the mountain.
+    road = bool(T.get("road"))
 
     # --- which tiles
     near = set()
@@ -332,6 +341,12 @@ def bake(tid):
         cx = (t[0] + 0.5) * NEAR; cz = (t[1] + 0.5) * NEAR
         return tree.query([cx, cz])[0]
     near = {t for t in near if tile_dist(t) < CORRIDOR + NEAR * 0.71}
+    def tile_first(t):
+        # A road that doubles back up a mountainside passes the same square of ground several times: the square is
+        # wanted from the first time, not from the leg that happens to run nearest its middle.
+        if not road: return tree.query([(t[0] + 0.5) * NEAR, (t[1] + 0.5) * NEAR])[1]
+        k = tree.query_ball_point([(t[0] + 0.5) * NEAR, (t[1] + 0.5) * NEAR], CORRIDOR + NEAR * 0.71)
+        return min(k) if k else tree.query([(t[0] + 0.5) * NEAR, (t[1] + 0.5) * NEAR])[1]
     mid = set()
     for x, z in zip(px[::50], pz[::50]):
         for dx in (-MIDREACH, 0, MIDREACH):
@@ -384,6 +399,17 @@ def bake(tid):
     far_at_mid = ndimage.map_coordinates(farh.astype(np.float32), [(GZ - fz0) / fres, (GX - fx0) / fres], order=1, mode="nearest")
     wmid = smooth(60, 520, dmg)
     midh = (far_at_mid + (midh - far_at_mid) * wmid).astype(np.float32)
+    lakes = []
+    for lk in T.get("lakes", []):
+        # a mapped lake lies level: its surface is the middle height the tiles give inside its shore, its bed a little under
+        from PIL import ImageDraw
+        le, ln = tr.transform(*np.array(lk["p"]).T); lx, lz = np.asarray(le) - e_org, -(np.asarray(ln) - n_org)
+        im = Image.new("L", (gw, gh), 0); ImageDraw.Draw(im).polygon([((x - gx[0]) / MIDRES, (z - gz[0]) / MIDRES) for x, z in zip(lx, lz)], fill=1)
+        m_ = np.asarray(im, bool)
+        if m_.sum() < 6: continue
+        lev = float(np.median(midh[m_])) + 0.2; midh[m_] = lev - 1.6
+        rim = ndimage.binary_dilation(m_, iterations=2) & ~m_; midh[rim] = np.maximum(midh[rim], lev + 0.25)
+        lakes.append({"name": lk.get("name"), "y": round(lev, 2), "p": [[round(float(x), 1), round(float(z), 1)] for x, z in zip(lx, lz)]})
     def mid_bilinear(X, Z):
         return ndimage.map_coordinates(midh, [(Z - gz[0]) / MIDRES, (X - gx[0]) / MIDRES], order=1, mode="nearest")
     # distance (m) inside the near coverage, for blending lidar into the coarse surface
@@ -502,7 +528,7 @@ def bake(tid):
         ford[(a, b)] = {"c": c, "half": half, "depth": depth, "seed": seed, "x": float(px[ic]), "z": float(pz[ic])}
 
     # --- near tiles
-    order = sorted(near, key=lambda t: tree.query([(t[0] + 0.5) * NEAR, (t[1] + 0.5) * NEAR])[1])
+    order = sorted(near, key=tile_first)
     have_lidar = 0; total_pts = 0
     near_h = {}; near_s = {}
     # read lidar in 1024 m blocks
@@ -545,8 +571,32 @@ def bake(tid):
     hc = ndimage.gaussian_filter1d(hc, 1.5, mode="nearest")
     if paved:
         # a road: its rise and fall is the coarse ground's along the line, with the noise taken out. A lap meets itself.
-        hc = np.asarray(mid_bilinear(px, pz), np.float64)
-        hc = ndimage.gaussian_filter1d(hc, 14.0, mode="wrap" if math.hypot(px[0] - px[-1], pz[0] - pz[-1]) < 5 else "nearest")
+        hc = np.asarray(mid_bilinear(px, pz), np.float64); nat_line = hc.copy()
+        if road:
+            # the tiles see the mountain over a tunnel, not the road in it: run the road straight between its mouths.
+            # Then a long easing, because 30 m tiles on a mountainside put a hand-drawn line up and down the slope.
+            for ka, kb in tunnels:
+                a_, b_ = max(ka - 30, 0), min(kb + 30, len(hc) - 1); hc[a_:b_ + 1] = np.linspace(hc[a_], hc[b_], b_ - a_ + 1)
+            if T.get("pass"):
+                # a road over a pass climbs all the way to its top and falls all the way down: the nearest such profile
+                # to what the tiles say (they read the leg above or below where the road doubles back), then eased
+                def rising(v):
+                    val = []; cnt = []
+                    for x in v:
+                        val.append(float(x)); cnt.append(1)
+                        while len(val) > 1 and val[-2] > val[-1]:
+                            c2 = cnt[-2] + cnt[-1]; val[-2] = (val[-2] * cnt[-2] + val[-1] * cnt[-1]) / c2; cnt[-2] = c2; val.pop(); cnt.pop()
+                    return np.repeat(val, cnt)
+                top = int(np.argmax(ndimage.gaussian_filter1d(hc, 150.0, mode="nearest")))
+                hc = np.r_[rising(hc[:top]), rising(hc[top:][::-1])[::-1]]
+            hc = ndimage.gaussian_filter1d(hc, float(T.get("ease", 40)), mode="nearest")
+            gm_ = math.tan(math.radians(T.get("max_grade", 29)))
+            for _ in range(40):
+                over = np.abs(np.gradient(hc)) > gm_
+                if not over.any(): break
+                wide = ndimage.gaussian_filter1d(ndimage.binary_dilation(over, np.ones(161, bool)).astype(float), 30.0, mode="nearest")
+                hc = hc + (ndimage.gaussian_filter1d(hc, 70.0, mode="nearest") - hc) * wide
+        else: hc = ndimage.gaussian_filter1d(hc, 14.0, mode="wrap" if math.hypot(px[0] - px[-1], pz[0] - pz[-1]) < 5 else "nearest")
         if T.get("flat"): hc[:] = float(hc.mean())            # a drag strip is dead level
         if street: hc = pin_h.copy()
     ds = np.maximum(np.diff(s), 0.05); gmax = math.tan(math.radians(T.get("max_grade", 29)))
@@ -558,6 +608,28 @@ def bake(tid):
         hc[:-1] += adj * 0.5; hc[1:] -= adj * 0.5
         hc = ndimage.gaussian_filter1d(hc, 1.0, mode="nearest")
     hgrad = np.gradient(hc, s)
+    bore = np.zeros(len(px), bool); bores = []; rails = None
+    if road:
+        # A tunnel with more than 7 m of mountain over it is bored: the ground keeps its own shape there and the road runs
+        # in a slot wide enough that the lining hides its sides even where the ground is drawn coarsely, which js/track.js roofs over with the mountain's surface (`bores`).
+        # A covered stretch with less over it (a snow shed) stays an open cutting with the lining standing in it.
+        for ka, kb in tunnels:
+            deep = np.flatnonzero(nat_line[ka:kb + 1] - hc[ka:kb + 1] > 7.0)
+            if len(deep) and deep[-1] - deep[0] > 30: bore[ka + deep[0]:ka + deep[-1] + 1] = True; bores.append([int(ka + deep[0]), int(ka + deep[-1])])
+        # barriers: on the side where the land, 12 m out from the road's edge, lies more than 2 m below it; both sides under cover
+        tx_ = np.gradient(px); tz_ = np.gradient(pz); tl_ = np.hypot(tx_, tz_) + 1e-9; tx_ /= tl_; tz_ /= tl_
+        rails = np.zeros(len(px), int)
+        for bit, sd_ in ((1, -1), (2, 1)):
+            o_ = sd_ * (T.get("width", 9) / 2 + 12); drop = mid_bilinear(px - tz_ * o_, pz + tx_ * o_) < hc - 2.0
+            drop = ndimage.binary_opening(ndimage.binary_closing(drop, np.ones(41, bool)), np.ones(25, bool))
+            rails |= bit * drop
+        for ka, kb in tunnels: rails[ka:kb + 1] = 3
+    def natural(X, Z):
+        # the ground as it would be with no road on it (the same figures raw() gives where there is no lidar)
+        base = mid_bilinear(X, Z); rough = biome["rough"]
+        synth = base + (fbm(X, Z, 23, 5) - 0.5) * 1.6 * rough + (fbm(X, Z, 5, 9) - 0.5) * 0.35 * rough
+        return base + (synth - base) * smooth(0, 28, edge_dist(X, Z))
+    nat_tiles = {}
     # a road whose width changes round the lap (`widths`), and a pit lane beside it (`pit`): its own line and heights,
     # easing from the lap's height where it leaves to the lap's height where it comes back
     half = np.full(len(px), T.get("width", 9) / 2)
@@ -596,12 +668,14 @@ def bake(tid):
         hcp = hc[i2].reshape(X.shape) + hgrad[i2].reshape(X.shape) * np.clip(along, -3, 3)
         fw = flatw[i2].reshape(X.shape)
         lim = 0.1 + np.maximum(d - fw, 0) * cross + np.maximum(d - fw - 2.3, 0) * 0.5
+        bz = bore[i2].reshape(X.shape); h_nat = h.copy() if bz.any() else None
         # only where there is no lidar: measured ground is left exactly as surveyed
-        h = h + (hcp + np.clip(h - hcp, -lim, lim) - h) * smooth(8.1 + fw, 2.7 + fw, d) * (1 - wv)
+        h = h + (hcp + np.clip(h - hcp, -lim, lim) - h) * smooth(8.1 + fw, 2.7 + fw, d) * (1 - wv) * ~bz
         if paved:
             # the road and its verges lie on the line's own profile; the land comes up or down to meet them over 16 m
             hw = half[i2].reshape(X.shape)
-            h = h + (hcp - h) * (smooth(hw + 9, hw + 3, d) if street else smooth(hw + 20, hw + 4, d))
+            h = h + (hcp - h) * (smooth(hw + 9, hw + 3, d) if street else np.where(bz, smooth(hw + 9.0, hw + 7.5, d), smooth(hw + 20, hw + 4, d)))
+            if h_nat is not None: nat_tiles[(tx, tzz)] = np.where(bz & (d < hw + 9.1), h_nat, h).astype(np.float32)      # for the coarse ground: no slot
             if pit:
                 dp, ip = pit["tree"].query(np.c_[X.ravel(), Z.ravel()]); dp = dp.reshape(X.shape); yp = pit["y"][ip].reshape(X.shape)
                 h = h + (yp - h) * smooth(pit["half"] + 13, pit["half"] + 9, dp) * smooth(hw + 2, hw + 7, d)
@@ -626,9 +700,17 @@ def bake(tid):
         if not biome["slickrock"]:
             # a graded two-track where the map data is coarse: flatten the tread across its width
             if ok.mean() <= 0.5:
-                h = h - (h - ndimage.gaussian_filter(h, 2.2)) * tread
+                h = h - (h - ndimage.gaussian_filter(h, 2.2)) * tread * ~bz
         veg = np.clip((nd - biome["veg0"]) / (biome["veg1"] - biome["veg0"]), 0, 1) * smooth(4.0, 9.0, d)
-        if paved:
+        if road and T.get("treeline"):
+            # above the tree line the mountain is grass and rock: no forest, and green where the satellite sees growth
+            up = smooth(T["treeline"][0], T["treeline"][1], h); veg = veg * (1 - up)
+            cls[(up > 0.5) & (nd > 0.25) & (slope < 30) & (cls == DIRT)] = GRASS
+        if paved and road:
+            # a mountain road: a gravel shoulder, then whatever the mountainside is; the forest comes close
+            cls[d < hw + 1.7] = GRAVEL; cls[d < hw + 0.6] = ASPHALT
+            veg = veg * smooth(hw + 4, hw + 9, d); tread = smooth(hw + 1.2, hw, d)
+        elif paved:
             cls[d < hw + 7] = GRASS; cls[d < hw + 0.6] = ASPHALT
             veg = veg * smooth(hw + 9, hw + 16, d); tread = smooth(hw + 1.2, hw, d)
         if street:
@@ -723,7 +805,7 @@ def bake(tid):
     # --- mid heights: lidar-consistent where the near tiles are
     for (tx, tzz), h in near_h.items():
         r0 = (tzz * NEAR - mz0 * MID) // MIDRES; c0 = (tx * NEAR - mx0 * MID) // MIDRES
-        sub = ndimage.uniform_filter(h, 5, mode="nearest")[::MIDRES, ::MIDRES]
+        sub = ndimage.uniform_filter(nat_tiles.get((tx, tzz), h), 5, mode="nearest")[::MIDRES, ::MIDRES]
         midh[r0:r0 + sub.shape[0], c0:c0 + sub.shape[1]] = sub
 
     # --- write
@@ -750,8 +832,13 @@ def bake(tid):
         name = "near-%02d.png" % (pi // PACK); sname = "surf-%02d.png" % (pi // PACK)
         save16(H, name); Image.fromarray(S).save(os.path.join(out, sname), compress_level=9)
         # where along the trail this pack starts being needed
-        s_first = min(float(s[tree.query([(t[0] + 0.5) * NEAR, (t[1] + 0.5) * NEAR])[1]]) for t in chunk)
+        s_first = min(float(s[tile_first(t)]) for t in chunk)
         packs.append({"h": name, "s": sname, "cols": cols, "tiles": tiles, "s0": round(s_first)})
+        if road:
+            # every stretch of the road that passes these squares, so a later leg of a hairpin finds them too (`ss`)
+            ks = np.unique(np.concatenate([np.asarray(tree.query_ball_point([(t[0] + 0.5) * NEAR, (t[1] + 0.5) * NEAR], CORRIDOR + NEAR * 0.71), int) for t in chunk]))
+            if len(ks):
+                cut = np.flatnonzero(np.diff(ks) > 60); packs[-1]["ss"] = [[int(ks[a]), int(ks[b])] for a, b in zip(np.r_[0, cut + 1], np.r_[cut, len(ks) - 1])]
     mids = []
     mid_order = sorted(mid)
     n2 = MID // MIDRES + 1
@@ -791,12 +878,27 @@ def bake(tid):
             if any(q["name"] == n_ and k_ - q["s"] < 400 for q in sections): continue
             if sections and k_ < sections[-1]["s"] + 30: continue
             sections.append({"name": n_, "s": k_})
-    tunnels = []
-    for a_, b_ in T.get("tunnel", []):
-        # where the map marks the road as covered, in metres along the lap; pieces that touch are one tunnel
-        ka, kb = sorted(int(tree.query([tr.transform(*q)[0] - e_org, -(tr.transform(*q)[1] - n_org)])[1]) for q in (a_, b_))
-        if tunnels and ka - tunnels[-1][1] < 12: tunnels[-1][1] = kb
-        else: tunnels.append([ka, kb])
+    road_meta = {}
+    if road:
+        LW = [-18.0, -9.0, 0.0, 9.0, 18.0]; side = []
+        tx_ = np.gradient(px); tz_ = np.gradient(pz); tl_ = np.hypot(tx_, tz_) + 1e-9; tx_ /= tl_; tz_ /= tl_
+        def lid(a, b):
+            k = pidx[(pidx >= a) & (pidx <= b)]
+            def kind(i, o):          # what the mountain is made of just outside the slot, so the roof over it is drawn as the same ground
+                x, z = px[i] - tz_[i] * o, pz[i] + tx_[i] * o; t = (int(x // NEAR), int(z // NEAR))
+                return int(near_s[t][0][int(round(z - t[1] * NEAR)), int(round(x - t[0] * NEAR))]) if t in near_s else DIRT
+            return {"i": int(k[0] // step), "w": LW, "y": [[int(round(float(natural(np.array([[px[i] - tz_[i] * o]]), np.array([[pz[i] + tx_[i] * o]]))[0, 0]) * 100)) for o in LW] for i in k],
+                    "c": "".join(str(kind(i, o)) for i in k for o in (LW[0], LW[-1]))}
+        hw_ = T.get("width", 9) / 2
+        for b_ in T.get("houses", []):
+            he, hn = tr.transform(*np.array(b_["p"]).T); q = np.c_[np.asarray(he) - e_org, -(np.asarray(hn) - n_org)]
+            dq, iq = tree.query(q)
+            if dq.min() < hw_ + 2.5 or dq.min() > 160 or bore[iq].any(): continue
+            side.append({"k": "b", "h": b_["h"], "p": [[round(float(x), 1), round(float(z), 1)] for x, z in q]})
+        loc_ = lambda ll_: [[round(float(tr.transform(*q)[0] - e_org), 1), round(float(-(tr.transform(*q)[1] - n_org)), 1)] for q in ll_]
+        road_meta = {"road": True, "rails": "".join(map(str, rails[pidx])), "bores": [lid(a, b) for a, b in bores], "side": side, "lakes": lakes,
+                     **({"treeline": T["treeline"]} if T.get("treeline") else {}), **({"cable": {"line": loc_(T["cable"]["line"]), "pylons": loc_(T["cable"]["pylons"])}} if T.get("cable") else {})}
+        log("  road: %d tunnels and sheds, %d bored (%s m), barriers on %.0f%% of the sides, %d buildings, %d lakes" % (len(tunnels), len(bores), ", ".join(str(b - a) for a, b in bores), 50 * np.mean((rails & 1) + (rails >> 1)), len(side), len(lakes)))
     meta = {
         "id": tid, "name": T["name"], "state": T["state"], "difficulty": diff,
         "stages": stage_info, "length": round(L), "gain": round(gain), "elevMin": round(min(elev)), "elevMax": round(max(elev)),
@@ -810,7 +912,7 @@ def bake(tid):
         "obstacles": obst, "feats": feats,
         "rocks": [[round(r[0] * 10), round(r[1] * 10), round(r[2] * 100), round(r[3] * 100)] for r in rocks],
         "zones": [{"kind": z[0], "s0": round(z[1], 1), "s1": round(z[2], 1)} for z in zones if z[0] != "O"],
-        **({"paved": {"width": T.get("width", 9), "loop": not T.get("drag"), "y": [int(round(hc[i] * 100)) for i in pidx], "sections": sections,
+        **({"paved": {"width": T.get("width", 9), "loop": not T.get("drag") and not T.get("open"), **road_meta, "y": [int(round(hc[i] * 100)) for i in pidx], "sections": sections,
                       **({"hw": [int(round(half[i] * 100)) for i in pidx]} if T.get("widths") else {}), **({"kerb": "".join(map(str, kerbs(T["kerbs"], len(px))[pidx]))} if T.get("kerbs") else {}),
                       **({"pit": {"p": [[round(float(pit["x"][i]), 2), round(float(pit["z"][i]), 2), round(float(pit["y"][i]), 2)] for i in range(0, len(pit["x"]), 2)], "half": pit["half"], "s0": pit["s0"], "s1": pit["s1"], "line": pit["line"] // 2}} if pit else {}),
                       **({"rail": T["rail"]} if "rail" in T else {}), **({"tunnel": tunnels} if tunnels else {}),

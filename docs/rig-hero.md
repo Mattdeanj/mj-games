@@ -2154,6 +2154,49 @@ A circuit through a town, so it needed things the two country circuits do not: `
   road; Le Mans in the GT3 RS still laps clean.
 - Not there: grandstands, the pit building and pit lane, the chapel, kerbs as the real ones are, the real street
   widths, traffic furniture. Building looks are the circuits' plain windowed blocks. Not seen on a real phone.
+## Transfăgărășan (trail `k6`; owner, 2026-12-25: "I'd rather do Transfăgărășan")
+
+Romania's DN7C over the Făgăraș mountains, as a road to drive from end to end: 29.8 km (18.5 miles) from the Bâlea valley
+up the north side past Bâlea Cascadă, the hairpins under Bâlea Lac, through the summit tunnel and down the Capra valley
+to Piscu Negru. It is listed under More with the circuits, but it is a public road, not a lap: `road` and `open` in
+`tracks.json` (the bake calls it a mountain road; `meta.paved.loop` is false, `meta.paved.road` true).
+
+- **The line** (`tools/rig-hero/transfagarasan.py`, which writes the `k6` entry): OpenStreetMap's ways with ref DN7C
+  joined north to south. The same file takes the named places (`PARTS`: all the map's own except "Bâlea hairpins" and
+  "Bâlea valley", which are mine), the stretches the map marks as tunnel or covered, the lakes, the buildings within
+  170 m and the cable car from Bâlea Cascadă to Bâlea Lac.
+- **Heights** are the open elevation tiles, about 30 m detail here. On a mountainside that puts a hand-drawn line on
+  the leg above or below wherever the road doubles back, so `pass` makes the bake fit the nearest profile that climbs
+  all the way to the top and falls all the way down, eases it over 60 m and holds it to 9.5% (`max_grade`): 977 m of
+  climb, top at 2,052 m (the pass is 2,042 m on the map). The bends and the climb are real; the cuttings and banks
+  beside the road are the bake's, not surveyed.
+- **The summit tunnel is bored through the mountain.** A covered stretch with more than 7 m of ground over it keeps
+  the mountain's own shape; the road runs in a slot 21 m wide (wide enough that the lining hides the slot's sides even
+  where the ground is drawn at 4 m steps). `meta.paved.bores` holds five heights across at each path point, and
+  `Track._lid` lays the mountain's surface back over the slot as the ground itself (`TerrainView.shadeAs`) with a rock
+  face round each mouth. The coarse ground has no slot (`nat_tiles` in the bake), so the roof is only shown within
+  760 m. `World._boreY` gives the road's height in a bore while the close-up ground is still loading, so nothing is set
+  down on top of the mountain. Four stretches are bored (the 895 m Bâlea tunnel and three short ones); the other
+  thirteen (snow sheds, short cuttings) are linings standing in an open cutting. Linings are `Track._tunnel`, as at Monaco.
+- **Barriers** (`meta.paved.rails`, one digit per path point: 1 left, 2 right): only on a side where the land 12 m out
+  lies more than 2 m below the road, and both sides under cover. `Game._rails` holds a rig only where there is one.
+  A rule, not the real barriers.
+- **Hairpins and loading**: a square of ground here is passed by several legs of the road. For a `road` the bake sorts
+  squares by the first leg that needs them and writes every stretch that passes a pack (`ss`); `World.want` reads it.
+- **Tree line** (`treeline`: 1,600 to 1,780 m, a round figure for these mountains, not mapped): no forest above it,
+  grass where the satellite sees growth, and the far ground is grass without painted woods (`_coarseColor`).
+- **Lacul Bâlea** and three small lakes: the mapped shore, level water (`Track._lakes`), the bed 1.6 m under it. Driving
+  in gets no wading physics. **Cabins**: the map's footprints, heights by rule, with the circuits' windowed walls
+  (`Track._side`). **Cable car**: the mapped line and pylons; pylon height, rope sag and the two cabins are a rule.
+- No kerbs, no start line; a dashed centre line. No traffic.
+- Rebuild: `RH_CACHE=~/rh-data python3 tools/rig-hero/transfagarasan.py && RH_CACHE=~/rh-data python3 tools/rig-hero/bake.py k6 &&
+  node tools/rig-hero/catalog.mjs` (pip: `shapely` too).
+- Check: `node client/games/rig-hero/tests/lap.mjs k6 jeep-wrangler-jl 5 lap 2600` drives it end to end (the last figure is
+  the seconds allowed): 25 min 50 s, never off the road, 59 barrier touches by a simple driver.
+- Not right: the waterfalls (Cascada Bâlea, Cascada Capra) are names only; the viaducts are banks, not bridges; the
+  snow sheds are closed boxes, not open-sided; buildings look like the circuits' blocks; a rig that leaves the road
+  beside a shed can end up outside its barrier (Back to trail); the lakes are not solid water; not seen on a real phone.
+
 ## Night wheeling (`js/night.js`; Matt, 2026-12-24: night "like something you decide to turn on", and one gear card, not three)
 
 - Night is the driver's switch: the Night key among the gear keys (0 on a keyboard), or the Playground's Go to list. Every

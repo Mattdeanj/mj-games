@@ -10,8 +10,12 @@ import { Street } from "./street.js";
 function canvas(w, h, draw) { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d")); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; }
 
 export class Track {
-  constructor(scene, world) {
+  constructor(scene, world, view) {
     this.world = world; const P = world.meta.paved, n0 = world.px.length, RO = P.rail ?? 3.3;
+    // A public road over a mountain (`road`, the Transfăgărășan): a centre line, no kerbs and no start line, a barrier
+    // only on the side the bake found a drop (`rails`: 1 left, 2 right at each path point), none drawn under cover.
+    const RD = !!P.road, RM = P.rails || null, cover = new Uint8Array(n0 + 1);
+    if (RD) for (const [a, b] of P.tunnel || []) for (let i = 0; i < n0; i++) if (world.ps[i] >= a && world.ps[i] <= b) cover[i] = 1;
     // a lap meets itself: the road, its kerbs and its rails carry on from the last point of the line to the first
     const lap = P.loop && Math.hypot(world.px[0] - world.px[n0 - 1], world.pz[0] - world.pz[n0 - 1]) < 30, n = lap ? n0 + 1 : n0;
     const ext = (a, last) => { if (!lap) return a; const o = new Float32Array(n); o.set(a); o[n0] = last; return o; };
@@ -26,6 +30,7 @@ export class Track {
       const gr = x.createLinearGradient(0, 0, 512, 0); gr.addColorStop(0.15, "rgba(0,0,0,0)"); gr.addColorStop(0.5, "rgba(0,0,0,.22)"); gr.addColorStop(0.85, "rgba(0,0,0,0)"); x.fillStyle = gr; x.fillRect(0, 0, 512, 512);
       for (let i = 0; i < 5; i++) { x.fillStyle = "rgba(20,20,22,.25)"; x.fillRect(40 + R() * 380, R() * 512, 30 + R() * 90, 40 + R() * 120); }
       x.fillStyle = "#e9e9e4"; x.fillRect(9, 0, 9, 512); x.fillRect(494, 0, 9, 512);
+      if (RD) x.fillRect(252, 0, 8, 256);      // the dashed centre line: the picture is 9 m long
     });
     const kerb = canvas(32, 64, x => { x.fillStyle = "#c8201c"; x.fillRect(0, 0, 32, 32); x.fillStyle = "#ecece6"; x.fillRect(0, 32, 32, 32); });
     const rail = canvas(64, 64, x => { x.fillStyle = "#9aa0a6"; x.fillRect(0, 0, 64, 64); x.fillStyle = "#6c7278"; x.fillRect(0, 14, 64, 5); x.fillRect(0, 30, 64, 5); x.fillRect(0, 46, 64, 5); x.fillStyle = "#c3c8cc"; x.fillRect(0, 6, 64, 4); x.fillRect(0, 38, 64, 4); });
@@ -57,11 +62,11 @@ export class Track {
       for (const sd of [-1, 1]) {
         const pos = new Float32Array(m * 6), uv = new Float32Array(m * 4), idx = [];
         const kp = [], ku = [], ki = []; let was = false;
-        for (let k = 0; k < m; k++) { const i = a + k, hw = HW(i), o = sd * (hw + RO), x = px[i] - tz[i] * o, z = pz[i] + tx[i] * o, y = Y(i), open = world.pitAt(x, z) >= 0;      // no rail across the mouth of a pit lane
+        for (let k = 0; k < m; k++) { const i = a + k, hw = HW(i), o = sd * (hw + RO), x = px[i] - tz[i] * o, z = pz[i] + tx[i] * o, y = Y(i), open = world.pitAt(x, z) >= 0 || (RD && (cover[i] || !(RM && (RM.charCodeAt(i) - 48) & (sd > 0 ? 2 : 1))));      // no rail across the mouth of a pit lane
           pos.set([x, y + 0.3, z, x, y + 0.84, z], k * 6); uv.set([ps[i] / 4, 0, ps[i] / 4, 1], k * 4);
           if (k && !open && !was) { const p = (k - 1) * 2, q = k * 2; idx.push(p, q, p + 1, p + 1, q, q + 1); }
           was = open; if (i % 2 === 0 && !open) posts.push(x - tz[i] * sd * 0.08, y + 0.42, z + tx[i] * sd * 0.08);
-          const hardAt = q => BK ? !!(BK.kerb[q === n0 ? 0 : q] & (sd > 0 ? 2 : 1)) : Math.abs(bend[q]) > 0.0075, hard = hardAt(i), v0 = kp.length / 3;
+          const hardAt = q => RD ? false : BK ? !!(BK.kerb[q === n0 ? 0 : q] & (sd > 0 ? 2 : 1)) : Math.abs(bend[q]) > 0.0075, hard = hardAt(i), v0 = kp.length / 3;
           { const o1 = sd * (hw - 0.05), o2 = sd * (hw + 0.85); kp.push(px[i] - tz[i] * o1, y + 0.085 + bank(i) * o1, pz[i] + tx[i] * o1, px[i] - tz[i] * o2, y + 0.075 + bank(i) * o2 + (BK ? 0.05 : 0), pz[i] + tx[i] * o2); ku.push(0, ps[i] / 3, 1, ps[i] / 3);
             if (k && hard && hardAt(i - 1)) ki.push(v0 - 2, v0, v0 - 1, v0 - 1, v0, v0 + 1); }
         }
@@ -73,17 +78,23 @@ export class Track {
     { const im = new THREE.InstancedMesh(new THREE.BoxGeometry(0.09, 0.84, 0.09), this.mats[3], posts.length / 3), M = new THREE.Matrix4();
       for (let i = 0; i < posts.length / 3; i++) { M.makeTranslation(posts[i * 3], posts[i * 3 + 1], posts[i * 3 + 2]); im.setMatrixAt(i, M); } im.frustumCulled = false; g.add(im); this.posts = im; }
     // the start and finish line: a chequered band across the road
-    { const t = canvas(256, 32, x => { for (let i = 0; i < 16; i++) for (let j = 0; j < 2; j++) { x.fillStyle = (i + j) % 2 ? "#111" : "#f2f2ee"; x.fillRect(i * 16, j * 16, 16, 16); } });
+    if (!RD) { const t = canvas(256, 32, x => { for (let i = 0; i < 16; i++) for (let j = 0; j < 2; j++) { x.fillStyle = (i + j) % 2 ? "#111" : "#f2f2ee"; x.fillRect(i * 16, j * 16, 16, 16); } });
       const i = 3, m = new THREE.Mesh(new THREE.PlaneGeometry(HW(3) * 2, 1.2).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: t, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -7 }));
       m.position.set(px[i], Y(i) + 0.085, pz[i]); m.rotation.y = Math.atan2(tx[i], tz[i]); g.add(m); this.mats.push(m.material); }
     if (P.tunnel) for (const [s0, s1] of P.tunnel) this._tunnel(px, pz, ps, tx, tz, Y, n, s0, s1, HW);
+    if (P.bores && view) for (const b of P.bores) this._lid(b, view, px, pz, tx, tz, Y);
+    if (P.lakes) this._lakes(P.lakes);
+    if (P.cable) this._cable(P.cable, world);
     if (P.sea != null) this._sea(P.sea, world);
     if (P.pools) this._pools(P.pools, world);
     if (P.boats && P.boats.length) this._boats(P.boats, P.sea || 0);
     if (P.stands) this.street = new Street(this, world, { px, pz, ps, tx, tz, Y, n, HW, RO, bank });
     else if (P.side && P.side.length) this._side(P.side, world);
   }
-  update(dt, x, z) { if (this.street) this.street.update(dt, x, z); }
+  update(dt, x, z) {
+    if (this.street) this.street.update(dt, x, z);
+    if (this.lids) for (const l of this.lids) { let near = false; for (let k = 0; k < l.at.length && !near; k += 2) near = Math.hypot(l.at[k] - x, l.at[k + 1] - z) < 760; l.me.visible = near; }
+  }
   // A tunnel: concrete walls just behind the barriers and a ceiling over the road, a lamp strip along each side of the
   // ceiling, and a portal face at each end. Whatever the map has standing over it starts above the roof (_side, `o`).
   _tunnel(px, pz, ps, tx, tz, Y, n, s0, s1, HW) {
@@ -114,6 +125,53 @@ export class Track {
     const me = new THREE.Mesh(geo, this.tmat[0]); me.castShadow = me.receiveShadow = true; this.group.add(me);
     const lg = new THREE.BufferGeometry(); lg.setAttribute("position", new THREE.Float32BufferAttribute(lp, 3)); lg.setIndex(li);
     const lm = new THREE.Mesh(lg, this.tmat[1]); this.tmat[1].side = THREE.DoubleSide; this.group.add(lm);
+  }
+  // The mountain over a bored tunnel. The baked ground has a slot through it for the road and its lining; this lays the
+  // mountain's own surface back across the slot (five heights across at each path point, `bores` in meta.json), drawn
+  // as the ground itself, and hangs a rock face from its first and last row down to the top of each mouth.
+  _lid(b, view, px, pz, tx, tz, Y) {
+    const m = b.y.length, W = b.w, c = W.length; if (m < 2) return;
+    const P = [], CL = [], idx = [], HALF = this.world.halfAt(b.i) + 0.45 + (this.world.meta.paved.rail ?? 3.3) + 0.4;
+    const put = (i, o, y, cls) => { P.push(px[i] - tz[i] * o, y, pz[i] + tx[i] * o); CL.push(cls); return P.length / 3 - 1; };
+    for (let k = 0; k < m; k++) { for (let j = 0; j < c; j++) put(b.i + k, W[j], b.y[k][j] / 100 + 0.12, b.c ? +b.c[k * 2 + (j * 2 >= c ? 1 : 0)] : 0);
+      if (k) for (let j = 0; j < c - 1; j++) { const p0 = (k - 1) * c + j, q0 = k * c + j; idx.push(p0, q0, p0 + 1, p0 + 1, q0, q0 + 1); } }
+    // the rock face at each mouth: down to the ground either side of the lining, down to its top over the road
+    for (const k of [0, m - 1]) { const i = b.i + k, top = o => { const f = (o - W[0]) / (W[c - 1] - W[0]) * (c - 1), j = Math.min(c - 2, Math.floor(f)); return (b.y[k][j] + (b.y[k][j + 1] - b.y[k][j]) * (f - j)) / 100 + 0.12; };
+      const xs = [W[0], -HALF, HALF, W[c - 1]], lo = [Y(i) - 1.5, Y(i) + TUNNEL_H + 0.3, Y(i) - 1.5];
+      for (let q = 0; q < 3; q++) { const a0 = put(i, xs[q], top(xs[q]), -1), a1 = put(i, xs[q + 1], top(xs[q + 1]), -1), b0 = put(i, xs[q], Math.min(lo[q], top(xs[q])), -1), b1 = put(i, xs[q + 1], Math.min(lo[q], top(xs[q + 1])), -1); idx.push(a0, b0, a1, a1, b0, b1); } }
+    const nv = P.length / 3, pos = new Float32Array(P), col = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), mat = new Uint8Array(nv * 4), kls = new Uint8Array(nv * 4);
+    for (let v = 0; v < nv; v++) { nor[v * 3 + 1] = 1; if (CL[v] < 0) view.shadeRock(col, mat, kls, v, pos[v * 3], pos[v * 3 + 2], 0.5, 0.8, 0); else view.shadeAs(CL[v], col, mat, kls, v, pos[v * 3], pos[v * 3 + 2], 0.9, 1); }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.BufferAttribute(col, 3)); g.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
+    g.setAttribute("aMat", new THREE.BufferAttribute(mat, 4, true)); g.setAttribute("aCls", new THREE.BufferAttribute(kls, 4, true)); g.setIndex(idx); g.computeVertexNormals();
+    if (!this.lmat) { this.lmat = view.rockMaterial(); this.lmat.side = THREE.DoubleSide; this.mats.push(this.lmat); }
+    const me = new THREE.Mesh(g, this.lmat); me.castShadow = me.receiveShadow = true; me.visible = false; this.group.add(me);
+    // Only the close-up ground has the slot (the coarse mountain is whole), so the roof is only wanted near it.
+    const at = []; for (let k = 0; k < m; k += 8) at.push(px[b.i + k], pz[b.i + k]); (this.lids || (this.lids = [])).push({ me, at });
+  }
+  // The map's lakes beside the road: level water inside the mapped shore (the bake put the bed a little under it).
+  _lakes(list) {
+    const mat = new THREE.MeshStandardMaterial({ color: 0x1f5a6e, roughness: 0.22, metalness: 0.1, envMapIntensity: 0.7 }); this.mats.push(mat);
+    const pos = [], idx = [];
+    for (const l of list) { const v0 = pos.length / 3, tri = THREE.ShapeUtils.triangulateShape(l.p.map(q => new THREE.Vector2(q[0], q[1])), []);
+      for (const q of l.p) pos.push(q[0], l.y, q[1]); for (const t of tri) idx.push(v0 + t[2], v0 + t[1], v0 + t[0]); }
+    if (!idx.length) return;
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    const me = new THREE.Mesh(g, mat); mat.side = THREE.DoubleSide; me.receiveShadow = true; this.group.add(me);
+  }
+  // The map's cable car: its line from station to station over the mapped pylons. The pylons' height (22 m), the sag of
+  // the ropes and the two cabins on them are a rule.
+  _cable(c, world) {
+    const steel = new THREE.MeshStandardMaterial({ color: 0x8d949a, roughness: 0.5, metalness: 0.6 }), red = new THREE.MeshStandardMaterial({ color: 0xb3261e, roughness: 0.5, metalness: 0.2 }), rope = new THREE.LineBasicMaterial({ color: 0x23262a });
+    this.mats.push(steel, red, rope);
+    const isPylon = q => c.pylons.some(p => Math.hypot(p[0] - q[0], p[1] - q[1]) < 2), sup = [];
+    c.line.forEach((q, k) => { const ends = k === 0 || k === c.line.length - 1; if (ends || isPylon(q)) sup.push([q[0], world.coarse(q[0], q[1]) + (ends ? 7 : 22), q[1], ends]); });
+    for (const q of sup) if (!q[3]) { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 1.5, 22.6, 4), steel); t.position.set(q[0], q[1] - 11.3, q[2]); t.castShadow = true; this.group.add(t);
+      const h = new THREE.Mesh(new THREE.BoxGeometry(7, 0.5, 1.2), steel); h.position.set(q[0], q[1], q[2]); h.rotation.y = Math.atan2(sup[1][0] - sup[0][0], sup[1][2] - sup[0][2]); this.group.add(h); }
+    const at = (a, b, u, o) => { const dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz) || 1, sag = l * l / 9000; return new THREE.Vector3(a[0] + dx * u - dz / l * o, a[1] + (b[1] - a[1]) * u - 4 * sag * u * (1 - u), a[2] + dz * u + dx / l * o); };
+    for (const o of [-2.6, 2.6]) { const pts = []; for (let k = 0; k < sup.length - 1; k++) for (let u = 0; u <= 1.0001; u += 0.05) pts.push(at(sup[k], sup[k + 1], Math.min(1, u), o)); this.group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), rope)); }
+    for (const [k, u, o] of [[0, 0.55, -2.6], [Math.max(0, sup.length - 2), 0.4, 2.6]]) { if (sup.length < 2) break; const p = at(sup[k], sup[k + 1], u, o);
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.4, 3.6), red); cab.position.set(p.x, p.y - 3.4, p.z); cab.rotation.y = Math.atan2(sup[k + 1][0] - sup[k][0], sup[k + 1][2] - sup[k][2]); cab.castShadow = true; this.group.add(cab);
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.4, 0.18), steel); arm.position.set(p.x, p.y - 1.1, p.z); this.group.add(arm); }
   }
   // The sea: level water out to the horizon. The baked ground drops to its bed wherever the map's coastline has sea.
   _sea(level, world) {

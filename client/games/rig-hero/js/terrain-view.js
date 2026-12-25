@@ -393,14 +393,17 @@ export class TerrainView {
   }
 
   _coarseColor(col, o, x, z, y, ny, mat, elevSnow) {
-    const cls = ny < 0.8 ? ROCK : (this.meta.biome === "slickrock" ? (ny < 0.985 ? ROCK : SAND) : DIRT);
+    let cls = ny < 0.8 ? ROCK : (this.meta.biome === "slickrock" ? (ny < 0.985 ? ROCK : SAND) : DIRT);
+    // above a mountain road's tree line (`paved.treeline`, m) the far ground is grass with no woods painted on it
+    const TL = this.meta.paved && this.meta.paved.treeline, high = TL ? Math.min(1, Math.max(0, (this.world.coarse(x, z) - TL[0]) / (TL[1] - TL[0]))) : 0;
+    if (high > 0.5 && cls === DIRT) cls = GRASS;
     if (!this._sat(x, z) && cls !== ROCK) {
       // beyond the picture: the landscape's far colour
       const p = this.pal, n = 0.85 + 0.3 * vnoise(x * 0.004, z * 0.004);
       const k = Math.min(1, Math.max(0, (0.8 - ny) * 3));
       col[o] = (p.far[0] + (p.cliff[0] - p.far[0]) * k) * n; col[o + 1] = (p.far[1] + (p.cliff[1] - p.far[1]) * k) * n; col[o + 2] = (p.far[2] + (p.cliff[2] - p.far[2]) * k) * n;
     } else this._shade(col, o, x, z, cls, 0, ny, 1, true);
-    const i4 = o / 3 * 4; mat[i4] = cls === ROCK ? 200 : 60; mat[i4 + 1] = cls === SAND ? 200 : 40; mat[i4 + 2] = 0; mat[i4 + 3] = 0;
+    const i4 = o / 3 * 4; mat[i4] = cls === ROCK ? 200 : 60; mat[i4 + 1] = cls === SAND ? 200 : 40; mat[i4 + 2] = 0; mat[i4 + 3] = high * 255;
   }
 
   // A sheet of ground as several meshes that share its points, so the parts of it outside the view are not drawn
@@ -537,6 +540,14 @@ export class TerrainView {
     const mm = MAT[ROCK], kk = KLS[ROCK], i4 = k * 4;
     for (let c = 0; c < 4; c++) kls[i4 + c] = kk[c] * 255;
     mat[i4] = mm[0] * 255; mat[i4 + 1] = mm[1] * 255; mat[i4 + 2] = mm[2] * 255; mat[i4 + 3] = tread * 255;
+  }
+
+  // The same for any kind of ground (a surface class): the roof over a bored tunnel is drawn as the mountain round it.
+  shadeAs(cls, col, mat, kls, k, x, z, ny, ao) {
+    this._shade(col, k * 3, x, z, cls, 0, ny, ao, false);
+    const mm = MAT[cls], kk = KLS[cls], i4 = k * 4;
+    for (let c = 0; c < 4; c++) kls[i4 + c] = kk[c] * 255;
+    mat[i4] = mm[0] * 255; mat[i4 + 1] = mm[1] * 255; mat[i4 + 2] = mm[2] * 255; mat[i4 + 3] = 0;
   }
 
   // The same, for a point that is only part bare rock (bare 0 to 1): the rest is whatever ground the shape stands in

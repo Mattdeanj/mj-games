@@ -370,5 +370,17 @@
   "biome": "pine",
   "elevMax": 46,
   "approx": false
+ },
+ "k6": {
+  "id": "k6",
+  "length": 29825,
+  "gain": 976,
+  "lidar": 0.0,
+  "bytes": 7742945,
+  "lat": 45.660088,
+  "lon": 24.597326,
+  "biome": "alpine",
+  "elevMax": 2051,
+  "approx": false
  }
 }

@@ -94,6 +94,7 @@ export class World {
     if (meta.paved && meta.paved.loop) this._bankInit();
     // a pit lane beside the lap (Monaco): its line, height and half width, and where on the lap it leaves and comes back
     if (meta.paved && meta.paved.pit) { const q = meta.paved.pit; this.pit = { x: Float32Array.from(q.p, p => p[0]), z: Float32Array.from(q.p, p => p[1]), y: Float32Array.from(q.p, p => p[2]), half: q.half, s0: q.s0, s1: q.s1, line: q.line, n: q.p.length }; }
+    if (meta.paved && meta.paved.bores && meta.paved.bores.length) this.bores = meta.paved.bores.map(b => [b.i, b.i + b.y.length - 1]);
     if (meta.paved) this.sections = meta.paved.sections.map((q, i, a) => ({ name: q.name, s0: q.s, s1: a[i + 1] ? a[i + 1].s : this.length }));
   }
 
@@ -368,6 +369,8 @@ export class World {
     for (let i = 0; i < packs.length; i++) {
       const a = packs[i].s0, b = i + 1 < packs.length ? packs[i + 1].s0 : this.length;
       if (this.packState[i]) continue;
+      // a road that doubles back up a mountain passes the same ground on several legs: the bake lists them all (`ss`)
+      if (packs[i].ss) { if (packs[i].ss.some(q => q[0] < s + ahead && q[1] > s - behind)) jobs.push(this.loadPack(i)); continue; }
       // a lap meets itself: at the start line the ground behind is the end of the line, and the other way round
       if ((a < s + ahead && b > s - behind) || (lap && ((a < s + L + ahead && b > s + L - behind) || (a < s - L + ahead && b > s - L - behind)))) jobs.push(this.loadPack(i));
     }
@@ -405,7 +408,17 @@ export class World {
       const g = (h[o] * (1 - u) + h[o + 1] * u) * (1 - v) + (h[o + n] * (1 - u) + h[o + n + 1] * u) * v;
       return (this.hasRocks ? g + this.rockAt(x, z) : g) + (this.props ? this.props.add(x, z) : 0) - (this.rutN ? this.rutAt(x, z) : 0);
     }
+    if (this.bores) { const y = this._boreY(x, z); if (y === y) return y; }
     return this.coarse(x, z);
+  }
+  // Inside a bored tunnel the coarse ground is the mountain overhead, so until the close-up ground is in the road's
+  // own height stands for it there: nothing is ever set down on top of the mountain.
+  _boreY(x, z) {
+    const px = this.px, pz = this.pz;
+    for (const b of this.bores) { let best = 64, bi = -1;
+      for (let i = b[0]; i <= b[1]; i += 2) { const dx = x - px[i], dz = z - pz[i], d = dx * dx + dz * dz; if (d < best) { best = d; bi = i; } }
+      if (bi >= 0) return this.meta.paved.y[bi] / 100; }
+    return NaN;
   }
   // The ground without the rocks on it.
   ground(x, z) { return this.height(x, z) - (this.hasRocks && this.nearTile(x, z) ? this.rockAt(x, z) : 0); }

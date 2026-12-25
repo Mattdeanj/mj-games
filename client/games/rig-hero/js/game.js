@@ -100,7 +100,7 @@ export class Game {
     this.water = buildWater(scene, world, this.view.bump); this.tracks = new TrackMap(); this.tracks.world = world; this.view.track.tex.value = this.tracks.uniform.tex.value; this.view.track.o = this.tracks.uniform.o; this.view.track.bind();
     this.markers = new Markers(scene, world);
     if (meta.city) this.city = new City(scene, world, await City.read(read, meta), this.settings.quality, this.sky);      // a city draws its own streets
-    else if (meta.paved) this.track = new Track(scene, world);
+    else if (meta.paved) this.track = new Track(scene, world, this.view);
     if (this.track && this.track.mats && this.track.mats[0]) rubberOn(this.track.mats[0], this.tracks);      // skid marks show on the circuit's own road surface
     if (meta.drag) this.drag = new Drag(this);
     if (meta.arena) this.arena = new Arena(this);      // the freestyle arena: its ramps and cars are in the world before the rig is set down
@@ -294,6 +294,7 @@ export class Game {
     if (lane && bottom < w.pit.y[pk] + 0.95) this._pitWalls();
     if (lane) { this.railIn = false; return; } if (pk >= 0) this.railIn = true;
     if (Math.abs(lc) > R + 25) { this.railIn = false; return; }                 // far from this part of the lap: nothing to hit
+    if (P.rails && !((P.rails.charCodeAt(i) - 48) & (lc < 0 ? 1 : 2))) { this.railIn = Math.abs(lc) < R; return; }      // a mountain road: no barrier on this side here
     const low = bottom < P.y[i] / 100 + TOP - 0.12 + (w.bank ? Math.abs(w.bank.slope[i]) * (hw + 0.9) : 0);      // a banked road stands above the foot of its rail
     if (this.railIn === undefined) this.railIn = Math.abs(lc) < R;
     if (!low) { if (Math.abs(lc) > R + 0.3) this.railIn = false; else if (Math.abs(lc) < R - 0.3) this.railIn = true; return; }

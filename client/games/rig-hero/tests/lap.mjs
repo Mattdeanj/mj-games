@@ -4,14 +4,14 @@
 import { serve } from "./serve.mjs";
 const pw = await import(process.env.PLAYWRIGHT_MODULE || "playwright").catch(() => import("/opt/node22/lib/node_modules/playwright/index.mjs"));
 const { chromium } = pw.default || pw;
-const [track = "k5", rig = "jeep-wrangler-jl", grip = "6", way = "lap"] = process.argv.slice(2);
+const [track = "k5", rig = "jeep-wrangler-jl", grip = "6", way = "lap", limit = "1500"] = process.argv.slice(2);      // limit: seconds of driving allowed (a long road needs more)
 const s = await serve();
 const b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 const page = await (await b.newContext({ viewport: { width: 640, height: 360 } })).newPage();
 const errs = []; page.on("pageerror", e => errs.push(e.message));
 await page.goto(s.url + "?trail=" + track + "&rig=" + rig + "&hook=1");
 await page.waitForFunction(() => window.__rh && window.__rh.game && window.__rh.game.running, null, { timeout: 120000 });
-const r = await page.evaluate(async ([grip, pit]) => {
+const r = await page.evaluate(async ([grip, pit, limit]) => {
   const g = window.__rh.game, w = g.world, v = g.veh, n = w.px.length, L = w.length; g.running = false;
   // how fast each point of the lap may be taken: the bend's radius and `grip` m/s2 across, then eased back so it can brake in time
   const sp = new Float32Array(n);
@@ -30,14 +30,14 @@ const r = await page.evaluate(async ([grip, pit]) => {
     return { drive, brake, steer: Math.max(-1, Math.min(1, err * 2.4)), reverse: false, handbrake: false }; } };
   const rails = g._rails.bind(g); g._rails = () => { const x = v.p[0], z = v.p[2]; rails(); const hit = x !== v.p[0] || z !== v.p[2]; if (hit && !was) hits++; was = hit; };
   await w.want(0);
-  while (t < 1500 && !(g.s > L - 12 && t > 20) && !g.done) {
+  while (t < limit && !(g.s > L - 12 && t > 20) && !g.done) {
     g.tick(1 / 30); t += 1 / 30; top = Math.max(top, v.fwdSpeed);
     const k = w.nearestOnPath(v.p[0], v.p[2], i, 60), lat = Math.hypot(v.p[0] - w.px[k], v.p[2] - w.pz[k]); const pk = q ? w.pitAt(v.p[0], v.p[2]) : -1;
     if (pk >= 0 && !w.onLap(v.p[0], v.p[2])) { inLane = 1; lane++; wide = Math.max(wide, Math.abs(w.pl)); } else if (lat > R(k) + 1.5) out++;
     if (Math.round(t * 30) % 60 === 0) { g.view.update(v.p[0], v.p[2], 8, g.q); await new Promise(r => setTimeout(r, 0)); }
   }
   return { length: Math.round(L), reached: Math.round(g.s), seconds: +t.toFixed(1), topMph: Math.round(top * 2.237), barrierTouches: hits, ticksOffRoad: out, ...(pit ? { pitLaneSeconds: +(lane / 30).toFixed(1), offCentre: +wide.toFixed(1) } : {}), upright: +v.m[4].toFixed(2), finished: !!g.done || g.s > L - 12 };
-}, [+grip, way === "pit"]);
+}, [+grip, way === "pit", +limit]);
 console.log(JSON.stringify(r)); if (errs.length) console.log(errs.slice(0, 5).join("\n"));
 await b.close(); s.close();
 if (!r.finished || r.ticksOffRoad > 0 || r.upright < 0.8 || (way === "pit" && r.pitLaneSeconds < 5) || errs.length) { console.log("Lap check FAILED"); process.exit(1); }
