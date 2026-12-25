@@ -20,8 +20,10 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 - [x] Retry, Skip and Back to trail set the rig down where it can stand: done 2026-12-24 (run 18), see "Set down where it can stand"
       in `docs/rig-hero.md`.
 - [ ] Phone steering, for the owner: nobody has recorded a real thumb yet (the test's thumb is made up).
-- [ ] Wheels, axles, ground, tyre width, low range engine, water and drag are being rebuilt by the "Add missing driving physics"
-      thread (branch `claude/project-thread-184fhx`). Hourly runs stay out of `js/physics.js` until it has merged.
+- [x] Wheels, axles, ground, tyre width, low range engine, water and drag: built in PR 33 and live 2026-12-25. `js/physics.js` is open
+      to hourly runs again.
+- [ ] A Wrangler on 66s rolls over on almost anything rough (15 of 20 tries at Devil's Backbone): check whether its
+      weight and track with monster tyres are fair before anything else is built for it.
 - [x] Off road at speed, first half (washboard and whoops on made-up ground): done 2026-12-24, see "Off road at
       speed" in `docs/rig-hero.md`.
 - [x] Off road at speed, second half (real ground): done 2026-12-24, see "Off road at speed on real ground" in
@@ -54,6 +56,7 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 ## 3. Tracks and trails
 - [x] Banking and kerbs on the circuits (they come from 10 to 30 m elevation tiles, so they are flat across).
 - [x] Solid guard rails on circuits.
+- [x] The Playground past 5 (owner, 2026-12-25): Devil's Backbone, four obstacles rated 7 and 8 (run 19).
 - [x] Lap timing with sectors on the circuits (run 12): each named part of the lap is timed, the note under the next part's name
   gives the split and the gap to your best lap, the finish sheet counts fastest parts and the ideal lap. A ghost car is
   not built (the owner did not pick ghost runs).
@@ -90,3 +93,4 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 - 2026-12-24 21:52 Denver, run 16: tyres you can hear and feel (`js/feel.js`, `js/audio.js`). Stones tick off the body on gravel (0 a second before, 5 to 6 at 27 mph now), a gravel slide sounds 26% louder than it did, deep water is 45% louder than a puddle (same before), and ripples no longer set the splash off over and over (29 in 3 s before, 4 now, one a wheel). A controller's rumble was the same on every surface; now each differs and bumps come from the springs. Android phones tap for bumps, lockers, the range shift and the limiter, with a Vibration switch. Checks: new `tests/feel.mjs`, engine-sound, gamepad, rig card, syntax, tsc, phone-size browser with and without vibration.
 - 2026-12-24 22:52 Denver, run 17: phone steering and tyre marks. A thumb landing 12 px (2 mm) beside the middle of the pad and staying there drifted a Wrangler 2.8 m in 2 s at 25 mph and a GT3 RS 4.9 m at 70; now 0. The same lane change from three landings differed by 2.8 m at 45 mph, now 0.3. Tyre marks: the Playground's oval had none and the circuits' roads were too black to show them (0.00 and 0.05% of the picture changed, now 2.2 and 0.75%). Checks: new `tests/thumb.mjs`, the real pad in a phone-size browser, camera, gamepad, rig card, syntax, tsc.
 - 2026-12-24 23:52 Denver, run 18: being set down. 23,448 set-downs with a Wrangler, a Jimny and a Willys on all 23 trails (before every obstacle, and every 40 m along the way): 61 slid off or rolled over, now 0. The spot is tried out first and moved along the trail if a rig cannot stand on it (`js/set-down.js`), 12 m at most and 0 to 4 m nearly always. Checks: new `tests/set-down.mjs`, Skip and Back to trail in a browser with a convoy rig, recovery jobs, arena, gamepad, rig card, syntax, tsc.
+- 2026-12-25 00:52 Denver, run 19: Devil's Backbone in the Playground, a 226 m rock trail with four obstacles rated 7, 7, 7 and 8 (the hardest was 6). Five tries each: locked 35s 0 of 20, a built Wrangler on 40s 0 of 20, Grave Digger 20 of 20. No existing Playground obstacle was touched. Checks: Playground, rig card, night, online, syntax, tsc, seen in a browser at phone size.

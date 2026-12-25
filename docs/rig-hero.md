@@ -995,6 +995,20 @@ file, in the form `bake.py` writes a surveyed trail, and adds its line to `data/
   circuits' top speed. `meta.play.spots` is the Go to list; a spot with `ex`, `ez` is an obstacle, conquered by driving
   from its start to its end without Set upright (kept in the logbook under `p1`). Laps of the oval are timed from the
   line while the rig stays on the road; the best per rig is `save.playLap`.
+- **Devil's Backbone** (hourly run 19, 2026-12-25, on the same ask): a 226 m rock trail north of the oval, through a timber gate and
+  up to a flag. `BACK` and `SPINE` in `tools/rig-hero/playground.mjs` place it; `BACK=1.1,1,1,1` with `OUT=<folder>` builds other
+  sizes to try without touching the game's data. Four obstacles in a row, each its own place on the Go to list. Five starting lines:
+
+  | | rating | 35s locked | built, 40s | 66s | Grave Digger |
+  |---|---|---|---|---|---|
+  | Knucklebuster (three ledges, over 120 cm) | 7 | 0 | 0 | 2 | 5 |
+  | The Rack (cross-axle holes, then a ledge) | 7 | 0 | 0 | 0 | 5 |
+  | Giant's Marbles (120 boulders, 0.6 to 1.5 m) | 7 | 0 | 0 | 3 | 5 |
+  | The Throne (15 m up 27 degrees, four ledges) | 8 | 0 | 0 | 0 | 5 |
+
+  A Wrangler on 66s mostly fails by rolling over: it is tall on a Wrangler's wheelbase. Ratings: 6 beats 40s or leaves it to luck, 7 and
+  8 stop them every time; every one must go for Grave Digger at least 4 times in 5, so nothing there is impossible. New challenge:
+  all four on Devil's Backbone.
 - **Past the trail scale** (owner, 2026-12-25: "The playground should have trails and stuff that is past 5 in difficulty").
   The wheel and axle physics (PR 33) made crawling harder and the sizes were left alone, so Widowmaker and Stairway are now
   rated 6: a built Wrangler on 40s gets up them 0 and 3 times in 5, Grave Digger 5 in 5 (Widowmaker also goes on 66s). Big
