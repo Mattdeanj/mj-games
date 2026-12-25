@@ -15,8 +15,9 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
       2026-12-24, see "Road manners, fourth pass" in `docs/rig-hero.md`.
 - [x] Phone steering feel at speed: done 2026-12-24 with a simulated thumb, see "Phone steering at speed" in
       `docs/rig-hero.md`.
+- [x] Phone steering, the setting: done 2026-12-24 (run 13), "Touch steering" in Settings, and the numbness at speed taken out.
 - [ ] Phone steering, the rest: nobody has recorded a real thumb yet (the test's thumb is made up: 3 px of jitter on a
-      43 px run). A "steering sensitivity" setting, and whether touching the pad off centre should ease in.
+      43 px run), and whether touching the pad off centre should ease in.
 - [x] Off road at speed, first half (washboard and whoops on made-up ground): done 2026-12-24, see "Off road at
       speed" in `docs/rig-hero.md`.
 - [x] Off road at speed, second half (real ground): done 2026-12-24, see "Off road at speed on real ground" in
@@ -35,7 +36,10 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
       sand or snow get a stopped rig going without airing down? Today it does not.
 - [x] 911 GT3 RS after a quick half turn at 50 mph: measured 2026-12-24, it settles in 0.23 s on flat ground. The 3.2 s
       was the test (the car had left the paved strip). Nothing to change.
-- [ ] Camera at speed on circuits: look-ahead into corners, less lag behind a fast car.
+- [x] Camera at speed: the lag behind a fast car is gone (2026-12-24, run 13). Look-ahead into corners is dropped: the owner
+      had the look into the turn removed.
+- [ ] The Playground needs a regrade: the body dive and tyre changes made it harder (`tests/playground.mjs`: a built Wrangler
+      clears 8 of 13, the check wants 9; Widowmaker and The Vise now roll it).
 - [x] Grave Digger rear steering: built by the arena thread (PR 15).
 
 ## 2. Feel and feedback
@@ -74,3 +78,4 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 - 2026-12-24 13:00 Denver, run 10: braking down Hell's Revenge's four steepest descents (14 to 20 degrees) measured by script. A full-pedal stop on the cambered 20 degree fin slewed the rig 18 to 21 degrees because the brake's heading hold slept below 9 mph; it now works from a crawl (`HOLD_SLOW`): 1 to 3 degrees. Low range holds 1.6 to 1.9 mph on those slopes by itself, as a real 4:1 case does; trail control still adds per-wheel braking. Checks: mechanics, engine-sound, all-trails t34 (0 spots), syntax, tsc pass; obstacles t34 4 of 5 (Hell's Gate, failing since the real gear ratios, before this run; the obstacles thread is regrading on PR 21).
 - 2026-12-24 16:00 Denver, run 11 (runs at 14:00 and 15:00 did not happen: the account's usage limit): skid marks and tyre smoke. A tyre sliding on pavement or bare rock (at its limit in a bend, spinning, or locked by the handbrake) lays rubber in the tyre-print picture and, on pavement, smokes; the circuits' road mesh now shows the prints. Measured GT3 RS at Le Mans: gentle driving and a lane change 0 marked cells and 0 puffs; full lock at 40 mph 213 cells; handbrake turn 979 cells and 118 puffs; launch 89 cells; hard braking 0 (anti-lock). Before: 0 everywhere on dry pavement. Checks: mechanics, syntax, tsc pass, four places load; obstacles t34 4 of 5 (Hell's Gate, second run in a row, unchanged since the real gear ratios; regrade pending on PR 21).
 - 2026-12-24 17:00 Denver, run 12: measured pavement on the drag strip first (8 rigs; 60 to 0 mph: Wrangler 43.8 m, GT3 RS 31.9 m, RB1 29.1 m; full lock at 60 mph: Wrangler 0.79 g, Jimny 0.72 g, GT3 RS 1.26 g, RB1 1.77 g): all near real figures, nothing changed there. Built split times on circuits (`Game._split`, `save.sect`, `save.best[trail].splits`). Checked with three scripted Le Mans laps (splits, gap to best, sheet row), mechanics, syntax, tsc.
+- 2026-12-24 18:52 Denver, run 13 (first on Opus 5.6): camera and phone steering at speed. Chase distance at 140 mph 19.7 to 10.4 m (10.4 parked); the thumb lane change at 70 mph in a Wrangler 0.14 to 0.26 g, with a Calm, Normal, Quick setting. Checks: new `tests/camera.mjs`, rig card, gamepad, obstacles t34, all-trails t34, recovery jobs, arena (its score check raced a late award, fixed), syntax, tsc.

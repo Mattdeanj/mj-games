@@ -37,7 +37,8 @@ const gd = await go("grave-digger", () => {
     last = 0; return flew ? K(0, 0.7) : K(mph() < 30 ? 1 : 0.1); });
   r.flip = log.slice(); r.flipScore = A.score; r.mult = A.mult;
   // the run ends when the clock does, and the score is kept
-  A.t = 0.2; run(1.2, () => K(0, 1)); r.state = A.state; r.saved = app.save.freestyle && app.save.freestyle["grave-digger"] && app.save.freestyle["grave-digger"].score; r.card = !A.card.hidden;
+  A.t = 0.2; run(1.2, () => K(0, 1)); r.state = A.state; r.final = A.score;      // a last landing may still count after flipScore was noted
+   r.saved = app.save.freestyle && app.save.freestyle["grave-digger"] && app.save.freestyle["grave-digger"].score; r.card = !A.card.hidden;
   // a slow drive over the row of six cars
   A.start(); log.length = 0; set(-55, -23); run(14, () => K(mph() < 8 ? 0.5 : 0, v.p[0] > 0 ? 1 : 0, line(-23)));
   r.crushed = A.cars.filter(c => c.k < 0.6).length; r.crushLog = log.filter(n => n === "Car crushed").length; r.up = v.m[4];
@@ -56,7 +57,7 @@ const gd = await go("grave-digger", () => {
 });
 check(gd.flip.includes("Backflip") && gd.flipScore >= 2500, "Grave Digger lands a backflip off the mound and it scores (" + gd.flip.join(", ") + "; " + gd.flipScore + ")");
 check(gd.mult > 1, "tricks build the multiplier (x" + gd.mult + ")");
-check(gd.state === "done" && gd.saved === gd.flipScore && gd.card, "the run ends with a score card and the best score is saved (" + gd.saved + ")");
+check(gd.state === "done" && gd.saved === gd.final && gd.final >= gd.flipScore && gd.card, "the run ends with a score card and the best score is saved (" + gd.saved + ")");
 check(gd.crushed >= 5 && gd.crushLog >= 5 && gd.up > 0.8, "driving over the row crushes the cars (" + gd.crushed + " of 6) and leaves the truck upright");
 check(gd.fresh, "Start puts every car back in one piece");
 check(gd.circleRear < gd.circle * 0.7, "rear steering tightens the turn (" + gd.circleRear.toFixed(1) + " m across against " + gd.circle.toFixed(1) + " m)");

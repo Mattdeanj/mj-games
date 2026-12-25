@@ -873,6 +873,15 @@ export class Game {
       lx = p[0] + Math.sin(yaw) * 2.5; lz = p[2] - Math.cos(yaw) * 2.5; ly = p[1] + (portrait ? -0.9 : 0.7);
     }
     const flying = this.drone > 0 && this.droneT >= DRONE_UP;
+    // Easing toward a moving rig leaves the camera behind by its speed over the easing rate: 9 m at 140 mph, and the point
+    // it looks at ended up behind the car. So as speed builds, both are carried along with the rig and only the rest is
+    // eased. Sideways and forwards only (bumps stay soft), and not at a crawl, where the easing hides the rocking.
+    const was = this._camP || (this._camP = [p[0], p[2]]), mx = p[0] - was[0], mz = p[2] - was[1]; was[0] = p[0]; was[1] = p[2];
+    if (!snap && !flying && this._look) {
+      const u = Math.min(1, Math.max(0, (Math.hypot(v.v[0], v.v[2]) - 4) / 10)), c = u * u * (3 - 2 * u);
+      if (this.cam < 2) { cam.position.x += mx * c; cam.position.z += mz * c; }
+      this._look.x += mx * c; this._look.z += mz * c;
+    }
     if (snap || this.cam >= 2 && !flying) cam.position.set(tx, ty, tz);
     else { const k = Math.min(1, dt * (flying ? 2.5 : 6)); cam.position.x += (tx - cam.position.x) * k; cam.position.y += (ty - cam.position.y) * k; cam.position.z += (tz - cam.position.z) * k; }
     this._look = this._look || new THREE.Vector3(lx, ly, lz);

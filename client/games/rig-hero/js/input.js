@@ -2,10 +2,15 @@
 // Past 30 mph the same thumb movement was turning the rig harder the faster it went (0.4 g at 25 mph, 1 g at 70):
 // the curve keeps bending with speed so a lane change is about half a g at any speed. Full lock is still at the end of the pad.
 const STEER_FAST = 0.6;
+// Settings, "Touch steering": how far the thumb goes for the same turn. It scales the bend of the curve, never below a
+// straight line, so crawling stays as fine as it was and full lock is still at the end of the pad. The rigs' own steering
+// got softer in the middle later on (STEER_SOFT in physics.js), which on top of this curve left a phone numb at speed:
+// Normal takes that back, Calm is the curve without it. A controller has its own setting (gamepad.js).
+export const TOUCH_EXP = { calm: 1, normal: 0.75, quick: 0.56 };
 export class Input {
   constructor() {
     this.keys = new Set(); this.touch = { steer: 0, gas: 0, brake: 0, hand: false }; this.pressed = []; this.steer = 0;
-    this.reverse = false; this.holdBrake = 0; this.tilt = false;
+    this.reverse = false; this.holdBrake = 0; this.tilt = false; this.feel = "normal";      // `feel` is set by the app from the settings
     addEventListener("keydown", e => {
       if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
       if (!this.keys.has(e.code)) this.pressed.push(e.code);
@@ -33,7 +38,7 @@ export class Input {
     // keys steer gradually; sticks and the touch wheel go straight through
     // a stick or the touch wheel: a small dead centre, and finer near the middle the faster the rig goes, so holding a
     // straight line does not take a steady thumb
-    if (analog) { const a = Math.abs(st), k = a < 0.05 ? 0 : (a - 0.05) / 0.95; const sp = Math.abs(fwdSpeed || 0); st = Math.sign(st) * Math.pow(k, (1 + 0.7 * Math.min(1, sp / 14) + STEER_FAST * Math.max(0, Math.min(1, (sp - 14) / 20))) * (pad ? P.steerExp() : 1)); }
+    if (analog) { const a = Math.abs(st), k = a < 0.05 ? 0 : (a - 0.05) / 0.95; const sp = Math.abs(fwdSpeed || 0), bend = 1 + 0.7 * Math.min(1, sp / 14) + STEER_FAST * Math.max(0, Math.min(1, (sp - 14) / 20)); st = Math.sign(st) * Math.pow(k, pad ? bend * P.steerExp() : Math.max(1, bend * (TOUCH_EXP[this.feel] || TOUCH_EXP.normal))); }
     // a thumbstick can go from lock to lock in a frame; a steering wheel cannot. The wheel follows the stick quickly
     // (slower the faster the rig goes) and comes back to the middle faster than it goes out, which is what catches a slide.
     if (pad || (this._padS && !analog && P && P.connected)) { const sp = Math.abs(fwdSpeed || 0), out = Math.abs(st) > Math.abs(this.steer) && st * this.steer >= 0, rate = (out ? 7.5 - 3 * Math.min(1, sp / 30) : 12) * dt; this.steer += Math.max(-rate, Math.min(rate, st - this.steer)); this._padS = pad || Math.abs(this.steer) > 0.01; }

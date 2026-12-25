@@ -1478,6 +1478,30 @@ long. The banner (trail name, obstacle name, track section) is now a small plate
 2.2 s) instead of up to 68 px type across the middle for 3.6 s, and a hint is a slim 13 px line under it that stays
 `min(asked, 3.5, 1.2 + length / 28)` seconds (`Hud.say`). The rules are at the end of `css/app.css`.
 
+## The camera at speed, and phone steering again
+
+- **Camera.** The chase camera eased toward a moving rig, so it trailed by its speed over the easing rate: 10.4 m back
+  parked, 14.3 m at 60 mph, 19.7 m at 140 mph, and the point it looks at ended up 2.7 m behind the rig. That was a speed
+  pull-back nobody meant to keep (the owner had it removed on 2026-12-23). `Game._camera` now carries the camera and its
+  target along with the rig as speed builds (from 4 to 14 m/s) and eases only the rest: 10.4 to 11.2 m at every speed, looking
+  ahead of it, and a full stop no longer swoops in (3.5 m/s before, 1.1 after). Heights are still eased, so bumps stay
+  soft, and nothing changes at a crawl. There is still no look into the turn and no speed zoom: the owner turned those down.
+- **Phone steering.** "Steering per rig" (below) softened the middle of the steering after the touch curve had been tuned
+  ("Phone steering at speed"), and the two stacked: 40% of the pad for 0.6 s each way at 70 mph fell from 0.59 g and 1.9 m
+  to 0.14 g and 0.7 m in a Wrangler. `TOUCH_EXP` in `js/input.js` scales the touch curve, never below a straight line, so crawling and
+  full lock are as they were. Settings has "Touch steering": Calm is the curve as it was, Normal the new default, Quick
+  goes further. Controllers and keys are untouched.
+
+| 40% of the pad | Calm (before) | Normal | Quick |
+| --- | --- | --- | --- |
+| Wrangler 45 mph | 0.14 g, 0.6 m | 0.24 g, 1.0 m | 0.37 g, 1.4 m |
+| Wrangler 70 mph | 0.14 g, 0.7 m | 0.26 g, 1.1 m | 0.42 g, 1.7 m |
+| Jimny 70 mph | 0.25 g, 1.0 m | 0.44 g, 1.6 m | 0.62 g, 2.4 m |
+| GT3 RS 70 mph | 0.35 g, 1.2 m | 0.59 g, 2.0 m | 0.85 g, 2.9 m |
+| Wrangler 70 mph, jittery thumb held straight, drift in 6 s | 0.02 m | 0.16 m | 0.85 m |
+
+- Check: `node client/games/rig-hero/tests/camera.mjs` ("Camera check passed."). Not checked: a real thumb on a real phone.
+
 ## Steering per rig
 
 Matt asked for the steering to be honed, with a Jeep or Bronco looser and a Porsche sharper, and everything still easy
