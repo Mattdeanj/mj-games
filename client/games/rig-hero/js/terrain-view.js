@@ -149,6 +149,7 @@ export class TerrainView {
     if (near) { m.defines = { RH_NEAR: 1 }; if (this.photo) m.defines.RH_PHOTO = 1; }
     const cover = this.meta.city || (this.meta.paved && this.meta.paved.street) ? 0 : TREE_COVER[this.meta.biome] || 0;
     if (near !== 1 && cover > 0) (m.defines || (m.defines = {})).RH_TREES = 1;
+    if (near && cover >= 0.6) m.defines.RH_WOODS = 1;
     m.onBeforeCompile = sh => {
       sh.uniforms.uDetail = { value: tex }; sh.uniforms.uBump = { value: bump }; sh.uniforms.uBand = { value: band };
       if (this.photo) { sh.uniforms.uPhoto = this.photo; sh.uniforms.uRockL = { value: this.meta.biome === "slickrock" || this.meta.biome === "desert" ? 1 : 0 }; }
@@ -186,6 +187,14 @@ export class TerrainView {
             c = mix(c, c * vec3(1.22, 1.16, 1.05), dirtK * smoothstep(0.5, 0.75, d2.g * 0.6 + d3.r * 0.4) * 0.6);
             c *= mix(1.0, 0.8, dirtK * smoothstep(0.45, 0.25, d2.r) * 0.7);
             c = mix(c, c * vec3(1.7, 1.5, 1.2) + 0.01, dirtK * nearK * step(0.78, d1.a) * step(0.5, d1.g) * 0.55);
+            #ifdef RH_WOODS
+            // a woodland floor is not bare earth: moss and low green in patches off the driven line, and a litter of fallen
+            // leaves and needles, paler and warmer than the soil, lying thickest between them
+            { float off = (1.0 - vMat.w) * dirtK, moss = off * smoothstep(0.4, 0.6, d2.g * 0.6 + d3.g * 0.5 - d2.r * 0.15);
+              c = mix(c, uVeg.rgb * (0.7 + 0.7 * d1.g) * (0.9 + 0.5 * d2.a), moss * 0.62);
+              float leafy = off * (1.0 - moss * 0.8) * smoothstep(0.35, 0.6, d2.a * 0.7 + d3.r * 0.4);
+              c = mix(c, c * vec3(1.55, 1.25, 0.85) + vec3(0.012, 0.007, 0.0), leafy * (0.25 + 0.55 * step(0.55, d1.a) * nearK)); }
+            #endif
             // loose stone: each stone its own shade, some warm, some grey
             c *= mix(1.0, 0.66 + 0.7 * d1.a, gravK * nearK);
             c = mix(c, c * vec3(1.1, 1.0, 0.9), gravK * d2.r * 0.45);
