@@ -203,7 +203,7 @@ export class World {
       if (this.onTile) this.onTile("near", t[0], t[1], tile);
       if (clock() - t0 > SLICE_MS) { await pause(); t0 = clock(); }
     }
-    this.packState[i] = 2;
+    this.packState[i] = 2; this._lk = undefined;      // nearTile may have remembered "no ground here" for a tile that has just come in
   }
 
   // A circuit's road is not flat across. Each bend is banked toward its inside, more the tighter it is (BANK_GAIN times
