@@ -2342,3 +2342,52 @@ barriers more often (345 ticks against 119); cornering grip on flat tarmac is un
 little higher off the mound than before.
 Known and left alone: a rig with a roll cage parked across a slope past about 37 degrees is turned over by the cage
 logic (it did the same before).
+
+## Regear and suspension setups (owner, 2026-12-25: "not overly complicated ... realistic and fun")
+
+Two rows in the Garage under Lift, no sliders. Data and helpers: `js/tuning.js`. Check: `node client/games/rig-hero/tests/tuning.mjs`
+("Tuning check passed.").
+
+**Regear.** Each rig that burns fuel has a row of real ring-and-pinion ratios (`AXLE`), the factory one marked stock. A
+build carries its pick as the gear id `axle-<ratio>` (saved per rig as `fit.axle`).
+- What it does (`physics.js`, `gearingOf`): the push at the tyres in every gear scales with ratio / factory ratio, and the
+  engine's speed at a road speed scales with `gearing` = that times factory tyre / fitted tyre. So every gear tops out
+  sooner on deep gears and later on tall ones or big tyres, low range's top speed moves the same way, and a rig whose top
+  gear runs out of revs loses top speed (the track cars; a truck with overdrives mostly just revs higher).
+- Big tyres on factory gears were already weaker at the tyre (force over radius). They now also sit lower in the revs, so
+  a weak engine is properly lazy: the Land Cruiser 80 takes 3.7 s to 30 mph on its own tyres, 4.6 s on 40s, 3.8 s on 40s
+  with the matched 5.29s.
+- "Matched" is the ratio on offer nearest factory ratio x fitted tyre / factory tyre. It is ringed when it is not the one
+  fitted, and the row's line says whether the gears are tall, matched or deep for the tyres.
+- The line also gives the crawl ratio (first gear x low range x axle; the Re-Gear Kit card's deeper low range counts)
+  and the revs at 60 mph in top gear by the usual formula (mph x axle x top gear x 336 / tyre diameter). Bronco Raptor
+  comes out at Ford's 67.8:1 and Ranger Raptor at Ford's 61.59:1.
+- Monster tyres (66s) on a rig not built for them come with their own gearing, so they count as 40s for gearing.
+- Electric drive (as the build is powered now, so a swap counts) has nothing to regear: the row is greyed.
+- A stock build has `gearing` 1 and drives exactly as before: `tests/obstacles.mjs t34` prints the same file before and after.
+
+Where the ratios come from. Fetched 2026-12-25: 4Runner 3.58 (Toyota source book), GX 550 3.307 (Lexus specification
+sheet), Jimny 4.09 manual / 4.30 automatic and the kei Jimny's 3.818 / 5.375 (bigjimny.com differential table), Grenadier
+4.56 and 4.88 sets (Agile Offroad). Ford's sheets (already in `rigs.js`): Ranger Raptor 4.27, F-150 Raptor R 4.10. From
+memory, not fetched: Wrangler 392 Xtreme Recon 4.56 and the Dana 44 sets, Bronco Raptor 4.70, Willys 4.88, FJ40 4.11,
+K5, Defender Td5 3.54, Land Cruiser 80 4.10, Humvee (differential x 1.92 hubs), Grenadier factory 4.1, Supra, DB5, Beetle
+transaxle. Rows marked `est` (G 63, OCTA, Tumbler, Unimog, DeLorean, the rally and track cars, Cherry Bomb, Grave Digger's
+steps) are a plausible final drive with steps either side: no real catalogue was found or looked for.
+Known mismatch: the 4Runner's first gear in `gearbox.js` is 4.596 and Toyota's book says 4.41, so its crawl ratio reads
+about 4% high.
+
+**Suspension.** One of three setups (`SETUPS`), carried as `susp-crawl` or `susp-fast`; All-round is the rig as it was.
+
+| | springs | dampers | bars | solid axle tilt | solid axle reach | steering feel |
+|---|---|---|---|---|---|---|
+| Crawl | 0.76 | 0.9 | 0.6 | 0.75 | 1.25 | -0.08 |
+| Fast | 1.25 | 1.4 | 1.6 | 1.15 | 0.92 | +0.1 |
+
+Ride height does not move: a softer spring is wound further at rest (`cs`), so it has more droop and less bump travel, and
+a firmer one the other way. Measured on the Wrangler (Crawl / All-round / Fast): RTI 770 / 700 / 560, with the sway bar
+connected 720 / 550 / 390; lean in a 45 mph corner 9.2 / 5.5 / 3.9 degrees; bump-stop hits over a run of 22 cm whoops at
+34 mph 950 / 336 / 0. The Articulation row and the Crawl Index follow, since both come from the driving model.
+The numbers are this thread's, tuned by those measurements; nobody has driven them on a phone yet. Time in the air over
+whoops is about the same on all three: what Fast buys is not bottoming and not leaning.
+
+**Stock capability** locks both (`axleOf`, `setupOf` read `kitOf`): the factory ratio and All-round, rows greyed.

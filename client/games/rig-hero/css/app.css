@@ -494,6 +494,9 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .d-hero.auto { cursor: default; } .d-hero.auto .hb-pad, .d-hero.auto .hb-rib { opacity: .35; }
 /* Engine upgrade stages (the Upgrades row in the garage): five keys, greyed out for electric motors */
 .fit-tune .fit-key b { font-size: 14px; } .fit-keys.off { opacity: .45; } .fit-keys.off .fit-key { cursor: default; }
+/* Regear and Suspension rows. The ratio that suits the tyres is ringed when it is not the one fitted. */
+.fit-axle .fit-key b { font-size: 17px; } .fit-susp .fit-key b { font-size: 16px; }
+.fit-key.match { border: 1px dashed var(--amber); } .fit-key.match small { color: var(--amber); }
 /* ---- the driving screen's layout -------------------------------------------------------------------------------
    Nothing on the driving screen is placed at a fixed spot any more. The screen is a grid: the top row, and under it
    two stacks that grow up from the bottom corners. The left stack (.hud-l) holds the shifter, the rig controls and the

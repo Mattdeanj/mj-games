@@ -319,7 +319,7 @@ export const GEAR = [
   ["trail-lights", "Trail Lights", "A roof light bar, ditch lights and rock lights in one kit. Switch to night and they light far more of the trail than headlights alone.", 0, 1]
 ].map(g => ({ id: g[0], name: g[1], drive: g[2], off: !!g[3], own: !!g[4] }));   // own: its picture is in this game's art folder, not Mud, Steel, and Glory's   // off: greyed out, waiting for a job that needs no damage
 // Tyre size and lift are not cards: each rig has its own pick (the garage's two scales), carried with the gear as the ids
-// "tire-<inches>", "lift-<inches>" and "eng-<swap id>" so everything the gear reaches (physics, the model, friends online) gets them too.
+// "tire-<inches>", "lift-<inches>", "eng-<swap id>", "axle-<ratio>" and "susp-<setup>" so everything the gear reaches (physics, the model, friends online) gets them too.
 export const TIRE_SIZES = [31, 33, 35, 37, 40, 66], LIFTS = [0, 1, 2, 3];
 // Tyre type: what the tread is for. Each row is the grip it has on each ground as a share of an all-terrain's there
 // (ids as in surfaces.js: dirt, rock, sand, mud, snow, grass, gravel, creek bed), `pave` its grip on asphalt as a share
@@ -350,7 +350,10 @@ export function treadOf(rig, gearIds) {
 export function tireChoices(rig) { return [...new Set([...TIRE_SIZES, rig.tire])].sort((a, b) => a - b); }
 export function fitOf(gearIds) { let tire = 0, lift = 0; for (const g of gearIds || []) { const m = /^(tire|lift)-(\d+(?:\.\d+)?)$/.exec(g); if (m) { if (m[1] === "tire") tire = Math.max(24, Math.min(66, +m[2])); else lift = Math.max(0, Math.min(3, +m[2])); } } return { tire, lift }; }
 // (a rig can come with gear already fitted, `comes` on its row: it rides along with every build and takes no slot)
-export function fitIds(rig, fit) { const o = []; for (const id of rig.comes || []) o.push(id); if (fit && fit.tire && fit.tire !== rig.tire) o.push("tire-" + fit.tire); if (fit && fit.lift) o.push("lift-" + fit.lift); if (fit && fit.tread && TREAD_BY_ID[fit.tread] && fit.tread !== stockTread(rig)) o.push("tread-" + fit.tread); if (fit && fit.engine && SWAP_BY_ID[fit.engine] && SWAP_BY_ID[fit.engine].own !== rig.id) o.push("eng-" + fit.engine); { const sw = fit && fit.engine && SWAP_BY_ID[fit.engine] && SWAP_BY_ID[fit.engine].own !== rig.id ? SWAP_BY_ID[fit.engine] : null, ev = sw ? sw.lay === "ev" : !!rig.ev; if (fit && !ev) { if (fit.tune > 0) o.push("tune-" + Math.min(3, fit.tune)); const ind = fit.ind || (fit.tune >= 4 ? "sc" : ""); if (IND_BY_ID[ind]) o.push("ind-" + ind); } } return o; }
+export function fitIds(rig, fit) { const o = []; for (const id of rig.comes || []) o.push(id); if (fit && fit.tire && fit.tire !== rig.tire) o.push("tire-" + fit.tire); if (fit && fit.lift) o.push("lift-" + fit.lift); if (fit && fit.tread && TREAD_BY_ID[fit.tread] && fit.tread !== stockTread(rig)) o.push("tread-" + fit.tread); if (fit && fit.engine && SWAP_BY_ID[fit.engine] && SWAP_BY_ID[fit.engine].own !== rig.id) o.push("eng-" + fit.engine); { const sw = fit && fit.engine && SWAP_BY_ID[fit.engine] && SWAP_BY_ID[fit.engine].own !== rig.id ? SWAP_BY_ID[fit.engine] : null, ev = sw ? sw.lay === "ev" : !!rig.ev; if (fit && !ev) { if (fit.tune > 0) o.push("tune-" + Math.min(3, fit.tune)); const ind = fit.ind || (fit.tune >= 4 ? "sc" : ""); if (IND_BY_ID[ind]) o.push("ind-" + ind); } }
+  // the garage's Regear and Suspension rows (js/tuning.js, which checks the pick against what the rig can have)
+  if (fit && +fit.axle > 0) o.push("axle-" + +fit.axle); if (fit && (fit.susp === "crawl" || fit.susp === "fast")) o.push("susp-" + fit.susp);
+  return o; }
 export const GEAR_BY_ID = Object.fromEntries(GEAR.map(g => [g.id, g]));
 export const DEFAULT_GEAR = ["winch", "traction-boards", "air-lockers", "shovel", "spotter", "drone-survey"];
 export const GEAR_SLOTS = 6;
