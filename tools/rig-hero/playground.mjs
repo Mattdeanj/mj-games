@@ -35,7 +35,7 @@ const MUDRUN = { x: [372, 386], z0: 40, z1: -40 };                // two mud lan
 const PAD = { x: 379, z: 92, hl: 16, hw: 7 };                     // the tug of war pad (long axis east-west)
 // Devil's Backbone: a rock trail up the valley side north of the oval, every obstacle on it past the trails' five.
 // Driven northward; u is metres from its foot. SPINE is its height along the way: [u, metres above the valley floor].
-const BACK = { x: 80, z: -160, len: 226, w: 9, SPINE: [[0, 0], [52, 1.5], [100, 3.5], [152, 7], [166, 8], [196, 23], [226, 24]] };
+const BACK = { x: 80, z: -160, len: 226, w: 9, SPINE: [[0, 0], [52, 1.5], [100, 3.5], [152, 7], [166, 8], [196, 17], [226, 18]] };
 const spine = u => { const S = BACK.SPINE; if (u <= 0) return 0; for (let i = 1; i < S.length; i++) if (u < S[i][0]) return S[i - 1][1] + (S[i][1] - S[i - 1][1]) * (u - S[i - 1][0]) / (S[i][0] - S[i - 1][0]); return S[S.length - 1][1]; };
 // The rally loop: a gravel road round the lake. Its centre line is the lake's ellipse scaled by rallyF(angle).
 const rallyF = t => 1.30 + 0.10 * Math.sin(3 * t) + 0.05 * Math.sin(5 * t);
@@ -219,13 +219,13 @@ for (let j = 0; j < 8; j++) F("L", LANE2, -11, j * 5.6, [0.6, 0.66, 0.72, 0.62, 
 // Devil's Backbone. Sizes are set by tests/playground.mjs too: see "past the trail scale" there.
 const KB = (process.env.BACK || "1,1,1,1").split(",").map(Number), U = u => BACK.z - u;      // BACK=1.1,1,1,1 tries other sizes
 // Knucklebuster: three ledges, each taller than a 40 inch tyre's axle
-[[22, 1.02, 0.15], [31, 1.1, -0.2], [40, 1.18, 0.1]].forEach(([u, h, tilt], i) => F("L", BACK.x, U(u), 0, +(h * KB[0]).toFixed(2), 4, 5, tilt, 900 + i * 17));
+[[22, 1.27, 0.15], [31, 1.37, -0.2], [40, 1.47, 0.1]].forEach(([u, h, tilt], i) => F("L", BACK.x, U(u), 0, +(h * KB[0]).toFixed(2), 4, 5, tilt, 900 + i * 17));
 // The Rack: a cross-axle of humps and holes deep enough to pick up two wheels, on a lean
-F("T", BACK.x, U(76), 0, +(1.57 * KB[1]).toFixed(2), 4, 36); F("L", BACK.x, U(94), 0, +(0.55 * KB[1]).toFixed(2), 4, 4, -0.3, 951);
+F("T", BACK.x, U(76), 0, +(1.88 * KB[1]).toFixed(2), 4, 36); F("L", BACK.x, U(94), 0, +(0.66 * KB[1]).toFixed(2), 4, 4, -0.3, 951);
 // The Throne: a 27 degree face with four ledges standing on it
-[[171, 0.7], [177.5, 0.79], [184, 0.75], [190.5, 0.83]].forEach(([u, h], i) => F("L", BACK.x, U(u), 0, +(h * KB[3]).toFixed(2), 4, 4, (i % 2 ? -1 : 1) * 0.35, 980 + i * 13));
+[[169, 1.45], [179, 1.52], [190, 1.6]].forEach(([u, h], i) => F("L", BACK.x, U(u), 0, +(h * KB[3]).toFixed(2), 4, 4, (i % 2 ? -1 : 1) * 0.1, 980 + i * 13));
 { const r = rng(977);                    // Giant's Marbles: boulders as tall as the tyres are
-  for (let i = 0; i < 120; i++) { const big = r(); rocks.push([BACK.x + (r() - 0.5) * 13, U(110 + r() * 38), 0.8 + big * 0.95, (0.6 + big * 0.9) * KB[2]]); } }
+  for (let i = 0; i < 120; i++) { const big = r(); rocks.push([BACK.x + (r() - 0.5) * 13, U(110 + r() * 38), 0.8 + big * 0.95, (0.67 + big * 1.01) * KB[2]]); } }
 { const r = rng(4242);                    // the boulder field: nothing in it is small
   for (let i = 0; i < 130; i++) { const z = -8 - r() * 76, x = -95 + (r() - 0.5) * 11, big = r(); rocks.push([x, z, 0.55 + big * 0.85, (0.34 + big * 0.68 + r() * 0.1) * 0.9]); }
   for (let i = 0; i < 34; i++) { const a = r() * 6.283, q = Math.sqrt(r()) * 0.8; rocks.push([POND.x + Math.cos(a) * q * POND.rx, POND.z + Math.sin(a) * q * POND.rz, 0.4 + r() * 0.5, 0.14 + r() * 0.3]); }
@@ -242,10 +242,10 @@ const N0 = 0, E0 = Math.PI / 2, S0 = Math.PI, W0 = -Math.PI / 2;
 const spots = [
   { id: "oval", name: "The oval", x: -100, z: R, hd: E0, note: "One mile, banked 14 degrees in the turns. Laps are timed from the line." },
   { id: "camp", name: "Camp", x: 0, z: 14, hd: N0, note: "The middle of everything." },
-  { id: "knuckle", name: "Knucklebuster", kind: "waterfall", rating: 7, x: BACK.x, z: U(4), hd: N0, ex: BACK.x, ez: U(52), note: "The way in to Devil's Backbone: three ledges, the tallest over 120 cm. 40s will not do it. Bring 66s, or Grave Digger." },
+  { id: "knuckle", name: "Knucklebuster", kind: "waterfall", rating: 7, x: BACK.x, z: U(4), hd: N0, ex: BACK.x, ez: U(52), note: "The way in to Devil's Backbone: three ledges, the tallest nearly 150 cm. 40s will not do it. Bring 66s, or Grave Digger." },
   { id: "rack", name: "The Rack", kind: "slab", rating: 7, x: BACK.x, z: U(52), hd: N0, ex: BACK.x, ez: U(102), note: "36 m of humps and holes that pick up two wheels at a time, then a ledge while you are still crossed up. Go slow." },
   { id: "marbles", name: "Giant's Marbles", kind: "boulders", rating: 7, x: BACK.x, z: U(103), hd: N0, ex: BACK.x, ez: U(154), note: "38 m of boulders as tall as a 40 inch tire, side by side. There is no way round." },
-  { id: "throne", name: "The Throne", kind: "ledges", rating: 8, x: BACK.x, z: U(156), hd: N0, ex: BACK.x, ez: U(206), note: "The top of Devil's Backbone: 15 m up a 27 degree face with four ledges on it. Only Grave Digger has made it in testing." },
+  { id: "throne", name: "The Throne", kind: "ledges", rating: 8, x: BACK.x, z: U(156), hd: N0, ex: BACK.x, ez: U(206), note: "The top of Devil's Backbone: 9 m up over three ledges, 145 to 160 cm each. Only Grave Digger has made it in testing." },
   { id: "widow", name: "Widowmaker", kind: "waterfall", rating: 6, x: LANE1, z: 84, hd: N0, ex: LANE1, ez: 24, note: "Offset holes, then two ledges in a row, each over 110 cm. Past the trail scale: 40s with a lift are not enough. Bring 66s, or Grave Digger." },
   { id: "vise", name: "The Vise", kind: "notch", rating: 5, x: LANE1, z: -10, hd: N0, ex: LANE1, ez: -84, note: "A 34 m notch cut in the rock, its walls bulging in turn, and a 110 cm ledge to climb out of it. Bring 37s or bigger." },
   { id: "sister", name: "Twisted Sister", kind: "slab", rating: 5, x: LANE2, z: 90, hd: N0, ex: LANE2, ez: 8, note: "A slab that leans the rig hard to the right for 24 m, then 26 m of holes that hang a wheel, then a ledge." },
