@@ -2423,3 +2423,26 @@ still dug in. Every other case is untouched: Auto, Rock, a mode on ground it is 
 
 On sand the modes make little difference (tried on every trail: 214 of 225 before, 216 now). The coach's hints now name the
 mode when tyres are digging, and if that is not to be had say to back up and come again on half throttle.
+
+## Hints that get you out (`js/coach.js`; hourly run 23, 2026-12-25)
+
+The hints a stuck rig gets ("Dig the tyres out", "Lock the rear axle") had never been followed to see whether they work. `tests/coach.mjs`
+does: a made-up player who knows nothing follows the middle of the trail with the gas held flat to 10 mph, touches no switch,
+and when stuck does exactly what the hint says, a second and a half after it shows. All 23 trails, default gear:
+
+| | Wrangler before | now | Jimny before | now |
+|---|---|---|---|---|
+| Stuck at | 1,198 places | 638 | 1,193 | 655 |
+| Not out after following the hints | 62 | 8 | 69 | 5 |
+| Took over 30 s | 226 | 47 | 282 | 62 |
+| Time at a place | 21 s | 14 s | 24 s | 15 s |
+| On its side | 27 | 26 | 29 | 27 |
+
+- Nearly every failure was the same: on soft ground the boards and the shovel came first, full throttle dug the tyres straight back in, and the
+  player was told to dig again, for ever. The terrain mode and airing down were never reached. Now what is free and lasting comes
+  first (terrain mode, then air), the boards and the shovel are called once each at a place, then 4 low and the lockers.
+- The coach remembers what it has said at this spot and forgets it 8 m on. It also notices a rig that slews about on one spot
+  without standing still; before, that one got no hint at all.
+- The order is in `advise()`. `COACH=<file> node tests/coach.mjs <rig> <trails>` tries another one; `V=1` lists every place.
+- Found on the way: the first picture can carry a time from before `start()` ran, so the game's clock began behind and the rig stood
+  dead on the gas until it caught up (0.6 s on the slow test machine; not measured on a phone). Time can no longer run backwards (`Game._frame`).
