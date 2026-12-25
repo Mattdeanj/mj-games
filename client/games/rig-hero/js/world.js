@@ -35,6 +35,14 @@ const RUT_CELL = 0.2, RUT_N = 20, RUT_BLOCKS = 1200;      // a rut square (m), s
 const LOOSE_KG = 170, LOOSE_SHARE = 0.55, LOOSE_MU = 0.8, LOOSE_ROLL = 0.22, LOOSE_REACH = 0.9, LOOSE_SPEED = 0.7;      // rocks lighter than this can be loose, this share of them are; rock on ground grip; how far one can go (m) and how fast (m/s)
 const FLOW_MIN = 0.012, FLOW_MAX = 1.3, F2 = [0, 0];      // a creek needs this much fall along it to run; the fastest it runs (m/s)
 export const BANK_MAX = 0.06, BANK_GAIN = 7, BANK_KAR = 0.22, BANK_EASE = 2.4, KERB_W = 0.9, KERB_H = 0.05;
+const ROAD_VERGE = 1, ROAD_EASE = 1.6;       // how far past a track's edge the ground keeps to the road's height, and over how much it lets go, m
+// A line of heights stored in whole centimetres (in metres, evened out within the half centimetre each was rounded by).
+function evenLine(cm, loop) {
+  const n = cm.length; let y = Float64Array.from(cm);
+  for (let pass = 0; pass < 30; pass++) y = y.map((v, i) => i === 0 || i === n - 1 ? (loop ? (y[(i + n - 1) % n] + y[(i + 1) % n]) / 2 : v) : (y[i - 1] + y[i + 1]) / 2).map((v, i) => Math.max(cm[i] - 0.5, Math.min(cm[i] + 0.5, v)));
+  return y.map(v => v / 100);
+}
+const EVEN_PASSES = 12;                  // how many times over the stored steps are evened out on pavement
 export const SHELF_HALF = 1.6;      // half of the level part of a one lane shelf road, m
 export class World {
   constructor(meta, loadBytes) {
@@ -299,12 +307,50 @@ export class World {
         s.set(simg.data.subarray(o * 3, (o + n) * 3), j * n * 3);
       }
       const tile = { tx: t[0], tz: t[1], h, s };
+      if (this.meta.paved && this.meta.paved.y) { this._evenTile(h, q); if (!this.meta.city) this._roadTile(tile); }
       if (this.bank) this._bankTile(tile); else if (this.shelves) this._shelfTile(tile);
       this.near.set(KEY(t[0], t[1]), tile);
       if (this.onTile) this.onTile("near", t[0], t[1], tile);
       if (clock() - t0 > SLICE_MS) { await pause(); t0 = clock(); }
     }
     this.packState[i] = 2; this._lk = undefined;      // nearTile may have remembered "no ground here" for a tile that has just come in
+  }
+
+  // Heights are stored in steps of q (2 cm), 1 m apart. On pavement those steps are a washboard: at 40 mph a stiff tyre
+  // meeting one loses a third of its load, and the grip with it. This finds the evenest ground that would have been stored
+  // as the same numbers: each height is drawn toward its neighbours, never more than half a step from what was stored. Kerbs,
+  // crests and dips are larger than that and stay. The outermost row is evened along itself only, so that two tiles that
+  // share it agree on it. Not used on the trails, whose obstacles are rated on the ground as stored.
+  _evenTile(h, q) {
+    const n = this.NN, was = h.slice(), lim = q / 2, m = n - 1, next = new Float32Array(h.length);
+    for (let pass = 0; pass < EVEN_PASSES; pass++) {
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+        const o = j * n + i, ei = i === 0 || i === m, ej = j === 0 || j === m;
+        const a = ei && ej ? h[o] : ei ? (h[o - n] + h[o + n]) / 2 : ej ? (h[o - 1] + h[o + 1]) / 2 : (h[o - 1] + h[o + 1] + h[o - n] + h[o + n]) / 4;
+        const d = h[o] + (a - h[o]) * 0.8 - was[o]; next[o] = was[o] + (d > lim ? lim : d < -lim ? -lim : d);
+      }
+      h.set(next);
+    }
+  }
+
+  // A track's road lies on its line's own profile (paved.y) as far as ROAD_VERGE past its edges, as the bake means it to. The
+  // baked ground has a jolt in it wherever the line crosses from one tile to the next on a slope: up to 27 cm, in the middle of
+  // the road only (bake.py smoothed each tile by itself). A city's streets are the surveyed ones and are left as they are.
+  _roadTile(t) {
+    const n = this.NN, x0 = t.tx * this.NS, z0 = t.tz * this.NS, P = this.meta.paved, m = this.px.length, last = P.loop ? m : m - 1, best = new Map();
+    const y = this.roadY || (this.roadY = evenLine(P.y, P.loop));
+    for (let k = 0; k < last; k++) {
+      const e = k + 1 < m ? k + 1 : 0, R = this.halfAt(k) + ROAD_VERGE + ROAD_EASE, ax = this.px[k] - x0, az = this.pz[k] - z0;
+      if (ax < -R - 4 || az < -R - 4 || ax > n + R + 4 || az > n + R + 4) continue;
+      const bx = this.px[e] - x0 - ax, bz = this.pz[e] - z0 - az, l2 = bx * bx + bz * bz || 1; if (l2 > 400) continue;
+      const i0 = Math.max(0, Math.ceil(Math.min(ax, ax + bx) - R)), i1 = Math.min(n - 1, Math.floor(Math.max(ax, ax + bx) + R)), j0 = Math.max(0, Math.ceil(Math.min(az, az + bz) - R)), j1 = Math.min(n - 1, Math.floor(Math.max(az, az + bz) + R));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const u = Math.max(0, Math.min(1, ((i - ax) * bx + (j - az) * bz) / l2)), d = Math.hypot(i - ax - bx * u, j - az - bz * u); if (d > R) continue;
+        const o = j * n + i, was = best.get(o); if (was && was[0] <= d) continue;
+        best.set(o, [d, y[k] + (y[e] - y[k]) * u, Math.min(1, (R - d) / ROAD_EASE)]);
+      }
+    }
+    for (const [o, [, to, w]] of best) t.h[o] += (to - t.h[o]) * w;
   }
 
   // A circuit's road is not flat across. Each bend is banked toward its inside, more the tighter it is (BANK_GAIN times

@@ -2539,3 +2539,31 @@ With both fixed, 9 of the 10 fives checked go on locked 35s in at least one of s
 easier than their rating. Making the ratings true (heights only) makes 51 of 140 taller and 9 lower, by a tenth in the middle, 18
 ratings change, and all 140 then hold. It is a choice about how hard the trails are, so the owner was asked. The finished files,
 with the trail line moved onto the turning pads too, are in the project files: `rig-hero/regrade/regrade-2026-12-25.tgz`.
+
+## Even pavement (`World._roadTile`, `World._evenTile`; hourly run 29, 2026-12-25)
+
+Found by driving five rigs down the first 3.5 km of the Transfăgărășan at 0.4, 0.6 and 0.8 g in the bends: tyres went light
+on a road that should be smooth, and cars left it in bends they have the grip for. Both causes were in the ground, not the rigs.
+
+- **A jolt every 128 m.** `bake.py` evens the tread of coarse ground tile by tile with a blur that mirrors the ground at
+  the tile's edge. On a slope that mirror is a crease, so the middle 5 m of the road got a step of up to 1.5 m times the
+  grade wherever the line went from one tile to the next: up to 27 cm on the Nordschleife (32 over 10 cm), 14 cm at Monaco,
+  13 cm on the Transfăgărășan (40), 31 cm on Dickey Bell Trail (25 of its 49 edges). Trails with lidar never had it.
+- **Steps of 2 cm.** Heights are stored in 2 cm steps, 1 m apart: a washboard under a stiff tyre at 40 mph.
+- `_roadTile` lays a track's road on its line's own profile (`paved.y`, evened within its rounding) as far as 1 m past the
+  edges. `_evenTile` finds the evenest ground that would have been stored as the same numbers (never more than 1 cm off),
+  on every paved place, the cities too. About 3 ms a tile, inside the loader's time slices. Trails are not touched.
+- `tools/rig-hero/seam-fix.py` takes the same jolts out of a baked trail; run once, on t24 (12 m either side of an
+  obstacle left alone, and all three still hold their grade). A new bake of a trail without lidar needs it too, until the
+  line in `bake.py` is changed (see the backlog).
+
+| | before | now |
+|---|---|---|
+| Tile edges with a jolt over 10 cm, four tracks | 74 | 0 |
+| Same, Dickey Bell Trail | 25 | 3 |
+| Two tyres light, 911 at 0.8 g, Transfăgărășan / Nordschleife | 3.2% / 4.8% | 0% / 0% |
+| Off the road, 911 / Supra at 0.8 g, Transfăgărășan | 4.7% / 4.4% | 0% / 0% |
+| Test lap of the Nordschleife, barrier touches | 211 | 45 |
+
+A stock Wrangler or Bronco still runs wide on the Transfăgărășan when asked for 0.6 g: that is the loose steering, as wanted.
+Check: `node tests/smooth-road.mjs`.
