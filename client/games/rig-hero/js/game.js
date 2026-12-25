@@ -207,8 +207,9 @@ export class Game {
     if (this.track) this._rails();
     if (this.city) this.city.step(this, dt);
     // where we are on the trail
-    this.pi = w.nearestOnPath(v.p[0], v.p[2], this.play ? -1 : this.pi, 90); const off = w.nd;
+    this.pi = w.nearestOnPath(v.p[0], v.p[2], this.play ? -1 : this.pi, 90); let off = w.nd;
     if (off < 30 || this.play) this.s = w.ns;
+    if (w.pit) { const o = this._pitS(); if (o >= 0) { this.s = o; this.pi = Math.min(w.px.length - 1, Math.round(o / w.meta.pathStep)); off = 0; } }
     w.want(this.s);
     // a circuit: name each part of the lap as the rig comes into it
     if (w.sections && !this.done) { const i = this.secNext || 0, q = w.sections[i]; if (q && this.s >= q.s0 - 5) { this.secNext = i + 1; if (i) { const sp = this._split(i - 1); this.hud.flash(q.name, sp.indexOf("vs best") > 0 ? sp.slice(3) : "Part " + (i + 1) + " of " + w.sections.length + sp); } } }
@@ -252,7 +253,7 @@ export class Game {
     this._coach(dt, inp, off);
     this.parts.update(dt, this.app.canvas.height);
     wheelSpray(this.parts, v, this.view.pal, dt, this.q);
-    this.forest.update(dt, v.p[0], v.p[2]); this.water.update(dt);
+    this.forest.update(dt, v.p[0], v.p[2]); this.water.update(dt); if (this.track) this.track.update(dt, v.p[0], v.p[2]);
     this.tracks.update(v, true); if (this.net) { for (const r of this.remotes.values()) if (r && r.seen) this.tracks.update(r.veh, false); } else if (this.convoy) this.tracks.update(this.convoy.veh, false); this.tracks.flush();
     if (this.gadgets) this.gadgets.update(dt);
     if (this.alive) this.alive.update(dt);
@@ -261,17 +262,30 @@ export class Game {
     this.sound.update(v, false);
   }
 
+  // How far round the lap a rig in the pit lane counts as being (-1: it is not in the lane). The lane passes the start
+  // line, so a rig that came in by the entry finishes its lap there; one that backed in by the exit stays at the start.
+  _pitS() {
+    const v = this.veh, w = this.world, q = w.pit, k = w.pitAt(v.p[0], v.p[2]);
+    if (k < 0 || w.onLap(v.p[0], v.p[2])) { this.pitIn = null; return -1; }
+    if (this.pitIn == null) this.pitIn = this.s > w.length / 2;
+    if (this.pitIn) return k < q.line ? q.s0 + (w.length - q.s0) * k / q.line : w.length;
+    return Math.max(0, q.s1 * (k - q.line) / (q.n - 1 - q.line));
+  }
   // Tree trunks: the rig bounces off them.
   // A circuit's guard rails hold a rig that hits them: it scrapes along and is turned back onto the road. A rig whose
   // tyres are above the rail (a jump, the Roadster flying) goes over, and the rail then holds it from the other side.
   _rails() {
-    const v = this.veh, w = this.world, P = w.meta.paved, n = w.px.length, R = P.width / 2 + (P.rail ?? 3.3), TOP = 0.84;
-    const i = w.nearestOnPath(v.p[0], v.p[2], this.pi, 90), a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1);
+    const v = this.veh, w = this.world, P = w.meta.paved, n = w.px.length, TOP = 0.84;
+    const i = w.nearestOnPath(v.p[0], v.p[2], this.pi, 90), hw = w.halfAt(i), R = hw + (P.rail ?? 3.3), a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1);
     let tx = w.px[b] - w.px[a], tz = w.pz[b] - w.pz[a]; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
     const lat = (x, z) => (x - w.px[i]) * -tz + (z - w.pz[i]) * tx, lc = lat(v.p[0], v.p[2]);
-    if (Math.abs(lc) > R + 25) { this.railIn = false; return; }                 // far from this part of the lap: nothing to hit
     let bottom = Infinity; for (const wh of v.wheels) bottom = Math.min(bottom, wh.cy - v.r);
-    const low = bottom < P.y[i] / 100 + TOP - 0.12 + (w.bank ? Math.abs(w.bank.slope[i]) * (P.width / 2 + 0.9) : 0);      // a banked road stands above the foot of its rail
+    // the pit lane: where it leaves the lap and comes back there is no barrier between the two
+    const pk = w.pit ? w.pitAt(v.p[0], v.p[2]) : -1, lane = pk >= 0 && !w.onLap(v.p[0], v.p[2]);
+    if (lane && bottom < w.pit.y[pk] + 0.95) this._pitWalls();
+    if (lane) { this.railIn = false; return; } if (pk >= 0) this.railIn = true;
+    if (Math.abs(lc) > R + 25) { this.railIn = false; return; }                 // far from this part of the lap: nothing to hit
+    const low = bottom < P.y[i] / 100 + TOP - 0.12 + (w.bank ? Math.abs(w.bank.slope[i]) * (hw + 0.9) : 0);      // a banked road stands above the foot of its rail
     if (this.railIn === undefined) this.railIn = Math.abs(lc) < R;
     if (!low) { if (Math.abs(lc) > R + 0.3) this.railIn = false; else if (Math.abs(lc) < R - 0.3) this.railIn = true; return; }
     // the four corners of the body against the rail on the rig's side of the road
@@ -279,12 +293,26 @@ export class Game {
     let pen = 0, rx = 0, rz = 0;
     for (let k = 0; k < 4; k++) {
       const f = k < 2 ? hl : -hl, r = k % 2 ? hwd : -hwd, ox = -m[6] * f + m[0] * r, oz = -m[8] * f + m[2] * r;
+      if (w.pit && w.pitAt(v.p[0] + ox, v.p[2] + oz, 0.6) >= 0) continue;
       const d = (lat(v.p[0] + ox, v.p[2] + oz) * sd - R) * (inn ? 1 : -1);      // how far this corner is through the rail
       if (d > pen) { pen = d; rx = ox; rz = oz; }
     }
-    if (pen <= 0) return;
     // the push back: away from the rail, toward the side the rig is on
-    const k = inn ? -sd : sd, nx = -tz * k, nz = tx * k;
+    if (pen > 0) { const k = inn ? -sd : sd; this._bump(pen, rx, rz, -tz * k, tx * k); }
+  }
+  // Inside the pit lane its own walls hold the rig, except where the lane is still part of the lap's road.
+  _pitWalls() {
+    const v = this.veh, w = this.world, m = v.m, hl = v.L / 2, hwd = v.halfTrack + 0.16; let pen = 0, rx = 0, rz = 0, nx = 0, nz = 0;
+    for (let k = 0; k < 4; k++) {
+      const f = k < 2 ? hl : -hl, r = k % 2 ? hwd : -hwd, ox = -m[6] * f + m[0] * r, oz = -m[8] * f + m[2] * r, x = v.p[0] + ox, z = v.p[2] + oz;
+      if (w.onLap(x, z) || w.pitAt(x, z, 4) < 0) continue;
+      const d = Math.abs(w.pl) - w.pit.half; if (d > pen) { const s = w.pl > 0 ? -1 : 1; pen = d; rx = ox; rz = oz; nx = -w.ptz * s; nz = w.ptx * s; }
+    }
+    if (pen > 0) this._bump(pen, rx, rz, nx, nz);
+  }
+  // Push a rig `pen` metres out of a barrier along its normal, take out the speed into it and scrub it along the steel.
+  _bump(pen, rx, rz, nx, nz) {
+    const v = this.veh;
     v.p[0] += nx * pen; v.p[2] += nz * pen;
     const vcx = v.v[0] + v.w[1] * rz, vcz = v.v[2] - v.w[1] * rx, vn = vcx * nx + vcz * nz;
     if (vn >= 0) return;

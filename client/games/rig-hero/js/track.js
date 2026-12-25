@@ -5,16 +5,18 @@
 // given), tunnel ([from, to] in metres along the lap), sea (the level of the water), pools (the map's swimming pools).
 export const TUNNEL_H = 5.6;      // road to ceiling, m
 import * as THREE from "../vendor/three.module.min.js";
+import { Street } from "./street.js";
 
 function canvas(w, h, draw) { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d")); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; }
 
 export class Track {
   constructor(scene, world) {
-    const P = world.meta.paved, hw = P.width / 2, n0 = world.px.length, RO = P.rail ?? 3.3;
+    this.world = world; const P = world.meta.paved, n0 = world.px.length, RO = P.rail ?? 3.3;
     // a lap meets itself: the road, its kerbs and its rails carry on from the last point of the line to the first
     const lap = P.loop && Math.hypot(world.px[0] - world.px[n0 - 1], world.pz[0] - world.pz[n0 - 1]) < 30, n = lap ? n0 + 1 : n0;
     const ext = (a, last) => { if (!lap) return a; const o = new Float32Array(n); o.set(a); o[n0] = last; return o; };
     const px = ext(world.px, world.px[0]), pz = ext(world.pz, world.pz[0]), ps = ext(world.ps, world.ps[n0 - 1] + Math.hypot(world.px[0] - world.px[n0 - 1], world.pz[0] - world.pz[n0 - 1])), Y = (i) => P.y[i === n0 ? 0 : i] / 100;
+    const HW = i => world.halfAt(i);
     const g = this.group = new THREE.Group(); scene.add(g);
     let seed = 7; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const road = canvas(512, 512, x => {
@@ -47,19 +49,19 @@ export class Track {
       const b = Math.min(n - 1, a + CH), m = b - a + 1;
       // road: three points across
       { const pos = new Float32Array(m * 9), uv = new Float32Array(m * 6), idx = [];
-        for (let k = 0; k < m; k++) { const i = a + k, y = Y(i) + 0.07;
+        for (let k = 0; k < m; k++) { const i = a + k, hw = HW(i), y = Y(i) + 0.07;
           for (let j = 0; j < 3; j++) { const o = (j - 1) * hw, q = (k * 3 + j); pos[q * 3] = px[i] - tz[i] * o; pos[q * 3 + 1] = y + bank(i) * o; pos[q * 3 + 2] = pz[i] + tx[i] * o; uv[q * 2] = j / 2; uv[q * 2 + 1] = ps[i] / 9; }
           if (k) for (let j = 0; j < 2; j++) { const p = (k - 1) * 3 + j, q = k * 3 + j; idx.push(p, p + 1, q, p + 1, q + 1, q); } }
         this._mesh(pos, uv, idx, 0, true); }
       // guard rails both sides, and kerbs where it bends
       for (const sd of [-1, 1]) {
-        const pos = new Float32Array(m * 6), uv = new Float32Array(m * 4), idx = [], o = sd * (hw + RO);
-        const kp = [], ku = [], ki = [];
-        for (let k = 0; k < m; k++) { const i = a + k, x = px[i] - tz[i] * o, z = pz[i] + tx[i] * o, y = Y(i);
+        const pos = new Float32Array(m * 6), uv = new Float32Array(m * 4), idx = [];
+        const kp = [], ku = [], ki = []; let was = false;
+        for (let k = 0; k < m; k++) { const i = a + k, hw = HW(i), o = sd * (hw + RO), x = px[i] - tz[i] * o, z = pz[i] + tx[i] * o, y = Y(i), open = world.pitAt(x, z) >= 0;      // no rail across the mouth of a pit lane
           pos.set([x, y + 0.3, z, x, y + 0.84, z], k * 6); uv.set([ps[i] / 4, 0, ps[i] / 4, 1], k * 4);
-          if (k) { const p = (k - 1) * 2, q = k * 2; idx.push(p, q, p + 1, p + 1, q, q + 1); }
-          if (i % 2 === 0) posts.push(x - tz[i] * sd * 0.08, y + 0.42, z + tx[i] * sd * 0.08);
-          const hardAt = q => BK ? !!BK.kerb[q === n0 ? 0 : q] : Math.abs(bend[q]) > 0.0075, hard = hardAt(i), v0 = kp.length / 3;
+          if (k && !open && !was) { const p = (k - 1) * 2, q = k * 2; idx.push(p, q, p + 1, p + 1, q, q + 1); }
+          was = open; if (i % 2 === 0 && !open) posts.push(x - tz[i] * sd * 0.08, y + 0.42, z + tx[i] * sd * 0.08);
+          const hardAt = q => BK ? !!(BK.kerb[q === n0 ? 0 : q] & (sd > 0 ? 2 : 1)) : Math.abs(bend[q]) > 0.0075, hard = hardAt(i), v0 = kp.length / 3;
           { const o1 = sd * (hw - 0.05), o2 = sd * (hw + 0.85); kp.push(px[i] - tz[i] * o1, y + 0.085 + bank(i) * o1, pz[i] + tx[i] * o1, px[i] - tz[i] * o2, y + 0.075 + bank(i) * o2 + (BK ? 0.05 : 0), pz[i] + tx[i] * o2); ku.push(0, ps[i] / 3, 1, ps[i] / 3);
             if (k && hard && hardAt(i - 1)) ki.push(v0 - 2, v0, v0 - 1, v0 - 1, v0, v0 + 1); }
         }
@@ -72,17 +74,20 @@ export class Track {
       for (let i = 0; i < posts.length / 3; i++) { M.makeTranslation(posts[i * 3], posts[i * 3 + 1], posts[i * 3 + 2]); im.setMatrixAt(i, M); } im.frustumCulled = false; g.add(im); this.posts = im; }
     // the start and finish line: a chequered band across the road
     { const t = canvas(256, 32, x => { for (let i = 0; i < 16; i++) for (let j = 0; j < 2; j++) { x.fillStyle = (i + j) % 2 ? "#111" : "#f2f2ee"; x.fillRect(i * 16, j * 16, 16, 16); } });
-      const i = 3, m = new THREE.Mesh(new THREE.PlaneGeometry(hw * 2, 1.2).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: t, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -7 }));
+      const i = 3, m = new THREE.Mesh(new THREE.PlaneGeometry(HW(3) * 2, 1.2).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: t, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -7 }));
       m.position.set(px[i], Y(i) + 0.085, pz[i]); m.rotation.y = Math.atan2(tx[i], tz[i]); g.add(m); this.mats.push(m.material); }
-    if (P.tunnel) for (const [s0, s1] of P.tunnel) this._tunnel(px, pz, ps, tx, tz, Y, n, s0, s1, hw + RO + 0.45);
+    if (P.tunnel) for (const [s0, s1] of P.tunnel) this._tunnel(px, pz, ps, tx, tz, Y, n, s0, s1, HW);
     if (P.sea != null) this._sea(P.sea, world);
     if (P.pools) this._pools(P.pools, world);
     if (P.boats && P.boats.length) this._boats(P.boats, P.sea || 0);
-    if (P.side && P.side.length) this._side(P.side, world);
+    if (P.stands) this.street = new Street(this, world, { px, pz, ps, tx, tz, Y, n, HW, RO, bank });
+    else if (P.side && P.side.length) this._side(P.side, world);
   }
+  update(dt, x, z) { if (this.street) this.street.update(dt, x, z); }
   // A tunnel: concrete walls just behind the barriers and a ceiling over the road, a lamp strip along each side of the
   // ceiling, and a portal face at each end. Whatever the map has standing over it starts above the roof (_side, `o`).
-  _tunnel(px, pz, ps, tx, tz, Y, n, s0, s1, half) {
+  _tunnel(px, pz, ps, tx, tz, Y, n, s0, s1, HW) {
+    const RO = 0.45 + (this.world.meta.paved.rail ?? 3.3);
     let a = 0, b = n - 1; while (a < n - 1 && ps[a] < s0) a++; while (b > a && ps[b] > s1) b--;
     const m = b - a + 1; if (m < 2) return;
     const H = TUNNEL_H, TOP = H + 0.6;
@@ -95,7 +100,7 @@ export class Track {
     // a ring of eight points at each step: floor edge, wall top inside, and the outside of the box, both sides
     const ring = [[-1, -0.4], [-1, H], [1, H], [1, -0.4], [-1.08, -0.4], [-1.08, TOP], [1.08, TOP], [1.08, -0.4]];
     const pos = new Float32Array(m * 8 * 3), uv = new Float32Array(m * 8 * 2), idx = [], lp = [], li = [];
-    for (let k = 0; k < m; k++) { const i = a + k, y = Y(i);
+    for (let k = 0; k < m; k++) { const i = a + k, y = Y(i), half = HW(i) + RO;
       ring.forEach((q, j) => { const o = q[0] * half, v = k * 8 + j; pos[v * 3] = px[i] - tz[i] * o; pos[v * 3 + 1] = y + q[1]; pos[v * 3 + 2] = pz[i] + tx[i] * o; uv[v * 2] = ps[i] / 6; uv[v * 2 + 1] = j % 4 === 1 || j % 4 === 2 ? 1 : 0; });
       // the lamp strips: 0.5 m wide, just under the ceiling, lit one metre in two
       for (const sd of [-1, 1]) { const o1 = sd * (half - 0.9), o2 = sd * (half - 1.4); lp.push(px[i] - tz[i] * o1, y + H - 0.04, pz[i] + tx[i] * o1, px[i] - tz[i] * o2, y + H - 0.04, pz[i] + tx[i] * o2); }
@@ -174,20 +179,12 @@ export class Track {
       for (let k = 0; k < 4; k++) { const a = q[k], d = q[(k + 1) % 4]; quad(b, [a[0], y0, a[1], d[0], y0, d[1], d[0], y1, d[1], a[0], y1, a[1]], [0, 0, 1, 0, 1, 1, 0, 1], c); }
       quad(b, [q[0][0], y1, q[0][1], q[1][0], y1, q[1][1], q[2][0], y1, q[2][1], q[3][0], y1, q[3][1]], [0, 0, 1, 0, 1, 1, 0, 1], c);
     };
-    // ground under each footprint; the pieces of one building (`g`, a town's buildings cut at the barriers or split over
-    // a tunnel) stand to one roof height and wear one colour
-    const gLo = [], gHi = [], gTop = new Map(), gLook = new Map();
-    list.forEach((it, k) => { let y0 = Infinity, yT = -Infinity; for (const q of it.p) { const y = world.height(q[0], q[1]); if (y < y0) y0 = y; if (y > yT) yT = y; } gLo[k] = y0; gHi[k] = yT;
-      if (it.g != null && isFinite(yT) && !it.o) gTop.set(it.g, Math.max(gTop.get(it.g) ?? -Infinity, yT + it.h)); });
-    for (let n = 0; n < list.length; n++) {
-      const it = list[n], p = it.p, m = p.length; let cx = 0, cz = 0; for (const q of p) { cx += q[0]; cz += q[1]; } cx /= m; cz /= m;
-      let y0 = gLo[n], yT = gHi[n]; if (!isFinite(y0)) continue;
-      let look = it.g != null ? gLook.get(it.g) : null; if (!look) { look = [tints[R() * tints.length | 0], roofs[R() * roofs.length | 0]]; if (it.g != null) gLook.set(it.g, look); }
-      const tint = look[0], roof = look[1];
+    for (const it of list) {
+      const p = it.p, m = p.length; let cx = 0, cz = 0; for (const q of p) { cx += q[0]; cz += q[1]; } cx /= m; cz /= m;
+      let y0 = Infinity, yT = -Infinity; for (const q of p) { const y = world.height(q[0], q[1]); if (y < y0) y0 = y; if (y > yT) yT = y; } if (!isFinite(y0)) continue;
+      const tint = tints[R() * tints.length | 0], roof = roofs[R() * roofs.length | 0];
       if (it.k === "b") {
-        let top = yT + it.h; if (it.g != null && gTop.has(it.g)) top = gTop.get(it.g);
-        if (it.o) { y0 = yT + TUNNEL_H + 0.6 + 1.5; top = Math.max(top, y0 + 6); }      // over a tunnel: from its roof up
-        const floors = Math.max(1, Math.round((top - y0) / 3.2));
+        const top = yT + it.h, floors = Math.max(1, Math.round(it.h / 3.2));
         for (let k = 0; k < m; k++) { const a = p[k], d = p[(k + 1) % m], len = Math.hypot(d[0] - a[0], d[1] - a[1]), u = Math.max(1, Math.round(len / 9));
           quad(B[0], [a[0], y0 - 1.5, a[1], d[0], y0 - 1.5, d[1], d[0], top, d[1], a[0], top, a[1]], [0, 0, u, 0, u, floors / 2, 0, floors / 2], tint); }
         const tri = THREE.ShapeUtils.triangulateShape(p.map(q => new THREE.Vector2(q[0], q[1])), []), v0 = B[2].pos.length / 3;
@@ -227,5 +224,5 @@ export class Track {
     const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(pos, 3)); geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
     const m = new THREE.Mesh(geo, this.mats[mat]); m.receiveShadow = shadow; this.group.add(m);
   }
-  dispose() { this.group.traverse(o => { if (o.geometry) o.geometry.dispose(); }); for (const m of this.mats) { if (m.map) m.map.dispose(); m.dispose(); } this.group.removeFromParent(); }
+  dispose() { if (this.street) this.street.dispose(); this.group.traverse(o => { if (o.geometry) o.geometry.dispose(); }); for (const m of this.mats) { if (m.map) m.map.dispose(); m.dispose(); } this.group.removeFromParent(); }
 }
