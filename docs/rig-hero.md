@@ -2568,3 +2568,11 @@ on a road that should be smooth, and cars left it in bends they have the grip fo
 
 A stock Wrangler or Bronco still runs wide on the Transfăgărășan when asked for 0.6 g: that is the loose steering, as wanted.
 Check: `node tests/smooth-road.mjs`.
+
+## The convoy rig does not roll back (`js/convoy.js`; 2026-12-25)
+
+A trace of the convoy rig going over the edge at a Black Bear Pass switchback (10,790 m) showed it had not driven off: it ran
+its nose up the bank, lost way, and rolled backwards across the pad and over the drop with its foot lightly on the gas. Now, rolling
+back at over 0.3 m/s when it means to go on, it brakes to a stop first and then pulls away with at least 65% pedal for 1.5 s.
+Eight drives of the pass (four rigs, following and leading): set back 41 times before, 22 now; after you went over the edge
+yourself 44 before, 37 now. The new obstacle heights were not the cause: 28 set backs with them, 26 without (three rigs).

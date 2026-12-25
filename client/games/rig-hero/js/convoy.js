@@ -25,7 +25,7 @@ export class Convoy {
   }
   // Nothing in hand: a fresh start for the driver, with the rig as it is.
   _calm() {
-    this.coach = new Coach(false); this.cool = 0; this.wait = 0; this.then = null; this.back = 0; this.half = 0; this.burst = 0; this.shift = 0; this.stuck = false; this.easyT = 0; this.way = 0;
+    this.coach = new Coach(false); this.cool = 0; this.wait = 0; this.then = null; this.back = 0; this.half = 0; this.burst = 0; this.firm = 0; this.shift = 0; this.stuck = false; this.easyT = 0; this.way = 0;
     this.hx = [];      // where this rig itself has been, to back up along
   }
   // Drop the tracks and start again from where the player is now.
@@ -217,6 +217,9 @@ export class Convoy {
     if (this.back > 0) { this.back -= dt; steer *= -0.5; if (v.fwdSpeed > -1.2) { drive = -0.5; brake = 0; } else { drive = 0; brake = 0.6; } }
     else if (this.burst > 0) { this.burst -= dt; if (target > 0.1) { drive = 1; brake = 0; } }
     else if (this.half > 0) { this.half -= dt; drive = Math.min(drive, 0.5); }
+    // Rolling back while it means to go on (a steep pad, a bank it ran up): the brake first, then a firmer foot.
+    if (this.back <= 0 && drive >= 0 && v.fwdSpeed < -0.3) { this.firm = 1.5; return { drive: 0, brake: 1, steer, reverse: false, handbrake: true }; }
+    if (this.firm > 0) { this.firm -= dt; if (target > 0.1 && this.back <= 0) { drive = Math.max(drive, 0.65); brake = 0; } }
     if (this._unstick(dt, drive)) return { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: false };
     this._setup(dt, s);
     return { drive, brake, steer, reverse: drive < 0, handbrake: false };
