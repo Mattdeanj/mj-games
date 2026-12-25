@@ -52,7 +52,7 @@ export class Vehicle {
     // The garage's two scales. Tyres: the axle rides higher or lower by the change in radius, and a bigger tyre weighs more.
     // Lift: the body goes up on its springs by that much (and its weight with it: cgH below follows clr), the tyres do not.
     const fit = fitOf(gear);
-    if (fit.tire && !has("40s-with-a-lift")) { clr += (fit.tire - tireIn) * 0.0127; mass += (fit.tire - tireIn) * TIRE_KG; tireIn = fit.tire; }
+    if (fit.tire && !has("40s-with-a-lift")) { clr += (fit.tire - tireIn) * 0.0127; mass += fit.tire > 50 && tireIn < 50 ? 4 * (tyreMass(fit.tire) - tyreMass(tireIn)) : (fit.tire - tireIn) * TIRE_KG; tireIn = fit.tire; }
     if (fit.lift) { clr += fit.lift * 0.0254; mass += fit.lift * 8; }
     this.liftIn = fit.lift;
     if (has("portal-axels")) { clr += 0.10; tq *= 1.15; }
@@ -124,9 +124,12 @@ export class Vehicle {
     this.Ix = mass / 12 * (h * h + L * L) * 0.9;   // pitch
     this.Iy = mass / 12 * (w * w + L * L) * 0.9;   // yaw
     this.Iz = mass / 12 * (w * w + h * h) * 1.1;   // roll
+    // Monster tyres are half as heavy as the rig between them, and they hang out at its corners: they, not the body, are
+    // most of what has to be set turning before it can roll or pitch over.
+    if (this.monster) { const m4 = 4 * tyreMass(tireIn), t = this.halfTrack, dy = this.cgH - this.r, l2 = (this.a * this.a + this.b * this.b) / 2; this.Ix += m4 * (l2 + dy * dy); this.Iy += m4 * (l2 + t * t); this.Iz += m4 * (t * t + dy * dy); }
     this.wheels = [];
     // tyre and wheel: 43 kg for a 35 on an alloy, by the cube of the size (a 66 in monster tyre and wheel is near 290)
-    const tyreKg = 43 * Math.pow(tireIn / 35, 3), d0 = TYRE_SAG * this.r / 0.4445;
+    const tyreKg = tyreMass(tireIn), d0 = TYRE_SAG * this.r / 0.4445;
     this.tw = rig.tw || 2 * this.r * (rig.type === "sports" || rig.type === "f1" ? 0.42 : this.r > MONSTER_R ? MONSTER_W : 0.34);      // tread width: a 35 x 12.5 is 0.36 of its height
     for (let i = 0; i < 4; i++) {
       const front = i < 2, left = i % 2 === 0;
@@ -1081,6 +1084,7 @@ const GUARD_BACK = 0.6;
 const ROLL_FROM = 0.62, ROLL_FULL = 0.95, ROLL_CUT = 0.55;   // side grip given up as the inside tyres unload (share of load moved across)
 const NITRO_GAIN = 1.5;
 const HB_MU = 0.85;          // a locked, sliding tyre against a rolling one
+const tyreMass = d => 43 * Math.pow(d / 35, 3);      // one tyre on its wheel, kg, by its height in inches
 const MONSTER_R = 0.7, MONSTER_W = 0.36;   // tyres past this radius (m) push the track out; their width as a share of their height
 const TIRE_KG = 9;          // what an inch of tyre diameter adds over the set of four, kg (33s to 40s: about 60)
 const LIMIT_SOFT = 2;                    // the slip at which side grip peaks, in times the slip a stiff tyre would need (1 at a crawl)

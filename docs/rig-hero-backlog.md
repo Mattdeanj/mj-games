@@ -22,8 +22,7 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 - [ ] Phone steering, for the owner: nobody has recorded a real thumb yet (the test's thumb is made up).
 - [x] Wheels, axles, ground, tyre width, low range engine, water and drag: built in PR 33 and live 2026-12-25. `js/physics.js` is open
       to hourly runs again.
-- [ ] A Wrangler on 66s rolls over on almost anything rough (15 of 20 tries at Devil's Backbone): check whether its
-      weight and track with monster tyres are fair before anything else is built for it.
+- [x] Rigs on 66s rolled over on almost anything: done 2026-12-25 (run 20), see "Monster tyres that weigh what they weigh" in `docs/rig-hero.md`.
 - [x] Off road at speed, first half (washboard and whoops on made-up ground): done 2026-12-24, see "Off road at
       speed" in `docs/rig-hero.md`.
 - [x] Off road at speed, second half (real ground): done 2026-12-24, see "Off road at speed on real ground" in
@@ -94,3 +93,4 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 - 2026-12-24 22:52 Denver, run 17: phone steering and tyre marks. A thumb landing 12 px (2 mm) beside the middle of the pad and staying there drifted a Wrangler 2.8 m in 2 s at 25 mph and a GT3 RS 4.9 m at 70; now 0. The same lane change from three landings differed by 2.8 m at 45 mph, now 0.3. Tyre marks: the Playground's oval had none and the circuits' roads were too black to show them (0.00 and 0.05% of the picture changed, now 2.2 and 0.75%). Checks: new `tests/thumb.mjs`, the real pad in a phone-size browser, camera, gamepad, rig card, syntax, tsc.
 - 2026-12-24 23:52 Denver, run 18: being set down. 23,448 set-downs with a Wrangler, a Jimny and a Willys on all 23 trails (before every obstacle, and every 40 m along the way): 61 slid off or rolled over, now 0. The spot is tried out first and moved along the trail if a rig cannot stand on it (`js/set-down.js`), 12 m at most and 0 to 4 m nearly always. Checks: new `tests/set-down.mjs`, Skip and Back to trail in a browser with a convoy rig, recovery jobs, arena, gamepad, rig card, syntax, tsc.
 - 2026-12-25 00:52 Denver, run 19: Devil's Backbone in the Playground, a 226 m rock trail with four obstacles rated 7, 7, 7 and 8 (the hardest was 6). Five tries each: locked 35s 0 of 20, a built Wrangler on 40s 0 of 20, Grave Digger 20 of 20. No existing Playground obstacle was touched. Checks: Playground, rig card, night, online, syntax, tsc, seen in a browser at phone size.
+- 2026-12-25 01:52 Denver, run 20: 66 inch tyres weigh what they weigh. A Wrangler on them rolled over on 20 of 30 tries at the Playground's hardest six, now 7; a Jimny 30 of 30, now 6, and it no longer rolls at full lock on flat road. Only rigs on 66s change. Checks: rig card, wheels and ground, stock, arena, Playground, Hell's Revenge obstacles and full drive, syntax, tsc.

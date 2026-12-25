@@ -1006,7 +1006,7 @@ file, in the form `bake.py` writes a surveyed trail, and adds its line to `data/
   | Giant's Marbles (120 boulders, 0.6 to 1.5 m) | 7 | 0 | 0 | 3 | 5 |
   | The Throne (15 m up 27 degrees, four ledges) | 8 | 0 | 0 | 0 | 5 |
 
-  A Wrangler on 66s mostly fails by rolling over: it is tall on a Wrangler's wheelbase. Ratings: 6 beats 40s or leaves it to luck, 7 and
+  (The 66s column is from before the 66s were given their real weight; see "Monster tyres that weigh what they weigh".) Ratings: 6 beats 40s or leaves it to luck, 7 and
   8 stop them every time; every one must go for Grave Digger at least 4 times in 5, so nothing there is impossible. New challenge:
   all four on Devil's Backbone.
 - **Past the trail scale** (owner, 2026-12-25: "The playground should have trails and stuff that is past 5 in difficulty").
@@ -1841,7 +1841,7 @@ climb is back to 82 m and the ledge test is 1 of 32 for the Jimny.
 
 The garage's tyre scale ends in 66 in, Grave Digger's size (`TIRE_SIZES` in `js/rigs.js`; gear id `tire-66`). On a rig not built
 round them (`Vehicle.monster`): the track goes out until the tyres stand clear of the body (body width plus a tyre 36% as wide
-as it is tall, `MONSTER_W`), the axle and belly rise by the change in radius, the set weighs 9 kg more per inch like any size,
+as it is tall, `MONSTER_W`), the axle and belly rise by the change in radius, the set weighs what four such tyres weigh (`tyreMass`, below),
 and the axles are geared for the tyres so the rig pushes as hard as it would on 40s (my choice: without it a Jimny could not
 pull them; Grave Digger itself runs 21.8:1). The model draws its wheels at the physics' wheel positions, so it follows; the
 axles are shown heavier and in black on every rig, an open-wheel front included (`js/gear-looks.js`).
@@ -1938,7 +1938,7 @@ real one. Nobody has listened to it yet.
 
 The garage's tyre scale ends in 66 in, Grave Digger's size (`TIRE_SIZES` in `js/rigs.js`; gear id `tire-66`). On a rig not built
 round them (`Vehicle.monster`): the track goes out until the tyres stand clear of the body (body width plus a tyre 36% as wide
-as it is tall, `MONSTER_W`), the axle and belly rise by the change in radius, the set weighs 9 kg more per inch like any size,
+as it is tall, `MONSTER_W`), the axle and belly rise by the change in radius, the set weighs what four such tyres weigh (`tyreMass`, below),
 and the axles are geared for the tyres so the rig pushes as hard as it would on 40s (my choice: without it a Jimny could not
 pull them; Grave Digger itself runs 21.8:1). The model draws its wheels at the physics' wheel positions, so it follows; the
 axles are shown heavier and in black on every rig, an open-wheel front included (`js/gear-looks.js`).
@@ -2356,3 +2356,23 @@ barriers more often (345 ticks against 119); cornering grip on flat tarmac is un
 little higher off the mound than before.
 Known and left alone: a rig with a roll cage parked across a slope past about 37 degrees is turned over by the cage
 logic (it did the same before).
+
+## Monster tyres that weigh what they weigh (hourly run 20, 2026-12-25)
+
+A rig on the garage's 66s rolled over on almost anything rough, and a Jimny or a Willys went over at full lock on flat asphalt. Cause: a
+66 in monster tyre on its wheel is about 290 kg, and the wheel physics already used that, but the rig as a whole gained only 9 kg an inch
+(303 kg on a Wrangler, not the 1,000 it should) and its resistance to rolling was the body's alone. Half the rig was missing from the sum.
+Now (`Vehicle.monster` only; every other tyre size is as it was, to the last digit): the set adds its real weight at axle height, which
+also brings the centre of gravity down (Wrangler 1.15 to 1.09 m), and the tyres out at the corners count toward `Ix`, `Iy` and `Iz`.
+
+| on 66s | before | after |
+|---|---|---|
+| Wrangler, six Playground obstacles, five lines each: made it / rolled over | 9 / 20 of 30 | 17 / 7 |
+| Jimny, the same | 0 / 30 | 14 / 6 |
+| Jimny, full lock at 25 mph on asphalt | rolls over | leans 4 degrees |
+| Willys, full lock at 40 mph | rolls over | leans 4 degrees |
+| Wrangler, a 30 cm bump under one side at 40 mph | leans 23 degrees | 7 |
+| Wrangler, 0 to 60 | 6.0 s | 6.8 s |
+| Jimny, 0 to 60 | 17 s | 26 s |
+
+What still goes over goes over backwards, on ledges taller than a metre: a short wheelbase with that much low gearing does.
