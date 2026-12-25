@@ -283,7 +283,7 @@ export class Jobs {
       if (this.hardT > 4 && g.hintCool <= 0) {
         const touch = g.hud.root.classList.contains("touch"), K = k => touch ? "" : " (" + k + ")";
         const msg = c.winched ? (g.inp && g.inp.brake < 0.3 && me.speed > 0.2 ? "Your rig is being dragged to it. Hold the brake." : !me.winch.double ? "The winch has stalled. Try the 2x line." : "Still stuck. Get your rig onto ground with more grip and winch again.")
-          : me.tc !== "4L" ? "It isn't coming. Stop and shift to 4L" + K("3") + " for the pulling force." : !me.rearLock ? "Wheels spinning. Lock the rear axle" + K("R") + "." : !me.frontLock ? "Lock the front axle too" + K("F") + "." : me.pressure < 2 ? "Air the tyres down" + K("T") + " for more grip." : "Back up for slack and take a gentle run at the strap.";
+          : me.tc !== "4L" && me.kit.ranges.indexOf("4L") >= 0 ? "It isn't coming. Stop and shift to 4L" + K("3") + " for the pulling force." : !me.rearLock && me.canLock(false) ? "Wheels spinning. Lock the rear axle" + K("R") + "." : !me.frontLock && me.canLock(true) ? "Lock the front axle too" + K("F") + "." : me.pressure < 2 ? "Air the tyres down" + K("T") + " for more grip." : "Back up for slack and take a gentle run at the strap.";
         g.hud.say(msg, 5); g.hintCool = 7; this.hardT = 0;
       }
     }

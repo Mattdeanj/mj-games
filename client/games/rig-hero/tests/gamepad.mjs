@@ -233,6 +233,17 @@ const shot = async (page, name) => { if (shots) { await page.evaluate(() => { co
   ok(r.gone, "unplugged"); ok(/does not pass controllers/.test(r.blocked), "a refusing window is reported, not crashed on", r.blocked);
   await page.context().close();
 }
+// ---------------------------------------------------------------- Stock capability: the pad offers only what the rig has
+{
+  const look = async (rig, stock) => { const page = await open("?trail=k2&hook=1&rig=" + rig + "&gear=winch" + (stock ? ",stock" : ""), { width: 1280, height: 720 });
+    const r = await page.evaluate(() => { const rh = window.__rh, g = rh.game, out = {}; window.__fake.add("DualSense Wireless Controller Extended Gamepad"); T.tap(0);
+      out.items = rh.padUI._items().map(i => i.label); out.start = g.veh.tc; rh.padUI._drive("up"); out.up = g.veh.tc; rh.padUI._drive("down"); rh.padUI._drive("down"); out.down = g.veh.tc; return out; });
+    await page.context().close(); return r; };
+  const has = (r, l) => r.items.indexOf(l) >= 0, full = await look("aston-db5"), db5 = await look("aston-db5", true), jeep = await look("jeep-wrangler-jl", true);
+  ok(["2H", "4H", "4L", "Terrain"].every(l => has(full, l)) && full.up === "2H" && full.down === "4L", "full kit: the wheel has every range", full);
+  ok(!["2H", "4H", "4L", "Terrain"].some(l => has(db5, l)) && has(db5, "Tires") && db5.up === "2H" && db5.down === "2H", "stock DB5: no ranges and no terrain modes on the wheel", db5);
+  ok(!has(jeep, "2H") && has(jeep, "4H") && has(jeep, "4L") && !has(jeep, "Terrain") && jeep.up === "4H" && jeep.down === "4L", "stock Rubicon 392: 4H and 4L only", jeep);
+}
 await b.close(); s.close();
 if (fails.length) { console.log(fails.map(f => "FAIL: " + f).join("\n")); process.exit(1); }
 console.log("Gamepad check passed.");

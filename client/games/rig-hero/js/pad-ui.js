@@ -6,7 +6,6 @@ import { Pads, ACTIONS, DEFAULT_MAP, TYPE_NAME, labelsFor, spoken } from "./game
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (label, cls, fn) => { const b = el("button", "key " + (cls || ""), label); b.type = "button"; b.onclick = fn; return b; };
-const RANGES = ["2H", "4H", "4L"];
 const shown = e => !!(e && e.getClientRects().length) && getComputedStyle(e).visibility !== "hidden";
 const FOCUS = "button, a[href], input, select, textarea, [tabindex]:not([tabindex='-1'])";
 
@@ -54,7 +53,7 @@ export class PadUI {
       case "up": case "down": {
         const d = action === "up" ? 1 : -1;
         if (hud.shifter && hud.shifter.on) return hud.shifter.by(d);
-        const k = RANGES.indexOf(g.veh.tc) - d; if (k >= 0 && k < 3) g.setTC(RANGES[k]); return;      // up is the higher range: 4L, 4H, 2H
+        const R = g.veh.kit.ranges, k = R.indexOf(g.veh.tc) - d; if (k >= 0 && k < R.length) g.setTC(R[k]); return;      // up is the higher range: 4L, 4H, 2H
       }
       case "front": return g.toggleLock("front");
       case "rear": return g.toggleLock("rear");
@@ -88,9 +87,10 @@ export class PadUI {
   _items() {
     const g = this.app.game, v = g.veh, hud = g.hud, out = [];
     const add = (label, name, run, on) => out.push({ label, name, run, on: !!on });
-    for (const tc of RANGES) add(tc, tc === "2H" ? "Two-wheel drive" : tc === "4H" ? "Four high" : "Four low", () => g.setTC(tc), v.tc === tc);
+    // only what this rig can switch (Stock capability, js/stock.js): no lever, no range keys; no selector, no Terrain
+    if (v.kit.ranges.length > 1) for (const tc of v.kit.ranges) add(tc, tc === "2H" ? "Two-wheel drive" : tc === "4H" ? "Four high" : "Four low", () => g.setTC(tc), v.tc === tc);
     add("Tires", "Tire pressure: next setting", () => g.cyclePressure());
-    add("Terrain", "Terrain mode: next", () => g.cycleMode());
+    if (v.kit.modes) add("Terrain", "Terrain mode: next", () => g.cycleMode());
     if (v.crawl) { add("Pace \u2212", "Trail control slower", () => g.setCrawlSpeed(v.crawlSpeed - 1)); add("Pace +", "Trail control faster", () => g.setCrawlSpeed(v.crawlSpeed + 1)); }
     // the gear keys on screen now, and the gadget panel's
     const keys = [...hud.root.querySelectorAll(".actions .key"), ...(g.gadgets && g.gadgets.panel ? g.gadgets.panel.querySelectorAll(".key") : [])];
