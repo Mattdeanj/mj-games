@@ -53,7 +53,7 @@ def main():
     ends = {}
     for k, (nd, t) in road.items():
         ends.setdefault(nd[0], []).append(k); ends.setdefault(nd[-1], []).append(k)
-    cur = NORTH; used = set(); line = [nodes[cur][:2]]; s = 0.0; tunnel = []; stop = False
+    cur = NORTH; used = set(); line = [nodes[cur][:2]]; s = 0.0; tunnel = []; bridge = []; stop = False
     while not stop:
         nxt = [k for k in ends[cur] if k not in used]
         if not nxt: break
@@ -64,6 +64,7 @@ def main():
             s += dist(nodes[a], nodes[b]); line.append(nodes[b][:2])
             if s >= LENGTH: stop = True; break
         if t.get("tunnel") or t.get("covered") == "yes": tunnel.append([list(line[first]), list(line[-1])])
+        elif t.get("bridge") and t.get("bridge") != "no": bridge.append([list(line[first]), list(line[-1])])
         cur = nd[-1]
     cum = [0.0]
     for a, b in zip(line, line[1:]): cum.append(cum[-1] + dist(a, b))
@@ -84,18 +85,24 @@ def main():
                 try: h = float(t["building:levels"]) * 3.0 + 2.5
                 except Exception: h = 3.2 if area < 45 else 6.5 if area < 260 else 10.5       # a kiosk, a cabin, a mountain hotel: a rule
             houses.append({"h": round(h, 1), "p": ring[:-1], **({"name": t["name"]} if t.get("name") else {})})
+    # the streams beside the road (the Bâlea and the Capra and what runs into them): the game lays water down them, white where they fall
+    streams = []
+    for k, (nd, t) in ways.items():
+        if t.get("waterway") not in ("stream", "river") or t.get("tunnel") or any(n not in nodes for n in nd): continue
+        pts = [[round(nodes[n][0], 6), round(nodes[n][1], 6)] for n in nd]
+        if min(min(dist(p, q) for q in line[::3]) for p in pts[::2] + pts[-1:]) < 500: streams.append({"k": t["waterway"], "p": pts, **({"name": t["name"]} if t.get("name") else {})})
     cable = None
     for k, (nd, t) in ways.items():
         if t.get("aerialway") == "cable_car" and all(n in nodes for n in nd):
             cable = {"name": t.get("name"), "line": [list(nodes[n][:2]) for n in nd], "pylons": [list(nodes[n][:2]) for n in nd[1:-1] if nodes[n][2].get("aerialway") == "pylon"]}
     T = {"name": "Transfăgărășan", "state": "TRK", "difficulty": 3, "stages": [], "paved": True, "road": True, "open": True, "pass": True, "ease": 60, "treeline": [1600, 1780], "crags": 70, "summer": True, "lidar": False, "obstacles": False,
          "biome": "alpine", "width": 7, "rail": 0.8, "max_grade": 5.4, "line": [[round(p[0], 6), round(p[1], 6)] for p in line], "sections": sections,
-         "tunnel": tunnel, "lakes": lakes, "houses": houses, **({"cable": cable} if cable else {}),
-         "source": "OpenStreetMap (© OpenStreetMap contributors, ODbL): the ways of national road DN7C joined into one drive over the pass, north to south; its tunnels, the lake, the cabins and the cable car are the map's too",
+         "tunnel": tunnel, "bridge": bridge, "streams": streams, "boulders": 9000, "lakes": lakes, "houses": houses, **({"cable": cable} if cable else {}),
+         "source": "OpenStreetMap (© OpenStreetMap contributors, ODbL): the ways of national road DN7C joined into one drive over the pass, north to south; its tunnels and bridges, the streams, the lake, the cabins and the cable car are the map's too",
          "note": "Heights are the open worldwide elevation tiles (about 30 m detail here), with the road's own rise and fall eased to a steady grade: the bends and the climb are real, the cuttings and banks beside the road are not surveyed. Barriers, tunnel linings and building looks are drawn by rule."}
     p = os.path.join(HERE, "tracks.json"); J = json.load(open(p)); J["k6"] = T
     json.dump(J, open(p, "w"), ensure_ascii=False, separators=(",", ":"))
-    print("k6: %.2f km, %d points, %d covered stretches, %d lakes, %d buildings, cable car: %s" % (cum[-1] / 1000, len(line), len(tunnel), len(lakes), len(houses), cable and cable["name"]))
+    print("k6: %.2f km, %d points, %d covered stretches, %d bridges, %d streams, %d lakes, %d buildings, cable car: %s" % (cum[-1] / 1000, len(line), len(tunnel), len(bridge), len(streams), len(lakes), len(houses), cable and cable["name"]))
 
 
 if __name__ == "__main__": main()

@@ -2219,8 +2219,23 @@ to Piscu Negru. It is listed under More with the circuits, but it is a public ro
   hits is where it was (`_rails`), so nothing about the driving changed.
 - **Bâlea Lac**: the mapped buildings are cabins with pale walls on a stone foot and steep red roofs (`_side`, when
   the trail is a road); the lake is the teal of the photo.
-- Not done: the streams and waterfalls, the pylons' cables beyond the one cable car, the viaduct arches, people and
-  parked cars at the top. The crag faces are colour and coarse shape only: up close the rock is still smooth.
+- **Streams and waterfalls** (owner, 2026-12-25: "Go ahead and build all that stuff now"): `transfagarasan.py`
+  takes every mapped stream and river within 500 m of the road (`streams`); the bake keeps the stretches clear of
+  the road's banks and writes a point every 3 m with the ground's height (`paved.streams`); `Track._streams` lays a
+  ribbon of water down each, teal where it runs quietly, white and wider where it falls more than about 1 in 4, with
+  a picture that slides downstream (still under `prefers-reduced-motion`). Cascada Bâlea and Cascada Capra are
+  simply the steepest stretches of their streams. Looks only: there is no wading and no spray.
+- **Viaducts**: the map's bridges on DN7C (`bridge`, 28 on this stretch). The 30 m survey cannot see the gully under
+  a bridge, so the bake cuts one by rule: down to 6 m under the deck mid-span, fading out 45 m either side of the
+  road (`gully`). The bank under the deck stands as a wall, both sides get a parapet, and `Track._spans` faces each
+  side that has a drop with a painted stone arcade (`paved.spans`: the gully floor's height each side). A mapped
+  bridge where the land stands above the road is left as plain road (20 of the 28 are built). The deck is still
+  solid ground: nothing drives under it.
+- **Boulders** (`boulders` in the entry, the number tried): the game's ordinary solid rocks, scattered beside the
+  road by rule, thick on bare rock and scree, a few in the high meadows and woods, none within 4.5 m of the road's
+  edge on any leg, under cover, on a bridge or by a building (2,732 placed).
+- Not done: people and parked cars at the top, spray at the falls, snow sheds as open galleries. The crag faces
+  are colour, coarse shape and boulders: there are no modelled cliffs.
 
 ## Night wheeling (`js/night.js`; Matt, 2026-12-24: night "like something you decide to turn on", and one gear card, not three)
 

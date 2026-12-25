@@ -98,6 +98,8 @@ export class Track {
     if (P.tunnel) for (const [s0, s1] of P.tunnel) this._tunnel(px, pz, ps, tx, tz, Y, n, s0, s1, HW);
     if (P.bores && view) for (const b of P.bores) this._lid(b, view, px, pz, tx, tz, Y);
     if (P.lakes) this._lakes(P.lakes);
+    if (P.spans && P.spans.length) this._spans(P.spans, px, pz, ps, tx, tz, Y, HW, RO);
+    if (P.streams && P.streams.length) this._streams(P.streams);
     if (P.cable) this._cable(P.cable, world);
     if (P.sea != null) this._sea(P.sea, world);
     if (P.pools) this._pools(P.pools, world);
@@ -107,6 +109,7 @@ export class Track {
   }
   update(dt, x, z) {
     if (this.street) this.street.update(dt, x, z);
+    if (this.flow) this.flow.offset.y = (this.flow.offset.y + dt * 0.55) % 1;      // the streams run
     if (this.lids) for (const l of this.lids) { let near = false; for (let k = 0; k < l.at.length && !near; k += 2) near = Math.hypot(l.at[k] - x, l.at[k + 1] - z) < 760; l.me.visible = near; }
   }
   // A tunnel: concrete walls just behind the barriers and a ceiling over the road, a lamp strip along each side of the
@@ -163,6 +166,60 @@ export class Track {
     const at = []; for (let k = 0; k < m; k += 8) at.push(px[b.i + k], pz[b.i + k]); (this.lids || (this.lids = [])).push({ me, at });
   }
   // The map's lakes beside the road: level water inside the mapped shore (the bake put the bed a little under it).
+  // A mapped bridge: the bake leaves the bank under it standing as a wall with the gully beyond. Each side is faced with
+  // a stone arcade from the parapet down to the gully floor (the arches are painted: dark openings under stone rings),
+  // and a stone shelf covers the top of the bank between the parapet and that face.
+  _spans(list, px, pz, ps, tx, tz, Y, HW, RO) {
+    let seed = 23; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const arch = canvas(256, 256, x => {
+      x.fillStyle = "#77746e"; x.fillRect(0, 0, 256, 256);
+      for (let r = 0; r < 12; r++) for (let c0 = -16 + (r % 2) * 12; c0 < 256;) { const w = 18 + R() * 22, v = 118 + R() * 56 | 0; x.fillStyle = "rgb(" + v + "," + (v - 3) + "," + (v - 9) + ")"; x.fillRect(c0 + 1, r * 21.4 + 1, w - 2, 19.4); c0 += w; }
+      x.fillStyle = "#0e1013"; x.beginPath(); x.moveTo(40, 256); x.lineTo(40, 128); x.arc(128, 128, 88, Math.PI, 0); x.lineTo(216, 256); x.closePath(); x.fill();
+      const gr = x.createLinearGradient(0, 40, 0, 256); gr.addColorStop(0, "rgba(60,62,60,.5)"); gr.addColorStop(0.5, "rgba(20,22,24,0)"); x.fillStyle = gr; x.beginPath(); x.moveTo(40, 256); x.lineTo(40, 128); x.arc(128, 128, 88, Math.PI, 0); x.lineTo(216, 256); x.closePath(); x.fill();
+      x.strokeStyle = "#a9a59c"; x.lineWidth = 12; x.beginPath(); x.arc(128, 128, 94, Math.PI, 0); x.stroke();
+      x.strokeStyle = "rgba(40,40,40,.5)"; x.lineWidth = 2; for (let a = 0; a <= 12; a++) { const t = Math.PI + a * Math.PI / 12; x.beginPath(); x.moveTo(128 + Math.cos(t) * 88, 128 + Math.sin(t) * 88); x.lineTo(128 + Math.cos(t) * 100, 128 + Math.sin(t) * 100); x.stroke(); }
+      x.fillStyle = "#8d8a83"; x.fillRect(0, 0, 256, 10);
+    });
+    arch.wrapS = THREE.RepeatWrapping;
+    const mat = new THREE.MeshStandardMaterial({ map: arch, roughness: 0.95, side: THREE.DoubleSide }), cap = new THREE.MeshStandardMaterial({ color: 0x8a877f, roughness: 0.95 }); this.mats.push(mat, cap);
+    const add = (pos, uv, idx, m) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); const me = new THREE.Mesh(g, m); me.receiveShadow = true; this.group.add(me); };
+    for (const sp of list) for (const sd of [-1, 1]) {
+      const ft = sd < 0 ? sp.l : sp.r, m = ft.length; let deep = 0; for (let k = 0; k < m; k++) deep = Math.max(deep, Y(sp.i + k) - ft[k] / 100);
+      if (deep < 2.2) continue;                                             // no gully on this side: plain bank
+      const len = ps[sp.i + m - 1] - ps[sp.i], bays = Math.max(1, Math.round(len / Math.max(7, deep * 1.5))), wp = [], wu = [], wi = [], cp = [], cu = [], ci = [];
+      for (let k = 0; k < m; k++) { const i = sp.i + k, hw = HW(i), y = Y(i), o0 = sd * (hw + RO + 0.4), o1 = sd * (hw + 3.15), end = Math.min(1, k / 2, (m - 1 - k) / 2);
+        const x0 = px[i] - tz[i] * o0, z0 = pz[i] + tx[i] * o0, x1 = px[i] - tz[i] * o1, z1 = pz[i] + tx[i] * o1, u = (ps[i] - ps[sp.i]) / len * bays, bot = Math.min(y - 0.4, y - deep * end - 0.8);
+        wp.push(x1, bot, z1, x1, y + 0.04, z1); wu.push(u, 0, u, 1); cp.push(x0, y + 0.04, z0, x1, y + 0.04, z1); cu.push(0, u, 1, u);
+        if (k) { const p = (k - 1) * 2, q = k * 2; wi.push(p, q, p + 1, p + 1, q, q + 1); if (sd > 0) ci.push(p, q, p + 1, p + 1, q, q + 1); else ci.push(p, p + 1, q, p + 1, q + 1, q); } }
+      add(wp, wu, wi, mat); add(cp, cu, ci, cap);
+    }
+  }
+
+  // The mapped streams: a ribbon of water down each, teal where it runs quietly and white where it falls. The picture on
+  // it slides downstream (js update), so a waterfall is seen to fall. Heights are the bake's (the ground at each point).
+  _streams(list) {
+    let seed = 41; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const tex = canvas(64, 256, x => { x.fillStyle = "#b9c4c8"; x.fillRect(0, 0, 64, 256); for (let i = 0; i < 150; i++) { const l = 10 + R() * 46, v = R(); x.fillStyle = v < 0.6 ? "rgba(255,255,255," + (0.25 + R() * 0.6) + ")" : "rgba(70,96,104," + (0.2 + R() * 0.3) + ")"; const xx = R() * 64, yy = R() * 256, w = 1 + R() * 3; x.fillRect(xx, yy, w, l); if (yy + l > 256) x.fillRect(xx, yy - 256, w, l); } });
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    if (!(typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches)) this.flow = tex;
+    const mat = new THREE.MeshStandardMaterial({ map: tex, vertexColors: true, roughness: 0.3, metalness: 0, envMapIntensity: 0.5, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); this.mats.push(mat);
+    const pos = [], uv = [], col = [], idx = [];
+    for (const st of list) {
+      const p = st.p, m = p.length / 3, hw = st.w / 2, v0 = pos.length / 3; let run = 0;
+      for (let j = 0; j < m; j++) {
+        const a = Math.max(0, j - 1), b = Math.min(m - 1, j + 1), x = p[j * 3] / 10, z = p[j * 3 + 1] / 10, y = p[j * 3 + 2] / 100;
+        let dx = (p[b * 3] - p[a * 3]) / 10, dz = (p[b * 3 + 1] - p[a * 3 + 1]) / 10; const l = Math.hypot(dx, dz) || 1, fall = Math.abs(p[b * 3 + 2] - p[a * 3 + 2]) / 100 / l; dx /= l; dz /= l;
+        const foam = Math.min(1, Math.max(0, (fall - 0.22) / 0.4)), end = Math.min(1, j / 2, (m - 1 - j) / 2), w = hw * (0.35 + 0.65 * end) * (1 + foam * 2.2), yy = y + 0.2 + foam * 0.25;
+        if (j) run += Math.hypot(x - p[j * 3 - 3] / 10, z - p[j * 3 - 2] / 10, y - p[j * 3 - 1] / 100);
+        pos.push(x - dz * w, yy, z + dx * w, x + dz * w, yy, z - dx * w); uv.push(0, -run / 7, 1, -run / 7);
+        const c = [0.2 + 0.78 * foam, 0.5 + 0.48 * foam, 0.52 + 0.48 * foam]; col.push(...c, ...c);
+        if (j) { const q = v0 + j * 2, o = q - 2; idx.push(o, q, o + 1, o + 1, q, q + 1); }
+      }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+    const me = new THREE.Mesh(g, mat); me.receiveShadow = true; this.group.add(me);
+  }
+
   _lakes(list) {
     const mat = new THREE.MeshStandardMaterial({ color: 0x1b8f8c, roughness: 0.3, metalness: 0, envMapIntensity: 0.4 }); this.mats.push(mat);
     const pos = [], idx = [];

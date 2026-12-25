@@ -551,6 +551,29 @@ def bake(tid):
             hgt *= max(edge, 0.3)
             rocks.append((px[i0] - tz_ / ln * dd, pz[i0] + tx_ / ln * dd, rad, hgt))
 
+    if road and T.get("boulders"):
+        # A mountain road: boulders and outcrops beside it, thick on bare rock and scree, a few in the high meadows and
+        # the woods, none within 4.5 m of the road's edge (any leg of it), under cover, on a bridge or by a building.
+        r2 = np.random.default_rng(4242); n_ = int(T["boulders"]); hw_ = T.get("width", 9) / 2
+        i0 = r2.integers(1, len(px) - 1, n_); sd_ = r2.choice([-1, 1], n_); dd = hw_ + 5 + 85 * r2.random(n_) ** 1.6
+        tx_ = px[i0 + 1] - px[i0 - 1]; tz_ = pz[i0 + 1] - pz[i0 - 1]; ln = np.hypot(tx_, tz_) + 1e-9
+        bx_ = px[i0] - tz_ / ln * dd * sd_; bz_ = pz[i0] + tx_ / ln * dd * sd_
+        dq, iq = tree.query(np.c_[bx_, bz_]); nd_ = ndvi_at(bx_, bz_); el_ = mid_bilinear(bx_, bz_)
+        up_ = smooth(T["treeline"][0], T["treeline"][1], el_) if T.get("treeline") else np.ones(n_)
+        keep = (dq > hw_ + 4.5) & (r2.random(n_) < np.where(nd_ <= 0.3, 0.95, 0.07 + 0.2 * up_))
+        cover_ = np.zeros(len(px), bool)
+        for ka, kb in tunnels: cover_[max(0, ka - 6):kb + 7] = True
+        for a_, b_ in T.get("bridge", []):
+            ka, kb = sorted(int(tree.query([tr.transform(*q)[0] - e_org, -(tr.transform(*q)[1] - n_org)])[1]) for q in (a_, b_)); cover_[max(0, ka - 8):kb + 9] = True
+        keep &= ~cover_[iq] & ~cover_[i0]
+        hp_ = [q for b_ in T.get("houses", []) for q in b_["p"]]
+        if hp_:
+            he, hn = tr.transform(*np.array(hp_).T); keep &= cKDTree(np.c_[np.asarray(he) - e_org, -(np.asarray(hn) - n_org)]).query(np.c_[bx_, bz_])[0] > 14
+        for lk in lakes:
+            q = np.array(lk["p"]); keep &= ~((bx_ > q[:, 0].min() - 6) & (bx_ < q[:, 0].max() + 6) & (bz_ > q[:, 1].min() - 6) & (bz_ < q[:, 1].max() + 6) & (el_ < lk["y"] + 1.0))
+        kind_ = r2.random(n_); rad = np.where(kind_ < 0.68, r2.uniform(0.35, 0.9, n_), np.where(kind_ < 0.95, r2.uniform(0.9, 1.9, n_), r2.uniform(2.0, 3.8, n_))); hgt = rad * r2.uniform(0.5, 0.9, n_)
+        for j in np.flatnonzero(keep): rocks.append((float(bx_[j]), float(bz_[j]), float(rad[j]), float(hgt[j])))
+        log("  boulders: %d beside the road" % keep.sum())
     waters = []
     ford = {}
     for kind, a, b, seed in zones:
@@ -640,7 +663,7 @@ def bake(tid):
         hc[:-1] += adj * 0.5; hc[1:] -= adj * 0.5
         hc = ndimage.gaussian_filter1d(hc, 1.0, mode="nearest")
     hgrad = np.gradient(hc, s)
-    bore = np.zeros(len(px), bool); bores = []; rails = None
+    bore = np.zeros(len(px), bool); bores = []; rails = None; span = np.zeros(len(px), bool); spans = []; stream_tree = None
     if road:
         # A tunnel with more than 7 m of mountain over it is bored: the ground keeps its own shape there and the road runs
         # in a slot wide enough that the lining hides its sides even where the ground is drawn coarsely, which js/track.js roofs over with the mountain's surface (`bores`).
@@ -656,12 +679,33 @@ def bake(tid):
             drop = ndimage.binary_opening(ndimage.binary_closing(drop, np.ones(41, bool)), np.ones(25, bool))
             rails |= bit * drop
         for ka, kb in tunnels: rails[ka:kb + 1] = 3
+        # a mapped bridge: the bank under it stands as a wall (js/track.js faces it with stone arches), a parapet on both sides
+        for a_, b_ in T.get("bridge", []):
+            ka, kb = sorted(int(tree.query([tr.transform(*q)[0] - e_org, -(tr.transform(*q)[1] - n_org)])[1]) for q in (a_, b_))
+            ka = max(0, ka - 2); kb = min(len(px) - 1, kb + 2)
+            if kb - ka < 8 or bore[ka:kb + 1].any() or any(ka <= t1 and kb >= t0 for t0, t1 in tunnels): continue
+            if spans and ka - spans[-1][1] < 6: spans[-1][1] = kb
+            else: spans.append([ka, kb])
+        for ka, kb in spans: span[ka:kb + 1] = True; rails[ka:kb + 1] = 3
     def natural(X, Z):
         # the ground as it would be with no road on it (the same figures raw() gives where there is no lidar)
         base = mid_bilinear(X, Z); rough = biome["rough"]
         synth = base + (fbm(X, Z, 23, 5) - 0.5) * 1.6 * rough + (fbm(X, Z, 5, 9) - 0.5) * 0.35 * rough
         return base + (synth - base) * smooth(0, 28, edge_dist(X, Z))
     nat_tiles = {}
+    # Under a mapped bridge there is a gully the 30 m survey cannot see. Where the land is not already well below the
+    # deck it is cut down to 6 m under it, deepest mid-span, fading out 45 m either side of the road (a rule, not a survey).
+    # A "bridge" where the land stands above the road is left as plain road.
+    gully = np.zeros(len(px), np.float32)
+    if spans:
+        hw_ = T.get("width", 9) / 2; kept = []
+        for ka, kb in spans:
+            ii = np.arange(ka, kb + 1); lo = np.minimum(*[natural((px[ii] - tz_[ii] * o)[None], (pz[ii] + tx_[ii] * o)[None])[0] for o in (-(hw_ + 3.2), hw_ + 3.2)])
+            drop = hc[ii] - lo
+            if np.median(drop) < -0.5: span[ka:kb + 1] = False; continue
+            gully[ii] = np.clip(6.0 - drop, 0, 6) * np.sin(np.pi * (ii - ka + 0.5) / len(ii)) ** 0.6; kept.append([ka, kb])
+        spans = kept
+    def gully_at(i_, d_): return gully[i_] * smooth(45, 6, d_) * smooth(hw_ + 1.7, hw_ + 3.0, d_) if spans else 0
     # a road whose width changes round the lap (`widths`), and a pit lane beside it (`pit`): its own line and heights,
     # easing from the lap's height where it leaves to the lap's height where it comes back
     half = np.full(len(px), T.get("width", 9) / 2)
@@ -700,13 +744,14 @@ def bake(tid):
         hcp = hc[i2].reshape(X.shape) + hgrad[i2].reshape(X.shape) * np.clip(along, -3, 3)
         fw = flatw[i2].reshape(X.shape)
         lim = 0.1 + np.maximum(d - fw, 0) * cross + np.maximum(d - fw - 2.3, 0) * 0.5
-        bz = bore[i2].reshape(X.shape); h_nat = h.copy() if bz.any() else None
+        bz = bore[i2].reshape(X.shape); h_nat = h.copy() if bz.any() else None; spn = span[i2].reshape(X.shape)
         # only where there is no lidar: measured ground is left exactly as surveyed
-        h = h + (hcp + np.clip(h - hcp, -lim, lim) - h) * smooth(8.1 + fw, 2.7 + fw, d) * (1 - wv) * ~bz
+        h = h + (hcp + np.clip(h - hcp, -lim, lim) - h) * smooth(8.1 + fw, 2.7 + fw, d) * (1 - wv) * ~(bz | spn)
         if paved:
             # the road and its verges lie on the line's own profile; the land comes up or down to meet them over 16 m
             hw = half[i2].reshape(X.shape)
-            h = h + (hcp - h) * (smooth(hw + 9, hw + 3, d) if street else np.where(bz, smooth(hw + 9.0, hw + 7.5, d), smooth(hw + 13, hw + 2.6, d)))
+            h = h + (hcp - h) * (smooth(hw + 9, hw + 3, d) if street else np.where(bz, smooth(hw + 9.0, hw + 7.5, d), np.where(spn, smooth(hw + 3.0, hw + 1.7, d), smooth(hw + 13, hw + 2.6, d))))
+            if spans: h = h - gully_at(i2.reshape(X.shape), d)
             if h_nat is not None: nat_tiles[(tx, tzz)] = np.where(bz & (d < hw + 9.1), h_nat, h).astype(np.float32)      # for the coarse ground: no slot
             if pit:
                 dp, ip = pit["tree"].query(np.c_[X.ravel(), Z.ravel()]); dp = dp.reshape(X.shape); yp = pit["y"][ip].reshape(X.shape)
@@ -931,8 +976,34 @@ def bake(tid):
             dq, iq = tree.query(q)
             if dq.min() < hw_ + 2.5 or dq.min() > 160 or bore[iq].any(): continue
             side.append({"k": "b", "h": b_["h"], "p": [[round(float(x), 1), round(float(z), 1)] for x, z in q]})
+        def foot(i, sd_):      # the ground at the foot of a bridge's wall, 3.2 m out from the road's edge
+            o = sd_ * (hw_ + 3.2); return float(natural(np.array([[px[i] - tz_[i] * o]]), np.array([[pz[i] + tx_[i] * o]]))[0, 0]) - float(gully[i]) * float(smooth(45, 6, hw_ + 3.2))
+        span_meta = []
+        for ka, kb in spans:
+            k = pidx[(pidx >= ka) & (pidx <= kb)]
+            if len(k) > 2: span_meta.append({"i": int(k[0] // step), "l": [int(round(foot(i, -1) * 100)) for i in k], "r": [int(round(foot(i, 1) * 100)) for i in k]})
+        # the streams: water laid down each mapped stream where it runs clear of the road's banks (under a bridge it
+        # comes right up to the wall), a point every 3 m with the ground's height there
+        stream_meta = []
+        for st in T.get("streams", []):
+            se, sn = tr.transform(*np.array(st["p"]).T); q = np.c_[np.asarray(se) - e_org, -(np.asarray(sn) - n_org)]
+            cs = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]
+            if cs[-1] < 12: continue
+            m_ = np.arange(0, cs[-1], 3.0); sx = np.interp(m_, cs, q[:, 0]); sz = np.interp(m_, cs, q[:, 1])
+            dq, iq = tree.query(np.c_[sx, sz])
+            ok = (dq < 650) & (edge_dist(sx[None], sz[None])[0] > 30) & np.where(span[iq], dq > hw_ + 3.4, dq > hw_ + 14) & ~bore[iq]
+            for lk in lakes:
+                lp = np.array(lk["p"]); x0_, z0_ = lp.T; x1_, z1_ = np.roll(lp, -1, axis=0).T      # inside the lake's shore: crossings of a ray
+                cr = ((z0_[None] > sz[:, None]) != (z1_[None] > sz[:, None])) & (sx[:, None] < (x1_ - x0_)[None] * (sz[:, None] - z0_[None]) / (z1_ - z0_ + 1e-12)[None] + x0_[None])
+                ok &= cr.sum(1) % 2 == 0
+            sy = natural(sx[None], sz[None])[0] - np.where(span[iq], gully_at(iq, dq), 0)
+            run = []
+            for j in range(len(m_) + 1):
+                if j < len(m_) and ok[j]: run.append(j); continue
+                if len(run) >= 4: stream_meta.append({"w": 3.4 if st.get("k") == "river" else 2.2, "p": [v for j2 in run for v in (int(round(sx[j2] * 10)), int(round(sz[j2] * 10)), int(round(sy[j2] * 100)))]})
+                run = []
         loc_ = lambda ll_: [[round(float(tr.transform(*q)[0] - e_org), 1), round(float(-(tr.transform(*q)[1] - n_org)), 1)] for q in ll_]
-        road_meta = {"road": True, "rails": "".join(map(str, rails[pidx])), "bores": [lid(a, b) for a, b in bores], "side": side, "lakes": lakes,
+        road_meta = {"road": True, "rails": "".join(map(str, rails[pidx])), "bores": [lid(a, b) for a, b in bores], "side": side, "lakes": lakes, "spans": span_meta, "streams": stream_meta,
                      **({"treeline": T["treeline"]} if T.get("treeline") else {}), **({"summer": True} if T.get("summer") else {}), **({"cable": {"line": loc_(T["cable"]["line"]), "pylons": loc_(T["cable"]["pylons"])}} if T.get("cable") else {})}
         log("  road: %d tunnels and sheds, %d bored (%s m), barriers on %.0f%% of the sides, %d buildings, %d lakes" % (len(tunnels), len(bores), ", ".join(str(b - a) for a, b in bores), 50 * np.mean((rails & 1) + (rails >> 1)), len(side), len(lakes)))
     meta = {
