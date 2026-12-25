@@ -46,3 +46,28 @@ export function advise(v, c) {
   if (c.stuckT > 5) return say("line", "Try another line: back up and take it a little to one side.");
   return null;
 }
+
+// The hairpins of a trail, once per trail: { s: metres along, r: how tight over the whole bend (m), apex: over its tightest 6 m }.
+export function hairpins(w) {
+  const o = {}, H = [], out = [], L = 16;
+  for (let s = 0; s <= w.length; s++) { w.pathAt(s, o); H.push(Math.atan2(o.hx, -o.hz)); }
+  for (let i = 1; i < H.length; i++) H[i] = H[i - 1] + Math.atan2(Math.sin(H[i] - H[i - 1]), Math.cos(H[i] - H[i - 1]));
+  for (let i = 0; i + L < H.length; i++) {
+    if (Math.abs(H[i + L] - H[i]) < 1.75) continue;
+    let k = i, at = i, most = 0;
+    for (; k + L < H.length && Math.abs(H[k + L] - H[k]) > 1.6; k++) { const q = Math.abs(H[k + L] - H[k]); if (q > most) { most = q; at = k; } }
+    let sharp = 0; for (let j = at; j + 6 <= at + L; j++) sharp = Math.max(sharp, Math.abs(H[j + 6] - H[j]));
+    out.push({ s: at + L / 2, r: L / most, apex: 6 / sharp }); i = k + L;
+  }
+  return out;
+}
+// What to do about the hairpin coming up, or null. A locked rig will not come round one; a long one needs turn assist.
+export function beforeBend(v, bend) {
+  const kit = v.kit, own = (v.a + v.b) / Math.tan(v.rig.steer * Math.PI / 180), tight = bend.r < 1.3 * own;      // own: how tight the rig turns unlocked
+  const rear = v.rearLock && !kit.rlAuto;
+  if (v.frontLock) return { do: "unlock", text: "Hairpin ahead. Unlock " + (rear ? "both axles" : "the front axle") + "% or the rig runs wide.", key: rear ? "F, R" : "F" };
+  if (rear) return { do: "unlock", text: "Hairpin ahead. Unlock the rear axle% to turn tighter.", key: "R" };
+  if (tight && kit.turn && !v.turnAssist && v.tc !== "2H") return { do: "assist", text: "Tight hairpin ahead. Turn assist% swings the tail round.", key: "N" };
+  if (bend.apex < 0.8 * own) return { do: "wide", text: "Switchback ahead. Swing wide before you turn, or stop and back up once." };
+  return null;
+}

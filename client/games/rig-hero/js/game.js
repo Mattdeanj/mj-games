@@ -7,7 +7,7 @@ import { MODES } from "./surfaces.js";
 import { TerrainView, PALETTES } from "./terrain-view.js";
 import { buildRig, loadRig } from "./rig-model.js";
 import { POD } from "./rigs.js";
-import { Coach } from "./coach.js";
+import { Coach, hairpins, beforeBend } from "./coach.js";
 import { Convoy, STRAP_REACH } from "./convoy.js";
 import { Jobs } from "./recovery-jobs.js";
 import { RemoteRig, pack, SEND_HZ } from "./remote.js";
@@ -63,7 +63,7 @@ export class Game {
     this.obNext = 0; this.obState = []; this.obTold = -1; this.obHelp = false; this.obIn = 0; this.obLane = 0;
     this.s = 0; this.pi = 0; this.stage = -1; this.checkS = 0; this.cam = 0; this.camYaw = 0; this.camPitch = 0; this.drag = null; this.orbit = 0; this.orbitT = 0;
     this.uses = { "traction-boards": 3, shovel: 3, "spare-tire": 1, "zip-ties": 1, "rooftop-tent": 1, "tow-strap": this.gear.has("tow-strap") ? 1 : 0 };
-    this.coach = new Coach(); this.hintCool = 0; this.busy = 0; this.busyWhat = ""; this.drone = 0; this.acc = 0; this.offT = 0; this.stageResets = 0; this.stageLog = [];
+    this.coach = new Coach(); this.bends = null; this.bendN = 0; this.bendTold = 0; this.hintCool = 0; this.busy = 0; this.busyWhat = ""; this.drone = 0; this.acc = 0; this.offT = 0; this.stageResets = 0; this.stageLog = [];
     this._frame = this._frame.bind(this);
   }
 
@@ -125,6 +125,7 @@ export class Game {
     if (this.drag) this.drag.ui();
     if (this.arena) this.arena.ui();
     if (this.rig.rearSteer) rearSteerKey(this);
+    if (!meta.city && !meta.paved && !meta.drag && !meta.arena && !meta.free) this.bends = hairpins(world);
     if (meta.free) { this.play = new Playground(this); rubberOn(this.play.road, this.tracks); }      // a place to roam: no trail end, its own keys (js/playground.js)
     if (this.rig.bond || this.rig.jet || this.rig.rocket || this.rig.time || this.gear.has("thrusters")) this.gadgets = new Gadgets(this);
     if (this.rig.alive) this.alive = new Alive(this.model, veh, this.rig);        // the living race car's eyes and mouth
@@ -163,6 +164,7 @@ export class Game {
     // with a convoy rig the two start a few lengths apart, the leader in front
     if (c && !c.remote && !c.isJob && c.mode !== "lead" && !keepConvoy) s = Math.max(s, 12);
     this.veh.winch = null; this.veh.strap = null; this.veh.push = null; this.aim = false; w.boards.length = 0; this.railIn = undefined;
+    this.bendN = 0;
     s = setDown(w, this.veh, s, way); w.pathAt(s, o);      // tried out, and settled on its springs
     if (c && !c.remote && !keepConvoy) c.mode === "lead" ? c.place(s + 13, 1) : c.place(s - 11, -1);
     this.pi = w.nearestOnPath(o.x, o.z); this.s = w.ns; this.camYaw = this.veh.heading();
@@ -365,7 +367,15 @@ export class Game {
     else if (this.coach.stuck > 1.2) {
       const a = this.coach.next(v, { drive: inp.drive, has: id => this.gear.has(id) && (this.uses[id] === undefined || this.uses[id] > 0), boards: this.world.boards.length });
       if (a) msg = a.text.replace("%", a.key ? K(a.key) : "");
-    } else if (v.wade > 0.45 && v.speed > 3.5 && !v.snorkel) msg = "Slow down in deep water or the engine will swallow it.";
+    } else if (this.bends && off < 5 && v.fwdSpeed > 0.5) {
+      while (this.bendN < this.bends.length && this.bends[this.bendN].s < this.s + 3) this.bendN++;
+      const b = this.bends[this.bendN];
+      if (b && b.s - this.s < 16 + v.fwdSpeed * 3) {
+        const a = beforeBend(v, b); this.bendN++;      // once a bend; the tips for a tight one only a few times a drive
+        if (a && (/^unlock/.test(a.do) || this.bendTold++ < 4)) msg = a.text.replace("%", a.key ? K(a.key) : "");
+      }
+    }
+    if (!msg && v.wade > 0.45 && v.speed > 3.5 && !v.snorkel) msg = "Slow down in deep water or the engine will swallow it.";
     if (msg) { h.say(msg, 5); this.hintCool = 6; }
   }
 

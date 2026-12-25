@@ -2446,3 +2446,21 @@ and when stuck does exactly what the hint says, a second and a half after it sho
 - The order is in `advise()`. `COACH=<file> node tests/coach.mjs <rig> <trails>` tries another one; `V=1` lists every place.
 - Found on the way: the first picture can carry a time from before `start()` ran, so the game's clock began behind and the rig stood
   dead on the gas until it caught up (0.6 s on the slow test machine; not measured on a phone). Time can no longer run backwards (`Game._frame`).
+
+## Hairpins (hourly run 24, 2026-12-25)
+
+The made-up player of `tests/coach.mjs` went off the edge at the same switchbacks on Black Bear Pass in every rig. All 126 hairpins on the 23 trails were then
+driven with a Wrangler, a Jimny and an F-150 Raptor R. Unlocked in 4H, 37, 26 and 45 were not made cleanly; with both lockers in, 123 or 124.
+
+- **Turn assist did next to nothing.** It let go whenever the pedal was off, so at 1.5 m/s the Wrangler's circle went from 10.2 m to 10.1. It now holds on for
+  0.6 s between dabs (`PIVOT_HOLD`) and the tail steps out further (`PIVOT_TAIL`): 7.0 m, Jimny 7.5 to 4.8, Raptor R 13.2 to 9.0, about a third less.
+  Fox News gives Ford's system about 40 percent.
+- **Down a steep grade in low range the wheel did nothing.** Engine braking could take all the grip the tyres had: on a 25% grade, dabbing the pedal at full
+  lock, the Wrangler had turned 2 degrees after 6 seconds. With the wheel held over on even ground (`held`), it leaves half the grip for turning (`EB_TURN`): 57 degrees in
+  8 m. Driving straight, up on rocks and in every short correction it is as before.
+- **A hint before each hairpin** (`hairpins()` and `beforeBend()` in `js/coach.js`): unlock, if a locker is in; otherwise, for a bend tight for this rig, turn assist, or
+  for a switchback too sharp to make in one go, swing wide or back up. Those two at most four times a drive. With the lockers left in the test driver makes 0 or 1 of 47 on
+  three trails; doing what the hint says, about 30. The rest are the switchbacks that turn 90 degrees in 4 m, which take a three-point turn in life too.
+- **Tried and left out:** a tighter circle with the lockers in. It is 43 m across for a Wrangler with both in (10 m open; an older note here says 16 to 18). Every version
+  that narrowed it moved two to twelve rated obstacles off their grade, because a locked rig holds its line there by the same force. It is on the backlog.
+- Check: `node tests/hairpins.mjs`.
