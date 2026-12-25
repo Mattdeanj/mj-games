@@ -14,7 +14,7 @@ for (const id of ids) {
   for (const ob of w.obstacles) spots.push([Math.max(0, ob.s0 - 9), -1, ob.name], [Math.max(0, ob.s0 - 10), -1, ob.name]);
   for (let s = 15; s < w.length - 15; s += STEP) spots.push([s, 0, ""]);
   for (const rig of ["jeep-wrangler-jl", "suzuki-jimny", "willys-mb"]) for (const [s, way, name] of spots) {
-    n++; const mk = () => new Vehicle(RIG[rig], [], w, { rockMu: w.meta.biome === "slickrock" ? 1.16 : 1 });
+    n++; if (w.restore) w.restore(); const mk = () => new Vehicle(RIG[rig], [], w, { rockMu: w.meta.biome === "slickrock" ? 1.16 : 1 });
     const a = mk(); w.pathAt(s, o); a.place(o.x, o.z, Math.atan2(o.hx, -o.hz)); if (stands(a, 270)) lit++;
     const v = mk(), t0 = performance.now(), at = setDown(w, v, s, way); slow = Math.max(slow, performance.now() - t0); worst = Math.max(worst, Math.abs(at - s));
     const how = stands(v, 180); if (how || (way < 0 && at > s)) bad.push(rig + " at " + s.toFixed(0) + " m" + (name ? " (" + name + ")" : "") + " " + (how || "moved into the obstacle"));

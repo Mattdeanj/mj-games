@@ -995,6 +995,10 @@ file, in the form `bake.py` writes a surveyed trail, and adds its line to `data/
   circuits' top speed. `meta.play.spots` is the Go to list; a spot with `ex`, `ez` is an obstacle, conquered by driving
   from its start to its end without Set upright (kept in the logbook under `p1`). Laps of the oval are timed from the
   line while the rig stays on the road; the best per rig is `save.playLap`.
+- **Past the trail scale** (owner, 2026-12-25: "The playground should have trails and stuff that is past 5 in difficulty").
+  The wheel and axle physics (PR 33) made crawling harder and the sizes were left alone, so Widowmaker and Stairway are now
+  rated 6: a built Wrangler on 40s gets up them 0 and 3 times in 5, Grave Digger 5 in 5 (Widowmaker also goes on 66s). Big
+  Kahuna wants sand tires. Do not shrink the Playground when the trails are regraded. The figures below are from before.
 - How hard it is, and how that is checked (regraded 2026-12-24 evening): `node tests/playground.mjs` ("Playground check
   passed.", 45 s) drives every obstacle. A stock Jimny on open diffs gets through 4 of 13, a built Wrangler 11 of 13 (it
   wants a snorkel for Gator Hole and a full-pedal run for Avalanche Chute). The five fives, all rock, follow the owner's

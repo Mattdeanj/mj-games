@@ -215,15 +215,16 @@ const water = [
   { x: BOG.x, z: BOG.z, rx: BOG.rx * 0.8, rz: BOG.rz * 0.8, rot: 0, level: BOG.level }
 ];
 // Places on the Go to list. hd is the way the rig faces (0 north, quarter turn east). One with an end (ex, ez) is an
-// obstacle: reach the end from the start without help and it is conquered. rating is diamonds, as on the trails.
+// obstacle: reach the end from the start without help and it is conquered. rating is diamonds, as on the trails; a 6 is past the trail
+// scale (owner's ask: the Playground has things harder than any 5). A built rig on 40s is beaten or lucky there.
 const N0 = 0, E0 = Math.PI / 2, S0 = Math.PI, W0 = -Math.PI / 2;
 const spots = [
   { id: "oval", name: "The oval", x: -100, z: R, hd: E0, note: "One mile, banked 14 degrees in the turns. Laps are timed from the line." },
   { id: "camp", name: "Camp", x: 0, z: 14, hd: N0, note: "The middle of everything." },
-  { id: "widow", name: "Widowmaker", kind: "waterfall", rating: 5, x: LANE1, z: 84, hd: N0, ex: LANE1, ez: 24, note: "Offset holes, then two ledges in a row, each over 110 cm. Bring 40s and a lift." },
+  { id: "widow", name: "Widowmaker", kind: "waterfall", rating: 6, x: LANE1, z: 84, hd: N0, ex: LANE1, ez: 24, note: "Offset holes, then two ledges in a row, each over 110 cm. Past the trail scale: 40s with a lift are not enough. Bring 66s, or Grave Digger." },
   { id: "vise", name: "The Vise", kind: "notch", rating: 5, x: LANE1, z: -10, hd: N0, ex: LANE1, ez: -84, note: "A 34 m notch cut in the rock, its walls bulging in turn, and a 110 cm ledge to climb out of it. Bring 37s or bigger." },
   { id: "sister", name: "Twisted Sister", kind: "slab", rating: 5, x: LANE2, z: 90, hd: N0, ex: LANE2, ez: 8, note: "A slab that leans the rig hard to the right for 24 m, then 26 m of holes that hang a wheel, then a ledge." },
-  { id: "stairs", name: "Stairway", kind: "ledges", rating: 5, x: LANE2, z: 1, hd: N0, ex: LANE2, ez: -62, note: "Eight ledges up a rock ramp, the tallest 112 cm. A steep slide down the far side." },
+  { id: "stairs", name: "Stairway", kind: "ledges", rating: 6, x: LANE2, z: 1, hd: N0, ex: LANE2, ez: -62, note: "Eight ledges up a rock ramp, the tallest 112 cm. Past the trail scale: 40s with a lift need the right line. A steep slide down the far side." },
   { id: "pit", name: "The Cauldron", kind: "pit", rating: 4, x: PIT.x, z: 82, hd: N0, ex: PIT.x, ez: 36, note: "A rock bowl over 4 m deep. Dropping in is easy; the walls are 40 degrees, and steeper on the east." },
   { id: "boulders", name: "Boulder Alley", kind: "boulders", rating: 5, x: -95, z: 2, hd: N0, ex: -95, ez: -90, note: "76 m of boulders up to a metre tall with no clear line. Pick each tyre's rock." },
   { id: "fin", name: "The Whaleback", kind: "climb", rating: 3, x: -92, z: 44, hd: E0, ex: -30, ez: 44, note: "A rock fin. 25 degrees up at this end; every metre north is steeper." },
@@ -231,7 +232,7 @@ const spots = [
   { id: "bog", name: "Hog Wallow", kind: "bog", rating: 3, x: -46, z: -66, hd: E0, ex: 46, ez: -66, note: "70 m of mud with ruts and three deep holes. Momentum, and do not stop." },
   { id: "pond", name: "Gator Hole", kind: "creek", rating: 4, x: -42, z: 68, hd: E0, ex: 42, ez: 68, note: "A pond over a metre deep in the middle, with rocks on its bed. Straight through wants a snorkel; the edges are shallower." },
   { id: "dunes", name: "Little Sahara", x: 50, z: -40, hd: E0, note: "A dune field: gentle up the windward side, a slip face down the other." },
-  { id: "kahuna", name: "Big Kahuna", kind: "wash", rating: 3, x: 62, z: 6, hd: E0, ex: DUNE.x, ez: DUNE.z, note: "A 16 m dune, 34 degrees of soft sand on every side. Air down and carry speed to the top." },
+  { id: "kahuna", name: "Big Kahuna", kind: "wash", rating: 3, x: 62, z: 6, hd: E0, ex: DUNE.x, ez: DUNE.z, note: "A 16 m dune, 34 degrees of soft sand on every side. Fit sand tires, air down and carry speed to the top." },
   { id: "tables", name: "Tabletops", x: 214, z: 92, hd: N0, note: "Three tabletop jumps in a row, 2 m tall." },
   { id: "moon", name: "Moon Shot", x: 252, z: 100, hd: N0, note: "A kicker, a 16 m gap and a landing ramp. About 35 mph clears it." },
   { id: "whoops", name: "The Whoops", x: 288, z: 72, hd: N0, note: "110 m of whoops. Fast enough and the rig skims the tops." },

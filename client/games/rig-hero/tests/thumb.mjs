@@ -9,7 +9,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? "ok   " : "FAIL ") + m); if
 const RUN = 43, w = await loadWorld("k3"), old = { land: () => 0, slide: x => Math.max(-1, Math.min(1, x)) }, now = { land: landing, slide: slideFrom };
 // thumb(k) is where it is in px from the middle, frame by frame; null is lifted
 function drive(id, mph, map, thumb, secs) {
-  const v = new Vehicle(RIG[id], new Set(), w, { rockMu: 1 }), o = w.pathAt(150, {}); v.place(o.x, o.z, Math.atan2(o.hx, -o.hz)); v.setTC(mph < 10 ? "4H" : "2H");
+  if (w.restore) w.restore(); const v = new Vehicle(RIG[id], new Set(), w, { rockMu: 1 }), o = w.pathAt(150, {}); v.place(o.x, o.z, Math.atan2(o.hx, -o.hz)); v.setTC(mph < 10 ? "4H" : "2H");
   const I = new Input(), inp = { brake: 0, reverse: false, handbrake: false }; for (let n = 0; n < 3000 && v.fwdSpeed * 2.237 < mph; n++) v.step(1 / 60, { ...inp, drive: mph < 10 ? 0.12 : 1, steer: 0 });
   const h = v.heading(), x = v.p[0], z = v.p[2]; let off = 0, was = null, side = 0;
   for (let k = 0; k < secs * 60; k++) { const px = thumb(k); if (px !== null && was === null) off = map.land(px / RUN); was = px; const s = px === null ? 0 : map.slide(px / RUN, off); I.touch.steer = Math.abs(s) < 0.05 ? 0 : s;

@@ -12,7 +12,8 @@ const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-m
 function rnd(seed) { let s = seed >>> 0 || 1; return () => { s = Math.imul(s ^ (s >>> 15), 2246822507) ^ Math.imul(s ^ (s >>> 13), 3266489909); s ^= s >>> 16; return (s >>> 0) / 4294967296; }; }
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const lapTime = t => Math.floor(t / 60) + ":" + (t % 60 < 10 ? "0" : "") + (t % 60).toFixed(2);
-const pips = n => "◆".repeat(n) + "◇".repeat(5 - n);
+const level = n => "Difficulty " + n + (n > 5 ? ", past the trail scale" : " of 5");
+const pips = n => "◆".repeat(n) + "◇".repeat(Math.max(0, 5 - n));
 // Things to tick off, listed under the places on the Go to list.
 const GOALS = [["lap50", "Lap the oval in under 50 seconds"], ["moon", "Clear the Moon Shot gap and land it"], ["kahuna", "Summit Big Kahuna on street pressure"], ["wall", "Conquer The Wall"],
   ["five", "Conquer every five-diamond obstacle"], ["jump", "Jump 150 feet off the mega ramp"], ["rti", "Score 600 on the flex ramp"], ["steps", "Climb 5 steps of the pyramid"],
@@ -419,7 +420,7 @@ export class Playground {
     this.list(false); this._put(s.x, s.z, s.hd); this.armed = s.ex != null ? s : null; this.away.delete(s.id); this.cur = {};
     if (s.id === "teeter") { this.tt.s = 1 / 7; this.plank.rotation.x = Math.atan(1 / 7); }
     if (s.id === "crush") for (const c of this.cars) { c.q = 0; c.grp.scale.y = 1; }
-    g.hud.flash(s.name, s.rating ? "Difficulty " + s.rating + " of 5" : "The Playground"); g.hud.say(g._obNote(s), 7); g.hud.sync(); g.sound.click();
+    g.hud.flash(s.name, s.rating ? level(s.rating) : "The Playground"); g.hud.say(g._obNote(s), 7); g.hud.sync(); g.sound.click();
   }
   // "Back to trail" here: back to the start of the obstacle the rig is in, else upright where it stands (out of deep water).
   reset() {
@@ -456,7 +457,7 @@ export class Playground {
       if (d > 14) this.away.add(s.id);
       else if (d < 7 && !this.armed && this.away.has(s.id)) {
         this.away.delete(s.id); this.armed = s;
-        hud.flash(s.name, "Difficulty " + s.rating + " of 5"); hud.say(g._obNote(s), 8);
+        hud.flash(s.name, level(s.rating)); hud.say(g._obNote(s), 8);
       }
     }
     const a = this.armed;
@@ -467,7 +468,7 @@ export class Playground {
         if (g.app.conquer) g.app.conquer(g.trailId, a.name, g.rig.id, g.ci || (g.ci = rigStats(g.rig, [...g.gear]).score));
         if (g.net) g.net.event("conquer", { text: a.name });
         if (a.id === "wall") this._goal("wall"); if (a.id === "kahuna" && v.pressure === 0) this._goal("kahuna");
-        { const lg = ((g.app.save || {}).log || {})[g.trailId]; if (lg && this.spots.every(q => q.rating !== 5 || lg.clean[q.name])) this._goal("five"); }
+        { const lg = ((g.app.save || {}).log || {})[g.trailId]; if (lg && this.spots.every(q => q.rating < 5 || lg.clean[q.name])) this._goal("five"); }
       } else if (Math.hypot(a.x - x, a.z - z) + dEnd > len + 44) this.armed = null;      // drove off somewhere else
     }
     this._scores(dt);
