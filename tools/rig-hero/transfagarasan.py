@@ -91,13 +91,15 @@ def main():
         if t.get("waterway") not in ("stream", "river") or t.get("tunnel") or any(n not in nodes for n in nd): continue
         pts = [[round(nodes[n][0], 6), round(nodes[n][1], 6)] for n in nd]
         if min(min(dist(p, q) for q in line[::3]) for p in pts[::2] + pts[-1:]) < 500: streams.append({"k": t["waterway"], "p": pts, **({"name": t["name"]} if t.get("name") else {})})
+    # the named waterfalls: where the game stands a rock step in the stream for the water to fall over
+    falls = [{"name": t["name"], "p": [round(lon, 6), round(lat, 6)]} for k, (lon, lat, t) in nodes.items() if t.get("waterway") == "waterfall" and t.get("name") and t.get("tourism") and near((lon, lat), 400)]
     cable = None
     for k, (nd, t) in ways.items():
         if t.get("aerialway") == "cable_car" and all(n in nodes for n in nd):
             cable = {"name": t.get("name"), "line": [list(nodes[n][:2]) for n in nd], "pylons": [list(nodes[n][:2]) for n in nd[1:-1] if nodes[n][2].get("aerialway") == "pylon"]}
     T = {"name": "Transfăgărășan", "state": "TRK", "difficulty": 3, "stages": [], "paved": True, "road": True, "open": True, "pass": True, "ease": 60, "treeline": [1600, 1780], "crags": 70, "summer": True, "lidar": False, "obstacles": False,
          "biome": "alpine", "width": 7, "rail": 0.8, "max_grade": 5.4, "line": [[round(p[0], 6), round(p[1], 6)] for p in line], "sections": sections,
-         "tunnel": tunnel, "bridge": bridge, "streams": streams, "boulders": 9000, "lakes": lakes, "houses": houses, **({"cable": cable} if cable else {}),
+         "tunnel": tunnel, "bridge": bridge, "streams": streams, "falls": falls, "boulders": 9000, "lakes": lakes, "houses": houses, **({"cable": cable} if cable else {}),
          "source": "OpenStreetMap (© OpenStreetMap contributors, ODbL): the ways of national road DN7C joined into one drive over the pass, north to south; its tunnels and bridges, the streams, the lake, the cabins and the cable car are the map's too",
          "note": "Heights are the open worldwide elevation tiles (about 30 m detail here), with the road's own rise and fall eased to a steady grade: the bends and the climb are real, the cuttings and banks beside the road are not surveyed. Barriers, tunnel linings and building looks are drawn by rule."}
     p = os.path.join(HERE, "tracks.json"); J = json.load(open(p)); J["k6"] = T
