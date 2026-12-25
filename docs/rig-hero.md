@@ -2219,12 +2219,18 @@ to Piscu Negru. It is listed under More with the circuits, but it is a public ro
   hits is where it was (`_rails`), so nothing about the driving changed.
 - **Bâlea Lac**: the mapped buildings are cabins with pale walls on a stone foot and steep red roofs (`_side`, when
   the trail is a road); the lake is the teal of the photo.
-- **Streams and waterfalls** (owner, 2026-12-25: "Go ahead and build all that stuff now"): `transfagarasan.py`
-  takes every mapped stream and river within 500 m of the road (`streams`); the bake keeps the stretches clear of
-  the road's banks and writes a point every 3 m with the ground's height (`paved.streams`); `Track._streams` lays a
-  ribbon of water down each, teal where it runs quietly, white and wider where it falls more than about 1 in 4, with
-  a picture that slides downstream (still under `prefers-reduced-motion`). Cascada Bâlea and Cascada Capra are
-  simply the steepest stretches of their streams. Looks only: there is no wading and no spray.
+- **Streams** (owner, 2026-12-25: "Go ahead and build all that stuff now"): `transfagarasan.py` takes every mapped
+  stream and river within 500 m of the road (`streams`); the bake keeps the stretches clear of the road's banks and
+  writes a point every 1.5 m with the ground's height (`paved.streams`); `Track._streams` lays a soft-edged ribbon
+  of water down each, teal where it runs quietly, whiter where it runs steep, with a picture that slides downstream
+  (still under `prefers-reduced-motion`). Looks only: there is no wading.
+- **The two named waterfalls** (owner, same day, of the first try: "Double check your waterfall, looks a little off").
+  The first try only whitened the steepest stretch of a stream: a flat white board on a slope, and not where the
+  map puts Cascada Bâlea. Now the mapped waterfall nodes are used (`falls`): at each, the bake gathers the stream's
+  drop over 80 m into one rock step (`fall_shift`: 34 m at Cascada Bâlea, 39 m at Cascada Capra; the real Bâlea
+  fall is 60 m), moved up the stream where needed to stand 55 m clear of the road, and paints the step as wet rock.
+  `Track._falls` hangs three ragged veils of falling water over it, narrow at the lip and spreading as they drop,
+  with a foam pool and standing spray at the foot. The step is a rule: the 30 m survey shows only a slope there.
 - **Viaducts**: the map's bridges on DN7C (`bridge`, 28 on this stretch). The 30 m survey cannot see the gully under
   a bridge, so the bake cuts one by rule: down to 6 m under the deck mid-span, fading out 45 m either side of the
   road (`gully`). The bank under the deck stands as a wall, both sides get a parapet, and `Track._spans` faces each

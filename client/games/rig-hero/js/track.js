@@ -100,6 +100,7 @@ export class Track {
     if (P.lakes) this._lakes(P.lakes);
     if (P.spans && P.spans.length) this._spans(P.spans, px, pz, ps, tx, tz, Y, HW, RO);
     if (P.streams && P.streams.length) this._streams(P.streams);
+    if (P.falls && P.falls.length) this._falls(P.falls);
     if (P.cable) this._cable(P.cable, world);
     if (P.sea != null) this._sea(P.sea, world);
     if (P.pools) this._pools(P.pools, world);
@@ -109,7 +110,7 @@ export class Track {
   }
   update(dt, x, z) {
     if (this.street) this.street.update(dt, x, z);
-    if (this.flow) this.flow.offset.y = (this.flow.offset.y + dt * 0.55) % 1;      // the streams run
+    if (this.flows) for (const f of this.flows) f[0].offset.y = (f[0].offset.y + dt * f[1]) % 1;      // the streams run and the falls fall
     if (this.lids) for (const l of this.lids) { let near = false; for (let k = 0; k < l.at.length && !near; k += 2) near = Math.hypot(l.at[k] - x, l.at[k + 1] - z) < 760; l.me.visible = near; }
   }
   // A tunnel: concrete walls just behind the barriers and a ceiling over the road, a lamp strip along each side of the
@@ -195,29 +196,65 @@ export class Track {
     }
   }
 
-  // The mapped streams: a ribbon of water down each, teal where it runs quietly and white where it falls. The picture on
+  // The mapped streams: a ribbon of water down each, teal where it runs quietly and whiter where it runs steep. The picture on
   // it slides downstream (js update), so a waterfall is seen to fall. Heights are the bake's (the ground at each point).
   _streams(list) {
     let seed = 41; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    const tex = canvas(64, 256, x => { x.fillStyle = "#b9c4c8"; x.fillRect(0, 0, 64, 256); for (let i = 0; i < 150; i++) { const l = 10 + R() * 46, v = R(); x.fillStyle = v < 0.6 ? "rgba(255,255,255," + (0.25 + R() * 0.6) + ")" : "rgba(70,96,104," + (0.2 + R() * 0.3) + ")"; const xx = R() * 64, yy = R() * 256, w = 1 + R() * 3; x.fillRect(xx, yy, w, l); if (yy + l > 256) x.fillRect(xx, yy - 256, w, l); } });
-    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    if (!(typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches)) this.flow = tex;
-    const mat = new THREE.MeshStandardMaterial({ map: tex, vertexColors: true, roughness: 0.3, metalness: 0, envMapIntensity: 0.5, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); this.mats.push(mat);
+    const tex = canvas(64, 256, x => { x.fillStyle = "#b9c4c8"; x.fillRect(0, 0, 64, 256); x.globalCompositeOperation = "source-over"; for (let i = 0; i < 150; i++) { const l = 10 + R() * 46, v = R(); x.fillStyle = v < 0.6 ? "rgba(255,255,255," + (0.25 + R() * 0.6) + ")" : "rgba(70,96,104," + (0.2 + R() * 0.3) + ")"; const xx = R() * 64, yy = R() * 256, w = 1 + R() * 3; x.fillRect(xx, yy, w, l); if (yy + l > 256) x.fillRect(xx, yy - 256, w, l); }
+      // the water thins out to nothing at each bank, so a stream has no hard edge
+      x.globalCompositeOperation = "destination-in"; const gr = x.createLinearGradient(0, 0, 64, 0); gr.addColorStop(0, "rgba(0,0,0,0)"); gr.addColorStop(0.3, "rgba(0,0,0,1)"); gr.addColorStop(0.7, "rgba(0,0,0,1)"); gr.addColorStop(1, "rgba(0,0,0,0)"); x.fillStyle = gr; x.fillRect(0, 0, 64, 256); });
+    tex.wrapT = THREE.RepeatWrapping;
+    if (!(typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches)) (this.flows || (this.flows = [])).push([tex, 0.55]);
+    const mat = new THREE.MeshStandardMaterial({ map: tex, vertexColors: true, roughness: 0.3, metalness: 0, envMapIntensity: 0.5, side: THREE.DoubleSide, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); this.mats.push(mat);
     const pos = [], uv = [], col = [], idx = [];
     for (const st of list) {
       const p = st.p, m = p.length / 3, hw = st.w / 2, v0 = pos.length / 3; let run = 0;
       for (let j = 0; j < m; j++) {
-        const a = Math.max(0, j - 1), b = Math.min(m - 1, j + 1), x = p[j * 3] / 10, z = p[j * 3 + 1] / 10, y = p[j * 3 + 2] / 100;
-        let dx = (p[b * 3] - p[a * 3]) / 10, dz = (p[b * 3 + 1] - p[a * 3 + 1]) / 10; const l = Math.hypot(dx, dz) || 1, fall = Math.abs(p[b * 3 + 2] - p[a * 3 + 2]) / 100 / l; dx /= l; dz /= l;
-        const foam = Math.min(1, Math.max(0, (fall - 0.22) / 0.4)), end = Math.min(1, j / 2, (m - 1 - j) / 2), w = hw * (0.35 + 0.65 * end) * (1 + foam * 2.2), yy = y + 0.2 + foam * 0.25;
+        const a = Math.max(0, j - 2), b = Math.min(m - 1, j + 2), x = p[j * 3] / 10, z = p[j * 3 + 1] / 10, y = p[j * 3 + 2] / 100;
+        let dx = (p[b * 3] - p[a * 3]) / 10, dz = (p[b * 3 + 1] - p[a * 3 + 1]) / 10; const l = Math.hypot(dx, dz) || 1, dy = (p[b * 3 + 2] - p[a * 3 + 2]) / 100, fall = Math.abs(dy) / l, out = dy < 0 ? 1 : -1; dx /= l; dz /= l;
+        const foam = Math.min(1, Math.max(0, (fall - 0.22) / 0.4)), end = Math.min(1, j / 2, (m - 1 - j) / 2), w = hw * 1.5 * (0.35 + 0.65 * end), yy = y + 0.2 + foam * 0.25;
         if (j) run += Math.hypot(x - p[j * 3 - 3] / 10, z - p[j * 3 - 2] / 10, y - p[j * 3 - 1] / 100);
-        pos.push(x - dz * w, yy, z + dx * w, x + dz * w, yy, z - dx * w); uv.push(0, -run / 7, 1, -run / 7);
-        const c = [0.2 + 0.78 * foam, 0.5 + 0.48 * foam, 0.52 + 0.48 * foam]; col.push(...c, ...c);
+        const ox = dx * out * foam * 0.9, oz = dz * out * foam * 0.9;      // falling water stands off the rock
+        pos.push(x - dz * w + ox, yy, z + dx * w + oz, x + dz * w + ox, yy, z - dx * w + oz); uv.push(0, -run / 7, 1, -run / 7);
+        const wh = foam * 0.6, c = [0.2 + 0.78 * wh, 0.5 + 0.48 * wh, 0.52 + 0.48 * wh];      // white water on a steep run; the named falls are _falls col.push(...c, ...c);
         if (j) { const q = v0 + j * 2, o = q - 2; idx.push(o, q, o + 1, o + 1, q, q + 1); }
       }
     }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
     const me = new THREE.Mesh(g, mat); me.receiveShadow = true; this.group.add(me);
+  }
+
+  // A named waterfall. The bake stands a rock step in the stream there; over it falls water in three ragged veils that
+  // leave the lip narrow, spread and lean out as they drop, and end in a pool of foam with spray standing over it.
+  _falls(list) {
+    let seed = 57; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const veil = canvas(128, 512, x => {
+      for (let i = 0; i < 420; i++) { const l = 30 + R() * 150, xx = 10 + R() * 108, yy = R() * 512, w = 1.5 + R() * 5; x.fillStyle = "rgba(255,255,255," + (0.12 + R() * 0.5) + ")"; x.fillRect(xx, yy, w, l); if (yy + l > 512) x.fillRect(xx, yy - 512, w, l); }
+      x.globalCompositeOperation = "destination-in"; const gr = x.createLinearGradient(0, 0, 128, 0); gr.addColorStop(0, "rgba(0,0,0,0)"); gr.addColorStop(0.28, "rgba(0,0,0,1)"); gr.addColorStop(0.72, "rgba(0,0,0,1)"); gr.addColorStop(1, "rgba(0,0,0,0)"); x.fillStyle = gr; x.fillRect(0, 0, 128, 512);
+    });
+    veil.wrapT = THREE.RepeatWrapping;
+    const puff = canvas(128, 128, x => { const gr = x.createRadialGradient(64, 64, 2, 64, 64, 62); gr.addColorStop(0, "rgba(255,255,255,.85)"); gr.addColorStop(0.5, "rgba(255,255,255,.35)"); gr.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = gr; x.fillRect(0, 0, 128, 128); });
+    if (!(typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches)) (this.flows || (this.flows = [])).push([veil, 0.9]);
+    const vm = new THREE.MeshBasicMaterial({ map: veil, transparent: true, depthWrite: false, side: THREE.DoubleSide, color: 0xf4f8fb }), pm = new THREE.MeshBasicMaterial({ map: puff, transparent: true, depthWrite: false, side: THREE.DoubleSide, opacity: 0.75 });
+    this.mats.push(vm, pm);
+    const vp = [], vu = [], vi = [], pp = [], pu = [], pi = [];
+    const quad = (a, b, c, d) => { const v0 = pp.length / 3; pp.push(...a, ...b, ...c, ...d); pu.push(0, 0, 1, 0, 1, 1, 0, 1); pi.push(v0, v0 + 1, v0 + 2, v0, v0 + 2, v0 + 3); };
+    for (const f of list) {
+      const H = f.y0 - f.y1, bx = -f.uz, bz = f.ux, N = 14; if (!(H > 4)) continue;
+      for (const [side, w0, w1, lean, vs] of [[0, 2.6, 6.5, 1, 1], [-1.6, 1.4, 4.2, 1.5, 1.3], [1.9, 1.2, 3.6, 0.6, 0.8]]) {
+        const v0 = vp.length / 3;
+        for (let k = 0; k <= N; k++) { const t = k / N, out = 0.6 + (2.6 + 3.2 * lean) * Math.sqrt(t), y = f.y0 + 0.5 - (H + 1.2) * t * (0.25 + 0.75 * t), w = w0 + (w1 - w0) * t, cx = f.x + f.ux * out + bx * side * (0.6 + t), cz = f.z + f.uz * out + bz * side * (0.6 + t);
+          vp.push(cx - bx * w, y, cz - bz * w, cx + bx * w, y, cz + bz * w); vu.push(0, t * H / 14 * vs, 1, t * H / 14 * vs);
+          if (k) { const q = v0 + k * 2, o = q - 2; vi.push(o, q, o + 1, o + 1, q, q + 1); } }
+      }
+      // the pool of foam at the foot, and spray standing over it
+      const fx = f.x + f.ux * 6.5, fz = f.z + f.uz * 6.5, y = f.y1 + 0.35, r = 8;
+      quad([fx - r, y, fz - r], [fx + r, y, fz - r], [fx + r, y, fz + r], [fx - r, y, fz + r]);
+      for (const [a, s, h] of [[0, 7, 9], [1.05, 6, 7], [2.1, 8, 11]]) { const cx = Math.cos(a) * s, cz = Math.sin(a) * s; quad([fx - cx, y - 1, fz - cz], [fx + cx, y - 1, fz + cz], [fx + cx, y + h, fz + cz], [fx - cx, y + h, fz - cz]); }
+    }
+    if (!vi.length) return;
+    const mk = (pos, uv, idx, mat, order) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); const me = new THREE.Mesh(g, mat); me.renderOrder = order; this.group.add(me); };
+    mk(vp, vu, vi, vm, 3); mk(pp, pu, pi, pm, 4);
   }
 
   _lakes(list) {
