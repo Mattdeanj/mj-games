@@ -231,7 +231,7 @@ export class Game {
       if (this.s > ob.s1 + 6) {
         const told = this.obTold === this.obNext, round = told && ob.bypass && this.obIn > 0 && this.obLane > this.obIn * 0.5;
         const clean = told && !this.obHelp && !round;
-        this.obState[this.obNext] = clean ? "done" : round && !this.obHelp ? "byp" : "skip";
+        { const was = this.obState[this.obNext], now = clean ? "done" : round && !this.obHelp ? "byp" : "skip"; this.obState[this.obNext] = was === "done" || (was === "byp" && now === "skip") ? was : now; }      // driven again after going back: the better result stands
         if (told) this.hud.say(clean ? "Conquered: " + ob.name + "." : round && !this.obHelp ? ob.name + ": taken by the easier line." : ob.name + ": passed with a lift back to the trail.", 4);
         if (clean) { this.sound.click(); if (this.app.conquer) this.app.conquer(this.trailId, ob.name, this.rig.id, this.ci || (this.ci = rigStats(this.rig, [...this.gear]).score)); if (this.net) this.net.event("conquer", { text: ob.name }); }
         this.obNext++; this.obHelp = false; this.retries = 0;
@@ -536,16 +536,30 @@ export class Game {
     this.retries = (this.retries || 0) + 1; this.obHelp = false; this.obIn = 0; this.obLane = 0;
     this._spawn(Math.max(0, ob.s0 - 9)); this.hud.sync(); this.hud.say("Back at the start of " + ob.name + ". Attempt " + (this.retries + 1) + ".", 3); this._click();
   }
-  // Skip the plain driving: set down at the start of the next obstacle. No time added.
+  // Skip: set down at the start of the next obstacle. From the plain driving that is the one ahead; at or in an obstacle
+  // it is the one after, and the one left behind is marked skipped (not conquered). No time added, but the run is not a time.
   skipAhead() {
     if (this.play) return this.play.list(this.play.panel.hidden);      // nothing to skip to: the key opens the Go to list
     if (this.done || this.busy > 0) return;
     if (this.jobs) return this.jobs.skipTo();      // recovery jobs: the next rig that needs pulling out
-    const ob = this.world.obstacles[this.obNext];
+    const obs = this.world.obstacles, ob = obs[this.obNext];
     if (!ob) { this.hud.say("No obstacles left. The trail end is ahead."); return; }
-    if (this.s > ob.s0 - 14) { this.hud.say(ob.name + " is right here."); return; }
+    this.skipTo(this.s > ob.s0 - 14 ? this.obNext + 1 : this.obNext);
+  }
+  // Set down at the start of obstacle i, wherever the rig is: the keys on the progress bar. Obstacles jumped over are marked
+  // skipped. Going back to one keeps what was conquered and offers the rest again. i past the last one: just beyond it.
+  skipTo(i) {
+    const obs = this.world.obstacles; if (this.play || this.jobs || this.world.sections || !obs.length || this.done || this.busy > 0) return;
+    i = Math.max(0, Math.min(obs.length, i | 0));
+    const ob = obs[i], last = obs[obs.length - 1], at = ob ? Math.max(0, ob.s0 - 10) : Math.min(this.world.length - 10, last.s1 + 8);
+    if (ob && Math.abs(this.s - at) < 4 && this.obNext === i) { this.hud.say(ob.name + " is right here."); return; }
     if (this.convoy && this.convoy.strap) this.convoy.unstrap();
-    this._spawn(Math.max(0, ob.s0 - 10)); this.hud.sync(); this.skipped = true; this.hud.say("Skipped ahead to " + ob.name + ". This run will not count as a time.", 3.5); this._click();
+    for (let k = this.obNext; k < i; k++) if (this.obState[k] !== "done" && this.obState[k] !== "byp") this.obState[k] = "skip";
+    for (let k = i; k < obs.length; k++) if (this.obState[k] === "skip") this.obState[k] = undefined;      // gone back: these are ahead again
+    const fwd = at > this.s; if (fwd) this.skipped = true;
+    this.obNext = i; this.obTold = -1; this.obHelp = false; this.obIn = 0; this.obLane = 0; this.retries = 0;
+    this._spawn(at); this.hud.sync(); this._click();
+    this.hud.say(!ob ? "Skipped past " + last.name + ". This run will not count as a time." : fwd ? "Set down at " + ob.name + ". This run will not count as a time." : "Back at " + ob.name + ".", 3.5);
   }
   // Catch up with the convoy rig wherever it has got to: set down right behind it.
   // The Tumbler's jet flame: a pale core inside an orange plume, at the nozzle, lit while the jet is.

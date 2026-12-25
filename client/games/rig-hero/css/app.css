@@ -158,6 +158,12 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .t-bar .ob.hard.on { border-color: var(--amber); } .t-bar .ob.hard.done { border-color: #7fd08a; }
 .t-bar .ob.byp { border-color: var(--amber); background: #4a443b; }
 .t-bar .ob.skip { border-color: var(--dim); background: #4a443b; }
+/* the bar takes taps (skip to an obstacle): a finger-sized strip around the thin line, inside the box, under the keys above it */
+.t-bar.tap { cursor: pointer; touch-action: none; }
+.t-bar .ob.aim { outline: 2px solid var(--amber); outline-offset: 2px; z-index: 5; }
+.t-bar.tap::before { content: ""; position: absolute; left: -4px; right: -4px; top: -12px; bottom: -9px; }
+.t-row { position: relative; z-index: 4; pointer-events: none; } .t-row > button { pointer-events: auto; }
+.t-bar .ob:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 .t-bar .tick { position: absolute; top: 0; bottom: 0; opacity: .38; border-left: 2px solid var(--ink); }
 .t-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; background: var(--bone); mix-blend-mode: overlay; border-right: 3px solid #fff; z-index: 2; }
 .stats { padding: 5px 8px; margin-left: auto; display: grid; grid-template-columns: auto auto; gap: 2px 8px; align-items: center; }

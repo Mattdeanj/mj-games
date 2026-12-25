@@ -25,6 +25,21 @@ export class Hud {
     const L = game.world.length;
     // the named obstacles: a marker each on the bar, ticked off as they are conquered
     this.obMarks = game.jobs ? [] : game.world.obstacles.map((o, i) => { const m = $("b", "ob"); m.style.left = ((o.s0 + o.s1) / 2 / L * 100).toFixed(2) + "%"; m.title = o.name; if (o.rating >= 4) m.classList.add("hard"); m._hard = o.rating >= 4; this.bar.append(m); return m; });
+    // touch the bar to be set down at an obstacle: the marker nearest the finger, so the small diamonds need no aim. While the
+    // finger is down the hint names the obstacle and the finger can slide to another; lifting it goes there, sliding well off the bar calls it off.
+    if (this.obMarks.length && !game.world.sections) {
+      this.bar.classList.add("tap"); this.bar.setAttribute("role", "group"); this.bar.setAttribute("aria-label", "Obstacles: tap one to skip to it");
+      let aim = -1, down = false;
+      const pick = e => { const r = this.bar.getBoundingClientRect(); let best = -1, bd = 1e9; if (r.width && e.clientY > r.top - 44 && e.clientY < r.bottom + 44) { const f = (e.clientX - r.left) / r.width;
+          game.world.obstacles.forEach((o, k) => { const d = Math.abs((o.s0 + o.s1) / 2 / L - f) * r.width; if (d < bd) { bd = d; best = k; } }); if (bd > 28) best = -1; }
+        if (best !== aim) { if (aim >= 0) this.obMarks[aim].classList.remove("aim"); aim = best; if (aim >= 0) { this.obMarks[aim].classList.add("aim"); const o = game.world.obstacles[aim]; this.say("Skip to " + (aim + 1) + " of " + this.obMarks.length + ": " + o.name + (o.rating ? " ◆" + o.rating : "") + ". Lift to go.", 4); } else if (down) this.say("Let go here to stay put.", 2); } };
+      const end = go => { const k = aim; down = false; if (aim >= 0) this.obMarks[aim].classList.remove("aim"); aim = -1; if (go && k >= 0) game.skipTo(k); };
+      this.bar.addEventListener("pointerdown", e => { if (e.button > 0) return; down = true; try { this.bar.setPointerCapture(e.pointerId); } catch (_) {} pick(e); e.preventDefault(); });
+      this.bar.addEventListener("pointermove", e => { if (down) pick(e); });
+      this.bar.addEventListener("pointerup", e => { if (down) { pick(e); end(true); } });
+      this.bar.addEventListener("pointercancel", () => end(false));
+      this.obMarks.forEach((m, k) => { m.tabIndex = 0; m.setAttribute("role", "button"); m.setAttribute("aria-label", "Skip to " + game.world.obstacles[k].name); m.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); game.skipTo(k); } }); });
+    }
     // one line and a thin bar, so it stays out of the view; the button skips the plain driving to the next obstacle
     // recovery jobs: the bar marks the stuck rigs instead
     if (game.jobs) { this.jobMarks = game.jobs.list.map(j => { const m = $("b", "ob job"); m.style.left = (j.s / L * 100).toFixed(2) + "%"; m.title = j.rig.name; this.bar.append(m); return m; }); }
@@ -202,7 +217,8 @@ export class Hud {
       if (!o) line = secs ? obs[obs.length - 1].name + " · last part of the lap" : "All " + obs.length + " obstacles behind you";
       else if (g.s >= o.s0 - 5) line = "▶ " + o.name + pips;
       else { const d = o.s0 - g.s; line = o.name + pips + " · " + (km ? (d >= 1000 ? (d / 1000).toFixed(1) + " km" : Math.round(d / 10) * 10 + " m") : (d >= 320 ? (d / 1609.34).toFixed(1) + " mi" : Math.round(d * 3.281 / 50) * 50 + " ft")); }
-      { const can = !secs && !!o && g.s < o.s0 - 14; if (this.skip.disabled === can) this.skip.disabled = !can; }
+      { const can = !secs && !!o; if (this.skip.disabled === can) this.skip.disabled = !can; }      // at an obstacle it skips that one
+      { const at = !secs && !!o && g.s >= o.s0 - 14, lab = at ? (obs[i + 1] ? "Skip past " + o.name + " to " + obs[i + 1].name : "Skip past " + o.name) : "Skip ahead to the next obstacle"; if (lab !== this._skipLab) { this._skipLab = lab; this.skip.setAttribute("aria-label", lab); this.skip.title = lab + " (O)"; } }
       if (line !== this._obLine) { this._obLine = line; this.stage.textContent = line; }
       this.obMarks.forEach((m, k) => { const st = g.obState[k] || (k === i && g.s >= o.s0 - 5 ? "on" : ""); if (m._st !== st) { m._st = st; m.className = "ob " + st + (m._hard ? " hard" : ""); } });
     }
