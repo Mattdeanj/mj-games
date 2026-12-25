@@ -11,6 +11,7 @@ import { Convoy, STRAP_REACH } from "./convoy.js";
 import { Jobs } from "./recovery-jobs.js";
 import { RemoteRig, pack, SEND_HZ } from "./remote.js";
 import { Pace } from "./pace.js";
+import { Feel } from "./feel.js";
 import { leanHud } from "./hud-lean.js";
 import { Grime } from "./grime.js";
 import { Gadgets } from "./gadgets.js";
@@ -54,7 +55,7 @@ export class Game {
     this.jobsMode = !net && app.mode === "jobs";      // recovery jobs (js/recovery-jobs.js): the stuck rig takes the convoy rig's place
     this.convoyRig = net || this.jobsMode ? null : RIG[convoyId] || null; this.convoy = null; this.aim = false; this.gear = new Set([...gearIds, ...(this.rig.comes || [])]);      // and what the rig comes with
     this.settings = app.settings;
-    this.input = app.input; this.sound = app.sound;
+    this.input = app.input; this.sound = app.sound; this.feel = new Feel(app.settings);
     this.running = false; this.paused = false; this.done = false;
     this.clock = 0; this.penalty = 0; this.points = 0; this.resets = 0; this.started = false;
     this.obNext = 0; this.obState = []; this.obTold = -1; this.obHelp = false; this.obIn = 0; this.obLane = 0;
@@ -151,6 +152,7 @@ export class Game {
   }
 
   _spawn(s, keepConvoy) {
+    this.feel.reset();
     if (this.drag) return this.drag.stage();            // the strip lines its rigs up side by side on the start line
     if (this.arena) return this.arena.stage();
     const w = this.world, o = {}, c = this.convoy;
@@ -241,9 +243,12 @@ export class Game {
     if (this.drag) this.drag.update(dt);
     else if (this.arena) this.arena.update(dt);
     else if (!this.done && !this.play && this.s >= w.length - 8) this._finish();
+    // the ground under the hands (feel.js): a controller if there is one in use, else a phone that can vibrate
+    this.feel.quiet = !!(this.input.pads && this.input.pads.connected) || !!this.done;
+    this.feel.step(v, dt, !v.ev && v.rpm > 0.985 && Math.abs(inp.drive) > 0.5);
     // events from the physics
     for (const e of v.events) {
-      if (e.type === "hit") { this.sound.thump(e.amount); if (this.input.pads) this.input.pads.pulse(Math.min(1, 0.15 + e.amount / 4), 90 + Math.min(200, e.amount * 35)); if (e.amount > 1.5 && navigator.vibrate && this.settings.sound !== false) navigator.vibrate(Math.min(60, 12 + e.amount * 8)); if (e.amount > 2.5) this.hud.say(e.kind === "roof" ? "The roof took that one." : e.kind === "landing" ? "Hard landing." : e.kind === "water" ? "Water in the engine. It'll restart in a few seconds." : "That hit the " + (e.kind === "belly" || e.kind === "diff" || e.kind === "rocker" ? "underside" : e.kind) + ".", 2.5); }
+      if (e.type === "hit") { this.sound.thump(e.amount); if (this.input.pads) this.input.pads.pulse(Math.min(1, 0.15 + e.amount / 4), 90 + Math.min(200, e.amount * 35)); if (e.amount > 1) this.feel.tap(0.2 + e.amount / 5, true); if (e.amount > 2.5) this.hud.say(e.kind === "roof" ? "The roof took that one." : e.kind === "landing" ? "Hard landing." : e.kind === "water" ? "Water in the engine. It'll restart in a few seconds." : "That hit the " + (e.kind === "belly" || e.kind === "diff" || e.kind === "rocker" ? "underside" : e.kind) + ".", 2.5); }
             else if (e.type === "sway-auto") { this.hud.say("Sway bar reconnected at speed.", 3); this.hud.sync(); }
     }
     v.events.length = 0;
@@ -387,8 +392,10 @@ export class Game {
     v.setTC(tc);
     if (crawled && !v.crawl) had || this.hud.say(this.crawlName() + " off.", 2);
     this.hud.say(tc === "2H" ? "2H: rear-wheel drive." + (had ? " Front locker off." : "") : tc === "4H" ? "4H: four-wheel drive, high range." : "4L: low range. Slow, with far more pulling force.", 2.5);
-    this.sound.clunk(); this.hud.sync();
+    this.sound.clunk(); this._thud(0.4); this.hud.sync();
   }
+  // a locker or the transfer case going home, felt as well as heard
+  _thud(k) { if (this.input.pads) this.input.pads.pulse(k, 90); this.feel.tap(k, true); }
   setPressure(i) {
     const v = this.veh; if (i === v.pressure) return;
     if (PRESSURES[i].beadlock && !v.beadlocks) return;
@@ -406,7 +413,7 @@ export class Game {
     v[prop] = !v[prop];
     const ta = v[prop] && v.turnAssist; if (ta) v.turnAssist = false;
     this.hud.say((which === "front" ? "Front" : "Rear") + " locker " + (v[prop] ? "on." : "off.") + (ta ? " Turn assist off." : ""), 2);
-    this.sound.lock(v[prop]); this.hud.sync();
+    this.sound.lock(v[prop]); this._thud(v[prop] ? 0.5 : 0.25); this.hud.sync();
   }
   toggleSway() {
     const v = this.veh; if (!v.kit.sway) { this._noKit("sway bar disconnect"); return; }
@@ -758,7 +765,8 @@ export class Game {
     this.hud.say("You are with " + c.name + ", part way down the trail. This run will not count as a time.", 5);
   }
   // A controller in the hand (gamepad.js): the right stick looks around, one button looks behind, and the rumble
-  // carries what the rig is doing: the engine under load, tyres spinning or sliding, the limiter, a gear going in.
+  // carries what the rig is doing: the ground (feel.js), the engine under load, tyres spinning or sliding, the limiter,
+  // a gear going in.
   _pad(dt, inp) {
     const P = this.input.pads; if (!P || !P.connected) { this.lookBack = false; return; }
     const v = this.veh;
@@ -768,8 +776,8 @@ export class Game {
     let spin = 0, on = 0; for (const w of v.wheels) if (w.contact) { on++; spin = Math.max(spin, Math.min(1, (w.spin || 0) / 3)); }
     const sp = Math.abs(v.fwdSpeed), thr = Math.abs(inp.drive);
     const eng = this.started && !v.ev && !(v.stalled > 0) ? 0.03 + 0.1 * v.rpm * (0.35 + 0.65 * thr) : 0, lim = !v.ev && v.rpm > 0.985 && thr > 0.5 ? 0.22 : 0;
-    const road = on ? Math.min(1, sp / 25) * 0.1 : 0, slide = on && inp.handbrake && sp > 2 ? 0.35 : 0, hard = on && inp.brake > 0.85 && sp > 4 ? 0.25 : 0;
-    P.rumble(eng + lim + spin * 0.45, road + spin * 0.25 + slide + hard * 0.6, spin * 0.6, Math.max(slide, hard));
+    const F = this.feel, slide = on && inp.handbrake && sp > 2 ? 0.35 : 0, hard = on && inp.brake > 0.85 && sp > 4 ? 0.25 : 0;
+    P.rumble(eng + lim + spin * 0.45 + (on ? F.weak : 0), (on ? F.strong : 0) + spin * 0.25 + slide + hard * 0.6, spin * 0.6, Math.max(slide, hard));
     if (v.gearNo !== this._padGear) { if (this._padGear !== undefined && !v.ev) P.pulse(0.22, 70); this._padGear = v.gearNo; }
   }
   // Night and day, whenever the driver likes. The Playground has lamps of its own to switch with it.

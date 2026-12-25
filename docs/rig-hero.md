@@ -1719,8 +1719,26 @@ Quarter mile on the drag strip with the torque curves and gearbox driving the ri
 green): Wrangler 392 12.95 s at 103 mph through seven gears, GT3 RS 10.76 s at 123 mph, Jimny 17.99 s at 72 mph; no
 revs past the redline, upright throughout. Full-throttle runs to 110 mph: revs rise within each gear and fall only at
 a shift. Places loaded on the combined phone-copy build with no errors: t34, k2, k4, p1, k20, k21.
-Not built: haptics (a web page on an iPhone cannot vibrate the phone). Surface tug: a tyre sunk deeper on one side
+Haptics came later ("Tyres you can hear and feel"; a web page on an iPhone still cannot vibrate the phone). Surface tug: a tyre sunk deeper on one side
 already drags that side (`rr` includes `sink / r`), so ruts pull the rig through the physics; nothing was added.
+
+## Tyres you can hear and feel
+
+Hourly run 16. Check: `node tests/feel.mjs` ("Feel check passed."). It measures; nobody has judged it by ear or by hand.
+
+- **Stones** (`Sound.ping`): dull ticks off the arches and floor on gravel, at uneven moments: none at a crawl, 5 or 6 a second at
+  27 mph, more with the wheels spinning; half as many in a creek bed, the odd one on dirt. A stone peaks at about three times the
+  rolling noise and is kept below 3 kHz so it never pings sharply.
+- **Loose ground sliding**: gravel spray now follows wheelspin and sideways slide, not only road speed.
+- **Water**: one splash per wheel as it goes in, by speed and depth, from its own side; it must come out before it can splash again.
+  Before, any ripple across the 3 cm line set it off (29 splashes in 3 seconds of a film of water). The hiss follows depth too.
+- **Feel** (`js/feel.js`): TEXTURE per surface (two motors, table at the top of the file) plus BUMPS from how fast each spring is
+  pushed up. The threshold rises with speed, so at a crawl each rock counts and at speed only real hits do. A controller gets both
+  on top of the engine, wheelspin and brake rumble it had; its ground part used to be the same on every surface.
+- **Phones**: single taps for bumps, hits, lockers, the range shift and the rev limiter, never closer than 0.13 s unless something
+  was pressed or hit. A Wrangler on three trails: under 0.1 taps a second at 6 mph, 0.35 to 0.65 at 12, 0.75 to 1.4 at 20. Android only:
+  Safari has no vibration for web pages, so the **Vibration** switch in Settings is not shown on an iPhone or iPad. Off when a
+  controller is connected (it has its own Rumble setting). It used to follow the Sound switch; it no longer does.
 
 ## Tipping at a jog
 

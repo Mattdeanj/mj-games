@@ -43,9 +43,9 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 - [x] Grave Digger rear steering: built by the arena thread (PR 15).
 
 ## 2. Feel and feedback
-- [ ] Tyre and surface sound: scrub when sliding, gravel ping, splash; nobody has confirmed sound on a real iPhone yet.
+- [x] Tyre and surface sound: scrub when sliding, gravel ping, splash (run 16). Nobody has confirmed sound on a real iPhone yet.
 - [x] Skid marks and dust that match slip (2026-12-24, see "Rubber and smoke" in `docs/rig-hero.md`): pavement and bare rock done; loose ground already threw dust and roost by wheelspin. Not done: the cities' and the Playground oval's own road meshes (other threads' files; `rubberOn` in `js/scenery.js` is the hook).
-- [ ] Haptics on phones that support them (bumps, lockers engaging, hitting the rev limit).
+- [x] Haptics on phones that support them (bumps, lockers engaging, hitting the rev limit), and the ground through a controller (run 16).
 
 ## 3. Tracks and trails
 - [x] Banking and kerbs on the circuits (they come from 10 to 30 m elevation tiles, so they are flat across).
@@ -83,3 +83,4 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 - 2026-12-24 18:52 Denver, run 13 (first on Opus 5.6): camera and phone steering at speed. Chase distance at 140 mph 19.7 to 10.4 m (10.4 parked); the thumb lane change at 70 mph in a Wrangler 0.14 to 0.26 g, with a Calm, Normal, Quick setting. Checks: new `tests/camera.mjs`, rig card, gamepad, obstacles t34, all-trails t34, recovery jobs, arena (its score check raced a late award, fixed), syntax, tsc.
 - 2026-12-24 19:52 Denver, run 14: the Playground regraded with the trail test driver. Locked 35s against a built Wrangler, before: Widowmaker 2 of 3 and 3 of 3, The Vise 2 of 3 and 0 of 3 (40s rolled every time), Boulder Alley 0 of 5 and 1 of 5; after, all five fives 0 of 5 and 5 of 5. The Wall's foot is rounded: full-pedal runs on 40s 0 of 12 before, 12 of 12 after. Checks: playground (failing since 11:02, passes now with two checks added), rig card, syntax, tsc, night, control overlap, opened in a browser.
 - 2026-12-24 20:52 Denver, run 15: real places. Drove 12 rigs down 8 trails at pace first: no driving fault found. Then moved eight real obstacles to their mapped spots (Cadillac Hill was 9.4 km off, Little Sluice 4.1 km, Walker Hill 1.8 km), regraded them, and put up 36 landmark signs. Checks: obstacles t8 11/11, t9 9/9, t35 7/7, t34 5/5; all-trails on the same four; rigs set down before each obstacle stay put; rig card, recovery jobs, syntax, tsc, seen in a browser.
+- 2026-12-24 21:52 Denver, run 16: tyres you can hear and feel (`js/feel.js`, `js/audio.js`). Stones tick off the body on gravel (0 a second before, 5 to 6 at 27 mph now), a gravel slide sounds 26% louder than it did, deep water is 45% louder than a puddle (same before), and ripples no longer set the splash off over and over (29 in 3 s before, 4 now, one a wheel). A controller's rumble was the same on every surface; now each differs and bumps come from the springs. Android phones tap for bumps, lockers, the range shift and the limiter, with a Vibration switch. Checks: new `tests/feel.mjs`, engine-sound, gamepad, rig card, syntax, tsc, phone-size browser with and without vibration.
