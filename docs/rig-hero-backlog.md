@@ -44,8 +44,9 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 - [x] Shelf roads narrower than a rig, on 15 trails: done 2026-12-25 (run 26), see "Shelf roads" in `docs/rig-hero.md`.
 - [x] Black Bear Pass (t9) gets the wider shelf, and the convoy rig no longer cuts bends over the edge: done 2026-12-25 (run 27), see
   "The convoy rig minds the edge" in `docs/rig-hero.md`. What is left there is switchbacks and snow (next item).
-- [ ] Obstacle grades flip when a test drive starts 2 mm off (about 1 in 12). Judge each from more starts (`tests/obstacles.mjs`,
-  `obstacles-grade.mjs`) without resizing any; only then can the line be moved onto the pads at 113 switchbacks.
+- [ ] For the owner (asked 2026-12-25 12:35 Denver): resize 60 of 140 obstacles so their ratings are true? Found why grades flip: two
+  faults in the test driver, fixed in the saved files, see "Why obstacle grades flipped" in `docs/rig-hero.md`. On a yes: unpack
+  `regrade-2026-12-25.tgz` over the repository, run every check, ship. The line at 113 switchbacks goes with it.
 - [x] Hints for a stuck rig, tested by following them: done 2026-12-25 (run 23), see "Hints that get you out" in `docs/rig-hero.md`.
 - [x] Second half of the check on PR 33's physics (phone time, handbrake turns, every trail end to end), and full throttle digging in on mud
       and snow: done 2026-12-25 (run 22), see "Full throttle in mud, sand and snow" in `docs/rig-hero.md`.
@@ -115,3 +116,4 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 - 2026-12-25 08:05 Denver, run 25: the convoy rig keeps up. Over 557 km on all trails it is set back 29 times (57 before), on its side 3 (14), in your way 18 (108). It backs up out of your way, uses the hints' own advice and its winch, slows for bends and keeps off edges. Checks: new `tests/convoy.mjs`, tow strap both ways, recovery jobs, mechanics, set-down, syntax, tsc, seen in the game at phone size.
 - 2026-12-25 10:40 Denver, run 26: shelf roads wide enough for a rig, 8.4 km on 15 trails. Shelf stretches where a rig is lost 77 before, 31 now (three rigs, 376 stretches each); Back to trail over 21 drives 52 before, 33 now. Black Bear Pass, the switchback line and a convoy winch tried and left out. Checks: new `tests/shelves.mjs`, obstacles on 22 trails (t9 unchanged), convoy, hairpins, coach, mechanics, set-down, skip, recovery jobs, all-trails t34, syntax, tsc, seen in the game. Runs due 8:52 and 9:52 were used up by this one.
 - 2026-12-25 11:10 Denver, run 27: the convoy rig minds the edge. Black Bear Pass, 6 drives: set back 89 before, 57 now, your Back to trail 121 before, 93 now; four other shelf trails, 24 drives: 35 before, 13 now. Black Bear Pass has the one lane shelf road too. Checks: convoy, shelves, obstacles t9, coach t9, hairpins, set-down t9, mechanics, skip, recovery jobs, all-trails t34, syntax, tsc.
+- 2026-12-25 12:45 Denver, run 28: nothing in the game changed. Found why obstacle grades flip (the test driver missed ledges and could sit spinning without trying again) and that most fives go on 35s. A regrade that makes all 140 ratings true is ready and waits for the owner's answer. The Transfăgărășan (PR 36) went onto the phone copy with PR 35.

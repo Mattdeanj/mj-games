@@ -2509,8 +2509,8 @@ Tried and left out:
   left behind or tipped 13 times instead of 4, and `tests/convoy.mjs` failed. Having the convoy rig winch itself
   back to the road did not help (100 set backs without, 105 with, over 27 drives).
 - Moving the trail line onto the turning pad at 113 switchbacks, which the mapped line cuts inside of. It took losses there from 187
-  to 165 of 756 tries, but every mark further along shifts, and starting a test drive 2 mm off is enough to flip about 1 in 12
-  obstacle grades. The obstacles themselves had not changed. The grades need a steadier test first. Note for whoever tries: distance
+  to 165 of 756 tries, but every mark further along shifts, and about 1 in 12
+  obstacle grades flipped (why: see run 28, "Why obstacle grades flipped"). The obstacles themselves had not changed. The grades need a steadier test first. Note for whoever tries: distance
   along the line is added up in 32 bits, which drifts 0.2 m over 20 km, so a tool must add it up the same way.
 
 ## The convoy rig minds the edge (`Convoy._drift`; hourly run 27, 2026-12-25)
@@ -2527,3 +2527,15 @@ the middle (`EDGE_FREE`, `EDGE_STEER`) and slows past 1 m. With that, Black Bear
 
 `tests/convoy.mjs`: 7 set back in 101 km (10 before). Still open on Black Bear Pass: switchbacks and snow (near 1700, 7100, 10790,
 10950 and 12690 m), where the line cuts inside the turning pad.
+
+## Why obstacle grades flipped (hourly run 28, 2026-12-25; not in the game, waits for the owner)
+Run 26 put it down to test drives starting 2 mm off. That was wrong. The obstacles, ground and line were identical; the faults are
+in the test driver (`tests/driver.mjs`):
+- It judged the ground once per metre along the line, counted from the trailhead, so a ledge face could fall between two looks.
+  Moving the line anywhere earlier on the trail moved the looks. Fix: three looks per metre, keeping the worst.
+- With tyres spinning it eases to exactly 0.3 throttle, but only counted itself stuck above 0.3. It could sit spinning for two
+  minutes without locking the front or trying again, and that counted as "stops 35s". Fix: stuck counts from 0.2.
+With both fixed, 9 of the 10 fives checked go on locked 35s in at least one of six starts, and 36 of 84 obstacles on 9 trails are
+easier than their rating. Making the ratings true (heights only) makes 51 of 140 taller and 9 lower, by a tenth in the middle, 18
+ratings change, and all 140 then hold. It is a choice about how hard the trails are, so the owner was asked. The finished files,
+with the trail line moved onto the turning pads too, are in the project files: `rig-hero/regrade/regrade-2026-12-25.tgz`.
