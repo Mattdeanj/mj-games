@@ -1508,7 +1508,7 @@ A circuit through a town, so it needed things the two country circuits do not: `
 
 - **The lap** (`tools/rig-hero/monaco.py`, which writes the `k5` entry): OpenStreetMap's relation 148194 "Circuit de
   Monaco" (the town's own streets plus the short raceway links), its ways joined end to end from the line on Boulevard
-  Albert 1er the way the race runs. 3,319 m against the published 3,337 m. The pit lane and pit exit are left out. The
+  Albert 1er the way the race runs. 3,319 m against the published 3,337 m. The
   map leaves a few metres open at Massenet, closed with a straight join.
 - **Heights are not surveyed.** The open elevation tiles see roofs and cliffs here (they put the harbour front at 15 m
   and the tunnel at 30), so the road's profile is `pins` in `monaco.py`: heights at places along the lap, set from what
@@ -1522,7 +1522,9 @@ A circuit through a town, so it needed things the two country circuits do not: `
   pale off the road: `TOWN` in `terrain-view.js`). A rig that goes in the harbour sinks to the bed; "Back to trail"
   brings it back.
 - **Barriers at the road's edge**: `rail` (0.9 m outside the edge; the country circuits keep 3.3 m) is read by
-  `track.js` and `Game._rails`. The road is 8 m wide, 9.8 m between barriers. Widths are a rule, not the real street's.
+  `track.js` and `Game._rails`. The road's width changes along the lap (`paved.hw`, half of it in cm at each path
+  point; `World.halfAt`): `pavements()` in `monaco.py` measures between the mapped pavements, which cover 69% of the
+  lap, and gives 7.8 to 11.0 m; the rest is filled in between.
 - **The tunnel** (`paved.tunnel`, metres along the lap): where the map marks the road as a tunnel (a short covered
   piece at Portier, then 362 m under the hotel). `Track._tunnel` draws walls, a ceiling 5.6 m up, lamp strips and
   portals. The roof is drawn, not solid.
@@ -1535,10 +1537,27 @@ A circuit through a town, so it needed things the two country circuits do not: `
 - **Named parts**: Sainte-Dévote, Beau Rivage, Massenet, Casino, Mirabeau Haute, Grand Hotel Hairpin, Mirabeau Bas,
   Portier, Tunnel, Nouvelle Chicane, Tabac, Louis Chiron, Piscine, La Rascasse, Antony Noghès, each begun at its bend
   of the mapped line (`PARTS`).
+- **What stands round it** (owner, 2026-12-24: "build the stuff that you said is still lacking"): placed by
+  `tools/rig-hero/street.py`, drawn by `js/street.js` in place of `Track._side` when `paved.stands` is there, in
+  160 m squares so what is behind the camera is skipped.
+  - *Pit lane* (`paved.pit`): the mapped way, drivable. You leave the lap after La Rascasse and rejoin before
+    Sainte-Dévote; its walls hold a rig (`Game._pitWalls`), and crossing the start line in the lane finishes the lap
+    (`Game._pitS`). The pit building between lane and straight faces the lane, as the real one does; its length is what
+    fits (224 m), its look is mine. No pit stop and no speed limit.
+  - *Grandstands*: twelve, named and placed at the corners the ticket guides give (`STANDS`: A1, B, C, K, L, N, O, P,
+    T, V, X1, X2). Their exact outline, height and the people are a rule.
+  - *Kerbs, crash barriers, catch fences*: at the bends I listed (`KERBS`, `BLOCKS`, the stands' stretches), not surveyed.
+  - *Grid*: 20 painted slots, 8 m apart.
+  - *Building looks* (`look()` in `trackside.py`): old stucco with shutters and tiles, towers with balconies, plain
+    modern, stone hotels, churches (the Sainte-Dévote chapel at its mapped spot) and the casino with two copper-capped
+    towers. By the map's tags where it has them, by size otherwise; shops on the ground floor within 80 m are invented.
+  - *Trees and lamps*: palms, stone pines and broad-leaved street trees (`townTrees` in `js/scenery.js`, leaves as on
+    the trails). Mapped trees where the map has them, the rest by rule; lamps by rule.
 - Rebuild: `python3 tools/rig-hero/monaco.py && RH_CACHE=~/rh-data python3 tools/rig-hero/bake.py k5 &&
   python3 tools/rig-hero/trackside.py k5 && node tools/rig-hero/catalog.mjs` (pip also needs `shapely`).
 - Check: `node client/games/rig-hero/tests/lap.mjs k5 [rig] [grip]` drives a lap in the real game with the barriers
-  on. Wrangler 2:56 with 2 barrier touches, 911 GT3 RS 2:30 with 3, RB1 2:15 with 21 (a simple driver), none left the
-  road; Le Mans in the GT3 RS still laps clean.
-- Not there: grandstands, the pit building and pit lane, the chapel, kerbs as the real ones are, the real street
-  widths, traffic furniture. Building looks are the circuits' plain windowed blocks. Not seen on a real phone.
+  on; add `pit` to come home by the pit lane. Wrangler 2:56 and 911 GT3 RS 2:30 with no barrier touches, RB1 2:12 with
+  49 (a simple driver, too fast for it); all three also finish through the pits. Draws 0.9 to 1.3 million triangles a
+  frame at phone size against 3 million on the Nordschleife.
+- Not there: marshals, pit crews and cars in the garages, advertising, pavement kerbs, the casino's real carving.
+  Not seen on a real phone.

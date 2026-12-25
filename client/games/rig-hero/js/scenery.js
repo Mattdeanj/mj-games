@@ -222,6 +222,7 @@ function stone(seed) {
 }
 // Every plant is built from a seed, so each kind comes in a few shapes.
 const TREES = {
+  stonepine: s => stonePine(s),
   spruce: s => conifer(s, 6.6 + (s % 3) * 0.5, 1.55, 7, "#2f5a3a", "#4b3a2a"),
   fir: s => conifer(s + 40, 8.2 + (s % 3) * 0.6, 1.05, 9, "#2c5244", "#54433a", 0.16),
   pinyon: s => merge([limb([0, 0, 0], [0.15, 1.3, 0.05], 0.17, 0.11, "#5a4634"), limb([0.15, 1.2, 0.05], [0.7, 2.0, 0.3], 0.1, 0.05, "#5a4634"), limb([0.15, 1.2, 0.05], [-0.5, 2.1, -0.3], 0.1, 0.05, "#5a4634"),
@@ -270,7 +271,7 @@ const TREES = {
   reed: s => blades(12, 1.05, 0.05, 0.22, "#ffffff", s),
   stone: s => stone(s)
 };
-const LEAF = { oak: 0, bush: 0, manzanita: 0, rabbitbrush: 2, sage: 2, aspen: 2, pine: 3, pinyon: 3, juniper: 3, spruce: 1, fir: 1 };
+const LEAF = { oak: 0, bush: 0, manzanita: 0, rabbitbrush: 2, sage: 2, aspen: 2, pine: 3, stonepine: 3, pinyon: 3, juniper: 3, spruce: 1, fir: 1 };
 const SMALL = { sage: 1, rabbitbrush: 1, bush: 1, manzanita: 1, yucca: 1, pricklypear: 1, palmetto: 1, tuft: 1, reed: 1, stone: 1 };
 // what grows where: [type, share, trunk radius for bumping into (0 = drive through), scale]
 const MIX = {
@@ -280,6 +281,7 @@ const MIX = {
   sierra: [["fir", 0.34, 0.3, 1.45], ["pine", 0.3, 0.3, 1.25], ["spruce", 0.18, 0.3, 1.6], ["manzanita", 0.13, 0, 1.3], ["snag", 0.05, 0.25, 1.4]],
   forest: [["oak", 0.5, 0.28, 1.35], ["spruce", 0.14, 0.26, 1.3], ["aspen", 0.1, 0.2, 1.3], ["bush", 0.22, 0, 1.3], ["snag", 0.04, 0.22, 1.1]],
   pine: [["pine", 0.55, 0.26, 1.05], ["palmetto", 0.3, 0, 1], ["oak", 0.15, 0.26, 1.1]],
+  riviera: [["stonepine", 0.4, 0.28, 1], ["oak", 0.3, 0.28, 1.05], ["bush", 0.3, 0, 1.2]],      // a town by the Mediterranean (`paved.street`)
   prairie: [["oak", 0.3, 0.28, 1.15], ["bush", 0.4, 0, 1.2], ["sage", 0.3, 0, 1.2]]
 };
 // ground cover by what the ground is: how often a spot has something, and what [dirt, rock, sand, mud, snow, grass, gravel, creek bed]
@@ -311,11 +313,36 @@ function leafDepth() {
   };
   return m;
 }
+// Trees for a town's streets and squares, near and far versions: a palm, a broad-leaved street tree and a pine.
+function palm(seed) {
+  const R = rnd(seed), H = 6.4 + R() * 1.8, parts = [], n = LOW ? 9 : 17, bend = (R() - 0.5) * 0.7, green = new THREE.Color("#5d8a3a");
+  const top = [bend, H, bend * 0.4]; parts.push(limb([0, 0, 0], [bend * 0.35, H * 0.5, bend * 0.1], 0.24, 0.19, "#8a7356", 7), limb([bend * 0.35, H * 0.5, bend * 0.1], top, 0.19, 0.2, "#94795a", 7), solidBlob(0.34, H, 1, 1.1, "#7a6a3c", seed, 0).translate(bend, 0, bend * 0.4));
+  const pos = [], nor = [], col = [], idx = [];
+  for (let i = 0; i < n; i++) {
+    // a frond: a spine that rises and then droops, a folded blade either side of it
+    const a = (i + R() * 0.6) / n * 6.283, len = 2.5 + R() * 0.8, up = 0.25 + R() * 1.0, cx = Math.cos(a), cz = Math.sin(a), k = LOW ? 3 : 5, c = green.clone().multiplyScalar(0.75 + R() * 0.5);
+    for (let j = 0; j <= k; j++) { const t = j / k, r = len * t * (1 - 0.18 * t * t), y = H + 0.2 + up * t * 1.7 - (1.5 + up) * t * t * 1.35, w = 0.46 * Math.sin(Math.PI * Math.min(1, 0.16 + t * 0.86)) + 0.02, o = pos.length / 3;
+      for (const sd of [-1, 0, 1]) { pos.push(top[0] + cx * r - cz * w * sd, y - Math.abs(sd) * w * 0.55, top[2] + cz * r + cx * w * sd); nor.push(cx * 0.3 - cz * sd * 0.4, 0.85, cz * 0.3 + cx * sd * 0.4); const q = sd ? 0.95 : 0.6; col.push(c.r * q, c.g * q, c.b * q); }
+      if (j) for (const e of [0, 1]) idx.push(o - 3 + e, o + e, o - 2 + e, o - 2 + e, o + e, o + 1 + e); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
+  return merge([...parts, g]);
+}
+// a stone pine: a bare leaning trunk that forks high up under a flat umbrella
+function stonePine(seed) {
+  const R = rnd(seed), H = 7.5 + R(), parts = [limb([0, 0, 0], [0.35, H * 0.62, 0.1], 0.27, 0.19, "#6b5545", 7)];
+  for (let i = 0; i < 6; i++) { const a = i * 1.047 + R() * 0.5, r = 1.7 + R() * 0.8, x = 0.35 + Math.cos(a) * r, z = 0.1 + Math.sin(a) * r; parts.push(limb([0.35, H * 0.6, 0.1], [x * 0.85, H * 0.9, z * 0.85], 0.12, 0.05, "#6b5545", 4), blob(1.35 + R() * 0.3, H, 1.1, 0.5, i % 2 ? "#4a6e35" : "#557a3c", seed + i).translate(x, 0, z)); }
+  parts.push(blob(1.8, H + 0.35, 1.1, 0.5, "#5c8240", seed + 8)); return merge(parts);
+}
+export function townTrees(time) {
+  const make = (type, seed, low) => { LOW = low; CELL = type in LEAF ? LEAF[type] : -1; const g = type === "palm" ? palm(seed) : TREES[type](seed); LOW = false; CELL = -1; if (!g.attributes.luv) g.setAttribute("luv", new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2).fill(-1), 2)); return g; };
+  return { kinds: ["palm", "oak", "stonepine"].map((k, i) => ({ near: make(k, 11 + i * 17, false), far: make(k, 11 + i * 17, true) })), mat: swayMaterial(0.0035, time), depth: leafDepth() };
+}
 export class Forest {
   constructor(scene, world, quality = 1) {
     this.scene = scene; this.world = world; this.q = quality; this.tiles = new Map(); this.time = { value: 0 };
     this.mat = swayMaterial(0.0045, this.time); this.matLow = swayMaterial(0.06, this.time); this.depth = leafDepth();
-    this.geo = {}; this.mix = MIX[world.meta.biome] || MIX.forest;
+    this.geo = {}; this.mix = world.meta.paved && world.meta.paved.street ? MIX.riviera : MIX[world.meta.biome] || MIX.forest;
     this.spacing = { slickrock: 9, desert: 8, prairie: 9 }[world.meta.biome] || 6.5;
     const pal = PALETTES[world.meta.biome] || PALETTES.forest, g = pal.cls[GRASS];
     // grass the colour of this trail's grass; straw in dry country

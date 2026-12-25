@@ -58,6 +58,8 @@ export class World {
     this.obstacles = meta.obstacles || [];
     // a paved circuit has no obstacles: it has the named parts of its lap, which the progress box counts off instead
     if (meta.paved && meta.paved.loop) this._bankInit();
+    // a pit lane beside the lap (Monaco): its line, height and half width, and where on the lap it leaves and comes back
+    if (meta.paved && meta.paved.pit) { const q = meta.paved.pit; this.pit = { x: Float32Array.from(q.p, p => p[0]), z: Float32Array.from(q.p, p => p[1]), y: Float32Array.from(q.p, p => p[2]), half: q.half, s0: q.s0, s1: q.s1, line: q.line, n: q.p.length }; }
     if (meta.paved) this.sections = meta.paved.sections.map((q, i, a) => ({ name: q.name, s0: q.s, s1: a[i + 1] ? a[i + 1].s : this.length }));
   }
 
@@ -187,21 +189,44 @@ export class World {
     for (let i = 0; i < n; i++) { const a = wrap(i - 4), b = wrap(i + 4); let d = this.ps[b] - this.ps[a]; if (d <= 0) d += this.length; k[i] = (tx[a] * tz[b] - tz[a] * tx[b]) / Math.max(1, d); }
     const kar = new Uint8Array(n); (P.sections || []).forEach((q, j, a) => { if (!/karussell/i.test(q.name)) return; const s1 = a[j + 1] ? a[j + 1].s : this.length; for (let i = 0; i < n; i++) if (this.ps[i] >= q.s && this.ps[i] < s1) kar[i] = 1; });
     const raw = new Float32Array(n);
-    for (let i = 0; i < n; i++) { let m = 0; for (let j = -8; j <= 8; j++) m += k[wrap(i + j)]; m /= 17; const top = kar[i] && Math.abs(m) > 0.012 ? BANK_KAR : BANK_MAX; raw[i] = -Math.sign(m) * Math.min(top, Math.abs(m) * (top === BANK_KAR ? 14 : BANK_GAIN)); kerb[i] = Math.abs(m) > 0.0075 ? 1 : 0; }
+    for (let i = 0; i < n; i++) { let m = 0; for (let j = -8; j <= 8; j++) m += k[wrap(i + j)]; m /= 17; const top = kar[i] && Math.abs(m) > 0.012 ? BANK_KAR : BANK_MAX; raw[i] = -Math.sign(m) * Math.min(top, Math.abs(m) * (top === BANK_KAR ? 14 : BANK_GAIN)); kerb[i] = P.kerb ? +P.kerb[i] : Math.abs(m) > 0.0075 ? 3 : 0; }      // 1 a kerb on the left, 2 on the right, 3 both
     for (let i = 0; i < n; i++) { let m = 0; for (let j = -10; j <= 10; j++) m += raw[wrap(i + j)]; slope[i] = m / 21; }
     // which points of the line are near a spot on the ground: a 16 m grid of them
     const cells = new Map(); for (let i = 0; i < n; i++) { const key = KEY(Math.floor(px[i] / 16), Math.floor(pz[i] / 16)); let c = cells.get(key); if (!c) cells.set(key, c = []); c.push(i); }
     this.bank = { slope, kerb, tx, tz, cells, hw: P.width / 2 };
+  }
+  // Half the road's width at a point of the line: one figure for most circuits, its own at every point of a town's.
+  halfAt(i) { const P = this.meta.paved, n = this.px.length; return P.hw ? P.hw[i >= n ? i - n : i] / 100 : P.width / 2; }
+  // Where a spot is in the pit lane: the nearest point of its line (-1 if the spot is not in the lane) and, in
+  // `this.pl`, how far to the right of it. `more` widens the lane for the test.
+  pitAt(x, z, more = 0) {
+    const q = this.pit; if (!q) return -1; let k = -1, bd = 400;
+    for (let i = 0; i < q.n; i++) { const dx = q.x[i] - x, dz = q.z[i] - z, d = dx * dx + dz * dz; if (d < bd) { bd = d; k = i; } }
+    if (k < 0) return -1;
+    const a = Math.max(0, k - 1), b = Math.min(q.n - 1, k + 1), tx = q.x[b] - q.x[a], tz = q.z[b] - q.z[a], l = Math.hypot(tx, tz) || 1;
+    this.ptx = tx / l; this.ptz = tz / l; this.pl = (x - q.x[k]) * -this.ptz + (z - q.z[k]) * this.ptx;
+    const along = (x - q.x[k]) * this.ptx + (z - q.z[k]) * this.ptz;
+    return Math.abs(this.pl) <= q.half + more && Math.abs(along) < 2.5 ? k : -1;
+  }
+  // Is a spot on the lap's own road, between its barriers? (`from`: a point of the line to look near)
+  onLap(x, z, more = 0) {
+    const i = this.lapNear(x, z); if (i < 0) return false; const B = this.bank;
+    return Math.abs((x - this.px[i]) * -B.tz[i] + (z - this.pz[i]) * B.tx[i]) <= this.halfAt(i) + (this.meta.paved.rail ?? 3.3) + more;
+  }
+  lapNear(x, z) {
+    const B = this.bank, cx = Math.floor(x / 16), cz = Math.floor(z / 16); let best = -1, bd = 400;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const c = B.cells.get(KEY(cx + a, cz + b)); if (!c) continue; for (const i of c) { const dx = this.px[i] - x, dz = this.pz[i] - z, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = i; } } }
+    return best;
   }
   // How far the banking and kerbs lift the ground at a spot (negative on the low side).
   bankAt(x, z) {
     const B = this.bank, cx = Math.floor(x / 16), cz = Math.floor(z / 16); let best = -1, bd = 400;
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const c = B.cells.get(KEY(cx + a, cz + b)); if (!c) continue; for (const i of c) { const dx = this.px[i] - x, dz = this.pz[i] - z, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = i; } } }
     if (best < 0) return 0;
-    const i = best, o = (x - this.px[i]) * -B.tz[i] + (z - this.pz[i]) * B.tx[i], ao = Math.abs(o), edge = B.hw + KERB_W;
+    const i = best, o = (x - this.px[i]) * -B.tz[i] + (z - this.pz[i]) * B.tx[i], ao = Math.abs(o), hw = this.halfAt(i), edge = hw + KERB_W;
     if (ao > edge + BANK_EASE) return 0;
     const fall = ao <= edge ? 1 : 1 - (ao - edge) / BANK_EASE;
-    return (B.slope[i] * Math.max(-edge, Math.min(edge, o)) + (B.kerb[i] && ao > B.hw - 0.2 && ao <= edge ? KERB_H : 0)) * fall;
+    return (B.slope[i] * Math.max(-edge, Math.min(edge, o)) + (B.kerb[i] & (o > 0 ? 2 : 1) && ao > hw - 0.2 && ao <= edge ? KERB_H : 0)) * fall;
   }
   _bankTile(t) {
     const n = this.NN, x0 = t.tx * this.NS, z0 = t.tz * this.NS, B = this.bank; let any = false;
