@@ -29,7 +29,7 @@ import { City } from "./city.js";
 import { Drag } from "./drag.js";
 import { Arena, rearSteerKey } from "./arena.js";
 import { Playground } from "./playground.js";
-import { buildSky, SKIES, Forest, Rocks, buildWater, TrackMap, Weather, Markers, Particles, wheelSpray, Recovery, Spotter, Drone, rubberOn } from "./scenery.js";
+import { buildSky, SKIES, SNOWFALL, Forest, Rocks, buildWater, TrackMap, Weather, Markers, Particles, wheelSpray, Recovery, Spotter, Drone, rubberOn } from "./scenery.js";
 import { Hud, fmtTime } from "./hud.js";
 import { rigStats } from "./stats.js";
 
@@ -92,7 +92,7 @@ export class Game {
     this.view = new TerrainView(scene, world, img, this.settings.quality !== "low" && this.app.params.get("photo") !== "0");
     if (this.settings.quality !== "low" && this.app.params.get("post") !== "0") this.post = new Post(r, this.settings.quality, this.sky.sunDir, new THREE.Color(this.sky.S.sun).multiplyScalar(Math.min(1, this.sky.sunK)), new THREE.Color(this.sky.S.horizon));
     this.pace = new Pace(this.app, this.settings.quality);      // holds the frame rate by drawing fewer pixels when it must
-    { const S = this.sky.S, L = this.view.light; L.rain.value = this.rain ? 1 : 0; L.sun.value.copy(this.sky.sunDir); L.sunCol.value.set(S.sun).multiplyScalar(Math.min(1, this.sky.sunK)); L.sky.value.set(S.zenith).lerp(new THREE.Color(S.horizon), 0.5); }
+    { const S = this.sky.S, L = this.view.light; L.rain.value = this.rain ? 1 : 0; L.snow.value = SNOWFALL.value = this.sky.weather.snow ? 1 : 0; L.sun.value.copy(this.sky.sunDir); L.sunCol.value.set(S.sun).multiplyScalar(Math.min(1, this.sky.sunK)); L.sky.value.set(S.zenith).lerp(new THREE.Color(S.horizon), 0.5); }
     this.forest = new Forest(scene, world, q);
     this.rocks = new Rocks(scene, world, this.view.detail, this.view);
     this.view.onActive = (tile, on) => { if (on) { this.forest.add(tile); this.rocks.add(tile); } else { this.forest.remove(tile); this.rocks.remove(tile); } };
@@ -104,6 +104,7 @@ export class Game {
     if (meta.drag) this.drag = new Drag(this);
     if (meta.arena) this.arena = new Arena(this);      // the freestyle arena: its ramps and cars are in the world before the rig is set down
     this.parts = new Particles(scene, this.settings.quality === "low" ? 300 : 800);
+    { const S = this.sky.S, k = Math.min(1, this.sky.sunK), t = this.parts.mat.uniforms.uTint.value; t.set(S.sun).multiplyScalar(0.62 * k * Math.min(1, 0.35 + Math.sin(S.sunEl * Math.PI / 180) * 1.6)).add(new THREE.Color(S.zenith).lerp(new THREE.Color(S.horizon), 0.6).multiplyScalar(0.42 * Math.min(1.4, S.amb))); }      // dust is seen by the day's light: dim and warm at dusk, grey under cloud
     this.recovery = new Recovery(scene);
     if (this.gear.has("spotter")) this.spotter = new Spotter(scene, world);
     if (this.gear.has("drone-survey")) this.droneModel = new Drone(scene);
@@ -906,6 +907,8 @@ export class Game {
     this._camera(this.app.hooks && this.app.hooks.dt || dt);
     const c = this.camera.position;
     this.view.update(v.p[0], v.p[2], 1, this.q);
+    this.view.light.time.value = performance.now() / 1000;
+    { const L = this.view.light, fx = v.m[6], fz = v.m[8], fl = Math.hypot(fx, fz) || 1; L.rig.value.set(v.p[0], v.p[1], v.p[2], 0); L.rigBox.value.set(fz / fl, -fx / fl, v.halfTrack + 0.45, v.L * 0.5 + 0.95); }      // the shade the ground wears under the rig
     this.sky.follow(v.p, c); if (this.fall) this.fall.update(dt, c); this.night.update();
     const flyby = this.drone > 0;
     this.markers.update(flyby ? this.droneA - 3 : this.s, true);   // the orange line down the trail shows for everyone, with or without a spotter
