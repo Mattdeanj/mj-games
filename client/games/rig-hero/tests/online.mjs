@@ -78,7 +78,9 @@ try {
   check(await B.evaluate(t => window.__rh.game.trailId === t, trail), "the friend lands on the host's trail");
   check(await wait(B, () => { const o = [...window.__rh.game.remotes.values()].filter(Boolean)[0]; return o && o.seen; }), "the friend sees the host's rig");
   check(await wait(A, () => { const o = [...window.__rh.game.remotes.values()].filter(Boolean)[0]; return o && o.seen; }), "the host sees the friend's rig");
+  const named = await wait(B, () => /Ann/.test(window.__rh.game.hud.act.jump.textContent), null, 20000);      // seen comes with the message, the set-down with the friend's next frame
   a = await where(A); let bb = await where(B);
+  if (!named) console.log("  (the friend never took the host for company)");
   check(a.other && a.other.name === "Bo" && a.other.rig === "ford-bronco", "the host sees the friend's name and rig", JSON.stringify(a.other && [a.other.name, a.other.rig]));
   check(/2 drivers/.test(a.room) && /2 drivers/.test(bb.room), "both room lines count two drivers", a.room);
   check(bb.jump === "Jump to Ann", "the friend's jump key names the host", bb.jump);

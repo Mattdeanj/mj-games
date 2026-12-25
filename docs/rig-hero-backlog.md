@@ -44,12 +44,10 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 - [x] Shelf roads narrower than a rig, on 15 trails: done 2026-12-25 (run 26), see "Shelf roads" in `docs/rig-hero.md`.
 - [x] Black Bear Pass (t9) gets the wider shelf, and the convoy rig no longer cuts bends over the edge: done 2026-12-25 (run 27), see
   "The convoy rig minds the edge" in `docs/rig-hero.md`. What is left there is switchbacks and snow (next item).
-- [ ] FIRST: the Playground's hardest ratings, seen by the better test driver (`node tests/playground.mjs`, 7 lines fail; nothing there was
-  changed). The Throne goes on locked 35s 4 of 5 tries, The Rack 2 of 5, The Vise 5 of 5; the built 40s now do Widowmaker and Stairway 5 of
-  5, Knucklebuster 4, Giant's Marbles 1. The owner wants things past a five there and said not to mess with it much: never ease anything;
-  make the four rocks of Devil's Backbone (ours, not live yet) hard enough to be true, and ask before resizing the older ones.
-- [ ] `tests/online.mjs`: a friend joining a run in progress lands 39 m from the host, not just behind, and the jump key does not name the
-  host. Fails before 2026-12-25's work too; find out since when.
+- [x] Devil's Backbone made hard enough for its ratings, and the online test's two false alarms: done 2026-12-25 (run 31).
+- [ ] For the owner (asked 2026-12-25 15:20 Denver): Widowmaker and Stairway (rated 6) go on 40s 5 of 5, The Vise (5) goes on locked 35s 5 of 5.
+  Tried in scratch: ledges x1.2 at Widowmaker (40s 2 of 5) and The Vise (35s 0, 40s 5 of 5), x1.1 or x1.4 at Stairway (40s 0 of 5); Grave Digger
+  goes every time. `tests/playground.mjs` fails those three lines until then.
 - [x] 60 of 140 obstacles resized so their ratings are true, and the line at 113 switchbacks: the owner said yes, done 2026-12-25, see
   "Why obstacle grades flipped, and the ratings made true" in `docs/rig-hero.md`.
 - [x] Pavement with a jolt every 128 m and 2 cm steps all along it: done 2026-12-25 (run 29), see "Even pavement" in `docs/rig-hero.md`.
@@ -127,3 +125,4 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 - 2026-12-25 12:45 Denver, run 28: nothing in the game changed. Found why obstacle grades flip (the test driver missed ledges and could sit spinning without trying again) and that most fives go on 35s. A regrade that makes all 140 ratings true is ready and waits for the owner's answer. The Transfăgărășan (PR 36) went onto the phone copy with PR 35.
 - 2026-12-25 13:05 Denver, run 29: even pavement. Jolts over 10 cm at tile edges on the four hilly tracks 74 before, 0 now; Dickey Bell Trail 25 before, 3 now. 911 at 0.8 g on the Transfăgărășan off the road 4.7% of the way before, never now; Nordschleife test lap barrier touches 211 before, 45 now. Checks: new `tests/smooth-road.mjs`, laps of k1, k2, k5, road grip, obstacles t24 and t34, all-trails t24 and t34, mechanics, skip, convoy t24, syntax, tsc.
 - 2026-12-25 14:25 Denver, on the owner's yes (it took the 13:52 run's place): 60 of 140 obstacles resized so that every rating is true, the line at 113 switchbacks moved onto the turning pad, and the convoy rig no longer rolls back off a switchback (set back 41 before, 22 now, eight drives of Black Bear Pass). The daily review's three fixes (PR 37) merged in. Checks: obstacles on every trail (140 of 140), all-trails, coach, set-down on every trail, convoy, hairpins, shelves, skip, recovery jobs, mechanics, stock, terrain modes, wheels and ground, smooth road, syntax, tsc. Failing: `tests/playground.mjs` (7 lines, the better test driver, see the item) and two lines of `tests/online.mjs` (fail the same without this change).
+- 2026-12-25 15:20 Denver, run 31 (the 13:52 one was the regrade): Devil's Backbone. Locked 35s got up The Throne 4 of 5 and The Rack 2 of 5, 40s 1 to 5 of 5 on each; now neither gets up any of the four in the check, Grave Digger 4 or 5 of 5. `tests/online.mjs` looked one frame too early: it waits now, all pass. Checks: playground (three lines left, older places, asked), online, mechanics, skip, syntax, tsc.

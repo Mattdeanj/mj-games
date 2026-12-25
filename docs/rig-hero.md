@@ -999,14 +999,17 @@ file, in the form `bake.py` writes a surveyed trail, and adds its line to `data/
   up to a flag. `BACK` and `SPINE` in `tools/rig-hero/playground.mjs` place it; `BACK=1.1,1,1,1` with `OUT=<folder>` builds other
   sizes to try without touching the game's data. Four obstacles in a row, each its own place on the Go to list. Five starting lines:
 
-  | | rating | 35s locked | built, 40s | 66s | Grave Digger |
-  |---|---|---|---|---|---|
-  | Knucklebuster (three ledges, over 120 cm) | 7 | 0 | 0 | 2 | 5 |
-  | The Rack (cross-axle holes, then a ledge) | 7 | 0 | 0 | 0 | 5 |
-  | Giant's Marbles (120 boulders, 0.6 to 1.5 m) | 7 | 0 | 0 | 3 | 5 |
-  | The Throne (15 m up 27 degrees, four ledges) | 8 | 0 | 0 | 0 | 5 |
+  | | rating | 35s locked | built, 40s | Grave Digger |
+  |---|---|---|---|---|
+  | Knucklebuster (three ledges, 127 to 147 cm) | 7 | 0 | 0 | 5 |
+  | The Rack (cross-axle holes, then a ledge) | 7 | 0 | 0 | 5 |
+  | Giant's Marbles (120 boulders, 0.67 to 1.7 m) | 7 | 0 | 0 | 5 |
+  | The Throne (9 m up, three ledges, 145 to 160 cm) | 8 | 0 | 0 | 4 |
 
-  (The 66s column is from before the 66s were given their real weight; see "Monster tyres that weigh what they weigh".) Ratings: 6 beats 40s or leaves it to luck, 7 and
+  Resized 2026-12-25 (hourly run 31): the better test driver (three looks a metre) had got locked 35s up The Throne 4 times in 5 and
+  The Rack 2, and 40s up all four at least once. Over 11 starting lines each, 40s now get up once in 44 tries. The Throne was
+  15 m up 27 degrees: a slope like that stops Grave Digger before it stops 40s, whatever the ledges, so it is now a gentler slope
+  with taller ledges, 10 m apart so that its long wheelbase has room. Ratings: 6 beats 40s or leaves it to luck, 7 and
   8 stop them every time; every one must go for Grave Digger at least 4 times in 5, so nothing there is impossible. New challenge:
   all four on Devil's Backbone.
 - **Past the trail scale** (owner, 2026-12-25: "The playground should have trails and stuff that is past 5 in difficulty").
