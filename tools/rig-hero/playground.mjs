@@ -123,6 +123,8 @@ function infield(x, z) {
     if (kz > 0) {
       const tanW = 0.466 + (1 - 0.466) * sm(50, -66, z), ww = FIN.h / tanW, we = FIN.h / 0.577;
       let t = x < FIN.x ? 1 - (FIN.x - x) / ww : 1 - (x - FIN.x) / we;
+      // the west foot is rounded over 5 m, so a rig that carries speed rides up on to the face instead of ramming it
+      if (x < FIN.x) { const c = 2.5 * tanW / FIN.h; if (t < c) t = t > -c ? (t + c) * (t + c) / (4 * c) : 0; }
       if (t > 0) { if (t > 0.8) t = 0.8 + (t - 0.8) - (t - 0.8) * (t - 0.8) / 0.4; h += FIN.h * kz * t; cls = ROCK; tread = 0.3; }
     } }
   // --- the pit: a rock bowl with a rim, its east wall the steeper one
@@ -192,16 +194,19 @@ function ground(x, z) {
 // ---------------------------------------------------------------- shapes, rocks, water, places to go
 const feats = [], rocks = [];
 const F = (t, x, zc, along, ...p) => feats.push([t, x, +(zc - along).toFixed(1), +NORTH.toFixed(4), ...p]);
-// Widowmaker: offset holes, then a ledge taller than any on the trails, then another
-F("T", LANE1, 50, -11, 0.62, 3.2, 14); F("L", LANE1, 50, 0, 0.96, 3.4, 6, 0.5, 311); F("L", LANE1, 50, 8.5, 0.7, 3.2, 3.5, -0.5, 97);
+// Sizes are set by tests/playground.mjs: a five made of rock stops a Wrangler on 35s with both lockers in and lets a built one
+// through. A ledge that tilts a lot has an easy end, so these hardly do; a deep notch leans a wide rig further than a narrow
+// one and put 40s on their side while 35s walked it, so the Vise is shallower and its ledge does the stopping.
+// Widowmaker: offset holes, then a ledge as tall as a tyre, then another
+F("T", LANE1, 50, -11, 0.62, 3.2, 14); F("L", LANE1, 50, 0, 0.92, 3.4, 6, 0.15, 311); F("L", LANE1, 50, 8.5, 0.9, 3.2, 3.5, -0.25, 97);
 // The Vise: a deep notch and a ledge out of it
-F("N", LANE1, -46, 0, 1.08, 3.2, 34); F("L", LANE1, -46, 21, 0.7, 3.2, 4, -0.4, 512);
+F("N", LANE1, -46, 0, 0.75, 3.2, 34); F("L", LANE1, -46, 21, 0.82, 3.2, 4, -0.4, 512);
 // Twisted Sister: a hard lean, then holes that lift a wheel, then a ledge
 F("S", LANE2, 62, 0, 1.55, 3, 24, 1); F("T", LANE2, 36, 0, 0.92, 3.2, 26); F("L", LANE2, 36, 17.5, 0.7, 3.2, 4, -1, 44);
 // Stairway: eight ledges up the ramp
 for (let j = 0; j < 8; j++) F("L", LANE2, -11, j * 5.6, [0.6, 0.66, 0.72, 0.62, 0.78, 0.68, 0.74, 0.8][j], 3.2, 3.6, (j % 2 ? -1 : 1) * 0.8, 700 + j * 13);
 { const r = rng(4242);                    // the boulder field: nothing in it is small
-  for (let i = 0; i < 130; i++) { const z = -8 - r() * 76, x = -95 + (r() - 0.5) * 11, big = r(); rocks.push([x, z, 0.55 + big * 0.85, 0.34 + big * 0.68 + r() * 0.1]); }
+  for (let i = 0; i < 130; i++) { const z = -8 - r() * 76, x = -95 + (r() - 0.5) * 11, big = r(); rocks.push([x, z, 0.55 + big * 0.85, (0.34 + big * 0.68 + r() * 0.1) * 0.9]); }
   for (let i = 0; i < 34; i++) { const a = r() * 6.283, q = Math.sqrt(r()) * 0.8; rocks.push([POND.x + Math.cos(a) * q * POND.rx, POND.z + Math.sin(a) * q * POND.rz, 0.4 + r() * 0.5, 0.14 + r() * 0.3]); }
   for (let i = 0; i < 26; i++) { const a = r() * 6.283, q = 0.5 + r() * 0.45; rocks.push([PIT.x + Math.cos(a) * q * (Math.cos(a) > 0 ? PIT.e : PIT.w), PIT.z + Math.sin(a) * q * 13, 0.4 + r() * 0.5, 0.15 + r() * 0.3]); } }
 const water = [
@@ -210,28 +215,29 @@ const water = [
   { x: BOG.x, z: BOG.z, rx: BOG.rx * 0.8, rz: BOG.rz * 0.8, rot: 0, level: BOG.level }
 ];
 // Places on the Go to list. hd is the way the rig faces (0 north, quarter turn east). One with an end (ex, ez) is an
-// obstacle: reach the end from the start without help and it is conquered. rating is diamonds, as on the trails.
+// obstacle: reach the end from the start without help and it is conquered. rating is diamonds, as on the trails; a 6 is past the trail
+// scale (owner's ask: the Playground has things harder than any 5). A built rig on 40s is beaten or lucky there.
 const N0 = 0, E0 = Math.PI / 2, S0 = Math.PI, W0 = -Math.PI / 2;
 const spots = [
   { id: "oval", name: "The oval", x: -100, z: R, hd: E0, note: "One mile, banked 14 degrees in the turns. Laps are timed from the line." },
   { id: "camp", name: "Camp", x: 0, z: 14, hd: N0, note: "The middle of everything." },
-  { id: "widow", name: "Widowmaker", kind: "waterfall", rating: 5, x: LANE1, z: 84, hd: N0, ex: LANE1, ez: 24, note: "Offset holes, then a 134 cm ledge and a 98 cm ledge on top of it. Taller than anything on the trails." },
-  { id: "vise", name: "The Vise", kind: "notch", rating: 5, x: LANE1, z: -10, hd: N0, ex: LANE1, ez: -84, note: "A 34 m notch cut deep in the rock, its walls bulging in turn, and a ledge to climb out of it." },
+  { id: "widow", name: "Widowmaker", kind: "waterfall", rating: 6, x: LANE1, z: 84, hd: N0, ex: LANE1, ez: 24, note: "Offset holes, then two ledges in a row, each over 110 cm. Past the trail scale: 40s with a lift are not enough. Bring 66s, or Grave Digger." },
+  { id: "vise", name: "The Vise", kind: "notch", rating: 5, x: LANE1, z: -10, hd: N0, ex: LANE1, ez: -84, note: "A 34 m notch cut in the rock, its walls bulging in turn, and a 110 cm ledge to climb out of it. Bring 37s or bigger." },
   { id: "sister", name: "Twisted Sister", kind: "slab", rating: 5, x: LANE2, z: 90, hd: N0, ex: LANE2, ez: 8, note: "A slab that leans the rig hard to the right for 24 m, then 26 m of holes that hang a wheel, then a ledge." },
-  { id: "stairs", name: "Stairway", kind: "ledges", rating: 5, x: LANE2, z: 1, hd: N0, ex: LANE2, ez: -62, note: "Eight ledges up a rock ramp, the tallest 112 cm. A steep slide down the far side." },
+  { id: "stairs", name: "Stairway", kind: "ledges", rating: 6, x: LANE2, z: 1, hd: N0, ex: LANE2, ez: -62, note: "Eight ledges up a rock ramp, the tallest 112 cm. Past the trail scale: 40s with a lift need the right line. A steep slide down the far side." },
   { id: "pit", name: "The Cauldron", kind: "pit", rating: 4, x: PIT.x, z: 82, hd: N0, ex: PIT.x, ez: 36, note: "A rock bowl over 4 m deep. Dropping in is easy; the walls are 40 degrees, and steeper on the east." },
-  { id: "boulders", name: "Boulder Alley", kind: "boulders", rating: 5, x: -95, z: 2, hd: N0, ex: -95, ez: -90, note: "76 m of boulders up to 110 cm tall with no clear line. Pick each tyre's rock." },
+  { id: "boulders", name: "Boulder Alley", kind: "boulders", rating: 5, x: -95, z: 2, hd: N0, ex: -95, ez: -90, note: "76 m of boulders up to a metre tall with no clear line. Pick each tyre's rock." },
   { id: "fin", name: "The Whaleback", kind: "climb", rating: 3, x: -92, z: 44, hd: E0, ex: -30, ez: 44, note: "A rock fin. 25 degrees up at this end; every metre north is steeper." },
-  { id: "wall", name: "The Wall", kind: "climb", rating: 5, x: -82, z: -62, hd: E0, ex: -32, ez: -62, note: "The north end of the fin: 45 degrees of bare rock, 10 m up. Air down, lock up, and do not lift." },
+  { id: "wall", name: "The Wall", kind: "climb", rating: 4, x: -82, z: -62, hd: E0, ex: -32, ez: -62, note: "The north end of the fin: 45 degrees of bare rock, 10 m up. Air down, lock up, and do not lift." },
   { id: "bog", name: "Hog Wallow", kind: "bog", rating: 3, x: -46, z: -66, hd: E0, ex: 46, ez: -66, note: "70 m of mud with ruts and three deep holes. Momentum, and do not stop." },
   { id: "pond", name: "Gator Hole", kind: "creek", rating: 4, x: -42, z: 68, hd: E0, ex: 42, ez: 68, note: "A pond over a metre deep in the middle, with rocks on its bed. Straight through wants a snorkel; the edges are shallower." },
   { id: "dunes", name: "Little Sahara", x: 50, z: -40, hd: E0, note: "A dune field: gentle up the windward side, a slip face down the other." },
-  { id: "kahuna", name: "Big Kahuna", kind: "wash", rating: 3, x: 62, z: 6, hd: E0, ex: DUNE.x, ez: DUNE.z, note: "A 16 m dune, 34 degrees of soft sand on every side. Air down and carry speed to the top." },
+  { id: "kahuna", name: "Big Kahuna", kind: "wash", rating: 3, x: 62, z: 6, hd: E0, ex: DUNE.x, ez: DUNE.z, note: "A 16 m dune, 34 degrees of soft sand on every side. Fit sand tires, air down and carry speed to the top." },
   { id: "tables", name: "Tabletops", x: 214, z: 92, hd: N0, note: "Three tabletop jumps in a row, 2 m tall." },
   { id: "moon", name: "Moon Shot", x: 252, z: 100, hd: N0, note: "A kicker, a 16 m gap and a landing ramp. About 35 mph clears it." },
   { id: "whoops", name: "The Whoops", x: 288, z: 72, hd: N0, note: "110 m of whoops. Fast enough and the rig skims the tops." },
   { id: "peak", name: "Mount Frostbite", kind: "drift", rating: 3, x: PEAK.x, z: 98, hd: N0, ex: PEAK.x, ez: PEAK.z, note: "A 20 m snow peak. This south side is the gentle one." },
-  { id: "chute", name: "Avalanche Chute", kind: "drift", rating: 5, x: -174, z: 0, hd: W0, ex: PEAK.x, ez: PEAK.z, note: "The peak's east face: 32 degrees of snow straight to the summit." },
+  { id: "chute", name: "Avalanche Chute", kind: "drift", rating: 4, x: -174, z: 0, hd: W0, ex: PEAK.x, ez: PEAK.z, note: "The peak's east face: 32 degrees of snow straight to the summit." },
   { id: "pyramid", name: "Step pyramid", x: 36.75, z: -8, hd: N0, note: "Left wheels up the steps, right wheels on the ground. Count the steps before a tyre lifts." },
   { id: "rti", name: "Flex ramp", x: 36.75, z: 34, hd: N0, note: "A 20 degree ramp for the left wheels. Your score is how far up you get before a tyre lifts, over the wheelbase, times 1000." },
   { id: "teeter", name: "Teeter-totter", x: -33, z: -5, hd: N0, note: "A 14 m plank on a pivot. Creep to the middle, let it tip, and ease down the far side." },

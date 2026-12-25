@@ -10,7 +10,7 @@ export const HEAD = { color: 0xfff0d2, power: 260, reach: 60, cone: 0.5, soft: 0
 export const BAR = { color: 0xeaf2ff, power: 700, reach: 190, cone: 0.42, soft: 0.6, fade: 1.2 };
 export const DITCH = { color: 0xf4f6ff, power: 130, reach: 48, cone: 1.25, soft: 0.5, fade: 1.3 };
 export const ROCK = { color: 0xffc98a, power: 30, reach: 7.5 };
-const MOON = 0.14, AMB = 0.55;                // how much of the day's sun and sky light is left
+const MOON = 0.15, AMB = 0.4;                 // how much of the day's sun and sky light is left
 const SIGN = 0.3, DUST = 0.3;                 // the same for painted signs, and for dust, which are drawn unlit
 const LAMP_DAY = 0.25, LAMP_NIGHT = 3;        // how bright the Trail Lights' lenses are (material TrailLamp, gear-looks.js)
 

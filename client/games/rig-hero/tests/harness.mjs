@@ -16,6 +16,7 @@ export async function loadWorld(id, all = true) {
   return w;
 }
 export function makeRig(world, rigId = "jeep-wrangler-jl", gear = [], s = 0) {
+  world.restore();      // every drive starts on the ground as it was baked: no ruts, no rocks out of place
   const v = new Vehicle(RIG[rigId], gear, world, { rockMu: world.meta.biome === "slickrock" ? 1.16 : 1 });
   const o = {}; world.pathAt(s, o);
   v.place(o.x, o.z, Math.atan2(o.hx, -o.hz));

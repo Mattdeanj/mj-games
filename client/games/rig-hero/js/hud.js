@@ -3,6 +3,7 @@ import { SURFACES } from "./surfaces.js";
 import { GEAR_BY_ID } from "./rigs.js";
 import { buildDash } from "./dash.js";
 import { Shifter } from "./shifter.js";
+import { landing, slideFrom } from "./input.js";
 
 const $ = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const key = (label, title, kbd) => { const b = $("button", "key"); b.type = "button"; b.innerHTML = "<span></span>" + (kbd ? "<kbd>" + kbd + "</kbd>" : ""); b.firstChild.textContent = label; if (title) b.title = title; return b; };
@@ -25,6 +26,21 @@ export class Hud {
     const L = game.world.length;
     // the named obstacles: a marker each on the bar, ticked off as they are conquered
     this.obMarks = game.jobs ? [] : game.world.obstacles.map((o, i) => { const m = $("b", "ob"); m.style.left = ((o.s0 + o.s1) / 2 / L * 100).toFixed(2) + "%"; m.title = o.name; if (o.rating >= 4) m.classList.add("hard"); m._hard = o.rating >= 4; this.bar.append(m); return m; });
+    // touch the bar to be set down at an obstacle: the marker nearest the finger, so the small diamonds need no aim. While the
+    // finger is down the hint names the obstacle and the finger can slide to another; lifting it goes there, sliding well off the bar calls it off.
+    if (this.obMarks.length && !game.world.sections) {
+      this.bar.classList.add("tap"); this.bar.setAttribute("role", "group"); this.bar.setAttribute("aria-label", "Obstacles: tap one to skip to it");
+      let aim = -1, down = false;
+      const pick = e => { const r = this.bar.getBoundingClientRect(); let best = -1, bd = 1e9; if (r.width && e.clientY > r.top - 44 && e.clientY < r.bottom + 44) { const f = (e.clientX - r.left) / r.width;
+          game.world.obstacles.forEach((o, k) => { const d = Math.abs((o.s0 + o.s1) / 2 / L - f) * r.width; if (d < bd) { bd = d; best = k; } }); if (bd > 28) best = -1; }
+        if (best !== aim) { if (aim >= 0) this.obMarks[aim].classList.remove("aim"); aim = best; if (aim >= 0) { this.obMarks[aim].classList.add("aim"); const o = game.world.obstacles[aim]; this.say("Skip to " + (aim + 1) + " of " + this.obMarks.length + ": " + o.name + (o.rating ? " ◆" + o.rating : "") + ". Lift to go.", 4); } else if (down) this.say("Let go here to stay put.", 2); } };
+      const end = go => { const k = aim; down = false; if (aim >= 0) this.obMarks[aim].classList.remove("aim"); aim = -1; if (go && k >= 0) game.skipTo(k); };
+      this.bar.addEventListener("pointerdown", e => { if (e.button > 0) return; down = true; try { this.bar.setPointerCapture(e.pointerId); } catch (_) {} pick(e); e.preventDefault(); });
+      this.bar.addEventListener("pointermove", e => { if (down) pick(e); });
+      this.bar.addEventListener("pointerup", e => { if (down) { pick(e); end(true); } });
+      this.bar.addEventListener("pointercancel", () => end(false));
+      this.obMarks.forEach((m, k) => { m.tabIndex = 0; m.setAttribute("role", "button"); m.setAttribute("aria-label", "Skip to " + game.world.obstacles[k].name); m.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); game.skipTo(k); } }); });
+    }
     // one line and a thin bar, so it stays out of the view; the button skips the plain driving to the next obstacle
     // recovery jobs: the bar marks the stuck rigs instead
     if (game.jobs) { this.jobMarks = game.jobs.list.map(j => { const m = $("b", "ob job"); m.style.left = (j.s / L * 100).toFixed(2) + "%"; m.title = j.rig.name; this.bar.append(m); return m; }); }
@@ -89,7 +105,9 @@ export class Hud {
     const man = this.act.manual = game.veh.ev ? null : key("Manual", "Shift the gears yourself: the shifter comes on screen. The clutch works itself.", "I"); if (man) { man.onclick = () => this.shifter.toggle(); acts.prepend(man); }      // first in the row, so it is always in reach on a phone
     // night is something the driver switches on, never something that happens by itself
     const nt = this.act.night = key("Night", "Switch between day and night. At night the rig's lights are what you see by.", "0"); nt.onclick = () => game.toggleNight(); nt.hidden = !!game.arena; acts.append(nt);      // the arena has its own lights and picks its own hour
-    const cam = key("Camera", "Change the view", "C"); cam.onclick = () => game.nextCamera(); acts.append(cam);
+    // Camera sits right after Manual: on a phone the row slides, and a key at its far end goes out of sight whenever
+    // another appears (Retry obstacle, at an obstacle: just when the driver wants to look at the rig behind)
+    const cam = this.act.camera = key("Camera", "Change the view", "C"); cam.onclick = () => game.nextCamera(); if (man) man.after(cam); else acts.prepend(cam);
     // the gear keys fold away too, behind one small key, and the choice is remembered
     const fold = this.actsFold = key("▾", "Hide these keys"); fold.classList.add("acts-fold"); fold.onclick = () => this.showActs(); acts.append(fold);
     right.append(acts, feet); root.append(left, right); this.showActs(!game.settings.hideActs, true);
@@ -98,8 +116,9 @@ export class Hud {
     // The knob runs the whole track: at the end of it the steering is at full lock. A locked axle shortens the run
     // (the hatched stops at the ends, see sync), so the player sees how much turning the locker costs.
     this.pad = pad;
-    const steerTo = e => { const r = pad.getBoundingClientRect(), run = (r.width - knob.offsetWidth) / 2 - 4, lim = game.veh.steerLimit(); const x = Math.max(-lim, Math.min(lim, (e.clientX - r.left - r.width / 2) / Math.max(1, run))); game.input.touch.steer = Math.abs(x) < 0.05 ? 0 : x; knob.style.transform = "translateX(" + (x * run) + "px)"; };
-    pad.addEventListener("pointerdown", e => { pad.setPointerCapture(e.pointerId); steerTo(e); e.preventDefault(); });
+    let landed = 0;       // what this thumb's landing was forgiven (landing in input.js)
+    const steerTo = (e, down) => { const r = pad.getBoundingClientRect(), run = (r.width - knob.offsetWidth) / 2 - 4, lim = game.veh.steerLimit(); const at = (e.clientX - r.left - r.width / 2) / Math.max(1, run); if (down) landed = landing(at); const x = Math.max(-lim, Math.min(lim, slideFrom(at, landed))); game.input.touch.steer = Math.abs(x) < 0.05 ? 0 : x; knob.style.transform = "translateX(" + (x * run) + "px)"; };
+    pad.addEventListener("pointerdown", e => { pad.setPointerCapture(e.pointerId); steerTo(e, true); e.preventDefault(); });
     pad.addEventListener("pointermove", e => { if (pad.hasPointerCapture(e.pointerId)) steerTo(e); });
     const end = e => { game.input.touch.steer = 0; knob.style.transform = ""; };
     pad.addEventListener("pointerup", end); pad.addEventListener("pointercancel", end);
@@ -202,7 +221,8 @@ export class Hud {
       if (!o) line = secs ? obs[obs.length - 1].name + " · last part of the lap" : "All " + obs.length + " obstacles behind you";
       else if (g.s >= o.s0 - 5) line = "▶ " + o.name + pips;
       else { const d = o.s0 - g.s; line = o.name + pips + " · " + (km ? (d >= 1000 ? (d / 1000).toFixed(1) + " km" : Math.round(d / 10) * 10 + " m") : (d >= 320 ? (d / 1609.34).toFixed(1) + " mi" : Math.round(d * 3.281 / 50) * 50 + " ft")); }
-      { const can = !secs && !!o && g.s < o.s0 - 14; if (this.skip.disabled === can) this.skip.disabled = !can; }
+      { const can = !secs && !!o; if (this.skip.disabled === can) this.skip.disabled = !can; }      // at an obstacle it skips that one
+      { const at = !secs && !!o && g.s >= o.s0 - 14, lab = at ? (obs[i + 1] ? "Skip past " + o.name + " to " + obs[i + 1].name : "Skip past " + o.name) : "Skip ahead to the next obstacle"; if (lab !== this._skipLab) { this._skipLab = lab; this.skip.setAttribute("aria-label", lab); this.skip.title = lab + " (O)"; } }
       if (line !== this._obLine) { this._obLine = line; this.stage.textContent = line; }
       this.obMarks.forEach((m, k) => { const st = g.obState[k] || (k === i && g.s >= o.s0 - 5 ? "on" : ""); if (m._st !== st) { m._st = st; m.className = "ob " + st + (m._hard ? " hard" : ""); } });
     }
@@ -214,7 +234,7 @@ export class Hud {
       const w = v.wheels[i], e = this.tireEls[i];
       const load = w.contact ? Math.min(1, w.N / (w.nStatic * 2)) : 0;
       e.style.setProperty("--load", load.toFixed(2));
-      e.className = !w.contact ? "airb" : w.spin > 0.8 ? "spin" : w.sink > 0.1 ? "sunk" : w.flat ? "flat" : "";
+      e.className = !w.contact ? "airb" : w.spin > 0.8 ? "spin" : w.sink + (w.rut || 0) > 0.1 ? "sunk" : w.flat ? "flat" : "";
       label += ["Front left", "Front right", "Rear left", "Rear right"][i] + (e.className === "airb" ? " in the air" : e.className === "spin" ? " spinning" : e.className === "sunk" ? " dug in" : " gripping") + ". ";
     }
     this.tires.setAttribute("aria-label", label);

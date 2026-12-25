@@ -13,6 +13,7 @@ import { fmtTime } from "./hud.js";
 import { Net, serverBase } from "./net.js";
 import { rigStats, STAT_ROWS, AXLE_NAMES } from "./stats.js";
 import { stockSummary } from "./stock.js";
+import { Feel } from "./feel.js";
 
 const ART = window.RH_ART || "../mud-steel-glory/assets/";
 const SAVE = "rig-hero-v1";
@@ -28,7 +29,7 @@ class App {
     let s = {}; try { s = JSON.parse(localStorage.getItem(SAVE) || "{}"); } catch (e) { /* private mode: play without saving */ }
     const coarse = matchMedia("(pointer: coarse)").matches;
     this.save = Object.assign({ rig: "jeep-wrangler-jl", gear: DEFAULT_GEAR.slice(), best: {}, last: null, log: {} }, s);
-    this.settings = Object.assign({ units: "mi", quality: coarse ? "medium" : "high", sound: true, time: "trail", weather: "clear" }, s.settings || {});
+    this.settings = Object.assign({ units: "mi", quality: coarse ? "medium" : "high", sound: true, vibrate: true, touchSteer: "normal", time: "trail", weather: "clear" }, s.settings || {});
     if (!RIG[this.save.rig] || RIG[this.save.rig].off) this.save.rig = "jeep-wrangler-jl";
     if (this.save.convoy && (!RIG[this.save.convoy] || RIG[this.save.convoy].off)) this.save.convoy = "";
     if (!RIG[this.save.convoy]) this.save.convoy = "";
@@ -38,7 +39,7 @@ class App {
     if (this.save.gear.includes("v8-swap")) this.save.fit[this.save.rig] = Object.assign({ ind: "sc" }, this.save.fit[this.save.rig]);      // the old Supercharger card, now on the induction row
     for (const k in this.save.fit) { const f = this.save.fit[k]; if (f && f.tune >= 4) { f.tune = 3; if (!f.ind) f.ind = "sc"; } }      // the blower was briefly a fourth stage
     this.save.gear = this.save.gear.filter(g => GEAR_BY_ID[g] && !GEAR_BY_ID[g].off).slice(0, GEAR_SLOTS);
-    this.input = new Input(); this.padUI = new PadUI(this); this.sound = new Sound(); this.sound.on = this.settings.sound;
+    this.input = new Input(); this.input.feel = this.settings.touchSteer; this.padUI = new PadUI(this); this.sound = new Sound(); this.sound.on = this.settings.sound;
     for (const ev of ["pointerdown", "touchend", "keydown"]) window.addEventListener(ev, () => this.sound.unlock(), { capture: true, passive: true });
     this.hooks = null; this.game = null; this.state = null;
     this.params = new URLSearchParams(location.search);
@@ -297,7 +298,9 @@ class App {
     // one column: the rigs, then the live picture, which stays at the top of the screen while the numbers, tyres, lift
     // and gear scroll under it, so every change is seen as it is made
     wrap.append(left);
-    this.show(bar, wrap, pic, detail, fitBox, stockBox, gh, gg); draw(); drawFit(); drawGear(); drawStock();
+    // at the foot of the long list, the way on: straight to the trails (or back to the drive), with no scroll back up to the top
+    const foot = el("div", "garage-foot"); foot.append(onTrail ? btn("Drive on", "key-amber", () => this.swapDone()) : btn("Continue to trails", "key-amber", () => this.trails()));
+    this.show(bar, wrap, pic, detail, fitBox, stockBox, gh, gg, foot); draw(); drawFit(); drawGear(); drawStock();
   }
 
   // The engine's dyno sheet for the build as it stands: torque and horsepower against revs, from the same curve the
@@ -379,12 +382,14 @@ class App {
   openSheet(...nodes) { this.sheet.hidden = false; this.sheet.innerHTML = ""; const b = el("div", "panel sheet-box"); b.append(...nodes); this.sheet.append(b); const f = b.querySelector("button"); if (f) f.focus(); return b; }
   closeSheet() { this.sheet.hidden = true; this.sheet.innerHTML = ""; }
   settingsRows(onChange) {
-    const rows = [], opt = (label, key, opts) => { const r = el("div", "row"); r.append(el("span", "lab", label)); opts.forEach(([v, n]) => { const b = btn(n, "key-small", () => { this.settings[key] = v; this.persist(); this._fitKey = ""; this.sound.setOn(this.settings.sound); [...r.querySelectorAll("button")].forEach(x => x.setAttribute("aria-pressed", x === b)); if (onChange) onChange(key); }); b.setAttribute("aria-pressed", this.settings[key] === v); r.append(b); }); rows.push(r); };
+    const rows = [], opt = (label, key, opts) => { const r = el("div", "row"); r.append(el("span", "lab", label)); opts.forEach(([v, n]) => { const b = btn(n, "key-small", () => { this.settings[key] = v; this.persist(); this._fitKey = ""; this.sound.setOn(this.settings.sound); this.input.feel = this.settings.touchSteer; [...r.querySelectorAll("button")].forEach(x => x.setAttribute("aria-pressed", x === b)); if (onChange) onChange(key); }); b.setAttribute("aria-pressed", this.settings[key] === v); r.append(b); }); rows.push(r); };
     opt("Speed", "units", [["mi", "mph"], ["km", "km/h"]]);
     opt("Graphics", "quality", [["low", "Low"], ["medium", "Medium"], ["high", "High"]]);
     opt("Time of day", "time", [["trail", "Trail default"], ["morning", "Morning"], ["noon", "Noon"], ["golden", "Golden hour"], ["dusk", "Dusk"]]);
     opt("Weather", "weather", [["clear", "Clear"], ["overcast", "Overcast"], ["rain", "Rain"], ["snow", "Snow"]]);
+    opt("Touch steering", "touchSteer", [["calm", "Calm"], ["normal", "Normal"], ["quick", "Quick"]]);
     opt("Sound", "sound", [[true, "On"], [false, "Off"]]);
+    if (Feel.can() && matchMedia("(pointer: coarse)").matches) opt("Vibration", "vibrate", [[true, "On"], [false, "Off"]]);
     { const r = el("div", "row"), p = this.padUI.pads; r.append(el("span", "lab", "Controller"), btn(p.connected ? "Feel and buttons" : "Set up", "key-small", () => this.padUI.sheet())); rows.push(r); }
     return rows;
   }
@@ -392,7 +397,7 @@ class App {
   paused(on) {
     if (!on) return this.closeSheet();
     const g = this.game, help = el("div", "keys-help");
-    [["W A S D", "Drive"], ["Space", "Handbrake"], ["1 2 3", "2H, 4H, 4L"], ["F  R", "Front and rear lockers"], ["B", "Sway bar"], ["N", "Turn assist"], ["K  [  ]", "Trail control, slower, faster"], ["T", "Tire pressure"], ["M", "Terrain mode"], ["X  V  H", "Winch, boards, dig"], ["Z", "Winch pull in"], ["J  U", "Convoy ahead or behind, tow strap"], ["Y", "Retry the obstacle"], ["O", "Skip to the next obstacle"], ["L", "Jump to the convoy rig"], ["C", "Camera"], ["⌫", "Back to trail"]].forEach(([k, t]) => { const kb = el("kbd", null, k); help.append(kb, el("span", null, t)); });
+    [["W A S D", "Drive"], ["Space", "Handbrake"], ["1 2 3", "2H, 4H, 4L"], ["F  R", "Front and rear lockers"], ["B", "Sway bar"], ["N", "Turn assist"], ["K  [  ]", "Trail control, slower, faster"], ["T", "Tire pressure"], ["M", "Terrain mode"], ["X  V  H", "Winch, boards, dig"], ["Z", "Winch pull in"], ["J  U", "Convoy ahead or behind, tow strap"], ["Y", "Retry the obstacle"], ["O", "Skip to the next obstacle (or past the one you are in)"], ["L", "Jump to the convoy rig"], ["C", "Camera"], ["⌫", "Back to trail"]].forEach(([k, t]) => { const kb = el("kbd", null, k); help.append(kb, el("span", null, t)); });
     // with a controller in the hand, its layout comes first
     if (this.padUI.pads.connected) { const ph = el("div", "keys-help pad-help"); this.padUI.helpRows().forEach(([k, t]) => ph.append(el("kbd", null, k), el("span", null, t))); this._padHelp = ph; } else this._padHelp = null;
     this.openSheet(el("h2", null, "Paused"), el("p", "sub", g.world.meta.name + " · " + fmtTime(g.clock)),

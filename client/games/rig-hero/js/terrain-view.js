@@ -11,6 +11,8 @@ const linT = c => { const f = c * 16, i = f | 0; return LIN[i] + (LIN[i + 1] - L
 const L = (r, g, b) => [lin(r), lin(g), lin(b)];
 const TOWN = L(152, 148, 140);      // a town's pavements and squares (a circuit with `paved.street`): pale stone, not road black
 // Ground colours by landscape (sRGB bytes): dirt, rock, sand, mud, snow, grass, gravel, creek bed
+// How much of the far country is under trees, by the kind of country (what the trail's own trees would add up to from a distance).
+const TREE_COVER = { forest: 0.95, pine: 0.8, alpine: 0.75, sierra: 0.65, prairie: 0.3, desert: 0.14, slickrock: 0.1 };
 export const PALETTES = {
   slickrock: { cls: [L(168, 116, 86), L(226, 176, 142), L(214, 152, 108), L(84, 56, 40), L(240, 242, 248), L(138, 132, 84), L(180, 140, 112), L(120, 92, 70), L(54, 55, 58)], far: L(196, 138, 104), cliff: L(190, 124, 92), veg: L(96, 104, 62), tint: 0.5, band: 1.0 },
   desert:    { cls: [L(150, 118, 88), L(150, 126, 110), L(206, 176, 132), L(82, 60, 44), L(240, 242, 248), L(140, 134, 84), L(166, 148, 124), L(118, 100, 80), L(54, 55, 58)], far: L(170, 140, 108), cliff: L(134, 108, 92), veg: L(104, 110, 66), tint: 0.55, band: 0.5 },
@@ -122,11 +124,13 @@ export class TerrainView {
     this.detail = detailTexture(); this.bump = bumpTexture();
     if (photos) { this.photo = { value: photoTexture() }; this.photo.value.swap = full => { this.photo.value.dispose(); this.photo.value = full; }; }
     // the sun and sky the wet and snowy ground shines with (the game sets these from its sky)
-    this.light = { sun: { value: new THREE.Vector3(0.5, 0.6, 0.5).normalize() }, sunCol: { value: new THREE.Color(1, 0.92, 0.8) }, sky: { value: new THREE.Color(0.6, 0.72, 0.9) }, rain: { value: 0 } };
+    this.light = { sun: { value: new THREE.Vector3(0.5, 0.6, 0.5).normalize() }, sunCol: { value: new THREE.Color(1, 0.92, 0.8) }, sky: { value: new THREE.Color(0.6, 0.72, 0.9) }, rain: { value: 0 }, snow: { value: 0 }, time: { value: 0 },      // snow: fresh snow lying (falling-snow weather); time: seconds, for rain rings
+      rig: { value: new THREE.Vector4(0, -1e5, 0, 0) }, rigBox: { value: new THREE.Vector4(1, 0, 1, 2.4) } };      // where the rig stands (x, y, z), its heading (cos, sin) and half its width and length: the ground under it is in its shade
     // the picture of tyre tracks around the rig (the game supplies it)
     this.track = { tex: { value: null }, o: { value: new THREE.Vector3(0, 0, 0) }, bind: () => { this.track.uo.value = this.track.o.value; }, uo: { value: null } };
     this.track.uo.value = this.track.o.value;
     this.mat = this._material(1);
+    this.matMid = this._material(2);      // the 16 m sheets beyond the detailed ground: the same look, plus the tree cover no tree stands there to give
     this.matFar = this._material(0);
     this.group = new THREE.Group(); scene.add(this.group);
     this.active = new Map();          // near tiles being drawn: key -> {mesh, lod, tile}
@@ -143,14 +147,17 @@ export class TerrainView {
     const m = new THREE.MeshLambertMaterial({ vertexColors: true });
     const tex = this.detail, bump = this.bump, band = this.pal.band, L = this.light;
     if (near) { m.defines = { RH_NEAR: 1 }; if (this.photo) m.defines.RH_PHOTO = 1; }
+    const cover = this.meta.city || (this.meta.paved && this.meta.paved.street) ? 0 : TREE_COVER[this.meta.biome] || 0;
+    if (near !== 1 && cover > 0) (m.defines || (m.defines = {})).RH_TREES = 1;
+    if (near && cover >= 0.6) m.defines.RH_WOODS = 1;
     m.onBeforeCompile = sh => {
       sh.uniforms.uDetail = { value: tex }; sh.uniforms.uBump = { value: bump }; sh.uniforms.uBand = { value: band };
       if (this.photo) { sh.uniforms.uPhoto = this.photo; sh.uniforms.uRockL = { value: this.meta.biome === "slickrock" || this.meta.biome === "desert" ? 1 : 0 }; }
       sh.uniforms.uTrack = this.track.tex; sh.uniforms.uTrackO = this.track.uo;
-      sh.uniforms.uSun = L.sun; sh.uniforms.uSunCol = L.sunCol; sh.uniforms.uSkyCol = L.sky; sh.uniforms.uRain = L.rain;
+      sh.uniforms.uSun = L.sun; sh.uniforms.uSunCol = L.sunCol; sh.uniforms.uSkyCol = L.sky; sh.uniforms.uRain = L.rain; sh.uniforms.uSnow = L.snow; sh.uniforms.uTime = L.time; sh.uniforms.uRig = L.rig; sh.uniforms.uRigBox = L.rigBox; sh.uniforms.uVeg = { value: new THREE.Vector4(this.pal.veg[0], this.pal.veg[1], this.pal.veg[2], cover) };
       sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aMat;\nattribute vec4 aCls;\nvarying vec4 vMat;\nvarying vec4 vCls;\nvarying vec3 vWp;")
         .replace("#include <begin_vertex>", "#include <begin_vertex>\nvMat = aMat;\nvCls = aCls;\nvWp = (modelMatrix * vec4(position, 1.0)).xyz;");
-      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n#ifdef RH_PHOTO\nuniform sampler2DArray uPhoto;\nuniform float uRockL;\n#endif\nuniform sampler2D uDetail;\nuniform sampler2D uBump;\nuniform sampler2D uTrack;\nuniform vec3 uTrackO;\nuniform float uBand;\nuniform vec3 uSun;\nuniform vec3 uSunCol;\nuniform vec3 uSkyCol;\nuniform float uRain;\nvarying vec4 vMat;\nvarying vec4 vCls;\nvarying vec3 vWp;")
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n#ifdef RH_PHOTO\nuniform sampler2DArray uPhoto;\nuniform float uRockL;\n#endif\nuniform sampler2D uDetail;\nuniform sampler2D uBump;\nuniform sampler2D uTrack;\nuniform vec3 uTrackO;\nuniform float uBand;\nuniform vec3 uSun;\nuniform vec3 uSunCol;\nuniform vec3 uSkyCol;\nuniform float uRain;\nuniform float uSnow;\nuniform float uTime;\nuniform vec4 uRig;\nuniform vec4 uRigBox;\nuniform vec4 uVeg;\nvarying vec4 vMat;\nvarying vec4 vCls;\nvarying vec3 vWp;")
         .replace("#include <color_fragment>", `#include <color_fragment>
           float rhDist = length(vWp - cameraPosition);
           float nearK = 1.0 - smoothstep(18.0, 90.0, rhDist);
@@ -160,10 +167,16 @@ export class TerrainView {
           vec4 d3 = texture2D(uDetail, vWp.xz * 0.0091 + 0.11);
           // what the ground is here: x wet (mud, creek bed), y snow, z grass, w loose stone
           float wetK = vCls.x, snowK = vCls.y, grassK = vCls.z, gravK = vCls.w, rockK = vMat.x;
+          // snow that is falling lies where it can: on ground level enough to hold it, thin on the driven line, none in water,
+          // with the ground still showing through in patches
+          float snowW = 0.0;
+          if (uSnow > 0.0) { float upY = dot(normalize(vNormal), (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+            snowW = uSnow * smoothstep(0.6, 0.86, upY) * smoothstep(0.22, 0.42, d2.g * 0.55 + d3.g * 0.6 + d1.r * 0.12 * nearK) * (1.0 - vMat.w * 0.75) * (1.0 - wetK);
+            snowK = max(snowK, snowW); grassK *= 1.0 - snowW; gravK *= 1.0 - snowW * 0.8; }
           float sandK = vMat.y * (1.0 - snowK) * (1.0 - wetK);
           vec2 rhN = vec2(0.0); float rhSpec = 0.0, rhShine = 28.0, rhSpark = 0.0, rhPud = 0.0;
           {
-            vec3 c = diffuseColor.rgb;
+            vec3 c = mix(diffuseColor.rgb, vec3(0.8, 0.84, 0.9), snowW * 0.94);
             float grain = mix(1.0, 0.8 + 0.4 * d1.r, nearK);
             float blotch = 0.9 + 0.2 * d2.g;
             float far = 0.9 + 0.2 * d3.g;
@@ -180,6 +193,14 @@ export class TerrainView {
             c = mix(c, c * vec3(1.22, 1.16, 1.05), dirtK * smoothstep(0.5, 0.75, d2.g * 0.6 + d3.r * 0.4) * 0.6);
             c *= mix(1.0, 0.8, dirtK * smoothstep(0.45, 0.25, d2.r) * 0.7);
             c = mix(c, c * vec3(1.7, 1.5, 1.2) + 0.01, dirtK * nearK * step(0.78, d1.a) * step(0.5, d1.g) * 0.55);
+            #ifdef RH_WOODS
+            // a woodland floor is not bare earth: moss and low green in patches off the driven line, and a litter of fallen
+            // leaves and needles, paler and warmer than the soil, lying thickest between them
+            { float off = (1.0 - vMat.w) * dirtK, moss = off * smoothstep(0.4, 0.6, d2.g * 0.6 + d3.g * 0.5 - d2.r * 0.15);
+              c = mix(c, uVeg.rgb * (0.7 + 0.7 * d1.g) * (0.9 + 0.5 * d2.a), moss * 0.62);
+              float leafy = off * (1.0 - moss * 0.8) * smoothstep(0.35, 0.6, d2.a * 0.7 + d3.r * 0.4);
+              c = mix(c, c * vec3(1.55, 1.25, 0.85) + vec3(0.012, 0.007, 0.0), leafy * (0.25 + 0.55 * step(0.55, d1.a) * nearK)); }
+            #endif
             // loose stone: each stone its own shade, some warm, some grey
             c *= mix(1.0, 0.66 + 0.7 * d1.a, gravK * nearK);
             c = mix(c, c * vec3(1.1, 1.0, 0.9), gravK * d2.r * 0.45);
@@ -195,7 +216,7 @@ export class TerrainView {
             c *= mix(1.0, 0.95 + 0.1 * sin(ph), ripK);
             rhN -= vec2(5.1, 3.3) * cos(ph) * 0.05 * ripK;
             // mud: standing water in the low spots, churned and lumpy between them
-            rhPud = wetK * smoothstep(0.46, 0.36, d2.g + (d3.g - 0.5) * 0.3) * (1.0 - gravK);
+            rhPud = wetK * smoothstep(0.43, 0.385, d2.g + (d3.g - 0.5) * 0.3) * (1.0 - gravK);
             c *= mix(1.0, 0.7, rhPud);
             c = mix(c, c * vec3(1.25, 1.14, 1.0), wetK * (1.0 - rhPud) * smoothstep(0.55, 0.75, d2.g) * 0.7);
             c *= mix(1.0, 0.82 + 0.36 * d1.g, wetK * (1.0 - rhPud) * nearK);
@@ -223,14 +244,28 @@ export class TerrainView {
               c *= 0.86 + 0.28 * f1.g;
               float green = smoothstep(0.0, 0.06, c.g - max(c.r, c.b) * 0.98);
               c *= mix(1.0, 0.62 + 0.7 * smoothstep(0.35, 0.65, f2.r * 0.5 + f2.a * 0.5), green * 0.8);
-              c *= mix(1.0, 0.86 + 0.28 * texture2D(uDetail, vec2(vWp.y * 0.021 + f1.g * 0.3, vWp.y * 0.003)).g, (1.0 - green) * 0.8); }
+              c *= mix(1.0, 0.86 + 0.28 * texture2D(uDetail, vec2(vWp.y * 0.021 + f1.g * 0.3, vWp.y * 0.003)).g, (1.0 - green) * 0.8);
+              // ridges and gullies too small for the far sheet's own shape: lit on the sun's side, dark on the other
+              float rel = texture2D(uDetail, vWp.xz * 0.0043).b - texture2D(uDetail, vWp.xz * 0.0043 + uSun.xz * 0.011).b;
+              c *= clamp(1.0 + rel * 2.4 * (1.0 - green * 0.6), 0.7, 1.28); }
+            #endif
+            #ifdef RH_TREES
+            // country no tree is drawn on: woods seen from far off. Clumps of crowns on ground level enough to hold them, each
+            // clump lit on the side the sun is on, with the bare ground showing between them and on rock, water and snow
+            { float upY = dot(normalize(vNormal), (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+              vec2 tp = vWp.xz * 0.011; vec4 t1 = texture2D(uDetail, tp), t2 = texture2D(uDetail, vWp.xz * 0.0019 + 0.3), t3 = texture2D(uDetail, tp + uSun.xz * 0.02);
+              float clump = t1.r * 0.45 + t1.a * 0.25 + t2.g * 0.5;
+              float cov = smoothstep(0.78 - uVeg.w * 0.5, 0.9 - uVeg.w * 0.42, clump) * smoothstep(0.7, 0.86, upY) * (1.0 - rockK * 0.85) * (1.0 - snowK) * (1.0 - wetK) * (1.0 - vMat.w);
+              cov *= smoothstep(70.0, 190.0, rhDist);
+              float side = clamp(0.8 + (t1.r - t3.r) * 2.6, 0.45, 1.25);
+              c = mix(c, uVeg.rgb * side * (0.62 + 0.5 * t1.g), cov * 0.9); }
             #endif
             diffuseColor.rgb = c;
             #ifdef RH_NEAR
             vec4 b1 = texture2D(uBump, vWp.xz * 0.43);
             vec4 b2 = texture2D(uBump, vWp.xz * 0.097 + 0.21);
             vec2 rk = (b1.rg - 0.5) * 0.9 + (b2.rg - 0.5) * 1.5, lp = (b1.ba - 0.5) * 1.2 + (b2.ba - 0.5) * 0.6;
-            rhN -= (rk * rockK * 1.1 + lp * (0.3 + gravK * 1.0 + wetK * (1.0 - rhPud) * 1.1 + snowK * 0.2 + grassK * 0.5) * (1.0 - rockK * 0.7)) * nearK;
+            rhN -= (rk * rockK * 1.1 + lp * (0.3 + gravK * 1.0 + wetK * (1.0 - rhPud) * 0.5 + snowK * 0.2 + grassK * 0.5) * (1.0 - rockK * 0.7)) * nearK;
             #endif
             // tyre tracks: pressed-in ruts catch the light on their walls, hold water in mud, and prints stain hard ground
             {
@@ -248,8 +283,16 @@ export class TerrainView {
               }
             }
             // rain: everything darkens and shines, and water stands in the low spots of bare ground
-            if (uRain > 0.0) { float rp = uRain * (1.0 - snowK) * (1.0 - grassK * 0.7) * smoothstep(0.42, 0.3, d2.g + (d3.g - 0.5) * 0.3) * (1.0 - rockK * 0.6); rhPud = max(rhPud, rp); diffuseColor.rgb *= 1.0 - uRain * 0.28 * (1.0 - snowK); }
-            rhSpec = uRain * 0.3 * (1.0 - snowK) + wetK * (0.3 + 0.7 * rhPud) + snowK * 0.1 + sandK * 0.04;
+            if (uRain > 0.0) { float low = d2.g + (d3.g - 0.5) * 0.3, rp = uRain * (1.0 - snowK) * (1.0 - grassK * 0.7) * smoothstep(0.385, 0.35, low) * (1.0 - rockK * 0.6); rhPud = max(rhPud, rp);
+              diffuseColor.rgb *= 1.0 - uRain * (0.28 + 0.22 * smoothstep(0.47, 0.385, low) * (1.0 - rp)) * (1.0 - snowK); }      // (wet all over, and darker still in a ring round each puddle)
+            rhN *= 1.0 - 0.92 * rhPud;      // standing water lies flat
+            #ifdef RH_NEAR
+            // right under the rig the sky is shut out as well as the sun: a soft dark patch that sits it on the ground
+            { vec2 rd = vWp.xz - uRig.xz; rd = vec2(rd.x * uRigBox.x + rd.y * uRigBox.y, rd.y * uRigBox.x - rd.x * uRigBox.y) / uRigBox.zw;
+              float under = (1.0 - smoothstep(0.55, 1.5, length(rd))) * (1.0 - smoothstep(0.5, 2.2, uRig.y - vWp.y));
+              diffuseColor.rgb *= 1.0 - 0.5 * under; }
+            #endif
+            rhSpec = uRain * 0.3 * (1.0 - snowK) + wetK * (0.14 + 0.86 * rhPud) + uRain * rhPud * 0.5 + snowK * 0.1 + sandK * 0.04;
             rhShine = mix(26.0, 220.0, rhPud);
             rhSpark = (snowK * 1.0 + sandK * 0.35) * closeK * step(0.82, d1.a) * step(0.55, d1.r);
           }`)
@@ -260,7 +303,12 @@ export class TerrainView {
           float fres = pow(1.0 - max(dot(vd, wn), 0.0), 4.0);
           outgoingLight += uSunCol * pow(max(dot(wn, hv), 0.0), rhShine) * rhSpec * lit * 1.4;
           outgoingLight += uSkyCol * fres * (vMat.z * 0.3 + rhPud * 0.35);
-          outgoingLight = mix(outgoingLight, uSkyCol * 0.5, rhPud * (0.06 + 0.45 * fres));
+          outgoingLight = mix(outgoingLight, uSkyCol * 0.62, rhPud * (0.14 + 0.62 * fres));
+          #ifdef RH_NEAR
+          if (uRain > 0.0 && rhPud > 0.05) {      // rain on standing water: a ring opens from each drop and fades
+            vec2 gq = vWp.xz * 2.6, id = floor(gq), f = fract(gq) - 0.5; float hsh = fract(sin(dot(id, vec2(127.1, 311.7))) * 43758.5453), t = fract(uTime * (0.7 + hsh * 0.5) + hsh * 7.0), r = length(f + (vec2(hsh, fract(hsh * 13.7)) - 0.5) * 0.4);
+            outgoingLight += uSkyCol * smoothstep(0.045, 0.0, abs(r - t * 0.42)) * (1.0 - t) * rhPud * uRain * 0.5 * (1.0 - smoothstep(20.0, 60.0, rhDist)); }
+          #endif
           outgoingLight += uSunCol * rhSpark * lit * 1.3 * step(0.55, fract(dot(vd, vec3(31.0, 17.0, 23.0)) + d1.g * 9.0));
           outgoingLight = mix(outgoingLight, outgoingLight * vec3(0.8, 0.9, 1.14), snowK * (1.0 - lit) * 0.8);
         }
@@ -411,7 +459,7 @@ export class TerrainView {
     const g = this._grid(n, w.MS, (i, j) => t.h[(j * 2) * w.MN + i * 2],
       (col, o, i, j, ny, mat) => this._coarseColor(col, o, x0 + i * st, z0 + j * st, 0, ny, mat), 70);
     // (a point of this sheet is pushed down under detailed ground that is showing: MID_DROP is room for that in the view test)
-    const all = this._pieces(g, n, MID_PARTS, this.mat, x0, z0, MID_DROP), m = all[0];
+    const all = this._pieces(g, n, MID_PARTS, this.matMid, x0, z0, MID_DROP), m = all[0];
     this.midMesh.set(t, { mesh: m, n, base: g.attributes.position.array.slice() });
   }
   // Push the 16 m sheet down wherever a detailed tile is showing (or put it back).
@@ -552,6 +600,6 @@ export class TerrainView {
     this.scene.remove(this.group);
     this.group.traverse(o => { if (o.geometry) o.geometry.dispose(); });
     if (this.photo) { this.photo.value.gone = true; this.photo.value.dispose(); }
-    this.detail.dispose(); this.bump.dispose(); this.mat.dispose(); this.matFar.dispose();
+    this.detail.dispose(); this.bump.dispose(); this.mat.dispose(); this.matMid.dispose(); this.matFar.dispose();
   }
 }

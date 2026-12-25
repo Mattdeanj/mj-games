@@ -26,7 +26,7 @@ the drive. So the ground is never altered where it was surveyed.
   test with its own name. `tools/rig-hero/obstacles.py` plans them: staircases of ledges, one tall "waterfall" ledge,
   boulder fields, V-notches, off-camber slabs, humps, squeezes, and mixes with water, mud, sand or snow. Real obstacle
   names are used where a trail has them (`REAL` in that file, with sources), in their real order, but the spot is
-  chosen by rule, not surveyed. Invented names are unique across the game (`obstacle-names.json`). The shapes are
+  chosen by rule, not surveyed, except where "Real places" below moved it. Invented names are unique across the game (`obstacle-names.json`). The shapes are
   exact height functions (`World.featAdd`) that `Rocks` in `scenery.js` also draws. `meta.obstacles` feeds the
   progress bar: next obstacle and distance, ticked off when passed without Back to trail.
   `node tests/obstacles.mjs <trail> [rig] [gear,gear]` sends the autopilot at each obstacle on its own.
@@ -495,7 +495,11 @@ The owner wants no breaks or damage, so no card may depend on something failing.
   drags less the faster the tyre rolls, mud and snow drag more with speed, and deep water takes weight off the tyres.
   Rock keeps `drop` 0.15: lowering it changed lines enough to fail two Rubicon obstacles in `tests/obstacles.mjs`.
 - HUD: the progress box is one line and a thin bar with a Skip button (`game.skipAhead`, key O) that sets the rig down before
-  the next obstacle. With a convoy rig, Jump to convoy (`game.jumpToConvoy`, key L) sets it down behind that rig; obstacles
+  the next obstacle. At or inside an obstacle Skip goes on to the one after (owner, 2026-12-25: "instead of being forced to
+  pass it"), and from the last one to just past it. The bar itself takes touches (`game.skipTo(i)`): the marker nearest the
+  finger, named in the hint while the finger is down, and lifting goes there, ahead or back; sliding off the bar calls it
+  off. Going back keeps what was conquered and makes the skipped ones ahead again. `node tests/skip.mjs` checks all of it
+  with taps on phone screens ("Skip check passed."). With a convoy rig, Jump to convoy (`game.jumpToConvoy`, key L) sets it down behind that rig; obstacles
   jumped over count as skipped, not conquered.
 - Rigs without the detailed model rebuild are greyed out on the rig screen and in the convoy picker: `DETAILED` in
   `js/rigs.js` lists the finished ones (add a rig's id when its `-close.glb` lands). A `?rig=` link still loads any rig.
@@ -991,12 +995,28 @@ file, in the form `bake.py` writes a surveyed trail, and adds its line to `data/
   circuits' top speed. `meta.play.spots` is the Go to list; a spot with `ex`, `ez` is an obstacle, conquered by driving
   from its start to its end without Set upright (kept in the logbook under `p1`). Laps of the oval are timed from the
   line while the rig stays on the road; the best per rig is `save.playLap`.
-- Harder than the trails: the tallest trail ledge is 0.73 (shape height), notch 1.05, slab 1.43, twister 0.73; here they
-  are 0.96, 1.08, 1.55 and 0.92, and the boulders are up to 110 cm. `node tests/playground.mjs` ("Playground check
-  passed.") drives every obstacle: a stock Jimny on open diffs gets through 7 of 13, a built Wrangler 10 of 13 (it needs a
-  snorkel for the middle of Gator Hole), and it laps the oval and checks the banking and that all nine ground types are
-  there. `node tests/playground.mjs <rig> <gear,gear>` prints one build's results. Sizes were tuned with it; ratings are
-  my judgement from those runs.
+- **Past the trail scale** (owner, 2026-12-25: "The playground should have trails and stuff that is past 5 in difficulty").
+  The wheel and axle physics (PR 33) made crawling harder and the sizes were left alone, so Widowmaker and Stairway are now
+  rated 6: a built Wrangler on 40s gets up them 0 and 3 times in 5, Grave Digger 5 in 5 (Widowmaker also goes on 66s). Big
+  Kahuna wants sand tires. Do not shrink the Playground when the trails are regraded. The figures below are from before.
+- How hard it is, and how that is checked (regraded 2026-12-24 evening): `node tests/playground.mjs` ("Playground check
+  passed.", 45 s) drives every obstacle. A stock Jimny on open diffs gets through 4 of 13, a built Wrangler 11 of 13 (it
+  wants a snorkel for Gator Hole and a full-pedal run for Avalanche Chute). The five fives, all rock, follow the owner's
+  rule for the trails: a Wrangler on 35s with both lockers in is stopped, a built one goes. Five starting lines each.
+  `node tests/playground.mjs <rig> <gear,gear>` prints one build's results. Unlike the trails there is no 37s rule for all
+  of them: The Vise and (on two lines of three) Twisted Sister go on 37s, the other three want 40s and a lift.
+- Why it was regraded: the check used a driver that held a straight line and never looked at the ground. The trail test
+  driver now takes the rock (sand, snow, mud, water and the bare climbs keep the plain one, which carries speed; the trail
+  driver crawls into those and stops). It found what a player would have:
+  - Widowmaker let 35s up on 2 lines of 3. Its first ledge was the tallest here but tilted so much that one end was easy.
+    Both ledges now stand about the same height (0.92 and 0.9) and hardly tilt: 35s 0 of 5, built 5 of 5.
+  - The Vise was backwards: 35s walked it, 37s mostly did not, and 40s ended on their side every time. A deep notch leans
+    a wide rig further than a narrow one, so the notch went from 1.08 to 0.75 and its exit ledge from 0.7 to 0.82:
+    35s 0 of 5, 37s 5 of 5, built 5 of 5.
+  - Boulder Alley: the boulders are 10% lower. Built 1 of 5 lines before, 5 of 5 after; 35s still 0 of 5.
+  - The Wall: the slope met the flat at a square 45 degree corner, and a rig on 40s with a lift that took a run at it
+    rammed it and stopped, 12 pulls of 12. The foot of the whole fin is now rounded over 5 m, and all 12 go up.
+  - The Wall and Avalanche Chute are fours now, not fives: speed gets a stock rig up them, so they are not tyre gates.
 - Drawn by `playground.js`, not by the ground: the road surface and gantry, signs, the camp (shelter, fire, flags, tents,
   lights), a grandstand, light masts, a dock, balloons, and snow peaks on the skyline. Posts and the like are solid
   (`solid`, circles); the dock and grandstand are blocked the same way. Flags, fire and balloons hold still under
@@ -1385,6 +1405,44 @@ sticks; keys are untouched). Full lock is still at the end of the pad.
 The wheel diagram in the readout was too faint on a phone: a wheel in the air is now ringed in amber, a spinning one
 glows red, and the diagram is 30 by 36 px (was 26 by 32). Not checked: a real thumb on a real phone.
 
+## Set down where it can stand
+
+Hourly run 18. Check: `node tests/set-down.mjs [trails] [metres between spots]` ("Set-down check passed."; all trails at the default
+120 m take a few minutes on one core).
+
+Retry, Skip, Back to trail and catching up used to put the rig on the trail's line at one fixed spot. On real ground a few of those
+spots are sidehills or slabs a parked rig slides off or rolls over on, and pressing the key again did the same. `setDown` in
+`js/set-down.js` tries the spot with the brakes on (the 1.5 s of settling there always was, and up to 2.5 s more if the rig is still
+moving) and goes to the next one along if it slides 0.35 m or leans past 37 degrees. Retry and Skip only look back from the obstacle,
+so nothing of it is skipped; "set down just past" only looks ahead. If no spot within 20 m will do, it is the least bad one.
+
+23,448 set-downs, three rigs, 23 trails, every 40 m and before every obstacle: 61 slid or rolled before, 0 after. Most moved 0 to 4 m,
+the furthest 12 m (Hell's Revenge). A Skip takes 12 ms in a browser here. The convoy rig is set down the same way. Not changed: recovery
+jobs' stuck rigs, the arena, the drag strip and the Playground, which have their own places. It tries spots with whatever
+physics the game has, so it should carry over to the new wheels and axles; rerun the check then.
+
+## Where the thumb lands
+
+Hourly run 17. Check: `node tests/thumb.mjs` ("Thumb check passed."). The thumb is made up; no real one has been recorded.
+
+The steering pad read the thumb's place literally, so a thumb put back down without looking steered by however far it missed the
+middle. `landing` and `slideFrom` in `js/input.js`: a landing within 28% of the run is taken as the middle for as long as that thumb
+is down; from 60% out it steers at once by that much, as before; in between, some of each. The slide from there does the same
+wherever it started, and both ends are still full lock. A landing dead on is exactly as it was. The knob shows the steering, so it
+can sit a little beside the thumb.
+
+| Before / after | 12 px off and held 2 s, meant straight | same lane change from three landings, how much it varied |
+|---|---|---|
+| Wrangler 6 mph | 1.21 / 0 m | 1.38 / 0.08 m |
+| Wrangler 25 mph | 2.83 / 0 m | 3.32 / 0.32 m |
+| Wrangler 45 mph | 1.87 / 0 m | 2.78 / 0.28 m |
+| Jimny 45 mph | 2.97 / 0 m | 3.75 / 0.40 m |
+| GT3 RS 70 mph | 4.93 / 0 m | 6.31 / 0.67 m |
+
+Same run, **tyre marks**: `rubberOn` now covers the Playground's oval too, and lifts the asphalt of the laid roads (oval, circuits, drag
+strip) from near black to a worn grey (`WORN` in `js/scenery.js`), lines untouched. Rubber was being laid on the circuits but could not be
+seen against the black. City streets are the ground itself and already showed it.
+
 ## Circuits: the lap join, solid rails, what stands beside the road
 
 - **Lap join.** A loop's last path point stops a few metres short of its first. `Track` now appends point 0 so the road,
@@ -1477,6 +1535,30 @@ Owner, 2026-12-24: the announcements were "way too much in your face", wanted "s
 long. The banner (trail name, obstacle name, track section) is now a small plate under the top row (15 to 21 px type,
 2.2 s) instead of up to 68 px type across the middle for 3.6 s, and a hint is a slim 13 px line under it that stays
 `min(asked, 3.5, 1.2 + length / 28)` seconds (`Hud.say`). The rules are at the end of `css/app.css`.
+
+## The camera at speed, and phone steering again
+
+- **Camera.** The chase camera eased toward a moving rig, so it trailed by its speed over the easing rate: 10.4 m back
+  parked, 14.3 m at 60 mph, 19.7 m at 140 mph, and the point it looks at ended up 2.7 m behind the rig. That was a speed
+  pull-back nobody meant to keep (the owner had it removed on 2026-12-23). `Game._camera` now carries the camera and its
+  target along with the rig as speed builds (from 4 to 14 m/s) and eases only the rest: 10.4 to 11.2 m at every speed, looking
+  ahead of it, and a full stop no longer swoops in (3.5 m/s before, 1.1 after). Heights are still eased, so bumps stay
+  soft, and nothing changes at a crawl. There is still no look into the turn and no speed zoom: the owner turned those down.
+- **Phone steering.** "Steering per rig" (below) softened the middle of the steering after the touch curve had been tuned
+  ("Phone steering at speed"), and the two stacked: 40% of the pad for 0.6 s each way at 70 mph fell from 0.59 g and 1.9 m
+  to 0.14 g and 0.7 m in a Wrangler. `TOUCH_EXP` in `js/input.js` scales the touch curve, never below a straight line, so crawling and
+  full lock are as they were. Settings has "Touch steering": Calm is the curve as it was, Normal the new default, Quick
+  goes further. Controllers and keys are untouched.
+
+| 40% of the pad | Calm (before) | Normal | Quick |
+| --- | --- | --- | --- |
+| Wrangler 45 mph | 0.14 g, 0.6 m | 0.24 g, 1.0 m | 0.37 g, 1.4 m |
+| Wrangler 70 mph | 0.14 g, 0.7 m | 0.26 g, 1.1 m | 0.42 g, 1.7 m |
+| Jimny 70 mph | 0.25 g, 1.0 m | 0.44 g, 1.6 m | 0.62 g, 2.4 m |
+| GT3 RS 70 mph | 0.35 g, 1.2 m | 0.59 g, 2.0 m | 0.85 g, 2.9 m |
+| Wrangler 70 mph, jittery thumb held straight, drift in 6 s | 0.02 m | 0.16 m | 0.85 m |
+
+- Check: `node client/games/rig-hero/tests/camera.mjs` ("Camera check passed."). Not checked: a real thumb on a real phone.
 
 ## Steering per rig
 
@@ -1683,8 +1765,26 @@ Quarter mile on the drag strip with the torque curves and gearbox driving the ri
 green): Wrangler 392 12.95 s at 103 mph through seven gears, GT3 RS 10.76 s at 123 mph, Jimny 17.99 s at 72 mph; no
 revs past the redline, upright throughout. Full-throttle runs to 110 mph: revs rise within each gear and fall only at
 a shift. Places loaded on the combined phone-copy build with no errors: t34, k2, k4, p1, k20, k21.
-Not built: haptics (a web page on an iPhone cannot vibrate the phone). Surface tug: a tyre sunk deeper on one side
+Haptics came later ("Tyres you can hear and feel"; a web page on an iPhone still cannot vibrate the phone). Surface tug: a tyre sunk deeper on one side
 already drags that side (`rr` includes `sink / r`), so ruts pull the rig through the physics; nothing was added.
+
+## Tyres you can hear and feel
+
+Hourly run 16. Check: `node tests/feel.mjs` ("Feel check passed."). It measures; nobody has judged it by ear or by hand.
+
+- **Stones** (`Sound.ping`): dull ticks off the arches and floor on gravel, at uneven moments: none at a crawl, 5 or 6 a second at
+  27 mph, more with the wheels spinning; half as many in a creek bed, the odd one on dirt. A stone peaks at about three times the
+  rolling noise and is kept below 3 kHz so it never pings sharply.
+- **Loose ground sliding**: gravel spray now follows wheelspin and sideways slide, not only road speed.
+- **Water**: one splash per wheel as it goes in, by speed and depth, from its own side; it must come out before it can splash again.
+  Before, any ripple across the 3 cm line set it off (29 splashes in 3 seconds of a film of water). The hiss follows depth too.
+- **Feel** (`js/feel.js`): TEXTURE per surface (two motors, table at the top of the file) plus BUMPS from how fast each spring is
+  pushed up. The threshold rises with speed, so at a crawl each rock counts and at speed only real hits do. A controller gets both
+  on top of the engine, wheelspin and brake rumble it had; its ground part used to be the same on every surface.
+- **Phones**: single taps for bumps, hits, lockers, the range shift and the rev limiter, never closer than 0.13 s unless something
+  was pressed or hit. A Wrangler on three trails: under 0.1 taps a second at 6 mph, 0.35 to 0.65 at 12, 0.75 to 1.4 at 20. Android only:
+  Safari has no vibration for web pages, so the **Vibration** switch in Settings is not shown on an iPhone or iPad. Off when a
+  controller is connected (it has its own Rumble setting). It used to follow the Sound switch; it no longer does.
 
 ## Tipping at a jog
 
@@ -1988,6 +2088,13 @@ with the four wheels (the owner asked for the two to be one box).
 `node client/games/rig-hero/tests/hud-overlap.mjs [scene or screen]` opens a drive for each kind of rig and measures every
 pair of controls in every combination of shown and hidden, on phones (upright, on the side, inside the Claude app, with
 a notch), iPads and a desktop; `SHOTS=dir` saves pictures of what fails. Run it after any change to the driving screen.
+It also checks that the two hide keys (rig controls, gear keys) and every gear and gadget key are in sight and take a
+touch. The owner, 2026-12-25: "if things get pushed to a third row I guess do a third row, not showing options is not
+an option". The keys used to slide inside their box on a phone (one row upright, two on its side), so a key at the far
+end went out of sight: the gear keys' hide key on a phone on its side, Camera whenever Retry obstacle appeared. Now the
+gear and gadget keys wrap onto as many rows as they need and nothing slides; on short screens the keys are lower so the
+worst case (every gear card, a convoy, the winch out, the gadget panel open) still fits. Camera sits right after
+Manual. Never put the keys back in a box that scrolls or clips.
 
 ## Monaco Grand Prix (trail `k5`; owner, 2026-12-24: "to the same standard of the other 2 tracks")
 
@@ -2101,3 +2208,137 @@ The bake paints each soft zone into the tiles as a strip with straight sides and
   wheel tracks no longer stand in a row by themselves.
 A trail is done once (`meta.zonesBlended`): to do it again, restore its data from before. Moving a surface edge moves grip,
 so regrade with `FIX=1` afterwards. The pools keep their oval shape.
+
+## Real places: obstacles where they are, and landmark signs (hourly run 15, 2026-12-24)
+
+`node tools/rig-hero/obstacles-real.mjs [trail]` works on the baked `meta.json`, no bake needed. It moves an obstacle with its
+shapes, its rocks and the broken rock beside it; run `obstacles-grade.mjs` with `ONLY=` on the moved ones after.
+
+- Where from: OpenStreetMap points (© OpenStreetMap contributors, ODbL), turned into the trail's UTM metres. Done that way, mapped
+  points on the Rubicon land 1 to 3 m from our line. A flat degrees-to-metres sum is 450 m out at the far end: do not use one.
+- Metres along the trail, before and after:
+
+| Trail | Obstacle | Was | Now | Known from |
+| --- | --- | --- | --- | --- |
+| Rubicon | Walker Hill | 5,091 | 3,309 | a mapped point |
+| Rubicon | Little Sluice | 9,095 | 5,035 | mapped: between the two ends of its bypass |
+| Rubicon | Granite Slab | 13,843 | 5,915 | order only |
+| Rubicon | Big Sluice | 18,374 | 9,450 | between Buck Island's dam and the Rubicon River bridge |
+| Rubicon | Cadillac Hill | 22,550 | 13,105 | the climb from Rubicon Springs to Observation Point |
+| Black Bear Pass | The Steps | 9,757 | 10,240 | a mapped point, 24 m before |
+| Poison Spider | The Waterfall | 2,324 | 3,906 | a guide's mile 2.3 |
+| Poison Spider | The Wedgie | 10,319 | 4,660 | a guide's mile 2.8 |
+
+- So the Rubicon's hard part is now its first eight miles, as it is, and the run out to Tahoe is easy.
+- Cadillac Hill is a five again (new ground let it be sized to one). The Steps came out a two: the surveyed ground there drops 18
+  degrees beside a cliff, and ledges tall enough to stop 35s rolled the rig off it. The exposure is the test, as in life.
+- The Steps starts 24 m late on purpose: a rig set down by Retry on the sidehill before the mapped point slid and rolled.
+- `meta.marks`: 36 landmarks on 13 trails from `tools/rig-hero/landmarks.json`, as brown signs beside the trail with the way and the
+  distance if they are off it (`Markers` in `js/scenery.js`). No pop-ups.
+- Not placed: Pritchett Canyon, Fins and Things, Dusy Ershim and Cleveland Rock (no open source gives a spot). Holy Cross's French Creek
+  is water in the baked tiles, so moving it takes a bake; the mapped stream meets the trail at 4,094 and 4,312 m, ours is at 761.
+- Cost: the scripted Wrangler on 35s now fails to drive two spots on the whole Rubicon (Blacksmith's Gap and Big Sluice), none before.
+  Big Sluice is a five and should stop it. The Gap was not touched and passes when driven by itself.
+
+Also measured, nothing changed: 12 rigs at up to 30 mph down 14 stretches each of eight trails. None rolled or spun except where the script
+drove flat out into a rated obstacle.
+
+## Graphics, third pass (owner, 2026-12-24: "Go ahead with all of these")
+
+Nine weak spots from a review of the game at the Medium setting (what a phone gets), all in the drawing code:
+- Sky (`buildSky` in `js/scenery.js`): heaped clouds on a flat deck (`deck()`), lit on the sun's side by a second look
+  toward the sun, with wisps between them; they drift (`uT`) unless the system asks for reduced motion. `uCloud`, `uW`
+  and the rest are as before, so night and weather still drive it.
+- Light: the sky's light (`HemisphereLight`) went from 1.15 to 1.6 and the sun from 2.7 to 2.5, so shade is a cool darker
+  patch, not a black one. Morning, golden hour and dusk have their own `amb`. Night's `AMB` came down to match. The sun's
+  shadow box is 46 m a side on Medium (was 38). The ground under the rig is shaded in the ground shader (`light.rig`,
+  `light.rigBox`, set each frame in `Game.render`).
+- Far country (`js/terrain-view.js`): the 16 m sheets have their own material (`matMid`); it and the far sheet paint tree
+  cover where no tree is drawn (`RH_TREES`, how much by biome in `TREE_COVER`), and the far sheet gets ridges lit on the
+  sun's side.
+- Edges (`js/post.js`): with no smoothing from the graphics chip (touch devices), the finishing pass smooths edges
+  (`RH_FXAA`), in the same pass as before.
+- Plants (`js/scenery.js`): the leaf picture is now four cells by two (fern frond, grass clump and an open spray added);
+  leaves are hand sized. Conifers have many narrow boughs that sag and lift (`bough`), aspens an open crown (`sprays`),
+  wood has bark (`wood()` marks it with `luv` -2), and leaves glow when you look through them toward the sun.
+  `WOODS` adds ferns, grass clumps and fallen logs to the floor of wooded country, and the ground shader adds moss and
+  leaf litter there (`RH_WOODS`).
+- Water (`buildWater`): shallow and clear at a wandering shoreline, dark in the middle, calm ripples, the bank mirrored
+  along the edge. Mud in the ground shader is smoother, with flat puddles that take the sky.
+- Weather on the ground: falling snow lies on level ground, plants and stones (`light.snow`, `SNOWFALL`); this changes looks
+  only, grip is unchanged. Rain puddles have a dark wet rim and rings from the drops (`light.time`).
+- Dust and spray (`Particles`): puffs are ragged, each its own shape (`aSeed`), small thrown things are solid and lit from
+  above, and all of it takes the colour of the day's light (`uTint`). Dust is a stream of small puffs and next to none at
+  a crawl.
+- Circuits (`js/track.js`): trackside walls, the seats and the sea are redrawn at twice the size.
+
+Cost, from `tests/perf.mjs t38,t9,t34,k1 medium 393 852 3` against the version before: 3 to 6 percent more draw calls
+and 5 to 12 percent more triangles in wooded country (ferns, clumps, logs and the fuller conifers), none on slickrock.
+The extra work per pixel (edge smoothing, clouds) is not measured here: headless Chrome draws in software. `js/pace.js`
+gives the picture fewer pixels if a device cannot hold 60.
+Not seen on a real phone. `tests/playground.mjs` fails one check ("a built rig gets through most of it") before and
+after this change.
+
+## Wheels, axles and ground with physics of their own (owner, 2026-12-24)
+
+The owner asked what the driving model neglected, was given eleven items, and said: "Implement everything with fable
+except 6, 8, 9, and 10". Built: 1 wheel weight and spin, 2 real solid axles, 3 ground that changes, 4 tyre width,
+5 engine load, 7 water, 11 drag and gear weight. Declined, do not build unprompted: 6 transfer case binding, 8 taking
+ABS and traction control off old rigs, 9 brake fade, 10 winch load and angle.
+
+All of it is in `js/physics.js` and `js/world.js`; the check is `node tests/wheels-ground.mjs`
+("Wheels, axles and ground checks passed.").
+
+- **Wheels with weight and spin.** Each hub is its own mass (`wh.um`: tyre and wheel, plus a share of the axle on a
+  solid end) between the tyre's spring (`wh.kt`, `TYRE_SAG`) and the strut. The body feels the strut, the ground feels
+  the tyre. A spinning wheel has a flywheel (`wh.J`, plus the engine's reflected through gear and range, `J_MAX`), so
+  it takes time to spin up, keeps turning when the throttle shuts and brings its speed back to the ground on landing.
+- **Solid axles.** On a solid end the differential hangs from the two hubs (`this.axle`, `this.axDrop`, section 5b),
+  not from the body. A suspension lift no longer raises it: only taller tyres (or portals) do. When it lands on a rock
+  the axle carries weight and the tyres beside it go light. Independent ends keep the body-mounted point.
+- **Ground that changes.** `World` keeps ruts on a sparse grid (`press`, `rutAt`, `fill`, `restore`; `RUT_CELL`).
+  Soft ground is pressed into ruts that the next tyre runs in more easily (`RUT_KEEP`, `RUT_MAX`); a spinning tyre
+  digs its own hole and it stays. Traction boards and the shovel fill the hole in. About half the smaller trail rocks
+  are loose (`LOOSE_SHARE`, by weight under `LOOSE_KG`): a tyre or the belly can shove them (`World.shove`), and
+  `Rocks.sync` redraws them. A restart of the trail puts everything back (`World.restore`).
+- **Tyre width.** The contact is read on three rows across the tread (`this.tw`): `wh.patch` is how much of the
+  width is on the ground, `wh.side` which edge. A tyre half on a ledge has less grip (`PATCH_MIN`), and an aired-down
+  tyre wraps further over an edge (`TYRE_WRAP_AIR`).
+- **Engine load.** Low range follows the engine's own curve (`js/gearbox.js`, `pull`). A clutch gearbox lugged at full
+  load with the rig held still stalls (`STALL_T`, event `stall` with `why: "lug"`); automatics and electric rigs do
+  not. Power falls with altitude on real trails (`AIR_H`, `this.thin` by induction: carburettor most, turbo little,
+  electric none) and the screen says so once above about a tenth lost.
+- **Water.** Tyres and the body below the floor float (`FLOOR_UP`), so a light rig in deep water loses grip and can
+  drift; `World.flowAt` gives each creek pool a current from the fall of the ground along it (`FLOW_MIN`, `FLOW_MAX`),
+  which pushes on what is under water (`CURRENT_K`).
+- **Drag and weight.** Each rig has its own drag coefficient (`CD`, `CD_TYPE`) and frontal area from its size, and
+  air thins with height. Every gear card has a weight and a place (`GEAR_LOAD`): a rooftop tent raises the centre of
+  gravity, skid plates lower it, a winch moves weight forward.
+
+Hard hits: a tyre pushes at most `TYRE_MAX` times its resting load, then folds and gives back only `TYRE_BACK` of
+it; the hub then works into the bump stop as far as `HUB_OVER`, as the wheel always did here. A hard stop at the end
+of the suspension's travel was tried and turned the arena's mound into a wall, and a tyre with no limit threw the
+truck off the crushed cars, so leave these three alone without running `tests/arena.mjs`.
+
+After this change the obstacle grades were resized with `FIX=1 node tools/rig-hero/obstacles-grade.mjs` (heights
+only; 140 of 140 hold). The crawl limit moved by roughly a tenth, mostly because a beam axle's differential now
+catches. The tool and the tests start every drive from untouched ground (`World.restore`): ruts and moved rocks left
+by one test drive change the next.
+
+`tests/arena.mjs` now takes the turning circle from distance travelled per radian on clear floor. Its old measure ran
+a full circle into the row of cars, and where the truck hung up decided the number (on the old physics too).
+
+Creek current is kept to wading speed (`FLOW_MAX` 1.3 m/s). At 2.4 m/s a grade 2 crossing that runs along its
+creek (Bighorn Crossing) stopped the Wrangler and carried it into deep water.
+
+Choices the owner has not confirmed: the drag coefficients (from memory of published figures, not looked up), the gear
+weights, how many rocks are loose and how heavy, the stall rule, altitude loss by induction type, and the creek
+current being worked out from the terrain rather than from real flow data.
+
+Not done: the water does not look like it flows; ruts show only through the existing tyre track marks and the
+lowered ground under the wheel, the terrain mesh itself is not re-shaped; nobody has driven it on a phone.
+Measured and not chased: a Nordschleife lap by the test driver is 2% slower (859 s against 840 s) and brushes the
+barriers more often (345 ticks against 119); cornering grip on flat tarmac is unchanged. The Grave Digger flies a
+little higher off the mound than before.
+Known and left alone: a rig with a roll cage parked across a slope past about 37 degrees is turned over by the cage
+logic (it did the same before).

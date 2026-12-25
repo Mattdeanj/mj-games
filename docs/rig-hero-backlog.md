@@ -15,8 +15,13 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
       2026-12-24, see "Road manners, fourth pass" in `docs/rig-hero.md`.
 - [x] Phone steering feel at speed: done 2026-12-24 with a simulated thumb, see "Phone steering at speed" in
       `docs/rig-hero.md`.
-- [ ] Phone steering, the rest: nobody has recorded a real thumb yet (the test's thumb is made up: 3 px of jitter on a
-      43 px run). A "steering sensitivity" setting, and whether touching the pad off centre should ease in.
+- [x] Phone steering, the setting: done 2026-12-24 (run 13), "Touch steering" in Settings, and the numbness at speed taken out.
+- [x] Phone steering, a thumb that lands off centre: done 2026-12-24 (run 17), see "Where the thumb lands" in `docs/rig-hero.md`.
+- [x] Retry, Skip and Back to trail set the rig down where it can stand: done 2026-12-24 (run 18), see "Set down where it can stand"
+      in `docs/rig-hero.md`.
+- [ ] Phone steering, for the owner: nobody has recorded a real thumb yet (the test's thumb is made up).
+- [ ] Wheels, axles, ground, tyre width, low range engine, water and drag are being rebuilt by the "Add missing driving physics"
+      thread (branch `claude/project-thread-184fhx`). Hourly runs stay out of `js/physics.js` until it has merged.
 - [x] Off road at speed, first half (washboard and whoops on made-up ground): done 2026-12-24, see "Off road at
       speed" in `docs/rig-hero.md`.
 - [x] Off road at speed, second half (real ground): done 2026-12-24, see "Off road at speed on real ground" in
@@ -35,13 +40,16 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
       sand or snow get a stopped rig going without airing down? Today it does not.
 - [x] 911 GT3 RS after a quick half turn at 50 mph: measured 2026-12-24, it settles in 0.23 s on flat ground. The 3.2 s
       was the test (the car had left the paved strip). Nothing to change.
-- [ ] Camera at speed on circuits: look-ahead into corners, less lag behind a fast car.
+- [x] Camera at speed: the lag behind a fast car is gone (2026-12-24, run 13). Look-ahead into corners is dropped: the owner
+      had the look into the turn removed.
+- [x] The Playground regrade (2026-12-24, see "The Playground" in `docs/rig-hero.md`): the check drove rock with a driver
+      that never looked at it. All five fives now stop locked 35s and let a built rig through.
 - [x] Grave Digger rear steering: built by the arena thread (PR 15).
 
 ## 2. Feel and feedback
-- [ ] Tyre and surface sound: scrub when sliding, gravel ping, splash; nobody has confirmed sound on a real iPhone yet.
-- [x] Skid marks and dust that match slip (2026-12-24, see "Rubber and smoke" in `docs/rig-hero.md`): pavement and bare rock done; loose ground already threw dust and roost by wheelspin. Not done: the cities' and the Playground oval's own road meshes (other threads' files; `rubberOn` in `js/scenery.js` is the hook).
-- [ ] Haptics on phones that support them (bumps, lockers engaging, hitting the rev limit).
+- [x] Tyre and surface sound: scrub when sliding, gravel ping, splash (run 16). Nobody has confirmed sound on a real iPhone yet.
+- [x] Skid marks and dust that match slip (2026-12-24, see "Rubber and smoke" in `docs/rig-hero.md`): pavement and bare rock done; loose ground already threw dust and roost by wheelspin. The Playground's oval followed in run 17 (cities already showed it: their streets are the ground itself).
+- [x] Haptics on phones that support them (bumps, lockers engaging, hitting the rev limit), and the ground through a controller (run 16).
 
 ## 3. Tracks and trails
 - [x] Banking and kerbs on the circuits (they come from 10 to 30 m elevation tiles, so they are flat across).
@@ -49,7 +57,9 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 - [x] Lap timing with sectors on the circuits (run 12): each named part of the lap is timed, the note under the next part's name
   gives the split and the gap to your best lap, the finish sheet counts fastest parts and the ideal lap. A ghost car is
   not built (the owner did not pick ghost runs).
-- [ ] Real positions for the named obstacles on trails other than Hell's Revenge.
+- [x] Real positions for the named obstacles, where an open source gives one (2026-12-24, see "Real places" in `docs/rig-hero.md`):
+      eight moved on the Rubicon, Black Bear Pass and Poison Spider; 36 landmark signs.
+- [ ] Holy Cross: French Creek is 3.5 km from the real crossing; it is water, so it needs a bake.
 
 ## 4. Vehicles
 - [ ] The models built by loft (see `chatgpt-rigs-prompt.md` in the project files) are waiting for a redo by ChatGPT;
@@ -74,3 +84,9 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 - 2026-12-24 13:00 Denver, run 10: braking down Hell's Revenge's four steepest descents (14 to 20 degrees) measured by script. A full-pedal stop on the cambered 20 degree fin slewed the rig 18 to 21 degrees because the brake's heading hold slept below 9 mph; it now works from a crawl (`HOLD_SLOW`): 1 to 3 degrees. Low range holds 1.6 to 1.9 mph on those slopes by itself, as a real 4:1 case does; trail control still adds per-wheel braking. Checks: mechanics, engine-sound, all-trails t34 (0 spots), syntax, tsc pass; obstacles t34 4 of 5 (Hell's Gate, failing since the real gear ratios, before this run; the obstacles thread is regrading on PR 21).
 - 2026-12-24 16:00 Denver, run 11 (runs at 14:00 and 15:00 did not happen: the account's usage limit): skid marks and tyre smoke. A tyre sliding on pavement or bare rock (at its limit in a bend, spinning, or locked by the handbrake) lays rubber in the tyre-print picture and, on pavement, smokes; the circuits' road mesh now shows the prints. Measured GT3 RS at Le Mans: gentle driving and a lane change 0 marked cells and 0 puffs; full lock at 40 mph 213 cells; handbrake turn 979 cells and 118 puffs; launch 89 cells; hard braking 0 (anti-lock). Before: 0 everywhere on dry pavement. Checks: mechanics, syntax, tsc pass, four places load; obstacles t34 4 of 5 (Hell's Gate, second run in a row, unchanged since the real gear ratios; regrade pending on PR 21).
 - 2026-12-24 17:00 Denver, run 12: measured pavement on the drag strip first (8 rigs; 60 to 0 mph: Wrangler 43.8 m, GT3 RS 31.9 m, RB1 29.1 m; full lock at 60 mph: Wrangler 0.79 g, Jimny 0.72 g, GT3 RS 1.26 g, RB1 1.77 g): all near real figures, nothing changed there. Built split times on circuits (`Game._split`, `save.sect`, `save.best[trail].splits`). Checked with three scripted Le Mans laps (splits, gap to best, sheet row), mechanics, syntax, tsc.
+- 2026-12-24 18:52 Denver, run 13 (first on Opus 5.6): camera and phone steering at speed. Chase distance at 140 mph 19.7 to 10.4 m (10.4 parked); the thumb lane change at 70 mph in a Wrangler 0.14 to 0.26 g, with a Calm, Normal, Quick setting. Checks: new `tests/camera.mjs`, rig card, gamepad, obstacles t34, all-trails t34, recovery jobs, arena (its score check raced a late award, fixed), syntax, tsc.
+- 2026-12-24 19:52 Denver, run 14: the Playground regraded with the trail test driver. Locked 35s against a built Wrangler, before: Widowmaker 2 of 3 and 3 of 3, The Vise 2 of 3 and 0 of 3 (40s rolled every time), Boulder Alley 0 of 5 and 1 of 5; after, all five fives 0 of 5 and 5 of 5. The Wall's foot is rounded: full-pedal runs on 40s 0 of 12 before, 12 of 12 after. Checks: playground (failing since 11:02, passes now with two checks added), rig card, syntax, tsc, night, control overlap, opened in a browser.
+- 2026-12-24 20:52 Denver, run 15: real places. Drove 12 rigs down 8 trails at pace first: no driving fault found. Then moved eight real obstacles to their mapped spots (Cadillac Hill was 9.4 km off, Little Sluice 4.1 km, Walker Hill 1.8 km), regraded them, and put up 36 landmark signs. Checks: obstacles t8 11/11, t9 9/9, t35 7/7, t34 5/5; all-trails on the same four; rigs set down before each obstacle stay put; rig card, recovery jobs, syntax, tsc, seen in a browser.
+- 2026-12-24 21:52 Denver, run 16: tyres you can hear and feel (`js/feel.js`, `js/audio.js`). Stones tick off the body on gravel (0 a second before, 5 to 6 at 27 mph now), a gravel slide sounds 26% louder than it did, deep water is 45% louder than a puddle (same before), and ripples no longer set the splash off over and over (29 in 3 s before, 4 now, one a wheel). A controller's rumble was the same on every surface; now each differs and bumps come from the springs. Android phones tap for bumps, lockers, the range shift and the limiter, with a Vibration switch. Checks: new `tests/feel.mjs`, engine-sound, gamepad, rig card, syntax, tsc, phone-size browser with and without vibration.
+- 2026-12-24 22:52 Denver, run 17: phone steering and tyre marks. A thumb landing 12 px (2 mm) beside the middle of the pad and staying there drifted a Wrangler 2.8 m in 2 s at 25 mph and a GT3 RS 4.9 m at 70; now 0. The same lane change from three landings differed by 2.8 m at 45 mph, now 0.3. Tyre marks: the Playground's oval had none and the circuits' roads were too black to show them (0.00 and 0.05% of the picture changed, now 2.2 and 0.75%). Checks: new `tests/thumb.mjs`, the real pad in a phone-size browser, camera, gamepad, rig card, syntax, tsc.
+- 2026-12-24 23:52 Denver, run 18: being set down. 23,448 set-downs with a Wrangler, a Jimny and a Willys on all 23 trails (before every obstacle, and every 40 m along the way): 61 slid off or rolled over, now 0. The spot is tried out first and moved along the trail if a rig cannot stand on it (`js/set-down.js`), 12 m at most and 0 to 4 m nearly always. Checks: new `tests/set-down.mjs`, Skip and Back to trail in a browser with a convoy rig, recovery jobs, arena, gamepad, rig card, syntax, tsc.

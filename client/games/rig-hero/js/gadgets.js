@@ -193,7 +193,7 @@ export class Gadgets {
     for (let i = 0; i < 40; i++) { const a = R() * 6.283, s = 1 + R() * 4; P.emit(x, y + 0.3, z, Math.cos(a) * s, 2 + R() * 4, Math.sin(a) * s, 0.2, 0.19, 0.18, 0.7, 0.8 + R(), 2 + R() * 1.5, -0.6, 2.4); }
     for (let i = 0; i < 40; i++) { const a = R() * 6.283, s = 3 + R() * 6; P.emit(x, y + 0.1, z, Math.cos(a) * s, 4 + R() * 7, Math.sin(a) * s, 0.45, 0.33, 0.24, 0.9, 0.12 + R() * 0.12, 1.2, 9.8, 0); }
     this.boom(1);
-    if (navigator.vibrate && g.settings.sound !== false) navigator.vibrate(60);
+    g.feel.tap(1, true); if (g.input.pads) g.input.pads.pulse(1, 260);
     const mine = g.veh;
     for (const v of [mine, ...this.others()]) {
       const dx = v.p[0] - x, dz = v.p[2] - z, d = Math.hypot(dx, dz); if (d > reach) continue;

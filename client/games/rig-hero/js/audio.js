@@ -52,8 +52,8 @@ export class Sound {
       this.squeal = 0; this.air0 = 0; this.wob = 0;
       // gears: a thin whine that follows road speed, plain in low range
       this.gw = c.createOscillator(); this.gw.type = "triangle"; this.gwg = c.createGain(); this.gwg.gain.value = 0; this.gw.connect(this.gwg); this.gwg.connect(this.master); this.gw.start();
-      this.prevC = [0, 0, 0, 0]; this.knockT = 0; this.crunch = 0;
-      n.start(); this.wet = 0;
+      this.prevW = [0, 0, 0, 0]; this.wetT = [0, 0, 0, 0]; this.pingT = c.currentTime; this.prevC = [0, 0, 0, 0]; this.knockT = 0; this.crunch = 0;
+      n.start();
       this.buf = buf; this.ev = ev; this.voice = new EngineVoice(c, this.master, buf, eng); this.engId = eng.id;
     } catch (e) { this.ctx = null; }
   }
@@ -75,7 +75,7 @@ export class Sound {
     if (this.voice) { this.voice.update(rpm || 0, load || 0, Math.abs(veh.fwdSpeed || 0), dead, paused, veh.gearNo, veh.boxKind); this.voice.jet((veh.jetOn || veh.man) && !dead && !paused ? 1 : 0); }
     // what each tyre is on (ids in surfaces.js) and what it is doing there
     const on = [0, 0, 0, 0, 0, 0, 0, 0, 0], ws = veh.wheels;
-    let slip = 0, scrub = 0, wet = 0, mud = 0, jolt = 0, skid = 0, sandSpin = 0, snowSpin = 0, down = 0;
+    let slip = 0, scrub = 0, wet = 0, mud = 0, jolt = 0, skid = 0, sandSpin = 0, snowSpin = 0, down = 0, loose = 0;
     for (let i = 0; i < ws.length; i++) {
       const w = ws[i];
       if (w.contact) {
@@ -84,11 +84,17 @@ export class Sound {
         if (sf === 1) scrub = Math.max(scrub, sl, side * 0.5);      // rubber on rock chirps and squeals
         // on asphalt a tyre sings once it is truly sliding: wheelspin, a locked wheel, or the tail coming round
         if (sf === 8) skid = Math.max(skid, Math.min(1, spin * 0.16), w.slip > 0.9 ? Math.min(1, Math.max(0, side - 1) * 0.3) : 0);
+        // loose ground sliding out from under a tyre: stones and dirt spraying, on gravel most of all
+        if (sf === 0 || sf === 6 || sf === 7) loose += (sf ? 1 : 0.5) * Math.min(1, spin * 0.2 + Math.max(0, side - 0.8) * 0.22);
         if (sf === 3) mud += 0.3 + Math.min(1, spin * 0.3 + side);
         if (sf === 2) sandSpin = Math.max(sandSpin, Math.min(1, spin * 0.3 + side * 0.25));
         if (sf === 4) snowSpin = Math.max(snowSpin, Math.min(1, spin * 0.3 + side * 0.3));
-        if (w.water > 0.03) wet++;
+        if (w.water > 0.03) wet += 0.4 + 0.6 * Math.min(1, w.water / 0.3);      // a film on the ground hisses, a ford roars
       }
+      // each tyre splashes as it goes in, by how fast and how deep; it has to come out of the water before it can again
+      const wd = w.water || 0, sp0 = Math.abs(veh.fwdSpeed);
+      if (wd > 0.03) { if (!paused && !this.prevW[i] && sp0 > 0.7 && t > this.wetT[i]) { this.wetT[i] = t + 0.25; this.splash(Math.min(1, sp0 / 9) * (0.45 + Math.min(0.55, wd * 1.8)), i % 2 ? 0.45 : -0.45); } this.prevW[i] = 1; }
+      else if (wd < 0.015) this.prevW[i] = 0;
       if (w.c != null) { const d = (this.prevC[i] || w.c) - w.c; if (d > jolt) jolt = d; this.prevC[i] = w.c; }
     }
     const sp = Math.abs(veh.fwdSpeed), roll = Math.min(1, sp / 14), q = paused ? 0 : 1, n4 = Math.max(1, ws.length);
@@ -103,7 +109,14 @@ export class Sound {
     this.wg.gain.setTargetAtTime(q * Math.min(0.26, wet * 0.02 + wet * Math.min(1, sp / 5) * 0.06), t, 0.1);
     // gravel crunches in bursts, mud sucks and slaps
     const grav = on[6] + on[7];
-    this.gg.gain.setTargetAtTime(q * Math.min(0.09, grav * 0.012 * Math.min(1, sp / 4) * (0.4 + 1.2 * this.crunch)), t, 0.03);
+    this.gg.gain.setTargetAtTime(q * Math.min(0.12, (grav * 0.012 * Math.min(1, sp / 4) + loose * 0.016) * (0.4 + 1.2 * this.crunch)), t, 0.03);
+    // stones flicked up under the floor and arches: a few a second at a trail pace, more flat out or with the wheels
+    // spinning, at uneven moments. Dirt throws the odd one, a wet creek bed fewer than dry gravel.
+    if (!paused && t >= this.pingT) {
+      const rate = (on[6] + on[7] * 0.5 + on[0] * 0.12) / n4 * (Math.min(1, Math.max(0, sp - 2.5) / 16) * 9 + Math.min(4, loose * 1.5));
+      if (this.pinging && rate > 0.05) this.ping(Math.min(1, sp / 20 + loose * 0.15));
+      this.pinging = rate > 0.05; this.pingT = t + (this.pinging ? Math.min(3, -Math.log(1 - Math.random()) / rate) : 0.25);
+    }
     this.mg.gain.setTargetAtTime(q * Math.min(0.2, mud * 0.035 * (0.5 + this.crunch)), t, 0.06);
     // asphalt: a hiss that climbs with speed
     const fast = Math.min(1, sp / 45);
@@ -132,10 +145,7 @@ export class Sound {
     this.gw.frequency.setTargetAtTime(160 + sp * (low ? 150 : 46), t, 0.05); this.gwg.gain.setTargetAtTime(paused || dead || ev ? 0 : Math.min(0.03, (low ? 0.012 : 0.004) * Math.min(1, sp) * (0.5 + load)), t, 0.08);
     // a spring slamming shut: the knock of a tyre dropping off a ledge or hitting one
     if (jolt > 0.018 && t > this.knockT && !paused) { this.knockT = t + 0.16; this.knock(Math.min(1, (jolt - 0.018) * 22)); }
-    if (wet > this.wet && sp > 1 && !paused) this.splash(Math.min(1, sp / 6));
-    this.wet = wet;
   }
-  // a tyre hitting water: a short burst of hiss that falls in pitch
   // The nitrous solenoid opening: a sharp hiss that tails off over the shot.
   nitro(secs) {
     const c = this.ctx; if (!c) return;
@@ -144,12 +154,24 @@ export class Sound {
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.32, t + 0.04); g.gain.exponentialRampToValueAtTime(0.09, t + 0.5); g.gain.setValueAtTime(0.09, t + secs - 0.3); g.gain.exponentialRampToValueAtTime(0.001, t + secs);
     n.connect(f); f.connect(g); g.connect(this.master); n.start(t, Math.random()); n.stop(t + secs + 0.05);
   }
-  splash(k) {
+  // left -1 to right 1, where the browser can place a sound
+  _side(x) { const c = this.ctx; if (!c.createStereoPanner) return this.master; const p = c.createStereoPanner(); p.pan.value = x; p.connect(this.master); return p; }
+  // One stone against the body: a dull tick, sometimes a hollower one off the floor. Soft on purpose, and never the same twice.
+  ping(k) {
+    const c = this.ctx; if (!c) return;
+    const n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime, floor = Math.random() < 0.35, len = floor ? 0.06 : 0.028;
+    n.buffer = this.buf; f.type = "bandpass"; f.frequency.value = floor ? 380 + Math.random() * 420 : 1300 + Math.random() * 1500; f.Q.value = floor ? 5 : 7;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime((0.7 + 1.1 * k) * (0.35 + 0.65 * Math.random()), t + 0.002); g.gain.exponentialRampToValueAtTime(0.0005, t + len);
+    n.connect(f); f.connect(g); g.connect(this._side(Math.random() * 1.4 - 0.7)); n.start(t, Math.random()); n.stop(t + len + 0.01);
+  }
+  // a tyre hitting water: a short burst of hiss that falls in pitch, and a low slap under it when it goes in hard
+  splash(k, side = 0) {
     const c = this.ctx; if (!c) return;
     const n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime; n.buffer = this.buf;
     f.type = "bandpass"; f.Q.value = 0.5; f.frequency.setValueAtTime(2600, t); f.frequency.exponentialRampToValueAtTime(500, t + 0.45);
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.1 + k * 0.25, t + 0.03); g.gain.exponentialRampToValueAtTime(0.001, t + 0.55);
-    n.connect(f); f.connect(g); g.connect(this.master); n.start(t, Math.random()); n.stop(t + 0.6);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.03 + k * 0.26, t + 0.03); g.gain.exponentialRampToValueAtTime(0.001, t + 0.55);
+    if (k > 0.35) { const o = c.createOscillator(), og = c.createGain(); o.type = "sine"; o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(50, t + 0.12); og.gain.setValueAtTime(k * 0.12, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.16); o.connect(og); og.connect(this.master); o.start(t); o.stop(t + 0.18); }
+    n.connect(f); f.connect(g); g.connect(this._side(side)); n.start(t, Math.random()); n.stop(t + 0.6);
   }
   // all four tyres meeting the ground at once: a low slap and a short burst of whatever they landed on
   land(k) {

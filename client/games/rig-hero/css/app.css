@@ -80,6 +80,7 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .trail .foot { margin-top: auto; display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 .medal { font: 700 13px var(--display); letter-spacing: .08em; text-transform: uppercase; padding: 3px 8px; border-radius: 99px; border: 1px solid currentColor; }
 .medal.gold { color: #f2c14e; } .medal.silver { color: #cfd4d8; } .medal.bronze { color: #cf8a52; }
+.garage-foot { display: flex; padding-bottom: 8px; } .garage-foot .key-amber { flex: 1; }
 .garage { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
 .rig-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
 .card-pick { appearance: none; padding: 0; background: #1d1812; border: 2px solid transparent; border-radius: 8px; overflow: hidden; cursor: pointer; color: var(--bone); text-align: left; display: flex; flex-direction: column; }
@@ -158,6 +159,12 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .t-bar .ob.hard.on { border-color: var(--amber); } .t-bar .ob.hard.done { border-color: #7fd08a; }
 .t-bar .ob.byp { border-color: var(--amber); background: #4a443b; }
 .t-bar .ob.skip { border-color: var(--dim); background: #4a443b; }
+/* the bar takes taps (skip to an obstacle): a finger-sized strip around the thin line, inside the box, under the keys above it */
+.t-bar.tap { cursor: pointer; touch-action: none; }
+.t-bar .ob.aim { outline: 2px solid var(--amber); outline-offset: 2px; z-index: 5; }
+.t-bar.tap::before { content: ""; position: absolute; left: -4px; right: -4px; top: -12px; bottom: -9px; }
+.t-row { position: relative; z-index: 4; pointer-events: none; } .t-row > button { pointer-events: auto; }
+.t-bar .ob:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 .t-bar .tick { position: absolute; top: 0; bottom: 0; opacity: .38; border-left: 2px solid var(--ink); }
 .t-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; background: var(--bone); mix-blend-mode: overlay; border-right: 3px solid #fff; z-index: 2; }
 .stats { padding: 5px 8px; margin-left: auto; display: grid; grid-template-columns: auto auto; gap: 2px 8px; align-items: center; }
@@ -545,9 +552,10 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
   .touch .nosb { grid-area: nos; justify-self: end; } .touch .gadgets { grid-area: gad; } .touch .actions { grid-area: acts; } .touch .pedals { grid-area: pedals; }
   .touch .steer { justify-self: start; } .touch .dash-show { justify-self: start; }
   .touch .gadgets { max-width: none; } .touch .gadgets .key { flex: 1 1 auto; }
-  /* more gear keys than the row holds (a convoy, a winch, Change rig): the row slides sideways and the fold key stays in reach */
-  .touch .actions { max-width: none; flex-wrap: nowrap; justify-content: space-between; gap: 4px; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; min-width: 0; min-height: 36px; } .touch .actions::-webkit-scrollbar { display: none; }
-  .touch .actions .acts-fold { position: sticky; right: 0; }
+  /* more gear keys than a row holds (a convoy, a winch, Change rig): they take another row. No key is ever out of sight
+     (the owner, 2026-12-25: "if things get pushed to a third row I guess do a third row, not showing options is not an option") */
+  .touch .actions { max-width: none; flex-wrap: wrap; justify-content: flex-start; gap: 4px; min-width: 0; min-height: 36px; }
+  .touch .actions .key { flex: 1 1 auto; } .touch .actions .acts-fold { flex: 0 0 auto; margin-left: auto; }
   .touch.acts-off .actions { justify-content: flex-end; }
   /* the top row: the progress box, the clock and Menu; under them a second line with the gauges at the right and any
      announcement or hint in the room beside them */
@@ -555,8 +563,9 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
   .touch .hud-top .stats { margin-left: auto; }
   .touch .hud-msg { position: static; transform: none; order: 5; flex: 1 1 0; width: auto; max-width: none; min-width: 0; align-self: flex-start; }
   .touch .hud-top .tele { order: 6; margin-left: 0; }
-  /* a short screen (the game inside the Claude app): a lower gate */
-  @media (max-height: 700px) { .shifter.gate .sh-plate { --mid: 16px; grid-template-rows: 30px 16px 30px; } .shifter.lever { grid-template-rows: 36px 26px 36px; } }
+  /* a short screen (the game inside the Claude app): a lower gate, and lower keys so that every row of them fits */
+  @media (max-height: 700px) { .touch .actions, .touch .gadgets { gap: 3px; } .touch .actions .key, .touch .gadgets .key { min-height: 29px; padding: 3px 6px; font-size: 12px; } .touch .shifter, .touch .nosb, .touch .gadgets, .touch .actions, .touch .dash, .touch .dash-show, .touch .steer, .touch .pedals { margin-top: 4px; }
+    .shifter.gate .sh-plate { --mid: 16px; grid-template-rows: 30px 16px 30px; } .shifter.lever { grid-template-rows: 36px 26px 36px; } }
   /* the drag strip: the distance keys and Menu, then the clock and the gauges */
   .touch.is-drag .hud-top .stats { order: 5; margin-left: 0; } .touch.is-drag .hud-msg { order: 7; flex-basis: 100%; } .touch.is-drag .pause { margin-left: auto; } .touch .dragbar .key { min-width: 40px; }
 }
@@ -569,9 +578,10 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
   .touch .dash { width: min(400px, 47vw); width: min(400px, 47cqw); grid-template-rows: 50px 38px; gap: 3px; padding: 3px; }
   .touch.manual-on .steer { width: min(22vw, 150px); }
   .touch .actions, .touch .gadgets { max-width: 40vw; max-width: 40cqw; gap: 4px; }
-  /* at most two rows of gear keys and one of gadget keys: the rest slide into view */
-  .touch .actions { max-height: 76px; overflow-y: auto; scrollbar-width: none; touch-action: pan-y; } .touch .actions::-webkit-scrollbar { display: none; }
-  .touch .gadgets { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; padding: 4px; } .touch .gadgets::-webkit-scrollbar { display: none; } .touch .gadgets .key { flex: none; }
+  /* gear and gadget keys take as many rows as they need: none slides out of sight */
+  .touch .gadgets { padding: 3px; gap: 3px; } .touch .actions { gap: 3px; }
+  .touch .actions .key, .touch .gadgets .key { min-height: 30px; padding: 3px 6px; font-size: 12px; flex: 1 1 auto; } .touch .actions .acts-fold { flex: 0 0 auto; }
+  .touch .actions, .touch .gadgets { max-width: 45vw; max-width: 45cqw; }
   /* the gauges no taller than the progress box, and announcements left of centre, over the rig controls and clear of the right stack */
   .hud-top .tele { padding: 3px 8px 4px; gap: 2px 8px; } .touch .tires { height: 28px; gap: 6px 12px; } .touch .tires .ax.f { top: 4px; } .touch .tires .ax.r { bottom: 4px; } .touch .speed { font-size: 22px; } .revs b { font-size: 13px; } .revs-bar { height: 6px; }
   .banner { padding: 3px 10px 4px; }
@@ -579,7 +589,7 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
   .shifter.gate .sh-plate { --mid: 16px; grid-template-rows: 28px 16px 28px; } .shifter.lever { grid-template-rows: 26px 22px 26px; } .shifter { padding: 4px 6px; }
   .trailbox { max-width: 250px; }
   .dragslip { top: calc(60px + var(--safe-t)); }
-  .hud-msg { left: 36%; max-width: 44%; gap: 4px; } .hint { font-size: 12px; padding: 3px 9px; } .banner b { font-size: 15px; } .banner span { font-size: 10px; }
+  .hud-msg { left: 34%; max-width: 42%; gap: 3px; } .hint { font-size: 12px; padding: 3px 9px; } .banner b { font-size: 15px; } .banner span { font-size: 10px; }
 }
 /* ---- tablets (an iPad either way up): the same two stacks with bigger pads for the thumbs, Nitrous above the pedals */
 @media (min-width: 700px) and (min-height: 521px) {

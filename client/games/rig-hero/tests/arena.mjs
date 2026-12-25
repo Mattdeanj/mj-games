@@ -37,14 +37,17 @@ const gd = await go("grave-digger", () => {
     last = 0; return flew ? K(0, 0.7) : K(mph() < 30 ? 1 : 0.1); });
   r.flip = log.slice(); r.flipScore = A.score; r.mult = A.mult;
   // the run ends when the clock does, and the score is kept
-  A.t = 0.2; run(1.2, () => K(0, 1)); r.state = A.state; r.saved = app.save.freestyle && app.save.freestyle["grave-digger"] && app.save.freestyle["grave-digger"].score; r.card = !A.card.hidden;
+  A.t = 0.2; run(1.2, () => K(0, 1)); r.state = A.state; r.final = A.score;      // a last landing may still count after flipScore was noted
+   r.saved = app.save.freestyle && app.save.freestyle["grave-digger"] && app.save.freestyle["grave-digger"].score; r.card = !A.card.hidden;
   // a slow drive over the row of six cars
   A.start(); log.length = 0; set(-55, -23); run(14, () => K(mph() < 8 ? 0.5 : 0, v.p[0] > 0 ? 1 : 0, line(-23)));
   r.crushed = A.cars.filter(c => c.k < 0.6).length; r.crushLog = log.filter(n => n === "Car crushed").length; r.up = v.m[4];
   // Start puts every car back
   A.start(); r.fresh = A.cars.every(c => c.k === 1);
-  // full lock at a walking pace, with and without the rear wheels steering: how wide the circle is
-  for (const on of [true, false]) { v.rearOn = on; set(-20, 14); let lo = 1e9, hi = -1e9; run(9, () => K(mph() < 6 ? 0.4 : 0, 0, 1), t => { if (t > 3) { lo = Math.min(lo, v.p[0]); hi = Math.max(hi, v.p[0]); } }); r[on ? "circleRear" : "circle"] = hi - lo; }
+  // full lock at a walking pace, with and without the rear wheels steering: how wide the circle is. Taken from how far
+  // the rig goes for each bit it turns, on the clear floor in the second and third seconds (a full circle from here
+  // runs into the cars, and where the truck then hangs up decided the old measure, not its steering).
+  for (const on of [true, false]) { v.rearOn = on; set(-20, 14); let far = 0, turned = 0, px, pz, ph; run(3.3, () => K(mph() < 6 ? 0.4 : 0, 0, 1), t => { const hd = v.heading(); if (t > 2 && px !== undefined) { far += Math.hypot(v.p[0] - px, v.p[2] - pz); let d = hd - ph; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; turned += d; } px = v.p[0]; pz = v.p[2]; ph = hd; }); r[on ? "circleRear" : "circle"] = 2 * far / Math.abs(turned); }
   v.rearOn = true;
   // flat out and full lock: a cyclone, and still on its wheels
   set(-20, 14); log.length = 0; run(7, () => K(1, 0, 1)); run(2, () => K(0, 1)); r.cyclone = log.slice(); r.cycloneUp = v.m[4];
@@ -56,7 +59,7 @@ const gd = await go("grave-digger", () => {
 });
 check(gd.flip.includes("Backflip") && gd.flipScore >= 2500, "Grave Digger lands a backflip off the mound and it scores (" + gd.flip.join(", ") + "; " + gd.flipScore + ")");
 check(gd.mult > 1, "tricks build the multiplier (x" + gd.mult + ")");
-check(gd.state === "done" && gd.saved === gd.flipScore && gd.card, "the run ends with a score card and the best score is saved (" + gd.saved + ")");
+check(gd.state === "done" && gd.saved === gd.final && gd.final >= gd.flipScore && gd.card, "the run ends with a score card and the best score is saved (" + gd.saved + ")");
 check(gd.crushed >= 5 && gd.crushLog >= 5 && gd.up > 0.8, "driving over the row crushes the cars (" + gd.crushed + " of 6) and leaves the truck upright");
 check(gd.fresh, "Start puts every car back in one piece");
 check(gd.circleRear < gd.circle * 0.7, "rear steering tightens the turn (" + gd.circleRear.toFixed(1) + " m across against " + gd.circle.toFixed(1) + " m)");

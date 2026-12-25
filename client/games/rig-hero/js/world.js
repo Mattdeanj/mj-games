@@ -30,6 +30,10 @@ const SLICE_MS = 4;
 // How much of an obstacle shape is cut below the ground instead of standing on it.
 const CARVE = 0.42;
 
+// Ground that changes (2026-12-25): ruts and loose rocks.
+const RUT_CELL = 0.2, RUT_N = 20, RUT_BLOCKS = 1200;      // a rut square (m), squares to a 4 m block, most blocks kept (the oldest goes first)
+const LOOSE_KG = 170, LOOSE_SHARE = 0.55, LOOSE_MU = 0.8, LOOSE_ROLL = 0.22, LOOSE_REACH = 0.9, LOOSE_SPEED = 0.7;      // rocks lighter than this can be loose, this share of them are; rock on ground grip; how far one can go (m) and how fast (m/s)
+const FLOW_MIN = 0.012, FLOW_MAX = 1.3, F2 = [0, 0];      // a creek needs this much fall along it to run; the fastest it runs (m/s)
 export const BANK_MAX = 0.06, BANK_GAIN = 7, BANK_KAR = 0.22, BANK_EASE = 2.4, KERB_W = 0.9, KERB_H = 0.05;
 export class World {
   constructor(meta, loadBytes) {
@@ -52,12 +56,16 @@ export class World {
     // rocks of the rock gardens: [x, z, footprint radius, height], found through a 4 m grid
     this.rocks = (meta.rocks || []).map(r => [r[0] / 10, r[1] / 10, r[2] / 100 * 1.25, r[3] / 100]);
     this.rockGrid = new Map();
-    this.rocks.forEach(r => {
-      const R = r[2];
-      for (let cz = Math.floor((r[1] - R) / 4); cz <= Math.floor((r[1] + R) / 4); cz++) for (let cx = Math.floor((r[0] - R) / 4); cx <= Math.floor((r[0] + R) / 4); cx++) {
-        const k = KEY(cx, cz); let l = this.rockGrid.get(k); if (!l) this.rockGrid.set(k, l = []); l.push(r);
-      }
-    });
+    this.rocks.forEach(r => this._gridRock(r, true));
+    // Some of the smaller rocks are loose (about half of those under LOOSE_KG, picked by where they lie, so the same
+    // ones every time): a tyre or a bumper that pushes one harder than the ground holds it slides it along. `home`
+    // is where it was baked; it cannot go further than LOOSE_REACH from there. `moved` is the list the picture reads.
+    this.nLoose = 0; this.moved = [];
+    for (const r of this.rocks) { const R = r[2] / 1.25, kg = 2600 * 0.55 * Math.PI * R * R * r[3], hs = Math.sin(r[0] * 91.7 + r[1] * 47.3) * 9973.1;
+      if (kg < LOOSE_KG && hs - Math.floor(hs) < LOOSE_SHARE) { r.kg = kg; r.home = [r[0], r[1]]; this.nLoose++; } }
+    // What tyres have done to soft ground: how far it is pressed down, in RUT_CELL squares, kept in 4 m blocks that
+    // exist only where something has been pressed.
+    this.ruts = new Map(); this.rutN = 0; this._rb = null; this._rbk = -1;
     // the shapes named obstacles are built from (tools/rig-hero/obstacles.py): ledges, slabs, humps and notches
     this.feats = (meta.feats || []).map(f => {
       const t = f[0], p = f.slice(4), o = { t, x: f[1], z: f[2], c: Math.cos(f[3]), s: Math.sin(f[3]), p };
@@ -87,6 +95,95 @@ export class World {
     // a pit lane beside the lap (Monaco): its line, height and half width, and where on the lap it leaves and comes back
     if (meta.paved && meta.paved.pit) { const q = meta.paved.pit; this.pit = { x: Float32Array.from(q.p, p => p[0]), z: Float32Array.from(q.p, p => p[1]), y: Float32Array.from(q.p, p => p[2]), half: q.half, s0: q.s0, s1: q.s1, line: q.line, n: q.p.length }; }
     if (meta.paved) this.sections = meta.paved.sections.map((q, i, a) => ({ name: q.name, s0: q.s, s1: a[i + 1] ? a[i + 1].s : this.length }));
+  }
+
+  _gridRock(r, on) {
+    const R = r[2];
+    for (let cz = Math.floor((r[1] - R) / 4); cz <= Math.floor((r[1] + R) / 4); cz++) for (let cx = Math.floor((r[0] - R) / 4); cx <= Math.floor((r[0] + R) / 4); cx++) {
+      const k = KEY(cx, cz); let l = this.rockGrid.get(k);
+      if (on) { if (!l) this.rockGrid.set(k, l = []); l.push(r); } else if (l) { const i = l.indexOf(r); if (i >= 0) l.splice(i, 1); }
+    }
+  }
+  // Something pushes on the ground at (x, z): (hx, hz) along it and `load` down, newtons, for dt seconds. If a loose
+  // rock is under that point and the push beats what holds it (its own weight and the load on it, times the grip of
+  // rock on ground), it slides the way it is pushed, faster the harder it is overpowered. Returns the rock if it moved.
+  // `speed`: how fast what pushes it is moving (m/s): hit at speed, a rock is knocked along at something like that speed.
+  shove(x, z, hx, load, hz, dt, speed = 0) {
+    const l = this.rockGrid.get(KEY(Math.floor(x / 4), Math.floor(z / 4))); if (!l) return null;
+    let hit = null, top = 0.02, at = 0;
+    for (let i = 0; i < l.length; i++) { const r = l[i]; if (!r.home) continue; const dx = x - r[0], dz = z - r[1], q2 = (dx * dx + dz * dz) / (r[2] * r[2]); if (q2 < 1) { const h = r[3] * (1 - Math.pow(q2, 1.2)); if (h > top) { top = h; hit = r; at = q2; } } }
+    if (!hit) return null;
+    const H = Math.hypot(hx, hz), far = Math.hypot(hit[0] - hit.home[0], hit[1] - hit.home[1]);
+    // it wedges as it nears the end of its reach (it has rolled up against its neighbours)
+    // (pressed on its crown it sits tight; caught on its flank it rolls out from under, which takes far less)
+    const hold = (LOOSE_MU - (LOOSE_MU - LOOSE_ROLL) * Math.min(1, at * 1.6)) * (hit.kg * 9.81 + Math.max(0, load)) * (1 + 4 * Math.max(0, far / LOOSE_REACH - 0.4));
+    if (H <= hold || far >= LOOSE_REACH) return null;
+    const step = Math.min(1, (H - hold) / hold) * Math.max(LOOSE_SPEED, 0.6 * speed) * dt;
+    this._gridRock(hit, false); hit[0] += hx / H * step; hit[1] += hz / H * step; this._gridRock(hit, true);
+    if (!hit.dirty) { hit.dirty = true; this.moved.push(hit); }
+    return hit;
+  }
+  // How far the ground here has been pressed down by tyres (m).
+  rutAt(x, z) {
+    if (!this.rutN) return 0;
+    const bx = Math.floor(x / 4), bz = Math.floor(z / 4), k = KEY(bx, bz);
+    let b = this._rb; if (k !== this._rbk) { b = this._rb = this.ruts.get(k) || null; this._rbk = k; }
+    if (!b) return 0;
+    // each block holds one more row and column than it owns (its neighbours' first), so the blend never leaves it
+    const fx = (x - bx * 4) / RUT_CELL, fz = (z - bz * 4) / RUT_CELL, i = Math.min(RUT_N - 1, fx | 0), j = Math.min(RUT_N - 1, fz | 0), u = fx - i, v = fz - j, o = j * (RUT_N + 1) + i;
+    return (b[o] * (1 - u) + b[o + 1] * u) * (1 - v) + (b[o + RUT_N + 1] * (1 - u) + b[o + RUT_N + 2] * u) * v;
+  }
+  _rutSet(ci, cj, d) {
+    // the corner (ci, cj) of the grid of RUT_CELL squares: it belongs to one block and is the edge of up to three more
+    for (let a = 0; a < 2; a++) for (let c = 0; c < 2; c++) {
+      const i = ci - (a ? RUT_N : 0), j = cj - (c ? RUT_N : 0), bx = Math.floor(i / RUT_N), bz = Math.floor(j / RUT_N), li = i - bx * RUT_N + (a ? RUT_N : 0), lj = j - bz * RUT_N + (c ? RUT_N : 0);
+      if ((a && li !== RUT_N) || (c && lj !== RUT_N)) continue;
+      const k = KEY(bx, bz); let b = this.ruts.get(k);
+      if (!b) { if (this.ruts.size >= RUT_BLOCKS) { const old = this.ruts.keys().next().value; this.ruts.delete(old); } b = new Float32Array((RUT_N + 1) * (RUT_N + 1)); this.ruts.set(k, b); this._rbk = -1; }
+      const o = lj * (RUT_N + 1) + li; if (d > b[o]) b[o] = d;
+    }
+  }
+  // A tyre `wide` metres across has pressed the ground at (x, z) down to `depth`: the ground keeps it. Deepest wins;
+  // the edges slope, so a rut has sides to climb and a hole has a lip.
+  press(x, z, depth, wide = 0.3) {
+    if (!(depth > 0.004)) return;
+    const R = wide * 0.5 + RUT_CELL * 1.2, i0 = Math.floor((x - R) / RUT_CELL), i1 = Math.ceil((x + R) / RUT_CELL), j0 = Math.floor((z - R) / RUT_CELL), j1 = Math.ceil((z + R) / RUT_CELL);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const q = Math.hypot(i * RUT_CELL - x, j * RUT_CELL - z) / R; if (q >= 1) continue;
+      const f = q < 0.45 ? 1 : 1 - (q - 0.45) / 0.55; this._rutSet(i, j, depth * f * f * (3 - 2 * f));
+    }
+    this.rutN++;
+  }
+  // Fill the holes within r of a point back in to `keep` of their depth (the shovel).
+  fill(x, z, r = 0.9, keep = 0.15) {
+    if (!this.rutN) return;
+    for (let bz = Math.floor((z - r) / 4); bz <= Math.floor((z + r) / 4); bz++) for (let bx = Math.floor((x - r) / 4); bx <= Math.floor((x + r) / 4); bx++) {
+      const b = this.ruts.get(KEY(bx, bz)); if (!b) continue;
+      for (let j = 0; j <= RUT_N; j++) for (let i = 0; i <= RUT_N; i++) if (Math.hypot(bx * 4 + i * RUT_CELL - x, bz * 4 + j * RUT_CELL - z) < r) b[j * (RUT_N + 1) + i] *= keep;
+    }
+  }
+  // The ground as it was baked: ruts gone, loose rocks back where they lay. (The tests start every drive from this.)
+  restore() {
+    this.ruts.clear(); this.rutN = 0; this._rb = null; this._rbk = -1;
+    for (const r of this.rocks) if (r.home && (r[0] !== r.home[0] || r[1] !== r.home[1])) { this._gridRock(r, false); r[0] = r.home[0]; r[1] = r.home[1]; this._gridRock(r, true); if (!r.dirty) { r.dirty = true; this.moved.push(r); } }
+  }
+  // Which way, and how fast (m/s), the water at a point is running: null in still water and on dry ground.
+  // The pools are baked as ovals with no flow in them, so it is read off the ground: a pool whose long way runs down
+  // hill is a creek, flowing that way, faster the steeper its bed; one that lies level is a pond.
+  flowAt(x, z) {
+    for (const w of this.waters) {
+      const dx = x - w.x, dz = z - w.z, a = (dx * w.c + dz * w.s) / w.rx, b = (-dx * w.s + dz * w.c) / w.rz, q = a * a + b * b;
+      if (q >= 1) continue;
+      if (w.flow === undefined) {
+        const long = w.rz >= w.rx, lx = long ? -w.s : w.c, lz = long ? w.c : w.s, R = Math.max(w.rx, w.rz), r = Math.min(w.rx, w.rz);
+        const h1 = this.ground(w.x + lx * R * 1.1, w.z + lz * R * 1.1), h0 = this.ground(w.x - lx * R * 1.1, w.z - lz * R * 1.1), fall = (h0 - h1) / (2.2 * R);
+        if (!this.nearTile(w.x, w.z)) return null;      // its ground is not in yet: ask again
+        w.flow = R / r < 1.25 || Math.abs(fall) < FLOW_MIN ? null : [lx * Math.sign(fall), lz * Math.sign(fall), Math.min(FLOW_MAX, 0.3 + 3 * Math.sqrt(Math.abs(fall)))];
+      }
+      if (!w.flow) return null;
+      const k = w.flow[2] * (1 - q * q); F2[0] = w.flow[0] * k; F2[1] = w.flow[1] * k; return F2;      // fastest in the middle of the stream, still at the banks
+    }
+    return null;
   }
 
   // Height one obstacle shape adds at a point.
@@ -306,7 +403,7 @@ export class World {
       let i = fx | 0, j = fz | 0; if (i >= n - 1) i = n - 2; if (j >= n - 1) j = n - 2;
       const u = fx - i, v = fz - j, o = j * n + i, h = t.h;
       const g = (h[o] * (1 - u) + h[o + 1] * u) * (1 - v) + (h[o + n] * (1 - u) + h[o + n + 1] * u) * v;
-      return (this.hasRocks ? g + this.rockAt(x, z) : g) + (this.props ? this.props.add(x, z) : 0);
+      return (this.hasRocks ? g + this.rockAt(x, z) : g) + (this.props ? this.props.add(x, z) : 0) - (this.rutN ? this.rutAt(x, z) : 0);
     }
     return this.coarse(x, z);
   }
