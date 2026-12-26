@@ -1,5 +1,5 @@
 import { noseZ, screenDepth, screenSlope } from "./stock-face.js";
-// A car that is alive (rig.alive, Lightning McQueen): its windscreen is its eyes and its nose has a mouth.
+// A car that is alive (rig.alive, the Cherry Bomb): its windscreen is its eyes and its nose has a mouth.
 // The model carries the whites of the eyes, an iris node for each eye (EyeL, EyeR) and a face at rest (Lids, Mouth).
 // This draws the face that moves in place of the one at rest: eyelids that blink and frown, eyes that follow the
 // steering and look about when nothing is happening, and a mouth that says how the drive is going.

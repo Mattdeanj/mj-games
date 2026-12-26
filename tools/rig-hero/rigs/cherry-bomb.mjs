@@ -1,4 +1,6 @@
 // Run node tools/rig-hero/rigs/cherry-bomb.mjs. Keep the saved rig key and stock contact geometry.
+// Cherry Bomb, No. 7: this game's own living race car. The paint, number, name, emblem and stickers (stock-art.svg)
+// are this game's designs and must stay so: no film car's name, number, bolt or sponsors.
 import { truck, mix, seq, T, PI } from "../truck.mjs";
 import { noseZ, screenDepth, screenSlope } from "../../../client/games/rig-hero/js/stock-face.js";
 import { vinyl, prepareGLB } from "./stock-art.mjs";
@@ -13,12 +15,12 @@ await truck("cherry-bomb", {
   prepareGLB,
   mats: (mat) => ({
     paint: mat("Paint", 0xe3191b, 0.15, 0.31, { clearcoat: 0.77, clearcoatRoughness: 0.14 }),
-    rim: mat("Rim", 0xc5141a, 0.43, 0.3),
+    rim: mat("Rim", 0xe8b21a, 0.7, 0.3),
     gold: mat("Gold", 0xffb42a, 0.4, 0.3),
     window: mat("Glass", 0x24334b, 0.44, 0.18, { clearcoat: 0.7 }),
     eye: mat("Eye", 0xf5f8ff, 0, 0.38),
-    iris: mat("Iris", 0x1583a9, 0.1, 0.34),
-    outer: mat("IrisRing", 0x092239, 0.05, 0.4),
+    iris: mat("Iris", 0x3f8f3a, 0.1, 0.34),
+    outer: mat("IrisRing", 0x1f5a24, 0.05, 0.4),
     pupil: mat("Pupil", 0x03060a, 0, 0.54),
     teeth: mat("Teeth", 0xeaf0ff, 0, 0.4),
     mouth: mat("MouthIn", 0x30040b, 0, 0.7),
@@ -203,7 +205,7 @@ await truck("cherry-bomb", {
       strip(M.paint, (t) => front(t, sx * hw(t)), 0.026);
       strip(M.paint, (t) => roof(sx, t), 0.023);
       strip(M.paint, (t) => rear(t, sx), 0.021);
-      // Each side reads left to right. The bolt always points forward.
+      // Each side reads left to right. The sweep always rises to the tail.
       const flank = (s, y, d) => [sx * (flankX(s, y) + d), y, zs(s)];
       const read = (u) => (sx < 0 ? u : 1 - u);
       art.add([0, 0, 724, 365], 32, 16, (u, t) => flank(1.41 + 1.88 * u, 0.825 - 0.576 * t, 0.005));
@@ -335,7 +337,7 @@ await truck("cherry-bomb", {
       disc(M.outer, 0.126, 0.005);
       disc(M.iris, 0.116, 0.007);
       disc(M.pupil, 0.091, 0.009);
-      // Dark limbal ring, shaded upper iris and a cyan lower arc.
+      // Dark limbal ring, shaded upper iris and a brighter lower arc.
       const iris = eye.children[1],
         colors = [];
       const position = iris.geometry.attributes.position;

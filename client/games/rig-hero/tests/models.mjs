@@ -123,7 +123,7 @@ for (const rig of RIGS) {
     if (rig.id === "cherry-bomb") {
       let triangles = 0;
       scene.traverse(o => { if (o.isMesh) triangles += o.geometry.index.count / 3; });
-      assert.ok(bytes.length <= 1200000 && triangles <= 120000, "No. 95 mobile budget");
+      assert.ok(bytes.length <= 1200000 && triangles <= 120000, "Cherry Bomb mobile budget");
       for (const node of [scene.getObjectByName("Body"), ...axes]) {
         const vinyl = node.children.find(o => o.material?.name === "Vinyl");
         assert.ok(vinyl?.material.map && vinyl.geometry.attributes.uv, node.name + " artwork");

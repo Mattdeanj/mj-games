@@ -1864,20 +1864,30 @@ axles are shown heavier and in black on every rig, an open-wheel front included 
 Measured on the Le Mans straight: Wrangler track 1.64 to 2.60 m, clearance 0.33 to 0.72 m, 0 to 60 in 5.0 s stock and 5.4 s on
 66s; Jimny 53 mph after 15 s stock, 45 on 66s; none tips at full lock at 40 mph. The tyre type is still its own choice.
 
-### Lightning McQueen, No. 95 (2026-12-26)
+### Cherry Bomb, the living race car (2026-12-24, rebuilt 2026-12-26)
 
-Adapted from the owner's four reference images. Garage → More retains the `cherry-bomb` save key and the original
-stock-car tuning. Rebuild with `node tools/rig-hero/rigs/cherry-bomb.mjs`. The generator embeds the supplied
-`stock-art.png` atlas (editable source in `stock-art.svg`) and prints the windshield and mouth anchors for
-`js/rigs.js`. `js/stock-face.js` defines the rounded nose and windshield used by the generator
+The owner asked for a film studio's talking race car; that character is not ours to copy, and he accepted an original
+one ("Okay, but it better be red"). **Cherry Bomb, No. 7** is this game's own: a red stock car with a white and gold
+sweep, its own number, name, emblem and stickers. It must stay original: no lightning bolt, not number 95, no film
+sponsor or tyre names, nothing taken from that film. Its figures (670 hp, 3,400 lb, 110 in wheelbase) are this game's
+choice, set to sit with a typical stock car. It is under More.
+
+On 2026-12-26 ChatGPT rebuilt the body (rounded fenders, bumpers, roof and a bowed windscreen) and the moving face on
+branch `codex/mcqueen-detail`, painted as the film car. The site keeps the bodywork and the face; the paint, number,
+lettering, wheel and eye colours here are Cherry Bomb's own (`tools/rig-hero/rigs/stock-art.svg`).
+
+Rebuild with `node tools/rig-hero/rigs/cherry-bomb.mjs`. The generator embeds the `stock-art.png` sheet (drawn from
+`stock-art.svg`; any browser or Inkscape renders it at 2048 x 1024 on a clear ground) and prints the windshield and
+mouth anchors for `js/rigs.js`. `js/stock-face.js` defines the rounded nose and windshield used by the generator
 and animated face. The eyes follow the screen tangent as they turn. The painted bumper undersides meet the stock
-approach and departure heights. Keep the rear quarter badge projected onto the curved return if the fenders change.
+approach and departure heights. Keep the rear quarter emblem projected onto the curved return if the fenders change.
+The sweep is mirrored on one side of the car, so it carries no lettering.
 
 - `js/alive.js` (`rig.alive`): hides the face at rest and draws one that moves. Eyes look into the bend, further up
   the road with speed, and glance about when stopped; they blink every few seconds. The mood comes from the driving:
   calm, happy (over about 20 mph), flying (over about 85 mph), launch (hard acceleration), brake (hard braking, a
   grimace), ouch (a hit or a landing, eyes shut), whoa (in the air), back (reversing). `MOODS` holds each face.
-- In the live garage or at a stop, orbit to the front to see McQueen look toward the camera, blink and smile.
+- In the live garage or at a stop, orbit to the front to see him look toward the camera, blink and smile.
   The greeting uses the camera in body coordinates and resets when the face leaves the view or the driver sets off.
   Reduced motion keeps a steady smile. Convoy and remote cars retain the static face.
 - The hood profile in `tools/rig-hero/rigs/cherry-bomb.mjs` eases to a horizontal tangent at the fender.
