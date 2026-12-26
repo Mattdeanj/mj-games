@@ -3,7 +3,9 @@
 // guns kick up dust, blasts shove, oil makes the ground slick for a while.
 // The owner trimmed the DB5 to six: ejector seat, miniguns, oil, smoke, tyre slashers, mines.
 import * as THREE from "../vendor/three.module.min.js";
+import { FLY_ALT } from "./physics.js";
 
+const FLY_PUSH = 0.6;      // how far up the steering must be pushed, of its travel, to take off (and down, to land)
 const MAT4 = new THREE.Matrix4(), FIRE_OUT = new THREE.Color(1, 0.36, 0.05), FIRE_IN = new THREE.Color(1, 0.85, 0.35);
 const FLAME = new THREE.ConeGeometry(0.26, 1.7, 7, 3, true).translate(0, 0.85, 0);
 { const p = FLAME.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y > 0.3 && y < 1.5) { p.setX(i, p.getX(i) * 1.25); p.setZ(i, p.getZ(i) * 1.25); } } }
@@ -48,10 +50,10 @@ export class Gadgets {
       ["grapple", "Grapple", "Fire the grappling hook into the ground ahead and reel the Batpod to it"],
     ] : this.time ? [
       ["circuits", "Time circuits", "Armed, the car jumps through time at 88 miles an hour and comes out further up the trail", true],
-      ["fly", "Fly", "Hover conversion: the wheels fold flat and the car flies. Gas and steering fly it; press again to set down.", true],
+      ["fly", "Fly", "Hover conversion: the wheels fold flat and the car flies. Steering up does the same. Gas and steering fly it, steering up and down climbs and descends; steer down at the bottom, or press again, to set down.", true],
     ] : this.rocket ? [
       ["fans", "Fans", "Run the four suction fans and drop the skirts: two g of downforce, so the tyres grip far harder", true],
-      ["fly", "Fly", "Hover on the thrusters. Gas and steering fly it; press again to set down.", true],
+      ["fly", "Fly", "Hover on the thrusters. Steering up does the same. Gas and steering fly it, steering up and down climbs and descends; steer down at the bottom, or press again, to set down.", true],
       ["jump", "Jump", "Fire the corner thrusters and leap"],
       ["kick", "Kickflip", "Leap and roll a full turn, as at the reveal"],
       ["back", "Backflip", "Leap and go over backwards, a full turn"],
@@ -106,6 +108,18 @@ export class Gadgets {
   at(x, y, z, out = []) { const v = this.g.veh, m = v.m, p = v.p; y -= v.cgH; out[0] = p[0] + m[0] * x + m[3] * y + m[6] * z; out[1] = p[1] + m[1] * x + m[4] * y + m[7] * z; out[2] = p[2] + m[2] * x + m[5] * y + m[8] * z; return out; }
   others() { const g = this.g, o = []; if (g.net) { for (const r of g.remotes.values()) if (r && r.veh) o.push(r.veh); } else if (g.convoy) o.push(g.convoy.veh); return o; }
   set(id, on) { this.on[id] = on; const b = this.keys[id]; if (b) b.setAttribute("aria-pressed", String(!!on)); }
+  // Can this rig fly (its own thrusters or hover conversion, or the Thrusters card)?
+  get canFly() { return !!this.keys.fly; }
+  get flying() { const m = this.g.veh.man; return !!(m && m.hover); }
+  // The steering, pushed up or down (climb: 1 to -1). On the ground a firm push up, held a moment, takes off: no need
+  // to find the Fly key (the owner, 2026-12-25). In the air it climbs and descends (physics.js), and held down with the
+  // car as low as it flies, it sets down.
+  steerFly(climb, dt) {
+    if (!this.canFly) return; const v = this.g.veh, fl = this.flying;
+    const want = fl ? climb < -FLY_PUSH && v.man.alt <= FLY_ALT[0] + 0.02 : climb > FLY_PUSH && !v.man;
+    this.flyT = want ? (this.flyT || 0) + dt : 0;
+    if (this.flyT >= (fl ? 0.45 : 0.25)) { this.flyT = 0; this.use("fly"); }
+  }
   use(id) {
     const g = this.g, v = g.veh, hud = g.hud, say = (t, s = 3.5) => hud.say(t, s);
     if (g.paused || g.done) return;
@@ -151,8 +165,8 @@ export class Gadgets {
       case "fans": { const on = !this.on.fans; this.set("fans", on); v.suck = on; g.sound.clunk(); say(on ? "Fans on, skirts down. Two g of downforce." : "Fans off."); break; }
       case "fly": {
         if (v.man && !v.man.hover) return;
-        const on = !this.on.fly; this.set("fly", on);
-        if (on) { v.man = { t: 0, hover: true, alt: 2.2 }; this.boom(0.4); say(this.time ? "Where we're going, we don't need roads. Gas and steering fly it." : "Thrusters holding. Gas and steering fly it.", 4); } else v.man = { t: 1 };
+        const on = !this.on.fly; this.set("fly", on); const how = "Gas and steering fly it; " + (g.input.pads && g.input.pads.connected ? "the stick" : g.hud.root.classList.contains("touch") ? "the steering pad" : "Page Up and Page Down") + " climbs and descends, and held down at the bottom it lands.";;
+        if (on) { v.man = { t: 0, hover: true, alt: FLY_ALT[2] }; this.boom(0.4); say(this.time ? "Where we're going, we don't need roads. " + how : "Thrusters holding. " + how, 4); } else v.man = { t: 1, land: true };
         break;
       }
       case "jump": case "kick": case "back": case "spin": {

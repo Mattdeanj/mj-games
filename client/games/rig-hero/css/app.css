@@ -259,6 +259,14 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .touch .steer.bound::before, .touch .steer.bound::after { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .touch .steer::before, .touch .steer::after { transition: none; } }
 .touch .steer i { position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; margin: -32px; border-radius: 50%; background: var(--bone); opacity: .92; box-shadow: 0 2px 10px rgba(0, 0, 0, .5); }
+/* a rig that can fly: the pad is tall, and the knob slides up to take off and climb and down to descend and land.
+   The down arrow is dim until the rig is in the air. */
+.steer b { display: none; }
+.touch .steer.air { height: 138px; }
+.touch .steer.air b { display: block; position: absolute; left: 0; right: 0; text-align: center; font-size: 13px; line-height: 1; color: var(--bone); pointer-events: none; }
+.touch .steer.air b.up { top: 7px; } .touch .steer.air b.dn { bottom: 7px; opacity: .28; }
+.touch .steer.air.flying b.dn { opacity: 1; }
+@media (orientation: portrait) and (max-height: 700px) { .touch .steer.air { height: 124px; } }
 .touch .pedals { display: flex; gap: 8px; right: calc(10px + var(--safe-r)); bottom: calc(14px + var(--safe-b)); }
 .pedal { appearance: none; width: 78px; height: 96px; border-radius: 12px; border: 1px solid var(--line); background: rgba(24, 20, 15, .66); color: var(--bone); font: 700 15px var(--display); letter-spacing: .08em; text-transform: uppercase; touch-action: none; }
 .pedal.gas { height: 118px; background: rgba(224, 163, 58, .28); border-color: var(--amber); }
@@ -575,7 +583,8 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 /* ---- a phone on its side: the two stacks, kept low so the middle of the screen stays clear. The shifter sits beside
    the steering pad instead of on top of the rig controls. */
 @media (orientation: landscape) and (max-height: 520px) {
-  .touch .steer { --k: 54px; height: 70px; width: min(30vw, 200px); } .touch .steer i { width: 54px; height: 54px; margin: -27px; }
+  .touch .steer { --k: 54px; height: 70px; width: min(30vw, 200px); } .touch .steer i { width: 54px; height: 54px; margin: -27px; } .touch .steer.air { height: 106px; border-radius: 35px; }
+  @media (max-height: 360px) { .touch .steer.air { height: 94px; } }
   .pedal { height: 76px; width: 72px; } .pedal.gas { height: 92px; }
   .touch .hud-l { grid-template-columns: auto auto; grid-template-areas: "dash dash" "steer shift"; gap: 5px 8px; }
   .touch .dash { width: min(400px, 47vw); width: min(400px, 47cqw); grid-template-rows: 50px 38px; gap: 3px; padding: 3px; }
@@ -597,7 +606,7 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 /* ---- tablets (an iPad either way up): the same two stacks with bigger pads for the thumbs, Nitrous above the pedals */
 @media (min-width: 700px) and (min-height: 521px) {
   #hud.touch { padding: calc(10px + var(--safe-t)) calc(14px + var(--safe-r)) calc(18px + var(--safe-b)) calc(14px + var(--safe-l)); }
-  .touch .steer { --k: 76px; width: 280px; height: 100px; border-radius: 50px; } .touch .steer i { width: 76px; height: 76px; margin: -38px; }
+  .touch .steer { --k: 76px; width: 280px; height: 100px; border-radius: 50px; } .touch .steer i { width: 76px; height: 76px; margin: -38px; } .touch .steer.air { height: 190px; }
   .touch .pedals { gap: 12px; } .pedal { width: 104px; height: 120px; font-size: 17px; } .pedal.gas { height: 148px; }
   .touch .dash { width: min(540px, 60vw); width: min(540px, 60cqw); grid-template-rows: 82px 62px; gap: 5px; padding: 5px; }
   .touch .hud-l { gap: 8px; } .touch .hud-r { gap: 8px; }
