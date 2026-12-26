@@ -13,15 +13,15 @@
 // The level sets how much of what the rig could do the driver asks of it, not the rig: see LEVELS.
 import { SURFACES, SAND, MUD, SNOW, BED, ROCK } from "./surfaces.js";
 
-// pace: share of the speed a stretch could be taken at (a crawl stays a crawl) · grip: share of the tyres' grip used in a
+// gas: the most throttle it gives on a paved road · pace: share of the speed a stretch could be taken at (a crawl stays a crawl) · grip: share of the tyres' grip used in a
 // bend · brake: share of the tyres' grip it will plan to brake with · top: fastest it will go off pavement, m/s · react: seconds from the
 // green to moving · prep: sets the rig up before an obstacle, or only once it is stuck · think: seconds it sits before
 // another go at something · lift: every so
 // often it eases off for a moment, as a cautious driver does
 export const LEVELS = {
-  easy: { id: "easy", name: "Easy", pace: 0.68, grip: 0.5, brake: 0.4, top: 13, react: 1.1, prep: false, think: 3, lift: 0.25, bump: 8, spin: 2, tip: 0.4 },
-  medium: { id: "medium", name: "Medium", pace: 0.86, grip: 0.76, brake: 0.62, top: 22, react: 0.45, prep: true, think: 1, lift: 0, bump: 12, spin: 1.5, tip: 0.52 },
-  hard: { id: "hard", name: "Hard", pace: 1, grip: 0.9, brake: 0.8, top: 40, react: 0.18, prep: true, think: 0, lift: 0, bump: 20, spin: 1, tip: 0.62 }
+  easy: { id: "easy", name: "Easy", pace: 0.68, grip: 0.5, brake: 0.4, top: 13, react: 1.1, prep: false, think: 3, lift: 0.25, bump: 8, spin: 2, tip: 0.4, gas: 0.5 },
+  medium: { id: "medium", name: "Medium", pace: 0.86, grip: 0.76, brake: 0.62, top: 22, react: 0.45, prep: true, think: 1, lift: 0, bump: 12, spin: 1.5, tip: 0.52, gas: 0.72 },
+  hard: { id: "hard", name: "Hard", pace: 1, grip: 0.9, brake: 0.8, top: 40, react: 0.18, prep: true, think: 0, lift: 0, bump: 20, spin: 1, tip: 0.62, gas: 1 }
 };
 const LOOKS = [-1 / 3, 0, 1 / 3], LAT = 3, DSTEP = 0.25, ND = Math.round(2 * LAT / DSTEP) + 1, MID = (ND - 1) / 2;
 const ROUGH_SLOW = 0.5, ROUGH_CRAWL = 1.6;        // what the plan costs per metre where the driver slows, and where it crawls
@@ -106,7 +106,7 @@ export class RaceDriver {
   }
   // The speed the rig may hold now and still be slow enough, in time, for everything ahead of it.
   _speed(s, sp, mu) {
-    const { w, L } = this, P = this._plan, a = this._a, b = this._b, lv = this.paved ? 1 : L.pace;
+    const { w, L } = this, P = this._plan, a = this._a, b = this._b, lv = this.paved ? 0.4 + 0.6 * L.pace : L.pace;      // (a road is read at a glance, so less is held back on one)
     const aLat = Math.min(mu * G * L.grip, this.tip * L.tip) * this.trust, top = this.paved ? 150 : L.top, brake = L.brake * mu * G * this.trust;
     const N = Math.min(240, Math.ceil(14 + sp * sp / (2 * brake) * 1.25 + sp * 0.8)), obs = w.obstacles;
     let v = Infinity, oi = obs.length - 1, why = "", cw = "";
@@ -140,7 +140,10 @@ export class RaceDriver {
   }
   // Is the line `to` metres off the trail's own fit to drive at pace for the next `len` metres?
   _clear(s, to, len) {
-    if (this.paved) return true;
+    if (this.paved) {      // on a road: only where it runs near enough straight, so that going by does not mean leaving the line in a bend
+      const a = this._a, b = this._b; for (let k = 0; k <= len + 20; k += 10) { this.w.pathAt(s + k, a); this.w.pathAt(s + k + 10, b); if (Math.abs(wrap(Math.atan2(b.hx, b.hz) - Math.atan2(a.hx, a.hz))) > 0.06) return false; }
+      return true;
+    }
     const j = Math.round(to / DSTEP + MID), s0 = Math.round(s); if (j < 0 || j >= ND) return false;
     for (let k = 0; k <= len; k += 2) { if (s0 + k > this.w.length - 3) break; this.cost(s0 + k, j); const key = (s0 + k) * 64 + j; if (this._pace_.get(key) > 0.3 || this._bump_.get(key) > 0.5) return false; }
     return true;
@@ -232,6 +235,7 @@ export class RaceDriver {
     // leaning on something: add pedal while the rig is stopped, ease it when the tyres let go
     if (sp < 0.25 && this.back <= 0 && target > 0.3) this._push = Math.min(1, this._push + dt * 0.45); else this._push = Math.max(0, this._push - dt * (sp > target * 0.6 ? 1.5 : 0.4));
     let drive = Math.max(0, Math.min(1, (target - sp) * 0.9 + Math.max(0, grade) * 1.2));
+    if (this.paved) drive = Math.min(drive, L.gas);      // on a road the rig's power sets the pace up a hill: how much of it the level uses
     if (sp < target * 0.5) drive = Math.max(drive, 0.25 + 0.75 * this._push);
     if (spin > 1.2 && sp < 0.6 && !soft) { this._spinT += dt; drive = Math.min(drive, spin > 3 ? 0.3 : 0.55); } else this._spinT = Math.max(0, this._spinT - dt * 0.5);
     // a spinning tyre digs into soft ground and grips less on any: feed the power in. A cautious driver is slower to.
