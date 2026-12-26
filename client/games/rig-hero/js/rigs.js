@@ -80,7 +80,7 @@ export const RIGS = [
   // PRV V6) with the weight of the machinery added and the engine given 175 hp, so 88 mph comes up in the length of a car
   // park as it does on film. `time` gives it the time circuits and `hover` the flying conversion (js/gadgets.js).
   R("delorean", "DeLorean", "Time Machine", { mass: 1360, wb: 2.413, track: 1.59, tire: 25, tq: 3600, kw: 130, low: 1, travel: 0.13, clr: 0.14, steer: 33,
-    type: "delorean", pave: 0.95, cg: 0.48, color: "#c9ccce", fo: 0.93, ro: 0.92, w: 1.99, hood: 0.8, belt: 0.8, roof: 1.14, ws: 0.35, rake: 0.85, tail: 0.5, ev: false, art: true, time: true, hover: true, wheelScale: [0.93, 1.04] }),
+    rearW: 0.52, type: "delorean", pave: 0.95, cg: 0.48, color: "#c9ccce", fo: 0.93, ro: 0.92, w: 1.99, hood: 0.8, belt: 0.8, roof: 1.14, ws: 0.35, rake: 0.85, tail: 0.5, ev: false, art: true, time: true, hover: true, wheelScale: [0.93, 1.04] }),
   // Grave Digger, the Monster Jam truck: a 1950 Chevrolet panel van body on a tube chassis, 66 by 43 inch tyres, a blown
   // 540 cubic inch Merlin V8 on methanol. Weight, power, tyres and gearing are from Edmunds' test of Grave Digger 20;
   // wheelbase, track, clearance and travel are estimates (tools/rig-hero/gravedigger.mjs).
@@ -89,19 +89,21 @@ export const RIGS = [
   R("unimog", "Mercedes-Benz Unimog", "U 4023", { mass: 6100, wb: 3.85, track: 1.93, tire: 43, tq: 27000, kw: 170, low: 3.0, travel: 0.30, clr: 0.41, steer: 32,
     type: "unimog", cg: 1.28, hNose: 0.93, hTail: 1.12, color: "#56683f", fo: 0.96, ro: 1.19, w: 2.3, hood: 1.82, belt: 1.9, roof: 2.78, ws: 0.42, rake: 0.16, tail: 0.02, ev: false, art: true }),
   R("dune-buggy", "VW Dune Buggy", "V8 Manx", { mass: 790, wb: 2.04, track: 1.52, tire: 31, tq: 9400, kw: 321, low: 1, travel: 0.30, clr: 0.3, steer: 34,
-    type: "buggy", cg: 0.56, sand: 1.45, color: "#f07c12", fo: 0.62, ro: 0.72, w: 1.84, hood: 0.92, belt: 0.92, roof: 1.42, ws: 0.9, rake: 0.5, tail: 0.3, ev: false, art: true, wheelScale: [0.88, 1.0] }),
+    rearW: 0.52, type: "buggy", cg: 0.56, sand: 1.45, color: "#f07c12", fo: 0.62, ro: 0.72, w: 1.84, hood: 0.92, belt: 0.92, roof: 1.42, ws: 0.9, rake: 0.5, tail: 0.3, ev: false, art: true, wheelScale: [0.88, 1.0] }),
   // Group B rally cars: gravel tyres and long-travel suspension, so `loose` gives them their grip on dirt and gravel.
   R("audi-quattro-s1", "Audi Sport Quattro", "S1 E2 Group B", { mass: 1090, wb: 2.224, track: 1.48, tire: 25.5, tq: 9400, kw: 403, low: 1, travel: 0.2, clr: 0.17, steer: 34,
-    type: "rally", pave: 1.0, loose: 1.18, aero: 0.55, cg: 0.47, color: "#f2f0e8", fo: 0.98, ro: 1.036, w: 1.86, hood: 0.92, belt: 0.95, roof: 1.344, ws: 0.9, rake: 0.6, tail: 0.3, ev: false, art: true }),
+    rearW: 0.45, type: "rally", pave: 1.0, loose: 1.18, aero: 0.55, cg: 0.47, color: "#f2f0e8", fo: 0.98, ro: 1.036, w: 1.86, hood: 0.92, belt: 0.95, roof: 1.344, ws: 0.9, rake: 0.6, tail: 0.3, ev: false, art: true }),
   R("lancia-delta-s4", "Lancia Delta S4", "Group B", { mass: 890, wb: 2.44, track: 1.52, tire: 25.5, tq: 7900, kw: 360, low: 1, travel: 0.2, clr: 0.17, steer: 34,
-    type: "rally", pave: 1.0, loose: 1.18, aero: 0.35, cg: 0.45, color: "#f4f2ea", fo: 0.8, ro: 0.75, w: 1.88, hood: 0.9, belt: 0.94, roof: 1.36, ws: 0.8, rake: 0.6, tail: 0.3, ev: false, art: true }),
+    rearW: 0.52, type: "rally", pave: 1.0, loose: 1.18, aero: 0.35, cg: 0.45, color: "#f4f2ea", fo: 0.8, ro: 0.75, w: 1.88, hood: 0.9, belt: 0.94, roof: 1.36, ws: 0.8, rake: 0.6, tail: 0.3, ev: false, art: true }),
+  // `rearW`: the share of the weight on the rear axle where the engine's place makes it far from the usual 49% (a 911 or a
+  // mid-engined car carries about 60% there, which is why they launch and brake as they do; the Quattro's five-cylinder hangs out in front).
   // Road and track cars. `aero` is downforce (newtons per (m/s) squared) the tyres can use; `vmax` their top speed on a circuit.
   R("red-bull-rb1", "Red Bull RB1", "2005 V10", { mass: 605, wb: 3.1, track: 1.47, tire: 26, tq: 5600, kw: 682, low: 1, travel: 0.07, clr: 0.075, steer: 22,
-    type: "f1", diffR: 0.06, pave: 1.5, aero: 2.3, aeroMax: 2.6, vmax: 96, cg: 0.25, color: "#14224a", fo: 0.95, ro: 0.55, w: 1.8, hood: 0.5, belt: 0.5, roof: 0.95, ws: 1.2, rake: 0.8, tail: 0.3, ev: false, art: true }),
+    rearW: 0.55, type: "f1", diffR: 0.06, pave: 1.5, aero: 2.3, aeroMax: 2.6, vmax: 96, cg: 0.25, color: "#14224a", fo: 0.95, ro: 0.55, w: 1.8, hood: 0.5, belt: 0.5, roof: 0.95, ws: 1.2, rake: 0.8, tail: 0.3, ev: false, art: true }),
   R("porsche-gt3-rs", "Porsche 911 GT3 RS", "992", { mass: 1450, wb: 2.457, track: 1.6, tire: 28, tq: 7400, kw: 386, low: 1, travel: 0.09, clr: 0.1, steer: 33,
-    type: "sports", pave: 1.2, aero: 1.35, aeroMax: 0.7, vmax: 82, cg: 0.42, color: "#f3f3f1", fo: 1.04, ro: 1.075, w: 1.9, hood: 0.78, belt: 0.86, roof: 1.322, ws: 0.9, rake: 0.75, tail: 0.5, ev: false, art: true, wheelScale: [0.94, 1.03] }),
+    rearW: 0.52, type: "sports", pave: 1.2, aero: 1.35, aeroMax: 0.7, vmax: 82, cg: 0.42, color: "#f3f3f1", fo: 1.04, ro: 1.075, w: 1.9, hood: 0.78, belt: 0.86, roof: 1.322, ws: 0.9, rake: 0.75, tail: 0.5, ev: false, art: true, wheelScale: [0.94, 1.03] }),
   R("corvette-zr1x", "Chevrolet Corvette", "ZR1X", { mass: 1815, wb: 2.722, track: 1.65, tire: 27, tq: 17000, kw: 932, low: 1, travel: 0.09, clr: 0.1, steer: 33,
-    type: "sports", pave: 1.18, aero: 0.78, aeroMax: 0.35, vmax: 104, cg: 0.44, color: "#d7281f", fo: 0.98, ro: 1.0, w: 2.025, hood: 0.8, belt: 0.86, roof: 1.234, ws: 1.2, rake: 0.8, tail: 0.5, ev: false, art: true, wheelScale: [0.98, 1.03] })
+    rearW: 0.52, type: "sports", pave: 1.18, aero: 0.78, aeroMax: 0.35, vmax: 104, cg: 0.44, color: "#d7281f", fo: 0.98, ro: 1.0, w: 2.025, hood: 0.8, belt: 0.86, roof: 1.234, ws: 1.2, rake: 0.8, tail: 0.5, ev: false, art: true, wheelScale: [0.98, 1.03] })
 ];
 // Published figures for each rig as it sits in the game (stock, at its tallest ride height where it has air suspension):
 //   [ground clearance in, approach°, breakover°, departure°, horsepower, engine or motor torque lb-ft, curb weight lb, source]

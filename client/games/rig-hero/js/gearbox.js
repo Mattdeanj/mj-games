@@ -84,6 +84,7 @@ export class Gearbox {
     this.manual = false; this.rev = false; this._v = 0; this._top = 50; this.refused = 0; this.over = 0;
     // the revs the engine is held at to pull away: a converter's stall speed, or where a driver slips the clutch (just under peak torque)
     const i0 = this.idle / this.red; this.xL = this.kind === "auto" || !curve || curve.ev ? i0 + 0.3 : Math.max(i0 + 0.2, Math.min(0.6, curve.xT * 0.85));
+    this.lc = false; this.xLC = this.kind === "auto" || !curve || curve.ev ? this.xL : Math.max(this.xL, Math.min(0.85, curve.xT));      // launch control's revs: where the torque peaks
   }
   // the ratio of gear g (reverse is about as short as first), and the road speed that puts it on the redline
   rat(g) { return this.r[Math.max(1, Math.min(this.gears, g)) - 1]; }
@@ -119,7 +120,7 @@ export class Gearbox {
     // pulling away: the converter or clutch lets the engine run ahead of the road
     // (in manual mode only first gear and reverse are slipped like that: in a taller gear the clutch just keeps the
     // engine from stalling, so the revs sit low and the engine bogs until the driver changes down)
-    const slip = own && this.g > 1 ? i0 : i0 + thr * (this.xL - i0) * (1 - Math.min(1, x / (this.xL + 0.05)));
+    const xl = this.lc ? this.xLC : this.xL, slip = own && this.g > 1 ? i0 : i0 + thr * (xl - i0) * (1 - Math.min(1, x / (xl + 0.05)));
     x = Math.min(1.02, Math.max(x, slip, i0) + Math.min(0.3, spin * 0.04));
     if (this.shiftT > 0) {
       // the change itself: the revs slide from where they were to where the new gear puts them
@@ -162,7 +163,8 @@ export class Gearbox {
     const xg = v / this.vr(this.g, top), i0 = this.idle / this.red;
     // pulling away the engine is held at its launch revs, and the converter (or a slipped clutch) makes up the torque
     // an engine lacks down there: deep in the gear the full first-gear figure is there, as the rig's numbers say
-    const away = 1 - Math.min(1, xg / (this.xL + 0.05)), x = Math.min(1.02, Math.max(xg, i0 + (this.xL - i0) * away)), t = curve.tn(x);
+    // (launch control, `lc`: it holds the engine where its torque peaks and slips the clutch from there)
+    const xl = this.lc ? this.xLC : this.xL, away = 1 - Math.min(1, xg / (xl + 0.05)), x = Math.min(1.02, Math.max(xg, i0 + (xl - i0) * away)), t = curve.tn(x);
     // (Low range was once given the full figures whatever the engine was doing. It now runs on the engine too: the
     // gears are short, so a crawl is still on the converter and near full torque, but at pace in low the box is up a
     // gear or two and the engine gives what it has at those revs. Only a torque converter multiplies; a clutch does not.)
