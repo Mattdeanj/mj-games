@@ -112,6 +112,8 @@ export class TerrainView {
     // A mountain road baked with a graded summer picture (`paved.summer`): the ground takes nearly all its hue and its
     // light and dark from that picture, so meadows, scree, rock ribs and old snow show as they lie, near and far.
     if (this.meta.paved && this.meta.paved.summer) { const c = this.pal.cls.slice(); c[GRASS] = L(112, 150, 64); c[ROCK] = L(150, 148, 142); c[DIRT] = L(120, 116, 86); this.pal = { ...this.pal, cls: c, tint: 0.92, direct: 0.85, cliff: L(104, 103, 100) }; }
+    // A road whose ground takes its colour from the satellite picture as it is (`paved.picture`: how much of it)
+    if (this.meta.paved && this.meta.paved.picture) this.pal = { ...this.pal, tint: 0.92, direct: this.meta.paved.picture };
     if (this.meta.paved && this.meta.paved.street) {      // where the town is: a circle round the lap, with room for its edges
       const P = this.meta.path; let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
       for (const q of P) { x0 = Math.min(x0, q[0] / 10); x1 = Math.max(x1, q[0] / 10); z0 = Math.min(z0, q[1] / 10); z1 = Math.max(z1, q[1] / 10); }

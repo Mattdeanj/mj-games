@@ -218,7 +218,10 @@ def s2_read(lat, lon, tr_inv, x0, z0, x1, z1, e_org, n_org, res=10):
                 a = d.read(window=Window(c0, r0, c1 - c0, r1 - r0)).astype(np.float32)
                 out[band] = np.stack([ndimage.map_coordinates(a[i], [row - r0, col - c0], order=1, mode="nearest") for i in range(a.shape[0])])
         rgb = np.clip(np.moveaxis(out["TCI"], 0, 2), 0, 255).astype(np.uint8)
-        red = np.maximum(out["B04"][0] - 1000, 1); nir = np.maximum(out["B08"][0] - 1000, 1)   # L2A offset since 2022
+        # L2A figures carry an offset of 1000 since 2022, but some passes in this bucket are stored with it already taken
+        # off (then nearly every red figure is under 1000 and the greenness read 0.99 everywhere): go by the figures
+        boa = 1000 if np.percentile(out["B04"][0], 2) >= 1000 else 0
+        red = np.maximum(out["B04"][0] - boa, 1); nir = np.maximum(out["B08"][0] - boa, 1)
         ndvi = ((nir - red) / (nir + red)).astype(np.float32)
         np.savez_compressed(ck, rgb=rgb, ndvi=ndvi)
         return rgb, ndvi
@@ -491,7 +494,12 @@ def bake(tid):
         snow = smooth(1950, 2150, ce) * smooth(0.52, 0.66, fbm(CX, CZ, 140, 71, 4) * 0.55 + north * 0.3 + smooth(2.0, -6.0, hollow_) * 0.35) * smooth(1.1, 0.5, np.hypot(ex, ez))
         o_ = o_ + (np.array([0.96, 0.97, 1.0]) - o_) * snow[..., None] * 0.92; snow_map = snow.astype(np.float32)
         rgb = np.clip(o_ * 255, 0, 255).astype(np.uint8)
-    else:
+    elif s2 and T.get("picture"):
+        # The ground is to take its colour straight from the satellite picture (`picture`: how much of it, 0 to 1; Pikes
+        # Peak, where the pink granite above the tree line and the dark woods below it are the look of the place). The
+        # pass is dark in the woods, so it is lifted first: shadows opened, highlights held.
+        f = rgb.astype(np.float32) / 255; rgb = np.clip((1 - np.exp(-2.2 * f ** 0.85)) * 255, 0, 255).astype(np.uint8)
+    elif not s2:      # no picture: the biome's usual growth everywhere
         rgb = None; ndvi = np.full(((cz1 - cz0) // cres, (cx1 - cx0) // cres), biome["ndvi"], np.float32)
     def ndvi_at(X, Z):
         return ndimage.map_coordinates(ndvi, [(Z - cz0) / cres - 0.5, (X - cx0) / cres - 0.5], order=1, mode="nearest")
@@ -656,8 +664,13 @@ def bake(tid):
     hc = ndimage.gaussian_filter1d(hc, 1.5, mode="nearest")
     if paved:
         # a road: its rise and fall is the coarse ground's along the line, with the noise taken out. A lap meets itself.
+        hc_survey = hc.copy()
         hc = np.asarray(mid_bilinear(px, pz), np.float64); nat_line = hc.copy()
-        if road:
+        if T.get("survey"):
+            # a road the 1 m lidar survey covers (`survey`, Pikes Peak): the survey already holds the road, its cuts and
+            # its fills, so the road's rise and fall is the survey's own along the line, only smoothed enough to drive fast
+            hc = ndimage.gaussian_filter1d(hc_survey, 5.0, mode="nearest"); nat_line = hc.copy()
+        elif road:
             # the tiles see the mountain over a tunnel, not the road in it: run the road straight between its mouths.
             # Then a long easing, because 30 m tiles on a mountainside put a hand-drawn line up and down the slope.
             for ka, kb in tunnels:
@@ -708,6 +721,14 @@ def bake(tid):
             o_ = sd_ * (T.get("width", 9) / 2 + 12); drop = mid_bilinear(px - tz_ * o_, pz + tx_ * o_) < hc - 2.0
             drop = ndimage.binary_opening(ndimage.binary_closing(drop, np.ones(41, bool)), np.ones(25, bool))
             rails |= bit * drop
+        if T.get("rails") == "bends":
+            # a hill climb road has next to no barriers: only round the outside of its sharper bends (under 70 m radius),
+            # and only where the land falls away there. A rule, not the real guard rails.
+            hd0 = np.unwrap(np.arctan2(tz_, tx_)); kap = ndimage.gaussian_filter1d(np.gradient(ndimage.gaussian_filter1d(hd0, 3.0)), 4.0)
+            out_l = ndimage.binary_dilation(kap > 1 / 70, np.ones(31, bool)); out_r = ndimage.binary_dilation(kap < -1 / 70, np.ones(31, bool))
+            # the tightest bends (under 38 m) get one whether or not there is a drop: that is where the hay bales go
+            tight_l = ndimage.binary_dilation(kap > 1 / 38, np.ones(15, bool)); tight_r = ndimage.binary_dilation(kap < -1 / 38, np.ones(15, bool))
+            rails = ((((rails & 1) > 0) & out_l) | tight_l) * 1 + ((((rails & 2) > 0) & out_r) | tight_r) * 2
         for ka, kb in tunnels: rails[ka:kb + 1] = 3
         # a mapped bridge: the bank under it stands as a wall (js/track.js faces it with stone arches), a parapet on both sides
         for a_, b_ in T.get("bridge", []):
@@ -781,7 +802,7 @@ def bake(tid):
         if paved:
             # the road and its verges lie on the line's own profile; the land comes up or down to meet them over 16 m
             hw = half[i2].reshape(X.shape)
-            h = h + (hcp - h) * (smooth(hw + 9, hw + 3, d) if street else np.where(bz, smooth(hw + 9.0, hw + 7.5, d), np.where(spn, smooth(hw + 3.0, hw + 1.7, d), smooth(hw + 13, hw + 2.6, d))))
+            h = h + (hcp - h) * (smooth(hw + 9, hw + 3, d) if street else np.where(bz, smooth(hw + 9.0, hw + 7.5, d), np.where(spn, smooth(hw + 3.0, hw + 1.7, d), smooth(hw + 4.5, hw + 1.2, d) if T.get("survey") else smooth(hw + 13, hw + 2.6, d))))
             if spans: h = h - gully_at(i2.reshape(X.shape), d)
             if h_nat is not None: nat_tiles[(tx, tzz)] = np.where(bz & (d < hw + 9.1), h_nat, h).astype(np.float32)      # for the coarse ground: no slot
             if pit:
@@ -985,7 +1006,7 @@ def bake(tid):
     if paved:
         # where each named part of the lap begins, in metres along it
         for n_, lo_, la_ in T.get("sections", []):
-            if re.search(r"boxengasse|anbindung|pit", n_, re.I): continue
+            if not road and re.search(r"boxengasse|anbindung|pit", n_, re.I): continue
             e_, n2_ = tr.transform(lo_, la_); k_ = int(tree.query([e_ - e_org, -(n2_ - n_org)])[1])
             if any(q["name"] == n_ and k_ - q["s"] < 400 for q in sections): continue
             if sections and k_ < sections[-1]["s"] + 30: continue
@@ -1046,7 +1067,16 @@ def bake(tid):
                 run = []
         loc_ = lambda ll_: [[round(float(tr.transform(*q)[0] - e_org), 1), round(float(-(tr.transform(*q)[1] - n_org)), 1)] for q in ll_]
         road_meta = {"road": True, "rails": "".join(map(str, rails[pidx])), "bores": [lid(a, b) for a, b in bores], "side": side, "lakes": lakes, "spans": span_meta, "streams": stream_meta, "falls": [{"name": f_[5], "x": round(f_[0], 1), "z": round(f_[1], 1), "ux": round(f_[2], 3), "uz": round(f_[3], 3), "h": round(f_[4], 1), "y0": round(float(ground_at(f_[0] - 1.5 * f_[2], f_[1] - 1.5 * f_[3])[0]), 2), "y1": round(float(ground_at(f_[0] + 6 * f_[2], f_[1] + 6 * f_[3])[0]), 2)} for f_ in falls],
-                     **({"treeline": T["treeline"]} if T.get("treeline") else {}), **({"summer": True} if T.get("summer") else {}), **({"cable": {"line": loc_(T["cable"]["line"]), "pylons": loc_(T["cable"]["pylons"])}} if T.get("cable") else {})}
+                     **({"treeline": T["treeline"]} if T.get("treeline") else {}), **({"summer": True} if T.get("summer") else {}), **({"picture": T["picture"]} if T.get("picture") and rgb is not None else {}), **({"cable": {"line": loc_(T["cable"]["line"]), "pylons": loc_(T["cable"]["pylons"])}} if T.get("cable") else {})}
+        at_ = lambda q: int(tree.query([tr.transform(*q)[0] - e_org, -(tr.transform(*q)[1] - n_org)])[1])
+        if T.get("start_at"): road_meta["start"] = at_(T["start_at"])
+        if T.get("finish_at"): road_meta["finish"] = at_(T["finish_at"])
+        if T.get("raceday"):
+            # what is put out for a race, turned into the trail's own metres (js/raceday.js draws it)
+            RD_ = T["raceday"]
+            road_meta["raceday"] = {"crowds": [{"name": c_["name"], "s0": at_(c_["a"]), "s1": at_(c_["b"]), "n": c_["n"]} for c_ in RD_.get("crowds", [])],
+                                    "lots": [loc_(l_["p"]) for l_ in RD_.get("lots", [])], "miles": [{"n": m_["n"], "name": m_.get("name"), "s": at_(m_["p"])} for m_ in RD_.get("miles", [])],
+                                    "cog": [loc_(c_) for c_ in RD_.get("cog", [])]}
         log("  road: %d tunnels and sheds, %d bored (%s m), barriers on %.0f%% of the sides, %d buildings, %d lakes" % (len(tunnels), len(bores), ", ".join(str(b - a) for a, b in bores), 50 * np.mean((rails & 1) + (rails >> 1)), len(side), len(lakes)))
     meta = {
         "id": tid, "name": T["name"], "state": T["state"], "difficulty": diff,

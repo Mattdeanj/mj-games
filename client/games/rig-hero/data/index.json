@@ -382,5 +382,17 @@
   "biome": "alpine",
   "elevMax": 2051,
   "approx": false
+ },
+ "k7": {
+  "id": "k7",
+  "length": 20331,
+  "gain": 1482,
+  "lidar": 1.0,
+  "bytes": 7105341,
+  "lat": 38.921934,
+  "lon": -105.031759,
+  "biome": "alpine",
+  "elevMax": 4299,
+  "approx": false
  }
 }

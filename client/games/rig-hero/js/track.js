@@ -14,7 +14,7 @@ export class Track {
     this.world = world; const P = world.meta.paved, n0 = world.px.length, RO = P.rail ?? 3.3;
     // A public road over a mountain (`road`, the Transfăgărășan): a centre line, no kerbs and no start line, a barrier
     // only on the side the bake found a drop (`rails`: 1 left, 2 right at each path point), none drawn under cover.
-    const RD = this.road = !!P.road, RM = P.rails || null, cover = new Uint8Array(n0 + 1);
+    const RD = this.road = !!P.road, WALL = RD && !P.raceday, RM = P.rails || null, cover = new Uint8Array(n0 + 1);
     if (RD) for (const [a, b] of P.tunnel || []) for (let i = 0; i < n0; i++) if (world.ps[i] >= a && world.ps[i] <= b) cover[i] = 1;
     // a lap meets itself: the road, its kerbs and its rails carry on from the last point of the line to the first
     const lap = P.loop && Math.hypot(world.px[0] - world.px[n0 - 1], world.pz[0] - world.pz[n0 - 1]) < 30, n = lap ? n0 + 1 : n0;
@@ -28,9 +28,10 @@ export class Track {
       for (let i = 0; i < 5200; i++) { const v = (RD ? 74 : 34) + R() * 40 | 0; x.fillStyle = "rgba(" + v + "," + v + "," + (v + 3) + ",.55)"; x.fillRect(R() * 512, R() * 512, 1 + R() * 2, 1 + R() * 2); }
       // the darker band tyres have laid down, patches, and the white lines at each edge
       const gr = x.createLinearGradient(0, 0, 512, 0); gr.addColorStop(0.15, "rgba(0,0,0,0)"); gr.addColorStop(0.5, "rgba(0,0,0,.22)"); gr.addColorStop(0.85, "rgba(0,0,0,0)"); x.fillStyle = gr; x.fillRect(0, 0, 512, 512);
-      for (let i = 0; i < 5; i++) { x.fillStyle = "rgba(20,20,22,.25)"; x.fillRect(40 + R() * 380, R() * 512, 30 + R() * 90, 40 + R() * 120); }
+      for (let i = 0; i < 5; i++) { x.fillStyle = P.raceday ? "rgba(20,20,22,.07)" : "rgba(20,20,22,.25)"; x.fillRect(40 + R() * 380, R() * 512, 30 + R() * 90, 40 + R() * 120); }
       x.fillStyle = "#e9e9e4"; x.fillRect(9, 0, 9, 512); x.fillRect(494, 0, 9, 512);
-      if (RD) x.fillRect(252, 0, 8, 256);      // the dashed centre line: the picture is 9 m long
+      if (P.raceday) { x.fillStyle = "#d9a520"; x.fillRect(247, 0, 6, 512); x.fillRect(259, 0, 6, 512); }      // an American mountain highway: a double yellow line
+      else if (RD) x.fillRect(252, 0, 8, 256);      // the dashed centre line: the picture is 9 m long
     });
     const kerb = canvas(32, 64, x => { x.fillStyle = "#c8201c"; x.fillRect(0, 0, 32, 32); x.fillStyle = "#ecece6"; x.fillRect(0, 32, 32, 32); });
     const rail = canvas(64, 64, x => { x.fillStyle = "#9aa0a6"; x.fillRect(0, 0, 64, 64); x.fillStyle = "#6c7278"; x.fillRect(0, 14, 64, 5); x.fillRect(0, 30, 64, 5); x.fillRect(0, 46, 64, 5); x.fillStyle = "#c3c8cc"; x.fillRect(0, 6, 64, 4); x.fillRect(0, 38, 64, 4); });
@@ -73,12 +74,12 @@ export class Track {
         const kp = [], ku = [], ki = [], wp = [], wu = [], wi = []; let was = false;
         for (let k = 0; k < m; k++) { const i = a + k, hw = HW(i), o = sd * (hw + RO), x = px[i] - tz[i] * o, z = pz[i] + tx[i] * o, y = Y(i), open = world.pitAt(x, z) >= 0 || (RD && (cover[i] || !(RM && (RM.charCodeAt(i) - 48) & (sd > 0 ? 2 : 1))));      // no rail across the mouth of a pit lane
           pos.set([x, y + 0.3, z, x, y + 0.84, z], k * 6); uv.set([ps[i] / 4, 0, ps[i] / 4, 1], k * 4);
-          if (RD) {      // a stone parapet 0.75 m high and 0.45 m thick, its outer face carried down the bank as the retaining wall
+          if (WALL) {      // a stone parapet 0.75 m high and 0.45 m thick, its outer face carried down the bank as the retaining wall
             const o2 = o + sd * 0.45, x2 = px[i] - tz[i] * o2, z2 = pz[i] + tx[i] * o2, u = ps[i] / 2.4;
             wp.push(x, y - 0.1, z, x, y + 0.75, z, x, y + 0.75, z, x2, y + 0.75, z2, x2, y + 0.75, z2, x2, y - 3.4, z2); wu.push(u, 0, u, 0.35, u, 0.35, u, 0.54, u, 0.54, u, 2.27);
             if (k && !open && !was) for (let f = 0; f < 3; f++) { const p = (k - 1) * 6 + f * 2, q = k * 6 + f * 2; wi.push(p, q, p + 1, p + 1, q, q + 1); }
           } else if (k && !open && !was) { const p = (k - 1) * 2, q = k * 2; idx.push(p, q, p + 1, p + 1, q, q + 1); }
-          was = open; if (!RD && i % 2 === 0 && !open) posts.push(x - tz[i] * sd * 0.08, y + 0.42, z + tx[i] * sd * 0.08);
+          was = open; if (!WALL && i % 2 === 0 && !open) posts.push(x - tz[i] * sd * 0.08, y + 0.42, z + tx[i] * sd * 0.08);
           const hardAt = q => RD ? false : BK ? !!(BK.kerb[q === n0 ? 0 : q] & (sd > 0 ? 2 : 1)) : Math.abs(bend[q]) > 0.0075, hard = hardAt(i), v0 = kp.length / 3;
           { const o1 = sd * (hw - 0.05), o2 = sd * (hw + 0.85); kp.push(px[i] - tz[i] * o1, y + 0.085 + bank(i) * o1, pz[i] + tx[i] * o1, px[i] - tz[i] * o2, y + 0.075 + bank(i) * o2 + (BK ? 0.05 : 0), pz[i] + tx[i] * o2); ku.push(0, ps[i] / 3, 1, ps[i] / 3);
             if (k && hard && hardAt(i - 1)) ki.push(v0 - 2, v0, v0 - 1, v0 - 1, v0, v0 + 1); }
@@ -106,7 +107,7 @@ export class Track {
     if (P.pools) this._pools(P.pools, world);
     if (P.boats && P.boats.length) this._boats(P.boats, P.sea || 0);
     if (P.stands) this.street = new Street(this, world, { px, pz, ps, tx, tz, Y, n, HW, RO, bank });
-    else if (P.side && P.side.length) this._side(P.side, world);
+    else if (P.side && P.side.length && !P.raceday) this._side(P.side, world);      // a hill climb's buildings are drawn with the rest of its race day (js/raceday.js)
   }
   update(dt, x, z) {
     if (this.street) this.street.update(dt, x, z);
