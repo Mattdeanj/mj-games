@@ -34,3 +34,37 @@ Left, for the owner or the thread that owns it:
   has no key on a keyboard. From the build thread, on the live site. Every letter is taken; it needs a key chosen.
 - `tests/smooth-road.mjs` passes Dickey Bell Trail with 3 of 49 tile edges still over 10 cm (the most 21 cm): the ones
   within 12 m of an obstacle, left alone on purpose so the grades hold.
+
+## 2026-12-25 evening: runs 30 to 32, and the five open branches combined
+
+Asked for ahead of the push live. Looked at: the hourly branch from `b516225a` to `ad32724b` (the obstacle regrade, the
+convoy rig on switchbacks, Devil's Backbone and three taller Playground obstacles, a locked rig that comes round when held
+hard over, test rigs geared for their tyres), and the combination that goes live: the hourly branch with
+`claude/project-thread-3jmp2m` (Pikes Peak, which holds the Transfăgărășan), `-nqjeab` (regear and suspension) and
+`-ewe5p5` (race mode, to `5e9a693e` and the fix after it).
+
+This branch is that combination. Conflicts were in `js/game.js` (five places), `js/convoy.js` (one) and the notes; both
+sides are kept in each: the race is made before the rig is set down on a hill climb's start line, a run ends at
+`race.finish || w.finishS`, the result keeps both the race and the hill climb's length, and the convoy rig takes its own
+gear and still runs without a model in the tests. `tools/rig-hero/catalog.mjs` changes nothing after the merge.
+
+Checks on the hourly branch alone: `tests/obstacles.mjs` on all 23 trails, 140 of 140 hold their grade. Note: its tests
+now ask for `axle-4.88` and `axle-5.13`, gear that only exists with the regear branch, so its grades for 37s and 40s
+are only meant on the combination.
+
+Checks on the combination: 140 of 140 obstacles hold; 34 checks pass (race-ui, race-online, online, tuning, mechanics,
+hairpins, road-grip, smooth-road, shelves, terrain-modes, playground, feel, wheels-ground, arena, lap, stock,
+recovery-jobs, skip, camera, thumb, gamepad, hud-overlap, night, models, pace, engine-sound, crowd-sound, coach,
+convoy, set-down; `tsc` and the 294 server tests). Pikes Peak, the Transfăgărășan and the Rubicon open on a phone-size
+screen with no page errors. Convoy: 7 set back in 101 km, as before. Coach: 649 of 654.
+
+Nothing in the hourly code needed a fix this time.
+
+Left:
+- `tests/race.mjs` fails on two of six courses. Holy Cross (t10): Hard is 5% quicker than Medium alone (2:05, 2:12; the
+  check asks 7%) and comes last from the back of the grid (3:23, held up for over a minute). Pikes Peak (k7): Hard is
+  put back once and loses 37 s in traffic. The other four pass. A weak spot in the rivals, not a fault that stops a
+  race; t10 from the grid failed on the race branch alone as well.
+- The online checks need the repository's own packages (`npm ci`): with the machine's newer TypeScript the server does
+  not start under ts-node.
+- Not run: `all-trails.mjs`, sound by ear, a person driving.
