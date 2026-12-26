@@ -11,19 +11,39 @@ const detailedIds = new Set(["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", 
 // Rigs rebuilt on tools/rig-hero/detail.mjs: compressed like the five above and lit by the same studio probe.
 const kitIds = new Set(["cybertruck", "ineos-grenadier", "aston-db5", "tesla-roadster", "grave-digger", "delorean", "unimog", "dune-buggy", "audi-quattro-s1", "lancia-delta-s4", "red-bull-rb1", "porsche-gt3-rs", "corvette-zr1x", "willys-mb", "toyota-fj40", "chevy-k5", "defender-classic", "toyota-older", "humvee", "toyota-trd-pro", "defender-new", "rivian-r1t", "gmc-hummer-ev", "ford-ranger-raptor", "ford-f150-raptor-r", "cherry-bomb", "toyota-supra-mk4"]);
 
+// A model's file is kept after its first download (the last few rigs; the studio probe for good), and the menu asks for
+// the chosen rig's ahead of time (`warmRig`), so picking a trail does not wait for 1 to 3 MB that never change.
+const files = new Map();
+function file(url, keep = 4) {
+  url = String(url); let p = files.get(url);
+  if (p) { files.delete(url); files.set(url, p); return p; }
+  p = fetch(url).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); });
+  p.catch(() => files.delete(url));
+  files.set(url, p);
+  if (keep) for (const k of files.keys()) { if (files.size <= keep + 1) break; if (!k.endsWith(".hdr")) files.delete(k); }
+  return p;
+}
+const isHero = (rig) => detailedIds.has(rig.id) || kitIds.has(rig.id);
+const rigUrl = (rig) => new URL("../models/" + rig.id + ".glb", import.meta.url);
+export function warmRig(rig) {
+  if (!rig) return;
+  file(rigUrl(rig)).catch(() => {});
+  if (isHero(rig)) { import("../vendor/meshopt_decoder.module.js").catch(() => {}); import("../vendor/RGBELoader.js").catch(() => {}); file(new URL("../models/gamrig.hdr", import.meta.url)).catch(() => {}); }
+}
+
 export async function loadRig(rig) {
-  const url = new URL("../models/" + rig.id + ".glb", import.meta.url);
-  const response = await fetch(url);
-  if (!response.ok) throw new Error("Could not load " + rig.name + " (" + response.status + ")");
-  const hero = detailedIds.has(rig.id) || kitIds.has(rig.id);
+  const hero = isHero(rig);
+  // the model, its decoder and the probe are asked for together
+  const dataP = file(rigUrl(rig)).catch((e) => { throw new Error("Could not load " + rig.name + " (" + e.message + ")"); });
+  const probeP = hero ? loadProbe().catch(() => null) : null;
   const loader = new GLTFLoader();
   if (hero) {
     const { MeshoptDecoder } = await import("../vendor/meshopt_decoder.module.js");
     loader.setMeshoptDecoder(MeshoptDecoder);
   }
   const [sceneData, probe] = await Promise.all([
-    response.arrayBuffer().then((data) => loader.parseAsync(data, "")),
-    hero ? loadProbe().catch(() => null) : null,
+    dataP.then((data) => loader.parseAsync(data, "")),
+    probeP,
   ]);
   const { scene } = sceneData;
   if (probe) {
@@ -46,9 +66,7 @@ export async function loadRig(rig) {
 // Per-vehicle reflection probe. The game's sky remains the fallback.
 async function loadProbe() {
   const { RGBELoader } = await import("../vendor/RGBELoader.js");
-  const response = await fetch(new URL("../models/gamrig.hdr", import.meta.url));
-  if (!response.ok) throw new Error("HDR probe unavailable");
-  const image = new RGBELoader().parse(await response.arrayBuffer());
+  const image = new RGBELoader().parse(await file(new URL("../models/gamrig.hdr", import.meta.url)));
   const texture = new THREE.DataTexture(image.data, image.width, image.height, THREE.RGBAFormat, image.type);
   texture.colorSpace = THREE.LinearSRGBColorSpace;
   texture.flipY = true;
