@@ -11,7 +11,7 @@ const white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1, 
 //  rig (how bright the ground at the rig is against open ground: the sun lamp is dimmed by the shade at the rig, so
 //  everything near it falls into shade together, and the far ground is given that much back)
 export const SHADE = { map: { value: white }, box: { value: new THREE.Vector4(0, 0, 0, 0) }, k: { value: 0 }, rig: { value: 1 } };
-export const SHADE_AMB = 0.45;      // how bright ground the sun cannot reach is, against ground it can
+export const SHADE_AMB = 0.55;      // how bright ground the sun cannot reach is, against ground it can
 // What the materials add to their shaders. `rhShade(xz)` gives what to multiply the colour by.
 export const SHADE_GLSL = `uniform sampler2D uShadeMap; uniform vec4 uShadeBox; uniform float uShadeK; uniform float uShadeRig;
 float rhShade(vec2 xz){ vec2 s = texture2D(uShadeMap, (xz - uShadeBox.xy) * uShadeBox.zw).rg; return mix(1.0, mix(${SHADE_AMB.toFixed(2)}, 1.0, s.r) * s.g, uShadeK) / uShadeRig; }
@@ -68,6 +68,8 @@ export class HillShade {
     for (let i = 0; i < w; i++) for (const j of [0, h - 1]) { const o = (j * w + i) * 4; px[o] = px[o + 1] = 255; }
     for (let j = 0; j < h; j++) for (const i of [0, w - 1]) { const o = (j * w + i) * 4; px[o] = px[o + 1] = 255; }
     const t = this.tex = new THREE.DataTexture(px, w, h, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.needsUpdate = true;
+    // where the valley floors lie and how much country stands above them, for the mist (js/post.js)
+    { const s = Array.from(this.H.filter((_, i) => i % 23 === 0)).sort((a, b) => a - b); this.floor = s[Math.floor(s.length * 0.08)]; this.relief = s[Math.floor(s.length * 0.9)] - this.floor; }
     SHADE.map.value = t; this.done = true; this.H = null;
   }
   // How much sun reaches (x, z): 1 in the open, 0 in full shade. Read from the finished picture.
