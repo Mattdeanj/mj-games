@@ -2899,3 +2899,21 @@ Playground). On trails nothing changed. A Wrangler driven by the Medium racer fo
 - Leading works over the start line of a circuit; it was set back there every lap.
 - Not good yet: a stock FJ40 sent ahead up the Transfăgărășan has too little power to stay ahead of a Wrangler; Grave Digger puts a wheel off the road there about 3 s in 3 minutes.
 - Check: `node tests/convoy.mjs` ends with roads, a hard stop, a city car in the way and the start line.
+
+## The convoy rig in city traffic (`js/convoy.js`, `js/city-traffic.js`; hourly run 37, 2026-12-25)
+
+Sent ahead through a city it drove into the cars in front of it, and the cars braked for your rig only. Four minutes of each city's tour, with the real walls and traffic (a stock Bronco):
+
+| | ran into something, times (worst, speed lost) before | now |
+|---|---|---|
+| Salt Lake City, ahead of you | 17 (29 mph) | 0 |
+| Salt Lake City, behind you | 1 (4 mph) | 2 (6 mph) |
+| Boston, ahead of you | 3 (13 mph) | 3 (4 mph) |
+| Boston, behind you | 7 (13 mph) | 3 (6 mph) |
+
+- Leading, it goes round a car that stands or comes the other way where the street has room, and waits behind it where not. It waits at a red light when the car in front does.
+- City cars brake for every rig on the street: yours, the convoy rig, friends' and race rivals.
+- In a city it takes bends a little slower, looks less far ahead (it cut corners into walls) and catches up at 13 mph over your pace, not 31.
+- Leading on any road, it reads the bends over eight metre stretches of the road, so a kink in the mapped line no longer slows it.
+- Not done: computer race rivals still do not look out for city cars.
+- Check: `node tests/city-convoy.mjs` (the real city code, no screen).
