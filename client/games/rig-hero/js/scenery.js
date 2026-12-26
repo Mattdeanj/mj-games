@@ -336,10 +336,12 @@ function crown(seed, kind) {
   const y = H*(fork+R()*0.04), lean = (R()-0.5)*W*0.38, top = [lean,H-scale*0.6,0];
   const joint = [twisted ? 0.18 : 0,y,0], count = leader ? 9+Math.floor(R()*2) : 7+Math.floor(R()*3);
   const cell = aspen ? 2 : (kind === "oak" || kind === "street") ? 0 : 3;
+  const scaffold = out(joint, seed, W*(twisted ? 0.31 : 0.11), (H-y)*(flat ? 0.22 : 0.41));
   if (leader && LOW) trunk(top,radius,0.014,bark);
   else {
     trunk(joint,radius,radius*0.76,bark);
     if (leader) branch(joint,top,radius*0.77,0.014,bark,5);
+    else branch(joint,scaffold,radius*0.77,radius*0.31,bark,LOW ? 3 : 5);
   }
 
   if (!LOW && (pine || twisted)) {
@@ -351,7 +353,8 @@ function crown(seed, kind) {
     const f = i/(count-1), a = i*2.4+R()*0.88, size = scale*(0.86+R()*0.29);
     const r = W*(0.73+R()*0.29)*(leader ? 1-Math.pow(f,aspen ? 4 : 1.7) : i === count-1 ? 0 : 1-0.47*f*f);
     const t = f*(aspen ? 0.85 : 0.92);
-    const start = leader ? [lean*t,y+(top[1]-y)*t,0] : joint;
+    // Stagger the crotches up the central stem, including on the silhouette.
+    const start = leader ? [lean*t,y+(top[1]-y)*t,0] : joint.map((v,j) => v+(scaffold[j]-v)*f);
     const level = flat ? H-size*(1.05-0.35*f) : y+(H-y-size*0.75)*((aspen ? 0.24 : pine ? 0.09 : 0.43)*(1-f)+f);
     const end = out([lean,level+(R()-0.5)*size*0.54,0],a,r,0);
     const k = (0.78+0.48*f)*(0.84+R()*0.32);
@@ -365,7 +368,7 @@ function crown(seed, kind) {
     }
     const bend = twisted ? (i%2 ? 0.86 : -0.72) : (D()-0.5)*(leader ? 0.42 : 0.98);
     const mid = out(start,a+bend,r*(0.22+D()*0.49),(end[1]-start[1])*(pine ? 0.2 : 0.36+D()*0.36));
-    const thick = radius*(aspen ? 0.29 : pine ? 0.32 : 0.47)*(1-0.4*f);
+    const thick = radius*(aspen ? 0.29 : pine ? 0.32 : 0.44)*(1-0.45*f);
     branch(start,mid,thick,thick*0.62,bark,leader ? 3 : 4);
     branch(mid,end,thick*0.65,thick*0.18,bark);
     const forks = aspen ? 2 : 3+Math.floor(D()*2);
@@ -374,11 +377,14 @@ function crown(seed, kind) {
       const origin = j === 1 && !leader && !flat ? mid.map((v,axis) => 0.44*v+0.56*end[axis]) : end;
       const tip = out(origin,angle,length,size*(D()-0.29)*(flat ? 0.43 : 0.91));
       branch(origin,tip,thick*0.32,0.006,bark);
-      for (let b = 0; b < (aspen ? 3 : 5); b++) {
-        const yaw = angle+b*2.4+D(), l = size*(0.72+D()*0.56);
+      // Scatter little fans along the twig. A full-size round-leaf cell
+      // seen head-on otherwise reads as a single circular gold leaf.
+      for (let b = 0; b < 5; b++) {
+        const yaw = angle+b*2.4+D(), l = size*(0.72+D()*0.56)*(aspen ? 0.68 : 1);
         const rise = (flat || pine ? 0.32 : twisted ? 0.68 : 0.58)*(D()*1.5+0.45);
-        const p = out(tip,yaw,-l*0.36,-l*rise*0.47);
-        spray(p,out(p,yaw,l*0.81,l*rise),yaw,l,(cell === 0 && b === 2) || (aspen && b > 0) ? 6 : cell,green,k*(0.76+D()*0.45),(D()-0.5)*2.5);
+        const root = aspen ? out(tip,angle,-length*b*0.22,0.23*(D()-0.5)) : tip;
+        const p = out(root,yaw,-l*0.36,-l*rise*0.47);
+        spray(p,out(p,yaw,l*0.81,l*rise),yaw,l,(cell === 0 && b === 2) || (aspen && b !== 2) ? 6 : cell,green,k*(0.76+D()*0.45),(D()-0.5)*2.5);
       }
     }
   }
@@ -669,7 +675,8 @@ export class Forest {
       // Keep at most three batches per species. Rotate the selection across
       // tiles without consuming any draws from the placement RNG.
       const v = (i + j * 3) % 3;
-      const shape = SMALL[m[0]] ? (v % 2 + Math.abs(tile.tx + tile.tz)) % 3 : (v + Math.abs(tile.tx * 31 + tile.tz * 17)) % TREE_VARIANTS;
+      const offset = Math.abs(tile.tx * 31 + tile.tz * 17);
+      const shape = SMALL[m[0]] ? (v % 2 + offset) % 3 : ((m[0] === "snag" ? 0 : v) + offset) % TREE_VARIANTS;
       put(m[0], shape, x0 + px, h - 0.08, z0 + pz, sc * m[3], rot, tint * warm, tint, tint * (2 - warm) * 0.96);
       if (m[2]) trunks.push(x0 + px, z0 + pz, m[2] * sc);
     }
