@@ -6,7 +6,7 @@
 export const AID_MODES = [
   { id: "on", name: "On", tip: "Traction and stability control fully on: power cannot spin the tires at speed and a slide is pulled straight." },
   { id: "sport", name: "Sport", tip: "Traction control lets the tires spin a little and stability control waits for a real slide before it steps in." },
-  { id: "off", name: "Off", tip: "No traction control, stability control or rollover protection: wheelspin, powerslides and drifts are yours to catch. Anti-lock brakes stay on." }
+  { id: "off", name: "Off", tip: "No traction control or stability control: wheelspin, powerslides and drifts are yours to catch. Anti-lock brakes and rollover control stay on." }
 ];
 // --- Brakes, each rig's own. `g`: the most the brakes alone could slow the rig at its own weight on its own tyres, in g
 // (the tyres usually give up first; a bigger tyre is a longer lever against the same brake, so it stops less well).

@@ -2890,8 +2890,8 @@ for one part; `cars` times the road cars against the real ones, whose figures we
 
 - **Traction control key** (gear row, key 4): On, Sport, Off (`veh.aidMode` 0, 1, 2; kept in `settings.aids`). On is as
   before. Sport lets the driven tyres turn about 5 mph faster than the road (`TC_SPORT`) and stability control waits for
-  a real slide (`ESC_SPORT`). Off: no traction control, no stability control, no roll mitigation (the low-speed guard
-  for a rig already up on two wheels stays, it is part of what the obstacles were graded with). Anti-lock brakes are not
+  a real slide (`ESC_SPORT`). Off: no traction control and no stability control. Rollover control (`ROLL_CUT`) is not on
+  the switch (the owner: "it should just stay on similar to ABS"). Anti-lock brakes are not
   on the switch. On pavement, On now bites harder the faster the tyres spin (`TC_BITE_MOST`): a 1,000 hp car spun its
   tyres for five seconds with the switch on.
 - **A spinning tyre** at speed grips against the way its tread slides (`SPIN_SLIDE`): more spin, less side grip, and
@@ -2917,7 +2917,8 @@ for one part; `cars` times the road cars against the real ones, whose figures we
 - **Launch control key** (gear row, key 5; on by default, `settings.launchOff`). Brake and gas together at a standstill
   on firm level ground in high range: the engine sits where its torque peaks with its boost built, and when the brake
   comes off it gets exactly what the tyres can take until 67 mph. On a race grid the gas can be held through the
-  lights. Off: the same two feet are a burnout (front brakes hold, rear tyres spin) and nothing helps the start.
+  lights. On the drag strip gas alone is a jumped start: the rig is put back on the line and the tree runs again
+  (`again` in `js/drag.js`; online it stays a red light), so a launch there is brake and gas, brake off on the green. Off: the same two feet are a burnout (front brakes hold, rear tyres spin) and nothing helps the start.
   On rock, sand, mud and snow, in low range, on a slope or with trail control on, two feet do what they always did.
 - **Drafting** (`draftOf`): within 45 m behind another rig above 40 mph, up to 38% less drag and 25% less downforce.
 - **Rain on pavement** takes 15% of a treaded tyre's grip and 29% of a slick's, more in standing water at speed.

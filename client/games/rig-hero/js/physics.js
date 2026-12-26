@@ -667,7 +667,7 @@ export class Vehicle {
     // too, and there the side grip is what holds its line (with the real gear ratios 4 low passed 2.5 m/s on the
     // test climb and the locked rig slid off it at 3 m).
     const aidTip = Math.max(aid, AIDS * Math.max(0, Math.min(1, (Math.abs(fwd) - TIP_SLOW[0]) / (TIP_SLOW[1] - TIP_SLOW[0]))) * Math.max(0, Math.min(1, (Math.abs(this.steerIn) - TIP_TURN[0]) / (TIP_TURN[1] - TIP_TURN[0]))));
-    if (aidTip > 0) { const nl = W[0].N + W[2].N, nr = W[1].N + W[3].N, ltr = Math.abs(nl - nr) / (nl + nr + 1), k = Math.max(0, Math.min(1, (ltr - ROLL_FROM) / (ROLL_FULL - ROLL_FROM))); guard = 1 - ROLL_CUT * (aidMode === 2 ? 0 : aid) * k * k * (3 - 2 * k);      // (with the switch off, a rig cornered hard enough on pavement can go over)
+    if (aidTip > 0) { const nl = W[0].N + W[2].N, nr = W[1].N + W[3].N, ltr = Math.abs(nl - nr) / (nl + nr + 1), k = Math.max(0, Math.min(1, (ltr - ROLL_FROM) / (ROLL_FULL - ROLL_FROM))); guard = 1 - ROLL_CUT * aid * k * k * (3 - 2 * k);      // (rollover control is not on the driver's switch: like the anti-lock brakes it stays on in Sport and Off)
       // and once it is up on two wheels and still going over, they give up most of the rest: it slides and drops back
       const m = this.m, rollNow = Math.atan2(m[1], m[4]), rate = (rollNow - (this.rollSub === undefined ? rollNow : this.rollSub)) / h, tip = Math.abs(rollNow) + TIP_LEAD * Math.max(0, rate * (rollNow < 0 ? -1 : 1));
       this.rollSub = rollNow;

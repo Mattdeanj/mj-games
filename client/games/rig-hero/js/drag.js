@@ -161,7 +161,10 @@ export class Drag {
       if (this.t >= 0 && this.state === "tree") { this.state = "run"; g.sound.click && g.sound.click(); }
       const a = this.nose(v);
       if (this.me.et == null && this._clock(this.me, v, a, dt)) this._mine();
-      if (this.me.foul && !this.me.told) { this.me.told = true; this._keys(); g.hud.flash("Red light", "You left " + secs(-this.me.rt) + " early"); if (g.net) g.net.event("dragdone", { n: [this.i, Math.round(this.me.rt * 1000), 0, 0, 1] }); }
+      if (this.me.foul && !this.me.told) { this.me.told = true; this._keys(); g.hud.flash("Red light", "You left " + secs(-this.me.rt) + " early." + (g.net ? "" : " Back to the line: the lights run again.")); if (!g.net) this.me.again = this.t + 1.4; if (g.net) g.net.event("dragdone", { n: [this.i, Math.round(this.me.rt * 1000), 0, 0, 1] }); }
+      // a jumped start (off line): the rig is put back on the line and the lights run again. Gas alone cannot be held
+      // through the tree; brake and gas together hold it on the line with launch control armed (or in a burnout).
+      if (this.me.again != null && this.t >= this.me.again) { this.state = "done"; this.start(this.i, 1.1 + Math.random() * 1.3); this.held = 0.8; return; }
       this._lights(this.t > 2.5 && !this.me.foul ? -1 : lamp);
       const c = this.cpu; if (c && g.convoy && c.et == null && this._clock(c, g.convoy.veh, this.nose(g.convoy.veh), dt)) this._slip();
       if (this.t > 90 || ((this.me.et != null || this.me.foul) && (!c || c.et != null) && this.t > 3)) { this.state = "done"; this._lights(-1); this._keys(); }
