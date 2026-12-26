@@ -3067,3 +3067,29 @@ lost within a second of a touch, and its limits were set again for that (2, 6 an
 the combined build: 20 knocks over 10 mph before, 21 now, race times a second or two apart. On this branch alone 16 before, 26 now, with the rivals 3%
 quicker; two runs of the same code differ by about 5.
 
+## The whole of Boston (hourly run 48, 2026-12-26)
+
+`tests/city-race.mjs` only ever drove the first 1.5 km of a city. One rival alone on the whole Freedom Trail, no traffic, Hard:
+
+| | against a wall | knocks over 10 mph | time |
+|---|---|---|---|
+| Wrangler, before / now | 122 s / 0.4 s | 6 / 0 | 609 / 433 s |
+| Supra | 1.0 / 0.4 s | 14 / 0 | 439 / 406 s |
+| Unimog | 191 / 7 s | 6 / 0 | 859 / 612 s |
+
+Salt Lake City was clean and stays so. In races of three with traffic, Boston's knocks over 10 mph went from 19 to 9 at the three
+levels together; Salt Lake City's stayed at about 6. What was wrong:
+
+- **A wall's far face caught rigs passing on the near side**, yours too. A wall pushed out anything up to 3 m behind its face, and a
+  garden wall or railing has two faces half a metre apart: passing within 2.5 m of one threw the rig through it. 13 places in Boston,
+  none in Salt Lake City. Now 0.45 m (`BEHIND` in `js/city.js`), less than a garden wall is thick.
+- **The tour's line turns corners in 2 or 3 m, about 2 m from the inside wall.** Rivals now have their own (`js/city-line.js`, worked out once
+  while a race loads, 0.1 to 0.3 s): the same stations, each moved up to 3.5 m across the street, 2.3 m clear of anything solid where there is room, bending
+  as little as that allows. `City.raceLine()` gives it and the room beside it.
+- **The driver aimed at a point round the corner and so cut it.** In a street it steers by the line's own curve, and asks for more lock when the
+  car turns less than it should (`lineBow`). It also counts on 0.6 of its braking there (`TOWN_BRAKE`).
+- **The 3 m alley at 2,580 m** wedged rigs over 2.2 m wide for minutes, yours too. With walls on both sides of it at once a rig now needs only 0.8 of its
+  width (`SLIM`).
+
+`tests/city-convoy.mjs` was hollow in Boston: its "you" sat against one of those walls at 268 m. It now drives 2.1 km and must get past 1.5; the
+convoy rig brushes corners nine times on the way, losing 5 mph at most. Checks: `node tests/city-race.mjs`, `node tests/city-convoy.mjs`.

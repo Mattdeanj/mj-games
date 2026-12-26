@@ -2,6 +2,7 @@
 // rails, drawn from city.json (tools/rig-hero/city.py writes it from OpenStreetMap and Overture Maps), and what makes
 // the buildings, trunks and posts solid. The streets themselves are the ground: `world.coarse(x, z)` is the street
 // level anywhere in town, the blocks stand a kerb above it, and everything here is set on those heights.
+import { cityLine } from "./city-line.js";
 import { ROUND } from "./physics.js";
 import * as THREE from "../vendor/three.module.min.js";
 import { CityMap } from "./city-map.js";
@@ -10,6 +11,8 @@ import { Traffic } from "./city-traffic.js";
 import { cityCar, carPaint } from "./city-cars.js";
 
 const WALL_BOUNCE = 0.12, WALL_RUB = 0.35;      // what a rig gets back from a wall, a post or a car, and how hard it scrapes along it
+const SLIM = 0.8;                    // how much of its width a rig needs in a gap that has it by both sides (Boston has an alley 3 m wide on its route)
+const BEHIND = 0.45;                 // m behind a wall's face that still counts as being in it: less than a garden wall is thick, or its far face would catch a rig that passes on this side
 const CELL = 16;                      // m, the grid the solid things are found through
 const KEY = (cx, cz) => (cx + 32768) * 65536 + (cz + 32768);
 const KERB_Y = 0.17;                  // how high the pavement is drawn above the street
@@ -633,10 +636,11 @@ export class City {
   // ---------------------------------------------------------------- what is solid
   // Walls, trunks and posts stop a rig: tested at its nose, middle and tail, as the trail's trees are.
   collide(v, R) {
-    let hit = 0;
+    let hit = 0, lx = 0, lz = 0; if (v.slim > this.t) R *= SLIM;
     for (let k = -0.5; k <= 0.5; k += 0.5) {
       const cx = v.p[0] - v.m[6] * v.L * k, cz = v.p[2] - v.m[8] * v.L * k, c = this.grid.get(KEY(Math.floor(cx / CELL), Math.floor(cz / CELL))) || NONE;
       const push = (nx, nz, pen, lever = ROUND) => {
+        if (lx * nx + lz * nz < -0.5) v.slim = this.t + 2; lx = nx; lz = nz;      // walls on both sides of it at once: mirrors in, and squeeze through
         v.p[0] += nx * pen; v.p[2] += nz * pen;
         hit = Math.max(hit, v.bump(-v.m[6] * v.L * k * lever, -v.m[8] * v.L * k * lever, nx, nz, WALL_BOUNCE, WALL_RUB));
       };
@@ -644,7 +648,7 @@ export class City {
       for (let i = 0; i < sg.length; i += 7) {
         if (v.p[1] - 1.2 > sg[i + 6]) continue;
         const ax = sg[i], az = sg[i + 1], dx = sg[i + 2] - ax, dz = sg[i + 3] - az, l2 = dx * dx + dz * dz, t = ((cx - ax) * dx + (cz - az) * dz) / l2;
-        if (t >= 0 && t <= 1) { const sd = (cx - ax) * sg[i + 4] + (cz - az) * sg[i + 5]; if (sd < R && sd > -3) push(sg[i + 4], sg[i + 5], R - sd, 1); }
+        if (t >= 0 && t <= 1) { const sd = (cx - ax) * sg[i + 4] + (cz - az) * sg[i + 5]; if (sd < R && sd > -BEHIND) push(sg[i + 4], sg[i + 5], R - sd, 1); }
         else { const qx = t < 0 ? ax : sg[i + 2], qz = t < 0 ? az : sg[i + 3], ex = cx - qx, ez = cz - qz, d = Math.hypot(ex, ez); if (d < R && d > 1e-3 && ex * sg[i + 4] + ez * sg[i + 5] > -0.1) push(ex / d, ez / d, R - d); }
       }
       const dt = c.dot;
@@ -668,6 +672,13 @@ export class City {
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const c = this.grid.get(KEY(Math.floor(o.x / CELL) + i, Math.floor(o.z / CELL) + j)); if (!c) continue; const D = c.dot;
       for (let n = 0; n < D.length; n += 4) { const dx = D[n] - o.x, dz = D[n + 1] - o.z, f = dx * o.hx + dz * o.hz, l = dx * -o.hz + dz * o.hx; if (Math.abs(f) > 1.7 + D[n + 2] || D[n + 3] < y + 0.3) continue; const e = Math.max(0, Math.abs(l) - D[n + 2]), h = l < 0 ? 0 : 1; if (e < r[h]) r[h] = e; } }
     R.set(k, r); return r;
+  }
+  // The line race rivals take, worked out the first time there is a race here, and the room either side of it.
+  raceLine() {
+    if (this._line) return this._line;
+    const at = (x, z) => { const l = []; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const c = this.grid.get(KEY(Math.floor(x / CELL) + i, Math.floor(z / CELL) + j)); if (c) l.push(c); } return l; };
+    const on = Object.create(this); on.world = cityLine(this.world, at); on._room = new Map();
+    return this._line = { world: on.world, room: s => on.room(s) };
   }
   _wall(o, q, y) { let a = 0, b = 8; for (let i = 0; i < 6; i++) { const m = (a + b) / 2; if (this.sight(o.x, o.z, o.x - o.hz * m * q, o.z + o.hx * m * q, y) < 1) b = m; else a = m; } return a; }
   // How far along the line from the rig (ax, az) to the camera (bx, bz, at height y) the view stays clear of walls: 1 for

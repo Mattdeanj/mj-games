@@ -26,13 +26,15 @@ export async function cityRun(id, mate, mode, mph, secs = 240) {
     const was = Math.hypot(c.veh.v[0], c.veh.v[2]); city.step(g, DT); const lost = was - Math.hypot(c.veh.v[0], c.veh.v[2]); if (lost > 1) st.hits.push(lost / MPH);      // the city stopped it: it ran into something
     st.gap += Math.hypot(v.p[0] - c.veh.p[0], v.p[2] - c.veh.p[2]) * DT; v.events.length = c.veh.events.length = 0;
   }
-  st.gap /= st.t; st.hits.sort((x, y) => y - x); return st;
+  st.gap /= st.t; st.far = g.s; st.hits.sort((x, y) => y - x); return st;
 }
 if (process.argv[1] === new URL(import.meta.url).pathname) {
+  // (Until run 48 a wall that was not there held "you" at 268 m of Boston for the whole of this, and 5 knocks was the limit for that. It is 2.1 km now,
+  // with a dozen corners that brush the walls: 10 light ones.)
   let bad = 0; const mate = process.argv[2] || "ford-bronco";
   for (const [id, mph] of [["k20", 30], ["k21", 25]]) for (const mode of ["follow", "lead"]) {
-    const r = await cityRun(id, mate, mode, mph), ok = r.hits.length <= 5 && !(r.hits[0] > 18) && r.gap < 40 && r.caught <= 1; if (!ok) bad++;
-    console.log(`${ok ? "ok  " : "FAIL"} ${id} ${mode}, you at up to ${mph} mph: it ran into something ${r.hits.length} times${r.hits.length ? ` (at most ${r.hits[0].toFixed(0)} mph lost)` : ""}, ${r.gap.toFixed(0)} m apart on average, set back ${r.caught} times`);
+    const r = await cityRun(id, mate, mode, mph), ok = r.far > 1500 && r.hits.length <= (id === "k21" ? 10 : 5) && !(r.hits[0] > 18) && r.gap < 40 && r.caught <= 1; if (!ok) bad++;
+    console.log(`${ok ? "ok  " : "FAIL"} ${id} ${mode}, you at up to ${mph} mph: it ran into something ${r.hits.length} times${r.hits.length ? ` (at most ${r.hits[0].toFixed(0)} mph lost)` : ""}, ${r.gap.toFixed(0)} m apart on average over ${(r.far / 1000).toFixed(1)} km, set back ${r.caught} times`);
   }
   if (bad) process.exit(1); console.log("City convoy check passed.");
 }

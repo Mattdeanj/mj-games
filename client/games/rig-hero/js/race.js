@@ -38,7 +38,7 @@ export class Race {
       const c = this.setup.cars[k], rig = RIG[c.rig]; if (!rig) continue;
       let asset; try { asset = await loadRig(rig); } catch (e) { console.error(e); continue; }
       const n = (names.get(rig.name) || 0) + 1; names.set(rig.name, n);
-      const r = new Racer(this.w, rig, c.gear, this.setup.level, { finish: this.fin, others, room: g.city ? s => g.city.room(s) : null, seed: k + 1, name: n > 1 ? rig.name + " " + n : rig.name });
+      const r = new Racer(this.w, rig, c.gear, this.setup.level, { finish: this.fin, others, line: g.city ? g.city.raceLine() : null, seed: k + 1, name: n > 1 ? rig.name + " " + n : rig.name });
       r.veh.rain = g.rain; r.color = COLORS[k % COLORS.length];
       r.model = buildRig(rig, r.veh, r.gear, asset); g.scene.add(r.model.root);
       r.grime = new Grime(r.model, r.veh, g._grimeCols[0], g._grimeCols[1]);

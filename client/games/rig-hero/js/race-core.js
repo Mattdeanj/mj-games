@@ -49,7 +49,7 @@ export class Racer {
     this.w = world; this.rig = rig; this.gear = gear instanceof Set ? gear : new Set(gear || []); this.L = LEVELS[level] || LEVELS.medium; this.name = opts.name || rig.name; this.cpu = true;
     this.veh = new Vehicle(rig, this.gear, world, { rockMu: world.meta.biome === "slickrock" ? 1.16 : 1 });
     this.finish = opts.finish || world.length;
-    this.drv = new RaceDriver(world, this.veh, this.L, { others: opts.others, room: opts.room, finish: this.finish, seed: opts.seed }); this.drv.gear = this.gear;
+    this.drv = new RaceDriver(opts.line ? opts.line.world : world, this.veh, this.L, { others: opts.others, room: opts.line && opts.line.room, finish: this.finish, seed: opts.seed }); this.drv.gear = this.gear;
     this.s = 0; this.inp = IDLE; this.done = false; this.time = 0; this.resets = 0; this.spotted = 0; this.hold = 0; this.downT = 0; this.offT = 0; this.lastS = -99; this.here = 0; this.best = 0; this.bestT = 0; this.react = this.L.react * (0.8 + ((opts.seed || 0) * 0.37) % 0.4);
   }
   stand(s, lat) { this.s = standOn(this.w, this.veh, s, lat); this.veh.events.length = 0; this.drv.moved(this.s); this.w.nearestOnPath(this.veh.p[0], this.veh.p[2], -1, 200); this.s = this.w.ns; }

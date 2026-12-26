@@ -57,9 +57,9 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
       Hard on Peters Mill Run, 2:29 to 2:42: from run 35's steering on loose ground, on this branch only; with PR 44 it is 2:29 again.
 - [x] A touch on a city wall or a tree pulled the nose into it: done 2026-12-26 (run 46), see "Clipping a wall, a car or a tree".
 - [x] Two rigs pushed each other aside without touching, and a rear-end put one inside the other: done 2026-12-26 (run 47), see "Two rigs that touch".
-- [ ] Race rivals in the cities still hit something hard three or four times a race: they cut bends 1 to 2.5 m inside the lane they chose, into corners that
-      jut out (Boston at 677, 883 and 1,231 m). Tried and no better than chance: slowing for the pinch, and steering back to the lane by how far off it is.
-      Next idea: aim along the lane's own curve (a shorter look-ahead in bends), not at a point beyond it.
+- [x] Race rivals in the cities hit something hard three or four times a race, and sat against walls past the first 1.5 km of Boston: done 2026-12-26 (run 48), see "The whole of Boston".
+- [ ] The convoy rig brushes a dozen of Boston's tightest corners (5 mph lost at most). Tried and no better: keeping its aim 1.4 m off the walls, and driving it by the
+      rivals' line. Next idea: its speed into those corners, and what it does when your own tracks brush one.
 - [ ] What is left of that: a Unimog in a notch (14 of the 26 rolls in the first survey) rides one wall at about 30 degrees and tips at 37. Tried and no
       better: backing down in its own tracks, and backing off later. Next idea: choose the line by which wheel stands on which wall, not by lane.
 - [x] Hints for a stuck rig, tested by following them: done 2026-12-25 (run 23), see "Hints that get you out" in `docs/rig-hero.md`.
@@ -175,4 +175,5 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
   Checked: convoy, city-convoy, mechanics, syntax, types; combined: the convoy rig on all 23 trails, city-convoy, convoy.
 - 2026-12-26 07:20 Denver, run 46: walls, cars, posts and trees push the nose away. A 5 degree brush with a city wall at 49 mph left 5 mph, now 54. Checked: new
 - 2026-12-26 08:02 Denver, run 47: two rigs meet where their bodies are. Passing a parked rig a meter away moved you 2 m sideways, now 0; into its back at 30 mph ended 1.4 m between middles, now 4.7. Checked: new contact.mjs, convoy (t6, t34), city-convoy, recovery-jobs, online, bumps, mechanics, syntax, tsc.
+- 2026-12-26 09:15 Denver, run 48: the whole of Boston. A Hard rival alone hit hard 14 times (Supra) or sat 122 s against walls (Wrangler), now 0 and 0.4 s. Fixed for you too: garden walls threw a rig that passed within 2.5 m (13 places), and the 3 m alley wedged wide rigs. Two wheels off the road, braking in bends and water at speed were measured first: fine. Checked: city-race (whole routes added), city-convoy, convoy t6, race k5, k6, k7, t34, bumps, mechanics, syntax, tsc.
   `tests/bumps.mjs`, city-race, city-convoy, convoy, mechanics, syntax, types, a lap of Monaco in the real game.

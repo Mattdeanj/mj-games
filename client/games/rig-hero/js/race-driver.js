@@ -11,6 +11,7 @@
 //    a ledge, off the throttle when the tyres spin, and when it stops making ground it backs off and takes another line.
 //  - It drives round a slower rig in front where the ground beside it is fit to drive on, and waits behind it where not.
 // The level sets how much of what the rig could do the driver asks of it, not the rig: see LEVELS.
+import { lineBow } from "./city-line.js";
 import { SURFACES, SAND, MUD, SNOW, BED, ROCK } from "./surfaces.js";
 
 // gas: the most throttle it gives on a paved road · pace: share of the speed a stretch could be taken at (a crawl stays a crawl) · grip: share of the tyres' grip used in a
@@ -31,6 +32,7 @@ const SHIFTS = [0.5, -0.5, 1.0, -1.0, 0.25, -0.25, 1.4, -1.4, 0];      // where 
 // the outside of a bend costs in pace · LANE_RATE: how fast it changes lanes, m/s
 const ROAD_GRIP = 0.88, ROAD_EDGE = 1.5, LANE_BEND = 0.5, LANE_OUT = 2, LANE_RATE = 2.5;
 const TOWN_GRIP = 0.6;      // the same between walls, posts and parked cars: there is nowhere to run wide to
+const TOWN_BRAKE = 0.6;     // how much of its braking it counts on in a street, where it brakes into corners that turn in a few metres
 const G = 9.81, OB_PACE = [0, 0, 7, 4.5, 3.4, 3];      // the speed an obstacle of each rating is come up to, m/s
 const wrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 
@@ -114,7 +116,7 @@ export class RaceDriver {
   // The speed the rig may hold now and still be slow enough, in time, for everything ahead of it.
   _speed(s, sp, mu) {
     const { w, L } = this, P = this._plan, a = this._a, b = this._b, lv = this.paved ? 0.4 + 0.6 * L.pace : L.pace;      // (a road is read at a glance, so less is held back on one)
-    const aLat = Math.min(mu * G * L.grip, this.tip * L.tip) * this.trust * (this.room ? TOWN_GRIP : this.paved ? ROAD_GRIP : 1), top = this.paved ? 150 : L.top, brake = L.brake * mu * G * this.trust;
+    const aLat = Math.min(mu * G * L.grip, this.tip * L.tip) * this.trust * (this.room ? TOWN_GRIP : this.paved ? ROAD_GRIP : 1), top = this.paved ? 150 : L.top, brake = L.brake * mu * G * this.trust * (this.room ? TOWN_BRAKE : 1);
     const N = Math.min(240, Math.ceil(14 + sp * sp / (2 * brake) * 1.25 + sp * 0.8)), obs = w.obstacles;
     let v = Infinity, oi = obs.length - 1, why = "", cw = "";
     for (let k = N; k >= 0; k -= 2) {
@@ -278,7 +280,9 @@ export class RaceDriver {
     // (above a walk the physics gives the wheel only what the front tyres can use: see Vehicle.step)
     let lock = v.rig.steer * Math.PI / 180 / (1 + Math.abs(sp) * 0.045), brake = 0;
     if (Math.abs(sp) > 6) lock = Math.min(lock, Math.atan((v.a + v.b) * Math.min(11.8, mu * G * 1.12) / (sp * sp)) + (this.paved ? 0.08 : 0.15));
-    let steer = Math.max(-1, Math.min(1, Math.atan2(2 * (v.a + v.b) * Math.sin(err), ld) / lock));
+    let bow = 2 * Math.sin(err) / ld;      // the curve that takes it there, 1/m
+    if (this.room) bow = lineBow(w, v, s, this._lane, ld, sp);      // between walls: round the corners, not across them (js/city-line.js)
+    let steer = Math.max(-1, Math.min(1, Math.atan((v.a + v.b) * bow) / lock));
     // up on one side at a walk: never steer up the high side, turn it down off that before it goes over (and no run at anything)
     // (For a rig of ordinary height only at an obstacle, where it was measured. On a leaning stretch of plain trail it kept
     // a Wrangler turning off its line for half a minute: Peters Mill Run on Hard took 3:08, not 2:42.)
