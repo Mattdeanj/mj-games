@@ -179,8 +179,8 @@ export class Game {
     canvas.addEventListener("pointerdown", this._pd = e => {
       if (e.target !== canvas) return; if (this.aim) return this._aimAt(e);
       this.pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); canvas.setPointerCapture(e.pointerId);
-      if (this.pts.size === 2) { this.drag = null; this.pinch = spread(); this._tap = null; } else if (this.pts.size === 1) {
-        this.drag = { x: e.clientX, y: e.clientY, id: e.pointerId };
+      if (this.pts.size === 2) { this.orbitDrag = null; this.pinch = spread(); this._tap = null; } else if (this.pts.size === 1) {
+        this.orbitDrag = { x: e.clientX, y: e.clientY, id: e.pointerId };
         const t = this._tap, now = performance.now(); this._tap = { x: e.clientX, y: e.clientY, at: now };
         if (t && now - t.at < 350 && Math.hypot(e.clientX - t.x, e.clientY - t.y) < 30) { this._tap = null; this.centreCamera(); }
       }
@@ -188,10 +188,10 @@ export class Game {
     canvas.addEventListener("pointermove", this._pm = e => {
       const pt = this.pts.get(e.pointerId); if (pt) { pt.x = e.clientX; pt.y = e.clientY; }
       if (this.pts.size === 2 && this.pinch) { const d = spread(); if (d > 8) { this.zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, this.zoom * this.pinch / d)); this.pinch = d; } return; }
-      if (!this.drag || this.drag.id !== e.pointerId) return; this._look_by(-(e.clientX - this.drag.x) * 0.006, (e.clientY - this.drag.y) * 0.004); this.drag.x = e.clientX; this.drag.y = e.clientY;
+      if (!this.orbitDrag || this.orbitDrag.id !== e.pointerId) return; this._look_by(-(e.clientX - this.orbitDrag.x) * 0.006, (e.clientY - this.orbitDrag.y) * 0.004); this.orbitDrag.x = e.clientX; this.orbitDrag.y = e.clientY;
       if (this._tap && Math.hypot(e.clientX - this._tap.x, e.clientY - this._tap.y) > 12) this._tap = null;       // a drag is not half of a double tap
     });
-    canvas.addEventListener("pointerup", this._pu = e => { this.pts.delete(e.pointerId); this.pinch = 0; this.drag = null; });
+    canvas.addEventListener("pointerup", this._pu = e => { this.pts.delete(e.pointerId); this.pinch = 0; this.orbitDrag = null; });
     canvas.addEventListener("wheel", this._wh = e => { if (e.target !== canvas) return; e.preventDefault(); this.zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, this.zoom * Math.exp(e.deltaY * 0.0012))); }, { passive: false });
     canvas.addEventListener("pointercancel", this._pu);
     return this;
@@ -927,7 +927,8 @@ export class Game {
     let dy = hd - this.camYaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
     if (this.arena && v.airborne > 0.12 && !snap) dy = 0;      // in the arena the camera holds its line through a flip instead of swinging round with the nose
     this.camYaw += dy * (snap ? 1 : Math.min(1, dt * 3.2));
-    const yaw = this.camYaw + this.orbit + (V.orbit ? V.yaw : 0) + (this.lookBack ? Math.PI : 0);
+    const yaw = this.camYaw + this.orbit + (V.orbit ? (this.drag && this.drag.lane() > 0 ? -V.yaw : V.yaw) : 0) + (this.lookBack ? Math.PI : 0);
+    // (on the drag strip the side view stands on the outside, not in the other lane's rig)
     // a view from the rig itself (hood, bumper) can be turned to look around: the same turn and tilt, about its own spot
     const turn = () => { const o = this.orbit + (this.lookBack ? Math.PI : 0), dx = lx - tx, dz = lz - tz, c = Math.cos(o), s = Math.sin(o); lx = tx + dx * c - dz * s; lz = tz + dz * c + dx * s; ly -= this.camPitch * 12; };
     let tx, ty, tz, lx, ly, lz;
