@@ -53,6 +53,8 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 - [x] Light rigs flipping nose over tail after a jump, and pedals that did nothing in the air: done 2026-12-26 (run 43), see "Off a jump".
 - [x] A rig bouncing back into the air after a jump: 0.45 to 0.18 s, done 2026-12-26 (run 44), see "Landing".
 - [x] The computer driver rolling at obstacles while it backs off for another go: a fifth fewer, 2026-12-26 (run 42), see "Leaning, and the race driver".
+- [ ] Found by the daily review of runs 33 to 43, not traced: `tests/convoy.mjs` sets the convoy rig back 11 times (9 left behind), it was 7 before those
+      runs; and Hard on Peters Mill Run (t38) went from 2:29 to 2:42 somewhere between runs 33 and 35.
 - [ ] What is left of that: a Unimog in a notch (14 of the 26 rolls in the first survey) rides one wall at about 30 degrees and tips at 37. Tried and no
       better: backing down in its own tracks, and backing off later. Next idea: choose the line by which wheel stands on which wall, not by lane.
 - [x] Hints for a stuck rig, tested by following them: done 2026-12-25 (run 23), see "Hints that get you out" in `docs/rig-hero.md`.
