@@ -100,7 +100,8 @@ export class Gearbox {
     if (this.hold > 0) this.hold -= h; if (this.noUp > 0) this.noUp -= h;
     this._v = v; this._top = top; this._thr = thr; const own = this.manual;
     if (own) this.rev = this.g < 0;
-    if (this.shiftT <= 0 && this.hold <= 0 && !own) {
+    if (this.backing && !own) { this.g = 1; this.shiftT = 0; }      // there is one reverse gear, about as short as first
+    else if (this.shiftT <= 0 && this.hold <= 0 && !own) {
       if (this.g < 1) this.g = 1;
       const x = at(this.g), up0 = low ? Math.max(0.5, K.up[0]) : K.up[0], up = Math.min(0.97, up0 + (0.96 - up0) * thr);
       const st = this.g > 1 ? this.rat(this.g - 1) / this.rat(this.g) : 1.5;      // the step to the next gear down

@@ -210,7 +210,7 @@ export class Game {
   tick(dt) {
     const v = this.veh, w = this.world;
     for (const code of this.input.take()) this._key(code);
-    let inp = this.input.read(dt, v.fwdSpeed);
+    let inp = this.input.read(dt, v.fwdSpeed, v.crawl || v.man || v.winch || v.strap || v.airborne > 0.1 || v.upY < 0.5);
     if (this.app.hooks && this.app.hooks.input) inp = this.app.hooks.input(this, dt) || inp;
     this._pad(dt, inp);
     if (this.drag) inp = this.drag.hold(inp);

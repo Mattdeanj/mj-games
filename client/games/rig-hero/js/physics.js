@@ -26,6 +26,7 @@ const SWAY_FREE_MS = 8.9, SWAY_BACK_MS = 11.2;      // 20 and 25 mph
 import { SURFACES, MODES, DIRT, GRAVEL, ROCK, SAND, MUD, SNOW, BED, ASPHALT } from "./surfaces.js";
 import { engineOf, fitOf, treadOf, stockTread, TREAD_BY_ID } from "./rigs.js";
 import { Gearbox } from "./gearbox.js";
+const REV_MS = 16, REV_G = 0.45, REV_FREE = 2.5, REV_LEAST = 0.02;      // backwards: the one reverse gear runs out of revs at 36 mph in high range (m/s; low range is that slow already); see step() for the steering
 const OVER_REV_G = 0.5;      // how hard an over-revved engine holds the rig back, in g
 import { curveOf } from "./powertrain.js";
 import { PRESSURES } from "./rigs.js";
@@ -294,6 +295,11 @@ export class Vehicle {
         const muF = ((this.wheels[0].muNow || 1) + (this.wheels[1].muNow || 1)) / 2, hardF = this.wheels[0].surf === ASPHALT;
         const base = Math.atan((this.a + this.b) * Math.min(STEER_G, muF * G * STEER_MU) / (sp * sp)) + (hardF ? STEER_SLIP_HARD : STEER_SLIP[0] + (STEER_SLIP[1] - STEER_SLIP[0]) * Math.max(0, Math.min(1, (sp - FAST[0]) / (FAST[1] - FAST[0])))), ab = Math.abs(beta), counter = input.steer * beta > 0;
         maxSteer = Math.min(maxSteer, counter ? base + Math.min(0.5, ab) : Math.max(base * 0.3, base - Math.max(0, ab - SLIDE_FREE) * SLIDE_BACK)); } }
+    // Backwards the wheels that steer are at the tail, and turned as far as they will go they swing the nose right round. The lock
+    // is what a turn at REV_G of the grip takes, from a jogging pace up; slower, all of it is there for parking and backing round (and in low
+    // range, which the obstacles were graded in, nothing changes).
+    const backing = this.box.backing = !!input.reverse && this.tc !== "4L" && this.fwdSpeed < -REV_FREE;
+    if (backing) { const sp = -this.fwdSpeed, mu = ((this.wheels[0].muNow || 1) + (this.wheels[1].muNow || 1)) / 2; maxSteer = Math.min(maxSteer, Math.max(REV_LEAST, Math.atan((this.a + this.b) * REV_G * mu * G / (sp * sp)))); }
     // a locked front axle loads the steering up: the wheel is slower to come round
     // Per rig (this.sharp): a loose rig's steering has a soft centre and answers a beat late, more so the faster it goes
     // (nothing is held back at a crawl, where the tyre must go exactly where it is pointed); a sharp one is direct.
@@ -520,7 +526,7 @@ export class Vehicle {
     // powertrain.js, the gear in gearbox.js), through the range. Power builds toward the redline and falls back at a change.
     // (Regear and tyre size, `gk`: every gear tops out that much sooner or later. Geared deep enough that top gear runs
     // out of revs before the rig's own top speed, the redline in top gear is the new top speed.)
-    const boxTop = tcLow ? vlim0 : Math.max(50, paved ? vlim0 : 0) / gk, vlim = tcLow || gk === 1 || !this.box.K ? vlim0 : Math.min(vlim0, this.box.vr(this.box.gears, boxTop)), pl = (this.box.rev = !!input.reverse, this.box.pull(this.curve, Math.abs(vd), boxTop, this._pull, tcLow));
+    const boxTop = tcLow ? vlim0 : Math.max(50, paved ? vlim0 : 0) / gk, vlim = tcLow || gk === 1 || !this.box.K ? vlim0 : Math.min(vlim0, this.box.vr(this.box.gears, boxTop)), vmost = this.box.backing ? Math.min(vlim, REV_MS / gk) : vlim, pl = (this.box.rev = !!input.reverse, this.box.pull(this.curve, Math.abs(vd), boxTop, this._pull, tcLow));
     let Fmax = Math.min(this.tq * ratio / r * pl[0], this.power * pl[1] / Math.max(vd, 0.6)) * pl[2] * hurt * this.altK;
     // The Tumbler's jet: with the pedal on the stop it lights, and doubles the power and the torque.
     this.jetOn = (!!this.rig.jet || this.rocket || this.afterburner) && drive > 0.96 && this.stalled <= 0;
@@ -528,7 +534,7 @@ export class Vehicle {
     // Nitrous: while the shot lasts, half as much force again, on the pedal or off the line.
     if (this.nitro > 0) Fmax *= NITRO_GAIN;
     // On a paved circuit a rig runs to the top speed its power would give it (the trails hold everything to 62 m/s).
-    Fmax *= Math.max(0, Math.min(1, (vlim - vd) / 2));
+    Fmax *= Math.max(0, Math.min(1, (vmost - vd) / 2));
     // throttle feel by terrain mode
     const expo = this.mode === "rock" ? 1.7 : this.mode === "slippery" ? 1.5 : this.mode === "sand" ? 0.8 : 1.15;
     const thr = Math.pow(Math.abs(drive), expo), dir = drive < 0 ? -1 : 1;

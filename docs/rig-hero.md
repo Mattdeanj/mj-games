@@ -2931,3 +2931,18 @@ cars were there. Three rivals spent 7 to 11 seconds inside cars over 1.5 km of S
   of it after a bend, which was enough to clip a car it was passing.
 - Medium and Hard still get knocked by a wall end or a car that turns out in front, one to four times over 10 mph for three rivals in 1.5 km.
 - Check: `node tests/city-race.mjs` (the real city code, no screen). Results shift with any small change, so judge on all six lines.
+
+## Reverse, and staying put on a hill (`js/physics.js`, `js/gearbox.js`, `js/input.js`; hourly run 39, 2026-12-26)
+Measured for the first time. Reverse went up through the forward gears (68 mph in six seconds in a Wrangler, 82 in a Cybertruck), and full
+lock at 20 mph backwards swung nearly every rig right round. On a climb there was no way to stand still: with the feet off a rig in high range
+rolled back 24 m in five seconds on a 30% hill, and the brake pedal, held at a standstill, is reverse.
+- One reverse gear: the box stays in it and the rig runs out of revs at `REV_MS` (36 mph, less with deeper gears).
+- Backwards the steering wheels are at the tail. From a jog (`REV_FREE`) up, the lock is what a turn at `REV_G` (0.45) of the grip takes.
+  Full lock is still there below 5.6 mph, for parking and backing round a hairpin.
+- Both only act in high range, in reverse, above `REV_FREE` (`box.backing`). The first try acted at any speed and moved the grade of an
+  obstacle on 11 of 23 trails, because the test driver backs off for another run at it.
+- Hill hold (`Input._hill`): feet off, rolling against the gear and slower than `HOLD_MS`, the brakes hold until a pedal or the
+  handbrake is touched. Rolling the way the gear points is left alone, so coasting down a hill works as before. Off while Crawl
+  Control drives, on the winch or a strap, in neutral, in flight and in the air. It is in the player's input and not in the physics, so
+  the computer drivers and the tests are not touched by it.
+- Check: `node tests/reverse.mjs` (every rig, about 10 s).
