@@ -165,14 +165,6 @@ function leafAtlas() {
   return t;
 }
 // One flat spray of leaves: a square at c facing along d, lit as if it were part of a round crown.
-function card(c, d, size, cell, color, seed, lift = 1) {
-  const g = new THREE.PlaneGeometry(size, size), R = rnd(seed), dv = new THREE.Vector3(d[0], d[1], d[2]).normalize();
-  g.rotateZ(R() * 6.283); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), dv)); g.translate(c[0], c[1], c[2]);
-  const nr = g.attributes.normal, uv = g.attributes.uv, luv = new Float32Array(8), nx = dv.x * 0.7, ny = dv.y * 0.5 + 0.55, nz = dv.z * 0.7, l = 1 / Math.hypot(nx, ny, nz);
-  for (let i = 0; i < 4; i++) { nr.setXYZ(i, nx * l, ny * l, nz * l); luv[i * 2] = ((cell % 4) + 0.02 + uv.getX(i) * 0.96) / 4; luv[i * 2 + 1] = ((cell >> 2) + 0.02 + uv.getY(i) * 0.96) / 2; }
-  paintGeo(g, color); const col = g.attributes.color.array, k = (0.8 + 0.45 * Math.max(0, dv.y) * lift) * (0.9 + R() * 0.2); for (let i = 0; i < 12; i++) col[i] *= k;
-  g.setAttribute("luv", new THREE.BufferAttribute(luv, 2)); return g;
-}
 // A bough of a conifer (or a fern's frond): rooted at height y, reaching out along yaw and drooping (droop below 0 rises).
 // It is two pieces end to end, so it sags in the middle and lifts at the tip (bend below 0 arches it over instead).
 function bough(y, yaw, len, wid, droop, color, seed, cell = 1, bend = 0.09) {
@@ -193,14 +185,13 @@ function upright(w, h, yaw, cell, color, seed) {
   paintGeo(g, color); const col = g.attributes.color.array; for (let i = 0; i < 4; i++) { const k = (0.7 + 0.5 * uv.getY(i)) * (0.9 + R() * 0.2); col[i * 3] *= k; col[i * 3 + 1] *= k; col[i * 3 + 2] *= k; }
   g.setAttribute("luv", new THREE.BufferAttribute(luv, 2)); return g;
 }
-// An open crown: sprays of leaves scattered through an egg shape round (cx, cy, cz), a small dark heart, sky showing through.
-function sprays(cx, cy, cz, rx, ry, n, cell, colors, seed) {
-  const R = rnd(seed * 17 + 3), parts = [solidBlob(Math.min(rx, ry) * 0.42, cy, 1, ry / rx, new THREE.Color(colors[0]).multiplyScalar(0.55), seed, 0).translate(cx, 0, cz)];
-  for (let i = 0; i < n; i++) {
-    const a = (i + R()) / n * 6.283 * 2.4, e = -0.6 + R() * 1.9, k = 0.45 + R() * 0.5, d = [Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)];
-    parts.push(card([cx + d[0] * rx * k, cy + d[1] * ry * k, cz + d[2] * rx * k], [d[0] + (R() - 0.5) * 0.9, d[1] * 0.6 + 0.35 + (R() - 0.5) * 0.5, d[2] + (R() - 0.5) * 0.9], rx * (1.0 + R() * 0.5), cell, colors[i % colors.length], seed + i * 7));
-  }
-  return merge(parts);
+function card(c, d, size, cell, color, seed, lift = 1) {
+  const g = new THREE.PlaneGeometry(size, size), R = rnd(seed), dv = new THREE.Vector3(d[0], d[1], d[2]).normalize();
+  g.rotateZ(R() * 6.283); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), dv)); g.translate(c[0], c[1], c[2]);
+  const nr = g.attributes.normal, uv = g.attributes.uv, luv = new Float32Array(8), nx = dv.x * 0.7, ny = dv.y * 0.5 + 0.55, nz = dv.z * 0.7, l = 1 / Math.hypot(nx, ny, nz);
+  for (let i = 0; i < 4; i++) { nr.setXYZ(i, nx * l, ny * l, nz * l); luv[i * 2] = ((cell % 4) + 0.02 + uv.getX(i) * 0.96) / 4; luv[i * 2 + 1] = ((cell >> 2) + 0.02 + uv.getY(i) * 0.96) / 2; }
+  paintGeo(g, color); const col = g.attributes.color.array, k = (0.8 + 0.45 * Math.max(0, dv.y) * lift) * (0.9 + R() * 0.2); for (let i = 0; i < 12; i++) col[i] *= k;
+  g.setAttribute("luv", new THREE.BufferAttribute(luv, 2)); return g;
 }
 function blob(r, y, sx, sy, color, seed, detail = 1) {
   if (!LOW && CELL >= 0 && detail === 1) {
@@ -229,7 +220,6 @@ function solidBlob(r, y, sx, sy, color, seed, detail = 1) {
 // (luv -2 marks wood: the leaf material gives it bark instead of a leaf picture)
 function wood(g) { g.setAttribute("luv", new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2).fill(-2), 2)); return g; }
 function cyl(r0, r1, h, y, color, seg = 6) { if (LOW) seg = 4; const g = new THREE.CylinderGeometry(r0, r1, h, seg, 1); g.translate(0, y + h / 2, 0); return wood(paintGeo(g, color)); }
-function cone(r, h, y, color) { const g = new THREE.ConeGeometry(r, h, 7, 1); g.translate(0, y + h / 2, 0); return paintGeo(g, color); }
 // A limb from one point to another.
 function limb(a, b, r0, r1, color, seg = 5) {
   if (LOW) seg = 3;
@@ -237,52 +227,180 @@ function limb(a, b, r0, r1, color, seg = 5) {
   g.translate(0, len / 2, 0); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())); g.translate(a[0], a[1], a[2]);
   return wood(paintGeo(g, color));
 }
-// One whorl of conifer boughs: a skirt with long and short branch tips that droop, dark at the trunk and lighter at the tips.
-function tier(r, h, y, color, seed, seg = 10, droop = 0.3) {
-  if (LOW) seg = 6;
-  const g = new THREE.ConeGeometry(r, h, seg, 1, true), p = g.attributes.position, R = rnd(seed), c = new THREE.Color(color), col = new Float32Array(p.count * 3), k = [];
-  for (let i = 0; i < seg; i++) k.push(i % 2 ? 0.62 + R() * 0.2 : 0.95 + R() * 0.3); k.push(k[0]);
-  for (let i = 0; i < p.count; i++) {
-    const rim = p.getY(i) < 0, q = k[i % (seg + 1)], sh = rim ? 0.8 + 0.4 * q : 0.55;
-    if (rim) p.setXYZ(i, p.getX(i) * q, p.getY(i) - droop * h * (q - 0.6), p.getZ(i) * q);
-    col[i * 3] = c.r * sh; col[i * 3 + 1] = c.g * sh; col[i * 3 + 2] = c.b * sh;
+// Emit the whole plant into one indexed buffer. Keep layout and detail on separate
+// random streams so a missing twig in the distance never moves the next fork.
+const TAU = Math.PI * 2, ORIGIN = [0, 0, 0];
+function out(p, a, r, dy) { return [p[0] + Math.cos(a) * r, p[1] + dy, p[2] + Math.sin(a) * r]; }
+function plant() {
+  const pos = [], nor = [], col = [], uv = [], indices = [];
+  function vertex(x, y, z, nx, ny, nz, c, k, u, v) {
+    pos.push(x, y, z); nor.push(nx, ny, nz); col.push(c.r * k, c.g * k, c.b * k); uv.push(u, v);
   }
-  g.translate((R() - 0.5) * r * 0.12, y + h / 2, (R() - 0.5) * r * 0.12); g.computeVertexNormals();
-  g.setAttribute("color", new THREE.BufferAttribute(col, 3)); return g;
-}
-function conifer(seed, H, R0, n, green, bark, bare = 0.12) {
-  const R = rnd(seed), parts = [cyl(0.05, 0.13 + H * 0.016, H * 0.92, 0, bark, 7)], y0 = H * bare, c = new THREE.Color(green);
-  if (!LOW) {
-    parts.push(paintGeo(new THREE.ConeGeometry(R0 * 0.4, H - y0, 7, 1).translate(0, y0 + (H - y0) / 2, 0), c.clone().multiplyScalar(0.5)));
-    // whorls of boughs all the way up: many and narrow, drooping low on the tree and reaching up near the top
-    const rings = n + 5;
-    for (let t = 0; t < rings; t++) {
-      const f = t / (rings - 1), r = R0 * (1 - 0.88 * Math.pow(f, 0.85)) * (0.88 + R() * 0.24), k = Math.max(5, Math.round(5 + r * 3.2)), cc = c.clone().multiplyScalar(0.88 + 0.4 * f);
-      for (let i = 0; i < k; i++) parts.push(bough(y0 + (H - y0) * (0.01 + 0.94 * f) + (R() - 0.5) * 0.25, (i + R() * 0.7 + t * 0.37) / k * 6.283, r * (1.0 + R() * 0.35), r * (0.5 + R() * 0.2) + 0.22, 0.55 - 0.75 * f + (R() - 0.5) * 0.2, cc.clone().multiplyScalar(0.9 + R() * 0.22), seed * 13 + t * 17 + i));
+  // Open tapered tubes. The ends are buried in the parent or hidden in leaves.
+  function branch(p, q, r, tip, color, sides = 3) {
+    const c = new THREE.Color(color), start = pos.length / 3;
+    const d = new THREE.Vector3().subVectors(new THREE.Vector3(...q), new THREE.Vector3(...p)).normalize();
+    const u = new THREE.Vector3(0, 0, 1);
+    if (Math.abs(d.z) > 0.95) u.set(1, 0, 0);
+    u.cross(d).normalize();
+    const v = new THREE.Vector3().crossVectors(d, u);
+    for (let i = 0; i < sides; i++) {
+      const a = TAU * i / sides, s = Math.sin(a), t = Math.cos(a);
+      const x = u.x*t + v.x*s, y = u.y*t + v.y*s, z = u.z*t + v.z*s;
+      vertex(p[0]+x*r, p[1]+y*r, p[2]+z*r, x,y,z,c,0.86,-2,-2);
+      vertex(q[0]+x*tip, q[1]+y*tip, q[2]+z*tip, x,y,z,c,1,-2,-2);
+      const j = start + 2*i, k = start + 2*((i+1)%sides);
+      indices.push(j,k,j+1, j+1,k,k+1);
     }
-    for (let i = 0; i < 3; i++) parts.push(bough(H - 0.55, i * 2.1 + R(), 0.62, 0.34, -1.15, c.clone().multiplyScalar(1.25), seed + i, 1, 0));
-    return merge(parts);
   }
-  if (LOW) {
-    // far off: a dark cone for the body and three upright pictures of a needled spray crossed through it, so the outline is
-    // ragged with boughs and the tree is full to its edge, where stacked cones read as a spiked pole
-    parts.push(paintGeo(new THREE.ConeGeometry(R0 * 0.62, H - y0, 6, 1, true).translate(0, y0 + (H - y0) / 2, 0), c.clone().multiplyScalar(0.62)));
-    const h = H * 1.04 - y0 * 0.6, w = R0 * 2.5, y = y0 * 0.6, cell = 1;
-    for (let i = 0; i < 3; i++) {
-      const yaw = (i + R() * 0.5) * 1.047, g = new THREE.PlaneGeometry(w, h); g.translate(0, y + h / 2, 0); g.rotateY(yaw);
-      const nr = g.attributes.normal, uv = g.attributes.uv, luv = new Float32Array(8); paintGeo(g, c.clone().multiplyScalar(0.95 + R() * 0.2)); const col = g.attributes.color.array;
-      for (let q = 0; q < 4; q++) { nr.setXYZ(q, (uv.getX(q) - 0.5) * 1.1 * Math.cos(yaw), 0.8, -(uv.getX(q) - 0.5) * 1.1 * Math.sin(yaw)); luv[q * 2] = ((cell % 4) + 0.02 + uv.getX(q) * 0.96) / 4; luv[q * 2 + 1] = ((cell >> 2) + 0.02 + (1 - uv.getY(q)) * 0.96) / 2; const k = 0.8 + 0.35 * uv.getY(q); col[q * 3] *= k; col[q * 3 + 1] *= k; col[q * 3 + 2] *= k; }
-      g.setAttribute("luv", new THREE.BufferAttribute(luv, 2)); parts.push(g);
+  function trunk(top, r, tip, color) {
+    if (LOW) return branch(ORIGIN, top, r, tip, color);
+    const collar = [0, r*1.7, 0];
+    branch(ORIGIN, collar, r*1.52, r, color, 7);
+    branch(collar, top, r, tip, color, 7);
+    for (let i = 0; i < 4; i++) {
+      const a = i*1.61 + top[1], end = out(ORIGIN, a, r*(2.1 + (i%2)*0.85), r*0.09);
+      branch([0,r*1.25,0], end, r*0.69, r*0.08, color);
     }
-    return merge(parts);
   }
-  for (let t = 0; t < n; t++) {
-    const f = t / (n - 1), r = R0 * (1 - 0.8 * Math.pow(f, 0.85)) * (0.9 + R() * 0.2), hh = (H - y0) / n * 2.1;
-    const cc = c.clone().multiplyScalar(0.82 + 0.3 * f + (R() - 0.5) * 0.1);
-    parts.push(tier(r, hh, y0 + (H - y0 - hh * 0.75) * f, cc, seed * 7 + t, t > n - 3 ? 8 : 10, 0.34 - 0.2 * f));
+  // A spray runs from p to q. Roll its edges out of the horizontal plane
+  // and optionally bend the spine. Light follows the crown, not the flat sheet.
+  function spray(p, q, a, width, cell, color, light, roll = 0, bend = 0) {
+    const c = new THREE.Color(color), x = Math.cos(a), z = Math.sin(a);
+    const w = width*0.5*Math.cos(roll), h = width*0.5*Math.sin(roll), steps = bend ? 2 : 1;
+    for (let i = 0; i <= steps; i++) {
+      const t = i/steps, j = pos.length/3, y = p[1]+(q[1]-p[1])*t + (i === 1 ? bend : 0);
+      for (const side of [-1,1]) {
+        vertex(p[0]+(q[0]-p[0])*t-z*w*side, y+h*side, p[2]+(q[2]-p[2])*t+x*w*side,
+          x*0.44, 0.89, z*0.44, c, light*(0.58+0.8*t),
+          ((cell%4)+0.5+side*0.48)/4, ((cell>>2)+0.98-0.96*t)/2);
+      }
+      if (i) indices.push(j-2,j-1,j, j,j-1,j+1);
+    }
   }
-  return merge(parts);
+  function finish() {
+    const g = new THREE.BufferGeometry();
+    for (const [key, data, size] of [["position",pos,3],["normal",nor,3],["color",col,3],["luv",uv,2]])
+      g.setAttribute(key, new THREE.Float32BufferAttribute(data, size));
+    return g.setIndex(indices);
+  }
+  return { branch, trunk, spray, finish };
 }
+
+function spire(seed, fir) {
+  const R = rnd(seed + (fir ? 40 : 0)), detail = rnd(seed*73), { trunk, branch, spray, finish } = plant();
+  const H = fir ? 9 + R()*1.6 : 7.2 + R()*1.4, width = (fir ? 1.42 : 1.85)*(0.88+R()*0.24);
+  const base = H*((fir ? 0.16 : 0.13)+R()*0.09), bark = fir ? 0x594738 : 0x514032;
+  const green = fir ? 0x406950 : 0x406f50, lean = (R()-0.5)*0.55, count = (fir ? 12 : 10) + Math.floor(R()*3);
+  const axis = y => [lean*Math.max(0,(y-0.46)/H), y, 0];
+  trunk(axis(H), 0.13+H*0.016, 0.012, bark);
+  if (!LOW) for (let i = 0; i < 5; i++) {
+    const a = i*2.4, p = axis(base*(0.45+i*0.14)), q = out(p,a,0.34+detail()*0.54,-0.15);
+    branch(p,q,0.046,0.009,0x776452);
+    if (i%2) branch(out(p,a,0.32,-0.08),out(q,a+1,0.23,0.09),0.022,0.004,bark);
+  }
+  let y = base;
+  for (let i = 0; i < count; i++) {
+    const f = i/count, next = base+(H-base)*(i+0.65+R()*0.55)/count;
+    const radius = width*(1-0.92*Math.pow(f,fir ? 1.3 : 1))*(0.81+R()*0.28);
+    const yaw = R()*TAU, n = 4+Math.floor(R()*3), light = 0.83+0.39*f;
+    if (LOW) {
+      const a = i*2.4, p = axis(y-radius*(0.42-0.35*f)), q = axis(Math.min(H,next+radius*0.43));
+      spray(p,q,a,radius*2.12,1,green,light);
+      if (i%3 === 0) spray(p,q,a+1.57,radius*1.94,1,green,light);
+    } else for (let j = 0; j < n; j++) {
+      const a = yaw+(j+detail()*0.7)*TAU/n, p = axis(y+(detail()-0.5)*0.48);
+      const r = radius*(0.74+detail()*0.49), drop = r*((fir ? -0.19 : -0.36)+f*0.55+detail()*0.25);
+      const tip = out(p,a,r,drop), k = light*(0.82+detail()*0.38), w = r*0.6+0.28;
+      spray(p,tip,a,w,1,green,k,(detail()-0.5)*1.35,-r*0.19);
+      if (j%2 === 0 || i < 3) {
+        const mid = out(p,a,r*0.5,drop*0.5-r*0.19), side = a+(j%3 ? 0.63 : -0.63);
+        if (i < 3 && j%2 === 0) branch(p,mid,0.042,0.014,bark);
+        spray(mid,out(mid,side,r*0.48,(fir ? 0.16 : -0.26)*r),side,w*0.69,1,green,k,0.94);
+      }
+    }
+    y = next;
+  }
+  spray(axis(H-0.83),axis(H),lean*8,0.36,1,green,1.23);
+  return finish();
+}
+
+// Height, trunk radius, first fork, lateral reach, spray scale, bark, foliage.
+const HABIT = {
+  oak:       [6.2, 0.27, 0.31, 2.65, 1.05, 0x554130, 0x56863d],
+  street:    [8.1, 0.21, 0.40, 2.48, 1.04, 0x503b2d, 0x589441],
+  aspen:     [7.3, 0.11, 0.43, 0.98, 0.58, 0xe2ded2, 0xe5b63b],
+  pine:      [9.5, 0.26, 0.49, 2.05, 0.93, 0x995f37, 0x507d43],
+  stonepine: [9.0, 0.27, 0.55, 3.05, 1.17, 0x765640, 0x577d3f],
+  pinyon:    [3.8, 0.17, 0.29, 1.36, 0.65, 0x664935, 0x4f703f],
+  juniper:   [3.2, 0.20, 0.24, 1.33, 0.61, 0x785d46, 0x647849],
+};
+function crown(seed, kind) {
+  const [height, radius, fork, spread, scale, bark, green] = HABIT[kind];
+  const R = rnd(seed*13+5), D = rnd(seed*97), { trunk, branch, spray, finish } = plant();
+  const aspen = kind === "aspen", pine = kind === "pine", flat = kind === "stonepine", twisted = kind === "juniper";
+  const leader = aspen || pine, H = height*(0.91+R()*0.17), W = spread*(0.85+R()*0.27);
+  const y = H*(fork+R()*0.04), lean = (R()-0.5)*W*0.38, top = [lean,H-scale*0.6,0];
+  const joint = [twisted ? 0.18 : 0,y,0], count = (leader ? 9 : 7)+Math.floor(R()*3);
+  const cell = aspen ? 2 : (kind === "oak" || kind === "street") ? 0 : 3;
+  trunk(joint,radius,radius*0.76,bark);
+  if (leader) branch(joint,top,radius*0.77,0.014,bark,LOW ? 3 : 5);
+  else if (LOW) branch(joint,[lean,H-scale,0],radius*0.62,0.024,bark);
+  if (!LOW && (pine || twisted)) {
+    const p = pine ? [0,y*0.8,0] : joint, q = out(p,2,0.95,0.56);
+    branch(p,q,0.085,0.038,0x93816c);
+    branch(q,out(q,1.5,0.24,0.51),0.038,0.006,0xb6a48b);
+  }
+  for (let i = 0; i < count; i++) {
+    const f = i/(count-1), a = i*2.4+R()*0.88, size = scale*(0.86+R()*0.29);
+    const r = W*(0.73+R()*0.29)*(leader ? 1-Math.pow(f,aspen ? 4 : 1.7) : i === count-1 ? 0 : 1-0.47*f*f);
+    const t = f*(aspen ? 0.85 : 0.92);
+    const start = leader ? [lean*t,y+(top[1]-y)*t,0] : joint;
+    const level = flat ? H-size*(1.05-0.35*f) : y+(H-y-size*0.75)*((aspen ? 0.24 : pine ? 0.09 : 0.43)*(1-f)+f);
+    const end = out([lean,level+(R()-0.5)*size*0.54,0],a,r,0);
+    const k = (0.78+0.48*f)*(0.84+R()*0.32);
+    if (LOW) {
+      const w = size*(aspen ? 1.96 : 2.39), h = size*(flat || pine ? 0.72 : 1.01);
+      const p = out(end,a,-size*0.32,-h), q = out(end,a,0.12*size,h);
+      spray(p,q,a,w,cell,green,k);
+      spray(p,q,a+1.57,w,cell,green,k,0.22);
+      continue;
+    }
+    const mid = out(start,a+(twisted ? 0.77 : D()*0.32),r*(twisted ? 0.66 : 0.48),(end[1]-start[1])*(pine ? 0.2 : 0.58));
+    const thick = radius*(aspen ? 0.29 : pine ? 0.32 : 0.47)*(1-0.4*f);
+    branch(start,mid,thick,thick*0.62,bark,leader ? 3 : 4);
+    branch(mid,end,thick*0.65,thick*0.18,bark);
+    const forks = aspen ? 2 : 3+Math.floor(D()*2);
+    for (let j = 0; j < forks; j++) {
+      const angle = a+j*2.4+D()*0.64, length = size*(0.38+D()*0.38);
+      const tip = out(end,angle,length,size*(D()-0.36)*(flat ? 0.43 : 0.83));
+      branch(j === 1 ? mid : end,tip,thick*0.32,0.006,bark);
+      for (let b = 0; b < (aspen ? 3 : 5); b++) {
+        const yaw = angle+b*2.4+D(), l = size*(0.61+D()*0.52);
+        const rise = (flat || pine ? 0.29 : twisted ? 0.62 : 0.53)*(D()*1.5+0.45);
+        const p = out(tip,yaw,-l*0.36,-l*rise*0.47);
+        spray(p,out(p,yaw,l*0.81,l*rise),yaw,l,(cell === 0 && b === 2) || (aspen && b > 0) ? 6 : cell,green,k*(0.76+D()*0.45),(D()-0.5)*2.5);
+      }
+    }
+  }
+  return finish();
+}
+
+function snag(seed) {
+  const R = rnd(seed+6), H = 4.5+R()*2.5, { trunk, branch, finish } = plant();
+  const p = [0,H*0.6,0], q = [(R()-0.5)*0.46,H,0.1];
+  trunk(p,0.2,0.12,0x847969);
+  branch(p,q,0.12,0.041,0xada291,LOW ? 3 : 5);
+  branch(q,out(q,2,0.13,0.34),0.04,0.002,0xbcb298);
+  for (let i = 0; i < 7; i++) {
+    const a = i*2.4+R(), f = 0.29+i*0.094, t = Math.max(0,(f-0.6)/0.4);
+    const root = [t*q[0],H*f,t*q[2]], end = out(root,a,0.35+R(),R()*0.95-0.26);
+    branch(root,end,0.06,0.014,0x908575);
+    if (!LOW) branch(end,out(end,a+0.6,0.31,0.43),0.018,0.002,0xb4a997);
+  }
+  return finish();
+}
+
 // Thin blades from one root: grass, reeds, yucca and palmetto, by size and stiffness.
 function blades(n, h, w, lean, color, seed, tip = 1.25) {
   if (LOW) { n = Math.ceil(n / 2); w *= 1.6; }
@@ -307,40 +425,15 @@ function stone(seed) {
 }
 // Every plant is built from a seed, so each kind comes in a few shapes.
 const TREES = {
-  stonepine: s => stonePine(s),
-  spruce: s => conifer(s, 7.2 + (s % 3) * 0.7, 1.6, 7, "#3d6b45", "#4b3a2a"),
-  fir: s => conifer(s + 40, 9.0 + (s % 3) * 0.8, 1.15, 9, "#38614c", "#54433a", 0.16),
-  pinyon: s => merge([limb([0, 0, 0], [0.15, 1.3, 0.05], 0.17, 0.11, "#5a4634"), limb([0.15, 1.2, 0.05], [0.7, 2.0, 0.3], 0.1, 0.05, "#5a4634"), limb([0.15, 1.2, 0.05], [-0.5, 2.1, -0.3], 0.1, 0.05, "#5a4634"),
-    blob(1.0, 2.3, 1.1, 0.8, "#42603a", s), blob(0.8, 2.6, 1.0, 0.8, "#4b6a3e", s + 1).translate(0.7, 0, 0.3), blob(0.75, 2.7, 1.0, 0.8, "#3c5a36", s + 2).translate(-0.55, 0, -0.35), blob(0.6, 3.3, 1.0, 0.8, "#506f42", s + 3)]),
-  pine: s => { // tall, bare orange trunk, an open crown of flat plates
-    const R = rnd(s + 9), H = 8 + R() * 1.5, parts = [limb([0, 0, 0], [0.12, H * 0.55, 0], 0.26, 0.19, "#8a5a3a", 7), limb([0.12, H * 0.55, 0], [0, H, 0.1], 0.19, 0.06, "#7c5236", 6)];
-    for (let i = 0; i < 6; i++) {
-      const a = i * 2.4 + R(), y = H * (0.52 + 0.08 * i), r = (1.9 - i * 0.2) * (0.8 + R() * 0.3), x = Math.cos(a) * r * 0.75, z = Math.sin(a) * r * 0.75;
-      parts.push(limb([0.05, y - 0.25, 0.03], [x, y, z], 0.07, 0.03, "#6a4a32", 4), blob(r * 0.62, y + 0.1, 1.2, 0.72, i % 2 ? "#3e6a3c" : "#487642", s + i).translate(x, 0, z));
-    }
-    parts.push(blob(0.9, H + 0.1, 1.0, 0.75, "#4f7e46", s + 8)); return merge(parts);
-  },
-  oak: s => { // short trunk, heavy spreading limbs, a wide crown of many clumps
-    const R = rnd(s + 5), parts = [limb([0, 0, 0], [0.1, 2.1, 0], 0.27, 0.2, "#4d3b2b", 7)], greens = ["#4a7a38", "#56863e", "#416f34", "#3a6630", "#628f44"];
-    for (let i = 0; i < 5; i++) {
-      const a = i * 1.257 + R() * 0.6, r = 1.3 + R() * 0.7, y = 3.2 + R() * 1.3, x = Math.cos(a) * r, z = Math.sin(a) * r;
-      parts.push(limb([0.1, 1.9 + R() * 0.3, 0], [x * 0.8, y - 0.3, z * 0.8], 0.13, 0.05, "#4d3b2b", 4), blob(1.15 + R() * 0.35, y, 1.05, 0.8, greens[i], s + i).translate(x, 0, z));
-    }
-    parts.push(blob(1.5, 4.7, 1.0, 0.8, greens[(s + 1) % 5], s + 7), blob(1.1, 5.5, 1.0, 0.7, greens[4], s + 8).translate(0.3, 0, -0.2)); return merge(parts);
-  },
-  aspen: s => { // white bark with dark scars, a tall narrow crown the sky shows through
-    const R = rnd(s + 3), H = 6.2 + R() * 1.8, gold = s % 3 === 0 ? ["#aab848", "#c2c04a", "#98a840"] : ["#d4ac38", "#e0bc48", "#c89a30"], parts = [limb([0, 0, 0], [0.08, H, 0.05], 0.11, 0.035, "#dcd8c8", 7)];
-    for (let i = 0; i < 4; i++) { const a = i * 1.9 + R(), y = H * (0.45 + 0.1 * i), l = 0.7 + R() * 0.5; parts.push(limb([0.04, y, 0.02], [Math.cos(a) * l, y + l * 0.8, Math.sin(a) * l], 0.035, 0.012, "#cfcabb", 4)); }
-    if (LOW) { for (let i = 0; i < 3; i++) parts.push(blob(0.95 - i * 0.12, H * (0.62 + 0.14 * i), 0.95, 1.15, gold[i], s + i)); return merge(parts); }
-    parts.push(sprays(0.05, H * 0.72, 0.03, 1.05, H * 0.3, 15, 6, gold, s));
-    return merge(parts);
-  },
-  juniper: s => { // twisted, half dead, dusty green
-    const R = rnd(s + 11), parts = [limb([0, 0, 0], [0.25, 0.9, 0.1], 0.2, 0.14, "#6b5a48", 6), limb([0.25, 0.9, 0.1], [-0.3, 1.8, -0.2], 0.14, 0.07, "#6b5a48", 5), limb([0.25, 0.9, 0.1], [1.0, 1.7, 0.4], 0.11, 0.05, "#6b5a48", 5),
-      limb([0.2, 0.8, 0.1], [0.3 + R(), 2.3, -0.9], 0.07, 0.015, "#9a9488", 4)];
-    parts.push(blob(0.95, 2.0, 1.1, 0.75, "#5d6f45", s).translate(-0.3, 0, -0.2), blob(0.75, 1.9, 1.1, 0.75, "#66784a", s + 1).translate(1.0, 0, 0.4), blob(0.6, 2.6, 1.0, 0.8, "#556a42", s + 2).translate(0.1, 0, 0.1));
-    return merge(parts);
-  },
+  spruce: s => spire(s, false),
+  fir: s => spire(s, true),
+  snag,
+  oak: s => crown(s, "oak"),
+  aspen: s => crown(s, "aspen"),
+  pine: s => crown(s, "pine"),
+  stonepine: s => crown(s, "stonepine"),
+  pinyon: s => crown(s, "pinyon"),
+  juniper: s => crown(s, "juniper"),
   sage: s => merge([blob(0.42, 0.28, 1.0, 0.7, "#8a9070", s), blob(0.34, 0.3, 1.0, 0.75, "#7c8456", s + 1).translate(0.38, 0, 0.12), blob(0.3, 0.24, 1.0, 0.7, "#949a7a", s + 2).translate(-0.2, 0, 0.34), blades(5, 0.5, 0.04, 0.5, "#6b6252", s + 3)]),
   rabbitbrush: s => merge([blob(0.45, 0.3, 1.0, 0.75, "#6f8048", s), blob(0.36, 0.56, 1.1, 0.45, "#d7b53a", s + 1), blob(0.28, 0.42, 1.0, 0.5, "#c9a834", s + 2).translate(0.35, 0, -0.1)]),
   bush: s => merge([blob(0.6, 0.4, 1.1, 0.75, "#3d6e34", s), blob(0.48, 0.52, 1.0, 0.75, "#487a3a", s + 1).translate(0.45, 0, 0.2), blob(0.4, 0.36, 1.0, 0.7, "#35632f", s + 2).translate(-0.3, 0, 0.4)]),
@@ -351,7 +444,6 @@ const TREES = {
     for (let i = 0; i < 1 + (s % 3); i++) { const a = i * 2.6 + R() * 1.2, y = H * (0.35 + R() * 0.2), ex = Math.cos(a) * 0.75, ez = Math.sin(a) * 0.75, top = y + 1 + R() * 1.2; parts.push(limb([Math.cos(a) * 0.15, y, Math.sin(a) * 0.15], [ex, y + 0.15, ez], 0.14, 0.14, g, 7), limb([ex, y + 0.05, ez], [ex, top, ez], 0.14, 0.12, g, 7), blob(0.13, top, 1, 0.8, g, s + i, 0).translate(ex, 0, ez)); }
     return merge(parts); },
   palmetto: s => merge([blades(18, 1.0, 0.22, 0.9, "#5c8a3e", s, 1.2), blades(8, 1.25, 0.18, 0.35, "#6a9a48", s + 1, 1.2)]),
-  snag: s => { const R = rnd(s + 6), H = 4.5 + R() * 2.5, c = "#8d877c", parts = [limb([0, 0, 0], [0.15, H, 0.1], 0.2, 0.05, c, 6)]; for (let i = 0; i < 5; i++) { const a = R() * 6.28, y = H * (0.35 + R() * 0.5), l = 0.5 + R() * 0.9; parts.push(limb([0.05, y, 0.03], [Math.cos(a) * l, y + l * 0.35, Math.sin(a) * l], 0.05, 0.012, c, 4)); } return merge(parts); },
   // ground cover: instance colour carries the shade
   tuft: s => merge([blades(10, 0.46, 0.075, 0.5, "#ffffff", s), blades(7, 0.32, 0.07, 0.9, "#e0e0e0", s + 1).translate(0.24, 0, 0.1), blades(7, 0.36, 0.07, 0.8, "#eeeeee", s + 2).translate(-0.14, 0, 0.26)]),
   reed: s => blades(12, 1.05, 0.05, 0.22, "#ffffff", s),
@@ -362,6 +454,7 @@ const TREES = {
   stone: s => stone(s)
 };
 const LEAF = { oak: 0, bush: 0, manzanita: 0, rabbitbrush: 2, sage: 2, aspen: 2, pine: 3, stonepine: 3, pinyon: 3, juniper: 3, spruce: 1, fir: 1 };
+const TREE_VARIANTS = 6;
 const SMALL = { sage: 1, rabbitbrush: 1, bush: 1, manzanita: 1, yucca: 1, pricklypear: 1, palmetto: 1, tuft: 1, reed: 1, stone: 1, fern: 1, clump: 1, log: 1 };
 // what grows where: [type, share, trunk radius for bumping into (0 = drive through), scale]
 const MIX = {
@@ -384,15 +477,7 @@ const WOODS = { forest: { 0: [0.5, "fern", "clump", "log"], 5: [0.9, "clump", "t
 const FLAT = { stone: 1, log: 1 };      // cover the wind does not move
 const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 // A street tree for the cities: a clear trunk a rig's roof passes under, limbs forking out, a tall crown of leaf sprays.
-function streetTree(s) {
-  const R = rnd(s + 11), bark = "#4a3a2c", top = 3.1 + R() * 0.5, parts = [limb([0, 0, 0], [0.06, top, 0.03], 0.21, 0.14, bark, 7)], greens = ["#4a8438", "#579242", "#417833", "#3c7031", "#629c47"];
-  for (let i = 0; i < 5; i++) {
-    const a = i * 1.257 + R() * 0.6, r = 1.15 + R() * 0.6, y = top + 1.5 + R() * 1.4, x = Math.cos(a) * r, z = Math.sin(a) * r;
-    parts.push(limb([0.06, top - 0.25, 0.03], [x * 0.8, y - 0.35, z * 0.8], 0.1, 0.045, bark, 4), blob(1.2 + R() * 0.35, y, 1.05, 0.85, greens[i], s + i).translate(x, 0, z));
-  }
-  parts.push(blob(1.55, top + 3.1, 1.0, 0.85, greens[(s + 1) % 5], s + 7), blob(1.15, top + 4.1, 1.0, 0.75, greens[4], s + 8).translate(0.3, 0, -0.2));
-  return merge(parts);
-}
+function streetTree(s) { return crown(s, "street"); }
 // What a city needs to draw its trees like a trail's: three shapes, near and far versions, and the leaf materials.
 export function cityTrees(time) {
   const make = (v, low) => { LOW = low; CELL = 0; const g = streetTree(v * 17 + 3); LOW = false; CELL = -1; if (!g.attributes.luv) g.setAttribute("luv", new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2).fill(-1), 2)); return g; };
@@ -455,12 +540,6 @@ function palm(seed) {
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
   return merge([...parts, g]);
 }
-// a stone pine: a bare leaning trunk that forks high up under a flat umbrella
-function stonePine(seed) {
-  const R = rnd(seed), H = 7.5 + R(), parts = [limb([0, 0, 0], [0.35, H * 0.62, 0.1], 0.27, 0.19, "#6b5545", 7)];
-  for (let i = 0; i < 6; i++) { const a = i * 1.047 + R() * 0.5, r = 1.7 + R() * 0.8, x = 0.35 + Math.cos(a) * r, z = 0.1 + Math.sin(a) * r; parts.push(limb([0.35, H * 0.6, 0.1], [x * 0.85, H * 0.9, z * 0.85], 0.12, 0.05, "#6b5545", 4), blob(1.35 + R() * 0.3, H, 1.1, 0.5, i % 2 ? "#4a6e35" : "#557a3c", seed + i).translate(x, 0, z)); }
-  parts.push(blob(1.8, H + 0.35, 1.1, 0.5, "#5c8240", seed + 8)); return merge(parts);
-}
 export function townTrees(time) {
   const make = (type, seed, low) => { LOW = low; CELL = type in LEAF ? LEAF[type] : -1; const g = type === "palm" ? palm(seed) : TREES[type](seed); LOW = false; CELL = -1; if (!g.attributes.luv) g.setAttribute("luv", new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2).fill(-1), 2)); return g; };
   return { kinds: ["palm", "oak", "stonepine"].map((k, i) => ({ near: make(k, 11 + i * 17, false), far: make(k, 11 + i * 17, true) })), mat: swayMaterial(0.0035, time), depth: leafDepth() };
@@ -493,7 +572,11 @@ export class Forest {
       if (sl > 0.8) continue;
       let acc = 0, k = 0; for (; k < this.mix.length - 1; k++) { acc += this.mix[k][1]; if (pick < acc) break; }
       const m = this.mix[k], warm = 0.94 + ((px * 7.3 + pz * 3.1) % 1) * 0.12;
-      put(m[0], (i + j * 3) % 3, x0 + px, h - 0.08, z0 + pz, sc * m[3], rot, tint * warm, tint, tint * (2 - warm) * 0.96);
+      // Keep at most three batches per species. Rotate the selection across
+      // tiles without consuming any draws from the placement RNG.
+      const v = (i + j * 3) % 3;
+      const shape = SMALL[m[0]] ? v : (v + Math.abs(tile.tx * 31 + tile.tz * 17)) % TREE_VARIANTS;
+      put(m[0], shape, x0 + px, h - 0.08, z0 + pz, sc * m[3], rot, tint * warm, tint, tint * (2 - warm) * 0.96);
       if (m[2]) trunks.push(x0 + px, z0 + pz, m[2] * sc);
     }
     // ground cover between them, kept off the driven line
