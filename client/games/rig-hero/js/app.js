@@ -90,7 +90,7 @@ class App {
     }
     // The sharpest the picture is drawn on each setting, and how much sharper it gets when the rig is going slowly and
     // the device has shown it has room (resExtra, 0 to 1, from js/pace.js)
-    const q = this.settings.quality, cap = (q === "low" ? 1 : q === "high" ? 2 : 1.5) + (q === "low" ? 0.25 : q === "high" ? 0.5 : 0.5) * (this.resExtra || 0);
+    const w = this._box[0], h = this._box[1], q = this.settings.quality, cap = (q === "low" ? 1 : q === "high" ? 2 : 1.5) + (q === "low" ? 0.25 : q === "high" ? 0.5 : 0.5) * (this.resExtra || 0);
     if (!w || !h) this._box = null;
     // resScale: js/pace.js draws fewer pixels on a device that cannot keep up
     const pr = Math.min(window.devicePixelRatio || 1, cap) * (this.resScale || 1), key = w + "x" + h + "@" + pr;
