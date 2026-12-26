@@ -109,6 +109,11 @@ export class TerrainView {
   constructor(scene, world, colorImg, photos = true) {
     this.scene = scene; this.world = world; this.meta = world.meta;
     this.pal = PALETTES[this.meta.biome] || PALETTES.forest;
+    // A mountain road baked with a graded summer picture (`paved.summer`): the ground takes nearly all its hue and its
+    // light and dark from that picture, so meadows, scree, rock ribs and old snow show as they lie, near and far.
+    if (this.meta.paved && this.meta.paved.summer) { const c = this.pal.cls.slice(); c[GRASS] = L(112, 150, 64); c[ROCK] = L(150, 148, 142); c[DIRT] = L(120, 116, 86); this.pal = { ...this.pal, cls: c, tint: 0.92, direct: 0.85, cliff: L(104, 103, 100) }; }
+    // A road whose ground takes its colour from the satellite picture as it is (`paved.picture`: how much of it)
+    if (this.meta.paved && this.meta.paved.picture) this.pal = { ...this.pal, tint: 0.92, direct: this.meta.paved.picture };
     if (this.meta.paved && this.meta.paved.street) {      // where the town is: a circle round the lap, with room for its edges
       const P = this.meta.path; let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
       for (const q of P) { x0 = Math.min(x0, q[0] / 10); x1 = Math.max(x1, q[0] / 10); z0 = Math.min(z0, q[1] / 10); z1 = Math.max(z1, q[1] / 10); }
@@ -339,8 +344,9 @@ export class TerrainView {
     let r = c[0], g = c[1], b = c[2];
     if (cls !== MUD && cls !== SNOW && cls !== BED && this._sat(x, z)) {
       const t = this._tint, m = this.cmean, k = p.tint * (cls === GRAVEL ? 0.5 : 1);
+      if (p.direct && cls !== ASPHALT) { const q = p.direct * (cls === GRAVEL ? 0.45 : 1); r += (t[0] - r) * q; g += (t[1] - g) * q; b += (t[2] - b) * q; } else {
       // keep the class's own brightness, borrow the picture's hue and its light-and-dark
-      r *= 1 + k * (Math.min(2.2, t[0] / m[0]) - 1); g *= 1 + k * (Math.min(2.2, t[1] / m[1]) - 1); b *= 1 + k * (Math.min(2.2, t[2] / m[2]) - 1);
+      r *= 1 + k * (Math.min(2.2, t[0] / m[0]) - 1); g *= 1 + k * (Math.min(2.2, t[1] / m[1]) - 1); b *= 1 + k * (Math.min(2.2, t[2] / m[2]) - 1); }
     }
     if (slopeY < 0.72 && cls !== SNOW) { const k = Math.min(1, (0.72 - slopeY) * 4) * 0.6; r += (p.cliff[0] - r) * k; g += (p.cliff[1] - g) * k; b += (p.cliff[2] - b) * k; }
     const n = 0.9 + 0.2 * vnoise(x * 0.13, z * 0.13) + (coarse ? 0 : 0.08 * (vnoise(x * 0.9, z * 0.9) - 0.5));
@@ -393,14 +399,18 @@ export class TerrainView {
   }
 
   _coarseColor(col, o, x, z, y, ny, mat, elevSnow) {
-    const cls = ny < 0.8 ? ROCK : (this.meta.biome === "slickrock" ? (ny < 0.985 ? ROCK : SAND) : DIRT);
+    let cls = ny < 0.8 ? ROCK : (this.meta.biome === "slickrock" ? (ny < 0.985 ? ROCK : SAND) : DIRT);
+    // above a mountain road's tree line (`paved.treeline`, m) the far ground is grass with no woods painted on it
+    const TL = this.meta.paved && this.meta.paved.treeline, high = TL ? Math.min(1, Math.max(0, (this.world.coarse(x, z) - TL[0]) / (TL[1] - TL[0]))) : 0;
+    if (high > 0.5 && this._sat(x, z)) { const t = this._tint; cls = Math.min(t[0], t[1], t[2]) > 0.62 ? SNOW : t[1] > t[0] * 1.1 && ny > 0.62 ? GRASS : cls === DIRT ? (t[1] > t[0] * 1.04 ? GRASS : ROCK) : cls; }
+    else if (high > 0.5 && cls === DIRT) cls = GRASS;
     if (!this._sat(x, z) && cls !== ROCK) {
       // beyond the picture: the landscape's far colour
       const p = this.pal, n = 0.85 + 0.3 * vnoise(x * 0.004, z * 0.004);
       const k = Math.min(1, Math.max(0, (0.8 - ny) * 3));
       col[o] = (p.far[0] + (p.cliff[0] - p.far[0]) * k) * n; col[o + 1] = (p.far[1] + (p.cliff[1] - p.far[1]) * k) * n; col[o + 2] = (p.far[2] + (p.cliff[2] - p.far[2]) * k) * n;
     } else this._shade(col, o, x, z, cls, 0, ny, 1, true);
-    const i4 = o / 3 * 4; mat[i4] = cls === ROCK ? 200 : 60; mat[i4 + 1] = cls === SAND ? 200 : 40; mat[i4 + 2] = 0; mat[i4 + 3] = 0;
+    const i4 = o / 3 * 4; mat[i4] = cls === ROCK ? 200 : 60; mat[i4 + 1] = cls === SAND ? 200 : 40; mat[i4 + 2] = 0; mat[i4 + 3] = high * 255;
   }
 
   // A sheet of ground as several meshes that share its points, so the parts of it outside the view are not drawn
@@ -537,6 +547,14 @@ export class TerrainView {
     const mm = MAT[ROCK], kk = KLS[ROCK], i4 = k * 4;
     for (let c = 0; c < 4; c++) kls[i4 + c] = kk[c] * 255;
     mat[i4] = mm[0] * 255; mat[i4 + 1] = mm[1] * 255; mat[i4 + 2] = mm[2] * 255; mat[i4 + 3] = tread * 255;
+  }
+
+  // The same for any kind of ground (a surface class): the roof over a bored tunnel is drawn as the mountain round it.
+  shadeAs(cls, col, mat, kls, k, x, z, ny, ao) {
+    this._shade(col, k * 3, x, z, cls, 0, ny, ao, false);
+    const mm = MAT[cls], kk = KLS[cls], i4 = k * 4;
+    for (let c = 0; c < 4; c++) kls[i4 + c] = kk[c] * 255;
+    mat[i4] = mm[0] * 255; mat[i4 + 1] = mm[1] * 255; mat[i4 + 2] = mm[2] * 255; mat[i4 + 3] = 0;
   }
 
   // The same, for a point that is only part bare rock (bare 0 to 1): the rest is whatever ground the shape stands in

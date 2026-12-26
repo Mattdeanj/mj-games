@@ -444,7 +444,7 @@ frame rate or memory measurements were taken.
 - `js/convoy.js`: a second rig the computer drives (`?convoy=<rig id>` or the "Convoy rig" picker on the rig screen, saved as `save.convoy`). It follows about 11 m behind, or leads about 13 m ahead after the Convoy key (J). It escalates 4L, lockers, sway bar and tire pressure when stuck, and is set back near the player if it rolls or falls far behind. The two rigs push apart when close; they do not truly collide.
 - Tow strap (Strap key, U): both rigs stopped within `STRAP_REACH` (12 m). The rig in front pulls. It is a second tether in `physics.js` beside the winch (`veh.strap`), with no reel.
 - Winch: the Winch key enters aim mode and the next tap on the ground (3 to 30 m from the hook, ahead or behind) sets the anchor (`game._aimAt`). It takes up line with throttle; Pull in (Z) sets `winch.auto` and reels with no throttle.
-- Checked with a headless script only (follow, lead, strap both ways, tap to hook, pull in); there is no test file for it yet.
+- Check: `node tests/convoy.mjs`. How it drives now: "A convoy rig that keeps up" below.
 
 ## Recovery jobs (`js/recovery-jobs.js`; owner, 2026-12-24: "recovery jobs sounds like fun. Let's have that be a game mode")
 
@@ -995,10 +995,30 @@ file, in the form `bake.py` writes a surveyed trail, and adds its line to `data/
   circuits' top speed. `meta.play.spots` is the Go to list; a spot with `ex`, `ez` is an obstacle, conquered by driving
   from its start to its end without Set upright (kept in the logbook under `p1`). Laps of the oval are timed from the
   line while the rig stays on the road; the best per rig is `save.playLap`.
+- **Devil's Backbone** (hourly run 19, 2026-12-25, on the same ask): a 226 m rock trail north of the oval, through a timber gate and
+  up to a flag. `BACK` and `SPINE` in `tools/rig-hero/playground.mjs` place it; `BACK=1.1,1,1,1` with `OUT=<folder>` builds other
+  sizes to try without touching the game's data. Four obstacles in a row, each its own place on the Go to list. Five starting lines:
+
+  | | rating | 35s locked | built, 40s | Grave Digger |
+  |---|---|---|---|---|
+  | Knucklebuster (three ledges, 127 to 147 cm) | 7 | 0 | 0 | 5 |
+  | The Rack (cross-axle holes, then a ledge) | 7 | 0 | 0 | 5 |
+  | Giant's Marbles (120 boulders, 0.67 to 1.7 m) | 7 | 0 | 0 | 5 |
+  | The Throne (9 m up, three ledges, 145 to 160 cm) | 8 | 0 | 0 | 4 |
+
+  Resized 2026-12-25 (hourly run 31): the better test driver (three looks a metre) had got locked 35s up The Throne 4 times in 5 and
+  The Rack 2, and 40s up all four at least once. Over 11 starting lines each, 40s now get up once in 44 tries. The Throne was
+  15 m up 27 degrees: a slope like that stops Grave Digger before it stops 40s, whatever the ledges, so it is now a gentler slope
+  with taller ledges, 10 m apart so that its long wheelbase has room. Ratings: 6 beats 40s or leaves it to luck, 7 and
+  8 stop them every time; every one must go for Grave Digger at least 4 times in 5, so nothing there is impossible. New challenge:
+  all four on Devil's Backbone.
 - **Past the trail scale** (owner, 2026-12-25: "The playground should have trails and stuff that is past 5 in difficulty").
   The wheel and axle physics (PR 33) made crawling harder and the sizes were left alone, so Widowmaker and Stairway are now
   rated 6: a built Wrangler on 40s gets up them 0 and 3 times in 5, Grave Digger 5 in 5 (Widowmaker also goes on 66s). Big
   Kahuna wants sand tires. Do not shrink the Playground when the trails are regraded. The figures below are from before.
+- **Three older rocks made taller** (the owner said yes, 2026-12-25 15:48): with the better test driver, 40s got up Widowmaker and
+  Stairway (both 6) every time and locked 35s got up The Vise (5) every time. Ledges are now 20%, 10% and 15% taller. Over 11 lines:
+  35s none at any of them; 40s 2 at Widowmaker, 3 at Stairway, 11 at The Vise; Grave Digger 11 at each. `tests/playground.mjs` passes.
 - How hard it is, and how that is checked (regraded 2026-12-24 evening): `node tests/playground.mjs` ("Playground check
   passed.", 45 s) drives every obstacle. A stock Jimny on open diffs gets through 4 of 13, a built Wrangler 11 of 13 (it
   wants a snorkel for Gator Hole and a full-pedal run for Avalanche Chute). The five fives, all rock, follow the owner's
@@ -1827,7 +1847,7 @@ climb is back to 82 m and the ledge test is 1 of 32 for the Jimny.
 
 The garage's tyre scale ends in 66 in, Grave Digger's size (`TIRE_SIZES` in `js/rigs.js`; gear id `tire-66`). On a rig not built
 round them (`Vehicle.monster`): the track goes out until the tyres stand clear of the body (body width plus a tyre 36% as wide
-as it is tall, `MONSTER_W`), the axle and belly rise by the change in radius, the set weighs 9 kg more per inch like any size,
+as it is tall, `MONSTER_W`), the axle and belly rise by the change in radius, the set weighs what four such tyres weigh (`tyreMass`, below),
 and the axles are geared for the tyres so the rig pushes as hard as it would on 40s (my choice: without it a Jimny could not
 pull them; Grave Digger itself runs 21.8:1). The model draws its wheels at the physics' wheel positions, so it follows; the
 axles are shown heavier and in black on every rig, an open-wheel front included (`js/gear-looks.js`).
@@ -1924,7 +1944,7 @@ real one. Nobody has listened to it yet.
 
 The garage's tyre scale ends in 66 in, Grave Digger's size (`TIRE_SIZES` in `js/rigs.js`; gear id `tire-66`). On a rig not built
 round them (`Vehicle.monster`): the track goes out until the tyres stand clear of the body (body width plus a tyre 36% as wide
-as it is tall, `MONSTER_W`), the axle and belly rise by the change in radius, the set weighs 9 kg more per inch like any size,
+as it is tall, `MONSTER_W`), the axle and belly rise by the change in radius, the set weighs what four such tyres weigh (`tyreMass`, below),
 and the axles are geared for the tyres so the rig pushes as hard as it would on 40s (my choice: without it a Jimny could not
 pull them; Grave Digger itself runs 21.8:1). The model draws its wheels at the physics' wheel positions, so it follows; the
 axles are shown heavier and in black on every rig, an open-wheel front included (`js/gear-looks.js`).
@@ -2154,6 +2174,139 @@ A circuit through a town, so it needed things the two country circuits do not: `
   road; Le Mans in the GT3 RS still laps clean.
 - Not there: grandstands, the pit building and pit lane, the chapel, kerbs as the real ones are, the real street
   widths, traffic furniture. Building looks are the circuits' plain windowed blocks. Not seen on a real phone.
+## Transfăgărășan (trail `k6`; owner, 2026-12-25: "I'd rather do Transfăgărășan")
+
+Romania's DN7C over the Făgăraș mountains, as a road to drive from end to end: 29.8 km (18.5 miles) from the Bâlea valley
+up the north side past Bâlea Cascadă, the hairpins under Bâlea Lac, through the summit tunnel and down the Capra valley
+to Piscu Negru. It is listed under More with the circuits, but it is a public road, not a lap: `road` and `open` in
+`tracks.json` (the bake calls it a mountain road; `meta.paved.loop` is false, `meta.paved.road` true).
+
+- **The line** (`tools/rig-hero/transfagarasan.py`, which writes the `k6` entry): OpenStreetMap's ways with ref DN7C
+  joined north to south. The same file takes the named places (`PARTS`: all the map's own except "Bâlea hairpins" and
+  "Bâlea valley", which are mine), the stretches the map marks as tunnel or covered, the lakes, the buildings within
+  170 m and the cable car from Bâlea Cascadă to Bâlea Lac.
+- **Heights** are the open elevation tiles, about 30 m detail here. On a mountainside that puts a hand-drawn line on
+  the leg above or below wherever the road doubles back, so `pass` makes the bake fit the nearest profile that climbs
+  all the way to the top and falls all the way down, eases it over 60 m and holds it to 9.5% (`max_grade`): 977 m of
+  climb, top at 2,052 m (the pass is 2,042 m on the map). The bends and the climb are real; the cuttings and banks
+  beside the road are the bake's, not surveyed.
+- **The summit tunnel is bored through the mountain.** A covered stretch with more than 7 m of ground over it keeps
+  the mountain's own shape; the road runs in a slot 21 m wide (wide enough that the lining hides the slot's sides even
+  where the ground is drawn at 4 m steps). `meta.paved.bores` holds five heights across at each path point, and
+  `Track._lid` lays the mountain's surface back over the slot as the ground itself (`TerrainView.shadeAs`) with a rock
+  face round each mouth. The coarse ground has no slot (`nat_tiles` in the bake), so the roof is only shown within
+  760 m. `World._boreY` gives the road's height in a bore while the close-up ground is still loading, so nothing is set
+  down on top of the mountain. Four stretches are bored (the 895 m Bâlea tunnel and three short ones); the other
+  thirteen (snow sheds, short cuttings) are linings standing in an open cutting. Linings are `Track._tunnel`, as at Monaco.
+- **Barriers** (`meta.paved.rails`, one digit per path point: 1 left, 2 right): only on a side where the land 12 m out
+  lies more than 2 m below the road, and both sides under cover. `Game._rails` holds a rig only where there is one.
+  A rule, not the real barriers.
+- **Hairpins and loading**: a square of ground here is passed by several legs of the road. For a `road` the bake sorts
+  squares by the first leg that needs them and writes every stretch that passes a pack (`ss`); `World.want` reads it.
+- **Tree line** (`treeline`: 1,600 to 1,780 m, a round figure for these mountains, not mapped): no forest above it,
+  grass where the satellite sees growth, and the far ground is grass without painted woods (`_coarseColor`).
+- **Lacul Bâlea** and three small lakes: the mapped shore, level water (`Track._lakes`), the bed 1.6 m under it. Driving
+  in gets no wading physics. **Cabins**: the map's footprints, heights by rule, with the circuits' windowed walls
+  (`Track._side`). **Cable car**: the mapped line and pylons; pylon height, rope sag and the two cabins are a rule.
+- No kerbs, no start line; a dashed centre line. No traffic.
+- Rebuild: `RH_CACHE=~/rh-data python3 tools/rig-hero/transfagarasan.py && RH_CACHE=~/rh-data python3 tools/rig-hero/bake.py k6 &&
+  node tools/rig-hero/catalog.mjs` (pip: `shapely` too).
+- Check: `node client/games/rig-hero/tests/lap.mjs k6 jeep-wrangler-jl 5 lap 2600` drives it end to end (the last figure is
+  the seconds allowed): 25 min 50 s, never off the road, 59 barrier touches by a simple driver.
+- Not right: the waterfalls (Cascada Bâlea, Cascada Capra) are names only; the viaducts are banks, not bridges; the
+  snow sheds are closed boxes, not open-sided; buildings look like the circuits' blocks; a rig that leaves the road
+  beside a shed can end up outside its barrier (Back to trail); the lakes are not solid water; not seen on a real phone.
+
+### Graphics pass and the map (owner, 2026-12-25: "We need the improved graphics now", with two photos; and "you don't have a map like we did for the playground and cities to fast travel places. Make sure you add that here and on similar builds in the future")
+
+- **Standing rule: every new place (a road, a city, a track, a playground) ships with the fast-travel map.** For a
+  road that is `js/road-map.js` (`RoadMap`), made by `game.js` for any trail whose `paved.road` is set: the Map key
+  in the rig controls (Q on a keyboard) shows the trail's satellite picture with the road drawn on it, a dot and a
+  name where each named stretch begins, the lakes and the rig. A tap on a dot goes to the start of that stretch; a tap
+  anywhere near the road goes to the nearest point of the road. The ground there is fetched first (`world.want`), a
+  jump forward marks the run as skipped (no time), and `secNext` is set so the stretch names carry on from there.
+- **The picture is graded, and the ground takes its colour straight from it.** The only clear Sentinel pass is late
+  August: brown, and deep in shadow. Its near-infrared reads full everywhere (NDVI 0.999), so greenness is measured
+  from the picture's own colours (excess green). `summer` in the trail's entry makes the bake repaint the picture:
+  growth goes meadow green, bare ground and faces too steep to hold turf go streaked grey rock, the woods below the
+  tree line stay dark, and above 1,950 m the north-facing hollows keep old snow (placed by rule, not seen). The game
+  then mixes 85% of that picture into the ground colour (`direct` in the palette, `terrain-view.js`) instead of only
+  tinting by it, near and far. Old snow is also the SNOW surface in the near ground, but never within 30 m of the road.
+- `crags` (metres) adds ridged noise to the coarse ground's heights away from the road, so the 30 m survey's round
+  hills get ribs. It does not touch the ground within 60 m of the road.
+- **The road**: pale sun-bleached asphalt; where the first build had steel rails there is now a stone parapet 0.75 m
+  high whose outer face runs 3.4 m down the bank as the retaining wall (`stone` in `track.js`). The barrier the rig
+  hits is where it was (`_rails`), so nothing about the driving changed.
+- **Bâlea Lac**: the mapped buildings are cabins with pale walls on a stone foot and steep red roofs (`_side`, when
+  the trail is a road); the lake is the teal of the photo.
+- **Streams** (owner, 2026-12-25: "Go ahead and build all that stuff now"): `transfagarasan.py` takes every mapped
+  stream and river within 500 m of the road (`streams`); the bake keeps the stretches clear of the road's banks and
+  writes a point every 1.5 m with the ground's height (`paved.streams`); `Track._streams` lays a soft-edged ribbon
+  of water down each, teal where it runs quietly, whiter where it runs steep, with a picture that slides downstream
+  (still under `prefers-reduced-motion`). Looks only: there is no wading.
+- **The two named waterfalls** (owner, same day, of the first try: "Double check your waterfall, looks a little off").
+  The first try only whitened the steepest stretch of a stream: a flat white board on a slope, and not where the
+  map puts Cascada Bâlea. Now the mapped waterfall nodes are used (`falls`): at each, the bake gathers the stream's
+  drop over 80 m into one rock step (`fall_shift`: 34 m at Cascada Bâlea, 39 m at Cascada Capra; the real Bâlea
+  fall is 60 m), moved up the stream where needed to stand 55 m clear of the road, and paints the step as wet rock.
+  `Track._falls` hangs three ragged veils of falling water over it, narrow at the lip and spreading as they drop,
+  with a foam pool and standing spray at the foot. The step is a rule: the 30 m survey shows only a slope there.
+  The water lies a hand's breadth off the rock (owner: "This one appears to float above rock": the first veils
+  leaned up to 6 m out, and their heights came from `natural()`, which by then counted the step twice). Anything
+  laid on the ground after the tiles are made (streams, falls, bridge walls) is measured with `ground_at`, the
+  finished close-up ground. A stream's ribbon stops short of a fall's lip and starts again below its pool.
+  Seen from far off, on the coarse ground, the step is a slope and the lower half of the water is hidden by it.
+- **Viaducts**: the map's bridges on DN7C (`bridge`, 28 on this stretch). The 30 m survey cannot see the gully under
+  a bridge, so the bake cuts one by rule: down to 6 m under the deck mid-span, fading out 45 m either side of the
+  road (`gully`). The bank under the deck stands as a wall, both sides get a parapet, and `Track._spans` faces each
+  side that has a drop with a painted stone arcade (`paved.spans`: the gully floor's height each side). A mapped
+  bridge where the land stands above the road is left as plain road (20 of the 28 are built). The deck is still
+  solid ground: nothing drives under it.
+- **Boulders** (`boulders` in the entry, the number tried): the game's ordinary solid rocks, scattered beside the
+  road by rule, thick on bare rock and scree, a few in the high meadows and woods, none within 4.5 m of the road's
+  edge on any leg, under cover, on a bridge or by a building (2,732 placed).
+- Not done: people and parked cars at the top, spray at the falls, snow sheds as open galleries. The crag faces
+  are colour, coarse shape and boulders: there are no modelled cliffs.
+
+## Pikes Peak, race day (trail `k7`; owner, 2026-12-25: "let's go ahead and do Pikes Peak as it's set up on race day")
+
+The Pikes Peak Highway as the hill climb uses it: from the start line at Mile 7 (9,390 ft) to the summit (14,115 ft).
+The real course is 12.42 miles with 156 turns; ours measures 12.45 miles, starts at 9,385 ft and finishes at 14,097 ft.
+It is listed under More, difficulty 4, with 230 m of pit road below the start line and a short run-out past the finish.
+
+- **The line** (`tools/rig-hero/pikes-peak.py`, which writes the `k7` entry): OpenStreetMap's ways named "Pikes Peak
+  Highway", walked from the toll road to the summit. The same file takes the lakes, the three mapped buildings (Glen
+  Cove's two and the Summit Visitor Center), eight car parks, the map's mile markers and the cog railway's last stretch.
+- **The road's height** is surveyed, not smoothed from coarse tiles: `survey` in `tracks.json` makes the bake follow the
+  USGS 1 m lidar along the centre line (all of this trail is covered). Grades: 7.1% mean, 16.5% at most.
+- **The ground's colour** is the Sentinel-2 summer picture (29 July 2024) used directly (`picture`), so it goes from
+  forest to tundra to bare granite where the mountain does. Tree line 3,480 to 3,650 m.
+- **The names** (`PARTS`): the organisers' course reference points in their published order. Those the map also names
+  are placed from the map; the rest are placed by the road's shape or in order between their neighbours, and the file
+  says which is which. The start line is placed to within about 100 m.
+- **Race day** (`js/raceday.js`, data in `meta.paved.raceday`): built a 100 m stretch at a time once the ground is in,
+  and taken out again when it is 900 m behind. From the organisers' spectator guides: the pits and paddock below the
+  start line, a big screen there, portable toilets, metal crowd fencing, hay bales, and the seven spectator areas
+  (Pits/Turn 1, 9 Mile, Halfway Picnic Grounds, Ski Area, Glen Cove, Cove Creek, Devils Playground). By rule: where each
+  canopy, car, person, fence panel and bale stands; bales go two high round the outside of every bend tighter than 38 m
+  that has a barrier; a marshal with a yellow flag and two cones stands at every reference point; mapped car parks are
+  full; the paved apron and finishers' cars between the road's end and the summit house. The arches' wording is ours.
+  The cars under the canopies are the city traffic models in race colours, not real race cars.
+- **Barriers** (`rails: "bends"`): steel guard rail only on the outside of bends under 70 m radius with a drop, and of
+  all bends under 38 m. Most of the real road has none either. The road has a double yellow centre line.
+- **The run** starts 4 m before the line (`meta.paved.start`) and ends at the summit arch (`meta.paved.finish`); the
+  result shows the course's length, not the whole road's. The Map key works as on any road, with every reference point.
+- **Fixed in the bake on the way**: trails without `summer` lost their colour picture altogether; Sentinel's offset is
+  now detected instead of assumed (greenness read 0.997 everywhere); the pit-lane name filter no longer drops real
+  place names with "Pit" in them on a road.
+- **Rebuild**: `RH_CACHE=~/rh-data python3 tools/rig-hero/pikes-peak.py && RH_CACHE=~/rh-data python3
+  tools/rig-hero/bake.py k7 && node tools/rig-hero/catalog.mjs` (the lidar index `idx1m.json` must be in the cache).
+- **Check**: `node tests/lap.mjs k7 jeep-wrangler-jl 5 lap 2600`: 20 min 6 s, top 68 mph, never off the road, no
+  barrier touches. The Transfăgărășan drives as before (72 touches before, 73 after).
+- **Not done**: opponents on the course (the race mode is separate work), crowd sound, timing splits by section, snow
+  banks, real race cars and sponsor banners, the cog railway below the top, grandstands. Car park edges are stepped.
+  Not seen on a real phone.
+
 ## Night wheeling (`js/night.js`; Matt, 2026-12-24: night "like something you decide to turn on", and one gear card, not three)
 
 - Night is the driver's switch: the Night key among the gear keys (0 on a keyboard), or the Playground's Go to list. Every
@@ -2342,3 +2495,319 @@ barriers more often (345 ticks against 119); cornering grip on flat tarmac is un
 little higher off the mound than before.
 Known and left alone: a rig with a roll cage parked across a slope past about 37 degrees is turned over by the cage
 logic (it did the same before).
+
+## Monster tyres that weigh what they weigh (hourly run 20, 2026-12-25)
+
+A rig on the garage's 66s rolled over on almost anything rough, and a Jimny or a Willys went over at full lock on flat asphalt. Cause: a
+66 in monster tyre on its wheel is about 290 kg, and the wheel physics already used that, but the rig as a whole gained only 9 kg an inch
+(303 kg on a Wrangler, not the 1,000 it should) and its resistance to rolling was the body's alone. Half the rig was missing from the sum.
+Now (`Vehicle.monster` only; every other tyre size is as it was, to the last digit): the set adds its real weight at axle height, which
+also brings the centre of gravity down (Wrangler 1.15 to 1.09 m), and the tyres out at the corners count toward `Ix`, `Iy` and `Iz`.
+
+| on 66s | before | after |
+|---|---|---|
+| Wrangler, six Playground obstacles, five lines each: made it / rolled over | 9 / 20 of 30 | 17 / 7 |
+| Jimny, the same | 0 / 30 | 14 / 6 |
+| Jimny, full lock at 25 mph on asphalt | rolls over | leans 4 degrees |
+| Willys, full lock at 40 mph | rolls over | leans 4 degrees |
+| Wrangler, a 30 cm bump under one side at 40 mph | leans 23 degrees | 7 |
+| Wrangler, 0 to 60 | 6.0 s | 6.8 s |
+| Jimny, 0 to 60 | 17 s | 26 s |
+
+What still goes over goes over backwards, on ledges taller than a metre: a short wheelbase with that much low gearing does.
+
+## Wheels that hopped on a smooth road (hourly run 21, 2026-12-25)
+
+The wheel physics of PR 33 (a hub with its own weight on a springy tyre) left the low, stiff cars shaking their own wheels off the road. On
+a smooth straight, one tyre or more was light or in the air 43 to 78% of the time on eight cars: 911 GT3 RS, Corvette ZR1X, RB1, Supra,
+Tesla Roadster, DeLorean, DB5 and Cherry Bomb. No off-road rig did it. Cause: `TYRE_SOAK` hides small quick wheel movement from the spring and
+the shock, so washboard does not reach the body. That was harmless while a wheel had no weight. With weight, the shock no longer saw the
+hub's shaking, and the 40 ms lag fed it. Now the quick part of a hub's movement is damped directly (`HOP_ZETA`), above `HOP_FROM`
+(7 m/s) only, so nothing done on an obstacle changes. Traction control on asphalt also cuts less while a tyre spins (`TC_BITE_ROAD`).
+
+| Le Mans straight | before PR 33 | with it | now |
+|---|---|---|---|
+| 911 GT3 RS, 60 mph to 0 | 32.6 m | 52.8 m | 33.0 m |
+| Corvette ZR1X, the same | 32.9 m | 57.4 m | 33.5 m |
+| RB1, the same | 29.5 m | 52.8 m | 31.7 m |
+| 911, full lock at 60 mph | 1.10 g | 0.51 g | 1.10 g |
+| 911, 0 to 60 | 3.0 s | 3.6 s | 3.2 s |
+| Wrangler, 0 to 60 | 4.8 s | 5.5 s | 5.3 s |
+
+What is left in 0 to 60 is the wheels' and engine's own inertia, which PR 33 meant to add. `tests/road-grip.mjs` drives every rig and fails if
+a tyre goes light. Ten rigs were also measured on a bump, washboard, gravel, sand, snow, mud and a 27 degree slope: PR 33 changed nothing
+there for the worse.
+
+## Full throttle in mud, sand and snow (hourly run 22, 2026-12-25)
+
+The second half of the check on PR 33's physics. A physics step costs 0.07 to 0.18 ms (0.04 to 0.12 before), the
+ruts kept are bounded, and handbrake turns are as they were. A Wrangler and a Jimny were then driven down all 23 trails
+end to end on the physics before and after. Most trails came out even; some got better (Wrangler: the Rubicon 9 resets to 3) and some worse (Wrangler on Black Bear Pass 17 to 27, Jimny on the Rubicon 5 to 22).
+Many of the new stops are inside graded obstacles, whose places and heights changed between the two as well, so those
+counts do not compare the physics alone. Fourteen of the stops were driven again on both
+physics, aired down in 4 low with both lockers in: half throttle gets through 12 of them (14 before PR 33) and full
+throttle 9 (10 before), so it is mostly the throttle that stops a rig, and holes that stay in the ground make it a little worse.
+
+Spinning tyres dig, and the terrain modes, which say they match the throttle to the ground, hardly did: Mud and Sand
+allowed as much wheelspin as Auto, Slippery about half. Now the right mode for the ground holds the tread to 1.5 m/s
+faster than the ground (`MODE_SPIN` in `js/physics.js`), on rigs that have traction control. 0.5 packed the tread with mud and 3
+still dug in. Every other case is untouched: Auto, Rock, a mode on ground it is not made for, trail control.
+
+`tests/terrain-modes.mjs`: full throttle through every stretch of mud, sand and snow on t9, t10, t21 and t25, three rigs:
+
+| | Auto | right mode, before | right mode, now |
+|---|---|---|---|
+| Snow, of 177 | 128 | 144 | 157 |
+| Mud, of 150 | 123 | 131 | 146 |
+
+On sand the modes make little difference (tried on every trail: 214 of 225 before, 216 now). The coach's hints now name the
+mode when tyres are digging, and if that is not to be had say to back up and come again on half throttle.
+
+## Hints that get you out (`js/coach.js`; hourly run 23, 2026-12-25)
+
+The hints a stuck rig gets ("Dig the tyres out", "Lock the rear axle") had never been followed to see whether they work. `tests/coach.mjs`
+does: a made-up player who knows nothing follows the middle of the trail with the gas held flat to 10 mph, touches no switch,
+and when stuck does exactly what the hint says, a second and a half after it shows. All 23 trails, default gear:
+
+| | Wrangler before | now | Jimny before | now |
+|---|---|---|---|---|
+| Stuck at | 1,198 places | 638 | 1,193 | 655 |
+| Not out after following the hints | 62 | 8 | 69 | 5 |
+| Took over 30 s | 226 | 47 | 282 | 62 |
+| Time at a place | 21 s | 14 s | 24 s | 15 s |
+| On its side | 27 | 26 | 29 | 27 |
+
+- Nearly every failure was the same: on soft ground the boards and the shovel came first, full throttle dug the tyres straight back in, and the
+  player was told to dig again, for ever. The terrain mode and airing down were never reached. Now what is free and lasting comes
+  first (terrain mode, then air), the boards and the shovel are called once each at a place, then 4 low and the lockers.
+- The coach remembers what it has said at this spot and forgets it 8 m on. It also notices a rig that slews about on one spot
+  without standing still; before, that one got no hint at all.
+- The order is in `advise()`. `COACH=<file> node tests/coach.mjs <rig> <trails>` tries another one; `V=1` lists every place.
+- Found on the way: the first picture can carry a time from before `start()` ran, so the game's clock began behind and the rig stood
+  dead on the gas until it caught up (0.6 s on the slow test machine; not measured on a phone). Time can no longer run backwards (`Game._frame`).
+
+## Hairpins (hourly run 24, 2026-12-25)
+
+The made-up player of `tests/coach.mjs` went off the edge at the same switchbacks on Black Bear Pass in every rig. All 126 hairpins on the 23 trails were then
+driven with a Wrangler, a Jimny and an F-150 Raptor R. Unlocked in 4H, 37, 26 and 45 were not made cleanly; with both lockers in, 123 or 124.
+
+- **Turn assist did next to nothing.** It let go whenever the pedal was off, so at 1.5 m/s the Wrangler's circle went from 10.2 m to 10.1. It now holds on for
+  0.6 s between dabs (`PIVOT_HOLD`) and the tail steps out further (`PIVOT_TAIL`): 7.0 m, Jimny 7.5 to 4.8, Raptor R 13.2 to 9.0, about a third less.
+  Fox News gives Ford's system about 40 percent.
+- **Down a steep grade in low range the wheel did nothing.** Engine braking could take all the grip the tyres had: on a 25% grade, dabbing the pedal at full
+  lock, the Wrangler had turned 2 degrees after 6 seconds. With the wheel held over on even ground (`held`), it leaves half the grip for turning (`EB_TURN`): 57 degrees in
+  8 m. Driving straight, up on rocks and in every short correction it is as before.
+- **A hint before each hairpin** (`hairpins()` and `beforeBend()` in `js/coach.js`): unlock, if a locker is in; otherwise, for a bend tight for this rig, turn assist, or
+  for a switchback too sharp to make in one go, swing wide or back up. Those two at most four times a drive. With the lockers left in the test driver makes 0 or 1 of 47 on
+  three trails; doing what the hint says, about 30. The rest are the switchbacks that turn 90 degrees in 4 m, which take a three-point turn in life too.
+- **The circle with the lockers in** (hourly run 32). It was 43 m for a Wrangler with both in, 10 m open. The scrub (`LOCK_SCRUB`) now gives way by `SCRUB_HELD` (0.9)
+  once the wheel is held hard over (`this.held`), and only within `SCRUB_TILT` of level: past 10 degrees of lean or climb nothing has changed, because there a locked rig
+  holds its line by the same force. Without that tilt limit 11 of 140 obstacles moved off their grade; with it 4, which were resized.
+
+  | circle, m | open | rear | front | both |
+  |---|---|---|---|---|
+  | Wrangler, before | 10.2 | 14.5 | 36.4 | 42.6 |
+  | Wrangler, now | 10.2 | 12.8 | 14.8 | 19.4 |
+  | Jimny, now | 7.5 | 9.6 | 11.3 | 15.8 |
+  | Raptor R, now | 13.2 | 16.3 | 19.2 | 24.9 |
+
+  A hairpin still wants the lockers out: with both left in the test driver makes none of 25 on Black Bear Pass, as before.
+- Check: `node tests/hairpins.mjs`.
+
+## A convoy rig that keeps up (`js/convoy.js`; hourly run 25, 2026-12-25)
+
+The computer's convoy rig had no test. `tests/convoy.mjs` runs it with the game's own code beside the test driver, following and leading, and counts what a player
+would mind: it is set back near you (on its side, or left behind), or it stands in your way for 20 seconds. All 23 trails, a stock Bronco behind and ahead of a Wrangler, 557 km:
+
+| | before | now |
+|---|---|---|
+| set back near you | 57 | 29 |
+| of those, on its side | 14 | 3 |
+| in your way for 20 s | 108 | 18 |
+| set back after you went over an edge yourself | 24 | 34 |
+
+A Jimny on the four hardest trails (101 km): 19 to 11 set back, 57 to 4 in your way.
+
+- **Stuck**, it now does what the hints call (`Coach` in `js/coach.js`), one thing at a time: terrain mode, air, low range, lockers, sway bar, digging, its winch, another line. Its winch line
+  is drawn (`line2` in `js/game.js`). After 16 tries at one place it is set back near you. The lockers come out again once it is past: before, it kept them in and ran wide at bends.
+- **It makes room** (`_makeWay`): back up or turn round towards it and it backs up the way it came. Backing up 15 m for another go at a ledge, you were stopped by its bumper after 7 m on two of three places;
+  now there are 5 m between the two.
+- **Bends** (`_bendSpeed`, `_look`): it slows ahead of a bend, aims nearer in a tight one, and uses turn assist. **Shelf roads** (`_shelf`): it keeps off the side where the ground falls away.
+- **You go over a drop**: following, it stays at the top (`_drop`) and carries on by the road once you are back on it (`_byRoad`); leading, it waits. Off the map over drivable ground it follows as before.
+- **Leading round a hairpin** it stopped with its full gap of trail ahead but a few metres from you in a straight line, and neither could move. The straight line now counts too.
+- Left over: Black Bear Pass and the last 5 km of t3, where it slides off the leaning road, are 16 of the 29. The test's own driver falls off Black Bear Pass about 20 times.
+
+## Shelf roads (`meta.shelf`, `World._shelfTile`; hourly run 26, 2026-12-25)
+The survey's 1 m grid rounds the edges of a road cut into a mountainside, so a 3 m road came out about 2 m wide, less than the
+track of a full size truck. `tools/rig-hero/shelves.mjs` finds those stretches and writes them into the trail file as `shelf`;
+as the ground loads, `js/world.js` presses a 3.2 m level bench into it, blended out within 7 m. The line's own rise and fall is
+the surveyed one. Left alone: slickrock, water, paved ground, and 24 m either side of a named obstacle (10 m moved the grades
+of Dynamite Boulder Field and Coyote Tilt). 11.2 km on 16 trails (Black Bear Pass since run 27). Rerun it after a re-bake or after an obstacle moves.
+
+| 15 trails, before and after | before | after |
+| --- | --- | --- |
+| Shelf stretches driven one by one by a simple driver (376, three rigs): over the edge or on its side | 77 | 31 |
+| 21 convoy drives on Holy Cross, t22, t7 and t3: your Back to trail | 52 | 33 |
+| The same drives: the convoy rig set back | 32 | 27 |
+
+Stretches where that driver just stops are about the same for the two bigger rigs (77 both times) and fewer for the Jimny (48 to 33).
+Check: `node tests/shelves.mjs`.
+
+Tried and left out:
+- Black Bear Pass (t9), until run 27 (next section). Your own resets fell there too (106 to 70 over five drives), but the convoy rig following in a Bronco was
+  left behind or tipped 13 times instead of 4, and `tests/convoy.mjs` failed. Having the convoy rig winch itself
+  back to the road did not help (100 set backs without, 105 with, over 27 drives).
+- Moving the trail line onto the turning pad at 113 switchbacks, which the mapped line cuts inside of. It took losses there from 187
+  to 165 of 756 tries, but every mark further along shifts, and about 1 in 12
+  obstacle grades flipped (why: see run 28, "Why obstacle grades flipped"). The obstacles themselves had not changed. The grades need a steadier test first. Note for whoever tries: distance
+  along the line is added up in 32 bits, which drifts 0.2 m over 20 km, so a tool must add it up the same way.
+
+## The convoy rig minds the edge (`Convoy._drift`; hourly run 27, 2026-12-25)
+It steered at a point about 6 m ahead on your track, which cuts the inside of a bend, and on a shelf road the inside can be the
+drop. On Black Bear Pass at 404 to 420 m it drifted from 0.3 to 2.6 m off the line with the wheel nearly straight, then slid down.
+Now, where the ground beside the road falls more than 0.7 m within 4 m on the side it has drifted to, it steers back from 0.4 m off
+the middle (`EDGE_FREE`, `EDGE_STEER`) and slows past 1 m. With that, Black Bear Pass gets the one lane bench too.
+
+| Bronco, Wrangler, Jimny, each following and leading | before | after |
+| --- | --- | --- |
+| Black Bear Pass, 6 drives: convoy rig set back, counting after you went over the edge | 89 | 57 |
+| The same drives: your Back to trail | 121 | 93 |
+| t10, t22, t7 and t3, 24 drives: convoy rig set back | 35 | 13 |
+
+`tests/convoy.mjs`: 7 set back in 101 km (10 before). Still open on Black Bear Pass: switchbacks and snow (near 1700, 7100, 10790,
+10950 and 12690 m), where the line cuts inside the turning pad.
+
+## Why obstacle grades flipped, and the ratings made true (hourly run 28; the owner said yes 2026-12-25 13:21 Denver)
+Run 26 put it down to test drives starting 2 mm off. That was wrong. The obstacles, ground and line were identical; the faults are
+in the test driver (`tests/driver.mjs`):
+- It judged the ground once per metre along the line, counted from the trailhead, so a ledge face could fall between two looks.
+  Moving the line anywhere earlier on the trail moved the looks. Fix: three looks per metre, keeping the worst.
+- With tyres spinning it eases to exactly 0.3 throttle, but only counted itself stuck above 0.3. It could sit spinning for two
+  minutes without locking the front or trying again, and that counted as "stops 35s". Fix: stuck counts from 0.2.
+With both fixed, 9 of the 10 fives checked go on locked 35s in at least one of six starts, and 36 of 84 obstacles on 9 trails are
+easier than their rating. The ratings were made true by height alone: 51 of 140 obstacles taller, 9 lower, by a tenth in the
+middle. 20 ratings changed (five up, fifteen down), 10 obstacles are fives, and all 140 hold (`tests/obstacles.mjs`).
+Shipped with it: `tools/rig-hero/hairpin-line.mjs` moves the trail's line onto the turning pad at 113 switchbacks, where the
+mapped line cut across the inside. After a new bake the order is hairpin-line, seam-fix (no lidar), shelves, obstacles-grade.
+
+## Even pavement (`World._roadTile`, `World._evenTile`; hourly run 29, 2026-12-25)
+
+Found by driving five rigs down the first 3.5 km of the Transfăgărășan at 0.4, 0.6 and 0.8 g in the bends: tyres went light
+on a road that should be smooth, and cars left it in bends they have the grip for. Both causes were in the ground, not the rigs.
+
+- **A jolt every 128 m.** `bake.py` evens the tread of coarse ground tile by tile with a blur that mirrors the ground at
+  the tile's edge. On a slope that mirror is a crease, so the middle 5 m of the road got a step of up to 1.5 m times the
+  grade wherever the line went from one tile to the next: up to 27 cm on the Nordschleife (32 over 10 cm), 14 cm at Monaco,
+  13 cm on the Transfăgărășan (40), 31 cm on Dickey Bell Trail (25 of its 49 edges). Trails with lidar never had it.
+- **Steps of 2 cm.** Heights are stored in 2 cm steps, 1 m apart: a washboard under a stiff tyre at 40 mph.
+- `_roadTile` lays a track's road on its line's own profile (`paved.y`, evened within its rounding) as far as 1 m past the
+  edges. `_evenTile` finds the evenest ground that would have been stored as the same numbers (never more than 1 cm off),
+  on every paved place, the cities too. About 3 ms a tile, inside the loader's time slices. Trails are not touched.
+- `tools/rig-hero/seam-fix.py` takes the same jolts out of a baked trail; run once, on t24 (12 m either side of an
+  obstacle left alone, and all three still hold their grade). A new bake of a trail without lidar needs it too, until the
+  line in `bake.py` is changed (see the backlog).
+
+| | before | now |
+|---|---|---|
+| Tile edges with a jolt over 10 cm, four tracks | 74 | 0 |
+| Same, Dickey Bell Trail | 25 | 3 |
+| Two tyres light, 911 at 0.8 g, Transfăgărășan / Nordschleife | 3.2% / 4.8% | 0% / 0% |
+| Off the road, 911 / Supra at 0.8 g, Transfăgărășan | 4.7% / 4.4% | 0% / 0% |
+| Test lap of the Nordschleife, barrier touches | 211 | 45 |
+
+A stock Wrangler or Bronco still runs wide on the Transfăgărășan when asked for 0.6 g: that is the loose steering, as wanted.
+Check: `node tests/smooth-road.mjs`.
+
+## The convoy rig does not roll back (`js/convoy.js`; 2026-12-25)
+
+A trace of the convoy rig going over the edge at a Black Bear Pass switchback (10,790 m) showed it had not driven off: it ran
+its nose up the bank, lost way, and rolled backwards across the pad and over the drop with its foot lightly on the gas. Now, rolling
+back at over 0.3 m/s when it means to go on, it brakes to a stop first and then pulls away with at least 65% pedal for 1.5 s.
+Eight drives of the pass (four rigs, following and leading): set back 41 times before, 22 now; after you went over the edge
+yourself 44 before, 37 now. The new obstacle heights were not the cause: 28 set backs with them, 26 without (three rigs).
+
+## Regear and suspension setups (owner, 2026-12-25: "not overly complicated ... realistic and fun")
+
+Two rows in the Garage under Lift, no sliders. Data and helpers: `js/tuning.js`. Check: `node client/games/rig-hero/tests/tuning.mjs`
+("Tuning check passed.").
+
+**Regear.** Each rig that burns fuel has a row of real ring-and-pinion ratios (`AXLE`), the factory one marked stock. A
+build carries its pick as the gear id `axle-<ratio>` (saved per rig as `fit.axle`).
+- What it does (`physics.js`, `gearingOf`): the push at the tyres in every gear scales with ratio / factory ratio, and the
+  engine's speed at a road speed scales with `gearing` = that times factory tyre / fitted tyre. So every gear tops out
+  sooner on deep gears and later on tall ones or big tyres, low range's top speed moves the same way, and a rig whose top
+  gear runs out of revs loses top speed (the track cars; a truck with overdrives mostly just revs higher).
+- Big tyres on factory gears were already weaker at the tyre (force over radius). They now also sit lower in the revs, so
+  a weak engine is properly lazy: the Land Cruiser 80 takes 3.7 s to 30 mph on its own tyres, 4.6 s on 40s, 3.8 s on 40s
+  with the matched 5.29s.
+- "Matched" is the ratio on offer nearest factory ratio x fitted tyre / factory tyre. It is ringed when it is not the one
+  fitted, and the row's line says whether the gears are tall, matched or deep for the tyres.
+- The line also gives the crawl ratio (first gear x low range x axle; the Re-Gear Kit card's deeper low range counts)
+  and the revs at 60 mph in top gear by the usual formula (mph x axle x top gear x 336 / tyre diameter). Bronco Raptor
+  comes out at Ford's 67.8:1 and Ranger Raptor at Ford's 61.59:1.
+- Monster tyres (66s) on a rig not built for them come with their own gearing, so they count as 40s for gearing.
+- Electric drive (as the build is powered now, so a swap counts) has nothing to regear: the row is greyed.
+- A stock build has `gearing` 1 and drives exactly as before: `tests/obstacles.mjs t34` prints the same file before and after.
+
+Where the ratios come from. Fetched 2026-12-25: 4Runner 3.58 (Toyota source book), GX 550 3.307 (Lexus specification
+sheet), Jimny 4.09 manual / 4.30 automatic and the kei Jimny's 3.818 / 5.375 (bigjimny.com differential table), Grenadier
+4.56 and 4.88 sets (Agile Offroad). Ford's sheets (already in `rigs.js`): Ranger Raptor 4.27, F-150 Raptor R 4.10. From
+memory, not fetched: Wrangler 392 Xtreme Recon 4.56 and the Dana 44 sets, Bronco Raptor 4.70, Willys 4.88, FJ40 4.11,
+K5, Defender Td5 3.54, Land Cruiser 80 4.10, Humvee (differential x 1.92 hubs), Grenadier factory 4.1, Supra, DB5, Beetle
+transaxle. Rows marked `est` (G 63, OCTA, Tumbler, Unimog, DeLorean, the rally and track cars, Cherry Bomb, Grave Digger's
+steps) are a plausible final drive with steps either side: no real catalogue was found or looked for.
+Known mismatch: the 4Runner's first gear in `gearbox.js` is 4.596 and Toyota's book says 4.41, so its crawl ratio reads
+about 4% high.
+
+**Suspension.** One of three setups (`SETUPS`), carried as `susp-crawl` or `susp-fast`; All-round is the rig as it was.
+
+| | springs | dampers | bars | solid axle tilt | solid axle reach | steering feel |
+|---|---|---|---|---|---|---|
+| Crawl | 0.76 | 0.9 | 0.6 | 0.75 | 1.25 | -0.08 |
+| Fast | 1.25 | 1.4 | 1.6 | 1.15 | 0.92 | +0.1 |
+
+Ride height does not move: a softer spring is wound further at rest (`cs`), so it has more droop and less bump travel, and
+a firmer one the other way. Measured on the Wrangler (Crawl / All-round / Fast): RTI 770 / 700 / 560, with the sway bar
+connected 720 / 550 / 390; lean in a 45 mph corner 9.2 / 5.5 / 3.9 degrees; bump-stop hits over a run of 22 cm whoops at
+34 mph 950 / 336 / 0. The Articulation row and the Crawl Index follow, since both come from the driving model.
+The numbers are this thread's, tuned by those measurements; nobody has driven them on a phone yet. Time in the air over
+whoops is about the same on all three: what Fast buys is not bottoming and not leaning.
+
+**Stock capability** locks both (`axleOf`, `setupOf` read `kitOf`): the factory ratio and All-round, rows greyed.
+
+## Racing (`js/race.js`, `js/race-core.js`, `js/race-driver.js`; owner, 2026-12-25)
+
+Asked for: a race mode against one to three computer drivers or friends, three levels for all the computer drivers
+together, rivals that drive every obstacle and can only be put back on the trail, the player's usual keys (skip, map)
+left alone, and a rig with its own gear cards and mods for each rival and for the convoy rig.
+
+- **Setting it up.** Home, Race: how many rivals, the level, the length, and a card for each rival with "Change rig and
+  setup". That opens the ordinary Garage pointed at the rival's build (`app._editOn`: the save is swapped for a stand-in
+  whose rig, gear and fit are the rival's, so every Garage control works unchanged and new ones come for free). The
+  convoy rig gets the same through "Gear and mods" beside its picker (`save.convoyBuild`; without one it carries the
+  player's gear cards, as before). Races are kept off the drag strip, the arena and the Playground.
+- **The race.** `Race` lines the rigs up two abreast at the trailhead (player front left), holds everyone on the brakes
+  through three lights (the lights wait for the ground under every rig), then runs each rival's own `Vehicle` in the
+  game's physics steps. Rigs that touch push each other apart (`shove`); there is no damage. The finish is a gate: the
+  end of the trail, or for Short and Medium just past the first or third obstacle (a mile or three where there are
+  none), `raceEnd`. The clock line shows the place and the distance left, rivals are dots on the progress bar.
+- **Back to trail in a race** costs real seconds standing still (`RESET_HOLD` 10; a third call at the same spot sets
+  the rig down past it for `SPOT_HOLD` 25) for the player and the computer alike, in place of the 30 seconds on the
+  clock. A rival is put back when it is on its side, far off the trail, or has made no ground for `GIVE_UP` seconds.
+  The player's Skip still works; a skipped race is shown as not counted and leaves no best. Change rig is off.
+- **The driver** (`RaceDriver`) reads the ground across the trail and picks a line like the test driver, then sets its
+  pace from a braking profile over the bends, crests, drops and obstacles ahead. `LEVELS` holds everything that differs
+  between Easy, Medium and Hard: how much of the grip and braking it uses, its top speed, how long it takes to react
+  and to sort itself out when stuck, and whether it sets the rig up (low range, lockers, sway bar, pressure) before the
+  rough parts. All levels air down on soft ground and hold the wheelspin. It uses nitrous on Hard when the rig carries
+  it; it never uses the winch, boards or shovel. It goes round a slower rig where the ground beside it is fit to drive
+  on, commits once alongside, and shoulders past one that has stopped.
+- **With friends.** In a room the HUD has a Race key. Any driver presses it; the `race` event carries the finish so
+  every screen agrees, and `racedone` carries each time. Humans only: no computer rivals in a room.
+- **Checks.** `node tests/race.mjs [trails]` (no browser): each level finishes, Hard is quicker than Medium is quicker
+  than Easy by a clear margin, and Hard wins from the back of a mixed grid. `node tests/race-ui.mjs`: the screens and
+  a whole race on phone sizes ("Race screens check passed."). `node tests/race-online.mjs`: two browsers in a room
+  ("Online race check passed."). Run `tests/race.mjs` after any physics change: on a short race Medium should take
+  about 1.25 times Hard's time and Easy about 1.75 times.
+- Not confirmed by the owner: the three lengths, the hold times, no rig swap in a race, humans only online, and how
+  hard each level feels to a person (tuned against the computer's own times only).

@@ -328,7 +328,7 @@
   "length": 1594,
   "gain": 0,
   "lidar": 0,
-  "bytes": 722547,
+  "bytes": 726973,
   "lat": 38.9,
   "lon": -106.9,
   "biome": "alpine",
@@ -369,6 +369,30 @@
   "lon": 7.421328,
   "biome": "pine",
   "elevMax": 46,
+  "approx": false
+ },
+ "k6": {
+  "id": "k6",
+  "length": 29825,
+  "gain": 976,
+  "lidar": 0.0,
+  "bytes": 9330107,
+  "lat": 45.660088,
+  "lon": 24.597326,
+  "biome": "alpine",
+  "elevMax": 2051,
+  "approx": false
+ },
+ "k7": {
+  "id": "k7",
+  "length": 20331,
+  "gain": 1482,
+  "lidar": 1.0,
+  "bytes": 7105341,
+  "lat": 38.921934,
+  "lon": -105.031759,
+  "biome": "alpine",
+  "elevMax": 4299,
   "approx": false
  }
 }

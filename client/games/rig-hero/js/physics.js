@@ -17,6 +17,8 @@ export const CRAWL_MS = [0.67, 1.34, 2.24];
 // by SOFT_FAST m/s it is riding on top.
 export const SOFT_SLOW = 1.5, SOFT_FAST = 5.5, SOFT_SETTLE = 0.15;
 export const LOCK_STEER = [0.7, 0.86];  // share of full steering lock a locked axle leaves: front, rear (both locked: the two multiplied)
+const SCRUB_HELD = 0.9;                 // how much of that gives way once the wheel is held hard over on even ground: the inside tyres have broken loose and go on scrubbing
+const SCRUB_TILT = [0.985, 0.995];      // and only near level (nothing past 10 degrees of lean or climb, all of it below 6): on a climb a locked rig holds its line
 export const LOCK_SCRUB = [3.6, 1.1];   // how hard a locked axle fights a turn: front, rear (share of its tyre grip times half the track)
 export const BASE_GAS = 0.18, BASE_MS = [2.24, 4.47];      // the pedal's first touch, and the pace it holds in low and high range (5 and 10 mph)
 export const SWAY_AUTO_MS = 20.1, TURN_ASSIST_MS = 5.4;
@@ -28,6 +30,7 @@ const OVER_REV_G = 0.5;      // how hard an over-revved engine holds the rig bac
 import { curveOf } from "./powertrain.js";
 import { PRESSURES } from "./rigs.js";
 import { kitOf } from "./stock.js";
+import { gearingOf, setupOf } from "./tuning.js";
 
 const G = 9.81;
 const SAMPLE_ANG = [-0.95, -0.5, 0, 0.5, 0.95];
@@ -52,7 +55,7 @@ export class Vehicle {
     // The garage's two scales. Tyres: the axle rides higher or lower by the change in radius, and a bigger tyre weighs more.
     // Lift: the body goes up on its springs by that much (and its weight with it: cgH below follows clr), the tyres do not.
     const fit = fitOf(gear);
-    if (fit.tire && !has("40s-with-a-lift")) { clr += (fit.tire - tireIn) * 0.0127; mass += (fit.tire - tireIn) * TIRE_KG; tireIn = fit.tire; }
+    if (fit.tire && !has("40s-with-a-lift")) { clr += (fit.tire - tireIn) * 0.0127; mass += fit.tire > 50 && tireIn < 50 ? 4 * (tyreMass(fit.tire) - tyreMass(tireIn)) : (fit.tire - tireIn) * TIRE_KG; tireIn = fit.tire; }
     if (fit.lift) { clr += fit.lift * 0.0254; mass += fit.lift * 8; }
     this.liftIn = fit.lift;
     if (has("portal-axels")) { clr += 0.10; tq *= 1.15; }
@@ -69,6 +72,11 @@ export class Vehicle {
     // Monster tyres come with axles geared for them (Grave Digger runs 21.8:1): the rig pushes as hard as it would on 40s.
     if (tireIn > 50 && rig.tire < 50) tq *= tireIn / Math.max(40, rig.tire);
     if (has("re-gear-kit")) low *= 1.35;
+    // The garage's Regear row (js/tuning.js): another ring and pinion multiplies the push in every gear, and with the
+    // tyre size sets how fast the engine turns at a road speed (`gearing`: over 1 is geared deeper than the factory build).
+    { const gk = gearingOf(rig, [...gear]); tq *= gk.axle; this.axleRatio = gk.ratio; this.gearing = this.ev ? 1 : gk.gearing; }
+    // The garage's suspension setup (js/tuning.js): Crawl, All-round or Fast.
+    const sus = setupOf(rig, [...gear]); this.setup = sus;
     // What is bolted on has weight, and the weight is somewhere: a cage and a roof load sit high and make the rig lean
     // and tip sooner, skid plates sit low and steady it, a winch hangs off the nose and loads the front tyres.
     // `stockM` is the rig as it left the factory; `adds` is every extra: [kg, height above the ground (m), metres behind the front axle].
@@ -81,7 +89,7 @@ export class Vehicle {
     this.mass = mass; this.r = tireIn * 0.0254 / 2; this.clr = clr; this.travel = travel; this.tq = tq; this.power = kw * 1000 * 0.85; this.low = low;
     // a light rig is sprung and damped for its weight, but its tyres and axles are not that much lighter: it skips and
     // hops over rough ground where a heavy one stays planted
-    this.zeta = (has("coilovers") ? 0.46 : 0.36) * Math.max(0.82, Math.min(1.14, Math.pow(mass / 2300, 0.22)));
+    this.zeta = sus.z * (has("coilovers") ? 0.46 : 0.36) * Math.max(0.82, Math.min(1.14, Math.pow(mass / 2300, 0.22)));
     // Solid axles roll about their springs, which sit well inboard of the tyres: the axle tilts easily (ROLL_SOLID of an
     // independent axle's stiffness side to side) and reaches a tyre down past full droop as the other side comes up.
     const ax = rig.ax || "ss"; this.solidF = ax[0] === "s"; this.solidR = ax[1] === "s";
@@ -95,6 +103,7 @@ export class Vehicle {
     // How the steering feels, 0 loose to 1 sharp, from what the rig is: a solid front axle on tall tyres with a ton of
     // weight on it wanders and answers late; light, low, independent and on low-profile tyres answers at once.
     this.sharp = rig.sharp != null ? rig.sharp : Math.max(0.08, Math.min(1, 0.55 + ((rig.ax || "ss")[0] === "i" ? 0.1 : -0.12) - (tireIn - 30) * 0.018 - (mass - 2000) / 12000 + (rig.cg && rig.cg < 0.6 ? 0.25 : 0)));
+    if (sus.sharp) this.sharp = Math.max(0.05, Math.min(1, this.sharp + sus.sharp));
     this.steerIn = 0;
     this.afterburner = has("afterburner") && !rig.pod; this.rocket = !!rig.rocket || has("thrusters") && !rig.pod;      // the Roadster's cold-gas thrusters, its own or the gear card's
     // how much of the body keeps water out: an open tub floods, a closed cab holds it off for a while, a sealed battery pack longer
@@ -118,15 +127,21 @@ export class Vehicle {
       this.cd = cd; this.area = 0.85 * (rig.w || 1.9) * (rig.roof + up - 0.45 * clr); this.cda = cd * this.area; }
     // grip on pavement, as a share of the asphalt's own: an all-terrain tyre gives about 0.8 g there, a road tyre more
     this.pave = this.tread.pave * (rig.pave ? rig.pave / TREAD_BY_ID[stockTread(rig)].pave : 1);
-    this.cs = travel * 0.46;                       // spring compression at rest
+    // spring compression at rest: 46% of the travel on the rig's own springs. A softer set is wound further at the
+    // same ride height (more droop, less bump travel), a firmer set less.
+    this.arbK = sus.arb / sus.k;      // the bars are set against the rig's own spring rate, not the setup's
+    this.cs = travel * Math.max(0.3, Math.min(0.64, 0.46 / sus.k));
     const L = wb + rig.fo + rig.ro, w = rig.w, h = rig.roof - clr;
     this.L = L; this.inv = 1 / mass;
     this.Ix = mass / 12 * (h * h + L * L) * 0.9;   // pitch
     this.Iy = mass / 12 * (w * w + L * L) * 0.9;   // yaw
     this.Iz = mass / 12 * (w * w + h * h) * 1.1;   // roll
+    // Monster tyres are half as heavy as the rig between them, and they hang out at its corners: they, not the body, are
+    // most of what has to be set turning before it can roll or pitch over.
+    if (this.monster) { const m4 = 4 * tyreMass(tireIn), t = this.halfTrack, dy = this.cgH - this.r, l2 = (this.a * this.a + this.b * this.b) / 2; this.Ix += m4 * (l2 + dy * dy); this.Iy += m4 * (l2 + t * t); this.Iz += m4 * (t * t + dy * dy); }
     this.wheels = [];
     // tyre and wheel: 43 kg for a 35 on an alloy, by the cube of the size (a 66 in monster tyre and wheel is near 290)
-    const tyreKg = 43 * Math.pow(tireIn / 35, 3), d0 = TYRE_SAG * this.r / 0.4445;
+    const tyreKg = tyreMass(tireIn), d0 = TYRE_SAG * this.r / 0.4445;
     this.tw = rig.tw || 2 * this.r * (rig.type === "sports" || rig.type === "f1" ? 0.42 : this.r > MONSTER_R ? MONSTER_W : 0.34);      // tread width: a 35 x 12.5 is 0.36 of its height
     for (let i = 0; i < 4; i++) {
       const front = i < 2, left = i % 2 === 0;
@@ -135,7 +150,7 @@ export class Vehicle {
       const k = mass * G * share / this.cs;
       this.wheels.push({
         front, left, lx: left ? -this.halfTrack : this.halfTrack, lz: front ? -this.a : this.b,
-        rf: (front ? this.solidF : this.solidR) ? ROLL_SOLID : 1, ext: (front ? this.solidF : this.solidR) ? travel * 0.45 : 0,
+        rf: (front ? this.solidF : this.solidR) ? Math.min(1, ROLL_SOLID * sus.roll) : 1, ext: (front ? this.solidF : this.solidR) ? travel * 0.45 * sus.reach : 0,
         k, damp: 2 * this.zeta * Math.sqrt(k * mass * share), nStatic: mass * G * share,
         c: this.cs, cPrev: this.cs, cf: this.cs, ce: this.cs, cePrev: this.cs, N: 0, contact: false, mu: 0.7, surf: 0, spin: 0, sink: 0, dLat: 0, dLong: 0,
         wet: 0, clog: 0, Nc: 0, px: 0, py: 0, pz: 0, nx: 0, ny: 1, nz: 0, vl: 0, vs: 0, fx: 0, fy: 0, cap: 0, roll: 0, steer: 0, water: 0, board: false, flat: false,
@@ -144,7 +159,7 @@ export class Vehicle {
         // the tyre and wheel plus half a beam axle or an independent corner's hub and arms. It rides on the tyre, which is
         // a spring too (`kt`, with `ct` of damping; `d0` is how far it is squashed at rest), so it can hop, and be thrown
         // up by a ledge and come down again. `J` is the wheel as a flywheel. zd: how fast the hub is moving on its strut.
-        sinkG: 0, rut: 0, rutDir: 1, um, J: 0.75 * tyreKg * this.r * this.r, kt: mass * G * share / d0, ct: 2 * TYRE_ZETA * Math.sqrt(mass * G * share / d0 * um), zd: 0, lift: 0, Fh: 0, Ft: 0, Nu: 0, spinDir: 1, patch: 1, side: 0, subT: 0, wl: -1e9
+        sinkG: 0, rut: 0, rutDir: 1, um, J: 0.75 * tyreKg * this.r * this.r, kt: mass * G * share / d0, ct: 2 * TYRE_ZETA * Math.sqrt(mass * G * share / d0 * um), zd: 0, zs: 0, hop: Math.sqrt((mass * G * share / d0 + k) / um), lift: 0, Fh: 0, Ft: 0, Nu: 0, spinDir: 1, patch: 1, side: 0, subT: 0, wl: -1e9
       });
     }
     // the engine as a flywheel (kg m2), and how much of it the wheels feel: a torque converter lets it run free of them
@@ -187,7 +202,7 @@ export class Vehicle {
     this.m = new Float64Array(9);                // rotation matrix, columns right / up / back
     // --- the rig card
     this.tc = this.kit.ranges.indexOf("4H") >= 0 ? "4H" : this.kit.ranges[0]; this.frontLock = false; this.rearLock = false; this.sway = false; this.mode = "auto"; this.pressure = 0;
-    this.crawl = false; this.crawlSpeed = 0; this.crawlI = 0; this.turnAssist = false; this.pivotK = 0;      // trail control: on/off, speed step (0 low, 1 medium, 2 high), its integrator
+    this.crawl = false; this.crawlSpeed = 0; this.crawlI = 0; this.turnAssist = false; this.pivotK = 0; this.pivotT = 0; this.heldT = 0; this.heldS = 0; this.held = 0;      // trail control: on/off, speed step (0 low, 1 medium, 2 high), its integrator
     // --- the rest
     this.damage = 0; this.events = [];
     this.winch = null;                           // { ax, ay, az, len, pull: bool, tension }
@@ -222,7 +237,7 @@ export class Vehicle {
     }
     this.p = [x, y + this.cgH + 0.06, z];
     this.v = [0, 0, 0]; this.w = [0, 0, 0];
-    for (const wh of this.wheels) { wh.c = wh.cPrev = wh.cf = wh.ce = wh.cePrev = this.cs; wh.zd = 0; wh.lift = 0; wh.bPrev = undefined; wh.spin = 0; wh.sink = 0; wh.sinkG = 0; wh.dLat = 0; wh.dLong = 0; wh.wet = 0; wh.clog = 0; }
+    for (const wh of this.wheels) { wh.c = wh.cPrev = wh.cf = wh.ce = wh.cePrev = this.cs; wh.zd = wh.zs = 0; wh.lift = 0; wh.bPrev = undefined; wh.spin = 0; wh.sink = 0; wh.sinkG = 0; wh.dLat = 0; wh.dLong = 0; wh.wet = 0; wh.clog = 0; }
     this._basis();
   }
 
@@ -287,6 +302,12 @@ export class Vehicle {
     this.steerIn += (ask - this.steerIn) * (tau > 0 ? Math.min(1, dt / tau) : 1);
     const lim = this.steerLimit(), target = Math.max(-lim, Math.min(lim, this.steerIn)) * maxSteer, rate = Math.min(this.frontLock ? 0.9 : 1.6, Math.max(0.35 * (1 - spK), maxSteer / (STEER_T0 + STEER_T * loose * spK))) * dt;      // centre to full lock: STEER_T0 s in anything at a crawl, up to STEER_T more in a loose rig at speed
     this.steer += Math.max(-rate, Math.min(rate, target - this.steer));
+    // Held hard over, not just corrected with: a driver who wants the rig round. 0 to 1 over HELD, from the wheel reaching its stop.
+    { const over = Math.abs(this.steer) > 0.85 * lim * maxSteer ? Math.sign(this.steer) : 0;
+      this.heldT = over && over === this.heldS ? Math.min(HELD[1], this.heldT + dt) : 0; this.heldS = over;
+      // (and only with all four tyres carrying their share: up on rocks everything is as the obstacles were graded with)
+      const even = this.wheels.every(wh => wh.N > 0.6 * wh.nStatic && wh.N < 1.5 * wh.nStatic); this.evenT = even ? Math.min(0.5, (this.evenT || 0) + dt) : 0;
+      this.held = this.evenT / 0.5 * Math.max(0, (this.heldT - HELD[0]) / (HELD[1] - HELD[0])); }
     // Rear steering (a monster truck's second steering axle): the rear wheels turn against the fronts, all of their lock
     // at a crawl and none by REAR_STEER_OUT, so the truck pivots in its own length in the arena and is itself at speed.
     if (this.rig.rearSteer) {
@@ -328,7 +349,7 @@ export class Vehicle {
       const wh = W[i];
       const st = wh.front ? 1 : 0;
       // with turn assist working, the dragged inside rear lets the tail step out: the rear tyres track as if turned a little the other way
-      const rs = st ? 0 : (this.pivotK > 0 ? -this.steer * 0.42 * this.pivotK : 0) + this.rearSteer, wc = st ? cs : rs ? Math.cos(rs) : 1, wsn = st ? sn : rs ? Math.sin(rs) : 0;
+      const rs = st ? 0 : (this.pivotK > 0 ? -this.steer * PIVOT_TAIL * this.pivotK : 0) + this.rearSteer, wc = st ? cs : rs ? Math.cos(rs) : 1, wsn = st ? sn : rs ? Math.sin(rs) : 0;
       const fwx = fx0 * wc + rx * wsn, fwy = fy0 * wc + ry * wsn, fwz = fz0 * wc + rz * wsn;
       wh.fwx = fwx; wh.fwy = fwy; wh.fwz = fwz; wh.steer = st ? this.steer : this.rearSteer;
       const cx = p[0] + rx * wh.lx + ux * yw0 + bx * wh.lz, cy = p[1] + ry * wh.lx + uy * yw0 + by * wh.lz, cz = p[2] + rz * wh.lx + uz * yw0 + bz * wh.lz;
@@ -391,12 +412,12 @@ export class Vehicle {
 
     // ---- 2. springs, dampers, anti-roll bars -> load on each tyre
     // the front anti-roll (sway) bar: disconnected it is gone. A solid axle's bar is the lighter one, as fitted for real
-    const arbF = this.sway ? 0 : W[0].k * (this.solidF ? ARB_SOLID : 0.9), arbR = W[2].k * 0.28;
+    const arbF = this.sway ? 0 : W[0].k * (this.solidF ? ARB_SOLID : 0.9) * this.arbK, arbR = W[2].k * 0.28 * this.arbK;
     const aidS = AIDS * Math.max(0, Math.min(1, (this.speed - AID_FROM) / (AID_FULL - AID_FROM)));
     // At speed the tyre soaks up the small, quick stuff (washboard, stones): what the springs and dampers see is the
     // wheel's travel less up to TYRE_SOAK either side of where it was a moment (TYRE_TAU) ago. Slow moves and big hits
     // pass whole, and crawling it is off. The moment's delay would cost damping, so `soakD` gives that much back.
-    const soak = TYRE_SOAK * aidS;
+    const soak = TYRE_SOAK * aidS, hopS = Math.max(0, Math.min(1, (this.speed - HOP_FROM) / 4));
     for (const wh of W) {
       const dev = wh.c - wh.cf; wh.cePrev = wh.ce;
       wh.ce = wh.c - Math.max(-soak, Math.min(soak, dev)); wh.cf += dev * Math.min(1, h / TYRE_TAU);
@@ -477,7 +498,9 @@ export class Vehicle {
 
     // the hubs move: the tyre (and a rock under the axle, section 5b) pushes each one up, its spring and shock push it down
     for (const wh of W) {
-      wh.zd = Math.max(-12, Math.min(12, wh.zd + (wh.Nu + wh.lift - wh.Fh) / wh.um * h)); wh.c += wh.zd * h; wh.lift0 = wh.lift; wh.lift = 0;
+      wh.zd = Math.max(-12, Math.min(12, wh.zd + (wh.Nu + wh.lift - wh.Fh) / wh.um * h));
+      // what the tyre soaks up the spring and shock never see (section 2), so nothing would stop the hub shaking on its tyre: the quick part of its movement is damped here
+      wh.zs += (wh.zd - wh.zs) * Math.min(1, h / TYRE_TAU); if (hopS > 0) wh.zd -= (wh.zd - wh.zs) * Math.min(0.5, 2 * HOP_ZETA * wh.hop * h * hopS); wh.c += wh.zd * h; wh.lift0 = wh.lift; wh.lift = 0;
       const lo = -wh.ext, hi = this.travel + HUB_OVER;      // full droop (a beam axle reaches a tyre down further as the other comes up), and as far into the bump stop as it can be driven
       if (wh.c < lo) { wh.c = lo; if (wh.zd < 0) wh.zd = 0; } else if (wh.c > hi) { wh.c = hi; if (wh.zd > 0) wh.zd = 0; const up = wh.Nu + wh.lift0; if (up > wh.Fh) wh.Fh = up; }      // metal to metal: what the tyre takes goes straight into the body
     }
@@ -491,11 +514,13 @@ export class Vehicle {
     vd /= nd_;
     const dmg = this.zip > 0 ? 0 : this.damage;
     const hurt = dmg > 66 ? 0.72 : dmg > 33 ? 0.88 : 1;
-    const ratio = tcLow ? this.low : 1;
-    const paved = world.meta && (world.meta.paved || world.meta.free), vlim = tcLow ? 15 * 2.72 / this.low * (this.ev ? 1.3 : 1) : paved ? this.rig.vmax || Math.max(62, 20 + Math.sqrt(this.power / 1000) * 2.65) : 62;
+    const ratio = tcLow ? this.low : 1, gk = this.gearing;
+    const paved = world.meta && (world.meta.paved || world.meta.free), vlim0 = tcLow ? 15 * 2.72 / this.low * (this.ev ? 1.3 : 1) / gk : paved ? this.rig.vmax || Math.max(62, 20 + Math.sqrt(this.power / 1000) * 2.65) : 62;
     // The most the engine can push with right now: its torque and its power at the revs this gear puts it at (the curve in
     // powertrain.js, the gear in gearbox.js), through the range. Power builds toward the redline and falls back at a change.
-    const boxTop = tcLow ? vlim : Math.max(50, paved ? vlim : 0), pl = (this.box.rev = !!input.reverse, this.box.pull(this.curve, Math.abs(vd), boxTop, this._pull, tcLow));
+    // (Regear and tyre size, `gk`: every gear tops out that much sooner or later. Geared deep enough that top gear runs
+    // out of revs before the rig's own top speed, the redline in top gear is the new top speed.)
+    const boxTop = tcLow ? vlim0 : Math.max(50, paved ? vlim0 : 0) / gk, vlim = tcLow || gk === 1 || !this.box.K ? vlim0 : Math.min(vlim0, this.box.vr(this.box.gears, boxTop)), pl = (this.box.rev = !!input.reverse, this.box.pull(this.curve, Math.abs(vd), boxTop, this._pull, tcLow));
     let Fmax = Math.min(this.tq * ratio / r * pl[0], this.power * pl[1] / Math.max(vd, 0.6)) * pl[2] * hurt * this.altK;
     // The Tumbler's jet: with the pedal on the stop it lights, and doubles the power and the torque.
     this.jetOn = (!!this.rig.jet || this.rocket || this.afterburner) && drive > 0.96 && this.stalled <= 0;
@@ -537,8 +562,12 @@ export class Vehicle {
       // manual mode, to slow for a bend or hold a descent). A diesel holds more; electric motors regenerate at one rate.
       const bx = this.box, eb = this.ev ? EB_EV : Math.min(EB_MAX, EB_MIN + (this.eng.fuel === "diesel" ? 1.3 : 1) * EB_REV * bx.x * bx.x / Math.max(4, Math.abs(fwd)));
       this.eb = eb;
-      const hold = this.mass * G * Math.min(0.92, (tcLow ? 0.5 : eb) + ff), creep = this.mass * G * (tcLow ? 0.22 : 0.07);
+      const most = this.mass * G * Math.min(0.92, (tcLow ? 0.5 : eb) + ff), creep = this.mass * G * (tcLow ? 0.22 : 0.07);
       let Fi = (vIdle - along) * this.mass * (tcLow ? 1.6 + EB_GAIN * Math.min(1, down * 4) : 1.6) - gearDir * this.mass * G * ff;
+      // Held in a turn, it leaves the tyres some grip to turn with. In low range the engine alone could use all of it: down a
+      // steep hairpin, with the pedal dabbed, the front tyres slid straight on at full lock.
+      let lim = 0; for (const wh of W) if (wh.contact) lim += wh.mu * wh.N;
+      const hold = most + (Math.min(most, Math.max(this.mass * G * ff * 1.1, lim * (1 - EB_TURN))) - most) * this.held;
       if (gearDir > 0) Fi = Math.max(-hold, Math.min(creep, Fi)); else Fi = Math.max(-creep, Math.min(hold, Fi));
       if (thr < 0.02) Fd = Fi; else if (Fi * dir > Math.abs(Fd)) Fd = Fi;
     }
@@ -563,9 +592,10 @@ export class Vehicle {
     const lockFrac = Math.abs(this.steer) / (this.rig.steer * Math.PI / 180);
     const pivot = this.turnAssist && this.tc !== "2H" && !this.frontLock && !this.rearLock && Math.abs(fwd) < TURN_ASSIST_MS && lockFrac > 0.55
       ? Math.min(1, (lockFrac - 0.55) / 0.25) : 0;
-    this.pivoting = pivot > 0 && (thr > 0.02 || crawling);
+    if (thr > 0.02 || crawling) this.pivotT = PIVOT_HOLD; else if (this.pivotT > 0) this.pivotT -= h;      // (between dabs of the pedal it holds on: let go each time, the turn opened up again)
+    this.pivoting = pivot > 0 && this.pivotT > 0 && brake < 0.05;
     // the brake's drag, and the engine pushing that much harder against it so the rig keeps its pace
-    const pivotF = this.pivoting ? 0.3 * this.mass * G * pivot : 0;
+    const pivotF = this.pivoting ? 0.3 * this.mass * G * pivot * (thr > 0.02 || crawling ? 1 : 0) : 0;
     this.pivotK = this.pivoting ? pivot : 0;
     if (pivotF) Fd += (Fd < 0 ? -1 : 1) * pivotF * 0.85;
     this.drive = Fd;
@@ -580,7 +610,7 @@ export class Vehicle {
       for (let i = this.tc === "2H" ? 2 : 0; i < 4; i++) { const wh = W[i]; if (!wh.contact) continue; const lim = wh.mu * wh.N, fy = Math.min(Math.abs(wh.fyWant || 0), 0.92 * lim); cap += Math.sqrt(lim * lim - fy * fy) * r; }
       // (a tyre that is already spinning does not stop when the torque is only brought down to what it can hold:
       // it has to be given less than that until it catches, as a real system does)
-      cap *= 1 - TC_BITE * Math.min(1, (this.spinMax || 0) / 2);
+      cap *= 1 - (W[2].surf === ASPHALT && W[3].surf === ASPHALT ? TC_BITE_ROAD : TC_BITE) * Math.min(1, (this.spinMax || 0) / 2);
       if (T > cap) { T += (cap - T) * aid; this.tcCut = true; } else this.tcCut = false;
     } else this.tcCut = false;
     // roll mitigation: as the inside tyres go light the outside ones give up some side grip, so on its own tyres a rig
@@ -604,6 +634,9 @@ export class Vehicle {
     // traction-control strength: the rig brakes a spinning wheel to push drive across an open axle
     const matched = W.some(wh => wh.contact && SURFACES[wh.surf].terrain && modeDef.matches.indexOf(SURFACES[wh.surf].terrain) >= 0);
     let tbr = this.mode === "auto" ? 1.7 : matched ? 2.6 : 1.35;
+    // The right mode for soft ground also holds the throttle, as Mud, Sand and Snow modes do in a real rig: the tyres may
+    // turn a little faster than the ground, enough to clear the tread, and no more. Free to spin they dig their own hole.
+    const hold = matched && this.kit.tcs && this.mode !== "rock" ? MODE_SPIN : Infinity;
     if (!this.kit.tcs) tbr = 1;      // no traction control: an open axle pulls only as hard as its lighter tyre
     if (this.lsd) tbr = Math.max(tbr, 2.8);
     if (this.kit.tv) tbr = Math.max(tbr, 4.5);      // a motor for each wheel sends the torque to the tyre with grip
@@ -635,7 +668,7 @@ export class Vehicle {
       const axleEx = driven ? (this.tc === "2H" ? excess : excess * 0.5) : 0;
       // an open axle with one tyre light spins that tyre even when the other axle is carrying the rig
       const openLoss = driven && !lock[a] ? Math.max(0, Math.min(T * (this.tc === "2H" ? 1 : 0.5), 4000) - Ta) : 0;
-      const cap = crawling ? 0.35 : thr * (tcLow ? 7 : 20) * (matched && this.mode !== "sand" && this.mode !== "mud" ? 0.55 : 1);
+      const cap = Math.min(hold, crawling ? 0.35 : thr * (tcLow ? 7 : 20) * (matched && this.mode !== "sand" && this.mode !== "mud" ? 0.55 : 1));
       for (const wh of [L, R]) {
         let ex = 0, idle = 0;
         if (lock[a]) ex = axleEx * 0.5;
@@ -959,8 +992,8 @@ export class Vehicle {
     // widens the turn. The front costs most, since those are the wheels being steered. Loose ground lets the tyres slip
     // and takes most of the fight away.
     if ((this.frontLock || this.rearLock) && Math.abs(this.fwdSpeed) > 0.15) {
-      let cap = 0;
-      for (let a = 0; a < 2; a++) { const L = W[a * 2], R = W[a * 2 + 1]; if ((a ? this.rearLock : this.frontLock) && L.contact && R.contact) cap += Math.min(L.mu * L.N, R.mu * R.N) * this.halfTrack * (a ? LOCK_SCRUB[1] : LOCK_SCRUB[0]); }
+      let cap = 0; const ease = 1 - SCRUB_HELD * this.held * Math.max(0, Math.min(1, (this.upY - SCRUB_TILT[0]) / (SCRUB_TILT[1] - SCRUB_TILT[0])));
+      for (let a = 0; a < 2; a++) { const L = W[a * 2], R = W[a * 2 + 1]; if ((a ? this.rearLock : this.frontLock) && L.contact && R.contact) cap += Math.min(L.mu * L.N, R.mu * R.N) * this.halfTrack * (a ? LOCK_SCRUB[1] : LOCK_SCRUB[0]) * ease; }
       wy -= Math.max(-cap, Math.min(cap, wy * cap / 0.12)) / this.Iy * h;
     }
     // Stability control (with the other road manners, above a jog): when the rig turns faster than the steering asks,
@@ -1069,6 +1102,7 @@ const HIT_G = 2.3, HIT_SOFT = 0.8, HIT_PITCH = 0.6;      // road manners: load a
 const TYRE_SOAK = 0.025, TYRE_TAU = 0.04;   // the carcass at speed: how much quick wheel movement (m either way) it swallows, and how quick is quick (s)
 const STOP_BACK = 0.4, STOP_BACK_AT = 0.6;   // share of its force the bump stop gives back on the way out, at speed and once the wheel is leaving it this fast (m/s); crawling it gives it all back
 const EB_MIN = 0.03, EB_REV = 4.2, EB_MAX = 0.2, EB_EV = 0.16;   // feet-off engine braking in high range, in g: the least, what the revs add (times revs squared over speed), the most, and an electric rig's regeneration
+const EB_TURN = 0.5;                      // share of the tyres' grip engine braking leaves free at full steering lock
 const EB_LOW = 0.9, EB_HIGH = 0.55, EB_GAIN = 2.4;   // engine braking down a hill: the share of the slope's pull it cancels in low and in high range, and the extra hold on speed in low range
 const ABS_FROM = 1.2;                   // anti-lock brakes are fully in by this wheel speed, m/s
 const HOLD_SLOW = [0.4, 1.2];            // the brake's heading hold fades in between these speeds (m/s) below the other aids
@@ -1076,11 +1110,15 @@ const BRAKE_HOLD = [30, 8];              // braking straight: how hard the headi
 const BUMP_STOP = 5;                     // past full travel the tyre and the bump stop carry the hit: this many times the spring rate (9 threw a light rig over)
 const NORMAL_WIDE = 0.9;                 // how much wider (m) the ground slope is read under a tyre at speed
 const AIDS = 1;                          // 0 turns traction control, the braking share and roll mitigation off
+const MODE_SPIN = 1.5;                    // the most wheelspin (m/s of tread) a terrain mode allows on the soft ground it is made for
+const HELD = [0.4, 1];                // seconds at the stop before a turn counts as held, and until it counts in full
+const PIVOT_HOLD = 0.6, PIVOT_TAIL = 0.55;      // turn assist: seconds it works on after the pedal is let go, and how far the tail steps out (share of the front wheels' angle)
 const AID_FROM = 4, AID_FULL = 10;       // they fade in between these speeds, m/s
 const GUARD_BACK = 0.6;
 const ROLL_FROM = 0.62, ROLL_FULL = 0.95, ROLL_CUT = 0.55;   // side grip given up as the inside tyres unload (share of load moved across)
 const NITRO_GAIN = 1.5;
 const HB_MU = 0.85;          // a locked, sliding tyre against a rolling one
+const tyreMass = d => 43 * Math.pow(d / 35, 3);      // one tyre on its wheel, kg, by its height in inches
 const MONSTER_R = 0.7, MONSTER_W = 0.36;   // tyres past this radius (m) push the track out; their width as a share of their height
 const TIRE_KG = 9;          // what an inch of tyre diameter adds over the set of four, kg (33s to 40s: about 60)
 const LIMIT_SOFT = 2;                    // the slip at which side grip peaks, in times the slip a stiff tyre would need (1 at a crawl)
@@ -1120,9 +1158,11 @@ const TYRE_LEAN = 0.16;                    // the lean (rise over run across the
 const TYRE_WRAP0 = 0.012, TYRE_WRAP_AIR = 0.9, TYRE_WRAP = 0.6;   // how far the tread gives over an edge (m), what airing down adds (times the squash), and how far the tyre settles into what it wraps
 const PATCH_MIN = 0.85;                   // grip left with only one shoulder of the tread down
 const J_MAX = 900, SPIN_EB = 0.1, SPIN_LOSS = 20;   // most engine flywheel the wheels can feel (kg m2), a shut throttle's drag on a spinning wheel (share of first-gear torque), and the tyre's own churning loss (N m per m/s)
+const TC_BITE_ROAD = 0.1;                 // the same on asphalt, where a tyre catches again at once
 const TC_BITE = 0.3;                      // how far under the tyres' grip traction control goes while one is still spinning
 const STALL_T = 1.2;                      // seconds a clutch box can be leant on at a standstill before the engine stalls
 const RUT_KEEP = 0.6, RUT_MAX = 0.22;     // share of a tyre's sinking that stays in the ground, and the deepest a rut gets (m, times the ground's softness)
+const HOP_ZETA = 0.35, HOP_FROM = 7;     // how well the shock holds a hub still on its tyre at speed (1 is dead at once), and the speed it starts from, m/s: above anything done on an obstacle
 const HUB_OVER = 1.2;                    // the bump stop is a spring that keeps getting firmer (as it always was here): past this much of it the hub is solid with the body, m
 const DIFF_HALF = 0.13;                   // half the width of a differential housing, m
 const FLOOR_UP = 0.18;                     // the cabin floor above the lowest point of the belly, m (the frame below it holds no water out)

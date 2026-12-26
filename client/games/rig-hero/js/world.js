@@ -35,6 +35,15 @@ const RUT_CELL = 0.2, RUT_N = 20, RUT_BLOCKS = 1200;      // a rut square (m), s
 const LOOSE_KG = 170, LOOSE_SHARE = 0.55, LOOSE_MU = 0.8, LOOSE_ROLL = 0.22, LOOSE_REACH = 0.9, LOOSE_SPEED = 0.7;      // rocks lighter than this can be loose, this share of them are; rock on ground grip; how far one can go (m) and how fast (m/s)
 const FLOW_MIN = 0.012, FLOW_MAX = 1.3, F2 = [0, 0];      // a creek needs this much fall along it to run; the fastest it runs (m/s)
 export const BANK_MAX = 0.06, BANK_GAIN = 7, BANK_KAR = 0.22, BANK_EASE = 2.4, KERB_W = 0.9, KERB_H = 0.05;
+const ROAD_VERGE = 1, ROAD_EASE = 1.6;       // how far past a track's edge the ground keeps to the road's height, and over how much it lets go, m
+// A line of heights stored in whole centimetres (in metres, evened out within the half centimetre each was rounded by).
+function evenLine(cm, loop) {
+  const n = cm.length; let y = Float64Array.from(cm);
+  for (let pass = 0; pass < 30; pass++) y = y.map((v, i) => i === 0 || i === n - 1 ? (loop ? (y[(i + n - 1) % n] + y[(i + 1) % n]) / 2 : v) : (y[i - 1] + y[i + 1]) / 2).map((v, i) => Math.max(cm[i] - 0.5, Math.min(cm[i] + 0.5, v)));
+  return y.map(v => v / 100);
+}
+const EVEN_PASSES = 12;                  // how many times over the stored steps are evened out on pavement
+export const SHELF_HALF = 1.6;      // half of the level part of a one lane shelf road, m
 export class World {
   constructor(meta, loadBytes) {
     this.meta = meta; this.load = loadBytes;
@@ -88,12 +97,16 @@ export class World {
     // the near tiles a shape reaches (with room to spare): only those need the ground mesh opened up for a cut
     this.featTiles = new Set();
     this.feats.forEach(f => { const R = f.R + 6; for (let tz = Math.floor((f.z - R) / this.NS); tz <= Math.floor((f.z + R) / this.NS); tz++) for (let tx = Math.floor((f.x - R) / this.NS); tx <= Math.floor((f.x + R) / this.NS); tx++) this.featTiles.add(KEY(tx, tz)); });
+    this.shelves = meta.shelf ? meta.shelf.map(q => { const o = { i: q[0], y: q.slice(1).map(v => v / 100), x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9 }; for (let k = 0; k < o.y.length; k++) { const x = this.px[o.i + k], z = this.pz[o.i + k]; o.x0 = Math.min(o.x0, x); o.x1 = Math.max(o.x1, x); o.z0 = Math.min(o.z0, z); o.z1 = Math.max(o.z1, z); } return o; }) : null;
     this.hasRocks = this.rocks.length > 0 || this.feats.length > 0;
     this.obstacles = meta.obstacles || [];
     // a paved circuit has no obstacles: it has the named parts of its lap, which the progress box counts off instead
     if (meta.paved && meta.paved.loop) this._bankInit();
     // a pit lane beside the lap (Monaco): its line, height and half width, and where on the lap it leaves and comes back
     if (meta.paved && meta.paved.pit) { const q = meta.paved.pit; this.pit = { x: Float32Array.from(q.p, p => p[0]), z: Float32Array.from(q.p, p => p[1]), y: Float32Array.from(q.p, p => p[2]), half: q.half, s0: q.s0, s1: q.s1, line: q.line, n: q.p.length }; }
+    if (meta.paved && meta.paved.bores && meta.paved.bores.length) this.bores = meta.paved.bores.map(b => [b.i, b.i + b.y.length - 1]);
+    // where a run begins and ends: the ends of the trail, or a hill climb's own start and finish lines (`paved.start`, `paved.finish`)
+    this.startS = (meta.paved && meta.paved.start) || 0; this.finishS = meta.paved && meta.paved.finish ? meta.paved.finish : this.length - 8;
     if (meta.paved) this.sections = meta.paved.sections.map((q, i, a) => ({ name: q.name, s0: q.s, s1: a[i + 1] ? a[i + 1].s : this.length }));
   }
 
@@ -297,12 +310,50 @@ export class World {
         s.set(simg.data.subarray(o * 3, (o + n) * 3), j * n * 3);
       }
       const tile = { tx: t[0], tz: t[1], h, s };
-      if (this.bank) this._bankTile(tile);
+      if (this.meta.paved && this.meta.paved.y) { this._evenTile(h, q); if (!this.meta.city) this._roadTile(tile); }
+      if (this.bank) this._bankTile(tile); else if (this.shelves) this._shelfTile(tile);
       this.near.set(KEY(t[0], t[1]), tile);
       if (this.onTile) this.onTile("near", t[0], t[1], tile);
       if (clock() - t0 > SLICE_MS) { await pause(); t0 = clock(); }
     }
     this.packState[i] = 2; this._lk = undefined;      // nearTile may have remembered "no ground here" for a tile that has just come in
+  }
+
+  // Heights are stored in steps of q (2 cm), 1 m apart. On pavement those steps are a washboard: at 40 mph a stiff tyre
+  // meeting one loses a third of its load, and the grip with it. This finds the evenest ground that would have been stored
+  // as the same numbers: each height is drawn toward its neighbours, never more than half a step from what was stored. Kerbs,
+  // crests and dips are larger than that and stay. The outermost row is evened along itself only, so that two tiles that
+  // share it agree on it. Not used on the trails, whose obstacles are rated on the ground as stored.
+  _evenTile(h, q) {
+    const n = this.NN, was = h.slice(), lim = q / 2, m = n - 1, next = new Float32Array(h.length);
+    for (let pass = 0; pass < EVEN_PASSES; pass++) {
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+        const o = j * n + i, ei = i === 0 || i === m, ej = j === 0 || j === m;
+        const a = ei && ej ? h[o] : ei ? (h[o - n] + h[o + n]) / 2 : ej ? (h[o - 1] + h[o + 1]) / 2 : (h[o - 1] + h[o + 1] + h[o - n] + h[o + n]) / 4;
+        const d = h[o] + (a - h[o]) * 0.8 - was[o]; next[o] = was[o] + (d > lim ? lim : d < -lim ? -lim : d);
+      }
+      h.set(next);
+    }
+  }
+
+  // A track's road lies on its line's own profile (paved.y) as far as ROAD_VERGE past its edges, as the bake means it to. The
+  // baked ground has a jolt in it wherever the line crosses from one tile to the next on a slope: up to 27 cm, in the middle of
+  // the road only (bake.py smoothed each tile by itself). A city's streets are the surveyed ones and are left as they are.
+  _roadTile(t) {
+    const n = this.NN, x0 = t.tx * this.NS, z0 = t.tz * this.NS, P = this.meta.paved, m = this.px.length, last = P.loop ? m : m - 1, best = new Map();
+    const y = this.roadY || (this.roadY = evenLine(P.y, P.loop));
+    for (let k = 0; k < last; k++) {
+      const e = k + 1 < m ? k + 1 : 0, R = this.halfAt(k) + ROAD_VERGE + ROAD_EASE, ax = this.px[k] - x0, az = this.pz[k] - z0;
+      if (ax < -R - 4 || az < -R - 4 || ax > n + R + 4 || az > n + R + 4) continue;
+      const bx = this.px[e] - x0 - ax, bz = this.pz[e] - z0 - az, l2 = bx * bx + bz * bz || 1; if (l2 > 400) continue;
+      const i0 = Math.max(0, Math.ceil(Math.min(ax, ax + bx) - R)), i1 = Math.min(n - 1, Math.floor(Math.max(ax, ax + bx) + R)), j0 = Math.max(0, Math.ceil(Math.min(az, az + bz) - R)), j1 = Math.min(n - 1, Math.floor(Math.max(az, az + bz) + R));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const u = Math.max(0, Math.min(1, ((i - ax) * bx + (j - az) * bz) / l2)), d = Math.hypot(i - ax - bx * u, j - az - bz * u); if (d > R) continue;
+        const o = j * n + i, was = best.get(o); if (was && was[0] <= d) continue;
+        best.set(o, [d, y[k] + (y[e] - y[k]) * u, Math.min(1, (R - d) / ROAD_EASE)]);
+      }
+    }
+    for (const [o, [, to, w]] of best) t.h[o] += (to - t.h[o]) * w;
   }
 
   // A circuit's road is not flat across. Each bend is banked toward its inside, more the tighter it is (BANK_GAIN times
@@ -362,12 +413,41 @@ export class World {
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const d = this.bankAt(x0 + i, z0 + j); if (d) t.h[j * n + i] += d; }
   }
 
+  // Shelf roads (meta.shelf, written by tools/rig-hero/shelves.mjs): [first point of the line, then the height of the line at it and at
+  // each point after it, cm]. Cut into the hill and filled on the drop side to a bench SHELF_HALF either side of the line, as
+  // such a road is built. What lies within the banks either side is the surveyed ground.
+  _shelfTile(t) {
+    const n = this.NN, x0 = t.tx * this.NS, z0 = t.tz * this.NS, R = 7; let near = null;
+    for (const q of this.shelves) {
+      if (q.x1 < x0 - R || q.x0 > x0 + n + R || q.z1 < z0 - R || q.z0 > z0 + n + R) continue;
+      const m = q.y.length;
+      for (let k = 0; k + 1 < m; k++) {
+        const ax = this.px[q.i + k] - x0, az = this.pz[q.i + k] - z0, bx = this.px[q.i + k + 1] - x0 - ax, bz = this.pz[q.i + k + 1] - z0 - az, l2 = bx * bx + bz * bz || 1;
+        const i0 = Math.max(0, Math.ceil(Math.min(ax, ax + bx) - R)), i1 = Math.min(n - 1, Math.floor(Math.max(ax, ax + bx) + R)), j0 = Math.max(0, Math.ceil(Math.min(az, az + bz) - R)), j1 = Math.min(n - 1, Math.floor(Math.max(az, az + bz) + R));
+        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+          let u = ((i - ax) * bx + (j - az) * bz) / l2; if (k > 0 && u < 0) u = 0; if (k + 2 < m && u > 1) u = 1; if (u < 0 || u > 1) continue;      // nothing beyond the two ends
+          const d = Math.hypot(i - ax - bx * u, j - az - bz * u), o = j * n + i; if (d > R) continue;
+          if (!near) near = new Map(); const was = near.get(o); if (was && was[0] <= d) continue;
+          const at = k + u, y = q.y[k] + (q.y[k + 1] - q.y[k]) * u, w = Math.min(1, (at + 0.3) / 3, (m - 1 - at + 0.3) / 3) * Math.min(1, (R - d) / 2);
+          near.set(o, [d, y, w]);
+        }
+      }
+    }
+    if (!near) return;
+    for (const [o, [d, y, w]] of near) {
+      const flat = Math.min(d, SHELF_HALF + 0.5) * 0.05 + 0.04, out = Math.max(0, d - SHELF_HALF - 0.5), h = t.h[o] - y;      // half a metre more than the bench: the ground between two samples 1 m apart is a straight line
+      t.h[o] += (Math.max(-flat - out * 1.2, Math.min(flat + out * 2.2, h)) - h) * w;
+    }
+  }
+
   // Load the packs for the stretch of trail around s (metres along it). Returns a promise for the ones it started.
   want(s, ahead = 700, behind = 350) {
     const packs = this.meta.near.packs, jobs = [], L = this.length, lap = !!(this.meta.paved && this.meta.paved.loop);
     for (let i = 0; i < packs.length; i++) {
       const a = packs[i].s0, b = i + 1 < packs.length ? packs[i + 1].s0 : this.length;
       if (this.packState[i]) continue;
+      // a road that doubles back up a mountain passes the same ground on several legs: the bake lists them all (`ss`)
+      if (packs[i].ss) { if (packs[i].ss.some(q => q[0] < s + ahead && q[1] > s - behind)) jobs.push(this.loadPack(i)); continue; }
       // a lap meets itself: at the start line the ground behind is the end of the line, and the other way round
       if ((a < s + ahead && b > s - behind) || (lap && ((a < s + L + ahead && b > s + L - behind) || (a < s - L + ahead && b > s - L - behind)))) jobs.push(this.loadPack(i));
     }
@@ -405,7 +485,17 @@ export class World {
       const g = (h[o] * (1 - u) + h[o + 1] * u) * (1 - v) + (h[o + n] * (1 - u) + h[o + n + 1] * u) * v;
       return (this.hasRocks ? g + this.rockAt(x, z) : g) + (this.props ? this.props.add(x, z) : 0) - (this.rutN ? this.rutAt(x, z) : 0);
     }
+    if (this.bores) { const y = this._boreY(x, z); if (y === y) return y; }
     return this.coarse(x, z);
+  }
+  // Inside a bored tunnel the coarse ground is the mountain overhead, so until the close-up ground is in the road's
+  // own height stands for it there: nothing is ever set down on top of the mountain.
+  _boreY(x, z) {
+    const px = this.px, pz = this.pz;
+    for (const b of this.bores) { let best = 64, bi = -1;
+      for (let i = b[0]; i <= b[1]; i += 2) { const dx = x - px[i], dz = z - pz[i], d = dx * dx + dz * dz; if (d < best) { best = d; bi = i; } }
+      if (bi >= 0) return this.meta.paved.y[bi] / 100; }
+    return NaN;
   }
   // The ground without the rocks on it.
   ground(x, z) { return this.height(x, z) - (this.hasRocks && this.nearTile(x, z) ? this.rockAt(x, z) : 0); }

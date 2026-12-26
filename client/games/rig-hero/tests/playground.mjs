@@ -66,7 +66,7 @@ function attempt(sp, rigId, gear, open) {
 function all(rigId, gear, open, quiet) {
   let pass = 0; const out = [];
   for (const sp of P.spots) {
-    if (sp.ex == null) continue;
+    if (sp.ex == null || sp.rating > 6) continue;      // Devil's Backbone has its own check
     const r = (ROCK.has(sp.kind) ? crawl : attempt)(sp, rigId, sp.kind === "wash" && gear.length ? [...gear, "tread-sand"] : gear, open); if (r.ok) pass++;
     out.push(`${r.ok ? "pass" : "FAIL"} ${sp.name.padEnd(16)} ${"◆".repeat(sp.rating)}  ${r.t.toFixed(0).padStart(3)} s, ${r.got.toFixed(0)} of ${r.len.toFixed(0)} m, roll ${(r.roll * 57.3).toFixed(0)}${r.over ? " (rolled over)" : ""} ${r.v.tc}${r.v.rearLock ? " RL" : ""}${r.v.frontLock ? " FL" : ""}`);
   }
@@ -90,18 +90,18 @@ check("the pond is deep and the lake is deeper", w.waterDepth(0, 68, w.height(0,
   const r = run(w, v, ap, 240, w.length - 12);
   check("the oval can be lapped", r.s >= w.length - 12 && r.maxOff < 6 && v.upY > 0.9, `${r.t.toFixed(0)} s, ${r.maxOff.toFixed(1)} m off the line at most`); }
 // harder than the trails, and not impossible
-const BUILT = ["40s-with-a-lift", "air-lockers", "beadlock-wheels", "re-gear-kit", "coilovers", "skid-plates"];
+const BUILT = ["40s-with-a-lift", "axle-5.13", "air-lockers", "beadlock-wheels", "re-gear-kit", "coilovers", "skid-plates"];
 const stock = all("suzuki-jimny", [], true), built = all("jeep-wrangler-jl", BUILT, false);
 check("a stock rig on open diffs is beaten by a good part of it", stock.n - stock.pass >= 5 && stock.pass < built.pass, `passes ${stock.pass} of ${stock.n}`);
 check("a built rig gets through most of it, not all", built.pass >= built.n * 0.69 && built.pass < built.n, `passes ${built.pass} of ${built.n}`);
 // the owner's rule for the hardest obstacles: 35s do not get up them, bigger tyres do. Five starting lines each.
 for (const sp of P.spots) if (sp.rating >= 5) {
   const n = (gear, id = "jeep-wrangler-jl") => [-0.8, -0.4, 0, 0.4, 0.8].filter(line => crawl(sp, id, gear, false, line).ok).length, on35 = n([]), big = n(BUILT);
-  if (sp.rating > 5) { const gd = n([], "grave-digger"); check(`${sp.name} is past a five, and can be done`, on35 === 0 && big <= 3 && gd >= 4, `locked 35s ${on35} of 5, built ${big} of 5, Grave Digger ${gd} of 5`); continue; }
+  if (sp.rating > 5) { const gd = n([], "grave-digger"); check(`${sp.name} is past a five, and can be done`, on35 === 0 && big <= (sp.rating > 6 ? 0 : 3) && gd >= 4, `locked 35s ${on35} of 5, built ${big} of 5, Grave Digger ${gd} of 5`); continue; }
   check(`${sp.name} needs more than 35s`, on35 <= 1 && big >= 4, `locked 35s ${on35} of 5, built ${big} of 5`);
 }
 // speed is no use if the foot of the climb stops the rig dead: full pedal at The Wall, stock and on 40s with a lift
 { const sp = P.spots.find(q => q.id === "wall"), up = gear => { if (w.restore) w.restore(); const v = new Vehicle(RIG["jeep-wrangler-jl"], gear, w, {}); v.place(sp.x, sp.z, sp.hd); v.setTC("4L"); let x = sp.x; for (let t = 0; t < 20 && x < sp.ex - 4; t += 1 / 60) { v.step(1 / 60, { drive: 1, brake: 0, steer: 0, reverse: false, handbrake: false }); x = Math.max(x, v.p[0]); } return x >= sp.ex - 4 && v.upY > 0.9; };
-  const a = up([]), b = up(["tire-40", "lift-3"]); check("a run at The Wall goes up it", a && b, `35s ${a}, 40s ${b}`); }
+  const a = up([]), b = up(["tire-40", "lift-3", "axle-5.13"]); check("a run at The Wall goes up it", a && b, `35s ${a}, 40s ${b}`); }
 console.log(bad ? bad + " check(s) failed" : "Playground check passed.");
 process.exit(bad ? 1 : 0);

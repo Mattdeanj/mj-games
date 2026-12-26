@@ -494,6 +494,9 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .d-hero.auto { cursor: default; } .d-hero.auto .hb-pad, .d-hero.auto .hb-rib { opacity: .35; }
 /* Engine upgrade stages (the Upgrades row in the garage): five keys, greyed out for electric motors */
 .fit-tune .fit-key b { font-size: 14px; } .fit-keys.off { opacity: .45; } .fit-keys.off .fit-key { cursor: default; }
+/* Regear and Suspension rows. The ratio that suits the tyres is ringed when it is not the one fitted. */
+.fit-axle .fit-key b { font-size: 17px; } .fit-susp .fit-key b { font-size: 16px; }
+.fit-key.match { border: 1px dashed var(--amber); } .fit-key.match small { color: var(--amber); }
 /* ---- the driving screen's layout -------------------------------------------------------------------------------
    Nothing on the driving screen is placed at a fixed spot any more. The screen is a grid: the top row, and under it
    two stacks that grow up from the bottom corners. The left stack (.hud-l) holds the shifter, the rig controls and the
@@ -648,3 +651,22 @@ body.pad #menu :focus, body.pad #sheet :focus { outline: 3px solid var(--amber);
 .pad-bind:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 .pad-help { margin-bottom: 4px; }
 @media (prefers-reduced-motion: reduce) { .pad-toast { transition: none; } .pw-item.pick { transform: translate(-50%, -50%); } }
+
+/* ---- racing (js/race.js): the setup screen, the start lights, and the rivals on the progress bar */
+.race-row { margin-bottom: 8px; }
+.race-cars { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 10px; margin-bottom: 12px; }
+.race-car { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 12px; align-items: center; padding: 10px; }
+.race-car img { width: 112px; height: 84px; object-fit: cover; border-radius: 8px; background: #14110d; }
+.race-car .body { display: flex; flex-direction: column; gap: 4px; min-width: 0; align-items: flex-start; }
+.race-car h3, .race-car .kicker { margin: 0; } .race-car .sub { overflow-wrap: anywhere; }
+.garage-foot { gap: 8px; flex-wrap: wrap; }
+.convoy-pick .key { align-self: flex-start; }
+.racelamps { display: flex; align-items: center; gap: 9px; padding: 6px 14px 6px 10px; border-radius: 22px; background: rgba(10, 9, 8, .86); border: 1px solid var(--line); pointer-events: none; }
+.racelamps[hidden] { display: none; }
+.racelamps i { width: 22px; height: 22px; border-radius: 50%; background: #2a2622; box-shadow: inset 0 0 0 2px #14110d; }
+.racelamps i.on { background: #ff3a2a; box-shadow: 0 0 16px #ff3a2a; }
+.racelamps.go i.on { background: #2cff5a; box-shadow: 0 0 16px #2cff5a; }
+.racelamps b { font: 700 18px/1 var(--display); letter-spacing: .06em; min-width: 3.2ch; text-align: center; color: var(--bone); }
+.t-bar .rv { position: absolute; top: 50%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; border: 1.5px solid #14110d; z-index: 4; pointer-events: none; }
+.t-bar .rv[hidden], .t-bar .rv-fin[hidden] { display: none; }
+.t-bar .rv-fin { position: absolute; top: -5px; bottom: -5px; width: 4px; margin-left: -2px; z-index: 1; pointer-events: none; background: repeating-linear-gradient(#f2efe6 0 3px, #14110d 3px 6px); border-radius: 1px; }

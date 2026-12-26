@@ -33,6 +33,10 @@ const RAMP = { x: 90, z0: 150, z1: 204, h: 8.5 };                 // the mega ra
 const HILL = { x: -372, h: 14, lanes: [[-45, 20], [-15, 30], [15, 40], [45, 50]] };      // hill climb ladder: [lane centre z, degrees], climbed westward
 const MUDRUN = { x: [372, 386], z0: 40, z1: -40 };                // two mud lanes side by side, raced northward
 const PAD = { x: 379, z: 92, hl: 16, hw: 7 };                     // the tug of war pad (long axis east-west)
+// Devil's Backbone: a rock trail up the valley side north of the oval, every obstacle on it past the trails' five.
+// Driven northward; u is metres from its foot. SPINE is its height along the way: [u, metres above the valley floor].
+const BACK = { x: 80, z: -160, len: 226, w: 9, SPINE: [[0, 0], [52, 1.5], [100, 3.5], [152, 7], [166, 8], [196, 17], [226, 18]] };
+const spine = u => { const S = BACK.SPINE; if (u <= 0) return 0; for (let i = 1; i < S.length; i++) if (u < S[i][0]) return S[i - 1][1] + (S[i][1] - S[i - 1][1]) * (u - S[i - 1][0]) / (S[i][0] - S[i - 1][0]); return S[S.length - 1][1]; };
 // The rally loop: a gravel road round the lake. Its centre line is the lake's ellipse scaled by rallyF(angle).
 const rallyF = t => 1.30 + 0.10 * Math.sin(3 * t) + 0.05 * Math.sin(5 * t);
 function rallyD(x, z) {
@@ -103,6 +107,13 @@ function outside(x, z) {
     const k = sm(PAD.hl + 5, PAD.hl, Math.abs(x - PAD.x)) * sm(PAD.hw + 5, PAD.hw, Math.abs(z - PAD.z));
     if (k > 0) { h = h * (1 - k) + (B + 0.6) * k; if (k > 0.6) { cls = GRAVEL; tread = 1; wild = false; } }
   }
+  // --- Devil's Backbone: a shelf of bare rock, cut into the hill or standing out of it, that runs into the ground beside it
+  { const u = BACK.z - z, ax = Math.abs(x - BACK.x);
+    if (u > -8 && u < BACK.len + 14 && ax < 30) {
+      const k = sm(28, BACK.w, ax) * sm(-8, 2, u) * sm(BACK.len + 14, BACK.len, u), top = (spine(u - 3) + spine(u) + spine(u + 3)) / 3;
+      h = h * (1 - k) + (B + 0.3 + top + 0.4 * (fbm(x, z, 14, 9) - 0.5)) * k; if (ax < 24) veg = 0;
+      if (ax < BACK.w + 3 + 3 * vn(x / 5, z / 5, 61) && u > -4 && u < BACK.len + 6) { cls = ROCK; veg = 0; tread = ax < 5 ? 0.45 : 0.1; wild = false; }
+    } }
   return { h, cls, veg, tread, wild };
 }
 
@@ -198,13 +209,23 @@ const F = (t, x, zc, along, ...p) => feats.push([t, x, +(zc - along).toFixed(1),
 // through. A ledge that tilts a lot has an easy end, so these hardly do; a deep notch leans a wide rig further than a narrow
 // one and put 40s on their side while 35s walked it, so the Vise is shallower and its ledge does the stopping.
 // Widowmaker: offset holes, then a ledge as tall as a tyre, then another
-F("T", LANE1, 50, -11, 0.62, 3.2, 14); F("L", LANE1, 50, 0, 0.92, 3.4, 6, 0.15, 311); F("L", LANE1, 50, 8.5, 0.9, 3.2, 3.5, -0.25, 97);
+F("T", LANE1, 50, -11, 0.62, 3.2, 14); F("L", LANE1, 50, 0, 1.1, 3.4, 6, 0.15, 311); F("L", LANE1, 50, 8.5, 1.08, 3.2, 3.5, -0.25, 97);
 // The Vise: a deep notch and a ledge out of it
-F("N", LANE1, -46, 0, 0.75, 3.2, 34); F("L", LANE1, -46, 21, 0.82, 3.2, 4, -0.4, 512);
+F("N", LANE1, -46, 0, 0.75, 3.2, 34); F("L", LANE1, -46, 21, 0.94, 3.2, 4, -0.4, 512);
 // Twisted Sister: a hard lean, then holes that lift a wheel, then a ledge
 F("S", LANE2, 62, 0, 1.55, 3, 24, 1); F("T", LANE2, 36, 0, 0.92, 3.2, 26); F("L", LANE2, 36, 17.5, 0.7, 3.2, 4, -1, 44);
 // Stairway: eight ledges up the ramp
-for (let j = 0; j < 8; j++) F("L", LANE2, -11, j * 5.6, [0.6, 0.66, 0.72, 0.62, 0.78, 0.68, 0.74, 0.8][j], 3.2, 3.6, (j % 2 ? -1 : 1) * 0.8, 700 + j * 13);
+for (let j = 0; j < 8; j++) F("L", LANE2, -11, j * 5.6, [0.66, 0.73, 0.79, 0.68, 0.86, 0.75, 0.81, 0.88][j], 3.2, 3.6, (j % 2 ? -1 : 1) * 0.8, 700 + j * 13);
+// Devil's Backbone. Sizes are set by tests/playground.mjs too: see "past the trail scale" there.
+const KB = (process.env.BACK || "1,1,1,1").split(",").map(Number), U = u => BACK.z - u;      // BACK=1.1,1,1,1 tries other sizes
+// Knucklebuster: three ledges, each taller than a 40 inch tyre's axle
+[[22, 1.27, 0.15], [31, 1.37, -0.2], [40, 1.47, 0.1]].forEach(([u, h, tilt], i) => F("L", BACK.x, U(u), 0, +(h * KB[0]).toFixed(2), 4, 5, tilt, 900 + i * 17));
+// The Rack: a cross-axle of humps and holes deep enough to pick up two wheels, on a lean
+F("T", BACK.x, U(76), 0, +(1.88 * KB[1]).toFixed(2), 4, 36); F("L", BACK.x, U(94), 0, +(0.66 * KB[1]).toFixed(2), 4, 4, -0.3, 951);
+// The Throne: a 27 degree face with four ledges standing on it
+[[169, 1.45], [179, 1.52], [190, 1.6]].forEach(([u, h], i) => F("L", BACK.x, U(u), 0, +(h * KB[3]).toFixed(2), 4, 4, (i % 2 ? -1 : 1) * 0.1, 980 + i * 13));
+{ const r = rng(977);                    // Giant's Marbles: boulders as tall as the tyres are
+  for (let i = 0; i < 120; i++) { const big = r(); rocks.push([BACK.x + (r() - 0.5) * 13, U(110 + r() * 38), 0.8 + big * 0.95, (0.67 + big * 1.01) * KB[2]]); } }
 { const r = rng(4242);                    // the boulder field: nothing in it is small
   for (let i = 0; i < 130; i++) { const z = -8 - r() * 76, x = -95 + (r() - 0.5) * 11, big = r(); rocks.push([x, z, 0.55 + big * 0.85, (0.34 + big * 0.68 + r() * 0.1) * 0.9]); }
   for (let i = 0; i < 34; i++) { const a = r() * 6.283, q = Math.sqrt(r()) * 0.8; rocks.push([POND.x + Math.cos(a) * q * POND.rx, POND.z + Math.sin(a) * q * POND.rz, 0.4 + r() * 0.5, 0.14 + r() * 0.3]); }
@@ -221,10 +242,14 @@ const N0 = 0, E0 = Math.PI / 2, S0 = Math.PI, W0 = -Math.PI / 2;
 const spots = [
   { id: "oval", name: "The oval", x: -100, z: R, hd: E0, note: "One mile, banked 14 degrees in the turns. Laps are timed from the line." },
   { id: "camp", name: "Camp", x: 0, z: 14, hd: N0, note: "The middle of everything." },
-  { id: "widow", name: "Widowmaker", kind: "waterfall", rating: 6, x: LANE1, z: 84, hd: N0, ex: LANE1, ez: 24, note: "Offset holes, then two ledges in a row, each over 110 cm. Past the trail scale: 40s with a lift are not enough. Bring 66s, or Grave Digger." },
-  { id: "vise", name: "The Vise", kind: "notch", rating: 5, x: LANE1, z: -10, hd: N0, ex: LANE1, ez: -84, note: "A 34 m notch cut in the rock, its walls bulging in turn, and a 110 cm ledge to climb out of it. Bring 37s or bigger." },
+  { id: "knuckle", name: "Knucklebuster", kind: "waterfall", rating: 7, x: BACK.x, z: U(4), hd: N0, ex: BACK.x, ez: U(52), note: "The way in to Devil's Backbone: three ledges, the tallest nearly 150 cm. 40s will not do it. Bring 66s, or Grave Digger." },
+  { id: "rack", name: "The Rack", kind: "slab", rating: 7, x: BACK.x, z: U(52), hd: N0, ex: BACK.x, ez: U(102), note: "36 m of humps and holes that pick up two wheels at a time, then a ledge while you are still crossed up. Go slow." },
+  { id: "marbles", name: "Giant's Marbles", kind: "boulders", rating: 7, x: BACK.x, z: U(103), hd: N0, ex: BACK.x, ez: U(154), note: "38 m of boulders as tall as a 40 inch tire, side by side. There is no way round." },
+  { id: "throne", name: "The Throne", kind: "ledges", rating: 8, x: BACK.x, z: U(156), hd: N0, ex: BACK.x, ez: U(206), note: "The top of Devil's Backbone: 9 m up over three ledges, 145 to 160 cm each. Only Grave Digger has made it in testing." },
+  { id: "widow", name: "Widowmaker", kind: "waterfall", rating: 6, x: LANE1, z: 84, hd: N0, ex: LANE1, ez: 24, note: "Offset holes, then two ledges in a row, each about 130 cm. Past the trail scale: 40s with a lift are not enough. Bring 66s, or Grave Digger." },
+  { id: "vise", name: "The Vise", kind: "notch", rating: 5, x: LANE1, z: -10, hd: N0, ex: LANE1, ez: -84, note: "A 34 m notch cut in the rock, its walls bulging in turn, and a 126 cm ledge to climb out of it. Bring 37s or bigger." },
   { id: "sister", name: "Twisted Sister", kind: "slab", rating: 5, x: LANE2, z: 90, hd: N0, ex: LANE2, ez: 8, note: "A slab that leans the rig hard to the right for 24 m, then 26 m of holes that hang a wheel, then a ledge." },
-  { id: "stairs", name: "Stairway", kind: "ledges", rating: 6, x: LANE2, z: 1, hd: N0, ex: LANE2, ez: -62, note: "Eight ledges up a rock ramp, the tallest 112 cm. Past the trail scale: 40s with a lift need the right line. A steep slide down the far side." },
+  { id: "stairs", name: "Stairway", kind: "ledges", rating: 6, x: LANE2, z: 1, hd: N0, ex: LANE2, ez: -62, note: "Eight ledges up a rock ramp, the tallest 123 cm. Past the trail scale: 40s with a lift are not enough. A steep slide down the far side." },
   { id: "pit", name: "The Cauldron", kind: "pit", rating: 4, x: PIT.x, z: 82, hd: N0, ex: PIT.x, ez: 36, note: "A rock bowl over 4 m deep. Dropping in is easy; the walls are 40 degrees, and steeper on the east." },
   { id: "boulders", name: "Boulder Alley", kind: "boulders", rating: 5, x: -95, z: 2, hd: N0, ex: -95, ez: -90, note: "76 m of boulders up to a metre tall with no clear line. Pick each tyre's rock." },
   { id: "fin", name: "The Whaleback", kind: "climb", rating: 3, x: -92, z: 44, hd: E0, ex: -30, ez: 44, note: "A rock fin. 25 degrees up at this end; every metre north is steeper." },
@@ -266,7 +291,7 @@ function png16(w, h, u16) { const b = Buffer.alloc(w * h * 2); for (let i = 0; i
 
 export { ground, spots, feats, B, A, R, HW };
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const out = path.join(OUT, ID); fs.mkdirSync(out, { recursive: true }); for (const f of fs.readdirSync(out)) fs.unlinkSync(path.join(out, f));
+  const out = process.env.OUT || path.join(OUT, ID); fs.mkdirSync(out, { recursive: true }); for (const f of fs.readdirSync(out)) fs.unlinkSync(path.join(out, f));
   const n1 = NEAR + 1, tiles = [];
   for (let tz = -3; tz <= 3; tz++) for (let tx = -4; tx <= 3; tx++) tiles.push([tx, tz]);
   const packs = [];
@@ -318,7 +343,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     near: { size: NEAR, n: n1, q: HQ, packs }, mid: { size: MID, n: n2, res: MIDRES, q: 0.1, packs: [{ h: "mid-00.png", cols, tiles: mlist }] },
     far: { file: "far.png", x0: fx0, z0: fx0, size: fsize, n: fn, base: fbase, q: 0.1 }, color: null, water,
     obstacles: [], feats, rocks: rocks.map(r => [Math.round(r[0] * 10), Math.round(r[1] * 10), Math.round(r[2] * 100), Math.round(r[3] * 100)]), zones: [],
-    free: true, play: { base: B, oval: { a: A, r: R, hw: HW }, lake: LAKE, peak: PEAK, fin: FIN, dune: DUNE, ramp: RAMP, hill: HILL, mudrun: MUDRUN, pad: PAD, rally, spots: spots.map(s => Object.assign({}, s, { hd: +s.hd.toFixed(4) })) },
+    free: true, play: { base: B, oval: { a: A, r: R, hw: HW }, lake: LAKE, back: { x: BACK.x, z: BACK.z, len: BACK.len }, peak: PEAK, fin: FIN, dune: DUNE, ramp: RAMP, hill: HILL, mudrun: MUDRUN, pad: PAD, rally, spots: spots.map(s => Object.assign({}, s, { hd: +s.hd.toFixed(4) })) },
     source: { route: "Not a real place: built for this game by tools/rig-hero/playground.mjs", named: 1, note: "Every terrain type, the hardest obstacles in the game, a mile oval and a jump park." }
   };
   fs.writeFileSync(path.join(out, "meta.json"), JSON.stringify(meta));
