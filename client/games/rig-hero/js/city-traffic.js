@@ -105,7 +105,8 @@ export class Traffic {
     const cars = this.cars; if (!cars.length) return;
     const v = game.veh, px = v.p[0], pz = v.p[2], o = this.o, far = this.city.low ? 210 : 280;
     const jumped = !this.last || Math.hypot(px - this.last[0], pz - this.last[1]) > 40; this.last = [px, pz];
-    const rvx = v.v[0], rvz = v.v[2], rl = (v.L || 4.6) / 2;
+    const rigs = this.rigs || (this.rigs = []); rigs.length = 0; rigs.push(v);      // every rig on the street: yours, the convoy rig, friends' and rivals'
+    if (game.convoy && game.convoy.veh) rigs.push(game.convoy.veh); if (game.remotes) for (const q of game.remotes.values()) if (q && q.veh && q.veh !== rigs[1]) rigs.push(q.veh); if (game.race && game.race.cars) for (const q of game.race.cars) if (q.veh && q.veh !== v) rigs.push(q.veh);
     dt = Math.min(dt, 0.1);
     for (const c of cars) {
       if (!c.on) { this._place(c, px, pz, jumped ? 45 : 110); continue; }
@@ -147,9 +148,10 @@ export class Traffic {
         const back = -(dx * q.tx + dz * q.tz); if (back > 0.5 && Math.abs(dx * q.tz - dz * q.tx) < 1.9 && j > c.i) continue;
         room = Math.min(room, f + 0.6); }
       c.rig = c.hold > 0;
-      // the rig in the way: brake for it as for a car, allowing for how fast it is pulling away
-      if (Math.abs(v.p[1] - this.city.Y(px, pz)) < 5) { const dx = px - c.x, dz = pz - c.z, f = dx * c.tx + dz * c.tz, side = Math.abs(dx * c.tz - dz * c.tx);
-        if (f > (c.wait > 5 ? rl + 1.5 : 0) && f < 34 && side < (c.wait > 5 ? 1.5 : 2.3)) { const away = Math.max(0, rvx * c.tx + rvz * c.tz); room = Math.min(room, f - rl + 2.4 + away * 1.2); if (f < rl + 5.5 && away < 1) { room = 0; c.rig = true; } } }
+      // a rig in the way (yours, or another beside it): brake for it as for a car, allowing for how fast it is pulling away
+      for (const q of rigs) { const dx = q.p[0] - c.x, dz = q.p[2] - c.z; if (Math.abs(dx) > 40 || Math.abs(dz) > 40 || Math.abs(q.p[1] - this.city.Y(q.p[0], q.p[2])) >= 5) continue;
+        const f = dx * c.tx + dz * c.tz, side = Math.abs(dx * c.tz - dz * c.tx), hl = (q.L || 4.6) / 2;
+        if (f > (c.wait > 5 ? hl + 1.5 : 0) && f < 34 && side < (c.wait > 5 ? 1.5 : 2.3)) { const away = Math.max(0, q.v[0] * c.tx + q.v[2] * c.tz); room = Math.min(room, f - hl + 2.4 + away * 1.2); if (f < hl + 5.5 && away < 1) { room = 0; c.rig = true; } } }
       if (c.hold > 0) { c.hold -= dt; if (c.wait < 5) room = 0; }
       // held up by the rig for a while: pull over to the right to let it by, and swing back once it has gone
       // (after five seconds it drives on unless the rig is square in front; after 25 it gives up and is taken away)

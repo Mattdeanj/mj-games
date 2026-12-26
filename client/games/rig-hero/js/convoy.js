@@ -187,7 +187,7 @@ export class Convoy {
   // How fast a bend of curvature k (1/m) can be taken on tarmac.
   _roadBend(k) {
     const v = this.veh; let mu = 0, on = 0; for (const wh of v.wheels) if (wh.contact) { on++; mu += wh.mu || 0.7; }
-    return Math.sqrt(Math.min((on ? mu / on : 0.8) * G * ROAD_LAT, v.halfTrack / Math.max(0.3, v.cgH) * G * ROAD_TIP) * this.trust / Math.max(k, 1e-4));
+    return Math.sqrt(Math.min((on ? mu / on : 0.8) * G * (this.g.city ? ROAD_LAT * 0.7 : ROAD_LAT), v.halfTrack / Math.max(0.3, v.cgH) * G * ROAD_TIP) * this.trust / Math.max(k, 1e-4));
   }
   // Driving a road: at your pace, a couple of car lengths and a moment behind you (or ahead), quicker while it has ground to make up.
   // It reads the bends as far ahead as it needs to brake for them: behind you along your own tracks, ahead of you along the road.
@@ -195,14 +195,24 @@ export class Convoy {
     const w = this.w, v = this.veh, g = this.g, me = g.veh, sp = Math.max(0, v.fwdSpeed), my = Math.max(0, me.fwdSpeed), o = this._ro || (this._ro = {});
     const away = this._makeWay(dt); if (away) return away;
     if (v.fwdSpeed < -0.3) return { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true };      // rolling back
-    const look = 3.2 + sp * 0.75, need = 14 + sp * sp / (2 * ROAD_BRAKE) * 1.2; let ds, tx, tz, top = v.rig.vmax || 60;
+    const town = !!g.city, look = 3.2 + sp * (town ? 0.5 : 0.75), need = 14 + sp * sp / (2 * ROAD_BRAKE) * 1.2; let ds, tx, tz, top = v.rig.vmax || 60;
     const lim = (d, cap) => { top = Math.min(top, Math.sqrt(cap * cap + 2 * ROAD_BRAKE * Math.max(0, d))); };
     const len = this._loop(), at = q => w.pathAt(len && q > len ? q - len : Math.min(w.length, q), o);
     if (this.mode === "lead") {
       ds = this._ds(g.s - s) + GAP_AHEAD + my * HEADWAY;
       if (ds > 5 + my * HEADWAY) { const d = Math.hypot(me.p[0] - v.p[0], me.p[2] - v.p[2]); if (d < 9) ds = Math.max(ds, 12); }
       // behind you and sent ahead: past you on the side away from you, and back in once clear
-      let side = 0; if (ds > GAP_AHEAD - 7 + my * HEADWAY && ds < GAP_AHEAD + 28 + my * HEADWAY) { const half = this._half(this.i); at(g.s); const q = (me.p[0] - o.x) * -o.hz + (me.p[2] - o.z) * o.hx; side = (q > 0 ? -1 : 1) * Math.max(0, Math.min(half - v.halfTrack - 0.3, me.halfTrack + v.halfTrack + 0.6 - Math.abs(q))); }
+      let side = 0; if (ds > GAP_AHEAD - 4 + my * HEADWAY && ds < GAP_AHEAD + 28 + my * HEADWAY) { const half = this._half(this.i); at(g.s); const q = (me.p[0] - o.x) * -o.hz + (me.p[2] - o.z) * o.hx; side = (q > 0 ? -1 : 1) * Math.max(0, Math.min(half - v.halfTrack - 0.3, me.halfTrack + v.halfTrack + 0.6 - Math.abs(q))); }
+      // city traffic ahead of it on the road: round a car that stands or comes the other way where there is room, else behind it
+      const T = town && g.city.traffic; if (T) {
+        const B = []; for (const c of T.cars) if (c.on && Math.hypot(c.x - v.p[0], c.z - v.p[2]) < need + 10) for (let d = 2; d < need; d += 3) { at(s + d); const f = (c.x - o.x) * o.hx + (c.z - o.z) * o.hz; if (Math.abs(f) > 1.6) continue; const q = (c.x - o.x) * -o.hz + (c.z - o.z) * o.hx; if (Math.abs(q) < 7) B.push([d, q, c.v * (c.tx * o.hx + c.tz * o.hz)]); break; }
+        // (a street can be narrower than the mapped road: never aside where a wall stands)
+        const walled = q => { if (Math.abs(q) < 0.4) return false; const e = q + Math.sign(q) * (v.halfTrack + 0.8); for (const d of [0, 5, 10, 15]) { at(s + d); if (g.city.sight(o.x, o.z, o.x - o.hz * e, o.z + o.hx * e, w.height(o.x, o.z)) < 1) return true; } return false; };
+        if (walled(side)) side = 0; if (walled(this._side || 0)) this._side *= 0.97;
+        const w0 = v.halfTrack + 1.45, most = Math.min(3.2, this._half(this.i) - v.halfTrack - 0.3), free = q => B.every(b => Math.abs(b[1] - q) > w0) && !walled(q), now = this._side || 0;
+        if (!free(side)) { const slow = B.find(b => Math.abs(b[1] - side) <= w0 && b[2] < 1.5), ways = slow ? B.flatMap(b => [b[1] - w0 - 0.2, b[1] + w0 + 0.2]).filter(q => Math.abs(q) <= most && free(q)).sort((a, b) => Math.abs(a - now) - Math.abs(b - now)) : []; if (ways.length) side = ways[0]; }
+        for (const b of B) if (Math.abs(b[1] - now) <= w0) lim(b[0] - 8 - sp * 0.3, Math.max(0, b[2]));
+      }
       this._side = (this._side || 0) + Math.max(-2.5 * dt, Math.min(2.5 * dt, side - (this._side || 0)));
       at(s + look); tx = o.x - o.hz * this._side; tz = o.z + o.hx * this._side;
       if (this._youOff() && ds < 5) top = 0;      // you have left the road: it waits for you
@@ -219,21 +229,24 @@ export class Convoy {
       }
       if (this._drop() && this.off < 5) return null;
       // city traffic that has come between you and it, on the line you took: it slows for that car, and stops short of one that stands
-      const T = g.city && g.city.traffic; if (T) for (const c of T.cars) {
+      const T = town && g.city.traffic; if (T) for (const c of T.cars) {
         if (!c.on || Math.hypot(c.x - v.p[0], c.z - v.p[2]) > need) continue;
-        for (let q = k; q <= n; q += 2) { const d = C[q][2] - l0; if (d > need) break; if (Math.hypot(C[q][0] - c.x, C[q][1] - c.z) < v.halfTrack + 1.2) { const e = C[Math.min(n, q + 2)], a = C[Math.max(0, q - 2)], l = Math.hypot(e[0] - a[0], e[1] - a[1]) || 1; lim(d - 7, Math.max(0, c.v * (c.tx * (e[0] - a[0]) + c.tz * (e[1] - a[1])) / l)); break; } }
+        for (let q = k; q <= n; q += 2) { const d = C[q][2] - l0; if (d > need) break; if (Math.hypot(C[q][0] - c.x, C[q][1] - c.z) < v.halfTrack + 1.2) { const e = C[Math.min(n, q + 2)], a = C[Math.max(0, q - 2)], l = Math.hypot(e[0] - a[0], e[1] - a[1]) || 1; lim(d - 8 - sp * 0.3, Math.max(0, c.v * (c.tx * (e[0] - a[0]) + c.tz * (e[1] - a[1])) / l)); break; } }
       }
     }
     const onIt = w.meta.paved && this.off < this._half(this.i) + 1;
     this._wideT -= dt; if (w.meta.paved && this.off > this._half(this.i) && this.off < 15 && sp > 7 && this._wideT <= 0) { this.trust = Math.max(0.5, this.trust * 0.85); this._wideT = 2; } else this.trust = Math.min(1, this.trust + dt * 0.002);
-    if (this.mode === "lead") for (let d = 0, h = null; d <= need; d += 6) { at(s + d); const q = Math.atan2(o.hx, -o.hz); if (h !== null) { const k = Math.abs(Math.atan2(Math.sin(q - h), Math.cos(q - h))) / 6; if (k > 0.002) lim(d - 6, this._roadBend(k)); } h = q; }
+    if (this.mode === "lead") for (let d = -2, h = null, x = 0, z = 0; d <= need; d += 8) {      // the turn of the road from one eight metre stretch to the next
+      at(s + d); const px = x, pz = z; x = o.x; z = o.z; if (d < 0) continue; const q = Math.atan2(x - px, pz - z);
+      if (h !== null) { const k = Math.abs(Math.atan2(Math.sin(q - h), Math.cos(q - h))) / 8; if (k > 0.002) lim(d - 14, this._roadBend(k)); } h = q;
+    }
     // your line may have run a wheel over the edge: on the road, it keeps all four on it
     if (onIt) {
       const i = w.nearestOnPath(tx, tz, this.i, 80), h = this._half(i); w.pathAt(w.ns, o); const q = (tx - o.x) * -o.hz + (tz - o.z) * o.hx, m = Math.max(0.3, h - v.halfTrack - 0.7);
       if (w.nd < h + 1.5 && Math.abs(q) > m) { const e = Math.sign(q) * m - q; tx -= o.hz * e; tz += o.hx * e; }
     }
     // its place: your pace and a bit more while it is behind it, never so fast that it could not stop short of you
-    let target = Math.max(0, my + Math.max(-4, Math.min(14, ds * 0.4))); if (this.mode !== "lead") target = Math.min(target, Math.sqrt(my * my + 2 * ROAD_BRAKE * Math.max(0, ds + (my > 1 ? GAP_BEHIND / 2 : 0))));
+    let target = Math.max(0, my + Math.max(-4, Math.min(town ? 6 : 14, ds * 0.4))); if (this.mode !== "lead") target = Math.min(target, Math.sqrt(my * my + 2 * ROAD_BRAKE * Math.max(0, ds + (my > 1 ? GAP_BEHIND / 2 : 0))));
     if (my < 0.5 && ds < 1) target = 0;
     target = Math.min(target, top);
     let err = Math.atan2(tx - v.p[0], -(tz - v.p[2])) - v.heading(); err = Math.atan2(Math.sin(err), Math.cos(err)); if (Math.abs(err) > 0.4) target = Math.min(target, Math.max(2, 9 / (1 + Math.abs(err) * 2.5)));
