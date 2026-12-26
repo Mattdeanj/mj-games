@@ -747,8 +747,11 @@ export class Vehicle {
       // sand carries a tyre that keeps moving and swallows one that crawls; mud and snow drag harder the faster you push through
       const av = Math.abs(vl), surfDrag = wh.board ? 0 : wh.surf === SAND ? -sd.rr * 0.3 * Math.min(1, av / 7) : wh.surf === MUD ? 0.011 * Math.min(av, 8) : wh.surf === SNOW ? 0.005 * Math.min(av, 10) : 0;
       let rr = surfDrag + sd.rr * (1 - sd.float * airN) * (sd.soft > 0.4 && !wh.board ? 0.35 + 0.65 * gp : 1) + (sd.soft < 0.2 ? 0.012 * air : 0) + Math.min(0.5, 1.0 * wh.sink / r) + (wh.flat ? 0.12 : 0); if (wh.surf !== ASPHALT) rr *= this.tread.rr;
-      fxw -= N * rr * vl / (Math.abs(vl) + 0.25);
-      if (wh.water > 0.05) fxw -= vl * Math.abs(vl) * 260 * Math.min(wh.water, 1.0) + vl * 120 * wh.water;
+      const roll = N * rr * vl / (Math.abs(vl) + 0.25), wade = wh.water > 0.05 ? vl * Math.abs(vl) * 260 * Math.min(wh.water, 1.0) + vl * 120 * wh.water : 0;
+      fxw -= roll + wade;
+      // What the tyre has to push out of its way (snow, sand, mud, water) presses on its face, not on its tread: it slows
+      // the rig but takes nothing from the grip that steers it. Counted as grip, it left a coasting rig in snow no steering.
+      const plough = (sd.soft > 0.4 && !wh.board ? roll : 0) + wade;
       // a locked axle drags its tyres round a corner
       const a = i >> 1;
       if (lock[a]) { const k = Math.max(-0.45 * limit, Math.min(0.45 * limit, -3500 * (vl - mvl[a]))); fxw += k; }
@@ -763,7 +766,8 @@ export class Vehicle {
       wh.fyWant = fyw;
       // a tyre's side grip stops growing with load well before its forward grip does: landing in a bend does not trip the rig
       const latCap = wh.nStatic * LAT_LOAD, limL = aid > 0 && N > latCap ? limit * (1 - aid * (1 - latCap / N)) : limit;
-      let room = Math.sqrt(Math.max(0, limL * limL - fxw * fxw)) * (wh.spin > 1 ? 0.75 : 1) * (wh.board ? 1 : sd.lat) * guard;
+      const tread = Math.min(Math.abs(fxw), Math.abs(fxw + plough));      // (never more than before: what the engine and brakes ask is already held to the limit)
+      let room = Math.sqrt(Math.max(0, limL * limL - tread * tread)) * (wh.spin > 1 ? 0.75 : 1) * (wh.board ? 1 : sd.lat) * guard;
       if (pivotF > 0 && !wh.front) room *= inner ? 0.25 : 0.6;
       // a locked tyre's grip all points against the way it is sliding: sliding forward, it holds almost nothing sideways,
       // so the tail comes round with the steering (a handbrake turn) and catches again as the rig goes sideways

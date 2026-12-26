@@ -2837,3 +2837,20 @@ A Hard rival starting behind slower rigs lost a third of its time on paved roads
 | races won, of 12 | 4 | 12 |
 
 What is left is the first 200 m, where three rigs side by side fill the road.
+
+## Steering in soft ground without the gas (hourly run 34, 2026-12-25)
+Snow, sand, mud and water hold a rig back because the tire has to push them out of its way. That push lands on the
+tire's face, not on its tread, so it slows the rig without using up grip. The game had been taking it out of the grip
+(`fxw` in `js/physics.js`), and with the gas off nothing cancelled it: the front tires had nothing left to steer with.
+Now the side grip is worked out from what the tread itself is doing (`plough`, `tread`). It only ever gives grip back,
+and the speed a rig loses, its traction and its stopping distances are worked out as before.
+
+Heading turned in 1.5 s at 35 mph, on the gas / coasting / braking, in degrees:
+
+| | before | after |
+|---|---|---|
+| Wrangler, snow | 14 / 12 / 8 | 14 / 16 / 15 |
+| Wrangler, mud | 11 / 0 / 0 | 11 / 13 / 13 |
+| Hummer EV, snow | 13 / 1 / 1 | 13 / 14 / 14 |
+
+The handbrake slides the tail 23 to 45 degrees on snow (it was 2 on the Hummer EV). `tests/terrain-modes.mjs` checks it.
