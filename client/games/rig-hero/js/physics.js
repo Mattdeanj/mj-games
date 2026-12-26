@@ -518,7 +518,7 @@ export class Vehicle {
       if (wh.surf === ASPHALT && !wh.board) mu *= this.pave;
       else if (wh.surf === SAND && this.rig.sand && this.tread.id === "sand") mu *= this.rig.sand / 1.7;      // the buggy's paddles are bigger than the catalogue's
       else if (this.rig.loose && (wh.surf === DIRT || wh.surf === GRAVEL)) mu *= this.rig.loose;      // gravel rally tyres
-      if (this.suck) mu *= 2.2;      // the Roadster's fans: two g of downforce the tyres can use
+      if (this.suck) mu *= FAN_MU;      // the Roadster's fans (FAN_G, below)
       // wings (`down`, above): this corner's share of the downforce (wh.Na). It reaches the tyre through the strut (section 2).
       wh.Na = down * (wh.front ? this.road.aeroF : 1 - this.road.aeroF) * 0.5;
       // A tyre grips a little less for each pound the harder it is pressed, so the weight a bend, the brakes or the
@@ -572,6 +572,7 @@ export class Vehicle {
     // The Tumbler's jet: with the pedal on the stop it lights, and doubles the power and the torque.
     this.jetOn = (!!this.rig.jet || this.rocket || this.afterburner) && drive > 0.96 && this.stalled <= 0 && this.launch !== 1 && !this.burn;
     if (this.jetOn) Fmax *= 2;
+    if (this.suck) Fmax *= 1 + (FAN_F - 1) * Math.max(0, Math.min(1, (1 - this.upY) / 0.4));
     // Nitrous: while the shot lasts, half as much force again, on the pedal or off the line.
     if (this.nitro > 0) Fmax *= NITRO_GAIN;
     // On a paved circuit a rig runs to the top speed its power would give it (the trails hold everything to 62 m/s).
@@ -925,7 +926,7 @@ export class Vehicle {
       const tvx = vx - nx * vn, tvy = vy - ny * vn, tvz = vz - nz * vn, tv = Math.hypot(tvx, tvy, tvz);
       // metal dragging over the ground, for the sound: how hard and how fast (the game reads it and clears it)
       if (Fn > 0 && tv > 0.12 && pt.kind !== "roof") { const sc = Math.min(1, tv * 0.7) * Math.min(1, Fn / (this.mass * 4)); if (sc > (this.scrape || 0)) this.scrape = sc; }
-      const muC = (pt.kind === "belly" || pt.kind === "diff" || pt.kind === "rocker") ? (this.skid ? 0.3 : 0.55) : 0.6;
+      const muC = ((pt.kind === "belly" || pt.kind === "diff" || pt.kind === "rocker") ? (this.skid ? 0.3 : 0.55) : 0.6) * (this.suck ? FAN_SLIP : 1);
       const Ft = tv > 1e-4 ? -Math.min(muC * Fn, tv * this.mass * 12) / tv : 0;
       const fX = nx * Fn + tvx * Ft, fY = ny * Fn + tvy * Ft, fZ = nz * Fn + tvz * Ft;
       Fx += fX; Fy += fY; Fz += fZ;
@@ -1051,7 +1052,7 @@ export class Vehicle {
     if (this.rocket || this.rig.hover) {
       if (this.rocket && this.jetOn && !mn) { const k = this.mass * G * 2.2 * (drive < 0 ? -1 : 1) * Math.max(0, Math.min(1, (70 - Math.abs(fwd)) / 8)); Fx += fx0 * k; Fy += fy0 * k; Fz += fz0 * k; }
       let on = 0; for (const wh of W) if (wh.contact) on++;
-      if (this.suck && on > 1) { const k = this.mass * G * 0.5; Fx -= ux * k; Fy -= uy * k; Fz -= uz * k; }
+      if (this.suck && on > 0) { const k = this.mass * G * FAN_G; Fx -= ux * k; Fy -= uy * k; Fz -= uz * k; }
       if (mn) {
         mn.t += h; const alt = p[1] - this.cgH - world.ground(p[0], p[2]);
         if (mn.hover) {
@@ -1065,8 +1066,11 @@ export class Vehicle {
             if (cl) mn.alt = Math.max(FLY_ALT[0], Math.min(FLY_ALT[1], mn.alt + (cl > 0 ? cl * FLY_RATE[0] : cl / FLY_CUT * FLY_RATE[1]) * h));
             Fy += this.mass * Math.max(0, Math.min(3 * G, G + (mn.alt - alt) * 14 - v[1] * 6));
           }
-          const hl = Math.hypot(fx0, fz0) || 1, d = cut ? 0 : (input.drive || 0) * 7 * this.mass / hl;
-          const dr = this.rig.hover ? 0.12 : 0.3;      // the time machine has to reach 88 in the air
+          // Gas flies it forward. With the pedal on the stop the rear thrusters fire (mn.boost) and take it to FLY_TOP,
+          // 100 mph, in a few seconds (the owner, 2026-12-26: it was slow to gather speed and topped out near 50).
+          // Short of the stop it is the gentle push it was. (The time machine too: its 88 is inside that.)
+          const boost = mn.boost = !cut && (input.drive || 0) > 0.96, dr = 0.3, sp = Math.hypot(v[0], v[2]), acc = boost ? Math.max(0, Math.min(FLY_BOOST, (FLY_TOP + 0.4 - sp) * 3 + dr * sp)) : (input.drive || 0) * 7;      // (flat out: full push until it nears the top speed, then just what holds it there against the air)
+          const hl = Math.hypot(fx0, fz0) || 1, d = cut ? 0 : acc * this.mass / hl;
           Fx += fx0 * d - v[0] * this.mass * dr; Fz += fz0 * d - v[2] * this.mass * dr;
         } else {
           if (v[1] < -2.2 && alt < 1.8 && mn.t > 0.3) Fy += this.mass * Math.min(5 * G, G + (-v[1] - 2.2) * 14);      // the thrusters catch it before the ground does
@@ -1297,6 +1301,14 @@ export const ROUND = 0.15;
 const TYRE_LEAN = 0.16;                    // the lean (rise over run across the tread) a tyre takes up in its sidewalls: about 9 degrees
 const TYRE_WRAP0 = 0.012, TYRE_WRAP_AIR = 0.9, TYRE_WRAP = 0.6;   // how far the tread gives over an edge (m), what airing down adds (times the squash), and how far the tyre settles into what it wraps
 const PATCH_MIN = 0.85;                   // grip left with only one shoulder of the tread down
+// The Roadster's fans (the owner, 2026-12-26: "make sure it's doing its job. I feel like I can't climb up walls"). They
+// press the car onto whatever its wheels are on with FAN_G of its weight (it was half that, and only with two wheels
+// down), the tyres grip FAN_MU times as hard, the skirts let the body slide where it touches (FAN_SLIP of the usual
+// drag: a nose meeting a wall used to stop the car dead), and on steep ground the motors may push up to FAN_F times
+// as hard as on the flat, since a car held on by fans is not limited by its weight on the tyres. Measured by
+// tests/fans.mjs: with the fans it climbs 75 degrees at part throttle; without them it stops below 45.
+const FAN_G = 1, FAN_MU = 2.2, FAN_SLIP = 0.3, FAN_F = 2;
+export const FLY_TOP = 44.7, FLY_BOOST = 18;   // flying flat out: the speed it reaches (m/s: 100 mph) and how hard the rear thrusters push to get there (m/s2)
 export const FLY_CUT = 0.95;   // the steering this far down (of 1) cuts the thrusters; short of it is a held descent
 export const FLY_ROLL_AT = 1.7;   // how far off the ground (m) the car must be before a take-off roll begins, so a corner does not catch
 export const FLY_ALT = [1.2, Infinity, 2.2], FLY_RATE = [7, 6];   // flying: the lowest the thrusters hold the car over the ground, the highest (none: the owner wants no ceiling) and where a flight starts (m); climb and descent at full stick (m/s)

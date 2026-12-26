@@ -1,7 +1,7 @@
 // node tests/fly.mjs : a flying rig climbs and descends on the steering, holds the height it is left at, has no
 // ceiling, stays over its floor, and sets down softly from any height. Prints "Fly check passed."
 import { loadWorld, makeRig } from "./harness.mjs";
-const { FLY_ALT, FLY_RATE, FLY_CUT } = await import("../js/physics.js"), { RIG } = await import("../js/rigs.js");
+const { FLY_ALT, FLY_RATE, FLY_CUT, FLY_TOP } = await import("../js/physics.js"), { RIG } = await import("../js/rigs.js");
 const w = await loadWorld("t34"); let fail = 0;
 const bad = (rig, m) => { fail++; console.log("FAIL " + rig + ": " + m); };
 for (const [rig, gear] of [["tesla-roadster", []], ["delorean", []], ["jeep-wrangler-jl", ["thrusters"]], ["tumbler", ["thrusters"]], ["aston-db5", ["thrusters"]]]) {
@@ -40,6 +40,27 @@ for (const [rig, gear] of [["tesla-roadster", []], ["delorean", []], ["tumbler",
   run(60, -1); let ok = !v.man; for (let i = 0; i < 300; i++) v.step(1 / 60, inp); const fin = v.p.every(Number.isFinite) && alt() < 1.5;
   if (!ok) bad(rig, "free fall to the ground did not end the flight"); else if (!fin) bad(rig, "not on the ground after falling to it (" + alt().toFixed(1) + " m)");
   else console.log("ok   " + rig.padEnd(18) + " free fall from " + top.toFixed(0) + " m: " + (-vy).toFixed(1) + " m/s after 2 s, caught and held at " + a2.toFixed(0) + " m, climbed again, then fell to the ground" + (v.upY > 0.5 ? "" : " (ended on its roof)"));
+}
+// flat out in flight: the rear thrusters take it to 100 mph and no faster; short of flat out it is the gentle push it was
+for (const [rig, gear] of [["tesla-roadster", []], ["delorean", []], ["jeep-wrangler-jl", ["thrusters"]], ["tumbler", ["thrusters"]]]) {
+  const v = makeRig(w, rig, gear, 40), inp = { drive: 0, brake: 0, steer: 0, reverse: false, handbrake: false, climb: 0 };
+  for (let i = 0; i < 60; i++) v.step(1 / 60, inp); v.man = { t: 0, hover: true, alt: 30 }; for (let i = 0; i < 600; i++) v.step(1 / 60, inp);
+  const hs = () => Math.hypot(v.v[0], v.v[2]); let t60 = 0, t88 = 0; inp.drive = 1;
+  for (let t = 0; t < 14; t += 1 / 60) { v.step(1 / 60, inp); if (!t60 && hs() > 26.8) t60 = t; if (!t88 && hs() > 39.34) t88 = t; }
+  const top = hs(); inp.drive = 0.9; for (let i = 0; i < 900; i++) v.step(1 / 60, inp); const part = hs();
+  const ok = Math.abs(top - FLY_TOP) < 1.2 && t60 > 0 && t60 < 3 && t88 > 0 && t88 < 7 && part < 24 && v.man && v.upY > 0.97;
+  if (!ok) bad(rig, "flat out in flight: " + (top * 2.237).toFixed(0) + " mph, 60 in " + t60.toFixed(1) + " s, 88 in " + t88.toFixed(1) + " s, " + (part * 2.237).toFixed(0) + " mph at nine tenths throttle");
+  else console.log("ok   " + rig.padEnd(18) + " flat out in flight " + (top * 2.237).toFixed(0) + " mph (60 in " + t60.toFixed(1) + " s, 88 in " + t88.toFixed(1) + " s); " + (part * 2.237).toFixed(0) + " mph at nine tenths throttle");
+}
+// a trick begun in flight (as js/gadgets.js sets it on the hover): low or high, moving or not, it comes round level and the flight goes on
+for (const [axis, name] of [[2, "kickflip"], [0, "backflip"], [1, "flat spin"]]) for (const [alt0, drive] of [[FLY_ALT[0], 0], [2.2, 0], [40, 1]]) {
+  const v = makeRig(w, "tesla-roadster", [], 40), inp = { drive, brake: 0, steer: 0, reverse: false, handbrake: false, climb: 0 };
+  for (let i = 0; i < 60; i++) v.step(1 / 60, inp); v.man = { t: 0, hover: true, alt: alt0 }; for (let i = 0; i < 300; i++) v.step(1 / 60, inp);
+  const mn = v.man; mn.alt = Math.max(mn.alt, 3.4); Object.assign(mn, { ang: 0, total: Math.PI * 2, T: 1.25, axis, dir: 1, t0: null });
+  let low = 99, done = 0, hits = 0; for (let t = 0; t < 6 && v.man; t += 1 / 60) { v.step(1 / 60, inp); const a = v.p[1] - v.cgH - w.ground(v.p[0], v.p[2]); if (v.upY < 0.8) { low = Math.min(low, a); if (v.wheels.some(x => x.contact)) hits++; } if (!done && mn.ang >= mn.total && v.upY > 0.98) done = t; }
+  const what = name + " from " + alt0 + " m" + (drive ? " at speed" : "");
+  if (!v.man || !v.man.hover) bad("tesla-roadster", what + ": the flight ended"); else if (!done) bad("tesla-roadster", what + ": did not come round level"); else if (hits || low < 0.9) bad("tesla-roadster", what + ": touched the ground (lowest " + low.toFixed(2) + " m)");
+  else console.log("ok   " + what.padEnd(34) + " round and level in " + done.toFixed(1) + " s, still flying");
 }
 // the take-off roll of the thruster rigs: one whole turn, clear of the ground, then a level hover
 for (const [rig, gear] of [["tesla-roadster", []], ["jeep-wrangler-jl", ["thrusters"]], ["ford-f150-raptor-r", ["thrusters"]]]) {
