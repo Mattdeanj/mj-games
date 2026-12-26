@@ -14,7 +14,7 @@ const site = fs.mkdtempSync(path.join(os.tmpdir(), "offline-update-"));
 const write = (f, text) => { const p = path.join(site, f); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, text); };
 const build = () => writeOfflineWorker(site, { later: (f) => f.startsWith("/game/models/") });
 write("index.html", "<title>home</title>");
-write("game/index.html", "<title>game</title><script>navigator.serviceWorker.register('/offline-sw.js', { scope: '/' })</script>");
+write("game/index.html", "<title>game</title><script>navigator.serviceWorker.register('/offline-sw.js', { scope: '/' }); const fill = () => navigator.serviceWorker.ready.then((r) => r.active.postMessage('fill')); navigator.serviceWorker.addEventListener('controllerchange', fill); fill()</script>");
 write("game/code.js", "code 1"); write("game/truck.webp", "picture 1"); write("game/models/truck.glb", "truck 1"); write("game/models/other.glb", "other 1");
 build();
 
@@ -57,5 +57,35 @@ try {
   await open(true); write("game/code.js", "code 3"); write("game/models/truck.glb", "truck 3"); build(); stale = { "/game/code.js": "code 2", "/game/models/truck.glb": "truck 2" };
   await open(true); stale = {}; now.splice(0, 1, "code 3"); now.splice(2, 1, "truck 3");
   v = await open(); assert.deepEqual(v.got, now, "a stale copy was kept under the new fingerprint"); console.log("ok   a stale copy of a changed file is not kept as the new one");
+
+  // A phone that still has the first worker (before 2026-12-26), which answered from a whole saved copy of its version.
+  await context.close();      // its open pages would ask for files too
+  const RH = "client/games/rig-hero/", second = await browser.newContext(), at = "http://localhost:" + server.address().port + "/" + RH;
+  write(RH + "index.html", fs.readFileSync(path.join(site, "game/index.html"), "utf8")); write(RH + "models/truck.glb", "old truck"); write(RH + "data/trail.bin", "trail"); build();
+  write("offline-sw.js", `const C = 'mj-offline-1'; self.addEventListener('install', () => self.skipWaiting()); self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+    self.addEventListener('fetch', (e) => { const p = new URL(e.request.url).pathname; if (/models|data/.test(p)) e.respondWith((async () => { const c = await caches.open(C), hit = await c.match(p); if (hit) return hit; const r = await fetch(e.request); await c.put(p, r.clone()); return r; })()); });`);
+  const visit = async () => { const page = await second.newPage(); page.loads = 0; page.on("load", () => page.loads++); await page.goto(at); return page; };
+  const read = (page, f) => page.evaluate(async (n) => (await fetch(n)).text(), f);
+  let page = await visit(); await page.evaluate(async () => { while (!navigator.serviceWorker.controller) await new Promise((ok) => setTimeout(ok, 50)); });
+  assert.equal(await read(page, "models/truck.glb"), "old truck"); await read(page, "data/trail.bin"); await page.close();
+  write(RH + "models/truck.glb", "new truck"); build(); asked = [];
+  page = await visit(); for (let i = 0; i < 50 && page.loads < 2; i++) await page.waitForTimeout(100);
+  await page.waitForTimeout(1500); assert.equal(page.loads, 2, "the page is opened again once, not " + page.loads);
+  assert.equal(await read(page, "models/truck.glb"), "new truck"); assert.equal(await read(page, "data/trail.bin"), "trail");
+  assert.ok(!asked.some((f) => f.includes("trail.bin")), "a saved trail was downloaded again");
+  assert.deepEqual(await page.evaluate(() => caches.keys()), ["mj-files"]); console.log("ok   from the first worker: new files within the first opening, saved trails kept");
+  await page.reload(); await page.waitForTimeout(800); assert.equal(page.loads, 3, "it keeps opening itself again");
+  // The same phone, but the game is shut before the new worker has saved anything, and then there is no connection:
+  // what the first worker saved still opens.
+  {
+    await second.close(); const third = await browser.newContext(), open3 = async (quiet) => { const p3 = await third.newPage(); if (quiet) await p3.addInitScript(() => Object.defineProperty(navigator.serviceWorker, "ready", { get: () => new Promise(() => {}) })); await p3.goto(at); return p3; };
+    write(RH + "models/truck.glb", "old truck"); const made = fs.readFileSync(path.join(site, "offline-sw.js"), "utf8");
+    write("offline-sw.js", `const C = 'mj-offline-1'; self.addEventListener('install', () => self.skipWaiting()); self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+      self.addEventListener('fetch', (e) => { const u = new URL(e.request.url), p = u.pathname.endsWith('/') ? u.pathname + 'index.html' : u.pathname; if (/rig-hero/.test(p)) e.respondWith((async () => { const c = await caches.open(C), hit = await c.match(p); if (hit) return hit; const r = await fetch(e.request); await c.put(p, r.clone()); return r; })()); });`);
+    let p3 = await open3(); await p3.evaluate(async () => { while (!navigator.serviceWorker.controller) await new Promise((ok) => setTimeout(ok, 50)); }); await read(p3, "models/truck.glb"); await read(p3, "data/trail.bin"); await p3.close(); p3 = await open3(); await p3.close();      // (and once more, so the page itself is among what it saved)
+    write("offline-sw.js", made + "\n// again"); p3 = await open3(true); await p3.waitForTimeout(2500); assert.ok((await p3.evaluate(() => caches.keys())).includes("mj-offline-1")); await p3.close();
+    online = false; p3 = await open3(true); assert.equal(await read(p3, "data/trail.bin"), "trail"); assert.equal(await read(p3, "models/truck.glb"), "old truck");
+    online = true; console.log("ok   from the first worker, shut before anything was saved, then no connection: its saved files still open");
+  }
   console.log("Offline update check passed.");
 } finally { await browser.close(); server.closeAllConnections(); server.close(); fs.rmSync(site, { recursive: true, force: true }); }

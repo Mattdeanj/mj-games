@@ -35,6 +35,8 @@ const register = `<script>
       if ('serviceWorker' in navigator && window.isSecureContext) {
         navigator.serviceWorker.register(new URL('/offline-sw.js', location.href), { scope: '/' })
           .catch((error) => console.warn('Offline play unavailable:', error));
+        const fill = () => navigator.serviceWorker.ready.then((r) => r.active.postMessage('fill')).catch(() => {});
+        navigator.serviceWorker.addEventListener('controllerchange', fill); fill();
       }
     </script>`;
 

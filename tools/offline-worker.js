@@ -36,38 +36,77 @@ async function savedList() {
 async function save(store, path, print, response) {
   const copy = response.clone(), sum = new Uint8Array(await crypto.subtle.digest('SHA-1', await response.arrayBuffer()));
   let hex = ''; for (let i = 0; i < 6; i++) hex += sum[i].toString(16).padStart(2, '0');
-  if (hex === print) await store.put(slot(path, print), copy);
+  if (hex !== print) return false;
+  await store.put(slot(path, print), copy);
+  return true;
 }
 let listNow = null;
 const list = () => (listNow ||= withTimeout(freshList(), TIMEOUT_MS).catch(savedList));
 
+// The worker takes over at once and saves files afterwards. (It used to save all 27 MB first: on a phone's connection
+// the worker before it, with its older files, stayed in charge for several openings, as closing the game cut that short.)
+const olderCaches = async () => (await caches.keys()).filter((name) => name.startsWith('mj-offline-'));      // the first worker's: a whole copy for each version
+
+async function firstWorkers(path) {
+  for (const name of await olderCaches()) { const hit = await (await caches.open(name)).match(path); if (hit) return hit; }
+  return null;
+}
+
+let upgraded = false;      // looked at before taking over: a page may ask for `fill`, which clears those copies, ahead of `activate`
 self.addEventListener('install', (event) => {
-  event.waitUntil((async () => {
-    const { files, keep } = await freshList(), store = await caches.open(STORE);
-    // One file failing (a flaky network) shouldn't block the rest; the fetch handler fills gaps.
-    await Promise.all(keep.map(async (path) => {
-      try {
-        if (await store.match(slot(path, files[path]))) return;
-        const response = await fetch(path, { cache: 'no-cache' });
-        if (response.status === 200) await save(store, path, files[path], response);
-      } catch {}
-    }));
-    await self.skipWaiting();
-  })());
+  event.waitUntil((async () => { upgraded = (await olderCaches()).length > 0; await freshList(); await self.skipWaiting(); })());
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
-    // the worker before this one kept a whole copy for each version
-    for (const name of await caches.keys()) if (name.startsWith('mj-offline-')) await caches.delete(name);
-    const store = await caches.open(STORE), { files } = await savedList();
-    for (const request of await store.keys()) {
-      const url = new URL(request.url);
-      if (url.pathname !== LIST && files[url.pathname] !== url.searchParams.get('print')) await store.delete(request);
-    }
     await self.clients.claim();
+    // A driving game just opened under the first worker has its older models on screen: open it again, this once.
+    // (Not waited for: a page opening waits for this worker to be ready.)
+    // (Once for a device, noted in the store: those copies can outlast this worker's version if saving keeps being cut short,
+    // and a later update must not open a game again in the middle of a drive.)
+    const store = await caches.open(STORE), ONCE = '/offline-reopened';
+    if (!upgraded || await store.match(ONCE)) return;
+    await store.put(ONCE, new Response('1'));
+    for (const client of await self.clients.matchAll({ type: 'window' })) {
+      if (new URL(client.url).pathname.startsWith('/client/games/rig-hero/')) client.navigate(client.url).catch(() => {});
+    }
   })());
 });
+
+// Save what is to be there with no connection, a few at a time so a game loading is not held up, then clear out what
+// the site no longer has. Cut short, it carries on from there the next time a page opens.
+let filling = Promise.resolve();
+const fill = () => (filling = filling.then(fillUp).catch(() => {}));      // one after another: with nothing missing it is only a look
+async function fillUp() {
+  const { files, keep } = await list(), store = await caches.open(STORE);
+  const saved = new Set((await store.keys()).map((request) => { const url = new URL(request.url); return url.pathname + url.search; }));
+  const missing = (path) => files[path] && !saved.has(slot(path, files[path]));
+  // What the first worker saved and has not changed since, trails driven included, need not come down again.
+  for (const name of await olderCaches()) {
+    const old = await caches.open(name);
+    for (const request of await old.keys()) {
+      const path = new URL(request.url).pathname;
+      if (!missing(path)) continue;
+      try { if (await save(store, path, files[path], await old.match(request))) saved.add(slot(path, files[path])); } catch {}
+    }
+  }
+  const todo = keep.filter(missing); let failed = 0;
+  await Promise.all(Array.from({ length: 6 }, async () => {
+    for (let path; (path = todo.shift());) {
+      try {
+        const response = await fetch(path, { cache: 'no-cache' });
+        if (response.status !== 200 || !(await save(store, path, files[path], response))) failed++;
+      } catch { failed++; }
+    }
+  }));
+  if (failed || !keep.length) return;
+  for (const name of await olderCaches()) await caches.delete(name);
+  for (const request of await store.keys()) {
+    const url = new URL(request.url);
+    if (url.pathname !== LIST && url.pathname !== '/offline-reopened' && files[url.pathname] !== url.searchParams.get('print')) await store.delete(request);
+  }
+}
+self.addEventListener('message', (event) => { if (event.data === 'fill') event.waitUntil(fill()); });      // each page asks as it opens (tools/vercel-build.mjs)
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
@@ -90,8 +129,12 @@ self.addEventListener('fetch', (event) => {
       return response;
     } catch (error) {
       if (older) return older;
+      // No connection, and this worker has not saved it yet: what the first worker saved is still there until `fill` has
+      // been through it, so the game opens with no connection in between as it did before.
+      const first = await firstWorkers(path);
+      if (first) return first;
       if (request.mode === 'navigate') {
-        const home = await store.match('/index.html', { ignoreSearch: true });
+        const home = await store.match('/index.html', { ignoreSearch: true }) || await firstWorkers('/index.html');
         if (home) return home;
       }
       throw error;
