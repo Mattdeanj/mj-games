@@ -670,3 +670,5 @@ body.pad #menu :focus, body.pad #sheet :focus { outline: 3px solid var(--amber);
 .t-bar .rv { position: absolute; top: 50%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; border: 1.5px solid #14110d; z-index: 4; pointer-events: none; }
 .t-bar .rv[hidden], .t-bar .rv-fin[hidden] { display: none; }
 .t-bar .rv-fin { position: absolute; top: -5px; bottom: -5px; width: 4px; margin-left: -2px; z-index: 1; pointer-events: none; background: repeating-linear-gradient(#f2efe6 0 3px, #14110d 3px 6px); border-radius: 1px; }
+/* the flying rigs' tall steering pad on a small phone with every gear key out: a little shorter, so the gear keys keep clear of the gadget keys */
+@media (orientation: portrait) and (max-height: 680px) { .touch .steer.air { height: 114px; } }
