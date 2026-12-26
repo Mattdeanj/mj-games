@@ -46,6 +46,7 @@ node tests/e2e/postmove-parity.mjs     # after a change to what a move sets off 
 node tests/e2e/winner-parity.mjs      # after a change to how a game is won: both engines agree ("Winner parity check passed.")
 node tests/e2e/zombie-parity.mjs       # after a change to zombie mode or an attack path: both engines agree ("Zombie parity check passed.")
 node tests/e2e/text-fit.mjs            # after a visual change: no text out of its box on phones, landscape, desktop ("Text fit check passed.")
+node tests/e2e/offline-update.mjs      # after a change to the site's offline worker (tools/offline-worker.js): updates show on the first open ("Offline update check passed.")
 ```
 - The shim stubs `bcrypt` / `better-sqlite3` (native modules) for the server tests.
 - Playwright and Chrome: if `playwright` isn't resolvable, set

@@ -2,14 +2,14 @@
 // Starts from the offline copy (tools/artifact-build.mjs: both games, vs computer and pass & play,
 // no server) and turns it into an installable site that plays with no connection, as the old server did:
 //   - home-screen install: the web app manifest, icons and iPhone launch screens come back;
-//   - offline play: a service worker (offline-sw.js) keeps every file of both games on the device,
-//     refreshed on each deploy. It prefers the network when online, so new versions show up.
+//   - offline play: a service worker (offline-worker.js) keeps the games on the device. It uses a saved file only
+//     while it is the one the site has now, so an update shows the first time a game is opened after it.
 // Usage: node tools/vercel-build.mjs [outDir]   (default vercel-site)
 import fs from "node:fs";
 import path from "node:path";
-import crypto from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { writeOfflineWorker } from "./offline-worker.mjs";
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const out = path.resolve(repo, process.argv[2] || "vercel-site");
@@ -73,96 +73,6 @@ edit("client/games/mud-steel-glory/index.html", (t) => rigTab(t, "../rig-hero/",
 // each one the first time a player loads it, so a trail already driven still opens with no connection.
 const tooBigToPrefetch = (f) => /^\/client\/games\/rig-hero\/(data|models)\//.test(f) && !/\/data\/(catalog|index)\.json$/.test(f);
 
-// Every file, for the worker to keep (iOS reads launch screens itself, once).
-const files = [];
-(function walk(d) {
-  for (const f of fs.readdirSync(d).sort()) {
-    const p = path.join(d, f);
-    if (fs.statSync(p).isDirectory()) walk(p); else files.push("/" + path.relative(out, p).split(path.sep).join("/"));
-  }
-})(out);
-const keep = files.filter((f) => !f.startsWith("/client/assets/app-icon/splash/") && !tooBigToPrefetch(f));
-const hash = crypto.createHash("sha1");
-for (const f of files) if (!f.startsWith("/client/assets/app-icon/splash/")) hash.update(f).update(fs.readFileSync(path.join(out, f)));
-const version = hash.digest("hex").slice(0, 12);
-
-fs.writeFileSync(path.join(out, "offline-sw.js"), `/* MJ Games offline worker (tools/vercel-build.mjs). Keeps the games on the device. */
-const VERSION = ${JSON.stringify(version)};
-const PREFIX = 'mj-offline-';
-const CACHE = PREFIX + VERSION;
-const FILES = ${JSON.stringify(keep)};
-const TIMEOUT_MS = 3500;
-// "/x/" and "/x/index.html" are one page.
-const key = (pathname) => (pathname.endsWith('/') ? pathname + 'index.html' : pathname);
-
-self.addEventListener('install', (event) => {
-  event.waitUntil((async () => {
-    const cache = await caches.open(CACHE);
-    // One file failing (a flaky network) shouldn't block the rest; the fetch handler fills gaps.
-    await Promise.all(FILES.map(async (file) => {
-      try {
-        const response = await fetch(file, { cache: 'reload' });
-        if (response.ok) await cache.put(file, response);
-      } catch {}
-    }));
-    await self.skipWaiting();
-  })());
-});
-
-self.addEventListener('activate', (event) => {
-  event.waitUntil((async () => {
-    for (const name of await caches.keys()) if (name.startsWith(PREFIX) && name !== CACHE) await caches.delete(name);
-    await self.clients.claim();
-  })());
-});
-
-function withTimeout(promise, ms) {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('timeout')), ms);
-    promise.then((v) => { clearTimeout(timer); resolve(v); }, (e) => { clearTimeout(timer); reject(e); });
-  });
-}
-
-const isPicture = (p) => /\\.(png|jpe?g|webp|gif|svg|ico|woff2?|mp3|ogg|wav)$/i.test(p);
-// Rig Hero's trails, rig models and libraries: large, and they only change with a deploy. Saved copy first; a
-// first load goes to the network with no time limit and is kept.
-const isBig = (p) => /^\\/client\\/games\\/rig-hero\\/(data|models|textures|vendor)\\//.test(p);
-
-self.addEventListener('fetch', (event) => {
-  const { request } = event;
-  if (request.method !== 'GET') return;
-  const url = new URL(request.url);
-  if (url.origin !== self.location.origin) return;
-  const cacheKey = key(url.pathname);
-  event.respondWith((async () => {
-    const cache = await caches.open(CACHE);
-    // Pictures, sounds and fonts only change with a deploy, which refreshes the whole cache.
-    if (isPicture(cacheKey)) {
-      const hit = await cache.match(cacheKey);
-      if (hit) return hit;
-    }
-    if (isBig(cacheKey)) {
-      const hit = await cache.match(cacheKey);
-      if (hit) return hit;
-      const response = await fetch(request);
-      if (response.ok && response.type === 'basic') cache.put(cacheKey, response.clone());
-      return response;
-    }
-    // Pages, code and rules: a fresh copy when online (kept), the saved one when offline or slow.
-    try {
-      const response = await withTimeout(fetch(request), TIMEOUT_MS);
-      if (response.ok && response.type === 'basic') cache.put(cacheKey, response.clone());
-      return response;
-    } catch (error) {
-      const hit = await cache.match(cacheKey);
-      if (hit) return hit;
-      if (request.mode === 'navigate') {
-        const home = await cache.match('/index.html');
-        if (home) return home;
-      }
-      throw error;
-    }
-  })());
-});
-`);
-console.log(`Vercel site: ${out} (${files.length} files, ${keep.length} kept offline, version ${version})`);
+// iOS reads the launch screens itself, once.
+const made = writeOfflineWorker(out, { skip: (f) => f.startsWith("/client/assets/app-icon/splash/"), later: tooBigToPrefetch });
+console.log(`Vercel site: ${out} (${made.count} files, ${made.kept} saved ahead of time, version ${made.version})`);
