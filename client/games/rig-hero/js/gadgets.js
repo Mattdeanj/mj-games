@@ -428,6 +428,7 @@ export class Gadgets {
   }
   // After the model is posed each frame: the hover conversion folds the wheels flat under the car.
   post(dt) {
+    if (this.g.paused) { if (this.th) this._thrust(0); if (this.wh) this._whine(0); }      // nothing steps while the game is paused: the held sounds are let down here
     if (!this.time) return; const g = this.g, v = g.veh, on = !!(v.man && v.man.hover); this.foldK += ((on ? 1 : 0) - this.foldK) * Math.min(1, dt * 4); const k = this.foldK; if (k < 0.01) return;
     // Each wheel's own group (rig-model.js), which the model sets afresh every frame, is turned about the car's length
     // so the tyre lies flat with its outer face down, and moved a little out and up. (This used to turn the wheel's mesh,
