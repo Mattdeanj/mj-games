@@ -12,11 +12,13 @@ function R(id, name, trim, o) { return Object.assign({ id, name, trim }, o); }
 // from the middle, y up from the ground, and for `lift` a distance in from the nose (positive) or from the tail (negative).
 // `rear` outlets and the fans are on the tail face. This one table places them in the model (tools/rig-hero/rigs/
 // tesla-roadster.mjs), in the gas the game draws (js/gadgets.js, js/scenery.js) and in tests/models.mjs: move one here and
-// rebuild the model, and all three follow. A rig with the Thrusters card and no table of its own uses this one.
+// rebuild the model, and all three follow. CARD_JETS is the same for a rig wearing the Thrusters card: it matches the nozzle
+// bar js/gear-looks.js bolts on, so it does not move when the Roadster's does.
 export const JETS = { fanX: [0.18, 0.54], fanY: 0.56, rear: [[0.36, 0.32], [0.6, 0.32]], lift: [[0.9, 0.3, 0.35], [0.9, 0.3, -0.3]], roll: [[0.95, 0.45, 0]] };
+export const CARD_JETS = { fanX: [0.18, 0.54], fanY: 0.56, rear: [[0.36, 0.32], [0.6, 0.32]], lift: [[0.9, 0.3, 0.35], [0.9, 0.3, -0.3]], roll: [[0.95, 0.45, 0]] };
 // The same outlets as points in the car's own space (x, y, z; front is -z), both sides, for a car whose nose and tail are at these z.
 export function jetPoints(rig, noseZ, tailZ) {
-  const j = rig.jets || JETS, both = (l, f) => l.flatMap(p => [-1, 1].map(s => f(p, s)));
+  const j = rig.jets || CARD_JETS, both = (l, f) => l.flatMap(p => [-1, 1].map(s => f(p, s)));
   return { fanY: j.fanY, fans: both(j.fanX, (x, s) => s * x).sort((a, b) => a - b), rear: both(j.rear, (p, s) => [s * p[0], p[1], tailZ]),
     lift: both(j.lift, (p, s) => [s * p[0], p[1], p[2] >= 0 ? noseZ + p[2] : tailZ + p[2]]), roll: both(j.roll, (p, s) => [s * p[0], p[1], p[2]]) };
 }
