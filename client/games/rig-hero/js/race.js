@@ -59,7 +59,7 @@ export class Race {
     this._gate();
   }
   // The lights. Offline: as the run starts. Online: when someone presses Race (theirs and everyone else's, by the event).
-  begin() { this.state = "lights"; this.t = -LIGHTS - 1.2; this.count = -1; this.posN = 1; if (this.lamps) this._lamps(-1); }
+  begin() { this.state = "lights"; this.t = -LIGHTS - 1.2; this.count = -1; this.posN = 1; if (this.lamps) this._lamps(-1); this._standings(); }
   // An online room: line everyone up and start. `fin`: where it ends, metres along; sent with the call so every screen agrees.
   launch(fin, who) {
     const g = this.g; if (g.done || g.busy > 0 || this.on) return false;
@@ -111,6 +111,9 @@ export class Race {
     const g = this.g, w = this.w; this.me.veh = g.veh;
     if (this.state === "idle") return;
     if (this.state === "lights") {
+      // the lights wait for the ground under every rig on the grid, so none is left standing when they go out
+      let ready = true; for (const r of this.cars) { if (!w.groundIn(r.veh.p[0], r.veh.p[2], 18)) ready = false; w.want(r.s, 320, 90); }
+      if (!ready && this.setup && this.t < -LIGHTS + 0.2) return;
       this.t += dt; const k = this.t >= 0 ? 3 : this.t > -LIGHTS ? Math.min(2, Math.floor((this.t + LIGHTS) / (LIGHTS / 3))) : -1;
       if (k !== this.count) { this.count = k; this._lamps(k); if (k >= 0) k === 3 ? g.sound.clunk() : g.sound.click(); }
       if (this.t >= 0) { this.state = "run"; g.started = true; g.clock = this.t; g.hud.flash("Go!", this.setup ? LEVELS[this.setup.level].name + " · " + this.cars.length + (this.cars.length > 1 ? " rivals" : " rival") : "First to the finish"); }

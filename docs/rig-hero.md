@@ -2342,3 +2342,40 @@ barriers more often (345 ticks against 119); cornering grip on flat tarmac is un
 little higher off the mound than before.
 Known and left alone: a rig with a roll cage parked across a slope past about 37 degrees is turned over by the cage
 logic (it did the same before).
+
+## Racing (`js/race.js`, `js/race-core.js`, `js/race-driver.js`; owner, 2026-12-25)
+
+Asked for: a race mode against one to three computer drivers or friends, three levels for all the computer drivers
+together, rivals that drive every obstacle and can only be put back on the trail, the player's usual keys (skip, map)
+left alone, and a rig with its own gear cards and mods for each rival and for the convoy rig.
+
+- **Setting it up.** Home, Race: how many rivals, the level, the length, and a card for each rival with "Change rig and
+  setup". That opens the ordinary Garage pointed at the rival's build (`app._editOn`: the save is swapped for a stand-in
+  whose rig, gear and fit are the rival's, so every Garage control works unchanged and new ones come for free). The
+  convoy rig gets the same through "Gear and mods" beside its picker (`save.convoyBuild`; without one it carries the
+  player's gear cards, as before). Races are kept off the drag strip, the arena and the Playground.
+- **The race.** `Race` lines the rigs up two abreast at the trailhead (player front left), holds everyone on the brakes
+  through three lights (the lights wait for the ground under every rig), then runs each rival's own `Vehicle` in the
+  game's physics steps. Rigs that touch push each other apart (`shove`); there is no damage. The finish is a gate: the
+  end of the trail, or for Short and Medium just past the first or third obstacle (a mile or three where there are
+  none), `raceEnd`. The clock line shows the place and the distance left, rivals are dots on the progress bar.
+- **Back to trail in a race** costs real seconds standing still (`RESET_HOLD` 10; a third call at the same spot sets
+  the rig down past it for `SPOT_HOLD` 25) for the player and the computer alike, in place of the 30 seconds on the
+  clock. A rival is put back when it is on its side, far off the trail, or has made no ground for `GIVE_UP` seconds.
+  The player's Skip still works; a skipped race is shown as not counted and leaves no best. Change rig is off.
+- **The driver** (`RaceDriver`) reads the ground across the trail and picks a line like the test driver, then sets its
+  pace from a braking profile over the bends, crests, drops and obstacles ahead. `LEVELS` holds everything that differs
+  between Easy, Medium and Hard: how much of the grip and braking it uses, its top speed, how long it takes to react
+  and to sort itself out when stuck, and whether it sets the rig up (low range, lockers, sway bar, pressure) before the
+  rough parts. All levels air down on soft ground and hold the wheelspin. It uses nitrous on Hard when the rig carries
+  it; it never uses the winch, boards or shovel. It goes round a slower rig where the ground beside it is fit to drive
+  on, commits once alongside, and shoulders past one that has stopped.
+- **With friends.** In a room the HUD has a Race key. Any driver presses it; the `race` event carries the finish so
+  every screen agrees, and `racedone` carries each time. Humans only: no computer rivals in a room.
+- **Checks.** `node tests/race.mjs [trails]` (no browser): each level finishes, Hard is quicker than Medium is quicker
+  than Easy by a clear margin, and Hard wins from the back of a mixed grid. `node tests/race-ui.mjs`: the screens and
+  a whole race on phone sizes ("Race screens check passed."). `node tests/race-online.mjs`: two browsers in a room
+  ("Online race check passed."). Run `tests/race.mjs` after any physics change: on a short race Medium should take
+  about 1.25 times Hard's time and Easy about 1.75 times.
+- Not confirmed by the owner: the three lengths, the hold times, no rig swap in a race, humans only online, and how
+  hard each level feels to a person (tuned against the computer's own times only).
