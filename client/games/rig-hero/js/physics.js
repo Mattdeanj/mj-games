@@ -1066,6 +1066,15 @@ export class Vehicle {
     wx += lx / this.Ix * h; wy += ly / this.Iy * h; wz += (lz + lzc) / this.Iz * h;
     if (this.rig.pod) wz = -ry * 14;      // whatever pushed it, the frame swings back to level
     const dampA = 1 - (0.25 + Math.min(3, (this.wetVol || 0) * 1.5)) * h; wx *= dampA; wy *= dampA; wz *= dampA;
+    if (this.airborne > AIR_AFTER && !mn && !world.arena && !this.rig.pod && uy > 0.5 && this.speed > AIR_FROM) {
+      // Off a jump at speed the driver trims the nose: gas holds it up, the brake drops it (a wheel spun up or stopped turns
+      // the rig the other way), and it comes round toward the lie of the ground it is about to land on. It used to keep the
+      // angle of the ramp, land on its tail and be thrown over its nose.
+      const dir = 1 / Math.max(1, Math.hypot(v[0], v[2])), ax = p[0] + v[0] * 0.6, az = p[2] + v[2] * 0.6;
+      const lie = Math.atan((world.height(ax + v[0] * dir * 4, az + v[2] * dir * 4) - world.height(ax, az)) / 4) * (this.fwdSpeed < 0 ? -1 : 1);
+      const to = Math.max(-0.45, Math.min(0.45, lie)) + 0.05 + AIR_GAS * drive - AIR_BRAKE * brake, want = Math.max(-AIR_RATE, Math.min(AIR_RATE, (to - Math.asin(Math.max(-1, Math.min(1, -m[7])))) * 1.8));
+      wx += Math.max(-AIR_TRIM, Math.min(AIR_TRIM, (want - wx) * 4)) * h;
+    }
     w[0] = rx * wx + ux * wy + bx * wz; w[1] = ry * wx + uy * wy + by * wz; w[2] = rz * wx + uz * wy + bz * wz;
     if (mn) {
       // in flight the thrusters hold the car where the manoeuvre wants it: turning about one of its own axes, or level
@@ -1110,6 +1119,7 @@ export class Vehicle {
 
 // Road manners (the owner, 2026-12-24: "You roll too easy in this game, like unrealistically easy", "pavement does not
 // handle like pavement", "going straight should not be as hard as it is").
+const AIR_AFTER = 0.1, AIR_FROM = 8, AIR_GAS = 0.07, AIR_BRAKE = 0.2, AIR_RATE = 0.6, AIR_TRIM = 1.2;   // in the air: after how long (s) and from what speed (m/s) the nose is trimmed, what the pedals ask of it (rad), how fast it turns (rad/s) and how hard that is asked for (rad/s²)
 const DAMP_KNEE = 0.55, DAMP_KNEE_REB = 0.9, DAMP_BLOW = 0.25;   // damper: the wheel speed (m/s) where it blows off in bump and in rebound, and the slope beyond
 const TYRE_GIVE = 0.14, TYRE_RATE = 1.6;   // the sidewall: how far it squashes past full travel (share of the tyre's radius) and how stiff it is (times the spring)
 const HIT_G = 2.3, HIT_SOFT = 0.8, HIT_PITCH = 0.6;      // road manners: load at one corner past HIT_G times its resting load is cut by HIT_SOFT at speed

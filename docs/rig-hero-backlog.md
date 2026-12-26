@@ -50,6 +50,7 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 - [x] Pavement with a jolt every 128 m and 2 cm steps all along it: done 2026-12-25 (run 29), see "Even pavement" in `docs/rig-hero.md`.
 - [x] New bakes of coarse ground without a jolt at tile edges (`bake.py`): done 2026-12-26 (run 40), see "Even pavement" in `docs/rig-hero.md`.
 - [x] The Unimog tipping over in Hornet Crack with the computer driving: done 2026-12-26 (run 41), see "Tall rigs and the race driver".
+- [x] Light rigs flipping nose over tail after a jump, and pedals that did nothing in the air: done 2026-12-26 (run 43), see "Off a jump".
 - [x] The computer driver rolling at obstacles while it backs off for another go: a fifth fewer, 2026-12-26 (run 42), see "Leaning, and the race driver".
 - [ ] What is left of that: a Unimog in a notch (14 of the 26 rolls in the first survey) rides one wall at about 30 degrees and tips at 37. Tried and no
       better: backing down in its own tracks, and backing off later. Next idea: choose the line by which wheel stands on which wall, not by lane.
@@ -152,3 +153,8 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
   pull request combined. It steered up the high side and took runs at things while leaning. Rolls 54 to 43, set backs 244 to 223, getting up unchanged
   (1,060 and 1,065). Half of that is a second sample taken after the change was settled (23 rolls to 17). Checked: mechanics, race k5, t17, syntax, types;
   combined: race t10, t17, t22, t34, t38, k6.
+- 2026-12-26 04:08 Denver, run 43: jumps. The rig kept the ramp's angle through the air, landed on its tail and went over its nose: 27 of 432 jumps (12 rigs, 3 ramps,
+  35 to 65 mph), now 8 (seven a Willys, one a Jimny). The nose comes round to the ground ahead, gas holds it up, the brake drops it. Swerves on asphalt,
+  gravel and snow and long descents measured too: sound. Checked: new `tests/jumps.mjs`, obstacles on all 23 trails, arena, playground, mechanics,
+  release, terrain-modes, smooth-road, road-grip, hairpins, wheels-ground, all-trails t34, race t34 and k5, syntax, types; combined: tuning, fly, track,
+  arena, playground, mechanics, race t10, t38, k6, k7.

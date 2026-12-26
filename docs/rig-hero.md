@@ -2971,3 +2971,19 @@ and some down off it, no run at anything, and when backing off slower and with t
 | Second sample (two new rigs, other start), 560 tries | 23 / 88 / 438 | 17 / 83 / 440 |
 
 A driver at the wheel is not touched. `node tests/race-obstacles.mjs <trails> [rigs]` repeats the survey (about a second a try).
+
+## Off a jump (`AIR_*` in `js/physics.js`; hourly run 43, 2026-12-26)
+
+A Wrangler off a 1.6 m ramp at 55 mph flew 50 m with its nose 20 degrees up, came down on its rear tyres, was thrown over its nose and landed on
+its roof. The pedals did nothing on the way. Now, after 0.1 s with no tyre down and above 8 m/s, the nose is trimmed toward the lie of the ground
+0.6 s ahead: gas holds it up to 4 degrees higher, the brake drops it up to 11, as a wheel spun up or stopped in the air does to a real truck (stronger
+than real, so that it can be felt). At most 0.6 rad/s, so a short hop hardly changes. The arena keeps its own, much stronger, air control for tricks;
+flight (`man`) and the Batpod are left out. Nothing at trail pace is touched.
+
+| 36 jumps each: went over | before | now |
+|---|---|---|
+| Wrangler / Bronco | 6 / 3 | 0 / 0 |
+| Jimny / Willys | 9 / 9 | 1 / 7 |
+| Eight others (G 63, Raptor R, Cybertruck, Unimog, 911, Supra, buggy, Tumbler) | 0 | 0 |
+
+Check: `node tests/jumps.mjs`. Nose at landing from 45 mph: 7 degrees up on the gas, 8 down on the brake.
