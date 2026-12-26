@@ -550,7 +550,8 @@ export class Game {
     this._spawn(toCheckpoint ? this.checkS : past ? Math.min(this.world.length - 10, this.s + 10) : Math.max(0, this.s - 6), false, past ? 1 : 0);
     this.hud.sync();
     // in a race the cost is real seconds standing still, the same as the computer's rigs pay
-    if (racing) return this._busy(past ? SPOT_HOLD : RESET_HOLD, past ? "Spotted through: held " + SPOT_HOLD + " seconds" : "Back on the trail: held " + RESET_HOLD + " seconds");
+    if (racing && (past || RESET_HOLD > 0)) return this._busy(past ? SPOT_HOLD : RESET_HOLD, past ? "Spotted through: held " + SPOT_HOLD + " seconds" : "Back on the trail: held " + RESET_HOLD + " seconds");
+    if (racing) return this.hud.say("Back on the trail.", 2);
     this.hud.say(past ? "Spotted through: set down just past the obstacle." : free ? "Towed back to the trail." : "Back on the trail. 30 seconds added.", 3);
   }
   // Another go at the obstacle you are in: back to its start, no time added, and it still counts as conquered if this one is clean.

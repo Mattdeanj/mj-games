@@ -73,8 +73,8 @@ for (const [view, W, H] of [["phone", 393, 852], ["phone-side", 852, 393]]) {
   assert.equal(a.state, "run"); assert.ok(a.s > 20, view + ": you are away, at " + a.s.toFixed(0) + " m"); assert.ok(a.cars.every((c, k) => c.s > s0[k] + 15), view + ": every rival is racing: " + JSON.stringify(a.cars.map((c, k) => [s0[k].toFixed(0), c.s.toFixed(0), c.v.toFixed(1)])));
   // Back to trail costs real seconds, not clock seconds
   const clock = await page.evaluate(() => { const g = window.__rh.game; g.reset(); return [g.busy, g.penalty]; });
-  assert.ok(clock[0] >= 9 && clock[1] === 0, view + ": Back to trail holds the rig about ten seconds (" + clock[0] + ")");
-  a = await st(5); assert.ok(a.busy > 3 && Math.abs(a.v) < 0.5, view + ": held while the others drive on");
+  assert.ok(!clock[0] && clock[1] === 0, view + ": Back to trail in a race costs no hold and no clock seconds (" + clock + ")");
+  a = await st(5); assert.ok(!a.busy && a.v > 1, view + ": driving again straight away");
   if (W > H) {      // on its side: a skip, and the result must say it does not count
     await page.evaluate(() => { window.__rh.game.busy = 0; }); await page.tap(".t-skip:not(.t-again)");
     assert.ok(await page.evaluate(() => { const g = window.__rh.game, ok = !!g.skipped; g.busy = 0; g._spawn(g.race.fin - 12); window.__d.moved(g.race.fin - 12); return ok; }), view + ": Skip still works in a race");

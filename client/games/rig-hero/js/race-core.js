@@ -1,7 +1,7 @@
 // The rules of a race, with no drawing in them (js/race.js puts them on screen; tests/race.mjs runs them bare).
 // A race is the trail from its start to a finish line, everyone away together on the green. Whoever is first over the
 // line wins. A computer's rig has to drive all of it: when it is on its side, has fallen off the trail or has made no
-// ground for GIVE_UP seconds it is put back on the trail a little way back and held there for RESET_HOLD seconds, which is what Back
+// ground for GIVE_UP seconds it is put back on the trail a little way back (RESET_HOLD is 0: the owner took the ten second hold out), which is what Back
 // to trail costs the player in a race too. The third time at the same spot it is set down just past it, as the player's
 // third Back to trail is, and held for SPOT_HOLD: nothing on the real ground can end anyone's race.
 import { Vehicle } from "./physics.js";
@@ -9,7 +9,7 @@ import { setDown } from "./set-down.js";
 import { RaceDriver, LEVELS } from "./race-driver.js";
 
 export { LEVELS };
-export const GIVE_UP = 45, RESET_HOLD = 10, SPOT_HOLD = 25, GRID_GAP = 8, GRID_SIDE = 1.9, MAX_RIVALS = 3;
+export const GIVE_UP = 45, RESET_HOLD = 0, SPOT_HOLD = 25, GRID_GAP = 8, GRID_SIDE = 1.9, MAX_RIVALS = 3;
 const IDLE = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true };
 const ORD = ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th"];
 export const place = n => ORD[n - 1] || n + "th";
