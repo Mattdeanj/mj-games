@@ -280,7 +280,10 @@ export class RaceDriver {
     if (Math.abs(sp) > 6) lock = Math.min(lock, Math.atan((v.a + v.b) * Math.min(11.8, mu * G * 1.12) / (sp * sp)) + (this.paved ? 0.08 : 0.15));
     let steer = Math.max(-1, Math.min(1, Math.atan2(2 * (v.a + v.b) * Math.sin(err), ld) / lock));
     // up on one side at a walk: never steer up the high side, turn it down off that before it goes over (and no run at anything)
-    const low = v.m[1] < 0 ? 1 : -1, tilt = Math.max(0, Math.min(1, (lean / this.edge - 0.55) / 0.3)); if (tilt > 0 && Math.abs(sp) < 4 && this.back <= 0) steer = Math.max(-1, Math.min(1, (steer * low < 0 ? steer * (1 - tilt) : steer) + low * 0.5 * tilt));
+    // (For a rig of ordinary height only at an obstacle, where it was measured. On a leaning stretch of plain trail it kept
+    // a Wrangler turning off its line for half a minute: Peters Mill Run on Hard took 3:08, not 2:42.)
+    const atOb = this.edge < 0.62 || w.obstacles.some(q => s > q.s0 - 26 && s < q.s1 + 13);
+    const low = v.m[1] < 0 ? 1 : -1, tilt = atOb ? Math.max(0, Math.min(1, (lean / this.edge - 0.55) / 0.3)) : 0; if (tilt > 0 && Math.abs(sp) < 4 && this.back <= 0) steer = Math.max(-1, Math.min(1, (steer * low < 0 ? steer * (1 - tilt) : steer) + low * 0.5 * tilt));
     // leaning on something: add pedal while the rig is stopped, ease it when the tyres let go
     if (sp < 0.25 && this.back <= 0 && target > 0.3) this._push = Math.min(1, this._push + dt * 0.45); else this._push = Math.max(0, this._push - dt * (sp > target * 0.6 ? 1.5 : 0.4));
     let drive = Math.max(0, Math.min(1, (target - sp) * 0.9 + Math.max(0, grade) * 1.2));
