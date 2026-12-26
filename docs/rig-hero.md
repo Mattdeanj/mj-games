@@ -3459,3 +3459,26 @@ Three things changed, in towns only (`js/convoy.js`, the figures above `EDGE_FRE
 
 Seven rigs behind you at 18, 22 and 25 mph (21 drives of Boston): 139 knocks to 80, speed lost in all 631 to 288 mph, the worst 16 to
 8 mph, the distance to you 32 to 30 m, set back 10 times both before and after. Sent ahead of you it drives as before.
+
+## Steering at full lock (2026-12-26)
+
+The owner felt full lock "is not aggressive enough". Measured (`node tests/track.mjs corner|turnin`, and a throwaway
+script over 3 to 60 mph on five surfaces):
+
+- In a steady bend every rig already corners at what its tyres or its height allow: a Wrangler 0.65 g (the inside front
+  is nearly off the ground; the real one tests at 0.65 to 0.70), a Supra 0.98, a GT3 RS 1.1. More lock does not add
+  any: the fronts are already past their peak, and the turn only gets wider.
+- What was slow was turn-in with the aids on. The anti-weave damping (`WEAVE_GAIN`) holds the yaw to the rate the path
+  bends at, which is right in a long bend and wrong while the driver is throwing the wheel over: it took a fifth to a
+  third off the first second. It now lets go while the wheel is held past 60% and the nose is swinging into the turn,
+  and comes back as the tail reaches `TURN_TAIL` (10 degrees on pavement and rock, 14 on loose ground). Above trail
+  pace only (`ROAD`). First second at full lock, aids on: Wrangler on gravel at 40 mph 14 to 19 degrees of heading,
+  Quattro on gravel at 55 mph 15 to 18, Supra 24 to 26, GT3 RS 23 to 25; tails stay under 8 degrees.
+- Not changed, and why: the lock eases off with speed from a standstill (`1 / (1 + 0.045 v)`), so at 5 to 12 mph the
+  turning circle is 6 to 15% wider than the rig's whole lock would give. Giving all of it back moved two of three
+  obstacle grades on Holy Cross (the grading driver steers with it), and down a steep grade in low range more lock
+  only ploughs (`tests/hairpins.mjs`). Changing it means regrading every obstacle; it is the owner's call.
+- Sand, mud and snow push hardest (a Wrangler on sand uses 61% of its grip in a bend): the front tyres are spending
+  theirs dragging the rig through the surface in 4H. That is what soft ground does; left alone.
+- `tests/release.mjs`: the thumb-range limit went from 0.88 to 0.91 (a GT3 RS on gravel now reads 0.89).
+
