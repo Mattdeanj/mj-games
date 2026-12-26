@@ -176,6 +176,20 @@ export class Traffic {
     this._walk();
   }
 
+  // The cars that are on the race route or crossing it, as the race driver looks at other rigs (js/race-driver.js): how far along the
+  // route and how fast along it (below zero: coming the other way). Where each is on the route is looked up four times a second.
+  along(w) {
+    const out = this._al || (this._al = []), now = this.city.t; if (this._alT === now) return out; this._alT = now; out.length = 0;
+    const ns = w.ns, nd = w.nd, o = this._ao || (this._ao = {});
+    for (const c of this.cars) {
+      if (!c.on) { c.al = null; continue; }
+      const a = c.al || (c.al = { car: true, s: 0, at: -9, nd: 99, veh: { p: [0, 0, 0], L: CAR, halfTrack: 0.95, fwdSpeed: 0 } });
+      if (now - a.at > 0.25 || now < a.at) { w.nearestOnPath(c.x, c.z); w.pathAt(w.ns, o); a.at = now; a.nd = w.nd; a.s0 = w.ns + (c.x - o.x) * o.hx + (c.z - o.z) * o.hz; a.k = c.tx * o.hx + c.tz * o.hz; }
+      if (a.nd > 9) continue;
+      a.veh.p[0] = c.x; a.veh.p[2] = c.z; a.veh.fwdSpeed = c.v * a.k; a.s = a.s0 + a.veh.fwdSpeed * (now - a.at); out.push(a);
+    }
+    w.ns = ns; w.nd = nd; return out;
+  }
   _draw() {
     const Y = this.city.Y, M = this._M || (this._M = new THREE.Matrix4()), e = M.elements, Z = 0;
     for (const c of this.cars) {

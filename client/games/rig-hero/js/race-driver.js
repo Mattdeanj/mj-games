@@ -30,6 +30,7 @@ const SHIFTS = [0.5, -0.5, 1.0, -1.0, 0.25, -0.25, 1.4, -1.4, 0];      // where 
 // than it gains · ROAD_EDGE: metres of road left outside the outermost lane · LANE_BEND, LANE_OUT: what a lane up the inside or round
 // the outside of a bend costs in pace · LANE_RATE: how fast it changes lanes, m/s
 const ROAD_GRIP = 0.88, ROAD_EDGE = 1.5, LANE_BEND = 0.5, LANE_OUT = 2, LANE_RATE = 2.5;
+const TOWN_GRIP = 0.6;      // the same between walls, posts and parked cars: there is nowhere to run wide to
 const G = 9.81, OB_PACE = [0, 0, 7, 4.5, 3.4, 3];      // the speed an obstacle of each rating is come up to, m/s
 const wrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 
@@ -37,7 +38,7 @@ export class RaceDriver {
   // opts.others(): the other rigs in the race, as [{ veh, s }]; opts.finish: where the race ends, metres along the trail
   constructor(world, v, level, opts = {}) {
     this.w = world; this.v = v; this.L = typeof level === "string" ? LEVELS[level] || LEVELS.medium : level; this.i = 0;
-    this.others = opts.others || null; this.finish = opts.finish || world.length; this.paved = !!world.meta.paved;
+    this.others = opts.others || null; this.room = opts.room || null; this.finish = opts.finish || world.length; this.paved = !!world.meta.paved;
     this.log = []; this.back = 0; this.recov = 0; this.charge = 0; this.tries = 0; this.stuckT = 0; this.wait = 0;
     this._cost = new Map(); this._pace_ = new Map(); this._bump_ = new Map(); this._plan = null; this._planT = 0; this._rough = 0;
     this._bestS = -1e9; this._bestT = 0; this._t = 0; this._push = 0; this._kitT = 0; this._smooth = 0; this._aim = 0; this._aimS = -1e9; this._spinT = 0;
@@ -111,7 +112,7 @@ export class RaceDriver {
   // The speed the rig may hold now and still be slow enough, in time, for everything ahead of it.
   _speed(s, sp, mu) {
     const { w, L } = this, P = this._plan, a = this._a, b = this._b, lv = this.paved ? 0.4 + 0.6 * L.pace : L.pace;      // (a road is read at a glance, so less is held back on one)
-    const aLat = Math.min(mu * G * L.grip, this.tip * L.tip) * this.trust * (this.paved ? ROAD_GRIP : 1), top = this.paved ? 150 : L.top, brake = L.brake * mu * G * this.trust;
+    const aLat = Math.min(mu * G * L.grip, this.tip * L.tip) * this.trust * (this.room ? TOWN_GRIP : this.paved ? ROAD_GRIP : 1), top = this.paved ? 150 : L.top, brake = L.brake * mu * G * this.trust;
     const N = Math.min(240, Math.ceil(14 + sp * sp / (2 * brake) * 1.25 + sp * 0.8)), obs = w.obstacles;
     let v = Infinity, oi = obs.length - 1, why = "", cw = "";
     for (let k = N; k >= 0; k -= 2) {
@@ -186,22 +187,26 @@ export class RaceDriver {
     const lim = Math.max(LAT, w.halfAt ? w.halfAt(Math.min(w.px.length - 1, this.i)) - ROAD_EDGE : LAT), near = this._near; near.length = 0;
     if (list) for (const q of list) {
       if (q.veh === me || !q.veh || q.done || this._t < this._shoveT) continue;
-      const ds = q.s - s, u = q.veh; if (ds < -7 || ds > 45) continue;
+      const ds = q.s - s, u = q.veh; if (ds < -7 || ds > (q.car ? 70 : 45)) continue;
       w.pathAt(q.s, o); const ql = (u.p[0] - o.x) * -o.hz + (u.p[2] - o.z) * o.hx, gap = Math.abs(ds) - (u.L + me.L) / 2, need = u.halfTrack + me.halfTrack + 0.45, v = Math.max(0, u.fwdSpeed);
-      near.push({ ds, ql, gap, need, v });
+      near.push({ ds, ql, gap, need, v, car: !!q.car });
+      if (q.car && ds > 0 && (Math.abs(ql - lat) < need - 0.1 || gap > 0 && Math.abs(ql - this._pass) < need - 0.1)) cap = Math.min(cap, Math.sqrt(Math.max(0, v * v + 7 * (gap - 1.5 + Math.min(0, u.fwdSpeed) * 1.5))));      // a city car is slow or standing: in time to stop behind it, also when the street narrows and its lane is the only one
       if (ds > 0 && Math.abs(ql - lat) < need - 0.1 && gap < 10) cap = Math.min(cap, Math.max(0, v + (gap - 1.2) * 0.8));      // right behind it: its pace, closing gently
     }
+    let lo = -lim, hi = lim; if (this.room) { for (let k = 0; k <= 8 + sp * 1.2; k += 2) { const r = this.room(s + k); lo = Math.max(lo, me.halfTrack + 0.5 - r[0]); hi = Math.min(hi, r[1] - me.halfTrack - 0.5); } if (lo > hi) lo = hi = (lo + hi) / 2; }      // between the walls of a street
+    if (!near.length && (this._pass < lo || this._pass > hi || this.room && lo > 0 || this.room && hi < 0)) { const to = Math.max(lo, Math.min(hi, 0)); if (to !== this._pass) { this._pass = to; this._planT = 0; } return cap; }
     if (!near.length) { if (this._pass && this._t >= this._passT) { this._pass = 0; this._planT = 0; } return cap; }
     if (this._t >= this._passT) {
       this._passT = this._t + 0.25;
       let turn = 0; const a = this._a, b = this._b, far = Math.max(16, Math.min(40, sp * 1.8));      // the sharpest bend it would be in that lane for, + to the right like the lanes
       for (let k = 0; k < far; k += 8) { w.pathAt(s + k, a); w.pathAt(s + k + 8, b); const c = (a.hx * b.hz - a.hz * b.hx) / 8; if (Math.abs(c) > Math.abs(turn)) turn = c; }
       const free = Math.max(sp, this._tv || 0); let best = -1e9, to = 0;
-      for (let d = -Math.floor(lim * 2) / 2; d <= lim + 0.01; d += 0.5) {
+      for (let d = this.room ? lo : -Math.floor(lim * 2) / 2; d <= (this.room ? hi : lim) + 0.01; d += 0.5) {
         let v = free * (1 - Math.min(0.3, Math.abs(turn * d) * (turn * d > 0 ? LANE_BEND : LANE_OUT)));      // up the inside of a bend it is tighter, and round the outside a slip is off the road
         for (const q of near) {
           if (q.gap < 1 && Math.abs(q.ql - lat) >= q.need - 0.6) { if ((d - q.ql) * (lat - q.ql) <= 0 || Math.abs(d - q.ql) < q.need) v = -50; continue; }      // beside it: nowhere through it or onto it
-          if (q.ds > 0 && Math.abs(d - q.ql) < q.need) v = Math.min(v, q.v + Math.max(0, q.gap - 4) * 0.15);
+          const over = q.car && (d - q.ql) * (lat - q.ql) < 0 && q.gap < Math.max(0, sp - q.v) * (Math.abs(d - lat) / LANE_RATE + 0.4);      // no time left to cut across in front of it
+          if (q.ds > 0 && (over || Math.abs(d - q.ql) < q.need)) v = Math.min(v, q.car ? Math.sqrt(q.v * q.v + 5 * Math.max(0, q.gap - 3)) : q.v + Math.max(0, q.gap - 4) * 0.15);
         }
         const score = v - 0.25 * Math.abs(d - lat) - 0.1 * Math.abs(d) + (Math.abs(d - this._pass) < 0.3 ? 0.8 : 0);
         if (score > best) { best = score; to = d; }
@@ -227,9 +232,9 @@ export class RaceDriver {
     for (let k = 0; k < P.c.length; k++) { const ahead = P.s0 + k - s; if (ahead > -1 && ahead < 9) rough = Math.max(rough, P.c[k]); if (ahead > -1 && ahead < 4) near = Math.max(near, P.c[k]); }
     this._rough = rough;
     if (this.paved) { const to = this._pass; this._lane += Math.max(-LANE_RATE * dt, Math.min(LANE_RATE * dt, to - this._lane)); }      // where it should be by now, changing lanes at a steady rate (so that a change of mind is not taken for running wide)
-    const ld = 3.2 + Math.abs(sp) * 0.75, look = s + ld; w.pathAt(look, o);
+    const ld = 3.2 + (this.room ? Math.abs(sp) * 0.5 + Math.max(0, Math.abs(sp) - 9) * 0.6 : Math.abs(sp) * 0.75), look = s + ld; w.pathAt(look, o);
     { const wide = Math.abs(lat - (this.paved ? this._lane : at(s))); if (wide > (this.paved ? 3.2 : 2.4) && Math.abs(sp) > 7 && this._t > this._wideT) { this.slipped(0.88); this._wideT = this._t + 3; } else if (this.trust < 1) this.trust = Math.min(1, this.trust + dt * 0.0015); }
-    const dl = Math.abs(lat) < LAT + 0.6 ? at(look) : 0, tx = o.x - o.hz * dl, tz = o.z + o.hx * dl;
+    const dl = this.room ? this._lane : Math.abs(lat) < LAT + 0.6 ? at(look) : 0, tx = o.x - o.hz * dl, tz = o.z + o.hx * dl;
     const err = wrap(Math.atan2(tx - v.p[0], -(tz - v.p[2])) - v.heading());
     // ---- pace
     let mu = 0, on = 0, spin = 0, lifted = 0; for (const wh of v.wheels) { if (wh.spin > spin) spin = wh.spin; if (wh.contact) { on++; mu += wh.mu || 0.7; } else lifted++; }

@@ -2917,3 +2917,17 @@ Sent ahead through a city it drove into the cars in front of it, and the cars br
 - Leading on any road, it reads the bends over eight metre stretches of the road, so a kink in the mapped line no longer slows it.
 - Not done: computer race rivals still do not look out for city cars.
 - Check: `node tests/city-convoy.mjs` (the real city code, no screen).
+
+## Race rivals in city traffic (`js/race-driver.js`, `js/city.js`, `js/city-traffic.js`; hourly run 38, 2026-12-25)
+Only your own rig and the convoy rig were stopped by the walls, posts and cars of the two cities, and the computer drivers did not know the
+cars were there. Three rivals spent 7 to 11 seconds inside cars over 1.5 km of Salt Lake City; now none.
+- `City.step` runs its collisions for every race rig (`game.race.cars`).
+- `CityTraffic.along(world)` lists the cars on or crossing the route in the shape the race driver already reads other rigs in, marked
+  `car`. `_lanes()` sees them from 70 m, brakes in time to stop behind one (also when it stands in the lane the rig is heading for), and
+  does not cut across in front of one it would reach first.
+- `City.room(s)` is how much street there is left and right of the route: the nearest wall, post, tree or parked car, 8 m at the most,
+  remembered every 2 m. Lanes are picked inside it. Only a city passes `room`, so other roads and trails drive as before.
+- In a city bends are planned at `TOWN_GRIP` (0.6) and the rig steers at its lane directly. The planned line swung 2 m to either side
+  of it after a bend, which was enough to clip a car it was passing.
+- Hard still gets knocked by cars that turn out in front of it, three or four times over 10 mph for three rivals in 1.5 km.
+- Check: `node tests/city-race.mjs` (the real city code, no screen). Results shift with any small change, so judge on all six lines.

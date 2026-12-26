@@ -661,6 +661,18 @@ export class City {
     if (hit > 1.5) v._hit((hit - 1.5) * 4, "wall");
   }
 
+  // How much street there is each side of the route at s: [left, right], metres to the nearest wall or post, 8 at the most. The streets
+  // of an old town are narrower than the width the route is mapped with.
+  room(s) {
+    const k = Math.round(s / 2), R = this._room || (this._room = new Map()); let r = R.get(k); if (r) return r;
+    const w = this.world, o = {}; w.pathAt(k * 2, o); const y = w.height(o.x, o.z);
+    r = [-1, 1].map(q => { const f = this.sight(o.x, o.z, o.x - o.hz * 8 * q, o.z + o.hx * 8 * q, y); return f < 1 ? this._wall(o, q, y) : 8; });
+    // posts, trees, parked cars and the like, by the nearest edge of each
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const c = this.grid.get(KEY(Math.floor(o.x / CELL) + i, Math.floor(o.z / CELL) + j)); if (!c) continue; const D = c.dot;
+      for (let n = 0; n < D.length; n += 4) { const dx = D[n] - o.x, dz = D[n + 1] - o.z, f = dx * o.hx + dz * o.hz, l = dx * -o.hz + dz * o.hx; if (Math.abs(f) > 1.7 + D[n + 2] || D[n + 3] < y + 0.3) continue; const e = Math.max(0, Math.abs(l) - D[n + 2]), h = l < 0 ? 0 : 1; if (e < r[h]) r[h] = e; } }
+    R.set(k, r); return r;
+  }
+  _wall(o, q, y) { let a = 0, b = 8; for (let i = 0; i < 6; i++) { const m = (a + b) / 2; if (this.sight(o.x, o.z, o.x - o.hz * m * q, o.z + o.hx * m * q, y) < 1) b = m; else a = m; } return a; }
   // How far along the line from the rig (ax, az) to the camera (bx, bz, at height y) the view stays clear of walls: 1 for
   // all of it, less where a wall taller than the camera stands in the way.
   sight(ax, az, bx, bz, y) {
@@ -688,6 +700,7 @@ export class City {
     if (this.traffic) this.traffic.step(game, dt);
     this.collide(v, game.rig.w * 0.55);
     if (game.convoy && game.convoy.veh && !game.convoy.remote) this.collide(game.convoy.veh, (game.convoyRig ? game.convoyRig.w : game.rig.w) * 0.55);
+    if (game.race && game.race.cars) for (const r of game.race.cars) if (r.veh !== v) this.collide(r.veh, r.rig.w * 0.55);      // race rivals: the walls and the cars are there for them too
     this.t += dt; if ((this.t * 2 | 0) !== this._lt) { this._lt = this.t * 2 | 0; this._lights(); }
     // Off the tour and back on it somewhere else: pick the tour up from there.
     const i = game.pi, off = Math.hypot(w.px[i] - v.p[0], w.pz[i] - v.p[2]);
