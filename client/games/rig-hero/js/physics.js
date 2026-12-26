@@ -1119,7 +1119,13 @@ export class Vehicle {
           // damping that would hold the turn on. It lets go by how much less turn the wheel asks for than the path has.)
           const back = wy * path > 0 && Math.abs(wy) < Math.abs(path) && Math.abs(want) < Math.abs(path) ? 1 - (want * path > 0 ? want / path : 0) : 0;
           const dW = Math.max(-capW, Math.min(capW, sw * WEAVE_GAIN * h)) * this.aid * (this.aidMode === 2 ? 0 : this.aidMode === 1 ? ESC_SPORT[2] : 1) * (1 - WEAVE_BACK * back * Math.max(0, Math.min(1, (fw - FAST[0]) / (FAST[1] - FAST[0]))));
-          this.swing = sw; wy -= dW; }
+          // The driver holding the wheel hard over is asking for the nose to come round: while it swings into the turn the
+          // damping lets go, and it comes back as the tail gets out to TURN_TAIL (more of it on loose ground). Without
+          // this the aid took a fifth to a third of the first second of every turn-in. (Above trail pace only, ROAD: the
+          // obstacles are run at up to 20 mph with this damping as it was.)
+          const tail = Math.abs(Math.atan2(v[0] * rx + v[1] * ry + v[2] * rz, fw)), most = W[2].surf === ASPHALT || W[2].surf === ROCK ? TURN_TAIL[0] : TURN_TAIL[1];
+          const into = sw * want > 0 ? Math.max(0, Math.min(1, (fw - ROAD[0]) / (ROAD[1] - ROAD[0]))) * Math.max(0, Math.min(1, (Math.abs(input.steer) - 0.6) / 0.3)) * Math.max(0, Math.min(1, 1 - tail / most)) : 0;
+          this.swing = sw; wy -= dW * (1 - into); }
         // Braking with the wheel straight, the brakes are shared side to side to hold the heading the rig had when the
         // pedal went down: a camber or a rough patch no longer pulls a braking rig off its line. Any steering ends it.
         const hold = Math.min(1, brake / 0.3) * Math.max(0, 1 - Math.abs(input.steer) / 0.12);
@@ -1273,6 +1279,7 @@ const SLIDE_FREE = 0.06, SLIDE_BACK = 1.2;   // steering into a slide: free up t
 const WEAVE_GAIN = 8, WEAVE_BACK = 0.8;   // how hard the weave is damped (1/s), and how much of that lets go when the driver straightens the wheel
 const ESC_DEAD = 0.05, ESC_GAIN = 7, ESC_MU = 0.55;   // stability control: slack (rad/s), how hard it pulls the yaw back (1/s), share of one tyre's grip it may use
 const REAR_STEER_FULL = 3, REAR_STEER_OUT = 10;      // rear steering: all of it below the first speed, none above the second (m/s)
+const TURN_TAIL = [0.175, 0.24];      // turn-in: the anti-weave damping is back in full with the tail this far out, rad (pavement and rock, loose ground)
 const STEER_MU = 1.12, STEER_SLIP_HARD = 0.0825;      // the lock at speed: this much over the grip the fronts have, and this much slip on pavement (rad)
 const STEER_SOFT = 0.35, STEER_LAG0 = 0.03, STEER_LAG = 0.2, STEER_T0 = 0.14, STEER_T = 0.5;      // per-rig steering feel (this.sharp)
 const STEER_G = 11.8, STEER_SLIP = [0.15, 0.08], FAST = [10, 15]; // steering at speed: the lock for this much cornering (m/s²) plus this much slip (rad), on loose ground less of it from 22 to 34 mph (FAST, m/s): past the slip the tyres can use the thumb only winds the wheel up

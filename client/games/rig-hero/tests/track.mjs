@@ -53,6 +53,13 @@ export function drift(id, surf, mph, o = {}) {
     v.step(1 / 60, IN(thr, 0, st, { handbrake: !!o.hand && i < 25 })); if (i >= 120) { n++; if (b > 8 && b < 55) held++; most = Math.max(most, Math.abs(b)); } }
   return { held: held / n, most, mph: v.speed / MPH, up: v.upY };
 }
+// turn-in: straight at speed, then the wheel hard over with the gas let go, for two seconds: how far round the nose gets in the
+// first second, and the most the tail is out
+export function swing(id, surf, mph, o = {}) {
+  const v = rig(id, surf, mph, o); let most = 0, h1 = 0, acc = 0, hp = v.heading();
+  for (let i = 0; i < 120; i++) { v.step(1 / 60, IN(0, 0, 1)); const d = v.heading() - hp; acc += Math.atan2(Math.sin(d), Math.cos(d)); hp = v.heading(); most = Math.max(most, Math.abs(beta(v))); if (i === 59) h1 = Math.abs(acc) * 57.3; }
+  return { h1, most, up: v.upY };
+}
 const f = (x, n = 2) => x.toFixed(n);
 if (process.argv[1].endsWith("track.mjs")) {
   const only = process.argv[2];
@@ -105,6 +112,12 @@ if (process.argv[1].endsWith("track.mjs")) {
     check(L.every(x => x.b.moved < 0.3 && x.c.moved < 0.6), "held on the brake, nothing creeps off the line");
     check(L.every(x => x.c.staged > 10), "launch control off: gas and brake together is a burnout");
     check(L.every(x => x.b.spin < 8), "a launch control start keeps wheelspin small");
+  });
+  sec("turnin", () => {
+    // the first second at full lock, in degrees of heading: with the aids on it used to be a fifth to a third less than with them off
+    for (const [id, surf, mph, least] of [["jeep-wrangler-jl", ASPHALT, 40, 21], ["jeep-wrangler-jl", GRAVEL, 40, 17.5], ["audi-quattro-s1", GRAVEL, 55, 17], ["toyota-supra-mk4", ASPHALT, 55, 25], ["porsche-gt3-rs", ASPHALT, 70, 24]]) {
+      const r = [0, 1, 2].map(m => swing(id, surf, mph, { tc: "", mode: m }));
+      check(r[0].h1 >= least && r[0].h1 <= r[2].h1 + 1 && r[0].most < 10 && r.every(x => x.up > 0.9), `${id.padEnd(18)} ${surf === ASPHALT ? "pavement" : "gravel"} ${mph} mph: ` + r.map((x, m) => ["on", "sport", "off"][m] + ` ${f(x.h1, 0)} deg round, tail ${f(x.most, 0)}`).join(" | ") + `  (on: at least ${least}, tail under 10)`); }
   });
   sec("cars", () => {
     // off the line as the game hands the car over (its own drive mode), launch control on: 0 to 60, the quarter mile, and top speed.
