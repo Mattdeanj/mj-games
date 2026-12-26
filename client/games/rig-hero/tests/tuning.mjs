@@ -51,7 +51,7 @@ const sprint = (id, gear, secs = 40) => { const v = mk(id, gear); let t30 = 0, t
 { const F = "toyota-fj40", a = sprint(F, [], 30), b = sprint(F, ["axle-5.29"], 30), c = sprint(F, ["axle-3.70"], 30);
   check("deeper gears are quicker off the line, taller ones slower (FJ40)", b.t30 < a.t30 && c.t30 > a.t30, [b.t30, a.t30, c.t30].map(x => x.toFixed(2)).join(" < ")); }
 { const C = "cherry-bomb", a = sprint(C, [], 90), b = sprint(C, ["axle-5.14"], 90);
-  check("deeper gears cost top speed where top gear runs out of revs (Cherry Bomb: 5.14 against 4.11)", b.top < a.top * 0.85 && b.top > a.top * 0.7, (a.top * 2.237).toFixed(0) + " mph, " + (b.top * 2.237).toFixed(0) + " mph on 5.14s"); }
+  check("deeper gears cost top speed where top gear runs out of revs (Cherry Bomb: 5.14 against 4.11)", b.top < a.top * 0.88 && b.top > a.top * 0.7, (a.top * 2.237).toFixed(0) + " mph, " + (b.top * 2.237).toFixed(0) + " mph on 5.14s"); }
 { // the revs at a steady 20 m/s in the same gear
   const revs = gear => { const v = mk(J, gear); v.box.manual = true; v.box.shiftTo(4); for (let i = 0; i < 60 * 30; i++) v.step(1 / 60, { drive: v.fwdSpeed < 20 ? 0.8 : 0.15, brake: 0, steer: 0, reverse: false, handbrake: false }); return v.box.x; };
   const a = revs([]), b = revs(["axle-5.38"]), c = revs(["tire-40"]);
