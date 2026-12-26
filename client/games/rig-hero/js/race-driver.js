@@ -228,7 +228,7 @@ export class RaceDriver {
   // metre apart, works out how fast each would let it go (the rigs in it, and the bends ahead), and takes the best one.
   _lanes(s, lat, sp) {
     const w = this.w, me = this.v, o = this._o, list = this.others ? this.others() : null; let cap = Infinity;
-    const lim = Math.max(LAT, w.halfAt ? w.halfAt(Math.min(w.px.length - 1, this.i)) - ROAD_EDGE : LAT), near = this._near; near.length = 0;
+    const lim = w.halfAt ? Math.max(1, Math.min(Math.max(LAT, w.halfAt(Math.min(w.px.length - 1, this.i)) - ROAD_EDGE), w.halfAt(Math.min(w.px.length - 1, this.i)) - me.halfTrack - 0.3)) : LAT, near = this._near; near.length = 0;      // (on a narrow road never a lane with a wheel off the tarmac)
     if (list) for (const q of list) {
       if (q.veh === me || !q.veh || q.done || this._t < this._shoveT) continue;
       const ds = q.s - s, u = q.veh; if (ds < -7 || ds > 45) continue;
@@ -283,9 +283,9 @@ export class RaceDriver {
     const a = this._a, b = this._b; w.pathAt(s + 2, a); w.pathAt(s + 9, b);
     const grade = (w.height(b.x, b.z) - w.height(a.x, a.z)) / 7;
     // (in a steady bend the point it steers for is always off the nose: what counts is the rig against the line under it)
-    w.pathAt(s + 2, a); const off2 = Math.min(Math.abs(err), Math.abs(wrap(Math.atan2(a.hx, -a.hz) - v.heading())) + Math.abs(lat - at(s)) * 0.08);
+    w.pathAt(s + 2, a); const off2 = this.paved ? Math.abs(err) : Math.min(Math.abs(err), Math.abs(wrap(Math.atan2(a.hx, -a.hz) - v.heading())) + Math.abs(lat - at(s)) * 0.08);
     let target = this._tv / (1 + Math.max(0, off2 - (this.paved ? 0.4 : L.aim)) * 2.5);
-    if (target < this._tv) target = Math.max(target, Math.min(this._tv, 1.2 + 2.2 * L.pace));      // but never a standstill: it has to keep moving to come round      // pointing well off the line: slow until it is sorted out
+    if (target < this._tv && !this.paved) target = Math.max(target, Math.min(this._tv, 1.2 + 2.2 * L.pace));      // but never a standstill: it has to keep moving to come round      // pointing well off the line: slow until it is sorted out
     // soft ground wants momentum: crawling into sand, mud or snow is how a rig gets bogged
     const surf = w.surface(v.p[0], v.p[2]), soft = SURFACES[surf].soft > 0.4;
     if (soft) target = Math.max(target, Math.min(L.top, 3.4));
