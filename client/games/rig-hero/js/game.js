@@ -974,7 +974,15 @@ export class Game {
       // true reflections (High): mirrored in the nearest pool, or in the ground under the rig when it is puddles and wet road
       // that shine; not drawn at all on a dry stretch
       const W = this.sky.weather, x = v.p[0], z = v.p[2]; let lvl = null, best = 140;
-      for (const p of this.world.waters) { const d = Math.hypot(p.x - x, p.z - z) - Math.max(p.rx, p.rz); if (d < best) { best = d; lvl = p.level; } }
+      // only a pool that is on screen, and near enough for its size to show a reflection (a 5 m puddle 100 m off is a few pixels)
+      const fr = this._reflFr || (this._reflFr = { f: new THREE.Frustum(), m: new THREE.Matrix4(), s: new THREE.Sphere() });
+      fr.f.setFromProjectionMatrix(fr.m.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));
+      for (const p of this.world.waters) {
+        const R = Math.max(p.rx, p.rz), d = Math.hypot(p.x - x, p.z - z) - R;
+        if (d >= best || d > Math.max(40, Math.min(140, 25 + 6 * R))) continue;
+        fr.s.center.set(p.x, p.level, p.z); fr.s.radius = R;
+        if (fr.f.intersectsSphere(fr.s)) { best = d; lvl = p.level; }
+      }
       if (lvl === null && ((W && W.rain) || this.world.surface(x, z) === MUD)) lvl = this.world.ground(x, z);
       if (lvl === null) this.reflect.off(); else this.reflect.render(this.scene, this.camera, lvl, this.water.meshes);
     }

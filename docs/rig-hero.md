@@ -2861,4 +2861,4 @@ High only (`quality=high`):
 
 - Thick grass and undergrowth round the rig: `Grass` in `js/scenery.js` (one mesh, rebuilt every 2.5 m of travel, 26 m reach).
 - True reflections: `js/reflect.js` draws the scene mirrored at half size for the nearest pool within 140 m, or for the ground under the rig in rain or on mud; the water and the wet ground read it (`rhRefl`). `?reflect=0` switches it off.
-- Cost on High beside the t9 lake: 754 draw calls against 458, 4.1 M triangles against 2.5 M, 21% slower drawing in software. The mirrored view is the expensive part and only runs near water or on wet ground.
+- Cost on High beside the t9 lake: 754 draw calls against 458, 4.1 M triangles against 2.5 M, 21% slower drawing in software. The mirrored view is the expensive part and only runs near water or on wet ground. It is skipped unless the pool is on screen and near enough for its size (`Game.render`), which took the dry woods at the t17 start from 1,424 ms to level with no reflection.
