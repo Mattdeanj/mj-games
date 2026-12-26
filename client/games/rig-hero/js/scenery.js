@@ -547,7 +547,7 @@ export class Forest {
   // shapes, farthest first for the cheap ones) every few metres the rig moves, a couple of squares a frame.
   update(dt, x, z) {
     if (!still) this.time.value += dt;
-    const R = FULL_TREE * this.q, reach = this._reach(), far = Math.max(R, reach), half = this.world.NS * 0.7072;
+    const R = FULL_TREE * this.q * (this.boost || 1), reach = this._reach(), far = Math.max(R, reach), half = this.world.NS * 0.7072;
     let a = null, b = null;
     for (const m of this.tiles.values()) {
       const d = Math.hypot(m.cx - x, m.cz - z);

@@ -205,7 +205,9 @@ export class Game {
     if (!this.paused) this.tick(dt);
     if (this.net) this._net(dt);          // paused or not, the room still hears where this rig is
     this.render();
-    this.pace.frame(now, this.paused);
+    this.pace.frame(now, this.paused, Math.hypot(this.veh.v[0], this.veh.v[1], this.veh.v[2]));
+    // the same allowance brings the ground's fine detail and the trees' full shapes out farther (eased, so nothing jumps)
+    { const k = this.app.resExtra || 0, L = this.view.light.fine; L.value += (k - L.value) * Math.min(1, dt * 0.8); if (this.forest) this.forest.boost = 1 + 0.4 * L.value; }
   }
 
   // Advance the world by dt seconds (also called directly by the tests).
