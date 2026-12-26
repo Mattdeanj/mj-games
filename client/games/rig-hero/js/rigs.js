@@ -8,6 +8,18 @@
 //   Body shape (metres): fo/ro front and rear overhang, hood height of the bonnet line, belt of the window sills, roof,
 //   ws where the windscreen base sits behind the front axle, rake how far its top leans back, tail how far the rear glass leans in.
 function R(id, name, trim, o) { return Object.assign({ id, name, trim }, o); }
+// Where a thruster rig's fans and cold-gas outlets are, in metres, one side only (each is mirrored across the car): x out
+// from the middle, y up from the ground, and for `lift` a distance in from the nose (positive) or from the tail (negative).
+// `rear` outlets and the fans are on the tail face. This one table places them in the model (tools/rig-hero/rigs/
+// tesla-roadster.mjs), in the gas the game draws (js/gadgets.js, js/scenery.js) and in tests/models.mjs: move one here and
+// rebuild the model, and all three follow. A rig with the Thrusters card and no table of its own uses this one.
+export const JETS = { fanX: [0.18, 0.54], fanY: 0.56, rear: [[0.36, 0.32], [0.6, 0.32]], lift: [[0.9, 0.3, 0.35], [0.9, 0.3, -0.3]], roll: [[0.95, 0.45, 0]] };
+// The same outlets as points in the car's own space (x, y, z; front is -z), both sides, for a car whose nose and tail are at these z.
+export function jetPoints(rig, noseZ, tailZ) {
+  const j = rig.jets || JETS, both = (l, f) => l.flatMap(p => [-1, 1].map(s => f(p, s)));
+  return { fanY: j.fanY, fans: both(j.fanX, (x, s) => s * x).sort((a, b) => a - b), rear: both(j.rear, (p, s) => [s * p[0], p[1], tailZ]),
+    lift: both(j.lift, (p, s) => [s * p[0], p[1], p[2] >= 0 ? noseZ + p[2] : tailZ + p[2]]), roll: both(j.roll, (p, s) => [s * p[0], p[1], p[2]]) };
+}
 export const RIGS = [
   R("willys-mb", "Willys MB", "1941", { mass: 1250, wb: 2.03, track: 1.25, tire: 29, tq: 1900, kw: 45, low: 1.97, travel: 0.17, clr: 0.22, steer: 33,
     type: "open", color: "#84783d", fo: 0.55, ro: 0.72, w: 1.57, hood: 1.02, belt: 1.02, roof: 1.75, ws: 0.72, rake: 0.06, tail: 0, spare: true, round: true, flat: true, ev: false }),
@@ -75,7 +87,7 @@ export const RIGS = [
   // and ten cold-gas thrusters fed from carbon-wrapped tanks. `rocket` gives it the SpaceX panel (js/gadgets.js) and the
   // thrusters (physics.js): at full throttle the rear four fire, as the Tumbler's jet does.
   R("tesla-roadster", "Tesla Roadster", "Rocket", { mass: 1700, wb: 2.825, track: 1.66, tire: 28, tq: 11760, kw: 1000, low: 1, travel: 0.11, clr: 0.11, steer: 32,
-    type: "roadster", cg: 0.42, pave: 1.12, color: "#eef0f1", fo: 0.86, ro: 0.78, w: 2.0, hood: 0.7, belt: 0.82, roof: 1.14, ws: 0.55, rake: 0.9, tail: 0.9, ev: true, art: true, rocket: true }),
+    type: "roadster", cg: 0.42, pave: 1.12, color: "#eef0f1", fo: 0.86, ro: 0.78, w: 2.0, hood: 0.7, belt: 0.82, roof: 1.14, ws: 0.55, rake: 0.9, tail: 0.9, ev: true, art: true, rocket: true, jets: JETS }),
   // The DeLorean time machine. The car's figures are the DMC DeLorean's (Wikipedia: 2,413 mm wheelbase, 1,233 kg, 2.85 L
   // PRV V6) with the weight of the machinery added and the engine given 175 hp, so 88 mph comes up in the length of a car
   // park as it does on film. `time` gives it the time circuits and `hover` the flying conversion (js/gadgets.js).

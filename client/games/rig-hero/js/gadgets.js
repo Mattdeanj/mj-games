@@ -4,6 +4,7 @@
 // The owner trimmed the DB5 to six: ejector seat, miniguns, oil, smoke, tyre slashers, mines.
 import * as THREE from "../vendor/three.module.min.js";
 import { FLY_ALT } from "./physics.js";
+import { jetPoints } from "./rigs.js";
 
 const TAKEOFF_ROLL_ALT = 3.4;      // the height (m) a thruster rig climbs to as it takes off, which leaves room for its roll
 const FLY_PUSH = 0.6;      // how far up the steering must be pushed, of its travel, to take off (and down, to land)
@@ -254,16 +255,17 @@ export class Gadgets {
       if (this.on.fly && (!mn || !mn.hover)) this.set("fly", false);
       const gas = (x, y, z, dx, dy, dz, sp, sz) => { const a = this.at(x, y, z), wx = m[0] * dx + m[3] * dy + m[6] * dz, wy = m[1] * dx + m[4] * dy + m[7] * dz, wz = m[2] * dx + m[5] * dy + m[8] * dz, c = 0.9 + R() * 0.1;
         P.emit(a[0], a[1], a[2], v.v[0] + wx * sp + (R() - 0.5) * 2, v.v[1] + wy * sp + (R() - 0.5) * 2, v.v[2] + wz * sp + (R() - 0.5) * 2, c, c, c + 0.02, 0.55, sz, 0.45, -0.4, 3.2); };
-      if (jet) for (const x of [-0.6, -0.36, 0.36, 0.6]) for (let i = 0; i < 2; i++) gas(x, 0.32, v.tailZ + 0.12 + i * 0.4, 0, 0, 1, 26, 0.24);
+      const J = this.jetAt || (this.jetAt = jetPoints(g.rig, v.noseZ, v.tailZ));      // where the outlets are (JETS in rigs.js)
+      if (jet) for (const q of J.rear) for (let i = 0; i < 2; i++) gas(q[0], q[1], q[2] + 0.12 + i * 0.4, 0, 0, 1, 26, 0.24);
       if (mn) {
         const up = mn.hover || v.v[1] < -1 || this.puff > 0;
-        if (up) for (const x of [-0.9, 0.9]) for (const z of [v.noseZ + 0.35, v.tailZ - 0.3]) gas(x, 0.3, z, 0, -1, 0, 18, 0.2);
-        if (mn.axis != null && mn.ang < mn.total && (!mn.hover || mn.t0 != null)) for (const x of [-0.95, 0.95]) gas(x, 0.45, 0, Math.sign(x), 0, 0, 14, 0.14);
+        if (up) for (const q of J.lift) gas(q[0], q[1], q[2], 0, -1, 0, 18, 0.2);
+        if (mn.axis != null && mn.ang < mn.total && (!mn.hover || mn.t0 != null)) for (const q of J.roll) gas(q[0], q[1], q[2], Math.sign(q[0]), 0, 0, 14, 0.14);
         this.hissT = (this.hissT || 0) - dt; if (up && this.hissT <= 0) { this.hissT = 0.25; this.hiss(0.35); }
       }
       if (this.puff > 0) this.puff -= dt;
       // fans: a whine that climbs as they spin up, and the dust they pull from under the car out of the tail
-      if (fk > 0.05 && R() < 0.5) { const a = this.at((R() - 0.5) * 1.3, 0.56, v.tailZ + 0.1), gs = g.world.ground(a[0], a[2]) != null ? 1 : 1; P.emit(a[0], a[1], a[2], v.v[0] + m[6] * 7 + (R() - 0.5), v.v[1] + 0.5 + R(), v.v[2] + m[8] * 7 + (R() - 0.5), 0.62, 0.5, 0.38, 0.35 * fk * gs, 0.3, 0.9, -0.3, 2.4); }
+      if (fk > 0.05 && R() < 0.5) { const a = this.at((R() - 0.5) * 1.3, J.fanY, v.tailZ + 0.1), gs = g.world.ground(a[0], a[2]) != null ? 1 : 1; P.emit(a[0], a[1], a[2], v.v[0] + m[6] * 7 + (R() - 0.5), v.v[1] + 0.5 + R(), v.v[2] + m[8] * 7 + (R() - 0.5), 0.62, 0.5, 0.38, 0.35 * fk * gs, 0.3, 0.9, -0.3, 2.4); }
       this._whine(fk);
     }
     // the moving parts

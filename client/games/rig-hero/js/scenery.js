@@ -2,6 +2,7 @@
 import * as THREE from "../vendor/three.module.min.js";
 import { ROCK, SAND, MUD, SNOW, BED, GRASS, GRAVEL, ASPHALT, SURFACES, TERRAIN_NAMES } from "./surfaces.js";
 import { PALETTES } from "./terrain-view.js";
+import { jetPoints } from "./rigs.js";
 
 function rnd(seed) { let s = seed >>> 0 || 1; return () => { s = Math.imul(s ^ (s >>> 15), 2246822507) ^ Math.imul(s ^ (s >>> 13), 3266489909); s ^= s >>> 16; return (s >>> 0) / 4294967296; }; }
 
@@ -1031,17 +1032,18 @@ function roadsterJets(parts, v, dt) {
       plume.setXY(count++, width + t * (0.28 + t * 0.45), (0.34 + 0.12 * Math.cos(phase)) * (1 - t * t) * (dz ? 0.52 : 1));
     }
   }
-  if (rear) for (const x of [-0.6, -0.36, 0.36, 0.6]) fire(x, 0.32, v.tailZ, 0, 0, 1, 0.105);
-  if (roll) for (const x of [-0.95, 0.95]) fire(x, 0.45, 0, Math.sign(x), 0, 0, 0.074);
+  const J = parts.jetAt || (parts.jetAt = jetPoints(v.rig, v.noseZ, v.tailZ));      // where the outlets are (JETS in rigs.js)
+  if (rear) for (const q of J.rear) fire(q[0], q[1], q[2], 0, 0, 1, 0.105);
+  if (roll) for (const q of J.roll) fire(q[0], q[1], q[2], Math.sign(q[0]), 0, 0, 0.074);
   if (lift) {
     // On level takeoff or hover, send condensate out along the ground.
     parts.washTime += dt;
     const wash = v.m[4] > 0.9 && parts.washTime >= (parts.n < 500 ? 0.1 : 0.05);
     if (wash) parts.washTime = 0;
-    for (const x of [-0.9, 0.9]) for (const z of [v.noseZ + 0.35, v.tailZ - 0.3]) {
-      fire(x, 0.3, z, 0, -1, 0, 0.071);
+    for (const [x, y, z] of J.lift) {
+      fire(x, y, z, 0, -1, 0, 0.071);
       if (!wash) continue;
-      v.toWorld(x, 0.3 - v.cgH, z, p);
+      v.toWorld(x, y - v.cgH, z, p);
       const ground = v.world.ground(p[0], p[2]);
       if (p[1] - ground > 2.9) continue;
       const speed = Math.sign(x) * (3 + 4 * Math.random());

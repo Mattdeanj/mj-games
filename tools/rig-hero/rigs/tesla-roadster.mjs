@@ -1,5 +1,6 @@
 // Roadster Thrust. Metres in vehicle space, with the front towards -Z.
 // The outer crease, window sill and glass crown have independent longitudinal sections.
+import { RIG, jetPoints } from "../../../client/games/rig-hero/js/rigs.js";
 import { studio, curve, seq, mix, smooth, clamp, T, PI, rect } from "../detail.mjs";
 const S = studio("tesla-roadster", {
   mats: (mat) => ({
@@ -16,6 +17,8 @@ const S = studio("tesla-roadster", {
 });
 const { v, M, F, Z, A, D, r, sheet, tube, disc, box, lathe, extrude, node, flush, put } = S;
 const { sin, cos, min, max, abs, sqrt } = Math;
+const rig = RIG["tesla-roadster"],
+  jets = jetPoints(rig, F, Z);
 const range = (a, b, n) => seq(n + 1, (i) => mix(a, b, i / n));
 const both = { two: true },
   up = { ...both, from: [0, -2, 0] },
@@ -548,8 +551,9 @@ for (const x of [0.362, 0.733])
     0.016,
     { ...both, plane: "zy", at: x - 0.008 },
   );
-const fans = [-0.54, -0.18, 0.18, 0.54],
-  fy = 0.56,
+// Fans and gas outlets sit where JETS in js/rigs.js puts them: the game draws its gas from the same table.
+const fans = jets.fans,
+  fy = jets.fanY,
   fz = 2.149;
 for (const x of fans) {
   const opts = { axis: "z", x, y: fy, n: 32 };
@@ -637,10 +641,12 @@ function nozzle(x, y, z, axis, size) {
   ]);
   disc(M.black, x - (axis === "x" ? size : 0), y + (axis === "y" ? size : 0), z - (axis === "z" ? size : 0), size * 0.73, 0.01, opt);
 }
-for (const x of [0.36, 0.6]) nozzle(x, 0.32, Z, "z", 0.052);
-disc(M.carbon, 0.885, 0.45, 0, 0.057, 0.082, { axis: "x", ...both, r2: 0.044 });
-nozzle(0.95, 0.45, 0, "x", 0.033);
-for (const z of [F + 0.35, Z - 0.3]) nozzle(0.9, 0.3, z, "y", 0.028);
+for (const [x, y] of rig.jets.rear) nozzle(x, y, Z, "z", 0.052);
+for (const [x, y, z] of rig.jets.roll) {
+  disc(M.carbon, x - 0.065, y, z, 0.057, 0.082, { axis: "x", ...both, r2: 0.044 });
+  nozzle(x, y, z, "x", 0.033);
+}
+for (const [x, y, d] of rig.jets.lift) nozzle(x, y, d >= 0 ? F + d : Z + d, "y", 0.028);
 // Flat undertray with wheel cut-outs, removable battery cover and transverse seal channels.
 const floorY = curve([
   [F, v.hApp],
@@ -698,7 +704,7 @@ for (const x of [-0.385, 0.385]) {
 // Inboard wheelhouse walls close off the cabin when viewed from below.
 for (const z of [A, D]) box(M.cabin, 0.616, 0.316, z, 0.014, 0.36, 0.802, both);
 // Faceted fairings around the bronze throats and channels for the wing stays.
-for (const x of [0.36, 0.6])
+for (const [x, y] of rig.jets.rear)
   lathe(
     M.carbon,
     [
@@ -709,7 +715,7 @@ for (const x of [0.36, 0.6])
       [0.063, -0.109],
       [0.091, -0.109],
     ],
-    { ...both, axis: "z", x, y: 0.32, z: Z, n: 24 },
+    { ...both, axis: "z", x, y, z: Z, n: 24 },
   );
 box(M.carbon, 0.452, 0.879, 2.017, 0.048, 0.009, 0.15, { ...both, b: 0.004, seg: 1 });
 // Recessed center vent, perimeter rails and service fixings beneath the rear floor.
