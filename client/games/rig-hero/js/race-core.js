@@ -85,11 +85,23 @@ export class Racer {
 }
 
 // Two rigs that touch push each other apart; they do not crash. `rigs`: every vehicle on the trail, the player's too.
+// Each is as long as it is and as wide as it is (a line down its middle with its half width round it), so two can run
+// side by side a hand apart without being pushed off the trail.
+const _sa = [0, 0, 0, 0], _sb = [0, 0, 0, 0], clamp01 = x => x < 0 ? 0 : x > 1 ? 1 : x;
+function spine(v, out) { const h = v.heading(), half = Math.max(0, (v.L - 2 * v.halfTrack - 0.3) / 2), fx = Math.sin(h) * half, fz = -Math.cos(h) * half; out[0] = v.p[0] - fx; out[1] = v.p[2] - fz; out[2] = v.p[0] + fx; out[3] = v.p[2] + fz; return out; }
 export function shove(rigs) {
   for (const v of rigs) v.push = null;
   for (let i = 0; i < rigs.length; i++) for (let j = i + 1; j < rigs.length; j++) {
-    const a = rigs[i], b = rigs[j], dx = b.p[0] - a.p[0], dz = b.p[2] - a.p[2], d = Math.hypot(dx, dz) || 1, reach = (a.L + b.L) * 0.5 + 0.5;
-    if (d >= reach || Math.abs(a.p[1] - b.p[1]) > 2.5) continue;
+    const a = rigs[i], b = rigs[j], far = (a.L + b.L) * 0.5 + 0.5;
+    if (Math.abs(b.p[0] - a.p[0]) >= far || Math.abs(b.p[2] - a.p[2]) >= far || Math.abs(a.p[1] - b.p[1]) > 2.5) continue;
+    // the nearest points of the two middle lines
+    const A = spine(a, _sa), B = spine(b, _sb), ux = A[2] - A[0], uz = A[3] - A[1], vx = B[2] - B[0], vz = B[3] - B[1], wx = A[0] - B[0], wz = A[1] - B[1];
+    const uu = ux * ux + uz * uz, uv = ux * vx + uz * vz, vv = vx * vx + vz * vz, uw = ux * wx + uz * wz, vw = vx * wx + vz * wz, den = uu * vv - uv * uv;
+    let sA = den > 1e-6 ? clamp01((uv * vw - vv * uw) / den) : 0.5, sB = vv > 1e-6 ? clamp01((uv * sA + vw) / vv) : 0.5; sA = uu > 1e-6 ? clamp01((uv * sB - uw) / uu) : 0.5;
+    let dx = B[0] + vx * sB - (A[0] + ux * sA), dz = B[1] + vz * sB - (A[1] + uz * sA), d = Math.hypot(dx, dz);
+    const reach = a.halfTrack + b.halfTrack + 0.4;
+    if (d >= reach) continue;
+    if (d < 0.05) { dx = b.p[0] - a.p[0]; dz = b.p[2] - a.p[2]; d = Math.hypot(dx, dz); if (d < 0.05) { dx = 1; dz = 0; d = 1; } }
     const f = Math.min(40000, (reach - d) * 30000), fx = dx / d * f, fz = dz / d * f, pa = a.push || (a.push = [0, 0]), pb = b.push || (b.push = [0, 0]);
     pa[0] -= fx; pa[1] -= fz; pb[0] += fx; pb[1] += fz;
   }

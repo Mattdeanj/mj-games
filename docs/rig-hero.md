@@ -2802,6 +2802,14 @@ left alone, and a rig with its own gear cards and mods for each rival and for th
   rough parts. All levels air down on soft ground and hold the wheelspin. It uses nitrous on Hard when the rig carries
   it; it never uses the winch, boards or shovel. It goes round a slower rig where the ground beside it is fit to drive
   on, commits once alongside, and shoulders past one that has stopped.
+- **Getting past another rig on a trail (2026-12-25, second pass).** Rigs push each other apart at their real width
+  (`shove`: a line down the middle of each with its half width round it). Before, each was a circle as wide as it is
+  long, so two rigs side by side were shoved 5 m apart and the one passing went off the trail; that was why Hard got
+  stuck behind slower rigs. The driver now plans its line round a slower rig ahead (`_blocks` in `plan`: the rig is a
+  cost on the line, so any ground beside it that will take the rig is used). A computer rig with a quicker one on its
+  tail for a second or two moves over and eases off (`_yield`); Hard does that only for another computer rig, never for
+  the player. On a shelf road (`_shelf`: the ground beside the trail falling away) the line keeps off the drop and the
+  pace comes down, and ground that tilts to one side caps the pace ("camber"). Paved roads use `_lanes` (hourly run).
 - **With friends.** In a room the HUD has a Race key. Any driver presses it; the `race` event carries the finish so
   every screen agrees, and `racedone` carries each time. Humans only: no computer rivals in a room.
 - **Checks.** `node tests/race.mjs [trails]` (no browser): each level finishes, Hard is quicker than Medium is quicker
