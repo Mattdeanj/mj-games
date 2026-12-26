@@ -11,6 +11,8 @@ globalThis.createImageBitmap ??= async () => ({ width: 1, height: 1, close() {} 
 import { RIGS, jetPoints } from "../js/rigs.js";
 import { Vehicle } from "../js/physics.js";
 import { MUD } from "../js/surfaces.js";
+import { screenDepth, screenSlope } from "../js/stock-face.js";
+import { Alive } from "../js/alive.js";
 import { buildRig } from "../js/rig-model.js";
 
 const close = (x, y, tolerance = 0.0001) => assert.ok(Math.abs(x - y) < tolerance, x + " vs " + y);
@@ -107,6 +109,16 @@ for (const rig of RIGS) {
       scene.traverse((o) => { if (o.isMesh) triangles += o.geometry.index.count / 3; });
       assert.ok(bytes.length <= 1200000 && triangles <= 120000, "Roadster mobile budget");
     }
+    if (rig.id === "grave-digger") {
+      assert.ok(parser.json.extensionsRequired.includes("EXT_meshopt_compression"));
+      assert.ok(parser.json.images.every(i => i.bufferView != null && !i.uri));
+      assert.ok(finish.get("Mural").map && finish.get("Bonnet").map);
+      assert.ok(finish.get("Glass").transparent && finish.has("Trim") && finish.has("Gunmetal"));
+      let draws = 0, tris = 0;
+      scene.traverseVisible(o => { if (o.isMesh) { draws++; tris += o.geometry.index.count / 3; } });
+      assert.ok(draws <= 36 && tris <= 130000 && bytes.length <= 1500000, "monster truck budget");
+      for (const axis of axes) assert.ok(axis.children.some(o => o.material?.name === "Rubber"));
+    }
     // Probe the underside of the bumper faces and centre skid from below.
     scene.updateMatrixWorld();
     for (const [z, y] of [
@@ -118,8 +130,78 @@ for (const rig of RIGS) {
       const [hit] = ray.intersectObject(scene.getObjectByName("Body"));
       close(hit.point.y, y, 0.002);
     }
+    if (rig.id === "cherry-bomb") {
+      let triangles = 0;
+      scene.traverse(o => { if (o.isMesh) triangles += o.geometry.index.count / 3; });
+      assert.ok(bytes.length <= 1200000 && triangles <= 120000, "No. 95 mobile budget");
+      for (const node of [scene.getObjectByName("Body"), ...axes]) {
+        const vinyl = node.children.find(o => o.material?.name === "Vinyl");
+        assert.ok(vinyl?.material.map && vinyl.geometry.attributes.uv, node.name + " artwork");
+      }
+    }
     const veh = new Vehicle(rig, gear),
       model = buildRig(rig, veh, gear, scene);
+    if (rig.id === "cherry-bomb") {
+      const driver = { steer: 0, fwdSpeed: 0, airborne: 0 };
+      const face = new Alive(model, driver, rig);
+      assert.ok(face.ok && face.eyes.every(e => e.pupil.material.name === "Pupil"));
+      const rest = face.eyes[0].o.position.x;
+      driver.steer = 0.5;
+      driver.airborne = 0.5;
+      face.update(0.1);
+      assert.equal(face.mood, "whoa");
+      assert.ok(face.eyes[0].o.position.x > rest);
+      driver.airborne = 0;
+      face.update(0.1);
+      assert.equal(face.mood, "ouch");
+      for (const strip of face.mouth.root.children)
+        assert.ok(strip.geometry.attributes.position.array.every(Number.isFinite));
+      // The pupils slide across a curved screen. Test both steering
+      // extremes in screen coordinates, including the return to centre.
+      const inverse = face.scr.quaternion.clone().invert();
+      for (driver.steer of [-0.5, 0.5, 0]) {
+        face.update(0.5);
+        for (const { o } of face.eyes) {
+          const p = o.position.clone().sub(face.scr.position).applyQuaternion(inverse);
+          const normal = new T.Vector3(0, 0, 1).applyQuaternion(o.quaternion).applyQuaternion(inverse);
+          close(p.z, screenDepth(p.x), 0.0002);
+          close(-normal.x / normal.z, screenSlope(p.x));
+        }
+      }
+      // A parked car looks toward the viewer, smiles, glances and blinks.
+      // Aim in the rig's local frame so gear offsets cannot skew this test.
+      const camera = new T.PerspectiveCamera(50, 1, 0.1, 80);
+      const aim = (x, z, away = false) => {
+        const world = (x, z) => face.scr.parent.localToWorld(new T.Vector3(x, 1, z));
+        camera.position.copy(world(x, z));
+        camera.lookAt(world(0, away ? -20 : -1));
+      };
+      aim(-2, -6);
+      const open = [], gaze = [];
+      let blinked = false;
+      for (let i = 0; i < 170; i++) {
+        face.update(1 / 60, camera);
+        open.push(face.mouth.bot.geometry.attributes.position.getY(40));
+        gaze.push(face.look[0]);
+        blinked ||= face.lids[0].up.geometry.attributes.position.getY(1) < 0.01;
+      }
+      assert.ok(Math.max(...open) - Math.min(...open) > 0.025 && blinked);
+      assert.ok(Math.min(...gaze) < -0.05 && Math.max(...gaze) > 0);
+      aim(2, -6);
+      for (let i = 0; i < 30; i++) face.update(1 / 60, camera);
+      assert.ok(face.look[0] > 0.05);
+      aim(0, 5);
+      face.update(1 / 60, camera);
+      assert.equal(face.watchTime, 0, "chase view");
+      aim(0, -6, true);
+      face.update(1 / 60, camera);
+      assert.equal(face.watchTime, 0, "out of frame");
+      aim(0, -6);
+      driver.fwdSpeed = 12;
+      face.update(1 / 60, camera);
+      assert.equal(face.watchTime, 0, "driving");
+      face.dispose();
+    }
     veh.p[1] = veh.cgH;
     for (const [i, w] of veh.wheels.entries())
       Object.assign(w, {
@@ -139,6 +221,35 @@ for (const rig of RIGS) {
     veh.fwdSpeed = 5;
     model.sync({ brake: 1 });
     assert.ok(dirt.value > before);
+    if (rig.id === "grave-digger") {
+      for (const name of ["Mural", "Bonnet", "Trim"]) {
+        const sh = { uniforms: {}, vertexShader: "", fragmentShader: "" };
+        finish.get(name).onBeforeCompile(sh);
+        assert.equal(sh.uniforms.trailDirt, dirt);
+      }
+      // Check both hubs and all fourteen moving mounts under opposite articulation.
+      const check = () => {
+        model.root.updateMatrixWorld(true);
+        const out = [];
+        for (const [i, end] of ["F", "R"].entries()) {
+          const ax = model.root.getObjectByName("Axle" + end);
+          for (let j = 0; j < 2; j++) {
+            const w = veh.wheels[i * 2 + j];
+            const hub = ax.localToWorld(new T.Vector3((j - .5) * rig.track, 0, 0));
+            close(hub.distanceTo(new T.Vector3(w.cx, w.cy, w.cz)), 0);
+          }
+          for (const part of ax.parent.children.filter(m => m.name.startsWith("Link" + end))) {
+            out.push(part.position.clone(), ax.worldToLocal(part.localToWorld(new T.Vector3(0, 1, 0))));
+          }
+        }
+        assert.equal(out.length, 28);
+        return out;
+      };
+      const pins = check();
+      for (let i = 0; i < 4; i++) veh.wheels[i].cy = veh.r + (i === 0 || i === 3 ? -.33 : .33);
+      model.sync({ brake: 1 });
+      check().forEach((p, i) => close(p.distanceTo(pins[i]), 0));
+    }
     if (["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx", "mercedes-g-class"].includes(rig.id)) {
       assert.equal(!!model.root.getObjectByName("Front differential"), ["ford-bronco", "lexus-gx", "mercedes-g-class"].includes(rig.id));
       assert.ok(shader.uniforms.spray.value.x > 0);
@@ -261,11 +372,12 @@ for (const rig of RIGS.filter((r) => ["jeep-wrangler-jl", "ford-bronco", "suzuki
   };
   try {
     for (const [level, d, min, max, q] of [
-      ["drive", 3, 150000, 200000, "low"],
+      ["drive", 3, 150000, 200000, "medium"],
+      ["far", 3, 40000, 80000, "low"],      // Low graphics: the lighter model at any distance
       ["close", 3, 500000, 800000, "high"],
       ["far", 19, 40000, 80000, "low"],
       ["distant", 46, 10000, 20000, "low"],
-      ["drive", 9, 150000, 200000, "low"],
+      ["drive", 9, 150000, 200000, "medium"],
       ["close", 4, 500000, 800000, "high"],
     ]) {
       camera.position.copy(model.body.position);

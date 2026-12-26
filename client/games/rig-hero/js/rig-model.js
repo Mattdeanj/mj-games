@@ -3,7 +3,7 @@ import { detailedRig } from "./wrangler.js";
 // axle-centred wheel nodes use metres, right/up/back, just like Vehicle.
 import * as THREE from "../vendor/three.module.min.js";
 import { GLTFLoader } from "../vendor/GLTFLoader.js";
-import { MUD, SAND, DIRT, GRAVEL } from "./surfaces.js";
+import { MUD, SAND, DIRT, GRAVEL, ASPHALT } from "./surfaces.js";
 import { gearLooks } from "./gear-looks.js";
 import { tyreSquash } from "./tyre-squash.js";
 
@@ -33,6 +33,11 @@ export async function loadRig(rig) {
       const mat = mesh.material;
       mat.envMap = probe;
       mat.envMapIntensity = mat.name === "Paint" ? 1.44 : 0.98;
+      if (rig.id === "grave-digger") {
+        if (mat.clearcoat > 0) mat.envMapIntensity = 0.45;
+        if (mat.name === "Rubber") mat.envMapIntensity = 0.67;
+        if (mat.map) mat.map.anisotropy = 4;
+      }
     });
   }
   return scene;
@@ -108,7 +113,9 @@ function trailTexture() {
 function finish(material, dirt, texture, rig, veh) {
   const compact = rig.id === "suzuki-jimny";
   const tyre = material.name === "Rubber";
-  material.customProgramCacheKey = () => "trail-" + material.name;
+  const monster = rig.id === "grave-digger";
+  const tall = monster && !tyre;
+  material.customProgramCacheKey = () => "trail-" + material.name + (monster ? "-monster" : "");
   material.onBeforeCompile = (shader) => {
     shader.uniforms.trailDirt = dirt;
     shader.uniforms.sprayMap = { value: texture };
@@ -126,14 +133,16 @@ function finish(material, dirt, texture, rig, veh) {
           "#include <color_fragment>",
           `
       #include <color_fragment>
+      ${tall ? "vec3 sprayPos = vec3(panelPos.x, (panelPos.y - 1.5) * .68, panelPos.z);" : "vec3 sprayPos = panelPos;"}
       vec2 uvD=panelPos.zy+panelPos.x*vec2(.69,.05);
       vec3 mask=texture2D(sprayMap,uvD*.92).rgb;
       vec3 micro=texture2D(sprayMap,uvD*3.8).rgb;
-      float arc=exp(-3.5*pow(abs(panelPos.z-.89*panelPos.y+${compact ? veh.a.toFixed(4) : "1.41"}),2.));
-      float band=1.-smoothstep(${compact ? ".355,1.01" : ".46,1.19"},panelPos.y-.23*arc+.38*(mask.b-.5));
-      float heightFade=1.-smoothstep(${compact ? ".84,1.32" : "1.04,1.56"},panelPos.y);
-      float deposit=heightFade*clamp(trailDirt*(.37+band*.94+arc*.37),0.,1.);
-      float soil=${tyre ? "trailDirt*(.34+.38*mask.b+.26*micro.g)" : "deposit*(.34*band+mask.g+.65*micro.g+band*max(0.,mask.b-.42))"};
+      float loadD = ${monster ? "max(0.,trailDirt-.08)" : "trailDirt"};
+      float arc=exp(-3.5*pow(abs(sprayPos.z-.89*sprayPos.y+${compact ? veh.a.toFixed(4) : "1.41"}),2.));
+      float band=1.-smoothstep(${compact ? ".355,1.01" : ".46,1.19"},sprayPos.y-.23*arc+.38*(mask.b-.5));
+      float heightFade=1.-smoothstep(${compact ? ".84,1.32" : "1.04,1.56"},sprayPos.y);
+      float deposit=heightFade*clamp(loadD*(.37+band*.94+arc*.37),0.,1.);
+      float soil=${tyre ? "loadD*(.34+.38*mask.b+.26*micro.g)" : "deposit*(.34*band+mask.g+.65*micro.g+band*max(0.,mask.b-.42))"};
       soil=min(.94,soil);
       vec3 sediment=mix(vec3(.075,.034,.012),vec3(.36,.218,.107),clamp(mask.b*1.48-.29+micro.r*.23,0.,1.));
       diffuseColor.rgb*=.955+.09*micro.r;
@@ -220,6 +229,39 @@ function box(w, h, d, x, y, z) {
   g.translate(x, y, z);
   return g;
 }
+// Link nodes are unit struts along local Y. Read both pins from the authored
+// rest transform once. Work in Body space so pitch, roll and lift cancel out.
+function liveAxles(shell, wheels, track) {
+  const inverse = new THREE.Matrix4(), left = new THREE.Vector3(), right = new THREE.Vector3();
+  const dir = new THREE.Vector3(), swing = new THREE.Quaternion();
+  const pairs = ["F", "R"].map((end, i) => {
+    const axle = shell.getObjectByName("Axle" + end);
+    const links = shell.children.filter(o => o.name.startsWith("Link" + end)).map(o => {
+      const axis = new THREE.Vector3(0, 1, 0).applyQuaternion(o.quaternion);
+      const pin = o.position.clone().addScaledVector(axis, o.scale.y).sub(axle.position);
+      return { o, pin, axis, rest: o.quaternion.clone() };
+    });
+    return { axle, links, l: wheels[i * 2].g.position, r: wheels[i * 2 + 1].g.position };
+  });
+  return () => {
+    shell.updateWorldMatrix(true, false);
+    inverse.copy(shell.matrixWorld).invert();
+    for (const { axle, links, l, r } of pairs) {
+      left.copy(l).applyMatrix4(inverse);
+      right.copy(r).applyMatrix4(inverse);
+      axle.position.lerpVectors(left, right, .5);
+      dir.subVectors(right, left);
+      axle.scale.x = dir.length() / track;
+      axle.quaternion.setFromUnitVectors(_x, dir.normalize());
+      for (const { o, pin, axis, rest } of links) {
+        dir.copy(pin).multiply(axle.scale).applyQuaternion(axle.quaternion).add(axle.position).sub(o.position);
+        o.scale.y = dir.length();
+        o.quaternion.multiplyQuaternions(swing.setFromUnitVectors(axis, dir.normalize()), rest);
+      }
+    }
+  };
+}
+
 export function buildRig(rig, veh, gear, scene) {
   const has = (id) => (gear.has ? gear.has(id) : gear.includes(id));
   const r = veh.r,
@@ -252,9 +294,11 @@ export function buildRig(rig, veh, gear, scene) {
     steel = finishes.get("Gunmetal");
   const tail = finishes.get("Tail"),
     rim = finishes.get("Rim");
-  const coating = finishes.has("Optic") ? trailTexture() : null;
+  const articulated = shell.getObjectByName("AxleF") && shell.getObjectByName("AxleR");
+  const coating = finishes.has("Optic") || articulated ? trailTexture() : null;
   if (coating) {
     for (const key of ["Paint", "Rubber", "Trim"]) finish(finishes.get(key), dirt, coating, rig, veh);
+    if (articulated) for (const name of ["Mural", "Bonnet"]) finish(finishes.get(name), dirt, coating, rig, veh);
   } else weather(paint, dirt);
   finishes.get("Glass").envMapIntensity = 1.65;
   if (has("beadlock-wheels")) rim.color.set("#ab904c");
@@ -370,6 +414,12 @@ export function buildRig(rig, veh, gear, scene) {
       : null;
   // Gear the stock models do not show (portals, tyres, diff covers, scoop, cage).
   const looks = gearLooks({ rig, veh, has, root, body, shell, wheels, axles, finishes, Y });
+  const articulate = articulated && liveAxles(shell, wheels, rig.track);
+  if (articulate) {
+    // Keep the generic axle transforms for gear mounts, hide just their stock meshes.
+    for (const axle of axles) { axle.layers.disableAll(); axle.children[0].layers.disableAll(); }
+    for (const shock of shocks) shock.visible = false;
+  }
   const squash = tyreSquash({ veh, wheels });
   if (detail)
     root.traverse((o) => {
@@ -381,12 +431,15 @@ export function buildRig(rig, veh, gear, scene) {
     const dt = Math.max(0, veh.time - previous);
     const distance = dt * Math.abs(veh.fwdSpeed);
     previous = veh.time;
-    let rate = 0;
+    let rate = 0, onRoad = 0;
     for (const wh of veh.wheels) {
+      if (wh.surf === ASPHALT) onRoad++;
       if (!wh.contact) continue;
       const s = wh.surf;
       rate += wh.water > 0.14 ? -0.006 : s === MUD ? 0.005 : s === DIRT || s === SAND || s === GRAVEL ? 0.00038 : 0.00003;
     }
+    // Move the entire assembly together. Blend across the verge as each wheel leaves the asphalt.
+    root.position.y = (veh.world?.trackLift || 0) * onRoad / 4;
     dirt.value = THREE.MathUtils.clamp(dirt.value + (rate * distance) / 4, 0.04, 1);
     const m = veh.m,
       p = veh.p;
@@ -425,6 +478,7 @@ export function buildRig(rig, veh, gear, scene) {
       ax.children[0].scale.set(1 / v1.distanceTo(v2), 1, 1);
       ax.quaternion.setFromUnitVectors(_x, v2.sub(v1).normalize());
     }
+    articulate?.();
     looks.sync();
     squash.update();
     detail?.sync(distance, dt);
@@ -433,6 +487,7 @@ export function buildRig(rig, veh, gear, scene) {
     detail?.dispose();
     coating?.dispose();
     scene.userData.probe?.dispose();
+    if (articulated) finishes.get("Mural")?.map?.dispose();
     const materials = new Set();
     root.traverse((o) => {
       if (o.material) materials.add(o.material);

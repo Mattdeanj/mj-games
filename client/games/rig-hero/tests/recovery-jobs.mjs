@@ -58,7 +58,7 @@ const hold = page => page.evaluate(() => {
   // the next one by winch: aim, then tap the rig on screen
   const tap = await page.evaluate(async () => {
     T.inp = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true }; T.run(4); const near = await T.near(); if (!near) return null; T.park(17, 1);
-    const g = __rh.game, c = g.jobs.c; g.useGear("winch"); g.orbit = Math.PI; g.orbitT = 9; for (let i = 0; i < 60; i++) g._camera(0.05); T.draw();
+    const g = __rh.game, c = g.jobs.c; g.useGear("winch"); g.orbit = Math.PI; for (let i = 0; i < 60; i++) g._camera(0.05); T.draw();
     const v = g.camera.position.clone().set(c.veh.p[0], c.veh.p[1], c.veh.p[2]).project(g.camera), r = g.app.canvas.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height, z: v.z };
   });
   ok(tap && tap.z < 1, "the second rig is there and in view"); if (tap) await page.evaluate(q => __rh.game._aimAt({ clientX: q.x, clientY: q.y }), tap);

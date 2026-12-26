@@ -18,7 +18,7 @@ const { sin, cos, min, max, abs, pow, sqrt, hypot, ceil, sign } = Math;
 const sq = (x) => x * x;
 
 export async function truck(id, spec) {
-  const S = studio(id, { mats: spec.mats });
+  const S = studio(id, { mats: spec.mats, prepareGLB: spec.prepareGLB });
   const { rig, v, F, Z, L, A, D, r, M } = S;
   const aF = A - F,
     aR = D - F,
@@ -57,8 +57,10 @@ export async function truck(id, spec) {
     return x;
   }
   const NF = 12,
-    NC = 5,
-    NT = 9;
+    NC = B.cornerSteps ?? 5,
+    NT = B.crownSteps ?? 9;
+  // The sheet and anything printed on it must sample the same cross-section.
+  const crown = B.crown || (u => 1 - pow(u, B.crownP));
   function section(s) {
     const ysh = B.shoulder(s),
       yb = min(bottom(s), ysh - B.rs - 0.02),
@@ -77,7 +79,7 @@ export async function truck(id, spec) {
       ytc = isOpen(s) ? ysh : B.top(s);
     for (let k = 1; k <= NT; k++) {
       const x = mix(cx, xin, k / NT);
-      pts.push([x, ysh + (ytc - ysh) * (1 - pow(clamp(x / max(cx, 0.01)), B.crownP))]);
+      pts.push([x, ysh + (ytc - ysh) * crown(clamp(x / max(cx, 0.01)))]);
     }
     return pts;
   }
@@ -85,7 +87,7 @@ export async function truck(id, spec) {
   function topAt(s, x, off = 0) {
     const ysh = B.shoulder(s),
       cx = flankX(s, ysh - B.rs) - B.rs;
-    return [x, ysh + (B.top(s) - ysh) * (1 - pow(clamp(abs(x) / max(cx, 0.01)), B.crownP)) + off, zs(s)];
+    return [x, ysh + (B.top(s) - ysh) * crown(clamp(abs(x) / max(cx, 0.01))) + off, zs(s)];
   }
   const edgeX = (s) => flankX(s, B.shoulder(s) - B.rs) - B.rs; // where the top surface begins
   // A point on the body side at height y, stood `off` metres proud of it.

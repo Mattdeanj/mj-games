@@ -108,7 +108,8 @@ function photoTexture(file = "ground.jpg", aniso = 4) {
 }
 
 export class TerrainView {
-  constructor(scene, world, colorImg, photos = true) {
+  constructor(scene, world, colorImg, photos = true, bare = false) {
+    this.bare = bare;      // Low graphics: the plain ground (`_bareMaterial`), and fine ground only close to the rig
     this.scene = scene; this.world = world; this.meta = world.meta;
     this.pal = PALETTES[this.meta.biome] || PALETTES.forest;
     // A mountain road baked with a graded summer picture (`paved.summer`): the ground takes nearly all its hue and its
@@ -138,9 +139,9 @@ export class TerrainView {
     // the picture of tyre tracks around the rig (the game supplies it)
     this.track = { tex: { value: null }, o: { value: new THREE.Vector3(0, 0, 0) }, bind: () => { this.track.uo.value = this.track.o.value; }, uo: { value: null } };
     this.track.uo.value = this.track.o.value;
-    this.mat = this._material(1);
-    this.matMid = this._material(2);      // the 16 m sheets beyond the detailed ground: the same look, plus the tree cover no tree stands there to give
-    this.matFar = this._material(0);
+    this.mat = bare ? this._bareMaterial(1) : this._material(1);
+    this.matMid = bare ? this._bareMaterial(2) : this._material(2);      // the 16 m sheets beyond the detailed ground: the same look, plus the tree cover no tree stands there to give
+    this.matFar = bare ? this._bareMaterial(0) : this._material(0);
     this.group = new THREE.Group(); scene.add(this.group);
     this.active = new Map();          // near tiles being drawn: key -> {mesh, lod, tile}
     this.midMesh = new Map();
@@ -150,6 +151,62 @@ export class TerrainView {
     this._buildFar();
     for (const t of world.mid.values()) this._buildMid(t);
     this._depressFar();
+  }
+
+  // The ground on Low graphics: the colours the tiles were built with, one read of grain, the hills' shade, tyre tracks,
+  // falling snow and rain, the dark under the rig and the far woods. No photos, bumps, shine or puddles: the full
+  // ground above reads a dozen and more textures at every pixel, which is most of a frame on an older tablet.
+  _bareMaterial(near) {
+    const m = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const tex = this.detail, L = this.light;
+    const cover = this.meta.city || (this.meta.paved && this.meta.paved.street) ? 0 : TREE_COVER[this.meta.biome] || 0;
+    m.defines = {};
+    if (near) m.defines.RH_NEAR = 1; else m.defines.RH_SHADE_PIX = 1;
+    if (near !== 1 && cover > 0) m.defines.RH_TREES = 1;
+    m.onBeforeCompile = sh => {
+      sh.uniforms.uDetail = { value: tex }; sh.uniforms.uTrack = this.track.tex; sh.uniforms.uTrackO = this.track.uo;
+      shadeUniforms(sh.uniforms); sh.uniforms.uRain = L.rain; sh.uniforms.uSnow = L.snow; sh.uniforms.uRig = L.rig; sh.uniforms.uRigBox = L.rigBox;
+      sh.uniforms.uVeg = { value: new THREE.Vector4(this.pal.veg[0], this.pal.veg[1], this.pal.veg[2], cover) };
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aMat;\nattribute vec4 aCls;\nvarying vec3 vWp;\nvarying vec4 vK;\n#ifndef RH_SHADE_PIX\nvarying float vHill;\n" + SHADE_GLSL + "#endif")
+        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvWp = (modelMatrix * vec4(position, 1.0)).xyz;\nvK = vec4(aMat.x, aMat.w, aCls.x, aCls.y);\n#ifndef RH_SHADE_PIX\nvHill = rhShade(vWp.xz);\n#endif");
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uDetail;\n#ifdef RH_SHADE_PIX\n" + SHADE_GLSL + "#else\nvarying float vHill;\n#endif\nuniform sampler2D uTrack;\nuniform vec3 uTrackO;\nuniform float uRain;\nuniform float uSnow;\nuniform vec4 uRig;\nuniform vec4 uRigBox;\nuniform vec4 uVeg;\nvarying vec3 vWp;\nvarying vec4 vK;")
+        .replace("#include <color_fragment>", `#include <color_fragment>
+          {
+            // (vK: rock, the driven line, wet ground, snow)
+            vec3 c = diffuseColor.rgb;
+            float upY = dot(normalize(vNormal), (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+            #ifdef RH_NEAR
+            vec4 d = texture2D(uDetail, vWp.xz * 0.073 + 0.37);
+            c *= (0.84 + 0.32 * d.g) * (1.0 - 0.2 * vK.y);
+            #else
+            vec4 d = texture2D(uDetail, vWp.xz * 0.0091 + 0.11);
+            c *= 0.84 + 0.32 * d.g;
+            #endif
+            if (uSnow > 0.0) c = mix(c, vec3(0.8, 0.84, 0.9), uSnow * smoothstep(0.6, 0.86, upY) * smoothstep(0.1, 0.28, d.g) * (1.0 - vK.y * 0.75) * (1.0 - vK.z) * 0.94);
+            #ifdef RH_TREES
+            { float rhDist = length(vWp - cameraPosition);
+              vec4 t1 = texture2D(uDetail, vWp.xz * 0.011);
+              float cov = smoothstep(0.62 - uVeg.w * 0.5, 0.74 - uVeg.w * 0.42, t1.r * 0.6 + t1.a * 0.4) * smoothstep(0.7, 0.86, upY) * (1.0 - vK.x * 0.85) * (1.0 - vK.w) * (1.0 - vK.z) * (1.0 - vK.y) * smoothstep(70.0, 190.0, rhDist);
+              c = mix(c, uVeg.rgb * (0.62 + 0.5 * t1.g), cov * 0.9); }
+            #endif
+            #ifdef RH_SHADE_PIX
+            c *= rhShade(vWp.xz);
+            #else
+            c *= vHill;
+            #endif
+            #ifdef RH_NEAR
+            vec2 tuv = (vWp.xz - uTrackO.xy) * uTrackO.z;
+            if (tuv.x > 0.002 && tuv.y > 0.002 && tuv.x < 0.998 && tuv.y < 0.998) {
+              vec2 t0 = texture2D(uTrack, tuv).rg;
+              c *= (1.0 - 0.3 * t0.r) * (1.0 - t0.g * 0.55 - t0.g * t0.g * 0.33);
+            }
+            { vec2 rd = vWp.xz - uRig.xz; rd = vec2(rd.x * uRigBox.x + rd.y * uRigBox.y, rd.y * uRigBox.x - rd.x * uRigBox.y) / uRigBox.zw;
+              c *= 1.0 - 0.5 * (1.0 - smoothstep(0.55, 1.5, length(rd))) * (1.0 - smoothstep(0.5, 2.2, uRig.y - vWp.y)); }
+            #endif
+            diffuseColor.rgb = c * (1.0 - uRain * 0.3 * (1.0 - vK.w));
+          }`);
+    };
+    return m;
   }
 
   _material(near) {
@@ -505,8 +562,8 @@ export class TerrainView {
     for (const m of this.farMeshes) this._bound(m, pos.array);
   }
   _buildMid(t) {
-    const w = this.world, n = (w.MN - 1) / 2 + 1, x0 = t.tx * w.MS, z0 = t.tz * w.MS, st = w.MR * 2;
-    const g = this._grid(n, w.MS, (i, j) => t.h[(j * 2) * w.MN + i * 2],
+    const w = this.world, k = this.bare ? 4 : 2, n = (w.MN - 1) / k + 1, x0 = t.tx * w.MS, z0 = t.tz * w.MS, st = w.MR * k;      // (Low: a point every 32 m, not 16)
+    const g = this._grid(n, w.MS, (i, j) => t.h[(j * k) * w.MN + i * k],
       (col, o, i, j, ny, mat) => this._coarseColor(col, o, x0 + i * st, z0 + j * st, 0, ny, mat), 70);
     // (a point of this sheet is pushed down under detailed ground that is showing: MID_DROP is room for that in the view test)
     const all = this._pieces(g, n, MID_PARTS, this.matMid, x0, z0, MID_DROP), m = all[0];
@@ -514,7 +571,7 @@ export class TerrainView {
   }
   // Push the 16 m sheet down wherever a detailed tile is showing (or put it back).
   _depress(tile, on) {
-    const w = this.world, NS = w.NS, st = w.MR * 2;
+    const w = this.world, NS = w.NS, st = w.MR * (this.bare ? 4 : 2);
     const x0 = tile.tx * NS, z0 = tile.tz * NS;
     const shown = (tx, tz) => this.active.has((tx + 32768) * 65536 + tz + 32768);
     for (let b = 0; b <= NS / st; b++) for (let a = 0; a <= NS / st; a++) {
@@ -615,7 +672,7 @@ export class TerrainView {
 
   // Call every frame with the camera position: brings tiles in and out and picks their detail.
   update(cx, cz, budget = 1, quality = 1) {
-    const w = this.world, NS = w.NS, R = 430 * quality, R0 = 105 * quality, R1 = 250 * quality;
+    const w = this.world, NS = w.NS, B = this.bare, R = 430 * quality, R0 = (B ? 55 : 105) * quality, R1 = (B ? 190 : 250) * quality;      // (Low: 1 m ground only on the tiles round the rig)
     const want = [];
     const t0 = Math.floor((cx - R) / NS), t1 = Math.floor((cx + R) / NS), u0 = Math.floor((cz - R) / NS), u1 = Math.floor((cz + R) / NS);
     for (let tz = u0; tz <= u1; tz++) for (let tx = t0; tx <= t1; tx++) {

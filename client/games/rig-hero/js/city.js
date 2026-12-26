@@ -478,7 +478,7 @@ export class City {
     const Y = this.Y, T = this.data.trees, cells = new Map(), soft = this.data.soft ? this.data.soft.trees : undefined;      // from `soft` on they stand on the walked route: drawn, not solid
     for (let i = 0; i < T.length; i += 2) { const x = T[i] / 10, z = T[i + 1] / 10, k = KEY(Math.floor(x / 192), Math.floor(z / 192)); let c = cells.get(k); if (!c) cells.set(k, c = []); c.push(x, z, soft === undefined || i / 2 < soft ? 1 : 0); }
     // the trail's leafy trees: three shapes, a full one near the rig and a plain one further off
-    const K = cityTrees(this.time = { value: 0 }); this.mats.push(K.mat, K.depth); this.geos = [...K.near, ...K.far]; this.groves = [];
+    const K = cityTrees(this.time = { value: 0 }, this.low); this.mats.push(K.mat, K.depth); this.geos = [...K.near, ...K.far]; this.groves = [];
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), Pv = new THREE.Vector3(), C = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
     for (const c of cells.values()) {
       const n = c.length / 3, by = [[], [], []]; let sx = 0, sz = 0;
@@ -708,7 +708,15 @@ export class City {
     return best < 1 ? Math.max(0.22, best - 0.7 / len) : 1;
   }
 
-  // Once a frame: keep the rig out of the walls, run the lights, and keep track of the tour.
+  // Every physics step: keep the rigs out of the walls, the posts and the traffic.
+  solid(game) {
+    const v = game.veh;
+    this.collide(v, game.rig.w * 0.55);
+    if (game.convoy && game.convoy.veh && !game.convoy.remote) this.collide(game.convoy.veh, (game.convoyRig ? game.convoyRig.w : game.rig.w) * 0.55);
+    if (game.race && game.race.cars) for (const r of game.race.cars) if (r.veh !== v) this.collide(r.veh, r.rig.w * 0.55);      // race rivals: the walls and the cars are there for them too
+  }
+
+  // Once a frame: run the traffic and the lights, and keep track of the tour.
   step(game, dt) {
     const v = game.veh, w = this.world;
     if (!this.map && game.hud) this.map = new CityMap(game, this);      // the Map key, once the rig controls exist
@@ -716,9 +724,6 @@ export class City {
     if (this.groves) { this.time.value += dt; const px = v.p[0], pz = v.p[2];
       for (const g of [...this.groves, ...this.lots]) { const d = Math.hypot(g.x - px, g.z - pz), near = !this.low && d < (g.on ? 150 : 130); if (near !== !!g.on) { g.on = near; for (const m of g.near) m.visible = near; for (const m of g.far) m.visible = !near; } } }
     if (this.traffic) this.traffic.step(game, dt);
-    this.collide(v, game.rig.w * 0.55);
-    if (game.convoy && game.convoy.veh && !game.convoy.remote) this.collide(game.convoy.veh, (game.convoyRig ? game.convoyRig.w : game.rig.w) * 0.55);
-    if (game.race && game.race.cars) for (const r of game.race.cars) if (r.veh !== v) this.collide(r.veh, r.rig.w * 0.55);      // race rivals: the walls and the cars are there for them too
     this.t += dt; if ((this.t * 2 | 0) !== this._lt) { this._lt = this.t * 2 | 0; this._lights(); }
     // Off the tour and back on it somewhere else: pick the tour up from there.
     const i = game.pi, off = Math.hypot(w.px[i] - v.p[0], w.pz[i] - v.p[2]);

@@ -254,7 +254,7 @@ export class RaceDriver {
         let v = free * (1 - Math.min(0.3, Math.abs(turn * d) * (turn * d > 0 ? LANE_BEND : LANE_OUT)));      // up the inside of a bend it is tighter, and round the outside a slip is off the road
         for (const q of near) {
           if (q.gap < 1 && Math.abs(q.ql - lat) >= q.need - 0.6) { if ((d - q.ql) * (lat - q.ql) <= 0 || Math.abs(d - q.ql) < q.need) v = -50; continue; }      // beside it: nowhere through it or onto it
-          const over = q.car && (d - q.ql) * (lat - q.ql) < 0 && q.gap < Math.max(0, sp - q.v) * (Math.abs(d - lat) / LANE_RATE + 0.4);      // no time left to cut across in front of it
+          const over = (q.car || Math.abs(q.ql - lat) >= q.need - 0.1) && (d - q.ql) * (lat - q.ql) < 0 && q.gap < Math.max(0, sp - q.v) * (Math.abs(d - lat) / LANE_RATE + 0.4);      // no time left to cut across in front of it
           if (q.ds > 0 && (over || Math.abs(d - q.ql) < q.need)) v = Math.min(v, q.car ? Math.sqrt(q.v * q.v + 5 * Math.max(0, q.gap - 3)) : q.v + Math.max(0, q.gap - 4) * 0.15);
         }
         const score = v - 0.25 * Math.abs(d - lat) - 0.1 * Math.abs(d) + (Math.abs(d - this._pass) < 0.3 ? 0.8 : 0);

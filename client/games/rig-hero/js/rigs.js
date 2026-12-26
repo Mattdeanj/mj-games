@@ -69,13 +69,10 @@ export const RIGS = [
   // Toyota Supra Mk4 (A80) twin turbo, in orange with a tuner look of this game's own design (not a film car's graphics).
   R("toyota-supra-mk4", "Toyota Supra", "Mk4 1,000 hp", { mass: 1550, wb: 2.55, track: 1.52, tire: 26, tq: 12950, kw: 239, low: 1, travel: 0.1, clr: 0.12, steer: 33,
     type: "sports", pave: 1.1, aero: 0.4, aeroMax: 0.25, vmax: 105, cg: 0.46, color: "#f2680c", fo: 0.94, ro: 1.02, w: 1.81, hood: 0.8, belt: 0.86, roof: 1.265, ws: 0.9, rake: 0.75, tail: 0.5, ev: false, art: true, wheelScale: [0.97, 1.03], comes: ["nitrous"] }),   // comes: gear cards this rig always carries (owner: "come with nitrous equipped")
-  // Cherry Bomb: this game's own living race car, not a real car and not anyone's character. A red stock car of the usual
-  // kind (a 5.9 L pushrod V8, about 670 hp, 3,400 lb, 110 in wheelbase), so every figure is this game's choice.
-  // `alive`: js/alive.js moves its windscreen eyes and its mouth; `face` says where they are on the model (metres, model
-  // space; printed by tools/rig-hero/rigs/cherry-bomb.mjs).
-  R("cherry-bomb", "Cherry Bomb", "No. 7 stock car", { mass: 1620, wb: 2.79, track: 1.6, tire: 28, tq: 6700, kw: 500, low: 1, travel: 0.1, clr: 0.1, steer: 30,
+  // Lightning McQueen uses the existing stock-car save key. Face anchors in model metres from rigs/cherry-bomb.mjs.
+  R("cherry-bomb", "Lightning McQueen", "No. 95 stock car", { mass: 1620, wb: 2.79, track: 1.6, tire: 28, tq: 6700, kw: 500, low: 1, travel: 0.1, clr: 0.1, steer: 30,
     type: "sports", pave: 1.16, aero: 0.5, aeroMax: 0.3, vmax: 89, cg: 0.44, color: "#d3121a", fo: 0.95, ro: 1.15, w: 1.95, hood: 0.84, belt: 0.9, roof: 1.3, ws: 0.8, rake: 0.75, tail: 0.5, ev: false, art: true, alive: true,
-    face: { p0: [0.8563, -0.5721], p1: [1.2313, 0.2079], xb: 0.812, xt: 0.61, mouth: { y: 0.346, nose: { yb: 0.146, h: 0.53, z: -2.3171, hw: 0.875, sweep: 0.17, lean: 0.14 } } } }),
+    face: { p0: [0.869873, -0.846998], p1: [1.311313, -0.343258], xb: 0.766, xt: 0.572, mouth: { y: 0.402, nose: { z: -2.3171 } } } }),
   // The film car: 15 ft 2 in long, 9 ft 4 in across the rear tyres, about 5,000 lb, a 5.7 L V8 of about 500 hp, two
   // front wheels on open arms and four 44 in rear tyres. Nothing else was published, so the wheelbase, clearance and
   // angles are read off its proportions. The driving model has one tyre size and four driven wheels: it runs on a 38 in
@@ -152,7 +149,7 @@ const SPEC = {
   "ford-ranger-raptor": [10.7, 33, 24.2, 26.4, 405,  430,  5325, "Ford, 2024 Ranger Raptor technical specifications (3.0 L EcoBoost V6, minimum running clearance)"],
   "ford-f150-raptor-r": [13.1, 33.1, 24.4, 24.9, 720, 640,  5950, "Ford, 2024 F-150 Raptor and Raptor R technical specifications (5.2 L supercharged V8, 37 in tyres); kerb weight about 5,950 lb as reported, not on Ford's sheet"],
   "toyota-supra-mk4": [4.7,  10,   9,    15,   1000, 800,  3417, "Toyota Supra Turbo (A80, US 6-speed) with the built 2JZ-GTE on one big turbo the owner asked for as its own engine: 1,000 hp and 800 lb-ft are this game's round figures for such a build (the factory car made 320 hp and 315 lb-ft); 100.4 in wheelbase from memory; angles est."],
-  "cherry-bomb":      [4,    9,    8,    14,   670,  530,  3400, "This game's own car: figures chosen to sit with a typical stock car (5.9 L pushrod V8, 110 in wheelbase)"],
+  "cherry-bomb":      [4,    9,    8,    14,   670,  530,  3400, "Stock-car estimates: figures chosen to sit with a typical stock car (5.9 L pushrod V8, 110 in wheelbase)"],
   "delorean":         [5.6,  14,   12,   20,   175,  195,  3000, "DMC DeLorean (Wikipedia: wheelbase, weight, 130 hp PRV V6, tyres); power raised and weight added for the film car; clearance and angles est"],
   "grave-digger":     [22,   70,   70,   70,   1450, 1300, 10000, "Edmunds, Testing the Grave Digger Monster Truck (10,000 lb, about 1,450 hp, 66 x 43 in tyres, 21.8:1 drive); torque, wheelbase, track, clearance and angles est"],
   "tesla-roadster":   [4.3,  9,    9,    15,   1341, 1033, 3748, "Tesla's October 2026 reveal as reported (1 MW, over 1,400 N·m, just under 1,700 kg, 2,825 mm wheelbase, 2 m wide); length, height, clearance and angles est"]

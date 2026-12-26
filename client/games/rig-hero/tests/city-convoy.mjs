@@ -23,7 +23,7 @@ export async function cityRun(id, mate, mode, mph, secs = 240) {
     for (const q of cars) if (q.on) { const x = q.x - v.p[0], z = q.z - v.p[2], f = -x * v.m[6] - z * v.m[8]; if (f > 0 && f < 35 && Math.abs(x * v.m[0] + z * v.m[2]) < 2) go = Math.min(go, Math.sqrt(Math.max(0, q.v * q.v + 8 * (f - 7)))); }
     v.step(DT, { drive: Math.max(0, Math.min(1, go - v.fwdSpeed)), brake: v.fwdSpeed > go + 0.7 ? Math.min(1, (v.fwdSpeed - go) * 0.5) : go < 0.2 ? 1 : 0, steer: Math.max(-1, Math.min(1, e * 2.5)), reverse: false, handbrake: false });
     if (c.step(DT)) st.caught++;
-    const was = Math.hypot(c.veh.v[0], c.veh.v[2]); city.step(g, DT); const lost = was - Math.hypot(c.veh.v[0], c.veh.v[2]); if (lost > 1) st.hits.push(lost / MPH);      // the city stopped it: it ran into something
+    const was = Math.hypot(c.veh.v[0], c.veh.v[2]); city.step(g, DT); city.solid(g); const lost = was - Math.hypot(c.veh.v[0], c.veh.v[2]); if (lost > 1) st.hits.push(lost / MPH);      // the city stopped it: it ran into something
     st.gap += Math.hypot(v.p[0] - c.veh.p[0], v.p[2] - c.veh.p[2]) * DT; v.events.length = c.veh.events.length = 0;
   }
   st.gap /= st.t; st.far = g.s; st.hits.sort((x, y) => y - x); return st;

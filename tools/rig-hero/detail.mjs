@@ -774,7 +774,7 @@ export function studio(id, opts = {}) {
     const out = fileURLToPath(new URL("../../client/games/rig-hero/models/" + rig.id + ".glb", import.meta.url));
     const tmp = fs.mkdtempSync(os.tmpdir() + "/rig-");
     try {
-      fs.writeFileSync(tmp + "/source.glb", glb);
+      fs.writeFileSync(tmp + "/source.glb", opts.prepareGLB ? opts.prepareGLB(glb) : glb);
       const pack = fileURLToPath(new URL("./node_modules/gltfpack/cli.js", import.meta.url));
       execFileSync(process.execPath, [pack, "-i", tmp + "/source.glb", "-o", out, "-cc", "-kn", "-km", "-vpf", "-vp", "16", "-vn", "12"]);
     } finally {

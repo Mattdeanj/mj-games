@@ -30,7 +30,7 @@ try {
         g.running = false;
         const counts = [];
         for (let i = 0; i < 4; i++) {
-          for (let j = 0; j < 4 && g.cam !== i; j++) g.nextCamera();
+          for (let j = 0; j < 8 && g.cam !== i; j++) g.nextCamera();
           if (g.cam !== i) throw Error("Camera unavailable");
           g._camera(0.016, true);
           g.render();

@@ -118,6 +118,27 @@ device. A phone's browser pays for every draw call, so a change that saves trian
 Still to do, largest first: the rig model is about 110 draw calls and is drawn twice (once for shadows); near ground is
 up to a million triangles mid-trail; trail data is never let go of, so a 45 km trail ends up holding about 100 MB.
 
+### Low graphics is the bare minimum (owner, 2026-12-26)
+The owner's iPad lagged on every setting, Low included: "if we change the graphics to low, I'm okay with you giving
+it the old rendering of trees ... baseline, bare minimum renderings ... Even potentially older renderings of the rigs
+... But that's only when you turn the graphics to low. Leave the medium and high how they are." So Low now draws:
+- **Plain ground** (`_bareMaterial` in `js/terrain-view.js`): the tiles' own colours, one read of grain, the hills'
+  shade, tyre tracks, falling snow, rain and the dark under the rig. No photos, bumps, shine or puddles. 1 m ground only
+  on the squares round the rig, and the sheets beyond at a point every 32 m, not 16.
+- **Solid trees** (`barePlant`, `Forest._addBare` in `js/scenery.js`): a trunk and a cone or a faceted ball, a mound for
+  a shrub, sized and coloured from the cheap shape they replace; one mesh a square, no ground cover, no wind. The trunks
+  the rig hits are placed exactly as before. Cities get the same plain tree (`cityTrees(time, true)`).
+- **A cloudless sky** and **round dust puffs** (the `RH_PLAIN` define in each shader), 200 puffs at most.
+- **The lighter rig model** (`-far.glb`) at any distance (`choose` in `js/wrangler.js`): 67,000 triangles, not 192,000.
+- The frame-rate keeper may shrink the picture to half size on Low (it was 0.7).
+
+Measured in the headless browser at iPad size (1366x1024), old Low to new Low, at the start line: software drawing time
+per frame 586 to 176 ms on Hell's Revenge, 889 to 216 ms in the forest, 662 to 226 ms on the Nürburgring, 743 to 255 ms in
+Salt Lake City; triangles 0.69 M to 0.34 M, 1.38 M to 0.55 M, 0.96 M to 0.65 M, 1.46 M to 1.05 M. Medium draws exactly
+what it did. **Not measured on a real iPad.** Still heavy on Low: the cities (about 680 draw calls, mostly buildings and
+street furniture in small batches) and the rig's 89 separate parts.
+
+
 ## The rigs' real numbers
 
 `js/rigs.js` holds a `SPEC` table with each rig's published ground clearance, approach, breakover and departure
@@ -579,7 +600,13 @@ The owner wants no breaks or damage, so no card may depend on something failing.
 - Feel: the camera is steady. The jolt from hits, the tremble on rough ground, the speed zoom and pull-back and the
   look into the turn were removed on 2026-12-23 (the owner: "I do not like the camera shaking and moving"); do not
   bring them back. One finger on the view drags the camera round, two fingers pinch it nearer or farther (mouse wheel
-  too): `game.zoom`, 0.5 to 2.6 times the usual distance, kept until the trail is left. Sounds for steel dragging (`veh.scrape` from the body contacts), gravel, mud, wind, gear whine in low range,
+  too): `game.zoom`, 0.5 to 2.6 times the usual distance, kept until the trail is left. The angle stays where it is put
+  too (the owner, 2026-12-26: "once I move the camera, it stays where I place it. I would like to use it for some hard
+  obstacles"): it no longer swings back behind the rig after three seconds, for the finger or the controller's right
+  stick. It goes back when the view is changed or the view is tapped twice (`centreCamera`). The Camera key steps
+  through `VIEWS` in `js/game.js` in the order of `VIEW_ORDER`: Chase, Far chase, Bird's eye, Side, Front bumper, Over
+  the hood, Front wheel, Rear axle, and says the name of each. The ones that circle the rig (`orbit`) and the two from
+  the rig itself (`look`: hood, bumper) can be turned and tilted. `tests/camera.mjs` checks all of it. Sounds for steel dragging (`veh.scrape` from the body contacts), gravel, mud, wind, gear whine in low range,
   suspension knocks, transfer case clunk and locker hiss and snap (`js/audio.js`).
 - Logbook (`app.logbook()`, `save.log`): trails finished, best time and rig, times by rig, each obstacle conquered clean
   and in which rigs (saved the moment it happens). A run with Skip or a forward Jump to convoy is not a time.
@@ -1134,10 +1161,12 @@ and saves. A patch can carry vertex colours (`colour(s, y, side)`), which is how
 Grave Digger (`grave-digger`, under More): 10,000 lb, about 1,450 hp, 66 x 43 inch tyres and the 21.8:1 drive are from
 Edmunds' test of Grave Digger 20; torque, wheelbase (3.56 m), track (2.7 m), 26 in of travel and the heights are
 estimates. `rig.hNose` / `rig.hTail` give the body's end heights because its body ends inside its own tyres, and
-`rig.cg` its centre of gravity (1.18 m). The flanks' graveyard painting is made by `gravedigger-art.py`
-(`gravedigger-art.json`) and laid on as vertex colours, one picture per side so the name reads correctly on both. The
-headlamps are red (material Daylight). The engine entry has `blower: true`, so it has the supercharger whine.
-Rear steering and its arena are under "The freestyle arena". The body is a first pass (the same prompt as the other rigs I modelled will go to ChatGPT).
+`rig.cg` its centre of gravity (1.18 m). The engine retains its blower whine and the headlamps are red.
+The panel van uses separate wings, a tube cage and articulated `AxleF` and `AxleR` groups. Each link runs along local Y
+from its chassis pin to the moving axle pin. `gravedigger-art.mjs` draws the two flanks and flames into one embedded JPEG.
+Install the Rig detail kit dependencies together with `@resvg/resvg-js@2.6.2 jpeg-js@0.4.4` in `tools/rig-hero`.
+Run `node tools/rig-hero/gravedigger.mjs` at the repo root to bake shading, embed the painting and compress the GLB.
+Check the model budget, shared dirt mask and suspension pins with `node tests/models.mjs` from the game folder.
 
 ## The DeLorean time machine
 
@@ -1864,27 +1893,25 @@ axles are shown heavier and in black on every rig, an open-wheel front included 
 Measured on the Le Mans straight: Wrangler track 1.64 to 2.60 m, clearance 0.33 to 0.72 m, 0 to 60 in 5.0 s stock and 5.4 s on
 66s; Jimny 53 mph after 15 s stock, 45 on 66s; none tips at full lock at 40 mph. The tyre type is still its own choice.
 
-### Cherry Bomb, the living race car (2026-12-24)
+### Lightning McQueen, No. 95 (2026-12-26)
 
-The owner asked for a film studio's talking race car; that character is not ours to copy, and he accepted an original
-one ("Okay, but it better be red"). **Cherry Bomb, No. 7** is this game's own: a red stock car with a white and gold
-sweep, its own number, name and stickers. Name, number and livery were Claude's choices; the owner approved them
-("I'm fine with Cherry Bomb with how he is right now").
-It must stay original: no lightning bolt, not number 95, nothing taken from that film. Its figures (670 hp, 3,400 lb,
-110 in wheelbase) are this game's choice, set to sit with a typical stock car. It is under More.
+Adapted from the owner's four reference images. Garage → More retains the `cherry-bomb` save key and the original
+stock-car tuning. Rebuild with `node tools/rig-hero/rigs/cherry-bomb.mjs`. The generator embeds the supplied
+`stock-art.png` atlas (editable source in `stock-art.svg`) and prints the windshield and mouth anchors for
+`js/rigs.js`. `js/stock-face.js` defines the rounded nose and windshield used by the generator
+and animated face. The eyes follow the screen tangent as they turn. The painted bumper undersides meet the stock
+approach and departure heights. Keep the rear quarter badge projected onto the curved return if the fenders change.
 
-- Model: `tools/rig-hero/rigs/cherry-bomb.mjs`. The windscreen is the whites of the eyes (material `Eye`); `EyeL` and
-  `EyeR` are iris nodes lying in the screen; `Lids` and `Mouth` are the face at rest (what the garage picture shows).
-  The nose is one lofted panel whose rule (`nz`) the game repeats, so the mouth lies on it. The build prints the `face`
-  numbers; paste them into the rig's row in `js/rigs.js` if the screen or the nose moves.
 - `js/alive.js` (`rig.alive`): hides the face at rest and draws one that moves. Eyes look into the bend, further up
   the road with speed, and glance about when stopped; they blink every few seconds. The mood comes from the driving:
   calm, happy (over about 20 mph), flying (over about 85 mph), launch (hard acceleration), brake (hard braking, a
   grimace), ouch (a hit or a landing, eyes shut), whoa (in the air), back (reversing). `MOODS` holds each face.
-- Hooked in `js/game.js` beside the gadgets. Only the player's own car is animated: as a convoy rig or another player's
-  car it shows the face at rest. The winch box is not drawn on it (it sat across the face).
-- Checked: `tests/models.mjs` (32 rigs), every mood photographed in the game from the front, five seconds of driving
-  with no errors. Not checked: how the moods feel in a real drive (thresholds are guesses), a hit (only forced).
+- In the live garage or at a stop, orbit to the front to see McQueen look toward the camera, blink and smile.
+  The greeting uses the camera in body coordinates and resets when the face leaves the view or the driver sets off.
+  Reduced motion keeps a steady smile. Convoy and remote cars retain the static face.
+- The hood profile in `tools/rig-hero/rigs/cherry-bomb.mjs` eases to a horizontal tangent at the fender.
+  Its geometry, hood seams and artwork use the same profile in `truck.mjs`.
+- Check the embedded artwork, wheel lettering, face animations and geometry budget with `node tests/models.mjs` from the game directory.
 
 ### Toyota Supra Mk4 (2026-12-24)
 
@@ -3250,7 +3277,7 @@ hit over 1.5 m/s makes the usual thump.
 | into its back at 30 mph, nearest middles | 1.4 m | 4.7 m (bumpers touch) |
 | into its side at 25 mph | 2.5 m | 3.4 m |
 
-Race rivals use `shove` in `js/race-core.js`, which PR 44 already changes the same way. Check: `node tests/contact.mjs`.
+Race rivals use the same since run 51 (below). Check: `node tests/contact.mjs`.
 
 `tests/city-race.mjs` counted the speed lost in one frame, so a wall that dragged a rival to a stop was not counted at all. It now counts the most speed
 lost within a second of a touch, and its limits were set again for that (2, 6 and 12 hard knocks on Easy, Medium and Hard). By that measure, six races on
@@ -3335,6 +3362,23 @@ Medium, 393x852, `drawMed` in software, before → after: t38 1,335 → 1,311 ms
 1,077 to 1,085 (13% more: the fuller spruce and fir cover more of the screen). Calls and triangles as in the table. Tree
 heights are within a few percent of the old shapes, so what the rig bumps into still matches. `tests/trees.mjs`, pace,
 night, arena, the k5 lap and `tests/hud-overlap.mjs` (7,072 layouts, none overlapping in this environment) pass.
+
+## Rivals, trees and posts are solid (hourly run 51, 2026-12-26)
+
+- **Rivals.** `shove` in `js/race-core.js` was a soft push of at most 40 kN: into the back of a standing rival from 30 mph you drove through it and
+  came out in front. It now calls `touch` (`js/contact.js`) for every pair, as the convoy rig, friends and rescued rigs do.
+- **Trees and posts** were looked at once a drawn frame. At 20 frames a second a rig could pass through one from 80 mph, at 30 from 140. `Game._trees` and
+  `City.solid` (walls, posts, traffic) now run every physics step, inside the loop in `Game.tick`. Circuit rails stay once a frame: they remember which side the rig is on.
+- **Hard cut across a tail.** With solid rivals Hard missed a pass on the Transfăgărășan in 3 of 10 starts: 3.5 m clear on one side, it chose the lane on the
+  other and clipped the rig ahead at 57 mph. The rule for city cars, no time left to cut across, now holds for rivals too (`over` in `RaceDriver._lanes`).
+
+| | before | now |
+|---|---|---|
+| Into a parked rival at 30 / 50 mph: nearest the middles come (cars 4.8 m long) | 0.1 / 0.1 m | 4.7 / 4.6 m |
+| Straight at a tree or post, 80 to 140 mph at 20 frames a second: through it (12 tries at each speed) | 2 to 9 of 12 | 0 |
+| Hard's time lost in traffic, 10 starts: Transfăgărășan / Monaco / Pikes Peak | 5.4 / 2.3 / 5.6% | 2.1 / 2.3 / 6.0% |
+
+Checks: `tests/contact.mjs`, `tests/bumps.mjs`, `tests/race.mjs`. (Trail trees stop them too since run 52, below.)
 - Free fall (owner, 2026-12-26): the steering all the way down (`FLY_CUT`) cuts the thrusters for as long as it is
   held (`man.cut`); short of that it is the held descent. Letting up lights them where the car now is: they stop the
   fall and hold that height. A fall that reaches the ground ends the flight there, as hard as it comes. Keys: Page
@@ -3360,3 +3404,16 @@ night, arena, the k5 lap and `tests/hud-overlap.mjs` (7,072 layouts, none overla
   ("Fans check passed.") holds it to climbing 75 degrees at part throttle. On the flat the fans now give about twice
   the cornering grip and 60 mph in under two seconds. The sound is `Gadgets._fans`: mostly moving air over a low hum
   (the saw-wave whine is kept only for the time machine's circuits).
+
+## Nothing grows on the driven line (hourly run 52, 2026-12-26)
+
+Where trees grow comes from the baked ground, which is a metre or two out in places against the route: 62 trees on seven
+trails stood within 1.5 m of the line you are told to drive, some in the middle of it, and all of them are solid. `Forest`
+now asks `_onLine` for each plant: no bark within 2.6 m of the line (`CLEAR`) and no bush within 1.4 m (`CLEAR_LOW`). The
+line is kept by 4 m squares, so it costs next to nothing. A plant left out takes its random numbers all the same, so every
+other tree stands where it did.
+
+`trunks(v, world)` in `js/contact.js` is what a rig does at a tree, for yours, a race rival's (`Racer.step`) and the convoy
+rig's. Trees are known only on the squares drawn near you, so a rig out of your sight meets none.
+
+Check: `node tests/trail-trees.mjs` (all trails and roads at three graphics qualities, and a rival driven at a trunk).

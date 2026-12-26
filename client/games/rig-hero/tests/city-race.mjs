@@ -18,7 +18,7 @@ export async function cityRace(id, level, rigs, dist = 1500) {
   for (; st.t < 420 && !cars.every(r => r.done); st.t += DT) {
     const lead = cars.filter(r => !r.done).sort((a, b) => b.s - a.s)[0] || cars[0]; g.veh = lead.veh; g.rig = lead.rig; g.s = lead.s;
     shove(cars.map(r => r.veh)); for (const r of cars) if (r.step(DT, st.t)) st.resets++;
-    const was = cars.map(r => Math.hypot(r.veh.v[0], r.veh.v[2])); city.step(g, DT);
+    const was = cars.map(r => Math.hypot(r.veh.v[0], r.veh.v[2])); city.step(g, DT); city.solid(g);
     cars.forEach((r, k) => {
       const v = r.veh, lost = was[k] - Math.hypot(v.v[0], v.v[2]); const touch = r._x !== undefined && lost > 0.02 && !r.done, now = Math.hypot(v.v[0], v.v[2]);
       // one knock: from the first touch, the most speed gone within a second of it (a wall that drags a rig to a stop counts as much as one that stops it)
