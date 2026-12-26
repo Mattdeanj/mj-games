@@ -12,6 +12,8 @@ function canvas(w, h, draw) { const c = document.createElement("canvas"); c.widt
 export class Track {
   constructor(scene, world, view) {
     this.world = world; const P = world.meta.paved, n0 = world.px.length, RO = P.rail ?? 3.3;
+    // Keep the asphalt clear of the terrain mesh. Rig visuals share this offset on the road.
+    world.trackLift = 0.07;
     // A public road over a mountain (`road`, the Transfăgărășan): a centre line, no kerbs and no start line, a barrier
     // only on the side the bake found a drop (`rails`: 1 left, 2 right at each path point), none drawn under cover.
     const RD = this.road = !!P.road, WALL = RD && !P.raceday, RM = P.rails || null, cover = new Uint8Array(n0 + 1);
@@ -64,7 +66,7 @@ export class Track {
       const b = Math.min(n - 1, a + CH), m = b - a + 1;
       // road: three points across
       { const pos = new Float32Array(m * 9), uv = new Float32Array(m * 6), idx = [];
-        for (let k = 0; k < m; k++) { const i = a + k, hw = HW(i), y = Y(i) + 0.07;
+        for (let k = 0; k < m; k++) { const i = a + k, hw = HW(i), y = Y(i) + world.trackLift;
           for (let j = 0; j < 3; j++) { const o = (j - 1) * hw, q = (k * 3 + j); pos[q * 3] = px[i] - tz[i] * o; pos[q * 3 + 1] = y + bank(i) * o; pos[q * 3 + 2] = pz[i] + tx[i] * o; uv[q * 2] = j / 2; uv[q * 2 + 1] = ps[i] / 9; }
           if (k) for (let j = 0; j < 2; j++) { const p = (k - 1) * 3 + j, q = k * 3 + j; idx.push(p, p + 1, q, p + 1, q + 1, q); } }
         this._mesh(pos, uv, idx, 0, true); }

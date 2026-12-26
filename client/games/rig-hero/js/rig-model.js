@@ -3,7 +3,7 @@ import { detailedRig } from "./wrangler.js";
 // axle-centred wheel nodes use metres, right/up/back, just like Vehicle.
 import * as THREE from "../vendor/three.module.min.js";
 import { GLTFLoader } from "../vendor/GLTFLoader.js";
-import { MUD, SAND, DIRT, GRAVEL } from "./surfaces.js";
+import { MUD, SAND, DIRT, GRAVEL, ASPHALT } from "./surfaces.js";
 import { gearLooks } from "./gear-looks.js";
 import { tyreSquash } from "./tyre-squash.js";
 
@@ -431,12 +431,15 @@ export function buildRig(rig, veh, gear, scene) {
     const dt = Math.max(0, veh.time - previous);
     const distance = dt * Math.abs(veh.fwdSpeed);
     previous = veh.time;
-    let rate = 0;
+    let rate = 0, onRoad = 0;
     for (const wh of veh.wheels) {
+      if (wh.surf === ASPHALT) onRoad++;
       if (!wh.contact) continue;
       const s = wh.surf;
       rate += wh.water > 0.14 ? -0.006 : s === MUD ? 0.005 : s === DIRT || s === SAND || s === GRAVEL ? 0.00038 : 0.00003;
     }
+    // Move the entire assembly together. Blend across the verge as each wheel leaves the asphalt.
+    root.position.y = (veh.world?.trackLift || 0) * onRoad / 4;
     dirt.value = THREE.MathUtils.clamp(dirt.value + (rate * distance) / 4, 0.04, 1);
     const m = veh.m,
       p = veh.p;
