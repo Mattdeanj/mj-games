@@ -212,7 +212,7 @@ export class Vehicle {
     this.push = null;
     this.steer = 0; this.rearSteer = 0; this.rearOn = !!this.rig.rearSteer; this.speed = 0; this.fwdSpeed = 0; this.rpm = 0.1; this.gearNo = 1; this.drive = 0;
     this.pitch = 0; this.roll = 0; this.upY = 1; this.engineWater = 0; this.stalled = 0; this.zip = 0;
-    this.load = 0; this.spinMax = 0; this.time = 0; this.bodyAt = -1; this.airborne = 0; this.wade = 0;
+    this.load = 0; this.spinMax = 0; this.time = 0; this.bodyAt = -1; this.airborne = 0; this.landT = 0; this.wade = 0;
     this._basis();
   }
 
@@ -332,12 +332,14 @@ export class Vehicle {
     this.roll = Math.atan2(m[1], m[4]);
     this.upY = m[4];
     let air = true; for (const wh of this.wheels) if (wh.contact) air = false;
+    if (!air) this.landT = this.airborne > LAND_AFTER && this.speed > AIR_FROM && !this.world.arena ? LAND_FOR : Math.max(0, this.landT - dt);
     this.airborne = air ? this.airborne + dt : 0;
     // sway bar reconnects itself at speed, as the real ones do
     if (this.sway && Math.abs(this.fwdSpeed) > SWAY_AUTO_MS) { this.sway = false; this.events.push({ type: "sway-auto" }); }
   }
 
   _sub(h, input) {
+    const spent = Math.min(1, this.landT / 0.3);      // just landed from a jump (LAND_*)
     const m = this.m, p = this.p, v = this.v, w = this.w, W = this.wheels, world = this.world, r = this.r;
     const rx = m[0], ry = m[1], rz = m[2], ux = m[3], uy = m[4], uz = m[5], bx = m[6], by = m[7], bz = m[8];
     const fx0 = -bx, fy0 = -by, fz0 = -bz;
@@ -400,7 +402,7 @@ export class Vehicle {
         // speed goes into it rather than throwing the rig), and the bump stop takes what is left, as it always did.
         const cap = wh.nStatic * TYRE_MAX, soft = kt * defl + wh.ct * dd;
         // a folded tyre is no spring: coming back out it returns only TYRE_BACK of what went in (a hard landing is spent, not bounced)
-        wh.Ft = soft <= cap ? Math.max(0, soft) : cap * (dd < 0 ? 1 - (1 - TYRE_BACK) * Math.min(1, -dd / TYRE_BACK_AT) : 1); }
+        wh.Ft = soft <= cap ? Math.max(0, soft) * (dd < 0 ? 1 - LAND_TYRE * spent * Math.min(1, -dd / TYRE_BACK_AT) : 1) : cap * (dd < 0 ? 1 - (1 - TYRE_BACK * (1 - LAND_TYRE * spent)) * Math.min(1, -dd / TYRE_BACK_AT) : 1); }
       const cg = Math.min(best, this.travel + 0.2);
       wh.px = bpx + ux * cg; wh.py = bpy + uy * cg; wh.pz = bpz + uz * cg;
       // the faster the rig goes the wider the patch of ground the tyre answers to: at speed it rides over the small
@@ -446,7 +448,7 @@ export class Vehicle {
         // the tyre's own sidewall gives first (softly, for TYRE_GIVE of its radius), then the bump stop takes the hit
         const give = r * TYRE_GIVE * aidS;      // (crawling, the stop is as hard as it was)
         // the stop is rubber and foam, not a spring: coming off it fast it gives back only STOP_BACK of what it took, so a bottomed rig is not fired back up
-        F += wh.k * (over < give ? TYRE_RATE * over : TYRE_RATE * give + BUMP_STOP * (over - give)) * (cdot < 0 ? 1 - (1 - STOP_BACK) * aidS * Math.min(1, -cdot / STOP_BACK_AT) : 1) + wh.damp * 2.5 * (cdot > 0 ? dv : 0);
+        F += wh.k * (over < give ? TYRE_RATE * over : TYRE_RATE * give + BUMP_STOP * (over - give)) * (cdot < 0 ? 1 - (1 - STOP_BACK * (1 - LAND_STOP * spent)) * aidS * Math.min(1, -cdot / STOP_BACK_AT) : 1) + wh.damp * 2.5 * (cdot > 0 ? dv : 0);
         if (cdot > 2.2 && !wh.bottomed) { wh.bottomed = true; this._hit((cdot - 2.2) * 2.2, "landing"); }
       } else wh.bottomed = false;
       // The strut pushes the body up and the hub down with this much. (A shock in rebound can pull: it holds a wheel
@@ -848,7 +850,7 @@ export class Vehicle {
           this._hit(hit, pt.kind);
         }
       }
-      let Fn = kc * Math.min(pen, 0.35) - ccn * vn; if (Fn < 0) Fn = 0;
+      let Fn = kc * Math.min(pen, 0.35) * (vn > 0 ? 1 - LAND_BODY * spent * Math.min(1, vn / TYRE_BACK_AT) : 1) - ccn * vn; if (Fn < 0) Fn = 0;
       if (Fn > 0) this.bodyAt = this.time;      // when the body last touched the ground (the arena reads it: a rig on its roof is not in the air)
       const tvx = vx - nx * vn, tvy = vy - ny * vn, tvz = vz - nz * vn, tv = Math.hypot(tvx, tvy, tvz);
       // metal dragging over the ground, for the sound: how hard and how fast (the game reads it and clears it)
@@ -881,7 +883,7 @@ export class Vehicle {
       const vx = v[0] + w[1] * oz - w[2] * oy + ux * zd, vy = v[1] + w[2] * ox - w[0] * oz + uy * zd, vz = v[2] + w[0] * oy - w[1] * ox + uz * zd;
       const vn = vx * nx + vy * ny + vz * nz;
       if (!ax.touching) { ax.touching = true; if (vn < -1.3) this._hit((-vn - 1.3) * 2.4 / (this.skid ? 3 : 1), "diff"); }
-      let Fn = kc * Math.min(pen, 0.35) - Math.min(ccn, 2 * Math.sqrt(kc * (L.um + R.um))) * vn; if (Fn < 0) Fn = 0;
+      let Fn = kc * Math.min(pen, 0.35) * (vn > 0 ? 1 - LAND_BODY * spent * Math.min(1, vn / TYRE_BACK_AT) : 1) - Math.min(ccn, 2 * Math.sqrt(kc * (L.um + R.um))) * vn; if (Fn < 0) Fn = 0;
       const tvx = vx - nx * vn, tvy = vy - ny * vn, tvz = vz - nz * vn, tv = Math.hypot(tvx, tvy, tvz);
       if (Fn > 0 && tv > 0.12) { const sc = Math.min(1, tv * 0.7) * Math.min(1, Fn / (this.mass * 4)); if (sc > (this.scrape || 0)) this.scrape = sc; }
       const Ft = tv > 1e-4 ? -Math.min((this.skid ? 0.3 : 0.55) * Fn, tv * this.mass * 12) / tv : 0;
@@ -1120,6 +1122,9 @@ export class Vehicle {
 // Road manners (the owner, 2026-12-24: "You roll too easy in this game, like unrealistically easy", "pavement does not
 // handle like pavement", "going straight should not be as hard as it is").
 const AIR_AFTER = 0.1, AIR_FROM = 8, AIR_GAS = 0.07, AIR_BRAKE = 0.2, AIR_RATE = 0.6, AIR_TRIM = 1.2;   // in the air: after how long (s) and from what speed (m/s) the nose is trimmed, what the pedals ask of it (rad), how fast it turns (rad/s) and how hard that is asked for (rad/s²)
+// Landings: a rig that was in the air this long (s), and is moving faster than AIR_FROM, is "spent" for LAND_FOR (s): what pushes it back up on the way out is cut by
+// these shares, at the bump stops, the tyres and the frame, so a jump ends in one thump and not a string of bounces.
+const LAND_AFTER = 0.45, LAND_FOR = 1.2, LAND_STOP = 1, LAND_TYRE = 0.7, LAND_BODY = 0.8;
 const DAMP_KNEE = 0.55, DAMP_KNEE_REB = 0.9, DAMP_BLOW = 0.25;   // damper: the wheel speed (m/s) where it blows off in bump and in rebound, and the slope beyond
 const TYRE_GIVE = 0.14, TYRE_RATE = 1.6;   // the sidewall: how far it squashes past full travel (share of the tyre's radius) and how stiff it is (times the spring)
 const HIT_G = 2.3, HIT_SOFT = 0.8, HIT_PITCH = 0.6;      // road manners: load at one corner past HIT_G times its resting load is cut by HIT_SOFT at speed

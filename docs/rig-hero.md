@@ -2987,3 +2987,18 @@ flight (`man`) and the Batpod are left out. Nothing at trail pace is touched.
 | Eight others (G 63, Raptor R, Cybertruck, Unimog, 911, Supra, buggy, Tumbler) | 0 | 0 |
 
 Check: `node tests/jumps.mjs`. Nose at landing from 45 mph: 7 degrees up on the gas, 8 down on the brake.
+
+## Landing (`LAND_*` in `js/physics.js`; hourly run 44, 2026-12-26)
+
+A rig that came down from a jump sprang up again. Tyres and frame gave back most of what went into them, so it spent another 0.4 to 0.8 s off the
+ground, with no steering. Dampers were not the cause: trebling the rebound damping changed nothing. Now a rig that has flown for 0.45 s and lands above
+8 m/s is "spent" for 1.2 s: on the way out the tyres push 70% less, the frame 80% less and the bump stops not at all. The way in, and the load it
+rests on, are as they were. The speed gate matters: without it, drops off rocks at walking pace counted too and Grave Digger got over The Throne 3
+times in 5 where it had always made it. The arena is left out (tricks need the bounce).
+
+| 12 rigs, 72 jumps (1.2 and 1.6 m ramps, 30 to 60 mph) | before | now |
+|---|---|---|
+| Longest time back in the air, average | 0.45 s | 0.18 s |
+| Until all four tyres stay down, average | 1.14 s | 0.75 s |
+
+A flight of 6 m or more still ends with a hop. `node tests/jumps.mjs` fails above 0.4 s on average.

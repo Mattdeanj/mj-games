@@ -51,6 +51,7 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 - [x] New bakes of coarse ground without a jolt at tile edges (`bake.py`): done 2026-12-26 (run 40), see "Even pavement" in `docs/rig-hero.md`.
 - [x] The Unimog tipping over in Hornet Crack with the computer driving: done 2026-12-26 (run 41), see "Tall rigs and the race driver".
 - [x] Light rigs flipping nose over tail after a jump, and pedals that did nothing in the air: done 2026-12-26 (run 43), see "Off a jump".
+- [x] A rig bouncing back into the air after a jump: 0.45 to 0.18 s, done 2026-12-26 (run 44), see "Landing".
 - [x] The computer driver rolling at obstacles while it backs off for another go: a fifth fewer, 2026-12-26 (run 42), see "Leaning, and the race driver".
 - [ ] What is left of that: a Unimog in a notch (14 of the 26 rolls in the first survey) rides one wall at about 30 degrees and tips at 37. Tried and no
       better: backing down in its own tracks, and backing off later. Next idea: choose the line by which wheel stands on which wall, not by lane.
@@ -158,3 +159,7 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
   gravel and snow and long descents measured too: sound. Checked: new `tests/jumps.mjs`, obstacles on all 23 trails, arena, playground, mechanics,
   release, terrain-modes, smooth-road, road-grip, hairpins, wheels-ground, all-trails t34, race t34 and k5, syntax, types; combined: tuning, fly, track,
   arena, playground, mechanics, race t10, t38, k6, k7.
+- 2026-12-26 05:27 Denver, run 44: landings. After a jump a rig sprang back up; the tyres and the frame now give little back. 12 rigs, 72 jumps: 0.45 to
+  0.18 s back in the air, 1.14 to 0.75 s until all four tyres stay down. Measured and found sound: lifting, gas, brake and handbrake in bends on four
+  grounds, climbing from a stop, the convoy rig on all 23 trails (3 set backs and 1 roll in about 145 km). Checked: jumps, obstacles on all 23 trails,
+  arena, playground, mechanics, release, terrain-modes, smooth-road, road-grip, hairpins, wheels-ground, all-trails t34, syntax, types.
