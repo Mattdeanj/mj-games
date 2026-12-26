@@ -30,6 +30,7 @@ const OVER_REV_G = 0.5;      // how hard an over-revved engine holds the rig bac
 import { curveOf } from "./powertrain.js";
 import { PRESSURES } from "./rigs.js";
 import { kitOf } from "./stock.js";
+import { gearingOf, setupOf } from "./tuning.js";
 
 const G = 9.81;
 const SAMPLE_ANG = [-0.95, -0.5, 0, 0.5, 0.95];
@@ -71,6 +72,11 @@ export class Vehicle {
     // Monster tyres come with axles geared for them (Grave Digger runs 21.8:1): the rig pushes as hard as it would on 40s.
     if (tireIn > 50 && rig.tire < 50) tq *= tireIn / Math.max(40, rig.tire);
     if (has("re-gear-kit")) low *= 1.35;
+    // The garage's Regear row (js/tuning.js): another ring and pinion multiplies the push in every gear, and with the
+    // tyre size sets how fast the engine turns at a road speed (`gearing`: over 1 is geared deeper than the factory build).
+    { const gk = gearingOf(rig, [...gear]); tq *= gk.axle; this.axleRatio = gk.ratio; this.gearing = this.ev ? 1 : gk.gearing; }
+    // The garage's suspension setup (js/tuning.js): Crawl, All-round or Fast.
+    const sus = setupOf(rig, [...gear]); this.setup = sus;
     // What is bolted on has weight, and the weight is somewhere: a cage and a roof load sit high and make the rig lean
     // and tip sooner, skid plates sit low and steady it, a winch hangs off the nose and loads the front tyres.
     // `stockM` is the rig as it left the factory; `adds` is every extra: [kg, height above the ground (m), metres behind the front axle].
@@ -83,7 +89,7 @@ export class Vehicle {
     this.mass = mass; this.r = tireIn * 0.0254 / 2; this.clr = clr; this.travel = travel; this.tq = tq; this.power = kw * 1000 * 0.85; this.low = low;
     // a light rig is sprung and damped for its weight, but its tyres and axles are not that much lighter: it skips and
     // hops over rough ground where a heavy one stays planted
-    this.zeta = (has("coilovers") ? 0.46 : 0.36) * Math.max(0.82, Math.min(1.14, Math.pow(mass / 2300, 0.22)));
+    this.zeta = sus.z * (has("coilovers") ? 0.46 : 0.36) * Math.max(0.82, Math.min(1.14, Math.pow(mass / 2300, 0.22)));
     // Solid axles roll about their springs, which sit well inboard of the tyres: the axle tilts easily (ROLL_SOLID of an
     // independent axle's stiffness side to side) and reaches a tyre down past full droop as the other side comes up.
     const ax = rig.ax || "ss"; this.solidF = ax[0] === "s"; this.solidR = ax[1] === "s";
@@ -97,6 +103,7 @@ export class Vehicle {
     // How the steering feels, 0 loose to 1 sharp, from what the rig is: a solid front axle on tall tyres with a ton of
     // weight on it wanders and answers late; light, low, independent and on low-profile tyres answers at once.
     this.sharp = rig.sharp != null ? rig.sharp : Math.max(0.08, Math.min(1, 0.55 + ((rig.ax || "ss")[0] === "i" ? 0.1 : -0.12) - (tireIn - 30) * 0.018 - (mass - 2000) / 12000 + (rig.cg && rig.cg < 0.6 ? 0.25 : 0)));
+    if (sus.sharp) this.sharp = Math.max(0.05, Math.min(1, this.sharp + sus.sharp));
     this.steerIn = 0;
     this.afterburner = has("afterburner") && !rig.pod; this.rocket = !!rig.rocket || has("thrusters") && !rig.pod;      // the Roadster's cold-gas thrusters, its own or the gear card's
     // how much of the body keeps water out: an open tub floods, a closed cab holds it off for a while, a sealed battery pack longer
@@ -120,7 +127,10 @@ export class Vehicle {
       this.cd = cd; this.area = 0.85 * (rig.w || 1.9) * (rig.roof + up - 0.45 * clr); this.cda = cd * this.area; }
     // grip on pavement, as a share of the asphalt's own: an all-terrain tyre gives about 0.8 g there, a road tyre more
     this.pave = this.tread.pave * (rig.pave ? rig.pave / TREAD_BY_ID[stockTread(rig)].pave : 1);
-    this.cs = travel * 0.46;                       // spring compression at rest
+    // spring compression at rest: 46% of the travel on the rig's own springs. A softer set is wound further at the
+    // same ride height (more droop, less bump travel), a firmer set less.
+    this.arbK = sus.arb / sus.k;      // the bars are set against the rig's own spring rate, not the setup's
+    this.cs = travel * Math.max(0.3, Math.min(0.64, 0.46 / sus.k));
     const L = wb + rig.fo + rig.ro, w = rig.w, h = rig.roof - clr;
     this.L = L; this.inv = 1 / mass;
     this.Ix = mass / 12 * (h * h + L * L) * 0.9;   // pitch
@@ -140,7 +150,7 @@ export class Vehicle {
       const k = mass * G * share / this.cs;
       this.wheels.push({
         front, left, lx: left ? -this.halfTrack : this.halfTrack, lz: front ? -this.a : this.b,
-        rf: (front ? this.solidF : this.solidR) ? ROLL_SOLID : 1, ext: (front ? this.solidF : this.solidR) ? travel * 0.45 : 0,
+        rf: (front ? this.solidF : this.solidR) ? Math.min(1, ROLL_SOLID * sus.roll) : 1, ext: (front ? this.solidF : this.solidR) ? travel * 0.45 * sus.reach : 0,
         k, damp: 2 * this.zeta * Math.sqrt(k * mass * share), nStatic: mass * G * share,
         c: this.cs, cPrev: this.cs, cf: this.cs, ce: this.cs, cePrev: this.cs, N: 0, contact: false, mu: 0.7, surf: 0, spin: 0, sink: 0, dLat: 0, dLong: 0,
         wet: 0, clog: 0, Nc: 0, px: 0, py: 0, pz: 0, nx: 0, ny: 1, nz: 0, vl: 0, vs: 0, fx: 0, fy: 0, cap: 0, roll: 0, steer: 0, water: 0, board: false, flat: false,
@@ -402,7 +412,7 @@ export class Vehicle {
 
     // ---- 2. springs, dampers, anti-roll bars -> load on each tyre
     // the front anti-roll (sway) bar: disconnected it is gone. A solid axle's bar is the lighter one, as fitted for real
-    const arbF = this.sway ? 0 : W[0].k * (this.solidF ? ARB_SOLID : 0.9), arbR = W[2].k * 0.28;
+    const arbF = this.sway ? 0 : W[0].k * (this.solidF ? ARB_SOLID : 0.9) * this.arbK, arbR = W[2].k * 0.28 * this.arbK;
     const aidS = AIDS * Math.max(0, Math.min(1, (this.speed - AID_FROM) / (AID_FULL - AID_FROM)));
     // At speed the tyre soaks up the small, quick stuff (washboard, stones): what the springs and dampers see is the
     // wheel's travel less up to TYRE_SOAK either side of where it was a moment (TYRE_TAU) ago. Slow moves and big hits
@@ -504,11 +514,13 @@ export class Vehicle {
     vd /= nd_;
     const dmg = this.zip > 0 ? 0 : this.damage;
     const hurt = dmg > 66 ? 0.72 : dmg > 33 ? 0.88 : 1;
-    const ratio = tcLow ? this.low : 1;
-    const paved = world.meta && (world.meta.paved || world.meta.free), vlim = tcLow ? 15 * 2.72 / this.low * (this.ev ? 1.3 : 1) : paved ? this.rig.vmax || Math.max(62, 20 + Math.sqrt(this.power / 1000) * 2.65) : 62;
+    const ratio = tcLow ? this.low : 1, gk = this.gearing;
+    const paved = world.meta && (world.meta.paved || world.meta.free), vlim0 = tcLow ? 15 * 2.72 / this.low * (this.ev ? 1.3 : 1) / gk : paved ? this.rig.vmax || Math.max(62, 20 + Math.sqrt(this.power / 1000) * 2.65) : 62;
     // The most the engine can push with right now: its torque and its power at the revs this gear puts it at (the curve in
     // powertrain.js, the gear in gearbox.js), through the range. Power builds toward the redline and falls back at a change.
-    const boxTop = tcLow ? vlim : Math.max(50, paved ? vlim : 0), pl = (this.box.rev = !!input.reverse, this.box.pull(this.curve, Math.abs(vd), boxTop, this._pull, tcLow));
+    // (Regear and tyre size, `gk`: every gear tops out that much sooner or later. Geared deep enough that top gear runs
+    // out of revs before the rig's own top speed, the redline in top gear is the new top speed.)
+    const boxTop = tcLow ? vlim0 : Math.max(50, paved ? vlim0 : 0) / gk, vlim = tcLow || gk === 1 || !this.box.K ? vlim0 : Math.min(vlim0, this.box.vr(this.box.gears, boxTop)), pl = (this.box.rev = !!input.reverse, this.box.pull(this.curve, Math.abs(vd), boxTop, this._pull, tcLow));
     let Fmax = Math.min(this.tq * ratio / r * pl[0], this.power * pl[1] / Math.max(vd, 0.6)) * pl[2] * hurt * this.altK;
     // The Tumbler's jet: with the pedal on the stop it lights, and doubles the power and the torque.
     this.jetOn = (!!this.rig.jet || this.rocket || this.afterburner) && drive > 0.96 && this.stalled <= 0;
