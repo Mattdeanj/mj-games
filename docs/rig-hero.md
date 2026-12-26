@@ -572,7 +572,7 @@ The owner wants no breaks or damage, so no card may depend on something failing.
 - Supercharger and engine swaps (2026-12-24, Matt: "turn the V8 swap into just a supercharger", an engine swap option below the lift with the stock engine "lined up wherever it does in that lineup for horsepower, similar to what you do with the tires").
   - The card keeps its id `v8-swap` (saves, rooms, art) but is now the Supercharger: the rig keeps its own engine and voice and gains a blower (same owner's rule for power: double under 300 hp, a third more otherwise, judged on the engine fitted). It does nothing on electric motors, and shows no blower there. My choice, not asked: before, the card also added power to electric rigs.
   - A swap brings its own gearbox (Matt: "when you do an engine swap, the gearbox should come with it"): `box` on each entry of `SWAPS` (Cummins 6-speed manual, 392 8-speed automatic, AMG 7-speed automatic, Quattro 6-speed manual, Predator 7-speed twin-clutch, F1 7-speed sequential, 2JZ 6-speed manual, Roadster one gear).
-  - `SWAPS` in `js/rigs.js`: Cummins 5.9 (325 hp), 392 HEMI (470), AMG 6.3 (518), Quattro five (540), Ford Predator (760), Cosworth F1 V10 (915), 1,000 hp 2JZ, Tesla Roadster motors (1,341 hp, 1,033 lb-ft: the Roadster rig's own figures; Matt: it "should say Tesla Roadster and be however much horsepower that is"; first built as a 1,020 hp tri-motor under the id `tesla-tri`, which still resolves). Matt named all but the Cummins and the V10, which are my suggestions. Figures are from memory. A rig that has one of these from the factory (Wrangler, Quattro, RB1) shows it as Stock and is not offered it twice.
+  - `SWAPS` in `js/rigs.js`: Cummins 5.9 (325 hp), 392 HEMI (470), AMG 63 (the 4.0 L twin-turbo, 577, the G 63's own; it was the 6.2 L M156 until the owner corrected it, and he wants it still called AMG 63), Quattro five (540), Ford Predator (760), Cosworth F1 V10 (915), 1,000 hp 2JZ, Tesla Roadster motors (1,341 hp, 1,033 lb-ft: the Roadster rig's own figures; Matt: it "should say Tesla Roadster and be however much horsepower that is"; first built as a 1,020 hp tri-motor under the id `tesla-tri`, which still resolves). Matt named all but the Cummins and the V10, which are my suggestions. Figures are from memory. A rig that has one of these from the factory (Wrangler, Quattro, RB1) shows it as Stock and is not offered it twice.
   - The pick is saved per rig in `save.fit[rig].engine` and travels as the gear id `eng-<swap id>` (like `tire-` and `lift-`). `engineOf` returns the swapped engine (`swap`, `hp`, `lbft`, `voice`); `Vehicle` takes its power, scales torque by lb-ft, and sets `veh.ev` from the engine, not the rig (gears, top speed in low range, the D readout, exhaust flames all follow `veh.ev`). Going between electric and fuel also changes the gearing by a factor of two (single tall gear against a short first), my estimate.
   - Garage: `engineChoices(rig)` feeds a third scale under Lift, in order of horsepower, three keys to a row on a phone.
 - Steering pad: the knob runs the whole track (end of track = full lock). A locked axle caps the steering (`LOCK_STEER` in `js/physics.js`: front 0.7, rear 0.86 of full lock, multiplied when both; `veh.steerLimit()`), and the pad shows it as hatched red stops at both ends. This is on top of `LOCK_SCRUB`. 0.62 for the front failed three obstacles.
@@ -2118,6 +2118,20 @@ with the four wheels (the owner asked for the two to be one box).
 `node client/games/rig-hero/tests/hud-overlap.mjs [scene or screen]` opens a drive for each kind of rig and measures every
 pair of controls in every combination of shown and hidden, on phones (upright, on the side, inside the Claude app, with
 a notch), iPads and a desktop; `SHOTS=dir` saves pictures of what fails. Run it after any change to the driving screen.
+It also drives Monaco (a lap alone and a race with the start lights), the Freestyle arena, race day, a city and
+recovery jobs: 10,816 layouts in all. `FONTS=off` runs it with the game's typefaces blocked, so wider stand-in letters
+are used; that is a stress run and a few everything-open layouts on a phone on its side still touch there.
+
+Two things keep it passing (2026-12-26, after ChatGPT saw 25 failures on a machine that could not fetch the web font):
+- **The typefaces ship with the game** (`vendor/fonts/`, Barlow and Barlow Condensed, SIL Open Font License, declared at
+  the top of `css/app.css`). Nothing is fetched from a font service, so letter widths are the same everywhere.
+- **The screen tightens itself when the controls do not fit** (`Hud.fit` in `js/hud.js`; `#hud[data-tight]` at the end of
+  `css/app.css`). Every gear and gadget key is shown in as many rows as it takes, so a short screen with everything open
+  can need more height than it has. `fit` tries full size, then three tighter steps (smaller keys and messages; lower
+  pedals, pad, rig controls and shifter; keys across the full width left over) and keeps the first that fits. No key goes
+  under 28 px and nothing is hidden. It reruns when the screen size, what is shown, the number of keys or a message changes.
+The start lights, the announcement, the hint and the arena's trick call all live in `.hud-msg` (`hud.msg`); put any new
+passing message there too.
 It also checks that the two hide keys (rig controls, gear keys) and every gear and gadget key are in sight and take a
 touch. The owner, 2026-12-25: "if things get pushed to a third row I guess do a third row, not showing options is not
 an option". The keys used to slide inside their box on a phone (one row upright, two on its side), so a key at the far
@@ -2753,7 +2767,8 @@ build carries its pick as the gear id `axle-<ratio>` (saved per rig as `fit.axle
   with the matched 5.29s.
 - "Matched" is the ratio on offer nearest factory ratio x fitted tyre / factory tyre. It is ringed when it is not the one
   fitted, and the row's line says whether the gears are tall, matched or deep for the tyres.
-- The line also gives the crawl ratio (first gear x low range x axle; the Re-Gear Kit card's deeper low range counts)
+- The line also gives the crawl ratio (first gear x low range x axle; the Low Range Kit card's deeper low range counts; that card is Mud, Steel, and Glory's Re-Gear Kit, id `re-gear-kit`,
+  renamed in this game on the owner's pick, 2026-12-25, so it is not taken for this row)
   and the revs at 60 mph in top gear by the usual formula (mph x axle x top gear x 336 / tyre diameter). Bronco Raptor
   comes out at Ford's 67.8:1 and Ranger Raptor at Ford's 61.59:1.
 - Monster tyres (66s) on a rig not built for them come with their own gearing, so they count as 40s for gearing.
@@ -2784,7 +2799,11 @@ connected 720 / 550 / 390; lean in a 45 mph corner 9.2 / 5.5 / 3.9 degrees; bump
 The numbers are this thread's, tuned by those measurements; nobody has driven them on a phone yet. Time in the air over
 whoops is about the same on all three: what Fast buys is not bottoming and not leaning.
 
-**Stock capability** locks both (`axleOf`, `setupOf` read `kitOf`): the factory ratio and All-round, rows greyed.
+**Stock capability** leaves both alone (owner, 2026-12-25: it "should not interfere with gear or mods, it's more so for
+the in game off road equipment, awd vs rwd cars etc"). The first build locked them and greyed the rows; that is gone.
+Every other use of the stock kit was checked and is a driver control (ranges, lockers, sway bar, turn assist, trail
+control, terrain modes, traction control): no gear card or mod reads it. `tests/tuning.mjs` holds that with a build
+carrying twelve mods, with and without the switch.
 
 ## Racing (`js/race.js`, `js/race-core.js`, `js/race-driver.js`; owner, 2026-12-25)
 
@@ -2802,8 +2821,9 @@ left alone, and a rig with its own gear cards and mods for each rival and for th
   game's physics steps. Rigs that touch push each other apart (`shove`); there is no damage. The finish is a gate: the
   end of the trail, or for Short and Medium just past the first or third obstacle (a mile or three where there are
   none), `raceEnd`. The clock line shows the place and the distance left, rivals are dots on the progress bar.
-- **Back to trail in a race** costs real seconds standing still (`RESET_HOLD` 10; a third call at the same spot sets
-  the rig down past it for `SPOT_HOLD` 25) for the player and the computer alike, in place of the 30 seconds on the
+- **Back to trail in a race** costs only the ground lost (`RESET_HOLD` was 10 seconds standing still; the owner asked
+  for it to go, 2026-12-25, so it is 0; a third call at the same spot still sets the rig down past it and holds it for
+  `SPOT_HOLD` 25) for the player and the computer alike, in place of the 30 seconds on the
   clock. A rival is put back when it is on its side, far off the trail, or has made no ground for `GIVE_UP` seconds.
   The player's Skip still works; a skipped race is shown as not counted and leaves no best. Change rig is off.
 - **The driver** (`RaceDriver`) reads the ground across the trail and picks a line like the test driver, then sets its
@@ -2813,6 +2833,14 @@ left alone, and a rig with its own gear cards and mods for each rival and for th
   rough parts. All levels air down on soft ground and hold the wheelspin. It uses nitrous on Hard when the rig carries
   it; it never uses the winch, boards or shovel. It goes round a slower rig where the ground beside it is fit to drive
   on, commits once alongside, and shoulders past one that has stopped.
+- **Getting past another rig on a trail (2026-12-25, second pass).** Rigs push each other apart at their real width
+  (`shove`: a line down the middle of each with its half width round it). Before, each was a circle as wide as it is
+  long, so two rigs side by side were shoved 5 m apart and the one passing went off the trail; that was why Hard got
+  stuck behind slower rigs. The driver now plans its line round a slower rig ahead (`_blocks` in `plan`: the rig is a
+  cost on the line, so any ground beside it that will take the rig is used). A computer rig with a quicker one on its
+  tail for a second or two moves over and eases off (`_yield`); Hard does that only for another computer rig, never for
+  the player. On a shelf road (`_shelf`: the ground beside the trail falling away) the line keeps off the drop and the
+  pace comes down, and ground that tilts to one side caps the pace ("camber"). Paved roads use `_lanes` (hourly run).
 - **With friends.** In a room the HUD has a Race key. Any driver presses it; the `race` event carries the finish so
   every screen agrees, and `racedone` carries each time. Humans only: no computer rivals in a room.
 - **Checks.** `node tests/race.mjs [trails]` (no browser): each level finishes, Hard is quicker than Medium is quicker
@@ -2911,6 +2939,62 @@ Playground). On trails nothing changed. A Wrangler driven by the Medium racer fo
 - Not good yet: a stock FJ40 sent ahead up the Transfăgărășan has too little power to stay ahead of a Wrangler; Grave Digger puts a wheel off the road there about 3 s in 3 minutes.
 - Check: `node tests/convoy.mjs` ends with roads, a hard stop, a city car in the way and the start line.
 
+
+## Road, track and rally physics (`js/road.js`, `js/physics.js`, 2026-12-25)
+
+The owner asked what the driving model had neglected on pavement, on a track and on a rally stage, and picked from the
+list. The rule for all of it: nothing changes at a crawl. Each effect is scaled by `fastK` (0 below 8 m/s, 1
+from 14 m/s: `ROAD`, 18 to 31 mph), or works only on pavement, or only on the road cars, so the obstacles are graded on
+the rig they always were. `ROAD` is deliberately above the road manners' own fade (`AID_FROM` 4 to `AID_FULL` 10 m/s):
+with the new effects on that lower fade, three of the 140 obstacle grades moved (load sensitivity and the per-rig
+brakes reach a rig running at an obstacle at 10 to 20 mph), so after any change here run `tests/obstacles.mjs` on
+every trail. Check: `node tests/track.mjs` ("Track physics check passed."), which
+prints what each rig does and fails if it leaves its band (`node tests/track.mjs corner|stop|upset|drift|launch|cars`
+for one part; `cars` times the road cars against the real ones, whose figures were written from memory, not looked up).
+
+- **Traction control key** (gear row, key 4): On, Sport, Off (`veh.aidMode` 0, 1, 2; kept in `settings.aids`). On is as
+  before. Sport lets the driven tyres turn about 5 mph faster than the road (`TC_SPORT`) and stability control waits for
+  a real slide (`ESC_SPORT`). Off: no traction control and no stability control. Rollover control (`ROLL_CUT`) is not on
+  the switch (the owner: "it should just stay on similar to ABS"). Anti-lock brakes are not
+  on the switch. On pavement, On now bites harder the faster the tyres spin (`TC_BITE_MOST`): a 1,000 hp car spun its
+  tyres for five seconds with the switch on.
+- **A spinning tyre** at speed grips against the way its tread slides (`SPIN_SLIDE`): more spin, less side grip, and
+  once the rig is sideways the same tyre pushes less and holds more. That is what lets a slide be held on the throttle.
+  Before, a spinning tyre had no side grip at all.
+- **Load sensitivity** (`LOAD_SENS`): a tyre loses 16% of its grip coefficient for each doubling of its load, and gains
+  as it unloads, with `LOAD_EVEN` given back all round so the skidpad figures hold. Weight moved by a bend, the brakes
+  or the throttle now costs grip, so height, track width and which axle carries the roll matter.
+- **Loose ground** (`berm` in `js/surfaces.js`): a tyre sliding sideways on gravel, dirt, sand or snow piles the surface
+  up against itself and grips up to a fifth more than one rolling straight; a locked one too (the handbrake). Sideways
+  is the quick way round a gravel bend.
+- **Brakes, each rig's own** (`BRAKE` in `js/road.js`): how hard they bite at the rig's own weight and tyre size, and
+  the front axle's share. A bigger tyre is a longer lever against the same brake. The pedal is shaped so a plain press
+  is the same 0.48 g in anything. At a crawl every rig keeps the strong brakes it had (a drum holds a parked rig).
+  Hard braking in a bend takes a quarter of the cornering share (`ABS_SHARE`), so trail braking moves the tail.
+  `veh.absOn` lights the ABS lamp in the tyre readout.
+- **Downforce is load**: it presses on the body at the point that shares it between the axles as the wings do
+  (`aeroF`), each corner carries its share on a stiff carrier (`AERO_GIVE`), thins with the air and falls in a wake.
+  The lock at speed grows for tyres with more than 1.1 g (`STEER_G_MU`), which a winged car needs to use it.
+- **All-wheel drive without a transfer case** (`SPLIT`): the Delta S4 sends 30:70 through a viscous centre, the ZR1X's
+  front motor fills in up to a third. A transfer case in 4H or 4L is locked, as before: the axles turn together and each
+  takes what its tyres hold. A rig built with rear-wheel drive now starts in 2H (`rearDrive`, `js/stock.js`).
+- **Launch control key** (gear row, key 5; on by default, `settings.launchOff`). Brake and gas together at a standstill
+  on firm level ground in high range: the engine sits where its torque peaks with its boost built, and when the brake
+  comes off it gets exactly what the tyres can take until 67 mph. On a race grid the gas can be held through the
+  lights. On the drag strip gas alone is a jumped start: the rig is put back on the line and the tree runs again
+  (`again` in `js/drag.js`; online the one who jumped sends a `drag` event with a third number 1 and everyone's lights run again), so a launch there is brake and gas, brake off on the green. Off: the same two feet are a burnout (front brakes hold, rear tyres spin) and nothing helps the start.
+  On rock, sand, mud and snow, in low range, on a slope or with trail control on, two feet do what they always did.
+- **Drafting** (`draftOf`): within 45 m behind another rig above 40 mph, up to 38% less drag and 25% less downforce.
+- **Rain on pavement** takes 15% of a treaded tyre's grip and 29% of a slick's, more in standing water at speed.
+- **Top speed follows the engine**: a rig's `vmax` scales with the cube root of its power, so an engine swap is not
+  held to the stock car's top speed. Wheelspin on pavement costs a fifth of the grip (`drop`, was 0.12).
+- **The Supra** carries the built 2JZ (1,000 hp, 800 lb-ft, one big turbo) as its own engine, on the owner's word.
+- `rearW` (rigs.js) puts a little more weight on the rear of the 911, ZR1X, DeLorean and buggy (52%; the real cars
+  carry about 60%, which made them slow to come straight on loose ground in `tests/release.mjs`).
+
+Not built, by the owner's choice: tyre temperature and wear, alignment, pavement tyre pressure.
+Not checked: how any of it feels by hand on a phone.
+
 ## The convoy rig in city traffic (`js/convoy.js`, `js/city-traffic.js`; hourly run 37, 2026-12-25)
 
 Sent ahead through a city it drove into the cars in front of it, and the cars braked for your rig only. Four minutes of each city's tour, with the real walls and traffic (a stock Bronco):
@@ -2929,6 +3013,51 @@ Sent ahead through a city it drove into the cars in front of it, and the cars br
 - Not done: computer race rivals still do not look out for city cars.
 - Check: `node tests/city-convoy.mjs` (the real city code, no screen).
 
+## The convoy rig on a road (`_road` in `js/convoy.js`; hourly run 36, 2026-12-25)
+
+The convoy driver was written for trails: it never went over 20 mph and crawled for every bend. On the circuits, mountain roads and city streets it was left behind
+and set back near you every 200 to 300 m. On a road it now drives like traffic (`_onRoad`: on the paved route, or two tires on tarmac anywhere on a paved map or the
+Playground). On trails nothing changed. A Wrangler driven by the Medium racer for 3 km, a stock Bronco behind it (`>60 m`: share of the time):
+
+| | your pace | average gap, >60 m, set back: before | now |
+|---|---|---|---|
+| Transfăgărășan | 37 mph | 61 to 74 m, 48 to 64%, 14 times | 25 m, 0%, never |
+| Pikes Peak | 33 mph | the same range, 13 | 22 m, 0%, never |
+| Monaco | 35 mph | 12 | 27 m, 1%, never |
+| Nürburgring | 42 mph | 16 | 26 m, 0%, never |
+| Salt Lake City | 47 mph | 15 | 32 m, 0%, never |
+| Boston | 25 mph | 11 | 33 m, 5%, never |
+
+- Pace: yours, plus up to 14 m/s while it has ground to make up. The gap is 11 m and 0.7 s (`HEADWAY`). It can always stop short of you: brake hard from 60 mph and there are 7 m between the bumpers.
+- Bends: read from your own tracks (from the road when leading) as far ahead as it takes to brake for them, with 60% of the tires' grip and of the pull that lifts a wheel. After running wide it counts on less grip
+  for a while (`trust`). Where your line put a wheel over the edge, its own stays on the road.
+- City traffic that comes between you and it: it slows for that car and stops short of it.
+- Left behind anyway (a stock Bronco after a 911 driven hard: 3 times in 3 km), it is set down already rolling at your pace, and the distance that counts as left behind grows with your speed.
+- Leading works over the start line of a circuit; it was set back there every lap.
+- Not good yet: a stock FJ40 sent ahead up the Transfăgărășan has too little power to stay ahead of a Wrangler; Grave Digger puts a wheel off the road there about 3 s in 3 minutes.
+- Check: `node tests/convoy.mjs` ends with roads, a hard stop, a city car in the way and the start line.
+
+## Gear starts empty
+
+Matt, 2026-12-25: no gear cards preselected. A new save has `gear: []`. A save that still holds the six cards the game
+used to hand out, in their original order, is cleared once (`save.gearMine` marks it done), so cards picked by hand are
+never touched. Race rivals still start with Air Lockers (their own setup, not the player's), and `DEFAULT_GEAR` in
+`js/rigs.js` remains only as the kit the coach test drives with. Check: `node client/games/rig-hero/tests/garage-gear.mjs`.
+
+## Flying: up and down on the steering (owner, 2026-12-25)
+
+On a rig that can fly (the Roadster, the time machine, any rig with the Thrusters card: `gadgets.canFly`) the steering
+also goes up and down. Up on the ground, pushed firmly and held a quarter of a second, takes off, so the Fly key is
+not needed; in the air up and down climb and descend (`input.climb`, which moves `man.alt` in `js/physics.js` between
+`FLY_ALT`'s floor and no ceiling, at `FLY_RATE`; the owner: "I don't want to put a ceiling on the flying"); held down at the floor it sets down (`Gadgets.steerFly`). Down does
+nothing on the ground. A rig that cannot fly has none of this.
+- Touch: the steering pad is tall on these rigs (`.steer.air`) and the knob slides both ways; the down arrow lights
+  once flying. Up and down are measured from where the thumb landed, with a still band, so steering does not climb.
+- Keys: Page Up and Page Down, or = and -. Controller: the steering stick, up and down (on the ground it must be
+  pushed more up than sideways).
+- Setting down from a height (`man.land`) lets the car fall only as fast as the thrusters can still stop.
+- Checks: `node client/games/rig-hero/tests/fly.mjs` ("Fly check passed.") and `tests/fly-ui.mjs` ("Fly controls check
+  passed."); the taller pad is covered by `tests/hud-overlap.mjs`.
 ## Race rivals in city traffic (`js/race-driver.js`, `js/city.js`, `js/city-traffic.js`; hourly run 38, 2026-12-25)
 Only your own rig and the convoy rig were stopped by the walls, posts and cars of the two cities, and the computer drivers did not know the
 cars were there. Three rivals spent 7 to 11 seconds inside cars over 1.5 km of Salt Lake City; now none.
@@ -2942,6 +3071,10 @@ cars were there. Three rivals spent 7 to 11 seconds inside cars over 1.5 km of S
   of it after a bend, which was enough to clip a car it was passing.
 - Medium and Hard still get knocked by a wall end or a car that turns out in front, one to four times over 10 mph for three rivals in 1.5 km.
 - Check: `node tests/city-race.mjs` (the real city code, no screen). Results shift with any small change, so judge on all six lines.
+- Take-off roll (owner, 2026-12-25: "when the Tesla or anything with thrusters equipped take off, let's have them do
+  that barrel roll trick. Just by default"): a thruster rig's flight starts with one whole roll (the Kickflip's turn,
+  set on the hover in `Gadgets.use("fly")`), which begins once the car is `FLY_ROLL_AT` clear of the ground, and then
+  it is a plain hover at `TAKEOFF_ROLL_ALT`. The time machine takes off without one. `tests/fly.mjs` checks the roll.
 
 ## Reverse, and staying put on a hill (`js/physics.js`, `js/gearbox.js`, `js/input.js`; hourly run 39, 2026-12-26)
 Measured for the first time. Reverse went up through the forward gears (68 mph in six seconds in a Wrangler, 82 in a Cybertruck), and full
@@ -2957,6 +3090,56 @@ rolled back 24 m in five seconds on a 30% hill, and the brake pedal, held at a s
   Control drives, on the winch or a strap, in neutral, in flight and in the air. It is in the player's input and not in the physics, so
   the computer drivers and the tests are not touched by it.
 - Check: `node tests/reverse.mjs` (every rig, about 10 s).
+## Graphics, fourth pass (owner, 2026-12-25: "everything but four and 7", then "Go" on detail by speed)
+The owner's pick from a list of eight, for every quality setting. Looks only: nothing here changes how the rig drives.
+- **Hill shade** (`js/hill-shade.js`). At load, in slices of a few milliseconds, the country round the trail is walked
+  toward the sun on a grid (12 m cells or coarser, at most 640 a side): red is how much of the sun reaches each cell
+  (soft at the edge of a shadow), green how much open sky it has (hollows and gullies sit up to 38% darker). The ground,
+  plants and stones multiply their colour by it (`rhShade` in `SHADE_GLSL`); the sun lamp dims as the rig drives into a
+  hill's shade, so the rig and its own shadow follow. Off at night. It costs one texture read a pixel.
+- **Steep ground** (`js/terrain-view.js`). A face steeper than about 37 degrees reads its grain, its photo and its
+  relief from the side it faces (two side views blended by the way it faces), where reading from above drew every
+  speck out into a streak down the slope. Only steep pixels pay for the extra reads.
+- **Relief from the photos** (`textures/relief.jpg`, built by `tools/rig-hero/ground-relief.py`): the normal map and
+  height of each of the eight ground photos, in the same order as `ground.jpg`. Within about 40 m the ground's light
+  leans by it, so stones, cracks and clods catch the sun as the photographed surface would.
+- **Leaves, needles and bark from photos** (`textures/leaves.webp`, built by `tools/rig-hero/leaf-atlas.py` from
+  Poly Haven's CC0 plant models). The same eight cells `leafAtlas` draws by hand; the drawing stands in until the photo
+  sheet arrives and stays if it never does. Cells are near grey, so species keep their colours. Cell 7 is bark, read
+  with its own slopes so the wrap leaves no seam. Far conifers are a dark cone with three crossed pictures of a needled
+  spray (fewer triangles than the stacked cones they replace, and full to the edge).
+- **Sharper when there is room, and detail by speed** (`js/pace.js`, owner: "if you're going slow, I'd like to make your
+  environment as real as possible ... hopefully unnoticeably"). `extra` (0 to 1, `app.resExtra`) is allowed in full at or
+  under 13 mph and not at all from 36 mph. It rises an eighth a second while every second holds 60 frames, drops as the
+  rig speeds up, and a step that made a second slow is taken back and not tried again for 30 s (doubling). It raises
+  the pixel-ratio cap (Low 1 to 1.25, Medium 1.5 to 2, High 2 to 2.5), brings the ground's fine detail out up to 1.8 times
+  as far (`uFine`) and the trees' full shapes 1.4 times as far (`Forest.boost`). The frame-rate keeper stays in charge:
+  no extra while the picture is already reduced. `tests/pace.mjs` covers it. Shadow reach does not change with speed.
+- **Air** (`js/post.js`, Medium and High). Mist lies in the valleys (thickest at the valley floor `HillShade.floor`,
+  none where the country has under 50 m of relief, most with a low sun or in rain or snow); shafts of light where the sun
+  is in view (one quarter-size pass, skipped when it is not); the picture's edges streak past 55 mph, never for someone
+  who asked their device for less motion.
+- **Spectators** (`js/raceday.js`): drawn at twice the size with rounded limbs, a lit and a shaded side, collars, mouths,
+  shoe soles. Shadows at their feet were tried two ways and did not draw; they are not in.
+- Cost, measured with `tests/perf.mjs` against main at Medium: draw calls and triangles are level with main (far
+  conifers are cheaper, nothing else adds geometry). The new cost is per pixel (hill shade, relief, mist) and is not
+  measurable here: headless Chrome draws in software. Nothing was seen on a real phone.
+- Downloads grow by about 1.2 MB (`relief.jpg` 0.9 MB, `leaves.webp` 0.27 MB).
+
+### Fourth pass, what it costs and the High-only extras
+
+Measured in headless Chrome (software drawing, 393x852, `tests/perf.mjs <trail> <quality> 393 852 1`, `drawMed`), against main:
+
+- The first push of this pass drew 31% slower on Medium at the Hell's Revenge trailhead (t34). Nearly all of it was the surface relief: it was read once for every kind of ground blended at a pixel, with 4x anisotropy. Now it is read once, for the ground there is most of, without anisotropy, and only while the frame-rate keeper has room (`uFine` in the ground shader, from `app.resExtra`): it fades in at a crawl on a device with headroom and costs nothing at speed or on a busy phone.
+- Hill shade is read at the near ground's corners (`vHill`), not per pixel; only the far sheet (corners 141 m apart, `RH_SHADE_PIX`) reads it per pixel.
+- Steep-face side projection is off on Low (no `RH_PHOTO`) and fades out between 55 and 100 m.
+- After that: Low is level with main (202 against 201 ms), Medium is 6% over on t34 (445 against 419) and 3% over on k6 (790 against 766). Draw calls and triangles are level on both. Not measured on a real phone.
+
+High only (`quality=high`):
+
+- Thick grass and undergrowth round the rig: `Grass` in `js/scenery.js` (one mesh, rebuilt every 2.5 m of travel, 26 m reach).
+- True reflections: `js/reflect.js` draws the scene mirrored at half size for the nearest pool within 140 m, or for the ground under the rig in rain or on mud; the water and the wet ground read it (`rhRefl`). `?reflect=0` switches it off.
+- Cost on High beside the t9 lake: 754 draw calls against 458, 4.1 M triangles against 2.5 M, 21% slower drawing in software. The mirrored view is the expensive part and only runs near water or on wet ground. It is skipped unless the pool is on screen and near enough for its size (`Game.render`), which took the dry woods at the t17 start from 1,424 ms to level with no reflection.
 
 ## Tall rigs and the race driver, and bodies over their axles (hourly run 41, 2026-12-26)
 
@@ -3119,3 +3302,31 @@ nothing on the ground. A rig that cannot fly has none of this.
   that barrel roll trick. Just by default"): a thruster rig's flight starts with one whole roll (the Kickflip's turn,
   set on the hover in `Gadgets.use("fly")`), which begins once the car is `FLY_ROLL_AT` clear of the ground, and then
   it is a plain hover at `TAKEOFF_ROLL_ALT`. The time machine takes off without one. `tests/fly.mjs` checks the roll.
+## Trees, rebuilt
+
+Six seeded forest shapes per tree species rotate across tiles, with at most three batches per species per tile.
+Tapered trunks, flared roots, branching limbs and bent sprays replace solid crowns. The gold aspens use smaller
+sprays along rising twigs. Ferns and grass arch out from the base. Near and far trees share branch layout seeds
+and match height and spread. Fully distant tiles still share one silhouette per species, scaled per variant.
+
+Checked close and valley views on t38, t9, t6, t34 and k6. `node tests/trees.mjs` found maxima of 802 triangles
+near, 60 far and 120 for small plants. Five alternating Node builds of the forest geometry cache took a median
+65 ms before and 51 ms after. The full SwiftShader benchmark did not finish. A separate count-only run of
+`tests/perf.mjs t38,t9,t6,t34 medium 393 852 3` with WebGL draw submission suppressed and PARTS=0 gave these
+median Three.js counts. It cannot verify tickMed, overdraw or GPU time. No real phone was tested.
+
+| Trail | Calls before → after | Triangles before → after |
+| --- | --- | --- |
+| t38 | 450 → 426 | 2,549,369 → 2,130,154 |
+| t9 | 445 → 434 | 1,926,100 → 2,067,026 |
+| t6 | 495 → 474 | 1,828,132 → 1,763,219 |
+| t34 | 288 → 288 | 1,033,054 → 1,033,181 |
+
+Night, arena and the k5 Porsche lap passed. All 25 HUD overlap findings also reproduced on the starting branch
+in the t34 many-keys and lever cases. The HUD check does not include k5.
+
+Review of the rebuilt trees (2026-12-26, this branch's own measurements): the full `tests/perf.mjs` run does finish here.
+Medium, 393x852, `drawMed` in software, before → after: t38 1,335 → 1,311 ms, t6 1,078 → 1,144 (6% more), t9 955 to 963 →
+1,077 to 1,085 (13% more: the fuller spruce and fir cover more of the screen). Calls and triangles as in the table. Tree
+heights are within a few percent of the old shapes, so what the rig bumps into still matches. `tests/trees.mjs`, pace,
+night, arena, the k5 lap and `tests/hud-overlap.mjs` (7,072 layouts, none overlapping in this environment) pass.

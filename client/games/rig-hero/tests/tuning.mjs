@@ -26,7 +26,7 @@ const J = "jeep-wrangler-jl", near = (a, b, tol) => Math.abs(a - b) <= tol;
 check("Bronco Raptor crawl ratio is Ford's 67.8:1", near(crawlRatio(RIG["ford-bronco"], []), 67.8, 0.15), crawlRatio(RIG["ford-bronco"], []).toFixed(2));
 check("Ranger Raptor crawl ratio is Ford's 61.59:1", near(crawlRatio(RIG["ford-ranger-raptor"], []), 61.59, 0.15), crawlRatio(RIG["ford-ranger-raptor"], []).toFixed(2));
 check("Wrangler 392 on 4.56 gears: 58.5:1, and 47.8:1 on the 3.73s", near(crawlRatio(RIG[J], []), 58.5, 0.1) && near(crawlRatio(RIG[J], ["axle-3.73"]), 47.8, 0.1), crawlRatio(RIG[J], []).toFixed(1));
-check("the Re-Gear Kit card (deeper low range) shows in the crawl ratio", near(crawlRatio(RIG[J], ["re-gear-kit"]) / crawlRatio(RIG[J], []), 1.35, 1e-6));
+check("the Low Range Kit card (id re-gear-kit) shows in the crawl ratio", near(crawlRatio(RIG[J], ["re-gear-kit"]) / crawlRatio(RIG[J], []), 1.35, 1e-6));
 check("a swapped engine's own gearbox sets the crawl ratio", near(crawlRatio(RIG[J], ["eng-cummins"]), 5.63 * 2.72 * 4.56, 0.01));
 
 // 3. picking and matching
@@ -77,10 +77,13 @@ for (const id of [J, "ford-bronco", "defender-new", "suzuki-jimny"]) {
   const a = hits(["susp-crawl"]), b = hits([]), c = hits(["susp-fast"]);
   check("over whoops Crawl hits its bump stops most and Fast least", a > b && b > c && c >= 0, a + " > " + b + " > " + c); }
 
-// 7. Stock capability locks both
-{ const g = ["stock", "axle-5.38", "susp-crawl"], v = mk(J, g), s = mk(J, ["stock"]);
-  check("Stock capability keeps the factory ratio and the All-round setup", axleOf(RIG[J], g) === 4.56 && setupOf(RIG[J], g).id === "" && v.gearing === 1 && v.tq === s.tq && v.cs === s.cs && near(crawlRatio(RIG[J], g), 58.5, 0.1));
-  check("and its garage numbers do not move", rigStats(RIG[J], g).rti === rigStats(RIG[J], ["stock"]).rti && rigStats(RIG[J], g).pull === rigStats(RIG[J], ["stock"]).pull); }
+// 7. Stock capability is about the rig's own off-road controls: it leaves regear and suspension alone, like every mod
+{ const g = ["stock", "axle-5.38", "susp-crawl"], v = mk(J, g), f = mk(J, ["axle-5.38", "susp-crawl"]), s = mk(J, ["stock"]);
+  check("Stock capability keeps the ratio and the setup that were picked", axleOf(RIG[J], g) === 5.38 && setupOf(RIG[J], g).id === "crawl" && near(v.gearing, 5.38 / 4.56, 1e-9) && v.tq === f.tq && v.cs === f.cs && v.tq > s.tq && near(crawlRatio(RIG[J], g), 69.0, 0.1));
+  check("and its garage numbers move with them", rigStats(RIG[J], g).rti > rigStats(RIG[J], ["stock"]).rti && rigStats(RIG[J], g).pull > rigStats(RIG[J], ["stock"]).pull);
+  const mods = ["tire-40", "lift-2", "tread-mt", "eng-cummins", "tune-2", "coilovers", "portal-axels", "re-gear-kit", "roll-cage", "skid-plates", "snorkel", "limited-slip-differential"], a = mk(J, mods), b = mk(J, mods.concat("stock"));
+  check("no gear card or mod is changed by Stock capability", a.tq === b.tq && a.power === b.power && a.mass === b.mass && a.r === b.r && a.clr === b.clr && a.travel === b.travel && a.low === b.low && a.cgH === b.cgH && a.tread.id === b.tread.id && a.eng.id === b.eng.id && a.lsd && b.lsd && a.cage === b.cage && a.skid === b.skid && a.snorkel === b.snorkel);
+  check("a stock rig with no low range has none in its crawl ratio", near(crawlRatio(RIG["aston-db5"], ["stock"]), 2.73 * 3.77, 0.01)); }
 
 // 8. every rig builds and stands on every setup and its deepest and tallest gears
 { const fell = []; for (const r of RIGS) { const c = axleChoices(r, []); for (const g of [["susp-crawl"], ["susp-fast"], c ? ["axle-" + c.opts[0]] : [], c ? ["axle-" + c.opts[c.opts.length - 1], "susp-crawl"] : []]) {

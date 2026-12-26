@@ -1,9 +1,10 @@
 // One run of one trail: loads the ground, puts the rig at the trailhead, runs the physics and the rules.
+import { AID_MODES, draftOf } from "./road.js";
 import * as THREE from "../vendor/three.module.min.js";
 import { World } from "./world.js";
 import { Vehicle, ROUND } from "./physics.js";
 import { RIG, PRESSURES, engineOf } from "./rigs.js";
-import { MODES } from "./surfaces.js";
+import { MODES, MUD } from "./surfaces.js";
 import { TerrainView, PALETTES } from "./terrain-view.js";
 import { buildRig, loadRig } from "./rig-model.js";
 import { POD } from "./rigs.js";
@@ -34,7 +35,9 @@ import { City } from "./city.js";
 import { Drag } from "./drag.js";
 import { Arena, rearSteerKey } from "./arena.js";
 import { Playground } from "./playground.js";
-import { buildSky, SKIES, SNOWFALL, Forest, Rocks, buildWater, TrackMap, Weather, Markers, Particles, wheelSpray, Recovery, Spotter, Drone, rubberOn } from "./scenery.js";
+import { HillShade } from "./hill-shade.js";
+import { Reflection } from "./reflect.js";
+import { buildSky, SKIES, SNOWFALL, Forest, Grass, Rocks, buildWater, TrackMap, Weather, Markers, Particles, wheelSpray, Recovery, Spotter, Drone, rubberOn } from "./scenery.js";
 import { Hud, fmtTime } from "./hud.js";
 import { RoadMap } from "./road-map.js";
 import { rigStats } from "./stats.js";
@@ -104,6 +107,8 @@ export class Game {
     this.pace = new Pace(this.app, this.settings.quality);      // holds the frame rate by drawing fewer pixels when it must
     { const S = this.sky.S, L = this.view.light; L.rain.value = this.rain ? 1 : 0; L.snow.value = SNOWFALL.value = this.sky.weather.snow ? 1 : 0; L.sun.value.copy(this.sky.sunDir); L.sunCol.value.set(S.sun).multiplyScalar(Math.min(1, this.sky.sunK)); L.sky.value.set(S.zenith).lerp(new THREE.Color(S.horizon), 0.5); }
     this.forest = new Forest(scene, world, q);
+    if (this.settings.quality === "high" && this.app.params.get("reflect") !== "0") this.reflect = new Reflection(r);      // true reflections on water and wet ground: High only
+    if (this.settings.quality === "high") this.grass = new Grass(scene, world, this.forest);      // thick grass and undergrowth round the rig: High only (the owner: "only unlocked if you select high graphics")
     this.rocks = new Rocks(scene, world, this.view.detail, this.view);
     this.view.onActive = (tile, on) => { if (on) { this.forest.add(tile); this.rocks.add(tile); } else { this.forest.remove(tile); this.rocks.remove(tile); } };
     this.water = buildWater(scene, world, this.view.bump); this.tracks = new TrackMap(); this.tracks.world = world; this.view.track.tex.value = this.tracks.uniform.tex.value; this.view.track.o = this.tracks.uniform.o; this.view.track.bind();
@@ -121,7 +126,7 @@ export class Game {
     if (this.gear.has("drone-survey")) this.droneModel = new Drone(scene);
     // the rig
     const veh = this.veh = new Vehicle(this.rig, this.gear, world, { rockMu: meta.biome === "slickrock" ? 1.16 : 1 });
-    veh.rain = this.rain;
+    veh.rain = this.rain; this._aids(veh);
     this.model = buildRig(this.rig, veh, this.gear, asset); scene.add(this.model.root);
     { const P = this.view.pal.cls, lin = c => [c[0] * 0.55, c[1] * 0.5, c[2] * 0.45], pale = c => [c[0] * 1.5 + 0.05, c[1] * 1.45 + 0.05, c[2] * 1.4 + 0.045]; this.grime = new Grime(this.model, veh, lin(P[3]), pale(P[0])); this._grimeCols = [lin(P[3]), pale(P[0])]; }
     if (asset2) this.convoy = new Convoy(this, this.convoyRig, asset2);
@@ -131,6 +136,7 @@ export class Game {
     if (this.raceSetup) { this.race = new Race(this, this.raceSetup); await this.race.load(); }
     else if (this.net && canRace) this.race = new Race(this, null);      // in a room anyone can call a race
     this._spawn(world.startS ? world.startS - 4 : 0);      // a hill climb is set down on its start line, the pits behind it
+    this.sky.sunFull = this.sky.sun.intensity; this.hill = new HillShade(world, this.sky.sunDir);
     this.night = new Night(this);                          // night is the driver's choice (the Night key): js/night.js
     this.hud = new Hud(this.app.hudEl, this); leanHud(this.hud);
     if (this.world.meta.paved && this.world.meta.paved.road) this.map = new RoadMap(this);      // a road has the fast-travel map (the Map key), like the cities and the Playground
@@ -204,7 +210,9 @@ export class Game {
     if (!this.paused) this.tick(dt);
     if (this.net) this._net(dt);          // paused or not, the room still hears where this rig is
     this.render();
-    this.pace.frame(now, this.paused);
+    this.pace.frame(now, this.paused, Math.hypot(this.veh.v[0], this.veh.v[1], this.veh.v[2]));
+    // the same allowance brings the ground's fine detail and the trees' full shapes out farther (eased, so nothing jumps)
+    { const k = this.app.resExtra || 0, L = this.view.light.fine; L.value += (k - L.value) * Math.min(1, dt * 0.8); if (this.forest) this.forest.boost = 1 + 0.4 * L.value; }
   }
 
   // Advance the world by dt seconds (also called directly by the tests).
@@ -226,6 +234,7 @@ export class Game {
     this.acc += dt; let steps = 0;
     while (this.acc >= 1 / 60 && steps < 4) { if (this.net) v.push = null; v.step(1 / 60, inp); if (this.net) { for (const r of this.remotes.values()) { const note = r && r.step(); if (note) { this.hud.say(note, 3); this.hud.sync(); } } } else if (this.convoy) { const note = this.convoy.step(1 / 60); if (note) { this.hud.say(note, 3); this.hud.sync(); } } if (this.race) { const note = this.race.step(1 / 60); if (note) this.hud.say(note, 3); } this.acc -= 1 / 60; steps++; }
     if (steps === 4) this.acc = 0;
+    this._draft(dt);
     if (!isFinite(v.p[0] + v.p[1] + v.p[2])) { this._keepDamage = v.damage; this._spawn(this.s); }
     this._trees();
     if (this.track) this._rails();
@@ -272,6 +281,7 @@ export class Game {
     // events from the physics
     for (const e of v.events) {
       if (e.type === "hit") { this.sound.thump(e.amount); if (this.input.pads) this.input.pads.pulse(Math.min(1, 0.15 + e.amount / 4), 90 + Math.min(200, e.amount * 35)); if (e.amount > 1) this.feel.tap(0.2 + e.amount / 5, true); if (e.amount > 2.5) this.hud.say(e.kind === "roof" ? "The roof took that one." : e.kind === "landing" ? "Hard landing." : e.kind === "water" ? "Water in the engine. It'll restart in a few seconds." : "That hit the " + (e.kind === "belly" || e.kind === "diff" || e.kind === "rocker" ? "underside" : e.kind) + ".", 2.5); }
+            else if (e.type === "launch") this.hud.say(e.go ? "Launch!" : this.race && this.race.holding ? "Launch control ready. Keep the gas down: it goes on the green." : "Launch control ready. Let go of the brake.", e.go ? 1.2 : 3);
             else if (e.type === "sway-auto") { this.hud.say("Sway bar reconnected at speed.", 3); this.hud.sync(); }
             // a clutch box leant on at a standstill; and, once a drive, how much the height is costing this engine
             else if (e.type === "stall" && e.why === "lug") this.hud.say("Stalled it. Less load or more revs: back off and take a run, or use a lower gear.", 3.5);
@@ -285,7 +295,7 @@ export class Game {
     this.parts.update(dt, this.app.canvas.height);
     wheelSpray(this.parts, v, this.view.pal, dt, this.q);
     if (w.moved && w.moved.length) this.rocks.sync();
-    this.forest.update(dt, v.p[0], v.p[2]); this.water.update(dt); if (this.track) this.track.update(dt, v.p[0], v.p[2]); if (this.raceday) this.raceday.update(dt, v.p[0], v.p[2]);
+    this.forest.update(dt, v.p[0], v.p[2]); if (this.grass) this.grass.update(v.p[0], v.p[2]); this.water.update(dt); if (this.track) this.track.update(dt, v.p[0], v.p[2]); if (this.raceday) this.raceday.update(dt, v.p[0], v.p[2]);
     this.tracks.update(v, true); if (this.net) { for (const r of this.remotes.values()) if (r && r.seen) this.tracks.update(r.veh, false); } else if (this.convoy) this.tracks.update(this.convoy.veh, false); this.tracks.flush();
     if (this.gadgets) this.gadgets.update(dt);
     if (this.alive) this.alive.update(dt);
@@ -543,7 +553,8 @@ export class Game {
     this._spawn(toCheckpoint ? this.checkS : past ? Math.min(this.world.length - 10, this.s + 10) : Math.max(0, this.s - 6), false, past ? 1 : 0);
     this.hud.sync();
     // in a race the cost is real seconds standing still, the same as the computer's rigs pay
-    if (racing) return this._busy(past ? SPOT_HOLD : RESET_HOLD, past ? "Spotted through: held " + SPOT_HOLD + " seconds" : "Back on the trail: held " + RESET_HOLD + " seconds");
+    if (racing && (past || RESET_HOLD > 0)) return this._busy(past ? SPOT_HOLD : RESET_HOLD, past ? "Spotted through: held " + SPOT_HOLD + " seconds" : "Back on the trail: held " + RESET_HOLD + " seconds");
+    if (racing) return this.hud.say("Back on the trail.", 2);
     this.hud.say(past ? "Spotted through: set down just past the obstacle." : free ? "Towed back to the trail." : "Back on the trail. 30 seconds added.", 3);
   }
   // Another go at the obstacle you are in: back to its start, no time added, and it still counts as conquered if this one is clean.
@@ -646,7 +657,7 @@ export class Game {
     this.sound.thud && this.sound.thud(1);
     // The same vehicle object becomes the Batpod, so everything that holds it carries on.
     const heading = Math.atan2(fx, -fz), keep = { tc: v.tc, mode: v.mode, time: v.time, rain: v.rain };
-    const nv = new Vehicle(POD, [], this.world, { rockMu: this.world.meta.biome === "slickrock" ? 1.16 : 1 });
+    const nv = new Vehicle(POD, [], this.world, { rockMu: this.world.meta.biome === "slickrock" ? 1.16 : 1 }); this._aids(nv);
     for (const k of Object.keys(v)) if (!(k in nv)) delete v[k];
     Object.assign(v, nv, keep); v.place(at[0] + fx * 3.2, at[2] + fz * 3.2, heading);
     v.p[1] += 0.25; v.v[0] = fx * sp; v.v[1] = 2.2; v.v[2] = fz * sp;
@@ -665,7 +676,7 @@ export class Game {
     const v = this.veh, m = v.m, fx = -m[6], fz = -m[8], heading = Math.atan2(fx, -fz), at = [v.p[0], v.p[2]], keep = { tc: v.tc, mode: v.mode, time: v.time, rain: v.rain };
     this.scene.remove(this.model.root); if (this.wreck) { this.scene.remove(this.wreck); this.wreck = null; }
     v.winch = null;
-    const nv = new Vehicle(this.rig, this.gear, this.world, { rockMu: this.world.meta.biome === "slickrock" ? 1.16 : 1 });
+    const nv = new Vehicle(this.rig, this.gear, this.world, { rockMu: this.world.meta.biome === "slickrock" ? 1.16 : 1 }); this._aids(nv);
     for (const k of Object.keys(v)) if (!(k in nv)) delete v[k];
     Object.assign(v, nv, keep); v.place(at[0], at[1], heading);
     this.pod = false; this.podWheels = null; this.flame = null; this.burn = null; this.jetK = 0;
@@ -816,13 +827,26 @@ export class Game {
   // Night and day, whenever the driver likes. The Playground has lamps of its own to switch with it.
   setNight(on) { if (this.play) this.play.night(on); else { this.night.set(on); this.hud.sync(); } }
   toggleNight() { if (!this.arena) this.setNight(!this.night.on); }
+  // The traction control switch (On, Sport, Off) and launch control: the driver's choice, kept between runs and rigs.
+  _aids(veh) { veh.aidMode = Math.max(0, Math.min(2, this.settings.aids | 0)); veh.launchOn = !this.settings.launchOff; }
+  cycleAids() { const m = (this.veh.aidMode + 1) % 3; this.settings.aids = m; this._aids(this.veh); if (this.app && this.app.persist) this.app.persist(); this.hud.say("Traction control " + AID_MODES[m].name.toLowerCase() + ". " + AID_MODES[m].tip, 3.5); this.hud.sync(); }
+  toggleLaunch() { const on = !this.veh.launchOn; this.settings.launchOff = !on; this._aids(this.veh); if (this.app && this.app.persist) this.app.persist(); this.hud.say(on ? "Launch control on. Hold the brake and the gas, then let go of the brake." : "Launch control off. The brake and the gas together is a burnout.", 3.5); this.hud.sync(); }
+  // Drafting (js/road.js): how deep each rig driven on this screen is in the wake of another.
+  _draft(dt) {
+    const all = [this.veh], mine = [this.veh];
+    if (this.race && this.race.cars) for (const r of this.race.cars) { if (r.veh) { all.push(r.veh); mine.push(r.veh); } }
+    if (this.convoy && this.convoy.veh) { all.push(this.convoy.veh); if (!this.convoy.remote) mine.push(this.convoy.veh); }
+    if (this.remotes) for (const r of this.remotes.values()) if (r && r.veh) all.push(r.veh);
+    for (const a of mine) { let d = 0; if (all.length > 1) for (const b of all) if (b !== a) d = Math.max(d, draftOf(a, b)); a.draft += (d - a.draft) * Math.min(1, dt * 4); }
+    if (this.veh.draft > 0.45 && !this._draftSaid) { this._draftSaid = true; this.hud.say("In the draft: less air to push, and less on the wings.", 3); }
+  }
   nextCamera() { this.cam = (this.cam + 1) % 4; this.orbit = 0; this.camPitch = 0; }
 
   _key(code) {
     if (code === "Escape" || code === "KeyP") return this.togglePause();
     if (this.paused) return;
     const m = { Digit1: () => this.setTC("2H"), Digit2: () => this.setTC("4H"), Digit3: () => this.setTC("4L"), KeyT: () => this.cyclePressure(), KeyF: () => this.toggleLock("front"), KeyR: () => this.toggleLock("rear"),
-      KeyQ: () => !this.play && this.toggleRearSteer && this.toggleRearSteer(), KeyE: () => this.ejectPod(), Digit0: () => this.toggleNight(), KeyG: () => this.useGear("nitrous"), KeyL: () => this.jumpToConvoy(), KeyO: () => this.skipAhead(), KeyB: () => this.toggleSway(), KeyN: () => this.toggleTurnAssist(), KeyK: () => this.toggleCrawl(), BracketLeft: () => this.setCrawlSpeed(this.veh.crawlSpeed - 1), BracketRight: () => this.setCrawlSpeed(this.veh.crawlSpeed + 1), KeyM: () => this.cycleMode(), KeyC: () => this.nextCamera(), KeyG: () => this.hud.showDash(), KeyX: () => this.useGear("winch"), KeyZ: () => this.useGear("winch-pull"), KeyJ: () => this.toggleConvoy(), KeyU: () => this.toggleStrap(), KeyV: () => this.useGear("traction-boards"), KeyH: () => this.useGear("shovel"), Backspace: () => this.reset(), KeyY: () => this.retry(), KeyI: () => this.hud.shifter.toggle(), Period: () => this.hud.shifter.by(1), Comma: () => this.hud.shifter.by(-1) };
+      KeyQ: () => !this.play && this.toggleRearSteer && this.toggleRearSteer(), KeyE: () => this.ejectPod(), Digit0: () => this.toggleNight(), Digit4: () => this.cycleAids(), Digit5: () => this.toggleLaunch(), KeyG: () => this.useGear("nitrous"), KeyL: () => this.jumpToConvoy(), KeyO: () => this.skipAhead(), KeyB: () => this.toggleSway(), KeyN: () => this.toggleTurnAssist(), KeyK: () => this.toggleCrawl(), BracketLeft: () => this.setCrawlSpeed(this.veh.crawlSpeed - 1), BracketRight: () => this.setCrawlSpeed(this.veh.crawlSpeed + 1), KeyM: () => this.cycleMode(), KeyC: () => this.nextCamera(), KeyG: () => this.hud.showDash(), KeyX: () => this.useGear("winch"), KeyZ: () => this.useGear("winch-pull"), KeyJ: () => this.toggleConvoy(), KeyU: () => this.toggleStrap(), KeyV: () => this.useGear("traction-boards"), KeyH: () => this.useGear("shovel"), Backspace: () => this.reset(), KeyY: () => this.retry(), KeyI: () => this.hud.shifter.toggle(), Period: () => this.hud.shifter.by(1), Comma: () => this.hud.shifter.by(-1) };
     if (m[code]) m[code]();
   }
 
@@ -943,12 +967,38 @@ export class Game {
     this.view.light.time.value = performance.now() / 1000;
     { const L = this.view.light, fx = v.m[6], fz = v.m[8], fl = Math.hypot(fx, fz) || 1; L.rig.value.set(v.p[0], v.p[1], v.p[2], 0); L.rigBox.value.set(fz / fl, -fx / fl, v.halfTrack + 0.45, v.L * 0.5 + 0.95); }      // the shade the ground wears under the rig
     this.sky.follow(v.p, c); if (this.fall) this.fall.update(dt, c); this.night.update();
+    { const s = this.hill.update(dt, v.p[0], v.p[2], this.night.on); if (!this.night.on) this.sky.sun.intensity = this.sky.sunFull * (0.38 + 0.62 * s); }      // the rig in the shade of a hill: the sun lamp dims, so it and everything near it are in that shade      // (in a hill's shade the sky still lights from the sun's side: a little of it stays, so the ground is not flat and black)
     const flyby = this.drone > 0;
     this.markers.update(flyby ? this.droneA - 3 : this.s, true);   // the orange line down the trail shows for everyone, with or without a spotter
     if (this.spotter) this.spotter.update(dt, v, this.s, this.world.obstacles[this.obNext] || this.world.obstacles[this.world.obstacles.length - 1]);
     this.recovery.update(v, this.world);
     { const c = this.convoy, W = c && !c.remote && !c.isJob && c.veh.winch; if (W && !this.line2) this.line2 = new Recovery(this.scene); if (this.line2) this.line2.update({ winch: W || null }, NO_BOARDS); }      // the convoy rig's own winch line
     this.model.view?.(this.renderer,this.scene,this.camera,this.settings.quality); for (const c of this.net ? this.remotes.values() : this.convoy ? [this.convoy] : []) c?.model.view?.(this.renderer,this.scene,this.camera,this.settings.quality);
+    if (this.post) {
+      // the air: mist in the valleys when the sun is low or the weather is in (none on flat country), shafts of light
+      // from a low sun, and the edges of the picture streaking past 55 mph (not for someone who asked for less motion)
+      const fx = this.post.fx, h = this.hill, el = this.sky.sunDir.y, W = this.sky.weather, sp = Math.hypot(v.v[0], v.v[1], v.v[2]);
+      const lie = h.done ? Math.max(0, Math.min(1, (h.relief - 50) / 150)) : 0;
+      fx.floor = h.floor || 0; fx.mist = lie * (W && (W.rain || W.snow) ? 1 : this.night.on ? 0.5 : 0.3 + 0.7 * Math.max(0, Math.min(1, (0.62 - el) / 0.35)));
+      fx.shafts = this.night.on || (W && W.cloud >= 1) ? 0 : 0.25 + 0.5 * Math.max(0, Math.min(1, (0.7 - el) / 0.4));
+      const want = CALM ? 0 : Math.max(0, Math.min(1, (sp - 25) / 35)); fx.speed += (want - fx.speed) * Math.min(1, dt * 3);
+    }
+    if (this.reflect) {
+      // true reflections (High): mirrored in the nearest pool, or in the ground under the rig when it is puddles and wet road
+      // that shine; not drawn at all on a dry stretch
+      const W = this.sky.weather, x = v.p[0], z = v.p[2]; let lvl = null, best = 140;
+      // only a pool that is on screen, and near enough for its size to show a reflection (a 5 m puddle 100 m off is a few pixels)
+      const fr = this._reflFr || (this._reflFr = { f: new THREE.Frustum(), m: new THREE.Matrix4(), s: new THREE.Sphere() });
+      fr.f.setFromProjectionMatrix(fr.m.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));
+      for (const p of this.world.waters) {
+        const R = Math.max(p.rx, p.rz), d = Math.hypot(p.x - x, p.z - z) - R;
+        if (d >= best || d > Math.max(40, Math.min(140, 25 + 6 * R))) continue;
+        fr.s.center.set(p.x, p.level, p.z); fr.s.radius = R;
+        if (fr.f.intersectsSphere(fr.s)) { best = d; lvl = p.level; }
+      }
+      if (lvl === null && ((W && W.rain) || this.world.surface(x, z) === MUD)) lvl = this.world.ground(x, z);
+      if (lvl === null) this.reflect.off(); else this.reflect.render(this.scene, this.camera, lvl, this.water.meshes);
+    }
     if (this.post) this.post.render(this.scene, this.camera); else this.renderer.render(this.scene, this.camera);
   }
   dispose() {
@@ -958,7 +1008,7 @@ export class Game {
     this.running = false; if (this.gadgets) this.gadgets.dispose(); if (this.alive) this.alive.dispose();
     const c = this.app.canvas; c.removeEventListener("pointerdown", this._pd); c.removeEventListener("pointermove", this._pm); c.removeEventListener("pointerup", this._pu); c.removeEventListener("pointercancel", this._pu); c.removeEventListener("wheel", this._wh);
     this.gone = true; for (const r of this.remotes.values()) if (r) r.dispose(); this.remotes.clear(); if (this.net) { this.net.onJoined = this.net.onLeft = this.net.onState = this.net.onEvent = this.net.onLink = this.net.onRoster = null; this.convoy = null; }
-    for (const k of ["night", "post", "jobs", "race", "convoy", "model", "view", "forest", "rocks", "water", "tracks", "fall", "markers", "track", "city", "drag", "arena", "play", "spotter", "droneModel", "parts", "recovery", "line2", "sky", "hud"]) if (this[k]) this[k].dispose();
+    for (const k of ["night", "hill", "reflect", "post", "jobs", "race", "convoy", "model", "view", "grass", "forest", "rocks", "water", "tracks", "fall", "markers", "track", "city", "drag", "arena", "play", "spotter", "droneModel", "parts", "recovery", "line2", "sky", "hud"]) if (this[k]) this[k].dispose();
     if (this.scene) this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); });
     this.sound.update({ rpm: 0, load: 0, stalled: 1, wheels: [], fwdSpeed: 0 }, true);
   }

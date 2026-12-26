@@ -1,4 +1,5 @@
 // The driving screen's controls and readouts: the rig's dashboard (dash.js), gear keys, gauges, touch pedals.
+import { AID_MODES } from "./road.js";
 import { SURFACES } from "./surfaces.js";
 import { GEAR_BY_ID } from "./rigs.js";
 import { buildDash } from "./dash.js";
@@ -71,6 +72,8 @@ export class Hud {
     this.tires = $("div", "tires"); this.tires.setAttribute("role", "img");
     this.tireEls = [0, 1, 2, 3].map(() => { const t = $("i"); this.tires.append(t); return t; });
     this.axF = $("u", "ax f"); this.axR = $("u", "ax r"); this.tires.append(this.axF, this.axR);
+    // the anti-lock lamp: it lights in the middle of the tyre readout while the brakes are being let off a sliding tyre
+    this.abs = $("b", "abs", "ABS"); this.abs.setAttribute("aria-hidden", "true"); this.tires.append(this.abs);
     this.ground = $("div", "ground");
     const sp = $("div", "spd"); sp.append(this.speed, this.unit);
     tele.append(sp, this.range, this.tires, this.tilt, this.ground);
@@ -105,6 +108,10 @@ export class Hud {
     const man = this.act.manual = game.veh.ev ? null : key("Manual", "Shift the gears yourself: the shifter comes on screen. The clutch works itself.", "I"); if (man) { man.onclick = () => this.shifter.toggle(); acts.prepend(man); }      // first in the row, so it is always in reach on a phone
     // night is something the driver switches on, never something that happens by itself
     const nt = this.act.night = key("Night", "Switch between day and night. At night the rig's lights are what you see by.", "0"); nt.onclick = () => game.toggleNight(); nt.hidden = !!game.arena; acts.append(nt);      // the arena has its own lights and picks its own hour
+    // Traction control (On, Sport, Off; stability control goes with it, anti-lock brakes do not) and launch control: the
+    // owner asked for both here with the gear keys, not on the rig's dashboard.
+    const tcs = this.act.aids = key("TC · On", "", "4"); tcs.onclick = () => game.cycleAids(); acts.append(tcs);
+    const lc = this.act.launch = key("Launch", "", "5"); lc.onclick = () => game.toggleLaunch(); acts.append(lc);
     // Camera sits right after Manual: on a phone the row slides, and a key at its far end goes out of sight whenever
     // another appears (Retry obstacle, at an obstacle: just when the driver wants to look at the rig behind)
     const cam = this.act.camera = key("Camera", "Change the view", "C"); cam.onclick = () => game.nextCamera(); if (man) man.after(cam); else acts.prepend(cam);
@@ -170,6 +177,8 @@ export class Hud {
       this.act.winch.setAttribute("aria-pressed", !!v.winch || g.aim); this.act.winch.firstChild.textContent = v.winch ? "Unhook" : g.aim ? "Cancel" : "Winch";
       this.act.pull.hidden = this.act.dbl.hidden = !v.winch; this.act.dbl.setAttribute("aria-pressed", !!(v.winch && v.winch.double)); this.act.pull.setAttribute("aria-pressed", !!(v.winch && v.winch.auto));
     }
+    { const m = AID_MODES[v.aidMode] || AID_MODES[0], b = this.act.aids; b.firstChild.textContent = "TC · " + m.name; b.title = "Traction control: " + m.name + ". " + m.tip + " (4)"; b.setAttribute("aria-label", "Traction control, " + m.name + ". Press to change."); b.setAttribute("aria-pressed", v.aidMode !== 2); b.classList.toggle("half", v.aidMode === 1);
+      const l = this.act.launch; l.setAttribute("aria-pressed", !!v.launchOn); l.title = (v.launchOn ? "Launch control is on: hold the brake and the gas, then let go of the brake." : "Launch control is off: the brake and the gas together is a burnout.") + " (5)"; }
     if (this.act.night && g.night) { this.act.night.setAttribute("aria-pressed", g.night.on); this.act.night.firstChild.textContent = g.night.on ? "Day" : "Night"; }
     // recovery jobs: the Strap key is there while the stuck rig is in reach
     if (g.jobs) { const c = g.jobs.c, on = !!(c && (c.strap || (g.jobs.reach && !c.free))); this.act.strap.hidden = !on; this.act.strap.firstChild.textContent = c && c.strap ? "Strap off" : "Strap"; this.act.strap.setAttribute("aria-pressed", !!(c && c.strap)); }
@@ -201,6 +210,7 @@ export class Hud {
   frame(dt) {
     // a rig that can fly has a steering pad that also goes up and down; its down half lights once the rig is in the air
     { const G = this.g.gadgets, air = !!(G && G.canFly), fl = air && G.flying; if (this.pad && air !== this._air) { this._air = air; this.pad.classList.toggle("air", air); if (!air) this.g.input.touch.climb = 0; } if (this.pad && fl !== this._fl) { this._fl = fl; this.pad.classList.toggle("flying", fl); } }
+    if ((this._fitN = (this._fitN || 0) + 1) % 6 === 0) this.fit();
     { const v = this.g.veh; const a = v.kit.swayAuto || v.kit.rlAuto ? (v.sway ? 1 : 0) + (v.rearLock ? 2 : 0) : 0; if (a !== (this._autoLamps || 0)) { this._autoLamps = a; this.dash.sync(); } }      // the AUTO sway lamp follows the suspension
     this.shifter.frame();
     // Nitrous key: the ring drains while the shot burns, then fills over the minute's wait with the seconds left under
@@ -247,8 +257,30 @@ export class Hud {
     }
     this.tires.setAttribute("aria-label", label);
     this.axF.classList.toggle("on", v.frontLock); this.axR.classList.toggle("on", v.rearLock);
+    { const on = !!v.absOn; if (on !== this._absOn) { this._absOn = on; this.abs.classList.toggle("on", on); } }
     const sf = v.wheels.find(w => w.contact); this.ground.textContent = sf ? SURFACES[sf.surf].name + (v.wade > 0.15 ? " · water " + Math.round(v.wade * (km ? 100 : 39.4)) + (km ? " cm" : " in") : "") : v.man && v.man.hover ? "Flying · " + (km ? Math.round(v.man.alt) + " m" : Math.round(v.man.alt * 3.281) + " ft") : "Airborne";
     if (this.hintT > 0) { this.hintT -= dt; if (this.hintT <= 0) this.hint.classList.remove("show"); }
+  }
+  // Keep the controls off each other when there is not the room for all of them at full size. Every gear and gadget key
+  // is shown, in as many rows as it takes, so a short screen with everything open can ask for more height than it has.
+  // This tries the driving screen at full size, then tightened one step at a time (css/app.css, "when the controls do not
+  // fit"), and keeps the first that fits. It runs again only when something that changes the layout has changed.
+  fit(force) {
+    const r = this.root; if (r.hidden || !this.msg) return;
+    let open = 0; for (const m of this.msg.children) if (!m.hidden && (m === this.hint ? m.classList.contains("show") && m.textContent.length : m.offsetWidth)) open += m === this.hint ? m.textContent.length : 1000;
+    const pan = this.right.querySelector(".gadgets"), sig = innerWidth + "x" + innerHeight + r.className + this.acts.querySelectorAll(".key:not([hidden])").length + (pan && !pan.hidden ? "g" : "") + open;
+    if (!force && sig === this._sig) return; this._sig = sig;
+    for (let t = 0; t <= 3; t++) { if (t) r.dataset.tight = t; else delete r.dataset.tight; if (this._fits()) break; }
+  }
+  _fits() {
+    const r = this.root, hit = (a, b) => a.width > 0 && b.width > 0 && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+    // an upright phone: full rows under the top row, with a row of free view between them. No free row, no fit.
+    if (getComputedStyle(this.left).display === "contents") return parseFloat(getComputedStyle(r).gridTemplateRows.split(" ")[1]) >= 1;
+    // otherwise two stacks: neither may reach the top row or the other, and no message may lie on one
+    const top = this.top.getBoundingClientRect(), l = this.left.getBoundingClientRect(), rt = this.right.getBoundingClientRect();
+    if ((l.height > 0 && l.top < top.bottom + 2) || (rt.height > 0 && rt.top < top.bottom + 2) || hit(l, rt)) return false;
+    for (const m of this.msg.children) { if (m.hidden || (m === this.hint && !m.classList.contains("show"))) continue; const b = m.getBoundingClientRect(); if (hit(b, l) || hit(b, rt)) return false; }
+    return true;
   }
   say(text, secs = 4) {
     if (!text) return;
