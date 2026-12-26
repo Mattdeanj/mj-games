@@ -2817,7 +2817,7 @@ left alone, and a rig with its own gear cards and mods for each rival and for th
 On a rig that can fly (the Roadster, the time machine, any rig with the Thrusters card: `gadgets.canFly`) the steering
 also goes up and down. Up on the ground, pushed firmly and held a quarter of a second, takes off, so the Fly key is
 not needed; in the air up and down climb and descend (`input.climb`, which moves `man.alt` in `js/physics.js` between
-`FLY_ALT`'s floor and ceiling at `FLY_RATE`); held down at the floor it sets down (`Gadgets.steerFly`). Down does
+`FLY_ALT`'s floor and no ceiling, at `FLY_RATE`; the owner: "I don't want to put a ceiling on the flying"); held down at the floor it sets down (`Gadgets.steerFly`). Down does
 nothing on the ground. A rig that cannot fly has none of this.
 - Touch: the steering pad is tall on these rigs (`.steer.air`) and the knob slides both ways; the down arrow lights
   once flying. Up and down are measured from where the thumb landed, with a still band, so steering does not climb.

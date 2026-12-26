@@ -1,5 +1,5 @@
-// node tests/fly.mjs : a flying rig climbs and descends on the steering, holds the height it is left at, stays under
-// its ceiling and over its floor, and sets down softly from any height. Prints "Fly check passed."
+// node tests/fly.mjs : a flying rig climbs and descends on the steering, holds the height it is left at, has no
+// ceiling, stays over its floor, and sets down softly from any height. Prints "Fly check passed."
 import { loadWorld, makeRig } from "./harness.mjs";
 const { FLY_ALT, FLY_RATE } = await import("../js/physics.js");
 const w = await loadWorld("t34"); let fail = 0;
@@ -12,16 +12,17 @@ for (const [rig, gear] of [["tesla-roadster", []], ["delorean", []], ["jeep-wran
   run(3, 1); run(2, 0); const a1 = alt(), want = FLY_ALT[2] + 3 * FLY_RATE[0]; if (Math.abs(a1 - want) > 1.5) bad(rig, "after 3 s of climb it is at " + a1.toFixed(1) + " m, not " + want.toFixed(1));
   run(3, 0); const a2 = alt(); if (Math.abs(a2 - a1) > 0.5) bad(rig, "does not hold its height: " + a1.toFixed(1) + " then " + a2.toFixed(1));
   run(2, -0.5); run(2, 0); const a3 = alt(); if (!(a3 < a2 - 4 && a3 > a2 - 8)) bad(rig, "half stick down for 2 s went from " + a2.toFixed(1) + " to " + a3.toFixed(1));
-  run(14, 1); run(2, 0); const top = alt(); if (Math.abs(top - FLY_ALT[1]) > 1.5) bad(rig, "ceiling: at " + top.toFixed(1) + " m, not " + FLY_ALT[1]);
-  if (v.upY < 0.97) bad(rig, "not level at the ceiling");
+  // no ceiling: it climbs for as long as the stick is held
+  run(60, 1); run(2, 0); const top = alt(); if (top < a3 + 60 * FLY_RATE[0] - 3) bad(rig, "a minute of climb reached only " + top.toFixed(0) + " m");
+  if (v.upY < 0.97) bad(rig, "not level up high");
   // all the way down on the stick: to the floor, and no lower
-  run(16, -1); run(2, 0); const low = alt(); if (Math.abs(low - FLY_ALT[0]) > 0.5) bad(rig, "floor: at " + low.toFixed(1) + " m, not " + FLY_ALT[0]);
+  run(80, -1); run(2, 0); const low = alt(); if (Math.abs(low - FLY_ALT[0]) > 0.5) bad(rig, "floor: at " + low.toFixed(1) + " m, not " + FLY_ALT[0]);
   if (v.wheels.some(x => x.contact) && !v.rig.hover) bad(rig, "touches the ground at the floor");
   // set down from the ceiling (the Fly key pressed up there)
-  run(14, 1); v.man = { t: 1, land: true }; inp.climb = 0; let hit = 0, t = 0;
-  while (v.man && t < 40) { const vy = v.v[1]; v.step(1 / 60, inp); t += 1 / 60; if (!hit && v.wheels.some(x => x.contact)) hit = -vy; }
+  run(120, 1); const from = alt(); v.man = { t: 1, land: true }; inp.climb = 0; let hit = 0, t = 0;
+  while (v.man && t < 90) { const vy = v.v[1]; v.step(1 / 60, inp); t += 1 / 60; if (!hit && v.wheels.some(x => x.contact)) hit = -vy; }
   if (v.man) bad(rig, "never set down"); else if (hit > 4.5) bad(rig, "came down at " + hit.toFixed(1) + " m/s"); else if (v.upY < 0.9) bad(rig, "not on its wheels after landing");
   run(2, 0); if (alt() > 1) bad(rig, "still off the ground after landing");
-  console.log("ok   " + rig.padEnd(18) + " hover " + a0.toFixed(1) + " m, climbed to " + a1.toFixed(1) + ", ceiling " + top.toFixed(1) + ", floor " + low.toFixed(1) + ", set down from the ceiling in " + t.toFixed(1) + " s at " + hit.toFixed(1) + " m/s");
+  console.log("ok   " + rig.padEnd(18) + " hover " + a0.toFixed(1) + " m, climbed to " + a1.toFixed(1) + ", a minute up " + top.toFixed(0) + ", floor " + low.toFixed(1) + ", set down from " + from.toFixed(0) + " m in " + t.toFixed(1) + " s at " + hit.toFixed(1) + " m/s");
 }
 console.log(fail ? fail + " failed." : "Fly check passed."); process.exit(fail ? 1 : 0);
