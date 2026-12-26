@@ -2174,6 +2174,139 @@ A circuit through a town, so it needed things the two country circuits do not: `
   road; Le Mans in the GT3 RS still laps clean.
 - Not there: grandstands, the pit building and pit lane, the chapel, kerbs as the real ones are, the real street
   widths, traffic furniture. Building looks are the circuits' plain windowed blocks. Not seen on a real phone.
+## Transfăgărășan (trail `k6`; owner, 2026-12-25: "I'd rather do Transfăgărășan")
+
+Romania's DN7C over the Făgăraș mountains, as a road to drive from end to end: 29.8 km (18.5 miles) from the Bâlea valley
+up the north side past Bâlea Cascadă, the hairpins under Bâlea Lac, through the summit tunnel and down the Capra valley
+to Piscu Negru. It is listed under More with the circuits, but it is a public road, not a lap: `road` and `open` in
+`tracks.json` (the bake calls it a mountain road; `meta.paved.loop` is false, `meta.paved.road` true).
+
+- **The line** (`tools/rig-hero/transfagarasan.py`, which writes the `k6` entry): OpenStreetMap's ways with ref DN7C
+  joined north to south. The same file takes the named places (`PARTS`: all the map's own except "Bâlea hairpins" and
+  "Bâlea valley", which are mine), the stretches the map marks as tunnel or covered, the lakes, the buildings within
+  170 m and the cable car from Bâlea Cascadă to Bâlea Lac.
+- **Heights** are the open elevation tiles, about 30 m detail here. On a mountainside that puts a hand-drawn line on
+  the leg above or below wherever the road doubles back, so `pass` makes the bake fit the nearest profile that climbs
+  all the way to the top and falls all the way down, eases it over 60 m and holds it to 9.5% (`max_grade`): 977 m of
+  climb, top at 2,052 m (the pass is 2,042 m on the map). The bends and the climb are real; the cuttings and banks
+  beside the road are the bake's, not surveyed.
+- **The summit tunnel is bored through the mountain.** A covered stretch with more than 7 m of ground over it keeps
+  the mountain's own shape; the road runs in a slot 21 m wide (wide enough that the lining hides the slot's sides even
+  where the ground is drawn at 4 m steps). `meta.paved.bores` holds five heights across at each path point, and
+  `Track._lid` lays the mountain's surface back over the slot as the ground itself (`TerrainView.shadeAs`) with a rock
+  face round each mouth. The coarse ground has no slot (`nat_tiles` in the bake), so the roof is only shown within
+  760 m. `World._boreY` gives the road's height in a bore while the close-up ground is still loading, so nothing is set
+  down on top of the mountain. Four stretches are bored (the 895 m Bâlea tunnel and three short ones); the other
+  thirteen (snow sheds, short cuttings) are linings standing in an open cutting. Linings are `Track._tunnel`, as at Monaco.
+- **Barriers** (`meta.paved.rails`, one digit per path point: 1 left, 2 right): only on a side where the land 12 m out
+  lies more than 2 m below the road, and both sides under cover. `Game._rails` holds a rig only where there is one.
+  A rule, not the real barriers.
+- **Hairpins and loading**: a square of ground here is passed by several legs of the road. For a `road` the bake sorts
+  squares by the first leg that needs them and writes every stretch that passes a pack (`ss`); `World.want` reads it.
+- **Tree line** (`treeline`: 1,600 to 1,780 m, a round figure for these mountains, not mapped): no forest above it,
+  grass where the satellite sees growth, and the far ground is grass without painted woods (`_coarseColor`).
+- **Lacul Bâlea** and three small lakes: the mapped shore, level water (`Track._lakes`), the bed 1.6 m under it. Driving
+  in gets no wading physics. **Cabins**: the map's footprints, heights by rule, with the circuits' windowed walls
+  (`Track._side`). **Cable car**: the mapped line and pylons; pylon height, rope sag and the two cabins are a rule.
+- No kerbs, no start line; a dashed centre line. No traffic.
+- Rebuild: `RH_CACHE=~/rh-data python3 tools/rig-hero/transfagarasan.py && RH_CACHE=~/rh-data python3 tools/rig-hero/bake.py k6 &&
+  node tools/rig-hero/catalog.mjs` (pip: `shapely` too).
+- Check: `node client/games/rig-hero/tests/lap.mjs k6 jeep-wrangler-jl 5 lap 2600` drives it end to end (the last figure is
+  the seconds allowed): 25 min 50 s, never off the road, 59 barrier touches by a simple driver.
+- Not right: the waterfalls (Cascada Bâlea, Cascada Capra) are names only; the viaducts are banks, not bridges; the
+  snow sheds are closed boxes, not open-sided; buildings look like the circuits' blocks; a rig that leaves the road
+  beside a shed can end up outside its barrier (Back to trail); the lakes are not solid water; not seen on a real phone.
+
+### Graphics pass and the map (owner, 2026-12-25: "We need the improved graphics now", with two photos; and "you don't have a map like we did for the playground and cities to fast travel places. Make sure you add that here and on similar builds in the future")
+
+- **Standing rule: every new place (a road, a city, a track, a playground) ships with the fast-travel map.** For a
+  road that is `js/road-map.js` (`RoadMap`), made by `game.js` for any trail whose `paved.road` is set: the Map key
+  in the rig controls (Q on a keyboard) shows the trail's satellite picture with the road drawn on it, a dot and a
+  name where each named stretch begins, the lakes and the rig. A tap on a dot goes to the start of that stretch; a tap
+  anywhere near the road goes to the nearest point of the road. The ground there is fetched first (`world.want`), a
+  jump forward marks the run as skipped (no time), and `secNext` is set so the stretch names carry on from there.
+- **The picture is graded, and the ground takes its colour straight from it.** The only clear Sentinel pass is late
+  August: brown, and deep in shadow. Its near-infrared reads full everywhere (NDVI 0.999), so greenness is measured
+  from the picture's own colours (excess green). `summer` in the trail's entry makes the bake repaint the picture:
+  growth goes meadow green, bare ground and faces too steep to hold turf go streaked grey rock, the woods below the
+  tree line stay dark, and above 1,950 m the north-facing hollows keep old snow (placed by rule, not seen). The game
+  then mixes 85% of that picture into the ground colour (`direct` in the palette, `terrain-view.js`) instead of only
+  tinting by it, near and far. Old snow is also the SNOW surface in the near ground, but never within 30 m of the road.
+- `crags` (metres) adds ridged noise to the coarse ground's heights away from the road, so the 30 m survey's round
+  hills get ribs. It does not touch the ground within 60 m of the road.
+- **The road**: pale sun-bleached asphalt; where the first build had steel rails there is now a stone parapet 0.75 m
+  high whose outer face runs 3.4 m down the bank as the retaining wall (`stone` in `track.js`). The barrier the rig
+  hits is where it was (`_rails`), so nothing about the driving changed.
+- **Bâlea Lac**: the mapped buildings are cabins with pale walls on a stone foot and steep red roofs (`_side`, when
+  the trail is a road); the lake is the teal of the photo.
+- **Streams** (owner, 2026-12-25: "Go ahead and build all that stuff now"): `transfagarasan.py` takes every mapped
+  stream and river within 500 m of the road (`streams`); the bake keeps the stretches clear of the road's banks and
+  writes a point every 1.5 m with the ground's height (`paved.streams`); `Track._streams` lays a soft-edged ribbon
+  of water down each, teal where it runs quietly, whiter where it runs steep, with a picture that slides downstream
+  (still under `prefers-reduced-motion`). Looks only: there is no wading.
+- **The two named waterfalls** (owner, same day, of the first try: "Double check your waterfall, looks a little off").
+  The first try only whitened the steepest stretch of a stream: a flat white board on a slope, and not where the
+  map puts Cascada Bâlea. Now the mapped waterfall nodes are used (`falls`): at each, the bake gathers the stream's
+  drop over 80 m into one rock step (`fall_shift`: 34 m at Cascada Bâlea, 39 m at Cascada Capra; the real Bâlea
+  fall is 60 m), moved up the stream where needed to stand 55 m clear of the road, and paints the step as wet rock.
+  `Track._falls` hangs three ragged veils of falling water over it, narrow at the lip and spreading as they drop,
+  with a foam pool and standing spray at the foot. The step is a rule: the 30 m survey shows only a slope there.
+  The water lies a hand's breadth off the rock (owner: "This one appears to float above rock": the first veils
+  leaned up to 6 m out, and their heights came from `natural()`, which by then counted the step twice). Anything
+  laid on the ground after the tiles are made (streams, falls, bridge walls) is measured with `ground_at`, the
+  finished close-up ground. A stream's ribbon stops short of a fall's lip and starts again below its pool.
+  Seen from far off, on the coarse ground, the step is a slope and the lower half of the water is hidden by it.
+- **Viaducts**: the map's bridges on DN7C (`bridge`, 28 on this stretch). The 30 m survey cannot see the gully under
+  a bridge, so the bake cuts one by rule: down to 6 m under the deck mid-span, fading out 45 m either side of the
+  road (`gully`). The bank under the deck stands as a wall, both sides get a parapet, and `Track._spans` faces each
+  side that has a drop with a painted stone arcade (`paved.spans`: the gully floor's height each side). A mapped
+  bridge where the land stands above the road is left as plain road (20 of the 28 are built). The deck is still
+  solid ground: nothing drives under it.
+- **Boulders** (`boulders` in the entry, the number tried): the game's ordinary solid rocks, scattered beside the
+  road by rule, thick on bare rock and scree, a few in the high meadows and woods, none within 4.5 m of the road's
+  edge on any leg, under cover, on a bridge or by a building (2,732 placed).
+- Not done: people and parked cars at the top, spray at the falls, snow sheds as open galleries. The crag faces
+  are colour, coarse shape and boulders: there are no modelled cliffs.
+
+## Pikes Peak, race day (trail `k7`; owner, 2026-12-25: "let's go ahead and do Pikes Peak as it's set up on race day")
+
+The Pikes Peak Highway as the hill climb uses it: from the start line at Mile 7 (9,390 ft) to the summit (14,115 ft).
+The real course is 12.42 miles with 156 turns; ours measures 12.45 miles, starts at 9,385 ft and finishes at 14,097 ft.
+It is listed under More, difficulty 4, with 230 m of pit road below the start line and a short run-out past the finish.
+
+- **The line** (`tools/rig-hero/pikes-peak.py`, which writes the `k7` entry): OpenStreetMap's ways named "Pikes Peak
+  Highway", walked from the toll road to the summit. The same file takes the lakes, the three mapped buildings (Glen
+  Cove's two and the Summit Visitor Center), eight car parks, the map's mile markers and the cog railway's last stretch.
+- **The road's height** is surveyed, not smoothed from coarse tiles: `survey` in `tracks.json` makes the bake follow the
+  USGS 1 m lidar along the centre line (all of this trail is covered). Grades: 7.1% mean, 16.5% at most.
+- **The ground's colour** is the Sentinel-2 summer picture (29 July 2024) used directly (`picture`), so it goes from
+  forest to tundra to bare granite where the mountain does. Tree line 3,480 to 3,650 m.
+- **The names** (`PARTS`): the organisers' course reference points in their published order. Those the map also names
+  are placed from the map; the rest are placed by the road's shape or in order between their neighbours, and the file
+  says which is which. The start line is placed to within about 100 m.
+- **Race day** (`js/raceday.js`, data in `meta.paved.raceday`): built a 100 m stretch at a time once the ground is in,
+  and taken out again when it is 900 m behind. From the organisers' spectator guides: the pits and paddock below the
+  start line, a big screen there, portable toilets, metal crowd fencing, hay bales, and the seven spectator areas
+  (Pits/Turn 1, 9 Mile, Halfway Picnic Grounds, Ski Area, Glen Cove, Cove Creek, Devils Playground). By rule: where each
+  canopy, car, person, fence panel and bale stands; bales go two high round the outside of every bend tighter than 38 m
+  that has a barrier; a marshal with a yellow flag and two cones stands at every reference point; mapped car parks are
+  full; the paved apron and finishers' cars between the road's end and the summit house. The arches' wording is ours.
+  The cars under the canopies are the city traffic models in race colours, not real race cars.
+- **Barriers** (`rails: "bends"`): steel guard rail only on the outside of bends under 70 m radius with a drop, and of
+  all bends under 38 m. Most of the real road has none either. The road has a double yellow centre line.
+- **The run** starts 4 m before the line (`meta.paved.start`) and ends at the summit arch (`meta.paved.finish`); the
+  result shows the course's length, not the whole road's. The Map key works as on any road, with every reference point.
+- **Fixed in the bake on the way**: trails without `summer` lost their colour picture altogether; Sentinel's offset is
+  now detected instead of assumed (greenness read 0.997 everywhere); the pit-lane name filter no longer drops real
+  place names with "Pit" in them on a road.
+- **Rebuild**: `RH_CACHE=~/rh-data python3 tools/rig-hero/pikes-peak.py && RH_CACHE=~/rh-data python3
+  tools/rig-hero/bake.py k7 && node tools/rig-hero/catalog.mjs` (the lidar index `idx1m.json` must be in the cache).
+- **Check**: `node tests/lap.mjs k7 jeep-wrangler-jl 5 lap 2600`: 20 min 6 s, top 68 mph, never off the road, no
+  barrier touches. The Transfăgărășan drives as before (72 touches before, 73 after).
+- **Not done**: opponents on the course (the race mode is separate work), crowd sound, timing splits by section, snow
+  banks, real race cars and sponsor banners, the cog railway below the top, grandstands. Car park edges are stepped.
+  Not seen on a real phone.
+
 ## Night wheeling (`js/night.js`; Matt, 2026-12-24: night "like something you decide to turn on", and one gear card, not three)
 
 - Night is the driver's switch: the Night key among the gear keys (0 on a keyboard), or the Playground's Go to list. Every
