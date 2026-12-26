@@ -1134,10 +1134,12 @@ and saves. A patch can carry vertex colours (`colour(s, y, side)`), which is how
 Grave Digger (`grave-digger`, under More): 10,000 lb, about 1,450 hp, 66 x 43 inch tyres and the 21.8:1 drive are from
 Edmunds' test of Grave Digger 20; torque, wheelbase (3.56 m), track (2.7 m), 26 in of travel and the heights are
 estimates. `rig.hNose` / `rig.hTail` give the body's end heights because its body ends inside its own tyres, and
-`rig.cg` its centre of gravity (1.18 m). The flanks' graveyard painting is made by `gravedigger-art.py`
-(`gravedigger-art.json`) and laid on as vertex colours, one picture per side so the name reads correctly on both. The
-headlamps are red (material Daylight). The engine entry has `blower: true`, so it has the supercharger whine.
-Rear steering and its arena are under "The freestyle arena". The body is a first pass (the same prompt as the other rigs I modelled will go to ChatGPT).
+`rig.cg` its centre of gravity (1.18 m). The engine retains its blower whine and the headlamps are red.
+The panel van uses separate wings, a tube cage and articulated `AxleF` and `AxleR` groups. Each link runs along local Y
+from its chassis pin to the moving axle pin. `gravedigger-art.mjs` draws the two flanks and flames into one embedded JPEG.
+Install the Rig detail kit dependencies together with `@resvg/resvg-js@2.6.2 jpeg-js@0.4.4` in `tools/rig-hero`.
+Run `node tools/rig-hero/gravedigger.mjs` at the repo root to bake shading, embed the painting and compress the GLB.
+Check the model budget, shared dirt mask and suspension pins with `node tests/models.mjs` from the game folder.
 
 ## The DeLorean time machine
 

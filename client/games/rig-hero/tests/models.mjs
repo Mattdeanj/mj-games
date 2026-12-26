@@ -107,6 +107,16 @@ for (const rig of RIGS) {
       scene.traverse((o) => { if (o.isMesh) triangles += o.geometry.index.count / 3; });
       assert.ok(bytes.length <= 1200000 && triangles <= 120000, "Roadster mobile budget");
     }
+    if (rig.id === "grave-digger") {
+      assert.ok(parser.json.extensionsRequired.includes("EXT_meshopt_compression"));
+      assert.ok(parser.json.images.every(i => i.bufferView != null && !i.uri));
+      assert.ok(finish.get("Mural").map && finish.get("Bonnet").map);
+      assert.ok(finish.get("Glass").transparent && finish.has("Trim") && finish.has("Gunmetal"));
+      let draws = 0, tris = 0;
+      scene.traverseVisible(o => { if (o.isMesh) { draws++; tris += o.geometry.index.count / 3; } });
+      assert.ok(draws <= 36 && tris <= 130000 && bytes.length <= 1500000, "monster truck budget");
+      for (const axis of axes) assert.ok(axis.children.some(o => o.material?.name === "Rubber"));
+    }
     // Probe the underside of the bumper faces and centre skid from below.
     scene.updateMatrixWorld();
     for (const [z, y] of [
@@ -139,6 +149,35 @@ for (const rig of RIGS) {
     veh.fwdSpeed = 5;
     model.sync({ brake: 1 });
     assert.ok(dirt.value > before);
+    if (rig.id === "grave-digger") {
+      for (const name of ["Mural", "Bonnet", "Trim"]) {
+        const sh = { uniforms: {}, vertexShader: "", fragmentShader: "" };
+        finish.get(name).onBeforeCompile(sh);
+        assert.equal(sh.uniforms.trailDirt, dirt);
+      }
+      // Check both hubs and all fourteen moving mounts under opposite articulation.
+      const check = () => {
+        model.root.updateMatrixWorld(true);
+        const out = [];
+        for (const [i, end] of ["F", "R"].entries()) {
+          const ax = model.root.getObjectByName("Axle" + end);
+          for (let j = 0; j < 2; j++) {
+            const w = veh.wheels[i * 2 + j];
+            const hub = ax.localToWorld(new T.Vector3((j - .5) * rig.track, 0, 0));
+            close(hub.distanceTo(new T.Vector3(w.cx, w.cy, w.cz)), 0);
+          }
+          for (const part of ax.parent.children.filter(m => m.name.startsWith("Link" + end))) {
+            out.push(part.position.clone(), ax.worldToLocal(part.localToWorld(new T.Vector3(0, 1, 0))));
+          }
+        }
+        assert.equal(out.length, 28);
+        return out;
+      };
+      const pins = check();
+      for (let i = 0; i < 4; i++) veh.wheels[i].cy = veh.r + (i === 0 || i === 3 ? -.33 : .33);
+      model.sync({ brake: 1 });
+      check().forEach((p, i) => close(p.distanceTo(pins[i]), 0));
+    }
     if (["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx", "mercedes-g-class"].includes(rig.id)) {
       assert.equal(!!model.root.getObjectByName("Front differential"), ["ford-bronco", "lexus-gx", "mercedes-g-class"].includes(rig.id));
       assert.ok(shader.uniforms.spray.value.x > 0);
