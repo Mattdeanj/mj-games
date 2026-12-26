@@ -2875,3 +2875,27 @@ Full lock let go, seconds until the turn is two thirds gone:
 | Wrangler, after | 0.6 | 0.6 | 0.6 |
 
 `node tests/release.mjs` checks every vehicle.
+
+## The convoy rig on a road (`_road` in `js/convoy.js`; hourly run 36, 2026-12-25)
+
+The convoy driver was written for trails: it never went over 20 mph and crawled for every bend. On the circuits, mountain roads and city streets it was left behind
+and set back near you every 200 to 300 m. On a road it now drives like traffic (`_onRoad`: on the paved route, or two tires on tarmac anywhere on a paved map or the
+Playground). On trails nothing changed. A Wrangler driven by the Medium racer for 3 km, a stock Bronco behind it (`>60 m`: share of the time):
+
+| | your pace | average gap, >60 m, set back: before | now |
+|---|---|---|---|
+| Transfăgărășan | 37 mph | 61 to 74 m, 48 to 64%, 14 times | 25 m, 0%, never |
+| Pikes Peak | 33 mph | the same range, 13 | 22 m, 0%, never |
+| Monaco | 35 mph | 12 | 27 m, 1%, never |
+| Nürburgring | 42 mph | 16 | 26 m, 0%, never |
+| Salt Lake City | 47 mph | 15 | 32 m, 0%, never |
+| Boston | 25 mph | 11 | 33 m, 5%, never |
+
+- Pace: yours, plus up to 14 m/s while it has ground to make up. The gap is 11 m and 0.7 s (`HEADWAY`). It can always stop short of you: brake hard from 60 mph and there are 7 m between the bumpers.
+- Bends: read from your own tracks (from the road when leading) as far ahead as it takes to brake for them, with 60% of the tires' grip and of the pull that lifts a wheel. After running wide it counts on less grip
+  for a while (`trust`). Where your line put a wheel over the edge, its own stays on the road.
+- City traffic that comes between you and it: it slows for that car and stops short of it.
+- Left behind anyway (a stock Bronco after a 911 driven hard: 3 times in 3 km), it is set down already rolling at your pace, and the distance that counts as left behind grows with your speed.
+- Leading works over the start line of a circuit; it was set back there every lap.
+- Not good yet: a stock FJ40 sent ahead up the Transfăgărășan has too little power to stay ahead of a Wrangler; Grave Digger puts a wheel off the road there about 3 s in 3 minutes.
+- Check: `node tests/convoy.mjs` ends with roads, a hard stop, a city car in the way and the start line.
