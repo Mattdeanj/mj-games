@@ -2826,3 +2826,7 @@ nothing on the ground. A rig that cannot fly has none of this.
 - Setting down from a height (`man.land`) lets the car fall only as fast as the thrusters can still stop.
 - Checks: `node client/games/rig-hero/tests/fly.mjs` ("Fly check passed.") and `tests/fly-ui.mjs` ("Fly controls check
   passed."); the taller pad is covered by `tests/hud-overlap.mjs`.
+- Take-off roll (owner, 2026-12-25: "when the Tesla or anything with thrusters equipped take off, let's have them do
+  that barrel roll trick. Just by default"): a thruster rig's flight starts with one whole roll (the Kickflip's turn,
+  set on the hover in `Gadgets.use("fly")`), which begins once the car is `FLY_ROLL_AT` clear of the ground, and then
+  it is a plain hover at `TAKEOFF_ROLL_ALT`. The time machine takes off without one. `tests/fly.mjs` checks the roll.

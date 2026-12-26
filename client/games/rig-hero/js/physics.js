@@ -1059,9 +1059,12 @@ export class Vehicle {
     w[0] = rx * wx + ux * wy + bx * wz; w[1] = ry * wx + uy * wy + by * wz; w[2] = rz * wx + uz * wy + bz * wz;
     if (mn) {
       // in flight the thrusters hold the car where the manoeuvre wants it: turning about one of its own axes, or level
-      const spin = !mn.hover && mn.axis != null && mn.ang < mn.total;
+      // A flight that begins with a roll (the take-off roll, js/gadgets.js) starts turning once the car is clear of the
+      // ground, and goes on as a plain hover when it has come round.
+      if (mn.hover && mn.axis != null && mn.t0 == null && p[1] - this.cgH - world.ground(p[0], p[2]) > FLY_ROLL_AT) mn.t0 = mn.t;
+      const spin = mn.axis != null && mn.ang < mn.total && (!mn.hover || mn.t0 != null);
       if (spin) {
-        const ts = Math.min(mn.t, mn.T), rate = Math.max(1.6, Math.PI / 2 * mn.total / mn.T * Math.sin(Math.PI * ts / mn.T)), a = mn.axis * 3, k = rate * mn.dir;
+        const ts = Math.min(mn.t - (mn.t0 || 0), mn.T), rate = Math.max(1.6, Math.PI / 2 * mn.total / mn.T * Math.sin(Math.PI * ts / mn.T)), a = mn.axis * 3, k = rate * mn.dir;
         mn.ang += rate * h; w[0] = m[a] * k; w[1] = m[a + 1] * k; w[2] = m[a + 2] * k;
       } else {
         let lx2 = -uz, lz2 = ux; const l = Math.hypot(lx2, lz2);
@@ -1161,6 +1164,7 @@ const TYRE_SAG = 0.022, TYRE_ZETA = 0.08, TYRE_SOFT = 0.45, TYRE_MAX = 5, TYRE_B
 const TYRE_LEAN = 0.16;                    // the lean (rise over run across the tread) a tyre takes up in its sidewalls: about 9 degrees
 const TYRE_WRAP0 = 0.012, TYRE_WRAP_AIR = 0.9, TYRE_WRAP = 0.6;   // how far the tread gives over an edge (m), what airing down adds (times the squash), and how far the tyre settles into what it wraps
 const PATCH_MIN = 0.85;                   // grip left with only one shoulder of the tread down
+export const FLY_ROLL_AT = 1.7;   // how far off the ground (m) the car must be before a take-off roll begins, so a corner does not catch
 export const FLY_ALT = [1.2, Infinity, 2.2], FLY_RATE = [7, 6];   // flying: the lowest the thrusters hold the car over the ground, the highest (none: the owner wants no ceiling) and where a flight starts (m); climb and descent at full stick (m/s)
 const J_MAX = 900, SPIN_EB = 0.1, SPIN_LOSS = 20;   // most engine flywheel the wheels can feel (kg m2), a shut throttle's drag on a spinning wheel (share of first-gear torque), and the tyre's own churning loss (N m per m/s)
 const TC_BITE_ROAD = 0.1;                 // the same on asphalt, where a tyre catches again at once

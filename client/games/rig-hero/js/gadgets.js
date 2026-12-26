@@ -5,6 +5,7 @@
 import * as THREE from "../vendor/three.module.min.js";
 import { FLY_ALT } from "./physics.js";
 
+const TAKEOFF_ROLL_ALT = 3.4;      // the height (m) a thruster rig climbs to as it takes off, which leaves room for its roll
 const FLY_PUSH = 0.6;      // how far up the steering must be pushed, of its travel, to take off (and down, to land)
 const MAT4 = new THREE.Matrix4(), FIRE_OUT = new THREE.Color(1, 0.36, 0.05), FIRE_IN = new THREE.Color(1, 0.85, 0.35);
 const FLAME = new THREE.ConeGeometry(0.26, 1.7, 7, 3, true).translate(0, 0.85, 0);
@@ -166,7 +167,10 @@ export class Gadgets {
       case "fly": {
         if (v.man && !v.man.hover) return;
         const on = !this.on.fly; this.set("fly", on); const how = "Gas and steering fly it. Use " + (g.input.pads && g.input.pads.connected ? "the stick" : g.hud.root.classList.contains("touch") ? "the steering pad" : "Page Up and Page Down") + " to climb and descend, and hold down at the bottom to land.";;
-        if (on) { v.man = { t: 0, hover: true, alt: FLY_ALT[2] }; this.boom(0.4); say(this.time ? "Where we're going, we don't need roads. " + how : "Thrusters holding. " + how, 4); } else v.man = { t: 1, land: true };
+        if (on) { v.man = { t: 0, hover: true, alt: FLY_ALT[2] };
+          // the thruster rigs take off with a barrel roll every time (the owner, 2026-12-25), then fly on as usual
+          if (!this.time) { Object.assign(v.man, { alt: TAKEOFF_ROLL_ALT, ang: 0, total: Math.PI * 2, T: 1.25, axis: 2, dir: 1 }); v.v[1] += 6; this.hiss(1.4); this.puff = 0.5; }
+          this.boom(0.4); say(this.time ? "Where we're going, we don't need roads. " + how : "Thrusters holding. " + how, 4); } else v.man = { t: 1, land: true };
         break;
       }
       case "jump": case "kick": case "back": case "spin": {
@@ -254,7 +258,7 @@ export class Gadgets {
       if (mn) {
         const up = mn.hover || v.v[1] < -1 || this.puff > 0;
         if (up) for (const x of [-0.9, 0.9]) for (const z of [v.noseZ + 0.35, v.tailZ - 0.3]) gas(x, 0.3, z, 0, -1, 0, 18, 0.2);
-        if (!mn.hover && mn.axis != null && mn.ang < mn.total) for (const x of [-0.95, 0.95]) gas(x, 0.45, 0, Math.sign(x), 0, 0, 14, 0.14);
+        if (mn.axis != null && mn.ang < mn.total && (!mn.hover || mn.t0 != null)) for (const x of [-0.95, 0.95]) gas(x, 0.45, 0, Math.sign(x), 0, 0, 14, 0.14);
         this.hissT = (this.hissT || 0) - dt; if (up && this.hissT <= 0) { this.hissT = 0.25; this.hiss(0.35); }
       }
       if (this.puff > 0) this.puff -= dt;

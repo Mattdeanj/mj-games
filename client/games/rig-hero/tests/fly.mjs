@@ -1,7 +1,7 @@
 // node tests/fly.mjs : a flying rig climbs and descends on the steering, holds the height it is left at, has no
 // ceiling, stays over its floor, and sets down softly from any height. Prints "Fly check passed."
 import { loadWorld, makeRig } from "./harness.mjs";
-const { FLY_ALT, FLY_RATE } = await import("../js/physics.js");
+const { FLY_ALT, FLY_RATE } = await import("../js/physics.js"), { RIG } = await import("../js/rigs.js");
 const w = await loadWorld("t34"); let fail = 0;
 const bad = (rig, m) => { fail++; console.log("FAIL " + rig + ": " + m); };
 for (const [rig, gear] of [["tesla-roadster", []], ["delorean", []], ["jeep-wrangler-jl", ["thrusters"]]]) {
@@ -24,5 +24,17 @@ for (const [rig, gear] of [["tesla-roadster", []], ["delorean", []], ["jeep-wran
   if (v.man) bad(rig, "never set down"); else if (hit > 4.5) bad(rig, "came down at " + hit.toFixed(1) + " m/s"); else if (v.upY < 0.9) bad(rig, "not on its wheels after landing");
   run(2, 0); if (alt() > 1) bad(rig, "still off the ground after landing");
   console.log("ok   " + rig.padEnd(18) + " hover " + a0.toFixed(1) + " m, climbed to " + a1.toFixed(1) + ", a minute up " + top.toFixed(0) + ", floor " + low.toFixed(1) + ", set down from " + from.toFixed(0) + " m in " + t.toFixed(1) + " s at " + hit.toFixed(1) + " m/s");
+}
+// the take-off roll of the thruster rigs: one whole turn, clear of the ground, then a level hover
+for (const [rig, gear] of [["tesla-roadster", []], ["jeep-wrangler-jl", ["thrusters"]], ["ford-f150-raptor-r", ["thrusters"]]]) {
+  if (!RIG[rig]) { bad(rig, "no such rig"); continue; }
+  const v = makeRig(w, rig, gear, 40), inp = { drive: 0, brake: 0, steer: 0, reverse: false, handbrake: false, climb: 0 };
+  for (let i = 0; i < 60; i++) v.step(1 / 60, inp);
+  v.man = { t: 0, hover: true, alt: 3.4, ang: 0, total: Math.PI * 2, T: 1.25, axis: 2, dir: 1 }; v.v[1] += 6;
+  let over = false, low = 9, t = 0, done = 0, hits = 0;
+  for (; t < 6; t += 1 / 60) { v.step(1 / 60, inp); if (v.upY < 0) over = true; if (v.upY < 0.8) { low = Math.min(low, v.p[1] - v.cgH - w.ground(v.p[0], v.p[2])); if (v.wheels.some(x => x.contact)) hits++; } if (!done && v.man.ang >= v.man.total && v.upY > 0.98) done = t; }
+  const a = v.p[1] - v.cgH - w.ground(v.p[0], v.p[2]);
+  if (!over) bad(rig, "never went over"); else if (!done) bad(rig, "did not come round level"); else if (hits || low < 0.9) bad(rig, "touched or nearly touched the ground mid-roll (lowest " + low.toFixed(2) + " m)"); else if (!v.man || !v.man.hover || Math.abs(a - 3.4) > 0.6 || v.upY < 0.98) bad(rig, "not hovering level after the roll (" + a.toFixed(1) + " m)");
+  else console.log("ok   " + rig.padEnd(18) + " take-off roll done and level " + done.toFixed(1) + " s after lift-off, never lower than " + low.toFixed(1) + " m while tilted, then hovering at " + a.toFixed(1) + " m");
 }
 console.log(fail ? fail + " failed." : "Fly check passed."); process.exit(fail ? 1 : 0);
