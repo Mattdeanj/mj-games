@@ -2802,6 +2802,14 @@ left alone, and a rig with its own gear cards and mods for each rival and for th
   rough parts. All levels air down on soft ground and hold the wheelspin. It uses nitrous on Hard when the rig carries
   it; it never uses the winch, boards or shovel. It goes round a slower rig where the ground beside it is fit to drive
   on, commits once alongside, and shoulders past one that has stopped.
+- **Getting past another rig on a trail (2026-12-25, second pass).** Rigs push each other apart at their real width
+  (`shove`: a line down the middle of each with its half width round it). Before, each was a circle as wide as it is
+  long, so two rigs side by side were shoved 5 m apart and the one passing went off the trail; that was why Hard got
+  stuck behind slower rigs. The driver now plans its line round a slower rig ahead (`_blocks` in `plan`: the rig is a
+  cost on the line, so any ground beside it that will take the rig is used). A computer rig with a quicker one on its
+  tail for a second or two moves over and eases off (`_yield`); Hard does that only for another computer rig, never for
+  the player. On a shelf road (`_shelf`: the ground beside the trail falling away) the line keeps off the drop and the
+  pace comes down, and ground that tilts to one side caps the pace ("camber"). Paved roads use `_lanes` (hourly run).
 - **With friends.** In a room the HUD has a Race key. Any driver presses it; the `race` event carries the finish so
   every screen agrees, and `racedone` carries each time. Humans only: no computer rivals in a room.
 - **Checks.** `node tests/race.mjs [trails]` (no browser): each level finishes, Hard is quicker than Medium is quicker
@@ -2811,3 +2819,46 @@ left alone, and a rig with its own gear cards and mods for each rival and for th
   about 1.25 times Hard's time and Easy about 1.75 times.
 - Not confirmed by the owner: the three lengths, the hold times, no rig swap in a race, humans only online, and how
   hard each level feels to a person (tuned against the computer's own times only).
+
+### Passing on a road (hourly run 33, 2026-12-25)
+
+A Hard rival starting behind slower rigs lost a third of its time on paved roads. Four causes, all in `js/race-driver.js`, all on paved roads only:
+
+- **Low range for the whole race.** Held up at the start it counted as stuck and went into 4L, and it only came out below 4 m/s, which on
+  an open road was never: 33 mph to the finish. It now shifts up on the move, and being held behind another rig is not being stuck.
+- **The last rig in the list decided.** Each rig ahead was looked at in turn and overruled the side chosen for the one before. `_lanes()`
+  takes the place of `_traffic()`: four times a second it scores the lanes across the road, half a metre apart, by how fast the rigs in
+  them and the bends ahead would let it go, and takes the best.
+- **A lane change was taken for running wide**, which cuts the grip it trusts for the rest of the race. It is now measured against a lane
+  that moves over at 2.5 m/s (`LANE_RATE`).
+- **With a clear road it overcooked bends** on Pikes Peak and the Transfăgărășan. All levels plan bends on 12% less grip (`ROAD_GRIP`); alone that
+  costs a Wrangler at most 1 s in 90, and nobody was set back in the twelve races below.
+
+| time Hard loses in traffic, short race, 3 rigs / 4 rigs | before | now |
+|---|---|---|
+| Nordschleife, Wrangler | 15 / 64% | 5 / 22% |
+| Monaco, Wrangler | 11 / 53% | 2 / 6% |
+| Transfăgărășan, Wrangler | 23 / 60% | 3 / 16% |
+| Pikes Peak, Wrangler | 15 / 59% | 3 / 8% |
+| Pikes Peak, 911 | 18 / 69% | 6 / 6% |
+| Le Mans, 911 | 12 / 21% | none / 21% |
+| races won, of 12 | 4 | 12 |
+
+What is left is the first 200 m, where three rigs side by side fill the road.
+
+## Steering in soft ground without the gas (hourly run 34, 2026-12-25)
+Snow, sand, mud and water hold a rig back because the tire has to push them out of its way. That push lands on the
+tire's face, not on its tread, so it slows the rig without using up grip. The game had been taking it out of the grip
+(`fxw` in `js/physics.js`), and with the gas off nothing cancelled it: the front tires had nothing left to steer with.
+Now the side grip is worked out from what the tread itself is doing (`plough`, `tread`). It only ever gives grip back,
+and the speed a rig loses, its traction and its stopping distances are worked out as before.
+
+Heading turned in 1.5 s at 35 mph, on the gas / coasting / braking, in degrees:
+
+| | before | after |
+|---|---|---|
+| Wrangler, snow | 14 / 12 / 8 | 14 / 16 / 15 |
+| Wrangler, mud | 11 / 0 / 0 | 11 / 13 / 13 |
+| Hummer EV, snow | 13 / 1 / 1 | 13 / 14 / 14 |
+
+The handbrake slides the tail 23 to 45 degrees on snow (it was 2 on the Hummer EV). `tests/terrain-modes.mjs` checks it.
