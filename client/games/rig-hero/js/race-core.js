@@ -17,17 +17,21 @@ export const place = n => ORD[n - 1] || n + "th";
 // Where a race over this trail can end: [id, name, metres along]. The short ones end just past an obstacle, so that a
 // short race still has one in it; a circuit or a road with none is cut by distance.
 export function raceEnds(world) {
-  const L = world.length, obs = world.obstacles || [], out = [], add = (id, name, s) => { s = Math.min(L, s); if (s < L - 150 && !out.some(e => Math.abs(e[2] - s) < 150)) out.push([id, name, s]); };
+  // (a road with a start and a finish line of its own, like Pikes Peak, is raced between them)
+  const S0 = world.startS || 0, L = world.finishS > S0 ? world.finishS : world.length, obs = (world.obstacles || []).filter(o => o.s0 > S0 && o.s1 < L), out = [], add = (id, name, s) => { s = Math.min(L, s); if (s < L - 150 && !out.some(e => Math.abs(e[2] - s) < 150)) out.push([id, name, s]); };
   if (obs.length) { add("short", "First obstacle", obs[0].s1 + 60); if (obs.length > 3) add("medium", "Three obstacles", obs[2].s1 + 60); }
-  else { add("short", "One mile", 1609); add("medium", "Three miles", 4828); }
+  else { add("short", "One mile", S0 + 1609); add("medium", "Three miles", S0 + 4828); }
   out.push(["full", world.meta.paved && world.meta.paved.loop ? "Whole lap" : "Whole trail", L]);
   return out;
 }
 export function raceEnd(world, id) { const all = raceEnds(world); return (all.find(e => e[0] === id) || all[0])[2]; }
 
+// How far a rig may run to finish: a finish line inside the road is crossed where it is, a trail's end is 8 m short of its data.
+export function finishAt(world, fin) { return world.finishS > 0 ? Math.min(world.finishS, fin) : Math.min(world.length - 8, fin); }
 // The starting grid: two abreast, the rows GRID_GAP apart, slot 0 at the front on the left. Where the ground beside the
 // line will not take a rig the row stands in single file. Returns the slot's place: metres along and metres to the right.
-export function gridSlot(k, n) { const rows = Math.ceil(n / 2), row = k >> 1; return { s: 5 + (rows - 1 - row) * GRID_GAP, lat: k & 1 ? GRID_SIDE : -GRID_SIDE }; }
+// `startS`: the road's own start line, where it has one; the front row stands just behind it.
+export function gridSlot(k, n, startS = 0) { const rows = Math.ceil(n / 2), row = k >> 1; return { s: Math.max(0, startS - 8 - (rows - 1) * GRID_GAP) + 5 + (rows - 1 - row) * GRID_GAP, lat: k & 1 ? GRID_SIDE : -GRID_SIDE }; }
 // Stand a rig on its slot and let it settle. If it slides or leans there it goes on the line itself, a little further back.
 export function standOn(world, veh, s, lat) {
   const o = {}; world.pathAt(s, o); const hd = Math.atan2(o.hx, -o.hz);
