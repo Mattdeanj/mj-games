@@ -638,7 +638,11 @@ export class City {
   // Walls, trunks and posts stop a rig: tested at its nose, middle and tail, as the trail's trees are.
   collide(v, R) {
     let hit = 0, lx = 0, lz = 0; if (v.slim > this.t) R *= SLIM;
-    for (let k = -0.5; k <= 0.5; k += 0.5) {
+    // Where its nose, middle and tail were at the last look (a frame ago, which at speed is a metre or two): a wall that one of them
+    // has crossed since then stops it, however far behind the face it is by now. Without this a fast rig was through a wall between
+    // two looks. Not after a jump to another place.
+    let W = v._wall; const swept = W && this.t - W[6] < 0.25 && Math.hypot(v.p[0] - W[2], v.p[2] - W[3]) < 8; if (!W) W = v._wall = [0, 0, 0, 0, 0, 0, 0];
+    for (let k = -0.5, n = 0; k <= 0.5; k += 0.5, n += 2) {
       const cx = v.p[0] - v.m[6] * v.L * k, cz = v.p[2] - v.m[8] * v.L * k, c = this.grid.get(KEY(Math.floor(cx / CELL), Math.floor(cz / CELL))) || NONE;
       const push = (nx, nz, pen, lever = ROUND) => {
         if (lx * nx + lz * nz < -0.5) v.slim = this.t + 2; lx = nx; lz = nz;      // walls on both sides of it at once: mirrors in, and squeeze through
@@ -649,7 +653,11 @@ export class City {
       for (let i = 0; i < sg.length; i += 7) {
         if (v.p[1] - 1.2 > sg[i + 6]) continue;
         const ax = sg[i], az = sg[i + 1], dx = sg[i + 2] - ax, dz = sg[i + 3] - az, l2 = dx * dx + dz * dz, t = ((cx - ax) * dx + (cz - az) * dz) / l2;
-        if (t >= 0 && t <= 1) { const sd = (cx - ax) * sg[i + 4] + (cz - az) * sg[i + 5]; if (sd < R && sd > -BEHIND) push(sg[i + 4], sg[i + 5], R - sd, 1); }
+        if (t >= 0 && t <= 1) {
+          const sd = (cx - ax) * sg[i + 4] + (cz - az) * sg[i + 5]; let inside = sd > -BEHIND;
+          if (!inside && swept) { const ox = W[n] - ax, oz = W[n + 1] - az, was = ox * sg[i + 4] + oz * sg[i + 5]; if (was > 0) { const f = was / (was - sd), tc = (ox * dx + oz * dz) / l2 * (1 - f) + t * f; inside = tc >= 0 && tc <= 1; } }      // came through the face itself, not round its end
+          if (sd < R && inside) push(sg[i + 4], sg[i + 5], R - sd, 1);
+        }
         else { const qx = t < 0 ? ax : sg[i + 2], qz = t < 0 ? az : sg[i + 3], ex = cx - qx, ez = cz - qz, d = Math.hypot(ex, ez); if (d < R && d > 1e-3 && ex * sg[i + 4] + ez * sg[i + 5] > -0.1) push(ex / d, ez / d, R - d); }
       }
       const dt = c.dot;
@@ -660,6 +668,7 @@ export class City {
       }
       if (this.traffic) this.traffic.dots(cx, cz, v.p[1], (x, z, r) => { const ex = cx - x, ez = cz - z, d = Math.hypot(ex, ez), min = R + r; if (d >= min || d < 1e-3) return false; push(ex / d, ez / d, (min - d) * 0.6); return true; });
     }
+    for (let k = -0.5, n = 0; k <= 0.5; k += 0.5, n += 2) { W[n] = v.p[0] - v.m[6] * v.L * k; W[n + 1] = v.p[2] - v.m[8] * v.L * k; } W[6] = this.t;
     if (hit > 1.5) v._hit((hit - 1.5) * 4, "wall");
   }
 

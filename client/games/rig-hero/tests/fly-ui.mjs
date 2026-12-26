@@ -49,7 +49,7 @@ for (const [name, q] of [["Roadster", "?trail=t34&rig=tesla-roadster"], ["DeLore
 await phone.close();
 // keys on a desktop: Page Up takes off and climbs, Page Down descends and lands
 { const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }), page = await open(ctx, "?trail=t34&rig=tesla-roadster");
-  const until = f => page.waitForFunction(f, null, { timeout: 60000 }).then(() => true, () => false);      // the test browser draws slowly, so wait on the game, not the clock
+  const until = f => page.waitForFunction(f, null, { timeout: 180000 }).then(() => true, () => false);      // the test browser draws slowly (a landing from 10 m took 70 s with the new trees), so wait on the game, not the clock
   await page.keyboard.down("PageUp"); const up = await until(() => { const m = window.__rh.game.veh.man; return m && m.hover && m.alt > 10; }); await page.keyboard.up("PageUp");
   if (!up) bad("keys: Page Up did not take off and climb");
   await page.keyboard.down("PageDown"); const dn = await until(() => { const g = window.__rh.game, v = g.veh; return !v.man && v.wheels.some(w => w.contact); }); await page.keyboard.up("PageDown");
