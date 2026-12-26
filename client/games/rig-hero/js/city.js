@@ -672,6 +672,27 @@ export class City {
     if (hit > 1.5) v._hit((hit - 1.5) * 4, "wall");
   }
 
+  // The place nearest to (x, z) with nothing solid within R of it, for the convoy rig's line. Between two walls closer
+  // together than that it ends up in the middle; never moved by more than `most`.
+  clear(x, z, y, R, most = 1.2) {
+    let qx = x, qz = z;
+    for (let n = 0; n < 6; n++) {
+      let bx = 0, bz = 0, b = 0.01, ox = 0, oz = 0, o = 0;      // the deepest push, and the deepest the other way
+      const take = (nx, nz, pen) => { if (pen > b) { if (bx * nx + bz * nz < -0.3 && b > o) { ox = bx; oz = bz; o = b; } bx = nx; bz = nz; b = pen; } else if (bx * nx + bz * nz < -0.3 && pen > o) { ox = nx; oz = nz; o = pen; } };
+      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const c = this.grid.get(KEY(Math.floor(qx / CELL) + i, Math.floor(qz / CELL) + j)); if (!c) continue; const sg = c.seg, dt = c.dot;
+        for (let k = 0; k < sg.length; k += 7) {
+          if (y > sg[k + 6]) continue;
+          const dx = sg[k + 2] - sg[k], dz = sg[k + 3] - sg[k + 1], t = Math.max(0, Math.min(1, ((qx - sg[k]) * dx + (qz - sg[k + 1]) * dz) / (dx * dx + dz * dz))), ex = qx - sg[k] - dx * t, ez = qz - sg[k + 1] - dz * t, d = Math.hypot(ex, ez);
+          if (d < R && d > 1e-3 && ex * sg[k + 4] + ez * sg[k + 5] > 0) take(ex / d, ez / d, R - d);
+        }
+        for (let k = 0; k < dt.length; k += 4) { if (y > dt[k + 3]) continue; const ex = qx - dt[k], ez = qz - dt[k + 1], d = Math.hypot(ex, ez), m = R + dt[k + 2]; if (d < m && d > 1e-3) take(ex / d, ez / d, m - d); }
+      }
+      if (b <= 0.01) break;
+      if (o > 0) { const m = (b - o) / 2; qx += bx * m; qz += bz * m; break; }
+      qx += bx * b; qz += bz * b;
+    }
+    const m = Math.hypot(qx - x, qz - z); return m > most ? [x + (qx - x) * most / m, z + (qz - z) * most / m] : [qx, qz];
+  }
   // How much street there is each side of the route at s: [left, right], metres to the nearest wall or post, 8 at the most. The streets
   // of an old town are narrower than the width the route is mapped with.
   room(s) {
