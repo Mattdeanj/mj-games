@@ -38,6 +38,9 @@ for (const [name, q] of [["Roadster", "?trail=t34&rig=tesla-roadster"], ["DeLore
   // hold it down: all the way to the ground
   await thumb(page, 0, -20, 0, 40, 5000); await page.waitForTimeout(3000); a = await state(page);
   if (a.man || a.flying || a.alt > 0.8) bad(name + ": held down, it did not land (" + a.alt.toFixed(1) + " m up)"); else ok(name + ": took off on the pad, climbed to " + high.toFixed(1) + " m, came down and landed");
+  // the wheels: flat in flight (the time machine), and back where the rig's wheels are once it has landed
+  const wh = await page.evaluate(() => { const g = window.__rh.game, T = window.__rh.THREE, o = []; ["FL", "FR", "RL", "RR"].forEach((n, i) => { const m = g.model.root.getObjectByName(n), w = g.veh.wheels[i], p = m.getWorldPosition(m.position.clone()); o.push(Math.hypot(p.x - w.cx, p.y - w.cy, p.z - w.cz), m.position.length()); }); return { off: Math.max(...o), fold: g.gadgets.foldK || 0 }; });
+  if (wh.off > 0.25 || wh.fold > 0.1) bad(name + ": the wheels are not back in place after landing (" + wh.off.toFixed(2) + " m out, fold " + wh.fold.toFixed(2) + ")");
   await page.close();
 }
 { const page = await open(phone, "?trail=t34&rig=jeep-wrangler-jl"), a = await state(page);

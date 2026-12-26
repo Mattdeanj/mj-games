@@ -165,7 +165,7 @@ export class Gadgets {
       case "fans": { const on = !this.on.fans; this.set("fans", on); v.suck = on; g.sound.clunk(); say(on ? "Fans on, skirts down. Two g of downforce." : "Fans off."); break; }
       case "fly": {
         if (v.man && !v.man.hover) return;
-        const on = !this.on.fly; this.set("fly", on); const how = "Gas and steering fly it; " + (g.input.pads && g.input.pads.connected ? "the stick" : g.hud.root.classList.contains("touch") ? "the steering pad" : "Page Up and Page Down") + " climbs and descends, and held down at the bottom it lands.";;
+        const on = !this.on.fly; this.set("fly", on); const how = "Gas and steering fly it. Use " + (g.input.pads && g.input.pads.connected ? "the stick" : g.hud.root.classList.contains("touch") ? "the steering pad" : "Page Up and Page Down") + " to climb and descend, and hold down at the bottom to land.";;
         if (on) { v.man = { t: 0, hover: true, alt: FLY_ALT[2] }; this.boom(0.4); say(this.time ? "Where we're going, we don't need roads. " + how : "Thrusters holding. " + how, 4); } else v.man = { t: 1, land: true };
         break;
       }
@@ -395,8 +395,11 @@ export class Gadgets {
   // After the model is posed each frame: the hover conversion folds the wheels flat under the car.
   post(dt) {
     if (!this.time) return; const g = this.g, v = g.veh, on = !!(v.man && v.man.hover); this.foldK += ((on ? 1 : 0) - this.foldK) * Math.min(1, dt * 4); const k = this.foldK; if (k < 0.01) return;
-    const root = g.model.root; if (!this.wn) this.wn = ["FL", "FR", "RL", "RR"].map(nm => root.getObjectByName(nm));
-    this.wn.forEach((nd, i) => { if (!nd) return; FOLD.setFromAxisAngle(ZAX, (i % 2 ? -1 : 1) * k * Math.PI / 2); nd.quaternion.premultiply(FOLD); nd.position.y += k * 0.06; nd.position.x += (i % 2 ? 1 : -1) * k * 0.1; });
+    // Each wheel's own group (rig-model.js), which the model sets afresh every frame, is turned about the car's length
+    // so the tyre lies flat with its outer face down, and moved a little out and up. (This used to turn the wheel's mesh,
+    // which nothing sets back: the turn piled up frame on frame, the wheels flew off, and they never came back.)
+    const root = g.model.root, m = v.m; if (!this.wn) this.wn = ["FL", "FR", "RL", "RR"].map(nm => { const o = root.getObjectByName(nm); return o && o.parent && o.parent.parent; });
+    this.wn.forEach((nd, i) => { if (!nd) return; const sd = i % 2 ? 1 : -1, out = sd * k * 0.1, up = k * 0.06; FOLD.setFromAxisAngle(ZAX, -sd * k * Math.PI / 2); nd.quaternion.multiply(FOLD); nd.position.x += m[0] * out + m[3] * up; nd.position.y += m[1] * out + m[4] * up; nd.position.z += m[2] * out + m[5] * up; });
     if (on && Math.random() < 0.7) for (const wh of v.wheels) { const a = this.at(wh.lx * 1.1, 0.25, wh.lz); g.parts.emit(a[0], a[1], a[2], v.v[0] + (Math.random() - 0.5), v.v[1] - 3 - Math.random() * 2, v.v[2] + (Math.random() - 0.5), 0.75, 0.88, 1, 0.5, 0.16, 0.3, 0, 1.4); }
   }
   dispose() { const g = this.g; if (this.tj.flash) { this.tj.flash.remove(); this.tj.sparks.dispose(); for (const tr of this.tj.trails) { g.scene.remove(tr.mesh); tr.mesh.dispose(); } } if (this.wh) { try { this.wh.g.gain.value = 0; for (const x of this.wh.o) x.stop(); } catch (e) {} this.wh = null; } g.veh.suck = false; g.veh.man = null; for (const d of this.slickMesh) g.scene.remove(d); for (const mn of this.mines) g.scene.remove(mn.m); for (const r of this.rockets) g.scene.remove(r.m); g.world.slicks = []; if (this.on.stealth && g.sound.master && g.sound.on) g.sound.master.gain.value = 0.5; this.open.remove(); this.panel.remove() }
