@@ -1,6 +1,8 @@
 // Two rigs that touch: the convoy rig and yours, a friend's and yours, one you came to rescue. Each is a rounded box as long and as
 // wide as the rig, seen from above. They stop each other where the bodies meet, share the speed by weight, and a hit off the middle
 // turns them. (They used to push each other apart as circles as wide as the rigs are long.)
+import { ROUND } from "./physics.js";
+
 const BOUNCE = 0.08, RUB = 0.25, LEVER = 0.6, SIDE = 0.12, TALL = 2.5;      // what comes back of a hit, how hard they scrape, how much of the lever turns a rig (bodies give), m of body outside the tyres, m of height apart at which one is over the other
 const A = [0, 0, 0, 0], B = [0, 0, 0, 0], one = x => x < 0 ? 0 : x > 1 ? 1 : x;
 function spine(v, o) {      // the middle line of the rounded box: tail, nose
@@ -29,4 +31,26 @@ export function touch(a, b, mine = false) {
   const ix = nx * j + tx * f, iz = nz * j + tz * f; a.v[0] += ix * ia; a.v[2] += iz * ia; a.w[1] += ka * j / a.Iy;
   if (!mine) { b.v[0] -= ix * ib; b.v[2] -= iz * ib; b.w[1] -= kb * j / b.Iy; }
   return -vn;
+}
+
+// The trees round a rig: yours, a race rival's, the convoy rig's. A trunk stops whatever part of the rig meets it, up to the
+// height of its top (a flight, a jump: over it). Trees are known where they are drawn, so a rig far from you, out of sight,
+// meets none. Returns how hard it met the hardest, m/s.
+const TREE_BOUNCE = 0.2, TREE_RUB = 0.3;
+export function trunks(v, w) {
+  if (!w.trees) return 0;
+  const R = v.rig.w * 0.55, tx = Math.floor(v.p[0] / w.NS) + 32768, tz = Math.floor(v.p[2] / w.NS) + 32768, reach = v.L / 2 + R + 2; let most = 0;
+  for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+    const t = w.near.get((tx + dx) * 65536 + tz + dz), a = t && w.trees.get(t); if (!a) continue;
+    for (let i = 0; i < a.length; i += 4) {
+      if (Math.abs(a[i] - v.p[0]) > reach || Math.abs(a[i + 1] - v.p[2]) > reach || v.p[1] - 1.2 > a[i + 3]) continue;
+      for (const k of [-0.5, 0, 0.5]) {      // the nose, the middle and the tail
+        const ex = v.p[0] - v.m[6] * v.L * k - a[i], ez = v.p[2] - v.m[8] * v.L * k - a[i + 1], d = Math.hypot(ex, ez), min = R + a[i + 2];
+        if (d >= min || d < 1e-3) continue;
+        const nx = ex / d, nz = ez / d; v.p[0] += nx * (min - d) * 0.5; v.p[2] += nz * (min - d) * 0.5;
+        most = Math.max(most, v.bump(-v.m[6] * v.L * k * ROUND, -v.m[8] * v.L * k * ROUND, nx, nz, TREE_BOUNCE, TREE_RUB));
+      }
+    }
+  }
+  return most;
 }

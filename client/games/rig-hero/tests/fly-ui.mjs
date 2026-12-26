@@ -18,7 +18,7 @@ const thumb = async (page, dx, dy, ex, ey, ms) => { const a = await state(page),
   await page.waitForTimeout(ms); const mid = await state(page);
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await cdp.detach(); return mid; };
 const phone = await browser.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: SHOTS ? 2 : 1, isMobile: true, hasTouch: true });
-for (const [name, q] of [["Roadster", "?trail=t34&rig=tesla-roadster"], ["DeLorean", "?trail=t34&rig=delorean"], ["Wrangler with the Thrusters card", "?trail=t34&rig=jeep-wrangler-jl&gear=thrusters"]]) {
+for (const [name, q] of [["Roadster", "?trail=t34&rig=tesla-roadster"], ["DeLorean", "?trail=t34&rig=delorean"], ["Wrangler with the Thrusters card", "?trail=t34&rig=jeep-wrangler-jl&gear=thrusters"], ["Tumbler with the Thrusters card", "?trail=t34&rig=tumbler&gear=thrusters"], ["DB5 with the Thrusters card", "?trail=t34&rig=aston-db5&gear=thrusters"]]) {
   const page = await open(phone, q); let a = await state(page);
   if (!a.air || a.h < 110) bad(name + ": the pad is not the tall one (" + a.h + " px)"); if (a.dn > 0.5) bad(name + ": the down arrow is lit on the ground");
   if (SHOTS) await page.screenshot({ path: SHOTS + "/fly-" + name.split(" ")[0].toLowerCase() + "-ground.png" });

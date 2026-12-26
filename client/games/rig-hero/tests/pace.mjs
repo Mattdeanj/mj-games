@@ -26,7 +26,7 @@ const check = (name, ok, note) => { console.log((ok ? "ok   " : "FAIL ") + name 
 { const r = device(24, 6); check("a device held back by something other than pixels keeps the full picture", r.scale === 1, "scale " + r.scale + ", lowest tried " + r.low.toFixed(2)); }
 { const r = device(5, 20, { change: { at: 40000, fixed: 4, fill: 8 }, seconds: 180 }); check("the full picture comes back when the load goes away", r.scale === 1, "scale " + r.scale.toFixed(2)); }
 { const r = device(5, 20); const k = r.app.settings.pace && r.app.settings.pace.medium; const again = device(5, 20, { saved: k, seconds: 5 }); check("the next drive starts where this one settled", k < 1 && again.low <= k + 1e-6 && again.fps > 50, "saved " + k + ", next drive from " + again.scale.toFixed(2)); }
-{ const r = device(5, 20, { quality: "low" }); check("on Low the picture goes no lower than 0.7 of its size", r.used === r.scale && r.low >= 0.7 - 1e-9, "scale " + r.scale.toFixed(2)); }
+{ const r = device(5, 20, { quality: "low" }); check("on Low the picture goes no lower than half its size", r.used === r.scale && r.low >= 0.5 - 1e-9, "scale " + r.scale.toFixed(2)); }
 // the extra sharpness for a slow rig on a device with room
 function crawl(fixed, fill, speedAt, seconds = 60) {
   const app = { settings: {}, persist() {} }, p = new Pace(app, "medium"), tick = 1000 / 60; let now = 0, top = 0, slowFrames = 0, n = 0, sizes = 0, last = 0;

@@ -49,7 +49,8 @@ function detailLevels(id, root, shell, wheels) {
   }
   return {
     choose(d, quality) {
-      goal = d > 32 ? "distant" : d > 14 ? "far" : d < 6.25 && quality !== "low" ? "close" : "drive";
+      // (Low graphics: the lighter model made for a rig seen from farther off, at any distance)
+      goal = d > 32 ? "distant" : d > 14 || quality === "low" ? "far" : d < 6.25 ? "close" : "drive";
       if (!cache.has(goal)) {
         if (!requested.has(goal))
           load(goal).catch((e) => {

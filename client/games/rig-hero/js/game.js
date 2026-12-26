@@ -2,7 +2,8 @@
 import { AID_MODES, draftOf } from "./road.js";
 import * as THREE from "../vendor/three.module.min.js";
 import { World } from "./world.js";
-import { Vehicle, ROUND } from "./physics.js";
+import { Vehicle } from "./physics.js";
+import { trunks } from "./contact.js";
 import { RIG, PRESSURES, engineOf } from "./rigs.js";
 import { MODES, MUD } from "./surfaces.js";
 import { TerrainView, PALETTES } from "./terrain-view.js";
@@ -26,7 +27,6 @@ const CALM = typeof matchMedia === "function" && matchMedia("(prefers-reduced-mo
 const AIR_DOWN = 0.8, AIR_UP = 1.4;        // seconds to change tyre pressure, on the move
 const NOD_BASE = 0.25, NOD_LOOSE = 1.7, NOD_HZ = 1.5, NOD_DAMP = 0.4;   // extra body pitch: degrees per g (plus this much for the loosest rig), the hinge's rate (Hz) and damping
 const NITRO_SECS = 6, NITRO_COOL = 60;
-const TREE_BOUNCE = 0.2, TREE_RUB = 0.3;     // the same for a tree trunk
 const RAIL_BOUNCE = 0.15, RAIL_RUB = 0.35;      // a guard rail: how much of the hit comes back, and how hard it scrapes
 const ZOOM_MIN = 0.5, ZOOM_MAX = 2.6;      // pinch: half to about two and a half times the usual camera distance
 import { Track } from "./track.js";
@@ -57,6 +57,22 @@ async function picture(data) {
   return { data: g.getImageData(0, 0, c.width, c.height).data, w: c.width, h: c.height };
 }
 
+// The views the Camera key steps through, in this order. `orbit` views circle the rig: a finger on the view (or the right
+// stick) turns and tilts them, and they stay where they are put until the view is changed or the view is tapped twice.
+// The numbers are kept from when there were four (0 to 3), so the order is its own list.
+// yaw and pitch: where the view starts, from behind the rig; dist: metres back, before the rig's length is added.
+export const VIEWS = [
+  { name: "Chase", orbit: true, yaw: 0, pitch: 0.24, dist: 7.2 },
+  { name: "Far chase", orbit: true, yaw: 0, pitch: 0.42, dist: 12.5 },
+  { name: "Over the hood", look: true },
+  { name: "Front wheel" },
+  { name: "Bird's eye", orbit: true, yaw: 0, pitch: 1.36, dist: 12.5 },
+  { name: "Front bumper", look: true },
+  { name: "Side", orbit: true, yaw: Math.PI / 2, pitch: 0.1, dist: 6.2 },
+  { name: "Rear axle" },
+];
+const VIEW_ORDER = [0, 1, 4, 6, 5, 2, 3, 7];
+const PITCH_LO = -0.2, PITCH_HI = 0.9;     // how far a view tilts from where it starts
 const DRONE_UP = 1.6;   // seconds of lift-off before the view cuts to the drone's camera
 const NO_BOARDS = { boards: [] };
 export class Game {
@@ -71,7 +87,7 @@ export class Game {
     this.running = false; this.paused = false; this.done = false;
     this.clock = 0; this.penalty = 0; this.points = 0; this.resets = 0; this.started = false;
     this.obNext = 0; this.obState = []; this.obTold = -1; this.obHelp = false; this.obIn = 0; this.obLane = 0;
-    this.s = 0; this.pi = 0; this.stage = -1; this.checkS = 0; this.cam = 0; this.camYaw = 0; this.camPitch = 0; this.drag = null; this.orbit = 0; this.orbitT = 0;
+    this.s = 0; this.pi = 0; this.stage = -1; this.checkS = 0; this.cam = 0; this.camYaw = 0; this.camPitch = 0; this.drag = null; this.orbit = 0;
     this.uses = { "traction-boards": 3, shovel: 3, "spare-tire": 1, "zip-ties": 1, "rooftop-tent": 1, "tow-strap": this.gear.has("tow-strap") ? 1 : 0 };
     this.coach = new Coach(); this.bends = null; this.bendN = 0; this.bendTold = 0; this.hintCool = 0; this.busy = 0; this.busyWhat = ""; this.drone = 0; this.acc = 0; this.offT = 0; this.stageResets = 0; this.stageLog = [];
     this._frame = this._frame.bind(this);
@@ -99,14 +115,14 @@ export class Game {
     this.camera = new THREE.PerspectiveCamera(62, 1, 0.3, 90000);
     // the arena is a night show under its lights unless a time of day has been chosen in Settings
     const tod = this.app.params.get("time") || this.settings.time; this.stadiumNight = !!meta.arena && (!tod || tod === "trail");
-    this.sky = buildSky(scene, r, meta.biome, this.stadiumNight ? "stadium" : tod, this.app.params.get("weather") || this.settings.weather);
+    this.sky = buildSky(scene, r, meta.biome, this.stadiumNight ? "stadium" : tod, this.app.params.get("weather") || this.settings.weather, this.settings.quality === "low");
     this.rain = !!this.sky.weather.rain; if (this.sky.weather.rain || this.sky.weather.snow) this.fall = new Weather(scene, this.sky.weather.snow ? "snow" : "rain", this.settings.quality === "low" ? 400 : 900);
     if (this.settings.quality === "low") this.sky.sun.castShadow = false; else { this.sky.sun.shadow.mapSize.setScalar(this.settings.quality === "high" ? 4096 : 2048); if (this.settings.quality === "high") { const sc = this.sky.sun.shadow.camera; sc.left = sc.bottom = -56; sc.right = sc.top = 56; sc.updateProjectionMatrix(); } }
-    this.view = new TerrainView(scene, world, img, this.settings.quality !== "low" && this.app.params.get("photo") !== "0");
+    this.view = new TerrainView(scene, world, img, this.settings.quality !== "low" && this.app.params.get("photo") !== "0", this.settings.quality === "low");
     if (this.settings.quality !== "low" && this.app.params.get("post") !== "0") this.post = new Post(r, this.settings.quality, this.sky.sunDir, new THREE.Color(this.sky.S.sun).multiplyScalar(Math.min(1, this.sky.sunK)), new THREE.Color(this.sky.S.horizon));
     this.pace = new Pace(this.app, this.settings.quality);      // holds the frame rate by drawing fewer pixels when it must
     { const S = this.sky.S, L = this.view.light; L.rain.value = this.rain ? 1 : 0; L.snow.value = SNOWFALL.value = this.sky.weather.snow ? 1 : 0; L.sun.value.copy(this.sky.sunDir); L.sunCol.value.set(S.sun).multiplyScalar(Math.min(1, this.sky.sunK)); L.sky.value.set(S.zenith).lerp(new THREE.Color(S.horizon), 0.5); }
-    this.forest = new Forest(scene, world, q);
+    this.forest = new Forest(scene, world, q, this.settings.quality === "low");
     if (this.settings.quality === "high" && this.app.params.get("reflect") !== "0") this.reflect = new Reflection(r);      // true reflections on water and wet ground: High only
     if (this.settings.quality === "high") this.grass = new Grass(scene, world, this.forest);      // thick grass and undergrowth round the rig: High only (the owner: "only unlocked if you select high graphics")
     this.rocks = new Rocks(scene, world, this.view.detail, this.view);
@@ -119,7 +135,7 @@ export class Game {
     if (this.track && this.track.mats && this.track.mats[0]) rubberOn(this.track.mats[0], this.tracks);      // skid marks show on the circuit's own road surface
     if (meta.drag) this.drag = new Drag(this);
     if (meta.arena) this.arena = new Arena(this);      // the freestyle arena: its ramps and cars are in the world before the rig is set down
-    this.parts = new Particles(scene, this.settings.quality === "low" ? 300 : 800);
+    this.parts = new Particles(scene, this.settings.quality === "low" ? 200 : 800, this.settings.quality === "low");
     { const S = this.sky.S, k = Math.min(1, this.sky.sunK), t = this.parts.mat.uniforms.uTint.value; t.set(S.sun).multiplyScalar(0.62 * k * Math.min(1, 0.35 + Math.sin(S.sunEl * Math.PI / 180) * 1.6)).add(new THREE.Color(S.zenith).lerp(new THREE.Color(S.horizon), 0.6).multiplyScalar(0.42 * Math.min(1.4, S.amb))); }      // dust is seen by the day's light: dim and warm at dusk, grey under cloud
     this.recovery = new Recovery(scene);
     if (this.gear.has("spotter")) this.spotter = new Spotter(scene, world);
@@ -156,18 +172,24 @@ export class Game {
     this._camera(1, true);
     progress(1, "Ready");
     // One finger on the view drags the camera round; two fingers pinch it nearer or farther (the mouse wheel does the same).
-    // The zoom stays where it is set, through camera changes too, until the trail is left.
+    // Both stay where they are set (the owner, 2026-12-26: "once I move the camera, it stays where I place it"): the zoom
+    // through camera changes too, the angle until the view is changed. Two quick taps on the view put the angle back.
     this.zoom = 1; this.pts = new Map();
     const spread = () => { const [a, b] = [...this.pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
     canvas.addEventListener("pointerdown", this._pd = e => {
       if (e.target !== canvas) return; if (this.aim) return this._aimAt(e);
       this.pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); canvas.setPointerCapture(e.pointerId);
-      if (this.pts.size === 2) { this.orbitDrag = null; this.pinch = spread(); } else if (this.pts.size === 1) this.orbitDrag = { x: e.clientX, y: e.clientY, id: e.pointerId };
+      if (this.pts.size === 2) { this.orbitDrag = null; this.pinch = spread(); this._tap = null; } else if (this.pts.size === 1) {
+        this.orbitDrag = { x: e.clientX, y: e.clientY, id: e.pointerId };
+        const t = this._tap, now = performance.now(); this._tap = { x: e.clientX, y: e.clientY, at: now };
+        if (t && now - t.at < 350 && Math.hypot(e.clientX - t.x, e.clientY - t.y) < 30) { this._tap = null; this.centreCamera(); }
+      }
     });
     canvas.addEventListener("pointermove", this._pm = e => {
       const pt = this.pts.get(e.pointerId); if (pt) { pt.x = e.clientX; pt.y = e.clientY; }
-      if (this.pts.size === 2 && this.pinch) { const d = spread(); if (d > 8) { this.zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, this.zoom * this.pinch / d)); this.pinch = d; } this.orbitT = 3; return; }
-      if (!this.orbitDrag || this.orbitDrag.id !== e.pointerId) return; this.orbit -= (e.clientX - this.orbitDrag.x) * 0.006; this.camPitch = Math.max(-0.2, Math.min(0.9, this.camPitch + (e.clientY - this.orbitDrag.y) * 0.004)); this.orbitDrag.x = e.clientX; this.orbitDrag.y = e.clientY; this.orbitT = 3;
+      if (this.pts.size === 2 && this.pinch) { const d = spread(); if (d > 8) { this.zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, this.zoom * this.pinch / d)); this.pinch = d; } return; }
+      if (!this.orbitDrag || this.orbitDrag.id !== e.pointerId) return; this._look_by(-(e.clientX - this.orbitDrag.x) * 0.006, (e.clientY - this.orbitDrag.y) * 0.004); this.orbitDrag.x = e.clientX; this.orbitDrag.y = e.clientY;
+      if (this._tap && Math.hypot(e.clientX - this._tap.x, e.clientY - this._tap.y) > 12) this._tap = null;       // a drag is not half of a double tap
     });
     canvas.addEventListener("pointerup", this._pu = e => { this.pts.delete(e.pointerId); this.pinch = 0; this.orbitDrag = null; });
     canvas.addEventListener("wheel", this._wh = e => { if (e.target !== canvas) return; e.preventDefault(); this.zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, this.zoom * Math.exp(e.deltaY * 0.0012))); }, { passive: false });
@@ -232,11 +254,19 @@ export class Game {
     if (!this.started && (Math.abs(inp.drive) > 0.05)) { this.started = true; this.sound.start(engineOf(this.rig, this.gear)); }
     if (this.started && !this.done) this.clock += dt;
     this.acc += dt; let steps = 0;
-    while (this.acc >= 1 / 60 && steps < 4) { if (this.net) v.push = null; v.step(1 / 60, inp); if (this.net) { for (const r of this.remotes.values()) { const note = r && r.step(); if (note) { this.hud.say(note, 3); this.hud.sync(); } } } else if (this.convoy) { const note = this.convoy.step(1 / 60); if (note) { this.hud.say(note, 3); this.hud.sync(); } } if (this.race) { const note = this.race.step(1 / 60); if (note) this.hud.say(note, 3); } this.acc -= 1 / 60; steps++; }
+    while (this.acc >= 1 / 60 && steps < 4) {
+      if (this.net) v.push = null;
+      v.step(1 / 60, inp);
+      if (this.net) { for (const r of this.remotes.values()) { const note = r && r.step(); if (note) { this.hud.say(note, 3); this.hud.sync(); } } }
+      else if (this.convoy) { const note = this.convoy.step(1 / 60); if (note) { this.hud.say(note, 3); this.hud.sync(); } }
+      if (this.race) { const note = this.race.step(1 / 60); if (note) this.hud.say(note, 3); }
+      // What stands still is looked at every step, not once a drawn frame: at 20 frames a second a rig at 80 mph moves 1.8 m between frames, and went through a tree.
+      this._trees(); if (this.city) this.city.solid(this);
+      this.acc -= 1 / 60; steps++;
+    }
     if (steps === 4) this.acc = 0;
     this._draft(dt);
     if (!isFinite(v.p[0] + v.p[1] + v.p[2])) { this._keepDamage = v.damage; this._spawn(this.s); }
-    this._trees();
     if (this.track) this._rails();
     if (this.city) this.city.step(this, dt);
     // where we are on the trail
@@ -359,25 +389,7 @@ export class Game {
     v.p[0] += nx * pen; v.p[2] += nz * pen;
     if (v.bump(rx, rz, nx, nz, RAIL_BOUNCE, RAIL_RUB) > 2 && !(this._railT > this.clock)) { this._railT = this.clock + 0.4; this.sound.click(); if (this.parts && this.parts.burst) this.parts.burst(v.p[0] + rx, v.p[1], v.p[2] + rz, 6); }
   }
-  _trees() {
-    const v = this.veh, w = this.world; if (!w.trees) return;
-    const R = this.rig.w * 0.55;
-    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
-      const t = w.near.get((Math.floor(v.p[0] / w.NS) + dx + 32768) * 65536 + Math.floor(v.p[2] / w.NS) + dz + 32768), a = t && w.trees.get(t); if (!a) continue;
-      for (let i = 0; i < a.length; i += 4) {
-        if (v.p[1] - 1.2 > a[i + 3]) continue;      // above its top (a flight, a jump): over it. A trunk used to stand as high as the sky (the owner, 2026-12-26).
-        // test the nose, the middle and the tail
-        for (const k of [-0.5, 0, 0.5]) {
-          const cx = v.p[0] - v.m[6] * v.L * k, cz = v.p[2] - v.m[8] * v.L * k, ex = cx - a[i], ez = cz - a[i + 1], d = Math.hypot(ex, ez), min = R + a[i + 2];
-          if (d < min && d > 1e-3) {
-            const nx = ex / d, nz = ez / d;
-            v.p[0] += nx * (min - d) * 0.5; v.p[2] += nz * (min - d) * 0.5;
-            const hit = v.bump(-v.m[6] * v.L * k * ROUND, -v.m[8] * v.L * k * ROUND, nx, nz, TREE_BOUNCE, TREE_RUB); if (hit > 1.5) v._hit((hit - 1.5) * 4, "tree");
-          }
-        }
-      }
-    }
-  }
+  _trees() { const v = this.veh, hit = trunks(v, this.world); if (hit > 1.5) v._hit((hit - 1.5) * 4, "tree"); }
 
   // Short pointers when the rig isn't getting anywhere, in the order a spotter would call them.
   _coach(dt, inp, off) {
@@ -815,7 +827,7 @@ export class Game {
   _pad(dt, inp) {
     const P = this.input.pads; if (!P || !P.connected) { this.lookBack = false; return; }
     const v = this.veh;
-    if (P.lookX || P.lookY) { this.orbit += P.lookX * 2.6 * dt; this.camPitch = Math.max(-0.2, Math.min(0.9, this.camPitch + P.lookY * 1.3 * dt)); this.orbitT = 1.2; }
+    if (P.lookX || P.lookY) this._look_by(P.lookX * 2.6 * dt, P.lookY * 1.3 * dt);
     this.lookBack = !!P.held.lookback;
     if (this.paused || this.done || this.busy > 0) return P.quiet();
     let spin = 0, on = 0; for (const w of v.wheels) if (w.contact) { on++; spin = Math.max(spin, Math.min(1, (w.spin || 0) / 3)); }
@@ -841,7 +853,15 @@ export class Game {
     for (const a of mine) { let d = 0; if (all.length > 1) for (const b of all) if (b !== a) d = Math.max(d, draftOf(a, b)); a.draft += (d - a.draft) * Math.min(1, dt * 4); }
     if (this.veh.draft > 0.45 && !this._draftSaid) { this._draftSaid = true; this.hud.say("In the draft: less air to push, and less on the wings.", 3); }
   }
-  nextCamera() { this.cam = (this.cam + 1) % 4; this.orbit = 0; this.camPitch = 0; }
+  nextCamera() { this.setCamera(VIEW_ORDER[(VIEW_ORDER.indexOf(this.cam) + 1) % VIEW_ORDER.length]); }
+  setCamera(n) { this.cam = n; this.orbit = 0; this.camPitch = 0; this.hud.say(VIEWS[n].name + " view", 2); }
+  centreCamera() { if (!this.orbit && !this.camPitch) return; this.orbit = 0; this.camPitch = 0; this.hud.say("View centred", 2); }
+  // Turn and tilt the view. A view that circles the rig cannot tilt below the ground line or past straight down.
+  _look_by(yaw, pitch) {
+    const V = VIEWS[this.cam]; if (!V.orbit && !V.look) return;
+    this.orbit += yaw; while (this.orbit > Math.PI) this.orbit -= 2 * Math.PI; while (this.orbit < -Math.PI) this.orbit += 2 * Math.PI;
+    const base = V.orbit ? V.pitch : 0; this.camPitch = Math.max(Math.max(PITCH_LO, -0.04 - base), Math.min(Math.min(PITCH_HI, 1.42 - base), this.camPitch + pitch));
+  }
 
   _key(code) {
     if (code === "Escape" || code === "KeyP") return this.togglePause();
@@ -902,13 +922,15 @@ export class Game {
     const aspect = canvas.width / Math.max(1, canvas.height), portrait = aspect < 0.9;
     // a steady camera: no shake, no speed zoom, no lean into turns (the owner asked for all of that to go)
     const z = this.zoom || 1;
-    cam.aspect = aspect; cam.fov = (portrait ? 72 : 60) * (this.cam >= 2 ? Math.max(0.6, Math.min(1.25, z)) : 1); cam.updateProjectionMatrix();
+    cam.aspect = aspect; const V = VIEWS[this.cam]; cam.fov = (portrait ? 72 : 60) * (V.orbit ? 1 : Math.max(0.6, Math.min(1.25, z))); cam.updateProjectionMatrix();
     const hd = v.heading();
-    if (this.orbitT > 0 && !this.orbitDrag) { this.orbitT -= dt; } else if (!this.orbitDrag) this.orbit *= 1 - Math.min(1, dt * 2.5);
     let dy = hd - this.camYaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
     if (this.arena && v.airborne > 0.12 && !snap) dy = 0;      // in the arena the camera holds its line through a flip instead of swinging round with the nose
     this.camYaw += dy * (snap ? 1 : Math.min(1, dt * 3.2));
-    const yaw = this.camYaw + this.orbit + (this.lookBack ? Math.PI : 0);
+    const yaw = this.camYaw + this.orbit + (V.orbit ? (this.drag && this.drag.lane() > 0 ? -V.yaw : V.yaw) : 0) + (this.lookBack ? Math.PI : 0);
+    // (on the drag strip the side view stands on the outside, not in the other lane's rig)
+    // a view from the rig itself (hood, bumper) can be turned to look around: the same turn and tilt, about its own spot
+    const turn = () => { const o = this.orbit + (this.lookBack ? Math.PI : 0), dx = lx - tx, dz = lz - tz, c = Math.cos(o), s = Math.sin(o); lx = tx + dx * c - dz * s; lz = tz + dz * c + dx * s; ly -= this.camPitch * 12; };
     let tx, ty, tz, lx, ly, lz;
     if (this.drone > 0 && this.droneT < DRONE_UP) {
       // lift-off: watch the drone climb away from the roof before the view cuts to its camera
@@ -920,16 +942,22 @@ export class Game {
       const k = Math.min(1, (this.droneT - DRONE_UP) / (this.droneLen - DRONE_UP - 0.5)), o = {}; w.pathAt(this.droneA + (this.droneB - this.droneA) * k, o);
       const side = 5 * Math.sin(k * Math.PI);
       tx = o.x - o.hx * 11 - o.hz * side; tz = o.z - o.hz * 11 + o.hx * side; ty = Math.max(w.height(o.x, o.z), w.height(tx, tz)) + 7.5; lx = o.x + o.hx * 5; lz = o.z + o.hz * 5; ly = w.height(lx, lz);
-    } else if (this.cam === 2) {            // over the bonnet
-      const t = [0, 0, 0]; v.toWorld(0, this.rig.roof - v.cgH - 0.25, -v.a + this.rig.ws + 0.6, t); tx = t[0]; ty = t[1]; tz = t[2];
-      v.toWorld(0, this.rig.hood - v.cgH - 0.3, -v.a - 12, t); lx = t[0]; ly = t[1]; lz = t[2];
+    } else if (this.cam === 2) {            // over the bonnet, from just ahead of the windscreen (from the seat, the detailed rigs' roof and mirror filled a phone's screen)
+      const t = [0, 0, 0]; v.toWorld(0, (this.rig.hood + this.rig.roof) / 2 - v.cgH, -v.a + this.rig.ws - 0.2, t); tx = t[0]; ty = t[1]; tz = t[2];
+      v.toWorld(0, this.rig.hood - v.cgH - 0.3, -v.a - 12, t); lx = t[0]; ly = t[1]; lz = t[2]; turn();
+    } else if (this.cam === 5) {            // on the front bumper, looking at the ground the front wheels are about to meet
+      const t = [0, 0, 0], h = Math.max(0.45, this.rig.hood * 0.6); v.toWorld(0, h - v.cgH, -v.a - this.rig.fo - 0.15, t); tx = t[0]; ty = Math.max(t[1], w.height(t[0], t[2]) + 0.25); tz = t[2];
+      v.toWorld(0, h - v.cgH - 2.6, -v.a - this.rig.fo - 12, t); lx = t[0]; ly = t[1]; lz = t[2]; turn();
+    } else if (this.cam === 7) {            // low behind the rear axle, looking forward under the rig: the diffs, and what the rear wheels are on
+      const t = [0, 0, 0]; v.toWorld(0, 0.35 - v.cgH, v.b + this.rig.ro + 3.4, t); tx = t[0]; tz = t[2]; ty = w.height(tx, tz) + 0.4;
+      v.toWorld(0, 0.45 - v.cgH - (portrait ? 1 : 0), -v.a, t); lx = t[0]; ly = t[1]; lz = t[2];
     } else if (this.cam === 3) {            // by the front wheel, the spotter's view
       const t = [0, 0, 0]; v.toWorld(-this.rig.w * 1.35, 0.25, -v.a - 2.6, t); tx = t[0]; ty = Math.max(t[1], w.height(t[0], t[2]) + 0.5); tz = t[2];
       v.toWorld(0, -0.1, -v.a * 0.3, t); lx = t[0]; ly = t[1]; lz = t[2];
     } else {
       // a recovery job: with the stuck rig hooked on behind, the view eases back and up until both rigs are in it
       const want = this.jobs && this.jobs.behind() ? 1 : 0, tow = this.tow = snap ? want : (this.tow || 0) + (want - (this.tow || 0)) * Math.min(1, dt * 2);
-      const far = this.cam === 1, dist = ((far ? 12.5 : 7.2) + v.L * 0.35 + (portrait ? 1.8 : 0)) * z + tow * (far ? 4 : 8), pitch = (far ? 0.42 : 0.24 + tow * 0.2) + this.camPitch;
+      const far = this.cam !== 0, dist = (V.dist + v.L * 0.35 + (portrait ? 1.8 : 0)) * z + tow * (far ? 4 : 8), pitch = V.pitch + (far ? 0 : tow * 0.2) + this.camPitch;
       tx = p[0] - Math.sin(yaw) * dist * Math.cos(pitch); tz = p[2] + Math.cos(yaw) * dist * Math.cos(pitch); ty = p[1] + 0.9 + dist * Math.sin(pitch);
       // keep the ground from getting between the camera and the rig
       let lift = 0;
@@ -937,7 +965,10 @@ export class Game {
       ty += Math.min(lift, 14);
       // in a city, keep walls from getting between them too: the camera comes in to the near side of the wall
       if (this.city) { const u = this.city.sight(p[0], p[2], tx, tz, ty); if (u < 1) { tx = p[0] + (tx - p[0]) * u; tz = p[2] + (tz - p[2]) * u; ty = p[1] + 0.9 + (ty - p[1] - 0.9) * Math.max(u, 0.6); } }
-      lx = p[0] + Math.sin(yaw) * 2.5; lz = p[2] - Math.cos(yaw) * 2.5; ly = p[1] + (portrait ? -0.9 : 0.7);
+      // it looks a little ahead of the rig; from high overhead that would slide the rig down the screen (and on a phone under
+      // the controls), so there it looks at the rig, or behind it
+      const ahead = 2.5 - (portrait ? 5 : 2) * Math.max(0, (Math.sin(pitch) - 0.6) / 0.4);
+      lx = p[0] + Math.sin(yaw) * ahead; lz = p[2] - Math.cos(yaw) * ahead; ly = p[1] + (portrait ? -0.9 : 0.7);
     }
     const flying = this.drone > 0 && this.droneT >= DRONE_UP;
     // Easing toward a moving rig leaves the camera behind by its speed over the easing rate: 9 m at 140 mph, and the point
@@ -946,10 +977,10 @@ export class Game {
     const was = this._camP || (this._camP = [p[0], p[2]]), mx = p[0] - was[0], mz = p[2] - was[1]; was[0] = p[0]; was[1] = p[2];
     if (!snap && !flying && this._look) {
       const u = Math.min(1, Math.max(0, (Math.hypot(v.v[0], v.v[2]) - 4) / 10)), c = u * u * (3 - 2 * u);
-      if (this.cam < 2) { cam.position.x += mx * c; cam.position.z += mz * c; }
+      if (V.orbit) { cam.position.x += mx * c; cam.position.z += mz * c; }
       this._look.x += mx * c; this._look.z += mz * c;
     }
-    if (snap || this.cam >= 2 && !flying) cam.position.set(tx, ty, tz);
+    if (snap || !V.orbit && !flying) cam.position.set(tx, ty, tz);
     else { const k = Math.min(1, dt * (flying ? 2.5 : 6)); cam.position.x += (tx - cam.position.x) * k; cam.position.y += (ty - cam.position.y) * k; cam.position.z += (tz - cam.position.z) * k; }
     this._look = this._look || new THREE.Vector3(lx, ly, lz);
     const k = snap ? 1 : Math.min(1, dt * 10); this._look.x += (lx - this._look.x) * k; this._look.y += (ly - this._look.y) * k; this._look.z += (lz - this._look.z) * k;

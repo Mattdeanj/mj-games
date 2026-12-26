@@ -29,7 +29,7 @@ export class Pace {
   // app: { settings, resScale, persist() }; quality: "low" | "medium" | "high"
   constructor(app, quality) {
     this.app = app; this.quality = quality;
-    this.min = quality === "low" ? 0.7 : 0.55;
+    this.min = quality === "low" ? 0.5 : 0.55;      // (Low is the setting for a device that cannot keep up: it may give up the most sharpness)
     const saved = app.settings && app.settings.pace && app.settings.pace[quality];
     this.scale = 1; this.fps = 60;
     this.last = 0; this.sum = 0; this.n = 0; this.long = 0; this.skip = 0; this.good = 0;

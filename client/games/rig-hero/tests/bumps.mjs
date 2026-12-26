@@ -39,6 +39,19 @@ for (const id of ["jeep-wrangler-jl", "tesla-roadster"]) for (const per of [2, 3
   }
   if (through) bad++; console.log(`${through ? "FAIL" : "ok  "} ${id} straight at a wall, looked at every ${per} steps: through it ${through} times of ${n}`);
 }
+// Trees and posts have no far side to catch a rig with, so the game looks at them (and the walls) every step: straight at one, whatever
+// the speed, it must not come out behind. (Once a drawn frame, at 20 frames a second, a rig went through from 80 mph.)
+for (const id of ["jeep-wrangler-jl", "tesla-roadster"]) for (const kind of ["tree", "post"]) {
+  let through = 0, n = 0;
+  for (const mph of [30, 60, 100, 160]) for (const off of [0, 0.1, 0.3]) for (let ph = 0; ph < 4; ph++) {
+    w.restore(); const v = makeRig(flat(ASPHALT), id, [], 0); v.place(0, ph * 0.3, 0); v.setTC("4H"); v.v[2] = -mph * MPH; for (const q of v.wheels) q.w = mph * MPH / v.r;
+    const c = Object.create(City.prototype); c.grid = { get: () => ({ seg: [], dot: [off, -14, 0.12, 8] }) }; c.traffic = null; c.t = 0;
+    const hit = kind === "tree" ? tree(off)(v, RIG[id]) : () => { c.collide(v, RIG[id].w * 0.55); c.t += 1 / 60; }; let x = null;
+    for (let i = 0; i < 240; i++) { v.step(1 / 60, { drive: 0.3, brake: 0, steer: 0, reverse: false, handbrake: false }); hit(); if (x === null && v.p[2] < -14) x = Math.abs(v.p[0] - off); }
+    n++; if (x !== null && x < RIG[id].w * 0.4) through++;
+  }
+  if (through) bad++; console.log(`${through ? "FAIL" : "ok  "} ${id} straight at a ${kind}, up to 160 mph: through it ${through} times of ${n}`);
+}
 // A rig in the air over a tree goes over it: the trunk is as tall as the tree (7 m here), not as tall as the sky.
 // Carried dead level over a tree standing right on its line, at each height: is it pushed aside?
 for (const [y, hits] of [[0.6, true], [5, true], [9, false], [25, false]]) {

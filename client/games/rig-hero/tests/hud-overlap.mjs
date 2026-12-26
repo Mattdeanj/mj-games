@@ -15,6 +15,8 @@ const SCENES = [
   ["many-keys", "?trail=t34&rig=jeep-wrangler-jl&gear=" + ALL + "&convoy=ford-bronco"],
   ["wide-gate", "?trail=t34&rig=mercedes-g-class&gear=nitrous,thrusters,winch"],
   ["tumbler", "?trail=t34&rig=tumbler&gear=nitrous"],
+  ["thr-tumbler", "?trail=t34&rig=tumbler&gear=nitrous,thrusters,winch"],
+  ["thr-db5", "?trail=t34&rig=aston-db5&gear=nitrous,thrusters,winch"],
   ["db5", "?trail=t34&rig=aston-db5&gear=nitrous"],
   ["roadster", "?trail=t34&rig=tesla-roadster&gear=nitrous"],
   ["delorean", "?trail=t34&rig=delorean&gear=nitrous"],

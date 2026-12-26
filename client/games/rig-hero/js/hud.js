@@ -209,7 +209,7 @@ export class Hud {
   }
   frame(dt) {
     // a rig that can fly has a steering pad that also goes up and down; its down half lights once the rig is in the air
-    { const G = this.g.gadgets, air = !!(G && G.canFly), fl = air && G.flying; if (this.pad && air !== this._air) { this._air = air; this.pad.classList.toggle("air", air); if (!air) this.g.input.touch.climb = 0; } if (this.pad && fl !== this._fl) { this._fl = fl; this.pad.classList.toggle("flying", fl); } }
+    { const G = this.g.gadgets, air = !!(G && G.canFly), fl = air && G.flying; if (this.pad && air !== this._air) { this._air = air; this.pad.classList.toggle("air", air); if (!air) this.g.input.touch.climb = 0; } if (this.pad && fl !== this._fl) { this._fl = fl; this.pad.classList.toggle("flying", fl); } const cut = fl && !!this.g.veh.man.cut; if (this.pad && cut !== this._cut) { this._cut = cut; this.pad.classList.toggle("cut", cut); } }
     if ((this._fitN = (this._fitN || 0) + 1) % 6 === 0) this.fit();
     { const v = this.g.veh; const a = v.kit.swayAuto || v.kit.rlAuto ? (v.sway ? 1 : 0) + (v.rearLock ? 2 : 0) : 0; if (a !== (this._autoLamps || 0)) { this._autoLamps = a; this.dash.sync(); } }      // the AUTO sway lamp follows the suspension
     this.shifter.frame();
@@ -258,7 +258,7 @@ export class Hud {
     this.tires.setAttribute("aria-label", label);
     this.axF.classList.toggle("on", v.frontLock); this.axR.classList.toggle("on", v.rearLock);
     { const on = !!v.absOn; if (on !== this._absOn) { this._absOn = on; this.abs.classList.toggle("on", on); } }
-    const sf = v.wheels.find(w => w.contact); this.ground.textContent = sf ? SURFACES[sf.surf].name + (v.wade > 0.15 ? " · water " + Math.round(v.wade * (km ? 100 : 39.4)) + (km ? " cm" : " in") : "") : v.man && v.man.hover ? "Flying · " + (km ? Math.round(v.man.alt) + " m" : Math.round(v.man.alt * 3.281) + " ft") : "Airborne";
+    const sf = v.wheels.find(w => w.contact); this.ground.textContent = sf ? SURFACES[sf.surf].name + (v.wade > 0.15 ? " · water " + Math.round(v.wade * (km ? 100 : 39.4)) + (km ? " cm" : " in") : "") : v.man && v.man.hover ? (v.man.cut ? "Free fall · " : "Flying · ") + (km ? Math.round(v.man.alt) + " m" : Math.round(v.man.alt * 3.281) + " ft") : "Airborne";
     if (this.hintT > 0) { this.hintT -= dt; if (this.hintT <= 0) this.hint.classList.remove("show"); }
   }
   // Keep the controls off each other when there is not the room for all of them at full size. Every gear and gadget key

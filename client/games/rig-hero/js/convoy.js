@@ -4,7 +4,7 @@
 // Stuck, it does what the hints would tell you to (js/coach.js), its winch last of all; come back towards it and it backs up
 // out of your way. It can be joined to your rig by a tow strap so that either one can pull the other. Two rigs that touch: js/contact.js.
 import { Vehicle } from "./physics.js";
-import { touch } from "./contact.js";
+import { touch, trunks } from "./contact.js";
 import { setDown } from "./set-down.js";
 import { buildRig } from "./rig-model.js";
 import { Coach } from "./coach.js";
@@ -380,7 +380,7 @@ export class Convoy {
     const jumped = this._track();
     if (this.mode !== this._mode) { this._mode = this.mode; this._fresh(); }
     this.inp = this.g.done || this.g.busy > 0 ? IDLE : this.drag ? this.drag(dt) : this._drive(dt);      // drag: the strip drives it (js/drag.js)
-    v.step(dt, this.inp);
+    v.step(dt, this.inp); trunks(v, this.w);
     // on its roof, lost, or left far behind: set it back down near the player, out of the way
     this.downT = v.upY < 0.35 ? this.downT + dt : 0;
     if (this.drag) return note;
