@@ -2994,7 +2994,7 @@ A rig that came down from a jump sprang up again. Tyres and frame gave back most
 ground, with no steering. Dampers were not the cause: trebling the rebound damping changed nothing. Now a rig that has flown for 0.45 s and lands above
 8 m/s is "spent" for 1.2 s: on the way out the tyres push 70% less, the frame 80% less and the bump stops not at all. The way in, and the load it
 rests on, are as they were. The speed gate matters: without it, drops off rocks at walking pace counted too and Grave Digger got over The Throne 3
-times in 5 where it had always made it. The arena is left out (tricks need the bounce).
+times in 5, not 4. The arena is left out (tricks need the bounce).
 
 | 12 rigs, 72 jumps (1.2 and 1.6 m ramps, 30 to 60 mph) | before | now |
 |---|---|---|
