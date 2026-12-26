@@ -364,7 +364,8 @@ export class Game {
     const R = this.rig.w * 0.55;
     for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
       const t = w.near.get((Math.floor(v.p[0] / w.NS) + dx + 32768) * 65536 + Math.floor(v.p[2] / w.NS) + dz + 32768), a = t && w.trees.get(t); if (!a) continue;
-      for (let i = 0; i < a.length; i += 3) {
+      for (let i = 0; i < a.length; i += 4) {
+        if (v.p[1] - 1.2 > a[i + 3]) continue;      // above its top (a flight, a jump): over it. A trunk used to stand as high as the sky (the owner, 2026-12-26).
         // test the nose, the middle and the tail
         for (const k of [-0.5, 0, 0.5]) {
           const cx = v.p[0] - v.m[6] * v.L * k, cz = v.p[2] - v.m[8] * v.L * k, ex = cx - a[i], ez = cz - a[i + 1], d = Math.hypot(ex, ez), min = R + a[i + 2];

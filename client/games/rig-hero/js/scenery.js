@@ -319,6 +319,7 @@ function spire(seed, fir) {
 }
 
 // Height, trunk radius, first fork, lateral reach, spray scale, bark, foliage.
+const TALL = [8];      // a tree of a kind HABIT does not list is taken to be this tall (m)
 const HABIT = {
   oak:       [6.2, 0.27, 0.31, 2.65, 1.05, 0x554130, 0x56863d],
   street:    [8.1, 0.21, 0.40, 2.48, 1.04, 0x503b2d, 0x589441],
@@ -678,7 +679,7 @@ export class Forest {
       const offset = Math.abs(tile.tx * 31 + tile.tz * 17);
       const shape = SMALL[m[0]] ? (dry ? offset : v % 2 + offset) % 3 : ((m[0] === "snag" ? 0 : v) + offset) % TREE_VARIANTS;
       put(m[0], shape, x0 + px, h - 0.08, z0 + pz, sc * m[3], rot, tint * warm, tint, tint * (2 - warm) * 0.96);
-      if (m[2]) trunks.push(x0 + px, z0 + pz, m[2] * sc);
+      if (m[2]) trunks.push(x0 + px, z0 + pz, m[2] * sc, h + ((HABIT[m[0]] || TALL)[0] * 1.1 + 0.4) * sc * m[3]);      // where it stands, how thick, and how high its top is: a rig flying over it goes over it
     }
     // ground cover between them, kept off the driven line
     const cs = 2.6 / Math.sqrt(this.q), G = this.grass, K = this.rock, woods = w.meta.city || (w.meta.paved && w.meta.paved.street) ? null : WOODS[w.meta.biome];

@@ -106,3 +106,39 @@ Left:
   branches together. Inside the check's limit, and the count swings on small changes.
 - Not run: `all-trails.mjs`, sound by ear, a person driving. Hill hold and the trimmed jumps are new feel that nobody
   has had under a thumb.
+
+## 2026-12-26, second review: runs 44 to 49 (`fa860e46` to `e2b7b0ab`), and what goes live (`99a2ebf5`, `cb0a6eab`)
+
+Asked for by the owner before everything goes to the phone copy and the live site. Run 44: landings that settle. 45:
+the convoy rig backs up for switchbacks and airs down in sand. 46: walls, cars and trees push the nose away. 47: two
+rigs touch where their bodies meet (`js/contact.js`). 48: race rivals drive all of Boston on their own line
+(`js/city-line.js`), garden walls no longer throw a passing rig. 49: ChatGPT's Roadster smoke merged, white at night.
+After the freeze, `cb0a6eab`: trees have a height, a flying rig goes over them.
+
+Checks on the hourly branch (`c2e6d4ef`, runs 44 to 48): 36 of 37 pass (the new `bumps` and `contact` among them;
+coach 572 of 574, convoy 6 set back in 101 km, 11 at the last review); `tests/race.mjs` fails on Holy Cross alone, as
+before, and passes with `ewe5p5`. At `e2b7b0ab`: 140 of 140 obstacles hold; `vapour`, `fly`, `fly-ui`, `models`,
+`night`, `hud-overlap`, `gamepad`, `thumb`, `jumps`, `city-race` pass; the Roadster's smoke at night drawn on a
+phone-size screen, no page or shader errors. On the combination `99a2ebf5` the 25 checks the live thread had not run
+pass (race on every course, race-obstacles, race-ui, race-online, coach 582 of 585, convoy 10 set back, set-down,
+garage-gear and the short ones); Boston driven on a phone-size screen, the rivals' line worked out there in 0.24 s.
+
+Fixed:
+- **A fast rig drove through city walls** (`City.collide`, run 48). To stop the far face of a garden wall throwing a
+  rig that passes it, run 48 counts a rig as in a wall only to 0.45 m behind its face (it was 3 m). But the game looks
+  at the walls once a frame, not once a physics step, and the checks look every step. Straight at a wall with the walls
+  looked at every second step (30 frames a second) a Roadster came out of the far side from 100 mph and a Wrangler from
+  160; every third or fourth step (20 and 15 frames a second) any of them from 30 to 80 mph. With the old 3 m: never.
+  Now a wall also stops a rig whose nose, middle or tail has crossed its face since the last look, through the face and
+  not round its end, so the garden walls stay as run 48 left them (`city-race`: 0 of 23,864 places in Boston push).
+  Never through up to 160 mph at every second, third and fourth step; `tests/bumps.mjs` checks it.
+- `tests/fly-ui.mjs` (not hourly work): the keyboard landing has 180 s, not 60. With the new trees the test browser
+  took 70 s to land from 10 m; the game was right.
+
+Left:
+- Convoy on the combination: 10 set back in 101 km (9 left behind), 6 on the hourly branch alone. Inside the limit.
+- Race rivals and the player still push each other apart as circles (`race-core.js`); run 47 changed the convoy,
+  friends and rescued rigs only. Posts and parked cars are still looked at once a frame without the crossing rule: a
+  very fast rig can pass through a lamp post.
+- Not run: `all-trails.mjs`, sound by ear, a person driving. Landings, wall and rig contact are new feel that nobody
+  has had under a thumb.

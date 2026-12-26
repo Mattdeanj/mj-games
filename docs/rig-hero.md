@@ -3273,6 +3273,11 @@ levels together; Salt Lake City's stayed at about 6. What was wrong:
 - **A wall's far face caught rigs passing on the near side**, yours too. A wall pushed out anything up to 3 m behind its face, and a
   garden wall or railing has two faces half a metre apart: passing within 2.5 m of one threw the rig through it. 13 places in Boston,
   none in Salt Lake City. Now 0.45 m (`BEHIND` in `js/city.js`), less than a garden wall is thick.
+  The game looks at the walls once a frame, and at 30 frames a second a rig at 100 mph moves 1.5 m between looks, so with only
+  0.45 m behind the face it could be through a wall before it was seen (daily review, 2026-12-26: a Roadster from 100 mph at 30
+  frames a second, any rig from about 45 mph at 15). `collide` now remembers where the nose, middle and tail were at the last
+  look, and a wall whose face one of them has crossed since stops it however deep it is. `tests/bumps.mjs` drives at a wall
+  looked at every second and third step, up to 160 mph.
 - **The tour's line turns corners in 2 or 3 m, about 2 m from the inside wall.** Rivals now have their own (`js/city-line.js`, worked out once
   while a race loads, 0.1 to 0.3 s): the same stations, each moved up to 3.5 m across the street, 2.3 m clear of anything solid where there is room, bending
   as little as that allows. `City.raceLine()` gives it and the room beside it.
