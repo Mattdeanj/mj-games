@@ -59,6 +59,7 @@ try {
   v = await open(); assert.deepEqual(v.got, now, "a stale copy was kept under the new fingerprint"); console.log("ok   a stale copy of a changed file is not kept as the new one");
 
   // A phone that still has the first worker (before 2026-12-26), which answered from a whole saved copy of its version.
+  await context.close();      // its open pages would ask for files too
   const RH = "client/games/rig-hero/", second = await browser.newContext(), at = "http://localhost:" + server.address().port + "/" + RH;
   write(RH + "index.html", fs.readFileSync(path.join(site, "game/index.html"), "utf8")); write(RH + "models/truck.glb", "old truck"); write(RH + "data/trail.bin", "trail"); build();
   write("offline-sw.js", `const C = 'mj-offline-1'; self.addEventListener('install', () => self.skipWaiting()); self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));

@@ -45,16 +45,19 @@ const list = () => (listNow ||= withTimeout(freshList(), TIMEOUT_MS).catch(saved
 
 // The worker takes over at once and saves files afterwards. (It used to save all 27 MB first: on a phone's connection
 // the worker before it, with its older files, stayed in charge for several openings, as closing the game cut that short.)
-self.addEventListener('install', (event) => { event.waitUntil(freshList().then(() => self.skipWaiting())); });
-
 const olderCaches = async () => (await caches.keys()).filter((name) => name.startsWith('mj-offline-'));      // the first worker's: a whole copy for each version
+
+let upgraded = false;      // looked at before taking over: a page may ask for `fill`, which clears those copies, ahead of `activate`
+self.addEventListener('install', (event) => {
+  event.waitUntil((async () => { upgraded = (await olderCaches()).length > 0; await freshList(); await self.skipWaiting(); })());
+});
 
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     await self.clients.claim();
     // A driving game just opened under the first worker has its older models on screen: open it again, this once.
     // (Not waited for: a page opening waits for this worker to be ready.)
-    if ((await olderCaches()).length) for (const client of await self.clients.matchAll({ type: 'window' })) {
+    if (upgraded) for (const client of await self.clients.matchAll({ type: 'window' })) {
       if (new URL(client.url).pathname.startsWith('/client/games/rig-hero/')) client.navigate(client.url).catch(() => {});
     }
   })());
@@ -62,8 +65,8 @@ self.addEventListener('activate', (event) => {
 
 // Save what is to be there with no connection, a few at a time so a game loading is not held up, then clear out what
 // the site no longer has. Cut short, it carries on from there the next time a page opens.
-let filling = null;
-const fill = () => (filling ||= fillUp().catch(() => false).then((done) => { if (!done) filling = null; }));
+let filling = Promise.resolve();
+const fill = () => (filling = filling.then(fillUp).catch(() => {}));      // one after another: with nothing missing it is only a look
 async function fillUp() {
   const { files, keep } = await list(), store = await caches.open(STORE);
   const saved = new Set((await store.keys()).map((request) => { const url = new URL(request.url); return url.pathname + url.search; }));
@@ -86,13 +89,12 @@ async function fillUp() {
       } catch { failed++; }
     }
   }));
-  if (failed || !keep.length) return false;
+  if (failed || !keep.length) return;
   for (const name of await olderCaches()) await caches.delete(name);
   for (const request of await store.keys()) {
     const url = new URL(request.url);
     if (url.pathname !== LIST && files[url.pathname] !== url.searchParams.get('print')) await store.delete(request);
   }
-  return true;
 }
 self.addEventListener('message', (event) => { if (event.data === 'fill') event.waitUntil(fill()); });      // each page asks as it opens (tools/vercel-build.mjs)
 
@@ -102,7 +104,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || url.pathname.startsWith('/api/') || url.pathname === LIST) return;
   const path = pathOf(url);
-  if (request.mode === 'navigate') { listNow = null; filling = null; }
+  if (request.mode === 'navigate') listNow = null;
   event.respondWith((async () => {
     const print = (await list()).files[path], store = await caches.open(STORE);
     if (print) {
