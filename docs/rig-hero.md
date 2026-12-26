@@ -1869,7 +1869,9 @@ Measured on the Le Mans straight: Wrangler track 1.64 to 2.60 m, clearance 0.33 
 Adapted from the owner's four reference images. Garage → More retains the `cherry-bomb` save key and the original
 stock-car tuning. Rebuild with `node tools/rig-hero/rigs/cherry-bomb.mjs`. The generator embeds the supplied
 `stock-art.png` atlas (editable source in `stock-art.svg`) and prints the windshield and mouth anchors for
-`js/rigs.js`. `js/stock-face.js` defines the surface used by both the animated mouth and the generated nose.
+`js/rigs.js`. `js/stock-face.js` defines the rounded nose and windshield used by the generator
+and animated face. The eyes follow the screen tangent as they turn. The painted bumper undersides meet the stock
+approach and departure heights. Keep the rear quarter badge projected onto the curved return if the fenders change.
 
 - `js/alive.js` (`rig.alive`): hides the face at rest and draws one that moves. Eyes look into the bend, further up
   the road with speed, and glance about when stopped; they blink every few seconds. The mood comes from the driving:

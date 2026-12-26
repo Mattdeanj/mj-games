@@ -72,7 +72,7 @@ export const RIGS = [
   // Lightning McQueen uses the existing stock-car save key. Face anchors in model metres from rigs/cherry-bomb.mjs.
   R("cherry-bomb", "Lightning McQueen", "No. 95 stock car", { mass: 1620, wb: 2.79, track: 1.6, tire: 28, tq: 6700, kw: 500, low: 1, travel: 0.1, clr: 0.1, steer: 30,
     type: "sports", pave: 1.16, aero: 0.5, aeroMax: 0.3, vmax: 89, cg: 0.44, color: "#d3121a", fo: 0.95, ro: 1.15, w: 1.95, hood: 0.84, belt: 0.9, roof: 1.3, ws: 0.8, rake: 0.75, tail: 0.5, ev: false, art: true, alive: true,
-    face: { p0: [0.861, -0.81677], p1: [1.323, -0.22184], xb: 0.774, xt: 0.624, mouth: { y: 0.402, nose: { z: -2.3171 } } } }),
+    face: { p0: [0.869873, -0.846998], p1: [1.311313, -0.343258], xb: 0.766, xt: 0.572, mouth: { y: 0.402, nose: { z: -2.3171 } } } }),
   // The film car: 15 ft 2 in long, 9 ft 4 in across the rear tyres, about 5,000 lb, a 5.7 L V8 of about 500 hp, two
   // front wheels on open arms and four 44 in rear tyres. Nothing else was published, so the wheelbase, clearance and
   // angles are read off its proportions. The driving model has one tyre size and four driven wheels: it runs on a 38 in

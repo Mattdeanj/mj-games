@@ -11,6 +11,7 @@ globalThis.createImageBitmap ??= async () => ({ width: 1, height: 1, close() {} 
 import { RIGS, jetPoints } from "../js/rigs.js";
 import { Vehicle } from "../js/physics.js";
 import { MUD } from "../js/surfaces.js";
+import { screenDepth, screenSlope } from "../js/stock-face.js";
 import { Alive } from "../js/alive.js";
 import { buildRig } from "../js/rig-model.js";
 
@@ -145,6 +146,18 @@ for (const rig of RIGS) {
       assert.equal(face.mood, "ouch");
       for (const strip of face.mouth.root.children)
         assert.ok(strip.geometry.attributes.position.array.every(Number.isFinite));
+      // The pupils slide across a curved screen. Test both steering
+      // extremes in screen coordinates, including the return to centre.
+      const inverse = face.scr.quaternion.clone().invert();
+      for (driver.steer of [-0.5, 0.5, 0]) {
+        face.update(0.5);
+        for (const { o } of face.eyes) {
+          const p = o.position.clone().sub(face.scr.position).applyQuaternion(inverse);
+          const normal = new T.Vector3(0, 0, 1).applyQuaternion(o.quaternion).applyQuaternion(inverse);
+          close(p.z, screenDepth(p.x), 0.0002);
+          close(-normal.x / normal.z, screenSlope(p.x));
+        }
+      }
       face.dispose();
     }
     veh.p[1] = veh.cgH;
