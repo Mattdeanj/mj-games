@@ -24,7 +24,7 @@ export function pack(veh, s, inp, t) {
 }
 
 // The driver's name on a small plate that floats over their rig. The plate is as wide as the name needs.
-function nameTag(name) {
+export function nameTag(name) {
   const c = document.createElement("canvas"), g = c.getContext("2d"), font = "600 40px 'Barlow Condensed', 'Arial Narrow', sans-serif";
   g.font = font; const w = Math.ceil(Math.min(420, g.measureText(name).width) + 44); c.width = w; c.height = 72;
   g.font = font; g.fillStyle = "rgba(20,18,15,0.82)"; g.beginPath(); g.roundRect(2, 2, w - 4, 68, 14); g.fill();

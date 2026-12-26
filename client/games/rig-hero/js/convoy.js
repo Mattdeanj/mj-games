@@ -16,8 +16,9 @@ const EDGE_FREE = 0.4, EDGE_STEER = 0.6;      // m off the middle before it mind
 export class Convoy {
   constructor(game, rig, asset) {
     this.g = game; this.rig = rig; this.w = game.world;
-    this.veh = new Vehicle(rig, game.gear, this.w, { rockMu: this.w.meta.biome === "slickrock" ? 1.16 : 1 });
-    this.model = asset ? buildRig(rig, this.veh, game.gear, asset) : null; if (this.model) game.scene.add(this.model.root);      // no model: the tests
+    const gear = game.convoyGear || game.gear;      // its own gear and mods when it has been given any (the Garage), else the same as yours
+    this.veh = new Vehicle(rig, gear, this.w, { rockMu: this.w.meta.biome === "slickrock" ? 1.16 : 1 });
+    this.model = asset ? buildRig(rig, this.veh, gear, asset) : null; if (this.model) game.scene.add(this.model.root);      // no model: the tests
     this.mode = "follow"; this.i = 0; this.s = 0; this.inp = IDLE; this.strap = false; this.pulling = false;
     this.downT = 0; this._calm();
     this._a = [0, 0, 0]; this._b = [0, 0, 0];
