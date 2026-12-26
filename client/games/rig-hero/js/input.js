@@ -76,7 +76,7 @@ export class Input {
     // On the ground only up counts, and a stick must be pushed more up than sideways, so steering does not take off.
     let climb = 0;
     if (this.canFly) {
-      climb = (k.has("PageUp") || k.has("Equal") ? 1 : 0) - (k.has("PageDown") || k.has("Minus") ? 1 : 0);
+      climb = (k.has("PageUp") || k.has("Equal") ? 1 : 0) - (k.has("PageDown") || k.has("Minus") ? (k.has("ShiftLeft") || k.has("ShiftRight") ? 1 : 0.7) : 0);      // down is a held descent; with Shift, all the way down: the thrusters cut
       if (P && P.connected && P.climb && (this.flying || Math.abs(P.climb) > Math.abs(P.steer))) climb = P.climb;
       if (this.touch.climb) climb = this.touch.climb;
       if (!this.flying && climb < 0) climb = 0;
