@@ -2950,3 +2950,12 @@ rolled back 24 m in five seconds on a 30% hill, and the brake pedal, held at a s
   Control drives, on the winch or a strap, in neutral, in flight and in the air. It is in the player's input and not in the physics, so
   the computer drivers and the tests are not touched by it.
 - Check: `node tests/reverse.mjs` (every rig, about 10 s).
+
+## Tall rigs and the race driver, and bodies over their axles (hourly run 41, 2026-12-26)
+
+- `RaceDriver.edge` is the lean at which the computer stops and backs off: 0.62 rad for most rigs, 80% of the tipping angle for one
+  that would be over by then. Only the Unimog is (0.52; it tips at 37 degrees). From 60% of that lean, at a walk, it also steers down
+  off the high side, and after backing off it comes again on the low side instead of the next line on the list. Two-wheelers are left out.
+- `rig-model.js` draws the body so that its axles stay over the wheels (`cgShift`). The models have the centre of gravity 49% back;
+  gear, and `rearW` in PR 48, move it, and the wheels are measured from the new place. The body used to stay, so wheels sat off centre
+  in their arches: 3 cm on a Wrangler with a tent and gas cans, 10 on the Red Bull (26 with PR 48). Looks only. Check: `tests/models.mjs`.

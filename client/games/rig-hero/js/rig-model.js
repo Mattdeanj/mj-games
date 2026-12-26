@@ -392,7 +392,10 @@ export function buildRig(rig, veh, gear, scene) {
       p = veh.p;
     mm.set(m[0], m[3], m[6], 0, m[1], m[4], m[7], 0, m[2], m[5], m[8], 0, 0, 0, 0, 1);
     q.setFromRotationMatrix(mm);
-    body.position.set(p[0], p[1], p[2]);
+    // The bodies are modelled with the centre of gravity 49% back. Where the engine or the gear moves it, the wheels are
+    // measured from the new place, so the body goes with them (up to 20 cm on the F1 car) and stays over its axles.
+    const cgShift = 0.49 * (veh.a + veh.b) - veh.a;
+    body.position.set(p[0] + m[6] * cgShift, p[1] + m[7] * cgShift, p[2] + m[8] * cgShift);
     body.quaternion.copy(q);
     for (let i = 0; i < 4; i++) {
       const wh = veh.wheels[i],

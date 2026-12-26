@@ -49,9 +49,9 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
   "Why obstacle grades flipped, and the ratings made true" in `docs/rig-hero.md`.
 - [x] Pavement with a jolt every 128 m and 2 cm steps all along it: done 2026-12-25 (run 29), see "Even pavement" in `docs/rig-hero.md`.
 - [x] New bakes of coarse ground without a jolt at tile edges (`bake.py`): done 2026-12-26 (run 40), see "Even pavement" in `docs/rig-hero.md`.
-- [ ] The Unimog, driven by the race driver, tips over at 2 mph in Hornet Crack (t17, 830 to 847 m), rated 2: it rides up one wall of the
-      notch, backs off and takes the same wall again. A G 63 and a Wrangler keep to 16 degrees there. The Humvee does the same once in
-      Stagecoach Waterfall (t22, rated 5). Try: the driver steers off the high wall once the lean passes about 25 degrees.
+- [x] The Unimog tipping over in Hornet Crack with the computer driving: done 2026-12-26 (run 41), see "Tall rigs and the race driver".
+- [ ] The Humvee, driven by the race driver, goes over backwards-sideways once in Stagecoach Waterfall (t22, rated 5) while backing off for
+      another try, and a G 63 and F-150 Raptor R do not get up it. Fives are meant to stop many rigs; the tipping while backing down is the fault.
 - [x] Hints for a stuck rig, tested by following them: done 2026-12-25 (run 23), see "Hints that get you out" in `docs/rig-hero.md`.
 - [x] Second half of the check on PR 33's physics (phone time, handbrake turns, every trail end to end), and full throttle digging in on mud
       and snow: done 2026-12-25 (run 22), see "Full throttle in mud, sand and snow" in `docs/rig-hero.md`.
@@ -143,3 +143,7 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
   45%, stopping distances, holding 10 to 50 mph with a shaky thumb (13 rigs, within about 1 mph on dirt and asphalt) and off-road rigs raced alone over 900 m of
   ten trails: sound, but for a Unimog tipping in Hornet Crack and a Humvee once on Stagecoach Waterfall (new item above). Shipped: `bake.py`
   no longer leaves a step at tile edges (made-up ground at 20% grade: 60 cm between tiles before, 0 now). No real trail was baked again.
+- 2026-12-26 02:00 Denver, run 41: ChatGPT's Roadster and cold-gas plumes merged from `codex/roadster-detail`. The race driver keeps a Unimog off its side
+  (Hornet Crack, every open pull request combined: set back 3 times and 176 s before, 0 and 127 s now; the other 7 rigs on 4 trails unchanged). Bodies
+  are drawn over their axles again when gear or the engine moves the weight (up to 10 cm off on this branch, 26 with PR 48).
+  Checked: mechanics, models, race k5, syntax, types; combined: models, fly, mechanics, race t17, t34, t38.

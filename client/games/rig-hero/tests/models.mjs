@@ -59,11 +59,13 @@ for (const rig of RIGS) {
     }
     if (rig.type !== "cyber") assert.ok(finish.get("Paint").clearcoat > 0.5);
     const axes = ["FL", "FR", "RL", "RR"].map((name) => scene.getObjectByName(name));
+    // (the body is drawn over its axles wherever the centre of gravity is: rig-model.js, cgShift)
+    const shift = 0.49 * (stock.a + stock.b) - stock.a;
     for (const [i, axis] of axes.entries()) {
       const w = stock.wheels[i];
       close(axis.position.x, w.lx);
       close(axis.position.y, stock.r);
-      close(axis.position.z, w.lz);
+      close(axis.position.z + shift, w.lz);
       const box = new T.Box3().setFromObject(axis, true);
       close(box.min.y, 0, 0.003);
       close(box.max.y, stock.r * 2, 0.003);
@@ -111,7 +113,7 @@ for (const rig of RIGS) {
       [stock.tailZ - 0.05, stock.hDep],
       [(stock.b - stock.a) / 2, stock.hBelly],
     ]) {
-      const ray = new T.Raycaster(new T.Vector3(0.15, 0, z), new T.Vector3(0, 1, 0));
+      const ray = new T.Raycaster(new T.Vector3(0.15, 0, z - shift), new T.Vector3(0, 1, 0));
       const [hit] = ray.intersectObject(scene.getObjectByName("Body"));
       close(hit.point.y, y, 0.002);
     }
@@ -180,6 +182,7 @@ for (const rig of RIGS) {
     assert.ok(bright > finish.get("Tail").emissiveIntensity);
     model.root.updateMatrixWorld();
     close(model.root.getObjectByName("Body").matrixWorld.elements[13], veh.hBelly - stock.hBelly);
+    close(model.root.getObjectByName("Body").matrixWorld.elements[14], 0.49 * (veh.a + veh.b) - veh.a);
     for (const [i, axis] of axes.entries()) {
       const p = axis.getWorldPosition(new T.Vector3()),
         w = veh.wheels[i];
