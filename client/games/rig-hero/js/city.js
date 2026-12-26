@@ -708,7 +708,15 @@ export class City {
     return best < 1 ? Math.max(0.22, best - 0.7 / len) : 1;
   }
 
-  // Once a frame: keep the rig out of the walls, run the lights, and keep track of the tour.
+  // Every physics step: keep the rigs out of the walls, the posts and the traffic.
+  solid(game) {
+    const v = game.veh;
+    this.collide(v, game.rig.w * 0.55);
+    if (game.convoy && game.convoy.veh && !game.convoy.remote) this.collide(game.convoy.veh, (game.convoyRig ? game.convoyRig.w : game.rig.w) * 0.55);
+    if (game.race && game.race.cars) for (const r of game.race.cars) if (r.veh !== v) this.collide(r.veh, r.rig.w * 0.55);      // race rivals: the walls and the cars are there for them too
+  }
+
+  // Once a frame: run the traffic and the lights, and keep track of the tour.
   step(game, dt) {
     const v = game.veh, w = this.world;
     if (!this.map && game.hud) this.map = new CityMap(game, this);      // the Map key, once the rig controls exist
@@ -716,9 +724,6 @@ export class City {
     if (this.groves) { this.time.value += dt; const px = v.p[0], pz = v.p[2];
       for (const g of [...this.groves, ...this.lots]) { const d = Math.hypot(g.x - px, g.z - pz), near = !this.low && d < (g.on ? 150 : 130); if (near !== !!g.on) { g.on = near; for (const m of g.near) m.visible = near; for (const m of g.far) m.visible = !near; } } }
     if (this.traffic) this.traffic.step(game, dt);
-    this.collide(v, game.rig.w * 0.55);
-    if (game.convoy && game.convoy.veh && !game.convoy.remote) this.collide(game.convoy.veh, (game.convoyRig ? game.convoyRig.w : game.rig.w) * 0.55);
-    if (game.race && game.race.cars) for (const r of game.race.cars) if (r.veh !== v) this.collide(r.veh, r.rig.w * 0.55);      // race rivals: the walls and the cars are there for them too
     this.t += dt; if ((this.t * 2 | 0) !== this._lt) { this._lt = this.t * 2 | 0; this._lights(); }
     // Off the tour and back on it somewhere else: pick the tour up from there.
     const i = game.pi, off = Math.hypot(w.px[i] - v.p[0], w.pz[i] - v.p[2]);

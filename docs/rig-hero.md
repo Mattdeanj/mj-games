@@ -3250,7 +3250,7 @@ hit over 1.5 m/s makes the usual thump.
 | into its back at 30 mph, nearest middles | 1.4 m | 4.7 m (bumpers touch) |
 | into its side at 25 mph | 2.5 m | 3.4 m |
 
-Race rivals use `shove` in `js/race-core.js`, which PR 44 already changes the same way. Check: `node tests/contact.mjs`.
+Race rivals use the same since run 51 (below). Check: `node tests/contact.mjs`.
 
 `tests/city-race.mjs` counted the speed lost in one frame, so a wall that dragged a rival to a stop was not counted at all. It now counts the most speed
 lost within a second of a touch, and its limits were set again for that (2, 6 and 12 hard knocks on Easy, Medium and Hard). By that measure, six races on
@@ -3335,3 +3335,20 @@ Medium, 393x852, `drawMed` in software, before → after: t38 1,335 → 1,311 ms
 1,077 to 1,085 (13% more: the fuller spruce and fir cover more of the screen). Calls and triangles as in the table. Tree
 heights are within a few percent of the old shapes, so what the rig bumps into still matches. `tests/trees.mjs`, pace,
 night, arena, the k5 lap and `tests/hud-overlap.mjs` (7,072 layouts, none overlapping in this environment) pass.
+
+## Rivals, trees and posts are solid (hourly run 51, 2026-12-26)
+
+- **Rivals.** `shove` in `js/race-core.js` was a soft push of at most 40 kN: into the back of a standing rival from 30 mph you drove through it and
+  came out in front. It now calls `touch` (`js/contact.js`) for every pair, as the convoy rig, friends and rescued rigs do.
+- **Trees and posts** were looked at once a drawn frame. At 20 frames a second a rig could pass through one from 80 mph, at 30 from 140. `Game._trees` and
+  `City.solid` (walls, posts, traffic) now run every physics step, inside the loop in `Game.tick`. Circuit rails stay once a frame: they remember which side the rig is on.
+- **Hard cut across a tail.** With solid rivals Hard missed a pass on the Transfăgărășan in 3 of 10 starts: 3.5 m clear on one side, it chose the lane on the
+  other and clipped the rig ahead at 57 mph. The rule for city cars, no time left to cut across, now holds for rivals too (`over` in `RaceDriver._lanes`).
+
+| | before | now |
+|---|---|---|
+| Into a parked rival at 30 / 50 mph: nearest the middles come (cars 4.8 m long) | 0.1 / 0.1 m | 4.7 / 4.6 m |
+| Straight at a tree or post, 80 to 140 mph at 20 frames a second: through it (12 tries at each speed) | 2 to 9 of 12 | 0 |
+| Hard's time lost in traffic, 10 starts: Transfăgărășan / Monaco / Pikes Peak | 5.4 / 2.3 / 5.6% | 2.1 / 2.3 / 6.0% |
+
+Checks: `tests/contact.mjs`, `tests/bumps.mjs`, `tests/race.mjs`. Rivals and the convoy rig still drive through trail trees themselves: `_trees` is for your rig only.

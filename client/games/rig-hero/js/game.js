@@ -232,11 +232,19 @@ export class Game {
     if (!this.started && (Math.abs(inp.drive) > 0.05)) { this.started = true; this.sound.start(engineOf(this.rig, this.gear)); }
     if (this.started && !this.done) this.clock += dt;
     this.acc += dt; let steps = 0;
-    while (this.acc >= 1 / 60 && steps < 4) { if (this.net) v.push = null; v.step(1 / 60, inp); if (this.net) { for (const r of this.remotes.values()) { const note = r && r.step(); if (note) { this.hud.say(note, 3); this.hud.sync(); } } } else if (this.convoy) { const note = this.convoy.step(1 / 60); if (note) { this.hud.say(note, 3); this.hud.sync(); } } if (this.race) { const note = this.race.step(1 / 60); if (note) this.hud.say(note, 3); } this.acc -= 1 / 60; steps++; }
+    while (this.acc >= 1 / 60 && steps < 4) {
+      if (this.net) v.push = null;
+      v.step(1 / 60, inp);
+      if (this.net) { for (const r of this.remotes.values()) { const note = r && r.step(); if (note) { this.hud.say(note, 3); this.hud.sync(); } } }
+      else if (this.convoy) { const note = this.convoy.step(1 / 60); if (note) { this.hud.say(note, 3); this.hud.sync(); } }
+      if (this.race) { const note = this.race.step(1 / 60); if (note) this.hud.say(note, 3); }
+      // What stands still is looked at every step, not once a drawn frame: at 20 frames a second a rig at 80 mph moves 1.8 m between frames, and went through a tree.
+      this._trees(); if (this.city) this.city.solid(this);
+      this.acc -= 1 / 60; steps++;
+    }
     if (steps === 4) this.acc = 0;
     this._draft(dt);
     if (!isFinite(v.p[0] + v.p[1] + v.p[2])) { this._keepDamage = v.damage; this._spawn(this.s); }
-    this._trees();
     if (this.track) this._rails();
     if (this.city) this.city.step(this, dt);
     // where we are on the trail
