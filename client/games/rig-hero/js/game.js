@@ -3,7 +3,7 @@ import * as THREE from "../vendor/three.module.min.js";
 import { World } from "./world.js";
 import { Vehicle } from "./physics.js";
 import { RIG, PRESSURES, engineOf } from "./rigs.js";
-import { MODES } from "./surfaces.js";
+import { MODES, MUD } from "./surfaces.js";
 import { TerrainView, PALETTES } from "./terrain-view.js";
 import { buildRig, loadRig } from "./rig-model.js";
 import { POD } from "./rigs.js";
@@ -33,7 +33,9 @@ import { City } from "./city.js";
 import { Drag } from "./drag.js";
 import { Arena, rearSteerKey } from "./arena.js";
 import { Playground } from "./playground.js";
-import { buildSky, SKIES, SNOWFALL, Forest, Rocks, buildWater, TrackMap, Weather, Markers, Particles, wheelSpray, Recovery, Spotter, Drone, rubberOn } from "./scenery.js";
+import { HillShade } from "./hill-shade.js";
+import { Reflection } from "./reflect.js";
+import { buildSky, SKIES, SNOWFALL, Forest, Grass, Rocks, buildWater, TrackMap, Weather, Markers, Particles, wheelSpray, Recovery, Spotter, Drone, rubberOn } from "./scenery.js";
 import { Hud, fmtTime } from "./hud.js";
 import { RoadMap } from "./road-map.js";
 import { rigStats } from "./stats.js";
@@ -103,6 +105,8 @@ export class Game {
     this.pace = new Pace(this.app, this.settings.quality);      // holds the frame rate by drawing fewer pixels when it must
     { const S = this.sky.S, L = this.view.light; L.rain.value = this.rain ? 1 : 0; L.snow.value = SNOWFALL.value = this.sky.weather.snow ? 1 : 0; L.sun.value.copy(this.sky.sunDir); L.sunCol.value.set(S.sun).multiplyScalar(Math.min(1, this.sky.sunK)); L.sky.value.set(S.zenith).lerp(new THREE.Color(S.horizon), 0.5); }
     this.forest = new Forest(scene, world, q);
+    if (this.settings.quality === "high" && this.app.params.get("reflect") !== "0") this.reflect = new Reflection(r);      // true reflections on water and wet ground: High only
+    if (this.settings.quality === "high") this.grass = new Grass(scene, world, this.forest);      // thick grass and undergrowth round the rig: High only (the owner: "only unlocked if you select high graphics")
     this.rocks = new Rocks(scene, world, this.view.detail, this.view);
     this.view.onActive = (tile, on) => { if (on) { this.forest.add(tile); this.rocks.add(tile); } else { this.forest.remove(tile); this.rocks.remove(tile); } };
     this.water = buildWater(scene, world, this.view.bump); this.tracks = new TrackMap(); this.tracks.world = world; this.view.track.tex.value = this.tracks.uniform.tex.value; this.view.track.o = this.tracks.uniform.o; this.view.track.bind();
@@ -130,6 +134,7 @@ export class Game {
     if (this.raceSetup) { this.race = new Race(this, this.raceSetup); await this.race.load(); }
     else if (this.net && canRace) this.race = new Race(this, null);      // in a room anyone can call a race
     this._spawn(world.startS ? world.startS - 4 : 0);      // a hill climb is set down on its start line, the pits behind it
+    this.sky.sunFull = this.sky.sun.intensity; this.hill = new HillShade(world, this.sky.sunDir);
     this.night = new Night(this);                          // night is the driver's choice (the Night key): js/night.js
     this.hud = new Hud(this.app.hudEl, this); leanHud(this.hud);
     if (this.world.meta.paved && this.world.meta.paved.road) this.map = new RoadMap(this);      // a road has the fast-travel map (the Map key), like the cities and the Playground
@@ -203,7 +208,9 @@ export class Game {
     if (!this.paused) this.tick(dt);
     if (this.net) this._net(dt);          // paused or not, the room still hears where this rig is
     this.render();
-    this.pace.frame(now, this.paused);
+    this.pace.frame(now, this.paused, Math.hypot(this.veh.v[0], this.veh.v[1], this.veh.v[2]));
+    // the same allowance brings the ground's fine detail and the trees' full shapes out farther (eased, so nothing jumps)
+    { const k = this.app.resExtra || 0, L = this.view.light.fine; L.value += (k - L.value) * Math.min(1, dt * 0.8); if (this.forest) this.forest.boost = 1 + 0.4 * L.value; }
   }
 
   // Advance the world by dt seconds (also called directly by the tests).
@@ -282,7 +289,7 @@ export class Game {
     this.parts.update(dt, this.app.canvas.height);
     wheelSpray(this.parts, v, this.view.pal, dt, this.q);
     if (w.moved && w.moved.length) this.rocks.sync();
-    this.forest.update(dt, v.p[0], v.p[2]); this.water.update(dt); if (this.track) this.track.update(dt, v.p[0], v.p[2]); if (this.raceday) this.raceday.update(dt, v.p[0], v.p[2]);
+    this.forest.update(dt, v.p[0], v.p[2]); if (this.grass) this.grass.update(v.p[0], v.p[2]); this.water.update(dt); if (this.track) this.track.update(dt, v.p[0], v.p[2]); if (this.raceday) this.raceday.update(dt, v.p[0], v.p[2]);
     this.tracks.update(v, true); if (this.net) { for (const r of this.remotes.values()) if (r && r.seen) this.tracks.update(r.veh, false); } else if (this.convoy) this.tracks.update(this.convoy.veh, false); this.tracks.flush();
     if (this.gadgets) this.gadgets.update(dt);
     if (this.alive) this.alive.update(dt);
@@ -947,12 +954,38 @@ export class Game {
     this.view.light.time.value = performance.now() / 1000;
     { const L = this.view.light, fx = v.m[6], fz = v.m[8], fl = Math.hypot(fx, fz) || 1; L.rig.value.set(v.p[0], v.p[1], v.p[2], 0); L.rigBox.value.set(fz / fl, -fx / fl, v.halfTrack + 0.45, v.L * 0.5 + 0.95); }      // the shade the ground wears under the rig
     this.sky.follow(v.p, c); if (this.fall) this.fall.update(dt, c); this.night.update();
+    { const s = this.hill.update(dt, v.p[0], v.p[2], this.night.on); if (!this.night.on) this.sky.sun.intensity = this.sky.sunFull * (0.38 + 0.62 * s); }      // the rig in the shade of a hill: the sun lamp dims, so it and everything near it are in that shade      // (in a hill's shade the sky still lights from the sun's side: a little of it stays, so the ground is not flat and black)
     const flyby = this.drone > 0;
     this.markers.update(flyby ? this.droneA - 3 : this.s, true);   // the orange line down the trail shows for everyone, with or without a spotter
     if (this.spotter) this.spotter.update(dt, v, this.s, this.world.obstacles[this.obNext] || this.world.obstacles[this.world.obstacles.length - 1]);
     this.recovery.update(v, this.world);
     { const c = this.convoy, W = c && !c.remote && !c.isJob && c.veh.winch; if (W && !this.line2) this.line2 = new Recovery(this.scene); if (this.line2) this.line2.update({ winch: W || null }, NO_BOARDS); }      // the convoy rig's own winch line
     this.model.view?.(this.renderer,this.scene,this.camera,this.settings.quality); for (const c of this.net ? this.remotes.values() : this.convoy ? [this.convoy] : []) c?.model.view?.(this.renderer,this.scene,this.camera,this.settings.quality);
+    if (this.post) {
+      // the air: mist in the valleys when the sun is low or the weather is in (none on flat country), shafts of light
+      // from a low sun, and the edges of the picture streaking past 55 mph (not for someone who asked for less motion)
+      const fx = this.post.fx, h = this.hill, el = this.sky.sunDir.y, W = this.sky.weather, sp = Math.hypot(v.v[0], v.v[1], v.v[2]);
+      const lie = h.done ? Math.max(0, Math.min(1, (h.relief - 50) / 150)) : 0;
+      fx.floor = h.floor || 0; fx.mist = lie * (W && (W.rain || W.snow) ? 1 : this.night.on ? 0.5 : 0.3 + 0.7 * Math.max(0, Math.min(1, (0.62 - el) / 0.35)));
+      fx.shafts = this.night.on || (W && W.cloud >= 1) ? 0 : 0.25 + 0.5 * Math.max(0, Math.min(1, (0.7 - el) / 0.4));
+      const want = CALM ? 0 : Math.max(0, Math.min(1, (sp - 25) / 35)); fx.speed += (want - fx.speed) * Math.min(1, dt * 3);
+    }
+    if (this.reflect) {
+      // true reflections (High): mirrored in the nearest pool, or in the ground under the rig when it is puddles and wet road
+      // that shine; not drawn at all on a dry stretch
+      const W = this.sky.weather, x = v.p[0], z = v.p[2]; let lvl = null, best = 140;
+      // only a pool that is on screen, and near enough for its size to show a reflection (a 5 m puddle 100 m off is a few pixels)
+      const fr = this._reflFr || (this._reflFr = { f: new THREE.Frustum(), m: new THREE.Matrix4(), s: new THREE.Sphere() });
+      fr.f.setFromProjectionMatrix(fr.m.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));
+      for (const p of this.world.waters) {
+        const R = Math.max(p.rx, p.rz), d = Math.hypot(p.x - x, p.z - z) - R;
+        if (d >= best || d > Math.max(40, Math.min(140, 25 + 6 * R))) continue;
+        fr.s.center.set(p.x, p.level, p.z); fr.s.radius = R;
+        if (fr.f.intersectsSphere(fr.s)) { best = d; lvl = p.level; }
+      }
+      if (lvl === null && ((W && W.rain) || this.world.surface(x, z) === MUD)) lvl = this.world.ground(x, z);
+      if (lvl === null) this.reflect.off(); else this.reflect.render(this.scene, this.camera, lvl, this.water.meshes);
+    }
     if (this.post) this.post.render(this.scene, this.camera); else this.renderer.render(this.scene, this.camera);
   }
   dispose() {
@@ -962,7 +995,7 @@ export class Game {
     this.running = false; if (this.gadgets) this.gadgets.dispose(); if (this.alive) this.alive.dispose();
     const c = this.app.canvas; c.removeEventListener("pointerdown", this._pd); c.removeEventListener("pointermove", this._pm); c.removeEventListener("pointerup", this._pu); c.removeEventListener("pointercancel", this._pu); c.removeEventListener("wheel", this._wh);
     this.gone = true; for (const r of this.remotes.values()) if (r) r.dispose(); this.remotes.clear(); if (this.net) { this.net.onJoined = this.net.onLeft = this.net.onState = this.net.onEvent = this.net.onLink = this.net.onRoster = null; this.convoy = null; }
-    for (const k of ["night", "post", "jobs", "race", "convoy", "model", "view", "forest", "rocks", "water", "tracks", "fall", "markers", "track", "city", "drag", "arena", "play", "spotter", "droneModel", "parts", "recovery", "line2", "sky", "hud"]) if (this[k]) this[k].dispose();
+    for (const k of ["night", "hill", "reflect", "post", "jobs", "race", "convoy", "model", "view", "grass", "forest", "rocks", "water", "tracks", "fall", "markers", "track", "city", "drag", "arena", "play", "spotter", "droneModel", "parts", "recovery", "line2", "sky", "hud"]) if (this[k]) this[k].dispose();
     if (this.scene) this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); });
     this.sound.update({ rpm: 0, load: 0, stalled: 1, wheels: [], fwdSpeed: 0 }, true);
   }

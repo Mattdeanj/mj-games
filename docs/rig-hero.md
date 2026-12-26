@@ -2811,3 +2811,54 @@ left alone, and a rig with its own gear cards and mods for each rival and for th
   about 1.25 times Hard's time and Easy about 1.75 times.
 - Not confirmed by the owner: the three lengths, the hold times, no rig swap in a race, humans only online, and how
   hard each level feels to a person (tuned against the computer's own times only).
+
+## Graphics, fourth pass (owner, 2026-12-25: "everything but four and 7", then "Go" on detail by speed)
+The owner's pick from a list of eight, for every quality setting. Looks only: nothing here changes how the rig drives.
+- **Hill shade** (`js/hill-shade.js`). At load, in slices of a few milliseconds, the country round the trail is walked
+  toward the sun on a grid (12 m cells or coarser, at most 640 a side): red is how much of the sun reaches each cell
+  (soft at the edge of a shadow), green how much open sky it has (hollows and gullies sit up to 38% darker). The ground,
+  plants and stones multiply their colour by it (`rhShade` in `SHADE_GLSL`); the sun lamp dims as the rig drives into a
+  hill's shade, so the rig and its own shadow follow. Off at night. It costs one texture read a pixel.
+- **Steep ground** (`js/terrain-view.js`). A face steeper than about 37 degrees reads its grain, its photo and its
+  relief from the side it faces (two side views blended by the way it faces), where reading from above drew every
+  speck out into a streak down the slope. Only steep pixels pay for the extra reads.
+- **Relief from the photos** (`textures/relief.jpg`, built by `tools/rig-hero/ground-relief.py`): the normal map and
+  height of each of the eight ground photos, in the same order as `ground.jpg`. Within about 40 m the ground's light
+  leans by it, so stones, cracks and clods catch the sun as the photographed surface would.
+- **Leaves, needles and bark from photos** (`textures/leaves.webp`, built by `tools/rig-hero/leaf-atlas.py` from
+  Poly Haven's CC0 plant models). The same eight cells `leafAtlas` draws by hand; the drawing stands in until the photo
+  sheet arrives and stays if it never does. Cells are near grey, so species keep their colours. Cell 7 is bark, read
+  with its own slopes so the wrap leaves no seam. Far conifers are a dark cone with three crossed pictures of a needled
+  spray (fewer triangles than the stacked cones they replace, and full to the edge).
+- **Sharper when there is room, and detail by speed** (`js/pace.js`, owner: "if you're going slow, I'd like to make your
+  environment as real as possible ... hopefully unnoticeably"). `extra` (0 to 1, `app.resExtra`) is allowed in full at or
+  under 13 mph and not at all from 36 mph. It rises an eighth a second while every second holds 60 frames, drops as the
+  rig speeds up, and a step that made a second slow is taken back and not tried again for 30 s (doubling). It raises
+  the pixel-ratio cap (Low 1 to 1.25, Medium 1.5 to 2, High 2 to 2.5), brings the ground's fine detail out up to 1.8 times
+  as far (`uFine`) and the trees' full shapes 1.4 times as far (`Forest.boost`). The frame-rate keeper stays in charge:
+  no extra while the picture is already reduced. `tests/pace.mjs` covers it. Shadow reach does not change with speed.
+- **Air** (`js/post.js`, Medium and High). Mist lies in the valleys (thickest at the valley floor `HillShade.floor`,
+  none where the country has under 50 m of relief, most with a low sun or in rain or snow); shafts of light where the sun
+  is in view (one quarter-size pass, skipped when it is not); the picture's edges streak past 55 mph, never for someone
+  who asked their device for less motion.
+- **Spectators** (`js/raceday.js`): drawn at twice the size with rounded limbs, a lit and a shaded side, collars, mouths,
+  shoe soles. Shadows at their feet were tried two ways and did not draw; they are not in.
+- Cost, measured with `tests/perf.mjs` against main at Medium: draw calls and triangles are level with main (far
+  conifers are cheaper, nothing else adds geometry). The new cost is per pixel (hill shade, relief, mist) and is not
+  measurable here: headless Chrome draws in software. Nothing was seen on a real phone.
+- Downloads grow by about 1.2 MB (`relief.jpg` 0.9 MB, `leaves.webp` 0.27 MB).
+
+### Fourth pass, what it costs and the High-only extras
+
+Measured in headless Chrome (software drawing, 393x852, `tests/perf.mjs <trail> <quality> 393 852 1`, `drawMed`), against main:
+
+- The first push of this pass drew 31% slower on Medium at the Hell's Revenge trailhead (t34). Nearly all of it was the surface relief: it was read once for every kind of ground blended at a pixel, with 4x anisotropy. Now it is read once, for the ground there is most of, without anisotropy, and only while the frame-rate keeper has room (`uFine` in the ground shader, from `app.resExtra`): it fades in at a crawl on a device with headroom and costs nothing at speed or on a busy phone.
+- Hill shade is read at the near ground's corners (`vHill`), not per pixel; only the far sheet (corners 141 m apart, `RH_SHADE_PIX`) reads it per pixel.
+- Steep-face side projection is off on Low (no `RH_PHOTO`) and fades out between 55 and 100 m.
+- After that: Low is level with main (202 against 201 ms), Medium is 6% over on t34 (445 against 419) and 3% over on k6 (790 against 766). Draw calls and triangles are level on both. Not measured on a real phone.
+
+High only (`quality=high`):
+
+- Thick grass and undergrowth round the rig: `Grass` in `js/scenery.js` (one mesh, rebuilt every 2.5 m of travel, 26 m reach).
+- True reflections: `js/reflect.js` draws the scene mirrored at half size for the nearest pool within 140 m, or for the ground under the rig in rain or on mud; the water and the wet ground read it (`rhRefl`). `?reflect=0` switches it off.
+- Cost on High beside the t9 lake: 754 draw calls against 458, 4.1 M triangles against 2.5 M, 21% slower drawing in software. The mirrored view is the expensive part and only runs near water or on wet ground. It is skipped unless the pool is on screen and near enough for its size (`Game.render`), which took the dry woods at the t17 start from 1,424 ms to level with no reflection.

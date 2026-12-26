@@ -1,7 +1,9 @@
 // Everything in the world that isn't ground or rig: sky and light, trees, water, trail markers, dust and spray.
 import * as THREE from "../vendor/three.module.min.js";
-import { ROCK, SAND, MUD, SNOW, BED, GRASS, GRAVEL, ASPHALT, SURFACES, TERRAIN_NAMES } from "./surfaces.js";
+import { DIRT, ROCK, SAND, MUD, SNOW, BED, GRASS, GRAVEL, ASPHALT, SURFACES, TERRAIN_NAMES } from "./surfaces.js";
 import { PALETTES } from "./terrain-view.js";
+import { SHADE_GLSL, shadeUniforms } from "./hill-shade.js";
+import { REFL_GLSL, reflUniforms } from "./reflect.js";
 
 function rnd(seed) { let s = seed >>> 0 || 1; return () => { s = Math.imul(s ^ (s >>> 15), 2246822507) ^ Math.imul(s ^ (s >>> 13), 3266489909); s ^= s >>> 16; return (s >>> 0) / 4294967296; }; }
 
@@ -110,6 +112,7 @@ let CELL = -1;         // which leaf picture the plant being built wears (-1: no
 // Leaf pictures, drawn once, four across and two down: 0 broad leaves, 1 a conifer bough, 2 small round leaves, 3 long-needle
 // tufts, 4 a fern frond, 5 a clump of grass, 6 an open spray of small leaves on twigs.
 let LEAVES = null;
+const LEAF_PHOTO = { value: 0 };      // 1 once the photos are in: bark then comes from its photo too
 function leafAtlas() {
   if (LEAVES) return LEAVES;
   const n = 1024, nh = 512, h = 256, c = document.createElement("canvas"); c.width = n; c.height = nh; const g = c.getContext("2d"), R = rnd(4242);
@@ -149,6 +152,16 @@ function leafAtlas() {
   const img = g.getImageData(0, 0, n, nh), d = img.data;
   for (let i = 0; i < d.length; i += 4) { const a = d[i + 3]; if (a < 8) { d[i] = 150; d[i + 1] = 150; d[i + 2] = 138; d[i + 3] = 0; } else if (a < 255) { d[i] = Math.min(255, d[i] * 255 / a); d[i + 1] = Math.min(255, d[i + 1] * 255 / a); d[i + 2] = Math.min(255, d[i + 2] * 255 / a); } }
   const t = LEAVES = new THREE.DataTexture(new Uint8Array(d.buffer), n, nh, THREE.RGBAFormat); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
+  // The drawing above stands in until the photos arrive (textures/leaves.webp, the same cells from pictures of real
+  // leaves, needles and bark: tools/rig-hero/leaf-atlas.py), and stays if they never do.
+  const im = new Image();
+  im.onload = () => {
+    if (im.width !== n || im.height !== nh) return;
+    g.clearRect(0, 0, n, nh); g.drawImage(im, 0, 0); const p = g.getImageData(0, 0, n, nh).data;
+    for (let i = 0; i < p.length; i += 4) if (p[i + 3] < 8) { p[i] = 150; p[i + 1] = 150; p[i + 2] = 138; p[i + 3] = 0; }
+    t.image = { data: new Uint8Array(p.buffer), width: n, height: nh }; t.needsUpdate = true; LEAF_PHOTO.value = 1;
+  };
+  im.src = new URL("../textures/leaves.webp", import.meta.url).href;
   return t;
 }
 // One flat spray of leaves: a square at c facing along d, lit as if it were part of a round crown.
@@ -250,7 +263,19 @@ function conifer(seed, H, R0, n, green, bark, bare = 0.12) {
     for (let i = 0; i < 3; i++) parts.push(bough(H - 0.55, i * 2.1 + R(), 0.62, 0.34, -1.15, c.clone().multiplyScalar(1.25), seed + i, 1, 0));
     return merge(parts);
   }
-  if (LOW) n = Math.ceil(n / 2);
+  if (LOW) {
+    // far off: a dark cone for the body and three upright pictures of a needled spray crossed through it, so the outline is
+    // ragged with boughs and the tree is full to its edge, where stacked cones read as a spiked pole
+    parts.push(paintGeo(new THREE.ConeGeometry(R0 * 0.62, H - y0, 6, 1, true).translate(0, y0 + (H - y0) / 2, 0), c.clone().multiplyScalar(0.62)));
+    const h = H * 1.04 - y0 * 0.6, w = R0 * 2.5, y = y0 * 0.6, cell = 1;
+    for (let i = 0; i < 3; i++) {
+      const yaw = (i + R() * 0.5) * 1.047, g = new THREE.PlaneGeometry(w, h); g.translate(0, y + h / 2, 0); g.rotateY(yaw);
+      const nr = g.attributes.normal, uv = g.attributes.uv, luv = new Float32Array(8); paintGeo(g, c.clone().multiplyScalar(0.95 + R() * 0.2)); const col = g.attributes.color.array;
+      for (let q = 0; q < 4; q++) { nr.setXYZ(q, (uv.getX(q) - 0.5) * 1.1 * Math.cos(yaw), 0.8, -(uv.getX(q) - 0.5) * 1.1 * Math.sin(yaw)); luv[q * 2] = ((cell % 4) + 0.02 + uv.getX(q) * 0.96) / 4; luv[q * 2 + 1] = ((cell >> 2) + 0.02 + (1 - uv.getY(q)) * 0.96) / 2; const k = 0.8 + 0.35 * uv.getY(q); col[q * 3] *= k; col[q * 3 + 1] *= k; col[q * 3 + 2] *= k; }
+      g.setAttribute("luv", new THREE.BufferAttribute(luv, 2)); parts.push(g);
+    }
+    return merge(parts);
+  }
   for (let t = 0; t < n; t++) {
     const f = t / (n - 1), r = R0 * (1 - 0.8 * Math.pow(f, 0.85)) * (0.9 + R() * 0.2), hh = (H - y0) / n * 2.1;
     const cc = c.clone().multiplyScalar(0.82 + 0.3 * f + (R() - 0.5) * 0.1);
@@ -378,17 +403,20 @@ export const SNOWFALL = { value: 0 };
 function swayMaterial(amp, time) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   m.onBeforeCompile = sh => {
-    sh.uniforms.uTime = time; sh.uniforms.uAmp = { value: amp };
+    sh.uniforms.uTime = time; sh.uniforms.uAmp = { value: amp }; shadeUniforms(sh.uniforms);
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uTime;\nuniform float uAmp;")
-      .replace("#include <common>", "#include <common>\nattribute vec2 luv;\nvarying vec2 vLuv;\nvarying vec3 vLp;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvLp = position;\nvLuv = luv;\n#ifdef USE_INSTANCING\n{ float ph = instanceMatrix[3][0] * 0.21 + instanceMatrix[3][2] * 0.17, hg = max(position.y, 0.0); float sw = (sin(uTime * 1.1 + ph) + 0.5 * sin(uTime * 2.7 + ph * 1.7 + position.x)) * uAmp * hg * sqrt(hg); transformed.x += sw; transformed.z += sw * 0.6; }\n#endif");
+      .replace("#include <common>", "#include <common>\nattribute vec2 luv;\nvarying vec2 vLuv;\nvarying vec3 vLp;\nvarying float vShade;\n" + SHADE_GLSL)
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvLp = position;\nvLuv = luv;\n#ifdef USE_INSTANCING\nvShade = rhShade(vec2(instanceMatrix[3][0], instanceMatrix[3][2]));\n#else\nvShade = rhShade((modelMatrix * vec4(position, 1.0)).xz);\n#endif\n#ifdef USE_INSTANCING\n{ float ph = instanceMatrix[3][0] * 0.21 + instanceMatrix[3][2] * 0.17, hg = max(position.y, 0.0); float sw = (sin(uTime * 1.1 + ph) + 0.5 * sin(uTime * 2.7 + ph * 1.7 + position.x)) * uAmp * hg * sqrt(hg); transformed.x += sw; transformed.z += sw * 0.6; }\n#endif");
     // leaves and needles: light and dark clusters, so a crown is not one flat colour
-    sh.uniforms.uLeaf = { value: leafAtlas() }; sh.uniforms.uSnowfall = SNOWFALL;
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uLeaf;\nuniform float uSnowfall;\nvarying vec2 vLuv;\nvarying vec3 vLp;\nfloat rhH(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }\nfloat rhN(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(rhH(i), rhH(i + vec3(1,0,0)), f.x), mix(rhH(i + vec3(0,1,0)), rhH(i + vec3(1,1,0)), f.x), f.y), mix(mix(rhH(i + vec3(0,0,1)), rhH(i + vec3(1,0,1)), f.x), mix(rhH(i + vec3(0,1,1)), rhH(i + vec3(1,1,1)), f.x), f.y), f.z); }")
-      .replace("#include <color_fragment>", "#include <color_fragment>\nif (vLuv.x >= 0.0) { vec4 t = texture2D(uLeaf, vLuv); if (t.a < 0.42) discard; diffuseColor.rgb *= t.rgb * 1.6; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.82, 0.86, 0.92), uSnowfall * smoothstep(0.5, 0.72, t.r) * 0.85); } else if (vLuv.x < -1.5) {\n"
+    sh.uniforms.uLeaf = { value: leafAtlas() }; sh.uniforms.uSnowfall = SNOWFALL; sh.uniforms.uLeafPhoto = LEAF_PHOTO;
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uLeaf;\nuniform float uLeafPhoto;\nuniform float uSnowfall;\nvarying vec2 vLuv;\nvarying vec3 vLp;\nvarying float vShade;\nfloat rhH(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }\nfloat rhN(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(rhH(i), rhH(i + vec3(1,0,0)), f.x), mix(rhH(i + vec3(0,1,0)), rhH(i + vec3(1,1,0)), f.x), f.y), mix(mix(rhH(i + vec3(0,0,1)), rhH(i + vec3(1,0,1)), f.x), mix(rhH(i + vec3(0,1,1)), rhH(i + vec3(1,1,1)), f.x), f.y), f.z); }")
+      .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb *= vShade;\nif (vLuv.x >= 0.0) { vec4 t = texture2D(uLeaf, vLuv); if (t.a < 0.42) discard; diffuseColor.rgb *= t.rgb * 1.6; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.82, 0.86, 0.92), uSnowfall * smoothstep(0.5, 0.72, t.r) * 0.85); } else if (vLuv.x < -1.5) {\n"
         // bark: deep furrows running up a dark trunk; a pale one (aspen, birch) is smooth with dark scars across it
         + "float pale = smoothstep(0.3, 0.5, dot(diffuseColor.rgb, vec3(0.333))), fur = rhN(vec3(vLp.x * 16.0, vLp.y * 1.7, vLp.z * 16.0)), fine = rhN(vLp * vec3(46.0, 7.0, 46.0)), scar = step(0.72, rhN(vec3(vLp.x * 4.0, vLp.y * 11.0, vLp.z * 4.0))) * step(0.35, rhN(vec3(vLp.x * 9.0, vLp.y * 2.0, vLp.z * 9.0)));\n"
-        + "diffuseColor.rgb *= mix((0.5 + 0.8 * smoothstep(0.25, 0.7, fur)) * (0.85 + 0.3 * fine), (0.92 + 0.14 * fine) * (1.0 - 0.72 * scar), pale); }\n"
+        + "float furrow = (0.5 + 0.8 * smoothstep(0.25, 0.7, fur)) * (0.85 + 0.3 * fine);\n"
+        // (a dark trunk wears the bark photo, wrapped round it; read with its own slopes so the wrap leaves no seam)
+        + "if (uLeafPhoto > 0.5) { vec2 bu = vec2((vLp.x + vLp.z) * 0.9, vLp.y * 0.45); vec2 cu = (vec2(3.0, 1.0) + 0.03 + fract(bu) * 0.94) / vec2(4.0, 2.0); furrow = textureGrad(uLeaf, cu, dFdx(bu) * 0.235, dFdy(bu) * vec2(0.235, 0.47)).r * 1.9 * (0.75 + 0.5 * smoothstep(0.2, 0.75, fur)); }\n"
+        + "diffuseColor.rgb *= mix(furrow, (0.92 + 0.14 * fine) * (1.0 - 0.72 * scar), pale); }\n"
         + "else { float n = rhN(vLp * 5.5) * 0.6 + rhN(vLp * 13.0) * 0.4; diffuseColor.rgb *= 0.62 + 0.76 * n * n * 1.6; }")
       // sunlight coming through leaves: looking toward the sun, a crown glows a yellower green
       .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n#if NUM_DIR_LIGHTS > 0\nif (vLuv.x >= 0.0) { float bl = max(dot(normalize(vViewPosition), -directionalLights[0].direction), 0.0); totalEmissiveRadiance += diffuseColor.rgb * directionalLights[0].color * vec3(1.0, 0.95, 0.5) * bl * bl * 0.14; }\n#endif")
@@ -520,7 +548,7 @@ export class Forest {
   // shapes, farthest first for the cheap ones) every few metres the rig moves, a couple of squares a frame.
   update(dt, x, z) {
     if (!still) this.time.value += dt;
-    const R = FULL_TREE * this.q, reach = this._reach(), far = Math.max(R, reach), half = this.world.NS * 0.7072;
+    const R = FULL_TREE * this.q * (this.boost || 1), reach = this._reach(), far = Math.max(R, reach), half = this.world.NS * 0.7072;
     let a = null, b = null;
     for (const m of this.tiles.values()) {
       const d = Math.hypot(m.cx - x, m.cz - z);
@@ -566,10 +594,10 @@ const ROCK_TOP = { forest: [[0.1, 0.17, 0.05], 0.6], pine: [[0.12, 0.17, 0.06], 
 function stoneLook(m, tex, biome, band) {
   const top = ROCK_TOP[biome] || ROCK_TOP.forest;
   m.onBeforeCompile = sh => {
-    sh.uniforms.uDetail = { value: tex }; sh.uniforms.uSnowfall = SNOWFALL; sh.uniforms.uTop = { value: new THREE.Vector4(top[0][0], top[0][1], top[0][2], top[1]) }; sh.uniforms.uBand = { value: band };
+    sh.uniforms.uDetail = { value: tex }; shadeUniforms(sh.uniforms); sh.uniforms.uSnowfall = SNOWFALL; sh.uniforms.uTop = { value: new THREE.Vector4(top[0][0], top[0][1], top[0][2], top[1]) }; sh.uniforms.uBand = { value: band };
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vWp;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\n{ vec4 w = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nw = instanceMatrix * w;\n#endif\nvWp = (modelMatrix * w).xyz; }");
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uDetail;\nuniform float uSnowfall;\nuniform vec4 uTop;\nuniform float uBand;\nvarying vec3 vWp;")
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uDetail;\n" + SHADE_GLSL + "uniform float uSnowfall;\nuniform vec4 uTop;\nuniform float uBand;\nvarying vec3 vWp;")
       .replace("#include <color_fragment>", `#include <color_fragment>
       {
         vec3 fn = normalize(cross(dFdx(vWp), dFdy(vWp))); fn *= sign(dot(fn, cameraPosition - vWp)); vec3 aw = abs(fn);
@@ -581,10 +609,57 @@ function stoneLook(m, tex, biome, band) {
         c *= mix(1.0, 0.66, side * smoothstep(0.5, 0.72, texture2D(uDetail, vec2(uv.x * 0.21, uv.y * 0.027)).g));
         c = mix(c, uTop.rgb * (0.7 + 0.6 * r1.r), smoothstep(0.5, 0.9, fn.y) * smoothstep(0.42, 0.62, r2.g) * uTop.a);
         c = mix(c, vec3(0.8, 0.84, 0.9), uSnowfall * smoothstep(0.45, 0.8, fn.y) * 0.92);
-        diffuseColor.rgb = c;
+        diffuseColor.rgb = c * rhShade(vWp.xz);
       }`);
   };
   return m;
+}
+// Thick grass and undergrowth round the rig (High quality only): thousands of clumps on a grid fixed to the ground, so a
+// clump stays where it is as the rig moves, drawn only within reach of the rig and shrinking to nothing toward the edge of
+// that reach, so none is seen to appear. Grass grows on grass, thinner grass and ferns on a woodland floor, nothing on the
+// driven line, on rock, sand or road, or under water. One mesh, one draw call; looks only (a tyre does not feel it).
+const GRASS_REACH = 26, GRASS_STEP = 0.62, GRASS_MAX = 6500;
+export class Grass {
+  constructor(scene, world, forest) {
+    this.scene = scene; this.world = world; this.cx = Infinity; this.cz = Infinity;
+    const R = rnd(977), parts = [];
+    for (let i = 0; i < 2; i++) parts.push(upright(0.95, 0.62, i * 1.571 + R() * 0.5, 5, "#ffffff", 31 + i));
+    this.geo = merge(parts);
+    const fern = []; for (let i = 0; i < 3; i++) fern.push(bough(0.03, i * 2.094 + R() * 0.6, 0.8, 0.34, -0.85, "#ffffff", 77 + i, 4, -0.2));
+    this.fernGeo = merge(fern);
+    const woods = WOODS[world.meta.biome];
+    this.under = world.meta.city || (world.meta.paved && world.meta.paved.street) ? 0 : woods ? 0.3 : 0;      // how thickly a woodland floor is grown over
+    this.col = forest.grass; const pal = PALETTES[world.meta.biome] || PALETTES.forest; this.veg = pal.veg || this.col;
+    const mk = geo => { const im = new THREE.InstancedMesh(geo, forest.matLow, GRASS_MAX); im.count = 0; im.castShadow = false; im.receiveShadow = true; im.frustumCulled = false; im.setColorAt(0, new THREE.Color(1, 1, 1)); scene.add(im); return im; };
+    this.mesh = mk(this.geo); this.ferns = mk(this.fernGeo); this.ferns.visible = this.under > 0;
+  }
+  update(x, z) {
+    if (Math.hypot(x - this.cx, z - this.cz) < 2.5) return;
+    this.cx = x; this.cz = z;
+    const w = this.world, S = GRASS_STEP, i0 = Math.floor((x - GRASS_REACH) / S), i1 = Math.ceil((x + GRASS_REACH) / S), j0 = Math.floor((z - GRASS_REACH) / S), j1 = Math.ceil((z + GRASS_REACH) / S);
+    const A = this.mesh.instanceMatrix.array, C = this.mesh.instanceColor.array, FA = this.ferns.instanceMatrix.array, FC = this.ferns.instanceColor.array; let n = 0, nf = 0;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      let h = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; h -= Math.floor(h);
+      let h2 = Math.sin(i * 269.5 + j * 183.3) * 24634.6345; h2 -= Math.floor(h2);
+      const px = (i + h) * S, pz = (j + h2) * S, d = Math.hypot(px - x, pz - z); if (d > GRASS_REACH) continue;
+      if (!w.nearTile(px, pz)) continue;
+      const cls = w.surface(px, pz), grass = cls === GRASS; if (!grass && !(cls === DIRT && this.under > 0)) continue;
+      let h3 = Math.sin(i * 12.9898 + j * 78.233) * 13758.5453; h3 -= Math.floor(h3);
+      if (h3 > (grass ? 0.9 : this.under)) continue;
+      if (w.tread(px, pz) > 0.12) continue;
+      const y = w.ground(px, pz); if (w.waterDepth(px, pz, y) > 0) continue;
+      const fade = Math.min(1, (GRASS_REACH - d) / 8), sc = (0.6 + h * 0.75) * fade; if (sc < 0.05) continue;
+      const fernHere = !grass && h2 < 0.45, yaw = h3 * 40, c = Math.cos(yaw) * sc, sn = Math.sin(yaw) * sc, k = 0.8 + h2 * 0.45;
+      if (fernHere) { if (nf >= GRASS_MAX) continue; const o = nf * 16; FA[o] = c * 1.3; FA[o + 1] = 0; FA[o + 2] = -sn * 1.3; FA[o + 3] = 0; FA[o + 4] = 0; FA[o + 5] = sc * 1.3; FA[o + 6] = 0; FA[o + 7] = 0; FA[o + 8] = sn * 1.3; FA[o + 9] = 0; FA[o + 10] = c * 1.3; FA[o + 11] = 0; FA[o + 12] = px; FA[o + 13] = y - 0.02; FA[o + 14] = pz; FA[o + 15] = 1; FC[nf * 3] = this.veg[0] * k * 1.5; FC[nf * 3 + 1] = this.veg[1] * k * 1.5; FC[nf * 3 + 2] = this.veg[2] * k * 1.5; nf++; continue; }
+      if (n >= GRASS_MAX) continue;
+      const o = n * 16, hy = sc * (0.8 + h3 * 0.7);
+      A[o] = c; A[o + 1] = 0; A[o + 2] = -sn; A[o + 3] = 0; A[o + 4] = 0; A[o + 5] = hy; A[o + 6] = 0; A[o + 7] = 0; A[o + 8] = sn; A[o + 9] = 0; A[o + 10] = c; A[o + 11] = 0; A[o + 12] = px; A[o + 13] = y - 0.03; A[o + 14] = pz; A[o + 15] = 1;
+      C[n * 3] = this.col[0] * k; C[n * 3 + 1] = this.col[1] * k; C[n * 3 + 2] = this.col[2] * k; n++;
+    }
+    this.mesh.count = n; this.mesh.instanceMatrix.needsUpdate = true; this.mesh.instanceColor.needsUpdate = true;
+    this.ferns.count = nf; this.ferns.instanceMatrix.needsUpdate = true; this.ferns.instanceColor.needsUpdate = true;
+  }
+  dispose() { this.scene.remove(this.mesh); this.scene.remove(this.ferns); this.mesh.dispose(); this.ferns.dispose(); this.geo.dispose(); this.fernGeo.dispose(); }
 }
 export class Rocks {
   constructor(scene, world, tex, view) {
@@ -707,10 +782,10 @@ export function buildWater(scene, world, bump) {
   // shoreline that wanders instead of a drawn oval; slow, broad ripples near and a calm sheet far off; the banks and what
   // grows on them mirrored along the far edge; a line of foam where it laps the shore.
   if (bump) mat.onBeforeCompile = sh => {
-    sh.uniforms.uBump = { value: bump }; sh.uniforms.uTime = time;
+    sh.uniforms.uBump = { value: bump }; sh.uniforms.uTime = time; reflUniforms(sh.uniforms);
     sh.uniforms.uBank = { value: wooded ? new THREE.Color("#16260f") : new THREE.Color("#3a2a1e") }; sh.uniforms.uShallow = { value: deep.clone().lerp(new THREE.Color(wooded ? "#7a8a5a" : "#b0906a"), 0.55) };
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vWp;\nvarying vec2 vLc;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvLc = position.xz;\nvWp = (modelMatrix * vec4(position, 1.0)).xyz;");
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uBump;\nuniform float uTime;\nuniform vec3 uBank;\nuniform vec3 uShallow;\nvarying vec3 vWp;\nvarying vec2 vLc;\nfloat rhEdge = 0.0, rhFoam = 0.0;")
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uBump;\nuniform float uTime;\nuniform vec3 uBank;\nuniform vec3 uShallow;\nvarying vec3 vWp;\nvarying vec2 vLc;\nfloat rhEdge = 0.0, rhFoam = 0.0;\n" + REFL_GLSL)
       .replace("#include <color_fragment>", `#include <color_fragment>
         { vec4 w1 = texture2D(uBump, vWp.xz * 0.06), w2 = texture2D(uBump, vWp.xz * 0.21 + 0.4);
           float e = length(vLc) + (w1.b - 0.5) * 0.22 + (w2.a - 0.5) * 0.08; rhEdge = e;
@@ -728,7 +803,9 @@ export function buildWater(scene, world, bump) {
           float fres = pow(1.0 - max(dot(normalize(vViewPosition), normal), 0.0), 3.0);
           float streak = texture2D(uBump, vec2(vWp.x * 0.35 + vWp.z * 0.21, uTime * 0.02)).b;
           float bank = smoothstep(0.45, 0.95, rhEdge + (streak - 0.5) * 0.35) * (1.0 - rhFoam) * (0.25 + 0.75 * fres);
-          outgoingLight = mix(outgoingLight, uBank * (0.7 + 0.6 * streak), bank * 0.7); }
+          // with the mirrored picture (High): the real far bank, trees, sky and rig, bent by the ripples; without it, the painted bank
+          if (uReflOn > 0.5) outgoingLight = mix(outgoingLight, rhRefl(vWp, normal.xy * 0.035), clamp(0.1 + 0.85 * fres, 0.0, 0.92) * (1.0 - rhFoam) * smoothstep(1.0, 0.9, rhEdge));
+          else outgoingLight = mix(outgoingLight, uBank * (0.7 + 0.6 * streak), bank * 0.7); }
         #include <opaque_fragment>`);
   };
   const list = [];
@@ -736,7 +813,7 @@ export function buildWater(scene, world, bump) {
     const m = new THREE.Mesh(new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), mat);
     m.scale.set(w.rx, 1, w.rz); m.rotation.y = -w.rot; m.position.set(w.x, w.level, w.z); m.renderOrder = 2; scene.add(m); list.push(m);
   }
-  return { update(dt) { if (!still) time.value += dt; }, dispose() { for (const m of list) { scene.remove(m); m.geometry.dispose(); } mat.dispose(); } };
+  return { meshes: list, update(dt) { if (!still) time.value += dt; }, dispose() { for (const m of list) { scene.remove(m); m.geometry.dispose(); } mat.dispose(); } };
 }
 
 // ---------------------------------------------------------------- rain and snow
