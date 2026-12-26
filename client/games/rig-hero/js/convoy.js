@@ -7,10 +7,13 @@ import { Vehicle } from "./physics.js";
 import { setDown } from "./set-down.js";
 import { buildRig } from "./rig-model.js";
 import { Coach } from "./coach.js";
-import { SAND, MUD, SNOW } from "./surfaces.js";
+import { SAND, MUD, SNOW, ASPHALT } from "./surfaces.js";
 
 export const STRAP_REACH = 12;      // how far apart the two recovery points can be when the strap goes on, m
 const GAP_BEHIND = 11, GAP_AHEAD = 13, ROOM = 10.5, BEND_G = 0.9, BEND_BRAKE = 1.2, IDLE = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true };
+// On tarmac it drives like traffic, not like a trail rig. ROAD_LAT, ROAD_TIP: share of the tires' grip, and of the pull that would lift a
+// wheel, it takes a bend with · ROAD_BRAKE: m/s², what it plans to slow at · HEADWAY: seconds behind (or ahead of) you, on top of the gap
+const ROAD_LAT = 0.6, ROAD_TIP = 0.6, ROAD_BRAKE = 4.5, HEADWAY = 0.7, G = 9.81;
 const EDGE_FREE = 0.4, EDGE_STEER = 0.6;      // m off the middle before it minds the edge; wheel per metre beyond that
 
 export class Convoy {
@@ -22,6 +25,7 @@ export class Convoy {
     this.mode = "follow"; this.i = 0; this.s = 0; this.inp = IDLE; this.strap = false; this.pulling = false;
     this.downT = 0; this._calm();
     this._a = [0, 0, 0]; this._b = [0, 0, 0];
+    this.trust = 1; this._wideT = 0;      // how much of that grip it counts on: less for a while after it has run wide
     this.cr = []; this.k = 0;       // the player's tracks: [x, z, distance along them], and the one this rig is heading for
   }
   // Nothing in hand: a fresh start for the driver, with the rig as it is.
@@ -51,11 +55,13 @@ export class Convoy {
   }
   // Set down on the trail at s and let it settle.
   place(s, way = 0) {
-    const o = {}, v = this.veh; s = Math.max(0, Math.min(this.w.length - 4, s)); v.winch = null; this.unstrap();
+    const o = {}, v = this.veh, len = this._loop(); if (len) s = (s + len) % len; s = Math.max(0, Math.min(this.w.length - 4, s)); v.winch = null; this.unstrap();
     s = setDown(this.w, v, s, way); this.w.pathAt(s, o);
     v.events.length = 0; this.i = this.w.nearestOnPath(o.x, o.z); this.s = this.w.ns;
     this.downT = 0; this._calm(); this._fresh();
   }
+  // Already going, the way it points: set down on a road behind a rig that is not waiting for it, it would only be left behind again.
+  _rolling(sp) { const v = this.veh, m = v.m; v.v[0] = -m[6] * sp; v.v[1] = -m[7] * sp; v.v[2] = -m[8] * sp; for (const wh of v.wheels) wh.w = sp / v.r; }
   // In front of the player's rig, the way it points.
   ahead() { const me = this.g.veh, v = this.veh, hd = me.heading(); return (v.p[0] - me.p[0]) * Math.sin(hd) - (v.p[2] - me.p[2]) * Math.cos(hd) > 0; }
   // The strap runs from the back of whichever rig is in front to the front of the one behind.
@@ -166,10 +172,88 @@ export class Convoy {
     }
     if (v.fwdSpeed > 4) { this.easyT += dt; if (this.easyT > 6) { if (v.tc === "4L") v.setTC("4H"); v.sway = false; } } else this.easyT = 0;
   }
+  // On a road, upright and with nothing in hand (a strap, backing off, the winch): it drives like traffic. A road is the paved
+  // route itself, whatever it is laid with in places (brick, a verge under two wheels), or tarmac anywhere on the map.
+  _onRoad() {
+    const v = this.veh, w = this.w, m = w.meta; if (!m.paved && !m.free) return false;
+    if (this.strap || this.back > 0 || this.burst > 0 || this.firm > 0 || this.wait > 0 || v.winch || v.upY < 0.9 || this.g.veh.upY < 0.5) return false;
+    if (m.paved && this.off < this._half(this.i) + 1) return true;
+    let on = 0; for (const wh of v.wheels) if (wh.surf === ASPHALT) on++; return on >= 2;
+  }
+  // A circuit's length (0 for a route with two ends), and a distance along it the short way round, over the line if need be.
+  _loop() { const P = this.w.meta.paved; return P && P.loop ? this.w.length : 0; }
+  _ds(d) { const len = this._loop(); return len ? d - Math.round(d / len) * len : d; }
+  _half(i) { const w = this.w; return w.meta.paved ? w.halfAt(Math.min(w.px.length - 1, i)) : 3; }
+  // How fast a bend of curvature k (1/m) can be taken on tarmac.
+  _roadBend(k) {
+    const v = this.veh; let mu = 0, on = 0; for (const wh of v.wheels) if (wh.contact) { on++; mu += wh.mu || 0.7; }
+    return Math.sqrt(Math.min((on ? mu / on : 0.8) * G * ROAD_LAT, v.halfTrack / Math.max(0.3, v.cgH) * G * ROAD_TIP) * this.trust / Math.max(k, 1e-4));
+  }
+  // Driving a road: at your pace, a couple of car lengths and a moment behind you (or ahead), quicker while it has ground to make up.
+  // It reads the bends as far ahead as it needs to brake for them: behind you along your own tracks, ahead of you along the road.
+  _road(dt, s) {
+    const w = this.w, v = this.veh, g = this.g, me = g.veh, sp = Math.max(0, v.fwdSpeed), my = Math.max(0, me.fwdSpeed), o = this._ro || (this._ro = {});
+    const away = this._makeWay(dt); if (away) return away;
+    if (v.fwdSpeed < -0.3) return { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true };      // rolling back
+    const look = 3.2 + sp * 0.75, need = 14 + sp * sp / (2 * ROAD_BRAKE) * 1.2; let ds, tx, tz, top = v.rig.vmax || 60;
+    const lim = (d, cap) => { top = Math.min(top, Math.sqrt(cap * cap + 2 * ROAD_BRAKE * Math.max(0, d))); };
+    const len = this._loop(), at = q => w.pathAt(len && q > len ? q - len : Math.min(w.length, q), o);
+    if (this.mode === "lead") {
+      ds = this._ds(g.s - s) + GAP_AHEAD + my * HEADWAY;
+      if (ds > 5 + my * HEADWAY) { const d = Math.hypot(me.p[0] - v.p[0], me.p[2] - v.p[2]); if (d < 9) ds = Math.max(ds, 12); }
+      // behind you and sent ahead: past you on the side away from you, and back in once clear
+      let side = 0; if (ds > GAP_AHEAD - 7 + my * HEADWAY && ds < GAP_AHEAD + 28 + my * HEADWAY) { const half = this._half(this.i); at(g.s); const q = (me.p[0] - o.x) * -o.hz + (me.p[2] - o.z) * o.hx; side = (q > 0 ? -1 : 1) * Math.max(0, Math.min(half - v.halfTrack - 0.3, me.halfTrack + v.halfTrack + 0.6 - Math.abs(q))); }
+      this._side = (this._side || 0) + Math.max(-2.5 * dt, Math.min(2.5 * dt, side - (this._side || 0)));
+      at(s + look); tx = o.x - o.hz * this._side; tz = o.z + o.hx * this._side;
+      if (this._youOff() && ds < 5) top = 0;      // you have left the road: it waits for you
+    } else {
+      this._side = 0; const C = this.cr, n = C.length - 1, dk = q => Math.hypot(C[q][0] - v.p[0], C[q][1] - v.p[2]);
+      while (this.k < n && (dk(this.k) < 4 || dk(this.k + 1) <= dk(this.k))) this.k++;
+      const k = Math.min(this.k, n), d0 = dk(k), l0 = C[k][2] - d0, end = Math.hypot(me.p[0] - C[n][0], me.p[2] - C[n][1]);
+      ds = C[n][2] - l0 + end - GAP_BEHIND - my * HEADWAY; const near = Math.hypot(me.p[0] - v.p[0], me.p[2] - v.p[2]); if (near < GAP_BEHIND - 2) ds = Math.min(ds, near - GAP_BEHIND);
+      let j = k; while (j < n && C[j][2] - l0 < look) j++; tx = C[j][0]; tz = C[j][1];
+      for (let q = Math.max(4, k - 2); q + 4 <= n && C[q][2] - l0 < need; q += 2) {      // the turn of your tracks over some twelve metres
+        const a = C[q - 4], b = C[q], c = C[q + 4], d = b[2] - l0, e = Math.atan2(b[0] - a[0], b[1] - a[1]) - Math.atan2(c[0] - b[0], c[1] - b[1]), t = Math.abs(Math.atan2(Math.sin(e), Math.cos(e))) / ((c[2] - a[2]) / 2);
+        if (t > 0.002) lim(d - 4, this._roadBend(t));
+        if (q % 4 < 2 && w.surface(b[0], b[1]) !== ASPHALT && w.surface(c[0], c[1]) !== ASPHALT) { const i = w.nearestOnPath(c[0], c[1], this.i, 80); if (!w.meta.paved || w.nd > this._half(i) + 1.5) lim(d - 2, 8); }      // you turned off the road there
+      }
+      if (this._drop() && this.off < 5) return null;
+      // city traffic that has come between you and it, on the line you took: it slows for that car, and stops short of one that stands
+      const T = g.city && g.city.traffic; if (T) for (const c of T.cars) {
+        if (!c.on || Math.hypot(c.x - v.p[0], c.z - v.p[2]) > need) continue;
+        for (let q = k; q <= n; q += 2) { const d = C[q][2] - l0; if (d > need) break; if (Math.hypot(C[q][0] - c.x, C[q][1] - c.z) < v.halfTrack + 1.2) { const e = C[Math.min(n, q + 2)], a = C[Math.max(0, q - 2)], l = Math.hypot(e[0] - a[0], e[1] - a[1]) || 1; lim(d - 7, Math.max(0, c.v * (c.tx * (e[0] - a[0]) + c.tz * (e[1] - a[1])) / l)); break; } }
+      }
+    }
+    const onIt = w.meta.paved && this.off < this._half(this.i) + 1;
+    this._wideT -= dt; if (w.meta.paved && this.off > this._half(this.i) && this.off < 15 && sp > 7 && this._wideT <= 0) { this.trust = Math.max(0.5, this.trust * 0.85); this._wideT = 2; } else this.trust = Math.min(1, this.trust + dt * 0.002);
+    if (this.mode === "lead") for (let d = 0, h = null; d <= need; d += 6) { at(s + d); const q = Math.atan2(o.hx, -o.hz); if (h !== null) { const k = Math.abs(Math.atan2(Math.sin(q - h), Math.cos(q - h))) / 6; if (k > 0.002) lim(d - 6, this._roadBend(k)); } h = q; }
+    // your line may have run a wheel over the edge: on the road, it keeps all four on it
+    if (onIt) {
+      const i = w.nearestOnPath(tx, tz, this.i, 80), h = this._half(i); w.pathAt(w.ns, o); const q = (tx - o.x) * -o.hz + (tz - o.z) * o.hx, m = Math.max(0.3, h - v.halfTrack - 0.7);
+      if (w.nd < h + 1.5 && Math.abs(q) > m) { const e = Math.sign(q) * m - q; tx -= o.hz * e; tz += o.hx * e; }
+    }
+    // its place: your pace and a bit more while it is behind it, never so fast that it could not stop short of you
+    let target = Math.max(0, my + Math.max(-4, Math.min(14, ds * 0.4))); if (this.mode !== "lead") target = Math.min(target, Math.sqrt(my * my + 2 * ROAD_BRAKE * Math.max(0, ds + (my > 1 ? GAP_BEHIND / 2 : 0))));
+    if (my < 0.5 && ds < 1) target = 0;
+    target = Math.min(target, top);
+    let err = Math.atan2(tx - v.p[0], -(tz - v.p[2])) - v.heading(); err = Math.atan2(Math.sin(err), Math.cos(err)); if (Math.abs(err) > 0.4) target = Math.min(target, Math.max(2, 9 / (1 + Math.abs(err) * 2.5)));
+    if (v.tc === "4L" && sp > 3) v.setTC("4H"); if (sp > 4) { v.frontLock = v.rearLock = v.sway = false; } v.turnAssist = false;
+    const L = v.a + v.b, lock = Math.min(v.rig.steer * Math.PI / 180 / (1 + sp * 0.045), sp > 6 ? Math.atan(L * 10 / (sp * sp)) + 0.08 : 9);
+    const steer = Math.max(-1, Math.min(1, Math.atan2(2 * L * Math.sin(err), Math.max(3.2, Math.hypot(tx - v.p[0], tz - v.p[2]))) / lock));
+    w.pathAt(s, o); const climb = Math.max(0, (w.height(tx, tz) - w.height(v.p[0], v.p[2])) / look);
+    let drive = Math.max(0, Math.min(1, (target - sp) * 0.9 + (target > 0.1 ? climb * 1.2 : 0))), brake = 0;
+    if (target < 0.1) { drive = 0; brake = 1; } else if (sp > target + 0.6) { drive = 0; brake = Math.min(1, (sp - target) * (sp > 8 ? 0.5 : 0.4)); }
+    if (sp > 7) { const left = 1 - 0.5 * Math.min(1, sp * sp * Math.abs(2 * Math.sin(err) / look) / (G * 0.75)); drive = Math.min(drive, left + 0.1); brake *= left; }      // what the bend takes of the grip is not there for the pedals
+    if (this._unstick(dt, drive)) return { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: false };
+    return { drive, brake, steer, reverse: false, handbrake: target < 0.1 && sp < 0.5 };
+  }
   // What the computer does at the wheel this step.
   _drive(dt) {
     const w = this.w, v = this.veh, g = this.g, me = g.veh;
-    this.i = w.nearestOnPath(v.p[0], v.p[2], this.i, 60); const s = this.s = w.ns; this.off = w.nd;
+    this.i = w.nearestOnPath(v.p[0], v.p[2], this.i, 60); 
+    if (w.nd > 12 && w.meta.paved) this.i = w.nearestOnPath(v.p[0], v.p[2], -1, 200);      // over the line on a loop, or across town: look along the whole of it
+    const s = this.s = w.ns; this.off = w.nd;
+    if (this._onRoad()) { const inp = this._road(dt, s); if (inp) return inp; }
     const lead = this.mode === "lead"; let ds, tx, tz, grade;
     if (lead) {
       ds = g.s + GAP_AHEAD - s;
@@ -248,9 +332,10 @@ export class Convoy {
     if (this.drag) return note;
     const lead = this.mode === "lead", far = Math.hypot(v.p[0] - me.p[0], v.p[2] - me.p[2]);
     // on its roof, lost, or left far behind: leading, back onto the route ahead; following, set down behind the player wherever that is
-    if (!isFinite(v.p[0] + v.p[1] + v.p[2]) || this.downT > 4 || (this.coach.said.length > 16 || lead ? this.coach.said.length > 16 || Math.abs(this.s - this.g.s) > 130 && !this._youOff() || this.off > 40 : far > 130 || jumped && far > 30)) {
+    if (!isFinite(v.p[0] + v.p[1] + v.p[2]) || this.downT > 4 || (this.coach.said.length > 16 || lead ? this.coach.said.length > 16 || Math.abs(this._ds(this.g.s - this.s)) > 130 && !this._youOff() || this.off > 40 : far > (this._onRoad() ? 130 + Math.max(0, me.fwdSpeed) * 4 : 130) || jumped && far > 30)) {
       const was = !lead && far < 40 && this.downT <= 4 ? " is out." : this.downT > 4 ? " is back on its wheels." : " caught up.";
-      if (lead) this.place(this.g.s + GAP_AHEAD); else this.placeBehind(); note = this.rig.name + was;
+      if (lead) this.place(this.g.s + GAP_AHEAD); else this.placeBehind();
+      if (this._onRoad() && me.fwdSpeed > 4) this._rolling(me.fwdSpeed); note = this.rig.name + was;
     }
     return note;
   }
