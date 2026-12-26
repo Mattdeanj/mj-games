@@ -48,6 +48,8 @@ export class RaceDriver {
     this.trust = 1; this._wideT = 0;
     // a tall rig on a narrow track goes over before its tyres let go: the sideways pull it can take without lifting a wheel
     this.tip = v.halfTrack / Math.max(0.3, v.cgH) * G;
+    // and the lean it backs off at: 0.62 for most, sooner for one that would be over by then (a Unimog goes at 37 degrees)
+    const over = Math.atan(v.halfTrack / Math.max(0.3, v.cgH)); this.edge = over < 0.4 ? 0.62 : Math.min(0.62, 0.8 * over);      // (a two-wheeler balances: this is not for it)
   }
   // The rig has been picked up and set down somewhere else: forget where it was getting to.
   // It went wrong at speed (ran wide, went over, left the trail): this rig on this ground has less to give than it thought.
@@ -277,6 +279,8 @@ export class RaceDriver {
     let lock = v.rig.steer * Math.PI / 180 / (1 + Math.abs(sp) * 0.045), brake = 0;
     if (Math.abs(sp) > 6) lock = Math.min(lock, Math.atan((v.a + v.b) * Math.min(11.8, mu * G * 1.12) / (sp * sp)) + (this.paved ? 0.08 : 0.15));
     let steer = Math.max(-1, Math.min(1, Math.atan2(2 * (v.a + v.b) * Math.sin(err), ld) / lock));
+    // a tall rig up on one side at a walk: turn it down off the high side before it goes over
+    const low = v.m[1] < 0 ? 1 : -1; if (this.edge < 0.62 && lean > this.edge * 0.6 && Math.abs(sp) < 3 && this.back <= 0) steer = Math.max(-1, Math.min(1, steer + low * Math.min(0.8, (lean / this.edge - 0.6) * 2.5)));
     // leaning on something: add pedal while the rig is stopped, ease it when the tyres let go
     if (sp < 0.25 && this.back <= 0 && target > 0.3) this._push = Math.min(1, this._push + dt * 0.45); else this._push = Math.max(0, this._push - dt * (sp > target * 0.6 ? 1.5 : 0.4));
     let drive = Math.max(0, Math.min(1, (target - sp) * 0.9 + Math.max(0, grade) * 1.2));
@@ -298,9 +302,9 @@ export class RaceDriver {
       this.back -= dt; steer = Math.max(-1, Math.min(1, -err * 1.2)); this._push = 0;
       if (sp > -1.1) { drive = -0.55; brake = 0; } else { drive = 0; brake = 0.5; }
       if (this.back <= 0) { this._bestT = this._t; this._bestS = Math.min(this._bestS, s + 0.6); this._planT = 0; if (L.think) this.wait = L.think; }
-    } else if (lean > 0.62 && Math.abs(sp) < 2.5) {
+    } else if (lean > this.edge && Math.abs(sp) < 2.5) {
       // about to go over: stop, back down, take a line further over next time
-      this._retry(s); brake = 1; drive = 0;
+      this._retry(s, this.edge < 0.62 ? low : 0); brake = 1; drive = 0;
     } else if (drive > 0.2 && sp < 0.3 && !(this.paved && jam < 1.5)) {      // under the 0.3 it eases to when the tyres spin, or it would sit there spinning
       this.stuckT += dt;
       // a wheel spinning or in the air and the rig not moving: lock up, rear first. Still not moving: the sway bar,
@@ -319,11 +323,13 @@ export class RaceDriver {
     return { drive, brake, steer, reverse: drive < 0, handbrake: false, s, off };
   }
   // Back off and come again on another line, a little quicker each time.
-  _retry(s) {
+  // `low`: it was going over, and that is the side to come back on, 1 right, -1 left.
+  _retry(s, low = 0) {
     if (this._stuckS == null || Math.abs(s - this._stuckS) > 4) { this._stuckS = s; this.tries = 0; }
     this._stuck = true;
     const k = this.tries++; this.recov++;
     this._aim = Math.max(-LAT, Math.min(LAT, (this._base ?? (this._base = this._plan ? this._plan.d[0] : 0)) + SHIFTS[k % SHIFTS.length]));
+    if (low) this._aim = Math.max(-LAT, Math.min(LAT, this.lat + low * (0.5 + 0.25 * (k % 4))));
     if (k % SHIFTS.length === 0) this._base = this._plan ? this._plan.d[0] : 0;
     this._aimS = s - 4; this.back = 2.2 + 0.3 * Math.min(4, k); this._pace = Math.min(4.2, 1.8 + 0.5 * k); this.charge = this.back + 3.5; this._push = 0; this._planT = 0;
     this.log.push([Math.round(s), "retry", k, this._aim]);
