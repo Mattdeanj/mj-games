@@ -68,7 +68,7 @@ export class Pads {
   // settings: the app's saved settings (the controller's own live under settings.pad)
   constructor(settings) {
     this.settings = settings; this.ok = true; this.pad = null; this.type = "pad"; this.id = ""; this.index = -1;
-    this.steer = 0; this.gas = 0; this.brake = 0; this.lookX = 0; this.lookY = 0; this.navX = 0; this.navY = 0;
+    this.steer = 0; this.climb = 0; this.gas = 0; this.brake = 0; this.lookX = 0; this.lookY = 0; this.navX = 0; this.navY = 0;
     this.held = {}; this.edges = []; this.used = 0; this.digital = false; this.stickPedals = false;
     this._down = []; this._ramp = { gas: 0, brake: 0 }; this._mid = false; this._full = 0; this._t = 0;
     this._rw = 0; this._rs = 0; this._pulse = 0; this._pt = 0; this._rt = 0; this._tr = [0, 0];
@@ -112,7 +112,8 @@ export class Pads {
     this.held = {}; for (const [a] of ACTIONS) this.held[a] = !!this._down[this.button(a)];
     // sticks
     const lx = A[0] || 0, ly = A[1] || 0, rx = A[2] || 0, ry = A[3] || 0;
-    this.steer = stickAxis(lx, ly, c.dead); this.navX = stickAxis(lx, ly, 0.35); this.navY = stickAxis(ly, lx, 0.35);
+    this.steer = stickAxis(lx, ly, c.dead); this.climb = -stickAxis(ly, lx, 0.3);      // up and down on the steering stick: a flying rig climbs and descends
+    this.navX = stickAxis(lx, ly, 0.35); this.navY = stickAxis(ly, lx, 0.35);
     this.lookX = stickAxis(rx, ry, 0.14); const ryv = stickAxis(ry, rx, 0.14);
     // triggers: has this one any travel, or is it a switch? (two full presses with nothing in between: a switch)
     const gi = this.button("gas"), bi = this.button("brake"), gv = val(gi), bv = val(bi);
@@ -137,7 +138,7 @@ export class Pads {
     if (fresh && this.onchange) this.onchange("on");
     return this;
   }
-  _drop() { this.pad = null; this.index = -1; this.id = ""; this.steer = this.gas = this.brake = this.lookX = this.lookY = this.navX = this.navY = 0; this.held = {}; this._down = []; this._ramp.gas = this._ramp.brake = 0; }
+  _drop() { this.pad = null; this.index = -1; this.id = ""; this.steer = this.climb = this.gas = this.brake = this.lookX = this.lookY = this.navX = this.navY = 0; this.held = {}; this._down = []; this._ramp.gas = this._ramp.brake = 0; }
   // Button presses since the last call (button numbers).
   take() { const e = this.edges; this.edges = []; return e; }
   // The action a button is set to, if any.

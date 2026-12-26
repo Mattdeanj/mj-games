@@ -5,6 +5,11 @@
 //
 // The canvas is given fewer pixels and the page stretches it (app.fit() reads app.resScale), so everything that is
 // sized by the picture's height (dust, rain, the finishing pass) stays in proportion.
+//
+// The other way round, a device with room in hand draws a sharper picture than the setting's own, and more of the fine
+// detail round the rig, when the rig is going slowly enough for it to be seen (`extra`, 0 to 1; app.resExtra). It comes
+// in a step a second while every second is a good one, goes as soon as the rig picks up speed, and a step that made
+// a second slow is taken back and not tried again for a while.
 // No three.js in here, so tests/pace.mjs can run it in Node.
 export const TARGET_MS = 1000 / 60;
 const WINDOW_MS = 1000;                  // judge a second of frames at a time
@@ -15,6 +20,9 @@ const STEP_UP = 1.1, UP_AFTER = 4;       // one step up, after this many good se
 const UP_WAIT = 20000, UP_WAIT_MAX = 300000;      // after a step up that did not hold, wait this long before the next (doubling)
 const GAIN = 0.05;                       // at the smallest picture, less than this much faster than at the start: pixels are not what is slow
 const HOLD = 60000, HOLD_MAX = 600000;   // then leave the picture alone this long (doubling)
+export const CRAWL = 6, BRISK = 16;      // m/s: full extra detail at or under the first (13 mph), none from the second (36 mph)
+const EXTRA_STEP = 0.125;                // the extra comes and goes in eighths, so the picture changes size at most eight times
+const EXTRA_WAIT = 30000, EXTRA_WAIT_MAX = 600000;      // after a step that did not hold, this long before the next try (doubling)
 const SKIP_MS = 250;                     // a frame this long is a pause, a load or the app coming back, not the device's pace
 
 export class Pace {
@@ -25,6 +33,7 @@ export class Pace {
     const saved = app.settings && app.settings.pace && app.settings.pace[quality];
     this.scale = 1; this.fps = 60;
     this.last = 0; this.sum = 0; this.n = 0; this.long = 0; this.skip = 0; this.good = 0;
+    this.extra = 0; this.extraTop = 1; this.extraAt = 0; this.extraWait = EXTRA_WAIT; this.app.resExtra = 0;
     this.upAt = 0; this.upWait = UP_WAIT; this.trial = null; this.probe = null; this.holdUntil = 0; this.hold = HOLD;
     this.set(saved > 0 ? Math.max(this.min, Math.min(1, saved)) : 1);
   }
@@ -32,9 +41,14 @@ export class Pace {
     this.scale = k;
     this.app.resScale = k;
   }
+  setExtra(k) { this.extra = k; this.app.resExtra = k; }
   // Call once a frame with the frame's time stamp (ms). idle: paused, so nothing is being asked of the device.
-  frame(now, idle) {
+  // speed: how fast the rig is going, m/s (left out: no extra detail is given).
+  frame(now, idle, speed) {
     const dt = now - this.last; this.last = now;
+    // how much extra this speed allows; the rig speeding up takes it away at once, a step at a time as the speed climbs
+    const want = speed >= 0 ? Math.max(0, Math.min(1, (BRISK - speed) / (BRISK - CRAWL))) : 0;
+    if (this.extra > 0 && want < this.extra - EXTRA_STEP * 0.5) { this.setExtra(Math.floor(want / EXTRA_STEP + 0.5) * EXTRA_STEP); this.skip = Math.max(this.skip, 1); }
     if (idle || !(dt > 0) || dt > SKIP_MS) { this.sum = this.n = this.long = 0; return; }
     this.sum += dt; this.n++; if (dt > TARGET_MS * LONG) this.long++;
     if (this.sum < WINDOW_MS) return;
@@ -46,6 +60,11 @@ export class Pace {
       // a step up is being tried: keep it if the second went well, take it back if not
       if (slow) { this.set(this.trial.from); this.upAt = now + this.upWait; this.upWait = Math.min(UP_WAIT_MAX, this.upWait * 2); this.skip = 1; }
       this.trial = null; this.good = 0; return;
+    }
+    if (slow && this.extra > 0) {
+      // the extra is the first thing to go: the last step back, and no higher than that for a while
+      this.extraTop = Math.max(0, this.extra - EXTRA_STEP); this.setExtra(Math.max(0, this.extra - EXTRA_STEP * 2));
+      this.extraAt = now + this.extraWait; this.extraWait = Math.min(EXTRA_WAIT_MAX, this.extraWait * 2); this.skip = 1; this.good = 0; return;
     }
     if (slow) {
       this.good = 0;
@@ -62,6 +81,11 @@ export class Pace {
     }
     this.probe = null;
     if (!fast) { this.good = 0; return; }
+    if (this.scale >= 1) {
+      if (now >= this.extraAt) this.extraTop = 1;
+      if (this.extra + EXTRA_STEP <= Math.min(want, this.extraTop) + 1e-6) { this.setExtra(this.extra + EXTRA_STEP); this.skip = 1; }
+      return;
+    }
     if (++this.good >= UP_AFTER && this.scale < 1 && now >= this.upAt && now >= this.holdUntil) {
       this.trial = { from: this.scale }; this.set(Math.min(1, this.scale * STEP_UP)); this.skip = 1; this.good = 0;
     }

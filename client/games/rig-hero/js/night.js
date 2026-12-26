@@ -23,7 +23,7 @@ export class Night {
   _build() {
     const g = this.g, scene = g.scene, sky = g.sky, U = sky.dome.material.uniforms, L = g.view.light, hemi = scene.children.find(o => o.isHemisphereLight);
     const P = g.post ? g.post.final.uniforms : null;
-    this.day = { hemi, sun: sky.sun.intensity, sunC: sky.sun.color.clone(), hk: hemi ? hemi.intensity : 0, w: U.uW.value.clone(), z: U.uZ.value.clone(), h: U.uH.value.clone(), s: U.uS.value.clone(), fog: scene.fog.color.clone(),
+    this.day = { hemi, sun: sky.sunFull || sky.sun.intensity, sunC: sky.sun.color.clone(), hk: hemi ? hemi.intensity : 0, w: U.uW.value.clone(), z: U.uZ.value.clone(), h: U.uH.value.clone(), s: U.uS.value.clone(), fog: scene.fog.color.clone(),
       lc: L.sunCol.value.clone(), ls: L.sky.value.clone(), env: scene.environment, pc: P ? P.sunCol.value.clone() : null, ph: P ? P.hazeCol.value.clone() : null };
     const R = rnd(99), sp = []; for (let i = 0; i < 700; i++) { const a = R() * 6.2832, e = Math.asin(0.05 + R() * 0.95), r = 800; sp.push(Math.cos(a) * Math.cos(e) * r, Math.sin(e) * r, Math.sin(a) * Math.cos(e) * r); }
     const sg = new THREE.BufferGeometry(); sg.setAttribute("position", new THREE.Float32BufferAttribute(sp, 3));

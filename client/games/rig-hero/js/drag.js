@@ -139,6 +139,7 @@ export class Drag {
     // the view comes with it at once: the ground round the line, and the camera behind the rig instead of flying back up the strip
     if (g.hud && g.view) { g.world.want(g.s); for (let i = 0; i < 12; i++) if (!g.view.update(g.veh.p[0], g.veh.p[2], 6)) break; g.input.steer = 0; g._camera(1, true); }
   }
+  again(pre) { this.state = "done"; this.start(this.i, pre); this.held = 0.8; }
   start(i, pre) {
     if (this.state === "tree" || this.state === "run") return;
     this.i = i; if (this.nose(this.g.veh) > ROLL || this.nose(this.g.veh) < -2 || Math.abs(this.g.veh.fwdSpeed) > 0.5 || this.state !== "staged") this.g._spawn(0);
@@ -161,7 +162,11 @@ export class Drag {
       if (this.t >= 0 && this.state === "tree") { this.state = "run"; g.sound.click && g.sound.click(); }
       const a = this.nose(v);
       if (this.me.et == null && this._clock(this.me, v, a, dt)) this._mine();
-      if (this.me.foul && !this.me.told) { this.me.told = true; this._keys(); g.hud.flash("Red light", "You left " + secs(-this.me.rt) + " early"); if (g.net) g.net.event("dragdone", { n: [this.i, Math.round(this.me.rt * 1000), 0, 0, 1] }); }
+      if (this.me.foul && !this.me.told) { this.me.told = true; this._keys(); g.hud.flash("Red light", "You left " + secs(-this.me.rt) + " early. Back to the line: the lights run again."); this.me.again = this.t + 1.4; }
+      // a jumped start: everyone is put back on the line and the lights run again, online too (the owner: "the race only
+      // happens when no one jumps"). Gas alone cannot be held through the tree; brake and gas together hold the rig on
+      // the line with launch control armed (or in a burnout).
+      if (this.me.again != null && this.t >= this.me.again) { const pre = 1.1 + Math.random() * 1.3; if (g.net) g.net.event("drag", { n: [this.i, Math.round(pre * 1000), 1] }); this.again(pre); return; }
       this._lights(this.t > 2.5 && !this.me.foul ? -1 : lamp);
       const c = this.cpu; if (c && g.convoy && c.et == null && this._clock(c, g.convoy.veh, this.nose(g.convoy.veh), dt)) this._slip();
       if (this.t > 90 || ((this.me.et != null || this.me.foul) && (!c || c.et != null) && this.t > 3)) { this.state = "done"; this._lights(-1); this._keys(); }
@@ -187,6 +192,7 @@ export class Drag {
   }
   // Another driver's time came in, or they started the tree.
   event(e, r) {
+    if (e.kind === "drag" && e.n && e.n[2]) { this.i = Math.max(0, Math.min(2, e.n[0] | 0)); this.again(Math.max(0.5, Math.min(4, e.n[1] / 1000))); this.g.hud.flash("Red light", r.name + " jumped the start. Back to the line: the lights run again."); return true; }
     if (e.kind === "drag" && e.n) { this.start(Math.max(0, Math.min(2, e.n[0] | 0)), Math.max(0.5, Math.min(4, e.n[1] / 1000))); this.g.hud.say(r.name + " started the lights.", 3); return true; }
     if (e.kind === "dragdone" && e.n) { this.others.set(r.id, { name: r.name, rt: e.n[1] / 1000, et: e.n[2] / 1000, mph: e.n[3] / 10, foul: !!e.n[4] }); this._slip(); return true; }
     return false;

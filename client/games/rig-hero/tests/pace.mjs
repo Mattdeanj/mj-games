@@ -27,5 +27,16 @@ const check = (name, ok, note) => { console.log((ok ? "ok   " : "FAIL ") + name 
 { const r = device(5, 20, { change: { at: 40000, fixed: 4, fill: 8 }, seconds: 180 }); check("the full picture comes back when the load goes away", r.scale === 1, "scale " + r.scale.toFixed(2)); }
 { const r = device(5, 20); const k = r.app.settings.pace && r.app.settings.pace.medium; const again = device(5, 20, { saved: k, seconds: 5 }); check("the next drive starts where this one settled", k < 1 && again.low <= k + 1e-6 && again.fps > 50, "saved " + k + ", next drive from " + again.scale.toFixed(2)); }
 { const r = device(5, 20, { quality: "low" }); check("on Low the picture goes no lower than 0.7 of its size", r.used === r.scale && r.low >= 0.7 - 1e-9, "scale " + r.scale.toFixed(2)); }
+// the extra sharpness for a slow rig on a device with room
+function crawl(fixed, fill, speedAt, seconds = 60) {
+  const app = { settings: {}, persist() {} }, p = new Pace(app, "medium"), tick = 1000 / 60; let now = 0, top = 0, slowFrames = 0, n = 0, sizes = 0, last = 0;
+  while (now < seconds * 1000) { const cap = 1.5 + 0.5 * (app.resExtra || 0), cost = fixed + fill * (cap / 1.5) ** 2 * p.scale * p.scale, dt = Math.max(1, Math.ceil(cost / tick - 1e-9)) * tick; now += dt; p.frame(now, false, speedAt(now / 1000)); top = Math.max(top, p.extra); if (p.extra !== last) { sizes++; last = p.extra; } if (now > (seconds - 20) * 1000) { n++; if (dt > tick * 1.01) slowFrames++; } }
+  return { extra: p.extra, top, scale: p.scale, slow: slowFrames / n, sizes };
+}
+{ const r = crawl(4, 5, () => 3); check("a slow rig on a device with room gets the sharpest picture", r.extra === 1 && r.scale === 1 && r.slow === 0, "extra " + r.extra + ", " + r.sizes + " changes"); }
+{ const r = crawl(4, 5, () => 30); check("a fast rig gets none of it", r.top === 0, "most extra " + r.top); }
+{ const r = crawl(4, 5, t => t < 30 ? 3 : 30); check("it goes as soon as the rig speeds up", r.top === 1 && r.extra === 0, "most " + r.top + ", then " + r.extra); }
+{ const r = crawl(4, 9.5, () => 3, 120); check("a device with only a little room keeps what it can hold, at 60 a second", r.extra < 1 && r.extra > 0 && r.scale === 1 && r.slow < 0.08, "extra " + r.extra + " (tried " + r.top + "), " + (r.slow * 100).toFixed(1) + "% slow frames, " + r.sizes + " changes in two minutes"); }
+{ const r = crawl(5, 20, () => 3); check("a device already short of room gets none", r.top === 0 && r.scale < 1, "extra " + r.top + ", scale " + r.scale.toFixed(2)); }
 console.log(bad ? bad + " failed" : "Pace checks passed.");
 process.exit(bad ? 1 : 0);

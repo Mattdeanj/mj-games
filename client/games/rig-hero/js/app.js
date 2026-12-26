@@ -32,7 +32,9 @@ class App {
     this.loading = document.getElementById("loading"); this.sheet = document.getElementById("sheet");
     let s = {}; try { s = JSON.parse(localStorage.getItem(SAVE) || "{}"); } catch (e) { /* private mode: play without saving */ }
     const coarse = matchMedia("(pointer: coarse)").matches;
-    this.save = Object.assign({ rig: "jeep-wrangler-jl", gear: DEFAULT_GEAR.slice(), best: {}, last: null, log: {} }, s);
+    this.save = Object.assign({ rig: "jeep-wrangler-jl", gear: [], best: {}, last: null, log: {} }, s);      // no gear is picked for you
+    if (!Array.isArray(this.save.gear)) this.save.gear = [];
+    if (!this.save.gearMine) { if (this.save.gear.join() === DEFAULT_GEAR.join()) this.save.gear = []; this.save.gearMine = 1; }      // once: a save still holding the six cards the game used to hand out, untouched, starts empty too
     this.settings = Object.assign({ units: "mi", quality: coarse ? "medium" : "high", sound: true, vibrate: true, touchSteer: "normal", time: "trail", weather: "clear" }, s.settings || {});
     if (!RIG[this.save.rig] || RIG[this.save.rig].off) this.save.rig = "jeep-wrangler-jl";
     if (this.save.convoy && (!RIG[this.save.convoy] || RIG[this.save.convoy].off)) this.save.convoy = "";
@@ -88,7 +90,9 @@ class App {
       this._box = [this.canvas.clientWidth, this.canvas.clientHeight];
       if (!this._boxWatch && window.ResizeObserver) (this._boxWatch = new ResizeObserver(() => { this._box = null; })).observe(this.canvas);
     }
-    const w = this._box[0], h = this._box[1], cap = this.settings.quality === "low" ? 1 : this.settings.quality === "high" ? 2 : 1.5;
+    // The sharpest the picture is drawn on each setting, and how much sharper it gets when the rig is going slowly and
+    // the device has shown it has room (resExtra, 0 to 1, from js/pace.js)
+    const w = this._box[0], h = this._box[1], q = this.settings.quality, cap = (q === "low" ? 1 : q === "high" ? 2 : 1.5) + (q === "low" ? 0.25 : q === "high" ? 0.5 : 0.5) * (this.resExtra || 0);
     if (!w || !h) this._box = null;
     // resScale: js/pace.js draws fewer pixels on a device that cannot keep up
     const pr = Math.min(window.devicePixelRatio || 1, cap) * (this.resScale || 1), key = w + "x" + h + "@" + pr;
@@ -303,25 +307,22 @@ class App {
       scale("Lift", lift ? "+" + lift + " in: more clearance and better angles, and it sits higher so it tips sooner" : "Stock height",
         LIFTS, lift, o => [o ? "+" + o + "\u2033" : "0", o ? "lift" : "stock"], o => set("lift", o));
       // Regear and suspension (js/tuning.js): a row of the real axle ratios for this rig with the one that suits the
-      // tyres marked "matched", and one pick of three suspension setups. Stock capability locks both to the factory's.
-      { const ids = this.build(), locked = !!this.save.stock, ax = axleChoices(r, ids), num = n => Math.round(n).toLocaleString("en-US"), rat = o => o >= 10 ? o.toFixed(1) : o.toFixed(2);
+      // tyres marked "matched", and one pick of three suspension setups. Stock capability leaves both alone, like every other mod.
+      { const ids = this.build(), ax = axleChoices(r, ids), num = n => Math.round(n).toLocaleString("en-US"), rat = o => o >= 10 ? o.toFixed(1) : o.toFixed(2);
         const off = () => { const keys = fitBox.lastChild.querySelector(".fit-keys"); keys.classList.add("off"); keys.setAttribute("aria-disabled", "true"); for (const k of keys.children) k.disabled = true; };
         if (!r.pod) {
           if (!ax) { scale("Regear", "Not for electric motors: they have one fixed reduction and nothing to swap.", ANY_AXLE.opts, 0, o => [rat(o), ""], () => {}, "fit-axle"); off(); for (const k of fitBox.lastChild.querySelectorAll(".fit-key")) k.setAttribute("aria-checked", "false"); }
           else { const cur = axleOf(r, ids), match = matchedAxle(r, ids), cr = crawlRatio(r, ids), box = boxOf(r, engineOf(r, ids)), tin = gearTire(r, tireOf(r, ids)), rpm = 60 * cur * box.r[box.r.length - 1] * 336 / tin, red = engineOf(r, ids).red || 6000;
             const facts = "Crawl ratio " + cr.toFixed(1) + ":1. " + (rpm > red ? "Top gear runs out of revs at " + Math.floor(60 * red / rpm) + " mph." : "60 mph is " + num(Math.round(rpm / 50) * 50) + " rpm in top gear.");
             const fits = Math.abs(cur - match) < 1e-6, tyres = String(tire).replace(/\.0$/, "") + "\u2033 tires";
-            const what = locked ? "Stock capability: the factory " + rat(ax.stock) + " gears. " + facts
-              : fits ? (cur === ax.stock ? "Factory gears, right for " : "Matched to ") + tyres + ". " + facts
+            const what = fits ? (cur === ax.stock ? "Factory gears, right for " : "Matched to ") + tyres + ". " + facts
               : cur > match ? "Deeper than " + tyres + " need: more punch and crawl, higher revs, less top speed. " + facts
               : "Tall for " + tyres + ": lazy off the line and on climbs. " + rat(match) + " is the match. " + facts;
             scale("Regear", what, ax.opts, cur, o => [rat(o), o === ax.stock ? "stock" : Math.abs(o - match) < 1e-6 ? "matched" : o > ax.stock ? "deeper" : "taller"], o => set("axle", o === ax.stock ? 0 : o), "fit-axle");
             // the matched ratio is ringed when it is not the one fitted, so it can be found at a glance
-            if (!locked && !fits) { const k = fitBox.lastChild.querySelectorAll(".fit-key")[ax.opts.indexOf(match)]; if (k) k.classList.add("match"); }
-            if (locked) off(); }
+            if (!fits) { const k = fitBox.lastChild.querySelectorAll(".fit-key")[ax.opts.indexOf(match)]; if (k) k.classList.add("match"); } }
           const su = setupOf(r, ids);
-          scale("Suspension", locked ? "Stock capability: the rig's own springs, bars and dampers." : su.note, SETUPS.map(x => x.id), su.id, o => [SETUP_BY_ID[o].short, SETUP_BY_ID[o].tag], o => set("susp", o), "fit-susp");
-          if (locked) off(); } }
+          scale("Suspension", su.note, SETUPS.map(x => x.id), su.id, o => [SETUP_BY_ID[o].short, SETUP_BY_ID[o].tag], o => set("susp", o), "fit-susp"); } }
       // Engine: the rig's own, where its horsepower puts it among the swaps
       if (!r.pod) {
         const engs = engineChoices(r), cur = engs.find(e => e.id === (f.engine || "")) || engs.find(e => e.stock), was = !!r.ev;
@@ -460,7 +461,7 @@ class App {
       ["Recovery", "Dug in? Lay traction boards or dig. Out of grip on a climb? Press Winch, then tap the spot to hook it to, ahead or behind, within 100 feet. It takes up line while you give it throttle, or press Pull in and it pulls on its own. Rolled it? Back to trail sets the rig upright for 30 seconds."],
       ["Night", "The Night key turns the trail to night, and the same key brings the day back. It never gets dark by itself. Every rig has headlights; the Trail Lights gear card adds a roof light bar, ditch lights and rock lights that show far more of the trail."],
       ["Recovery jobs", "A game mode from the home screen. A few rigs are stuck beside the trail and the bar at the top shows where. Pull up within 40 feet and press Strap, then drive away gently until the strap is tight and pull the rig out of its hole. Low range and lockers give you the pull; a gentle run at the strap helps when grip runs out. With the Winch card, press Winch and tap the stuck rig instead, then hold your brake while it reels in. You score more for a quick job, for a first hook-up that works, and for pulling out a rig heavier than yours. Skip sets you down beside the next one."],
-      ["Race", "A game mode from the home screen. Pick one to three rivals, what each drives and how it is set up (rig, tires, lift, engine and gear cards), and how good they all are: Easy, Medium or Hard. Everyone lines up at the trailhead; three lights, then go. The clock box shows your place and the coloured dots on the bar are the others. First through the finish gate wins. The computer's rigs drive every foot of it and cannot skip. You keep all your keys, but a skip ahead means the result is not counted, and Back to trail holds you still for " + RESET_HOLD + " seconds (the same as it costs them). With friends in an online room, the Race key lines everyone up and starts the lights."],
+      ["Race", "A game mode from the home screen. Pick one to three rivals, what each drives and how it is set up (rig, tires, lift, engine and gear cards), and how good they all are: Easy, Medium or Hard. Everyone lines up at the trailhead; three lights, then go. The clock box shows your place and the coloured dots on the bar are the others. First through the finish gate wins. The computer's rigs drive every foot of it and cannot skip. You keep all your keys, but a skip ahead means the result is not counted, and Back to trail costs only the ground you lose" + (RESET_HOLD ? " and " + RESET_HOLD + " seconds standing still" : "") + "; a third one at the same spot sets you down past it and holds you 25 seconds. With friends in an online room, the Race key lines everyone up and starts the lights."],
       ["Convoy", "Pick a convoy rig on the rig screen and the computer drives it behind you. Gear and mods beside it gives it its own gear cards, tires, lift and engine. The Convoy key sends it ahead or calls it back. With both rigs stopped within 40 feet, the Strap key joins them: the rig in front pulls the one behind, so get in front to pull it out, or send it ahead to pull you."]
     ].forEach(([t, p]) => { const c = el("div", "panel"); c.append(el("h3", null, t), el("p", null, p)); g.append(c); });
     const cr = el("p", "credits"); cr.innerHTML = "Trail lines © OpenStreetMap contributors, via Overture Maps (ODbL). Elevation: USGS 3D Elevation Program lidar and Mapzen terrain tiles on AWS. Ground colour: Copernicus Sentinel-2. The ground is the surveyed ground: nothing is added to it.";
@@ -486,7 +487,7 @@ class App {
   paused(on) {
     if (!on) return this.closeSheet();
     const g = this.game, help = el("div", "keys-help");
-    [["W A S D", "Drive"], ["Space", "Handbrake"], ["1 2 3", "2H, 4H, 4L"], ["F  R", "Front and rear lockers"], ["B", "Sway bar"], ["N", "Turn assist"], ["K  [  ]", "Trail control, slower, faster"], ["T", "Tire pressure"], ["M", "Terrain mode"], ["X  V  H", "Winch, boards, dig"], ["Z", "Winch pull in"], ["J  U", "Convoy ahead or behind, tow strap"], ["Y", "Retry the obstacle"], ["O", "Skip to the next obstacle (or past the one you are in)"], ["L", "Jump to the convoy rig"], ["C", "Camera"], ["⌫", "Back to trail"]].forEach(([k, t]) => { const kb = el("kbd", null, k); help.append(kb, el("span", null, t)); });
+    [["W A S D", "Drive"], ["Space", "Handbrake"], ["1 2 3", "2H, 4H, 4L"], ["4  5", "Traction control (On, Sport, Off), launch control"], ["F  R", "Front and rear lockers"], ["B", "Sway bar"], ["N", "Turn assist"], ["K  [  ]", "Trail control, slower, faster"], ["T", "Tire pressure"], ["M", "Terrain mode"], ["X  V  H", "Winch, boards, dig"], ["Z", "Winch pull in"], ["J  U", "Convoy ahead or behind, tow strap"], ["Y", "Retry the obstacle"], ["O", "Skip to the next obstacle (or past the one you are in)"], ["L", "Jump to the convoy rig"], ["C", "Camera"], ["⌫", "Back to trail"]].forEach(([k, t]) => { const kb = el("kbd", null, k); help.append(kb, el("span", null, t)); });
     // with a controller in the hand, its layout comes first
     if (this.padUI.pads.connected) { const ph = el("div", "keys-help pad-help"); this.padUI.helpRows().forEach(([k, t]) => ph.append(el("kbd", null, k), el("span", null, t))); this._padHelp = ph; } else this._padHelp = null;
     this.openSheet(el("h2", null, "Paused"), el("p", "sub", g.world.meta.name + " · " + fmtTime(g.clock)),

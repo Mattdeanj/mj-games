@@ -40,10 +40,9 @@ if (process.argv[1] === new URL(import.meta.url).pathname) {
     const f = field(w, ["easy", "medium", "hard"], [rigId]);
     console.log(`     together from the grid: ${f.order.join(", ")} · ` + f.all.map(r => `${r.name} ${r.done ? mm(r.time) : "DNF"} put back ${r.resets}`).join(" · "));
     if (f.all.some(r => !r.done)) fail(`${id}: not everyone finished the race from the grid`);
-    // on a paved road in the same rig Medium is too close to Hard to be caught and passed inside a short race: there Hard
-    // has to get by Easy and lose little time doing it
-    if (w.meta.paved) { const h = f.all.find(r => r.name === "hard"); if (f.order.indexOf("hard") > f.order.indexOf("easy") || h.time > 1.2 * res.hard.t) fail(`${id}: Hard lost too much in traffic on the road`); }
-    else if (f.order[0] !== "hard") fail(`${id}: Hard did not win from the back of the grid`);
+    // everywhere Hard has to win from the back of the grid; on a road, where there is room to go by, it has to lose little doing it
+    if (w.meta.paved && f.all.find(r => r.name === "hard").time > 1.12 * res.hard.t) fail(`${id}: Hard lost too much in traffic on the road`);
+    if (f.order[0] !== "hard") fail(`${id}: Hard did not win from the back of the grid`);
   }
   if (bad) process.exit(1);
   console.log("Race check passed.");

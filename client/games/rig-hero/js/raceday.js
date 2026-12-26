@@ -30,7 +30,8 @@ function tex(w, h, draw, opt = {}) {
   if (opt.repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
 }
 
-// One person, drawn about 178 px tall on a 96 x 192 cell with their feet on the bottom edge.
+// One person, about 178 units tall in a 96 x 192 cell with their feet on the bottom edge, drawn at twice that size
+// (192 x 384 px). Limbs and body are rounded with a light side and a shaded side, so nobody is a flat cut-out.
 // kind: "stand", "cheer" (both arms up), "wave" (one arm up), "photo" (a camera to the face), "sit" (a camp chair),
 // or a flag colour for an official: "yellow" (marshal), "green" (the starter), "chequer" (the finish).
 function person(x, ox, R, kind) {
@@ -39,9 +40,13 @@ function person(x, ox, R, kind) {
   const official = kind === "yellow" || kind === "green" || kind === "chequer";
   const top = official ? "#f2791c" : pick(["#b8322a", "#2c5fa8", "#e8e6df", "#d9a233", "#2e7d4f", "#23262d", "#7a3fa0", "#3aa0b8", "#c2552d", "#5d6b7a", "#8a1f3c", "#d7d24a"]);
   const leg = official ? "#2a2d33" : pick(["#2f4468", "#3a3d45", "#6f6552", "#1f2228", "#4a5a78", "#7d7361"]);
-  const c = document.createElement("canvas"); c.width = 96; c.height = 192; const g = c.getContext("2d"), cx = 48;
+  const c = document.createElement("canvas"); c.width = 192; c.height = 384; const g = c.getContext("2d"), cx = 48; g.scale(2, 2);
   const rr = (x0, y0, w, h, r) => { g.beginPath(); g.roundRect(x0, y0, w, h, r); g.fill(); };
-  const limb = (x0, y0, x1, y1, w, col) => { g.strokeStyle = col; g.lineWidth = w; g.lineCap = "round"; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); };
+  const limb = (x0, y0, x1, y1, w, col) => {
+    const ln = (dx, lw, st) => { g.strokeStyle = st; g.lineWidth = lw; g.lineCap = "round"; g.beginPath(); g.moveTo(x0 + dx, y0); g.lineTo(x1 + dx, y1); g.stroke(); };
+    ln(0, w + 1.2, "rgba(0,0,0,.28)"); ln(0, w, col);      // a dark rim where it turns away, then the limb
+    if (w > 5) { ln(w * 0.27, w * 0.4, "rgba(0,0,0,.2)"); ln(-w * 0.2, w * 0.34, "rgba(255,255,255,.16)"); }      // round: shade down one side, light down the other
+  };
   const sit = kind === "sit", base = sit ? 44 : 0;      // a sitter's head is this much lower
   if (sit) {      // the camp chair: back, seat, legs
     g.fillStyle = pick(["#27408b", "#7a1f1f", "#1f5a3a", "#33363d"]); rr(cx - 21, 78, 42, 52, 4); rr(cx - 23, 122, 46, 9, 3);
@@ -50,7 +55,8 @@ function person(x, ox, R, kind) {
   // legs and shoes
   if (sit) { limb(cx - 9, 126, cx - 11, 150, 13, leg); limb(cx + 9, 126, cx + 11, 150, 13, leg); limb(cx - 11, 150, cx - 12, 180, 11, leg); limb(cx + 11, 150, cx + 12, 180, 11, leg); }
   else { limb(cx - 8, 100, cx - 10, 178, 14, leg); limb(cx + 8, 100, cx + 10, 178, 14, leg); }
-  g.fillStyle = "#1c1b1a"; rr(cx - 19, 180, 15, 9, 3); rr(cx + 4, 180, 15, 9, 3);
+  g.fillStyle = pick(["#1c1b1a", "#3a2a1c", "#e4e2dc", "#2b3a55"]); rr(cx - 19, 180, 15, 8, 3); rr(cx + 4, 180, 15, 8, 3); g.fillStyle = "#101010"; g.fillRect(cx - 19, 186.5, 15, 2.5); g.fillRect(cx + 4, 186.5, 15, 2.5);
+  if (!sit) { g.fillStyle = "rgba(0,0,0,.22)"; g.fillRect(cx - 1.2, 104, 2.4, 74); }      // the gap between the legs
   // arms behind the body, then the body, then arms in front of it
   const sh = 44 + base, armW = 10;
   const up = kind === "cheer" ? [1, 1] : kind === "wave" ? [0, 1] : official ? [0, 1] : [0, 0];
@@ -62,25 +68,36 @@ function person(x, ox, R, kind) {
     else { limb(cx + sd * 21, sh, cx + sd * 24, sh + 30, armW, top); limb(cx + sd * 24, sh + 30, cx + sd * 23, sh + 54, armW - 1, top); g.fillStyle = skin; g.beginPath(); g.arc(cx + sd * 23, sh + 58, 5.5, 0, 7); g.fill(); }
   }
   g.fillStyle = top; g.beginPath(); g.moveTo(cx - 21, sh - 4); g.quadraticCurveTo(cx, sh - 12, cx + 21, sh - 4); g.lineTo(cx + 17, sh + (sit ? 46 : 60)); g.lineTo(cx - 17, sh + (sit ? 46 : 60)); g.closePath(); g.fill();
+  { // the body is round too: light on the chest, shade down its right and under the arms, a hem, and a collar open at the neck
+    g.save(); g.clip(); const hem = sh + (sit ? 46 : 60);
+    const gr = g.createLinearGradient(cx - 21, 0, cx + 21, 0); gr.addColorStop(0, "rgba(0,0,0,.22)"); gr.addColorStop(0.2, "rgba(255,255,255,.1)"); gr.addColorStop(0.45, "rgba(255,255,255,.04)"); gr.addColorStop(0.8, "rgba(0,0,0,.2)"); gr.addColorStop(1, "rgba(0,0,0,.4)"); g.fillStyle = gr; g.fillRect(cx - 24, sh - 14, 48, 80);
+    const gv = g.createLinearGradient(0, sh - 10, 0, hem); gv.addColorStop(0, "rgba(255,255,255,.1)"); gv.addColorStop(0.5, "rgba(0,0,0,0)"); gv.addColorStop(1, "rgba(0,0,0,.22)"); g.fillStyle = gv; g.fillRect(cx - 24, sh - 14, 48, 80);
+    g.fillStyle = "rgba(0,0,0,.3)"; g.fillRect(cx - 20, hem - 3, 40, 3);
+    if (!official) { g.fillStyle = skin; g.beginPath(); g.moveTo(cx - 5, sh - 10); g.lineTo(cx, sh - 1); g.lineTo(cx + 5, sh - 10); g.closePath(); g.fill(); g.strokeStyle = "rgba(0,0,0,.25)"; g.lineWidth = 1.2; g.beginPath(); g.moveTo(cx - 7, sh - 9); g.lineTo(cx, sh); g.lineTo(cx + 7, sh - 9); g.stroke(); }
+    g.restore(); }
   if (official) { g.fillStyle = "#e9e23a"; g.fillRect(cx - 18, sh + 22, 36, 6); g.fillRect(cx - 12, sh - 4, 5, 50); g.fillRect(cx + 7, sh - 4, 5, 50); }      // the vest's bright stripes
   else if (R() < 0.4) { g.fillStyle = "rgba(0,0,0,.18)"; g.fillRect(cx - 1.5, sh - 2, 3, 58); }                                                                // a zip
   // head: neck, face, then a beanie, a cap or hair, and sunglasses on most
   g.fillStyle = skin; g.fillRect(cx - 5, sh - 14, 10, 10); g.beginPath(); g.ellipse(cx, sh - 23, 10.5, 12, 0, 0, 7); g.fill();
+  { const gh = g.createRadialGradient(cx - 3, sh - 26, 2, cx, sh - 23, 13); gh.addColorStop(0, "rgba(255,255,255,.14)"); gh.addColorStop(0.6, "rgba(0,0,0,0)"); gh.addColorStop(1, "rgba(0,0,0,.3)"); g.fillStyle = gh; g.beginPath(); g.ellipse(cx, sh - 23, 10.5, 12, 0, 0, 7); g.fill();
+    g.fillStyle = "rgba(0,0,0,.3)"; g.fillRect(cx - 5, sh - 13, 10, 3);                                             // the chin's shadow on the neck
+    g.fillStyle = "rgba(90,40,30,.5)"; g.fillRect(cx - 3, sh - 16.5, 6, 1.4); g.fillStyle = "rgba(0,0,0,.16)"; g.fillRect(cx - 0.8, sh - 22, 1.6, 4); }      // a mouth, the nose's shade
   const hat = R(), hatC = pick(["#23262d", "#b8322a", "#2c5fa8", "#e8e6df", "#d9a233", "#3a3d45"]), hair = pick(["#2a1c12", "#5a3a1e", "#b98a4a", "#111", "#8a8a88", "#3b2a1a"]);
-  if (official || hat < 0.36) { g.fillStyle = official ? "#f2791c" : hatC; g.beginPath(); g.ellipse(cx, sh - 28, 11.5, 9.5, 0, Math.PI, 0); g.fill(); g.fillRect(cx - 11.5, sh - 29, 23, 4); g.fillRect(cx - 3, sh - 29, 17, 3); }      // a cap and its peak
+  if (official || hat < 0.36) { g.fillStyle = official ? "#f2791c" : hatC; g.beginPath(); g.ellipse(cx, sh - 28, 11.5, 9.5, 0, Math.PI, 0); g.fill(); g.fillRect(cx - 11.5, sh - 29, 23, 4); g.fillRect(cx - 3, sh - 29, 17, 3); g.fillStyle = "rgba(0,0,0,.25)"; g.fillRect(cx - 10, sh - 25.5, 21, 2.5); }      // a cap, its peak and the shade under it
   else if (hat < 0.62) { g.fillStyle = hatC; g.beginPath(); g.ellipse(cx, sh - 27, 11.5, 11, 0, Math.PI, 0); g.fill(); g.fillRect(cx - 11.5, sh - 29, 23, 5); g.beginPath(); g.arc(cx, sh - 39, 3.5, 0, 7); g.fill(); }                   // a beanie with a bobble
-  else { g.fillStyle = hair; g.beginPath(); g.ellipse(cx, sh - 28, 11.5, 10, 0, Math.PI, 0); g.fill(); if (R() < 0.5) { g.fillRect(cx - 11.5, sh - 29, 4, 16); g.fillRect(cx + 7.5, sh - 29, 4, 16); } }
+  else { g.fillStyle = hair; g.beginPath(); g.ellipse(cx, sh - 28, 11.5, 10, 0, Math.PI, 0); g.fill(); const long = R(); if (long < 0.5) { g.fillRect(cx - 11.5, sh - 29, 4, 16); g.fillRect(cx + 7.5, sh - 29, 4, 16); } if (long < 0.22) { g.beginPath(); g.roundRect(cx - 13, sh - 30, 5.5, 30, 2.5); g.roundRect(cx + 7.5, sh - 30, 5.5, 30, 2.5); g.fill(); } }
   if (kind === "photo") { g.fillStyle = "#17181b"; rr(cx - 11, sh - 28, 22, 13, 2); g.fillStyle = "#3d4148"; g.beginPath(); g.arc(cx, sh - 21, 5, 0, 7); g.fill(); g.fillStyle = skin; g.beginPath(); g.arc(cx - 9, sh - 14, 5, 0, 7); g.arc(cx + 9, sh - 14, 5, 0, 7); g.fill(); }
   else if (R() < 0.7) { g.fillStyle = "#15171a"; rr(cx - 9, sh - 26, 18, 5, 2); }
   // light from the left: the right of every figure is in its own shade
   g.globalCompositeOperation = "source-atop"; const sdw = g.createLinearGradient(cx - 24, 0, cx + 24, 0); sdw.addColorStop(0, "rgba(255,255,255,.1)"); sdw.addColorStop(0.55, "rgba(0,0,0,0)"); sdw.addColorStop(1, "rgba(0,0,0,.3)"); g.fillStyle = sdw; g.fillRect(0, 0, 96, 192);
+  { const dn = g.createLinearGradient(0, 100, 0, 190); dn.addColorStop(0, "rgba(0,0,0,0)"); dn.addColorStop(1, "rgba(0,0,0,.2)"); g.fillStyle = dn; g.fillRect(0, 100, 96, 92); }      // and darker toward the ground
   g.globalCompositeOperation = "source-over";
   if (official) {      // the flag on its stick, held out
     const hx = cx + 38, hy = sh + 6; limb(hx, hy + 8, hx + 4, hy - 46, 2.5, "#d8d2c4");
     if (kind === "chequer") { for (let i = 0; i < 5; i++) for (let j = 0; j < 4; j++) { g.fillStyle = (i + j) % 2 ? "#111" : "#f4f4f0"; g.fillRect(hx - 30 + i * 7, hy - 46 + j * 6, 7, 6); } }
     else { g.fillStyle = kind === "green" ? "#1f9d3f" : "#f2d21c"; g.beginPath(); g.moveTo(hx + 4, hy - 46); g.lineTo(hx - 28, hy - 42); g.lineTo(hx - 26, hy - 22); g.lineTo(hx + 3, hy - 24); g.closePath(); g.fill(); }
   }
-  x.drawImage(c, ox, 0);
+  x.drawImage(c, ox * 2, 0);
 }
 
 // Flat-shaded pieces gathered into one mesh: boxes, panels and roofs, each corner with its colour and its place in a picture.
@@ -114,7 +131,7 @@ export class RaceDay {
     this.group = new THREE.Group(); scene.add(this.group); this.sites = []; this.t = 0; this.geos = []; this.texs = [];
     const T = (...a) => { const t = tex(...a); this.texs.push(t); return t; };
     // --- pictures
-    const people = T(96 * PEOPLE, 192, (x, R) => { const kinds = ["stand", "stand", "cheer", "wave", "photo", "stand", "cheer", "stand", "wave", "stand", "photo", "sit", "sit", "yellow", "green", "chequer"]; kinds.forEach((k, i) => person(x, i * 96, R, k)); }, { seed: 91 });
+    const people = T(192 * PEOPLE, 384, (x, R) => { const kinds = ["stand", "stand", "cheer", "wave", "photo", "stand", "cheer", "stand", "wave", "stand", "photo", "sit", "sit", "yellow", "green", "chequer"]; kinds.forEach((k, i) => person(x, i * 96, R, k)); }, { seed: 91 });
     const straw = T(128, 64, (x, R) => {
       x.fillStyle = "#c9a653"; x.fillRect(0, 0, 128, 64);
       for (let i = 0; i < 900; i++) { const v = R(); x.strokeStyle = v < 0.5 ? "rgba(236,208,128,.55)" : "rgba(120,92,36,.45)"; x.lineWidth = 1; const px = R() * 128, py = R() * 64; x.beginPath(); x.moveTo(px, py); x.lineTo(px + 5 + R() * 9, py + (R() - 0.5) * 3); x.stroke(); }

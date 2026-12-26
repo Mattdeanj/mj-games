@@ -3,7 +3,13 @@
 // guns kick up dust, blasts shove, oil makes the ground slick for a while.
 // The owner trimmed the DB5 to six: ejector seat, miniguns, oil, smoke, tyre slashers, mines.
 import * as THREE from "../vendor/three.module.min.js";
+import { FLY_ALT } from "./physics.js";
+import { Vapour } from "./vapour.js";
+import { SURFACES } from "./surfaces.js";
+import { jetPoints } from "./rigs.js";
 
+const TAKEOFF_ROLL_ALT = 3.4;      // the height (m) a thruster rig climbs to as it takes off, which leaves room for its roll
+const FLY_PUSH = 0.6;      // how far up the steering must be pushed, of its travel, to take off (and down, to land)
 const MAT4 = new THREE.Matrix4(), FIRE_OUT = new THREE.Color(1, 0.36, 0.05), FIRE_IN = new THREE.Color(1, 0.85, 0.35);
 const FLAME = new THREE.ConeGeometry(0.26, 1.7, 7, 3, true).translate(0, 0.85, 0);
 { const p = FLAME.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y > 0.3 && y < 1.5) { p.setX(i, p.getX(i) * 1.25); p.setZ(i, p.getZ(i) * 1.25); } } }
@@ -48,10 +54,10 @@ export class Gadgets {
       ["grapple", "Grapple", "Fire the grappling hook into the ground ahead and reel the Batpod to it"],
     ] : this.time ? [
       ["circuits", "Time circuits", "Armed, the car jumps through time at 88 miles an hour and comes out further up the trail", true],
-      ["fly", "Fly", "Hover conversion: the wheels fold flat and the car flies. Gas and steering fly it; press again to set down.", true],
+      ["fly", "Fly", "Hover conversion: the wheels fold flat and the car flies. Steering up does the same. Gas and steering fly it, steering up and down climbs and descends; steer down at the bottom, or press again, to set down.", true],
     ] : this.rocket ? [
       ["fans", "Fans", "Run the four suction fans and drop the skirts: two g of downforce, so the tyres grip far harder", true],
-      ["fly", "Fly", "Hover on the thrusters. Gas and steering fly it; press again to set down.", true],
+      ["fly", "Fly", "Hover on the thrusters. Steering up does the same. Gas and steering fly it, steering up and down climbs and descends; steer down at the bottom, or press again, to set down.", true],
       ["jump", "Jump", "Fire the corner thrusters and leap"],
       ["kick", "Kickflip", "Leap and roll a full turn, as at the reveal"],
       ["back", "Backflip", "Leap and go over backwards, a full turn"],
@@ -106,6 +112,18 @@ export class Gadgets {
   at(x, y, z, out = []) { const v = this.g.veh, m = v.m, p = v.p; y -= v.cgH; out[0] = p[0] + m[0] * x + m[3] * y + m[6] * z; out[1] = p[1] + m[1] * x + m[4] * y + m[7] * z; out[2] = p[2] + m[2] * x + m[5] * y + m[8] * z; return out; }
   others() { const g = this.g, o = []; if (g.net) { for (const r of g.remotes.values()) if (r && r.veh) o.push(r.veh); } else if (g.convoy) o.push(g.convoy.veh); return o; }
   set(id, on) { this.on[id] = on; const b = this.keys[id]; if (b) b.setAttribute("aria-pressed", String(!!on)); }
+  // Can this rig fly (its own thrusters or hover conversion, or the Thrusters card)?
+  get canFly() { return !!this.keys.fly; }
+  get flying() { const m = this.g.veh.man; return !!(m && m.hover); }
+  // The steering, pushed up or down (climb: 1 to -1). On the ground a firm push up, held a moment, takes off: no need
+  // to find the Fly key (the owner, 2026-12-25). In the air it climbs and descends (physics.js), and held down with the
+  // car as low as it flies, it sets down.
+  steerFly(climb, dt) {
+    if (!this.canFly) return; const v = this.g.veh, fl = this.flying;
+    const want = fl ? climb < -FLY_PUSH && v.man.alt <= FLY_ALT[0] + 0.02 : climb > FLY_PUSH && !v.man;
+    this.flyT = want ? (this.flyT || 0) + dt : 0;
+    if (this.flyT >= (fl ? 0.45 : 0.25)) { this.flyT = 0; this.use("fly"); }
+  }
   use(id) {
     const g = this.g, v = g.veh, hud = g.hud, say = (t, s = 3.5) => hud.say(t, s);
     if (g.paused || g.done) return;
@@ -151,8 +169,11 @@ export class Gadgets {
       case "fans": { const on = !this.on.fans; this.set("fans", on); v.suck = on; g.sound.clunk(); say(on ? "Fans on, skirts down. Two g of downforce." : "Fans off."); break; }
       case "fly": {
         if (v.man && !v.man.hover) return;
-        const on = !this.on.fly; this.set("fly", on);
-        if (on) { v.man = { t: 0, hover: true, alt: 2.2 }; this.boom(0.4); say(this.time ? "Where we're going, we don't need roads. Gas and steering fly it." : "Thrusters holding. Gas and steering fly it.", 4); } else v.man = { t: 1 };
+        const on = !this.on.fly; this.set("fly", on); const how = "Gas and steering fly it. Use " + (g.input.pads && g.input.pads.connected ? "the stick" : g.hud.root.classList.contains("touch") ? "the steering pad" : "Page Up and Page Down") + " to climb and descend, and hold down at the bottom to land.";;
+        if (on) { v.man = { t: 0, hover: true, alt: FLY_ALT[2] };
+          // the thruster rigs take off with a barrel roll every time (the owner, 2026-12-25), then fly on as usual
+          if (!this.time) { Object.assign(v.man, { alt: TAKEOFF_ROLL_ALT, ang: 0, total: Math.PI * 2, T: 1.25, axis: 2, dir: 1 }); v.v[1] += 6; this.hiss(1.4); this.puff = 0.5; }
+          this.boom(0.4); say(this.time ? "Where we're going, we don't need roads. " + how : "Thrusters holding. " + how, 4); } else v.man = { t: 1, land: true };
         break;
       }
       case "jump": case "kick": case "back": case "spin": {
@@ -234,18 +255,20 @@ export class Gadgets {
       const wk = this.wingK = ease(this.wingK, this.on.fans || jet || Math.abs(v.fwdSpeed) > 22 || (g.inp && g.inp.brake > 0.5 && v.fwdSpeed > 8), 4), air = g.inp && g.inp.brake > 0.5 && v.fwdSpeed > 8;
       if (n.wing) { n.wing.position.y = this.wing0 + wk * 0.15; n.wing.rotation.x = ease(n.wing.rotation.x / 0.9, air, 6) * 0.9 + wk * 0.0; }
       if (this.on.fly && (!mn || !mn.hover)) this.set("fly", false);
-      const gas = (x, y, z, dx, dy, dz, sp, sz) => { const a = this.at(x, y, z), wx = m[0] * dx + m[3] * dy + m[6] * dz, wy = m[1] * dx + m[4] * dy + m[7] * dz, wz = m[2] * dx + m[5] * dy + m[8] * dz, c = 0.9 + R() * 0.1;
-        P.emit(a[0], a[1], a[2], v.v[0] + wx * sp + (R() - 0.5) * 2, v.v[1] + wy * sp + (R() - 0.5) * 2, v.v[2] + wz * sp + (R() - 0.5) * 2, c, c, c + 0.02, 0.55, sz, 0.45, -0.4, 3.2); };
-      if (jet) for (const x of [-0.6, -0.36, 0.36, 0.6]) for (let i = 0; i < 2; i++) gas(x, 0.32, v.tailZ + 0.12 + i * 0.4, 0, 0, 1, 26, 0.24);
+      const J = this.jetAt ||= g.model.root.userData.outlets || jetPoints(g.rig, v.noseZ, v.tailZ);
+      const up = mn && (mn.hover || v.v[1] < -1 || this.puff > 0);
+      const roll = mn && mn.axis != null && mn.ang < mn.total && (!mn.hover || mn.t0 != null);
+      if (jet || up || roll) this.vapour ||= new Vapour(g);
+      this.vapour?.update(dt, J, jet, up, roll);
       if (mn) {
-        const up = mn.hover || v.v[1] < -1 || this.puff > 0;
-        if (up) for (const x of [-0.9, 0.9]) for (const z of [v.noseZ + 0.35, v.tailZ - 0.3]) gas(x, 0.3, z, 0, -1, 0, 18, 0.2);
-        if (!mn.hover && mn.axis != null && mn.ang < mn.total) for (const x of [-0.95, 0.95]) gas(x, 0.45, 0, Math.sign(x), 0, 0, 14, 0.14);
         this.hissT = (this.hissT || 0) - dt; if (up && this.hissT <= 0) { this.hissT = 0.25; this.hiss(0.35); }
       }
       if (this.puff > 0) this.puff -= dt;
       // fans: a whine that climbs as they spin up, and the dust they pull from under the car out of the tail
-      if (fk > 0.05 && R() < 0.5) { const a = this.at((R() - 0.5) * 1.3, 0.56, v.tailZ + 0.1), gs = g.world.ground(a[0], a[2]) != null ? 1 : 1; P.emit(a[0], a[1], a[2], v.v[0] + m[6] * 7 + (R() - 0.5), v.v[1] + 0.5 + R(), v.v[2] + m[8] * 7 + (R() - 0.5), 0.62, 0.5, 0.38, 0.35 * fk * gs, 0.3, 0.9, -0.3, 2.4); }
+      if (fk > 0.05 && R() < 0.5 && v.wheels.some(w => w.contact && SURFACES[w.surf]?.dust > 0.2)) {
+        const a = this.at(J.fans[Math.floor(R() * J.fans.length)], J.fanY, v.tailZ + 0.1);
+        P.emit(a[0], a[1], a[2], v.v[0] + m[6] * 7 + (R() - 0.5), v.v[1] + 0.5 + R(), v.v[2] + m[8] * 7 + (R() - 0.5), 0.62, 0.5, 0.38, 0.35 * fk, 0.3, 0.9, -0.3, 2.4);
+      }
       this._whine(fk);
     }
     // the moving parts
@@ -381,9 +404,12 @@ export class Gadgets {
   // After the model is posed each frame: the hover conversion folds the wheels flat under the car.
   post(dt) {
     if (!this.time) return; const g = this.g, v = g.veh, on = !!(v.man && v.man.hover); this.foldK += ((on ? 1 : 0) - this.foldK) * Math.min(1, dt * 4); const k = this.foldK; if (k < 0.01) return;
-    const root = g.model.root; if (!this.wn) this.wn = ["FL", "FR", "RL", "RR"].map(nm => root.getObjectByName(nm));
-    this.wn.forEach((nd, i) => { if (!nd) return; FOLD.setFromAxisAngle(ZAX, (i % 2 ? -1 : 1) * k * Math.PI / 2); nd.quaternion.premultiply(FOLD); nd.position.y += k * 0.06; nd.position.x += (i % 2 ? 1 : -1) * k * 0.1; });
+    // Each wheel's own group (rig-model.js), which the model sets afresh every frame, is turned about the car's length
+    // so the tyre lies flat with its outer face down, and moved a little out and up. (This used to turn the wheel's mesh,
+    // which nothing sets back: the turn piled up frame on frame, the wheels flew off, and they never came back.)
+    const root = g.model.root, m = v.m; if (!this.wn) this.wn = ["FL", "FR", "RL", "RR"].map(nm => { const o = root.getObjectByName(nm); return o && o.parent && o.parent.parent; });
+    this.wn.forEach((nd, i) => { if (!nd) return; const sd = i % 2 ? 1 : -1, out = sd * k * 0.1, up = k * 0.06; FOLD.setFromAxisAngle(ZAX, -sd * k * Math.PI / 2); nd.quaternion.multiply(FOLD); nd.position.x += m[0] * out + m[3] * up; nd.position.y += m[1] * out + m[4] * up; nd.position.z += m[2] * out + m[5] * up; });
     if (on && Math.random() < 0.7) for (const wh of v.wheels) { const a = this.at(wh.lx * 1.1, 0.25, wh.lz); g.parts.emit(a[0], a[1], a[2], v.v[0] + (Math.random() - 0.5), v.v[1] - 3 - Math.random() * 2, v.v[2] + (Math.random() - 0.5), 0.75, 0.88, 1, 0.5, 0.16, 0.3, 0, 1.4); }
   }
-  dispose() { const g = this.g; if (this.tj.flash) { this.tj.flash.remove(); this.tj.sparks.dispose(); for (const tr of this.tj.trails) { g.scene.remove(tr.mesh); tr.mesh.dispose(); } } if (this.wh) { try { this.wh.g.gain.value = 0; for (const x of this.wh.o) x.stop(); } catch (e) {} this.wh = null; } g.veh.suck = false; g.veh.man = null; for (const d of this.slickMesh) g.scene.remove(d); for (const mn of this.mines) g.scene.remove(mn.m); for (const r of this.rockets) g.scene.remove(r.m); g.world.slicks = []; if (this.on.stealth && g.sound.master && g.sound.on) g.sound.master.gain.value = 0.5; this.open.remove(); this.panel.remove() }
+  dispose() { this.vapour?.dispose(); const g = this.g; if (this.tj.flash) { this.tj.flash.remove(); this.tj.sparks.dispose(); for (const tr of this.tj.trails) { g.scene.remove(tr.mesh); tr.mesh.dispose(); } } if (this.wh) { try { this.wh.g.gain.value = 0; for (const x of this.wh.o) x.stop(); } catch (e) {} this.wh = null; } g.veh.suck = false; g.veh.man = null; for (const d of this.slickMesh) g.scene.remove(d); for (const mn of this.mines) g.scene.remove(mn.m); for (const r of this.rockets) g.scene.remove(r.m); g.world.slicks = []; if (this.on.stealth && g.sound.master && g.sound.on) g.sound.master.gain.value = 0.5; this.open.remove(); this.panel.remove() }
 }

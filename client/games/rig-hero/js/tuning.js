@@ -19,7 +19,10 @@
 //              rocks it lifts a tyre sooner
 // Ride height does not move (that is the Lift scale's job), and the sway bar key still frees the front bar.
 //
-// Stock capability (js/stock.js) locks both: the factory ratio and the All-round setup, whatever was picked.
+// Stock capability (js/stock.js) leaves both alone, as it does every gear card and mod (the owner, 2026-12-25: "Stock
+// capability should not block regearing and suspension, stock capability should not interfere with gear or mods, it's
+// more so for the in game off road equipment, awd vs rwd cars etc"). It only decides the crawl ratio's low range: a
+// stock rig with no low range has none to multiply by.
 import { boxOf } from "./gearbox.js";
 import { engineOf, fitOf } from "./rigs.js";
 import { kitOf } from "./stock.js";
@@ -79,11 +82,9 @@ export function tireOf(rig, gearIds) {
   if (ids.indexOf("40s-with-a-lift") >= 0) return Math.max(rig.tire, 40);
   return fit.tire || rig.tire;
 }
-// The ratio a build runs: its "axle-<ratio>" pick when that is one of the rig's, else the factory one. Stock capability
-// keeps the factory one.
+// The ratio a build runs: its "axle-<ratio>" pick when that is one of the rig's, else the factory one.
 export function axleOf(rig, gearIds) {
   const c = axleChoices(rig, gearIds); if (!c) return 0;
-  if (kitOf(rig, gearIds).stock) return c.stock;
   let pick = 0; for (const g of idsOf(gearIds)) { const m = /^axle-(\d+(?:\.\d+)?)$/.exec(g); if (m) pick = +m[1]; }
   return c.opts.indexOf(pick) >= 0 ? pick : c.stock;
 }
@@ -126,9 +127,8 @@ export const SETUPS = [
     note: "Firm springs, bars and dampers: flat and planted over whoops and on pavement, sharper steering. Less flex on the rocks." }
 ];
 export const SETUP_BY_ID = Object.fromEntries(SETUPS.map(s => [s.id, s]));
-// The setup a build runs: "susp-<id>" among its gear ids, else All-round. Stock capability keeps All-round.
+// The setup a build runs: "susp-<id>" among its gear ids, else All-round.
 export function setupOf(rig, gearIds) {
-  if (kitOf(rig, gearIds).stock) return SETUP_BY_ID[""];
   let id = ""; for (const g of idsOf(gearIds)) if (typeof g === "string" && g.slice(0, 5) === "susp-" && SETUP_BY_ID[g.slice(5)]) id = g.slice(5);
   return SETUP_BY_ID[id];
 }
