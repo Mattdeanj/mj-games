@@ -324,16 +324,27 @@ export function gearLooks({ rig, veh, has, root, body, shell, wheels, axles, fin
   // full throttle), one pointing down at each corner (hover, jump and flips).
   if (has("thrusters") && !rig.rocket && !rig.pod) {
     const zr = b + (rig.ro || 0.8), zf = -(a + (rig.fo || 0.8)), carbon = std("#1a1c20", 0.45, 0.35), steel = std("#c3c8ce", 0.28, 0.95), dark = std("#0b0c0e", 0.6, 0.4);
+    // Record the fitted lips, including any suspension lift, for the particle renderer.
+    const outlets = root.userData.outlets = { rear: [], lift: [], roll: [] };
     const yT = Y(veh.hDep + 0.07), half = Math.min(0.72, w / 2 - 0.12);
     mesh(new THREE.BoxGeometry(half * 2 + 0.2, 0.11, 0.09).translate(0, yT, zr + 0.03), carbon, body);
     for (const x of [-half, -half * 0.45, half * 0.45, half]) {
+      outlets.rear.push([x, yT + cg, zr + 0.195]);
       mesh(new THREE.LatheGeometry([[0.022, 0], [0.03, 0.02], [0.03, 0.05], [0.05, 0.13], [0.052, 0.135]].map(([r, z]) => new THREE.Vector2(r, z)), 16).rotateX(Math.PI / 2).translate(x, yT, zr + 0.06), steel, body);
       mesh(new THREE.CircleGeometry(0.03, 14).translate(x, yT, zr + 0.1), dark, body);
     }
     for (const sx of [-1, 1]) for (const z of [zf + 0.3, zr - 0.3]) {
       const x = sx * (w / 2 - 0.12), y = Y((z < 0 ? veh.hApp : veh.hDep) + 0.0);
       mesh(new THREE.BoxGeometry(0.07, 0.09, 0.16).translate(x, y + 0.05, z), carbon, body);
+      outlets.lift.push([x, y + cg - 0.08, z]);
       mesh(new THREE.LatheGeometry([[0.018, 0], [0.024, -0.02], [0.04, -0.09]].map(([r, yy]) => new THREE.Vector2(r, yy)), 14).translate(x, y + 0.01, z), steel, body);
+    }
+    // The original kit had no physical mouths for the two roll jets.
+    for (const sign of [-1, 1]) {
+      const x = sign * (w / 2 + 0.058), y = Y(Math.max(0.45, veh.hBelly + 0.12));
+      mesh(new THREE.CylinderGeometry(0.049, 0.049, 0.19, 16).rotateZ(Math.PI / 2).translate(x - sign * 0.095, y, 0), steel, body);
+      mesh(new THREE.CircleGeometry(0.038, 16).rotateY(sign * Math.PI / 2).translate(x + sign * 0.001, y, 0), dark, body);
+      outlets.roll.push([x, y + cg, 0]);
     }
   }
 

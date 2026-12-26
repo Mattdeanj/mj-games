@@ -8,7 +8,7 @@ import { GLTFLoader } from "../vendor/GLTFLoader.js";
 // A model may carry its own maps (the Cybertruck's brushed steel). Node has no image decoder: stand one in.
 globalThis.self ??= globalThis;
 globalThis.createImageBitmap ??= async () => ({ width: 1, height: 1, close() {} });
-import { RIGS } from "../js/rigs.js";
+import { RIGS, jetPoints } from "../js/rigs.js";
 import { Vehicle } from "../js/physics.js";
 import { MUD } from "../js/surfaces.js";
 import { buildRig } from "../js/rig-model.js";
@@ -89,11 +89,12 @@ for (const rig of RIGS) {
     }
     if (rig.id === "tesla-roadster") {
       const shell = scene.getObjectByName("Body");
+      const jets = jetPoints(rig, stock.noseZ, stock.tailZ);
       const rotors = shell.children.filter((o) => o.name.startsWith("Fan") && !o.isMesh);
       assert.equal(rotors.length, 4);
       rotors.sort((a, b) => a.position.x - b.position.x).forEach((fan, i) => {
-        close(fan.position.x, -0.54 + 0.36 * i);
-        close(fan.position.y, 0.56);
+        close(fan.position.x, jets.fans[i]);
+        close(fan.position.y, jets.fanY);
         assert.ok(fan.children.length);
       });
       assert.ok(shell.getObjectByName("Wing"));

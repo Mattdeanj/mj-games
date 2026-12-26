@@ -1,5 +1,6 @@
 // Roadster Thrust. Metres in vehicle space, with the front towards -Z.
 // The outer crease, window sill and glass crown have independent longitudinal sections.
+import { RIG, jetPoints } from "../../../client/games/rig-hero/js/rigs.js";
 import { studio, curve, seq, mix, smooth, clamp, T, PI, rect } from "../detail.mjs";
 const S = studio("tesla-roadster", {
   mats: (mat) => ({
@@ -16,6 +17,8 @@ const S = studio("tesla-roadster", {
 });
 const { v, M, F, Z, A, D, r, sheet, tube, disc, box, lathe, extrude, node, flush, put } = S;
 const { sin, cos, min, max, abs, sqrt } = Math;
+const rig = RIG["tesla-roadster"],
+  jets = jetPoints(rig, F, Z);
 const range = (a, b, n) => seq(n + 1, (i) => mix(a, b, i / n));
 const both = { two: true },
   up = { ...both, from: [0, -2, 0] },
@@ -46,7 +49,7 @@ const shoulder = curve([
   [1.75, 0.871],
   [end, 0.86],
 ]);
-const liftPocket = (z) => 1 - smooth(0.044, 0.101, min(abs(z - (F + 0.35)), abs(z - (Z - 0.3))));
+const liftPocket = (z) => 1 - smooth(0.044, 0.101, abs(z - jets.lift[0][2]));
 const sill = curve([
   [start, 0.241],
   [-1.7, 0.242],
@@ -459,14 +462,6 @@ tube(
   { ...both, n: 5, seg: 16 },
 );
 for (const t of [0.62, 0.77, 0.92]) seam([lamp(t, 0.52, 0.008), lamp(t, 0.95, 0.008)], 0.004);
-sheet(
-  M.black,
-  nose.map((u) => [
-    [u * 0.785, 0.747, 2.093],
-    [u * 0.785, 0.382, 2.093],
-  ]),
-  rear,
-);
 const tailZ = (u) => 2.206 - 0.132 * u ** 4;
 const bar = (u, y, d = 0) => [0.813 * u, y - 0.012 * u * u, tailZ(u) + d];
 sheet(
@@ -490,123 +485,113 @@ for (const [m, y, h, d] of [
     rear,
   );
 }
-sheet(
-  M.paint,
-  nose.map((u) => [bar(u, 0.749, -0.014), [0.79 * u, 0.716, 2.137 - 0.073 * u * u], [0.76 * u, 0.691, 2.113 - 0.045 * u * u]]),
-  rear,
-);
-sheet(
-  M.paint,
-  nose.map((u) => [
-    corner(end, u),
-    [mix(0.813, width(end), u), 0.738, 2.06 + 0.028 * sin(PI * u)],
-    [mix(0.78, skin(end, 0.586)[0], u), 0.586 + 0.093 * u, 2.099 - 0.029 * u],
+// Recess the centre panel behind the bar. The plate sits inside a bevelled surround.
+sheet(M.paint, nose.map(u => [
+  bar(u, .749, -.014), [.805*u, .725, 2.169-.108*u**4],
+  [.796*u, .644, 2.142-.077*u**4], [.785*u, .613, 2.153-.078*u**4],
+]), rear);
+box(M.trim,0,.683,2.161,.351,.148,.03,{b:.013,seg:1});
+box(M.paint,0,.683,2.175,.317,.119,.012,{b:.005,seg:1});
+disc(M.steel,.141,.725,2.181,.005,.003,{...both,n:8});
+box(M.carbon,0,.755,2.188,.054,.014,.024,{b:.005,seg:1});
+sheet(M.paint,nose.map(u=>[
+  corner(end,u), [mix(.813,width(end),u),.738,2.06+.028*sin(PI*u)],
+  [mix(.785,skin(end,.59)[0],u),.59+.087*u,2.075-.005*u]
+]),rear);
+sheet(M.carbon,nose.map(u=>[
+  [mix(.785,skin(end,.59)[0],u),.59+.087*u,2.075-.005*u],
+  [mix(.621,skin(end,.42)[0],u),.43,2.111-.041*u],
+  [mix(.621,.931,u),.399,2.117-.047*u],
+  [mix(.621,.931,u),.396,1.994]
+]),rear);
+tube(M.ruby,[[.786,.589,2.081],[.864,.627,2.08],[.949,.67,2.074]],.007,{...both,n:5,seg:6});
+
+// A single chamfered frame, with a shallow return around the common jet rail.
+const fans = jets.fans,
+  fy = jets.fanY,
+  fz = Z - 0.084;
+const floor = v.hDep,
+  half = fans[3] + 0.143,
+  shelf = fy + 0.131;
+const frame = [
+  [0, floor],
+  [half - 0.07, floor],
+  [half, floor + 0.063],
+  [half, 0.534],
+  [half - 0.097, 0.624],
+  [0, 0.624],
+];
+const edge = frame.map(([x, y]) => [x * 0.951, mix(y, 0.411, 0.092)]);
+const outline = (pts) => [
+  ...pts,
+  ...pts
+    .slice(1, -1)
+    .reverse()
+    .map(([x, y]) => [-x, y]),
+];
+extrude(M.carbon, outline(frame), 0.182, { holes: [outline(edge)], at: Z - 0.193, bevel: 0.005, bs: 1 });
+// Close the shoulders behind the chamfers, leaving the lift pipes unobstructed.
+extrude(
+  M.black,
+  outline([
+    [0, floor],
+    [0.62, floor],
+    [0.712, 0.307],
+    [0.712, 0.421],
+    [0.815, 0.429],
+    [0.815, 0.625],
+    [0, 0.625],
   ]),
-  rear,
+  0.022,
+  { at: Z - 0.162 },
 );
-sheet(
-  M.carbon,
-  nose.map((u) => [
-    [mix(0.78, skin(end, 0.586)[0], u), 0.586 + 0.093 * u, 2.099 - 0.029 * u],
-    [mix(0.76, skin(end, 0.373)[0], u), 0.354 + 0.019 * u, 2.151 - 0.081 * u],
-    [mix(0.72, 0.93, u), 0.222 + 0.043 * u, 2.169 - 0.099 * u],
-    [mix(0.72, 0.93, u), v.hDep, 1.988],
-  ]),
-  rear,
-);
-tube(
-  M.ruby,
-  [
-    [0.776, 0.585, 2.104],
-    [0.86, 0.631, 2.092],
-    [0.949, 0.679, 2.073],
-  ],
-  0.008,
-  { ...both, n: 5, seg: 6 },
-);
-// Fixed inlet bells and stator vanes. The swept blades are local to each moving hub.
-sheet(
-  M.carbon,
-  nose.map((u) => [
-    [0.77 * u, 0.693, 2.114],
-    [0.784 * u, 0.703, 2.176],
-    [0.786 * u, 0.708, 2.18],
-    [0.79 * u, 0.714, 2.136],
-  ]),
-  rear,
-);
-for (const x of [0.362, 0.733])
-  extrude(
-    M.carbon,
-    [
-      [2.09, 0.386],
-      [2.165, 0.408],
-      [2.121, 0.559],
-      [2.174, 0.704],
-      [2.09, 0.702],
-    ],
-    0.016,
-    { ...both, plane: "zy", at: x - 0.008 },
-  );
-const fans = [-0.54, -0.18, 0.18, 0.54],
-  fy = 0.56,
-  fz = 2.149;
+box(M.carbon, 0, floor + 0.031, Z - 0.059, 1.064, 0.062, 0.076, { b: 0.008, seg: 1 });
+box(M.carbon, 0.646, 0.386, Z - 0.143, 0.102, 0.175, 0.109, { ...both, b: 0.021, seg: 1 });
+box(M.carbon, 0, shelf, Z - 0.074, half * 1.91, 0.012, 0.118);
+box(M.carbon, 0, 0.617, 2.101, 1.591, 0.026, 0.102, { b: 0.009, seg: 1 });
+for (const x of [1, 2, 3].map((i) => (fans[i - 1] + fans[i]) / 2)) {
+  box(M.carbon, x, (shelf + floor) / 2, Z - 0.079, 0.021, shelf - floor - 0.015, 0.134, { b: 0.008, seg: 1 });
+}
 for (const x of fans) {
   const opts = { axis: "z", x, y: fy, n: 32 };
   lathe(
-    M.carbon,
+    M.trim,
     [
-      [0.127, 2.091],
-      [0.127, 2.164],
-      [0.132, 2.183],
-      [0.146, 2.189],
-      [0.156, 2.174],
-      [0.17, 2.104],
-      [0.127, 2.091],
+      [0.107, Z - 0.14],
+      [0.107, Z - 0.059],
+      [0.113, Z - 0.038],
+      [0.122, Z - 0.038],
+      [0.13, Z - 0.14],
+      [0.107, Z - 0.14],
     ],
     opts,
   );
+  disc(M.black, x, fy, Z - 0.134, 0.111, 0.009);
+  for (const a of range(0, PI, 3).slice(1)) box(M.trim, x, fy, Z - 0.051, 0.223, 0.005, 0.008, { rz: a });
   lathe(
     M.steel,
     [
-      [0.133, 2.18],
-      [0.135, 2.19],
-      [0.14, 2.19],
-      [0.144, 2.181],
+      [0.014, Z - 0.022],
+      [0.023, Z - 0.022],
+      [0.04, Z - 0.041],
+      [0.045, Z - 0.058],
+      [0.042, Z - 0.061],
     ],
     opts,
   );
-  disc(M.black, x, fy, 2.106, 0.128, 0.011);
-  for (const a of range(0, PI, 4).slice(0, 4)) box(M.steel, x, fy, 2.179, 0.263, 0.006, 0.009, { rz: a });
-  disc(M.carbon, x, fy, 2.184, 0.029, 0.018, { n: 16, r2: 0.021 });
+  disc(M.black, x, fy, Z - 0.028, 0.021, 0.006, { n: 16 });
 }
-const diffuser = (u) => 2.196 - 0.057 * u * u;
+// Keep the departure plane continuous under the rotor cells.
 sheet(
   M.carbon,
   nose.map((u) => [
-    [0.77 * u, 0.419, diffuser(u)],
-    [0.765 * u, 0.393, diffuser(u) + 0.005],
-    [0.744 * u, 0.373, diffuser(u) - 0.053],
-    [0.711 * u, 0.26, diffuser(u) - 0.063],
-    [0.716 * u, 0.232, diffuser(u)],
-    [0.716 * u, v.hDep, diffuser(u) + 0.01],
-    [0.716 * u, v.hDep, 1.91],
+    [0.64 * u, floor, 1.93],
+    [0.64 * u, floor, Z - 0.019],
+    [0.64 * u, floor + 0.018, Z - 0.019],
   ]),
-  rear,
+  { ...both, from: [0, 0.5, 1.7] },
 );
-for (const x of [0.227, 0.479, 0.715])
-  extrude(
-    M.carbon,
-    [
-      [1.73, 0.163],
-      [2.207, 0.173],
-      [2.207, 0.233],
-      [2.091, 0.365],
-      [1.766, 0.298],
-    ],
-    0.016,
-    { plane: "zy", at: x - 0.008, ...both },
-  );
+for (const x of [0.298, 0.566]) box(M.trim, x, floor + 0.017, 2.018, 0.012, 0.034, 0.321, both);
 function nozzle(x, y, z, axis, size) {
   const opt = { axis, x, y, z, ...both, n: 24 },
     k = axis === "y" ? -1 : 1;
@@ -637,10 +622,32 @@ function nozzle(x, y, z, axis, size) {
   ]);
   disc(M.black, x - (axis === "x" ? size : 0), y + (axis === "y" ? size : 0), z - (axis === "z" ? size : 0), size * 0.73, 0.01, opt);
 }
-for (const x of [0.36, 0.6]) nozzle(x, 0.32, Z, "z", 0.052);
-disc(M.carbon, 0.885, 0.45, 0, 0.057, 0.082, { axis: "x", ...both, r2: 0.044 });
-nozzle(0.95, 0.45, 0, "x", 0.033);
-for (const z of [F + 0.35, Z - 0.3]) nozzle(0.9, 0.3, z, "y", 0.028);
+for (const [x, y] of rig.jets.rear) nozzle(x, y, Z, "z", 0.046);
+for (const [x, y, z] of rig.jets.roll) {
+  disc(M.carbon, x - 0.065, y, z, 0.057, 0.082, { axis: "x", ...both, r2: 0.044 });
+  nozzle(x, y, z, "x", 0.033);
+}
+for (const [x, y, z] of jets.lift) {
+  if (x < 0) continue; // mirrored by nozzle()
+  if (z > 0) {
+    disc(M.carbon, x, 0.489, z - 0.041, 0.079, 0.145, { axis: "y", ...both });
+    disc(M.alloy, x, 0.385, z, 0.056, 0.057, { axis: "y", ...both });
+    disc(M.steel, x, 0.393, z, 0.059, 0.012, { axis: "y", ...both });
+    lathe(
+      M.steel,
+      [
+        [0.043, y + 0.058],
+        [0.048, y + 0.072],
+        [0.046, 0.383],
+        [0.056, 0.39],
+        [0.056, 0.433],
+      ],
+      { axis: "y", x, z, n: 24, ...both },
+    );
+    disc(M.hot, x, y + 0.092, z, 0.052, 0.01, { axis: "y", ...both });
+  }
+  nozzle(x, y, z, "y", z > 0 ? 0.043 : 0.028);
+}
 // Flat undertray with wheel cut-outs, removable battery cover and transverse seal channels.
 const floorY = curve([
   [F, v.hApp],
@@ -698,18 +705,18 @@ for (const x of [-0.385, 0.385]) {
 // Inboard wheelhouse walls close off the cabin when viewed from below.
 for (const z of [A, D]) box(M.cabin, 0.616, 0.316, z, 0.014, 0.36, 0.802, both);
 // Faceted fairings around the bronze throats and channels for the wing stays.
-for (const x of [0.36, 0.6])
+for (const [x, y] of rig.jets.rear)
   lathe(
     M.carbon,
     [
-      [0.091, -0.109],
-      [0.085, -0.053],
-      [0.07, -0.025],
-      [0.063, -0.03],
-      [0.063, -0.109],
-      [0.091, -0.109],
+      [0.065, -0.109],
+      [0.062, -0.053],
+      [0.054, -0.025],
+      [0.048, -0.03],
+      [0.048, -0.109],
+      [0.065, -0.109],
     ],
-    { ...both, axis: "z", x, y: 0.32, z: Z, n: 24 },
+    { ...both, axis: "z", x, y, z: Z, n: 24 },
   );
 box(M.carbon, 0.452, 0.879, 2.017, 0.048, 0.009, 0.15, { ...both, b: 0.004, seg: 1 });
 // Recessed center vent, perimeter rails and service fixings beneath the rear floor.
@@ -742,7 +749,7 @@ for (const x of fans)
         range(0, 1, 5).map((t) =>
           range(0, 1, 3).map((u) => {
             const phi = a + 0.51 * t * t + 0.49 * u,
-              rad = 0.026 + 0.098 * t;
+              rad = 0.026 + 0.079 * t;
             return [cos(phi) * rad, sin(phi) * rad, 0.025 * (u - 0.5) + 0.006 * t];
           }),
         ),

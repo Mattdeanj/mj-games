@@ -779,6 +779,10 @@ the flat with it, against 59 without.
   The four `Fan` groups, `Skirts` and `Wing` move independently inside `Body`. The gas outlets follow the game coordinates.
   With the Rig detail kit dependencies installed, run `node tools/rig-hero/rigs/tesla-roadster.mjs` from the repo root.
   The generator uses `detail.mjs` to bake vertex shading and pack the GLB. Use `DRAFT=1` only for an unbaked preview.
+- `JETS` in `js/rigs.js` places the bronze outlets over the four recessed fans and the rear lift pipes outboard.
+  Change it before rebuilding the body. Thrusters gear reports its fitted nozzle lips, with `CARD_JETS` as fallback.
+  `js/vapour.js` draws cores, world-space wakes and terrain wash in one instanced batch independent of tyre spray.
+  Run `node tests/vapour.mjs` from the game folder to check budgets, reduced motion, drift and expiry.
 - `rig.rocket` gives it the SpaceX panel in `js/gadgets.js`: Fans (`veh.suck`: tyre grip times 2.2 and half its
   weight again pulling it down, skirts drop, a whine), Fly (hover 2.2 m up; gas and steering fly it), Jump, Kickflip,
   Backflip, Flat spin. `veh.man` in `physics.js` is the flight: the thrusters turn it one whole turn about an axis,
@@ -3093,3 +3097,22 @@ levels together; Salt Lake City's stayed at about 6. What was wrong:
 
 `tests/city-convoy.mjs` was hollow in Boston: its "you" sat against one of those walls at 268 m. It now drives 2.1 km and must get past 1.5; the
 convoy rig brushes corners nine times on the way, losing 5 mph at most. Checks: `node tests/city-race.mjs`, `node tests/city-convoy.mjs`.
+
+## Flying: up and down on the steering (owner, 2026-12-25)
+
+On a rig that can fly (the Roadster, the time machine, any rig with the Thrusters card: `gadgets.canFly`) the steering
+also goes up and down. Up on the ground, pushed firmly and held a quarter of a second, takes off, so the Fly key is
+not needed; in the air up and down climb and descend (`input.climb`, which moves `man.alt` in `js/physics.js` between
+`FLY_ALT`'s floor and no ceiling, at `FLY_RATE`; the owner: "I don't want to put a ceiling on the flying"); held down at the floor it sets down (`Gadgets.steerFly`). Down does
+nothing on the ground. A rig that cannot fly has none of this.
+- Touch: the steering pad is tall on these rigs (`.steer.air`) and the knob slides both ways; the down arrow lights
+  once flying. Up and down are measured from where the thumb landed, with a still band, so steering does not climb.
+- Keys: Page Up and Page Down, or = and -. Controller: the steering stick, up and down (on the ground it must be
+  pushed more up than sideways).
+- Setting down from a height (`man.land`) lets the car fall only as fast as the thrusters can still stop.
+- Checks: `node client/games/rig-hero/tests/fly.mjs` ("Fly check passed.") and `tests/fly-ui.mjs` ("Fly controls check
+  passed."); the taller pad is covered by `tests/hud-overlap.mjs`.
+- Take-off roll (owner, 2026-12-25: "when the Tesla or anything with thrusters equipped take off, let's have them do
+  that barrel roll trick. Just by default"): a thruster rig's flight starts with one whole roll (the Kickflip's turn,
+  set on the hover in `Gadgets.use("fly")`), which begins once the car is `FLY_ROLL_AT` clear of the ground, and then
+  it is a plain hover at `TAKEOFF_ROLL_ALT`. The time machine takes off without one. `tests/fly.mjs` checks the roll.

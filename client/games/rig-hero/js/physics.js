@@ -983,13 +983,17 @@ export class Vehicle {
       if (mn) {
         mn.t += h; const alt = p[1] - this.cgH - world.ground(p[0], p[2]);
         if (mn.hover) {
+          // steering up or down (input.climb, 1 to -1) moves the height the thrusters hold, between FLY_ALT's floor and ceiling
+          const cl = Math.max(-1, Math.min(1, input.climb || 0)); if (cl) mn.alt = Math.max(FLY_ALT[0], Math.min(FLY_ALT[1], mn.alt + cl * (cl > 0 ? FLY_RATE[0] : FLY_RATE[1]) * h));
           Fy += this.mass * Math.max(0, Math.min(3 * G, G + (mn.alt - alt) * 14 - v[1] * 6));
           const hl = Math.hypot(fx0, fz0) || 1, d = (input.drive || 0) * 7 * this.mass / hl;
           const dr = this.rig.hover ? 0.12 : 0.3;      // the time machine has to reach 88 in the air
           Fx += fx0 * d - v[0] * this.mass * dr; Fz += fz0 * d - v[2] * this.mass * dr;
         } else {
           if (v[1] < -2.2 && alt < 1.8 && mn.t > 0.3) Fy += this.mass * Math.min(5 * G, G + (-v[1] - 2.2) * 14);      // the thrusters catch it before the ground does
-          if ((on && mn.t > 0.45) || mn.t > 8) this.man = null;
+          // setting down from a height: it may fall only as fast as the thrusters can still stop by the time it is low
+          else if (mn.land && alt >= 1.8) { const vmax = 2.2 + Math.sqrt(2 * G * (alt - 1.8)); if (v[1] < -vmax) Fy += this.mass * Math.min(5 * G, G + (-v[1] - vmax) * 14); }
+          if ((on && mn.t > 0.45) || (!mn.land && mn.t > 8)) this.man = null;      // a set-down from a height takes as long as it takes
         }
       }
     }
@@ -1080,9 +1084,12 @@ export class Vehicle {
     w[0] = rx * wx + ux * wy + bx * wz; w[1] = ry * wx + uy * wy + by * wz; w[2] = rz * wx + uz * wy + bz * wz;
     if (mn) {
       // in flight the thrusters hold the car where the manoeuvre wants it: turning about one of its own axes, or level
-      const spin = !mn.hover && mn.axis != null && mn.ang < mn.total;
+      // A flight that begins with a roll (the take-off roll, js/gadgets.js) starts turning once the car is clear of the
+      // ground, and goes on as a plain hover when it has come round.
+      if (mn.hover && mn.axis != null && mn.t0 == null && p[1] - this.cgH - world.ground(p[0], p[2]) > FLY_ROLL_AT) mn.t0 = mn.t;
+      const spin = mn.axis != null && mn.ang < mn.total && (!mn.hover || mn.t0 != null);
       if (spin) {
-        const ts = Math.min(mn.t, mn.T), rate = Math.max(1.6, Math.PI / 2 * mn.total / mn.T * Math.sin(Math.PI * ts / mn.T)), a = mn.axis * 3, k = rate * mn.dir;
+        const ts = Math.min(mn.t - (mn.t0 || 0), mn.T), rate = Math.max(1.6, Math.PI / 2 * mn.total / mn.T * Math.sin(Math.PI * ts / mn.T)), a = mn.axis * 3, k = rate * mn.dir;
         mn.ang += rate * h; w[0] = m[a] * k; w[1] = m[a + 1] * k; w[2] = m[a + 2] * k;
       } else {
         let lx2 = -uz, lz2 = ux; const l = Math.hypot(lx2, lz2);
@@ -1199,6 +1206,8 @@ export const ROUND = 0.15;
 const TYRE_LEAN = 0.16;                    // the lean (rise over run across the tread) a tyre takes up in its sidewalls: about 9 degrees
 const TYRE_WRAP0 = 0.012, TYRE_WRAP_AIR = 0.9, TYRE_WRAP = 0.6;   // how far the tread gives over an edge (m), what airing down adds (times the squash), and how far the tyre settles into what it wraps
 const PATCH_MIN = 0.85;                   // grip left with only one shoulder of the tread down
+export const FLY_ROLL_AT = 1.7;   // how far off the ground (m) the car must be before a take-off roll begins, so a corner does not catch
+export const FLY_ALT = [1.2, Infinity, 2.2], FLY_RATE = [7, 6];   // flying: the lowest the thrusters hold the car over the ground, the highest (none: the owner wants no ceiling) and where a flight starts (m); climb and descent at full stick (m/s)
 const J_MAX = 900, SPIN_EB = 0.1, SPIN_LOSS = 20;   // most engine flywheel the wheels can feel (kg m2), a shut throttle's drag on a spinning wheel (share of first-gear torque), and the tyre's own churning loss (N m per m/s)
 const TC_BITE_ROAD = 0.1;                 // the same on asphalt, where a tyre catches again at once
 const TC_BITE = 0.3;                      // how far under the tyres' grip traction control goes while one is still spinning

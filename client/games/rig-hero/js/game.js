@@ -211,7 +211,8 @@ export class Game {
   tick(dt) {
     const v = this.veh, w = this.world;
     for (const code of this.input.take()) this._key(code);
-    let inp = this.input.read(dt, v.fwdSpeed, v.crawl || v.man || v.winch || v.strap || v.airborne > 0.1 || v.upY < 0.5);
+    const G = this.gadgets; this.input.canFly = !!(G && G.canFly); this.input.flying = !!(G && G.flying);
+    let inp = this.input.read(dt, v.fwdSpeed, v.crawl || v.man || v.winch || v.strap || v.airborne > 0.1 || v.upY < 0.5); const own = inp;
     if (this.app.hooks && this.app.hooks.input) inp = this.app.hooks.input(this, dt) || inp;
     this._pad(dt, inp);
     if (this.drag) inp = this.drag.hold(inp);
@@ -219,6 +220,7 @@ export class Game {
     if (this.air && (this.air.t -= dt) <= 0) { v.pressure = this.air.i; this.air = null; for (const wh of v.wheels) wh.flat = wh.flat; this.hud.sync(); }
     if (this.busy > 0 || this.done) { inp = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true }; if (this.busy > 0) { this.busy -= dt; if (this.busy <= 0) this._busyDone(); } }
     this.inp = inp;
+    if (G && inp === own) G.steerFly(inp.climb || 0, dt);      // steering up takes a flying rig off, steering down at the bottom lands it (not while the game holds the rig: a start line, a reset)
     if (!this.started && (Math.abs(inp.drive) > 0.05)) { this.started = true; this.sound.start(engineOf(this.rig, this.gear)); }
     if (this.started && !this.done) this.clock += dt;
     this.acc += dt; let steps = 0;
