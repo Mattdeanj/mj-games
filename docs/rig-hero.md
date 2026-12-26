@@ -3002,3 +3002,26 @@ times in 5, not 4. The arena is left out (tricks need the bounce).
 | Until all four tyres stay down, average | 1.14 s | 0.75 s |
 
 A flight of 6 m or more still ends with a hop. `node tests/jumps.mjs` fails above 0.4 s on average.
+
+## The convoy rig takes a second bite (`js/convoy.js`; hourly run 45, 2026-12-26)
+
+Following you on the hardest trail (t9) a Bronco and a Cybertruck were left behind or rolled 10 times in 23 km. Four causes, each traced:
+
+- **Tight switchbacks.** Where the way on lay inside the circle it can turn, it held full lock and drove over the outside edge. Now it stops and backs
+  up with the wheel the other way until the nose points round the bend, 4.5 m at most, and not where the ground behind falls away (`_bite`, `TURN_R`).
+- **Coming by the road** used the nearest piece of road to you, which on a stack of switchbacks can be another leg. It uses your own distance along the trail.
+- **Sand.** The Cybertruck crept at full gas for half a minute, never quite stuck, so nothing told it to air down. After 1.2 s of that it airs down and
+  picks the terrain mode (`_soft`).
+- **Your mistakes.** It drove every place where you slid off and climbed back. Loops in your tracks are skipped (`_skipLoop`), and more than 30 m
+  behind, with you on the road, it comes by the road (`_catchUp`). Leave the road and stay off, and it still follows your tracks.
+
+If it is more than 25 m off the road for 6 s while you are on it, it is fetched then, not at 130 m (`_lost`).
+
+| Following a Wrangler, 100 minutes each on t9 | before | now |
+|---|---|---|
+| Bronco: rolled / left behind | 2 / 3 | 0 / 3 |
+| Cybertruck: rolled / left behind | 2 / 3 | 2 / 0 |
+
+Five short stretches where it was left behind every time are now in `tests/convoy.mjs`: five of five before, none now. The rise the daily review saw
+(7 to 11 on the four hardest trails) was not the convoy rig getting worse: your rig goes over the edge half as often on t9 (22 to 12), so fewer of its set
+backs are put down to you.

@@ -7,11 +7,12 @@ import { ROOT, loadWorld, makeRig, Autopilot } from "./harness.mjs";
 const { Convoy } = await import(process.env.CONVOY || "../js/convoy.js");
 import { hairpins } from "../js/coach.js";
 const DT = 1 / 60, V = process.env.V;
-export function convoyRun(w, mate, mode, rig = "jeep-wrangler-jl", secs = 3 * 3600) {
-  const gear = new Set(["air-lockers"]), v = makeRig(w, rig, ["air-lockers"], 12), ap = new Autopilot(w, v), g = { world: w, veh: v, gear, s: 12, bends: hairpins(w), done: false, busy: 0 };
+export function convoyRun(w, mate, mode, rig = "jeep-wrangler-jl", secs = 3 * 3600, from = 12, to = w.length - 40) {
+  const gear = new Set(["air-lockers"]), v = makeRig(w, rig, ["air-lockers"], from), ap = new Autopilot(w, v), g = { world: w, veh: v, gear, s: from, bends: hairpins(w), done: false, busy: 0 };
   const c = new Convoy(g, w._rig(mate), null), st = { over: 0, left: 0, yours: 0, stuck: 0, late: 0, wait: 0, block: 0, you: 0, t: 0, at: [] };
-  c.mode = mode; mode === "lead" ? c.place(25, 1) : c.place(1, -1);
-  let best = 12, bestT = 0, down = 0, here = 0, last = -99, slow = 0, fell = -99;
+  c.mode = mode; mode === "lead" ? c.place(from + 13, 1) : c.place(Math.max(1, from - 11), -1);
+  if (from > 12) ap.i = Math.round(from / w.meta.pathStep);
+  let best = from, bestT = 0, down = 0, here = 0, last = -99, slow = 0, fell = -99;
   for (let t = 0; t < secs; t += DT) {
     let inp = ap.input(DT); g.s = inp.s; st.t = t;
     // you: wait for a rig that is close in front, and Back to trail when you are down or stuck yourself
@@ -25,7 +26,7 @@ export function convoyRun(w, mate, mode, rig = "jeep-wrangler-jl", secs = 3 * 36
     const cs = c.s, off = c.off || 0, up = c.veh.upY, note = c.step(DT);
     if (note && /wheels|caught|is out/.test(note)) { const o = /wheels/.test(note), yours = t - fell < 45; st[yours ? "yours" : o ? "over" : "left"]++; const ob = w.obstacles.find(q => cs > q.s0 - 8 && cs < q.s1 + 6); st.at.push([Math.round(cs), yours ? "yours" : o ? "over" : "left", ob ? ob.rating : 0, 'off' + off.toFixed(0), 'up' + up.toFixed(1), 'you' + Math.round(g.s)]); }
     if (c.stuck) st.stuck += DT; if (Math.abs(c.s - g.s) > 40) st.late += DT;
-    if (g.s > w.length - 40) break;
+    if (g.s > to) break;
   }
   st.s = g.s; return st;
 }
@@ -97,6 +98,11 @@ if (process.argv[1] === new URL(import.meta.url).pathname) {
     console.log(`${ok ? "ok  " : "FAIL"} you back up at ${at} m: it makes room · you got ${r.went.toFixed(0)} m, ${r.near.toFixed(1)} m between the bumpers at the nearest, ${r.after.toFixed(0)} m half a minute after you drove on`); } }
   // The four hardest trails for it: the driver before run 25 was set back every 5 km there, this one every 9 to 10.
   if (sum.km > 50 && (sum.over + sum.left) / sum.km > 0.14) { bad++; console.log("FAIL set back more than once in 7 km"); }
+  // Two tight switchbacks, and two sandy starts: the places where it was left behind every time before run 45.
+  for (const [id, mate, from, to] of [["t9", "ford-bronco", 9150, 9600], ["t9", "cybertruck", 9150, 9600], ["t9", "ford-bronco", 12200, 12650], ["t17", "cybertruck", 20, 350], ["t18", "cybertruck", 40, 370]]) {
+    const w = await loadWorld(id); w.restore(); w._rig = q => RIG[q]; const q = convoyRun(w, mate, "follow", undefined, 900, from, to), n = q.over + q.left, ok = !n && q.s > to; if (!ok) bad++;
+    console.log(`${ok ? "ok  " : "FAIL"} ${id} ${from} to ${to} m, ${mate}: set back ${n} times`);
+  }
   // On roads and in cities (before run 36 it never went over 20 mph there, and was set back behind you every 200 to 300 m)
   for (const [id, mate, mode, from] of [["k6", "ford-bronco", "follow"], ["k7", "toyota-fj40", "follow"], ["k21", "ford-bronco", "follow"], ["k20", "ford-bronco", "follow"], ["k5", "ford-bronco", "follow", 400], ["k6", "ford-bronco", "lead"], ["k5", "ford-bronco", "lead", 400]]) {
     const r = await roadRun(id, mate, mode, from), ok = !r.caught && r.far / r.t < 0.12 && r.off < 2 && r.near > 1 && r.end < 45 && r.sp < 0.3; if (!ok) bad++;

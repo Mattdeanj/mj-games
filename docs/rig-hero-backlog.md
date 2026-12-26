@@ -53,8 +53,8 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 - [x] Light rigs flipping nose over tail after a jump, and pedals that did nothing in the air: done 2026-12-26 (run 43), see "Off a jump".
 - [x] A rig bouncing back into the air after a jump: 0.45 to 0.18 s, done 2026-12-26 (run 44), see "Landing".
 - [x] The computer driver rolling at obstacles while it backs off for another go: a fifth fewer, 2026-12-26 (run 42), see "Leaning, and the race driver".
-- [ ] Found by the daily review of runs 33 to 43, not traced: `tests/convoy.mjs` sets the convoy rig back 11 times (9 left behind), it was 7 before those
-      runs; and Hard on Peters Mill Run (t38) went from 2:29 to 2:42 somewhere between runs 33 and 35.
+- [x] The two leads of the daily review (runs 33 to 43): the convoy rig left behind, done 2026-12-26 (run 45), see "The convoy rig takes a second bite".
+      Hard on Peters Mill Run, 2:29 to 2:42: from run 35's steering on loose ground, on this branch only; with PR 44 it is 2:29 again.
 - [ ] What is left of that: a Unimog in a notch (14 of the 26 rolls in the first survey) rides one wall at about 30 degrees and tips at 37. Tried and no
       better: backing down in its own tracks, and backing off later. Next idea: choose the line by which wheel stands on which wall, not by lane.
 - [x] Hints for a stuck rig, tested by following them: done 2026-12-25 (run 23), see "Hints that get you out" in `docs/rig-hero.md`.
@@ -165,3 +165,6 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
   0.18 s back in the air, 1.14 to 0.75 s until all four tyres stay down. Measured and found sound: lifting, gas, brake and handbrake in bends on four
   grounds, climbing from a stop, the convoy rig on all 23 trails (3 set backs and 1 roll in about 145 km). Checked: jumps, obstacles on all 23 trails,
   arena, playground, mechanics, release, terrain-modes, smooth-road, road-grip, hairpins, wheels-ground, all-trails t34, syntax, types.
+- 2026-12-26 06:40 Denver, run 45: the convoy rig takes a second bite at tight switchbacks, airs down in sand, and does not copy your mistakes. On t9,
+  100 minutes each with two rigs: 10 to 5 set backs; five spots where it was left behind every time: none now. Merged the daily review's fix (PR 50).
+  Checked: convoy, city-convoy, mechanics, syntax, types; combined: the convoy rig on all 23 trails, city-convoy, convoy.
