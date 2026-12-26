@@ -2847,3 +2847,18 @@ The owner's pick from a list of eight, for every quality setting. Looks only: no
   conifers are cheaper, nothing else adds geometry). The new cost is per pixel (hill shade, relief, mist) and is not
   measurable here: headless Chrome draws in software. Nothing was seen on a real phone.
 - Downloads grow by about 1.2 MB (`relief.jpg` 0.9 MB, `leaves.webp` 0.27 MB).
+
+### Fourth pass, what it costs and the High-only extras
+
+Measured in headless Chrome (software drawing, 393x852, `tests/perf.mjs <trail> <quality> 393 852 1`, `drawMed`), against main:
+
+- The first push of this pass drew 31% slower on Medium at the Hell's Revenge trailhead (t34). Nearly all of it was the surface relief: it was read once for every kind of ground blended at a pixel, with 4x anisotropy. Now it is read once, for the ground there is most of, without anisotropy, and only while the frame-rate keeper has room (`uFine` in the ground shader, from `app.resExtra`): it fades in at a crawl on a device with headroom and costs nothing at speed or on a busy phone.
+- Hill shade is read at the near ground's corners (`vHill`), not per pixel; only the far sheet (corners 141 m apart, `RH_SHADE_PIX`) reads it per pixel.
+- Steep-face side projection is off on Low (no `RH_PHOTO`) and fades out between 55 and 100 m.
+- After that: Low is level with main (202 against 201 ms), Medium is 6% over on t34 (445 against 419) and 3% over on k6 (790 against 766). Draw calls and triangles are level on both. Not measured on a real phone.
+
+High only (`quality=high`):
+
+- Thick grass and undergrowth round the rig: `Grass` in `js/scenery.js` (one mesh, rebuilt every 2.5 m of travel, 26 m reach).
+- True reflections: `js/reflect.js` draws the scene mirrored at half size for the nearest pool within 140 m, or for the ground under the rig in rain or on mud; the water and the wet ground read it (`rhRefl`). `?reflect=0` switches it off.
+- Cost on High beside the t9 lake: 754 draw calls against 458, 4.1 M triangles against 2.5 M, 21% slower drawing in software. The mirrored view is the expensive part and only runs near water or on wet ground.
