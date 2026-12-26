@@ -2862,3 +2862,26 @@ High only (`quality=high`):
 - Thick grass and undergrowth round the rig: `Grass` in `js/scenery.js` (one mesh, rebuilt every 2.5 m of travel, 26 m reach).
 - True reflections: `js/reflect.js` draws the scene mirrored at half size for the nearest pool within 140 m, or for the ground under the rig in rain or on mud; the water and the wet ground read it (`rhRefl`). `?reflect=0` switches it off.
 - Cost on High beside the t9 lake: 754 draw calls against 458, 4.1 M triangles against 2.5 M, 21% slower drawing in software. The mirrored view is the expensive part and only runs near water or on wet ground. It is skipped unless the pool is on screen and near enough for its size (`Game.render`), which took the dry woods at the t17 start from 1,424 ms to level with no reflection.
+
+## Trees, rebuilt
+
+Six seeded forest shapes per tree species rotate across tiles, with at most three batches per species per tile.
+Tapered trunks, flared roots, branching limbs and bent sprays replace solid crowns. The gold aspens use smaller
+sprays along rising twigs. Ferns and grass arch out from the base. Near and far trees share branch layout seeds
+and match height and spread. Fully distant tiles still share one silhouette per species, scaled per variant.
+
+Checked close and valley views on t38, t9, t6, t34 and k6. `node tests/trees.mjs` found maxima of 802 triangles
+near, 60 far and 120 for small plants. Five alternating Node builds of the forest geometry cache took a median
+65 ms before and 51 ms after. The full SwiftShader benchmark did not finish. A separate count-only run of
+`tests/perf.mjs t38,t9,t6,t34 medium 393 852 3` with WebGL draw submission suppressed and PARTS=0 gave these
+median Three.js counts. It cannot verify tickMed, overdraw or GPU time. No real phone was tested.
+
+| Trail | Calls before → after | Triangles before → after |
+| --- | --- | --- |
+| t38 | 450 → 426 | 2,549,369 → 2,130,154 |
+| t9 | 445 → 434 | 1,926,100 → 2,067,026 |
+| t6 | 495 → 474 | 1,828,132 → 1,763,219 |
+| t34 | 288 → 288 | 1,033,054 → 1,033,181 |
+
+Night, arena and the k5 Porsche lap passed. All 25 HUD overlap findings also reproduced on the starting branch
+in the t34 many-keys and lever cases. The HUD check does not include k5.
