@@ -676,7 +676,7 @@ export class Forest {
       // tiles without consuming any draws from the placement RNG.
       const v = (i + j * 3) % 3;
       const offset = Math.abs(tile.tx * 31 + tile.tz * 17);
-      const shape = SMALL[m[0]] ? (v % 2 + offset) % 3 : ((m[0] === "snag" ? 0 : v) + offset) % TREE_VARIANTS;
+      const shape = SMALL[m[0]] ? (dry ? offset : v % 2 + offset) % 3 : ((m[0] === "snag" ? 0 : v) + offset) % TREE_VARIANTS;
       put(m[0], shape, x0 + px, h - 0.08, z0 + pz, sc * m[3], rot, tint * warm, tint, tint * (2 - warm) * 0.96);
       if (m[2]) trunks.push(x0 + px, z0 + pz, m[2] * sc);
     }
