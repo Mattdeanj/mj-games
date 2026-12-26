@@ -3417,3 +3417,10 @@ other tree stands where it did.
 rig's. Trees are known only on the squares drawn near you, so a rig out of your sight meets none.
 
 Check: `node tests/trail-trees.mjs` (all trails and roads at three graphics qualities, and a rival driven at a trunk).
+
+## The car's height at the edge of a paved road (hourly run 53, 2026-12-26)
+
+Paved tracks are drawn 7 cm above the ground the physics drives on (`world.trackLift`, `js/track.js`), and the car is drawn
+up with them by how many of its wheels are on asphalt. Each wheel over the edge was a step of 1.75 cm. `js/rig-model.js` now
+eases to that height (`LIFT_RATE`), and takes it at once on the first frame. Drawing only: the physics is untouched.
+Checked at the end of `tests/models.mjs`.

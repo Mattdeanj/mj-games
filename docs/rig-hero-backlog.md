@@ -87,6 +87,7 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 - [x] Tyre and surface sound: scrub when sliding, gravel ping, splash (run 16). Nobody has confirmed sound on a real iPhone yet.
 - [x] Skid marks and dust that match slip (2026-12-24, see "Rubber and smoke" in `docs/rig-hero.md`): pavement and bare rock done; loose ground already threw dust and roost by wheelspin. The Playground's oval followed in run 17 (cities already showed it: their streets are the ground itself).
 - [x] Haptics on phones that support them (bumps, lockers engaging, hitting the rev limit), and the ground through a controller (run 16).
+- [x] On paved roads the car ticked up and down in height as each wheel crossed the edge of the asphalt (run 53).
 
 ## 3. Tracks and trails
 - [x] Banking and kerbs on the circuits (they come from 10 to 30 m elevation tiles, so they are flat across).
@@ -185,3 +186,4 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 - 2026-12-26 12:07 Denver, run 51: rivals, trees and posts are solid. Into a parked rival at 30 mph you came out of its front (middles 0.1 m apart), now 4.7 m. Trees and posts are looked at every physics step: none passed through up to 160 mph. Hard no longer cuts across a tail to pass: time lost on the Transfăgărășan 5.4 to 2.1%.
   Checked: contact, bumps, race on 8 courses, city-race, city-convoy, race-obstacles, recovery-jobs, mechanics, obstacles t34, all-trails t34, syntax, types, and the real game in a browser at 20 frames a second.
 - 2026-12-26 13:07 Denver. No tree stands on the driven line any more, and trees stop race rivals and the convoy rig as they stop you. Trees within 1.5 m of the line: 62 on seven trails (Dusy Ershim 12, Rubicon 15, Black Bear Pass 11, Black Tail 12, Holy Cross 5, Firebreak 5, Turkey Bay 2), now 0; rivals through trunks in seven races of four: 10, now 0. Brought in ChatGPT's Grave Digger. Checked: new `trail-trees.mjs` (31 places, three graphics qualities), races of four on seven trails, contact, race on three trails, race-obstacles t34, convoy t34, recovery-jobs, bumps, fly, trees, models, mechanics, obstacles t34, all-trails t34, syntax, tsc, before and after pictures.
+- 2026-12-26 13:57 Denver, run 53: the car's drawn height eases at the edge of a paved road. It jumped a step for each wheel on or off the asphalt: over 6 km a Wrangler jumped 121 times on the Transfăgărășan and 35 on Pikes Peak, up to 3.5 cm in one frame. Now at most 0.43 cm a frame. The same hour went into putting the flying changes (PR 56) live.
