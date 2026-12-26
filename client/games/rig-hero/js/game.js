@@ -33,6 +33,7 @@ import { City } from "./city.js";
 import { Drag } from "./drag.js";
 import { Arena, rearSteerKey } from "./arena.js";
 import { Playground } from "./playground.js";
+import { HillShade } from "./hill-shade.js";
 import { buildSky, SKIES, SNOWFALL, Forest, Rocks, buildWater, TrackMap, Weather, Markers, Particles, wheelSpray, Recovery, Spotter, Drone, rubberOn } from "./scenery.js";
 import { Hud, fmtTime } from "./hud.js";
 import { RoadMap } from "./road-map.js";
@@ -130,6 +131,7 @@ export class Game {
     if (this.raceSetup) { this.race = new Race(this, this.raceSetup); await this.race.load(); }
     else if (this.net && canRace) this.race = new Race(this, null);      // in a room anyone can call a race
     this._spawn(world.startS ? world.startS - 4 : 0);      // a hill climb is set down on its start line, the pits behind it
+    this.sky.sunFull = this.sky.sun.intensity; this.hill = new HillShade(world, this.sky.sunDir);
     this.night = new Night(this);                          // night is the driver's choice (the Night key): js/night.js
     this.hud = new Hud(this.app.hudEl, this); leanHud(this.hud);
     if (this.world.meta.paved && this.world.meta.paved.road) this.map = new RoadMap(this);      // a road has the fast-travel map (the Map key), like the cities and the Playground
@@ -947,6 +949,7 @@ export class Game {
     this.view.light.time.value = performance.now() / 1000;
     { const L = this.view.light, fx = v.m[6], fz = v.m[8], fl = Math.hypot(fx, fz) || 1; L.rig.value.set(v.p[0], v.p[1], v.p[2], 0); L.rigBox.value.set(fz / fl, -fx / fl, v.halfTrack + 0.45, v.L * 0.5 + 0.95); }      // the shade the ground wears under the rig
     this.sky.follow(v.p, c); if (this.fall) this.fall.update(dt, c); this.night.update();
+    { const s = this.hill.update(dt, v.p[0], v.p[2], this.night.on); if (!this.night.on) this.sky.sun.intensity = this.sky.sunFull * s; }      // the rig in the shade of a hill: the sun lamp dims, so it and everything near it are in that shade
     const flyby = this.drone > 0;
     this.markers.update(flyby ? this.droneA - 3 : this.s, true);   // the orange line down the trail shows for everyone, with or without a spotter
     if (this.spotter) this.spotter.update(dt, v, this.s, this.world.obstacles[this.obNext] || this.world.obstacles[this.world.obstacles.length - 1]);
@@ -962,7 +965,7 @@ export class Game {
     this.running = false; if (this.gadgets) this.gadgets.dispose(); if (this.alive) this.alive.dispose();
     const c = this.app.canvas; c.removeEventListener("pointerdown", this._pd); c.removeEventListener("pointermove", this._pm); c.removeEventListener("pointerup", this._pu); c.removeEventListener("pointercancel", this._pu); c.removeEventListener("wheel", this._wh);
     this.gone = true; for (const r of this.remotes.values()) if (r) r.dispose(); this.remotes.clear(); if (this.net) { this.net.onJoined = this.net.onLeft = this.net.onState = this.net.onEvent = this.net.onLink = this.net.onRoster = null; this.convoy = null; }
-    for (const k of ["night", "post", "jobs", "race", "convoy", "model", "view", "forest", "rocks", "water", "tracks", "fall", "markers", "track", "city", "drag", "arena", "play", "spotter", "droneModel", "parts", "recovery", "line2", "sky", "hud"]) if (this[k]) this[k].dispose();
+    for (const k of ["night", "hill", "post", "jobs", "race", "convoy", "model", "view", "forest", "rocks", "water", "tracks", "fall", "markers", "track", "city", "drag", "arena", "play", "spotter", "droneModel", "parts", "recovery", "line2", "sky", "hud"]) if (this[k]) this[k].dispose();
     if (this.scene) this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); });
     this.sound.update({ rpm: 0, load: 0, stalled: 1, wheels: [], fwdSpeed: 0 }, true);
   }
