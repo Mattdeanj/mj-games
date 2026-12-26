@@ -13,14 +13,14 @@ const mm = t => Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2
 
 export function solo(w, level, rig = rigId, end = END) {
   w.restore();
-  const fin = raceEnd(w, end), r = new Racer(w, RIG[rig], GEAR, level, { finish: fin }); r.stand(5, 0);
+  const fin = raceEnd(w, end), r = new Racer(w, RIG[rig], GEAR, level, { finish: fin }); r.stand(gridSlot(0, 1, w.startS).s, 0);
   let t = 0, top = 0; for (; t < CAP && !r.done; t += DT) { r.step(DT, t); top = Math.max(top, r.veh.fwdSpeed); }
   return { t: r.done ? r.time : Infinity, s: r.s, fin, resets: r.resets, spotted: r.spotted, retries: r.drv.recov, top };
 }
 export function field(w, levels, rigs, end = END) {
   w.restore();
   const fin = raceEnd(w, end), all = []; const others = () => all;
-  levels.forEach((lv, k) => { const r = new Racer(w, RIG[rigs[k % rigs.length]], GEAR, lv, { finish: fin, others, seed: k + 1, name: lv }); const g = gridSlot(k, levels.length); r.stand(g.s, g.lat); all.push(r); });
+  levels.forEach((lv, k) => { const r = new Racer(w, RIG[rigs[k % rigs.length]], GEAR, lv, { finish: fin, others, seed: k + 1, name: lv }); const g = gridSlot(k, levels.length, w.startS); r.stand(g.s, g.lat); all.push(r); });
   let t = 0, near = 99; const vs = all.map(r => r.veh);
   for (; t < CAP && all.some(r => !r.done); t += DT) { shove(vs); for (const r of all) r.step(DT, t); }
   return { order: order(all).map(r => r.name), all, t };
