@@ -1,6 +1,6 @@
 // Everything in the world that isn't ground or rig: sky and light, trees, water, trail markers, dust and spray.
 import * as THREE from "../vendor/three.module.min.js";
-import { ROCK, SAND, MUD, SNOW, BED, GRASS, GRAVEL, ASPHALT, SURFACES, TERRAIN_NAMES } from "./surfaces.js";
+import { DIRT, ROCK, SAND, MUD, SNOW, BED, GRASS, GRAVEL, ASPHALT, SURFACES, TERRAIN_NAMES } from "./surfaces.js";
 import { PALETTES } from "./terrain-view.js";
 import { SHADE_GLSL, shadeUniforms } from "./hill-shade.js";
 
@@ -612,6 +612,53 @@ function stoneLook(m, tex, biome, band) {
       }`);
   };
   return m;
+}
+// Thick grass and undergrowth round the rig (High quality only): thousands of clumps on a grid fixed to the ground, so a
+// clump stays where it is as the rig moves, drawn only within reach of the rig and shrinking to nothing toward the edge of
+// that reach, so none is seen to appear. Grass grows on grass, thinner grass and ferns on a woodland floor, nothing on the
+// driven line, on rock, sand or road, or under water. One mesh, one draw call; looks only (a tyre does not feel it).
+const GRASS_REACH = 26, GRASS_STEP = 0.62, GRASS_MAX = 6500;
+export class Grass {
+  constructor(scene, world, forest) {
+    this.scene = scene; this.world = world; this.cx = Infinity; this.cz = Infinity;
+    const R = rnd(977), parts = [];
+    for (let i = 0; i < 2; i++) parts.push(upright(0.95, 0.62, i * 1.571 + R() * 0.5, 5, "#ffffff", 31 + i));
+    this.geo = merge(parts);
+    const fern = []; for (let i = 0; i < 3; i++) fern.push(bough(0.03, i * 2.094 + R() * 0.6, 0.8, 0.34, -0.85, "#ffffff", 77 + i, 4, -0.2));
+    this.fernGeo = merge(fern);
+    const woods = WOODS[world.meta.biome];
+    this.under = world.meta.city || (world.meta.paved && world.meta.paved.street) ? 0 : woods ? 0.3 : 0;      // how thickly a woodland floor is grown over
+    this.col = forest.grass; const pal = PALETTES[world.meta.biome] || PALETTES.forest; this.veg = pal.veg || this.col;
+    const mk = geo => { const im = new THREE.InstancedMesh(geo, forest.matLow, GRASS_MAX); im.count = 0; im.castShadow = false; im.receiveShadow = true; im.frustumCulled = false; im.setColorAt(0, new THREE.Color(1, 1, 1)); scene.add(im); return im; };
+    this.mesh = mk(this.geo); this.ferns = mk(this.fernGeo); this.ferns.visible = this.under > 0;
+  }
+  update(x, z) {
+    if (Math.hypot(x - this.cx, z - this.cz) < 2.5) return;
+    this.cx = x; this.cz = z;
+    const w = this.world, S = GRASS_STEP, i0 = Math.floor((x - GRASS_REACH) / S), i1 = Math.ceil((x + GRASS_REACH) / S), j0 = Math.floor((z - GRASS_REACH) / S), j1 = Math.ceil((z + GRASS_REACH) / S);
+    const A = this.mesh.instanceMatrix.array, C = this.mesh.instanceColor.array, FA = this.ferns.instanceMatrix.array, FC = this.ferns.instanceColor.array; let n = 0, nf = 0;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      let h = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; h -= Math.floor(h);
+      let h2 = Math.sin(i * 269.5 + j * 183.3) * 24634.6345; h2 -= Math.floor(h2);
+      const px = (i + h) * S, pz = (j + h2) * S, d = Math.hypot(px - x, pz - z); if (d > GRASS_REACH) continue;
+      if (!w.nearTile(px, pz)) continue;
+      const cls = w.surface(px, pz), grass = cls === GRASS; if (!grass && !(cls === DIRT && this.under > 0)) continue;
+      let h3 = Math.sin(i * 12.9898 + j * 78.233) * 13758.5453; h3 -= Math.floor(h3);
+      if (h3 > (grass ? 0.9 : this.under)) continue;
+      if (w.tread(px, pz) > 0.12) continue;
+      const y = w.ground(px, pz); if (w.waterDepth(px, pz, y) > 0) continue;
+      const fade = Math.min(1, (GRASS_REACH - d) / 8), sc = (0.6 + h * 0.75) * fade; if (sc < 0.05) continue;
+      const fernHere = !grass && h2 < 0.45, yaw = h3 * 40, c = Math.cos(yaw) * sc, sn = Math.sin(yaw) * sc, k = 0.8 + h2 * 0.45;
+      if (fernHere) { if (nf >= GRASS_MAX) continue; const o = nf * 16; FA[o] = c * 1.3; FA[o + 1] = 0; FA[o + 2] = -sn * 1.3; FA[o + 3] = 0; FA[o + 4] = 0; FA[o + 5] = sc * 1.3; FA[o + 6] = 0; FA[o + 7] = 0; FA[o + 8] = sn * 1.3; FA[o + 9] = 0; FA[o + 10] = c * 1.3; FA[o + 11] = 0; FA[o + 12] = px; FA[o + 13] = y - 0.02; FA[o + 14] = pz; FA[o + 15] = 1; FC[nf * 3] = this.veg[0] * k * 1.5; FC[nf * 3 + 1] = this.veg[1] * k * 1.5; FC[nf * 3 + 2] = this.veg[2] * k * 1.5; nf++; continue; }
+      if (n >= GRASS_MAX) continue;
+      const o = n * 16, hy = sc * (0.8 + h3 * 0.7);
+      A[o] = c; A[o + 1] = 0; A[o + 2] = -sn; A[o + 3] = 0; A[o + 4] = 0; A[o + 5] = hy; A[o + 6] = 0; A[o + 7] = 0; A[o + 8] = sn; A[o + 9] = 0; A[o + 10] = c; A[o + 11] = 0; A[o + 12] = px; A[o + 13] = y - 0.03; A[o + 14] = pz; A[o + 15] = 1;
+      C[n * 3] = this.col[0] * k; C[n * 3 + 1] = this.col[1] * k; C[n * 3 + 2] = this.col[2] * k; n++;
+    }
+    this.mesh.count = n; this.mesh.instanceMatrix.needsUpdate = true; this.mesh.instanceColor.needsUpdate = true;
+    this.ferns.count = nf; this.ferns.instanceMatrix.needsUpdate = true; this.ferns.instanceColor.needsUpdate = true;
+  }
+  dispose() { this.scene.remove(this.mesh); this.scene.remove(this.ferns); this.mesh.dispose(); this.ferns.dispose(); this.geo.dispose(); this.fernGeo.dispose(); }
 }
 export class Rocks {
   constructor(scene, world, tex, view) {
