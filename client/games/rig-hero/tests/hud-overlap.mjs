@@ -68,6 +68,8 @@ const measure = (st) => {
   } };
   walk(root);
   const out = [];
+  // the shifter is on screen only in manual mode (the race lever once stayed up with it off: its own display rule beat [hidden])
+  if (hud.shifter.el && (getComputedStyle(hud.shifter.el).display !== "none") !== !!st.manual) out.push(st.manual ? "shifter missing in manual mode" : "shifter showing with manual off");
   for (const b of boxes) { if (b.x0 < -1 || b.y0 < -1 || b.x1 > W + 1 || b.y1 > H + 1) out.push(b.n + " off screen " + [b.x0, b.y0, b.x1, b.y1].map(Math.round).join(",")); }
   // a control must also take the touch at its own middle: nothing see-through may lie over it
   for (const b of boxes) { if (b.soft) continue; const t = document.elementFromPoint((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2); if (!t || !(b.e === t || b.e.contains(t))) out.push(b.n + " covered by " + (t ? name(t) : "nothing")); }
