@@ -46,9 +46,15 @@ const DATA = new URL("../data/", import.meta.url).href;
 async function bytes(url) { const r = await fetch(url); if (!r.ok) throw new Error("Couldn't load " + url.split("/").pop() + " (" + r.status + ")"); return new Uint8Array(await r.arrayBuffer()); }
 // The phone copy bundles a trail's files a few to a file (tools/rig-hero/artifact.mjs): meta.bundles maps a file name to
 // [bundle, offset, length]. Without that map every file is fetched under its own name.
+// `read.ahead(files)` starts fetching files that are about to be asked for, all at once: the trail's far ground, its mid
+// sheets, the ground round the start, its picture and its city come down side by side, not one after the other as each
+// step of the load gets to them (on a phone's connection each step waited a round trip or more for its file).
 function reader(dir, meta) {
-  const map = meta.bundles, got = {};
-  return async f => { const e = map && map[f]; if (!e) return bytes(dir + f); const b = await (got[e[0]] || (got[e[0]] = bytes(dir + e[0]))); return b.slice(e[1], e[1] + e[2]); };
+  const map = meta.bundles, got = {}, early = new Map();
+  const get = async f => { const e = map && map[f]; if (!e) return bytes(dir + f); const b = await (got[e[0]] || (got[e[0]] = bytes(dir + e[0]))); return b.slice(e[1], e[1] + e[2]); };
+  const read = f => { const p = early.get(f); if (p) { early.delete(f); return p; } return get(f); };
+  read.ahead = files => { for (const f of files) if (f && !early.has(f)) { const p = get(f); p.catch(() => {}); early.set(f, p); } };
+  return read;
 }
 async function picture(data) {
   const blob = new Blob([await data], { type: "image/jpeg" });
@@ -96,8 +102,11 @@ export class Game {
   async load(progress) {
     const dir = DATA + this.trailId + "/";
     progress(0.05, "Reading the map");
+    // the rigs do not wait for the map: their models come down while it is read
+    const rigP = loadRig(this.rig), rig2P = this.convoyRig ? loadRig(this.convoyRig).catch(e => (console.error(e), null)) : null; rigP.catch(() => {});
     const meta = await (await fetch(dir + "meta.json")).json();
-    const read = reader(dir, meta), world = this.world = new World(meta, read); if (this.app.logStart) this.app.logStart(this.trailId, (meta.obstacles || []).map(o => o.name));
+    const read = reader(dir, meta), world = this.world = new World(meta, read);
+    read.ahead([meta.far.file, ...meta.mid.packs.map(p => p.h), meta.color && meta.color.file, meta.city && meta.city.file, ...meta.near.packs.filter(p => p.s0 < 700).flatMap(p => [p.h, p.s])]); if (this.app.logStart) this.app.logStart(this.trailId, (meta.obstacles || []).map(o => o.name));
     await world.init();
     if (meta.drag || meta.free || meta.paved) this.jobsMode = false;      // jobs are for trails
     const canRace = !(meta.drag || meta.free || meta.arena); if (!canRace) this.raceSetup = null;      // a race needs a line from a start to a finish
@@ -105,7 +114,7 @@ export class Game {
     progress(0.3, "Laying out the trail");
     const total = Math.max(1, meta.near.packs.filter(p => p.s0 < 700).length); let got = 0;
     const jobs = meta.near.packs.map((p, i) => p.s0 < 700 ? world.loadPack(i).then(() => progress(0.3 + 0.45 * (++got / total), "Laying out the trail")) : null);
-    const [asset, img, asset2] = await Promise.all([loadRig(this.rig), meta.color ? picture(read(meta.color.file)).catch(() => null) : null, this.convoyRig ? loadRig(this.convoyRig).catch(e => (console.error(e), null)) : null, ...jobs, world.want(0)]);
+    const [asset, img, asset2] = await Promise.all([rigP, meta.color ? picture(read(meta.color.file)).catch(() => null) : null, rig2P || (this.convoyRig ? loadRig(this.convoyRig).catch(e => (console.error(e), null)) : null), ...jobs, world.want(0)]);
     progress(0.8, "Building the scene");
     const q = this.q = this.settings.quality === "low" ? 0.6 : this.settings.quality === "high" ? 1.25 : 0.9;
     const canvas = this.app.canvas;

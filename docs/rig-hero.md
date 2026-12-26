@@ -118,6 +118,17 @@ device. A phone's browser pays for every draw call, so a change that saves trian
 Still to do, largest first: the rig model is about 110 draw calls and is drawn twice (once for shadows); near ground is
 up to a million triangles mid-trail; trail data is never let go of, so a 45 km trail ends up holding about 100 MB.
 
+### Loading a trail (owner, 2026-12-26: "it takes a long time for maps to load")
+- A trail's files are asked for together (`read.ahead` in `js/game.js`): far ground, mid sheets, the ground round the
+  start, the picture and the city, where each step of the load used to fetch its own and wait.
+- The rig's model starts with the load, not after the map is read; model, decoder and studio probe are fetched side by
+  side and kept in memory (`file` in `js/rig-model.js`), and the menus ask for the chosen rig's ahead of time (`warmRig`).
+- Measured from the menu in the headless browser on a 20 Mbit/s link with 80 ms delay and a CPU slowed three times:
+  forest trail 4.4 to 2.9 s (again in the same visit: 3.4 to 2.1 s), Pikes Peak 5.3 to 3.9 s, Salt Lake City 6.6 to 5.4 s.
+- Tried and dropped: handing every shader to the driver before the first frame (`compileAsync`). The rig's materials
+  change on their first view, so each was built twice. Not measured on a real phone: how long its graphics driver takes to
+  build the 34 or so shaders a scene needs, which on iPhones and iPads may be the larger part of the wait.
+
 ### Low graphics is the bare minimum (owner, 2026-12-26)
 The owner's iPad lagged on every setting, Low included: "if we change the graphics to low, I'm okay with you giving
 it the old rendering of trees ... baseline, bare minimum renderings ... Even potentially older renderings of the rigs

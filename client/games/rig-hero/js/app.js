@@ -9,6 +9,7 @@ import { Input } from "./input.js";
 import { PadUI } from "./pad-ui.js";
 import { Sound } from "./audio.js";
 import { Game } from "./game.js";
+import { warmRig } from "./rig-model.js";
 import { fmtTime } from "./hud.js";
 import { Net, serverBase } from "./net.js";
 import { rigStats, STAT_ROWS, AXLE_NAMES } from "./stats.js";
@@ -119,6 +120,7 @@ class App {
 
   // ---------------------------------------------------------------- home
   home() {
+    warmRig(RIG[this.save.rig]);      // the chosen rig's model starts coming down now, so a trail does not wait for it
     this._editOff();
     if (this.state) this.mode = ""; this.state = "menu";      // back at the home screen: a plain run again (a link with ?mode=jobs keeps it)
     const built = this.catalog.trails.filter(t => t.built), rig = RIG[this.save.rig], trails = built.filter(t => t.state !== "TRK"), tracks = built.filter(t => t.state === "TRK");
@@ -203,6 +205,7 @@ class App {
 
   // ---------------------------------------------------------------- state and trail picker
   trails(stateId) {
+    warmRig(RIG[this.save.rig]);
     this._editOff();
     const cat = this.catalog, by = {};
     // Only trails that are built for driving are listed (Matt, 2026-12-23: hide the rest until they can be built), so a
