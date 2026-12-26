@@ -142,3 +142,23 @@ Left:
   very fast rig can pass through a lamp post.
 - Not run: `all-trails.mjs`, sound by ear, a person driving. Landings, wall and rig contact are new feel that nobody
   has had under a thumb.
+
+## 2026-12-26, third review: runs 51 and 52 (`27dced19`, `c54af55d`), before the afternoon's live push
+
+Run 51: race rivals touch as other rigs do (`touch` from `js/contact.js` in `race-core.js`), trees, walls and posts
+are looked at every physics step (so the crossing rule of the last review is now a second guard), Hard no longer cuts
+across a tail. Run 52: no tree within 2.6 m of the driven line (`_onLine` in `js/scenery.js`), trees stop rivals and
+the convoy rig (`trunks` in `js/contact.js`). Also: held thruster and rotor sounds stop on pause, and on the joined
+branch (`d13295d3`) the camera drag renamed `orbitDrag`, which no longer overwrites the drag strip's `this.drag`.
+
+Read: the code of all four. Checks at `c54af55d`: 24 pass (contact, bumps, trail-trees, city-race, city-convoy, race
+on every course, race-obstacles, race-ui, race-online, recovery-jobs, jumps, mechanics, feel, fly, models, pace,
+stock, lap, arena, playground, trees, night, coach 582 of 585, convoy 10 set back in 101 km). Peters Mill Run driven
+on a phone-size screen: the trail is clear and the forest still reads as forest. On `d13295d3`: camera check, and the
+drag strip opens without page errors.
+
+Fixed: nothing needed.
+
+Left: a race only passes your rig and the computer rivals to `touch`; a convoy rig in a race does not touch the
+rivals. Not run here: obstacles on all trails (no physics change to the rig itself), `all-trails.mjs`, the camera
+views and Low graphics of PRs 54 and 55 (not hourly work).
