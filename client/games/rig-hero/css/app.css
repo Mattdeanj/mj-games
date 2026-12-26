@@ -443,7 +443,6 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 @media (min-width: 700px) { .fit-keys.fit-tread { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
 /* The shifter (js/shifter.js): manual mode. It sits in the left stack of controls. */
 .shifter { position: relative; padding: 6px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 2px 10px rgba(0, 0, 0, .5); touch-action: none; }
-.shifter[hidden] { display: none; }
 .shifter.gate .sh-plate { position: relative; display: grid; grid-template-columns: repeat(var(--cols), 36px); grid-template-rows: 34px 22px 34px; touch-action: none; }
 .sh-slot { appearance: none; position: relative; z-index: 2; border: 0; background: none; padding: 0; color: var(--bone); font: 700 17px var(--display); line-height: 1; cursor: pointer; touch-action: none; display: flex; justify-content: center; align-items: flex-start; }
 .sh-slot.bot { align-items: flex-end; }
@@ -456,6 +455,8 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .sh-knob { position: absolute; z-index: 1; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff4dc, var(--amber) 55%, #7a5413); box-shadow: 0 2px 5px rgba(0, 0, 0, .7); pointer-events: none; transition: left .12s, top .12s; color: #1b1408; font: 700 13px/22px var(--display); text-align: center; }
 .shifter.gate .sh-slot.in { color: transparent; }
 .shifter.lever { display: grid; grid-template-rows: 44px 34px 44px; width: 56px; gap: 3px; }
+/* after the lever's own display, and as strong: a rule ahead of it lost, and the race lever stayed on screen with manual off */
+.shifter[hidden], .shifter.lever[hidden] { display: none; }
 .sh-step { appearance: none; border: 1px solid var(--line); border-radius: 9px; background: rgba(241, 232, 214, .08); color: var(--bone); font: 700 26px/1 var(--display); cursor: pointer; touch-action: manipulation; }
 .sh-step.up { border-color: var(--amber); background: rgba(224, 163, 58, .28); }
 .sh-step:active { background: var(--amber); color: #1b1408; }
