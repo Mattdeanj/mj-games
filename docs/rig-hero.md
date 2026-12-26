@@ -3027,3 +3027,26 @@ On the first stretch of all 23 trails (46 drives of ten minutes, 67 km) it was s
 Five short stretches where it was left behind every time are now in `tests/convoy.mjs`: five of five before, none now. The rise the daily review saw
 (7 to 11 on the four hardest trails) was not the convoy rig getting worse: your rig goes over the edge half as often on t9 (22 to 12), so fewer of its set
 backs are put down to you.
+
+## Clipping a wall, a car or a tree (`Vehicle.bump`; hourly run 46, 2026-12-26)
+
+In the cities and on the trails the turn a hit gives the rig had the wrong sign: touch a wall with the right front corner and the nose swung right, into
+it, and stayed there with the gas on. Trees spun the rig right round the trunk. Only the race tracks' guard rails (`Game._rails`) had it right. All of
+them now use one contact, `Vehicle.bump`: the speed into the thing is taken out where it touches, which turns the rig the way a real one turns, and the
+scrape costs speed along it.
+
+| Gas part down, hands off the wheel | before | now |
+|---|---|---|
+| Wrangler, city wall at 5 degrees, 49 mph: 2.5 s later | 5 mph, nose 48 degrees into the wall | 54 mph, along the wall |
+| the same at 25 degrees, 45 mph | 1 mph, 86 degrees into it | 43 mph, along the wall |
+| 911 GT3 RS, 12 degrees, 47 mph | 6 mph | 55 mph |
+| Wrangler, tree at the right front corner, 38 mph | 11 mph, turned 143 degrees | 27 mph, turned 46 degrees away |
+
+Anything round (a trunk, a post, a parked car) turns the rig by 15% of the full lever (`ROUND`): with all of it the nose flew off so fast that the tail
+hit the same tree. Straight into a trunk still stops you dead. Check: `node tests/bumps.mjs`.
+
+`tests/city-race.mjs` counted the speed lost in one frame, so a wall that dragged a rival to a stop was not counted at all. It now counts the most speed
+lost within a second of a touch, and its limits were set again for that (2, 6 and 12 hard knocks on Easy, Medium and Hard). By that measure, six races on
+the combined build: 20 knocks over 10 mph before, 21 now, race times a second or two apart. On this branch alone 16 before, 26 now, with the rivals 3%
+quicker; two runs of the same code differ by about 5.
+

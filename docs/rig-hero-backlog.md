@@ -55,6 +55,10 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 - [x] The computer driver rolling at obstacles while it backs off for another go: a fifth fewer, 2026-12-26 (run 42), see "Leaning, and the race driver".
 - [x] The two leads of the daily review (runs 33 to 43): the convoy rig left behind, done 2026-12-26 (run 45), see "The convoy rig takes a second bite".
       Hard on Peters Mill Run, 2:29 to 2:42: from run 35's steering on loose ground, on this branch only; with PR 44 it is 2:29 again.
+- [x] A touch on a city wall or a tree pulled the nose into it: done 2026-12-26 (run 46), see "Clipping a wall, a car or a tree".
+- [ ] Race rivals in the cities still hit something hard three or four times a race: they cut bends 1 to 2.5 m inside the lane they chose, into corners that
+      jut out (Boston at 677, 883 and 1,231 m). Tried and no better than chance: slowing for the pinch, and steering back to the lane by how far off it is.
+      Next idea: aim along the lane's own curve (a shorter look-ahead in bends), not at a point beyond it.
 - [ ] What is left of that: a Unimog in a notch (14 of the 26 rolls in the first survey) rides one wall at about 30 degrees and tips at 37. Tried and no
       better: backing down in its own tracks, and backing off later. Next idea: choose the line by which wheel stands on which wall, not by lane.
 - [x] Hints for a stuck rig, tested by following them: done 2026-12-25 (run 23), see "Hints that get you out" in `docs/rig-hero.md`.
@@ -168,3 +172,5 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 - 2026-12-26 06:40 Denver, run 45: the convoy rig takes a second bite at tight switchbacks, airs down in sand, and does not copy your mistakes. On t9,
   100 minutes each with two rigs: 10 to 5 set backs; five spots where it was left behind every time: none now. Merged the daily review's fix (PR 50).
   Checked: convoy, city-convoy, mechanics, syntax, types; combined: the convoy rig on all 23 trails, city-convoy, convoy.
+- 2026-12-26 07:20 Denver, run 46: walls, cars, posts and trees push the nose away. A 5 degree brush with a city wall at 49 mph left 5 mph, now 54. Checked: new
+  `tests/bumps.mjs`, city-race, city-convoy, convoy, mechanics, syntax, types, a lap of Monaco in the real game.
