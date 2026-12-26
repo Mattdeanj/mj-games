@@ -112,15 +112,21 @@ export class Hud {
     const fold = this.actsFold = key("▾", "Hide these keys"); fold.classList.add("acts-fold"); fold.onclick = () => this.showActs(); acts.append(fold);
     right.append(acts, feet); root.append(left, right); this.showActs(!game.settings.hideActs, true);
     // --- touch: a steering pad on the left, pedals on the right
-    const pad = $("div", "steer"); pad.innerHTML = "<i></i>"; const knob = pad.firstChild;
+    const pad = $("div", "steer"); pad.innerHTML = "<b class='up'>▲</b><b class='dn'>▼</b><i></i>"; const knob = pad.lastChild;
     // The knob runs the whole track: at the end of it the steering is at full lock. A locked axle shortens the run
     // (the hatched stops at the ends, see sync), so the player sees how much turning the locker costs.
     this.pad = pad;
-    let landed = 0;       // what this thumb's landing was forgiven (landing in input.js)
-    const steerTo = (e, down) => { const r = pad.getBoundingClientRect(), run = (r.width - knob.offsetWidth) / 2 - 4, lim = game.veh.steerLimit(); const at = (e.clientX - r.left - r.width / 2) / Math.max(1, run); if (down) landed = landing(at); const x = Math.max(-lim, Math.min(lim, slideFrom(at, landed))); game.input.touch.steer = Math.abs(x) < 0.05 ? 0 : x; knob.style.transform = "translateX(" + (x * run) + "px)"; };
+    // On a rig that can fly (class `air`, set in frame) the pad is tall and the knob also slides up and down: up takes
+    // off and climbs, down descends and lands (down only once it is flying). Up and down are measured from where the
+    // thumb landed, with a wide dead band, so steering across the pad does not climb.
+    let landed = 0, y0 = 0;       // what this thumb's landing was forgiven (landing in input.js), and how high it landed
+    const FLY_DEAD = 0.3, FLY_RUN = 40;      // the still band in the middle, and the least slide (px) that is full up or down, however low the pad is on a small screen
+    const steerTo = (e, down) => { const r = pad.getBoundingClientRect(), run = (r.width - knob.offsetWidth) / 2 - 4, lim = game.veh.steerLimit(); const at = (e.clientX - r.left - r.width / 2) / Math.max(1, run); if (down) { landed = landing(at); y0 = e.clientY; } const x = Math.max(-lim, Math.min(lim, slideFrom(at, landed)));
+      let y = 0; if (pad.classList.contains("air")) { const runY = Math.max(1, (r.height - knob.offsetHeight) / 2 - 4), u = (y0 - e.clientY) / Math.max(FLY_RUN, runY), a = Math.abs(u); y = a <= FLY_DEAD ? 0 : Math.sign(u) * Math.min(1, (a - FLY_DEAD) / (1 - FLY_DEAD)); if (y < 0 && !pad.classList.contains("flying")) y = 0; game.input.touch.climb = y; y *= runY; }
+      game.input.touch.steer = Math.abs(x) < 0.05 ? 0 : x; knob.style.transform = "translate(" + (x * run) + "px," + (-y) + "px)"; };
     pad.addEventListener("pointerdown", e => { pad.setPointerCapture(e.pointerId); steerTo(e, true); e.preventDefault(); });
     pad.addEventListener("pointermove", e => { if (pad.hasPointerCapture(e.pointerId)) steerTo(e); });
-    const end = e => { game.input.touch.steer = 0; knob.style.transform = ""; };
+    const end = e => { game.input.touch.steer = 0; game.input.touch.climb = 0; knob.style.transform = ""; };
     pad.addEventListener("pointerup", end); pad.addEventListener("pointercancel", end);
     // The brake is on or off. The gas is a real pedal: a touch gives the least throttle, and sliding the thumb
     // forward (up the screen) from where it landed opens it the rest of the way.
@@ -193,6 +199,8 @@ export class Hud {
     this.root.classList.toggle("dash-off", !on); g.settings.hideDash = !on; if (g.app && g.app.persist) g.app.persist();
   }
   frame(dt) {
+    // a rig that can fly has a steering pad that also goes up and down; its down half lights once the rig is in the air
+    { const G = this.g.gadgets, air = !!(G && G.canFly), fl = air && G.flying; if (this.pad && air !== this._air) { this._air = air; this.pad.classList.toggle("air", air); if (!air) this.g.input.touch.climb = 0; } if (this.pad && fl !== this._fl) { this._fl = fl; this.pad.classList.toggle("flying", fl); } }
     { const v = this.g.veh; const a = v.kit.swayAuto || v.kit.rlAuto ? (v.sway ? 1 : 0) + (v.rearLock ? 2 : 0) : 0; if (a !== (this._autoLamps || 0)) { this._autoLamps = a; this.dash.sync(); } }      // the AUTO sway lamp follows the suspension
     this.shifter.frame();
     // Nitrous key: the ring drains while the shot burns, then fills over the minute's wait with the seconds left under
@@ -239,7 +247,7 @@ export class Hud {
     }
     this.tires.setAttribute("aria-label", label);
     this.axF.classList.toggle("on", v.frontLock); this.axR.classList.toggle("on", v.rearLock);
-    const sf = v.wheels.find(w => w.contact); this.ground.textContent = sf ? SURFACES[sf.surf].name + (v.wade > 0.15 ? " · water " + Math.round(v.wade * (km ? 100 : 39.4)) + (km ? " cm" : " in") : "") : "Airborne";
+    const sf = v.wheels.find(w => w.contact); this.ground.textContent = sf ? SURFACES[sf.surf].name + (v.wade > 0.15 ? " · water " + Math.round(v.wade * (km ? 100 : 39.4)) + (km ? " cm" : " in") : "") : v.man && v.man.hover ? "Flying · " + (km ? Math.round(v.man.alt) + " m" : Math.round(v.man.alt * 3.281) + " ft") : "Airborne";
     if (this.hintT > 0) { this.hintT -= dt; if (this.hintT <= 0) this.hint.classList.remove("show"); }
   }
   say(text, secs = 4) {

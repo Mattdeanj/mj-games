@@ -19,13 +19,13 @@ export function landing(x) { const a = Math.abs(x); return a >= LAND_FULL ? 0 : 
 export function slideFrom(x, off) { const d = x - off, room = d >= 0 ? 1 - off : 1 + off, u = Math.min(1, Math.abs(d) / room); return Math.max(-1, Math.min(1, d + Math.sign(d) * (1 - room) * u * u * u)); }
 export class Input {
   constructor() {
-    this.keys = new Set(); this.touch = { steer: 0, gas: 0, brake: 0, hand: false }; this.pressed = []; this.steer = 0;
+    this.keys = new Set(); this.touch = { steer: 0, gas: 0, brake: 0, hand: false, climb: 0 }; this.canFly = false; this.flying = false; this.pressed = []; this.steer = 0;      // canFly and flying are set by the game: a rig that can fly, and one in the air
     this.reverse = false; this.holdBrake = 0; this.tilt = false; this.feel = "normal";      // `feel` is set by the app from the settings
     addEventListener("keydown", e => {
       if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
       if (!this.keys.has(e.code)) this.pressed.push(e.code);
       this.keys.add(e.code);
-      if (/^(Arrow|Space)/.test(e.code)) e.preventDefault();
+      if (/^(Arrow|Space|Page)/.test(e.code)) e.preventDefault();
     });
     addEventListener("keyup", e => this.keys.delete(e.code));
     addEventListener("blur", () => this.keys.clear());
@@ -61,6 +61,15 @@ export class Input {
     // manual mode (shifter.js): the lever says which way, so the gas always drives and the brake always brakes
     if (this.stick && this.stick.manual) { this.reverse = this.stick.g < 0; this.holdBrake = 0; drive = this.reverse ? -gas : gas; brake = brk; }
     else if (this.reverse) { drive = -brk; brake = gas; } else { drive = gas; brake = brk; }
-    return { drive, brake, steer: this.steer, reverse: this.reverse, handbrake: hand };
+    // a rig that can fly: up and down on the steering (Page Up and Page Down, or = and -; the stick; the touch pad).
+    // On the ground only up counts, and a stick must be pushed more up than sideways, so steering does not take off.
+    let climb = 0;
+    if (this.canFly) {
+      climb = (k.has("PageUp") || k.has("Equal") ? 1 : 0) - (k.has("PageDown") || k.has("Minus") ? 1 : 0);
+      if (P && P.connected && P.climb && (this.flying || Math.abs(P.climb) > Math.abs(P.steer))) climb = P.climb;
+      if (this.touch.climb) climb = this.touch.climb;
+      if (!this.flying && climb < 0) climb = 0;
+    }
+    return { drive, brake, steer: this.steer, reverse: this.reverse, handbrake: hand, climb };
   }
 }
