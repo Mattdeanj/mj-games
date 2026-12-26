@@ -2108,6 +2108,20 @@ with the four wheels (the owner asked for the two to be one box).
 `node client/games/rig-hero/tests/hud-overlap.mjs [scene or screen]` opens a drive for each kind of rig and measures every
 pair of controls in every combination of shown and hidden, on phones (upright, on the side, inside the Claude app, with
 a notch), iPads and a desktop; `SHOTS=dir` saves pictures of what fails. Run it after any change to the driving screen.
+It also drives Monaco (a lap alone and a race with the start lights), the Freestyle arena, race day, a city and
+recovery jobs: 10,816 layouts in all. `FONTS=off` runs it with the game's typefaces blocked, so wider stand-in letters
+are used; that is a stress run and a few everything-open layouts on a phone on its side still touch there.
+
+Two things keep it passing (2026-12-26, after ChatGPT saw 25 failures on a machine that could not fetch the web font):
+- **The typefaces ship with the game** (`vendor/fonts/`, Barlow and Barlow Condensed, SIL Open Font License, declared at
+  the top of `css/app.css`). Nothing is fetched from a font service, so letter widths are the same everywhere.
+- **The screen tightens itself when the controls do not fit** (`Hud.fit` in `js/hud.js`; `#hud[data-tight]` at the end of
+  `css/app.css`). Every gear and gadget key is shown in as many rows as it takes, so a short screen with everything open
+  can need more height than it has. `fit` tries full size, then three tighter steps (smaller keys and messages; lower
+  pedals, pad, rig controls and shifter; keys across the full width left over) and keeps the first that fits. No key goes
+  under 28 px and nothing is hidden. It reruns when the screen size, what is shown, the number of keys or a message changes.
+The start lights, the announcement, the hint and the arena's trick call all live in `.hud-msg` (`hud.msg`); put any new
+passing message there too.
 It also checks that the two hide keys (rig controls, gear keys) and every gear and gadget key are in sight and take a
 touch. The owner, 2026-12-25: "if things get pushed to a third row I guess do a third row, not showing options is not
 an option". The keys used to slide inside their box on a phone (one row upright, two on its side), so a key at the far

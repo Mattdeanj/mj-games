@@ -1,5 +1,17 @@
 /* Rig Hero. One visual world: a trail guide read by dashboard light.
    Layout idea: the 3D view fills the screen; everything else is a dark instrument panel laid over its edges. */
+/* The two typefaces ship with the game (vendor/fonts, SIL Open Font License) instead of coming from a font service: where
+   that request was blocked or slow the wider stand-in letters pushed keys onto more rows and controls onto each other. */
+@font-face { font-family: 'Barlow'; font-style: normal; font-weight: 400; font-display: swap; src: url(../vendor/fonts/barlow-400-ext.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Barlow'; font-style: normal; font-weight: 400; font-display: swap; src: url(../vendor/fonts/barlow-400.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Barlow'; font-style: normal; font-weight: 500; font-display: swap; src: url(../vendor/fonts/barlow-500-ext.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Barlow'; font-style: normal; font-weight: 500; font-display: swap; src: url(../vendor/fonts/barlow-500.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Barlow'; font-style: normal; font-weight: 600; font-display: swap; src: url(../vendor/fonts/barlow-600-ext.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Barlow'; font-style: normal; font-weight: 600; font-display: swap; src: url(../vendor/fonts/barlow-600.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Barlow Condensed'; font-style: normal; font-weight: 600; font-display: swap; src: url(../vendor/fonts/barlow-condensed-600-ext.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Barlow Condensed'; font-style: normal; font-weight: 600; font-display: swap; src: url(../vendor/fonts/barlow-condensed-600.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Barlow Condensed'; font-style: normal; font-weight: 700; font-display: swap; src: url(../vendor/fonts/barlow-condensed-700-ext.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Barlow Condensed'; font-style: normal; font-weight: 700; font-display: swap; src: url(../vendor/fonts/barlow-condensed-700.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 :root {
   color-scheme: dark;
   --ink: #14110d;            /* page and deepest panel */
@@ -520,7 +532,10 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .gadgets { padding: 5px; border-radius: 10px; background: rgba(16, 14, 11, .72); border: 1px solid var(--line); }
 /* announcements and hints (owner: "smaller and higher up", and gone sooner): one column under the top row, the
    announcement a small plate and the hint a slim line under it */
-.hud-msg { position: absolute; z-index: 4; left: 50%; top: calc(100% + 5px); transform: translateX(-50%); width: max-content; max-width: min(430px, 58%); display: flex; flex-direction: column; align-items: center; gap: 5px; }
+/* left of centre, so the column can never reach the right stack however many rows of keys that grows to; start lights
+   and an announcement share a line where there is room, and the hint goes under them */
+.hud-msg { position: absolute; z-index: 4; left: 40%; top: calc(100% + 5px); transform: translateX(-50%); width: max-content; max-width: min(430px, 50%); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 5px; }
+.hud-msg .hint { flex: 0 1 auto; max-width: 100%; }
 .banner { display: none; text-align: center; padding: 5px 12px 6px; border-radius: 8px; background: rgba(20, 17, 13, .72); text-shadow: 0 1px 3px rgba(0, 0, 0, .8); pointer-events: none; }
 .banner b { display: block; font: 700 clamp(15px, 2.6vw, 21px)/1.1 var(--display); text-transform: uppercase; letter-spacing: .05em; }
 .banner span { display: block; font: 600 11px/1.2 var(--display); letter-spacing: .08em; text-transform: uppercase; color: var(--amber); }
@@ -602,6 +617,7 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
   .touch .dash { width: min(540px, 60vw); width: min(540px, 60cqw); grid-template-rows: 82px 62px; gap: 5px; padding: 5px; }
   .touch .hud-l { gap: 8px; } .touch .hud-r { gap: 8px; }
   .touch .hud-feet { flex-direction: column; } .touch .nosb { width: 66px; height: 66px; }
+  @media (min-width: 1000px) { .touch .hud-feet { flex-direction: row; } }      /* an iPad on its side has the width: Nitrous beside the pedals, so the right stack is a row shorter */
   .touch .actions, .touch .gadgets { max-width: min(360px, 34vw); max-width: min(360px, 34cqw); gap: 6px; }
   .touch .actions .key, .touch .gadgets .key { font-size: 15px; padding: 8px 11px; min-height: 42px; }
   .shifter.gate .sh-plate { grid-template-columns: repeat(var(--cols), 44px); grid-template-rows: 40px 26px 40px; --mid: 26px; } .shifter.lever { width: 66px; }
@@ -612,7 +628,9 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .gear-pick.fitted { box-shadow: inset 0 0 0 1px var(--amber); }
 .gear-pick.fitted b::after { content: " · fitted"; color: var(--amber); font-weight: 600; }
 /* combined build: the arena's call-out floats over the grid as the drag slip does */
-.arenacall { position: absolute; z-index: 8; }
+/* the trick call rides in the message column with the announcement and the hint, so the three cannot land on each other */
+.arenacall { position: static; transform: none; display: none; } .arenacall.show { display: flex; }
+@keyframes arenacall { 0% { opacity: 0; transform: scale(.8); } 8% { opacity: 1; transform: scale(1.06); } 14% { transform: scale(1); } 80% { opacity: 1; } 100% { opacity: 0; } }
 
 /* ---- game controllers (js/gamepad.js, js/pad-ui.js) ---- */
 /* with a controller in the hand the touch steering pad and pedals step aside; a touch brings them back */
@@ -670,3 +688,29 @@ body.pad #menu :focus, body.pad #sheet :focus { outline: 3px solid var(--amber);
 .t-bar .rv { position: absolute; top: 50%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; border: 1.5px solid #14110d; z-index: 4; pointer-events: none; }
 .t-bar .rv[hidden], .t-bar .rv-fin[hidden] { display: none; }
 .t-bar .rv-fin { position: absolute; top: -5px; bottom: -5px; width: 4px; margin-left: -2px; z-index: 1; pointer-events: none; background: repeating-linear-gradient(#f2efe6 0 3px, #14110d 3px 6px); border-radius: 1px; }
+/* ---- when the controls do not fit (js/hud.js `fit`): every gear and gadget key is shown, in as many rows as it takes, so
+   on a short screen with everything open the stacks can need more height than there is. Rather than let them run into
+   each other, the driving screen tightens in steps until they fit: 1 smaller keys and messages, 2 lower pedals, pad, rig
+   controls and shifter (the sizes a phone on its side always has), 3 the keys run the full width left over. Nothing is
+   hidden and no key goes under 28 px. */
+#hud[data-tight] .actions, #hud[data-tight] .gadgets { gap: 3px; } #hud[data-tight] .gadgets { padding: 3px; }
+#hud[data-tight] .actions .key, #hud[data-tight] .gadgets .key { min-height: 30px; padding: 3px 6px; font-size: 12px; letter-spacing: .02em; }
+#hud[data-tight] .hint { font-size: 12px; padding: 3px 8px; } #hud[data-tight] .banner { padding: 3px 10px 4px; } #hud[data-tight] .banner b { font-size: 15px; } #hud[data-tight] .banner span { font-size: 10px; }
+#hud[data-tight] .racelamps { padding: 4px 10px 4px 8px; gap: 6px; } #hud[data-tight] .racelamps i { width: 18px; height: 18px; }
+#hud[data-tight] .hud-msg { gap: 3px; }
+#hud:is([data-tight="2"], [data-tight="3"]) .dash { grid-template-rows: 50px 38px; gap: 3px; padding: 3px; }
+#hud:is([data-tight="2"], [data-tight="3"]) .pedal { height: 76px; } #hud:is([data-tight="2"], [data-tight="3"]) .pedal.gas { height: 92px; }
+#hud:is([data-tight="2"], [data-tight="3"]) .steer { --k: 54px; height: 70px; } #hud:is([data-tight="2"], [data-tight="3"]) .steer i { width: 54px; height: 54px; margin: -27px; }
+#hud:is([data-tight="2"], [data-tight="3"]) .shifter { padding: 4px 6px; } #hud:is([data-tight="2"], [data-tight="3"]) .shifter.gate .sh-plate { --mid: 14px; grid-template-rows: 28px 14px 28px; } #hud:is([data-tight="2"], [data-tight="3"]) .shifter.lever { grid-template-rows: 28px 22px 28px; }
+#hud:is([data-tight="2"], [data-tight="3"]) .nosb { width: 50px; height: 50px; }
+#hud:is([data-tight="2"], [data-tight="3"]) :is(.shifter, .nosb, .gadgets, .actions, .dash, .dash-show, .steer, .pedals) { margin-top: 3px; } #hud:is([data-tight="2"], [data-tight="3"]) :is(.hud-l, .hud-r) { gap: 3px; }
+#hud[data-tight="3"] .actions, #hud[data-tight="3"] .gadgets { max-width: none; } #hud[data-tight="3"] .actions .key, #hud[data-tight="3"] .gadgets .key { min-height: 28px; padding: 2px 5px; }
+@media (min-width: 700px) and (min-height: 521px) { #hud:is([data-tight="2"], [data-tight="3"]) .dash { grid-template-rows: 66px 50px; } #hud:is([data-tight="2"], [data-tight="3"]) .pedal { height: 100px; } #hud:is([data-tight="2"], [data-tight="3"]) .pedal.gas { height: 120px; } #hud[data-tight] .actions .key, #hud[data-tight] .gadgets .key { min-height: 34px; padding: 5px 8px; font-size: 13px; } }
+/* a phone on its side is already at the low sizes: its second step takes a little more off the rig controls and the pad, and
+   its third narrows the rig controls so the keys get more of the width */
+@media (orientation: landscape) and (max-height: 520px) {
+  #hud:is([data-tight="2"], [data-tight="3"]) .dash { grid-template-rows: 44px 34px; gap: 2px; padding: 2px; } #hud:is([data-tight="2"], [data-tight="3"]) .steer { --k: 48px; height: 60px; } #hud:is([data-tight="2"], [data-tight="3"]) .steer i { width: 48px; height: 48px; margin: -24px; }
+  #hud:is([data-tight="2"], [data-tight="3"]) .pedal { height: 68px; } #hud:is([data-tight="2"], [data-tight="3"]) .pedal.gas { height: 82px; }
+  #hud:is([data-tight="2"], [data-tight="3"]) .hud-msg { max-width: 46%; }
+  #hud[data-tight="3"] .dash { width: min(340px, 40cqw); }
+}

@@ -22,6 +22,14 @@ const SCENES = [
   ["drag", "?trail=k3&rig=porsche-gt3-rs&gear=nitrous"],
   ["playground", "?trail=p1&rig=jeep-wrangler-jl&gear=nitrous,thrusters,winch"],
   ["track", "?trail=k1&rig=porsche-gt3-rs&gear=nitrous"],
+  // Monaco: a lap on your own (lap times, sector names), and a race (the start lights, your place, rivals on the bar)
+  ["monaco", "?trail=k5&rig=porsche-gt3-rs&gear=nitrous,thrusters"],
+  ["monaco-race", "?trail=k5&mode=race&rig=porsche-gt3-rs&gear=nitrous"],
+  ["monaco-f1", "?trail=k5&mode=race&rig=red-bull-rb1&gear=nitrous,thrusters"],
+  ["arena", "?trail=k4&rig=grave-digger&gear=nitrous"],
+  ["raceday", "?trail=k7&rig=audi-quattro-s1&gear=nitrous"],
+  ["city", "?trail=k20&rig=jeep-wrangler-jl&gear=nitrous,winch"],
+  ["jobs", "?trail=t34&mode=jobs&rig=jeep-wrangler-jl&gear=winch,tow-strap,nitrous"],
 ];
 // [name, width, height, touch, safe areas: top right bottom left]
 const VIEWS = [
@@ -39,7 +47,7 @@ const VIEWS = [
   ["desktop", 1280, 720, false, [0, 0, 0, 0]],
   ["desktop-small", 1024, 640, false, [0, 0, 0, 0]],
 ];
-const filter = process.argv[2] || "", SHOTS = process.env.SHOTS || "";
+const filter = process.argv[2] || "", SHOTS = process.env.SHOTS || "", NOFONT = process.env.FONTS === "off";
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 const s = await serve();
 const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
@@ -56,8 +64,13 @@ const measure = (st) => {
   hud.hint.textContent = "Manual: touch a gear on the gate, the middle for neutral."; hud.hint.style.transition = "none"; hud.hint.classList.toggle("show", !!st.say);
   hud.banner.innerHTML = "<b>Hell's Gate conquered</b><span>Clean, no reset</span>"; hud.banner.classList.toggle("show", !!st.say); hud.banner.style.animation = "none";
   for (const e of root.querySelectorAll(".dragtree")) { e.hidden = !st.extra; e.parentNode.classList.toggle("lit", !!st.extra); }      // the start lights, as during a run
+  // the start lights of a race, and the freestyle arena's score bar and trick call, as during a run
+  for (const e of root.querySelectorAll(".racelamps")) e.hidden = !st.extra;
+  for (const e of root.querySelectorAll(".arenabar")) e.classList.toggle("live", !!st.extra);
+  for (const e of root.querySelectorAll(".arenacall")) { if (st.extra && !e.firstChild) e.innerHTML = "<b>Backflip</b><span>+2,400</span>"; e.style.animation = "none"; e.style.opacity = st.extra ? 1 : 0; }
   hud.frame(0); hud.sync();
   if (hud.act.pull) hud.act.pull.hidden = hud.act.dbl.hidden = !st.extra; hud.act.retry.hidden = !st.extra; hud.again.hidden = !st.extra;
+  hud.fit(true);      // the screen tightens itself when everything does not fit (js/hud.js)
   const W = innerWidth, H = innerHeight, boxes = [];
   const name = e => (e.className && String(e.className).split(" ").filter(c => !/^(panel|key|key-small|show|red|lim|gate|lever|bound)$/.test(c))[0]) || e.tagName.toLowerCase();
   const add = (e, as) => { const cs = getComputedStyle(e); if (cs.display === "none" || cs.visibility === "hidden" || e.hidden) return; const r = e.getBoundingClientRect(); if (r.width < 2 || r.height < 2) return;
@@ -68,6 +81,8 @@ const measure = (st) => {
   } };
   walk(root);
   const out = [];
+  // tightening may not make a key too small to hit
+  for (const k of root.querySelectorAll(".actions .key, .gadgets .key")) { if (k.hidden || !k.offsetParent) continue; const h = k.getBoundingClientRect().height; if (h < 27.5) { out.push("key under 28 px tall"); break; } }
   for (const b of boxes) { if (b.x0 < -1 || b.y0 < -1 || b.x1 > W + 1 || b.y1 > H + 1) out.push(b.n + " off screen " + [b.x0, b.y0, b.x1, b.y1].map(Math.round).join(",")); }
   // a control must also take the touch at its own middle: nothing see-through may lie over it
   for (const b of boxes) { if (b.soft) continue; const t = document.elementFromPoint((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2); if (!t || !(b.e === t || b.e.contains(t))) out.push(b.n + " covered by " + (t ? name(t) : "nothing")); }
@@ -89,6 +104,7 @@ for (const touch of [true, false]) {
   for (const [scene, q] of SCENES) {
     if (filter && !scene.includes(filter) && !VIEWS.some(v => v[0] === filter)) continue;
     const page = await ctx.newPage(); const errs = [];
+    if (NOFONT) await page.route(/fonts\.(googleapis|gstatic)\.com|vendor\/fonts\//, r => r.abort());      // the web fonts did not arrive: wider fallback letters
     page.on("pageerror", e => errs.push(e.message));
     await page.goto(s.url + q + "&hook=1");
     await page.waitForFunction(() => window.__rh && window.__rh.game && window.__rh.game.running, null, { timeout: 120000 });

@@ -193,6 +193,7 @@ export class Hud {
     this.root.classList.toggle("dash-off", !on); g.settings.hideDash = !on; if (g.app && g.app.persist) g.app.persist();
   }
   frame(dt) {
+    if ((this._fitN = (this._fitN || 0) + 1) % 6 === 0) this.fit();
     { const v = this.g.veh; const a = v.kit.swayAuto || v.kit.rlAuto ? (v.sway ? 1 : 0) + (v.rearLock ? 2 : 0) : 0; if (a !== (this._autoLamps || 0)) { this._autoLamps = a; this.dash.sync(); } }      // the AUTO sway lamp follows the suspension
     this.shifter.frame();
     // Nitrous key: the ring drains while the shot burns, then fills over the minute's wait with the seconds left under
@@ -241,6 +242,27 @@ export class Hud {
     this.axF.classList.toggle("on", v.frontLock); this.axR.classList.toggle("on", v.rearLock);
     const sf = v.wheels.find(w => w.contact); this.ground.textContent = sf ? SURFACES[sf.surf].name + (v.wade > 0.15 ? " · water " + Math.round(v.wade * (km ? 100 : 39.4)) + (km ? " cm" : " in") : "") : "Airborne";
     if (this.hintT > 0) { this.hintT -= dt; if (this.hintT <= 0) this.hint.classList.remove("show"); }
+  }
+  // Keep the controls off each other when there is not the room for all of them at full size. Every gear and gadget key
+  // is shown, in as many rows as it takes, so a short screen with everything open can ask for more height than it has.
+  // This tries the driving screen at full size, then tightened one step at a time (css/app.css, "when the controls do not
+  // fit"), and keeps the first that fits. It runs again only when something that changes the layout has changed.
+  fit(force) {
+    const r = this.root; if (r.hidden || !this.msg) return;
+    let open = 0; for (const m of this.msg.children) if (!m.hidden && (m === this.hint ? m.classList.contains("show") && m.textContent.length : m.offsetWidth)) open += m === this.hint ? m.textContent.length : 1000;
+    const pan = this.right.querySelector(".gadgets"), sig = innerWidth + "x" + innerHeight + r.className + this.acts.querySelectorAll(".key:not([hidden])").length + (pan && !pan.hidden ? "g" : "") + open;
+    if (!force && sig === this._sig) return; this._sig = sig;
+    for (let t = 0; t <= 3; t++) { if (t) r.dataset.tight = t; else delete r.dataset.tight; if (this._fits()) break; }
+  }
+  _fits() {
+    const r = this.root, hit = (a, b) => a.width > 0 && b.width > 0 && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+    // an upright phone: full rows under the top row, with a row of free view between them. No free row, no fit.
+    if (getComputedStyle(this.left).display === "contents") return parseFloat(getComputedStyle(r).gridTemplateRows.split(" ")[1]) >= 1;
+    // otherwise two stacks: neither may reach the top row or the other, and no message may lie on one
+    const top = this.top.getBoundingClientRect(), l = this.left.getBoundingClientRect(), rt = this.right.getBoundingClientRect();
+    if ((l.height > 0 && l.top < top.bottom + 2) || (rt.height > 0 && rt.top < top.bottom + 2) || hit(l, rt)) return false;
+    for (const m of this.msg.children) { if (m.hidden || (m === this.hint && !m.classList.contains("show"))) continue; const b = m.getBoundingClientRect(); if (hit(b, l) || hit(b, rt)) return false; }
+    return true;
   }
   say(text, secs = 4) {
     if (!text) return;
