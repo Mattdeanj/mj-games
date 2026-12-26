@@ -75,5 +75,17 @@ try {
   assert.ok(!asked.some((f) => f.includes("trail.bin")), "a saved trail was downloaded again");
   assert.deepEqual(await page.evaluate(() => caches.keys()), ["mj-files"]); console.log("ok   from the first worker: new files within the first opening, saved trails kept");
   await page.reload(); await page.waitForTimeout(800); assert.equal(page.loads, 3, "it keeps opening itself again");
+  // The same phone, but the game is shut before the new worker has saved anything, and then there is no connection:
+  // what the first worker saved still opens.
+  {
+    await second.close(); const third = await browser.newContext(), open3 = async (quiet) => { const p3 = await third.newPage(); if (quiet) await p3.addInitScript(() => Object.defineProperty(navigator.serviceWorker, "ready", { get: () => new Promise(() => {}) })); await p3.goto(at); return p3; };
+    write(RH + "models/truck.glb", "old truck"); const made = fs.readFileSync(path.join(site, "offline-sw.js"), "utf8");
+    write("offline-sw.js", `const C = 'mj-offline-1'; self.addEventListener('install', () => self.skipWaiting()); self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+      self.addEventListener('fetch', (e) => { const u = new URL(e.request.url), p = u.pathname.endsWith('/') ? u.pathname + 'index.html' : u.pathname; if (/rig-hero/.test(p)) e.respondWith((async () => { const c = await caches.open(C), hit = await c.match(p); if (hit) return hit; const r = await fetch(e.request); await c.put(p, r.clone()); return r; })()); });`);
+    let p3 = await open3(); await p3.evaluate(async () => { while (!navigator.serviceWorker.controller) await new Promise((ok) => setTimeout(ok, 50)); }); await read(p3, "models/truck.glb"); await read(p3, "data/trail.bin"); await p3.close(); p3 = await open3(); await p3.close();      // (and once more, so the page itself is among what it saved)
+    write("offline-sw.js", made + "\n// again"); p3 = await open3(true); await p3.waitForTimeout(2500); assert.ok((await p3.evaluate(() => caches.keys())).includes("mj-offline-1")); await p3.close();
+    online = false; p3 = await open3(true); assert.equal(await read(p3, "data/trail.bin"), "trail"); assert.equal(await read(p3, "models/truck.glb"), "old truck");
+    online = true; console.log("ok   from the first worker, shut before anything was saved, then no connection: its saved files still open");
+  }
   console.log("Offline update check passed.");
 } finally { await browser.close(); server.closeAllConnections(); server.close(); fs.rmSync(site, { recursive: true, force: true }); }

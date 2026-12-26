@@ -47,6 +47,11 @@ const list = () => (listNow ||= withTimeout(freshList(), TIMEOUT_MS).catch(saved
 // the worker before it, with its older files, stayed in charge for several openings, as closing the game cut that short.)
 const olderCaches = async () => (await caches.keys()).filter((name) => name.startsWith('mj-offline-'));      // the first worker's: a whole copy for each version
 
+async function firstWorkers(path) {
+  for (const name of await olderCaches()) { const hit = await (await caches.open(name)).match(path); if (hit) return hit; }
+  return null;
+}
+
 let upgraded = false;      // looked at before taking over: a page may ask for `fill`, which clears those copies, ahead of `activate`
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => { upgraded = (await olderCaches()).length > 0; await freshList(); await self.skipWaiting(); })());
@@ -57,7 +62,12 @@ self.addEventListener('activate', (event) => {
     await self.clients.claim();
     // A driving game just opened under the first worker has its older models on screen: open it again, this once.
     // (Not waited for: a page opening waits for this worker to be ready.)
-    if (upgraded) for (const client of await self.clients.matchAll({ type: 'window' })) {
+    // (Once for a device, noted in the store: those copies can outlast this worker's version if saving keeps being cut short,
+    // and a later update must not open a game again in the middle of a drive.)
+    const store = await caches.open(STORE), ONCE = '/offline-reopened';
+    if (!upgraded || await store.match(ONCE)) return;
+    await store.put(ONCE, new Response('1'));
+    for (const client of await self.clients.matchAll({ type: 'window' })) {
       if (new URL(client.url).pathname.startsWith('/client/games/rig-hero/')) client.navigate(client.url).catch(() => {});
     }
   })());
@@ -93,7 +103,7 @@ async function fillUp() {
   for (const name of await olderCaches()) await caches.delete(name);
   for (const request of await store.keys()) {
     const url = new URL(request.url);
-    if (url.pathname !== LIST && files[url.pathname] !== url.searchParams.get('print')) await store.delete(request);
+    if (url.pathname !== LIST && url.pathname !== '/offline-reopened' && files[url.pathname] !== url.searchParams.get('print')) await store.delete(request);
   }
 }
 self.addEventListener('message', (event) => { if (event.data === 'fill') event.waitUntil(fill()); });      // each page asks as it opens (tools/vercel-build.mjs)
@@ -119,8 +129,12 @@ self.addEventListener('fetch', (event) => {
       return response;
     } catch (error) {
       if (older) return older;
+      // No connection, and this worker has not saved it yet: what the first worker saved is still there until `fill` has
+      // been through it, so the game opens with no connection in between as it did before.
+      const first = await firstWorkers(path);
+      if (first) return first;
       if (request.mode === 'navigate') {
-        const home = await store.match('/index.html', { ignoreSearch: true });
+        const home = await store.match('/index.html', { ignoreSearch: true }) || await firstWorkers('/index.html');
         if (home) return home;
       }
       throw error;

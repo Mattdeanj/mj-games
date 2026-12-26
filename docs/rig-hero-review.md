@@ -190,3 +190,29 @@ Left, for the owner to know:
 - That first update deletes what the old worker saved, trails driven before included: each is downloaded again the
   next time it is driven. Later updates keep them.
 - Not tried: a real iPhone, Safari's engine (the test browser here is Chrome's).
+
+## 2026-12-26, fifth review: the offline worker takes over at once (`34eb729b`, PR 60)
+
+After PR 57 went live the owner still saw the old Grave Digger: the new worker saved 27 MB before taking over, so the
+first worker stayed in charge for several openings. PR 60: the worker takes over at once, opens a Rig Hero page again
+once if the first worker's copies are on the device, saves files afterwards when a page sends `fill`, carries over the
+first worker's files whose fingerprint matches, and clears its caches only when everything is saved.
+
+Tried on a small made-up site from each state a device can be in (the first worker, copied from the site before PR 57;
+PR 57's worker; this one): the update shows in the first opening; from the first worker the page opens again exactly
+once and not on later updates; from the other two never; with no connection afterwards the new files open; a later
+update shows at once. One trap in testing: a request left hanging holds Chrome's cache lock on that address for 20 s,
+so a hang of a minute in a test makes the next opening look stale.
+
+Fixed:
+- **No connection before the saving had finished: the game did not open.** Once this worker is in charge it answered
+  only from its own store. A phone that took the update, was shut within seconds and then had no signal (the drive to a
+  trailhead) had every file in the first worker's cache and none in the new store. With no connection the worker now
+  falls back to the first worker's saved file, and for a page to its saved page. Only then: online, nothing old is
+  served. The check has the case; it fails on the worker as it was.
+- The one-time reopening is noted on the device (`/offline-reopened` in the store). It was tied to the first worker's
+  caches still being there, and those stay until a saving pass finishes without a failure: on a poor connection a later
+  update could have opened the game again in the middle of a drive.
+
+Left: the reopening comes a second or two after the first opening following this update, so a tap in that moment is
+lost, once. Not tried: a real iPhone, Safari's engine.
