@@ -829,7 +829,7 @@ def bake(tid):
         if not biome["slickrock"]:
             # a graded two-track where the map data is coarse: flatten the tread across its width
             if ok.mean() <= 0.5:
-                h = h - (h - ndimage.gaussian_filter(h, 2.2)) * tread * ~bz
+                h = h - (h - ndimage.gaussian_filter(np.pad(h, 9, mode="reflect", reflect_type="odd"), 2.2)[9:-9, 9:-9]) * tread * ~bz      # (the ground carried on at its own slope past the tile's edge: mirrored, a slope had a crease there and the road a jolt every 128 m)
         veg = np.clip((nd - biome["veg0"]) / (biome["veg1"] - biome["veg0"]), 0, 1) * smooth(4.0, 9.0, d)
         if road and T.get("treeline"):
             # above the tree line the mountain is grass and rock: no forest, and green where the satellite sees growth

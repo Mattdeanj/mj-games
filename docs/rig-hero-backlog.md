@@ -48,8 +48,10 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 - [x] 60 of 140 obstacles resized so their ratings are true, and the line at 113 switchbacks: the owner said yes, done 2026-12-25, see
   "Why obstacle grades flipped, and the ratings made true" in `docs/rig-hero.md`.
 - [x] Pavement with a jolt every 128 m and 2 cm steps all along it: done 2026-12-25 (run 29), see "Even pavement" in `docs/rig-hero.md`.
-- [ ] Once PR 36 is on main (it changes the same line): in `bake.py`, blur the tread of coarse ground on
-      `np.pad(h, 9, mode="reflect", reflect_type="odd")` and cut the 9 off again, so new bakes have no jolts at tile edges.
+- [x] New bakes of coarse ground without a jolt at tile edges (`bake.py`): done 2026-12-26 (run 40), see "Even pavement" in `docs/rig-hero.md`.
+- [ ] The Unimog, driven by the race driver, tips over at 2 mph in Hornet Crack (t17, 830 to 847 m), rated 2: it rides up one wall of the
+      notch, backs off and takes the same wall again. A G 63 and a Wrangler keep to 16 degrees there. The Humvee does the same once in
+      Stagecoach Waterfall (t22, rated 5). Try: the driver steers off the high wall once the lean passes about 25 degrees.
 - [x] Hints for a stuck rig, tested by following them: done 2026-12-25 (run 23), see "Hints that get you out" in `docs/rig-hero.md`.
 - [x] Second half of the check on PR 33's physics (phone time, handbrake turns, every trail end to end), and full throttle digging in on mud
       and snow: done 2026-12-25 (run 22), see "Full throttle in mud, sand and snow" in `docs/rig-hero.md`.
@@ -137,3 +139,7 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 - 2026-12-25 22:01 Denver, run 37: the convoy rig in city traffic. Sent ahead through Salt Lake City it ran into something 17 times in four minutes (29 mph lost at worst), now 0; behind you in Boston 7, now 3 small ones. City cars brake for it too. New `tests/city-convoy.mjs`. Also passed: convoy (the four default trails' rates unchanged), recovery-jobs, mechanics, syntax, tsc.
 - 2026-12-25 23:16 Denver, run 38: race rivals in the two cities. They drove through city cars and buildings: three rivals spent 7 to 11 s inside cars over 1.5 km in Salt Lake City, 1.5 s in Boston. Now none, at any level, with no knock over 10 mph on Easy, one or two on Medium and Hard (for three rivals together). New `tests/city-race.mjs`. Also passed: race k5 and k6, race-ui, city-convoy, mechanics, syntax, types. race t10 fails with and without this change on this branch; PR 44 fixes it.
 - 2026-12-26 00:29 Denver, run 39: reverse and hill hold. A Wrangler did 68 mph backwards after six seconds, and full lock at 20 mph backwards swung nearly every rig right round; now 36 mph at most and the tail stays within 25 degrees on asphalt, gravel and snow. Feet off on a 30% climb it rolled back 24 m in five seconds; now 2 cm. New `tests/reverse.mjs` (every rig). Also passed: obstacles on all 23 trails, convoy, city-convoy, release, terrain-modes, smooth-road, road-grip, hairpins, playground, arena, wheels-ground, mechanics, recovery-jobs, thumb, gamepad, race-ui, race k5, all-trails t34, syntax, types.
+- 2026-12-26 01:06 Denver, run 40: a measuring run, nothing in the game changed. Braking and launching with one side on gravel, side slopes to
+  45%, stopping distances, holding 10 to 50 mph with a shaky thumb (13 rigs, within about 1 mph on dirt and asphalt) and off-road rigs raced alone over 900 m of
+  ten trails: sound, but for a Unimog tipping in Hornet Crack and a Humvee once on Stagecoach Waterfall (new item above). Shipped: `bake.py`
+  no longer leaves a step at tile edges (made-up ground at 20% grade: 60 cm between tiles before, 0 now). No real trail was baked again.

@@ -2688,7 +2688,7 @@ With both fixed, 9 of the 10 fives checked go on locked 35s in at least one of s
 easier than their rating. The ratings were made true by height alone: 51 of 140 obstacles taller, 9 lower, by a tenth in the
 middle. 20 ratings changed (five up, fifteen down), 10 obstacles are fives, and all 140 hold (`tests/obstacles.mjs`).
 Shipped with it: `tools/rig-hero/hairpin-line.mjs` moves the trail's line onto the turning pad at 113 switchbacks, where the
-mapped line cut across the inside. After a new bake the order is hairpin-line, seam-fix (no lidar), shelves, obstacles-grade.
+mapped line cut across the inside. After a new bake the order is hairpin-line, shelves, obstacles-grade.
 
 ## Even pavement (`World._roadTile`, `World._evenTile`; hourly run 29, 2026-12-25)
 
@@ -2704,8 +2704,9 @@ on a road that should be smooth, and cars left it in bends they have the grip fo
   edges. `_evenTile` finds the evenest ground that would have been stored as the same numbers (never more than 1 cm off),
   on every paved place, the cities too. About 3 ms a tile, inside the loader's time slices. Trails are not touched.
 - `tools/rig-hero/seam-fix.py` takes the same jolts out of a baked trail; run once, on t24 (12 m either side of an
-  obstacle left alone, and all three still hold their grade). A new bake of a trail without lidar needs it too, until the
-  line in `bake.py` is changed (see the backlog).
+  obstacle left alone, and all three still hold their grade). `bake.py` itself was mended on 2026-12-26
+  (run 40): it carries the ground on at its own slope past the tile's edge before the blur, so a new bake should not need this tool.
+  Tried on made-up ground only (steps of 13 to 113 cm between tiles, now 0); check the first real bake with `tests/smooth-road.mjs`.
 
 | | before | now |
 |---|---|---|
