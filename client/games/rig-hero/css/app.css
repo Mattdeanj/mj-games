@@ -569,6 +569,8 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
   /* a short screen (the game inside the Claude app): a lower gate, and lower keys so that every row of them fits */
   @media (max-height: 700px) { .touch .actions, .touch .gadgets { gap: 3px; } .touch .actions .key, .touch .gadgets .key { min-height: 29px; padding: 3px 6px; font-size: 12px; } .touch .shifter, .touch .nosb, .touch .gadgets, .touch .actions, .touch .dash, .touch .dash-show, .touch .steer, .touch .pedals { margin-top: 4px; }
     .shifter.gate .sh-plate { --mid: 16px; grid-template-rows: 30px 16px 30px; } .shifter.lever { grid-template-rows: 36px 26px 36px; } }
+  /* shorter still (a small phone, or the Claude app's toolbar): with every gear key and gadget showing there is one more row of keys than fits */
+  @media (max-height: 680px) { .touch .actions .key, .touch .gadgets .key { min-height: 26px; padding: 2px 5px; } .touch .actions, .touch .gadgets { gap: 2px; } }
   /* the drag strip: the distance keys and Menu, then the clock and the gauges */
   .touch.is-drag .hud-top .stats { order: 5; margin-left: 0; } .touch.is-drag .hud-msg { order: 7; flex-basis: 100%; } .touch.is-drag .pause { margin-left: auto; } .touch .dragbar .key { min-width: 40px; }
 }
@@ -670,3 +672,10 @@ body.pad #menu :focus, body.pad #sheet :focus { outline: 3px solid var(--amber);
 .t-bar .rv { position: absolute; top: 50%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; border: 1.5px solid #14110d; z-index: 4; pointer-events: none; }
 .t-bar .rv[hidden], .t-bar .rv-fin[hidden] { display: none; }
 .t-bar .rv-fin { position: absolute; top: -5px; bottom: -5px; width: 4px; margin-left: -2px; z-index: 1; pointer-events: none; background: repeating-linear-gradient(#f2efe6 0 3px, #14110d 3px 6px); border-radius: 1px; }
+/* Road and track: the anti-lock lamp in the middle of the tyre readout, and the traction control key's Sport state */
+.tires .abs { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 1px 3px; border-radius: 3px; font: 800 9px/1.1 inherit; font-family: inherit; letter-spacing: .04em; color: #1a1408; background: var(--amber); box-shadow: 0 0 8px var(--amber); opacity: 0; pointer-events: none; z-index: 2; }
+.tires .abs.on { opacity: 1; animation: abs-blink .22s steps(2, jump-none) infinite; }
+@keyframes abs-blink { from { opacity: 1; } to { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .tires .abs.on { animation: none; } }
+.touch .tires .abs { font-size: 8px; padding: 1px 2px; }
+.actions .key.half[aria-pressed="true"] { background: var(--panel); color: var(--amber); box-shadow: inset 0 0 0 1px var(--amber); }

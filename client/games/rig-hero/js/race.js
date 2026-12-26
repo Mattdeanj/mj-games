@@ -84,7 +84,10 @@ export class Race {
     return false;
   }
   // Held on the brakes until the green.
-  hold(inp) { return this.state === "lights" || this.state === "grid" ? Object.assign({}, inp, { drive: 0, brake: 1, reverse: false, handbrake: true }) : inp; }
+  // (The gas still reaches the rig: with launch control on it sits on its launch revs and goes on the green; with it off
+  // the front brakes hold it and the rear tyres spin, a burnout on the grid.)
+  get holding() { return this.state === "lights" || this.state === "grid"; }
+  hold(inp) { if (!this.holding) return inp; const gas = inp.reverse ? 0 : Math.max(0, inp.drive); return Object.assign({}, inp, { drive: gas, brake: 1, reverse: false, handbrake: gas < 0.5 }); }
 
   // ---------------------------------------------------------------- running
   // Each physics step, after the player's rig has moved.

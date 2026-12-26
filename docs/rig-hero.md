@@ -572,7 +572,7 @@ The owner wants no breaks or damage, so no card may depend on something failing.
 - Supercharger and engine swaps (2026-12-24, Matt: "turn the V8 swap into just a supercharger", an engine swap option below the lift with the stock engine "lined up wherever it does in that lineup for horsepower, similar to what you do with the tires").
   - The card keeps its id `v8-swap` (saves, rooms, art) but is now the Supercharger: the rig keeps its own engine and voice and gains a blower (same owner's rule for power: double under 300 hp, a third more otherwise, judged on the engine fitted). It does nothing on electric motors, and shows no blower there. My choice, not asked: before, the card also added power to electric rigs.
   - A swap brings its own gearbox (Matt: "when you do an engine swap, the gearbox should come with it"): `box` on each entry of `SWAPS` (Cummins 6-speed manual, 392 8-speed automatic, AMG 7-speed automatic, Quattro 6-speed manual, Predator 7-speed twin-clutch, F1 7-speed sequential, 2JZ 6-speed manual, Roadster one gear).
-  - `SWAPS` in `js/rigs.js`: Cummins 5.9 (325 hp), 392 HEMI (470), AMG 6.3 (518), Quattro five (540), Ford Predator (760), Cosworth F1 V10 (915), 1,000 hp 2JZ, Tesla Roadster motors (1,341 hp, 1,033 lb-ft: the Roadster rig's own figures; Matt: it "should say Tesla Roadster and be however much horsepower that is"; first built as a 1,020 hp tri-motor under the id `tesla-tri`, which still resolves). Matt named all but the Cummins and the V10, which are my suggestions. Figures are from memory. A rig that has one of these from the factory (Wrangler, Quattro, RB1) shows it as Stock and is not offered it twice.
+  - `SWAPS` in `js/rigs.js`: Cummins 5.9 (325 hp), 392 HEMI (470), AMG 63 (the 4.0 L twin-turbo, 577, the G 63's own; it was the 6.2 L M156 until the owner corrected it, and he wants it still called AMG 63), Quattro five (540), Ford Predator (760), Cosworth F1 V10 (915), 1,000 hp 2JZ, Tesla Roadster motors (1,341 hp, 1,033 lb-ft: the Roadster rig's own figures; Matt: it "should say Tesla Roadster and be however much horsepower that is"; first built as a 1,020 hp tri-motor under the id `tesla-tri`, which still resolves). Matt named all but the Cummins and the V10, which are my suggestions. Figures are from memory. A rig that has one of these from the factory (Wrangler, Quattro, RB1) shows it as Stock and is not offered it twice.
   - The pick is saved per rig in `save.fit[rig].engine` and travels as the gear id `eng-<swap id>` (like `tire-` and `lift-`). `engineOf` returns the swapped engine (`swap`, `hp`, `lbft`, `voice`); `Vehicle` takes its power, scales torque by lb-ft, and sets `veh.ev` from the engine, not the rig (gears, top speed in low range, the D readout, exhaust flames all follow `veh.ev`). Going between electric and fuel also changes the gearing by a factor of two (single tall gear against a short first), my estimate.
   - Garage: `engineChoices(rig)` feeds a third scale under Lift, in order of horsepower, three keys to a row on a phone.
 - Steering pad: the knob runs the whole track (end of track = full lock). A locked axle caps the steering (`LOCK_STEER` in `js/physics.js`: front 0.7, rear 0.86 of full lock, multiplied when both; `veh.steerLimit()`), and the pad shows it as hatched red stops at both ends. This is on top of `LOCK_SCRUB`. 0.62 for the front failed three obstacles.
@@ -2791,8 +2791,9 @@ left alone, and a rig with its own gear cards and mods for each rival and for th
   game's physics steps. Rigs that touch push each other apart (`shove`); there is no damage. The finish is a gate: the
   end of the trail, or for Short and Medium just past the first or third obstacle (a mile or three where there are
   none), `raceEnd`. The clock line shows the place and the distance left, rivals are dots on the progress bar.
-- **Back to trail in a race** costs real seconds standing still (`RESET_HOLD` 10; a third call at the same spot sets
-  the rig down past it for `SPOT_HOLD` 25) for the player and the computer alike, in place of the 30 seconds on the
+- **Back to trail in a race** costs only the ground lost (`RESET_HOLD` was 10 seconds standing still; the owner asked
+  for it to go, 2026-12-25, so it is 0; a third call at the same spot still sets the rig down past it and holds it for
+  `SPOT_HOLD` 25) for the player and the computer alike, in place of the 30 seconds on the
   clock. A rival is put back when it is on its side, far off the trail, or has made no ground for `GIVE_UP` seconds.
   The player's Skip still works; a skipped race is shown as not counted and leaves no best. Change rig is off.
 - **The driver** (`RaceDriver`) reads the ground across the trail and picks a line like the test driver, then sets its
@@ -2875,6 +2876,61 @@ Full lock let go, seconds until the turn is two thirds gone:
 | Wrangler, after | 0.6 | 0.6 | 0.6 |
 
 `node tests/release.mjs` checks every vehicle.
+
+## Road, track and rally physics (`js/road.js`, `js/physics.js`, 2026-12-25)
+
+The owner asked what the driving model had neglected on pavement, on a track and on a rally stage, and picked from the
+list. The rule for all of it: nothing changes at a crawl. Each effect is scaled by `fastK` (0 below 8 m/s, 1
+from 14 m/s: `ROAD`, 18 to 31 mph), or works only on pavement, or only on the road cars, so the obstacles are graded on
+the rig they always were. `ROAD` is deliberately above the road manners' own fade (`AID_FROM` 4 to `AID_FULL` 10 m/s):
+with the new effects on that lower fade, three of the 140 obstacle grades moved (load sensitivity and the per-rig
+brakes reach a rig running at an obstacle at 10 to 20 mph), so after any change here run `tests/obstacles.mjs` on
+every trail. Check: `node tests/track.mjs` ("Track physics check passed."), which
+prints what each rig does and fails if it leaves its band (`node tests/track.mjs corner|stop|upset|drift|launch|cars`
+for one part; `cars` times the road cars against the real ones, whose figures were written from memory, not looked up).
+
+- **Traction control key** (gear row, key 4): On, Sport, Off (`veh.aidMode` 0, 1, 2; kept in `settings.aids`). On is as
+  before. Sport lets the driven tyres turn about 5 mph faster than the road (`TC_SPORT`) and stability control waits for
+  a real slide (`ESC_SPORT`). Off: no traction control and no stability control. Rollover control (`ROLL_CUT`) is not on
+  the switch (the owner: "it should just stay on similar to ABS"). Anti-lock brakes are not
+  on the switch. On pavement, On now bites harder the faster the tyres spin (`TC_BITE_MOST`): a 1,000 hp car spun its
+  tyres for five seconds with the switch on.
+- **A spinning tyre** at speed grips against the way its tread slides (`SPIN_SLIDE`): more spin, less side grip, and
+  once the rig is sideways the same tyre pushes less and holds more. That is what lets a slide be held on the throttle.
+  Before, a spinning tyre had no side grip at all.
+- **Load sensitivity** (`LOAD_SENS`): a tyre loses 16% of its grip coefficient for each doubling of its load, and gains
+  as it unloads, with `LOAD_EVEN` given back all round so the skidpad figures hold. Weight moved by a bend, the brakes
+  or the throttle now costs grip, so height, track width and which axle carries the roll matter.
+- **Loose ground** (`berm` in `js/surfaces.js`): a tyre sliding sideways on gravel, dirt, sand or snow piles the surface
+  up against itself and grips up to a fifth more than one rolling straight; a locked one too (the handbrake). Sideways
+  is the quick way round a gravel bend.
+- **Brakes, each rig's own** (`BRAKE` in `js/road.js`): how hard they bite at the rig's own weight and tyre size, and
+  the front axle's share. A bigger tyre is a longer lever against the same brake. The pedal is shaped so a plain press
+  is the same 0.48 g in anything. At a crawl every rig keeps the strong brakes it had (a drum holds a parked rig).
+  Hard braking in a bend takes a quarter of the cornering share (`ABS_SHARE`), so trail braking moves the tail.
+  `veh.absOn` lights the ABS lamp in the tyre readout.
+- **Downforce is load**: it presses on the body at the point that shares it between the axles as the wings do
+  (`aeroF`), each corner carries its share on a stiff carrier (`AERO_GIVE`), thins with the air and falls in a wake.
+  The lock at speed grows for tyres with more than 1.1 g (`STEER_G_MU`), which a winged car needs to use it.
+- **All-wheel drive without a transfer case** (`SPLIT`): the Delta S4 sends 30:70 through a viscous centre, the ZR1X's
+  front motor fills in up to a third. A transfer case in 4H or 4L is locked, as before: the axles turn together and each
+  takes what its tyres hold. A rig built with rear-wheel drive now starts in 2H (`rearDrive`, `js/stock.js`).
+- **Launch control key** (gear row, key 5; on by default, `settings.launchOff`). Brake and gas together at a standstill
+  on firm level ground in high range: the engine sits where its torque peaks with its boost built, and when the brake
+  comes off it gets exactly what the tyres can take until 67 mph. On a race grid the gas can be held through the
+  lights. On the drag strip gas alone is a jumped start: the rig is put back on the line and the tree runs again
+  (`again` in `js/drag.js`; online the one who jumped sends a `drag` event with a third number 1 and everyone's lights run again), so a launch there is brake and gas, brake off on the green. Off: the same two feet are a burnout (front brakes hold, rear tyres spin) and nothing helps the start.
+  On rock, sand, mud and snow, in low range, on a slope or with trail control on, two feet do what they always did.
+- **Drafting** (`draftOf`): within 45 m behind another rig above 40 mph, up to 38% less drag and 25% less downforce.
+- **Rain on pavement** takes 15% of a treaded tyre's grip and 29% of a slick's, more in standing water at speed.
+- **Top speed follows the engine**: a rig's `vmax` scales with the cube root of its power, so an engine swap is not
+  held to the stock car's top speed. Wheelspin on pavement costs a fifth of the grip (`drop`, was 0.12).
+- **The Supra** carries the built 2JZ (1,000 hp, 800 lb-ft, one big turbo) as its own engine, on the owner's word.
+- `rearW` (rigs.js) puts a little more weight on the rear of the 911, ZR1X, DeLorean and buggy (52%; the real cars
+  carry about 60%, which made them slow to come straight on loose ground in `tests/release.mjs`).
+
+Not built, by the owner's choice: tyre temperature and wear, alignment, pavement tyre pressure.
+Not checked: how any of it feels by hand on a phone.
 
 ## The convoy rig on a road (`_road` in `js/convoy.js`; hourly run 36, 2026-12-25)
 
