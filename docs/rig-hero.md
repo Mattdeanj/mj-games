@@ -3353,7 +3353,7 @@ night, arena, the k5 lap and `tests/hud-overlap.mjs` (7,072 layouts, none overla
 | Straight at a tree or post, 80 to 140 mph at 20 frames a second: through it (12 tries at each speed) | 2 to 9 of 12 | 0 |
 | Hard's time lost in traffic, 10 starts: Transfăgărășan / Monaco / Pikes Peak | 5.4 / 2.3 / 5.6% | 2.1 / 2.3 / 6.0% |
 
-Checks: `tests/contact.mjs`, `tests/bumps.mjs`, `tests/race.mjs`. Rivals and the convoy rig still drive through trail trees themselves: `_trees` is for your rig only.
+Checks: `tests/contact.mjs`, `tests/bumps.mjs`, `tests/race.mjs`. (Trail trees stop them too since run 52, below.)
 - Free fall (owner, 2026-12-26): the steering all the way down (`FLY_CUT`) cuts the thrusters for as long as it is
   held (`man.cut`); short of that it is the held descent. Letting up lights them where the car now is: they stop the
   fall and hold that height. A fall that reaches the ground ends the flight there, as hard as it comes. Keys: Page
@@ -3365,3 +3365,16 @@ Checks: `tests/contact.mjs`, `tests/bumps.mjs`, `tests/race.mjs`. Rivals and the
   used to fire a short hiss four times a second. `Gadgets._thrust(k)` is one steady rush instead: low-passed noise, a
   breath of air above it and a low note under it, which rise and open with how hard the thrusters work and fall silent
   in a free fall. Nobody has listened to it in the game; a rendered sample went to the owner.
+
+## Nothing grows on the driven line (hourly run 52, 2026-12-26)
+
+Where trees grow comes from the baked ground, which is a metre or two out in places against the route: 62 trees on seven
+trails stood within 1.5 m of the line you are told to drive, some in the middle of it, and all of them are solid. `Forest`
+now asks `_onLine` for each plant: no bark within 2.6 m of the line (`CLEAR`) and no bush within 1.4 m (`CLEAR_LOW`). The
+line is kept by 4 m squares, so it costs next to nothing. A plant left out takes its random numbers all the same, so every
+other tree stands where it did.
+
+`trunks(v, world)` in `js/contact.js` is what a rig does at a tree, for yours, a race rival's (`Racer.step`) and the convoy
+rig's. Trees are known only on the squares drawn near you, so a rig out of your sight meets none.
+
+Check: `node tests/trail-trees.mjs` (all trails and roads at three graphics qualities, and a rival driven at a trunk).

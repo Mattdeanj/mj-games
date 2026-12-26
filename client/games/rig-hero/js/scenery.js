@@ -639,6 +639,7 @@ export function townTrees(time) {
   const kinds = ["palm", "oak", "stonepine"].map((k, i) => treePair(k, 11 + i*17));
   return { kinds, mat: swayMaterial(0.0035, time), depth: leafDepth() };
 }
+const CELL = (x, z) => Math.floor(x / 4) * 100003 + Math.floor(z / 4), CLEAR = 2.6, CLEAR_LOW = 1.4;      // m from the driven line to the bark of the nearest tree, and to the middle of a bush
 export class Forest {
   constructor(scene, world, quality = 1) {
     this.scene = scene; this.world = world; this.q = quality; this.tiles = new Map(); this.time = { value: 0 };
@@ -650,6 +651,7 @@ export class Forest {
     this.grass = DRY[world.meta.biome] ? [0.46, 0.36, 0.14] : [g[0] * 1.25, g[1] * 1.25, g[2] * 1.25];
     this.rock = pal.cls[ROCK].map(c => c * 0.85);
     world.trees = new Map();
+    this.line = new Map(); for (let i = 0; i < world.px.length; i++) { const k = CELL(world.px[i], world.pz[i]), a = this.line.get(k); if (a) a.push(i); else this.line.set(k, [i]); }      // the driven line, by 4 m squares
     this.onTrail = new Set(); for (let i = 0; i < world.px.length; i++) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) this.onTrail.add((Math.floor(world.px[i] / 3) + a) * 100003 + Math.floor(world.pz[i] / 3) + b);
   }
   _geo(type, v, low) {
@@ -658,6 +660,16 @@ export class Forest {
     const geo = buildPlant(type, v * 17 + 3, low);
     if (low && !SMALL[type]) matchCrown(geo, this._geo(type, v, false));
     return this.geo[key] = geo;
+  }
+  // Does the driven line run within r metres of here? (The baked picture of where things grow is a metre or two out in places,
+  // and stood trees in the middle of the trail.)
+  _onLine(x, z, r) {
+    const { px, pz } = this.world, n = px.length;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const L = this.line.get(CELL(x + a * 4, z + b * 4)); if (L) for (const i of L) {
+      const j = Math.min(n - 1, i + 1), ux = px[j] - px[i], uz = pz[j] - pz[i], t = Math.max(0, Math.min(1, ((x - px[i]) * ux + (z - pz[i]) * uz) / (ux * ux + uz * uz || 1)));
+      if (Math.hypot(x - px[i] - ux * t, z - pz[i] - uz * t) < r) return true;
+    } }
+    return false;
   }
   add(tile) {
     const w = this.world, NS = w.NS, N = w.NN, x0 = tile.tx * NS, z0 = tile.tz * NS, R = rnd((tile.tx * 7919) ^ (tile.tz * 104729) ^ 5);
@@ -672,6 +684,7 @@ export class Forest {
       const h = tile.h[j * N + i], sl = Math.abs(tile.h[j * N + Math.min(i + 1, N - 1)] - h) + Math.abs(tile.h[Math.min(j + 1, N - 1) * N + i] - h);
       if (sl > 0.8) continue;
       let acc = 0, k = 0; for (; k < this.mix.length - 1; k++) { acc += this.mix[k][1]; if (pick < acc) break; }
+      if (this._onLine(x0 + px, z0 + pz, this.mix[k][2] ? CLEAR + this.mix[k][2] * sc : CLEAR_LOW)) continue;
       const m = this.mix[k], warm = 0.94 + ((px * 7.3 + pz * 3.1) % 1) * 0.12;
       // Keep at most three batches per species. Rotate the selection across
       // tiles without consuming any draws from the placement RNG.

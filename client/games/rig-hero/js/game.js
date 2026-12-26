@@ -2,7 +2,8 @@
 import { AID_MODES, draftOf } from "./road.js";
 import * as THREE from "../vendor/three.module.min.js";
 import { World } from "./world.js";
-import { Vehicle, ROUND } from "./physics.js";
+import { Vehicle } from "./physics.js";
+import { trunks } from "./contact.js";
 import { RIG, PRESSURES, engineOf } from "./rigs.js";
 import { MODES, MUD } from "./surfaces.js";
 import { TerrainView, PALETTES } from "./terrain-view.js";
@@ -26,7 +27,6 @@ const CALM = typeof matchMedia === "function" && matchMedia("(prefers-reduced-mo
 const AIR_DOWN = 0.8, AIR_UP = 1.4;        // seconds to change tyre pressure, on the move
 const NOD_BASE = 0.25, NOD_LOOSE = 1.7, NOD_HZ = 1.5, NOD_DAMP = 0.4;   // extra body pitch: degrees per g (plus this much for the loosest rig), the hinge's rate (Hz) and damping
 const NITRO_SECS = 6, NITRO_COOL = 60;
-const TREE_BOUNCE = 0.2, TREE_RUB = 0.3;     // the same for a tree trunk
 const RAIL_BOUNCE = 0.15, RAIL_RUB = 0.35;      // a guard rail: how much of the hit comes back, and how hard it scrapes
 const ZOOM_MIN = 0.5, ZOOM_MAX = 2.6;      // pinch: half to about two and a half times the usual camera distance
 import { Track } from "./track.js";
@@ -367,25 +367,7 @@ export class Game {
     v.p[0] += nx * pen; v.p[2] += nz * pen;
     if (v.bump(rx, rz, nx, nz, RAIL_BOUNCE, RAIL_RUB) > 2 && !(this._railT > this.clock)) { this._railT = this.clock + 0.4; this.sound.click(); if (this.parts && this.parts.burst) this.parts.burst(v.p[0] + rx, v.p[1], v.p[2] + rz, 6); }
   }
-  _trees() {
-    const v = this.veh, w = this.world; if (!w.trees) return;
-    const R = this.rig.w * 0.55;
-    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
-      const t = w.near.get((Math.floor(v.p[0] / w.NS) + dx + 32768) * 65536 + Math.floor(v.p[2] / w.NS) + dz + 32768), a = t && w.trees.get(t); if (!a) continue;
-      for (let i = 0; i < a.length; i += 4) {
-        if (v.p[1] - 1.2 > a[i + 3]) continue;      // above its top (a flight, a jump): over it. A trunk used to stand as high as the sky (the owner, 2026-12-26).
-        // test the nose, the middle and the tail
-        for (const k of [-0.5, 0, 0.5]) {
-          const cx = v.p[0] - v.m[6] * v.L * k, cz = v.p[2] - v.m[8] * v.L * k, ex = cx - a[i], ez = cz - a[i + 1], d = Math.hypot(ex, ez), min = R + a[i + 2];
-          if (d < min && d > 1e-3) {
-            const nx = ex / d, nz = ez / d;
-            v.p[0] += nx * (min - d) * 0.5; v.p[2] += nz * (min - d) * 0.5;
-            const hit = v.bump(-v.m[6] * v.L * k * ROUND, -v.m[8] * v.L * k * ROUND, nx, nz, TREE_BOUNCE, TREE_RUB); if (hit > 1.5) v._hit((hit - 1.5) * 4, "tree");
-          }
-        }
-      }
-    }
-  }
+  _trees() { const v = this.veh, hit = trunks(v, this.world); if (hit > 1.5) v._hit((hit - 1.5) * 4, "tree"); }
 
   // Short pointers when the rig isn't getting anywhere, in the order a spotter would call them.
   _coach(dt, inp, off) {

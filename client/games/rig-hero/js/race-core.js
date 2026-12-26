@@ -6,7 +6,7 @@
 // third Back to trail is, and held for SPOT_HOLD: nothing on the real ground can end anyone's race.
 import { Vehicle } from "./physics.js";
 import { setDown } from "./set-down.js";
-import { touch } from "./contact.js";
+import { touch, trunks } from "./contact.js";
 import { RaceDriver, LEVELS } from "./race-driver.js";
 
 export { LEVELS };
@@ -74,7 +74,7 @@ export class Racer {
     if (this.hold > 0) { this.hold -= dt; this.inp = IDLE; v.step(dt, IDLE); return null; }
     const inp = this.inp = this.drv.input(dt); this.s = inp.s;
     if (this.bestT < 0 || this.s > this.best + 1) { this.best = Math.max(this.best, this.s); this.bestT = t; }
-    v.step(dt, inp);
+    v.step(dt, inp); trunks(v, this.w);
     this.downT = v.upY < 0.35 ? this.downT + dt : 0; this.offT = inp.off > 40 ? this.offT + dt : 0;
     if (!isFinite(v.p[0] + v.p[1] + v.p[2])) note = this.reset("lost");
     else if (this.downT > 2.5) note = this.reset("over");
