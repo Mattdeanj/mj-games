@@ -33,12 +33,12 @@ export class Race {
   get on() { return this.state === "lights" || this.state === "run"; }
   // the computer's rigs: built before the first frame, like the player's own
   async load() {
-    const g = this.g, names = new Map(), others = () => this.field;
+    const g = this.g, names = new Map(), all = [], others = () => { const T = g.city && g.city.traffic; if (!T) return this.field; all.length = 0; all.push(...this.field, ...T.along(this.w)); return all; };      // in a city its cars are in the way like any rig
     for (let k = 0; k < this.setup.cars.length; k++) {
       const c = this.setup.cars[k], rig = RIG[c.rig]; if (!rig) continue;
       let asset; try { asset = await loadRig(rig); } catch (e) { console.error(e); continue; }
       const n = (names.get(rig.name) || 0) + 1; names.set(rig.name, n);
-      const r = new Racer(this.w, rig, c.gear, this.setup.level, { finish: this.fin, others, seed: k + 1, name: n > 1 ? rig.name + " " + n : rig.name });
+      const r = new Racer(this.w, rig, c.gear, this.setup.level, { finish: this.fin, others, line: g.city ? g.city.raceLine() : null, seed: k + 1, name: n > 1 ? rig.name + " " + n : rig.name });
       r.veh.rain = g.rain; r.color = COLORS[k % COLORS.length];
       r.model = buildRig(rig, r.veh, r.gear, asset); g.scene.add(r.model.root);
       r.grime = new Grime(r.model, r.veh, g._grimeCols[0], g._grimeCols[1]);

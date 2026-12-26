@@ -1,7 +1,7 @@
 // One run of one trail: loads the ground, puts the rig at the trailhead, runs the physics and the rules.
 import * as THREE from "../vendor/three.module.min.js";
 import { World } from "./world.js";
-import { Vehicle } from "./physics.js";
+import { Vehicle, ROUND } from "./physics.js";
 import { RIG, PRESSURES, engineOf } from "./rigs.js";
 import { MODES } from "./surfaces.js";
 import { TerrainView, PALETTES } from "./terrain-view.js";
@@ -25,6 +25,7 @@ const CALM = typeof matchMedia === "function" && matchMedia("(prefers-reduced-mo
 const AIR_DOWN = 0.8, AIR_UP = 1.4;        // seconds to change tyre pressure, on the move
 const NOD_BASE = 0.25, NOD_LOOSE = 1.7, NOD_HZ = 1.5, NOD_DAMP = 0.4;   // extra body pitch: degrees per g (plus this much for the loosest rig), the hinge's rate (Hz) and damping
 const NITRO_SECS = 6, NITRO_COOL = 60;
+const TREE_BOUNCE = 0.2, TREE_RUB = 0.3;     // the same for a tree trunk
 const RAIL_BOUNCE = 0.15, RAIL_RUB = 0.35;      // a guard rail: how much of the hit comes back, and how hard it scrapes
 const ZOOM_MIN = 0.5, ZOOM_MAX = 2.6;      // pinch: half to about two and a half times the usual camera distance
 import { Track } from "./track.js";
@@ -210,7 +211,8 @@ export class Game {
   tick(dt) {
     const v = this.veh, w = this.world;
     for (const code of this.input.take()) this._key(code);
-    let inp = this.input.read(dt, v.fwdSpeed);
+    const G = this.gadgets; this.input.canFly = !!(G && G.canFly); this.input.flying = !!(G && G.flying);
+    let inp = this.input.read(dt, v.fwdSpeed, v.crawl || v.man || v.winch || v.strap || v.airborne > 0.1 || v.upY < 0.5); const own = inp;
     if (this.app.hooks && this.app.hooks.input) inp = this.app.hooks.input(this, dt) || inp;
     this._pad(dt, inp);
     if (this.drag) inp = this.drag.hold(inp);
@@ -218,6 +220,7 @@ export class Game {
     if (this.air && (this.air.t -= dt) <= 0) { v.pressure = this.air.i; this.air = null; for (const wh of v.wheels) wh.flat = wh.flat; this.hud.sync(); }
     if (this.busy > 0 || this.done) { inp = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true }; if (this.busy > 0) { this.busy -= dt; if (this.busy <= 0) this._busyDone(); } }
     this.inp = inp;
+    if (G && inp === own) G.steerFly(inp.climb || 0, dt);      // steering up takes a flying rig off, steering down at the bottom lands it (not while the game holds the rig: a start line, a reset)
     if (!this.started && (Math.abs(inp.drive) > 0.05)) { this.started = true; this.sound.start(engineOf(this.rig, this.gear)); }
     if (this.started && !this.done) this.clock += dt;
     this.acc += dt; let steps = 0;
@@ -344,14 +347,7 @@ export class Game {
   _bump(pen, rx, rz, nx, nz) {
     const v = this.veh;
     v.p[0] += nx * pen; v.p[2] += nz * pen;
-    const vcx = v.v[0] + v.w[1] * rz, vcz = v.v[2] - v.w[1] * rx, vn = vcx * nx + vcz * nz;
-    if (vn >= 0) return;
-    const arm = rz * nx - rx * nz, j = -(1 + RAIL_BOUNCE) * vn / (v.inv + arm * arm / v.Iy);
-    v.v[0] += nx * j * v.inv; v.v[2] += nz * j * v.inv; v.w[1] += j * arm / v.Iy;
-    // steel on paint: the scrape takes speed off along the rail
-    const ux = -nz, uz = nx, vt = v.v[0] * ux + v.v[2] * uz, cut = Math.min(Math.abs(vt), RAIL_RUB * j * v.inv) * Math.sign(vt);
-    v.v[0] -= ux * cut; v.v[2] -= uz * cut;
-    if (-vn > 2 && !(this._railT > this.clock)) { this._railT = this.clock + 0.4; this.sound.click(); if (this.parts && this.parts.burst) this.parts.burst(v.p[0] + rx, v.p[1], v.p[2] + rz, 6); }
+    if (v.bump(rx, rz, nx, nz, RAIL_BOUNCE, RAIL_RUB) > 2 && !(this._railT > this.clock)) { this._railT = this.clock + 0.4; this.sound.click(); if (this.parts && this.parts.burst) this.parts.burst(v.p[0] + rx, v.p[1], v.p[2] + rz, 6); }
   }
   _trees() {
     const v = this.veh, w = this.world; if (!w.trees) return;
@@ -363,9 +359,9 @@ export class Game {
         for (const k of [-0.5, 0, 0.5]) {
           const cx = v.p[0] - v.m[6] * v.L * k, cz = v.p[2] - v.m[8] * v.L * k, ex = cx - a[i], ez = cz - a[i + 1], d = Math.hypot(ex, ez), min = R + a[i + 2];
           if (d < min && d > 1e-3) {
-            const nx = ex / d, nz = ez / d, vn = v.v[0] * nx + v.v[2] * nz;
+            const nx = ex / d, nz = ez / d;
             v.p[0] += nx * (min - d) * 0.5; v.p[2] += nz * (min - d) * 0.5;
-            if (vn < 0) { v.v[0] -= nx * vn * 1.25; v.v[2] -= nz * vn * 1.25; v.w[1] += (k > 0 ? -1 : 1) * (v.m[0] * nx + v.m[2] * nz) * vn * 0.25; if (vn < -1.5) v._hit((-vn - 1.5) * 4, "tree"); }
+            const hit = v.bump(-v.m[6] * v.L * k * ROUND, -v.m[8] * v.L * k * ROUND, nx, nz, TREE_BOUNCE, TREE_RUB); if (hit > 1.5) v._hit((hit - 1.5) * 4, "tree");
           }
         }
       }

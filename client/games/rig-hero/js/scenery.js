@@ -974,8 +974,11 @@ export class Particles {
     const g = this.points.geometry; g.attributes.position.needsUpdate = true; g.attributes.aCol.needsUpdate = true; g.attributes.aSize.needsUpdate = true; g.attributes.aSeed.needsUpdate = true;
     this.mat.uniforms.uScale.value = h * 0.9;
   }
-  dispose() { this.scene.remove(this.points); this.points.geometry.dispose(); this.mat.dispose(); }
+  dispose() {
+    this.scene.remove(this.points); this.points.geometry.dispose(); this.mat.dispose();
+  }
 }
+
 // What the tyres throw up, by ground type. Called once a frame.
 export function wheelSpray(parts, veh, palette, dt, budget) {
   const R = Math.random;

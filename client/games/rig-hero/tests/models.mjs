@@ -8,7 +8,7 @@ import { GLTFLoader } from "../vendor/GLTFLoader.js";
 // A model may carry its own maps (the Cybertruck's brushed steel). Node has no image decoder: stand one in.
 globalThis.self ??= globalThis;
 globalThis.createImageBitmap ??= async () => ({ width: 1, height: 1, close() {} });
-import { RIGS } from "../js/rigs.js";
+import { RIGS, jetPoints } from "../js/rigs.js";
 import { Vehicle } from "../js/physics.js";
 import { MUD } from "../js/surfaces.js";
 import { buildRig } from "../js/rig-model.js";
@@ -59,11 +59,13 @@ for (const rig of RIGS) {
     }
     if (rig.type !== "cyber") assert.ok(finish.get("Paint").clearcoat > 0.5);
     const axes = ["FL", "FR", "RL", "RR"].map((name) => scene.getObjectByName(name));
+    // (the body is drawn over its axles wherever the centre of gravity is: rig-model.js, cgShift)
+    const shift = 0.49 * (stock.a + stock.b) - stock.a;
     for (const [i, axis] of axes.entries()) {
       const w = stock.wheels[i];
       close(axis.position.x, w.lx);
       close(axis.position.y, stock.r);
-      close(axis.position.z, w.lz);
+      close(axis.position.z + shift, w.lz);
       const box = new T.Box3().setFromObject(axis, true);
       close(box.min.y, 0, 0.003);
       close(box.max.y, stock.r * 2, 0.003);
@@ -85,6 +87,26 @@ for (const rig of RIGS) {
         assert.equal(ray.intersectObject(scene.getObjectByName("Body"))[0].object.material.name, "Shadow");
       }
     }
+    if (rig.id === "tesla-roadster") {
+      const shell = scene.getObjectByName("Body");
+      const jets = jetPoints(rig, stock.noseZ, stock.tailZ);
+      const rotors = shell.children.filter((o) => o.name.startsWith("Fan") && !o.isMesh);
+      assert.equal(rotors.length, 4);
+      rotors.sort((a, b) => a.position.x - b.position.x).forEach((fan, i) => {
+        close(fan.position.x, jets.fans[i]);
+        close(fan.position.y, jets.fanY);
+        assert.ok(fan.children.length);
+      });
+      assert.ok(shell.getObjectByName("Wing"));
+      close(new T.Box3().setFromObject(shell.getObjectByName("Skirts"), true).min.y, stock.hBelly + 0.01, 0.002);
+      for (const w of axes) assert.ok(w.children.some((m) => m.material?.name === "Rubber"));
+      for (const name of ["Trim", "Gunmetal", "Caliper"]) assert.ok(finish.has(name));
+      assert.ok(finish.get("Glass").transparent);
+      assert.ok(parser.json.extensionsRequired.includes("EXT_meshopt_compression"));
+      let triangles = 0;
+      scene.traverse((o) => { if (o.isMesh) triangles += o.geometry.index.count / 3; });
+      assert.ok(bytes.length <= 1200000 && triangles <= 120000, "Roadster mobile budget");
+    }
     // Probe the underside of the bumper faces and centre skid from below.
     scene.updateMatrixWorld();
     for (const [z, y] of [
@@ -92,7 +114,7 @@ for (const rig of RIGS) {
       [stock.tailZ - 0.05, stock.hDep],
       [(stock.b - stock.a) / 2, stock.hBelly],
     ]) {
-      const ray = new T.Raycaster(new T.Vector3(0.15, 0, z), new T.Vector3(0, 1, 0));
+      const ray = new T.Raycaster(new T.Vector3(0.15, 0, z - shift), new T.Vector3(0, 1, 0));
       const [hit] = ray.intersectObject(scene.getObjectByName("Body"));
       close(hit.point.y, y, 0.002);
     }
@@ -161,6 +183,7 @@ for (const rig of RIGS) {
     assert.ok(bright > finish.get("Tail").emissiveIntensity);
     model.root.updateMatrixWorld();
     close(model.root.getObjectByName("Body").matrixWorld.elements[13], veh.hBelly - stock.hBelly);
+    close(model.root.getObjectByName("Body").matrixWorld.elements[14], 0.49 * (veh.a + veh.b) - veh.a);
     for (const [i, axis] of axes.entries()) {
       const p = axis.getWorldPosition(new T.Vector3()),
         w = veh.wheels[i];

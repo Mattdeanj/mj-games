@@ -17,23 +17,33 @@ export const LAND_FREE = 0.28, LAND_FULL = 0.6;
 export function landing(x) { const a = Math.abs(x); return a >= LAND_FULL ? 0 : x * Math.min(1, (LAND_FULL - a) / (LAND_FULL - LAND_FREE)); }
 // x: where the thumb is (-1 to 1 across the run), off: what its landing was forgiven -> steering, -1 to 1
 export function slideFrom(x, off) { const d = x - off, room = d >= 0 ? 1 - off : 1 + off, u = Math.min(1, Math.abs(d) / room); return Math.max(-1, Math.min(1, d + Math.sign(d) * (1 - room) * u * u * u)); }
+const HOLD_MS = 1.2;
 export class Input {
   constructor() {
-    this.keys = new Set(); this.touch = { steer: 0, gas: 0, brake: 0, hand: false }; this.pressed = []; this.steer = 0;
-    this.reverse = false; this.holdBrake = 0; this.tilt = false; this.feel = "normal";      // `feel` is set by the app from the settings
+    this.keys = new Set(); this.touch = { steer: 0, gas: 0, brake: 0, hand: false, climb: 0 }; this.canFly = false; this.flying = false; this.pressed = []; this.steer = 0;      // canFly and flying are set by the game: a rig that can fly, and one in the air
+    this.reverse = false; this.holdBrake = 0; this.held = 0; this.tilt = false; this.feel = "normal";      // `feel` is set by the app from the settings
     addEventListener("keydown", e => {
       if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
       if (!this.keys.has(e.code)) this.pressed.push(e.code);
       this.keys.add(e.code);
-      if (/^(Arrow|Space)/.test(e.code)) e.preventDefault();
+      if (/^(Arrow|Space|Page)/.test(e.code)) e.preventDefault();
     });
     addEventListener("keyup", e => this.keys.delete(e.code));
     addEventListener("blur", () => this.keys.clear());
   }
   // One-shot key presses since the last call.
   take() { const p = this.pressed; this.pressed = []; return p; }
-  // dt seconds, forward speed m/s -> { drive, brake, steer, reverse, handbrake }
-  read(dt, fwdSpeed) {
+  // Hill hold: with both feet off, a rig that has all but stopped and starts to roll against its gear is held on its brakes until a
+  // pedal is touched. (The brake pedal cannot do it for long: held at a standstill it is reverse.) Rolling the way the gear points
+  // is left alone, and so is a rig already going faster than HOLD_MS. Returns how much brake.
+  _hill(gas, brk, hand, fwdSpeed) {
+    if (gas > 0.02 || brk > 0.02 || hand) return this.held = 0;
+    const back = this.reverse ? fwdSpeed : -fwdSpeed; if (back > 0.03 && back < HOLD_MS) this.held = 1;
+    return this.held;
+  }
+  // dt seconds, forward speed m/s, free: nothing may hold the rig (it flies, is being pulled, or drives itself)
+  // -> { drive, brake, steer, reverse, handbrake }
+  read(dt, fwdSpeed, free) {
     const k = this.keys;
     let gas = (k.has("KeyW") || k.has("ArrowUp")) ? (k.has("ShiftLeft") || k.has("ShiftRight") ? 0.18 : 1) : 0, brk = (k.has("KeyS") || k.has("ArrowDown")) ? 1 : 0;
     let st = (k.has("KeyD") || k.has("ArrowRight") ? 1 : 0) - (k.has("KeyA") || k.has("ArrowLeft") ? 1 : 0);
@@ -61,6 +71,16 @@ export class Input {
     // manual mode (shifter.js): the lever says which way, so the gas always drives and the brake always brakes
     if (this.stick && this.stick.manual) { this.reverse = this.stick.g < 0; this.holdBrake = 0; drive = this.reverse ? -gas : gas; brake = brk; }
     else if (this.reverse) { drive = -brk; brake = gas; } else { drive = gas; brake = brk; }
-    return { drive, brake, steer: this.steer, reverse: this.reverse, handbrake: hand };
+    const hold = this._hill(gas, brk, hand, fwdSpeed || 0); if (free || (this.stick && this.stick.manual && !this.stick.g)) this.held = 0; else if (hold) brake = hold;
+    // a rig that can fly: up and down on the steering (Page Up and Page Down, or = and -; the stick; the touch pad).
+    // On the ground only up counts, and a stick must be pushed more up than sideways, so steering does not take off.
+    let climb = 0;
+    if (this.canFly) {
+      climb = (k.has("PageUp") || k.has("Equal") ? 1 : 0) - (k.has("PageDown") || k.has("Minus") ? 1 : 0);
+      if (P && P.connected && P.climb && (this.flying || Math.abs(P.climb) > Math.abs(P.steer))) climb = P.climb;
+      if (this.touch.climb) climb = this.touch.climb;
+      if (!this.flying && climb < 0) climb = 0;
+    }
+    return { drive, brake, steer: this.steer, reverse: this.reverse, handbrake: hand, climb };
   }
 }

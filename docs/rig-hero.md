@@ -774,8 +774,18 @@ the flat with it, against 59 without.
 
 - The second Roadster in its Rocket trim, from reports of the October 2026 reveal (1 MW, over 1,400 N·m through 8.4:1
   gears, just under 1,700 kg, 2,825 mm wheelbase, four 20 kW suction fans with dropping skirts, ten cold-gas thrusters
-  fed from 690 bar tanks). Length, height, clearance and angles are estimates. Model: `tools/rig-hero/rigs/tesla-roadster.mjs`
-  (mine, on the DB5's lofted-surface pattern); nodes `Fan` (four), `Skirts`, `Wing`.
+  fed from 690 bar tanks). Length, height, clearance and angles are estimates.
+- The white Roadster uses separate wing, door and glass surfaces, forged wheel faces and ten nozzle bells.
+  The four `Fan` groups, `Skirts` and `Wing` move independently inside `Body`. The gas outlets follow the game coordinates.
+  With the Rig detail kit dependencies installed, run `node tools/rig-hero/rigs/tesla-roadster.mjs` from the repo root.
+  The generator uses `detail.mjs` to bake vertex shading and pack the GLB. Use `DRAFT=1` only for an unbaked preview.
+- `JETS` in `js/rigs.js` places the bronze outlets over the four recessed fans and the rear lift pipes outboard.
+  Change it before rebuilding the body. Thrusters gear reports its fitted nozzle lips, with `CARD_JETS` as fallback.
+  `js/vapour.js` draws cores, world-space wakes and terrain wash in one instanced batch independent of tyre spray.
+  Run `node tests/vapour.mjs` from the game folder to check budgets, reduced motion, drift and expiry.
+  At night the gas is lit white by a cool light at the nozzles (`glow`), with only a trace of the tail lamps; jets and
+  columns thin out into the ground bank (`axial`, `height`) so they never end in a straight line. Hovering costs one draw
+  call and under 0.1 ms of script a frame (roll: 330 parcels on Medium).
 - `rig.rocket` gives it the SpaceX panel in `js/gadgets.js`: Fans (`veh.suck`: tyre grip times 2.2 and half its
   weight again pulling it down, skirts drop, a whine), Fly (hover 2.2 m up; gas and steering fly it), Jump, Kickflip,
   Backflip, Flat spin. `veh.man` in `physics.js` is the flight: the thrusters turn it one whole turn about an axis,
@@ -2688,7 +2698,7 @@ With both fixed, 9 of the 10 fives checked go on locked 35s in at least one of s
 easier than their rating. The ratings were made true by height alone: 51 of 140 obstacles taller, 9 lower, by a tenth in the
 middle. 20 ratings changed (five up, fifteen down), 10 obstacles are fives, and all 140 hold (`tests/obstacles.mjs`).
 Shipped with it: `tools/rig-hero/hairpin-line.mjs` moves the trail's line onto the turning pad at 113 switchbacks, where the
-mapped line cut across the inside. After a new bake the order is hairpin-line, seam-fix (no lidar), shelves, obstacles-grade.
+mapped line cut across the inside. After a new bake the order is hairpin-line, shelves, obstacles-grade.
 
 ## Even pavement (`World._roadTile`, `World._evenTile`; hourly run 29, 2026-12-25)
 
@@ -2704,8 +2714,9 @@ on a road that should be smooth, and cars left it in bends they have the grip fo
   edges. `_evenTile` finds the evenest ground that would have been stored as the same numbers (never more than 1 cm off),
   on every paved place, the cities too. About 3 ms a tile, inside the loader's time slices. Trails are not touched.
 - `tools/rig-hero/seam-fix.py` takes the same jolts out of a baked trail; run once, on t24 (12 m either side of an
-  obstacle left alone, and all three still hold their grade). A new bake of a trail without lidar needs it too, until the
-  line in `bake.py` is changed (see the backlog).
+  obstacle left alone, and all three still hold their grade). `bake.py` itself was mended on 2026-12-26
+  (run 40): it carries the ground on at its own slope past the tile's edge before the blur, so a new bake should not need this tool.
+  Tried on made-up ground only (steps of 13 to 113 cm between tiles, now 0); check the first real bake with `tests/smooth-road.mjs`.
 
 | | before | now |
 |---|---|---|
@@ -2811,3 +2822,300 @@ left alone, and a rig with its own gear cards and mods for each rival and for th
   about 1.25 times Hard's time and Easy about 1.75 times.
 - Not confirmed by the owner: the three lengths, the hold times, no rig swap in a race, humans only online, and how
   hard each level feels to a person (tuned against the computer's own times only).
+
+### Passing on a road (hourly run 33, 2026-12-25)
+
+A Hard rival starting behind slower rigs lost a third of its time on paved roads. Four causes, all in `js/race-driver.js`, all on paved roads only:
+
+- **Low range for the whole race.** Held up at the start it counted as stuck and went into 4L, and it only came out below 4 m/s, which on
+  an open road was never: 33 mph to the finish. It now shifts up on the move, and being held behind another rig is not being stuck.
+- **The last rig in the list decided.** Each rig ahead was looked at in turn and overruled the side chosen for the one before. `_lanes()`
+  takes the place of `_traffic()`: four times a second it scores the lanes across the road, half a metre apart, by how fast the rigs in
+  them and the bends ahead would let it go, and takes the best.
+- **A lane change was taken for running wide**, which cuts the grip it trusts for the rest of the race. It is now measured against a lane
+  that moves over at 2.5 m/s (`LANE_RATE`).
+- **With a clear road it overcooked bends** on Pikes Peak and the Transfăgărășan. All levels plan bends on 12% less grip (`ROAD_GRIP`); alone that
+  costs a Wrangler at most 1 s in 90, and nobody was set back in the twelve races below.
+
+| time Hard loses in traffic, short race, 3 rigs / 4 rigs | before | now |
+|---|---|---|
+| Nordschleife, Wrangler | 15 / 64% | 5 / 22% |
+| Monaco, Wrangler | 11 / 53% | 2 / 6% |
+| Transfăgărășan, Wrangler | 23 / 60% | 3 / 16% |
+| Pikes Peak, Wrangler | 15 / 59% | 3 / 8% |
+| Pikes Peak, 911 | 18 / 69% | 6 / 6% |
+| Le Mans, 911 | 12 / 21% | none / 21% |
+| races won, of 12 | 4 | 12 |
+
+What is left is the first 200 m, where three rigs side by side fill the road.
+
+## Steering in soft ground without the gas (hourly run 34, 2026-12-25)
+Snow, sand, mud and water hold a rig back because the tire has to push them out of its way. That push lands on the
+tire's face, not on its tread, so it slows the rig without using up grip. The game had been taking it out of the grip
+(`fxw` in `js/physics.js`), and with the gas off nothing cancelled it: the front tires had nothing left to steer with.
+Now the side grip is worked out from what the tread itself is doing (`plough`, `tread`). It only ever gives grip back,
+and the speed a rig loses, its traction and its stopping distances are worked out as before.
+
+Heading turned in 1.5 s at 35 mph, on the gas / coasting / braking, in degrees:
+
+| | before | after |
+|---|---|---|
+| Wrangler, snow | 14 / 12 / 8 | 14 / 16 / 15 |
+| Wrangler, mud | 11 / 0 / 0 | 11 / 13 / 13 |
+| Hummer EV, snow | 13 / 1 / 1 | 13 / 14 / 14 |
+
+The handbrake slides the tail 23 to 45 degrees on snow (it was 2 on the Hummer EV). `tests/terrain-modes.mjs` checks it.
+
+## Letting go of the wheel (hourly run 35, 2026-12-25)
+Two things made a rig at speed feel as if it answered late, both in `js/physics.js`:
+
+- The weave damping turns the rig as fast as its path is bending. When the driver straightens the wheel the path is
+  still bending, so the damping held the turn on. It now lets go by how much less turn the wheel asks for than the path
+  has (`WEAVE_BACK`). In a long bend, where the wheel still asks for the turn, it works as before.
+- On loose ground the lock at speed went well past the slip the tyres can use, so half the thumb's travel gave the whole
+  turn and the rest only wound the wheel up. The extra lock is now 0.08 rad instead of 0.15 (`STEER_SLIP`). The most a
+  rig turns is the same. Pavement keeps its lock.
+
+Both fade in from 22 to 34 mph (`FAST`), so obstacles, driven slower, are as they were graded.
+
+Full lock let go, seconds until the turn is two thirds gone:
+
+| | pavement 60 mph | gravel 50 mph | snow 40 mph |
+|---|---|---|---|
+| Wrangler, before | 0.70 | 1.08 | 0.78 |
+| Wrangler, after | 0.6 | 0.6 | 0.6 |
+
+`node tests/release.mjs` checks every vehicle.
+
+## The convoy rig on a road (`_road` in `js/convoy.js`; hourly run 36, 2026-12-25)
+
+The convoy driver was written for trails: it never went over 20 mph and crawled for every bend. On the circuits, mountain roads and city streets it was left behind
+and set back near you every 200 to 300 m. On a road it now drives like traffic (`_onRoad`: on the paved route, or two tires on tarmac anywhere on a paved map or the
+Playground). On trails nothing changed. A Wrangler driven by the Medium racer for 3 km, a stock Bronco behind it (`>60 m`: share of the time):
+
+| | your pace | average gap, >60 m, set back: before | now |
+|---|---|---|---|
+| Transfăgărășan | 37 mph | 61 to 74 m, 48 to 64%, 14 times | 25 m, 0%, never |
+| Pikes Peak | 33 mph | the same range, 13 | 22 m, 0%, never |
+| Monaco | 35 mph | 12 | 27 m, 1%, never |
+| Nürburgring | 42 mph | 16 | 26 m, 0%, never |
+| Salt Lake City | 47 mph | 15 | 32 m, 0%, never |
+| Boston | 25 mph | 11 | 33 m, 5%, never |
+
+- Pace: yours, plus up to 14 m/s while it has ground to make up. The gap is 11 m and 0.7 s (`HEADWAY`). It can always stop short of you: brake hard from 60 mph and there are 7 m between the bumpers.
+- Bends: read from your own tracks (from the road when leading) as far ahead as it takes to brake for them, with 60% of the tires' grip and of the pull that lifts a wheel. After running wide it counts on less grip
+  for a while (`trust`). Where your line put a wheel over the edge, its own stays on the road.
+- City traffic that comes between you and it: it slows for that car and stops short of it.
+- Left behind anyway (a stock Bronco after a 911 driven hard: 3 times in 3 km), it is set down already rolling at your pace, and the distance that counts as left behind grows with your speed.
+- Leading works over the start line of a circuit; it was set back there every lap.
+- Not good yet: a stock FJ40 sent ahead up the Transfăgărășan has too little power to stay ahead of a Wrangler; Grave Digger puts a wheel off the road there about 3 s in 3 minutes.
+- Check: `node tests/convoy.mjs` ends with roads, a hard stop, a city car in the way and the start line.
+
+## The convoy rig in city traffic (`js/convoy.js`, `js/city-traffic.js`; hourly run 37, 2026-12-25)
+
+Sent ahead through a city it drove into the cars in front of it, and the cars braked for your rig only. Four minutes of each city's tour, with the real walls and traffic (a stock Bronco):
+
+| | ran into something, times (worst, speed lost) before | now |
+|---|---|---|
+| Salt Lake City, ahead of you | 17 (29 mph) | 0 |
+| Salt Lake City, behind you | 1 (4 mph) | 2 (6 mph) |
+| Boston, ahead of you | 3 (13 mph) | 3 (4 mph) |
+| Boston, behind you | 7 (13 mph) | 3 (6 mph) |
+
+- Leading, it goes round a car that stands or comes the other way where the street has room, and waits behind it where not. It waits at a red light when the car in front does.
+- City cars brake for every rig on the street: yours, the convoy rig, friends' and race rivals.
+- In a city it takes bends a little slower, looks less far ahead (it cut corners into walls) and catches up at 13 mph over your pace, not 31.
+- Leading on any road, it reads the bends over eight metre stretches of the road, so a kink in the mapped line no longer slows it.
+- Not done: computer race rivals still do not look out for city cars.
+- Check: `node tests/city-convoy.mjs` (the real city code, no screen).
+
+## Race rivals in city traffic (`js/race-driver.js`, `js/city.js`, `js/city-traffic.js`; hourly run 38, 2026-12-25)
+Only your own rig and the convoy rig were stopped by the walls, posts and cars of the two cities, and the computer drivers did not know the
+cars were there. Three rivals spent 7 to 11 seconds inside cars over 1.5 km of Salt Lake City; now none.
+- `City.step` runs its collisions for every race rig (`game.race.cars`).
+- `CityTraffic.along(world)` lists the cars on or crossing the route in the shape the race driver already reads other rigs in, marked
+  `car`. `_lanes()` sees them from 70 m, brakes in time to stop behind one (also when it stands in the lane the rig is heading for), and
+  does not cut across in front of one it would reach first.
+- `City.room(s)` is how much street there is left and right of the route: the nearest wall, post, tree or parked car, 8 m at the most,
+  remembered every 2 m. Lanes are picked inside it. Only a city passes `room`, so other roads and trails drive as before.
+- In a city bends are planned at `TOWN_GRIP` (0.6) and the rig steers at its lane directly. The planned line swung 2 m to either side
+  of it after a bend, which was enough to clip a car it was passing.
+- Medium and Hard still get knocked by a wall end or a car that turns out in front, one to four times over 10 mph for three rivals in 1.5 km.
+- Check: `node tests/city-race.mjs` (the real city code, no screen). Results shift with any small change, so judge on all six lines.
+
+## Reverse, and staying put on a hill (`js/physics.js`, `js/gearbox.js`, `js/input.js`; hourly run 39, 2026-12-26)
+Measured for the first time. Reverse went up through the forward gears (68 mph in six seconds in a Wrangler, 82 in a Cybertruck), and full
+lock at 20 mph backwards swung nearly every rig right round. On a climb there was no way to stand still: with the feet off a rig in high range
+rolled back 24 m in five seconds on a 30% hill, and the brake pedal, held at a standstill, is reverse.
+- One reverse gear: the box stays in it and the rig runs out of revs at `REV_MS` (36 mph, less with deeper gears).
+- Backwards the steering wheels are at the tail. From a jog (`REV_FREE`) up, the lock is what a turn at `REV_G` (0.45) of the grip takes.
+  Full lock is still there below 5.6 mph, for parking and backing round a hairpin.
+- Both only act in high range, in reverse, above `REV_FREE` (`box.backing`). The first try acted at any speed and moved the grade of an
+  obstacle on 11 of 23 trails, because the test driver backs off for another run at it.
+- Hill hold (`Input._hill`): feet off, rolling against the gear and slower than `HOLD_MS`, the brakes hold until a pedal or the
+  handbrake is touched. Rolling the way the gear points is left alone, so coasting down a hill works as before. Off while Crawl
+  Control drives, on the winch or a strap, in neutral, in flight and in the air. It is in the player's input and not in the physics, so
+  the computer drivers and the tests are not touched by it.
+- Check: `node tests/reverse.mjs` (every rig, about 10 s).
+
+## Tall rigs and the race driver, and bodies over their axles (hourly run 41, 2026-12-26)
+
+- `RaceDriver.edge` is the lean at which the computer stops and backs off: 0.62 rad for most rigs, 80% of the tipping angle for one
+  that would be over by then. Only the Unimog is (0.52; it tips at 37 degrees). After backing off it comes again on the low side instead of the next line on the list. Two-wheelers are left out.
+- `rig-model.js` draws the body so that its axles stay over the wheels (`cgShift`). The models have the centre of gravity 49% back;
+  gear, and `rearW` in PR 48, move it, and the wheels are measured from the new place. The body used to stay, so wheels sat off centre
+  in their arches: 3 cm on a Wrangler with a tent and gas cans, 10 on the Red Bull (26 with PR 48). Looks only. Check: `tests/models.mjs`.
+
+## Leaning, and the race driver (hourly run 42, 2026-12-26)
+
+The rolls at obstacles began with the driver up on one side at a walk, steering for its line up the high side, often in the run it takes at a thing
+after backing off; then it backed down with the wheels straight. Now, for every rig, from 55% of `edge` (fully at 85%): no steering up the high side
+and some down off it, no run at anything, and when backing off slower and with the nose brought down.
+
+| | before | now |
+|---|---|---|
+| Six rigs, 840 tries: rolled / set back / got up | 31 / 156 / 622 | 26 / 140 / 625 |
+| Second sample (two new rigs, other start), 560 tries | 23 / 88 / 438 | 17 / 83 / 440 |
+
+A driver at the wheel is not touched. `node tests/race-obstacles.mjs <trails> [rigs]` repeats the survey (about a second a try).
+
+## Off a jump (`AIR_*` in `js/physics.js`; hourly run 43, 2026-12-26)
+
+A Wrangler off a 1.6 m ramp at 55 mph flew 50 m with its nose 20 degrees up, came down on its rear tyres, was thrown over its nose and landed on
+its roof. The pedals did nothing on the way. Now, after 0.1 s with no tyre down and above 8 m/s, the nose is trimmed toward the lie of the ground
+0.6 s ahead: gas holds it up to 4 degrees higher, the brake drops it up to 11, as a wheel spun up or stopped in the air does to a real truck (stronger
+than real, so that it can be felt). At most 0.6 rad/s, so a short hop hardly changes. The arena keeps its own, much stronger, air control for tricks;
+flight (`man`) and the Batpod are left out. Nothing at trail pace is touched.
+
+| 36 jumps each: went over | before | now |
+|---|---|---|
+| Wrangler / Bronco | 6 / 3 | 0 / 0 |
+| Jimny / Willys | 9 / 9 | 1 / 7 |
+| Eight others (G 63, Raptor R, Cybertruck, Unimog, 911, Supra, buggy, Tumbler) | 0 | 0 |
+
+Check: `node tests/jumps.mjs`. Nose at landing from 45 mph: 7 degrees up on the gas, 8 down on the brake.
+
+## Landing (`LAND_*` in `js/physics.js`; hourly run 44, 2026-12-26)
+
+A rig that came down from a jump sprang up again. Tyres and frame gave back most of what went into them, so it spent another 0.4 to 0.8 s off the
+ground, with no steering. Dampers were not the cause: trebling the rebound damping changed nothing. Now a rig that has flown for 0.45 s and lands above
+8 m/s is "spent" for 1.2 s: on the way out the tyres push 70% less, the frame 80% less and the bump stops not at all. The way in, and the load it
+rests on, are as they were. The speed gate matters: without it, drops off rocks at walking pace counted too and Grave Digger got over The Throne 3
+times in 5, not 4. The arena is left out (tricks need the bounce).
+
+| 12 rigs, 72 jumps (1.2 and 1.6 m ramps, 30 to 60 mph) | before | now |
+|---|---|---|
+| Longest time back in the air, average | 0.45 s | 0.18 s |
+| Until all four tyres stay down, average | 1.14 s | 0.75 s |
+
+A flight of 6 m or more still ends with a hop. `node tests/jumps.mjs` fails above 0.4 s on average.
+
+## The convoy rig takes a second bite (`js/convoy.js`; hourly run 45, 2026-12-26)
+
+Following you on the hardest trail (t9) a Bronco and a Cybertruck were left behind or rolled 10 times in 23 km. Four causes, each traced:
+
+- **Tight switchbacks.** Where the way on lay inside the circle it can turn, it held full lock and drove over the outside edge. Now it stops and backs
+  up with the wheel the other way until the nose points round the bend, 4.5 m at most, and not where the ground behind falls away (`_bite`, `TURN_R`).
+- **Coming by the road** used the nearest piece of road to you, which on a stack of switchbacks can be another leg. It uses your own distance along the trail.
+- **Sand.** The Cybertruck crept at full gas for half a minute, never quite stuck, so nothing told it to air down. After 1.2 s of that it airs down and
+  picks the terrain mode (`_soft`).
+- **Your mistakes.** It drove every place where you slid off and climbed back. Loops in your tracks are skipped (`_skipLoop`), and more than 30 m
+  behind, with you on the road, it comes by the road (`_catchUp`). Leave the road and stay off, and it still follows your tracks.
+
+If it is more than 25 m off the road for 6 s while you are on it, it is fetched then, not at 130 m (`_lost`).
+
+| Following a Wrangler, 100 minutes each on t9 | before | now |
+|---|---|---|
+| Bronco: rolled / left behind | 2 / 3 | 0 / 3 |
+| Cybertruck: rolled / left behind | 2 / 3 | 2 / 0 |
+
+On the first stretch of all 23 trails (46 drives of ten minutes, 67 km) it was set back 4 times before and never now.
+
+Five short stretches where it was left behind every time are now in `tests/convoy.mjs`: five of five before, none now. The rise the daily review saw
+(7 to 11 on the four hardest trails) was not the convoy rig getting worse: your rig goes over the edge half as often on t9 (22 to 12), so fewer of its set
+backs are put down to you.
+
+## Clipping a wall, a car or a tree (`Vehicle.bump`; hourly run 46, 2026-12-26)
+
+In the cities and on the trails the turn a hit gives the rig had the wrong sign: touch a wall with the right front corner and the nose swung right, into
+it, and stayed there with the gas on. Trees spun the rig right round the trunk. Only the race tracks' guard rails (`Game._rails`) had it right. All of
+them now use one contact, `Vehicle.bump`: the speed into the thing is taken out where it touches, which turns the rig the way a real one turns, and the
+scrape costs speed along it.
+
+| Gas part down, hands off the wheel | before | now |
+|---|---|---|
+| Wrangler, city wall at 5 degrees, 49 mph: 2.5 s later | 5 mph, nose 48 degrees into the wall | 54 mph, along the wall |
+| the same at 25 degrees, 45 mph | 1 mph, 86 degrees into it | 43 mph, along the wall |
+| 911 GT3 RS, 12 degrees, 47 mph | 6 mph | 55 mph |
+| Wrangler, tree at the right front corner, 38 mph | 11 mph, turned 143 degrees | 27 mph, turned 46 degrees away |
+
+Anything round (a trunk, a post, a parked car) turns the rig by 15% of the full lever (`ROUND`): with all of it the nose flew off so fast that the tail
+hit the same tree. Straight into a trunk still stops you dead. Check: `node tests/bumps.mjs`.
+
+### Two rigs that touch (hourly run 47)
+
+Your rig and your convoy rig, a friend's online, or one you came to rescue used to push each other apart as circles about 5 m
+across: driving past a parked Bronco with a meter of air between you moved you 2 m sideways, and running into the back of it at
+30 mph ended with one rig inside the other. `js/contact.js` (`touch`) now takes each as a rounded box as long and wide as the
+rig, finds where the two bodies meet, shares the speed by weight and turns a rig that is hit off its middle. A friend's rig is
+never moved on your side: their own game does that. Over 2.5 m apart in height, one is over the other and nothing happens. A
+hit over 1.5 m/s makes the usual thump.
+
+| Wrangler and a parked Bronco | before | now |
+|---|---|---|
+| passing 2.6 m from middle to middle, 30 mph | you move 2.6 m, it 2.0 m | 0, 0 |
+| into its back at 30 mph, nearest middles | 1.4 m | 4.7 m (bumpers touch) |
+| into its side at 25 mph | 2.5 m | 3.4 m |
+
+Race rivals use `shove` in `js/race-core.js`, which PR 44 already changes the same way. Check: `node tests/contact.mjs`.
+
+`tests/city-race.mjs` counted the speed lost in one frame, so a wall that dragged a rival to a stop was not counted at all. It now counts the most speed
+lost within a second of a touch, and its limits were set again for that (2, 6 and 12 hard knocks on Easy, Medium and Hard). By that measure, six races on
+the combined build: 20 knocks over 10 mph before, 21 now, race times a second or two apart. On this branch alone 16 before, 26 now, with the rivals 3%
+quicker; two runs of the same code differ by about 5.
+
+## The whole of Boston (hourly run 48, 2026-12-26)
+
+`tests/city-race.mjs` only ever drove the first 1.5 km of a city. One rival alone on the whole Freedom Trail, no traffic, Hard:
+
+| | against a wall | knocks over 10 mph | time |
+|---|---|---|---|
+| Wrangler, before / now | 122 s / 0.4 s | 6 / 0 | 609 / 433 s |
+| Supra | 1.0 / 0.4 s | 14 / 0 | 439 / 406 s |
+| Unimog | 191 / 7 s | 6 / 0 | 859 / 612 s |
+
+Salt Lake City was clean and stays so. In races of three with traffic, Boston's knocks over 10 mph went from 19 to 9 at the three
+levels together; Salt Lake City's stayed at about 6. What was wrong:
+
+- **A wall's far face caught rigs passing on the near side**, yours too. A wall pushed out anything up to 3 m behind its face, and a
+  garden wall or railing has two faces half a metre apart: passing within 2.5 m of one threw the rig through it. 13 places in Boston,
+  none in Salt Lake City. Now 0.45 m (`BEHIND` in `js/city.js`), less than a garden wall is thick.
+- **The tour's line turns corners in 2 or 3 m, about 2 m from the inside wall.** Rivals now have their own (`js/city-line.js`, worked out once
+  while a race loads, 0.1 to 0.3 s): the same stations, each moved up to 3.5 m across the street, 2.3 m clear of anything solid where there is room, bending
+  as little as that allows. `City.raceLine()` gives it and the room beside it.
+- **The driver aimed at a point round the corner and so cut it.** In a street it steers by the line's own curve, and asks for more lock when the
+  car turns less than it should (`lineBow`). It also counts on 0.6 of its braking there (`TOWN_BRAKE`).
+- **The 3 m alley at 2,580 m** wedged rigs over 2.2 m wide for minutes, yours too. With walls on both sides of it at once a rig now needs only 0.8 of its
+  width (`SLIM`).
+
+`tests/city-convoy.mjs` was hollow in Boston: its "you" sat against one of those walls at 268 m. It now drives 2.1 km and must get past 1.5; the
+convoy rig brushes corners nine times on the way, losing 5 mph at most. Checks: `node tests/city-race.mjs`, `node tests/city-convoy.mjs`.
+
+## Flying: up and down on the steering (owner, 2026-12-25)
+
+On a rig that can fly (the Roadster, the time machine, any rig with the Thrusters card: `gadgets.canFly`) the steering
+also goes up and down. Up on the ground, pushed firmly and held a quarter of a second, takes off, so the Fly key is
+not needed; in the air up and down climb and descend (`input.climb`, which moves `man.alt` in `js/physics.js` between
+`FLY_ALT`'s floor and no ceiling, at `FLY_RATE`; the owner: "I don't want to put a ceiling on the flying"); held down at the floor it sets down (`Gadgets.steerFly`). Down does
+nothing on the ground. A rig that cannot fly has none of this.
+- Touch: the steering pad is tall on these rigs (`.steer.air`) and the knob slides both ways; the down arrow lights
+  once flying. Up and down are measured from where the thumb landed, with a still band, so steering does not climb.
+- Keys: Page Up and Page Down, or = and -. Controller: the steering stick, up and down (on the ground it must be
+  pushed more up than sideways).
+- Setting down from a height (`man.land`) lets the car fall only as fast as the thrusters can still stop.
+- Checks: `node client/games/rig-hero/tests/fly.mjs` ("Fly check passed.") and `tests/fly-ui.mjs` ("Fly controls check
+  passed."); the taller pad is covered by `tests/hud-overlap.mjs`.
+- Take-off roll (owner, 2026-12-25: "when the Tesla or anything with thrusters equipped take off, let's have them do
+  that barrel roll trick. Just by default"): a thruster rig's flight starts with one whole roll (the Kickflip's turn,
+  set on the hover in `Gadgets.use("fly")`), which begins once the car is `FLY_ROLL_AT` clear of the ground, and then
+  it is a plain hover at `TAKEOFF_ROLL_ALT`. The time machine takes off without one. `tests/fly.mjs` checks the roll.

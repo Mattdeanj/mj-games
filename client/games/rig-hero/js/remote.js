@@ -5,6 +5,7 @@
 import * as THREE from "../vendor/three.module.min.js";
 import { Vehicle } from "./physics.js";
 import { buildRig } from "./rig-model.js";
+import { touch } from "./contact.js";
 import { STRAP_REACH } from "./convoy.js";
 
 export const SEND_HZ = 15;
@@ -121,11 +122,7 @@ export class RemoteRig {
       me.strap.ax = b[0]; me.strap.ay = b[1]; me.strap.az = b[2];
       if (Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) > me.strap.len + 5 || this.quiet > LOST) { this.unstrap(true); note = "The strap came off."; }
     }
-    const dx = me.p[0] - v.p[0], dz = me.p[2] - v.p[2], d = Math.hypot(dx, dz) || 1, reach = (v.L + me.L) * 0.5 + 0.5;
-    if (d < reach && Math.abs(v.p[1] - me.p[1]) < 2.5) {
-      const f = Math.min(40000, (reach - d) * 30000), p = me.push || (me.push = [0, 0]);
-      p[0] += dx / d * f; p[1] += dz / d * f;
-    }
+    const hit = touch(me, v, true); if (hit > 1.5) me._hit((hit - 1.5) * 3, "rig");
     return note;
   }
   sync() { if (this.seen) this.model.sync(this.inp); }
