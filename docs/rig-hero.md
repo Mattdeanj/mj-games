@@ -2811,3 +2811,29 @@ left alone, and a rig with its own gear cards and mods for each rival and for th
   about 1.25 times Hard's time and Easy about 1.75 times.
 - Not confirmed by the owner: the three lengths, the hold times, no rig swap in a race, humans only online, and how
   hard each level feels to a person (tuned against the computer's own times only).
+
+### Passing on a road (hourly run 33, 2026-12-25)
+
+A Hard rival starting behind slower rigs lost a third of its time on paved roads. Four causes, all in `js/race-driver.js`, all on paved roads only:
+
+- **Low range for the whole race.** Held up at the start it counted as stuck and went into 4L, and it only came out below 4 m/s, which on
+  an open road was never: 33 mph to the finish. It now shifts up on the move, and being held behind another rig is not being stuck.
+- **The last rig in the list decided.** Each rig ahead was looked at in turn and overruled the side chosen for the one before. `_lanes()`
+  takes the place of `_traffic()`: four times a second it scores the lanes across the road, half a metre apart, by how fast the rigs in
+  them and the bends ahead would let it go, and takes the best.
+- **A lane change was taken for running wide**, which cuts the grip it trusts for the rest of the race. It is now measured against a lane
+  that moves over at 2.5 m/s (`LANE_RATE`).
+- **With a clear road it overcooked bends** on Pikes Peak and the Transfăgărășan. All levels plan bends on 12% less grip (`ROAD_GRIP`); alone that
+  costs a Wrangler at most 1 s in 90, and nobody was set back in the twelve races below.
+
+| time Hard loses in traffic, short race, 3 rigs / 4 rigs | before | now |
+|---|---|---|
+| Nordschleife, Wrangler | 15 / 64% | 5 / 22% |
+| Monaco, Wrangler | 11 / 53% | 2 / 6% |
+| Transfăgărășan, Wrangler | 23 / 60% | 3 / 16% |
+| Pikes Peak, Wrangler | 15 / 59% | 3 / 8% |
+| Pikes Peak, 911 | 18 / 69% | 6 / 6% |
+| Le Mans, 911 | 12 / 21% | none / 21% |
+| races won, of 12 | 4 | 12 |
+
+What is left is the first 200 m, where three rigs side by side fill the road.
