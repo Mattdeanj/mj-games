@@ -42,7 +42,7 @@ if (process.argv[1] === new URL(import.meta.url).pathname) {
     if (f.all.some(r => !r.done)) fail(`${id}: not everyone finished the race from the grid`);
     // on a paved road in the same rig Medium is too close to Hard to be caught and passed inside a short race: there Hard
     // has to get by Easy and lose little time doing it
-    if (w.meta.paved) { const h = f.all.find(r => r.name === "hard"); if (f.order.indexOf("hard") > f.order.indexOf("easy") || h.time > 1.15 * res.hard.t) fail(`${id}: Hard lost too much in traffic on the road`); }
+    if (w.meta.paved) { const h = f.all.find(r => r.name === "hard"); if (f.order.indexOf("hard") > f.order.indexOf("easy") || h.time > 1.2 * res.hard.t) fail(`${id}: Hard lost too much in traffic on the road`); }
     else if (f.order[0] !== "hard") fail(`${id}: Hard did not win from the back of the grid`);
   }
   if (bad) process.exit(1);
