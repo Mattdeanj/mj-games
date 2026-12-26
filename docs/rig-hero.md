@@ -3482,3 +3482,23 @@ script over 3 to 60 mph on five surfaces):
   theirs dragging the rig through the surface in 4H. That is what soft ground does; left alone.
 - `tests/release.mjs`: the thumb-range limit went from 0.88 to 0.91 (a GT3 RS on gravel now reads 0.89).
 
+## Ahead of you through a town (hourly run 55, 2026-12-26)
+
+Sent ahead through Boston, the convoy rig stood still for good at 304 or 776 m. Three causes, all in `js/convoy.js` and `js/world.js`:
+- It keeps a set length of road ahead of you and waits when it has it. Across a hairpin that length of road is a few metres in a
+  straight line, so it waited in your way while you waited behind it. Closer than 11 m it now drives on, as it did on trails.
+- "Where am I on the route" was the nearest point of it. Boston's tour runs back beside itself at 300 to 380 m and 745 to 783 m, and
+  the nearest point flipped between the two legs. `World.stayOnPath` stays on the leg it is on unless another is 4 m nearer
+  (`STAY_BY`) or it is over 12 m off the route (`STAY_MAX`). Your own progress (`js/game.js`) uses it too.
+- Behind a car it matched the car's speed even when too close. It now drops back to its distance first (`hang`), in both modes, and
+  ahead of you it counts a car that is turning in, by where that car will be when it gets there.
+
+`tests/city-convoy.mjs` had hidden the first one: its driver stopped for traffic but not for the convoy rig, and pushed it along. That
+also made most of the knocks counted when leading before this run, so those figures do not compare with later ones. Tried and dropped:
+holding the line between walls when leading, as it does when it follows (fewer knocks in Boston, more in Salt Lake City).
+
+| 21 Boston drives, leading, 200 s each | before | after |
+|---|---|---|
+| stopped for good in the first km | 21 | 0 |
+| how far you got, on average | 0.32 km | 1.46 km |
+| knocks, worst | 0 (it stood still) | 49, 9 mph |

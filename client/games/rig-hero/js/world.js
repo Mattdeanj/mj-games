@@ -44,6 +44,7 @@ function evenLine(cm, loop) {
 }
 const EVEN_PASSES = 12;                  // how many times over the stored steps are evened out on pavement
 export const SHELF_HALF = 1.6;      // half of the level part of a one lane shelf road, m
+const STAY_NEAR = 10, STAY_BY = 4, STAY_MAX = 12;      // stayOnPath: route points either side that are the same stretch · m nearer another has to be · m off the route where any stretch will do
 export class World {
   constructor(meta, loadBytes) {
     this.meta = meta; this.load = loadBytes;
@@ -570,6 +571,14 @@ export class World {
     }
     this.nd = Math.sqrt(bd); this.ns = this.ps[best];
     return best;
+  }
+  // The same for something that is driving the route: where the route runs back beside itself (a town tour, a switchback) it
+  // stays on the stretch it was on, unless another is nearer by a good margin. (`nd` and `ns` as above.)
+  stayOnPath(x, z, hint, reach = 80) {
+    if (hint < 0) return this.nearestOnPath(x, z, hint, reach);
+    const i = this.nearestOnPath(x, z, hint, STAY_NEAR), d = this.nd, s = this.ns, j = this.nearestOnPath(x, z, hint, reach);
+    if (d > this.nd + STAY_BY || d > STAY_MAX) return j;
+    this.nd = d; this.ns = s; return i;
   }
   pathAt(s, out) {
     const st = this.meta.pathStep, n = this.px.length;

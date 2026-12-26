@@ -279,7 +279,7 @@ export class Game {
     if (this.track) this._rails();
     if (this.city) this.city.step(this, dt);
     // where we are on the trail
-    this.pi = w.nearestOnPath(v.p[0], v.p[2], this.play ? -1 : this.pi, 90); let off = w.nd;
+    this.pi = w.stayOnPath(v.p[0], v.p[2], this.play ? -1 : this.pi, 90); let off = w.nd;
     if (off < 30 || this.play) this.s = w.ns;
     if (w.pit) { const o = this._pitS(); if (o >= 0) { this.s = o; this.pi = Math.min(w.px.length - 1, Math.round(o / w.meta.pathStep)); off = 0; } }
     w.want(this.s);
