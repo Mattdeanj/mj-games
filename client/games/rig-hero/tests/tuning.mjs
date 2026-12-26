@@ -26,7 +26,7 @@ const J = "jeep-wrangler-jl", near = (a, b, tol) => Math.abs(a - b) <= tol;
 check("Bronco Raptor crawl ratio is Ford's 67.8:1", near(crawlRatio(RIG["ford-bronco"], []), 67.8, 0.15), crawlRatio(RIG["ford-bronco"], []).toFixed(2));
 check("Ranger Raptor crawl ratio is Ford's 61.59:1", near(crawlRatio(RIG["ford-ranger-raptor"], []), 61.59, 0.15), crawlRatio(RIG["ford-ranger-raptor"], []).toFixed(2));
 check("Wrangler 392 on 4.56 gears: 58.5:1, and 47.8:1 on the 3.73s", near(crawlRatio(RIG[J], []), 58.5, 0.1) && near(crawlRatio(RIG[J], ["axle-3.73"]), 47.8, 0.1), crawlRatio(RIG[J], []).toFixed(1));
-check("the Re-Gear Kit card (deeper low range) shows in the crawl ratio", near(crawlRatio(RIG[J], ["re-gear-kit"]) / crawlRatio(RIG[J], []), 1.35, 1e-6));
+check("the Low Range Kit card (id re-gear-kit) shows in the crawl ratio", near(crawlRatio(RIG[J], ["re-gear-kit"]) / crawlRatio(RIG[J], []), 1.35, 1e-6));
 check("a swapped engine's own gearbox sets the crawl ratio", near(crawlRatio(RIG[J], ["eng-cummins"]), 5.63 * 2.72 * 4.56, 0.01));
 
 // 3. picking and matching

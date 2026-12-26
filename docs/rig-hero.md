@@ -2742,7 +2742,8 @@ build carries its pick as the gear id `axle-<ratio>` (saved per rig as `fit.axle
   with the matched 5.29s.
 - "Matched" is the ratio on offer nearest factory ratio x fitted tyre / factory tyre. It is ringed when it is not the one
   fitted, and the row's line says whether the gears are tall, matched or deep for the tyres.
-- The line also gives the crawl ratio (first gear x low range x axle; the Re-Gear Kit card's deeper low range counts)
+- The line also gives the crawl ratio (first gear x low range x axle; the Low Range Kit card's deeper low range counts; that card is Mud, Steel, and Glory's Re-Gear Kit, id `re-gear-kit`,
+  renamed in this game on the owner's pick, 2026-12-25, so it is not taken for this row)
   and the revs at 60 mph in top gear by the usual formula (mph x axle x top gear x 336 / tyre diameter). Bronco Raptor
   comes out at Ford's 67.8:1 and Ranger Raptor at Ford's 61.59:1.
 - Monster tyres (66s) on a rig not built for them come with their own gearing, so they count as 40s for gearing.
