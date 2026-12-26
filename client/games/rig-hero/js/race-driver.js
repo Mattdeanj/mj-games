@@ -193,8 +193,8 @@ export class RaceDriver {
       if (q.car && ds > 0 && (Math.abs(ql - lat) < need - 0.1 || gap > 0 && Math.abs(ql - this._pass) < need - 0.1)) cap = Math.min(cap, Math.sqrt(Math.max(0, v * v + 7 * (gap - 1.5 + Math.min(0, u.fwdSpeed) * 1.5))));      // a city car is slow or standing: in time to stop behind it, also when the street narrows and its lane is the only one
       if (ds > 0 && Math.abs(ql - lat) < need - 0.1 && gap < 10) cap = Math.min(cap, Math.max(0, v + (gap - 1.2) * 0.8));      // right behind it: its pace, closing gently
     }
-    let lo = -lim, hi = lim; if (this.room) { for (let k = 0; k <= 8 + sp * 1.2; k += 2) { const r = this.room(s + k); lo = Math.max(lo, me.halfTrack + 0.5 - r[0]); hi = Math.min(hi, r[1] - me.halfTrack - 0.5); } if (lo > hi) lo = hi = (lo + hi) / 2; }      // between the walls of a street
-    if (!near.length && (this._pass < lo || this._pass > hi || this.room && lo > 0 || this.room && hi < 0)) { const to = Math.max(lo, Math.min(hi, 0)); if (to !== this._pass) { this._pass = to; this._planT = 0; } return cap; }
+    let lo = -lim, hi = lim; if (this.room) { for (let k = 0; k <= 8 + sp * 1.2; k += 2) { const r = this.room(s + k); lo = Math.max(lo, me.halfTrack + 0.8 - r[0]); hi = Math.min(hi, r[1] - me.halfTrack - 0.8); } if (lo > hi) lo = hi = (lo + hi) / 2; }      // between the walls of a street
+    if (this.room && !near.length && (this._pass < lo || this._pass > hi || lo > 0 || hi < 0)) { const to = Math.max(lo, Math.min(hi, 0)); if (to !== this._pass) { this._pass = to; this._planT = 0; } return cap; }
     if (!near.length) { if (this._pass && this._t >= this._passT) { this._pass = 0; this._planT = 0; } return cap; }
     if (this._t >= this._passT) {
       this._passT = this._t + 0.25;

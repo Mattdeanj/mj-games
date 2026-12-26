@@ -2929,5 +2929,5 @@ cars were there. Three rivals spent 7 to 11 seconds inside cars over 1.5 km of S
   remembered every 2 m. Lanes are picked inside it. Only a city passes `room`, so other roads and trails drive as before.
 - In a city bends are planned at `TOWN_GRIP` (0.6) and the rig steers at its lane directly. The planned line swung 2 m to either side
   of it after a bend, which was enough to clip a car it was passing.
-- Hard still gets knocked by cars that turn out in front of it, three or four times over 10 mph for three rivals in 1.5 km.
+- Medium and Hard still get knocked by a wall end or a car that turns out in front, one to four times over 10 mph for three rivals in 1.5 km.
 - Check: `node tests/city-race.mjs` (the real city code, no screen). Results shift with any small change, so judge on all six lines.
