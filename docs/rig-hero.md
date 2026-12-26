@@ -3352,3 +3352,14 @@ night, arena, the k5 lap and `tests/hud-overlap.mjs` (7,072 layouts, none overla
 | Hard's time lost in traffic, 10 starts: Transfăgărășan / Monaco / Pikes Peak | 5.4 / 2.3 / 5.6% | 2.1 / 2.3 / 6.0% |
 
 Checks: `tests/contact.mjs`, `tests/bumps.mjs`, `tests/race.mjs`. Rivals and the convoy rig still drive through trail trees themselves: `_trees` is for your rig only.
+- Free fall (owner, 2026-12-26): the steering all the way down (`FLY_CUT`) cuts the thrusters for as long as it is
+  held (`man.cut`); short of that it is the held descent. Letting up lights them where the car now is: they stop the
+  fall and hold that height. A fall that reaches the ground ends the flight there, as hard as it comes. Keys: Page
+  Down is the held descent, Shift with it the cut. The pad's down arrow goes red and the gauges read "Free fall".
+- The Thrusters card on the Tumbler and the DB5 (owner: "the Batmobile can't use thrusters even when equipped"): those
+  two have a panel of their own, which never got the card's keys. `Gadgets.card` adds Fly, Jump, Roll, Flip and Spin
+  to it (short names, so the panel still fits the lowest sideways phone). Not on the Batpod.
+- Sound (owner: "they just have like a clicking noise ... a very pleasant yet realistic thruster sound"): the hover
+  used to fire a short hiss four times a second. `Gadgets._thrust(k)` is one steady rush instead: low-passed noise, a
+  breath of air above it and a low note under it, which rise and open with how hard the thrusters work and fall silent
+  in a free fall. Nobody has listened to it in the game; a rendered sample went to the owner.

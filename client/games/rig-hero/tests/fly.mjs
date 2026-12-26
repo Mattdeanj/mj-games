@@ -1,10 +1,10 @@
 // node tests/fly.mjs : a flying rig climbs and descends on the steering, holds the height it is left at, has no
 // ceiling, stays over its floor, and sets down softly from any height. Prints "Fly check passed."
 import { loadWorld, makeRig } from "./harness.mjs";
-const { FLY_ALT, FLY_RATE } = await import("../js/physics.js"), { RIG } = await import("../js/rigs.js");
+const { FLY_ALT, FLY_RATE, FLY_CUT } = await import("../js/physics.js"), { RIG } = await import("../js/rigs.js");
 const w = await loadWorld("t34"); let fail = 0;
 const bad = (rig, m) => { fail++; console.log("FAIL " + rig + ": " + m); };
-for (const [rig, gear] of [["tesla-roadster", []], ["delorean", []], ["jeep-wrangler-jl", ["thrusters"]]]) {
+for (const [rig, gear] of [["tesla-roadster", []], ["delorean", []], ["jeep-wrangler-jl", ["thrusters"]], ["tumbler", ["thrusters"]], ["aston-db5", ["thrusters"]]]) {
   const v = makeRig(w, rig, gear, 40), inp = { drive: 0, brake: 0, steer: 0, reverse: false, handbrake: false, climb: 0 };
   const alt = () => v.p[1] - v.cgH - w.ground(v.p[0], v.p[2]), run = (s, c) => { inp.climb = c; for (let i = 0; i < s * 60; i++) v.step(1 / 60, inp); };
   run(1, 0); v.man = { t: 0, hover: true, alt: FLY_ALT[2] }; run(3, 0);
@@ -16,7 +16,7 @@ for (const [rig, gear] of [["tesla-roadster", []], ["delorean", []], ["jeep-wran
   run(60, 1); run(2, 0); const top = alt(); if (top < a3 + 60 * FLY_RATE[0] - 3) bad(rig, "a minute of climb reached only " + top.toFixed(0) + " m");
   if (v.upY < 0.97) bad(rig, "not level up high");
   // all the way down on the stick: to the floor, and no lower
-  run(80, -1); run(2, 0); const low = alt(); if (Math.abs(low - FLY_ALT[0]) > 0.5) bad(rig, "floor: at " + low.toFixed(1) + " m, not " + FLY_ALT[0]);
+  run(90, -0.94); run(2, 0); const low = alt(); if (Math.abs(low - FLY_ALT[0]) > 0.5) bad(rig, "floor: at " + low.toFixed(1) + " m, not " + FLY_ALT[0]);
   if (v.wheels.some(x => x.contact) && !v.rig.hover) bad(rig, "touches the ground at the floor");
   // set down from the ceiling (the Fly key pressed up there)
   run(120, 1); const from = alt(); v.man = { t: 1, land: true }; inp.climb = 0; let hit = 0, t = 0;
@@ -24,6 +24,22 @@ for (const [rig, gear] of [["tesla-roadster", []], ["delorean", []], ["jeep-wran
   if (v.man) bad(rig, "never set down"); else if (hit > 4.5) bad(rig, "came down at " + hit.toFixed(1) + " m/s"); else if (v.upY < 0.9) bad(rig, "not on its wheels after landing");
   run(2, 0); if (alt() > 1) bad(rig, "still off the ground after landing");
   console.log("ok   " + rig.padEnd(18) + " hover " + a0.toFixed(1) + " m, climbed to " + a1.toFixed(1) + ", a minute up " + top.toFixed(0) + ", floor " + low.toFixed(1) + ", set down from " + from.toFixed(0) + " m in " + t.toFixed(1) + " s at " + hit.toFixed(1) + " m/s");
+}
+// all the way down cuts the thrusters: a free fall; letting up stops the fall and holds; held to the ground, it lands there
+for (const [rig, gear] of [["tesla-roadster", []], ["delorean", []], ["tumbler", ["thrusters"]]]) {
+  const v = makeRig(w, rig, gear, 40), inp = { drive: 0, brake: 0, steer: 0, reverse: false, handbrake: false, climb: 0 };
+  const alt = () => v.p[1] - v.cgH - w.ground(v.p[0], v.p[2]), run = (s, c) => { inp.climb = c; for (let i = 0; i < s * 60 && v.man; i++) v.step(1 / 60, inp); };
+  run(1, 0); v.man = { t: 0, hover: true, alt: FLY_ALT[2] }; run(30, 1); run(2, 0); const top = alt();
+  run(2, -1); const vy = v.v[1], a1 = alt(); if (vy > -17 || vy < -20.5) bad(rig, "2 s of free fall: falling at " + (-vy).toFixed(1) + " m/s, not about 19.6");
+  run(1.5, -0.5); if (v.v[1] < vy + 5) bad(rig, "part way down did not light the thrusters again (" + v.v[1].toFixed(1) + " m/s)");
+  run(6, 0); const a2 = alt(); if (!v.man || Math.abs(v.v[1]) > 0.5 || a2 < 20 || v.upY < 0.97) bad(rig, "did not recover from the fall (" + a2.toFixed(0) + " m, " + v.v[1].toFixed(1) + " m/s)");
+  run(3, 0.5); const a3 = alt(); if (a3 < a2 + 6) bad(rig, "does not climb again after a fall");
+  // part way down is a held descent, thrusters on
+  run(3, -0.6); if (!v.man || v.man.cut || v.v[1] < -FLY_RATE[1] - 1) bad(rig, "part way down is not a held descent (" + v.v[1].toFixed(1) + " m/s)");
+  // and held all the way to the ground
+  run(60, -1); let ok = !v.man; for (let i = 0; i < 300; i++) v.step(1 / 60, inp); const fin = v.p.every(Number.isFinite) && alt() < 1.5;
+  if (!ok) bad(rig, "free fall to the ground did not end the flight"); else if (!fin) bad(rig, "not on the ground after falling to it (" + alt().toFixed(1) + " m)");
+  else console.log("ok   " + rig.padEnd(18) + " free fall from " + top.toFixed(0) + " m: " + (-vy).toFixed(1) + " m/s after 2 s, caught and held at " + a2.toFixed(0) + " m, climbed again, then fell to the ground" + (v.upY > 0.5 ? "" : " (ended on its roof)"));
 }
 // the take-off roll of the thruster rigs: one whole turn, clear of the ground, then a level hover
 for (const [rig, gear] of [["tesla-roadster", []], ["jeep-wrangler-jl", ["thrusters"]], ["ford-f150-raptor-r", ["thrusters"]]]) {
