@@ -2773,7 +2773,11 @@ connected 720 / 550 / 390; lean in a 45 mph corner 9.2 / 5.5 / 3.9 degrees; bump
 The numbers are this thread's, tuned by those measurements; nobody has driven them on a phone yet. Time in the air over
 whoops is about the same on all three: what Fast buys is not bottoming and not leaning.
 
-**Stock capability** locks both (`axleOf`, `setupOf` read `kitOf`): the factory ratio and All-round, rows greyed.
+**Stock capability** leaves both alone (owner, 2026-12-25: it "should not interfere with gear or mods, it's more so for
+the in game off road equipment, awd vs rwd cars etc"). The first build locked them and greyed the rows; that is gone.
+Every other use of the stock kit was checked and is a driver control (ranges, lockers, sway bar, turn assist, trail
+control, terrain modes, traction control): no gear card or mod reads it. `tests/tuning.mjs` holds that with a build
+carrying twelve mods, with and without the switch.
 
 ## Racing (`js/race.js`, `js/race-core.js`, `js/race-driver.js`; owner, 2026-12-25)
 
