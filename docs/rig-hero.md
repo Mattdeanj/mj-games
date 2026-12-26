@@ -3022,6 +3022,8 @@ If it is more than 25 m off the road for 6 s while you are on it, it is fetched 
 | Bronco: rolled / left behind | 2 / 3 | 0 / 3 |
 | Cybertruck: rolled / left behind | 2 / 3 | 2 / 0 |
 
+On the first stretch of all 23 trails (46 drives, 51 km) it was set back 4 times before and never now.
+
 Five short stretches where it was left behind every time are now in `tests/convoy.mjs`: five of five before, none now. The rise the daily review saw
 (7 to 11 on the four hardest trails) was not the convoy rig getting worse: your rig goes over the edge half as often on t9 (22 to 12), so fewer of its set
 backs are put down to you.
