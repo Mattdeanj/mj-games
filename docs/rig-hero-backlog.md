@@ -56,6 +56,7 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 - [x] The two leads of the daily review (runs 33 to 43): the convoy rig left behind, done 2026-12-26 (run 45), see "The convoy rig takes a second bite".
       Hard on Peters Mill Run, 2:29 to 2:42: from run 35's steering on loose ground, on this branch only; with PR 44 it is 2:29 again.
 - [x] A touch on a city wall or a tree pulled the nose into it: done 2026-12-26 (run 46), see "Clipping a wall, a car or a tree".
+- [x] Two rigs pushed each other aside without touching, and a rear-end put one inside the other: done 2026-12-26 (run 47), see "Two rigs that touch".
 - [ ] Race rivals in the cities still hit something hard three or four times a race: they cut bends 1 to 2.5 m inside the lane they chose, into corners that
       jut out (Boston at 677, 883 and 1,231 m). Tried and no better than chance: slowing for the pinch, and steering back to the lane by how far off it is.
       Next idea: aim along the lane's own curve (a shorter look-ahead in bends), not at a point beyond it.
@@ -173,4 +174,5 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
   100 minutes each with two rigs: 10 to 5 set backs; five spots where it was left behind every time: none now. Merged the daily review's fix (PR 50).
   Checked: convoy, city-convoy, mechanics, syntax, types; combined: the convoy rig on all 23 trails, city-convoy, convoy.
 - 2026-12-26 07:20 Denver, run 46: walls, cars, posts and trees push the nose away. A 5 degree brush with a city wall at 49 mph left 5 mph, now 54. Checked: new
+- 2026-12-26 08:02 Denver, run 47: two rigs meet where their bodies are. Passing a parked rig a meter away moved you 2 m sideways, now 0; into its back at 30 mph ended 1.4 m between middles, now 4.7. Checked: new contact.mjs, convoy (t6, t34), city-convoy, recovery-jobs, online, bumps, mechanics, syntax, tsc.
   `tests/bumps.mjs`, city-race, city-convoy, convoy, mechanics, syntax, types, a lap of Monaco in the real game.

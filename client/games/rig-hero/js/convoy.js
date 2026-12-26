@@ -2,8 +2,9 @@
 // tracks, wherever you go, on the route or off it (owner, 2026-12-24: "even if you go off the map, they follow you. With
 // the exception being if you told them to go ahead, then they're following the map"); sent ahead it drives the route.
 // Stuck, it does what the hints would tell you to (js/coach.js), its winch last of all; come back towards it and it backs up
-// out of your way. It can be joined to your rig by a tow strap so that either one can pull the other. The two rigs push each other aside but do not crash.
+// out of your way. It can be joined to your rig by a tow strap so that either one can pull the other. Two rigs that touch: js/contact.js.
 import { Vehicle } from "./physics.js";
+import { touch } from "./contact.js";
 import { setDown } from "./set-down.js";
 import { buildRig } from "./rig-model.js";
 import { Coach } from "./coach.js";
@@ -369,17 +370,13 @@ export class Convoy {
   // One physics step for the convoy rig, after the player's. Returns a line for the HUD when something happens.
   step(dt) {
     const v = this.veh, me = this.g.veh; let note = null;
-    // the strap's far ends, and two rigs that touch push each other apart
+    // the strap's far ends, and two rigs that touch (js/contact.js)
     if (this.strap) {
       const a = me.hook(me.strap.end, this._a), b = v.hook(v.strap.end, this._b);
       me.strap.ax = b[0]; me.strap.ay = b[1]; me.strap.az = b[2]; v.strap.ax = a[0]; v.strap.ay = a[1]; v.strap.az = a[2];
       if (Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) > me.strap.len + 5) { this.unstrap(); note = "The strap came off."; }
     }
-    const dx = v.p[0] - me.p[0], dz = v.p[2] - me.p[2], d = Math.hypot(dx, dz) || 1, reach = (v.L + me.L) * 0.5 + 0.5;
-    if (d < reach && Math.abs(v.p[1] - me.p[1]) < 2.5) {
-      const f = Math.min(40000, (reach - d) * 30000), fx = dx / d * f, fz = dz / d * f;
-      v.push = [fx, fz]; me.push = [-fx, -fz];
-    } else { v.push = null; me.push = null; }
+    const hit = touch(me, v); if (hit > 1.5) me._hit((hit - 1.5) * 3, "rig");
     const jumped = this._track();
     if (this.mode !== this._mode) { this._mode = this.mode; this._fresh(); }
     this.inp = this.g.done || this.g.busy > 0 ? IDLE : this.drag ? this.drag(dt) : this._drive(dt);      // drag: the strip drives it (js/drag.js)

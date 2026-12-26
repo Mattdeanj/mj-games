@@ -10,6 +10,7 @@ import { Vehicle } from "./physics.js";
 import { buildRig, loadRig } from "./rig-model.js";
 import { RIGS, RIG } from "./rigs.js";
 import { SURFACES, SAND, MUD, SNOW, ROCK } from "./surfaces.js";
+import { touch } from "./contact.js";
 import { STRAP_REACH } from "./convoy.js";
 import { Spotter } from "./scenery.js";
 import { Grime } from "./grime.js";
@@ -120,7 +121,7 @@ class Stranded {
   step(dt) {
     const v = this.veh, me = this.g.veh; let note = null;
     const far = Math.hypot(v.p[0] - me.p[0], v.p[2] - me.p[2]);
-    if (far > WAKE && !this.strap && !this.winched) { v.push = null; me.push = null; return null; }      // nobody near: it just sits
+    if (far > WAKE && !this.strap && !this.winched) return null;      // nobody near: it just sits
     if (this.strap) {
       const a = me.hook(me.strap.end, this._a), b = v.hook(v.strap.end, this._b);
       this._line(me.strap, a, b, dt);
@@ -130,9 +131,7 @@ class Stranded {
       if (!wn || !wn.rig) this.unwinch();
       else { const a = me.hook(wn.end, this._a), b = v.hook(v.strap.end, this._b); this._line(wn, a, b, dt); }
     }
-    const dx = v.p[0] - me.p[0], dz = v.p[2] - me.p[2], d = far || 1, reach = (v.L + me.L) * 0.5 + 0.5;
-    if (d < reach && Math.abs(v.p[1] - me.p[1]) < 2.5) { const f = Math.min(40000, (reach - d) * 30000), fx = dx / d * f, fz = dz / d * f; v.push = [fx, fz]; me.push = [-fx, -fz]; }
-    else { v.push = null; me.push = null; }
+    const hit = touch(me, v); if (hit > 1.5) me._hit((hit - 1.5) * 3, "rig");
     this.inp = this.g.done || this.g.busy > 0 ? IDLE : this._drive();
     v.step(dt, this.inp); v.events.length = 0;
     // rolled, or lost: back in its hole if it was still stuck, upright where it stands if it was already out

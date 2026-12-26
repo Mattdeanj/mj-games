@@ -3045,6 +3045,23 @@ scrape costs speed along it.
 Anything round (a trunk, a post, a parked car) turns the rig by 15% of the full lever (`ROUND`): with all of it the nose flew off so fast that the tail
 hit the same tree. Straight into a trunk still stops you dead. Check: `node tests/bumps.mjs`.
 
+### Two rigs that touch (hourly run 47)
+
+Your rig and your convoy rig, a friend's online, or one you came to rescue used to push each other apart as circles about 5 m
+across: driving past a parked Bronco with a meter of air between you moved you 2 m sideways, and running into the back of it at
+30 mph ended with one rig inside the other. `js/contact.js` (`touch`) now takes each as a rounded box as long and wide as the
+rig, finds where the two bodies meet, shares the speed by weight and turns a rig that is hit off its middle. A friend's rig is
+never moved on your side: their own game does that. Over 2.5 m apart in height, one is over the other and nothing happens. A
+hit over 1.5 m/s makes the usual thump.
+
+| Wrangler and a parked Bronco | before | now |
+|---|---|---|
+| passing 2.6 m from middle to middle, 30 mph | you move 2.6 m, it 2.0 m | 0, 0 |
+| into its back at 30 mph, nearest middles | 1.4 m | 4.7 m (bumpers touch) |
+| into its side at 25 mph | 2.5 m | 3.4 m |
+
+Race rivals use `shove` in `js/race-core.js`, which PR 44 already changes the same way. Check: `node tests/contact.mjs`.
+
 `tests/city-race.mjs` counted the speed lost in one frame, so a wall that dragged a rival to a stop was not counted at all. It now counts the most speed
 lost within a second of a touch, and its limits were set again for that (2, 6 and 12 hard knocks on Easy, Medium and Hard). By that measure, six races on
 the combined build: 20 knocks over 10 mph before, 21 now, race times a second or two apart. On this branch alone 16 before, 26 now, with the rivals 3%
