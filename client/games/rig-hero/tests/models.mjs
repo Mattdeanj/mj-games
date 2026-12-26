@@ -85,6 +85,25 @@ for (const rig of RIGS) {
         assert.equal(ray.intersectObject(scene.getObjectByName("Body"))[0].object.material.name, "Shadow");
       }
     }
+    if (rig.id === "tesla-roadster") {
+      const shell = scene.getObjectByName("Body");
+      const rotors = shell.children.filter((o) => o.name.startsWith("Fan") && !o.isMesh);
+      assert.equal(rotors.length, 4);
+      rotors.sort((a, b) => a.position.x - b.position.x).forEach((fan, i) => {
+        close(fan.position.x, -0.54 + 0.36 * i);
+        close(fan.position.y, 0.56);
+        assert.ok(fan.children.length);
+      });
+      assert.ok(shell.getObjectByName("Wing"));
+      close(new T.Box3().setFromObject(shell.getObjectByName("Skirts"), true).min.y, stock.hBelly + 0.01, 0.002);
+      for (const w of axes) assert.ok(w.children.some((m) => m.material?.name === "Rubber"));
+      for (const name of ["Trim", "Gunmetal", "Caliper"]) assert.ok(finish.has(name));
+      assert.ok(finish.get("Glass").transparent);
+      assert.ok(parser.json.extensionsRequired.includes("EXT_meshopt_compression"));
+      let triangles = 0;
+      scene.traverse((o) => { if (o.isMesh) triangles += o.geometry.index.count / 3; });
+      assert.ok(bytes.length <= 1200000 && triangles <= 120000, "Roadster mobile budget");
+    }
     // Probe the underside of the bumper faces and centre skid from below.
     scene.updateMatrixWorld();
     for (const [z, y] of [

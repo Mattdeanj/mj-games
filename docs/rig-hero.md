@@ -774,8 +774,11 @@ the flat with it, against 59 without.
 
 - The second Roadster in its Rocket trim, from reports of the October 2026 reveal (1 MW, over 1,400 N·m through 8.4:1
   gears, just under 1,700 kg, 2,825 mm wheelbase, four 20 kW suction fans with dropping skirts, ten cold-gas thrusters
-  fed from 690 bar tanks). Length, height, clearance and angles are estimates. Model: `tools/rig-hero/rigs/tesla-roadster.mjs`
-  (mine, on the DB5's lofted-surface pattern); nodes `Fan` (four), `Skirts`, `Wing`.
+  fed from 690 bar tanks). Length, height, clearance and angles are estimates.
+- The white Roadster uses separate wing, door and glass surfaces, forged wheel faces and ten nozzle bells.
+  The four `Fan` groups, `Skirts` and `Wing` move independently inside `Body`. The gas outlets follow the game coordinates.
+  With the Rig detail kit dependencies installed, run `node tools/rig-hero/rigs/tesla-roadster.mjs` from the repo root.
+  The generator uses `detail.mjs` to bake vertex shading and pack the GLB. Use `DRAFT=1` only for an unbaked preview.
 - `rig.rocket` gives it the SpaceX panel in `js/gadgets.js`: Fans (`veh.suck`: tyre grip times 2.2 and half its
   weight again pulling it down, skirts drop, a whine), Fly (hover 2.2 m up; gas and steering fly it), Jump, Kickflip,
   Backflip, Flat spin. `veh.man` in `physics.js` is the flight: the thrusters turn it one whole turn about an axis,
