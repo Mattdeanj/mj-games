@@ -30,6 +30,14 @@ async function savedList() {
   const hit = await (await caches.open(STORE)).match(LIST);
   return hit ? hit.json() : { files: {}, keep: [] };
 }
+// A copy is saved only if it is the file the list means: its fingerprint is worked out again here. A file that came from
+// just before or after an update (or a stale copy from anywhere on the way) is then asked for again next time, and never
+// kept under the wrong fingerprint, where nothing would replace it until the file next changed.
+async function save(store, path, print, response) {
+  const copy = response.clone(), sum = new Uint8Array(await crypto.subtle.digest('SHA-1', await response.arrayBuffer()));
+  let hex = ''; for (let i = 0; i < 6; i++) hex += sum[i].toString(16).padStart(2, '0');
+  if (hex === print) await store.put(slot(path, print), copy);
+}
 let listNow = null;
 const list = () => (listNow ||= withTimeout(freshList(), TIMEOUT_MS).catch(savedList));
 
@@ -41,7 +49,7 @@ self.addEventListener('install', (event) => {
       try {
         if (await store.match(slot(path, files[path]))) return;
         const response = await fetch(path, { cache: 'no-cache' });
-        if (response.ok) await store.put(slot(path, files[path]), response);
+        if (response.status === 200) await save(store, path, files[path], response);
       } catch {}
     }));
     await self.skipWaiting();
@@ -78,7 +86,7 @@ self.addEventListener('fetch', (event) => {
     const older = print ? await store.match(path, { ignoreSearch: true }) : null;
     try {
       const response = await (older ? withTimeout(fetch(request), TIMEOUT_MS) : fetch(request));
-      if (print && response.status === 200 && response.type === 'basic') event.waitUntil(store.put(slot(path, print), response.clone()).catch(() => {}));
+      if (print && response.status === 200 && response.type === 'basic') event.waitUntil(save(store, path, print, response.clone()).catch(() => {}));
       return response;
     } catch (error) {
       if (older) return older;

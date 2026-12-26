@@ -18,14 +18,14 @@ write("game/index.html", "<title>game</title><script>navigator.serviceWorker.reg
 write("game/code.js", "code 1"); write("game/truck.webp", "picture 1"); write("game/models/truck.glb", "truck 1"); write("game/models/other.glb", "other 1");
 build();
 
-let online = true, asked = [];
+let online = true, asked = [], stale = {};
 const TYPE = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json" };
 const server = http.createServer((q, r) => {
   if (!online) { r.destroy(); return; }
   const f = q.url.split("?")[0].replace(/\/$/, "/index.html"), p = path.join(site, f);
   if (f.startsWith("/api/")) { r.writeHead(200); r.end("live " + Date.now()); return; }
   if (!fs.existsSync(p)) { r.writeHead(404); r.end(); return; }
-  asked.push(f); r.writeHead(200, { "content-type": TYPE[path.extname(p)] || "application/octet-stream", "cache-control": "no-store" }); r.end(fs.readFileSync(p));
+  asked.push(f); r.writeHead(200, { "content-type": TYPE[path.extname(p)] || "application/octet-stream", "cache-control": "no-store" }); r.end(stale[f] ?? fs.readFileSync(p));
 }).listen(0);
 await new Promise((ok) => server.once("listening", ok));
 const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), context = await browser.newContext();
@@ -53,5 +53,9 @@ try {
 
   online = false; v = await open(); assert.deepEqual(v.got, now); console.log("ok   no connection: the same files, saved");
   online = true; const a = await v.page.evaluate(async () => (await fetch("/api/x")).text()); assert.match(a, /^live/); console.log("ok   the online rooms are never answered from the saved files");
+  // The list is new but a file still comes as it was (a copy from just before the update): it must not be kept as the new one.
+  await open(true); write("game/code.js", "code 3"); write("game/models/truck.glb", "truck 3"); build(); stale = { "/game/code.js": "code 2", "/game/models/truck.glb": "truck 2" };
+  await open(true); stale = {}; now.splice(0, 1, "code 3"); now.splice(2, 1, "truck 3");
+  v = await open(); assert.deepEqual(v.got, now, "a stale copy was kept under the new fingerprint"); console.log("ok   a stale copy of a changed file is not kept as the new one");
   console.log("Offline update check passed.");
 } finally { await browser.close(); server.closeAllConnections(); server.close(); fs.rmSync(site, { recursive: true, force: true }); }
