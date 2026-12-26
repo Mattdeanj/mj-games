@@ -18,7 +18,7 @@ const { sin, cos, min, max, abs, pow, sqrt, hypot, ceil, sign } = Math;
 const sq = (x) => x * x;
 
 export async function truck(id, spec) {
-  const S = studio(id, { mats: spec.mats });
+  const S = studio(id, { mats: spec.mats, prepareGLB: spec.prepareGLB });
   const { rig, v, F, Z, L, A, D, r, M } = S;
   const aF = A - F,
     aR = D - F,
