@@ -231,6 +231,14 @@ function plant() {
       indices.push(j,k,j+1, j+1,k,k+1);
     }
   }
+  // At distance a taper seen against the sky needs just a single wedge.
+  function forkSilhouette(p, q, a, r, color) {
+    const j = pos.length/3, c = new THREE.Color(color);
+    const x = Math.sin(a), z = Math.cos(a);
+    for (const side of [-1, 1]) vertex(p[0]-side*r*z,p[1]+side*r*0.6,p[2]-side*r*x,x,0,z,c,0.86,-2,-2);
+    vertex(...q,x,0,z,c,1,-2,-2);
+    indices.push(j,j+1,j+2);
+  }
   function trunk(top, r, tip, color) {
     if (LOW) return branch(ORIGIN, top, r, tip, color);
     const collar = [0, r*1.7, 0];
@@ -262,12 +270,12 @@ function plant() {
       g.setAttribute(key, new THREE.Float32BufferAttribute(data, size));
     return g.setIndex(indices);
   }
-  return { branch, trunk, spray, finish };
+  return { branch, trunk, spray, forkSilhouette, finish };
 }
 
 function spire(seed, fir) {
   const R = rnd(seed + (fir ? 40 : 0)), detail = rnd(seed*73), { trunk, branch, spray, finish } = plant();
-  const H = fir ? 9 + R()*1.6 : 7.2 + R()*1.4, width = (fir ? 1.42 : 1.85)*(0.88+R()*0.24);
+  const H = fir ? 9 + R()*1.6 : 7.2 + R()*1.4, width = (fir ? 1.53 : 1.87)*(0.88+R()*0.24);
   const base = H*((fir ? 0.16 : 0.13)+R()*0.09), bark = fir ? 0x594738 : 0x514032;
   const green = fir ? 0x406950 : 0x406f50, lean = (R()-0.5)*0.55, count = (fir ? 12 : 10) + Math.floor(R()*3);
   const axis = y => [lean*Math.max(0,(y-0.46)/H), y, 0];
@@ -282,19 +290,26 @@ function spire(seed, fir) {
     const f = i/count, next = base+(H-base)*(i+0.65+R()*0.55)/count;
     const radius = width*(1-0.92*Math.pow(f,fir ? 1.3 : 1))*(0.81+R()*0.28);
     const yaw = R()*TAU, n = 4+Math.floor(R()*3), light = 0.83+0.39*f;
+    // A short, roughly upright inner spray fills the gap behind each whorl.
+    // The distant version widens it to cover the drooping tips as well.
+    const inner = axis(y-radius*(0.39-0.31*f)), high = axis(Math.min(H,next+radius*0.17));
     if (LOW) {
-      const a = i*2.4, p = axis(y-radius*(0.42-0.35*f)), q = axis(Math.min(H,next+radius*0.43));
-      spray(p,q,a,radius*2.12,1,green,light);
-      if (i%3 === 0) spray(p,q,a+1.57,radius*1.94,1,green,light);
-    } else for (let j = 0; j < n; j++) {
+      const a = i*2.4, p = inner, q = high;
+      spray(p,q,a,radius*2.02,1,green,light);
+      if (i%4 === 0) spray(p,q,a+1.57,radius*1.58,1,green,light);
+    } else {
+      spray(inner,high,yaw,radius*1.34,1,green,light*0.86);
+      spray(inner,high,yaw+1.57,radius*1.21,1,green,light*0.9);
+    }
+    if (!LOW) for (let j = 0; j < n; j++) {
       const a = yaw+(j+detail()*0.7)*TAU/n, p = axis(y+(detail()-0.5)*0.48);
       const r = radius*(0.74+detail()*0.49), drop = r*((fir ? -0.19 : -0.36)+f*0.55+detail()*0.25);
-      const tip = out(p,a,r,drop), k = light*(0.82+detail()*0.38), w = r*0.6+0.28;
+      const tip = out(p,a,r,drop), k = light*(0.82+detail()*0.38), w = r*0.69+0.34;
       spray(p,tip,a,w,1,green,k,(detail()-0.5)*1.35,-r*0.19);
-      if (j%2 === 0 || i < 3) {
+      if (j%2 === 0 || i < 4) {
         const mid = out(p,a,r*0.5,drop*0.5-r*0.19), side = a+(j%3 ? 0.63 : -0.63);
-        if (i < 3 && j%2 === 0) branch(p,mid,0.042,0.014,bark);
-        spray(mid,out(mid,side,r*0.48,(fir ? 0.16 : -0.26)*r),side,w*0.69,1,green,k,0.94);
+        if (i < 2 && j%2 === 0) branch(p,mid,0.042,0.014,bark);
+        spray(mid,out(mid,side,r*0.48,(fir ? 0.16 : -0.26)*r),side,w*0.81,1,green,k,1.04);
       }
     }
     y = next;
@@ -307,7 +322,7 @@ function spire(seed, fir) {
 const HABIT = {
   oak:       [6.2, 0.27, 0.31, 2.65, 1.05, 0x554130, 0x56863d],
   street:    [8.1, 0.21, 0.40, 2.48, 1.04, 0x503b2d, 0x589441],
-  aspen:     [7.3, 0.11, 0.43, 0.98, 0.58, 0xe2ded2, 0xe5b63b],
+  aspen:     [7.3, 0.11, 0.43, 0.98, 0.69, 0xe2ded2, 0xe5b63b],
   pine:      [9.5, 0.26, 0.49, 2.05, 0.93, 0x995f37, 0x507d43],
   stonepine: [9.0, 0.27, 0.55, 3.05, 1.17, 0x765640, 0x577d3f],
   pinyon:    [3.8, 0.17, 0.29, 1.36, 0.65, 0x664935, 0x4f703f],
@@ -315,15 +330,18 @@ const HABIT = {
 };
 function crown(seed, kind) {
   const [height, radius, fork, spread, scale, bark, green] = HABIT[kind];
-  const R = rnd(seed*13+5), D = rnd(seed*97), { trunk, branch, spray, finish } = plant();
+  const R = rnd(seed*13+5), D = rnd(seed*97), { trunk, branch, spray, forkSilhouette, finish } = plant();
   const aspen = kind === "aspen", pine = kind === "pine", flat = kind === "stonepine", twisted = kind === "juniper";
   const leader = aspen || pine, H = height*(0.91+R()*0.17), W = spread*(0.85+R()*0.27);
   const y = H*(fork+R()*0.04), lean = (R()-0.5)*W*0.38, top = [lean,H-scale*0.6,0];
-  const joint = [twisted ? 0.18 : 0,y,0], count = (leader ? 9 : 7)+Math.floor(R()*3);
+  const joint = [twisted ? 0.18 : 0,y,0], count = leader ? 9+Math.floor(R()*2) : 7+Math.floor(R()*3);
   const cell = aspen ? 2 : (kind === "oak" || kind === "street") ? 0 : 3;
-  trunk(joint,radius,radius*0.76,bark);
-  if (leader) branch(joint,top,radius*0.77,0.014,bark,LOW ? 3 : 5);
-  else if (LOW) branch(joint,[lean,H-scale,0],radius*0.62,0.024,bark);
+  if (leader && LOW) trunk(top,radius,0.014,bark);
+  else {
+    trunk(joint,radius,radius*0.76,bark);
+    if (leader) branch(joint,top,radius*0.77,0.014,bark,5);
+  }
+
   if (!LOW && (pine || twisted)) {
     const p = pine ? [0,y*0.8,0] : joint, q = out(p,2,0.95,0.56);
     branch(p,q,0.085,0.038,0x93816c);
@@ -338,24 +356,27 @@ function crown(seed, kind) {
     const end = out([lean,level+(R()-0.5)*size*0.54,0],a,r,0);
     const k = (0.78+0.48*f)*(0.84+R()*0.32);
     if (LOW) {
-      const w = size*(aspen ? 1.96 : 2.39), h = size*(flat || pine ? 0.72 : 1.01);
+      const w = size*(aspen ? 1.43 : pine ? 1.96 : 2.08), h = size*(flat || pine ? 0.57 : aspen ? 0.74 : 0.86);
+      forkSilhouette(start,end,a,radius*(leader ? 0.27 : 0.55),bark);
       const p = out(end,a,-size*0.32,-h), q = out(end,a,0.12*size,h);
-      spray(p,q,a,w,cell,green,k);
-      spray(p,q,a+1.57,w,cell,green,k,0.22);
+      spray(p,q,a,w,aspen ? 6 : cell,green,k);
+      spray(p,q,a+1.57,w,cell === 3 ? 3 : 6,green,k,0.22);
       continue;
     }
-    const mid = out(start,a+(twisted ? 0.77 : D()*0.32),r*(twisted ? 0.66 : 0.48),(end[1]-start[1])*(pine ? 0.2 : 0.58));
+    const bend = twisted ? (i%2 ? 0.86 : -0.72) : (D()-0.5)*(leader ? 0.42 : 0.98);
+    const mid = out(start,a+bend,r*(0.22+D()*0.49),(end[1]-start[1])*(pine ? 0.2 : 0.36+D()*0.36));
     const thick = radius*(aspen ? 0.29 : pine ? 0.32 : 0.47)*(1-0.4*f);
     branch(start,mid,thick,thick*0.62,bark,leader ? 3 : 4);
     branch(mid,end,thick*0.65,thick*0.18,bark);
     const forks = aspen ? 2 : 3+Math.floor(D()*2);
     for (let j = 0; j < forks; j++) {
       const angle = a+j*2.4+D()*0.64, length = size*(0.38+D()*0.38);
-      const tip = out(end,angle,length,size*(D()-0.36)*(flat ? 0.43 : 0.83));
-      branch(j === 1 ? mid : end,tip,thick*0.32,0.006,bark);
+      const origin = j === 1 && !leader && !flat ? mid.map((v,axis) => 0.44*v+0.56*end[axis]) : end;
+      const tip = out(origin,angle,length,size*(D()-0.29)*(flat ? 0.43 : 0.91));
+      branch(origin,tip,thick*0.32,0.006,bark);
       for (let b = 0; b < (aspen ? 3 : 5); b++) {
-        const yaw = angle+b*2.4+D(), l = size*(0.61+D()*0.52);
-        const rise = (flat || pine ? 0.29 : twisted ? 0.62 : 0.53)*(D()*1.5+0.45);
+        const yaw = angle+b*2.4+D(), l = size*(0.72+D()*0.56);
+        const rise = (flat || pine ? 0.32 : twisted ? 0.68 : 0.58)*(D()*1.5+0.45);
         const p = out(tip,yaw,-l*0.36,-l*rise*0.47);
         spray(p,out(p,yaw,l*0.81,l*rise),yaw,l,(cell === 0 && b === 2) || (aspen && b > 0) ? 6 : cell,green,k*(0.76+D()*0.45),(D()-0.5)*2.5);
       }
@@ -379,17 +400,28 @@ function snag(seed) {
   return finish();
 }
 
-// Thin blades from one root: grass, reeds, yucca and palmetto, by size and stiffness.
+// Sword leaves fold up from a narrow base and spread at the shoulder.
 function blades(n, h, w, lean, color, seed, tip = 1.25) {
   if (LOW) { n = Math.ceil(n / 2); w *= 1.6; }
   const R = rnd(seed), pos = [], nor = [], col = [], idx = [], c = new THREE.Color(color);
   for (let i = 0; i < n; i++) {
     const a = (i + R() * 0.8) / n * 6.2832, hh = h * (0.6 + R() * 0.6), l = lean * (0.5 + R()), bx = Math.cos(a) * w * 0.8 * R(), bz = Math.sin(a) * w * 0.8 * R(), o = pos.length / 3;
     const px = -Math.sin(a) * w * 0.5, pz = Math.cos(a) * w * 0.5, k = 0.64 + R() * 0.2, t = tip * (0.9 + R() * 0.2);
-    pos.push(bx - px, 0, bz - pz, bx + px, 0, bz + pz, bx + Math.cos(a) * hh * l, hh, bz + Math.sin(a) * hh * l);
-    // lit like the ground they stand on, not like a wall
-    for (let q = 0; q < 3; q++) nor.push(Math.cos(a) * 0.25, 0.95, Math.sin(a) * 0.25);
-    col.push(c.r * k, c.g * k, c.b * k, c.r * k, c.g * k, c.b * k, c.r * t, c.g * t, c.b * t); idx.push(o, o + 1, o + 2);
+    const x = Math.cos(a), z = Math.sin(a);
+    function point(r, y, side, light) {
+      pos.push(bx + x*r + side*px, y, bz + z*r + side*pz);
+      nor.push(x*0.25, 0.95, z*0.25);
+      col.push(c.r*light, c.g*light, c.b*light);
+    }
+    point(0,0,-(LOW ? 1 : 0.45),k);
+    point(0,0,LOW ? 1 : 0.45,k);
+    if (!LOW) {
+      point(hh*l*0.36,hh*0.61,-1,1);
+      point(hh*l*0.36,hh*0.61,1,1);
+      idx.push(o+2,o+1,o+3,o+2,o+3,o+4);
+    }
+    point(hh*l,hh,0,t);
+    idx.push(o,o+1,o+2);
   }
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
   return g;
@@ -438,6 +470,7 @@ function groundSprays(seed, kind, height, width, count) {
 }
 
 const TREES = {
+  palm, street: streetTree,
   spruce: s => spire(s, false),
   fir: s => spire(s, true),
   snag,
@@ -452,10 +485,21 @@ const TREES = {
   bush: s => shrub(s, "bush", 1.03, 0x487d3c),
   manzanita: s => shrub(s, "manzanita", 1.28, 0x678555),
   yucca: s => merge([blades(16, 0.85, 0.09, 0.75, "#7f9a66", s, 1.15), cyl(0.025, 0.035, 1.5, 0.2, "#b9ab84", 4), solidBlob(0.16, 1.8, 0.8, 1.6, "#e6dfc0", s + 1, 0)]),
-  pricklypear: s => { const R = rnd(s + 2), parts = []; for (let i = 0; i < 6; i++) { const a = R() * 6.28, d = R() * 0.45; parts.push(solidBlob(0.3, 0.26 + (i > 2 ? 0.42 : 0), 1.0, 1.1, i % 2 ? "#6d8f4e" : "#7c9a58", s + i, 0).scale(1, 1, 0.3).rotateY(a).translate(Math.cos(a * 1.7) * d, 0, Math.sin(a * 1.7) * d)); } return merge(parts); },
-  saguaro: s => { const R = rnd(s + 4), H = 4 + R() * 1.6, g = "#55733f", parts = [cyl(0.2, 0.25, H, 0, g, 9), solidBlob(0.2, H, 1, 0.8, g, s, 0)];
-    for (let i = 0; i < 1 + (s % 3); i++) { const a = i * 2.6 + R() * 1.2, y = H * (0.35 + R() * 0.2), ex = Math.cos(a) * 0.75, ez = Math.sin(a) * 0.75, top = y + 1 + R() * 1.2; parts.push(limb([Math.cos(a) * 0.15, y, Math.sin(a) * 0.15], [ex, y + 0.15, ez], 0.14, 0.14, g, 7), limb([ex, y + 0.05, ez], [ex, top, ez], 0.14, 0.12, g, 7), solidBlob(0.13, top, 1, 0.8, g, s + i, 0).translate(ex, 0, ez)); }
-    return merge(parts); },
+  pricklypear: s => { const R = rnd(s + 2), parts = []; for (let i = 0; i < 6; i++) { const a = R() * 6.28, d = R() * 0.45; if (LOW && i%2) continue; parts.push(solidBlob(0.3, 0.26 + (i > 2 ? 0.42 : 0), 1.0, 1.1, i % 2 ? "#6d8f4e" : "#7c9a58", s + i, 0).scale(1, 1, 0.3).rotateY(a).translate(Math.cos(a * 1.7) * d, 0, Math.sin(a * 1.7) * d)); } return merge(parts); },
+  saguaro: s => {
+    const R = rnd(s+4), H = 4+R()*1.6, green = 0x55733f, { branch, finish } = plant();
+    function stem(base, tip, r) {
+      branch(base,tip,r,r*0.82,green,LOW ? 3 : 8);
+      if (!LOW) branch(tip,out(tip,0,0,r*0.56),r*0.82,0.002,green,8);
+    }
+    stem(ORIGIN,[0,H,0],0.25);
+    for (let i = 0; i < 1+s%3; i++) {
+      const a = i*2.6+R()*1.2, start = [0,H*(0.35+R()*0.2),0], elbow = out(start,a,0.75,0.15);
+      branch(start,elbow,0.14,0.14,green,LOW ? 3 : 7);
+      stem(out(elbow,a,0,-0.11),out(elbow,a,0,0.85+R()*1.2),0.14);
+    }
+    return finish();
+  },
   palmetto: s => merge([blades(18, 1.0, 0.22, 0.9, "#5c8a3e", s, 1.2), blades(8, 1.25, 0.18, 0.35, "#6a9a48", s + 1, 1.2)]),
   // ground cover: instance colour carries the shade
   tuft: s => groundSprays(s, "tuft", 0.48, 0.42, 7),
@@ -465,7 +509,7 @@ const TREES = {
   log: s => { const R = rnd(s + 25), l = 2.2 + R() * 2.2, r = 0.16 + R() * 0.1, parts = [limb([-l / 2, r * 0.7, 0], [l / 2, r * 0.8 + R() * 0.15, 0], r, r * 0.8, "#6a5a48", 7)]; for (let i = 0; i < 2; i++) { const x = (R() - 0.5) * l * 0.7; parts.push(limb([x, r, 0], [x + 0.2, r + 0.35 + R() * 0.3, (R() - 0.5) * 0.8], 0.04, 0.015, "#6a5a48", 4)); } return merge(parts); },
   stone: s => stone(s)
 };
-const TREE_VARIANTS = 6;
+export const TREE_VARIANTS = 6;
 const SMALL = { sage: 1, rabbitbrush: 1, bush: 1, manzanita: 1, yucca: 1, pricklypear: 1, palmetto: 1, tuft: 1, reed: 1, stone: 1, fern: 1, clump: 1, log: 1 };
 // what grows where: [type, share, trunk radius for bumping into (0 = drive through), scale]
 const MIX = {
@@ -489,10 +533,34 @@ const FLAT = { stone: 1, log: 1 };      // cover the wind does not move
 const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 // A street tree for the cities: a clear trunk a rig's roof passes under, limbs forking out, a tall crown of leaf sprays.
 function streetTree(s) { return crown(s, "street"); }
-// What a city needs to draw its trees like a trail's: three shapes, near and far versions, and the leaf materials.
+
+function buildPlant(type, seed, low) {
+  LOW = !!low;
+  try {
+    const g = TREES[type](seed);
+    if (!g.attributes.luv) g.setAttribute("luv", new THREE.BufferAttribute(new Float32Array(g.attributes.position.count*2).fill(-1), 2));
+    return g;
+  } finally { LOW = false; }
+}
+
+// Keep the top and footprint fixed when swapping sprays for crossed cards.
+// Compare the combined horizontal extent so a sparse fork cannot stretch one axis.
+function extent(g) {
+  if (!g.boundingBox) g.computeBoundingBox();
+  const { min, max } = g.boundingBox;
+  return { height: max.y, width: max.x - min.x + max.z - min.z };
+}
+function matchCrown(far, near) {
+  const a = extent(near), b = extent(far), width = a.width / b.width;
+  return far.scale(width, a.height / b.height, width);
+}
+function treePair(type, seed) {
+  const near = buildPlant(type, seed, false);
+  return { near, far: matchCrown(buildPlant(type, seed, true), near) };
+}
 export function cityTrees(time) {
-  const make = (v, low) => { LOW = low; const g = streetTree(v * 17 + 3); LOW = false; if (!g.attributes.luv) g.setAttribute("luv", new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2).fill(-1), 2)); return g; };
-  return { near: [0, 1, 2].map(v => make(v, false)), far: [0, 1, 2].map(v => make(v, true)), mat: swayMaterial(0.0035, time), depth: leafDepth() };
+  const pairs = Array.from({ length: TREE_VARIANTS }, (_, i) => treePair("street", i*17+3));
+  return { near: pairs.map(p => p.near), far: pairs.map(p => p.far), mat: swayMaterial(0.0035, time), depth: leafDepth() };
 }
 // Fresh snow lying on plants and stones (falling-snow weather): the game sets it with the sky.
 export const SNOWFALL = { value: 0 };
@@ -539,11 +607,20 @@ function shadowAll() { this.count = this.userData.all; }
 // Trees for a town's streets and squares, near and far versions: a palm, a broad-leaved street tree and a pine.
 function palm(seed) {
   const R = rnd(seed), H = 6.4 + R() * 1.8, parts = [], n = LOW ? 9 : 17, bend = (R() - 0.5) * 0.7, green = new THREE.Color("#5d8a3a");
-  const top = [bend, H, bend * 0.4]; parts.push(limb([0, 0, 0], [bend * 0.35, H * 0.5, bend * 0.1], 0.24, 0.19, "#8a7356", 7), limb([bend * 0.35, H * 0.5, bend * 0.1], top, 0.19, 0.2, "#94795a", 7), solidBlob(0.34, H, 1, 1.1, "#7a6a3c", seed, 0).translate(bend, 0, bend * 0.4));
+  const top = [bend, H, bend * 0.4], stem = plant();
+  stem.trunk(top,0.24,0.18,0x94795a);
+  if (LOW) {
+    for (let i = 0; i < n; i++) {
+      const a = i*TAU/n;
+      stem.spray(top,out(top,a,2.15+R()*0.46,-1.9+R()*0.59),a,1.05,4,green,1,0,1.05);
+    }
+    return stem.finish();
+  }
+  parts.push(stem.finish(),solidBlob(0.34,H,1,1.1,"#7a6a3c",seed,0).translate(bend,0,bend*0.4));
   const pos = [], nor = [], col = [], idx = [];
   for (let i = 0; i < n; i++) {
     // a frond: a spine that rises and then droops, a folded blade either side of it
-    const a = (i + R() * 0.6) / n * 6.283, len = 2.5 + R() * 0.8, up = 0.25 + R() * 1.0, cx = Math.cos(a), cz = Math.sin(a), k = LOW ? 3 : 5, c = green.clone().multiplyScalar(0.75 + R() * 0.5);
+    const a = (i + R() * 0.6) / n * 6.283, len = 2.5 + R() * 0.8, up = 0.25 + R() * 1.0, cx = Math.cos(a), cz = Math.sin(a), k = 5, c = green.clone().multiplyScalar(0.75 + R() * 0.5);
     for (let j = 0; j <= k; j++) { const t = j / k, r = len * t * (1 - 0.18 * t * t), y = H + 0.2 + up * t * 1.7 - (1.5 + up) * t * t * 1.35, w = 0.46 * Math.sin(Math.PI * Math.min(1, 0.16 + t * 0.86)) + 0.02, o = pos.length / 3;
       for (const sd of [-1, 0, 1]) { pos.push(top[0] + cx * r - cz * w * sd, y - Math.abs(sd) * w * 0.55, top[2] + cz * r + cx * w * sd); nor.push(cx * 0.3 - cz * sd * 0.4, 0.85, cz * 0.3 + cx * sd * 0.4); const q = sd ? 0.95 : 0.6; col.push(c.r * q, c.g * q, c.b * q); }
       if (j) for (const e of [0, 1]) idx.push(o - 3 + e, o + e, o - 2 + e, o - 2 + e, o + e, o + 1 + e); }
@@ -552,8 +629,8 @@ function palm(seed) {
   return merge([...parts, g]);
 }
 export function townTrees(time) {
-  const make = (type, seed, low) => { LOW = low; const g = type === "palm" ? palm(seed) : TREES[type](seed); LOW = false; if (!g.attributes.luv) g.setAttribute("luv", new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2).fill(-1), 2)); return g; };
-  return { kinds: ["palm", "oak", "stonepine"].map((k, i) => ({ near: make(k, 11 + i * 17, false), far: make(k, 11 + i * 17, true) })), mat: swayMaterial(0.0035, time), depth: leafDepth() };
+  const kinds = ["palm", "oak", "stonepine"].map((k, i) => treePair(k, 11 + i*17));
+  return { kinds, mat: swayMaterial(0.0035, time), depth: leafDepth() };
 }
 export class Forest {
   constructor(scene, world, quality = 1) {
@@ -568,7 +645,13 @@ export class Forest {
     world.trees = new Map();
     this.onTrail = new Set(); for (let i = 0; i < world.px.length; i++) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) this.onTrail.add((Math.floor(world.px[i] / 3) + a) * 100003 + Math.floor(world.pz[i] / 3) + b);
   }
-  _geo(type, v, low) { const key = type + v + (low ? "L" : ""); if (!this.geo[key]) { LOW = !!low; this.geo[key] = TREES[type](v * 17 + 3); LOW = false; if (!this.geo[key].attributes.luv) this.geo[key].setAttribute("luv", new THREE.BufferAttribute(new Float32Array(this.geo[key].attributes.position.count * 2).fill(-1), 2)); } return this.geo[key]; }
+  _geo(type, v, low) {
+    const key = type + v + (low ? "L" : "");
+    if (this.geo[key]) return this.geo[key];
+    const geo = buildPlant(type, v * 17 + 3, low);
+    if (low && !SMALL[type]) matchCrown(geo, this._geo(type, v, false));
+    return this.geo[key] = geo;
+  }
   add(tile) {
     const w = this.world, NS = w.NS, N = w.NN, x0 = tile.tx * NS, z0 = tile.tz * NS, R = rnd((tile.tx * 7919) ^ (tile.tz * 104729) ^ 5);
     const sp = this.spacing / Math.sqrt(this.q), per = new Map(), trunks = [], dry = DRY[w.meta.biome];
@@ -627,8 +710,24 @@ export class Forest {
     const kinds = new Map(), dist = [];
     for (const p of pairs) { const t = p.far.userData.type; let a = kinds.get(t); if (!a) kinds.set(t, a = []); a.push(p); }
     for (const [type, list] of kinds) {
-      const n = list.reduce((a, p) => a + p.n, 0), im = new THREE.InstancedMesh(this._geo(type, 0, 1), this.mat, n); let o = 0;
-      for (const p of list) { im.instanceMatrix.array.set(p.m, o * 16); im.instanceColor || im.setColorAt(0, c); im.instanceColor.array.set(p.c, o * 3); o += p.n; }
+      const n = list.reduce((a, p) => a + p.n, 0), im = new THREE.InstancedMesh(list[0].far.geometry, this.mat, n); let o = 0;
+      for (const p of list) {
+        const matrices = im.instanceMatrix.array;
+        matrices.set(p.m, o * 16);
+        // Once the whole tile is distant it shares one silhouette. Preserve
+        // the original height and spread even when its seed changes.
+        if (!SMALL[type] && p.far.geometry !== im.geometry) {
+          const a = extent(p.far.geometry), b = extent(im.geometry);
+          const width = a.width / b.width, height = a.height / b.height;
+          for (let i = o*16; i < (o+p.n)*16; i += 16) {
+            matrices[i] *= width; matrices[i+2] *= width; matrices[i+5] *= height;
+            matrices[i+8] *= width; matrices[i+10] *= width;
+          }
+        }
+        im.instanceColor || im.setColorAt(0, c);
+        im.instanceColor.array.set(p.c, o * 3);
+        o += p.n;
+      }
       im.receiveShadow = false; im.visible = false; im.userData.kind = 3; im.computeBoundingSphere(); im.boundingSphere.radius += 1.5;
       this.scene.add(im); meshes.push(im); dist.push(im);
     }

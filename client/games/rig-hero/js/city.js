@@ -481,7 +481,8 @@ export class City {
       const grove = { x: sx / n, z: sz / n, near: [], far: [] }; this.groves.push(grove);
       by.forEach((list, v) => {
         if (!list.length) return;
-        const a = new THREE.InstancedMesh(K.near[v], K.mat, list.length), b = new THREE.InstancedMesh(K.far[v], K.mat, list.length);
+        const shape = (v + Math.abs(Math.floor((sx + sz) / n))) % K.near.length;
+        const a = new THREE.InstancedMesh(K.near[shape], K.mat, list.length), b = new THREE.InstancedMesh(K.far[shape], K.mat, list.length);
         list.forEach((i, k) => {
           const x = c[i * 3], z = c[i * 3 + 1], h1 = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453, r1 = h1 - Math.floor(h1), h2 = Math.sin(x * 39.34 + z * 11.13) * 24634.63, r2 = h2 - Math.floor(h2);
           const y = Y(x, z) + 0.02, sc = 0.95 + 0.55 * r1, w = 0.9 + 0.3 * r2, t = 0.82 + 0.3 * r2;
