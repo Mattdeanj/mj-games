@@ -292,7 +292,7 @@ export class Vehicle {
         // (the cornering the lock is sized for is what the front tyres have right now, so the whole of the thumb's travel is
         // usable: half the pad is about half the grip, on pavement or on ice, in a Jeep or a race car)
         const muF = ((this.wheels[0].muNow || 1) + (this.wheels[1].muNow || 1)) / 2, hardF = this.wheels[0].surf === ASPHALT;
-        const base = Math.atan((this.a + this.b) * Math.min(STEER_G, muF * G * STEER_MU) / (sp * sp)) + STEER_SLIP * (hardF ? STEER_SLIP_HARD : 1), ab = Math.abs(beta), counter = input.steer * beta > 0;
+        const base = Math.atan((this.a + this.b) * Math.min(STEER_G, muF * G * STEER_MU) / (sp * sp)) + (hardF ? STEER_SLIP_HARD : STEER_SLIP[0] + (STEER_SLIP[1] - STEER_SLIP[0]) * Math.max(0, Math.min(1, (sp - FAST[0]) / (FAST[1] - FAST[0])))), ab = Math.abs(beta), counter = input.steer * beta > 0;
         maxSteer = Math.min(maxSteer, counter ? base + Math.min(0.5, ab) : Math.max(base * 0.3, base - Math.max(0, ab - SLIDE_FREE) * SLIDE_BACK)); } }
     // a locked front axle loads the steering up: the wheel is slower to come round
     // Per rig (this.sharp): a loose rig's steering has a soft centre and answers a beat late, more so the faster it goes
@@ -1018,7 +1018,11 @@ export class Vehicle {
         // the tail swinging out or back, and left alone a tall rig at speed swings about once a second through a long bend.
         { const pv = this.vEsc || (this.vEsc = [v[0], v[2]]), ax = (v[0] - pv[0]) / h, az = (v[2] - pv[1]) / h, s2 = v[0] * v[0] + v[2] * v[2]; pv[0] = v[0]; pv[1] = v[2];
           const path = this.pathRate = (this.pathRate || 0) + ((v[2] * ax - v[0] * az) / s2 - (this.pathRate || 0)) * Math.min(1, h / 0.08);
-          const sw = wy - path, capW = ESC_MU * mu * N * 0.5 * this.halfTrack / this.Iy * h, dW = Math.max(-capW, Math.min(capW, sw * WEAVE_GAIN * h)) * this.aid;
+          const sw = wy - path, capW = ESC_MU * mu * N * 0.5 * this.halfTrack / this.Iy * h;
+          // (the wheel turned back while the path still bends: the nose is coming straight because the driver asked, and
+          // damping that would hold the turn on. It lets go by how much less turn the wheel asks for than the path has.)
+          const back = wy * path > 0 && Math.abs(wy) < Math.abs(path) && Math.abs(want) < Math.abs(path) ? 1 - (want * path > 0 ? want / path : 0) : 0;
+          const dW = Math.max(-capW, Math.min(capW, sw * WEAVE_GAIN * h)) * this.aid * (1 - WEAVE_BACK * back * Math.max(0, Math.min(1, (fw - FAST[0]) / (FAST[1] - FAST[0]))));
           this.swing = sw; wy -= dW; }
         // Braking with the wheel straight, the brakes are shared side to side to hold the heading the rig had when the
         // pedal went down: a camber or a rough patch no longer pulls a braking rig off its line. Any steering ends it.
@@ -1132,12 +1136,12 @@ const TIP_TURN = [0.25, 0.6];           // and only as the wheel is turned this 
 const TIP_SLOW = [2.5, 5];                // the two-wheel guard fades in between these speeds (m/s), well below the other aids
 const TIP_FROM = 0.3, TIP_FULL = 0.6, TIP_LEAD = 0.3, TIP_CUT = 0.9;   // up on two wheels: lean (rad, plus this many seconds of its roll rate) where the loaded tyres let go, and how much
 const SLIDE_FREE = 0.06, SLIDE_BACK = 1.2;   // steering into a slide: free up to this angle (rad), then lock is taken back at this rate
-const WEAVE_GAIN = 8;                     // how hard the weave is damped (1/s)
+const WEAVE_GAIN = 8, WEAVE_BACK = 0.8;   // how hard the weave is damped (1/s), and how much of that lets go when the driver straightens the wheel
 const ESC_DEAD = 0.05, ESC_GAIN = 7, ESC_MU = 0.55;   // stability control: slack (rad/s), how hard it pulls the yaw back (1/s), share of one tyre's grip it may use
 const REAR_STEER_FULL = 3, REAR_STEER_OUT = 10;      // rear steering: all of it below the first speed, none above the second (m/s)
-const STEER_MU = 1.12, STEER_SLIP_HARD = 0.55;      // the lock at speed: this much over the grip the fronts have, and this share of the slip on pavement
+const STEER_MU = 1.12, STEER_SLIP_HARD = 0.0825;      // the lock at speed: this much over the grip the fronts have, and this much slip on pavement (rad)
 const STEER_SOFT = 0.35, STEER_LAG0 = 0.03, STEER_LAG = 0.2, STEER_T0 = 0.14, STEER_T = 0.5;      // per-rig steering feel (this.sharp)
-const STEER_G = 11.8, STEER_SLIP = 0.15; // steering at speed: the lock for this much cornering (m/s²) plus this much slip (rad)
+const STEER_G = 11.8, STEER_SLIP = [0.15, 0.08], FAST = [10, 15]; // steering at speed: the lock for this much cornering (m/s²) plus this much slip (rad), on loose ground less of it from 22 to 34 mph (FAST, m/s): past the slip the tyres can use the thumb only winds the wheel up
 const PAVE_OFFROAD = 0.8;                // an off-road tyre's grip on asphalt, as a share of a road tyre's
 const ARB_SOLID = 0.7;                   // a solid front axle's sway bar, as a share of the spring rate (0.9 on an independent front)
 const ROLL_SOLID = 0.5;                  // a solid axle's side-to-side stiffness, as a share of an independent one's

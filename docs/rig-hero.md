@@ -2854,3 +2854,24 @@ Heading turned in 1.5 s at 35 mph, on the gas / coasting / braking, in degrees:
 | Hummer EV, snow | 13 / 1 / 1 | 13 / 14 / 14 |
 
 The handbrake slides the tail 23 to 45 degrees on snow (it was 2 on the Hummer EV). `tests/terrain-modes.mjs` checks it.
+
+## Letting go of the wheel (hourly run 35, 2026-12-25)
+Two things made a rig at speed feel as if it answered late, both in `js/physics.js`:
+
+- The weave damping turns the rig as fast as its path is bending. When the driver straightens the wheel the path is
+  still bending, so the damping held the turn on. It now lets go by how much less turn the wheel asks for than the path
+  has (`WEAVE_BACK`). In a long bend, where the wheel still asks for the turn, it works as before.
+- On loose ground the lock at speed went well past the slip the tyres can use, so half the thumb's travel gave the whole
+  turn and the rest only wound the wheel up. The extra lock is now 0.08 rad instead of 0.15 (`STEER_SLIP`). The most a
+  rig turns is the same. Pavement keeps its lock.
+
+Both fade in from 22 to 34 mph (`FAST`), so obstacles, driven slower, are as they were graded.
+
+Full lock let go, seconds until the turn is two thirds gone:
+
+| | pavement 60 mph | gravel 50 mph | snow 40 mph |
+|---|---|---|---|
+| Wrangler, before | 0.70 | 1.08 | 0.78 |
+| Wrangler, after | 0.6 | 0.6 | 0.6 |
+
+`node tests/release.mjs` checks every vehicle.
