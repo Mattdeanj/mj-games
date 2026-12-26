@@ -182,7 +182,7 @@ export class Jobs {
       // how steep the ground is under a rig-sized patch: a stuck rig must not sit where it would slide off
       let lo = y, hi = y; for (let q = 0; q < 8; q++) { const h = w.height(x + Math.cos(q * 0.785) * 2.2, z + Math.sin(q * 0.785) * 2.2); lo = Math.min(lo, h); hi = Math.max(hi, h); }
       const steep = hi - lo; if (steep > 1.7) continue;
-      let tree = false; const a = w.trees && w.trees.get(w.nearTile(x, z)); if (a) for (let k = 0; k < a.length; k += 3) if (Math.hypot(a[k] - x, a[k + 1] - z) < 3.2 + a[k + 2]) tree = true;
+      let tree = false; const a = w.trees && w.trees.get(w.nearTile(x, z)); if (a) for (let k = 0; k < a.length; k += 4) if (Math.hypot(a[k] - x, a[k + 1] - z) < 3.2 + a[k + 2]) tree = true;
       if (tree) continue;
       const cost = steep * 1.2 + Math.abs(y - y0) - (soft ? 1.5 : 0) - (y < y0 ? 0.3 : 0) + (sd === j.side ? 0 : 0.2) + Math.abs(lat - 5) * 0.1;
       if (!best || cost < best.cost) best = { x, z, sf, soft, cost, sd };

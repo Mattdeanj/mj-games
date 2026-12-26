@@ -20,11 +20,18 @@ function run(id, surf, mph, angle, solid) {
   return { at: at / MPH, one: one / MPH, end: v.speed / MPH, turn, up: v.upY > 0.5 };
 }
 const wall = (v, rig) => { const c = Object.create(City.prototype), seg = [3, 50, 3, -400, -1, 0, 50]; c.grid = { get: () => ({ seg, dot: [] }) }; c.traffic = null; return () => c.collide(v, rig.w * 0.55); };
-const tree = off => (v, rig) => { const g = Object.create(Game.prototype); let n = 0; g.veh = v; g.rig = rig; g.world = { trees: new Map([[1, [off, -14, 0.2]]]), near: { get: () => n++ ? 0 : 1 }, NS: 1 }; return () => { n = 0; g._trees(); }; };
+const tree = off => (v, rig) => { const g = Object.create(Game.prototype); let n = 0; g.veh = v; g.rig = rig; g.world = { trees: new Map([[1, [off, -14, 0.2, 7]]]), near: { get: () => n++ ? 0 : 1 }, NS: 1 }; return () => { n = 0; g._trees(); }; };
 let bad = 0;
 const say = (ok, what, r) => { if (!ok) bad++; console.log(`${ok ? "ok  " : "FAIL"} ${what}: ${r.at.toFixed(0)} mph, ${r.one.toFixed(0)} a second on, ${r.end.toFixed(0)} after 2.5 s, nose turned ${r.turn.toFixed(0)}`); };
 for (const id of rigs) {
   for (const [deg, keep] of [[5, 0.9], [12, 0.8], [25, 0.6]]) for (const mph of [25, 45]) { const r = run(id, ASPHALT, mph, deg, wall); say(r.one > r.at * keep && r.turn < 0 && r.turn > -deg - 15 && r.up, `${id} wall at ${deg} degrees`, r); }
   for (const off of [0.8, 1.1]) for (const mph of [20, 35]) { const r = run(id, DIRT, mph, 0, tree(Math.min(off, RIG[id].w * 0.55))); say(r.turn < 0 && r.turn > -90 && r.end > r.at * 0.5 && r.up, `${id} tree ${off} m to the right`, r); }
+}
+// A rig in the air over a tree goes over it: the trunk is as tall as the tree (7 m here), not as tall as the sky.
+// Carried dead level over a tree standing right on its line, at each height: is it pushed aside?
+for (const [y, hits] of [[0.6, true], [5, true], [9, false], [25, false]]) {
+  const v = makeRig(flat(DIRT), "tesla-roadster", [], 0), g = Object.create(Game.prototype); let n = 0; v.place(0, 0, 0); g.veh = v; g.rig = RIG["tesla-roadster"]; g.world = { trees: new Map([[1, [0.3, -14, 0.2, 7]]]), near: { get: () => n++ ? 0 : 1 }, NS: 1 };
+  let moved = 0; for (let z = 0; z > -28; z -= 0.2) { v.p[0] = 0; v.p[1] = y + 1.2; v.p[2] = z; n = 0; g._trees(); moved = Math.max(moved, Math.abs(v.p[0])); }
+  const ok = (moved > 0.01) === hits; if (!ok) bad++; console.log(`${ok ? "ok  " : "FAIL"} a rig ${y} m up over a 7 m tree ${moved > 0.01 ? "hits it" : "goes over it"}`);
 }
 if (bad) process.exit(1); console.log("Bump check passed.");
