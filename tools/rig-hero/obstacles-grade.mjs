@@ -54,7 +54,7 @@ const withNeeds = (note, needs) => { for (const t of [...NEEDS, NEEDS_BIG]) if (
 // A shape that stops nothing by then is not that kind of obstacle, and making it a cliff would not make it one.
 const KS = []; for (let k = 0.62; k < 2.05; k *= 1.06) KS.push(+k.toFixed(3));
 const SOFT_TOP = KS.findIndex(k => k > 1.5) - 1;
-const CFG = { O35: [[], true], L33: [["tire-33"], false], L35: [[], false], L37: [["tire-37"], false], BIG: [["tire-40", "lift-3"], false] };
+const CFG = { O35: [[], true], L33: [["tire-33"], false], L35: [[], false], L37: [["tire-37", "axle-4.88"], false], BIG: [["tire-40", "lift-3", "axle-5.13"], false] };      // (bigger tyres with the axle gears that suit them, js/tuning.js: on the factory ratio they are lazy)
 // three starts: metres to the side, and where the driver's one-metre look at the ground begins (so that no height is right for
 // one way of looking at it only)
 const LINES = [[0, 0], [-0.7, 0.5], [0.7, 0.25]];

@@ -33,7 +33,7 @@ if (rig) {
     const g = o.rating, pt = obstacleParts(w, o), l35 = n(o, [], false), open = g < 5 && (g < 4 || l35 >= 2) ? n(o, [], true) : 0;
     const taller = k => { pt.set(k); const m = n(o, [], false); pt.set(1); return m; };
     let ok, got = `locked 35s ${l35}/3` + (g < 5 ? `, open ${open}/3` : "");
-    if (g >= 5) { const l37 = n(o, ["tire-37"], false), big = l37 >= 2 ? 3 : n(o, ["tire-40", "lift-3"], false); ok = l35 === 0 && (l37 >= 2 || big >= 2); got += `, 37s ${l37}/3${l37 < 2 ? `, 40s with a lift ${big}/3` : ""}`; }
+    if (g >= 5) { const l37 = n(o, ["tire-37", "axle-4.88"], false), big = l37 >= 2 ? 3 : n(o, ["tire-40", "lift-3", "axle-5.13"], false); ok = l35 === 0 && (l37 >= 2 || big >= 2); got += `, 37s ${l37}/3${l37 < 2 ? `, 40s with a lift ${big}/3` : ""}`; }
     else if (g === 4) { const t = l35 >= 2 ? taller(1.15) : 9; ok = l35 >= 2 && t <= 1; got += `, 15% taller ${t}/3`; }
     else if (g === 3) { const t = l35 >= 2 && open > 1 ? taller(1.35) : 9; ok = l35 >= 2 && (open <= 1 || t <= 1); if (t < 9) got += `, a third taller ${t}/3`; }
     else ok = open >= 2 && l35 >= 2;
