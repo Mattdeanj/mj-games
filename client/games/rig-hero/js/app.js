@@ -303,25 +303,22 @@ class App {
       scale("Lift", lift ? "+" + lift + " in: more clearance and better angles, and it sits higher so it tips sooner" : "Stock height",
         LIFTS, lift, o => [o ? "+" + o + "\u2033" : "0", o ? "lift" : "stock"], o => set("lift", o));
       // Regear and suspension (js/tuning.js): a row of the real axle ratios for this rig with the one that suits the
-      // tyres marked "matched", and one pick of three suspension setups. Stock capability locks both to the factory's.
-      { const ids = this.build(), locked = !!this.save.stock, ax = axleChoices(r, ids), num = n => Math.round(n).toLocaleString("en-US"), rat = o => o >= 10 ? o.toFixed(1) : o.toFixed(2);
+      // tyres marked "matched", and one pick of three suspension setups. Stock capability leaves both alone, like every other mod.
+      { const ids = this.build(), ax = axleChoices(r, ids), num = n => Math.round(n).toLocaleString("en-US"), rat = o => o >= 10 ? o.toFixed(1) : o.toFixed(2);
         const off = () => { const keys = fitBox.lastChild.querySelector(".fit-keys"); keys.classList.add("off"); keys.setAttribute("aria-disabled", "true"); for (const k of keys.children) k.disabled = true; };
         if (!r.pod) {
           if (!ax) { scale("Regear", "Not for electric motors: they have one fixed reduction and nothing to swap.", ANY_AXLE.opts, 0, o => [rat(o), ""], () => {}, "fit-axle"); off(); for (const k of fitBox.lastChild.querySelectorAll(".fit-key")) k.setAttribute("aria-checked", "false"); }
           else { const cur = axleOf(r, ids), match = matchedAxle(r, ids), cr = crawlRatio(r, ids), box = boxOf(r, engineOf(r, ids)), tin = gearTire(r, tireOf(r, ids)), rpm = 60 * cur * box.r[box.r.length - 1] * 336 / tin, red = engineOf(r, ids).red || 6000;
             const facts = "Crawl ratio " + cr.toFixed(1) + ":1. " + (rpm > red ? "Top gear runs out of revs at " + Math.floor(60 * red / rpm) + " mph." : "60 mph is " + num(Math.round(rpm / 50) * 50) + " rpm in top gear.");
             const fits = Math.abs(cur - match) < 1e-6, tyres = String(tire).replace(/\.0$/, "") + "\u2033 tires";
-            const what = locked ? "Stock capability: the factory " + rat(ax.stock) + " gears. " + facts
-              : fits ? (cur === ax.stock ? "Factory gears, right for " : "Matched to ") + tyres + ". " + facts
+            const what = fits ? (cur === ax.stock ? "Factory gears, right for " : "Matched to ") + tyres + ". " + facts
               : cur > match ? "Deeper than " + tyres + " need: more punch and crawl, higher revs, less top speed. " + facts
               : "Tall for " + tyres + ": lazy off the line and on climbs. " + rat(match) + " is the match. " + facts;
             scale("Regear", what, ax.opts, cur, o => [rat(o), o === ax.stock ? "stock" : Math.abs(o - match) < 1e-6 ? "matched" : o > ax.stock ? "deeper" : "taller"], o => set("axle", o === ax.stock ? 0 : o), "fit-axle");
             // the matched ratio is ringed when it is not the one fitted, so it can be found at a glance
-            if (!locked && !fits) { const k = fitBox.lastChild.querySelectorAll(".fit-key")[ax.opts.indexOf(match)]; if (k) k.classList.add("match"); }
-            if (locked) off(); }
+            if (!fits) { const k = fitBox.lastChild.querySelectorAll(".fit-key")[ax.opts.indexOf(match)]; if (k) k.classList.add("match"); } }
           const su = setupOf(r, ids);
-          scale("Suspension", locked ? "Stock capability: the rig's own springs, bars and dampers." : su.note, SETUPS.map(x => x.id), su.id, o => [SETUP_BY_ID[o].short, SETUP_BY_ID[o].tag], o => set("susp", o), "fit-susp");
-          if (locked) off(); } }
+          scale("Suspension", su.note, SETUPS.map(x => x.id), su.id, o => [SETUP_BY_ID[o].short, SETUP_BY_ID[o].tag], o => set("susp", o), "fit-susp"); } }
       // Engine: the rig's own, where its horsepower puts it among the swaps
       if (!r.pod) {
         const engs = engineChoices(r), cur = engs.find(e => e.id === (f.engine || "")) || engs.find(e => e.stock), was = !!r.ev;

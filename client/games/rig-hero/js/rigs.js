@@ -294,7 +294,7 @@ RIG.batpod = POD;      // found by id (the engine sound check walks ENGINES), bu
 
 // Gear cards: same ids, names and order as Mud, Steel, and Glory. `drive` says what each does behind the wheel.
 export const GEAR = [
-  ["re-gear-kit", "Re-Gear Kit", "Deeper low range: about a third more pulling force in 4L."],
+  ["re-gear-kit", "Low Range Kit", "Deeper low range: about a third more pulling force and crawl in 4L, with high range left alone."],      // the Re-Gear Kit card of Mud, Steel, and Glory (same id and picture), renamed here so it is not taken for the Garage's Regear row (the owner, 2026-12-25)
   ["portal-axels", "Portal Axles", "Lifts the axles: 10 cm more clearance under the rig, and more torque at the wheels."],
   ["traction-boards", "Traction Boards", "Lay them under the tyres when you're stuck, drive out, and they go back on the rig for next time."],
   ["air-lockers", "Air Lockers", "Lock an axle at any speed. Without them you must slow below 20 mph to lock."],

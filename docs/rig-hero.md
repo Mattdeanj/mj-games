@@ -2742,7 +2742,8 @@ build carries its pick as the gear id `axle-<ratio>` (saved per rig as `fit.axle
   with the matched 5.29s.
 - "Matched" is the ratio on offer nearest factory ratio x fitted tyre / factory tyre. It is ringed when it is not the one
   fitted, and the row's line says whether the gears are tall, matched or deep for the tyres.
-- The line also gives the crawl ratio (first gear x low range x axle; the Re-Gear Kit card's deeper low range counts)
+- The line also gives the crawl ratio (first gear x low range x axle; the Low Range Kit card's deeper low range counts; that card is Mud, Steel, and Glory's Re-Gear Kit, id `re-gear-kit`,
+  renamed in this game on the owner's pick, 2026-12-25, so it is not taken for this row)
   and the revs at 60 mph in top gear by the usual formula (mph x axle x top gear x 336 / tyre diameter). Bronco Raptor
   comes out at Ford's 67.8:1 and Ranger Raptor at Ford's 61.59:1.
 - Monster tyres (66s) on a rig not built for them come with their own gearing, so they count as 40s for gearing.
@@ -2773,7 +2774,11 @@ connected 720 / 550 / 390; lean in a 45 mph corner 9.2 / 5.5 / 3.9 degrees; bump
 The numbers are this thread's, tuned by those measurements; nobody has driven them on a phone yet. Time in the air over
 whoops is about the same on all three: what Fast buys is not bottoming and not leaning.
 
-**Stock capability** locks both (`axleOf`, `setupOf` read `kitOf`): the factory ratio and All-round, rows greyed.
+**Stock capability** leaves both alone (owner, 2026-12-25: it "should not interfere with gear or mods, it's more so for
+the in game off road equipment, awd vs rwd cars etc"). The first build locked them and greyed the rows; that is gone.
+Every other use of the stock kit was checked and is a driver control (ranges, lockers, sway bar, turn assist, trail
+control, terrain modes, traction control): no gear card or mod reads it. `tests/tuning.mjs` holds that with a build
+carrying twelve mods, with and without the switch.
 
 ## Racing (`js/race.js`, `js/race-core.js`, `js/race-driver.js`; owner, 2026-12-25)
 
