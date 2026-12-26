@@ -53,8 +53,8 @@ export const RIGS = [
   R("ford-f150-raptor-r", "Ford F-150", "Raptor R", { mass: 2780, wb: 3.69, track: 1.88, tire: 37, tq: 16700, kw: 537, low: 2.64, travel: 0.34, clr: 0.33, steer: 34,
     type: "pickup", color: "#5c6a5b", fo: 0.965, ro: 1.25, w: 2.21, hood: 1.44, belt: 1.5, roof: 2.045, ws: 1.02, rake: 0.5, tail: 0.14, cab: 2.25, flares: true, rack: true, ev: false, art: true }),
   // Toyota Supra Mk4 (A80) twin turbo, in orange with a tuner look of this game's own design (not a film car's graphics).
-  R("toyota-supra-mk4", "Toyota Supra", "Mk4 Turbo", { mass: 1550, wb: 2.55, track: 1.52, tire: 26, tq: 5100, kw: 239, low: 1, travel: 0.1, clr: 0.12, steer: 33,
-    type: "sports", pave: 1.1, aero: 0.4, aeroMax: 0.25, vmax: 79, cg: 0.46, color: "#f2680c", fo: 0.94, ro: 1.02, w: 1.81, hood: 0.8, belt: 0.86, roof: 1.265, ws: 0.9, rake: 0.75, tail: 0.5, ev: false, art: true, wheelScale: [0.97, 1.03], comes: ["nitrous"] }),   // comes: gear cards this rig always carries (owner: "come with nitrous equipped")
+  R("toyota-supra-mk4", "Toyota Supra", "Mk4 1,000 hp", { mass: 1550, wb: 2.55, track: 1.52, tire: 26, tq: 12950, kw: 239, low: 1, travel: 0.1, clr: 0.12, steer: 33,
+    type: "sports", pave: 1.1, aero: 0.4, aeroMax: 0.25, vmax: 105, cg: 0.46, color: "#f2680c", fo: 0.94, ro: 1.02, w: 1.81, hood: 0.8, belt: 0.86, roof: 1.265, ws: 0.9, rake: 0.75, tail: 0.5, ev: false, art: true, wheelScale: [0.97, 1.03], comes: ["nitrous"] }),   // comes: gear cards this rig always carries (owner: "come with nitrous equipped")
   // Cherry Bomb: this game's own living race car, not a real car and not anyone's character. A red stock car of the usual
   // kind (a 5.9 L pushrod V8, about 670 hp, 3,400 lb, 110 in wheelbase), so every figure is this game's choice.
   // `alive`: js/alive.js moves its windscreen eyes and its mouth; `face` says where they are on the model (metres, model
@@ -137,7 +137,7 @@ const SPEC = {
   "corvette-zr1x":    [3.9,  8,    7,    14,   1250, 973,  4000, "GM, 2026 Corvette ZR1X (1,250 hp combined: 1,064 hp LT7 and a 186 hp, 145 lb-ft front motor); weight, size and engine torque from memory"],
   "ford-ranger-raptor": [10.7, 33, 24.2, 26.4, 405,  430,  5325, "Ford, 2024 Ranger Raptor technical specifications (3.0 L EcoBoost V6, minimum running clearance)"],
   "ford-f150-raptor-r": [13.1, 33.1, 24.4, 24.9, 720, 640,  5950, "Ford, 2024 F-150 Raptor and Raptor R technical specifications (5.2 L supercharged V8, 37 in tyres); kerb weight about 5,950 lb as reported, not on Ford's sheet"],
-  "toyota-supra-mk4": [4.7,  10,   9,    15,   320,  315,  3417, "Toyota Supra Turbo (A80, US 6-speed): 2JZ-GTE 320 hp, 315 lb-ft, 100.4 in wheelbase, all from memory; angles est. Top speed without the 155 mph limiter"],
+  "toyota-supra-mk4": [4.7,  10,   9,    15,   1000, 800,  3417, "Toyota Supra Turbo (A80, US 6-speed) with the built 2JZ-GTE on one big turbo the owner asked for as its own engine: 1,000 hp and 800 lb-ft are this game's round figures for such a build (the factory car made 320 hp and 315 lb-ft); 100.4 in wheelbase from memory; angles est."],
   "cherry-bomb":      [4,    9,    8,    14,   670,  530,  3400, "This game's own car: figures chosen to sit with a typical stock car (5.9 L pushrod V8, 110 in wheelbase)"],
   "delorean":         [5.6,  14,   12,   20,   175,  195,  3000, "DMC DeLorean (Wikipedia: wheelbase, weight, 130 hp PRV V6, tyres); power raised and weight added for the film car; clearance and angles est"],
   "grave-digger":     [22,   70,   70,   70,   1450, 1300, 10000, "Edmunds, Testing the Grave Digger Monster Truck (10,000 lb, about 1,450 hp, 66 x 43 in tyres, 21.8:1 drive); torque, wheelbase, track, clearance and angles est"],
@@ -178,7 +178,7 @@ export const ENGINES = {
   "ineos-grenadier":  { name: "3.0 L turbo straight six", lay: "i6", air: "turbo", fuel: "petrol", idle: 650, red: 6500 },
   "ford-ranger-raptor": { name: "3.0 L EcoBoost twin-turbo V6", lay: "v6", air: "twin", fuel: "petrol", idle: 700, red: 6500, pops: true },
   "ford-f150-raptor-r": { name: "5.2 L supercharged Predator V8", lay: "v8", air: "na", fuel: "petrol", idle: 700, red: 7000, pops: true, blower: true },
-  "toyota-supra-mk4": { name: "3.0 L twin-turbo straight six (2JZ-GTE)", lay: "i6", air: "twin", fuel: "petrol", idle: 750, red: 6800, pops: true },
+  "toyota-supra-mk4": { name: "3.0 L Toyota 2JZ-GTE straight six, built, one big turbo", lay: "i6", air: "turbo", fuel: "petrol", idle: 950, red: 8200, pops: true },
   "cherry-bomb":      { name: "5.9 L pushrod V8 on open pipes", lay: "v8", air: "na", fuel: "petrol", idle: 900, red: 9000, pops: true },
   "tumbler":          { name: "5.7 L V8", lay: "v8", air: "na", fuel: "petrol", idle: 750, red: 6400, pops: true, jet: true },
   "aston-db5":        { name: "4.0 L straight six, triple carburettors", lay: "i6", air: "na", fuel: "carb", idle: 750, red: 5800 },
@@ -208,7 +208,7 @@ export const SWAPS = [
   { id: "audi-i5", box: ["manual", 6, [3.5, 2.25, 1.68, 1.32, 1.07, 0.89], 6], short: "Quattro I5", name: "2.1 L Audi Sport Quattro turbo five", hp: 540, lbft: 435, own: "audi-quattro-s1", voice: "audi-quattro-s1", lay: "i5", air: "turbo", fuel: "petrol", idle: 1100, red: 8000 },
   { id: "predator", box: ["dct", 7, [3.25, 2.23, 1.61, 1.24, 1, 0.8, 0.63]], short: "Predator", name: "5.2 L Ford Predator supercharged V8 (Shelby GT500)", hp: 760, lbft: 625, lay: "v8", air: "na", blower: true, fuel: "petrol", idle: 750, red: 7500, pops: true },
   { id: "cosworth-v10", box: ["seq", 7, [2.85, 2.23, 1.83, 1.55, 1.35, 1.2, 1.09], 7], short: "F1 V10", name: "3.0 L Cosworth TJ2005 V10", hp: 915, lbft: 280, own: "red-bull-rb1", voice: "red-bull-rb1", lay: "v10", air: "na", fuel: "petrol", idle: 4000, red: 19000 },
-  { id: "2jz", box: ["manual", 6, [3.827, 2.36, 1.685, 1.312, 1, 0.793]], short: "2JZ", name: "3.0 L Toyota 2JZ-GTE straight six, built, one big turbo (Supra)", hp: 1000, lbft: 800, lay: "i6", air: "turbo", fuel: "petrol", idle: 950, red: 8200, pops: true },
+  { id: "2jz", box: ["manual", 6, [3.827, 2.36, 1.685, 1.312, 1, 0.793]], short: "2JZ", name: "3.0 L Toyota 2JZ-GTE straight six, built, one big turbo (Supra)", hp: 1000, lbft: 800, own: "toyota-supra-mk4", voice: "toyota-supra-mk4", lay: "i6", air: "turbo", fuel: "petrol", idle: 950, red: 8200, pops: true },
   { id: "tesla-roadster", short: "Roadster", name: "Tesla Roadster motors (1 MW)", hp: 1341, lbft: 1033, own: "tesla-roadster", voice: "tesla-roadster", lay: "ev" }      // the same figures as the Roadster rig (SPEC)
 ];
 export const SWAP_BY_ID = Object.fromEntries(SWAPS.map(s => [s.id, s]));

@@ -117,3 +117,5 @@ export function stockSummary(rig, gearIds) {
   [["fl", "front locker"], ["rl", k.rlAuto ? "a rear locker that works itself" : "rear locker"], ["sway", k.swayAuto ? "sway bars that free themselves" : "sway bar disconnect"], ["turn", "turn assist"], ["crawl", /^(toyota|lexus)/.test(rig.id) ? "crawl control" : "trail control"], ["modes", "terrain modes"]].forEach(([p, n]) => (k[p] ? keeps : loses).push(n));
   return { has: s.has, keeps, loses, unsure: s.unsure || "", drive: DRIVE_NAME(k) };
 }
+// Built with rear-wheel drive (whatever the full kit's lever offers): the driving model starts such a rig in 2H.
+export const rearDrive = rig => !!(rig && STOCK[rig.id] && STOCK[rig.id].ranges.length === 1 && STOCK[rig.id].ranges[0] === "2H");

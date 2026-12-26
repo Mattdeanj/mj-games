@@ -29,7 +29,7 @@ import { Gearbox } from "./gearbox.js";
 const OVER_REV_G = 0.5;      // how hard an over-revved engine holds the rig back, in g
 import { curveOf } from "./powertrain.js";
 import { PRESSURES } from "./rigs.js";
-import { kitOf } from "./stock.js";
+import { kitOf, rearDrive } from "./stock.js";
 import { gearingOf, setupOf } from "./tuning.js";
 import { roadOf, DRAFT_DRAG, DRAFT_AERO } from "./road.js";
 
@@ -209,7 +209,8 @@ export class Vehicle {
     this.p = [0, 0, 0]; this.q = [0, 0, 0, 1]; this.v = [0, 0, 0]; this.w = [0, 0, 0];
     this.m = new Float64Array(9);                // rotation matrix, columns right / up / back
     // --- the rig card
-    this.tc = this.kit.ranges.indexOf("4H") >= 0 ? "4H" : this.kit.ranges[0]; this.frontLock = false; this.rearLock = false; this.sway = false; this.mode = "auto"; this.pressure = 0;
+    this.tc = this.kit.ranges.indexOf("4H") >= 0 && !rearDrive(rig) ? "4H" : this.kit.ranges.indexOf("2H") >= 0 ? "2H" : this.kit.ranges[0];      // a rig built with rear-wheel drive starts in 2H (the lever, where it has one, still gives it 4H and 4L)
+     this.frontLock = false; this.rearLock = false; this.sway = false; this.mode = "auto"; this.pressure = 0;
     this.crawl = false; this.crawlSpeed = 0; this.crawlI = 0; this.turnAssist = false; this.pivotK = 0; this.pivotT = 0; this.heldT = 0; this.heldS = 0; this.held = 0;      // trail control: on/off, speed step (0 low, 1 medium, 2 high), its integrator
     // --- the rest
     this.damage = 0; this.events = [];
@@ -351,8 +352,10 @@ export class Vehicle {
     const uyS = Math.max(uy, 0.35);
     const cs = Math.cos(this.steer), sn = Math.sin(this.steer);
     let wade = 0; const wet = world.waters.length > 0 || world.sea != null;
-    // road speed: 0 at trail pace, 1 by AID_FULL. Everything the track and rally side adds is scaled by it.
-    const fastK = Math.max(0, Math.min(1, (Math.abs(this.fwdSpeed) - AID_FROM) / (AID_FULL - AID_FROM)));
+    // road speed: 0 up to ROAD[0], 1 from ROAD[1]. Everything the track and rally side adds is scaled by it. (It starts
+    // above the other road manners: the test driver takes runs at obstacles at up to 15 mph, and a brake or a tyre that
+    // behaved differently there moved three obstacle grades out of 140.)
+    const fastK = Math.max(0, Math.min(1, (Math.abs(this.fwdSpeed) - ROAD[0]) / (ROAD[1] - ROAD[0])));
     // Downforce: it presses the tyres on the road without adding weight to carry round the bend. It grows with the
     // square of the speed along the car (sideways, a wing is a barn door), thins with the air, and is shared between the
     // axles by where the wings are. In another rig's wake there is less of it.
@@ -551,7 +554,7 @@ export class Vehicle {
     const dmg = this.zip > 0 ? 0 : this.damage;
     const hurt = dmg > 66 ? 0.72 : dmg > 33 ? 0.88 : 1;
     const ratio = tcLow ? this.low : 1, gk = this.gearing;
-    const paved = world.meta && (world.meta.paved || world.meta.free), vlim0 = tcLow ? 15 * 2.72 / this.low * (this.ev ? 1.3 : 1) / gk : paved ? this.rig.vmax || Math.max(62, 20 + Math.sqrt(this.power / 1000) * 2.65) : 62;
+    const paved = world.meta && (world.meta.paved || world.meta.free), vlim0 = tcLow ? 15 * 2.72 / this.low * (this.ev ? 1.3 : 1) / gk : paved ? (this.rig.vmax ? this.rig.vmax * Math.cbrt(Math.max(0.5, this.power / (this.rig.kw * 850))) : 0) || Math.max(62, 20 + Math.sqrt(this.power / 1000) * 2.65) : 62;
     // The most the engine can push with right now: its torque and its power at the revs this gear puts it at (the curve in
     // powertrain.js, the gear in gearbox.js), through the range. Power builds toward the redline and falls back at a change.
     // (Regear and tyre size, `gk`: every gear tops out that much sooner or later. Geared deep enough that top gear runs
@@ -650,7 +653,8 @@ export class Vehicle {
       for (let i = rwd ? 2 : 0; i < 4; i++) { const wh = W[i]; if (!wh.contact) continue; const lim = wh.mu * wh.N, fy = Math.min(Math.abs(wh.fyWant || 0), 0.92 * lim); cap += Math.sqrt(lim * lim - fy * fy) * r; }
       // (a tyre that is already spinning does not stop when the torque is only brought down to what it can hold:
       // it has to be given less than that until it catches, as a real system does)
-      if (!go) cap *= 1 - (W[2].surf === ASPHALT && W[3].surf === ASPHALT ? TC_BITE_ROAD : TC_BITE) * Math.min(1, (this.spinMax || 0) / 2);
+      // (on pavement the harder the tyres are spinning the more it takes away: with a big engine's flywheel behind them in a low gear, a tenth under was letting them spin for seconds)
+      if (!go) cap *= 1 - (W[2].surf === ASPHALT && W[3].surf === ASPHALT ? Math.min(TC_BITE_MOST, TC_BITE_ROAD * (1 + (aidMode === 0 ? 0.6 * (this.spinMax || 0) : 0))) : TC_BITE) * Math.min(1, (this.spinMax || 0) / 2);
       if (go) cap *= LC_GRIP; else if (aidMode === 1) cap *= 1 + TC_SPORT[0] * Math.max(-1, Math.min(1, 1 - (this.spinMax || 0) / TC_SPORT[1]));
       if (T > cap) { T += (cap - T) * tcA; this.tcCut = true; } else this.tcCut = false;
     } else this.tcCut = false;
@@ -698,6 +702,7 @@ export class Vehicle {
     let use = Math.min(T, tot), excess = T - use;
     if (cs4) { let tf = T * cs4.front, tr = T - tf;
       if (tf > A[0]) { tr = Math.min(A[1], tr + (tf - A[0]) * cs4.lock); tf = A[0]; } else if (tr > A[1]) { tf = Math.min(A[0], tf + (tr - A[1]) * cs4.lock); tr = A[1]; }
+      if (cs4.most && tf > T * cs4.most) tf = T * cs4.most;      // (what drives the front axle has only so much to give)
       use = tf + tr; excess = T - use; Tsp = [tf, tr];
       const fs = tf >= A[0] - 1e-6, rs = tr >= A[1] - 1e-6; exA = fs && rs ? [excess * cs4.front, excess * (1 - cs4.front)] : fs ? [excess, 0] : [0, excess]; }
     let spinMax = 0;
@@ -718,7 +723,7 @@ export class Vehicle {
       const driven = !(rwd && a === 0);
       const axleEx = exA ? exA[a] : driven ? (rwd ? excess : excess * 0.5) : 0;
       // an open axle with one tyre light spins that tyre even when the other axle is carrying the rig
-      const openLoss = driven && !lock[a] ? Math.max(0, Math.min(T * (rwd ? 1 : 0.5), 4000) - Ta) : 0;
+      const openLoss = driven && !lock[a] ? Math.max(0, Math.min(T * (rwd ? 1 : cs4 ? (a ? 1 - cs4.front : cs4.front) : 0.5), 4000) - Ta) : 0;
       const cap = Math.min(hold, crawling ? 0.35 : thr * (tcLow ? 7 : 20) * (matched && this.mode !== "sand" && this.mode !== "mud" ? 0.55 : 1));
       for (const wh of [L, R]) {
         let ex = 0, idle = 0;
@@ -785,7 +790,7 @@ export class Vehicle {
         // holds a parked rig as well as a disc does). At speed they are the rig's own (road.js): how hard they bite, and
         // how much of it is on the front axle. The pedal is shaped so a plain press is the same firm stop in anything
         // and the last of its travel is whatever more this rig's brakes have.
-        const can = this.mass * G * 0.3 * (wh.front ? 1.25 : 0.75) * bcmd * (1 - aid) + this.brakeN * 0.5 * (wh.front ? this.road.bias : 1 - this.road.bias) * Math.pow(bcmd, this.pedalP) * aid;
+        const can = this.mass * G * 0.3 * (wh.front ? 1.25 : 0.75) * bcmd * (1 - fastK) + this.brakeN * 0.5 * (wh.front ? this.road.bias : 1 - this.road.bias) * Math.pow(bcmd, this.pedalP) * fastK;
         let maxB = Math.min(limit, can);
         // the handbrake locks the rear tyres: they slide, with a little less grip than a rolling tyre has (HB_MU); on
         // loose ground a locked tyre piles up a wedge of it and holds more
@@ -793,7 +798,7 @@ export class Vehicle {
         // braking in a bend leaves the tyre what it needs to keep turning (not the handbrake: that is for sliding the tail)
         // (anti-lock: it works from a walking pace up, so a braked rig on a steep side slope still steers and does not slew round)
         const abs = Math.max(aid, Math.min(1, Math.abs(vl) / ABS_FROM));
-        if (abs > 0 && !(input.handbrake && !wh.front)) { const fy = Math.min(Math.abs(wh.fyWant || 0), 0.92 * limit) * (1 - ABS_SHARE * aid); maxB = Math.min(maxB, limit + (Math.sqrt(limit * limit - fy * fy) - limit) * abs); }      // (at speed the brakes take a little of the cornering share: braked hard in a bend the rig runs wider, and the tail, lighter now, is the first to move)
+        if (abs > 0 && !(input.handbrake && !wh.front)) { const fy = Math.min(Math.abs(wh.fyWant || 0), 0.92 * limit) * (1 - ABS_SHARE * fastK); maxB = Math.min(maxB, limit + (Math.sqrt(limit * limit - fy * fy) - limit) * abs); }      // (at speed the brakes take a little of the cornering share: braked hard in a bend the rig runs wider, and the tail, lighter now, is the first to move)
         if (fb > maxB || fb < -maxB) { if (can > maxB + 1 && Math.abs(vl) > 1.5 && !(input.handbrake && !wh.front)) absHit = true; }      // the tyre, not the brake, is what gave out: the anti-lock is working
         if (fb > maxB) { fb = maxB; wh.dLong = -fb / kb; } else if (fb < -maxB) { fb = -maxB; wh.dLong = -fb / kb; }
         fxw += fb;
@@ -1186,7 +1191,7 @@ const HOLD_SLOW = [0.4, 1.2];            // the brake's heading hold fades in be
 const BRAKE_HOLD = [30, 8];              // braking straight: how hard the heading is held (1/s2 on the angle lost, 1/s on the yaw)
 const BUMP_STOP = 5;                     // past full travel the tyre and the bump stop carry the hit: this many times the spring rate (9 threw a light rig over)
 const NORMAL_WIDE = 0.9;                 // how much wider (m) the ground slope is read under a tyre at speed
-// --- road, track and rally (all of it scaled by road speed, AID_FROM to AID_FULL)
+// --- road, track and rally (all of it scaled by road speed, ROAD)
 const LOAD_SENS = 0.16, LOAD_EVEN = 0.05, LOAD_AERO = 0.75;   // grip lost per doubling of a tyre's load, what is given back all round, and how much of a wing's load the tyre was built for
 const AERO_GIVE = 0.012, AERO_ZETA = 0.5;                // how far a corner moves (m) before what carries its downforce lets go of it
 const STEER_G_MU = 1.1;                 // tyres with more grip than this get the lock to use it
@@ -1195,6 +1200,7 @@ const LC_GRIP = 0.985, LC_END = 30;      // launch control: share of the tyres' 
 const SPIN_SLIDE = [0.3, 1.2];          // wheelspin (m/s) from which a tyre's grip follows its slide, and over how much more it does so fully
 const ABS_SHARE = 0.25;                 // share of a tyre's cornering grip hard braking takes at speed
 const WET_ROAD = [0.22, 0.42], WET_PLANE = 0.15;   // grip a soaked road takes from a treaded tyre and from a slick, and what standing water adds by 115 mph
+const ROAD = [8, 14];                    // m/s: where the road, track and rally physics fades in (18 to 31 mph)
 const AIDS = 1;                          // 0 turns traction control, the braking share and roll mitigation off
 const MODE_SPIN = 1.5;                    // the most wheelspin (m/s of tread) a terrain mode allows on the soft ground it is made for
 const HELD = [0.4, 1];                // seconds at the stop before a turn counts as held, and until it counts in full
@@ -1244,7 +1250,7 @@ const TYRE_LEAN = 0.16;                    // the lean (rise over run across the
 const TYRE_WRAP0 = 0.012, TYRE_WRAP_AIR = 0.9, TYRE_WRAP = 0.6;   // how far the tread gives over an edge (m), what airing down adds (times the squash), and how far the tyre settles into what it wraps
 const PATCH_MIN = 0.85;                   // grip left with only one shoulder of the tread down
 const J_MAX = 900, SPIN_EB = 0.1, SPIN_LOSS = 20;   // most engine flywheel the wheels can feel (kg m2), a shut throttle's drag on a spinning wheel (share of first-gear torque), and the tyre's own churning loss (N m per m/s)
-const TC_BITE_ROAD = 0.1;                 // the same on asphalt, where a tyre catches again at once
+const TC_BITE_ROAD = 0.1, TC_BITE_MOST = 0.4;                 // the same on asphalt, where a tyre catches again at once
 const TC_BITE = 0.3;                      // how far under the tyres' grip traction control goes while one is still spinning
 const STALL_T = 1.2;                      // seconds a clutch box can be leant on at a standstill before the engine stalls
 const RUT_KEEP = 0.6, RUT_MAX = 0.22;     // share of a tyre's sinking that stays in the ground, and the deepest a rut gets (m, times the ground's softness)

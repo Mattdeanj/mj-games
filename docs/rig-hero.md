@@ -2875,3 +2875,57 @@ Full lock let go, seconds until the turn is two thirds gone:
 | Wrangler, after | 0.6 | 0.6 | 0.6 |
 
 `node tests/release.mjs` checks every vehicle.
+
+## Road, track and rally physics (`js/road.js`, `js/physics.js`, 2026-12-25)
+
+The owner asked what the driving model had neglected on pavement, on a track and on a rally stage, and picked from the
+list. The rule for all of it: nothing changes at a crawl. Each effect is scaled by `fastK` (0 below 8 m/s, 1
+from 14 m/s: `ROAD`, 18 to 31 mph), or works only on pavement, or only on the road cars, so the obstacles are graded on
+the rig they always were. `ROAD` is deliberately above the road manners' own fade (`AID_FROM` 4 to `AID_FULL` 10 m/s):
+with the new effects on that lower fade, three of the 140 obstacle grades moved (load sensitivity and the per-rig
+brakes reach a rig running at an obstacle at 10 to 20 mph), so after any change here run `tests/obstacles.mjs` on
+every trail. Check: `node tests/track.mjs` ("Track physics check passed."), which
+prints what each rig does and fails if it leaves its band (`node tests/track.mjs corner|stop|upset|drift|launch|cars`
+for one part; `cars` times the road cars against the real ones, whose figures were written from memory, not looked up).
+
+- **Traction control key** (gear row, key 4): On, Sport, Off (`veh.aidMode` 0, 1, 2; kept in `settings.aids`). On is as
+  before. Sport lets the driven tyres turn about 5 mph faster than the road (`TC_SPORT`) and stability control waits for
+  a real slide (`ESC_SPORT`). Off: no traction control, no stability control, no roll mitigation (the low-speed guard
+  for a rig already up on two wheels stays, it is part of what the obstacles were graded with). Anti-lock brakes are not
+  on the switch. On pavement, On now bites harder the faster the tyres spin (`TC_BITE_MOST`): a 1,000 hp car spun its
+  tyres for five seconds with the switch on.
+- **A spinning tyre** at speed grips against the way its tread slides (`SPIN_SLIDE`): more spin, less side grip, and
+  once the rig is sideways the same tyre pushes less and holds more. That is what lets a slide be held on the throttle.
+  Before, a spinning tyre had no side grip at all.
+- **Load sensitivity** (`LOAD_SENS`): a tyre loses 16% of its grip coefficient for each doubling of its load, and gains
+  as it unloads, with `LOAD_EVEN` given back all round so the skidpad figures hold. Weight moved by a bend, the brakes
+  or the throttle now costs grip, so height, track width and which axle carries the roll matter.
+- **Loose ground** (`berm` in `js/surfaces.js`): a tyre sliding sideways on gravel, dirt, sand or snow piles the surface
+  up against itself and grips up to a fifth more than one rolling straight; a locked one too (the handbrake). Sideways
+  is the quick way round a gravel bend.
+- **Brakes, each rig's own** (`BRAKE` in `js/road.js`): how hard they bite at the rig's own weight and tyre size, and
+  the front axle's share. A bigger tyre is a longer lever against the same brake. The pedal is shaped so a plain press
+  is the same 0.48 g in anything. At a crawl every rig keeps the strong brakes it had (a drum holds a parked rig).
+  Hard braking in a bend takes a quarter of the cornering share (`ABS_SHARE`), so trail braking moves the tail.
+  `veh.absOn` lights the ABS lamp in the tyre readout.
+- **Downforce is load**: it presses on the body at the point that shares it between the axles as the wings do
+  (`aeroF`), each corner carries its share on a stiff carrier (`AERO_GIVE`), thins with the air and falls in a wake.
+  The lock at speed grows for tyres with more than 1.1 g (`STEER_G_MU`), which a winged car needs to use it.
+- **All-wheel drive without a transfer case** (`SPLIT`): the Delta S4 sends 30:70 through a viscous centre, the ZR1X's
+  front motor fills in up to a third. A transfer case in 4H or 4L is locked, as before: the axles turn together and each
+  takes what its tyres hold. A rig built with rear-wheel drive now starts in 2H (`rearDrive`, `js/stock.js`).
+- **Launch control key** (gear row, key 5; on by default, `settings.launchOff`). Brake and gas together at a standstill
+  on firm level ground in high range: the engine sits where its torque peaks with its boost built, and when the brake
+  comes off it gets exactly what the tyres can take until 67 mph. On a race grid the gas can be held through the
+  lights. Off: the same two feet are a burnout (front brakes hold, rear tyres spin) and nothing helps the start.
+  On rock, sand, mud and snow, in low range, on a slope or with trail control on, two feet do what they always did.
+- **Drafting** (`draftOf`): within 45 m behind another rig above 40 mph, up to 38% less drag and 25% less downforce.
+- **Rain on pavement** takes 15% of a treaded tyre's grip and 29% of a slick's, more in standing water at speed.
+- **Top speed follows the engine**: a rig's `vmax` scales with the cube root of its power, so an engine swap is not
+  held to the stock car's top speed. Wheelspin on pavement costs a fifth of the grip (`drop`, was 0.12).
+- **The Supra** carries the built 2JZ (1,000 hp, 800 lb-ft, one big turbo) as its own engine, on the owner's word.
+- `rearW` (rigs.js) puts a little more weight on the rear of the 911, ZR1X, DeLorean and buggy (52%; the real cars
+  carry about 60%, which made them slow to come straight on loose ground in `tests/release.mjs`).
+
+Not built, by the owner's choice: tyre temperature and wear, alignment, pavement tyre pressure.
+Not checked: how any of it feels by hand on a phone.

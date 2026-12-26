@@ -26,10 +26,10 @@ const AERO_FRONT = { f1: 0.44, sports: 0.4, rally: 0.38 }, AERO_F = { "porsche-g
 // --- All-wheel drive with no transfer case. A transfer case in 4H or 4L locks the two axles together: they turn at one
 // speed and each takes what its tyres can hold (as the model always did). These cars instead share the torque by a
 // fixed split: `front` is the front axle's share, `lock` how much of what one axle cannot use is handed to the other
-// (0 none, 1 all of it, a locked centre).
+// (0 none, 1 all of it, a locked centre); `most` caps the front axle's share of the whole.
 const SPLIT = {
   "lancia-delta-s4": { front: 0.3, lock: 0.6 },      // Ferguson centre differential, 30:70 on gravel, with a viscous coupling
-  "corvette-zr1x": { front: 0.2, lock: 0 }           // an electric motor on the front axle, the V8 on the rear: nothing joins them
+  "corvette-zr1x": { front: 0.2, lock: 1, most: 0.32 }      // an electric motor on the front axle, the V8 on the rear: the motor fills in whatever the rear tyres cannot take, up to what a 186 hp motor has
 };
 export function roadOf(rig) {
   const b = BRAKE[rig.id] || BRAKE_TYPE[rig.type] || BRAKE_TYPE.suv;
