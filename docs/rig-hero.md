@@ -579,7 +579,13 @@ The owner wants no breaks or damage, so no card may depend on something failing.
 - Feel: the camera is steady. The jolt from hits, the tremble on rough ground, the speed zoom and pull-back and the
   look into the turn were removed on 2026-12-23 (the owner: "I do not like the camera shaking and moving"); do not
   bring them back. One finger on the view drags the camera round, two fingers pinch it nearer or farther (mouse wheel
-  too): `game.zoom`, 0.5 to 2.6 times the usual distance, kept until the trail is left. Sounds for steel dragging (`veh.scrape` from the body contacts), gravel, mud, wind, gear whine in low range,
+  too): `game.zoom`, 0.5 to 2.6 times the usual distance, kept until the trail is left. The angle stays where it is put
+  too (the owner, 2026-12-26: "once I move the camera, it stays where I place it. I would like to use it for some hard
+  obstacles"): it no longer swings back behind the rig after three seconds, for the finger or the controller's right
+  stick. It goes back when the view is changed or the view is tapped twice (`centreCamera`). The Camera key steps
+  through `VIEWS` in `js/game.js` in the order of `VIEW_ORDER`: Chase, Far chase, Bird's eye, Side, Front bumper, Over
+  the hood, Front wheel, Rear axle, and says the name of each. The ones that circle the rig (`orbit`) and the two from
+  the rig itself (`look`: hood, bumper) can be turned and tilted. `tests/camera.mjs` checks all of it. Sounds for steel dragging (`veh.scrape` from the body contacts), gravel, mud, wind, gear whine in low range,
   suspension knocks, transfer case clunk and locker hiss and snap (`js/audio.js`).
 - Logbook (`app.logbook()`, `save.log`): trails finished, best time and rig, times by rig, each obstacle conquered clean
   and in which rigs (saved the moment it happens). A run with Skip or a forward Jump to convoy is not a time.

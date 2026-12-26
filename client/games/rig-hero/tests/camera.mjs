@@ -38,6 +38,29 @@ const r = await page.evaluate(async pic => {
 }, !!pic);
 if (pic) await page.screenshot({ path: pic });
 else {
+  // the view stays where it is put (the owner, 2026-12-26), in every view that can be turned, and two taps put it back
+  const k = await page.evaluate(() => {
+    const g = __rh.game, v = g.veh, c = g.camera, R = { names: [], stay: [], bad: [] }; g._spawn(60); __rh.hooks.input = () => ({ drive: 0.3, brake: 0, steer: 0, reverse: false, handbrake: false });
+    const side = () => { const h = v.heading(), dx = c.position.x - v.p[0], dz = c.position.z - v.p[2]; return dx * Math.cos(h) + dz * Math.sin(h); };
+    g.setCamera(0); const seen = new Set();
+    for (let n = 0; n < 8; n++) {
+      seen.add(g.cam); R.names.push(g.hud.hint.textContent); g._look_by(0.9, 0.2); const o = g.orbit, pt = g.camPitch;
+      for (let i = 0; i < 600; i++) { g.tick(1 / 60); g._camera(1 / 60); }
+      if (![c.position.x, c.position.y, c.position.z, g._look.x, g._look.y, g._look.z].every(Number.isFinite)) R.bad.push(g.cam);
+      if (c.position.y < g.world.height(c.position.x, c.position.z) + 0.1) R.bad.push("under the ground in " + g.cam);
+      R.stay.push(g.orbit === o && g.camPitch === pt); if (g.cam === 0) R.side = side();
+      g.nextCamera(); if (g.orbit || g.camPitch) R.bad.push("angle kept into " + g.cam);
+    }
+    R.count = seen.size; R.back = g.cam; g.setCamera(4); g._camera(1, true); R.up = (c.position.y - v.p[1]) / Math.hypot(c.position.x - v.p[0], c.position.z - v.p[2]);
+    g.setCamera(0); g._look_by(1.2, 0.3); return R;
+  });
+  ok(k.count === 8 && k.back === 0, "the Camera key goes round eight views and back to the first: " + k.names.join(", "));
+  ok(k.stay.every(Boolean) && !k.bad.length, "a turned view is still turned 10 s later, in every view" + (k.bad.length ? " (" + k.bad.join("; ") + ")" : ""));
+  ok(Math.abs(k.side) > 3, "the chase view turned to the side stays " + Math.abs(k.side).toFixed(1) + " m out to the side while driving");
+  ok(k.up > 3, "bird's eye looks down from overhead");
+  await page.touchscreen.tap(196, 330); await page.waitForTimeout(450); const one = await page.evaluate(() => __rh.game.orbit);
+  await page.touchscreen.tap(196, 330); await page.waitForTimeout(90); await page.touchscreen.tap(198, 332); const two = await page.evaluate(() => [__rh.game.orbit, __rh.game.camPitch]);
+  ok(one > 1 && two[0] === 0 && two[1] === 0, "one tap on the view leaves it alone, two quick taps put it back behind the rig");
   ok(r.feel === "quick", "the saved Touch steering setting is in use from the start");
   ok(r.top > 100, "got up to " + Math.round(r.top) + " mph");
   ok(r.far - r.rest < 1.5 && r.rest - r.near < 1.5, "the camera stays " + r.near.toFixed(1) + " to " + r.far.toFixed(1) + " m back at every speed (" + r.rest.toFixed(1) + " m parked)");
