@@ -45,8 +45,11 @@ void main() {
   float f = ends.x-z;
   float headlights = smoothstep(-.45,.45,f) * (1.-smoothstep(.55,1.4,max(abs(x)-.2*f,abs(y)-.1*f))) / (1.+.022*f*f);
   vec3 d = vec3(max(0.,abs(x)-.76),y-.4,z-ends.y);
-  float red = 1./(1.+3.*dot(d,d));
-  vec3 lights = vec3(.026,.034,.052) + headlights * vec3(1.,1.03,1.12) + vec3(.96,.037,.014)*red;
+  float red = 1./(1.+9.*dot(d,d));
+  // Vapour is white at night too: a cool work light at the nozzles carries a few
+  // metres, so the plumes and the ring stand out from the sky. The tail lamps only warm it.
+  float glow = 1./(1.+.07*dot(rel,rel));
+  vec3 lights = vec3(.075,.085,.108) + glow * vec3(.5,.525,.575) + headlights * vec3(.6,.62,.68) + vec3(.3,.012,.005)*red;
   colour=vec4(mix(daylight,lights,night),spanAlpha.w*fade);
   if(shape.x<0.) colour.rgb*=vec3(.71,.51,.32);
 }`;
@@ -72,8 +75,9 @@ void main() {
   float n=noise(p)*.54+noise(p*2.48+detail.y)*.29+noise(p*6.1-detail.y)*.17;
   float edge = r + (n-.5)*(core?.15:.85);
   float alpha = (1.-smoothstep(.14,1.,edge))*colour.a;
-  if(stream) alpha *= smoothstep(0.,.045,axial);
-  if(detail.z>.5) alpha *= smoothstep(.015,.28,height+.14*(n-.5));
+  if(stream) alpha *= smoothstep(0.,.045,axial) * (1.-smoothstep(.62,1.,axial+.3*(n-.5)));
+  // A column thins into the ground bank over most of a metre; cut short, it ends in a ruled line.
+  if(detail.z>.5) alpha *= detail.w>.9 ? smoothstep(0.,.85,height+.5*(n-.5)) : smoothstep(.015,.28,height+.14*(n-.5));
   if(alpha<.01) discard;
   float folds=.84+1.04*(n-.5)+.15*q.y-.24*r;
   vec3 col=colour.rgb*folds;

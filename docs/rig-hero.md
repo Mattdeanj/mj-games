@@ -783,6 +783,9 @@ the flat with it, against 59 without.
   Change it before rebuilding the body. Thrusters gear reports its fitted nozzle lips, with `CARD_JETS` as fallback.
   `js/vapour.js` draws cores, world-space wakes and terrain wash in one instanced batch independent of tyre spray.
   Run `node tests/vapour.mjs` from the game folder to check budgets, reduced motion, drift and expiry.
+  At night the gas is lit white by a cool light at the nozzles (`glow`), with only a trace of the tail lamps; jets and
+  columns thin out into the ground bank (`axial`, `height`) so they never end in a straight line. Hovering costs one draw
+  call and under 0.1 ms of script a frame (roll: 330 parcels on Medium).
 - `rig.rocket` gives it the SpaceX panel in `js/gadgets.js`: Fans (`veh.suck`: tyre grip times 2.2 and half its
   weight again pulling it down, skirts drop, a whine), Fly (hover 2.2 m up; gas and steering fly it), Jump, Kickflip,
   Backflip, Flat spin. `veh.man` in `physics.js` is the flight: the thrusters turn it one whole turn about an axis,
