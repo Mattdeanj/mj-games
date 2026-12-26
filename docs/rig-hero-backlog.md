@@ -50,8 +50,9 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 - [x] Pavement with a jolt every 128 m and 2 cm steps all along it: done 2026-12-25 (run 29), see "Even pavement" in `docs/rig-hero.md`.
 - [x] New bakes of coarse ground without a jolt at tile edges (`bake.py`): done 2026-12-26 (run 40), see "Even pavement" in `docs/rig-hero.md`.
 - [x] The Unimog tipping over in Hornet Crack with the computer driving: done 2026-12-26 (run 41), see "Tall rigs and the race driver".
-- [ ] The Humvee, driven by the race driver, goes over backwards-sideways once in Stagecoach Waterfall (t22, rated 5) while backing off for
-      another try, and a G 63 and F-150 Raptor R do not get up it. Fives are meant to stop many rigs; the tipping while backing down is the fault.
+- [x] The computer driver rolling at obstacles while it backs off for another go: a fifth fewer, 2026-12-26 (run 42), see "Leaning, and the race driver".
+- [ ] What is left of that: a Unimog in a notch (14 of the 26 rolls in the first survey) rides one wall at about 30 degrees and tips at 37. Tried and no
+      better: backing down in its own tracks, and backing off later. Next idea: choose the line by which wheel stands on which wall, not by lane.
 - [x] Hints for a stuck rig, tested by following them: done 2026-12-25 (run 23), see "Hints that get you out" in `docs/rig-hero.md`.
 - [x] Second half of the check on PR 33's physics (phone time, handbrake turns, every trail end to end), and full throttle digging in on mud
       and snow: done 2026-12-25 (run 22), see "Full throttle in mud, sand and snow" in `docs/rig-hero.md`.
@@ -147,3 +148,7 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
   (Hornet Crack, every open pull request combined: set back 3 times and 176 s before, 0 and 127 s now; the other 7 rigs on 4 trails unchanged). Bodies
   are drawn over their axles again when gear or the engine moves the weight (up to 10 cm off on this branch, 26 with PR 48).
   Checked: mechanics, models, race k5, syntax, types; combined: models, fly, mechanics, race t17, t34, t38.
+- 2026-12-26 03:26 Denver, run 42: the race driver at every obstacle of all 23 trails, 1,400 tries with eight rigs (`tests/race-obstacles.mjs`, new), every open
+  pull request combined. It steered up the high side and took runs at things while leaning. Rolls 54 to 43, set backs 244 to 223, getting up unchanged
+  (1,060 and 1,065). Half of that is a second sample taken after the change was settled (23 rolls to 17). Checked: mechanics, race k5, t17, syntax, types;
+  combined: race t10, t17, t22, t34, t38, k6.

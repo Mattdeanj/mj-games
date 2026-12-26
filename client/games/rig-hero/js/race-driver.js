@@ -279,8 +279,8 @@ export class RaceDriver {
     let lock = v.rig.steer * Math.PI / 180 / (1 + Math.abs(sp) * 0.045), brake = 0;
     if (Math.abs(sp) > 6) lock = Math.min(lock, Math.atan((v.a + v.b) * Math.min(11.8, mu * G * 1.12) / (sp * sp)) + (this.paved ? 0.08 : 0.15));
     let steer = Math.max(-1, Math.min(1, Math.atan2(2 * (v.a + v.b) * Math.sin(err), ld) / lock));
-    // a tall rig up on one side at a walk: turn it down off the high side before it goes over
-    const low = v.m[1] < 0 ? 1 : -1; if (this.edge < 0.62 && lean > this.edge * 0.6 && Math.abs(sp) < 3 && this.back <= 0) steer = Math.max(-1, Math.min(1, steer + low * Math.min(0.8, (lean / this.edge - 0.6) * 2.5)));
+    // up on one side at a walk: never steer up the high side, turn it down off that before it goes over (and no run at anything)
+    const low = v.m[1] < 0 ? 1 : -1, tilt = Math.max(0, Math.min(1, (lean / this.edge - 0.55) / 0.3)); if (tilt > 0 && Math.abs(sp) < 4 && this.back <= 0) steer = Math.max(-1, Math.min(1, (steer * low < 0 ? steer * (1 - tilt) : steer) + low * 0.5 * tilt));
     // leaning on something: add pedal while the rig is stopped, ease it when the tyres let go
     if (sp < 0.25 && this.back <= 0 && target > 0.3) this._push = Math.min(1, this._push + dt * 0.45); else this._push = Math.max(0, this._push - dt * (sp > target * 0.6 ? 1.5 : 0.4));
     let drive = Math.max(0, Math.min(1, (target - sp) * 0.9 + Math.max(0, grade) * 1.2));
@@ -291,7 +291,7 @@ export class RaceDriver {
     { const lim = spin > 2 * L.spin ? Math.max(0.3, Math.min(1, 3.2 * L.spin / spin)) : 1; this._feed = Math.min(lim, (this._feed ?? 1) + dt * 1.5); if (soft || sp < 9) drive = Math.min(drive, this._feed); }
     if (sp > target + 0.6) { brake = Math.min(1, (sp - target) * (sp > 8 ? 0.9 : 0.4)); drive = 0; }
     if (target < 0.1) { drive = 0; brake = 1; }
-    if (this.charge > 0 && this.back <= 0) { this.charge -= dt; if (sp < this._pace) drive = Math.max(drive, 0.75); }      // take a run at it
+    if (this.charge > 0 && this.back <= 0) { this.charge -= dt; if (tilt > 0.3) this.charge = 0; else if (sp < this._pace) drive = Math.max(drive, 0.75); }      // take a run at it
     // nitrous, if the rig carries it: on an open stretch, by a driver who is trying
     if (L.pace >= 1 && this.gear && this.gear.has("nitrous") && !(v.nitro > 0) && !(this._nosT > this._t) && sp > 8 && this._tv > sp + 8 && Math.abs(err) < 0.08) { v.nitro = 6; this._nosT = this._t + 66; }
     // ---- making ground, or not
@@ -300,7 +300,8 @@ export class RaceDriver {
     if (this.back > 0) {
       // back off down the way it came, wheels straight, then come again
       this.back -= dt; steer = Math.max(-1, Math.min(1, -err * 1.2)); this._push = 0;
-      if (sp > -1.1) { drive = -0.55; brake = 0; } else { drive = 0; brake = 0.5; }
+      if (tilt > 0) steer = Math.max(-1, Math.min(1, steer * (1 - tilt) - low * 0.7 * tilt));      // leaning: bring the nose down off the high side as it goes back
+      if (sp > (tilt > 0.5 ? -0.5 : -1.1)) { drive = -0.55; brake = 0; } else { drive = 0; brake = 0.5; }
       if (this.back <= 0) { this._bestT = this._t; this._bestS = Math.min(this._bestS, s + 0.6); this._planT = 0; if (L.think) this.wait = L.think; }
     } else if (lean > this.edge && Math.abs(sp) < 2.5) {
       // about to go over: stop, back down, take a line further over next time

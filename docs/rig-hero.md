@@ -2954,8 +2954,20 @@ rolled back 24 m in five seconds on a 30% hill, and the brake pedal, held at a s
 ## Tall rigs and the race driver, and bodies over their axles (hourly run 41, 2026-12-26)
 
 - `RaceDriver.edge` is the lean at which the computer stops and backs off: 0.62 rad for most rigs, 80% of the tipping angle for one
-  that would be over by then. Only the Unimog is (0.52; it tips at 37 degrees). From 60% of that lean, at a walk, it also steers down
-  off the high side, and after backing off it comes again on the low side instead of the next line on the list. Two-wheelers are left out.
+  that would be over by then. Only the Unimog is (0.52; it tips at 37 degrees). After backing off it comes again on the low side instead of the next line on the list. Two-wheelers are left out.
 - `rig-model.js` draws the body so that its axles stay over the wheels (`cgShift`). The models have the centre of gravity 49% back;
   gear, and `rearW` in PR 48, move it, and the wheels are measured from the new place. The body used to stay, so wheels sat off centre
   in their arches: 3 cm on a Wrangler with a tent and gas cans, 10 on the Red Bull (26 with PR 48). Looks only. Check: `tests/models.mjs`.
+
+## Leaning, and the race driver (hourly run 42, 2026-12-26)
+
+The rolls at obstacles began with the driver up on one side at a walk, steering for its line up the high side, often in the run it takes at a thing
+after backing off; then it backed down with the wheels straight. Now, for every rig, from 55% of `edge` (fully at 85%): no steering up the high side
+and some down off it, no run at anything, and when backing off slower and with the nose brought down.
+
+| | before | now |
+|---|---|---|
+| Six rigs, 840 tries: rolled / set back / got up | 31 / 156 / 622 | 26 / 140 / 625 |
+| Second sample (two new rigs, other start), 560 tries | 23 / 88 / 438 | 17 / 83 / 440 |
+
+A driver at the wheel is not touched. `node tests/race-obstacles.mjs <trails> [rigs]` repeats the survey (about a second a try).
