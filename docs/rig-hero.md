@@ -2814,3 +2814,22 @@ left alone, and a rig with its own gear cards and mods for each rival and for th
   about 1.25 times Hard's time and Easy about 1.75 times.
 - Not confirmed by the owner: the three lengths, the hold times, no rig swap in a race, humans only online, and how
   hard each level feels to a person (tuned against the computer's own times only).
+
+## Flying: up and down on the steering (owner, 2026-12-25)
+
+On a rig that can fly (the Roadster, the time machine, any rig with the Thrusters card: `gadgets.canFly`) the steering
+also goes up and down. Up on the ground, pushed firmly and held a quarter of a second, takes off, so the Fly key is
+not needed; in the air up and down climb and descend (`input.climb`, which moves `man.alt` in `js/physics.js` between
+`FLY_ALT`'s floor and no ceiling, at `FLY_RATE`; the owner: "I don't want to put a ceiling on the flying"); held down at the floor it sets down (`Gadgets.steerFly`). Down does
+nothing on the ground. A rig that cannot fly has none of this.
+- Touch: the steering pad is tall on these rigs (`.steer.air`) and the knob slides both ways; the down arrow lights
+  once flying. Up and down are measured from where the thumb landed, with a still band, so steering does not climb.
+- Keys: Page Up and Page Down, or = and -. Controller: the steering stick, up and down (on the ground it must be
+  pushed more up than sideways).
+- Setting down from a height (`man.land`) lets the car fall only as fast as the thrusters can still stop.
+- Checks: `node client/games/rig-hero/tests/fly.mjs` ("Fly check passed.") and `tests/fly-ui.mjs` ("Fly controls check
+  passed."); the taller pad is covered by `tests/hud-overlap.mjs`.
+- Take-off roll (owner, 2026-12-25: "when the Tesla or anything with thrusters equipped take off, let's have them do
+  that barrel roll trick. Just by default"): a thruster rig's flight starts with one whole roll (the Kickflip's turn,
+  set on the hover in `Gadgets.use("fly")`), which begins once the car is `FLY_ROLL_AT` clear of the ground, and then
+  it is a plain hover at `TAKEOFF_ROLL_ALT`. The time machine takes off without one. `tests/fly.mjs` checks the roll.
