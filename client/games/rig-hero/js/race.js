@@ -7,7 +7,7 @@
 // You keep every key you have on a plain run (Skip, the progress bar, Retry, Back to trail). A skip ahead means your
 // result is not counted as a win; Back to trail holds you still for a few seconds instead of adding time.
 import * as THREE from "../vendor/three.module.min.js";
-import { Racer, shove, order, gridSlot, standOn, raceEnd, raceEnds, place, LEVELS, RESET_HOLD, SPOT_HOLD } from "./race-core.js";
+import { Racer, shove, order, gridSlot, finishAt, standOn, raceEnd, raceEnds, place, LEVELS, RESET_HOLD, SPOT_HOLD } from "./race-core.js";
 import { buildRig, loadRig } from "./rig-model.js";
 import { Grime } from "./grime.js";
 import { nameTag } from "./remote.js";
@@ -27,7 +27,7 @@ export class Race {
     this.state = setup ? "grid" : "idle";      // idle (online, no race called) · grid · lights · run · over (you have finished)
     this.me = { me: true, name: "You", veh: null, done: false, time: 0, get s() { return game.s; } };
     this.field = [this.me]; this._o = {}; this._checkT = 0; this.rivals = [];
-    if (setup) this.fin = Math.min(this.w.length - 8, raceEnd(this.w, setup.end));
+    if (setup) this.fin = finishAt(this.w, raceEnd(this.w, setup.end));
   }
   get finish() { return this.state === "idle" ? 0 : this.fin; }
   get on() { return this.state === "lights" || this.state === "run"; }
@@ -53,9 +53,9 @@ export class Race {
     const g = this.g, w = this.w; this.me.veh = g.veh; this.me.done = false;
     let mine = 0, n = this.cars.length + 1;
     if (g.net) { const ids = [g.net.you, ...g.remotes.keys()].sort(); mine = Math.max(0, ids.indexOf(g.net.you)); n = ids.length; }
-    const at = gridSlot(mine, n), s = standOn(w, g.veh, at.s, at.lat); w.pathAt(s, this._o);
+    const at = gridSlot(mine, n, w.startS), s = standOn(w, g.veh, at.s, at.lat); w.pathAt(s, this._o);
     g.pi = w.nearestOnPath(g.veh.p[0], g.veh.p[2]); g.s = w.ns; g.camYaw = g.veh.heading(); g.veh.events.length = 0; g.veh.damage = 0;
-    this.cars.forEach((r, k) => { const q = gridSlot(k + 1, n); r.stand(q.s, q.lat); r.done = false; r.hold = 0; r.resets = r.spotted = 0; r.best = r.s; r.bestT = -1; });
+    this.cars.forEach((r, k) => { const q = gridSlot(k + 1, n, w.startS); r.stand(q.s, q.lat); r.done = false; r.hold = 0; r.resets = r.spotted = 0; r.best = r.s; r.bestT = -1; });
     this._gate();
   }
   // The lights. Offline: as the run starts. Online: when someone presses Race (theirs and everyone else's, by the event).
@@ -63,11 +63,11 @@ export class Race {
   // An online room: line everyone up and start. `fin`: where it ends, metres along; sent with the call so every screen agrees.
   launch(fin, who) {
     const g = this.g; if (g.done || g.busy > 0 || this.on) return false;
-    this.fin = Math.min(this.w.length - 8, Math.max(200, fin)); this.done = new Map(); this.rivals = [];
+    this.fin = finishAt(this.w, Math.max((this.w.startS || 0) + 200, fin)); this.done = new Map(); this.rivals = [];
     if (g.convoy && g.convoy.strap) g.convoy.unstrap(true); g.veh.winch = null;
     g.clock = 0; g.penalty = 0; g.resets = 0; g.skipped = false; g.obNext = 0; g.obState = []; g.obTold = -1; g.obHelp = false; g.checkS = 0; g.splits = null; g.secNext = 0;
     this.state = "grid"; g._spawn(0); this.begin(); g._camera(1, true); g.hud.sync(); this._marks();
-    g.hud.flash(who ? who + " called a race" : "Race", "To the " + (this.fin >= this.w.length - 9 ? "end of the trail" : "finish gate, " + (this.fin / 1609.34).toFixed(1) + " miles") + ". Go on the green.");
+    g.hud.flash(who ? who + " called a race" : "Race", "To the " + (this.fin >= (this.w.finishS || this.w.length) - 9 ? "end of the trail" : "finish gate, " + ((this.fin - (this.w.startS || 0)) / 1609.34).toFixed(1) + " miles") + ". Go on the green.");
     return true;
   }
   press() {
@@ -150,7 +150,7 @@ export class Race {
   }
   result() {
     const g = this.g, o = this.order || [this.me];
-    return { level: this.setup ? this.setup.level : "", online: !!g.net, pos: this.posN, of: o.length, fin: this.fin, whole: this.fin >= this.w.length - 9,
+    return { level: this.setup ? this.setup.level : "", online: !!g.net, pos: this.posN, of: o.length, fin: this.fin - (this.w.startS || 0), whole: this.fin >= (this.w.finishS || this.w.length) - 9,
       rows: o.map(q => ({ me: !!q.me, name: q.me ? "You" : q.name, rig: q.me ? g.rig.id : q.rig ? q.rig.id : "", done: q.done, time: q.time, behind: q.done ? 0 : Math.max(0, this.fin - q.s), resets: q.me ? g.resets : q.resets || 0, spotted: q.spotted || 0 })) };
   }
 
