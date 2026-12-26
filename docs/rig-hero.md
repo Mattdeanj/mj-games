@@ -3390,6 +3390,20 @@ Checks: `tests/contact.mjs`, `tests/bumps.mjs`, `tests/race.mjs`. (Trail trees s
   used to fire a short hiss four times a second. `Gadgets._thrust(k)` is one steady rush instead: low-passed noise, a
   breath of air above it and a low note under it, which rise and open with how hard the thrusters work and fall silent
   in a free fall. Nobody has listened to it in the game; a rendered sample went to the owner.
+- Flat out in flight (owner, 2026-12-26: "at full throttle ... the back thrusters, and get you up to 100 miles an
+  hour ... We don't need to go faster than that"): with the pedal on the stop the rear thrusters fire (`man.boost`) and
+  push at `FLY_BOOST` until the car nears `FLY_TOP` (100 mph), then hold it there. Short of the stop it is the gentle
+  push it was (about 47 mph). The time machine flies the same way now, so its 88 needs the pedal on the stop.
+- Tricks in flight (owner: "the backflip and all that, I should be able to use once already in flight"): the Jump,
+  Kickflip, Backflip and Flat spin keys work on a hover. The turn is set on the hover itself, waits for room as the
+  take-off roll does (the car rises to `TAKEOFF_ROLL_ALT` first if it is lower), and the flight carries on. Jump is a
+  hop of 4 m. One trick at a time, none in a free fall.
+- The Roadster's fans (owner: "make sure it's doing its job. I feel like I can't climb up walls"; "the fan noise is a
+  little annoying"). Measured before: at part throttle it stopped where a slope reached about 45 degrees, fans or not,
+  and a nose meeting a wall stopped it dead. The `FAN_` numbers in `js/physics.js` say what changed; `tests/fans.mjs`
+  ("Fans check passed.") holds it to climbing 75 degrees at part throttle. On the flat the fans now give about twice
+  the cornering grip and 60 mph in under two seconds. The sound is `Gadgets._fans`: mostly moving air over a low hum
+  (the saw-wave whine is kept only for the time machine's circuits).
 
 ## Nothing grows on the driven line (hourly run 52, 2026-12-26)
 

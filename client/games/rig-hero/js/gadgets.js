@@ -183,6 +183,13 @@ export class Gadgets {
         break;
       }
       case "jump": case "kick": case "back": case "spin": {
+        // already flying: the same trick in the air (the owner, 2026-12-26), and the flight goes on after it. The
+        // turn waits until the car has room for it, as the take-off roll does. Jump is a hop up.
+        if (v.man && v.man.hover) { const mn = v.man;
+          if (mn.cut || (mn.axis != null && mn.ang < mn.total)) return;      // not in a free fall, and one trick at a time
+          if (id === "jump") { mn.alt += 4; v.v[1] += 5; } else { mn.alt = Math.max(mn.alt, TAKEOFF_ROLL_ALT); Object.assign(mn, { ang: 0, total: Math.PI * 2, T: 1.25, axis: id === "kick" ? 2 : id === "back" ? 0 : 1, dir: 1, t0: null }); say(id === "kick" ? "Kickflip." : id === "back" ? "Backflip." : "Flat spin.", 2); }
+          this.boom(0.5); this.hiss(1.2); this.puff = 0.5; return;
+        }
         if (v.man || v.airborne > 0.2) return;
         v.man = { t: 0, ang: 0, total: id === "jump" ? 0 : Math.PI * 2, T: 1.25, axis: id === "kick" ? 2 : id === "back" ? 0 : id === "spin" ? 1 : null, dir: 1 };
         v.v[1] += id === "jump" ? 9 : 10.5; this.boom(0.7); this.hiss(1.4); this.puff = 0.5;
@@ -223,7 +230,23 @@ export class Gadgets {
     w.sub.frequency.setTargetAtTime(62 + k * 26, t, 0.25); w.gs.gain.setTargetAtTime(0.1, t, 0.2);
     w.out.gain.setTargetAtTime(on > 0.01 ? 0.5 + on * 1.1 : 0, t, on > 0.01 ? 0.12 : 0.25);      // comes up quickly, dies away a little slower
   }
-  // The fans' whine: two detuned saws through a band-pass, pitch and level with the rotor speed.
+  // The Roadster's fans (the owner, 2026-12-26: "the fan noise is a little annoying ... a little bit more pleasant").
+  // They were two saw waves through a narrow band, climbing to near a kilohertz: a whine. Now it is mostly the air
+  // they move, a soft rush that opens up as they spin faster, over a low, round hum of the rotors that stays under
+  // 200 Hz. Nothing in it is sharp or sits in the band where a held tone grates.
+  _fans(k) {
+    const s = this.g.sound, c = s.ctx; if (!c || !s.master || !s.buf) return;
+    if (!this.fn || this.fnC !== c) {
+      if (k < 0.02) return;
+      const n = c.createBufferSource(), bp = c.createBiquadFilter(), ga = c.createGain(), lp = c.createBiquadFilter(), gh = c.createGain(), out = c.createGain();
+      n.buffer = s.buf; n.loop = true; bp.type = "bandpass"; bp.Q.value = 0.8; lp.type = "lowpass"; lp.frequency.value = 520; lp.Q.value = 0.5; ga.gain.value = 0.9; gh.gain.value = 0.07; out.gain.value = 0;
+      const o = [-4, 4].map(d => { const x = c.createOscillator(); x.type = "triangle"; x.detune.value = d; x.connect(lp); x.start(); return x; });
+      n.connect(bp); bp.connect(ga); ga.connect(out); lp.connect(gh); gh.connect(out); out.connect(s.master); n.start(0, Math.random() * 0.5); this.fn = { n, bp, o, out }; this.fnC = c;
+    }
+    const w = this.fn, t = c.currentTime; for (const x of w.o) x.frequency.setTargetAtTime(96 + k * 92, t, 0.12);
+    w.bp.frequency.setTargetAtTime(360 + k * 440, t, 0.15); w.out.gain.setTargetAtTime(this.g.paused ? 0 : k * 0.6, t, 0.15);
+  }
+  // The time machine's whine: two detuned saws through a band-pass, pitch and level with the rotor speed.
   _whine(k) {
     const s = this.g.sound, c = s.ctx; if (!c || !s.master) return;
     if (!this.wh || this.whC !== c) { if (k < 0.02) return; const g = c.createGain(), f = c.createBiquadFilter(); f.type = "bandpass"; f.Q.value = 2.5; g.gain.value = 0; const o = [0, 7].map(d => { const x = c.createOscillator(); x.type = "sawtooth"; x.detune.value = d * 9; x.connect(f); x.start(); return x; }); f.connect(g); g.connect(s.master); this.wh = { g, f, o }; this.whC = c; }
@@ -274,7 +297,7 @@ export class Gadgets {
     if (this.time) this._time(dt);
     // the Roadster: fan rotors, skirts, the wing, and cold gas wherever a thruster is firing
     if (this.rocket || this.card) {
-      const fk = this.fanK = ease(this.fanK, this.on.fans, 3), jet = v.jetOn && !v.man, mn = v.man;
+      const fk = this.fanK = ease(this.fanK, this.on.fans, 3), mn = v.man, jet = mn ? !!(mn.hover && mn.boost) : v.jetOn;      // the rear thrusters: flat out on the ground, and flat out in flight
       for (const f of this.fans) f.rotation.z += (4 + fk * 70) * dt;
       if (n.skirts) n.skirts.position.y = this.skirt0 - fk * 0.055;
       const wk = this.wingK = ease(this.wingK, this.on.fans || jet || Math.abs(v.fwdSpeed) > 22 || (g.inp && g.inp.brake > 0.5 && v.fwdSpeed > 8), 4), air = g.inp && g.inp.brake > 0.5 && v.fwdSpeed > 8;
@@ -287,14 +310,14 @@ export class Gadgets {
       this.vapour?.update(dt, J, jet, up, roll);
       // how hard the thrusters are working, 0 to 1: holding the car up, more when it climbs, pushes on or rolls, nothing in a free fall
       const cl = g.inp ? g.inp.climb || 0 : 0;
-      this._thrust(up ? Math.min(1, 0.5 + Math.max(0, cl) * 0.3 + (mn.hover ? Math.abs(g.inp ? g.inp.drive || 0 : 0) * 0.15 : 0.3) + (roll ? 0.2 : 0) - Math.max(0, -cl) * 0.2) : jet ? 0.8 : 0);
+      this._thrust(up ? Math.min(1, 0.5 + Math.max(0, cl) * 0.3 + (mn.hover ? Math.abs(g.inp ? g.inp.drive || 0 : 0) * 0.15 : 0.3) + (roll ? 0.2 : 0) + (jet ? 0.3 : 0) - Math.max(0, -cl) * 0.2) : jet ? 0.8 : 0);
       if (this.puff > 0) this.puff -= dt;
       // fans: a whine that climbs as they spin up, and the dust they pull from under the car out of the tail
       if (fk > 0.05 && R() < 0.5 && v.wheels.some(w => w.contact && SURFACES[w.surf]?.dust > 0.2)) {
         const a = this.at(J.fans[Math.floor(R() * J.fans.length)], J.fanY, v.tailZ + 0.1);
         P.emit(a[0], a[1], a[2], v.v[0] + m[6] * 7 + (R() - 0.5), v.v[1] + 0.5 + R(), v.v[2] + m[8] * 7 + (R() - 0.5), 0.62, 0.5, 0.38, 0.35 * fk, 0.3, 0.9, -0.3, 2.4);
       }
-      this._whine(fk);
+      this._fans(fk);
     }
     // the moving parts
     this.slashK = ease(this.slashK, this.on.slash, 5);
@@ -428,7 +451,7 @@ export class Gadgets {
   }
   // After the model is posed each frame: the hover conversion folds the wheels flat under the car.
   post(dt) {
-    if (this.g.paused) { if (this.th) this._thrust(0); if (this.wh) this._whine(0); }      // nothing steps while the game is paused: the held sounds are let down here
+    if (this.g.paused) { if (this.th) this._thrust(0); if (this.wh) this._whine(0); if (this.fn) this._fans(0); }      // nothing steps while the game is paused: the held sounds are let down here
     if (!this.time) return; const g = this.g, v = g.veh, on = !!(v.man && v.man.hover); this.foldK += ((on ? 1 : 0) - this.foldK) * Math.min(1, dt * 4); const k = this.foldK; if (k < 0.01) return;
     // Each wheel's own group (rig-model.js), which the model sets afresh every frame, is turned about the car's length
     // so the tyre lies flat with its outer face down, and moved a little out and up. (This used to turn the wheel's mesh,
@@ -437,5 +460,5 @@ export class Gadgets {
     this.wn.forEach((nd, i) => { if (!nd) return; const sd = i % 2 ? 1 : -1, out = sd * k * 0.1, up = k * 0.06; FOLD.setFromAxisAngle(ZAX, -sd * k * Math.PI / 2); nd.quaternion.multiply(FOLD); nd.position.x += m[0] * out + m[3] * up; nd.position.y += m[1] * out + m[4] * up; nd.position.z += m[2] * out + m[5] * up; });
     if (on && Math.random() < 0.7) for (const wh of v.wheels) { const a = this.at(wh.lx * 1.1, 0.25, wh.lz); g.parts.emit(a[0], a[1], a[2], v.v[0] + (Math.random() - 0.5), v.v[1] - 3 - Math.random() * 2, v.v[2] + (Math.random() - 0.5), 0.75, 0.88, 1, 0.5, 0.16, 0.3, 0, 1.4); }
   }
-  dispose() { this.vapour?.dispose(); const g = this.g; if (this.tj.flash) { this.tj.flash.remove(); this.tj.sparks.dispose(); for (const tr of this.tj.trails) { g.scene.remove(tr.mesh); tr.mesh.dispose(); } } if (this.wh) { try { this.wh.g.gain.value = 0; for (const x of this.wh.o) x.stop(); } catch (e) {} this.wh = null; } if (this.th) { try { this.th.out.gain.value = 0; this.th.n.stop(); this.th.sub.stop(); this.th.lfo.stop(); } catch (e) {} this.th = null; } g.veh.suck = false; g.veh.man = null; for (const d of this.slickMesh) g.scene.remove(d); for (const mn of this.mines) g.scene.remove(mn.m); for (const r of this.rockets) g.scene.remove(r.m); g.world.slicks = []; if (this.on.stealth && g.sound.master && g.sound.on) g.sound.master.gain.value = 0.5; this.open.remove(); this.panel.remove() }
+  dispose() { this.vapour?.dispose(); const g = this.g; if (this.tj.flash) { this.tj.flash.remove(); this.tj.sparks.dispose(); for (const tr of this.tj.trails) { g.scene.remove(tr.mesh); tr.mesh.dispose(); } } if (this.wh) { try { this.wh.g.gain.value = 0; for (const x of this.wh.o) x.stop(); } catch (e) {} this.wh = null; } if (this.fn) { try { this.fn.out.gain.value = 0; this.fn.n.stop(); for (const x of this.fn.o) x.stop(); } catch (e) {} this.fn = null; } if (this.th) { try { this.th.out.gain.value = 0; this.th.n.stop(); this.th.sub.stop(); this.th.lfo.stop(); } catch (e) {} this.th = null; } g.veh.suck = false; g.veh.man = null; for (const d of this.slickMesh) g.scene.remove(d); for (const mn of this.mines) g.scene.remove(mn.m); for (const r of this.rockets) g.scene.remove(r.m); g.world.slicks = []; if (this.on.stealth && g.sound.master && g.sound.on) g.sound.master.gain.value = 0.5; this.open.remove(); this.panel.remove() }
 }

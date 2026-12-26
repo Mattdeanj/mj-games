@@ -32,6 +32,13 @@ for (const [name, q] of [["Roadster", "?trail=t34&rig=tesla-roadster"], ["DeLore
   if (!a.hover || Math.abs(a.alt - a.want) > 1.5) bad(name + ": does not hold the height it was left at (" + a.alt.toFixed(1) + " of " + a.want.toFixed(1) + " m)");
   if (!/^Flying · \d+ ft$/.test(a.label)) bad(name + ": the gauges read \"" + a.label + "\"");
   if (SHOTS) await page.screenshot({ path: SHOTS + "/fly-" + name.split(" ")[0].toLowerCase() + "-air.png" });
+  // a trick from its key while flying: round it goes, and it is still flying after
+  if (await page.evaluate(() => !!window.__rh.game.gadgets.keys.back)) {
+    await page.evaluate(() => window.__rh.game.gadgets.keys.back.click());
+    const round = await page.waitForFunction(() => { const m = window.__rh.game.veh.man; return m && m.hover && m.axis === 0 && m.ang >= m.total && window.__rh.game.veh.upY > 0.98; }, null, { timeout: 60000 }).then(() => true, () => false);
+    if (!round) bad(name + ": a backflip in flight did not come round, or ended the flight");
+    a = await state(page);
+  }
   // slide down a little: lower, still flying
   const dn = await thumb(page, 0, -20, 0, 40, 1000); await page.waitForTimeout(800); a = await state(page);
   if (!a.hover || !(a.want < high - 1.5)) bad(name + ": sliding down did not descend (" + high.toFixed(1) + " to " + a.want.toFixed(1) + " m)");
