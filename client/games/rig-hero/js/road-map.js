@@ -78,7 +78,7 @@ export class RoadMap {
     x.imageSmoothingEnabled = true; x.drawImage(this.base, PX(X0), PZ(Z0), (X1 - X0) * k, (Z1 - Z0) * k);
     // the named stretches: a dot where each begins, named where the names have room (all of them once zoomed in)
     x.font = "600 11px system-ui, sans-serif"; x.textBaseline = "middle"; x.lineJoin = "round"; const used = []; this.dots = [];
-    const spots = [...(w.sections || []).map(q => ({ name: q.name, s: q.s0 })), { name: "Finish", s: w.length - 12, end: true }];
+    const spots = [...(w.sections || []).map(q => ({ name: q.name, s: q.s0 })), { name: "Finish", s: w.finishS - 14, end: true }];
     for (const q of spots) {
       w.pathAt(q.s, o); const a = PX(o.x), b = PZ(o.z); this.dots.push([a, b, q]);
       x.fillStyle = "#1b1408"; x.beginPath(); x.arc(a, b, 4.5, 0, 7); x.fill(); x.fillStyle = q.end ? "#fff" : "#ffb02e"; x.beginPath(); x.arc(a, b, 3, 0, 7); x.fill();

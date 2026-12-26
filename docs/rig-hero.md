@@ -2268,6 +2268,45 @@ to Piscu Negru. It is listed under More with the circuits, but it is a public ro
 - Not done: people and parked cars at the top, spray at the falls, snow sheds as open galleries. The crag faces
   are colour, coarse shape and boulders: there are no modelled cliffs.
 
+## Pikes Peak, race day (trail `k7`; owner, 2026-12-25: "let's go ahead and do Pikes Peak as it's set up on race day")
+
+The Pikes Peak Highway as the hill climb uses it: from the start line at Mile 7 (9,390 ft) to the summit (14,115 ft).
+The real course is 12.42 miles with 156 turns; ours measures 12.45 miles, starts at 9,385 ft and finishes at 14,097 ft.
+It is listed under More, difficulty 4, with 230 m of pit road below the start line and a short run-out past the finish.
+
+- **The line** (`tools/rig-hero/pikes-peak.py`, which writes the `k7` entry): OpenStreetMap's ways named "Pikes Peak
+  Highway", walked from the toll road to the summit. The same file takes the lakes, the three mapped buildings (Glen
+  Cove's two and the Summit Visitor Center), eight car parks, the map's mile markers and the cog railway's last stretch.
+- **The road's height** is surveyed, not smoothed from coarse tiles: `survey` in `tracks.json` makes the bake follow the
+  USGS 1 m lidar along the centre line (all of this trail is covered). Grades: 7.1% mean, 16.5% at most.
+- **The ground's colour** is the Sentinel-2 summer picture (29 July 2024) used directly (`picture`), so it goes from
+  forest to tundra to bare granite where the mountain does. Tree line 3,480 to 3,650 m.
+- **The names** (`PARTS`): the organisers' course reference points in their published order. Those the map also names
+  are placed from the map; the rest are placed by the road's shape or in order between their neighbours, and the file
+  says which is which. The start line is placed to within about 100 m.
+- **Race day** (`js/raceday.js`, data in `meta.paved.raceday`): built a 100 m stretch at a time once the ground is in,
+  and taken out again when it is 900 m behind. From the organisers' spectator guides: the pits and paddock below the
+  start line, a big screen there, portable toilets, metal crowd fencing, hay bales, and the seven spectator areas
+  (Pits/Turn 1, 9 Mile, Halfway Picnic Grounds, Ski Area, Glen Cove, Cove Creek, Devils Playground). By rule: where each
+  canopy, car, person, fence panel and bale stands; bales go two high round the outside of every bend tighter than 38 m
+  that has a barrier; a marshal with a yellow flag and two cones stands at every reference point; mapped car parks are
+  full; the paved apron and finishers' cars between the road's end and the summit house. The arches' wording is ours.
+  The cars under the canopies are the city traffic models in race colours, not real race cars.
+- **Barriers** (`rails: "bends"`): steel guard rail only on the outside of bends under 70 m radius with a drop, and of
+  all bends under 38 m. Most of the real road has none either. The road has a double yellow centre line.
+- **The run** starts 4 m before the line (`meta.paved.start`) and ends at the summit arch (`meta.paved.finish`); the
+  result shows the course's length, not the whole road's. The Map key works as on any road, with every reference point.
+- **Fixed in the bake on the way**: trails without `summer` lost their colour picture altogether; Sentinel's offset is
+  now detected instead of assumed (greenness read 0.997 everywhere); the pit-lane name filter no longer drops real
+  place names with "Pit" in them on a road.
+- **Rebuild**: `RH_CACHE=~/rh-data python3 tools/rig-hero/pikes-peak.py && RH_CACHE=~/rh-data python3
+  tools/rig-hero/bake.py k7 && node tools/rig-hero/catalog.mjs` (the lidar index `idx1m.json` must be in the cache).
+- **Check**: `node tests/lap.mjs k7 jeep-wrangler-jl 5 lap 2600`: 20 min 6 s, top 68 mph, never off the road, no
+  barrier touches. The Transfăgărășan drives as before (72 touches before, 73 after).
+- **Not done**: opponents on the course (the race mode is separate work), crowd sound, timing splits by section, snow
+  banks, real race cars and sponsor banners, the cog railway below the top, grandstands. Car park edges are stepped.
+  Not seen on a real phone.
+
 ## Night wheeling (`js/night.js`; Matt, 2026-12-24: night "like something you decide to turn on", and one gear card, not three)
 
 - Night is the driver's switch: the Night key among the gear keys (0 on a keyboard), or the Playground's Go to list. Every

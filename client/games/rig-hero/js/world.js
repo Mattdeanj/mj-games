@@ -105,6 +105,8 @@ export class World {
     // a pit lane beside the lap (Monaco): its line, height and half width, and where on the lap it leaves and comes back
     if (meta.paved && meta.paved.pit) { const q = meta.paved.pit; this.pit = { x: Float32Array.from(q.p, p => p[0]), z: Float32Array.from(q.p, p => p[1]), y: Float32Array.from(q.p, p => p[2]), half: q.half, s0: q.s0, s1: q.s1, line: q.line, n: q.p.length }; }
     if (meta.paved && meta.paved.bores && meta.paved.bores.length) this.bores = meta.paved.bores.map(b => [b.i, b.i + b.y.length - 1]);
+    // where a run begins and ends: the ends of the trail, or a hill climb's own start and finish lines (`paved.start`, `paved.finish`)
+    this.startS = (meta.paved && meta.paved.start) || 0; this.finishS = meta.paved && meta.paved.finish ? meta.paved.finish : this.length - 8;
     if (meta.paved) this.sections = meta.paved.sections.map((q, i, a) => ({ name: q.name, s0: q.s, s1: a[i + 1] ? a[i + 1].s : this.length }));
   }
 
