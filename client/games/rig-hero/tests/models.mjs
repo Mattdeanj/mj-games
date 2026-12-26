@@ -158,6 +158,38 @@ for (const rig of RIGS) {
           close(-normal.x / normal.z, screenSlope(p.x));
         }
       }
+      // A parked car looks toward the viewer, smiles, glances and blinks.
+      // Aim in the rig's local frame so gear offsets cannot skew this test.
+      const camera = new T.PerspectiveCamera(50, 1, 0.1, 80);
+      const aim = (x, z, away = false) => {
+        const world = (x, z) => face.scr.parent.localToWorld(new T.Vector3(x, 1, z));
+        camera.position.copy(world(x, z));
+        camera.lookAt(world(0, away ? -20 : -1));
+      };
+      aim(-2, -6);
+      const open = [], gaze = [];
+      let blinked = false;
+      for (let i = 0; i < 170; i++) {
+        face.update(1 / 60, camera);
+        open.push(face.mouth.bot.geometry.attributes.position.getY(40));
+        gaze.push(face.look[0]);
+        blinked ||= face.lids[0].up.geometry.attributes.position.getY(1) < 0.01;
+      }
+      assert.ok(Math.max(...open) - Math.min(...open) > 0.025 && blinked);
+      assert.ok(Math.min(...gaze) < -0.05 && Math.max(...gaze) > 0);
+      aim(2, -6);
+      for (let i = 0; i < 30; i++) face.update(1 / 60, camera);
+      assert.ok(face.look[0] > 0.05);
+      aim(0, 5);
+      face.update(1 / 60, camera);
+      assert.equal(face.watchTime, 0, "chase view");
+      aim(0, -6, true);
+      face.update(1 / 60, camera);
+      assert.equal(face.watchTime, 0, "out of frame");
+      aim(0, -6);
+      driver.fwdSpeed = 12;
+      face.update(1 / 60, camera);
+      assert.equal(face.watchTime, 0, "driving");
       face.dispose();
     }
     veh.p[1] = veh.cgH;

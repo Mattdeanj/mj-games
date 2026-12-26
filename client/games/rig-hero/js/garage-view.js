@@ -1,6 +1,7 @@
 // The garage's picture of the rig: the same model the trail draws, built with the gear, tyres and lift picked, standing
 // on a studio floor. Drag it round. It is rebuilt whenever the build changes, so what is fitted is what is seen.
 import * as THREE from "../vendor/three.module.min.js";
+import { Alive } from "./alive.js";
 import { Vehicle } from "./physics.js";
 import { buildRig, loadRig } from "./rig-model.js";
 
@@ -67,9 +68,11 @@ export class GarageView {
     this.look.set(mid.x, Math.max(0.5, mid.y * 0.92), mid.z); this.reach = Math.max(4.6, Math.hypot(size.x, size.z) * 0.9 + size.y * 0.62);
     this.floor.position.set(mid.x, 0, mid.z); this.sun.target.position.copy(this.look); this.scene.add(this.sun.target); this.sun.position.set(mid.x + 4.5, 8, mid.z + 5.5);
     const sc = this.sun.shadow.camera, half = Math.max(3.5, Math.hypot(size.x, size.z) * 0.75); sc.left = -half; sc.right = half; sc.top = half; sc.bottom = -half; sc.updateProjectionMatrix();
+    if (rig.alive) this.alive = new Alive(model, veh, rig);
     this.dirty = true;
   }
   _drop() {
+    this.alive?.dispose(); this.alive = null;
     const m = this.model; if (!m) return; this.model = null; this.scene.remove(m.root);
     m.root.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) for (const t of Object.values(o.material)) if (t && t.isTexture && t !== this.env) t.dispose(); });
     m.dispose();
@@ -82,9 +85,11 @@ export class GarageView {
     if (this.idle > 2.5 && !still()) { this.yaw += dt * 0.12; this.dirty = true; }      // left alone, it turns slowly
     const w = this.host.clientWidth | 0, h = Math.round(w * 9 / 16);
     if (w && (w !== this.w || h !== this.h)) { this.w = w; this.h = h; this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); this.renderer.setSize(w, h, false); this.canvas.style.aspectRatio = "16 / 9"; this.dirty = true; }
+    if (this.alive && !still() && Math.cos(this.yaw) < -0.4) this.dirty = true;
     if (!this.dirty || !w || this.lost || document.hidden) return; this.dirty = false;
     const c = this.cam, p = this.pitch, d = this.reach;
     c.position.set(this.look.x + Math.sin(this.yaw) * Math.cos(p) * d, this.look.y + Math.sin(p) * d, this.look.z + Math.cos(this.yaw) * Math.cos(p) * d); c.lookAt(this.look);
+    this.alive?.update(dt, c, still());
     this.renderer.render(this.scene, c);
   }
   dispose() {

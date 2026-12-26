@@ -6,7 +6,7 @@ import { noseZ, screenDepth, screenSlope } from "./stock-face.js";
 // `rig.face` (js/rigs.js) says where the screen and the nose are on the model.
 import * as THREE from "../vendor/three.module.min.js";
 
-const N = 40, LID_STEPS = 14;                       // columns across the mouth
+const N = 40, LID_STEPS = 14, MOUTH_ROWS = 5;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t;
 const ease = (cur, to, rate, dt) => cur + (to - cur) * (1 - Math.exp(-rate * dt));
 
@@ -14,7 +14,7 @@ const ease = (cur, to, rate, dt) => cur + (to - cur) * (1 - Math.exp(-rate * dt)
 // wide: half width of the mouth (m). teeth: 0 none, 1 the top row, 2 clenched. lid: how much of the eye the upper lid
 // covers. squint: how far the lower lid comes up. brow: tilt of the upper lids (+ frowning, - worried). pupil: size.
 const MOODS = {
-  calm:   { smile: 0.061, open: 0.68, wide: 0.47, teeth: 2, lid: 0.22,  squint: 0.0,  brow: 0.34,     pupil: 1 },
+  calm:   { smile: 0.053, open: 0.67, wide: 0.455, teeth: 2, lid: 0.21,  squint: 0.04, brow: 0.19,     pupil: 1 },
   happy:  { smile: 0.08,  open: 0.69, wide: 0.47,  teeth: 1, lid: 0.16, squint: 0.12, brow: 0,     pupil: 1 },
   flying: { smile: 0.075, open: 0.62, wide: 0.46, teeth: 1, lid: 0.22, squint: 0.16, brow: 0.5,   pupil: 0.95 },   // flat out: a big grin and a racer's frown
   launch: { smile: 0.05,  open: 0.5,  wide: 0.38, teeth: 2, lid: 0.3,  squint: 0.1,  brow: 0.9,   pupil: 0.9 },    // digging in
@@ -38,19 +38,28 @@ export class Alive {
     this.len = Math.hypot(y1 - y0, z1 - z0); this.up = [(y1 - y0) / this.len, (z1 - z0) / this.len];
     this.eyes = [eyeL, eyeR].map(o => ({ o, base: o.position.clone(), pitch: Math.atan2(z1 - z0, y1 - y0), pupil: o.children[2], glint: o.children[3] }));
     let paint = null; model.root.traverse(o => { if (!paint && o.material && o.material.name === "Paint") paint = o.material; });
-    this.mats = [new THREE.MeshStandardMaterial({ color: 0x230916, roughness: 0.7, side: THREE.DoubleSide }), new THREE.MeshStandardMaterial({ color: 0xe4eafa, roughness: 0.3, side: THREE.DoubleSide }),
-      new THREE.MeshStandardMaterial({ color: 0x760d12, roughness: 0.6, side: THREE.DoubleSide })];
+    this.mats = [new THREE.MeshStandardMaterial({ color: 0x230916, roughness: 0.7, side: THREE.DoubleSide }), new THREE.MeshStandardMaterial({ color: 0xe4ebff, roughness: 0.51, side: THREE.DoubleSide }),
+      new THREE.MeshStandardMaterial({ color: 0x43090f, roughness: 0.6, side: THREE.DoubleSide })];
     this.lidMat = paint ? paint.clone() : new THREE.MeshStandardMaterial({ color: rig.color }); this.lidMat.side = THREE.DoubleSide; this.lidMat.vertexColors = false; this.paint = paint;       // the body's paint carries baked shading in vertex colours; the lids have none
     // The screen's own frame: x across the car, y up the glass, -z out of it.
     this.scr = new THREE.Group(); this.scr.position.set(0, y0, z0); this.scr.rotation.x = Math.atan2(z1 - z0, y1 - y0);
     eyeL.parent.add(this.scr);
-    const strip = (mat, n, parent) => { const g = new THREE.BufferGeometry(), idx = [];
-      g.setAttribute("position", new THREE.BufferAttribute(new Float32Array((n + 1) * 6), 3));
-      for (let i = 0; i < n; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
-      g.setIndex(idx); const m = new THREE.Mesh(g, mat); m.frustumCulled = false; parent.add(m); return m; };
+    const strip = (mat, n, parent, rows = 2) => {
+      const g = new THREE.BufferGeometry(), idx = [];
+      g.setAttribute("position", new THREE.BufferAttribute(new Float32Array((n + 1) * rows * 3), 3));
+      for (let i = 0; i < n; i++) for (let j = 0; j < rows - 1; j++) {
+        const a = i * rows + j, b = a + rows;
+        idx.push(a, a + 1, b, a + 1, b + 1, b);
+      }
+      g.setIndex(idx);
+      const m = new THREE.Mesh(g, mat);
+      m.frustumCulled = false;
+      parent.add(m);
+      return m;
+    };
     this.lids = [-1, 1].map(sx => ({ sx, up: strip(this.lidMat, LID_STEPS, this.scr), lo: strip(this.lidMat, LID_STEPS, this.scr), edge: strip(this.mats[2], LID_STEPS, this.scr) }));
     this.mouth = { root: new THREE.Group() }; eyeL.parent.add(this.mouth.root);
-    this.mouth.lip = strip(this.mats[2], N, this.mouth.root); this.mouth.in = strip(this.mats[0], N, this.mouth.root);
+    this.mouth.lip = strip(this.mats[2], N, this.mouth.root); this.mouth.in = strip(this.mats[0], N, this.mouth.root, MOUTH_ROWS);
     this.mouth.top = strip(this.mats[1], N, this.mouth.root); this.mouth.bot = strip(this.mats[1], N, this.mouth.root);
     // The folds blend into the paint at the outside and darken at the mouth.
     this.foldMat = this.lidMat.clone();
@@ -61,9 +70,25 @@ export class Alive {
       for (let i = 0; i <= N; ++i) colors.push(1, 1, 1, 0.38, 0.24, 0.24);
       fold.geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
     }
+    // Shade the gumline and corners so the teeth sit inside the grin.
+    this.mats[1].vertexColors = true;
+    for (const strip of [this.mouth.top, this.mouth.bot]) {
+      const rgb = [];
+      for (let i = 0; i <= N; i++) {
+        const k = 1 - 0.76 * (2 * i / N - 1) ** 4;
+        const a = strip === this.mouth.top ? 0.47 : 0.94;
+        const b = strip === this.mouth.top ? 1 : 0.58;
+        rgb.push(a*k,a*k,a*k,b*k,b*k,b*k);
+      }
+      strip.geometry.setAttribute("color", new THREE.Float32BufferAttribute(rgb, 3));
+    }
+    this.viewer = new THREE.Vector3();
+    this.projected = new THREE.Vector3();
+    this.greeting = { ...MOODS.calm };
+    this.watchTime = 0;
     this.s = { ...MOODS.calm }; this.mood = "calm"; this.hold = 0;
     this.look = [0, 0]; this.glance = [0, 0]; this.glanceT = 2; this.blinkT = 2.5; this.blink = 0; this.shift = 0;
-    this.v0 = veh.fwdSpeed || 0; this.acc = 0; this.t = 0;
+    this.v0 = veh.fwdSpeed || 0; this.acc = 0;
     this.update(0);
   }
   // Which mood the driving calls for.
@@ -83,24 +108,60 @@ export class Alive {
     if (sp > 9) return "happy";
     return "calm";
   }
-  update(dt) {
+  // Respond when the player orbits to the front or chooses the spotter
+  // view. Work in body space so slopes and steering do not skew the gaze.
+  _inView(camera) {
+    if (!camera) return false;
+    const body = this.scr.parent;
+    body.worldToLocal(camera.getWorldPosition(this.viewer));
+    const { x, z } = this.viewer;
+    if (z > -1.7 || Math.abs(x) > -2.4 * z) return false;
+    const p = this.projected.set(0, 0.95, -1).applyMatrix4(body.matrixWorld).project(camera);
+    return Math.abs(p.x) < 1 && Math.abs(p.y) < 1 && Math.abs(p.z) < 1;
+  }
+  _greet(dt, reduced) {
+    this.watchTime += dt;
+    const phase = this.watchTime % 5.7;
+    const pulse = (at, width) => Math.exp(-(((phase - at) / width) ** 2));
+    const grin = reduced ? 0.5 : pulse(0.69, 0.39) + 0.75 * pulse(3.26, 0.54);
+    const jaw = reduced ? 0 : pulse(1.18, 0.18) + 0.63 * pulse(1.57, 0.15) + 0.78 * pulse(3.8, 0.29);
+    const glance = reduced ? 0 : pulse(2.36, 0.24) - 0.62 * pulse(4.84, 0.36);
+    const { x, y, z } = this.viewer;
+    this.gazeX = clamp(0.205 * x / Math.hypot(x,z) + 0.104 * glance, -0.145, 0.145);
+    this.gazeY = clamp(0.156 * (y - 1) / -z + 0.012 * grin - 0.035 * glance, -0.036, 0.07);
+    const g = this.greeting;
+    g.smile = 0.046 + 0.039 * grin + 0.008 * jaw;
+    g.open = 0.48 + 0.25 * grin + 0.45 * jaw;
+    g.wide = 0.437 + 0.046 * grin - 0.047 * jaw;
+    g.teeth = 2 - 0.98 * jaw;
+    g.lid = 0.238 - 0.047 * grin + 0.07 * glance;
+    g.brow = 0.15 - 0.19 * grin + 0.25 * jaw;
+    g.squint = 0.032 + 0.121 * grin;
+    if (!reduced && phase >= 1.98 && phase - dt < 1.98) this.blinkT = 0;
+    return g;
+  }
+  update(dt, camera, reduced = false) {
     if (!this.ok) return;
-    const v = this.veh, f = this.f, s = this.s; this.t += dt;
-    const mood = this.mood = this._read(dt), to = MOODS[mood], rate = mood === "ouch" || mood === "whoa" ? 22 : 7;
+    const v = this.veh, s = this.s;
+    const mood = this.mood = this._read(dt);
+    const watching = mood === "calm" && Math.abs(v.fwdSpeed || 0) < 0.65 && this._inView(camera);
+    if (!watching) this.watchTime = 0;
+    const to = watching ? this._greet(dt, reduced) : MOODS[mood];
+    const rate = watching ? 12 : mood === "ouch" || mood === "whoa" ? 22 : 7;
     for (const k of KEYS) s[k] = ease(s[k], to[k], rate, dt);
     // --- where the eyes look: into the bend, a little further up the road with speed, and about when idle
     const sp = Math.abs(v.fwdSpeed || 0), steer = clamp((v.steer || 0) / 0.5, -1, 1);
-    this.glanceT -= dt;
+    if (!watching) this.glanceT -= dt;
     if (this.glanceT <= 0) { const idle = sp < 2; this.glance = idle && Math.random() < 0.75 ? [(Math.random() * 2 - 1) * 0.11, (Math.random() * 2 - 1) * 0.045] : [0, 0]; this.glanceT = idle ? 0.9 + Math.random() * 2.2 : 1.5 + Math.random() * 3; if (idle && Math.random() < 0.3) this.blinkT = 0; }
     const g = sp < 2 ? this.glance : [0, 0], back = (v.fwdSpeed || 0) < -1;
-    const lx = clamp(steer * 0.13 + g[0], -0.15, 0.15), ly = clamp((back ? 0.07 : 0.012 + 0.03 * clamp(sp / 40, 0, 1)) + g[1] - (mood === "brake" ? 0.03 : 0), -0.06, 0.08);
+    const lx = watching ? this.gazeX : clamp(steer * 0.13 + g[0], -0.15, 0.15), ly = watching ? this.gazeY : clamp((back ? 0.07 : 0.012 + 0.03 * clamp(sp / 40, 0, 1)) + g[1] - (mood === "brake" ? 0.03 : 0), -0.06, 0.08);
     this.look[0] = ease(this.look[0], lx, 11, dt); this.look[1] = ease(this.look[1], ly, 11, dt);
     for (const e of this.eyes) {
       e.o.position.set(e.base.x + this.look[0], e.base.y + this.look[1] * this.up[0], e.base.z + this.look[1] * this.up[1]);
       e.o.rotation.set(e.pitch, 0, 0);
       e.o.translateZ(screenDepth(e.o.position.x) - screenDepth(e.base.x));
       e.o.rotateY(-Math.atan(screenSlope(e.o.position.x)));
-      if (e.pupil) e.pupil.scale.set(s.pupil, 1.35 * s.pupil, 1);
+      if (e.pupil) e.pupil.scale.set(s.pupil, 1.23 * s.pupil, 1);
     }
     // --- blinking
     this.blinkT -= dt;
@@ -108,8 +169,8 @@ export class Alive {
     let shut = 0; if (this.blink > 0) { this.blink -= dt; const k = 1 - Math.abs(this.blink / 0.16 * 2 - 1); shut = clamp(k * 1.6, 0, 1); }
     this._lids(Math.max(s.lid, shut), Math.max(s.squint, shut * 0.15), s.brow);
     // --- the mouth leans into the bend
-    this.shift = ease(this.shift, steer * 0.05, 6, dt);
-    this._mouth(s, this.shift, steer * 0.02 + 0.012 * s.smile / 0.08);
+    this.shift = ease(this.shift, watching ? this.gazeX * 0.14 : steer * 0.05, 6, dt);
+    this._mouth(s, this.shift, (watching ? this.gazeX * 0.14 : steer * 0.02) + 0.01 * s.smile / 0.08);
     if (this.paint) this.foldMat.color.copy(this.paint.color);
     if (this.paint && this.lidMat.color.getHex() !== this.paint.color.getHex()) this.lidMat.color.copy(this.paint.color);     // a repaint in the garage
   }
@@ -128,7 +189,7 @@ export class Alive {
         const xt = d.sx * mix(0, this._half(L), u), xl = d.sx * mix(0, this._half(yl), u), xs = d.sx * mix(0, this._half(ys), u), xb = d.sx * mix(0, this._half(0), u);
         up.setXYZ(i * 2, xt, L + 0.004, screenDepth(xt) - 0.022); up.setXYZ(i * 2 + 1, xl, yl, screenDepth(xl) - 0.022);
         ed.setXYZ(i * 2, xl, yl + 0.004, screenDepth(xl) - 0.023); ed.setXYZ(i * 2 + 1, xl, yl - 0.011, screenDepth(xl) - 0.023);
-        lo.setXYZ(i * 2, xs, ys, screenDepth(xs) - 0.022); lo.setXYZ(i * 2 + 1, xb, -0.004, screenDepth(xb) - 0.022);
+        lo.setXYZ(i * 2, xs, ys, screenDepth(xs) - 0.022); lo.setXYZ(i * 2 + 1, xb, -0.06, screenDepth(xb) - 0.009);
       }
       for (const a of [up, lo, ed]) a.needsUpdate = true;
       d.up.geometry.computeVertexNormals(); d.lo.geometry.computeVertexNormals();
@@ -142,19 +203,22 @@ export class Alive {
     for (let i = 0; i <= N; i++) {
       const u = i / N * 2 - 1, x = shift + u * s.wide, round = Math.sqrt(Math.max(0, 1 - u * u));
       const line = m.y + s.smile * (u * u * 1.5 - 0.5) + tilt * u;                 // the line of the closed mouth
-      const gap = s.open * round * round, yu = line + 0.012 * round + gap * 0.035, yl = line - 0.012 * round - gap * 0.15;
+      const gap = s.open * (1 - u ** 4), yu = line + 0.012 * round + gap * 0.035, yl = line - 0.012 * round - gap * 0.15;
       const put = (a, k, y, off) => a.setXYZ(k, x, y, this._nz(x, y) - off);
-      const fold = 0.054 * round, ridge = 0.021 * round + 0.005;
+      const fold = 0.064 * round, ridge = 0.023 * round + 0.005;
       put(P("upper"), i * 2, yu + fold, 0.0005);
       put(P("upper"), i * 2 + 1, yu + 0.004 * round, ridge);
       put(P("lower"), i * 2, yl - fold * 0.87, 0.0005);
       put(P("lower"), i * 2 + 1, yl - 0.004 * round, ridge);
       put(lip, i * 2, yu + 0.005 * round, 0.005); put(lip, i * 2 + 1, yl - 0.005 * round, 0.005);
-      // Compensate for the straight chord spanning the curved bumper.
-      const inset = 0.006 + 0.34 * (yu - yl) ** 2;
-      put(inn, i * 2, yu, inset); put(inn, i * 2 + 1, yl, inset);
+      // Subdivide the opening along the curve of the chin. One flat
+      // chord would cut through the paint or cover the teeth at full gape.
+      for (let j = 0; j < MOUTH_ROWS; j++)
+        put(inn, i * MOUTH_ROWS + j, mix(yu, yl, j / (MOUTH_ROWS - 1)), 0.008);
       // teeth: the top row hangs from the upper lip; clenched, the bottom row comes up to meet it
-      const h = yu - yl, th = Math.min(h * (teeth > 1 ? 0.58 : 0.42), 0.076) * clamp(teeth, 0, 1) * (Math.abs(u) < 0.81 ? 1 : 0), bh = Math.min(h * 0.32, 0.076) * clamp(teeth - 1, 0, 1) * (Math.abs(u) < 0.81 ? 1 : 0);
+      const h = yu - yl, taper = Math.sqrt(clamp((0.912 - Math.abs(u)) / 0.21, 0, 1));
+      const th = Math.min(h * (0.43 + 0.15 * clamp(teeth - 1, 0, 1)), 0.084) * clamp(teeth, 0, 1) * taper;
+      const bh = Math.min(h * 0.34, 0.076) * clamp(teeth - 1, 0, 1) * taper;
       put(top, i * 2, yu - 0.002, 0.018); put(top, i * 2 + 1, yu - 0.002 - th, 0.018);
       put(bot, i * 2, yl + 0.002 + bh, 0.018); put(bot, i * 2 + 1, yl + 0.002, 0.018);
     }

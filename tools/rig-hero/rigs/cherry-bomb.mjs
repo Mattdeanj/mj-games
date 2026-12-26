@@ -17,9 +17,9 @@ await truck("cherry-bomb", {
     gold: mat("Gold", 0xffb42a, 0.4, 0.3),
     window: mat("Glass", 0x24334b, 0.44, 0.18, { clearcoat: 0.7 }),
     eye: mat("Eye", 0xf5f8ff, 0, 0.38),
-    iris: mat("Iris", 0x239fd0, 0.1, 0.34),
+    iris: mat("Iris", 0x1583a9, 0.1, 0.34),
     outer: mat("IrisRing", 0x092239, 0.05, 0.4),
-    pupil: mat("Pupil", 0x04060b, 0, 0.4),
+    pupil: mat("Pupil", 0x03060a, 0, 0.54),
     teeth: mat("Teeth", 0xeaf0ff, 0, 0.4),
     mouth: mat("MouthIn", 0x30040b, 0, 0.7),
     marker: mat("Marker", 0xff9d26, 0.28, 0.32),
@@ -28,14 +28,18 @@ await truck("cherry-bomb", {
     s0: 0.49,
     s1: 4.48,
     plan: (s) => 0.917 + 0.116 * bell(s, 0.96, 0.62) + 0.134 * bell(s, 3.78, 0.76),
-    shoulder: (s) => 0.859 + 0.079 * bell(s, 0.96, 0.492) - 0.117 * bell(s, 0.32, 0.364) + 0.21 * bell(s, 3.97, 0.79),
-    top: (s) => 0.842 - 0.158 * bell(s, 0.28, 0.59) + 0.144 * bell(s, 4.02, 0.82),
+    shoulder: (s) => 0.859 + 0.065 * bell(s, 0.98, 0.53) - 0.117 * bell(s, 0.32, 0.364) + 0.21 * bell(s, 3.97, 0.79),
+    top: (s) => 0.845 - 0.15 * bell(s, 0.26, 0.56) + 0.144 * bell(s, 4.02, 0.82),
     rocker: (s) => 0.145 + 0.059 * bell(s, 0.38, 0.36) + 0.135 * bell(s, 4.72, 0.57),
     waist: 0.52,
     tuck: 0.129,
     tumble: 0.082,
     rs: 0.154,
-    crownP: 3.5,
+    // Ease the recessed bonnet into the fender with zero slope at the
+    // crest. Keep the middle broad enough for the hood roundel.
+    crown: u => 1 - u ** 3 * (4 - 3 * u),
+    cornerSteps: 6,
+    crownSteps: 12,
   },
   arch: { W: 0.405, H: 0.418, n: 2.06 },
   wheels: (M) => ({ tw: 0.32, rimR: 0.598, tread: "slick", face: "steel", n: 8, dish: 0.41, lugs: 5, cap: M.black, capR: 0.11 }),
@@ -77,7 +81,7 @@ await truck("cherry-bomb", {
           rim.map(([x, y], i) => {
             const t = k / 12,
               u = Math.min(1, i / 11),
-              v = Math.max(0, (i - 11) / 14);
+              v = Math.max(0, (i - 11) / (rim.length - 12));
             const a = edge(sx * (1 - v), u),
               b = [sx * x, y, zs(at)];
             const phi = (Math.min(1, Math.max(0, (i - 9) / 6)) * PI) / 2;
@@ -302,7 +306,7 @@ await truck("cherry-bomb", {
     body.add(art.mesh());
     const tyre = vinyl();
     for (const a of [0, PI])
-      tyre.add([0, 390, 616, 106], 44, 4, (u, t) => {
+      tyre.add([0, 390, 616, 106], 36, 3, (u, t) => {
         const ang = a + (u - 0.5) * 1.69,
           r = 0.318 - 0.057 * t;
         return [0.176, r * Math.cos(ang), -r * Math.sin(ang)];
@@ -310,14 +314,14 @@ await truck("cherry-bomb", {
     const label = tyre.mesh();
     for (const name of ["FL", "FR", "RL", "RR"]) {
       const w = root.getObjectByName(name);
-      w.add(label.clone(), new T.Mesh(new T.TorusGeometry(0.211, 0.003, 5, 64).rotateY(PI / 2).translate(0.138, 0, 0), M.gold));
+      w.add(label.clone(), new T.Mesh(new T.TorusGeometry(0.211, 0.003, 4, 48).rotateY(PI / 2).translate(0.138, 0, 0), M.gold));
     }
     const [y, z] = face.p0,
       [y1, z1] = face.p1;
     for (const sx of [-1, 1]) {
       const eye = new T.Group();
       eye.name = sx < 0 ? "EyeL" : "EyeR";
-      eye.position.set(0.237 * sx, mix(y, y1, 0.338), mix(z, z1, 0.338));
+      eye.position.set(0.221 * sx, mix(y, y1, 0.318), mix(z, z1, 0.318));
       eye.rotation.x = Math.atan2(z1 - z, y1 - y);
       eye.translateZ(screenDepth(eye.position.x));
       eye.rotateY(-Math.atan(screenSlope(eye.position.x)));
@@ -325,25 +329,25 @@ await truck("cherry-bomb", {
         m.side = T.DoubleSide;
         const o = new T.Mesh(new T.CircleGeometry(r, 48), m);
         o.position.set(x, h, -d);
-        o.scale.y = 1.35;
+        o.scale.y = 1.23;
         eye.add(o);
       };
-      disc(M.outer, 0.137, 0.005);
-      disc(M.iris, 0.124, 0.007);
-      disc(M.pupil, 0.096, 0.009);
+      disc(M.outer, 0.126, 0.005);
+      disc(M.iris, 0.116, 0.007);
+      disc(M.pupil, 0.091, 0.009);
       // Dark limbal ring, shaded upper iris and a cyan lower arc.
       const iris = eye.children[1],
         colors = [];
       const position = iris.geometry.attributes.position;
       for (let i = 0; i < position.count; i++) {
         const a = Math.atan2(position.getY(i), position.getX(i));
-        const k = 0.64 - 0.44 * Math.sin(a) + 0.1 * Math.sin(19 * a);
+        const k = 0.53 - 0.48 * Math.sin(a) + 0.1 * Math.sin(19 * a);
         colors.push(k, k, k);
       }
       iris.geometry.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
       iris.material.vertexColors = true;
-      disc(M.eye, 0.022, 0.011, 0.045, 0.077);
-      disc(M.eye, 0.009, 0.011, 0.074, 0.046);
+      disc(M.eye, 0.015, 0.011, 0.042, 0.062);
+      disc(M.eye, 0.006, 0.011, 0.063, 0.039);
       body.add(eye);
     }
     console.log(JSON.stringify(face));

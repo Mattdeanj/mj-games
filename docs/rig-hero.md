@@ -1877,8 +1877,11 @@ approach and departure heights. Keep the rear quarter badge projected onto the c
   the road with speed, and glance about when stopped; they blink every few seconds. The mood comes from the driving:
   calm, happy (over about 20 mph), flying (over about 85 mph), launch (hard acceleration), brake (hard braking, a
   grimace), ouch (a hit or a landing, eyes shut), whoa (in the air), back (reversing). `MOODS` holds each face.
-- Hooked in `js/game.js` beside the gadgets. Only the player's own car is animated: as a convoy rig or another player's
-  car it shows the face at rest. The winch box is not drawn on it (it sat across the face).
+- In the live garage or at a stop, orbit to the front to see McQueen look toward the camera, blink and smile.
+  The greeting uses the camera in body coordinates and resets when the face leaves the view or the driver sets off.
+  Reduced motion keeps a steady smile. Convoy and remote cars retain the static face.
+- The hood profile in `tools/rig-hero/rigs/cherry-bomb.mjs` eases to a horizontal tangent at the fender.
+  Its geometry, hood seams and artwork use the same profile in `truck.mjs`.
 - Check the embedded artwork, wheel lettering, face animations and geometry budget with `node tests/models.mjs` from the game directory.
 
 ### Toyota Supra Mk4 (2026-12-24)

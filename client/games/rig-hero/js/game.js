@@ -162,14 +162,14 @@ export class Game {
     canvas.addEventListener("pointerdown", this._pd = e => {
       if (e.target !== canvas) return; if (this.aim) return this._aimAt(e);
       this.pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); canvas.setPointerCapture(e.pointerId);
-      if (this.pts.size === 2) { this.drag = null; this.pinch = spread(); } else if (this.pts.size === 1) this.drag = { x: e.clientX, y: e.clientY, id: e.pointerId };
+      if (this.pts.size === 2) { this.orbitDrag = null; this.pinch = spread(); } else if (this.pts.size === 1) this.orbitDrag = { x: e.clientX, y: e.clientY, id: e.pointerId };
     });
     canvas.addEventListener("pointermove", this._pm = e => {
       const pt = this.pts.get(e.pointerId); if (pt) { pt.x = e.clientX; pt.y = e.clientY; }
       if (this.pts.size === 2 && this.pinch) { const d = spread(); if (d > 8) { this.zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, this.zoom * this.pinch / d)); this.pinch = d; } this.orbitT = 3; return; }
-      if (!this.drag || this.drag.id !== e.pointerId) return; this.orbit -= (e.clientX - this.drag.x) * 0.006; this.camPitch = Math.max(-0.2, Math.min(0.9, this.camPitch + (e.clientY - this.drag.y) * 0.004)); this.drag.x = e.clientX; this.drag.y = e.clientY; this.orbitT = 3;
+      if (!this.orbitDrag || this.orbitDrag.id !== e.pointerId) return; this.orbit -= (e.clientX - this.orbitDrag.x) * 0.006; this.camPitch = Math.max(-0.2, Math.min(0.9, this.camPitch + (e.clientY - this.orbitDrag.y) * 0.004)); this.orbitDrag.x = e.clientX; this.orbitDrag.y = e.clientY; this.orbitT = 3;
     });
-    canvas.addEventListener("pointerup", this._pu = e => { this.pts.delete(e.pointerId); this.pinch = 0; this.drag = null; });
+    canvas.addEventListener("pointerup", this._pu = e => { this.pts.delete(e.pointerId); this.pinch = 0; this.orbitDrag = null; });
     canvas.addEventListener("wheel", this._wh = e => { if (e.target !== canvas) return; e.preventDefault(); this.zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, this.zoom * Math.exp(e.deltaY * 0.0012))); }, { passive: false });
     canvas.addEventListener("pointercancel", this._pu);
     return this;
@@ -298,7 +298,7 @@ export class Game {
     this.forest.update(dt, v.p[0], v.p[2]); if (this.grass) this.grass.update(v.p[0], v.p[2]); this.water.update(dt); if (this.track) this.track.update(dt, v.p[0], v.p[2]); if (this.raceday) this.raceday.update(dt, v.p[0], v.p[2]);
     this.tracks.update(v, true); if (this.net) { for (const r of this.remotes.values()) if (r && r.seen) this.tracks.update(r.veh, false); } else if (this.convoy) this.tracks.update(this.convoy.veh, false); this.tracks.flush();
     if (this.gadgets) this.gadgets.update(dt);
-    if (this.alive) this.alive.update(dt);
+    if (this.alive) this.alive.update(dt, this.camera, CALM);
     this.hud.frame(dt);
     if (this.play) this.play.update(dt);
     this.sound.update(v, false);
@@ -904,7 +904,7 @@ export class Game {
     const z = this.zoom || 1;
     cam.aspect = aspect; cam.fov = (portrait ? 72 : 60) * (this.cam >= 2 ? Math.max(0.6, Math.min(1.25, z)) : 1); cam.updateProjectionMatrix();
     const hd = v.heading();
-    if (this.orbitT > 0 && !this.drag) { this.orbitT -= dt; } else if (!this.drag) this.orbit *= 1 - Math.min(1, dt * 2.5);
+    if (this.orbitT > 0 && !this.orbitDrag) { this.orbitT -= dt; } else if (!this.orbitDrag) this.orbit *= 1 - Math.min(1, dt * 2.5);
     let dy = hd - this.camYaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
     if (this.arena && v.airborne > 0.12 && !snap) dy = 0;      // in the arena the camera holds its line through a flip instead of swinging round with the nose
     this.camYaw += dy * (snap ? 1 : Math.min(1, dt * 3.2));
