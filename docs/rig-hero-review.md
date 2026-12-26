@@ -68,3 +68,41 @@ Left:
 - The online checks need the repository's own packages (`npm ci`): with the machine's newer TypeScript the server does
   not start under ts-node.
 - Not run: `all-trails.mjs`, sound by ear, a person driving.
+
+## 2026-12-26: runs 33 to 43 (15 commits, `6351961f` to `94499b89`)
+
+Looked at: rivals passing on roads and their lanes in the cities, steering in snow, sand and mud with the gas off, the
+wheel coming straight when let go, the convoy rig on roads and among city traffic, hill hold and the one reverse gear,
+bodies over their axles, the race driver leaning at obstacles, the nose trimmed in the air.
+
+Checks on the hourly branch: 34 pass (the eight new ones: jumps, reverse, release, city-convoy, city-race,
+race-obstacles, and the longer convoy and terrain-modes; and the older ones, online and race-online included); 140 of
+140 obstacles hold. Hill hold tried in a browser on the steepest part of Hell's Revenge (43%): feet off it stands still
+for six seconds, and the gas lets it go at once. `tests/race.mjs` failed: see below.
+
+Checks on all eight open branches together (this branch's base, then `xra6lq`, `ut7ffv`, `udbpkh`, `nqjeab`, `ewe5p5`,
+`lfgv1s`, `ouchuy`; a local build, not pushed): 40 checks pass, `race.mjs`, `fly.mjs` and `track.mjs` among them; 140
+of 140 obstacles hold; the Playground and Salt Lake City open on a phone-size screen with no page errors. Conflicts
+when combining, both sides kept in each: `css/app.css`, `js/physics.js` (the reverse gear's `vmost` and launch control's
+`box.lc` on one line), `js/game.js` (the flying flags, then `read()` with the hill hold's third argument), `js/hud.js`,
+`js/input.js` (`held` and `climb`), `js/race-driver.js` (`TOWN_GRIP`, `ROAD_GRIP`, `OFFROAD`), the notes.
+
+Fixed:
+- **The Hard rival lost half a minute on a leaning stretch of plain trail** (`RaceDriver.input`, run 42). Run 42 gave
+  every rig the rule that kept the Unimog upright: leaning past 55% of its limit under 9 mph, steer down off the high
+  side. It was measured at obstacles only. On Peters Mill Run a Wrangler on Hard spent 32 s of a 1.2 km race turning
+  off its line near 900 m: 3:08 alone, where Medium takes 3:10 and the same driver did 2:42 the run before. For a rig
+  of ordinary height the rule now holds only from 26 m before an obstacle to 13 m past it; a tall rig keeps it
+  everywhere. Hard is back to 2:42, and `tests/race-obstacles.mjs t34,t8` is the same to the try (58 of 96 up, 17 set
+  back, 2 rolled). On the eight branches together the fault did not show (2:29, the race branch picks another line),
+  and the fix changes nothing there either.
+
+Left:
+- On the hourly branch alone `tests/race.mjs` still fails on Holy Cross (Hard 2:08, Medium 2:09; last from the grid).
+  With `ewe5p5` it passes on every course, so the two should go to main together, as the hourly thread's notes say.
+- Peters Mill Run on Hard was 2:29 on main and is 2:42 on this branch after the fix: 13 s went between runs 33 and 35
+  (`8ef713be`), not traced further.
+- `tests/convoy.mjs` on the hourly branch: 11 set back in 101 km (9 left behind), 7 at the last review; 5 on the eight
+  branches together. Inside the check's limit, and the count swings on small changes.
+- Not run: `all-trails.mjs`, sound by ear, a person driving. Hill hold and the trimmed jumps are new feel that nobody
+  has had under a thumb.
