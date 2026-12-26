@@ -3445,3 +3445,17 @@ Paved tracks are drawn 7 cm above the ground the physics drives on (`world.track
 up with them by how many of its wheels are on asphalt. Each wheel over the edge was a step of 1.75 cm. `js/rig-model.js` now
 eases to that height (`LIFT_RATE`), and takes it at once on the first frame. Drawing only: the physics is untouched.
 Checked at the end of `tests/models.mjs`.
+
+## Room between the walls (hourly run 54, 2026-12-26)
+
+Following you through a city, the convoy rig knocked into walls at the same dozen places in Boston whatever rig it was. Every
+one was a place where you had brushed the wall yourself: it drives your tracks, and a wider or longer rig hits harder there.
+Three things changed, in towns only (`js/convoy.js`, the figures above `EDGE_FREE`):
+- Your tracks are laid down moved clear of anything solid by its own half width and `WALL_ROOM` (`City.clear`: between two
+  walls too close for that, the middle).
+- It holds that line. It used to aim about 6 m ahead and so cut 0.5 to 0.8 m inside a bend; now it aims nearer (`T_LOOK`) and
+  steers back by how far off the line it is (`T_HOLD`). This fades out by `T_FAST`: held that hard at 37 mph it swung wide.
+- Where the line had to be moved it goes through at `TIGHT`, 10 mph.
+
+Seven rigs behind you at 18, 22 and 25 mph (21 drives of Boston): 139 knocks to 80, speed lost in all 631 to 288 mph, the worst 16 to
+8 mph, the distance to you 32 to 30 m, set back 10 times both before and after. Sent ahead of you it drives as before.

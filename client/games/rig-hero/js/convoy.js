@@ -16,6 +16,10 @@ const GAP_BEHIND = 11, GAP_AHEAD = 13, ROOM = 10.5, BEND_G = 0.9, BEND_BRAKE = 1
 // wheel, it takes a bend with · ROAD_BRAKE: m/s², what it plans to slow at · HEADWAY: seconds behind (or ahead of) you, on top of the gap
 const ROAD_LAT = 0.6, ROAD_TIP = 0.6, ROAD_BRAKE = 4.5, HEADWAY = 0.7, G = 9.81;
 const CATCH = 30, LOST = 25, LOOP = 40, BITE = [1.05, 0.6], TURN_R = 6;      // m behind you where it leaves your tracks for the road, m off the road where it counts as lost; tracks looked over for a loop (points, 1.5 m apart); a second bite starts and ends at this angle (rad); the circle it can turn (m)
+// Following you through a town · WALL_ROOM: m it leaves between its side and a wall you brushed · TIGHT: m/s it takes such a squeeze at ·
+// T_LOOK: how far ahead it aims, m, and more per m/s · T_HOLD: m it steers back for each metre it is off its line · T_FAST: m/s
+// by which it drives as on any road again: held that hard at speed it swings from side to side
+const WALL_ROOM = 0.45, TIGHT = 4.5, T_LOOK = [2.5, 0.4], T_HOLD = 1.3, T_FAST = 13;
 const EDGE_FREE = 0.4, EDGE_STEER = 0.6;      // m off the middle before it minds the edge; wheel per metre beyond that
 
 export class Convoy {
@@ -36,13 +40,16 @@ export class Convoy {
     this.hx = [];      // where this rig itself has been, to back up along
   }
   // Drop the tracks and start again from where the player is now.
-  _fresh() { const me = this.g.veh; this.cr = me ? [[me.p[0], me.p[2], 0]] : []; this.k = 0; }
+  _fresh() { const me = this.g.veh; this.cr = me ? [[me.p[0], me.p[2], 0]] : []; this.k = 0; this.last = me ? [me.p[0], me.p[2]] : null; }
   // Lay a track point every 1.5 m the player moves; a jump (reset, Go to, map) starts a new trail. True on a jump.
   _track() {
     const me = this.g.veh, C = this.cr; if (!C.length) { this._fresh(); return false; }
-    const l = C[C.length - 1], d = Math.hypot(me.p[0] - l[0], me.p[2] - l[1]);
+    const l = C[C.length - 1], q = this.last || l, d = Math.hypot(me.p[0] - q[0], me.p[2] - q[1]);
     if (d > 25) { this._fresh(); return true; }
-    if (d > 1.5) { C.push([me.p[0], me.p[2], l[2] + d]); if (this.k > 600) { C.splice(0, 400); this.k -= 400; } }
+    if (d > 1.5) {
+      // in a city, where you brushed a wall or a post it leaves itself room: your line, moved over by what its own width needs
+      this.last = [me.p[0], me.p[2]]; const at = this.g.city && this.g.city.clear ? this.g.city.clear(me.p[0], me.p[2], me.p[1] - 1.2, this.rig.w * 0.55 + WALL_ROOM) : this.last; C.push([at[0], at[1], l[2] + d, Math.hypot(at[0] - me.p[0], at[1] - me.p[2]) > 0.05]);
+      if (this.k > 600) { C.splice(0, 400); this.k -= 400; } }
     return false;
   }
   // Set down just behind the player, facing the same way: on the route when the player is on it, else on the ground behind.
@@ -263,10 +270,13 @@ export class Convoy {
       while (this.k < n && (dk(this.k) < 4 || dk(this.k + 1) <= dk(this.k))) this.k++;
       const k = Math.min(this.k, n), d0 = dk(k), l0 = C[k][2] - d0, end = Math.hypot(me.p[0] - C[n][0], me.p[2] - C[n][1]);
       ds = C[n][2] - l0 + end - GAP_BEHIND - my * HEADWAY; const near = Math.hypot(me.p[0] - v.p[0], me.p[2] - v.p[2]); if (near < GAP_BEHIND - 2) ds = Math.min(ds, near - GAP_BEHIND);
-      let j = k; while (j < n && C[j][2] - l0 < look) j++; tx = C[j][0]; tz = C[j][1];
+      const tight = town ? Math.max(0, Math.min(1, (T_FAST - sp) / 4)) : 0, aim = look + (T_LOOK[0] + sp * T_LOOK[1] - look) * tight; let j = k; while (j < n && C[j][2] - l0 < aim) j++; tx = C[j][0]; tz = C[j][1];
+      // Between walls it holds the line itself, not a short cut to a point on it: moved over by as much as it is off it now.
+      if (tight && k > 0) { const a = C[k - 1], b = C[k], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l, e = Math.max(-1, Math.min(1, (v.p[0] - a[0]) * nx + (v.p[2] - a[1]) * nz)) * tight; tx -= nx * e * T_HOLD; tz -= nz * e * T_HOLD; }
       for (let q = Math.max(4, k - 2); q + 4 <= n && C[q][2] - l0 < need; q += 2) {      // the turn of your tracks over some twelve metres
         const a = C[q - 4], b = C[q], c = C[q + 4], d = b[2] - l0, e = Math.atan2(b[0] - a[0], b[1] - a[1]) - Math.atan2(c[0] - b[0], c[1] - b[1]), t = Math.abs(Math.atan2(Math.sin(e), Math.cos(e))) / ((c[2] - a[2]) / 2);
         if (t > 0.002) lim(d - 4, this._roadBend(t));
+        if (b[3]) lim(d - 3, TIGHT);      // a squeeze past a wall: gently
         if (q % 4 < 2 && w.surface(b[0], b[1]) !== ASPHALT && w.surface(c[0], c[1]) !== ASPHALT) { const i = w.nearestOnPath(c[0], c[1], this.i, 80); if (!w.meta.paved || w.nd > this._half(i) + 1.5) lim(d - 2, 8); }      // you turned off the road there
       }
       if (this._drop() && this.off < 5) return null;

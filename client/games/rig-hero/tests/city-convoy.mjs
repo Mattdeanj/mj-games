@@ -30,10 +30,10 @@ export async function cityRun(id, mate, mode, mph, secs = 240) {
 }
 if (process.argv[1] === new URL(import.meta.url).pathname) {
   // (Until run 48 a wall that was not there held "you" at 268 m of Boston for the whole of this, and 5 knocks was the limit for that. It is 2.1 km now,
-  // with a dozen corners that brush the walls: 10 light ones.)
+  // with a dozen corners where you yourself brush the walls: 10 light ones. Following, it leaves itself room there since run 54: 5.)
   let bad = 0; const mate = process.argv[2] || "ford-bronco";
   for (const [id, mph] of [["k20", 30], ["k21", 25]]) for (const mode of ["follow", "lead"]) {
-    const r = await cityRun(id, mate, mode, mph), ok = r.far > 1500 && r.hits.length <= (id === "k21" ? 10 : 5) && !(r.hits[0] > 18) && r.gap < 40 && r.caught <= 1; if (!ok) bad++;
+    const r = await cityRun(id, mate, mode, mph), ok = r.far > 1500 && r.hits.length <= (id === "k21" && mode === "lead" ? 10 : 5) && !(r.hits[0] > 18) && r.gap < 40 && r.caught <= 1; if (!ok) bad++;
     console.log(`${ok ? "ok  " : "FAIL"} ${id} ${mode}, you at up to ${mph} mph: it ran into something ${r.hits.length} times${r.hits.length ? ` (at most ${r.hits[0].toFixed(0)} mph lost)` : ""}, ${r.gap.toFixed(0)} m apart on average over ${(r.far / 1000).toFixed(1)} km, set back ${r.caught} times`);
   }
   if (bad) process.exit(1); console.log("City convoy check passed.");
