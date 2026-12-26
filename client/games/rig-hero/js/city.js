@@ -2,12 +2,14 @@
 // rails, drawn from city.json (tools/rig-hero/city.py writes it from OpenStreetMap and Overture Maps), and what makes
 // the buildings, trunks and posts solid. The streets themselves are the ground: `world.coarse(x, z)` is the street
 // level anywhere in town, the blocks stand a kerb above it, and everything here is set on those heights.
+import { ROUND } from "./physics.js";
 import * as THREE from "../vendor/three.module.min.js";
 import { CityMap } from "./city-map.js";
 import { cityTrees } from "./scenery.js";
 import { Traffic } from "./city-traffic.js";
 import { cityCar, carPaint } from "./city-cars.js";
 
+const WALL_BOUNCE = 0.12, WALL_RUB = 0.35;      // what a rig gets back from a wall, a post or a car, and how hard it scrapes along it
 const CELL = 16;                      // m, the grid the solid things are found through
 const KEY = (cx, cz) => (cx + 32768) * 65536 + (cz + 32768);
 const KERB_Y = 0.17;                  // how high the pavement is drawn above the street
@@ -634,20 +636,15 @@ export class City {
     let hit = 0;
     for (let k = -0.5; k <= 0.5; k += 0.5) {
       const cx = v.p[0] - v.m[6] * v.L * k, cz = v.p[2] - v.m[8] * v.L * k, c = this.grid.get(KEY(Math.floor(cx / CELL), Math.floor(cz / CELL))) || NONE;
-      const push = (nx, nz, pen) => {
+      const push = (nx, nz, pen, lever = ROUND) => {
         v.p[0] += nx * pen; v.p[2] += nz * pen;
-        const vn = v.v[0] * nx + v.v[2] * nz;
-        if (vn < 0) {
-          v.v[0] -= nx * vn * 1.12; v.v[2] -= nz * vn * 1.12; v.v[0] *= 0.985; v.v[2] *= 0.985;
-          v.w[1] += (k > 0 ? -1 : 1) * (v.m[0] * nx + v.m[2] * nz) * vn * 0.18;
-          if (-vn > hit) hit = -vn;
-        }
+        hit = Math.max(hit, v.bump(-v.m[6] * v.L * k * lever, -v.m[8] * v.L * k * lever, nx, nz, WALL_BOUNCE, WALL_RUB));
       };
       const sg = c.seg;
       for (let i = 0; i < sg.length; i += 7) {
         if (v.p[1] - 1.2 > sg[i + 6]) continue;
         const ax = sg[i], az = sg[i + 1], dx = sg[i + 2] - ax, dz = sg[i + 3] - az, l2 = dx * dx + dz * dz, t = ((cx - ax) * dx + (cz - az) * dz) / l2;
-        if (t >= 0 && t <= 1) { const sd = (cx - ax) * sg[i + 4] + (cz - az) * sg[i + 5]; if (sd < R && sd > -3) push(sg[i + 4], sg[i + 5], R - sd); }
+        if (t >= 0 && t <= 1) { const sd = (cx - ax) * sg[i + 4] + (cz - az) * sg[i + 5]; if (sd < R && sd > -3) push(sg[i + 4], sg[i + 5], R - sd, 1); }
         else { const qx = t < 0 ? ax : sg[i + 2], qz = t < 0 ? az : sg[i + 3], ex = cx - qx, ez = cz - qz, d = Math.hypot(ex, ez); if (d < R && d > 1e-3 && ex * sg[i + 4] + ez * sg[i + 5] > -0.1) push(ex / d, ez / d, R - d); }
       }
       const dt = c.dot;

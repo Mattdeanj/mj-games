@@ -1101,6 +1101,17 @@ export class Vehicle {
     this.gearNo = this.box.g; this.shiftN = this.box.n; this.shiftDir = this.box.dir; this.boxKind = this.box.feel;
   }
 
+  // Against something solid that stands still (a rail, a wall, a tree, a parked car). (rx, rz): where it touches, from the middle
+  // of the rig; (nx, nz): the way out. Takes out the speed into it and `bounce` more, turns the rig by where it was hit (a touch on the
+  // nose swings the nose away), and scrapes `rub` of the push off the speed along it. Returns the speed it went in with, m/s.
+  bump(rx, rz, nx, nz, bounce, rub) {
+    const v = this.v, w = this.w, vn = (v[0] + w[1] * rz) * nx + (v[2] - w[1] * rx) * nz; if (vn >= 0) return 0;
+    const arm = rz * nx - rx * nz, j = -(1 + bounce) * vn / (this.inv + arm * arm / this.Iy);
+    v[0] += nx * j * this.inv; v[2] += nz * j * this.inv; w[1] += j * arm / this.Iy;
+    const ux = -nz, uz = nx, vt = v[0] * ux + v[2] * uz, cut = Math.min(Math.abs(vt), rub * j * this.inv) * Math.sign(vt);
+    v[0] -= ux * cut; v[2] -= uz * cut;
+    return -vn;
+  }
   _hit(amount, kind) {
     if (amount <= 0.2) return;
     // hits are only heard and felt: the game keeps no damage
@@ -1183,6 +1194,8 @@ const CD_TYPE = { open: 0.62, suv: 0.48, pickup: 0.46, cyber: 0.34, sports: 0.34
 const RHO0 = 1.225, AIR_H = 8400;         // air at sea level (kg/m3) and the height (m) over which it thins by 1/e
 // The wheel as a thing with weight, width and spin, and the ground it marks (2026-12-25).
 const TYRE_SAG = 0.022, TYRE_ZETA = 0.08, TYRE_SOFT = 0.45, TYRE_MAX = 5, TYRE_BACK = 0.3, TYRE_BACK_AT = 0.8;   // a 35's squash under its resting load (m), the carcass's damping, how much softer it is at crawl pressure, the most it can push (times its resting load)
+// A trunk, a post or a parked car is hit with a bumper that gives: only this share of the lever turns the rig, or its tail swings into the same tree.
+export const ROUND = 0.15;
 const TYRE_LEAN = 0.16;                    // the lean (rise over run across the tread) a tyre takes up in its sidewalls: about 9 degrees
 const TYRE_WRAP0 = 0.012, TYRE_WRAP_AIR = 0.9, TYRE_WRAP = 0.6;   // how far the tread gives over an edge (m), what airing down adds (times the squash), and how far the tyre settles into what it wraps
 const PATCH_MIN = 0.85;                   // grip left with only one shoulder of the tread down
