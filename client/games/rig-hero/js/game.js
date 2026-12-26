@@ -115,14 +115,14 @@ export class Game {
     this.camera = new THREE.PerspectiveCamera(62, 1, 0.3, 90000);
     // the arena is a night show under its lights unless a time of day has been chosen in Settings
     const tod = this.app.params.get("time") || this.settings.time; this.stadiumNight = !!meta.arena && (!tod || tod === "trail");
-    this.sky = buildSky(scene, r, meta.biome, this.stadiumNight ? "stadium" : tod, this.app.params.get("weather") || this.settings.weather);
+    this.sky = buildSky(scene, r, meta.biome, this.stadiumNight ? "stadium" : tod, this.app.params.get("weather") || this.settings.weather, this.settings.quality === "low");
     this.rain = !!this.sky.weather.rain; if (this.sky.weather.rain || this.sky.weather.snow) this.fall = new Weather(scene, this.sky.weather.snow ? "snow" : "rain", this.settings.quality === "low" ? 400 : 900);
     if (this.settings.quality === "low") this.sky.sun.castShadow = false; else { this.sky.sun.shadow.mapSize.setScalar(this.settings.quality === "high" ? 4096 : 2048); if (this.settings.quality === "high") { const sc = this.sky.sun.shadow.camera; sc.left = sc.bottom = -56; sc.right = sc.top = 56; sc.updateProjectionMatrix(); } }
-    this.view = new TerrainView(scene, world, img, this.settings.quality !== "low" && this.app.params.get("photo") !== "0");
+    this.view = new TerrainView(scene, world, img, this.settings.quality !== "low" && this.app.params.get("photo") !== "0", this.settings.quality === "low");
     if (this.settings.quality !== "low" && this.app.params.get("post") !== "0") this.post = new Post(r, this.settings.quality, this.sky.sunDir, new THREE.Color(this.sky.S.sun).multiplyScalar(Math.min(1, this.sky.sunK)), new THREE.Color(this.sky.S.horizon));
     this.pace = new Pace(this.app, this.settings.quality);      // holds the frame rate by drawing fewer pixels when it must
     { const S = this.sky.S, L = this.view.light; L.rain.value = this.rain ? 1 : 0; L.snow.value = SNOWFALL.value = this.sky.weather.snow ? 1 : 0; L.sun.value.copy(this.sky.sunDir); L.sunCol.value.set(S.sun).multiplyScalar(Math.min(1, this.sky.sunK)); L.sky.value.set(S.zenith).lerp(new THREE.Color(S.horizon), 0.5); }
-    this.forest = new Forest(scene, world, q);
+    this.forest = new Forest(scene, world, q, this.settings.quality === "low");
     if (this.settings.quality === "high" && this.app.params.get("reflect") !== "0") this.reflect = new Reflection(r);      // true reflections on water and wet ground: High only
     if (this.settings.quality === "high") this.grass = new Grass(scene, world, this.forest);      // thick grass and undergrowth round the rig: High only (the owner: "only unlocked if you select high graphics")
     this.rocks = new Rocks(scene, world, this.view.detail, this.view);
@@ -135,7 +135,7 @@ export class Game {
     if (this.track && this.track.mats && this.track.mats[0]) rubberOn(this.track.mats[0], this.tracks);      // skid marks show on the circuit's own road surface
     if (meta.drag) this.drag = new Drag(this);
     if (meta.arena) this.arena = new Arena(this);      // the freestyle arena: its ramps and cars are in the world before the rig is set down
-    this.parts = new Particles(scene, this.settings.quality === "low" ? 300 : 800);
+    this.parts = new Particles(scene, this.settings.quality === "low" ? 200 : 800, this.settings.quality === "low");
     { const S = this.sky.S, k = Math.min(1, this.sky.sunK), t = this.parts.mat.uniforms.uTint.value; t.set(S.sun).multiplyScalar(0.62 * k * Math.min(1, 0.35 + Math.sin(S.sunEl * Math.PI / 180) * 1.6)).add(new THREE.Color(S.zenith).lerp(new THREE.Color(S.horizon), 0.6).multiplyScalar(0.42 * Math.min(1.4, S.amb))); }      // dust is seen by the day's light: dim and warm at dusk, grey under cloud
     this.recovery = new Recovery(scene);
     if (this.gear.has("spotter")) this.spotter = new Spotter(scene, world);

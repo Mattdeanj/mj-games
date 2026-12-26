@@ -22,7 +22,8 @@ export const TIMES = { trail: null, morning: { sunEl: 16, turn: -95, sun: "#ffd9
   // the freestyle arena on the trail's own time of day: a show under floodlights, the last light going out of the sky (not a choice in Settings)
   stadium: { sunEl: 58, turn: -60, sun: "#f4f6ff", horizon: "#5a3f5e", zenith: "#0a1130", k: 0.92, amb: 0.62 } };
 export const WEATHER = { clear: null, overcast: { cloud: 1, sunK: 0.28, amb: 1.35, fog: 2.5, grey: 0.75 }, rain: { cloud: 1, sunK: 0.2, amb: 1.6, fog: 5, grey: 0.9, dark: 0.85, rain: 1 }, snow: { cloud: 1, sunK: 0.22, amb: 1.5, fog: 7, grey: 0.85, snow: 1 } };
-export function buildSky(scene, renderer, biome, time, weather) {
+// `plain` (Low graphics): the air and the sun with no clouds worked out at every pixel; a grey day is an even grey
+export function buildSky(scene, renderer, biome, time, weather, plain = false) {
   const S = Object.assign({}, SKIES[biome] || SKIES.forest), T = TIMES[time], W = WEATHER[weather] || {};
   let sunK = 1;
   if (T) { S.sunEl = T.sunEl; S.sunAz += T.turn; S.sun = T.sun; if (T.horizon) S.horizon = T.horizon; if (T.zenith) S.zenith = T.zenith; sunK = T.k; S.amb *= T.amb || 1; }
@@ -36,7 +37,7 @@ export function buildSky(scene, renderer, biome, time, weather) {
   const sunDir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
   const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;      // clouds drift unless the system asks for less motion
   const mat = new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: false,
+    side: THREE.BackSide, depthWrite: false, fog: false, defines: plain ? { RH_PLAIN: 1 } : {},
     uniforms: { uZ: { value: new THREE.Color(S.zenith) }, uH: { value: new THREE.Color(S.horizon) }, uS: { value: new THREE.Color(S.sun) }, uDir: { value: sunDir }, uCloud: { value: S.cloud }, uT: { value: 0 }, uW: { value: new THREE.Color(1, 1, 1) } },   // uW: what colour thin cloud is (white by day, js/night.js darkens it)
     vertexShader: "varying vec3 vD; void main(){ vD = normalize(position); vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }",
     fragmentShader: `uniform vec3 uZ, uH, uS, uDir, uW; uniform float uCloud, uT; varying vec3 vD;
@@ -51,6 +52,9 @@ export function buildSky(scene, renderer, biome, time, weather) {
         float s = max(dot(d, uDir), 0.0);
         c += uS * pow(1.0 - up, 5.0) * (0.08 + 0.3 * s * s) * clear;
         c += uS * (pow(s, 8.0) * 0.2 + pow(s, 90.0) * 0.45 + smoothstep(0.99955, 0.99985, s) * 9.0) * clear;
+        #ifdef RH_PLAIN
+        c = mix(c, uH * 0.82, uCloud * 0.85 * smoothstep(0.0, 0.14, d.y));
+        #else
         // clouds on a flat deck far overhead, drifting slowly; a second look toward the sun says which side is lit
         float k = 1.0 / (d.y + 0.14); vec2 q = d.xz * k * 0.95 + uT * vec2(0.0035, 0.0012);
         float det = fbm(q * 4.3 + 3.1), cov = mix(0.53, 0.3, uCloud);
@@ -65,6 +69,7 @@ export function buildSky(scene, renderer, biome, time, weather) {
         float fade = smoothstep(0.0, 0.14, d.y);
         c = mix(c, mix(uW, uS, 0.3), wisp * fade * 0.6);
         c = mix(c, cc, dn * fade * (0.92 + 0.08 * uCloud));
+        #endif
         c = mix(uH * 0.9, c, smoothstep(-0.08, 0.02, d.y));
         gl_FragColor = vec4(c, 1.0);
         #include <colorspace_fragment>
@@ -565,12 +570,46 @@ function treePair(type, seed) {
   const near = buildPlant(type, seed, false);
   return { near, far: matchCrown(buildPlant(type, seed, true), near) };
 }
-export function cityTrees(time) {
+export function cityTrees(time, bare = false) {
+  if (bare) { const g = barePlant("street", treePair("street", 3).far); return { near: [g], far: [g], mat: bareMaterial(), depth: leafDepth() }; }      // Low graphics: one plain solid tree
   const pairs = Array.from({ length: TREE_VARIANTS }, (_, i) => treePair("street", i*17+3));
   return { near: pairs.map(p => p.near), far: pairs.map(p => p.far), mat: swayMaterial(0.0035, time), depth: leafDepth() };
 }
 // Fresh snow lying on plants and stones (falling-snow weather): the game sets it with the sky.
 export const SNOWFALL = { value: 0 };
+// Low graphics: a plant as a few solid faces (a trunk and a cone or a faceted ball, a mound for a shrub), the size and
+// colours of the cheap shape it stands in for. No leaf cards: on an older tablet their cut-out pixels, drawn over each
+// other, cost more than everything else that grows.
+const SPIRE = { spruce: 1, fir: 1 }, ASIS = { snag: 1, saguaro: 1 };
+function barePlant(type, from) {
+  if (ASIS[type]) return from;
+  const P = from.attributes.position, C = from.attributes.color, U = from.attributes.luv; from.computeBoundingBox();
+  const bb = from.boundingBox, H = bb.max.y, W = (bb.max.x - bb.min.x + bb.max.z - bb.min.z) / 4, leaf = [0, 0, 0, 0], bark = [0, 0, 0, 0];
+  for (let i = 0; i < P.count; i++) { const a = U && U.getX(i) >= 0 ? leaf : bark; a[0] += C.getX(i); a[1] += C.getY(i); a[2] += C.getZ(i); a[3]++; }
+  const mean = (a, k) => new THREE.Color(a[0] / a[3] * k, a[1] / a[3] * k, a[2] / a[3] * k), wood = bark[3] ? mean(bark, 1) : new THREE.Color(0.2, 0.15, 0.1), green = leaf[3] ? mean(leaf, 0.62) : mean(bark, 1);
+  const flat = g => { const n = g.index ? g.toNonIndexed() : g; n.computeVertexNormals(); n.setIndex(Array.from({ length: n.attributes.position.count }, (_, i) => i)); return n; };
+  const parts = [];
+  if (SMALL[type]) { const g = new THREE.IcosahedronGeometry(1, 0); g.scale(W, H * 0.62, W); g.translate(0, H * 0.4, 0); parts.push(paintGeo(flat(g), green)); }
+  else if (SPIRE[type]) {
+    const t = new THREE.CylinderGeometry(H * 0.012, H * 0.02, H * 0.3, 4, 1); t.translate(0, H * 0.15, 0); parts.push(paintGeo(flat(t), wood));
+    const c = new THREE.ConeGeometry(W, H * 0.86, 6, 1); c.translate(0, H * 0.57, 0); parts.push(paintGeo(flat(c), green));
+  } else {
+    const hab = HABIT[type], base = hab ? Math.min(0.6, Math.max(0.25, hab[2])) : 0.4, r = hab ? hab[1] * 0.5 : 0.12;
+    const t = new THREE.CylinderGeometry(r * 0.7, r, H * (base + 0.15), 4, 1); t.translate(0, H * (base + 0.15) / 2, 0); parts.push(paintGeo(flat(t), wood));
+    const c = new THREE.IcosahedronGeometry(1, 0); c.scale(W, H * (1 - base) / 2, W); c.translate(0, H * (1 + base) / 2, 0); parts.push(paintGeo(flat(c), green));
+  }
+  return merge(parts);
+}
+function bareMaterial() {
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true });
+  m.onBeforeCompile = sh => {
+    shadeUniforms(sh.uniforms);
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying float vShade;\n" + SHADE_GLSL)
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\n#ifdef USE_INSTANCING\nvShade = rhShade(vec2(instanceMatrix[3][0], instanceMatrix[3][2]));\n#else\nvShade = rhShade((modelMatrix * vec4(position, 1.0)).xz);\n#endif");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vShade;").replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb *= vShade;");
+  };
+  return m;
+}
 function swayMaterial(amp, time) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   m.onBeforeCompile = sh => {
@@ -641,7 +680,9 @@ export function townTrees(time) {
 }
 const CELL = (x, z) => Math.floor(x / 4) * 100003 + Math.floor(z / 4), CLEAR = 2.6, CLEAR_LOW = 1.4;      // m from the driven line to the bark of the nearest tree, and to the middle of a bush
 export class Forest {
-  constructor(scene, world, quality = 1) {
+  // `bare` (Low graphics): each square's plants of one kind are one mesh of plain solid shapes, with no ground cover
+  constructor(scene, world, quality = 1, bare = false) {
+    this.bare = bare; if (bare) this.matBare = bareMaterial();
     this.scene = scene; this.world = world; this.q = quality; this.tiles = new Map(); this.time = { value: 0 };
     this.mat = swayMaterial(0.0045, this.time); this.matLow = swayMaterial(0.06, this.time); this.depth = leafDepth();
     this.geo = {}; this.mix = world.meta.paved && world.meta.paved.street ? MIX.riviera : MIX[world.meta.biome] || MIX.forest;
@@ -694,6 +735,7 @@ export class Forest {
       put(m[0], shape, x0 + px, h - 0.08, z0 + pz, sc * m[3], rot, tint * warm, tint, tint * (2 - warm) * 0.96);
       if (m[2]) trunks.push(x0 + px, z0 + pz, m[2] * sc, h + ((HABIT[m[0]] || TALL)[0] * 1.1 + 0.4) * sc * m[3]);      // where it stands, how thick, and how high its top is: a rig flying over it goes over it
     }
+    if (this.bare) return this._addBare(tile, per, trunks, x0 + NS / 2, z0 + NS / 2);
     // ground cover between them, kept off the driven line
     const cs = 2.6 / Math.sqrt(this.q), G = this.grass, K = this.rock, woods = w.meta.city || (w.meta.paved && w.meta.paved.street) ? null : WOODS[w.meta.biome];
     for (let z = cs / 2; z < NS; z += cs) for (let x = cs / 2; x < NS; x += cs) {
@@ -756,11 +798,38 @@ export class Forest {
     meshes.cx = x0 + NS / 2; meshes.cz = z0 + NS / 2; meshes.pairs = pairs; meshes.cover = cover; meshes.sx = meshes.sz = Infinity; meshes.out = null;
     this.tiles.set(tile, meshes); this.world.trees.set(tile, trunks);
   }
+  // One mesh for everything that grows on the square: each plant's few faces written out where it stands (a draw call
+  // a square, where a mesh for each kind was five or six).
+  _addBare(tile, per, trunks, cx, cz) {
+    let total = 0; const list = [];
+    for (const [key, arr] of per) { const type = key.split("|")[0], geo = this.geo[type + "B"] || (this.geo[type + "B"] = barePlant(type, this._geo(type, 0, true)).toNonIndexed()); list.push([geo, arr]); total += geo.attributes.position.count * arr.length / 8; }
+    const meshes = [];
+    if (total) {
+      const pos = new Float32Array(total * 3), nor = new Float32Array(total * 3), col = new Float32Array(total * 3); let o = 0;
+      for (const [geo, arr] of list) {
+        const P = geo.attributes.position.array, N = geo.attributes.normal.array, C = geo.attributes.color.array, n = P.length;
+        for (let i = 0; i < arr.length; i += 8) {
+          const sc = arr[i + 3], sy = sc * (0.85 + ((i * 0.37) % 1) * 0.3), cs = Math.cos(arr[i + 4]), sn = Math.sin(arr[i + 4]);
+          for (let v = 0; v < n; v += 3, o += 3) {
+            const x = P[v] * sc, z = P[v + 2] * sc, nx = N[v] / sc, ny = N[v + 1] / sy, nz = N[v + 2] / sc, l = Math.hypot(nx, ny, nz) || 1;
+            pos[o] = arr[i] + x * cs + z * sn; pos[o + 1] = arr[i + 1] + P[v + 1] * sy; pos[o + 2] = arr[i + 2] - x * sn + z * cs;
+            nor[o] = (nx * cs + nz * sn) / l; nor[o + 1] = ny / l; nor[o + 2] = (-nx * sn + nz * cs) / l;
+            col[o] = C[v] * arr[i + 5]; col[o + 1] = C[v + 1] * arr[i + 6]; col[o + 2] = C[v + 2] * arr[i + 7];
+          }
+        }
+      }
+      const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.BufferAttribute(nor, 3)); g.setAttribute("color", new THREE.BufferAttribute(col, 3)); g.computeBoundingSphere();
+      const mesh = new THREE.Mesh(g, this.matBare); mesh.castShadow = mesh.receiveShadow = false; mesh.dispose = () => g.dispose(); this.scene.add(mesh); meshes.push(mesh);
+    }
+    meshes.cx = cx; meshes.cz = cz; meshes.pairs = []; meshes.cover = []; meshes.dist = [];
+    this.tiles.set(tile, meshes); this.world.trees.set(tile, trunks);
+  }
   // Wind in the leaves, ground cover only drawn near the rig, and each tree in its full shape or its cheap one by how far
   // it is from the rig (not by which 128 m square it stands in). A square's trees of one kind are two meshes, full and
   // cheap; each draws the front of its list, so the lists are put in order of distance (nearest first for the full
   // shapes, farthest first for the cheap ones) every few metres the rig moves, a couple of squares a frame.
   update(dt, x, z) {
+    if (this.bare) return;
     if (!still) this.time.value += dt;
     const R = FULL_TREE * this.q * (this.boost || 1), reach = this._reach(), far = Math.max(R, reach), half = this.world.NS * 0.7072;
     let a = null, b = null;
@@ -798,7 +867,7 @@ export class Forest {
     }
   }
   remove(tile) { const m = this.tiles.get(tile); if (m) for (const im of m) { this.scene.remove(im); im.dispose(); } this.tiles.delete(tile); this.world.trees.delete(tile); }
-  dispose() { for (const t of [...this.tiles.keys()]) this.remove(t); for (const k in this.geo) this.geo[k].dispose(); this.mat.dispose(); this.matLow.dispose(); this.depth.dispose(); }
+  dispose() { for (const t of [...this.tiles.keys()]) this.remove(t); for (const k in this.geo) this.geo[k].dispose(); this.mat.dispose(); this.matLow.dispose(); this.depth.dispose(); if (this.matBare) this.matBare.dispose(); }
 }
 
 // ---------------------------------------------------------------- rocks
@@ -1221,7 +1290,8 @@ export class Markers {
 
 // ---------------------------------------------------------------- dust, mud, spray
 export class Particles {
-  constructor(scene, max = 700) {
+  // `plain` (Low graphics): every puff is a soft round dot, with no ragged shape worked out at each of its pixels
+  constructor(scene, max = 700, plain = false) {
     this.n = max; this.i = 0;
     this.pos = new Float32Array(max * 3); this.col = new Float32Array(max * 4); this.size = new Float32Array(max);
     this.vel = new Float32Array(max * 3); this.life = new Float32Array(max); this.ttl = new Float32Array(max); this.grav = new Float32Array(max); this.grow = new Float32Array(max); this.seed = new Float32Array(max);
@@ -1229,7 +1299,7 @@ export class Particles {
     g.setAttribute("position", new THREE.BufferAttribute(this.pos, 3)); g.setAttribute("aCol", new THREE.BufferAttribute(this.col, 4)); g.setAttribute("aSize", new THREE.BufferAttribute(this.size, 1)); g.setAttribute("aSeed", new THREE.BufferAttribute(this.seed, 1));
     this.mat = new THREE.ShaderMaterial({
       // uLit: how much light there is to see dust by (js/night.js); uTint: the colour of the day's light (the game sets it from the sky)
-      transparent: true, depthWrite: false, uniforms: { uScale: { value: 600 }, uLit: { value: 1 }, uTint: { value: new THREE.Color(1, 1, 1) } },
+      transparent: true, depthWrite: false, defines: plain ? { RH_PLAIN: 1 } : {}, uniforms: { uScale: { value: 600 }, uLit: { value: 1 }, uTint: { value: new THREE.Color(1, 1, 1) } },
       vertexShader: "attribute vec4 aCol; attribute float aSize; attribute float aSeed; varying vec4 vC; varying float vSeed; varying float vHard; uniform float uScale; void main(){ vC = aCol; vSeed = aSeed; vHard = step(aSize, 0.13); vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = aSize * uScale / max(-mv.z, 0.5); gl_Position = projectionMatrix * mv; }",
       // a thrown clod or drop is a small solid thing, lit from above; dust, smoke and mist are ragged puffs, each its own shape
       fragmentShader: `varying vec4 vC; varying float vSeed; varying float vHard; uniform float uLit; uniform vec3 uTint;
@@ -1237,9 +1307,13 @@ export class Particles {
         float nn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hh(i), hh(i + vec2(1.0, 0.0)), f.x), mix(hh(i + vec2(0.0, 1.0)), hh(i + vec2(1.0, 1.0)), f.x), f.y); }
         void main(){ vec2 d = gl_PointCoord - 0.5; float r = length(d), a; vec3 col = vC.rgb;
           if (vHard > 0.5) { a = smoothstep(0.5, 0.34, r); col *= 0.78 + 0.5 * (0.5 - d.y); }
+          #ifdef RH_PLAIN
+          else { a = smoothstep(0.5, 0.1, r) * 0.75; col *= 0.84 + 0.3 * (0.5 - d.y); }
+          #else
           else { float cs = cos(vSeed), sn = sin(vSeed); vec2 q = vec2(d.x * cs - d.y * sn, d.x * sn + d.y * cs);
             float n = nn(q * 5.0 + vSeed * 3.0) * 0.65 + nn(q * 11.0 - vSeed) * 0.35;
             a = smoothstep(0.5, 0.1, r + (n - 0.5) * 0.34) * (0.5 + 0.5 * n); col *= 0.84 + 0.3 * (0.5 - d.y) + (n - 0.5) * 0.18; }
+          #endif
           if (a * vC.a < 0.01) discard; gl_FragColor = vec4(col * uTint * uLit, vC.a * a);
           #include <colorspace_fragment>
         }`

@@ -300,11 +300,12 @@ for (const rig of RIGS.filter((r) => ["jeep-wrangler-jl", "ford-bronco", "suzuki
   };
   try {
     for (const [level, d, min, max, q] of [
-      ["drive", 3, 150000, 200000, "low"],
+      ["drive", 3, 150000, 200000, "medium"],
+      ["far", 3, 40000, 80000, "low"],      // Low graphics: the lighter model at any distance
       ["close", 3, 500000, 800000, "high"],
       ["far", 19, 40000, 80000, "low"],
       ["distant", 46, 10000, 20000, "low"],
-      ["drive", 9, 150000, 200000, "low"],
+      ["drive", 9, 150000, 200000, "medium"],
       ["close", 4, 500000, 800000, "high"],
     ]) {
       camera.position.copy(model.body.position);
