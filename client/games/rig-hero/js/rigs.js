@@ -14,7 +14,7 @@ function R(id, name, trim, o) { return Object.assign({ id, name, trim }, o); }
 // tesla-roadster.mjs), in the gas the game draws (js/gadgets.js, js/scenery.js) and in tests/models.mjs: move one here and
 // rebuild the model, and all three follow. CARD_JETS is the same for a rig wearing the Thrusters card: it matches the nozzle
 // bar js/gear-looks.js bolts on, so it does not move when the Roadster's does.
-export const JETS = { fanX: [0.18, 0.54], fanY: 0.56, rear: [[0.36, 0.32], [0.6, 0.32]], lift: [[0.9, 0.3, 0.35], [0.9, 0.3, -0.3]], roll: [[0.95, 0.45, 0]] };
+export const JETS = { fanX: [0.15, 0.45], fanY: 0.34, rear: [[0.13, 0.56], [0.39, 0.56]], lift: [[0.9, 0.3, 0.35], [0.8, 0.26, -0.067]], roll: [[0.95, 0.45, 0]] };
 export const CARD_JETS = { fanX: [0.18, 0.54], fanY: 0.56, rear: [[0.36, 0.32], [0.6, 0.32]], lift: [[0.9, 0.3, 0.35], [0.9, 0.3, -0.3]], roll: [[0.95, 0.45, 0]] };
 // The same outlets as points in the car's own space (x, y, z; front is -z), both sides, for a car whose nose and tail are at these z.
 export function jetPoints(rig, noseZ, tailZ) {

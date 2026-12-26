@@ -4,6 +4,8 @@
 // The owner trimmed the DB5 to six: ejector seat, miniguns, oil, smoke, tyre slashers, mines.
 import * as THREE from "../vendor/three.module.min.js";
 import { FLY_ALT } from "./physics.js";
+import { Vapour } from "./vapour.js";
+import { SURFACES } from "./surfaces.js";
 import { jetPoints } from "./rigs.js";
 
 const TAKEOFF_ROLL_ALT = 3.4;      // the height (m) a thruster rig climbs to as it takes off, which leaves room for its roll
@@ -253,19 +255,20 @@ export class Gadgets {
       const wk = this.wingK = ease(this.wingK, this.on.fans || jet || Math.abs(v.fwdSpeed) > 22 || (g.inp && g.inp.brake > 0.5 && v.fwdSpeed > 8), 4), air = g.inp && g.inp.brake > 0.5 && v.fwdSpeed > 8;
       if (n.wing) { n.wing.position.y = this.wing0 + wk * 0.15; n.wing.rotation.x = ease(n.wing.rotation.x / 0.9, air, 6) * 0.9 + wk * 0.0; }
       if (this.on.fly && (!mn || !mn.hover)) this.set("fly", false);
-      const gas = (x, y, z, dx, dy, dz, sp, sz) => { const a = this.at(x, y, z), wx = m[0] * dx + m[3] * dy + m[6] * dz, wy = m[1] * dx + m[4] * dy + m[7] * dz, wz = m[2] * dx + m[5] * dy + m[8] * dz, c = 0.9 + R() * 0.1;
-        P.emit(a[0], a[1], a[2], v.v[0] + wx * sp + (R() - 0.5) * 2, v.v[1] + wy * sp + (R() - 0.5) * 2, v.v[2] + wz * sp + (R() - 0.5) * 2, c, c, c + 0.02, 0.55, sz, 0.45, -0.4, 3.2); };
-      const J = this.jetAt || (this.jetAt = jetPoints(g.rig, v.noseZ, v.tailZ));      // where the outlets are (JETS in rigs.js)
-      if (jet) for (const q of J.rear) for (let i = 0; i < 2; i++) gas(q[0], q[1], q[2] + 0.12 + i * 0.4, 0, 0, 1, 26, 0.24);
+      const J = this.jetAt ||= g.model.root.userData.outlets || jetPoints(g.rig, v.noseZ, v.tailZ);
+      const up = mn && (mn.hover || v.v[1] < -1 || this.puff > 0);
+      const roll = mn && mn.axis != null && mn.ang < mn.total && (!mn.hover || mn.t0 != null);
+      if (jet || up || roll) this.vapour ||= new Vapour(g);
+      this.vapour?.update(dt, J, jet, up, roll);
       if (mn) {
-        const up = mn.hover || v.v[1] < -1 || this.puff > 0;
-        if (up) for (const q of J.lift) gas(q[0], q[1], q[2], 0, -1, 0, 18, 0.2);
-        if (mn.axis != null && mn.ang < mn.total && (!mn.hover || mn.t0 != null)) for (const q of J.roll) gas(q[0], q[1], q[2], Math.sign(q[0]), 0, 0, 14, 0.14);
         this.hissT = (this.hissT || 0) - dt; if (up && this.hissT <= 0) { this.hissT = 0.25; this.hiss(0.35); }
       }
       if (this.puff > 0) this.puff -= dt;
       // fans: a whine that climbs as they spin up, and the dust they pull from under the car out of the tail
-      if (fk > 0.05 && R() < 0.5) { const a = this.at((R() - 0.5) * 1.3, J.fanY, v.tailZ + 0.1), gs = g.world.ground(a[0], a[2]) != null ? 1 : 1; P.emit(a[0], a[1], a[2], v.v[0] + m[6] * 7 + (R() - 0.5), v.v[1] + 0.5 + R(), v.v[2] + m[8] * 7 + (R() - 0.5), 0.62, 0.5, 0.38, 0.35 * fk * gs, 0.3, 0.9, -0.3, 2.4); }
+      if (fk > 0.05 && R() < 0.5 && v.wheels.some(w => w.contact && SURFACES[w.surf]?.dust > 0.2)) {
+        const a = this.at(J.fans[Math.floor(R() * J.fans.length)], J.fanY, v.tailZ + 0.1);
+        P.emit(a[0], a[1], a[2], v.v[0] + m[6] * 7 + (R() - 0.5), v.v[1] + 0.5 + R(), v.v[2] + m[8] * 7 + (R() - 0.5), 0.62, 0.5, 0.38, 0.35 * fk, 0.3, 0.9, -0.3, 2.4);
+      }
       this._whine(fk);
     }
     // the moving parts
@@ -408,5 +411,5 @@ export class Gadgets {
     this.wn.forEach((nd, i) => { if (!nd) return; const sd = i % 2 ? 1 : -1, out = sd * k * 0.1, up = k * 0.06; FOLD.setFromAxisAngle(ZAX, -sd * k * Math.PI / 2); nd.quaternion.multiply(FOLD); nd.position.x += m[0] * out + m[3] * up; nd.position.y += m[1] * out + m[4] * up; nd.position.z += m[2] * out + m[5] * up; });
     if (on && Math.random() < 0.7) for (const wh of v.wheels) { const a = this.at(wh.lx * 1.1, 0.25, wh.lz); g.parts.emit(a[0], a[1], a[2], v.v[0] + (Math.random() - 0.5), v.v[1] - 3 - Math.random() * 2, v.v[2] + (Math.random() - 0.5), 0.75, 0.88, 1, 0.5, 0.16, 0.3, 0, 1.4); }
   }
-  dispose() { const g = this.g; if (this.tj.flash) { this.tj.flash.remove(); this.tj.sparks.dispose(); for (const tr of this.tj.trails) { g.scene.remove(tr.mesh); tr.mesh.dispose(); } } if (this.wh) { try { this.wh.g.gain.value = 0; for (const x of this.wh.o) x.stop(); } catch (e) {} this.wh = null; } g.veh.suck = false; g.veh.man = null; for (const d of this.slickMesh) g.scene.remove(d); for (const mn of this.mines) g.scene.remove(mn.m); for (const r of this.rockets) g.scene.remove(r.m); g.world.slicks = []; if (this.on.stealth && g.sound.master && g.sound.on) g.sound.master.gain.value = 0.5; this.open.remove(); this.panel.remove() }
+  dispose() { this.vapour?.dispose(); const g = this.g; if (this.tj.flash) { this.tj.flash.remove(); this.tj.sparks.dispose(); for (const tr of this.tj.trails) { g.scene.remove(tr.mesh); tr.mesh.dispose(); } } if (this.wh) { try { this.wh.g.gain.value = 0; for (const x of this.wh.o) x.stop(); } catch (e) {} this.wh = null; } g.veh.suck = false; g.veh.man = null; for (const d of this.slickMesh) g.scene.remove(d); for (const mn of this.mines) g.scene.remove(mn.m); for (const r of this.rockets) g.scene.remove(r.m); g.world.slicks = []; if (this.on.stealth && g.sound.master && g.sound.on) g.sound.master.gain.value = 0.5; this.open.remove(); this.panel.remove() }
 }

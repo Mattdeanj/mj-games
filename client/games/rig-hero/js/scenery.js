@@ -2,7 +2,6 @@
 import * as THREE from "../vendor/three.module.min.js";
 import { ROCK, SAND, MUD, SNOW, BED, GRASS, GRAVEL, ASPHALT, SURFACES, TERRAIN_NAMES } from "./surfaces.js";
 import { PALETTES } from "./terrain-view.js";
-import { jetPoints } from "./rigs.js";
 
 function rnd(seed) { let s = seed >>> 0 || 1; return () => { s = Math.imul(s ^ (s >>> 15), 2246822507) ^ Math.imul(s ^ (s >>> 13), 3266489909); s ^= s >>> 16; return (s >>> 0) / 4294967296; }; }
 
@@ -962,7 +961,6 @@ export class Particles {
     this.col[i * 4] = r; this.col[i * 4 + 1] = g; this.col[i * 4 + 2] = b; this.col[i * 4 + 3] = a; this.size[i] = size; this.life[i] = ttl; this.ttl[i] = ttl; this.grav[i] = grav; this.grow[i] = grow; this.seed[i] = Math.random() * 6.283;
   }
   update(dt, h) {
-    if (this.jets) this.jets.visible = false;
     const { pos, vel, life, col, size, n } = this;
     for (let i = 0; i < n; i++) {
       if (life[i] <= 0) { if (col[i * 4 + 3] !== 0) col[i * 4 + 3] = 0; continue; }
@@ -978,86 +976,11 @@ export class Particles {
   }
   dispose() {
     this.scene.remove(this.points); this.points.geometry.dispose(); this.mat.dispose();
-    if (this.jets) { this.scene.remove(this.jets); this.jets.geometry.dispose(); this.jets.material.dispose(); }
   }
-}
-
-// The simulation already emits free-moving vapour. Keep the bright, narrow part
-// anchored to each outlet between frames, even at low frame rates. One draw call.
-function roadsterJets(parts, v, dt) {
-  const m = v.man, rear = v.jetOn && !m;
-  const lift = m && (m.hover || v.v[1] < -1 || (m.t < 0.5 && m.total != null));
-  const roll = m && m.axis != null && m.ang < m.total;
-  if (!rear && !lift && !roll) return;
-  if (!parts.jets) {
-    const geometry = new THREE.BufferGeometry();
-    // At most four lifting and two lateral jets at the same time.
-    geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(6 * 32 * 3), 3));
-    geometry.setAttribute("plume", new THREE.BufferAttribute(new Float32Array(6 * 32 * 2), 2));
-    const material = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-      uniforms: { scale: parts.mat.uniforms.uScale },
-      vertexShader: `attribute vec2 plume; uniform float scale; varying float density;
-        void main() {
-          vec4 p = modelViewMatrix * vec4(position, 1.0);
-          gl_Position = projectionMatrix * p;
-          gl_PointSize = plume.x * scale * projectionMatrix[1][1] * 0.55 / max(0.3, -p.z);
-          density = plume.y;
-        }`,
-      fragmentShader: `varying float density;
-        void main() {
-          vec2 d = gl_PointCoord - 0.5;
-          float falloff = max(0., 1. - dot(d,d) * 4.);
-          gl_FragColor = vec4(0.64, 0.81, 1., density * falloff * falloff);
-          #include <colorspace_fragment>
-        }`
-    });
-    parts.jets = new THREE.Points(geometry, material);
-    parts.jets.frustumCulled = false;
-    parts.jets.renderOrder = 6;
-    parts.scene.add(parts.jets);
-    parts.washTime = 0;
-  }
-  const jets = parts.jets, { position, plume } = jets.geometry.attributes;
-  jets.visible = true;
-  const p = [];
-  let count = 0;
-  function fire(x, y, z, dx, dy, dz, width) {
-    for (let i = 0; i < 32; i++) {
-      const t = i / 32, d = 0.012 + t * (0.72 + t * (dy ? 2.15 : 1.35));
-      const phase = t * 26 - v.time * 20 + x * 4 + z;
-      const spread = t * t * 0.13;
-      v.toWorld(x + d * dx + spread * Math.cos(phase), y - v.cgH + d * dy, z + d * dz + spread * Math.sin(phase), p);
-      position.setXYZ(count, p[0], p[1], p[2]);
-      plume.setXY(count++, width + t * (0.28 + t * 0.45), (0.34 + 0.12 * Math.cos(phase)) * (1 - t * t) * (dz ? 0.52 : 1));
-    }
-  }
-  const J = parts.jetAt || (parts.jetAt = jetPoints(v.rig, v.noseZ, v.tailZ));      // where the outlets are (JETS in rigs.js)
-  if (rear) for (const q of J.rear) fire(q[0], q[1], q[2], 0, 0, 1, 0.105);
-  if (roll) for (const q of J.roll) fire(q[0], q[1], q[2], Math.sign(q[0]), 0, 0, 0.074);
-  if (lift) {
-    // On level takeoff or hover, send condensate out along the ground.
-    parts.washTime += dt;
-    const wash = v.m[4] > 0.9 && parts.washTime >= (parts.n < 500 ? 0.1 : 0.05);
-    if (wash) parts.washTime = 0;
-    for (const [x, y, z] of J.lift) {
-      fire(x, y, z, 0, -1, 0, 0.071);
-      if (!wash) continue;
-      v.toWorld(x, y - v.cgH, z, p);
-      const ground = v.world.ground(p[0], p[2]);
-      if (p[1] - ground > 2.9) continue;
-      const speed = Math.sign(x) * (3 + 4 * Math.random());
-      parts.emit(p[0], ground + 0.12, p[2], v.m[0] * speed, 0.45, v.m[2] * speed,
-        0.89, 0.94, 1, 0.85, 0.93, 1.05, 0.28, 2.35);
-    }
-  }
-  jets.geometry.setDrawRange(0, count);
-  position.needsUpdate = plume.needsUpdate = true;
 }
 
 // What the tyres throw up, by ground type. Called once a frame.
 export function wheelSpray(parts, veh, palette, dt, budget) {
-  if (veh.rig.id === "tesla-roadster") roadsterJets(parts, veh, dt);
   const R = Math.random;
   for (let i = 0; i < 4; i++) {
     const wh = veh.wheels[i]; if (!wh.contact) continue;
