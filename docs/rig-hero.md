@@ -1893,27 +1893,25 @@ axles are shown heavier and in black on every rig, an open-wheel front included 
 Measured on the Le Mans straight: Wrangler track 1.64 to 2.60 m, clearance 0.33 to 0.72 m, 0 to 60 in 5.0 s stock and 5.4 s on
 66s; Jimny 53 mph after 15 s stock, 45 on 66s; none tips at full lock at 40 mph. The tyre type is still its own choice.
 
-### Cherry Bomb, the living race car (2026-12-24)
+### Lightning McQueen, No. 95 (2026-12-26)
 
-The owner asked for a film studio's talking race car; that character is not ours to copy, and he accepted an original
-one ("Okay, but it better be red"). **Cherry Bomb, No. 7** is this game's own: a red stock car with a white and gold
-sweep, its own number, name and stickers. Name, number and livery were Claude's choices; the owner approved them
-("I'm fine with Cherry Bomb with how he is right now").
-It must stay original: no lightning bolt, not number 95, nothing taken from that film. Its figures (670 hp, 3,400 lb,
-110 in wheelbase) are this game's choice, set to sit with a typical stock car. It is under More.
+Adapted from the owner's four reference images. Garage → More retains the `cherry-bomb` save key and the original
+stock-car tuning. Rebuild with `node tools/rig-hero/rigs/cherry-bomb.mjs`. The generator embeds the supplied
+`stock-art.png` atlas (editable source in `stock-art.svg`) and prints the windshield and mouth anchors for
+`js/rigs.js`. `js/stock-face.js` defines the rounded nose and windshield used by the generator
+and animated face. The eyes follow the screen tangent as they turn. The painted bumper undersides meet the stock
+approach and departure heights. Keep the rear quarter badge projected onto the curved return if the fenders change.
 
-- Model: `tools/rig-hero/rigs/cherry-bomb.mjs`. The windscreen is the whites of the eyes (material `Eye`); `EyeL` and
-  `EyeR` are iris nodes lying in the screen; `Lids` and `Mouth` are the face at rest (what the garage picture shows).
-  The nose is one lofted panel whose rule (`nz`) the game repeats, so the mouth lies on it. The build prints the `face`
-  numbers; paste them into the rig's row in `js/rigs.js` if the screen or the nose moves.
 - `js/alive.js` (`rig.alive`): hides the face at rest and draws one that moves. Eyes look into the bend, further up
   the road with speed, and glance about when stopped; they blink every few seconds. The mood comes from the driving:
   calm, happy (over about 20 mph), flying (over about 85 mph), launch (hard acceleration), brake (hard braking, a
   grimace), ouch (a hit or a landing, eyes shut), whoa (in the air), back (reversing). `MOODS` holds each face.
-- Hooked in `js/game.js` beside the gadgets. Only the player's own car is animated: as a convoy rig or another player's
-  car it shows the face at rest. The winch box is not drawn on it (it sat across the face).
-- Checked: `tests/models.mjs` (32 rigs), every mood photographed in the game from the front, five seconds of driving
-  with no errors. Not checked: how the moods feel in a real drive (thresholds are guesses), a hit (only forced).
+- In the live garage or at a stop, orbit to the front to see McQueen look toward the camera, blink and smile.
+  The greeting uses the camera in body coordinates and resets when the face leaves the view or the driver sets off.
+  Reduced motion keeps a steady smile. Convoy and remote cars retain the static face.
+- The hood profile in `tools/rig-hero/rigs/cherry-bomb.mjs` eases to a horizontal tangent at the fender.
+  Its geometry, hood seams and artwork use the same profile in `truck.mjs`.
+- Check the embedded artwork, wheel lettering, face animations and geometry budget with `node tests/models.mjs` from the game directory.
 
 ### Toyota Supra Mk4 (2026-12-24)
 

@@ -11,6 +11,8 @@ globalThis.createImageBitmap ??= async () => ({ width: 1, height: 1, close() {} 
 import { RIGS, jetPoints } from "../js/rigs.js";
 import { Vehicle } from "../js/physics.js";
 import { MUD } from "../js/surfaces.js";
+import { screenDepth, screenSlope } from "../js/stock-face.js";
+import { Alive } from "../js/alive.js";
 import { buildRig } from "../js/rig-model.js";
 
 const close = (x, y, tolerance = 0.0001) => assert.ok(Math.abs(x - y) < tolerance, x + " vs " + y);
@@ -128,8 +130,78 @@ for (const rig of RIGS) {
       const [hit] = ray.intersectObject(scene.getObjectByName("Body"));
       close(hit.point.y, y, 0.002);
     }
+    if (rig.id === "cherry-bomb") {
+      let triangles = 0;
+      scene.traverse(o => { if (o.isMesh) triangles += o.geometry.index.count / 3; });
+      assert.ok(bytes.length <= 1200000 && triangles <= 120000, "No. 95 mobile budget");
+      for (const node of [scene.getObjectByName("Body"), ...axes]) {
+        const vinyl = node.children.find(o => o.material?.name === "Vinyl");
+        assert.ok(vinyl?.material.map && vinyl.geometry.attributes.uv, node.name + " artwork");
+      }
+    }
     const veh = new Vehicle(rig, gear),
       model = buildRig(rig, veh, gear, scene);
+    if (rig.id === "cherry-bomb") {
+      const driver = { steer: 0, fwdSpeed: 0, airborne: 0 };
+      const face = new Alive(model, driver, rig);
+      assert.ok(face.ok && face.eyes.every(e => e.pupil.material.name === "Pupil"));
+      const rest = face.eyes[0].o.position.x;
+      driver.steer = 0.5;
+      driver.airborne = 0.5;
+      face.update(0.1);
+      assert.equal(face.mood, "whoa");
+      assert.ok(face.eyes[0].o.position.x > rest);
+      driver.airborne = 0;
+      face.update(0.1);
+      assert.equal(face.mood, "ouch");
+      for (const strip of face.mouth.root.children)
+        assert.ok(strip.geometry.attributes.position.array.every(Number.isFinite));
+      // The pupils slide across a curved screen. Test both steering
+      // extremes in screen coordinates, including the return to centre.
+      const inverse = face.scr.quaternion.clone().invert();
+      for (driver.steer of [-0.5, 0.5, 0]) {
+        face.update(0.5);
+        for (const { o } of face.eyes) {
+          const p = o.position.clone().sub(face.scr.position).applyQuaternion(inverse);
+          const normal = new T.Vector3(0, 0, 1).applyQuaternion(o.quaternion).applyQuaternion(inverse);
+          close(p.z, screenDepth(p.x), 0.0002);
+          close(-normal.x / normal.z, screenSlope(p.x));
+        }
+      }
+      // A parked car looks toward the viewer, smiles, glances and blinks.
+      // Aim in the rig's local frame so gear offsets cannot skew this test.
+      const camera = new T.PerspectiveCamera(50, 1, 0.1, 80);
+      const aim = (x, z, away = false) => {
+        const world = (x, z) => face.scr.parent.localToWorld(new T.Vector3(x, 1, z));
+        camera.position.copy(world(x, z));
+        camera.lookAt(world(0, away ? -20 : -1));
+      };
+      aim(-2, -6);
+      const open = [], gaze = [];
+      let blinked = false;
+      for (let i = 0; i < 170; i++) {
+        face.update(1 / 60, camera);
+        open.push(face.mouth.bot.geometry.attributes.position.getY(40));
+        gaze.push(face.look[0]);
+        blinked ||= face.lids[0].up.geometry.attributes.position.getY(1) < 0.01;
+      }
+      assert.ok(Math.max(...open) - Math.min(...open) > 0.025 && blinked);
+      assert.ok(Math.min(...gaze) < -0.05 && Math.max(...gaze) > 0);
+      aim(2, -6);
+      for (let i = 0; i < 30; i++) face.update(1 / 60, camera);
+      assert.ok(face.look[0] > 0.05);
+      aim(0, 5);
+      face.update(1 / 60, camera);
+      assert.equal(face.watchTime, 0, "chase view");
+      aim(0, -6, true);
+      face.update(1 / 60, camera);
+      assert.equal(face.watchTime, 0, "out of frame");
+      aim(0, -6);
+      driver.fwdSpeed = 12;
+      face.update(1 / 60, camera);
+      assert.equal(face.watchTime, 0, "driving");
+      face.dispose();
+    }
     veh.p[1] = veh.cgH;
     for (const [i, w] of veh.wheels.entries())
       Object.assign(w, {

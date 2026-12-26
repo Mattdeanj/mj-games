@@ -328,7 +328,7 @@ export class Game {
     this.forest.update(dt, v.p[0], v.p[2]); if (this.grass) this.grass.update(v.p[0], v.p[2]); this.water.update(dt); if (this.track) this.track.update(dt, v.p[0], v.p[2]); if (this.raceday) this.raceday.update(dt, v.p[0], v.p[2]);
     this.tracks.update(v, true); if (this.net) { for (const r of this.remotes.values()) if (r && r.seen) this.tracks.update(r.veh, false); } else if (this.convoy) this.tracks.update(this.convoy.veh, false); this.tracks.flush();
     if (this.gadgets) this.gadgets.update(dt);
-    if (this.alive) this.alive.update(dt);
+    if (this.alive) this.alive.update(dt, this.camera, CALM);
     this.hud.frame(dt);
     if (this.play) this.play.update(dt);
     this.sound.update(v, false);
