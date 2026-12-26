@@ -684,7 +684,10 @@ simulated twice, so nothing can disagree about who climbed what.
   took two openings, and each update threw away every saved trail. `tools/offline-worker.js` now goes by a list of
   fingerprints (`/offline-files.json`), read as a page opens: a saved file is used only while it is the one the site has.
   Measured on the built site: the new truck shows on the first opening, not the third, and an update of three files
-  downloads 0.6 MB, not 30. A device that still has the old worker needs one more round of the old way.
+  downloads 0.6 MB, not 30. The worker takes over at once and saves files afterwards, when a page asks (`fill`), and picks
+  up where it left off if the game is closed. (Its first form saved all 27 MB before taking over: at 1.5 MB a second a
+  phone with the older worker still showed the old truck for three openings.) A driving game opened under the older
+  worker is opened again once by itself, and trails that worker saved are kept.
   Check: `node tests/e2e/offline-update.mjs`.
 - `api/rig.ts`: the rooms as a Vercel Function (Socket.IO, WebSocket only, at `/api/rig` exactly: Vercel sends only that path to the function). On the free plan a
   connection is cut every 300 s: the game retakes its seat and, with `revive`, reopens a room that was lost. Rooms are in
