@@ -118,6 +118,27 @@ device. A phone's browser pays for every draw call, so a change that saves trian
 Still to do, largest first: the rig model is about 110 draw calls and is drawn twice (once for shadows); near ground is
 up to a million triangles mid-trail; trail data is never let go of, so a 45 km trail ends up holding about 100 MB.
 
+### Low graphics is the bare minimum (owner, 2026-12-26)
+The owner's iPad lagged on every setting, Low included: "if we change the graphics to low, I'm okay with you giving
+it the old rendering of trees ... baseline, bare minimum renderings ... Even potentially older renderings of the rigs
+... But that's only when you turn the graphics to low. Leave the medium and high how they are." So Low now draws:
+- **Plain ground** (`_bareMaterial` in `js/terrain-view.js`): the tiles' own colours, one read of grain, the hills'
+  shade, tyre tracks, falling snow, rain and the dark under the rig. No photos, bumps, shine or puddles. 1 m ground only
+  on the squares round the rig, and the sheets beyond at a point every 32 m, not 16.
+- **Solid trees** (`barePlant`, `Forest._addBare` in `js/scenery.js`): a trunk and a cone or a faceted ball, a mound for
+  a shrub, sized and coloured from the cheap shape they replace; one mesh a square, no ground cover, no wind. The trunks
+  the rig hits are placed exactly as before. Cities get the same plain tree (`cityTrees(time, true)`).
+- **A cloudless sky** and **round dust puffs** (the `RH_PLAIN` define in each shader), 200 puffs at most.
+- **The lighter rig model** (`-far.glb`) at any distance (`choose` in `js/wrangler.js`): 67,000 triangles, not 192,000.
+- The frame-rate keeper may shrink the picture to half size on Low (it was 0.7).
+
+Measured in the headless browser at iPad size (1366x1024), old Low to new Low, at the start line: software drawing time
+per frame 586 to 176 ms on Hell's Revenge, 889 to 216 ms in the forest, 662 to 226 ms on the Nürburgring, 743 to 255 ms in
+Salt Lake City; triangles 0.69 M to 0.34 M, 1.38 M to 0.55 M, 0.96 M to 0.65 M, 1.46 M to 1.05 M. Medium draws exactly
+what it did. **Not measured on a real iPad.** Still heavy on Low: the cities (about 680 draw calls, mostly buildings and
+street furniture in small batches) and the rig's 89 separate parts.
+
+
 ## The rigs' real numbers
 
 `js/rigs.js` holds a `SPEC` table with each rig's published ground clearance, approach, breakover and departure
