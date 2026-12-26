@@ -280,6 +280,7 @@ function liveAxles(shell, wheels, track) {
   };
 }
 
+const LIFT_RATE = 8; // how quickly (per second) a car settles between the drawn road and the ground beside it
 export function buildRig(rig, veh, gear, scene) {
   const has = (id) => (gear.has ? gear.has(id) : gear.includes(id));
   const r = veh.r,
@@ -443,7 +444,7 @@ export function buildRig(rig, veh, gear, scene) {
     root.traverse((o) => {
       if (o.isMesh) o.receiveShadow = !o.material.transparent;
     });
-  let previous = veh.time;
+  let previous = veh.time, placed = false;
   function sync(input) {
     tail.emissiveIntensity = input?.brake > 0.05 || input?.handbrake ? 4 : 0.62;
     const dt = Math.max(0, veh.time - previous);
@@ -457,7 +458,10 @@ export function buildRig(rig, veh, gear, scene) {
       rate += wh.water > 0.14 ? -0.006 : s === MUD ? 0.005 : s === DIRT || s === SAND || s === GRAVEL ? 0.00038 : 0.00003;
     }
     // Move the entire assembly together. Blend across the verge as each wheel leaves the asphalt.
-    root.position.y = (veh.world?.trackLift || 0) * onRoad / 4;
+    // Eased, so a wheel leaving the asphalt does not tick the car down a step. In place at once on the first frame.
+    const lift = (veh.world?.trackLift || 0) * onRoad / 4;
+    root.position.y = placed ? root.position.y + (lift - root.position.y) * (1 - Math.exp(-LIFT_RATE * dt)) : lift;
+    placed = true;
     dirt.value = THREE.MathUtils.clamp(dirt.value + (rate * distance) / 4, 0.04, 1);
     const m = veh.m,
       p = veh.p;

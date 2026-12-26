@@ -679,6 +679,13 @@ simulated twice, so nothing can disagree about who climbed what.
   built pages only), points the game at the rooms function with `<meta name="rh-server" content="/api/rig">`, and
   registers the offline worker. Trails and rig models are not fetched up front (over 100 MB): the worker keeps each one
   the first time it loads.
+- Updates show on the first open (owner, 2026-12-26: "Looks like Gravedigger is not on the website yet"). It was, but the
+  worker answered from its saved copy of the older version until the whole new one had come down in the background, which
+  took two openings, and each update threw away every saved trail. `tools/offline-worker.js` now goes by a list of
+  fingerprints (`/offline-files.json`), read as a page opens: a saved file is used only while it is the one the site has.
+  Measured on the built site: the new truck shows on the first opening, not the third, and an update of three files
+  downloads 0.6 MB, not 30. A device that still has the old worker needs one more round of the old way.
+  Check: `node tests/e2e/offline-update.mjs`.
 - `api/rig.ts`: the rooms as a Vercel Function (Socket.IO, WebSocket only, at `/api/rig` exactly: Vercel sends only that path to the function). On the free plan a
   connection is cut every 300 s: the game retakes its seat and, with `revive`, reopens a room that was lost. Rooms are in
   one instance's memory; if two friends ever land on different instances, the fix is a shared store (Redis).
@@ -3428,3 +3435,10 @@ other tree stands where it did.
 rig's. Trees are known only on the squares drawn near you, so a rig out of your sight meets none.
 
 Check: `node tests/trail-trees.mjs` (all trails and roads at three graphics qualities, and a rival driven at a trunk).
+
+## The car's height at the edge of a paved road (hourly run 53, 2026-12-26)
+
+Paved tracks are drawn 7 cm above the ground the physics drives on (`world.trackLift`, `js/track.js`), and the car is drawn
+up with them by how many of its wheels are on asphalt. Each wheel over the edge was a step of 1.75 cm. `js/rig-model.js` now
+eases to that height (`LIFT_RATE`), and takes it at once on the first frame. Drawing only: the physics is untouched.
+Checked at the end of `tests/models.mjs`.

@@ -10,7 +10,7 @@ globalThis.self ??= globalThis;
 globalThis.createImageBitmap ??= async () => ({ width: 1, height: 1, close() {} });
 import { RIGS, jetPoints } from "../js/rigs.js";
 import { Vehicle } from "../js/physics.js";
-import { MUD } from "../js/surfaces.js";
+import { ASPHALT, DIRT, MUD } from "../js/surfaces.js";
 import { screenDepth, screenSlope } from "../js/stock-face.js";
 import { Alive } from "../js/alive.js";
 import { buildRig } from "../js/rig-model.js";
@@ -453,4 +453,29 @@ for (const rig of RIGS.filter((r) => ["jeep-wrangler-jl", "ford-bronco", "suzuki
       close(a.getZ(i) * 33 / rig.tire, b.getZ(i));
     }
   }
+}
+
+// A paved track is drawn a little above the ground (track.js, trackLift) and the car is drawn up with it. It takes its
+// height at once, then eases as wheels leave the asphalt: whole wheels at a time used to be 1.75 cm steps.
+{
+  const bytes = await fs.readFile(new URL("../models/jeep-wrangler-jl.glb", import.meta.url));
+  const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), "");
+  const veh = new Vehicle(RIGS.find((r) => r.id === "jeep-wrangler-jl"), []);
+  veh.world = { trackLift: 0.07 };
+  const on = (n) => veh.wheels.forEach((w, i) => (w.surf = i < n ? ASPHALT : DIRT));
+  on(4);
+  const model = buildRig(veh.rig, veh, new Set(), scene);
+  model.sync({});
+  close(model.root.position.y, 0.07);
+  let worst = 0;
+  for (let i = 0; i < 180; i++) {
+    if (i < 60) on(i % 6 < 3 ? 4 : 2); // two wheels in and out over the edge, ten times a second
+    else on(0);
+    const was = model.root.position.y;
+    veh.time += 1 / 60;
+    model.sync({});
+    worst = Math.max(worst, Math.abs(model.root.position.y - was));
+  }
+  assert.ok(worst < 0.01, "the car steps " + worst + " m in a frame at the edge of a paved road");
+  close(model.root.position.y, 0, 0.001);
 }

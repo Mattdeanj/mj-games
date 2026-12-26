@@ -1,0 +1,100 @@
+/* MJ Games offline worker (tools/offline-worker.mjs writes the version in). Keeps the games on the device.
+ *
+ * The site has a list of its files with a fingerprint of each (/offline-files.json). It is read afresh each time a page
+ * opens. A saved file is used only while its fingerprint is the one on the list, so a changed file shows the first time
+ * the game is opened after an update, and a file that did not change is never downloaded twice. With no connection the
+ * last list read is used, and with it the files saved then.
+ */
+const VERSION = '__VERSION__';      // a new version makes the browser install this worker again, which saves what changed
+const STORE = 'mj-files', LIST = '/offline-files.json', TIMEOUT_MS = 3500;
+// "/x/" and "/x/index.html" are one page.
+const pathOf = (url) => (url.pathname.endsWith('/') ? url.pathname + 'index.html' : url.pathname);
+const slot = (path, print) => path + '?print=' + print;
+
+function withTimeout(promise, ms) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('timeout')), ms);
+    promise.then((v) => { clearTimeout(timer); resolve(v); }, (e) => { clearTimeout(timer); reject(e); });
+  });
+}
+
+// { files: { path: fingerprint }, keep: [paths to save before they are asked for] }
+async function freshList() {
+  const response = await fetch(LIST, { cache: 'no-store' });
+  if (!response.ok) throw new Error('no file list');
+  const copy = response.clone(), list = await response.json();
+  await (await caches.open(STORE)).put(LIST, copy);
+  return list;
+}
+async function savedList() {
+  const hit = await (await caches.open(STORE)).match(LIST);
+  return hit ? hit.json() : { files: {}, keep: [] };
+}
+// A copy is saved only if it is the file the list means: its fingerprint is worked out again here. A file that came from
+// just before or after an update (or a stale copy from anywhere on the way) is then asked for again next time, and never
+// kept under the wrong fingerprint, where nothing would replace it until the file next changed.
+async function save(store, path, print, response) {
+  const copy = response.clone(), sum = new Uint8Array(await crypto.subtle.digest('SHA-1', await response.arrayBuffer()));
+  let hex = ''; for (let i = 0; i < 6; i++) hex += sum[i].toString(16).padStart(2, '0');
+  if (hex === print) await store.put(slot(path, print), copy);
+}
+let listNow = null;
+const list = () => (listNow ||= withTimeout(freshList(), TIMEOUT_MS).catch(savedList));
+
+self.addEventListener('install', (event) => {
+  event.waitUntil((async () => {
+    const { files, keep } = await freshList(), store = await caches.open(STORE);
+    // One file failing (a flaky network) shouldn't block the rest; the fetch handler fills gaps.
+    await Promise.all(keep.map(async (path) => {
+      try {
+        if (await store.match(slot(path, files[path]))) return;
+        const response = await fetch(path, { cache: 'no-cache' });
+        if (response.status === 200) await save(store, path, files[path], response);
+      } catch {}
+    }));
+    await self.skipWaiting();
+  })());
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil((async () => {
+    // the worker before this one kept a whole copy for each version
+    for (const name of await caches.keys()) if (name.startsWith('mj-offline-')) await caches.delete(name);
+    const store = await caches.open(STORE), { files } = await savedList();
+    for (const request of await store.keys()) {
+      const url = new URL(request.url);
+      if (url.pathname !== LIST && files[url.pathname] !== url.searchParams.get('print')) await store.delete(request);
+    }
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event;
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin || url.pathname.startsWith('/api/') || url.pathname === LIST) return;
+  const path = pathOf(url);
+  if (request.mode === 'navigate') listNow = null;
+  event.respondWith((async () => {
+    const print = (await list()).files[path], store = await caches.open(STORE);
+    if (print) {
+      const hit = await store.match(slot(path, print));
+      if (hit) return hit;
+    }
+    // An older copy of it, for when the network fails or, having one, is slow.
+    const older = print ? await store.match(path, { ignoreSearch: true }) : null;
+    try {
+      const response = await (older ? withTimeout(fetch(request), TIMEOUT_MS) : fetch(request));
+      if (print && response.status === 200 && response.type === 'basic') event.waitUntil(save(store, path, print, response.clone()).catch(() => {}));
+      return response;
+    } catch (error) {
+      if (older) return older;
+      if (request.mode === 'navigate') {
+        const home = await store.match('/index.html', { ignoreSearch: true });
+        if (home) return home;
+      }
+      throw error;
+    }
+  })());
+});

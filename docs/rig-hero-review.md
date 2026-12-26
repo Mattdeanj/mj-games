@@ -162,3 +162,31 @@ Fixed: nothing needed.
 Left: a race only passes your rig and the computer rivals to `touch`; a convoy rig in a race does not touch the
 rivals. Not run here: obstacles on all trails (no physics change to the rig itself), `all-trails.mjs`, the camera
 views and Low graphics of PRs 54 and 55 (not hourly work).
+
+## 2026-12-26, fourth review: the site's offline worker and run 53 (`b8bc706a`, PR 57)
+
+`tools/offline-worker.js` replaces the worker for all three games: a list of every file with a fingerprint
+(`/offline-files.json`), read on each page open; a saved file is used only under the fingerprint on the list. Run 53
+eases the drawn height of a car at the edge of a paved road (`js/rig-model.js`).
+
+Tried on a small made-up site, starting from the worker that is live today (copied from the site): a device with the
+old worker takes the new one within seconds of the first open, the old saved copies are deleted, and with no
+connection afterwards the new files open; the list taking 7 s (the saved list is used after 3.5 s); a changed file
+that hangs (the older copy is served after 3.5 s, the new one next time); an update landing while a page is open (the
+open page keeps its files until the new worker takes over, a new page gets the update); no connection on the game,
+the home page and an unknown address. The real site builds (1,425 files, 563 saved ahead, 27 MB) and no path in it
+needs escaping. `tests/e2e/offline-update.mjs` and `tests/models.mjs` pass.
+
+Fixed:
+- **A stale copy could be kept as the new file for good.** The worker saved whatever came back under the fingerprint
+  the list gave. If a changed file arrived as it was before the update (a copy from the moment of a deploy, or from
+  anything on the way), it stayed until that file next changed: the fault the worker was written to end. It now
+  works out the fingerprint of what it received (SHA-1, as the build does) and saves it only when it matches.
+  The check has the case; it fails on the worker as it was.
+
+Left, for the owner to know:
+- The very first open after this goes live is still answered by the old worker, so old pictures and models can show
+  for that one visit. From the second open on it is right.
+- That first update deletes what the old worker saved, trails driven before included: each is downloaded again the
+  next time it is driven. Later updates keep them.
+- Not tried: a real iPhone, Safari's engine (the test browser here is Chrome's).
