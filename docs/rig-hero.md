@@ -2811,3 +2811,10 @@ left alone, and a rig with its own gear cards and mods for each rival and for th
   about 1.25 times Hard's time and Easy about 1.75 times.
 - Not confirmed by the owner: the three lengths, the hold times, no rig swap in a race, humans only online, and how
   hard each level feels to a person (tuned against the computer's own times only).
+
+## Gear starts empty
+
+Matt, 2026-12-25: no gear cards preselected. A new save has `gear: []`. A save that still holds the six cards the game
+used to hand out, in their original order, is cleared once (`save.gearMine` marks it done), so cards picked by hand are
+never touched. Race rivals still start with Air Lockers (their own setup, not the player's), and `DEFAULT_GEAR` in
+`js/rigs.js` remains only as the kit the coach test drives with. Check: `node client/games/rig-hero/tests/garage-gear.mjs`.

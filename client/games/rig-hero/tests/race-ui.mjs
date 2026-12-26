@@ -21,7 +21,7 @@ const open = async (W, H, q = "", start) => {
 
 // ---- the screens before the race
 for (const [view, W, H] of process.env.ONLY === "race" ? [] : [["phone", 393, 852], ["phone-short", 393, 660], ["phone-side", 852, 393]]) {
-  const page = await open(W, H, "", { settings: { quality: "low" } });
+  const page = await open(W, H, "", { gear: ["winch", "air-lockers"], settings: { quality: "low" } });
   await page.evaluate(() => window.__rh.raceScreen()); await fits(page, view + " race screen"); await shot(page, "race-" + view);
   const mine = await page.evaluate(() => JSON.parse(JSON.stringify(window.__rh.save)));
   // the three pickers

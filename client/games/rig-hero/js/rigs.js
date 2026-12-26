@@ -355,6 +355,7 @@ export function fitIds(rig, fit) { const o = []; for (const id of rig.comes || [
   if (fit && +fit.axle > 0) o.push("axle-" + +fit.axle); if (fit && (fit.susp === "crawl" || fit.susp === "fast")) o.push("susp-" + fit.susp);
   return o; }
 export const GEAR_BY_ID = Object.fromEntries(GEAR.map(g => [g.id, g]));
+// The six cards the Garage used to start with. Nothing is preselected now (app.js); the coach test still drives with this kit.
 export const DEFAULT_GEAR = ["winch", "traction-boards", "air-lockers", "shovel", "spotter", "drone-survey"];
 export const GEAR_SLOTS = 6;
 // Tyre pressure steps, as the three-position switch on the rig card (plus a crawl step with beadlocks).
