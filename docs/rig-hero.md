@@ -2885,3 +2885,9 @@ median Three.js counts. It cannot verify tickMed, overdraw or GPU time. No real 
 
 Night, arena and the k5 Porsche lap passed. All 25 HUD overlap findings also reproduced on the starting branch
 in the t34 many-keys and lever cases. The HUD check does not include k5.
+
+Review of the rebuilt trees (2026-12-26, this branch's own measurements): the full `tests/perf.mjs` run does finish here.
+Medium, 393x852, `drawMed` in software, before → after: t38 1,335 → 1,311 ms, t6 1,078 → 1,144 (6% more), t9 955 to 963 →
+1,077 to 1,085 (13% more: the fuller spruce and fir cover more of the screen). Calls and triangles as in the table. Tree
+heights are within a few percent of the old shapes, so what the rig bumps into still matches. `tests/trees.mjs`, pace,
+night, arena, the k5 lap and `tests/hud-overlap.mjs` (7,072 layouts, none overlapping in this environment) pass.
