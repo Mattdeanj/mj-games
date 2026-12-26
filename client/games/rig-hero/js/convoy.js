@@ -206,7 +206,10 @@ export class Convoy {
       // city traffic ahead of it on the road: round a car that stands or comes the other way where there is room, else behind it
       const T = town && g.city.traffic; if (T) {
         const B = []; for (const c of T.cars) if (c.on && Math.hypot(c.x - v.p[0], c.z - v.p[2]) < need + 10) for (let d = 2; d < need; d += 3) { at(s + d); const f = (c.x - o.x) * o.hx + (c.z - o.z) * o.hz; if (Math.abs(f) > 1.6) continue; const q = (c.x - o.x) * -o.hz + (c.z - o.z) * o.hx; if (Math.abs(q) < 7) B.push([d, q, c.v * (c.tx * o.hx + c.tz * o.hz)]); break; }
-        const w0 = v.halfTrack + 1.45, most = Math.min(3.2, this._half(this.i) - v.halfTrack - 0.3), free = q => B.every(b => Math.abs(b[1] - q) > w0), now = this._side || 0;
+        // (a street can be narrower than the mapped road: never aside where a wall stands)
+        const walled = q => { if (Math.abs(q) < 0.4) return false; const e = q + Math.sign(q) * (v.halfTrack + 0.8); for (const d of [0, 5, 10, 15]) { at(s + d); if (g.city.sight(o.x, o.z, o.x - o.hz * e, o.z + o.hx * e, w.height(o.x, o.z)) < 1) return true; } return false; };
+        if (walled(side)) side = 0; if (walled(this._side || 0)) this._side *= 0.97;
+        const w0 = v.halfTrack + 1.45, most = Math.min(3.2, this._half(this.i) - v.halfTrack - 0.3), free = q => B.every(b => Math.abs(b[1] - q) > w0) && !walled(q), now = this._side || 0;
         if (!free(side)) { const slow = B.find(b => Math.abs(b[1] - side) <= w0 && b[2] < 1.5), ways = slow ? B.flatMap(b => [b[1] - w0 - 0.2, b[1] + w0 + 0.2]).filter(q => Math.abs(q) <= most && free(q)).sort((a, b) => Math.abs(a - now) - Math.abs(b - now)) : []; if (ways.length) side = ways[0]; }
         for (const b of B) if (Math.abs(b[1] - now) <= w0) lim(b[0] - 8 - sp * 0.3, Math.max(0, b[2]));
       }
