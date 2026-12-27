@@ -22,6 +22,11 @@ export function jetPoints(rig, noseZ, tailZ) {
   return { fanY: j.fanY, fans: both(j.fanX, (x, s) => s * x).sort((a, b) => a - b), rear: both(j.rear, (p, s) => [s * p[0], p[1], tailZ]),
     lift: both(j.lift, (p, s) => [s * p[0], p[1], p[2] >= 0 ? noseZ + p[2] : tailZ + p[2]]), roll: both(j.roll, (p, s) => [s * p[0], p[1], p[2]]) };
 }
+// (the numbers tools/rig-hero/rigs/hitch.mjs prints; `shape` names his screen and nose in js/alive.js, `moods` what his face does differently)
+const FACE_HITCH = { shape:"wrecker",mouth:{y:0.777,nose:{z:-2.5305}},p0:[1.3395,-0.7975],p1:[2.0663,-0.6503],xb:0.845,xt:0.763,eyeY:1.703,tip:[0,2.28,3.0195],cable:0.86,
+  greet: { wide: 1.33, open: 1.06, teeth: 0, lid: 1.55 },
+  moods: { calm: { smile: 0.095, open: 0.85, wide: 0.584, teeth: 0, lid: 0.39, brow: -0.25 }, happy: { smile: 0.115, open: 1, wide: 0.614, teeth: 0, lid: 0.3, brow: -0.1 },
+    flying: { smile: 0.08, open: 0.92, wide: 0.48, teeth: 0, lid: 0.12, squint: 0, brow: -0.45, pupil: 0.8 }, launch: { smile: 0.03, open: 0.4, wide: 0.39, teeth: 2, lid: 0.43, brow: 0.75 }, brake: { wide: 0.36 } } };
 export const RIGS = [
   R("willys-mb", "Willys MB", "1941", { mass: 1250, wb: 2.03, track: 1.25, tire: 29, tq: 1900, kw: 45, low: 1.97, travel: 0.17, clr: 0.22, steer: 33,
     type: "open", color: "#84783d", fo: 0.55, ro: 0.72, w: 1.57, hood: 1.02, belt: 1.02, roof: 1.75, ws: 0.72, rake: 0.06, tail: 0, spare: true, round: true, flat: true, ev: false }),
@@ -73,6 +78,11 @@ export const RIGS = [
   R("cherry-bomb", "Lightning McQueen", "No. 95 stock car", { mass: 1620, wb: 2.79, track: 1.6, tire: 28, tq: 6700, kw: 500, low: 1, travel: 0.1, clr: 0.1, steer: 30,
     type: "sports", pave: 1.16, aero: 0.5, aeroMax: 0.3, vmax: 89, cg: 0.44, color: "#d3121a", fo: 0.95, ro: 1.15, w: 1.95, hood: 0.84, belt: 0.9, roof: 1.3, ws: 0.8, rake: 0.75, tail: 0.5, ev: false, art: true, alive: true,
     face: { p0: [0.869873, -0.846998], p1: [1.311313, -0.343258], xb: 0.766, xt: 0.572, mouth: { y: 0.402, nose: { z: -2.3171 } } } }),
+  // Tow Mater retains the hitch key for saved rigs.
+  // estimates for a 1970s one-ton four-wheel-drive wrecker. Face anchors in model metres from rigs/hitch.mjs.
+  R("hitch", "Tow Mater", "Radiator Springs", { mass: 3500, wb: 3.45, track: 1.74, tire: 33, tq: 9800, kw: 150, low: 2.0, travel: 0.2, clr: 0.22, steer: 33,
+    type: "pickup", color: "#97553c", top: "#743f30", fo: 0.86, ro: 1.3, w: 2.04, hood: 1.2, belt: 1.3, roof: 2.22, ws: 0.92, rake: 0.28, tail: 0.04, cab: 1.34, ev: false, art: true, alive: true, wrecker: true, towZ: 3.09,
+    comes: ["winch", "tow-strap"], face: FACE_HITCH }),
   // The film car: 15 ft 2 in long, 9 ft 4 in across the rear tyres, about 5,000 lb, a 5.7 L V8 of about 500 hp, two
   // front wheels on open arms and four 44 in rear tyres. Nothing else was published, so the wheelbase, clearance and
   // angles are read off its proportions. The driving model has one tyre size and four driven wheels: it runs on a 38 in
@@ -152,6 +162,7 @@ const SPEC = {
   "cherry-bomb":      [4,    9,    8,    14,   670,  530,  3400, "Stock-car estimates: figures chosen to sit with a typical stock car (5.9 L pushrod V8, 110 in wheelbase)"],
   "delorean":         [5.6,  14,   12,   20,   175,  195,  3000, "DMC DeLorean (Wikipedia: wheelbase, weight, 130 hp PRV V6, tyres); power raised and weight added for the film car; clearance and angles est"],
   "grave-digger":     [22,   70,   70,   70,   1450, 1300, 10000, "Edmunds, Testing the Grave Digger Monster Truck (10,000 lb, about 1,450 hp, 66 x 43 in tyres, 21.8:1 drive); torque, wheelbase, track, clearance and angles est"],
+  "hitch":            [8.7,  31,   19,   24,   215,  345,  7600, "Estimates for a 1970s one-ton four-wheel-drive wrecker (big-block V8, about 7,600 lb with its boom and winch); not a real truck's sheet"],
   "tesla-roadster":   [4.3,  9,    9,    15,   1341, 1033, 3748, "Tesla's October 2026 reveal as reported (1 MW, over 1,400 N·m, just under 1,700 kg, 2,825 mm wheelbase, 2 m wide); length, height, clearance and angles est"]
 };
 for (const r of RIGS) {
@@ -163,7 +174,7 @@ for (const r of RIGS) {
 // decides how it articulates: a solid axle see-saws, pushing one tyre down as the other comes up; independent wheels each
 // work alone, so a tyre lifts sooner on crossed-up ground. (Wrangler, Jimny and the classics: solid both ends. Bronco,
 // 4Runner, GX and the current G-Class: independent front, solid rear. Humvee, new Defender and the EVs: independent all round.)
-const AXLES = {"willys-mb": "ss", "toyota-fj40": "ss", "chevy-k5": "ss", "defender-classic": "ss", "toyota-older": "ss", "humvee": "ii", "jeep-wrangler-jl": "ss", "ford-bronco": "is", "toyota-trd-pro": "is", "lexus-gx": "is", "suzuki-jimny": "ss", "mercedes-g-class": "is", "defender-new": "ii", "rivian-r1t": "ii", "gmc-hummer-ev": "ii", "cybertruck": "ii", "grave-digger": "ss", "delorean": "ii", "unimog": "ss", "dune-buggy": "ii", "audi-quattro-s1": "ii", "lancia-delta-s4": "ii", "red-bull-rb1": "ii", "porsche-gt3-rs": "ii", "corvette-zr1x": "ii", "ineos-grenadier": "ss", "cherry-bomb": "is", "toyota-supra-mk4": "ii", "ford-ranger-raptor": "is", "ford-f150-raptor-r": "is", "tumbler": "is", "aston-db5": "is", "tesla-roadster": "ii"};
+const AXLES = {"willys-mb": "ss", "toyota-fj40": "ss", "chevy-k5": "ss", "defender-classic": "ss", "toyota-older": "ss", "humvee": "ii", "jeep-wrangler-jl": "ss", "ford-bronco": "is", "toyota-trd-pro": "is", "lexus-gx": "is", "suzuki-jimny": "ss", "mercedes-g-class": "is", "defender-new": "ii", "rivian-r1t": "ii", "gmc-hummer-ev": "ii", "cybertruck": "ii", "grave-digger": "ss", "delorean": "ii", "unimog": "ss", "dune-buggy": "ii", "audi-quattro-s1": "ii", "lancia-delta-s4": "ii", "red-bull-rb1": "ii", "porsche-gt3-rs": "ii", "corvette-zr1x": "ii", "ineos-grenadier": "ss", "cherry-bomb": "is", "hitch": "ss", "toyota-supra-mk4": "ii", "ford-ranger-raptor": "is", "ford-f150-raptor-r": "is", "tumbler": "is", "aston-db5": "is", "tesla-roadster": "ii"};
 for (const r of RIGS) r.ax = AXLES[r.id];
 // Engines, as each rig is really powered (from memory of the makers' specifications, not a fetched sheet). They set the
 // engine note (js/engine-sound.js) and how the throttle answers (physics.js): cylinders and layout, how it breathes
@@ -193,6 +204,7 @@ export const ENGINES = {
   "cherry-bomb":      { name: "5.9 L pushrod V8 on open pipes", lay: "v8", air: "na", fuel: "petrol", idle: 900, red: 9000, pops: true },
   "tumbler":          { name: "5.7 L V8", lay: "v8", air: "na", fuel: "petrol", idle: 750, red: 6400, pops: true, jet: true },
   "aston-db5":        { name: "4.0 L straight six, triple carburettors", lay: "i6", air: "na", fuel: "carb", idle: 750, red: 5800 },
+  "hitch":            { name: "7.4 L big-block V8, carburettor", lay: "v8", air: "na", fuel: "carb", idle: 600, red: 4400 },
   "unimog":           { name: "5.1 L OM 934 turbodiesel four", lay: "i4", air: "turbo", fuel: "diesel", idle: 650, red: 2600 },
   "dune-buggy":       { name: "6.2 L LS3 V8 on open headers", lay: "v8", air: "na", fuel: "petrol", idle: 850, red: 6600 },
   "audi-quattro-s1":  { name: "2.1 L turbo five", lay: "i5", air: "turbo", fuel: "petrol", idle: 1100, red: 8000 },
@@ -296,11 +308,11 @@ export const POD = R("batpod", "Batpod", "Dark Knight", { mass: 400, wb: 1.9, tr
 ENGINES.batpod = { name: "water-cooled twin", lay: "i4", air: "na", fuel: "petrol", idle: 1100, red: 9000 };
 // Rigs that have had the detailed model rebuild. The rest are greyed out on the rig screen until theirs is done.
 export const DETAILED = ["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx", "mercedes-g-class", "cybertruck", "ineos-grenadier", "tumbler", "aston-db5", "tesla-roadster", "grave-digger", "delorean", "unimog", "dune-buggy", "audi-quattro-s1", "lancia-delta-s4", "porsche-gt3-rs", "corvette-zr1x", "red-bull-rb1",
-  "willys-mb", "toyota-fj40", "chevy-k5", "defender-classic", "toyota-older", "humvee", "toyota-trd-pro", "defender-new", "rivian-r1t", "gmc-hummer-ev", "ford-ranger-raptor", "ford-f150-raptor-r", "cherry-bomb", "toyota-supra-mk4"];   // the ten before the Raptors: the shared generator plus its detail pass (tools/rig-hero/models.mjs), unlocked on the owner's word 2026-12-24
+  "willys-mb", "toyota-fj40", "chevy-k5", "defender-classic", "toyota-older", "humvee", "toyota-trd-pro", "defender-new", "rivian-r1t", "gmc-hummer-ev", "ford-ranger-raptor", "ford-f150-raptor-r", "cherry-bomb", "toyota-supra-mk4", "hitch"];   // the ten before the Raptors: the shared generator plus its detail pass (tools/rig-hero/models.mjs), unlocked on the owner's word 2026-12-24
 for (const r of RIGS) r.off = DETAILED.indexOf(r.id) < 0;
 // The owner's rule: the garage's main list is the off-road rigs. Every other vehicle added since (film cars, track cars)
 // sits under "More", so it is there when looked for and out of the way otherwise. The Grenadier stays in the main list.
-export const MORE = ["cherry-bomb", "toyota-supra-mk4", "tumbler", "aston-db5", "tesla-roadster", "grave-digger", "delorean", "unimog", "dune-buggy", "audi-quattro-s1", "lancia-delta-s4", "red-bull-rb1", "porsche-gt3-rs", "corvette-zr1x"];
+export const MORE = ["cherry-bomb", "hitch", "toyota-supra-mk4", "tumbler", "aston-db5", "tesla-roadster", "grave-digger", "delorean", "unimog", "dune-buggy", "audi-quattro-s1", "lancia-delta-s4", "red-bull-rb1", "porsche-gt3-rs", "corvette-zr1x"];
 for (const r of RIGS) r.more = MORE.indexOf(r.id) >= 0;
 export const RIG = Object.fromEntries(RIGS.map(r => [r.id, r]));
 RIG.batpod = POD;      // found by id (the engine sound check walks ENGINES), but never listed in the garage

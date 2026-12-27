@@ -1,4 +1,4 @@
-// node tests/town.mjs : Painted Gap (k30) in the real game, buildings and all.
+// node tests/town.mjs : Radiator Springs (k30) in the real game, buildings and all.
 //  1. A driver follows the orange line from the highway through town and up Rimrock Road to the rim: it must get there
 //     upright, without leaving the road, under all three arches.
 //  2. Two laps of Dry Lake Speedway, anticlockwise: a lap must be timed.

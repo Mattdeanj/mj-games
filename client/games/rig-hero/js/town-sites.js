@@ -1,8 +1,5 @@
-// Painted Gap's buildings and everything that stands about them (js/town.js lays the roads and the arches).
-// Every building here was designed for this game from the ordinary stock of an old highway town: a steel army hut, a
-// brick tire shop, a railcar diner with a canopy and pumps, a court of stucco wigwam cabins, a sandstone courthouse,
-// a sheriff's office with a fenced yard behind it, a closed picture house. The names and the signs are made up.
-// A building is boxes and cylinders in one mesh (`Kit`), walls with a tiling picture, and a painted front.
+// Radiator Springs, built from the supplied street and aerial views.
+// Site uses local X along a facade and local +Z toward its street.
 import * as THREE from "../vendor/three.module.min.js";
 import { Kit, rnd } from "./playground.js";
 import { cityCar, carPaint } from "./city-cars.js";
@@ -107,13 +104,301 @@ const stripes = (g, W, H) => { for (let i = 0; i < 13; i++) { g.fillStyle = i & 
 function lamp(S, lx, lz, toward) { S.cyl(0.07, 0.1, 5.2, lx, 2.6, lz, "#2f4a44", 8); S.box(0.08, 0.08, 1.3, lx, 5.15, lz + toward * 0.6, "#2f4a44"); S.post(lx, lz, 0.22); const [X, Z] = S.P(lx, lz + toward * 1.2); S.T.glows.push([X, S.y + 4.95, Z, 1, 0.82, 0.5, 8]); }
 
 // ---------------------------------------------------------------- the town
+// The cap and the tilted fins use world geometry, so the skyline has parallax from
+// the dirt oval and the rim. Vertical fluting runs continuously across the strata.
+function ornamentValley(T) {
+  const rand = rnd(660), uv = [], pos = [], rgb = [], idx = [];
+  const rock = (x,z,sx,sz,height,lean,layers,n,colors) => {
+    const ribs = Array.from({length:n},()=>rand()-.5);
+    for (let j=0;j<layers.length;j++) {
+      const [h,r] = layers[j], y = h*height;
+      for (let i=0;i<n;i++) {
+        const a = i*2*Math.PI/n, rib = ribs[i], k = pos.length/3;
+        const radius = r*(1+.038*Math.cos(5*a)+.03*Math.sin(9*a)+.145*rib+(rand()-.5)*.019);
+        const bend = Math.sin(3*a+y*.008)*height*.01;
+        pos.push(x+sx*radius*Math.cos(a),T.P.base+y+bend,z+sz*radius*Math.sin(a)+lean*y);
+        uv.push(i/n*3,h*height/186);
+        const c = new THREE.Color(colors[j%colors.length]).multiplyScalar(.94+rib*.73+rand()*.13);
+        rgb.push(c.r,c.g,c.b);
+        if(j) { const l = i+1===n ? k+1-n : k+1; idx.push(k-n,k,l,l,l-n,k-n); }
+      }
+    }
+  };
+  const sandstone = ["#a8583d","#cb7650","#a64c33","#da8758","#e1a06a","#b66240","#ce7350"];
+  rock(600,8,86,113,151,0,[[.24,.72],[.4,.88],[.49,.83],[.52,.71],[.59,.63],[.65,.63],[.67,.66],[.74,.66],[.762,.74],[.79,.76],[.8,.97],[.83,1],[.86,.98],[.89,.99],[.91,.92],[.92,.94],[.95,.84],[.97,.81],[1,.45],[1,0]],104,sandstone);
+  const layers = [[-.3,1.25],[.09,1.2],[.18,1.08],[.3,1],[.53,.96],[.7,.9],[.81,.83],[.9,.76],[.94,.72],[.968,.74],[1,.6],[1,0]];
+  for(let i=-6;i<=5;i++){
+    const h = 288+rand()*206, z=i*163-165+rand()*64;
+    rock(1380+rand()*220,z,95,52+rand()*55,h,.48+rand()*.32,layers,44,
+      ["#854537","#975345","#b66549","#a85a42","#ae604d","#bf7557","#b76951","#d78c67","#efad75","#d89168","#be7056","#eba87a"]);
+    rock(1190+rand()*80,z+31,140,161,125+rand()*83,.02,
+      [[-.54,1.4],[.28,1.28],[.4,1],[.49,.89],[.52,.86],[.61,.84],[.74,.83],[.77,.84],[.86,.8],[.92,.81],[.94,.78],[1,.67],[1,0]],48,sandstone);
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
+  geo.setAttribute("color",new THREE.Float32BufferAttribute(rgb,3));
+  geo.setIndex(idx); geo.computeVertexNormals();
+  // One repeating erosion map across the entire skyline, with horizontal
+  // bedding and narrow vertical cracks.
+  const stone=canvas(512,512), ctx=stone.getContext("2d"), noise=rnd(1931);
+  ctx.fillStyle="#ededed";ctx.fillRect(0,0,512,512);
+  for(let j=0;j<1600;j++){
+    const vein=j<540;
+    ctx.fillStyle="rgba(61,29,25,"+noise()*.28+")";
+    ctx.fillRect(noise()*512,noise()*512,vein?noise()*4:noise()*94,vein?noise()*128:noise()*3);
+  }
+  for(let i=0;i<32000;i++){
+    ctx.fillStyle=i%2?"#31171960":"#ffffff48";
+    ctx.fillRect(noise()*512,noise()*512,2,2);
+  }
+  const map=T._tex(new THREE.CanvasTexture(stone));
+  map.wrapS=map.wrapT=THREE.RepeatWrapping;
+  geo.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));
+  T.group.add(new THREE.Mesh(geo,T._mat(new THREE.MeshStandardMaterial({map,vertexColors:true,roughness:1}))));
+  // Whitewashed stones on the sloping face.
+  const hill = new Site(T,0,0);
+  ["11110001111","10001010000","10001010000","11110001110","10100000001","10010000001","10001011110"].forEach((line,j)=>{
+    for(let i=0;i<line.length;i++) if(line[i]==="1") for(let k=0;k<4;k++){
+      const z=8+(i-5)*4+(k%2)*1.9, x=502-j*4.8-Math.floor(k/2)*2.3;
+      hill.geo(new THREE.DodecahedronGeometry(1.96),x,T.w.height(x,z)-hill.y+.47,z,"#f3dec1",rand());
+    }
+  });
+  hill.done();
+}
+
+const cream="#f7e3b6", teal="#258c95", red="#ba3c31", iron="#393639";
+function mainStreet(T, G) {
+  ornamentValley(T);
+  const circle = (S,r,x,y,z,c,ry=0) => S.geo(new THREE.CircleGeometry(r,40),x,y,z,c,ry);
+  const rim = (S,r,x,y,z,c,ry=0,t=.08) => S.geo(new THREE.TorusGeometry(r,t,6,40),x,y,z,c,ry);
+  const label = (S,w,h,x,y,z,ry,name,color,font=SLAB) => S.neon(w,h,x,y,z,ry,(g,W,H)=>{
+    word(g,name,W/2,H*.52,H*.72,color,{font,max:W*.94,stroke:"#492e32",lw:H*.055,glow:color});
+  });
+  // Westbound-facing signs. Local +x points south and local +z points up the road.
+  const west=(x,z)=>new Site(T,x,z,-Math.PI/2);
+  const pump=(S,x,z,c)=>{
+    S.box(.72,1.75,.64,x,.93,z,c); S.box(.63,.67,.67,x,1.38,z,cream);
+    S.box(.49,.26,.7,x,1.46,z,iron); S.cyl(.4,.4,.11,x,1.85,z,c,16);
+    S.geo(new THREE.SphereGeometry(.28,12,8),x,2.16,z,cream);
+    S.geo(new THREE.TorusGeometry(.31,.038,5,16).scale(.56,2.1,1),x+.46,.94,z,iron);
+    S.post(x,z,.42);
+  };
+  // Flo's round diner, cooling fins and two drive-in islands.
+  {
+    const S=new Site(T,G.diner.x,36,Math.PI);
+    S.cyl(8,8,4.6,0,2.3,0,"#406069",48); S.post(0,0,8);
+    for(const [r,h,y,c] of [[8.1,1.15,.6,teal],[8.25,.16,1.2,cream],[8.4,.2,4,cream],[9,.3,4.3,red],[9.3,.14,4.55,cream],[9.1,.25,4.75,teal],[8.3,.18,5,cream],[6.2,.35,5.4,iron]]) S.cyl(r,r,h,0,y,0,c,48);
+    for(let j=0;j<36;j++){const a=j*Math.PI/18;S.box(.12,2.85,.18,8*Math.sin(a),2.6,8*Math.cos(a),cream,a);}
+    S.cyl(2.7,8.55,1.28,0,5.62,0,"#c49870",48); S.cyl(2.94,2.94,.34,0,6.33,0,red,32);
+    label(S,9,1.85,0,2,8.11,0,"Flo’s V8 Café","#fff1ba",SCRIPT);
+    for(const z of [13,20]){
+      S.box(32,.34,4.6,0,4.29,z,teal); S.box(32.25,.13,4.77,0,4.51,z,cream);
+      S.box(32,.105,4.69,0,4.19,z,red);
+      for(const x of [-12,-4,4,12]){
+        S.cyl(.18,.31,4.21,x,2.1,z,cream,12); S.post(x,z);
+        S.box(3.7,.17,1.22,x,.09,z,"#c7baa3"); pump(S,x+1.15,z,red);
+      }
+    }
+    S.done();
+    const A=west(-16.8,10.2);
+    A.cyl(.105,.22,9.4,0,4.7,0,"#c48d59"); A.post(0,0);
+    for(const [w,h,z,c] of [[4.15,1.5,.02,cream],[4,1.38,.05,teal]]) A.geo(new THREE.CircleGeometry(1,48).scale(w,h,1),0,7.8,z,c);
+    for(const d of [-1,1]){
+      A.box(.28,7.65,.19,d*1.18,9.32,.12,"#b55858",0,0,-d*.315);
+      A.box(.09,7.64,.2,d*1.18,9.32,.16,cream,0,0,-d*.315);
+      label(A,2.86,1.52,d*2.31,7.04,.24,0,d<0?"Flo’s":"Café","#fff5bb",SCRIPT);
+    }
+    for(const [r,y] of [[.94,10.06],[.72,11.83]]){
+      rim(A,r,0,y,.14,"#c4454b",0,.17);rim(A,r,0,y,.31,cream,0,.055);
+    }
+    A.neon(5,8,0,5.55,.36,0,(g,W,H)=>{
+      g.strokeStyle="#ffd2bd";g.lineWidth=4;g.shadowColor="#ff357b";g.shadowBlur=13;
+      g.beginPath();g.moveTo(10,16);g.lineTo(W/2,H-12);g.lineTo(W-10,16);g.stroke();
+      for(const [r,y] of [[.94,10.06],[.72,11.83]]){g.beginPath();g.arc(W/2,H-(y-5.55)*48,r*48,0,Math.PI*2);g.stroke();}
+    }); A.done();
+  }
+  // The weatherboard welcome sign at the end of the forecourt.
+  {
+    const S=west(-29.3,10.2);
+    S.board(7.6,3.76,0,.67,0,-.12,(g,W,H)=>{
+      g.fillStyle="#85caca";g.fillRect(0,0,W,H);
+      for(let j=1;j<15;j++){g.fillStyle="#4d8489";g.fillRect(0,H*j/15,W,1);}
+      g.strokeStyle=cream;g.lineWidth=9;g.strokeRect(4,4,W-8,H-8);
+      word(g,"Welcome to",W*.28,H*.14,H*.145,"#432728",{font:SCRIPT,max:W*.46});
+      g.save();g.translate(W*.5,H*.5);g.transform(1,-.06,-.12,1,0,0);
+      for(const [name,y] of [["RADIATOR",-.115],["SPRINGS",.146]]){
+        for(const [off,col] of [[6,"#39192a"],[0,"#ffb438"]])word(g,name,0,H*y+off,H*.32,col,{max:W*.87,stroke:"#301b27",lw:5});
+      }
+      g.restore();word(g,"Gateway to Ornament Valley",W*.56,H*.888,H*.088,"#512f2b",{font:SCRIPT,max:W*.81});speckle(g,W,H,1300,.15);
+    },null,cream);
+    for(let i=-2;i<=2;i++)circle(S,.28,i*.81,.49,.13,[teal,red,cream,"#c9933d",teal][i+2]);
+    S.done();
+  }
+  // Luigi's tiled garage, canvas scallops and the leaning stack of whitewalls.
+  {
+    const S=new Site(T,G.tire.x,-12);
+    shop(S,{w:24,h:5.2,d:15,kind:"stucco",col:"#f8d98f",paint(g,W,H,p){
+      for(const x of [1,13]){
+        g.fillStyle=x===1?"#291e20":"#628671";g.fillRect(x*p,H-4.04*p,10*p,4.04*p);
+        if(x===13)for(let j=0;j<9;j++){g.fillStyle="#3a5141";g.fillRect(x*p,H-j*17,10*p,3);}
+      }
+      word(g,"CASA DELLA TIRES",6*p,1.38*p,1.08*p,red,{font:SLAB,max:10*p});
+      word(g,"PIRELLI",18*p,1.25*p,.92*p,"#94322b",{max:7*p});
+    }});
+    S.box(24.8,.67,13,0,6.44,-7,red);
+    for(let j=-32;j<=32;j++) S.cyl(.17,.17,12,j*.37,6.83,-6,"#a8432f",6,Math.PI/2);
+    for(const x of [-11.6,0,11.6]){
+      S.box(.67,7.13,.73,x,3.55,.29,cream);
+      rim(S,.49,x,7.72,.26,"#fff1d4",0,.19);
+    }
+    S.geo(new THREE.SphereGeometry(1,24,12).scale(5,2.3,3),-5.85,6,-2,"#ffd698");
+    label(S,8,1.77,-5.8,6.06,.54,0,"Luigi’s","#ff6b39",SCRIPT);
+    awning(S,10.8,4.27,"#548141","#658d47",-5.87,1.75);
+    for(let i=0;i<12;i++)circle(S,.46,-10.82+i*.9,3.67,1.8,"#548141");
+    for(let i=0;i<18;i++){
+      const x=-10.7-i*.124, y=.366+i*.683;
+      S.geo(new THREE.TorusGeometry(.765,.35,9,24),x,y,3.52,"#242021",0,Math.PI/2,0);
+      S.cyl(.9,.9,.42,x,y,3.52,"#282528",24);
+      if(i%3===0) S.cyl(1.112,1.112,.038,x,y,3.52,"#564c46",24);
+    }
+    S.post(-10.7,3.52,1.14);
+    for(let j=0;j<5;j++)for(let k=0;k<3+j%2;k++) tyre(S,2+j*1.56,.2+.38*k,1.35,.62);
+    S.done();
+  }
+  // Ramone's fluted rotunda and stepped Deco pylon.
+  {
+    const S=new Site(T,22,12,Math.PI), sand="#e4bd8c";
+    shop(S,{w:26,h:5.9,d:16,kind:"stucco",col:sand,paint(g,W,H,p){
+      for(let j=0;j<3;j++)pane(g,(1+j*8.25)*p,H-4.5*p,7.5*p,4.36*p,"#fbe4c0",[4,3]);
+      word(g,"HOUSE OF BODY ART",W/2,p,1.09*p,"#894025",{max:W-28});
+    }});
+    for(const x of [-12.6,-4.23,4.23,12.6]){
+      S.box(.84,7.74,1,x,3.87,.4,cream);
+      for(let i=-1;i<=1;i++)S.box(.067,7.57,.05,x+i*.22,3.8,.93,"#b98860");
+    }
+    for(const [r,h,y,c] of [[3.5,7.3,3.65,sand],[3.77,.25,5.37,teal],[3.6,.3,7.3,cream],[3.1,1.4,8,"#e2b471"],[2.7,1,9,cream],[2,.7,9.7,teal]]) S.cyl(r,r,h,6, y,-.15,c,36);
+    for(let i=0;i<=22;i++){const a=i*Math.PI/22;S.cyl(.053,.053,3,6+3.48*Math.cos(a),6.44,3.48*Math.sin(a)-.15,cream,6);}
+    S.box(2.3,11,2.3,6,14.25,0,"#f6ddab");
+    for(const d of [-1,1])S.box(.23,12,2.57,6+d*1.14,14,0,"#bd855e");
+    S.geo(new THREE.SphereGeometry(.82,16,10),6,20.67,0,"#f6d594");
+    for(const a of [0,Math.PI/2])S.neon(2.08,9.64,6+1.31*Math.sin(a),10.02,1.31*Math.cos(a),a,(g,W,H)=>{
+      [..."RAMONES"].forEach((l,i)=>word(g,l,W/2,H*(i+.5)/7,H/7,"#90ffd0",{stroke:"#196c56",glow:"#41efb0"}));
+    });
+    label(S,6.5,1.51,6,4.2,3.41,0,"Body Art","#acffc1",SCRIPT);
+    S.post(6,0,3.52);S.done();
+  }
+  // The broad ends face the crossroads. Wrap each shop around the corner.
+  for (const tires of [true,false]) {
+    const S=west(tires?9.96:8.96,tires?-19.5:20);
+    const paint=tires?"#f5d399":"#dbb488", trim=tires?"#638740":teal;
+    S.front(14.96,6.27,0,0,0,0,"stucco",paint,(g,W,H,p)=>{
+      for(let j=0;j<3;j++){
+        const x=(.53+4.83*j)*p;
+        pane(g,x,H-4.15*p,4.34*p,3.77*p,cream,[4,3]);
+        if(!tires){
+          g.fillStyle=["#bb3638","#ffb549","#ae3525"][j];
+          for(let k=0;k<6;k++){
+            g.beginPath();g.moveTo(x,H-1.2*p);g.quadraticCurveTo(x+2*p,H-(4-k*.39)*p,x+4*p,H-(2.9-k*.3)*p);g.lineTo(x+2*p,H-1.2*p);g.fill();
+          }
+        }
+      }
+      streaks(g,0,0,W,H,45);
+    });
+    for(const x of [-7.25,-2.42,2.42,7.25]){
+      S.box(.47,6.94,.52,x,3.47,.19,cream);
+      if(tires)rim(S,.45,x,7.52,.21,cream,0,.16);
+      else for(let i=-1;i<=1;i++) S.box(.05,6.8,.1,x+i*.14,3.4,.46,"#a17154");
+    }
+    S.box(14.5,1.43,.25,0,5.52,.19,cream);
+    for(const y of [4.84,6.21]) S.box(14.63,.095,.18,0,y,.33,trim);
+    if(tires){
+      S.geo(new THREE.SphereGeometry(1,32,12).scale(4,2.12,1.4),0,6,-.74,"#ffe2ab");
+      label(S,6,1.72,0,6.29,.74,0,"Luigi’s","#ff9966",SCRIPT);
+      label(S,12,1.39,0,4.81,.42,0,"CASA DELLA TIRES","#fff2af");
+      awning(S,14.2,4.6,"#48782f","#618d41");
+      for(let i=0;i<18;i++)circle(S,.397,-6.7+i*.79,3.97,2.09,trim);
+      for(let j=0;j<3;j++)for(let i=0;i<4;i++)tyre(S,4+j, .16+i*.3,1,.53);
+    }else{
+      label(S,12,1.71,0,4.68,.43,0,"House of Body Art","#94ffd1",SCRIPT);
+      for(let j=-35;j<=35;j++)S.box(.09,.66,.34,j*.202,6.6,.08,cream);
+      S.box(15,.18,.56,0,6.99,.04,teal);
+    }
+    S.done();
+  }
+  // Cozy Cone court, seven cabins circling the office.
+  {
+    const S=new Site(T,G.motel.x,-14);
+    for(let i=0;i<7;i++){
+      const a=(i-3)*.435,x=33*Math.sin(a),z=-33*Math.cos(a),orange="#ef6221";
+      S.box(9.25,.45,9.25,x,.24,z,orange,a);
+      for(const [lo,hi,c] of [[0,5,orange],[5,6,cream],[6,8,orange],[8,8.8,cream],[8.8,12,orange]])
+        S.cyl(4.36-hi*.324,4.36-lo*.324,hi-lo,x,.41+(lo+hi)/2,z,c,28);
+      S.cyl(.58,.61,.41,x,12.55,z,orange,18);
+      S.cyl(.42,.42,.07,x,12.77,z,iron,18);
+      S.post(x,z,4.6);
+      const X=x+3.93*Math.sin(a),Z=z+3.93*Math.cos(a);
+      S.box(2.37,3,.94,X,1.75,Z,cream,a);
+      S.box(1.9,2.64,.98,X,1.7,Z,teal,a);
+      S.face(1,.8,X+.5*Math.sin(a),2,Z+.5*Math.cos(a),a,(g,W,H)=>word(g,String(i+1),W/2,H/2,H*.86,cream),{clear:true});
+    }
+    S.block(10,3.3,6,0,0,-6,"stucco",cream); S.wall(0,-6,5,3);
+    S.box(11,.46,7,0,3.45,-6,"#e85e25");
+    S.box(9,2.25,.08,0,1.63,-2.95,"#35666a");
+    S.cyl(.15,.22,8,9,4,0,iron); S.post(9,0);
+    S.box(9,4,.52,9,7.37,0,"#84402e");
+    label(S,8.86,2.12,9,7.23,.3,0,"COZY CONE","#ffb346");
+    label(S,7.7,1.67,9,5.56,.3,0,"M O T E L","#a9ffed");
+    S.neon(5.5,1.2,9,4.1,0,0,(g,W,H)=>word(g,"VACANCY",W/2,H/2,H*.8,"#ff6337",{glow:red,max:W}),"stutter");
+    S.done();
+  }
+  // The station closes the view down Route 66. The bronze founder stands on a fountain.
+  {
+    const S=west(G.court.x,0);
+    S.block(36,10.7,16,0,0,-8,"brick","#a54e36");S.wall(0,-8,18,8);
+    S.front(36,10.7,0,0,.04,0,"brick","#a54e36",(g,W,H,p)=>{
+      for(const sx of [-1,1]) for(const dx of [7,11,15]){
+        pane(g,W/2+(sx*dx-1.3)*p,1.85*p,2.6*p,3*p,cream,[2,3]);
+        pane(g,W/2+(sx*dx-1.6)*p,6.64*p,3.2*p,4*p,"#d69972",[3,2]);
+      }
+      g.fillStyle="#211e24";g.fillRect(W/2-4*p,H-4.8*p,8*p,4.8*p);
+    });
+    S.box(37,.45,17,0,10.86,-8,cream);
+    S.box(36,.38,.48,0,5.39,.2,"#ddad82");
+    for(const x of [-17,-13,-9,-5,5,9,13,17]) S.box(.48,10.71,.5,x,5.35,.17,"#bb6d4d");
+    S.cyl(4.8,4.8,1.65,0,10,.22,"#9d4c37",40,Math.PI/2);
+    circle(S,3.28,0,9.6,1.08,"#304e60");rim(S,3.25,0,9.6,1.11,cream,0,.28);
+    for(let i=0;i<12;i++)S.box(.08,6.45,.09,0,9.6,1.13,"#d9ae79",0,0,i*Math.PI/12);
+    S.box(11,.45,4,0,5.46,1.8,"#d9af83");label(S,10,1.1,0,4.51,3.86,0,"RADIATOR SPRINGS","#ffeaa7");
+    S.cyl(3.49,3.62,.65,0,.325,14,"#b58264",24);S.cyl(3.25,3.25,.07,0,.67,14,teal,24);S.post(0,14,3.6);
+    S.cyl(1.36,1.9,1.85,0,1.49,14,"#cca484",12);
+    const bronze="#886635";
+    S.box(2.66,1.09,4.53,0,3.54,14,bronze);S.box(2.8,1.51,2.28,0,4.68,13.13,bronze);
+    S.box(2.59,1.14,2.38,0,4.76,13.13,"#473523");S.box(3.34,.32,2.94,0,5.6,13.13,bronze);
+    for(const d of [-1,1]){
+      for(const z of [12.62,15.46])S.cyl(.84,.84,.42,d*1.33,3.12,z,bronze,20,0,Math.PI/2);
+      circle(S,.34,d*1.17,4.09,16.31,"#e0bc73");rim(S,.36,d*1.17,4.09,16.34,bronze);
+      lamp(S,d*9,8,0);
+    }
+    for(let j=-4;j<=4;j++)S.box(.08,1.25,.11,j*.18,3.63,16.32,"#dcb670");
+    S.done();
+  }
+  // Slender poplars and small cottonwoods against the rock shelf.
+  const trees = new Site(T,0,0);
+  for(const [x,z] of [[-58,-28],[-42,-23],[-56,47],[-17,44],[5,-38],[45,32],[78,-24],[97,-23],[108,-30],[143,24],[148,-24],[169,-18],[177,3],[185,-32],[163,-8],[91,-45],[84,24],[52,-26],[34,-29],[16,-33],[25,33],[49,28],[117,-28],[123,24],[137,-25],[154,22],[145,-33],[125,29],[180,-24],[192,9],[-78,28]]){
+    const h=10+R()*9;
+    trees.cyl(.17,.46,h*.59,x,h*.295,z,"#594533");trees.post(x,z,.45);
+    for(let i=0;i<7;i++)trees.geo(new THREE.IcosahedronGeometry(1,1).scale(1.38+R(),h*.22,1.42+R()),x+R()*1.55-.78,h*(.31+i*.093),z+R()*1.6-.8,["#435230","#677133","#737740"][i%3]);
+  }
+  trees.done();
+}
+
 export function buildSites(T) {
   const P = T.P, G = P.sites, tiles = new Map(), wmats = new Map(), N = -11.6, So = 11.6;
   T.wallTile = (kind, col) => { const k = kind + col; let c = tiles.get(k); if (!c) { c = canvas(TPX, TPX); WALLS[kind](c.getContext("2d"), col); tiles.set(k, c); } return c; };
   T.wallMat = (kind, col) => { const k = kind + col; let m = wmats.get(k); if (!m) { const t = T._tex(new THREE.CanvasTexture(T.wallTile(kind, col))); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; m = T._mat(new THREE.MeshStandardMaterial({ map: t, roughness: 0.92 })); wmats.set(k, m); } return m; };
   const north = x => new Site(T, x, N, 0), south = x => new Site(T, x, So, Math.PI);
 
-  // ---- Dog Tag Surplus: a steel army hut set back from the street, its yard full of what the army left behind
+  // ---- Sarge’s Surplus: a steel army hut set back from the street, its yard full of what the army left behind
   { const S = south(G.surplus.x), r = 7, len = 24, z0 = -13, olive = "#5d6a45";
     const K = S.K, RIBS = 48, ARC = 16;
     for (let j = 0; j < RIBS; j++) for (let i = 0; i < ARC; i++) {      // the roof, rib by rib, light and dark
@@ -127,10 +412,10 @@ export function buildSites(T) {
       g.fillStyle = "rgba(190,160,110,.25)"; g.fillRect(W / 2 - 1.6 * px, H - 1.5 * px, 1.1 * px, 1.5 * px); g.fillRect(W / 2 + 0.2 * px, H - 2.1 * px, 1.5 * px, 2.1 * px);
       for (const sd of [-1, 1]) { g.fillStyle = shade(olive, 0.7); g.fillRect(W / 2 + sd * 3.4 * px - 1.15 * px, H - 3.5 * px, 2.3 * px, 3.5 * px); g.strokeStyle = "rgba(0,0,0,.4)"; g.lineWidth = 2; g.strokeRect(W / 2 + sd * 3.4 * px - 1.15 * px, H - 3.5 * px, 2.3 * px, 3.5 * px); }
       g.fillStyle = "#e8e2cf"; g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = (i & 1 ? 0.3 : 0.75) * px; g.lineTo(W / 2 + Math.cos(a) * rr, H - 5.4 * px + Math.sin(a) * rr); } g.fill();
-      word(g, "DOG TAG SURPLUS", W / 2, H - 4.15 * px, 0.62 * px, "#e8e2cf", { font: SLAB, max: 8.5 * px }); streaks(g, 0, 0, W, H, 26);
+      word(g, "SARGE’S SURPLUS", W / 2, H - 4.15 * px, 0.62 * px, "#e8e2cf", { font: SLAB, max: 8.5 * px }); streaks(g, 0, 0, W, H, 26);
     }, { geo: (() => { const q = new THREE.CircleGeometry(r, 24, 0, Math.PI), uv = q.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, (uv.getY(i) - 0.5) * 2); return q; })(), px: 44 });
     S.wall(0, z0 - len / 2, r - 0.3, len / 2);
-    S.board(7.5, 2.2, -19, 2.6, -2.5, 0, (g, W, H, px) => { g.fillStyle = "#4c5738"; g.fillRect(0, 0, W, H); g.strokeStyle = "#e8e2cf"; g.lineWidth = 4; g.strokeRect(6, 6, W - 12, H - 12); word(g, "DOG TAG SURPLUS", W / 2, H * 0.34, 0.62 * px, "#e8e2cf", { font: SLAB, max: W - 30 }); word(g, "TENTS · TOOLS · BOOTS · JEEP PARTS", W / 2, H * 0.72, 0.32 * px, "#e3c55a", { max: W - 30 }); worn(g, 0, 0, W, H, 60, "rgba(76,87,56,.8)"); });
+    S.board(7.5, 2.2, -19, 2.6, -2.5, 0, (g, W, H, px) => { g.fillStyle = "#4c5738"; g.fillRect(0, 0, W, H); g.strokeStyle = "#e8e2cf"; g.lineWidth = 4; g.strokeRect(6, 6, W - 12, H - 12); word(g, "SARGE’S SURPLUS", W / 2, H * 0.34, 0.62 * px, "#e8e2cf", { font: SLAB, max: W - 30 }); word(g, "TENTS · TOOLS · BOOTS · JEEP PARTS", W / 2, H * 0.72, 0.32 * px, "#e3c55a", { max: W - 30 }); worn(g, 0, 0, W, H, 60, "rgba(76,87,56,.8)"); });
     // an army truck that has not moved in years, crates, drums, jerry cans
     { const tx = 14, tz = -6, o = "#4f5a3a"; S.box(2.3, 0.3, 6.4, tx, 1.0, tz, "#2c2f26"); S.box(2.0, 1.0, 1.9, tx, 1.65, tz + 2.3, o); S.box(2.2, 1.5, 1.6, tx, 1.9, tz + 0.5, o); S.box(1.9, 0.6, 0.06, tx, 2.2, tz + 1.32, "#1c2327"); S.box(2.4, 0.9, 3.4, tx, 1.6, tz - 2.0, o);
       S.geo(new THREE.CylinderGeometry(1.2, 1.2, 3.3, 12, 1, false, 0, Math.PI), tx, 2.05, tz - 2.0, "#8a8566", Math.PI / 2, 0, Math.PI / 2);
@@ -156,21 +441,8 @@ export function buildSites(T) {
     for (const sd of [1, -1]) S.neon(1.5, 6.4, sd * 0.02, 5.1, 0.6 + sd * 0.27, sd > 0 ? 0 : Math.PI, (g, W, H, px) => { ["R", "I", "O"].forEach((c, i) => word(g, c, W / 2, H * (0.2 + i * 0.3), 1.5 * px, "#ffe9c4", { font: SLAB, glow: "#ff7a3a" })); });
     S.done(); }
 
-  // ---- Lug Nut Tire Co.: brick, two bays, and a whitewall the size of a room on the roof
-  { const S = north(G.tire.x), w = 22, h = 5, red = "#9a5440";
-    shop(S, { w, d: 13, h, kind: "brick", col: red, paint(g, W, H, px) {
-      g.fillStyle = "#efe6cf"; g.fillRect(0, 0.15 * px, W, 1.25 * px); word(g, "LUG NUT TIRE CO.", W / 2, 0.8 * px, 0.95 * px, "#1d1a17", { max: W - 2 * px, font: SLAB }); worn(g, 0, 0.15 * px, W, 1.25 * px, 80, "rgba(154,84,64,.6)");
-      for (const bx of [-7.6, -3.2]) { const x = W / 2 + bx * px; g.fillStyle = "#0f0e0d"; g.fillRect(x - 1.9 * px, H - 3.7 * px, 3.8 * px, 3.7 * px); g.fillStyle = "#39312a"; g.fillRect(x - 1.9 * px, H - 3.7 * px, 3.8 * px, 0.5 * px); g.fillStyle = "rgba(120,110,95,.5)"; g.fillRect(x - 0.9 * px, H - 1.5 * px, 1.8 * px, 0.12 * px); g.fillRect(x - 0.08 * px, H - 1.5 * px, 0.16 * px, 1.5 * px); for (let k = 0; k < 4; k++) { g.strokeStyle = "rgba(90,84,74,.8)"; g.lineWidth = 0.13 * px; g.beginPath(); g.arc(x + 1.3 * px, H - (0.4 + k * 0.42) * px, 0.26 * px, 0, 7); g.stroke(); } }
-      door(g, W / 2 + 2.2 * px, H - 2.2 * px, 1.0 * px, 2.2 * px, "#2f4a44"); pane(g, W / 2 + 4.0 * px, H - 2.5 * px, 5.2 * px, 1.6 * px, "#efe6cf", [3, 1]);
-      word(g, "RETREADS · TUBES · FLATS FIXED 50¢", W / 2 + 6.6 * px, H - 3.2 * px, 0.34 * px, "#efe6cf", { max: 7.4 * px }); streaks(g, 0, 1.4 * px, W, H, 20); } });
-    // the whitewall on the roof, on a steel stand
-    const ty = h + 1.1 + 2.75; S.geo(new THREE.TorusGeometry(2.0, 0.78, 12, 30), 0, ty, -2.2, "#1a1a1c"); S.geo(new THREE.TorusGeometry(2.0, 0.42, 6, 30).scale(1, 1, 0.3), 0, ty, -1.52, "#ece6d6"); S.geo(new THREE.TorusGeometry(2.0, 0.42, 6, 30).scale(1, 1, 0.3), 0, ty, -2.88, "#ece6d6"); S.geo(new THREE.CylinderGeometry(1.25, 1.25, 0.9, 20), 0, ty, -2.2, "#b3312b", 0, Math.PI / 2); S.geo(new THREE.CylinderGeometry(0.4, 0.4, 1.0, 12), 0, ty, -2.2, "#cfd2d4", 0, Math.PI / 2);
-    for (const sd of [-1, 1]) { S.box(0.14, 2.2, 0.14, sd * 1.6, h + 1.1 + 0.3, -2.2, "#3a3a3c", 0, 0, sd * 0.5); }
-    for (const [sx, sz, n] of [[-10.2, 1.1, 5], [-9.3, 1.3, 3], [9.8, 1.0, 4], [10.6, 1.4, 6], [0.6, 0.9, 4]]) { for (let k = 0; k < n; k++) tyre(S, sx + (R() - 0.5) * 0.08, 0.11 + k * 0.215, sz + (R() - 0.5) * 0.08); S.post(sx, sz, 0.4); }
-    S.box(3.2, 0.06, 0.5, 6.2, 0.95, 0.9, "#3a3a3c"); for (const sd of [-1, 1]) S.box(0.06, 0.95, 0.5, 6.2 + sd * 1.6, 0.47, 0.9, "#3a3a3c"); for (let k = 0; k < 6; k++) tyre(S, 5 + k * 0.48, 1.32, 0.9, 0.36, false, Math.PI / 2); S.wall(6.2, 0.9, 1.7, 0.4, 2);
-    S.done(); }
-
-  // ---- Painted Gap Trading Post: adobe, with roof beams poking through and a porch of peeled logs
+  mainStreet(T,G);
+  // ---- Radiator Springs Trading Post: adobe, with roof beams poking through and a porch of peeled logs
   { const S = south(G.trading.x), w = 19, h = 4.3, mud = "#c58d63";
     shop(S, { w, d: 12, h, par: 0.7, kind: "adobe", col: mud, paint(g, W, H, px) {
       door(g, W / 2 - 0.6 * px, H - 2.25 * px, 1.2 * px, 2.25 * px, "#2f9a94"); for (const bx of [-6, -3, 3.2, 6.2]) pane(g, W / 2 + bx * px - 0.85 * px, H - 2.4 * px, 1.7 * px, 1.4 * px, "#2f9a94", [2, 2]);
@@ -179,13 +451,13 @@ export function buildSites(T) {
     for (let k = 0; k < 10; k++) S.cyl(0.13, 0.13, 0.9, -8.1 + k * 1.8, h - 0.1, 0.3, "#6b4a2e", 8, Math.PI / 2);
     S.box(w - 1, 0.16, 2.6, 0, 3.0, 1.3, "#7a5a3c"); for (let k = 0; k < 14; k++) S.cyl(0.05, 0.05, 2.7, -8.4 + k * 1.3, 3.12, 1.3, "#8a6a48", 6, Math.PI / 2); for (const px of [-8.6, -4.3, 0, 4.3, 8.6]) { S.cyl(0.13, 0.15, 3.0, px, 1.5, 2.4, "#8a6a48", 8); S.post(px, 2.4, 0.22); }
     for (const px of [-1.5, 1.5]) for (let k = 0; k < 5; k++) S.geo(new THREE.SphereGeometry(0.11, 6, 5), px, 2.6 - k * 0.16, 0.3, "#a3241c");
-    S.box(9, 1.3, 0.14, 0, h + 0.7 + 0.75, -0.5, "#3a3026"); S.face(8.8, 1.2, 0, h + 0.8, -0.42, 0, (g, W, H, px) => { g.fillStyle = "#efe2c4"; g.fillRect(0, 0, W, H); g.strokeStyle = "#2f6f6a"; g.lineWidth = 5; g.strokeRect(5, 5, W - 10, H - 10); word(g, "PAINTED GAP TRADING POST", W / 2, H * 0.4, 0.5 * px, "#a3241c", { font: SLAB, max: W - 30 }); word(g, "RUGS · SILVER · POTTERY · COLD POP", W / 2, H * 0.78, 0.25 * px, "#2f6f6a", { max: W - 30 }); });
+    S.box(9, 1.3, 0.14, 0, h + 0.7 + 0.75, -0.5, "#3a3026"); S.face(8.8, 1.2, 0, h + 0.8, -0.42, 0, (g, W, H, px) => { g.fillStyle = "#efe2c4"; g.fillRect(0, 0, W, H); g.strokeStyle = "#2f6f6a"; g.lineWidth = 5; g.strokeRect(5, 5, W - 10, H - 10); word(g, "RADIATOR SPRINGS TRADING POST", W / 2, H * 0.4, 0.5 * px, "#a3241c", { font: SLAB, max: W - 30 }); word(g, "RUGS · SILVER · POTTERY · COLD POP", W / 2, H * 0.78, 0.25 * px, "#2f6f6a", { max: W - 30 }); });
     S.done(); }
 
-  // ---- Gap Mercantile: a false front of yellow boards, a porch over the pavement
+  // ---- Valley Mercantile: a false front of yellow boards, a porch over the pavement
   { const S = north(G.store.x), w = 15, h = 6.6, yel = "#d9c07a";
     shop(S, { w, d: 15, h, par: 1.9, kind: "boards", col: yel, trim: "#7a2a26", paint(g, W, H, px) {
-      g.fillStyle = "#7a2a26"; g.fillRect(0, 0, W, 0.22 * px); g.fillRect(0, 1.9 * px, W, 0.18 * px); word(g, "GAP MERCANTILE", W / 2, 0.95 * px, 1.05 * px, "#7a2a26", { font: SLAB, max: W - 1.4 * px }); word(g, "GROCERIES · HARDWARE · ICE · EST. 1926", W / 2, 1.62 * px, 0.3 * px, "#3a3026", { max: W - 1.4 * px });
+      g.fillStyle = "#7a2a26"; g.fillRect(0, 0, W, 0.22 * px); g.fillRect(0, 1.9 * px, W, 0.18 * px); word(g, "VALLEY MERCANTILE", W / 2, 0.95 * px, 1.05 * px, "#7a2a26", { font: SLAB, max: W - 1.4 * px }); word(g, "GROCERIES · HARDWARE · ICE · EST. 1926", W / 2, 1.62 * px, 0.3 * px, "#3a3026", { max: W - 1.4 * px });
       for (const bx of [-4.4, 0, 4.4]) pane(g, W / 2 + bx * px - 0.7 * px, 2.7 * px, 1.4 * px, 1.9 * px, "#efe6cf", [2, 2]);
       pane(g, W / 2 - 6.4 * px, H - 2.7 * px, 4.4 * px, 1.9 * px, "#7a2a26", [2, 1]); pane(g, W / 2 + 2.0 * px, H - 2.7 * px, 4.4 * px, 1.9 * px, "#7a2a26", [2, 1]); door(g, W / 2 - 1.0 * px, H - 2.3 * px, 0.95 * px, 2.3 * px, "#7a2a26"); door(g, W / 2 + 0.05 * px, H - 2.3 * px, 0.95 * px, 2.3 * px, "#7a2a26");
       streaks(g, 0, 2 * px, W, H, 16); } });
@@ -193,34 +465,10 @@ export function buildSites(T) {
     S.box(1.6, 0.45, 0.5, -4.6, 0.33, 0.9, "#7a5a3c"); S.box(1.6, 0.06, 0.6, -4.6, 0.58, 0.9, "#8a6a48"); drum(S, 6.2, 0.8, "#7a5a3c", 0.8);
     S.done(); }
 
-  // ---- Gap County Courthouse: red sandstone, white columns, a clock under a copper roof, set back on its square
-  { const S = new Site(T, G.court.x, 43, Math.PI), w = 30, h = 9, d = 16, stone = "#b8795a";
-    S.block(w, h, d, 0, 0, -d / 2, "stone", stone); S.box(w + 0.8, 0.5, d + 0.8, 0, h + 0.25, -d / 2, "#e9e2cf"); S.box(w - 1, 0.3, d - 1, 0, h + 0.6, -d / 2, "#57524a");
-    S.front(w, h, 0, 0, 0.03, 0, "stone", stone, (g, W, H, px) => {
-      for (const fl of [0, 1]) for (const bx of [-12.4, -9.4, -6.4, 6.4, 9.4, 12.4]) pane(g, W / 2 + bx * px - 0.75 * px, H - (fl ? 7.9 : 3.4) * px, 1.5 * px, 2.5 * px, "#e9e2cf", [2, 3]);
-      g.fillStyle = "#e9e2cf"; g.fillRect(W / 2 - 5 * px, H - 5.0 * px, 10 * px, 0.9 * px); word(g, "GAP COUNTY COURTHOUSE", W / 2, H - 4.55 * px, 0.6 * px, "#3a3026", { font: SLAB, max: 9.4 * px });
-      for (const bx of [-2.6, 2.6]) pane(g, W / 2 + bx * px - 0.7 * px, H - 8.0 * px, 1.4 * px, 2.4 * px, "#e9e2cf", [2, 3]); pane(g, W / 2 - 0.9 * px, H - 8.2 * px, 1.8 * px, 2.7 * px, "#e9e2cf", [2, 3]);
-      door(g, W / 2 - 1.3 * px, H - 3.2 * px, 1.25 * px, 3.2 * px, "#4a3422"); door(g, W / 2 + 0.05 * px, H - 3.2 * px, 1.25 * px, 3.2 * px, "#4a3422"); streaks(g, 0, 0, W, H, 18); });
-    // the portico: steps, four columns, a pediment
-    for (let k = 0; k < 4; k++) S.box(12 - k * 0.5, 0.22, 4.4 - k * 0.6, 0, 0.11 + k * 0.22, 2.2 - k * 0.3, "#d6cfbd");
-    for (const px of [-4.5, -1.5, 1.5, 4.5]) { S.cyl(0.42, 0.48, 6.6, px, 0.88 + 3.3, 3.2, "#efe9da", 14); S.box(1.2, 0.3, 1.2, px, 0.88 + 6.75, 3.2, "#efe9da"); S.post(px, 3.2, 0.6); }
-    S.box(11.4, 0.7, 4.2, 0, 8.3, 2.0, "#efe9da");
-    { const sh = new THREE.Shape(); sh.moveTo(-5.9, 0); sh.lineTo(5.9, 0); sh.lineTo(0, 2.3); sh.closePath(); S.geo(new THREE.ExtrudeGeometry(sh, { depth: 4.2, bevelEnabled: false }), 0, 8.65, -0.1, "#efe9da"); }
-    S.face(3, 1.2, 0, 8.9, 4.13, 0, (g, W, H, px) => { g.clearRect(0, 0, W, H); word(g, "1911", W / 2, H / 2, 0.8 * px, "#8a8272", { font: SLAB }); }, { clear: true });
-    // the clock tower
-    S.block(5.4, 4.6, 5.4, 0, h + 0.6, -d / 2, "stone", stone); S.box(6.0, 0.3, 6.0, 0, h + 5.35, -d / 2, "#e9e2cf"); S.geo(new THREE.ConeGeometry(4.3, 4.0, 4), 0, h + 7.5, -d / 2, "#5f9a86", Math.PI / 4); S.cyl(0.05, 0.05, 2.2, 0, h + 10.4, -d / 2, "#d8c27a", 6);
-    for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2; S.face(3.2, 3.2, Math.sin(a) * 2.72, h + 1.3, -d / 2 + Math.cos(a) * 2.72, a, (g, W, H) => { g.clearRect(0, 0, W, H); g.fillStyle = "#f3ecd8"; g.beginPath(); g.arc(W / 2, H / 2, W * 0.46, 0, 7); g.fill(); g.strokeStyle = "#2c2620"; g.lineWidth = W * 0.035; g.stroke(); for (let i = 0; i < 12; i++) { const q = i * Math.PI / 6; g.beginPath(); g.moveTo(W / 2 + Math.sin(q) * W * 0.36, H / 2 - Math.cos(q) * W * 0.36); g.lineTo(W / 2 + Math.sin(q) * W * 0.42, H / 2 - Math.cos(q) * W * 0.42); g.stroke(); } g.lineCap = "round"; g.lineWidth = W * 0.045; g.beginPath(); g.moveTo(W / 2, H / 2); g.lineTo(W / 2 + W * 0.2, H / 2 - W * 0.12); g.stroke(); g.lineWidth = W * 0.03; g.beginPath(); g.moveTo(W / 2, H / 2); g.lineTo(W / 2 - W * 0.1, H / 2 - W * 0.33); g.stroke(); }, { clear: true, px: 48 }); }
-    S.wall(0, -d / 2, w / 2, d / 2); S.wall(0, 2.2, 6, 2.2, 1.4);
-    // the square: a walk up from the street, lamps, benches, the flag
-    S.box(3.4, 0.08, 27.5, 0, 0.04, 18.2, "#c9c2b0"); for (const sd of [-1, 1]) { lamp(S, sd * 3.2, 9, 0); lamp(S, sd * 3.2, 24, 0); S.box(2.0, 0.08, 0.5, sd * 4.6, 0.46, 15, "#6b4a2e"); S.box(2.0, 0.5, 0.08, sd * 4.6 + 0, 0.75, 15 + sd * 0 - 0.22, "#6b4a2e"); for (const e of [-0.85, 0.85]) S.box(0.08, 0.46, 0.5, sd * 4.6 + e, 0.23, 15, "#2f4a44"); S.post(sd * 4.6, 15, 0.9); }
-    flag(S, -9, 14, 11, stripes);
-    S.board(3.6, 1.0, 10, 0.5, 27, 0, (g, W, H, px) => { g.fillStyle = "#b8795a"; g.fillRect(0, 0, W, H); word(g, "GAP COUNTY", W / 2, H * 0.32, 0.36 * px, "#f3ecd8", { font: SLAB }); word(g, "COURTHOUSE SQUARE", W / 2, H * 0.72, 0.3 * px, "#f3ecd8", { max: W - 16 }); }, null, "#8a5a44");
-    S.done(); }
-
   // ---- The sheriff's office, and the impound yard behind it
   { const S = north(G.sheriff.x), w = 13, h = 4.2, cream = "#d8cdb2";
     shop(S, { w, d: 10, h, par: 0.8, kind: "block", col: cream, trim: "#3a4a5e", paint(g, W, H, px) {
-      g.fillStyle = "#3a4a5e"; g.fillRect(0, 0.25 * px, W, 1.05 * px); word(g, "SHERIFF", W / 2, 0.8 * px, 0.85 * px, "#e3c55a", { font: SLAB }); word(g, "GAP COUNTY", W / 2 + 4.4 * px, 0.8 * px, 0.32 * px, "#efe6cf", { max: 3 * px });
+      g.fillStyle = "#3a4a5e"; g.fillRect(0, 0.25 * px, W, 1.05 * px); word(g, "SHERIFF", W / 2, 0.8 * px, 0.85 * px, "#e3c55a", { font: SLAB }); word(g, "COUNTY", W / 2 + 4.4 * px, 0.8 * px, 0.32 * px, "#efe6cf", { max: 3 * px });
       g.fillStyle = "#e3c55a"; g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = (i & 1 ? 0.2 : 0.48) * px; g.lineTo(W / 2 - 4.4 * px + Math.cos(a) * rr, 0.8 * px + Math.sin(a) * rr); } g.fill();
       door(g, W / 2 - 0.55 * px, H - 2.2 * px, 1.1 * px, 2.2 * px, "#3a4a5e"); pane(g, W / 2 - 5.2 * px, H - 2.5 * px, 3.2 * px, 1.5 * px, "#3a4a5e", [2, 1]);
       pane(g, W / 2 + 2.4 * px, H - 2.5 * px, 2.4 * px, 1.4 * px, "#3a4a5e", [1, 1]); g.fillStyle = "#23262a"; for (let k = 1; k < 8; k++) g.fillRect(W / 2 + 2.4 * px + k * 0.3 * px - 2, H - 2.5 * px, 4, 1.4 * px);
@@ -239,7 +487,7 @@ export function buildSites(T) {
     };
     const [x0, x1, z0, z1] = L, g0 = -66, g1 = -57;
     run(x0, z0, x1, z0); run(x1, z0, x1, z1); run(x1, z1, x0, z1); run(x0, z1, x0, g1); run(x0, g0, x0, z0); run(x0, g0, x0 + 7.4, g0 - 4.4, true);      // the last is the gate, swung in
-    Y.board(4.4, 1.5, x0 - 0.6, 1.2, g1 + 4.2, -Math.PI / 2, (g, W, Hh, px) => { g.fillStyle = "#efe6cf"; g.fillRect(0, 0, W, Hh); g.strokeStyle = "#a3241c"; g.lineWidth = 5; g.strokeRect(5, 5, W - 10, Hh - 10); word(g, "GAP COUNTY IMPOUND", W / 2, Hh * 0.28, 0.36 * px, "#a3241c", { font: SLAB, max: W - 24 }); word(g, "VEHICLES HELD BY ORDER OF THE SHERIFF", W / 2, Hh * 0.56, 0.2 * px, "#1d1a17", { max: W - 24 }); word(g, "RELEASE FEE $15 · NO EXCEPTIONS", W / 2, Hh * 0.8, 0.2 * px, "#1d1a17", { max: W - 24 }); }, null, "#8a8272");
+    Y.board(4.4, 1.5, x0 - 0.6, 1.2, g1 + 4.2, -Math.PI / 2, (g, W, Hh, px) => { g.fillStyle = "#efe6cf"; g.fillRect(0, 0, W, Hh); g.strokeStyle = "#a3241c"; g.lineWidth = 5; g.strokeRect(5, 5, W - 10, Hh - 10); word(g, "COUNTY IMPOUND", W / 2, Hh * 0.28, 0.36 * px, "#a3241c", { font: SLAB, max: W - 24 }); word(g, "VEHICLES HELD BY ORDER OF THE SHERIFF", W / 2, Hh * 0.56, 0.2 * px, "#1d1a17", { max: W - 24 }); word(g, "RELEASE FEE $15 · NO EXCEPTIONS", W / 2, Hh * 0.8, 0.2 * px, "#1d1a17", { max: W - 24 }); }, null, "#8a8272");
     // a hut for whoever minds it, a lamp on a pole, tyres, a wheel clamp nobody collected
     Y.block(3, 2.6, 3, x1 - 4, 0, z1 - 4, "boards", "#d8cdb2"); Y.box(3.5, 0.14, 3.5, x1 - 4, 2.7, z1 - 4, "#6f6a5e", 0, 0.06); Y.face(1.4, 1.0, x1 - 5.52, 1.2, z1 - 4, -Math.PI / 2, (g, W, Hh) => pane(g, 3, 3, W - 6, Hh - 6, "#3a4a5e", [2, 1])); T.boxes.push([x1 - 4, z1 - 4, 1.6, 1.6, 6, 1, 0, Y.y + 4]);
     Y.cyl(0.09, 0.13, 9, x1 - 2, 4.5, z0 + 2, "#6a6e72", 8); Y.box(1.6, 0.3, 0.5, x1 - 2.6, 9, z0 + 2.4, "#e8e4d2", 0.7); Y.post(x1 - 2, z0 + 2, 0.3);
@@ -247,61 +495,8 @@ export function buildSites(T) {
     Y.box(0.5, 0.5, 0.16, 47.1, 0.34, -47.9, "#e3b320"); Y.box(0.9, 0.12, 0.12, 47.1, 0.2, -47.9, "#e3b320", 0, 0, 0.5);
     Y.done(); }
 
-  // ---- Blue Mesa Diner & Gas: a railcar diner in bands of steel and blue, a flat canopy over two pumps out front
-  { const S = north(G.diner.x), blue = "#2f8f9a", steel = "#c9ced2", len = 19, dz = -17.5, h = 3.3;
-    S.box(len, 0.5, 6.4, 0, 0.25, dz, "#57524a");
-    for (const [y, hh, col] of [[0.5, 1.0, steel], [1.5, 0.22, blue], [1.72, 1.25, steel], [2.97, 0.22, blue], [3.19, 0.6, steel]]) { S.box(len, hh, 6.2, 0, y + hh / 2, dz, col); for (const sd of [-1, 1]) S.cyl(3.1, 3.1, hh, sd * len / 2, y + hh / 2, dz, col, 20); }
-    S.box(len + 1.6, 0.16, 6.9, 0, 3.87, dz, "#eef0f1"); for (const sd of [-1, 1]) S.cyl(3.45, 3.45, 0.16, sd * len / 2, 3.87, dz, "#eef0f1", 20); S.box(len - 2, 0.34, 3.6, 0, 4.12, dz, "#aeb4b8");
-    S.face(len, 1.25, 0, 1.72, dz + 3.13, 0, (g, W, H, px) => { g.fillStyle = "#c9ced2"; g.fillRect(0, 0, W, H); for (let k = 0; k < 11; k++) { if (k === 5) continue; pane(g, (0.55 + k * 1.66) * px, 0.12 * px, 1.3 * px, 1.0 * px, "#eef0f1", [1, 1]); } });
-    S.face(1.4, 2.6, 0, 0.5, dz + 3.14, 0, (g, W, H, px) => { g.fillStyle = "#c9ced2"; g.fillRect(0, 0, W, H); door(g, 0.2 * px, 0.25 * px, 1.0 * px, 2.35 * px, blue); });
-    S.box(2.4, 0.22, 1.2, 0, 0.36, dz + 3.7, "#8a8272"); S.box(2.4, 0.22, 0.6, 0, 0.14, dz + 4.4, "#8a8272");
-    S.face(len - 1, 0.95, 0, 0.52, dz + 3.13, 0, (g, W, H, px) => { g.fillStyle = "#c9ced2"; g.fillRect(0, 0, W, H); for (let x = 0; x < W; x += 0.5 * px) { g.fillStyle = "rgba(0,0,0,.12)"; g.fillRect(x, 0, 2, H); } word(g, "BLUE MESA DINER", W / 2, H / 2, 0.62 * px, "#1d5a66", { font: SLAB, max: W * 0.6 }); });
-    // the roof sign, in neon
-    S.box(11, 1.9, 0.2, 0, 5.3, dz + 0.4, "#1d2a30"); for (const px of [-4, 4]) S.box(0.14, 1.0, 0.14, px, 4.6, dz + 0.3, "#3a3a3c");
-    S.neon(10.8, 1.8, 0, 4.4, dz + 0.52, 0, (g, W, H, px) => { word(g, "Blue Mesa", W * 0.3, H * 0.5, 1.15 * px, "#d6fbff", { font: SCRIPT, glow: "#2fd0e8", max: W * 0.5 }); word(g, "DINER", W * 0.76, H * 0.52, 1.25 * px, "#fff1d6", { font: SANS, glow: "#ff5a3a", max: W * 0.4 }); });
-    S.wall(0, dz, len / 2 + 3.1, 3.2);
-    // the canopy and the pump island
-    const cz = -5.2; S.box(13, 0.36, 7, 0, 4.5, cz, "#eef0f1"); S.box(13.1, 0.14, 7.1, 0, 4.46, cz, blue); S.box(13.1, 0.1, 7.1, 0, 4.66, cz, "#b3312b");
-    for (const sd of [-1, 1]) { S.cyl(0.2, 0.26, 4.4, sd * 3.4, 2.2, cz, "#eef0f1", 12); S.post(sd * 3.4, cz, 0.4); }
-    S.box(9.4, 0.18, 1.3, 0, 0.09, cz, "#b9b4a6");
-    for (const [px, col] of [[-1.3, "#b3312b"], [1.3, blue]]) { S.box(0.62, 1.55, 0.46, px, 0.95, cz, col); S.box(0.5, 0.4, 0.5, px, 1.42, cz, "#efe6cf"); S.cyl(0.25, 0.25, 0.12, px, 2.02, cz, "#fff7df", 14, Math.PI / 2); S.box(0.08, 0.3, 0.08, px, 1.86, cz, "#3a3a3c"); S.post(px, cz, 0.45); }
-    S.neon(12.6, 0.5, 0, 4.2, cz + 3.57, 0, (g, W, H, px) => { g.shadowColor = "#2fd0e8"; g.shadowBlur = 10; g.fillStyle = "#c8fbff"; g.fillRect(8, H / 2 - 3, W - 16, 6); });
-    // the sign by the road
-    S.cyl(0.2, 0.26, 9.5, 14.5, 4.75, -1.6, "#eef0f1", 10); S.post(14.5, -1.6, 0.4); S.box(3.4, 3.4, 0.3, 14.5, 9.6, -1.6, "#1d2a30"); S.box(3.0, 1.2, 0.3, 14.5, 7.0, -1.6, "#efe6cf");
-    for (const sd of [1, -1]) { S.neon(3.3, 3.3, 14.5, 7.95, -1.6 + sd * 0.17, sd > 0 ? 0 : Math.PI, (g, W, H, px) => { g.strokeStyle = "#c8fbff"; g.shadowColor = "#2fd0e8"; g.shadowBlur = 14; g.lineWidth = 6; g.beginPath(); g.arc(W / 2, H / 2, W * 0.44, 0, 7); g.stroke(); word(g, "GAS", W / 2, H * 0.36, 1.0 * px, "#fff1d6", { glow: "#ff5a3a" }); word(g, "EAT", W / 2, H * 0.7, 1.0 * px, "#fff1d6", { glow: "#ff5a3a" }); });
-      S.face(2.9, 1.1, 14.5, 6.45, -1.6 + sd * 0.16, sd > 0 ? 0 : Math.PI, (g, W, H, px) => { g.fillStyle = "#efe6cf"; g.fillRect(0, 0, W, H); word(g, "REGULAR 31⁹", W / 2, H * 0.3, 0.42 * px, "#1d1a17", { max: W - 10 }); word(g, "ETHYL 34⁹", W / 2, H * 0.72, 0.42 * px, "#a3241c", { max: W - 10 }); }); }
-    S.done(); }
-
-  // ---- Tumbleweed Motor Court: stucco wigwam cabins round a gravel court, the office and its sign by the street
-  { const S = south(G.motel.x), n = 7, rad = 33;
-    const wrap = (() => { const c = canvas(512, 256), g = c.getContext("2d"); g.fillStyle = "#efe6d2"; g.fillRect(0, 0, 512, 256); speckle(g, 512, 256, 2600, 0.07);
-      g.fillStyle = "#a3241c"; g.beginPath(); g.moveTo(0, 232); for (let k = 0; k <= 32; k++) g.lineTo(k * 16, k & 1 ? 206 : 232); g.lineTo(512, 256); g.lineTo(0, 256); g.fill(); g.fillRect(0, 0, 512, 34); g.fillStyle = "#2f6f6a"; g.fillRect(0, 34, 512, 7); g.fillRect(0, 196, 512, 6);
-      g.fillStyle = "#3a2a20"; g.fillRect(256 - 30, 150, 60, 106); g.fillStyle = "#2f9a94"; g.fillRect(256 - 23, 158, 46, 98); g.fillStyle = "#256f6a"; g.fillRect(256 - 16, 168, 32, 30); g.fillRect(256 - 16, 206, 32, 40);
-      for (const u of [128, 384]) { g.fillStyle = "#3a2a20"; g.beginPath(); g.moveTo(u, 120); g.lineTo(u + 22, 150); g.lineTo(u, 180); g.lineTo(u - 22, 150); g.fill(); g.fillStyle = "#5a7a88"; g.beginPath(); g.moveTo(u, 128); g.lineTo(u + 16, 150); g.lineTo(u, 172); g.lineTo(u - 16, 150); g.fill(); }
-      streaks(g, 0, 40, 512, 180, 22, "120,80,50"); const t = T._tex(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; })();
-    const cone = T._mat(new THREE.MeshStandardMaterial({ map: wrap, roughness: 0.95 }));
-    for (let k = 0; k < n; k++) {
-      const a = (22 + k * 136 / (n - 1)) * Math.PI / 180, lx = Math.cos(a) * rad, lz = -4 - Math.sin(a) * rad, [X, Z] = S.P(lx, lz), turn = Math.atan2(-lx, 12 - lz) + S.rot;      // each door looks at the middle of the court
-      const m = new THREE.Mesh(new THREE.ConeGeometry(3.7, 7.6, 18, 1, true), cone); m.position.set(X, S.y + 3.8, Z); m.rotation.y = turn + Math.PI; m.castShadow = m.receiveShadow = true; T.group.add(m);
-      for (let q = 0; q < 4; q++) S.cyl(0.035, 0.035, 1.9, lx, 7.9, lz, "#6b4a2e", 5, 0.26, 0, q * Math.PI / 2 + 0.4);
-      S.box(0.5, 0.36, 0.06, lx + Math.sin(turn - S.rot) * 3.9 + Math.cos(turn - S.rot) * 1.6, 0.6, lz + Math.cos(turn - S.rot) * 3.9 - Math.sin(turn - S.rot) * 1.6, "#efe6cf", turn - S.rot);
-      T.solid.push([X, Z, 3.5]);
-    }
-    // the office
-    const O = new Site(T, G.motel.x - 36, So, Math.PI);
-    shop(O, { w: 9, d: 8, h: 3.6, par: 0.7, kind: "stucco", col: "#efe6d2", trim: "#a3241c", paint(g, W, H, px) { g.fillStyle = "#a3241c"; g.beginPath(); g.moveTo(0, 0.9 * px); for (let k = 0; k <= 18; k++) g.lineTo(k * W / 18, (k & 1 ? 0.55 : 0.9) * px); g.lineTo(W, 0); g.lineTo(0, 0); g.fill(); word(g, "OFFICE", W / 2, 1.45 * px, 0.6 * px, "#a3241c", { font: SLAB }); door(g, W / 2 - 2.6 * px, H - 2.2 * px, 1.0 * px, 2.2 * px, "#2f9a94"); pane(g, W / 2 - 0.6 * px, H - 2.4 * px, 3.6 * px, 1.5 * px, "#2f9a94", [3, 1]); streaks(g, 0, 0, W, H, 10); } });
-    O.done();
-    // the sign: a board on a tall post, the name in script, VACANCY stuttering under it
-    const sx = -22, sz = -1.6; S.cyl(0.2, 0.28, 8.5, sx, 4.25, sz, "#2f6f6a", 10); S.post(sx, sz, 0.4); S.box(6.2, 3.6, 0.34, sx, 7.4, sz, "#1d2a30"); S.box(4.4, 0.9, 0.3, sx, 5.0, sz, "#1d2a30");
-    { const sh = new THREE.Shape(); sh.moveTo(0, 0.9); sh.lineTo(1.5, 0); sh.lineTo(0, -0.9); sh.lineTo(0, -0.4); sh.lineTo(-1.6, -0.4); sh.lineTo(-1.6, 0.4); sh.lineTo(0, 0.4); sh.closePath(); S.geo(new THREE.ExtrudeGeometry(sh, { depth: 0.3, bevelEnabled: false }), sx + 1.2, 10.1, sz - 0.15, "#e3b320", 0, 0, -0.5); }
-    for (const sd of [1, -1]) { const ry = sd > 0 ? 0 : Math.PI;
-      S.neon(6.0, 3.5, sx, 5.65, sz + sd * 0.19, ry, (g, W, H, px) => { word(g, "Tumbleweed", W / 2, H * 0.3, 1.3 * px, "#ffe9c4", { font: SCRIPT, glow: "#ff8a2a", max: W - 20 }); word(g, "MOTOR COURT", W / 2, H * 0.68, 0.7 * px, "#d6fbff", { glow: "#2fd0e8", max: W - 30 }); word(g, "TV · AIR COOLED · ICE", W / 2, H * 0.9, 0.3 * px, "#fff1d6", { glow: "#ffb04a", max: W - 30 }); }, "steady");
-      S.neon(4.2, 0.8, sx, 4.6, sz + sd * 0.17, ry, (g, W, H, px) => word(g, "VACANCY", W / 2, H / 2, 0.62 * px, "#ffd9d0", { glow: "#ff2a1a", max: W - 10 }), "stutter"); }
-    S.cyl(0.9, 0.9, 0.5, 0, 0.25, -14, "#b9b4a6", 14); S.geo(new THREE.IcosahedronGeometry(0.9, 1), 0, 1.0, -14, "#8a7a52"); S.post(0, -14, 1.1);
-    S.done(); }
-
   // ---- A garage that shut: block walls, two doors rolled down, the name gone to a ghost
-  { const S = north(G.garage.x), w = 18, h = 5;
+  { const S = south(G.garage.x), w = 18, h = 5;
     shop(S, { w, d: 12, h, par: 1.4, kind: "block", col: "#cfc7b4", trim: "#7a6a58", paint(g, W, H, px) {
       word(g, "GARAGE", W / 2, 0.95 * px, 1.2 * px, "rgba(60,80,100,.42)", { font: SLAB }); word(g, "WELDING · RADIATORS · TOWING", W / 2, 1.85 * px, 0.34 * px, "rgba(120,50,40,.4)", { max: W - 2 * px });
       for (const bx of [-5.4, -0.8]) { const x = W / 2 + bx * px; g.fillStyle = "#3a3026"; g.fillRect(x - 2.05 * px, H - 3.75 * px, 4.1 * px, 3.75 * px); for (let k = 0; k < 12; k++) { g.fillStyle = shade(bx < -2 ? "#8c5a3a" : "#8a8f8c", 0.85 + R() * 0.25); g.fillRect(x - 1.9 * px, H - 3.6 * px + k * 0.3 * px, 3.8 * px, 0.27 * px); } streaks(g, x - 1.9 * px, H - 3.6 * px, 3.8 * px, 3.6 * px, 10, "110,50,20"); }
@@ -309,20 +504,37 @@ export function buildSites(T) {
     S.box(0.6, 1.5, 0.45, -8, 0.75, 1.2, "#8c5a3a"); S.cyl(0.24, 0.24, 0.1, -8, 1.72, 1.2, "#cfc7b4", 12, Math.PI / 2); S.post(-8, 1.2, 0.45); for (let k = 0; k < 3; k++) tyre(S, 7.6, 0.11 + k * 0.215, 1.0); S.post(7.6, 1.0, 0.4);
     S.done(); }
 
-  // ---- Cactus Curios: yellow boards, red letters, and an arrow the height of a house stuck in the yard
-  { const S = south(G.curios.x), w = 16, h = 4.2;
-    shop(S, { w, d: 11, h, par: 1.6, kind: "boards", col: "#e3b93a", trim: "#a3241c", paint(g, W, H, px) {
-      word(g, "CACTUS CURIOS", W / 2, 0.9 * px, 1.1 * px, "#a3241c", { font: SLAB, max: W - px }); word(g, "MOCCASINS · AGATES · POSTCARDS · COLD DRINKS", W / 2, 1.72 * px, 0.3 * px, "#1d5a3a", { max: W - px });
+  // ---- Radiator Springs Curios and the porch pumps
+  { const S = new Site(T,G.curios.x,-13), w = 16, h = 4.2;
+    shop(S, { w, d: 11, h, par: 1.6, kind: "boards", col: "#b68d60", trim: "#a3241c", paint(g, W, H, px) {
+      word(g, "RADIATOR SPRINGS CURIOS", W / 2, 0.9 * px, 1.1 * px, "#a3241c", { font: SLAB, max: W - px }); word(g, "MOCCASINS · AGATES · POSTCARDS · COLD DRINKS", W / 2, 1.72 * px, 0.3 * px, "#1d5a3a", { max: W - px });
       door(g, W / 2 - 0.55 * px, H - 2.2 * px, 1.1 * px, 2.2 * px, "#1d5a3a"); pane(g, W / 2 - 6.6 * px, H - 2.5 * px, 4.6 * px, 1.6 * px, "#a3241c", [3, 1]); pane(g, W / 2 + 2.0 * px, H - 2.5 * px, 4.6 * px, 1.6 * px, "#a3241c", [3, 1]); streaks(g, 0, 2 * px, W, H, 12); } });
-    awning(S, 15, 3.6, "#a3241c", "#efe6cf");
-    { const ax = 12.5, az = 1.5; S.cyl(0.16, 0.2, 7.6, ax, 3.8, az, "#7a6a58", 10); S.box(4.2, 0.9, 0.3, ax - 0.6, 7.2, az, "#e3b320"); S.cyl(0, 1.15, 1.9, ax - 3.6, 7.2, az, "#a3241c", 4, 0, Math.PI / 2); for (const sd of [1, -1]) S.face(3.6, 0.7, ax - 0.5, 6.85, az + sd * 0.16, sd > 0 ? 0 : Math.PI, (g, W, H, px) => { g.fillStyle = "#e3b320"; g.fillRect(0, 0, W, H); word(g, "CURIOS", W / 2, H / 2, 0.52 * px, "#a3241c", { font: SLAB, max: W - 10 }); }); S.post(ax, az, 0.4); }
+    const A=new Site(T,G.curios.x-8.2,-16.9,-Math.PI/2);
+    A.board(6,5.8,0,3,0,0,(g,W,H)=>{
+      g.fillStyle="#e0c596";g.fillRect(0,0,W,H);
+      ["RADIATOR","SPRINGS","CURIOS"].forEach((t,i)=>word(g,t,W/2,H*(.19+i*.31),H*.265,"#792a20",{font:SLAB,max:W*.91}));
+      streaks(g,0,0,W,H,57);
+    });A.done();
+    for(const x of [-6,-2,2,6]){S.cyl(.105,.135,3.31,x,1.65,2,"#775034");S.post(x,2);}
+    for(const x of [5,6.6]){
+      S.box(.59,1.72,.58,x,.86,3,"#aa3922");S.box(.62,.63,.61,x,1.51,3,"#e6c873");S.geo(new THREE.SphereGeometry(.25,10,7),x,2.05,3,"#ebe0be");S.post(x,3);
+    }
+    S.box(16.5,.19,2.65,0,3.43,1.18,"#8a4e31",0,.135);
+    S.box(16.5,.31,.22,0,3.23,2.43,"#704531");
+    for(let j=0;j<8;j++)S.box(16,.11,.29,0,.07, .19+j*.3,"#936343");
+    const porch=new Site(T,-17,-12.8,-Math.PI/2);
+    porch.board(3.57,4.52,0,3.07,0,0,(g,W,H)=>{
+      g.fillStyle="#e4cea5";g.fillRect(0,0,W,H);
+      ["RADIATOR","SPRINGS","CURIOS"].forEach((t,i)=>word(g,t,W/2,H*(.19+i*.31),H*.242,"#802f27",{font:SLAB,max:W*.91}));
+      streaks(g,0,0,W,H,52);
+    });porch.done();
     S.done(); }
 
   // ---- the rest of Main Street: a row of ordinary shop fronts in the gaps, some of them shut
-  { const NAMES = ["MESA BARBER SHOP", "GAP DRUG & SODA", "FIRST BANK OF PAINTED GAP", "U.S. POST OFFICE", "HOTEL ARROYO", "COYOTE CAFE", "FEED & SEED", "RIM HARDWARE", "ROSA'S BAKERY", "WASHATERIA", "THE GAP GAZETTE", "FIVE & DIME", "DRY GOODS", "SADDLERY & BOOTS", "BILLIARDS", "ASSAY OFFICE", "RADIO & TV REPAIR", "ICE HOUSE", "LAND OFFICE", "PHOTO STUDIO", "PAINLESS DENTIST", "LUNCH COUNTER", "SHOE REPAIR", "NOTARY · INSURANCE", "PAWN & LOAN", "THE ARROYO BAR"];
+  { const NAMES = ["MESA BARBER SHOP", "DESERT DRUG & SODA", "FIRST BANK OF RADIATOR SPRINGS", "U.S. POST OFFICE", "HOTEL ARROYO", "COYOTE CAFE", "FEED & SEED", "RIM HARDWARE", "ROSA'S BAKERY", "WASHATERIA", "THE GAP GAZETTE", "FIVE & DIME", "DRY GOODS", "SADDLERY & BOOTS", "BILLIARDS", "ASSAY OFFICE", "RADIO & TV REPAIR", "ICE HOUSE", "LAND OFFICE", "PHOTO STUDIO", "PAINLESS DENTIST", "LUNCH COUNTER", "SHOE REPAIR", "NOTARY · INSURANCE", "PAWN & LOAN", "THE ARROYO BAR"];
     const LOOKS = [["brick", "#9a5440"], ["brick", "#8a4a3a"], ["brick", "#a8704e"], ["stucco", "#e3d5b8"], ["stucco", "#d9b79a"], ["stucco", "#c3cdbd"], ["boards", "#c9c2a8"], ["boards", "#a9b8b0"], ["adobe", "#c9966a"], ["block", "#d6cdb6"]], INK = ["#7a2a26", "#2f4a44", "#3a4a5e", "#1d1a17", "#8a5a1a"];
     let ni = 0;
-    for (const [sd, a, b] of [[-1, -196, -152], [-1, -124, -84], [-1, -60, -9], [-1, 40, 63], [-1, 140, 184], [-1, 208, 288], [1, -168, -140], [1, -115, -88], [1, 9, 80], [1, 184, 214], [1, 238, 290], [-1, -290, -232], [1, -292, -240]]) {
+    for (const [sd,a,b] of [[-1,-290,-232],[1,-292,-240],[-1,-74,-37],[-1,35,46],[-1,64,101],[1,36,73],[1,-174,-151],[1,-82,-66]]) {
       let x = a; while (b - x > 8.5) {
         const w = Math.min(b - x, 9 + Math.floor(R() * 6)), two = R() < 0.36, h = two ? 6.8 : 3.9 + R() * 0.8, par = 0.9 + R() * 0.9, [kind, col] = LOOKS[Math.floor(R() * LOOKS.length)], ink = INK[Math.floor(R() * INK.length)], shut = R() < 0.28, name = NAMES[ni++ % NAMES.length], aw = !shut && R() < 0.5;
         if (R() < 0.12 && b - x > 20) { x += 7 + R() * 5; continue; }       // an empty lot now and then
@@ -343,17 +555,17 @@ export function buildSites(T) {
   { const S = new Site(T, G.welcome.x, G.welcome.z, 0);
     S.board(9, 3.6, 0, 1.6, 0, -Math.PI / 2, (g, W, H, px) => { const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, "#f0c98a"); gr.addColorStop(0.55, "#e9956a"); gr.addColorStop(1, "#b3553a"); g.fillStyle = gr; g.fillRect(0, 0, W, H);
       g.fillStyle = "#8a3a2a"; g.beginPath(); g.moveTo(0, H); g.lineTo(0, H * 0.72); g.lineTo(W * 0.12, H * 0.72); g.lineTo(W * 0.16, H * 0.6); g.lineTo(W * 0.3, H * 0.6); g.lineTo(W * 0.34, H * 0.76); g.lineTo(W * 0.62, H * 0.76); g.lineTo(W * 0.66, H * 0.64); g.lineTo(W * 0.86, H * 0.64); g.lineTo(W * 0.9, H * 0.74); g.lineTo(W, H * 0.74); g.lineTo(W, H); g.fill();
-      word(g, "Welcome to", W / 2, H * 0.17, 0.62 * px, "#5a2a20", { font: SCRIPT }); word(g, "PAINTED GAP", W / 2, H * 0.42, 1.15 * px, "#f7efd8", { font: SLAB, stroke: "#5a2a20", max: W - 30 }); word(g, "POP. 87 · ELEV. 4,921 FT · GATEWAY TO COYOTE GORGE", W / 2, H * 0.89, 0.3 * px, "#f7efd8", { max: W - 30 }); streaks(g, 0, 0, W, H, 12); });
+      word(g, "Welcome to", W / 2, H * 0.17, 0.62 * px, "#5a2a20", { font: SCRIPT }); word(g, "RADIATOR SPRINGS", W / 2, H * 0.42, 1.15 * px, "#f7efd8", { font: SLAB, stroke: "#5a2a20", max: W - 30 }); word(g, "POP. 87 · ELEV. 4,921 FT · GATEWAY TO COYOTE GORGE", W / 2, H * 0.89, 0.3 * px, "#f7efd8", { max: W - 30 }); streaks(g, 0, 0, W, H, 12); });
     S.done();
     const W2 = new Site(T, G.tower.x, G.tower.z, 0), ty = 13; for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { W2.cyl(0.14, 0.18, ty + 0.4, a * 3.0, ty / 2, b * 3.0, "#8a8f8c", 8, b * 0.07, -a * 0.07); W2.post(a * 3.4, b * 3.4, 0.4); }
     for (const y of [4, 9]) for (let k = 0; k < 4; k++) W2.box(6.6 - y * 0.1, 0.07, 0.07, Math.sin(k * Math.PI / 2) * (3.2 - y * 0.03), y, Math.cos(k * Math.PI / 2) * (3.2 - y * 0.03), "#8a8f8c", k * Math.PI / 2);
     W2.cyl(3.4, 3.4, 4.6, 0, ty + 2.3, 0, "#d6d2c4", 24); W2.geo(new THREE.ConeGeometry(3.7, 1.8, 24), 0, ty + 5.5, 0, "#8a5a44"); W2.cyl(3.5, 3.5, 0.2, 0, ty + 0.5, 0, "#8a8f8c", 24); W2.cyl(0.3, 0.3, ty, 0, ty / 2, 0, "#8a8f8c", 8);
-    { const c = canvas(1024, 128), g = c.getContext("2d"); g.fillStyle = "#d6d2c4"; g.fillRect(0, 0, 1024, 128); for (const x of [256, 768]) word(g, "PAINTED GAP", x, 64, 78, "#7a2a26", { font: SLAB, max: 440 }); streaks(g, 0, 0, 1024, 128, 40, "110,60,30"); const t = T._tex(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    { const c = canvas(1024, 128), g = c.getContext("2d"); g.fillStyle = "#d6d2c4"; g.fillRect(0, 0, 1024, 128); for (const x of [256, 768]) word(g, "RADIATOR SPRINGS", x, 64, 78, "#7a2a26", { font: SLAB, max: 440 }); streaks(g, 0, 0, 1024, 128, 40, "110,60,30"); const t = T._tex(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
       const m = new THREE.Mesh(new THREE.CylinderGeometry(3.43, 3.43, 2.6, 32, 1, true), T._mat(new THREE.MeshStandardMaterial({ map: t, roughness: 0.9 }))); m.position.set(W2.x, W2.y + ty + 2.5, W2.z); m.rotation.y = 1.0; T.group.add(m); }
     W2.done();
     const B2 = new Site(T, G.billboard.x, G.billboard.z, 0);
-    B2.board(10, 4, 0, 3, 0, Math.PI / 2, (g, W, H, px) => { g.fillStyle = "#f3ecd8"; g.fillRect(0, 0, W, H); g.fillStyle = "#2f8f9a"; g.fillRect(0, 0, W, H * 0.24); word(g, "LAST PIE FOR 66 MILES", W / 2, H * 0.12, 0.6 * px, "#f7efd8", { max: W - 30 }); word(g, "Blue Mesa", W * 0.36, H * 0.52, 1.3 * px, "#1d5a66", { font: SCRIPT }); word(g, "DINER", W * 0.76, H * 0.54, 1.2 * px, "#a3241c", { font: SLAB }); word(g, "1/4 MILE AHEAD · GAS · COFFEE 5¢", W / 2, H * 0.86, 0.42 * px, "#1d1a17", { max: W - 30 }); streaks(g, 0, 0, W, H, 16); },
-      (g, W, H, px) => { g.fillStyle = "#e9d9a8"; g.fillRect(0, 0, W, H); word(g, "YOU ARE LEAVING", W / 2, H * 0.2, 0.5 * px, "#5a2a20", { max: W - 30 }); word(g, "PAINTED GAP", W / 2, H * 0.5, 1.2 * px, "#a3241c", { font: SLAB, max: W - 30 }); word(g, "Come back when you can stay longer", W / 2, H * 0.83, 0.5 * px, "#5a2a20", { font: SCRIPT, max: W - 30 }); streaks(g, 0, 0, W, H, 16); });
+    B2.board(10, 4, 0, 3, 0, Math.PI / 2, (g, W, H, px) => { g.fillStyle = "#f3ecd8"; g.fillRect(0, 0, W, H); g.fillStyle = "#2f8f9a"; g.fillRect(0, 0, W, H * 0.24); word(g, "LAST PIE FOR 66 MILES", W / 2, H * 0.12, 0.6 * px, "#f7efd8", { max: W - 30 }); word(g, "Flo’s V8", W * 0.36, H * 0.52, 1.3 * px, "#1d5a66", { font: SCRIPT }); word(g, "CAFÉ", W * 0.76, H * 0.54, 1.2 * px, "#a3241c", { font: SLAB }); word(g, "1/4 MILE AHEAD · GAS · COFFEE 5¢", W / 2, H * 0.86, 0.42 * px, "#1d1a17", { max: W - 30 }); streaks(g, 0, 0, W, H, 16); },
+      (g, W, H, px) => { g.fillStyle = "#e9d9a8"; g.fillRect(0, 0, W, H); word(g, "YOU ARE LEAVING", W / 2, H * 0.2, 0.5 * px, "#5a2a20", { max: W - 30 }); word(g, "RADIATOR SPRINGS", W / 2, H * 0.5, 1.2 * px, "#a3241c", { font: SLAB, max: W - 30 }); word(g, "Come back when you can stay longer", W / 2, H * 0.83, 0.5 * px, "#5a2a20", { font: SCRIPT, max: W - 30 }); streaks(g, 0, 0, W, H, 16); });
     B2.done(); }
   { // telephone poles down the north side of the highway, three wires between them; lamps and the blinking light in town
     const S = new Site(T, 0, 0, 0), hw = P.roads.filter(r => r.id !== "rim" && r.id !== "mesa").flatMap(r => r.p), tops = [], wire = [];
@@ -361,7 +573,7 @@ export function buildSites(T) {
       S.cyl(0.11, 0.15, 8.6, x, y + 4.3, z, "#5a4632", 7); S.box(0.12, 0.12, 2.2, x, y + 8.0, z, "#5a4632", Math.atan2(q[0] - p[0], q[1] - p[1])); T.solid.push([x, z, 0.28]); tops.push([x, S.y + y + 8.1, z, (q[1] - p[1]) / l, -(q[0] - p[0]) / l]); }
     for (let i = 1; i < tops.length; i++) { const a = tops[i - 1], b = tops[i]; if (!a || !b) continue; for (const o of [-0.95, 0, 0.95]) for (let k = 0; k < 8; k++) { const u0 = k / 8, u1 = (k + 1) / 8, sag = u => -Math.sin(u * Math.PI) * 0.9; wire.push(a[0] + (b[0] - a[0]) * u0 + a[3] * o, a[1] + (b[1] - a[1]) * u0 + sag(u0), a[2] + (b[2] - a[2]) * u0 + a[4] * o, a[0] + (b[0] - a[0]) * u1 + a[3] * o, a[1] + (b[1] - a[1]) * u1 + sag(u1), a[2] + (b[2] - a[2]) * u1 + a[4] * o); } }
     { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(wire, 3)); T.group.add(new THREE.LineSegments(g, T._mat(new THREE.LineBasicMaterial({ color: 0x1c1a18 })))); }
-    for (let x = -270; x <= 270; x += 60) { if (Math.abs(x) < 20) continue; lamp(S, x, -8.2, 1); lamp(S, x + 30, 8.2, -1); }
+    for (let x = -270; x <= 50; x += 60) { if (Math.abs(x) < 20 || x === -30) continue; lamp(S, x, -8.2, 1); lamp(S, x + 30, 8.2, -1); }
     // the crossroads: one light on a wire, blinking amber both ways
     for (const [px, pz] of [[-7.6, -8.4], [7.6, 8.4]]) { S.cyl(0.1, 0.14, 7.4, px, 3.7, pz, "#5a4632", 7); S.post(px, pz, 0.25); }
     { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute([-7.6, S.y + 7.2, -8.4, 0, S.y + 6.6, 0, 0, S.y + 6.6, 0, 7.6, S.y + 7.2, 8.4], 3)); T.group.add(new THREE.LineSegments(g, T._mat(new THREE.LineBasicMaterial({ color: 0x1c1a18 })))); }
@@ -417,7 +629,7 @@ export function buildSites(T) {
 
   // ---- cars left about town: at the kerb, by the pumps, outside the cabins, three behind the sheriff's wire
   { const names = ["saloon", "pickup", "suv"], geos = names.map(k => cityCar(k, false)), mat = T._mat(carPaint(0)), M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
-    const cars = [[0, -176, 5.7, 90, "#8a2f24"], [1, -96, -5.7, -90, "#3f6a5a"], [0, 56, 5.7, 90, "#d8cdb2"], [1, 112, -22.5, 170, "#2f4f6a"], [0, 92, -22.6, 185, "#7a6a3a"], [1, 150, 36, 30, "#a8742a"], [0, 106, 42, -40, "#5a6a78"], [1, -66, 5.7, 90, "#6a3a2a"], [0, 214, -5.7, -90, "#3a4a3a"],
+    const cars = [[0,-176,5.7,90,"#8a2f24"],[1,-96,-5.7,-90,"#3f6a5a"],[0,56,5.7,90,"#d8cdb2"],[1,-106,-31,170,"#2f4f6a"],[0,-127,-32,185,"#7a6a3a"],[1,-66,5.7,90,"#6a3a2a"],
       [0, 47, -48, 0, "#8a8f8c"], [1, 54, -74, 90, "#7a2a26"], [2, 22, -82, 75, "#4a5a3a"], [1, -214, 40, 200, "#4f5a3a"]];
     names.forEach((nm, k) => { const mine = cars.filter(c => c[0] === k); if (!mine.length) return; const im = new THREE.InstancedMesh(geos[k], mat, mine.length); im.castShadow = true;
       mine.forEach((c, i) => { const hd = c[3] * Math.PI / 180; M.compose(new THREE.Vector3(c[1], T.w.height(c[1], c[2]), c[2]), q.setFromAxisAngle(up, -hd), new THREE.Vector3(1, 1, 1)); im.setMatrixAt(i, M); im.setColorAt(i, col.set(c[4])); T.boxes.push([c[1], c[2], 1.0, 2.5, 7, Math.cos(-hd), Math.sin(-hd), T.w.height(c[1], c[2]) + 2.2]); });
@@ -426,7 +638,7 @@ export function buildSites(T) {
   // ---- lamps that come on at night (js/town.js switches them): the diner's canopy, the court of cabins, the crossroads, the square, the speedway
   // What the lamps and the neon throw at night, without a light apiece: a halo round each globe and a pool of its
   // colour on the ground under it. Two draws for the whole town, and only after dark.
-  { const G2 = T.glows; for (const [x, z, r, g, b, rad] of [[G.diner.x, N + 6, 0.3, 0.85, 1, 15], [G.motel.x - 14, So - 3, 1, 0.55, 0.2, 12], [G.theater.x, N + 5, 1, 0.42, 0.2, 11], [G.tire.x, N + 5, 1, 0.3, 0.2, 9], [G.curios.x, So - 5, 1, 0.75, 0.2, 9], [G.trading.x, So - 5, 0.3, 1, 0.75, 9]]) G2.push([x, T.w.height(x, z), z, r, g, b, rad, true]);
+  { const G2 = T.glows; for (const [x, z, r, g, b, rad] of [[G.diner.x, 20, 0.3, 0.85, 1, 15], [G.motel.x + 9, -16, 1, 0.55, 0.2, 12], [G.theater.x, N + 5, 1, 0.42, 0.2, 11], [G.tire.x, N + 5, 1, 0.3, 0.2, 9], [G.curios.x, -10, 1, 0.75, 0.2, 9], [G.trading.x, So - 5, 0.3, 1, 0.75, 9]]) G2.push([x, T.w.height(x, z), z, r, g, b, rad, true]);
     const cv = document.createElement("canvas"); cv.width = cv.height = 64; const c2 = cv.getContext("2d"), gr = c2.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.35, "rgba(255,255,255,.42)"); gr.addColorStop(1, "rgba(255,255,255,0)"); c2.fillStyle = gr; c2.fillRect(0, 0, 64, 64);
     const tex = new THREE.CanvasTexture(cv), pos = [], col = [], uv = [], idx = [], hp = [], hc = [];
     for (const [x, y, z, r, g, b, rad, flat] of G2) { const gy = (flat ? y : T.w.height(x, z)) + 0.16, v0 = pos.length / 3, k = flat ? 0.5 : 0.34;
@@ -439,5 +651,5 @@ export function buildSites(T) {
     // the globes themselves are unlit, so they are as bright at midnight as at noon
     const globes = new THREE.InstancedMesh(new THREE.SphereGeometry(0.26, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfff1cc }), hp.length / 3), M4 = new THREE.Matrix4(); for (let i = 0; i < hp.length; i += 3) globes.setMatrixAt(i / 3, M4.makeTranslation(hp[i], hp[i + 1], hp[i + 2])); globes.frustumCulled = false; T.group.add(globes);
     for (const m of [pools, halos]) { m.visible = false; m.frustumCulled = false; T.group.add(m); T.lampsOn.push(m); } }
-  for (const [x, y, z, col, pw, far] of [[G.diner.x, 4, N - 5, 0xcfffff, 60, 34], [G.motel.x, 6, So + 16, 0xffd9a0, 70, 46], [0, 7, 0, 0xffc060, 40, 40], [G.court.x, 6, 26, 0xffe2b0, 40, 36], [P.oval.x, 14, P.oval.z, 0xfff0d0, 700, 320], [G.lodge.x, 5, G.lodge.z, 0xffd9a0, 30, 40]]) { const l = new THREE.PointLight(col, pw, far, 1.7); l.position.set(x, T.w.height(x, z) + y, z); l.visible = false; T.group.add(l); T.lampsOn.push(l); }
+  for (const [x, y, z, col, pw, far] of [[G.diner.x, 3.9, 19, 0xcfffff, 60, 34], [G.motel.x, 6, -29, 0xffd9a0, 70, 46], [0, 7, 0, 0xffc060, 40, 40], [G.court.x - 11, 6, 0, 0xffe2b0, 40, 36], [P.oval.x, 14, P.oval.z, 0xfff0d0, 700, 320], [G.lodge.x, 5, G.lodge.z, 0xffd9a0, 30, 40]]) { const l = new THREE.PointLight(col, pw, far, 1.7); l.position.set(x, T.w.height(x, z) + y, z); l.visible = false; T.group.add(l); T.lampsOn.push(l); }
 }

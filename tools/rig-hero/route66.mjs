@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Builds Painted Gap (trail id k30): a small town on old Route 66 in red rock country. Not a real place, so nothing is
+// Builds Radiator Springs (trail id k30): a small town on old Route 66 in red rock country. Not a real place, so nothing is
 // fetched: every height comes from the functions in this file, written out in the form bake.py writes a surveyed trail.
 //   node tools/rig-hero/route66.mjs && node tools/rig-hero/catalog.mjs
 // The layout (metres; x east, z south): the old highway runs west to east across a plain and is Main Street for 600 m.
@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 import { sm, lin, vn, fbm, rng, png, png16 } from "./playground.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url)), repo = path.resolve(here, "../..");
-const OUT = path.join(repo, "client/games/rig-hero/data"), ID = "k30", NAME = "Painted Gap, Route 66";
+const OUT = path.join(repo, "client/games/rig-hero/data"), ID = "k30", NAME = "Radiator Springs, Route 66";
 const NEAR = 128, MID = 2048, MIDRES = 8, HQ = 0.02, PACK = 24;
 const DIRT = 0, ROCK = 1, SAND = 2, GRASS = 5, GRAVEL = 6, BED = 7, ASPHALT = 8;
 
@@ -84,9 +84,11 @@ function line(ctrl, step = 2) {
   return out;
 }
 const TOWN = 300;                        // Main Street runs from x = -TOWN to +TOWN along z = 0
-const FRESH = [-40, 300];                // the stretch of it that was repaved
-const HWY = line([[-1100, 70], [-860, 52], [-620, 18], [-440, 2], [-TOWN, 0], [-150, 0], [0, 0], [150, 0], [TOWN, 0], [440, -6], [600, -40], [780, -92], [960, -96], [1150, -70]]);
+const FRESH = [-154, 300];                // the stretch of it that was repaved
+const HWY = line([[-1100, 70], [-860, 52], [-620, 18], [-440, 2], [-TOWN, 0], [-150, 0], [0, 0], [55, 0], [78, 0], [100, 9], [128, 34], [155, 39], [193, 17], [228, 0], [TOWN, 0], [382,-4], [425,-15], [520,-152], [660,-162], [780, -92], [960, -96], [1150, -70]]);
 const RIM = line([[380, -4], [392, -120], [372, -250], [335, -370], [300, -480], [370, -580], [490, -640], [560, -740], [500, -850], [380, -900], [270, -970], [210, -1070], [180, -1160], [156, -1218]]);
+// The through route bends around the station square. The centreline continues to Stanley.
+const SQUARE = line([[79, 0], [122, 0]]);
 const MESA_ST = line([[0, -7], [0, -118]]);
 const SPEEDWAY_RD = line([[0, 7], [2, 120], [-30, 250], [-90, 360], [-150, 432]]);
 const OVAL = { x: -260, z: 520, a: 110, r: 70, hw: 9 };
@@ -95,7 +97,8 @@ const ROADS = [
   { id: "hwy", pts: HWY, hw: p => hwyHalf(p[0]), y: p => plain(p[0], p[1]), cls: ASPHALT },
   { id: "rim", pts: RIM, hw: () => 3.7, y: null, cls: ASPHALT },
   { id: "mesa", pts: MESA_ST, hw: () => 4, y: () => B, cls: ASPHALT },
-  { id: "speedway", pts: SPEEDWAY_RD, hw: () => 3.4, y: p => plain(p[0], p[1]), cls: GRAVEL }
+  { id: "speedway", pts: SPEEDWAY_RD, hw: () => 3.4, y: p => plain(p[0], p[1]), cls: GRAVEL },
+  { id: "square", pts: SQUARE, hw: () => 7, y: () => B, cls: ASPHALT }
 ];
 { // Rimrock Road's own height: the plain at the bottom, the mesa's top at the head of the canyon
   let s = 0; const S = RIM.map((p, i) => i ? (s += Math.hypot(p[0] - RIM[i - 1][0], p[1] - RIM[i - 1][1])) : 0), L = s;
@@ -133,16 +136,16 @@ const SITES = {
   tower: { x: -282, z: -46 },
   surplus: { x: -205, z: 36, lot: [-236, -172, 11, 62, GRAVEL] },
   theater: { x: -212, z: -20, lot: [-228, -196, -30, -11, GRAVEL] },
-  tire: { x: -138, z: -24, lot: [-164, -108, -40, -11, ASPHALT] },
-  trading: { x: -128, z: 20, lot: [-146, -108, 11, 32, GRAVEL] },
-  store: { x: -72, z: -19, lot: [-86, -56, -30, -11, GRAVEL] },
-  court: { x: -52, z: 56, lot: [-84, -20, 11, 72, GRASS] },
-  sheriff: { x: 28, z: -19, lot: [14, 44, -28, -11, GRAVEL] },
+  tire: { x: 22, z: -12, lot: [9, 36, -30, -11, ASPHALT] },
+  trading: { x: -95, z: 20, lot: [-106, -83, 11, 32, GRAVEL] },
+  store: { x: -169, z: -19, lot: [-183,-155,-31,-11, GRAVEL] },
+  court: { x: 134, z: 0, lot: [87,155,-23,23,ASPHALT] },
+  sheriff: { x: 54, z: -19, lot: [46,62,-28,-11,GRAVEL] },
   impound: { x: 36, z: -62, lot: [9, 64, -90, -34, GRAVEL] },
-  diner: { x: 100, z: -31, lot: [66, 136, -44, -11, ASPHALT] },
-  motel: { x: 132, z: 16, r: 36, lot: [84, 180, 11, 66, GRAVEL] },
-  garage: { x: 196, z: -22, lot: [178, 216, -34, -11, GRAVEL] },
-  curios: { x: 226, z: 20, lot: [210, 244, 11, 32, GRAVEL] },
+  diner: { x: -35, z: 33, lot: [-65,-9,11,52,ASPHALT] },
+  motel: { x: -115, z: -15, r: 36, lot: [-154,-76,-65,-11,GRAVEL] },
+  garage: { x: -136, z: 22, lot: [-152,-120,11,35,GRAVEL] },
+  curios: { x: -25, z: -14, lot: [-38,-10,-34,-11,GRAVEL] },
   billboard: { x: 344, z: 17 },
   lodge: { x: 0, z: 0 }                  // the closed motel on the rim: set below, from the end of Rimrock Road
 };
@@ -155,6 +158,13 @@ const loose = (x, z) => sm(OVAL.x + OVAL.a - 6, OVAL.x + OVAL.a + 16, x) * sm(OV
 // The ground at a point: height, surface class, how overgrown, how worn.
 function ground(x, z) {
   const g = natural(x, z);
+  // The talus below the balancing cap. The road skirts the north side.
+  const radius = Math.hypot((x - 600) * 1.12, z - 8);
+  if (radius < 188) {
+    const k = sm(188, 49, radius);
+    g.h = mix(g.h, B + 83 + 6 * (fbm(x, z, 21, 70, 4) - .5), k);
+    if (k > .06) { g.cls = ROCK; g.veg = 0; g.wild = false; }
+  }
   // --- the dirt oval on its dry lake bed
   { const d = ovalD(x, z), far = d - OVAL.hw;
     if (far < 110) {
@@ -200,7 +210,7 @@ function ground(x, z) {
 // ---------------------------------------------------------------- rocks, places, the way through
 const rocks = [];
 { const r = rng(6606);                  // fallen rock beside Rimrock Road, where it runs under the walls
-  for (let i = 40; i < RIM.length - 30; i++) { if (r() > 0.22) continue; const a = RIM[i - 1], b = RIM[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l, sd = r() < 0.5 ? -1 : 1, o = 6.5 + r() * 9, big = r();
+  for (let i = 40; i < RIM.length - 30; i++) { if (r() > 0.22) continue; const a = RIM[i - 1], b = RIM[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l, sd = r() < 0.5 ? -1 : 1, o = 11.4 + r() * 6, big = r();
     rocks.push([RIM[i][0] + nx * o * sd, RIM[i][1] + nz * o * sd, 0.5 + big * 1.3, 0.3 + big * 1.1]); }
   for (let i = 0; i < 40; i++) { const a = r() * 6.283, q = OVAL.r - OVAL.hw - 12 - r() * 30; rocks.push([OVAL.x + (r() - 0.5) * 2 * OVAL.a + Math.cos(a) * q * 0.3, OVAL.z + Math.sin(a) * q * 0.6, 0.4 + r() * 0.6, 0.2 + r() * 0.4]); } }
 
@@ -210,14 +220,17 @@ const rimAt = s => { const S = ROADS[1].S; let i = 0; while (i < S.length - 1 &&
 // The three arches over Rimrock Road: where, which way the road runs under each, how wide and how tall.
 const ARCHES = ARCH_S.map(([s, half, rise, name]) => Object.assign(at(RIM, rimAt(s)), { half, rise, name, y: ROADS[1].Y[rimAt(s)] }));
 const spots = [
-  { id: "limits", name: "Town limits", x: -470, z: 3.4, hd: E0, note: "Old Route 66 into Painted Gap from the west. Main Street is half a mile ahead." },
-  { id: "surplus", name: "Dog Tag Surplus", x: -205, z: 3, hd: E0, note: "Army surplus in a steel hut: crates, jerry cans and a parked half-track that has not moved since 1946." },
-  { id: "tire", name: "Lug Nut Tire Co.", x: -138, z: -3, hd: W0, note: "Tires, tubes and retreads under the big whitewall on the roof." },
-  { id: "court", name: "Gap County Courthouse", x: -52, z: 3, hd: E0, note: "The courthouse and its clock, set back on the square." },
+  { id: "limits", name: "Town limits", x: -470, z: 3.4, hd: E0, note: "Old Route 66 into Radiator Springs from the west. Follow the blacktop to the town square." },
+  { id: "main", name: "Main Street", x: -58, z: 0, hd: E0, note: "Look past the blinking light toward Stanley and the mountains." },
+  { id: "ramone", name: "Ramone’s House of Body Art", x: 22, z: 3, hd: S0, note: "Custom paint under the Art Deco tower." },
+  { id: "curios", name: "Radiator Springs Curios", x: -25, z: -3, hd: N0, note: "Lizzie’s souvenirs and vintage pumps." },
+  { id: "surplus", name: "Sarge’s Surplus", x: -205, z: 3, hd: E0, note: "Army surplus in a steel hut: crates, jerry cans and a parked half-track that has not moved since 1946." },
+  { id: "tire", name: "Luigi’s Casa Della Tires", x: 21, z: -3, hd: E0, note: "Look for the Leaning Tower of Tires." },
+  { id: "court", name: "Radiator Springs Courthouse", x: 102, z: 0, hd: E0, note: "Stanley guards the square beneath the round window." },
   { id: "impound", name: "Sheriff's impound yard", x: 30, z: -62, hd: E0, note: "Behind the sheriff's office on Mesa Street. Chain-link, a padlock, and whoever was speeding last night." },
-  { id: "fresh", name: "The new blacktop", x: -30, z: 3.4, hd: E0, note: "East of the crossroads Main Street was torn up and laid again, black and smooth. West of it is the road as it was." },
-  { id: "diner", name: "Blue Mesa Diner & Gas", x: 100, z: -15, hd: W0, note: "Pie, coffee and two grades of gasoline under the canopy." },
-  { id: "motel", name: "Tumbleweed Motor Court", x: 132, z: 16, hd: S0, note: "Sleep in a stucco wigwam. Vacancy, by the look of the sign." },
+  { id: "fresh", name: "The new blacktop", x: -30, z: 3.4, hd: E0, note: "Through the centre of town Main Street was torn up and laid again, black and smooth. West of it is the road as it was." },
+  { id: "diner", name: "Flo’s V8 Café", x: -35, z: 17, hd: S0, note: "Pie, coffee and two grades of gasoline under the canopy." },
+  { id: "motel", name: "Cozy Cone Motel", x: -115, z: -10, hd: N0, note: "Sleep in a traffic cone. Vacancy, by the look of the sign." },
   { id: "oval", name: "Dry Lake Speedway", x: OVAL.x + 40, z: OVAL.z - OVAL.r, hd: W0, note: "A dirt oval on the old lake bed, driven anticlockwise. Laps are timed from the line. Turn three is loose sand that slopes the wrong way: lift early." },
   { id: "dustpan", name: "The Dustpan (turn three)", x: OVAL.x + 20, z: OVAL.z + OVAL.r, hd: E0, note: "The loose one. Deep sand, off camber, and cactus on the outside." },
   { id: "rimrock", name: "Rimrock Road", ...(({ x, z, hd }) => ({ x, z, hd }))(at(RIM, 12)), note: "The scenic road north out of the valley: up the canyon, under three arches, to the rim." },
@@ -281,7 +294,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const roads = [];                     // what town.js lays a surface on: [x, z, half width, height] every 4 m, by how the surface looks
   { const r2 = v => Math.round(v * 100) / 100, cut = (id, look, ri, a, b, from = 0) => { const r = ROADS[ri]; roads.push({ id, look, p: r.pts.map((p, i) => [r1(p[0]), r1(p[1]), r2(r.H[i]), r2(r.Y[i]), i]).filter(p => (p[4] % 2 === 0 || p[4] === r.pts.length - 1) && p[4] >= from && p[0] >= a && p[0] <= b).map(p => p.slice(0, 4)) }); };
     // each old piece ends on the new one's first or last point, so no ground shows between them
-    cut("west", "old", 0, -1100, FRESH[0] + 2); cut("fresh", "new", 0, FRESH[0], FRESH[1]); cut("east", "old", 0, FRESH[1] - 6, 1150); cut("rim", "old", 1, -1e9, 1e9, 2); cut("mesa", "old", 2, -1e9, 1e9); }
+    cut("west", "old", 0, -1100, FRESH[0] + 2); cut("fresh", "new", 0, FRESH[0], FRESH[1]); cut("east", "old", 0, FRESH[1] - 6, 1150); cut("rim", "old", 1, -1e9, 1e9, 2); cut("square", "new", 4, -1e9, 1e9); cut("mesa", "old", 2, -1e9, 1e9); }
   const meta = {
     id: ID, name: NAME, state: "TRK", difficulty: 1, stages: [], length: Math.round(ps[ps.length - 1]), gain: TOP - B, elevMin: B, elevMax: TOP,
     origin: { lat: 35.02, lon: -110.3, utmZone: 12, e: 0, n: 0 }, biome: "slickrock", lidar: 0, pathStep: 2, path: pts.map(p => [Math.round(p[0] * 10), Math.round(p[1] * 10)]), startHeading: +E0.toFixed(4),
@@ -289,8 +302,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     far: { file: "far.png", x0: fx0, z0: fx0, size: fsize, n: fn, base: fbase, q: 0.1 }, color: null, water,
     obstacles: [], feats: [], rocks: rocks.map(r => [Math.round(r[0] * 10), Math.round(r[1] * 10), Math.round(r[2] * 100), Math.round(r[3] * 100)]), zones: [],
     free: true, mix: "route66",
-    play: { town: true, title: "Painted Gap", base: B, top: TOP, box: [-720, -1330, 760, 700], main: TOWN, fresh: FRESH, roads, sites: SITES, oval: OVAL, arches: ARCHES.map(a => ({ x: r1(a.x), z: r1(a.z), hd: +a.hd.toFixed(3), half: a.half, rise: a.rise, y: r1(a.y), name: a.name })), gorge: { half: GORGE.half, depth: GORGE.depth }, spots: spots.map(s => Object.assign({}, s, { x: r1(s.x), z: r1(s.z), hd: +s.hd.toFixed(4) })) },
-    source: { route: "Not a real place: built for this game by tools/rig-hero/route66.mjs", named: 1, note: "A made-up town on old Route 66: Main Street, a canyon road under three arches, a dirt oval." }
+    play: { town: true, title: "Radiator Springs", base: B, top: TOP, box: [-720, -1330, 760, 700], main: TOWN, fresh: FRESH, roads, sites: SITES, oval: OVAL, arches: ARCHES.map(a => ({ x: r1(a.x), z: r1(a.z), hd: +a.hd.toFixed(3), half: a.half, rise: a.rise, y: r1(a.y), name: a.name })), gorge: { half: GORGE.half, depth: GORGE.depth }, spots: spots.map(s => Object.assign({}, s, { x: r1(s.x), z: r1(s.z), hd: +s.hd.toFixed(4) })) },
+    source: { route: "Not a real place: built for this game by tools/rig-hero/route66.mjs", named: 1, note: "Radiator Springs on old Route 66: Main Street, a canyon road under three arches, a dirt oval." }
   };
   fs.writeFileSync(path.join(out, "meta.json"), JSON.stringify(meta));
   const bytes = fs.readdirSync(out).reduce((a, f) => a + fs.statSync(path.join(out, f)).size, 0);

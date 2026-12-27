@@ -31,6 +31,7 @@ const BOX = {
   "willys-mb": ["manual", 3, [2.665, 1.564, 1]],                                   // Warner T-84
   "toyota-fj40": ["manual", 4, [3.555, 2.292, 1.41, 1]],                           // H42
   "chevy-k5": ["auto", 3, [2.52, 1.52, 1]],                                        // TH350
+  "hitch": ["auto", 3, [2.48, 1.48, 1]],                                           // estimated: a heavy three-speed automatic
   "defender-classic": ["manual", 5, [3.321, 2.132, 1.397, 1, 0.77]],               // R380
   "toyota-older": ["auto", 4, [2.804, 1.531, 1, 0.705]],                           // A340
   "humvee": ["auto", 4, [2.48, 1.48, 1, 0.75]],                                    // 4L80-E

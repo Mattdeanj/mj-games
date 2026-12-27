@@ -1,9 +1,8 @@
-// Painted Gap (trail k30): a made-up town on old Route 66, laid out by tools/rig-hero/route66.mjs. Like the Playground it
+// Radiator Springs (trail k30): a made-up town on old Route 66, laid out by tools/rig-hero/route66.mjs. Like the Playground it
 // is a place to roam with a Go to list and a map, so it is built on the Playground's class and keeps its keys; unlike
 // it there is a way through (the orange line): in on the highway, down Main Street, up Rimrock Road to the rim.
 // Drawn here: the road surfaces (the old cracked highway and the stretch of new blacktop), the pavements, the three rock
 // arches over Rimrock Road. The buildings and everything that stands about them are in town-sites.js.
-// Nothing here is taken from anywhere: the names, the buildings and the layout were made up for this game.
 import * as THREE from "../vendor/three.module.min.js";
 import { Playground, Kit, rnd, still, lapTime } from "./playground.js";
 import { buildSites } from "./town-sites.js";
@@ -32,7 +31,7 @@ export class Town extends Playground {
       }
       // a double yellow down the middle, a white line near each edge: crisp on the new, worn through on the old
       const paint = (u, wd, col, gaps) => { x.fillStyle = col; if (!gaps) return x.fillRect(u, 0, wd, 512); for (let y = 0; y < 512; y += 8) if (R() > 0.3) { x.globalAlpha = 0.35 + R() * 0.45; x.fillRect(u, y, wd, 8); } x.globalAlpha = 1; };
-      paint(249, 5, fresh ? "#f0bf2c" : "#b89a45", !fresh); paint(259, 5, fresh ? "#f0bf2c" : "#b89a45", !fresh); paint(22, 6, fresh ? "#ecece6" : "#b9b6ab", !fresh); paint(484, 6, fresh ? "#ecece6" : "#b9b6ab", !fresh);
+      if (fresh) { x.fillStyle="#edae38"; x.fillRect(253,0,6,182); } else { paint(249, 5, fresh ? "#f0bf2c" : "#b89a45", !fresh); paint(259, 5, fresh ? "#f0bf2c" : "#b89a45", !fresh); } paint(22, 6, fresh ? "#ecece6" : "#b9b6ab", !fresh); paint(484, 6, fresh ? "#ecece6" : "#b9b6ab", !fresh);
       const t = this._tex(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t;
     };
     const mats = { old: this._mat(new THREE.MeshStandardMaterial({ map: tex("old"), roughness: 0.93, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })), new: this._mat(new THREE.MeshStandardMaterial({ map: tex("new"), roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })) };
@@ -41,7 +40,7 @@ export class Town extends Playground {
     const cells = this.cells = new Map(), ACROSS = 6;
     for (const rd of P.roads) {
       const p = rd.p, n = p.length, pos = new Float32Array(n * (ACROSS + 1) * 3), uv = new Float32Array(n * (ACROSS + 1) * 2), idx = []; let s = 0;
-      const side = rd.id === "mesa" || rd.id === "rim" ? LIFT - 0.012 : LIFT;      // where two roads meet, the highway is the one on top
+      const side = rd.id === "square" || rd.id === "mesa" || rd.id === "rim" ? LIFT - 0.012 : LIFT;      // where two roads meet, the highway is the one on top
       for (let k = 0; k < n; k++) {
         const a = p[Math.max(0, k - 1)], b = p[Math.min(n - 1, k + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, tx = (b[0] - a[0]) / l, tz = (b[1] - a[1]) / l, hw = p[k][2] + EDGE;
         if (k) s += Math.hypot(p[k][0] - p[k - 1][0], p[k][1] - p[k - 1][1]);
@@ -58,10 +57,10 @@ export class Town extends Playground {
     }
     // the pavements beside Main Street: slabs a kerb high, with a gap for the cross street
     const K = new Kit(), M = P.main;
-    for (const sd of [-1, 1]) for (let x = -M; x < M; x += 3) { if (Math.abs(x + 1.5) < 6.5) continue; K.box(2.96, WALK + 0.3, 3.5, x + 1.5, P.base + WALK / 2 - 0.15, sd * 9.05, (x / 3 & 1) ? "#a2937c" : "#ab9c84"); }
+    for (const sd of [-1, 1]) for (let x = -M; x < M; x += 3) { if (x > 75 || Math.abs(x + 1.5) < 6.5) continue; K.box(2.96, WALK + 0.3, 3.5, x + 1.5, P.base + WALK / 2 - 0.15, sd * 9.05, (x / 3 & 1) ? "#a2937c" : "#ab9c84"); }
     this.group.add(K.mesh(this.matKit));
     w.walkY = (x, z) => {
-      const az = Math.abs(z); if (az >= 7.3 && az <= 10.8 && Math.abs(x) < M && Math.abs(x) > 6.5) return P.base + WALK;
+      const az = Math.abs(z); if (x < 78 && az >= 7.3 && az <= 10.8 && Math.abs(x) < M && Math.abs(x) > 6.5) return P.base + WALK;
       const li = cells.get(Math.floor(x / 8) + "," + Math.floor(z / 8)); if (!li) return NaN;
       let best = 1e9, y = NaN;      // the nearest piece of road: the ribbon is flat across, and where the ground stands over its edge the ground is what shows
       for (const q of li) { const ex = q[2] - q[0], ez = q[3] - q[1], t = Math.max(0, Math.min(1, ((x - q[0]) * ex + (z - q[1]) * ez) / (ex * ex + ez * ez || 1))), d = Math.hypot(x - q[0] - ex * t, z - q[1] - ez * t); if (d <= q[4] - 0.05 && d < best) { best = d; y = q[5] + (q[6] - q[5]) * t; } }
@@ -163,7 +162,7 @@ export class Town extends Playground {
     this.ovx = on ? x : null;
     const dl = this.lapOn ? "Lap " + lapTime(this.lapT).slice(0, -1) : this.best && Math.abs(d) < 120 ? "Best lap " + lapTime(this.best) : "";
     if (hud.dist.textContent !== dl) hud.dist.textContent = dl;
-    if (this.tip > 0 && (this.tip -= dt) <= 0) hud.say("Painted Gap. Follow the orange line through town and up to the rim, or drive anywhere. Go to, top left, and the Map key set you down at any stop.", 9);
+    if (this.tip > 0 && (this.tip -= dt) <= 0) hud.say("Radiator Springs. Follow the orange line through town and up to the rim, or drive anywhere. Go to, top left, and the Map key set you down at any stop.", 9);
     // the crossroads light blinks, the Vacancy sign stutters, the flags fly
     if (!still) {
       const b = Math.floor(this.t * 1.1) % 2 === 0; for (const m of this.blink) m.visible = m.userData.steady ? true : m.userData.stutter ? Math.sin(this.t * 31) + Math.sin(this.t * 7.3) > -1.3 : b;

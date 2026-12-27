@@ -1957,6 +1957,41 @@ approach and departure heights. Keep the rear quarter badge projected onto the c
   Its geometry, hood seams and artwork use the same profile in `truck.mjs`.
 - Check the embedded artwork, wheel lettering, face animations and geometry budget with `node tests/models.mjs` from the game directory.
 
+### Tow Mater (2026-12-26)
+
+Garage → More uses the existing `hitch` rig key. The model follows the three supplied reference views.
+His exposed engine, single lamp, green doors, blue bed and striped tail board are part of the truck.
+The tapered front teeth follow the upper lip using the shared contours in `js/wrecker-face.js`. His eyes follow the camera when you stop in front of him.
+The inner rear tyres turn with their outer partners on the same simulated hubs.
+
+- **Figures** are estimates for a 1970s one-ton wrecker (215 hp big-block V8, three-speed automatic, 7,600 lb, 33 in
+  tyres, solid axles, part-time four-wheel drive): `js/rigs.js`, `js/gearbox.js`, `js/tuning.js`, `js/stock.js`,
+  `js/engine-sound.js`. None is from a maker's sheet, because he is not a real truck.
+- **What he carries.** `comes: ["winch", "tow-strap"]`: both are always fitted and take no gear slot, so he can take
+  any recovery job with no cards picked. He is never one of the stuck rigs (they come from the main list).
+- **His hook** (`js/wrecker.js`, `rig.wrecker`). The model has three nodes for it: `Cable`, `Hook` and `Drum`. With
+  nothing hooked up the hook hangs from the boom and swings: a pendulum that feels his braking, cornering and the slope,
+  held short of his tail board. A strap or winch line on at his back leaves him under the tip of the boom (`towZ` on
+  his row, used by `Vehicle.hook` and the line's pull; the height is the usual recovery point, so a pull does not tip
+  him), and the cable runs taut from the boom to that point, so the strap is on his hook. The drum turns by the line
+  the winch takes in. His beacon flashes slowly (1.5 Hz) while any line is on, and stay steady with reduced motion.
+  A friend's copy of him online and a convoy copy keep the hook hanging straight.
+- **His face** uses `js/alive.js`, which now takes the screen and nose surfaces per rig (`rig.face.shape`:
+  `js/stock-face.js` for the stock car, `js/wrecker-face.js` for Mater), per-rig faces for each mood
+  (`rig.face.moods`), a size for the grin he greets you with (`rig.face.greet`) and his eye height (`rig.face.eyeY`).
+  A line pulling hard (over 1,500 N on the strap or winch) gives any living rig the dug-in face.
+- **Building him.** `node tools/rig-hero/rigs/hitch.mjs` (it prints `FACE_HITCH` for `js/rigs.js`). The kit draws no
+  windscreen for him (`cab.screen: false` in `tools/rig-hero/truck.mjs`); his eyes are a bowed white sheet there.
+  The paint, door signs, plate and tail board share one indexed PNG. Rebuild it only when changing the artwork
+  with `node tools/rig-hero/rigs/hitch-art.mjs` using `@napi-rs/canvas`, DejaVu Serif and ImageMagick.
+  The generator embeds the PNG with `embedArt` in `rigs/stock-art.mjs`. The model is 910,700 bytes and 118,084 triangles.
+- **Checks.** `node client/games/rig-hero/tests/models.mjs` (his face on his own screen, the hook at rest, swinging,
+  within its limits and on a strap, the drum, the beacons) and `node client/games/rig-hero/tests/hitch.mjs` in a
+  browser at phone size (Garage card and picture, winch and strap fitted with no slot used, the strap on his hook,
+  a stuck Jeep pulled out; "Mater check passed.").
+- **Test coverage** includes a phone-size Chromium recovery run. Physical phone performance, online play,
+  race opponents and convoy behaviour still need testing. The strap uses the shared line renderer.
+
 ### Toyota Supra Mk4 (2026-12-24)
 
 Asked for by the owner as the orange film car. Built as the real A80 twin turbo (320 hp, 315 lb-ft, 3,417 lb, 100.4 in
@@ -3506,28 +3541,23 @@ script over 3 to 60 mph on five surfaces):
 - `tests/release.mjs`: the thumb-range limit went from 0.88 to 0.91 (a GT3 RS on gravel now reads 0.89).
 
 
-## Painted Gap, a Route 66 town (`k30`; owner, 2026-12-26)
-The owner asked for a desert town with the kinds of places an animated car film's town has, and agreed to none of the
-film's names or shapes. So everything here is made up for this game: the name, the map, every building and every sign.
-What it shares with the film is only what both share with the real Route 66: a main street in red rock country, a
-motor court, a diner with pumps, a tire shop, a surplus store, a courthouse, neon, a road through arches to a closed
-motel on a rim, a dirt oval. **Hold that line in later work: no names, characters, building designs, signs or street
-plan from the film.**
+## Radiator Springs on Route 66 (`k30`)
 
-- Made, not fetched: `node tools/rig-hero/route66.mjs` then `catalog.mjs`. It writes `data/k30` (1.3 MB) and the
+Based on the owner's street and aerial references. Choose Main Street under Go to for the view
+toward the courthouse. Route 66 bends south around Stanley's square on its way to the rim.
+
+- Made, not fetched: `node tools/rig-hero/route66.mjs` then `catalog.mjs`. It writes `data/k30` (1.4 MB) and the
   `k30` entry of `data/index.json`; the entry in `tracks.json` lists it under More. `meta.free` makes it a place to
   roam, `meta.play.town` makes the game build a `Town` (`js/town.js`) in place of the Playground it extends, and
   `meta.mix: "route66"` picks the plant mix (sage, saguaro, prickly pear, yucca) in `js/scenery.js`.
 - The land: a plain at 1,500 m, a mesa to the north, Rimrock Canyon cut into it, Coyote Gorge beyond (360 m across,
   165 m deep, a river in it), buttes round about. The orange line runs 2.6 km from the highway west of town, down Main
   Street, left onto Rimrock Road, under three arches and out on the rim.
-- What is there (all names mine): Dog Tag Surplus (a Quonset hut, an army truck), The Rio (closed picture house),
-  Lug Nut Tire Co. (a whitewall on the roof), Painted Gap Trading Post, Gap Mercantile, Gap County Courthouse and its
-  square, the sheriff's office and the impound yard behind it (park in it for a challenge; the gate is open), Blue Mesa
-  Diner & Gas (a railcar diner, a canopy, pumps), Tumbleweed Motor Court (stucco wigwam cabins, as on the real road, and
-  a sign whose VACANCY stutters), a closed garage, Cactus Curios, a row of small shops, a water tower. Main Street is
-  cracked and patched west of the crossroads and new blacktop east of it (`fresh` in the meta; the two pieces of road
-  share their end point, or the ground shows between them). Needle Gate, The Eyebrow and Last Light Arch stand over
+- Main Street passes Sarge’s Surplus, the Cozy Cone Motel, Flo’s V8 Café and Radiator Springs Curios.
+  Luigi’s tire tower and Ramone’s Deco tower frame the courthouse and Stanley fountain.
+  The rock cap above the baked hillside and the tilted fins are generated by `ornamentValley` in
+  `town-sites.js`. The western approach is cracked, then gives way to fresh asphalt.
+  Needle Gate, The Eyebrow and Last Light Arch stand over
   Rimrock Road; Sunset Rim Motel & Cafe, closed, is at the end of it. Dry Lake Speedway is a dirt oval south of town,
   driven anticlockwise and timed from the line; the first half of its east turn, The Dustpan, is deep sand that slopes
   the wrong way.
@@ -3539,7 +3569,7 @@ plan from the film.**
 - Roads are ribbons drawn 5 cm over the ground, flat across, and `world.walkY` says so, so rigs stand on them
   (`tests/stands-on.mjs k30`). The canyon's walls start from nothing at the road's edge for that reason.
 - It has the map (the Playground's, `js/play-map.js`, which now takes its box, title and colours from the place), the
-  Go to list, six challenges (call at every stop, all three arches, the drive from the town limits to the rim, a
+  Go to list, five challenges (call at every stop, all three arches, the drive from the town limits to the rim, a
   speedway lap under 45 s, get impounded), and online rooms (the `k` id).
 - Check: `node tests/town.mjs` ("Town check passed."): a driver takes the orange line to the rim in the real game
   without leaving the road, laps the speedway, every Go to place sets the rig down clear of walls, the map opens.
