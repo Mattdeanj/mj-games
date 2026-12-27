@@ -3956,7 +3956,7 @@ The three steepest 30 m descents of each of the 23 trails, eight rigs, nine seco
 | Off the road by 4 m or more in high range, feet off (of 552) | 13 | 3 |
 | Over 14 mph in high range, feet off | 32 | 12 |
 | Off by 4 m or more on the brakes | 9 | 1 |
-| Above The Steps, feet off in high range: top speed of the eight rigs | 18 to 24 mph, seven off by 10 m or more | 6 to 8 mph, none off |
+| Above The Steps, feet off in high range: top speed of the eight rigs | 18 to 24 mph, all off by 10 m or more | 6 to 8 mph, none off |
 
 What is left is a natural 3 m ledge on t17 at 2,248 m and a switchback on t9 at 11,416 m taken too fast. Other places where the driven line leans over 25 degrees for a metre or two (t36, t37, t8, t3, t38) are boulders, left as they are.
 
