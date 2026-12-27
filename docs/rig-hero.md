@@ -3743,3 +3743,25 @@ Run 60's running-wide help faded out between 31 and 22 mph so as not to touch gr
 Looked at first: 64 drives on 16 trails at up to 29 mph and 64 at up to 15. At a trail pace rigs stay on the line but for obstacles that need the kit. At 20 mph over rock and snow they run off the edge and slide down the hill: no grip left to steer with, not a fault.
 
 Checks: `tests/brake-line.mjs` (new: four rigs on four roads, both ways along the road, in the rain), and the same 23 as run 60.
+
+## Brake help (`BrakeHelp` in `js/brake-line.js`; hourly run 62, 2026-12-26)
+
+Settings has "Brake help", Off unless it is turned on. On a paved road the rig comes off the gas and brakes itself for a bend it is too fast for, from the same reading of the road as the braking line, so the gas can be held down and
+only the steering is left. The gas comes off between 90 and 98% of what the road allows and the brake goes on between 98 and 114%, both over a quarter of a second. The driver's own brake wins if it is harder. It stands aside in reverse,
+on the handbrake, more than 2 m off the road, in the air, on the winch or a strap, on the drag strip and at a start line, and it does nothing on dirt.
+
+The gas held to the floor all the way, a driver 0.22 s late with a thumb's steering, on k7, k6, k1, k5:
+
+| | off the road or rolled | mph |
+| --- | --- | --- |
+| Bronco, Wrangler, Unimog, F-150 Raptor R without it | 210 | 45.3 |
+| with it | 1 | 41.3 |
+| 911 GT3 RS, Supra, Quattro, DB5 without it | 221 | 52.2 |
+| with it | 0 | 48.6 |
+
+The first version kept the gas on until the line turned red and then braked: 3 off, but up to 42 stabs of the brake a minute. Easing off the gas first took that to 17 at most.
+
+**Tried first and dropped: the braking line on dirt.** Eight trails, four rigs, up to 29 mph: 224 off or rolled at 20.6 mph guessing, 67 at 15.6 mph when obeying the line. But a plain speed limit gave 63 at 15.3 mph, so the line knew nothing a slower
+driver does not. Rigs there leave nearly straight stretches of narrow bench, bounced 1.5 to 2 m off centre, not bends. A trail line would have to read the drop beside the track (`RaceDriver._shelf` does), and beat that control.
+
+Checks: `tests/brake-line.mjs` now also drives four rigs on four roads with the gas held down, and the same 23 as before.
