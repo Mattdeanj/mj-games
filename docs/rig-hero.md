@@ -695,8 +695,8 @@ simulated twice, so nothing can disagree about who climbed what.
   connection stays on one, and a reconnect (every five minutes there) can reach another, so a friend was told "No room
   with that code" for a room that was open (measured on the live site: 33 of 40 joiners at once could not find it).
   `server/rigServer.ts` is the rooms alone as one process (`render.yaml`: a free Render web service that rebuilds only
-  when the room code changes). `RIG_SERVER` in `tools/vercel-build.mjs` is its address; empty, the site still uses the
-  function. Render's free plan sleeps after 15 quiet minutes and takes about a minute to wake, so `js/net.js` gives a
+  when the room code changes). `RIG_SERVER` in `tools/vercel-build.mjs` is its address (`/api/rig` there goes back to
+  the function). Render's free plan sleeps after 15 quiet minutes and takes about a minute to wake, so `js/net.js` gives a
   server on another site 90 s for the first connection, says "Waking the game server" after 4 s, and asks `/healthz`
   as the Drive with friends sheet opens. `ROOMS=1 node tests/online.mjs` runs the check against that server.
 - A room whose last driver's connection dropped is kept 10 minutes (a phone that leaves the game to text the code
