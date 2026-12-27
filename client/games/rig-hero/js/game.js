@@ -1,4 +1,5 @@
 // One run of one trail: loads the ground, puts the rig at the trailhead, runs the physics and the rules.
+import { BrakeHelp } from "./brake-line.js";
 import { AID_MODES, draftOf } from "./road.js";
 import * as THREE from "../vendor/three.module.min.js";
 import { World } from "./world.js";
@@ -41,6 +42,7 @@ import { HillShade } from "./hill-shade.js";
 import { Reflection } from "./reflect.js";
 import { buildSky, SKIES, SNOWFALL, Forest, Grass, Rocks, buildWater, TrackMap, Weather, Markers, Particles, wheelSpray, Recovery, Spotter, Drone, rubberOn } from "./scenery.js";
 import { Hud, fmtTime } from "./hud.js";
+import { onRelease } from "./touch.js";
 import { RoadMap } from "./road-map.js";
 import { rigStats } from "./stats.js";
 
@@ -206,6 +208,8 @@ export class Game {
     canvas.addEventListener("pointerup", this._pu = e => { this.pts.delete(e.pointerId); this.pinch = 0; this.orbitDrag = null; });
     canvas.addEventListener("wheel", this._wh = e => { if (e.target !== canvas) return; e.preventDefault(); this.zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, this.zoom * Math.exp(e.deltaY * 0.0012))); }, { passive: false });
     canvas.addEventListener("pointercancel", this._pu);
+    canvas.addEventListener("lostpointercapture", this._pu);
+    this._relOff = onRelease(() => { this.pts.clear(); this.pinch = 0; this.orbitDrag = null; });      // no finger left counted on the view, or the next drag would be read as half a pinch
     return this;
   }
 
@@ -263,6 +267,9 @@ export class Game {
     if (this.busy > 0 || this.done) { inp = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true }; if (this.busy > 0) { this.busy -= dt; if (this.busy <= 0) this._busyDone(); } }
     this.inp = inp;
     if (G && inp === own) G.steerFly(inp.climb || 0, dt);      // steering up takes a flying rig off, steering down at the bottom lands it (not while the game holds the rig: a start line, a reset)
+    // brake help (Settings, off unless asked for): on a paved road it lifts and brakes for a bend the rig is too fast for (brake-line.js)
+    if (this.settings.brakeHelp && w.meta.paved && !this.drag && !this.done && !(this.busy > 0) && !v.winch && !v.strap && !(G && G.flying) && !(this.race && this.race.holding)) {
+      const b = this.brakeHelp || (this.brakeHelp = new BrakeHelp(w)); this.inp = inp = b.step(dt, inp, v, this.s, this.offRoad || 0, w.halfAt(Math.max(0, Math.min(w.px.length - 1, this.pi | 0)))); }
     if (!this.started && (Math.abs(inp.drive) > 0.05)) { this.started = true; this.sound.start(engineOf(this.rig, this.gear)); }
     if (this.started && !this.done) this.clock += dt;
     this.acc += dt; let steps = 0;
@@ -282,7 +289,7 @@ export class Game {
     if (this.track) this._rails();
     if (this.city) this.city.step(this, dt);
     // where we are on the trail
-    this.pi = w.nearestOnPath(v.p[0], v.p[2], this.play ? -1 : this.pi, 90); let off = w.nd;
+    this.pi = w.stayOnPath(v.p[0], v.p[2], this.play ? -1 : this.pi, 90); let off = this.offRoad = w.nd;
     if (off < 30 || this.play) this.s = w.ns;
     if (w.pit) { const o = this._pitS(); if (o >= 0) { this.s = o; this.pi = Math.min(w.px.length - 1, Math.round(o / w.meta.pathStep)); off = 0; } }
     w.want(this.s);
@@ -407,14 +414,14 @@ export class Game {
   _coach(dt, inp, off) {
     const v = this.veh, h = this.hud;
     this.hintCool -= dt;
-    this.coach.watch(dt, v, inp.drive, this.busy > 0);
+    this.coach.watch(dt, v, inp.drive, this.busy > 0, this.arena || this.play ? undefined : this.s);
     if (off > 45 && !this.arena && !this.play && !this.city) { this.offT += dt; if (this.offT > 3 && this.hintCool <= 0) { h.say("You're off the trail. Back to trail (⌫) puts you on it again.", 5); this.hintCool = 12; } } else this.offT = 0;
     if (this.hintCool > 0 || this.done) return;
     const touch = this.hud.root.classList.contains("touch"), K = k => touch ? "" : " (" + k + ")";
     let msg = "";
     if (v.upY < 0.25 && v.speed < 1 && !v.man) msg = "The rig is on its side. " + (this.arena ? "Flip upright" : "Back to trail") + K("⌫") + " sets it upright.";
     else if (this.coach.stuck > 1.2) {
-      const a = this.coach.next(v, { drive: inp.drive, has: id => this.gear.has(id) && (this.uses[id] === undefined || this.uses[id] > 0), boards: this.world.boards.length });
+      const a = this.coach.next(v, { drive: inp.drive, has: id => this.gear.has(id) && (this.uses[id] === undefined || this.uses[id] > 0), boards: this.world.boards.length, past: this._canPast() ? (this.uses["tow-strap"] > 0 ? "Tow to trail" : "Back to trail") : "" });
       if (a) msg = a.text.replace("%", a.key ? K(a.key) : "");
     } else if (this.bends && off < 5 && v.fwdSpeed > 0.5) {
       while (this.bendN < this.bends.length && this.bends[this.bendN].s < this.s + 3) this.bendN++;
@@ -563,6 +570,8 @@ export class Game {
       return this._click();
     }
   }
+  // Where the coach may offer to be set down past a spot. Not in a race: there it takes three calls, as for the computer's rigs.
+  _canPast() { return !this.arena && !this.play && !(this.race && this.race.on); }
   reset(toCheckpoint) {
     if (this.play) return this.play.reset();
     if (this.done || this.busy > 0) return;
@@ -572,15 +581,15 @@ export class Game {
     if (!free && !racing) { this.penalty += 30; this.clock += 30; }
     this.resets++;
     { const ob = this.world.obstacles[this.obNext]; if (ob && this.s > ob.s0 - 12) this.obHelp = true; }
-    // a third call at the same spot sets the rig down just past it, so nothing on the real ground can end a run
+    // a third call at the same spot, or the first once the coach has run out of things to try there, sets the rig down just past it, so nothing on the real ground can end a run
     this._resetN = Math.abs(this.s - (this._resetS ?? -99)) < 15 ? (this._resetN || 0) + 1 : 0; this._resetS = this.s;
-    const past = !toCheckpoint && this._resetN >= 2; if (past) this._resetN = 0;
+    const past = !toCheckpoint && (this._resetN >= 2 || this._canPast() && this.coach.beaten); if (past) { this._resetN = 0; this.coach.said.length = 0; this.coach.at = null; }
     this._spawn(toCheckpoint ? this.checkS : past ? Math.min(this.world.length - 10, this.s + 10) : Math.max(0, this.s - 6), false, past ? 1 : 0);
     this.hud.sync();
     // in a race the cost is real seconds standing still, the same as the computer's rigs pay
     if (racing && (past || RESET_HOLD > 0)) return this._busy(past ? SPOT_HOLD : RESET_HOLD, past ? "Spotted through: held " + SPOT_HOLD + " seconds" : "Back on the trail: held " + RESET_HOLD + " seconds");
     if (racing) return this.hud.say("Back on the trail.", 2);
-    this.hud.say(past ? "Spotted through: set down just past the obstacle." : free ? "Towed back to the trail." : "Back on the trail. 30 seconds added.", 3);
+    this.hud.say(past ? "Spotted through: set down just past it." : free ? "Towed back to the trail." : "Back on the trail. 30 seconds added.", 3);
   }
   // Another go at the obstacle you are in: back to its start, no time added, and it still counts as conquered if this one is clean.
   // Which obstacle Retry would take you to: the one you are in, or the last one if you came out of it without conquering it.
@@ -1013,7 +1022,7 @@ export class Game {
     this.sky.follow(v.p, c); if (this.fall) this.fall.update(dt, c); this.night.update();
     { const s = this.hill.update(dt, v.p[0], v.p[2], this.night.on); if (!this.night.on) this.sky.sun.intensity = this.sky.sunFull * (0.38 + 0.62 * s); }      // the rig in the shade of a hill: the sun lamp dims, so it and everything near it are in that shade      // (in a hill's shade the sky still lights from the sun's side: a little of it stays, so the ground is not flat and black)
     const flyby = this.drone > 0;
-    this.markers.update(flyby ? this.droneA - 3 : this.s, true);   // the orange line down the trail shows for everyone, with or without a spotter
+    this.markers.update(flyby ? this.droneA - 3 : this.s, true, flyby || this.gadgets && this.gadgets.flying ? null : v, this.settings.brakeLine !== false);   // the orange line down the trail shows for everyone, with or without a spotter
     if (this.spotter) this.spotter.update(dt, v, this.s, this.world.obstacles[this.obNext] || this.world.obstacles[this.world.obstacles.length - 1]);
     this.recovery.update(v, this.world);
     { const c = this.convoy, W = c && !c.remote && !c.isJob && c.veh.winch; if (W && !this.line2) this.line2 = new Recovery(this.scene); if (this.line2) this.line2.update({ winch: W || null }, NO_BOARDS); }      // the convoy rig's own winch line
@@ -1050,7 +1059,7 @@ export class Game {
     if (this.map) this.map.dispose();
     if (this.raceday) this.raceday.dispose();
     this.running = false; if (this.gadgets) this.gadgets.dispose(); if (this.alive) this.alive.dispose(); if (this.wrecker) this.wrecker.dispose();
-    const c = this.app.canvas; c.removeEventListener("pointerdown", this._pd); c.removeEventListener("pointermove", this._pm); c.removeEventListener("pointerup", this._pu); c.removeEventListener("pointercancel", this._pu); c.removeEventListener("wheel", this._wh);
+    const c = this.app.canvas; c.removeEventListener("pointerdown", this._pd); c.removeEventListener("pointermove", this._pm); c.removeEventListener("pointerup", this._pu); c.removeEventListener("pointercancel", this._pu); c.removeEventListener("lostpointercapture", this._pu); if (this._relOff) this._relOff(); c.removeEventListener("wheel", this._wh);
     this.gone = true; for (const r of this.remotes.values()) if (r) r.dispose(); this.remotes.clear(); if (this.net) { this.net.onJoined = this.net.onLeft = this.net.onState = this.net.onEvent = this.net.onLink = this.net.onRoster = null; this.convoy = null; }
     for (const k of ["night", "hill", "reflect", "post", "jobs", "race", "convoy", "model", "view", "grass", "forest", "rocks", "water", "tracks", "fall", "markers", "track", "city", "drag", "arena", "play", "spotter", "droneModel", "parts", "recovery", "line2", "sky", "hud"]) if (this[k]) this[k].dispose();
     if (this.scene) this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); });

@@ -6,9 +6,9 @@ import path from "node:path";
 import { ROOT, loadWorld, makeRig } from "./harness.mjs";
 const { Coach } = await import(process.env.COACH || "../js/coach.js");
 import { DEFAULT_GEAR } from "../js/rigs.js";
-const DT = 1 / 60, V = process.env.V;
+const DT = 1 / 60, V = process.env.V, GEAR = process.env.GEAR === undefined ? DEFAULT_GEAR : process.env.GEAR.split(",").filter(Boolean);      // GEAR="" drives with no gear cards, as a new player does
 export function play(w, rig, from, to) {
-  const v = makeRig(w, rig, DEFAULT_GEAR, from), o = {}, st = { places: 0, solved: 0, over: 0, unsolved: [], hints: {}, time: 0 };
+  const v = makeRig(w, rig, GEAR, from), o = {}, st = { places: 0, solved: 0, past: 0, over: 0, unsolved: [], hints: {}, time: 0 };
   let i = Math.round(from / w.meta.pathStep), t = 0, s = from, act = null, actT = 0, busy = 0, then = null, back = 0, half = 0, shift = 0, best = from, bestT = 0, place = null, hold = 0, windS = 0;
   const coach = new Coach(); let cool = 0;
   const fresh = () => { v.setTC("4H"); v.rearLock = v.frontLock = v.sway = false; v.pressure = 0; v.mode = "auto"; v.winch = null; shift = 0; half = 0; };
@@ -23,9 +23,10 @@ export function play(w, rig, from, to) {
     else if (id === "rear") v.rearLock = true; else if (id === "front") v.frontLock = true; else if (id === "sway") v.sway = true;
     else if (id === "half") { back = 2.5; half = 12; }
     else if (id === "line") { back = 3; shift = shift > 0 ? -0.8 : 0.8; }
+    else if (id === "past") { put(Math.max(s, best) + 10); best = Math.max(s, best); bestT = t; }      // Back to trail, which then sets the rig down past the spot
     else if (id === "winch") { w.pathAt(Math.min(w.length, s + 22), o); const y = w.height(o.x, o.z), d = Math.hypot(o.x - v.p[0], y - v.p[1], o.z - v.p[2]); v.winch = { ax: o.x, ay: y + 0.3, az: o.z, len: Math.max(1.5, d - 0.15), pull: true, auto: true, end: 1, tension: 0, dist: d }; windS = s; }
   };
-  const done = ok => { if (!place) return; st.places++; if (ok) st.solved++; else st.unsolved.push([Math.round(place.s), place.did.join(">")]); st.time += t - place.t; if (V) console.log((ok ? "  out   " : "  NOT   ") + Math.round(place.s) + " " + (t - place.t).toFixed(0) + "s " + place.did.join(" > ")); place = null; };
+  const done = ok => { if (!place) return; st.places++; if (ok) { st.solved++; if (place.did.includes("past")) st.past++; } else st.unsolved.push([Math.round(place.s), place.did.join(">")]); st.time += t - place.t; if (V) console.log((ok ? "  out   " : "  NOT   ") + Math.round(place.s) + " " + (t - place.t).toFixed(0) + "s " + place.did.join(" > ")); place = null; };
   while (s < to && t < 5 * 3600) {
     t += DT; i = w.nearestOnPath(v.p[0], v.p[2], i, 60); w.pathAt(w.ns, o); s = w.ns + (v.p[0] - o.x) * o.hx + (v.p[2] - o.z) * o.hz;
     if (s > best + 0.5) { best = s; bestT = t; }
@@ -42,24 +43,24 @@ export function play(w, rig, from, to) {
     const target = Math.abs(e) > 0.35 ? 2 : 4.5; let drive = v.fwdSpeed < target ? 1 : 0, brake = v.fwdSpeed > target + 1 ? 0.5 : 0, steer = Math.max(-1, Math.min(1, e * 2.2));
     if (back > 0) { back -= DT; drive = -0.5; brake = 0; steer = -steer * 0.5; } else if (half > 0) { half -= DT; drive = Math.min(drive, 0.5); }
     v.step(DT, { drive, brake, steer, reverse: drive < 0, handbrake: false });
-    coach.watch(DT, v, drive, false); cool -= DT;
-    if (act) { actT -= DT; if (actT <= 0) { does(act); if (place) place.did.push(act); act = null; } }
+    coach.watch(DT, v, drive, false, s); cool -= DT;
+    if (act) { actT -= DT; if (actT <= 0) { const id = act; act = null; if (place) place.did.push(id); does(id); } }
     else if (cool <= 0 && back <= 0) {
-      const a = coach.next(v, { drive, has: id => DEFAULT_GEAR.indexOf(id) >= 0, boards: w.boards.length });
+      const a = coach.next(v, { drive, has: id => GEAR.indexOf(id) >= 0, boards: w.boards.length, past: "Back to trail" });
       if (a) { if (!place) { place = { s, t, did: [] }; st.last = s; } act = a.do; actT = 1.5; cool = 6; }
     }
   }
   st.t = t; st.s = s; return st;
 }
 if (process.argv[1] === new URL(import.meta.url).pathname) {
-  const rig = process.argv[2] || "jeep-wrangler-jl", ids = (process.argv[3] || fs.readdirSync(path.join(ROOT, "data")).filter(f => /^t\d+$/.test(f)).join()).split(","), sum = { places: 0, solved: 0, over: 0, time: 0, obs: 0 }, plain = [];
+  const rig = process.argv[2] || "jeep-wrangler-jl", ids = (process.argv[3] || fs.readdirSync(path.join(ROOT, "data")).filter(f => /^t\d+$/.test(f)).join()).split(","), sum = { places: 0, solved: 0, past: 0, over: 0, time: 0, obs: 0 }, plain = [];
   for (const id of ids) {
     const w = await loadWorld(id), r = play(w, rig, 0, w.length - 15), inOb = q => w.obstacles.find(ob => q > ob.s0 - 8 && q < ob.s1 + 4);
     const off = r.unsolved.filter(u => !inOb(u[0])); for (const u of off) plain.push(id + " " + u[0] + " " + u[1]);
-    sum.places += r.places; sum.solved += r.solved; sum.over += r.over; sum.time += r.time;
+    sum.places += r.places; sum.solved += r.solved; sum.past += r.past; sum.over += r.over; sum.time += r.time;
     console.log(`${id.padEnd(4)} stuck at ${String(r.places).padStart(3)} places, the hints got it out of ${String(r.solved).padStart(3)}, on its side ${r.over}; not out: ${r.unsolved.map(u => u[0] + (inOb(u[0]) ? "(" + inOb(u[0]).rating + ")" : "")).join(", ")}`);
   }
-  console.log(`${rig}: stuck at ${sum.places}, out of ${sum.solved}, ${(sum.time / Math.max(1, sum.places)).toFixed(0)} s a place, on its side ${sum.over}; plain trail not out ${plain.length}\n` + (V ? plain.join("\n") : ""));
+  console.log(`${rig}: stuck at ${sum.places}, out of ${sum.solved} (${sum.past} of them by being set down past it), ${(sum.time / Math.max(1, sum.places)).toFixed(0)} s a place, on its side ${sum.over}; plain trail not out ${plain.length}\n` + (V ? plain.join("\n") : ""));
   if (sum.solved < 0.96 * sum.places) { console.log("FAIL the hints leave the rig stuck too often"); process.exit(1); }
   console.log("Coach check passed.");
 }

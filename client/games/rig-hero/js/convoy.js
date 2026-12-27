@@ -19,6 +19,7 @@ const CATCH = 30, LOST = 25, LOOP = 40, BITE = [1.05, 0.6], TURN_R = 6;      // 
 // Following you through a town · WALL_ROOM: m it leaves between its side and a wall you brushed · TIGHT: m/s it takes such a squeeze at ·
 // T_LOOK: how far ahead it aims, m, and more per m/s · T_HOLD: m it steers back for each metre it is off its line · T_FAST: m/s
 // by which it drives as on any road again: held that hard at speed it swings from side to side
+const TURN = 4, CATCH_UP = 17;      // m/s: the slowest it takes a tight corner at full lock; the quickest it makes up ground in a town
 const WALL_ROOM = 0.45, TIGHT = 4.5, T_LOOK = [2.5, 0.4], T_HOLD = 1.3, T_FAST = 13;
 const EDGE_FREE = 0.4, EDGE_STEER = 0.6;      // m off the middle before it minds the edge; wheel per metre beyond that
 
@@ -146,13 +147,13 @@ export class Convoy {
   }
   // Where it wants to go lies inside the circle it can turn: a second bite, as you would take it. It stops, and backs up with the
   // wheel the other way until the nose points round the bend, a car's length at most, and not where the ground behind falls away.
-  _bite(dt, err, d) {
+  _bite(dt, err, d, R = TURN_R, fast = 3) {
     const v = this.veh, w = this.w; let b = this.bite; const side = Math.sign(err), a = Math.abs(err);
     if (!b) {
-      this.biteT -= dt; if (this.biteT > 0 || a < BITE[0] || Math.abs(v.fwdSpeed) > 3 || this.back > 0) return null;
-      if (Math.hypot(d * Math.sin(a) - TURN_R, d * Math.cos(a)) > TURN_R - 0.3 && a < 2) return null;
+      this.biteT -= dt; if (this.biteT > 0 || a < BITE[0] || Math.abs(v.fwdSpeed) > fast || this.back > 0) return null;
+      if (Math.hypot(d * Math.sin(a) - R, d * Math.cos(a)) > R - 0.3 && a < 2) return null;
       const hd = v.heading(), q = v.L / 2 + 2.5, x = v.p[0] - Math.sin(hd) * q, z = v.p[2] + Math.cos(hd) * q, y = w.height(v.p[0], v.p[2]) - w.height(x, z);
-      if (y > 0.45 * q || y < -0.6 * q) { this.biteT = 0.5; return null; }
+      if (y > 0.45 * q || y < -0.6 * q || this._behind(x, z)) { this.biteT = 0.5; return null; }
       b = this.bite = { side, x: v.p[0], z: v.p[2], t: 0 };
     }
     b.t += dt; const went = Math.hypot(v.p[0] - b.x, v.p[2] - b.z), rolling = v.fwdSpeed > 0.5 && b.t < 1;
@@ -160,13 +161,21 @@ export class Convoy {
     if (rolling) return { drive: 0, brake: 1, steer: b.side, reverse: false, handbrake: false };
     return { drive: v.fwdSpeed < -1.4 ? 0 : -Math.min(1, 0.5 + Math.max(0, -v.pitch) * 1.4), brake: v.fwdSpeed < -1.8 ? 0.5 : 0, steer: -b.side, reverse: true, handbrake: false };
   }
+  // In a town: a wall between it and (x, z), where its tail would back up to, or a car there.
+  _behind(x, z) {
+    const c = this.g.city, p = this.veh.p; if (!c || !c.sight) return false;
+    return c.sight(p[0], p[2], x, z, p[1] - 1.2) < 1 || !!c.traffic && c.traffic.cars.some(q => q.on && Math.hypot(q.x - x, q.z - z) < 3.5);
+  }
   _makeWay(dt) {
     const me = this.g.veh, v = this.veh, H = this.hx, l = H[H.length - 1], x = v.p[0], z = v.p[2];
     if (this.way <= 0 && (!l || Math.hypot(x - l[0], z - l[1]) > 1.2)) { H.push([x, z]); if (H.length > 60) H.shift(); }
     if (this.strap || this.mode === "lead") return null;
     const dx = x - me.p[0], dz = z - me.p[2], d = Math.hypot(dx, dz) || 1, hd = v.heading(), nose = -(dx * Math.sin(hd) - dz * Math.cos(hd)) / d;
     const mh = me.heading(), at = (dx * Math.sin(mh) - dz * Math.cos(mh)) / d, close = (me.v[0] * dx + me.v[2] * dz) / d, asks = me.drive * at > 0.15;      // closing on it, or on the pedal towards it
-    if (nose > 0.5 && d < ROOM && Math.abs(at) > 0.5 && (close > 0.3 || asks)) this.way = 0.8; else this.way -= dt;
+    // Past it on the other leg of a hairpin or a doubled back street, or still swinging round to there: that is not coming at it. It stays on your tracks.
+    const C = this.cr, loop = C.length > 1 && C[C.length - 1][2] - C[Math.min(this.k, C.length - 1)][2] > d + 8, yaw = Math.abs(Math.atan2(Math.sin(mh - this._mh), Math.cos(mh - this._mh))) / dt; this._mh = mh;
+    const by = loop && me.fwdSpeed > 2 && (d * Math.sqrt(Math.max(0, 1 - at * at)) > me.halfTrack + v.halfTrack + 0.5 || yaw > 0.25);
+    if (nose > 0.5 && d < ROOM && Math.abs(at) > 0.5 && (close > 0.3 || asks) && !by) this.way = 0.8; else this.way -= dt;
     if (this.way <= 0) return null;
     while (H.length > 1 && (Math.hypot(H[H.length - 1][0] - x, H[H.length - 1][1] - z) < 2.5 || (H[H.length - 1][0] - x) * Math.sin(hd) - (H[H.length - 1][1] - z) * Math.cos(hd) > 0)) H.pop();
     const q = H[H.length - 1]; let e = q ? Math.atan2(q[0] - x, -(q[1] - z)) - hd - Math.PI : 0; e = Math.atan2(Math.sin(e), Math.cos(e));
@@ -243,24 +252,27 @@ export class Convoy {
   _road(dt, s) {
     const w = this.w, v = this.veh, g = this.g, me = g.veh, sp = Math.max(0, v.fwdSpeed), my = Math.max(0, me.fwdSpeed), o = this._ro || (this._ro = {});
     const away = this._makeWay(dt); if (away) return away;
-    if (v.fwdSpeed < -0.3) return { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true };      // rolling back
+    if (v.fwdSpeed < -0.3 && !this.bite) return { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true };      // rolling back
     const town = !!g.city, look = 3.2 + sp * (town ? 0.5 : 0.75), need = 14 + sp * sp / (2 * ROAD_BRAKE) * 1.2; let ds, tx, tz, top = v.rig.vmax || 60;
     const lim = (d, cap) => { top = Math.min(top, Math.sqrt(cap * cap + 2 * ROAD_BRAKE * Math.max(0, d))); };
+    // behind a car d metres on that does u: room to stop in, and slower than it while there is less than that
+    const hang = (d, u) => { const r = d - 8 - sp * 0.3; lim(r, Math.max(0, u) * Math.max(0, Math.min(1, 1 + r / 4))); };
     const len = this._loop(), at = q => w.pathAt(len && q > len ? q - len : Math.min(w.length, q), o);
     if (this.mode === "lead") {
       ds = this._ds(g.s - s) + GAP_AHEAD + my * HEADWAY;
-      if (ds > 5 + my * HEADWAY) { const d = Math.hypot(me.p[0] - v.p[0], me.p[2] - v.p[2]); if (d < 9) ds = Math.max(ds, 12); }
+      { const d = Math.hypot(me.p[0] - v.p[0], me.p[2] - v.p[2]), a = this._ds(s - g.s); if (d < 9 && ds > 5 + my * HEADWAY) ds = Math.max(ds, 12);
+        if (d < 11 && a > 7 && a < 35) ds = Math.max(ds, 12 - d); }      // round a tight corner it can be a full length of road ahead and yet stand in your way
       // behind you and sent ahead: past you on the side away from you, and back in once clear
       let side = 0; if (ds > GAP_AHEAD - 4 + my * HEADWAY && ds < GAP_AHEAD + 28 + my * HEADWAY) { const half = this._half(this.i); at(g.s); const q = (me.p[0] - o.x) * -o.hz + (me.p[2] - o.z) * o.hx; side = (q > 0 ? -1 : 1) * Math.max(0, Math.min(half - v.halfTrack - 0.3, me.halfTrack + v.halfTrack + 0.6 - Math.abs(q))); }
       // city traffic ahead of it on the road: round a car that stands or comes the other way where there is room, else behind it
       const T = town && g.city.traffic; if (T) {
-        const B = []; for (const c of T.cars) if (c.on && Math.hypot(c.x - v.p[0], c.z - v.p[2]) < need + 10) for (let d = 2; d < need; d += 3) { at(s + d); const f = (c.x - o.x) * o.hx + (c.z - o.z) * o.hz; if (Math.abs(f) > 1.6) continue; const q = (c.x - o.x) * -o.hz + (c.z - o.z) * o.hx; if (Math.abs(q) < 7) B.push([d, q, c.v * (c.tx * o.hx + c.tz * o.hz)]); break; }
+        const B = []; for (const c of T.cars) if (c.on && Math.hypot(c.x - v.p[0], c.z - v.p[2]) < need + 10) for (let d = 2; d < need; d += 3) { at(s + d); const f = (c.x - o.x) * o.hx + (c.z - o.z) * o.hz; if (Math.abs(f) > 1.6) continue; const q = (c.x - o.x) * -o.hz + (c.z - o.z) * o.hx; if (Math.abs(q) < 7) B.push([d, q, c.v * (c.tx * o.hx + c.tz * o.hz), q + c.v * (c.tz * o.hx - c.tx * o.hz) * Math.min(2, d / Math.max(4, sp))]); break; }
         // (a street can be narrower than the mapped road: never aside where a wall stands)
         const walled = q => { if (Math.abs(q) < 0.4) return false; const e = q + Math.sign(q) * (v.halfTrack + 0.8); for (const d of [0, 5, 10, 15]) { at(s + d); if (g.city.sight(o.x, o.z, o.x - o.hz * e, o.z + o.hx * e, w.height(o.x, o.z)) < 1) return true; } return false; };
         if (walled(side)) side = 0; if (walled(this._side || 0)) this._side *= 0.97;
         const w0 = v.halfTrack + 1.45, most = Math.min(3.2, this._half(this.i) - v.halfTrack - 0.3), free = q => B.every(b => Math.abs(b[1] - q) > w0) && !walled(q), now = this._side || 0;
         if (!free(side)) { const slow = B.find(b => Math.abs(b[1] - side) <= w0 && b[2] < 1.5), ways = slow ? B.flatMap(b => [b[1] - w0 - 0.2, b[1] + w0 + 0.2]).filter(q => Math.abs(q) <= most && free(q)).sort((a, b) => Math.abs(a - now) - Math.abs(b - now)) : []; if (ways.length) side = ways[0]; }
-        for (const b of B) if (Math.abs(b[1] - now) <= w0) lim(b[0] - 8 - sp * 0.3, Math.max(0, b[2]));
+        for (const b of B) if (Math.min(b[1], b[3]) - now <= w0 && now - Math.max(b[1], b[3]) <= w0) hang(b[0], b[2]);      // in its way, or turning in by the time it is there
       }
       this._side = (this._side || 0) + Math.max(-2.5 * dt, Math.min(2.5 * dt, side - (this._side || 0)));
       at(s + look); tx = o.x - o.hz * this._side; tz = o.z + o.hx * this._side;
@@ -283,7 +295,7 @@ export class Convoy {
       // city traffic that has come between you and it, on the line you took: it slows for that car, and stops short of one that stands
       const T = town && g.city.traffic; if (T) for (const c of T.cars) {
         if (!c.on || Math.hypot(c.x - v.p[0], c.z - v.p[2]) > need) continue;
-        for (let q = k; q <= n; q += 2) { const d = C[q][2] - l0; if (d > need) break; if (Math.hypot(C[q][0] - c.x, C[q][1] - c.z) < v.halfTrack + 1.2) { const e = C[Math.min(n, q + 2)], a = C[Math.max(0, q - 2)], l = Math.hypot(e[0] - a[0], e[1] - a[1]) || 1; lim(d - 8 - sp * 0.3, Math.max(0, c.v * (c.tx * (e[0] - a[0]) + c.tz * (e[1] - a[1])) / l)); break; } }
+        for (let q = k; q <= n; q += 2) { const d = C[q][2] - l0; if (d > need) break; if (Math.hypot(C[q][0] - c.x, C[q][1] - c.z) < v.halfTrack + 1.2) { const e = C[Math.min(n, q + 2)], a = C[Math.max(0, q - 2)], l = Math.hypot(e[0] - a[0], e[1] - a[1]) || 1; hang(d, c.v * (c.tx * (e[0] - a[0]) + c.tz * (e[1] - a[1])) / l); break; } }
       }
     }
     const onIt = w.meta.paved && this.off < this._half(this.i) + 1;
@@ -299,11 +311,14 @@ export class Convoy {
     }
     // its place: your pace and a bit more while it is behind it, never so fast that it could not stop short of you
     let target = Math.max(0, my + Math.max(-4, Math.min(town ? 6 : 14, ds * 0.4))); if (this.mode !== "lead") target = Math.min(target, Math.sqrt(my * my + 2 * ROAD_BRAKE * Math.max(0, ds + (my > 1 ? GAP_BEHIND / 2 : 0))));
+    if (town) target = Math.min(target, Math.max(my + 2, CATCH_UP));      // between walls it makes up ground without racing
     if (my < 0.5 && ds < 1) target = 0;
     target = Math.min(target, top);
-    let err = Math.atan2(tx - v.p[0], -(tz - v.p[2])) - v.heading(); err = Math.atan2(Math.sin(err), Math.cos(err)); if (Math.abs(err) > 0.4) target = Math.min(target, Math.max(2, 9 / (1 + Math.abs(err) * 2.5)));
+    let err = Math.atan2(tx - v.p[0], -(tz - v.p[2])) - v.heading(); err = Math.atan2(Math.sin(err), Math.cos(err)); if (Math.abs(err) > 0.4) target = Math.min(target, Math.max(ds > 3 ? TURN : 2, 9 / (1 + Math.abs(err) * 2.5)));
+    // a corner of yours tighter than it can turn (a long rig in an old town): a second bite, not a full circle at the far side of the street
+    if (town && target > 0.1) { const b = this._bite(dt, err, Math.hypot(tx - v.p[0], tz - v.p[2]), (v.a + v.b) / Math.tan(v.rig.steer * Math.PI / 180 / 1.18 + v.rearLockAt(TURN)), TURN + 1); if (b) return b; } else this.bite = null;
     if (v.tc === "4L" && sp > 3) v.setTC("4H"); if (sp > 4) { v.frontLock = v.rearLock = v.sway = false; } v.turnAssist = false;
-    const L = v.a + v.b, lock = Math.min(v.rig.steer * Math.PI / 180 / (1 + sp * 0.045), sp > 6 ? Math.atan(L * 10 / (sp * sp)) + 0.08 : 9);
+    const L = v.a + v.b, lock = Math.min(v.rig.steer * Math.PI / 180 / (1 + sp * 0.045), sp > 6 ? Math.atan(L * 10 / (sp * sp)) + 0.08 : 9) + v.rearLockAt(sp);      // (Grave Digger steers with its rear wheels as well)
     const steer = Math.max(-1, Math.min(1, Math.atan2(2 * L * Math.sin(err), Math.max(3.2, Math.hypot(tx - v.p[0], tz - v.p[2]))) / lock));
     w.pathAt(s, o); const climb = Math.max(0, (w.height(tx, tz) - w.height(v.p[0], v.p[2])) / look);
     let drive = Math.max(0, Math.min(1, (target - sp) * 0.9 + (target > 0.1 ? climb * 1.2 : 0))), brake = 0;
@@ -315,7 +330,7 @@ export class Convoy {
   // What the computer does at the wheel this step.
   _drive(dt) {
     const w = this.w, v = this.veh, g = this.g, me = g.veh;
-    this.i = w.nearestOnPath(v.p[0], v.p[2], this.i, 60); 
+    this.i = w.stayOnPath(v.p[0], v.p[2], this.i, 60);
     if (w.nd > 12 && w.meta.paved) this.i = w.nearestOnPath(v.p[0], v.p[2], -1, 200);      // over the line on a loop, or across town: look along the whole of it
     const s = this.s = w.ns; this.off = w.nd;
     if (this._onRoad()) { const inp = this._road(dt, s); if (inp) return inp; }

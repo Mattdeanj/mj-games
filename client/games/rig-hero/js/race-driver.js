@@ -267,7 +267,7 @@ export class RaceDriver {
   }
   input(dt) {
     const { w, v, L } = this, o = this._o; this._t += dt;
-    this.i = w.nearestOnPath(v.p[0], v.p[2], this.i, 60);
+    this.i = w.stayOnPath(v.p[0], v.p[2], this.i, 60);
     // where the rig is against the line: metres along, metres to the right
     w.pathAt(w.ns, o);
     const dx = v.p[0] - o.x, dz = v.p[2] - o.z, s = this.s = w.ns + dx * o.hx + dz * o.hz, lat = this.lat = -dx * o.hz + dz * o.hx, off = this.off = w.nd;
@@ -327,11 +327,11 @@ export class RaceDriver {
     // ---- throttle
     // the wheel: the lock that takes the rig to the point it is looking at, as a share of the lock the rig has at this speed
     // (above a walk the physics gives the wheel only what the front tyres can use: see Vehicle.step)
-    let lock = v.rig.steer * Math.PI / 180 / (1 + Math.abs(sp) * 0.045), brake = 0;
+    let lock = v.rig.steer * Math.PI / 180 / (1 + Math.abs(sp) * 0.045), brake = 0; const tail = this.paved ? v.rearLockAt(Math.abs(sp)) : 0;      // Grave Digger steers with its rear wheels as well
     if (Math.abs(sp) > 6) lock = Math.min(lock, Math.atan((v.a + v.b) * Math.min(11.8, mu * G * 1.12) / (sp * sp)) + (this.paved ? 0.08 : 0.15));
     let bow = 2 * Math.sin(err) / ld;      // the curve that takes it there, 1/m
     if (this.room) bow = lineBow(w, v, s, this._lane, ld, sp);      // between walls: round the corners, not across them (js/city-line.js)
-    let steer = Math.max(-1, Math.min(1, Math.atan((v.a + v.b) * bow) / lock));
+    let steer = Math.max(-1, Math.min(1, Math.atan((v.a + v.b) * bow) / (lock + tail)));
     // up on one side at a walk: never steer up the high side, turn it down off that before it goes over (and no run at anything)
     // (For a rig of ordinary height only at an obstacle, where it was measured. On a leaning stretch of plain trail it kept
     // a Wrangler turning off its line for half a minute: Peters Mill Run on Hard took 3:08, not 2:42.)

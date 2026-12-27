@@ -2,21 +2,31 @@
 // Kept apart from the game so tests/coach.mjs can do exactly what it says and count the places where that works.
 import { MODES, SURFACES, SAND, MUD, SNOW } from "./surfaces.js";
 
+const TRIES = 3;      // other lines to try before the coach calls it: of 169 places a rig got out of, 152 took no more
+
 export class Coach {
   constructor(rests = true) { this.rests = rests; this.stuckT = 0; this.slowT = 0; this.said = []; this.at = null; this.from = null; }
   // Watches the pedal and the rig. Stuck is standing still with the pedal down, or rocking and slewing about on one spot.
-  watch(dt, v, drive, busy) {
+  watch(dt, v, drive, busy, s) {
     const on = Math.abs(drive) > 0.35 && !busy, x = v.p[0], z = v.p[2];
     this.stuckT = on && Math.abs(v.fwdSpeed) < 0.35 ? this.stuckT + dt : Math.max(0, this.stuckT - dt * 2);
     if (!this.from || Math.hypot(x - this.from[0], z - this.from[1]) > 1.5) { this.from = [x, z]; this.slowT = 0; } else if (on) this.slowT += dt; else if (this.rests && !busy && Math.abs(drive) < 0.05) this.slowT = Math.max(0, this.slowT - dt);      // (off the pedal it winds down: a rig parked and revved now and then is not stuck. Not for the convoy rig: it stops to wait for you in the middle of being stuck, and was left behind twice as often)
-    if (this.at && Math.hypot(x - this.at[0], z - this.at[1]) > 8) { this.at = null; this.said.length = 0; }      // a new place: nothing has been tried here yet
+    // A new place, 8 m on: nothing has been tried here yet. With s (metres along the trail) backing up for another go is not a
+    // new place: it used to be, so the same things were called again and again. Being set down somewhere else is.
+    if (this.at && (s === undefined ? Math.hypot(x - this.at[0], z - this.at[1]) > 8 : s > this.at[2] + 8 || s < this.at[2] - 40 || Math.hypot(x - this.at[0], z - this.at[1]) > 45)) { this.at = null; this.said.length = 0; }      // (45 m in a straight line as well: far off the trail, and off the route in a town, the game holds s still)
+    this.s = s;
   }
   get stuck() { return Math.max(this.stuckT, this.slowT - 5); }
-  // The next thing to call, or null. c: { drive, has: gear id -> true if fitted, boards: how many lie on the ground }
+  // Everything has been tried at this spot and it still will not go: Back to trail then sets the rig down past it at once.
+  get beaten() { return this.said.indexOf("past") >= 0; }
+  // The next thing to call, or null. c: { drive, has: gear id -> true if fitted, boards: how many lie on the ground,
+  // past: what the key that sets the rig back on the trail is called, where that can set it down past the spot }
   next(v, c) {
     if (this.stuck < 1.2) return null;
-    const a = advise(v, { drive: c.drive, has: c.has, boards: c.boards, stuckT: this.stuck, tried: id => this.said.filter(x => x === id).length });
-    if (a) { if (!this.at) this.at = [v.p[0], v.p[2]]; this.said.push(a.do); }
+    let a = advise(v, { drive: c.drive, has: c.has, boards: c.boards, stuckT: this.stuck, tried: id => this.said.filter(x => x === id).length });
+    // the last resort, another line, has failed TRIES times: say so rather than call it for ever
+    if (a && a.do === "line" && c.past && this.said.filter(x => x === "line").length >= TRIES) a = { do: "past", text: (c.has("winch") ? "Nothing left to try here. " : "Beaten here without a winch. ") + c.past + "% sets you down just past it.", key: "⌫" };
+    if (a) { if (!this.at) this.at = [v.p[0], v.p[2], this.s]; this.said.push(a.do); }
     return a;
   }
 }
@@ -30,7 +40,7 @@ export function advise(v, c) {
   const on = k => W.filter(w => w.contact && w.surf === k).length, soft = on(SAND) + on(MUD) + on(SNOW) >= 2;
   const under = soft ? [SAND, MUD, SNOW].find(k => on(k) >= 2) : undefined, want = under === undefined ? null : MODES.find(m => m.matches.indexOf(SURFACES[under].terrain) >= 0);
   if (v.tc === "2H" && kit.ranges.indexOf("4H") >= 0) return say("4H", "Rear wheels only won't do it. Shift to 4H%.", "2");
-  if (W.filter(w => w.clog > 0.7).length >= 2 && !spinning) return say("burst", "Mud has packed the tread. A burst of wheelspin throws it clear.");
+  if (W.filter(w => w.clog > 0.7).length >= 2 && !spinning && c.tried("burst") < 2) return say("burst", "Mud has packed the tread. A burst of wheelspin throws it clear.");
   if (soft && (spinning || sunk) && want && v.mode !== want.id && kit.modes) return say("mode-" + want.id, "Digging in. Pick terrain mode " + want.name + "% to hold the wheelspin.", "M");
   if (soft && v.pressure < 2) return say("air", "Soft ground. Air the tyres down% so they float instead of digging.", "T");
   if (sunk && c.has("traction-boards") && !c.boards && c.tried("boards") < 1) return say("boards", "Dug in. Ease off and lay the traction boards%.", "V");

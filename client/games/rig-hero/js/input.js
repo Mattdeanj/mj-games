@@ -1,3 +1,4 @@
+import { onRelease } from "./touch.js";
 // Keyboard, touch and gamepad, folded into one set of driving inputs.
 // Past 30 mph the same thumb movement was turning the rig harder the faster it went (0.4 g at 25 mph, 1 g at 70):
 // the curve keeps bending with speed so a lane change is about half a g at any speed. Full lock is still at the end of the pad.
@@ -29,7 +30,8 @@ export class Input {
       if (/^(Arrow|Space|Page)/.test(e.code)) e.preventDefault();
     });
     addEventListener("keyup", e => this.keys.delete(e.code));
-    addEventListener("blur", () => this.keys.clear());
+    // focus lost, the page hidden, a sheet opened: no key stays down and no finger stays counted (touch.js lets the pedals and pad go)
+    onRelease(() => { this.keys.clear(); const t = this.touch; t.steer = t.gas = t.brake = t.climb = 0; t.hand = false; });
   }
   // One-shot key presses since the last call.
   take() { const p = this.pressed; this.pressed = []; return p; }

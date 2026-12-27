@@ -30,7 +30,7 @@ const REV_MS = 16, REV_G = 0.45, REV_FREE = 2.5, REV_LEAST = 0.02;      // backw
 const OVER_REV_G = 0.5;      // how hard an over-revved engine holds the rig back, in g
 import { curveOf } from "./powertrain.js";
 import { PRESSURES } from "./rigs.js";
-import { kitOf, rearDrive } from "./stock.js";
+import { kitOf, rearDrive, ownDrive } from "./stock.js";
 import { gearingOf, setupOf } from "./tuning.js";
 import { roadOf, DRAFT_DRAG, DRAFT_AERO } from "./road.js";
 
@@ -100,7 +100,7 @@ export class Vehicle {
     const ax = rig.ax || "ss"; this.solidF = ax[0] === "s"; this.solidR = ax[1] === "s";
     // what the driver can switch: the full kit, or with Stock capability only what the real rig has (js/stock.js)
     this.kit = kitOf(rig, gear);
-    this.lsd = has("limited-slip-differential") || this.kit.lsd;
+    this.lsd = has("limited-slip-differential") || this.kit.lsd; this.own = ownDrive(rig);      // own: what the factory put between its wheels, whatever kit it carries
     // Road and track (js/road.js). aidMode: the driver's traction control switch, 0 on, 1 sport, 2 off. launchOn: launch
     // control. launch: 0 nothing, 1 held on the brake with the revs up, 2 away. burn: a burnout (brake and gas, launch control off).
     // draft: how deep in another rig's wake it is (0 to 1; the game sets it). absOn: the anti-lock brakes are working.
@@ -212,7 +212,7 @@ export class Vehicle {
     // --- the rig card
     this.tc = this.kit.ranges.indexOf("4H") >= 0 && !rearDrive(rig) ? "4H" : this.kit.ranges.indexOf("2H") >= 0 ? "2H" : this.kit.ranges[0];      // a rig built with rear-wheel drive starts in 2H (the lever, where it has one, still gives it 4H and 4L)
      this.frontLock = false; this.rearLock = false; this.sway = false; this.mode = "auto"; this.pressure = 0;
-    this.crawl = false; this.crawlSpeed = 0; this.crawlI = 0; this.turnAssist = false; this.pivotK = 0; this.pivotT = 0; this.heldT = 0; this.heldS = 0; this.held = 0;      // trail control: on/off, speed step (0 low, 1 medium, 2 high), its integrator
+    this.crawl = false; this.crawlSpeed = 0; this.crawlI = 0; this.turnAssist = false; this.pivotK = 0; this.pivotT = 0; this.heldT = 0; this.heldS = 0; this.held = 0; this.wideT = 0; this.wideS = 0; this.wideK = 0; this.wideB = 0; this.wideV = 0; this.wideOwn = false;      // trail control: on/off, speed step (0 low, 1 medium, 2 high), its integrator
     // --- the rest
     this.damage = 0; this.events = [];
     this.winch = null;                           // { ax, ay, az, len, pull: bool, tension }
@@ -277,6 +277,8 @@ export class Vehicle {
     if (tc === "2H") this.turnAssist = false;
   }
 
+  // How far the rear wheels turn with the wheel hard over at sp m/s (rad): 0 for a rig that steers with its fronts only.
+  rearLockAt(sp) { return this.rig.rearSteer && this.rearOn ? Math.max(0, Math.min(1, (REAR_STEER_OUT - sp) / (REAR_STEER_OUT - REAR_STEER_FULL))) * this.rig.rearSteer * Math.PI / 180 : 0; }
   // How much of full lock the steering can reach: a locked axle binds it up, the front far more than the rear.
   steerLimit() { return (this.frontLock ? LOCK_STEER[0] : 1) * (this.rearLock ? LOCK_STEER[1] : 1); }
   step(dt, input) {
@@ -328,8 +330,7 @@ export class Vehicle {
     // Rear steering (a monster truck's second steering axle): the rear wheels turn against the fronts, all of their lock
     // at a crawl and none by REAR_STEER_OUT, so the truck pivots in its own length in the arena and is itself at speed.
     if (this.rig.rearSteer) {
-      const sp = Math.abs(this.fwdSpeed), k = this.rearOn ? Math.max(0, Math.min(1, (REAR_STEER_OUT - sp) / (REAR_STEER_OUT - REAR_STEER_FULL))) : 0;
-      const want = -Math.max(-1, Math.min(1, input.steer)) * this.rig.rearSteer * Math.PI / 180 * k;
+      const want = -Math.max(-1, Math.min(1, input.steer)) * this.rearLockAt(Math.abs(this.fwdSpeed));
       this.rearSteer += Math.max(-1.6 * dt, Math.min(1.6 * dt, want - this.rearSteer));
     }
     for (let i = 0; i < n; i++) this._sub(h, input);
@@ -657,7 +658,11 @@ export class Vehicle {
     this.aid = aid;
     // The driver's switch (aidMode): Sport lets the driven tyres turn about TC_SPORT[1] m/s faster than the road before it
     // holds the engine back; Off does nothing at all. A launch (go) uses it at any speed and in any mode.
-    const tcA = go ? 1 : aidMode === 2 || this.burn ? 0 : aid;
+    // On loose ground a rig that drives its rear wheels alone, or a road car with a centre differential, spins round on its own power long before `aid`
+    // is awake (a light buggy with a V8 at 11 mph), so with the switch On theirs wakes at a jog (TC_LOOSE). On pavement only a rear-drive rig that is turning, so launches and burnouts stay as they are. Not on sand, where the spin is the drive. A trail rig in four-wheel drive keeps its wheelspin: it needs it to climb.
+    const dirt = [W[2], W[3]].every(wh => wh.surf !== ASPHALT && SURFACES[wh.surf].terrain !== "S"), road = !dirt && rwd && W[2].surf === ASPHALT && W[3].surf === ASPHALT;
+    const loose = aidMode === 0 && (dirt && (rwd || this.road.split && this.tc === "4H") || road) ? Math.max(0, Math.min(1, (this.speed - TC_LOOSE[0]) / (TC_LOOSE[1] - TC_LOOSE[0]))) * (dirt ? 1 : Math.max(0, Math.min(1, Math.max((Math.abs(input.steer) - 0.1) / 0.3, (Math.abs(w[1]) - 0.1) / 0.3)))) : 0;
+    const tcA = go ? 1 : aidMode === 2 || this.burn ? 0 : Math.max(aid, loose);
     if (tcA > 0) {
       // traction control: the engine is held to what the driven tyres have left after cornering, so power cannot spin the rig
       let cap = 0;
@@ -669,6 +674,22 @@ export class Vehicle {
       if (go) cap *= LC_GRIP; else if (aidMode === 1) cap *= 1 + TC_SPORT[0] * Math.max(-1, Math.min(1, 1 - (this.spinMax || 0) / TC_SPORT[1]));
       if (T > cap) { T += (cap - T) * tcA; this.tcCut = true; } else this.tcCut = false;
     } else this.tcCut = false;
+    // Running wide: the wheel held at its stop and the foot in, the front tyres have nothing more to turn with, and every bit of
+    // speed the engine adds opens the circle. Stability control takes the speed the rig had when the wheel got there, lets it
+    // gain nothing on that, and from WIDE_T on brings it down by WIDE_DEC, with the engine first and then a little brake (`wideB`).
+    // Only above the pace obstacles are taken at (WIDE_MS, 11 to 15 mph: at 18 mph on dirt the gas leaves the front tyres so little that a rig goes straight on; on pavement WIDE_MS_ROAD), only with the gas down, not for a flick, and not while the tail is out: that is the driver's slide.
+    // Aids On only. Not with wings doing the holding (there speed is what turns the car), nor with rear wheels that steer more the slower it goes.
+    { const st = input.steer, side = Math.sign(st); this.wideK = 0; this.wideB = 0; let hardN = 0; for (const wh of W) if (wh.contact && wh.surf === ASPHALT) hardN++;
+      const hard = hardN >= 2 ? 1 : 0, ms = hard ? WIDE_MS_ROAD : WIDE_MS;
+      // on loose ground tyres that are pulling have that much less to steer with, so the same foot gives less as the wheel goes over (LOOSE_GAS)
+      if (hardN < 2 && aidMode === 0 && !go && !this.burn && !this.rig.pod && !this.wideOwn) T *= 1 - LOOSE_GAS[0] * Math.max(0, Math.min(1, (fwd - ms[0]) / (ms[1] - ms[0]))) * Math.max(0, Math.min(1, (Math.abs(st) - LOOSE_GAS[1]) / LOOSE_GAS[2]));
+      if (Math.abs(st) < WIDE_AT || side !== this.wideS || input.handbrake || brake > 0.05 || fwd < ms[0]) { this.wideT = 0; this.wideS = side; this.wideV = fwd; }
+      else { this.wideT += h; this.wideV = Math.min(this.wideV, Math.max(fwd, this.wideV - 1)) - (this.wideT > WIDE_T[hard] ? WIDE_DEC[hard] * h : 0);
+        if (aidMode === 0 && !this.wideOwn && !go && !this.burn && !this.rig.pod && !this.rearOn && thr > 0.05) {
+          const tail = Math.abs(Math.atan2(v[0] * rx + v[1] * ry + v[2] * rz, fwd)), over = fwd - this.wideV,
+            k = Math.max(0, Math.min(1, (this.wideT - 0.15) / 0.2)) * Math.min(1, (fwd - ms[0]) / (ms[1] - ms[0])) * Math.max(0, Math.min(1, 2 - tail / WIDE_TAIL)) * Math.max(0, Math.min(1, (WIDE_AERO[1] - Math.max(W[0].muNow || 1, W[1].muNow || 1)) / (WIDE_AERO[1] - WIDE_AERO[0])));
+          this.wideK = k * Math.max(0, Math.min(1, over / 0.4)); this.wideB = k * WIDE_BRAKE[hard] * Math.max(0, Math.min(1, (over - 0.4) / 0.8));
+          T *= 1 - this.wideK; if (this.wideK > 0.3) this.esc = Math.max(this.esc, 0.1); } } }
     // roll mitigation: as the inside tyres go light the outside ones give up some side grip, so on its own tyres a rig
     // slides wide before it trips over them (a slope, a ledge or a rut can still put it on its side)
     let guard = 1;
@@ -697,11 +718,22 @@ export class Vehicle {
     if (this.lsd) tbr = Math.max(tbr, 2.8);
     if (this.kit.tv) tbr = Math.max(tbr, 4.5);      // a motor for each wheel sends the torque to the tyre with grip
     if (this.crawl && crawlOk) tbr = Math.max(tbr, 4.5);
+    // One side on snow, mud or grass and the other on the road: there the differentials and the wheel motors a rig left the factory with
+    // do their work with the full kit too, and a road car's traction control brakes the rear wheel that spins (EDIFF). Drive on one side
+    // pulls the nose round to the other, so that lets go as the car starts to turn further that way than the wheel asks (over EDIFF_YAW).
+    // Where both sides have the same grip nothing changes: the slides and the launches were tuned there.
+    const own = this.own, swing = -this.w[1] - fwd * Math.tan(this.steer) / (this.a + this.b);      // to the right, rad/s
+    const share = (a, L, R) => {
+      const most = own.tv ? EDIFF : a && own.road && this.kit.tcs && aidMode === 0 ? EDIFF : (a ? own.lsd : own.front) ? 2.8 : 0; if (most <= tbr || !L.contact || !R.contact) return tbr;
+      const lo = Math.min(L.mu, R.mu), split = Math.max(0, Math.min(1, (Math.max(L.mu, R.mu) / Math.max(0.05, lo) - SPLIT_MU[0]) / (SPLIT_MU[1] - SPLIT_MU[0]))); if (!split) return tbr;
+      const least = own.lsd && a || own.front ? Math.max(tbr, 2.8) : tbr, hold = Math.max(0, Math.min(1, 1 - swing * (R.cap < L.cap ? 1 : -1) / EDIFF_YAW));
+      return tbr + (least + (most - least) * hold - tbr) * split;
+    };
     const A = [0, 0];
     const lock = [this.frontLock, this.rearLock];
     for (let a = 0; a < 2; a++) {
       const L = W[a * 2], R = W[a * 2 + 1];
-      A[a] = lock[a] ? L.cap + R.cap : Math.min(L.cap + R.cap, Math.min(L.cap, R.cap) * (1 + tbr));
+      A[a] = lock[a] ? L.cap + R.cap : Math.min(L.cap + R.cap, Math.min(L.cap, R.cap) * (1 + share(a, L, R)));
     }
     if (rwd) A[0] = 0;
     const tot = A[0] + A[1];
@@ -761,8 +793,9 @@ export class Vehicle {
     this.spinMax = spinMax;
     this.load = this.launch === 1 ? 0.6 : Fmax > 1 ? Math.min(1, Math.abs(Fd) / Fmax) : 0;
     // A clutch and a lever: held to a standstill (or pushed back) with everything the engine has and the tyres holding, it stalls.
+    // Only pulling: holding a rig back down a hill is not lugging (it counted as that, so the engine cut out half a second down a steep one and the rig ran away).
     // (A torque converter slips instead, and an electric motor just pushes.) A second or two and it is running again.
-    if (!this.ev && this.box.K && (this.box.kind === "manual" || (this.box.manual && this.box.gate)) && this.stalled <= 0 && this.load > 0.9 && fwd * sgn < 0.3 && excess < 1 && !crawling && !this.box.neutral) {      // (stopped or being pushed back, and the tyres are holding all of it)
+    if (!this.ev && this.box.K && (this.box.kind === "manual" || (this.box.manual && this.box.gate)) && this.stalled <= 0 && thr > 0.02 && Fd * dir > 0 && this.load > 0.9 && fwd * sgn < 0.3 && excess < 1 && !crawling && !this.box.neutral) {      // (stopped or being pushed back, and the tyres are holding all of it)
       this.lug += h; if (this.lug > STALL_T) { this.lug = 0; this.stalled = 2.2; this.events.push({ type: "stall", why: "lug" }); }
     } else this.lug = Math.max(0, this.lug - 2 * h);
 
@@ -788,7 +821,7 @@ export class Vehicle {
       const limit = wh.mu * N, bermS = wh.board || this.rig.pod ? 0 : sd.berm || 0, berm = bermS * fastK;      // (the Batpod's two tyres in line pile nothing up)
       let fxw = wh.fx;
       // brakes (and the handbrake on the rear axle): hold like a spring, slide at the limit
-      const bcmd = this.burn && !wh.front ? 0 : Math.max(brake, autoHold ? 1 : 0, (!wh.front && input.handbrake) ? 1 : 0);      // (a burnout: the rear brakes are let off)
+      const bcmd = this.burn && !wh.front ? 0 : Math.max(brake, this.wideB, autoHold ? 1 : 0, (!wh.front && input.handbrake) ? 1 : 0);      // (a burnout: the rear brakes are let off)
       wh.hbLock = !!input.handbrake && !wh.front;      // for the rubber it lays down (scenery.js tyreBurn)
       // the dragging inside rear brake takes about half of what the engine is pushing with, so the rig keeps moving
       const inner = pivotF > 0 && i === (this.steer > 0 ? 3 : 2);
@@ -1197,6 +1230,7 @@ export class Vehicle {
     q[0] = qx * ql; q[1] = qy * ql; q[2] = qz * ql; q[3] = qw * ql;
     this._basis();
     // engine note: the gearbox in gearbox.js, only for the tachometer and the sound
+    this.box.plain = this.aidMode === 2;
     this.rpm = this.box.step(Math.abs(vd), boxTop, thr, input.brake || 0, spinMax, h, this.load, tcLow);
     this.gearNo = this.box.g; this.shiftN = this.box.n; this.shiftDir = this.box.dir; this.boxKind = this.box.feel;
   }
@@ -1261,6 +1295,9 @@ const WET_ROAD = [0.22, 0.42], WET_PLANE = 0.15;   // grip a soaked road takes f
 const ROAD = [8, 14];                    // m/s: where the road, track and rally physics fades in (18 to 31 mph)
 const AIDS = 1;                          // 0 turns traction control, the braking share and roll mitigation off
 const MODE_SPIN = 1.5;                    // the most wheelspin (m/s of tread) a terrain mode allows on the soft ground it is made for
+const WIDE_AT = 0.85, WIDE_T = [0.8, 0.4], WIDE_DEC = [2.2, 3], WIDE_MS = [5, 6.5], WIDE_MS_ROAD = [6, 8];   // running wide: how far over the wheel is, seconds before the speed is brought down and how fast (m/s²; loose ground, pavement), and the speeds (m/s) it fades in between
+const LOOSE_GAS = [0.35, 0.2, 0.4];      // off pavement above trail pace: the most of the engine's pull taken off for steering, the share of the wheel it starts at, and how much more of the wheel until it is all in
+const WIDE_BRAKE = [0.15, 0.3], WIDE_TAIL = 0.14, WIDE_AERO = [1.5, 1.9];     // the most brake it uses (loose ground, pavement), the tail angle (rad) that lets go of it, and the grip from wings that needs none of it
 const HELD = [0.4, 1];                // seconds at the stop before a turn counts as held, and until it counts in full
 const PIVOT_HOLD = 0.6, PIVOT_TAIL = 0.55;      // turn assist: seconds it works on after the pedal is let go, and how far the tail steps out (share of the front wheels' angle)
 const AID_FROM = 4, AID_FULL = 10;       // they fade in between these speeds, m/s
@@ -1323,6 +1360,8 @@ export const FLY_ROLL_AT = 1.7;   // how far off the ground (m) the car must be 
 export const FLY_ALT = [1.2, Infinity, 2.2], FLY_RATE = [7, 6];   // flying: the lowest the thrusters hold the car over the ground, the highest (none: the owner wants no ceiling) and where a flight starts (m); climb and descent at full stick (m/s)
 const J_MAX = 900, SPIN_EB = 0.1, SPIN_LOSS = 20;   // most engine flywheel the wheels can feel (kg m2), a shut throttle's drag on a spinning wheel (share of first-gear torque), and the tyre's own churning loss (N m per m/s)
 const TC_BITE_ROAD = 0.1, TC_BITE_MOST = 0.4;                 // the same on asphalt, where a tyre catches again at once
+const EDIFF = 4.5, EDIFF_YAW = 0.12, SPLIT_MU = [1.25, 1.5];      // how many times the slipping wheel's drive the gripping one gets; the swing at which it has let go of it (rad/s); how many times the grip one side must have of the other for that to start, and to work in full
+const TC_LOOSE = [2, 4];                 // m/s: where traction control fades in for rigs that spin round on their own power
 const TC_BITE = 0.3;                      // how far under the tyres' grip traction control goes while one is still spinning
 const STALL_T = 1.2;                      // seconds a clutch box can be leant on at a standstill before the engine stalls
 const RUT_KEEP = 0.6, RUT_MAX = 0.22;     // share of a tyre's sinking that stays in the ground, and the deepest a rut gets (m, times the ground's softness)

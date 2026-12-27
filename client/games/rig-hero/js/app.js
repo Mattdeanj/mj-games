@@ -19,6 +19,7 @@ const ANY_AXLE = AXLE["ford-f150-raptor-r"];      // the keys shown, greyed, whe
 import { Feel } from "./feel.js";
 import { LEVELS, raceEnds, RESET_HOLD } from "./race.js";
 import { MAX_RIVALS, place } from "./race-core.js";
+import { guard, releaseAll, full } from "./touch.js";
 
 const ART = window.RH_ART || "../mud-steel-glory/assets/";
 const SAVE = "rig-hero-v1";
@@ -36,7 +37,7 @@ class App {
     this.save = Object.assign({ rig: "jeep-wrangler-jl", gear: [], best: {}, last: null, log: {} }, s);      // no gear is picked for you
     if (!Array.isArray(this.save.gear)) this.save.gear = [];
     if (!this.save.gearMine) { if (this.save.gear.join() === DEFAULT_GEAR.join()) this.save.gear = []; this.save.gearMine = 1; }      // once: a save still holding the six cards the game used to hand out, untouched, starts empty too
-    this.settings = Object.assign({ units: "mi", quality: coarse ? "medium" : "high", sound: true, vibrate: true, touchSteer: "normal", time: "trail", weather: "clear" }, s.settings || {});
+    this.settings = Object.assign({ units: "mi", quality: coarse ? "medium" : "high", sound: true, vibrate: true, touchSteer: "normal", brakeLine: true, brakeHelp: false, time: "trail", weather: "clear" }, s.settings || {});
     if (!RIG[this.save.rig] || RIG[this.save.rig].off) this.save.rig = "jeep-wrangler-jl";
     if (this.save.convoy && (!RIG[this.save.convoy] || RIG[this.save.convoy].off)) this.save.convoy = "";
     if (!RIG[this.save.convoy]) this.save.convoy = "";
@@ -47,6 +48,7 @@ class App {
     for (const k in this.save.fit) { const f = this.save.fit[k]; if (f && f.tune >= 4) { f.tune = 3; if (!f.ind) f.ind = "sc"; } }      // the blower was briefly a fourth stage
     this.save.gear = this.save.gear.filter(g => GEAR_BY_ID[g] && !GEAR_BY_ID[g].off).slice(0, GEAR_SLOTS);
     this._raceSave();
+    guard();      // the browser keeps its hands off: no page drag, zoom, text selection or long-press menu (touch.js)
     this.input = new Input(); this.input.feel = this.settings.touchSteer; this.padUI = new PadUI(this); this.sound = new Sound(); this.sound.on = this.settings.sound;
     for (const ev of ["pointerdown", "touchend", "keydown"]) window.addEventListener(ev, () => this.sound.unlock(), { capture: true, passive: true });
     this.hooks = null; this.game = null; this.state = null;
@@ -289,8 +291,9 @@ class App {
       detail.append(el("div", "sub stat-note", "Articulation is a ramp test (RTI) run in the game's own suspension with the sway bar disconnected: " + now.rti + ". Connected it is " + now.rtiOn + ", so the Sway key is worth " + Math.round((now.rti / now.rtiOn - 1) * 100) + "% on this rig. Flotation is footprint against weight: higher rides on top of sand, mud and snow."));
       [...grid.children].forEach(c => c.setAttribute("aria-pressed", c.dataset.id === r.id));
     };
+    // (picking a rig redraws the picture, the numbers, the mods, the gear and the Stock line in the same tap)
     const extra = []; let open = !!(RIG[this.save.rig] && RIG[this.save.rig].more);
-    RIGS.forEach(r => { const c = el("button", "card-pick"); c.type = "button"; c.dataset.id = r.id; const i = el("img"); i.src = this.rigArt(r); i.alt = ""; i.loading = "lazy"; c.append(i, el("span", null, r.name)); if (r.off) { c.disabled = true; c.classList.add("off"); c.title = "Model not finished yet"; } c.onclick = () => { this.save.rig = r.id; this.persist(); draw(); drawFit(); drawStock(); }; c.hidden = !!r.more && !open; if (r.more) extra.push(c); else grid.append(c); });
+    RIGS.forEach(r => { const c = el("button", "card-pick"); c.type = "button"; c.dataset.id = r.id; const i = el("img"); i.src = this.rigArt(r); i.alt = ""; i.loading = "lazy"; c.append(i, el("span", null, r.name)); if (r.off) { c.disabled = true; c.classList.add("off"); c.title = "Model not finished yet"; } c.onclick = () => { this.save.rig = r.id; asking = false; this.persist(); draw(); drawFit(); drawGear(); drawStock(); }; c.hidden = !!r.more && !open; if (r.more) extra.push(c); else grid.append(c); });
     // the film and track cars wait under "More", which opens on its own when one of them is the rig in use
     if (extra.length) {
       const more = el("button", "key more-rigs"); more.type = "button";
@@ -298,9 +301,24 @@ class App {
       more.onclick = () => { open = !open; show(); }; grid.append(more, ...extra); show();
     }
     // Tyres and lift: a scale each for the rig picked, stock marked, one step either way at a tap.
-    const fitBox = el("div", "panel fit");
+    const fitBox = el("div", "panel fit"); let asking = false;
     const drawFit = () => {
       const r = RIG[this.save.rig], f = this.save.fit[r.id] || {}, tire = f.tire || r.tire, lift = f.lift || 0; fitBox.innerHTML = "";
+      // Reset to factory, at the head of the mods: one tap asks, a second takes every mod off this rig (tires, lift,
+      // gears, suspension, engine, upgrades, induction, tire type) and every gear card with them (owner, 2026-12-26).
+      // Gear a rig comes with is part of the factory rig and stays.
+      { const n = fitIds(r, f).length - (r.comes || []).length, cards = this.save.gear.filter(g => !(r.comes || []).includes(g)).length, any = Object.keys(f).length > 0 || this.save.gear.length > 0,
+        count = (k, one) => k + " " + one + (k === 1 ? "" : "s"), what = [n > 0 && count(n, "mod"), cards > 0 && count(cards, "gear card")].filter(Boolean).join(" and "), row = el("div", "fit-reset"), again = () => { drawFit(); const k = fitBox.querySelector(".fit-reset button"); if (k && !k.disabled) k.focus(); };
+        if (asking && any) {
+          row.classList.add("ask"); row.setAttribute("role", "group"); row.setAttribute("aria-label", "Reset to factory");
+          row.append(el("span", null, "Take " + (what || "every mod") + " off the " + r.name + "?"),
+            btn("Reset", "key-small fit-reset-yes", () => { asking = false; delete this.save.fit[r.id]; this.save.gear.splice(0); this.persist(); drawFit(); draw(); drawGear(); drawStock(); }),
+            btn("Keep", "key-small", () => { asking = false; again(); }));
+        } else {
+          asking = false; const k = btn("Reset to factory", "key-small", () => { asking = true; again(); }); k.disabled = !any;
+          row.append(el("span", "sub", what ? what + " on this rig" : "As it left the factory"), k);
+        }
+        fitBox.append(row); }
       const scale = (title, note, opts, cur, label, pick, cls) => { const row = el("div", "fit-row"), keys = el("div", "fit-keys" + (cls ? " " + cls : "")); keys.setAttribute("role", "radiogroup"); keys.setAttribute("aria-label", title);
         for (const o of opts) { const k = el("button", "fit-key"); k.type = "button"; k.setAttribute("role", "radio"); k.setAttribute("aria-checked", o === cur ? "true" : "false"); const [big, small] = label(o); k.append(el("b", null, big), el("small", null, small)); k.onclick = () => { pick(o); this.persist(); drawFit(); draw(); }; keys.append(k); }
         const head = el("div", "fit-head"); head.append(el("h3", null, title), el("span", "sub", note)); row.append(head, keys); fitBox.append(row); };
@@ -472,7 +490,7 @@ class App {
   }
 
   // ---------------------------------------------------------------- sheets
-  openSheet(...nodes) { this.sheet.hidden = false; this.sheet.innerHTML = ""; const b = el("div", "panel sheet-box"); b.append(...nodes); this.sheet.append(b); const f = b.querySelector("button"); if (f) f.focus(); return b; }
+  openSheet(...nodes) { releaseAll(); this.sheet.hidden = false; this.sheet.innerHTML = ""; const b = el("div", "panel sheet-box"); b.append(...nodes); this.sheet.append(b); const f = b.querySelector("button"); if (f) f.focus(); return b; }
   closeSheet() { this.sheet.hidden = true; this.sheet.innerHTML = ""; }
   settingsRows(onChange) {
     const rows = [], opt = (label, key, opts) => { const r = el("div", "row"); r.append(el("span", "lab", label)); opts.forEach(([v, n]) => { const b = btn(n, "key-small", () => { this.settings[key] = v; this.persist(); this._fitKey = ""; this.sound.setOn(this.settings.sound); this.input.feel = this.settings.touchSteer; [...r.querySelectorAll("button")].forEach(x => x.setAttribute("aria-pressed", x === b)); if (onChange) onChange(key); }); b.setAttribute("aria-pressed", this.settings[key] === v); r.append(b); }); rows.push(r); };
@@ -481,13 +499,21 @@ class App {
     opt("Time of day", "time", [["trail", "Trail default"], ["morning", "Morning"], ["noon", "Noon"], ["golden", "Golden hour"], ["dusk", "Dusk"]]);
     opt("Weather", "weather", [["clear", "Clear"], ["overcast", "Overcast"], ["rain", "Rain"], ["snow", "Snow"]]);
     opt("Touch steering", "touchSteer", [["calm", "Calm"], ["normal", "Normal"], ["quick", "Quick"]]);
+    opt("Braking line", "brakeLine", [[true, "On"], [false, "Off"]]);      // paved roads only: the line on the road turns red where the rig is too fast for the bend
+    opt("Brake help", "brakeHelp", [[false, "Off"], [true, "On"]]);      // paved roads only: it slows the rig for bends while the gas is held
     opt("Sound", "sound", [[true, "On"], [false, "Off"]]);
     if (Feel.can() && matchMedia("(pointer: coarse)").matches) opt("Vibration", "vibrate", [[true, "On"], [false, "Off"]]);
     { const r = el("div", "row"), p = this.padUI.pads; r.append(el("span", "lab", "Controller"), btn(p.connected ? "Feel and buttons" : "Set up", "key-small", () => this.padUI.sheet())); rows.push(r); }
+    // Full screen: a key where the browser can do it; where it cannot (Safari on an iPhone), how to get it from the home screen
+    if (!full.app()) {
+      if (full.can()) { const r = el("div", "row"), b = btn(full.on() ? "On" : "Off", "key-small", () => { full.toggle(); setTimeout(() => { b.textContent = full.on() ? "On" : "Off"; b.setAttribute("aria-pressed", full.on()); }, 300); }); b.setAttribute("aria-pressed", full.on()); r.append(el("span", "lab", "Full screen"), b); rows.push(r); }
+      else if (!window.RH_STANDALONE && matchMedia("(pointer: coarse)").matches) { const r = el("div", "row"); r.append(el("span", "lab", "Full screen"), el("span", "sub", "In Safari tap Share, then Add to Home Screen. Opened from there, the game fills the screen with no browser bars.")); rows.push(r); }
+    }
     return rows;
   }
   settingsSheet() { this.openSheet(el("h2", null, "Settings"), ...this.settingsRows(), el("p", "sub", "Graphics changes apply to the next run."), btn("Done", "key-amber", () => this.closeSheet())); }
   paused(on) {
+    releaseAll();      // no pedal carries over a pause
     if (!on) return this.closeSheet();
     const g = this.game, help = el("div", "keys-help");
     [["W A S D", "Drive"], ["Space", "Handbrake"], ["1 2 3", "2H, 4H, 4L"], ["4  5", "Traction control (On, Sport, Off), launch control"], ["F  R", "Front and rear lockers"], ["B", "Sway bar"], ["N", "Turn assist"], ["K  [  ]", "Trail control, slower, faster"], ["T", "Tire pressure"], ["M", "Terrain mode"], ["X  V  H", "Winch, boards, dig"], ["Z", "Winch pull in"], ["J  U", "Convoy ahead or behind, tow strap"], ["Y", "Retry the obstacle"], ["O", "Skip to the next obstacle (or past the one you are in)"], ["L", "Jump to the convoy rig"], ["C", "Camera"], ["⌫", "Back to trail"]].forEach(([k, t]) => { const kb = el("kbd", null, k); help.append(kb, el("span", null, t)); });

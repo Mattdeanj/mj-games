@@ -216,3 +216,63 @@ Fixed:
 
 Left: the reopening comes a second or two after the first opening following this update, so a tap in that moment is
 lost, once. Not tried: a real iPhone, Safari's engine.
+
+## 2026-12-26, sixth review: run 54 (`e8408eb6`), written up a day late
+
+The convoy rig in a town moves your tracks clear of walls by its own half width (`City.clear`), holds that line, and
+takes a squeeze at 10 mph. Read, and driven four minutes at a time against the `convoy.js` before it, with "you" held
+0.1 m and 0.5 m from the walls and changing sides every 60 m: Boston with a Bronco and a Unimog, Salt Lake City with a
+Bronco and an F-150 Raptor R, 10 to 30 mph; with the strap on; after a 300 m jump on the map. It never stood more than
+3 s, and ran into things fewer times and softer (Salt Lake City at 0.5 m: 2 knocks, the worst 4 to 9 mph, against 4 to
+5 with a worst of 23). Nothing fixed. Left: where you run close to walls at speed for a long stretch every point is a
+squeeze, so it holds 10 mph and falls back 75 to 100 m; a Unimog's wheel changes side 27 times a minute, 7 before.
+
+## 2026-12-27: runs 55 to 67 (`bfe1bb13` to `99e30475`, PR 64)
+
+Runs 55 to 58: the convoy rig in town (sent ahead it no longer blocks the way, keeps your tracks where a route doubles
+back, big rigs take a second bite), rigs stand on roads and kerbs as drawn, the automatic gearbox holds its gear over a
+short lift. Run 59: road cars keep driving with one side on grass, snow or mud. Runs 60, 63, 64, 67: running-wide help
+(the wheel at its stop with the gas down no longer opens the circle; less gas for a turned wheel on dirt). Run 61: the
+braking line on paved roads. Run 62: "Brake help" in Settings, off by default. Runs 65 and 66: traction control at a
+jog for rear-drive rigs and road cars.
+
+Read: all of `physics.js`, `gearbox.js`, `brake-line.js`, `world.js` (`stayOnPath`, `shown`), `stock.js`, the game and
+scenery hooks. Checks at `99e30475`: 49 run, 48 pass (the new `brake-line`, `gears`, `stands-on` and `track` among
+them; coach 573 of 575, convoy 5 set back in 101 km, set-down); 140 of 140 obstacles hold their grade. `race-online`
+failed once with three other checks running and passes alone. The Transfăgărășan driven on a phone-size screen: the
+line is drawn green ahead of the rig, no page errors.
+
+Tried apart from the runs' own checks, new physics against old on level and sloping sand, mud, snow and dirt, the wheel
+part or fully over and the gas down, aired down and not: the help never bogs a rig. It holds the speed the rig had and
+brings it down to 13 mph at the lowest (below 11 mph nothing is changed), where the rig used to wind up to 50 mph on a
+widening circle.
+
+Fixed: nothing in the hourly work.
+- `tests/fly-ui.mjs` (not hourly work): the backflip in flight has 180 s, not 60. It failed on one rig or another in
+  three runs here and in a run on `main`, a different rig each time: the test browser, not the game.
+
+Left, for the owner to judge by hand, since every run says "not tried by hand": the running-wide help and the gas
+taken off for a turned wheel on dirt change how every rig feels above 11 mph with the aids On (aids Off is as it
+was); the braking line replaces the orange line on paved roads by default.
+
+## 2026-12-27, second review: runs 68 to 70 (`bd325d6a`, `9882524f`, `d7e8efe4`), before the live push
+
+Run 68: the hints stop after three other lines and say that Back to trail sets the rig down past the spot, and it then
+does so at the first press. Run 69: the wheelspin hint in mud is called twice at most. Run 70: the shelf road reaches to
+14 m of an obstacle where the ground leans more than 20 degrees (only the stretch above The Steps on Black Bear Pass
+changes: the tool run again on all trails gives the saved files), and a stick shift's engine no longer stalls while it
+holds the rig back.
+
+Checks at `d7e8efe4`: 19 run, 19 pass (coach 571 of 573, convoy, set-down, the new `coach-ui`, `wheels-ground`,
+`shelves`, `mechanics`, `gears`, `feel`, `stock`, `terrain-modes`, `hairpins`, `smooth-road`, `road-grip`, `reverse`,
+`release`, `race`, `skip`, `recovery-jobs`); Black Bear Pass 9 of 9 obstacles hold. The road above The Steps looked at
+in the game: level, the rig stands on it, no page errors.
+
+Fixed:
+- `js/coach.js`: since run 68 a new place is told by the position along the trail. More than 30 m off the trail, and
+  off the route in a town, the game holds that position still, so a rig stuck a second time somewhere else was taken to
+  be at the first spot and went straight to "beaten". 45 m in a straight line now counts as a new place too. On the
+  trail nothing changes (two trails of the coach check give the same counts); `tests/coach-ui.mjs` has the case.
+
+Left: a stick shift rolling backwards down a climb in gear with the feet off no longer stalls either (it did before
+run 70); the run's choice, not changed.
