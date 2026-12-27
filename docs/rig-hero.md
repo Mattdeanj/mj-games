@@ -3894,3 +3894,23 @@ any direction, not forward only, so it stays on in a slide. Straight ahead it do
 | Boston (k21) | 12 | 5 | 5 | 24 |
 
 Checks: `tests/track.mjs dirt` has the buggy round a tight corner on pavement (tail under 4 degrees, was 6), and the same 28 as run 65.
+
+## Holding the wheel over tightens the turn (`WIDE_T`, `WIDE_DEC`, `WIDE_BRAKE`; hourly run 67, 2026-12-27)
+
+First, rain: four road cars and trail rigs on six paved places and three trails, dry and wet, with the test driver slowing a little for the wet. No rig was worse on a wet road than on a dry one, so nothing was changed there.
+
+What the same runs showed was a stock Wrangler leaving Pikes Peak and the Transfăgărășan at 45 to 55 mph, wheel at its stop, gas down. Run 60's running-wide help was on, but it waited 0.8 s and then took off only 2.2 m/s each second with at most 15% brake.
+On pavement, with aids On, it now starts after 0.4 s, takes off 3 m/s each second and may use 30% brake. Loose ground keeps the old figures, and so do all the cases it leaves alone (flicks, slides, Sport and Off, winged cars, computer rivals).
+
+| | before | after |
+| --- | --- | --- |
+| Six rigs, four mountain roads and circuits, a driver who takes bends too fast, 70 s each, 48 runs: off the road or rolled | 69 | 51 |
+| of those, rolled | 9 | 5 |
+| Average speed | 44.4 mph | 43.8 mph |
+| Wrangler, full lock and gas from 45 mph: circle in the third second | 47 m | 37 m |
+| Supra, the same | 30 m | 23 m |
+| Wrangler, full lock and gas from 35 mph: turned in four seconds | 80 degrees | 98 degrees |
+
+Slowing at 4 m/s each second kept a few more on the road (47), but braking that hard takes grip from the turn: a GT3 RS held 0.96 g at 60 mph where it should pass 1 g, and `tests/track.mjs corner` failed. At 3 it holds 1.05 (1.11 before).
+
+Checks: `tests/track.mjs wide` has tighter limits on the circles. The full 28 were run with the stronger version (all but that one passed), then track and the 17 that touch pavement again with this one.
