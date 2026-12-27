@@ -58,10 +58,14 @@ edit("client/games/mud-steel-glory/index.html", (t) => swap(t, "</body>", "  " +
 
 // Rig Hero: the driving game, a standalone page that borrows Mud, Steel & Glory's art from next door. It gets a tab
 // in the other two games' switcher, and its online convoy talks to the rooms function (api/rig.ts) on this same site.
+// Where the online convoy rooms run. "" until the owner has started the Render service (render.yaml): then its address,
+// such as "https://rig-hero-rooms.onrender.com". Empty, the game still uses the rooms function on this site (api/rig.ts),
+// where friends can land on different copies of the function and not find each other's room.
+const RIG_SERVER = (process.env.RIG_SERVER || "").trim() || "/api/rig";
 const rhSrc = path.join(repo, "client/games/rig-hero"), rhOut = path.join(out, "client/games/rig-hero");
 for (const part of ["index.html", "manifest.webmanifest", "css", "js", "vendor", "textures", "models", "data", "icons", "art"]) fs.cpSync(path.join(rhSrc, part), path.join(rhOut, part), { recursive: true });
 edit("client/games/rig-hero/index.html", (t) => {
-  t = swap(t, '<link rel="manifest"', '<meta name="rh-server" content="/api/rig" />\n    <link rel="manifest"', "Rig Hero manifest link");
+  t = swap(t, '<link rel="manifest"', '<meta name="rh-server" content="' + RIG_SERVER + '" />\n    <link rel="manifest"', "Rig Hero manifest link");
   return swap(t, "</body>", "  " + register + "\n  </body>", "Rig Hero </body>");
 });
 const rigTab = (t, href, what) => {

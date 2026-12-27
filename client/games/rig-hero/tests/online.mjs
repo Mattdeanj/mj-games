@@ -28,6 +28,7 @@ if (process.env.SITE) {
   web = { url: "http://127.0.0.1:" + st.address().port + "/client/games/rig-hero/", close: () => st.close() };
 } else web = await serve();
 if (process.env.FN) { hs = require(path.join(repo, "api/rig.ts")).default; io = { close() {} }; }
+else if (process.env.ROOMS) { hs = require(path.join(repo, "server/rigServer.ts")).rigServer; io = { close() {} }; }      // ROOMS=1: the stand-alone room server (Render)
 else { hs = http.createServer(); io = new Server(hs); attachRigRooms(io.of("/rig")); }
 await new Promise(r => hs.listen(0, "127.0.0.1", r));
 server = "http://127.0.0.1:" + hs.address().port + (process.env.FN ? "/api/rig" : "");
