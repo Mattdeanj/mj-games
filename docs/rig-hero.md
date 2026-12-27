@@ -3820,3 +3820,21 @@ or a design from anywhere else.
   drops the old model in the same call and the new rig's print shows until its model is ready. Picking a rig also
   redraws the gear cards (a rig's `comes` gear used to keep the last rig's marks).
 - Check: `node client/games/rig-hero/tests/garage-reset.mjs`.
+## Running wide on dirt (`WIDE_MS` in `js/physics.js`; hourly run 63, 2026-12-27)
+
+A test driver on real trails at 18 mph (0.22 s late, a thumb's steering) was followed for the seconds before each time it left the trail: 100 times, at full lock for 89% of the way out, with the front wheels on the ground 77% of it, and turning at
+only 0.16 rad/s where the grip allows about 0.7. The foot was still in, and the gas takes the front tires' grip first. A driver who lifts at full lock went off, spun or rolled 89 times where the other did 145.
+
+Run 60's help already eases the gas at full lock, but off pavement it only started at 22 to 31 mph. It now fades in between 11 and 15 mph (`WIDE_MS` 5 to 6.5 m/s, was 10 to 14). Nothing else about it changed: aids On only, gas down, wheel past 85%, tail within 16 degrees.
+
+| off, spun or rolled | before | after | mph |
+| --- | --- | --- | --- |
+| t10 t38 t39 t9 t31 t33 t24 t8, Wrangler, 4Runner, F-150 Raptor R, Quattro, 18 mph | 145 | 84 | 17.9, 17.8 |
+| the same at up to 29 mph (fading in from 13 to 18 mph) | 309 | 194 | 20.6, 20.3 |
+| fifteen trails it was not tuned on, Wrangler and Bronco, 18 mph | 48 | 27 | 17.5, 17.4 |
+| full lock and full gas on level gravel from 18 mph, circle after 3 s | 23 m at 25 mph | 8 to 9 m at 13 mph | |
+
+Lower still (4 to 5.5 m/s: 80), sooner (84 to 104) or harder braking with it (73) was within the noise. Tried first: warning of a drop or rise beside the trail (over 35% between 1.5 and 4 m out) by slowing to 16 mph for it: 80 at 16.4 mph, what a plain speed
+limit gives at that speed. So the trail line idea is closed.
+
+Checks: `tests/obstacles.mjs` on all 23 trails (every rating holds), the usual 24, and `tests/track.mjs wide` has four rigs on gravel (12 m at most).

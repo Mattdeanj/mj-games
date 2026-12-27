@@ -673,7 +673,7 @@ export class Vehicle {
     // Running wide: the wheel held at its stop and the foot in, the front tyres have nothing more to turn with, and every bit of
     // speed the engine adds opens the circle. Stability control takes the speed the rig had when the wheel got there, lets it
     // gain nothing on that, and from WIDE_T on brings it down by WIDE_DEC, with the engine first and then a little brake (`wideB`).
-    // Only above trail pace (WIDE_MS; on pavement, where no obstacle was graded, down to a hairpin's: WIDE_MS_ROAD), only with the gas down, not for a flick, and not while the tail is out: that is the driver's slide.
+    // Only above the pace obstacles are taken at (WIDE_MS, 11 to 15 mph: at 18 mph on dirt the gas leaves the front tyres so little that a rig goes straight on; on pavement WIDE_MS_ROAD), only with the gas down, not for a flick, and not while the tail is out: that is the driver's slide.
     // Aids On only. Not with wings doing the holding (there speed is what turns the car), nor with rear wheels that steer more the slower it goes.
     { const st = input.steer, side = Math.sign(st); this.wideK = 0; this.wideB = 0; let hardN = 0; for (const wh of W) if (wh.contact && wh.surf === ASPHALT) hardN++;
       const ms = hardN >= 2 ? WIDE_MS_ROAD : WIDE_MS;
@@ -1288,7 +1288,7 @@ const WET_ROAD = [0.22, 0.42], WET_PLANE = 0.15;   // grip a soaked road takes f
 const ROAD = [8, 14];                    // m/s: where the road, track and rally physics fades in (18 to 31 mph)
 const AIDS = 1;                          // 0 turns traction control, the braking share and roll mitigation off
 const MODE_SPIN = 1.5;                    // the most wheelspin (m/s of tread) a terrain mode allows on the soft ground it is made for
-const WIDE_AT = 0.85, WIDE_T = 0.8, WIDE_DEC = 2.2, WIDE_MS = [10, 14], WIDE_MS_ROAD = [6, 8];   // running wide: how far over the wheel is, seconds before the speed is brought down and how fast (m/s²), and the speeds (m/s) it fades in between
+const WIDE_AT = 0.85, WIDE_T = 0.8, WIDE_DEC = 2.2, WIDE_MS = [5, 6.5], WIDE_MS_ROAD = [6, 8];   // running wide: how far over the wheel is, seconds before the speed is brought down and how fast (m/s²), and the speeds (m/s) it fades in between
 const WIDE_BRAKE = 0.15, WIDE_TAIL = 0.14, WIDE_AERO = [1.5, 1.9];     // the most brake it uses, the tail angle (rad) that lets go of it, and the grip from wings that needs none of it
 const HELD = [0.4, 1];                // seconds at the stop before a turn counts as held, and until it counts in full
 const PIVOT_HOLD = 0.6, PIVOT_TAIL = 0.55;      // turn assist: seconds it works on after the pedal is let go, and how far the tail steps out (share of the front wheels' angle)
