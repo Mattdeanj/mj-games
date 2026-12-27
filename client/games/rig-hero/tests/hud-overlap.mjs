@@ -31,6 +31,7 @@ const SCENES = [
   ["arena", "?trail=k4&rig=grave-digger&gear=nitrous"],
   ["raceday", "?trail=k7&rig=audi-quattro-s1&gear=nitrous"],
   ["city", "?trail=k20&rig=jeep-wrangler-jl&gear=nitrous,winch"],
+  ["town", "?trail=k30&rig=jeep-wrangler-jl&gear=nitrous,thrusters,winch"],
   ["jobs", "?trail=t34&mode=jobs&rig=jeep-wrangler-jl&gear=winch,tow-strap,nitrous"],
 ];
 // [name, width, height, touch, safe areas: top right bottom left]

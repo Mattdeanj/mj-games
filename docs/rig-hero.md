@@ -3505,3 +3505,45 @@ script over 3 to 60 mph on five surfaces):
   theirs dragging the rig through the surface in 4H. That is what soft ground does; left alone.
 - `tests/release.mjs`: the thumb-range limit went from 0.88 to 0.91 (a GT3 RS on gravel now reads 0.89).
 
+
+## Painted Gap, a Route 66 town (`k30`; owner, 2026-12-26)
+The owner asked for a desert town with the kinds of places an animated car film's town has, and agreed to none of the
+film's names or shapes. So everything here is made up for this game: the name, the map, every building and every sign.
+What it shares with the film is only what both share with the real Route 66: a main street in red rock country, a
+motor court, a diner with pumps, a tire shop, a surplus store, a courthouse, neon, a road through arches to a closed
+motel on a rim, a dirt oval. **Hold that line in later work: no names, characters, building designs, signs or street
+plan from the film.**
+
+- Made, not fetched: `node tools/rig-hero/route66.mjs` then `catalog.mjs`. It writes `data/k30` (1.3 MB) and the
+  `k30` entry of `data/index.json`; the entry in `tracks.json` lists it under More. `meta.free` makes it a place to
+  roam, `meta.play.town` makes the game build a `Town` (`js/town.js`) in place of the Playground it extends, and
+  `meta.mix: "route66"` picks the plant mix (sage, saguaro, prickly pear, yucca) in `js/scenery.js`.
+- The land: a plain at 1,500 m, a mesa to the north, Rimrock Canyon cut into it, Coyote Gorge beyond (360 m across,
+  165 m deep, a river in it), buttes round about. The orange line runs 2.6 km from the highway west of town, down Main
+  Street, left onto Rimrock Road, under three arches and out on the rim.
+- What is there (all names mine): Dog Tag Surplus (a Quonset hut, an army truck), The Rio (closed picture house),
+  Lug Nut Tire Co. (a whitewall on the roof), Painted Gap Trading Post, Gap Mercantile, Gap County Courthouse and its
+  square, the sheriff's office and the impound yard behind it (park in it for a challenge; the gate is open), Blue Mesa
+  Diner & Gas (a railcar diner, a canopy, pumps), Tumbleweed Motor Court (stucco wigwam cabins, as on the real road, and
+  a sign whose VACANCY stutters), a closed garage, Cactus Curios, a row of small shops, a water tower. Main Street is
+  cracked and patched west of the crossroads and new blacktop east of it (`fresh` in the meta; the two pieces of road
+  share their end point, or the ground shows between them). Needle Gate, The Eyebrow and Last Light Arch stand over
+  Rimrock Road; Sunset Rim Motel & Cafe, closed, is at the end of it. Dry Lake Speedway is a dirt oval south of town,
+  driven anticlockwise and timed from the line; the first half of its east turn, The Dustpan, is deep sand that slopes
+  the wrong way.
+- `js/town-sites.js` draws the buildings. A `Site` is a lot with its own frame (x along the front, +z to the street);
+  walls are painted on a canvas once (`front`, `face`), neon is a face that glows (`neon`), and `wall` and `post` are
+  what a rig runs into (`T.boxes`, `T.solid`; `Town.update` does the pushing). Night is the Night key, as on the
+  Playground: lamps and neon throw pools of their colour on the ground (two draws, no light apiece) and six real lights
+  stand where it matters.
+- Roads are ribbons drawn 5 cm over the ground, flat across, and `world.walkY` says so, so rigs stand on them
+  (`tests/stands-on.mjs k30`). The canyon's walls start from nothing at the road's edge for that reason.
+- It has the map (the Playground's, `js/play-map.js`, which now takes its box, title and colours from the place), the
+  Go to list, six challenges (call at every stop, all three arches, the drive from the town limits to the rim, a
+  speedway lap under 45 s, get impounded), and online rooms (the `k` id).
+- Check: `node tests/town.mjs` ("Town check passed."): a driver takes the orange line to the rim in the real game
+  without leaving the road, laps the speedway, every Go to place sets the rig down clear of walls, the map opens.
+  Also `tests/stands-on.mjs k30` and `tests/hud-overlap.mjs town`.
+- Not done: nobody lives there (no people, no moving traffic); the convoy rig and race rivals do not know about
+  buildings; the gorge cannot be driven into and out of (Set upright hauls you back to the rim); the lap target is a
+  guess; the Sunset Rim is two plain buildings.

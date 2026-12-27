@@ -8,12 +8,12 @@ import * as THREE from "../vendor/three.module.min.js";
 import { PlayMap } from "./play-map.js";
 import { rigStats } from "./stats.js";
 
-const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-function rnd(seed) { let s = seed >>> 0 || 1; return () => { s = Math.imul(s ^ (s >>> 15), 2246822507) ^ Math.imul(s ^ (s >>> 13), 3266489909); s ^= s >>> 16; return (s >>> 0) / 4294967296; }; }
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-const lapTime = t => Math.floor(t / 60) + ":" + (t % 60 < 10 ? "0" : "") + (t % 60).toFixed(2);
+export const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+export function rnd(seed) { let s = seed >>> 0 || 1; return () => { s = Math.imul(s ^ (s >>> 15), 2246822507) ^ Math.imul(s ^ (s >>> 13), 3266489909); s ^= s >>> 16; return (s >>> 0) / 4294967296; }; }
+export const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+export const lapTime = t => Math.floor(t / 60) + ":" + (t % 60 < 10 ? "0" : "") + (t % 60).toFixed(2);
 const level = n => "Difficulty " + n + (n > 5 ? ", past the trail scale" : " of 5");
-const pips = n => "◆".repeat(n) + "◇".repeat(Math.max(0, 5 - n));
+export const pips = n => "◆".repeat(n) + "◇".repeat(Math.max(0, 5 - n));
 // Things to tick off, listed under the places on the Go to list.
 const GOALS = [["lap50", "Lap the oval in under 50 seconds"], ["moon", "Clear the Moon Shot gap and land it"], ["kahuna", "Summit Big Kahuna on street pressure"], ["wall", "Conquer The Wall"],
   ["back", "Conquer all four on Devil's Backbone"], ["five", "Conquer every five and six-diamond obstacle"], ["jump", "Jump 150 feet off the mega ramp"], ["rti", "Score 600 on the flex ramp"], ["steps", "Climb 5 steps of the pyramid"],
@@ -38,7 +38,7 @@ const CSS = `
 `;
 
 // Painted boxes and cylinders gathered into one mesh.
-class Kit {
+export class Kit {
   constructor() { this.pos = []; this.nor = []; this.col = []; this.m = new THREE.Matrix4(); this.e = new THREE.Euler(); this.q = new THREE.Quaternion(); this.c = new THREE.Color(); }
   add(geo, x, y, z, color, ry = 0, rx = 0, rz = 0) {
     const g = geo.index ? geo.toNonIndexed() : geo;
@@ -54,7 +54,7 @@ class Kit {
     const m = new THREE.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true; return m;
   }
 }
-function board(text, sub, color, size = 58) {
+export function board(text, sub, color, size = 58) {
   const c = document.createElement("canvas"); c.width = 512; c.height = 128; const g = c.getContext("2d");
   g.fillStyle = color; g.fillRect(0, 0, 512, 128); g.fillStyle = "rgba(0,0,0,.25)"; g.fillRect(0, 0, 512, 10); g.fillRect(0, 118, 512, 10);
   g.fillStyle = "#1b1c1e"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = "700 " + size + "px Georgia, serif"; g.fillText(text, 256, sub ? 52 : 66, 490);
@@ -66,16 +66,16 @@ const ROAD_LIFT = 0.05;      // how far over the ground the loop road is drawn, 
 export class Playground {
   constructor(game) {
     const g = this.g = game, w = this.w = g.world, P = this.P = w.meta.play, scene = g.scene;
-    this.spots = P.spots; this.group = new THREE.Group(); scene.add(this.group); this.tex = []; this.mats = []; this.solid = []; this.t = 0;
+    this.spots = P.spots; this.title = P.title || "The Playground"; this.goals = GOALS; this.doneKey = "playDone"; this.group = new THREE.Group(); scene.add(this.group); this.tex = []; this.mats = []; this.solid = []; this.t = 0;
     this.armed = null; this.away = new Set(); this.lapOn = false; this.lapT = 0; this.prevS = g.s; this.tip = 9;
     const save = g.app.save || {}; this.best = (save.playLap || {})[g.rig.id] || 0;
     if (g.app.logStart) g.app.logStart(g.trailId, this.spots.filter(s => s.ex != null).map(s => s.name));
-    if (g.markers && g.markers.group) g.markers.group.visible = false;       // no trail to mark
+    if (g.markers && g.markers.group && !P.town) g.markers.group.visible = false;       // no trail to mark (a town has a way through it, and keeps the orange line)
     this.matKit = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.05 }); this.mats.push(this.matKit);
     this.bests = ((save.playBest || {})[g.rig.id]) || {}; this.cur = {};
     this._road(); this._signs(); this._camp(); this._backbone(); this._stand(); this._dock(); this._balloons(); this._peaks(); this._structs(); this._extras();
     this._ui();
-    if (save.playNight) this.night(true, true);
+    if (save[this.nightKey || "playNight"]) this.night(true, true);
     this.map = new PlayMap(g, this);
   }
 
@@ -326,8 +326,8 @@ export class Playground {
     g.hud.flash(title, best ? (was == null ? "First go in this rig" : "New best") + (text ? " · " + text : "") : "Best " + text); if (best) g.sound.click();
   }
   _goal(id) {
-    const g = this.g, sv = g.app.save; if (!sv) return; const d = sv.playDone = sv.playDone || {}; if (d[id]) return;
-    d[id] = 1; if (g.app.persist) g.app.persist(); const t = GOALS.find(q => q[0] === id); g.hud.say("Challenge done: " + t[1] + ". " + Object.keys(d).length + " of " + GOALS.length + ".", 6); g.sound.click();
+    const g = this.g, sv = g.app.save; if (!sv) return; const d = sv[this.doneKey] = sv[this.doneKey] || {}; if (d[id]) return;
+    d[id] = 1; if (g.app.persist) g.app.persist(); const t = this.goals.find(q => q[0] === id); g.hud.say("Challenge done: " + t[1] + ". " + Object.keys(d).length + " of " + this.goals.length + ".", 6); g.sound.click();
   }
   _ft(m) { return this.g.settings.units === "km" ? m.toFixed(1) + " m" : Math.round(m * 3.281) + " ft"; }
   // Everything that is measured: the flex ramp, the pyramid, the teeter, the cars, the hill, the jump, the rally, the mud run, the tug.
@@ -400,7 +400,7 @@ export class Playground {
     const hud = this.g.hud, root = hud.root;
     if (!document.getElementById("play-css")) { const s = el("style"); s.id = "play-css"; s.textContent = CSS; document.head.append(s); }
     root.classList.add("is-play");
-    const go = this.go = el("button", "t-skip t-goto", "Go to ▾"); go.type = "button"; go.title = "Jump to any spot in the Playground"; go.setAttribute("aria-haspopup", "true"); go.onclick = () => this.list(this.panel.hidden);
+    const go = this.go = el("button", "t-skip t-goto", "Go to ▾"); go.type = "button"; go.title = "Jump to any spot in " + (this.P.town ? this.title : "the Playground"); go.setAttribute("aria-haspopup", "true"); go.onclick = () => this.list(this.panel.hidden);
     hud.stage.parentNode.append(go);
     const panel = this.panel = el("div", "playlist"); panel.hidden = true; panel.setAttribute("role", "dialog"); panel.setAttribute("aria-label", "Go to a spot");
     root.append(panel);
@@ -419,7 +419,7 @@ export class Playground {
       b.append(el("span", null, s.name)); const r = el("i", clean[s.name] ? "done" : "", s.rating ? (clean[s.name] ? "✓ " : "") + pips(s.rating) : ""); b.append(r, el("small", null, this.g._obNote(s)));
       b.onclick = () => { this.list(false); this.goTo(i); }; panel.append(b);
     });
-    const done = (this.g.app.save || {}).playDone || {};
+    const done = (this.g.app.save || {})[this.doneKey] || {}, GOALS = this.goals;
     panel.append(el("h4", null, "Challenges · " + GOALS.filter(q => done[q[0]]).length + " of " + GOALS.length));
     for (const [id, text] of GOALS) { const r = el("div", "goal" + (done[id] ? " done" : "")); r.append(el("b", null, done[id] ? "✓" : "○"), el("span", null, text)); panel.append(r); }
   }
@@ -435,9 +435,9 @@ export class Playground {
   goTo(i) {
     const g = this.g, s = this.spots[i]; if (!s || g.done || g.busy > 0) return;
     this.list(false); this._put(s.x, s.z, s.hd); this.armed = s.ex != null ? s : null; this.away.delete(s.id); this.cur = {};
-    if (s.id === "teeter") { this.tt.s = 1 / 7; this.plank.rotation.x = Math.atan(1 / 7); }
-    if (s.id === "crush") for (const c of this.cars) { c.q = 0; c.grp.scale.y = 1; }
-    g.hud.flash(s.name, s.rating ? level(s.rating) : "The Playground"); g.hud.say(g._obNote(s), 7); g.hud.sync(); g.sound.click();
+    if (s.id === "teeter" && this.tt) { this.tt.s = 1 / 7; this.plank.rotation.x = Math.atan(1 / 7); }
+    if (s.id === "crush" && this.cars) for (const c of this.cars) { c.q = 0; c.grp.scale.y = 1; }
+    g.hud.flash(s.name, s.rating ? level(s.rating) : this.title); g.hud.say(g._obNote(s), 7); g.hud.sync(); g.sound.click();
   }
   // "Back to trail" here: back to the start of the obstacle the rig is in, else upright where it stands (out of deep water).
   reset() {
