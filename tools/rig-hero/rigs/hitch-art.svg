@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="2048" height="1024" viewBox="0 0 2048 1024">
+<!-- Hitch the tow truck's sheet (tools/rig-hero/rigs/hitch.mjs). Render: node tools/rig-hero/rigs/hitch-art.mjs
+     Top left: rust along a sill (ragged top edge). Top right: two rust patches. Bottom left: the door sign.
+     Bottom right: number plate, the boom sign, a run of scratches. -->
+<defs>
+ <linearGradient id="up" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#000"/><stop offset=".45" stop-color="#000" stop-opacity=".62"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>
+ <radialGradient id="spot"><stop offset="0" stop-color="#000"/><stop offset=".5" stop-color="#000" stop-opacity=".7"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+ <!-- rust: the shape's own opacity plus coarse noise decides where the paint has gone; fine noise colours it -->
+ <filter id="rust" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">
+  <feTurbulence type="fractalNoise" baseFrequency="0.011 0.017" numOctaves="5" seed="11" result="n"/>
+  <feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1.5 0 0 0 0" result="na"/>
+  <feComposite in="SourceAlpha" in2="na" operator="arithmetic" k1="0" k2="1.45" k3="1" k4="-1.32" result="m0"/>
+  <feComponentTransfer in="m0" result="m"><feFuncA type="linear" slope="9" intercept="-3.6"/></feComponentTransfer>
+  <feTurbulence type="fractalNoise" baseFrequency="0.09" numOctaves="4" seed="5" result="c"/>
+  <feColorMatrix in="c" type="matrix" values="0.62 0.3 0 0 0.12  0.3 0.16 0 0 0.03  0.07 0.05 0 0 0.0  0 0 0 0 1" result="col"/>
+  <feComposite in="col" in2="m" operator="in"/>
+ </filter>
+ <!-- sign paint that has chipped -->
+ <filter id="worn" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">
+  <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="4" seed="23" result="n"/>
+  <feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -10 0 0 0 7.1" result="holes"/>
+  <feComposite in="SourceGraphic" in2="holes" operator="in"/>
+ </filter>
+ <path id="arc" d="M150 800 Q512 650 874 800"/>
+</defs>
+<!-- sill rust, 0 0 1024 256 -->
+<svg x="0" y="0" width="1024" height="256" viewBox="0 0 1024 256"><rect width="1024" height="256" fill="url(#up)" filter="url(#rust)"/></svg>
+<!-- a second, thinner run, 0 256 1024 256 -->
+<svg x="0" y="256" width="1024" height="256" viewBox="0 0 1024 256"><g filter="url(#rust)"><rect y="120" width="1024" height="136" fill="url(#up)"/><ellipse cx="230" cy="200" rx="200" ry="150" fill="url(#spot)"/><ellipse cx="800" cy="230" rx="160" ry="170" fill="url(#spot)"/></g></svg>
+<!-- patches -->
+<svg x="1024" y="0" width="512" height="512" viewBox="0 0 512 512"><g filter="url(#rust)"><ellipse cx="256" cy="256" rx="250" ry="240" fill="url(#spot)"/><ellipse cx="170" cy="330" rx="150" ry="130" fill="url(#spot)"/></g></svg>
+<svg x="1536" y="0" width="512" height="512" viewBox="0 0 512 512"><g filter="url(#rust)"><ellipse cx="256" cy="210" rx="250" ry="150" fill="url(#spot)"/><ellipse cx="330" cy="330" rx="170" ry="170" fill="url(#spot)"/><ellipse cx="110" cy="400" rx="100" ry="100" fill="url(#spot)"/></g></svg>
+<!-- the door sign, 0 512 1024 512 -->
+<g filter="url(#worn)" text-anchor="middle" font-family="DejaVu Serif" font-weight="bold">
+ <text font-size="208" letter-spacing="10" fill="#f4ecd6" stroke="#f4ecd6" stroke-width="20" stroke-linejoin="round"><textPath xlink:href="#arc" startOffset="50%">HITCH</textPath></text>
+ <text font-size="208" letter-spacing="10" fill="#8f1d16"><textPath xlink:href="#arc" startOffset="50%">HITCH</textPath></text>
+ <g font-family="Liberation Sans" fill="#1d2a36">
+  <text x="512" y="880" font-size="66" letter-spacing="5">TOWING &amp; RECOVERY</text>
+  <rect x="170" y="902" width="684" height="9" fill="#8f1d16"/>
+  <text x="512" y="972" font-size="42" letter-spacing="4" fill="#8f1d16">DAY OR NIGHT · MUD OR SNOW</text>
+ </g>
+</g>
+<!-- number plate, 1024 512 512 256 -->
+<g font-family="Liberation Sans" font-weight="bold" text-anchor="middle">
+ <rect x="1036" y="524" width="488" height="232" rx="26" fill="#e9e4d2"/><rect x="1050" y="538" width="460" height="204" rx="18" fill="none" stroke="#24415c" stroke-width="8"/>
+ <text x="1280" y="700" font-size="124" letter-spacing="4" fill="#24415c">TOW·1</text>
+ <text x="1280" y="578" font-size="34" letter-spacing="10" fill="#24415c">RIG HERO</text>
+</g>
+<!-- scratches, 1536 512 512 256 -->
+<g stroke="#c9c2b0" stroke-linecap="round" fill="none" filter="url(#worn)">
+ <path d="M1556 560 q200 -20 470 14" stroke-width="7"/><path d="M1580 610 q160 16 420 -8" stroke-width="5"/><path d="M1560 668 q240 -12 300 6" stroke-width="9"/><path d="M1700 720 q150 10 320 -14" stroke-width="5"/>
+</g>
+<!-- the boom sign, 1024 768 1024 256 -->
+<g filter="url(#worn)" font-family="Liberation Sans" font-weight="bold" text-anchor="middle">
+ <rect x="1024" y="768" width="1024" height="256" fill="#e9e4d2"/>
+ <rect x="1040" y="784" width="992" height="224" fill="none" stroke="#8f1d16" stroke-width="12"/>
+ <text x="1536" y="938" font-size="112" letter-spacing="6" fill="#8f1d16">24 HR TOWING</text>
+</g>
+</svg>

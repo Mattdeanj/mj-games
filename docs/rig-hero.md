@@ -1957,6 +1957,48 @@ approach and departure heights. Keep the rear quarter badge projected onto the c
   Its geometry, hood seams and artwork use the same profile in `truck.mjs`.
 - Check the embedded artwork, wheel lettering, face animations and geometry budget with `node tests/models.mjs` from the game directory.
 
+### Hitch, the living tow truck (2026-12-26)
+
+The owner asked for Cherry Bomb's buddy: "an original living tow truck ... an old rusty wrecker with eyes in the
+windscreen, his own name and face, and a working tow hook and winch that fit the recovery jobs". He is `hitch`, under
+More. He is this game's own character: not a real truck's lines and not any film's truck. Keep it that way when he is
+changed (no film character's name, face, teeth, paint, lamps or sayings, and no parody of one). His name, base truck,
+paint and details were chosen by the thread that built him and the owner may change any of them.
+
+- **Who he is.** An old one-ton four-wheel-drive wrecker in faded yellow with a cream roof. Rust along his sills and
+  round his wheel openings, a sign painter's "HITCH · Towing & Recovery" on each door, a sun visor for a brow, the old
+  grille trim kept as a chrome moustache, both headlamps, two amber beacons, a headboard with work lamps, a winch on
+  the deck and a boom with a red hook. Brown eyes. An easy-going face: a closed smile at rest, a top row of teeth when
+  he is enjoying himself, gritted teeth while a line pulls, wide eyes at speed (`FACE_HITCH.moods` in `js/rigs.js`).
+- **Figures** are estimates for a 1970s one-ton wrecker (215 hp big-block V8, three-speed automatic, 7,600 lb, 33 in
+  tyres, solid axles, part-time four-wheel drive): `js/rigs.js`, `js/gearbox.js`, `js/tuning.js`, `js/stock.js`,
+  `js/engine-sound.js`. None is from a maker's sheet, because he is not a real truck.
+- **What he carries.** `comes: ["winch", "tow-strap"]`: both are always fitted and take no gear slot, so he can take
+  any recovery job with no cards picked. He is never one of the stuck rigs (they come from the main list).
+- **His hook** (`js/wrecker.js`, `rig.wrecker`). The model has three nodes for it: `Cable`, `Hook` and `Drum`. With
+  nothing hooked up the hook hangs from the boom and swings: a pendulum that feels his braking, cornering and the slope,
+  held short of his tail board. A strap or winch line on at his back leaves him under the tip of the boom (`towZ` on
+  his row, used by `Vehicle.hook` and the line's pull; the height is the usual recovery point, so a pull does not tip
+  him), and the cable runs taut from the boom to that point, so the strap is on his hook. The drum turns by the line
+  the winch takes in. His beacons flash slowly (1.5 Hz) while any line is on, and stay steady with reduced motion.
+  A friend's copy of him online and a convoy copy keep the hook hanging straight.
+- **His face** uses `js/alive.js`, which now takes the screen and nose surfaces per rig (`rig.face.shape`:
+  `js/stock-face.js` for the stock car, `js/wrecker-face.js` for Hitch), per-rig faces for each mood
+  (`rig.face.moods`), a size for the grin he greets you with (`rig.face.greet`) and his eye height (`rig.face.eyeY`).
+  A line pulling hard (over 1,500 N on the strap or winch) gives any living rig the dug-in face.
+- **Building him.** `node tools/rig-hero/rigs/hitch.mjs` (it prints `FACE_HITCH` for `js/rigs.js`). The kit draws no
+  windscreen for him (`cab.screen: false` in `tools/rig-hero/truck.mjs`); his eyes are a bowed white sheet there.
+  Rust, door signs, his plate and the tail board are one sheet, `tools/rig-hero/rigs/hitch-art.svg`, drawn to
+  `hitch-art.png` by `node tools/rig-hero/rigs/hitch-art.mjs` (Playwright; ImageMagick cuts it to a palette) and put
+  in the file by `embedArt` in `rigs/stock-art.mjs`. 630 KB, 119,000 triangles.
+- **Checks.** `node client/games/rig-hero/tests/models.mjs` (his face on his own screen, the hook at rest, swinging,
+  within its limits and on a strap, the drum, the beacons) and `node client/games/rig-hero/tests/hitch.mjs` in a
+  browser at phone size (Garage card and picture, winch and strap fitted with no slot used, the strap on his hook,
+  a stuck Jeep pulled out; "Hitch check passed.").
+- **Not done, not judged.** Nobody has driven him on a phone. His moods, the swing of the hook and his engine note
+  are tuned by eye and ear of the code, not by a person. The strap itself is still the thin line every rig has. Race
+  rivals and the convoy can be given him like any rig, but nothing there was tried.
+
 ### Toyota Supra Mk4 (2026-12-24)
 
 Asked for by the owner as the orange film car. Built as the real A80 twin turbo (320 hp, 315 lb-ft, 3,417 lb, 100.4 in

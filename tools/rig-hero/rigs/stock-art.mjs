@@ -4,7 +4,7 @@ import fs from "node:fs";
 import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
-export function vinyl() {
+export function vinyl(look = {}) {
   const pieces = [];
   function add([x, y, w, h], cols, rows, surface) {
     const g = new T.PlaneGeometry(1, 1, cols, rows),
@@ -26,6 +26,7 @@ export function vinyl() {
         roughness: 0.39,
         side: T.DoubleSide,
         alphaTest: 0.46,
+        ...look,
       }),
     );
   }
@@ -33,10 +34,12 @@ export function vinyl() {
 }
 
 // Node's GLTFExporter has no canvas. Attach the lossless artwork before meshopt packing.
-export function prepareGLB(glb) {
+export const prepareGLB = (glb) => embedArt(glb, new URL("stock-art.png", import.meta.url));
+// The same for any rig's sheet (rigs/hitch.mjs has its own).
+export function embedArt(glb, sheet) {
   const len = glb.readUInt32LE(12),
     j = JSON.parse(glb.subarray(20, 20 + len));
-  const png = fs.readFileSync(new URL("stock-art.png", import.meta.url));
+  const png = fs.readFileSync(sheet);
   const bin = glb.subarray(28 + len),
     pad = Buffer.alloc(-png.length & 3);
   j.images = [{ bufferView: j.bufferViews.length, mimeType: "image/png" }];
