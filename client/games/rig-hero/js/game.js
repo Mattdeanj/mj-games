@@ -408,14 +408,14 @@ export class Game {
   _coach(dt, inp, off) {
     const v = this.veh, h = this.hud;
     this.hintCool -= dt;
-    this.coach.watch(dt, v, inp.drive, this.busy > 0);
+    this.coach.watch(dt, v, inp.drive, this.busy > 0, this.arena || this.play ? undefined : this.s);
     if (off > 45 && !this.arena && !this.play && !this.city) { this.offT += dt; if (this.offT > 3 && this.hintCool <= 0) { h.say("You're off the trail. Back to trail (⌫) puts you on it again.", 5); this.hintCool = 12; } } else this.offT = 0;
     if (this.hintCool > 0 || this.done) return;
     const touch = this.hud.root.classList.contains("touch"), K = k => touch ? "" : " (" + k + ")";
     let msg = "";
     if (v.upY < 0.25 && v.speed < 1 && !v.man) msg = "The rig is on its side. " + (this.arena ? "Flip upright" : "Back to trail") + K("⌫") + " sets it upright.";
     else if (this.coach.stuck > 1.2) {
-      const a = this.coach.next(v, { drive: inp.drive, has: id => this.gear.has(id) && (this.uses[id] === undefined || this.uses[id] > 0), boards: this.world.boards.length });
+      const a = this.coach.next(v, { drive: inp.drive, has: id => this.gear.has(id) && (this.uses[id] === undefined || this.uses[id] > 0), boards: this.world.boards.length, past: this._canPast() ? (this.uses["tow-strap"] > 0 ? "Tow to trail" : "Back to trail") : "" });
       if (a) msg = a.text.replace("%", a.key ? K(a.key) : "");
     } else if (this.bends && off < 5 && v.fwdSpeed > 0.5) {
       while (this.bendN < this.bends.length && this.bends[this.bendN].s < this.s + 3) this.bendN++;
@@ -564,6 +564,8 @@ export class Game {
       return this._click();
     }
   }
+  // Where the coach may offer to be set down past a spot. Not in a race: there it takes three calls, as for the computer's rigs.
+  _canPast() { return !this.arena && !this.play && !(this.race && this.race.on); }
   reset(toCheckpoint) {
     if (this.play) return this.play.reset();
     if (this.done || this.busy > 0) return;
@@ -573,15 +575,15 @@ export class Game {
     if (!free && !racing) { this.penalty += 30; this.clock += 30; }
     this.resets++;
     { const ob = this.world.obstacles[this.obNext]; if (ob && this.s > ob.s0 - 12) this.obHelp = true; }
-    // a third call at the same spot sets the rig down just past it, so nothing on the real ground can end a run
+    // a third call at the same spot, or the first once the coach has run out of things to try there, sets the rig down just past it, so nothing on the real ground can end a run
     this._resetN = Math.abs(this.s - (this._resetS ?? -99)) < 15 ? (this._resetN || 0) + 1 : 0; this._resetS = this.s;
-    const past = !toCheckpoint && this._resetN >= 2; if (past) this._resetN = 0;
+    const past = !toCheckpoint && (this._resetN >= 2 || this._canPast() && this.coach.beaten); if (past) { this._resetN = 0; this.coach.said.length = 0; this.coach.at = null; }
     this._spawn(toCheckpoint ? this.checkS : past ? Math.min(this.world.length - 10, this.s + 10) : Math.max(0, this.s - 6), false, past ? 1 : 0);
     this.hud.sync();
     // in a race the cost is real seconds standing still, the same as the computer's rigs pay
     if (racing && (past || RESET_HOLD > 0)) return this._busy(past ? SPOT_HOLD : RESET_HOLD, past ? "Spotted through: held " + SPOT_HOLD + " seconds" : "Back on the trail: held " + RESET_HOLD + " seconds");
     if (racing) return this.hud.say("Back on the trail.", 2);
-    this.hud.say(past ? "Spotted through: set down just past the obstacle." : free ? "Towed back to the trail." : "Back on the trail. 30 seconds added.", 3);
+    this.hud.say(past ? "Spotted through: set down just past it." : free ? "Towed back to the trail." : "Back on the trail. 30 seconds added.", 3);
   }
   // Another go at the obstacle you are in: back to its start, no time added, and it still counts as conquered if this one is clean.
   // Which obstacle Retry would take you to: the one you are in, or the last one if you came out of it without conquering it.

@@ -3788,3 +3788,23 @@ On pavement, with aids On, it now starts after 0.4 s, takes off 3 m/s each secon
 Slowing at 4 m/s each second kept a few more on the road (47), but braking that hard takes grip from the turn: a GT3 RS held 0.96 g at 60 mph where it should pass 1 g, and `tests/track.mjs corner` failed. At 3 it holds 1.05 (1.11 before).
 
 Checks: `tests/track.mjs wide` has tighter limits on the circles. The full 28 were run with the stronger version (all but that one passed), then track and the 17 that touch pavement again with this one.
+
+## Hints that know when to stop (`Coach` in `js/coach.js`, `reset` in `js/game.js`; hourly run 68, 2026-12-27)
+
+`tests/coach.mjs` has a made-up player do exactly what the hints say. It had only been run with the six old starting gear cards, winch included, and new players now start with none (`GEAR="" node tests/coach.mjs <rig> <trails>`).
+Without a winch a road car on a rough trail was told "Try another line" for ever.
+
+- After three other lines at one spot (a rig that got out needed no more than that at 152 of 169 places) the hint is "Beaten here without a winch. Back to trail sets you down just past it." (with a winch: "Nothing left to try here.").
+- Back to trail then does that on the first press. It always did on the third, and still does without the hint. It costs the same 30 seconds.
+- Not in a race, where it takes three presses as it does for the computer's rigs, nor in the Playground or the arena.
+- The hints forgot what had been tried 8 m from the spot, and backing up for another go can be 8 m, so the same list came round again. They now forget 8 m further along the trail (or 40 m back). The convoy rig's own use of the hints is as it was.
+
+| no gear cards | on its way before | after | time at a place before | after |
+| --- | --- | --- | --- | --- |
+| Supra, t10 | 39 of 95 | 76 of 86 (49 set down past it) | 75 s | 45 s |
+| DB5, t22 | 52 of 61 | 53 of 54 (6) | 28 s | 19 s |
+| Wrangler, t10 and t38 | 53 of 53 | 53 of 53 (0) | 13 s | 13 s |
+
+Three more road car runs were too slow to finish before the change in the time given, so they have no "before": 911 on t38 148 of 148 (134 set down past), Corvette on t24 83 of 84 (66), Supra on t9 155 of 166 (83).
+
+Checks: a Wrangler with the old gear cards on all 23 trails (573 of 575 places, none set down past), new `tests/coach-ui.mjs` (the hint and the press in the real game on a phone), mechanics, syntax, types. Physics untouched.
