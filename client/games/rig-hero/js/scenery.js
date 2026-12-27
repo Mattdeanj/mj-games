@@ -452,7 +452,7 @@ function scree(seed) {
     point(x,-.22,z,.45);
     idx.push(0,b,i,i,b,i+1,b,b+1,i+1);
   }
-  for (let j=0;j<6;j++) {
+  for (let j=0;j<4;j++) {
     const x = (R()-.5)*4.3, z = (.8+R())*(j%2 ? 1 : -1), r = .09+.32*R()**2;
     const p = point(x,r*.75,z,.67+.65*R());
     for(let i=0;i<5;i++) {
@@ -782,7 +782,7 @@ export class Forest {
         if (a < (fan ? .44 : cls === ROCK ? .15 : .023) * (1 + drift*.49) && !this._onLine(X,Z,1.32)) {
           const size = (.058 + .21*b*b) * (rim > 12 ? .48 : cls === BED ? 1.18 : 1);
           const t = .72 + .48*sc;
-          put("stone", i%2, X, w.ground(X,Z)-size*.045, Z, size, rot, K[0]*t,K[1]*t,K[2]*t);
+          put("stone", (i%2)+2*(Math.abs(tile.tx+tile.tz)%2), X, w.ground(X,Z)-size*.045, Z, size, rot, K[0]*t,K[1]*t,K[2]*t);
           continue;
         }
       }
@@ -791,7 +791,7 @@ export class Forest {
       const type = cv[3] && b > 0.965 ? cv[3] : cv[b < 0.7 ? 1 : 2], h = tile.h[j * N + i];
       if (type === "log") { const t = 0.7 + a * 0.6; put("log", 0, x0 + px, h - 0.03, z0 + pz, 0.8 + sc * 0.4, rot, t, t * 0.97, t * 0.92); }
       else if (type === "fern") { const t = 0.7 + b * 0.5; put("fern", i % 2, x0 + px, h - 0.02, z0 + pz, 0.6 + sc * 0.4, rot, 0.085 * t, 0.19 * t, 0.055 * t); }
-      else if (type === "stone") { const t = 0.75 + b * 0.5; put("stone", i % (this.trailDetail ? 2 : 3), x0 + px, this.trailDetail ? w.ground(x0+px,z0+pz)-.015 : h - 0.02, z0 + pz, (0.1 + sc * sc * 0.14), rot, K[0] * t, K[1] * t, K[2] * t); }
+      else if (type === "stone") { const t = 0.75 + b * 0.5; put("stone", this.trailDetail ? (i%2)+2*(Math.abs(tile.tx+tile.tz)%2) : i%3, x0 + px, this.trailDetail ? w.ground(x0+px,z0+pz)-.015 : h - 0.02, z0 + pz, (0.1 + sc * sc * 0.14), rot, K[0] * t, K[1] * t, K[2] * t); }
       else { const t = (0.75 + b * 0.5) * (type === "clump" ? (cls === GRASS ? 1.35 : 0.8) : 1), dryK = cls === GRASS ? b * 0.5 : type === "clump" ? 0.55 : 0.9, wet = type === "reed" ? 0.7 : 1; put(type, type === "clump" ? i % 2 : i % 3, x0 + px, h - 0.03, z0 + pz, sc * (cls === GRASS ? 1.15 : 0.9), rot, (G[0] + (0.45 - G[0]) * dryK * 0.6) * t * wet, (G[1] + (0.34 - G[1]) * dryK * 0.5) * t, (G[2] + (0.1 - G[2]) * dryK * 0.4) * t * wet); }
     }
     const meshes = [], pairs = [], cover = [], m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
@@ -943,7 +943,10 @@ function stoneLook(m, tex, biome, band) {
         c *= mix(1.0, 0.66, side * smoothstep(0.5, 0.72, texture2D(uDetail, vec2(uv.x * 0.21, uv.y * 0.027)).g));
         c = mix(c, uTop.rgb * (0.7 + 0.6 * r1.r), smoothstep(0.5, 0.9, fn.y) * smoothstep(0.42, 0.62, r2.g) * uTop.a);
         #ifdef RH_GARDEN
-        float seam = abs(fract(dot(vWp,vec3(.66,.27,-.39)) + .18*r2.g + .024*r1.r)-.5);
+        vec2 planes = vec2(dot(vWp,vec3(.66,.27,-.39)),dot(vWp,vec3(.23,-.53,.78)));
+        vec2 joints = abs(fract(planes + .18*r2.g + .024*r1.r)-.5);
+        float seam = min(joints.x,joints.y+.007);
+        c *= .83+.34*r1.g;
         c *= 1.0 - .58*(1.0-smoothstep(.003,.022,seam))*smoothstep(.31,.62,r2.r);
         c = mix(c,uTop.rgb, uTop.a * smoothstep(.57,.68,r1.g*.45+r2.g*.55) * .82);
         #endif
@@ -1019,7 +1022,7 @@ function weatheredRock(family, variant) {
       const a = (j + .5 * stagger) * Math.PI * 2 / n, x = Math.cos(a), z = Math.sin(a);
       const wave = Math.sin(3*a + phase) + .56*Math.cos(5*a - phase);
       const joint = j === split || j === split + 10;
-      const wall = block ? Math.min(1.09, (.82 + .06*Math.sin(phase)) / Math.max(Math.abs(x),Math.abs(z))) - (joint ? .08 : 0)
+      const wall = block ? Math.min(1.09, (.87 + .047*Math.sin(phase)) / Math.max(Math.abs(x),Math.abs(z))) - (joint ? .07 : 0)
         : .98 + wave * (stream ? .034 : .066) + .045*Math.cos(2*a+phase);
       let r, y;
       if (i < 5) {
@@ -1028,7 +1031,8 @@ function weatheredRock(family, variant) {
         y = 1 - r ** 2.4 + .007 + .004 * Math.sin(a*2+phase);
       } else {
         r = i === 5 ? .72 + (wall - .72) * (block ? .8 : .54) : wall;
-        y = i === 5 ? (block ? .41 : bed ? .29 : .34) + wave*.038 + (R()-.5)*.07 : i === 6 ? .055 + .04*wave : -.38;
+        const tilt = Math.cos(a+phase) * (block ? .13 : .06);
+        y = i === 5 ? (block ? .31 : bed ? .24 : .34) + tilt + wave*.046 + (R()-.5)*.065 : i === 6 ? .042 + .045*wave : -.38;
       }
       const shade = (.38 + .87*Math.max(0,y)) * (.91 + .18*R()) * (joint && i >= 4 && !stream ? .55 : 1);
       vertex(r*x,y,r*z,shade,moss && i >= 3 ? Math.max(0, wave*.65) : 0);
@@ -1038,7 +1042,7 @@ function weatheredRock(family, variant) {
       inner = pos.length/3;
       for (let j=0;j<n;j++) {
         const k=(prev+j)*3;
-        vertex(pos[k],pos[k+1],pos[k+2],block ? .61 : .49);
+        vertex(pos[k],pos[k+1],pos[k+2],.39 + .63*pos[k+1]);
       }
     }
     for (let j=0;j<n;j++) {
