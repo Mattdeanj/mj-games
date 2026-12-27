@@ -111,6 +111,7 @@ export class TerrainView {
   constructor(scene, world, colorImg, photos = true, bare = false) {
     this.bare = bare;      // Low graphics: the plain ground (`_bareMaterial`), and fine ground only close to the rig
     this.scene = scene; this.world = world; this.meta = world.meta;
+    this.trailDetail = !bare && /^t[0-9]+$/.test(this.meta.id);
     this.pal = PALETTES[this.meta.biome] || PALETTES.forest;
     // A mountain road baked with a graded summer picture (`paved.summer`): the ground takes nearly all its hue and its
     // light and dark from that picture, so meadows, scree, rock ribs and old snow show as they lie, near and far.

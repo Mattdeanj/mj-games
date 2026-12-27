@@ -893,6 +893,11 @@ function stoneLook(m, tex, biome, band) {
         vec3 c = diffuseColor.rgb * (0.8 + 0.4 * r1.r) * (0.6 + 0.4 * r1.b) * (0.78 + 0.22 * r2.b) * mix(1.0, strata, side * (0.35 + uBand));
         c *= mix(1.0, 0.66, side * smoothstep(0.5, 0.72, texture2D(uDetail, vec2(uv.x * 0.21, uv.y * 0.027)).g));
         c = mix(c, uTop.rgb * (0.7 + 0.6 * r1.r), smoothstep(0.5, 0.9, fn.y) * smoothstep(0.42, 0.62, r2.g) * uTop.a);
+        #ifdef RH_GARDEN
+        float seam = abs(fract(dot(vWp,vec3(.66,.27,-.39)) + .18*r2.g + .024*r1.r)-.5);
+        c *= 1.0 - .58*(1.0-smoothstep(.003,.022,seam))*smoothstep(.31,.62,r2.r);
+        c = mix(c,uTop.rgb, uTop.a * smoothstep(.57,.68,r1.g*.45+r2.g*.55) * .82);
+        #endif
         c = mix(c, vec3(0.8, 0.84, 0.9), uSnowfall * smoothstep(0.45, 0.8, fn.y) * 0.92);
         diffuseColor.rgb = c * rhShade(vWp.xz);
       }`);
@@ -946,6 +951,72 @@ export class Grass {
   }
   dispose() { this.scene.remove(this.mesh); this.scene.remove(this.ferns); this.mesh.dispose(); this.ferns.dispose(); this.geo.dispose(); this.fernGeo.dispose(); }
 }
+// Each profile is a closed circuit of shoulders around the tyre contact patch.
+// Stagger the samples on the crown to keep the longest chord short. Split the
+// normals at a broken lip only. The skirts continue below the soil on slopes.
+function weatheredRock(family, variant) {
+  const R = rnd(703 + variant * 179), block = family === "granite", bed = family === "sandstone";
+  const stream = family === "cobble", moss = family === "moss";
+  const pos = [], col = [], idx = [], n = 20, phase = R() * 6.28, split = 2 + (R() * 5 | 0);
+  const vertex = (x, y, z, k, green = 0) => {
+    pos.push(x,y,z); col.push(k * (1 - green * .33), k * (1 + green * .16), k * (1 - green * .55));
+    return pos.length / 3 - 1;
+  };
+  vertex(0,1,0,1.32);
+  let prev = 0;
+  for (let i = 0; i < 8; i++) {
+    const start = pos.length / 3, stagger = i < 5 && i % 2;
+    for (let j = 0; j < n; j++) {
+      const a = (j + .5 * stagger) * Math.PI * 2 / n, x = Math.cos(a), z = Math.sin(a);
+      const wave = Math.sin(3*a + phase) + .56*Math.cos(5*a - phase);
+      const joint = j === split || j === split + 10;
+      const wall = block ? Math.min(1.09, (.82 + .06*Math.sin(phase)) / Math.max(Math.abs(x),Math.abs(z))) - (joint ? .08 : 0)
+        : .98 + wave * (stream ? .034 : .066) + .045*Math.cos(2*a+phase);
+      let r, y;
+      if (i < 5) {
+        r = [.18,.34,.48,.61,.72][i];
+        // Small chord correction for the convex cap. Stay inside 1.4% of height.
+        y = 1 - r ** 2.4 + .007 + .004 * Math.sin(a*2+phase);
+      } else {
+        r = i === 5 ? .72 + (wall - .72) * (block ? .8 : .54) : wall;
+        y = i === 5 ? (block ? .41 : bed ? .29 : .34) + wave*.038 + (R()-.5)*.07 : i === 6 ? .055 + .04*wave : -.38;
+      }
+      const shade = (.38 + .87*Math.max(0,y)) * (.91 + .18*R()) * (joint && i >= 4 && !stream ? .55 : 1);
+      vertex(r*x,y,r*z,shade,moss && i >= 3 ? Math.max(0, wave*.65) : 0);
+    }
+    let inner = prev;
+    if (i === 6 && (block || bed)) {
+      inner = pos.length/3;
+      for (let j=0;j<n;j++) {
+        const k=(prev+j)*3;
+        vertex(pos[k],pos[k+1],pos[k+2],block ? .61 : .49);
+      }
+    }
+    for (let j=0;j<n;j++) {
+      const c=start+j, d=start+(j+1)%n;
+      if (!i) idx.push(0,d,c);
+      else {
+        const a=inner+(j+(stagger ? 1 : 0))%n, b=inner+(j+(stagger ? 2 : 1))%n;
+        idx.push(a,d,c,a,b,d);
+      }
+    }
+    prev=start;
+  }
+  // A lee-side fan, never a necklace. These chips stay at the original
+  // socket when a loose stone rolls away.
+  const foot = pos.length/3;
+  for (let j=0;j<13;j++) {
+    const a=phase+R()*1.8+(j%3 === 0 ? 3 : 0), d=1+R()*.38, x=d*Math.cos(a), z=d*Math.sin(a);
+    const r=.022+.108*R()**2, k=.55+R()*.52, p=vertex(x,r*.87,z,k);
+    for(let h=0;h<5;h++) {
+      const q=h*1.25664+a;
+      vertex(x+r*Math.cos(q),-.28*r,z+.78*r*Math.sin(q),k*.55);
+      idx.push(p,p+1+(h+1)%5,p+1+h);
+    }
+  }
+  return {pos,col,idx,foot};
+}
+
 export class Rocks {
   constructor(scene, world, tex, view) {
     this.scene = scene; this.world = world; this.tiles = new Map(); this.by = new Map();
@@ -969,9 +1040,44 @@ export class Rocks {
     // ledges, slabs, humps and notches: drawn from the same height function the rig drives on
     this.fby = new Map(); this.pending = new Set();
     for (const f of world.feats) { const k = Math.floor(f.x / world.NS) + "," + Math.floor(f.z / world.NS); let l = this.fby.get(k); if (!l) this.fby.set(k, l = []); l.push(f); }
+    if (view.trailDetail) { this.shapes = {}; this.parts = new WeakMap(); }
     this.view = view; this.fmat = view.rockMaterial();
-    this.mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(c[0] * 0.7, c[1] * 0.68, c[2] * 0.66), vertexColors: true, roughness: 1, metalness: 0, flatShading: true, envMapIntensity: 0.25 });
+    this.mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(c[0] * 0.7, c[1] * 0.68, c[2] * 0.66), vertexColors: true, roughness: 1, metalness: 0, flatShading: !this.shapes, envMapIntensity: 0.25 });
+    if (this.shapes) this.mat.defines.RH_GARDEN = 1;
     if (tex) { const band = (PALETTES[world.meta.biome] || PALETTES.forest).band; stoneLook(this.mat, tex, world.meta.biome, band); this.mat.color.multiplyScalar(1.25); }
+  }
+  // One indexed draw per tile, even where a creek cuts through a granite garden.
+  // For a metre-wide tyre patch, a single tangent plane can miss the ground
+  // by tens of centimetres. Sample the actual soil beneath each vertex.
+  _garden(tile, list) {
+    const w = this.world, m = w.meta, pos = [], col = [], idx = [];
+    const family = { sierra:"granite", alpine:"granite", desert:"sandstone", slickrock:"sandstone" }[m.biome] || "moss";
+    const g = new THREE.BufferGeometry(), mesh = new THREE.Mesh(g, this.mat);
+    for (const r of list) {
+      const [x,z] = r.home || r, i = Math.round(x - tile.tx*w.NS), j = Math.round(z - tile.tz*w.NS);
+      const kind = tile.s[3*(j*w.NN+i)] === BED ? "cobble" : family;
+      const seed = Math.abs(Math.sin(x*13.21+z*2.63)*9317), variant = Math.floor(seed)%8, key = kind + variant;
+      const shape = this.shapes[key] ||= weatheredRock(kind,variant), first = pos.length/3;
+      const k = .66 + .59*(seed%1), warm = (variant - 3.5)*.035;
+      for (let o=0;o<shape.col.length;o+=3) col.push(shape.col[o]*k*(1+warm),shape.col[o+1]*k,shape.col[o+2]*k*(1-warm));
+      for (const b of shape.idx) idx.push(first+b);
+      r.im = mesh; r.ii = first; this.parts.set(r,shape);
+      this._fit(r,pos,true);
+    }
+    g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
+    g.setAttribute("color",new THREE.Float32BufferAttribute(col,3));
+    g.setIndex(idx); g.computeVertexNormals();
+    mesh.castShadow = mesh.receiveShadow = true;
+    this.scene.add(mesh); this.tiles.set(tile,mesh);
+  }
+  _fit(r, out, grit) {
+    const w = this.world, shape = this.parts.get(r), p = shape.pos, m = this._place(r).elements;
+    const end = grit ? p.length : shape.foot*3;
+    for (let i=0;i<end;i+=3) {
+      const x = m[0]*p[i]+m[8]*p[i+2]+r[0], z = m[2]*p[i]+m[10]*p[i+2]+r[1], o = r.ii*3+i;
+      out[o]=x; out[o+2]=z;
+      out[o+1]=w.ground(x,z)+w.cutAt(x,z)+p[i+1]*(i < shape.foot*3 ? r[3] : Math.min(.75,r[2]));
+    }
   }
   // One obstacle shape as a mesh, or null while a tile it stands on has not loaded yet.
   _feat(f) {
@@ -1025,6 +1131,7 @@ export class Rocks {
     this.live = this.live || new Set(); this.live.add(tile);
     this._feats(tile); for (const t of [...this.pending]) if (t !== tile) this._feats(t);
     const l = this.by.get(tile.tx + "," + tile.tz); if (!l || this.tiles.has(tile)) return;
+    if (this.shapes) return this._garden(tile,l);
     const w = this.world, im = new THREE.InstancedMesh(this.geo, this.mat, l.length), col = new THREE.Color();
     l.forEach((r, i) => {
       const x = r.home ? r.home[0] : r[0], z = r.home ? r.home[1] : r[1], t = 0.7 + ((x * 3.7 + z * 1.3) % 1 + 1) % 1 * 0.5;
@@ -1046,11 +1153,27 @@ export class Rocks {
   // Loose rocks that a tyre or a bumper has moved (world.moved) are drawn where they are now.
   sync() {
     const mv = this.world.moved;
+    if (this.shapes) {
+      const changed = new Set();
+      for (const r of mv) {
+        r.dirty = false;
+        if (!r.im || !r.im.parent) continue;
+        const g = r.im.geometry;
+        this._fit(r,g.attributes.position.array,false);
+        changed.add(g);
+      }
+      for (const g of changed) {
+        g.attributes.position.needsUpdate = true;
+        g.computeVertexNormals(); g.computeBoundingSphere();
+      }
+      mv.length = 0;
+      return;
+    }
     for (const r of mv) { r.dirty = false; if (r.im && r.im.parent) { r.im.setMatrixAt(r.ii, this._place(r)); r.im.instanceMatrix.needsUpdate = true; } }
     mv.length = 0;
   }
   remove(tile) {
-    const im = this.tiles.get(tile); if (im) { this.scene.remove(im); im.dispose(); this.tiles.delete(tile); }
+    const im = this.tiles.get(tile); if (im) { this.scene.remove(im); if (this.shapes) im.geometry.dispose(); else im.dispose(); this.tiles.delete(tile); }
     if (this.live) this.live.delete(tile); this.pending.delete(tile);
     const key = tile.tx + "," + tile.tz, list = this.fmesh && this.fmesh.get(key);
     if (list) { for (const m of list.values()) { this.scene.remove(m); m.geometry.dispose(); } this.fmesh.delete(key); }
