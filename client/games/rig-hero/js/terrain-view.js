@@ -431,6 +431,10 @@ export class TerrainView {
               #ifdef RH_TRAIL
               vec3 natural = vec3(0.0), resolved = vec3(0.0); float total = 0.0;
               float edge = 1.0 - smoothstep(7.0,32.0,rhDist);
+              // On a single material the weighted ratio is exactly one.
+              // Keep the original projection weights there, even on cliffs.
+              float dominant = max(max(rockK,grassK),max(dirtK,max(gravK,max(wetK,max(snowK,sandK)))));
+              bool compete = edge>0.0 && (dominant<.999 || (snowK>.001 && snowK<.999));
               #endif
               for (int pi = 0; pi < 3; pi++) {
                 float w = pi == 0 ? 1.0 - steepK : (pi == 1 ? steepK * sideW.x : steepK * sideW.y);
@@ -441,7 +445,17 @@ export class TerrainView {
                 // Bias the competition by each photo's own luminance. The
                 // fourth power narrows the transition without a hard threshold.
                 // Preserve projection weight, and steer the relief to the winner.
-                #define RH_LAYER(K,S,LAYER,BODY) k=(K); if (k*w>.02) { s=S; l=LAYER; vec3 albedo=BODY; float h=max(.05,k+(.83*albedo.g-.416)+.14*(d1.g-.5)); float vote=k*w*mix(1.0,h*h*h*h,edge); total+=k*w; natural+=k*w*uSoil[int(l)]; resolved+=vote*uSoil[int(l)]; pc+=vote*albedo; pw+=vote; kw+=k*w; if(vote>bk){bk=vote; bs=s; bl=l;} }
+                #define RH_LAYER(K,S,LAYER,BODY) \\
+                  k=(K); if (k*w>.02) { \\
+                    s=S; l=LAYER; vec3 albedo=BODY; float vote=k*w; \\
+                    if (compete) { \\
+                      float h=max(.05,k+(.83*albedo.g-.416)+.14*(d1.g-.5)); \\
+                      vote*=mix(1.0,h*h*h*h,edge); \\
+                      total+=k*w; natural+=k*w*uSoil[int(l)]; resolved+=vote*uSoil[int(l)]; \\
+                    } \\
+                    pc+=vote*albedo; pw+=vote; kw+=k*w; \\
+                    if(vote>bk){bk=vote; bs=s; bl=l;} \\
+                  }
                 #else
                 #define RH_LAYER(K, S, LAYER, BODY) k = (K) * w; if (k > 0.02) { s = S; l = LAYER; pc += k * (BODY); pw += k; kw += k; if (k > bk) { bk = k; bs = s; bl = l; } }
                 #endif
@@ -460,9 +474,11 @@ export class TerrainView {
                 pn += pi == 0 ? vec3(rn.x, 0.0, -rn.y) : (pi == 1 ? vec3(0.0, -rn.y, rn.x) : vec3(rn.x, -rn.y, 0.0));
               }
               #ifdef RH_TRAIL
-              natural /= max(.001,total);
-              c *= clamp(1.0 + .91*(resolved/max(.0001,pw)-natural)/max(natural,vec3(.035)),.4,1.9);
-              pc *= total/max(.0001,pw); pw=total;
+              if (compete) {
+                natural /= max(.001,total);
+                c *= clamp(1.0 + .91*(resolved/max(.0001,pw)-natural)/max(natural,vec3(.035)),.4,1.9);
+                pc *= total/max(.0001,pw); pw=total;
+              }
               #endif
               float pk = min(pw, 1.0) * (1.0 - smoothstep(30.0 * fineD, 110.0 * fineD, rhDist));
               c *= mix(vec3(1.0), pc / max(pw, 0.001) * 1.992, pk);
@@ -500,6 +516,7 @@ export class TerrainView {
                 c=mix(c,face,local*rockK);
               }
               #ifdef RH_DUFF
+              if (dirtK>.01) {
               vec2 floorUV = vWp.xz*.25 + .095*d2.rg;
               vec2 litter = texture2D(uDuff,floorUV).rg;
               float base = 0.0;
@@ -511,6 +528,7 @@ export class TerrainView {
               float leafK = (litter.r-.502)*bedK*smoothstep(.26,.59,d2.g);
               c *= 1.0 + leafK*vec3(2.18,1.45,.52);
               c = mix(c,vec3(.117,.068,.032)*(.42+litter.r),local*dirtK*litter.g*(.56+.41*base));
+              }
               #endif
               if (uFine>.01 && rhDist<9.0) {
                 vec2 uv = steepK>.5 ? (sideW.x>.5?vWp.zy:vWp.xy) : vWp.xz;
