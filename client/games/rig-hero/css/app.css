@@ -764,8 +764,8 @@ body.pad #menu :focus, body.pad #sheet :focus { outline: 3px solid var(--amber);
 .kidpad > *, .kid-row > * { pointer-events: auto; touch-action: none; }
 .kid-side { position: absolute; top: 0; bottom: 0; width: 50%; display: flex; align-items: center; cursor: pointer; }
 .kid-side.l { left: 0; justify-content: flex-start; padding-left: calc(12px + var(--safe-l)); } .kid-side.r { right: 0; justify-content: flex-end; padding-right: calc(12px + var(--safe-r)); }
-.kid-side svg { width: clamp(58px, 13vmin, 104px); padding: 8px; border-radius: 50%; aspect-ratio: 1; background: rgba(24, 20, 15, .5); border: 2px solid var(--line); fill: none; stroke: var(--bone); stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; }
-.kid-side.down svg { background: var(--amber); stroke: #1b1408; }
+.kid-side > svg { width: clamp(58px, 13vmin, 104px); padding: 8px; border-radius: 50%; aspect-ratio: 1; background: rgba(24, 20, 15, .5); border: 2px solid var(--line); fill: none; stroke: var(--bone); stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; }
+.kid-side.down > svg, .kid-side.lit > svg { background: var(--amber); stroke: #1b1408; }
 .kid-row { position: absolute; left: 50%; bottom: calc(20px + var(--safe-b)); transform: translateX(-50%); display: flex; align-items: flex-end; gap: 18px; pointer-events: none; }
 .kid-btn { appearance: none; border-radius: 50%; border: 4px solid var(--bone); display: grid; place-items: center; cursor: pointer; font-family: var(--display); box-shadow: 0 6px 18px rgba(0, 0, 0, .45); }
 .kid-go { width: clamp(104px, 18vmin, 140px); aspect-ratio: 1; background: var(--amber); color: #1b1408; font-size: clamp(42px, 7.6vmin, 60px); font-weight: 800; line-height: 1; text-transform: uppercase; letter-spacing: .02em; }
@@ -774,9 +774,21 @@ body.pad #menu :focus, body.pad #sheet :focus { outline: 3px solid var(--amber);
 .kid-fly { background: var(--bone); color: #1b1408; padding: 0; align-content: center; font-size: clamp(22px, 4vmin, 32px); font-weight: 800; line-height: 1; text-transform: uppercase; }
 .kid-fly svg { width: 44%; fill: none; stroke: currentColor; stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; margin-top: -4px; } .kid-fly.down { background: #ffd07a; transform: scale(.94); }
 /* a phone on its side has little height to give away */
-@media (orientation: landscape) and (max-height: 520px) { .kid-row { bottom: calc(10px + var(--safe-b)); gap: 14px; } .kid-go { width: 72px; font-size: 30px; border-width: 3px; } .kid-horn, .kid-fly { width: 58px; font-size: 18px; border-width: 3px; } .kid-side svg { width: 52px; } }
+@media (orientation: landscape) and (max-height: 520px) { .kid-row { bottom: calc(10px + var(--safe-b)); gap: 14px; } .kid-go { width: 72px; font-size: 30px; border-width: 3px; } .kid-horn, .kid-fly { width: 58px; font-size: 18px; border-width: 3px; } .kid-side > svg { width: 52px; } }
 .kid-go.down { background: #ffd07a; transform: scale(.94); } .kid-horn.down { background: var(--rust); transform: scale(.94); }
 .kid-menu.key { position: absolute; top: calc(10px + var(--safe-t)); right: calc(10px + var(--safe-r)); background: var(--panel); opacity: .85; }
+/* with a controller: its buttons, on the controls they work */
+.kid-btn, .kid-side { position: relative; } .kid-side { position: absolute; }
+.kid-btn.lit { background: #ffd07a; color: #1b1408; } .kid-horn.lit { background: var(--rust); }
+.kid-signs { position: absolute; left: 50%; bottom: 100%; transform: translate(-50%, 10px); display: flex; gap: 4px; pointer-events: none; }
+.kid-side .kid-signs { left: auto; bottom: auto; top: calc(50% + clamp(34px, 8vmin, 60px)); transform: none; } .kid-side.l .kid-signs { left: calc(12px + var(--safe-l)); } .kid-side.r .kid-signs { right: calc(12px + var(--safe-r)); }
+.kid-sign { box-sizing: border-box; min-width: 40px; height: 40px; padding: 0 8px; border-radius: 12px; display: grid; place-items: center; background: #14110d; color: var(--bone); border: 3px solid var(--bone); font: 800 20px/1 var(--body); font-style: normal; letter-spacing: 0; box-shadow: 0 3px 8px rgba(0, 0, 0, .45); }
+.kid-sign.face { border-radius: 50%; padding: 0; width: 40px; font-size: 22px; }
+.kid-sign.ps0 { color: #8fb6ff; } .kid-sign.ps1 { color: #ff8d8d; } .kid-sign.ps2 { color: #f2a6de; } .kid-sign.ps3 { color: #6fe0b8; }
+.kid-sign.xbox0, .kid-sign.pad0 { color: #8ddc6a; } .kid-sign.xbox1, .kid-sign.pad1 { color: #ff8d8d; } .kid-sign.xbox2, .kid-sign.pad2 { color: #86b9ff; } .kid-sign.xbox3, .kid-sign.pad3 { color: #ffd45e; }
+.kid-sign.stick { padding: 0; width: 44px; height: 44px; border: 0; background: none; box-shadow: none; } .kid-sign.stick svg { width: 44px; fill: #14110d; stroke: var(--bone); stroke-width: 3; } .kid-sign.stick .k { fill: var(--bone); }
+.on-pad .kid-menu { background: linear-gradient(90deg, var(--amber) var(--k, 0%), var(--panel) var(--k, 0%)); }
+@media (orientation: landscape) and (max-height: 520px) { .kid-sign { min-width: 28px; height: 28px; font-size: 14px; border-width: 2px; padding: 0 5px; } .kid-sign.face { width: 28px; font-size: 16px; } .kid-side .kid-signs { top: calc(50% + 28px); } .kid-sign.stick, .kid-sign.stick svg { width: 34px; height: 34px; } }
 .kid-note { margin: -4px 0 4px; }
 @media (prefers-reduced-motion: reduce) { .kid-go.down, .kid-horn.down, .kid-fly.down { transform: none; } }
 .row[hidden] { display: none; }

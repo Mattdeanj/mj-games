@@ -123,7 +123,7 @@ node client/games/rig-hero/tests/garage-reset.mjs    # the Garage's Reset to fac
 
 A switch in Settings, off by default. Off, `g.kid` is null and nothing of it runs: the physics knows nothing about it.
 - **Pace.** `KidHelp` drives at 10 mph (`BASE`) with nobody on the gas; Go adds up to 25 mph (`GO`). It goes slower where
-  the ground asks for it. A brake (keyboard or controller) stops the rig and never backs it up.
+  the ground asks for it. A brake (keyboard) stops the rig and never backs it up.
 - **Steering.** The ground, pace and rig setup (low range, lockers, sway bar, tyre pressure) are read by the race rivals'
   `RaceDriver`. The child has the wheel inside the room there is either side of the line (`_room`: drops, banks, trees,
   walls, and ground that leans outward more than `LEAN` end it, 3 m at most). Near the edge the help takes over; hands off, it
@@ -137,7 +137,13 @@ A switch in Settings, off by default. Off, `g.kid` is null and nothing of it run
   held, it takes off and climbs; let go, it rests a moment and floats down (`KidHelp.fly`). Go holds the height and flies on, up to
   35 mph. The higher it is the further it may wander (28 m at most); it climbs over ground, trees and walls in front, comes
   home as it sinks and is set down over the trail. The put-back and the push do not run in the air; held still there for
-  14 s it is put back. On a controller the stick up is Fly, on keys Page Up.
+  14 s it is put back. On keys, Page Up is Fly.
+- **Controller** (owner, 2026-12-27: "you need to create kid controls for a controller"). A layout of its own (`kidPad` in
+  `js/gamepad.js`, whatever the grown-up's layout is): either stick or the D-pad steers, either trigger or the lower button is Go, the
+  top button flies, the other face buttons and the bumpers are the horn. No brake, no camera, nothing that changes the rig. The
+  menu is Options, Menu or + held for 1.2 s (`KID_HOLD`). The screen's controls wear the pad's own signs and light up as they are
+  pressed. It is a flag on that player's `Pads` (`pads.kid`, set by `Kid`), so in split screen one player can have it and the
+  other not.
 - **Button sizes.** On a phone on its side Go is 72 px (owner: "way too massive ... when you turn the phone sideways").
 
 ## Standing on what is drawn (owner, 2026-12-26: "cars are falling through the ground slightly on some of the maps")
