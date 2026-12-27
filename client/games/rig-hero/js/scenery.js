@@ -851,6 +851,10 @@ export class Forest {
       im.receiveShadow = false; im.visible = false; im.userData.kind = 3; im.computeBoundingSphere(); im.boundingSphere.radius += 1.5;
       this.scene.add(im); meshes.push(im); dist.push(im);
     }
+    // On trail tiles each placement lives entirely in the instance buffer.
+    // Neither the wind shader nor the LOD sort moves the batch. Avoid
+    // recomposing hundreds of identity transforms every frame.
+    if (this.trailDetail) for (const batch of meshes) batch.matrixAutoUpdate = false;
     meshes.dist = dist;
     meshes.cx = x0 + NS / 2; meshes.cz = z0 + NS / 2; meshes.pairs = pairs; meshes.cover = cover; meshes.sx = meshes.sz = Infinity; meshes.out = null;
     this.tiles.set(tile, meshes); this.world.trees.set(tile, trunks);
@@ -1128,6 +1132,7 @@ export class Rocks {
     g.setAttribute("color",new THREE.Float32BufferAttribute(col,3));
     g.setIndex(idx); g.computeVertexNormals();
     mesh.castShadow = mesh.receiveShadow = true;
+    mesh.matrixAutoUpdate = false; // moved rocks edit vertex positions directly
     this.scene.add(mesh); this.tiles.set(tile,mesh);
   }
   _fit(r, out, grit) {
