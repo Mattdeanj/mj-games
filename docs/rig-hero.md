@@ -1840,6 +1840,14 @@ wheelbase, 37x12.5R17, 13.0 and 14.1 in of wheel travel. Not on Ford's sheets: t
 as reported), the Ranger's wheel travel (estimated) and the engines' idle and redline. Body lines are estimates from
 photographs. Garage pictures are studio renders of the models (`art/rigs/<id>.webp`).
 
+The US Ranger has its own generator. Run `node tools/rig-hero/rigs/ford-ranger-raptor.mjs` from the repository
+root with the detail kit dependencies installed. Leave `DRAFT` unset for baked shading and meshopt packing.
+The shell follows curved cross sections, with separate lamp pockets, bed liner, cockpit and LT285/70R17 wheels.
+Only the Ranger limits bright peaks in its local reflection probe. Its front arms follow each hub separately
+and the rear axle carries the Watts linkage. These transforms only read wheel positions. Run `node tests/models.mjs`
+in `client/games/rig-hero` to check both cross-axle poses, dirt materials and the mobile budget. Refresh the
+960 × 540 WebP separately from a clean front three-quarter studio view.
+
 ## Engine braking by gear
 
 With the feet off in high range the hold used to be 0.13 g for every rig in every gear. It now comes from the one

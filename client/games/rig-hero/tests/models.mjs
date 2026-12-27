@@ -291,6 +291,50 @@ for (const rig of RIGS) {
     veh.fwdSpeed = 5;
     model.sync({ brake: 1 });
     assert.ok(dirt.value > before);
+    if (rig.id === "ford-ranger-raptor") {
+      assert.ok(bytes.length < 1200000);
+      let triangles = 0;
+      for (const n of parser.json.nodes) if (n.mesh !== undefined) {
+        for (const p of parser.json.meshes[n.mesh].primitives) triangles += parser.json.accessors[p.indices].count / 3;
+      }
+      assert.ok(triangles <= 150000);
+      assert.ok(parser.json.extensionsRequired.includes("EXT_meshopt_compression"));
+      assert.ok(!model.root.getObjectByName("AxleF"));
+      for (const name of ["Rim", "Grille", "Skid", "Trim", "Graphite"]) {
+        const panel = { uniforms: {}, vertexShader: "", fragmentShader: "" };
+        finish.get(name).onBeforeCompile(panel);
+        assert.equal(panel.uniforms.trailDirt, dirt, name);
+      }
+      // In both cross-axle poses the CVs and axle must end at the hubs,
+      // and each strut must keep its mounting points on the moving parts.
+      const axle = model.root.getObjectByName("AxleR");
+      const check = () => {
+        model.root.updateMatrixWorld(true);
+        const pins = [];
+        for (const [j, side] of ["L", "R"].entries()) {
+          const arms = model.root.getObjectByName("Arms" + side);
+          const coil = model.root.getObjectByName("Coil" + side);
+          const x = (j - 0.5) * rig.track;
+          for (const [part, dx, w] of [[arms, x - arms.position.x, veh.wheels[j]], [axle, x, veh.wheels[j + 2]]]) {
+            const hub = part.localToWorld(new T.Vector3(dx, 0, 0));
+            close(hub.distanceTo(new T.Vector3(w.cx, w.cy, w.cz)), 0);
+          }
+          pins.push(arms.worldToLocal(coil.localToWorld(new T.Vector3(0, 1, 0))));
+        }
+        for (const link of axle.parent.children.filter(o => o.name.startsWith("LinkR")))
+          pins.push(axle.worldToLocal(link.localToWorld(new T.Vector3(0, 1, 0))));
+        assert.equal(pins.length, 8);
+        return pins;
+      };
+      const saved = veh.wheels.map(w => w.cy), pins = check();
+      for (const sign of [-1, 1]) {
+        veh.wheels.forEach((w, i) => { w.cy = veh.r + (i === 0 || i === 3 ? sign : -sign) * veh.travel / 2; });
+        model.sync({ brake: 1 });
+        check().forEach((p, i) => close(p.distanceTo(pins[i]), 0));
+      }
+      veh.wheels.forEach((w, i) => { w.cy = saved[i]; });
+      model.sync({ brake: 1 });
+    }
     if (rig.id === "grave-digger") {
       for (const name of ["Mural", "Bonnet", "Trim"]) {
         const sh = { uniforms: {}, vertexShader: "", fragmentShader: "" };
