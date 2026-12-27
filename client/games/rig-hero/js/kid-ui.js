@@ -1,0 +1,119 @@
+// Kid controls on the screen (the driving help itself is js/kid.js). Everything the driving screen normally shows is put away.
+// What is left: the left and right half of the screen steer, one big Go button, a horn, a Fly button on a rig that can fly, and a small Menu key for the grown-up.
+// Steering can be by tilting the phone or tablet instead (Settings, "Kid steering"); touching a side still works then.
+import { hold, forget, onRelease } from "./touch.js";
+import { KidHelp } from "./kid.js";
+
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const WAIT = 1.6, MAX_HORN = 2.5;                       // seconds before it first sets off; the longest one press of the horn sounds
+const TILT_FREE = 4, TILT_FULL = 26;                    // degrees of tilt that do nothing, and that are a full turn
+
+// How far the device is turned like a steering wheel, -1 (left) to 1 (right), however far back it is held.
+// beta, gamma: a deviceorientation event's; screen: which way up the picture is drawn, degrees.
+export function tiltSteer(beta, gamma, screen = 0) {
+  const r = Math.PI / 180, b = beta * r, g = gamma * r, a = screen * r, ux = -Math.cos(b) * Math.sin(g), uy = Math.sin(b);      // which way is up, across and along the device
+  const t = Math.asin(Math.max(-1, Math.min(1, -(ux * Math.cos(a) - uy * Math.sin(a))))) / r, m = Math.abs(t);
+  return m < TILT_FREE ? 0 : Math.sign(t) * Math.min(1, (m - TILT_FREE) / (TILT_FULL - TILT_FREE));
+}
+// The device's tilt, listened to only while it is wanted. An iPhone or iPad asks its owner first, and only from a tap.
+export const tilt = {
+  value: 0, live: false, _on: false,
+  _read: e => { if (e.beta == null || e.gamma == null) return; tilt.live = true; const s = screen.orientation && screen.orientation.angle != null ? screen.orientation.angle : window.orientation || 0; tilt.value = tiltSteer(e.beta, e.gamma, s); },
+  can: () => typeof DeviceOrientationEvent !== "undefined" && matchMedia("(pointer: coarse)").matches,
+  // call from a tap. Resolves to whether it may listen (not whether the device has the sensor: `live` says that).
+  async ask() {
+    if (!tilt.can()) return false;
+    try { if (DeviceOrientationEvent.requestPermission && (await DeviceOrientationEvent.requestPermission()) !== "granted") return false; } catch (e) { return false; }
+    if (!tilt._on) { tilt._on = true; addEventListener("deviceorientation", tilt._read); } return true;
+  },
+  stop() { if (tilt._on) removeEventListener("deviceorientation", tilt._read); tilt._on = false; tilt.live = false; tilt.value = 0; },
+};
+
+export class Kid {
+  constructor(game) {
+    const g = this.g = game, w = g.world, v = g.veh, play = g.play, all = [];
+    this.wait = WAIT; this.last = -99; this.here = 0;
+    // whatever a grown-up left running is put back: the shifter, trail control, turn assist, a winch line, a strap
+    if (g.hud.shifter) g.hud.shifter.set(false, true); v.crawl = false; v.winch = null; g.aim = false; if (g.convoy && g.convoy.strap) g.convoy.unstrap(true);
+    v.aidMode = 0; v.turnAssist = false; this.up = false;
+    // what is in the way: race rivals, the convoy rig, friends, a city's cars
+    const others = () => { all.length = 0; if (g.race && g.race.cars) all.push(...g.race.cars); if (g.net) { for (const r of g.remotes.values()) if (r && r.seen) all.push(r); } else if (g.convoy && g.convoy.veh) all.push(g.convoy); const T = g.city && g.city.traffic; if (T) all.push(...T.along(this.help.w)); return all; };
+    const R = g.rig.w * 0.55 + 0.3, solid = play ? (x, z) => (play.blocked && play.blocked(x, z, R)) || (play.solid || []).some(q => Math.hypot(q[0] - x, q[1] - z) < R + q[2]) : g.arena ? (x, z) => g.arena.out(x, z) > -2.5 : null;
+    this.help = new KidHelp(w, v, { others, line: g.city ? g.city.raceLine() : null, free: !!play || !!g.arena, solid }); this.help.moved(g.s);
+    this._ui();
+  }
+  // ---------------------------------------------------------------- the screen
+  _ui() {
+    const g = this.g, root = g.hud.root, t = g.input.touch, pad = this.el = el("div", "kidpad"); this.holds = [];
+    const press = (e, down, up) => { const h = hold(e, { down: () => { e.classList.add("down"); down(); }, move: () => {}, up: () => { e.classList.remove("down"); up(); } }); this.holds.push(h); return e; };
+    // the newest finger decides, and lifting it goes back to the other side if that is still held
+    const sides = [], steer = () => { t.steer = sides.length ? sides[sides.length - 1] : 0; }, off = q => { const i = sides.indexOf(q); if (i >= 0) sides.splice(i, 1); steer(); };
+    for (const [q, cls, name, d] of [[-1, "l", "Steer left", "M32 8 12 28l20 20"], [1, "r", "Steer right", "M16 8l20 20-20 20"]]) {
+      const b = el("div", "kid-side " + cls); b.setAttribute("role", "button"); b.setAttribute("aria-label", name); b.innerHTML = '<svg viewBox="0 0 48 56" aria-hidden="true"><path d="' + d + '"/></svg>';
+      pad.append(press(b, () => { off(q); sides.push(q); steer(); }, () => off(q)));
+    }
+    const row = el("div", "kid-row"), horn = el("button", "kid-btn kid-horn"), go = el("button", "kid-btn kid-go", "Go"); horn.type = go.type = "button";
+    horn.setAttribute("aria-label", "Horn"); go.setAttribute("aria-label", "Go faster");
+    horn.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 19h9l17-9v28l-17-9H6z"/><path class="w" d="M37 17c3 4 3 10 0 14M41 12c6 7 6 17 0 24"/></svg>';
+    press(horn, () => this.horn(true), () => this.horn(false)); press(go, () => { t.gas = 1; }, () => { t.gas = 0; });
+    row.append(horn, go);
+    if (g.gadgets && g.gadgets.canFly) {      // held: up it goes. Let go: it floats down (KidHelp.fly)
+      const fly = el("button", "kid-btn kid-fly"); fly.type = "button"; fly.setAttribute("aria-label", "Fly up"); fly.innerHTML = '<svg viewBox="0 0 48 30" aria-hidden="true"><path d="M7 26 24 7l17 19"/></svg><span>Fly</span>';
+      press(fly, () => { this.up = true; }, () => { this.up = false; }); row.append(fly); row.classList.add("three");
+    }
+    pad.append(row);
+    const menu = el("button", "key key-small kid-menu", "Menu"); menu.type = "button"; menu.onclick = () => g.togglePause(); pad.append(menu);
+    this._off = onRelease(() => { sides.length = 0; this.up = false; this.horn(false); });
+    root.append(pad); root.classList.add("is-kid");
+    if (g.settings.kidSteer === "tilt" && tilt.can() && !tilt._on) { this._ask = () => { tilt.ask(); }; addEventListener("click", this._ask, { once: true }); if (!DeviceOrientationEvent.requestPermission) tilt.ask(); }      // the permission is for one visit: ask again at the first tap
+  }
+  horn(on) { clearTimeout(this._ht); this.g.sound.horn(on); if (on) this._ht = setTimeout(() => this.g.sound.horn(false), MAX_HORN * 1000); }
+  toot() { this.horn(true); clearTimeout(this._ht); this._ht = setTimeout(() => this.g.sound.horn(false), 450); }
+  // ---------------------------------------------------------------- driving
+  // Before anything else reads the controls each frame. Returns what the rig is given.
+  step(dt, inp) {
+    const g = this.g, v = g.veh, H = this.help; if (g.done || g.busy > 0) return inp;
+    if (g.settings.kidSteer === "tilt" && tilt.live && !g.input.touch.steer && Math.abs(inp.steer) < 0.05) inp = Object.assign({}, inp, { steer: tilt.value });
+    // the brake only stops it (it never backs up under a child), and what is the handbrake otherwise (Space, a pad's lower button) is Go
+    g.input.reverse = false; g.input.holdBrake = 0; if (inp.handbrake || inp.reverse) inp = Object.assign({}, inp, { drive: inp.handbrake ? 1 : 0, brake: inp.handbrake ? 0 : 1, handbrake: false, reverse: false });
+    if (this.wait > 0) { this.wait -= dt; return Object.assign({}, inp, { drive: 0, brake: 1, reverse: false, climb: 0 }); }
+    // flying: the button, or up on a controller's stick or the keys. Not from a start line, and not off its side
+    const G = g.gadgets, up = this.up || inp.climb > 0.6;
+    if (G && G.canFly) {
+      if (up && !v.man && v.upY > 0.6 && !(g.race && g.race.holding) && !(v.stalled > 0)) { if ((this.upT = (this.upT || 0) + dt) > (this.up ? 0 : 0.25)) { G.set("fly", false); G.use("fly"); } } else this.upT = 0;
+      if (v.man && v.man.hover) {
+        const out = H.fly(dt, inp, up); if (H.land) G.use("fly");
+        if (H.why) { this._lift(H.why); return Object.assign({}, out, { drive: 0, brake: 1, steer: 0, climb: 0 }); }
+        return out;
+      }
+    }
+    const held = !!(g.race && g.race.holding) || !!v.man || v.stalled > 0;
+    const out = H.step(dt, inp, held); out.climb = 0;
+    if (H.why) { this._lift(H.why); return Object.assign({}, out, { drive: 0, brake: 1, steer: 0, reverse: false }); }
+    if (g.drag && g.s > g.world.length - 60) { g._spawn(0); H.moved(g.s); this.wait = WAIT; }      // the end of the strip: round again
+    return out;
+  }
+  // Set down again. Stuck, or over twice in one place: past it. Never a cost, never a question.
+  _lift(why) {
+    const g = this.g, H = this.help, w = g.world, v = g.veh; g.resets++; if (v.man) { v.man = null; g.gadgets.set("fly", false); }
+    if (g.arena) g.arena.upright();
+    else if (g.play) {
+      const P = g.play, wet = w.waterDepth(v.p[0], v.p[2], w.height(v.p[0], v.p[2])) > 0.8;
+      if (wet) P.reset();
+      else { const o = {}; let x = v.p[0], z = v.p[2]; if (why === "stuck") { w.nearestOnPath(x, z); w.pathAt(w.ns, o); if (w.nd > 1) { x = o.x; z = o.z; } } P._put(x, z, v.heading());
+        let hd = v.heading(), best = -1; for (let k = 0; k < 8; k++) { const h = v.heading() + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 4, c = H._clear(h, 14); if (c > best + 0.5) { best = c; hd = h; } } P._put(x, z, hd); }
+    } else {
+      if (g.convoy && g.convoy.strap) g.convoy.unstrap(true);
+      const s = H.s, ob = w.obstacles.find(q => s > q.s0 - 8 && s < q.s1 + 2); this.here = Math.abs(s - this.last) < 14 ? this.here + 1 : 0; this.last = s;
+      if (ob) g.obHelp = true;
+      const past = why === "stuck" || this.here > 0;
+      g._spawn(Math.min(w.length - 10, past ? (ob ? ob.s1 + 4 : s + 10) : Math.max(0, s - 1)), false, past ? 1 : 0);
+    }
+    H.moved(g.s); this.wait = 0.6; g.hud.sync(); g.sound.click();
+  }
+  dispose() {
+    const g = this.g; this.horn(false); this._off(); if (this._ask) removeEventListener("click", this._ask); for (const h of this.holds) forget(h); this.el.remove(); g.hud.root.classList.remove("is-kid");
+    const t = g.input.touch; t.steer = t.gas = 0;
+    if (!g.gone && g.veh) { g._aids(g.veh); if (g.hud.shifter && g.settings.manual) g.hud.shifter.set(true, true); g.hud.sync(); }
+  }
+}

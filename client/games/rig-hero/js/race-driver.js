@@ -190,7 +190,7 @@ export class RaceDriver {
       const ds = q.s - s;
       // one that has sat on this rig's tail is the quicker of the two: on a trail with no room to go by, it is waved through
       // (Hard waves nobody through but another computer rig: you have to find your own way past it)
-      if (!this.paved && ds < -1 && ds > -11 && q.veh && (q.cpu || L.id !== "hard") && this._t > (this._noYield || 0)) {
+      if (!this.paved && ds < -1 && ds > -11 && q.veh && (q.cpu || this.L.id !== "hard") && this._t > (this._noYield || 0)) {
         const u = q.veh; w.pathAt(q.s, o); const ql = (u.p[0] - o.x) * -o.hz + (u.p[2] - o.z) * o.hx;
         if ((this._yield || Math.abs(ql - lat) < 1.9) && u.fwdSpeed > sp - 0.6 && sp > 1) { tail = true; if ((this._tailT = (this._tailT || 0) + 1 / 60) > 1.4 && !this._yield) { this._yield = lat > 0.3 || (Math.abs(lat) <= 0.3 && ql < lat) ? 1 : -1; this._yieldT = this._t + 9; } }
         if (this._yield) yielding = q;
@@ -298,6 +298,7 @@ export class RaceDriver {
     // soft ground wants momentum: crawling into sand, mud or snow is how a rig gets bogged
     const surf = w.surface(v.p[0], v.p[2]), soft = SURFACES[surf].soft > 0.4;
     if (soft) target = Math.max(target, Math.min(L.top, 3.4));
+    if (this.cap) target = Math.min(target, this.cap);      // Kid controls (js/kid.js): no faster than this, whatever the ground allows
     target = Math.min(target, jam);
     const lean = Math.abs(v.roll);
     if (lean > 0.4 && Math.abs(sp) < 6) target = Math.min(target, 0.7 + 0.8 * L.pace * Math.max(0, 1 - (lean - 0.4) * 5));      // on a side slope: gently, and at a crawl when it is near going over

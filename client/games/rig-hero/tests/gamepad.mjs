@@ -13,7 +13,8 @@ const FAKE = () => {
   const mk = (id, index) => ({ id, index, connected: true, mapping: "standard", timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })), vibrationActuator: { effects: ["dual-rumble"], calls: [], playEffect(type, o) { this.calls.push([type, o]); return Promise.resolve("complete"); } } });
   window.__fake = { pads: [null, null, null, null], mk, block: false,
     add(id) { const p = mk(id, 0); this.pads[0] = p; return p; },
-    set(i, v) { const x = this.pads[0].buttons[i]; x.value = v; x.pressed = v > 0.5; } };
+    set(i, v) { const x = this.pads[0].buttons[i]; x.value = v; x.pressed = v >= 30 / 255;      // as Chrome does it: "pressed" from an eighth of the pull
+      } };
   navigator.getGamepads = () => { if (window.__fake.block) throw new DOMException("no", "SecurityError"); return window.__fake.pads; };
 };
 // in the page: n frames of 1/60 s, the controller read and the rig stepped on the same made-up clock
@@ -46,9 +47,15 @@ const shot = async (page, name) => { if (shots) { await page.evaluate(() => { co
   ok(m.gasCurve(0.6, "soft") < m.gasCurve(0.6) && m.gasCurve(0.6) < m.gasCurve(0.6, "direct"), "throttle feel settings differ");
   ok(m.brakeCurve(0.5) > 0.3 && m.brakeCurve(0.5) < 0.4, "half the brake trigger is a third of the brakes", m.brakeCurve(0.5));
   ok(m.travel(0.03) === 0 && m.travel(0.97) === 1, "trigger slack at both ends");
+  ok(m.pull({ value: 0.3, pressed: true }) === 0.3 && m.pull({ value: 0, pressed: true }) === 1 && m.pull({ value: 1, pressed: true }) === 1 && m.pull(undefined) === 0, "a trigger marked pressed is read by how far it is pulled");
+  const deg = (d, r = 1) => m.steerAxis(r * Math.cos(d * Math.PI / 180), r * Math.sin(d * Math.PI / 180), 0.08);
+  ok(deg(0) === 1 && deg(25) === 1 && deg(-25) === 1 && deg(180) === -1 && deg(30) > 0.97, "stick hard over, a bit up or down: full lock", [deg(25), deg(30)]);
+  ok(Math.abs(deg(0, 0.4) - m.stickAxis(0.4, 0)) < 0.02 && m.steerAxis(0.05, 0.05, 0.08) === 0, "the middle of the stick is as it was", deg(0, 0.4));
+  ok(m.gasCurve(0.5, "std", true) < 0.8 * m.gasCurve(0.5) && m.gasCurve(1, "std", true) === 1 && m.gasCurve(m.PACE_ZONE, "std", true) === m.gasCurve(m.PACE_ZONE), "low range: a finer pull, the same ends", m.gasCurve(0.5, "std", true));
   ok(m.stickAxis(0.05, 0.05) === 0 && Math.abs(m.stickAxis(1, 0) - 1) < 1e-9 && m.stickAxis(0.5, 0) > 0.4, "stick dead centre");
   const T = { "DualSense Wireless Controller Extended Gamepad": "ps", "Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 09cc)": "ps", "Pro Controller Extended Gamepad": "switch", "Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)": "switch", "Xbox Wireless Controller Extended Gamepad": "xbox", "Backbone One": "pad", "Joy-Con (L/R)": "switch", "DUALSHOCK 4 Wireless Controller": "ps" };
   for (const id in T) ok(m.padType(id) === T[id], "controller named " + id, m.padType(id));
+  { const P = new m.Pads({ pad: { map: { crawl: 3, camera: 15 } } }), Q = new m.Pads({ pad: { map: { down: 2, winch: 4 } } }); ok(P.button("terrain") === 3 && P.button("camera") === 15 && P.cfg.map.crawl === undefined, "a saved layout: terrain takes the button trail control was given", P.cfg.map); ok(Q.button("down") === 2 && Q.button("winch") === 4 && Q.button("terrain") === 15, "other saved buttons stay", Q.cfg.map); }
   ok(m.labelsFor("ps")[7] === "R2" && m.labelsFor("switch")[7] === "ZR" && m.labelsFor("xbox")[7] === "RT", "trigger names");
 }
 
@@ -71,6 +78,11 @@ const shot = async (page, name) => { if (shots) { await page.evaluate(() => { co
     F.set(6, 1); T.step(1); out.fullBrake = g.inp.brake; for (let i = 0; i < 900 && T.mph() > 0.5; i++) T.step(1); out.stopped = Math.abs(T.mph());
     // still on the brake at a stop: reverse
     T.step(120); out.revMph = T.mph(); out.reverse = g.inp.reverse; F.set(6, 0); F.set(7, 0.6); T.step(200); out.fwdAgain = T.mph() > 0.5 && !g.inp.reverse; F.set(7, 0); T.settle();
+    // every part of the pull is its own amount, for both pedals
+    out.sweep = [0.15, 0.3, 0.45, 0.6, 0.75, 0.9].map(k => { F.set(7, k); F.set(6, k); T.step(1); return [P.gas, P.brake]; }); T.settle();
+    // turn assist: L3, the stick hard over with the thumb a little high. A smaller circle, and a word when it is too fast for it
+    { g.setTC("4H"); g.veh.frontLock = g.veh.rearLock = false; if (g.veh.turnAssist) T.tap(10); T.tap(10); out.taOn = g.veh.turnAssist; F.pads[0].axes = [Math.cos(0.45), -Math.sin(0.45), 0, 0]; F.set(7, 0.2); let k = 0; for (let i = 0; i < 150; i++) { T.step(1); k = Math.max(k, g.veh.pivotK); } out.pivot = k; out.taSteer = g.input.steer;
+      const said = [], say = g.hud.say; g.hud.say = (t, n) => { said.push(t); return say.call(g.hud, t, n); }; const ms = g.veh.v; for (let i = 0; i < 60; i++) { const h = g.veh.m; ms[0] = -h[6] * 8; ms[2] = -h[8] * 8; T.step(1); } g.hud.say = say; out.taSaid = said.filter(t => /Turn assist is waiting/.test(t)).length; T.tap(10); out.taOff = !g.veh.turnAssist; T.settle(); }
     // steering: the wheel follows the stick, quickly but not in one frame, and comes back faster than it went
     F.pads[0].axes[0] = 1; T.step(1); out.steer1 = g.input.steer; T.step(3); out.steer4 = g.input.steer; T.step(30); out.steerEnd = g.input.steer;
     F.pads[0].axes[0] = 0; T.step(4); out.back4 = out.steerEnd - g.input.steer; T.step(20); out.centre = g.input.steer;
@@ -80,8 +92,11 @@ const shot = async (page, name) => { if (shots) { await page.evaluate(() => { co
     T.tap(12); out.b.front = v.frontLock; T.tap(12); out.b.frontOff = !v.frontLock;
     T.tap(13); out.b.rear = v.rearLock; T.tap(13);
     T.tap(14); out.b.sway = v.sway; T.tap(14);
-    T.tap(4); out.b.low = v.tc; T.tap(15); out.b.crawl = !!v.crawl; T.tap(15);
-    T.tap(5); out.b.high = v.tc; T.tap(5); out.b.two = v.tc; T.tap(5); out.b.stay = v.tc; T.tap(4);
+    T.tap(4); out.b.low = v.tc; { const it = rh.padUI._items().find(i => /(Trail|Crawl) Control/.test(i.label)); if (it) it.run(); out.b.crawl = !!v.crawl; out.b.pace = rh.padUI._items().map(i => i.label).join(); if (it) it.run(); } T.tap(4);
+    { const seen = [v.mode]; for (let i = 0; i < 5; i++) { T.tap(15); seen.push(v.mode); } out.b.modes = seen; rh.padUI._tags(); out.b.tagMode = [...document.querySelectorAll(".d-mode .pad-tag")].map(t => t.textContent + (t.parentNode.getAttribute("aria-checked") === "true")).join(); } out.b.high = v.tc;
+    g.setTC("2H"); T.tap(4); out.b.low2 = v.tc; T.tap(4); out.b.two = v.tc; g.setTC("4H");
+    { const p0 = v.pressure; T.tap(5); T.step(400); out.b.air = v.pressure - p0; out.b.airTc = v.tc; g.setPressure(p0); T.step(400); }
+    { const said = [], say = g.hud.say; g.hud.say = (t, n) => { said.push(t); return say.call(g.hud, t, n); }; F.set(7, 0.5); T.step(120); T.tap(4); g.hud.say = say; out.b.fast = [v.tc, said.some(t => /Slow to a crawl/.test(t))]; T.settle(); }
     const c0 = g.cam; T.tap(3); out.b.cam = g.cam !== c0; g.cam = 0;
     F.set(0, 1); T.step(3); out.b.hand = g.inp.handbrake; F.set(0, 0); T.step(2);
     F.set(11, 1); T.step(2); out.b.back = g.lookBack; F.set(11, 0); T.step(2); out.b.backOff = !g.lookBack;
@@ -90,6 +105,7 @@ const shot = async (page, name) => { if (shots) { await page.evaluate(() => { co
     out.tags = [...document.querySelectorAll("#hud .pad-tag")].map(t => t.textContent).join(" ");
     // manual: the bumpers change gear
     if (g.hud.shifter.el) { g.hud.shifter.set(true, true); T.step(2); const g0 = v.box.g; T.tap(5); out.b.gearUp = v.box.g - g0; T.tap(4); out.b.gearDown = v.box.g - g0; g.hud.shifter.set(false, true); out.b.tcAfter = v.tc; }
+    { rh.padUI._tags(); const t = s => (document.querySelector(s + " .pad-tag") || {}).textContent; out.b.tagLow = t(".d-tc"); out.b.tagAir = t(".d-psi"); if (g.hud.shifter.el) { g.hud.shifter.set(true, true); T.step(2); out.b.tagMan = [t(".d-tc") || "", t(".shifter")]; g.hud.shifter.set(false, true); T.step(2); } }
     // the rig wheel: hold, point, let go
     T.settle(); g.setTC("4H"); T.step(2);
     F.set(8, 1); T.step(30); out.wheelOpen = !!rh.padUI.wheel; out.wheelItems = rh.padUI.wheel.items.map(i => i.label);
@@ -126,10 +142,16 @@ const shot = async (page, name) => { if (shots) { await page.evaluate(() => { co
   ok(r.reverse && r.revMph < -0.5, "holding the brake at a stop backs up", r.revMph); ok(r.fwdAgain, "gas goes forward again");
   ok(r.steer1 > 0.05 && r.steer1 < 0.3 && r.steer4 < 0.8 && r.steerEnd > 0.97, "the wheel follows the stick over a few frames", [r.steer1, r.steer4, r.steerEnd]);
   ok(r.back4 > 0.6 && Math.abs(r.centre) < 0.01, "the wheel centres faster than it turns", [r.back4, r.centre]);
+  ok(r.sweep.every(([a, b], i) => a < 1 && b < 1 && (!i || a > r.sweep[i - 1][0] + 0.03 && b > r.sweep[i - 1][1] + 0.03)), "gas and brake grow with every bit of the pull", r.sweep);
+  ok(r.taOn && r.taOff && r.taSteer > 0.97 && r.pivot > 0.95, "L3 switches turn assist and the stick reaches all of it", [r.taOn, r.taSteer, r.pivot, r.taOff]); ok(r.taSaid === 1, "too fast for turn assist: said once", r.taSaid);
   ok(r.deadSteer === 0, "stick dead centre while driving", r.deadSteer);
   const B = r.b;
   ok(B.front && B.frontOff, "D-pad up: front locker"); ok(B.rear, "D-pad down: rear locker"); ok(B.sway, "D-pad left: sway bar");
-  ok(B.low === "4L" && B.crawl, "L1 to low range, D-pad right: trail control", [B.low, B.crawl]); ok(B.high === "4H" && B.two === "2H" && B.stay === "2H", "R1 steps up the ranges", [B.high, B.two, B.stay]);
+  ok(B.low === "4L" && B.crawl && /Control,Pace \u2212,Pace \+/.test(B.pace), "L1 to 4 Low; trail control on the rig wheel, beside its pace", [B.low, B.crawl, B.pace]);
+  ok(new Set(B.modes).size === 5 && B.modes[0] === B.modes[5] && B.tagMode === "\u2192true", "D-pad right steps through the terrain modes, and is marked on the one in use", [B.modes, B.tagMode]); ok(B.high === "4H" && B.low2 === "4L" && B.two === "2H", "L1 again goes back to the range it came from", [B.high, B.low2, B.two]);
+  ok(B.air === 1 && B.airTc === "4H", "R1 airs the tires down a step", [B.air, B.airTc]); ok(B.fast[0] === "4H" && B.fast[1], "too fast for 4 Low: it says so", B.fast);
+  ok(B.tagLow === "L1" && B.tagAir === "R1" && B.tagMan && !B.tagMan[0] && B.tagMan[1] === "L1 R1", "the bumpers are marked on the keys they work, and on the shifter in manual", [B.tagLow, B.tagAir, B.tagMan]);
+  ok(B.tcAfter === "4H", "in manual the bumpers leave the range alone", B.tcAfter);
   ok(B.cam, "triangle: camera"); ok(B.hand, "cross: handbrake"); ok(B.back && B.backOff, "R3: look behind");
   ok(B.orbit > 0.3 && B.pitch < -0.05 && B.noStickGas === 0, "right stick looks around and is not a pedal on a DualSense", [B.orbit, B.pitch, B.noStickGas]);
   ok(B.gearUp === 1 && B.gearDown === 0, "bumpers change gear in manual", [B.gearUp, B.gearDown]);
@@ -237,12 +259,12 @@ const shot = async (page, name) => { if (shots) { await page.evaluate(() => { co
 {
   const look = async (rig, stock) => { const page = await open("?trail=k2&hook=1&rig=" + rig + "&gear=winch" + (stock ? ",stock" : ""), { width: 1280, height: 720 });
     const r = await page.evaluate(() => { const rh = window.__rh, g = rh.game, out = {}; window.__fake.add("DualSense Wireless Controller Extended Gamepad"); T.tap(0);
-      out.items = rh.padUI._items().map(i => i.label); out.start = g.veh.tc; rh.padUI._drive("up"); out.up = g.veh.tc; rh.padUI._drive("down"); rh.padUI._drive("down"); out.down = g.veh.tc; return out; });
+      out.items = rh.padUI._items().map(i => i.label); out.start = g.veh.tc; T.step(30); rh.padUI._drive("down"); out.down = g.veh.tc; rh.padUI._drive("down"); out.back = g.veh.tc; rh.padUI._tags(); out.lowTag = !!document.querySelector(".d-tc .pad-tag"); return out; });
     await page.context().close(); return r; };
   const has = (r, l) => r.items.indexOf(l) >= 0, full = await look("aston-db5"), db5 = await look("aston-db5", true), jeep = await look("jeep-wrangler-jl", true);
-  ok(["2H", "4H", "4L", "Terrain"].every(l => has(full, l)) && full.up === "2H" && full.down === "4L", "full kit: the wheel has every range", full);
-  ok(!["2H", "4H", "4L", "Terrain"].some(l => has(db5, l)) && has(db5, "Tires") && db5.up === "2H" && db5.down === "2H", "stock DB5: no ranges and no terrain modes on the wheel", db5);
-  ok(!has(jeep, "2H") && has(jeep, "4H") && has(jeep, "4L") && !has(jeep, "Terrain") && jeep.up === "4H" && jeep.down === "4L", "stock Rubicon 392: 4H and 4L only", jeep);
+  ok(["2H", "4H", "4L", "Trail Control"].every(l => has(full, l)) && full.down === "4L" && full.back === full.start && full.lowTag, "full kit: the wheel has every range", full);
+  ok(!["2H", "4H", "4L", "Terrain"].some(l => has(db5, l)) && has(db5, "Tires") && db5.down === "2H" && db5.back === "2H" && !db5.lowTag, "stock DB5: no ranges and no terrain modes on the wheel", db5);
+  ok(!has(jeep, "2H") && has(jeep, "4H") && has(jeep, "4L") && !has(jeep, "Terrain") && jeep.down === "4L" && jeep.back === "4H", "stock Rubicon 392: 4H and 4L only", jeep);
 }
 await b.close(); s.close();
 if (fails.length) { console.log(fails.map(f => "FAIL: " + f).join("\n")); process.exit(1); }

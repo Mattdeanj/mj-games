@@ -88,6 +88,10 @@ node client/games/rig-hero/tests/shot.mjs out.png "?trail=t34&hook=1" 393 852 20
 node client/games/rig-hero/tests/hud-overlap.mjs      # no control on the driving screen sits on another, on any screen ("HUD overlap check passed.")
 node client/games/rig-hero/tests/touch.mjs            # after touching a held control or the page's touch rules: pedals and pad come on and let go, the browser keeps out ("Touch check passed.")
 node client/games/rig-hero/tests/stands-on.mjs        # after touching a road, kerb or pavement mesh: rigs stand on what is drawn, not in it ("Stands-on check passed.")
+node client/games/rig-hero/tests/kid.mjs             # Kid controls: four "children" drive trails and roads ("Kid controls check passed."; LONG=1 drives them end to end)
+node client/games/rig-hero/tests/kid-fly.mjs         # Kid controls in the air ("Kid flying check passed.")
+node client/games/rig-hero/tests/kid-pad.mjs         # Kid controls with a controller ("Kid controller check passed.")
+node client/games/rig-hero/tests/kid-ui.mjs          # Kid controls in the browser: switch, screen, touches, flip, stuck, places, race ("Kid screen check passed.")
 node client/games/rig-hero/tests/garage-reset.mjs    # the Garage's Reset to factory key, and a rig change redraws everything at once ("Garage reset check passed.")
 ```
 `?hook=1` exposes `window.__rh` (the app, and `game` while driving).
@@ -114,6 +118,27 @@ node client/games/rig-hero/tests/garage-reset.mjs    # the Garage's Reset to fac
   there Settings says how to add the game to the home screen, where `manifest.webmanifest` (`display: fullscreen`) and the
   `apple-mobile-web-app-capable` tag open it with no browser bars.
 - Not checked on a real iPhone or iPad: the checks run in headless Chrome with a touch screen emulated.
+
+## Kid controls (`js/kid.js`, `js/kid-ui.js`; owner, 2026-12-27: "make it easier for a toddler to play this game")
+
+A switch in Settings, off by default. Off, `g.kid` is null and nothing of it runs: the physics knows nothing about it.
+- **Pace.** `KidHelp` drives at 10 mph (`BASE`) with nobody on the gas; Go adds up to 25 mph (`GO`). It goes slower where
+  the ground asks for it. A brake (keyboard or controller) stops the rig and never backs it up.
+- **Steering.** The ground, pace and rig setup (low range, lockers, sway bar, tyre pressure) are read by the race rivals'
+  `RaceDriver`. The child has the wheel inside the room there is either side of the line (`_room`: drops, banks, trees,
+  walls, and ground that leans outward more than `LEAN` end it, 3 m at most). Near the edge the help takes over; hands off, it
+  follows the trail. Where there is no trail (`_roam`: Playground, town, arena) it feels ahead and turns or backs away.
+- **Rescue.** On its side 1.4 s: stood up on the trail. Sliding over an edge (1 m down and past the room) 0.4 s, or 9 m
+  off: put back. No progress for 5 s: a gentle push for 2.5 s, then set down past the place. No time is added.
+- **Screen.** The ordinary controls are hidden. Each half of the screen steers; Go, the horn and a small Menu key are all
+  there is, with Fly on a rig that flies. "Kid steering" can be Tilt: iOS asks permission, and if it is refused the setting goes back to touching.
+- A run with it on is marked skipped (no time) and conquers nothing in the logbook.
+- **Flying** (owner, 2026-12-27: "make sure they can still fly with thrusters"). A rig that can fly gets a third button, Fly:
+  held, it takes off and climbs; let go, it rests a moment and floats down (`KidHelp.fly`). Go holds the height and flies on, up to
+  35 mph. The higher it is the further it may wander (28 m at most); it climbs over ground, trees and walls in front, comes
+  home as it sinks and is set down over the trail. The put-back and the push do not run in the air; held still there for
+  14 s it is put back. On a controller the stick up is Fly, on keys Page Up.
+- **Button sizes.** On a phone on its side Go is 72 px (owner: "way too massive ... when you turn the phone sideways").
 
 ## Standing on what is drawn (owner, 2026-12-26: "cars are falling through the ground slightly on some of the maps")
 Some surfaces are drawn above the ground the rig drives on, on purpose: a paved track's road is laid 7 cm over the
@@ -216,20 +241,24 @@ phone-grip controllers in one "standard" layout, so buttons are named by positio
 (`padType`, `labelsFor`). Asked for by the owner 2026-12-24, with PlayStation and Switch Pro first.
 
 - **Gas** (`gasCurve`): the first 22% of the trigger's travel is the pace zone, ending exactly on `BASE_GAS`, so a
-  light pull holds the same 5 or 10 mph as a plain press of the touch pedal; the rest adds throttle on a curve.
+  light pull holds the same 5 or 10 mph as a plain press of the touch pedal; the rest adds throttle on a curve, a finer
+  one in low range (`LOW_SLOPE`), where the tyres let go at about a third of the throttle.
   **Brake** (`brakeCurve`): half the trigger is about a third of the brakes.
+- **How far a trigger is pulled** is `button.value`, never `button.pressed` (`pull`): Chrome sets `pressed` from 30/255 of the
+  travel, and reading that as a full pull made both pedals switches (owner, 2026-12-27: "too much on and off").
 - **Triggers that are on or off** (a Switch Pro's ZL and ZR, or any pad whose triggers only ever read 0 or 1): the
   trigger ramps (a press is the pace at once, held it builds to full in 0.6 s, it falls back faster) and the right
   stick becomes the pedal, forward for gas and back for brake. "Right stick" in the Controller sheet forces either way.
-- **Steering**: a round dead centre, the speed curve `Input.read` already had, then the wheel follows the stick at a
+- **Steering**: a round dead centre, full lock from 88% sideways (`steerAxis`: a thumb swings in an arc, and turn assist needs the last of the lock), the speed curve `Input.read` already had, then the wheel follows the stick at a
   limited rate (slower with speed) and centres faster than it turns.
 - **Buttons** (defaults in `ACTIONS`; any can be traded for another in the Controller sheet, saved in
-  `settings.pad.map`): triggers gas and brake, lower face button handbrake, bumpers change gear in manual and step
-  the range otherwise, D-pad up and down the lockers, left sway bar, right trail control, right face button nitrous
+  `settings.pad.map`): triggers gas and brake, lower face button handbrake, left bumper 4 Low on and
+  off, right bumper tire pressure (owner, 2026-12-27; in manual they change gear and those two are on the rig wheel), D-pad up and down the lockers, left sway bar, right terrain mode (trail control
+  is on the rig wheel, beside its pace), right face button nitrous
   or the rig's first gadget key, left face button winch (then the handbrake button hooks it 12 m ahead), upper face
   button camera, left stick click turn assist, right stick click look behind, Start pause.
 - **The rig wheel** (Select, Create or Minus): every other control in a ring, built from the range, tire pressure,
-  terrain mode and whatever gear keys are on screen. Hold, point the right stick, let go; or tap it and use the D-pad.
+  trail control and whatever gear keys are on screen. Hold, point the right stick, let go; or tap it and use the D-pad.
 - **Menus**: the D-pad or left stick moves the focus to the nearest control that way, the lower face button picks
   (the right-hand one on a Switch pad, as on a Switch) and the other goes back.
 - **On screen**: once the controller is used the touch steering pad and pedals step aside and the keys show that
@@ -3844,7 +3873,8 @@ or a design from anywhere else.
   Reset and Keep; Reset deletes `save.fit[rig.id]`, so tires, lift, gears, suspension, engine, upgrades, induction and
   tire type all go back to stock on that rig only, and every gear card comes off (owner: "take off all the gear cards
   if you click reset"; `save.gear` is one list shared by every rig, so they are off for all of them). Gear a rig comes
-  with stays, and so does the Stock capability switch. The row counts the mods and cards, and the key is greyed out
+  with stays, and so does the Stock capability switch. The garage numbers use the same idea of stock: gear in `comes`
+  is inside the stock figures, so only what the player adds shows in red (owner, 2026-12-27). The row counts the mods and cards, and the key is greyed out
   when there are none.
 - The owner saw the old rig stay in the live picture after picking another. `GarageView.show` kept the model in view
   until the next one was built, which is right for a mod on the same rig and wrong for another rig. Now a different rig
@@ -4146,3 +4176,67 @@ paved path also varied beyond the target. These are measurements of this host, n
   last static transform optimization. The route guide stays visible. Weather overlays and lighting
   remain active. The far ground still relies on coarse source data and cannot show individual joints
   at the horizon.
+
+## Creeping through soft ground (`CREEP` in `js/coach.js`; hourly run 75, 2026-12-27)
+
+On street pressure most heavy rigs plough through sand, mud and snow at 1 to 4 mph with the gas held flat (Hummer EV in sand 1.2 mph; aired down, 99). That is what
+airing down is for, but the hint that says so only came to a rig standing still, and a creeping one is never quite still. Now 2.5 s of digging below 5 mph with the gas down brings the
+hint as well: only the ones that take a tap and keep the rig moving (4 high, the terrain mode, air). The convoy rig has had its own way out since run 45 and is as it was.
+
+The player of `tests/coach.mjs` (does only what the hints say), stock equipment, first 3 km:
+
+| average mph, before to after | t17 | t18 | t31 | t25 |
+|---|---|---|---|---|
+| Hummer EV | 4.9 to 6.7 | 5.6 to 7.6 | 6.6 to 8.6 | 6.1 to 6.8 |
+| Wrangler | 8.1 to 9.1 | 9.1 to 9.3 | 10.0, same | 6.9 to 7.4 |
+| F-150 Raptor R | 6.3 to 7.6 | 9.3 to 9.4 | 10.1, same | 7.5 to 7.7 |
+| Tacoma TRD Pro | 6.5 to 7.9 | 8.3 to 8.4 | 8.2 to 9.0 | 6.0 to 6.3 |
+| G-Class | 7.1 to 7.9 | 8.4 to 8.1 | 8.8 to 8.6 | 6.1 to 6.0 |
+| Willys | 8.2 to 8.3 | 7.8 to 8.0 | 8.9, same | 5.3, same |
+
+Physics untouched. Looked at first and found sound: a swerve of one lane and back, and full braking in a bend, in 17 rigs at 35 to 70 mph on pavement, dirt and gravel
+(tail out 12 degrees at most in the swerve, nobody on two wheels).
+
+## Two places on the plain trail that stopped everyone (`ease` in the trail files, `tools/rig-hero/ease.mjs`; hourly run 76, 2026-12-27)
+
+The ground along all 23 trails was searched for places with no obstacle named that lean over 26 degrees or climb over 38, and eight rigs were driven over each of those and over
+every unnamed place that had stopped a rig on the way. Most are sand or mud that wants the tires aired down, and then they go. Two were faults:
+
+- **t25 (Firebreak), 2,447 m.** The way out of a creek leaned 20 degrees into a pool over a metre deep, and every rig slid into it. Drivers of the real ford would not have that hole beside them.
+- **t36 (Pritchett Canyon), 5,518 m.** The mapped line crosses a ledge leaning 38 degrees. The Willys, FJ40 and Jimny went over, the rest took three tries. Nothing warned of it.
+
+`ease` is the same thing as `shelf`: a bench level across, with the line's own rise and fall, 3.2 m wide with banks either side. Tires aired down, 24 tries each, then the whole trail on street pressure:
+
+| | t25 before | now | t36 before | now |
+|---|---|---|---|---|
+| Got over, of 24 | 0 | 24 | 11 | 24 |
+| Willys: back to trail / rolled, whole trail | 4 / 3 | 1 / 0 | 27 / 13 | 24 / 11 |
+| Jimny | 3 / 0 | 0 / 0 | 12 / 5 | 9 / 5 |
+| FJ40 | 3 / 0 | 0 / 0 | 34 / 9 | 31 / 7 |
+
+What is left on t36 is at its rated obstacles. Black Gap's sand bank (t31, 5,279 m: the Hummer's place in the backlog) was tried too: easing it from 40 to 23 degrees changed nothing, on street
+pressure no heavy rig climbs sand like that, and aired down seven rigs of eight already did. It is left as surveyed. `tests/shelves.mjs` drives three rigs over each eased place.
+
+## Out of pull (`LUG_FOR`, `HOLDS`, `labours` in `js/coach.js`; hourly run 77, 2026-12-27)
+Every check drove rigs on their own tires. Built up in the Garage (40s, 3 in of lift, Crawl suspension, a roof tent, a 1,000 hp swap)
+they swerve, brake and corner about as well as stock, but a small engine on big tires got stuck far more: a Jimny on 40s needed 23
+resets on Holy Cross (t10) with the computer driving, not 3. The pull is there in low range (a Willys on 40s climbs 55% from a stop). In high
+range at 10,500 ft, with a third of the power gone, it is not: the tires hold, the engine is flat out, and the rig creeps or stalls.
+The hints then called lockers, tire pressure and other lines, and 4L only past 11.5 degrees of grade.
+- **High range, gas down, all four tires holding, under 5 mph for 2.5 s:** "The engine is out of pull. Stop and shift to 4L." First, and
+  before the rig is quite stuck. Not for electric rigs, and not while a wheel slips or hangs, where the old order still holds.
+- **The same in 4L, once stuck:** "Out of pull even in 4L. Back up and take a run at it.", twice at most, and with gears too tall for the tires it adds
+  that deeper axle gears in the Garage would help. The convoy rig follows both.
+
+`tests/coach.mjs` (a player who does only what the hints say), places it was left stuck / seconds a place, before and after:
+
+| | before | after |
+|---|---|---|
+| Willys, 40s, t10 t38 t24 | 17 of 105, 33 s, on its side 13 | 3 of 104, 12 s, on its side 4 |
+| Jimny, 66s, t10 t9 | 99 of 355 and set down past 141 more, 55 s | 18 of 187 and none, 19 s |
+| Jimny, 40s, Crawl, t10 t38 t24 | 0 of 31, 25 s | 0 of 31, 12 s (first hint only) |
+
+Rigs on their own tires come out the same (Wrangler, Willys, Jimny). The check now also puts a Willys on 40s and a stock Wrangler on a 22% grade
+at 10,500 ft: the first is told 4L and nothing else, the second nothing. What is left is a Jimny on 66s, which is simply too weak for them.
+The winch was measured too, for the first time: pulled over 26 obstacles rated 4 and up, a G-Class and a Jimny got over 49 of 52 on the
+line alone, with 2 rollovers. Nothing changed there.

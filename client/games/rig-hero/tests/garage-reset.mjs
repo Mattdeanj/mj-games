@@ -62,6 +62,17 @@ try {
   if (C) { await page.evaluate(() => { const m = document.querySelector(".more-rigs"); if (m && m.getAttribute("aria-expanded") === "false") m.click(); });
     o = await seen(C.id); assert.deepEqual(o.fitted.sort(), C.comes.slice().sort(), "the gear cards show what the new rig comes with, at once");
     o = await seen(A.id); assert.deepEqual(o.fitted, [], "and stop showing it when it is left"); }
+  // the numbers: a rig as it left the factory reads as stock, gear it comes with included, and only what is added shows
+  await page.evaluate(() => { window.__rh.save.gear.splice(0); });
+  const nums = id => page.evaluate(id => { document.querySelector('.rig-grid .card-pick[data-id="' + id + '"]').click(); return { ci: document.querySelector(".ci .sub").textContent, changed: document.querySelectorAll(".rig-detail .stat.changed").length }; }, id);
+  for (const cap of [false, true]) {
+    await page.evaluate(c => { if (!!window.__rh.save.stock !== c) document.querySelector(".stock-sw").click(); }, cap);
+    for (const r of RIGS.filter(r => !r.off && r.id !== B.id)) assert.deepEqual(await nums(r.id), { ci: "stock build", changed: 0 }, r.name + " with nothing added is stock" + (cap ? ", Stock capability on" : ""));
+  }
+  await page.evaluate(() => document.querySelector(".stock-sw").click());
+  if (C) { await nums(C.id); if (SHOT) await page.locator(".rig-detail").screenshot({ path: SHOT + "/comes-stock.png" });
+    await page.evaluate(() => document.querySelectorAll(".fit-row")[1].querySelectorAll(".fit-key")[1].click());
+    assert.ok(await page.locator(".rig-detail .stat.changed").count() > 0, "a lift on top still shows as a change"); assert.match(await page.locator(".ci .sub").textContent(), /^stock \d+, [+-]\d+ from gear$/); }
   // three rigs picked one straight after another: the last one is what ends up in the picture
   await page.evaluate(([a, b]) => { for (const id of [b, a, b, a]) document.querySelector('.rig-grid .card-pick[data-id="' + id + '"]').click(); }, [A.id, B.id]);
   await live(); await page.waitForTimeout(1500);

@@ -101,7 +101,7 @@ export class World {
     // the near tiles a shape reaches (with room to spare): only those need the ground mesh opened up for a cut
     this.featTiles = new Set();
     this.feats.forEach(f => { const R = f.R + 6; for (let tz = Math.floor((f.z - R) / this.NS); tz <= Math.floor((f.z + R) / this.NS); tz++) for (let tx = Math.floor((f.x - R) / this.NS); tx <= Math.floor((f.x + R) / this.NS); tx++) this.featTiles.add(KEY(tx, tz)); });
-    this.shelves = meta.shelf ? meta.shelf.map(q => { const o = { i: q[0], y: q.slice(1).map(v => v / 100), x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9 }; for (let k = 0; k < o.y.length; k++) { const x = this.px[o.i + k], z = this.pz[o.i + k]; o.x0 = Math.min(o.x0, x); o.x1 = Math.max(o.x1, x); o.z0 = Math.min(o.z0, z); o.z1 = Math.max(o.z1, z); } return o; }) : null;
+    this.shelves = meta.shelf || meta.ease ? [...meta.shelf || [], ...meta.ease || []].map(q => { const o = { i: q[0], y: q.slice(1).map(v => v / 100), x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9 }; for (let k = 0; k < o.y.length; k++) { const x = this.px[o.i + k], z = this.pz[o.i + k]; o.x0 = Math.min(o.x0, x); o.x1 = Math.max(o.x1, x); o.z0 = Math.min(o.z0, z); o.z1 = Math.max(o.z1, z); } return o; }) : null;
     this.hasRocks = this.rocks.length > 0 || this.feats.length > 0;
     this.obstacles = meta.obstacles || [];
     // a paved circuit has no obstacles: it has the named parts of its lap, which the progress box counts off instead
@@ -417,7 +417,7 @@ export class World {
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const d = this.bankAt(x0 + i, z0 + j); if (d) t.h[j * n + i] += d; }
   }
 
-  // Shelf roads (meta.shelf, written by tools/rig-hero/shelves.mjs): [first point of the line, then the height of the line at it and at
+  // Shelf roads (meta.shelf, written by tools/rig-hero/shelves.mjs), and the few places eased by hand (meta.ease, tools/rig-hero/ease.mjs): [first point of the line, then the height of the line at it and at
   // each point after it, cm]. Cut into the hill and filled on the drop side to a bench SHELF_HALF either side of the line, as
   // such a road is built. What lies within the banks either side is the surveyed ground.
   _shelfTile(t) {

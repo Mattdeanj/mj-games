@@ -1,0 +1,208 @@
+// Kid controls (a setting, off unless it is asked for): a small child holds the wheel and the rig looks after the rest.
+//  - It drives itself along at BASE, about 10 mph, with nobody on the gas. The Go button adds to that, up to GO.
+//  - Steering is theirs inside the room there is: the fit ground either side of a trail, the road, the space between the
+//    walls of a street. As the rig nears the edge of that the wheel is taken over, a little at first, and it is brought back.
+//    With nobody steering it follows the trail.
+//  - It sets the rig up for an obstacle (low range, lockers, sway bar, tyre pressure) and drives it slowly.
+//  - Stopped for STUCK seconds it gets a push; if that does not free it, it is set down past the place. On its side, off the
+//    trail or fallen, it is put back.
+//  - A rig that can fly goes up while Fly is held, stays level while Go is held, and floats down by itself with neither. The
+//    higher it is the further it may wander; coming down it is brought home, and it is only set down over the trail.
+// The reading of the ground, the pace and the rig's switches are the race rivals' own driver (race-driver.js). This is a
+// layer on the controls: with the setting off none of it exists, and nothing in the physics knows about it.
+// No three.js in here, so tests/kid.mjs can drive with it in Node. The buttons are in kid-ui.js.
+import { RaceDriver } from "./race-driver.js";
+
+export const BASE = 4.47, GO = 11.2;            // m/s: 10 mph with nobody on the gas, 25 mph with Go held down
+export const STUCK = 5, PUSH = 2.5;             // seconds without getting anywhere before the push, and how long the push lasts
+const PUSH_ACC = 6, PUSH_LIFT = 4.5, PUSH_TOP = 2;      // the push, m/s² along and up, and the speed it stops adding at, m/s
+const DOWN = 1.4, OFF = 1.5, FAR = 9, FALL = 5; // seconds on its side; seconds off the trail; how far off (m) and how far below it (m) counts
+const SLIP = 1, SLIP_OUT = 1, SLIP_FOR = 0.4;   // going over an edge: this far below the trail and past the room (m), for this long (s), and it is put back before it goes further
+const LEAN = 0.16;                              // the outward slope across the rig that ends the room on that side: a rig slides down more than that
+const LOOK = 1.1, EASE_IN = 0.9;                // seconds ahead the edge is watched for; metres short of it the wheel starts to be taken
+const HANDS = 0.7, ROUGH_HOLD = 0.55;           // how much lock a child's full turn is; the least share of the wheel the help keeps on an obstacle
+const WIDEST = 3, NARROWEST = 0.35;             // the most and the least room given either side of the line on a trail, m
+const FLY_GO = 15.6, FLY_FAR = 28;              // in the air: 35 mph with Go held down; the furthest from the trail it may wander, m
+const FLY_REST = 1.2, FLY_LOW = 1.35, FLY_LEVEL = 3.4;      // seconds it stays level after Fly or Go is let go; the height setting that is as low as it flies; the height kept while Go is held, m
+const FLY_STUCK = 2.5, FLY_LOST = 14, FLY_WAIT = 45;        // seconds held up by something in the air before it climbs over it, and before it is put back; the longest it looks for a place to land
+// The driver it borrows: slow, careful with the grip, and one who sets the rig up in good time.
+const LEVEL = { id: "kid", name: "Kid", pace: 0.8, grip: 0.5, brake: 0.45, top: GO, react: 0, prep: true, think: 0, lift: 0, bump: 9, spin: 1.5, tip: 0.42, gas: 0.8, aim: 0.12 };
+const one = x => x < 0 ? 0 : x > 1 ? 1 : x, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+
+export class KidHelp {
+  // opts.others(): rigs and cars in the way, as for RaceDriver · opts.line: a city's { world, room } · opts.free: a place with no
+  // trail to keep to (the Playground, the town, the arena) · opts.solid(x, z): is something standing there?
+  constructor(world, veh, opts = {}) {
+    this.w = opts.line ? opts.line.world : world; this.v = veh; this.free = !!opts.free; this.solid = opts.solid || null;
+    this.drv = this.free ? null : new RaceDriver(this.w, veh, LEVEL, { others: opts.others, room: opts.line && opts.line.room });
+    this.st = 0; this.w8 = 1; this.inAir = false; this.land = false; this.back = 0; this.turn = 1; this._o = {}; this._edge = new Map(); this.lo = -1; this.hi = 1; this._lookT = 0; this._t = 0;
+    this.moved(0);
+  }
+  // Set down somewhere: start counting again.
+  moved(s) { this.s = s; this.best = s; this.stillT = 0; this.pushT = 0; this.downT = 0; this.offT = 0; this.slipT = 0; this.back = 0; this.px = this.v.p[0]; this.pz = this.v.p[2]; if (this.drv) { this.drv.moved(s); this.drv.tries = 0; } }
+
+  // dt, the child's own controls, what the game is doing with the rig (`held`: it is not free to go) -> the controls the rig gets.
+  // After it, `why` says if the rig needs setting down again: "over", "off", "stuck" or "".
+  step(dt, inp, held) {
+    const v = this.v; this.why = ""; this.land = false; this._t += dt;
+    if (this.inAir && !v.man) { this.inAir = false; if (this.drv) { this.w.stayOnPath(v.p[0], v.p[2], this.drv.i, 60); this.moved(this.w.ns); } else this.moved(this.s); }      // down again: start counting from here
+    this.st += (inp.steer - this.st) * Math.min(1, dt * 7);
+    if (v.upY < 0.35) { this.downT += dt; if (this.downT > DOWN) this.why = "over"; } else this.downT = 0;
+    const stop = inp.brake > 0.1 || inp.handbrake || inp.reverse, out = this.free ? this._roam(dt, inp) : this._trail(dt, inp);
+    if (held || stop) { this.stillT = this.pushT = 0; this.px = v.p[0]; this.pz = v.p[2]; this.best = this.s; if (this.drv) { this.drv._bestT = this.drv._t; this.drv.back = 0; } }
+    else this._unstick(dt);
+    out.drive = Math.min(out.drive, 0.95);      // never on the stop: that is what fires a jet or the rear thrusters
+    if (stop) return Object.assign({}, out, { drive: 0, brake: Math.max(0.6, inp.brake, inp.handbrake ? 1 : 0), reverse: false, handbrake: v.speed < 0.6 });      // a grown-up on the brake: it stops and stays stopped, it does not back up
+    return out;
+  }
+  // Getting nowhere: first a push, then it is time to be set down past it.
+  _unstick(dt) {
+    const v = this.v, far = this.free ? Math.hypot(v.p[0] - this.px, v.p[2] - this.pz) > 1.5 : this.s > this.best + 0.6;
+    if (far) { this.best = Math.max(this.best, this.s); this.px = v.p[0]; this.pz = v.p[2]; this.stillT = 0; this.pushT = 0; return; }
+    this.stillT += dt;
+    if (this.stillT < STUCK) return;
+    if (this.pushT < PUSH) {
+      this.pushT += dt; let hx = -v.m[6], hz = -v.m[8];
+      if (this.drv) { this.drv.back = 0; this.w.pathAt(this.s + 3, this._o); hx = this._o.x - v.p[0]; hz = this._o.z - v.p[2]; }
+      else if (this.back > 0) { hx = -hx; hz = -hz; }
+      const l = Math.hypot(hx, hz) || 1, k = one(1 - (v.v[0] * hx + v.v[2] * hz) / l / PUSH_TOP);
+      if (v.upY > 0.5) { v.v[0] += hx / l * PUSH_ACC * k * dt; v.v[2] += hz / l * PUSH_ACC * k * dt; v.v[1] += PUSH_LIFT * k * dt; }
+    } else this.why = this.why || "stuck";
+  }
+
+  // ---------------------------------------------------------------- on a trail or a road
+  // The room either side of the line at metre k, as [left, right], metres from it (left is negative).
+  _room(k) {
+    const w = this.w, d = this.drv, v = this.v;
+    if (d.room) { const r = d.room(k), a = v.halfTrack + 0.8 - r[0], b = r[1] - v.halfTrack - 0.8; return a > b ? [(a + b) / 2, (a + b) / 2] : [Math.max(-WIDEST, a), Math.min(WIDEST, b)]; }
+    if (d.paved) { const h = Math.max(NARROWEST, (w.halfAt ? w.halfAt(Math.max(0, Math.min(w.px.length - 1, Math.round(k / w.meta.pathStep)))) : 4) - v.halfTrack - 0.7); return [-h, h]; }
+    let e = this._edge.get(k); if (e) return e;
+    // out from the line, a quarter of a metre at a time, until the ground there would tip the rig, hang it up or drop a wheel
+    const o = this._o; w.pathAt(k, o); const x = o.x, z = o.z, hx = o.hx, hz = o.hz, H = l => w.height(x - hz * l, z + hx * l), out = v.halfTrack;
+    e = [-1, 1].map(q => { let far = NARROWEST, h = H(0);
+      for (let m = 0.25; m <= WIDEST; m += 0.25) {
+        const j = Math.round((q * m + 3) / 0.25); d.cost(k, j); if (d._pace_.get(k * 64 + j) > 1.2) break;
+        const a = H(q * (m + out)), b = H(q * (m + out + 0.8)); if (H(q * (m - out)) - a > LEAN * 2 * out) break;
+        if (a - b > 0.55 || b - a > 0.7 || Math.abs(a - h) > 0.9 + 0.3 * m) break;
+        if (this._tree(x - hz * q * m, z + hx * q * m)) break;
+        far = Math.max(far, m);
+      }
+      return q * far; });
+    if (this._edge.size > 400) this._edge.clear();
+    this._edge.set(k, e); return e;
+  }
+  _tree(x, z) {
+    const w = this.w; if (!w.trees) return false;
+    const R = this.v.rig.w * 0.55 + 0.35, t = w.near.get((Math.floor(x / w.NS) + 32768) * 65536 + Math.floor(z / w.NS) + 32768), a = t && w.trees.get(t); if (!a) return false;
+    for (let i = 0; i < a.length; i += 4) if (Math.hypot(a[i] - x, a[i + 1] - z) < R + a[i + 2]) return true;
+    return false;
+  }
+  _trail(dt, inp) {
+    const { v, drv: d, w } = this, o = this._o, cap = BASE + (GO - BASE) * one(inp.drive);
+    d.cap = this.slow ? Math.min(cap, BASE * 0.7) : cap; d.trust = 1;      // (a child pulling it wide is not the driver misjudging the grip)
+    const a = d.input(dt), s = this.s = d.s, sp = Math.abs(v.fwdSpeed);
+    // where it is heading: how far from the line it will be in a second
+    w.pathAt(s, o); const turned = wrap(v.heading() - Math.atan2(o.hx, -o.hz)), lat = d.lat, to = lat + Math.sin(turned) * sp * LOOK;
+    if ((this._lookT -= dt) <= 0) {
+      this._lookT = 0.12; let lo = -99, hi = 99; const k0 = Math.max(1, Math.round(s)), top = Math.floor(w.length - 3);
+      for (const k of [0, 2, 4, 2 + Math.round(sp * 1.4)]) { const e = this._room(Math.min(top, k0 + k)); lo = Math.max(lo, e[0]); hi = Math.min(hi, e[1]); }
+      if (lo > hi) lo = hi = (lo + hi) / 2; this.lo = lo; this.hi = hi;
+    }
+    const over = Math.max(to - this.hi, this.lo - to), ease = Math.min(EASE_IN, 0.3 + (this.hi - this.lo) * 0.2);
+    let edge = one((over + ease) / ease); edge = edge * edge * (3 - 2 * edge); if (Math.abs(turned) > 0.9) edge = 1;
+    this.slow = edge > 0.8 && !d.back;
+    const hands = one(Math.abs(this.st) * 1.4), hold = d.back > 0 ? 1 : d._rough > 0.5 ? ROUGH_HOLD : 0, want = Math.max(1 - hands, edge, hold);
+    // the wheel changes hands over a moment, and quicker towards the help than back
+    this.w8 += (want - this.w8) * Math.min(1, dt * (want > this.w8 ? 8 : 5));
+    // off the trail, down a drop, or on the way over an edge
+    w.pathAt(s, o); const low = w.height(o.x, o.z) - (v.p[1] - v.cgH);
+    if (d.off > (d.paved ? (w.halfAt ? w.halfAt(Math.min(w.px.length - 1, d.i)) : 4) + 6 : FAR) || low > FALL) { this.offT += dt; if (this.offT > OFF) this.why = this.why || "off"; } else this.offT = 0;
+    if (!d.paved && low > SLIP && (d.lat > this.hi + SLIP_OUT || d.lat < this.lo - SLIP_OUT)) { this.slipT += dt; if (this.slipT > SLIP_FOR) this.why = this.why || "off"; } else this.slipT = 0;
+    return { drive: a.drive, brake: a.brake, steer: a.steer * this.w8 + this.st * HANDS * (1 - this.w8), reverse: a.reverse, handbrake: false };
+  }
+
+  // ---------------------------------------------------------------- in the air (v.man, the thrusters' hover in physics.js)
+  // up: Fly is held. Returns the controls as step() does, with `climb`. `land` is true when it is time to set it down.
+  fly(dt, inp, up) {
+    const { v, w, drv: d } = this, o = this._o, mn = v.man; this.why = ""; this.land = false; this._t += dt;
+    if (!this.inAir) { this.inAir = true; this.restT = FLY_REST; this.airT = this.lowT = this.overT = 0; this.ax = v.p[0]; this.ay = v.p[1]; this.az = v.p[2]; }
+    this.st += (inp.steer - this.st) * Math.min(1, dt * 7);
+    const x = v.p[0], z = v.p[2], foot = v.p[1] - v.cgH, alt = foot - w.ground(x, z), hd = v.heading(), sp = Math.hypot(v.v[0], v.v[2]), go = one(inp.drive), stop = inp.brake > 0.1 || inp.handbrake || inp.reverse;
+    // ---- where the trail is, and how far from it it may be up here
+    let near = true, lat = 0, want = null, turned = 0, way = 1, s = 0;
+    if (d) { d.i = w.stayOnPath(x, z, d.i, 60); s = this.s = d.s = w.ns; }
+    else if (w.px.length > 3) { w.nearestOnPath(x, z); s = w.ns; near = w.nd < 60; }      // (no trail to keep to: only not away over the edge of the place)
+    if (w.px.length > 3) {
+      w.pathAt(s, o); lat = (z - o.z) * o.hx - (x - o.x) * o.hz; if (!d && Math.cos(Math.atan2(o.hx, -o.hz) - hd) < 0) way = -1;
+      turned = wrap(hd - Math.atan2(o.hx, -o.hz)); w.pathAt(Math.max(0, Math.min(w.length - 1, s + way * (6 + sp * 1.4))), o); want = wrap(Math.atan2(o.x - x, -(o.z - z)) - hd);
+    }
+    const room = Math.min(FLY_FAR, 2.5 + Math.max(0, alt)), to = lat + Math.sin(turned) * sp * 1.3, over = Math.abs(to) - room;
+    const low = mn.alt < FLY_LEVEL - 0.1 && !up && !go;      // on the way in to land: the help has the wheel
+    const edge = !d ? (near ? 0 : 1) : low ? 1 : one((over + 6) / 6), hands = one(Math.abs(this.st) * 1.4);
+    this.w8 += ((want === null ? 0 : Math.max(1 - hands, edge)) - this.w8) * Math.min(1, dt * 6);
+    const home = Math.max(-1, Math.min(1, (want || 0) * 1.3));
+    // ---- how high. Fly climbs, Go keeps it level, and with neither it rests a moment and floats down, slower near the ground
+    this.restT = up || go ? FLY_REST : this.restT - dt;
+    let climb = up ? 1 : inp.climb < -0.3 ? -0.7 : go ? (mn.alt < FLY_LEVEL ? 0.3 : 0) : this.restT > 0 ? 0 : -Math.min(0.8, 0.2 + Math.max(0, alt) * 0.015);
+    // the ground, or a tree, coming up in front: over it
+    { const l = sp > 1 ? sp : 1, hx = sp > 1 ? v.v[0] / l : Math.sin(hd), hz = sp > 1 ? v.v[2] / l : -Math.cos(hd), t = v.halfTrack, on = low && d && Math.abs(lat) < 3 && Math.abs(turned) < 0.6, spare = on ? 0 : 0.7; let rise = -9;      // (low over the trail it follows the climb of it, and only something close and standing up is gone over)
+      for (let m = 2; m <= (on ? 3 + sp * 0.5 : 7 + sp * 2.2); m += 1.5) for (const q of [-t, 0, t]) { const tx = x + hx * m - hz * q, tz = z + hz * m + hx * q; rise = Math.max(rise, w.height(tx, tz) - foot, this._top(tx, tz) - foot); }
+      if (rise > -spare) { climb = 1; this.riseK = one((rise + spare) / 4); } else this.riseK = 0; }
+    // held up by something it cannot see (a wall, a sign): climb over that too
+    if (stop || Math.hypot(x - this.ax, v.p[1] - this.ay, z - this.az) > 2) { this.airT = 0; this.ax = x; this.ay = v.p[1]; this.az = z; } else if (!low || sp < 1) this.airT += dt;
+    if (this.airT > FLY_STUCK) this.overT = 2; if ((this.overT -= dt) > 0) climb = 1;
+    if (this.airT > FLY_LOST) this.why = "stuck";
+    // over a drop it goes down on the thrusters, not in a fall, and over a cliff's edge from below it rises, it is not thrown up
+    mn.alt = Math.min(Math.max(mn.alt < FLY_LEVEL ? FLY_LEVEL : 0, alt + 3.5), Math.max(mn.alt, alt - 1 - Math.min(1.6, Math.max(0, alt) * 0.04)));
+    // ---- setting down: as low as it goes, over the trail and along it, and not into water
+    if (low && mn.alt <= FLY_LOW && climb <= 0) {
+      this.lowT += dt; let fit = w.waterDepth(x, z, w.height(x, z)) < 0.5;
+      if (d) { const e = this._room(Math.max(1, Math.min(Math.floor(w.length - 3), Math.round(s)))); fit = fit && Math.abs(lat) < 2.4 && lat > e[0] - 0.4 && lat < e[1] + 0.4 && Math.abs(turned) < 0.5; }
+      if (alt < 2.4 && (fit || this.lowT > FLY_WAIT)) this.land = true;
+    } else this.lowT = 0;
+    const cap = (low && mn.alt < 2.4 ? 3 : BASE + (FLY_GO - BASE) * go) * (1 - 0.8 * this.riseK) / (1 + Math.abs(low ? home : 0) * 0.8), drive = stop || mn.axis != null && mn.ang < mn.total ? 0 : Math.max(0, Math.min(0.9, cap * 0.043 + (cap - v.fwdSpeed) * 0.25));      // (0.043: the gas that holds a metre a second against the air)
+    return { drive, brake: 0, steer: home * this.w8 + this.st * HANDS * (1 - this.w8), reverse: false, handbrake: false, climb };
+  }
+  // How high the tree standing there reaches, if there is one.
+  _top(x, z) {
+    const w = this.w; if (!w.trees) return -1e9;
+    const R = this.v.rig.w * 0.55 + 0.5, t = w.near.get((Math.floor(x / w.NS) + 32768) * 65536 + Math.floor(z / w.NS) + 32768), a = t && w.trees.get(t); let top = -1e9; if (!a) return top;
+    for (let i = 0; i < a.length; i += 4) if (a[i + 3] > top && Math.hypot(a[i] - x, a[i + 1] - z) < R + a[i + 2]) top = a[i + 3];
+    return top;
+  }
+
+  // ---------------------------------------------------------------- where there is no trail
+  // How far it is clear to drive along heading h, up to `far` metres: no wall, drop, deep water, or anything standing there.
+  _clear(h, far) {
+    const { v, w } = this, hx = Math.sin(h), hz = -Math.cos(h), t = v.halfTrack, x = v.p[0], z = v.p[2]; let la = null, lb = null;
+    for (let m = v.a * 0.5; m <= far; m += 0.75) {
+      const cx = x + hx * m, cz = z + hz * m, a = w.height(cx - hz * t, cz + hx * t), b = w.height(cx + hz * t, cz - hx * t);
+      if (la !== null && (Math.abs(a - la) > 0.62 || Math.abs(b - lb) > 0.62 || Math.abs(a - b) > 1.5)) return m;
+      la = a; lb = b;
+      if (w.waterDepth(cx, cz, (a + b) / 2) > 0.5 || this._tree(cx, cz) || this.solid && this.solid(cx, cz)) return m;
+    }
+    return far;
+  }
+  _roam(dt, inp) {
+    const { v, w } = this, o = this._o, sp = Math.abs(v.fwdSpeed), hd = v.heading(), far = v.a + 4 + sp * 1.8, cap = BASE + (GO - BASE) * one(inp.drive);
+    if (this.back > 0) {      // nowhere to go but back
+      this.back -= dt; const go = v.fwdSpeed > -1.6;
+      return { drive: go ? -0.5 : 0, brake: go ? 0 : 0.3, steer: -this.turn, reverse: true, handbrake: false };
+    }
+    // which way the child is asking for; with nobody steering, along the road or path if there is one close by
+    let ask = this.st * 0.7; this.s = 0;
+    if (Math.abs(this.st) < 0.1 && w.px.length > 3) {
+      w.nearestOnPath(v.p[0], v.p[2], this._pi ?? -1, 60); const nd = w.nd, ns = w.ns; if (nd > 40) this._pi = undefined; else this._pi = Math.round(ns / w.meta.pathStep);
+      if (nd < 14) { w.pathAt(ns, o); const way = Math.cos(Math.atan2(o.hx, -o.hz) - hd) < 0 ? -1 : 1, at = ns + way * (4 + sp * 1.1); if (at > 0 && at < w.length) { w.pathAt(at, o); ask = Math.max(-0.7, Math.min(0.7, wrap(Math.atan2(o.x - v.p[0], -(o.z - v.p[2])) - hd))); } }
+    }
+    if ((this._lookT -= dt) <= 0) {
+      this._lookT = 0.1; let open = this._clear(hd + ask * 0.8, far), best = ask; this._open = open;
+      if (open < far - 0.8) { let score = open; for (const a of [-1.3, -0.9, -0.6, -0.3, 0, 0.3, 0.6, 0.9, 1.3]) { const c = this._clear(hd + a, far), q = c - Math.abs(a - ask) * 1.2; if (q > score + 0.5) { score = q; best = a; this._open = c; } } }
+      this._to = best;
+      if (this._open < v.a + 2.2 && sp < 2.5) { this.back = 2.2; this.turn = best < 0 ? -1 : 1; }
+    }
+    const err = this._to, lock = v.rig.steer * Math.PI / 180, steer = Math.max(-1, Math.min(1, Math.atan((v.a + v.b) * 2 * Math.sin(err) / (3 + sp * 0.8)) / (lock / (1 + sp * 0.045))));
+    const target = Math.min(cap, Math.max(1.2, (this._open - v.a) * 0.75)) / (1 + Math.abs(err) * 0.6), gap = target - v.fwdSpeed;
+    return { drive: one(gap * 0.9 + Math.max(0, v.pitch) * 1.4 + (sp < 0.4 ? 0.3 + this.stillT * 0.15 : 0)), brake: gap < -0.6 ? one(-gap * 0.4) : 0, steer, reverse: false, handbrake: false };
+  }
+}

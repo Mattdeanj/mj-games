@@ -200,6 +200,7 @@ export class Convoy {
     else if (id === "burst") this.burst = 2;      // mud packed in the tread: spin it clear
     else if (this.strap) return false;      // on the strap: no backing up, no winch
     else if (id === "half") { this.back = 2.5; this.half = 10; }
+    else if (id === "run") this.back = 3;
     else if (id === "line") { this.back = 3; this.shift = this.shift > 0 ? -0.8 : 0.8; }
     else if (id === "winch") {      // to a point ahead on the way it is going
       const at = this._goal(18), h = v.hook(1, []), y = w.height(at[0], at[1]) + 0.3, d = Math.hypot(at[0] - h[0], y - h[1], at[1] - h[2]);
