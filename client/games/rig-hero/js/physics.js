@@ -658,7 +658,10 @@ export class Vehicle {
     this.aid = aid;
     // The driver's switch (aidMode): Sport lets the driven tyres turn about TC_SPORT[1] m/s faster than the road before it
     // holds the engine back; Off does nothing at all. A launch (go) uses it at any speed and in any mode.
-    const tcA = go ? 1 : aidMode === 2 || this.burn ? 0 : aid;
+    // On loose ground a rig that drives its rear wheels alone, or a road car with a centre differential, spins round on its own power long before `aid`
+    // is awake (a light buggy with a V8 at 11 mph), so with the switch On theirs wakes at a jog (TC_LOOSE). Not on sand, where the spin is the drive. A trail rig in four-wheel drive keeps its wheelspin: it needs it to climb.
+    const loose = aidMode === 0 && (rwd || this.road.split && this.tc === "4H") && [W[2], W[3]].every(wh => wh.surf !== ASPHALT && SURFACES[wh.surf].terrain !== "S") ? Math.max(0, Math.min(1, (Math.abs(fwd) - TC_LOOSE[0]) / (TC_LOOSE[1] - TC_LOOSE[0]))) : 0;
+    const tcA = go ? 1 : aidMode === 2 || this.burn ? 0 : Math.max(aid, loose);
     if (tcA > 0) {
       // traction control: the engine is held to what the driven tyres have left after cornering, so power cannot spin the rig
       let cap = 0;
@@ -1356,6 +1359,7 @@ export const FLY_ALT = [1.2, Infinity, 2.2], FLY_RATE = [7, 6];   // flying: the
 const J_MAX = 900, SPIN_EB = 0.1, SPIN_LOSS = 20;   // most engine flywheel the wheels can feel (kg m2), a shut throttle's drag on a spinning wheel (share of first-gear torque), and the tyre's own churning loss (N m per m/s)
 const TC_BITE_ROAD = 0.1, TC_BITE_MOST = 0.4;                 // the same on asphalt, where a tyre catches again at once
 const EDIFF = 4.5, EDIFF_YAW = 0.12, SPLIT_MU = [1.25, 1.5];      // how many times the slipping wheel's drive the gripping one gets; the swing at which it has let go of it (rad/s); how many times the grip one side must have of the other for that to start, and to work in full
+const TC_LOOSE = [2, 4];                 // m/s: where traction control fades in off pavement for rigs that spin round on their own power
 const TC_BITE = 0.3;                      // how far under the tyres' grip traction control goes while one is still spinning
 const STALL_T = 1.2;                      // seconds a clutch box can be leant on at a standstill before the engine stalls
 const RUT_KEEP = 0.6, RUT_MAX = 0.22;     // share of a tyre's sinking that stays in the ground, and the deepest a rut gets (m, times the ground's softness)
