@@ -51,9 +51,12 @@ export class GarageView {
     host.append(c);
     this._frame = this._frame.bind(this); this.last = performance.now(); this.raf = requestAnimationFrame(this._frame);
   }
-  // Show this rig with this build. The model in view stays until the new one is ready.
+  // Show this rig with this build. A change to the same rig keeps the model in view until the new one is ready. Another
+  // rig takes the old model away at once and lets the new rig's print show through until its model is built, so the
+  // picture never belongs to a rig the numbers under it have left.
   async show(rig, gearIds) {
     const key = rig.id + "|" + gearIds.join(","); if (key === this.key) return; this.key = key; const token = ++this.token;
+    if (this.rigId !== rig.id) { this.rigId = rig.id; this._drop(); this.canvas.hidden = true; }
     this.canvas.setAttribute("aria-label", rig.name + " as built");
     let asset; try { asset = await loadRig(rig); } catch (e) { console.error(e); return; }
     if (token !== this.token || this.dead) return;

@@ -289,8 +289,9 @@ class App {
       detail.append(el("div", "sub stat-note", "Articulation is a ramp test (RTI) run in the game's own suspension with the sway bar disconnected: " + now.rti + ". Connected it is " + now.rtiOn + ", so the Sway key is worth " + Math.round((now.rti / now.rtiOn - 1) * 100) + "% on this rig. Flotation is footprint against weight: higher rides on top of sand, mud and snow."));
       [...grid.children].forEach(c => c.setAttribute("aria-pressed", c.dataset.id === r.id));
     };
+    // (picking a rig redraws the picture, the numbers, the mods, the gear and the Stock line in the same tap)
     const extra = []; let open = !!(RIG[this.save.rig] && RIG[this.save.rig].more);
-    RIGS.forEach(r => { const c = el("button", "card-pick"); c.type = "button"; c.dataset.id = r.id; const i = el("img"); i.src = this.rigArt(r); i.alt = ""; i.loading = "lazy"; c.append(i, el("span", null, r.name)); if (r.off) { c.disabled = true; c.classList.add("off"); c.title = "Model not finished yet"; } c.onclick = () => { this.save.rig = r.id; this.persist(); draw(); drawFit(); drawStock(); }; c.hidden = !!r.more && !open; if (r.more) extra.push(c); else grid.append(c); });
+    RIGS.forEach(r => { const c = el("button", "card-pick"); c.type = "button"; c.dataset.id = r.id; const i = el("img"); i.src = this.rigArt(r); i.alt = ""; i.loading = "lazy"; c.append(i, el("span", null, r.name)); if (r.off) { c.disabled = true; c.classList.add("off"); c.title = "Model not finished yet"; } c.onclick = () => { this.save.rig = r.id; asking = false; this.persist(); draw(); drawFit(); drawGear(); drawStock(); }; c.hidden = !!r.more && !open; if (r.more) extra.push(c); else grid.append(c); });
     // the film and track cars wait under "More", which opens on its own when one of them is the rig in use
     if (extra.length) {
       const more = el("button", "key more-rigs"); more.type = "button";
@@ -298,9 +299,22 @@ class App {
       more.onclick = () => { open = !open; show(); }; grid.append(more, ...extra); show();
     }
     // Tyres and lift: a scale each for the rig picked, stock marked, one step either way at a tap.
-    const fitBox = el("div", "panel fit");
+    const fitBox = el("div", "panel fit"); let asking = false;
     const drawFit = () => {
       const r = RIG[this.save.rig], f = this.save.fit[r.id] || {}, tire = f.tire || r.tire, lift = f.lift || 0; fitBox.innerHTML = "";
+      // Reset to factory, at the head of the mods: one tap asks, a second takes every mod off this rig (tires, lift,
+      // gears, suspension, engine, upgrades, induction, tire type). Gear cards are the driver's, not the rig's, and stay.
+      { const n = fitIds(r, f).length - (r.comes || []).length, any = Object.keys(f).length > 0, row = el("div", "fit-reset"), again = () => { drawFit(); const k = fitBox.querySelector(".fit-reset button"); if (k && !k.disabled) k.focus(); };
+        if (asking && any) {
+          row.classList.add("ask"); row.setAttribute("role", "group"); row.setAttribute("aria-label", "Reset to factory");
+          row.append(el("span", null, "Take " + (n > 1 ? "all " + n + " mods" : n === 1 ? "the 1 mod" : "every mod") + " off the " + r.name + "? Gear cards stay."),
+            btn("Reset", "key-small fit-reset-yes", () => { asking = false; delete this.save.fit[r.id]; this.persist(); drawFit(); draw(); drawGear(); drawStock(); }),
+            btn("Keep", "key-small", () => { asking = false; again(); }));
+        } else {
+          asking = false; const k = btn("Reset to factory", "key-small", () => { asking = true; again(); }); k.disabled = !any;
+          row.append(el("span", "sub", n > 0 ? n + (n === 1 ? " mod" : " mods") + " on this rig" : "As it left the factory"), k);
+        }
+        fitBox.append(row); }
       const scale = (title, note, opts, cur, label, pick, cls) => { const row = el("div", "fit-row"), keys = el("div", "fit-keys" + (cls ? " " + cls : "")); keys.setAttribute("role", "radiogroup"); keys.setAttribute("aria-label", title);
         for (const o of opts) { const k = el("button", "fit-key"); k.type = "button"; k.setAttribute("role", "radio"); k.setAttribute("aria-checked", o === cur ? "true" : "false"); const [big, small] = label(o); k.append(el("b", null, big), el("small", null, small)); k.onclick = () => { pick(o); this.persist(); drawFit(); draw(); }; keys.append(k); }
         const head = el("div", "fit-head"); head.append(el("h3", null, title), el("span", "sub", note)); row.append(head, keys); fitBox.append(row); };
