@@ -62,6 +62,7 @@ function board(text, sub, color, size = 58) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 
+const ROAD_LIFT = 0.05;      // how far over the ground the loop road is drawn, m
 export class Playground {
   constructor(game) {
     const g = this.g = game, w = this.w = g.world, P = this.P = w.meta.play, scene = g.scene;
@@ -93,13 +94,16 @@ export class Playground {
     x.fillStyle = "#e9e9e4"; x.fillRect(494, 0, 8, 512); x.fillRect(170, 0, 5, 256); x.fillRect(337, 0, 5, 256);      // white outside, dashes between lanes
     const tex = this._tex(new THREE.CanvasTexture(c)); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = 8;
     const mat = this.road = this._mat(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.86, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+    // the road is drawn a little over the ground it lies on: a rig's model is stood on it, wheel by wheel (World.shown).
+    // Only the oval is: the apron and the pads are asphalt too, with nothing laid on them.
+    { const O = this.P.oval; w.walkY = (x, z) => Math.abs(Math.hypot(Math.max(Math.abs(x) - O.a, 0), z) - O.r) <= O.hw ? w.height(x, z) + ROAD_LIFT : NaN; }
     const m = n + 1, pos = new Float32Array(m * (ACROSS + 1) * 3), uv = new Float32Array(m * (ACROSS + 1) * 2), idx = [];
     for (let k = 0; k < m; k++) {
       const i = k % n, a = (i + n - 1) % n, b = (i + 1) % n, dx = px[b] - px[a], dz = pz[b] - pz[a], l = Math.hypot(dx, dz) || 1, tx = dx / l, tz = dz / l;
       for (let j = 0; j <= ACROSS; j++) {
         // j = 0 is the inside edge: the lap runs anticlockwise, so the inside is on the left
         const o = (j / ACROSS * 2 - 1) * hw, q = k * (ACROSS + 1) + j, X = px[i] - tz * o, Z = pz[i] + tx * o;
-        pos[q * 3] = X; pos[q * 3 + 1] = w.height(X, Z) + 0.05; pos[q * 3 + 2] = Z; uv[q * 2] = j / ACROSS; uv[q * 2 + 1] = k * 2 / 9;
+        pos[q * 3] = X; pos[q * 3 + 1] = w.height(X, Z) + ROAD_LIFT; pos[q * 3 + 2] = Z; uv[q * 2] = j / ACROSS; uv[q * 2 + 1] = k * 2 / 9;
         if (k && j) { const p0 = q - ACROSS - 2, p1 = q - ACROSS - 1; idx.push(p0, p1, q - 1, p1, q, q - 1); }
       }
     }

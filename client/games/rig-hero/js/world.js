@@ -1,5 +1,6 @@
 // One trail's ground: heights, surfaces and the route. No rendering here, so the physics tests can load it in Node.
 import { decodePNG } from "./png.js";
+import { ASPHALT } from "./surfaces.js";
 
 const KEY = (tx, tz) => (tx + 32768) * 65536 + (tz + 32768);
 
@@ -34,6 +35,8 @@ const CARVE = 0.42;
 const RUT_CELL = 0.2, RUT_N = 20, RUT_BLOCKS = 1200;      // a rut square (m), squares to a 4 m block, most blocks kept (the oldest goes first)
 const LOOSE_KG = 170, LOOSE_SHARE = 0.55, LOOSE_MU = 0.8, LOOSE_ROLL = 0.22, LOOSE_REACH = 0.9, LOOSE_SPEED = 0.7;      // rocks lighter than this can be loose, this share of them are; rock on ground grip; how far one can go (m) and how fast (m/s)
 const FLOW_MIN = 0.012, FLOW_MAX = 1.3, F2 = [0, 0];      // a creek needs this much fall along it to run; the fastest it runs (m/s)
+const ROAD_LIP = 0.08;       // m inside a road's drawn edge that a wheel must be to be stood on it
+const SHOWN_MAX = 0.3;      // m: a pavement drawn further than this over the ground is not a kerb (a paved deck over a sunk road), and no rig is stood on it
 export const BANK_MAX = 0.06, BANK_GAIN = 7, BANK_KAR = 0.22, BANK_EASE = 2.4, KERB_W = 0.9, KERB_H = 0.05;
 const ROAD_VERGE = 1, ROAD_EASE = 1.6;       // how far past a track's edge the ground keeps to the road's height, and over how much it lets go, m
 // A line of heights stored in whole centimetres (in metres, evened out within the half centimetre each was rounded by).
@@ -497,6 +500,29 @@ export class World {
       for (let i = b[0]; i <= b[1]; i += 2) { const dx = x - px[i], dz = z - pz[i], d = dx * dx + dz * dz; if (d < best) { best = d; bi = i; } }
       if (bi >= 0) return this.meta.paved.y[bi] / 100; }
     return NaN;
+  }
+  // How far above the ground a rig drives on the surface is drawn at a spot: a paved track's road is laid a little
+  // over the ground (`trackLift`, set by track.js), and a city's pavements stand a kerb higher than the ground under
+  // them (`walkY`, set by city.js; the Playground sets one for its oval). The rig's model is stood on the drawn surface by this much, wheel by wheel
+  // (`sync` in rig-model.js); what the rig does is worked out on the ground alone.
+  shown(x, z, surf) {
+    let d = 0;
+    if (this.trackLift) {
+      // on the strip of road itself, by its own width (asphalt runs on past its edges, and through a town), and on a
+      // kerb, which is drawn at about the height of the raised road
+      const B = this.bank, P = this.meta.paved, n = this.px.length; let i = -1, tx = 0, tz = 0;
+      if (B) { i = this.lapNear(x, z); if (i >= 0) { tx = B.tx[i]; tz = B.tz[i]; } }
+      else if (P) {      // a road from one place to another has no banking to look its line up through: its own 16 m grid of points
+        let C = this._roadCells; if (!C) { C = this._roadCells = new Map(); for (let k = 0; k < n; k++) { const key = KEY(Math.floor(this.px[k] / 16), Math.floor(this.pz[k] / 16)), c = C.get(key); if (c) c.push(k); else C.set(key, [k]); } }
+        const cx = Math.floor(x / 16), cz = Math.floor(z / 16); let bd = 400;
+        for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const c = C.get(KEY(cx + a, cz + b)); if (!c) continue; for (const k of c) { const dx = this.px[k] - x, dz = this.pz[k] - z, q = dx * dx + dz * dz; if (q < bd) { bd = q; i = k; } } }
+        if (i >= 0) { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), l = Math.hypot(this.px[b] - this.px[a], this.pz[b] - this.pz[a]) || 1; tx = (this.px[b] - this.px[a]) / l; tz = (this.pz[b] - this.pz[a]) / l; }
+      } else if (surf === ASPHALT) d = this.trackLift;
+      if (i >= 0) { const o = (x - this.px[i]) * -tz + (z - this.pz[i]) * tx, ao = Math.abs(o), hw = this.halfAt(i);
+        if (ao <= hw - ROAD_LIP || B && ao <= hw + KERB_W - ROAD_LIP && B.kerb[i] & (o > 0 ? 2 : 1)) d = this.trackLift; }
+    }
+    if (this.walkY) { const y = this.walkY(x, z); if (y === y) { const k = y - this.height(x, z); if (k > d && k < SHOWN_MAX) d = k; } }
+    return d;
   }
   // The ground without the rocks on it.
   ground(x, z) { return this.height(x, z) - (this.hasRocks && this.nearTile(x, z) ? this.rockAt(x, z) : 0); }
