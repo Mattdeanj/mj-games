@@ -282,7 +282,7 @@ export class Game {
     if (this.track) this._rails();
     if (this.city) this.city.step(this, dt);
     // where we are on the trail
-    this.pi = w.nearestOnPath(v.p[0], v.p[2], this.play ? -1 : this.pi, 90); let off = w.nd;
+    this.pi = w.stayOnPath(v.p[0], v.p[2], this.play ? -1 : this.pi, 90); let off = w.nd;
     if (off < 30 || this.play) this.s = w.ns;
     if (w.pit) { const o = this._pitS(); if (o >= 0) { this.s = o; this.pi = Math.min(w.px.length - 1, Math.round(o / w.meta.pathStep)); off = 0; } }
     w.want(this.s);
@@ -1013,7 +1013,7 @@ export class Game {
     this.sky.follow(v.p, c); if (this.fall) this.fall.update(dt, c); this.night.update();
     { const s = this.hill.update(dt, v.p[0], v.p[2], this.night.on); if (!this.night.on) this.sky.sun.intensity = this.sky.sunFull * (0.38 + 0.62 * s); }      // the rig in the shade of a hill: the sun lamp dims, so it and everything near it are in that shade      // (in a hill's shade the sky still lights from the sun's side: a little of it stays, so the ground is not flat and black)
     const flyby = this.drone > 0;
-    this.markers.update(flyby ? this.droneA - 3 : this.s, true);   // the orange line down the trail shows for everyone, with or without a spotter
+    this.markers.update(flyby ? this.droneA - 3 : this.s, true, flyby || this.gadgets && this.gadgets.flying ? null : v, this.settings.brakeLine !== false);   // the orange line down the trail shows for everyone, with or without a spotter
     if (this.spotter) this.spotter.update(dt, v, this.s, this.world.obstacles[this.obNext] || this.world.obstacles[this.world.obstacles.length - 1]);
     this.recovery.update(v, this.world);
     { const c = this.convoy, W = c && !c.remote && !c.isJob && c.veh.winch; if (W && !this.line2) this.line2 = new Recovery(this.scene); if (this.line2) this.line2.update({ winch: W || null }, NO_BOARDS); }      // the convoy rig's own winch line

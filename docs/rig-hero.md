@@ -3577,3 +3577,169 @@ toward the courthouse. Route 66 bends south around Stanley's square on its way t
 - Not done: nobody lives there (no people, no moving traffic); the convoy rig and race rivals do not know about
   buildings; the gorge cannot be driven into and out of (Set upright hauls you back to the rim); the lap target is a
   guess; the Sunset Rim is two plain buildings.
+## Ahead of you through a town (hourly run 55, 2026-12-26)
+
+Sent ahead through Boston, the convoy rig stood still for good at 304 or 776 m. Three causes, all in `js/convoy.js` and `js/world.js`:
+- It keeps a set length of road ahead of you and waits when it has it. Across a hairpin that length of road is a few metres in a
+  straight line, so it waited in your way while you waited behind it. Closer than 11 m it now drives on, as it did on trails.
+- "Where am I on the route" was the nearest point of it. Boston's tour runs back beside itself at 300 to 380 m and 745 to 783 m, and
+  the nearest point flipped between the two legs. `World.stayOnPath` stays on the leg it is on unless another is 4 m nearer
+  (`STAY_BY`) or it is over 12 m off the route (`STAY_MAX`). Your own progress (`js/game.js`) uses it too.
+- Behind a car it matched the car's speed even when too close. It now drops back to its distance first (`hang`), in both modes, and
+  ahead of you it counts a car that is turning in, by where that car will be when it gets there.
+
+`tests/city-convoy.mjs` had hidden the first one: its driver stopped for traffic but not for the convoy rig, and pushed it along. That
+also made most of the knocks counted when leading before this run, so those figures do not compare with later ones. Tried and dropped:
+holding the line between walls when leading, as it does when it follows (fewer knocks in Boston, more in Salt Lake City).
+
+| 21 Boston drives, leading, 200 s each | before | after |
+|---|---|---|
+| stopped for good in the first km | 21 | 0 |
+| how far you got, on average | 0.32 km | 1.46 km |
+| knocks, worst | 0 (it stood still) | 49, 9 mph |
+
+## Close by on the other leg (hourly run 56, 2026-12-26)
+
+Following you through Boston at 25 to 35 mph, the convoy rig fell far behind at the same two hairpins whatever rig it was. In `js/convoy.js`:
+- `_makeWay` backs it up when you come at it. On the other leg of a hairpin you do come close and towards it, so it reversed, dropped
+  your tracks and set off for you across the block. Now, when your tracks go on well past it and you will miss it or are still
+  swinging round, it stays on them (`by`). Head on, or slower than 2 m/s, it still makes way.
+- With the wheel at full lock it crept at 2.4 m/s. It now takes such a corner at `TURN` (4 m/s), on every road.
+- In a town it makes up ground at `CATCH_UP` (38 mph) at most, or 4 mph over your own pace: at 46 mph it hit a wall hard.
+
+Rivals (`js/race-driver.js`) use `World.stayOnPath` too. `tests/city-convoy.mjs`: "you" stop behind the convoy rig only when it leads.
+
+| 14 Boston drives, following, 150 s each | before | after |
+|---|---|---|
+| set back | 8 | 4 |
+| knocks, mph lost in all, worst | 30, 170, 25 | 27, 139, 14 |
+| apart on average | 42 m | 39 m |
+
+| Boston's route alone | before | after |
+|---|---|---|
+| Wrangler, Supra, Unimog | 432, 427, 616 s | 417, 403, 561 s |
+
+On the other side, quicker rivals in a race there run into something more often (all levels, nine races: 12 times before, 18 after).
+
+**Wheels climb the edge, the body follows (2026-12-26, after PR 65).** PR 65 stands each wheel on the drawn surface within about a third of a metre
+of travel, and carried the body on them at the same rate: at speed that was one frame, up to 3.5 cm (the step run 53 had removed). The wheels still do
+that; the body now follows on its own easing by time only (`ride` in `js/rig-model.js`), at most 0.5 cm a frame. `tests/models.mjs` checks it at 60 mph.
+
+## Holding a gear (`js/gearbox.js`; hourly run 57, 2026-12-26)
+
+The automatic picked its gear by where the pedal was at that instant. A lift of 0.7 s from 50 mph set off two or three changes, up on the lift and
+back down on the gas, and a thumb on a phone lifts all the time: 43 changes a minute over five drives, over half of them taken back within 2.5 s.
+It now remembers how hard it was being driven (`foot`): up with the pedal at once, held for `FOOT_HOLD` (1 s) after a lift, then fading by
+`FOOT_FALL` a second, so it still goes up to a quiet gear on a cruise. Flooring it kicks down as before.
+
+Three places keep the old behaviour: low range and under `HOLD_FROM` (11 mph), where trail obstacles are graded on it (holding gears there moved
+15 of them), and traction control Off (`plain`), where a slide is held with the pedal.
+
+| four rigs, medium computer driver | changes a minute | taken back within 2.5 s | mph |
+|---|---|---|---|
+| before | 43 | 23 | 25.5 |
+| after | 20 | 9 | 25.5 |
+
+The Transfagarasan with an on-off thumb: 43 to 9 a minute. `tests/gears.mjs` checks that, the kickdown and the cruise.
+
+## A long rig in an old town (`js/convoy.js`; hourly run 58, 2026-12-26)
+
+Following a Wrangler through Boston, a Humvee, Unimog, F-150 or Hummer EV met corners tighter than its own turning circle. It held full lock, ran out
+5 to 10 m wide and came round in a whole circle. On trails the convoy rig already takes a second bite there; `_road` now does so in towns, with the
+circle worked out from the rig's own wheelbase and lock, and only where `_behind` finds no wall and no car for its tail to meet. The Grave Digger weaved
+for another reason: its rear wheels steer too (all of it under 3 m/s, none over 10), so it turned about twice as far as its driver asked.
+`Vehicle.rearLockAt(speed)` says how far they turn, and the convoy driver and the race driver (on paved places) count it.
+
+| Boston, you at 20, 25, 30 and 35 mph, 4 minutes each | before | after |
+| --- | --- | --- |
+| Humvee, Unimog, F-150 Raptor R, Hummer EV: seconds more than 3.5 m off the route | 246 | 160 |
+| Grave Digger: from full lock one way to full lock the other | 105 | 38 |
+| Grave Digger: set back near you | 7 | 2 |
+| Eight rigs: knocks | 151 | 132 |
+| The other seven rigs: set back near you | 15 | 17 |
+
+The last line did not get better: at these speeds it is mostly traffic you got past and slower corners. The Grave Digger alone as a Hard rival through Boston:
+3.6 s against walls to 0.5, same time. Tried and dropped: driving round a car stopped in traffic (the wait moved to the next junction, and one run hit
+something at 33 mph), and three finer rules for when a bite starts and ends.
+
+Checks: `tests/city-convoy.mjs` (three new lines), city-race, convoy on t37, t6 and t34, mechanics, obstacles and all-trails on t34, playground, track, contact,
+recovery-jobs, skip, race on k7 and k5, arena, gears, syntax, types.
+
+## One side on something slippery (`ownDrive` in `js/stock.js`, `share` in `Vehicle.step`; hourly run 59, 2026-12-26)
+
+An open axle pulls only as hard as its slipping wheel allows. The 911, Supra, F1 car, Corvette and Delta S4 left the factory with limited-slip
+differentials, and the Roadster with a motor for each wheel, but the game fitted those only with Stock capability on: with the full kit, the default, they had
+less than the real car. And no road car braked a spinning wheel hard enough to send the drive across, as traction control does.
+
+Both now work, with any kit, where one side has at least 1.25 times the grip of the other (in full from 1.5: `SPLIT_MU`). A differential gives the gripping
+wheel 2.8 times the slipping one's drive, a road car's rear brakes or wheel motors up to 4.5 (`EDIFF`, traction control On only). Pushing on one side swings the nose to the other,
+so the 4.5 lets go as the car starts to turn further than the wheel asks (`EDIFF_YAW`): without that a Quattro or Corvette half on mud spun round.
+
+| Flat out for 5 s from 5 mph, held straight, mph | half on grass | half on gravel | half on snow |
+| --- | --- | --- | --- |
+| 911 GT3 RS | 26 to 39 | 36 to 44 | 4 to 15 |
+| Supra | 25 to 36 | 34 to 41 | 2 to 12 |
+| Formula 1 car | 18 to 35 | 28 to 48 | 5 to 17 |
+| Corvette ZR1X | 48 to 52 | 60 to 64 | 14 to 23 |
+| DeLorean | 32 to 36 | 41 to 47 | 4 to 13 |
+| DB5 | 30 to 34 | 37 to 37 | 5 to 17 |
+
+Rigs with a low range and none of this from the factory (the Wrangler, the Jimny) are untouched, so no obstacle grade moved. Hands off the wheel, a car half on grass now drifts towards
+the grass sooner than it did, since it is really being driven; a light touch holds it.
+
+Tried and dropped: the same everywhere. On dry, even pavement it changed how the 911 and the Supra slide with aids Off, which was tuned with the owner.
+Measured in the same survey and left alone: 50 to 0 mph with one side on gravel, snow or mud (at most 8 degrees off line), 55 mph onto a shoulder and back, a bend that turns
+from pavement to gravel or snow, 15 and 30% side slopes at 30 mph, and lane changes on pavement, gravel and snow. No spin and no roll in any of them.
+
+Checks: `tests/track.mjs` (new part `split`), road-grip, mechanics, obstacles and all-trails on t34, race on k7, k5 and k1, stock, tuning, release, playground, smooth-road, terrain-modes,
+hairpins, gears, reverse, jumps, recovery-jobs, arena, city-race, city-convoy, fly, syntax, types.
+
+## Running wide (`wideK`, `WIDE_*` in `Vehicle._sub`; hourly run 60, 2026-12-26)
+
+Found with a computer driver that reacts like a person: 0.22 s late, a thumb that takes 0.2 s from centre to stop, gas on or off, and a guess at how fast each bend can be taken. The GT3 RS and
+Supra held every paved road with it. The Wrangler, Bronco and F-150 left the Transfagarasan and Pikes Peak in bend after bend and rolled down the hillside. They were not tipping over on
+the road: at full lock the front tires had nothing left, the engine kept adding speed, and the circle opened up. Stability control only caught spins; a real one also holds the engine back when a car runs wide.
+
+With aids On, the wheel past 85% of its travel and the gas down, the rig now gains nothing on the speed it had when the wheel got there, and after 0.8 s (`WIDE_T`) is brought down by 2.2 m/s each second
+(`WIDE_DEC`), by the engine first and then at most 15% brake. The stability light shows it. It is not there under 22 mph (in full from 31, so no obstacle grade moves), for a flick, with the
+gas off, on the handbrake, while the tail is out (`WIDE_TAIL`), in Sport or Off, for cars whose wings do the holding (`WIDE_AERO`), or for the Grave Digger, whose rear wheels turn further the slower it goes.
+Computer rivals (`wideOwn`) are left out: they pick their own speed, and Hard on Pikes Peak lost places with it.
+
+| Full lock and full gas from 45 mph, three seconds on | before | after |
+| --- | --- | --- |
+| Wrangler | 99 m circle, 57 mph | 47 m, 36 mph |
+| Bronco | 101 m, 58 mph | 44 m, 36 mph |
+| Unimog | 97 m, 47 mph | 64 m, 35 mph |
+| Supra | 59 m, 54 mph | 30 m, 36 mph |
+| 911 GT3 RS | 59 m, 57 mph | 27 m, 36 mph |
+
+| Off the road by 4 m or more, or rolled: Bronco, Wrangler, F-150 Raptor R, Quattro on k7, k6, k1, k2 | before | after |
+| --- | --- | --- |
+| that driver at a normal pace | 39 | 19 |
+| at a brisk one | 116 | 56 |
+
+Average speed is about 1 mph lower. Runs differ by a few either way with any small change, so judge on many. On dirt trails, mostly under the speeds it works at, the same driver ran wide as often as before.
+Tried and dropped: cutting the engine at once with the brakes on (fewer still off the road, but a degree less turn-in in the first second, which was tuned with the owner), and starting it only after 0.9 s (a third of the gain).
+
+Checks: `tests/track.mjs` (new part `wide`; `turnin` unchanged), road-grip, mechanics, obstacles and all-trails on t34, race on k7, k5 and k1, stock, tuning, release, playground, smooth-road, terrain-modes,
+hairpins, gears, reverse, jumps, recovery-jobs, arena, city-race, city-convoy, fly, syntax, types.
+
+## The braking line (`js/brake-line.js`, `Markers._brakeLine` in `js/scenery.js`; hourly run 61, 2026-12-26)
+
+Every place has an orange line painted down it. On a paved road (not on trails) it now says how fast is too fast, like Forza's: green where the rig's speed is fine, amber where it is only just,
+red and twice as wide where it has to brake (the width is for anyone who cannot tell red from green). `BrakeLine.read` works backwards along the road from 90 m or more ahead: what each bend allows this rig (74% of
+its tires' grip as they are now, rain included, or 60% of what would tip it), and what it can still slow down to in time, up or down hill. It turns round with the rig, and wraps at the end of a lap.
+Colours follow the speed every frame; the road is read again every 1.5 m. About 0.03 ms a frame. Settings has "Braking line", On or Off; Off is the plain orange line. Boston keeps its brick line instead, and it is not shown while flying.
+
+| Bronco, Wrangler, F-150 Raptor R, 4Runner TRD Pro on k7, k6, k1, k5, a driver 0.22 s late with a thumb's steering | off the road or rolled | mph |
+| --- | --- | --- |
+| guessing at the bends, normal pace | 21 | 46.1 |
+| guessing, brisk | 71 | 45.6 |
+| slowing only when the line is red | 1 | 44.9 |
+
+Run 60's running-wide help faded out between 31 and 22 mph so as not to touch graded obstacles. With two or more tires on pavement it now works down to 18 mph and fades out at 13 (`WIDE_MS_ROAD`): the two guessing rows went from 92 together to 73
+(10 and 63). Slowing down harder (3.2 m/s each second, not 2.2) gave 69, within the noise, and cost speed: left.
+
+Looked at first: 64 drives on 16 trails at up to 29 mph and 64 at up to 15. At a trail pace rigs stay on the line but for obstacles that need the kit. At 20 mph over rock and snow they run off the edge and slide down the hill: no grip left to steer with, not a fault.
+
+Checks: `tests/brake-line.mjs` (new: four rigs on four roads, both ways along the road, in the rain), and the same 23 as run 60.

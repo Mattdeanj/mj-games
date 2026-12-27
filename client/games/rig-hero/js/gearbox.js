@@ -68,6 +68,9 @@ export function boxOf(rig, eng) {
   return { kind, n, step, r, ref };
 }
 
+// s it remembers how hard it was being driven after a lift, how quickly that then fades (share of the pedal a second), and the
+// road speed this starts at (m/s)
+const FOOT_HOLD = 1, FOOT_FALL = 0.35, HOLD_FROM = 5;
 export class Gearbox {
   constructor(rig, eng, curve) {
     const b = boxOf(rig, eng); this.kind = b.kind; this.gears = b.n; this.r = b.r; this.ref = b.ref; this.K = BOX_KIND[b.kind] || null;
@@ -75,7 +78,7 @@ export class Gearbox {
     // how quickly the revs can move: a race engine has almost no flywheel, a diesel a heavy one
     this.rate = !eng ? 8 : eng.fuel === "diesel" ? 5 : this.red > 7400 ? 14 : 9;
     this.g = 1; this.x = this.idle / this.red; this.shiftT = 0; this.shiftLen = 0; this.from = 0; this.hold = 0;
-    this.n = 0; this.dir = 0; this.noUp = 0; this.hard = 0;      // n counts changes (the sound watches it), dir is the last one: +1 up, -1 down
+    this.n = 0; this.dir = 0; this.noUp = 0; this.hard = 0; this.foot = 0; this.footT = 0; this.plain = false;      // n counts changes (the sound watches it), dir is the last one: +1 up, -1 down
     // gate: in manual mode this box is worked as a clutch-and-lever manual with an H gate, whatever it is as built
     // (Matt: "most of the rigs to have the H pattern gate ... the F1 is okay not to have it"). Race sequential boxes keep their lever.
     this.gate = this.kind !== "seq" && this.kind !== "ev";
@@ -101,11 +104,15 @@ export class Gearbox {
     const K = this.K, N = this.gears, at = g => v / this.vr(g, top);
     if (this.hold > 0) this.hold -= h; if (this.noUp > 0) this.noUp -= h;
     this._v = v; this._top = top; this._thr = thr; const own = this.manual;
+    // how it is being driven: up with the foot at once, down again only after a while off it
+    // (not in low range or at a crawl: there it answers the foot at once, and the trail obstacles are graded on that; nor
+    // with the aids off, `plain`, where a slide is held with the pedal)
+    if (low || this.plain || v - spin < HOLD_FROM || thr >= this.foot) { this.foot = thr; this.footT = FOOT_HOLD; } else if ((this.footT -= h) <= 0) this.foot = Math.max(thr, this.foot - FOOT_FALL * h);
     if (own) this.rev = this.g < 0;
     if (this.backing && !own) { this.g = 1; this.shiftT = 0; }      // there is one reverse gear, about as short as first
     else if (this.shiftT <= 0 && this.hold <= 0 && !own) {
       if (this.g < 1) this.g = 1;
-      const x = at(this.g), up0 = low ? Math.max(0.5, K.up[0]) : K.up[0], up = Math.min(0.97, up0 + (0.96 - up0) * thr);
+      const x = at(this.g), up0 = low ? Math.max(0.5, K.up[0]) : K.up[0], up = Math.min(0.97, up0 + (0.96 - up0) * this.foot);
       const st = this.g > 1 ? this.rat(this.g - 1) / this.rat(this.g) : 1.5;      // the step to the next gear down
       // down when a lower gear would still sit under the change-up point with room to spare; under braking, sooner
       const down = Math.max(up / st * 0.72, brake > 0.2 && thr < 0.1 ? K.brake : 0);
