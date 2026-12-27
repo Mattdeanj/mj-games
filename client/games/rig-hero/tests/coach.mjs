@@ -22,6 +22,7 @@ export function play(w, rig, from, to) {
     else if (id.startsWith("mode-")) v.mode = id.slice(5);
     else if (id === "rear") v.rearLock = true; else if (id === "front") v.frontLock = true; else if (id === "sway") v.sway = true;
     else if (id === "half") { back = 2.5; half = 12; }
+    else if (id === "run") back = 3;
     else if (id === "line") { back = 3; shift = shift > 0 ? -0.8 : 0.8; }
     else if (id === "past") { put(Math.max(s, best) + 10); best = Math.max(s, best); bestT = t; }      // Back to trail, which then sets the rig down past the spot
     else if (id === "winch") { w.pathAt(Math.min(w.length, s + 22), o); const y = w.height(o.x, o.z), d = Math.hypot(o.x - v.p[0], y - v.p[1], o.z - v.p[2]); v.winch = { ax: o.x, ay: y + 0.3, az: o.z, len: Math.max(1.5, d - 0.15), pull: true, auto: true, end: 1, tension: 0, dist: d }; windS = s; }
@@ -64,8 +65,24 @@ async function creeps() {
   console.log(`creeping in sand: told ${said.join(", ") || "nothing"}; ${(v.fwdSpeed / 0.447).toFixed(0)} mph after 40 s`);
   if (!said.includes("air") || v.fwdSpeed < 8) { console.log("FAIL a rig that creeps through sand should be told to air down, and get going"); process.exit(1); }
 }
+// A small engine on 40s, on a grade up high: high range has no pull left there, and low range is the only thing that helps.
+async function labours() {
+  const w = await loadWorld("t17"), G = 0.22; let bad = 0;
+  const hill = Object.assign(Object.create(w), { meta: { ...w.meta, elevMin: 3000 }, surface: () => 0, ground: (x, z) => 3200 - z * G, height: (x, z) => 3200 - z * G, waterDepth: () => 0, feats: [], rocks: [], hasRocks: false, normal: (x, z, o) => { const l = Math.hypot(1, G); o[0] = 0; o[1] = 1 / l; o[2] = G / l; return o; } });
+  for (const [rig, gear, want] of [["willys-mb", ["tire-40", "lift-3"], true], ["jeep-wrangler-jl", [], false]]) {
+    const v = makeRig(hill, rig, gear, 0), coach = new Coach(), said = []; v.place(0, 0, 0); v.setTC("4H"); let cool = 0;
+    for (let t = 0; t < 25; t += DT) {
+      v.step(DT, { drive: 1, brake: 0, steer: 0, reverse: false, handbrake: false }); coach.watch(DT, v, 1, false); cool -= DT;
+      const a = cool <= 0 && (coach.stuck > 1.2 || coach.creeping) && coach.next(v, { drive: 1, has: () => false, boards: 0, past: "" }); if (!a) continue;
+      said.push(a.do); cool = 4; if (a.do === "4L") v.setTC("4L");
+    }
+    console.log(`${rig} up a 22% grade at 10,500 ft: told ${said.join(", ") || "nothing"}; ${(v.fwdSpeed / 0.447).toFixed(1)} mph after 25 s`);
+    if ((said[0] === "4L") !== want || said.length > 1 || v.fwdSpeed < 2) bad++;
+  }
+  if (bad) { console.log("FAIL a rig out of pull should be told to use low range, first and only that, and one with pull to spare nothing"); process.exit(1); }
+}
 if (process.argv[1] === new URL(import.meta.url).pathname) {
-  await creeps();
+  await creeps(); await labours();
   const rig = process.argv[2] || "jeep-wrangler-jl", ids = (process.argv[3] || fs.readdirSync(path.join(ROOT, "data")).filter(f => /^t\d+$/.test(f)).join()).split(","), sum = { places: 0, solved: 0, past: 0, over: 0, time: 0, obs: 0 }, plain = [];
   for (const id of ids) {
     const w = await loadWorld(id), r = play(w, rig, 0, w.length - 15), inOb = q => w.obstacles.find(ob => q > ob.s0 - 8 && q < ob.s1 + 4);

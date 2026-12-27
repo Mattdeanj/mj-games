@@ -4186,3 +4186,27 @@ every unnamed place that had stopped a rig on the way. Most are sand or mud that
 
 What is left on t36 is at its rated obstacles. Black Gap's sand bank (t31, 5,279 m: the Hummer's place in the backlog) was tried too: easing it from 40 to 23 degrees changed nothing, on street
 pressure no heavy rig climbs sand like that, and aired down seven rigs of eight already did. It is left as surveyed. `tests/shelves.mjs` drives three rigs over each eased place.
+
+## Out of pull (`LUG_FOR`, `HOLDS`, `labours` in `js/coach.js`; hourly run 77, 2026-12-27)
+Every check drove rigs on their own tires. Built up in the Garage (40s, 3 in of lift, Crawl suspension, a roof tent, a 1,000 hp swap)
+they swerve, brake and corner about as well as stock, but a small engine on big tires got stuck far more: a Jimny on 40s needed 23
+resets on Holy Cross (t10) with the computer driving, not 3. The pull is there in low range (a Willys on 40s climbs 55% from a stop). In high
+range at 10,500 ft, with a third of the power gone, it is not: the tires hold, the engine is flat out, and the rig creeps or stalls.
+The hints then called lockers, tire pressure and other lines, and 4L only past 11.5 degrees of grade.
+- **High range, gas down, all four tires holding, under 5 mph for 2.5 s:** "The engine is out of pull. Stop and shift to 4L." First, and
+  before the rig is quite stuck. Not for electric rigs, and not while a wheel slips or hangs, where the old order still holds.
+- **The same in 4L, once stuck:** "Out of pull even in 4L. Back up and take a run at it.", twice at most, and with gears too tall for the tires it adds
+  that deeper axle gears in the Garage would help. The convoy rig follows both.
+
+`tests/coach.mjs` (a player who does only what the hints say), places it was left stuck / seconds a place, before and after:
+
+| | before | after |
+|---|---|---|
+| Willys, 40s, t10 t38 t24 | 17 of 105, 33 s, on its side 13 | 3 of 104, 12 s, on its side 4 |
+| Jimny, 66s, t10 t9 | 99 of 355 and set down past 141 more, 55 s | 18 of 187 and none, 19 s |
+| Jimny, 40s, Crawl, t10 t38 t24 | 0 of 31, 25 s | 0 of 31, 12 s (first hint only) |
+
+Rigs on their own tires come out the same (Wrangler, Willys, Jimny). The check now also puts a Willys on 40s and a stock Wrangler on a 22% grade
+at 10,500 ft: the first is told 4L and nothing else, the second nothing. What is left is a Jimny on 66s, which is simply too weak for them.
+The winch was measured too, for the first time: pulled over 26 obstacles rated 4 and up, a G-Class and a Jimny got over 49 of 52 on the
+line alone, with 2 rollovers. Nothing changed there.

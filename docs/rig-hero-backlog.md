@@ -91,6 +91,9 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 - [x] A rig creeping through sand, mud or snow at full gas got no hint: done 2026-12-27 (run 75), see "Creeping through soft ground" in `docs/rig-hero.md`.
 - [x] Hummer EV with the computer driving t31, 5,290 m: looked at 2026-12-27 (run 76). It is a 40 degree bank of sand, and aired down the Hummer climbs it every time. The hint to air down now comes there (run 75).
 - [x] Two unnamed places that stopped or tipped nearly every rig (t25 creek exit, t36 ledge): done 2026-12-27 (run 76), see "Two places on the plain trail" in `docs/rig-hero.md`.
+- [x] Small engines on big tires stuck in high range with hints that did not help: done 2026-12-27 (run 77), see "Out of pull" in `docs/rig-hero.md`.
+- [ ] Very powerful builds (1,000 hp and more, 37s) with a careless driver on dirt still swing the tail past 50 degrees and leave the trail often (t10, t38): is
+      traction control strong enough for a swapped engine at 11 to 20 mph?
 - [ ] The Willys cannot climb that t31 bank even aired down (60 hp in deep sand).
 - [ ] What is left of that: at 30 to 35 mph through Boston the big rigs are still left behind about once in 1.2 km. Most of it is plain waiting behind traffic you
       got past, and slower corners. Quicker rivals there also knock more (Hard: 7, was 3).
@@ -243,3 +246,4 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 - 2026-12-27 12:45 Denver, run 74: short hops soak up like long landings. A 12 cm drop at 60 mph in a bend: the 911, Corvette and Formula 1 car hop once, not four or five times, and lose 0.4 s of cornering instead of 0.9 to 1.7 s. Release failed once (Corvette on gravel) and was fixed. Obstacles on all 23 trails hold.
 - 2026-12-27 13:35 Denver, run 75: the hint to pick the terrain mode and air down now also comes while a rig creeps through soft ground. Hummer EV on four sandy trails 11 to 37% quicker, others up to 22%, the G-Class about even. Coach (113 of 113 places) and coach-ui pass.
 - 2026-12-27 14:20 Denver, run 76: eased two unnamed places that stopped or tipped nearly every rig, a creek exit on t25 (0 of 24 tries over it, now 24) and a leaning ledge on t36 (11 of 24, now 24). Named obstacles unchanged. Shelves (with a new drive over both), obstacles on t25, t34 and t36, all-trails, coach, race, trail-trees and mechanics pass.
+- 2026-12-27 15:27 Denver (run 77). Rigs built up in the Garage driven for the first time. A small engine on big tires, out of pull in high range, is now told to use 4L, and in 4L to take a run at it. Willys on 40s, three trails: left stuck at 3 of 104 places, was 17 of 105, and 12 s a place, was 33. Winch measured, sound. Checked: coach on nine rig and trail sets, coach-ui, convoy t10, mechanics, syntax, tsc.
