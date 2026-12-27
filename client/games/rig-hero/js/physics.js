@@ -281,6 +281,15 @@ export class Vehicle {
   rearLockAt(sp) { return this.rig.rearSteer && this.rearOn ? Math.max(0, Math.min(1, (REAR_STEER_OUT - sp) / (REAR_STEER_OUT - REAR_STEER_FULL))) * this.rig.rearSteer * Math.PI / 180 : 0; }
   // How much of full lock the steering can reach: a locked axle binds it up, the front far more than the rear.
   steerLimit() { return (this.frontLock ? LOCK_STEER[0] : 1) * (this.rearLock ? LOCK_STEER[1] : 1); }
+  // What the engine is making at this moment: out[0] horsepower, out[1] pound-feet, at the crank, as the garage rates it.
+  // An engine: its own curve at the revs on the tachometer, times the share of it in use (engF, from the last step). Motors
+  // twist at full strength up to the speed where that is all their power, and then ease off as they spin faster.
+  output(out) {
+    const e = this.eng, hp = e.hp || this.rig.hp, tq = e.lbft || this.rig.lbft, k = this.stalled > 0 ? 0 : this.engF || 0;
+    if (this.ev || this.curve.ev) { const q = this.tq * (this.engLow || 1) / this.r * (this.engV || 0) / this.power; out[0] = hp * k * Math.min(1, q); out[1] = tq * k / Math.max(1, q); }
+    else { out[0] = hp * k * this.curve.pn(this.box.x); out[1] = tq * k * this.curve.tn(this.box.x); }
+    return out;
+  }
   step(dt, input) {
     // Stock capability: whatever set them (a key, the convoy driver, a friend's rig over the wire), nothing the rig lacks stays on
     if (this.kit.stock) { const k = this.kit; if (!k.fl) this.frontLock = false; if (!k.rl) this.rearLock = false; if (!k.sway) this.sway = false; if (!k.turn) this.turnAssist = false; if (!k.crawl) this.crawl = false; if (!k.modes) this.mode = "auto"; if (k.ranges.indexOf(this.tc) < 0) this.tc = k.ranges[0];
@@ -571,7 +580,8 @@ export class Vehicle {
     // (Regear and tyre size, `gk`: every gear tops out that much sooner or later. Geared deep enough that top gear runs
     // out of revs before the rig's own top speed, the redline in top gear is the new top speed.)
     const boxTop = tcLow ? vlim0 : Math.max(50, paved ? vlim0 : 0) / gk, vlim = tcLow || gk === 1 || !this.box.K ? vlim0 : Math.min(vlim0, this.box.vr(this.box.gears, boxTop)), vmost = this.box.backing ? Math.min(vlim, REV_MS / gk) : vlim, pl = (this.box.rev = !!input.reverse, this.box.lc = this.launch > 0, this.box.pull(this.curve, Math.abs(vd), boxTop, this._pull, tcLow));
-    let Fmax = Math.min(this.tq * ratio / r * pl[0], this.power * pl[1] / Math.max(vd, 0.6)) * pl[2] * hurt * this.altK;
+    const Fraw = Math.min(this.tq * ratio / r * pl[0], this.power * pl[1] / Math.max(vd, 0.6));
+    let Fmax = Fraw * pl[2] * hurt * this.altK;
     // The Tumbler's jet: with the pedal on the stop it lights, and doubles the power and the torque.
     this.jetOn = (!!this.rig.jet || this.rocket || this.afterburner) && drive > 0.96 && this.stalled <= 0 && this.launch !== 1 && !this.burn;
     if (this.jetOn) Fmax *= 2;
@@ -690,6 +700,13 @@ export class Vehicle {
             k = Math.max(0, Math.min(1, (this.wideT - 0.15) / 0.2)) * Math.min(1, (fwd - ms[0]) / (ms[1] - ms[0])) * Math.max(0, Math.min(1, 2 - tail / WIDE_TAIL)) * Math.max(0, Math.min(1, (WIDE_AERO[1] - Math.max(W[0].muNow || 1, W[1].muNow || 1)) / (WIDE_AERO[1] - WIDE_AERO[0])));
           this.wideK = k * Math.max(0, Math.min(1, over / 0.4)); this.wideB = k * WIDE_BRAKE[hard] * Math.max(0, Math.min(1, (over - 0.4) / 0.8));
           T *= 1 - this.wideK; if (this.wideK > 0.3) this.esc = Math.max(this.esc, 0.1); } } }
+    // What share of the engine's full figures at these revs is reaching the wheels, for the horsepower and torque readout
+    // (output(), below): the foot, a turbo still building, thin air, damage, a gear change, traction control and
+    // Nitrous are all in it. Holding the rig back is not making power. Jets, thrusters and the Roadster's fans push by
+    // themselves, so theirs is not the engine's.
+    this.engF = Fd * (input.reverse ? -1 : 1) > 0 ? Math.min(T / r, Fmax) / Math.max(1, Fraw) / (this.jetOn ? 2 : 1) / (this.suck ? 1 + (FAN_F - 1) * Math.max(0, Math.min(1, (1 - this.upY) / 0.4)) : 1) : 0;
+    if (this.launch === 1 && this.box.kind === "auto") this.engF = this.load * hurt * this.altK;      // held on the brake, a converter's engine is working against it; a clutch is in
+    this.engV = vd; this.engLow = ratio;
     // roll mitigation: as the inside tyres go light the outside ones give up some side grip, so on its own tyres a rig
     // slides wide before it trips over them (a slope, a ledge or a rut can still put it on its side)
     let guard = 1;

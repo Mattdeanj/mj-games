@@ -2253,6 +2253,11 @@ The same box has the altimeter (the owner, 2026-12-27: "include an altimeter to 
 feet or metres above sea level, with the speed setting. The game's ground is stored at its real height, so it is simply
 the rig's own height (`Hud.altitude`). It ends the rev line on a phone or tablet and starts the bottom line on a desktop.
 In the air it still reads from sea level; the ground line gives the height over the ground. `tests/altimeter.mjs` checks it.
+At its left the box shows the horsepower and torque the engine is making at that moment (the owner, 2026-12-27; he asked
+for the box to grow to the left for it). `Vehicle.output` works it out from the same curve the garage's dyno sheet draws,
+at the revs on the tachometer, times the share of it that is in use: the foot, turbo lag, thin air, damage, a gear change,
+traction control and Nitrous all show. Off the gas it reads 0. Jets, thrusters and the Roadster's fans are not the engine
+and are left out. `tests/engine-output.mjs` holds every rig to its rated figures.
 `node client/games/rig-hero/tests/hud-overlap.mjs [scene or screen]` opens a drive for each kind of rig and measures every
 pair of controls in every combination of shown and hidden, on phones (upright, on the side, inside the Claude app, with
 a notch), iPads and a desktop; `SHOTS=dir` saves pictures of what fails. Run it after any change to the driving screen.

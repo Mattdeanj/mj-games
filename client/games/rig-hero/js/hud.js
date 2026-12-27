@@ -79,7 +79,10 @@ export class Hud {
     this.abs = $("b", "abs", "ABS"); this.abs.setAttribute("aria-hidden", "true"); this.tires.append(this.abs);
     this.ground = $("div", "ground");
     const sp = $("div", "spd"); sp.append(this.speed, this.unit);
-    tele.append(sp, this.range, this.tires, this.tilt, this.ground);
+    // what the engine is making right now, left of the speed (the owner, 2026-12-27)
+    const pw = this.pow = $("div", "pow"); pw.title = "Horsepower and torque the engine is making right now"; pw.setAttribute("role", "img"); pw.setAttribute("aria-label", "Engine output");
+    pw.innerHTML = "<b>0</b><small>hp</small><b>0</b><small>lb-ft</small>"; this.powHp = pw.children[0]; this.powTq = pw.children[2]; this._out = [0, 0]; this._pw = [0, 0]; this._pwT = 0;
+    tele.append(pw, sp, this.range, this.tires, this.tilt, this.ground);
     if (touch) top.insertBefore(tele, stats); else feet.append(tele);      // a phone or tablet has it in the top row; a desktop at the bottom right
     // --- the rig's controls, always on screen above the steering pad
     this.dash = buildDash(game); left.append(this.dash.el);
@@ -261,7 +264,7 @@ export class Hud {
     const pt = this.tilt.firstChild, rl = this.tilt.lastChild, pd = Math.round(v.pitch * 57.3), rd = Math.round(v.roll * 57.3);
     pt.textContent = (pd > 0 ? "▲ " : pd < 0 ? "▼ " : "") + Math.abs(pd) + "°"; rl.textContent = "tilt " + Math.abs(rd) + "°";
     pt.classList.toggle("hot", Math.abs(pd) > 28); rl.classList.toggle("hot", Math.abs(rd) > 24);
-    this.altitude(dt, v, km);
+    this.altitude(dt, v, km); this.output(dt, v);
     let label = "";
     for (let i = 0; i < 4; i++) {
       const w = v.wheels[i], e = this.tireEls[i];
@@ -275,6 +278,13 @@ export class Hud {
     { const on = !!v.absOn; if (on !== this._absOn) { this._absOn = on; this.abs.classList.toggle("on", on); } }
     const sf = v.wheels.find(w => w.contact); this.ground.textContent = sf ? SURFACES[sf.surf].name + (v.wade > 0.15 ? " · water " + Math.round(v.wade * (km ? 100 : 39.4)) + (km ? " cm" : " in") : "") : v.man && v.man.hover ? (v.man.cut ? "Free fall · " : "Flying · ") + (km ? Math.round(v.man.alt) + " m" : Math.round(v.man.alt * 3.281) + " ft") : "Airborne";
     if (this.hintT > 0) { this.hintT -= dt; if (this.hintT <= 0) this.hint.classList.remove("show"); }
+  }
+  // The engine's horsepower and torque: eased a little and written ten times a second, so the figures can be read.
+  output(dt, v) {
+    v.output(this._out); const k = dt > 0 ? Math.min(1, dt * 10) : 1; for (let i = 0; i < 2; i++) this._pw[i] += (this._out[i] - this._pw[i]) * k;
+    if (dt > 0 && (this._pwT -= dt) > 0) return; this._pwT = 0.1;
+    const a = Math.round(this._pw[0]).toLocaleString("en-US"), b = Math.round(this._pw[1]).toLocaleString("en-US");
+    if (this.powHp.textContent !== a) this.powHp.textContent = a; if (this.powTq.textContent !== b) this.powTq.textContent = b;
   }
   // Altitude of the ground under the rig (or of the rig, in the air). Eased over a third of a second so the springs do not
   // make the last figure flicker; being set down somewhere else goes straight to the new height.
