@@ -35,7 +35,7 @@ for (const [name, q] of [["Roadster", "?trail=t34&rig=tesla-roadster"], ["DeLore
   // a trick from its key while flying: round it goes, and it is still flying after
   if (await page.evaluate(() => !!window.__rh.game.gadgets.keys.back)) {
     await page.evaluate(() => window.__rh.game.gadgets.keys.back.click());
-    const round = await page.waitForFunction(() => { const m = window.__rh.game.veh.man; return m && m.hover && m.axis === 0 && m.ang >= m.total && window.__rh.game.veh.upY > 0.98; }, null, { timeout: 60000 }).then(() => true, () => false);
+    const round = await page.waitForFunction(() => { const m = window.__rh.game.veh.man; return m && m.hover && m.axis === 0 && m.ang >= m.total && window.__rh.game.veh.upY > 0.98; }, null, { timeout: 180000 }) /* (the test browser draws slowly: 60 s was not always enough, on main either) */.then(() => true, () => false);
     if (!round) bad(name + ": a backflip in flight did not come round, or ended the flight");
     a = await state(page);
   }
