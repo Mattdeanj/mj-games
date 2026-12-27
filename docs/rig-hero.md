@@ -3651,3 +3651,23 @@ Tried and dropped: cutting the engine at once with the brakes on (fewer still of
 
 Checks: `tests/track.mjs` (new part `wide`; `turnin` unchanged), road-grip, mechanics, obstacles and all-trails on t34, race on k7, k5 and k1, stock, tuning, release, playground, smooth-road, terrain-modes,
 hairpins, gears, reverse, jumps, recovery-jobs, arena, city-race, city-convoy, fly, syntax, types.
+
+## The braking line (`js/brake-line.js`, `Markers._brakeLine` in `js/scenery.js`; hourly run 61, 2026-12-26)
+
+Every place has an orange line painted down it. On a paved road (not on trails) it now says how fast is too fast, like Forza's: green where the rig's speed is fine, amber where it is only just,
+red and twice as wide where it has to brake (the width is for anyone who cannot tell red from green). `BrakeLine.read` works backwards along the road from 90 m or more ahead: what each bend allows this rig (74% of
+its tires' grip as they are now, rain included, or 60% of what would tip it), and what it can still slow down to in time, up or down hill. It turns round with the rig, and wraps at the end of a lap.
+Colours follow the speed every frame; the road is read again every 1.5 m. About 0.03 ms a frame. Settings has "Braking line", On or Off; Off is the plain orange line. Boston keeps its brick line instead, and it is not shown while flying.
+
+| Bronco, Wrangler, F-150 Raptor R, 4Runner TRD Pro on k7, k6, k1, k5, a driver 0.22 s late with a thumb's steering | off the road or rolled | mph |
+| --- | --- | --- |
+| guessing at the bends, normal pace | 21 | 46.1 |
+| guessing, brisk | 71 | 45.6 |
+| slowing only when the line is red | 1 | 44.9 |
+
+Run 60's running-wide help faded out between 31 and 22 mph so as not to touch graded obstacles. With two or more tires on pavement it now works down to 18 mph and fades out at 13 (`WIDE_MS_ROAD`): the two guessing rows went from 92 together to 73
+(10 and 63). Slowing down harder (3.2 m/s each second, not 2.2) gave 69, within the noise, and cost speed: left.
+
+Looked at first: 64 drives on 16 trails at up to 29 mph and 64 at up to 15. At a trail pace rigs stay on the line but for obstacles that need the kit. At 20 mph over rock and snow they run off the edge and slide down the hill: no grip left to steer with, not a fault.
+
+Checks: `tests/brake-line.mjs` (new: four rigs on four roads, both ways along the road, in the rain), and the same 23 as run 60.
