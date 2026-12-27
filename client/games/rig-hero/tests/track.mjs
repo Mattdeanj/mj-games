@@ -1,7 +1,9 @@
 // node tests/track.mjs : the road, track and rally side of the driving model, on made-up flat ground.
 // Prints what each rig does and checks it against what the model is meant to give. Ends "Track physics check passed."
 import { loadWorld, makeRig } from "./harness.mjs";
-import { ASPHALT, GRAVEL, ROCK } from "../js/surfaces.js";
+import { ASPHALT, GRAVEL, ROCK, GRASS, SNOW } from "../js/surfaces.js";
+import { RIG } from "../js/rigs.js";
+import { rearDrive } from "../js/stock.js";
 const w = await loadWorld("p1"); let bad = 0;
 const flat = surf => Object.assign(Object.create(w), { height: () => 0, normal: (x, z, o) => { o[0] = 0; o[1] = 1; o[2] = 0; return o; }, surface: () => surf, waterDepth: () => 0, feats: [], rocks: [], hasRocks: false, meta: Object.assign({}, w.meta, { paved: surf === ASPHALT }) });
 const MPH = 0.44704, IN = (d, b, s, x) => Object.assign({ drive: d, brake: b, steer: s, reverse: false, handbrake: false }, x);
@@ -102,6 +104,14 @@ if (process.argv[1].endsWith("track.mjs")) {
     check(Object.keys(R).filter(k => /0$/.test(k)).every(k => R[k].held < 0.05), "aids On: no slide can be held");
     check(Object.keys(R).filter(k => /2$/.test(k)).every(k => R[k].held > 0.2), "aids Off: every one of them can be held in a slide for part of five seconds, by a simple driver");
     check(R["toyota-supra-mk4p1"].held > 0.5 && R["ford-broncogh2"].held > 0.6, "the Supra holds a slide in Sport, and the Bronco holds one on gravel after a handbrake turn-in");
+  });
+  // two wheels off the edge: the right side on something slippery, flat out from 5 mph for five seconds, kept straight. mph, and the most the nose swung
+  sec("split", () => {
+    for (const [id, surf, least] of [["porsche-gt3-rs", GRASS, 34], ["toyota-supra-mk4", GRASS, 31], ["red-bull-rb1", GRASS, 29], ["corvette-zr1x", GRASS, 49], ["porsche-gt3-rs", SNOW, 11], ["toyota-supra-mk4", SNOW, 9], ["delorean", SNOW, 10], ["jeep-wrangler-jl", SNOW, 34]]) {
+      const v = rig(id, ASPHALT, 5, { tc: rearDrive(RIG[id]) ? "2H" : "4H" }); v.world = Object.assign(Object.create(v.world), { surface: x => x > 0 ? surf : ASPHALT }); let yaw = 0;
+      for (let i = 0; i < 300; i++) { const h = v.heading(); yaw = Math.max(yaw, Math.abs(h) * 57.3); v.step(1 / 60, IN(1, 0, Math.max(-1, Math.min(1, -h * 2 - v.p[0] * 0.15)))); }
+      check(v.fwdSpeed / MPH >= least && yaw < 6, `${id.padEnd(18)} right wheels on ${surf === GRASS ? "grass" : "snow"}: ${f(v.fwdSpeed / MPH, 0)} mph after 5 s flat out (${least} at least), nose off line ${f(yaw, 0)} deg at most`);
+    }
   });
   sec("launch", () => {
     for (const [id, tc] of [["porsche-gt3-rs", "2H"], ["toyota-supra-mk4", "2H"], ["corvette-zr1x", "4H"], ["audi-quattro-s1", "4H"], ["jeep-wrangler-jl", "4H"], ["jeep-wrangler-jl", "2H"], ["red-bull-rb1", "2H"], ["tesla-roadster", "2H"]]) {

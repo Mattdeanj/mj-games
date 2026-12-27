@@ -18,7 +18,7 @@
 //           "high" for one on a rig with no low range, where it works in high (the Cybertruck's Trail Assist)
 //   modes   a terrain-mode selector (G.O.A.T. Modes, Multi-Terrain Select, Terrain Response ...)
 //   tcs     brake traction control that pushes drive across an open axle (off: an open diff spins its light wheel)
-//   lsd     limited-slip or torque-biasing differentials from the factory
+//   lsd     limited-slip or torque-biasing differentials from the factory ("rear": the rear axle only)
 //   tv      a motor for each wheel of an axle (or all four): the torque goes where the grip is, as if locked, with no key
 //   has     one line for the Garage: what it really has, in the maker's own names
 //   src     where it was read (fetched 2026-12-24)
@@ -78,7 +78,7 @@ export const STOCK = {
     src: "none fetched", unsure: "everything: rear-wheel drive, the differential and 2005's traction control are from memory" },
   "porsche-gt3-rs": { ranges: RWD, lsd: true, tcs: true, has: "Rear engine, rear-wheel drive with an electronically controlled differential lock.",
     src: "none fetched (the page found was behind a paywall)", unsure: "everything: rear-wheel drive and the differential are from memory" },
-  "corvette-zr1x": { ranges: AWD, lsd: true, tcs: true, has: "All-wheel drive: the V8 drives the rear wheels and an electric motor the front. No low range.",
+  "corvette-zr1x": { ranges: AWD, lsd: "rear", tcs: true, has: "All-wheel drive: the V8 drives the rear wheels and an electric motor the front. No low range.",
     src: "GM newsroom, 5 facts about the 2026 Corvette ZR1X: \"an e-axle up front and the LT7 V8 driving the rear\"", unsure: "the electronic limited-slip differential is from memory" },
   "ford-ranger-raptor": { ranges: PT, fl: true, rl: true, crawl: true, modes: true, tcs: true, has: "Two-speed transfer case with 4A, front and rear locking differentials, Trail Control, drive modes. No sway bar disconnect.",
     src: "Ford 2024 Ranger Raptor technical specifications: \"2-speed transfer case with 4H, 4L and 4A mode\", \"Electronic locking front and rear differentials\", Trail Control", unsure: "the sheet lists no 2H position (kept, from memory) and does not mention Trail Turn Assist (left off)" },
@@ -118,4 +118,7 @@ export function stockSummary(rig, gearIds) {
   return { has: s.has, keeps, loses, unsure: s.unsure || "", drive: DRIVE_NAME(k) };
 }
 // Built with rear-wheel drive (whatever the full kit's lever offers): the driving model starts such a rig in 2H.
+// What the factory put between a rig's wheels, whatever kit it carries: limited-slip differentials, a motor for each wheel, and
+// whether it is a road car (no low range).
+export const ownDrive = rig => { const s = rig && STOCK[rig.id]; return { lsd: !!(s && s.lsd), front: !!(s && s.lsd && s.lsd !== "rear"), tv: !!(s && s.tv), road: !!s && s.ranges.indexOf("4L") < 0 }; };
 export const rearDrive = rig => !!(rig && STOCK[rig.id] && STOCK[rig.id].ranges.length === 1 && STOCK[rig.id].ranges[0] === "2H");

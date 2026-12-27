@@ -3592,3 +3592,32 @@ something at 33 mph), and three finer rules for when a bite starts and ends.
 
 Checks: `tests/city-convoy.mjs` (three new lines), city-race, convoy on t37, t6 and t34, mechanics, obstacles and all-trails on t34, playground, track, contact,
 recovery-jobs, skip, race on k7 and k5, arena, gears, syntax, types.
+
+## One side on something slippery (`ownDrive` in `js/stock.js`, `share` in `Vehicle.step`; hourly run 59, 2026-12-26)
+
+An open axle pulls only as hard as its slipping wheel allows. The 911, Supra, F1 car, Corvette and Delta S4 left the factory with limited-slip
+differentials, and the Roadster with a motor for each wheel, but the game fitted those only with Stock capability on: with the full kit, the default, they had
+less than the real car. And no road car braked a spinning wheel hard enough to send the drive across, as traction control does.
+
+Both now work, with any kit, where one side has at least 1.25 times the grip of the other (in full from 1.5: `SPLIT_MU`). A differential gives the gripping
+wheel 2.8 times the slipping one's drive, a road car's rear brakes or wheel motors up to 4.5 (`EDIFF`, traction control On only). Pushing on one side swings the nose to the other,
+so the 4.5 lets go as the car starts to turn further than the wheel asks (`EDIFF_YAW`): without that a Quattro or Corvette half on mud spun round.
+
+| Flat out for 5 s from 5 mph, held straight, mph | half on grass | half on gravel | half on snow |
+| --- | --- | --- | --- |
+| 911 GT3 RS | 26 to 39 | 36 to 44 | 4 to 15 |
+| Supra | 25 to 36 | 34 to 41 | 2 to 12 |
+| Formula 1 car | 18 to 35 | 28 to 48 | 5 to 17 |
+| Corvette ZR1X | 48 to 52 | 60 to 64 | 14 to 23 |
+| DeLorean | 32 to 36 | 41 to 47 | 4 to 13 |
+| DB5 | 30 to 34 | 37 to 37 | 5 to 17 |
+
+Rigs with a low range and none of this from the factory (the Wrangler, the Jimny) are untouched, so no obstacle grade moved. Hands off the wheel, a car half on grass now drifts towards
+the grass sooner than it did, since it is really being driven; a light touch holds it.
+
+Tried and dropped: the same everywhere. On dry, even pavement it changed how the 911 and the Supra slide with aids Off, which was tuned with the owner.
+Measured in the same survey and left alone: 50 to 0 mph with one side on gravel, snow or mud (at most 8 degrees off line), 55 mph onto a shoulder and back, a bend that turns
+from pavement to gravel or snow, 15 and 30% side slopes at 30 mph, and lane changes on pavement, gravel and snow. No spin and no roll in any of them.
+
+Checks: `tests/track.mjs` (new part `split`), road-grip, mechanics, obstacles and all-trails on t34, race on k7, k5 and k1, stock, tuning, release, playground, smooth-road, terrain-modes,
+hairpins, gears, reverse, jumps, recovery-jobs, arena, city-race, city-convoy, fly, syntax, types.

@@ -30,7 +30,7 @@ const REV_MS = 16, REV_G = 0.45, REV_FREE = 2.5, REV_LEAST = 0.02;      // backw
 const OVER_REV_G = 0.5;      // how hard an over-revved engine holds the rig back, in g
 import { curveOf } from "./powertrain.js";
 import { PRESSURES } from "./rigs.js";
-import { kitOf, rearDrive } from "./stock.js";
+import { kitOf, rearDrive, ownDrive } from "./stock.js";
 import { gearingOf, setupOf } from "./tuning.js";
 import { roadOf, DRAFT_DRAG, DRAFT_AERO } from "./road.js";
 
@@ -100,7 +100,7 @@ export class Vehicle {
     const ax = rig.ax || "ss"; this.solidF = ax[0] === "s"; this.solidR = ax[1] === "s";
     // what the driver can switch: the full kit, or with Stock capability only what the real rig has (js/stock.js)
     this.kit = kitOf(rig, gear);
-    this.lsd = has("limited-slip-differential") || this.kit.lsd;
+    this.lsd = has("limited-slip-differential") || this.kit.lsd; this.own = ownDrive(rig);      // own: what the factory put between its wheels, whatever kit it carries
     // Road and track (js/road.js). aidMode: the driver's traction control switch, 0 on, 1 sport, 2 off. launchOn: launch
     // control. launch: 0 nothing, 1 held on the brake with the revs up, 2 away. burn: a burnout (brake and gas, launch control off).
     // draft: how deep in another rig's wake it is (0 to 1; the game sets it). absOn: the anti-lock brakes are working.
@@ -696,11 +696,22 @@ export class Vehicle {
     if (this.lsd) tbr = Math.max(tbr, 2.8);
     if (this.kit.tv) tbr = Math.max(tbr, 4.5);      // a motor for each wheel sends the torque to the tyre with grip
     if (this.crawl && crawlOk) tbr = Math.max(tbr, 4.5);
+    // One side on snow, mud or grass and the other on the road: there the differentials and the wheel motors a rig left the factory with
+    // do their work with the full kit too, and a road car's traction control brakes the rear wheel that spins (EDIFF). Drive on one side
+    // pulls the nose round to the other, so that lets go as the car starts to turn further that way than the wheel asks (over EDIFF_YAW).
+    // Where both sides have the same grip nothing changes: the slides and the launches were tuned there.
+    const own = this.own, swing = -this.w[1] - fwd * Math.tan(this.steer) / (this.a + this.b);      // to the right, rad/s
+    const share = (a, L, R) => {
+      const most = own.tv ? EDIFF : a && own.road && this.kit.tcs && aidMode === 0 ? EDIFF : (a ? own.lsd : own.front) ? 2.8 : 0; if (most <= tbr || !L.contact || !R.contact) return tbr;
+      const lo = Math.min(L.mu, R.mu), split = Math.max(0, Math.min(1, (Math.max(L.mu, R.mu) / Math.max(0.05, lo) - SPLIT_MU[0]) / (SPLIT_MU[1] - SPLIT_MU[0]))); if (!split) return tbr;
+      const least = own.lsd && a || own.front ? Math.max(tbr, 2.8) : tbr, hold = Math.max(0, Math.min(1, 1 - swing * (R.cap < L.cap ? 1 : -1) / EDIFF_YAW));
+      return tbr + (least + (most - least) * hold - tbr) * split;
+    };
     const A = [0, 0];
     const lock = [this.frontLock, this.rearLock];
     for (let a = 0; a < 2; a++) {
       const L = W[a * 2], R = W[a * 2 + 1];
-      A[a] = lock[a] ? L.cap + R.cap : Math.min(L.cap + R.cap, Math.min(L.cap, R.cap) * (1 + tbr));
+      A[a] = lock[a] ? L.cap + R.cap : Math.min(L.cap + R.cap, Math.min(L.cap, R.cap) * (1 + share(a, L, R)));
     }
     if (rwd) A[0] = 0;
     const tot = A[0] + A[1];
@@ -1323,6 +1334,7 @@ export const FLY_ROLL_AT = 1.7;   // how far off the ground (m) the car must be 
 export const FLY_ALT = [1.2, Infinity, 2.2], FLY_RATE = [7, 6];   // flying: the lowest the thrusters hold the car over the ground, the highest (none: the owner wants no ceiling) and where a flight starts (m); climb and descent at full stick (m/s)
 const J_MAX = 900, SPIN_EB = 0.1, SPIN_LOSS = 20;   // most engine flywheel the wheels can feel (kg m2), a shut throttle's drag on a spinning wheel (share of first-gear torque), and the tyre's own churning loss (N m per m/s)
 const TC_BITE_ROAD = 0.1, TC_BITE_MOST = 0.4;                 // the same on asphalt, where a tyre catches again at once
+const EDIFF = 4.5, EDIFF_YAW = 0.12, SPLIT_MU = [1.25, 1.5];      // how many times the slipping wheel's drive the gripping one gets; the swing at which it has let go of it (rad/s); how many times the grip one side must have of the other for that to start, and to work in full
 const TC_BITE = 0.3;                      // how far under the tyres' grip traction control goes while one is still spinning
 const STALL_T = 1.2;                      // seconds a clutch box can be leant on at a standstill before the engine stalls
 const RUT_KEEP = 0.6, RUT_MAX = 0.22;     // share of a tyre's sinking that stays in the ground, and the deepest a rut gets (m, times the ground's softness)
