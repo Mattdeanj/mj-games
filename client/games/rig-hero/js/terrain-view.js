@@ -31,11 +31,110 @@ export const PALETTES = {
 const KLS = [[0, 0, 0, 0.22], [0, 0, 0, 0], [0, 0, 0, 0], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1], [0.55, 0, 0, 0.75], [0, 0, 0, 0]];
 const MAT = [[0.25, 0.2, 0, 0], [1, 0, 0.05, 0], [0, 1, 0, 0], [0.1, 0.5, 0.7, 0], [0, 0.9, 0.5, 0], [0.1, 0.3, 0, 0], [0.5, 0.2, 0, 0], [0.6, 0.2, 0.6, 0], [0.25, 0.2, 0, 0]];
 
+// Trail photos need actual coverage, separate from the old mixed recipe
+// (e.g. 22% gravel in every dirt sample). Keep gloss and the creek mixture.
+const COVERAGE = MAT.map((m,i) => [+(i === ROCK), +(i === SAND), m[2], 0]);
+const CLASSES = KLS.map((k,i) => i === DIRT ? [0,0,0,0] : k);
+
+// Signed distance to the path at mesh corners. The sign matters: interpolating
+// absolute distance across the crown would merge the tracks on diagonal trails.
+// Only rasterise segments within reach of the tile. Never touch world.ns/nd.
+function trailMargins(g, w, tile, n, step) {
+  const ox = tile.tx*w.NS, oz = tile.tz*w.NS, {px,pz} = w;
+  const attr = new Int8Array(g.attributes.position.count*3);
+  for (let i=0;i<attr.length;i+=3) attr[i]=127;
+  if (step <= 2) {
+    const dist = new Float32Array(n*n).fill(16);
+    for (let k=1;k<px.length;k++) {
+      const x=px[k-1]-ox, z=pz[k-1]-oz, dx=px[k]-px[k-1], dz=pz[k]-pz[k-1];
+      if (x < -8 || z < -8 || x>w.NS+8 || z>w.NS+8) continue;
+      const l2=dx*dx+dz*dz;
+      if (!l2) continue;
+      const right=Math.min(n-1,(x+8)/step), end=Math.min(n-1,(z+8)/step);
+      for (let j=Math.max(0,Math.ceil((z-8)/step));j<=end;j++)
+        for (let i=Math.max(0,Math.ceil((x-8)/step));i<=right;i++) {
+          const a=i*step-x, b=j*step-z, u=Math.max(0,Math.min(1,(a*dx+b*dz)/l2));
+          const r=(a-dx*u)**2+(b-dz*u)**2, q=j*n+i;
+          if (r>=dist[q]) continue;
+          dist[q]=r;
+          attr[3*q]=Math.round(Math.sqrt(r)*(b*dx>a*dz ? 31 : -31));
+        }
+    }
+  }
+  g.setAttribute("aBank",new THREE.BufferAttribute(attr,3,true));
+}
+
+// Added after Forest has placed the trunks. Stamp damp soil around their bases.
+function rootShade(g, w, tile) {
+  const bank=g.attributes.aBank, trunks=w.trees?.get(tile);
+  if (!bank || !trunks?.length) return;
+  const n=g.userData.bankSize, step=w.NS/(n-1);
+  if (step>2) return;
+  for (let t=0;t<trunks.length;t+=4) {
+    const x=(trunks[t]-tile.tx*w.NS)/step, z=(trunks[t+1]-tile.tz*w.NS)/step;
+    for (let j=Math.max(0,Math.floor(z)-1);j<=Math.min(n-1,z+2);j++)
+      for (let i=Math.max(0,Math.floor(x)-1);i<=Math.min(n-1,x+2);i++) {
+        const q=3*(j*n+i)+2;
+        bank.array[q]=Math.max(bank.array[q],127-52*step*step*((i-x)**2+(j-z)**2));
+      }
+  }
+}
+
 function hash2(x, z) { let h = Math.imul(x | 0, 374761393) ^ Math.imul(z | 0, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
 function vnoise(x, z) {
   const ix = Math.floor(x), iz = Math.floor(z); let fx = x - ix, fz = z - iz; fx = fx * fx * (3 - 2 * fx); fz = fz * fz * (3 - 2 * fz);
   const a = hash2(ix, iz), b = hash2(ix + 1, iz), c = hash2(ix, iz + 1), d = hash2(ix + 1, iz + 1);
   return (a + (b - a) * fx) * (1 - fz) + (c + (d - c) * fx) * fz;
+}
+
+// A four metre repeat. Red encodes shadow through sunlit leaf, green is
+// exposed wood. Wrap stamps at all four sides before building mipmaps.
+function duffTexture(hardwood) {
+  const c=document.createElement("canvas"), n=512;
+  c.width=c.height=n;
+  const g=c.getContext("2d");
+  g.fillStyle="#800000"; g.fillRect(0,0,n,n);
+  let seed=812;
+  const random=()=>hash2(seed++,98);
+  function stamp(x,y,a,reach,draw) {
+    for (let i=-1;i<=1;i++) for (let j=-1;j<=1;j++) {
+      const u=x+i*n, v=y+j*n;
+      if (u < -reach || u>n+reach || v < -reach || v>n+reach) continue;
+      g.setTransform(Math.cos(a),Math.sin(a),-Math.sin(a),Math.cos(a),u,v);
+      draw();
+    }
+  }
+  g.lineCap="round";
+  for (let i=0;i<(hardwood?790:2400);i++) {
+    const length=3+random()*6, cone=!hardwood && i%97===0;
+    const width=cone ? 3 : hardwood ? length*.54 : .49;
+    const tone=155+Math.floor(random()*100);
+    stamp(random()*n,random()*n,random()*6.283,14,()=>{
+      g.fillStyle="#410000"; g.beginPath(); g.ellipse(1,1,length,width+.6,0,0,6.284); g.fill();
+      g.fillStyle='rgb('+tone+',0,0)'; g.beginPath(); g.ellipse(0,0,length,width,0,0,6.284); g.fill();
+      if (cone || hardwood) {
+        g.strokeStyle="#8e0000"; g.lineWidth=.9; g.beginPath();
+        g.moveTo(-length-2,0); g.lineTo(length,0);
+        for(let x=-length*.55;x<length*.6;x+=3) { g.moveTo(x,0); g.lineTo(x+1,width*.78); g.moveTo(x,0); g.lineTo(x+1,-width*.78); }
+        g.stroke();
+      }
+    });
+  }
+  for(let i=0;i<36;i++) {
+    const root=i<6, len=root?128:29+random()*23, bend=14*random()-7;
+    stamp(n*random(),n*random(),6.28*random(),len+12,()=>{
+      for (let j=0;j<3;j++) {
+        g.strokeStyle=["#310000","#87aa00","#b5ed00"][j];
+        g.lineWidth=(root?8:3)-j*(root?3:1);
+        g.beginPath(); g.moveTo(0,0); g.bezierCurveTo(len*.26,bend*3,len*.59,-bend*2,len,bend);
+        g.moveTo(len*.62,0); g.lineTo(len*.83,10); g.stroke();
+        g.translate(0,-.7);
+      }
+    });
+  }
+  const t=new THREE.CanvasTexture(c);
+  t.wrapS=t.wrapT=THREE.RepeatWrapping;
+  return t;
 }
 
 function detailTexture() {
@@ -111,6 +210,8 @@ export class TerrainView {
   constructor(scene, world, colorImg, photos = true, bare = false) {
     this.bare = bare;      // Low graphics: the plain ground (`_bareMaterial`), and fine ground only close to the rig
     this.scene = scene; this.world = world; this.meta = world.meta;
+    this.trailDetail = !bare && /^t[0-9]+$/.test(this.meta.id);
+    this.layer = this.trailDetail ? COVERAGE : MAT; this.classes = this.trailDetail ? CLASSES : KLS;
     this.pal = PALETTES[this.meta.biome] || PALETTES.forest;
     // A mountain road baked with a graded summer picture (`paved.summer`): the ground takes nearly all its hue and its
     // light and dark from that picture, so meadows, scree, rock ribs and old snow show as they lie, near and far.
@@ -139,6 +240,7 @@ export class TerrainView {
     // the picture of tyre tracks around the rig (the game supplies it)
     this.track = { tex: { value: null }, o: { value: new THREE.Vector3(0, 0, 0) }, bind: () => { this.track.uo.value = this.track.o.value; }, uo: { value: null } };
     this.track.uo.value = this.track.o.value;
+    if (this.trailDetail && TREE_COVER[this.meta.biome]>=.6) this.duff=duffTexture(this.meta.biome==="forest");
     this.mat = bare ? this._bareMaterial(1) : this._material(1);
     this.matMid = bare ? this._bareMaterial(2) : this._material(2);      // the 16 m sheets beyond the detailed ground: the same look, plus the tree cover no tree stands there to give
     this.matFar = bare ? this._bareMaterial(0) : this._material(0);
@@ -216,15 +318,23 @@ export class TerrainView {
     else m.defines = { RH_SHADE_PIX: 1 };      // the far sheet's corners are 141 m apart: it reads the hills' shade at every pixel; nearer ground reads it at its corners, which costs nothing per pixel
     const cover = this.meta.city || (this.meta.paved && this.meta.paved.street) ? 0 : TREE_COVER[this.meta.biome] || 0;
     if (near !== 1 && cover > 0) (m.defines || (m.defines = {})).RH_TREES = 1;
+    if (this.trailDetail && (near === 1 || near === true) && this.photo) m.defines.RH_TRAIL = 1;
+    if (this.trailDetail && near !== 1 && near !== true) m.defines.RH_COUNTRY=1;
+    if (m.defines.RH_TRAIL && this.duff) m.defines.RH_DUFF=1;
+    if (m.defines.RH_TRAIL && this.meta.biome==="slickrock") m.defines.RH_FINS=1;
+    if (near === 1 && m.defines.RH_TRAIL) m.defines.RH_BANK = 1;
     if (near && cover >= 0.6) m.defines.RH_WOODS = 1;
     m.onBeforeCompile = sh => {
       sh.uniforms.uDetail = { value: tex }; sh.uniforms.uBump = { value: bump }; sh.uniforms.uBand = { value: band };
+      if (m.defines.RH_DUFF) sh.uniforms.uDuff={value:this.duff};
+      if (m.defines.RH_TRAIL) sh.uniforms.uSoil = { value: [ROCK,ROCK,DIRT,GRAVEL,GRASS,SAND,MUD,SNOW].map(i => new THREE.Vector3(...this.pal.cls[i])) };
       if (this.photo) { sh.uniforms.uPhoto = this.photo; sh.uniforms.uRelief = this.relief; sh.uniforms.uRockL = { value: this.meta.biome === "slickrock" || this.meta.biome === "desert" ? 1 : 0 }; }
       sh.uniforms.uTrack = this.track.tex; sh.uniforms.uTrackO = this.track.uo;
       sh.uniforms.uSun = L.sun; sh.uniforms.uSunCol = L.sunCol; sh.uniforms.uSkyCol = L.sky; shadeUniforms(sh.uniforms); reflUniforms(sh.uniforms); sh.uniforms.uRain = L.rain; sh.uniforms.uSnow = L.snow; sh.uniforms.uTime = L.time; sh.uniforms.uFine = L.fine; sh.uniforms.uRig = L.rig; sh.uniforms.uRigBox = L.rigBox; sh.uniforms.uVeg = { value: new THREE.Vector4(this.pal.veg[0], this.pal.veg[1], this.pal.veg[2], cover) };
       sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aMat;\nattribute vec4 aCls;\nvarying vec4 vMat;\nvarying vec4 vCls;\nvarying vec3 vWp;\n#ifndef RH_SHADE_PIX\nvarying float vHill;\n" + SHADE_GLSL + "#endif")
         .replace("#include <begin_vertex>", "#include <begin_vertex>\nvMat = aMat;\nvCls = aCls;\nvWp = (modelMatrix * vec4(position, 1.0)).xyz;\n#ifndef RH_SHADE_PIX\nvHill = rhShade(vWp.xz);\n#endif");
-      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n#ifdef RH_PHOTO\nuniform sampler2DArray uPhoto;\nuniform sampler2DArray uRelief;\nuniform float uRockL;\n#endif\nuniform sampler2D uDetail;\nuniform sampler2D uBump;\n#ifdef RH_SHADE_PIX\n" + SHADE_GLSL + "#else\nvarying float vHill;\n#endif\n" + REFL_GLSL + "uniform sampler2D uTrack;\nuniform vec3 uTrackO;\nuniform float uBand;\nuniform vec3 uSun;\nuniform vec3 uSunCol;\nuniform vec3 uSkyCol;\nuniform float uRain;\nuniform float uSnow;\nuniform float uTime;\nuniform float uFine;\nuniform vec4 uRig;\nuniform vec4 uRigBox;\nuniform vec4 uVeg;\nvarying vec4 vMat;\nvarying vec4 vCls;\nvarying vec3 vWp;")
+      if (m.defines.RH_BANK) sh.vertexShader = "attribute vec3 aBank; varying vec3 vBank;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvBank=aBank;");
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n#ifdef RH_PHOTO\nuniform sampler2DArray uPhoto;\n#ifdef RH_TRAIL\nuniform vec3 uSoil[8];\n#ifdef RH_DUFF\nuniform sampler2D uDuff;\n#endif\n#ifdef RH_BANK\nvarying vec3 vBank;\n#endif\n#endif\nuniform sampler2DArray uRelief;\nuniform float uRockL;\n#endif\nuniform sampler2D uDetail;\nuniform sampler2D uBump;\n#ifdef RH_SHADE_PIX\n" + SHADE_GLSL + "#else\nvarying float vHill;\n#endif\n" + REFL_GLSL + "uniform sampler2D uTrack;\nuniform vec3 uTrackO;\nuniform float uBand;\nuniform vec3 uSun;\nuniform vec3 uSunCol;\nuniform vec3 uSkyCol;\nuniform float uRain;\nuniform float uSnow;\nuniform float uTime;\nuniform float uFine;\nuniform vec4 uRig;\nuniform vec4 uRigBox;\nuniform vec4 uVeg;\nvarying vec4 vMat;\nvarying vec4 vCls;\nvarying vec3 vWp;")
         .replace("#include <color_fragment>", `#include <color_fragment>
           float rhDist = length(vWp - cameraPosition);
           float fineD = 1.0 + uFine * 0.8;      // going slowly on a device with room: the fine detail reaches farther out
@@ -270,6 +380,9 @@ export class TerrainView {
             c *= mix(1.0, 0.8, rockK * smoothstep(0.42, 0.25, d3.r * 0.5 + d2.r * 0.5) * 0.6);
             // plain dirt: drier pale patches, damp dark ones, and a scatter of pale stones and litter
             float dirtK = clamp(1.0 - rockK - sandK - wetK - snowK - grassK - max(gravK - 0.25, 0.0) * 1.3, 0.0, 1.0);
+            #ifdef RH_TRAIL
+            dirtK = max(0.0, 1.0 - rockK - sandK - wetK - snowK - grassK - gravK);
+            #endif
             c = mix(c, c * vec3(1.22, 1.16, 1.05), dirtK * smoothstep(0.5, 0.75, d2.g * 0.6 + d3.r * 0.4) * 0.6);
             c *= mix(1.0, 0.8, dirtK * smoothstep(0.45, 0.25, d2.r) * 0.7);
             c = mix(c, c * vec3(1.7, 1.5, 1.2) + 0.01, dirtK * nearK * step(0.78, d1.a) * step(0.5, d1.g) * 0.55);
@@ -285,12 +398,21 @@ export class TerrainView {
             c *= mix(1.0, 0.66 + 0.7 * d1.a, gravK * nearK);
             c = mix(c, c * vec3(1.1, 1.0, 0.9), gravK * d2.r * 0.45);
             // grass: blades, dry straw patches and darker lush ones
+            #ifdef RH_TRAIL
+            // Broken swathes of faded seed and cool, damp thatch. Warp the
+            // direction of the fibres with the local clump, even without relief.
+            float straw = smoothstep(.40,.68,.53*d3.g+.36*d2.g+.11*d1.g+.12*vMat.w);
+            float leaf = texture2D(uDetail,vec2(vWp.x*1.64+vWp.z*.67+.38*d1.g,vWp.z*.28-vWp.x*.13)).r;
+            vec3 turf = mix(c*.65 + uVeg.rgb*.24, c*vec3(1.45,1.02,.92)+vec3(.033,.017,.009),straw);
+            c = mix(c,turf*(1.0+(leaf-.5)*1.05*nearK),grassK);
+            #else
             #ifdef RH_NEAR
             float blade = texture2D(uDetail, vec2(vWp.x * 2.3 + vWp.z * 0.4, vWp.z * 0.33 - vWp.x * 0.06)).r;
             c *= mix(1.0, 0.68 + 0.64 * blade, grassK * nearK * (1.0 - steepK));
             #endif
             c = mix(c, c * vec3(1.28, 1.12, 0.68), grassK * smoothstep(0.5, 0.78, d2.g) * 0.5);
             c = mix(c, c * vec3(0.72, 0.9, 0.7), grassK * smoothstep(0.5, 0.22, d3.g) * 0.5);
+            #endif
             // sand: wind ripples that catch the light
             float ph = vWp.x * 5.1 + vWp.z * 3.3 + d2.g * 9.0, ripK = sandK * nearK * 0.7;
             c *= mix(1.0, 0.95 + 0.1 * sin(ph), ripK);
@@ -306,12 +428,37 @@ export class TerrainView {
             // real ground: the photo for whatever is underfoot, read only for the types that are here
             { vec3 pc = vec3(0.0), pn = vec3(0.0), gx = dFdx(vWp) * 0.34, gy = dFdy(vWp) * 0.34; float pw = 0.0, k;
               float fine = 1.0 - smoothstep(10.0 * fineD, 30.0 * fineD, rhDist);
+              #ifdef RH_TRAIL
+              vec3 natural = vec3(0.0), resolved = vec3(0.0); float total = 0.0;
+              float edge = 1.0 - smoothstep(7.0,32.0,rhDist);
+              // On a single material the weighted ratio is exactly one.
+              // Keep the original projection weights there, even on cliffs.
+              float dominant = max(max(rockK,grassK),max(dirtK,max(gravK,max(wetK,max(snowK,sandK)))));
+              bool compete = edge>0.0 && (dominant<.999 || (snowK>.001 && snowK<.999));
+              #endif
               for (int pi = 0; pi < 3; pi++) {
                 float w = pi == 0 ? 1.0 - steepK : (pi == 1 ? steepK * sideW.x : steepK * sideW.y);
                 if (w < 0.03) continue;
                 vec2 pu = (pi == 0 ? vWp.xz : (pi == 1 ? vWp.zy : vWp.xy)) * 0.34, px = pi == 0 ? gx.xz : (pi == 1 ? gx.zy : gx.xy), py = pi == 0 ? gy.xz : (pi == 1 ? gy.zy : gy.xy);
                 vec2 rn = vec2(0.0); float s, l, bk = 0.0, bs = 1.0, bl = 0.0, kw = 0.0;
+                #ifdef RH_TRAIL
+                // Bias the competition by each photo's own luminance. The
+                // fourth power narrows the transition without a hard threshold.
+                // Preserve projection weight, and steer the relief to the winner.
+                #define RH_LAYER(K,S,LAYER,BODY) \\
+                  k=(K); if (k*w>.02) { \\
+                    s=S; l=LAYER; vec3 albedo=BODY; float vote=k*w; \\
+                    if (compete) { \\
+                      float h=max(.05,k+(.83*albedo.g-.416)+.14*(d1.g-.5)); \\
+                      vote*=mix(1.0,h*h*h*h,edge); \\
+                      total+=k*w; natural+=k*w*uSoil[int(l)]; resolved+=vote*uSoil[int(l)]; \\
+                    } \\
+                    pc+=vote*albedo; pw+=vote; kw+=k*w; \\
+                    if(vote>bk){bk=vote; bs=s; bl=l;} \\
+                  }
+                #else
                 #define RH_LAYER(K, S, LAYER, BODY) k = (K) * w; if (k > 0.02) { s = S; l = LAYER; pc += k * (BODY); pw += k; kw += k; if (k > bk) { bk = k; bs = s; bl = l; } }
+                #endif
                 RH_LAYER(rockK * (1.0 - snowK), 0.55, uRockL, textureGrad(uPhoto, vec3(pu * s, l), px * s, py * s).rgb)
                 RH_LAYER(sandK * (1.0 - rockK), 1.0, 5.0, textureGrad(uPhoto, vec3(pu * s, l), px * s, py * s).rgb)
                 RH_LAYER(wetK * (1.0 - gravK), 0.8, 6.0, textureGrad(uPhoto, vec3(pu * s, l), px * s, py * s).rgb)
@@ -326,13 +473,95 @@ export class TerrainView {
                 // the photo's own slope, turned to lie on the face it was read from (green is up the picture)
                 pn += pi == 0 ? vec3(rn.x, 0.0, -rn.y) : (pi == 1 ? vec3(0.0, -rn.y, rn.x) : vec3(rn.x, -rn.y, 0.0));
               }
+              #ifdef RH_TRAIL
+              if (compete) {
+                natural /= max(.001,total);
+                c *= clamp(1.0 + .91*(resolved/max(.0001,pw)-natural)/max(natural,vec3(.035)),.4,1.9);
+                pc *= total/max(.0001,pw); pw=total;
+              }
+              #endif
               float pk = min(pw, 1.0) * (1.0 - smoothstep(30.0 * fineD, 110.0 * fineD, rhDist));
               c *= mix(vec3(1.0), pc / max(pw, 0.001) * 1.992, pk);
               pn *= fine * 2.6 * (1.0 - snowK * 0.5) / max(pw, 0.001); rhN += pn.xz; rhNy += pn.y; }
             #endif
+            #ifdef RH_TRAIL
+            if (rhDist < 34.0) {
+              float local = (1.0-smoothstep(6.0,34.0,rhDist))*(1.0-snowK);
+              if (rockK>.02) {
+                // Break bedding at joints. Soften the
+                // bright lip of the ledge.
+                vec2 plane = vec2(dot(vWp,vec3(.29,.083,-.18)),dot(vWp,vec3(.09,-.21,.34)));
+                vec2 fault = abs(fract(plane+.21*d3.r+.075*d2.g+.009*d1.g)-.5);
+                float seam = min(fault.x,fault.y);
+                float joint = (1.0-smoothstep(.001,.012,seam))*smoothstep(.28,.58,d2.r);
+                float layer = vWp.y*.73+dot(vWp.xz,vec2(.069,.041))+.39*d2.g;
+                float ledge = fract(layer);
+                float lip = smoothstep(.02,.09,ledge)*(1.0-smoothstep(.09,.2,ledge));
+                float shade = 1.0-smoothstep(.0,.12,ledge);
+                vec3 face = c*(1.0-.63*joint+(.25*lip-.31*shade)*(.25+.75*steepK));
+                #ifdef RH_FINS
+                float bed = layer*6.0 + .73*d3.g + 1.38*ledge*(d2.g-.5);
+                float ribs = 1.0-smoothstep(.0,.19,abs(fract(bed)-.5));
+                float varnish = smoothstep(.58,.74,d2.g*.68+d3.r*.32);
+                float pit = smoothstep(.64,.72,d2.r*.65+d1.g*.35);
+                face *= 1.0-.19*ribs-.44*varnish-.24*pit;
+                #ifdef RH_BANK
+                float drift = clamp(.73*vBank.y+.51*joint,0.0,1.0)*smoothstep(.31,.61,d1.r);
+                face=mix(face,uSoil[5]*(.67+.68*d1.g),drift);
+                face=mix(face,uVeg.rgb,joint*smoothstep(.65,.74,d2.g));
+                #endif
+                #else
+                face=mix(face,uVeg.rgb*1.15,.37*smoothstep(.59,.71,.66*d2.g+.34*d1.g)*(1.0-steepK*.72));
+                #endif
+                c=mix(c,face,local*rockK);
+              }
+              #ifdef RH_DUFF
+              if (dirtK>.01) {
+              vec2 floorUV = vWp.xz*.25 + .095*d2.rg;
+              vec2 litter = texture2D(uDuff,floorUV).rg;
+              float base = 0.0;
+              #ifdef RH_BANK
+              base = vBank.z;
+              #endif
+              float bedK = local*dirtK*(1.0-.78*vMat.w);
+              c = mix(c,uVeg.rgb*(.46+.71*d1.g),bedK*base);
+              float leafK = (litter.r-.502)*bedK*smoothstep(.26,.59,d2.g);
+              c *= 1.0 + leafK*vec3(2.18,1.45,.52);
+              c = mix(c,vec3(.117,.068,.032)*(.42+litter.r),local*dirtK*litter.g*(.56+.41*base));
+              }
+              #endif
+              if (uFine>.01 && rhDist<9.0) {
+                vec2 uv = steepK>.5 ? (sideW.x>.5?vWp.zy:vWp.xy) : vWp.xz;
+                vec4 grit=texture2D(uDetail,uv*3.17);
+                c *= 1.0+(grit.r-.5)*.66*uFine*(1.0-smoothstep(3.0,9.0,rhDist))*(1.0-snowK);
+              }
+            }
+            #endif
+            #ifdef RH_BANK
+            // Positive sentinel outside the corridor can meet a negative
+            // distance. Suppress that interpolation by the baked tread mask.
+            float lateral = abs(vBank.x*4.097 + .18*(d2.r-.5) + .09*(d1.g-.5));
+            float lane = smoothstep(.13,.55,vMat.w)*nearK*(1.0-snowK);
+            float wheel = lane*(1.0-smoothstep(.105,.355,abs(lateral-.83)));
+            float earth = dirtK+.72*gravK;
+            float crown = lane*(1.0-smoothstep(.23,.64,lateral))*earth;
+            c *= 1.0 - .31*vBank.y*earth*nearK;
+            c = mix(c, c*.62+uVeg.rgb*.45, crown*smoothstep(.27,.72,d2.g));
+            c = mix(c, c*vec3(1.31,1.29,1.23)+.012, wheel*earth);
+            rhN *= 1.0-.52*wheel*earth;
+            c *= 1.0-wheel*rockK*.32;
+            #else
             // tyre marks on the worn line
             float tr = vMat.w * (0.55 + 0.45 * d2.r);
             c *= 1.0 - 0.3 * tr * (0.6 + 0.4 * sin(vWp.x * 1.3) * sin(vWp.z * 1.7));
+            #endif
+            #ifdef RH_COUNTRY
+            // Use existing world-space samples on both distant sheets.
+            float exposed = smoothstep(.37,.68,.52*d3.g+.48*d2.g);
+            float pale = smoothstep(.38,.74,c.b);
+            c *= mix(vec3(.81,.88,.83),vec3(1.18,1.09,.99),exposed);
+            c = mix(c,uVeg.rgb*.79,(1.0-exposed)*(.19+.24*pale)*smoothstep(95.0,240.0,rhDist));
+            #endif
             #ifndef RH_NEAR
             // far country: broad patches of light and dark, bedding on the bare slopes, and the clumped look of tree cover
             { vec4 f1 = texture2D(uDetail, vWp.xz * 0.0023 + 0.5), f2 = texture2D(uDetail, vWp.xz * 0.019);
@@ -618,15 +847,23 @@ export class TerrainView {
       const so = (J * N + I) * 3, cls = s[so], tread = s[so + 1] / 255;
       const ny = 1 / Math.hypot((hr - hl) / (2 * e), 1, (hd - hu) / (2 * e));
       this._shade(col, o, x0 + I, z0 + J, cls, tread, ny, ao, false);
-      const mm = MAT[cls], i4 = o / 3 * 4;
-      const kk = KLS[cls]; kls[i4] = kk[0] * 255; kls[i4 + 1] = kk[1] * 255; kls[i4 + 2] = kk[2] * 255; kls[i4 + 3] = kk[3] * 255;
+      const mm = this.layer[cls], i4 = o / 3 * 4;
+      const kk = this.classes[cls]; kls[i4] = kk[0] * 255; kls[i4 + 1] = kk[1] * 255; kls[i4 + 2] = kk[2] * 255; kls[i4 + 3] = kk[3] * 255;
       mat[i4] = mm[0] * 255; mat[i4 + 1] = mm[1] * 255; mat[i4 + 2] = mm[2] * 255; mat[i4 + 3] = (cls === SNOW || cls === MUD || cls === BED ? 0.4 : 1) * tread * 255;
     }, 2.5);
+    if (this.trailDetail) {
+      trailMargins(g,w,tile,m,stride);
+      g.userData.bankSize=m;
+    }
     // true normals from the 1 m data, also across tile edges
     const nor = g.attributes.normal.array;
     for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) {
       const I = i * stride, J = j * stride;
       const nx = -(H(I + 1, J) - H(I - 1, J)) / 2, nz = -(H(I, J + 1) - H(I, J - 1)) / 2, l = 1 / Math.hypot(nx, 1, nz), o = (j * m + i) * 3;
+      if (this.trailDetail) {
+        const bowl=H(I+1,J)+H(I-1,J)+H(I,J+1)+H(I,J-1)-4*h[J*N+I];
+        g.attributes.aBank.array[o+1]=Math.min(127,Math.max(0,360*bowl));
+      }
       nor[o] = nx * l; nor[o + 1] = l; nor[o + 2] = nz * l;
     }
     const mesh = new THREE.Mesh(g, this.mat);
@@ -641,7 +878,7 @@ export class TerrainView {
   rockMaterial() { const m = this._material(true); m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -2; return m; }
   shadeRock(col, mat, kls, k, x, z, ny, ao, tread) {
     this._shade(col, k * 3, x, z, ROCK, tread, ny, ao, false);
-    const mm = MAT[ROCK], kk = KLS[ROCK], i4 = k * 4;
+    const mm = this.layer[ROCK], kk = this.classes[ROCK], i4 = k * 4;
     for (let c = 0; c < 4; c++) kls[i4 + c] = kk[c] * 255;
     mat[i4] = mm[0] * 255; mat[i4 + 1] = mm[1] * 255; mat[i4 + 2] = mm[2] * 255; mat[i4 + 3] = tread * 255;
   }
@@ -649,7 +886,7 @@ export class TerrainView {
   // The same for any kind of ground (a surface class): the roof over a bored tunnel is drawn as the mountain round it.
   shadeAs(cls, col, mat, kls, k, x, z, ny, ao) {
     this._shade(col, k * 3, x, z, cls, 0, ny, ao, false);
-    const mm = MAT[cls], kk = KLS[cls], i4 = k * 4;
+    const mm = this.layer[cls], kk = this.classes[cls], i4 = k * 4;
     for (let c = 0; c < 4; c++) kls[i4 + c] = kk[c] * 255;
     mat[i4] = mm[0] * 255; mat[i4 + 1] = mm[1] * 255; mat[i4 + 2] = mm[2] * 255; mat[i4 + 3] = 0;
   }
@@ -664,7 +901,7 @@ export class TerrainView {
     const gt = t.s[so + 1] / 255, E = this._edge || (this._edge = new Float32Array(3)), o = k * 3, i4 = k * 4, g = 1 - bare;
     this._shade(E, 0, x, z, cls, gt, ny, ao, false); this._shade(col, o, x, z, ROCK, tread, ny, ao, false);
     for (let c = 0; c < 3; c++) col[o + c] = col[o + c] * bare + E[c] * g;
-    const mr = MAT[ROCK], kr = KLS[ROCK], mg = MAT[cls], kg = KLS[cls];
+    const mr = this.layer[ROCK], kr = this.classes[ROCK], mg = this.layer[cls], kg = this.classes[cls];
     for (let c = 0; c < 4; c++) kls[i4 + c] = (kr[c] * bare + kg[c] * g) * 255;
     for (let c = 0; c < 3; c++) mat[i4 + c] = (mr[c] * bare + mg[c] * g) * 255;
     mat[i4 + 3] = (tread * bare + (cls === SNOW || cls === MUD || cls === BED ? 0.4 : 1) * gt * g) * 255;
@@ -691,6 +928,7 @@ export class TerrainView {
       const mesh = this._buildNear(j.tile, j.lod); this.group.add(mesh);
       if (cur) { this.group.remove(cur.mesh); cur.mesh.geometry.dispose(); cur.mesh = mesh; cur.lod = j.lod; }
       else { this.active.set(j.key, { mesh, lod: j.lod, tile: j.tile, seen: true }); this._depress(j.tile, true); for (const nb of this._around(j.tile)) this._depress(nb, true); if (this.onActive) this.onActive(j.tile, true); }
+      if (this.trailDetail) rootShade(mesh.geometry,this.world,j.tile);
       built++;
     }
     for (const [key, a] of this.active) {
@@ -715,6 +953,7 @@ export class TerrainView {
     this.scene.remove(this.group);
     this.group.traverse(o => { if (o.geometry) o.geometry.dispose(); });
     if (this.photo) { this.photo.value.gone = true; this.photo.value.dispose(); this.relief.value.gone = true; this.relief.value.dispose(); }
+    this.duff?.dispose();
     this.detail.dispose(); this.bump.dispose(); this.mat.dispose(); this.matMid.dispose(); this.matFar.dispose();
   }
 }

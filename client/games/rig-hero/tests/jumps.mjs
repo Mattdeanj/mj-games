@@ -3,7 +3,7 @@
 //   node tests/jumps.mjs [rig,rig]
 import assert from "node:assert/strict";
 import { loadWorld, makeRig } from "./harness.mjs";
-import { DIRT } from "../js/surfaces.js";
+import { DIRT, ASPHALT } from "../js/surfaces.js";
 const rigs = (process.argv[2] || "jeep-wrangler-jl,ford-bronco,suzuki-jimny,willys-mb").split(","), w = await loadWorld("p1");
 const RAMPS = [[8, 1.6], [12, 1.8], [5, 1]], MPH = 0.447, I = o => ({ drive: 0, brake: 0, steer: 0, reverse: false, handbrake: false, ...o });
 function jump(id, [len, high], mph, air) {      // air: [gas, brake] while no tyre is down. Returns whether it went over, and the nose as it lands
@@ -30,4 +30,24 @@ for (const id of rigs) {
 }
 console.log(`${over} of ${n} went over.`); assert.ok(over <= n * 0.08, "too many rigs flip after a jump");
 assert.ok(hops / n < 0.4, "a landing should settle, not bounce: " + (hops / n).toFixed(2) + " s back in the air");
+
+// A short hop in a bend: the road drops away 12 cm at 60 mph with the wheel half turned (a crest, a dip, a broken edge). A low car on
+// stiff springs used to patter four or five times and run wide for a second. It should touch down once and take the bend back up.
+function dip(id, drop) {
+  let H = 0; const L = Object.assign(Object.create(w), { surface: () => ASPHALT, waterDepth: () => 0, feats: [], rocks: [], hasRocks: false, height: () => H, ground: () => H, normal: (x, z, o) => { o[0] = 0; o[1] = 1; o[2] = 0; return o; } });
+  w.restore(); const v = makeRig(L, id, [], 0), V = 60 * MPH; v.place(0, 0, 0); v.v[2] = -V; for (const q of v.wheels) q.w = V / v.r;
+  const go = steer => v.step(1 / 60, I({ drive: Math.max(0, Math.min(1, (V - v.fwdSpeed) * 0.5 + 0.1)), steer }));
+  for (let i = 0; i < 90; i++) go(0); for (let i = 0; i < 150; i++) go(0.5);
+  H = -drop; let down = false, up = false, hops = 0;
+  for (let i = 0; i < 180; i++) {
+    go(0.5); const on = v.wheels.filter(q => q.N > 1).length;
+    if (!down) { down = on === 4; continue; }
+    if (on <= 2 && !up) hops++; up = on <= 2;
+  }
+  assert.ok(down && v.upY > 0.8, id + " should stay on its wheels over a dip"); return hops;
+}
+for (const id of ["porsche-gt3-rs", "toyota-supra-mk4", "corvette-zr1x", "red-bull-rb1", "jeep-wrangler-jl"]) {
+  const a = dip(id, 0.12), b = dip(id, 0.25); console.log(id.padEnd(20), `after a dip in a bend: ${a} and ${b} more hops`);
+  assert.ok(a <= 2 && b <= 2, id + " patters after a dip in a bend: " + a + " and " + b + " hops");
+}
 console.log("Jump check passed.");

@@ -2260,6 +2260,15 @@ controls and Nitrous on the thruster keys). `#hud` is a grid (`css/app.css`, "th
 A new control goes into one of these boxes (`hud.left`, `hud.right`, `hud.feet`, `hud.top`), never onto `#hud` with its
 own `position`. The rev readout (the gear and a rev bar, `shifter.js`) is the bottom line of the gauges box, the one
 with the four wheels (the owner asked for the two to be one box).
+The same box has the altimeter (the owner, 2026-12-27: "include an altimeter to our dash with the other vehicle data"):
+feet or metres above sea level, with the speed setting. The game's ground is stored at its real height, so it is simply
+the rig's own height (`Hud.altitude`). It ends the rev line on a phone or tablet and starts the bottom line on a desktop.
+In the air it still reads from sea level; the ground line gives the height over the ground. `tests/altimeter.mjs` checks it.
+At its left the box shows the horsepower and torque the engine is making at that moment (the owner, 2026-12-27; he asked
+for the box to grow to the left for it). `Vehicle.output` works it out from the same curve the garage's dyno sheet draws,
+at the revs on the tachometer, times the share of it that is in use: the foot, turbo lag, thin air, damage, a gear change,
+traction control and Nitrous all show. Off the gas it reads 0. Jets, thrusters and the Roadster's fans are not the engine
+and are left out. `tests/engine-output.mjs` holds every rig to its rated figures.
 `node client/games/rig-hero/tests/hud-overlap.mjs [scene or screen]` opens a drive for each kind of rig and measures every
 pair of controls in every combination of shown and hidden, on phones (upright, on the side, inside the Claude app, with
 a notch), iPads and a desktop; `SHOTS=dir` saves pictures of what fails. Run it after any change to the driving screen.
@@ -3975,3 +3984,157 @@ The three steepest 30 m descents of each of the 23 trails, eight rigs, nine seco
 What is left is a natural 3 m ledge on t17 at 2,248 m and a switchback on t9 at 11,416 m taken too fast. Other places where the driven line leans over 25 degrees for a metre or two (t36, t37, t8, t3, t38) are boulders, left as they are.
 
 Checks: 30 (the usual, plus shelves, convoy and obstacles on t9), and `tests/wheels-ground.mjs` has the Willys and the Jimny rolling down 24 degrees (the Willys reached 32 mph before, 6 now).
+
+## Steering down a hill in low range (`EB_*` in `js/physics.js`; hourly run 71, 2026-12-27)
+
+A computer driver took four rigs down every trail end to end. The widest, the F-150 Raptor R, left the plain road 43 times in over 200 km, 32 of them on Black Bear Pass (t9), at 7 mph with the wheel at full lock.
+Off the gas in low range, engine braking could use every bit of the tires' grip, and it left some to steer with only once a turn had been held for a while. Down a hill the rig went straight on until then.
+
+Now a turned wheel gets its share at once. It counts above a jog (`EB_JOG`, 3.6 to 5 mph), down a slope (`EB_DOWN`) and while all four wheels are pressed down (`EB_FIRM`).
+
+| Off the plain road, t9 from 5 km to the end | before | after |
+| --- | --- | --- |
+| Wrangler at 12 mph | 23 | 13 |
+| Wrangler at 7 mph | 61 | 19 |
+| F-150 Raptor R at 7 mph | 62 | 18 |
+| Jimny at 7 mph | 14 | 9 |
+
+| Full lock for 2.5 s from 8 mph, 4L, off the gas, gravel: degrees turned | 8 degree slope | 12 | 14 | 16 |
+| --- | --- | --- | --- | --- |
+| Wrangler | 21 to 23 | 9 to 20 | -1 to 18 | -8 to 14 |
+| F-150 Raptor R | 17 to 19 | 9 to 20 | 2 to 20 | -2 to 20 |
+
+The first version had no slope or wheel load condition. It turned better still (31 degrees on 16) but moved seven obstacle ratings. Only above 5 mph kept the ratings and lost the gain (54 off, not 19).
+**Hell's Gate (t34) is close to a coin flip** for a locked Wrangler on 35s: over 28 starting lines it got through 15 times before and 14 after, so its rating of 3 rests on which three lines the test takes. Left as it is.
+
+Checks: obstacles on all 23 trails (every grade holds), track, road-grip, mechanics, all-trails t34, race, stock, tuning, release, playground, smooth-road, terrain-modes, hairpins, gears, reverse, jumps, recovery-jobs, arena, city-race,
+city-convoy, convoy, fly, brake-line, syntax, types, and a new line in `tests/wheels-ground.mjs` (full lock down 14 degrees).
+
+## The Grave Digger on a paved road (`WIDE_MS_REAR`, `WIDE_BACK` in `js/physics.js`; hourly run 72, 2026-12-27)
+
+A careless driver (the one from "Running wide") took 34 rigs over seven places. On pavement most hold the road; the Grave Digger left it again and again. Its rear wheels let go of the steering at 22 mph, above that it corners
+like any tall rig (0.6 g), and the help for a rig running wide had been left off it because it needs those wheels lower down. On pavement it now has that help, above 22 mph (all of it from 27). Loose ground and the arena are as they were.
+When the wheel is let go its engine comes back over 0.6 s: 1,450 hp at once swung it 3.5 degrees a second the other way (`tests/release.mjs`).
+
+| Grave Digger, aids On | before | after |
+| --- | --- | --- |
+| Off the road by 4 m or more, or rolled: 15 drives of 2 minutes on k7, k6, k1, k5, k2 | 79 | 23 |
+| Rolled | 5 | 1 |
+| Average speed | 47 mph | 42 mph |
+
+Tried and dropped: the same on dirt. It went off t38 and t10 as often as before; the truck is wider than those trails.
+Also seen: the dune buggy rolled twice in ten of these drives, the K5 and Hitch run off now and then.
+
+Checks: track (new line: full lock and full gas from 45 mph), release, arena, playground, road-grip, jumps, hairpins, race, city-convoy, mechanics, obstacles and all-trails on t34, syntax, types.
+
+## A dip in a bend (`LAND_AFTER`, `AERO_ZETA` in `js/physics.js`; hourly run 74, 2026-12-27)
+
+Where the road drops away for a moment (a crest, a dip, a broken edge), low cars on stiff springs pattered: down, up, down, four or five times, and ran
+wide while they did. Run 44 had taken the bounce out of landings, but only after 0.45 s in the air, and a 12 cm drop is over in 0.1 s. Any flight of
+0.06 s or more now counts. The springs that carry a winged car's downforce were also half as damped as they needed to be: `AERO_ZETA` 0.5 to 1.
+
+| 60 mph, half the wheel held, road drops 12 cm | hops after touching down | cornering lost |
+|---|---|---|
+| 911 GT3 RS | 4 to 1 | 1.05 to 0.39 s |
+| Supra | 2 to 2 | 0.88 to 0.45 s |
+| Corvette ZR1X | 4 to 1 | 0.90 to 0.40 s |
+| Red Bull RB1 | 5 to 1 | 1.66 to 0.37 s |
+
+"Cornering lost" adds up how far the bend fell short of what it was before the drop. Trail rigs already took this in one bounce and are
+the same to within 0.1 s. Ordinary laps of k1, k6 and k7 are the same too: smooth roads hardly ever throw a car. 0.03 s was tried first: the Corvette on gravel
+then took 1.17 s to straighten when the wheel was let go (0.53 s before and now), found by `tests/release.mjs`. `tests/jumps.mjs` guards the hops.
+
+## Ground and rock, rebuilt
+
+This pass applies to numbered off-road trails on Medium and High. Low uses the old plain material,
+cover and dome geometry. Road, city, track and arena IDs keep the old rendering path. No changes to
+surface queries, obstacle data, grip, heights, collision, tree placement or the rig. No new downloads.
+
+- In `js/scenery.js`, `weatheredRock` makes eight seeded profiles each for granite, sandstone,
+  woodland stone and creek cobble. The cap follows the 2.4-power driving surface. The shoulder and
+  outline carry the breaks in the stone. Split normals at the broken lip, a dark base, pale crown,
+  joints and local growth replace uniform flat shading. Each body has 300 triangles plus 65 for the
+  apron. A tile shares one indexed mesh so different families do not require separate draws.
+  Moved stones refit to the soil. Their apron stays behind while the tile is active.
+- `Forest` places instanced groups of cobble and chips along the margins, on creek beds and in
+  concave ground. They follow the slope and disappear with short cover. Hardwood tiles share one
+  stone batch each. No new transparent surfaces or motion.
+- In `js/terrain-view.js`, trail vertices carry ground coverage separately from gloss. Near a
+  transition, photo brightness biases the winning surface and its relief. The vote softens with
+  distance. Relief still samples only the dominant material per projection. A directional grain
+  and patches of dried straw break up meadows. The dense grass mesh remains High only.
+- `trailMargins` stores signed path offset, local concavity and a mask for damp soil at trunks.
+  The shader draws pale wheel lines, a rough crown, darker hollows and rubber on stone. A seeded
+  repeating texture adds hardwood leaves or conifer needles, cones, sticks and exposed wood.
+  The wood is a surface pattern. Individual roots do not trace back to particular trees.
+- Bedding, joint shadows and lichen vary over outcrops. Sandstone also gets cross beds, varnish,
+  weathering pits and pale deposits in depressions. These are shading effects. Distant sheets
+  vary their tint with existing samples. The original weather, tracks and rut overlays remain.
+  Up to two new close reads (woodland litter and fine grit). Grit fades out by 9 m and requires
+  `uFine`. No additional reads on Low or the far sheet.
+
+### Verification against main at a3181755
+
+From `client/games/rig-hero/`, run `node tests/rock-profile.mjs t6,t9,t34,t38,t3`. Rays on a sloped
+plane across all 32 profiles found a maximum error of 3.29 cm on a 3.25 m rock. On baked terrain,
+1,630,260 triangle centres within 70% radius were checked against individual rock profiles plus
+ground and cuts. Worst error 4.92 cm. This samples the surface and does not bound every possible
+contact during movement or rut deformation.
+The full runs used `node tests/perf.mjs t34,t9,t6,t38,k6 medium 393 852 3` and its Low equivalent.
+Each pair reads main → branch. Both ran concurrently in headless Chromium 158 with SwiftShader,
+three logical CPUs apiece, while other browser checks were active. This machine has no phone GPU.
+The times vary substantially even for unchanged code. No physical iPhone or iPad was tested.
+
+**Medium, full run during development.** The first three scenes loaded before the final shader
+shortcut. The follow-up below measures the final trail code. Paved k6 uses the same rendering path
+on both versions.
+
+| Trail | Calls | Triangles | drawMed (ms) | Draw change | tickMed (ms) |
+|---|---:|---:|---:|---:|---:|
+| t34 | 244 → 240 | 1,030,253 → 1,077,923 | 17,730.4 → 18,162.9 | +2.4% | 19.5 → 36.1 |
+| t9 | 390 → 385 | 2,064,098 → 2,075,982 | 28,788.7 → 31,295.3 | +8.7% | 55 → 24.9 |
+| t6 | 430 → 428 | 1,760,291 → 1,825,411 | 25,623.5 → 25,433.4 | -0.7% | 35 → 58.6 |
+| t38 | 382 → 386 | 2,127,226 → 2,147,418 | 12,958.6 → 12,138 | -6.3% | 16 → 19.8 |
+| k6 | 416 → 416 | 1,855,902 → 1,855,902 | 8,550.5 → 9,094.5 | +6.4% | 12.9 → 14 |
+
+**Low, full run.** Every call and triangle count matches. Wall-clock parity was not demonstrated.
+The separate `node tests/perf.mjs t34,t9 low 393 852 3` check repeated the same counts.
+Its draw and tick medians in ms were 456.2 and 3.1 on t34, 753.8 and 6.4 on t9.
+
+| Trail | Calls | Triangles | drawMed (ms) | Draw change | tickMed (ms) |
+|---|---:|---:|---:|---:|---:|
+| t34 | 121 → 121 | 342,853 → 342,853 | 929.1 → 818 | -12.0% | 3.7 → 8.7 |
+| t9 | 160 → 160 | 467,447 → 467,447 | 884.6 → 1,041 | +17.7% | 4.5 → 7.1 |
+| t6 | 134 → 134 | 385,494 → 385,494 | 796.6 → 849.8 | +6.7% | 4.7 → 11.2 |
+| t38 | 132 → 132 | 424,679 → 424,679 | 755.8 → 736.5 | -2.6% | 5.1 → 3.6 |
+| k6 | 194 → 194 | 519,241 → 519,241 | 1,213.3 → 886.5 | -26.9% | 5.8 → 9.7 |
+
+**Medium, final trail comparison.** After the first run, the shader skips height competition on
+uniform ground and skips litter outside dirt. Static instanced scenery retains its identity transform.
+This paired run used `PARTS=0 node tests/perf.mjs t9,t38,t34,t6 medium 393 852 3` without CPU pinning.
+It includes real drawing and pixel readback, omitting only the post-measurement breakdown by scene
+object. Compare within a pair, not across runs.
+
+| Trail | Calls | Triangles | drawMed (ms) | Draw change | tickMed (ms) |
+|---|---:|---:|---:|---:|---:|
+| t9 | 390 → 385 | 2,064,098 → 2,075,982 | 5,915.8 → 6,363.3 | +7.6% | 10.2 → 7.6 |
+| t38 | 382 → 386 | 2,127,226 → 2,147,418 | 5,767.2 → 5,583.1 | -3.2% | 10.2 → 10.8 |
+| t34 | 244 → 240 | 1,030,253 → 1,077,923 | 2,673.8 → 2,535.1 | -5.2% | 7.9 → 6.3 |
+| t6 | 430 → 428 | 1,760,291 → 1,825,411 | 3,279.1 → 3,207 | -2.2% | 8.4 → 8.8 |
+
+The call and triangle limits passed. The timing limits did not consistently pass. In particular,
+t9 exceeded +5% draw time and tick time rose by 0.6 ms on t38 and 0.4 ms on t6 in the final pair. The same test on the unchanged
+paved path also varied beyond the target. These are measurements of this host, not phone frame rates.
+
+- `tests/trees.mjs`, `trail-trees.mjs`, `wheels-ground.mjs`, `pace.mjs`, `stands-on.mjs`, `night.mjs`
+  and `hud-overlap.mjs` passed (13,312 HUD layouts). The night test needed the existing shared Wrangler
+  image restored to the local checkout. No asset was changed.
+- `tests/obstacles.mjs` needs an ID. Passed t34, t9, t6 and t38. On t3, 15/16 held. Otter Stairs
+  failed the 15% taller case exactly as on main, with identical output. No grades were edited.
+- Inspected 48 PNGs using `tests/shot.mjs` in a 1280 × 720 touch context, before and after, with
+  chase, 1.5 m and 40 m views. Locations in metres were t6 at 86 and 5651 (Juniper Rock Pile),
+  t9 at 70, t38 at 384, t3 at 408 and t34 at 1240 (rock climb) and 8100 (sand). Additional chase
+  pairs covered t38 rain, t9 snow and t6 night. These were captured during development, before the
+  last static transform optimization. The route guide stays visible. Weather overlays and lighting
+  remain active. The far ground still relies on coarse source data and cannot show individual joints
+  at the horizon.
