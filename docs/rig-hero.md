@@ -4138,3 +4138,23 @@ paved path also varied beyond the target. These are measurements of this host, n
   last static transform optimization. The route guide stays visible. Weather overlays and lighting
   remain active. The far ground still relies on coarse source data and cannot show individual joints
   at the horizon.
+
+## Creeping through soft ground (`CREEP` in `js/coach.js`; hourly run 75, 2026-12-27)
+
+On street pressure most heavy rigs plough through sand, mud and snow at 1 to 4 mph with the gas held flat (Hummer EV in sand 1.2 mph; aired down, 99). That is what
+airing down is for, but the hint that says so only came to a rig standing still, and a creeping one is never quite still. Now 2.5 s of digging below 5 mph with the gas down brings the
+hint as well: only the ones that take a tap and keep the rig moving (4 high, the terrain mode, air). The convoy rig has had its own way out since run 45 and is as it was.
+
+The player of `tests/coach.mjs` (does only what the hints say), stock equipment, first 3 km:
+
+| average mph, before to after | t17 | t18 | t31 | t25 |
+|---|---|---|---|---|
+| Hummer EV | 4.9 to 6.7 | 5.6 to 7.6 | 6.6 to 8.6 | 6.1 to 6.8 |
+| Wrangler | 8.1 to 9.1 | 9.1 to 9.3 | 10.0, same | 6.9 to 7.4 |
+| F-150 Raptor R | 6.3 to 7.6 | 9.3 to 9.4 | 10.1, same | 7.5 to 7.7 |
+| Tacoma TRD Pro | 6.5 to 7.9 | 8.3 to 8.4 | 8.2 to 9.0 | 6.0 to 6.3 |
+| G-Class | 7.1 to 7.9 | 8.4 to 8.1 | 8.8 to 8.6 | 6.1 to 6.0 |
+| Willys | 8.2 to 8.3 | 7.8 to 8.0 | 8.9, same | 5.3, same |
+
+Physics untouched. Looked at first and found sound: a swerve of one lane and back, and full braking in a bend, in 17 rigs at 35 to 70 mph on pavement, dirt and gravel
+(tail out 12 degrees at most in the swerve, nobody on two wheels).

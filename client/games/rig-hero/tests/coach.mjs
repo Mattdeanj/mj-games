@@ -52,7 +52,20 @@ export function play(w, rig, from, to) {
   }
   st.t = t; st.s = s; return st;
 }
+// Creeping on soft ground with the gas flat is not quite stuck, but it needs the same words: a Hummer EV on street pressure in sand.
+async function creeps() {
+  const w = await loadWorld("t17"); w.restore(); const flat = Object.assign(Object.create(w), { surface: () => 2, ground: () => 0, height: () => 0, waterDepth: () => 0, feats: [], rocks: [], hasRocks: false, normal: (x, z, o) => { o[0] = 0; o[1] = 1; o[2] = 0; return o; } });
+  const v = makeRig(flat, "gmc-hummer-ev", [], 0), coach = new Coach(), said = []; v.place(0, 0, 0); v.setTC("4H"); let cool = 0;
+  for (let t = 0; t < 40; t += DT) {
+    v.step(DT, { drive: 1, brake: 0, steer: 0, reverse: false, handbrake: false }); coach.watch(DT, v, 1, false); cool -= DT;
+    const a = cool <= 0 && coach.next(v, { drive: 1, has: () => false, boards: 0, past: "" }); if (!a) continue;
+    said.push(a.do); cool = 4; if (a.do === "air") v.pressure = Math.min(2, v.pressure + 1); else if (a.do.startsWith("mode-")) v.mode = a.do.slice(5);
+  }
+  console.log(`creeping in sand: told ${said.join(", ") || "nothing"}; ${(v.fwdSpeed / 0.447).toFixed(0)} mph after 40 s`);
+  if (!said.includes("air") || v.fwdSpeed < 8) { console.log("FAIL a rig that creeps through sand should be told to air down, and get going"); process.exit(1); }
+}
 if (process.argv[1] === new URL(import.meta.url).pathname) {
+  await creeps();
   const rig = process.argv[2] || "jeep-wrangler-jl", ids = (process.argv[3] || fs.readdirSync(path.join(ROOT, "data")).filter(f => /^t\d+$/.test(f)).join()).split(","), sum = { places: 0, solved: 0, past: 0, over: 0, time: 0, obs: 0 }, plain = [];
   for (const id of ids) {
     const w = await loadWorld(id), r = play(w, rig, 0, w.length - 15), inOb = q => w.obstacles.find(ob => q > ob.s0 - 8 && q < ob.s1 + 4);

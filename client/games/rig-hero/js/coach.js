@@ -2,14 +2,19 @@
 // Kept apart from the game so tests/coach.mjs can do exactly what it says and count the places where that works.
 import { MODES, SURFACES, SAND, MUD, SNOW } from "./surfaces.js";
 
+// Creeping: the gas down on sand, mud or snow, the tyres digging, and slower than this (m/s) for this long (s). It is never quite stuck,
+// so nothing was said, and on street pressure a heavy rig went on at 1 to 4 mph for as long as the sand lasted.
+const CREEP = 2.2, CREEP_FOR = 2.5, CREEP_SAYS = /^(4H|mode-|air)/;      // and what is called then: only what takes a tap and keeps the rig moving
 const TRIES = 3;      // other lines to try before the coach calls it: of 169 places a rig got out of, 152 took no more
 
 export class Coach {
-  constructor(rests = true) { this.rests = rests; this.stuckT = 0; this.slowT = 0; this.said = []; this.at = null; this.from = null; }
+  constructor(rests = true) { this.rests = rests; this.stuckT = 0; this.slowT = 0; this.creepT = 0; this.said = []; this.at = null; this.from = null; }
   // Watches the pedal and the rig. Stuck is standing still with the pedal down, or rocking and slewing about on one spot.
   watch(dt, v, drive, busy, s) {
     const on = Math.abs(drive) > 0.35 && !busy, x = v.p[0], z = v.p[2];
     this.stuckT = on && Math.abs(v.fwdSpeed) < 0.35 ? this.stuckT + dt : Math.max(0, this.stuckT - dt * 2);
+    const digs = this.rests && on && drive > 0.6 && v.fwdSpeed < CREEP && v.wheels.filter(w => w.contact && (w.surf === SAND || w.surf === MUD || w.surf === SNOW)).length >= 2 && v.wheels.some(w => w.spin > 1.2 || w.sink + (w.rut || 0) > 0.12);
+    this.creepT = digs ? this.creepT + dt : Math.max(0, this.creepT - dt * 2);
     if (!this.from || Math.hypot(x - this.from[0], z - this.from[1]) > 1.5) { this.from = [x, z]; this.slowT = 0; } else if (on) this.slowT += dt; else if (this.rests && !busy && Math.abs(drive) < 0.05) this.slowT = Math.max(0, this.slowT - dt);      // (off the pedal it winds down: a rig parked and revved now and then is not stuck. Not for the convoy rig: it stops to wait for you in the middle of being stuck, and was left behind twice as often)
     // A new place, 8 m on: nothing has been tried here yet. With s (metres along the trail) backing up for another go is not a
     // new place: it used to be, so the same things were called again and again. Being set down somewhere else is.
@@ -17,13 +22,15 @@ export class Coach {
     this.s = s;
   }
   get stuck() { return Math.max(this.stuckT, this.slowT - 5); }
+  get creeping() { return this.creepT > CREEP_FOR; }
   // Everything has been tried at this spot and it still will not go: Back to trail then sets the rig down past it at once.
   get beaten() { return this.said.indexOf("past") >= 0; }
   // The next thing to call, or null. c: { drive, has: gear id -> true if fitted, boards: how many lie on the ground,
   // past: what the key that sets the rig back on the trail is called, where that can set it down past the spot }
   next(v, c) {
-    if (this.stuck < 1.2) return null;
+    const creep = this.stuck < 1.2; if (creep && !this.creeping) return null;
     let a = advise(v, { drive: c.drive, has: c.has, boards: c.boards, stuckT: this.stuck, tried: id => this.said.filter(x => x === id).length });
+    if (creep) return a && CREEP_SAYS.test(a.do) ? a : null;      // (not noted as tried: it is on its way)
     // the last resort, another line, has failed TRIES times: say so rather than call it for ever
     if (a && a.do === "line" && c.past && this.said.filter(x => x === "line").length >= TRIES) a = { do: "past", text: (c.has("winch") ? "Nothing left to try here. " : "Beaten here without a winch. ") + c.past + "% sets you down just past it.", key: "⌫" };
     if (a) { if (!this.at) this.at = [v.p[0], v.p[2], this.s]; this.said.push(a.do); }

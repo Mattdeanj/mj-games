@@ -420,7 +420,7 @@ export class Game {
     const touch = this.hud.root.classList.contains("touch"), K = k => touch ? "" : " (" + k + ")";
     let msg = "";
     if (v.upY < 0.25 && v.speed < 1 && !v.man) msg = "The rig is on its side. " + (this.arena ? "Flip upright" : "Back to trail") + K("⌫") + " sets it upright.";
-    else if (this.coach.stuck > 1.2) {
+    else if (this.coach.stuck > 1.2 || this.coach.creeping) {
       const a = this.coach.next(v, { drive: inp.drive, has: id => this.gear.has(id) && (this.uses[id] === undefined || this.uses[id] > 0), boards: this.world.boards.length, past: this._canPast() ? (this.uses["tow-strap"] > 0 ? "Tow to trail" : "Back to trail") : "" });
       if (a) msg = a.text.replace("%", a.key ? K(a.key) : "");
     } else if (this.bends && off < 5 && v.fwdSpeed > 0.5) {
