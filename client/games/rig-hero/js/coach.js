@@ -40,7 +40,7 @@ export function advise(v, c) {
   const on = k => W.filter(w => w.contact && w.surf === k).length, soft = on(SAND) + on(MUD) + on(SNOW) >= 2;
   const under = soft ? [SAND, MUD, SNOW].find(k => on(k) >= 2) : undefined, want = under === undefined ? null : MODES.find(m => m.matches.indexOf(SURFACES[under].terrain) >= 0);
   if (v.tc === "2H" && kit.ranges.indexOf("4H") >= 0) return say("4H", "Rear wheels only won't do it. Shift to 4H%.", "2");
-  if (W.filter(w => w.clog > 0.7).length >= 2 && !spinning) return say("burst", "Mud has packed the tread. A burst of wheelspin throws it clear.");
+  if (W.filter(w => w.clog > 0.7).length >= 2 && !spinning && c.tried("burst") < 2) return say("burst", "Mud has packed the tread. A burst of wheelspin throws it clear.");
   if (soft && (spinning || sunk) && want && v.mode !== want.id && kit.modes) return say("mode-" + want.id, "Digging in. Pick terrain mode " + want.name + "% to hold the wheelspin.", "M");
   if (soft && v.pressure < 2) return say("air", "Soft ground. Air the tyres down% so they float instead of digging.", "T");
   if (sunk && c.has("traction-boards") && !c.boards && c.tried("boards") < 1) return say("boards", "Dug in. Ease off and lay the traction boards%.", "V");
