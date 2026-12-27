@@ -3975,3 +3975,62 @@ The three steepest 30 m descents of each of the 23 trails, eight rigs, nine seco
 What is left is a natural 3 m ledge on t17 at 2,248 m and a switchback on t9 at 11,416 m taken too fast. Other places where the driven line leans over 25 degrees for a metre or two (t36, t37, t8, t3, t38) are boulders, left as they are.
 
 Checks: 30 (the usual, plus shelves, convoy and obstacles on t9), and `tests/wheels-ground.mjs` has the Willys and the Jimny rolling down 24 degrees (the Willys reached 32 mph before, 6 now).
+
+## Steering down a hill in low range (`EB_*` in `js/physics.js`; hourly run 71, 2026-12-27)
+
+A computer driver took four rigs down every trail end to end. The widest, the F-150 Raptor R, left the plain road 43 times in over 200 km, 32 of them on Black Bear Pass (t9), at 7 mph with the wheel at full lock.
+Off the gas in low range, engine braking could use every bit of the tires' grip, and it left some to steer with only once a turn had been held for a while. Down a hill the rig went straight on until then.
+
+Now a turned wheel gets its share at once. It counts above a jog (`EB_JOG`, 3.6 to 5 mph), down a slope (`EB_DOWN`) and while all four wheels are pressed down (`EB_FIRM`).
+
+| Off the plain road, t9 from 5 km to the end | before | after |
+| --- | --- | --- |
+| Wrangler at 12 mph | 23 | 13 |
+| Wrangler at 7 mph | 61 | 19 |
+| F-150 Raptor R at 7 mph | 62 | 18 |
+| Jimny at 7 mph | 14 | 9 |
+
+| Full lock for 2.5 s from 8 mph, 4L, off the gas, gravel: degrees turned | 8 degree slope | 12 | 14 | 16 |
+| --- | --- | --- | --- | --- |
+| Wrangler | 21 to 23 | 9 to 20 | -1 to 18 | -8 to 14 |
+| F-150 Raptor R | 17 to 19 | 9 to 20 | 2 to 20 | -2 to 20 |
+
+The first version had no slope or wheel load condition. It turned better still (31 degrees on 16) but moved seven obstacle ratings. Only above 5 mph kept the ratings and lost the gain (54 off, not 19).
+**Hell's Gate (t34) is close to a coin flip** for a locked Wrangler on 35s: over 28 starting lines it got through 15 times before and 14 after, so its rating of 3 rests on which three lines the test takes. Left as it is.
+
+Checks: obstacles on all 23 trails (every grade holds), track, road-grip, mechanics, all-trails t34, race, stock, tuning, release, playground, smooth-road, terrain-modes, hairpins, gears, reverse, jumps, recovery-jobs, arena, city-race,
+city-convoy, convoy, fly, brake-line, syntax, types, and a new line in `tests/wheels-ground.mjs` (full lock down 14 degrees).
+
+## The Grave Digger on a paved road (`WIDE_MS_REAR`, `WIDE_BACK` in `js/physics.js`; hourly run 72, 2026-12-27)
+
+A careless driver (the one from "Running wide") took 34 rigs over seven places. On pavement most hold the road; the Grave Digger left it again and again. Its rear wheels let go of the steering at 22 mph, above that it corners
+like any tall rig (0.6 g), and the help for a rig running wide had been left off it because it needs those wheels lower down. On pavement it now has that help, above 22 mph (all of it from 27). Loose ground and the arena are as they were.
+When the wheel is let go its engine comes back over 0.6 s: 1,450 hp at once swung it 3.5 degrees a second the other way (`tests/release.mjs`).
+
+| Grave Digger, aids On | before | after |
+| --- | --- | --- |
+| Off the road by 4 m or more, or rolled: 15 drives of 2 minutes on k7, k6, k1, k5, k2 | 79 | 23 |
+| Rolled | 5 | 1 |
+| Average speed | 47 mph | 42 mph |
+
+Tried and dropped: the same on dirt. It went off t38 and t10 as often as before; the truck is wider than those trails.
+Also seen: the dune buggy rolled twice in ten of these drives, the K5 and Hitch run off now and then.
+
+Checks: track (new line: full lock and full gas from 45 mph), release, arena, playground, road-grip, jumps, hairpins, race, city-convoy, mechanics, obstacles and all-trails on t34, syntax, types.
+
+## A dip in a bend (`LAND_AFTER`, `AERO_ZETA` in `js/physics.js`; hourly run 74, 2026-12-27)
+
+Where the road drops away for a moment (a crest, a dip, a broken edge), low cars on stiff springs pattered: down, up, down, four or five times, and ran
+wide while they did. Run 44 had taken the bounce out of landings, but only after 0.45 s in the air, and a 12 cm drop is over in 0.1 s. Any flight of
+0.06 s or more now counts. The springs that carry a winged car's downforce were also half as damped as they needed to be: `AERO_ZETA` 0.5 to 1.
+
+| 60 mph, half the wheel held, road drops 12 cm | hops after touching down | cornering lost |
+|---|---|---|
+| 911 GT3 RS | 4 to 1 | 1.05 to 0.39 s |
+| Supra | 2 to 2 | 0.88 to 0.45 s |
+| Corvette ZR1X | 4 to 1 | 0.90 to 0.40 s |
+| Red Bull RB1 | 5 to 1 | 1.66 to 0.37 s |
+
+"Cornering lost" adds up how far the bend fell short of what it was before the drop. Trail rigs already took this in one bounce and are
+the same to within 0.1 s. Ordinary laps of k1, k6 and k7 are the same too: smooth roads hardly ever throw a car. 0.03 s was tried first: the Corvette on gravel
+then took 1.17 s to straighten when the wheel was let go (0.53 s before and now), found by `tests/release.mjs`. `tests/jumps.mjs` guards the hops.

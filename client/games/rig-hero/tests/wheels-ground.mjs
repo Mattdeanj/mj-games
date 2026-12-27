@@ -4,7 +4,7 @@
 import { Vehicle, GEAR_LOAD } from "../js/physics.js";
 import { World } from "../js/world.js";
 import { RIG } from "../js/rigs.js";
-import { DIRT, ROCK, SAND, MUD, SNOW } from "../js/surfaces.js";
+import { DIRT, ROCK, SAND, MUD, SNOW, GRAVEL } from "../js/surfaces.js";
 
 // Made-up ground with the real World's ruts, loose rocks and water (its own code, borrowed).
 const P = World.prototype;
@@ -111,6 +111,10 @@ function check(name, ok, detail) { console.log((ok ? "ok   " : "FAIL ") + name +
   const hill = world((x, z) => 0.45 * z, ROCK), coast = id => { const v = rigOn(hill, id, [], "4H", [0, 0, 0]); let stall = 0; go(v, 7, IN(0), () => { for (const e of v.events) if (e.type === "stall") stall++; v.events.length = 0; }); return { stall, mph: v.speed / 0.447 }; };
   const jim = coast("suzuki-jimny"), wil = coast("willys-mb");
   check("feet off down a 24 degree hill in high range, a stick shift's engine holds it back", !jim.stall && !wil.stall && jim.mph > 1 && jim.mph < 16 && wil.mph < 16, `Jimny ${jim.mph.toFixed(0)} mph after 7 s, Willys ${wil.mph.toFixed(0)}`);
+  // ... and in low range, off the gas at 8 mph, the wheel still turns the rig: engine braking used to take all the grip
+  const swing = id => { const g = Math.tan(14 / 57.3), v = rigOn(world((x, z) => z * g, GRAVEL), id, [], "4L"); v.v[2] = -3.5 * Math.cos(14 / 57.3); v.v[1] = -3.5 * Math.sin(14 / 57.3); v.wheels.forEach(q => { q.w = 3.5 / 0.4; }); const h = v.heading(); go(v, 2.5, t => IN(0, 0, Math.min(1, t * 5))); const d = v.heading() - h; return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) * 57.3; };
+  const sj = swing("jeep-wrangler-jl"), sr = swing("ford-f150-raptor-r");
+  check("off the gas in low range down a 14 degree hill, full lock still turns the rig", sj > 12 && sr > 12, `in 2.5 s: Wrangler ${sj.toFixed(0)} degrees, Raptor R ${sr.toFixed(0)}`);
   // 3,700 m up (the top of Black Bear Pass is 3,900)
   const high = { meta: { elevMin: 3000 } }, up = (id, gear = []) => { const v = rigOn(world(() => 3700, ROCK, high), id, gear, "4H", [0, 0, 0]); return v.altK; };
   const na = up("jeep-wrangler-jl"), turbo = up("ford-bronco"), carb = up("willys-mb"), el = up("rivian-r1t"), sea = rigOn(world(() => 0, ROCK, { meta: { elevMin: 0 } }), "jeep-wrangler-jl").altK;

@@ -212,7 +212,7 @@ export class Vehicle {
     // --- the rig card
     this.tc = this.kit.ranges.indexOf("4H") >= 0 && !rearDrive(rig) ? "4H" : this.kit.ranges.indexOf("2H") >= 0 ? "2H" : this.kit.ranges[0];      // a rig built with rear-wheel drive starts in 2H (the lever, where it has one, still gives it 4H and 4L)
      this.frontLock = false; this.rearLock = false; this.sway = false; this.mode = "auto"; this.pressure = 0;
-    this.crawl = false; this.crawlSpeed = 0; this.crawlI = 0; this.turnAssist = false; this.pivotK = 0; this.pivotT = 0; this.heldT = 0; this.heldS = 0; this.held = 0; this.wideT = 0; this.wideS = 0; this.wideK = 0; this.wideB = 0; this.wideV = 0; this.wideOwn = false;      // trail control: on/off, speed step (0 low, 1 medium, 2 high), its integrator
+    this.crawl = false; this.crawlSpeed = 0; this.crawlI = 0; this.turnAssist = false; this.pivotK = 0; this.pivotT = 0; this.heldT = 0; this.heldS = 0; this.held = 0; this.wideT = 0; this.wideS = 0; this.wideK = 0; this.wideB = 0; this.wideV = 0; this.wideE = 0; this.wideOwn = false;      // trail control: on/off, speed step (0 low, 1 medium, 2 high), its integrator
     // --- the rest
     this.damage = 0; this.events = [];
     this.winch = null;                           // { ax, ay, az, len, pull: bool, tension }
@@ -617,8 +617,13 @@ export class Vehicle {
       let Fi = (vIdle - along) * this.mass * (tcLow ? 1.6 + EB_GAIN * Math.min(1, down * 4) : 1.6) - gearDir * this.mass * G * ff;
       // Held in a turn, it leaves the tyres some grip to turn with. In low range the engine alone could use all of it: down a
       // steep hairpin, with the pedal dabbed, the front tyres slid straight on at full lock.
-      let lim = 0; for (const wh of W) if (wh.contact) lim += wh.mu * wh.N;
-      const hold = most + (Math.min(most, Math.max(this.mass * G * ff * 1.1, lim * (1 - EB_TURN))) - most) * this.held;
+      let lim = 0, least = Infinity; for (const wh of W) { if (wh.contact) lim += wh.mu * wh.N; least = Math.min(least, wh.contact ? wh.N : 0); }
+      // From a jog that goes for any turn of the wheel, at once: let off the gas at 8 mph in low range down a hill and the engine
+      // took every bit of grip the tyres had, so for a second and a half the rig went straight on, whatever the wheel did.
+      // Only down a hill and with all four wheels pressed down: with one light, on an obstacle, the engine keeps its whole hold.
+      const turn = Math.max(0, Math.min(1, (Math.abs(this.steerIn) - EB_WHEEL[0]) / EB_WHEEL[1])) * Math.max(0, Math.min(1, (Math.abs(fwd) - EB_JOG[0]) / EB_JOG[1])) * Math.max(0, Math.min(1, (down - EB_DOWN[0]) / EB_DOWN[1]))
+        * Math.max(0, Math.min(1, (least * 4 / (this.mass * G) - EB_FIRM[0]) / EB_FIRM[1]));
+      const hold = most + (Math.min(most, Math.max(this.mass * G * ff * 1.1, lim * (1 - EB_TURN))) - most) * Math.max(this.held, turn);
       if (gearDir > 0) Fi = Math.max(-hold, Math.min(creep, Fi)); else Fi = Math.max(-creep, Math.min(hold, Fi));
       if (thr < 0.02) Fd = Fi; else if (Fi * dir > Math.abs(Fd)) Fd = Fi;
     }
@@ -678,18 +683,19 @@ export class Vehicle {
     // speed the engine adds opens the circle. Stability control takes the speed the rig had when the wheel got there, lets it
     // gain nothing on that, and from WIDE_T on brings it down by WIDE_DEC, with the engine first and then a little brake (`wideB`).
     // Only above the pace obstacles are taken at (WIDE_MS, 11 to 15 mph: at 18 mph on dirt the gas leaves the front tyres so little that a rig goes straight on; on pavement WIDE_MS_ROAD), only with the gas down, not for a flick, and not while the tail is out: that is the driver's slide.
-    // Aids On only. Not with wings doing the holding (there speed is what turns the car), nor with rear wheels that steer more the slower it goes.
-    { const st = input.steer, side = Math.sign(st); this.wideK = 0; this.wideB = 0; let hardN = 0; for (const wh of W) if (wh.contact && wh.surf === ASPHALT) hardN++;
-      const hard = hardN >= 2 ? 1 : 0, ms = hard ? WIDE_MS_ROAD : WIDE_MS;
+    // Aids On only. Not with wings doing the holding (there speed is what turns the car), nor on loose ground with rear wheels that steer more the slower it goes (the Grave Digger); on pavement that rig gets it above the speed those wheels let go at (WIDE_MS_REAR).
+    { const st = input.steer, side = Math.sign(st); this.wideK = 0; this.wideB = 0; this.wideE = Math.max(0, this.wideE - h / WIDE_BACK); let hardN = 0; for (const wh of W) if (wh.contact && wh.surf === ASPHALT) hardN++;
+      const hard = hardN >= 2 ? 1 : 0, ms = !hard ? WIDE_MS : this.rearOn ? WIDE_MS_REAR : WIDE_MS_ROAD;
       // on loose ground tyres that are pulling have that much less to steer with, so the same foot gives less as the wheel goes over (LOOSE_GAS)
       if (hardN < 2 && aidMode === 0 && !go && !this.burn && !this.rig.pod && !this.wideOwn) T *= 1 - LOOSE_GAS[0] * Math.max(0, Math.min(1, (fwd - ms[0]) / (ms[1] - ms[0]))) * Math.max(0, Math.min(1, (Math.abs(st) - LOOSE_GAS[1]) / LOOSE_GAS[2]));
       if (Math.abs(st) < WIDE_AT || side !== this.wideS || input.handbrake || brake > 0.05 || fwd < ms[0]) { this.wideT = 0; this.wideS = side; this.wideV = fwd; }
       else { this.wideT += h; this.wideV = Math.min(this.wideV, Math.max(fwd, this.wideV - 1)) - (this.wideT > WIDE_T[hard] ? WIDE_DEC[hard] * h : 0);
-        if (aidMode === 0 && !this.wideOwn && !go && !this.burn && !this.rig.pod && !this.rearOn && thr > 0.05) {
+        if (aidMode === 0 && !this.wideOwn && !go && !this.burn && !this.rig.pod && (hard || !this.rearOn) && thr > 0.05) {
           const tail = Math.abs(Math.atan2(v[0] * rx + v[1] * ry + v[2] * rz, fwd)), over = fwd - this.wideV,
             k = Math.max(0, Math.min(1, (this.wideT - 0.15) / 0.2)) * Math.min(1, (fwd - ms[0]) / (ms[1] - ms[0])) * Math.max(0, Math.min(1, 2 - tail / WIDE_TAIL)) * Math.max(0, Math.min(1, (WIDE_AERO[1] - Math.max(W[0].muNow || 1, W[1].muNow || 1)) / (WIDE_AERO[1] - WIDE_AERO[0])));
           this.wideK = k * Math.max(0, Math.min(1, over / 0.4)); this.wideB = k * WIDE_BRAKE[hard] * Math.max(0, Math.min(1, (over - 0.4) / 0.8));
-          T *= 1 - this.wideK; if (this.wideK > 0.3) this.esc = Math.max(this.esc, 0.1); } } }
+          this.wideE = Math.max(this.wideE, this.wideK); T *= 1 - this.wideK; if (this.wideK > 0.3) this.esc = Math.max(this.esc, 0.1); } } if (this.rearOn) T *= 1 - Math.max(0, this.wideE - this.wideK);      // (1,450 hp come back over WIDE_BACK when the wheel is let go: at once, they swung the truck the other way)
+    }
     // roll mitigation: as the inside tyres go light the outside ones give up some side grip, so on its own tyres a rig
     // slides wide before it trips over them (a slope, a ledge or a rut can still put it on its side)
     let guard = 1;
@@ -1268,8 +1274,9 @@ export class Vehicle {
 // handle like pavement", "going straight should not be as hard as it is").
 const AIR_AFTER = 0.1, AIR_FROM = 8, AIR_GAS = 0.07, AIR_BRAKE = 0.2, AIR_RATE = 0.6, AIR_TRIM = 1.2;   // in the air: after how long (s) and from what speed (m/s) the nose is trimmed, what the pedals ask of it (rad), how fast it turns (rad/s) and how hard that is asked for (rad/s²)
 // Landings: a rig that was in the air this long (s), and is moving faster than AIR_FROM, is "spent" for LAND_FOR (s): what pushes it back up on the way out is cut by
-// these shares, at the bump stops, the tyres and the frame, so a jump ends in one thump and not a string of bounces.
-const LAND_AFTER = 0.45, LAND_FOR = 1.2, LAND_STOP = 1, LAND_TYRE = 0.7, LAND_BODY = 0.8;
+// these shares, at the bump stops, the tyres and the frame, so a jump ends in one thump and not a string of bounces. (LAND_AFTER was 0.45: a dip in a bend
+// is over in 0.1 s, and low cars pattered across the road after one. Under 0.06 a rig skipping on gravel counts, and the Corvette is slow to straighten.)
+const LAND_AFTER = 0.06, LAND_FOR = 1.2, LAND_STOP = 1, LAND_TYRE = 0.7, LAND_BODY = 0.8;
 const DAMP_KNEE = 0.55, DAMP_KNEE_REB = 0.9, DAMP_BLOW = 0.25;   // damper: the wheel speed (m/s) where it blows off in bump and in rebound, and the slope beyond
 const TYRE_GIVE = 0.14, TYRE_RATE = 1.6;   // the sidewall: how far it squashes past full travel (share of the tyre's radius) and how stiff it is (times the spring)
 const HIT_G = 2.3, HIT_SOFT = 0.8, HIT_PITCH = 0.6;      // road manners: load at one corner past HIT_G times its resting load is cut by HIT_SOFT at speed
@@ -1277,6 +1284,7 @@ const TYRE_SOAK = 0.025, TYRE_TAU = 0.04;   // the carcass at speed: how much qu
 const STOP_BACK = 0.4, STOP_BACK_AT = 0.6;   // share of its force the bump stop gives back on the way out, at speed and once the wheel is leaving it this fast (m/s); crawling it gives it all back
 const EB_MIN = 0.03, EB_REV = 4.2, EB_MAX = 0.2, EB_EV = 0.16;   // feet-off engine braking in high range, in g: the least, what the revs add (times revs squared over speed), the most, and an electric rig's regeneration
 const EB_TURN = 0.5;                      // share of the tyres' grip engine braking leaves free at full steering lock
+const EB_WHEEL = [0.1, 0.4], EB_JOG = [1.6, 0.6], EB_DOWN = [0.1, 0.08], EB_FIRM = [0.4, 0.2];   // ... and what it takes to count before the turn is held, each from, over how much more: the wheel's angle, the speed (m/s), the slope, the lightest wheel's load (share of an even one)
 const EB_LOW = 0.9, EB_HIGH = 0.55, EB_GAIN = 2.4;   // engine braking down a hill: the share of the slope's pull it cancels in low and in high range, and the extra hold on speed in low range
 const ABS_FROM = 1.2;                   // anti-lock brakes are fully in by this wheel speed, m/s
 const HOLD_SLOW = [0.4, 1.2];            // the brake's heading hold fades in between these speeds (m/s) below the other aids
@@ -1285,7 +1293,7 @@ const BUMP_STOP = 5;                     // past full travel the tyre and the bu
 const NORMAL_WIDE = 0.9;                 // how much wider (m) the ground slope is read under a tyre at speed
 // --- road, track and rally (all of it scaled by road speed, ROAD)
 const LOAD_SENS = 0.16, LOAD_EVEN = 0.05, LOAD_AERO = 0.75;   // grip lost per doubling of a tyre's load, what is given back all round, and how much of a wing's load the tyre was built for
-const AERO_GIVE = 0.012, AERO_ZETA = 0.5;                // how far a corner moves (m) before what carries its downforce lets go of it
+const AERO_GIVE = 0.012, AERO_ZETA = 1;                // how far a corner moves (m) before what carries its downforce lets go of it
 const STEER_G_MU = 1.1;                 // tyres with more grip than this get the lock to use it
 const TC_SPORT = [0.6, 2.2], ESC_SPORT = [0.22, 0.6, 0.35];   // Sport: extra torque allowed and the wheelspin (m/s) it settles at; stability control's slack (rad/s), its strength and its weave damping
 const LC_GRIP = 0.985, LC_END = 30;      // launch control: share of the tyres' grip it asks for, and the speed (m/s) it hands back at
@@ -1295,7 +1303,7 @@ const WET_ROAD = [0.22, 0.42], WET_PLANE = 0.15;   // grip a soaked road takes f
 const ROAD = [8, 14];                    // m/s: where the road, track and rally physics fades in (18 to 31 mph)
 const AIDS = 1;                          // 0 turns traction control, the braking share and roll mitigation off
 const MODE_SPIN = 1.5;                    // the most wheelspin (m/s of tread) a terrain mode allows on the soft ground it is made for
-const WIDE_AT = 0.85, WIDE_T = [0.8, 0.4], WIDE_DEC = [2.2, 3], WIDE_MS = [5, 6.5], WIDE_MS_ROAD = [6, 8];   // running wide: how far over the wheel is, seconds before the speed is brought down and how fast (m/s²; loose ground, pavement), and the speeds (m/s) it fades in between
+const WIDE_AT = 0.85, WIDE_T = [0.8, 0.4], WIDE_DEC = [2.2, 3], WIDE_MS = [5, 6.5], WIDE_MS_ROAD = [6, 8], WIDE_MS_REAR = [10, 12], WIDE_BACK = 0.6;   // running wide: how far over the wheel is, seconds before the speed is brought down and how fast (m/s²; loose ground, pavement), and the speeds (m/s) it fades in between
 const LOOSE_GAS = [0.35, 0.2, 0.4];      // off pavement above trail pace: the most of the engine's pull taken off for steering, the share of the wheel it starts at, and how much more of the wheel until it is all in
 const WIDE_BRAKE = [0.15, 0.3], WIDE_TAIL = 0.14, WIDE_AERO = [1.5, 1.9];     // the most brake it uses (loose ground, pavement), the tail angle (rad) that lets go of it, and the grip from wings that needs none of it
 const HELD = [0.4, 1];                // seconds at the stop before a turn counts as held, and until it counts in full
