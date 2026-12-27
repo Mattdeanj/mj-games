@@ -394,5 +394,17 @@
   "biome": "alpine",
   "elevMax": 4299,
   "approx": false
+ },
+ "k30": {
+  "id": "k30",
+  "length": 2581,
+  "gain": 90,
+  "lidar": 0,
+  "bytes": 1372316,
+  "lat": 35.02,
+  "lon": -110.3,
+  "biome": "slickrock",
+  "elevMax": 1590,
+  "approx": false
  }
 }

@@ -532,7 +532,8 @@ const MIX = {
   forest: [["oak", 0.5, 0.28, 1.35], ["spruce", 0.14, 0.26, 1.3], ["aspen", 0.1, 0.2, 1.3], ["bush", 0.22, 0, 1.3], ["snag", 0.04, 0.22, 1.1]],
   pine: [["pine", 0.55, 0.26, 1.05], ["palmetto", 0.3, 0, 1], ["oak", 0.15, 0.26, 1.1]],
   riviera: [["stonepine", 0.4, 0.28, 1], ["oak", 0.3, 0.28, 1.05], ["bush", 0.3, 0, 1.2]],      // a town by the Mediterranean (`paved.street`)
-  prairie: [["oak", 0.3, 0.28, 1.15], ["bush", 0.4, 0, 1.2], ["sage", 0.3, 0, 1.2]]
+  prairie: [["oak", 0.3, 0.28, 1.15], ["bush", 0.4, 0, 1.2], ["sage", 0.3, 0, 1.2]],
+  route66: [["sage", 0.4, 0, 1.1], ["saguaro", 0.13, 0.3, 1.15], ["pricklypear", 0.14, 0, 1.1], ["yucca", 0.13, 0, 1], ["rabbitbrush", 0.1, 0, 1], ["juniper", 0.07, 0.3, 0.9], ["snag", 0.03, 0.2, 0.6]]      // red rock with cactus (`meta.mix`, the town on Route 66)
 };
 // ground cover by what the ground is: how often a spot has something, and what [dirt, rock, sand, mud, snow, grass, gravel, creek bed]
 const COVER = [[0.22, "tuft", "stone"], [0.1, "stone", "stone"], [0.1, "tuft", "tuft"], [0, "reed", "tuft"], [0.03, "tuft", "stone"], [0.8, "tuft", "tuft"], [0.3, "stone", "tuft"], [0, "stone", "reed"], [0, "stone", "stone"]];
@@ -685,7 +686,7 @@ export class Forest {
     this.bare = bare; if (bare) this.matBare = bareMaterial();
     this.scene = scene; this.world = world; this.q = quality; this.tiles = new Map(); this.time = { value: 0 };
     this.mat = swayMaterial(0.0045, this.time); this.matLow = swayMaterial(0.06, this.time); this.depth = leafDepth();
-    this.geo = {}; this.mix = world.meta.paved && world.meta.paved.street ? MIX.riviera : MIX[world.meta.biome] || MIX.forest;
+    this.geo = {}; this.mix = world.meta.paved && world.meta.paved.street ? MIX.riviera : MIX[world.meta.mix] || MIX[world.meta.biome] || MIX.forest;
     this.spacing = { slickrock: 9, desert: 8, prairie: 9 }[world.meta.biome] || 6.5;
     const pal = PALETTES[world.meta.biome] || PALETTES.forest, g = pal.cls[GRASS];
     // grass the colour of this trail's grass; straw in dry country

@@ -1,13 +1,15 @@
 // The Playground from above: a Map key in the rig controls opens it, and a tap sets the rig down at that spot.
 // It looks and works like the city's map (js/city-map.js on the Salt Lake City branch): drag, pinch, tap, Q to open.
 // The picture is drawn once from the ground itself (surface type, shaded by slope), with every place named.
+// red rock country (the town on Route 66): the same nine surfaces, in its colours
+const RED = [[176, 124, 92], [214, 160, 126], [222, 170, 124], [92, 64, 46], [236, 240, 244], [150, 140, 92], [186, 150, 122], [128, 100, 78], [64, 64, 68]];
 const COL = [[124, 96, 66], [128, 124, 118], [214, 190, 132], [74, 56, 40], [236, 240, 244], [84, 128, 62], [150, 144, 132], [140, 132, 120], [58, 60, 64]];
-const BOX = [-540, -410, 470, 470];
+const BOX0 = [-540, -410, 470, 470];      // the Playground; another place gives its own (`meta.play.box`)
 export class PlayMap {
   constructor(game, play) {
-    this.game = game; this.play = play; this.open = false;
+    this.game = game; this.play = play; this.open = false; this.box = play.P.box || BOX0;
     const acts = game.app.hudEl.querySelector(".actions"); if (!acts) return;
-    const b = this.key = document.createElement("button"); b.className = "key"; b.type = "button"; b.title = "See the Playground from above. Tap a spot to be set down there."; b.textContent = "Map";
+    const b = this.key = document.createElement("button"); b.className = "key"; b.type = "button"; b.title = "See " + (play.P.town ? play.title : "the Playground") + " from above. Tap a spot to be set down there."; b.textContent = "Map";
     const k = document.createElement("kbd"); k.textContent = "Q"; b.append(k); b.onclick = () => this.toggle();
     acts.insertBefore(b, acts.querySelector(".acts-fold"));
     addEventListener("keydown", this._kd = e => { if (e.code === "KeyQ" && !e.repeat && !game.done) this.toggle(); else if (e.code === "Escape" && this.open) { e.stopPropagation(); this.toggle(); } }, true);
@@ -45,14 +47,14 @@ export class PlayMap {
   // The ground, drawn once at a pixel every 2 m: its surface colour, darker in the trees, lit from the north-west.
   _base() {
     if (this.base) return;
-    const w = this.game.world, [X0, Z0, X1, Z1] = BOX, S = 2, W = (X1 - X0) / S, H = (Z1 - Z0) / S, c = this.base = document.createElement("canvas"); c.width = W; c.height = H;
-    const x = c.getContext("2d"), im = x.createImageData(W, H), d = im.data, hgt = w._baseHeight || w.height.bind(w);
+    const w = this.game.world, [X0, Z0, X1, Z1] = this.box, S = (X1 - X0) * (Z1 - Z0) > 1.2e6 ? 4 : 2, W = (X1 - X0) / S, H = (Z1 - Z0) / S, c = this.base = document.createElement("canvas"); c.width = W; c.height = H;
+    const x = c.getContext("2d"), im = x.createImageData(W, H), d = im.data, hgt = w._baseHeight || w.height.bind(w), town = !!this.play.P.town, PAL = town ? RED : COL;
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
       const px = X0 + i * S, pz = Z0 + j * S, t = w.nearTile(px, pz), o = (j * W + i) * 4, h = w.height(px, pz);
-      let col = COL[5], veg = 0;
-      if (t) { const q = (Math.round(pz - t.tz * w.NS) * w.NN + Math.round(px - t.tx * w.NS)) * 3; col = COL[t.s[q]] || COL[5]; veg = t.s[q + 2] / 255; }
+      let col = PAL[town ? 0 : 5], veg = 0;
+      if (t) { const q = (Math.round(pz - t.tz * w.NS) * w.NN + Math.round(px - t.tx * w.NS)) * 3; col = PAL[t.s[q]] || PAL[5]; veg = t.s[q + 2] / 255; }
       let r = col[0], g = col[1], b = col[2];
-      if (veg > 0.5) { r = 46; g = 82; b = 48; }
+      if (veg > 0.5 && !town) { r = 46; g = 82; b = 48; }
       const sh = Math.max(0.55, Math.min(1.3, 1 + ((w.height(px + 3, pz + 3) - h) / 3) * 0.9));
       r *= sh; g *= sh; b *= sh;
       if (w.waterDepth(px, pz, h) > 0.05) { const k = Math.min(1, w.waterDepth(px, pz, h) / 2.5); r = 70 - 30 * k; g = 140 - 40 * k; b = 180 - 20 * k; }
@@ -64,7 +66,7 @@ export class PlayMap {
   _draw() {
     const c = this.canvas, P = this.play, r = c.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1), v = this.game.veh;
     if (c.width !== Math.round(r.width * dpr)) { c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr); }
-    const [X0, Z0, X1, Z1] = BOX, fit = Math.min(r.width / (X1 - X0), r.height / (Z1 - Z0)), k = this.k = fit * this.zoom;
+    const [X0, Z0, X1, Z1] = this.box, fit = Math.min(r.width / (X1 - X0), r.height / (Z1 - Z0)), k = this.k = fit * this.zoom;
     if (this.cx === null || this.zoom <= 1.001) { this.cx = (X0 + X1) / 2; this.cz = (Z0 + Z1) / 2; }
     this.cx = Math.max(X0, Math.min(X1, this.cx)); this.cz = Math.max(Z0, Math.min(Z1, this.cz));
     this.ox = r.width / 2 - this.cx * k; this.oz = r.height / 2 - this.cz * k;
@@ -88,11 +90,11 @@ export class PlayMap {
   // A tap on (or within a thumb of) a named place goes to its start, ready to be attempted; anywhere else sets the rig
   // down right there, facing the way it was. A tap on a tree or a rock is nudged to the nearest clear ground.
   _go(sx, sy) {
-    const g = this.game, w = g.world, P = this.play, [X0, Z0, X1, Z1] = BOX;
+    const g = this.game, w = g.world, P = this.play, [X0, Z0, X1, Z1] = this.box;
     let hit = null, hd = 22; for (const [a, b, s] of this.dots) { const d = Math.hypot(a - sx, b - sy); if (d < hd) { hd = d; hit = s; } }
     if (hit) { this.toggle(); P.goTo(P.spots.indexOf(hit)); return; }
     let x = (sx - this.ox) / this.k, z = (sy - this.oz) / this.k; if (x < X0 + 4 || x > X1 - 4 || z < Z0 + 4 || z > Z1 - 4) return;
-    const bad = (px, pz) => { const t = w.nearTile(px, pz); if (!t) return true; if (t.s[(Math.round(pz - t.tz * w.NS) * w.NN + Math.round(px - t.tx * w.NS)) * 3 + 2] > 100) return true; if (w.hasRocks && Math.abs(w.rockAt(px, pz)) > 0.3) return true; return P.solid.some(q => Math.hypot(q[0] - px, q[1] - pz) < q[2] + 2.5); };
+    const bad = (px, pz) => { const t = w.nearTile(px, pz); if (!t) return true; if (t.s[(Math.round(pz - t.tz * w.NS) * w.NN + Math.round(px - t.tx * w.NS)) * 3 + 2] > 100) return true; if (w.hasRocks && Math.abs(w.rockAt(px, pz)) > 0.3) return true; if (P.blocked && P.blocked(px, pz, 2.5)) return true; return P.solid.some(q => Math.hypot(q[0] - px, q[1] - pz) < q[2] + 2.5); };
     if (bad(x, z)) { let ok = false; for (let r = 4; r <= 60 && !ok; r += 4) for (let a = 0; a < 12; a++) { const px = x + Math.cos(a * 0.5236) * r, pz = z + Math.sin(a * 0.5236) * r; if (!bad(px, pz)) { x = px; z = pz; ok = true; break; } } if (!ok) return; }
     this.toggle(); P._put(x, z, g.veh.heading()); P.armed = null; P.cur = {}; g.camYaw = g.veh.heading(); g._camera(0.1, true); g.hud.say("Set down here.", 2);
   }

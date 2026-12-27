@@ -289,7 +289,7 @@ function png(w, h, bytes, depth, ctype) {
 }
 function png16(w, h, u16) { const b = Buffer.alloc(w * h * 2); for (let i = 0; i < w * h; i++) b.writeUInt16BE(u16[i], i * 2); return png(w, h, b, 16, 0); }
 
-export { ground, spots, feats, B, A, R, HW };
+export { ground, spots, feats, B, A, R, HW, sm, lin, hash, vn, fbm, ridged, rng, png, png16 };      // the noise and the PNG writer are shared with route66.mjs
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const out = process.env.OUT || path.join(OUT, ID); fs.mkdirSync(out, { recursive: true }); for (const f of fs.readdirSync(out)) fs.unlinkSync(path.join(out, f));
   const n1 = NEAR + 1, tiles = [];
