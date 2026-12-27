@@ -19,6 +19,7 @@ const ANY_AXLE = AXLE["ford-f150-raptor-r"];      // the keys shown, greyed, whe
 import { Feel } from "./feel.js";
 import { LEVELS, raceEnds, RESET_HOLD } from "./race.js";
 import { MAX_RIVALS, place } from "./race-core.js";
+import { guard, releaseAll, full } from "./touch.js";
 
 const ART = window.RH_ART || "../mud-steel-glory/assets/";
 const SAVE = "rig-hero-v1";
@@ -47,6 +48,7 @@ class App {
     for (const k in this.save.fit) { const f = this.save.fit[k]; if (f && f.tune >= 4) { f.tune = 3; if (!f.ind) f.ind = "sc"; } }      // the blower was briefly a fourth stage
     this.save.gear = this.save.gear.filter(g => GEAR_BY_ID[g] && !GEAR_BY_ID[g].off).slice(0, GEAR_SLOTS);
     this._raceSave();
+    guard();      // the browser keeps its hands off: no page drag, zoom, text selection or long-press menu (touch.js)
     this.input = new Input(); this.input.feel = this.settings.touchSteer; this.padUI = new PadUI(this); this.sound = new Sound(); this.sound.on = this.settings.sound;
     for (const ev of ["pointerdown", "touchend", "keydown"]) window.addEventListener(ev, () => this.sound.unlock(), { capture: true, passive: true });
     this.hooks = null; this.game = null; this.state = null;
@@ -472,7 +474,7 @@ class App {
   }
 
   // ---------------------------------------------------------------- sheets
-  openSheet(...nodes) { this.sheet.hidden = false; this.sheet.innerHTML = ""; const b = el("div", "panel sheet-box"); b.append(...nodes); this.sheet.append(b); const f = b.querySelector("button"); if (f) f.focus(); return b; }
+  openSheet(...nodes) { releaseAll(); this.sheet.hidden = false; this.sheet.innerHTML = ""; const b = el("div", "panel sheet-box"); b.append(...nodes); this.sheet.append(b); const f = b.querySelector("button"); if (f) f.focus(); return b; }
   closeSheet() { this.sheet.hidden = true; this.sheet.innerHTML = ""; }
   settingsRows(onChange) {
     const rows = [], opt = (label, key, opts) => { const r = el("div", "row"); r.append(el("span", "lab", label)); opts.forEach(([v, n]) => { const b = btn(n, "key-small", () => { this.settings[key] = v; this.persist(); this._fitKey = ""; this.sound.setOn(this.settings.sound); this.input.feel = this.settings.touchSteer; [...r.querySelectorAll("button")].forEach(x => x.setAttribute("aria-pressed", x === b)); if (onChange) onChange(key); }); b.setAttribute("aria-pressed", this.settings[key] === v); r.append(b); }); rows.push(r); };
@@ -484,10 +486,16 @@ class App {
     opt("Sound", "sound", [[true, "On"], [false, "Off"]]);
     if (Feel.can() && matchMedia("(pointer: coarse)").matches) opt("Vibration", "vibrate", [[true, "On"], [false, "Off"]]);
     { const r = el("div", "row"), p = this.padUI.pads; r.append(el("span", "lab", "Controller"), btn(p.connected ? "Feel and buttons" : "Set up", "key-small", () => this.padUI.sheet())); rows.push(r); }
+    // Full screen: a key where the browser can do it; where it cannot (Safari on an iPhone), how to get it from the home screen
+    if (!full.app()) {
+      if (full.can()) { const r = el("div", "row"), b = btn(full.on() ? "On" : "Off", "key-small", () => { full.toggle(); setTimeout(() => { b.textContent = full.on() ? "On" : "Off"; b.setAttribute("aria-pressed", full.on()); }, 300); }); b.setAttribute("aria-pressed", full.on()); r.append(el("span", "lab", "Full screen"), b); rows.push(r); }
+      else if (!window.RH_STANDALONE && matchMedia("(pointer: coarse)").matches) { const r = el("div", "row"); r.append(el("span", "lab", "Full screen"), el("span", "sub", "In Safari tap Share, then Add to Home Screen. Opened from there, the game fills the screen with no browser bars.")); rows.push(r); }
+    }
     return rows;
   }
   settingsSheet() { this.openSheet(el("h2", null, "Settings"), ...this.settingsRows(), el("p", "sub", "Graphics changes apply to the next run."), btn("Done", "key-amber", () => this.closeSheet())); }
   paused(on) {
+    releaseAll();      // no pedal carries over a pause
     if (!on) return this.closeSheet();
     const g = this.game, help = el("div", "keys-help");
     [["W A S D", "Drive"], ["Space", "Handbrake"], ["1 2 3", "2H, 4H, 4L"], ["4  5", "Traction control (On, Sport, Off), launch control"], ["F  R", "Front and rear lockers"], ["B", "Sway bar"], ["N", "Turn assist"], ["K  [  ]", "Trail control, slower, faster"], ["T", "Tire pressure"], ["M", "Terrain mode"], ["X  V  H", "Winch, boards, dig"], ["Z", "Winch pull in"], ["J  U", "Convoy ahead or behind, tow strap"], ["Y", "Retry the obstacle"], ["O", "Skip to the next obstacle (or past the one you are in)"], ["L", "Jump to the convoy rig"], ["C", "Camera"], ["⌫", "Back to trail"]].forEach(([k, t]) => { const kb = el("kbd", null, k); help.append(kb, el("span", null, t)); });

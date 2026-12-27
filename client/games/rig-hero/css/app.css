@@ -30,7 +30,9 @@
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 /* pin the page to the frame it is given, so turning the phone cannot leave it scrolled or short */
-html { position: fixed; inset: 0; width: 100%; overflow: hidden; } body { position: absolute; inset: 0; height: auto; }
+html { position: fixed; inset: 0; width: 100%; overflow: hidden; overscroll-behavior: none; touch-action: none; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* nothing on the page is text to select, press and hold, or drag (the name box of a convoy is the one exception, .net-in) */
+html, body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; } img, a { -webkit-user-drag: none; -webkit-touch-callout: none; } body { position: absolute; inset: 0; height: auto; }
 body { background: var(--ink); color: var(--bone); font: 500 16px/1.4 var(--body); overflow: hidden; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: none; overscroll-behavior: none; }
 #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 button { font: inherit; color: inherit; }
@@ -51,7 +53,7 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .touch .key kbd { display: none; }
 
 /* ---- menus */
-#menu { position: fixed; inset: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; padding: calc(16px + var(--safe-t)) calc(16px + var(--safe-r)) calc(24px + var(--safe-b)) calc(16px + var(--safe-l));
+#menu { position: fixed; inset: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; padding: calc(16px + var(--safe-t)) calc(16px + var(--safe-r)) calc(24px + var(--safe-b)) calc(16px + var(--safe-l));
   background: radial-gradient(120% 80% at 50% 0%, rgba(20, 17, 13, .55), rgba(20, 17, 13, .93) 70%), var(--ink); }
 #menu[hidden] { display: none; }
 .screen { max-width: 1080px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
@@ -145,7 +147,7 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .load-box { width: min(420px, 100%); display: flex; flex-direction: column; gap: 10px; }
 .load-box b { font: 700 30px var(--display); text-transform: uppercase; letter-spacing: .04em; }
 .load-box span { color: var(--dim); font-size: 14px; }
-.sheet-box { width: min(520px, 100%); max-height: 100%; overflow-y: auto; touch-action: pan-y; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+.sheet-box { width: min(520px, 100%); max-height: 100%; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
 .sheet-box h2 { font-size: 38px; }
 .sheet-box .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .sheet-box .lab { width: 92px; color: var(--dim); font-size: 14px; }
@@ -737,3 +739,9 @@ body.pad #menu :focus, body.pad #sheet :focus { outline: 3px solid var(--amber);
 /* a flying rig's pad goes up and down too: tightened, it still stands taller than the plain one, or climbing has no travel */
 #hud:is([data-tight="2"], [data-tight="3"]) .steer.air { height: 106px; }
 @media (orientation: landscape) and (max-height: 520px) { #hud:is([data-tight="2"], [data-tight="3"]) .steer.air { height: 94px; } }
+
+/* ---- the driving screen belongs to the game: no touch on it scrolls, zooms or selects (js/touch.js stops the same in script) */
+#view, #hud, #hud * { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.touch .pedals { touch-action: none; }
+.fullk { min-width: 34px; padding: 6px 8px; } .fullk span { font-size: 16px; line-height: 1; }
+:fullscreen, ::backdrop { background: var(--ink); }
