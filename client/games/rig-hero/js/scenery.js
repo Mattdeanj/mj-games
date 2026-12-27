@@ -1015,7 +1015,7 @@ function weatheredRock(family, variant) {
     return pos.length / 3 - 1;
   };
   vertex(0,1,0,1.32);
-  let prev = 0;
+  let prev = 0, cap;
   for (let i = 0; i < 8; i++) {
     const start = pos.length / 3, stagger = i < 5 && i % 2;
     for (let j = 0; j < n; j++) {
@@ -1053,6 +1053,7 @@ function weatheredRock(family, variant) {
         idx.push(a,d,c,a,b,d);
       }
     }
+    if (i===4) cap=idx.length;
     prev=start;
   }
   // A lee-side fan, never a necklace. These chips stay at the original
@@ -1067,7 +1068,7 @@ function weatheredRock(family, variant) {
       idx.push(p,p+1+(h+1)%5,p+1+h);
     }
   }
-  return {pos,col,idx,foot};
+  return {pos,col,idx,foot,cap};
 }
 
 export class Rocks {
@@ -1130,6 +1131,26 @@ export class Rocks {
       const x = m[0]*p[i]+m[8]*p[i+2]+r[0], z = m[2]*p[i]+m[10]*p[i+2]+r[1], o = r.ii*3+i;
       out[o]=x; out[o+2]=z;
       out[o+1]=w.ground(x,z)+w.cutAt(x,z)+p[i+1]*(i < shape.foot*3 ? r[3] : Math.min(.75,r[2]));
+    }
+    // A wide cap can cross a sharp change of grade between metre samples.
+    // Split the interpolation error between its corners and the interior.
+    // No extra triangles, and no work for the little rolling stones.
+    if (r[2] < .9) return;
+    const index=shape.idx, base=r.ii*3;
+    for (let pass=0;pass<2;pass++) {
+      let adjusted=false;
+      for (let j=0;j<shape.cap;j+=3) {
+        const a=base+3*index[j], b=base+3*index[j+1], c=base+3*index[j+2];
+        const x=(out[a]+out[b]+out[c])/3, z=(out[a+2]+out[b+2]+out[c+2])/3;
+        const q=((x-r[0])**2+(z-r[1])**2)/(r[2]*r[2]);
+        const target=w.ground(x,z)+w.cutAt(x,z)+r[3]*(1-q**1.2);
+        const error=target-(out[a+1]+out[b+1]+out[c+1])/3;
+        if (Math.abs(error)<.035) continue;
+        const dy=Math.max(-.04,Math.min(.04,error*.53));
+        out[a+1]+=dy; out[b+1]+=dy; out[c+1]+=dy;
+        adjusted=true;
+      }
+      if (!adjusted) break;
     }
   }
   // One obstacle shape as a mesh, or null while a tile it stands on has not loaded yet.
@@ -1206,6 +1227,7 @@ export class Rocks {
   // Loose rocks that a tyre or a bumper has moved (world.moved) are drawn where they are now.
   sync() {
     const mv = this.world.moved;
+    if (!mv.length) return;
     if (this.shapes) {
       const changed = new Set();
       for (const r of mv) {

@@ -29,3 +29,37 @@ for (const biome of ["sierra","slickrock","pine","creek"]) {
 }
 console.log("Maximum cap error (m)",worst);
 assert.ok(worst<.05);
+
+// Optional real terrain sweep. Test each cap on its own, without counting a
+// taller overlapping rock as an error in this one. Include the local cut.
+if (process.argv[2]) {
+  const { loadWorld } = await import("./harness.mjs");
+  for (const id of process.argv[2].split(",")) {
+    const w = await loadWorld(id), scene = new T.Scene();
+    const rocks = new Rocks(scene,w,null,{trailDetail:true,rockMaterial:()=>new T.MeshBasicMaterial()});
+    let count = 0, missed = 0, max = 0;
+    for (const tile of w.near.values()) {
+      const group = rocks.by.get(tile.tx + "," + tile.tz);
+      if (!group) continue;
+      rocks._garden(tile,group);
+      const p = rocks.tiles.get(tile).geometry.attributes.position.array;
+      for (const r of group) {
+        const {idx,cap} = rocks.parts.get(r);
+        for (let j=0;j<cap;j+=3) {
+          const a=(idx[j]+r.ii)*3, b=(idx[j+1]+r.ii)*3, c=(idx[j+2]+r.ii)*3;
+          const x=(p[a]+p[b]+p[c])/3, y=(p[a+1]+p[b+1]+p[c+1])/3, z=(p[a+2]+p[b+2]+p[c+2])/3;
+          const d=Math.hypot(x-r[0],z-r[1])/r[2];
+          if (d>.7) continue;
+          const error=Math.abs(y-w.ground(x,z)-w.cutAt(x,z)-r[3]*(1-d**2.4));
+          max=Math.max(max,error);
+          count++;
+          if (error>.05) { missed++; console.log("outlier", r.slice(0,4), error); }
+        }
+      }
+      rocks.remove(tile);
+    }
+    rocks.dispose();
+    console.log(id,{count,missed,max});
+    if (!count || missed) process.exitCode=1;
+  }
+}
