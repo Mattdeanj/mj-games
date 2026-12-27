@@ -447,6 +447,7 @@ export function buildRig(rig, veh, gear, scene) {
     });
   let previous = veh.time, placed = false;
   const stand = [0, 0, 0, 0];      // how far each wheel is drawn above where the rig has it, m
+  const ride = [0, 0, 0, 0];      // the same for the corner of the body over it, which follows as on a spring
   function sync(input) {
     tail.emissiveIntensity = input?.brake > 0.05 || input?.handbrake ? 4 : 0.62;
     const dt = Math.max(0, veh.time - previous);
@@ -460,17 +461,18 @@ export function buildRig(rig, veh, gear, scene) {
     }
     // Where the surface is drawn above the ground the rig drives on (a track's asphalt, a city's pavement), each wheel
     // is stood on what is drawn under it, and the body is carried on the four of them: raised by their mean and leant
-    // by their differences. A wheel comes up over about a third of a metre of travel, as a tyre climbs a kerb, so
-    // nothing steps; on the first frame it is in place at once.
+    // by their differences. A wheel comes up over about a third of a metre of travel, as a tyre climbs a kerb, and
+    // the body only in time, or it would tick at every edge taken at speed; on the first frame all is in place at once.
     const world = veh.world;
     let sx = 0, sz = 0, sxx = 0, szz = 0, sy = 0, sxy = 0, szy = 0;
     for (let i = 0; i < 4; i++) {
       const wh = veh.wheels[i], want = world && world.shown ? world.shown(wh.cx, wh.cz, wh.surf) : 0;
       stand[i] = placed ? stand[i] + (want - stand[i]) * (1 - Math.exp(-LIFT_RATE * dt - distance / LIFT_RUN)) : want;
-      sx += wh.lx; sz += wh.lz; sy += stand[i];
+      ride[i] = placed ? ride[i] + (want - ride[i]) * (1 - Math.exp(-LIFT_RATE * dt)) : want;
+      sx += wh.lx; sz += wh.lz; sy += ride[i];
     }
     sx /= 4; sz /= 4; sy /= 4;
-    for (let i = 0; i < 4; i++) { const wh = veh.wheels[i], dx = wh.lx - sx, dz = wh.lz - sz; sxx += dx * dx; szz += dz * dz; sxy += dx * (stand[i] - sy); szy += dz * (stand[i] - sy); }
+    for (let i = 0; i < 4; i++) { const wh = veh.wheels[i], dx = wh.lx - sx, dz = wh.lz - sz; sxx += dx * dx; szz += dz * dz; sxy += dx * (ride[i] - sy); szy += dz * (ride[i] - sy); }
     const leanX = sxx > 0 ? sxy / sxx : 0, leanZ = szz > 0 ? szy / szz : 0;      // rise per metre to the rig's right, and along it
     placed = true;
     dirt.value = THREE.MathUtils.clamp(dirt.value + (rate * distance) / 4, 0.04, 1);
