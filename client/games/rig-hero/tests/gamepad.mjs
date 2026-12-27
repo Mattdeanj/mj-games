@@ -13,7 +13,8 @@ const FAKE = () => {
   const mk = (id, index) => ({ id, index, connected: true, mapping: "standard", timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })), vibrationActuator: { effects: ["dual-rumble"], calls: [], playEffect(type, o) { this.calls.push([type, o]); return Promise.resolve("complete"); } } });
   window.__fake = { pads: [null, null, null, null], mk, block: false,
     add(id) { const p = mk(id, 0); this.pads[0] = p; return p; },
-    set(i, v) { const x = this.pads[0].buttons[i]; x.value = v; x.pressed = v > 0.5; } };
+    set(i, v) { const x = this.pads[0].buttons[i]; x.value = v; x.pressed = v >= 30 / 255;      // as Chrome does it: "pressed" from an eighth of the pull
+      } };
   navigator.getGamepads = () => { if (window.__fake.block) throw new DOMException("no", "SecurityError"); return window.__fake.pads; };
 };
 // in the page: n frames of 1/60 s, the controller read and the rig stepped on the same made-up clock
@@ -46,6 +47,11 @@ const shot = async (page, name) => { if (shots) { await page.evaluate(() => { co
   ok(m.gasCurve(0.6, "soft") < m.gasCurve(0.6) && m.gasCurve(0.6) < m.gasCurve(0.6, "direct"), "throttle feel settings differ");
   ok(m.brakeCurve(0.5) > 0.3 && m.brakeCurve(0.5) < 0.4, "half the brake trigger is a third of the brakes", m.brakeCurve(0.5));
   ok(m.travel(0.03) === 0 && m.travel(0.97) === 1, "trigger slack at both ends");
+  ok(m.pull({ value: 0.3, pressed: true }) === 0.3 && m.pull({ value: 0, pressed: true }) === 1 && m.pull({ value: 1, pressed: true }) === 1 && m.pull(undefined) === 0, "a trigger marked pressed is read by how far it is pulled");
+  const deg = (d, r = 1) => m.steerAxis(r * Math.cos(d * Math.PI / 180), r * Math.sin(d * Math.PI / 180), 0.08);
+  ok(deg(0) === 1 && deg(25) === 1 && deg(-25) === 1 && deg(180) === -1 && deg(30) > 0.97, "stick hard over, a bit up or down: full lock", [deg(25), deg(30)]);
+  ok(Math.abs(deg(0, 0.4) - m.stickAxis(0.4, 0)) < 0.02 && m.steerAxis(0.05, 0.05, 0.08) === 0, "the middle of the stick is as it was", deg(0, 0.4));
+  ok(m.gasCurve(0.5, "std", true) < 0.75 * m.gasCurve(0.5) && m.gasCurve(1, "std", true) === 1 && m.gasCurve(m.PACE_ZONE, "std", true) === m.gasCurve(m.PACE_ZONE), "low range: a finer pull, the same ends", m.gasCurve(0.5, "std", true));
   ok(m.stickAxis(0.05, 0.05) === 0 && Math.abs(m.stickAxis(1, 0) - 1) < 1e-9 && m.stickAxis(0.5, 0) > 0.4, "stick dead centre");
   const T = { "DualSense Wireless Controller Extended Gamepad": "ps", "Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 09cc)": "ps", "Pro Controller Extended Gamepad": "switch", "Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)": "switch", "Xbox Wireless Controller Extended Gamepad": "xbox", "Backbone One": "pad", "Joy-Con (L/R)": "switch", "DUALSHOCK 4 Wireless Controller": "ps" };
   for (const id in T) ok(m.padType(id) === T[id], "controller named " + id, m.padType(id));
@@ -71,6 +77,11 @@ const shot = async (page, name) => { if (shots) { await page.evaluate(() => { co
     F.set(6, 1); T.step(1); out.fullBrake = g.inp.brake; for (let i = 0; i < 900 && T.mph() > 0.5; i++) T.step(1); out.stopped = Math.abs(T.mph());
     // still on the brake at a stop: reverse
     T.step(120); out.revMph = T.mph(); out.reverse = g.inp.reverse; F.set(6, 0); F.set(7, 0.6); T.step(200); out.fwdAgain = T.mph() > 0.5 && !g.inp.reverse; F.set(7, 0); T.settle();
+    // every part of the pull is its own amount, for both pedals
+    out.sweep = [0.15, 0.3, 0.45, 0.6, 0.75, 0.9].map(k => { F.set(7, k); F.set(6, k); T.step(1); return [P.gas, P.brake]; }); T.settle();
+    // turn assist: L3, the stick hard over with the thumb a little high. A smaller circle, and a word when it is too fast for it
+    { g.setTC("4H"); g.veh.frontLock = g.veh.rearLock = false; if (g.veh.turnAssist) T.tap(10); T.tap(10); out.taOn = g.veh.turnAssist; F.pads[0].axes = [Math.cos(0.45), -Math.sin(0.45), 0, 0]; F.set(7, 0.2); let k = 0; for (let i = 0; i < 150; i++) { T.step(1); k = Math.max(k, g.veh.pivotK); } out.pivot = k; out.taSteer = g.input.steer;
+      const said = [], say = g.hud.say; g.hud.say = (t, n) => { said.push(t); return say.call(g.hud, t, n); }; const ms = g.veh.v; for (let i = 0; i < 60; i++) { const h = g.veh.m; ms[0] = -h[6] * 8; ms[2] = -h[8] * 8; T.step(1); } g.hud.say = say; out.taSaid = said.filter(t => /Turn assist is waiting/.test(t)).length; T.tap(10); out.taOff = !g.veh.turnAssist; T.settle(); }
     // steering: the wheel follows the stick, quickly but not in one frame, and comes back faster than it went
     F.pads[0].axes[0] = 1; T.step(1); out.steer1 = g.input.steer; T.step(3); out.steer4 = g.input.steer; T.step(30); out.steerEnd = g.input.steer;
     F.pads[0].axes[0] = 0; T.step(4); out.back4 = out.steerEnd - g.input.steer; T.step(20); out.centre = g.input.steer;
@@ -126,6 +137,8 @@ const shot = async (page, name) => { if (shots) { await page.evaluate(() => { co
   ok(r.reverse && r.revMph < -0.5, "holding the brake at a stop backs up", r.revMph); ok(r.fwdAgain, "gas goes forward again");
   ok(r.steer1 > 0.05 && r.steer1 < 0.3 && r.steer4 < 0.8 && r.steerEnd > 0.97, "the wheel follows the stick over a few frames", [r.steer1, r.steer4, r.steerEnd]);
   ok(r.back4 > 0.6 && Math.abs(r.centre) < 0.01, "the wheel centres faster than it turns", [r.back4, r.centre]);
+  ok(r.sweep.every(([a, b], i) => a < 1 && b < 1 && (!i || a > r.sweep[i - 1][0] + 0.03 && b > r.sweep[i - 1][1] + 0.03)), "gas and brake grow with every bit of the pull", r.sweep);
+  ok(r.taOn && r.taOff && r.taSteer > 0.97 && r.pivot > 0.95, "L3 switches turn assist and the stick reaches all of it", [r.taOn, r.taSteer, r.pivot, r.taOff]); ok(r.taSaid === 1, "too fast for turn assist: said once", r.taSaid);
   ok(r.deadSteer === 0, "stick dead centre while driving", r.deadSteer);
   const B = r.b;
   ok(B.front && B.frontOff, "D-pad up: front locker"); ok(B.rear, "D-pad down: rear locker"); ok(B.sway, "D-pad left: sway bar");
