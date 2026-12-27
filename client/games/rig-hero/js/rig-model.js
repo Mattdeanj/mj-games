@@ -35,7 +35,7 @@ export async function loadRig(rig) {
   const hero = isHero(rig);
   // the model, its decoder and the probe are asked for together
   const dataP = file(rigUrl(rig)).catch((e) => { throw new Error("Could not load " + rig.name + " (" + e.message + ")"); });
-  const probeP = hero ? loadProbe().catch(() => null) : null;
+  const probeP = hero ? loadProbe(rig.id).catch(() => null) : null;
   const loader = new GLTFLoader();
   if (hero) {
     const { MeshoptDecoder } = await import("../vendor/meshopt_decoder.module.js");
@@ -53,6 +53,10 @@ export async function loadRig(rig) {
       const mat = mesh.material;
       mat.envMap = probe;
       mat.envMapIntensity = mat.name === "Paint" ? 1.44 : 0.98;
+      if (rig.id === "ford-ranger-raptor") {
+        if (mat.name === "Paint") mat.envMapIntensity = 0.23;
+        if (mat.name === "Rubber") mat.envMapIntensity = 0.69;
+      }
       if (rig.id === "grave-digger") {
         if (mat.clearcoat > 0) mat.envMapIntensity = 0.45;
         if (mat.name === "Rubber") mat.envMapIntensity = 0.67;
@@ -64,9 +68,21 @@ export async function loadRig(rig) {
 }
 
 // Per-vehicle reflection probe. The game's sky remains the fallback.
-async function loadProbe() {
+async function loadProbe(id) {
   const { RGBELoader } = await import("../vendor/RGBELoader.js");
   const image = new RGBELoader().parse(await file(new URL("../models/gamrig.hdr", import.meta.url)));
+  // A few solar texels in gamrig reach 57,000. Limit those before PMREM
+  // spreads them across the Ranger's hood. Each parse owns its pixels.
+  if (id === "ford-ranger-raptor" && image.type === THREE.HalfFloatType) {
+    const ceiling = THREE.DataUtils.toHalfFloat(32), pixels = image.data;
+    // Positive half floats sort in the same order as their unsigned bits.
+    for (let i = 0; i < pixels.length; i += 4) {
+      const peak = Math.max(pixels[i], pixels[i + 1], pixels[i + 2]);
+      if (peak <= ceiling) continue;
+      const scale = 32 / THREE.DataUtils.fromHalfFloat(peak);
+      for (let c = i; c < i + 3; c++) pixels[c] = THREE.DataUtils.toHalfFloat(THREE.DataUtils.fromHalfFloat(pixels[c]) * scale);
+    }
+  }
   const texture = new THREE.DataTexture(image.data, image.width, image.height, THREE.RGBAFormat, image.type);
   texture.colorSpace = THREE.LinearSRGBColorSpace;
   texture.flipY = true;
@@ -130,10 +146,11 @@ function trailTexture() {
 }
 function finish(material, dirt, texture, rig, veh) {
   const compact = rig.id === "suzuki-jimny";
-  const tyre = material.name === "Rubber";
+  const ranger = rig.id === "ford-ranger-raptor";
+  const tyre = material.name === "Rubber" || (ranger && material.name === "Rim");
   const monster = rig.id === "grave-digger";
   const tall = monster && !tyre;
-  material.customProgramCacheKey = () => "trail-" + material.name + (monster ? "-monster" : "");
+  material.customProgramCacheKey = () => "trail-" + material.name + (monster ? "-monster" : ranger ? "-ranger" : "");
   material.onBeforeCompile = (shader) => {
     shader.uniforms.trailDirt = dirt;
     shader.uniforms.sprayMap = { value: texture };
@@ -155,7 +172,7 @@ function finish(material, dirt, texture, rig, veh) {
       vec2 uvD=panelPos.zy+panelPos.x*vec2(.69,.05);
       vec3 mask=texture2D(sprayMap,uvD*.92).rgb;
       vec3 micro=texture2D(sprayMap,uvD*3.8).rgb;
-      float loadD = ${monster ? "max(0.,trailDirt-.08)" : "trailDirt"};
+      float loadD = ${ranger ? "max(0.,trailDirt-.09)" : monster ? "max(0.,trailDirt-.08)" : "trailDirt"};
       float arc=exp(-3.5*pow(abs(sprayPos.z-.89*sprayPos.y+${compact ? veh.a.toFixed(4) : "1.41"}),2.));
       float band=1.-smoothstep(${compact ? ".355,1.01" : ".46,1.19"},sprayPos.y-.23*arc+.38*(mask.b-.5));
       float heightFade=1.-smoothstep(${compact ? ".84,1.32" : "1.04,1.56"},sprayPos.y);
@@ -249,10 +266,11 @@ function box(w, h, d, x, y, z) {
 }
 // Link nodes are unit struts along local Y. Read both pins from the authored
 // rest transform once. Work in Body space so pitch, roll and lift cancel out.
-function liveAxles(shell, wheels, track) {
+function liveAxles(shell, wheels, track, independentFront = false) {
   const inverse = new THREE.Matrix4(), left = new THREE.Vector3(), right = new THREE.Vector3();
   const dir = new THREE.Vector3(), swing = new THREE.Quaternion();
-  const pairs = ["F", "R"].map((end, i) => {
+  const pairs = (independentFront ? ["R"] : ["F", "R"]).map(end => {
+    const i = end === "R" ? 1 : 0;
     const axle = shell.getObjectByName("Axle" + end);
     const links = shell.children.filter(o => o.name.startsWith("Link" + end)).map(o => {
       const axis = new THREE.Vector3(0, 1, 0).applyQuaternion(o.quaternion);
@@ -261,9 +279,30 @@ function liveAxles(shell, wheels, track) {
     });
     return { axle, links, l: wheels[i * 2].g.position, r: wheels[i * 2 + 1].g.position };
   });
+  // Ranger only. Shear the two parallel wishbones in the vertical plane,
+  // keeping their inner hinge lines fixed. The coil follows its lower arm.
+  const front = independentFront && ["L", "R"].map((side, i) => {
+    const arms = shell.getObjectByName("Arms" + side);
+    const coil = shell.getObjectByName("Coil" + side);
+    const axis = new THREE.Vector3(0, 1, 0).applyQuaternion(coil.quaternion);
+    const pin = coil.position.clone().addScaledVector(axis, coil.scale.y);
+    const span = (i ? 1 : -1) * track / 2 - arms.position.x;
+    arms.updateMatrix();
+    arms.matrixAutoUpdate = false;
+    return { arms, coil, pin, axis, span, rest: coil.quaternion.clone(), hub: wheels[i].g.position };
+  });
   return () => {
     shell.updateWorldMatrix(true, false);
     inverse.copy(shell.matrixWorld).invert();
+    if (front) for (const { arms, coil, pin, axis, span, rest, hub } of front) {
+      const slope = (left.copy(hub).applyMatrix4(inverse).y - arms.position.y) / span;
+      arms.matrix.elements[1] = slope;
+      arms.matrixWorldNeedsUpdate = true;
+      dir.copy(pin).sub(coil.position);
+      dir.y += slope * (pin.x - arms.position.x);
+      coil.scale.y = dir.length();
+      coil.quaternion.multiplyQuaternions(swing.setFromUnitVectors(axis, dir.normalize()), rest);
+    }
     for (const { axle, links, l, r } of pairs) {
       left.copy(l).applyMatrix4(inverse);
       right.copy(r).applyMatrix4(inverse);
@@ -314,13 +353,19 @@ export function buildRig(rig, veh, gear, scene) {
     steel = finishes.get("Gunmetal");
   const tail = finishes.get("Tail"),
     rim = finishes.get("Rim");
+  const ranger = rig.id === "ford-ranger-raptor" && !!shell.getObjectByName("ArmsL");
   const articulated = shell.getObjectByName("AxleF") && shell.getObjectByName("AxleR");
   const coating = finishes.has("Optic") || articulated ? trailTexture() : null;
   if (coating) {
     for (const key of ["Paint", "Rubber", "Trim"]) finish(finishes.get(key), dirt, coating, rig, veh);
+    if (rig.id === "ford-ranger-raptor") {
+      for (const name of ["Rim", "Grille", "Skid", "Graphite"]) {
+        if (finishes.has(name)) finish(finishes.get(name), dirt, coating, rig, veh);
+      }
+    }
     if (articulated) for (const name of ["Mural", "Bonnet"]) finish(finishes.get(name), dirt, coating, rig, veh);
   } else weather(paint, dirt);
-  finishes.get("Glass").envMapIntensity = 1.65;
+  finishes.get("Glass").envMapIntensity = rig.id === "ford-ranger-raptor" ? 0.78 : 1.65;
   if (has("beadlock-wheels")) rim.color.set("#ab904c");
   shell.position.y = Y(0);
   body.add(shell);
@@ -358,11 +403,19 @@ export function buildRig(rig, veh, gear, scene) {
       rz = (start + end) / 2,
       ry = Y(roof + 0.1);
     if (rig.type !== "open" && rig.type !== "cyber" && rig.type !== "tumbler" && rig.type !== "pod" && rig.type !== "db5" && rig.type !== "roadster") {
+      // The stock Ranger has a bare roof. Mount the optional rack forward
+      // of the aerial, with feet reaching down to the curved roof rails.
+      if (ranger) {
+        for (const dz of [-0.3, 0.3]) {
+          add(box(1.46, 0.064, 0.056, 0, ry, rz + dz), black);
+          for (const sx of [-1, 1]) add(box(0.072, 0.17, 0.089, sx * 0.59, ry - 0.09, rz + dz), black);
+        }
+      }
       if (!rig.rack) for (const sx of [-1, 1]) add(box(0.035, 0.035, rl, sx * w * 0.4, ry, rz), black);
       if (!rig.rack) for (let i = 0; i < 5; i++) add(box(w * 0.8, 0.03, 0.035, 0, ry, rz - rl / 2 + (i * rl) / 4), black);
       if (has("rooftop-tent"))
         add(
-          box(w * 0.72, 0.26, Math.min(1.3, rl * 0.7), 0, ry + 0.16, rz + rl * 0.12),
+          box(w * 0.72, 0.26, Math.min(1.3, rl * 0.7), 0, ry + 0.16, ranger ? rz : rz + rl * 0.12),
           new THREE.MeshStandardMaterial({ color: "#5d5a4e", roughness: 0.95 }),
         );
       if (has("traction-boards"))
@@ -381,6 +434,10 @@ export function buildRig(rig, veh, gear, scene) {
       );
   if (has("snorkel")) {
     const sx = rig.snorkelX || w / 2 + 0.03; // where the body side is at the screen pillar
+    if (ranger) {
+      add(box(0.2, 0.115, 0.109, sx - 0.061, Y(hood + 0.03), -(wsX + 0.05)), black);
+      add(box(0.19, 0.037, 0.044, sx - 0.091, Y(hood + 0.111), -(wsX + 0.05)), black);
+    }
     add(box(0.09, roof - hood + 0.1, 0.09, sx, Y((roof + hood) / 2 + 0.05), -(wsX + 0.05)), black);
     add(box(0.13, 0.16, 0.13, sx, Y(roof + 0.12), -(wsX + 0.03)), black);
   }
@@ -434,7 +491,7 @@ export function buildRig(rig, veh, gear, scene) {
       : null;
   // Gear the stock models do not show (portals, tyres, diff covers, scoop, cage).
   const looks = gearLooks({ rig, veh, has, root, body, shell, wheels, axles, finishes, Y });
-  const articulate = articulated && liveAxles(shell, wheels, rig.track);
+  const articulate = (articulated || ranger) ? liveAxles(shell, wheels, rig.track, ranger) : null;
   if (articulate) {
     // Keep the generic axle transforms for gear mounts, hide just their stock meshes.
     for (const axle of axles) { axle.layers.disableAll(); axle.children[0].layers.disableAll(); }
