@@ -274,8 +274,8 @@ class App {
       if (view) view.show(r, this.build());
       detail.append(el("h3", null, r.name), el("div", "sub", r.trim + " · " + AXLE_NAMES[r.ax]));
       // every number as the rig left the factory, then what the gear on it adds: the bar carries on in red past where
-      // stock ended, and the new total is written in red
-      const st = rigStats(r, this.save.stock ? ["stock"] : []), now = rigStats(r, this.build()), up = now.score - st.score;      // with Stock capability on, "stock" is the rig with only its real controls
+      // stock ended, and the new total is written in red. Gear the rig comes with (rig.comes) is part of stock
+      const st = rigStats(r, fitIds(r).concat(this.save.stock ? ["stock"] : [])), now = rigStats(r, this.build()), up = now.score - st.score;      // with Stock capability on, "stock" is the rig with only its real controls
       const ci = el("div", "ci"), big = el("b", up ? "new" : "", String(now.score)); ci.append(el("span", "ci-lab", "Crawl Index"), big);
       ci.append(el("span", "sub", up ? "stock " + st.score + ", " + (up > 0 ? "+" : "") + up + " from gear" : "stock build"));
       ci.title = "One score for the whole build: pulling force, clearance, angles, tires, articulation, flotation and gear. Conquering a trail with a low score is the bigger flex.";

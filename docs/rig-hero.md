@@ -3844,7 +3844,8 @@ or a design from anywhere else.
   Reset and Keep; Reset deletes `save.fit[rig.id]`, so tires, lift, gears, suspension, engine, upgrades, induction and
   tire type all go back to stock on that rig only, and every gear card comes off (owner: "take off all the gear cards
   if you click reset"; `save.gear` is one list shared by every rig, so they are off for all of them). Gear a rig comes
-  with stays, and so does the Stock capability switch. The row counts the mods and cards, and the key is greyed out
+  with stays, and so does the Stock capability switch. The garage numbers use the same idea of stock: gear in `comes`
+  is inside the stock figures, so only what the player adds shows in red (owner, 2026-12-27). The row counts the mods and cards, and the key is greyed out
   when there are none.
 - The owner saw the old rig stay in the live picture after picking another. `GarageView.show` kept the model in view
   until the next one was built, which is right for a mod on the same rig and wrong for another rig. Now a different rig
