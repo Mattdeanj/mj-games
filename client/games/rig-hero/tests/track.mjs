@@ -115,10 +115,15 @@ if (process.argv[1].endsWith("track.mjs")) {
   });
   // the wheel held at its stop with the foot in, from 45 mph: three seconds on, the circle must not open up
   sec("wide", () => {
-    const hold3 = (id, surf, mode, steer = () => 1, gas = 1) => { const v = rig(id, surf, 45, { tc: "", mode }); let R = 0, cut = 0; for (let i = 0; i < 180; i++) { v.step(1 / 60, IN(gas, 0, steer(i / 60))); cut = Math.max(cut, v.wideK); if (i >= 120) R += v.speed / Math.abs(v.w[1]) / 60; } return { R, mph: v.fwdSpeed / MPH, up: v.upY, cut }; };
+    const hold3 = (id, surf, mode, steer = () => 1, gas = 1, from = 45) => { const v = rig(id, surf, from, { tc: "", mode }); let R = 0, cut = 0; for (let i = 0; i < 180; i++) { v.step(1 / 60, IN(gas, 0, steer(i / 60))); cut = Math.max(cut, v.wideK); if (i >= 120) R += v.speed / Math.abs(v.w[1]) / 60; } return { R, mph: v.fwdSpeed / MPH, up: v.upY, cut }; };
     for (const [id, most] of [["jeep-wrangler-jl", 62], ["ford-bronco", 56], ["unimog", 68], ["toyota-supra-mk4", 40], ["porsche-gt3-rs", 40]]) {
       const on = hold3(id, ASPHALT, 0);
       check(on.R <= most && on.mph > 22 && on.mph < 45 && on.up > 0.9, `${id.padEnd(18)} full lock and full gas from 45 mph: ${f(on.R, 0)} m circle at ${f(on.mph, 0)} mph (${most} m at most)`);
+    }
+    // on dirt the same from 18 mph, a brisk trail pace: the gas used to take the front tyres' grip and the rig went straight on
+    for (const [id, most] of [["jeep-wrangler-jl", 12], ["toyota-trd-pro", 12], ["ford-f150-raptor-r", 12], ["audi-quattro-s1", 12]]) {
+      const on = hold3(id, GRAVEL, 0, () => 1, 1, 18);
+      check(on.R <= most && on.mph > 10 && on.up > 0.9, `${id.padEnd(18)} full lock and full gas on gravel from 18 mph: ${f(on.R, 0)} m circle at ${f(on.mph, 0)} mph (${most} m at most)`);
     }
     check(hold3("jeep-wrangler-jl", ASPHALT, 0, t => Math.sin(t * 9)).cut < 0.2 && hold3("jeep-wrangler-jl", ASPHALT, 0, () => 0.75).cut === 0, "quick flicks to the stop and back, or three quarters of the wheel, do not hold the engine back");
   });
