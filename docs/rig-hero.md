@@ -3771,7 +3771,7 @@ Checks: `tests/track.mjs dirt` has the buggy round a tight corner on pavement (t
 
 ## Holding the wheel over tightens the turn (`WIDE_T`, `WIDE_DEC`, `WIDE_BRAKE`; hourly run 67, 2026-12-27)
 
-First, rain: four road cars and trail rigs on six paved places and three trails, dry and wet, with the test driver slowing a little for the wet. No rig was worse on a wet road than on a dry one, so nothing was changed there.
+First, rain: four road cars and trail rigs on six paved places and three trails, dry and wet, with the test driver slowing a little for the wet. In all they went off, spun, rolled or stuck no more often wet than dry (single runs differ either way, and one 70 s run each is a small sample), so nothing was changed there.
 
 What the same runs showed was a stock Wrangler leaving Pikes Peak and the Transfăgărășan at 45 to 55 mph, wheel at its stop, gas down. Run 60's running-wide help was on, but it waited 0.8 s and then took off only 2.2 m/s each second with at most 15% brake.
 On pavement, with aids On, it now starts after 0.4 s, takes off 3 m/s each second and may use 30% brake. Loose ground keeps the old figures, and so do all the cases it leaves alone (flicks, slides, Sport and Off, winged cars, computer rivals).
