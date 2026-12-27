@@ -1,4 +1,5 @@
 // Rig Hero: menus, saved progress, and starting a run.
+import { tilt } from "./kid-ui.js";
 import * as THREE from "../vendor/three.module.min.js";
 import { GarageView } from "./garage-view.js";
 import { RIGS, RIG, GEAR, GEAR_BY_ID, DEFAULT_GEAR, GEAR_SLOTS, engineOf, tireChoices, fitIds, LIFTS, engineChoices, TREADS, TREAD_BY_ID, stockTread, TUNES, INDUCTIONS, IND_BY_ID, stockInd } from "./rigs.js";
@@ -37,7 +38,7 @@ class App {
     this.save = Object.assign({ rig: "jeep-wrangler-jl", gear: [], best: {}, last: null, log: {} }, s);      // no gear is picked for you
     if (!Array.isArray(this.save.gear)) this.save.gear = [];
     if (!this.save.gearMine) { if (this.save.gear.join() === DEFAULT_GEAR.join()) this.save.gear = []; this.save.gearMine = 1; }      // once: a save still holding the six cards the game used to hand out, untouched, starts empty too
-    this.settings = Object.assign({ units: "mi", quality: coarse ? "medium" : "high", sound: true, vibrate: true, touchSteer: "normal", brakeLine: true, brakeHelp: false, time: "trail", weather: "clear" }, s.settings || {});
+    this.settings = Object.assign({ units: "mi", quality: coarse ? "medium" : "high", sound: true, vibrate: true, touchSteer: "normal", brakeLine: true, brakeHelp: false, kid: false, kidSteer: "sides", time: "trail", weather: "clear" }, s.settings || {});
     if (!RIG[this.save.rig] || RIG[this.save.rig].off) this.save.rig = "jeep-wrangler-jl";
     if (this.save.convoy && (!RIG[this.save.convoy] || RIG[this.save.convoy].off)) this.save.convoy = "";
     if (!RIG[this.save.convoy]) this.save.convoy = "";
@@ -493,7 +494,15 @@ class App {
   openSheet(...nodes) { releaseAll(); this.sheet.hidden = false; this.sheet.innerHTML = ""; const b = el("div", "panel sheet-box"); b.append(...nodes); this.sheet.append(b); const f = b.querySelector("button"); if (f) f.focus(); return b; }
   closeSheet() { this.sheet.hidden = true; this.sheet.innerHTML = ""; }
   settingsRows(onChange) {
-    const rows = [], opt = (label, key, opts) => { const r = el("div", "row"); r.append(el("span", "lab", label)); opts.forEach(([v, n]) => { const b = btn(n, "key-small", () => { this.settings[key] = v; this.persist(); this._fitKey = ""; this.sound.setOn(this.settings.sound); this.input.feel = this.settings.touchSteer; [...r.querySelectorAll("button")].forEach(x => x.setAttribute("aria-pressed", x === b)); if (onChange) onChange(key); }); b.setAttribute("aria-pressed", this.settings[key] === v); r.append(b); }); rows.push(r); };
+    const rows = [], opt = (label, key, opts) => { const r = el("div", "row"); r.dataset.set = key; r.append(el("span", "lab", label)); opts.forEach(([v, n]) => { const b = btn(n, "key-small", () => { this.settings[key] = v; this.persist(); this._fitKey = ""; this.sound.setOn(this.settings.sound); this.input.feel = this.settings.touchSteer; [...r.querySelectorAll("button")].forEach(x => x.setAttribute("aria-pressed", x === b)); if (onChange) onChange(key); }); b.setAttribute("aria-pressed", this.settings[key] === v); r.append(b); }); rows.push(r); };
+    // Kid controls (js/kid.js): the first line, so a grown-up finds the way out of it as well as in. How it steers is only asked while it is on.
+    opt("Kid controls", "kid", [[false, "Off"], [true, "On"]]);
+    { const note = el("p", "sub kid-note"), lab = () => { const on = this.settings.kid; note.textContent = on ? this.settings.kidSteer === "tilt" ? "Turn the phone or tablet like a steering wheel. Touching a side steers too." : "Touch the left or right side of the screen to steer." : "For small children: it drives itself at about 10 mph, stays on the trail and gets itself unstuck."; if (this._kidRow) this._kidRow.hidden = !on; };
+      this._kidRow = null; if (tilt.can()) { opt("Kid steering", "kidSteer", [["sides", "Touch a side"], ["tilt", "Tilt"]]); this._kidRow = rows[rows.length - 1]; }
+      rows.push(note); lab();
+      const was = onChange; onChange = k => {
+        if (k === "kid" || k === "kidSteer") { if (this.settings.kid && this.settings.kidSteer === "tilt") tilt.ask().then(ok => { if (!ok && this.settings.kidSteer === "tilt") { this.settings.kidSteer = "sides"; this.persist(); lab(); note.textContent = "This device did not allow tilt, so touch the left or right side to steer."; if (this._kidRow) this._kidRow.querySelectorAll("button").forEach((b, i) => b.setAttribute("aria-pressed", i === 0)); } }); else tilt.stop(); lab(); if (this.game && !this.game.done) this.game.setKid(this.settings.kid); }
+        if (was) was(k); }; }
     opt("Speed", "units", [["mi", "mph"], ["km", "km/h"]]);
     opt("Graphics", "quality", [["low", "Low"], ["medium", "Medium"], ["high", "High"]]);
     opt("Time of day", "time", [["trail", "Trail default"], ["morning", "Morning"], ["noon", "Noon"], ["golden", "Golden hour"], ["dusk", "Dusk"]]);
@@ -624,7 +633,7 @@ class App {
     R.rows.forEach((q, k) => { row(place(k + 1) + " · " + q.name + (q.me || !q.rig ? "" : ""), q.done ? fmtTime(q.time) : (q.behind >= 320 ? (q.behind / 1609.34).toFixed(1) + " mi" : Math.round(q.behind * 3.281 / 50) * 50 + " ft") + " to go", q.me ? "total" : "");
       const why = [q.me ? this.rigName(q.rig) : "", q.resets ? "put back on the trail " + q.resets + (q.resets === 1 ? " time" : " times") : "", q.spotted ? "spotted through " + q.spotted : ""].filter(Boolean).join(" · "); if (why) dl.append(el("dd", "why", why)); });
     const head = r.skipped ? "Over the line" : R.pos === 1 ? "You won" : "You finished " + place(R.pos);
-    const sub = (R.online ? "Race with friends" : LEVELS[R.level].name + " · " + (R.of - 1) + (R.of > 2 ? " rivals" : " rival")) + " · " + (R.fin / 1609.34).toFixed(1) + " miles" + (r.skipped ? " · you skipped ahead, so this one is not counted" : "");
+    const sub = (R.online ? "Race with friends" : LEVELS[R.level].name + " · " + (R.of - 1) + (R.of > 2 ? " rivals" : " rival")) + " · " + (R.fin / 1609.34).toFixed(1) + " miles" + (r.skipped ? " · " + (r.kid ? "Kid controls were on" : "you skipped ahead") + ", so this one is not counted" : "");
     this.openSheet(el("p", "kicker", t.name + " · " + this.stateName(t.state)), el("h2", null, head), el("p", "sub", sub), dl,
       (() => { const row2 = el("div", "row"); row2.append(btn("Race again", "key-amber", () => { this.closeSheet(); this.drive(r.trail); }), btn(R.online ? "Leave the room" : "Change the race", "", () => { this.closeSheet(); const on = R.online; this.quit(); if (!on) this.raceScreen(); })); return row2; })());
   }
@@ -644,7 +653,7 @@ class App {
     if (!r.skipped) { l.runs++; if (!(l.rigs[r.rig] <= r.time)) l.rigs[r.rig] = Math.round(r.time); if (r.ci && !(l.flex && l.flex.ci <= r.ci)) l.flex = { ci: r.ci, rig: r.rig }; }
     this.persist();
     const dl = el("dl", "result"), row = (a, b, cls) => { const dt = el("dt", cls, a), dd = el("dd", cls, b); dl.append(dt, dd); };
-    row("Distance", (r.length / 1609.34).toFixed(1) + " miles"); if (r.ci) row("Rig", this.rigName(r.rig) + " · Crawl Index " + r.ci + (!r.skipped && l.flex && l.flex.ci === r.ci && l.runs > 1 ? " · your lowest yet on this trail" : "")); row("Time", fmtTime(r.time) + (r.skipped ? " (not counted: you skipped ahead)" : isBest && best && best.time ? " · new best, was " + fmtTime(best.time) : isBest ? " · first time on record" : best && best.time ? " · best " + fmtTime(best.time) : ""), "total"); if (parts) row("Parts of the lap", (parts.fast < 0 ? parts.n + " timed, yours to beat next lap" : parts.fast + " of " + parts.n + " your fastest yet") + " · ideal lap " + fmtTime(parts.ideal)); if (r.obstacles) row("Obstacles conquered", r.conquered + " of " + r.obstacles + (r.bypassed ? " (" + r.bypassed + " by the easier line)" : "")); row("Put back on the trail", r.resets + (r.resets === 1 ? " time" : " times"));
+    row("Distance", (r.length / 1609.34).toFixed(1) + " miles"); if (r.ci) row("Rig", this.rigName(r.rig) + " · Crawl Index " + r.ci + (!r.skipped && l.flex && l.flex.ci === r.ci && l.runs > 1 ? " · your lowest yet on this trail" : "")); row("Time", fmtTime(r.time) + (r.skipped ? " (not counted: " + (r.kid ? "Kid controls" : "you skipped ahead") + ")" : isBest && best && best.time ? " · new best, was " + fmtTime(best.time) : isBest ? " · first time on record" : best && best.time ? " · best " + fmtTime(best.time) : ""), "total"); if (parts) row("Parts of the lap", (parts.fast < 0 ? parts.n + " timed, yours to beat next lap" : parts.fast + " of " + parts.n + " your fastest yet") + " · ideal lap " + fmtTime(parts.ideal)); if (r.obstacles) row("Obstacles conquered", r.conquered + " of " + r.obstacles + (r.bypassed ? " (" + r.bypassed + " by the easier line)" : "")); row("Put back on the trail", r.resets + (r.resets === 1 ? " time" : " times"));
     this.openSheet(el("p", "kicker", t.name + " · " + this.stateName(t.state)), el("h2", null, "Trail complete"), dl,
       (() => { const row2 = el("div", "row"); row2.append(btn("Pick another trail", "key-amber", () => { this.closeSheet(); this.quit(); }), btn("Drive it again", "", () => { this.closeSheet(); this.drive(r.trail); }), btn("Logbook", "", () => { this.closeSheet(); this.quit(); this.logbook(); })); return row2; })());
   }

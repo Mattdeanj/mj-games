@@ -302,7 +302,7 @@ export class Hud {
   // This tries the driving screen at full size, then tightened one step at a time (css/app.css, "when the controls do not
   // fit"), and keeps the first that fits. It runs again only when something that changes the layout has changed.
   fit(force) {
-    const r = this.root; if (r.hidden || !this.msg) return;
+    const r = this.root; if (r.hidden || !this.msg || this.g.kid) return;      // (Kid controls puts all of it away)
     let open = 0; for (const m of this.msg.children) if (!m.hidden && (m === this.hint ? m.classList.contains("show") && m.textContent.length : m.offsetWidth)) open += m === this.hint ? m.textContent.length : 1000;
     const pan = this.right.querySelector(".gadgets"), sig = innerWidth + "x" + innerHeight + r.className + this.acts.querySelectorAll(".key:not([hidden])").length + (pan && !pan.hidden ? "g" : "") + open;
     if (!force && sig === this._sig) return; this._sig = sig;

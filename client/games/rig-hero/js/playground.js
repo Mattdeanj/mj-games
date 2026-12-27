@@ -482,7 +482,7 @@ export class Playground {
       const dEnd = Math.hypot(a.ex - x, a.ez - z), len = Math.hypot(a.ex - a.x, a.ez - a.z);
       if (dEnd < 5 && v.upY > 0.5) {
         this.armed = null; hud.say("Conquered: " + a.name + ".", 4); g.sound.click();
-        if (g.app.conquer) g.app.conquer(g.trailId, a.name, g.rig.id, g.ci || (g.ci = rigStats(g.rig, [...g.gear]).score));
+        if (g.app.conquer && !g.kid) g.app.conquer(g.trailId, a.name, g.rig.id, g.ci || (g.ci = rigStats(g.rig, [...g.gear]).score));
         if (g.net) g.net.event("conquer", { text: a.name });
         if (a.id === "wall") this._goal("wall"); if (a.id === "kahuna" && v.pressure === 0) this._goal("kahuna");
         { const lg = ((g.app.save || {}).log || {})[g.trailId]; if (lg && this.spots.every(q => !(q.rating >= 5 && q.rating <= 6) || lg.clean[q.name])) this._goal("five"); if (lg && ["knuckle", "rack", "marbles", "throne"].every(id => lg.clean[this.spots.find(q => q.id === id).name])) this._goal("back"); }
