@@ -147,7 +147,7 @@ export class Town extends Playground {
     const line = near ? near.name : z < -330 ? "Rimrock Road" : this.title;
     if (line !== this._line) { this._line = line; hud.stage.textContent = line; }
     // laps of the speedway: anticlockwise, timed from the line on the north straight, as long as the rig stays on the dirt
-    const O = P.oval, d = Math.hypot(Math.max(Math.abs(x - O.x) - O.a, 0), z - O.z) - O.r, on = Math.abs(d) < O.hw + 3, lineX = O.x + 20;
+    const O = P.oval, d = Math.hypot(Math.max(Math.abs(x - O.x) - O.a, 0), z - O.z) - O.r, on = Math.abs(d) < O.hw + 3 || !!O.bank && x < O.bank.x + 15 && d > 0 && d < O.hw + O.bank.w + 1.5, lineX      /* the west turn is ridden high on the rock */ = O.x + 20;
     if (this.lapOn) { this.lapT += dt; if (!on) { this.lapOn = false; hud.say("Off the track: that lap is not timed.", 3); } }
     if (on && z > O.z && Math.abs(x - O.x) < O.a * 0.6) this.half = true;
     if (on && z < O.z && this.ovx != null && this.ovx > lineX && x <= lineX && v.fwdSpeed > 1) {

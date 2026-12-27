@@ -26,8 +26,8 @@ const r = await page.evaluate(async () => {
     for (let i = n - 2; i >= 0; i--) sp[i] = Math.min(sp[i], Math.sqrt(sp[i + 1] * sp[i + 1] + 2 * 4 * 2)); sp[n - 1] = 3;
     let i = 0, t = 0, off = 0, wide = 0; const o = {}, lodge = T.spots.find(q => q.id === "lodge");
     window.__rh.hooks = { input: () => { i = w.nearestOnPath(v.p[0], v.p[2], i, 60); w.pathAt(w.ns + 5 + Math.abs(v.fwdSpeed) * 0.45, o); return { ...pedals(sp[Math.min(n - 1, i + 2)]), steer: turn(o.x, o.z), reverse: false, handbrake: false }; } };
-    while (t < 420 && Math.hypot(v.p[0] - lodge.x, v.p[2] - lodge.z) > 18) { g.tick(1 / 30); t += 1 / 30; const k = w.nearestOnPath(v.p[0], v.p[2], i, 60), lat = Math.hypot(v.p[0] - w.px[k], v.p[2] - w.pz[k]); wide = Math.max(wide, lat); if (lat > 5) off++; await breathe(t); }
-    out.route = { metres: Math.round(w.length), seconds: +t.toFixed(1), reached: Math.hypot(v.p[0] - lodge.x, v.p[2] - lodge.z) < 22, widest: +wide.toFixed(1), ticksOffRoad: off, arches: T.under.size, upright: +v.m[4].toFixed(2), called: [...T.seen].length }; }
+    while (t < 640 && Math.hypot(v.p[0] - lodge.x, v.p[2] - lodge.z) > 18) { g.tick(1 / 30); t += 1 / 30; const k = w.nearestOnPath(v.p[0], v.p[2], i, 60), lat = Math.hypot(v.p[0] - w.px[k], v.p[2] - w.pz[k]); wide = Math.max(wide, lat); if (lat > 5) off++; await breathe(t); }
+    out.route = { metres: Math.round(w.length), seconds: +t.toFixed(1), reached: Math.hypot(v.p[0] - lodge.x, v.p[2] - lodge.z) < 22, widest: +wide.toFixed(1), ticksOffRoad: off, arches: T.under.size, upright: +v.m[4].toFixed(2), called: [...T.seen].length, at: [Math.round(v.p[0]), Math.round(v.p[2]), Math.round(w.ns), +v.fwdSpeed.toFixed(1)] }; }
   // 2. the speedway
   { const O = P.oval, line = T.spots.find(q => q.id === "oval"); T.goTo(T.spots.indexOf(line)); T.best = 0; let t = 0, u = 0;
     // a point on the middle of the track `d` metres on, anticlockwise seen from above (east along the south straight is x rising)
@@ -39,6 +39,13 @@ const r = await page.evaluate(async () => {
     for (const d of [1, -1]) { out.dir = d; T.goTo(T.spots.indexOf(line)); const p = at(v.p[0], v.p[2], d * 12); v.place(v.p[0], v.p[2], Math.atan2(p[0] - v.p[0], -(p[1] - v.p[2]))); T.best = 0; t = 0;
       while (t < 150 && !T.best) { g.tick(1 / 30); t += 1 / 30; await breathe(u += 1 / 30); } if (T.best) break; }
     out.oval = { lap: +(+T.best).toFixed(1), way: out.dir, upright: +v.m[4].toFixed(2) }; delete out.dir; }
+  // 2b. the same lap ridden high on the red wall of the west turn, and faster: still upright, still timed
+  if (P.oval.bank) { const O = P.oval, line = T.spots.find(q => q.id === "oval"), cx = O.x - O.a; T.goTo(T.spots.indexOf(line)); T.best = 0; let t = 0, high = 0, up = 1;
+    const at = d => { const dx = v.p[0] - cx, dz = v.p[2] - O.z; if (dx > 0) return null; const a = Math.atan2(dz, dx) - d / O.r, r = O.r + 11; return [cx + Math.cos(a) * r, O.z + Math.sin(a) * r]; };
+    const keep = window.__rh.hooks.input; window.__rh.hooks = { input: () => { const p = at(10 + v.fwdSpeed * 0.5); if (!p) return keep(); return { ...pedals(21), steer: turn(p[0], p[1]), reverse: false, handbrake: false }; } };
+    out.dir = 1;
+    while (t < 200 && !T.best) { g.tick(1 / 30); t += 1 / 30; if (v.p[0] < cx) high = Math.max(high, v.p[1] - w.height(O.x, O.z)); up = Math.min(up, v.m[4]); await breathe(t); }
+    out.wall = { lap: +(+T.best).toFixed(1), high: +high.toFixed(1), leastUpright: +up.toFixed(2) }; delete out.dir; }
   // 3. the Go to list
   { window.__rh.hooks = { input: () => ({ drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true }) }; const bad = [];
     for (let i = 0; i < T.spots.length; i++) { const q = T.spots[i]; T.goTo(i); for (let k = 0; k < 45; k++) g.tick(1 / 30);
@@ -56,6 +63,7 @@ if (!R.reached || R.upright < 0.8) bad.push("the drive did not reach the rim upr
 if (R.ticksOffRoad > 0) bad.push("the driver left the road");
 if (R.arches !== 3) bad.push("not under all three arches");
 if (!(r.oval.lap > 20 && r.oval.lap < 90)) bad.push("no timed lap of the speedway");
+if (r.wall && !(r.wall.lap > 20 && r.wall.high > 3 && r.wall.leastUpright > 0.5)) bad.push("the high line round the red wall did not work");
 if (r.places.bad.length) bad.push("bad set-downs: " + r.places.bad.join("; "));
 if (!r.map.opened || !r.map.closed) bad.push("the map did not open and close");
 if (errs.length) bad.push("page errors");
