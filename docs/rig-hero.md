@@ -2017,14 +2017,20 @@ The inner rear tyres turn with their outer partners on the same simulated hubs.
 - **Test coverage** includes a phone-size Chromium recovery run. Physical phone performance, online play,
   race opponents and convoy behaviour still need testing. The strap uses the shared line renderer.
 
-### Toyota Supra Mk4 (2026-12-24)
+### Toyota Supra Mk4 targa (2026-12-26)
 
-Asked for by the owner as the orange film car. Built as the real A80 twin turbo (320 hp, 315 lb-ft, 3,417 lb, 100.4 in
-wheelbase, from memory) in orange with tuner parts of this game's own design (front lip, skirts, bonnet vent, alloy
-wing, five-spoke wheels). It carries **no side graphic**: a film car's graphics are not ours to copy, and the
-coordinator gave the owner two choices (orange with an original graphic in other colours, or a green and silver
-original graphic on another body colour). Never green and silver on the orange car. Under More.
-`tools/rig-hero/rigs/toyota-supra-mk4.mjs`. The shape is a first pass: the lamps and nose are the weakest part.
+The orange A80 under More keeps the built 2JZ, nitrous, tyre sizes and suspension from the previous rig.
+The roof panel is shown removed. The owner's side and rear photographs supplied the artwork and plate
+in `tools/rig-hero/rigs/supra-art.png`. The generator uses the wheel centres to align the graphic with the
+flanks, mirrors the figure and keeps the lettering readable on both sides. The markings share one embedded
+texture and stay separate from the customisable Paint material. The standard nitrous flame follows the
+single left outlet through `PIPES` in `js/gear-looks.js`.
+
+Run `node tools/rig-hero/rigs/toyota-supra-mk4.mjs` from the repository root with the rig generator
+dependencies installed. Leave `DRAFT` unset to bake ambient occlusion. The garage fallback image is a
+960 × 540 WebP render of the mesh. From `client/games/rig-hero`, run `node tests/models.mjs` to check
+the embedded texture, wheel parts, underside, and the 120,000 triangle and 1,200,000 byte limits.
+
 ## Stock capability (owner's ask, 2026-12-24)
 
 By default every rig has the full off-road kit. The Garage has one switch at the head of the Gear section, **Stock
@@ -2230,10 +2236,7 @@ was a grey patch with a stepped outline.
 - Not done: the sand, mud, water and snow obstacles. Their ground is painted into the baked tiles as a strip with
   straight sides (Gambler's Wash on the Backway to Crown King shows it), and their boulders sit in an even row;
   softening that needs the tiles rewritten.
-wing, five-spoke wheels). The owner then said "You pick a Fast and Furious inspired graphic": the side graphic is
-this game's own, three electric blue blades edged in white, in the period tuner style. It must never be a film car's
-artwork, nor green and silver on the orange car. Under More.
-`tools/rig-hero/rigs/toyota-supra-mk4.mjs`. Lamps are a teardrop lens over three round lamps; the shape is still an estimate from photographs.
+
 ## The driving screen's layout
 Nothing on the driving screen is placed at a fixed spot (the owner, 2026-12-24: the shifter sat on the closed rig
 controls and Nitrous on the thruster keys). `#hud` is a grid (`css/app.css`, "the driving screen's layout"):
