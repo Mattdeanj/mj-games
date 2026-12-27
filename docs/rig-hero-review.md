@@ -291,3 +291,26 @@ grade. The gauges looked at on a phone upright and sideways and on a desktop: no
 Fixed: nothing. Not reviewed: the ground and rock graphics branch (`astra/ground-and-rock`) and PR 75 (online rooms).
 
 Left, for the owner: on an upright phone the gauges box is now about half the screen's width, where it was a third.
+
+## 2026-12-27, fourth review: runs 75 to 77 and PRs 80, 81, 82, before the live push
+
+Reviewed: PR 78 at `f519ea25` (hints for creeping through soft ground and for an engine out of pull, two places on t25
+and t36 eased), PR 80 at `18c9622f` (gear a rig comes with counts as stock), PR 81 at `26bc1f14` (Kid controls, with
+flying, and a crash in a race on a trail when a rival sits on your tail), PR 82 at `d9fd0c5e` (controller pedals,
+steering reach, new layout). All read, and checked merged together on `main` (`d29042b0`).
+
+- 28 checks pass on the combination (coach 788 of 789, convoy, set-down, gamepad, kid, kid-ui, kid-pad, kid-fly, race,
+  race-ui, city-race, playground, hud-overlap among them); 140 of 140 obstacles hold their grade. The long ones ran with
+  the first versions of PRs 81 and 82; what those changed after that is only the kid and controller code, checked again.
+- Kid controls off: 40 s of scripted driving on t34 and k6 ends each 10 s in the same place as on `main`, to 0.1 mm.
+- Kid controls on with a controller: drives itself, trigger and lower button are Go, the stick held over stays on the
+  trail, the brake stops it without backing up, the other buttons switch nothing.
+- The out-of-pull hint with the nose against a wall: the same hints in the same order as before.
+
+Fixed:
+- PR 81 (put in by its thread): turn assist left on is put away when Kid controls come on. It cut in now and then with
+  the wheel held over, and a child cannot switch it off. `tests/kid-pad.mjs` is the controller check above.
+- `tests/touch.mjs`: "a cancelled touch lets the gas go" failed once under load because it looked before the page had heard of the
+  touch being cancelled. It waits 80 ms now. The game was right.
+
+Left, for the owner: a real controller, a real child and tilt steering on a real iPhone have not been tried.
