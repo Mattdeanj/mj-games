@@ -55,6 +55,7 @@ const shot = async (page, name) => { if (shots) { await page.evaluate(() => { co
   ok(m.stickAxis(0.05, 0.05) === 0 && Math.abs(m.stickAxis(1, 0) - 1) < 1e-9 && m.stickAxis(0.5, 0) > 0.4, "stick dead centre");
   const T = { "DualSense Wireless Controller Extended Gamepad": "ps", "Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 09cc)": "ps", "Pro Controller Extended Gamepad": "switch", "Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)": "switch", "Xbox Wireless Controller Extended Gamepad": "xbox", "Backbone One": "pad", "Joy-Con (L/R)": "switch", "DUALSHOCK 4 Wireless Controller": "ps" };
   for (const id in T) ok(m.padType(id) === T[id], "controller named " + id, m.padType(id));
+  { const P = new m.Pads({ pad: { map: { crawl: 3, camera: 15 } } }), Q = new m.Pads({ pad: { map: { down: 2, winch: 4 } } }); ok(P.button("terrain") === 3 && P.button("camera") === 15 && P.cfg.map.crawl === undefined, "a saved layout: terrain takes the button trail control was given", P.cfg.map); ok(Q.button("down") === 2 && Q.button("winch") === 4 && Q.button("terrain") === 15, "other saved buttons stay", Q.cfg.map); }
   ok(m.labelsFor("ps")[7] === "R2" && m.labelsFor("switch")[7] === "ZR" && m.labelsFor("xbox")[7] === "RT", "trigger names");
 }
 
@@ -91,8 +92,11 @@ const shot = async (page, name) => { if (shots) { await page.evaluate(() => { co
     T.tap(12); out.b.front = v.frontLock; T.tap(12); out.b.frontOff = !v.frontLock;
     T.tap(13); out.b.rear = v.rearLock; T.tap(13);
     T.tap(14); out.b.sway = v.sway; T.tap(14);
-    T.tap(4); out.b.low = v.tc; T.tap(15); out.b.crawl = !!v.crawl; T.tap(15);
-    T.tap(5); out.b.high = v.tc; T.tap(5); out.b.two = v.tc; T.tap(5); out.b.stay = v.tc; T.tap(4);
+    T.tap(4); out.b.low = v.tc; { const it = rh.padUI._items().find(i => /(Trail|Crawl) Control/.test(i.label)); if (it) it.run(); out.b.crawl = !!v.crawl; out.b.pace = rh.padUI._items().map(i => i.label).join(); if (it) it.run(); } T.tap(4);
+    { const seen = [v.mode]; for (let i = 0; i < 5; i++) { T.tap(15); seen.push(v.mode); } out.b.modes = seen; rh.padUI._tags(); out.b.tagMode = [...document.querySelectorAll(".d-mode .pad-tag")].map(t => t.textContent + (t.parentNode.getAttribute("aria-checked") === "true")).join(); } out.b.high = v.tc;
+    g.setTC("2H"); T.tap(4); out.b.low2 = v.tc; T.tap(4); out.b.two = v.tc; g.setTC("4H");
+    { const p0 = v.pressure; T.tap(5); T.step(400); out.b.air = v.pressure - p0; out.b.airTc = v.tc; g.setPressure(p0); T.step(400); }
+    { const said = [], say = g.hud.say; g.hud.say = (t, n) => { said.push(t); return say.call(g.hud, t, n); }; F.set(7, 0.5); T.step(120); T.tap(4); g.hud.say = say; out.b.fast = [v.tc, said.some(t => /Slow to a crawl/.test(t))]; T.settle(); }
     const c0 = g.cam; T.tap(3); out.b.cam = g.cam !== c0; g.cam = 0;
     F.set(0, 1); T.step(3); out.b.hand = g.inp.handbrake; F.set(0, 0); T.step(2);
     F.set(11, 1); T.step(2); out.b.back = g.lookBack; F.set(11, 0); T.step(2); out.b.backOff = !g.lookBack;
@@ -101,6 +105,7 @@ const shot = async (page, name) => { if (shots) { await page.evaluate(() => { co
     out.tags = [...document.querySelectorAll("#hud .pad-tag")].map(t => t.textContent).join(" ");
     // manual: the bumpers change gear
     if (g.hud.shifter.el) { g.hud.shifter.set(true, true); T.step(2); const g0 = v.box.g; T.tap(5); out.b.gearUp = v.box.g - g0; T.tap(4); out.b.gearDown = v.box.g - g0; g.hud.shifter.set(false, true); out.b.tcAfter = v.tc; }
+    { rh.padUI._tags(); const t = s => (document.querySelector(s + " .pad-tag") || {}).textContent; out.b.tagLow = t(".d-tc"); out.b.tagAir = t(".d-psi"); if (g.hud.shifter.el) { g.hud.shifter.set(true, true); T.step(2); out.b.tagMan = [t(".d-tc") || "", t(".shifter")]; g.hud.shifter.set(false, true); T.step(2); } }
     // the rig wheel: hold, point, let go
     T.settle(); g.setTC("4H"); T.step(2);
     F.set(8, 1); T.step(30); out.wheelOpen = !!rh.padUI.wheel; out.wheelItems = rh.padUI.wheel.items.map(i => i.label);
@@ -142,7 +147,11 @@ const shot = async (page, name) => { if (shots) { await page.evaluate(() => { co
   ok(r.deadSteer === 0, "stick dead centre while driving", r.deadSteer);
   const B = r.b;
   ok(B.front && B.frontOff, "D-pad up: front locker"); ok(B.rear, "D-pad down: rear locker"); ok(B.sway, "D-pad left: sway bar");
-  ok(B.low === "4L" && B.crawl, "L1 to low range, D-pad right: trail control", [B.low, B.crawl]); ok(B.high === "4H" && B.two === "2H" && B.stay === "2H", "R1 steps up the ranges", [B.high, B.two, B.stay]);
+  ok(B.low === "4L" && B.crawl && /Control,Pace \u2212,Pace \+/.test(B.pace), "L1 to 4 Low; trail control on the rig wheel, beside its pace", [B.low, B.crawl, B.pace]);
+  ok(new Set(B.modes).size === 5 && B.modes[0] === B.modes[5] && B.tagMode === "\u2192true", "D-pad right steps through the terrain modes, and is marked on the one in use", [B.modes, B.tagMode]); ok(B.high === "4H" && B.low2 === "4L" && B.two === "2H", "L1 again goes back to the range it came from", [B.high, B.low2, B.two]);
+  ok(B.air === 1 && B.airTc === "4H", "R1 airs the tires down a step", [B.air, B.airTc]); ok(B.fast[0] === "4H" && B.fast[1], "too fast for 4 Low: it says so", B.fast);
+  ok(B.tagLow === "L1" && B.tagAir === "R1" && B.tagMan && !B.tagMan[0] && B.tagMan[1] === "L1 R1", "the bumpers are marked on the keys they work, and on the shifter in manual", [B.tagLow, B.tagAir, B.tagMan]);
+  ok(B.tcAfter === "4H", "in manual the bumpers leave the range alone", B.tcAfter);
   ok(B.cam, "triangle: camera"); ok(B.hand, "cross: handbrake"); ok(B.back && B.backOff, "R3: look behind");
   ok(B.orbit > 0.3 && B.pitch < -0.05 && B.noStickGas === 0, "right stick looks around and is not a pedal on a DualSense", [B.orbit, B.pitch, B.noStickGas]);
   ok(B.gearUp === 1 && B.gearDown === 0, "bumpers change gear in manual", [B.gearUp, B.gearDown]);
@@ -250,12 +259,12 @@ const shot = async (page, name) => { if (shots) { await page.evaluate(() => { co
 {
   const look = async (rig, stock) => { const page = await open("?trail=k2&hook=1&rig=" + rig + "&gear=winch" + (stock ? ",stock" : ""), { width: 1280, height: 720 });
     const r = await page.evaluate(() => { const rh = window.__rh, g = rh.game, out = {}; window.__fake.add("DualSense Wireless Controller Extended Gamepad"); T.tap(0);
-      out.items = rh.padUI._items().map(i => i.label); out.start = g.veh.tc; rh.padUI._drive("up"); out.up = g.veh.tc; rh.padUI._drive("down"); rh.padUI._drive("down"); out.down = g.veh.tc; return out; });
+      out.items = rh.padUI._items().map(i => i.label); out.start = g.veh.tc; T.step(30); rh.padUI._drive("down"); out.down = g.veh.tc; rh.padUI._drive("down"); out.back = g.veh.tc; rh.padUI._tags(); out.lowTag = !!document.querySelector(".d-tc .pad-tag"); return out; });
     await page.context().close(); return r; };
   const has = (r, l) => r.items.indexOf(l) >= 0, full = await look("aston-db5"), db5 = await look("aston-db5", true), jeep = await look("jeep-wrangler-jl", true);
-  ok(["2H", "4H", "4L", "Terrain"].every(l => has(full, l)) && full.up === "2H" && full.down === "4L", "full kit: the wheel has every range", full);
-  ok(!["2H", "4H", "4L", "Terrain"].some(l => has(db5, l)) && has(db5, "Tires") && db5.up === "2H" && db5.down === "2H", "stock DB5: no ranges and no terrain modes on the wheel", db5);
-  ok(!has(jeep, "2H") && has(jeep, "4H") && has(jeep, "4L") && !has(jeep, "Terrain") && jeep.up === "4H" && jeep.down === "4L", "stock Rubicon 392: 4H and 4L only", jeep);
+  ok(["2H", "4H", "4L", "Trail Control"].every(l => has(full, l)) && full.down === "4L" && full.back === full.start && full.lowTag, "full kit: the wheel has every range", full);
+  ok(!["2H", "4H", "4L", "Terrain"].some(l => has(db5, l)) && has(db5, "Tires") && db5.down === "2H" && db5.back === "2H" && !db5.lowTag, "stock DB5: no ranges and no terrain modes on the wheel", db5);
+  ok(!has(jeep, "2H") && has(jeep, "4H") && has(jeep, "4L") && !has(jeep, "Terrain") && jeep.down === "4L" && jeep.back === "4H", "stock Rubicon 392: 4H and 4L only", jeep);
 }
 await b.close(); s.close();
 if (fails.length) { console.log(fails.map(f => "FAIL: " + f).join("\n")); process.exit(1); }

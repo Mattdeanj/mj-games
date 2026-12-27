@@ -227,12 +227,13 @@ phone-grip controllers in one "standard" layout, so buttons are named by positio
 - **Steering**: a round dead centre, full lock from 88% sideways (`steerAxis`: a thumb swings in an arc, and turn assist needs the last of the lock), the speed curve `Input.read` already had, then the wheel follows the stick at a
   limited rate (slower with speed) and centres faster than it turns.
 - **Buttons** (defaults in `ACTIONS`; any can be traded for another in the Controller sheet, saved in
-  `settings.pad.map`): triggers gas and brake, lower face button handbrake, bumpers change gear in manual and step
-  the range otherwise, D-pad up and down the lockers, left sway bar, right trail control, right face button nitrous
+  `settings.pad.map`): triggers gas and brake, lower face button handbrake, left bumper 4 Low on and
+  off, right bumper tire pressure (owner, 2026-12-27; in manual they change gear and those two are on the rig wheel), D-pad up and down the lockers, left sway bar, right terrain mode (trail control
+  is on the rig wheel, beside its pace), right face button nitrous
   or the rig's first gadget key, left face button winch (then the handbrake button hooks it 12 m ahead), upper face
   button camera, left stick click turn assist, right stick click look behind, Start pause.
 - **The rig wheel** (Select, Create or Minus): every other control in a ring, built from the range, tire pressure,
-  terrain mode and whatever gear keys are on screen. Hold, point the right stick, let go; or tap it and use the D-pad.
+  trail control and whatever gear keys are on screen. Hold, point the right stick, let go; or tap it and use the D-pad.
 - **Menus**: the D-pad or left stick moves the focus to the nearest control that way, the lower face button picks
   (the right-hand one on a Switch pad, as on a Switch) and the other goes back.
 - **On screen**: once the controller is used the touch steering pad and pedals step aside and the keys show that

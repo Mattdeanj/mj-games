@@ -53,18 +53,24 @@ export class PadUI {
       case "up": case "down": {
         const d = action === "up" ? 1 : -1;
         if (hud.shifter && hud.shifter.on) return hud.shifter.by(d);
-        const R = g.veh.kit.ranges, k = R.indexOf(g.veh.tc) - d; if (k >= 0 && k < R.length) g.setTC(R[k]); return;      // up is the higher range: 4L, 4H, 2H
+        return d < 0 ? this._low() : g.cyclePressure();      // (in manual both are on the rig wheel)
       }
       case "front": return g.toggleLock("front");
       case "rear": return g.toggleLock("rear");
       case "sway": return g.toggleSway();
-      case "crawl": return g.toggleCrawl();
+      case "terrain": return g.cycleMode();
       case "turn": return g.toggleTurnAssist();
       case "camera": return g.nextCamera();
       case "winch": return g.gear.has("winch") ? g.useGear("winch") : hud.say("No winch on this rig.", 2);
       case "special": return this._special();
       case "rig": return this._openWheel();
     }
+  }
+  // 4 Low on and off in one press. Off goes back to the range it came from.
+  _low() {
+    const g = this.app.game, v = g.veh, R = v.kit.ranges;
+    if (v.tc !== "4L") { const from = v.tc; g.setTC("4L"); if (v.tc === "4L") this._high = { g, tc: from }; return; }
+    const was = this._high && this._high.g === g ? this._high.tc : "4H"; g.setTC(R.indexOf(was) >= 0 ? was : R[0]);
   }
   // The rig's own party piece: the nitrous bottle if it has one, else the first key of its gadget panel.
   _special() {
@@ -90,7 +96,7 @@ export class PadUI {
     // only what this rig can switch (Stock capability, js/stock.js): no lever, no range keys; no selector, no Terrain
     if (v.kit.ranges.length > 1) for (const tc of v.kit.ranges) add(tc, tc === "2H" ? "Two-wheel drive" : tc === "4H" ? "Four high" : "Four low", () => g.setTC(tc), v.tc === tc);
     add("Tires", "Tire pressure: next setting", () => g.cyclePressure());
-    if (v.kit.modes) add("Terrain", "Terrain mode: next", () => g.cycleMode());
+    if (v.kit.crawl) add(g.crawlName(), v.crawl ? "Switch it off" : v.crawlOK() ? "Holds a walking pace, no pedals" : "Needs 4 Low", () => g.toggleCrawl(), v.crawl);
     if (v.crawl) { add("Pace \u2212", "Trail control slower", () => g.setCrawlSpeed(v.crawlSpeed - 1)); add("Pace +", "Trail control faster", () => g.setCrawlSpeed(v.crawlSpeed + 1)); }
     // the gear keys on screen now, and the gadget panel's
     const keys = [...hud.root.querySelectorAll(".actions .key"), ...(g.gadgets && g.gadgets.panel ? g.gadgets.panel.querySelectorAll(".key") : [])];
@@ -191,7 +197,7 @@ export class PadUI {
   // The button for each control, written on the key it works (and taken off again when the touch controls come back).
   _tags() {
     const g = this.app.game, hud = g && g.hud && g.hud.root; if (!hud || hud.hidden) return;
-    const p = this.pads, key = (this.on ? p.type + JSON.stringify(p.cfg.map) : "off") + hud.childElementCount + (g.hud.shifter && g.hud.shifter.on ? "m" : "a");
+    const p = this.pads, key = (this.on ? p.type + JSON.stringify(p.cfg.map) : "off") + hud.childElementCount + (g.hud.shifter && g.hud.shifter.on ? "m" : "a") + g.veh.mode;
     if (key === this._tagKey && hud._padTagged === g) return; this._tagKey = key; hud._padTagged = g;
     for (const t of hud.querySelectorAll(".pad-tag")) t.remove();
     for (const k of hud.querySelectorAll("kbd[data-k]")) { k.textContent = k.dataset.k; k.hidden = false; }
@@ -201,8 +207,9 @@ export class PadUI {
     for (const k of hud.querySelectorAll(".key kbd:not(.pad-tag)")) { if (k.dataset.k == null) k.dataset.k = k.textContent; const a = KEYS[k.dataset.k]; if (a) k.textContent = p.label(a); else k.hidden = true; }
     const by = s => hud.querySelector(s);
     tag(by('.d-hero[aria-label="Front locker"]'), "front"); tag(by('.d-hero[aria-label="Rear locker"]'), "rear"); tag(by('.d-hero[aria-label="Sway bar disconnect"]'), "sway");
-    tag(by('.d-hero[aria-label="Trail turn assist"]'), "turn"); tag(by(".d-crawl"), "crawl"); tag(by(".nosb"), "special");
+    tag(by('.d-hero[aria-label="Trail turn assist"]'), "turn"); tag(by('.d-mode[aria-checked="true"]'), "terrain"); tag(by(".nosb"), "special");
     const sh = by(".shifter"); if (sh && g.hud.shifter.on) tag(sh, "up", p.label("down") + " " + p.label("up"));
+    else { if (g.veh.kit.ranges.indexOf("4L") >= 0) tag(by(".d-tc"), "down"); tag(by(".d-psi"), "up"); }
     tag(by(".acts-fold"), "rig");
   }
   // The layout as lines for the pause sheet.
@@ -210,8 +217,8 @@ export class PadUI {
     const p = this.pads, out = [], L = a => p.label(a);
     out.push(["Left stick", "Steer"], [L("gas"), "Gas: a light pull holds a walking pace, more adds power"], [L("brake"), "Brake; hold it at a stop to reverse"]);
     if (p.stickPedals) out.push(["Right stick \u2191 \u2193", "Gas and brake, as far as you push it"]);
-    out.push([p.stickPedals ? "Right stick \u2190 \u2192" : "Right stick", "Look around"], [L("handbrake"), "Handbrake"], [L("down") + "  " + L("up"), "Change gear in manual, else lower and higher range"],
-      [L("front") + "  " + L("rear"), "Front and rear lockers"], [L("sway"), "Sway bar"], [L("crawl"), "Trail control"], [L("turn"), "Turn assist"], [L("special"), "Nitrous or the rig's special gear"],
+    out.push([p.stickPedals ? "Right stick \u2190 \u2192" : "Right stick", "Look around"], [L("handbrake"), "Handbrake"], [L("down"), "4 Low on and off"], [L("up"), "Tire pressure"], [L("down") + "  " + L("up"), "In manual: gear down and up (4 Low and tires move to the rig wheel)"],
+      [L("front") + "  " + L("rear"), "Front and rear lockers"], [L("sway"), "Sway bar"], [L("terrain"), "Terrain mode: next"], [L("turn"), "Turn assist"], [L("special"), "Nitrous or the rig's special gear"],
       [L("winch"), "Winch (then " + L("handbrake") + " hooks it ahead)"], [L("camera"), "Camera"], [L("lookback"), "Look behind"], [L("rig"), "Hold: every other rig and gear control"], [L("pause"), "Pause"]);
     return out;
   }

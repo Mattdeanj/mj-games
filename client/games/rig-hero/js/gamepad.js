@@ -68,8 +68,8 @@ export const spoken = label => SPOKEN[label] || label;
 // What a button can do while driving: [id, name, button by default]. Gas and brake read how far the button is pulled.
 export const ACTIONS = [
   ["gas", "Gas", 7], ["brake", "Brake and reverse", 6], ["handbrake", "Handbrake", 0],
-  ["up", "Change up (manual), higher range", 5], ["down", "Change down (manual), lower range", 4],
-  ["front", "Front locker", 12], ["rear", "Rear locker", 13], ["sway", "Sway bar", 14], ["crawl", "Trail control", 15],
+  ["up", "Tire pressure (gear up in manual)", 5], ["down", "4 Low on and off (gear down in manual)", 4],
+  ["front", "Front locker", 12], ["rear", "Rear locker", 13], ["sway", "Sway bar", 14], ["terrain", "Terrain mode", 15],
   ["special", "Nitrous, jet or thrusters", 1], ["winch", "Winch", 2], ["camera", "Camera", 3],
   ["turn", "Turn assist", 10], ["lookback", "Look behind", 11], ["rig", "Rig and gear controls", 8], ["pause", "Pause", 9],
 ];
@@ -90,7 +90,10 @@ export class Pads {
       addEventListener("gamepadconnected", () => this.poll()); addEventListener("gamepaddisconnected", () => this.poll());
     }
   }
-  get cfg() { const s = this.settings; if (!s.pad || typeof s.pad !== "object") s.pad = {}; for (const k in DEFAULTS) if (s.pad[k] === undefined) s.pad[k] = k === "map" ? {} : DEFAULTS[k]; return s.pad; }
+  get cfg() { const s = this.settings; if (!s.pad || typeof s.pad !== "object") s.pad = {}; for (const k in DEFAULTS) if (s.pad[k] === undefined) s.pad[k] = k === "map" ? {} : DEFAULTS[k];
+    // a layout saved when this button was trail control's: terrain mode has its place now (trail control is on the rig wheel)
+    const m = s.pad.map; if (m && m.crawl !== undefined) { if (m.terrain === undefined && m.crawl !== DEFAULT_MAP.terrain) m.terrain = m.crawl; delete m.crawl; }
+    return s.pad; }
   button(action) { const m = this.cfg.map[action]; return Number.isInteger(m) ? m : DEFAULT_MAP[action]; }
   label(action) { return labelsFor(this.type)[this.button(action)] || "B" + this.button(action); }
   get connected() { return !!this.pad; }
