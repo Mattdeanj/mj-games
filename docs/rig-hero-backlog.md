@@ -77,7 +77,7 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 - [x] A line on dirt trails that warns of a narrow bench: tried twice (runs 62 and 63), never better than driving slower at the same average speed. Closed.
 - [x] At 15 to 20 mph on dirt a rig at full lock with the gas down went straight on: done 2026-12-27 (run 63), see "Running wide on dirt" in `docs/rig-hero.md`.
 - [x] The gas took the front tires' grip on dirt in any turn, not only at full lock: done 2026-12-27 (run 64), see "Less gas for a turned wheel on dirt" in `docs/rig-hero.md`.
-- [ ] What is left of that: a metre off the middle of a narrow bench at 18 mph a rig still slides down the side about once in 1 km on the worst trails (t10 most). The wheels are off the ground about a quarter of the time there: look at the damping next.
+- [ ] What is left of that: a metre off the middle of a narrow bench at 18 mph a rig still slides down the side, about once in 500 m on t10, the worst. The wheels are off the ground about a quarter of the time there: look at the damping next.
 - [ ] What is left of that: at 30 to 35 mph through Boston the big rigs are still left behind about once in 1.2 km. Most of it is plain waiting behind traffic you
       got past, and slower corners. Quicker rivals there also knock more (Hard: 7, was 3).
 - [ ] What is left of that: a Unimog in a notch (14 of the 26 rolls in the first survey) rides one wall at about 30 degrees and tips at 37. Tried and no
