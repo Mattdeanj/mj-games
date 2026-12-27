@@ -566,6 +566,10 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .revs-bar u { position: absolute; right: 0; top: 0; bottom: 0; width: 10%; background: rgba(226, 69, 44, .5); }
 .revs.red .revs-bar i, .revs.lim .revs-bar i { background: #e2452c; }
 .revs.lim .revs-bar { box-shadow: 0 0 0 1px #e2452c, 0 0 8px rgba(226, 69, 44, .8); } .revs.lim b { color: #ff8b76; }
+/* the altimeter: a mountain and the height above sea level, at the end of the rev line, or on a desktop beside the ground's name */
+.alti { display: flex; align-items: baseline; justify-content: flex-end; gap: 3px; white-space: nowrap; color: var(--bone); font: 700 13px/1 var(--display); font-variant-numeric: tabular-nums; }
+.alti svg { width: 13px; height: 9px; fill: var(--amber); } .alti span { min-width: 3.1ch; text-align: right; } .alti small { font-size: .85em; font-weight: 600; color: var(--dim); }
+.tele > .alti { order: 2; justify-content: flex-start; font-size: 16px; } .tele:has(> .alti) .ground { grid-column: 2; }
 /* a desktop: the gauges sit at the bottom right with Nitrous beside them */
 .hud-feet .tele { order: 2; } .tele .ground { order: 3; }
 /* ---- phones and tablets: the gauges are one short strip in the top row */

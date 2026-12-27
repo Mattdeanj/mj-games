@@ -172,6 +172,11 @@ export class Hud {
     if (game.gear.has("nitrous")) { const b = this.nos = $("button", "nosb"); b.type = "button"; b.title = "Nitrous (G)"; b.append($("b", "", "N\u2082O"), $("i", "", "ready")); b.onclick = () => game.useGear("nitrous"); feet.prepend(b); }
     this.hintT = 0; this.lastHint = "";
     this.shifter = new Shifter(root, game, this.act.manual, left, tele);
+    // The altimeter: height above sea level, which the ground's own heights are. It ends the rev line on a phone or
+    // tablet, where the gauges are one short strip, and starts the bottom line on a desktop.
+    const al = this.alti = $("div", "alti"); al.title = "Altitude above sea level"; al.setAttribute("role", "img");
+    al.innerHTML = '<svg viewBox="0 0 16 11" aria-hidden="true"><path d="M0 11 5.4 2l2.5 4.1L10 3.2 16 11z"/></svg><span></span><small></small>';
+    this.altN = al.children[1]; this.altU = al.children[2]; this._alt = null; this._altT = ""; (touch ? this.shifter.revs : tele).append(al);
     this.sync();
   }
   // Light the keys from the rig's state.
@@ -256,6 +261,7 @@ export class Hud {
     const pt = this.tilt.firstChild, rl = this.tilt.lastChild, pd = Math.round(v.pitch * 57.3), rd = Math.round(v.roll * 57.3);
     pt.textContent = (pd > 0 ? "▲ " : pd < 0 ? "▼ " : "") + Math.abs(pd) + "°"; rl.textContent = "tilt " + Math.abs(rd) + "°";
     pt.classList.toggle("hot", Math.abs(pd) > 28); rl.classList.toggle("hot", Math.abs(rd) > 24);
+    this.altitude(dt, v, km);
     let label = "";
     for (let i = 0; i < 4; i++) {
       const w = v.wheels[i], e = this.tireEls[i];
@@ -269,6 +275,17 @@ export class Hud {
     { const on = !!v.absOn; if (on !== this._absOn) { this._absOn = on; this.abs.classList.toggle("on", on); } }
     const sf = v.wheels.find(w => w.contact); this.ground.textContent = sf ? SURFACES[sf.surf].name + (v.wade > 0.15 ? " · water " + Math.round(v.wade * (km ? 100 : 39.4)) + (km ? " cm" : " in") : "") : v.man && v.man.hover ? (v.man.cut ? "Free fall · " : "Flying · ") + (km ? Math.round(v.man.alt) + " m" : Math.round(v.man.alt * 3.281) + " ft") : "Airborne";
     if (this.hintT > 0) { this.hintT -= dt; if (this.hintT <= 0) this.hint.classList.remove("show"); }
+  }
+  // Altitude of the ground under the rig (or of the rig, in the air). Eased over a third of a second so the springs do not
+  // make the last figure flicker; being set down somewhere else goes straight to the new height.
+  altitude(dt, v, km) {
+    const y = v.p[1] - v.cgH; if (!Number.isFinite(y)) return;
+    this._alt = this._alt == null || Math.abs(y - this._alt) > 25 ? y : this._alt + (y - this._alt) * Math.min(1, dt * 3);
+    const a = this._alt * (km ? 1 : 3.281);
+    if (this._altV == null || this._altKm !== km || Math.abs(a - this._altV) > 0.7) { this._altV = Math.round(a); this._altKm = km; }
+    const n = (this._altV < 0 ? "\u2212" : "") + Math.abs(this._altV).toLocaleString("en-US"), t = n + (km ? " m" : " ft");
+    if (t === this._altT) return; this._altT = t;
+    this.altN.textContent = n; this.altU.textContent = km ? "m" : "ft"; this.alti.setAttribute("aria-label", "Altitude " + n + (km ? " metres" : " feet"));
   }
   // Keep the controls off each other when there is not the room for all of them at full size. Every gear and gadget key
   // is shown, in as many rows as it takes, so a short screen with everything open can ask for more height than it has.
