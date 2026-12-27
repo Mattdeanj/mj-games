@@ -439,6 +439,36 @@ function blades(n, h, w, lean, color, seed, tip = 1.25) {
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
   return g;
 }
+// An asymmetric cobble with a worn shoulder, flanked by flakes and grit.
+// One instance is a small drift. Beyond the cover range none are submitted.
+function scree(seed) {
+  const R = rnd(seed), pos = [], idx = [], col = [];
+  const point = (x,y,z,k) => { pos.push(x,y,z); col.push(k,k*.98,k*.94); return pos.length/3-1; };
+  const h = .29 + .42*R(), width = .54 + .45*R();
+  point(.24*R(),h,-.17,1.27);
+  for (let j=0;j<8;j++) {
+    const a = j*Math.PI/4, r = .76+.28*R(), x = r*Math.cos(a), z = r*Math.sin(a)*width;
+    const i = point(x*.72,h*(.48+.37*R()),z*.72,.89+.17*R()), b = 1+2*((j+1)%8);
+    point(x,-.22,z,.45);
+    idx.push(0,b,i,i,b,i+1,b,b+1,i+1);
+  }
+  for (let j=0;j<6;j++) {
+    const x = (R()-.5)*4.3, z = (.8+R())*(j%2 ? 1 : -1), r = .09+.32*R()**2;
+    const p = point(x,r*.75,z,.67+.65*R());
+    for(let i=0;i<5;i++) {
+      const a=i*1.25664+j;
+      point(x+Math.cos(a)*r,-.09,z+Math.sin(a)*r*.69,.45);
+      idx.push(p,p+1+(i+1)%5,p+1+i);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
+  g.setAttribute("color",new THREE.Float32BufferAttribute(col,3));
+  g.setAttribute("luv",new THREE.Float32BufferAttribute(new Float32Array(pos.length/3*2).fill(-1),2));
+  g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
+
 function stone(seed) {
   const g = new THREE.IcosahedronGeometry(1, 0), p = g.attributes.position, R = rnd(seed), t = new THREE.BufferGeometry(), ix = new Uint16Array(p.count); for (let i = 0; i < p.count; i++) ix[i] = i;
   for (let i = 0; i < p.count; i++) { const X = p.getX(i), Yv = p.getY(i), Z = p.getZ(i), q = Math.sin(X * 12.9898 + Yv * 78.233 + Z * 37.719 + seed) * 43758.5453, k = 0.7 + 0.5 * (q - Math.floor(q)); p.setXYZ(i, X * k, Math.max(-0.25, Yv * k * 0.62), Z * k * (0.7 + 0.3 * R())); }
@@ -684,6 +714,7 @@ const CELL = (x, z) => Math.floor(x / 4) * 100003 + Math.floor(z / 4), CLEAR = 2
 export class Forest {
   // `bare` (Low graphics): each square's plants of one kind are one mesh of plain solid shapes, with no ground cover
   constructor(scene, world, quality = 1, bare = false) {
+    this.trailDetail = !bare && /^t[0-9]+$/.test(world.meta.id);
     this.bare = bare; if (bare) this.matBare = bareMaterial();
     this.scene = scene; this.world = world; this.q = quality; this.tiles = new Map(); this.time = { value: 0 };
     this.mat = swayMaterial(0.0045, this.time); this.matLow = swayMaterial(0.06, this.time); this.depth = leafDepth();
@@ -700,7 +731,7 @@ export class Forest {
   _geo(type, v, low) {
     const key = type + v + (low ? "L" : "");
     if (this.geo[key]) return this.geo[key];
-    const geo = buildPlant(type, v * 17 + 3, low);
+    const geo = type === "stone" && this.trailDetail ? scree(v * 17 + 3) : buildPlant(type, v * 17 + 3, low);
     if (low && !SMALL[type]) matchCrown(geo, this._geo(type, v, false));
     return this.geo[key] = geo;
   }
@@ -743,12 +774,24 @@ export class Forest {
     for (let z = cs / 2; z < NS; z += cs) for (let x = cs / 2; x < NS; x += cs) {
       const px = x + (R() - 0.5) * cs, pz = z + (R() - 0.5) * cs, a = R(), b = R(), sc = 0.7 + R() * 0.8, rot = R() * 6.283;
       const i = Math.min(N - 1, Math.max(0, Math.round(px))), j = Math.min(N - 1, Math.max(0, Math.round(pz))), o = (j * N + i) * 3, cls = tile.s[o], cv = woods && woods[cls] || COVER[cls];
+      if (this.trailDetail && cls !== SNOW && cls !== MUD) {
+        const k = j*N+i, H = tile.h, rim = tile.s[o+1], X = x0+px, Z = z0+pz;
+        const hollow = i && j && i<N-1 && j<N-1 ? H[k-N]+H[k+N]+H[k-1]+H[k+1]-4*H[k] : 0;
+        const fan = cls === BED || hollow > .32 || cls === GRAVEL || (rim > 12 && rim < 180);
+        const drift = Math.sin(X*.49+Z*.27)+Math.cos(Z*.77-X*.28);
+        if (a < (fan ? .44 : cls === ROCK ? .15 : .023) * (1 + drift*.49) && !this._onLine(X,Z,1.32)) {
+          const size = (.058 + .21*b*b) * (rim > 12 ? .48 : cls === BED ? 1.18 : 1);
+          const t = .72 + .48*sc;
+          put("stone", i%2, X, w.ground(X,Z)-size*.045, Z, size, rot, K[0]*t,K[1]*t,K[2]*t);
+          continue;
+        }
+      }
       if (a > cv[0] || tile.s[o + 1] > 50 || this.onTrail.has(Math.floor((x0 + px) / 3) * 100003 + Math.floor((z0 + pz) / 3))) continue;
       if (w.feats.length && Math.abs(w.rockAtFeats(x0 + px, z0 + pz)) > 0.14) continue;      // grass stops where the bare rock starts
       const type = cv[3] && b > 0.965 ? cv[3] : cv[b < 0.7 ? 1 : 2], h = tile.h[j * N + i];
       if (type === "log") { const t = 0.7 + a * 0.6; put("log", 0, x0 + px, h - 0.03, z0 + pz, 0.8 + sc * 0.4, rot, t, t * 0.97, t * 0.92); }
       else if (type === "fern") { const t = 0.7 + b * 0.5; put("fern", i % 2, x0 + px, h - 0.02, z0 + pz, 0.6 + sc * 0.4, rot, 0.085 * t, 0.19 * t, 0.055 * t); }
-      else if (type === "stone") { const t = 0.75 + b * 0.5; put("stone", i % 3, x0 + px, h - 0.02, z0 + pz, (0.1 + sc * sc * 0.14), rot, K[0] * t, K[1] * t, K[2] * t); }
+      else if (type === "stone") { const t = 0.75 + b * 0.5; put("stone", i % (this.trailDetail ? 2 : 3), x0 + px, this.trailDetail ? w.ground(x0+px,z0+pz)-.015 : h - 0.02, z0 + pz, (0.1 + sc * sc * 0.14), rot, K[0] * t, K[1] * t, K[2] * t); }
       else { const t = (0.75 + b * 0.5) * (type === "clump" ? (cls === GRASS ? 1.35 : 0.8) : 1), dryK = cls === GRASS ? b * 0.5 : type === "clump" ? 0.55 : 0.9, wet = type === "reed" ? 0.7 : 1; put(type, type === "clump" ? i % 2 : i % 3, x0 + px, h - 0.03, z0 + pz, sc * (cls === GRASS ? 1.15 : 0.9), rot, (G[0] + (0.45 - G[0]) * dryK * 0.6) * t * wet, (G[1] + (0.34 - G[1]) * dryK * 0.5) * t, (G[2] + (0.1 - G[2]) * dryK * 0.4) * t * wet); }
     }
     const meshes = [], pairs = [], cover = [], m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
@@ -761,7 +804,13 @@ export class Forest {
         const im = new THREE.InstancedMesh(this._geo(type, +v, lod), low && !FLAT[type] ? this.matLow : this.mat, arr.length / 8);
         for (let i = 0; i < arr.length; i += 8) {
           p.set(arr[i], arr[i + 1], arr[i + 2]); q.setFromAxisAngle(Y, arr[i + 4]); s.set(arr[i + 3], arr[i + 3] * (low ? 1 : 0.85 + ((i * 0.37) % 1) * 0.3), arr[i + 3]);
-          m4.compose(p, q, s); im.setMatrixAt(i / 8, m4); c.setRGB(arr[i + 5], arr[i + 6], arr[i + 7]); im.setColorAt(i / 8, c);
+          m4.compose(p, q, s);
+          if (this.trailDetail && type === "stone") {
+            const gx = w.ground(p.x+.5,p.z)-w.ground(p.x-.5,p.z), gz = w.ground(p.x,p.z+.5)-w.ground(p.x,p.z-.5);
+            const e = m4.elements;
+            e[1] = gx*e[0]+gz*e[2]; e[9] = gx*e[8]+gz*e[10];
+          }
+          im.setMatrixAt(i / 8, m4); c.setRGB(arr[i + 5], arr[i + 6], arr[i + 7]); im.setColorAt(i / 8, c);
         }
         if (!low && !lod) im.customDepthMaterial = this.depth; im.castShadow = !SMALL[type] && !lod; im.receiveShadow = false; im.userData.kind = low ? 2 : lod; im.visible = false;
         // only drawn when some of it is in view (and only into the shadow picture when it is near enough to cast there): the ball round all of its plants, with room for the wind
