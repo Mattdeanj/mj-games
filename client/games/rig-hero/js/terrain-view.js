@@ -36,6 +36,50 @@ const MAT = [[0.25, 0.2, 0, 0], [1, 0, 0.05, 0], [0, 1, 0, 0], [0.1, 0.5, 0.7, 0
 const COVERAGE = MAT.map((m,i) => [+(i === ROCK), +(i === SAND), m[2], 0]);
 const CLASSES = KLS.map((k,i) => i === DIRT ? [0,0,0,0] : k);
 
+// Signed distance to the path at mesh corners. The sign matters: interpolating
+// absolute distance across the crown would merge the tracks on diagonal trails.
+// Only rasterise segments within reach of the tile. Never touch world.ns/nd.
+function trailMargins(g, w, tile, n, step) {
+  const ox = tile.tx*w.NS, oz = tile.tz*w.NS, {px,pz} = w;
+  const attr = new Int8Array(g.attributes.position.count*3);
+  for (let i=0;i<attr.length;i+=3) attr[i]=127;
+  if (step <= 2) {
+    const dist = new Float32Array(n*n).fill(16);
+    for (let k=1;k<px.length;k++) {
+      const x=px[k-1]-ox, z=pz[k-1]-oz, dx=px[k]-px[k-1], dz=pz[k]-pz[k-1];
+      if (x < -8 || z < -8 || x>w.NS+8 || z>w.NS+8) continue;
+      const l2=dx*dx+dz*dz;
+      if (!l2) continue;
+      const right=Math.min(n-1,(x+8)/step), end=Math.min(n-1,(z+8)/step);
+      for (let j=Math.max(0,Math.ceil((z-8)/step));j<=end;j++)
+        for (let i=Math.max(0,Math.ceil((x-8)/step));i<=right;i++) {
+          const a=i*step-x, b=j*step-z, u=Math.max(0,Math.min(1,(a*dx+b*dz)/l2));
+          const r=(a-dx*u)**2+(b-dz*u)**2, q=j*n+i;
+          if (r>=dist[q]) continue;
+          dist[q]=r;
+          attr[3*q]=Math.round(Math.sqrt(r)*(b*dx>a*dz ? 31 : -31));
+        }
+    }
+  }
+  g.setAttribute("aBank",new THREE.BufferAttribute(attr,3,true));
+}
+
+// Added after Forest has placed the trunks. Stamp damp soil around their bases.
+function rootShade(g, w, tile) {
+  const bank=g.attributes.aBank, trunks=w.trees.get(tile);
+  if (!bank || !trunks?.length) return;
+  const n=g.userData.bankSize, step=w.NS/(n-1);
+  if (step>2) return;
+  for (let t=0;t<trunks.length;t+=4) {
+    const x=(trunks[t]-tile.tx*w.NS)/step, z=(trunks[t+1]-tile.tz*w.NS)/step;
+    for (let j=Math.max(0,Math.floor(z)-1);j<=Math.min(n-1,z+2);j++)
+      for (let i=Math.max(0,Math.floor(x)-1);i<=Math.min(n-1,x+2);i++) {
+        const q=3*(j*n+i)+2;
+        bank.array[q]=Math.max(bank.array[q],127-52*step*step*((i-x)**2+(j-z)**2));
+      }
+  }
+}
+
 function hash2(x, z) { let h = Math.imul(x | 0, 374761393) ^ Math.imul(z | 0, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
 function vnoise(x, z) {
   const ix = Math.floor(x), iz = Math.floor(z); let fx = x - ix, fz = z - iz; fx = fx * fx * (3 - 2 * fx); fz = fz * fz * (3 - 2 * fz);
@@ -224,6 +268,7 @@ export class TerrainView {
     const cover = this.meta.city || (this.meta.paved && this.meta.paved.street) ? 0 : TREE_COVER[this.meta.biome] || 0;
     if (near !== 1 && cover > 0) (m.defines || (m.defines = {})).RH_TREES = 1;
     if (this.trailDetail && (near === 1 || near === true) && this.photo) m.defines.RH_TRAIL = 1;
+    if (near === 1 && m.defines.RH_TRAIL) m.defines.RH_BANK = 1;
     if (near && cover >= 0.6) m.defines.RH_WOODS = 1;
     m.onBeforeCompile = sh => {
       sh.uniforms.uDetail = { value: tex }; sh.uniforms.uBump = { value: bump }; sh.uniforms.uBand = { value: band };
@@ -233,7 +278,8 @@ export class TerrainView {
       sh.uniforms.uSun = L.sun; sh.uniforms.uSunCol = L.sunCol; sh.uniforms.uSkyCol = L.sky; shadeUniforms(sh.uniforms); reflUniforms(sh.uniforms); sh.uniforms.uRain = L.rain; sh.uniforms.uSnow = L.snow; sh.uniforms.uTime = L.time; sh.uniforms.uFine = L.fine; sh.uniforms.uRig = L.rig; sh.uniforms.uRigBox = L.rigBox; sh.uniforms.uVeg = { value: new THREE.Vector4(this.pal.veg[0], this.pal.veg[1], this.pal.veg[2], cover) };
       sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aMat;\nattribute vec4 aCls;\nvarying vec4 vMat;\nvarying vec4 vCls;\nvarying vec3 vWp;\n#ifndef RH_SHADE_PIX\nvarying float vHill;\n" + SHADE_GLSL + "#endif")
         .replace("#include <begin_vertex>", "#include <begin_vertex>\nvMat = aMat;\nvCls = aCls;\nvWp = (modelMatrix * vec4(position, 1.0)).xyz;\n#ifndef RH_SHADE_PIX\nvHill = rhShade(vWp.xz);\n#endif");
-      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n#ifdef RH_PHOTO\nuniform sampler2DArray uPhoto;\n#ifdef RH_TRAIL\nuniform vec3 uSoil[8];\n#endif\nuniform sampler2DArray uRelief;\nuniform float uRockL;\n#endif\nuniform sampler2D uDetail;\nuniform sampler2D uBump;\n#ifdef RH_SHADE_PIX\n" + SHADE_GLSL + "#else\nvarying float vHill;\n#endif\n" + REFL_GLSL + "uniform sampler2D uTrack;\nuniform vec3 uTrackO;\nuniform float uBand;\nuniform vec3 uSun;\nuniform vec3 uSunCol;\nuniform vec3 uSkyCol;\nuniform float uRain;\nuniform float uSnow;\nuniform float uTime;\nuniform float uFine;\nuniform vec4 uRig;\nuniform vec4 uRigBox;\nuniform vec4 uVeg;\nvarying vec4 vMat;\nvarying vec4 vCls;\nvarying vec3 vWp;")
+      if (m.defines.RH_BANK) sh.vertexShader = "attribute vec3 aBank; varying vec3 vBank;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvBank=aBank;");
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n#ifdef RH_PHOTO\nuniform sampler2DArray uPhoto;\n#ifdef RH_TRAIL\nuniform vec3 uSoil[8];\n#ifdef RH_BANK\nvarying vec3 vBank;\n#endif\n#endif\nuniform sampler2DArray uRelief;\nuniform float uRockL;\n#endif\nuniform sampler2D uDetail;\nuniform sampler2D uBump;\n#ifdef RH_SHADE_PIX\n" + SHADE_GLSL + "#else\nvarying float vHill;\n#endif\n" + REFL_GLSL + "uniform sampler2D uTrack;\nuniform vec3 uTrackO;\nuniform float uBand;\nuniform vec3 uSun;\nuniform vec3 uSunCol;\nuniform vec3 uSkyCol;\nuniform float uRain;\nuniform float uSnow;\nuniform float uTime;\nuniform float uFine;\nuniform vec4 uRig;\nuniform vec4 uRigBox;\nuniform vec4 uVeg;\nvarying vec4 vMat;\nvarying vec4 vCls;\nvarying vec3 vWp;")
         .replace("#include <color_fragment>", `#include <color_fragment>
           float rhDist = length(vWp - cameraPosition);
           float fineD = 1.0 + uFine * 0.8;      // going slowly on a device with room: the fine detail reaches farther out
@@ -367,9 +413,24 @@ export class TerrainView {
               c *= mix(vec3(1.0), pc / max(pw, 0.001) * 1.992, pk);
               pn *= fine * 2.6 * (1.0 - snowK * 0.5) / max(pw, 0.001); rhN += pn.xz; rhNy += pn.y; }
             #endif
+            #ifdef RH_BANK
+            // Positive sentinel outside the corridor can meet a negative
+            // distance. Suppress that interpolation by the baked tread mask.
+            float lateral = abs(vBank.x*4.097 + .18*(d2.r-.5) + .09*(d1.g-.5));
+            float lane = smoothstep(.13,.55,vMat.w)*nearK*(1.0-snowK);
+            float wheel = lane*(1.0-smoothstep(.105,.355,abs(lateral-.83)));
+            float earth = dirtK+.72*gravK;
+            float crown = lane*(1.0-smoothstep(.23,.64,lateral))*earth;
+            c *= 1.0 - .31*vBank.y*earth*nearK;
+            c = mix(c, c*.62+uVeg.rgb*.45, crown*smoothstep(.27,.72,d2.g));
+            c = mix(c, c*vec3(1.31,1.29,1.23)+.012, wheel*earth);
+            rhN *= 1.0-.52*wheel*earth;
+            c *= 1.0-wheel*rockK*.32;
+            #else
             // tyre marks on the worn line
             float tr = vMat.w * (0.55 + 0.45 * d2.r);
             c *= 1.0 - 0.3 * tr * (0.6 + 0.4 * sin(vWp.x * 1.3) * sin(vWp.z * 1.7));
+            #endif
             #ifndef RH_NEAR
             // far country: broad patches of light and dark, bedding on the bare slopes, and the clumped look of tree cover
             { vec4 f1 = texture2D(uDetail, vWp.xz * 0.0023 + 0.5), f2 = texture2D(uDetail, vWp.xz * 0.019);
@@ -659,11 +720,19 @@ export class TerrainView {
       const kk = this.classes[cls]; kls[i4] = kk[0] * 255; kls[i4 + 1] = kk[1] * 255; kls[i4 + 2] = kk[2] * 255; kls[i4 + 3] = kk[3] * 255;
       mat[i4] = mm[0] * 255; mat[i4 + 1] = mm[1] * 255; mat[i4 + 2] = mm[2] * 255; mat[i4 + 3] = (cls === SNOW || cls === MUD || cls === BED ? 0.4 : 1) * tread * 255;
     }, 2.5);
+    if (this.trailDetail) {
+      trailMargins(g,w,tile,m,stride);
+      g.userData.bankSize=m;
+    }
     // true normals from the 1 m data, also across tile edges
     const nor = g.attributes.normal.array;
     for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) {
       const I = i * stride, J = j * stride;
       const nx = -(H(I + 1, J) - H(I - 1, J)) / 2, nz = -(H(I, J + 1) - H(I, J - 1)) / 2, l = 1 / Math.hypot(nx, 1, nz), o = (j * m + i) * 3;
+      if (this.trailDetail) {
+        const bowl=H(I+1,J)+H(I-1,J)+H(I,J+1)+H(I,J-1)-4*h[J*N+I];
+        g.attributes.aBank.array[o+1]=Math.min(127,Math.max(0,360*bowl));
+      }
       nor[o] = nx * l; nor[o + 1] = l; nor[o + 2] = nz * l;
     }
     const mesh = new THREE.Mesh(g, this.mat);
@@ -728,6 +797,7 @@ export class TerrainView {
       const mesh = this._buildNear(j.tile, j.lod); this.group.add(mesh);
       if (cur) { this.group.remove(cur.mesh); cur.mesh.geometry.dispose(); cur.mesh = mesh; cur.lod = j.lod; }
       else { this.active.set(j.key, { mesh, lod: j.lod, tile: j.tile, seen: true }); this._depress(j.tile, true); for (const nb of this._around(j.tile)) this._depress(nb, true); if (this.onActive) this.onActive(j.tile, true); }
+      if (this.trailDetail) rootShade(mesh.geometry,this.world,j.tile);
       built++;
     }
     for (const [key, a] of this.active) {
