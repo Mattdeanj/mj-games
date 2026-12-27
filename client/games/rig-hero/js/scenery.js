@@ -439,6 +439,36 @@ function blades(n, h, w, lean, color, seed, tip = 1.25) {
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
   return g;
 }
+// An asymmetric cobble with a worn shoulder, flanked by flakes and grit.
+// One instance is a small drift. Beyond the cover range none are submitted.
+function scree(seed) {
+  const R = rnd(seed), pos = [], idx = [], col = [];
+  const point = (x,y,z,k) => { pos.push(x,y,z); col.push(k,k*.98,k*.94); return pos.length/3-1; };
+  const h = .29 + .42*R(), width = .54 + .45*R();
+  point(.24*R(),h,-.17,1.27);
+  for (let j=0;j<8;j++) {
+    const a = j*Math.PI/4, r = .76+.28*R(), x = r*Math.cos(a), z = r*Math.sin(a)*width;
+    const i = point(x*.72,h*(.48+.37*R()),z*.72,.89+.17*R()), b = 1+2*((j+1)%8);
+    point(x,-.22,z,.45);
+    idx.push(0,b,i,i,b,i+1,b,b+1,i+1);
+  }
+  for (let j=0;j<4;j++) {
+    const x = (R()-.5)*4.3, z = (.8+R())*(j%2 ? 1 : -1), r = .09+.32*R()**2;
+    const p = point(x,r*.75,z,.67+.65*R());
+    for(let i=0;i<5;i++) {
+      const a=i*1.25664+j;
+      point(x+Math.cos(a)*r,-.09,z+Math.sin(a)*r*.69,.45);
+      idx.push(p,p+1+(i+1)%5,p+1+i);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
+  g.setAttribute("color",new THREE.Float32BufferAttribute(col,3));
+  g.setAttribute("luv",new THREE.Float32BufferAttribute(new Float32Array(pos.length/3*2).fill(-1),2));
+  g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
+
 function stone(seed) {
   const g = new THREE.IcosahedronGeometry(1, 0), p = g.attributes.position, R = rnd(seed), t = new THREE.BufferGeometry(), ix = new Uint16Array(p.count); for (let i = 0; i < p.count; i++) ix[i] = i;
   for (let i = 0; i < p.count; i++) { const X = p.getX(i), Yv = p.getY(i), Z = p.getZ(i), q = Math.sin(X * 12.9898 + Yv * 78.233 + Z * 37.719 + seed) * 43758.5453, k = 0.7 + 0.5 * (q - Math.floor(q)); p.setXYZ(i, X * k, Math.max(-0.25, Yv * k * 0.62), Z * k * (0.7 + 0.3 * R())); }
@@ -684,6 +714,7 @@ const CELL = (x, z) => Math.floor(x / 4) * 100003 + Math.floor(z / 4), CLEAR = 2
 export class Forest {
   // `bare` (Low graphics): each square's plants of one kind are one mesh of plain solid shapes, with no ground cover
   constructor(scene, world, quality = 1, bare = false) {
+    this.trailDetail = !bare && /^t[0-9]+$/.test(world.meta.id);
     this.bare = bare; if (bare) this.matBare = bareMaterial();
     this.scene = scene; this.world = world; this.q = quality; this.tiles = new Map(); this.time = { value: 0 };
     this.mat = swayMaterial(0.0045, this.time); this.matLow = swayMaterial(0.06, this.time); this.depth = leafDepth();
@@ -700,7 +731,7 @@ export class Forest {
   _geo(type, v, low) {
     const key = type + v + (low ? "L" : "");
     if (this.geo[key]) return this.geo[key];
-    const geo = buildPlant(type, v * 17 + 3, low);
+    const geo = type === "stone" && this.trailDetail ? scree(v * 17 + 3) : buildPlant(type, v * 17 + 3, low);
     if (low && !SMALL[type]) matchCrown(geo, this._geo(type, v, false));
     return this.geo[key] = geo;
   }
@@ -738,17 +769,35 @@ export class Forest {
       if (m[2]) trunks.push(x0 + px, z0 + pz, m[2] * sc, h + ((HABIT[m[0]] || TALL)[0] * 1.1 + 0.4) * sc * m[3]);      // where it stands, how thick, and how high its top is: a rig flying over it goes over it
     }
     if (this.bare) return this._addBare(tile, per, trunks, x0 + NS / 2, z0 + NS / 2);
+    // In closed hardwood forest most tiles used to have no stone batches.
+    // Keep just one there, rotating the four silhouettes between tiles.
+    const parity = Math.abs(tile.tx + tile.tz) % 2;
+    const stoneVariant = w.meta.biome === "forest"
+      ? () => Math.abs(tile.tx * 3 + tile.tz) % 4
+      : i => i % 2 + 2 * parity;
     // ground cover between them, kept off the driven line
     const cs = 2.6 / Math.sqrt(this.q), G = this.grass, K = this.rock, woods = w.meta.city || (w.meta.paved && w.meta.paved.street) ? null : WOODS[w.meta.biome];
     for (let z = cs / 2; z < NS; z += cs) for (let x = cs / 2; x < NS; x += cs) {
       const px = x + (R() - 0.5) * cs, pz = z + (R() - 0.5) * cs, a = R(), b = R(), sc = 0.7 + R() * 0.8, rot = R() * 6.283;
       const i = Math.min(N - 1, Math.max(0, Math.round(px))), j = Math.min(N - 1, Math.max(0, Math.round(pz))), o = (j * N + i) * 3, cls = tile.s[o], cv = woods && woods[cls] || COVER[cls];
+      if (this.trailDetail && cls !== SNOW && cls !== MUD) {
+        const k = j*N+i, H = tile.h, rim = tile.s[o+1], X = x0+px, Z = z0+pz;
+        const hollow = i && j && i<N-1 && j<N-1 ? H[k-N]+H[k+N]+H[k-1]+H[k+1]-4*H[k] : 0;
+        const fan = cls === BED || hollow > .32 || cls === GRAVEL || (rim > 12 && rim < 180);
+        const drift = Math.sin(X*.49+Z*.27)+Math.cos(Z*.77-X*.28);
+        if (a < (fan ? .44 : cls === ROCK ? .15 : .023) * (1 + drift*.49) && !this._onLine(X,Z,1.32)) {
+          const size = (.058 + .21*b*b) * (rim > 12 ? .48 : cls === BED ? 1.18 : 1);
+          const t = .72 + .48*sc;
+          put("stone", stoneVariant(i), X, w.ground(X,Z)-size*.045, Z, size, rot, K[0]*t,K[1]*t,K[2]*t);
+          continue;
+        }
+      }
       if (a > cv[0] || tile.s[o + 1] > 50 || this.onTrail.has(Math.floor((x0 + px) / 3) * 100003 + Math.floor((z0 + pz) / 3))) continue;
       if (w.feats.length && Math.abs(w.rockAtFeats(x0 + px, z0 + pz)) > 0.14) continue;      // grass stops where the bare rock starts
       const type = cv[3] && b > 0.965 ? cv[3] : cv[b < 0.7 ? 1 : 2], h = tile.h[j * N + i];
       if (type === "log") { const t = 0.7 + a * 0.6; put("log", 0, x0 + px, h - 0.03, z0 + pz, 0.8 + sc * 0.4, rot, t, t * 0.97, t * 0.92); }
       else if (type === "fern") { const t = 0.7 + b * 0.5; put("fern", i % 2, x0 + px, h - 0.02, z0 + pz, 0.6 + sc * 0.4, rot, 0.085 * t, 0.19 * t, 0.055 * t); }
-      else if (type === "stone") { const t = 0.75 + b * 0.5; put("stone", i % 3, x0 + px, h - 0.02, z0 + pz, (0.1 + sc * sc * 0.14), rot, K[0] * t, K[1] * t, K[2] * t); }
+      else if (type === "stone") { const t = 0.75 + b * 0.5; put("stone", this.trailDetail ? stoneVariant(i) : i%3, x0 + px, this.trailDetail ? w.ground(x0+px,z0+pz)-.015 : h - 0.02, z0 + pz, (0.1 + sc * sc * 0.14), rot, K[0] * t, K[1] * t, K[2] * t); }
       else { const t = (0.75 + b * 0.5) * (type === "clump" ? (cls === GRASS ? 1.35 : 0.8) : 1), dryK = cls === GRASS ? b * 0.5 : type === "clump" ? 0.55 : 0.9, wet = type === "reed" ? 0.7 : 1; put(type, type === "clump" ? i % 2 : i % 3, x0 + px, h - 0.03, z0 + pz, sc * (cls === GRASS ? 1.15 : 0.9), rot, (G[0] + (0.45 - G[0]) * dryK * 0.6) * t * wet, (G[1] + (0.34 - G[1]) * dryK * 0.5) * t, (G[2] + (0.1 - G[2]) * dryK * 0.4) * t * wet); }
     }
     const meshes = [], pairs = [], cover = [], m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
@@ -761,7 +810,13 @@ export class Forest {
         const im = new THREE.InstancedMesh(this._geo(type, +v, lod), low && !FLAT[type] ? this.matLow : this.mat, arr.length / 8);
         for (let i = 0; i < arr.length; i += 8) {
           p.set(arr[i], arr[i + 1], arr[i + 2]); q.setFromAxisAngle(Y, arr[i + 4]); s.set(arr[i + 3], arr[i + 3] * (low ? 1 : 0.85 + ((i * 0.37) % 1) * 0.3), arr[i + 3]);
-          m4.compose(p, q, s); im.setMatrixAt(i / 8, m4); c.setRGB(arr[i + 5], arr[i + 6], arr[i + 7]); im.setColorAt(i / 8, c);
+          m4.compose(p, q, s);
+          if (this.trailDetail && type === "stone") {
+            const gx = w.ground(p.x+.5,p.z)-w.ground(p.x-.5,p.z), gz = w.ground(p.x,p.z+.5)-w.ground(p.x,p.z-.5);
+            const e = m4.elements;
+            e[1] = gx*e[0]+gz*e[2]; e[9] = gx*e[8]+gz*e[10];
+          }
+          im.setMatrixAt(i / 8, m4); c.setRGB(arr[i + 5], arr[i + 6], arr[i + 7]); im.setColorAt(i / 8, c);
         }
         if (!low && !lod) im.customDepthMaterial = this.depth; im.castShadow = !SMALL[type] && !lod; im.receiveShadow = false; im.userData.kind = low ? 2 : lod; im.visible = false;
         // only drawn when some of it is in view (and only into the shadow picture when it is near enough to cast there): the ball round all of its plants, with room for the wind
@@ -796,6 +851,10 @@ export class Forest {
       im.receiveShadow = false; im.visible = false; im.userData.kind = 3; im.computeBoundingSphere(); im.boundingSphere.radius += 1.5;
       this.scene.add(im); meshes.push(im); dist.push(im);
     }
+    // On trail tiles each placement lives entirely in the instance buffer.
+    // Neither the wind shader nor the LOD sort moves the batch. Avoid
+    // recomposing hundreds of identity transforms every frame.
+    if (this.trailDetail) for (const batch of meshes) batch.matrixAutoUpdate = false;
     meshes.dist = dist;
     meshes.cx = x0 + NS / 2; meshes.cz = z0 + NS / 2; meshes.pairs = pairs; meshes.cover = cover; meshes.sx = meshes.sz = Infinity; meshes.out = null;
     this.tiles.set(tile, meshes); this.world.trees.set(tile, trunks);
@@ -893,6 +952,14 @@ function stoneLook(m, tex, biome, band) {
         vec3 c = diffuseColor.rgb * (0.8 + 0.4 * r1.r) * (0.6 + 0.4 * r1.b) * (0.78 + 0.22 * r2.b) * mix(1.0, strata, side * (0.35 + uBand));
         c *= mix(1.0, 0.66, side * smoothstep(0.5, 0.72, texture2D(uDetail, vec2(uv.x * 0.21, uv.y * 0.027)).g));
         c = mix(c, uTop.rgb * (0.7 + 0.6 * r1.r), smoothstep(0.5, 0.9, fn.y) * smoothstep(0.42, 0.62, r2.g) * uTop.a);
+        #ifdef RH_GARDEN
+        vec2 planes = vec2(dot(vWp,vec3(.66,.27,-.39)),dot(vWp,vec3(.23,-.53,.78)));
+        vec2 joints = abs(fract(planes + .18*r2.g + .024*r1.r)-.5);
+        float seam = min(joints.x,joints.y+.007);
+        c *= .83+.34*r1.g;
+        c *= 1.0 - .58*(1.0-smoothstep(.003,.022,seam))*smoothstep(.31,.62,r2.r);
+        c = mix(c,uTop.rgb, uTop.a * smoothstep(.57,.68,r1.g*.45+r2.g*.55) * .82);
+        #endif
         c = mix(c, vec3(0.8, 0.84, 0.9), uSnowfall * smoothstep(0.45, 0.8, fn.y) * 0.92);
         diffuseColor.rgb = c * rhShade(vWp.xz);
       }`);
@@ -946,6 +1013,74 @@ export class Grass {
   }
   dispose() { this.scene.remove(this.mesh); this.scene.remove(this.ferns); this.mesh.dispose(); this.ferns.dispose(); this.geo.dispose(); this.fernGeo.dispose(); }
 }
+// Each profile is a closed circuit of shoulders around the tyre contact patch.
+// Stagger the samples on the crown to keep the longest chord short. Split the
+// normals at a broken lip only. The skirts continue below the soil on slopes.
+function weatheredRock(family, variant) {
+  const R = rnd(703 + variant * 179), block = family === "granite", bed = family === "sandstone";
+  const stream = family === "cobble", moss = family === "moss";
+  const pos = [], col = [], idx = [], n = 20, phase = R() * 6.28, split = 2 + (R() * 5 | 0);
+  const vertex = (x, y, z, k, green = 0) => {
+    pos.push(x,y,z); col.push(k * (1 - green * .33), k * (1 + green * .16), k * (1 - green * .55));
+    return pos.length / 3 - 1;
+  };
+  vertex(0,1,0,1.32);
+  let prev = 0, cap;
+  for (let i = 0; i < 8; i++) {
+    const start = pos.length / 3, stagger = i < 5 && i % 2;
+    for (let j = 0; j < n; j++) {
+      const a = (j + .5 * stagger) * Math.PI * 2 / n, x = Math.cos(a), z = Math.sin(a);
+      const wave = Math.sin(3*a + phase) + .56*Math.cos(5*a - phase);
+      const joint = j === split || j === split + 10;
+      const wall = block ? Math.min(1.09, (.87 + .047*Math.sin(phase)) / Math.max(Math.abs(x),Math.abs(z))) - (joint ? .07 : 0)
+        : .98 + wave * (stream ? .034 : .066) + .045*Math.cos(2*a+phase);
+      let r, y;
+      if (i < 5) {
+        r = [.18,.34,.48,.61,.72][i];
+        // Small chord correction for the convex cap. Stay inside 1.4% of height.
+        y = 1 - r ** 2.4 + .007 + .004 * Math.sin(a*2+phase);
+      } else {
+        r = i === 5 ? .72 + (wall - .72) * (block ? .8 : .54) : wall;
+        const tilt = Math.cos(a+phase) * (block ? .13 : .06);
+        y = i === 5 ? (block ? .31 : bed ? .24 : .34) + tilt + wave*.046 + (R()-.5)*.065 : i === 6 ? .042 + .045*wave : -.38;
+      }
+      const shade = (.38 + .87*Math.max(0,y)) * (.91 + .18*R()) * (joint && i >= 4 && !stream ? .55 : 1);
+      vertex(r*x,y,r*z,shade,moss && i >= 3 ? Math.max(0, wave*.65) : 0);
+    }
+    let inner = prev;
+    if (i === 6 && (block || bed)) {
+      inner = pos.length/3;
+      for (let j=0;j<n;j++) {
+        const k=(prev+j)*3;
+        vertex(pos[k],pos[k+1],pos[k+2],.39 + .63*pos[k+1]);
+      }
+    }
+    for (let j=0;j<n;j++) {
+      const c=start+j, d=start+(j+1)%n;
+      if (!i) idx.push(0,d,c);
+      else {
+        const a=inner+(j+(stagger ? 1 : 0))%n, b=inner+(j+(stagger ? 2 : 1))%n;
+        idx.push(a,d,c,a,b,d);
+      }
+    }
+    if (i===4) cap=idx.length;
+    prev=start;
+  }
+  // A lee-side fan, never a necklace. These chips stay at the original
+  // socket when a loose stone rolls away.
+  const foot = pos.length/3;
+  for (let j=0;j<13;j++) {
+    const a=phase+R()*1.8+(j%3 === 0 ? 3 : 0), d=1+R()*.38, x=d*Math.cos(a), z=d*Math.sin(a);
+    const r=.022+.108*R()**2, k=.55+R()*.52, p=vertex(x,r*.87,z,k);
+    for(let h=0;h<5;h++) {
+      const q=h*1.25664+a;
+      vertex(x+r*Math.cos(q),-.28*r,z+.78*r*Math.sin(q),k*.55);
+      idx.push(p,p+1+(h+1)%5,p+1+h);
+    }
+  }
+  return {pos,col,idx,foot,cap};
+}
+
 export class Rocks {
   constructor(scene, world, tex, view) {
     this.scene = scene; this.world = world; this.tiles = new Map(); this.by = new Map();
@@ -969,9 +1104,65 @@ export class Rocks {
     // ledges, slabs, humps and notches: drawn from the same height function the rig drives on
     this.fby = new Map(); this.pending = new Set();
     for (const f of world.feats) { const k = Math.floor(f.x / world.NS) + "," + Math.floor(f.z / world.NS); let l = this.fby.get(k); if (!l) this.fby.set(k, l = []); l.push(f); }
+    if (view.trailDetail) { this.shapes = {}; this.parts = new WeakMap(); }
     this.view = view; this.fmat = view.rockMaterial();
-    this.mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(c[0] * 0.7, c[1] * 0.68, c[2] * 0.66), vertexColors: true, roughness: 1, metalness: 0, flatShading: true, envMapIntensity: 0.25 });
+    this.mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(c[0] * 0.7, c[1] * 0.68, c[2] * 0.66), vertexColors: true, roughness: 1, metalness: 0, flatShading: !this.shapes, envMapIntensity: 0.25 });
+    if (this.shapes) this.mat.defines.RH_GARDEN = 1;
     if (tex) { const band = (PALETTES[world.meta.biome] || PALETTES.forest).band; stoneLook(this.mat, tex, world.meta.biome, band); this.mat.color.multiplyScalar(1.25); }
+  }
+  // One indexed draw per tile, even where a creek cuts through a granite garden.
+  // For a metre-wide tyre patch, a single tangent plane can miss the ground
+  // by tens of centimetres. Sample the actual soil beneath each vertex.
+  _garden(tile, list) {
+    const w = this.world, m = w.meta, pos = [], col = [], idx = [];
+    const family = { sierra:"granite", alpine:"granite", desert:"sandstone", slickrock:"sandstone" }[m.biome] || "moss";
+    const g = new THREE.BufferGeometry(), mesh = new THREE.Mesh(g, this.mat);
+    for (const r of list) {
+      const [x,z] = r.home || r, i = Math.round(x - tile.tx*w.NS), j = Math.round(z - tile.tz*w.NS);
+      const kind = tile.s[3*(j*w.NN+i)] === BED ? "cobble" : family;
+      const seed = Math.abs(Math.sin(x*13.21+z*2.63)*9317), variant = Math.floor(seed)%8, key = kind + variant;
+      const shape = this.shapes[key] ||= weatheredRock(kind,variant), first = pos.length/3;
+      const k = .66 + .59*(seed%1), warm = (variant - 3.5)*.035;
+      for (let o=0;o<shape.col.length;o+=3) col.push(shape.col[o]*k*(1+warm),shape.col[o+1]*k,shape.col[o+2]*k*(1-warm));
+      for (const b of shape.idx) idx.push(first+b);
+      r.im = mesh; r.ii = first; this.parts.set(r,shape);
+      this._fit(r,pos,true);
+    }
+    g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
+    g.setAttribute("color",new THREE.Float32BufferAttribute(col,3));
+    g.setIndex(idx); g.computeVertexNormals();
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.matrixAutoUpdate = false; // moved rocks edit vertex positions directly
+    this.scene.add(mesh); this.tiles.set(tile,mesh);
+  }
+  _fit(r, out, grit) {
+    const w = this.world, shape = this.parts.get(r), p = shape.pos, m = this._place(r).elements;
+    const end = grit ? p.length : shape.foot*3;
+    for (let i=0;i<end;i+=3) {
+      const x = m[0]*p[i]+m[8]*p[i+2]+r[0], z = m[2]*p[i]+m[10]*p[i+2]+r[1], o = r.ii*3+i;
+      out[o]=x; out[o+2]=z;
+      out[o+1]=w.ground(x,z)+w.cutAt(x,z)+p[i+1]*(i < shape.foot*3 ? r[3] : Math.min(.75,r[2]));
+    }
+    // A wide cap can cross a sharp change of grade between metre samples.
+    // Split the interpolation error between its corners and the interior.
+    // No extra triangles, and no work for the little rolling stones.
+    if (r[2] < .9) return;
+    const index=shape.idx, base=r.ii*3;
+    for (let pass=0;pass<2;pass++) {
+      let adjusted=false;
+      for (let j=0;j<shape.cap;j+=3) {
+        const a=base+3*index[j], b=base+3*index[j+1], c=base+3*index[j+2];
+        const x=(out[a]+out[b]+out[c])/3, z=(out[a+2]+out[b+2]+out[c+2])/3;
+        const q=((x-r[0])**2+(z-r[1])**2)/(r[2]*r[2]);
+        const target=w.ground(x,z)+w.cutAt(x,z)+r[3]*(1-q**1.2);
+        const error=target-(out[a+1]+out[b+1]+out[c+1])/3;
+        if (Math.abs(error)<.035) continue;
+        const dy=Math.max(-.04,Math.min(.04,error*.53));
+        out[a+1]+=dy; out[b+1]+=dy; out[c+1]+=dy;
+        adjusted=true;
+      }
+      if (!adjusted) break;
+    }
   }
   // One obstacle shape as a mesh, or null while a tile it stands on has not loaded yet.
   _feat(f) {
@@ -1025,6 +1216,7 @@ export class Rocks {
     this.live = this.live || new Set(); this.live.add(tile);
     this._feats(tile); for (const t of [...this.pending]) if (t !== tile) this._feats(t);
     const l = this.by.get(tile.tx + "," + tile.tz); if (!l || this.tiles.has(tile)) return;
+    if (this.shapes) return this._garden(tile,l);
     const w = this.world, im = new THREE.InstancedMesh(this.geo, this.mat, l.length), col = new THREE.Color();
     l.forEach((r, i) => {
       const x = r.home ? r.home[0] : r[0], z = r.home ? r.home[1] : r[1], t = 0.7 + ((x * 3.7 + z * 1.3) % 1 + 1) % 1 * 0.5;
@@ -1046,11 +1238,28 @@ export class Rocks {
   // Loose rocks that a tyre or a bumper has moved (world.moved) are drawn where they are now.
   sync() {
     const mv = this.world.moved;
+    if (!mv.length) return;
+    if (this.shapes) {
+      const changed = new Set();
+      for (const r of mv) {
+        r.dirty = false;
+        if (!r.im || !r.im.parent) continue;
+        const g = r.im.geometry;
+        this._fit(r,g.attributes.position.array,false);
+        changed.add(g);
+      }
+      for (const g of changed) {
+        g.attributes.position.needsUpdate = true;
+        g.computeVertexNormals(); g.computeBoundingSphere();
+      }
+      mv.length = 0;
+      return;
+    }
     for (const r of mv) { r.dirty = false; if (r.im && r.im.parent) { r.im.setMatrixAt(r.ii, this._place(r)); r.im.instanceMatrix.needsUpdate = true; } }
     mv.length = 0;
   }
   remove(tile) {
-    const im = this.tiles.get(tile); if (im) { this.scene.remove(im); im.dispose(); this.tiles.delete(tile); }
+    const im = this.tiles.get(tile); if (im) { this.scene.remove(im); if (this.shapes) im.geometry.dispose(); else im.dispose(); this.tiles.delete(tile); }
     if (this.live) this.live.delete(tile); this.pending.delete(tile);
     const key = tile.tx + "," + tile.tz, list = this.fmesh && this.fmesh.get(key);
     if (list) { for (const m of list.values()) { this.scene.remove(m); m.geometry.dispose(); } this.fmesh.delete(key); }
