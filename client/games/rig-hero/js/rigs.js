@@ -71,9 +71,9 @@ export const RIGS = [
     type: "pickup", color: "#1f4a9c", fo: 0.86, ro: 1.225, w: 2.03, hood: 1.24, belt: 1.31, roof: 1.92, ws: 0.97, rake: 0.52, tail: 0.16, cab: 2.02, flares: true, rack: true, ev: false, art: true }),
   R("ford-f150-raptor-r", "Ford F-150", "Raptor R", { mass: 2780, wb: 3.69, track: 1.88, tire: 37, tq: 16700, kw: 537, low: 2.64, travel: 0.34, clr: 0.33, steer: 34,
     type: "pickup", color: "#5c6a5b", fo: 0.965, ro: 1.25, w: 2.21, hood: 1.44, belt: 1.5, roof: 2.045, ws: 1.02, rake: 0.5, tail: 0.14, cab: 2.25, flares: true, rack: true, ev: false, art: true }),
-  // Toyota Supra Mk4 (A80) twin turbo, in orange with a tuner look of this game's own design (not a film car's graphics).
+  // Supra A80 targa, using the owner-supplied movie car references.
   R("toyota-supra-mk4", "Toyota Supra", "Mk4 1,000 hp", { mass: 1550, wb: 2.55, track: 1.52, tire: 26, tq: 12950, kw: 239, low: 1, travel: 0.1, clr: 0.12, steer: 33,
-    type: "sports", pave: 1.1, aero: 0.4, aeroMax: 0.25, vmax: 105, cg: 0.46, color: "#f2680c", fo: 0.94, ro: 1.02, w: 1.81, hood: 0.8, belt: 0.86, roof: 1.265, ws: 0.9, rake: 0.75, tail: 0.5, ev: false, art: true, wheelScale: [0.97, 1.03], comes: ["nitrous"] }),   // comes: gear cards this rig always carries (owner: "come with nitrous equipped")
+    type: "sports", pave: 1.1, aero: 0.4, aeroMax: 0.25, vmax: 105, cg: 0.46, color: "#ff6412", fo: 0.94, ro: 1.02, w: 1.81, hood: 0.8, belt: 0.86, roof: 1.265, ws: 0.9, rake: 0.75, tail: 0.5, ev: false, art: true, wheelScale: [0.97, 1.03], comes: ["nitrous"] }),   // comes: gear cards this rig always carries (owner: "come with nitrous equipped")
   // Lightning McQueen uses the existing stock-car save key. Face anchors in model metres from rigs/cherry-bomb.mjs.
   R("cherry-bomb", "Lightning McQueen", "No. 95 stock car", { mass: 1620, wb: 2.79, track: 1.6, tire: 28, tq: 6700, kw: 500, low: 1, travel: 0.1, clr: 0.1, steer: 30,
     type: "sports", pave: 1.16, aero: 0.5, aeroMax: 0.3, vmax: 89, cg: 0.44, color: "#d3121a", fo: 0.95, ro: 1.15, w: 1.95, hood: 0.84, belt: 0.9, roof: 1.3, ws: 0.8, rake: 0.75, tail: 0.5, ev: false, art: true, alive: true,

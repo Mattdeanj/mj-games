@@ -6,7 +6,7 @@
 import * as THREE from "../vendor/three.module.min.js";
 
 // Where a rig's own tailpipes end, for rigs that do not have one each side: [metres right of centre, metres above hDep].
-const PIPES = { "toyota-supra-mk4": [[0.5, 0.09]] };
+const PIPES = { "toyota-supra-mk4": [[-0.615, -0.044]] };
 
 export const PORTAL_DROP = 0.105; // metres the axle sits above the hub with portals
 

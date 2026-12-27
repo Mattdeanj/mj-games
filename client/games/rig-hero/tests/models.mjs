@@ -63,6 +63,20 @@ for (const rig of RIGS) {
     }
     if (rig.type !== "cyber") assert.ok(finish.get("Paint").clearcoat > 0.5);
     const axes = ["FL", "FR", "RL", "RR"].map((name) => scene.getObjectByName(name));
+    if (rig.id === "toyota-supra-mk4") {
+      let count = 0;
+      scene.traverse(o => { if (o.isMesh) count += o.geometry.index.count / 3; });
+      assert.ok(count <= 120000 && bytes.length <= 1200000, "Supra mobile budget");
+      assert.ok(parser.json.extensionsRequired.includes("EXT_meshopt_compression"));
+      const vinyl = scene.getObjectByName("Body").children.filter(o => o.material?.name === "Vinyl");
+      assert.equal(vinyl.length, 1);
+      assert.ok(vinyl[0].geometry.attributes.uv && vinyl[0].material.map);
+      assert.ok(parser.json.images.every(i => i.bufferView != null && !i.uri));
+      for (const axle of axes) for (const surface of ["Caliper", "Disc", "Rubber", "Rim"])
+        assert.ok(axle.children.some(o => o.material?.name === surface), axle.name + " " + surface);
+      assert.ok(finish.get("Glass").transparent && finish.has("Harness"));
+      console.log("Supra", count, "triangles,", bytes.length, "bytes");
+    }
     // (the body is drawn over its axles wherever the centre of gravity is: rig-model.js, cgShift)
     const shift = 0.49 * (stock.a + stock.b) - stock.a;
     for (const [i, axis] of axes.entries()) {
