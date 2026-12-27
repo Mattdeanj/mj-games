@@ -455,27 +455,33 @@ for (const rig of RIGS.filter((r) => ["jeep-wrangler-jl", "ford-bronco", "suzuki
   }
 }
 
-// A paved track is drawn a little above the ground (track.js, trackLift) and the car is drawn up with it. It takes its
-// height at once, then eases as wheels leave the asphalt: whole wheels at a time used to be 1.75 cm steps.
+// A paved track is drawn a little above the ground (track.js, trackLift) and each wheel is stood on it (World.shown).
+// All of it takes its height at once, then the body eases as wheels cross the edge, at any speed: whole wheels at a time
+// used to be 1.75 cm steps. The wheels themselves are up within a few frames.
 {
   const bytes = await fs.readFile(new URL("../models/jeep-wrangler-jl.glb", import.meta.url));
   const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), "");
   const veh = new Vehicle(RIGS.find((r) => r.id === "jeep-wrangler-jl"), []);
-  veh.world = { trackLift: 0.07 };
+  veh.world = { shown: (x, z, surf) => (surf === ASPHALT ? 0.07 : 0) };
   const on = (n) => veh.wheels.forEach((w, i) => (w.surf = i < n ? ASPHALT : DIRT));
+  on(0);
+  const low = buildRig(veh.rig, veh, new Set(), scene.clone());
+  low.sync({});
+  const base = low.body.position.y;
   on(4);
   const model = buildRig(veh.rig, veh, new Set(), scene);
   model.sync({});
-  close(model.root.position.y, 0.07);
+  close(model.body.position.y - base, 0.07);
+  veh.fwdSpeed = 27;
   let worst = 0;
   for (let i = 0; i < 180; i++) {
     if (i < 60) on(i % 6 < 3 ? 4 : 2); // two wheels in and out over the edge, ten times a second
     else on(0);
-    const was = model.root.position.y;
+    const was = model.body.position.y;
     veh.time += 1 / 60;
     model.sync({});
-    worst = Math.max(worst, Math.abs(model.root.position.y - was));
+    worst = Math.max(worst, Math.abs(model.body.position.y - was));
   }
   assert.ok(worst < 0.01, "the car steps " + worst + " m in a frame at the edge of a paved road");
-  close(model.root.position.y, 0, 0.001);
+  close(model.body.position.y - base, 0, 0.001);
 }
