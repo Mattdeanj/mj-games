@@ -217,7 +217,7 @@ phone-grip controllers in one "standard" layout, so buttons are named by positio
 
 - **Gas** (`gasCurve`): the first 22% of the trigger's travel is the pace zone, ending exactly on `BASE_GAS`, so a
   light pull holds the same 5 or 10 mph as a plain press of the touch pedal; the rest adds throttle on a curve, a finer
-  one in low range (`LOW_BEND`), where the tyres let go at about a third of the throttle.
+  one in low range (`LOW_SLOPE`), where the tyres let go at about a third of the throttle.
   **Brake** (`brakeCurve`): half the trigger is about a third of the brakes.
 - **How far a trigger is pulled** is `button.value`, never `button.pressed` (`pull`): Chrome sets `pressed` from 30/255 of the
   travel, and reading that as a full pull made both pedals switches (owner, 2026-12-27: "too much on and off").

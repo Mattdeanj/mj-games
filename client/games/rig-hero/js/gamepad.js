@@ -21,14 +21,15 @@ export const PACE_ZONE = 0.22;      // the share of the trigger's travel that as
 const THR_EXP = { soft: 1.6, std: 1.25, direct: 1 };
 const STEER_EXP = { soft: 1.25, std: 1, quick: 0.8 };
 
-// Low range multiplies the engine so much that the tyres let go at about a third of the throttle: the curve bends this
-// much more there, so the part of the pull that crawls is wide and the last of it is still everything.
-const LOW_BEND = 1.6;
+// Low range multiplies the engine so much that the tyres let go at about a third of the throttle: the curve there
+// climbs evenly at this share of the pull, so the part that crawls is wide, and the last of the pull still gives everything.
+const LOW_SLOPE = { soft: 0.32, std: 0.42, direct: 0.55 };
 // trigger travel 0..1 -> throttle 0..1 (low: the rig is in low range)
 export function gasCurve(t, feel = "std", low = false) {
   if (!(t > 0)) return 0; if (t >= 1) return 1;
   if (t <= PACE_ZONE) return BASE_GAS * t / PACE_ZONE;
-  return BASE_GAS + (1 - BASE_GAS) * Math.pow((t - PACE_ZONE) / (1 - PACE_ZONE), (THR_EXP[feel] || THR_EXP.std) * (low ? LOW_BEND : 1));
+  const u = (t - PACE_ZONE) / (1 - PACE_ZONE), a = LOW_SLOPE[feel] || LOW_SLOPE.std;
+  return BASE_GAS + (1 - BASE_GAS) * (low ? a * u + (1 - a) * u ** 5 : Math.pow(u, THR_EXP[feel] || THR_EXP.std));
 }
 // trigger travel 0..1 -> brake 0..1
 export function brakeCurve(t) { return !(t > 0) ? 0 : t >= 1 ? 1 : Math.pow(t, 1.5); }

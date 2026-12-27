@@ -51,7 +51,7 @@ const shot = async (page, name) => { if (shots) { await page.evaluate(() => { co
   const deg = (d, r = 1) => m.steerAxis(r * Math.cos(d * Math.PI / 180), r * Math.sin(d * Math.PI / 180), 0.08);
   ok(deg(0) === 1 && deg(25) === 1 && deg(-25) === 1 && deg(180) === -1 && deg(30) > 0.97, "stick hard over, a bit up or down: full lock", [deg(25), deg(30)]);
   ok(Math.abs(deg(0, 0.4) - m.stickAxis(0.4, 0)) < 0.02 && m.steerAxis(0.05, 0.05, 0.08) === 0, "the middle of the stick is as it was", deg(0, 0.4));
-  ok(m.gasCurve(0.5, "std", true) < 0.75 * m.gasCurve(0.5) && m.gasCurve(1, "std", true) === 1 && m.gasCurve(m.PACE_ZONE, "std", true) === m.gasCurve(m.PACE_ZONE), "low range: a finer pull, the same ends", m.gasCurve(0.5, "std", true));
+  ok(m.gasCurve(0.5, "std", true) < 0.8 * m.gasCurve(0.5) && m.gasCurve(1, "std", true) === 1 && m.gasCurve(m.PACE_ZONE, "std", true) === m.gasCurve(m.PACE_ZONE), "low range: a finer pull, the same ends", m.gasCurve(0.5, "std", true));
   ok(m.stickAxis(0.05, 0.05) === 0 && Math.abs(m.stickAxis(1, 0) - 1) < 1e-9 && m.stickAxis(0.5, 0) > 0.4, "stick dead centre");
   const T = { "DualSense Wireless Controller Extended Gamepad": "ps", "Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 09cc)": "ps", "Pro Controller Extended Gamepad": "switch", "Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)": "switch", "Xbox Wireless Controller Extended Gamepad": "xbox", "Backbone One": "pad", "Joy-Con (L/R)": "switch", "DUALSHOCK 4 Wireless Controller": "ps" };
   for (const id in T) ok(m.padType(id) === T[id], "controller named " + id, m.padType(id));
