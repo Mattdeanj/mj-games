@@ -3569,3 +3569,26 @@ Three places keep the old behaviour: low range and under `HOLD_FROM` (11 mph), w
 | after | 20 | 9 | 25.5 |
 
 The Transfagarasan with an on-off thumb: 43 to 9 a minute. `tests/gears.mjs` checks that, the kickdown and the cruise.
+
+## A long rig in an old town (`js/convoy.js`; hourly run 58, 2026-12-26)
+
+Following a Wrangler through Boston, a Humvee, Unimog, F-150 or Hummer EV met corners tighter than its own turning circle. It held full lock, ran out
+5 to 10 m wide and came round in a whole circle. On trails the convoy rig already takes a second bite there; `_road` now does so in towns, with the
+circle worked out from the rig's own wheelbase and lock, and only where `_behind` finds no wall and no car for its tail to meet. The Grave Digger weaved
+for another reason: its rear wheels steer too (all of it under 3 m/s, none over 10), so it turned about twice as far as its driver asked.
+`Vehicle.rearLockAt(speed)` says how far they turn, and the convoy driver and the race driver (on paved places) count it.
+
+| Boston, you at 20, 25, 30 and 35 mph, 4 minutes each | before | after |
+| --- | --- | --- |
+| Humvee, Unimog, F-150 Raptor R, Hummer EV: seconds more than 3.5 m off the route | 246 | 160 |
+| Grave Digger: from full lock one way to full lock the other | 105 | 38 |
+| Grave Digger: set back near you | 7 | 2 |
+| Eight rigs: knocks | 151 | 132 |
+| The other seven rigs: set back near you | 15 | 17 |
+
+The last line did not get better: at these speeds it is mostly traffic you got past and slower corners. The Grave Digger alone as a Hard rival through Boston:
+3.6 s against walls to 0.5, same time. Tried and dropped: driving round a car stopped in traffic (the wait moved to the next junction, and one run hit
+something at 33 mph), and three finer rules for when a bite starts and ends.
+
+Checks: `tests/city-convoy.mjs` (three new lines), city-race, convoy on t37, t6 and t34, mechanics, obstacles and all-trails on t34, playground, track, contact,
+recovery-jobs, skip, race on k7 and k5, arena, gears, syntax, types.

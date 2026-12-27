@@ -147,19 +147,24 @@ export class Convoy {
   }
   // Where it wants to go lies inside the circle it can turn: a second bite, as you would take it. It stops, and backs up with the
   // wheel the other way until the nose points round the bend, a car's length at most, and not where the ground behind falls away.
-  _bite(dt, err, d) {
+  _bite(dt, err, d, R = TURN_R, fast = 3) {
     const v = this.veh, w = this.w; let b = this.bite; const side = Math.sign(err), a = Math.abs(err);
     if (!b) {
-      this.biteT -= dt; if (this.biteT > 0 || a < BITE[0] || Math.abs(v.fwdSpeed) > 3 || this.back > 0) return null;
-      if (Math.hypot(d * Math.sin(a) - TURN_R, d * Math.cos(a)) > TURN_R - 0.3 && a < 2) return null;
+      this.biteT -= dt; if (this.biteT > 0 || a < BITE[0] || Math.abs(v.fwdSpeed) > fast || this.back > 0) return null;
+      if (Math.hypot(d * Math.sin(a) - R, d * Math.cos(a)) > R - 0.3 && a < 2) return null;
       const hd = v.heading(), q = v.L / 2 + 2.5, x = v.p[0] - Math.sin(hd) * q, z = v.p[2] + Math.cos(hd) * q, y = w.height(v.p[0], v.p[2]) - w.height(x, z);
-      if (y > 0.45 * q || y < -0.6 * q) { this.biteT = 0.5; return null; }
+      if (y > 0.45 * q || y < -0.6 * q || this._behind(x, z)) { this.biteT = 0.5; return null; }
       b = this.bite = { side, x: v.p[0], z: v.p[2], t: 0 };
     }
     b.t += dt; const went = Math.hypot(v.p[0] - b.x, v.p[2] - b.z), rolling = v.fwdSpeed > 0.5 && b.t < 1;
     if (a < BITE[1] || side !== b.side && a < 2.5 || went > 4.5 && !rolling || b.t > 6) { this.bite = null; this.biteT = 2.5; return null; }
     if (rolling) return { drive: 0, brake: 1, steer: b.side, reverse: false, handbrake: false };
     return { drive: v.fwdSpeed < -1.4 ? 0 : -Math.min(1, 0.5 + Math.max(0, -v.pitch) * 1.4), brake: v.fwdSpeed < -1.8 ? 0.5 : 0, steer: -b.side, reverse: true, handbrake: false };
+  }
+  // In a town: a wall between it and (x, z), where its tail would back up to, or a car there.
+  _behind(x, z) {
+    const c = this.g.city, p = this.veh.p; if (!c || !c.sight) return false;
+    return c.sight(p[0], p[2], x, z, p[1] - 1.2) < 1 || !!c.traffic && c.traffic.cars.some(q => q.on && Math.hypot(q.x - x, q.z - z) < 3.5);
   }
   _makeWay(dt) {
     const me = this.g.veh, v = this.veh, H = this.hx, l = H[H.length - 1], x = v.p[0], z = v.p[2];
@@ -247,7 +252,7 @@ export class Convoy {
   _road(dt, s) {
     const w = this.w, v = this.veh, g = this.g, me = g.veh, sp = Math.max(0, v.fwdSpeed), my = Math.max(0, me.fwdSpeed), o = this._ro || (this._ro = {});
     const away = this._makeWay(dt); if (away) return away;
-    if (v.fwdSpeed < -0.3) return { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true };      // rolling back
+    if (v.fwdSpeed < -0.3 && !this.bite) return { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true };      // rolling back
     const town = !!g.city, look = 3.2 + sp * (town ? 0.5 : 0.75), need = 14 + sp * sp / (2 * ROAD_BRAKE) * 1.2; let ds, tx, tz, top = v.rig.vmax || 60;
     const lim = (d, cap) => { top = Math.min(top, Math.sqrt(cap * cap + 2 * ROAD_BRAKE * Math.max(0, d))); };
     // behind a car d metres on that does u: room to stop in, and slower than it while there is less than that
@@ -310,8 +315,10 @@ export class Convoy {
     if (my < 0.5 && ds < 1) target = 0;
     target = Math.min(target, top);
     let err = Math.atan2(tx - v.p[0], -(tz - v.p[2])) - v.heading(); err = Math.atan2(Math.sin(err), Math.cos(err)); if (Math.abs(err) > 0.4) target = Math.min(target, Math.max(ds > 3 ? TURN : 2, 9 / (1 + Math.abs(err) * 2.5)));
+    // a corner of yours tighter than it can turn (a long rig in an old town): a second bite, not a full circle at the far side of the street
+    if (town && target > 0.1) { const b = this._bite(dt, err, Math.hypot(tx - v.p[0], tz - v.p[2]), (v.a + v.b) / Math.tan(v.rig.steer * Math.PI / 180 / 1.18 + v.rearLockAt(TURN)), TURN + 1); if (b) return b; } else this.bite = null;
     if (v.tc === "4L" && sp > 3) v.setTC("4H"); if (sp > 4) { v.frontLock = v.rearLock = v.sway = false; } v.turnAssist = false;
-    const L = v.a + v.b, lock = Math.min(v.rig.steer * Math.PI / 180 / (1 + sp * 0.045), sp > 6 ? Math.atan(L * 10 / (sp * sp)) + 0.08 : 9);
+    const L = v.a + v.b, lock = Math.min(v.rig.steer * Math.PI / 180 / (1 + sp * 0.045), sp > 6 ? Math.atan(L * 10 / (sp * sp)) + 0.08 : 9) + v.rearLockAt(sp);      // (Grave Digger steers with its rear wheels as well)
     const steer = Math.max(-1, Math.min(1, Math.atan2(2 * L * Math.sin(err), Math.max(3.2, Math.hypot(tx - v.p[0], tz - v.p[2]))) / lock));
     w.pathAt(s, o); const climb = Math.max(0, (w.height(tx, tz) - w.height(v.p[0], v.p[2])) / look);
     let drive = Math.max(0, Math.min(1, (target - sp) * 0.9 + (target > 0.1 ? climb * 1.2 : 0))), brake = 0;

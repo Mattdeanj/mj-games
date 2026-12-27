@@ -275,6 +275,8 @@ export class Vehicle {
     if (tc === "2H") this.turnAssist = false;
   }
 
+  // How far the rear wheels turn with the wheel hard over at sp m/s (rad): 0 for a rig that steers with its fronts only.
+  rearLockAt(sp) { return this.rig.rearSteer && this.rearOn ? Math.max(0, Math.min(1, (REAR_STEER_OUT - sp) / (REAR_STEER_OUT - REAR_STEER_FULL))) * this.rig.rearSteer * Math.PI / 180 : 0; }
   // How much of full lock the steering can reach: a locked axle binds it up, the front far more than the rear.
   steerLimit() { return (this.frontLock ? LOCK_STEER[0] : 1) * (this.rearLock ? LOCK_STEER[1] : 1); }
   step(dt, input) {
@@ -326,8 +328,7 @@ export class Vehicle {
     // Rear steering (a monster truck's second steering axle): the rear wheels turn against the fronts, all of their lock
     // at a crawl and none by REAR_STEER_OUT, so the truck pivots in its own length in the arena and is itself at speed.
     if (this.rig.rearSteer) {
-      const sp = Math.abs(this.fwdSpeed), k = this.rearOn ? Math.max(0, Math.min(1, (REAR_STEER_OUT - sp) / (REAR_STEER_OUT - REAR_STEER_FULL))) : 0;
-      const want = -Math.max(-1, Math.min(1, input.steer)) * this.rig.rearSteer * Math.PI / 180 * k;
+      const want = -Math.max(-1, Math.min(1, input.steer)) * this.rearLockAt(Math.abs(this.fwdSpeed));
       this.rearSteer += Math.max(-1.6 * dt, Math.min(1.6 * dt, want - this.rearSteer));
     }
     for (let i = 0; i < n; i++) this._sub(h, input);
