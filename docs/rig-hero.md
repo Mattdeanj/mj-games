@@ -4006,3 +4006,20 @@ Tried and dropped: the same on dirt. It went off t38 and t10 as often as before;
 Also seen: the dune buggy rolled twice in ten of these drives, the K5 and Hitch run off now and then.
 
 Checks: track (new line: full lock and full gas from 45 mph), release, arena, playground, road-grip, jumps, hairpins, race, city-convoy, mechanics, obstacles and all-trails on t34, syntax, types.
+
+## A dip in a bend (`LAND_AFTER`, `AERO_ZETA` in `js/physics.js`; hourly run 74, 2026-12-27)
+
+Where the road drops away for a moment (a crest, a dip, a broken edge), low cars on stiff springs pattered: down, up, down, four or five times, and ran
+wide while they did. Run 44 had taken the bounce out of landings, but only after 0.45 s in the air, and a 12 cm drop is over in 0.1 s. Any flight of
+0.06 s or more now counts. The springs that carry a winged car's downforce were also half as damped as they needed to be: `AERO_ZETA` 0.5 to 1.
+
+| 60 mph, half the wheel held, road drops 12 cm | hops after touching down | cornering lost |
+|---|---|---|
+| 911 GT3 RS | 4 to 1 | 1.05 to 0.39 s |
+| Supra | 2 to 2 | 0.88 to 0.45 s |
+| Corvette ZR1X | 4 to 1 | 0.90 to 0.40 s |
+| Red Bull RB1 | 5 to 1 | 1.66 to 0.37 s |
+
+"Cornering lost" adds up how far the bend fell short of what it was before the drop. Trail rigs already took this in one bounce and are
+the same to within 0.1 s. Ordinary laps of k1, k6 and k7 are the same too: smooth roads hardly ever throw a car. 0.03 s was tried first: the Corvette on gravel
+then took 1.17 s to straighten when the wheel was let go (0.53 s before and now), found by `tests/release.mjs`. `tests/jumps.mjs` guards the hops.

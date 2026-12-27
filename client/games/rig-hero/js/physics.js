@@ -1274,8 +1274,9 @@ export class Vehicle {
 // handle like pavement", "going straight should not be as hard as it is").
 const AIR_AFTER = 0.1, AIR_FROM = 8, AIR_GAS = 0.07, AIR_BRAKE = 0.2, AIR_RATE = 0.6, AIR_TRIM = 1.2;   // in the air: after how long (s) and from what speed (m/s) the nose is trimmed, what the pedals ask of it (rad), how fast it turns (rad/s) and how hard that is asked for (rad/s²)
 // Landings: a rig that was in the air this long (s), and is moving faster than AIR_FROM, is "spent" for LAND_FOR (s): what pushes it back up on the way out is cut by
-// these shares, at the bump stops, the tyres and the frame, so a jump ends in one thump and not a string of bounces.
-const LAND_AFTER = 0.45, LAND_FOR = 1.2, LAND_STOP = 1, LAND_TYRE = 0.7, LAND_BODY = 0.8;
+// these shares, at the bump stops, the tyres and the frame, so a jump ends in one thump and not a string of bounces. (LAND_AFTER was 0.45: a dip in a bend
+// is over in 0.1 s, and low cars pattered across the road after one. Under 0.06 a rig skipping on gravel counts, and the Corvette is slow to straighten.)
+const LAND_AFTER = 0.06, LAND_FOR = 1.2, LAND_STOP = 1, LAND_TYRE = 0.7, LAND_BODY = 0.8;
 const DAMP_KNEE = 0.55, DAMP_KNEE_REB = 0.9, DAMP_BLOW = 0.25;   // damper: the wheel speed (m/s) where it blows off in bump and in rebound, and the slope beyond
 const TYRE_GIVE = 0.14, TYRE_RATE = 1.6;   // the sidewall: how far it squashes past full travel (share of the tyre's radius) and how stiff it is (times the spring)
 const HIT_G = 2.3, HIT_SOFT = 0.8, HIT_PITCH = 0.6;      // road manners: load at one corner past HIT_G times its resting load is cut by HIT_SOFT at speed
@@ -1292,7 +1293,7 @@ const BUMP_STOP = 5;                     // past full travel the tyre and the bu
 const NORMAL_WIDE = 0.9;                 // how much wider (m) the ground slope is read under a tyre at speed
 // --- road, track and rally (all of it scaled by road speed, ROAD)
 const LOAD_SENS = 0.16, LOAD_EVEN = 0.05, LOAD_AERO = 0.75;   // grip lost per doubling of a tyre's load, what is given back all round, and how much of a wing's load the tyre was built for
-const AERO_GIVE = 0.012, AERO_ZETA = 0.5;                // how far a corner moves (m) before what carries its downforce lets go of it
+const AERO_GIVE = 0.012, AERO_ZETA = 1;                // how far a corner moves (m) before what carries its downforce lets go of it
 const STEER_G_MU = 1.1;                 // tyres with more grip than this get the lock to use it
 const TC_SPORT = [0.6, 2.2], ESC_SPORT = [0.22, 0.6, 0.35];   // Sport: extra torque allowed and the wheelspin (m/s) it settles at; stability control's slack (rad/s), its strength and its weave damping
 const LC_GRIP = 0.985, LC_END = 30;      // launch control: share of the tyres' grip it asks for, and the speed (m/s) it hands back at
