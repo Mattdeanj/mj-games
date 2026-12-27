@@ -85,6 +85,8 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 - [x] Rigs slid off the shelf road above The Steps, and stick shift rigs ran away down steep hills: done 2026-12-27 (run 70), see "Down the steepest trails with every rig" in `docs/rig-hero.md`.
 - [x] Off the gas in low range down a hill, full lock did not turn the rig (Black Bear Pass): done 2026-12-27 (run 71), see "Steering down a hill in low range" in `docs/rig-hero.md`.
 - [ ] Hell's Gate (t34) is a coin flip for a locked rig on 35s from most lines (15 of 28), so its rating of 3 is not solid. Resizing it is the owner's call.
+- [x] The Grave Digger ran off paved roads again and again: done 2026-12-27 (run 72), see "The Grave Digger on a paved road" in `docs/rig-hero.md`.
+- [ ] The dune buggy with a careless driver on paved roads: two rolls in ten drives (k7 at 540 and 940 m), 14 times off, spun or rolled in all.
 - [ ] What is left of that: at 30 to 35 mph through Boston the big rigs are still left behind about once in 1.2 km. Most of it is plain waiting behind traffic you
       got past, and slower corners. Quicker rivals there also knock more (Hard: 7, was 3).
 - [ ] What is left of that: a Unimog in a notch (14 of the 26 rolls in the first survey) rides one wall at about 30 degrees and tips at 37. Tried and no
@@ -231,3 +233,4 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 - 2026-12-27 06:20 Denver, run 69: a check on driving with stock equipment and no gear cards. Convoy rig as good as before; eight trail rigs get out at 393 of 411 places. One fault fixed: the wheelspin hint in mud repeated for ever, now twice at most. Coach, coach-ui, convoy, mechanics pass.
 - 2026-12-27 07:15 Denver, run 70: the steepest descents of all trails with eight rigs. The shelf road above The Steps (t9) no longer leans 35 degrees, and a stick shift's engine no longer cuts out while it holds the rig back. Off the road in high range with the feet off: 13 to 3 of 552. 30 checks pass.
 - 2026-12-27 09:35 Denver, run 71 (7:52 and 8:52 together; runs 55 to 70 went live at 9:19 in between): down a hill in low range a turned wheel keeps some grip from engine braking. t9's last stretch, off the plain road: Wrangler 61 to 19, Raptor R 62 to 18. Obstacle grades hold on all 23 trails, 26 other checks pass.
+- 2026-12-27 10:10 Denver, run 72: the Grave Digger gets the running-wide help on pavement. 15 careless drives on five paved places: 79 times off or rolled to 23, 47 to 42 mph. 14 checks pass (release failed once and was fixed).

@@ -3989,3 +3989,20 @@ The first version had no slope or wheel load condition. It turned better still (
 
 Checks: obstacles on all 23 trails (every grade holds), track, road-grip, mechanics, all-trails t34, race, stock, tuning, release, playground, smooth-road, terrain-modes, hairpins, gears, reverse, jumps, recovery-jobs, arena, city-race,
 city-convoy, convoy, fly, brake-line, syntax, types, and a new line in `tests/wheels-ground.mjs` (full lock down 14 degrees).
+
+## The Grave Digger on a paved road (`WIDE_MS_REAR`, `WIDE_BACK` in `js/physics.js`; hourly run 72, 2026-12-27)
+
+A careless driver (the one from "Running wide") took 34 rigs over seven places. On pavement most hold the road; the Grave Digger left it again and again. Its rear wheels let go of the steering at 22 mph, above that it corners
+like any tall rig (0.6 g), and the help for a rig running wide had been left off it because it needs those wheels lower down. On pavement it now has that help, above 22 mph (all of it from 27). Loose ground and the arena are as they were.
+When the wheel is let go its engine comes back over 0.6 s: 1,450 hp at once swung it 3.5 degrees a second the other way (`tests/release.mjs`).
+
+| Grave Digger, aids On | before | after |
+| --- | --- | --- |
+| Off the road by 4 m or more, or rolled: 15 drives of 2 minutes on k7, k6, k1, k5, k2 | 79 | 23 |
+| Rolled | 5 | 1 |
+| Average speed | 47 mph | 42 mph |
+
+Tried and dropped: the same on dirt. It went off t38 and t10 as often as before; the truck is wider than those trails.
+Also seen: the dune buggy rolled twice in ten of these drives, the K5 and Hitch run off now and then.
+
+Checks: track (new line: full lock and full gas from 45 mph), release, arena, playground, road-grip, jumps, hairpins, race, city-convoy, mechanics, obstacles and all-trails on t34, syntax, types.
