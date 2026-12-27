@@ -86,8 +86,30 @@ node client/games/rig-hero/tests/drive.mjs t34 jeep-wrangler-jl 10400   # one tr
 node client/games/rig-hero/tests/gamepad.mjs            # controllers, with made-up pads: feel, buttons, rig wheel, menus
 node client/games/rig-hero/tests/shot.mjs out.png "?trail=t34&hook=1" 393 852 20 mobile   # browser screenshot
 node client/games/rig-hero/tests/hud-overlap.mjs      # no control on the driving screen sits on another, on any screen ("HUD overlap check passed.")
+node client/games/rig-hero/tests/stands-on.mjs        # after touching a road, kerb or pavement mesh: rigs stand on what is drawn, not in it ("Stands-on check passed.")
 ```
 `?hook=1` exposes `window.__rh` (the app, and `game` while driving).
+
+## Standing on what is drawn (owner, 2026-12-26: "cars are falling through the ground slightly on some of the maps")
+Some surfaces are drawn above the ground the rig drives on, on purpose: a paved track's road is laid 7 cm over the
+terrain so the two do not flicker, the Playground's oval 5 cm, and a city's pavements are drawn 17 cm over the street
+while the ground under them is only 8 cm up (so a low car gets up the kerb) and not raised at all in the first metre
+inside the kerb. A rig parked on a Boston pavement therefore stood 9 to 17 cm deep in the bricks.
+- `World.shown(x, z, surf)` says how far the drawn surface stands over the ground at a spot. On a paved road it goes by
+  the road's own strip (the line and `halfAt`, plus a kerb where there is one), not by the asphalt surface class, which
+  runs on past the edges and through a whole town. In a city it looks the pavement up (`City.walkY`: every pavement
+  triangle, found through an 8 m grid, `_walkIndex`). The Playground sets the same hook for its oval.
+- `sync` in `js/rig-model.js` stands each wheel on that height and carries the body on the four: raised by their mean,
+  leant by their differences, so a car with two wheels on the kerb leans as it would. A wheel comes up over about a
+  third of a metre of travel. This is drawing only: what the rig does is still worked out on the ground alone, so no
+  grade, lap time or obstacle moves.
+- Found on the way and fixed: the Freedom Trail's brick line hung 17 cm over the asphalt where it crosses a street;
+  Salt Lake's long pavement strips stood up to 44 cm clear of a rise (now cut to 16 m like Boston's); the right-hand
+  kerbs of every circuit faced down and were never drawn; a hotel's rooftop pool was laid on the road in Monaco's tunnel.
+- `tests/stands-on.mjs` looks straight down at the scene beside the line of every paved map and checks the drawn
+  surface against the ground plus `shown`, then parks a rig across an edge and checks each tyre's foot.
+- Not covered: a pavement drawn more than 30 cm over the ground (a paved deck over a sunk road, one place in Boston) is
+  left alone; rocks and water on trails are not looked at.
 
 ## Keeping it smooth (owner, 2026-12-24: "make sure this isn't laggy ... like a production game")
 

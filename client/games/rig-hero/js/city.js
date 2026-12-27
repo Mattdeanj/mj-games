@@ -16,6 +16,15 @@ const BEHIND = 0.45;                 // m behind a wall's face that still counts
 const CELL = 16;                      // m, the grid the solid things are found through
 const KEY = (cx, cz) => (cx + 32768) * 65536 + (cz + 32768);
 const KERB_Y = 0.17;                  // how high the pavement is drawn above the street
+const WALK_CELL = 8;                  // m, the grid the pavement triangles are found through
+// Does a triangle reach into the square at (x, z), side s? False only when one of its edges has the whole square outside it.
+function triInCell(ax, az, bx, bz, cx, cz, x, z, s) {
+  const w = (bx - ax) * (cz - az) - (bz - az) * (cx - ax) < 0 ? -1 : 1;
+  for (let e = 0; e < 3; e++) { const px = e === 0 ? ax : e === 1 ? bx : cx, pz = e === 0 ? az : e === 1 ? bz : cz, ex = (e === 0 ? bx : e === 1 ? cx : ax) - px, ez = (e === 0 ? bz : e === 1 ? cz : az) - pz; let out = true;
+    for (let c = 0; c < 4 && out; c++) if (w * (ex * (z + (c >> 1) * s - pz) - ez * (x + (c & 1) * s - px)) >= 0) out = false;
+    if (out) return false; }
+  return true;
+}
 // Wall colours by kind of building (linear): glass tower, office block, brick, car park, house, stone, big hall
 const TINT = [
   [[0.16, 0.24, 0.32], [0.10, 0.17, 0.20], [0.22, 0.26, 0.28], [0.06, 0.09, 0.12], [0.20, 0.18, 0.13], [0.12, 0.20, 0.18]],
@@ -180,6 +189,7 @@ export class City {
     const Y = this.Y = (x, z) => world.coarse(x, z);
     // a walked route hugs the kerb: note where it runs, 3 m squares, so nothing is parked on it
     if (data.soft) { const S = this.route = new Set(); for (let i = 0; i < world.px.length; i++) S.add(KEY(Math.floor(world.px[i] / 3), Math.floor(world.pz[i] / 3))); }
+    world.walkY = (x, z) => this.walkY(x, z);
     this._buildings(); this._walls(); this._walks(); this._water(); this._paint(); this._trees(); this._stones(); this._cars(); this._posts(); this._gate(); this._ships(); this._guide();
     if (data.traffic) this.traffic = new Traffic(this, Line, ...this.carKit);
   }
@@ -317,8 +327,9 @@ export class City {
       for (const f of THREE.ShapeUtils.triangulateShape(o, holes)) {
         // wound to face up
         const a = all[f[0]], b = all[f[1]], d = all[f[2]], up = (b.x - a.x) * (d.y - a.y) - (b.y - a.y) * (d.x - a.x) < 0;
-        // where whole blocks are paved, a triangle is cut up until it is small enough to lie on the ground under it
-        const todo = [up ? [a, b, d] : [a, d, b]], MAX = this.data.paved ? 16 : 1e9, K = brick ? 1.05 : 3;
+        // a triangle is cut up until it is small enough to lie on the ground under it (a long strip of pavement over a
+        // rise stood up to half a metre clear of it)
+        const todo = [up ? [a, b, d] : [a, d, b]], MAX = 16, K = brick ? 1.05 : 3;
         while (todo.length) {
           const t = todo.pop(), l0 = t[0].distanceTo(t[1]), l1 = t[1].distanceTo(t[2]), l2 = t[2].distanceTo(t[0]), m = Math.max(l0, l1, l2);
           if (m > MAX) { const i = m === l0 ? 0 : m === l1 ? 1 : 2, p = t[i], q = t[(i + 1) % 3], r = t[(i + 2) % 3], h = new THREE.Vector2((p.x + q.x) / 2, (p.y + q.y) / 2); todo.push([p, h, r], [h, q, r]); continue; }
@@ -337,6 +348,38 @@ export class City {
       const k = new THREE.BufferGeometry(); k.setAttribute("position", new THREE.BufferAttribute(new Float32Array(c.kp), 3)); k.computeVertexNormals();
       const m = this._add(k, kerb, false); m.material.side = THREE.DoubleSide;
     }
+    this._walkIndex([...chunks.values()].map(c => c.p));
+  }
+  // Every pavement triangle as drawn (x, y, z three times), and for each WALK_CELL square of the town the triangles
+  // that reach into it: `walkAt` gives a square's place in `walkList`, which holds a count and then that many triangles.
+  // Counted first and filled second, in typed arrays, so a city of 250,000 triangles costs little to index as it loads.
+  _walkIndex(parts) {
+    let n = 0; for (const p of parts) n += p.length; const T = this.walkTris = new Float32Array(n); n = 0; for (const p of parts) { T.set(p, n); n += p.length; }
+    let lx = Infinity, lz = Infinity, hx = -Infinity, hz = -Infinity; for (let o = 0; o < T.length; o += 3) { const x = T[o], z = T[o + 2]; if (x < lx) lx = x; if (x > hx) hx = x; if (z < lz) lz = z; if (z > hz) hz = z; }
+    const G = this.walkGrid = { x0: Math.floor(lx / WALK_CELL), z0: Math.floor(lz / WALK_CELL), nx: 0, nz: 0 }; G.nx = T.length ? Math.floor(hx / WALK_CELL) - G.x0 + 1 : 0; G.nz = T.length ? Math.floor(hz / WALK_CELL) - G.z0 + 1 : 0;
+    const at = this.walkAt = new Int32Array(G.nx * G.nz + 1), each = (o, f) => {
+      const ax = T[o], az = T[o + 2], bx = T[o + 3], bz = T[o + 5], cx = T[o + 6], cz = T[o + 8];
+      const x0 = Math.floor(Math.min(ax, bx, cx) / WALK_CELL), x1 = Math.floor(Math.max(ax, bx, cx) / WALK_CELL), z0 = Math.floor(Math.min(az, bz, cz) / WALK_CELL), z1 = Math.floor(Math.max(az, bz, cz) / WALK_CELL), few = (x1 - x0 + 1) * (z1 - z0 + 1) <= 4;
+      // (a long thin triangle is tried square by square, or the box round it would name hundreds it never touches)
+      for (let j = z0; j <= z1; j++) for (let i = x0; i <= x1; i++) if (few || triInCell(ax, az, bx, bz, cx, cz, i * WALK_CELL, j * WALK_CELL, WALK_CELL)) f((j - G.z0) * G.nx + i - G.x0);
+    };
+    for (let o = 0; o < T.length; o += 9) each(o, k => { at[k]++; });
+    let q = 0; for (let k = 0; k < at.length; k++) { const c = at[k]; at[k] = q; q += c + 1; }
+    const L = this.walkList = new Int32Array(q);
+    for (let o = 0; o < T.length; o += 9) each(o, k => { const a = at[k]; L[a + ++L[a]] = o; });
+  }
+  // How high the pavement is drawn at a spot, or NaN where there is none. The ground a rig drives on is lower than the
+  // pavement drawn over it (a low kerb, so a low car gets up it; nothing at all in the first metre), so a rig's model is
+  // stood on this height, wheel by wheel (`World.shown`, `sync` in rig-model.js), or it would sink into the paving.
+  walkY(x, z) {
+    const G = this.walkGrid, i = Math.floor(x / WALK_CELL) - G.x0, j = Math.floor(z / WALK_CELL) - G.z0; if (i < 0 || j < 0 || i >= G.nx || j >= G.nz) return NaN;
+    const T = this.walkTris, L = this.walkList, a = this.walkAt[j * G.nx + i];
+    for (let k = a + 1, e = a + L[a]; k <= e; k++) {
+      const o = L[k], ax = T[o], az = T[o + 2], bx = T[o + 3] - ax, bz = T[o + 5] - az, cx = T[o + 6] - ax, cz = T[o + 8] - az, d = bx * cz - cx * bz; if (!d) continue;
+      const px = x - ax, pz = z - az, u = (px * cz - cx * pz) / d, v = (bx * pz - px * bz) / d;
+      if (u >= -1e-6 && v >= -1e-6 && u + v <= 1 + 1e-6) return T[o + 1] + u * (T[o + 4] - T[o + 1]) + v * (T[o + 7] - T[o + 1]);
+    }
+    return NaN;
   }
 
   // ---------------------------------------------------------------- the harbour and the river
@@ -609,10 +652,12 @@ export class City {
   _guide() {
     const w = this.world, Y = this.Y, p = [], o = {}, D = this.data;
     // on a walked route the line runs over pavements and squares as well as streets: `lift` says which, 2 m apart
-    const up = s => { if (!D.lift) return 0.06; const i = Math.min(D.lift.length - 2, Math.max(0, Math.floor(s / 2))), u = Math.min(1, Math.max(0, s / 2 - i)), H = [0.06, 0.15, KERB_Y + 0.05]; return H[D.lift[i]] * (1 - u) + H[D.lift[i + 1]] * u; };
+    // A pavement is found by looking it up: the line lies on it where one is drawn, and on the street where the route
+    // is marked as pavement and none is (a crossing), or it would hang a kerb's height over the asphalt there.
+    const up = (s, X, Z) => { const wy = this.walkY(X, Z); if (wy === wy) return wy - Y(X, Z) + 0.05; if (!D.lift) return 0.06; const i = Math.min(D.lift.length - 2, Math.max(0, Math.floor(s / 2))), u = Math.min(1, Math.max(0, s / 2 - i)), H = [0.06, 0.15, 0.06]; return H[D.lift[i]] * (1 - u) + H[D.lift[i + 1]] * u; };
     for (let s = 20; s < w.length - 6; s += 13) {
-      w.pathAt(s, o); const x = o.x, z = o.z, tx = o.hx, tz = o.hz, nx = -tz, nz = tx, dy = up(s) + (D.line ? 0.03 : 0);
-      const P = (a, b) => { const X = x + tx * a + nx * b, Z = z + tz * a + nz * b; p.push(X, Y(X, Z) + dy, Z); };
+      w.pathAt(s, o); const x = o.x, z = o.z, tx = o.hx, tz = o.hz, nx = -tz, nz = tx, more = D.line ? 0.03 : 0;
+      const P = (a, b) => { const X = x + tx * a + nx * b, Z = z + tz * a + nz * b; p.push(X, Y(X, Z) + up(s, X, Z) + more, Z); };
       for (const sd of [-1, 1]) { P(1.1, 0); P(-0.2, sd * 1.15); P(-0.75, sd * 1.15); P(1.1, 0); P(-0.75, sd * 1.15); P(0.5, 0); }
     }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(p), 3));
@@ -622,7 +667,7 @@ export class City {
     // the Freedom Trail's own mark: a line of red brick set in the ground from end to end
     const q = [], uv = []; let pl = null, pr = null, ps = 0;
     for (let s = 0; s <= w.length; s += 1.5) {
-      w.pathAt(s, o); const hw = D.paved ? 0.31 : 0.26, nx = -o.hz * hw, nz = o.hx * hw, dy = up(s) - 0.02, l = [o.x - nx, Y(o.x - nx, o.z - nz) + dy, o.z - nz], r = [o.x + nx, Y(o.x + nx, o.z + nz) + dy, o.z + nz];
+      w.pathAt(s, o); const hw = D.paved ? 0.31 : 0.26, nx = -o.hz * hw, nz = o.hx * hw, l = [o.x - nx, Y(o.x - nx, o.z - nz) + up(s, o.x - nx, o.z - nz) - 0.03, o.z - nz], r = [o.x + nx, Y(o.x + nx, o.z + nz) + up(s, o.x + nx, o.z + nz) - 0.03, o.z + nz];
       if (pl) { for (const v of [pl, l, r, pl, r, pr]) q.push(v[0], v[1], v[2]); uv.push(0, ps, 0, s, 1, s, 0, ps, 1, s, 1, ps); }
       pl = l; pr = r; ps = s;
     }

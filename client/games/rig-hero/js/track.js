@@ -84,7 +84,8 @@ export class Track {
           was = open; if (!WALL && i % 2 === 0 && !open) posts.push(x - tz[i] * sd * 0.08, y + 0.42, z + tx[i] * sd * 0.08);
           const hardAt = q => RD ? false : BK ? !!(BK.kerb[q === n0 ? 0 : q] & (sd > 0 ? 2 : 1)) : Math.abs(bend[q]) > 0.0075, hard = hardAt(i), v0 = kp.length / 3;
           { const o1 = sd * (hw - 0.05), o2 = sd * (hw + 0.85); kp.push(px[i] - tz[i] * o1, y + 0.085 + bank(i) * o1, pz[i] + tx[i] * o1, px[i] - tz[i] * o2, y + 0.075 + bank(i) * o2 + (BK ? 0.05 : 0), pz[i] + tx[i] * o2); ku.push(0, ps[i] / 3, 1, ps[i] / 3);
-            if (k && hard && hardAt(i - 1)) ki.push(v0 - 2, v0, v0 - 1, v0 - 1, v0, v0 + 1); }
+            // (wound to face up on either side: the right-hand kerbs faced down and were never seen)
+            if (k && hard && hardAt(i - 1)) { if (sd < 0) ki.push(v0 - 2, v0, v0 - 1, v0 - 1, v0, v0 + 1); else ki.push(v0 - 2, v0 - 1, v0, v0 - 1, v0 + 1, v0); } }
         }
         if (idx.length) this._mesh(pos, uv, idx, 2, false);
         if (wi.length) this._mesh(new Float32Array(wp), new Float32Array(wu), wi, STONE, true);
@@ -318,7 +319,8 @@ export class Track {
   _pools(list, world) {
     const mat = new THREE.MeshStandardMaterial({ color: 0x2aa7c9, roughness: 0.15, metalness: 0.2, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); this.mats.push(mat);
     const pos = [], idx = [];
-    for (const p of list) { let y = -Infinity; for (const q of p) y = Math.max(y, world.height(q[0], q[1])); if (!isFinite(y)) continue;
+    for (const p of list) { if (world.bank && p.some(q => world.onLap(q[0], q[1]))) continue;      // a pool mapped over the road is on a roof above a tunnel (Monaco's hotel): not laid on the road under it
+      let y = -Infinity; for (const q of p) y = Math.max(y, world.height(q[0], q[1])); if (!isFinite(y)) continue;
       const v0 = pos.length / 3, tri = THREE.ShapeUtils.triangulateShape(p.map(q => new THREE.Vector2(q[0], q[1])), []);
       for (const q of p) pos.push(q[0], y + 0.12, q[1]); for (const t of tri) idx.push(v0 + t[2], v0 + t[1], v0 + t[0]); }
     if (!idx.length) return;

@@ -3,7 +3,7 @@ import { detailedRig } from "./wrangler.js";
 // axle-centred wheel nodes use metres, right/up/back, just like Vehicle.
 import * as THREE from "../vendor/three.module.min.js";
 import { GLTFLoader } from "../vendor/GLTFLoader.js";
-import { MUD, SAND, DIRT, GRAVEL, ASPHALT } from "./surfaces.js";
+import { MUD, SAND, DIRT, GRAVEL } from "./surfaces.js";
 import { gearLooks } from "./gear-looks.js";
 import { tyreSquash } from "./tyre-squash.js";
 
@@ -280,7 +280,8 @@ function liveAxles(shell, wheels, track) {
   };
 }
 
-const LIFT_RATE = 8; // how quickly (per second) a car settles between the drawn road and the ground beside it
+const LIFT_RATE = 8; // how quickly (per second) a wheel settles between the drawn road or pavement and the ground beside it
+const LIFT_RUN = 0.12; // and over how many metres of travel it does so when the rig is moving
 export function buildRig(rig, veh, gear, scene) {
   const has = (id) => (gear.has ? gear.has(id) : gear.includes(id));
   const r = veh.r,
@@ -426,7 +427,7 @@ export function buildRig(rig, veh, gear, scene) {
     v1 = new THREE.Vector3(),
     v2 = new THREE.Vector3(),
     mm = new THREE.Matrix4();
-  const yAxis = new THREE.Vector3(0, 1, 0);
+  const yAxis = new THREE.Vector3(0, 1, 0), xAxis = new THREE.Vector3(1, 0, 0), zAxis = new THREE.Vector3(0, 0, 1);
   const detail =
     detailedIds.has(rig.id) && finishes.has("Crystal")
       ? detailedRig(rig.id, root, shell, wheels, shocks, axles, steel, veh, finishes, coating)
@@ -445,22 +446,32 @@ export function buildRig(rig, veh, gear, scene) {
       if (o.isMesh) o.receiveShadow = !o.material.transparent;
     });
   let previous = veh.time, placed = false;
+  const stand = [0, 0, 0, 0];      // how far each wheel is drawn above where the rig has it, m
   function sync(input) {
     tail.emissiveIntensity = input?.brake > 0.05 || input?.handbrake ? 4 : 0.62;
     const dt = Math.max(0, veh.time - previous);
     const distance = dt * Math.abs(veh.fwdSpeed);
     previous = veh.time;
-    let rate = 0, onRoad = 0;
+    let rate = 0;
     for (const wh of veh.wheels) {
-      if (wh.surf === ASPHALT) onRoad++;
       if (!wh.contact) continue;
       const s = wh.surf;
       rate += wh.water > 0.14 ? -0.006 : s === MUD ? 0.005 : s === DIRT || s === SAND || s === GRAVEL ? 0.00038 : 0.00003;
     }
-    // Move the entire assembly together. Blend across the verge as each wheel leaves the asphalt.
-    // Eased, so a wheel leaving the asphalt does not tick the car down a step. In place at once on the first frame.
-    const lift = (veh.world?.trackLift || 0) * onRoad / 4;
-    root.position.y = placed ? root.position.y + (lift - root.position.y) * (1 - Math.exp(-LIFT_RATE * dt)) : lift;
+    // Where the surface is drawn above the ground the rig drives on (a track's asphalt, a city's pavement), each wheel
+    // is stood on what is drawn under it, and the body is carried on the four of them: raised by their mean and leant
+    // by their differences. A wheel comes up over about a third of a metre of travel, as a tyre climbs a kerb, so
+    // nothing steps; on the first frame it is in place at once.
+    const world = veh.world;
+    let sx = 0, sz = 0, sxx = 0, szz = 0, sy = 0, sxy = 0, szy = 0;
+    for (let i = 0; i < 4; i++) {
+      const wh = veh.wheels[i], want = world && world.shown ? world.shown(wh.cx, wh.cz, wh.surf) : 0;
+      stand[i] = placed ? stand[i] + (want - stand[i]) * (1 - Math.exp(-LIFT_RATE * dt - distance / LIFT_RUN)) : want;
+      sx += wh.lx; sz += wh.lz; sy += stand[i];
+    }
+    sx /= 4; sz /= 4; sy /= 4;
+    for (let i = 0; i < 4; i++) { const wh = veh.wheels[i], dx = wh.lx - sx, dz = wh.lz - sz; sxx += dx * dx; szz += dz * dz; sxy += dx * (stand[i] - sy); szy += dz * (stand[i] - sy); }
+    const leanX = sxx > 0 ? sxy / sxx : 0, leanZ = szz > 0 ? szy / szz : 0;      // rise per metre to the rig's right, and along it
     placed = true;
     dirt.value = THREE.MathUtils.clamp(dirt.value + (rate * distance) / 4, 0.04, 1);
     const m = veh.m,
@@ -470,12 +481,13 @@ export function buildRig(rig, veh, gear, scene) {
     // The bodies are modelled with the centre of gravity 49% back. Where the engine or the gear moves it, the wheels are
     // measured from the new place, so the body goes with them (up to 20 cm on the F1 car) and stays over its axles.
     const cgShift = 0.49 * (veh.a + veh.b) - veh.a;
-    body.position.set(p[0] + m[6] * cgShift, p[1] + m[7] * cgShift, p[2] + m[8] * cgShift);
+    body.position.set(p[0] + m[6] * cgShift, p[1] + m[7] * cgShift + sy - leanX * sx + leanZ * (cgShift - sz), p[2] + m[8] * cgShift);
     body.quaternion.copy(q);
+    if (leanX || leanZ) body.quaternion.multiply(qs.setFromAxisAngle(zAxis, leanX)).multiply(qs.setFromAxisAngle(xAxis, -leanZ));
     for (let i = 0; i < 4; i++) {
       const wh = veh.wheels[i],
         W = wheels[i];
-      W.g.position.set(wh.cx, wh.cy, wh.cz);
+      W.g.position.set(wh.cx, wh.cy + stand[i], wh.cz);
       qs.setFromAxisAngle(yAxis, -wh.steer);
       W.g.quaternion.copy(q).multiply(qs);
       W.spin.rotation.x = -wh.roll;
