@@ -3934,3 +3934,11 @@ Without a winch a road car on a rough trail was told "Try another line" for ever
 Three more road car runs were too slow to finish before the change in the time given, so they have no "before": 911 on t38 148 of 148 (134 set down past), Corvette on t24 83 of 84 (66), Supra on t9 155 of 166 (83).
 
 Checks: a Wrangler with the old gear cards on all 23 trails (573 of 575 places, none set down past), new `tests/coach-ui.mjs` (the hint and the press in the real game on a phone), mechanics, syntax, types. Physics untouched.
+
+### The same with stock equipment, and the convoy rig (hourly run 69, 2026-12-27)
+
+`GEAR=stock node tests/coach.mjs <rig> <trail>` with eight trail rigs on t10 and t24: following the hints got them on their way at 393 of 411 places, 20 s each. So those rigs need nothing more, with one fault: a mud-packed rig was told
+"A burst of wheelspin throws it clear" 16 times running. It is now called twice at most at a spot, then the next idea. No run repeats it more than that any more; the totals hardly move (it was one place).
+Tried and taken out: calling the second and third line after 2.5 s instead of 5 (396 of 411 and 19 s, no more than chance).
+The convoy rig keeps up as well with no gear cards as with lockers (t10 with a Jimny and a 4Runner, t24 with a GX: the same counts): it always has a shovel and a winch of its own.
+Checks: coach (the old gear, three trails), coach-ui, convoy on t10 and t24, mechanics, syntax, types. The oldest Toyota with stock equipment is under the test's 96% (51 of 54), as it was before.
