@@ -107,6 +107,10 @@ function check(name, ok, detail) { console.log((ok ? "ok   " : "FAIL ") + name +
   const lean = id => { const v = new Vehicle(RIG[id], [], wall, { rockMu: 1.3 }); v.place(0, 0, 0); v.setTC("4H"); let stall = 0; go(v, 1, IN(0, 1)); go(v, 25, IN(0.5), () => { for (const e of v.events) if (e.type === "stall" && e.why === "lug") stall++; v.events.length = 0; }); return stall; };
   const man = lean("toyota-fj40"), auto = lean("jeep-wrangler-jl"), ev = lean("rivian-r1t");
   check("held against a climb it cannot make, a manual stalls; an automatic and an electric rig do not", man >= 1 && auto === 0 && ev === 0, `FJ40 stalled ${man} time(s), Wrangler ${auto}, R1T ${ev}`);
+  // down a steep hill with the feet off, holding the rig back is not lugging: the engine stays in and it does not run away
+  const hill = world((x, z) => 0.45 * z, ROCK), coast = id => { const v = rigOn(hill, id, [], "4H", [0, 0, 0]); let stall = 0; go(v, 7, IN(0), () => { for (const e of v.events) if (e.type === "stall") stall++; v.events.length = 0; }); return { stall, mph: v.speed / 0.447 }; };
+  const jim = coast("suzuki-jimny"), wil = coast("willys-mb");
+  check("feet off down a 24 degree hill in high range, a stick shift's engine holds it back", !jim.stall && !wil.stall && jim.mph > 1 && jim.mph < 16 && wil.mph < 16, `Jimny ${jim.mph.toFixed(0)} mph after 7 s, Willys ${wil.mph.toFixed(0)}`);
   // 3,700 m up (the top of Black Bear Pass is 3,900)
   const high = { meta: { elevMin: 3000 } }, up = (id, gear = []) => { const v = rigOn(world(() => 3700, ROCK, high), id, gear, "4H", [0, 0, 0]); return v.altK; };
   const na = up("jeep-wrangler-jl"), turbo = up("ford-bronco"), carb = up("willys-mb"), el = up("rivian-r1t"), sea = rigOn(world(() => 0, ROCK, { meta: { elevMin: 0 } }), "jeep-wrangler-jl").altK;

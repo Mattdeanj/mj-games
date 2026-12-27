@@ -793,8 +793,9 @@ export class Vehicle {
     this.spinMax = spinMax;
     this.load = this.launch === 1 ? 0.6 : Fmax > 1 ? Math.min(1, Math.abs(Fd) / Fmax) : 0;
     // A clutch and a lever: held to a standstill (or pushed back) with everything the engine has and the tyres holding, it stalls.
+    // Only pulling: holding a rig back down a hill is not lugging (it counted as that, so the engine cut out half a second down a steep one and the rig ran away).
     // (A torque converter slips instead, and an electric motor just pushes.) A second or two and it is running again.
-    if (!this.ev && this.box.K && (this.box.kind === "manual" || (this.box.manual && this.box.gate)) && this.stalled <= 0 && this.load > 0.9 && fwd * sgn < 0.3 && excess < 1 && !crawling && !this.box.neutral) {      // (stopped or being pushed back, and the tyres are holding all of it)
+    if (!this.ev && this.box.K && (this.box.kind === "manual" || (this.box.manual && this.box.gate)) && this.stalled <= 0 && thr > 0.02 && Fd * dir > 0 && this.load > 0.9 && fwd * sgn < 0.3 && excess < 1 && !crawling && !this.box.neutral) {      // (stopped or being pushed back, and the tyres are holding all of it)
       this.lug += h; if (this.lug > STALL_T) { this.lug = 0; this.stalled = 2.2; this.events.push({ type: "stall", why: "lug" }); }
     } else this.lug = Math.max(0, this.lug - 2 * h);
 
