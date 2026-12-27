@@ -3621,3 +3621,33 @@ from pavement to gravel or snow, 15 and 30% side slopes at 30 mph, and lane chan
 
 Checks: `tests/track.mjs` (new part `split`), road-grip, mechanics, obstacles and all-trails on t34, race on k7, k5 and k1, stock, tuning, release, playground, smooth-road, terrain-modes,
 hairpins, gears, reverse, jumps, recovery-jobs, arena, city-race, city-convoy, fly, syntax, types.
+
+## Running wide (`wideK`, `WIDE_*` in `Vehicle._sub`; hourly run 60, 2026-12-26)
+
+Found with a computer driver that reacts like a person: 0.22 s late, a thumb that takes 0.2 s from centre to stop, gas on or off, and a guess at how fast each bend can be taken. The GT3 RS and
+Supra held every paved road with it. The Wrangler, Bronco and F-150 left the Transfagarasan and Pikes Peak in bend after bend and rolled down the hillside. They were not tipping over on
+the road: at full lock the front tires had nothing left, the engine kept adding speed, and the circle opened up. Stability control only caught spins; a real one also holds the engine back when a car runs wide.
+
+With aids On, the wheel past 85% of its travel and the gas down, the rig now gains nothing on the speed it had when the wheel got there, and after 0.8 s (`WIDE_T`) is brought down by 2.2 m/s each second
+(`WIDE_DEC`), by the engine first and then at most 15% brake. The stability light shows it. It is not there under 22 mph (in full from 31, so no obstacle grade moves), for a flick, with the
+gas off, on the handbrake, while the tail is out (`WIDE_TAIL`), in Sport or Off, for cars whose wings do the holding (`WIDE_AERO`), or for the Grave Digger, whose rear wheels turn further the slower it goes.
+Computer rivals (`wideOwn`) are left out: they pick their own speed, and Hard on Pikes Peak lost places with it.
+
+| Full lock and full gas from 45 mph, three seconds on | before | after |
+| --- | --- | --- |
+| Wrangler | 99 m circle, 57 mph | 47 m, 36 mph |
+| Bronco | 101 m, 58 mph | 44 m, 36 mph |
+| Unimog | 97 m, 47 mph | 64 m, 35 mph |
+| Supra | 59 m, 54 mph | 30 m, 36 mph |
+| 911 GT3 RS | 59 m, 57 mph | 27 m, 36 mph |
+
+| Off the road by 4 m or more, or rolled: Bronco, Wrangler, F-150 Raptor R, Quattro on k7, k6, k1, k2 | before | after |
+| --- | --- | --- |
+| that driver at a normal pace | 39 | 19 |
+| at a brisk one | 116 | 56 |
+
+Average speed is about 1 mph lower. Runs differ by a few either way with any small change, so judge on many. On dirt trails, mostly under the speeds it works at, the same driver ran wide as often as before.
+Tried and dropped: cutting the engine at once with the brakes on (fewer still off the road, but a degree less turn-in in the first second, which was tuned with the owner), and starting it only after 0.9 s (a third of the gain).
+
+Checks: `tests/track.mjs` (new part `wide`; `turnin` unchanged), road-grip, mechanics, obstacles and all-trails on t34, race on k7, k5 and k1, stock, tuning, release, playground, smooth-road, terrain-modes,
+hairpins, gears, reverse, jumps, recovery-jobs, arena, city-race, city-convoy, fly, syntax, types.

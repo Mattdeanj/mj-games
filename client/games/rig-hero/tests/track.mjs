@@ -113,6 +113,15 @@ if (process.argv[1].endsWith("track.mjs")) {
       check(v.fwdSpeed / MPH >= least && yaw < 6, `${id.padEnd(18)} right wheels on ${surf === GRASS ? "grass" : "snow"}: ${f(v.fwdSpeed / MPH, 0)} mph after 5 s flat out (${least} at least), nose off line ${f(yaw, 0)} deg at most`);
     }
   });
+  // the wheel held at its stop with the foot in, from 45 mph: three seconds on, the circle must not open up
+  sec("wide", () => {
+    const hold3 = (id, surf, mode, steer = () => 1, gas = 1) => { const v = rig(id, surf, 45, { tc: "", mode }); let R = 0, cut = 0; for (let i = 0; i < 180; i++) { v.step(1 / 60, IN(gas, 0, steer(i / 60))); cut = Math.max(cut, v.wideK); if (i >= 120) R += v.speed / Math.abs(v.w[1]) / 60; } return { R, mph: v.fwdSpeed / MPH, up: v.upY, cut }; };
+    for (const [id, most] of [["jeep-wrangler-jl", 62], ["ford-bronco", 56], ["unimog", 68], ["toyota-supra-mk4", 40], ["porsche-gt3-rs", 40]]) {
+      const on = hold3(id, ASPHALT, 0);
+      check(on.R <= most && on.mph > 22 && on.mph < 45 && on.up > 0.9, `${id.padEnd(18)} full lock and full gas from 45 mph: ${f(on.R, 0)} m circle at ${f(on.mph, 0)} mph (${most} m at most)`);
+    }
+    check(hold3("jeep-wrangler-jl", ASPHALT, 0, t => Math.sin(t * 9)).cut < 0.2 && hold3("jeep-wrangler-jl", ASPHALT, 0, () => 0.75).cut === 0, "quick flicks to the stop and back, or three quarters of the wheel, do not hold the engine back");
+  });
   sec("launch", () => {
     for (const [id, tc] of [["porsche-gt3-rs", "2H"], ["toyota-supra-mk4", "2H"], ["corvette-zr1x", "4H"], ["audi-quattro-s1", "4H"], ["jeep-wrangler-jl", "4H"], ["jeep-wrangler-jl", "2H"], ["red-bull-rb1", "2H"], ["tesla-roadster", "2H"]]) {
       const a = launch(id, ASPHALT, "mash", { tc }), b = launch(id, ASPHALT, "staged", { tc }), c = launch(id, ASPHALT, "staged", { tc, launch: false }); R[id + tc] = { a, b, c };
