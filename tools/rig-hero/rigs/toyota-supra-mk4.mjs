@@ -9,9 +9,9 @@ const range = (a, b, n) => seq(n + 1, (i) => mix(a, b, i / n)),
   up = { ...both, from: [0, -2, 0] };
 const shoulder = curve([
   [0.16, 0.565],
-  [0.37, 0.685],
-  [0.62, 0.77],
-  [0.94, 0.81],
+  [0.37, 0.655],
+  [0.62, 0.752],
+  [0.94, 0.808],
   [1.55, 0.856],
   [2.18, 0.88],
   [2.76, 0.894],
@@ -27,14 +27,16 @@ await truck("toyota-supra-mk4", {
     paint: mat("Paint", 0xff6412, 0.29, 0.245, { clearcoat: 1, clearcoatRoughness: 0.08 }),
     rim: mat("Rim", 0xe6e6e3, 0.68, 0.21),
     glass: mat("Glass", 0x243048, 0.32, 0.09, { transparent: true, opacity: 0.54, clearcoat: 1, side: T.DoubleSide }),
+    cover: mat("ClearOptics", 0xbac8db, 0.18, 0.085, { clearcoat: 1, transparent: true, opacity: 0.155, depthWrite: false }),
     amber: mat("Amber", 0xf58b1b, 0.25, 0.26),
     blue: mat("Cobalt", 0x164b9e, 0.22, 0.4),
     red: mat("Harness", 0xba1016, 0.12, 0.4),
     caliper: mat("Caliper", 0x373a41, 0.56, 0.31),
   }),
+  openNose: true,
   body: {
-    s0: 0.16,
-    s1: 4.4,
+    s0: 0.55,
+    s1: 4.322,
     plan: curve([
       [0.16, 0.666],
       [0.28, 0.793],
@@ -53,7 +55,7 @@ await truck("toyota-supra-mk4", {
       shoulder(s) +
       curve([
         [0.16, 0.019],
-        [0.88, -0.029],
+        [0.88, -0.012],
         [1.47, 0.012],
         [3.8, 0.016],
         [4.22, 0.049],
@@ -79,8 +81,8 @@ await truck("toyota-supra-mk4", {
       { y: (s) => 0.564 + 0.054 * s, w: 0.032, d: 0.006 },
       { y: (s) => 0.275, w: 0.03, d: -0.014, fade: (s) => smooth(1.3, 1.6, s) * (1 - smooth(2.75, 3.09, s)) },
     ],
-    step: 0.055,
-    flankSteps: 11,
+    step: 0.061,
+    flankSteps: 10,
     cornerSteps: 5,
     crownSteps: 8,
   },
@@ -146,8 +148,8 @@ await truck("toyota-supra-mk4", {
     );
     seamTop(
       [
-        [0.23, 0.382],
-        [0.56, 0.465],
+        [0.55, 0.457],
+        [0.62, 0.469],
         [1.08, 0.554],
         [1.51, 0.646],
       ],
@@ -258,210 +260,310 @@ await truck("toyota-supra-mk4", {
     );
     box(K, 0, 0.244, z(2.55), 1.44, 0.044, 2);
     box(B, 0.72, 0.533, z(2.265), 0.074, 0.65, 1.51, both);
-    // Front fascia
-    // Rolled lip, outer returns and a swept upper rail. The cooler sits behind the lip.
-    const sweep = (x) => 0.14 * (x / 0.84) ** 3;
-    const front = (x, y, s) => [x, y, z(s + sweep(x))];
-    const rail = (rows, w) =>
+    // One continuous bumper coordinate wraps from the centre to the arch.
+    // q follows the surface, y is height, d is distance into a duct.
+    const face = { ...both, from: [0, 0.37, 0] },
+      side = { ...both, from: [0, 0.34, z(0.55)] };
+    const fx = curve([
+      [0, 0],
+      [0.36, 0.36],
+      [0.61, 0.608],
+      [0.75, 0.742],
+      [0.823, 0.799],
+      [0.89, 0.836],
+      [0.978, 0.858],
+      [1.076, 0.869],
+      [1.19, 0.875],
+    ]);
+    const fs = curve([
+      [0, 0.032],
+      [0.24, 0.041],
+      [0.47, 0.069],
+      [0.655, 0.11],
+      [0.76, 0.15],
+      [0.847, 0.21],
+      [0.928, 0.285],
+      [1.04, 0.401],
+      [1.19, 0.55],
+    ]);
+    const flank = (s) => smooth(0.752, 0.972, s);
+    const inset = curve([
+      [0.155, -0.035],
+      [0.18, -0.029],
+      [0.221, 0.008],
+      [0.292, 0.025],
+      [0.382, 0.021],
+      [0.445, 0.007],
+      [0.478, 0],
+      [0.506, 0.012],
+      [0.541, 0.042],
+    ]);
+    const xAt = (q) => (q < 0.36 ? q : fx(q));
+    const bumper = (q, y, d = 0) => {
+      const f = flank(q),
+        e = inset(y) + d;
+      return [mix(xAt(q) - f * (e - 0.034 * smooth(0.48, 0.54, y)), X(0.55, y), smooth(1.08, 1.19, q)), y, z(fs(q) + e * (1 - f))];
+    };
+    const strip = (rows) =>
       sheet(
         P,
-        range(0, 1, 22).map((u) => rows.map(([y, s, k = 1]) => front(w * u * k, y, s))),
-        both,
+        range(0, 1.19, 41).map((q) => rows.map(([y, d]) => bumper(q, y, d))),
+        face,
       );
-    rail(
-      [
-        [0.395, 0.114],
-        [0.426, 0.054],
-        [0.464, 0.018],
-        [0.493, 0.014],
-        [0.519, 0.032, 0.986],
-        [0.557, 0.092, 0.92],
-        [0.58, 0.165, 0.79],
-      ],
-      0.848,
+    strip([
+      [v.hApp, 0.19],
+      [v.hApp, 0.018],
+      [0.166, 0.001],
+      [0.18, 0],
+      [0.194, 0],
+      [0.207, 0],
+      [0.22, 0],
+    ]);
+    strip([
+      [0.443, 0],
+      [0.46, 0],
+      [0.476, 0],
+      [0.494, 0],
+      [0.513, 0],
+      [0.54, 0],
+    ]);
+    // Loft a rolled aperture into the surrounding painted sheet. Four corners
+    // of each outer rectangle remain shared, including across the side return.
+    const signed = (x, n) => Math.sign(x) * Math.abs(x) ** n;
+    function duct(a, b, lo, hi, rx, ry, taper, depth, center = false) {
+      const mid = (a + b) / 2,
+        cy = (lo + hi) / 2;
+      const pts = range(center ? -PI / 2 : -PI / 4, center ? PI / 2 : (PI * 7) / 4, center ? 24 : 32);
+      const loop = (grow, d, outer = false) =>
+        pts.map((angle) => {
+          const x = cos(angle),
+            y = sin(angle),
+            scale = max(Math.abs(x), Math.abs(y));
+          const q = outer ? mid + ((b - a) * x) / (2 * scale) : mid + (rx + grow + taper * y) * signed(x, 0.44);
+          const h = outer ? cy + ((hi - lo) * y) / (2 * scale) : cy + (ry + grow) * signed(y, 0.48);
+          return bumper(max(0, q), h, d);
+        });
+      sheet(
+        P,
+        [loop(0, 0, true), loop(0.009, -0.002), loop(0.003, 0.001), loop(0, 0.009), loop(-0.004, depth * 0.57), loop(-0.01, depth)],
+        face,
+      );
+      if (!center)
+        sheet(K, [loop(-0.009, depth - 0.002), pts.map((a) => bumper(mid + 0.0001 * cos(a), cy + 0.0001 * sin(a), depth + 0.004))], face);
+    }
+    duct(-0.434, 0.434, 0.22, 0.443, 0.39, 0.098, 0.022, 0.098, true);
+    duct(0.434, 0.811, 0.292, 0.443, 0.168, 0.064, 0.003, 0.077);
+    duct(0.434, 0.811, 0.22, 0.292, 0.157, 0.025, 0.008, 0.063);
+    grid(P, 0.811, 0.978, 7, 0.223, 6, (q, t) => bumper(q, 0.22 + t), face);
+    duct(0.978, 1.139, 0.22, 0.443, 0.061, 0.052, 0.014, 0.055);
+    grid(P, 1.139, 1.19, 4, 0.223, 6, (q, t) => bumper(q, 0.22 + t), side);
+    box(K, 0, 0.33, z(0.237), 0.91, 0.264, 0.051);
+    for (let i = 0; i < 16; i++) box(i % 2 ? M.disc : M.steel, 0, 0.229 + i * 0.0135, z(0.201), 0.827, 0.014, 0.021);
+    for (let i = -18; i <= 18; i++)
+      for (const j of [-1, 1])
+        rod(B, [i * 0.021 - 0.044 * j, 0.237, z(0.184)], [i * 0.021 + 0.044 * j, 0.426, z(0.184)], 0.0018, { n: 3 });
+    const circle = (m, x, y, l, r, depth, n = 18) => disc(m, x, y, l, r, depth, { ...both, n });
+    circle(B, 0.521, 0.361, z(0.153), 0.057, 0.063);
+    circle(C, 0.521, 0.361, z(0.125), 0.047, 0.02);
+    circle(M.steel, 0.521, 0.361, z(0.109), 0.04, 0.007);
+    ball(M.day, 0.521, 0.361, z(0.108), 0.02, { ...both, sz: 0.41, n: 10 });
+    box(B, 0.703, 0.382, z(0.193), 0.156, 0.087, 0.062, { ...both, b: 0.021, ry: -0.4, seg: 1 });
+    box(M.amber, 0.699, 0.389, z(0.162), 0.127, 0.052, 0.04, { ...both, b: 0.016, ry: -0.4, seg: 1 });
+    box(M.amber, 0.861, 0.465, z(0.435), 0.029, 0.034, 0.11, { ...both, b: 0.014, ry: 0.086, seg: 2 });
+    // Blend the rounded leading edge into the actual transverse section of
+    // the front wings. Interpolate between stations so the sheet turns down at the ends.
+    const edge = c
+      .section(c.B.s0)
+      .reverse()
+      .filter((p) => p[1] > 0.54);
+    edge.push([X(0.55, 0.54), 0.54]);
+    const endAt = (q) => {
+      const i = q < 0.8 ? (q * c.B.crownSteps) / 0.8 : c.B.crownSteps + ((q - 0.8) / 0.39) * (edge.length - c.B.crownSteps - 1),
+        j = Math.min(Math.floor(i), edge.length - 2);
+      return edge[j].map((p, k) => mix(p, edge[j + 1][k], i - j));
+    };
+    function bonnet(q, t, d = 0) {
+      const [a, , l] = bumper(q, 0.54),
+        [b, h] = endAt(q);
+      const s = mix(l, z(0.55), 0.65 * t + 0.35 * t * t);
+      return [
+        mix(a, b, t) + 0.002 * sin(PI * t) * flank(q) * (1 - smooth(1, 1.19, q)),
+        mix(0.54, h, t + 0.42 * t * (1 - t)) + 0.012 * sin(PI * t) * smooth(0.23, 0.58, q) * (1 - smooth(0.79, 1.15, q)) + d,
+        s - d * 0.72,
+      ];
+    }
+    grid(P, 0, 1.189, 50, 1, 13, bonnet, { ...both, from: [0, -1, 0] });
+    const shut = (q, t) => bonnet(q, t, 0.003);
+    line(
+      B,
+      range(0, 0.36, 12).map((q) => shut(q, 0.09)),
+      0.002,
     );
-    rail(
-      [
-        [v.hApp, 0.169, 0.98],
-        [v.hApp, 0.009],
-        [0.169, -0.004],
-        [0.183, 0.004],
-        [0.204, 0.038, 0.986],
-        [0.217, 0.092, 0.96],
-        [0.209, 0.174, 0.94],
-      ],
-      0.884,
+    line(
+      B,
+      range(0, 1, 12).map((t) => shut(0.36 + 0.103 * t, 0.09 + 0.91 * t)),
+      0.002,
     );
-    const frontFace = { ...both, from: [0, 0.37, 0] };
-    grid(M.steel, 0, 0.392, 10, 1, 2, (x, t) => [x, 0.204 + 0.244 * t, z(0.128)], frontFace);
-    for (let i = 0; i < 14; i++) box(i % 2 ? M.alloy : B, 0, 0.217 + i * 0.016, z(0.121), 0.783, 0.006, 0.013);
-    for (let j = -14; j <= 14; j++) rod(B, [j * 0.026 - 0.03, 0.207, z(0.109)], [j * 0.026 + 0.03, 0.436, z(0.109)], 0.0025, { n: 4 });
-    grid(K, 0.396, 0.81, 12, 1, 3, (x, t) => front(x, 0.2 + 0.25 * t, 0.079), frontFace);
-    for (const [a, b, d] of [
-      [0.378, 0.46, 0.022],
-      [0.763, 0.849, 0.007],
+    // Swept, asymmetric lenses. The bezels and the three optical elements
+    // follow the compound curvature instead of a flat plane through the fender.
+    const polar = (n, fn) => range(0, PI * 2, n).map(fn);
+    const lampLoop = (k, d) =>
+      polar(40, (a) => {
+        const x = signed(cos(a), 0.59),
+          y = signed(sin(a), 0.66);
+        return bonnet(0.604 + k * (0.208 * x + 0.055 * y * (1 - x * 0.65)), 0.345 + k * (0.283 * y * (1 + 0.2 * x) + 0.052 * x), d);
+      });
+    sheet(K, [lampLoop(1.025, 0.001), lampLoop(1, 0.009), lampLoop(0.965, 0.01), lampLoop(0.65, 0.009), lampLoop(0.025, 0.009)], up);
+    sheet(M.alloy, [lampLoop(0.92, 0.011), lampLoop(0.84, 0.0115)], up);
+    sheet(M.steel, [lampLoop(0.966, 0.011), lampLoop(0.91, 0.012)], up);
+    for (const [q, t, w, h] of [
+      [0.471, 0.262, 0.066, 0.131],
+      [0.614, 0.288, 0.058, 0.157],
+      [0.745, 0.32, 0.056, 0.168],
     ]) {
-      sheet(
-        P,
-        range(0, 1, 12).map((t) => {
-          let l = a + d * sin(t * PI),
-            h = b + 0.028 * sin(t * PI);
-          return [
-            [l - 0.012, 0.12],
-            [l, 0.074],
-            [l + 0.012, 0.046],
-            [h - 0.015, 0.038],
-            [h, 0.058],
-            [h + 0.007, 0.129],
-          ].map(([x, s]) => front(x, 0.193 + 0.272 * t, s));
-        }),
-        both,
-      );
+      const rim = (r, d) => polar(20, (a) => bonnet(q + w * r * cos(a), t + h * r * sin(a), d));
+      sheet(C, [rim(1.05, 0.01), rim(0.98, 0.022), rim(0.84, 0.021), rim(0.66, 0.012)], up);
+      sheet(B, [rim(0.826, 0.018), rim(0.53, 0.019)], up);
+      sheet(M.steel, [rim(0.55, 0.018), rim(0.401, 0.017), rim(0.348, 0.019)], up);
+      sheet(M.alloy, [rim(0.718, 0.019), rim(0.602, 0.022)], up);
+      sheet(q < 0.5 ? M.alloy : M.day, [rim(0.388, 0.021), rim(0.25, 0.022), rim(0.006, 0.023)], up);
     }
     sheet(
-      P,
-      range(0.45, 0.78, 10).map((x) =>
-        [
-          [0.272, 0.096],
-          [0.284, 0.036],
-          [0.295, 0.032],
-          [0.305, 0.092],
-        ].map(([y, s]) => front(x, y, s)),
-      ),
-      both,
+      M.steel,
+      range(0.45, 0.71, 14).map((q) => [bonnet(q, 0.118, 0.012), bonnet(q, 0.134, 0.012)]),
+      up,
     );
-    for (const [x, y, r] of [[0.515, 0.357, 0.046]]) {
-      disc(C, x, y, z(0.087), r, 0.094, { ...both, n: 18 });
-      disc(M.day, x, y, z(0.039), r * 0.78, 0.009, { ...both, n: 16 });
-    }
-    box(M.amber, 0.682, 0.382, z(0.14), 0.123, 0.056, 0.078, { ...both, b: 0.016, ry: -0.39, seg: 1 });
-    box(M.amber, 0.87, 0.426, z(0.433), 0.022, 0.038, 0.108, { ...both, b: 0.009, ry: 0.06, seg: 1 });
-    // The light buckets roll over the leading edge towards the bumper.
-    function lamp(u, t, offset = 0) {
-      const x = 0.373 + 0.355 * u + 0.036 * t,
-        f = sin(PI * u) ** 0.44;
-      const s = 0.16 + 0.14 * u * u + 0.083 * (1 - f) + t * (0.242 + 0.068 * u) * f;
-      const [, , l] = hood(s, x);
-      const y = hood(s, x)[1] - 0.033 * (1 - t) ** 2 + 0.013 * sin(t * PI);
-      return [x, y + offset, l - offset - 0.053 * (1 - t) ** 2];
-    }
-    grid(K, 0, 1, 22, 1, 8, lamp, up);
-    grid(
-      P,
-      0,
-      1,
-      23,
-      1,
-      3,
-      (u, t) => {
-        const [x, y, l] = lamp(u, 0);
-        return [x, y - t * 0.057, l + t * 0.041];
-      },
-      frontFace,
-    );
-    for (const j of [0, 1])
-      line(
-        K,
-        range(0, 1, 23).map((u) => lamp(u, j, 0.002)),
-        0.009,
-      );
-    for (const [u, r] of [
-      [0.217, 0.052],
-      [0.54, 0.06],
-      [0.823, 0.044],
+    sheet(M.cover, [lampLoop(1, 0.01), lampLoop(0.915, 0.024), lampLoop(0.66, 0.033), lampLoop(0.34, 0.035), lampLoop(0.002, 0.038)], up);
+    // Recessed TRD scoops with tapered mouths and a rolled rear edge.
+    for (const [x, w, s, len] of [
+      [0.061, 0.21, 0.642, 0.192],
+      [0.302, 0.121, 0.599, 0.249],
     ]) {
-      const [x, y, l] = lamp(u, 0.46, 0.007);
-      for (const [m, size, d] of [
-        [C, 1, 0],
-        [B, 0.82, 0.004],
-        [M.day, 0.53, 0.008],
-      ]) {
-        S.both(m, new T.SphereGeometry(r * size, 12, 7).scale(1, 0.23, 1.12).rotateX(-0.91), x, y + d, l - d);
-      }
-    }
-    grid(M.lens, 0, 1, 22, 1, 9, (u, t) => lamp(u, t, 0.007 + 0.039 * sin(t * PI) * sin(PI * u) ** 0.45), up);
-    for (const [x, w, start, end] of [
-      [0.065, 0.226, 0.582, 0.806],
-      [0.322, 0.119, 0.574, 0.93],
-    ]) {
-      const vent = (u, t) => hood(start + (end - start) * t + 0.039 * u * u, x + w * (u + 0.17 * t), 0.005 + 0.009 * t);
-      grid(K, 0, 1, 6, 1, 6, vent);
-      for (let i = 1; i < 5; i++)
+      const vent = (u, t, d = 0) =>
+        hood(s + len * t + 0.056 * u ** 2 + 0.033 * (1 - u) ** 2 * t, x + w * (u + 0.266 * t - 0.235 * u * t), 0.003 + 0.006 * t + d);
+      grid(K, 0, 1, 7, 1, 6, vent);
+      for (let i = 1; i < 7; i++)
         line(
           M.steel,
-          range(0.06, 0.94, 5).map((u) => vent(u, i / 5)),
-          0.005,
-          4,
+          range(0.06, 0.94, 4).map((u) => vent(u, i / 7)),
+          0.0027,
+          3,
         );
-      line(
+      sheet(
         P,
-        range(0, 1, 6).map((u) => vent(u, 1)),
-        0.009,
+        range(0, 1, 9).map((u) => [
+          vent(u, 0.971, -0.004),
+          vent(u, 0.997, 0.004),
+          vent(u, 1.04, 0.003),
+          vent(u, 1.13, 0),
+          vent(u, 1.26, -0.017),
+        ]),
+        up,
       );
     }
+    // Thin swept pinstripes on the leading edge of the bonnet.
+    for (const [a, b, h] of [
+      [0.002, 0.043, 0.404],
+      [0.008, 0.029, 0.431],
+      [0.014, 0.002, 0.421],
+    ])
+      sheet(
+        B,
+        range(0, 1, 6).map((t) =>
+          [0, 0.006].map((w) => bonnet(mix(a, b, t) + w * (0.1 + sin(PI * t) ** 0.4), 0.236 + (h - 0.236) * t, 0.004)),
+        ),
+        up,
+      );
     // Tail cap and recess, with an arched shoulder above the lamp housings
     const rear = (x, y, s) => [x, y, z(s - 0.106 * (x / 0.84) ** 4)];
     sheet(
       P,
-      range(0, 1, 28).map((u) =>
+      [...range(0, 1, 38), 1.025, 1.05, 1.075, 1.1].map((u) =>
         [
           [v.hDep, 4.32, 0.76],
           [v.hDep, 4.47, 0.8],
-          [0.281, 4.485, 0.837],
-          [0.332, 4.494, 0.85],
-          [0.394, 4.482, 0.858],
-          [0.579, 4.51, 0.86],
-          [0.62, 4.495, 0.856],
-          [0.65, 4.463, 0.84],
-          [0.677, 4.43, 0.817],
-          [0.82, 4.41, 0.761],
-          [0.878, 4.368, 0.71],
-          [0.93, 4.295, 0.65],
-        ].map(([y, s, w]) => rear(w * u, y, s - (y > 0.39 && y < 0.58 ? 0.092 * (1 - smooth(0.32, 0.48, w * u)) : 0))),
+          [0.292, 4.483, 0.837],
+          [0.331, 4.492, 0.84],
+          [0.394, 4.482, 0.844],
+          [0.579, 4.51, 0.849],
+          [0.62, 4.495, 0.847],
+          [0.656, 4.458, 0.832],
+          [0.673, 4.424, 0.824],
+          [0.742, 4.412, 0.813],
+          [0.814, 4.403, 0.809],
+          [0.848, 4.392, 0.801],
+          [0.881, 4.375, 0.783],
+          [0.916, 4.337, 0.758],
+          [0.944, 4.276, 0.724],
+        ].map(([y, s, w]) => {
+          if (u <= 1) return rear(w * u, y, s - (y > 0.39 && y < 0.58 ? 0.092 * (1 - smooth(0.32, 0.48, w * u)) : 0));
+          // Roll the last part of the bumper back into the quarter without a separate cap.
+          const t = (u - 1) * 10;
+          const [, , start] = rear(w, y, s);
+          return [
+            mix(w, X(4.236, y) - 0.014 + 0.026 * (1 - smooth(0.34, 0.44, y)) - 0.043 * smooth(0.84, 0.95, y), t * t) + 0.01 * sin(PI * t),
+            y - 0.048 * t * smooth(0.845, 0.95, y),
+            mix(start, z(4.236), t),
+          ];
+        }),
       ),
       both,
     );
     box(K, 0, 0.49, z(4.431), 0.397, 0.183, 0.034, { b: 0.013 });
     box(M.alloy, 0, 0.49, z(4.45), 0.366, 0.155, 0.008);
+    // Flush A80 rear clusters. A compound cover encloses all four reflectors.
+    // Keep only the two red cores on the brake-light material.
+    const tailFace = { ...both, from: [0, 0.73, z(3.5)] };
+    const onTail = (x, y, d) => rear(x, y, 4.427 + d - 0.052 * (y - 0.735));
+    const surround = (k, d) =>
+      polar(48, (a) => {
+        const u = signed(cos(a), 0.56),
+          w = signed(sin(a), 0.69);
+        return onTail(0.504 + k * (0.284 * u - 0.016 * w * (u + 0.15)), 0.727 + k * (0.079 * w + 0.006 * u + 0.011 * (1 - u * u)), d);
+      });
+    sheet(P, [surround(1.11, -0.019), surround(1.07, 0.001), surround(1.026, 0.006)], tailFace);
     sheet(
-      P,
-      range(0, 1, 10).map((t) =>
-        [
-          [0.71, 0.641],
-          [0.808, 0.648],
-          [0.821, 0.69],
-          [0.79, 0.808],
-          [0.688, 0.837],
-        ].map(([x, y]) => [x - 0.046 * t, y, z(4.28 + 0.112 * t)]),
-      ),
-      both,
+      K,
+      [surround(1.03, 0.006), surround(0.99, 0.011), surround(0.96, 0.005), surround(0.49, 0.004), surround(0.001, 0.005)],
+      tailFace,
     );
-    for (const [x, m] of [
-      [0.289, M.lens],
-      [0.428, M.tail],
-      [0.566, M.tail],
-      [0.696, M.amber],
+    sheet(M.alloy, [surround(0.99, 0.011), surround(0.958, 0.012)], tailFace);
+    for (const [x, y, r, m] of [
+      [0.309, 0.732, 0.061, M.alloy],
+      [0.44, 0.74, 0.063, M.tail],
+      [0.571, 0.741, 0.063, M.tail],
+      [0.699, 0.735, 0.059, M.amber],
     ]) {
-      const l = rear(x, 0.737, 4.433)[2];
-      disc(K, x, 0.738, l - 0.009, 0.081, 0.075, { ...both, n: 22 });
-      ring(C, x, 0.738, l + 0.033, 0.066, 0.005, { ...both, k: 4, n: 18 });
-      disc(m === M.lens ? M.alloy : m, x, 0.738, l + 0.035, 0.061, 0.01, { ...both, n: 22 });
-      ball(m, x, 0.738, l + 0.042, 0.057, { ...both, sz: 0.22, n: 12 });
+      const lens = (f, d) => polar(24, (a) => onTail(x + r * f * cos(a), y + r * f * sin(a), d));
+      sheet(C, [lens(1.08, 0.009), lens(1.02, 0.016), lens(0.952, 0.017), lens(0.917, 0.014)], tailFace);
+      const bezel = m === M.tail ? M.ruby : m === M.amber ? M.amber : M.steel;
+      sheet(bezel, [lens(0.925, 0.015), lens(0.84, 0.019), lens(0.705, 0.018), lens(0.68, 0.02)], tailFace);
+      sheet(
+        m,
+        [lens(0.7, 0.019), lens(0.614, 0.022), lens(0.5, 0.02), lens(0.477, 0.023), lens(0.244, 0.024), lens(0.001, 0.024)],
+        tailFace,
+      );
+      sheet(bezel, [lens(0.535, 0.022), lens(0.5, 0.023)], tailFace);
     }
-    grid(K, 0.258, 0.707, 14, 1, 2, (x, t) => rear(x, 0.666 + t * 0.145, 4.456), both);
-    box(M.tail, 0, 0.89, z(4.362), 0.33, 0.019, 0.025, { b: 0.008, seg: 1 });
+    sheet(
+      M.cover,
+      [surround(1, 0.012), surround(0.91, 0.026), surround(0.74, 0.032), surround(0.46, 0.035), surround(0.002, 0.036)],
+      tailFace,
+    );
+    box(B, 0, 0.902, z(4.359), 0.351, 0.034, 0.036, { b: 0.015, seg: 2 });
+    box(M.tail, 0, 0.902, z(4.376), 0.317, 0.017, 0.016, { b: 0.007, seg: 1 });
     for (const [sx, sy] of [
       [1, 0.65],
       [0.39, 0.64],
       [0.69, 0.23],
     ])
-      S.put(K, new T.TorusGeometry(0.042, 0.003, 4, 24).scale(sx, sy, 1), 0, 0.784, z(4.425));
+      S.put(K, new T.TorusGeometry(0.042, 0.003, 4, 24).scale(sx, sy, 1), 0, 0.784, z(4.421));
     line(
       B,
-      range(0, 0.735, 24).map((x) => rear(x, 0.651, 4.468)),
+      range(0, 0.235, 12).map((x) => rear(x, 0.678, 4.433)),
       0.003,
     );
-    box(M.ruby, 0.87, 0.491, z(4.15), 0.026, 0.038, 0.118, { ...both, b: 0.01, seg: 1, ry: -0.19 });
+    box(M.ruby, 0.878, 0.491, z(4.15), 0.026, 0.038, 0.118, { ...both, b: 0.01, seg: 1, ry: -0.19 });
     // Single left exit, following the same path as the nitrous plume.
     tube(
       M.steel,
@@ -639,7 +741,7 @@ await truck("toyota-supra-mk4", {
         art.add([px(flip ? a : b) - 100, top - 420, (px(a) - px(b)) * (flip ? -1 : 1), low - top], n, k, (u, t) => {
           const s = mix(b, a, u),
             y = skirt ? 0.264 - 0.055 * t : (746 - mix(top, low, t)) / 323;
-          return [sign * (skirt ? 0.893 : a < 0.6 ? 0.88 : X(s, y) + 0.007), y, z(s)];
+          return [sign * (skirt ? 0.893 : a < 0.6 ? bumper(1.04 + s - 0.401, y)[0] + 0.006 : X(s, y) + 0.007), y, z(s)];
         });
       };
       decal(1.19, 3.125, 504, 641, 53, 9);
@@ -648,16 +750,16 @@ await truck("toyota-supra-mk4", {
       decal(3.86, 4.326, 462, 571, 18, 7);
       decal(3.93, 4.215, 589, 660, 10, 6, true);
       decal(1.351, 2.985, 654, 675, 30, 2, true, true);
-      decal(0.237, 0.41, 611, 647, 8, 3, true);
+      decal(0.268, 0.331, 611, 647, 8, 3, true);
       decal(0.321, 0.512, 671, 696, 6, 2, true);
       art.add([603, 338, 100, 38], 1, 1, (u, t) => [sign * 0.93, 1.328 - t * 0.079, z(4.242 - sign * (u - 0.5) * 0.184)]);
-      art.add([1098, 332, 191, 45], 6, 2, (u, t) => rear(sign * 0.649 + 0.164 * (u - 0.5), 0.37 - 0.046 * t, 4.502));
+      art.add([1098, 332, 191, 45], 6, 2, (u, t) => rear(sign * 0.649 + 0.164 * (u - 0.5), 0.37 - 0.046 * t, 4.496));
       art.add([797, 334, 213, 43], 2, 1, (u, t) => [sign * 0.384 + 0.144 * (u - 0.5), 1.061 - 0.032 * t, z(2.586 + 0.006 * t)]);
     }
     art.add([1461, 11, 334, 142], 1, 1, (u, t) => [(u - 0.5) * 0.364, 0.567 - 0.154 * t, z(4.456)]);
     art.add([441, 417, 200, 40], 3, 1, (u, t) => [(u - 0.5) * 0.36, 0.366 - 0.056 * t, z(4.5)]);
-    art.add([14, 331, 295, 49], 6, 2, (u, t) => rear(0.311 + 0.34 * u, 0.891 - 0.054 * t, 4.422));
-    art.add([363, 335, 180, 42], 5, 1, (u, t) => rear(-0.59 + 0.206 * u, 0.877 - 0.041 * t, 4.42));
+    art.add([14, 331, 295, 49], 6, 2, (u, t) => rear(0.311 + 0.34 * u, 0.891 - 0.054 * t, 4.403));
+    art.add([363, 335, 180, 42], 5, 1, (u, t) => rear(-0.59 + 0.206 * u, 0.877 - 0.041 * t, 4.401));
     art.add([12, 417, 331, 42], 20, 2, (u, t) => {
       const p = screen(u - 0.5, 0.884 - 0.096 * t);
       p[1] += 0.004;
@@ -674,85 +776,6 @@ await truck("toyota-supra-mk4", {
       0.0024,
       4,
       false,
-    );
-    for (const [a, b] of [
-      [0.002, 0.057],
-      [0.012, 0.032],
-      [0.019, 0.016],
-    ])
-      line(K, [hood(0.222, a, 0.005), hood(0.325, b, 0.005), hood(0.293, 0.012, 0.005)], 0.0025, 4);
-    // Rolled returns close the gap between each bumper and quarter panel.
-
-    sheet(
-      P,
-      range(0, 1, 14).map((t) =>
-        [
-          [0.786, 0.166],
-          [0.842, 0.191],
-          [0.872, 0.24],
-          [0.875, 0.325],
-          [0.868, 0.43],
-          [0.856, 0.535],
-          [0.826, 0.553],
-        ].map(([x, s]) => [x + 0.009 * cos(2 * PI * t), 0.178 + t * 0.312, z(s)]),
-      ),
-      both,
-    );
-    sheet(
-      P,
-      range(0, 1, 12).map((t) =>
-        [
-          [0.837, 0.149],
-          [0.885, 0.181],
-          [0.895, 0.205],
-          [0.894, 0.224],
-          [0.867, 0.246],
-        ].map(([x, y]) => [x - 0.026 * t - 0.034 * t ** 6, y, z(0.137 + 0.414 * t)]),
-      ),
-      { ...both, from: [0, 0.3, 0] },
-    );
-    sheet(
-      P,
-      range(0, 1, 12).map((t) =>
-        [
-          [0.732, 0.492],
-          [0.815, 0.47],
-          [0.851, 0.465],
-          [0.858, 0.486],
-          [0.847, 0.514],
-          [0.78, 0.554],
-          [0.714, 0.561],
-        ].map(([x, y]) => [x - 0.047 * t ** 2 - 0.034 * (1 - t) ** 5, y + 0.057 * t - 0.039 * (1 - t) ** 4, z(0.145 + 0.311 * t)]),
-      ),
-      both,
-    );
-    grid(K, 0.37, 0.51, 9, 1, 5, (s, t) => [0.874 + 0.008 * cos((PI * (s - 0.44)) / 0.14), 0.288 + 0.098 * t, z(s + 0.019 * t)], both);
-    for (let i = 0; i < 3; i++)
-      rod(M.steel, [0.885, 0.289, z(0.432 + 0.02 * i)], [0.885, 0.369, z(0.444 + 0.02 * i)], 0.004, { ...both, n: 4 });
-    for (const [x, y] of [
-      [0.678, 0.374],
-      [0.514, 0.358],
-    ])
-      box(B, x, y, z(0.154), 0.155, 0.108, 0.092, { ...both, b: 0.025, seg: 1, ry: -0.28 });
-    line(
-      P,
-      range(0, 0.858, 26).map((x) => front(x, 0.482, 0.017)),
-      0.009,
-    );
-
-    sheet(
-      P,
-      range(0, 1, 10).map((t) =>
-        [
-          [0.828, 4.11],
-          [0.85, 4.217],
-          [0.849, 4.32],
-          [0.835, 4.377],
-          [0.805, 4.389],
-          [0.729, 4.41],
-        ].map(([x, s]) => [x + 0.009 * sin(t * PI), 0.271 + 0.385 * t, z(s)]),
-      ),
-      both,
     );
     for (let i = 0; i < 2; i++)
       line(
@@ -798,9 +821,9 @@ await truck("toyota-supra-mk4", {
       );
       for (let i = 0; i < 25; i++) {
         const a = (i * PI * 2) / 25;
-        S.disc(M.black, h * 0.877, (rr - 0.009) * cos(a), (rr - 0.009) * sin(a), 0.0038, 0.006, { axis: "x", n: 5 });
+        S.put(M.black, new T.CircleGeometry(0.0038, 6).rotateY(PI / 2), h * 0.88, (rr - 0.009) * cos(a), (rr - 0.009) * sin(a));
         for (const rad of [0.147, 0.17])
-          S.disc(M.black, 0.05 * h + 0.015, rad * cos(a + rad), rad * sin(a + rad), 0.004, 0.002, { axis: "x", n: 4 });
+          S.put(M.black, new T.CircleGeometry(0.004, 5).rotateY(PI / 2), 0.05 * h + 0.015, rad * cos(a + rad), rad * sin(a + rad));
       }
       S.ring(M.chrome, h * 0.94, 0, 0, 0.029, 0.003, { axis: "x", n: 20, k: 4 });
       S.ring(M.steel, h * 0.856, 0, 0, 0.055, 0.0025, { axis: "x", n: 24, k: 4 });
