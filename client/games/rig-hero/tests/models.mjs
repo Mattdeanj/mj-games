@@ -227,6 +227,13 @@ for (const rig of RIGS) {
       assert.ok(Math.abs(face.bucks[0].position.y - smileY) > .001, "incisors follow the mouth");
       driver.strap = null; face.update(0.1); assert.equal(face.mood, "calm");
       for (const strip of face.mouth.root.children) assert.ok(strip.geometry.attributes.position.array.every(Number.isFinite));
+      // Check all mouth poses, including the narrow airborne expression.
+      for (const pose of Object.values(face.moods)) {
+        face._mouth(pose, 0.04, 0);
+        const [left, right] = face.bucks.map(o => new T.Box3().setFromObject(o, true));
+        assert.ok(left.max.x < right.min.x, "incisors stay separated");
+        for (const strip of face.mouth.root.children) assert.ok(strip.geometry.attributes.position.array.every(Number.isFinite));
+      }
       face.dispose();
       const tow = new Wrecker(model, driver, rig);
       assert.ok(tow.ok && tow.beacon);

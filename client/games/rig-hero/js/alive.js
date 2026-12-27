@@ -71,11 +71,24 @@ export class Alive {
     // The folds blend into the paint at the outside and darken at the mouth.
     this.foldMat = this.lidMat.clone();
     this.foldMat.vertexColors = true;
+    if (this.bucks) {
+      this.mats[0].color.setHex(0x35150c);
+      this.mats[1].color.setHex(0xdec594);
+      this.mats[2].color.setHex(0x492111);
+      // Feather the rolled edge over the underlying rust instead of covering the grain.
+      this.foldMat.color.setHex(0x994c2a);
+      this.foldMat.transparent = true;
+      this.foldMat.depthWrite = false;
+      this.foldMat.forceSinglePass = true;
+    }
     for (const name of ["upper", "lower"]) {
-      const fold = this.mouth[name] = strip(this.foldMat, N, this.mouth.root);
+      const fold = this.mouth[name] = strip(this.foldMat, N, this.mouth.root, this.bucks ? 4 : 2);
       const colors = [];
-      for (let i = 0; i <= N; ++i) colors.push(1, 1, 1, 0.38, 0.24, 0.24);
-      fold.geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+      for (let i = 0; i <= N; ++i) {
+        if (this.bucks) colors.push(1, 1, 1, 0, 1, 0.95, 0.88, 0.28, 0.81, 0.68, 0.62, 0.84, 0.28, 0.16, 0.1, 1);
+        else colors.push(1, 1, 1, 0.38, 0.24, 0.24);
+      }
+      fold.geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, this.bucks ? 4 : 3));
     }
     // Shade the gumline and corners so the teeth sit inside the grin.
     this.mats[1].vertexColors = true;
@@ -194,7 +207,7 @@ export class Alive {
         const u = i / n, arch = 1 - (u * 2 - 1) ** 2;                       // u: 0 at the bridge, 1 at the pillar
         // the upper lid's edge: lower in the middle of the eye when frowning leans it in, arched over the eye
         let yl = L * (1 - lid) + arch * 0.071 * (1 - lid) + brow * (u - 0.45) * 0.18 * (1 - lid);
-        if (this.bucks) yl += (1 - lid) * (d.sx * (u * 0.19 - 0.045 * arch) - 0.10 * arch - 0.033);
+        if (this.bucks) yl += (1 - lid) * (-d.sx * (u * 0.185 + 0.075 * arch) - 0.09 * arch - 0.093);
         let ys = L * squint * 0.55 + arch * 0.035 * squint;
         yl = clamp(yl, 0, L); ys = clamp(ys, 0, yl);
         const xt = d.sx * mix(0, this._half(L), u), xl = d.sx * mix(0, this._half(yl), u), xs = d.sx * mix(0, this._half(ys), u), xb = d.sx * mix(0, this._half(0), u);
@@ -209,26 +222,43 @@ export class Alive {
   // The nose panel's surface: how far forward it is at (x, y). The same rule as tools/rig-hero/rigs/cherry-bomb.mjs.
   _nz(x, y) { return this.shape.noseZ(this.f.mouth.nose.z, x, y); }
   _mouth(s, shift, tilt) {
-    if (this.bucks) tilt -= 0.049;
+    if (this.bucks) tilt += 0.006;
     const m = this.f.mouth, P = k => this.mouth[k].geometry.attributes.position;
     // The two incisors follow the upper lip, including its slant during a sideways grin.
-    if (this.bucks) for (const [i, tooth] of this.bucks.entries()) {
-      const x = shift + (i ? 0.132 : -0.132), u = (x - shift) / s.wide;
-      const y = m.y + s.smile * (1.5 * u * u - 0.5) + tilt * u + 0.012 * Math.sqrt(1 - u * u) + 0.035 * s.open * (1 - u ** 4);
-      tooth.position.set(x, y - 0.01, this._nz(x, y) - 0.054);
-      tooth.scale.y = 1 - 0.23 * Math.max(0, s.teeth - 1);
+    if (this.bucks) for (let i = 0; i < this.bucks.length; i++) {
+      const tooth = this.bucks[i];
+      const { x: offset } = wreckerFace.incisors[i], x = shift + offset;
+      const y = wreckerFace.lipY(m.y, offset / s.wide, s.smile, s.open, tilt);
+      tooth.position.set(x, y, this._nz(x, y) - 0.035);
+      tooth.rotation.z = tilt / s.wide * 0.6;
+      tooth.scale.y = 1 - 0.20 * Math.max(0, s.teeth - 1);
     }
     const lip = P("lip"), inn = P("in"), top = P("top"), bot = P("bot"), teeth = clamp(s.teeth, 0, 2);
     for (let i = 0; i <= N; i++) {
       const u = i / N * 2 - 1, x = shift + u * s.wide, round = Math.sqrt(Math.max(0, 1 - u * u));
       const line = m.y + s.smile * (u * u * 1.5 - 0.5) + tilt * u;                 // the line of the closed mouth
-      const gap = s.open * (1 - u ** 4), yu = line + 0.012 * round + gap * 0.035, yl = line - 0.012 * round - gap * 0.15;
+      const gap = s.open * (1 - u ** 4);
+      const yu = this.bucks ? wreckerFace.lipY(m.y, u, s.smile, s.open, tilt) : line + 0.012 * round + gap * 0.035;
+      const yl = this.bucks ? wreckerFace.chinY(yu, u, s.open) : line - 0.012 * round - gap * 0.15;
       const put = (a, k, y, off) => a.setXYZ(k, x, y, this._nz(x, y) - off);
       const fold = 0.064 * round, ridge = 0.023 * round + 0.005;
-      put(P("upper"), i * 2, yu + fold, 0.0005);
-      put(P("upper"), i * 2 + 1, yu + 0.004 * round, ridge);
-      put(P("lower"), i * 2, yl - fold * 0.87, 0.0005);
-      put(P("lower"), i * 2 + 1, yl - 0.004 * round, ridge);
+      if (this.bucks) {
+        // Roll the lip over the roots and taper both folds into the cheek.
+        for (const side of [1, -1]) {
+          const pos = side > 0 ? P("upper") : P("lower"), y = side > 0 ? yu : yl;
+          const w = side * round * (side > 0 ? 0.066 : 0.048);
+          const depth = (side > 0 ? 0.054 : 0.028) * round + 0.003;
+          put(pos, i * 4, y + w, 0.0003);
+          put(pos, i * 4 + 1, y + w * 0.49, depth * 0.65);
+          put(pos, i * 4 + 2, y + w * 0.11, depth);
+          put(pos, i * 4 + 3, y - w * 0.07, depth * 0.86);
+        }
+      } else {
+        put(P("upper"), i * 2, yu + fold, 0.0005);
+        put(P("upper"), i * 2 + 1, yu + 0.004 * round, ridge);
+        put(P("lower"), i * 2, yl - fold * 0.87, 0.0005);
+        put(P("lower"), i * 2 + 1, yl - 0.004 * round, ridge);
+      }
       put(lip, i * 2, yu + 0.005 * round, 0.005); put(lip, i * 2 + 1, yl - 0.005 * round, 0.005);
       // Subdivide the opening along the curve of the chin. One flat
       // chord would cut through the paint or cover the teeth at full gape.

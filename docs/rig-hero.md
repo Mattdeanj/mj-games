@@ -1961,7 +1961,7 @@ approach and departure heights. Keep the rear quarter badge projected onto the c
 
 Garage → More uses the existing `hitch` rig key. The model follows the three supplied reference views.
 His exposed engine, single lamp, green doors, blue bed and striped tail board are part of the truck.
-The two front teeth move with the upper lip. His eyes follow the camera when you stop in front of him.
+The tapered front teeth follow the upper lip using the shared contours in `js/wrecker-face.js`. His eyes follow the camera when you stop in front of him.
 The inner rear tyres turn with their outer partners on the same simulated hubs.
 
 - **Figures** are estimates for a 1970s one-ton wrecker (215 hp big-block V8, three-speed automatic, 7,600 lb, 33 in
@@ -1984,7 +1984,7 @@ The inner rear tyres turn with their outer partners on the same simulated hubs.
   windscreen for him (`cab.screen: false` in `tools/rig-hero/truck.mjs`); his eyes are a bowed white sheet there.
   The paint, door signs, plate and tail board share one indexed PNG. Rebuild it only when changing the artwork
   with `node tools/rig-hero/rigs/hitch-art.mjs` using `@napi-rs/canvas`, DejaVu Serif and ImageMagick.
-  The generator embeds the PNG with `embedArt` in `rigs/stock-art.mjs`. The model is 906,716 bytes and 117,660 triangles.
+  The generator embeds the PNG with `embedArt` in `rigs/stock-art.mjs`. The model is 910,700 bytes and 118,084 triangles.
 - **Checks.** `node client/games/rig-hero/tests/models.mjs` (his face on his own screen, the hook at rest, swinging,
   within its limits and on a strap, the drum, the beacons) and `node client/games/rig-hero/tests/hitch.mjs` in a
   browser at phone size (Garage card and picture, winch and strap fitted with no slot used, the strap on his hook,

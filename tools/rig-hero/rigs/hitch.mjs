@@ -3,7 +3,7 @@
 // Run hitch-art.mjs first when changing the paint or signage.
 // Prints the face anchors for FACE_HITCH in js/rigs.js; the screen and nose surfaces are js/wrecker-face.js.
 import { truck, curve, line, mix, seq, T, PI } from "../truck.mjs";
-import { noseZ, screenDepth, screenSlope } from "../../../client/games/rig-hero/js/wrecker-face.js";
+import { chinY, incisors, lipY, noseZ, screenDepth, screenSlope } from "../../../client/games/rig-hero/js/wrecker-face.js";
 import { vinyl, embedArt } from "./stock-art.mjs";
 const art = vinyl({ roughness: 0.86 });
 const SIGN = [0, 640, 748, 340],
@@ -47,7 +47,7 @@ await truck("hitch", {
     iris: mat("Iris", 0xa5b950, 0.1, 0.36),
     outer: mat("IrisRing", 0x34341d, 0.05, 0.4),
     pupil: mat("Pupil", 0x050403, 0, 0.5),
-    teeth: mat("Teeth", 0xf6e4af, 0, 0.45),
+    teeth: mat("Teeth", 0xffedbd, 0, 0.42, { emissive: 0x302311, emissiveIntensity: 0.66 }),
     mouth: mat("MouthIn", 0x2b0d0a, 0, 0.7),
     boom: mat("Boom", 0x653c2e, 0.5, 0.5),
     deck: mat("Deck", 0x5d6065, 0.65, 0.5),
@@ -147,7 +147,7 @@ await truck("hitch", {
         (t, u) => {
           const y = mix(NY0, NY1 + 0.03, u),
             p = nose(sx * NW, Math.min(y, NY1)),
-            s = 0.2,
+            s = 0.214,
             q = [sx * flankX(s, Math.min(y, 1.05)), y, zs(s)];
           return [bez(p[0], q[0], q[0], t), y, bez(p[2], p[2], q[2], t)];
         },
@@ -460,7 +460,7 @@ await truck("hitch", {
         3,
         28,
         (t, u) => {
-          const h = 1 - t * (0.41 + 0.17 * (u - 0.5) - 0.045 * Math.sin(PI * u * 2) ** 2),
+          const h = 1 - t * (0.51 + 0.30 * (u - 0.5) - 0.045 * Math.sin(PI * u * 2) ** 2),
             p = glass(h, (2 * u - 1) * half(h));
           p[2] -= 0.024;
           return p;
@@ -475,24 +475,54 @@ await truck("hitch", {
         36,
         (t, u) => {
           const a = u * 2 - 1;
-          return nose(a * 0.595, 0.753 + 0.121 * a * a - 0.15 * t * (1 - a * a), 0.009);
+          const top = lipY(face.mouth.y, a, 0.095, 0.85, 0.012);
+          return nose(a * 0.584, mix(top, chinY(top, a, 0.85), t), 0.009);
         },
         [0, 0.8, zs(1)],
       ),
     );
-    for (const sx of [-1, 1]) {
-      const p = nose(sx * 0.132, 0.758, 0.052);
-      part(
-        sx < 0 ? "BuckL" : "BuckR",
-        () => S.box(M.teeth, p[0], p[1] - 0.087, p[2], 0.226, sx < 0 ? 0.221 : 0.197, 0.105, { b: 0.036, rz: sx * 0.081, rx: 0.105 }),
-        p,
-      );
+    // Sweep rounded rectangular sections from the narrow neck to the incisal edge.
+    // The front face bows out, then rolls under into a slightly uneven biting edge.
+    const rings = [
+      [-0.055, 0.56, 0.27], [0, 0.89, 0.62], [0.12, 0.985, 0.92],
+      [0.37, 1, 1], [0.72, 0.954, 0.96], [0.89, 0.913, 0.84],
+      [0.966, 0.839, 0.62], [1, 0.72, 0.33], [1.006, 0.51, 0.025],
+    ];
+    const rounded = (v) => Math.sign(v) * Math.abs(v) ** 0.49;
+    for (const [i, { x, width, height, lean }] of incisors.entries()) {
+      const y = lipY(face.mouth.y, x / 0.584, 0.095, 0.85, 0.012);
+      const p = nose(x, y, 0.035);
+      part(i ? "BuckR" : "BuckL", () => {
+        const rows = rings.map(([t, w, d]) => seq(33, j => {
+          const theta = PI * j / 16, u = rounded(Math.cos(theta));
+          return [
+            x + 0.5 * width * w * u + lean * t,
+            y - height * t + (i ? 0.021 : -0.008) * u * t + 0.007 * u ** 4 * t,
+            p[2] + 0.037 * d * rounded(Math.sin(theta)) - 0.031 * t + 0.011 * u * u,
+          ];
+        }));
+        S.sheet(M.teeth, rows, { from: [x, y - height * 0.5, p[2] - 0.015] });
+      }, p);
     }
     face.tip = [tip[0], +(tip[1] - 0.07).toFixed(4), +(tip[2] + 0.07).toFixed(4)];
     face.cable = CABLE;
   },
   after(root, { M, F }) {
     const body = root.getObjectByName("Body");
+    // Contact shadow at the gum and a softer ivory edge where the enamel thins.
+    for (const [i, name] of ["BuckL", "BuckR"].entries()) {
+      body.getObjectByName(name).traverse(o => {
+        if (!o.isMesh) return;
+        const pos = o.geometry.attributes.position, shades = [];
+        for (let j = 0; j < pos.count; j++) {
+          const h = Math.max(0, -pos.getY(j) / incisors[i].height);
+          const k = 1 - 0.73 * Math.exp(-8 * h) - 0.09 * h ** 7;
+          shades.push(k, k * (0.925 + 0.075 * h), k * (0.8 + 0.2 * h));
+        }
+        o.geometry.setAttribute("color", new T.Float32BufferAttribute(shades, 3));
+        o.material.vertexColors = true;
+      });
+    }
     // Unwrap the stamped sides in station coordinates, the rusted fittings in a separate swatch.
     body.traverse((o) => {
       if (!o.isMesh) return;
@@ -547,7 +577,7 @@ await truck("hitch", {
     for (const sx of [-1, 1]) {
       const eye = new T.Group();
       eye.name = sx < 0 ? "EyeL" : "EyeR";
-      eye.position.set(0.197 * sx, mix(y, y1, 0.31), mix(z, z1, 0.31));
+      eye.position.set(0.206 * sx, mix(y, y1, 0.30), mix(z, z1, 0.30));
       eye.rotation.x = Math.atan2(z1 - z, y1 - y);
       eye.translateZ(screenDepth(eye.position.x));
       eye.rotateY(-Math.atan(screenSlope(eye.position.x)));
@@ -563,7 +593,7 @@ await truck("hitch", {
       const iris = disc(M.iris, 0.137, 0.007),
         colors = [],
         position = iris.geometry.attributes.position;
-      disc(M.pupil, 0.094, 0.009); // (alive.js takes the third disc for the pupil and the fourth for the glint)
+      disc(M.pupil, 0.098, 0.009); // (alive.js takes the third disc for the pupil and the fourth for the glint)
       // a darker upper half and a warm fleck round the bottom of each iris
       for (let i = 0; i < position.count; i++) {
         const a = Math.atan2(position.getY(i), position.getX(i)),
@@ -572,7 +602,7 @@ await truck("hitch", {
       }
       iris.geometry.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
       iris.material.vertexColors = true;
-      disc(M.eye, 0.021, 0.011, 0.04, 0.06);
+      disc(M.eye, 0.019, 0.011, 0.04, 0.06);
       disc(M.eye, 0.006, 0.011, 0.062, 0.036);
       body.add(eye);
     }
