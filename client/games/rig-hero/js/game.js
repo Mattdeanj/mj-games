@@ -42,6 +42,7 @@ import { HillShade } from "./hill-shade.js";
 import { Reflection } from "./reflect.js";
 import { buildSky, SKIES, SNOWFALL, Forest, Grass, Rocks, buildWater, TrackMap, Weather, Markers, Particles, wheelSpray, Recovery, Spotter, Drone, rubberOn } from "./scenery.js";
 import { Hud, fmtTime } from "./hud.js";
+import { onRelease } from "./touch.js";
 import { RoadMap } from "./road-map.js";
 import { rigStats } from "./stats.js";
 
@@ -207,6 +208,8 @@ export class Game {
     canvas.addEventListener("pointerup", this._pu = e => { this.pts.delete(e.pointerId); this.pinch = 0; this.orbitDrag = null; });
     canvas.addEventListener("wheel", this._wh = e => { if (e.target !== canvas) return; e.preventDefault(); this.zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, this.zoom * Math.exp(e.deltaY * 0.0012))); }, { passive: false });
     canvas.addEventListener("pointercancel", this._pu);
+    canvas.addEventListener("lostpointercapture", this._pu);
+    this._relOff = onRelease(() => { this.pts.clear(); this.pinch = 0; this.orbitDrag = null; });      // no finger left counted on the view, or the next drag would be read as half a pinch
     return this;
   }
 
@@ -1054,7 +1057,7 @@ export class Game {
     if (this.map) this.map.dispose();
     if (this.raceday) this.raceday.dispose();
     this.running = false; if (this.gadgets) this.gadgets.dispose(); if (this.alive) this.alive.dispose(); if (this.wrecker) this.wrecker.dispose();
-    const c = this.app.canvas; c.removeEventListener("pointerdown", this._pd); c.removeEventListener("pointermove", this._pm); c.removeEventListener("pointerup", this._pu); c.removeEventListener("pointercancel", this._pu); c.removeEventListener("wheel", this._wh);
+    const c = this.app.canvas; c.removeEventListener("pointerdown", this._pd); c.removeEventListener("pointermove", this._pm); c.removeEventListener("pointerup", this._pu); c.removeEventListener("pointercancel", this._pu); c.removeEventListener("lostpointercapture", this._pu); if (this._relOff) this._relOff(); c.removeEventListener("wheel", this._wh);
     this.gone = true; for (const r of this.remotes.values()) if (r) r.dispose(); this.remotes.clear(); if (this.net) { this.net.onJoined = this.net.onLeft = this.net.onState = this.net.onEvent = this.net.onLink = this.net.onRoster = null; this.convoy = null; }
     for (const k of ["night", "hill", "reflect", "post", "jobs", "race", "convoy", "model", "view", "grass", "forest", "rocks", "water", "tracks", "fall", "markers", "track", "city", "drag", "arena", "play", "spotter", "droneModel", "parts", "recovery", "line2", "sky", "hud"]) if (this[k]) this[k].dispose();
     if (this.scene) this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); });

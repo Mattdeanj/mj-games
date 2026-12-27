@@ -5,6 +5,7 @@ import { GEAR_BY_ID } from "./rigs.js";
 import { buildDash } from "./dash.js";
 import { Shifter } from "./shifter.js";
 import { landing, slideFrom } from "./input.js";
+import { hold, quiet, forget, sweep, anyHeld, full } from "./touch.js";
 
 const $ = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const key = (label, title, kbd) => { const b = $("button", "key"); b.type = "button"; b.innerHTML = "<span></span>" + (kbd ? "<kbd>" + kbd + "</kbd>" : ""); b.firstChild.textContent = label; if (title) b.title = title; return b; };
@@ -56,6 +57,8 @@ export class Hud {
     stats.append(this.time, this.dist);
     this.pause = key("Menu", "Pause", "Esc"); this.pause.classList.add("key-small", "pause"); this.pause.onclick = () => game.togglePause();
     top.append(tb, stats, this.pause); this.top = top; root.append(top);
+    // Full screen, where the browser can do it and the game was not opened from the home screen (which already is)
+    if (full.can() && !full.app()) { const f = this.fullKey = key("\u26F6", "Full screen"); f.classList.add("key-small", "fullk"); f.setAttribute("aria-label", "Full screen"); const show = () => f.setAttribute("aria-pressed", full.on()); f.onclick = () => full.toggle(); this._fullOff = full.watch(show); show(); top.append(f); }
     // --- announcements and hints: one column under the top row, so the two never sit on each other
     const msg = this.msg = $("div", "hud-msg");
     this.banner = $("div", "banner"); this.banner.addEventListener("animationend", () => this.banner.classList.remove("show"));
@@ -131,32 +134,37 @@ export class Hud {
     const steerTo = (e, down) => { const r = pad.getBoundingClientRect(), run = (r.width - knob.offsetWidth) / 2 - 4, lim = game.veh.steerLimit(); const at = (e.clientX - r.left - r.width / 2) / Math.max(1, run); if (down) { landed = landing(at); y0 = e.clientY; } const x = Math.max(-lim, Math.min(lim, slideFrom(at, landed)));
       let y = 0; if (pad.classList.contains("air")) { const runY = Math.max(1, (r.height - knob.offsetHeight) / 2 - 4), u = (y0 - e.clientY) / Math.max(FLY_RUN, runY), a = Math.abs(u); y = a <= FLY_DEAD ? 0 : Math.sign(u) * Math.min(1, (a - FLY_DEAD) / (1 - FLY_DEAD)); if (y < 0 && !pad.classList.contains("flying")) y = 0; game.input.touch.climb = y; y *= runY; }
       game.input.touch.steer = Math.abs(x) < 0.05 ? 0 : x; knob.style.transform = "translate(" + (x * run) + "px," + (-y) + "px)"; };
-    pad.addEventListener("pointerdown", e => { pad.setPointerCapture(e.pointerId); steerTo(e, true); e.preventDefault(); });
-    pad.addEventListener("pointermove", e => { if (pad.hasPointerCapture(e.pointerId)) steerTo(e); });
-    const end = e => { game.input.touch.steer = 0; game.input.touch.climb = 0; knob.style.transform = ""; };
-    pad.addEventListener("pointerup", end); pad.addEventListener("pointercancel", end);
+    // one thumb steers, by its own pointer id (touch.js): another finger brushing the pad and lifting does not centre the wheel
+    const end = () => { game.input.touch.steer = 0; game.input.touch.climb = 0; knob.style.transform = ""; };
+    this.holds = [hold(pad, { down: e => steerTo(e, true), move: e => steerTo(e), up: end })];
     // The brake is on or off. The gas is a real pedal: a touch gives the least throttle, and sliding the thumb
     // forward (up the screen) from where it landed opens it the rest of the way.
     const MIN_GAS = 0.18, TRAVEL = 110;
     // the brake works the same way: a plain press is a firm stop, sliding up brakes harder, and past the top is the handbrake
-    const MIN_BRAKE = 0.4, TRAVEL_B = 70, HAND_AT = 96;
+    const MIN_BRAKE = 0.4, TRAVEL_B = 70, HAND_AT = 96, OFF = 48;
     const pedal = (cls, label, prop) => {
       const b = $("button", "pedal " + cls); b.type = "button"; b.setAttribute("aria-label", label);
       const fill = $("i", "pedal-fill"), cap = $("span", "", label); b.append(fill, cap);
-      let y0 = 0;
-      const set = (v, e) => { game.input.touch[prop] = v; b.classList.toggle("down", v > 0); fill.style.height = (v * 100) + "%"; if (e) e.preventDefault(); };
+      let y0 = 0, away = false;
+      const set = v => { game.input.touch[prop] = v; b.classList.toggle("down", v > 0); fill.style.height = (v * 100) + "%"; };
       const hand = on => { if (prop !== "brake" || game.input.touch.hand === on) return; game.input.touch.hand = on; b.classList.toggle("hand", on); cap.textContent = on ? "E-brake" : label; };
-      const slide = e => { const up = Math.max(0, y0 - e.clientY);
-        if (prop === "gas") return set(Math.min(1, MIN_GAS + up / TRAVEL * (1 - MIN_GAS)), e);
-        hand(up >= HAND_AT || (game.input.touch.hand && up >= HAND_AT - 14)); set(Math.min(1, MIN_BRAKE + up / TRAVEL_B * (1 - MIN_BRAKE)), e); };
-      const lift = e => { hand(false); set(0, e); };
-      b.addEventListener("pointerdown", e => { b.setPointerCapture(e.pointerId); y0 = e.clientY; slide(e); });
-      b.addEventListener("pointermove", e => { if (b.hasPointerCapture(e.pointerId)) slide(e); });
-      b.addEventListener("pointerup", lift); b.addEventListener("pointercancel", lift);
-      b.addEventListener("contextmenu", e => e.preventDefault());
+      // Sliding up the screen is the pedal's travel, so a thumb may run on past the top of the key. One that wanders well off
+      // to the side, or off the bottom, has left the pedal: it lets go, and takes it up again if it comes back onto the key.
+      const slide = e => { const r = b.getBoundingClientRect(), x = e.clientX, y = e.clientY;
+        if (x < r.left - OFF || x > r.right + OFF || y > r.bottom + OFF) { away = true; hand(false); return set(0); }
+        if (away) { if (x < r.left || x > r.right || y > r.bottom) return; away = false; }
+        const up = Math.max(0, y0 - y);
+        if (prop === "gas") return set(Math.min(1, MIN_GAS + up / TRAVEL * (1 - MIN_GAS)));
+        hand(up >= HAND_AT || (game.input.touch.hand && up >= HAND_AT - 14)); set(Math.min(1, MIN_BRAKE + up / TRAVEL_B * (1 - MIN_BRAKE))); };
+      // a pedal follows one finger, by its pointer id: a second finger landing on it takes it over, and a finger lifting
+      // from the other pedal, the steering or the view cannot let this one go or leave it on
+      b._hold = hold(b, { down: e => { away = false; y0 = Math.min(e.clientY, b.getBoundingClientRect().bottom); slide(e); }, move: slide, up: () => { away = false; hand(false); set(0); } });
+      this.holds.push(b._hold);
       return b;
     };
-    const peds = $("div", "pedals"); peds.append(pedal("brake", "Brake", "brake"), pedal("gas", "Gas", "gas"));
+    const peds = $("div", "pedals"), brakeB = pedal("brake", "Brake", "brake"), gasB = pedal("gas", "Gas", "gas"); peds.append(brakeB, gasB);
+    // a thumb that comes down in the gap between the pedals, or just beside one, still gets the nearer pedal
+    quiet(peds); peds.addEventListener("pointerdown", e => { if (e.target !== peds) return; const g = gasB.getBoundingClientRect(), k = brakeB.getBoundingClientRect(); (Math.abs(e.clientX - (g.left + g.right) / 2) <= Math.abs(e.clientX - (k.left + k.right) / 2) ? gasB : brakeB)._hold.press(e); });
     this.touchEls = [pad, peds]; left.append(pad); feet.append(peds);
     // Nitrous has its own small round key at the right, always in reach and outside the gear menu (Matt: "its own
     // dedicated button ... off to the right side and reasonably sized"). The ring around it is the gauge.
@@ -208,6 +216,7 @@ export class Hud {
     this.root.classList.toggle("dash-off", !on); g.settings.hideDash = !on; if (g.app && g.app.persist) g.app.persist();
   }
   frame(dt) {
+    if (anyHeld()) sweep();      // a pedal or the pad that went out of sight under a finger lets go
     // a rig that can fly has a steering pad that also goes up and down; its down half lights once the rig is in the air
     { const G = this.g.gadgets, air = !!(G && G.canFly), fl = air && G.flying; if (this.pad && air !== this._air) { this._air = air; this.pad.classList.toggle("air", air); if (!air) this.g.input.touch.climb = 0; } if (this.pad && fl !== this._fl) { this._fl = fl; this.pad.classList.toggle("flying", fl); } const cut = fl && !!this.g.veh.man.cut; if (this.pad && cut !== this._cut) { this._cut = cut; this.pad.classList.toggle("cut", cut); } }
     if ((this._fitN = (this._fitN || 0) + 1) % 6 === 0) this.fit();
@@ -292,5 +301,5 @@ export class Hud {
     this.banner.innerHTML = ""; this.banner.append($("b", null, title), $("span", null, sub || ""));
     this.banner.classList.remove("show"); void this.banner.offsetWidth; this.banner.classList.add("show");
   }
-  dispose() { if (this.shifter) this.shifter.dispose(); this.root.innerHTML = ""; this.root.hidden = true; this.root.className = ""; }
+  dispose() { if (this.holds) for (const h of this.holds) forget(h); if (this._fullOff) this._fullOff(); if (this.shifter) this.shifter.dispose(); this.root.innerHTML = ""; this.root.hidden = true; this.root.className = ""; }
 }

@@ -86,10 +86,34 @@ node client/games/rig-hero/tests/drive.mjs t34 jeep-wrangler-jl 10400   # one tr
 node client/games/rig-hero/tests/gamepad.mjs            # controllers, with made-up pads: feel, buttons, rig wheel, menus
 node client/games/rig-hero/tests/shot.mjs out.png "?trail=t34&hook=1" 393 852 20 mobile   # browser screenshot
 node client/games/rig-hero/tests/hud-overlap.mjs      # no control on the driving screen sits on another, on any screen ("HUD overlap check passed.")
+node client/games/rig-hero/tests/touch.mjs            # after touching a held control or the page's touch rules: pedals and pad come on and let go, the browser keeps out ("Touch check passed.")
 node client/games/rig-hero/tests/stands-on.mjs        # after touching a road, kerb or pavement mesh: rigs stand on what is drawn, not in it ("Stands-on check passed.")
 node client/games/rig-hero/tests/garage-reset.mjs    # the Garage's Reset to factory key, and a rig change redraws everything at once ("Garage reset check passed.")
 ```
 `?hook=1` exposes `window.__rh` (the app, and `game` while driving).
+
+## Fingers on the glass (owner, 2026-12-27: "sometimes lifting my finger doesn't release the pedal")
+`js/touch.js` holds the rules; `tests/touch.mjs` checks them with real multi-touch on a phone both ways up and a tablet.
+- **Held controls** (the pedals, the steering pad) are made with `hold(el, { down, move, up })`. Each follows one finger by
+  its pointer id, with the pointer captured. It is let go by that finger's `pointerup`, `pointercancel` or
+  `lostpointercapture`, by the same events seen anywhere on the page, by the last finger leaving the screen, by `blur`,
+  `pagehide` and a hidden page, by a pause or a sheet opening (`releaseAll`), and by the control going out of sight
+  (`sweep`, each frame while something is held). A new finger on a control takes it over, so a finger the browser never
+  reported as lifted cannot leave a pedal dead: coming on matters as much as letting go.
+- The gas is still a pedal with travel: sliding up the screen, on past the top of the key, adds throttle. So "slid off the
+  button" lets go only when the thumb is 48 px off the side or the bottom, and takes up again when it comes back.
+  A touch in the gap between the pedals goes to the nearer one.
+- A new held control must use `hold`; a key that is only tapped stays a plain `onclick`.
+- **The browser keeps out**: `guard()` (called once by the app) refuses page drags outside a list that really scrolls,
+  pinch and double-tap zoom (the second quick tap is handed to the key as a click, so fast taps are not lost), the
+  long-press menu, selection and image drags. The style sheet asks for the same (`touch-action: none` on the view and the
+  whole HUD, `overscroll-behavior: none` on html and body, no selection or callout) and the viewport tag does not scale.
+  The menus and sheets still scroll (`touch-action: pan-y`, `overscroll-behavior: contain`).
+- **Full screen**: `full` in `js/touch.js`. The key in the HUD's top row and the Settings row show only where the browser
+  has the Fullscreen API and the game was not opened from the home screen. Safari on an iPhone has no such API for a page:
+  there Settings says how to add the game to the home screen, where `manifest.webmanifest` (`display: fullscreen`) and the
+  `apple-mobile-web-app-capable` tag open it with no browser bars.
+- Not checked on a real iPhone or iPad: the checks run in headless Chrome with a touch screen emulated.
 
 ## Standing on what is drawn (owner, 2026-12-26: "cars are falling through the ground slightly on some of the maps")
 Some surfaces are drawn above the ground the rig drives on, on purpose: a paved track's road is laid 7 cm over the
