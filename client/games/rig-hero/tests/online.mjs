@@ -33,7 +33,9 @@ else { hs = http.createServer(); io = new Server(hs); attachRigRooms(io.of("/rig
 await new Promise(r => hs.listen(0, "127.0.0.1", r));
 server = "http://127.0.0.1:" + hs.address().port + (process.env.FN ? "/api/rig" : "");
 
-const b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
+// AT=https://host: drive against a room server that is already running (the live one on Render).
+if (process.env.AT) server = process.env.AT;
+const b = await chromium.launch({ ...(process.env.AT && process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY, bypass: "127.0.0.1,localhost" } } : {}), args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 const errs = [];
 async function driver(name, rig, query) {
   const ctx = await b.newContext({ viewport: { width: VW, height: VH }, deviceScaleFactor: 1 });
