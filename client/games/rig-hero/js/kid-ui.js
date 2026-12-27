@@ -1,5 +1,5 @@
 // Kid controls on the screen (the driving help itself is js/kid.js). Everything the driving screen normally shows is put away.
-// What is left: the left and right half of the screen steer, one big Go button, a horn, and a small Menu key for the grown-up.
+// What is left: the left and right half of the screen steer, one big Go button, a horn, a Fly button on a rig that can fly, and a small Menu key for the grown-up.
 // Steering can be by tilting the phone or tablet instead (Settings, "Kid steering"); touching a side still works then.
 import { hold, forget, onRelease } from "./touch.js";
 import { KidHelp } from "./kid.js";
@@ -33,9 +33,9 @@ export class Kid {
   constructor(game) {
     const g = this.g = game, w = g.world, v = g.veh, play = g.play, all = [];
     this.wait = WAIT; this.last = -99; this.here = 0;
-    // whatever a grown-up left running is put back: the shifter, trail control, a winch line, a strap, flying
+    // whatever a grown-up left running is put back: the shifter, trail control, turn assist, a winch line, a strap
     if (g.hud.shifter) g.hud.shifter.set(false, true); v.crawl = false; v.winch = null; g.aim = false; if (g.convoy && g.convoy.strap) g.convoy.unstrap(true);
-    if (g.gadgets && g.gadgets.flying) g.gadgets.use("fly"); v.aidMode = 0;
+    v.aidMode = 0; v.turnAssist = false; this.up = false;
     // what is in the way: race rivals, the convoy rig, friends, a city's cars
     const others = () => { all.length = 0; if (g.race && g.race.cars) all.push(...g.race.cars); if (g.net) { for (const r of g.remotes.values()) if (r && r.seen) all.push(r); } else if (g.convoy && g.convoy.veh) all.push(g.convoy); const T = g.city && g.city.traffic; if (T) all.push(...T.along(this.help.w)); return all; };
     const R = g.rig.w * 0.55 + 0.3, solid = play ? (x, z) => (play.blocked && play.blocked(x, z, R)) || (play.solid || []).some(q => Math.hypot(q[0] - x, q[1] - z) < R + q[2]) : g.arena ? (x, z) => g.arena.out(x, z) > -2.5 : null;
@@ -56,9 +56,14 @@ export class Kid {
     horn.setAttribute("aria-label", "Horn"); go.setAttribute("aria-label", "Go faster");
     horn.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 19h9l17-9v28l-17-9H6z"/><path class="w" d="M37 17c3 4 3 10 0 14M41 12c6 7 6 17 0 24"/></svg>';
     press(horn, () => this.horn(true), () => this.horn(false)); press(go, () => { t.gas = 1; }, () => { t.gas = 0; });
-    row.append(horn, go); pad.append(row);
+    row.append(horn, go);
+    if (g.gadgets && g.gadgets.canFly) {      // held: up it goes. Let go: it floats down (KidHelp.fly)
+      const fly = el("button", "kid-btn kid-fly"); fly.type = "button"; fly.setAttribute("aria-label", "Fly up"); fly.innerHTML = '<svg viewBox="0 0 48 30" aria-hidden="true"><path d="M7 26 24 7l17 19"/></svg><span>Fly</span>';
+      press(fly, () => { this.up = true; }, () => { this.up = false; }); row.append(fly); row.classList.add("three");
+    }
+    pad.append(row);
     const menu = el("button", "key key-small kid-menu", "Menu"); menu.type = "button"; menu.onclick = () => g.togglePause(); pad.append(menu);
-    this._off = onRelease(() => { sides.length = 0; this.horn(false); });
+    this._off = onRelease(() => { sides.length = 0; this.up = false; this.horn(false); });
     root.append(pad); root.classList.add("is-kid");
     if (g.settings.kidSteer === "tilt" && tilt.can() && !tilt._on) { this._ask = () => { tilt.ask(); }; addEventListener("click", this._ask, { once: true }); if (!DeviceOrientationEvent.requestPermission) tilt.ask(); }      // the permission is for one visit: ask again at the first tap
   }
@@ -72,6 +77,16 @@ export class Kid {
     // the brake only stops it (it never backs up under a child), and what is the handbrake otherwise (Space, a pad's lower button) is Go
     g.input.reverse = false; g.input.holdBrake = 0; if (inp.handbrake || inp.reverse) inp = Object.assign({}, inp, { drive: inp.handbrake ? 1 : 0, brake: inp.handbrake ? 0 : 1, handbrake: false, reverse: false });
     if (this.wait > 0) { this.wait -= dt; return Object.assign({}, inp, { drive: 0, brake: 1, reverse: false, climb: 0 }); }
+    // flying: the button, or up on a controller's stick or the keys. Not from a start line, and not off its side
+    const G = g.gadgets, up = this.up || inp.climb > 0.6;
+    if (G && G.canFly) {
+      if (up && !v.man && v.upY > 0.6 && !(g.race && g.race.holding) && !(v.stalled > 0)) { if ((this.upT = (this.upT || 0) + dt) > (this.up ? 0 : 0.25)) { G.set("fly", false); G.use("fly"); } } else this.upT = 0;
+      if (v.man && v.man.hover) {
+        const out = H.fly(dt, inp, up); if (H.land) G.use("fly");
+        if (H.why) { this._lift(H.why); return Object.assign({}, out, { drive: 0, brake: 1, steer: 0, climb: 0 }); }
+        return out;
+      }
+    }
     const held = !!(g.race && g.race.holding) || !!v.man || v.stalled > 0;
     const out = H.step(dt, inp, held); out.climb = 0;
     if (H.why) { this._lift(H.why); return Object.assign({}, out, { drive: 0, brake: 1, steer: 0, reverse: false }); }
@@ -80,7 +95,7 @@ export class Kid {
   }
   // Set down again. Stuck, or over twice in one place: past it. Never a cost, never a question.
   _lift(why) {
-    const g = this.g, H = this.help, w = g.world, v = g.veh; g.resets++;
+    const g = this.g, H = this.help, w = g.world, v = g.veh; g.resets++; if (v.man) { v.man = null; g.gadgets.set("fly", false); }
     if (g.arena) g.arena.upright();
     else if (g.play) {
       const P = g.play, wet = w.waterDepth(v.p[0], v.p[2], w.height(v.p[0], v.p[2])) > 0.8;

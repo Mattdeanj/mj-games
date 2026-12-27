@@ -1,6 +1,7 @@
 // node tests/kid-ui.mjs [filter]
 // Kid controls in the browser: the switch in Settings, what is left on the screen (and that nothing sits on anything else or
 // hangs off it), real touches on it, and the rig driving itself, coming back from a flip and getting past a wall it is stuck on,
+// flying a rig with thrusters,
 // on a trail, a road, a city, the places with no trail, and in a race. SHOTS=dir saves pictures.
 import assert from "node:assert/strict";
 import { serve } from "./serve.mjs";
@@ -38,21 +39,55 @@ for (const [view, W, H] of [["phone", 393, 852], ["phone-short", 393, 660], ["ph
   const page = await open("?trail=t34&rig=jeep-wrangler-jl&gear=winch,nitrous,thrusters&convoy=ford-bronco", W, H);
   const seen = await page.evaluate(() => { const g = window.__rh.game; g.tick(1 / 30); g.hud.say("hello"); const out = []; for (const e of g.hud.root.querySelectorAll("button, .panel, .hint, .steer")) { const r = e.getBoundingClientRect(); if (r.width > 1 && getComputedStyle(e).visibility !== "hidden") out.push({ n: e.className, x0: r.left, y0: r.top, x1: r.right, y1: r.bottom }); }
     for (const e of g.hud.root.querySelectorAll(".kid-side svg")) { const r = e.getBoundingClientRect(); out.push({ n: "arrow", x0: r.left, y0: r.top, x1: r.right, y1: r.bottom }); } return out; });
-  assert.equal(seen.length, 5, "only Go, the horn, Menu and two arrows: " + seen.map(b => b.n)); for (const a of seen) { assert.ok(a.x0 >= 0 && a.y0 >= 0 && a.x1 <= W && a.y1 <= H, a.n + " is on the screen"); for (const b of seen) if (a !== b) assert.ok(a.x1 <= b.x0 || b.x1 <= a.x0 || a.y1 <= b.y0 || b.y1 <= a.y0, a.n + " and " + b.n + " overlap"); }
+  assert.equal(seen.length, 6, "only Go, the horn, Fly, Menu and two arrows: " + seen.map(b => b.n)); for (const a of seen) { assert.ok(a.x0 >= 0 && a.y0 >= 0 && a.x1 <= W && a.y1 <= H, a.n + " is on the screen"); for (const b of seen) if (a !== b) assert.ok(a.x1 <= b.x0 || b.x1 <= a.x0 || a.y1 <= b.y0 || b.y1 <= a.y0, a.n + " and " + b.n + " overlap"); }
   // real fingers: a side steers, both together the newest wins, Go adds gas, everything lets go
   const cdp = await page.context().newCDPSession(page), T = (type, pts) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: pts.map(([x, y, id]) => ({ x, y, id })) }), t = () => page.evaluate(() => { const t = window.__rh.game.input.touch; return [t.steer, t.gas]; });
   const c = n => { const b = seen.find(q => q.n.includes(n)); return [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2]; }, L = [W * 0.2, H * 0.3, 1], R = [W * 0.8, H * 0.3, 2], GO = [...c("kid-go"), 3];
   await T("touchStart", [L]); assert.deepEqual(await t(), [-1, 0]); await T("touchStart", [L, R]); assert.deepEqual(await t(), [1, 0]); await T("touchEnd", [R]); await page.waitForTimeout(50); assert.equal((await t())[0], -1, "the other finger still steers"); await T("touchEnd", []);
   await T("touchStart", [GO]); assert.deepEqual(await t(), [0, 1], "Go does not steer"); await T("touchStart", [GO, R]); assert.deepEqual(await t(), [1, 1]); await T("touchCancel", []); await page.waitForTimeout(50); assert.deepEqual(await t(), [0, 0], "all let go");
   if (SHOTS) { await drive(page, 14); await page.evaluate(() => { const g = window.__rh.game; for (let i = 0; i < 30; i++) g.view.update(g.veh.p[0], g.veh.p[2], 8, g.q); g.render(); }); await page.screenshot({ path: SHOTS + "/" + view + ".png" }); }
+  { const go = seen.find(b => b.n.includes("kid-go")), k = (go.y1 - go.y0) / Math.min(W, H); assert.ok(k < (H < 500 ? 0.2 : 0.28), "Go is not too big: " + k.toFixed(2)); }
   // Menu opens the pause sheet, and turning it off there brings the ordinary screen back
   await page.tap(".kid-menu"); assert.equal(await page.evaluate(() => window.__rh.game.paused), true); await page.locator('[data-set="kid"]').getByText("Off", { exact: true }).tap(); await page.getByText("Resume", { exact: true }).tap();
   const back = await page.evaluate(() => { const g = window.__rh.game; return { kid: !!g.kid, cls: g.hud.root.className, gas: !!document.querySelector(".pedal.gas").getClientRects().length, left: document.querySelectorAll(".kidpad").length }; });
   assert.ok(!back.kid && back.gas && !back.left && !back.cls.includes("is-kid"), JSON.stringify(back)); await drive(page, 1); assert.equal(await page.evaluate(() => window.__rh.game.inp.drive), 0, "it no longer drives itself");
   assert.deepEqual(page.errs, []); await page.context().close();
 });
+// a real finger on Fly: up, held level by Go, down by itself on the trail and away again; a rig that cannot fly has no such button
+for (const rig of ["tesla-roadster", "ford-f150-raptor-r&gear=thrusters", "delorean", "tumbler&gear=thrusters"]) await run("fly " + rig.split("&")[0], async () => {
+  const page = await open("?trail=t34&rig=" + rig, 852, 393); await drive(page, 6); const cdp = await page.context().newCDPSession(page), T = (type, pts) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: pts });
+  const st = () => page.evaluate(() => { const g = window.__rh.game, v = g.veh; return { up: v.upY, alt: v.p[1] - v.cgH - g.world.ground(v.p[0], v.p[2]), fly: !!(v.man && v.man.hover), lifts: g.resets, off: g.offRoad, s: g.s }; }), a = await st();
+  const b = await page.locator(".kid-fly").boundingBox(); await T("touchStart", [{ x: b.x + b.width / 2, y: b.y + b.height / 2, id: 1 }]); await drive(page, 4); let r = await st(); assert.ok(r.fly && r.alt > 12 && r.up > 0.9, "up: " + JSON.stringify(r));
+  if (SHOTS) { await page.evaluate(() => { const g = window.__rh.game; for (let i = 0; i < 30; i++) g.view.update(g.veh.p[0], g.veh.p[2], 8, g.q); g.render(); }); await page.screenshot({ path: SHOTS + "/fly-" + rig.split("&")[0] + ".png" }); }
+  await T("touchEnd", []); const h = r.alt; await drive(page, 6, 0, 1); r = await st(); assert.ok(r.fly && r.alt > h - 9, "level with Go held: " + JSON.stringify(r)); const w = await drive(page, 5, 1, 1); assert.ok(w.off < 45, "steered in the air: " + w.off);
+  let t = 0; do { await drive(page, 3); t += 3; r = await st(); } while (r.fly && t < 75); await drive(page, 2); const c = await st(), e = await drive(page, 8); assert.ok(!r.fly && c.off < 5 && c.up > 0.8 && e.far > 8, "down on the trail and away: " + JSON.stringify([t, r, c, e])); assert.equal(c.lifts, a.lifts, "nobody had to put it back");
+  assert.deepEqual(page.errs, []); await page.context().close();
+});
+// flying where there are walls, cars, ramps, no trail, or rivals
+for (const [name, q] of [["slc", "k20"], ["boston", "k21"], ["playground", "p1"], ["town", "k30"], ["arena", "k4"], ["circuit", "k5"], ["strip", "k3"], ["race", "t34&mode=race"]]) await run("over " + name, async () => {
+  const page = await open("?trail=" + q + "&rig=tesla-roadster", 852, 393); await drive(page, 10); const fly = on => page.evaluate(on => { window.__rh.game.kid.up = on; }, on), air = () => page.evaluate(() => { const g = window.__rh.game, v = g.veh; return { fly: !!v.man, alt: v.p[1] - v.cgH - g.world.ground(v.p[0], v.p[2]), lifts: g.resets }; });
+  await fly(true); await drive(page, 0.3); await fly(false); let t = 0, r; const n = (await air()).lifts; do { await drive(page, 3, t < 6 ? 1 : 0); t += 3; r = await air(); } while (r.fly && t < 75); const low = t;
+  await drive(page, 3); await fly(true); await drive(page, 4, 1, 1); r = await air(); const up = r.alt; assert.ok(r.fly && up > 8, name + " goes up: " + JSON.stringify(r)); await fly(false); await drive(page, 8, -1, 1); t = 0; do { await drive(page, 3); t += 3; r = await air(); } while (r.fly && t < 90);
+  const e = await drive(page, 14); console.log("     " + name + ": a tap, down in " + low + " s; up " + up.toFixed(0) + " m, down in " + t + " s, set down " + (r.lifts - n) + " times, then drove " + e.far.toFixed(0) + " m");
+  assert.ok(!r.fly && e.far > 10 && e.up > 0.6 && r.lifts - n < 2, name + ": down and away: " + JSON.stringify([r, e])); assert.deepEqual(page.errs, []); await page.context().close();
+});
+// Kid controls switched off in the air: it goes on as an ordinary flight, up, held, and down to land; and switched on in the air, it brings the rig home
+await run("fly handover", async () => {
+  const page = await open("?trail=t34&rig=tesla-roadster", 852, 393); await drive(page, 6); await page.evaluate(() => { window.__rh.game.kid.up = true; }); await drive(page, 4);
+  const air = () => page.evaluate(() => { const g = window.__rh.game, v = g.veh; return { kid: !!g.kid, fly: !!(v.man && v.man.hover), alt: v.p[1] - v.cgH - g.world.ground(v.p[0], v.p[2]), pressed: g.gadgets.on.fly, up: v.upY, lifts: g.resets }; }), stick = (c, secs) => page.evaluate(async ([c, secs]) => { const g = window.__rh.game; for (let i = 0; i < secs * 30; i++) { g.input.touch.climb = c; g.tick(1 / 30); } g.input.touch.climb = 0; }, [c, secs]);
+  await page.evaluate(() => window.__rh.game.setKid(false)); let r = await air(); const h = r.alt; assert.ok(!r.kid && r.fly && r.pressed, JSON.stringify(r));
+  await page.evaluate(() => { const g = window.__rh.game; g.veh.v[0] = g.veh.v[2] = 0; }); await stick(0, 4); r = await air(); assert.ok(r.fly && r.alt > h - 3, "it stays up by itself, as flying does: " + JSON.stringify([h, r])); await stick(1, 2); const a = await air(); assert.ok(a.alt > r.alt + 8, "climbs on the pad"); await stick(-0.7, 25); r = await air(); assert.ok(!r.fly && r.alt < 1.5 && r.up > 0.7, "and lands on it: " + JSON.stringify(r));
+  await page.evaluate(() => window.__rh.game.gadgets.use("fly")); await stick(1, 4); await page.evaluate(() => window.__rh.game.setKid(true)); r = await air(); assert.ok(r.kid && r.fly && r.alt > 12, JSON.stringify(r));
+  let t = 0; do { await drive(page, 3); t += 3; r = await air(); } while (r.fly && t < 75); assert.ok(!r.fly, "brought down"); r = await drive(page, 10); assert.ok(r.off < 5 && r.far > 10, JSON.stringify(r)); assert.deepEqual(page.errs, []); await page.context().close();
+});
+// held where it is in the air, by something: put back on the trail
+await run("fly stuck", async () => {
+  const page = await open("?trail=t34&rig=tesla-roadster", 852, 393); await drive(page, 6); await page.evaluate(() => { window.__rh.game.kid.up = true; }); await drive(page, 2); await page.evaluate(() => { window.__rh.game.kid.up = false; });
+  const r = await page.evaluate(() => { const g = window.__rh.game, v = g.veh, p = [...v.p], n = g.resets; let t = 0; for (; t < 30 && g.resets === n; t += 1 / 30) { g.tick(1 / 30); if (g.resets === n) { for (const i of [0, 1, 2]) { v.p[i] = p[i]; v.v[i] = 0; } } } return { t, fly: !!v.man, on: g.gadgets.on.fly }; }); assert.ok(r.t > 10 && r.t < 18 && !r.fly && !r.on, JSON.stringify(r));
+  const e = await drive(page, 10); assert.ok(e.far > 10 && e.off < 4, JSON.stringify(e)); assert.deepEqual(page.errs, []); await page.context().close();
+});
 await run("trail", async () => {
-  const page = await open("?trail=t34&rig=jeep-wrangler-jl", 393, 852); let r = await drive(page, 14); assert.ok(r.s > 40 && r.top > 8 && r.top < 13, "hands off it goes along at 10 mph: " + JSON.stringify(r));
+  const page = await open("?trail=t34&rig=jeep-wrangler-jl", 393, 852); let r = await drive(page, 14); assert.ok(r.s > 40 && r.top > 8 && r.top < 13, "hands off it goes along at 10 mph: " + JSON.stringify(r)); assert.equal(await page.locator(".kid-fly").count(), 0, "no Fly button on a rig that cannot");
   r = await drive(page, 10, 0, 1); assert.ok(r.top > 11 && r.top < 30, "Go is quicker: " + r.top); r = await drive(page, 12, 1); assert.ok(r.off < 4.5 && r.far > 15, "held hard over it stays on the trail: " + JSON.stringify(r));
   // on its roof: stood up again by itself, no time added, and away
   const clock = await page.evaluate(() => { const g = window.__rh.game, v = g.veh, [x, y, z, w] = v.q; v.q = [y, -x, w, -z]; v._basis(); v.p[1] += 1.2; return g.penalty; });
