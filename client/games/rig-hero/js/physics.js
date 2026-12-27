@@ -617,8 +617,13 @@ export class Vehicle {
       let Fi = (vIdle - along) * this.mass * (tcLow ? 1.6 + EB_GAIN * Math.min(1, down * 4) : 1.6) - gearDir * this.mass * G * ff;
       // Held in a turn, it leaves the tyres some grip to turn with. In low range the engine alone could use all of it: down a
       // steep hairpin, with the pedal dabbed, the front tyres slid straight on at full lock.
-      let lim = 0; for (const wh of W) if (wh.contact) lim += wh.mu * wh.N;
-      const hold = most + (Math.min(most, Math.max(this.mass * G * ff * 1.1, lim * (1 - EB_TURN))) - most) * this.held;
+      let lim = 0, least = Infinity; for (const wh of W) { if (wh.contact) lim += wh.mu * wh.N; least = Math.min(least, wh.contact ? wh.N : 0); }
+      // From a jog that goes for any turn of the wheel, at once: let off the gas at 8 mph in low range down a hill and the engine
+      // took every bit of grip the tyres had, so for a second and a half the rig went straight on, whatever the wheel did.
+      // Only down a hill and with all four wheels pressed down: with one light, on an obstacle, the engine keeps its whole hold.
+      const turn = Math.max(0, Math.min(1, (Math.abs(this.steerIn) - EB_WHEEL[0]) / EB_WHEEL[1])) * Math.max(0, Math.min(1, (Math.abs(fwd) - EB_JOG[0]) / EB_JOG[1])) * Math.max(0, Math.min(1, (down - EB_DOWN[0]) / EB_DOWN[1]))
+        * Math.max(0, Math.min(1, (least * 4 / (this.mass * G) - EB_FIRM[0]) / EB_FIRM[1]));
+      const hold = most + (Math.min(most, Math.max(this.mass * G * ff * 1.1, lim * (1 - EB_TURN))) - most) * Math.max(this.held, turn);
       if (gearDir > 0) Fi = Math.max(-hold, Math.min(creep, Fi)); else Fi = Math.max(-creep, Math.min(hold, Fi));
       if (thr < 0.02) Fd = Fi; else if (Fi * dir > Math.abs(Fd)) Fd = Fi;
     }
@@ -1277,6 +1282,7 @@ const TYRE_SOAK = 0.025, TYRE_TAU = 0.04;   // the carcass at speed: how much qu
 const STOP_BACK = 0.4, STOP_BACK_AT = 0.6;   // share of its force the bump stop gives back on the way out, at speed and once the wheel is leaving it this fast (m/s); crawling it gives it all back
 const EB_MIN = 0.03, EB_REV = 4.2, EB_MAX = 0.2, EB_EV = 0.16;   // feet-off engine braking in high range, in g: the least, what the revs add (times revs squared over speed), the most, and an electric rig's regeneration
 const EB_TURN = 0.5;                      // share of the tyres' grip engine braking leaves free at full steering lock
+const EB_WHEEL = [0.1, 0.4], EB_JOG = [1.6, 0.6], EB_DOWN = [0.1, 0.08], EB_FIRM = [0.4, 0.2];   // ... and what it takes to count before the turn is held, each from, over how much more: the wheel's angle, the speed (m/s), the slope, the lightest wheel's load (share of an even one)
 const EB_LOW = 0.9, EB_HIGH = 0.55, EB_GAIN = 2.4;   // engine braking down a hill: the share of the slope's pull it cancels in low and in high range, and the extra hold on speed in low range
 const ABS_FROM = 1.2;                   // anti-lock brakes are fully in by this wheel speed, m/s
 const HOLD_SLOW = [0.4, 1.2];            // the brake's heading hold fades in between these speeds (m/s) below the other aids

@@ -3964,3 +3964,28 @@ The three steepest 30 m descents of each of the 23 trails, eight rigs, nine seco
 What is left is a natural 3 m ledge on t17 at 2,248 m and a switchback on t9 at 11,416 m taken too fast. Other places where the driven line leans over 25 degrees for a metre or two (t36, t37, t8, t3, t38) are boulders, left as they are.
 
 Checks: 30 (the usual, plus shelves, convoy and obstacles on t9), and `tests/wheels-ground.mjs` has the Willys and the Jimny rolling down 24 degrees (the Willys reached 32 mph before, 6 now).
+
+## Steering down a hill in low range (`EB_*` in `js/physics.js`; hourly run 71, 2026-12-27)
+
+A computer driver took four rigs down every trail end to end. The widest, the F-150 Raptor R, left the plain road 43 times in over 200 km, 32 of them on Black Bear Pass (t9), at 7 mph with the wheel at full lock.
+Off the gas in low range, engine braking could use every bit of the tires' grip, and it left some to steer with only once a turn had been held for a while. Down a hill the rig went straight on until then.
+
+Now a turned wheel gets its share at once. It counts above a jog (`EB_JOG`, 3.6 to 5 mph), down a slope (`EB_DOWN`) and while all four wheels are pressed down (`EB_FIRM`).
+
+| Off the plain road, t9 from 5 km to the end | before | after |
+| --- | --- | --- |
+| Wrangler at 12 mph | 23 | 13 |
+| Wrangler at 7 mph | 61 | 19 |
+| F-150 Raptor R at 7 mph | 62 | 18 |
+| Jimny at 7 mph | 14 | 9 |
+
+| Full lock for 2.5 s from 8 mph, 4L, off the gas, gravel: degrees turned | 8 degree slope | 12 | 14 | 16 |
+| --- | --- | --- | --- | --- |
+| Wrangler | 21 to 23 | 9 to 20 | -1 to 18 | -8 to 14 |
+| F-150 Raptor R | 17 to 19 | 9 to 20 | 2 to 20 | -2 to 20 |
+
+The first version had no slope or wheel load condition. It turned better still (31 degrees on 16) but moved seven obstacle ratings. Only above 5 mph kept the ratings and lost the gain (54 off, not 19).
+**Hell's Gate (t34) is close to a coin flip** for a locked Wrangler on 35s: over 28 starting lines it got through 15 times before and 14 after, so its rating of 3 rests on which three lines the test takes. Left as it is.
+
+Checks: obstacles on all 23 trails (every grade holds), track, road-grip, mechanics, all-trails t34, race, stock, tuning, release, playground, smooth-road, terrain-modes, hairpins, gears, reverse, jumps, recovery-jobs, arena, city-race,
+city-convoy, convoy, fly, brake-line, syntax, types, and a new line in `tests/wheels-ground.mjs` (full lock down 14 degrees).
