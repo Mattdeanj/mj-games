@@ -3838,3 +3838,21 @@ Lower still (4 to 5.5 m/s: 80), sooner (84 to 104) or harder braking with it (73
 limit gives at that speed. So the trail line idea is closed.
 
 Checks: `tests/obstacles.mjs` on all 23 trails (every rating holds), the usual 24, and `tests/track.mjs wide` has four rigs on gravel (12 m at most).
+
+## Less gas for a turned wheel on dirt (`LOOSE_GAS` in `js/physics.js`; hourly run 64, 2026-12-27)
+
+After run 63 the same test driver was followed again at 18 mph. Most of what is left starts one way: a metre off the middle, where the ground beside a narrow trail falls away at 20 to 35%, wheel hard uphill, foot in, and the rig slides sideways down it.
+
+Tried, no better: keeping run 63's help on through that slide (91, 87 and 100 against 84). Then the driver's own keys: Trail pressure 75, sway bar off 74, and Rock mode with Trail pressure 44, 59 and 47 in three rounds where Auto had 75, 75 and 74.
+Of Rock mode's four parts it is the pedal: its softer gas alone gave 52, its extra grip 74, its stronger wheel braking 85. Tires that are pulling have that much less to steer with.
+
+So, whatever the mode: off pavement, aids On, the engine gives up to 35% less as the wheel goes from 20% over to 60% over, fading in from 11 to 15 mph like run 63's help. Straight ahead nothing changes, nor below 11 mph, where obstacles are taken. Taking 60% was mixed (49 aired down, 81 at street pressure). Rivals drive without it.
+
+| off, spun or rolled at about 18 mph | before | after | mph |
+| --- | --- | --- | --- |
+| t10 t38 t39 t9 t31 t33 t24 t8, Wrangler, 4Runner, F-150 Raptor R, Quattro | 84 | 62 | 18.0, 17.8 |
+| fifteen other trails, 4Runner, Bronco, Lexus GX | 52 | 36 | 17.5, 17.6 |
+
+A round moves by about 10 on its own, so read these as a quarter to a third fewer. The cost: a climb taken above 11 mph with the wheel turned has less pull.
+
+Checks: `tests/obstacles.mjs` on all 23 trails and the usual 24.
