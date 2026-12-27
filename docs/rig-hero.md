@@ -3787,8 +3787,10 @@ or a design from anywhere else.
 ## Reset to factory, and changing rig in the Garage (owner, 2026-12-26)
 - **Reset to factory** heads the mods panel (`drawFit` in `App.garage`). The first tap turns the row into a question with
   Reset and Keep; Reset deletes `save.fit[rig.id]`, so tires, lift, gears, suspension, engine, upgrades, induction and
-  tire type all go back to stock on that rig only. Gear cards are shared by every rig and are left alone, and so is the
-  Stock capability switch. The row counts the mods on the rig, and the key is greyed out when there are none.
+  tire type all go back to stock on that rig only, and every gear card comes off (owner: "take off all the gear cards
+  if you click reset"; `save.gear` is one list shared by every rig, so they are off for all of them). Gear a rig comes
+  with stays, and so does the Stock capability switch. The row counts the mods and cards, and the key is greyed out
+  when there are none.
 - The owner saw the old rig stay in the live picture after picking another. `GarageView.show` kept the model in view
   until the next one was built, which is right for a mod on the same rig and wrong for another rig. Now a different rig
   drops the old model in the same call and the new rig's print shows until its model is ready. Picking a rig also
