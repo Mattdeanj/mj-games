@@ -56,7 +56,7 @@ export async function truck(id, spec) {
     }
     return x;
   }
-  const NF = 12,
+  const NF = B.flankSteps ?? 12,
     NC = B.cornerSteps ?? 5,
     NT = B.crownSteps ?? 9;
   // The sheet and anything printed on it must sample the same cross-section.
@@ -100,11 +100,12 @@ export async function truck(id, spec) {
     return [...set].filter((s) => s >= s0 - 1e-6 && s <= s1 + 1e-6).sort((a, b) => a - b);
   }
   function drawBody() {
-    const st = stations(B.s0, B.s1);
+    const st = stations(B.s0, B.s1, B.step);
     const rows = st.map((s) => section(s).map(([x, y]) => [x, y, zs(s)]));
-    S.sheet(B.mat || M.paint, rows, { two: true });
+    S.sheet(M[spec.panelMat] || B.mat || M.paint, rows, { two: true });
     // close the ends
     for (const [s, dir] of [[B.s0, -1], [B.s1, 1]]) {
+      if (dir < 0 && spec.openNose) continue;
       const pts = section(s),
         c = [0, (pts[0][1] + pts[pts.length - 1][1]) / 2];
       const tri = [];
@@ -288,7 +289,7 @@ export async function truck(id, spec) {
       });
       S.sheet(m, rows, { from: [0, belt(a0), zs((a0 + b1) / 2)] });
     };
-    pane(M.glass, a0 + gi * 2, belt(a0) - 0.01, a1 + gi * 2, rail(a1) + 0.01, cab.bow);
+    if (cab.screen !== false) pane(M.glass, a0 + gi * 2, belt(a0) - 0.01, a1 + gi * 2, rail(a1) + 0.01, cab.bow);      // screen: false: the rig file draws its own (a living truck's eyes)
     if (cab.back !== false) pane(cab.backGlass || M.privacy, b1 - gi * 2, belt(b1) - 0.01, b0 - gi * 2, rail(b0) + 0.01, -(cab.backBow ?? 0.02));
     const pv = cab.privacy ?? 1e9;
     for (const [m, sA, sB] of cab.sideGlass || [[M.glass, a0, min(pv, b1)], [M.privacy, pv, b1]]) {

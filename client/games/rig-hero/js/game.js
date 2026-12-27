@@ -21,6 +21,7 @@ import { leanHud } from "./hud-lean.js";
 import { Grime } from "./grime.js";
 import { Gadgets } from "./gadgets.js";
 import { Alive } from "./alive.js";
+import { Wrecker } from "./wrecker.js";
 import { Post } from "./post.js";
 import { Night } from "./night.js";
 const CALM = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;   // no rebound in the body nod
@@ -173,6 +174,7 @@ export class Game {
     if (meta.free) { this.play = new Playground(this); rubberOn(this.play.road, this.tracks); }      // a place to roam: no trail end, its own keys (js/playground.js)
     if (this.rig.bond || this.rig.jet || this.rig.rocket || this.rig.time || this.gear.has("thrusters")) this.gadgets = new Gadgets(this);
     if (this.rig.alive) this.alive = new Alive(this.model, veh, this.rig);        // the living race car's eyes and mouth
+    if (this.rig.wrecker) this.wrecker = new Wrecker(this.model, veh, this.rig);  // the tow truck's hook, winch drum and beacons
     if (this.net) this._online();
     this.par = meta.length / Math.max(1.6, 4.4 - 0.24 * meta.difficulty);
     // bring the ground in round the trailhead before the first frame
@@ -999,7 +1001,7 @@ export class Game {
     const dt = Math.min(0.1, (performance.now() - (this._lr || performance.now())) / 1000 || 0.016); this._lr = performance.now();
     const v = this.veh;
     this.app.fit();
-    this.model.sync(this.inp); this._nod(dt); this._jet(dt); this._nos(dt); this._wreck(dt); if (this.gadgets && this.gadgets.post) this.gadgets.post(dt);
+    this.model.sync(this.inp); if (this.wrecker) this.wrecker.update(dt, CALM); this._nod(dt); this._jet(dt); this._nos(dt); this._wreck(dt); if (this.gadgets && this.gadgets.post) this.gadgets.post(dt);
     for (const c of this.net ? this.remotes.values() : this.convoy ? [this.convoy] : []) { if (!c) continue; c.sync(); if (c.grime) c.grime.update(dt, this.rain); }
     this.grime.update(dt, this.rain); if (this.race) this.race.sync(dt);
     this._camera(this.app.hooks && this.app.hooks.dt || dt);
@@ -1046,7 +1048,7 @@ export class Game {
     if (this.pace) this.pace.dispose();
     if (this.map) this.map.dispose();
     if (this.raceday) this.raceday.dispose();
-    this.running = false; if (this.gadgets) this.gadgets.dispose(); if (this.alive) this.alive.dispose();
+    this.running = false; if (this.gadgets) this.gadgets.dispose(); if (this.alive) this.alive.dispose(); if (this.wrecker) this.wrecker.dispose();
     const c = this.app.canvas; c.removeEventListener("pointerdown", this._pd); c.removeEventListener("pointermove", this._pm); c.removeEventListener("pointerup", this._pu); c.removeEventListener("pointercancel", this._pu); c.removeEventListener("wheel", this._wh);
     this.gone = true; for (const r of this.remotes.values()) if (r) r.dispose(); this.remotes.clear(); if (this.net) { this.net.onJoined = this.net.onLeft = this.net.onState = this.net.onEvent = this.net.onLink = this.net.onRoster = null; this.convoy = null; }
     for (const k of ["night", "hill", "reflect", "post", "jobs", "race", "convoy", "model", "view", "grass", "forest", "rocks", "water", "tracks", "fall", "markers", "track", "city", "drag", "arena", "play", "spotter", "droneModel", "parts", "recovery", "line2", "sky", "hud"]) if (this[k]) this[k].dispose();

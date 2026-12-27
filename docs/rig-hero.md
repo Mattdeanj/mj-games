@@ -1957,6 +1957,41 @@ approach and departure heights. Keep the rear quarter badge projected onto the c
   Its geometry, hood seams and artwork use the same profile in `truck.mjs`.
 - Check the embedded artwork, wheel lettering, face animations and geometry budget with `node tests/models.mjs` from the game directory.
 
+### Tow Mater (2026-12-26)
+
+Garage → More uses the existing `hitch` rig key. The model follows the three supplied reference views.
+His exposed engine, single lamp, green doors, blue bed and striped tail board are part of the truck.
+The two front teeth move with the upper lip. His eyes follow the camera when you stop in front of him.
+The inner rear tyres turn with their outer partners on the same simulated hubs.
+
+- **Figures** are estimates for a 1970s one-ton wrecker (215 hp big-block V8, three-speed automatic, 7,600 lb, 33 in
+  tyres, solid axles, part-time four-wheel drive): `js/rigs.js`, `js/gearbox.js`, `js/tuning.js`, `js/stock.js`,
+  `js/engine-sound.js`. None is from a maker's sheet, because he is not a real truck.
+- **What he carries.** `comes: ["winch", "tow-strap"]`: both are always fitted and take no gear slot, so he can take
+  any recovery job with no cards picked. He is never one of the stuck rigs (they come from the main list).
+- **His hook** (`js/wrecker.js`, `rig.wrecker`). The model has three nodes for it: `Cable`, `Hook` and `Drum`. With
+  nothing hooked up the hook hangs from the boom and swings: a pendulum that feels his braking, cornering and the slope,
+  held short of his tail board. A strap or winch line on at his back leaves him under the tip of the boom (`towZ` on
+  his row, used by `Vehicle.hook` and the line's pull; the height is the usual recovery point, so a pull does not tip
+  him), and the cable runs taut from the boom to that point, so the strap is on his hook. The drum turns by the line
+  the winch takes in. His beacon flashes slowly (1.5 Hz) while any line is on, and stay steady with reduced motion.
+  A friend's copy of him online and a convoy copy keep the hook hanging straight.
+- **His face** uses `js/alive.js`, which now takes the screen and nose surfaces per rig (`rig.face.shape`:
+  `js/stock-face.js` for the stock car, `js/wrecker-face.js` for Mater), per-rig faces for each mood
+  (`rig.face.moods`), a size for the grin he greets you with (`rig.face.greet`) and his eye height (`rig.face.eyeY`).
+  A line pulling hard (over 1,500 N on the strap or winch) gives any living rig the dug-in face.
+- **Building him.** `node tools/rig-hero/rigs/hitch.mjs` (it prints `FACE_HITCH` for `js/rigs.js`). The kit draws no
+  windscreen for him (`cab.screen: false` in `tools/rig-hero/truck.mjs`); his eyes are a bowed white sheet there.
+  The paint, door signs, plate and tail board share one indexed PNG. Rebuild it only when changing the artwork
+  with `node tools/rig-hero/rigs/hitch-art.mjs` using `@napi-rs/canvas`, DejaVu Serif and ImageMagick.
+  The generator embeds the PNG with `embedArt` in `rigs/stock-art.mjs`. The model is 906,716 bytes and 117,660 triangles.
+- **Checks.** `node client/games/rig-hero/tests/models.mjs` (his face on his own screen, the hook at rest, swinging,
+  within its limits and on a strap, the drum, the beacons) and `node client/games/rig-hero/tests/hitch.mjs` in a
+  browser at phone size (Garage card and picture, winch and strap fitted with no slot used, the strap on his hook,
+  a stuck Jeep pulled out; "Mater check passed.").
+- **Test coverage** includes a phone-size Chromium recovery run. Physical phone performance, online play,
+  race opponents and convoy behaviour still need testing. The strap uses the shared line renderer.
+
 ### Toyota Supra Mk4 (2026-12-24)
 
 Asked for by the owner as the orange film car. Built as the real A80 twin turbo (320 hp, 315 lb-ft, 3,417 lb, 100.4 in

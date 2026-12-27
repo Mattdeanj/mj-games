@@ -36,6 +36,7 @@ export const AXLE = {
   "willys-mb":          A(4.88, [4.27, 4.88, 5.38]),                       // Dana 25 / 23-2: 4.88 as issued, 5.38 from the CJ-2A, 4.27 from the CJ-5
   "toyota-fj40":        A(4.11, [3.70, 4.11, 4.56, 4.88, 5.29]),           // 4.11 to 1979, 3.70 after; the rest are the usual Land Cruiser gear sets
   "chevy-k5":           A(3.08, [3.08, 3.42, 3.73, 4.10, 4.56, 4.88]),     // GM 10-bolt / 12-bolt truck ratios
+  "hitch":              A(4.56, [4.10, 4.56, 4.88, 5.13], true),           // estimated: one-ton truck axles
   "defender-classic":   A(3.54, [3.54, 4.11, 4.75]),                       // Rover axles: 3.54 factory, 4.11 and 4.75 aftermarket
   "toyota-older":       A(4.10, [4.10, 4.56, 4.88, 5.29]),                 // 80 Series: 4.10 factory
   "humvee":             A(5.24, [4.92, 5.24, 5.91]),                       // differential x the 1.92 geared hubs: 2.56, 2.73 (A2) and 3.08 differentials

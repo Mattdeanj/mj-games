@@ -1,5 +1,6 @@
-import { noseZ, screenDepth, screenSlope } from "./stock-face.js";
-// A car that is alive (rig.alive, Lightning McQueen): its windscreen is its eyes and its nose has a mouth.
+import * as stockFace from "./stock-face.js";
+import * as wreckerFace from "./wrecker-face.js";
+// A car that is alive (rig.alive: Lightning McQueen, and Tow Mater): its windscreen is its eyes and its nose has a mouth.
 // The model carries the whites of the eyes, an iris node for each eye (EyeL, EyeR) and a face at rest (Lids, Mouth).
 // This draws the face that moves in place of the one at rest: eyelids that blink and frown, eyes that follow the
 // steering and look about when nothing is happening, and a mouth that says how the drive is going.
@@ -23,16 +24,22 @@ const MOODS = {
   whoa:   { smile: 0.0,   open: 1.0,  wide: 0.2,  teeth: 0, lid: 0.04, squint: 0.0,  brow: -0.5,  pupil: 0.62 },   // in the air
   back:   { smile: 0.02,  open: 0.0,  wide: 0.3,  teeth: 0, lid: 0.26, squint: 0.0,  brow: -0.3,  pupil: 1 },
 };
+// The screen and nose each living rig has (`rig.face.shape`), as the surfaces its model was built on.
+const SHAPES = { stock: stockFace, wrecker: wreckerFace };
 const KEYS = ["smile", "open", "wide", "teeth", "lid", "squint", "brow", "pupil"];
 
 export class Alive {
   // model: what buildRig returned. veh: the vehicle it follows. rig: its row in js/rigs.js.
   constructor(model, veh, rig) {
     this.model = model; this.veh = veh; this.f = rig.face; this.ok = false;
+    this.shape = SHAPES[rig.face && rig.face.shape] || stockFace;
+    // his own way with each mood (rig.face.moods), laid over the faces above
+    this.moods = MOODS; if (rig.face && rig.face.moods) { this.moods = {}; for (const k in MOODS) this.moods[k] = { ...MOODS[k], ...rig.face.moods.all, ...rig.face.moods[k] }; }
     const find = n => model.root.getObjectByName(n);
     const eyeL = find("EyeL"), eyeR = find("EyeR");
     if (!this.f || !eyeL || !eyeR) return;          // an older copy of the model: leave it as it is
     this.ok = true;
+    this.bucks = rig.wrecker ? [find("BuckL"), find("BuckR")].filter(Boolean) : null;
     for (const n of ["Lids", "Mouth"]) { const o = find(n); if (o) o.visible = false; }
     const f = this.f, [y0, z0] = f.p0, [y1, z1] = f.p1;
     this.len = Math.hypot(y1 - y0, z1 - z0); this.up = [(y1 - y0) / this.len, (z1 - z0) / this.len];
@@ -84,9 +91,9 @@ export class Alive {
     }
     this.viewer = new THREE.Vector3();
     this.projected = new THREE.Vector3();
-    this.greeting = { ...MOODS.calm };
+    this.greeting = { ...this.moods.calm };
     this.watchTime = 0;
-    this.s = { ...MOODS.calm }; this.mood = "calm"; this.hold = 0;
+    this.s = { ...this.moods.calm }; this.mood = "calm"; this.hold = 0;
     this.look = [0, 0]; this.glance = [0, 0]; this.glanceT = 2; this.blinkT = 2.5; this.blink = 0; this.shift = 0;
     this.v0 = veh.fwdSpeed || 0; this.acc = 0;
     this.update(0);
@@ -102,6 +109,7 @@ export class Alive {
     if (this.hold > 0) { this.hold -= dt; return this.mood; }
     if (v.airborne > 0.35) return "whoa";
     if (this.acc < -5.5 && sp > 3) return "brake";
+    if ((v.strap && v.strap.tension > 1500) || (v.winch && v.winch.tension > 1500)) return "launch";      // a line pulling hard: digging in
     if (f < -1) return "back";
     if (this.acc > 3.2 && sp < 30) return "launch";
     if (sp > 38) return "flying";
@@ -116,7 +124,7 @@ export class Alive {
     body.worldToLocal(camera.getWorldPosition(this.viewer));
     const { x, z } = this.viewer;
     if (z > -1.7 || Math.abs(x) > -2.4 * z) return false;
-    const p = this.projected.set(0, 0.95, -1).applyMatrix4(body.matrixWorld).project(camera);
+    const p = this.projected.set(0, (this.f.eyeY || 1) - 0.05, -1).applyMatrix4(body.matrixWorld).project(camera);
     return Math.abs(p.x) < 1 && Math.abs(p.y) < 1 && Math.abs(p.z) < 1;
   }
   _greet(dt, reduced) {
@@ -128,7 +136,7 @@ export class Alive {
     const glance = reduced ? 0 : pulse(2.36, 0.24) - 0.62 * pulse(4.84, 0.36);
     const { x, y, z } = this.viewer;
     this.gazeX = clamp(0.205 * x / Math.hypot(x,z) + 0.104 * glance, -0.145, 0.145);
-    this.gazeY = clamp(0.156 * (y - 1) / -z + 0.012 * grin - 0.035 * glance, -0.036, 0.07);
+    this.gazeY = clamp(0.156 * (y - (this.f.eyeY || 1)) / -z + 0.012 * grin - 0.035 * glance, -0.036, 0.07);
     const g = this.greeting;
     g.smile = 0.046 + 0.039 * grin + 0.008 * jaw;
     g.open = 0.48 + 0.25 * grin + 0.45 * jaw;
@@ -137,16 +145,18 @@ export class Alive {
     g.lid = 0.238 - 0.047 * grin + 0.07 * glance;
     g.brow = 0.15 - 0.19 * grin + 0.25 * jaw;
     g.squint = 0.032 + 0.121 * grin;
+    if (this.f.greet) for (const k in this.f.greet) g[k] *= this.f.greet[k];      // his own size of grin
     if (!reduced && phase >= 1.98 && phase - dt < 1.98) this.blinkT = 0;
     return g;
   }
   update(dt, camera, reduced = false) {
     if (!this.ok) return;
+    const { screenDepth, screenSlope } = this.shape;
     const v = this.veh, s = this.s;
     const mood = this.mood = this._read(dt);
     const watching = mood === "calm" && Math.abs(v.fwdSpeed || 0) < 0.65 && this._inView(camera);
     if (!watching) this.watchTime = 0;
-    const to = watching ? this._greet(dt, reduced) : MOODS[mood];
+    const to = watching ? this._greet(dt, reduced) : this.moods[mood];
     const rate = watching ? 12 : mood === "ouch" || mood === "whoa" ? 22 : 7;
     for (const k of KEYS) s[k] = ease(s[k], to[k], rate, dt);
     // --- where the eyes look: into the bend, a little further up the road with speed, and about when idle
@@ -161,7 +171,7 @@ export class Alive {
       e.o.rotation.set(e.pitch, 0, 0);
       e.o.translateZ(screenDepth(e.o.position.x) - screenDepth(e.base.x));
       e.o.rotateY(-Math.atan(screenSlope(e.o.position.x)));
-      if (e.pupil) e.pupil.scale.set(s.pupil, 1.23 * s.pupil, 1);
+      if (e.pupil) e.pupil.scale.set(s.pupil, (this.bucks ? 1.075 : 1.23) * s.pupil, 1);
     }
     // --- blinking
     this.blinkT -= dt;
@@ -177,13 +187,14 @@ export class Alive {
   // Half width of the screen at height y (0 at its foot, len at the roof).
   _half(y) { return mix(this.f.xb, this.f.xt, clamp(y / this.len, 0, 1)); }
   _lids(lid, squint, brow) {
-    const L = this.len, n = LID_STEPS;
+    const L = this.len, n = LID_STEPS, { screenDepth } = this.shape;
     for (const d of this.lids) {
       const up = d.up.geometry.attributes.position, lo = d.lo.geometry.attributes.position, ed = d.edge.geometry.attributes.position;
       for (let i = 0; i <= n; i++) {
         const u = i / n, arch = 1 - (u * 2 - 1) ** 2;                       // u: 0 at the bridge, 1 at the pillar
         // the upper lid's edge: lower in the middle of the eye when frowning leans it in, arched over the eye
         let yl = L * (1 - lid) + arch * 0.071 * (1 - lid) + brow * (u - 0.45) * 0.18 * (1 - lid);
+        if (this.bucks) yl += (1 - lid) * (d.sx * (u * 0.19 - 0.045 * arch) - 0.10 * arch - 0.033);
         let ys = L * squint * 0.55 + arch * 0.035 * squint;
         yl = clamp(yl, 0, L); ys = clamp(ys, 0, yl);
         const xt = d.sx * mix(0, this._half(L), u), xl = d.sx * mix(0, this._half(yl), u), xs = d.sx * mix(0, this._half(ys), u), xb = d.sx * mix(0, this._half(0), u);
@@ -196,9 +207,17 @@ export class Alive {
     }
   }
   // The nose panel's surface: how far forward it is at (x, y). The same rule as tools/rig-hero/rigs/cherry-bomb.mjs.
-  _nz(x, y) { return noseZ(this.f.mouth.nose.z, x, y); }
+  _nz(x, y) { return this.shape.noseZ(this.f.mouth.nose.z, x, y); }
   _mouth(s, shift, tilt) {
+    if (this.bucks) tilt -= 0.049;
     const m = this.f.mouth, P = k => this.mouth[k].geometry.attributes.position;
+    // The two incisors follow the upper lip, including its slant during a sideways grin.
+    if (this.bucks) for (const [i, tooth] of this.bucks.entries()) {
+      const x = shift + (i ? 0.132 : -0.132), u = (x - shift) / s.wide;
+      const y = m.y + s.smile * (1.5 * u * u - 0.5) + tilt * u + 0.012 * Math.sqrt(1 - u * u) + 0.035 * s.open * (1 - u ** 4);
+      tooth.position.set(x, y - 0.01, this._nz(x, y) - 0.054);
+      tooth.scale.y = 1 - 0.23 * Math.max(0, s.teeth - 1);
+    }
     const lip = P("lip"), inn = P("in"), top = P("top"), bot = P("bot"), teeth = clamp(s.teeth, 0, 2);
     for (let i = 0; i <= N; i++) {
       const u = i / N * 2 - 1, x = shift + u * s.wide, round = Math.sqrt(Math.max(0, 1 - u * u));

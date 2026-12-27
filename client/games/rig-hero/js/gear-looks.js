@@ -283,7 +283,7 @@ export function gearLooks({ rig, veh, has, root, body, shell, wheels, axles, fin
   }
 
   // ---- Tow strap: a rolled strap with its shackle, carried on the rear bumper.
-  if (has("tow-strap")) {
+  if (has("tow-strap") && !rig.wrecker) {
     const web = std("#e8b417", 0.85),
       red = std("#c7261c", 0.45, 0.5),
       steel = std("#9aa0a6", 0.35, 0.9);
