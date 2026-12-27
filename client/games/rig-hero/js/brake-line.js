@@ -33,6 +33,25 @@ export class BrakeLine {
   }
   // 0 (fine) to 1 (brake now) for place k, for a rig doing `sp` m/s
   heat(k, sp) { return Math.max(0, Math.min(1, (sp / this.v[k] - AMBER) / (RED - AMBER))); }
-  // the same for the stretch the driver has to act on: from the nose to about LAG seconds on (`on`: metres driven since the road was read)
+  // the slowest the road asks for over the stretch that is up to the driver now, m/s
+  least(sp, on = 0) { let v = TOP; for (let k = 0; k < this.n; k++) { const d = 3 + k * this.step - on; if (d < 0) continue; if (d > 4 + sp * LAG) break; v = Math.min(v, this.v[k]); } return v; }
+  // how hot the line is over that stretch: from the nose to about LAG seconds on (`on`: metres driven since the road was read)
   now(sp, on = 0) { let h = 0; for (let k = 0; k < this.n; k++) { const d = 3 + k * this.step - on; if (d < 0) continue; if (d > 4 + sp * LAG) break; h = Math.max(h, this.heat(k, sp)); } return h; }
+}
+
+// Brake help (a setting, off unless it is asked for): on a paved road the rig comes off the gas and brakes itself for a bend it is too fast for, and
+// gives the pedals back as soon as it is not. Only what the driver is not already doing: more brake than this is theirs, and so is everything
+// while they are backing up, on the handbrake, or off the road.
+const GAS = [0.9, 0.98], PEDAL = [0.98, 1.14], EASE = 4;      // its speed as a share of what the road allows: the gas comes off over the first two, the brake goes on over the second; how fast its feet move (of the travel, per second)
+export class BrakeHelp {
+  constructor(world) { this.line = new BrakeLine(world); this.w = world; this.s = -1e9; this.foot = 0; this.gas = 1; this.on = false; }
+  // What the pedals should do now. `near`: metres off the middle of the road, `half`: half its width there. Returns `inp` itself when there is nothing to add.
+  step(dt, inp, veh, s, near, half) {
+    const B = this.line, sp = veh.fwdSpeed;
+    if (inp.reverse || inp.handbrake || sp < 3 || near > half + 2) { this.foot = 0; this.gas = 1; this.s = -1e9; this.on = false; return inp; }
+    if (Math.abs(s - this.s) > 1.5) { B.read(veh, s); this.s = s; }
+    const d0 = Math.abs(s - this.s), r = sp / B.least(sp, d0), up = (v, [a, b]) => Math.max(0, Math.min(1, (v - a) / (b - a))), go = (v, to) => v + Math.max(-EASE * dt, Math.min(EASE * dt, to - v));
+    this.gas = go(this.gas, 1 - up(r, GAS)); this.foot = go(this.foot, up(r, PEDAL)); this.on = this.gas < 0.98 || this.foot > 0.02;
+    return this.on ? Object.assign({}, inp, { drive: Math.min(inp.drive, this.gas), brake: Math.max(inp.brake, this.foot) }) : inp;
+  }
 }
