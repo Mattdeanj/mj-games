@@ -133,6 +133,9 @@ if (process.argv[1].endsWith("track.mjs")) {
       const v = rig(id, GRAVEL, 9, { tc }); let most = 0; for (let i = 0; i < 150; i++) { v.step(1 / 60, IN(1, 0, st)); most = Math.max(most, Math.abs(beta(v))); }
       check(most < 7 && v.upY > 0.9, `${id.padEnd(18)} full gas and some steering on gravel from 9 mph: tail out ${f(most, 0)} deg at most (under 7)`);
     }
+    // the same on pavement on the slipperiest tyres there, round a tight corner with the wheel straightened half way
+    { const v = rig("dune-buggy", ASPHALT, 17, { tc: "2H" }); let most = 0; for (let i = 0; i < 150; i++) { v.step(1 / 60, IN(0.7, 0, i < 60 ? 0.9 : 0.2)); most = Math.max(most, Math.abs(beta(v))); }
+      check(most < 4 && v.upY > 0.9, `dune-buggy         on paddles on pavement, gas in through a tight corner: tail out ${f(most, 0)} deg at most (under 4)`); }
   });
   sec("launch", () => {
     for (const [id, tc] of [["porsche-gt3-rs", "2H"], ["toyota-supra-mk4", "2H"], ["corvette-zr1x", "4H"], ["audi-quattro-s1", "4H"], ["jeep-wrangler-jl", "4H"], ["jeep-wrangler-jl", "2H"], ["red-bull-rb1", "2H"], ["tesla-roadster", "2H"]]) {

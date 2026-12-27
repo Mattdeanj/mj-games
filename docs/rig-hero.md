@@ -3876,3 +3876,21 @@ Not for a trail rig in four-wheel drive: there it cut 50 to 39, but left them st
 Looked at first: the suspension. On the trails that throw rigs off, the wheels are on the ground 93% of the time at 18 mph, and less or more rebound damping or softer bump damping each did worse (76, 78 and 90 against 50). Left alone.
 
 Checks: `tests/track.mjs dirt` (new: full gas and some steering on gravel from 9 mph, tail under 7 degrees; the Supra's went to 27), obstacles on t34, t10, t38, t9 and t24 (Wrangler not affected in four-wheel drive), the usual 24.
+
+## Traction control at a jog on pavement (`TC_LOOSE` again; hourly run 66, 2026-12-27)
+
+Eight kinds of rig were driven for two minutes each over Salt Lake City, Boston, the Nordschleife, Le Mans, Monaco and the drag strip. All but one were sound (the Grave Digger is wide and tall for a road and runs off it, as it should). The dune buggy on its own sand
+paddles, which have little over half the grip of an all-terrain on pavement, came round at nearly every tight corner: the gas spun a rear tire at 15 to 19 mph and it had nothing left to hold the tail.
+
+Run 65's low-speed traction control now also works there, for a rig driving only its rear wheels while it is turning (the wheel over by 10 to 40%, or the nose still swinging: the first version let go as soon as the driver steered into the slide). It goes by the rig's speed in
+any direction, not forward only, so it stays on in a slide. Straight ahead it does nothing, so launches and burnouts are as they were, and Sport and Off are unchanged.
+
+| dune buggy, two minutes each | off or spun before | after | mph before | after |
+| --- | --- | --- | --- | --- |
+| Salt Lake City (k20) | 13 | 0 | 18 | 49 |
+| Nordschleife (k1) | 9 | 2 | 25 | 45 |
+| Le Mans (k2) | 5 | 2 | 24 | 44 |
+| Monaco (k5) | 9 | 1 | 22 | 33 |
+| Boston (k21) | 12 | 5 | 5 | 24 |
+
+Checks: `tests/track.mjs dirt` has the buggy round a tight corner on pavement (tail under 4 degrees, was 6), and the same 28 as run 65.
