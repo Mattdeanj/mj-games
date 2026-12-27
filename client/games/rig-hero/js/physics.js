@@ -675,6 +675,8 @@ export class Vehicle {
     // Aids On only. Not with wings doing the holding (there speed is what turns the car), nor with rear wheels that steer more the slower it goes.
     { const st = input.steer, side = Math.sign(st); this.wideK = 0; this.wideB = 0; let hardN = 0; for (const wh of W) if (wh.contact && wh.surf === ASPHALT) hardN++;
       const ms = hardN >= 2 ? WIDE_MS_ROAD : WIDE_MS;
+      // on loose ground tyres that are pulling have that much less to steer with, so the same foot gives less as the wheel goes over (LOOSE_GAS)
+      if (hardN < 2 && aidMode === 0 && !go && !this.burn && !this.rig.pod && !this.wideOwn) T *= 1 - LOOSE_GAS[0] * Math.max(0, Math.min(1, (fwd - ms[0]) / (ms[1] - ms[0]))) * Math.max(0, Math.min(1, (Math.abs(st) - LOOSE_GAS[1]) / LOOSE_GAS[2]));
       if (Math.abs(st) < WIDE_AT || side !== this.wideS || input.handbrake || brake > 0.05 || fwd < ms[0]) { this.wideT = 0; this.wideS = side; this.wideV = fwd; }
       else { this.wideT += h; this.wideV = Math.min(this.wideV, Math.max(fwd, this.wideV - 1)) - (this.wideT > WIDE_T ? WIDE_DEC * h : 0);
         if (aidMode === 0 && !this.wideOwn && !go && !this.burn && !this.rig.pod && !this.rearOn && thr > 0.05) {
@@ -1287,6 +1289,7 @@ const ROAD = [8, 14];                    // m/s: where the road, track and rally
 const AIDS = 1;                          // 0 turns traction control, the braking share and roll mitigation off
 const MODE_SPIN = 1.5;                    // the most wheelspin (m/s of tread) a terrain mode allows on the soft ground it is made for
 const WIDE_AT = 0.85, WIDE_T = 0.8, WIDE_DEC = 2.2, WIDE_MS = [5, 6.5], WIDE_MS_ROAD = [6, 8];   // running wide: how far over the wheel is, seconds before the speed is brought down and how fast (m/s²), and the speeds (m/s) it fades in between
+const LOOSE_GAS = [0.35, 0.2, 0.4];      // off pavement above trail pace: the most of the engine's pull taken off for steering, the share of the wheel it starts at, and how much more of the wheel until it is all in
 const WIDE_BRAKE = 0.15, WIDE_TAIL = 0.14, WIDE_AERO = [1.5, 1.9];     // the most brake it uses, the tail angle (rad) that lets go of it, and the grip from wings that needs none of it
 const HELD = [0.4, 1];                // seconds at the stop before a turn counts as held, and until it counts in full
 const PIVOT_HOLD = 0.6, PIVOT_TAIL = 0.55;      // turn assist: seconds it works on after the pedal is let go, and how far the tail steps out (share of the front wheels' angle)
