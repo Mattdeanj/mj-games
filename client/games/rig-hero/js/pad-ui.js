@@ -47,6 +47,7 @@ export class PadUI {
   // ---------------------------------------------------------------- driving
   _drive(action) {
     const g = this.app.game, hud = g.hud; if (!action || g.done) return;
+    if (g.kid) return action === "pause" ? g.togglePause() : action === "handbrake" || action === "gas" || action === "brake" ? undefined : g.kid.toot();      // Kid controls: every other button is the horn
     switch (action) {
       case "pause": return g.togglePause();
       case "handbrake": if (g.aim) this._aimAhead(); return;

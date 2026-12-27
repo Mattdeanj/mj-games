@@ -88,6 +88,10 @@ node client/games/rig-hero/tests/shot.mjs out.png "?trail=t34&hook=1" 393 852 20
 node client/games/rig-hero/tests/hud-overlap.mjs      # no control on the driving screen sits on another, on any screen ("HUD overlap check passed.")
 node client/games/rig-hero/tests/touch.mjs            # after touching a held control or the page's touch rules: pedals and pad come on and let go, the browser keeps out ("Touch check passed.")
 node client/games/rig-hero/tests/stands-on.mjs        # after touching a road, kerb or pavement mesh: rigs stand on what is drawn, not in it ("Stands-on check passed.")
+node client/games/rig-hero/tests/kid.mjs             # Kid controls: four "children" drive trails and roads ("Kid controls check passed."; LONG=1 drives them end to end)
+node client/games/rig-hero/tests/kid-fly.mjs         # Kid controls in the air ("Kid flying check passed.")
+node client/games/rig-hero/tests/kid-pad.mjs         # Kid controls with a controller ("Kid controller check passed.")
+node client/games/rig-hero/tests/kid-ui.mjs          # Kid controls in the browser: switch, screen, touches, flip, stuck, places, race ("Kid screen check passed.")
 node client/games/rig-hero/tests/garage-reset.mjs    # the Garage's Reset to factory key, and a rig change redraws everything at once ("Garage reset check passed.")
 ```
 `?hook=1` exposes `window.__rh` (the app, and `game` while driving).
@@ -114,6 +118,27 @@ node client/games/rig-hero/tests/garage-reset.mjs    # the Garage's Reset to fac
   there Settings says how to add the game to the home screen, where `manifest.webmanifest` (`display: fullscreen`) and the
   `apple-mobile-web-app-capable` tag open it with no browser bars.
 - Not checked on a real iPhone or iPad: the checks run in headless Chrome with a touch screen emulated.
+
+## Kid controls (`js/kid.js`, `js/kid-ui.js`; owner, 2026-12-27: "make it easier for a toddler to play this game")
+
+A switch in Settings, off by default. Off, `g.kid` is null and nothing of it runs: the physics knows nothing about it.
+- **Pace.** `KidHelp` drives at 10 mph (`BASE`) with nobody on the gas; Go adds up to 25 mph (`GO`). It goes slower where
+  the ground asks for it. A brake (keyboard or controller) stops the rig and never backs it up.
+- **Steering.** The ground, pace and rig setup (low range, lockers, sway bar, tyre pressure) are read by the race rivals'
+  `RaceDriver`. The child has the wheel inside the room there is either side of the line (`_room`: drops, banks, trees,
+  walls, and ground that leans outward more than `LEAN` end it, 3 m at most). Near the edge the help takes over; hands off, it
+  follows the trail. Where there is no trail (`_roam`: Playground, town, arena) it feels ahead and turns or backs away.
+- **Rescue.** On its side 1.4 s: stood up on the trail. Sliding over an edge (1 m down and past the room) 0.4 s, or 9 m
+  off: put back. No progress for 5 s: a gentle push for 2.5 s, then set down past the place. No time is added.
+- **Screen.** The ordinary controls are hidden. Each half of the screen steers; Go, the horn and a small Menu key are all
+  there is, with Fly on a rig that flies. "Kid steering" can be Tilt: iOS asks permission, and if it is refused the setting goes back to touching.
+- A run with it on is marked skipped (no time) and conquers nothing in the logbook.
+- **Flying** (owner, 2026-12-27: "make sure they can still fly with thrusters"). A rig that can fly gets a third button, Fly:
+  held, it takes off and climbs; let go, it rests a moment and floats down (`KidHelp.fly`). Go holds the height and flies on, up to
+  35 mph. The higher it is the further it may wander (28 m at most); it climbs over ground, trees and walls in front, comes
+  home as it sinks and is set down over the trail. The put-back and the push do not run in the air; held still there for
+  14 s it is put back. On a controller the stick up is Fly, on keys Page Up.
+- **Button sizes.** On a phone on its side Go is 72 px (owner: "way too massive ... when you turn the phone sideways").
 
 ## Standing on what is drawn (owner, 2026-12-26: "cars are falling through the ground slightly on some of the maps")
 Some surfaces are drawn above the ground the rig drives on, on purpose: a paved track's road is laid 7 cm over the

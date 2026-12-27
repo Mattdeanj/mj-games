@@ -210,6 +210,14 @@ export class Sound {
     g.gain.setValueAtTime(Math.min(0.7, 0.15 + strength * 0.06), t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
     o.connect(g); g.connect(this.master); o.start(t); o.stop(t + 0.3);
   }
+  // The horn (Kid controls): the two notes of a car's pair of horns, for as long as it is held.
+  horn(on) {
+    const c = this.ctx, h = this._horn;
+    if (h && (!on || !c)) { this._horn = null; const t = c.currentTime; h.g.gain.cancelScheduledValues(t); h.g.gain.setTargetAtTime(0, t, 0.03); for (const o of h.o) o.stop(t + 0.25); }
+    if (!on || !c || this._horn) return;
+    const t = c.currentTime, g = c.createGain(), f = c.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 1900; f.Q.value = 0.7; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.16, t + 0.025); f.connect(g); g.connect(this.master);
+    this._horn = { g, o: [415, 523].map(hz => { const o = c.createOscillator(); o.type = "sawtooth"; o.frequency.value = hz; o.connect(f); o.start(t); return o; }) };
+  }
   click() {
     const c = this.ctx; if (!c) return;
     const o = c.createOscillator(), g = c.createGain(), t = c.currentTime;
