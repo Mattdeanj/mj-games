@@ -66,7 +66,7 @@ function trailMargins(g, w, tile, n, step) {
 
 // Added after Forest has placed the trunks. Stamp damp soil around their bases.
 function rootShade(g, w, tile) {
-  const bank=g.attributes.aBank, trunks=w.trees.get(tile);
+  const bank=g.attributes.aBank, trunks=w.trees?.get(tile);
   if (!bank || !trunks?.length) return;
   const n=g.userData.bankSize, step=w.NS/(n-1);
   if (step>2) return;
@@ -85,6 +85,56 @@ function vnoise(x, z) {
   const ix = Math.floor(x), iz = Math.floor(z); let fx = x - ix, fz = z - iz; fx = fx * fx * (3 - 2 * fx); fz = fz * fz * (3 - 2 * fz);
   const a = hash2(ix, iz), b = hash2(ix + 1, iz), c = hash2(ix, iz + 1), d = hash2(ix + 1, iz + 1);
   return (a + (b - a) * fx) * (1 - fz) + (c + (d - c) * fx) * fz;
+}
+
+// A four metre repeat. Red encodes shadow through sunlit leaf, green is
+// exposed wood. Wrap stamps at all four sides before building mipmaps.
+function duffTexture(hardwood) {
+  const c=document.createElement("canvas"), n=512;
+  c.width=c.height=n;
+  const g=c.getContext("2d");
+  g.fillStyle="#800000"; g.fillRect(0,0,n,n);
+  let seed=812;
+  const random=()=>hash2(seed++,98);
+  function stamp(x,y,a,reach,draw) {
+    for (let i=-1;i<=1;i++) for (let j=-1;j<=1;j++) {
+      const u=x+i*n, v=y+j*n;
+      if (u < -reach || u>n+reach || v < -reach || v>n+reach) continue;
+      g.setTransform(Math.cos(a),Math.sin(a),-Math.sin(a),Math.cos(a),u,v);
+      draw();
+    }
+  }
+  g.lineCap="round";
+  for (let i=0;i<(hardwood?790:2400);i++) {
+    const length=3+random()*6, cone=!hardwood && i%97===0;
+    const width=cone ? 3 : hardwood ? length*.54 : .49;
+    const tone=155+Math.floor(random()*100);
+    stamp(random()*n,random()*n,random()*6.283,14,()=>{
+      g.fillStyle="#410000"; g.beginPath(); g.ellipse(1,1,length,width+.6,0,0,6.284); g.fill();
+      g.fillStyle='rgb('+tone+',0,0)'; g.beginPath(); g.ellipse(0,0,length,width,0,0,6.284); g.fill();
+      if (cone || hardwood) {
+        g.strokeStyle="#8e0000"; g.lineWidth=.9; g.beginPath();
+        g.moveTo(-length-2,0); g.lineTo(length,0);
+        for(let x=-length*.55;x<length*.6;x+=3) { g.moveTo(x,0); g.lineTo(x+1,width*.78); g.moveTo(x,0); g.lineTo(x+1,-width*.78); }
+        g.stroke();
+      }
+    });
+  }
+  for(let i=0;i<36;i++) {
+    const root=i<6, len=root?128:29+random()*23, bend=14*random()-7;
+    stamp(n*random(),n*random(),6.28*random(),len+12,()=>{
+      for (let j=0;j<3;j++) {
+        g.strokeStyle=["#310000","#87aa00","#b5ed00"][j];
+        g.lineWidth=(root?8:3)-j*(root?3:1);
+        g.beginPath(); g.moveTo(0,0); g.bezierCurveTo(len*.26,bend*3,len*.59,-bend*2,len,bend);
+        g.moveTo(len*.62,0); g.lineTo(len*.83,10); g.stroke();
+        g.translate(0,-.7);
+      }
+    });
+  }
+  const t=new THREE.CanvasTexture(c);
+  t.wrapS=t.wrapT=THREE.RepeatWrapping;
+  return t;
 }
 
 function detailTexture() {
@@ -190,6 +240,7 @@ export class TerrainView {
     // the picture of tyre tracks around the rig (the game supplies it)
     this.track = { tex: { value: null }, o: { value: new THREE.Vector3(0, 0, 0) }, bind: () => { this.track.uo.value = this.track.o.value; }, uo: { value: null } };
     this.track.uo.value = this.track.o.value;
+    if (this.trailDetail && TREE_COVER[this.meta.biome]>=.6) this.duff=duffTexture(this.meta.biome==="forest");
     this.mat = bare ? this._bareMaterial(1) : this._material(1);
     this.matMid = bare ? this._bareMaterial(2) : this._material(2);      // the 16 m sheets beyond the detailed ground: the same look, plus the tree cover no tree stands there to give
     this.matFar = bare ? this._bareMaterial(0) : this._material(0);
@@ -268,10 +319,14 @@ export class TerrainView {
     const cover = this.meta.city || (this.meta.paved && this.meta.paved.street) ? 0 : TREE_COVER[this.meta.biome] || 0;
     if (near !== 1 && cover > 0) (m.defines || (m.defines = {})).RH_TREES = 1;
     if (this.trailDetail && (near === 1 || near === true) && this.photo) m.defines.RH_TRAIL = 1;
+    if (this.trailDetail && near !== 1 && near !== true) m.defines.RH_COUNTRY=1;
+    if (m.defines.RH_TRAIL && this.duff) m.defines.RH_DUFF=1;
+    if (m.defines.RH_TRAIL && this.meta.biome==="slickrock") m.defines.RH_FINS=1;
     if (near === 1 && m.defines.RH_TRAIL) m.defines.RH_BANK = 1;
     if (near && cover >= 0.6) m.defines.RH_WOODS = 1;
     m.onBeforeCompile = sh => {
       sh.uniforms.uDetail = { value: tex }; sh.uniforms.uBump = { value: bump }; sh.uniforms.uBand = { value: band };
+      if (m.defines.RH_DUFF) sh.uniforms.uDuff={value:this.duff};
       if (m.defines.RH_TRAIL) sh.uniforms.uSoil = { value: [ROCK,ROCK,DIRT,GRAVEL,GRASS,SAND,MUD,SNOW].map(i => new THREE.Vector3(...this.pal.cls[i])) };
       if (this.photo) { sh.uniforms.uPhoto = this.photo; sh.uniforms.uRelief = this.relief; sh.uniforms.uRockL = { value: this.meta.biome === "slickrock" || this.meta.biome === "desert" ? 1 : 0 }; }
       sh.uniforms.uTrack = this.track.tex; sh.uniforms.uTrackO = this.track.uo;
@@ -279,7 +334,7 @@ export class TerrainView {
       sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aMat;\nattribute vec4 aCls;\nvarying vec4 vMat;\nvarying vec4 vCls;\nvarying vec3 vWp;\n#ifndef RH_SHADE_PIX\nvarying float vHill;\n" + SHADE_GLSL + "#endif")
         .replace("#include <begin_vertex>", "#include <begin_vertex>\nvMat = aMat;\nvCls = aCls;\nvWp = (modelMatrix * vec4(position, 1.0)).xyz;\n#ifndef RH_SHADE_PIX\nvHill = rhShade(vWp.xz);\n#endif");
       if (m.defines.RH_BANK) sh.vertexShader = "attribute vec3 aBank; varying vec3 vBank;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvBank=aBank;");
-      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n#ifdef RH_PHOTO\nuniform sampler2DArray uPhoto;\n#ifdef RH_TRAIL\nuniform vec3 uSoil[8];\n#ifdef RH_BANK\nvarying vec3 vBank;\n#endif\n#endif\nuniform sampler2DArray uRelief;\nuniform float uRockL;\n#endif\nuniform sampler2D uDetail;\nuniform sampler2D uBump;\n#ifdef RH_SHADE_PIX\n" + SHADE_GLSL + "#else\nvarying float vHill;\n#endif\n" + REFL_GLSL + "uniform sampler2D uTrack;\nuniform vec3 uTrackO;\nuniform float uBand;\nuniform vec3 uSun;\nuniform vec3 uSunCol;\nuniform vec3 uSkyCol;\nuniform float uRain;\nuniform float uSnow;\nuniform float uTime;\nuniform float uFine;\nuniform vec4 uRig;\nuniform vec4 uRigBox;\nuniform vec4 uVeg;\nvarying vec4 vMat;\nvarying vec4 vCls;\nvarying vec3 vWp;")
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n#ifdef RH_PHOTO\nuniform sampler2DArray uPhoto;\n#ifdef RH_TRAIL\nuniform vec3 uSoil[8];\n#ifdef RH_DUFF\nuniform sampler2D uDuff;\n#endif\n#ifdef RH_BANK\nvarying vec3 vBank;\n#endif\n#endif\nuniform sampler2DArray uRelief;\nuniform float uRockL;\n#endif\nuniform sampler2D uDetail;\nuniform sampler2D uBump;\n#ifdef RH_SHADE_PIX\n" + SHADE_GLSL + "#else\nvarying float vHill;\n#endif\n" + REFL_GLSL + "uniform sampler2D uTrack;\nuniform vec3 uTrackO;\nuniform float uBand;\nuniform vec3 uSun;\nuniform vec3 uSunCol;\nuniform vec3 uSkyCol;\nuniform float uRain;\nuniform float uSnow;\nuniform float uTime;\nuniform float uFine;\nuniform vec4 uRig;\nuniform vec4 uRigBox;\nuniform vec4 uVeg;\nvarying vec4 vMat;\nvarying vec4 vCls;\nvarying vec3 vWp;")
         .replace("#include <color_fragment>", `#include <color_fragment>
           float rhDist = length(vWp - cameraPosition);
           float fineD = 1.0 + uFine * 0.8;      // going slowly on a device with room: the fine detail reaches farther out
@@ -413,6 +468,57 @@ export class TerrainView {
               c *= mix(vec3(1.0), pc / max(pw, 0.001) * 1.992, pk);
               pn *= fine * 2.6 * (1.0 - snowK * 0.5) / max(pw, 0.001); rhN += pn.xz; rhNy += pn.y; }
             #endif
+            #ifdef RH_TRAIL
+            if (rhDist < 34.0) {
+              float local = (1.0-smoothstep(6.0,34.0,rhDist))*(1.0-snowK);
+              if (rockK>.02) {
+                // Break bedding at joints. Soften the
+                // bright lip of the ledge.
+                vec2 plane = vec2(dot(vWp,vec3(.29,.083,-.18)),dot(vWp,vec3(.09,-.21,.34)));
+                vec2 fault = abs(fract(plane+.21*d3.r+.075*d2.g+.009*d1.g)-.5);
+                float seam = min(fault.x,fault.y);
+                float joint = (1.0-smoothstep(.001,.012,seam))*smoothstep(.28,.58,d2.r);
+                float layer = vWp.y*.73+dot(vWp.xz,vec2(.069,.041))+.39*d2.g;
+                float ledge = fract(layer);
+                float lip = smoothstep(.02,.09,ledge)*(1.0-smoothstep(.09,.2,ledge));
+                float shade = 1.0-smoothstep(.0,.12,ledge);
+                vec3 face = c*(1.0-.63*joint+(.25*lip-.31*shade)*(.25+.75*steepK));
+                #ifdef RH_FINS
+                float bed = layer*6.0 + .73*d3.g + 1.38*ledge*(d2.g-.5);
+                float ribs = 1.0-smoothstep(.0,.19,abs(fract(bed)-.5));
+                float varnish = smoothstep(.58,.74,d2.g*.68+d3.r*.32);
+                float pit = smoothstep(.64,.72,d2.r*.65+d1.g*.35);
+                face *= 1.0-.19*ribs-.44*varnish-.24*pit;
+                #ifdef RH_BANK
+                float drift = clamp(.73*vBank.y+.51*joint,0.0,1.0)*smoothstep(.31,.61,d1.r);
+                face=mix(face,uSoil[5]*(.67+.68*d1.g),drift);
+                face=mix(face,uVeg.rgb,joint*smoothstep(.65,.74,d2.g));
+                #endif
+                #else
+                face=mix(face,uVeg.rgb*1.15,.37*smoothstep(.59,.71,.66*d2.g+.34*d1.g)*(1.0-steepK*.72));
+                #endif
+                c=mix(c,face,local*rockK);
+              }
+              #ifdef RH_DUFF
+              vec2 floorUV = vWp.xz*.25 + .095*d2.rg;
+              vec2 litter = texture2D(uDuff,floorUV).rg;
+              float base = 0.0;
+              #ifdef RH_BANK
+              base = vBank.z;
+              #endif
+              float bedK = local*dirtK*(1.0-.78*vMat.w);
+              c = mix(c,uVeg.rgb*(.46+.71*d1.g),bedK*base);
+              float leafK = (litter.r-.502)*bedK*smoothstep(.26,.59,d2.g);
+              c *= 1.0 + leafK*vec3(2.18,1.45,.52);
+              c = mix(c,vec3(.117,.068,.032)*(.42+litter.r),local*dirtK*litter.g*(.56+.41*base));
+              #endif
+              if (uFine>.01 && rhDist<9.0) {
+                vec2 uv = steepK>.5 ? (sideW.x>.5?vWp.zy:vWp.xy) : vWp.xz;
+                vec4 grit=texture2D(uDetail,uv*3.17);
+                c *= 1.0+(grit.r-.5)*.66*uFine*(1.0-smoothstep(3.0,9.0,rhDist))*(1.0-snowK);
+              }
+            }
+            #endif
             #ifdef RH_BANK
             // Positive sentinel outside the corridor can meet a negative
             // distance. Suppress that interpolation by the baked tread mask.
@@ -430,6 +536,13 @@ export class TerrainView {
             // tyre marks on the worn line
             float tr = vMat.w * (0.55 + 0.45 * d2.r);
             c *= 1.0 - 0.3 * tr * (0.6 + 0.4 * sin(vWp.x * 1.3) * sin(vWp.z * 1.7));
+            #endif
+            #ifdef RH_COUNTRY
+            // Use existing world-space samples on both distant sheets.
+            float exposed = smoothstep(.37,.68,.52*d3.g+.48*d2.g);
+            float pale = smoothstep(.38,.74,c.b);
+            c *= mix(vec3(.81,.88,.83),vec3(1.18,1.09,.99),exposed);
+            c = mix(c,uVeg.rgb*.79,(1.0-exposed)*(.19+.24*pale)*smoothstep(95.0,240.0,rhDist));
             #endif
             #ifndef RH_NEAR
             // far country: broad patches of light and dark, bedding on the bare slopes, and the clumped look of tree cover
@@ -822,6 +935,7 @@ export class TerrainView {
     this.scene.remove(this.group);
     this.group.traverse(o => { if (o.geometry) o.geometry.dispose(); });
     if (this.photo) { this.photo.value.gone = true; this.photo.value.dispose(); this.relief.value.gone = true; this.relief.value.dispose(); }
+    this.duff?.dispose();
     this.detail.dispose(); this.bump.dispose(); this.mat.dispose(); this.matMid.dispose(); this.matFar.dispose();
   }
 }
