@@ -3502,3 +3502,26 @@ holding the line between walls when leading, as it does when it follows (fewer k
 | stopped for good in the first km | 21 | 0 |
 | how far you got, on average | 0.32 km | 1.46 km |
 | knocks, worst | 0 (it stood still) | 49, 9 mph |
+
+## Close by on the other leg (hourly run 56, 2026-12-26)
+
+Following you through Boston at 25 to 35 mph, the convoy rig fell far behind at the same two hairpins whatever rig it was. In `js/convoy.js`:
+- `_makeWay` backs it up when you come at it. On the other leg of a hairpin you do come close and towards it, so it reversed, dropped
+  your tracks and set off for you across the block. Now, when your tracks go on well past it and you will miss it or are still
+  swinging round, it stays on them (`by`). Head on, or slower than 2 m/s, it still makes way.
+- With the wheel at full lock it crept at 2.4 m/s. It now takes such a corner at `TURN` (4 m/s), on every road.
+- In a town it makes up ground at `CATCH_UP` (38 mph) at most, or 4 mph over your own pace: at 46 mph it hit a wall hard.
+
+Rivals (`js/race-driver.js`) use `World.stayOnPath` too. `tests/city-convoy.mjs`: "you" stop behind the convoy rig only when it leads.
+
+| 14 Boston drives, following, 150 s each | before | after |
+|---|---|---|
+| set back | 8 | 4 |
+| knocks, mph lost in all, worst | 30, 170, 25 | 27, 139, 14 |
+| apart on average | 42 m | 39 m |
+
+| Boston's route alone | before | after |
+|---|---|---|
+| Wrangler, Supra, Unimog | 432, 427, 616 s | 417, 403, 561 s |
+
+On the other side, quicker rivals in a race there run into something more often (all levels, nine races: 12 times before, 18 after).

@@ -267,7 +267,7 @@ export class RaceDriver {
   }
   input(dt) {
     const { w, v, L } = this, o = this._o; this._t += dt;
-    this.i = w.nearestOnPath(v.p[0], v.p[2], this.i, 60);
+    this.i = w.stayOnPath(v.p[0], v.p[2], this.i, 60);
     // where the rig is against the line: metres along, metres to the right
     w.pathAt(w.ns, o);
     const dx = v.p[0] - o.x, dz = v.p[2] - o.z, s = this.s = w.ns + dx * o.hx + dz * o.hz, lat = this.lat = -dx * o.hz + dz * o.hx, off = this.off = w.nd;

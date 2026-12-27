@@ -19,6 +19,7 @@ const CATCH = 30, LOST = 25, LOOP = 40, BITE = [1.05, 0.6], TURN_R = 6;      // 
 // Following you through a town · WALL_ROOM: m it leaves between its side and a wall you brushed · TIGHT: m/s it takes such a squeeze at ·
 // T_LOOK: how far ahead it aims, m, and more per m/s · T_HOLD: m it steers back for each metre it is off its line · T_FAST: m/s
 // by which it drives as on any road again: held that hard at speed it swings from side to side
+const TURN = 4, CATCH_UP = 17;      // m/s: the slowest it takes a tight corner at full lock; the quickest it makes up ground in a town
 const WALL_ROOM = 0.45, TIGHT = 4.5, T_LOOK = [2.5, 0.4], T_HOLD = 1.3, T_FAST = 13;
 const EDGE_FREE = 0.4, EDGE_STEER = 0.6;      // m off the middle before it minds the edge; wheel per metre beyond that
 
@@ -166,7 +167,10 @@ export class Convoy {
     if (this.strap || this.mode === "lead") return null;
     const dx = x - me.p[0], dz = z - me.p[2], d = Math.hypot(dx, dz) || 1, hd = v.heading(), nose = -(dx * Math.sin(hd) - dz * Math.cos(hd)) / d;
     const mh = me.heading(), at = (dx * Math.sin(mh) - dz * Math.cos(mh)) / d, close = (me.v[0] * dx + me.v[2] * dz) / d, asks = me.drive * at > 0.15;      // closing on it, or on the pedal towards it
-    if (nose > 0.5 && d < ROOM && Math.abs(at) > 0.5 && (close > 0.3 || asks)) this.way = 0.8; else this.way -= dt;
+    // Past it on the other leg of a hairpin or a doubled back street, or still swinging round to there: that is not coming at it. It stays on your tracks.
+    const C = this.cr, loop = C.length > 1 && C[C.length - 1][2] - C[Math.min(this.k, C.length - 1)][2] > d + 8, yaw = Math.abs(Math.atan2(Math.sin(mh - this._mh), Math.cos(mh - this._mh))) / dt; this._mh = mh;
+    const by = loop && me.fwdSpeed > 2 && (d * Math.sqrt(Math.max(0, 1 - at * at)) > me.halfTrack + v.halfTrack + 0.5 || yaw > 0.25);
+    if (nose > 0.5 && d < ROOM && Math.abs(at) > 0.5 && (close > 0.3 || asks) && !by) this.way = 0.8; else this.way -= dt;
     if (this.way <= 0) return null;
     while (H.length > 1 && (Math.hypot(H[H.length - 1][0] - x, H[H.length - 1][1] - z) < 2.5 || (H[H.length - 1][0] - x) * Math.sin(hd) - (H[H.length - 1][1] - z) * Math.cos(hd) > 0)) H.pop();
     const q = H[H.length - 1]; let e = q ? Math.atan2(q[0] - x, -(q[1] - z)) - hd - Math.PI : 0; e = Math.atan2(Math.sin(e), Math.cos(e));
@@ -302,9 +306,10 @@ export class Convoy {
     }
     // its place: your pace and a bit more while it is behind it, never so fast that it could not stop short of you
     let target = Math.max(0, my + Math.max(-4, Math.min(town ? 6 : 14, ds * 0.4))); if (this.mode !== "lead") target = Math.min(target, Math.sqrt(my * my + 2 * ROAD_BRAKE * Math.max(0, ds + (my > 1 ? GAP_BEHIND / 2 : 0))));
+    if (town) target = Math.min(target, Math.max(my + 2, CATCH_UP));      // between walls it makes up ground without racing
     if (my < 0.5 && ds < 1) target = 0;
     target = Math.min(target, top);
-    let err = Math.atan2(tx - v.p[0], -(tz - v.p[2])) - v.heading(); err = Math.atan2(Math.sin(err), Math.cos(err)); if (Math.abs(err) > 0.4) target = Math.min(target, Math.max(2, 9 / (1 + Math.abs(err) * 2.5)));
+    let err = Math.atan2(tx - v.p[0], -(tz - v.p[2])) - v.heading(); err = Math.atan2(Math.sin(err), Math.cos(err)); if (Math.abs(err) > 0.4) target = Math.min(target, Math.max(ds > 3 ? TURN : 2, 9 / (1 + Math.abs(err) * 2.5)));
     if (v.tc === "4L" && sp > 3) v.setTC("4H"); if (sp > 4) { v.frontLock = v.rearLock = v.sway = false; } v.turnAssist = false;
     const L = v.a + v.b, lock = Math.min(v.rig.steer * Math.PI / 180 / (1 + sp * 0.045), sp > 6 ? Math.atan(L * 10 / (sp * sp)) + 0.08 : 9);
     const steer = Math.max(-1, Math.min(1, Math.atan2(2 * L * Math.sin(err), Math.max(3.2, Math.hypot(tx - v.p[0], tz - v.p[2]))) / lock));
