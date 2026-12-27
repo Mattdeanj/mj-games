@@ -4158,3 +4158,23 @@ The player of `tests/coach.mjs` (does only what the hints say), stock equipment,
 
 Physics untouched. Looked at first and found sound: a swerve of one lane and back, and full braking in a bend, in 17 rigs at 35 to 70 mph on pavement, dirt and gravel
 (tail out 12 degrees at most in the swerve, nobody on two wheels).
+
+## Two places on the plain trail that stopped everyone (`ease` in the trail files, `tools/rig-hero/ease.mjs`; hourly run 76, 2026-12-27)
+
+The ground along all 23 trails was searched for places with no obstacle named that lean over 26 degrees or climb over 38, and eight rigs were driven over each of those and over
+every unnamed place that had stopped a rig on the way. Most are sand or mud that wants the tires aired down, and then they go. Two were faults:
+
+- **t25 (Firebreak), 2,447 m.** The way out of a creek leaned 20 degrees into a pool over a metre deep, and every rig slid into it. Drivers of the real ford would not have that hole beside them.
+- **t36 (Pritchett Canyon), 5,518 m.** The mapped line crosses a ledge leaning 38 degrees. The Willys, FJ40 and Jimny went over, the rest took three tries. Nothing warned of it.
+
+`ease` is the same thing as `shelf`: a bench level across, with the line's own rise and fall, 3.2 m wide with banks either side. Tires aired down, 24 tries each, then the whole trail on street pressure:
+
+| | t25 before | now | t36 before | now |
+|---|---|---|---|---|
+| Got over, of 24 | 0 | 24 | 11 | 24 |
+| Willys: back to trail / rolled, whole trail | 4 / 3 | 1 / 0 | 27 / 13 | 24 / 11 |
+| Jimny | 3 / 0 | 0 / 0 | 12 / 5 | 9 / 5 |
+| FJ40 | 3 / 0 | 0 / 0 | 34 / 9 | 31 / 7 |
+
+What is left on t36 is at its rated obstacles. Black Gap's sand bank (t31, 5,279 m: the Hummer's place in the backlog) was tried too: easing it from 40 to 23 degrees changed nothing, on street
+pressure no heavy rig climbs sand like that, and aired down seven rigs of eight already did. It is left as surveyed. `tests/shelves.mjs` drives three rigs over each eased place.
