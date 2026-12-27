@@ -101,7 +101,8 @@ inside the kerb. A rig parked on a Boston pavement therefore stood 9 to 17 cm de
   triangle, found through an 8 m grid, `_walkIndex`). The Playground sets the same hook for its oval.
 - `sync` in `js/rig-model.js` stands each wheel on that height and carries the body on the four: raised by their mean,
   leant by their differences, so a car with two wheels on the kerb leans as it would. A wheel comes up over about a
-  third of a metre of travel. This is drawing only: what the rig does is still worked out on the ground alone, so no
+  third of a metre of travel; the body follows on time alone (`ride`), or it would tick up at every road edge taken at
+  speed (`tests/models.mjs` measures that at 60 mph). This is drawing only: what the rig does is still worked out on the ground alone, so no
   grade, lap time or obstacle moves.
 - Found on the way and fixed: the Freedom Trail's brick line hung 17 cm over the asphalt where it crosses a street;
   Salt Lake's long pavement strips stood up to 44 cm clear of a rise (now cut to 16 m like Boston's); the right-hand
