@@ -1,0 +1,22 @@
+# Rig Hero's online convoy rooms: one free web service on Render (server/rigServer.ts). The games themselves stay on
+# Vercel. Render wakes this service on the first connection after 15 quiet minutes (about a minute) and keeps it up
+# while anyone is driving. It rebuilds only when the room code changes, so a push to the games never drops a convoy.
+services:
+  - type: web
+    name: rig-hero-rooms
+    runtime: node
+    plan: free
+    branch: main
+    buildCommand: npm ci --ignore-scripts --include=dev
+    startCommand: node -r ts-node/register/transpile-only server/rigServer.ts
+    healthCheckPath: /healthz
+    buildFilter:
+      paths:
+        - server/rigRooms.ts
+        - server/rigServer.ts
+        - render.yaml
+        - package.json
+        - package-lock.json
+    envVars:
+      - key: NODE_VERSION
+        value: "22"

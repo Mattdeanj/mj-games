@@ -2,7 +2,8 @@
 // A room is a handful of drivers on the same trail. Each browser drives its own rig with its own physics and
 // sends where the rig is about fifteen times a second; the server only checks and passes those on. It owns the
 // room list, who is in each room, and the limits (room size, message size and rate), nothing about the driving.
-// Rooms live in memory only: a room is a drive in progress and is gone when the last driver leaves.
+// Rooms live in memory only: a room is a drive in progress. It closes when the last driver leaves it, and is kept a
+// few minutes when the last driver's connection only dropped (a phone that left the game to text the code to a friend).
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Json = any;
@@ -32,10 +33,11 @@ const STATE_MAX = 48;                   // numbers in one position message
 const STATE_GAP_MS = 30;                // a driver's position messages closer together than this are dropped
 const EVENT_GAP_MS = 150;               // and so are their other messages
 const IDLE_MS = 6 * 60 * 60 * 1000;     // a room nobody has moved in for this long is closed
+const EMPTY_KEEP_MS = 10 * 60 * 1000;   // a room whose last driver dropped off (and did not leave) waits this long for them or a friend
 const EVENTS = new Set(['strap', 'unstrap', 'conquer', 'finish', 'horn', 'drag', 'dragdone', 'race', 'racedone']);      // drag: a start on the strip; dragdone: a racer's time; race: a race called on a trail; racedone: a racer over its line
 
 interface Driver { id: string; socket: RigSocket; name: string; rig: string; gear: string[]; userId: number | null; lastState: number; lastEvent: number }
-interface Room { code: string; trail: string; drivers: Map<string, Driver>; created: number; updated: number; nextId: number }
+interface Room { code: string; trail: string; drivers: Map<string, Driver>; created: number; updated: number; nextId: number; emptied?: number }
 
 const rooms = new Map<string, Room>();
 const where = new Map<string, string>();   // socket id -> room code
@@ -63,14 +65,14 @@ const publicDriver = (d: Driver): Json => ({ id: d.id, name: d.name, rig: d.rig,
 
 function sweep(): void {
   const t = now();
-  for (const r of rooms.values()) if (!r.drivers.size || t - r.updated > IDLE_MS) { for (const d of r.drivers.values()) where.delete(d.socket.id); rooms.delete(r.code); }
+  for (const r of rooms.values()) if ((!r.drivers.size && t - (r.emptied || 0) > EMPTY_KEEP_MS) || t - r.updated > IDLE_MS) { for (const d of r.drivers.values()) where.delete(d.socket.id); rooms.delete(r.code); }
 }
-function leave(socket: RigSocket): void {
+function leave(socket: RigSocket, dropped = false): void {
   const code = where.get(socket.id); if (!code) return;
   where.delete(socket.id);
   const room = rooms.get(code); if (!room) return;
   const me = room.drivers.get(socket.id); room.drivers.delete(socket.id);
-  if (!room.drivers.size) { rooms.delete(code); return; }
+  if (!room.drivers.size) { if (dropped) room.emptied = now(); else rooms.delete(code); return; }
   if (me) for (const d of room.drivers.values()) d.socket.emit('rig:left', { id: me.id });
 }
 function seat(room: Room, socket: RigSocket, p: Json): Driver {
@@ -79,7 +81,7 @@ function seat(room: Room, socket: RigSocket, p: Json): Driver {
     id: 'd' + room.nextId++, socket, name: cleanName(p.name, who ? who.username.slice(0, 16) : 'Driver ' + room.nextId), rig: p.rig, gear: cleanGear(p.gear),
     userId: who ? who.userId : null, lastState: 0, lastEvent: 0,
   };
-  room.drivers.set(socket.id, d); where.set(socket.id, room.code); room.updated = now();
+  room.drivers.set(socket.id, d); where.set(socket.id, room.code); room.updated = now(); room.emptied = undefined;
   return d;
 }
 
@@ -98,11 +100,11 @@ export function handleRig(socket: RigSocket, ev: string, p: Json): Json {
     }
     case 'join': {
       const code = typeof p.code === 'string' ? p.code.toUpperCase().replace(/[^A-Z]/g, '') : '';
+      sweep();
       let room = rooms.get(code);
       // A driver coming back after a dropped connection finds the room gone if they were the last one in it, or if the
       // host that held it was restarted (on a serverless host a connection lasts minutes). They open it again as it was.
       if (!room && p.revive && code.length === 4 && idOk(p.trail, /^[tk]\d{1,3}$/) && idOk(p.rig, /^[a-z0-9-]{1,40}$/)) {
-        sweep();
         if (rooms.size >= MAX_ROOMS) return { error: 'The server is full right now. Try again in a few minutes.' };
         room = { code, trail: p.trail, drivers: new Map(), created: now(), updated: now(), nextId: 1 };
         rooms.set(code, room);
@@ -166,7 +168,7 @@ export function attachRigRooms(nsp: RigNamespace, opts: RigOptions = {}): void {
       });
     }
     socket.on('rig:state', (payload: Json) => { try { handleRig(socket, 'state', payload); } catch { /* a bad position message is dropped */ } });
-    socket.on('disconnect', () => leave(socket));
+    socket.on('disconnect', () => leave(socket, true));
   });
 }
 

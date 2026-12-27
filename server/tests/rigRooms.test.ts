@@ -92,8 +92,8 @@ test('a room is full at the limit, tells the rest when a driver drops, and close
   rest[0].fire('disconnect');
   assert.equal(host.got('rig:left').length, 1);
   assert.ok(late.call('join', { code, rig: 'ford-bronco' }).ok);
-  host.call('leave', {}); late.fire('disconnect'); for (const s of rest.slice(1)) s.fire('disconnect');
-  assert.equal(rigRoomCountForTests(), 0);
+  late.fire('disconnect'); for (const s of rest.slice(1)) s.fire('disconnect'); host.call('leave', {});
+  assert.equal(rigRoomCountForTests(), 0, 'the last driver leaving closes the room at once');
 });
 
 test('guests are let in unless sign-in is required; a signed-in driver gets their own name', () => {
@@ -113,7 +113,7 @@ test('a driver whose room was lost while they were away opens it again under the
   const a = fakeSocket('a'); join(a);
   const { code } = a.call('create', { trail: 't34', rig: 'jeep-wrangler-jl', name: 'Ann' });
   a.fire('disconnect');
-  assert.equal(rigRoomCountForTests(), 0);
+  clock += 11 * 60 * 1000;
   const a2 = fakeSocket('a2'), b = fakeSocket('b'); join(a2); join(b);
   assert.match(b.call('join', { code, rig: 'ford-bronco' }).error, /No room/);
   const back = a2.call('join', { code, rig: 'jeep-wrangler-jl', name: 'Ann', revive: true, trail: 't34' });
@@ -134,4 +134,26 @@ test('a room can be hosted on a track, and a driver can take the seat again with
   // changing rig mid-run: the same driver joins the same room again
   const again = b.call('join', { code: made.code, revive: true, trail: 'k3', rig: 'tesla-roadster', name: 'Bo' });
   assert.equal(again.trail, 'k3'); assert.equal(again.drivers.length, 1);
+});
+
+test('a room whose host only dropped off is still there for a friend, and for the host coming back', () => {
+  const join = setup();
+  const a = fakeSocket('a'); join(a);
+  const { code } = a.call('create', { trail: 't34', rig: 'jeep-wrangler-jl', name: 'Ann' });
+  a.fire('disconnect');                      // the phone left the game to text the code
+  assert.equal(rigRoomCountForTests(), 1);
+  clock += 3 * 60 * 1000;
+  const b = fakeSocket('b'); join(b);
+  assert.equal(b.call('join', { code, peek: true }).trail, 't34');
+  assert.ok(b.call('join', { code, rig: 'ford-bronco', name: 'Bo' }).ok);
+  const a2 = fakeSocket('a2'); join(a2);
+  const back = a2.call('join', { code, rig: 'jeep-wrangler-jl', name: 'Ann', revive: true, trail: 't34' });
+  assert.ok(back.ok); assert.equal(back.drivers.length, 1); assert.equal(back.drivers[0].name, 'Bo');
+  assert.equal(b.got('rig:joined').length, 1);
+  // nobody came: the room closes by itself
+  a2.fire('disconnect'); b.fire('disconnect');
+  clock += 11 * 60 * 1000;
+  const c = fakeSocket('c'); join(c);
+  assert.match(c.call('join', { code, peek: true }).error, /No room/);
+  assert.equal(rigRoomCountForTests(), 0);
 });

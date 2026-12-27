@@ -6,7 +6,12 @@
 // A copy with no server (the offline copy, a plain file host) has no online convoy: serverBase() is "".
 // Only a WebSocket is used: on a host that runs several copies of the server, each long-poll request could reach a
 // different copy, while a socket stays on one.
-const TIMEOUT = 8000;
+// The rooms may run on their own small server (Render's free plan), which sleeps after 15 quiet minutes and takes about
+// a minute to wake: the first connection is given that long, and the sheet says what is going on meanwhile.
+const TIMEOUT = 8000, WAKE = 90000, SLOW = 4000;
+const away = base => { try { return new URL(base).origin !== location.origin; } catch (e) { return false; } };
+// wake a sleeping room server ahead of the first Host or Join (asked as the "Drive with friends" sheet opens)
+export function wake(base) { if (base && away(base)) fetch(new URL(base).origin + "/healthz", { mode: "no-cors", cache: "no-store" }).catch(() => {}); }
 
 export function serverBase(params) {
   const clean = s => String(s || "").trim().replace(/\/+$/, "");
@@ -26,7 +31,7 @@ export class Net {
     this.base = base; this.sock = null; this.code = ""; this.you = ""; this.info = null; this.up = false;
     this.onJoined = this.onLeft = this.onState = this.onEvent = this.onLink = this.onRoster = null;
   }
-  async open() {
+  async open(onSlow) {
     if (this.sock) return;
     const { io } = await library();
     // A base with a path (the site's /api/rig function) is the socket's whole address: Vercel sends only that exact
@@ -46,10 +51,14 @@ export class Net {
         this.you = r.you; if (this.onRoster) this.onRoster(r.drivers); if (this.onLink) this.onLink(true);
       });
     });
+    // a server on this site answers at once or not at all; one of its own may be asleep, so the socket keeps trying
+    const far = away(this.base);
     await new Promise((res, rej) => {
-      const t = setTimeout(() => rej(new Error("Can't reach the game server.")), TIMEOUT);
-      sock.once("connect", () => { clearTimeout(t); res(); });
-      sock.once("connect_error", e => { clearTimeout(t); rej(new Error(/Unauthorized/.test(e && e.message) ? "Sign in on the MJ Games site to drive online." : "Can't reach the game server.")); });
+      const t = setTimeout(() => rej(new Error("Can't reach the game server.")), far ? WAKE : TIMEOUT);
+      const slow = far && onSlow ? setTimeout(() => onSlow("Waking the game server. After a quiet spell this takes up to a minute…"), SLOW) : 0;
+      const done = () => { clearTimeout(t); clearTimeout(slow); sock.off("connect_error", bad); };
+      const bad = e => { const no = /Unauthorized/.test(e && e.message); if (far && !no) return; done(); rej(new Error(no ? "Sign in on the MJ Games site to drive online." : "Can't reach the game server.")); };
+      sock.once("connect", () => { done(); res(); }); sock.on("connect_error", bad);
     }).catch(e => { this.close(); throw e; });
   }
   _ask(ev, p) {

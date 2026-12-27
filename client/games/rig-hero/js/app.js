@@ -11,7 +11,7 @@ import { Sound } from "./audio.js";
 import { Game } from "./game.js";
 import { warmRig } from "./rig-model.js";
 import { fmtTime } from "./hud.js";
-import { Net, serverBase } from "./net.js";
+import { Net, serverBase, wake } from "./net.js";
 import { rigStats, STAT_ROWS, AXLE_NAMES } from "./stats.js";
 import { stockSummary } from "./stock.js";
 import { AXLE, axleChoices, axleOf, matchedAxle, crawlRatio, gearTire, tireOf, setupOf, SETUPS, SETUP_BY_ID } from "./tuning.js";
@@ -110,8 +110,8 @@ class App {
     if (this.params.get("hook")) window.__rh = this;
     const t = this.params.get("trail");
     // a link with ?room=CODE joins that room; ?trail=..&host=1 hosts one (both use the saved rig and gear)
-    if (this.params.get("room")) { this.home(); return this.joinRoom(this.params.get("room")).catch(e => this.onlineSheet(e.message)); }
-    if (t && this.params.get("host") && this.catalog.trails.find(x => x.id === t && x.built)) { this.home(); return this.hostRoom(t).catch(e => this.onlineSheet(e.message)); }
+    if (this.params.get("room")) { this.home(); this.onlineSheet("Joining room " + this.params.get("room").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4) + "…"); return this.joinRoom(this.params.get("room")).catch(e => this.onlineSheet(e.message)); }
+    if (t && this.params.get("host") && this.catalog.trails.find(x => x.id === t && x.built)) { this.home(); this.onlineSheet("Opening a room…"); return this.hostRoom(t).catch(e => this.onlineSheet(e.message)); }
     if (t && this.catalog.trails.find(x => x.id === t && x.built)) return this.drive(t, this.params.get("rig") || this.save.rig, (this.params.get("gear") || this.build().join(",")).split(",").filter(Boolean));
     this.home();
   }
@@ -526,7 +526,7 @@ class App {
   }
   // ---------------------------------------------------------------- online convoy: host a room or join one with its code
   _me() { return { name: (this.save.name || "").trim().slice(0, 16), rig: this.save.rig, gear: this.build() }; }
-  async _link() { const base = serverBase(this.params); if (!base) throw new Error("This copy has no game server."); const n = new Net(base); await n.open(); return n; }
+  async _link() { const base = serverBase(this.params); if (!base) throw new Error("This copy has no game server."); const n = new Net(base); await n.open(t => { if (this._netMsg && this._netMsg.isConnected) this._netMsg.textContent = t; }); return n; }
   async hostRoom(trailId) {
     const n = await this._link();
     try { await n.create(trailId, this._me()); } catch (e) { n.close(); throw e; }
@@ -546,7 +546,7 @@ class App {
   onlineSheet(problem) {
     const base = serverBase(this.params), built = this.catalog.trails.filter(t => t.built);
     if (!base) return this.openSheet(el("h2", null, "Drive with friends"), el("p", "sub", "Online convoys run on the MJ Games site, where the game server is. This copy has no server, so it drives offline only: the computer can still drive a convoy rig for you (pick one in the Garage)."), btn("OK", "key-amber", () => this.closeSheet()));
-    const msg = el("p", "net-msg", problem || ""); msg.setAttribute("role", "status");
+    const msg = this._netMsg = el("p", "net-msg", problem || ""); msg.setAttribute("role", "status"); wake(base);
     const name = el("input", "net-in"); name.maxLength = 16; name.placeholder = "Your name"; name.value = this.save.name || ""; name.autocomplete = "nickname"; name.setAttribute("aria-label", "Your name");
     const code = el("input", "net-in net-code"); code.maxLength = 4; code.placeholder = "CODE"; code.autocapitalize = "characters"; code.autocomplete = "off"; code.spellcheck = false; code.setAttribute("aria-label", "Room code");
     code.oninput = () => { code.value = code.value.toUpperCase().replace(/[^A-Z]/g, ""); };
