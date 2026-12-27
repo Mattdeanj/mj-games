@@ -3547,3 +3547,7 @@ Rivals (`js/race-driver.js`) use `World.stayOnPath` too. `tests/city-convoy.mjs`
 | Wrangler, Supra, Unimog | 432, 427, 616 s | 417, 403, 561 s |
 
 On the other side, quicker rivals in a race there run into something more often (all levels, nine races: 12 times before, 18 after).
+
+**Wheels climb the edge, the body follows (2026-12-26, after PR 65).** PR 65 stands each wheel on the drawn surface within about a third of a metre
+of travel, and carried the body on them at the same rate: at speed that was one frame, up to 3.5 cm (the step run 53 had removed). The wheels still do
+that; the body now follows on its own easing by time only (`ride` in `js/rig-model.js`), at most 0.5 cm a frame. `tests/models.mjs` checks it at 60 mph.
