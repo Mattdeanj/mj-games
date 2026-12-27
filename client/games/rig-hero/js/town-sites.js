@@ -607,7 +607,38 @@ export function buildSites(T) {
     S.wall(0, 26.5, 34, 0.4, 2);
     for (const lx of [-8, 9]) { S.cyl(0.07, 0.1, 1.2, lx, 0.6, 24.6, "#8a8f8c", 8); S.box(0.24, 0.24, 0.7, lx, 1.34, 24.7, "#b08d3a", 0, -0.18); S.post(lx, 24.6, 0.3); }
     S.box(2.2, 0.08, 0.5, 0, 0.46, 23.6, "#6b4a2e"); for (const e of [-0.95, 0.95]) S.box(0.08, 0.46, 0.5, e, 0.23, 23.6, "#3a3026"); S.post(0, 23.6, 1.0);
-    S.board(4.6, 1.3, 20, 0.9, 24.6, 0.3 + Math.PI, (g, W, H, px) => { g.fillStyle = "#5a4632"; g.fillRect(0, 0, W, H); word(g, "COYOTE GORGE", W / 2, H * 0.36, 0.5 * px, "#f1e3b8", { font: SLAB, max: W - 20 }); word(g, "540 FT TO THE RIVER · KEEP BACK FROM THE EDGE", W / 2, H * 0.76, 0.2 * px, "#f1e3b8", { max: W - 20 }); }, null, "#4a3a2a");
+    S.board(4.6, 1.3, 20, 0.9, 24.6, 0.3 + Math.PI, (g, W, H, px) => { g.fillStyle = "#5a4632"; g.fillRect(0, 0, W, H); word(g, "COYOTE GORGE", W / 2, H * 0.36, 0.5 * px, "#f1e3b8", { font: SLAB, max: W - 20 }); word(g, "900 FT TO THE RIVER · KEEP BACK FROM THE EDGE", W / 2, H * 0.76, 0.2 * px, "#f1e3b8", { max: W - 20 }); }, null, "#4a3a2a");
+    S.done(); }
+
+  // ---- Valley View: a pull-out on the rim of the first bench, with the town straight below
+  if (P.view) { const V = P.view, S = new Site(T, V.x, V.z, 0);
+    for (let k = -3; k <= 3; k++) { const lx = k * 5.5; S.box(0.8, 1.0, 0.8, lx, 0.5, 21, "#b08a6a"); S.box(0.95, 0.12, 0.95, lx, 1.05, 21, "#c9a98a"); if (k < 3) S.cyl(0.11, 0.11, 5.5, lx + 2.75, 0.72, 21, "#6b4a2e", 7, 0, Math.PI / 2); }
+    S.wall(0, 21, 17.5, 0.4, 2);
+    S.cyl(0.07, 0.1, 1.2, 6, 0.6, 19.2, "#8a8f8c", 8); S.box(0.24, 0.24, 0.7, 6, 1.34, 19.3, "#b08d3a", 0, 0.18); S.post(6, 19.2, 0.3);
+    S.box(2.2, 0.08, 0.5, -6, 0.46, 18.6, "#6b4a2e"); for (const e of [-0.95, 0.95]) S.box(0.08, 0.46, 0.5, -6 + e, 0.23, 18.6, "#3a3026"); S.post(-6, 18.6, 1.0);
+    S.board(4.4, 1.3, -14, 0.9, 16, Math.PI - 0.5, (g, W, H, px) => { g.fillStyle = "#5a4632"; g.fillRect(0, 0, W, H); word(g, "VALLEY VIEW", W / 2, H * 0.36, 0.5 * px, "#f1e3b8", { font: SLAB, max: W - 20 }); word(g, "ELEVATION 5,217 FT · THE RIM IS 360 FT HIGHER", W / 2, H * 0.76, 0.2 * px, "#f1e3b8", { max: W - 20 }); }, null, "#4a3a2a");
+    S.done(); }
+
+  // ---- Thunderhead Buttes State Park, where the highway ends: a lot, a fee hut, shade and tables, a trailhead
+  if (G.park) { const C = G.park, S = new Site(T, C.x, C.z, 0), brown = "#5a4632", cream = "#f1e3b8", L = C.lot2, x0 = L[0] - C.x, x1 = L[1] - C.x, z0 = L[2] - C.z, z1 = L[3] - C.z;
+    // the lot: a row of bays along each side, and kerb stones at the far end
+    for (let x = x0 + 12; x <= x1 - 4; x += 3) for (const z of [z0 + 2.8, z1 - 2.8]) S.box(0.12, 0.03, 5, x, 0.03, z, "#d8d2c0");
+    for (let z = z0 + 2; z <= z1 - 2; z += 4) { S.box(0.5, 0.3, 2.6, x1 + 0.4, 0.15, z, "#b7ab95"); } S.wall(x1 + 0.4, 0, 0.3, (z1 - z0) / 2, 0.5);
+    // the sign at the way in: a slab of board on a stone base
+    S.box(6.4, 0.9, 1.1, x0 + 6, 0.45, z1 + 6, "#b08a6a", Math.PI / 2 + 0.25); S.box(6.0, 2.0, 0.3, x0 + 6, 1.9, z1 + 6, brown, Math.PI / 2 + 0.25); S.post(x0 + 6, z1 + 6, 2.2);
+    for (const sd of [1, -1]) { const ry = -Math.PI / 2 + 0.25 + (sd > 0 ? 0 : Math.PI); S.face(5.8, 1.8, x0 + 6 - sd * 0.16 * Math.cos(0.25), 1.0, z1 + 6 - sd * 0.16 * Math.sin(0.25) * -1, ry, (g, W, H, px) => { g.fillStyle = brown; g.fillRect(0, 0, W, H); g.strokeStyle = cream; g.lineWidth = 0.06 * px; g.strokeRect(0.12 * px, 0.12 * px, W - 0.24 * px, H - 0.24 * px); word(g, "THUNDERHEAD BUTTES", W / 2, H * 0.36, 0.5 * px, cream, { font: SLAB, max: W - 0.5 * px }); word(g, "STATE PARK", W / 2, H * 0.7, 0.4 * px, cream, { font: SLAB, max: W - px }); }); }
+    // the fee hut beside the way in
+    S.block(2.8, 2.5, 2.8, x0 + 5, 0, z0 + 20, "boards", "#7a5a3c"); S.box(3.8, 0.16, 3.8, x0 + 5, 2.58, z0 + 20, "#4a3a2a"); S.wall(x0 + 5, z0 + 20, 1.4, 1.4, 3);
+    S.front(2.8, 2.5, x0 + 5, 0, z0 + 21.41, 0, "boards", "#7a5a3c", (g, W, H, px) => { pane(g, 0.5 * px, H - 2.0 * px, 1.8 * px, 0.9 * px, "#3a3026", [2, 1]); word(g, "DAY USE $2", W / 2, H - 0.7 * px, 0.26 * px, cream, { max: W - 10 }); word(g, "SELF PAY", W / 2, H - 0.35 * px, 0.2 * px, cream, { max: W - 10 }); });
+    // restrooms in block and timber, north of the lot
+    { const rx = 14, rz = z0 - 9; S.block(9, 2.9, 5, rx, 0, rz, "block", "#b9a98c"); S.box(10.4, 0.18, 6.6, rx, 3.0, rz, "#4a3a2a", 0, 0.06); S.wall(rx, rz, 4.5, 2.5, 4);
+      S.front(9, 2.9, rx, 0, rz + 2.52, 0, "block", "#b9a98c", (g, W, H, px) => { door(g, 1.4 * px, H - 2.1 * px, 0.95 * px, 2.1 * px, brown); door(g, W - 2.35 * px, H - 2.1 * px, 0.95 * px, 2.1 * px, brown); word(g, "MEN", 1.87 * px, H - 2.4 * px, 0.24 * px, "#3a3026"); word(g, "WOMEN", W - 1.87 * px, H - 2.4 * px, 0.24 * px, "#3a3026"); streaks(g, 0, 0, W, H, 16, "110,70,40"); }); }
+    // two shelters with a table under each, on the gravel south of the lot
+    for (const sx of [-12, 12]) { const sz = z1 + 12; for (const [ex, ez] of [[-2.8, -2.2], [2.8, -2.2], [-2.8, 2.2], [2.8, 2.2]]) { S.box(0.2, 2.7, 0.2, sx + ex, 1.35, sz + ez, "#6b4a2e"); S.post(sx + ex, sz + ez, 0.2); }
+      S.box(7.2, 0.16, 6, sx, 2.85, sz, "#8c5a3a", 0, 0.08); S.box(2.2, 0.08, 0.8, sx, 0.76, sz, "#8a6a48"); for (const e of [-0.7, 0.7]) S.box(2.2, 0.06, 0.28, sx, 0.45, sz + e, "#8a6a48"); for (const e of [-0.8, 0.8]) S.box(0.1, 0.76, 1.5, sx + e, 0.38, sz, "#3a3026"); S.post(sx, sz, 1.2); }
+    // the trailhead: a map under a little roof, and the start of the path
+    { const tx = x1 - 4, tz = z1 + 14; S.board(3.2, 1.9, tx, 0.9, tz, -Math.PI / 2, (g, W, H, px) => { g.fillStyle = "#e9dcc0"; g.fillRect(0, 0, W, H); g.fillStyle = brown; g.fillRect(0, 0, W, 0.42 * px); word(g, "BUTTE LOOP TRAIL", W / 2, 0.22 * px, 0.26 * px, cream, { font: SLAB, max: W - 10 }); g.strokeStyle = "#a3241c"; g.lineWidth = 0.05 * px; g.setLineDash([0.12 * px, 0.08 * px]); g.beginPath(); g.moveTo(0.4 * px, 1.5 * px); g.bezierCurveTo(1.0 * px, 0.6 * px, 2.0 * px, 1.9 * px, 2.8 * px, 0.8 * px); g.stroke(); g.setLineDash([]); g.fillStyle = "#b9764f"; for (const [bx, by, br] of [[1.1, 1.05, 0.22], [2.1, 1.35, 0.3], [2.6, 1.0, 0.16]]) { g.beginPath(); g.arc(bx * px, by * px, br * px, 0, 7); g.fill(); } word(g, "2.4 MILES · CARRY WATER", W / 2, 1.76 * px, 0.14 * px, "#3a3026", { max: W - 10 }); }, null, "#4a3a2a"); S.box(3.8, 0.12, 1.2, tx, 2.95, tz, "#4a3a2a", Math.PI / 2, 0, 0); }
+    lamp(S, x0 + 14, z0 - 1.2, 1); lamp(S, x1 - 10, z1 + 1.2, -1);
     S.done(); }
 
   // ---- Dry Lake Speedway: boards for the crowd, a flag stand at the line, tyres round the inside of the turns

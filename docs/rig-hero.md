@@ -3577,3 +3577,20 @@ toward the courthouse. Route 66 bends south around Stanley's square on its way t
 - Not done: nobody lives there (no people, no moving traffic); the convoy rig and race rivals do not know about
   buildings; the gorge cannot be driven into and out of (Set upright hauls you back to the rim); the lap target is a
   guess; the Sunset Rim is two plain buildings.
+
+### The climb, the red wall and the state park (owner, 2026-12-26 late)
+Three asks about the land of `k30`, made after the town on Main Street was rebuilt by another hand (that part is not
+this section's business and was left alone). All three are in `tools/rig-hero/route66.mjs`; nothing here uses a name
+or a design from anywhere else.
+- **The scenic drive climbs.** The mesa has two tiers now: the bench over the town (`TOP`, 90 m up) and an upper tier
+  (`TOP2`, 200 m up, its foot at `rim2Z`). Rimrock Road is 3.5 km: up the first canyon under two arches on to the
+  bench, west along the bench past Valley View (`VIEW`, a pull-out on the rim with the town straight below), then up a
+  second canyon under the third arch to the top and the gorge, which is 275 m deep from there. Steepest pitch 15%.
+  The road must come at the Sunset Rim from the south-east: the motel wing stands across any other way in.
+- **The Red Wall.** The oval's west turn runs up on to rock (`BANK`): a quarter pipe of 30 m radius, 17 m wider than
+  the track and 15 m high, under a butte that wraps the turn. `oval.bank` in the meta tells `Town.update` that the
+  high line is still on the track, so the lap stays timed. `tests/town.mjs` rides it 8 m up at 47 mph.
+- **Thunderhead Buttes State Park** (`PARK`, name mine) is where the highway now ends, east of town under the
+  mountains: a paved lot with bays, a sign, a fee hut, restrooms, two shelters and a trailhead board. The highway used
+  to run on under the skyline rocks.
+- Valley View, the park and the Red Wall are on the Go to list and so on the map; the map's box grew to hold them.

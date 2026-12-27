@@ -19,10 +19,13 @@ const DIRT = 0, ROCK = 1, SAND = 2, GRASS = 5, GRAVEL = 6, BED = 7, ASPHALT = 8;
 
 // ---------------------------------------------------------------- the lie of the land
 const B = 1500;                          // the plain the town stands on
-const TOP = B + 90;                      // the mesa's top
+const TOP = B + 90;                      // the mesa's first bench, the one that stands over the town
+const TOP2 = B + 200;                    // its upper tier, where Rimrock Road ends: the drive is a climb of 200 m
 const mix = (a, b, t) => a + (b - a) * t;
 // the mesa's south rim, as a line of z for each x, and the deep canyon's axis beyond it
 const rimZ = x => -400 + 70 * Math.sin(x / 310 + 1) + 40 * Math.sin(x / 120);
+// the foot of the upper tier: it stands well back from the bench's rim, and comes forward in the west, where the road climbs it
+const rim2Z = x => -900 + 255 * sm(-380, -620, x) + 30 * Math.sin(x / 170 + 2);
 const gorgeZ = x => -1440 + 70 * Math.sin(x / 280);
 const GORGE = { half: 180, depth: 165 };
 // a cliff in two tiers with a bench between them: 0 at the foot of the talus, 1 on top. d is metres in from the rim.
@@ -48,11 +51,12 @@ function natural(x, z) {
   if (m > 0) {
     // the deep canyon cut through it
     const dg = Math.abs(z - gorgeZ(x)) + (fbm(x, z, 70, 47, 3) - 0.5) * 40, k = cliff(dg - GORGE.half + 37);
-    const top = TOP + (fbm(x, z, 260, 51, 3) - 0.5) * 8 + 36 * sm(0.55, 0.7, fbm(x, z, 900, 53, 2)) * sm(-1700, -2100, z);
+    const t2 = cliff(rim2Z(x) - z + (fbm(x, z, 90, 141, 3) - 0.5) * 50);
+    const top = TOP + (TOP2 - TOP) * t2 + (fbm(x, z, 260, 51, 3) - 0.5) * 8 + 36 * sm(0.55, 0.7, fbm(x, z, 900, 53, 2)) * sm(-1700, -2100, z);
     const floor = TOP - GORGE.depth + 5 * sm(0, 60, dg);
     const up = mix(floor, top, k);
     h = mix(h, up, m);
-    if (m > 0.9) { cls = k < 0.02 ? (dg < 14 ? BED : SAND) : fbm(x, z, 40, 57, 2) > 0.5 ? ROCK : DIRT; veg = k > 0.98 ? 0.25 * sm(0.45, 0.7, fbm(x, z, 50, 59, 3)) : k < 0.02 ? 0.4 * sm(14, 30, dg) : 0; }
+    if (m > 0.9) { cls = k < 0.02 ? (dg < 14 ? BED : SAND) : fbm(x, z, 40, 57, 2) > 0.5 ? ROCK : DIRT; veg = k > 0.98 ? 0.25 * sm(0.45, 0.7, fbm(x, z, 50, 59, 3)) : k < 0.02 ? 0.4 * sm(14, 30, dg) : 0; if (t2 > 0.05 && t2 < 0.99) { cls = t2 > 0.2 ? ROCK : DIRT; veg = 0; } }
     else { cls = DIRT; veg *= 1 - m * 3; if (veg < 0) veg = 0; }
   }
   for (const [bx, bz, br, bh, sd] of BUTTES) {
@@ -85,8 +89,11 @@ function line(ctrl, step = 2) {
 }
 const TOWN = 300;                        // Main Street runs from x = -TOWN to +TOWN along z = 0
 const FRESH = [-154, 300];                // the stretch of it that was repaved
-const HWY = line([[-1100, 70], [-860, 52], [-620, 18], [-440, 2], [-TOWN, 0], [-150, 0], [0, 0], [55, 0], [78, 0], [100, 9], [128, 34], [155, 39], [193, 17], [228, 0], [TOWN, 0], [382,-4], [425,-15], [520,-152], [660,-162], [780, -92], [960, -96], [1150, -70]]);
-const RIM = line([[380, -4], [392, -120], [372, -250], [335, -370], [300, -480], [370, -580], [490, -640], [560, -740], [500, -850], [380, -900], [270, -970], [210, -1070], [180, -1160], [156, -1218]]);
+const HWY = line([[-1100, 70], [-860, 52], [-620, 18], [-440, 2], [-TOWN, 0], [-150, 0], [0, 0], [55, 0], [78, 0], [100, 9], [128, 34], [155, 39], [193, 17], [228, 0], [TOWN, 0], [382,-4], [425,-15], [520,-152], [660,-162], [780, -92], [860, -96], [905, -96]]);      // it ends at the state park's lot, under the mountains
+// Rimrock Road: up the first canyon under two arches on to the bench, west along the bench past the valley view, then up
+// the second canyon, under the third arch, to the top and the rim of the gorge. 3.4 km and 200 m of climbing.
+const RIM = line([[380, -4], [392, -120], [372, -250], [335, -370], [300, -480], [370, -580], [490, -640], [540, -720], [480, -790], [350, -780], [180, -640], [60, -470], [-60, -432], [-250, -520], [-450, -560], [-620, -700], [-690, -880], [-640, -1040], [-480, -1130], [-280, -1120], [-100, -1140], [70, -1110], [190, -1120], [182, -1170], [156, -1218]]);
+const VIEW = { x: -62, z: -400, r: 26 };  // the valley view: a gravel pull-out on the bench's rim, straight over the town
 // The through route bends around the station square. The centreline continues to Stanley.
 const SQUARE = line([[79, 0], [122, 0]]);
 const MESA_ST = line([[0, -7], [0, -118]]);
@@ -103,10 +110,13 @@ const ROADS = [
 { // Rimrock Road's own height: the plain at the bottom, the mesa's top at the head of the canyon
   let s = 0; const S = RIM.map((p, i) => i ? (s += Math.hypot(p[0] - RIM[i - 1][0], p[1] - RIM[i - 1][1])) : 0), L = s;
   ROADS[1].S = S; ROADS[1].L = L;
-  ROADS[1].y = (p, i) => { const c = 0.5 * sm(300, 1400, S[i]) + 0.5 * lin(300, 1400, S[i]); return mix(plain(p[0], p[1]), TOP, c); };
+  // the first canyon tops out on the bench after 1,100 m; the second climb starts where the road meets the upper tier
+  let u0 = RIM.findIndex((p, i) => S[i] > 1500 && p[1] < rim2Z(p[0]) + 45); const U0 = S[u0], U1 = L - 150;
+  ROADS[1].U0 = U0; ROADS[1].U1 = U1;
+  ROADS[1].y = (p, i) => { const c = 0.5 * sm(300, 1100, S[i]) + 0.5 * lin(300, 1100, S[i]), c2 = 0.5 * sm(U0, U1, S[i]) + 0.5 * lin(U0, U1, S[i]); return mix(plain(p[0], p[1]), TOP, c) + (TOP2 - TOP) * c2; };
 }
 // the three arches over Rimrock Road: [metres up the road, half the span, height of the opening, name]
-const ARCH_S = [[500, 11, 10.5, "Needle Gate"], [905, 13, 12, "The Eyebrow"], [1215, 12, 11, "Last Light Arch"]];
+const ARCH_S = [[500, 11, 10.5, "Needle Gate"], [880, 13, 12, "The Eyebrow"], [Math.round(ROADS[1].U0 + 0.5 * (ROADS[1].U1 - ROADS[1].U0)), 12, 11, "Last Light Arch"]];
 const CELL = 32, grid = new Map();
 ROADS.forEach((r, ri) => {
   r.Y = r.pts.map((p, i) => r.y(p, i)); r.H = r.pts.map(p => r.hw(p));
@@ -151,6 +161,10 @@ const SITES = {
 };
 const END = RIM[RIM.length - 1], PADR = 46;
 SITES.lodge = { x: END[0] - 22, z: END[1] - 6, pad: PADR };
+// Thunderhead Buttes State Park, at the east end of the highway under the mountains: a paved lot, and a gravel yard round it
+const PARK = { x: 940, z: -96, pad: [900, 980, -146, -42], lot: [905, 975, -126, -66] }; PARK.y = plain(905, -96); SITES.park = { x: PARK.x, z: PARK.z, pad: PARK.pad, lot2: PARK.lot };
+// The west turn of the oval runs up a wall of red rock: a quarter pipe 30 m in radius, 17 m wider than the track
+const BANK = { w: 8, rad: 30, high: 15 };
 const ovalD = (x, z) => Math.hypot(Math.max(Math.abs(x - OVAL.x) - OVAL.a, 0), z - OVAL.z) - OVAL.r;
 // Turns three and four are the east end. The first half of it is the loose one: deep sand, sloping the wrong way.
 const loose = (x, z) => sm(OVAL.x + OVAL.a - 6, OVAL.x + OVAL.a + 16, x) * sm(OVAL.z - 26, OVAL.z + 4, z);
@@ -181,6 +195,16 @@ function ground(x, z) {
         const e = Math.abs(d) - OVAL.hw - 1.5; if (e < 3.4) { const turn = sm(OVAL.a - 30, OVAL.a + 10, Math.abs(x - OVAL.x)), edge = y0 + (d > 0 ? mix(0.012, 0.075, turn) * 2 * OVAL.hw : 0); g.h = edge + 0.5 * Math.sin(Math.PI * e / 3.4); g.cls = DIRT; g.tread = 0.2; }
         if (d < 0 || far < 16) { g.veg = 0; g.wild = false; }
       }
+      // the west turn: the track runs up on to slickrock, steeper the higher you ride, under a butte that wraps the turn
+      const wk = sm(OVAL.x - OVAL.a + 15, OVAL.x - OVAL.a - 25, x), u = d + OVAL.hw;
+      if (wk > 0 && u > 0 && far < 130) {
+        const W = 2 * OVAL.hw + BANK.w, o = u - W; let hb;
+        if (o <= 0) hb = y0 + BANK.rad - Math.sqrt(BANK.rad * BANK.rad - u * u);
+        else if (o <= 7) hb = y0 + BANK.high + 8 * sm(0, 7, o);
+        else hb = mix(g.h, y0 + BANK.high + 8 + (fbm(x, z, 30, 93, 3) - 0.5) * 6 * sm(7, 25, o), cliff(55 - o + (fbm(x, z, 60, 95, 3) - 0.5) * 30));
+        const was = g.h; g.h = mix(g.h, hb, wk);
+        if (g.h - was > 0.3 || o <= 0) { g.cls = u > 10 || o > 0 ? ROCK : DIRT; g.veg = 0; g.wild = false; g.tread = o <= 0 ? 1 : 0; }
+      }
     } }
   // --- the town: level ground, and each stop's own lot
   { const kx = sm(TOWN + 90, TOWN, Math.abs(x)), kz = sm(150, 100, Math.abs(z + 8)), k = kx * kz;
@@ -189,7 +213,11 @@ function ground(x, z) {
     if (Math.abs(x) < TOWN - 6 && Math.abs(z) < 30) { g.veg = 0; g.wild = false; if (Math.abs(z) > 10.8 && g.cls !== ASPHALT && g.cls !== GRASS) { g.cls = GRAVEL; g.tread = 0.6; } }      // the pavements beside Main Street, and the lots the shops stand on
   }
   // --- the rim: a gravel yard round the closed motel, right on the edge
-  { const d = Math.hypot(x - SITES.lodge.x, z - SITES.lodge.z); if (d < PADR + 30 && z > gorgeZ(x) + GORGE.half - 30) { const k = 1 - sm(PADR, PADR + 30, d); g.h = mix(g.h, TOP, k); if (d < PADR) { g.cls = GRAVEL; g.tread = 0.8; g.veg = 0; g.wild = false; } else g.veg *= 1 - k; } }
+  { const d = Math.hypot(x - SITES.lodge.x, z - SITES.lodge.z); if (d < PADR + 30 && z > gorgeZ(x) + GORGE.half - 30) { const k = 1 - sm(PADR, PADR + 30, d); g.h = mix(g.h, TOP2, k); if (d < PADR) { g.cls = GRAVEL; g.tread = 0.8; g.veg = 0; g.wild = false; } else g.veg *= 1 - k; } }
+  // --- the valley view on the bench's rim, and the state park's lot where the highway ends
+  { const d = Math.hypot(x - VIEW.x, z - VIEW.z); if (d < VIEW.r + 16) { const k = 1 - sm(VIEW.r, VIEW.r + 16, d); g.h = mix(g.h, TOP, k); if (d < VIEW.r) { g.cls = GRAVEL; g.tread = 0.8; g.veg = 0; g.wild = false; } else g.veg *= 1 - k; } }
+  { const [x0, x1, z0, z1] = PARK.pad, d = Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1));
+    if (d < 40) { const k = 1 - sm(6, 40, d); g.h = mix(g.h, PARK.y, k); g.veg *= 1 - k * 0.8; if (d < 6) { g.veg = 0; g.wild = false; g.tread = 1; g.cls = d === 0 && x <= PARK.lot[1] && z >= PARK.lot[2] && z <= PARK.lot[3] ? ASPHALT : GRAVEL; } } }
   // --- roads: level across, the ground beside them brought to meet them
   const n = roadNear(x, z);
   if (n) {
@@ -233,8 +261,11 @@ const spots = [
   { id: "motel", name: "Cozy Cone Motel", x: -115, z: -10, hd: N0, note: "Sleep in a traffic cone. Vacancy, by the look of the sign." },
   { id: "oval", name: "Dry Lake Speedway", x: OVAL.x + 40, z: OVAL.z - OVAL.r, hd: W0, note: "A dirt oval on the old lake bed, driven anticlockwise. Laps are timed from the line. Turn three is loose sand that slopes the wrong way: lift early." },
   { id: "dustpan", name: "The Dustpan (turn three)", x: OVAL.x + 20, z: OVAL.z + OVAL.r, hd: E0, note: "The loose one. Deep sand, off camber, and cactus on the outside." },
-  { id: "rimrock", name: "Rimrock Road", ...(({ x, z, hd }) => ({ x, z, hd }))(at(RIM, 12)), note: "The scenic road north out of the valley: up the canyon, under three arches, to the rim." },
-  ...ARCHES.map((a, k) => { const q = at(RIM, rimAt(ARCH_S[k][0] - 45)); return { id: "arch" + (k + 1), name: a.name, x: q.x, z: q.z, hd: q.hd, note: ["The first arch: a thin span over the road at the canyon's mouth.", "The second arch, low and heavy, halfway up.", "The third arch, at the head of the canyon. The road tops out just beyond it."][k] }; }),
+  { id: "rimrock", name: "Rimrock Road", ...(({ x, z, hd }) => ({ x, z, hd }))(at(RIM, 12)), note: "The scenic road north out of the valley: 200 m of climbing in two canyons, under three arches, to the rim." },
+  ...ARCHES.map((a, k) => { const q = at(RIM, rimAt(ARCH_S[k][0] - 45)); return { id: "arch" + (k + 1), name: a.name, x: q.x, z: q.z, hd: q.hd, note: ["The first arch: a thin span over the road at the canyon's mouth.", "The second arch, low and heavy, halfway up.", "The third arch, in the upper canyon. The top is not far beyond it."][k] }; }),
+  { id: "view", name: "Valley View", x: VIEW.x, z: VIEW.z - 8, hd: S0, note: "A pull-out on the rim of the first bench. The whole town is laid out below." },
+  { id: "park", name: "Thunderhead Buttes State Park", x: PARK.lot[0] + 20, z: PARK.z + 8, hd: E0, note: "Where the highway ends: a lot, shade, picnic tables and a trailhead under the buttes." },
+  { id: "bank", name: "The Red Wall (turns one and two)", x: OVAL.x - 30, z: OVAL.z - OVAL.r, hd: W0, note: "The west turn runs up on to red rock like half a pipe. The faster you go, the higher you ride." },
   { id: "lodge", name: "Sunset Rim Motel & Cafe", x: END[0] + 6, z: END[1] + 14, hd: N0, note: "Closed since the interstate went through. The view over Coyote Gorge is still open." }
 ];
 
@@ -245,12 +276,12 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const ps = [0]; for (let i = 1; i < pts.length; i++) ps.push(ps[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
   // close-up ground: every 128 m tile near something to drive on or stand beside
   const want = []; const near = (x, z, r) => want.push([x, z, r]);
-  HWY.forEach((p, i) => { if (i % 8 === 0 && p[0] > -780 && p[0] < 700) near(p[0], p[1], 150); }); RIM.forEach((p, i) => { if (i % 8 === 0) near(p[0], p[1], 170); }); SPEEDWAY_RD.forEach((p, i) => { if (i % 8 === 0) near(p[0], p[1], 110); });
+  HWY.forEach((p, i) => { if (i % 8 === 0 && p[0] > -780) near(p[0], p[1], 150); }); near(PARK.x, PARK.z, 190); near(VIEW.x, VIEW.z, 120); RIM.forEach((p, i) => { if (i % 8 === 0) near(p[0], p[1], 170); }); SPEEDWAY_RD.forEach((p, i) => { if (i % 8 === 0) near(p[0], p[1], 110); });
   for (let x = -TOWN; x <= TOWN; x += 60) { near(x, -90, 110); near(x, 70, 110); }
   for (let a = 0; a < 6.283; a += 0.3) near(OVAL.x + Math.cos(a) * (OVAL.a + OVAL.r), OVAL.z + Math.sin(a) * OVAL.r * 1.1, 150);
   near(SITES.lodge.x, SITES.lodge.z, 260);
   const n1 = NEAR + 1, tiles = [];
-  for (let tz = -14; tz <= 8; tz++) for (let tx = -8; tx <= 8; tx++) { const cx = (tx + 0.5) * NEAR, cz = (tz + 0.5) * NEAR; if (want.some(w => Math.hypot(Math.max(Math.abs(w[0] - cx) - NEAR / 2, 0), Math.max(Math.abs(w[1] - cz) - NEAR / 2, 0)) < w[2])) tiles.push([tx, tz]); }
+  for (let tz = -14; tz <= 8; tz++) for (let tx = -8; tx <= 10; tx++) { const cx = (tx + 0.5) * NEAR, cz = (tz + 0.5) * NEAR; if (want.some(w => Math.hypot(Math.max(Math.abs(w[0] - cx) - NEAR / 2, 0), Math.max(Math.abs(w[1] - cz) - NEAR / 2, 0)) < w[2])) tiles.push([tx, tz]); }
   // packs in the order the way through meets them, each with the stretches of the way it is wanted for
   const sOf = ([tx, tz]) => { const cx = (tx + 0.5) * NEAR, cz = (tz + 0.5) * NEAR; let bd = 1e18, bi = 0; pts.forEach((p, i) => { const d = (p[0] - cx) * (p[0] - cx) + (p[1] - cz) * (p[1] - cz); if (d < bd) { bd = d; bi = i; } }); return ps[bi]; };
   tiles.forEach(t => t.push(sOf(t))); tiles.sort((a, b) => a[2] - b[2]);
@@ -296,13 +327,13 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     // each old piece ends on the new one's first or last point, so no ground shows between them
     cut("west", "old", 0, -1100, FRESH[0] + 2); cut("fresh", "new", 0, FRESH[0], FRESH[1]); cut("east", "old", 0, FRESH[1] - 6, 1150); cut("rim", "old", 1, -1e9, 1e9, 2); cut("square", "new", 4, -1e9, 1e9); cut("mesa", "old", 2, -1e9, 1e9); }
   const meta = {
-    id: ID, name: NAME, state: "TRK", difficulty: 1, stages: [], length: Math.round(ps[ps.length - 1]), gain: TOP - B, elevMin: B, elevMax: TOP,
+    id: ID, name: NAME, state: "TRK", difficulty: 1, stages: [], length: Math.round(ps[ps.length - 1]), gain: TOP2 - B, elevMin: B, elevMax: TOP2,
     origin: { lat: 35.02, lon: -110.3, utmZone: 12, e: 0, n: 0 }, biome: "slickrock", lidar: 0, pathStep: 2, path: pts.map(p => [Math.round(p[0] * 10), Math.round(p[1] * 10)]), startHeading: +E0.toFixed(4),
     near: { size: NEAR, n: n1, q: HQ, packs }, mid: { size: MID, n: n2, res: MIDRES, q: 0.1, packs: [{ h: "mid-00.png", cols, tiles: mlist }] },
     far: { file: "far.png", x0: fx0, z0: fx0, size: fsize, n: fn, base: fbase, q: 0.1 }, color: null, water,
     obstacles: [], feats: [], rocks: rocks.map(r => [Math.round(r[0] * 10), Math.round(r[1] * 10), Math.round(r[2] * 100), Math.round(r[3] * 100)]), zones: [],
     free: true, mix: "route66",
-    play: { town: true, title: "Radiator Springs", base: B, top: TOP, box: [-720, -1330, 760, 700], main: TOWN, fresh: FRESH, roads, sites: SITES, oval: OVAL, arches: ARCHES.map(a => ({ x: r1(a.x), z: r1(a.z), hd: +a.hd.toFixed(3), half: a.half, rise: a.rise, y: r1(a.y), name: a.name })), gorge: { half: GORGE.half, depth: GORGE.depth }, spots: spots.map(s => Object.assign({}, s, { x: r1(s.x), z: r1(s.z), hd: +s.hd.toFixed(4) })) },
+    play: { town: true, title: "Radiator Springs", base: B, top: TOP, top2: TOP2, box: [-800, -1330, 1100, 720], main: TOWN, fresh: FRESH, roads, sites: SITES, oval: Object.assign({}, OVAL, { bank: { x: OVAL.x - OVAL.a, w: BANK.w } }), view: VIEW, arches: ARCHES.map(a => ({ x: r1(a.x), z: r1(a.z), hd: +a.hd.toFixed(3), half: a.half, rise: a.rise, y: r1(a.y), name: a.name })), gorge: { half: GORGE.half, depth: GORGE.depth }, spots: spots.map(s => Object.assign({}, s, { x: r1(s.x), z: r1(s.z), hd: +s.hd.toFixed(4) })) },
     source: { route: "Not a real place: built for this game by tools/rig-hero/route66.mjs", named: 1, note: "Radiator Springs on old Route 66: Main Street, a canyon road under three arches, a dirt oval." }
   };
   fs.writeFileSync(path.join(out, "meta.json"), JSON.stringify(meta));
