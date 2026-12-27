@@ -13,7 +13,7 @@ export class Coach {
     if (!this.from || Math.hypot(x - this.from[0], z - this.from[1]) > 1.5) { this.from = [x, z]; this.slowT = 0; } else if (on) this.slowT += dt; else if (this.rests && !busy && Math.abs(drive) < 0.05) this.slowT = Math.max(0, this.slowT - dt);      // (off the pedal it winds down: a rig parked and revved now and then is not stuck. Not for the convoy rig: it stops to wait for you in the middle of being stuck, and was left behind twice as often)
     // A new place, 8 m on: nothing has been tried here yet. With s (metres along the trail) backing up for another go is not a
     // new place: it used to be, so the same things were called again and again. Being set down somewhere else is.
-    if (this.at && (s === undefined ? Math.hypot(x - this.at[0], z - this.at[1]) > 8 : s > this.at[2] + 8 || s < this.at[2] - 40)) { this.at = null; this.said.length = 0; }
+    if (this.at && (s === undefined ? Math.hypot(x - this.at[0], z - this.at[1]) > 8 : s > this.at[2] + 8 || s < this.at[2] - 40 || Math.hypot(x - this.at[0], z - this.at[1]) > 45)) { this.at = null; this.said.length = 0; }      // (45 m in a straight line as well: far off the trail, and off the route in a town, the game holds s still)
     this.s = s;
   }
   get stuck() { return Math.max(this.stuckT, this.slowT - 5); }

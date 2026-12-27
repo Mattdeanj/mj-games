@@ -254,3 +254,25 @@ Fixed: nothing in the hourly work.
 Left, for the owner to judge by hand, since every run says "not tried by hand": the running-wide help and the gas
 taken off for a turned wheel on dirt change how every rig feels above 11 mph with the aids On (aids Off is as it
 was); the braking line replaces the orange line on paved roads by default.
+
+## 2026-12-27, second review: runs 68 to 70 (`bd325d6a`, `9882524f`, `d7e8efe4`), before the live push
+
+Run 68: the hints stop after three other lines and say that Back to trail sets the rig down past the spot, and it then
+does so at the first press. Run 69: the wheelspin hint in mud is called twice at most. Run 70: the shelf road reaches to
+14 m of an obstacle where the ground leans more than 20 degrees (only the stretch above The Steps on Black Bear Pass
+changes: the tool run again on all trails gives the saved files), and a stick shift's engine no longer stalls while it
+holds the rig back.
+
+Checks at `d7e8efe4`: 19 run, 19 pass (coach 571 of 573, convoy, set-down, the new `coach-ui`, `wheels-ground`,
+`shelves`, `mechanics`, `gears`, `feel`, `stock`, `terrain-modes`, `hairpins`, `smooth-road`, `road-grip`, `reverse`,
+`release`, `race`, `skip`, `recovery-jobs`); Black Bear Pass 9 of 9 obstacles hold. The road above The Steps looked at
+in the game: level, the rig stands on it, no page errors.
+
+Fixed:
+- `js/coach.js`: since run 68 a new place is told by the position along the trail. More than 30 m off the trail, and
+  off the route in a town, the game holds that position still, so a rig stuck a second time somewhere else was taken to
+  be at the first spot and went straight to "beaten". 45 m in a straight line now counts as a new place too. On the
+  trail nothing changes (two trails of the coach check give the same counts); `tests/coach-ui.mjs` has the case.
+
+Left: a stick shift rolling backwards down a climb in gear with the feet off no longer stalls either (it did before
+run 70); the run's choice, not changed.
