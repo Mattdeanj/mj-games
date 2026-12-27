@@ -3816,3 +3816,22 @@ Checks: a Wrangler with the old gear cards on all 23 trails (573 of 575 places, 
 Tried and taken out: calling the second and third line after 2.5 s instead of 5 (396 of 411 and 19 s, no more than chance).
 The convoy rig keeps up as well with no gear cards as with lockers (t10 with a Jimny and a 4Runner, t24 with a GX: the same counts): it always has a shovel and a winch of its own.
 Checks: coach (the old gear, three trails), coach-ui, convoy on t10 and t24, mechanics, syntax, types. The oldest Toyota with stock equipment is under the test's 96% (51 of 54), as it was before.
+
+## Down the steepest trails with every rig (hourly run 70, 2026-12-27)
+
+The three steepest 30 m descents of each of the 23 trails, eight rigs, nine seconds each: feet off in 4H and in 4L from 5.6 mph, and 70% brake from 13 mph (1,656 drives). Brakes and low range were sound. Two faults:
+
+- **The road above The Steps on Black Bear Pass (t9, 10,198 to 10,208 m) leaned 35 degrees over the drop.** `shelves.mjs` leaves 24 m either side of a named obstacle as surveyed, so the 3.2 m bench stopped there and the bare hillside
+  came through. Where the road leans over more than 20 degrees (`LEAN`) it now goes to 14 m from the obstacle (`NEAR`). Of all shelf trails only this stretch met that, so nothing else in the trail files changed; The Steps itself is untouched and every obstacle grade on t9 holds.
+- **A stick shift rig's engine cut out down a steep hill.** Holding the rig back with nearly all it has was taken for lugging to a standstill (`STALL_T`, "it stalls"), so for two seconds nothing held it. Now it only stalls while pulling.
+
+| | before | after |
+| --- | --- | --- |
+| Off the road by 4 m or more in high range, feet off (of 552) | 13 | 3 |
+| Over 14 mph in high range, feet off | 32 | 12 |
+| Off by 4 m or more on the brakes | 9 | 1 |
+| Above The Steps, feet off in high range: top speed of the eight rigs | 18 to 24 mph, seven off by 10 m or more | 6 to 8 mph, none off |
+
+What is left is a natural 3 m ledge on t17 at 2,248 m and a switchback on t9 at 11,416 m taken too fast. Other places where the driven line leans over 25 degrees for a metre or two (t36, t37, t8, t3, t38) are boulders, left as they are.
+
+Checks: 30 (the usual, plus shelves, convoy and obstacles on t9), and `tests/wheels-ground.mjs` has the Willys and the Jimny rolling down 24 degrees (the Willys reached 32 mph before, 6 now).
