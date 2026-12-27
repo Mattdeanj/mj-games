@@ -297,7 +297,7 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .touch .tele { min-width: 0; }
 .touch .speed { font-size: 24px; }
 /* on a phone the gauges are one short strip, so the trail ahead stays in view */
-.touch .tele { grid-template-columns: auto auto auto auto; gap: 2px 8px; padding: 4px 8px; }
+.touch .tele { grid-template-columns: auto auto auto auto auto; gap: 2px 8px; padding: 4px 8px; }
 .touch .tele .rpm, .touch .tele .ground, .touch .tele .unit { display: none; }
 .touch .range { font-size: 13px; } .touch .tilt { font-size: 11px; gap: 0; }
 .touch .tires { width: 30px; height: 36px; gap: 8px 12px; } .touch .tires .ax { left: 7px; right: 7px; height: 2px; } .touch .tires .ax.f { top: 5px; } .touch .tires .ax.r { bottom: 5px; }
@@ -566,10 +566,18 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .revs-bar u { position: absolute; right: 0; top: 0; bottom: 0; width: 10%; background: rgba(226, 69, 44, .5); }
 .revs.red .revs-bar i, .revs.lim .revs-bar i { background: #e2452c; }
 .revs.lim .revs-bar { box-shadow: 0 0 0 1px #e2452c, 0 0 8px rgba(226, 69, 44, .8); } .revs.lim b { color: #ff8b76; }
+/* the altimeter: a mountain and the height above sea level, at the end of the rev line, or on a desktop beside the ground's name */
+.alti { display: flex; align-items: baseline; justify-content: flex-end; gap: 3px; white-space: nowrap; color: var(--bone); font: 700 13px/1 var(--display); font-variant-numeric: tabular-nums; }
+.alti svg { width: 13px; height: 9px; fill: var(--amber); } .alti span { min-width: 3.1ch; text-align: right; } .alti small { font-size: .85em; font-weight: 600; color: var(--dim); }
+.tele > .alti { order: 2; justify-content: flex-start; font-size: 16px; } .tele:has(> .alti) .ground { grid-column: 2 / -1; }
+/* what the engine is making right now: horsepower over torque, at the left of the gauges. Room for four figures, so the box never changes width */
+.pow { display: grid; grid-template-columns: auto auto; gap: 2px 3px; align-items: baseline; justify-content: start; font-family: var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pow b { min-width: 4.4ch; text-align: right; font-weight: 700; font-size: 15px; line-height: 1; color: var(--bone); } .pow small { font-weight: 600; font-size: 11px; line-height: 1; color: var(--dim); }
+.hud-feet .tele { grid-template-columns: auto auto auto; } .hud-feet .pow { grid-row: 1 / 3; align-self: stretch; align-content: center; gap: 12px 5px; padding-right: 12px; border-right: 1px solid rgba(241, 232, 214, .16); } .hud-feet .pow b { font-size: 26px; } .hud-feet .pow small { font-size: 13px; }
 /* a desktop: the gauges sit at the bottom right with Nitrous beside them */
 .hud-feet .tele { order: 2; } .tele .ground { order: 3; }
 /* ---- phones and tablets: the gauges are one short strip in the top row */
-.hud-top .tele { margin-left: auto; grid-template-columns: auto auto auto auto; gap: 3px 8px; padding: 4px 8px 5px; } .hud-top .tele + .stats { margin-left: 0; }
+.hud-top .tele { margin-left: auto; grid-template-columns: auto auto auto auto auto; gap: 3px 8px; padding: 4px 8px 5px; } .hud-top .tele + .stats { margin-left: 0; }
 .touch .actions .key { flex: 0 0 auto; }
 .touch .pedals { display: flex; gap: 8px; }
 .touch .steer { position: relative; left: auto; bottom: auto; }
