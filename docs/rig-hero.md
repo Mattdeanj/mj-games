@@ -3730,3 +3730,23 @@ So, whatever the mode: off pavement, aids On, the engine gives up to 35% less as
 A round moves by about 10 on its own, so read these as a quarter to a third fewer. The cost: a climb taken above 11 mph with the wheel turned has less pull.
 
 Checks: `tests/obstacles.mjs` on all 23 trails and the usual 24.
+
+## Traction control at a jog on dirt (`TC_LOOSE` in `js/physics.js`; hourly run 65, 2026-12-27)
+
+The test driver took 33 rigs over Pikes Peak, the Transfagarasan, Holy Cross (t10) and t24. The trail rigs were as before. The dune buggy, the Corvette and the Supra spun at 11 to 20 mph on dirt over and over: the aids fade in from 9 to 22 mph, and a 430 hp buggy of 790 kg comes round before that.
+With the switch On, a rig driving only its rear wheels, or a road car with a centre differential (those with a `split`: Quattro, Delta S4, Corvette and the like), now gets full traction control from 4.5 to 9 mph on loose ground.
+
+| four trails (t10 t39 t9 t31), four minutes each | off, spun or rolled before | after | mph before | after |
+| --- | --- | --- | --- | --- |
+| dune buggy | 45 | 10 | 12 | 16 |
+| Corvette ZR1X | 53 | 16 | 13 | 14 |
+| Supra | 30 | 11 | 7 | 9 |
+| 911 GT3 RS | 14 | 6 | 8 | 10 |
+| DB5 | 8 | 3 | 13 | 13 |
+| Wrangler, Bronco, old Toyota, in 2H | 11 | 9 | 14.2 | 14.7 |
+
+Not for a trail rig in four-wheel drive: there it cut 50 to 39, but left them stuck 43 times, not 29, and they need the wheelspin to climb. Not on sand, where the spin is the drive (the buggy to 38 mph in 8 s instead of 43). Not on pavement, so launches and burnouts are as they were. Sport and Off are unchanged.
+
+Looked at first: the suspension. On the trails that throw rigs off, the wheels are on the ground 93% of the time at 18 mph, and less or more rebound damping or softer bump damping each did worse (76, 78 and 90 against 50). Left alone.
+
+Checks: `tests/track.mjs dirt` (new: full gas and some steering on gravel from 9 mph, tail under 7 degrees; the Supra's went to 27), obstacles on t34, t10, t38, t9 and t24 (Wrangler not affected in four-wheel drive), the usual 24.

@@ -127,6 +127,13 @@ if (process.argv[1].endsWith("track.mjs")) {
     }
     check(hold3("jeep-wrangler-jl", ASPHALT, 0, t => Math.sin(t * 9)).cut < 0.2 && hold3("jeep-wrangler-jl", ASPHALT, 0, () => 0.75).cut === 0, "quick flicks to the stop and back, or three quarters of the wheel, do not hold the engine back");
   });
+  sec("dirt", () => {
+    // the foot in and a little wheel on gravel from a jog: the power used to bring the tail right round
+    for (const [id, tc, st] of [["dune-buggy", "2H", 0.35], ["corvette-zr1x", "4H", 0.5], ["toyota-supra-mk4", "2H", 0.35]]) {
+      const v = rig(id, GRAVEL, 9, { tc }); let most = 0; for (let i = 0; i < 150; i++) { v.step(1 / 60, IN(1, 0, st)); most = Math.max(most, Math.abs(beta(v))); }
+      check(most < 7 && v.upY > 0.9, `${id.padEnd(18)} full gas and some steering on gravel from 9 mph: tail out ${f(most, 0)} deg at most (under 7)`);
+    }
+  });
   sec("launch", () => {
     for (const [id, tc] of [["porsche-gt3-rs", "2H"], ["toyota-supra-mk4", "2H"], ["corvette-zr1x", "4H"], ["audi-quattro-s1", "4H"], ["jeep-wrangler-jl", "4H"], ["jeep-wrangler-jl", "2H"], ["red-bull-rb1", "2H"], ["tesla-roadster", "2H"]]) {
       const a = launch(id, ASPHALT, "mash", { tc }), b = launch(id, ASPHALT, "staged", { tc }), c = launch(id, ASPHALT, "staged", { tc, launch: false }); R[id + tc] = { a, b, c };
