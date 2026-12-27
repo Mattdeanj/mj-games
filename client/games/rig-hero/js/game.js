@@ -48,7 +48,10 @@ import { rigStats } from "./stats.js";
 import { Kid } from "./kid-ui.js";
 
 const DATA = new URL("../data/", import.meta.url).href;
-async function bytes(url) { const r = await fetch(url); if (!r.ok) throw new Error("Couldn't load " + url.split("/").pop() + " (" + r.status + ")"); return new Uint8Array(await r.arrayBuffer()); }
+// (in half a split screen the other half wants the same file: it is fetched once, and each takes a copy)
+let shareFiles = null;
+const bytes = async url => shareFiles ? new Uint8Array(await shareFiles(url, () => fetchBytes(url))) : fetchBytes(url);
+async function fetchBytes(url) { const r = await fetch(url); if (!r.ok) throw new Error("Couldn't load " + url.split("/").pop() + " (" + r.status + ")"); return new Uint8Array(await r.arrayBuffer()); }
 // The phone copy bundles a trail's files a few to a file (tools/rig-hero/artifact.mjs): meta.bundles maps a file name to
 // [bundle, offset, length]. Without that map every file is fetched under its own name.
 // `read.ahead(files)` starts fetching files that are about to be asked for, all at once: the trail's far ground, its mid
@@ -93,7 +96,7 @@ export class Game {
     this.raceSetup = !net && app.mode === "race" && app.raceSetup ? app.raceSetup() : null;      // racing (js/race.js): the rivals take the convoy rig's place
     this.convoyGear = app.convoyGear && RIG[convoyId] && app.convoyGear() ? new Set([...app.convoyGear(), ...(RIG[convoyId].comes || [])]) : null;                                  // the convoy rig's own gear and mods, when it has been given any
     this.convoyRig = net || this.jobsMode || this.raceSetup ? null : RIG[convoyId] || null; this.convoy = null; this.aim = false; this.gear = new Set([...gearIds, ...(this.rig.comes || [])]);      // and what the rig comes with
-    this.settings = app.settings;
+    this.settings = app.settings; shareFiles = app.seat ? (url, get) => app.seat.split.file(url, get) : null;
     this.input = app.input; this.sound = app.sound; this.feel = new Feel(app.settings);
     this.running = false; this.paused = false; this.done = false;
     this.clock = 0; this.penalty = 0; this.points = 0; this.resets = 0; this.started = false;
@@ -786,8 +789,8 @@ export class Game {
   // Other drivers in the room. Each is a RemoteRig; `this.convoy` is the one nearest, which the Strap and Jump keys act on.
   _online() {
     const n = this.net;
-    n.onJoined = d => { this._driver(d); this.hud.say(d.name + " joined the convoy.", 4); };
-    n.onLeft = id => { const r = this.remotes.get(id); this._drop(id); if (!r) return; this.hud.say(r.name + " left the convoy.", 4); };
+    n.onJoined = d => { this._driver(d); if (!n.local) this.hud.say(d.name + " joined the convoy.", 4); };
+    n.onLeft = id => { const r = this.remotes.get(id); this._drop(id); if (!r || n.local) return; this.hud.say(r.name + " left the convoy.", 4); };
     n.onState = (id, a) => { const r = this.remotes.get(id); if (r) r.take(a, performance.now() / 1000); };
     n.onRoster = list => { for (const id of [...this.remotes.keys()]) this._drop(id); list.forEach(d => this._driver(d)); };
     n.onLink = (up, why) => { this.hud.say(up ? "Back online." : why || "Connection lost. Trying to get back to the room…", up ? 3 : 6); this.hud.sync(); };
@@ -822,7 +825,8 @@ export class Game {
     const now = performance.now() / 1000;
     for (const r of this.remotes.values()) if (r) r.advance(dt, now);
     this.netT += dt;
-    if (this.netT >= 1 / SEND_HZ && this.veh) { this.netT = Math.min(this.netT - 1 / SEND_HZ, 1 / SEND_HZ); this.net.state(pack(this.veh, this.s, this.inp, now)); }
+    if (this.net.local) { if (this.veh) this.net.state(pack(this.veh, this.s, this.inp, now)); }
+    else if (this.netT >= 1 / SEND_HZ && this.veh) { this.netT = Math.min(this.netT - 1 / SEND_HZ, 1 / SEND_HZ); this.net.state(pack(this.veh, this.s, this.inp, now)); }
     this.pickT -= dt;
     if (this.pickT <= 0) {
       this.pickT = 0.5; const was = this.convoy;
@@ -834,9 +838,9 @@ export class Game {
       // a driver who joins a run in progress is set down behind whoever is there, once
       if (this.joinAt && this.convoy) {
         this.joinAt = false; const c = this.convoy;
-        if (!this.started) { if (c.s > 30) this._joinBehind(c); else if (Math.abs(c.s - this.s) < 10) this._spawn(c.s >= 11 ? c.s - 10 : c.s + 11, true); }   // at the trailhead: a rig's length clear of them
+        if (!this.started) { if (c.s > 30 && !this.net.local) this._joinBehind(c); else if (Math.abs(c.s - this.s) < 10) this._spawn(c.s >= 11 ? c.s - 10 : c.s + 11, true); }   // at the trailhead: a rig's length clear of them
       }
-      if (was !== this.convoy) this.hud.sync();
+      if (was !== this.convoy) this.hud.sync(); else if (this.net.local) this.hud.gap();
     }
   }
   _joinBehind(c) {

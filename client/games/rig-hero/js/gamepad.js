@@ -101,6 +101,7 @@ export class Pads {
   get yes() { return this.type === "switch" ? 1 : 0; }
   get no() { return this.type === "switch" ? 0 : 1; }
   _list() {
+    if (this.source) return this.source();      // split screen (split.js): only the controllers that belong to this screen, or this half of it
     if (!this.ok || typeof navigator === "undefined" || !navigator.getGamepads) return [];
     // inside a frame that is not allowed controllers the call throws: remember, and stop asking
     try { return navigator.getGamepads() || []; } catch (e) { this.ok = false; this.blocked = true; return []; }

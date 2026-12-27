@@ -63,7 +63,8 @@ export class RemoteRig {
   advance(dt, now) {
     this.quiet += dt; const b = this.buf; if (!this.seen || !b.length) return;
     this.veh.time += dt;
-    const t = now + this.lead - DELAY; let k = b.length - 1;
+    const t = now + this.lead - (this.g.net && this.g.net.local ? 0 : DELAY);      // (the other half of a split screen reports every frame: nothing to wait for)
+    let k = b.length - 1;
     while (k > 0 && b[k - 1][0] > t) k--;
     const hi = b[k], lo = k > 0 ? b[k - 1] : hi, span = hi[0] - lo[0];
     if (t >= hi[0]) this._pose(hi, hi, 0, Math.min(COAST, t - hi[0]));          // nothing newer yet: coast on its last speed for a moment, then hold
@@ -122,7 +123,10 @@ export class RemoteRig {
       me.strap.ax = b[0]; me.strap.ay = b[1]; me.strap.az = b[2];
       if (Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) > me.strap.len + 5 || this.quiet > LOST) { this.unstrap(true); note = "The strap came off."; }
     }
-    const hit = touch(me, v, true); if (hit > 1.5) me._hit((hit - 1.5) * 3, "rig");
+    // Split screen: the other rig is in this same browser, so a touch is worked out once, by the first half, on both rigs.
+    // (Each doing its own half of it, one after the other, the second would find the hit already taken out of the first.)
+    const n = this.g.net, real = n && n.local ? n.peerVeh() : null; if (real && !n.first) return note;
+    const hit = real ? touch(me, real) : touch(me, v, true); if (hit > 1.5) { me._hit((hit - 1.5) * 3, "rig"); if (real) real._hit((hit - 1.5) * 3, "rig"); }
     return note;
   }
   sync() { if (this.seen) this.model.sync(this.inp); }

@@ -30,6 +30,7 @@ export class PadUI {
 
   // Once a frame (and from the tests): read the controller and send each button press where it belongs.
   frame(now = performance.now()) {
+    if (this.asleep) return;      // split screen: the two halves have the controllers
     const p = this.pads, dt = Math.max(0, Math.min(0.1, (now - (this._now || now)) / 1000)); this._now = now;
     const had = p.used; p.poll(now); const edges = p.take();
     if (p.connected && (p.used !== had || edges.length)) this._mode(true);
@@ -42,7 +43,12 @@ export class PadUI {
     if (!driving || this.app.game.done) p.quiet();
     if (this.on) this._tags();
     if (this.sheetOpen) this._meters();
+    if (this.app.seat) this._ring();
   }
+  // Back from split screen: a button still held down from in there is not a press out here.
+  wake() { this.asleep = false; const p = this.pads; p.poll(); p.edges = []; p._down = Array(20).fill(true); }
+  // In half a split screen the browser lights the focus of one half only, so the marker is put on by hand.
+  _ring() { const f = document.activeElement, on = f && f !== document.body ? f : null; if (on === this._rung && (!on || on.classList.contains("pad-at"))) return; if (this._rung) this._rung.classList.remove("pad-at"); this._rung = on; if (on) on.classList.add("pad-at"); }
 
   // ---------------------------------------------------------------- driving
   _drive(action) {

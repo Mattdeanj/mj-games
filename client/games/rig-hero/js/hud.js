@@ -208,10 +208,16 @@ export class Hud {
       this.act.jump.hidden = this.act.strap.hidden = !on;
       if (on) { this.act.jump.firstChild.textContent = "Jump to " + c.name; this.act.strap.firstChild.textContent = c.strap ? "Strap off" : "Strap"; this.act.strap.setAttribute("aria-pressed", c.strap); }
       let n = 1; for (const r of g.remotes.values()) if (r) n++;
-      this.room.textContent = g.net.up ? "Room " + g.net.code + " · " + (n > 1 ? n + " drivers" : "waiting for a friend") : "Room " + g.net.code + " · offline";
-      this.room.classList.toggle("alone", n < 2); this.room.classList.toggle("down", !g.net.up);
+      if (g.net.local) this.gap(); else this.room.textContent = g.net.up ? "Room " + g.net.code + " · " + (n > 1 ? n + " drivers" : "waiting for a friend") : "Room " + g.net.code + " · offline";
+      this.room.classList.toggle("alone", n < 2 && !g.net.local); this.room.classList.toggle("down", !g.net.up);
     }
     if (this.act.reset) this.act.reset.firstChild.textContent = uses["tow-strap"] > 0 ? "Tow to trail" : "Back to trail";
+  }
+  // Split screen: where the other driver is along the trail, in the place of the room's code.
+  gap() {
+    const g = this.g, c = g.convoy; if (!this.room) return; let t = g.net.drivers.length ? "Other driver loading" : "On your own";
+    if (c && c.seen) { const d = c.s - g.s, m = Math.abs(d), km = g.settings.units === "km"; t = c.name + (g.play || g.arena || m < 15 ? (g.play || g.arena ? " is here" : " is with you") : " · " + (km ? (m >= 1000 ? (m / 1000).toFixed(1) + " km" : Math.round(m / 10) * 10 + " m") : m >= 320 ? (m / 1609.34).toFixed(1) + " mi" : Math.round(m * 3.281 / 50) * 50 + " ft") + (d > 0 ? " ahead" : " behind")); }
+    if (t !== this._gapT) { this._gapT = t; this.room.textContent = t; }
   }
   showActs(on, quiet) {
     const g = this.g; if (on == null) on = this.root.classList.contains("acts-off");
