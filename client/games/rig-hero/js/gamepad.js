@@ -21,11 +21,15 @@ export const PACE_ZONE = 0.22;      // the share of the trigger's travel that as
 const THR_EXP = { soft: 1.6, std: 1.25, direct: 1 };
 const STEER_EXP = { soft: 1.25, std: 1, quick: 0.8 };
 
-// trigger travel 0..1 -> throttle 0..1
-export function gasCurve(t, feel = "std") {
+// Low range multiplies the engine so much that the tyres let go at about a third of the throttle: the curve there
+// climbs evenly at this share of the pull, so the part that crawls is wide, and the last of the pull still gives everything.
+const LOW_SLOPE = { soft: 0.32, std: 0.42, direct: 0.55 };
+// trigger travel 0..1 -> throttle 0..1 (low: the rig is in low range)
+export function gasCurve(t, feel = "std", low = false) {
   if (!(t > 0)) return 0; if (t >= 1) return 1;
   if (t <= PACE_ZONE) return BASE_GAS * t / PACE_ZONE;
-  return BASE_GAS + (1 - BASE_GAS) * Math.pow((t - PACE_ZONE) / (1 - PACE_ZONE), THR_EXP[feel] || THR_EXP.std);
+  const u = (t - PACE_ZONE) / (1 - PACE_ZONE), a = LOW_SLOPE[feel] || LOW_SLOPE.std;
+  return BASE_GAS + (1 - BASE_GAS) * (low ? a * u + (1 - a) * u ** 5 : Math.pow(u, THR_EXP[feel] || THR_EXP.std));
 }
 // trigger travel 0..1 -> brake 0..1
 export function brakeCurve(t) { return !(t > 0) ? 0 : t >= 1 ? 1 : Math.pow(t, 1.5); }
@@ -33,6 +37,14 @@ export function brakeCurve(t) { return !(t > 0) ? 0 : t >= 1 ? 1 : Math.pow(t, 1
 export function travel(v, dead = 0.04) { return Math.max(0, Math.min(1, ((v || 0) - dead) / (0.96 - 2 * dead + dead))); }
 // one stick axis with the other beside it -> -1..1 with a round dead centre
 export function stickAxis(x, y, dead = 0.08) { const m = Math.hypot(x || 0, y || 0); if (m <= dead) return 0; const k = Math.min(1, (m - dead) / (1 - dead)) / m; return Math.max(-1, Math.min(1, x * k)); }
+
+// The steering stick: a thumb swings in an arc, so "all the way over" is usually 25 or 30 degrees off sideways and used to
+// stop at 87% of the wheel (turn assist wants the last fifth of it). Full lock now comes at 88% sideways; the middle of the stick is as it was.
+export const STEER_REACH = 0.88;
+export function steerAxis(x, y, dead) { const v = stickAxis(x, y, dead), a = Math.abs(v), k = (1 / STEER_REACH - 1) / (STEER_REACH * STEER_REACH); return Math.sign(v) * Math.min(1, a * (1 + k * a * a)); }
+// How far a button is pulled. Browsers mark a trigger "pressed" from about an eighth of its travel (30 of 255 in Chrome), so
+// `pressed` only counts for a button that gives no value of its own: read any other way a trigger is a switch.
+export function pull(b) { return !b ? 0 : b.value > 0 ? b.value : b.pressed ? 1 : 0; }
 
 export function padType(id) {
   const s = String(id || "").toLowerCase();
@@ -56,8 +68,8 @@ export const spoken = label => SPOKEN[label] || label;
 // What a button can do while driving: [id, name, button by default]. Gas and brake read how far the button is pulled.
 export const ACTIONS = [
   ["gas", "Gas", 7], ["brake", "Brake and reverse", 6], ["handbrake", "Handbrake", 0],
-  ["up", "Change up (manual), higher range", 5], ["down", "Change down (manual), lower range", 4],
-  ["front", "Front locker", 12], ["rear", "Rear locker", 13], ["sway", "Sway bar", 14], ["crawl", "Trail control", 15],
+  ["up", "Tire pressure (gear up in manual)", 5], ["down", "4 Low on and off (gear down in manual)", 4],
+  ["front", "Front locker", 12], ["rear", "Rear locker", 13], ["sway", "Sway bar", 14], ["terrain", "Terrain mode", 15],
   ["special", "Nitrous, jet or thrusters", 1], ["winch", "Winch", 2], ["camera", "Camera", 3],
   ["turn", "Turn assist", 10], ["lookback", "Look behind", 11], ["rig", "Rig and gear controls", 8], ["pause", "Pause", 9],
 ];
@@ -69,7 +81,7 @@ export class Pads {
   constructor(settings) {
     this.settings = settings; this.ok = true; this.pad = null; this.type = "pad"; this.id = ""; this.index = -1;
     this.steer = 0; this.climb = 0; this.gas = 0; this.brake = 0; this.lookX = 0; this.lookY = 0; this.navX = 0; this.navY = 0;
-    this.held = {}; this.edges = []; this.used = 0; this.digital = false; this.stickPedals = false;
+    this.held = {}; this.edges = []; this.used = 0; this.digital = false; this.stickPedals = false; this.low = false;      // low: the rig is in low range (set by the game)
     this._down = []; this._ramp = { gas: 0, brake: 0 }; this._mid = false; this._full = 0; this._t = 0;
     this._rw = 0; this._rs = 0; this._pulse = 0; this._pt = 0; this._rt = 0; this._tr = [0, 0];
     this.onchange = null;
@@ -78,7 +90,10 @@ export class Pads {
       addEventListener("gamepadconnected", () => this.poll()); addEventListener("gamepaddisconnected", () => this.poll());
     }
   }
-  get cfg() { const s = this.settings; if (!s.pad || typeof s.pad !== "object") s.pad = {}; for (const k in DEFAULTS) if (s.pad[k] === undefined) s.pad[k] = k === "map" ? {} : DEFAULTS[k]; return s.pad; }
+  get cfg() { const s = this.settings; if (!s.pad || typeof s.pad !== "object") s.pad = {}; for (const k in DEFAULTS) if (s.pad[k] === undefined) s.pad[k] = k === "map" ? {} : DEFAULTS[k];
+    // a layout saved when this button was trail control's: terrain mode has its place now (trail control is on the rig wheel)
+    const m = s.pad.map; if (m && m.crawl !== undefined) { if (m.terrain === undefined && m.crawl !== DEFAULT_MAP.terrain) m.terrain = m.crawl; delete m.crawl; }
+    return s.pad; }
   button(action) { const m = this.cfg.map[action]; return Number.isInteger(m) ? m : DEFAULT_MAP[action]; }
   label(action) { return labelsFor(this.type)[this.button(action)] || "B" + this.button(action); }
   get connected() { return !!this.pad; }
@@ -105,14 +120,14 @@ export class Pads {
     if (!best) { if (this.pad) { this._drop(); if (this.onchange) this.onchange("off"); } return this; }
     const fresh = !this.pad;
     if (best.index !== this.index || best.id !== this.id) { this.index = best.index; this.id = best.id; this.type = padType(best.id); this._down = []; this._mid = false; this._full = 0; this.digital = this.type === "switch"; }
-    const p = this.pad = best, c = this.cfg, B = p.buttons, A = p.axes, val = i => { const b = B[i]; return b ? Math.max(b.value || 0, b.pressed ? 1 : 0) : 0; };
+    const p = this.pad = best, c = this.cfg, B = p.buttons, A = p.axes, val = i => pull(B[i]);
     // buttons going down
     let any = false;
     for (let i = 0; i < B.length; i++) { const d = val(i) > 0.5; if (d) any = true; if (d && !this._down[i]) this.edges.push(i); this._down[i] = d; }
     this.held = {}; for (const [a] of ACTIONS) this.held[a] = !!this._down[this.button(a)];
     // sticks
     const lx = A[0] || 0, ly = A[1] || 0, rx = A[2] || 0, ry = A[3] || 0;
-    this.steer = stickAxis(lx, ly, c.dead); this.climb = -stickAxis(ly, lx, 0.3);      // up and down on the steering stick: a flying rig climbs and descends
+    this.steer = steerAxis(lx, ly, c.dead); this.climb = -stickAxis(ly, lx, 0.3);      // up and down on the steering stick: a flying rig climbs and descends
     this.navX = stickAxis(lx, ly, 0.35); this.navY = stickAxis(ly, lx, 0.35);
     this.lookX = stickAxis(rx, ry, 0.14); const ryv = stickAxis(ry, rx, 0.14);
     // triggers: has this one any travel, or is it a switch? (two full presses with nothing in between: a switch)
@@ -129,8 +144,8 @@ export class Pads {
     const gt = ped("gas", gv, PACE_ZONE, 0.6, 2.5), bt = ped("brake", bv, 0.5, 0.35, 6);
     this.stickPedals = c.sticks === "on" || (c.sticks === "auto" && this.digital);
     if (this.wheelOpen) this.lookX = 0;      // the rig wheel has the right stick
-    let g = gasCurve(gt, c.thr), b = brakeCurve(bt);
-    if (this.wheelOpen) this.lookY = 0; else if (this.stickPedals) { if (ryv < 0) g = Math.max(g, gasCurve(-ryv, c.thr)); else if (ryv > 0) b = Math.max(b, brakeCurve(ryv)); this.lookY = 0; }
+    let g = gasCurve(gt, c.thr, this.low && !this.digital), b = brakeCurve(bt);
+    if (this.wheelOpen) this.lookY = 0; else if (this.stickPedals) { if (ryv < 0) g = Math.max(g, gasCurve(-ryv, c.thr, this.low)); else if (ryv > 0) b = Math.max(b, brakeCurve(ryv)); this.lookY = 0; }
     else this.lookY = c.invert ? -ryv : ryv;
     this.gas = g; this.brake = b;
     if (any || g > 0.03 || b > 0.03 || Math.abs(this.steer) > 0.2 || Math.abs(this.lookX) > 0.3 || Math.abs(ryv) > 0.3) this.used = now;

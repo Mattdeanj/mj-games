@@ -241,20 +241,24 @@ phone-grip controllers in one "standard" layout, so buttons are named by positio
 (`padType`, `labelsFor`). Asked for by the owner 2026-12-24, with PlayStation and Switch Pro first.
 
 - **Gas** (`gasCurve`): the first 22% of the trigger's travel is the pace zone, ending exactly on `BASE_GAS`, so a
-  light pull holds the same 5 or 10 mph as a plain press of the touch pedal; the rest adds throttle on a curve.
+  light pull holds the same 5 or 10 mph as a plain press of the touch pedal; the rest adds throttle on a curve, a finer
+  one in low range (`LOW_SLOPE`), where the tyres let go at about a third of the throttle.
   **Brake** (`brakeCurve`): half the trigger is about a third of the brakes.
+- **How far a trigger is pulled** is `button.value`, never `button.pressed` (`pull`): Chrome sets `pressed` from 30/255 of the
+  travel, and reading that as a full pull made both pedals switches (owner, 2026-12-27: "too much on and off").
 - **Triggers that are on or off** (a Switch Pro's ZL and ZR, or any pad whose triggers only ever read 0 or 1): the
   trigger ramps (a press is the pace at once, held it builds to full in 0.6 s, it falls back faster) and the right
   stick becomes the pedal, forward for gas and back for brake. "Right stick" in the Controller sheet forces either way.
-- **Steering**: a round dead centre, the speed curve `Input.read` already had, then the wheel follows the stick at a
+- **Steering**: a round dead centre, full lock from 88% sideways (`steerAxis`: a thumb swings in an arc, and turn assist needs the last of the lock), the speed curve `Input.read` already had, then the wheel follows the stick at a
   limited rate (slower with speed) and centres faster than it turns.
 - **Buttons** (defaults in `ACTIONS`; any can be traded for another in the Controller sheet, saved in
-  `settings.pad.map`): triggers gas and brake, lower face button handbrake, bumpers change gear in manual and step
-  the range otherwise, D-pad up and down the lockers, left sway bar, right trail control, right face button nitrous
+  `settings.pad.map`): triggers gas and brake, lower face button handbrake, left bumper 4 Low on and
+  off, right bumper tire pressure (owner, 2026-12-27; in manual they change gear and those two are on the rig wheel), D-pad up and down the lockers, left sway bar, right terrain mode (trail control
+  is on the rig wheel, beside its pace), right face button nitrous
   or the rig's first gadget key, left face button winch (then the handbrake button hooks it 12 m ahead), upper face
   button camera, left stick click turn assist, right stick click look behind, Start pause.
 - **The rig wheel** (Select, Create or Minus): every other control in a ring, built from the range, tire pressure,
-  terrain mode and whatever gear keys are on screen. Hold, point the right stick, let go; or tap it and use the D-pad.
+  trail control and whatever gear keys are on screen. Hold, point the right stick, let go; or tap it and use the D-pad.
 - **Menus**: the D-pad or left stick moves the focus to the nearest control that way, the lower face button picks
   (the right-hand one on a Switch pad, as on a Switch) and the other goes back.
 - **On screen**: once the controller is used the touch steering pad and pedals step aside and the keys show that

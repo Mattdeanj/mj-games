@@ -3,7 +3,7 @@ import { BrakeHelp } from "./brake-line.js";
 import { AID_MODES, draftOf } from "./road.js";
 import * as THREE from "../vendor/three.module.min.js";
 import { World } from "./world.js";
-import { Vehicle } from "./physics.js";
+import { Vehicle, TURN_ASSIST_MS } from "./physics.js";
 import { trunks } from "./contact.js";
 import { RIG, PRESSURES, engineOf } from "./rigs.js";
 import { MODES, MUD } from "./surfaces.js";
@@ -850,7 +850,11 @@ export class Game {
   // a gear going in.
   _pad(dt, inp) {
     const P = this.input.pads; if (!P || !P.connected) { this.lookBack = false; return; }
-    const v = this.veh;
+    const v = this.veh; P.low = v.tc === "4L";
+    // turn assist switched on and the stick hard over, but too fast for it: say so, or it looks broken
+    const wait = v.turnAssist && Math.abs(P.steer) > 0.9 && Math.abs(v.fwdSpeed) > TURN_ASSIST_MS && Math.abs(v.fwdSpeed) < 2.5 * TURN_ASSIST_MS;
+    this._taWait = wait ? (this._taWait || 0) + dt : 0;
+    if (this._taWait > 0.5 && !(this.clock < this._taNext)) { this._taNext = this.clock + 30; this.hud.say("Turn assist is waiting: slow to under 12 mph.", 2.5); }
     if (P.lookX || P.lookY) this._look_by(P.lookX * 2.6 * dt, P.lookY * 1.3 * dt);
     this.lookBack = !!P.held.lookback;
     if (this.paused || this.done || this.busy > 0) return P.quiet();
