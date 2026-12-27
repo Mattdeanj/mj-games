@@ -3552,3 +3552,20 @@ On the other side, quicker rivals in a race there run into something more often 
 **Wheels climb the edge, the body follows (2026-12-26, after PR 65).** PR 65 stands each wheel on the drawn surface within about a third of a metre
 of travel, and carried the body on them at the same rate: at speed that was one frame, up to 3.5 cm (the step run 53 had removed). The wheels still do
 that; the body now follows on its own easing by time only (`ride` in `js/rig-model.js`), at most 0.5 cm a frame. `tests/models.mjs` checks it at 60 mph.
+
+## Holding a gear (`js/gearbox.js`; hourly run 57, 2026-12-26)
+
+The automatic picked its gear by where the pedal was at that instant. A lift of 0.7 s from 50 mph set off two or three changes, up on the lift and
+back down on the gas, and a thumb on a phone lifts all the time: 43 changes a minute over five drives, over half of them taken back within 2.5 s.
+It now remembers how hard it was being driven (`foot`): up with the pedal at once, held for `FOOT_HOLD` (1 s) after a lift, then fading by
+`FOOT_FALL` a second, so it still goes up to a quiet gear on a cruise. Flooring it kicks down as before.
+
+Three places keep the old behaviour: low range and under `HOLD_FROM` (11 mph), where trail obstacles are graded on it (holding gears there moved
+15 of them), and traction control Off (`plain`), where a slide is held with the pedal.
+
+| four rigs, medium computer driver | changes a minute | taken back within 2.5 s | mph |
+|---|---|---|---|
+| before | 43 | 23 | 25.5 |
+| after | 20 | 9 | 25.5 |
+
+The Transfagarasan with an on-off thumb: 43 to 9 a minute. `tests/gears.mjs` checks that, the kickdown and the cruise.

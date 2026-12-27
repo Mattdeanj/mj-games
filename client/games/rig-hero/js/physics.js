@@ -1195,6 +1195,7 @@ export class Vehicle {
     q[0] = qx * ql; q[1] = qy * ql; q[2] = qz * ql; q[3] = qw * ql;
     this._basis();
     // engine note: the gearbox in gearbox.js, only for the tachometer and the sound
+    this.box.plain = this.aidMode === 2;
     this.rpm = this.box.step(Math.abs(vd), boxTop, thr, input.brake || 0, spinMax, h, this.load, tcLow);
     this.gearNo = this.box.g; this.shiftN = this.box.n; this.shiftDir = this.box.dir; this.boxKind = this.box.feel;
   }
