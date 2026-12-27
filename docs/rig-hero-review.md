@@ -276,3 +276,18 @@ Fixed:
 
 Left: a stick shift rolling backwards down a climb in gear with the feet off no longer stalls either (it did before
 run 70); the run's choice, not changed.
+
+## 2026-12-27, third review: runs 71 to 74 (`f3969f38` to `7f736729`, PR 73) and the new gauges (PR 74, `950fd8fc`), before the live push
+
+Runs 71 to 74: off the gas in low range down a hill, a turned wheel still steers; the Grave Digger gets the running-wide
+help on pavement; run 73 changed nothing; a short hop now counts as a landing, so low cars do not patter after a dip in
+a bend. PR 74: altimeter, live horsepower and torque in the gauges box.
+
+Both diffs read, and the two merged locally (one conflict, in `physics.js`, both sides kept). Checks on that
+combination: 26 run, 26 pass (coach 590 of 592, convoy, set-down, race, playground, hud-overlap with 13,312 layouts, the
+new `altimeter` and `engine-output`, `jumps`, `track`, `wheels-ground` among them); 140 of 140 obstacles hold their
+grade. The gauges looked at on a phone upright and sideways and on a desktop: nothing overlaps.
+
+Fixed: nothing. Not reviewed: the ground and rock graphics branch (`astra/ground-and-rock`) and PR 75 (online rooms).
+
+Left, for the owner: on an upright phone the gauges box is now about half the screen's width, where it was a third.
