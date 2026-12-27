@@ -4240,3 +4240,19 @@ Rigs on their own tires come out the same (Wrangler, Willys, Jimny). The check n
 at 10,500 ft: the first is told 4L and nothing else, the second nothing. What is left is a Jimny on 66s, which is simply too weak for them.
 The winch was measured too, for the first time: pulled over 26 obstacles rated 4 and up, a G-Class and a Jimny got over 49 of 52 on the
 line alone, with 2 rollovers. Nothing changed there.
+
+## Traction control on a trail rig built up past what it weighs for (`TC_WILD` in `js/physics.js`; hourly run 78, 2026-12-27)
+Run 65 left trail rigs in four-wheel drive their wheelspin at a jog, because they need it to climb. A build with the 1,000 hp class swap, stage 3 and
+twin turbos on 37s has up to 580 W/kg, more than the Corvette ZR1X (418), and with aids On and a careless driver it swung round at 11 to 25 mph all over the dirt
+trails. The jog-speed traction control now counts for those as well, fading in from 180 to 260 W/kg in 4H. No trail rig as built reaches 180, so
+nothing changes for them; not in 4L, not on sand, and Sport and Off are unchanged.
+
+A made-up careless driver, two minutes on each of 14 trails, five rigs (Jimny, Bronco, Wrangler, G-Class, FJ40) with that build:
+
+| | before | after |
+|---|---|---|
+| spun, rolled, stuck or off the trail | 242 | 177 |
+| rolled over | 31 | 24 |
+| stuck | 21 | 13 |
+| seconds off the trail | 833 | 644 |
+| average mph | 22.7 | 23.4 |

@@ -676,7 +676,9 @@ export class Vehicle {
     // On loose ground a rig that drives its rear wheels alone, or a road car with a centre differential, spins round on its own power long before `aid`
     // is awake (a light buggy with a V8 at 11 mph), so with the switch On theirs wakes at a jog (TC_LOOSE). On pavement only a rear-drive rig that is turning, so launches and burnouts stay as they are. Not on sand, where the spin is the drive. A trail rig in four-wheel drive keeps its wheelspin: it needs it to climb.
     const dirt = [W[2], W[3]].every(wh => wh.surf !== ASPHALT && SURFACES[wh.surf].terrain !== "S"), road = !dirt && rwd && W[2].surf === ASPHALT && W[3].surf === ASPHALT;
-    const loose = aidMode === 0 && (dirt && (rwd || this.road.split && this.tc === "4H") || road) ? Math.max(0, Math.min(1, (this.speed - TC_LOOSE[0]) / (TC_LOOSE[1] - TC_LOOSE[0]))) * (dirt ? 1 : Math.max(0, Math.min(1, Math.max((Math.abs(input.steer) - 0.1) / 0.3, (Math.abs(w[1]) - 0.1) / 0.3)))) : 0;
+    // Unless it has been built up to far more power than it weighs for (TC_WILD): that spins round in four-wheel drive as well.
+    const wild = this.tc === "4H" ? Math.max(0, Math.min(1, (this.power / this.mass - TC_WILD[0]) / (TC_WILD[1] - TC_WILD[0]))) : 0;
+    const loose = aidMode === 0 && (dirt && (rwd || this.road.split && this.tc === "4H" || wild > 0) || road) ? Math.max(0, Math.min(1, (this.speed - TC_LOOSE[0]) / (TC_LOOSE[1] - TC_LOOSE[0]))) * (dirt ? rwd || this.road.split ? 1 : wild : Math.max(0, Math.min(1, Math.max((Math.abs(input.steer) - 0.1) / 0.3, (Math.abs(w[1]) - 0.1) / 0.3)))) : 0;
     const tcA = go ? 1 : aidMode === 2 || this.burn ? 0 : Math.max(aid, loose);
     if (tcA > 0) {
       // traction control: the engine is held to what the driven tyres have left after cornering, so power cannot spin the rig
@@ -1387,6 +1389,7 @@ const J_MAX = 900, SPIN_EB = 0.1, SPIN_LOSS = 20;   // most engine flywheel the 
 const TC_BITE_ROAD = 0.1, TC_BITE_MOST = 0.4;                 // the same on asphalt, where a tyre catches again at once
 const EDIFF = 4.5, EDIFF_YAW = 0.12, SPLIT_MU = [1.25, 1.5];      // how many times the slipping wheel's drive the gripping one gets; the swing at which it has let go of it (rad/s); how many times the grip one side must have of the other for that to start, and to work in full
 const TC_LOOSE = [2, 4];                 // m/s: where traction control fades in for rigs that spin round on their own power
+const TC_WILD = [180, 260];              // watts per kilogram: from here to here that also counts for a trail rig in 4H. The strongest as built is under 180 (Cybertruck, 168)
 const TC_BITE = 0.3;                      // how far under the tyres' grip traction control goes while one is still spinning
 const STALL_T = 1.2;                      // seconds a clutch box can be leant on at a standstill before the engine stalls
 const RUT_KEEP = 0.6, RUT_MAX = 0.22;     // share of a tyre's sinking that stays in the ground, and the deepest a rut gets (m, times the ground's softness)
