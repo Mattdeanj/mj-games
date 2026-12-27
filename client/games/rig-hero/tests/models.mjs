@@ -13,6 +13,8 @@ import { Vehicle } from "../js/physics.js";
 import { ASPHALT, DIRT, MUD } from "../js/surfaces.js";
 import { screenDepth, screenSlope } from "../js/stock-face.js";
 import { Alive } from "../js/alive.js";
+import { Wrecker } from "../js/wrecker.js";
+import * as wreckerFace from "../js/wrecker-face.js";
 import { buildRig } from "../js/rig-model.js";
 
 const close = (x, y, tolerance = 0.0001) => assert.ok(Math.abs(x - y) < tolerance, x + " vs " + y);
@@ -30,7 +32,7 @@ const equipped = [
   "shovel",
   "roll-cage",
 ];
-assert.equal(RIGS.length, 33);
+assert.equal(RIGS.length, 34);
 for (const rig of RIGS) {
   const bytes = await fs.readFile(new URL("../models/" + rig.id + ".glb", import.meta.url));
   const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
@@ -201,6 +203,49 @@ for (const rig of RIGS) {
       face.update(1 / 60, camera);
       assert.equal(face.watchTime, 0, "driving");
       face.dispose();
+    }
+    if (rig.id === "hitch") {
+      // Hitch: his own face on his own screen and nose, and the hook, cable and drum the game moves.
+      let triangles = 0;
+      model.root.traverse(o => { if (o.isMesh && o.geometry.index) triangles += o.geometry.index.count / 3; });
+      assert.ok(bytes.length <= 1200000 && triangles <= 135000, "Hitch mobile budget");
+      let vinyl = null; model.root.traverse(o => { if (o.material?.name === "Vinyl") vinyl = o; });
+      assert.ok(vinyl?.material.map && vinyl.geometry.attributes.uv, "Hitch's rust and lettering");
+      for (const name of ["Cable", "Hook", "Drum", "Lids", "Mouth", "EyeL", "EyeR"]) assert.ok(model.root.getObjectByName(name), "Hitch " + name);
+      const driver = { steer: 0, fwdSpeed: 0, airborne: 0, v: [0, 0, 0], winch: null, strap: null };
+      const face = new Alive(model, driver, rig);
+      assert.ok(face.ok && face.shape === wreckerFace && face.moods.calm.teeth === 0);
+      // eyes ride his screen, not the stock car's
+      driver.steer = 0.5; face.update(0.5);
+      const inverse = face.scr.quaternion.clone().invert();
+      for (const { o } of face.eyes) { const p = o.position.clone().sub(face.scr.position).applyQuaternion(inverse); close(p.z, wreckerFace.screenDepth(p.x), 0.0002); }
+      // a line pulling hard: he grits his teeth
+      driver.steer = 0; driver.strap = { tension: 4000, end: -1 }; face.update(0.1); assert.equal(face.mood, "launch");
+      driver.strap = null; face.update(0.1); assert.equal(face.mood, "calm");
+      for (const strip of face.mouth.root.children) assert.ok(strip.geometry.attributes.position.array.every(Number.isFinite));
+      face.dispose();
+      const tow = new Wrecker(model, driver, rig);
+      assert.ok(tow.ok && tow.beacon);
+      model.root.updateMatrixWorld(true);
+      // at rest the hook hangs straight down, a line's length under the boom
+      for (let i = 0; i < 120; i++) tow.update(1 / 60);
+      close(tow.hook.position.y, tow.tip.y - rig.face.cable, 0.01); close(tow.hook.position.z, tow.tip.z, 0.02);
+      // braking hard swings it toward the cab, but never through the tail board
+      for (let i = 0; i < 30; i++) { driver.v = [0, 0, 6 - i * 0.2]; tow.update(1 / 60); }      // (forward is -z: he is reversing at 6 m/s and stopping, so the hook is thrown back, away from the cab)
+      assert.ok(tow.hook.position.z > tow.tip.z + 0.05, "the hook swings");
+      for (let i = 0; i < 60; i++) { driver.v = [0, 0, -i * 0.3]; tow.update(1 / 60); }             // pulling away hard forwards: thrown back too, and held by its limit
+      assert.ok(tow.hook.position.z <= tow.tip.z + rig.face.cable * 0.5 + 0.01 && tow.hook.position.z >= tow.tip.z - rig.face.cable * 0.25 - 0.01, "within its limits");
+      // a strap on at the back: the cable runs to where the line leaves him, and the beacons flash
+      const at = model.root.getObjectByName("Cable").parent.localToWorld(new T.Vector3(0, 0.62, rig.towZ));
+      driver.strap = { end: -1, hx: at.x, hy: at.y, hz: at.z, tension: 0 }; tow.update(1 / 60); tow.update(0.2);
+      const hook = tow.hook.getWorldPosition(new T.Vector3());
+      close(hook.distanceTo(at), 0, 0.01);
+      assert.ok(tow.beacon.emissiveIntensity !== tow.glow * 0.3, "beacons on");
+      // the drum turns as the winch takes in line
+      driver.strap = null; driver.winch = { end: 1, len: 10 }; tow.update(1 / 60); const r0 = tow.drum.rotation.x; driver.winch.len = 9.9; tow.update(1 / 60);
+      assert.ok(Math.abs(tow.drum.rotation.x - r0) > 0.5, "the drum turns");
+      tow.dispose();
+      assert.ok(stock.hook(-1, [])[2] > stock.hook(1, [])[2] && Math.abs(stock._hookZ(-1) - rig.towZ) < 1e-9, "his rear line leaves him under the boom");
     }
     veh.p[1] = veh.cgH;
     for (const [i, w] of veh.wheels.entries())

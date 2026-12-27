@@ -288,7 +288,7 @@ export async function truck(id, spec) {
       });
       S.sheet(m, rows, { from: [0, belt(a0), zs((a0 + b1) / 2)] });
     };
-    pane(M.glass, a0 + gi * 2, belt(a0) - 0.01, a1 + gi * 2, rail(a1) + 0.01, cab.bow);
+    if (cab.screen !== false) pane(M.glass, a0 + gi * 2, belt(a0) - 0.01, a1 + gi * 2, rail(a1) + 0.01, cab.bow);      // screen: false: the rig file draws its own (a living truck's eyes)
     if (cab.back !== false) pane(cab.backGlass || M.privacy, b1 - gi * 2, belt(b1) - 0.01, b0 - gi * 2, rail(b0) + 0.01, -(cab.backBow ?? 0.02));
     const pv = cab.privacy ?? 1e9;
     for (const [m, sA, sB] of cab.sideGlass || [[M.glass, a0, min(pv, b1)], [M.privacy, pv, b1]]) {

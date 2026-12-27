@@ -261,8 +261,10 @@ export class Vehicle {
   // The rear locker works in any range, 2H included. The front one needs the front axle driven: 4H or 4L.
   canLock(front) { return (front ? this.kit.fl : this.kit.rl && !this.kit.rlAuto) && (!front || this.tc !== "2H"); }
   // Where a line hooks on: the front (end 1) or rear (end -1) recovery point, in the world.
+  // (a wrecker's rear point is under the tip of its boom: `towZ` on its row)
+  _hookZ(end) { return end < 0 && this.rig.towZ ? this.rig.towZ : this.noseZ * end; }
   hook(end, out) {
-    const m = this.m, p = this.p, z = this.noseZ * end;
+    const m = this.m, p = this.p, z = this._hookZ(end);
     out[0] = p[0] + m[3] * this.bumperY + m[6] * z; out[1] = p[1] + m[4] * this.bumperY + m[7] * z; out[2] = p[2] + m[5] * this.bumperY + m[8] * z; return out;
   }
   // Trail control needs low range, except on a rig with none whose own works in high (kit.crawlHigh)
@@ -1011,7 +1013,7 @@ export class Vehicle {
     // the winch line (to a fixed point) and the tow strap (to the other rig): each pulls only when taut
     for (let k = 0; k < 2; k++) {
       const wn = k ? this.strap : this.winch; if (!wn) continue;
-      const ox = ux * this.bumperY + bx * this.noseZ * wn.end, oy = uy * this.bumperY + by * this.noseZ * wn.end, oz = uz * this.bumperY + bz * this.noseZ * wn.end;
+      const hz = this._hookZ(wn.end), ox = ux * this.bumperY + bx * hz, oy = uy * this.bumperY + by * hz, oz = uz * this.bumperY + bz * hz;
       const dx = wn.ax - (p[0] + ox), dy = wn.ay - (p[1] + oy), dz = wn.az - (p[2] + oz), dist = Math.hypot(dx, dy, dz);
       wn.hx = p[0] + ox; wn.hy = p[1] + oy; wn.hz = p[2] + oz; wn.dist = dist;
       const maxPull = this.mass * G * (k ? 1.6 : wn.double ? 2.3 : 1.15);
@@ -1298,7 +1300,7 @@ export const GEAR_LOAD = { "roll-cage": [40, "cage", 0], "skid-plates": [50, "be
 const CD = { "jeep-wrangler-jl": 0.454, "ford-bronco": 0.55, "suzuki-jimny": 0.54, "mercedes-g-class": 0.48, "defender-new": 0.40, "rivian-r1t": 0.30, "gmc-hummer-ev": 0.50, "cybertruck": 0.335,
   "toyota-trd-pro": 0.37, "lexus-gx": 0.37, "toyota-older": 0.42, "toyota-fj40": 0.58, "chevy-k5": 0.55, "defender-classic": 0.59, "willys-mb": 0.65, "humvee": 0.65, "ineos-grenadier": 0.52,
   "ford-ranger-raptor": 0.44, "ford-f150-raptor-r": 0.50, "toyota-supra-mk4": 0.32, "aston-db5": 0.38, "porsche-gt3-rs": 0.39, "corvette-zr1x": 0.34, "delorean": 0.34, "tesla-roadster": 0.26,
-  "audi-quattro-s1": 0.48, "lancia-delta-s4": 0.44, "red-bull-rb1": 0.92, "cherry-bomb": 0.36, "unimog": 0.72, "grave-digger": 0.8, "dune-buggy": 0.6, "tumbler": 0.62 };
+  "audi-quattro-s1": 0.48, "lancia-delta-s4": 0.44, "red-bull-rb1": 0.92, "cherry-bomb": 0.36, "hitch": 0.6, "unimog": 0.72, "grave-digger": 0.8, "dune-buggy": 0.6, "tumbler": 0.62 };
 const CD_TYPE = { open: 0.62, suv: 0.48, pickup: 0.46, cyber: 0.34, sports: 0.34, f1: 0.92, rally: 0.46, pod: 0.6 };
 const RHO0 = 1.225, AIR_H = 8400;         // air at sea level (kg/m3) and the height (m) over which it thins by 1/e
 // The wheel as a thing with weight, width and spin, and the ground it marks (2026-12-25).

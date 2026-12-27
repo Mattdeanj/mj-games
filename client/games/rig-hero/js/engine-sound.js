@@ -61,6 +61,7 @@ const TUNE = {
   "toyota-fj40":      { f: [96, 96], ring: 0.03, bright: 0.4, edge: 0.6, fm: [[220, 4, 1]], vol: 0.9 },
   "chevy-k5":         { f: [74, 86], ring: 0.04, rasp: 0.4, lope: 0.35, off: 0.2, fm: [[95, 6, 1.2], [380, 3, 1]], pops: 0.25 },
   "defender-classic": { f: [96, 96], fm: [[420, 4, 1.4]] },
+  "hitch":            { f: [68, 80], ring: 0.045, rasp: 0.45, lope: 0.45, off: 0.22, fm: [[88, 6, 1.2], [340, 3, 1]], pops: 0.3, vol: 1.05 },      // a tired big-block: lower and lumpier than the K5
   "toyota-older":     { f: [108, 108], rasp: 0.14, vol: 0.9 },
   "humvee":           { f: [70, 80], ring: 0.036, off: 0.1, vol: 1.05 },
   "jeep-wrangler-jl": { f: [78, 92], ring: 0.036, rasp: 0.36, off: 0.2, fm: [[100, 6, 1.1], [450, 4, 1.2]], pops: 0.6, vol: 1.1, lim: "soft" },    // the HEMI: deep, hard-edged

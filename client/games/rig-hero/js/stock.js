@@ -88,6 +88,8 @@ export const STOCK = {
 // Rigs from the rig model thread (PR 18)
 STOCK["toyota-supra-mk4"] = { ranges: RWD, lsd: true, tcs: true, has: "Front engine, rear-wheel drive with a torque-sensing limited-slip differential and traction control.",
   src: "Toyota 1997 Supra New Car Features: \"a worm gear type torque-sensing LSD is used on the model with the 2JZ-GTE engine and manual transmission\"", unsure: "rear-wheel drive and the turbo's traction control (TRAC) are from memory" };
+STOCK["hitch"] = { ranges: PT, has: "Part-time four-wheel drive with a two-speed transfer case, as a 1970s one-ton had. Open differentials, no driver aids.",
+  src: "none: he is this game's own truck", unsure: "all of it is a judgement of what such a truck had" };
 STOCK["cherry-bomb"] = { ranges: RWD, lsd: true, has: "Front engine, rear-wheel drive with a locking rear differential, as a stock car has. No driver aids.",
   src: "this game's own car (see rigs.js)", unsure: "everything: the car is invented; a typical stock car's layout is used" };
 // The Batpod drives its one rear tyre.

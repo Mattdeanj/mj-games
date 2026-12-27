@@ -2,6 +2,7 @@
 // on a studio floor. Drag it round. It is rebuilt whenever the build changes, so what is fitted is what is seen.
 import * as THREE from "../vendor/three.module.min.js";
 import { Alive } from "./alive.js";
+import { Wrecker } from "./wrecker.js";
 import { Vehicle } from "./physics.js";
 import { buildRig, loadRig } from "./rig-model.js";
 
@@ -69,10 +70,11 @@ export class GarageView {
     this.floor.position.set(mid.x, 0, mid.z); this.sun.target.position.copy(this.look); this.scene.add(this.sun.target); this.sun.position.set(mid.x + 4.5, 8, mid.z + 5.5);
     const sc = this.sun.shadow.camera, half = Math.max(3.5, Math.hypot(size.x, size.z) * 0.75); sc.left = -half; sc.right = half; sc.top = half; sc.bottom = -half; sc.updateProjectionMatrix();
     if (rig.alive) this.alive = new Alive(model, veh, rig);
+    if (rig.wrecker) { this.wrecker = new Wrecker(model, veh, rig); this.wrecker.update(0, true); }
     this.dirty = true;
   }
   _drop() {
-    this.alive?.dispose(); this.alive = null;
+    this.alive?.dispose(); this.alive = null; this.wrecker?.dispose(); this.wrecker = null;
     const m = this.model; if (!m) return; this.model = null; this.scene.remove(m.root);
     m.root.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) for (const t of Object.values(o.material)) if (t && t.isTexture && t !== this.env) t.dispose(); });
     m.dispose();
