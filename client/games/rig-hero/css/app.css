@@ -112,6 +112,9 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 /* the garage's tyre and lift scales: a row of keys each, the one fitted lit amber, stock marked */
 .fit { padding: 12px 14px; display: flex; flex-direction: column; gap: 12px; }
 .fit-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.fit-reset { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding-bottom: 10px; border-bottom: 1px solid var(--line); } .fit-reset span { flex: 1 1 150px; min-width: 0; }
+.fit-reset.ask span { color: var(--bone); font-weight: 600; } .fit-reset button:disabled { opacity: .45; cursor: default; }
+.fit-reset-yes { background: #b3402e; border-color: #b3402e; color: #fff; }
 .fit-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; } .fit-head h3 { margin: 0; }
 .fit-keys { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; padding: 4px; border-radius: 10px; background: #14110d; border: 1px solid var(--line); }
 .fit-key { appearance: none; min-height: 48px; padding: 5px 2px; border: 1px solid transparent; border-radius: 7px; background: #241e16; color: var(--bone); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; touch-action: manipulation; }

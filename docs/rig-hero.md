@@ -87,6 +87,7 @@ node client/games/rig-hero/tests/gamepad.mjs            # controllers, with made
 node client/games/rig-hero/tests/shot.mjs out.png "?trail=t34&hook=1" 393 852 20 mobile   # browser screenshot
 node client/games/rig-hero/tests/hud-overlap.mjs      # no control on the driving screen sits on another, on any screen ("HUD overlap check passed.")
 node client/games/rig-hero/tests/stands-on.mjs        # after touching a road, kerb or pavement mesh: rigs stand on what is drawn, not in it ("Stands-on check passed.")
+node client/games/rig-hero/tests/garage-reset.mjs    # the Garage's Reset to factory key, and a rig change redraws everything at once ("Garage reset check passed.")
 ```
 `?hook=1` exposes `window.__rh` (the app, and `game` while driving).
 
@@ -3577,3 +3578,14 @@ toward the courthouse. Route 66 bends south around Stanley's square on its way t
 - Not done: nobody lives there (no people, no moving traffic); the convoy rig and race rivals do not know about
   buildings; the gorge cannot be driven into and out of (Set upright hauls you back to the rim); the lap target is a
   guess; the Sunset Rim is two plain buildings.
+
+## Reset to factory, and changing rig in the Garage (owner, 2026-12-26)
+- **Reset to factory** heads the mods panel (`drawFit` in `App.garage`). The first tap turns the row into a question with
+  Reset and Keep; Reset deletes `save.fit[rig.id]`, so tires, lift, gears, suspension, engine, upgrades, induction and
+  tire type all go back to stock on that rig only. Gear cards are shared by every rig and are left alone, and so is the
+  Stock capability switch. The row counts the mods on the rig, and the key is greyed out when there are none.
+- The owner saw the old rig stay in the live picture after picking another. `GarageView.show` kept the model in view
+  until the next one was built, which is right for a mod on the same rig and wrong for another rig. Now a different rig
+  drops the old model in the same call and the new rig's print shows until its model is ready. Picking a rig also
+  redraws the gear cards (a rig's `comes` gear used to keep the last rig's marks).
+- Check: `node client/games/rig-hero/tests/garage-reset.mjs`.
