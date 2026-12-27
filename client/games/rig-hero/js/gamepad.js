@@ -14,6 +14,8 @@
 //   back to the middle faster than it goes out (Input.read does the speed curve on top).
 // - Rumble: the engine, wheelspin, sliding tyres, locked brakes, knocks and landings (where the browser has rumble;
 //   Safari on the iPhone and iPad does not).
+// - Kid controls (`kid`, set by kid-ui.js for the player who has them on): a layout of its own for small hands, the same on every
+//   make and whatever the grown-up's layout is (kidPad).
 // Nothing here touches the page: pad-ui.js does the menus, the prompts and the settings sheet.
 import { BASE_GAS } from "./physics.js";
 
@@ -45,6 +47,18 @@ export function steerAxis(x, y, dead) { const v = stickAxis(x, y, dead), a = Mat
 // How far a button is pulled. Browsers mark a trigger "pressed" from about an eighth of its travel (30 of 255 in Chrome), so
 // `pressed` only counts for a button that gives no value of its own: read any other way a trigger is a switch.
 export function pull(b) { return !b ? 0 : b.value > 0 ? b.value : b.pressed ? 1 : 0; }
+
+// Kid controls. Whatever a small hand gets hold of does something, and nothing it does can change the rig: either stick or the
+// D-pad steers, either trigger or the lower button is Go, the top button flies (on a rig that cannot, it is one more horn), and the
+// other two face buttons and the bumpers are the horn. The middle button is the menu, but only held (KID_HOLD, in kid-ui.js).
+// The rest do nothing. p: a Gamepad -> { steer, go, fly, horn, menu }
+const KID_DEAD = 0.3, KID_FULL = 0.75;      // a stick this far over starts to steer, and this far is all the way
+export const KID_KEYS = { go: [0, 6, 7], fly: [3], horn: [1, 2, 4, 5], menu: [9] };
+export function kidPad(p) {
+  const on = i => pull(p.buttons[i]) > 0.2, any = l => l.some(on); let steer = (on(15) ? 1 : 0) - (on(14) ? 1 : 0);
+  for (const x of [p.axes[0] || 0, p.axes[2] || 0]) { const a = Math.abs(x), v = a < KID_DEAD ? 0 : Math.sign(x) * Math.min(1, (a - KID_DEAD) / (KID_FULL - KID_DEAD)); if (Math.abs(v) > Math.abs(steer)) steer = v; }
+  return { steer, go: any(KID_KEYS.go), fly: any(KID_KEYS.fly), horn: any(KID_KEYS.horn), menu: any(KID_KEYS.menu) };
+}
 
 export function padType(id) {
   const s = String(id || "").toLowerCase();
@@ -84,6 +98,7 @@ export class Pads {
     this.held = {}; this.edges = []; this.used = 0; this.digital = false; this.stickPedals = false; this.low = false;      // low: the rig is in low range (set by the game)
     this._down = []; this._ramp = { gas: 0, brake: 0 }; this._mid = false; this._full = 0; this._t = 0;
     this._rw = 0; this._rs = 0; this._pulse = 0; this._pt = 0; this._rt = 0; this._tr = [0, 0];
+    this.kid = false; this.small = null;      // Kid controls for whoever holds this one, and what they are pressing (kidPad)
     this.onchange = null;
     if (typeof addEventListener === "function") {
       // Safari only lists a controller after one of its buttons is pressed; these wake the list up
@@ -149,12 +164,15 @@ export class Pads {
     if (this.wheelOpen) this.lookY = 0; else if (this.stickPedals) { if (ryv < 0) g = Math.max(g, gasCurve(-ryv, c.thr, this.low)); else if (ryv > 0) b = Math.max(b, brakeCurve(ryv)); this.lookY = 0; }
     else this.lookY = c.invert ? -ryv : ryv;
     this.gas = g; this.brake = b;
+    if (this.kid) {
+      const k = this.small = kidPad(p); this.steer = k.steer; this.gas = g = k.go ? 1 : 0; this.brake = b = 0; this.climb = this.lookX = this.lookY = 0; this.held = {};
+    } else this.small = null;
     if (any || g > 0.03 || b > 0.03 || Math.abs(this.steer) > 0.2 || Math.abs(this.lookX) > 0.3 || Math.abs(ryv) > 0.3) this.used = now;
     this._rumble(now, dt);
     if (fresh && this.onchange) this.onchange("on");
     return this;
   }
-  _drop() { this.pad = null; this.index = -1; this.id = ""; this.steer = this.climb = this.gas = this.brake = this.lookX = this.lookY = this.navX = this.navY = 0; this.held = {}; this._down = []; this._ramp.gas = this._ramp.brake = 0; }
+  _drop() { this.pad = null; this.index = -1; this.id = ""; this.steer = this.climb = this.gas = this.brake = this.lookX = this.lookY = this.navX = this.navY = 0; this.held = {}; this.small = null; this._down = []; this._ramp.gas = this._ramp.brake = 0; }
   // Button presses since the last call (button numbers).
   take() { const e = this.edges; this.edges = []; return e; }
   // The action a button is set to, if any.

@@ -14,7 +14,7 @@ export class PadUI {
     this.app = app; const pads = this.pads = new Pads(app.settings); app.input.pads = pads;
     this.wheel = null; this.rep = { dir: "", t: 0 }; this.on = false; this._tagKey = ""; this.learn = null; this.sheetOpen = false;
     this.toast = el("div", "pad-toast"); this.toast.setAttribute("role", "status"); document.body.append(this.toast);
-    pads.onchange = what => { if (what === "on") this.say(TYPE_NAME[pads.type] + " connected. Pause for the layout."); else if (!pads.connected) { this.say("Controller disconnected."); this._mode(false); const g = app.game; if (g && this._driving() && !g.done) g.togglePause(); } };
+    pads.onchange = what => { if (what === "on") this.say(TYPE_NAME[pads.type] + " connected. " + (pads.kid ? "Hold " + labelsFor(pads.type)[9] + " for the menu." : "Pause for the layout.")); else if (!pads.connected) { this.say("Controller disconnected."); this._mode(false); const g = app.game; if (g && this._driving() && !g.done) g.togglePause(); } };
     // a touch or a key hands the screen back to the touch controls
     addEventListener("pointerdown", e => { if (e.pointerType === "touch" && e.isTrusted) this._mode(false); }, { capture: true, passive: true });
     addEventListener("keydown", e => { if (e.isTrusted) this._mode(false); }, { capture: true, passive: true });
@@ -53,7 +53,7 @@ export class PadUI {
   // ---------------------------------------------------------------- driving
   _drive(action) {
     const g = this.app.game, hud = g.hud; if (!action || g.done) return;
-    if (g.kid) return action === "pause" ? g.togglePause() : action === "handbrake" || action === "gas" || action === "brake" ? undefined : g.kid.toot();      // Kid controls: every other button is the horn
+    if (g.kid) return;      // Kid controls read the controller themselves (kid-ui.js), and no button does anything else
     switch (action) {
       case "pause": return g.togglePause();
       case "handbrake": if (g.aim) this._aimAhead(); return;
@@ -222,6 +222,7 @@ export class PadUI {
   // The layout as lines for the pause sheet.
   helpRows() {
     const p = this.pads, out = [], L = a => p.label(a);
+    if (p.kid) { const N = labelsFor(p.type), k = this.app.game && this.app.game.kid; out.push(["Either stick, or \u2190 \u2192", "Steer"], [N[0] + "  " + N[6] + "  " + N[7], "Go"]); if (k && k.flies) out.push([N[3], "Hold to fly, let go to float down"]); out.push([N[1] + "  " + N[2] + "  " + N[4] + "  " + N[5], "Horn"], ["Hold " + N[9], "This menu"]); return out; }
     out.push(["Left stick", "Steer"], [L("gas"), "Gas: a light pull holds a walking pace, more adds power"], [L("brake"), "Brake; hold it at a stop to reverse"]);
     if (p.stickPedals) out.push(["Right stick \u2191 \u2193", "Gas and brake, as far as you push it"]);
     out.push([p.stickPedals ? "Right stick \u2190 \u2192" : "Right stick", "Look around"], [L("handbrake"), "Handbrake"], [L("down"), "4 Low on and off"], [L("up"), "Tire pressure"], [L("down") + "  " + L("up"), "In manual: gear down and up (4 Low and tires move to the rig wheel)"],

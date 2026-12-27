@@ -1,11 +1,14 @@
 // Kid controls on the screen (the driving help itself is js/kid.js). Everything the driving screen normally shows is put away.
 // What is left: the left and right half of the screen steer, one big Go button, a horn, a Fly button on a rig that can fly, and a small Menu key for the grown-up.
+// With a controller the same picture is the prompts: each control wears the buttons that work it (gamepad.js, kidPad).
 // Steering can be by tilting the phone or tablet instead (Settings, "Kid steering"); touching a side still works then.
 import { hold, forget, onRelease } from "./touch.js";
 import { KidHelp } from "./kid.js";
+import { labelsFor, spoken } from "./gamepad.js";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const WAIT = 1.6, MAX_HORN = 2.5;                       // seconds before it first sets off; the longest one press of the horn sounds
+const KID_HOLD = 1.2;                                   // seconds the controller's menu button is held for the menu
 const TILT_FREE = 4, TILT_FULL = 26;                    // degrees of tilt that do nothing, and that are a full turn
 
 // How far the device is turned like a steering wheel, -1 (left) to 1 (right), however far back it is held.
@@ -31,6 +34,7 @@ export const tilt = {
 
 export class Kid {
   constructor(game) {
+    this.pads = game.input.pads || null; if (this.pads) this.pads.kid = true;
     const g = this.g = game, w = g.world, v = g.veh, play = g.play, all = [];
     this.wait = WAIT; this.last = -99; this.here = 0;
     // whatever a grown-up left running is put back: the shifter, trail control, turn assist, a winch line, a strap
@@ -50,35 +54,57 @@ export class Kid {
     const sides = [], steer = () => { t.steer = sides.length ? sides[sides.length - 1] : 0; }, off = q => { const i = sides.indexOf(q); if (i >= 0) sides.splice(i, 1); steer(); };
     for (const [q, cls, name, d] of [[-1, "l", "Steer left", "M32 8 12 28l20 20"], [1, "r", "Steer right", "M16 8l20 20-20 20"]]) {
       const b = el("div", "kid-side " + cls); b.setAttribute("role", "button"); b.setAttribute("aria-label", name); b.innerHTML = '<svg viewBox="0 0 48 56" aria-hidden="true"><path d="' + d + '"/></svg>';
-      pad.append(press(b, () => { off(q); sides.push(q); steer(); }, () => off(q)));
+      this[cls] = b; pad.append(press(b, () => { off(q); sides.push(q); steer(); }, () => off(q)));
     }
     const row = el("div", "kid-row"), horn = el("button", "kid-btn kid-horn"), go = el("button", "kid-btn kid-go", "Go"); horn.type = go.type = "button";
     horn.setAttribute("aria-label", "Horn"); go.setAttribute("aria-label", "Go faster");
     horn.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 19h9l17-9v28l-17-9H6z"/><path class="w" d="M37 17c3 4 3 10 0 14M41 12c6 7 6 17 0 24"/></svg>';
     press(horn, () => this.horn(true), () => this.horn(false)); press(go, () => { t.gas = 1; }, () => { t.gas = 0; });
-    row.append(horn, go);
+    row.append(horn, go); this.flies = false; this.keys = { horn, go };
     if (g.gadgets && g.gadgets.canFly) {      // held: up it goes. Let go: it floats down (KidHelp.fly)
       const fly = el("button", "kid-btn kid-fly"); fly.type = "button"; fly.setAttribute("aria-label", "Fly up"); fly.innerHTML = '<svg viewBox="0 0 48 30" aria-hidden="true"><path d="M7 26 24 7l17 19"/></svg><span>Fly</span>';
-      press(fly, () => { this.up = true; }, () => { this.up = false; }); row.append(fly); row.classList.add("three");
+      this.flies = true; this.keys.fly = fly; press(fly, () => { this.up = true; }, () => { this.up = false; }); row.append(fly); row.classList.add("three");
     }
     pad.append(row);
-    const menu = el("button", "key key-small kid-menu", "Menu"); menu.type = "button"; menu.onclick = () => g.togglePause(); pad.append(menu);
-    this._off = onRelease(() => { sides.length = 0; this.up = false; this.horn(false); });
+    const menu = el("button", "key key-small kid-menu", "Menu"); menu.type = "button"; this.keys.menu = menu; menu.onclick = () => g.togglePause(); pad.append(menu);
+    this._off = onRelease(() => { sides.length = 0; this.up = false; this.menuT = 0; this.horn(false); });
     root.append(pad); root.classList.add("is-kid");
     if (g.settings.kidSteer === "tilt" && tilt.can() && !tilt._on) { this._ask = () => { tilt.ask(); }; addEventListener("click", this._ask, { once: true }); if (!DeviceOrientationEvent.requestPermission) tilt.ask(); }      // the permission is for one visit: ask again at the first tap
+  }
+  // ---------------------------------------------------------------- a controller
+  // What is held down on it: the horn and the menu here, Go and the steering come in through Input like any other pad's.
+  // The control on the screen lights up with the button, so a child sees which is which.
+  _pad(dt) {
+    const p = this.pads, k = p && p.small, K = this.keys, lit = (e, on) => { if (e && e._pad !== on) { e._pad = on; e.classList.toggle("lit", on); } };
+    this._prompts();
+    const horn = !!k && (k.horn || k.fly && !this.flies); if (horn !== !!this._padHorn) { this._padHorn = horn; this.horn(horn); }
+    lit(K.horn, horn); lit(K.go, !!k && k.go); lit(K.fly, !!k && k.fly); lit(this.l, !!k && k.steer < -0.2); lit(this.r, !!k && k.steer > 0.2);
+    // held, and counted from a press made while driving: the press that closed the menu does not open it again
+    if (!k || !k.menu) { this.menuT = 0; this.menuUp = true; } else if (this.menuUp) this.menuT = (this.menuT || 0) + dt;
+    const f = Math.min(1, (this.menuT || 0) / KID_HOLD); if (f !== this._mf) { this._mf = f; K.menu.style.setProperty("--k", (f * 100).toFixed(0) + "%"); }
+    if (f >= 1) { this.menuT = 0; this.menuUp = false; this.g.togglePause(); }
+  }
+  // The buttons, in the controller's own signs, on the controls they work. Off again when the screen is touched.
+  _prompts() {
+    const p = this.pads, on = !!(p && p.connected && document.body.classList.contains("pad")), key = on ? p.type : ""; if (key === this._pk) return; this._pk = key;
+    for (const e of this.el.querySelectorAll(".kid-signs")) e.remove(); this.el.classList.toggle("on-pad", on); this.keys.menu.textContent = "Menu"; if (!on) return;
+    const N = labelsFor(p.type), put = (e, list, face) => { if (!e) return; const s = el("span", "kid-signs"); for (const i of list) { const c = el("i", "kid-sign" + (i < 4 ? " face " + p.type + i : ""), N[i]); c.setAttribute("aria-label", spoken(N[i])); s.append(c); } e.append(s); };
+    put(this.keys.go, [0, 7]); put(this.keys.horn, [1]); put(this.keys.fly, [3]);
+    for (const e of [this.l, this.r]) { const s = el("span", "kid-signs"), i = el("i", "kid-sign stick"); i.innerHTML = '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="16"/><circle class="k" cx="' + (e === this.l ? 14.5 : 25.5) + '" cy="20" r="5.5"/></svg>'; s.append(i); e.append(s); }
+    this.keys.menu.textContent = "Hold " + N[9];
   }
   horn(on) { clearTimeout(this._ht); this.g.sound.horn(on); if (on) this._ht = setTimeout(() => this.g.sound.horn(false), MAX_HORN * 1000); }
   toot() { this.horn(true); clearTimeout(this._ht); this._ht = setTimeout(() => this.g.sound.horn(false), 450); }
   // ---------------------------------------------------------------- driving
   // Before anything else reads the controls each frame. Returns what the rig is given.
   step(dt, inp) {
-    const g = this.g, v = g.veh, H = this.help; if (g.done || g.busy > 0) return inp;
+    const g = this.g, v = g.veh, H = this.help; this._pad(dt); if (g.paused || g.done || g.busy > 0) return inp;
     if (g.settings.kidSteer === "tilt" && tilt.live && !g.input.touch.steer && Math.abs(inp.steer) < 0.05) inp = Object.assign({}, inp, { steer: tilt.value });
     // the brake only stops it (it never backs up under a child), and what is the handbrake otherwise (Space, a pad's lower button) is Go
     g.input.reverse = false; g.input.holdBrake = 0; if (inp.handbrake || inp.reverse) inp = Object.assign({}, inp, { drive: inp.handbrake ? 1 : 0, brake: inp.handbrake ? 0 : 1, handbrake: false, reverse: false });
     if (this.wait > 0) { this.wait -= dt; return Object.assign({}, inp, { drive: 0, brake: 1, reverse: false, climb: 0 }); }
-    // flying: the button, or up on a controller's stick or the keys. Not from a start line, and not off its side
-    const G = g.gadgets, up = this.up || inp.climb > 0.6;
+    // flying: the button, or the controller's top button, or up on the keys. Not from a start line, and not off its side
+    const G = g.gadgets, small = this.pads && this.pads.small, up = this.up || !!(small && small.fly) || inp.climb > 0.6;
     if (G && G.canFly) {
       if (up && !v.man && v.upY > 0.6 && !(g.race && g.race.holding) && !(v.stalled > 0)) { if ((this.upT = (this.upT || 0) + dt) > (this.up ? 0 : 0.25)) { G.set("fly", false); G.use("fly"); } } else this.upT = 0;
       if (v.man && v.man.hover) {
@@ -112,7 +138,7 @@ export class Kid {
     H.moved(g.s); this.wait = 0.6; g.hud.sync(); g.sound.click();
   }
   dispose() {
-    const g = this.g; this.horn(false); this._off(); if (this._ask) removeEventListener("click", this._ask); for (const h of this.holds) forget(h); this.el.remove(); g.hud.root.classList.remove("is-kid");
+    const g = this.g; if (this.pads) { this.pads.kid = false; this.pads.small = null; } this.horn(false); this._off(); if (this._ask) removeEventListener("click", this._ask); for (const h of this.holds) forget(h); this.el.remove(); g.hud.root.classList.remove("is-kid");
     const t = g.input.touch; t.steer = t.gas = 0;
     if (!g.gone && g.veh) { g._aids(g.veh); if (g.hud.shifter && g.settings.manual) g.hud.shifter.set(true, true); g.hud.sync(); }
   }
