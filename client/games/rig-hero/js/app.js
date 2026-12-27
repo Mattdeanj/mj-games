@@ -303,16 +303,18 @@ class App {
     const drawFit = () => {
       const r = RIG[this.save.rig], f = this.save.fit[r.id] || {}, tire = f.tire || r.tire, lift = f.lift || 0; fitBox.innerHTML = "";
       // Reset to factory, at the head of the mods: one tap asks, a second takes every mod off this rig (tires, lift,
-      // gears, suspension, engine, upgrades, induction, tire type). Gear cards are the driver's, not the rig's, and stay.
-      { const n = fitIds(r, f).length - (r.comes || []).length, any = Object.keys(f).length > 0, row = el("div", "fit-reset"), again = () => { drawFit(); const k = fitBox.querySelector(".fit-reset button"); if (k && !k.disabled) k.focus(); };
+      // gears, suspension, engine, upgrades, induction, tire type) and every gear card with them (owner, 2026-12-26).
+      // Gear a rig comes with is part of the factory rig and stays.
+      { const n = fitIds(r, f).length - (r.comes || []).length, cards = this.save.gear.filter(g => !(r.comes || []).includes(g)).length, any = Object.keys(f).length > 0 || this.save.gear.length > 0,
+        count = (k, one) => k + " " + one + (k === 1 ? "" : "s"), what = [n > 0 && count(n, "mod"), cards > 0 && count(cards, "gear card")].filter(Boolean).join(" and "), row = el("div", "fit-reset"), again = () => { drawFit(); const k = fitBox.querySelector(".fit-reset button"); if (k && !k.disabled) k.focus(); };
         if (asking && any) {
           row.classList.add("ask"); row.setAttribute("role", "group"); row.setAttribute("aria-label", "Reset to factory");
-          row.append(el("span", null, "Take " + (n > 1 ? "all " + n + " mods" : n === 1 ? "the 1 mod" : "every mod") + " off the " + r.name + "? Gear cards stay."),
-            btn("Reset", "key-small fit-reset-yes", () => { asking = false; delete this.save.fit[r.id]; this.persist(); drawFit(); draw(); drawGear(); drawStock(); }),
+          row.append(el("span", null, "Take " + (what || "every mod") + " off the " + r.name + "?"),
+            btn("Reset", "key-small fit-reset-yes", () => { asking = false; delete this.save.fit[r.id]; this.save.gear.splice(0); this.persist(); drawFit(); draw(); drawGear(); drawStock(); }),
             btn("Keep", "key-small", () => { asking = false; again(); }));
         } else {
           asking = false; const k = btn("Reset to factory", "key-small", () => { asking = true; again(); }); k.disabled = !any;
-          row.append(el("span", "sub", n > 0 ? n + (n === 1 ? " mod" : " mods") + " on this rig" : "As it left the factory"), k);
+          row.append(el("span", "sub", what ? what + " on this rig" : "As it left the factory"), k);
         }
         fitBox.append(row); }
       const scale = (title, note, opts, cur, label, pick, cls) => { const row = el("div", "fit-row"), keys = el("div", "fit-keys" + (cls ? " " + cls : "")); keys.setAttribute("role", "radiogroup"); keys.setAttribute("aria-label", title);
