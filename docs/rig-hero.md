@@ -1765,6 +1765,10 @@ garage getting fitted", and the page where you pick a rig is the lot of the same
   and lift, its wheels hang as the lift takes it (both poses come from `Vehicle`), new tyres slide on one at a time, the
   engine on the hoist follows the rig's layout and upgrades, and a gear card turns the camera to where that gear sits. The
   picture is framed into whatever the panels leave free. Drag turns, pinch or wheel zooms.
+- **A picked rig arrives at once.** The roll out takes half a second whatever the distance, and the lift comes down three
+  times as fast when the rig is wanted out front. While a player looks, the rigs whose cards are in view are made ready one at
+  a time (`ahead` in `App.garage`): the model file, and the ramp test behind the numbers. Not with the browser's data saver on.
+  The last model is let go only once the next is drawn, so their shared shaders are not compiled again.
 - Hoods do not open: the rigs are finished models with no engine inside, so the engine hangs beside the rig instead.
 - **Cost**: roughly 95 to 175 draw calls and 185,000 to 265,000 triangles with the rig. Shadows are redrawn only while
   something moves. Low uses pixel ratio 1, a 512 shadow map, no work light and no idle drift. Reduced motion skips the moves.

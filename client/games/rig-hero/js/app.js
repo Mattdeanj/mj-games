@@ -14,7 +14,7 @@ import { warmRig } from "./rig-model.js";
 import { fmtTime } from "./hud.js";
 import { Net, serverBase, wake } from "./net.js";
 import { Voice } from "./voice.js";
-import { rigStats, STAT_ROWS, AXLE_NAMES } from "./stats.js";
+import { rigStats, statsAhead, STAT_ROWS, AXLE_NAMES } from "./stats.js";
 import { stockSummary } from "./stock.js";
 import { AXLE, axleChoices, axleOf, matchedAxle, crawlRatio, gearTire, tireOf, setupOf, SETUPS, SETUP_BY_ID } from "./tuning.js";
 const ANY_AXLE = AXLE["ford-f150-raptor-r"];      // the keys shown, greyed, where there is nothing to regear
@@ -325,7 +325,7 @@ class App {
       // the picture is the model itself, as built (garage-view.js); the print shows until it is ready, or stays if there is no WebGL
       img.src = this.rigArt(r); img.alt = r.name;
       if (view === undefined) { try { view = this.shopView = new GarageView(pic, { quality: this.settings.quality, clear: free }); } catch (e) { console.error(e); view = this.shopView = null; this.menu.classList.add("shop-still"); } }
-      if (view) view.show(r, this.build());
+      if (view) view.show(r, this.build()).then(ahead);
       detail.append(el("h3", null, r.name), el("div", "sub", r.trim + " · " + AXLE_NAMES[r.ax]));
       // every number as the rig left the factory, then what the gear on it adds: the bar carries on in red past where
       // stock ended, and the new total is written in red. Gear the rig comes with (rig.comes) is part of stock
@@ -358,6 +358,18 @@ class App {
     const name = el("h3", "lot-name"), trim = el("div", "sub"), worn = el("div", "sub lot-worn"), figs = el("div", "lot-figs"), star = btn("\u2606", "key-small lot-star", () => { const id = this.save.rig, k = own.fav.indexOf(id); if (k >= 0) own.fav.splice(k, 1); else own.fav.push(id); this.persist(); draw(); marks(); if (filter === "fav") sift(); });
     const cards = RIGS.map(r => { const c = el("button", "card-pick"); c.type = "button"; c.dataset.id = r.id; const i = el("img"); i.src = this.rigArt(r); i.alt = ""; i.loading = "lazy"; c.append(i, el("span", null, r.name)); if (r.off) { c.disabled = true; c.classList.add("off"); c.title = "Model not finished yet"; }
       c.onclick = () => { this.save.rig = r.id; asking = false; this.persist(); draw(); drawFit(); drawGear(); drawStock(); c.scrollIntoView({ block: "nearest", inline: "nearest" }); }; return c; });
+    // The rigs whose cards are in view are made ready one at a time while the player looks: the model comes down, and the ramp
+    // test behind the numbers is run (and kept, in stats.js), a piece at a time. A tap then waits for neither.
+    let run = 0, pause = 0; const ahead = async () => {
+      const mine = ++run; if (!view || at !== "lot" || navigator.connection?.saveData) return;
+      const b = grid.getBoundingClientRect(), mid = (b.left + b.right) / 2, off = c => { const q = c.getBoundingClientRect(); return Math.abs((q.left + q.right) / 2 - mid); };
+      const near = cards.filter(c => !c.hidden && !c.disabled && off(c) < b.width / 2 + 40).sort((x, y) => off(x) - off(y)).slice(0, 7);
+      const on = () => mine === run && grid.isConnected && at === "lot", breath = async () => { do await new Promise(done => setTimeout(done, 8)); while (on() && view.moving()); return on(); };      // (not while the rig is rolling out: that is what is being looked at)
+      for (const c of near) {
+        const q = RIG[c.dataset.id]; if (!on()) return; await warmRig(q);
+        for (const ids of [fitIds(q).concat(this.save.stock ? ["stock"] : []), this.build(q.id)]) if (!await statsAhead(q, ids, breath)) return;
+      }
+    };
     const marks = () => { for (const c of cards) { const id = c.dataset.id, t = own.fav.includes(id) ? "\u2605" : own.recent.includes(id) ? "Recent" : ""; if (t) c.dataset.tag = t; else delete c.dataset.tag; } };
     let filter = RIG[this.save.rig].more ? "more" : "all"; const keys = el("div", "lot-keys"); keys.setAttribute("role", "group"); keys.setAttribute("aria-label", "Show");
     const sift = () => {
@@ -369,6 +381,7 @@ class App {
     const none = el("p", "sub lot-none", "No favorites yet. Pick a rig and tap its star.");
     for (const [id, label] of [["all", "All"], ["fav", "\u2605"], ["crawler", "Crawlers"], ["suv", "SUVs"], ["truck", "Trucks"], ["more", "More"]]) { const k = btn(label, "key-small" + (id === "more" ? " more-rigs" : ""), () => { filter = id; sift(); const c = cards.find(c => c.dataset.id === this.save.rig && !c.hidden); grid.scrollLeft = 0; if (c) c.scrollIntoView({ block: "nearest", inline: "center" }); }); k.dataset.show = id; if (id === "fav") k.setAttribute("aria-label", "Favorites"); keys.append(k); }
     marks(); sift();
+    grid.addEventListener("scroll", () => { clearTimeout(pause); pause = setTimeout(ahead, 250); }, { passive: true });
     grid.addEventListener("wheel", e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { grid.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });      // a mouse wheel runs along the row
     const headRow = el("div", "lot-head"), names = el("div"), acts = el("div", "lot-acts"); names.append(name, trim); headRow.append(names, star);
     acts.append(btn("Mods and gear", "", () => place("shop")), onward()); info.append(...notes, headRow, figs, worn, acts); rail.append(keys, grid); lot.append(info, rail);
