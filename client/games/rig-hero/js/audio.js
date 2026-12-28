@@ -14,10 +14,11 @@ export class Sound {
   // The way to the phone's sound, opened on the first tap anywhere (unlock), long before there is an engine to hear. An iPhone
   // lets a page make sound only from a tap that holds still: a finger sliding on a pedal or the steering pad does not count. A
   // sound card first asked for when a trail had loaded therefore stayed silent until the driver happened to tap a key.
+  // A page tapped before this script had loaded made the card itself and left it in window.RH_CARD: that one is taken.
   // `card` is the audio context; `gate` is the last thing before the speaker: whatever is to be heard goes through it.
   open() {
     if (this.card) return this.card; const AC = window.AudioContext || window.webkitAudioContext; if (!AC || !this.on) return null;
-    try { const c = new AC(), g = c.createGain(); g.gain.value = 1; g.connect(c.destination); this.card = c; this.gate = g; this.heldAt = -9; } catch (e) { this.card = null; } return this.card;      // open until the page first draws (hold)
+    try { const own = window.RH_CARD, c = own && own.state !== "closed" ? own : new AC(), g = c.createGain(); window.RH_CARD = null; g.gain.value = 1; g.connect(c.destination); this.card = c; this.gate = g; this.heldAt = -9; } catch (e) { this.card = null; } return this.card;      // open until the page first draws (hold)
   }
   // eng: the rig's engine (engineOf in rigs.js). A different engine gets a new voice.
   start(eng) {

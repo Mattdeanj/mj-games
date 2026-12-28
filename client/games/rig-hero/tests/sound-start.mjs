@@ -36,6 +36,7 @@ for (const [mode, trail] of [["trail", "t34"], ["race", "t17"], ["derby", "k4"]]
     await page.evaluate(() => window.__frames(true)); await heard("frames again, sound again"); assert.equal(await page.evaluate(() => window.__rh.game.paused), false); console.log("ok   derby: a stall does not cost the sound");
     await page.evaluate(() => { window.__hide(true); window.__hide(false); const g = window.__rh.game; if (g.paused) g.togglePause(); }); await page.waitForTimeout(300); await heard("left and back at once"); console.log("ok   derby: left and back at once");
   }
+  if (mode === "derby") assert.ok(await page.evaluate(async () => { const { Sound } = await import("./js/audio.js"), own = window.RH_CARD = new window.AudioContext(), S = new Sound(), ok = S.open() === own && S.gate.context === own && !window.RH_CARD; own.close(); return ok; }), "a card made by the page before the game had loaded is taken over");
   assert.deepEqual(errs, []); await ctx.close();
 }
 await browser.close(); s.close(); console.log("Sound start check passed."); process.exit(0);
