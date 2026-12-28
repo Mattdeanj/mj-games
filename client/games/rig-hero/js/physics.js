@@ -136,6 +136,10 @@ export class Vehicle {
       this.cd = cd; this.area = 0.85 * (rig.w || 1.9) * (rig.roof + up - 0.45 * clr); this.cda = cd * this.area; }
     // grip on pavement, as a share of the asphalt's own: an all-terrain tyre gives about 0.8 g there, a road tyre more
     this.pave = this.tread.pave * (rig.pave ? rig.pave / TREAD_BY_ID[stockTread(rig)].pave : 1);
+    // Stickier tires than the rig came on do not lower it: past the grip it can use standing up (HOLD_UP of what would tip it), more
+    // only puts it on two wheels, where rollover control takes the grip away again and the rig runs wide. With the aids at work on
+    // pavement that is the most a tire holds sideways, and what the steering and stability control reckon with. Never less than its own tires gave.
+    { const own = rig.pave || TREAD_BY_ID[stockTread(rig)].pave; this.upright = this.pave > own * 1.02 ? Math.max(1.06 * own, HOLD_UP * this.halfTrack / this.cgH) : Infinity; }
     // spring compression at rest: 46% of the travel on the rig's own springs. A softer set is wound further at the
     // same ride height (more droop, less bump travel), a firmer set less.
     this.arbK = sus.arb / sus.k;      // the bars are set against the rig's own spring rate, not the setup's
@@ -538,7 +542,7 @@ export class Vehicle {
       // centre of gravity and a wide track matter, and the end of the rig carrying more of the roll slide first.
       // (LOAD_EVEN gives back what a rig cornering on its own springs loses, so the published grip figures hold.)
       if (fastK > 0) mu *= 1 + fastK * (LOAD_EVEN - LOAD_SENS * Math.max(-0.7, Math.min(1.6, wh.N / (wh.nStatic + LOAD_AERO * wh.Na) - 1)));
-      wh.muNow = mu * (1 + wh.Na / wh.nStatic);      // what the tyre can do per pound of the rig's own weight on it (steering and stability control size themselves on this)
+      wh.muNow = (wh.surf === ASPHALT ? Math.min(mu, this.upright) : mu) * (1 + wh.Na / wh.nStatic);      // what the tyre can do per pound of the rig's own weight on it (steering and stability control size themselves on this)
       wh.mu = mu; wh.cap = mu * wh.N * r;
     }
 
@@ -907,6 +911,7 @@ export class Vehicle {
       const latCap = (wh.nStatic + wh.Na) * LAT_LOAD, limL = aid > 0 && N > latCap ? limit * (1 - aid * (1 - latCap / N)) : limit;
       const tread = Math.min(Math.abs(fxw), Math.abs(fxw + plough));      // (never more than before: what the engine and brakes ask is already held to the limit)
       let room = Math.sqrt(Math.max(0, limL * limL - tread * tread)) * (wh.spin > 1 ? 0.75 + 0.25 * spinQ : 1) * (wh.board ? 1 : sd.lat) * guard;
+      if (hard && aid > 0 && this.upright < 9) room = Math.min(room, limit * (1 - aid) + aid * this.upright * N);
       if (pivotF > 0 && !wh.front) room *= inner ? 0.25 : 0.6;
       // a locked tyre's grip all points against the way it is sliding: sliding forward, it holds almost nothing sideways,
       // so the tail comes round with the steering (a handbrake turn) and catches again as the rig goes sideways
@@ -1329,6 +1334,7 @@ const HELD = [0.4, 1];                // seconds at the stop before a turn count
 const PIVOT_HOLD = 0.6, PIVOT_TAIL = 0.55;      // turn assist: seconds it works on after the pedal is let go, and how far the tail steps out (share of the front wheels' angle)
 const AID_FROM = 4, AID_FULL = 10;       // they fade in between these speeds, m/s
 const GUARD_BACK = 0.6;
+const HOLD_UP = 0.7;                     // the most side grip stickier tires than its own give a rig, as a share of what would tip it
 const ROLL_FROM = 0.62, ROLL_FULL = 0.95, ROLL_CUT = 0.55;   // side grip given up as the inside tyres unload (share of load moved across)
 const NITRO_GAIN = 1.5;
 const HB_MU = 0.85;          // a locked, sliding tyre against a rolling one

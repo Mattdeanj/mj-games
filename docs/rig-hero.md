@@ -4256,3 +4256,32 @@ A made-up careless driver, two minutes on each of 14 trails, five rigs (Jimny, B
 | stuck | 21 | 13 |
 | seconds off the trail | 833 | 644 |
 | average mph | 22.7 | 23.4 |
+
+## Sticky tires on a tall rig (`HOLD_UP`, `upright` in `js/physics.js`; hourly run 79, 2026-12-27)
+
+The Garage sells performance tires and slicks to anything. No run had driven them. On three paved roads (k1, k6, k7) with the careless
+driver, a rig on slicks went off or rolled far more often than on the tires it came on, at the same cornering speeds. The extra
+grip lifted the inside wheels, rollover control (`guard`) then took up to half of the side grip away and gave it back over 0.6 s,
+and the rig ran wide or came back too fast. The steering and stability control were also reckoning with grip the rig could not use,
+and the running-wide help took the rubber for wings and stayed off (`WIDE_AERO`).
+
+Now stickier tires than the rig's own hold sideways up to 0.7 of what would tip it (`HOLD_UP` times half the track over the height
+of the weight), and never less than 1.06 times its own tires. Only on pavement, only with speed for the aids to be working. Pulling and braking keep
+all the grip. `wh.muNow`, which the steering, stability control and running-wide help use, has the same limit. A rig on its own tires, or on less
+sticky ones, is not touched: the drives come out identical.
+
+Seven rigs on slicks (Wrangler, Bronco, Raptor R, G-Class, Jimny, GX, R1T), off the road or rolled, 21 drives a row unless said:
+
+| | before | after |
+|---|---|---|
+| careful in bends | 13, 43.9 mph | 1, 45.8 mph |
+| usual | 27, 45.3 mph | 10, 47.2 mph |
+| pushing | 53, 45.8 mph | 31, 48.0 mph |
+| usual, 1,000 hp class engine (14 drives) | 31, 46.7 mph | 19, 46.9 mph |
+
+Performance tires, usual: 9 to 6. Six sports cars on slicks, 18 drives: 4 to none (measured with a limit of 0.66).
+The price: held at 60% of the wheel a tall rig on slicks corners about 5 to 12% less hard (Wrangler 0.79 to 0.76 g, Raptor R 0.87 to 0.77), still well above its own tires
+(0.64, 0.65). What is left is mostly one wheel dropped off the pavement, where slicks have next to nothing, as their note says.
+Limits from 0.55 to 0.78 were tried: 9 to 12 events, so it is not finely balanced. Check: `node tests/track.mjs sticky`. Not driven by hand.
+
+Looked at in the same survey and sound: big engines in sports cars on paved roads, the same in the rain, and 40s with a lift and a tent on five trail rigs.
