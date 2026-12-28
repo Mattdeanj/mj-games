@@ -329,7 +329,7 @@ export class Game {
     else if (this.jobs) this.hud.flash(this.net ? "Recovery jobs together" : "Recovery jobs", m.name + " · " + this.jobs.list.length + (this.jobs.list.length > 1 ? " rigs to pull out" : " rig to pull out"));
     else if (this.derby) { if (!this.net) this.hud.flash("Demolition derby", "Last rig running wins"); }
     else this.hud.flash(m.name, m.arena ? "Ramps, crush cars and a freestyle clock" : this.app.stateName(m.state) + " · " + (m.length / 1609.34).toFixed(1) + " miles");
-    const P = this.app.seat && this.input.pads; this.hud.tip(P && P.connected ? this.walks ? this._walkTip(P) : P.label("gas") + " is gas, " + P.label("brake") + " brakes and reverses. Hold " + P.label("rig") + " for the rest of the rig's controls." : matchMedia("(pointer: coarse)").matches ? this.walks ? this._walkTip() : this.rig.cannon ? "Steer left, pedals right. Hold the brake to reverse. Drag the view to aim, then tap Cannon or Guns." : "Steer left, pedals right. Slide a pedal up for more; brake to the top is the e-brake. Hold the brake to reverse." : this.walks ? this._walkTip(null, true) : "W A S D or the arrow keys to drive. Hold S to reverse. " + (this.rig.cannon ? "Drag the view to aim, F to fire." : "The rig's controls are bottom left."), 8);
+    const P = this.app.seat && this.input.pads; this.hud.tip(P && P.connected ? this.flies ? this._flyTip(P) : this.walks ? this._walkTip(P) : P.label("gas") + " is gas, " + P.label("brake") + " brakes and reverses. Hold " + P.label("rig") + " for the rest of the rig's controls." : matchMedia("(pointer: coarse)").matches ? this.flies ? this._flyTip() : this.walks ? this._walkTip() : this.rig.cannon ? "Steer left, pedals right. Hold the brake to reverse. Drag the view to aim, then tap Cannon or Guns." : "Steer left, pedals right. Slide a pedal up for more; brake to the top is the e-brake. Hold the brake to reverse." : this.flies ? this._flyTip(null, true) : this.walks ? this._walkTip(null, true) : "W A S D or the arrow keys to drive. Hold S to reverse. " + (this.rig.cannon ? "Drag the view to aim, F to fire." : "The rig's controls are bottom left."), 8);
     if (this.rally) this.rally.greet();
     requestAnimationFrame(this._frame);
   }
@@ -354,9 +354,9 @@ export class Game {
   tick(dt) {
     const v = this.veh, w = this.world;
     if (!this.paused) for (const code of this.input.take()) this._key(code);
-    const G = this.gadgets; this.input.canFly = !!(G && G.canFly); this.input.flying = !!(G && G.flying); this.input.paved = !!(this.arena || this.drag) || v.wheels.some(k => k.contact && k.surf === ASPHALT); this.input.bends = v.aidMode === 0 && !this.arena && !this.drag; this.input.sticks = this.sticks;
+    const G = this.gadgets; this.input.canFly = !!(G && G.canFly); this.input.flying = !!(G && G.flying); this.input.paved = !!(this.arena || this.drag) || v.wheels.some(k => k.contact && k.surf === ASPHALT); this.input.bends = v.aidMode === 0 && !this.arena && !this.drag; this.input.sticks = this.sticks; this.input.rotor = this.flies;
     let inp = this.input.read(dt, v.fwdSpeed, this.kid || v.crawl || v.man || v.winch || v.strap || v.strap2 || v.airborne > 0.1 || v.upY < 0.5); const own = inp;
-    if (inp.way) { if (this.walks) this._walk(dt, inp); this.hud.aimBy(dt); }
+    if (inp.way) { if (this.walks) this._walk(dt, inp); else if (this.flies) this._pilot(dt, inp); this.hud.aimBy(dt); }
     if (this.app.hooks && this.app.hooks.input) inp = this.app.hooks.input(this, dt) || inp;
     const sail = !!w.cross && w.cross.holding;      // on the ferry: the rig is held until it is across
     if (sail) inp = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true }; else if (this.kid) inp = this.kid.step(dt, inp);      // Kid controls (kid-ui.js): the rig drives itself along and is kept on the trail
@@ -1065,6 +1065,17 @@ export class Game {
   // A rig on legs, in its own driver's hands: one stick for the way it goes, and one that aims.
   _walkTip(P, keys) { return P ? "Left stick walks any way you push it, right stick aims. " + P.label("down") + " green lasers, " + P.label("up") + " heavy laser, " + P.label("gas") + " grenades." : keys ? "W A S D walks, any direction. The arrow keys or a drag aim. F heavy laser, R green lasers, B grenades." : "Left stick walks any way you push it. The right one aims, or drag the screen."; }
   get walks() { return !!(this.rig.tracks && this.rig.tracks.legs) && !this.kid; }
+  // A helicopter in its own driver's hands (js/chopper.js): one stick for the way it goes over the ground, one that turns it and aims, and up and down.
+  _flyTip(P, keys) { return P ? "Left stick flies any way, right stick turns and aims. " + P.label("gas") + " up, " + P.label("brake") + " down. " + P.label("down") + " chin gun, " + P.label("up") + " rockets." : keys ? "E goes up, Q down. W A S D flies any way, the arrow keys or a drag turn and aim. F rockets, R chin gun." : "Left stick flies any way you push it, the right one turns and aims. Hold Up or Down for height. Let go and it hovers."; }
+  get flies() { return !!(this.rig.tracks && this.rig.tracks.rotor) && !this.kid; }
+  // The stick as the view has it -> a way over the ground, and the nose where the view looks: turn the view and the helicopter comes round after it.
+  _pilot(dt, inp) {
+    const v = this.veh, V = VIEWS[this.cam], { x, y } = inp.way, m = Math.hypot(x, y), hd = v.heading(), W = this.way || (this.way = { rel: 0, m: 0, up: 0 }), K = this.input.keys, on = c => K.has(c) ? 1 : 0;
+    const kx = on("ArrowRight") - on("ArrowLeft"), ky = on("ArrowDown") - on("ArrowUp"); W.k = kx || ky ? Math.min(1, (W.k || 0.25) + dt * 1.8) : 0; if (W.k && !this.paused) this._look_by(kx * 2 * W.k * dt, ky * 0.9 * W.k * dt);
+    if (V.orbit && !V.yaw) { this.camYaw += this.orbit; this.orbit = 0; }
+    const sight = V.orbit ? this.camYaw + this.orbit : hd + this.orbit * 0.6, way = sight + (V.orbit ? V.yaw : 0) + (W.rel = m > 0.02 ? Math.atan2(x, y) : 0), up = inp.climb || 0, k = Math.pow(m, 1.6); W.m = m; W.up = (W.up || 0) + Math.max(-dt * 3, Math.min(dt * 3, up - (W.up || 0))); if (!up) W.up = 0;
+    inp.fly = { x: Math.sin(way) * k, z: -Math.cos(way) * k, up: W.up, face: V.yaw ? undefined : sight }; inp.drive = Math.max(m, Math.abs(up)) * (Math.cos(way - hd) < -0.2 ? -1 : 1);
+  }
   // Two sticks and no pedals: the walker, and any rig with `sticks: true` in its row, which gets the stick as `way` on its input and does with it what it likes.
   get sticks() { return this.walks || !!this.rig.sticks && !this.kid; }
   // The stick as the view has it -> a way on the map, and a way to face: where it is going, as far as its weapons still reach what the view is on, or backwards
@@ -1125,7 +1136,7 @@ export class Game {
   }
   nextCamera() { this.setCamera(VIEW_ORDER[(VIEW_ORDER.indexOf(this.cam) + 1) % VIEW_ORDER.length]); }
   setCamera(n) { this.cam = n; this.orbit = 0; this.camPitch = 0; this.hud.say(VIEWS[n].name + " view", 2); }
-  centreCamera() { if (this.walks) this.camYaw = this.veh.heading(); else if (!this.orbit && !this.camPitch) return; this.orbit = 0; this.camPitch = 0; this.hud.say("View centred", 2); }
+  centreCamera() { if (this.walks || this.flies) this.camYaw = this.veh.heading(); else if (!this.orbit && !this.camPitch) return; this.orbit = 0; this.camPitch = 0; this.hud.say("View centred", 2); }
   get canTurn() { const V = VIEWS[this.cam]; return !!(V.orbit || V.look); }
   // Turn and tilt the view: yaw + to the right, pitch + down. A view that circles the rig cannot tilt below the ground line or past straight down.
   _look_by(yaw, pitch) {
@@ -1212,7 +1223,7 @@ export class Game {
     const hd = v.heading();
     let dy = hd - this.camYaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
     if (this.arena && v.airborne > 0.12 && !snap) dy = 0;      // in the arena the camera holds its line through a flip instead of swinging round with the nose
-    dy = this.walks && !snap && V.orbit && !V.yaw && !aiming ? this._follow(dt) : dy * (snap ? 1 : Math.min(1, dt * 3.2)); this.camYaw += dy;
+    dy = (this.walks || this.flies) && !snap && V.orbit && !V.yaw && !aiming ? this._follow(dt) : dy * (snap ? 1 : Math.min(1, dt * 3.2)); this.camYaw += dy;
     // While the driver is aiming, the aim stays where it is put as the rig turns under it: a turret's all the way round, a car's
     // as far as its weapons turn (past that the view comes along with the nose again).
     const S = this.sight, hold = S && S.aiming && !snap && !aiming;

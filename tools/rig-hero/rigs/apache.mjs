@@ -1,11 +1,11 @@
 // The attack helicopter, an AH-64D Apache (the owner, 2026-12-28: "Yeah, I think I'd like a helicopter"). node tools/rig-hero/rigs/apache.mjs
 // Metres, Y up, nose toward -Z, ground Y = 0, the mast over Z = 0. From published sizes: fuselage 15.06 m, rotor 14.63 m, 17.73 m over both rotors, wings 5.23 m, tail rotor 2.79 m;
 // what is between them is read off drawings. The file holds the parts, js/chopper-model.js moves them:
-//   Body · Rotor (origin on its hub, blades out along X and Z) · TailRotor (origin on its hub, turns about X) · Turret (the chin gun's ring) > Gun (origin on its trunnion)
+//   Body · Rotor (origin on its hub; one blade, Blade0, out along X) · TailRotor (origin on its hub, turns about X) · Turret (the chin gun's ring) > Gun (origin on its trunnion)
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
-import { studio, T, bakeTree, pack, seq, fillet, circle, curve } from "../detail.mjs";
+import { studio, T, bakeTree, pack, seq, fillet, curve } from "../detail.mjs";
 const { PI, sin, cos, abs, sign, pow } = Math;
 const S = studio("apache", {
   mats: (mat) => ({
@@ -25,15 +25,13 @@ const bolts = (list, rad = 0.012, axis = "x", both = true) => { for (const [x, y
 function skin(m, st, { n = 28, x = 0, ends = true, mirror = false } = {}) {
   const ringAt = ([z, yb, yt, w, e = 4]) => seq(n + 1, (i) => { const a = (i / n) * 2 * PI, c = cos(a), s = sin(a), p = 2 / e; return [x + w * sign(c) * pow(abs(c), p), (yb + yt) / 2 + ((yt - yb) / 2) * sign(s) * pow(abs(s), p), z]; });
   const from = [x, (st[0][1] + st[0][2]) / 2, 0];
-  for (let i = 0; i < st.length - 1; i++) { /* faces away from its own middle */ }
   const rows = st.map(ringAt), mid = st[Math.floor(st.length / 2)]; from[1] = (mid[1] + mid[2]) / 2; from[2] = mid[0];
   sheet(m, rows, { from, two: mirror });
   if (ends) for (const [r, q] of [[rows[0], st[0]], [rows.at(-1), st.at(-1)]]) sheet(m, [r, r.map(() => [x, (q[1] + q[2]) / 2, q[0]])], { from, two: mirror });
 }
 const fine = (st, step = 0.35) => { const c = [1, 2, 3, 4].map((k) => curve(st.map((q) => [q[0], q[k] ?? 4]))), a = st[0][0], b = st.at(-1)[0], N = Math.ceil((b - a) / step); return seq(N + 1, (i) => { const z = a + ((b - a) * i) / N; return [z, ...c.map((f) => f(z))]; }); };
 
-const HULL = [[-5.28, 1.2, 1.72, 0.36, 4], [-4.9, 1.04, 1.9, 0.47, 4.4], [-4.2, 0.92, 1.98, 0.56, 5], [-3.0, 0.88, 2.05, 0.6, 5.5], [-1.6, 0.86, 2.5, 0.64, 5], [-0.6, 0.86, 2.64, 0.68, 4.6], [0.9, 0.9, 2.62, 0.68, 4.4], [2.0, 1.02, 2.46, 0.6, 4], [3.0, 1.22, 2.34, 0.46, 3.4], [4.6, 1.42, 2.22, 0.35, 3], [7.4, 1.62, 2.12, 0.25, 2.8], [9.1, 1.72, 2.1, 0.18, 2.8]];
-const LONG = [1.0, 0.9, 0.96, 2.28];
+const HULL = [[-5.28, 1.2, 1.72, 0.36, 4], [-4.9, 1.04, 1.9, 0.47, 4.4], [-4.2, 0.92, 1.98, 0.56, 5], [-3.0, 0.88, 2.05, 0.6, 5.5], [-1.6, 0.86, 2.5, 0.64, 5], [-0.6, 0.86, 2.64, 0.68, 4.6], [0.9, 0.9, 2.62, 0.68, 4.4], [2.0, 1.02, 2.46, 0.6, 4], [3.0, 1.22, 2.34, 0.46, 3.4], [4.6, 1.34, 2.14, 0.35, 3], [7.4, 1.42, 1.92, 0.25, 2.8], [9.1, 1.46, 1.84, 0.18, 2.8]];
 function body() {
   skin(M.paint, fine(HULL));
   // panel lines and access doors down the sides
@@ -97,19 +95,19 @@ function body() {
   }
   // cable cutters, the belly beacon, the countermeasure box
   extrude(M.frame, [[-3.98, 0.9], [-3.86, 0.9], [-3.92, 0.7], [-3.99, 0.72]], 0.02, { plane: "zy", at: 0.3 }); disc(M.ruby, 0, 0.84, 0.6, 0.05, 0.07, { axis: "y" }); ball(M.ruby, 0, 3.17, 0.75, 0.055);
-  box(M.frame, -0.34, 1.9, 4.6, 0.12, 0.26, 0.4, { b: 0.01 }); for (let i = 0; i < 15; i++) box(M.black, -0.402, 1.81 + (i % 3) * 0.085, 4.44 + Math.floor(i / 3) * 0.08, 0.008, 0.06, 0.055);
-  tube(M.frame, [[0.02, 2.3, 4.2], [0.02, 2.42, 4.4], [0.02, 2.36, 7.0], [0.02, 2.2, 7.3]], 0.012); extrude(M.dark, fillet([[5.6, 1.5], [5.9, 1.5], [5.85, 1.2], [5.72, 1.2]], 0.02, 2), 0.02, { plane: "zy", at: -0.01 });      // aerials
+  box(M.frame, -0.34, 1.83, 4.6, 0.12, 0.26, 0.4, { b: 0.01 }); for (let i = 0; i < 15; i++) box(M.black, -0.402, 1.745 + (i % 3) * 0.085, 4.44 + Math.floor(i / 3) * 0.08, 0.008, 0.06, 0.055);
+  tube(M.frame, [[0.02, 2.2, 4.2], [0.02, 2.33, 4.4], [0.02, 2.18, 7.0], [0.02, 1.98, 7.3]], 0.012); extrude(M.dark, fillet([[5.6, 1.42], [5.9, 1.42], [5.85, 1.12], [5.72, 1.12]], 0.02, 2), 0.02, { plane: "zy", at: -0.01 });      // aerials
 
   // ---- the tail: a swept fin with its gearboxes, one flying tail plane low down, a wheel under the end
-  extrude(M.paint, fillet([[7.85, 2.0], [8.45, 3.0], [8.72, 3.75], [9.12, 3.75], [9.36, 2.9], [9.4, 1.72], [8.9, 1.66]], 0.05, 3), 0.17, { plane: "zy", at: -0.085, bevel: 0.05 });
+  extrude(M.paint, fillet([[7.7, 1.8], [8.45, 3.0], [8.72, 3.75], [9.12, 3.75], [9.36, 2.9], [9.4, 1.46], [8.9, 1.42]], 0.05, 3), 0.17, { plane: "zy", at: -0.085, bevel: 0.05 });
   extrude(M.dark, [[9.1, 3.6], [9.14, 3.6], [9.3, 2.5], [9.3, 1.9], [9.24, 1.9], [9.24, 2.5]], 0.18, { plane: "zy", at: -0.09 });
-  ball(M.paint, 0, 2.1, 8.35, 0.2, { sz: 1.8 }); skin(M.paint, [[8.55, 3.38, 3.72, 0.13], [8.75, 3.34, 3.76, 0.17], [9.1, 3.36, 3.74, 0.15], [9.25, 3.45, 3.65, 0.08]]); rod(M.steel, [-0.1, 3.55, 8.95], [-0.42, 3.55, 8.95], 0.07, { n: 14 });
-  extrude(M.paint, fillet([[0.0, 8.72], [1.55, 8.86], [1.7, 8.95], [1.7, 9.42], [0.0, 9.42]], 0.05, 3), 0.1, { plane: "xz", at: 1.72, bevel: 0.035, two }); box(M.dark, 0.86, 1.772, 9.3, 1.5, 0.104, 0.012, { two });
-  rod(M.paint, [0, 1.72, 8.75], [0, 0.42, 9.2], 0.055, { n: 12 }); rod(M.chrome, [0, 1.6, 9.2], [0, 0.5, 9.22], 0.03, { n: 10 }); for (const s of [-1, 1]) bar(M.paint, [s * 0.09, 0.46, 9.2], [s * 0.09, 0.2, 9.25], 0.02, 0.07); ring(M.rubber, 0, 0.2, 9.25, 0.135, 0.065, { axis: "x", n: 30, k: 12 }); disc(M.rim, 0, 0.2, 9.25, 0.1, 0.1, { axis: "x" });
+  ball(M.paint, 0, 1.86, 8.25, 0.2, { sz: 1.8 }); skin(M.paint, [[8.55, 3.38, 3.72, 0.13], [8.75, 3.34, 3.76, 0.17], [9.1, 3.36, 3.74, 0.15], [9.25, 3.45, 3.65, 0.08]]); rod(M.steel, [-0.1, 3.55, 8.95], [-0.42, 3.55, 8.95], 0.07, { n: 14 });
+  extrude(M.paint, fillet([[0.0, 8.72], [1.55, 8.86], [1.7, 8.95], [1.7, 9.42], [0.0, 9.42]], 0.05, 3), 0.1, { plane: "xz", at: 1.46, bevel: 0.035, two }); box(M.dark, 0.86, 1.512, 9.3, 1.5, 0.104, 0.012, { two });
+  rod(M.paint, [0, 1.46, 8.55], [0, 0.4, 9.2], 0.06, { n: 12 }); rod(M.paint, [0, 1.42, 9.17], [0, 0.95, 9.19], 0.045, { n: 12 }); rod(M.chrome, [0, 0.95, 9.19], [0, 0.45, 9.21], 0.03, { n: 10 }); for (const s of [-1, 1]) bar(M.paint, [s * 0.09, 0.46, 9.2], [s * 0.09, 0.2, 9.25], 0.02, 0.07); ring(M.rubber, 0, 0.2, 9.25, 0.135, 0.065, { axis: "x", n: 30, k: 12 }); disc(M.rim, 0, 0.2, 9.25, 0.1, 0.1, { axis: "x" });
   box(M.day, 0, 3.0, 9.41, 0.05, 0.09, 0.03, { b: 0.01 }); box(M.tail, 0, 2.3, 9.42, 0.06, 0.16, 0.03, { b: 0.01 });
   // markings: a dark star on each side of the boom, a yellow band by the tail rotor
-  const star = seq(10, (i) => { const a = i * PI / 5 + PI / 2, r = i & 1 ? 0.065 : 0.165; return [3.4 + cos(a) * r, 1.8 + sin(a) * r]; }); { const q = fine(HULL, 0.05).reduce((a, b) => (abs(b[0] - 3.4) < abs(a[0] - 3.4) ? b : a)); extrude(M.black, star, 0.02, { plane: "zy", at: q[3] - 0.012, two }); }
-  { const q = HULL.at(-2); skin(M.yellow, [[7.6, 1.632, 2.122, 0.246, 2.8], [7.68, 1.637, 2.122, 0.243, 2.8]], { ends: false }); void q; }
+  const star = seq(10, (i) => { const a = i * PI / 5 + PI / 2, r = i & 1 ? 0.065 : 0.165; return [3.4 + cos(a) * r, 1.76 + sin(a) * r]; }); { const q = fine(HULL, 0.05).reduce((a, b) => (abs(b[0] - 3.4) < abs(a[0] - 3.4) ? b : a)); extrude(M.black, star, 0.02, { plane: "zy", at: q[3] - 0.012, two }); }
+  { skin(M.yellow, [[7.5, 1.418, 1.922, 0.252, 2.8], [7.58, 1.42, 1.92, 0.25, 2.8]], { ends: false }); }
 }
 // ---- the rotor: four blades with swept tips, a strap-pack hub, scissors and dampers. Origin on the hub.
 function blade(len, from, chord, { tip = 0.62, droop = 0, thick = 0.12, m = M.blade, mark = true } = {}) {      // along +X, leading edge -Z (it turns anticlockwise from above)
@@ -118,9 +116,8 @@ function blade(len, from, chord, { tip = 0.62, droop = 0, thick = 0.12, m = M.bl
   sheet(m, rows, { from: [(from + len) / 2, 0, 0], flat: false }); sheet(m, [rows.at(-1), rows.at(-1).map(() => [len, -droop, 0.2])], { from: [from, 0, 0] });
   if (mark) { const y = -droop * pow((cut - from) / (len - from), 2) + 0.004; const a = at(cut - 0.16, 1.01, 0), b = at(cut, 1.01, 0); sheet(M.yellow, [a, b].map((r) => r.map(([x, q, z]) => [x, q + (q > y - 0.02 ? 0.003 : -0.003), z])), { from: [cut, y - 0.02, 0] }); }
 }
-const quarter = (draw, n, axis) => { for (let i = 0; i < n; i++) S.turned ? 0 : draw(i); };
 function rotorParts(root) {
-  for (let i = 0; i < 4; i++) { const g = node("Blade" + i); blade(7.315, 0.75, 0.533, { droop: 0.16 }); box(M.frame, 0.5, 0, 0, 0.56, 0.11, 0.2, { b: 0.03 }); box(M.steel, 0.8, 0.0, -0.02, 0.3, 0.14, 0.3, { b: 0.02 }); for (const s of [-1, 1]) rod(M.steel, [0.3, 0.02, s * 0.17], [0.82, 0.02, s * 0.2], 0.028, { n: 10 }); rod(M.steel, [0.34, -0.3, -0.2], [0.42, -0.04, -0.22], 0.018); flush(g); g.rotation.y = i * PI / 2 + PI / 4; root.add(g); }
+  { const g = node("Blade0"); blade(7.315, 0.75, 0.533, { droop: 0.16 }); box(M.frame, 0.5, 0, 0, 0.56, 0.11, 0.2, { b: 0.03 }); box(M.steel, 0.8, 0.0, -0.02, 0.3, 0.14, 0.3, { b: 0.02 }); for (const s of [-1, 1]) rod(M.steel, [0.3, 0.02, s * 0.17], [0.82, 0.02, s * 0.2], 0.028, { n: 10 }); rod(M.steel, [0.34, -0.3, -0.2], [0.42, -0.04, -0.22], 0.018); flush(g); root.add(g); }
   disc(M.frame, 0, 0, 0, 0.3, 0.16, { axis: "y", n: 32 }); disc(M.steel, 0, 0.12, 0, 0.2, 0.1, { axis: "y", n: 24 }); lathe(M.dark, [[0, 0.32], [0.1, 0.3], [0.17, 0.2], [0.18, 0.12]], { axis: "y", n: 26, face: "out" }); disc(M.steel, 0, -0.26, 0, 0.36, 0.05, { axis: "y", n: 32 }); disc(M.steel, 0, -0.14, 0, 0.12, 0.22, { axis: "y", n: 20 }); flush(root);
 }
 function tailRotor(root) {      // two pairs, 55 degrees apart, turning about X
@@ -134,7 +131,6 @@ function gun() {      // the M230: a boxy receiver, a drive motor, one long thin
   for (const s of [-1, 1]) rod(M.frame, [s * 0.06, -0.05, -0.2], [s * 0.022, -0.02, -0.95], 0.012); ring(M.frame, 0, 0, -0.95, 0.036, 0.012, { n: 18, k: 6 });
   tube(M.steel, [[0.12, 0.08, 0.2], [0.2, 0.16, 0.24], [0.16, 0.28, 0.26], [0.08, 0.36, 0.24]], 0.045, { n: 6 });      // the feed chute
 }
-void quarter; void LONG; void circle;
 
 const root = node("apache"), add = (name, draw, parent = root, at = [0, 0, 0]) => { const n = node(name); if (draw.length) draw(n); else { draw(); flush(n); } n.position.set(...at); parent.add(n); return n; };
 add("Body", body); add("Rotor", rotorParts, root, [0, 3.6, 0]); add("TailRotor", tailRotor, root, [-0.46, 3.55, 8.95]); const t = add("Turret", turret, root, [0, 0.88, -3.55]); add("Gun", gun, t, [0, -0.24, 0]);

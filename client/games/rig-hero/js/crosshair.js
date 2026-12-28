@@ -1,5 +1,5 @@
 // The driver's side of every weapon that is aimed (the owner, 2026-12-28: "have it aim the same way just a separate button. Have the
-// tumbler and Aston have the same attack set up with the crosshairs and button controls"): one round key for each weapon, two at most (the walker has three, his exception), and the
+// tumbler and Aston have the same attack set up with the crosshairs and button controls"): one round key for each weapon, two at most (the walker has three, his exception; the helicopter fires its rockets for as long as the key is held, as a gun), and the
 // two marks on the view. The ring is what the middle of the view is on, the cross is where a round fired now would go. The tank
 // (js/cannon.js), and the Tumbler, the Batpod and the DB5 (js/gadgets.js), each hand it a list of what they carry, and it is the
 // game's `sight` from then on. A weapon: { id, name, title, press(), mag: it has a magazine, state() -> { text, of, fill 0 to 1, wait } }, the heavier

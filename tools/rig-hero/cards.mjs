@@ -19,13 +19,13 @@ for (const id of ids) {
   const url = await page.evaluate(async (id) => {
     const T = await import("./vendor/three.module.min.js"), { RIGS } = await import("./js/rigs.js"), { Vehicle } = await import("./js/physics.js"), { loadRig, buildRig } = await import("./js/rig-model.js");
     const rig = RIGS.find((r) => r.id === id), v = new Vehicle(rig, []), raw = await loadRig(rig), W = 1920, H = 1080; let car = raw;
-    if (rig.tracks && rig.tracks.legs) { const m = buildRig(rig, v, [], raw); v.p[1] = v.cgH; m.sync({}); car = m.root; }      // (its model file holds the pieces of one leg)
+    if (rig.tracks && (rig.tracks.legs || rig.tracks.rotor)) { const m = buildRig(rig, v, [], raw); v.p[1] = v.cgH; m.sync({}); car = m.root; }      // (its model file holds the pieces of one leg, or the rotors by themselves)
     const HIDE = /^(Shield|Guns|Minis|Passenger|Slasher)/; // gadgets that are put away until they are used
     car.traverse((o) => { if (HIDE.test(o.name) && !HIDE.test(o.parent?.name || "")) o.visible = false; if (o.isMesh) o.castShadow = o.receiveShadow = true; });
     const scene = new T.Scene(); scene.background = new T.Color(0xb4b8c0); scene.add(car);
     const box = new T.Box3().setFromObject(car), mid = box.getCenter(new T.Vector3());
-    const sun = new T.DirectionalLight(0xfff6ea, 2.1); sun.position.set(mid.x - 3.5, 8, mid.z - 3); sun.target.position.copy(mid); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.radius = 9; sun.shadow.blurSamples = 25;
-    Object.assign(sun.shadow.camera, { left: -4.5, right: 4.5, top: 4.5, bottom: -4.5 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02; scene.add(sun, sun.target, new T.HemisphereLight(0xe4ecf6, 0x8d8a86, 1.5));
+    const big = Math.max(1, Math.max(box.max.x - box.min.x, box.max.z - box.min.z) / 7); const sun = new T.DirectionalLight(0xfff6ea, 2.1); sun.position.set(mid.x - 3.5 * big, 8 * big, mid.z - 3 * big); sun.target.position.copy(mid); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.radius = 9; sun.shadow.blurSamples = 25;
+    Object.assign(sun.shadow.camera, { left: -4.5 * big, right: 4.5 * big, top: 4.5 * big, bottom: -4.5 * big }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02; scene.add(sun, sun.target, new T.HemisphereLight(0xe4ecf6, 0x8d8a86, 1.5));
     const floor = new T.Mesh(new T.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), new T.ShadowMaterial({ opacity: 0.42 })); floor.receiveShadow = true; scene.add(floor);
     // the dark that gathers under a car: one soft oval, one under each tyre
     const soft = (x, z, w, l, a) => { const c = document.createElement("canvas"); c.width = c.height = 128; const g = c.getContext("2d"), q = g.createRadialGradient(64, 64, 0, 64, 64, 64); q.addColorStop(0, `rgba(10,12,16,${a})`); q.addColorStop(0.55, `rgba(10,12,16,${a * 0.6})`); q.addColorStop(1, "rgba(10,12,16,0)"); g.fillStyle = q; g.fillRect(0, 0, 128, 128); const m = new T.Mesh(new T.PlaneGeometry(w, l).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), transparent: true, depthWrite: false, toneMapped: false })); m.position.set(x, 0.004, z); scene.add(m); };

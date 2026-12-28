@@ -969,3 +969,10 @@ button.t-room:focus-visible { outline: 2px solid var(--amber); outline-offset: 1
 /* before a derby with friends: who is here */
 .derby-in { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; } .derby-in li { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; }
 @media (prefers-reduced-motion: reduce) { .derbybar .d-rig *, .derbybar .d-health u { transition: none; } }
+/* the helicopter's Up and Down keys, beside the stick that aims */
+.chop { display: none; } .touch .chop { display: flex; align-items: center; gap: 8px; }
+.climb { display: flex; flex-direction: column; gap: 6px; } .climb button { width: 56px; height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 12px; border: 1px solid var(--line); background: rgba(24, 20, 15, .72); color: var(--bone); font: 600 12px/1 var(--display); touch-action: none; user-select: none; -webkit-user-select: none; } .climb b { font-size: 13px; line-height: 1; } .climb button.down { background: var(--amber); color: #1b1408; border-color: var(--amber); }
+.touch.snowy .climb button { background: rgba(24, 20, 15, .82); } body.pad .touch .chop, body.keys .touch .chop { display: none; }
+@media (orientation: portrait) and (max-width: 699px) { .touch .chop { grid-area: pedals; justify-self: end; align-self: end; } }
+@media (min-width: 700px) and (min-height: 521px) { .climb button { width: 68px; height: 64px; font-size: 14px; } }
+#hud:is([data-tight="2"], [data-tight="3"]) .climb button { height: 46px; }
