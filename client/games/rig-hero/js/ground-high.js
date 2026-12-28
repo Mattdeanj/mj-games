@@ -228,6 +228,9 @@ export function boulderDetail(material, view) {
           vec3 weights = pow(abs(N), vec3(4.0));
           weights /= dot(weights, vec3(1.0));
           vec3 dx = dFdx(vWp), dy = dFdy(vWp);
+          // The cliff scans contain connected joints at a larger scale than
+          // the floor scans. Keep bedding upright on both vertical faces.
+          float rate = mix(.25, .185, uSediment);
           vec3 stone = vec3(0.0);
           float height = 0.0;
           for (int axis = 0; axis < 3; axis++) {
@@ -236,26 +239,30 @@ export function boulderDetail(material, view) {
             vec2 coord = axis == 0 ? vWp.zy : axis == 1 ? vWp.xz : vWp.xy;
             vec2 sx = axis == 0 ? dx.zy : axis == 1 ? dx.xz : dx.xy;
             vec2 sy = axis == 0 ? dy.zy : axis == 1 ? dy.xz : dy.xy;
-            vec3 scan = vec3(coord * .53, uSediment);
-            vec3 shape = textureGrad(uShape, scan, sx * .53, sy * .53).rgb;
-            vec2 slope = (shape.rg - .5) * vec2(1., -1.);
+            vec2 scale = vec2(rate, axis == 1 ? rate : -rate);
+            vec3 scan = vec3(coord * scale, 9.0 - uSediment);
+            vec3 shape = textureGrad(uShape, scan, sx * scale, sy * scale).rgb;
+            vec2 slope = (shape.rg - .5) * vec2(1., axis == 1 ? -1. : 1.);
             stoneSlope += weight * (axis == 0 ? vec3(0., slope.y, slope.x) :
                                     axis == 1 ? vec3(slope.x, 0., slope.y) : vec3(slope, 0.));
-            stone += weight * textureGrad(uFace, scan, sx * .53, sy * .53).rgb;
+            stone += weight * textureGrad(uFace, scan, sx * scale, sy * scale).rgb;
             height += weight * shape.b;
           }
           // Finer mineral grain over broad faces. Lichen breaks around
           // fissures instead of painting a flat cap on every upward face.
           vec2 vein = vec2(dot(vWp, vec3(.53,.12,-.29)), dot(vWp, vec3(.16,-.48,.32)));
           vec3 grain = texture(uFace, vec3(vein * 2.3, 0.)).rgb;
-          vec3 face = diffuseColor.rgb * (.24 + 1.46 * stone) * (.64 + .72 * grain);
-          face *= .74 + .30 * smoothstep(.08, .68, height);
+          vec3 face = diffuseColor.rgb * max(vec3(.09), 2.45 * stone - .30) * (.30 + 1.4 * grain);
+          face *= .54 + .53 * smoothstep(.16, .66, height);
+          // Keep the foot in contact even where pale lichen covers a joint.
+          float foot = 1.0 - smoothstep(.32, .76, vColor.g);
+          face *= mix(vec3(1.), vec3(.82,.76,.69), foot);
           float colony = smoothstep(.46, .69, height * .42 + grain.g * .36 + r2.g * .22);
           face = mix(face, uTop.rgb * (.36 + stone) * (.48 + grain.g),
-                     uTop.a * colony * smoothstep(.14, .82, N.y));
+                     uTop.a * colony * (1. - foot) * smoothstep(.14, .82, N.y));
           c = mix(c, face, .91 * nearRock);
           stoneSlope -= N * dot(N, stoneSlope);
-          stoneSlope *= 1.86 * nearRock * (1. - uSnowfall * smoothstep(.45,.8,N.y));
+          stoneSlope *= 1.35 * nearRock * (1. - uSnowfall * smoothstep(.45,.8,N.y));
         }
         c = mix(c, vec3(0.8, 0.84, 0.9), uSnowfall`)
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
