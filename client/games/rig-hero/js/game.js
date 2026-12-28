@@ -19,6 +19,7 @@ import { Convoy, STRAP_REACH } from "./convoy.js";
 import { Jobs } from "./recovery-jobs.js";
 import { Race, RESET_HOLD, SPOT_HOLD } from "./race.js";
 import { RemoteRig, pack, SEND_HZ } from "./remote.js";
+import { PIT, groundOf } from "./net.js";
 import { tripLevel } from "./link.js";
 import { Pace } from "./pace.js";
 import { Feel } from "./feel.js";
@@ -108,10 +109,10 @@ const BACK_M = 40;     // metres driven back down the trail that count as going 
 export class Game {
   constructor(app, trailId, rigId, gearIds, convoyId, net) {
     this.app = app; this.trailId = trailId; this.rig = RIG[rigId]; this.net = net || null; this.remotes = new Map(); this.netT = 0; this.pickT = 0;
-    const mode = app.seat ? app.seat.play : net ? "" : app.mode;      // (split screen: what the two picked on the join screen)
+    const mode = app.seat ? app.seat.play : net ? "" : app.mode, pit = trailId === PIT;      // (split screen: what the two picked on the join screen)
     this.jobsMode = mode === "jobs";      // recovery jobs (js/recovery-jobs.js): the stuck rig takes the convoy rig's place
     this.raceSetup = mode === "race" && app.raceSetup ? app.main.raceSetup() : null;      // racing (js/race.js): the rivals take the convoy rig's place
-    this.derbySetup = mode === "derby" && trailId === "k4" && app.derbySetup ? app.derbySetup() : null;      // the demolition derby (js/derby.js), in a pit on the arena's ground
+    this.derbySetup = pit ? { cars: [], level: "medium", weapons: true, seed: 1 } : mode === "derby" && trailId === "k4" && !net && app.derbySetup ? app.derbySetup() : null;      // the demolition derby (js/derby.js), in a pit on the arena's ground
     this.convoyGear = app.convoyGear && RIG[convoyId] && app.convoyGear() ? new Set([...app.convoyGear(), ...(RIG[convoyId].comes || [])]) : null;                                  // the convoy rig's own gear and mods, when it has been given any
     this.convoyRig = net || this.jobsMode || this.raceSetup || this.derbySetup ? null : RIG[convoyId] || null; this.convoy = null; this.aim = false; this.gear = new Set([...gearIds, ...(this.rig.comes || [])]);      // and what the rig comes with
     this.settings = app.settings; shareFiles = app.seat ? (url, get) => app.seat.split.file(url, get) : null;
@@ -127,13 +128,13 @@ export class Game {
   }
 
   async load(progress) {
-    const dir = DATA + this.trailId + "/";
+    const dir = DATA + groundOf(this.trailId) + "/";
     progress(0.05, "Reading the map");
     // the rigs do not wait for the map: their models come down while it is read
     const rigP = loadRig(this.rig), rig2P = this.convoyRig ? loadRig(this.convoyRig).catch(e => (console.error(e), null)) : null; rigP.catch(() => {});
-    const meta = await (await fetch(dir + "meta.json")).json();
+    const meta = await (await fetch(dir + "meta.json")).json(); if (this.trailId === PIT) { meta.place = PIT; meta.name = "Demolition derby"; }
     const read = reader(dir, meta), world = this.world = new World(meta, read);
-    read.ahead([meta.far.file, ...meta.mid.packs.map(p => p.h), meta.color && meta.color.file, meta.city && meta.city.file, ...meta.near.packs.filter(p => p.s0 < 700).flatMap(p => [p.h, p.s])]); if (this.app.logStart) this.app.logStart(this.trailId, (meta.obstacles || []).map(o => o.name));
+    read.ahead([meta.far.file, ...meta.mid.packs.map(p => p.h), meta.color && meta.color.file, meta.city && meta.city.file, ...meta.near.packs.filter(p => p.s0 < 700).flatMap(p => [p.h, p.s])]); if (this.app.logStart && !this.derbySetup) this.app.logStart(this.trailId, (meta.obstacles || []).map(o => o.name));
     await world.init();
     if (meta.drag || meta.free || meta.paved) this.jobsMode = false;      // jobs are for trails
     const canRace = !(meta.drag || meta.free || meta.arena || meta.paved && meta.paved.rally || world.cross && world.cross.ferry); if (!canRace) this.raceSetup = null;      // a race needs a line from a start to a finish (and nobody races for a ferry)
@@ -276,7 +277,7 @@ export class Game {
     const m = this.world.meta; this.setKid(!!this.settings.kid);
     if (this.race && this.race.setup) { this.race.begin(); this.hud.flash("Race · " + m.name, "Lights, then go. First to the finish " + (this.race.fin >= (this.world.finishS || this.world.length) - 9 ? "at the end of the trail" : "gate, " + ((this.race.fin - (this.world.startS || 0)) / 1609.34).toFixed(1) + " miles on")); }
     else if (this.jobs) this.hud.flash(this.net ? "Recovery jobs together" : "Recovery jobs", m.name + " · " + this.jobs.list.length + (this.jobs.list.length > 1 ? " rigs to pull out" : " rig to pull out"));
-    else if (this.derby) this.hud.flash("Demolition derby", "Last rig running wins");
+    else if (this.derby) { if (!this.net) this.hud.flash("Demolition derby", "Last rig running wins"); }
     else this.hud.flash(m.name, m.arena ? "Ramps, crush cars and a freestyle clock" : this.app.stateName(m.state) + " · " + (m.length / 1609.34).toFixed(1) + " miles");
     const P = this.app.seat && this.input.pads; this.hud.tip(P && P.connected ? P.label("gas") + " is gas, " + P.label("brake") + " brakes and reverses. Hold " + P.label("rig") + " for the rest of the rig's controls." : matchMedia("(pointer: coarse)").matches ? this.rig.cannon ? "Steer left, pedals right. Hold the brake to reverse. Drag the view to aim the cannon, then tap Fire." : "Steer left, pedals right. Slide a pedal up for more; brake to the top is the e-brake. Hold the brake to reverse." : "W A S D or the arrow keys to drive. Hold S to reverse. " + (this.rig.cannon ? "Drag the view to aim, F to fire." : "The rig's controls are bottom left."), 8);
     if (this.rally) this.rally.greet();
@@ -288,7 +289,7 @@ export class Game {
     requestAnimationFrame(this._frame);
     let dt = Math.max(0, Math.min(0.1, (now - this.last) / 1000)); this.last = now;      // (a frame can carry a time from before start() ran: the rig then stood dead until it was made up)
     if (this.app.hooks && this.app.hooks.dt) dt = this.app.hooks.dt;
-    if (!this.paused) this.tick(dt);
+    if (!this.paused || this.derby && this.derby.link) this.tick(dt);      // (a derby with other people does not wait for whoever opened the menu)
     if (this.net) this._net(dt);          // paused or not, the room still hears where this rig is
     this.render();
     this.pace.frame(now, this.paused, Math.hypot(this.veh.v[0], this.veh.v[1], this.veh.v[2]));
@@ -299,7 +300,7 @@ export class Game {
   // Advance the world by dt seconds (also called directly by the tests).
   tick(dt) {
     const v = this.veh, w = this.world;
-    for (const code of this.input.take()) this._key(code);
+    if (!this.paused) for (const code of this.input.take()) this._key(code);
     const G = this.gadgets; this.input.canFly = !!(G && G.canFly); this.input.flying = !!(G && G.flying); this.input.paved = !!(this.arena || this.drag) || v.wheels.some(k => k.contact && k.surf === ASPHALT); this.input.bends = v.aidMode === 0 && !this.arena && !this.drag;
     let inp = this.input.read(dt, v.fwdSpeed, this.kid || v.crawl || v.man || v.winch || v.strap || v.strap2 || v.airborne > 0.1 || v.upY < 0.5); const own = inp;
     if (this.app.hooks && this.app.hooks.input) inp = this.app.hooks.input(this, dt) || inp;
@@ -899,10 +900,10 @@ export class Game {
   // Other drivers in the room. Each is a RemoteRig; `this.convoy` is the one nearest, which the Strap and Jump keys act on.
   _online() {
     const n = this.net;
-    n.onJoined = d => { this._driver(d); if (!d.near) this.hud.news(d.name + " joined the convoy.", 4); };
-    n.onLeft = id => { const r = this.remotes.get(id); this._drop(id); if (!r || r.near) return; this.hud.news(r.name + " left the convoy.", 4); };
+    n.onJoined = d => { this._driver(d); if (!d.near) this.hud.news(d.name + (this.derby ? " is on the way to the pit." : " joined the convoy."), 4); };
+    n.onLeft = id => { const r = this.remotes.get(id); this._drop(id); if (!r || r.near) return; this.hud.news(r.name + (this.derby ? " left." : " left the convoy."), 4); };
     n.onState = (id, a) => { const r = this.remotes.get(id); if (r) r.take(a, performance.now() / 1000); };
-    n.onRoster = list => { for (const id of [...this.remotes.keys()]) this._drop(id); list.forEach(d => this._driver(d)); };
+    n.onRoster = list => { if (this.derby && this.derby.link) this.derby.link.reseated(); for (const id of [...this.remotes.keys()]) this._drop(id); list.forEach(d => this._driver(d)); };
     n.onLink = (up, why) => { this.hud.say(up ? "Back online." : why || "Connection lost. Trying to get back to the room…", up ? 3 : 6); this.hud.sync(); };
     n.onEvent = e => {
       const r = this.remotes.get(e.from); if (!r) return;
@@ -938,9 +939,9 @@ export class Game {
     if (this.gone || !this.remotes.has(d.id) || this.remotes.get(d.id)) return;
     if (!asset) { this.remotes.delete(d.id); return; }
     if (rig.cannon || rig.jet || rig.bond) this.guns(); const r = new RemoteRig(this, d, rig, asset); r.veh.rain = this.rain; r.grime = new Grime(r.model, r.veh, this._grimeCols[0], this._grimeCols[1]);
-    this.remotes.set(d.id, r); this.hud.sync(); if (this.drag && this.running) this.drag.crowd();
+    this.remotes.set(d.id, r); if (this.derby) r.tag.visible = false; this.hud.sync(); if (this.drag && this.running) this.drag.crowd();
   }
-  _drop(id) { const r = this.remotes.get(id); this.remotes.delete(id); if (r) { if (this.convoy === r) this.convoy = null; if (this.jumpT === r) this.jumpT = null; r.dispose(); } this.hud.sync(); }
+  _drop(id) { if (this.derby && this.derby.link) this.derby.link.left(id); const r = this.remotes.get(id); this.remotes.delete(id); if (r) { if (this.convoy === r) this.convoy = null; if (this.jumpT === r) this.jumpT = null; r.dispose(); } this.hud.sync(); }
   // Voice chat (voice.js): the first press turns it on, the next ones mute and unmute. Off again is in the pause menu.
   pressVoice() { const V = this.app.voice; if (!V || this.net.local || !V.can) return; if (V.state === "off") this.app.setVoice(true); else V.press(); }
   // The other rigs drawn here: the other drivers', or the convoy rig, and with two drivers on recovery jobs the stuck one too.
@@ -952,7 +953,7 @@ export class Game {
     this.netT += dt;
     if (this.net.pair) { if (this.veh) this.net.state(pack(this.veh, this.s, this.inp, now, this.net.ms)); }
     else if (this.netT >= 1 / SEND_HZ && this.veh) { this.netT = Math.min(this.netT - 1 / SEND_HZ, 1 / SEND_HZ); this.net.state(pack(this.veh, this.s, this.inp, now, this.net.ms)); }
-    this.pickT -= dt;
+    this.pickT -= dt; if (this.derby) { if (this.pickT <= 0) { this.pickT = 0.5; if (!this.net.local) this._signals(now); } return; }      // (no strap, no jumping about, nobody to line up behind)
     if (this.pickT <= 0) {
       this.pickT = 0.5; const was = this.convoy; if (!this.net.local) this._signals(now); if (this.check && this.check.open) this.check.beat(); if (this.regroup) this.regroup.show();
       const J = this.jobs && this.jobs.c, job = J && !J.free && this.jobs.reach ? J : null;      // (the stuck rig comes first while it is in reach)

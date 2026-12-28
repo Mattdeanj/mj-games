@@ -939,4 +939,6 @@ button.t-room:focus-visible { outline: 2px solid var(--amber); outline-offset: 1
 .derbybar .d-health u { display: block; height: 100%; width: 100%; border-radius: 3px; transition: width .25s; }
 .derbybar .d-fault { font-size: 12px; line-height: 1.1; color: var(--bone); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
 .gadgets .key[data-wait]:not([data-wait=""]) { opacity: .62; } .gadgets .key[data-wait]:not([data-wait=""])::after { content: " " attr(data-wait); font-variant-numeric: tabular-nums; }
+/* before a derby with friends: who is here */
+.derby-in { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; } .derby-in li { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; }
 @media (prefers-reduced-motion: reduce) { .derbybar .d-rig *, .derbybar .d-health u { transition: none; } }

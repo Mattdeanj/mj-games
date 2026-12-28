@@ -37,7 +37,7 @@ async function check([view, width, height, touch]) {
   const keys = () => page.evaluate(() => [...document.querySelectorAll("#menu button:not(.pin):not(.stop)")].filter(b => b.getClientRects().length && !b.closest(".trip-rail")).filter(b => { const r = b.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || !(e && b.contains(e)) || b.scrollWidth > b.clientWidth + 1; }).map(b => b.textContent));
   const pins = () => page.evaluate(() => [...document.querySelectorAll(".pin")].filter(b => b.style.visibility !== "hidden").map(b => { const r = b.getBoundingClientRect(); return { id: b.dataset.id || "", many: b.classList.contains("many"), x: r.left + r.width / 2, y: r.top + r.height / 2, says: b.getAttribute("aria-label") }; }));
   // ---- the map
-  await hit(page.locator("#menu button", { hasText: /^Trails/ }).first()); await ready("map");
+  await page.waitForSelector(".camp-still[data-key]", { timeout: 60000 }); await hit(page.locator("#menu button", { hasText: /^Trails/ }).first()); await ready("map");
   // the picture taken away and given back, as a phone does while another app is in front; and a race asked for on a board was for that drive only
   if (view === "phone") {
     await page.evaluate(() => { const x = __rh.tripView.renderer.getContext().getExtension("WEBGL_lose_context"); x.loseContext(); setTimeout(() => x.restoreContext(), 300); }); await page.waitForFunction(() => __rh.tripView.lost); await page.waitForFunction(() => !__rh.tripView.lost); await ready("map"); assert.ok(await page.evaluate(() => __rh.tripView.info().calls > 20), say("the map is drawn again after the phone took its picture away"));
