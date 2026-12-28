@@ -1,3 +1,4 @@
+import { sign } from "./signs.js";
 // The Playground (trail p1): what the game adds to the ground tools/rig-hero/playground.mjs lays out.
 // It is a place to roam, not a trail: nothing ends the run, "Back to trail" just sets the rig upright, and the Go to
 // list puts it down at any spot. Obstacles have a start and an end: drive one to the other without help and it is
@@ -54,13 +55,6 @@ export class Kit {
     const m = new THREE.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true; return m;
   }
 }
-export function board(text, sub, color, size = 58) {
-  const c = document.createElement("canvas"); c.width = 512; c.height = 128; const g = c.getContext("2d");
-  g.fillStyle = color; g.fillRect(0, 0, 512, 128); g.fillStyle = "rgba(0,0,0,.25)"; g.fillRect(0, 0, 512, 10); g.fillRect(0, 118, 512, 10);
-  g.fillStyle = "#1b1c1e"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = "700 " + size + "px Georgia, serif"; g.fillText(text, 256, sub ? 52 : 66, 490);
-  if (sub) { g.font = "600 30px Georgia, serif"; g.fillText(sub, 256, 98, 490); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
-}
 
 const ROAD_LIFT = 0.05;      // how far over the ground the loop road is drawn, m
 export class Playground {
@@ -70,7 +64,7 @@ export class Playground {
     this.armed = null; this.away = new Set(); this.lapOn = false; this.lapT = 0; this.prevS = g.s; this.tip = 9;
     const save = g.app.save || {}; this.best = (save.playLap || {})[g.rig.id] || 0;
     if (g.app.logStart) g.app.logStart(g.trailId, this.spots.filter(s => s.ex != null).map(s => s.name));
-    if (g.markers && g.markers.group && !P.town) g.markers.group.visible = false;       // no trail to mark (a town has a way through it, and keeps the orange line)
+    if (g.markers && !P.town) g.markers.hide();       // no trail to mark (a town has a way through it, and keeps the orange line)
     this.matKit = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.05 }); this.mats.push(this.matKit);
     this.bests = ((save.playBest || {})[g.rig.id]) || {}; this.cur = {};
     this._road(); this._signs(); this._camp(); this._backbone(); this._stand(); this._dock(); this._balloons(); this._peaks(); this._structs(); this._extras();
@@ -125,25 +119,21 @@ export class Playground {
     for (const sd of [-1, 1]) { const X = px[li] - tz * span * sd, Z = pz[li] + tx * span * sd, gy = w.height(X, Z); K.cyl(0.16, 0.2, top - gy + 0.4, X, (top + gy) / 2, Z, "#2b2d31", 8); this.solid.push([X, Z, 0.35]); }
     K.box(0.3, 0.9, span * 2 + 0.6, px[li], top, pz[li], "#2b2d31", Math.atan2(-tz, tx));
     this.group.add(K.mesh(this.matKit));
-    const ban = new THREE.Mesh(new THREE.PlaneGeometry(hw * 2 + 2, 1.5), this._mat(new THREE.MeshBasicMaterial({ map: this._tex(board("THE PLAYGROUND", "START · FINISH · ONE MILE", "#e0a33a")), side: THREE.DoubleSide })));
-    ban.position.set(px[li] - tx * 0.2, top, pz[li] - tz * 0.2); ban.rotation.y = Math.atan2(-tx, -tz); this.group.add(ban);
+    sign(w, "banner", px[li] - tx * .2, top, pz[li] - tz * .2, Math.atan2(-tx, -tz), hw * 2 + 2, 1.5, "THE PLAYGROUND", { sub: "START · FINISH · ONE MILE", mounted: true, tie: .4 });
   }
   // A sign at each spot, on the right of the way in, and the grade painted on posts along the fin.
   _signs() {
-    const w = this.w, K = new Kit();
-    const sign = (x, z, hd, text, sub, color, size) => {
-      const y = w.height(x, z); K.cyl(0.07, 0.09, 2.7, x, y + 1.2, z, "#5a4632", 6);
-      const b = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 1.1), this._mat(new THREE.MeshBasicMaterial({ map: this._tex(board(text, sub, color, size)), side: THREE.DoubleSide })));
-      b.position.set(x, y + 2.5, z); b.rotation.y = -hd; this.group.add(b);
-    };
+    const w = this.w;
+    const spot = (x, z, hd, text, rating) => sign(w, rating === undefined ? "grade" : "obstacle", x, w.height(x,z) + 2.5, z, -hd, 4.4, 1.1, text, { rating });
     for (const s of this.spots) {
       if (s.id === "oval") continue;
       const side = s.ex != null ? 5.2 : 4.2;
-      sign(s.x + Math.cos(s.hd) * side + Math.sin(s.hd) * 3, s.z + Math.sin(s.hd) * side - Math.cos(s.hd) * 3, s.hd, s.name.toUpperCase(), s.rating ? pips(s.rating) : "", s.rating >= 4 ? "#d9783f" : "#d8c9a3", 50);
+      spot(s.x + Math.cos(s.hd) * side + Math.sin(s.hd) * 3, s.z + Math.sin(s.hd) * side - Math.cos(s.hd) * 3, s.hd, s.name.toUpperCase(), s.rating || 0);
     }
     const F = this.P.fin;
-    for (const [z, deg] of [[44, 25], [18, 30], [-10, 35], [-36, 40], [-62, 45]]) { const ww = F.h / Math.tan(deg * Math.PI / 180); sign(F.x - ww - 3.5, z + 5.5, Math.PI / 2, deg + "°", "", "#d8c9a3", 76); }
-    this.group.add(K.mesh(this.matKit));
+    for (const [z, deg] of [[44, 25], [18, 30], [-10, 35], [-36, 40], [-62, 45]]) {
+      spot(F.x - F.h / Math.tan(deg * Math.PI / 180) - 3.5, z + 5.5, Math.PI / 2, deg + "°");
+    }
   }
   // The camp in the middle: a shelter with tables, a fire ring, flags, tents and a string of lights.
   _camp() {
@@ -187,8 +177,7 @@ export class Playground {
     const w = this.w, K = new Kit(), z = b.z + 2, y = w.height(b.x, z), fx = b.x + 7, fz = b.z - 216, fy = w.height(fx, fz);
     for (const sd of [-7, 7]) { const py = w.height(b.x + sd, z); K.cyl(0.24, 0.3, y + 6.6 - py, b.x + sd, (py + y + 6.6) / 2, z, "#4a3422", 8); this.solid.push([b.x + sd, z, 0.4]); }
     K.box(15.4, 0.4, 0.4, b.x, y + 6.4, z, "#4a3422");
-    const s = new THREE.Mesh(new THREE.PlaneGeometry(9, 2.25), this._mat(new THREE.MeshBasicMaterial({ map: this._tex(board("DEVIL'S BACKBONE", "PAST THE TRAIL SCALE", "#c8553a", 44)), side: THREE.DoubleSide })));
-    s.position.set(b.x, y + 5.1, z + 0.1); this.group.add(s);
+    sign(w, "arch", b.x, y + 5.1, z + .1, 0, 9, 2.25, "DEVIL'S BACKBONE", { mounted: true, sub: "PAST THE TRAIL SCALE", bg: "#a43720" });
     K.cyl(0.05, 0.07, 7.4, fx, fy + 3.7, fz, "#c9ccd0", 8); this.solid.push([fx, fz, 0.25]);
     const geo = new THREE.PlaneGeometry(2.6, 1.5, 10, 3).translate(1.3, 0, 0), f = new THREE.Mesh(geo, this._mat(new THREE.MeshStandardMaterial({ color: "#c8553a", side: THREE.DoubleSide, roughness: 0.8 })));
     f.position.set(fx, fy + 6.5, fz); f.rotation.y = 0.5; f.castShadow = true; f.userData = { base: geo.attributes.position.array.slice(), ph: 2.3 }; this.group.add(f); this.flags.push(f);
@@ -299,10 +288,14 @@ export class Playground {
   // The rally gate, the hill's lane signs, the tug of war pad's lines.
   _extras() {
     const w = this.w, P = this.P, K = new Kit();
-    { const [x, z] = P.rally[0]; for (const dz of [-5.5, 5.5]) { const y = w.height(x + 6, z + dz); K.cyl(0.14, 0.18, 5.4, x + 6, y + 2.7, z + dz, "#5a4632", 8); this.solid.push([x + 6, z + dz, 0.3]); }
-      const b = new THREE.Mesh(new THREE.PlaneGeometry(11, 1.4), this._mat(new THREE.MeshBasicMaterial({ map: this._tex(board("RALLY LOOP", "START · FINISH", "#e0a33a")), side: THREE.DoubleSide }))); b.position.set(x + 6, w.height(x + 6, z) + 4.7, z); b.rotation.y = -Math.PI / 2; this.group.add(b); }
-    for (const [zc, deg] of P.hill.lanes) { const x = P.hill.x + 3, z = zc + 6, y = w.height(x, z); K.cyl(0.07, 0.09, 2.7, x, y + 1.2, z, "#5a4632", 6);
-      const b = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.1), this._mat(new THREE.MeshBasicMaterial({ map: this._tex(board(deg + "°", "", deg >= 40 ? "#d9783f" : "#d8c9a3", 80)), side: THREE.DoubleSide }))); b.position.set(x, y + 2.5, z); b.rotation.y = Math.PI / 2; this.group.add(b); }
+    { const [x,z] = P.rally[0];
+      for (const dz of [-5.5, 5.5]) this.solid.push([x + 6, z + dz, .3]);
+      sign(w, "banner", x + 6, w.height(x + 6, z) + 4.7, z, -Math.PI / 2, 11, 1.4, "RALLY LOOP", { sub: "START · FINISH" });
+    }
+    for (const [zc,deg] of P.hill.lanes) {
+      const x = P.hill.x + 3, z = zc + 6;
+      sign(w, "grade", x, w.height(x,z) + 2.5, z, Math.PI / 2, 2.6, 1.1, deg + "°");
+    }
     { const T = P.pad, y = w.height(T.x, T.z) + 0.04, m = this._mat(new THREE.MeshBasicMaterial({ color: "#f2f2ee", polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
       for (const [dx, wd] of [[0, 0.5], [-6, 0.2], [6, 0.2]]) { const l = new THREE.Mesh(new THREE.PlaneGeometry(wd, T.hw * 2 - 2).rotateX(-Math.PI / 2), m); l.position.set(T.x + dx, y, T.z); this.group.add(l); } }
     this.group.add(K.mesh(this.matKit));

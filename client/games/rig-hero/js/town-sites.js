@@ -1,3 +1,4 @@
+import { sign } from "./signs.js";
 // Radiator Springs, built from the supplied street and aerial views.
 // Site uses local X along a facade and local +Z toward its street.
 import * as THREE from "../vendor/three.module.min.js";
@@ -624,12 +625,12 @@ export function buildSites(T) {
     // the lot: a row of bays along each side, and kerb stones at the far end
     for (let x = x0 + 12; x <= x1 - 4; x += 3) for (const z of [z0 + 2.8, z1 - 2.8]) S.box(0.12, 0.03, 5, x, 0.03, z, "#d8d2c0");
     for (let z = z0 + 2; z <= z1 - 2; z += 4) { S.box(0.5, 0.3, 2.6, x1 + 0.4, 0.15, z, "#b7ab95"); } S.wall(x1 + 0.4, 0, 0.3, (z1 - z0) / 2, 0.5);
-    // the sign at the way in: a slab of board on a stone base
-    S.box(6.4, 0.9, 1.1, x0 + 6, 0.45, z1 + 6, "#b08a6a", Math.PI / 2 + 0.25); S.box(6.0, 2.0, 0.3, x0 + 6, 1.9, z1 + 6, brown, Math.PI / 2 + 0.25); S.post(x0 + 6, z1 + 6, 2.2);
-    for (const sd of [1, -1]) { const ry = -Math.PI / 2 + 0.25 + (sd > 0 ? 0 : Math.PI); S.face(5.8, 1.8, x0 + 6 - sd * 0.16 * Math.cos(0.25), 1.0, z1 + 6 - sd * 0.16 * Math.sin(0.25) * -1, ry, (g, W, H, px) => { g.fillStyle = brown; g.fillRect(0, 0, W, H); g.strokeStyle = cream; g.lineWidth = 0.06 * px; g.strokeRect(0.12 * px, 0.12 * px, W - 0.24 * px, H - 0.24 * px); word(g, "THUNDERHEAD BUTTES", W / 2, H * 0.36, 0.5 * px, cream, { font: SLAB, max: W - 0.5 * px }); word(g, "STATE PARK", W / 2, H * 0.7, 0.4 * px, cream, { font: SLAB, max: W - px }); }); }
+    S.post(x0 + 6, z1 + 6, 2.2);
+    sign(T.w, "park", C.x + x0 + 6, S.y + 1.9, C.z + z1 + 6, -Math.PI / 2 + .25, 6, 2, "THUNDERHEAD BUTTES", { sub: "STATE PARK" });
     // the fee hut beside the way in
     S.block(2.8, 2.5, 2.8, x0 + 5, 0, z0 + 20, "boards", "#7a5a3c"); S.box(3.8, 0.16, 3.8, x0 + 5, 2.58, z0 + 20, "#4a3a2a"); S.wall(x0 + 5, z0 + 20, 1.4, 1.4, 3);
-    S.front(2.8, 2.5, x0 + 5, 0, z0 + 21.41, 0, "boards", "#7a5a3c", (g, W, H, px) => { pane(g, 0.5 * px, H - 2.0 * px, 1.8 * px, 0.9 * px, "#3a3026", [2, 1]); word(g, "DAY USE $2", W / 2, H - 0.7 * px, 0.26 * px, cream, { max: W - 10 }); word(g, "SELF PAY", W / 2, H - 0.35 * px, 0.2 * px, cream, { max: W - 10 }); });
+    S.front(2.8, 2.5, x0 + 5, 0, z0 + 21.41, 0, "boards", "#7a5a3c", (g,W,H,px) => pane(g, .5*px, H - 2*px, 1.8*px, .9*px, "#3a3026", [2,1]));
+    sign(T.w, "fee", C.x + x0 + 5, S.y + .525, C.z + z0 + 21.42, 0, 2.1, .82, "DAY USE $2", { sub: "SELF PAY", mounted: true });
     // restrooms in block and timber, north of the lot
     { const rx = 14, rz = z0 - 9; S.block(9, 2.9, 5, rx, 0, rz, "block", "#b9a98c"); S.box(10.4, 0.18, 6.6, rx, 3.0, rz, "#4a3a2a", 0, 0.06); S.wall(rx, rz, 4.5, 2.5, 4);
       S.front(9, 2.9, rx, 0, rz + 2.52, 0, "block", "#b9a98c", (g, W, H, px) => { door(g, 1.4 * px, H - 2.1 * px, 0.95 * px, 2.1 * px, brown); door(g, W - 2.35 * px, H - 2.1 * px, 0.95 * px, 2.1 * px, brown); word(g, "MEN", 1.87 * px, H - 2.4 * px, 0.24 * px, "#3a3026"); word(g, "WOMEN", W - 1.87 * px, H - 2.4 * px, 0.24 * px, "#3a3026"); streaks(g, 0, 0, W, H, 16, "110,70,40"); }); }
@@ -637,7 +638,10 @@ export function buildSites(T) {
     for (const sx of [-12, 12]) { const sz = z1 + 12; for (const [ex, ez] of [[-2.8, -2.2], [2.8, -2.2], [-2.8, 2.2], [2.8, 2.2]]) { S.box(0.2, 2.7, 0.2, sx + ex, 1.35, sz + ez, "#6b4a2e"); S.post(sx + ex, sz + ez, 0.2); }
       S.box(7.2, 0.16, 6, sx, 2.85, sz, "#8c5a3a", 0, 0.08); S.box(2.2, 0.08, 0.8, sx, 0.76, sz, "#8a6a48"); for (const e of [-0.7, 0.7]) S.box(2.2, 0.06, 0.28, sx, 0.45, sz + e, "#8a6a48"); for (const e of [-0.8, 0.8]) S.box(0.1, 0.76, 1.5, sx + e, 0.38, sz, "#3a3026"); S.post(sx, sz, 1.2); }
     // the trailhead: a map under a little roof, and the start of the path
-    { const tx = x1 - 4, tz = z1 + 14; S.board(3.2, 1.9, tx, 0.9, tz, -Math.PI / 2, (g, W, H, px) => { g.fillStyle = "#e9dcc0"; g.fillRect(0, 0, W, H); g.fillStyle = brown; g.fillRect(0, 0, W, 0.42 * px); word(g, "BUTTE LOOP TRAIL", W / 2, 0.22 * px, 0.26 * px, cream, { font: SLAB, max: W - 10 }); g.strokeStyle = "#a3241c"; g.lineWidth = 0.05 * px; g.setLineDash([0.12 * px, 0.08 * px]); g.beginPath(); g.moveTo(0.4 * px, 1.5 * px); g.bezierCurveTo(1.0 * px, 0.6 * px, 2.0 * px, 1.9 * px, 2.8 * px, 0.8 * px); g.stroke(); g.setLineDash([]); g.fillStyle = "#b9764f"; for (const [bx, by, br] of [[1.1, 1.05, 0.22], [2.1, 1.35, 0.3], [2.6, 1.0, 0.16]]) { g.beginPath(); g.arc(bx * px, by * px, br * px, 0, 7); g.fill(); } word(g, "2.4 MILES · CARRY WATER", W / 2, 1.76 * px, 0.14 * px, "#3a3026", { max: W - 10 }); }, null, "#4a3a2a"); S.box(3.8, 0.12, 1.2, tx, 2.95, tz, "#4a3a2a", Math.PI / 2, 0, 0); }
+    { const tx = x1 - 4, tz = z1 + 14;
+      for (const sd of [-1,1]) S.post(tx, tz + sd * 1.1, .25);
+      sign(T.w, "map", C.x + tx, S.y + 1.85, C.z + tz, -Math.PI / 2, 3.2, 1.9, "BUTTE LOOP TRAIL", { sub: "2.4 MILES · CARRY WATER" });
+    }
     lamp(S, x0 + 14, z0 - 1.2, 1); lamp(S, x1 - 10, z1 + 1.2, -1);
     S.done(); }
 

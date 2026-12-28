@@ -1,3 +1,4 @@
+import { scuff } from "./signs.js";
 // The freestyle arena (trail k4): a stadium floor with ramps, rows of cars to crush, a container deck, a bus jump and
 // a steep-faced mound for backflips, inside a wall with full stands. The ground tiles are a level dirt floor
 // (tools/rig-hero/arena.py); every shape on it is made here and given to the physics through `world.props`, so what the
@@ -250,8 +251,22 @@ export class Arena {
       x.textBaseline = "middle"; x.textAlign = "center";
       ads.forEach(([txt, bg, fg], i) => { x.fillStyle = bg; x.fillRect(i * pw, 0, pw, h); x.fillStyle = fg; let px = 78; do { x.font = "700 " + px + "px 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif"; px -= 4; } while (x.measureText(txt).width > pw - 36); x.fillText(txt, (i + 0.5) * pw, h / 2 + 4); x.fillStyle = "rgba(0,0,0,.5)"; x.fillRect(i * pw, 0, 3, h); });
       x.fillStyle = "rgba(255,255,255,.14)"; x.fillRect(0, 0, w, 5); x.fillStyle = "rgba(0,0,0,.35)"; x.fillRect(0, h - 6, w, 6);
+      scuff(x, w, h, 471, 2.8);
+      for (let i = 0; i < ads.length; i++) {
+        x.fillStyle = "#eee7d999"; x.fillRect(i * pw + 3, 0, 2, h);
+        for (const y of [9,h-10]) { x.fillStyle = "#292725"; x.fillRect(i * pw + 8, y, 5, 5); }
+      }
     });
-    strip(BANK, bankTop, BANK, F0, mat(Object.assign({ map: banner, roughness: 0.6, emissive: 0xffffff, emissiveMap: banner, emissiveIntensity: night ? 0.55 : 0.2 }, side)), 56);
+    // The bank strip winds outwards. Only the inside carries ink and stadium wash.
+    const print = mat(Object.assign({ map: banner, roughness: 0.8, emissive: 0xffffff, emissiveMap: banner, emissiveIntensity: night ? 0.55 : 0.2 }, side));
+    print.onBeforeCompile = sh => {
+      sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
+        if (gl_FrontFacing) {
+          float seam = smoothstep(.0, .012, fract(vMapUv.x * 6.));
+          diffuseColor.rgb = vec3(.46,.42,.35) * (.72 + .28 * seam) * (.67 + .33 * vMapUv.y);
+        }`).replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\nif (gl_FrontFacing) totalEmissiveRadiance = vec3(0.);");
+    };
+    strip(BANK, bankTop, BANK, F0, print, 56).castShadow = true;
     plain(BANK, F0, BANK + 0.6, F0, 0x55595f);
 
     // two tiers of stepped rows with a walkway between them, a wall with doorways behind the walkway, a roof over the top tier
@@ -358,7 +373,7 @@ export class Arena {
     (g.hud.msg || root).append(this.call); this.call.addEventListener("animationend", () => this.call.classList.remove("show"));      // with the announcement and the hint, in one column
     root.append(this.card); root.classList.add("is-arena");
     // nothing to follow here: the orange line and the trail's gates go, and Back to trail becomes a way back onto the wheels
-    if (g.markers && g.markers.group) g.markers.group.visible = false;
+    if (g.markers) g.markers.hide();
     const rs = g.hud.act && g.hud.act.reset; if (rs) { rs.firstChild.textContent = "Flip upright"; rs.title = "Set the rig back on its wheels where it is"; }
     this._keys();
     this.helloT = 9;

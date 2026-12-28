@@ -17,13 +17,47 @@ const run = async (q, swapTo = "", w = 393, h = 852) => {
       return JSON.stringify([g.sky.sun.intensity, g.sky.sun.color.getHex(), hemi.intensity, U.uZ.value.getHex(), U.uH.value.getHex(), U.uW.value.getHex(), g.scene.fog.color.getHex(), g.scene.environment.uuid, g.view.light.sunCol.value.getHex(), g.view.light.sky.value.getHex(), g.parts.mat.uniforms.uLit.value, signs]); };
     const lamps = () => { const K = g.night.lights || {}; return Object.keys(K).filter(k => K[k] && K[k].visible).sort().join(); };
     const lens = () => { let m = 0; g.model.root.traverse(o => { if (o.material && o.material.name === "TrailLamp") m = Math.max(m, o.material.emissiveIntensity); }); return m; };
+    // Read the actual sign shader, isolated from moving trees, sky and vehicles.
+    // Use the game's headlamp so both the spotlight and the reflective term move.
+    const T = await import("./vendor/three.module.min.js");
+    const kit = g.markers.signs, a = kit.items.find(x => x.kind === "grade") || kit.items.find(x => x.kind === "obstacle");
+    const cell = kit.root.children.find(c => c.parts.includes(a));
+    const target = new T.WebGLRenderTarget(96, 24), pixels = new Uint8Array(96 * 24 * 4);
+    const center = new T.Vector3(a.x, a.y, a.z), normal = new T.Vector3(Math.sin(a.yaw), 0, Math.cos(a.yaw));
+    const camera = new T.OrthographicCamera(-a.w*.39, a.w*.39, a.h*.32, -a.h*.32, .1, 20);
+    camera.position.copy(center).addScaledVector(normal, 8); camera.lookAt(center);
+    const sample = mode => {
+      const renderer = g.renderer, prev = renderer.getRenderTarget(), scene = new T.Scene();
+      camera.updateMatrixWorld(); cell.update(camera);
+      const panel = new T.Mesh(cell.geo, kit.material); panel.position.copy(cell.position);
+      scene.add(panel, hemi.clone());
+      const sun = g.sky.sun.clone(); sun.castShadow = false; scene.add(sun);
+      const head = g.night.lights?.head;
+      if (mode !== "day") {
+        head.position.copy(camera.position);
+        head.target.position.copy(center).addScaledVector(normal, mode === "away" ? 16 : 0);
+        const spot = head.clone(); scene.add(spot, spot.target);
+      }
+      renderer.setRenderTarget(target); renderer.render(scene, camera);
+      renderer.readRenderTargetPixels(target, 0, 0, 96, 24, pixels);
+      renderer.setRenderTarget(prev);
+      return Array.from(pixels).filter((_, i) => i % 4 !== 3);
+    };
+    const mean = a => a.reduce((x,y) => x+y,0) / a.length;
+    const dayPixels = sample("day");
     const out = { startsDay: !g.night.on, day: look() }, key = [...document.querySelectorAll(".key")].find(k => k.textContent.startsWith("Night"));
     out.key = !!key; out.lensDay = lens(); key.click(); g.render(); out.on = g.night.on; out.label = key.firstChild.textContent; out.night = look(); out.lamps = lamps(); out.lensNight = lens();
-    if (swapTo) {      // fetching the card at night: the same trail, still night, now with the lamps
+    const head = g.night.lights.head, pos = head.position.clone(), aim = head.target.position.clone();
+    out.print = [mean(dayPixels), mean(sample("away")), mean(sample("beam"))];
+    head.position.copy(pos); head.target.position.copy(aim); head.target.updateMatrixWorld();
+    if (swapTo) {
+      target.dispose();      // fetching the card at night: the same trail, still night, now with the lamps
       const a = window.__rh; a.swap(); a.save.gear = [swapTo]; await a.swapDone(); const n = a.game; n.running = false; n.render();
       const K = n.night.lights || {}; out.swapped = n !== g && n.night.on; out.swapLamps = Object.keys(K).filter(k => K[k] && K[k].visible).sort().join(); return out;
     }
     key.click(); g.render(); out.off = !g.night.on; out.back = look(); out.lampsDay = lamps();
+    out.restored = sample("day").every((v,i) => v === dayPixels[i]);
+    target.dispose();
     return out;
   }, swapTo);
   await ctx.close(); assert.deepEqual(errs, [], q); return r;
@@ -31,6 +65,9 @@ const run = async (q, swapTo = "", w = 393, h = 852) => {
 try {
   const [kit, bare, play, swap] = await Promise.all([run("?trail=t34&hook=1&gear=trail-lights"), run("?trail=t34&hook=1&gear=winch"), run("?trail=p1&hook=1&gear=trail-lights"), run("?trail=t34&hook=1&gear=winch", "trail-lights")]);
   for (const [n, r] of Object.entries({ kit, bare, play })) {
+    const [day, dark, beam] = r.print;
+    assert.ok(dark < day * .55 && beam > dark * 1.5, n + " sign brightness " + r.print);
+    assert.ok(r.restored, n + ": exact day sign pixels restored");
     assert.ok(r.startsDay && r.key && r.on && r.off, n + ": day first, night by the key, day by the key"); assert.equal(r.label, "Day");
     assert.notEqual(r.night, r.day, n + ": night looks different"); assert.equal(r.back, r.day, n + ": day comes back exactly"); assert.equal(r.lampsDay, "", n + ": no lamps by day");
   }

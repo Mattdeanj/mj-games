@@ -1,3 +1,4 @@
+import { Signs, sign } from "./signs.js";
 // Everything in the world that isn't ground or rig: sky and light, trees, water, trail markers, dust and spray.
 import * as THREE from "../vendor/three.module.min.js";
 import { BrakeLine, POINTS as BRAKE_POINTS } from "./brake-line.js";
@@ -1434,27 +1435,23 @@ const LINE_OK = new THREE.Color("#39c56b"), LINE_WARN = new THREE.Color("#ffb020
 export class Markers {
   constructor(scene, world) {
     this.scene = scene; this.world = world; this.group = new THREE.Group(); scene.add(this.group);
-    const m = world.meta, post = new THREE.MeshStandardMaterial({ color: "#5a4632", roughness: 0.9 });
-    const gate = (s, text, sub, color) => {
+    const m = world.meta;
+    this.signs = new Signs(scene, world);
+    const gate = (s, text, sub, end) => {
       const o = {}; world.pathAt(s, o);
-      const g = new THREE.Group(), half = 4.6;
+      const half = 4.6;
       const ys = [-1, 1].map(sd => world.height(o.x - o.hz * half * sd, o.z + o.hx * half * sd)), top = Math.max(ys[0], ys[1], world.height(o.x, o.z)) + 4.6;
-      [-1, 1].forEach((sd, i) => { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, top - ys[i] + 0.9, 8), post); p.position.set(o.x - o.hz * half * sd, (top + ys[i] + 0.3) / 2, o.z + o.hx * half * sd); p.castShadow = true; g.add(p); });
-      const b = new THREE.Mesh(new THREE.PlaneGeometry(half * 2, half * 0.5), new THREE.MeshBasicMaterial({ map: banner(text, sub, color), side: THREE.DoubleSide }));
-      b.position.set(o.x, top - 0.5, o.z); b.rotation.y = Math.atan2(-o.hx, -o.hz); g.add(b);
-      this.group.add(g);
+      sign(world, m.paved || m.city ? "banner" : end ? "endArch" : "arch", o.x, top - .5, o.z, Math.atan2(-o.hx, -o.hz), half * 2, end && !m.paved ? 1.96 : 2.3, text, { sub });
     };
-    if (!(m.paved && m.paved.raceday)) gate(Math.min(14, world.length * 0.05), m.name.toUpperCase().slice(0, 26), (m.paved ? "START · " : "TRAILHEAD · ") + (world.length / 1609.34).toFixed(1) + " MILES", "#e0a33a");
-    if (!(m.paved && m.paved.raceday)) gate(world.length - 8, m.paved ? "FINISH" : "TRAIL END", m.name.toUpperCase().slice(0, 26), "#e0a33a");
+    if (!(m.paved && m.paved.raceday)) {
+      gate(Math.min(14, world.length * .05), m.name.toUpperCase(), (m.paved ? "START · " : "TRAILHEAD · ") + (world.length / 1609.34).toFixed(1) + " MILES", false);
+      gate(world.length - 8, m.paved ? "FINISH" : "TRAIL END", m.name.toUpperCase(), true);
+    }
     // a trail sign before each named obstacle: its name, its rating, and which side the easier line is on
     for (const ob of world.obstacles) {
       const o = {}; world.pathAt(Math.max(2, ob.s0 - 7), o);
       const sd = ob.bypass ? -ob.bypass : 1, d = 4.4 * sd, x = o.x - o.hz * d, z = o.z + o.hx * d, y = world.height(x, z);
-      const sub = (ob.rating ? "◆".repeat(ob.rating) + "◇".repeat(5 - ob.rating) : "") + (ob.bypass ? (ob.bypass > 0 ? "   EASIER LINE →" : "   ← EASIER LINE") : "");
-      const g = new THREE.Group(), p = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 2.6, 6), post); p.position.set(x, y + 1.15, z); p.castShadow = true; g.add(p);
-      const b = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.85), new THREE.MeshBasicMaterial({ map: banner(ob.name.toUpperCase().slice(0, 24), sub, ob.rating >= 4 ? "#d9783f" : "#d8c9a3", 44), side: THREE.DoubleSide }));
-      b.position.set(x, y + 2.3, z); b.rotation.y = Math.atan2(-o.hx, -o.hz); g.add(b);
-      this.group.add(g);
+      sign(world, "obstacle", x, y + 2.3, z, Math.atan2(-o.hx, -o.hz), 3.4, .85, ob.name.toUpperCase(), { rating: ob.rating, dir: ob.bypass });
     }
     // a brown park sign where a real landmark is beside the trail: its name, and which way and how far if it is off the line
     // (`meta.marks`, from tools/rig-hero/obstacles-real.mjs). Set clear of an obstacle's own sign.
@@ -1462,12 +1459,9 @@ export class Markers {
       const o = {}; let s = mk.s; for (const ob of world.obstacles) if (s > ob.s0 - 16 && s < ob.s1 + 6) s = ob.s0 - 16;
       world.pathAt(Math.max(24, s), o);
       const d = 4.6 * mk.side, x = o.x - o.hz * d, z = o.z + o.hx * d, y = world.height(x, z), ft = Math.round(mk.off * 3.281 / 10) * 10;
-      const far = mk.off < 12 ? "" : mk.side > 0 ? ft + " FT  →" : "←  " + ft + " FT";
-      const g = new THREE.Group(), p = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 2.2, 6), post); p.position.set(x, y + 0.95, z); p.castShadow = true; g.add(p);
-      const b = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 0.7), new THREE.MeshBasicMaterial({ map: banner(mk.name, far, "#5b3d26", 50, "#f3ead6"), side: THREE.DoubleSide }));
-      b.position.set(x, y + 1.95, z); b.rotation.y = Math.atan2(-o.hx, -o.hz); g.add(b);
-      this.group.add(g);
+      sign(world, "land", x, y + 1.95, z, Math.atan2(-o.hx, -o.hz), 2.8, .7, mk.name, { distance: ft + " FT", dir: mk.off < 12 ? 0 : mk.side });
     }
+    this.trailSigns = this.signs.items.slice();
     // painted dashes on rock, as on the slickrock trails; small cairns elsewhere
     this.dashGeo = new THREE.PlaneGeometry(0.16, 1.0).rotateX(-Math.PI / 2);
     this.dashMat = new THREE.MeshBasicMaterial({ color: "#efe9da", polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, fog: true });
@@ -1532,7 +1526,13 @@ export class Markers {
       this.line.geometry.attributes.position.needsUpdate = true;
     }
   }
-  dispose() { this.scene.remove(this.group); }
+  // Places that are not a trail (the Playground, the arena, the drag strip) have no use for its arches, signs and line.
+  hide() { this.group.visible = false; const own = this.signs; own.items = own.items.filter(a => !this.trailSigns.includes(a)); own.dirty = true; }
+  dispose() {
+    this.signs.dispose();
+    this.group.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); if (o.isInstancedMesh) o.dispose(); });
+    this.scene.remove(this.group);
+  }
 }
 
 // ---------------------------------------------------------------- dust, mud, spray

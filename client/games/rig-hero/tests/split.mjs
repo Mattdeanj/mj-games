@@ -55,8 +55,8 @@ try {
   check(await wait(() => document.querySelectorAll(".split iframe").length === 2, null, 4000), "two halves open");
   for (const n of [1, 2]) check(await halfWait(n, () => window.__rh && /pick your rig/i.test(document.getElementById("menu").innerText)), "half " + n + " is at its own Garage");
   check(await half(1, () => window.__rh.save.rig) === "jeep-wrangler-jl" && await half(1, () => window.__rh.settings.quality) === "low", "player 1 starts from this device's rig, drawn at the split screen's own graphics setting");
-  await press(1, 13); await press(1, 13); await beat();
-  check(await half(2, () => !!document.querySelector(".pad-at")) && !(await half(1, () => !!document.querySelector(".pad-at"))), "player 2's controller moves in player 2's half only");
+  const mark = n => half(n, () => { const e = document.querySelector(".pad-at"); return e ? e.dataset.id || e.textContent.trim() : ""; }), was = [await mark(1), await mark(2)]; await press(1, 12); await beat(); const now = [await mark(1), await mark(2)];
+  check(now[1] && now[1] !== was[1] && now[0] === was[0], "player 2's controller moves in player 2's half only", [was, now]);
   await shot("3-garages");
   const ready = n => half(n, () => [...document.querySelectorAll("#menu button")].find(b => b.textContent === "Ready").click());
   await ready(1); await beat(10);
