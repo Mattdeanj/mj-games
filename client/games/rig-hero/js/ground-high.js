@@ -268,6 +268,7 @@ export function boulderDetail(material, view) {
           stoneSlope -= N * dot(N, stoneSlope);
           stoneSlope *= 1.35 * nearRock * (1. - uSnowfall * smoothstep(.45,.8,N.y));
         }
+        c *= mix(1., .72, uReady * (1. - uSediment));      // granite is pale grey in the sun, not chalk
         c = mix(c, vec3(0.8, 0.84, 0.9), uSnowfall`)
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
         normal = normalize(normal + mat3(viewMatrix) * stoneSlope);`);
