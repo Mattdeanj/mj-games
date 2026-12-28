@@ -5283,8 +5283,8 @@ The M1A2 Abrams, `m1-abrams`, under More. A rig with a `tracks` row in `js/rigs.
   pressure and 4 Low, which the bumpers do on other rigs, take a button this rig has no use for, else they are on the rig wheel (`Crosshair.buttons`). With manual shifting on the
   bumpers still change gear: the heavier weapon is on the special button, the lighter on a spare one or the rig wheel. Nitrous stays on special.
   - A gun fires for as long as its key is held and its magazine lasts (`js/mags.js`): the key shows rounds left out of the size, and it reloads only when it is empty, in a derby too, for
-    rivals too. The tank's machine gun has 1,000 (85 s), the DB5's miniguns 3,000 (22 s), the Batpod's .50s 400 (22 s), the Tumbler's and Batpod's cannons 150 (12 s). The sizes come
-    from what such guns carry on vehicles: 1,000 for an M240 and 400 for an M2 on a CROWS station (Wikipedia, "CROWS"), 3,000 for an M134 (Dillon Aero catalog); the cannons' 150 and the
+    rivals too. The tank's machine gun has 250 (21 s), the DB5's miniguns 3,000 (22 s), the Batpod's .50s 400 (22 s), the Tumbler's and Batpod's cannons 100 (20 s). The sizes
+    of the cars' machine guns come from what such guns carry on vehicles: 400 for an M2 on a CROWS station (Wikipedia, "CROWS"), 3,000 for an M134 (Dillon Aero catalog); the tank's is the owner's (1,000 was "too many", "maybe more like 250"), and so are the cannons' 20 to 22 s; the
     6 to 9 s to reload are mine. In a derby each round is worth `HELD` (half or so) of what it was when a burst was all you got. `Cannon.volley(veh, id)` fires one volley of a `STREAM` weapon,
     `trace` finds what a round meets (rig, building, water, ground), `coax(veh)` is the machine gun's muzzle. It pushes rigs a little; only a derby counts damage.
   - A car's weapons turn 60 degrees either side of the nose, 15 down and 29 up (`swing`, `veh.sight`); past that the ring goes dashed and the cross stops at the edge. A rocket goes straight
@@ -5295,9 +5295,9 @@ The M1A2 Abrams, `m1-abrams`, under More. A rig with a `tracks` row in `js/rigs.
   `veh.tracks.thrown[0 or 1] = true` takes a track off: it then only turns.
 - **Other weapons** (owner, 2026-12-28: "The Batmobile with its rocket or whatever it has should have that same effect"). `Cannon.burst(p, { by, veh, at, dir, size })` is
   the same blast for anything else. `Gadgets.blast` calls it: the Tumbler's rockets and the DB5's mines at size 1, cannon rounds of the Tumbler and the Batpod at
-  `ROUND` (0.35), every other pair of them. It throws rigs but reports nothing to `game.strike`. Each one goes to friends online through `veh.blasts`.
+  `ROUND` (0.35), every one of them: they fire one barrel and then the other, five a second, and a round does 2.5 times what it did at 12.5 a second (owner: "Cannons should fire slower than the machine gun because they hit harder"). It throws rigs but reports nothing to `game.strike`. Each one goes to friends online through `veh.blasts`.
   The rocket (`js/rocket.js`; owner: "actually animate or display the rocket, launching and blowing up") is thrown out, lights its motor and flies on a flame with a smoke trail, larger than life
-  so it can be seen; bit 16 of the firing number tells friends' games to fly one until its blast is reported.
+  so it can be seen; the firing number also counts launches (`LAUNCH`, 0 to 3 and round again), and friends' games fly one each time it changes until its blast is reported.
   Check: `tests/blasts.mjs`.
 - **Online.** `js/remote.js` sends the turret, the count of rounds and where the last one goes. Each game flies the shell itself and throws only its own rig. Someone
   on an older version sees no shots.
