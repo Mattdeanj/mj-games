@@ -1,106 +1,223 @@
 // The garage's picture of the rig: the same model the trail draws, built with the gear, tyres and lift picked, standing
-// on a studio floor. Drag it round. It is rebuilt whenever the build changes, so what is fitted is what is seen.
+// in the workshop (js/workshop.js) that fills the screen behind the Garage's menu. It is rebuilt whenever the build
+// changes, so what is fitted is what is seen, and the camera goes to the part being worked on (`bay`): the rig rises on
+// the lift for tyres and suspension, and the engine picked hangs on the hoist by its nose. Drag it round, pinch or
+// wheel to come closer.
 import * as THREE from "../vendor/three.module.min.js";
 import { Alive } from "./alive.js";
 import { Wrecker } from "./wrecker.js";
 import { Vehicle } from "./physics.js";
 import { buildRig, loadRig } from "./rig-model.js";
+import { engineOf } from "./rigs.js";
+import { Workshop, ROOM } from "./workshop.js";
 
 const FLOOR = {
-  waters: [], boards: [], meta: {},
-  height() { return 0; }, normal(x, z, out) { out[0] = 0; out[1] = 1; out[2] = 0; return out; },
+  waters: [], boards: [], meta: {}, y: 0,
+  height() { return this.y; }, normal(x, z, out) { out[0] = 0; out[1] = 1; out[2] = 0; return out; },
   surface() { return 1; }, waterDepth() { return 0; }, board() { return null; }
 };
 const HOLD = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true };
 const still = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+const PI = Math.PI, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), out3 = t => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
+
+// What each part of the menu looks at. up: how high the lift holds the rig (m). yaw: which side the camera is on (PI is
+// dead ahead of the nose, more is round to the rig's left). pitch: how far it looks down.
+const BAYS = {
+  lot:    { up: 0,    yaw: PI - 0.5,  pitch: 0.055 },      // out front, where a rig is picked
+  rig:    { up: 0,    yaw: PI - 0.5,  pitch: 0.15 },
+  tires:  { up: 0.55, yaw: PI - 0.92, pitch: 0.08 },
+  lift:   { up: 0,    yaw: PI - 0.62, pitch: 0.03 },
+  axle:   { up: 1.35, yaw: 0.62,      pitch: -0.16 },
+  susp:   { up: 1.35, yaw: PI - 0.55, pitch: -0.14 },
+  engine: { up: 0,    yaw: PI + 0.34, pitch: 0.16 },
+  gear:   { up: 0,    yaw: PI - 0.5,  pitch: 0.3 }
+};
+// Where a gear card goes on the rig, so that picking it shows it. Cards that are not here show the whole rig.
+const ON = {
+  front: ["winch", "trail-lights", "zip-ties"], back: ["gas-cans", "spare-tire", "tow-strap", "afterburner", "nitrous"], roof: ["rooftop-tent", "traction-boards", "roll-cage"], side: ["snorkel", "shovel"],
+  under: ["skid-plates", "air-lockers", "limited-slip-differential", "re-gear-kit"], wheel: ["portal-axels", "beadlock-wheels", "coilovers"]
+};
+const SPOT = {
+  front: { up: 0, yaw: PI - 0.42, pitch: 0.12 }, back: { up: 0, yaw: 0.55, pitch: 0.16 }, roof: { up: 0, yaw: PI - 0.75, pitch: 0.42 }, side: { up: 0, yaw: PI - 1.05, pitch: 0.16 },
+  under: { up: 1.35, yaw: PI - 0.55, pitch: -0.15 }, wheel: { up: 0.55, yaw: PI - 0.92, pitch: 0.05 }
+};
+const RISE = 0.85, SWING = 1.6;      // the lift, m a second; its arms, swings a second
+const HURRY = 3;      // how much quicker the lift comes down when the rig is wanted out front
+const GAP = 0.35, ROLL_IN = 4, OUT = 0.5;      // how far apart the wheels go on, s; how far inside a new rig starts when it is driven out to the door, m, and how long that takes, s
 
 export class GarageView {
-  // host: an element the canvas fills (16:9). Throws if the browser gives no WebGL: the caller keeps the still picture.
-  constructor(host) {
-    this.host = host; const c = this.canvas = document.createElement("canvas"); c.className = "rig-live"; c.setAttribute("role", "img"); c.hidden = true;
+  // host: an element the canvas fills. quality: the Graphics setting. clear(): the part of the host the menu leaves free,
+  // as [left, top, width, height]. Throws if the browser gives no WebGL: the caller keeps the still picture.
+  constructor(host, { quality = "medium", clear = null } = {}) {
+    this.host = host; this.lite = quality === "low"; this.cap = quality === "low" ? 1 : quality === "high" ? 2 : 1.5; this.clear = clear || (() => [0, 0, host.clientWidth, host.clientHeight]);
+    const c = this.canvas = document.createElement("canvas"); c.className = "rig-live"; c.setAttribute("role", "img"); c.hidden = true;
     const r = this.renderer = new THREE.WebGLRenderer({ canvas: c, antialias: true, powerPreference: "low-power" });
     r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.95;
-    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
-    const s = this.scene = new THREE.Scene(); s.background = new THREE.Color("#15120d");
-    // the studio: a dark room with a long soft light overhead and one each side, which is what the paint reflects
+    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.shadowMap.autoUpdate = false;      // drawn again only when something has moved
+    const s = this.scene = new THREE.Scene(); s.background = new THREE.Color("#0d0b08");
+    // what the paint reflects: a dark room with a long soft light overhead and one each side
     const room = new THREE.Scene(), lamp = (w, h, x, y, z, k) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(k, k * 0.97, k * 0.9), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0.6, 0); room.add(m); };
     room.add(new THREE.Mesh(new THREE.SphereGeometry(40, 24, 12), new THREE.MeshBasicMaterial({ color: "#1d1a16", side: THREE.BackSide })));
     lamp(14, 5, 0, 9, 0, 9); lamp(5, 3, -9, 3.5, 4, 5); lamp(5, 3, 9, 3.5, -3, 4); lamp(8, 2, 0, 2.5, -11, 2.5);
     const flr = new THREE.Mesh(new THREE.CircleGeometry(40, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#2a251e" })); flr.position.y = -0.05; room.add(flr);
     const pm = new THREE.PMREMGenerator(r); this.env = s.environment = pm.fromScene(room, 0.03).texture; pm.dispose();
     room.traverse(o => { if (o.geometry) { o.geometry.dispose(); o.material.dispose(); } });
-    const sun = this.sun = new THREE.DirectionalLight("#fff4e0", 2.4); sun.position.set(4.5, 8, 5.5); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
-    const sc = sun.shadow.camera; sc.left = -5; sc.right = 5; sc.top = 5; sc.bottom = -5; sc.near = 1; sc.far = 24; sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.04;
-    s.add(sun, new THREE.HemisphereLight("#fff1dc", "#2a2219", 0.7));
-    // the floor: poured concrete with a pool of light under the rig, fading into the dark of the room
-    const fc = document.createElement("canvas"); fc.width = fc.height = 512; const x = fc.getContext("2d"), g = x.createRadialGradient(256, 256, 30, 256, 256, 256);
-    g.addColorStop(0, "#6b6357"); g.addColorStop(0.45, "#3f392f"); g.addColorStop(1, "#15120d"); x.fillStyle = g; x.fillRect(0, 0, 512, 512);
-    let seed = 7; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    for (let i = 0; i < 2600; i++) { const v = R() * 255 | 0; x.fillStyle = "rgba(" + v + "," + v + "," + v + ",.035)"; x.fillRect(R() * 512, R() * 512, 1 + R() * 3, 1 + R() * 3); }
-    const ft = this.floorTex = new THREE.CanvasTexture(fc); ft.colorSpace = THREE.SRGBColorSpace; ft.anisotropy = 4;
-    const floor = this.floor = new THREE.Mesh(new THREE.CircleGeometry(11, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: ft, roughness: 0.82, metalness: 0 })); floor.receiveShadow = true; s.add(floor);
-    this.cam = new THREE.PerspectiveCamera(30, 16 / 9, 0.2, 80);
-    this.yaw = Math.PI - 0.72; this.pitch = 0.2; this.reach = 7; this.look = new THREE.Vector3(0, 0.9, 0); this.idle = 0; this.token = 0; this.dirty = true;
-    // drag to walk round the rig
-    let drag = null;
-    c.style.touchAction = "pan-y";
-    c.addEventListener("pointerdown", e => { drag = { id: e.pointerId, x: e.clientX }; try { c.setPointerCapture(e.pointerId); } catch (err) { /* older browsers */ } });
-    c.addEventListener("pointermove", e => { if (!drag || drag.id !== e.pointerId) return; this.yaw -= (e.clientX - drag.x) * 0.01; drag.x = e.clientX; this.idle = 0; this.dirty = true; });
-    const up = e => { if (drag && drag.id === e.pointerId) drag = null; }; c.addEventListener("pointerup", up); c.addEventListener("pointercancel", up);
+    const sun = this.sun = new THREE.DirectionalLight("#fff0d8", 2.3); sun.castShadow = true; sun.shadow.mapSize.setScalar(this.lite ? 512 : 1024);
+    const sc = sun.shadow.camera; sc.left = sc.bottom = -5.4; sc.right = sc.top = 5.4; sc.near = 1; sc.far = 20; sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.04; sun.position.set(2.6, 9, -3.4);
+    s.add(sun, sun.target, new THREE.HemisphereLight("#fff1dc", "#3a3026", 0.75));
+    // the drop light: on whatever is being worked on
+    if (!this.lite) { const l = this.work = new THREE.PointLight("#ffd9a0", 0, 5, 1.6); s.add(l); }
+    this.shop = new Workshop({ lite: this.lite }); s.add(this.shop.group);
+    this.cam = new THREE.PerspectiveCamera(36, 1, 0.15, 60);
+    this.at = "lot"; this.spot = BAYS.lot; this.yaw = this.spot.yaw + 0.5; this.pitch = 0.3; this.reach = 9; this.look = new THREE.Vector3(0, 0.9, 0); this.turn = this.tilt = 0; this.zoom = 1;
+    this.h = this.arm = this.z = 0; this.idle = 0; this.token = 0; this.dirty = this.moved = true; this.fx = {}; this.size = { x: 1.1, y0: 0, y1: 1.9, z0: -2.3, z1: 2.3 }; this._v = new THREE.Vector3(); this._goal = new THREE.Vector3();
+    // drag to walk round the rig, two fingers or the wheel to come closer
+    const down = new Map(); let gap = 0; const spread = () => { const [a, b] = [...down.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+    c.style.touchAction = "none";
+    c.addEventListener("pointerdown", e => { down.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (down.size === 2) gap = spread(); try { c.setPointerCapture(e.pointerId); } catch (err) { /* older browsers */ } });
+    c.addEventListener("pointermove", e => { const d = down.get(e.pointerId); if (!d) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; d.x = e.clientX; d.y = e.clientY; this.idle = 0; this.dirty = true;
+      if (down.size > 1) { const g = spread(); if (gap > 0) this._zoom(gap / g); gap = g; return; }
+      this.turn -= dx * 0.01; this.tilt += dy * 0.006; this.yaw -= dx * 0.01; });
+    const up = e => { down.delete(e.pointerId); gap = down.size > 1 ? spread() : 0; }; c.addEventListener("pointerup", up); c.addEventListener("pointercancel", up);
+    c.addEventListener("wheel", e => { e.preventDefault(); this._zoom(Math.exp(e.deltaY * 0.001)); }, { passive: false });
     c.addEventListener("webglcontextlost", e => { e.preventDefault(); this.lost = true; });
     host.append(c);
     this._frame = this._frame.bind(this); this.last = performance.now(); this.raf = requestAnimationFrame(this._frame);
   }
-  // Show this rig with this build. A change to the same rig keeps the model in view until the new one is ready. Another
-  // rig takes the old model away at once and lets the new rig's print show through until its model is built, so the
-  // picture never belongs to a rig the numbers under it have left.
+  _zoom(k) { this.zoom = clamp(this.zoom * k, 0.55, 1.5); this.idle = 0; this.dirty = true; }
+  // Go to a part of the menu: a key of BAYS. With a gear card, to where that card goes on the rig.
+  bay(id, card) {
+    const on = card && Object.keys(ON).find(k => ON[k].includes(card)), at = on ? "gear " + on : id; if (at === this.at || !BAYS[id]) return;
+    this.at = at; this.spot = on ? SPOT[on] : BAYS[id]; this.turn = this.tilt = 0; this.zoom = 1; this.idle = 0; this.dirty = true;
+    while (this.spot.yaw - this.yaw > PI) this.yaw += 2 * PI; while (this.yaw - this.spot.yaw > PI) this.yaw -= 2 * PI;      // the short way round
+  }
+  // Show this rig with this build. A change to the same rig keeps the model in view until the new one is ready, and then
+  // the part that changed is seen going on. Another rig takes the old model away at once and is driven in when its own
+  // model is built, so the picture never belongs to a rig the numbers under it have left.
   async show(rig, gearIds) {
-    const key = rig.id + "|" + gearIds.join(","); if (key === this.key) return; this.key = key; const token = ++this.token;
-    if (this.rigId !== rig.id) { this.rigId = rig.id; this._drop(); this.canvas.hidden = true; }
+    const key = rig.id + "|" + gearIds.join(","); if (key === this.key) return; this.key = key; const token = ++this.token, fresh = this.rigId !== rig.id;
+    if (fresh) { this.rigId = rig.id; this._drop(); this.h = this.arm = 0; this.shop.lift(0, 0); this.moved = this.dirty = true; }
     this.canvas.setAttribute("aria-label", rig.name + " as built");
     let asset; try { asset = await loadRig(rig); } catch (e) { console.error(e); return; }
     if (token !== this.token || this.dead) return;
-    const gear = new Set(gearIds), veh = new Vehicle(rig, gear, FLOOR); veh.place(0, 0, 0);
+    const gear = new Set(gearIds), veh = new Vehicle(rig, gear, FLOOR); FLOOR.y = 0; veh.place(0, 0, 0);
     for (let i = 0; i < 150; i++) veh.step(1 / 60, HOLD);
+    // how it sits on its tyres, and how its wheels hang when the lift takes the weight (dropped for a moment with no floor)
+    const pose = () => ({ p: Array.from(veh.p), m: Array.from(veh.m), w: veh.wheels.map(w => ({ x: w.cx, y: w.cy, z: w.cz, on: w.contact })) }), sat = pose();
+    FLOOR.y = -20; for (let i = 0; i < 24; i++) veh.step(1 / 60, HOLD); const hung = pose(); FLOOR.y = 0;
     let model; try { model = buildRig(rig, veh, gear, asset); } catch (e) { console.error(e); return; }
-    model.sync(HOLD);
     model.root.traverse(o => { if (o.isMesh) { o.castShadow = true; } });
-    this._drop();
-    this.model = model; this.scene.add(model.root); this.canvas.hidden = false;
-    // frame it: far enough back for the whole rig, roof gear and all, looking at its middle
-    const box = new THREE.Box3().setFromObject(model.root), size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
-    this.look.set(mid.x, Math.max(0.5, mid.y * 0.92), mid.z); this.reach = Math.max(4.6, Math.hypot(size.x, size.z) * 0.9 + size.y * 0.62);
-    this.floor.position.set(mid.x, 0, mid.z); this.sun.target.position.copy(this.look); this.scene.add(this.sun.target); this.sun.position.set(mid.x + 4.5, 8, mid.z + 5.5);
-    const sc = this.sun.shadow.camera, half = Math.max(3.5, Math.hypot(size.x, size.z) * 0.75); sc.left = -half; sc.right = half; sc.top = half; sc.bottom = -half; sc.updateProjectionMatrix();
+    this._drop(); this.veh = veh; this.sat = sat; this.hung = hung; this.model = model;
+    this._pose(0, 0, 0); this.scene.add(model.root); this.canvas.hidden = false; this.canvas.dataset.rig = rig.id;
+    const b = new THREE.Box3().setFromObject(model.root), w = sat.w, tw = Math.max(...w.map(q => Math.abs(q.x))) + (veh.tw || 0.28) / 2 + 0.05, half = Math.max(rig.w / 2 + 0.1, tw);
+    this.size = { x: half, y0: 0, y1: Math.min(b.max.y, rig.roof + veh.clr - rig.clr + veh.r - rig.tire * 0.0127 + 0.5), z0: b.min.z, z1: b.max.z, r: veh.r, w: w.map(q => [q.x, q.z]) }; this.out = -ROOM.z - b.max.z + 0.9;      // out front, its tail is still in the doorway
+    const span = Math.min(...w.map(q => Math.abs(q.z))) - veh.r - 0.12; this.shop.fitRig({ halfW: half, nose: b.min.z, belly: veh.hBelly, frame: rig.w * 0.36, points: [-clamp(span, 0.3, 1.1), clamp(span, 0.3, 1.1)] });
     if (rig.alive) this.alive = new Alive(model, veh, rig);
     if (rig.wrecker) { this.wrecker = new Wrecker(model, veh, rig); this.wrecker.update(0, true); }
-    this.dirty = true;
+    // what is new on it, and how that is shown
+    const e = engineOf(rig, gearIds), had = this.shop.key, eng = this.shop.engine(e), tyre = [veh.r.toFixed(3), veh.tread && veh.tread.id, gear.has("beadlock-wheels"), gear.has("portal-axels")].join(), now = performance.now() / 1000, quiet = still();
+    if (fresh) { this.fx = {}; this.roll = null; this.z = this._home() + (had && !quiet && this.at === "lot" ? ROLL_IN : 0); this.shop.back(!!rig.more); this._tone(); }      // the first rig is already there; the next is driven out of the shop
+    else if (quiet) this.fx = {};
+    else { if (tyre !== this.tyre) this.fx.wheels = now; else if (!eng) this.fx.settle = now; if (eng) { this.fx.engine = now; this.fx.part = eng === "part"; } }
+    this.tyre = tyre; this.moved = this.dirty = true;
+  }
+  // Where the rig belongs: out front while one is being picked, on the lift for everything else.
+  _home() { return this.at === "lot" ? this.out || 0 : 0; }
+  _tone() { const n = this.shop.night; this.sun.color.set(n ? "#cfd6ff" : "#fff0d8"); this.sun.intensity = n ? 1.7 : 2.3; }
+  // The rig as it stands: h up on the lift, dy pushed down on its springs, z back from its place in the bay. A wheel stays
+  // on the floor until its spring is fully out, and only then leaves it with the rig, as on a real lift.
+  _pose(h, dy, z) {
+    const v = this.veh, S = this.sat, H = this.hung; if (!v) return; for (let i = 0; i < 9; i++) v.m[i] = S.m[i]; v.p[0] = S.p[0]; v.p[1] = S.p[1] + h - dy; v.p[2] = S.p[2] + z;
+    v.wheels.forEach((w, i) => { const s = S.w[i], g = H.w[i], low = v.p[1] + g.y - H.p[1], y = Math.max(s.y, low), k = clamp((y - s.y) / 0.02, 0, 1); w.cx = s.x; w.cy = y; w.cz = s.z + z; w.px = s.x; w.py = 0; w.pz = s.z + z; w.nx = w.nz = 0; w.ny = 1; w.contact = k < 0.5; w.water = 0; w.roll = -z / v.r; });
+    this.model.sync(HOLD);
   }
   _drop() {
-    this.alive?.dispose(); this.alive = null; this.wrecker?.dispose(); this.wrecker = null;
-    const m = this.model; if (!m) return; this.model = null; this.scene.remove(m.root);
+    this.alive?.dispose(); this.alive = null; this.wrecker?.dispose(); this.wrecker = null; delete this.canvas.dataset.rig;
+    const m = this.model; if (!m) return; this.model = null; this.veh = null; this.scene.remove(m.root); this._letGo(); this.gone = m;
+  }
+  // The last model is let go only once the next one has been drawn: until then its compiled shaders are there to be shared,
+  // and most of them are the same from rig to rig.
+  _letGo() {
+    const m = this.gone; if (!m) return; this.gone = null;
     m.root.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) for (const t of Object.values(o.material)) if (t && t.isTexture && t !== this.env) t.dispose(); });
     m.dispose();
+  }
+  // The part of the bay to have in the picture: its middle, and how far it reaches from there. h: how high the rig is.
+  _focus(h) {
+    const s = this.size, r = s.r || 0.4, g = this._goal, box = (x0, x1, y0, y1, z0, z1, z = this.z) => { g.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2 + z); return [(x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2]; }, at = this.at.replace(/^gear /, ""), w = s.w || [[-0.8, -1.4], [0.8, -1.4], [-0.8, 1.4], [0.8, 1.4]], top = s.y1 + h;
+    switch (at) {
+      case "tires": case "wheel": return box(s.x - 0.5, s.x, Math.max(0, h - 0.15), h + r * 2 + 0.35, w[1][1] - r * 1.5, w[1][1] + r * 2.4);
+      case "lift": return box(-s.x * 0.2, s.x, 0, r * 2 + 0.5, w[1][1] - r * 1.4, w[1][1] + r * 2);
+      case "susp": case "under": return box(-s.x * 0.5, s.x, h - 0.05, h + r * 2 + 0.1, w[1][1] - r, w[1][1] + r * 1.6);
+      case "axle": return box(-s.x * 0.8, s.x * 0.8, h - 0.05, h + r * 2 + 0.1, w[2][1] - r, w[2][1] + r);
+      case "engine": { const e = this.shop.engineAt; return box(e.x - 0.5, e.x + 0.72, 0.62, 1.72, e.z - 0.4, e.z + 0.4, 0); }
+      case "lot": return box(-s.x, s.x, 0, s.y1 + 0.25, s.z0, s.z1, this.out || -ROOM.z);
+      case "front": return box(-s.x, s.x, 0.1, Math.min(top, 1.7), s.z0 - 0.1, s.z0 + 1.1);
+      case "back": return box(-s.x, s.x, 0.15, Math.min(top, 2.0), s.z1 - 1.1, s.z1 + 0.1);
+      case "roof": return box(-s.x, s.x, top - 0.9, top, s.z0 * 0.3, s.z1);
+      case "side": return box(s.x - 0.6, s.x, 0.4, top, s.z0 * 0.7, s.z1 * 0.5);
+      default: return box(-s.x, s.x, 0, top, s.z0, s.z1);
+    }
   }
   _frame(now) {
     if (this.dead) return;
     if (!this.canvas.isConnected) return this.dispose();      // the garage has gone: free the graphics memory
     this.raf = requestAnimationFrame(this._frame);
-    const dt = Math.max(0, Math.min(0.1, (now - this.last) / 1000)); this.last = now; this.idle += dt;
-    if (this.idle > 2.5 && !still()) { this.yaw += dt * 0.12; this.dirty = true; }      // left alone, it turns slowly
-    const w = this.host.clientWidth | 0, h = Math.round(w * 9 / 16);
-    if (w && (w !== this.w || h !== this.h)) { this.w = w; this.h = h; this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); this.renderer.setSize(w, h, false); this.canvas.style.aspectRatio = "16 / 9"; this.dirty = true; }
-    if (this.alive && !still() && Math.cos(this.yaw) < -0.4) this.dirty = true;
-    if (!this.dirty || !w || this.lost || document.hidden) return; this.dirty = false;
-    const c = this.cam, p = this.pitch, d = this.reach;
-    c.position.set(this.look.x + Math.sin(this.yaw) * Math.cos(p) * d, this.look.y + Math.sin(p) * d, this.look.z + Math.cos(this.yaw) * Math.cos(p) * d); c.lookAt(this.look);
-    this.alive?.update(dt, c, still());
-    this.renderer.render(this.scene, c);
+    const dt = clamp((now - this.last) / 1000, 0, 0.1), quiet = still(), t = now / 1000; this.last = now; this.idle += dt; if (document.hidden || this.lost) return;
+    const w = this.host.clientWidth | 0, h = this.host.clientHeight | 0; if (!w || !h) return;
+    if (w !== this.w || h !== this.hgt) { this.w = w; this.hgt = h; this.renderer.setPixelRatio(Math.min(this.cap, window.devicePixelRatio || 1)); this.renderer.setSize(w, h, false); this.dirty = true; }
+    const free = this.clear(), fk = free.join(); if (fk !== this._free) { this._free = fk; this.dirty = true; }
+
+    // between the lot and the lift: only with the arms folded, slowing as it arrives, and it rocks on its springs when it stops
+    // It takes a set time whatever the distance, so picking a rig never means waiting for one.
+    const home = this._home(); if (this.model && this.arm === 0 && Math.abs(home - this.z) > 1e-3) {
+      if (!this.roll || this.roll.b !== home) { const far = Math.abs(home - this.z); this.roll = { a: this.z, b: home, u: 0, T: far <= ROLL_IN + 0.01 ? OUT : 0.8 }; }
+      const q = this.roll; q.u = quiet ? 1 : Math.min(1, q.u + dt / q.T); this.z = q.u === 1 ? home : q.a + (home - q.a) * (1 - (1 - q.u) * (1 - q.u)); if (q.u === 1) { this.roll = null; if (!quiet) this.fx.settle = t; } this.moved = true;
+    }
+    // the lift: its arms swing under the frame before it takes the weight, and out again after it has put it down
+    const s = this.size, want = this.model && Math.abs(this.z) < 1e-3 ? clamp(Math.min(this.spot.up, ROOM.h - 1.05 - s.y1), 0, 2) : 0, go = quiet ? 99 : dt * (this.at === "lot" ? HURRY : 1);
+    if (want > 0.02 && this.arm < 1) { this.arm = Math.min(1, this.arm + go * SWING); this.moved = true; }
+    else if (Math.abs(this.h - want) > 1e-4) { const slow = quiet ? 1 : clamp(Math.min(Math.abs(want - this.h) * 5, 1), 0.12, 1); this.h += clamp(want - this.h, -go * RISE * slow, go * RISE * slow); this.moved = true; }
+    else if (want <= 0.02 && this.arm > 0) { this.arm = Math.max(0, this.arm - go * SWING); this.moved = true; }
+    // what is being fitted
+    const fx = this.fx; let dy = 0;
+    if (fx.settle) { const a = t - fx.settle; if (a > 1.2) fx.settle = 0; else dy = 0.035 * Math.exp(-4 * a) * Math.sin(13 * a) * (this.h > 0.02 ? 0 : 1); this.moved = true; }
+    if (fx.engine) { const a = t - fx.engine, far = fx.part ? 0.16 : 0.75; if (a > 2.4) { fx.engine = 0; this.shop.hang(0, 0); } else this.shop.hang(far * (1 - out3(a / 0.9)), 0.11 * Math.exp(-1.9 * a) * Math.sin(5.2 * a)); this.moved = true; }
+    if (this.moved && this.model) {
+      this.shop.lift(this.h, this.arm); this._pose(this.h, dy, this.z); this.wrecker?.update(0, true);
+      if (fx.wheels) {      // each wheel slides onto its hub from outside, turning, one after another
+        let left = false; this.model.wheels.forEach((q, i) => { const a = clamp((t - fx.wheels - i * GAP) / 0.55, 0, 1), k = 1 - out3(a); if (a < 1) left = true; q.g.position.x += Math.sign(this.sat.w[i].x || 1) * k * 0.75; q.spin.rotation.x += k * 5; }); if (!left) { fx.wheels = 0; } this.dirty = true;
+      }
+    }
+    if (this.moved) { this.renderer.shadowMap.needsUpdate = true; this.dirty = true; this.moved = !!(fx.wheels || fx.settle || fx.engine) || (this._lastMove = !this._lastMove); }
+
+    // the camera: to the bay, all of the part in the free part of the screen; left alone it drifts a little from side to side
+    if ((this.at === "rig" || this.at === "lot") && this.idle > 2.5 && !quiet && !this.lite) { this.sway = (this.sway || 0) + dt; this.dirty = true; } else if (this.sway && this.at !== "rig" && this.at !== "lot") this.sway = 0;
+    if (this.alive && !quiet && Math.cos(this.yaw) < -0.4) this.dirty = true;
+    const [fx0, fy0, fw, fh] = free, half = this._focus(this.h), yaw = this.spot.yaw + this.turn + 0.3 * Math.sin((this.sway || 0) * 0.22), tan = Math.tan(this.cam.fov * PI / 360), asp = fw / fh; let pitch = clamp(this.spot.pitch + this.tilt, -0.35, 1.1);
+    const ease = quiet || !this.set ? 1 : 1 - Math.exp(-dt * 4.2), sy = Math.sin(yaw), cy = Math.cos(yaw), sp = Math.sin(pitch), cp = Math.cos(pitch); let reach = 1.2;
+    for (let i = 0; i < 8; i++) { const x = i & 1 ? half[0] : -half[0], y = i & 2 ? half[1] : -half[1], z = i & 4 ? half[2] : -half[2], side = x * cy - z * sy, along = x * sy + z * cy, rise = y * cp - along * sp, near = along * cp + y * sp; reach = Math.max(reach, near + Math.abs(side) / (tan * asp * 0.94), near + Math.abs(rise) / (tan * 0.9)); }
+    if (this.at === "lot") this._goal.y += Math.max(0, reach * tan * 0.9 - half[1] - half[2] * 0.12) * 0.7;      // height to spare goes over the rig, where the sign is
+    reach *= this.zoom; const lowest = 0.28 - this._goal.y; if (Math.sin(pitch) * reach < lowest) pitch = Math.asin(clamp(lowest / reach, -1, 1));      // never through the floor
+    const d = Math.abs(yaw - this.yaw) + Math.abs(pitch - this.pitch) + Math.abs(reach - this.reach) * 0.2 + this.look.distanceTo(this._goal) * 0.4; if (d > 0.002) this.dirty = true;
+    if (!this.dirty) return;
+    if (this.sway && d < 0.05 && !this.moved && now - (this.drawn || 0) < 30) return;      // the drift is slow: thirty pictures a second do
+    this.drawn = now; this.dirty = false; this.set = true; this.yaw += (yaw - this.yaw) * ease; this.pitch += (pitch - this.pitch) * ease; this.reach += (reach - this.reach) * ease; this.look.lerp(this._goal, ease);
+    const c = this.cam, p = this.pitch, R = this.reach; c.position.set(this.look.x + Math.sin(this.yaw) * Math.cos(p) * R, Math.max(0.2, this.look.y + Math.sin(p) * R), this.look.z + Math.cos(this.yaw) * Math.cos(p) * R); c.lookAt(this.look);
+    c.aspect = asp; c.setViewOffset(fw, fh, -fx0, -fy0, w, h); this.shop.look(c, this.at === "lot" || this.z < -4);
+    if (this.work) { const on = this.at !== "rig" && this.at !== "lot"; this.work.intensity = on ? 7 : 0; if (on) this.work.position.copy(this.look).lerp(c.position, 0.42).setY(Math.max(0.35, this.look.y + (p < 0 ? -0.55 : 0.7))); }
+    this.alive?.update(dt, c, quiet);
+    // the light goes with the rig, so its shadow is sharp wherever it stands
+    this.sun.target.position.z = this.z; this.sun.position.z = this.z - 3.4;
+    this.renderer.render(this.scene, c); if (this.gone && this.model) this._letGo();
   }
+  // The rig is on its way between the lot and the lift, or settling.
+  moving() { return !this.dead && !document.hidden && !!this.model && (Math.abs(this.z - this._home()) > 1e-3 || !!this.fx.settle); }
+  // For the tests: where things are, and what the last picture cost.
+  info() { const r = this.renderer.info; return { at: this.at, z: +this.z.toFixed(2), home: Math.abs(this.z - this._home()) < 0.01, up: +this.h.toFixed(3), arm: +this.arm.toFixed(2), busy: !!(this.fx.wheels || this.fx.settle || this.fx.engine) || this.dirty, calls: r.render.calls, triangles: r.render.triangles, textures: r.memory.textures, geometries: r.memory.geometries, reach: +this.reach.toFixed(2), wheels: this.veh ? this.veh.wheels.map(q => +(q.cy - this.veh.r).toFixed(3)) : null, engine: this.shop.key }; }
   dispose() {
     if (this.dead) return; this.dead = true; cancelAnimationFrame(this.raf);
-    this._drop();
-    this.floor.geometry.dispose(); this.floor.material.dispose(); this.floorTex.dispose(); this.env.dispose();
+    this._drop(); this._letGo(); this.shop.dispose(); this.env.dispose(); this.sun.shadow.map?.dispose();
     this.renderer.dispose(); try { this.renderer.forceContextLoss(); } catch (e) { /* already gone */ }
     this.canvas.remove();
   }

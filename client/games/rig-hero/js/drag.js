@@ -1,3 +1,4 @@
+import { sign } from "./signs.js";
 // The drag strip: two lanes, a start tree and a timed run over an eighth, a quarter or half a mile.
 // A run is timed the way a real strip does it: the reaction time is from the green light to the rig's nose leaving the
 // start line, the elapsed time is from there to the finish line, and the trap speed is the speed across that line.
@@ -55,11 +56,9 @@ export class Drag {
     DRAG_DISTS.forEach(([name, d]) => {
       band(d, 1.1, hw * 2 - 0.5, cm);
       // a board each side of the strip that names the line
-      const t = tex(256, 128, (x, w, h) => { x.fillStyle = "#14110d"; x.fillRect(0, 0, w, h); x.strokeStyle = "#e0a33a"; x.lineWidth = 6; x.strokeRect(5, 5, w - 10, h - 10); x.fillStyle = "#f2efe6"; x.font = "700 64px system-ui, sans-serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(name.replace(" mile", ""), w / 2, h * 0.42); x.font = "700 26px system-ui, sans-serif"; x.fillStyle = "#e0a33a"; x.fillText("MILE", w / 2, h * 0.8); });
-      const bm = mat({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.35, polygonOffset: false, side: THREE.DoubleSide });
-      for (const s of [-1, 1]) {
-        const b = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.2), bm); b.position.copy(this.at(d, s * (hw + 1.6), 2.5)); b.rotation.y = yaw + Math.PI; b.castShadow = true; g.add(b);
-        for (const k of [-1, 1]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.5, 8), post); p.position.copy(this.at(d, s * (hw + 1.6) + k * 1.0, 1.25)); p.castShadow = true; g.add(p); }
+      for (const side of [-1,1]) {
+        const p = this.at(d, side * (hw + 1.6), 2.5);
+        sign(this.w, "drag", p.x, p.y, p.z, yaw + Math.PI, 2.4, 1.2, name.replace(" mile", ""), { sub: "MILE" });
       }
     });
     // the tree: a post between the lanes with three ambers, a green and a red for each side
@@ -99,7 +98,7 @@ export class Drag {
     bar.append(tree); root.append(slip); this._keys();      // the start lights take the distance keys' place while a run is on (the keys are off then anyway)
     // the strip has no trail to follow: its own keys take the progress box's place, and the convoy keys and the orange line go
     root.classList.add("is-drag"); const act = this.g.hud.act || {}; for (const k of ["convoy", "jump", "strap"]) if (act[k]) act[k].classList.add("no-drag");
-    if (this.g.markers && this.g.markers.group) this.g.markers.group.visible = false;
+    if (this.g.markers) this.g.markers.hide();
     this.g.hud.say("Pick a distance and press Start. Leave on the green light.", 7);
   }
   _keys() {

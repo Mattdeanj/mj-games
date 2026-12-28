@@ -17,7 +17,10 @@ const LAMP_DAY = 0.25, LAMP_NIGHT = 3;        // how bright the Trail Lights' le
 function rnd(seed) { let s = seed >>> 0 || 1; return () => { s = Math.imul(s ^ (s >>> 15), 2246822507) ^ Math.imul(s ^ (s >>> 13), 3266489909); s ^= s >>> 16; return (s >>> 0) / 4294967296; }; }
 
 export class Night {
-  constructor(game) { this.g = game; this.on = false; this.lights = null; this._seen = new WeakMap(); }
+  constructor(game) {
+    this.g = game; this.on = false; this.lights = null; this._seen = new WeakMap();
+    game.markers?.signs?.configure(game);
+  }
   get hasKit() { const g = this.g; return g.gear.has("trail-lights") && !g.pod; }
 
   _build() {

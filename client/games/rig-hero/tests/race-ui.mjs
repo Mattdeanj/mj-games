@@ -33,17 +33,17 @@ for (const [view, W, H] of process.env.ONLY === "race" ? [] : [["phone", 393, 85
   const pick = await page.evaluate(() => { const was = window.__rh.save.race.cars[0]; const rig = [...document.querySelectorAll(".card-pick:not(.gear-pick)")].find(c => c.dataset.id !== was.rig && !c.disabled).dataset.id; return { rig, had: was.gear.slice() }; });
   await page.locator('.card-pick:not(.gear-pick)[data-id="' + pick.rig + '"]').tap();
   const card = await page.evaluate(() => { const c = [...document.querySelectorAll(".gear-pick")].find(c => !c.disabled); return c.dataset.id; });
-  await page.locator('.gear-pick[data-id="' + card + '"]').tap();
-  await page.getByText("Done", { exact: true }).first().tap(); await page.waitForSelector(".race-car");
+  await page.getByText("Mods and gear", { exact: true }).tap(); await page.locator('.gear-pick[data-id="' + card + '"]').tap();
+  await page.locator("#menu .key:visible", { hasText: /^Done$/ }).first().tap(); await page.waitForSelector(".race-car");
   a = await save(page);
   assert.equal(a.race.cars[0].rig, pick.rig, view + ": the rival drives the rig picked for it");
   assert.notEqual(a.race.cars[0].gear.includes(card), pick.had.includes(card), view + ": the rival's gear card changed");
   assert.equal(a.rig, mine.rig, view + ": your own rig is untouched"); assert.deepEqual(a.gear, mine.gear, view + ": your own gear is untouched"); assert.deepEqual(a.fit, mine.fit, view + ": your own mods are untouched");
   // the convoy rig's own gear
-  await page.evaluate(() => { const a = window.__rh; a.mode = ""; a.garage(false); });
-  await page.selectOption(".convoy-pick select", { index: 2 }); await page.getByText("Gear and mods", { exact: true }).tap(); await page.waitForSelector(".gear-pick"); await fits(page, view + " convoy rig's garage");
+  await page.evaluate(() => { const a = window.__rh; a.mode = ""; a.garage(false); a.garagePlace("shop"); });
+  await page.selectOption(".convoy-pick select", { index: 2 }); await page.getByText("Gear and mods", { exact: true }).tap(); await page.getByText("Mods and gear", { exact: true }).tap(); await page.waitForSelector(".gear-pick"); await fits(page, view + " convoy rig's garage");
   const before = await save(page); const card2 = await page.evaluate(() => [...document.querySelectorAll(".gear-pick")].find(c => !c.disabled && c.getAttribute("aria-pressed") === "true").dataset.id);      // one it carries: the deck may be full
-  await page.locator('.gear-pick[data-id="' + card2 + '"]').tap(); await page.getByText("Done", { exact: true }).first().tap(); await page.waitForSelector(".convoy-pick");
+  await page.locator('.gear-pick[data-id="' + card2 + '"]').tap(); await page.locator("#menu .key:visible", { hasText: /^Done$/ }).first().tap(); await page.waitForSelector(".convoy-pick");
   a = await save(page);
   assert.ok(a.convoyBuild && a.convoy, view + ": the convoy rig has a setup of its own");
   assert.notEqual(a.convoyBuild.gear.includes(card2), before.gear.includes(card2), view + ": its gear differs from yours by the card changed");

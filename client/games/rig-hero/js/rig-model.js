@@ -14,7 +14,7 @@ const kitIds = new Set(["cybertruck", "ineos-grenadier", "aston-db5", "tesla-roa
 // A model's file is kept after its first download (the last few rigs; the studio probe for good), and the menu asks for
 // the chosen rig's ahead of time (`warmRig`), so picking a trail does not wait for 1 to 3 MB that never change.
 const files = new Map();
-function file(url, keep = 4) {
+function file(url, keep = 8) {
   url = String(url); let p = files.get(url);
   if (p) { files.delete(url); files.set(url, p); return p; }
   p = fetch(url).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); });
@@ -26,9 +26,10 @@ function file(url, keep = 4) {
 const isHero = (rig) => detailedIds.has(rig.id) || kitIds.has(rig.id);
 const rigUrl = (rig) => new URL("../models/" + rig.id + ".glb", import.meta.url);
 export function warmRig(rig) {
-  if (!rig) return;
-  file(rigUrl(rig)).catch(() => {});
+  if (!rig) return Promise.resolve();
+  const got = file(rigUrl(rig)).catch(() => {});
   if (isHero(rig)) { import("../vendor/meshopt_decoder.module.js").catch(() => {}); import("../vendor/RGBELoader.js").catch(() => {}); file(new URL("../models/gamrig.hdr", import.meta.url)).catch(() => {}); }
+  return got;
 }
 
 export async function loadRig(rig) {
@@ -587,7 +588,7 @@ export function buildRig(rig, veh, gear, scene) {
     });
     materials.forEach((m) => m.dispose());
   }
-  return { root, body, sync, paint, dispose, view: detail?.view };
+  return { root, body, wheels, sync, paint, dispose, view: detail?.view };
 }
 const _t = [0, 0, 0],
   _x = new THREE.Vector3(1, 0, 0);

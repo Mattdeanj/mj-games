@@ -17,8 +17,8 @@ try {
   const start = { rig: A.id, gear: ["winch"], gearMine: 1, fit: { [A.id]: { tire: A.tire + 2, lift: 2, susp: "crawl" }, [B.id]: { lift: 1 } } };
   await page.addInitScript(v => { if (!localStorage.getItem("rig-hero-v1")) localStorage.setItem("rig-hero-v1", v); }, JSON.stringify(start));
   await page.goto(s.url + "?hook=1"); await page.waitForFunction(() => window.__rh && window.__rh.save);
-  await page.evaluate(() => window.__rh.garage(false)); await page.waitForSelector(".fit-reset");
-  const live = () => page.waitForFunction(() => { const c = document.querySelector(".rig-live"); return c && !c.hidden; }, null, { timeout: 60000 });
+  await page.evaluate(() => { window.__rh.garage(false); window.__rh.garagePlace("shop"); }); await page.waitForSelector(".fit-reset");
+  const live = () => page.waitForFunction(() => { const c = document.querySelector(".rig-live"); return c && !c.hidden && !!c.dataset.rig; }, null, { timeout: 60000 });
   await live();
   const fit = () => page.evaluate(() => JSON.parse(JSON.stringify(window.__rh.save.fit)));
   const key = page.locator(".fit-reset button");
@@ -46,12 +46,12 @@ try {
   assert.deepEqual(await page.evaluate(() => window.__rh.save.gear.slice()), [], "a gear card alone can be reset");
   await page.reload(); await page.waitForFunction(() => window.__rh && window.__rh.save);
   assert.deepEqual(await fit(), { [B.id]: { lift: 1 } }, "and it is kept over a reload"); assert.deepEqual(await page.evaluate(() => window.__rh.save.gear.slice()), []);
-  if (SHOT) { await page.evaluate(() => window.__rh.garage(false)); await live(); await page.locator(".fit-reset").scrollIntoViewIfNeeded(); await page.screenshot({ path: SHOT + "/reset-done.png" }); }
+  if (SHOT) { await page.evaluate(() => { window.__rh.garage(false); window.__rh.garagePlace("shop"); }); await live(); await page.locator(".fit-reset").scrollIntoViewIfNeeded(); await page.screenshot({ path: SHOT + "/reset-done.png" }); }
   // ---- changing rig: everything on screen changes in the same tap
-  await page.evaluate(() => window.__rh.garage(false)); await page.waitForSelector(".fit-reset"); await live();
+  await page.evaluate(() => { window.__rh.garage(false); window.__rh.garagePlace("shop"); }); await page.waitForSelector(".fit-reset"); await live();
   const seen = (id) => page.evaluate((id) => { document.querySelector('.rig-grid .card-pick[data-id="' + id + '"]').click();
     const c = document.querySelector(".rig-live"), a = window.__rh;
-    return { modelHidden: c.hidden, label: c.getAttribute("aria-label"), print: document.querySelector(".rig-pic img").getAttribute("src"), name: document.querySelector(".rig-detail h3").textContent,
+    return { modelHidden: !c.dataset.rig, label: c.getAttribute("aria-label"), print: document.querySelector(".rig-pic img").getAttribute("src"), name: document.querySelector(".rig-detail h3").textContent,
       reset: document.querySelector(".fit-reset span").textContent, lift: document.querySelectorAll(".fit-row")[1].querySelector('[aria-checked="true"] b').textContent,
       fitted: [...document.querySelectorAll(".gear-pick.fitted")].map(x => x.dataset.id), rig: a.save.rig }; }, id);
   let o = await seen(B.id);
@@ -59,7 +59,7 @@ try {
   assert.equal(o.modelHidden, true, "the old rig's model is gone in the same tap"); assert.ok(o.print.includes(B.id), "and the new rig's print shows: " + o.print);
   assert.equal(o.reset, "1 mod on this rig", "the mods are the new rig's"); assert.equal(o.lift, "+1\u2033");
   await live(); assert.equal(await page.locator(".rig-live").getAttribute("aria-label"), B.name + " as built", "then its model comes in");
-  if (C) { await page.evaluate(() => { const m = document.querySelector(".more-rigs"); if (m && m.getAttribute("aria-expanded") === "false") m.click(); });
+  if (C) { await page.evaluate(() => { document.querySelector(".more-rigs").click(); });
     o = await seen(C.id); assert.deepEqual(o.fitted.sort(), C.comes.slice().sort(), "the gear cards show what the new rig comes with, at once");
     o = await seen(A.id); assert.deepEqual(o.fitted, [], "and stop showing it when it is left"); }
   // the numbers: a rig as it left the factory reads as stock, gear it comes with included, and only what is added shows
@@ -78,7 +78,7 @@ try {
   await live(); await page.waitForTimeout(1500);
   assert.equal(await page.locator(".rig-live").getAttribute("aria-label"), A.name + " as built"); assert.equal(await page.locator(".rig-detail h3").textContent(), A.name);
   // a mod on the same rig keeps the model in view while the new one is built (no flash of the print)
-  assert.equal(await page.evaluate(() => { document.querySelectorAll(".fit-row")[1].querySelectorAll(".fit-key")[1].click(); return document.querySelector(".rig-live").hidden; }), false, "a mod does not blank the picture");
+  assert.equal(await page.evaluate(() => { document.querySelectorAll(".fit-row")[1].querySelectorAll(".fit-key")[1].click(); return !document.querySelector(".rig-live").dataset.rig; }), false, "a mod does not blank the picture");
   assert.deepEqual(errs, [], "no page errors"); await ctx.close();
   console.log("Garage reset check passed.");
 } finally { await browser.close(); s.close && s.close(); }

@@ -1,3 +1,4 @@
+import { sign } from "./signs.js";
 // A hill climb road on race day (Pikes Peak, trail k7): what the organisers put out and who turns up.
 // Where things stand comes from meta.paved.raceday (tools/rig-hero/pikes-peak.py says what is the map's, what is the
 // organisers' and what is a rule); how they look is here.
@@ -128,7 +129,7 @@ class Buf {
 export class RaceDay {
   constructor(scene, world, quality) {
     this.world = world; this.low = quality === "low"; const P = this.P = world.meta.paved, D = this.D = P.raceday;
-    this.group = new THREE.Group(); scene.add(this.group); this.sites = []; this.t = 0; this.geos = []; this.texs = [];
+    this.group = new THREE.Group(); scene.add(this.group); this.sites = []; this.t = 0; this.geos = []; this.texs = []; this.banners = [];
     const T = (...a) => { const t = tex(...a); this.texs.push(t); return t; };
     // --- pictures
     const people = T(192 * PEOPLE, 384, (x, R) => { const kinds = ["stand", "stand", "cheer", "wave", "photo", "stand", "cheer", "stand", "wave", "stand", "photo", "sit", "sit", "yellow", "green", "chequer"]; kinds.forEach((k, i) => person(x, i * 96, R, k)); }, { seed: 91 });
@@ -178,6 +179,10 @@ export class RaceDay {
     (D.lots || []).forEach((p, k) => { let cx = 0, cz = 0; for (const q of p) { cx += q[0]; cz += q[1]; } cx /= p.length; cz /= p.length; this.sites.push({ x: cx, z: cz, r: 40, build: () => this._lot(p, k) }); });
     { let h = null; for (const it of P.side || []) { let cx = 0, cz = 0; for (const q of it.p) { cx += q[0]; cz += q[1]; } cx /= it.p.length; cz /= it.p.length; const e = world.pathAt(world.length - 2, {}), d = Math.hypot(cx - e.x, cz - e.z); if (d < 250 && (!h || it.p.length > h.it.p.length)) h = { it, cx, cz }; }
       if (h) { const e = world.pathAt(world.length - 2, {}); this.sites.push({ x: (e.x + h.cx) / 2, z: (e.z + h.cz) / 2, r: 80, build: () => this._summit(h) }); } }
+    // Register once. The spectator chunks below can be unloaded and rebuilt.
+    for (const m of D.miles || []) this._plate(this._at(m.s, hw + 2.1), "MILE", String(m.n));
+    this._arch(this.start + 3, "PIKES PEAK HILL CLIMB", "START  ·  9,390 FT  ·  12.42 MILES  ·  156 TURNS", "#12357a", false);
+    this._arch(this.finish, "FINISH", "PIKES PEAK SUMMIT  ·  14,115 FT", "#101012", true);
     this._cogSites();
   }
 
@@ -215,30 +220,19 @@ export class RaceDay {
   }
   // a truss arch over the road at `s` with a banner hung in it
   _arch(s, top, sub, colour, chequered) {
-    const w = this.world, o = w.pathAt(s, {}), half = this.hw + 2.4, y = this._roadY(s), H = 6.4, B = new Buf(), nx = -o.hz, nz = o.hx;
-    for (const sd of [-1, 1]) { const x = o.x + nx * half * sd, z = o.z + nz * half * sd, g = Math.min(y, w.height(x, z)); B.box(x, g - 0.6, z, o.hx, o.hz, 0.62, 0.62, y + H - g + 0.6, [1, 1, 1], 1, Math.round((y + H - g + 0.6) / 0.62)); }
-    B.box(o.x, y + H - 0.62, o.z, nx, nz, half * 2 + 0.62, 0.62, 0.62, [1, 1, 1], Math.round((half * 2 + 0.62) / 0.62), 1);
-    this._add(B.mesh(this.mats.truss));
-    const t = tex(1024, 160, x => {
-      x.fillStyle = colour; x.fillRect(0, 0, 1024, 160);
-      if (chequered) for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { x.fillStyle = (i + j) % 2 ? "#101012" : "#f3f3ef"; x.fillRect(i * 20, j * 20, 20, 20); x.fillRect(864 + i * 20, j * 20, 20, 20); }
-      x.fillStyle = "#fff"; x.textAlign = "center"; x.textBaseline = "middle"; x.font = "900 86px system-ui, sans-serif"; x.fillText(top, 512, 62); x.font = "700 40px system-ui, sans-serif"; x.fillStyle = "#ffd98a"; x.fillText(sub, 512, 128);
-    }); this.texs.push(t);
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(half * 2 - 0.7, 1.45), new THREE.MeshBasicMaterial({ map: t })); this.geos.push(m.geometry); (this.banners || (this.banners = [])).push(m.material);
-    for (const back of [0, 1]) { const b = back ? m.clone() : m; b.position.set(o.x - o.hx * 0.02 * (back ? -1 : 1), y + H - 1.42, o.z - o.hz * 0.02 * (back ? -1 : 1)); b.rotation.y = Math.atan2(-o.hx, -o.hz) + back * Math.PI; this.group.add(b); }      // it reads the right way round from both sides
-    return o;
+    const o = this.world.pathAt(s, {}), span = this.hw + 2.4;
+    sign(this.world, "banner", o.x, this._roadY(s) + 4.98, o.z, Math.atan2(-o.hx, -o.hz), span * 2 - .7, 1.45, top, { sub, bg: colour, check: chequered, span });
   }
   // a band painted across the road at `s`
   _line(s, draw) {
     const o = this.world.pathAt(s, {}), t = tex(256, 32, draw); this.texs.push(t);
     const m = new THREE.Mesh(new THREE.PlaneGeometry(this.hw * 2, 0.9).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: t, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -7 }));
-    m.position.set(o.x, this._roadY(s) + 0.085, o.z); m.rotation.y = Math.atan2(o.hx, o.hz); m.receiveShadow = true; this.group.add(m); this.geos.push(m.geometry); (this.banners || (this.banners = [])).push(m.material);
+    m.position.set(o.x, this._roadY(s) + 0.085, o.z); m.rotation.y = Math.atan2(o.hx, o.hz); m.receiveShadow = true; this.group.add(m); this.geos.push(m.geometry); this.banners.push(m.material);
   }
 
   // --- the start: arch, painted line, timing beams, the starter, and the big screen beside the pits
   _startLine() {
     const w = this.world, s = this.start, hw = this.hw, B = new Buf();
-    this._arch(s + 3, "PIKES PEAK HILL CLIMB", "START  ·  9,390 FT  ·  12.42 MILES  ·  156 TURNS", "#12357a", false);
     this._line(s, x => { x.fillStyle = "#f2f2ee"; x.fillRect(0, 0, 256, 32); });
     for (const sd of [-1, 1]) { const p = this._at(s, sd * (hw + 0.7)); B.box(p.x, p.y, p.z, p.hx, p.hz, 0.05, 0.05, 0.7, [0.1, 0.1, 0.11]); B.box(p.x, p.y + 0.7, p.z, p.hx, p.hz, 0.16, 0.12, 0.14, [0.85, 0.7, 0.1]); }
     const st = this._at(s + 1.5, hw + 1.3); this._people([[st.x, st.y, st.z, 14, 1.02]]);
@@ -271,7 +265,6 @@ export class RaceDay {
   }
   _finishLine() {
     const s = this.finish, hw = this.hw, B = new Buf();
-    this._arch(s, "FINISH", "PIKES PEAK SUMMIT  ·  14,115 FT", "#101012", true);
     this._line(s, x => { for (let i = 0; i < 16; i++) for (let j = 0; j < 2; j++) { x.fillStyle = (i + j) % 2 ? "#111" : "#f2f2ee"; x.fillRect(i * 16, j * 16, 16, 16); } });
     const f = this._at(s - 2, -(hw + 1.4)); this._people([[f.x, f.y, f.z, 15, 1.02]]);
     // the timing tent beside the line, and two officials at it
@@ -335,14 +328,11 @@ export class RaceDay {
       for (const e of [-1.6, 1.7]) { const c = this._at(sc.s + e, sd * (hw + 1.5)); this._cone(solid, c.x, c.y, c.z); }
     }
     // the map's mile markers: a green plate on a post, on the right
-    for (const m of D.miles || []) { if (m.s < a || m.s >= b) continue; const q = this._at(m.s, hw + 2.1); solid.box(q.x, q.y - 0.3, q.z, q.hx, q.hz, 0.07, 0.07, 2.2, [0.45, 0.47, 0.48]); this._plate(q, "MILE", String(m.n)); }
     this._add(solid.mesh(this.mats.solid)); this._add(straw.mesh(this.mats.straw)); this._add(fence.mesh(this.mats.fence, false)); this._people(people); this._cars(cars);
   }
   _cone(B, x, y, z) { const r = 0.17, c = [0.95, 0.38, 0.05], p = [x, y + 0.66, z]; B.box(x, y - 0.02, z, 1, 0, 0.42, 0.42, 0.05, [0.9, 0.34, 0.05]); for (let k = 0; k < 4; k++) { const a0 = k * Math.PI / 2 + 0.785, a1 = a0 + Math.PI / 2; B.tri([x + Math.cos(a0) * r, y + 0.03, z + Math.sin(a0) * r], [x + Math.cos(a1) * r, y + 0.03, z + Math.sin(a1) * r], p, k % 2 ? c : [0.85, 0.32, 0.04]); } }
   _plate(q, top, big) {
-    const t = tex(128, 160, x => { x.fillStyle = "#0d6b3a"; x.fillRect(0, 0, 128, 160); x.strokeStyle = "#fff"; x.lineWidth = 6; x.strokeRect(7, 7, 114, 146); x.fillStyle = "#fff"; x.textAlign = "center"; x.textBaseline = "middle"; x.font = "800 34px system-ui, sans-serif"; x.fillText(top, 64, 46); x.font = "900 76px system-ui, sans-serif"; x.fillText(big, 64, 108); }); this.texs.push(t);
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.62), new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide })); this.geos.push(m.geometry); (this.banners || (this.banners = [])).push(m.material);
-    m.position.set(q.x - q.hx * 0.05, q.y + 1.6, q.z - q.hz * 0.05); m.rotation.y = Math.atan2(-q.hx, -q.hz); this.group.add(m);
+    sign(this.world, "mile", q.x - q.hx * .05, q.y + 1.6, q.z - q.hz * .05, Math.atan2(-q.hx, -q.hz), .5, .62, top, { sub: big });
   }
 
   // --- a mapped building: the summit house is low, stone and glass under a flat roof; lower down, a log lodge under a green roof

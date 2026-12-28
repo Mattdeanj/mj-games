@@ -98,6 +98,7 @@ node client/games/rig-hero/tests/split-online.mjs    # two computers, a split sc
 node client/games/rig-hero/tests/voice.mjs           # voice chat: three friends, one of them only reachable through the server, then a split screen ("Voice chat check passed."; PART=friends and PART=split side by side)
 node client/games/rig-hero/tests/split-perf.mjs t34 1440x760   # what split screen costs a frame against one driver (Q=low, medium or high)
 node client/games/rig-hero/tests/garage-reset.mjs    # the Garage's Reset to factory key, and a rig change redraws everything at once ("Garage reset check passed.")
+node client/games/rig-hero/tests/workshop.mjs        # the lot and the shop on a phone both ways up, an iPad and a laptop, and with no WebGL ("Workshop check passed."; VIEW=phone, side, ipad or laptop runs one, SHOT=dir keeps pictures)
 ```
 `?hook=1` exposes `window.__rh` (the app, and `game` while driving).
 
@@ -1308,7 +1309,8 @@ file, in the form `bake.py` writes a surveyed trail, and adds its line to `data/
 ## The garage's "More" list
 
 Owner's rule (2026-12-24): every vehicle added to the game other than the Grenadier (film cars, track cars) sits under a
-"More" key at the end of the rig list, "so it doesn't take from the off roading experience". `MORE` in `js/rigs.js`.
+"More" key at the end of the rig list, "so it doesn't take from the off roading experience". `MORE` in `js/rigs.js`. On the lot, More is the last filter key, and it
+swaps the lot for the back lot at night (`Workshop.back`).
 
 ## Road manners (`js/physics.js`, 2026-12-24)
 
@@ -1743,10 +1745,73 @@ with no other plumbing. They take no gear slot. A save that had the old card get
 - The stats take the maker's published angles for a build at stock height and size, and add or subtract what the model
   works out for anything else.
 
-`js/garage-view.js` is the garage picture: a second small WebGL view of the real model (`loadRig` + `buildRig` on a
-`Vehicle` settled on a flat floor) in a studio, rebuilt whenever rig, gear, tyres or lift change. It is sticky at the top
-of the garage so the change is seen while the scales and cards scroll under it; drag turns it, it turns slowly when left
-alone (not with reduced motion), and it frees its context when the garage closes. With no WebGL the print stays.
+The picture behind all this is the workshop, next.
+
+## The garage is a workshop with a lot out front (2026-12-27)
+
+The owner: "I'd like the garage to look more like a garage, like in the mod menu the background will be your rig in the
+garage getting fitted", and the page where you pick a rig is the lot of the same shop.
+
+- **Two places, one scene.** `App.garage()` lays out both and `App.garagePlace("lot" | "shop")` moves between them. The lot
+  is where a rig is picked: name, three figures, the star, "Mods and gear", the onward key, filter keys and a row of picture
+  cards. The shop is the mods sheet with a strip of bays (Stats, Tires, Suspension, Engine, Gear); scrolling the sheet moves
+  the strip and the camera, and a tap on the strip scrolls the sheet.
+- **Order of the cards**: starred rigs (`save.fav`), then the last four driven (`save.recent`, set in `drive()`), then the
+  list. Crawlers, SUVs and Trucks come from `CRAWLERS` and `KIND` in `js/app.js`; they are a grouping of mine.
+- `js/workshop.js` (`Workshop`) builds the room, lift, engine hoist, props, lot and back lot in code, with canvas textures
+  and nothing to download. Shapes are merged per finish (`Kit`). It owns `lift(h, arm)`, `fitRig`, `engine(e)`, `hang` and
+  `look(cam)`, which hides whichever wall stands between the camera and the bay. The rig's nose points down -Z, at the lot.
+- `js/garage-view.js` (`GarageView`) puts the rig in it. `BAYS` holds each camera and lift height. The rig rolls between lot
+  and lift, its wheels hang as the lift takes it (both poses come from `Vehicle`), new tyres slide on one at a time, the
+  engine on the hoist follows the rig's layout and upgrades, and a gear card turns the camera to where that gear sits. The
+  picture is framed into whatever the panels leave free. Drag turns, pinch or wheel zooms.
+- **A picked rig arrives at once.** The roll out takes half a second whatever the distance, and the lift comes down three
+  times as fast when the rig is wanted out front. While a player looks, the rigs whose cards are in view are made ready one at
+  a time (`ahead` in `App.garage`): the model file, and the ramp test behind the numbers. Not with the browser's data saver on.
+  The last model is let go only once the next is drawn, so their shared shaders are not compiled again.
+- Hoods do not open: the rigs are finished models with no engine inside, so the engine hangs beside the rig instead.
+- **Cost**: roughly 95 to 175 draw calls and 185,000 to 265,000 triangles with the rig. Shadows are redrawn only while
+  something moves. Low uses pixel ratio 1, a 512 shadow map, no work light and no idle drift. Reduced motion skips the moves.
+  With no WebGL the print stays (`shop-still`). The context is freed when the garage closes.
+- Check: `node client/games/rig-hero/tests/workshop.mjs`. Not seen on a real phone or iPad.
+
+## The workshop, detailed
+
+The existing lift, sling and wall groups carry their new hardware. The nine engine layouts use
+bank-local castings, gaskets, rails, ignition leads, accessory drives and induction hardware.
+Stage changes affect exhaust finish, inlet size and braided plumbing. The EV has a finned inverter,
+shaft bearings and cable glands. Low keeps the simpler geometry.
+
+The slab has tracks from the front door, spills, worn stripes, a grate and baked pools under the tubes.
+Mortar and aggregate catch light through procedural normals above Low. The street face has folded ribs,
+drainage and service hardware. The gravel yard leads to layered sandstone and scrub. More switches
+the yard to a cooler map with tripod lamps, a container and stars. No new lights, external assets or
+camera changes. No mechanic. A future figure could wipe a cloth between their hands at the bench,
+with a still pose for reduced motion.
+
+**Finishing pass (2026-12-27).** Turbo pipes on the straight and flat engines run across the front of the head to the intake
+(they looped high over the engine). Stars are points (`Workshop._stars`): painted on the sky they came out as dashes. The sky is
+painted at 2048 above Low, so the far buttes have clean edges. `look()` hides the evening when the camera sees in over the
+walls. The numbers behind the lot's cards are worked out in small pieces (`statsAhead`), not while a rig is rolling.
+
+Drawn cost, whole picture with the Wrangler, software Chromium, against 9b256369 (the first version of the shop):
+
+| View | Medium before | Medium now | Low before | Low now |
+| --- | --- | --- | --- | --- |
+| Lot | 161 draws, 266,031 triangles | 163, 316,083 | 161, 263,151 | 161, 263,151 |
+| Back lot | 164, 271,871 | 168, 322,635 | 164, 268,991 | 165, 268,991 |
+| Stats | 152, 266,013 | 154, 316,065 | 152, 263,133 | 152, 263,133 |
+| Engine | 148, 265,717 | 150, 315,769 | 148, 262,837 | 148, 262,837 |
+
+So 2 to 4 more draws and about 50,000 more triangles, inside the limits of 25 and 70,000; the biggest engine with its chain was
+measured at 21,528. Building the room, 11 runs each, alternating: median 73 ms before and 88 ms now, on Low 59 and 36.
+108 engine swaps and a closed garage left no geometry or texture behind.
+
+Looked at: Bronco, Humvee, Jimny and Grave Digger on the lot and in every tab, on a 393x852 phone, a phone on its side, an iPad
+and a laptop; all nine engine layouts, one and two turbos, blower and carburettor, stages 0 and 3. On the unhurried machine
+all nine garage tests pass on both the starting branch and this one, with no timeouts: the ones met earlier came from a
+loaded machine. On small rigs the top of the sign is cut off on some screens, because the camera frames the rig. No real
+phone, iPad or controller has been tried. No mechanic: left out on purpose.
 
 ## Circuits: banking and kerbs
 
@@ -4466,3 +4531,60 @@ Paved roads were measured too (all at once, against building): no clear gain, so
 
 Checks: `tests/keys.mjs` (new part), mechanics, thumb, gamepad, coach-ui, kid, fly, release, split, drive, syntax, types. The driver is made
 up: nobody has tried real keys.
+## Signs, rebuilt
+
+Every sign used to be a flat, unlit rectangle with a post through its middle. They are now built things, made by one
+kit, `js/signs.js` (ChatGPT's work on `codex/signs-detail`, finished and checked here, 2026-12-27 and 28).
+
+- **How to put one up**: `sign(world, kind, x, y, z, yaw, w, h, text, options)`, with the centre of the face and the way
+  it looks. Kinds: `arch`, `endArch`, `obstacle`, `land` (brown landmark sign), `banner` (printed, with a gantry unless
+  `mounted`), `mile`, `grade`, `drag`, `park`, `map`, `fee`, and the road plates `triangle`, `bend`, `chevron`, `oneway`,
+  `parking`. It returns a function that takes the sign down (the race finish uses it). `Markers` in `js/scenery.js` owns
+  the kit (`markers.signs`) and frees everything in it when the place is left.
+- **What is drawn**: thick boards with their own edges, plain backs, posts behind the face, bolts, straps, collars and
+  stones at the foot. Wood comes from `world.meta.biome`: red dusty timber in the desert, dark mossy wood in the
+  forest, silvered wood in the mountains. Each sign leans, chips and weathers by its position, so it is the same on every
+  visit. Rain darkens the wood; settled snow lies on the top edge and on an arch's beam. Banners are printed on both sides.
+- **One print sheet per place** (2048 wide, 1024 on Low, only as tall as its signs need), with a relief sheet at half that
+  size on Medium and High. Lettering is the bundled Barlow Condensed 700 and Barlow 600; both cover every letter in use,
+  the Romanian and French ones too. Names are never cut: a long one goes on two lines.
+- **Night**: signs are lit by the lamps like anything else, and metal plates also throw the headlight beam back
+  (`finish`). They are no longer part of the flat 30% dimming in `js/night.js`.
+- **Cost**: one mesh per kilometre of country. A sign shows its full shape to 80 m, a plain board and post beyond, and
+  nothing past 800 m (180 m for road plates). Trail signs are 400 to 576 triangles, 412 to 588 with snow on them, arches
+  and gantries 644 to 1,056.
+- **No trail, no arches**: the Playground, the drag strip and the arena call `markers.hide()`, which takes the trail's own
+  signs down and leaves the ones the place puts up.
+- **New signs** that were not there before: bend warnings and chevrons on `k6`, bend arrows on `k7` (`bends`), and in
+  `k20` and `k21` a brown sign for each sight of the tour, one-way arrows and no-parking plates (`streetSigns`). They are
+  looks only, nothing hits them. The city data has no street names, so there are no street name signs.
+
+Put right after the first version: trail arches standing across the Playground, the drag strip and the arena; two
+blank bend signs on Pikes Peak (a true 180 has no turn in its headings, so the way it goes now comes from where the far leg
+lies); Transfăgărășan bend signs hidden behind the parapet; bolts on the first and last letters of the arches; ratings of 6
+and 7 on the Playground shown as 5; banners blank from behind; and the time it took to draw the sheet.
+
+### Measured against main
+
+Headless Chrome, `tests/perf.mjs`, 393x852 at 3x. Software drawing, so compare the columns and not the milliseconds.
+
+| Place | Draw calls | Triangles | Draw, median ms |
+| --- | --- | --- | --- |
+| t3 Medium | 313 to 308 | 1,345,034 to 1,346,166 | 805 to 806 |
+| t8 Medium | 420 to 412 | 2,361,294 to 2,362,430 | 1,424 to 1,425 |
+| k7 Medium | 349 to 347 | 1,519,531 to 1,521,579 | 1,169 to 1,182 |
+| p1 Medium | 282 to 273 | 1,063,415 to 1,067,593 | 1,310 to 1,316 |
+| t3 Low | 134 to 130 | 407,923 to 407,879 | 86 to 86 |
+
+Opening a place, median of five from page open to driving: t8 Medium 6.2 to 6.5 s, k20 Medium 7.4 to 7.9 s, t3 Low 3.7 to
+3.7 s. Making the signs themselves takes 45 ms on t8 and 18 ms on t3 Low (it was 210 ms on t8 before the grain was cut from
+one sheet).
+
+`tests/signs.mjs` builds the signs of all 34 places: positions as before, whole names inside their margins, nothing in front
+of a face, triangle limits, bend signs that point the right way and stand above the road, everything freed on leaving.
+`tests/night.mjs` reads the drawn pixels of a sign by day, in the dark and in the beam. Night, Playground, arena, town,
+race, pace and hud-overlap pass on both main and this. The hud-overlap failures reported from ChatGPT's workspace did
+not happen here on either.
+
+Not checked: a real iPhone or iPad. How it runs, how bright the plates look on a phone screen at night and whether the
+smallest lettering reads outdoors have only been seen in headless Chrome.
