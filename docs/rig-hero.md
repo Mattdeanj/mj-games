@@ -701,7 +701,7 @@ The owner wants no breaks or damage, so no card may depend on something failing.
 - Winch snatch block (`winch.double`, the "2x line" key): twice the pull limit, half the reel speed.
 - Roll Cage: on its side or roof the rig keeps rolling until it is back on its tyres, every time (`rollDir` in `physics.js`).
 - Skid Plates: lower belly friction on rock.
-- Spare Tire, Zip Ties, Rooftop Tent and Gas Cans are greyed out in the picker (`off` in `GEAR`) until they get a job.
+- Spare Tire, Rooftop Tent and Gas Cans are greyed out in the picker (`off` in `GEAR`) until they get a job.
 
 ## Retry, and what lockers cost
 
@@ -1328,8 +1328,8 @@ The fourth entry under Tracks is not a real place: a stadium floor, 124 by 80 m 
 
 ## The demolition derby (`js/derby-core.js`, `js/derby.js`, `js/wreck.js`; owner, 2026-12-28: "its own gaming mode ... any body parts that can fall off, tires that can pop, systems that can become disabled ... vehicles with weapons to actually do damage ... some vehicles are more armored than others")
 
-Its own mode on the home screen: 1 to 5 computer rigs in a pit 76 by 50 m, last one running wins. Damage exists only here:
-`game.derby` and `game.strike` are not there in any other mode, and no trail, race or arena code asks for them.
+Its own mode on the home screen: 1 to 5 computer rigs in a pit 76 by 50 m, last one running wins. It has damage always; everywhere else
+it is a switch (next section). `game.derby` is not there in any other mode.
 
 - **The rules** are in `derby-core.js` and draw nothing, so Node can play whole heats. `Damage` is one rig's state: five sides, engine,
   gearbox, radiator, steering, weapons, four wheels (over half gone the tire is flat, at nothing the wheel is off) and ten panels. A hit is worth
@@ -1360,6 +1360,28 @@ Its own mode on the home screen: 1 to 5 computer rigs in a pit 76 by 50 m, last 
   (three browsers, the real room code, 0.1 s of delay), the `derby` scene of `tests/hud-overlap.mjs`. After a change to `js/contact.js` run all of them: the derby uses `touch` and `HIT`.
 - **Not done.** Heats last 2 to 5 minutes. The balance was set by computer drivers against each other,
   not by a person. The cuts leave a faint seam on flat dark bodies (Tumbler, Cybertruck). Nothing was timed on a real phone, iPad or laptop, or played over a real network.
+
+## Damage anywhere, and trail repair (`js/harm.js`, `js/damage-ui.js`; owner, 2026-12-28: "a selectable option anywhere in the game that is normally off", "when you hold trail repair, let's have me get out of the car and fix whatever's broken")
+
+The derby's damage as a switch: Damage in Settings and in the pause menu, off until it is turned on. The rules (`Damage`) and the metal (`Wreck`)
+are the derby's own. With it off nothing in the physics changes, so grades, races and times are as before.
+
+- **What hurts** (`Hurt`, which the physics calls): walls, trees and rails (`solid`), other rigs (`met`, `fell`), a rock under the floor (`under`), a side or a bumper
+  on the ground (`ground`), landings (`land`), water in the engine (`water`), and rounds, rockets, mines, shells and hub cutters. The numbers are at the top of the file.
+  They are set so that creeping over obstacles, a scrape or an ordinary jump breaks nothing: computer drivers ran 3 km of six trails and roads with only scuffs.
+- **Repair.** Stop and hold Repair (8 on a keyboard; from a controller's rig wheel one press starts it, gas or brake ends it). `jobsOf` lists what is broken, the worst first:
+  engine, radiator, gearbox, lost wheels, then steering, tires, weapons, body panels, bodywork. Each is fixed as it is worked on, so letting go halfway leaves
+  the rest broken. It says what is being fixed, and when the rig can be driven (`drives`). A wreck takes about 25 s, under 10 to be drivable; Zip Ties halve it.
+- **The figure** that gets out is `js/mechanic.js`, which reads `game.harm.fix`. Both walk the same line round the rig (`walk` here, `wayRound` there).
+- **Like new at once:** Back to trail, Retry, a skip, a regroup, a change of rig, the Playground's reset. Flip upright in the arena is not a repair.
+- **Computer rigs** (the convoy rig, race rivals) break too, and patch themselves up after `PATCH` = 15 s dead. Kid controls: nothing breaks.
+- **Friends and split screens** (`HarmLink`): each game says what its own rig has been through, with the derby's records under a leg number of their own (-7) in
+  `rig:pit`. Whoever arrives later is told everything so far. Each driver's own switch says whether they can be hurt; on a split screen it is one switch. Friends
+  see the damage and the repair happen, but not the figure.
+- **Checks.** `tests/harm.mjs` (rules and repair, no browser), `tests/harm-ui.mjs` (`ONLY=switch|repair|others|weapons`), `tests/harm-online.mjs`, `tests/harm-split.mjs`, and the
+  `damage` scenes of `tests/hud-overlap.mjs`.
+- **Not done.** The thresholds were set by computer drivers and arithmetic, not by a person. Taking the body apart the first time something bends costs one long frame,
+  not timed on a real device.
 
 ## The Playground (`js/playground.js`, trail `p1`; owner's ask, 2026-12-24)
 
