@@ -1231,20 +1231,27 @@ export class Game {
       const want = this.jobs && this.jobs.behind() ? 1 : 0, tow = this.tow = snap ? want : (this.tow || 0) + (want - (this.tow || 0)) * Math.min(1, dt * 2);
       const far = this.cam !== 0, dist = (V.dist + v.L * 0.35 + (this.rig.back || 0) + (portrait ? 1.8 : 0)) * z + tow * (far ? 4 : 8), pitch = V.pitch + (far ? 0 : tow * 0.2) + this.camPitch;
       tx = p[0] - Math.sin(yaw) * dist * Math.cos(pitch); tz = p[2] + Math.cos(yaw) * dist * Math.cos(pitch); ty = p[1] + 0.9 + dist * Math.sin(pitch);
+      // in the derby's small pit the camera stays inside the wall: it comes in and keeps its height, never into the seats. (Before the ground is
+      // looked at: that goes up past the wall, and with a rig backed up to it the view was thrown 10 m up, looking down at the bonnet.)
+      const wx = tx, wy = ty, wz = tz, tight = S && S.armed; let near = 1;
+      if (this.derby) { let u = 1; while (u > 0.25 && this.derby.out(p[0] + (tx - p[0]) * u, p[2] + (tz - p[2]) * u) > -0.4) u -= 0.02; if (u < 1) { near = u; ty += (1 - u) * dist * 0.2; tx = p[0] + (tx - p[0]) * u; tz = p[2] + (tz - p[2]) * u; } }
       // keep the ground from getting between the camera and the rig
       let lift = 0;
       for (let k = 1; k <= 6; k++) { const u = k / 6, x = p[0] + (tx - p[0]) * u, z = p[2] + (tz - p[2]) * u, y = p[1] + 0.9 + (ty - p[1] - 0.9) * u; lift = Math.max(lift, (w.height(x, z) + 0.7 - y) / u); }
       ty += Math.min(lift, 14);
       // in a city, keep walls from getting between them too: the camera comes in to the near side of the wall
-      if (this.city) { const u = this.city.sight(p[0], p[2], tx, tz, ty); if (u < 1) { tx = p[0] + (tx - p[0]) * u; tz = p[2] + (tz - p[2]) * u; ty = p[1] + 0.9 + (ty - p[1] - 0.9) * Math.max(u, 0.6); } }
-      // in the derby's small pit the camera stays inside the wall: it comes in and keeps its height, never into the seats
-      if (this.derby) { let u = 1; while (u > 0.25 && this.derby.out(p[0] + (tx - p[0]) * u, p[2] + (tz - p[2]) * u) > -0.4) u -= 0.05; if (u < 1) { ty += (1 - u) * dist * 0.2; tx = p[0] + (tx - p[0]) * u; tz = p[2] + (tz - p[2]) * u; } }
+      if (this.city) { const u = this.city.sight(p[0], p[2], tx, tz, ty); if (u < 1) { near *= u; tx = p[0] + (tx - p[0]) * u; tz = p[2] + (tz - p[2]) * u; ty = p[1] + 0.9 + (ty - p[1] - 0.9) * Math.max(u, 0.6); } }
       // it looks a little ahead of the rig; from high overhead that would slide the rig down the screen (and on a phone under
       // the controls), so there it looks at the rig, or behind it
       // Aiming: what the finger or the stick did this frame goes straight into the view and is not eased, or the aim trails behind it and runs on
-      if (hold && this._look && (swung || tipped)) { const at = (y, q) => { const h = dist * Math.cos(q), f = 2.5 - (portrait ? 5 : 2) * Math.max(0, (Math.sin(q) - 0.6) / 0.4); return [-Math.sin(y) * h, dist * Math.sin(q), Math.cos(y) * h, Math.sin(y) * f, -Math.cos(y) * f]; }, a = at(yaw - swung, pitch - tipped), b = at(yaw, pitch); cam.position.x += b[0] - a[0]; cam.position.y += b[1] - a[1]; cam.position.z += b[2] - a[2]; this._look.x += b[3] - a[3]; this._look.z += b[4] - a[4]; }
+      if (hold && this._look && (swung || tipped)) {
+        const at = (y, q) => { const h = dist * Math.cos(q), f = 2.5 - (portrait ? 5 : 2) * Math.max(0, (Math.sin(q) - 0.6) / 0.4); return [-Math.sin(y) * h, dist * Math.sin(q), Math.cos(y) * h, Math.sin(y) * f, 0, -Math.cos(y) * f]; }, a = at(yaw - swung, pitch - tipped), b = at(yaw, pitch), c = cam.position, l = this._look, d = i => (b[i] - a[i]) * near, e = i => d(i) + (b[i + 3] - a[i + 3]) - (b[i] - a[i]);
+        c.x += d(0); c.y += d(1); c.z += d(2); l.x += e(0); l.y += e(1); l.z += e(2);
+      }
       const ahead = 2.5 - (portrait ? 5 : 2) * Math.max(0, (Math.sin(pitch) - 0.6) / 0.4);
       lx = p[0] + Math.sin(yaw) * ahead; lz = p[2] - Math.cos(yaw) * ahead; ly = p[1] + (portrait ? -0.9 : 0.7);
+      // Weapons go where the view points, so with a wall behind them it goes on pointing where it did: the camera comes in over the roof, and looks the same way
+      if (tight && near < 1) { ty = Math.max(ty, p[1] + this.rig.roof - v.cgH + Math.min(1.1, (1 - near) * 4)); lx += tx - wx; ly += ty - wy; lz += tz - wz; }
     }
     const flying = this.drone > 0 && this.droneT >= DRONE_UP;
     // Easing toward a moving rig leaves the camera behind by its speed over the easing rate: 9 m at 140 mph, and the point
