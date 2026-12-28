@@ -60,6 +60,7 @@ export class RoadMap {
     }
     const P = w.meta.paved || {};
     x.fillStyle = "#3f8fa8"; for (const l of P.lakes || []) { const p = l.p || l; if (!p.length) continue; x.beginPath(); for (let i = 0; i < p.length; i++) i ? x.lineTo(PX(p[i][0]), PZ(p[i][1])) : x.moveTo(PX(p[i][0]), PZ(p[i][1])); x.closePath(); x.fill(); }
+    for (const p of w.meta.jungle ? w.meta.jungle.river : []) { x.fillStyle = "#6f6148"; x.beginPath(); p.forEach((q, i) => i ? x.lineTo(PX(q[0]), PZ(q[1])) : x.moveTo(PX(q[0]), PZ(q[1]))); x.closePath(); x.fill(); }
     x.lineCap = "round"; x.lineJoin = "round";
     const road = () => { x.beginPath(); for (let i = 0; i < w.px.length; i += 2) i ? x.lineTo(PX(w.px[i]), PZ(w.pz[i])) : x.moveTo(PX(w.px[i]), PZ(w.pz[i])); };
     road(); x.strokeStyle = "rgba(20,20,22,.9)"; x.lineWidth = Math.max(5, 16 * S); x.stroke();
@@ -78,7 +79,8 @@ export class RoadMap {
     x.imageSmoothingEnabled = true; x.drawImage(this.base, PX(X0), PZ(Z0), (X1 - X0) * k, (Z1 - Z0) * k);
     // the named stretches: a dot where each begins, named where the names have room (all of them once zoomed in)
     x.font = "600 11px system-ui, sans-serif"; x.textBaseline = "middle"; x.lineJoin = "round"; const used = []; this.dots = [];
-    const spots = [...(w.sections || []).map(q => ({ name: q.name, s: q.s0 })), { name: "Finish", s: w.finishS - 14, end: true }];
+    const named = w.sections || (w.meta.places ? [...w.meta.places, ...w.obstacles.map(q => ({ name: q.name, s0: Math.max(0, q.s0 - 10) }))].sort((a, b) => a.s0 - b.s0) : []);      // (a trail: its places and its obstacles)
+    const spots = [...named.map(q => ({ name: q.name, s: q.s0 })), { name: "Finish", s: w.finishS - 14, end: true }];
     for (const q of spots) {
       w.pathAt(q.s, o); const a = PX(o.x), b = PZ(o.z); this.dots.push([a, b, q]);
       x.fillStyle = "#1b1408"; x.beginPath(); x.arc(a, b, 4.5, 0, 7); x.fill(); x.fillStyle = q.end ? "#fff" : "#ffb02e"; x.beginPath(); x.arc(a, b, 3, 0, 7); x.fill();
@@ -112,6 +114,7 @@ export class RoadMap {
     if (g.convoy && g.convoy.strap) g.convoy.unstrap();
     if (s > g.s + 30) g.skipped = true;                              // jumping forward is a skip: the run is not a time
     g._spawn(s, false, 0);
+    if (!w.sections) g.mapped();
     if (w.sections) { let n = 0; while (n < w.sections.length && w.sections[n].s0 - 5 <= g.s) n++; g.secNext = n; }
     if (g.view) for (let i = 0; i < 12; i++) if (!g.view.update(g.veh.p[0], g.veh.p[2], 6)) break;
     g.camYaw = g.veh.heading(); g._camera(0.1, true); if (g.hud.sync) g.hud.sync();

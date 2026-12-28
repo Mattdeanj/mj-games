@@ -14,12 +14,14 @@ const L = (r, g, b) => [lin(r), lin(g), lin(b)];
 const TOWN = L(152, 148, 140);      // a town's pavements and squares (a circuit with `paved.street`): pale stone, not road black
 // Ground colours by landscape (sRGB bytes): dirt, rock, sand, mud, snow, grass, gravel, creek bed
 // How much of the far country is under trees, by the kind of country (what the trail's own trees would add up to from a distance).
-const TREE_COVER = { forest: 0.95, pine: 0.8, alpine: 0.75, sierra: 0.65, prairie: 0.3, desert: 0.14, slickrock: 0.1 };
+export const isTrail = m => /^t[0-9]+$/.test(m.id) || m.biome === "jungle";      // the real trails wear the photographed ground; so does the jungle road
+const TREE_COVER = { jungle: 1, forest: 0.95, pine: 0.8, alpine: 0.75, sierra: 0.65, prairie: 0.3, desert: 0.14, slickrock: 0.1 };
 export const PALETTES = {
   slickrock: { cls: [L(168, 116, 86), L(226, 176, 142), L(214, 152, 108), L(84, 56, 40), L(240, 242, 248), L(138, 132, 84), L(180, 140, 112), L(120, 92, 70), L(54, 55, 58)], far: L(196, 138, 104), cliff: L(190, 124, 92), veg: L(96, 104, 62), tint: 0.5, band: 1.0 },
   desert:    { cls: [L(150, 118, 88), L(150, 126, 110), L(206, 176, 132), L(82, 60, 44), L(240, 242, 248), L(140, 134, 84), L(166, 148, 124), L(118, 100, 80), L(54, 55, 58)], far: L(170, 140, 108), cliff: L(134, 108, 92), veg: L(104, 110, 66), tint: 0.55, band: 0.5 },
   alpine:    { cls: [L(112, 90, 68), L(136, 132, 128), L(180, 160, 128), L(66, 50, 38), L(242, 244, 250), L(104, 128, 66), L(140, 132, 122), L(104, 100, 92), L(54, 55, 58)], far: L(96, 112, 84), cliff: L(128, 124, 122), veg: L(52, 78, 48), tint: 0.5, band: 0.15 },
   sierra:    { cls: [L(128, 104, 80), L(176, 172, 164), L(200, 184, 150), L(72, 54, 40), L(242, 244, 250), L(112, 128, 70), L(160, 152, 138), L(120, 116, 106), L(54, 55, 58)], far: L(120, 124, 100), cliff: L(170, 166, 158), veg: L(58, 82, 50), tint: 0.5, band: 0.1 },
+  jungle:    { cls: [L(168, 94, 56), L(132, 112, 92), L(196, 160, 116), L(122, 66, 38), L(242, 244, 250), L(80, 112, 46), L(166, 112, 78), L(112, 76, 48), L(54, 55, 58)], far: L(48, 86, 40), cliff: L(150, 92, 60), veg: L(36, 78, 32), tint: 0.3, band: 0.1 },
   forest:    { cls: [L(104, 80, 56), L(124, 118, 108), L(176, 152, 112), L(64, 46, 32), L(242, 244, 250), L(86, 122, 58), L(138, 126, 110), L(96, 88, 74), L(54, 55, 58)], far: L(66, 98, 60), cliff: L(118, 110, 100), veg: L(46, 82, 42), tint: 0.5, band: 0.2 },
   pine:      { cls: [L(128, 104, 74), L(132, 124, 112), L(214, 196, 152), L(70, 52, 36), L(242, 244, 250), L(104, 132, 66), L(160, 148, 126), L(110, 100, 82), L(54, 55, 58)], far: L(84, 110, 66), cliff: L(126, 116, 104), veg: L(58, 92, 48), tint: 0.5, band: 0.1 },
   prairie:   { cls: [L(120, 96, 66), L(140, 130, 116), L(196, 172, 128), L(68, 50, 34), L(242, 244, 250), L(128, 140, 70), L(156, 142, 120), L(104, 94, 78), L(54, 55, 58)], far: L(124, 136, 78), cliff: L(134, 122, 106), veg: L(76, 104, 50), tint: 0.55, band: 0.2 },
@@ -210,7 +212,7 @@ export class TerrainView {
   constructor(scene, world, colorImg, photos = true, bare = false) {
     this.bare = bare;      // Low graphics: the plain ground (`_bareMaterial`), and fine ground only close to the rig
     this.scene = scene; this.world = world; this.meta = world.meta;
-    this.trailDetail = !bare && /^t[0-9]+$/.test(this.meta.id);
+    this.trailDetail = !bare && isTrail(this.meta);
     this.layer = this.trailDetail ? COVERAGE : MAT; this.classes = this.trailDetail ? CLASSES : KLS;
     this.pal = PALETTES[this.meta.biome] || PALETTES.forest;
     // A mountain road baked with a graded summer picture (`paved.summer`): the ground takes nearly all its hue and its
@@ -240,7 +242,7 @@ export class TerrainView {
     // the picture of tyre tracks around the rig (the game supplies it)
     this.track = { tex: { value: null }, o: { value: new THREE.Vector3(0, 0, 0) }, bind: () => { this.track.uo.value = this.track.o.value; }, uo: { value: null } };
     this.track.uo.value = this.track.o.value;
-    if (this.trailDetail && TREE_COVER[this.meta.biome]>=.6) this.duff=duffTexture(this.meta.biome==="forest");
+    if (this.trailDetail && TREE_COVER[this.meta.biome]>=.6) this.duff=duffTexture(this.meta.biome==="forest" || this.meta.biome==="jungle");
     this.mat = bare ? this._bareMaterial(1) : this._material(1);
     this.matMid = bare ? this._bareMaterial(2) : this._material(2);      // the 16 m sheets beyond the detailed ground: the same look, plus the tree cover no tree stands there to give
     this.matFar = bare ? this._bareMaterial(0) : this._material(0);
@@ -263,6 +265,7 @@ export class TerrainView {
     const tex = this.detail, L = this.light;
     const cover = this.meta.city || (this.meta.paved && this.meta.paved.street) ? 0 : TREE_COVER[this.meta.biome] || 0;
     m.defines = {};
+    if (near && this.meta.biome === "jungle") m.defines.RH_JUNGLE = 1;
     if (near) m.defines.RH_NEAR = 1; else m.defines.RH_SHADE_PIX = 1;
     if (near !== 1 && cover > 0) m.defines.RH_TREES = 1;
     m.onBeforeCompile = sh => {
@@ -279,6 +282,9 @@ export class TerrainView {
             float upY = dot(normalize(vNormal), (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
             #ifdef RH_NEAR
             vec4 d = texture2D(uDetail, vWp.xz * 0.073 + 0.37);
+            #ifdef RH_JUNGLE
+            c = mix(c, vec3(0.085, 0.056, 0.03), smoothstep(0.08, 0.2, c.r - c.g) * (1.0 - vK.y) * (1.0 - vK.z) * 0.85);      // rotting leaves off the road, as the full ground has
+            #endif
             c *= (0.84 + 0.32 * d.g) * (1.0 - 0.2 * vK.y);
             #else
             vec4 d = texture2D(uDetail, vWp.xz * 0.0091 + 0.11);
@@ -323,7 +329,7 @@ export class TerrainView {
     if (m.defines.RH_TRAIL && this.duff) m.defines.RH_DUFF=1;
     if (m.defines.RH_TRAIL && this.meta.biome==="slickrock") m.defines.RH_FINS=1;
     if (near === 1 && m.defines.RH_TRAIL) m.defines.RH_BANK = 1;
-    if (near && cover >= 0.6) m.defines.RH_WOODS = 1;
+    if (near && cover >= 0.6) m.defines.RH_WOODS = 1; if (near && this.meta.biome === "jungle") m.defines.RH_JUNGLE = 1;
     m.onBeforeCompile = sh => {
       sh.uniforms.uDetail = { value: tex }; sh.uniforms.uBump = { value: bump }; sh.uniforms.uBand = { value: band };
       if (m.defines.RH_DUFF) sh.uniforms.uDuff={value:this.duff};
@@ -389,7 +395,11 @@ export class TerrainView {
             #ifdef RH_WOODS
             // a woodland floor is not bare earth: moss and low green in patches off the driven line, and a litter of fallen
             // leaves and needles, paler and warmer than the soil, lying thickest between them
-            { float off = (1.0 - vMat.w) * dirtK, moss = off * smoothstep(0.4, 0.6, d2.g * 0.6 + d3.g * 0.5 - d2.r * 0.15);
+            { float off = (1.0 - vMat.w) * dirtK;
+              #ifdef RH_JUNGLE
+              c = mix(c, vec3(0.078, 0.05, 0.026) * (0.55 + 0.9 * d2.a) * (0.7 + 0.6 * d1.g), off * 0.88);      // rainforest: the red earth only shows where it is driven on or cut; the rest is rotting leaves
+              #endif
+              float moss = off * smoothstep(0.4, 0.6, d2.g * 0.6 + d3.g * 0.5 - d2.r * 0.15);
               c = mix(c, uVeg.rgb * (0.7 + 0.7 * d1.g) * (0.9 + 0.5 * d2.a), moss * 0.62);
               float leafy = off * (1.0 - moss * 0.8) * smoothstep(0.35, 0.6, d2.a * 0.7 + d3.r * 0.4);
               c = mix(c, c * vec3(1.55, 1.25, 0.85) + vec3(0.012, 0.007, 0.0), leafy * (0.25 + 0.55 * step(0.55, d1.a) * nearK)); }

@@ -15,7 +15,7 @@ import { RIG } from "./rigs.js";
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (label, cls, fn) => { const b = el("button", "key " + (cls || ""), label); b.type = "button"; b.onclick = fn; return b; };
 const miles = m => (m / 1609.34).toFixed(1) + " mi", feet = m => Math.round(m * 3.281).toLocaleString("en-US") + " ft";
-const NO_RACE = t => t.drag || t.arena || t.id === "p1";
+const NO_RACE = t => t.drag || t.arena || t.ferry || t.id === "p1";
 // what the drive is for: a split screen has its own choice of race or jobs (js/split.js `play`), and does not race in the town
 const purpose = app => app.mode === "split" ? app.split.play : app.mode;
 export const drivable = (app, t) => t.built && !(purpose(app) === "jobs" && t.state === "TRK") && !(purpose(app) === "race" && (NO_RACE(t) || app.mode === "split" && t.id === "k30"));

@@ -1,7 +1,7 @@
 {
  "t34": {
   "id": "t34",
-  "length":12435,
+  "length": 12435,
   "gain": 443,
   "lidar": 1.0,
   "bytes": 4393965,
@@ -405,6 +405,18 @@
   "lon": -110.3,
   "biome": "slickrock",
   "elevMax": 1700,
+  "approx": false
+ },
+ "k10": {
+  "id": "k10",
+  "length": 22334,
+  "gain": 303,
+  "lidar": 0.0,
+  "bytes": 5199007,
+  "lat": -4.702016,
+  "lon": -61.288292,
+  "biome": "jungle",
+  "elevMax": 49,
   "approx": false
  }
 }
