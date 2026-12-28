@@ -4305,4 +4305,4 @@ further up, and the lift past a spot goes 10 m down the trail. Not in a race. Re
 Checks: `tests/convoy.mjs` (turns round on t34, t10 and t17), `tests/coach-ui.mjs` (Back to trail both ways in the real game). Not driven by hand.
 
 Same run, looked at and sound: rain (six trail rigs, 18 drives each: none off the road at an ordinary pace; 9 off or rolled only at a pace that is on the edge in the dry),
-and 19 kinds of Garage build on dirt (suspension setups, tires, gears, engines, turbos, heavy loads): about as many mistakes as the rigs as they come.
+and 17 kinds of Garage build on dirt (suspension setups, tires, gears, engines, turbos, heavy loads): about as many mistakes as the rigs as they come.

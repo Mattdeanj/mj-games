@@ -80,7 +80,7 @@ if (process.argv[1].endsWith("track.mjs")) {
     check(R["porsche-gt3-rs60"].g > 1 && R["porsche-gt3-rs60"].g < 1.4 && R["porsche-gt3-rs120"].g > R["porsche-gt3-rs60"].g + 0.05, "a GT3 RS corners past 1 g, and harder at 120 mph than at 60 (downforce)");
     check(R["red-bull-rb1160"].g > 3 && R["red-bull-rb1160"].g > R["red-bull-rb190"].g * 1.4, "the Formula 1 car corners past 3 g at 160 mph, far more than at 90");
     check(Object.values(R).every(c => c.up > 0.9 && c.beta < 6), "none of them tips or spins in a steady bend with the aids on");
-    for (const su of ["suspension-crawl", "", "suspension-fast"]) { const c = corner("jeep-wrangler-jl", ASPHALT, 60, { gear: su ? [su] : [] }); console.log(`     wrangler ${su || "all-round"}: ${f(c.g)} g, tail ${f(c.beta, 1)} deg`); }
+    for (const su of ["susp-crawl", "", "susp-fast"]) { const c = corner("jeep-wrangler-jl", ASPHALT, 60, { gear: su ? [su] : [] }); console.log(`     wrangler ${su || "all-round"}: ${f(c.g)} g, tail ${f(c.beta, 1)} deg`); }
   });
   // stickier tires than its own put a tall rig on two wheels, and rollover control then took the grip away: it ran wide where its own tires held
   sec("sticky", () => {
