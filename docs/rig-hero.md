@@ -4873,7 +4873,6 @@ Paved roads were measured too (all at once, against building): no clear gain, so
 Checks: `tests/keys.mjs` (new part), mechanics, thumb, gamepad, coach-ui, kid, fly, release, split, drive, syntax, types. The driver is made
 up: nobody has tried real keys.
 
-=======
 ## The brake key, and the gas key in a paved bend (`BEND_GAS` in `js/input.js`; hourly run 85, 2026-12-27)
 
 **The brake on a key was measured and stays as it is**, all or nothing. A made-up driver who presses and lets go 0.2 s late, 60 s a drive, on the steepest
