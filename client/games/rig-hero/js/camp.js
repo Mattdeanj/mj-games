@@ -76,17 +76,114 @@ export class CampView extends TripView {
     const mat = m => { this.own.push(m); return m; };
     // the table by its tail, with the logbook and the radio on it
     const T = [side + 1.35, tail - 1.9], ty = 0.78, turn = -0.5; K.at.makeRotationY(turn).setPosition(T[0], 0, T[1]);
-    for (let i = 0; i < 5; i++) K.box(1.5, 0.03, 0.125, i % 2 ? "#8a6a45" : "#977650", 0, ty, -0.26 + i * 0.13);
-    for (const s of [-1, 1]) for (const e of [-1, 1]) K.rod(V(s * 0.66, ty, e * 0.24), V(s * 0.66, 0, -e * 0.24), 0.014, "#b9bcbd"); K.rod(V(-0.66, 0.4, 0), V(0.66, 0.4, 0), 0.01, "#b9bcbd");
-    K.box(0.34, 0.03, 0.44, "#6d2f1c", 0.36, ty + 0.032, -0.03, 0, 0.16, 0).box(0.325, 0.022, 0.425, "#efe4c8", 0.362, ty + 0.054, -0.03, 0, 0.16, 0).box(0.34, 0.012, 0.44, "#81381f", 0.36, ty + 0.07, -0.03, 0, 0.16, 0).box(0.2, 0.004, 0.09, "#e8c777", 0.36, ty + 0.078, -0.03, 0, 0.16, 0);      // the logbook
-    K.box(0.48, 0.27, 0.16, "#c0392b", -0.36, ty + 0.15, 0.04).box(0.45, 0.12, 0.012, "#efe3c4", -0.36, ty + 0.215, -0.045).box(0.44, 0.1, 0.01, "#3a2a20", -0.36, ty + 0.085, -0.045).rod(V(-0.17, ty + 0.27, 0.06), V(-0.02, ty + 0.72, 0.1), 0.006, "#d8dadb", 5);      // the radio, its dial and its aerial
-    for (const x of [-0.5, -0.22]) K.add(new THREE.CylinderGeometry(0.028, 0.028, 0.02, 12), "#d9b45c", x, ty + 0.085, -0.055, PI / 2); K.rod(V(-0.56, ty + 0.31, 0.04), V(-0.16, ty + 0.31, 0.04), 0.012, "#8d2a1f"); for (const x of [-0.56, -0.16]) K.rod(V(x, ty + 0.26, 0.04), V(x, ty + 0.31, 0.04), 0.01, "#8d2a1f");
-    K.add(new THREE.CylinderGeometry(0.045, 0.04, 0.1, 12), "#2f5f73", 0.02, ty + 0.065, 0.1);      // a mug
-    K.box(0.62, 0.34, 0.38, "#3f6b58", 0.1, 0.17, 0.05).box(0.64, 0.06, 0.4, "#e7e0cf", 0.1, 0.37, 0.05);      // the cooler under it
+    const steel=new Bits(), fabric=new Bits(), bulbs=new Bits(), enamel=new Bits();
+    const place=()=>{ for(const batch of [steel,fabric,bulbs,enamel]) batch.at.copy(K.at); };
+    const shade=(color,k)=>new THREE.Color(color).multiplyScalar(k);
+    // Sample draped cloth along its warp and weft. Keep shading continuous across the folds.
+    const panel=(batch,n,m,point,tint)=>{
+      const grid=new THREE.PlaneGeometry(1,1,n,m), p=grid.attributes.position;
+      for(let j=0;j<=m;j++) for(let i=0;i<=n;i++){
+        const q=point(i/n,j/m); p.setXYZ(j*(n+1)+i,q.x,q.y,q.z);
+      }
+      grid.computeVertexNormals();
+      const normal=grid.attributes.normal, rot=new THREE.Matrix3().getNormalMatrix(batch.at);
+      for(const i of grid.index.array){
+        const q=V().fromBufferAttribute(p,i).applyMatrix4(batch.at);
+        const a=V().fromBufferAttribute(normal,i).applyMatrix3(rot);
+        const c=tint((i%(n+1))/n,Math.floor(i/(n+1))/m);
+        batch.p.push(q.x,q.y,q.z);batch.n.push(a.x,a.y,a.z);batch.c.push(c.r,c.g,c.b);
+      }
+    };
+    const hem=(fn,n,width,color,batch=K)=>{
+      let p=fn(0);
+      for(let i=1;i<=n;i++){const q=fn(i/n);batch.rod(p,q,width,color,5);p=q;}
+    };
+    place();
+    for(let i=0;i<7;i++){
+      const z=(i-3)*.093;
+      K.box(1.5,.03,.088,["#a36c3f","#bd8952","#ae7846"][i%3],0,ty,z);
+      for(let j=0;j<8;j++) K.box(.12+.58*r(),.001,.001+r()*.003,j%2?"#895b37":"#d9a769",(r()-.5)*.76,ty+.015,z+.072*(r()-.5),0,.014*r());
+      for(const s of [-1,1]) steel.rod(V(.66*s,ty+.015,z),V(.66*s,ty+.018,z),.006,"#cec8b3");
+    }
+    for(const s of [-1,1]){
+      const x=.66*s;
+      steel.box(.036,.042,.62,"#788281",x,.746,0);
+      for(const e of [-1,1]){
+        steel.rod(V(x+.014*e,.75,e*.25),V(x+.014*e,.015,-e*.25),.016,"#bfcbca");
+        K.box(.045,.03,.054,"#292b26",x+.014*e,.015,-e*.25);
+      }
+      steel.rod(V(x,.39,0),V(x*.55,.74,0),.009,"#858e8e");
+    }
+    steel.rod(V(-.7,.39,0),V(.7,.39,0),.012,"#bcc4bd");
+    const table=K.at.clone();
+    K.at.multiply(new THREE.Matrix4().makeRotationY(.16).setPosition(.36,.796,-.03));
+    K.box(.34,.014,.44,"#572413",0,.007,0).box(.326,.031,.422,"#dcc79d",0,.029,0)
+      .box(.34,.013,.44,"#843c22",0,.05,0).rod(V(.16,.029,-.22),V(.16,.029,.22),.029,"#66301e",12);
+    for(const s of [-1,1]){
+      K.box(.301,.002,.003,"#c99757",0,.057,.20*s).box(.003,.002,.4,"#c99757",.15*s,.057,0);
+      K.box(.024,.002,.16,"#542015",.115,.058,.125*s);
+    }
+    K.box(.158,.002,.073,"#c8954d",0,.057,-.035).box(.14,.002,.06,"#582919",0,.058,-.035);
+    for(let i=0;i<3;i++)K.box(.096-i*.02,.002,.005,"#f0c477",0,.059,-.05+i*.016);
+    K.box(.018,.003,.065,"#9d2418",-.077,.026,-.235);
+    K.at.copy(table);
+    // Bakelite radio, stamped speaker slots and backlit tuning scale.
+    enamel.box(.45,.265,.16,"#a53020",-.36,.933,.04);
+    for(const s of [-1,1]){
+      enamel.rod(V(-.36+s*.17,.83,.04),V(-.36+s*.222,1.04,.04),.078,"#91291e",12);
+      steel.rod(V(-.36+s*.193,1.03,.04),V(-.36+s*.193,1.136,.04),.009,"#cbc0a5");
+      K.box(.055,.014,.11,"#2c211b",-.36+s*.17,.802,.04);
+    }
+    K.rod(V(-.56,1.136,.04),V(-.16,1.136,.04),.017,"#392822");
+    steel.rod(V(-.17,1.05,.09),V(-.02,1.5,.1),.005,"#eee8df");
+    steel.box(.44,.224,.013,"#d6ac66",-.36,.933,-.044);
+    K.box(.425,.209,.01,"#291e19",-.36,.933,-.055);
+    for(let i=0;i<13;i++) steel.box(.231,.007,.01,"#d7b88b",-.44,.843+.014*i,-.063);
+    bulbs.box(.143,.064,.006,"#ffbb55",-.231,.987,-.063);
+    for(let i=0;i<12;i++) K.box(.003,i%3?.014:.025,.003,"#4e331d",-.294+i*.0115,1.006,-.068);
+    K.box(.004,.055,.004,"#b11d11",-.246,.986,-.069);
+    for(const x of [-.27,-.193]){
+      steel.rod(V(x,.897,-.062),V(x,.897,-.093),.032,"#dbbc81",14);
+      K.rod(V(x,.897,-.094),V(x,.897,-.098),.021,"#3f3024");
+    }
+    enamel.add(new THREE.CylinderGeometry(.046,.04,.1,14),"#287587",.02,.845,.1)
+      .add(new THREE.TorusGeometry(.029,.006,5,12),"#287587",.066,.85,.1);
+    steel.rod(V(.02,.895,.1),V(.02,.9,.1),.048,"#e7ded0",16);
+    K.rod(V(.02,.9,.1),V(.02,.902,.1),.041,"#372015",16);
+    enamel.box(.61,.319,.373,"#286761",.1,.17,.05).box(.65,.064,.407,"#f2ecda",.1,.371,.05)
+      .box(.59,.017,.35,"#d7d0bb",.1,.409,.05);
+    for(let i=0;i<10;i++) enamel.box(.023,.24,.389,"#397c72",-.163+i*.058,.164,.05);
+    K.box(.626,.02,.393,"#1a342f",.1,.332,.05);
+    for(const s of [-1,1]){
+      K.box(.048,.103,.026,"#222822",.1+s*.192,.328,-.16);
+      steel.box(.034,.027,.028,"#d6d1b9",.1+s*.192,.337,-.168);
+      steel.rod(V(.1+s*.321,.27,.05),V(.1+s*.321,.141,-.19),.012,"#b8c5bd");
+    }
+    steel.rod(V(-.221,.141,-.19),V(.421,.141,-.19),.012,"#b8c5bd");
+    K.rod(V(-.025,.141,-.19),V(.225,.141,-.19),.022,"#363735");
     const on = (x, y, z, out) => out.set(x, y, z).applyMatrix4(K.at); on(0.36, ty + 0.1, 0, this.marks.logbook); on(-0.36, ty + 0.32, 0, this.marks.settings); const lampAt = on(0.66, ty + 0.14, 0.14, V(0, 0, 0));
     K.add(new THREE.CylinderGeometry(0.055, 0.065, 0.05, 10), "#3b4a3c", 0.66, ty + 0.04, 0.14).add(new THREE.CylinderGeometry(0.02, 0.055, 0.05, 10), "#3b4a3c", 0.66, ty + 0.235, 0.14);
-    // the fire ring, its logs, and two chairs drawn up to it
-    const [fx, fz] = FIRE; K.at.makeTranslation(fx, 0, fz); for (let i = 0; i < 11; i++) { const a = i / 11 * PI * 2, s = 0.12 + r() * 0.05; K.add(new THREE.DodecahedronGeometry(s, 0), ["#8b857b", "#767069", "#9a9185"][i % 3], Math.cos(a) * 0.5, s * 0.5, Math.sin(a) * 0.5, r() * 3, r() * 3, r() * 3); }
+    for(const s of [-1,1]){
+      steel.rod(V(.66+s*.058,.83,.14),V(.66+s*.058,1.022,.14),.006,"#4b4936");
+      steel.rod(V(.66+s*.058,1.022,.14),V(.66,1.116,.14),.005,"#ada47d");
+    }
+    for(const y of [.847,.985,1.025])steel.rod(V(.66,y,.14),V(.66,y+.009,.14),.06,"#4f5742",14);
+    bulbs.add(new THREE.SphereGeometry(.032,10,7).scale(1,1.75,1),"#ffe2a5",.66,.922,.14);
+    const [fx, fz] = FIRE; K.at.makeTranslation(fx,0,fz);
+    for(let i=0;i<13;i++){
+      const a=i*2*PI/13, size=.111+r()*.039;
+      const stone=new THREE.IcosahedronGeometry(size,1),p=stone.attributes.position;
+      for(let j=0;j<p.count;j++){
+        const x=p.getX(j),y=p.getY(j),z=p.getZ(j),k=1+.093*Math.sin(49*x+24*y+37*z+i);
+        p.setXYZ(j,x*k,y*k*(.63+.14*Math.sin(i)),z*k*.94);
+      }
+      const offset=K.c.length;
+      K.add(stone,["#807c72","#a09483","#746e65","#95867a"][i%4],Math.cos(a)*.5,size*.52,Math.sin(a)*.5,.28*r(),-a,.2*r());
+      for(let j=offset;j<K.c.length;j+=3){
+        const soot=clamp((Math.hypot(K.p[j]-fx,K.p[j+2]-fz)-.38)*5,.13,1)*(.8+.22*r());
+        for(let l=0;l<3;l++)K.c[j+l]*=soot;
+      }
+    }
     K.add(new THREE.CylinderGeometry(0.42, 0.44, 0.03, 14), "#26211d", 0, 0.012, 0);
     const hot = new Bits(); hot.at.copy(K.at);
     const lit = this.light !== "trail";
@@ -110,12 +207,82 @@ export class CampView extends TripView {
     }
     if(lit) G.add(hot.mesh(mat(new THREE.MeshBasicMaterial({vertexColors:true}))));
     for (const [a, d, c] of [[0.25, 1.55, "#a4492a"], [1.35, 1.6, "#2f5d62"]]) { const x = fx + Math.cos(a) * d, z = fz + Math.sin(a) * d; K.at.makeRotationY(Math.atan2(fx - x, fz - z)).setPosition(x, 0, z);
-      K.box(0.52, 0.03, 0.46, c, 0, 0.42, 0.02, 0.1).box(0.52, 0.56, 0.03, c, 0, 0.7, -0.25, -0.22); for (const s of [-1, 1]) { K.rod(V(s * 0.27, 0, 0.24), V(s * 0.27, 0.98, -0.34), 0.014, "#2b2d2e"); K.rod(V(s * 0.27, 0, -0.26), V(s * 0.27, 0.62, 0.24), 0.014, "#2b2d2e"); K.box(0.06, 0.025, 0.46, "#2b2d2e", s * 0.27, 0.63, 0.02); } }
-    { const x = fx - 0.95, z = fz + 0.95; K.at.makeTranslation(x, 0, z); for (let i = 0; i < 6; i++) K.rod(V(-0.3, 0.07 + (i / 3 | 0) * 0.12, i % 3 * 0.14), V(0.3, 0.07 + (i / 3 | 0) * 0.12, i % 3 * 0.14), 0.065, i % 2 ? "#6b4a30" : "#5a3e29"); }      // firewood
-    // the tent
-    { const [x, z] = TENT, w = 1.35, d = 1.3, h = 1.55, a = "#c9a869", b = "#b8955a"; K.at.makeRotationY(0.42).setPosition(x, this.ground(x, z), z); const L = [-w, 0, -d], R = [w, 0, -d], l = [-w, 0, d], q = [w, 0, d], P = [0, h, -d * 0.8], Q = [0, h, d * 0.8];
-      K.flat([L, P, l, l, P, Q, L, l, P, l, Q, P], a).flat([R, q, P, q, Q, P, R, P, q, q, P, Q], b).flat([l, Q, q, l, q, Q], b).flat([L, [-0.42, 0, -d], P, L, P, [-0.42, 0, -d], R, P, [0.42, 0, -d], R, [0.42, 0, -d], P], a).flat([[-0.42, 0, -d + 0.05], P, [0.42, 0, -d + 0.05], [-0.42, 0, -d + 0.05], [0.42, 0, -d + 0.05], P], "#33281b");
-      for (const s of [-1, 1]) for (const e of [-1, 1]) K.rod(V(0, h * 0.98, e * d * 0.8), V(s * 1.9, 0, e * 2.1), 0.006, "#e9dfc6", 4); }
+      place();
+      const seat=(u,v)=>V(.54*u-.27,.444-.063*Math.sin(PI*u)*(.68+.32*Math.sin(PI*v))+.008*Math.sin(24*u)*Math.sin(PI*v),-.214+.475*v);
+      const back=(u,v)=>V(.54*u-.27,.433+.54*v-.037*Math.sin(PI*u),-.207-.132*v-Math.sin(PI*u)*(.069+.009*Math.sin(18*v)));
+      for(const surface of [seat,back]){
+        panel(fabric,24,12,surface,(u,v)=>shade(c,(u<.06||u>.94||v===0||v===1?.66:1.34)*(.94+.06*Math.cos(32*u+v*5))));
+        for(const t of [0,1]){
+          hem(u=>surface(u,t),12,.007,"#cfb68a");
+          hem(v=>surface(t,v),8,.009,c);
+        }
+      }
+      for(const s of [-1,1]){
+        const x=.27*s;
+        steel.rod(V(x,.012,.263),V(x,.45,-.21),.016,"#404749")
+          .rod(V(x,.45,-.21),V(x,.988,-.343),.015,"#404749")
+          .rod(V(x+s*.022,.012,-.26),V(x+s*.022,.452,.255),.015,"#50595b")
+          .rod(V(x,.25,-.008),V(x,.62,.213),.013,"#444d4e")
+          .rod(V(x,.62,.213),V(x,.62,-.26),.012,"#444d4e");
+        K.box(.068,.026,.456,"#47372a",x,.638,-.008);
+        for(const z of [-.26,.26])K.box(.063,.032,.06,"#242425",x+s*.01,.017,z);
+        for(const [y,z] of [[.24,.004],[.625,-.25],[.44,.245]])steel.rod(V(x,y,z),V(x+s*.043,y,z),.017,"#c6c4b7");
+      }
+      for(const z of [-.206,.252])steel.rod(V(-.29,.418,z),V(.29,.418,z),.014,"#484949");
+    }
+    K.at.makeTranslation(fx-.95,0,fz+.95);
+    for(let i=0;i<6;i++){
+      const y=.067+Math.floor(i/3)*.116,z=i%3*.14,start=-.31+.047*r(),end=.27+.064*r();
+      K.rod(V(start,y,z),V(end,y,z),.071,"#573824",9);
+      for(const x of [start,end]){
+        const sign=Math.sign(x);
+        K.rod(V(x,y,z),V(x+.004*sign,y,z),.06,"#d9ad70",9);
+        K.rod(V(x+.004*sign,y+.007,z),V(x+.006*sign,y+.007,z),.035,"#bd8e52",8);
+        K.rod(V(x+.007*sign,y,z),V(x+.007*sign,y+.05,z+.022),.003,"#583920",4);
+      }
+      K.box(end-start,.018,.092,"#bf9157",(start+end)/2,y+.052,z,0,0,0);
+      for(let j=0;j<8;j++){
+        const a=j*.785,dy=.065*Math.cos(a),dz=.065*Math.sin(a);
+        if(dy<.05)K.rod(V(start+.03*r(),y+dy,z+dz),V(end-.04*r(),y+dy,z+dz),.009,j%2?"#362519":"#745135",4);
+      }
+    }
+    const [tx,tz]=TENT, base=this.ground(tx,tz);
+    K.at.makeRotationY(.42).setPosition(tx,base,tz);place();
+    const fly=this.dark?bulbs:fabric;
+    for(const s of [-1,1]){
+      const roof=(u,v)=>{
+        const fold=Math.sin(v*PI),sag=Math.sin(PI*u);
+        return V(s*(1.35*v-.072*fold*sag),1.55*(1-v)-.095*sag*(1-v)-.059*fold+.024*Math.cos(37*u+v*3)*fold,
+          (u*2-1)*(1.04+.26*v));
+      };
+      panel(fly,40,20,roof,(u,v)=>{
+        const warmth=Math.exp(-10*((u-.36)**2+(v-.56)**2));
+        const k=(v>.91?.43:1)*(.91+.07*Math.cos(37*u+v*3)+.045*Math.cos(12*u));
+        return this.dark?new THREE.Color("#503525").lerp(new THREE.Color("#ffad4b"),warmth).multiplyScalar(k):shade("#dfb471",k);
+      });
+      for(const u of [0,.25,.5,.75,1])hem(v=>roof(u,v),16,.009,"#80613e");
+      for(const v of [0,.91,1])hem(u=>roof(u,v),32,.012,"#67482d");
+      const front=(u,v)=>V(s*v*(.425+u*.925),1.55*(1-v),-1.04-.26*v+.036*Math.sin(PI*u)*Math.sin(PI*v));
+      panel(fly,12,14,front,(u,v)=>shade(this.dark?"#ef9645":"#d2a35b",(.96-.43*u)*(.96+.04*Math.cos(21*u+v))));
+      hem(v=>front(0,v),12,.036,"#986439");
+      for(const v of [.24,.58,.88]) K.rod(front(0,v-.018),front(0,v+.018),.043,"#513624");
+      for(const e of [-1,1]){
+        const peg=V(s*1.9,0,e*2.1);
+        K.rod(V(0,1.54,e*1.04),peg,.006,"#ead7ad",4);
+        steel.rod(peg,V(s*1.94,.107,e*2.13),.013,"#979182");
+      }
+    }
+    K.flat([[-1.35,0,1.3],[0,1.55,1.04],[1.35,0,1.3]],"#966a3c")
+      .box(2.63,.046,2.58,"#372c21",0,.022,0).box(.67,.097,1.78,"#656345",.08,.09,-.15);
+    if(this.dark&&!this.lite){
+      const inside=new THREE.PointLight("#ffae58",3.2,4,1.9);
+      inside.position.set(tx,base+.58,tz-.6); G.add(inside);
+    }
+    for(const [batch,roughness,metalness] of [[steel,.31,.58],[fabric,.99,0],[enamel,.32,.06]]){
+      const mesh=batch.mesh(mat(new THREE.MeshStandardMaterial({vertexColors:true,roughness,metalness,side:THREE.DoubleSide})));
+      mesh.castShadow=mesh.receiveShadow=!this.lite; G.add(mesh);
+    }
+    G.add(bulbs.mesh(mat(new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide}))));
     // the garage up the road: the same rusty sheet iron and lit sign as the real one (js/workshop.js)
     const [gx, gz] = SHOP, gy = this.ground(gx, gz) - 0.05, face = Math.atan2(-gx, -gz) + 0.12, out = V(Math.sin(face), 0, Math.cos(face)); this.shopAt = V(gx, gy, gz); this.shopOut = out; K.at.makeRotationY(face).setPosition(gx, gy, gz);
     const iron = "#8a4e2c", W = 5.2, H = 4.3, D = 4.4; K.box(W * 2, 0.5, D * 2, "#5c5650", 0, -0.2, 0).box(W * 2, H, 0.2, iron, 0, H / 2, -D).box(0.2, H, D * 2, iron, -W, H / 2, 0).box(0.2, H, D * 2, "#7b4425", W, H / 2, 0);
@@ -220,7 +387,7 @@ export class CampView extends TripView {
     const q=new THREE.Mesh(g,m); q.position.set(FIRE[0],0,FIRE[1]); q.frustumCulled=false; q.renderOrder=3; G.add(q);
     const pool = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2), mat(new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, map: this._t(drawn(64, 64, (c, w) => { const g = c.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); g.addColorStop(0, "#ff9a3c"); g.addColorStop(0.3, "#7a3a10"); g.addColorStop(1, "#000000"); c.fillStyle = g; c.fillRect(0, 0, w, w); })) }))); pool.scale.setScalar(1.5); pool.position.set(FIRE[0], 0.06, FIRE[1]); G.add(pool);
     const l = this.blaze = new THREE.PointLight("#ff9a4a", 1, 18, 1.78); l.position.set(FIRE[0] - 0.1, 0.95, FIRE[1] - 0.1); G.add(l); this.blazeK = this.dark ? 39 : 10; l.intensity = this.blazeK;
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), mat(new THREE.MeshBasicMaterial({ color: "#ffe3a3" }))); bulb.scale.y = 1.5; bulb.position.copy(lampAt); G.add(bulb); if (!this.lite) { const k = new THREE.PointLight("#ffd08a", this.dark ? 5 : 1.5, 6, 1.6); k.position.copy(lampAt).add(V(0, 0.18, -0.1)); G.add(k); }
+    if (!this.lite) { const k = new THREE.PointLight("#ffd08a", this.dark ? 5 : 1.5, 6, 1.6); k.position.copy(lampAt).add(V(0, 0.18, -0.1)); G.add(k); }
     if (this.dark) { const g = new THREE.PointLight("#ffbf6e", 60, 16, 1.6); g.position.copy(this.door).addScaledVector(this.shopOut, 2.2); g.position.y += 1; G.add(g); }
   }
   _stars(G, mat) { const r = seeded(31), p = [], c = [], n = this.lite ? 260 : 700; for (let i = 0; i < n; i++) { const a = r() * PI * 2, y = 0.06 + r() * 0.94, q = Math.sqrt(1 - y * y), k = 0.25 + Math.pow(r(), 3) * 0.75; p.push(Math.cos(a) * q * 900, y * 900, Math.sin(a) * q * 900); c.push(k, k, k * 1.08); } const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(c, 3)); const s = new THREE.Points(g, mat(new THREE.PointsMaterial({ size: 1.7, sizeAttenuation: false, vertexColors: true, fog: false, transparent: true, depthWrite: false }))); s.frustumCulled = false; s.renderOrder = -9; G.add(s); }
