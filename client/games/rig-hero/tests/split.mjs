@@ -77,7 +77,8 @@ try {
   check(dist(b0.p, B.p) > 1.5 && dist(a0.p, A.p) < 0.4, "player 2's gas moves player 2's rig and not player 1's", [dist(a0.p, A.p).toFixed(2), dist(b0.p, B.p).toFixed(2)]);
   await hold(0, 0, 0); await hold(1, 7, 0); await hold(1, 6, 0.6); await page.waitForTimeout(1200); await hold(1, 6, 0);
   // (read in one go: a rig still rolls between two readings)
-  const [off, sp] = await page.evaluate(() => { const g = [...document.querySelectorAll(".split iframe")].map(f => f.contentWindow.__rh.game), o = [...g[0].remotes.values()].filter(Boolean)[0]; return [Math.hypot(...[0, 1, 2].map(i => o.veh.p[i] - g[1].veh.p[i])), g[1].veh.speed]; });      // at most a frame behind, and a frame here can be a tenth of a second check(off < 0.1 + sp * 0.12, "player 1 sees player 2 where they are, to within a frame", off.toFixed(3) + " m off at " + sp.toFixed(1) + " m/s");
+  const [off, sp] = await page.evaluate(() => { const g = [...document.querySelectorAll(".split iframe")].map(f => f.contentWindow.__rh.game), o = [...g[0].remotes.values()].filter(Boolean)[0]; return [Math.hypot(...[0, 1, 2].map(i => o.veh.p[i] - g[1].veh.p[i])), g[1].veh.speed]; });      // at most a frame behind, and a frame here can be a tenth of a second
+  check(off < 0.1 + sp * 0.12, "player 1 sees player 2 where they are, to within a frame", off.toFixed(3) + " m off at " + sp.toFixed(1) + " m/s");
   // ---- a touch is shared out by weight: nothing gained, nothing lost
   const crash = await (async () => {
     await half(2, () => { window.__rh.hooks = { input: () => ({ drive: 0, brake: 0, steer: 0, reverse: false, handbrake: false }) }; });
