@@ -1,0 +1,201 @@
+// The home screen's picture (the owner, 2026-12-28): your own rig at camp in the country of the last trail you drove, under
+// the light there really is outside, with a campfire after dark. The camera drifts round it. The things in it are the menu:
+// the map on the hood, the garage up the road, a friend's rig pulling in, the logbook and the radio on the camp table.
+// App.home (js/app.js) lays a labelled key over each; this file says where they are (`marks`).
+//
+// It is the trail menu's own picture (TripView, js/trip-view.js: the rig, the cloth on its hood, the sky) standing somewhere
+// else, so picking a trail is one move of the camera, in to the map (`lean`), and the trail menu carries on with this very
+// picture. The ground, plants and hills are js/trailhead.js, used only through what it offers.
+//
+// Metres, as in trip-view.js: the rig at the origin, nose toward -Z. The camera stands off its left front corner (+X, -Z).
+import * as THREE from "../vendor/three.module.min.js";
+import { GLTFLoader } from "../vendor/GLTFLoader.js";
+import { TripView } from "./trip-view.js";
+import { Vehicle } from "./physics.js";
+import { Grime } from "./grime.js";
+import { RIG } from "./rigs.js";
+import { WIDE, TALL } from "./paper-map.js";
+
+const PI = Math.PI, V = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (x, a, b) => Math.max(a, Math.min(b, x)), smooth = t => t * t * (3 - 2 * t);
+const still = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+const seeded = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
+const FLOOR = { waters: [], boards: [], meta: {}, height() { return 0; }, normal(x, z, out) { out[0] = 0; out[1] = 1; out[2] = 0; return out; }, surface() { return 1; }, waterDepth() { return 0; }, board() { return null; } };
+const YAW = 0.62, FOV = 38;      // how far round from dead ahead the camera stands
+const FIRE = [3.0, -3.3], SHOP = [-13.5, 33], PARK = [-5.3, 2.7], TENT = [2.6, 7.6];
+const LEAN = 0.75, RIDE = 0.7, PULL = 2.8;      // seconds: in to the map, up the road to the garage, the friend's drive in
+const PALS = ["ford-bronco", "jeep-wrangler-jl", "lexus-gx", "suzuki-jimny", "mercedes-g-class"];      // the rigs with a light model made for seeing from here (models/*-far.glb)
+
+// Shapes with a colour each, gathered into one mesh.
+class Bits {
+  constructor() { this.p = []; this.n = []; this.c = []; this.m = new THREE.Matrix4(); this.at = new THREE.Matrix4(); }
+  add(geo, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
+    const g = geo.index ? geo.toNonIndexed() : geo, k = new THREE.Color(color); g.applyMatrix4(this.m.makeRotationFromEuler(new THREE.Euler(rx, ry, rz)).setPosition(x, y, z).premultiply(this.at)); g.computeVertexNormals();
+    const p = g.attributes.position.array, n = g.attributes.normal.array; for (let i = 0; i < p.length; i += 3) { this.p.push(p[i], p[i + 1], p[i + 2]); this.n.push(n[i], n[i + 1], n[i + 2]); this.c.push(k.r, k.g, k.b); }
+    if (g !== geo) g.dispose(); geo.dispose(); return this;
+  }
+  box(w, h, d, color, x, y, z, rx, ry, rz) { return this.add(new THREE.BoxGeometry(w, h, d), color, x, y, z, rx, ry, rz); }
+  rod(a, b, r, color, n = 7) { const d = b.clone().sub(a), g = new THREE.CylinderGeometry(r, r, d.length(), n); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize())); return this.add(g, color, (a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); }
+  flat(pts, color) { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pts.flat(), 3)); return this.add(g, color); }      // triangles, three corners each
+  mesh(mat) { const g = new THREE.BufferGeometry(); for (const [k, a] of [["position", this.p], ["normal", this.n], ["color", this.c]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, 3)); return new THREE.Mesh(g, mat); }
+}
+const drawn = (w, h, draw) => { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+
+let boot = null;      // the camp's country and light, for the picture's first look at them: they are asked for before this class has had its turn
+
+export class CampView extends TripView {
+  // set: { biome, light } (lightNow). mud: what the last drive left on the rig (App keeps it). onmarks(): after each picture, with `marks` moved.
+  constructor(host, { quality, clear, set, mud = null, onmarks = () => {}, ontap } = {}) {
+    boot = { biome: set.biome, time: set.light === "night" ? "dusk" : set.light, weather: "clear", night: set.light === "night" };
+    super(host, { quality, clear, ontap }); this.light = set.light; this.dark = set.light === "night"; this.mud = mud; this.onmarks = onmarks; this.at = "camp"; this.canvas.setAttribute("aria-label", "Your rig at camp"); this.canvas.classList.add("camp-live");
+    this.sway = 0; this.marks = { trails: V(0, 1.4, -1.4), garage: V(0, 0, 0), friends: V(0, 0, 0), logbook: V(0, 0, 0), settings: V(0, 0, 0) }; this.reachNow = null; this.t = 0;
+    this._moon();
+  }
+  // Another place's country is a board or the map's own daylight: the camp is packed up first.
+  setting(o) { if (boot) { o = boot; boot = null; } else if (this.camp && o.biome && this.at !== "camp") this._strike(); const was = this.sky; super.setting(o); if (this.camp && this.sky !== was) this._moon(); }
+  // The camp's own light on a sky just built: at the start, and again when the browser has taken the picture away and given it back.
+  _moon() {
+    if (this.dark) { this.sky.sun.intensity *= 2.4; this.hemi.intensity *= 3; const U = this.sky.dome.material.uniforms; U.uZ.value.multiplyScalar(1.8); U.uH.value.multiplyScalar(1.5); }      // a clear night with a moon: the friend and the trees are seen
+    const sh = this.sky.sun.shadow.camera; Object.assign(sh, { left: -7.5, right: 7.5, top: 7.5, bottom: -7.5 }); sh.updateProjectionMatrix();
+  }
+  ground(x, z) { try { return this.place._rise ? this.place._rise(x, z) : 0; } catch (e) { return 0; } }
+
+  async setRig(rig, gearIds) {
+    await super.setRig(rig, gearIds); if (this.dead || !this.model) return; const b = new THREE.Box3().setFromObject(this.model.root); this.rigBox = b;
+    if (this.mud) { const g = new Grime(this.model, { wheels: [] }, this.mud.c[0], this.mud.c[1]); g.mud = this.mud.m; g.dust = this.mud.d; this.model.root.updateMatrixWorld(true); g.update(0, false); }
+    if (this.camp) this._strike(); this._pitch3(b); this.dirty = this.shade = true; this.stood = true;
+  }
+  // ---- the camp: one mesh for the things, one for the garage's lit parts, the fire, the stars
+  _pitch3(rig) {
+    const G = this.camp = new THREE.Group(), K = new Bits(), r = seeded(77), tail = rig.max.z, side = rig.max.x, dry = /slickrock|desert/.test(this.sets.biome); this.scene.add(G); this.own = [];
+    const mat = m => { this.own.push(m); return m; };
+    // the table by its tail, with the logbook and the radio on it
+    const T = [side + 1.35, tail - 1.9], ty = 0.78, turn = -0.5; K.at.makeRotationY(turn).setPosition(T[0], 0, T[1]);
+    for (let i = 0; i < 5; i++) K.box(1.5, 0.03, 0.125, i % 2 ? "#8a6a45" : "#977650", 0, ty, -0.26 + i * 0.13);
+    for (const s of [-1, 1]) for (const e of [-1, 1]) K.rod(V(s * 0.66, ty, e * 0.24), V(s * 0.66, 0, -e * 0.24), 0.014, "#b9bcbd"); K.rod(V(-0.66, 0.4, 0), V(0.66, 0.4, 0), 0.01, "#b9bcbd");
+    K.box(0.34, 0.03, 0.44, "#6d2f1c", 0.36, ty + 0.032, -0.03, 0, 0.16, 0).box(0.325, 0.022, 0.425, "#efe4c8", 0.362, ty + 0.054, -0.03, 0, 0.16, 0).box(0.34, 0.012, 0.44, "#81381f", 0.36, ty + 0.07, -0.03, 0, 0.16, 0).box(0.2, 0.004, 0.09, "#e8c777", 0.36, ty + 0.078, -0.03, 0, 0.16, 0);      // the logbook
+    K.box(0.48, 0.27, 0.16, "#c0392b", -0.36, ty + 0.15, 0.04).box(0.45, 0.12, 0.012, "#efe3c4", -0.36, ty + 0.215, -0.045).box(0.44, 0.1, 0.01, "#3a2a20", -0.36, ty + 0.085, -0.045).rod(V(-0.17, ty + 0.27, 0.06), V(-0.02, ty + 0.72, 0.1), 0.006, "#d8dadb", 5);      // the radio, its dial and its aerial
+    for (const x of [-0.5, -0.22]) K.add(new THREE.CylinderGeometry(0.028, 0.028, 0.02, 12), "#d9b45c", x, ty + 0.085, -0.055, PI / 2); K.rod(V(-0.56, ty + 0.31, 0.04), V(-0.16, ty + 0.31, 0.04), 0.012, "#8d2a1f"); for (const x of [-0.56, -0.16]) K.rod(V(x, ty + 0.26, 0.04), V(x, ty + 0.31, 0.04), 0.01, "#8d2a1f");
+    K.add(new THREE.CylinderGeometry(0.045, 0.04, 0.1, 12), "#2f5f73", 0.02, ty + 0.065, 0.1);      // a mug
+    K.box(0.62, 0.34, 0.38, "#3f6b58", 0.1, 0.17, 0.05).box(0.64, 0.06, 0.4, "#e7e0cf", 0.1, 0.37, 0.05);      // the cooler under it
+    const on = (x, y, z, out) => out.set(x, y, z).applyMatrix4(K.at); on(0.36, ty + 0.1, 0, this.marks.logbook); on(-0.36, ty + 0.32, 0, this.marks.settings); const lampAt = on(0.66, ty + 0.14, 0.14, V(0, 0, 0));
+    K.add(new THREE.CylinderGeometry(0.055, 0.065, 0.05, 10), "#3b4a3c", 0.66, ty + 0.04, 0.14).add(new THREE.CylinderGeometry(0.02, 0.055, 0.05, 10), "#3b4a3c", 0.66, ty + 0.235, 0.14);
+    // the fire ring, its logs, and two chairs drawn up to it
+    const [fx, fz] = FIRE; K.at.makeTranslation(fx, 0, fz); for (let i = 0; i < 11; i++) { const a = i / 11 * PI * 2, s = 0.12 + r() * 0.05; K.add(new THREE.DodecahedronGeometry(s, 0), ["#8b857b", "#767069", "#9a9185"][i % 3], Math.cos(a) * 0.5, s * 0.5, Math.sin(a) * 0.5, r() * 3, r() * 3, r() * 3); }
+    K.add(new THREE.CylinderGeometry(0.42, 0.44, 0.03, 14), "#26211d", 0, 0.012, 0); for (let i = 0; i < 5; i++) { const a = i / 5 * PI * 2 + 0.3; K.rod(V(Math.cos(a) * 0.36, 0.05, Math.sin(a) * 0.36), V(-Math.cos(a) * 0.05, 0.34, -Math.sin(a) * 0.05), 0.045, i % 2 ? "#4a3322" : "#3a291c"); }
+    for (const [a, d, c] of [[0.25, 1.55, "#a4492a"], [1.35, 1.6, "#2f5d62"]]) { const x = fx + Math.cos(a) * d, z = fz + Math.sin(a) * d; K.at.makeRotationY(Math.atan2(fx - x, fz - z)).setPosition(x, 0, z);
+      K.box(0.52, 0.03, 0.46, c, 0, 0.42, 0.02, 0.1).box(0.52, 0.56, 0.03, c, 0, 0.7, -0.25, -0.22); for (const s of [-1, 1]) { K.rod(V(s * 0.27, 0, 0.24), V(s * 0.27, 0.98, -0.34), 0.014, "#2b2d2e"); K.rod(V(s * 0.27, 0, -0.26), V(s * 0.27, 0.62, 0.24), 0.014, "#2b2d2e"); K.box(0.06, 0.025, 0.46, "#2b2d2e", s * 0.27, 0.63, 0.02); } }
+    { const x = fx - 0.95, z = fz + 0.95; K.at.makeTranslation(x, 0, z); for (let i = 0; i < 6; i++) K.rod(V(-0.3, 0.07 + (i / 3 | 0) * 0.12, i % 3 * 0.14), V(0.3, 0.07 + (i / 3 | 0) * 0.12, i % 3 * 0.14), 0.065, i % 2 ? "#6b4a30" : "#5a3e29"); }      // firewood
+    // the tent
+    { const [x, z] = TENT, w = 1.35, d = 1.3, h = 1.55, a = "#c9a869", b = "#b8955a"; K.at.makeRotationY(0.42).setPosition(x, this.ground(x, z), z); const L = [-w, 0, -d], R = [w, 0, -d], l = [-w, 0, d], q = [w, 0, d], P = [0, h, -d * 0.8], Q = [0, h, d * 0.8];
+      K.flat([L, P, l, l, P, Q, L, l, P, l, Q, P], a).flat([R, q, P, q, Q, P, R, P, q, q, P, Q], b).flat([l, Q, q, l, q, Q], b).flat([L, [-0.42, 0, -d], P, L, P, [-0.42, 0, -d], R, P, [0.42, 0, -d], R, [0.42, 0, -d], P], a).flat([[-0.42, 0, -d + 0.05], P, [0.42, 0, -d + 0.05], [-0.42, 0, -d + 0.05], [0.42, 0, -d + 0.05], P], "#33281b");
+      for (const s of [-1, 1]) for (const e of [-1, 1]) K.rod(V(0, h * 0.98, e * d * 0.8), V(s * 1.9, 0, e * 2.1), 0.006, "#e9dfc6", 4); }
+    // the garage up the road: the same rusty sheet iron and lit sign as the real one (js/workshop.js)
+    const [gx, gz] = SHOP, gy = this.ground(gx, gz) - 0.05, face = Math.atan2(-gx, -gz) + 0.12, out = V(Math.sin(face), 0, Math.cos(face)); this.shopAt = V(gx, gy, gz); this.shopOut = out; K.at.makeRotationY(face).setPosition(gx, gy, gz);
+    const iron = "#8a4e2c", W = 5.2, H = 4.3, D = 4.4; K.box(W * 2, 0.5, D * 2, "#5c5650", 0, -0.2, 0).box(W * 2, H, 0.2, iron, 0, H / 2, -D).box(0.2, H, D * 2, iron, -W, H / 2, 0).box(0.2, H, D * 2, "#7b4425", W, H / 2, 0);
+    for (const s of [-1, 1]) K.box(W - 2, H, 0.2, iron, s * (W + 2) / 2, H / 2, D); K.box(4, H - 3.2, 0.2, iron, 0, (H + 3.2) / 2, D); for (let i = 0; i <= 26; i++) { const x = -W + i * W / 13; if (Math.abs(x) > 2.05) K.box(0.07, H, 0.05, "#6b3a1f", x, H / 2, D + 0.12); }
+    for (const s of [-1, 1]) K.box(0.18, 3.3, 0.34, "#22252a", s * 2.05, 1.65, D + 0.06); K.box(4.3, 0.2, 0.34, "#22252a", 0, 3.28, D + 0.06).box(W * 2 + 0.7, 0.16, D * 2 + 0.7, "#4b4e52", 0, H + 0.12, 0, 0.05); K.box(1.2, 0.5, 0.8, "#74787b", 2.4, H + 0.42, -1).box(0.9, 1.1, 0.9, "#a8352a", 3.6, 0.55, D + 1).box(0.6, 0.9, 0.6, "#2c5b8c", -3.5, 0.45, D + 0.9);
+    this.marks.garage.set(0, H + 1.7, D).applyMatrix4(K.at); this.door = V(0, 1.7, D).applyMatrix4(K.at);
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(4, 3.2), mat(new THREE.MeshBasicMaterial({ map: this._t(drawn(128, 104, (c, w, h) => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, "#ffd58a"); g.addColorStop(0.55, "#c98a43"); g.addColorStop(1, "#5a3a20"); c.fillStyle = g; c.fillRect(0, 0, w, h); c.fillStyle = "#e0a33a"; c.fillRect(26, 12, 7, 80); c.fillRect(95, 12, 7, 80); c.fillStyle = "#3a2414"; c.fillRect(0, 60, 22, 30); c.fillRect(106, 52, 22, 38); c.fillRect(42, 62, 44, 6); c.fillStyle = "#fff3cf"; c.fillRect(38, 5, 52, 4); })) })));
+    const board = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 1.25), mat(new THREE.MeshBasicMaterial({ map: this._t(drawn(512, 118, (c, w, h) => { c.fillStyle = "#12100d"; c.fillRect(0, 0, w, h); c.strokeStyle = "#ffc65a"; c.lineWidth = 7; c.strokeRect(9, 9, w - 18, h - 18); c.fillStyle = "#ffe9b8"; c.font = "700 78px 'Barlow Condensed', 'Arial Narrow', sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("GARAGE", w / 2, h / 2 + 5); })) })));
+    glow.position.set(0, 1.62, D - 0.25); board.position.set(0, H + 0.62, D + 0.2); const shop = new THREE.Group(); shop.applyMatrix4(K.at); shop.add(glow, board); G.add(shop); if (!this.dark) { glow.material.color.setScalar(0.62); board.material.color.setScalar(0.9); }
+    K.at.identity();
+    const body = K.mesh(mat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, envMapIntensity: 0.45, side: THREE.DoubleSide }))); body.castShadow = !this.lite; body.receiveShadow = !this.lite; body.frustumCulled = false; G.add(body);
+    // the road to it: two worn tracks over the ground, whatever that is
+    const line = this.road = new THREE.CatmullRomCurve3([this.door.clone().addScaledVector(out, 0.5).setY(0), this.door.clone().addScaledVector(out, 9).setY(0), V(PARK[0] - 1.2, 0, PARK[1] + 9), V(PARK[0], 0, PARK[1] + 1), V(PARK[0] + 1.1, 0, PARK[1] - 4), V(-3.4, 0, -12)]), n = 60, pos = [], uv = [], idx = [];
+    for (let i = 0; i <= n; i++) { const p = line.getPointAt(i / n), t = line.getTangentAt(i / n); for (const s of [-1, 1]) { const x = p.x + t.z * s * 1.9, z = p.z - t.x * s * 1.9; pos.push(x, this.ground(x, z) + 0.05, z); uv.push(s * 0.5 + 0.5, i / n * 9); } if (i) idx.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2, i * 2 - 1, i * 2 + 1); }
+    const rg = new THREE.BufferGeometry(); rg.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); rg.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); rg.setIndex(idx); rg.computeVertexNormals();
+    const ruts = this._t(drawn(128, 128, (c, w, h) => { const R = seeded(5), im = c.createImageData(w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const u = Math.abs(x / w - 0.5) * 2, k = Math.exp(-(((u - 0.46) / 0.2) ** 2)), o = (y * w + x) * 4, v = 80 + R() * 50; im.data[o] = v * 1.25; im.data[o + 1] = v; im.data[o + 2] = v * 0.75; im.data[o + 3] = 255 * Math.min(1, k * 0.5 + 0.14 * smooth(clamp((1 - u) * 4, 0, 1))) * (0.8 + R() * 0.2); } c.putImageData(im, 0, 0); })); ruts.wrapT = THREE.RepeatWrapping;
+    const way = new THREE.Mesh(rg, mat(new THREE.MeshStandardMaterial({ map: ruts, transparent: true, depthWrite: false, roughness: 1, envMapIntensity: 0.2, side: THREE.DoubleSide, color: dry ? "#ffffff" : "#d8c8b0" }))); way.receiveShadow = !this.lite; G.add(way);
+    this._clearing(line);
+    if (this.light !== "trail") this._fire(G, mat, lampAt); if (this.dark) this._stars(G, mat);
+    this.reading = new THREE.PointLight("#ffe2b0", 0, 5, 1.4); G.add(this.reading); if (this.dark) this.reading.intensity = 1.6;
+    this.marks.friends.set(PARK[0], 2.35, PARK[1]);
+  }
+  _t(t) { this.own.push(t); return t; }
+  // Nothing grows on the road, in the tent, on the side the camera stands (however far back a big rig sends it), or between the camera and the garage, whatever js/trailhead.js has planted.
+  _clearing(line) {
+    const spots = [[SHOP[0], SHOP[1], 9], [TENT[0], TENT[1], 2.6], [PARK[0], PARK[1], 4.2], [FIRE[0], FIRE[1], 2.6]], way = line.getSpacedPoints(24), M = new THREE.Matrix4(), p = V(0, 0, 0), eye = V(Math.sin(YAW) * 9, 0, -Math.cos(YAW) * 9), to = V(SHOP[0], 0, SHOP[1]), d = to.clone().sub(eye), L = d.length(); d.normalize(); for (const q of way) spots.push([q.x, q.z, 3]);
+    this.place.group.traverse(o => { if (!o.isInstancedMesh) return; let hit = false; for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, M); p.setFromMatrixPosition(M).applyMatrix4(o.matrixWorld); const a = clamp((p.x - eye.x) * d.x + (p.z - eye.z) * d.z, 0, L), off = Math.hypot(p.x - eye.x - d.x * a, p.z - eye.z - d.z * a); if (off < 1.5 + a * 0.08 || (Math.hypot(p.x, p.z) < 34 && Math.abs(Math.atan2(p.x, -p.z) - YAW) < 1.05) || spots.some(s => Math.hypot(p.x - s[0], p.z - s[1]) < s[2])) { M.makeScale(0, 0, 0); o.setMatrixAt(i, M); hit = true; } } if (hit) o.instanceMatrix.needsUpdate = true; });
+  }
+  _fire(G, mat, lampAt) {
+    const m = this.flame = mat(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { uT: { value: 0.7 } },
+      vertexShader: "varying vec2 vU; void main(){ vU = uv; vec3 c = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz, d = normalize(vec3(cameraPosition.x - c.x, 0.0, cameraPosition.z - c.z)); vec3 s = vec3(d.z, 0.0, -d.x); gl_Position = projectionMatrix * viewMatrix * vec4(c + s * position.x + vec3(0.0, position.y, 0.0), 1.0); }",
+      fragmentShader: `uniform float uT; varying vec2 vU;
+        float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+        void main(){ float x = (vU.x - 0.5) * 2.0, y = vU.y; x += (n(vec2(vU.x * 3.0, y * 2.6 - uT * 2.1)) - 0.5) * 0.9 * y;
+          float body = 1.0 - abs(x) / max(0.02, 0.62 * pow(1.0 - y, 0.8) * (0.45 + 0.55 * smoothstep(0.0, 0.16, y))), lick = n(vec2(x * 3.5 + 7.0, y * 4.0 - uT * 3.2)) * 0.6 + n(vec2(x * 8.0, y * 8.0 - uT * 5.0)) * 0.4;
+          float f = clamp(body * 1.5 - lick * (0.35 + y * 1.5), 0.0, 1.0); vec3 c = mix(vec3(0.95, 0.2, 0.03), vec3(1.0, 0.62, 0.16), smoothstep(0.1, 0.5, f)); c = mix(c, vec3(1.0, 0.93, 0.66), smoothstep(0.5, 0.95, f)); gl_FragColor = vec4(c * smoothstep(0.0, 0.28, f), 1.0);
+          #include <colorspace_fragment>
+        }` })), q = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 1.25).translate(0, 0.62, 0), m); q.position.set(FIRE[0], 0.04, FIRE[1]); q.frustumCulled = false; q.renderOrder = 3; G.add(q);
+    const pool = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2), mat(new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, map: this._t(drawn(64, 64, (c, w) => { const g = c.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); g.addColorStop(0, "#ff9a3c"); g.addColorStop(0.3, "#7a3a10"); g.addColorStop(1, "#000000"); c.fillStyle = g; c.fillRect(0, 0, w, w); })) }))); pool.scale.setScalar(1.5); pool.position.set(FIRE[0], 0.06, FIRE[1]); G.add(pool);
+    const l = this.blaze = new THREE.PointLight("#ff9a4a", 1, 16, 1.5); l.position.set(FIRE[0] - 0.1, 0.95, FIRE[1] - 0.1); G.add(l); this.blazeK = this.dark ? 34 : 9; l.intensity = this.blazeK;
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), mat(new THREE.MeshBasicMaterial({ color: "#ffe3a3" }))); bulb.scale.y = 1.5; bulb.position.copy(lampAt); G.add(bulb); if (!this.lite) { const k = new THREE.PointLight("#ffd08a", this.dark ? 5 : 1.5, 6, 1.6); k.position.copy(lampAt).add(V(0, 0.18, -0.1)); G.add(k); }
+    if (this.dark) { const g = new THREE.PointLight("#ffbf6e", 60, 16, 1.6); g.position.copy(this.door).addScaledVector(this.shopOut, 2.2); g.position.y += 1; G.add(g); }
+  }
+  _stars(G, mat) { const r = seeded(31), p = [], c = [], n = this.lite ? 260 : 700; for (let i = 0; i < n; i++) { const a = r() * PI * 2, y = 0.06 + r() * 0.94, q = Math.sqrt(1 - y * y), k = 0.25 + Math.pow(r(), 3) * 0.75; p.push(Math.cos(a) * q * 900, y * 900, Math.sin(a) * q * 900); c.push(k, k, k * 1.08); } const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(c, 3)); const s = new THREE.Points(g, mat(new THREE.PointsMaterial({ size: 1.7, sizeAttenuation: false, vertexColors: true, fog: false, transparent: true, depthWrite: false }))); s.frustumCulled = false; s.renderOrder = -9; G.add(s); }
+  // ---- a friend pulls in: a rig other than yours, in the light model made for a distance
+  async friend(want, mine) {
+    const id = PALS.includes(want) && want !== mine ? want : PALS.find(p => p !== mine), rig = RIG[id]; if (!rig) return;
+    try {
+      const [{ MeshoptDecoder }, res] = await Promise.all([import("../vendor/meshopt_decoder.module.js"), fetch(new URL("../models/" + id + "-far.glb", import.meta.url))]); if (!res.ok) throw Error(String(res.status));
+      const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(await res.arrayBuffer(), ""); const drop = () => scene.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
+      if (this.dead || !this.camp || this.at !== "camp") return drop();
+      const v = new Vehicle(rig, new Set(), FLOOR), root = this.pal = new THREE.Group(), wheel = scene.getObjectByName("FL"), body = scene.getObjectByName("Body"); body.position.set(0, 0, 0); root.add(body); wheel.position.set(0, 0, 0); this.palWheels = [];
+      for (const [x, z] of [[-1, -v.a], [1, -v.a], [-1, v.b], [1, v.b]]) { const g = new THREE.Group(), w = wheel.clone(); g.add(w); if (x > 0) g.rotation.y = PI; g.position.set(x * rig.track / 2, v.r, z); root.add(g); this.palWheels.push([w, x]); } this.palR = v.r;
+      root.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; o.material.envMapIntensity = 0.9; } }); this.camp.add(root); this.pull = still() || this.lite ? 1 : 0; this._drive(this.pull); this.dirty = true;
+    } catch (e) { console.warn("The friend's rig stayed away", e); }
+  }
+  // The friend's rig k of the way in, from up the road to its spot. Its nose ends turned toward the camp.
+  _drive(k) {
+    const e = 1 - (1 - k) * (1 - k), from = 0.3, to = this._parkAt || (this._parkAt = (() => { let b = 0, d = 1e9; for (let i = 0; i <= 200; i++) { const p = this.road.getPointAt(i / 200), q = Math.hypot(p.x - PARK[0], p.z - PARK[1]); if (q < d) { d = q; b = i / 200; } } return b; })()), u = from + (to - from) * e, p = this.road.getPointAt(u), t = this.road.getTangentAt(u);
+    this.pal.position.set(p.x, this.ground(p.x, p.z) + 0.03, p.z); this.pal.rotation.set(0.012 * Math.sin(k * PI), Math.atan2(-t.x, -t.z) - 0.35 * smooth(clamp((k - 0.55) / 0.45, 0, 1)), 0); const far = this.road.getLength() * (to - from) * e; for (const [w, s] of this.palWheels) w.rotation.x = s * far / this.palR; if (k === 1) this.marks.friends.set(p.x, this.pal.position.y + 2.2, p.z);      // (the label waits where they park: moving with them, it slid away from a thumb)
+  }
+  _strike() { const G = this.camp; if (!G) return; this.camp = this.pal = null; this.flame = this.blaze = null; G.removeFromParent(); G.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isLight && o.dispose) o.dispose(); if (o.material && !this.own.includes(o.material)) o.material.dispose(); }); for (const m of this.own) m.dispose(); this.own = []; }
+
+  // ---- the camera
+  drag(dx, dy) { if (this.at !== "camp") return super.drag(dx, dy); this.turn = clamp(this.turn + dx * 0.006, -0.55, 0.45); this.tilt = clamp(this.tilt + dy * 0.003, -0.1, 0.25); this.idle = 0; this.dirty = true; }
+  // Where it stands: the whole rig, the table and the fire in the free part of the screen, the country and the sky above them.
+  _campPose(fw, fh, drift) {
+    const tall = fh > fw, yaw = YAW + this.turn + 0.075 * Math.sin(drift * 0.24), pitch = (tall ? 0.2 : 0.13) + this.tilt + 0.012 * Math.sin(drift * 0.17), b = this.rigBox || new THREE.Box3(V(-1, 0, -2.3), V(1, 1.9, 2.3)), tan = Math.tan(FOV * PI / 360), asp = fw / fh, look = V(0.55, 0.9, 0.1);
+    const back = V(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)), right = V(-Math.cos(yaw), 0, -Math.sin(yaw)), up = V(0, 0, 0).crossVectors(back, right).negate(); if (up.y < 0) up.negate(); let reach = 4;
+    const pts = [[FIRE[0] + 0.5, 0, FIRE[1]], [b.max.x + 1.95, 0.8, b.max.z - 1.7]]; for (let i = 0; i < 8; i++) pts.push([i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y + 0.2 : 0, i & 4 ? b.max.z : b.min.z]);
+    if (this.paper) for (const x of [0, WIDE]) for (const y of [0, TALL]) pts.push(this.world(x, y).toArray());
+    const q = V(0, 0, 0); for (const p of pts) { q.set(...p).sub(look); const near = q.dot(back); reach = Math.max(reach, near + Math.abs(q.dot(right)) / (tan * asp * 0.97), near + Math.abs(q.dot(up)) / (tan * 0.8)); }
+    look.addScaledVector(up, Math.max(0, reach * tan - 1.9) * (tall ? 0.42 : 0.1)); const pos = look.clone().addScaledVector(back, reach); if (pos.y < 0.5) pos.y = 0.5; return { pos, look, fov: FOV };
+  }
+  _mapPose(fw, fh) { const at = this.at; this.at = "map"; const A = super._aim(fw, fh); this.at = at; return { A, pos: V(A.look.x, Math.max(0.3, A.look.y + Math.sin(A.pitch) * A.reach), A.look.z - Math.cos(A.pitch) * A.reach), look: A.look.clone(), fov: 36 }; }
+  // In to the map on the hood. From here on this is the trail menu's picture (js/trip.js), which hands over its own callbacks.
+  lean(host, { clear, onpins, onframe, ontap }) {
+    this.host = host; this.clear = clear; this.onpins = onpins; this.onframe = onframe; this.ontap = ontap; this.canvas.classList.remove("camp-live"); this.canvas.setAttribute("aria-label", "A trail map spread on your rig"); host.append(this.canvas);
+    this.at = "map"; this.turn = this.tilt = 0; this.idle = 0; this.dirty = this.shade = true; this._gkey = ""; this.move = still() ? null : { k: 0, T: LEAN, from: this.pose }; if (!this.move) this.now = null; if (this.reading) this.reading.intensity = this.dark ? 3.4 : this.light === "dusk" ? 1.6 : 0;
+    const sh = this.sky.sun.shadow.camera; Object.assign(sh, { left: -4.2, right: 4.2, top: 4.2, bottom: -4.2 }); sh.updateProjectionMatrix(); this.cam.fov = 36; this.cam.updateProjectionMatrix();
+  }
+  // Up the road to the garage's door. Resolves when the camera is in it; a second call, or a hidden page, gets there at once.
+  ride() { if (still() || !this.pose || this.lost || document.hidden || !this.camp) return Promise.resolve(); return new Promise(done => { this.move = { k: 0, T: RIDE, from: this.pose, garage: true, done }; this.dirty = true; clearTimeout(this._rt); this._rt = setTimeout(done, RIDE * 1000 + 900); }); }
+  settled() { return !!this.stood && !!this.pose && !!this.paper; }
+  _frame(now) {
+    if (this.at !== "camp" && !this.move) return super._frame(now); if (this.dead) return; if (!this.canvas.isConnected) return this.dispose(); this.raf = requestAnimationFrame(this._frame);
+    const dt = clamp((now - this.last) / 1000, 0, 0.1), quiet = still(); this.last = now; this.idle += dt; if (document.hidden || this.lost) return; const w = this.host.clientWidth | 0, h = this.host.clientHeight | 0; if (!w || !h) return;
+    if (w !== this.w || h !== this.h) { this.w = w; this.h = h; this.renderer.setPixelRatio(Math.min(this.cap, window.devicePixelRatio || 1)); this.renderer.setSize(w, h, false); this.dirty = true; } const free = this.clear(), [fx, fy, fw, fh] = free, fk = free.join(); if (fk !== this._free) { this._free = fk; this.dirty = true; }
+    if (!this.stood && !this.move) return;      // nothing to look at until the rig stands there
+    const M = this.move, alive = !quiet && !this.lite, busy = !!(this.pal && this.pull < 1); if (alive) { this.t += dt; if (this.idle > 0.8) this.sway += dt * clamp((this.idle - 0.8) / 2, 0, 1); }
+    if (!M && !this.dirty && (!alive || now - (this.drawn || 0) < 30)) return; this.drawn = now; this.dirty = false; const step = Math.min(0.1, (now - (this._was || now)) / 1000); this._was = now;
+    if (busy) { this.pull = quiet ? 1 : Math.min(1, this.pull + step / PULL); this._drive(this.pull); }
+    const C = this._campPose(fw, fh, this.sway), at = this.pose || (this.pose = C); let P = C;
+    if (M) { M.k = Math.min(1, M.k + step / M.T); const e = smooth(M.k); let to; if (M.garage) to = { pos: this.door.clone().addScaledVector(this.shopOut, 1.2), look: this.door.clone().addScaledVector(this.shopOut, -6), fov: 50 }; else to = this._mapPose(fw, fh); const g = M.garage ? M.k * M.k * (1.6 - 0.6 * M.k) : e;
+      P = { pos: M.from.pos.clone().lerp(to.pos, g), look: M.from.look.clone().lerp(to.look, M.garage ? smooth(Math.min(1, M.k * 1.8)) : e), fov: M.from.fov + (to.fov - M.from.fov) * e }; if (M.garage) { P.pos.y = Math.max(P.pos.y, this.ground(P.pos.x, P.pos.z) + 1.2) + Math.sin(PI * g) * 1.6; P.pos.x += Math.sin(PI * g) * 3.2; } if (M.k === 1) { this.move = null; if (M.garage) { this.canvas.classList.add("dark"); M.done(); this.at = "gone"; this.move = { k: 1, T: 1, from: P, garage: true, done() {} }; } else { this.now = { look: to.A.look.clone(), pitch: to.A.pitch, reach: to.A.reach }; this._group(true); } this.dirty = true; } }
+    else this.pose = P;
+    const c = this.cam; c.position.copy(P.pos); if (c.fov !== P.fov) c.fov = P.fov; c.lookAt(P.look); c.aspect = fw / fh; c.setViewOffset(fw, fh, -fx, -fy, w, h); c.updateMatrixWorld(); this.pins.visible = false; this.mapU.uDim.value = 0;
+    const T = quiet || this.lite ? 0.7 : this.t; if (this.flame) { this.flame.uniforms.uT.value = T; this.blaze.intensity = this.blazeK * (0.9 + 0.1 * Math.sin(T * 11) * Math.sin(T * 7.3) + 0.06 * Math.sin(T * 23)); } if (this.reading) this.reading.position.copy(this.world(WIDE / 2, TALL / 2, this._v)).add(V(0, 1.3, -0.7));
+    const S = this.sky.sun, o = this._v.set(1.2, 0.9, 0.2); S.target.position.copy(o); S.position.copy(o).addScaledVector(this.sunDir, 18); this.sky.dome.position.copy(c.position); this.place.update(quiet ? 0 : now / 1000);
+    if (this.shade) { this.renderer.shadowMap.needsUpdate = true; this.shade = false; } this.world(WIDE / 2, TALL / 2, this.marks.trails).add(V(0, 0.12, 0)); this.renderer.render(this.scene, c); if (this.at === "camp" && !M) this.onmarks();
+  }
+  // The picture as it is now, as a small JPEG: what the home screen shows before any of this is there, and all that Low shows.
+  async still() {
+    if (this.dead || this.lost || !this.w) return ""; this.renderer.render(this.scene, this.cam); const k = Math.min(1, 1100 / Math.max(this.canvas.width, this.canvas.height)), c = document.createElement("canvas"); c.width = Math.round(this.canvas.width * k); c.height = Math.round(this.canvas.height * k); c.getContext("2d").drawImage(this.canvas, 0, 0, c.width, c.height);
+    const b = await new Promise(r => c.toBlob(r, "image/jpeg", 0.74)); if (!b) return ""; return new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.onerror = () => r(""); f.readAsDataURL(b); });
+  }
+  info() { const i = super.info(); return Object.assign(i, { at: this.move && !this.move.garage ? "lean" : i.at, light: this.light, friend: !!this.pal && this.pull === 1, busy: i.busy || !!this.move }); }
+  dispose() { clearTimeout(this._rt); if (!this.dead) { this.camp && this._strike(); if (this.move && this.move.done) this.move.done(); } super.dispose(); }
+}

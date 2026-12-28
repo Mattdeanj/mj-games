@@ -63,7 +63,7 @@ async function check([view, width, height, touch]) {
   await open(); await page.evaluate(() => __rh.pickTrail()); assert.ok(await page.locator(".states").count(), say("and it is remembered")); await hit(page.locator("#menu .bar button", { hasText: /^Map$/ })); await ready("map"); assert.ok(await page.evaluate(() => !JSON.parse(localStorage.getItem("rig-hero-v1")).tripList), say("so is going back to the map"));
   // ---- the other ways in
   if (view === "phone") {
-    await page.evaluate(() => __rh.home()); await hit(page.locator("#menu button", { hasText: /^More/ }).first()); await ready("map"); assert.ok(await page.evaluate(() => __rh.tripView.trails.every(t => t.state === "TRK")), say("More is the places alone"));
+    await page.evaluate(() => __rh.home()); await hit(page.locator(".ways-key")); await hit(page.locator("#sheet .tile", { hasText: "Tracks and places" })); await ready("map"); assert.ok(await page.evaluate(() => __rh.tripView.trails.every(t => t.state === "TRK")), say("Tracks and places is the places alone"));
     await page.evaluate(() => { __rh.mode = "jobs"; __rh.pickTrail(); }); await ready("map"); assert.ok(await page.evaluate(() => __rh.tripView.trails.every(t => t.state !== "TRK")), say("jobs are on trails"));
     await page.evaluate(() => { __rh.mode = "race"; __rh.pickTrail(); }); await ready("map"); assert.ok(await page.evaluate(() => !__rh.tripView.trails.some(t => t.arena || t.id === "p1")), say("no race where there is none to be had"));
     // a race asked for on one board is for that drive only
