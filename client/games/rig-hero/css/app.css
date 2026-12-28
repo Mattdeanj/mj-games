@@ -895,3 +895,4 @@ button.t-room:focus-visible { outline: 2px solid var(--amber); outline-offset: 1
   .lot-rail { flex-direction: row; align-items: stretch; padding: 6px 0 calc(6px + var(--safe-b)); gap: 0; } .lot-keys { flex: 0 0 auto; display: grid; grid-template-columns: repeat(3, auto); align-content: center; gap: 5px; padding-right: 8px; } .lot-keys .key { min-height: 40px; font-size: 12px; padding: 2px 7px; } .lot .rig-grid { flex: 1 1 0; min-width: 0; padding-left: 4px; } .lot .card-pick { flex-basis: 96px; align-self: flex-start; } .lot .card-pick img { aspect-ratio: 16 / 9; } .lot .card-pick span { font-size: 12px; min-height: 36px; padding: 4px 6px; }
 }
 .lot-keys .more-rigs { grid-column: auto; margin: 0; width: auto; }
+.home-hero .opening { margin: 0; font-size: 16px; color: #f1e8d6; text-shadow: 0 1px 8px rgba(0, 0, 0, .9); }

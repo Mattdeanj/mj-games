@@ -24,3 +24,9 @@ All workshop surfaces, relief and roughness maps, sky, lettering and posters are
 `js/workshop.js` from original geometry, seeded noise and canvas paths. No third-party textures,
 model files or artwork were added. The sign and posters use the game's existing Barlow Condensed
 font (SIL Open Font License, in `vendor/fonts`). No new downloads apart from the module itself.
+
+# The paper map
+
+`art/map/paper.json` (coasts, borders, water, highways, towns) is from Natural Earth, public domain. `art/map/relief.webp`
+is hill shade made from the Mapzen terrain tiles on AWS. Both are built by `tools/rig-hero/paper-map.py`; the paper, its
+folds and lettering are drawn by `js/paper-map.js`. The planks of the trailhead board are drawn by `js/trailhead.js`.

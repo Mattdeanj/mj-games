@@ -60,8 +60,7 @@ export class GarageView {
     room.add(new THREE.Mesh(new THREE.SphereGeometry(40, 24, 12), new THREE.MeshBasicMaterial({ color: "#1d1a16", side: THREE.BackSide })));
     lamp(14, 5, 0, 9, 0, 9); lamp(5, 3, -9, 3.5, 4, 5); lamp(5, 3, 9, 3.5, -3, 4); lamp(8, 2, 0, 2.5, -11, 2.5);
     const flr = new THREE.Mesh(new THREE.CircleGeometry(40, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#2a251e" })); flr.position.y = -0.05; room.add(flr);
-    const pm = new THREE.PMREMGenerator(r); this.env = s.environment = pm.fromScene(room, 0.03).texture; pm.dispose();
-    room.traverse(o => { if (o.geometry) { o.geometry.dispose(); o.material.dispose(); } });
+    this._shine = () => { const pm = new THREE.PMREMGenerator(r); this.env = s.environment = pm.fromScene(room, 0.03).texture; pm.dispose(); room.traverse(o => { if (o.geometry) { o.geometry.dispose(); o.material.dispose(); } }); }; this._shine();
     const sun = this.sun = new THREE.DirectionalLight("#fff0d8", 2.3); sun.castShadow = true; sun.shadow.mapSize.setScalar(this.lite ? 512 : 1024);
     const sc = sun.shadow.camera; sc.left = sc.bottom = -5.4; sc.right = sc.top = 5.4; sc.near = 1; sc.far = 20; sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.04; sun.position.set(2.6, 9, -3.4);
     s.add(sun, sun.target, new THREE.HemisphereLight("#fff1dc", "#3a3026", 0.75));
@@ -81,6 +80,8 @@ export class GarageView {
     const up = e => { down.delete(e.pointerId); gap = down.size > 1 ? spread() : 0; }; c.addEventListener("pointerup", up); c.addEventListener("pointercancel", up);
     c.addEventListener("wheel", e => { e.preventDefault(); this._zoom(Math.exp(e.deltaY * 0.001)); }, { passive: false });
     c.addEventListener("webglcontextlost", e => { e.preventDefault(); this.lost = true; });
+    // a phone may take the picture away while another app is in front, and give it back
+    c.addEventListener("webglcontextrestored", () => { if (this.dead) return; this.lost = false; this._shine(); this.moved = this.dirty = true; });
     host.append(c);
     this._frame = this._frame.bind(this); this.last = performance.now(); this.raf = requestAnimationFrame(this._frame);
   }

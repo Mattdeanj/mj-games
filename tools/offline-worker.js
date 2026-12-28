@@ -6,7 +6,7 @@
  * last list read is used, and with it the files saved then.
  */
 const VERSION = '__VERSION__';      // a new version makes the browser install this worker again, which saves what changed
-const STORE = 'mj-files', LIST = '/offline-files.json', TIMEOUT_MS = 3500;
+const STORE = 'mj-files', LIST = '/offline-files.json', TIMEOUT_MS = 3500, LIST_MS = 2000;      // (every opening waits for the list: on a weak signal, not for long)
 // "/x/" and "/x/index.html" are one page.
 const pathOf = (url) => (url.pathname.endsWith('/') ? url.pathname + 'index.html' : url.pathname);
 const slot = (path, print) => path + '?print=' + print;
@@ -40,8 +40,15 @@ async function save(store, path, print, response) {
   await store.put(slot(path, print), copy);
   return true;
 }
-let listNow = null;
-const list = () => (listNow ||= withTimeout(freshList(), TIMEOUT_MS).catch(savedList));
+let listNow = null, coming = Promise.resolve();      // coming: the list on its way, which is read to its end and saved for the next opening even where this one went ahead without it
+const list = () => (listNow ||= withTimeout(coming = freshList(), LIST_MS).catch(savedList));
+// A page opened by the list last saved (slow signal) asks for a script it never saved and the site no longer has, since an
+// update took it away: it can't start. Once the list as it is now has been read, the page is opened again by that. Not for
+// a file the new list still has, so it can't go round and round.
+async function reopen(path, clientId) {
+  const now = await freshList(); if (now.files[path]) return;
+  listNow = Promise.resolve(now); const client = clientId && await self.clients.get(clientId); if (client) await client.navigate(client.url).catch(() => {});
+}
 
 // The worker takes over at once and saves files afterwards. (It used to save all 27 MB first: on a phone's connection
 // the worker before it, with its older files, stayed in charge for several openings, as closing the game cut that short.)
@@ -52,9 +59,22 @@ async function firstWorkers(path) {
   return null;
 }
 
+// Under the worker before this one a game may be stuck opening: by its old list, on scripts saved here that want others which
+// never were, and which the site has since done away with (Rig Hero's ninety became one). Whoever has them all opens as before.
+// (Read from the scripts themselves: by now the old list may have been written over by the new.)
+let stuck = false;
+async function lacksScripts(now) {
+  const store = await caches.open(STORE), keys = (await store.keys()).map((request) => new URL(request.url)).filter((url) => url.pathname.endsWith('.js')), saved = new Set(keys.map((url) => url.pathname));
+  for (const url of keys) {
+    if (now.files[url.pathname] === url.searchParams.get('print')) continue;
+    for (const [, wants] of (await (await store.match(url.href)).text()).matchAll(/(?:from|import)\s*\(?\s*["'](\.[^"']+\.js)["']/g)) { const path = new URL(wants, url).pathname; if (!now.files[path] && !saved.has(path)) return true; }
+  }
+  return false;
+}
+
 let upgraded = false;      // looked at before taking over: a page may ask for `fill`, which clears those copies, ahead of `activate`
 self.addEventListener('install', (event) => {
-  event.waitUntil((async () => { upgraded = (await olderCaches()).length > 0; await freshList(); await self.skipWaiting(); })());
+  event.waitUntil((async () => { upgraded = (await olderCaches()).length > 0; stuck = await lacksScripts(await freshList()); await self.skipWaiting(); })());
 });
 
 self.addEventListener('activate', (event) => {
@@ -65,8 +85,9 @@ self.addEventListener('activate', (event) => {
     // (Once for a device, noted in the store: those copies can outlast this worker's version if saving keeps being cut short,
     // and a later update must not open a game again in the middle of a drive.)
     const store = await caches.open(STORE), ONCE = '/offline-reopened';
-    if (!upgraded || await store.match(ONCE)) return;
-    await store.put(ONCE, new Response('1'));
+    const first = upgraded && !(await store.match(ONCE));
+    if (!stuck && !first) return;
+    if (first) await store.put(ONCE, new Response('1'));
     for (const client of await self.clients.matchAll({ type: 'window' })) {
       if (new URL(client.url).pathname.startsWith('/client/games/rig-hero/')) client.navigate(client.url).catch(() => {});
     }
@@ -114,7 +135,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || url.pathname.startsWith('/api/') || url.pathname === LIST) return;
   const path = pathOf(url);
-  if (request.mode === 'navigate') listNow = null;
+  if (request.mode === 'navigate') { listNow = null; list(); event.waitUntil(coming.catch(() => {})); }
   event.respondWith((async () => {
     const print = (await list()).files[path], store = await caches.open(STORE);
     if (print) {
@@ -126,6 +147,7 @@ self.addEventListener('fetch', (event) => {
     try {
       const response = await (older ? withTimeout(fetch(request), TIMEOUT_MS) : fetch(request));
       if (print && response.status === 200 && response.type === 'basic') event.waitUntil(save(store, path, print, response.clone()).catch(() => {}));
+      if (print && response.status === 404 && request.destination === 'script') event.waitUntil(reopen(path, event.clientId).catch(() => {}));
       return response;
     } catch (error) {
       if (older) return older;
