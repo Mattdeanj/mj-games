@@ -23,6 +23,7 @@ import { LEVELS, raceEnds, RESET_HOLD } from "./race.js";
 import { MAX_RIVALS, place } from "./race-core.js";
 import { guard, releaseAll, full } from "./touch.js";
 import { Split, mySeat } from "./split.js";
+import { openTrip } from "./trip.js";
 
 // which part of the rig each row of mods is about (the bays of js/garage-view.js)
 const BAY_OF = { Tires: "tires", Lift: "lift", Regear: "axle", Suspension: "susp", Engine: "engine", Upgrades: "engine", Induction: "engine", "Tire type": "tires" };
@@ -148,7 +149,7 @@ class App {
     if (t && this.catalog.trails.find(x => x.id === t && x.built)) return this.drive(t, this.params.get("rig") || this.save.rig, (this.params.get("gear") || this.build().join(",")).split(",").filter(Boolean));
     this.home();
   }
-  show(...nodes) { this.menu.hidden = false; this.menu.innerHTML = ""; this.menu.classList.remove("shop", "shop-still", "at-lot", "at-shop"); const s = el("section", "screen"); s.append(...nodes); this.menu.append(s); this.menu.scrollTop = 0; return s; }
+  show(...nodes) { this.menu.hidden = false; this.menu.innerHTML = ""; this.menu.classList.remove("shop", "shop-still", "at-lot", "at-shop", "trip"); this.menu.removeAttribute("data-step"); const s = el("section", "screen"); s.append(...nodes); this.menu.append(s); this.menu.scrollTop = 0; return s; }
   trailSrc(t) { return (t.paved ? "art/trails/" : ART + "trails/") + t.id + ".webp"; }      // the circuits' pictures are this game's own
   trailArt(t) { return "url(" + this.trailSrc(t) + ")"; }
   rigArt(r) { const m = { "jeep-wrangler-jl": "wrangler-392", "ford-bronco": "bronco-raptor" }; return r.art ? "art/rigs/" + r.id + ".webp" : ART + "rigs/" + (m[r.id] || r.id + "-print") + ".webp"; }
@@ -197,11 +198,11 @@ class App {
     const done = Object.keys(this.save.best).length, states = new Set(trails.map(t => t.state)).size, gear = this.save.gear.length;
     const grid = el("div", "home-grid");
     grid.append(
-      tile("trails", "Trails", trails.length + " real trails in " + states + " states", () => this.trails(this.pickedState === "TRK" ? [...new Set(trails.map(t => t.state))].sort((a, b) => this.stateName(a).localeCompare(this.stateName(b)))[0] : undefined)),
-      tile("tracks", "More", tracks.length ? "Race circuits, the drag strip and other places" : "None yet", () => this.trails("TRK")),
+      tile("trails", "Trails", trails.length + " real trails in " + states + " states", () => this.pickTrail(this.pickedState === "TRK" ? [...new Set(trails.map(t => t.state))].sort((a, b) => this.stateName(a).localeCompare(this.stateName(b)))[0] : undefined)),
+      tile("tracks", "More", tracks.length ? "Race circuits, the drag strip and other places" : "None yet", () => this.pickTrail("TRK", true)),
       tile("race", "Race", "Beat one to three rivals to the finish", () => this.raceScreen()),
       ...(this.canSplit() ? [tile("split", "Split screen", "Two drivers, a controller each", () => this.splitScreen())] : []),
-      tile("jobs", "Recovery jobs", "Pull stuck rigs out for a score", () => { this.mode = "jobs"; this.trails(this.pickedState === "TRK" ? [...new Set(trails.map(t => t.state))].sort((a, b) => this.stateName(a).localeCompare(this.stateName(b)))[0] : undefined); }),
+      tile("jobs", "Recovery jobs", "Pull stuck rigs out for a score", () => { this.mode = "jobs"; this.pickTrail(this.pickedState === "TRK" ? [...new Set(trails.map(t => t.state))].sort((a, b) => this.stateName(a).localeCompare(this.stateName(b)))[0] : undefined); }),
       tile("garage", "Garage", rig.name + " · " + (gear ? gear + " gear" : "no gear"), () => this.garage()),
       tile("friends", "Drive with friends", "Host a room or join one", () => this.onlineSheet()),
       tile("logbook", "Logbook", done ? done + " finished of " + built.length : "Nothing finished yet", () => this.logbook()),
@@ -242,12 +243,15 @@ class App {
       body.append(btn("Change rig and setup", "key-small", () => this.garage(false, { build: c, title: "Rival " + (k + 1), note: "What this rival drives: pick the rig, then its tires, lift, engine and gear cards. The computer uses lockers, low range, tire pressure and nitrous by itself; it does not use the winch, boards or shovel.", back: () => this.raceScreen() })));
       card.append(img, body); list.append(card);
     });
-    const foot = el("div", "garage-foot"); foot.append(btn("Pick a trail", "key-amber", () => this.trails(this.pickedState)), btn("Race friends online", "", () => this.onlineSheet()));
+    const foot = el("div", "garage-foot"); foot.append(btn("Pick a trail", "key-amber", () => this.pickTrail(this.pickedState)), btn("Race friends online", "", () => this.onlineSheet()));
     nodes.push(el("h3", null, R.n > 1 ? "The rivals" : "The rival"), list, el("p", "sub", "You drive your own rig from the Garage: " + RIG[this.save.rig].name + ", Crawl Index " + rigStats(RIG[this.save.rig], this.build()).score + ". With friends, host or join a room and press the Race key on the trail."), foot);
     this.show(...nodes);
   }
 
   // ---------------------------------------------------------------- state and trail picker
+  // Choosing where to drive: the map on the hood (js/trip.js), or the plain list for whoever chose that last time.
+  // places: only the circuits, cities and other places (the home screen's More).
+  pickTrail(stateId, places) { if (this.seat) return this.seatGarage(); if (this.save.tripList) return this.trails(stateId); warmRig(RIG[this.save.rig]); this._editOff(); openTrip(this, stateId, places); }
   trails(stateId) {
     if (this.seat) return this.seatGarage();
     warmRig(RIG[this.save.rig]);
@@ -261,7 +265,7 @@ class App {
     const last = this.save.last && cat.trails.find(t => t.id === this.save.last);
     stateId = [stateId, this.pickedState, last && last.state, ids[0]].find(s => s && by[s]);
     this.pickedState = stateId;
-    const bar = el("div", "bar"); bar.append(btn("Back", "key-small", () => race ? this.raceScreen() : split ? this.split.lobby() : this.home()), el("h2", null, split ? "Split screen: pick a trail" : jobs ? "Recovery jobs: pick a trail" : race ? "Race: pick a trail" : "Pick a state, then a trail"));
+    const bar = el("div", "bar"); bar.append(btn("Back", "key-small", () => race ? this.raceScreen() : split ? this.split.lobby() : this.home()), el("h2", null, split ? "Split screen: pick a trail" : jobs ? "Recovery jobs: pick a trail" : race ? "Race: pick a trail" : "Pick a state, then a trail"), btn("Map", "key-small", () => { this.save.tripList = false; this.persist(); this.pickTrail(stateId); }));
     if (race) { const R = this.save.race; bar.append(Object.assign(el("p", "sub", LEVELS[R.level].name + " · " + R.cars.slice(0, R.n).map(c => RIG[c.rig].name).join(", ") + ". Lights at the trailhead, first to the finish wins."), { style: "flex-basis:100%;margin:0" })); }
     if (jobs) bar.append(Object.assign(el("p", "sub", "Rigs are stuck beside the trail. Find each one, hook up your strap or winch, and pull it clear. Bring the Winch card for the heavy ones."), { style: "flex-basis:100%;margin:0" }));
     const grid = el("div", "states"); grid.setAttribute("role", "group"); grid.setAttribute("aria-label", "States");
@@ -305,7 +309,7 @@ class App {
     const done = edit && (() => { this._editOff(); edit.back(); });
     // Two places on one screen: the lot out front, where a rig is picked, and the shop behind it, where it is fitted. Mods
     // takes the rig in; Back brings it out again.
-    const onward = () => edit ? btn("Done", "key-amber", done) : onTrail ? btn("Drive on", "key-amber", () => this.swapDone()) : seat ? btn("Ready", "key-amber", go) : btn("Continue to trails", "key-amber", () => this.trails());
+    const onward = () => edit ? btn("Done", "key-amber", done) : onTrail ? btn("Drive on", "key-amber", () => this.swapDone()) : seat ? btn("Ready", "key-amber", go) : btn("Continue to trails", "key-amber", () => this.pickTrail());
     const bar = el("div", "bar"), title = el("h2"), titleText = edit ? edit.title : onTrail ? "Change rig or gear" : seat ? seat.name + ": pick your rig" : "Garage", inBack = btn("Back", "key-small in-shop", () => place("lot"));
     if (!edit && !onTrail && !seat) bar.append(btn("Back", "key-small in-lot", () => this.home())); bar.append(inBack, title);
     const notes = []; bar.classList.add("shop-bar"); if (!edit && !onTrail && !seat) bar.classList.add("signed");      // the sign over the door is the title
@@ -658,7 +662,7 @@ class App {
     const name = el("input", "net-in"); name.maxLength = 16; name.placeholder = "Your name"; name.value = this.save.name || ""; name.autocomplete = "nickname"; name.setAttribute("aria-label", "Your name");
     const code = el("input", "net-in net-code"); code.maxLength = 4; code.placeholder = "CODE"; code.autocapitalize = "characters"; code.autocomplete = "off"; code.spellcheck = false; code.setAttribute("aria-label", "Room code");
     code.oninput = () => { code.value = code.value.toUpperCase().replace(/[^A-Z]/g, ""); };
-    const sel = el("select", "net-in"); sel.setAttribute("aria-label", "Trail to host"); built.forEach(t => sel.append(new Option(t.name + " · " + this.stateName(t.state), t.id))); sel.value = built.find(t => t.id === this.save.last) ? this.save.last : built[0].id;
+    const sel = el("select", "net-in"); sel.setAttribute("aria-label", "Trail to host"); built.forEach(t => sel.append(new Option(t.name + " · " + this.stateName(t.state), t.id))); sel.value = (built.find(t => t.id === this.hostPick) || built.find(t => t.id === this.save.last) || built[0]).id; this.hostPick = null;      // (hostPick: picked on a trailhead's board)
     let busy = false;
     const go = async (what, fn) => {
       if (busy) return; const nm = name.value.trim();
@@ -768,6 +772,7 @@ class App {
     if (this.net && this.net !== net) this.net.close();
     this.net = net || null; if (net) { rigId = net.info.rig; gear = net.info.gear; }
     const t = this.catalog.trails.find(x => x.id === trailId);
+    if (this.tripView) { this.tripView.dispose(); this.tripView = null; }      // two pictures at once would be too much for a phone
     this.menu.hidden = true; this.loading.hidden = false;
     document.getElementById("load-title").textContent = t.name;
     const bar = document.getElementById("load-bar"), text = document.getElementById("load-text");
@@ -781,12 +786,12 @@ class App {
       if (this._shut) return;
       this.game = g; this.loading.hidden = true;
       this.sound.start(engineOf(g.rig, g.gear));
-      g.start(); this.state = "drive";
+      g.start(); this.state = "drive"; if (this.trip && this.trip.id === trailId && this.trip.night) g.setNight(true);      // night, chosen on the trailhead's board
     } catch (e) {
       console.error(e);
       this.loading.hidden = true; this.hudEl.hidden = true;
       if (this.net) { this.net.close(); this.net = null; }
-      this.trails(t.state);
+      this.pickTrail(t.state);
       this.openSheet(el("h2", null, "That trail didn't load"), el("p", "sub", String(e.message || e)), btn("OK", "key-amber", () => this.closeSheet()));
     }
   }
@@ -806,6 +811,6 @@ class App {
   leave() { if (this.seat && !this.seat.mayEnd()) return this.padUI.say(this.seat.other + " is still driving. Press again to end it for both."); this.closeSheet(); this.quit(); }
   // This half is closing: give the graphics memory and the sound back at once, not when the browser gets round to it.
   shut() { this._shut = true; if (this.game) { this.game.dispose(); this.game = null; } if (this.sound.ctx) this.sound.ctx.close().catch(() => {}); if (this.sound.keep) this.sound.keep.pause(); this.persist(); if (this.renderer) { this.renderer.dispose(); this.renderer.forceContextLoss(); } }
-  quit() { if (this.seat) return this.seat.end(); if (this.net) { this.net.close(); this.net = null; } if (this.game) { const s = this.game.world.meta.state; this.game.dispose(); this.game = null; this.renderer.clear(); this.trails(s); } this.state = "menu"; }
+  quit() { if (this.seat) return this.seat.end(); if (this.net) { this.net.close(); this.net = null; } if (this.game) { const s = this.game.world.meta.state; this.game.dispose(); this.game = null; this.renderer.clear(); this.pickTrail(s); } this.state = "menu"; }
 }
 new App();

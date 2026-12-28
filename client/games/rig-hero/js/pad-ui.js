@@ -164,6 +164,7 @@ export class PadUI {
     const r = this.rep;
     if (dir !== r.dir) { r.dir = dir; r.t = 0.4; if (dir) this._move(scope, dir); }
     else if (dir && (r.t -= dt) <= 0) { r.t = 0.13; this._move(scope, dir); }
+    const T = this.app.tripView, rx = p.pad.axes[2] || 0; if (T && !T.dead && scope === this.app.menu && T.canvas.isConnected && T.at !== "board") { const y = p.pad.axes[3] || 0; if (Math.hypot(rx, y) > 0.2) { const k = T.at === "map" ? -420 : 260; T.drag(rx * k * dt, y * k * dt); } return; }      // the trail map and the land on it (trip-view.js) are moved with the right stick
     const ry = p.pad.axes[3] || 0; if (Math.abs(ry) > 0.2) this._scroller(scope).scrollTop += ry * 1100 * dt;
   }
   _scroller(scope) { let e = document.activeElement && scope.contains(document.activeElement) ? document.activeElement : scope.firstElementChild; for (; e && e !== document.body; e = e.parentElement) if (e.scrollHeight > e.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(e).overflowY)) return e; const l = scope.querySelector(".shop-sheet"); return l && l.getClientRects().length ? l : scope; }

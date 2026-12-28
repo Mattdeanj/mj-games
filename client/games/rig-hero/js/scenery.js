@@ -711,6 +711,12 @@ export function townTrees(time) {
   const kinds = ["palm", "oak", "stonepine"].map((k, i) => treePair(k, 11 + i*17));
   return { kinds, mat: swayMaterial(0.0035, time), depth: leafDepth() };
 }
+// What grows round a trailhead (js/trailhead.js): the biome's own trees and shrubs, a few shapes of each, light enough to
+// stand about in a menu. `close` ones are the full shapes, for the few plants near the camera.
+export function headPlants(biome, time, bare = false) {
+  const kinds = (MIX[biome] || MIX.forest).map(([type, share, trunk, scale]) => ({ type, share, scale, tall: !!trunk, far: [3, 20].map(v => bare ? barePlant(type, buildPlant(type, v, true)) : trunk ? treePair(type, v).far : buildPlant(type, v, false)), close: bare || !trunk ? null : buildPlant(type, 37, false) }));
+  return { kinds, mat: bare ? bareMaterial() : swayMaterial(0.0035, time) };
+}
 const CELL = (x, z) => Math.floor(x / 4) * 100003 + Math.floor(z / 4), CLEAR = 2.6, CLEAR_LOW = 1.4;      // m from the driven line to the bark of the nearest tree, and to the middle of a bush
 export class Forest {
   // `bare` (Low graphics): each square's plants of one kind are one mesh of plain solid shapes, with no ground cover
@@ -1314,10 +1320,10 @@ export function buildWater(scene, world, bump) {
 // ---------------------------------------------------------------- rain and snow
 // Falling rain or snow in a box that travels with the camera.
 export class Weather {
-  constructor(scene, kind, n = 900) {
-    this.kind = kind; this.n = n; this.scene = scene; const snow = kind === "snow", R = Math.random;
+  constructor(scene, kind, n = 900, wide = 36) {      // wide: metres across the part of the air it falls in, about the camera
+    this.kind = kind; this.n = n; this.wide = wide; const tall = this.tall = Math.min(16, wide); this.scene = scene; const snow = kind === "snow", R = Math.random;
     this.p = new Float32Array(n * 3); this.v = new Float32Array(n);
-    for (let i = 0; i < n; i++) { this.p[i * 3] = (R() - 0.5) * 36; this.p[i * 3 + 1] = R() * 16 - 3; this.p[i * 3 + 2] = (R() - 0.5) * 36; this.v[i] = snow ? 1.2 + R() * 1.2 : 15 + R() * 6; }
+    for (let i = 0; i < n; i++) { this.p[i * 3] = (R() - 0.5) * wide; this.p[i * 3 + 1] = (R() - 3 / 16) * tall; this.p[i * 3 + 2] = (R() - 0.5) * wide; this.v[i] = snow ? 1.2 + R() * 1.2 : 15 + R() * 6; }
     const g = this.geo = new THREE.BufferGeometry();
     if (snow) {
       this.pos = new Float32Array(n * 3); g.setAttribute("position", new THREE.BufferAttribute(this.pos, 3));
@@ -1334,7 +1340,7 @@ export class Weather {
     const { p, v, n, pos } = this, snow = this.kind === "snow"; this.t += dt;
     for (let i = 0; i < n; i++) {
       p[i * 3 + 1] -= v[i] * dt; if (snow) { p[i * 3] += Math.sin(this.t * 0.9 + i) * 0.4 * dt; p[i * 3 + 2] += Math.cos(this.t * 0.7 + i * 1.3) * 0.4 * dt; } else p[i * 3] += 1.6 * dt;
-      if (p[i * 3 + 1] < -3) p[i * 3 + 1] += 16; if (p[i * 3] > 18) p[i * 3] -= 36;
+      if (p[i * 3 + 1] < -3 / 16 * this.tall) p[i * 3 + 1] += this.tall; if (p[i * 3] > this.wide / 2) p[i * 3] -= this.wide;
       const x = cam.x + p[i * 3], y = cam.y + p[i * 3 + 1], z = cam.z + p[i * 3 + 2];
       // a flake right at the lens would fill the screen
       if (snow) { const close = p[i * 3] * p[i * 3] + p[i * 3 + 1] * p[i * 3 + 1] + p[i * 3 + 2] * p[i * 3 + 2] < 9; pos[i * 3] = x; pos[i * 3 + 1] = close ? y - 500 : y; pos[i * 3 + 2] = z; }

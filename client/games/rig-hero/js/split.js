@@ -169,7 +169,7 @@ export class Split {
     bar.append(Object.assign(el("p", "sub", "Two drivers on this screen, a controller and a rig each, on the same trail. You can bump, strap and race each other."), { style: "flex-basis:100%;margin:0" }));
     const seats = el("div", "split-seats"), cards = [1, 2].map(n => { const d = el("div", "panel split-seat"), b = el("b", null, ""), s = el("span", "sub", ""), kid = btn("", "key-small", () => { c.kid[n - 1] = !c.kid[n - 1]; a.persist(); this.draw(); });
       b.setAttribute("role", "status"); kid.title = "For a small child: the rig drives itself along slowly, stays on the trail and gets itself unstuck."; d.append(el("p", "kicker", "Player " + n), b, s, kid); seats.append(d); return [d, b, s, kid]; });
-    const go = btn("Pick a trail", "key-amber", () => { if (this.online === "join") return this._open(() => this._join(this.code)); this.draw = null; a.trails(a.pickedState); }), swap = btn("Swap sides", "", () => { this.pads.swap(); this.draw(); });
+    const go = btn("Pick a trail", "key-amber", () => { if (this.online === "join") return this._open(() => this._join(this.code)); this.draw = null; a.pickTrail(a.pickedState); }), swap = btn("Swap sides", "", () => { this.pads.swap(); this.draw(); });
     const row = (label, key, opts, note) => { const r = el("div", "row"); r.append(el("span", "lab", label)); for (const [v, t] of opts) { const b = btn(t, "key-small", () => { c[key] = v; a.persist(); [...r.querySelectorAll("button")].forEach(x => x.setAttribute("aria-pressed", x === b)); }); b.setAttribute("aria-pressed", c[key] === v); r.append(b); } const box = el("div", "panel split-opt"); box.append(r, el("p", "sub", note)); return box; };
     const foot = el("div", "garage-foot"); foot.append(go, swap);
     this.draw = () => {
@@ -260,7 +260,7 @@ export class Split {
       for (const s of this.seats) { try { if (s.app) s.app.shut(); } catch (e) { console.error(e); } s.net.on = s.net.up = false; s.net._off(); }
       const joined = this.room && !this.room.host; this._leaveRoom();
       this.root.remove(); this.root = null; this.seats = []; this.files.clear(); this.waiting = []; window.__rhSplit = null; this.ending = false;
-      const a = this.app; a.padUI.wake(); if (joined) this.lobby(); else a.trails(a.pickedState);
+      const a = this.app; a.padUI.wake(); if (joined) this.lobby(); else a.pickTrail(a.pickedState);
     }, 0);
   }
 }
