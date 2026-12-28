@@ -849,7 +849,9 @@ export class Game {
   }
   _joinIn() {
     const net = this.net, all = [...this.remotes.values()].filter(r => r && r.seen), far = all.filter(r => !r.near), room = net.pair && !net.local;
-    if (room && !far.length) return;      // two on one computer, in a room: it is the friends they line up with
+    // two on one computer, in a room: it is the friends they line up with, once those are in sight. With no friend in the room
+    // there is nobody to make way for: one who comes later finds their own place (or this rig, which was here first, would be moved)
+    if (room && !far.length) { if (!net.far.size) this.joinAt = false; return; }
     this.joinAt = false; if (this.started) return;
     const c = room ? far.reduce((a, b) => b.s > a.s ? b : a) : this.convoy, head = this.world.startS ? this.world.startS - 4 : 0;
     if (c.s - head > 30 && !net.local) return this._joinBehind(c, room && !net.first ? 21 : 10);

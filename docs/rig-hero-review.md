@@ -325,3 +325,25 @@ Left:
 - Not tried by anyone: real controllers, a real graphics chip, Safari. Two controllers of one make give the browser the
   same name: if both drop out and come back in the other order the halves trade hands (Swap sides is on the join screen
   only).
+
+## 2026-12-27 night: split screen with friends online, four drivers (PR 88, `e80d47c6`, on top of PR 86)
+
+Checks, all passing: `split-online` (t17), `split`, `online`, `race-online`. The room server is unchanged, and its rules
+were read against the new client code: a seat is one connection, so a second request to sit from the same connection
+cannot make a second seat; the names the two halves are known by pass the server's name rule untouched, which is what
+lets a half tell its own computer's seats from a friend's.
+
+Friends who each drive alone (`Net`, no split screen): the reconnect now waits to be seated before it calls itself up,
+and asks a full room again for 70 s. A joiner is still set down behind a driver more than 30 m from the start, now
+measured from the start line. In the arena a second driver starts 9 m to the side of the first, not on the same mark.
+With three or more, Jump goes to the nearest driver who is not beside you. Two friends see nothing else new.
+
+Fixed (PR against the four-driver branch):
+- **A friend joining alone moved the host.** A split screen pair hosting at the trailhead was left waiting to line up
+  with friends who were not there yet. When a friend who drives alone joined, on player 1's spot, it was player 1's rig
+  that was set down 22 m up the trail. Seen in a browser with the real room code. With no friend in the room a half now
+  stops waiting (`Game._joinIn`), and the one who arrives moves. New check: `tests/split-solo.mjs`.
+
+Left: the friend still lands on player 1 for a moment before moving clear, as a joiner always has online. Not tried
+over a real network, with real controllers or on a real graphics chip. Start places for four were the author's check
+(k3, k4, k7, k20, t34), not repeated here.
