@@ -193,7 +193,18 @@ test('voice chat: a flood is cut to the rate, and the server carries only so muc
   for (let i = 0; i < 500; i++) a.fire('rig:talk', p);
   assert.equal(b.got('rig:talk').length, 50);
   for (let i = 0; i < 250000 && !a.got('rig:talkfull').length; i++) { clock += 40; a.fire('rig:talk', p); }
-  const got = b.got('rig:talk').length; assert.ok(got * 400 <= 90 * 1024 * 1024 && got > 200000, String(got)); assert.ok(a.got('rig:talkfull').length > 0);
+  const got = b.got('rig:talk').length; assert.ok(got * 500 <= 90 * 1024 * 1024 && got > 180000, String(got)); assert.ok(a.got('rig:talkfull').length > 0);
   clock += 24 * 60 * 60 * 1000; a.fire('rig:talk', p);
   assert.equal(b.got('rig:talk').length, got + 1, 'a new day');
+});
+
+test('codes cannot be guessed by trying them all: an address that keeps getting them wrong has to wait', () => {
+  const join = setup();
+  const [a, b, c, d] = ['a', 'b', 'c', 'd'].map((n) => { const s = fakeSocket(n); s.handshake = { auth: {}, headers: { 'cf-connecting-ip': n === 'd' ? '2.2.2.2' : n === 'a' ? '3.3.3.3' : '1.1.1.1' } }; join(s); return s; });
+  const { code } = a.call('create', { trail: 't5', rig: 'ford-bronco' }), wrong = code === 'ZZZZ' ? 'YYYY' : 'ZZZZ';
+  for (let i = 0; i < 20; i++) assert.match(b.call('join', { code: wrong, peek: true }).error, /No room/);
+  assert.match(b.call('join', { code, peek: true }).error, /Too many/, 'even the right one now');
+  assert.match(c.call('join', { code, revive: true, trail: 't5', rig: 'ford-bronco' }).error, /Too many/, 'a new connection from there is no way round it');
+  assert.equal(d.call('join', { code, rig: 'ford-bronco' }).ok, true, 'a friend elsewhere is not held up');
+  clock += 10000; assert.equal(b.call('join', { code, rig: 'ford-bronco' }).ok, true, 'and it passes');
 });

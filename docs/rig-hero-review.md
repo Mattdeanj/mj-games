@@ -347,3 +347,23 @@ Fixed (PR against the four-driver branch):
 Left: the friend still lands on player 1 for a moment before moving clear, as a joiner always has online. Not tried
 over a real network, with real controllers or on a real graphics chip. Start places for four were the author's check
 (k3, k4, k7, k20, t34), not repeated here.
+
+## 2026-12-27 night: voice chat with friends (PR 90, `5f2e21f8`, on top of PRs 88 and 86)
+
+Read for when the microphone is open, who can hear it and what the server lets through. Tried in a browser: on and off in
+quick turns while the browser still asks, the device taking the microphone away twice at once, off or muted during that,
+a refused microphone, a room that is lost. Checks with the fixes in: `voice` (both halves), `online`, `split-online`,
+`split`, `race-online`, `kid-ui`, `hud-overlap`, `touch`, all server tests, types.
+
+Fixed:
+- **The microphone stayed open after a room was lost for good** (`js/net.js`). When the seat could not be taken again (one
+  unanswered request is enough), the game let go of the room but not of the voice: friends linked directly still heard the
+  driver, and neither the Voice key nor Off in the pause menu did anything. It closes now, and `tests/voice.mjs` checks it.
+- **Room codes could be guessed by trying them all** (`server/rigRooms.ts`). There are 331,776 and nothing limited the
+  tries (84,000 a second on this machine). It mattered less before people talked there. Now 20 wrong ones from an address, then one in 5 s.
+- **Nobody was told who could hear them** (`js/voice.js`). A line now names whoever joins the talk, listeners included.
+- The day's 90 MB of carried sound counted the sound but not what goes around each packet, about a third more (`TALK_OVER`).
+- On an upright phone the room line cut "mic on" off; it stands before the number of drivers now (`js/hud.js`).
+
+Left: the day's count starts again when the server has slept. Voice left on opens the microphone again in the next room
+(shown on the key and the room line). Not tried by anyone: real phones, a real microphone, real networks, echo from speakers.

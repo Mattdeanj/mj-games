@@ -58,7 +58,7 @@ export class Net {
       // (a full room is usually full of this driver's own old seat, until the server notices that connection has gone)
       const ask = left => { if (this.sock !== sock || !sock.connected || this.up) return; this._ask("join", Object.assign({ code: this.code, revive: true, trail: this.trail }, this.info)).then(r => {
         if (this.sock !== sock) return;
-        if (r.error) { if (!sock.connected) return; if (left > 0 && /full/.test(r.error)) { setTimeout(ask, FULL_AGAIN, left - 1); return; } this.code = ""; if (this.onLink) this.onLink(false, r.error); return; }
+        if (r.error) { if (!sock.connected) return; if (left > 0 && /full/.test(r.error)) { setTimeout(ask, FULL_AGAIN, left - 1); return; } this.code = ""; if (this.onClosed) this.onClosed(); if (this.onLink) this.onLink(false, r.error); return; }      // (the room is lost for good: the microphone closes with it)
         this.up = true; this.you = r.you; this.drivers = r.drivers; if (this.onRoster) this.onRoster(r.drivers); if (this.onLink) this.onLink(true); if (this.onSeated) this.onSeated();
       }); };
       ask(FULL_TRIES);

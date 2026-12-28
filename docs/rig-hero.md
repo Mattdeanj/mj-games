@@ -793,8 +793,11 @@ simulated twice, so nothing can disagree about who climbed what.
     turns voice on later calls the others. So friends in a talk can see each other's internet address, as in any such call.
   - Where two devices cannot reach each other within 4 s, or the link breaks, the room server carries that pair's sound
     (`rig:talk`: 40 ms packets of 324 bytes, four bits a sample at 16 kHz, `js/voice-worklet.js`, only while someone talks).
-    No paid relay is needed. It costs about 29 MB for an hour of one voice to one listener, and the server stops at 90 MB a
-    day, because Render's free plan has 5 GB a month and stops the rooms when that is gone.
+    No paid relay is needed. It costs about 38 MB for an hour of one voice to one listener, and the server stops at 90 MB a
+    day (counted in memory, so a server that has slept starts again), because Render's free plan has 5 GB a month and stops
+    the rooms when that is gone.
+  - A room is only as private as its code, so 20 wrong codes from one internet address and it has to wait (`GUESSES` in
+    `rigRooms.ts`). Whoever has voice on is told when someone joins the talk. A room lost for good closes the microphone.
   - Whoever talks has an amber name plate, and the game's own sound drops to 40% meanwhile. No microphone, or refused: listening only.
   - A split screen has one microphone and one voice, on player 1's seat (`App.main`); both halves show and work it.
   - An iPhone turns all other sound down while a page has the microphone (WebKit bug 236219, open): nothing here can undo it.

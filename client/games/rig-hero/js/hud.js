@@ -210,7 +210,7 @@ export class Hud {
       this.act.jump.hidden = this.act.strap.hidden = !on;
       if (on) { this.act.jump.firstChild.textContent = "Jump to " + (g.jumpT || c).name; this.act.strap.firstChild.textContent = c.strap ? "Strap off" : "Strap"; this.act.strap.setAttribute("aria-pressed", c.strap); }
       let n = 1; for (const r of g.remotes.values()) if (r) n++;
-      if (g.net.local) this.gap(); else this.room.textContent = g.net.up ? "Room " + g.net.code + " · " + (n > (g.net.pair ? 2 : 1) ? n + " drivers" : "waiting for a friend") + ({ on: " · mic on", muted: " · muted" }[this._vs] || "") : "Room " + g.net.code + " · offline";
+      if (g.net.local) this.gap(); else this.room.textContent = g.net.up ? "Room " + g.net.code + ({ on: " · mic on", muted: " · muted" }[this._vs] || "") + " · " + (n > (g.net.pair ? 2 : 1) ? n + " drivers" : "waiting for a friend") : "Room " + g.net.code + " · offline";
       this.room.classList.toggle("alone", n < (g.net.pair ? 3 : 2) && !g.net.local); this.room.classList.toggle("down", !g.net.up);
     }
     this.voice();

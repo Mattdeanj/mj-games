@@ -44,7 +44,7 @@ try {
   check(await A.evaluate(() => window.__rh.settings.voice && JSON.parse(localStorage.getItem("rig-hero-v1")).settings.voice), "and it is remembered for the next room");
   check(await wait(B, () => /Ann turned voice chat on/.test(window.__rh.game.hud.hint.textContent), null, 5000), "the friend is told"); check((await see(B)).asked === 0, "and is not made to join");
   await B.keyboard.press("j"); check(await wait(B, () => [...window.__rh.voice.peers.values()].some(p => p.direct)) && await wait(A, () => [...window.__rh.voice.peers.values()].some(p => p.direct)), "Ann and Bo are linked directly");
-  check(await hears(A, "Bo"), "Ann hears Bo"); check(await hears(B, "Ann"), "Bo hears Ann");
+  check(await wait(A, () => /Bo joined the voice chat and can hear you/.test(window.__rh.game.hud.hint.textContent), null, 6000), "Ann is told that Bo can hear her"); check(await hears(A, "Bo"), "Ann hears Bo"); check(await hears(B, "Ann"), "Bo hears Ann");
   check(await wait(A, () => [...window.__rh.game.remotes.values()].some(r => r && r.talking), null, 8000), "Bo's name plate lights up while Bo talks"); check(await wait(A, () => window.__rh.sound.low === true, null, 8000), "and the game steps back in volume");
   if (shots) { await A.evaluate(() => { const g = window.__rh.game; delete g.render; }); await A.waitForTimeout(2500); await A.screenshot({ path: shots + "/voice-drive.png" }); }
   // ---- muted
@@ -74,5 +74,7 @@ try {
   check(await hears(S, "Ann") && await hears(A, "Duo P1"), "and goes on once both drive", (await see(S)).peers); check((await see(S)).open === 1, "with one microphone open"); check((await see(A)).peers.length === 1, "and one voice for the two of them");
   await half(2).evaluate(() => window.__rh.game.hud.act.voice.click()); const keys = [await key(half(1)), await key(half(2))]; check(keys.every(k => /^Muted/.test(k)), "either driver's key mutes it, and both show it", keys); if (shots) await S.screenshot({ path: shots + "/voice-split.png" });
   await half(1).evaluate(() => { window.__rh.leave(); window.__rh.leave(); }); check(await wait(S, () => window.__rh.voice.state === "off" && window.__tracks.every(t => t.readyState === "ended")), "ending the split screen closes it");
+  // ---- a room that is lost for good (the seat could not be taken again)
+  check(await A.evaluate(() => { const n = window.__rh.net, ask = n._ask; n._ask = function (ev, p) { return ev === "join" ? Promise.resolve({ error: "The server didn't answer." }) : ask.call(this, ev, p); }; n.sock.io.engine.close(); return window.__tracks.some(t => t.readyState === "live"); }), "Ann's microphone is open"); check(await wait(A, () => window.__rh.net.code === "" && window.__rh.voice.state === "off" && window.__tracks.every(t => t.readyState === "ended")), "losing the room for good closes it", await see(A));
 } catch (e) { if (e) check(false, "ran to the end: " + e.message); }
 await b.close(); await shy.close(); web.close(); io.close(); hs.close(); if (bad) { console.log(bad + " voice chat check(s) failed."); process.exit(1); } console.log("Voice chat check passed."); process.exit(0);

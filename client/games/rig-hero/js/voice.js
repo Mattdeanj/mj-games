@@ -136,7 +136,7 @@ export class Voice {
   _voice(v) {
     if (!v.on) { if (this._drop(v.id)) this.h.change(); return; }
     if (!this.on) { if (!this.starting && !v.muted && this._told !== v.id) { this._told = v.id; this.h.say(v.name + " turned voice chat on. Turn yours on to talk."); } return; }
-    const p = this.peers.get(v.id); if (p) p.muted = v.muted; else this._meet(v); this.h.change();
+    const p = this.peers.get(v.id); if (p) p.muted = v.muted; else { this._meet(v); this.h.say(v.name + " joined the voice chat" + (this.deaf || this.muted ? "." : " and can hear you.")); } this.h.change();
   }
   _meet(v) { this._drop(v.id); this.peers.set(v.id, { id: v.id, name: v.name, muted: v.muted, pc: null, sid: 0, calls: false, ice: [], set: false, direct: false, since: performance.now(), wait: AGAIN, el: null, at: 0, next: 0, talking: false }); }
   _hang(p) { p.direct = p.set = false; p.ice = []; clearTimeout(p.redo); if (p.pc) { p.pc.onconnectionstatechange = p.pc.onicecandidate = p.pc.ontrack = null; p.pc.close(); p.pc = null; } if (p.el) { p.el.pause(); p.el.srcObject = null; p.el = null; } }
