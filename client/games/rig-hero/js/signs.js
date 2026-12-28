@@ -249,7 +249,7 @@ class Cell extends T.LOD {
       this.col.push(c.r,c.g,c.b); this.coat.push(coating);
     }
     this.p.push(...g.attributes.position.array);
-    for(let j=0;j<(g.index?.count||uv.count);j++) this.i.push(base+(g.index?g.index.getX(j):j));
+    for(let j=0;j<(g.index?.count??uv.count);j++) this.i.push(base+(g.index?g.index.getX(j):j));
     g.dispose();
   }
   build(mat) {
@@ -319,7 +319,7 @@ function buildSign(kit,cell,a,far){
     const points=k==="triangle"?[[-W/2,-H/2],[W/2,-H/2],[0,H/2]]:k==="bend"?[[0,-H/2],[W/2,0],[0,H/2],[-W/2,0]]:outline(W,H,low?0:round,dir), coat=road?1:drag?2:0;
     if(!low && (t.kind==="name"||t.kind==="rating")){
       // Break one corner along the grain. Both faces use the same outline.
-      points.splice(0,4,[W/2,H/2-.029],[W/2-.035-r()*.052,H/2]);
+      points.splice(0,round?4:1,[W/2,H/2-.029],[W/2-.035-r()*.052,H/2]);
     }
     const shape=new T.Shape(points.map(([u,v])=>new T.Vector2(u,v)));
     const face=new T.ShapeGeometry(shape),uv=face.attributes.uv;
@@ -412,9 +412,13 @@ function buildSign(kit,cell,a,far){
   const split=tiles[1]?.kind==="rating";
   const Y=split?h*.149:0;
   panel(tiles[0],Y,D,Z,road?h*.07:k==="land"?.067:k==="park"?.12:.016);
-  if(split) panel(tiles[1],-h*.36,D*.94,Z);
+  if(split) panel(tiles[1],-h*.36,D*.94,Z,.011);
   const extra=tiles.find(t=>t.dir);
-  if(extra)panel(extra,-h/2-extra.h*.78,D*.85,Z,.018);
+  if(extra){
+    panel(extra,-h/2-extra.h*.78,D*.85,Z,.018);
+    // The short distance board fits between the two uprights.
+    if(k==="land")for(const side of [-1,1])bar(side*.68,-h/2-.12,Z-.02,.065,.57,.04,iron);
+  }
   if(low)return;
   if(k==="map"||drag){
     for(const sd of [-1,1]){
@@ -431,7 +435,10 @@ function buildSign(kit,cell,a,far){
       if(split||arch||k==="land")box(bx,0,Z-.035,.09,h*.96,.07);
       bolt(bx,Y,Z+D,arch?.071:.034);
       if(split)bolt(bx,-h*.36,Z+D*.94,.029);
-      if(extra)bolt(0,-h/2-extra.h*.78+sd*.154,Z+D*.85,.019);
+      if(extra){
+        const hanger=k==="land";
+        bolt(hanger?sd*.68:0,-h/2-extra.h*.78+(hanger?0:sd*.154),Z+D*.85,.019);
+      }
     }
   }
   if(kit.snow)box(0,h/2+.026,Z+D*.5,w*.98,.062,D+.06,"#ffffff",kit.steel);

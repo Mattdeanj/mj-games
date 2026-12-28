@@ -257,7 +257,16 @@ export class Arena {
         for (const y of [9,h-10]) { x.fillStyle = "#292725"; x.fillRect(i * pw + 8, y, 5, 5); }
       }
     });
-    strip(BANK, bankTop, BANK, F0, mat(Object.assign({ map: banner, roughness: 0.6, emissive: 0xffffff, emissiveMap: banner, emissiveIntensity: night ? 0.55 : 0.2 }, side)), 56);
+    // The bank strip winds outwards. Only the inside carries ink and stadium wash.
+    const print = mat(Object.assign({ map: banner, roughness: 0.8, emissive: 0xffffff, emissiveMap: banner, emissiveIntensity: night ? 0.55 : 0.2 }, side));
+    print.onBeforeCompile = sh => {
+      sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
+        if (gl_FrontFacing) {
+          float seam = smoothstep(.0, .012, fract(vMapUv.x * 6.));
+          diffuseColor.rgb = vec3(.46,.42,.35) * (.72 + .28 * seam) * (.67 + .33 * vMapUv.y);
+        }`).replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\nif (gl_FrontFacing) totalEmissiveRadiance = vec3(0.);");
+    };
+    strip(BANK, bankTop, BANK, F0, print, 56).castShadow = true;
     plain(BANK, F0, BANK + 0.6, F0, 0x55595f);
 
     // two tiers of stepped rows with a walkway between them, a wall with doorways behind the walkway, a roof over the top tier
