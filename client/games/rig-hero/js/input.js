@@ -28,13 +28,16 @@ const KEY_AT = [1, 7], KEY_OUT = [2.6, 1.4], KEY_BACK = [4, 6], KEY_OVER = 7, KE
 // overshot the speed that was wanted. Off the pavement it now starts at GAS_FROM and builds while the key is held (GAS_RISE, a
 // share a second: slower at a crawl, KEY_AT_G m/s, than once rolling), and is gone the moment it is let go. It is the same on a climb: a quicker one there
 // brought the wheelspin back and cleared no more obstacles. On pavement (`paved`,
-// set by the game), in the air and with the handbrake on it is all there at once, as it was. The same for the key that backs up.
+// set by the game; bends below), in the air and with the handbrake on it is all there at once, as it was. The same for the key that backs up.
 // Check: tests/keys.mjs.
 const GAS_FROM = 0.2, GAS_RISE = [0.5, 0.8], KEY_AT_G = [3, 8];
+// In a paved bend (the wheel past BEND_GAS[0] of full, faster than BEND_GAS[1] m/s) the key pressed again builds from GAS_FROM too, BEND_GAS[2] a
+// share a second, and BEND_GAS[3] once the wheel comes straight. A key held on into the bend is not taken back. Only with the aids On (`bends`).
+const BEND_GAS = [0.35, 8, 1, 3];
 const HOLD_MS = 1.2;
 export class Input {
   constructor() {
-    this.keys = new Set(); this.touch = { steer: 0, gas: 0, brake: 0, hand: false, climb: 0 }; this.canFly = false; this.flying = false; this.pressed = []; this.steer = 0; this.gasK = 0; this.paved = false;      // canFly and flying are set by the game: a rig that can fly, and one in the air
+    this.keys = new Set(); this.touch = { steer: 0, gas: 0, brake: 0, hand: false, climb: 0 }; this.canFly = false; this.flying = false; this.pressed = []; this.steer = 0; this.gasK = 0; this.paved = false; this.bends = false;      // canFly and flying are set by the game: a rig that can fly, and one in the air
     this.reverse = false; this.holdBrake = 0; this.held = 0; this.tilt = false; this.feel = "normal";      // `feel` is set by the app from the settings
     addEventListener("keydown", e => {
       if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
@@ -67,7 +70,12 @@ export class Input {
   }
   // The gas a held key gives after `dt` more seconds; `down` is whether a gas key is held, at more than Shift's creep.
   _keyGas(dt, down, sp, hand) {
-    if (!down) return this.gasK = 0; if (this.paved || this.flying || hand) return this.gasK = 1;
+    if (!down) return this.gasK = 0; if (this.flying || hand) return this.gasK = 1;
+    if (this.paved) {
+      const bend = this.bends && Math.abs(this.steer) > BEND_GAS[0] && sp > BEND_GAS[1];
+      if (!this.gasK) return this.gasK = bend ? GAS_FROM : 1;
+      return this.gasK = this.bends ? Math.min(1, this.gasK + BEND_GAS[bend ? 2 : 3] * dt) : 1;
+    }
     const q = Math.max(0, Math.min(1, (sp - KEY_AT_G[0]) / (KEY_AT_G[1] - KEY_AT_G[0])));
     return this.gasK = this.gasK ? Math.min(1, this.gasK + (GAS_RISE[0] + (GAS_RISE[1] - GAS_RISE[0]) * q) * dt) : GAS_FROM;
   }

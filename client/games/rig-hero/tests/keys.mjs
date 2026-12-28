@@ -44,6 +44,12 @@ ok(T.now.bad <= 4 && T.now.bad < T.was.bad / 2 && T.now.mph > T.was.mph, "the dr
 const press = (secs, set = {}, k = ["ArrowUp"]) => { const I = new Input(); Object.assign(I, set); for (const c of k) I.keys.add(c); let r; for (let t = 0; t < secs - 1e-6; t += DT) r = I.read(DT, set.sp || 0, true); return r.drive; };
 ok(press(0.1) < 0.3 && press(0.8) < 0.65 && press(1.8) === 1, "off the pavement the gas key starts gently and still gives all of it, in 1.6 s");
 ok(press(0.05, { paved: true }) === 1 && press(0.05, { flying: true }) === 1 && press(0.05, {}, ["ArrowUp", "Space"]) === 1, "on pavement, in the air and with the handbrake it is all there at once");
+// pressed again in a paved bend it builds, a key already held down is left alone, and it is all there on a straight or without the aids
+ok(press(0.05, { paved: true, bends: true }) === 1, "on a paved straight the gas key is all there at once with the aids On too");
+{ const I = new Input(), go = (t, keys, sp = 15) => { I.keys.clear(); for (const k of keys) I.keys.add(k); let r; for (let q = 0; q < t; q += DT) r = I.read(DT, sp, true).drive; return r; };
+  I.paved = I.bends = true; go(1, ["ArrowRight"]); const soft = go(0.1, ["ArrowRight", "ArrowUp"]), full = go(1, ["ArrowRight", "ArrowUp"]); go(1, []); go(0.2, ["ArrowUp"]); const held = go(1, ["ArrowRight", "ArrowUp"]);
+  go(1, ["ArrowRight"]); I.bends = false; const off = go(0.05, ["ArrowRight", "ArrowUp"]);
+  ok(soft < 0.35 && full === 1 && held === 1 && off === 1, "in a paved bend it starts gently when pressed again, is not taken back when held on, and is as before without the aids"); }
 ok(press(1.8, {}, ["ArrowUp", "ShiftLeft"]) === 0.18 && press(0.1, { reverse: true }, ["ArrowDown"]) > -0.3 && press(1.8, { reverse: true }, ["ArrowDown"]) === -1, "Shift still creeps, and backing up builds the same way");
 const C = { was: { spin: 0, over: 0, m: 0 }, now: { spin: 0, over: 0, m: 0 } };
 for (const [id, rig] of [["t34", "jeep-wrangler-jl"], ["t10", "ford-bronco"], ["t22", "suzuki-jimny"]]) {
