@@ -292,6 +292,29 @@ Fixed: nothing. Not reviewed: the ground and rock graphics branch (`astra/ground
 
 Left, for the owner: on an upright phone the gauges box is now about half the screen's width, where it was a third.
 
+## 2026-12-27, fourth review: runs 75 to 77 and PRs 80, 81, 82, before the live push
+
+Reviewed: PR 78 at `f519ea25` (hints for creeping through soft ground and for an engine out of pull, two places on t25
+and t36 eased), PR 80 at `18c9622f` (gear a rig comes with counts as stock), PR 81 at `26bc1f14` (Kid controls, with
+flying, and a crash in a race on a trail when a rival sits on your tail), PR 82 at `d9fd0c5e` (controller pedals,
+steering reach, new layout). All read, and checked merged together on `main` (`d29042b0`).
+
+- 28 checks pass on the combination (coach 788 of 789, convoy, set-down, gamepad, kid, kid-ui, kid-pad, kid-fly, race,
+  race-ui, city-race, playground, hud-overlap among them); 140 of 140 obstacles hold their grade. The long ones ran with
+  the first versions of PRs 81 and 82; what those changed after that is only the kid and controller code, checked again.
+- Kid controls off: 40 s of scripted driving on t34 and k6 ends each 10 s in the same place as on `main`, to 0.1 mm.
+- Kid controls on with a controller: drives itself, trigger and lower button are Go, the stick held over stays on the
+  trail, the brake stops it without backing up, the other buttons switch nothing.
+- The out-of-pull hint with the nose against a wall: the same hints in the same order as before.
+
+Fixed:
+- PR 81 (put in by its thread): turn assist left on is put away when Kid controls come on. It cut in now and then with
+  the wheel held over, and a child cannot switch it off. `tests/kid-pad.mjs` is the controller check above.
+- `tests/touch.mjs`: "a cancelled touch lets the gas go" failed once under load because it looked before the page had heard of the
+  touch being cancelled. It waits 80 ms now. The game was right.
+
+Left, for the owner: a real controller, a real child and tilt steering on a real iPhone have not been tried.
+
 ## 2026-12-27 evening: two-player split screen (PR 86, `95f691e7`) and kid controls on a controller (PR 85, `4080acb0`)
 
 Asked for by the owner with the split screen itself ("Do it with Opus in careful steps, and then you can use Fable to
@@ -367,3 +390,85 @@ Fixed:
 
 Left: the day's count starts again when the server has slept. Voice left on opens the microphone again in the next room
 (shown on the key and the room line). Not tried by anyone: real phones, a real microphone, real networks, echo from speakers.
+
+## 2026-12-27 night: nine pull requests together (PRs 92 to 96, 98, 100 and the hourly runs 78 to 84 in PR 84), on the garage and the signs
+
+Heads: 95 `ba846344`, 96 `cbe27b5d`, 93 `c6214080`, 94 `7f9f2755`, 92 `c8bd5228`, 100 `40064a27`, 84 `34a816dd`, 98 `09c766c1`,
+on main `170aa43d` (which has the garage, PRs 97 and 99, and the signs). Joined by
+hand, since most of them change `js/app.js`, `js/game.js` and `server/rigRooms.ts`, and read and run as one. About 60 game checks, the
+305 server tests and the type check pass. The hourly runs needed nothing.
+
+Fixed:
+- **A race could be called in the middle of shared recovery jobs** (95 with 96): friends' races now need `!this.jobs` (`js/game.js`).
+- **The lot stuttered while it prepared rigs** (97): the ramp test behind a rig's numbers ran in one go, up to a second here. `statsAhead`
+  (`js/stats.js`) does one lift at a time and waits while a rig rolls out. The numbers are the same.
+- **A lift back before an obstacle cost trail score points at it**, and a third one made it a 0 (98, `TrailScore.watch`).
+- Contact notes piled up for the whole drive with the sound off (98, `js/rub.js`).
+- Checks that had fallen behind: `split`, `split-modes` (the lot's layout), `split-places` (Line up now asks by itself), `trail-score`,
+  `city-convoy` and `city-race` (the signs' fonts; `race._mine`).
+
+Also tried: Playground online with Regroup and the next trail; the next trail during shared jobs and a race in split screen; Line up four times
+running in split screen, one driver late, one holding the gas (both on the line, in their own lanes, every run timed). Looked at: the hot
+tubs, the Escalator, the Tumbler, the rock marks. Drawing cost: the workshop on Low 133 draws and 218,000 triangles against the old
+garage's 201 and 372,000; every rock mark laid (2,600) made no difference that could be measured.
+
+`drag`, `together`, `split-online` and `race-online` can fail on a busy machine; run alone they pass. Not tried by anyone: real phones,
+the iPad, real networks. The contact sounds were judged by the owner, not here.
+The garage's finishing pass and the signs were made and checked by their own threads; here they were only run together with the rest.
+PR 101 (High becomes Medium) is not in it: the owner chose to wait until the new High is finished.
+
+## 2026-12-28, small hours: the trail menu, the driving line and the faster opening (PRs 102, 104, 105), joined onto the batch above
+
+Heads: 102 `b7fc4855`, 104 `ee2b29a4`, 105 `3ff902f7`. Read, joined and looked at. Split screen's own choice of race or jobs decides what the map offers,
+as it does in the list; picking the next trail for a room stays the plain list. Hell's Revenge's ground model was made again for its new line.
+
+Fixed:
+- **An update could leave a phone with an empty screen** (105, `tools/offline-worker.js`). Rig Hero's ninety scripts became one. A phone that never finished
+  saving the old ones, on a slow signal, goes by its old list, asks for scripts the site no longer has, and nothing starts. The new worker now looks for
+  that as it takes over and opens the page again; and later updates do the same for themselves. Seen by going from the live site's build to this one.
+- A list that came too late for one opening is now read to its end, so the next opening has it (105).
+- With an older saved copy of the game behind the new page, an early tap left "Getting ready" over everything (105, `index.html`).
+- **The map stayed frozen once a phone had taken its picture away** (which it may do while another app is in front): `js/trip-view.js`, and the
+  same in the garage (`js/garage-view.js`). Both now draw again, light included.
+- A race started from a trailhead's board, left by way of the home screen, made the next Race a plain drive (102, `_raceOnce`).
+- The small ground models went on coming down behind a drive that was loading (102, `readyLands`).
+- The line was laid once for good, so where its ground had not come down yet it stayed at the wrong height until driven past (104, `js/guide-line.js`).
+
+Update tried as a phone, live build to this one, in a browser: good signal (new game at the first opening), slow list (old game once, then the
+new one), no connection, some scripts never saved. Each opened and drove. Not tried: Safari, a real phone, an iPad or a controller.
+
+## 2026-12-28, night: the winch, the camp and Skip (PRs 106 `54c3c1af`, 107 `3a203282`, 108 `90c6eab5`), on top of PR 103
+
+Read, tried on climbs, joined, and gone to from today's website as a phone (good signal, slow, none, scripts missing).
+
+Fixed:
+- **The winch let go at the top** (106). All the way in, the line came off by itself: on a climb the rig that had just been
+  pulled up rolled back down, 39 m in the worst try. A line between two rigs now holds until Unhook (`allIn`, `js/tie.js`).
+- **A convoy rig on your line was put back on the trail by the game** (106, `Convoy._lost`), 6 s into the pull.
+- **The camp's labels jumped when the picture came in**, up to 180 px (107): they start where they stood last time.
+
+Checks: 15 on the three joined. `online.mjs` can fail "both room lines count two drivers", and `split-modes.mjs` "and drives
+it", when this machine is busy; each passes on its own. Not tried: a real phone, iPad or controller, Safari.
+
+## 2026-12-28, 01:55 to 02:30 Denver: everything after PR 103, in one version (PRs 107, 109 to 117 and hourly runs 85 and 86)
+
+Asked for by the owner at 01:48 ("push it all to the phone copy as well as live to the website"). Heads: 106 `69c61cfc`, 107 `4ea9f485`, 108 `90c6eab5`,
+109 `76e4ed5a`, 110 `b61aeed3`, 111 `857f33ed`, 112 `58284b29`, 113 `ec6f9d9c`, 114 `c75f4fa4`, 115 `2a3c0c01`, 116 `78afc34e`, 117 `6a3b9cf7`, 118 `8887e188`,
+119 `d53a5af5`, runs 85 and 86 `43209bcb`. Each was fine or nearly so alone; most of what was wrong came from putting them together, so merging them again one by one brings it back.
+
+Fixed:
+- **Online, a gun's aim, a blast and a winch line used the same places in the position report** (106, 111, 115): the line has 25 and 26, the gun and
+  blasts 27 to 32 (`js/remote.js`).
+- **The tank**: it kept none of the rules of a line between two rigs, and slid on Antarctica's ice and packed snow (`js/tracks.js`).
+- **The Batmobile's bigger blasts and the derby** (111, 115) each had their own way to hurt a rig: one blast now counts once, and a rival's gadgets do not
+  set off yours.
+- **Change rig in a derby** started a second game under the first. It is not offered there.
+- **Split times, start signals and the ferry's arrival went away with Announcements off** (114 with 116 and 117): they use `hud.call`, which always shows.
+- **A rally stage asked which car to take again** after Change rig (116).
+- **Roofs turned white at some headings** (older, on the website too; seen by the Antarctica thread): the reflected sun is capped for every rig.
+- **The end of the trailhead's own lane lay in the open** behind the camp when the camera stands far back, with the tank or on a square screen (107).
+- **Online, the computer's rigs in a derby aimed their guns with the winch line's numbers** (115 with 106, `js/derby-link.js`).
+- The bake script's height source, which 113, 116 and 117 each changed (`own_ground`, `tools/rig-hero/bake.py`).
+
+Runs 85 and 86: nothing to fix. Update tried as a phone, from today's website: good signal, slow list, no connection, some scripts never saved.
+Each opened and drove. Not tried: Safari, a real phone, an iPad or a controller.

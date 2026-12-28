@@ -215,11 +215,13 @@ export function tyre(K, M, r, tw, { blocks = 30, lug = 1, rimR = 0.56, tread = n
   return { h, lathe };
 }
 
-export async function save(root, rig, edit) {
-  if (!process.env.DRAFT) bakeTree(root); // light occluded in seams and under arches, in vertex colours
+// `baked`: the caller has already shaded the model (pursuit.mjs finish), so it is not darkened a second time. It is also
+// left unpacked: tests/models.mjs matches the Tumbler's front tyres with the Batpod's vertex by vertex, and packing reorders them.
+export async function save(root, rig, edit, baked = false) {
+  if (!baked && !process.env.DRAFT) bakeTree(root); // light occluded in seams and under arches, in vertex colours
   let file = Buffer.from(await new GLTFExporter().parseAsync(root, { binary: true }));
   if (edit) file = edit(file);
-  file = pack(file);
+  if (!baked) file = pack(file);
   fs.writeFileSync(new URL("../../client/games/rig-hero/models/" + rig.id + ".glb", import.meta.url), file);
   let tris = 0;
   root.traverse((o) => o.isMesh && (tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3));

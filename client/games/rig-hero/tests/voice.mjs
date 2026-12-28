@@ -60,6 +60,9 @@ try {
   await A.locator("[data-set=voice] button", { hasText: "Off" }).tap(); a = await see(A); check(a.state === "off" && a.open === 0 && !a.peers.length, "Off closes the microphone", a.line); check(await wait(B, () => window.__rh.voice.peers.size === 1), "and Ann is gone from the talk");
   await A.locator("[data-set=voice] button", { hasText: "On" }).tap(); check(await hears(A, "Bo") && await hears(B, "Ann"), "and On brings Ann back");
   await C.close();
+  // ---- the host takes the room to the next trail: the talk goes on, through the loading and after it
+  { const before = (await see(A)).asked, to = trail === "t5" ? "t17" : "t5"; await A.evaluate(id => window.__rh.goNext(id), to); check(await wait(B, () => window.__rh._loading, null, 8000) && await hears(B, "Ann") && await A.evaluate(() => window.__rh.voice.state === "on"), "on the way to the next trail they still hear each other");
+    for (const p of [A, B]) await wait(p, id => window.__rh.game && window.__rh.game.trailId === id && window.__rh.game.running, to, 180000); check(await hears(A, "Bo") && await hears(B, "Ann"), "and there too"); a = await see(A); check(a.asked === before && a.open === 1, "without asking for the microphone again", a.asked); await A.evaluate(() => window.__rh.game.togglePause()); }
   // ---- a microphone that is refused
   const D = await driver("Di", { q: "?room=" + code, shy: true }); await D.keyboard.press("j"); check(await wait(D, () => window.__rh.voice.state === "listen"), "without a microphone a friend can still listen", (await see(D)).line); check(await hears(D, "Ann", 25000), "and hears the others"); await D.close();
   // ---- leaving

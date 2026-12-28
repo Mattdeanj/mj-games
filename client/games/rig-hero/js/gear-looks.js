@@ -483,9 +483,19 @@ export function gearLooks({ rig, veh, has, root, body, shell, wheels, axles, fin
         part.scale.y /= grow; part.scale.z /= grow; part.position.y /= grow; part.position.z /= grow;
       }
       if (!rim) rim = R * 0.55;
-      const wall = new THREE.CylinderGeometry(rim * 1.04, (rim / grow) * 0.97, hx * 0.16, 40, 1, true).rotateZ(-Math.PI / 2);
+      // A tyre that is not centred on its wheel node (the Tumbler's paired rears and inboard fronts) has its walls where
+      // it stands, at its own width.
+      const at = node.children.filter((o) => o.isMesh && o.material?.name === "Rubber").map((o) => {
+        o.geometry.computeBoundingBox();
+        const { min, max } = o.geometry.boundingBox;
+        return { x: (min.x + max.x) / 2, h: (max.x - min.x) / 2 };
+      });
+      const seats = at.some((t) => Math.abs(t.x) > 0.05) ? at : [{ x: 0, h: hx }];
       const side = new THREE.MeshStandardMaterial({ name: "Sidewall", color: rubber.color, roughness: 0.92, metalness: 0, side: THREE.DoubleSide });
-      for (const sx of [-1, 1]) { const m = new THREE.Mesh(wall, side); m.scale.x = sx; m.position.x = sx * hx * 0.8; m.castShadow = true; node.add(m); }
+      for (const t of seats) {
+        const wall = new THREE.CylinderGeometry(rim * 1.04, (rim / grow) * 0.97, t.h * 0.16, 40, 1, true).rotateZ(-Math.PI / 2);
+        for (const sx of [-1, 1]) { const m = new THREE.Mesh(wall, side); m.scale.x = sx; m.position.x = t.x + sx * t.h * 0.8; m.castShadow = true; node.add(m); }
+      }
     }
   }
   // Monster truck tyres on a rig not built round them: the axles reach out to the wheels, so they are shown on every rig

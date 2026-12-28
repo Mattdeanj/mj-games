@@ -70,7 +70,7 @@ const ANY = A(4.10, [3.73, 4.10, 4.56, 4.88], true);
 const idsOf = gearIds => gearIds ? [...gearIds] : [];
 // The Regear row for a build: null when there is nothing to swap (electric drive, as the build is powered now).
 export function axleChoices(rig, gearIds) {
-  if (!rig || rig.pod) return null;
+  if (!rig || rig.pod || rig.tracks) return null;
   const eng = engineOf(rig, idsOf(gearIds)); if (!eng || eng.lay === "ev") return null;
   return AXLE[rig.id] || ANY;
 }

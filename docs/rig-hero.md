@@ -87,6 +87,7 @@ node client/games/rig-hero/tests/gamepad.mjs            # controllers, with made
 node client/games/rig-hero/tests/shot.mjs out.png "?trail=t34&hook=1" 393 852 20 mobile   # browser screenshot
 node client/games/rig-hero/tests/hud-overlap.mjs      # no control on the driving screen sits on another, on any screen ("HUD overlap check passed.")
 node client/games/rig-hero/tests/touch.mjs            # after touching a held control or the page's touch rules: pedals and pad come on and let go, the browser keeps out ("Touch check passed.")
+node client/games/rig-hero/tests/tips.mjs             # Settings, Tips and Announcements: each takes its own lines off, key answers stay ("Tips check passed.")
 node client/games/rig-hero/tests/stands-on.mjs        # after touching a road, kerb or pavement mesh: rigs stand on what is drawn, not in it ("Stands-on check passed.")
 node client/games/rig-hero/tests/kid.mjs             # Kid controls: four "children" drive trails and roads ("Kid controls check passed."; LONG=1 drives them end to end)
 node client/games/rig-hero/tests/kid-fly.mjs         # Kid controls in the air ("Kid flying check passed.")
@@ -95,10 +96,15 @@ node client/games/rig-hero/tests/kid-ui.mjs          # Kid controls in the brows
 node client/games/rig-hero/tests/split.mjs           # split screen, end to end, with two made-up controllers ("Split screen check passed."; LAYOUT=stack VIEW=1536x730 for one above the other)
 node client/games/rig-hero/tests/split-places.mjs    # split screen on each kind of place: both rigs start clear of each other and drive ("Split screen places passed.")
 node client/games/rig-hero/tests/split-online.mjs    # two computers, a split screen each, in one room: four drivers ("Split screen online check passed."; START=1 with a place's id for a quick look there)
+node client/games/rig-hero/tests/drag.mjs            # drag strip: Line up is the next run, lanes, two friends ("Drag strip check passed."; PART=solo or friends)
+node client/games/rig-hero/tests/together.mjs        # Regroup, the host's next trail, the ready check: two friends in a room ("Together check passed."; PART=rules, race or move for one part)
+node client/games/rig-hero/tests/split-modes.mjs     # split screen: the keyboard, jobs together, computer rivals ("Split screen modes check passed."; keys, jobs or race for one part)
+node client/games/rig-hero/tests/playground-online.mjs # the Playground in a room
 node client/games/rig-hero/tests/voice.mjs           # voice chat: three friends, one of them only reachable through the server, then a split screen ("Voice chat check passed."; PART=friends and PART=split side by side)
 node client/games/rig-hero/tests/split-perf.mjs t34 1440x760   # what split screen costs a frame against one driver (Q=low, medium or high)
 node client/games/rig-hero/tests/garage-reset.mjs    # the Garage's Reset to factory key, and a rig change redraws everything at once ("Garage reset check passed.")
 node client/games/rig-hero/tests/workshop.mjs        # the lot and the shop on a phone both ways up, an iPad and a laptop, and with no WebGL ("Workshop check passed."; VIEW=phone, side, ipad or laptop runs one, SHOT=dir keeps pictures)
+node client/games/rig-hero/tests/trip.mjs            # the trail menu: every trail's land, then the map, land and board on four screens ("Trip planning check passed."; VIEW, SHOT as above, DATA=1 for the land files alone)
 ```
 `?hook=1` exposes `window.__rh` (the app, and `game` while driving).
 
@@ -114,6 +120,11 @@ node client/games/rig-hero/tests/workshop.mjs        # the lot and the shop on a
   button" lets go only when the thumb is 48 px off the side or the bottom, and takes up again when it comes back.
   A touch in the gap between the pedals goes to the nearer one.
 - A new held control must use `hold`; a key that is only tapped stays a plain `onclick`.
+- **Tapped keys** stay a plain `onclick`, but `taps(root)` (called once by the HUD) presses them. A browser makes no click for
+  a finger that lands while another is down, so with a thumb on the gas every key was dead. Down on the key and lifted on
+  it or within 24 px is one press. Skip's touch area also reaches past its label, so a low tap is not taken by the
+  progress bar under it (which went to the last obstacle).
+  A button in a list that scrolls (the Playground's Go to list) keeps the browser's click, except for a second finger.
 - **The browser keeps out**: `guard()` (called once by the app) refuses page drags outside a list that really scrolls,
   pinch and double-tap zoom (the second quick tap is handed to the key as a click, so fast taps are not lost), the
   long-press menu, selection and image drags. The style sheet asks for the same (`touch-action: none` on the view and the
@@ -124,6 +135,13 @@ node client/games/rig-hero/tests/workshop.mjs        # the lot and the shop on a
   there Settings says how to add the game to the home screen, where `manifest.webmanifest` (`display: fullscreen`) and the
   `apple-mobile-web-app-capable` tag open it with no browser bars.
 - Not checked on a real iPhone or iPad: the checks run in headless Chrome with a touch screen emulated.
+
+## Tips and announcements (owner, 2026-12-28: "you should be able to turn it off if you want")
+Two switches in Settings, both on to begin with: Tips (`settings.tips`) and Announcements (`settings.news`). A new message picks its call in `js/hud.js`:
+- `hud.tip(text, secs)`: how to drive something, or what to try when stuck.
+- `hud.news(text, secs)` for a line and `hud.flash(title, sub)` for a banner: names of places, what was conquered, what other drivers are doing.
+- `hud.say(text, secs)` and `hud.call(title, sub)` always show. Only for what the driver would be lost without: the answer to a key,
+  why the rig will not go, a start signal, a timed result or a trail score, a friend's request, the connection.
 
 ## Kid controls (`js/kid.js`, `js/kid-ui.js`; owner, 2026-12-27: "make it easier for a toddler to play this game")
 
@@ -214,6 +232,16 @@ up to a million triangles mid-trail; trail data is never let go of, so a 45 km t
   change on their first view, so each was built twice. Not measured on a real phone: how long its graphics driver takes to
   build the 34 or so shaders a scene needs, which on iPhones and iPads may be the larger part of the wait.
 
+### Opening the game (owner, 2026-12-28: "when you first open the game ... sometimes that takes awhile")
+- The screen used to stay blank until 93 script files were there, each found only once the one before it had been read.
+  `tools/rig-hero/pack.mjs` makes them one (esbuild) in the website and the phone copy. The source runs unpacked, as before.
+- `index.html` shows something before the script: the title the first time, and after that the home screen as it was left
+  (`App.home` keeps its markup under `rig-hero-home`). A key tapped on it is remembered and pressed when the game can answer.
+- The site's offline worker waits at most 2 s for its list of files (was 3.5 s), then opens what is saved on the device.
+- Measured on an 8 Mbit/s link with 60 ms delay and a CPU slowed three times: something to see after 0.27 s (was 1.6 to
+  1.8 s), the home screen usable the first time after 1.1 s (was 1.6 to 1.8 s) and shown at 0.23 s on later openings.
+- Check: `node client/games/rig-hero/tests/open.mjs`. Not measured on a real phone.
+
 ### Low graphics is the bare minimum (owner, 2026-12-26)
 The owner's iPad lagged on every setting, Low included: "if we change the graphics to low, I'm okay with you giving
 it the old rendering of trees ... baseline, bare minimum renderings ... Even potentially older renderings of the rigs
@@ -279,14 +307,32 @@ connected" when it sees two. The browser only shows a page a controller once a b
   against 0.4, memory 187 MB against 88. The two halves share one
   download of each trail file. Measured in a headless browser: **not tried on a real graphics chip, or with real
   controllers**.
-- **Not covered**: phones (under 600 px), and the claude.ai phone copy, which hide it; recovery jobs; computer rivals and
-  the convoy rig (each player's convoy is the other player); a driver on the keyboard.
+- **Not covered**: phones (under 600 px), and the claude.ai phone copy, which hide it; the computer's convoy
+  rig (each player's convoy is the other player).
+
+### One player on the keyboard, recovery jobs together, computer rivals (owner, 2026-12-28: "Go ahead and do all of them")
+
+The split screen menu has a "What to do" row: Just drive, Recovery jobs, Race rivals. The last two are for "Just us": in a
+room they are not offered, and nothing of them goes through the room server. Check: `tests/split-modes.mjs`
+(parts `keys`, `jobs`, `race`; `SHOTS=dir` saves pictures).
+- **The keyboard** (`SeatPads.takeKeys`). "Play on the keyboard" on a player's card, or "Use the keyboard" where a controller
+  has dropped out. It drives that half only, wherever the browser's focus is (`Split._listen`); the other half still needs a
+  controller. The driving keys are the one-driver game's; the arrows and Enter work the menus; Space hooks the winch
+  straight ahead while aiming. A second controller's button takes the seat over from the keyboard.
+- **A place in the menu for each half** (`PadUI._at`): a browser keeps one focus for the whole page, so each half remembers its own.
+- **Jobs together** (`Jobs.pair`, shared `split.crew`): one list of stuck rigs and one score. The rig is worked out once,
+  by the first half, and shown in the second. Each player can put a line on it (`strap`, `strap2`), and the two pulls add up. The next
+  rig waits until a player has left the last one. A player who is paused holds nobody up, and the results say who pulled what.
+- **Rivals** (`Race.pair`, shared `split.heat`): one to three, with the ordinary race's levels and lengths. The first half
+  drives them, the second draws the same rigs. One set of lights, one clock and one order; a pause stops only that player's rig.
+  `Race._clear` moves player 2 off a grid spot that overlaps (a narrow trailhead has no room for two lanes).
+- **Not covered**: rivals or jobs with friends online; city traffic is separate in each half; real controllers.
 
 ### Friends online: two computers, four drivers (owner, 2026-12-27: "you have 2 computers, both on split screen, a total of 4 players")
 
 On the split screen's own menu: Just us, Host a room, or Join a room (the code can be put in from a controller).
-- **Each driver has their own seat in the room** (`RoomNet` in `js/split.js`, one `Net` a half), so the room server is
-  unchanged: its limit of four drivers is two split screens, or one split screen and up to two friends who drive alone. A
+- **Each driver has their own seat in the room** (`RoomNet` in `js/split.js`, one `Net` a half), so the room server needs
+  nothing special: its limit of four drivers is two split screens, or one split screen and up to two friends who drive alone. A
   room with one seat left says so to a split screen.
 - **The two on one computer still use the direct link.** What the room repeats about them is dropped (`names`). A rig
   report goes to the room 15 times a second, and to the other half every frame. `RemoteRig.near` tells the two kinds apart.
@@ -297,7 +343,7 @@ On the split screen's own menu: Just us, Host a room, or Join a room (the code c
 - **A dropped connection** leaves the two halves driving together, and takes both seats again when it is back. A full room
   usually holds this computer's own old seats for a while, so `Net` asks again every 5 s for 70 s. This helps a driver alone too.
 - **Cost**: with all four rigs in view on both halves, 1469 draw calls a frame at Medium on t34 (two rigs: 658).
-- **Not covered**: the Playground (the room server only takes ids of trails and places), more than four drivers, and a real
+- **Not covered**: more than four drivers, and a real
   network: tried with two browsers and the real room code on one machine.
 
 ## Controllers
@@ -322,7 +368,7 @@ phone-grip controllers in one "standard" layout, so buttons are named by positio
   `settings.pad.map`): triggers gas and brake, lower face button handbrake, left bumper 4 Low on and
   off, right bumper tire pressure (owner, 2026-12-27; in manual they change gear and those two are on the rig wheel), D-pad up and down the lockers, left sway bar, right terrain mode (trail control
   is on the rig wheel, beside its pace), right face button nitrous
-  or the rig's first gadget key, left face button winch (then the handbrake button hooks it 12 m ahead), upper face
+  or the rig's first gadget key, left face button winch (then the handbrake button hooks it 12 m ahead, or where the right stick has slid the view), upper face
   button camera, left stick click turn assist, right stick click look behind, Start pause.
 - **The rig wheel** (Select, Create or Minus): every other control in a ring, built from the range, tire pressure,
   trail control and whatever gear keys are on screen. Hold, point the right stick, let go; or tap it and use the D-pad.
@@ -619,12 +665,21 @@ frame rate or memory measurements were taken.
 
 - `js/convoy.js`: a second rig the computer drives (`?convoy=<rig id>` or the "Convoy rig" picker on the rig screen, saved as `save.convoy`). It follows about 11 m behind, or leads about 13 m ahead after the Convoy key (J). It escalates 4L, lockers, sway bar and tire pressure when stuck, and is set back near the player if it rolls or falls far behind. The two rigs push apart when close; they do not truly collide.
 - Tow strap (Strap key, U): both rigs stopped within `STRAP_REACH` (12 m). The rig in front pulls. It is a second tether in `physics.js` beside the winch (`veh.strap`), with no reel.
-- Winch: the Winch key enters aim mode and the next tap on the ground (3 to 30 m from the hook, ahead or behind) sets the anchor (`game._aimAt`). It takes up line with throttle; Pull in (Z) sets `winch.auto` and reels with no throttle.
+- Winch: the Winch key enters aim mode (`game.aim`) and a tap on the ground (3 to 45.7 m from the hook, ahead or behind) sets the anchor (`game._aimAt`, `_hookTo`). It takes up line with throttle; Pull in (Z) sets `winch.auto` and reels with no throttle.
+- Placing the line (`js/aim.js`; owner, 2026-12-28: "pinch zoom out and in and not be centered around the rig anymore"): the view leaves the rig and looks at a spot on the ground. One finger drags the ground, two pinch, slide and twist, the wheel zooms, the right mouse button turns, the controller's right stick slides the view and its handbrake button hooks to the middle (12 m ahead if it was not moved). A pale blue ring shows where the rope runs out. The usual view, angle and zoom are left alone and come back afterwards. Driving off puts the winch away.
+- Rope: 100 ft on the winch (real ones: WARN VR EVO 10-S 90 ft, Smittybilt X2O Gen3 98.5 ft), plus a 50 ft extension, 150 ft in all (owner, 2026-12-28). The extension (`winch.ext`, drawn orange) goes on by itself only past 100 ft, or past 50 ft with the line doubled ("only if we go past the 100 or if we double up on line"); doubled reaches 75 ft. Constants are in `js/aim.js`; recovery jobs use the same. Check: `node client/games/rig-hero/tests/winch-aim.mjs [folder]` (about 30 s).
 - Check: `node tests/convoy.mjs`. How it drives now: "A convoy rig that keeps up" below.
+
+- Winch another rig (`js/tie.js`; owner, 2026-12-28): with Winch pressed, tap the convoy rig, the other half of a split screen or a friend's rig (a controller hooks one straight ahead, or in the middle of the view). Whoever is on the brake stays: hold yours and they come to you, let it off while they hold theirs and you go to them. The convoy rig's driver goes by your brake. The pull starts with Pull in or your throttle. All the way in, the line stays on and holds until Unhook (come off by itself, it let the rig that was just pulled up a climb roll back down); only a convoy rig that came to you is let go, since it brakes at once. It comes off on a reset by either, or 8 m past its length. While your line is on it, the game does not put a convoy rig back on the trail.
+  - The other rig feels the line in its `strap2` slot. For the convoy rig one tension is worked out at your end. Between two drivers each works out its own end, capped at what the winch can pull (`max`); the line's length goes in the position reports (numbers 25 and 26).
+  - Online it travels as a `strap` event with four numbers (length, 0, the winching rig's end, the other rig's end) and comes off as `unstrap` with `n: [1]`, so the room server did not change. One friend's line at a time; the Strap key ("Line off") lets go of it.
+  - With their feet off, the rig being pulled is out of gear while the line is taut (`led` in `physics.js`), or its engine braking would drag the winching rig instead.
+  - A line between two rigs eases as either end comes in. The older lines (to the ground, the strap, recovery jobs) have that term the other way round for your own end and pull harder as you come in; left alone, because trails and jobs are graded with it.
+  - Not drawn for a third driver looking on (nor is the strap). Checks: `tests/winch-convoy.mjs`, `tests/split-modes.mjs winch`, `tests/online.mjs`.
 
 ## Recovery jobs (`js/recovery-jobs.js`; owner, 2026-12-24: "recovery jobs sounds like fun. Let's have that be a game mode")
 
-- The "Recovery jobs" tile on the home screen opens the trail list in jobs mode (`app.mode`, link `?mode=jobs`; `&seed=7` fixes the
+- "Recovery jobs", under Ways to play on the home screen, opens the trail list in jobs mode (`app.mode`, link `?mode=jobs`; `&seed=7` fixes the
   jobs, `&stuck=<rig id>` picks the first rig). Real trails only: not tracks, the Playground or an online room.
 - Two to five rigs by trail length (`jobCount`), one in each equal share of it, clear of the named obstacles. `Jobs._site` picks the most
   level, softest spot beside the line. It waits for every ground tile within 12 m (`World.groundIn`): tiles
@@ -761,7 +816,7 @@ The owner wants no breaks or damage, so no card may depend on something failing.
   stick. It goes back when the view is changed or the view is tapped twice (`centreCamera`). The Camera key steps
   through `VIEWS` in `js/game.js` in the order of `VIEW_ORDER`: Chase, Far chase, Bird's eye, Side, Front bumper, Over
   the hood, Front wheel, Rear axle, and says the name of each. The ones that circle the rig (`orbit`) and the two from
-  the rig itself (`look`: hood, bumper) can be turned and tilted. `tests/camera.mjs` checks all of it. Sounds for steel dragging (`veh.scrape` from the body contacts), gravel, mud, wind, gear whine in low range,
+  the rig itself (`look`: hood, bumper) can be turned and tilted. `tests/camera.mjs` checks all of it. Sounds for steel on rock (`js/metal-sound.js`, see "Scrapes, marks and the trail score"), gravel, mud, wind, gear whine in low range,
   suspension knocks, transfer case clunk and locker hiss and snap (`js/audio.js`).
 - Logbook (`app.logbook()`, `save.log`): trails finished, best time and rig, times by rig, each obstacle conquered clean
   and in which rigs (saved the moment it happens). A run with Skip or a forward Jump to convoy is not a time.
@@ -772,7 +827,7 @@ simulated twice, so nothing can disagree about who climbed what.
 - Server: `server/rigRooms.ts`, Socket.IO namespace `/rig`, wired in `server/index.ts`. It only keeps rooms (four-letter
   code, the trail, who is in) and passes messages on, after checking them: a position report is at most 48 finite
   numbers and at most one per 30 ms per driver; other messages are from a fixed list (`strap`, `unstrap`, `conquer`,
-  `finish`, `horn`) and at most one per 150 ms. Rooms are memory only and close when empty. Tests:
+  `finish`, `horn`, `regroup`, `call`, `ready`, `race` and the like) and at most one per 150 ms. Rooms are memory only and close when empty. Tests:
   `server/tests/rigRooms.test.ts`.
 - Who may drive: guests, with a typed name. A signed-in MJ Games player's token is read if present and their username
   used. `RIG_REQUIRE_SIGN_IN=1` on the server turns guests away: that is the switch for "only buyers drive online",
@@ -780,12 +835,13 @@ simulated twice, so nothing can disagree about who climbed what.
 - Client: `js/net.js` (the link; finds the server from `?server=`, a `<meta name="rh-server">`, or the page's own site
   when the page is under `/client/games/rig-hero/`), `js/remote.js` (`RemoteRig`: another driver's rig, shown 0.13 s
   behind and eased between reports; wheels set on the ground from the reported spring travel; a name tag). In `game.js`
-  the nearest other driver stands in as `game.convoy`, so Strap and Jump work on them. A report is 23 numbers, 15 a second.
+  the nearest other driver stands in as `game.convoy`, so Strap and Jump work on them. A report is 25 numbers, 15 a second.
 - Strap: the driver who taps Strap sends the line length and which rig is in front; each side then pulls only its own
   rig toward the other's hook, so both feel it. Rigs that touch push only the local rig aside (each side does its own).
 - Joining a run in progress sets the joiner down 10 m behind the nearest driver (a skip: no time for that run).
   A dropped connection re-takes the seat by itself. A link with `?room=CODE` joins straight away.
 - Check: `node tests/online.mjs` (two browsers, the real room code): "Online convoy check passed."
+- Keeping the room together (Regroup, the next trail, the ready check): "Keeping friends together", below.
 - **Voice chat** (owner, 2026-12-27: "use the microphone from any device ... so that you can talk to each other while
   playing. It should be selectable on and off"): `js/voice.js`. Off until the driver turns it on, in Drive with friends, in
   the split screen's menu, in the pause menu, or with the Voice key (J), which then mutes and unmutes. The choice is remembered
@@ -803,6 +859,21 @@ simulated twice, so nothing can disagree about who climbed what.
   - A split screen has one microphone and one voice, on player 1's seat (`App.main`); both halves show and work it.
   - An iPhone turns all other sound down while a page has the microphone (WebKit bug 236219, open): nothing here can undo it.
   - Check: `node tests/voice.mjs`. Not tried: real devices, real networks, a real microphone (Chrome's made-up one beeps).
+- **Getting friends in** (owner, 2026-12-27, from a list he said yes to: wake the room server early, scan to join, a connection
+  meter and a voice volume for each friend): `js/friends.js`.
+  - *Waking the server*: `wake()` in `js/net.js` asks `/healthz` until it answers: as the home screen opens for a driver who has
+    typed a name before, and as Drive with friends, a room link or the split screen's Host or Join opens. The sheet says
+    "Waking" and then "ready" (`serverLine`), and asks again every five minutes while it is open, so the server stays up.
+  - *Scan to join*: hosting ends at a sheet with the room's QR code, the rig standing still until Drive. The code is the
+    `?room=CODE` link, made in the game (`js/qr.js`), so no other site sees it. Whoever scans it goes straight into the room;
+    someone new types a name first. The sheet opens again from the room line at the top of the driving screen, from "Friends and
+    room code" in the pause menu, and from "Show QR code" in a split screen's Garage.
+  - *Connection*: three bars on each friend's name plate and in that sheet (`js/link.js`), from how evenly their reports come in and
+    from their own round trip to the server (`rig:ping`, every 3 s; number 24 of a position report). This device standing still
+    for a moment is not held against them. At one bar the room line names them ("Cy is lagging"), or says your own is slow.
+  - *Loudness*: 0 to 200% in steps of 25 for each friend with voice on, remembered by name (`save.vol`). Up to 100% it is the audio
+    element's volume; above that, and on an iPhone, where a page cannot set that, the sound goes round through a gain.
+  - Checks: `node tests/friends.mjs` (`PART=join`, `PART=split`), `node tests/qr.mjs`. Not tried: a real phone's camera, real networks.
 - Where the rooms run (owner, 2026-12-27: "it won't find hosted rooms"; he chose a free room server on Render). The
   rooms function on the Vercel site (`api/rig.ts`) cannot hold rooms: Vercel runs several copies of a function, a
   connection stays on one, and a reconnect (every five minutes there) can reach another, so a friend was told "No room
@@ -811,7 +882,7 @@ simulated twice, so nothing can disagree about who climbed what.
   when the room code changes). `RIG_SERVER` in `tools/vercel-build.mjs` is its address (`/api/rig` there goes back to
   the function). Render's free plan sleeps after 15 quiet minutes and takes about a minute to wake, so `js/net.js` gives a
   server on another site 90 s for the first connection, says "Waking the game server" after 4 s, and asks `/healthz`
-  as the Drive with friends sheet opens. `ROOMS=1 node tests/online.mjs` runs the check against that server.
+  ahead of time ("Getting friends in"). `ROOMS=1 node tests/online.mjs` runs the check against that server.
 - A room whose last driver's connection dropped is kept 10 minutes (a phone that leaves the game to text the code
   closes its connection); a driver who leaves closes it at once.
 - Where it does not work: the phone copy artifact and the static site on Vercel have no game server, so the
@@ -821,6 +892,40 @@ simulated twice, so nothing can disagree about who climbed what.
   process needs the Socket.IO Redis adapter or sticky rooms; a public room list or invites; voice or quick chat;
   reporting and name filtering; cheating is not policed (a driver's own browser says where their rig is and what it
   conquered, fine among friends, not for public leaderboards).
+
+### Keeping friends together (`js/together.js`; owner, 2026-12-27, yes to: "one press brings everyone to the lead rig or the next obstacle", "host picks the next trail, everyone moves together", "a ready check and shared countdown")
+
+All three work in an online room, in a split screen, and with both at once (up to four drivers).
+- **Regroup** (gear key, 6 on a keyboard, on the rig wheel with a controller; shown once another driver is on the trail).
+  The rig furthest along that has not finished is the lead. It stays, and so does anyone within 35 m of it or waiting at the
+  obstacle it is in. The others are set down behind it, 11 m apart, never inside an obstacle. When everyone is together
+  already the key says Next obstacle and takes all of them to its start. In the Playground everyone comes to whoever pressed.
+  - Whoever presses works out every place (`plan`, `places`) and sends them in one `regroup` message, so the screens agree.
+    Each game then sets its own rig down, and that rig's run is no longer a time, as with Jump to.
+  - A child on Kid controls is brought along and cannot press it. Off during a race, on the drag strip and in the arena.
+- **Next trail** (pause menu, finish and race result). The host picks from the usual list and everyone's game loads it. Guests
+  see who picks. The host is whoever opened the room, and the longest there once they leave; they get it back when they return
+  (`key`). At one split screen either player may pick, and in a room either player at the host's computer.
+  - Server: the request `rig:trail`, from the host only, changes the room's trail and tells everyone (`Room.leg` counts the
+    moves). Seats and connection stay (`App.moved` keeps the same `Net`), so voice chat goes on through the loading.
+  - A move that comes while a trail is still loading is followed as soon as it is in (`leg`, in `App.drive`). A driver who was
+    cut off hears of it when they are back. Report number 23 says which trail a rig is on, so nobody is drawn on the wrong one.
+  - The Playground is left out of a room's list (`canHost` in `js/net.js`, `TRAIL_ID` in `server/rigRooms.ts`).
+- **The ready check** (`ReadyCheck`). Race, or Start on the drag strip, asks everyone. A card shows who is set; it stands among
+  the messages while driving and on top of the pause menu, Garage or result when one is open. Ready (Enter, or a tap of the
+  rig wheel button and then the lower button), or Sit out: that driver goes on driving and is not in the race. The lights
+  start when nobody is left to answer. After 12 s the caller may start without the ones who have not. A child is always ready.
+  - The caller repeats the call every 2 s and the others repeat their answers, so late loaders and dropped connections are
+    asked again and the server keeps nothing. Two calls at once count as both being ready.
+  - **One countdown**: `race` carries the caller's clock. With how far that runs ahead of ours (`RemoteRig.lead`) and the
+    measured trip (`Net.lag`), each screen joins the lights where they are by then, and then goes by the clock. Two browsers
+    on one test machine: green 20 ms apart; two split screens: 31 ms at most.
+- Two messages in quick succession used to be refused by the server's 150 ms rule, and the second was lost (over the line,
+  then trail finished). `Net.event` now sends them one after the other. A driver alone in a room who changed rig closed the
+  room behind them; that is fixed on the server.
+- Checks: `node tests/together.mjs`, and parts of `split.mjs`, `split-online.mjs`, `split-places.mjs` and `voice.mjs`.
+- Not confirmed by the owner: Regroup moves people without asking them; anyone but a child may press it; only the host picks
+  (no vote); 35 m, 12 s. Not tried: real devices and real networks.
 
 ## Axles, articulation, weight and the Crawl Index (owner asked 2026-12-23)
 - `AXLES` in `js/rigs.js` (`rig.ax`, front then rear, `s` solid or `i` independent) is how each rig is really built.
@@ -925,6 +1030,13 @@ own render at `art/rigs/<id>.webp` (960x540, made from the in-game model), becau
   `tests/models.mjs`. Hooks in `js/rig-model.js` for the Tumbler: `wheelScale`, `openFront` (hides the stock front axle
   beam and dampers; the model has its own arms), `snorkelX`, and no roof rack; `js/gear-looks.js` skips its roll cage.
 - `tools/vercel-build.mjs` and `tools/rig-hero/artifact.mjs` copy the `art` folder.
+
+- **Rear sidewalls** (owner, 2026-12-27: "sidewalls on the back tires are not there"): the rear carcass was wound inside
+  out, so its walls were culled and you saw through to the far side. `swampTyre` in `tumbler.mjs` keeps the paddles as they
+  were over the detail kit's carcass. Nothing else on the model changed. `tests/models.mjs` now looks for a sidewall on
+  every tyre of every rig. `save(..., baked)` in `bodykit.mjs` keeps a rebuild
+  of the Tumbler or Batpod as it was: not shaded twice, not packed.
+  With 66 inch tires the fill-in walls (`gear-looks.js`) stand at each tyre; they used to float beside the Tumbler's wheels.
 
 ### The Tumbler's jet and the Batpod (owner's request, 2026-12-24)
 
@@ -1139,8 +1251,16 @@ flats (`tools/rig-hero/tracks.json`, `drag: true`, `flat: true`; the bake levels
   the green is a red light and loses.
 - The other lane is the convoy rig (the same rig as the player's when none is picked), driven by `Drag._cpu`: brakes until
   its own reaction (0.16 to 0.46 s), then flat out, holding its lane. Winner is the lower reaction plus elapsed time.
-- Online, whoever presses Start sends `drag` (distance, wait) and every browser runs the same tree; each rig is timed in
+- Online, Start asks the others first ("Keeping friends together"); then the one who pressed it sends `drag` (distance, wait) and every browser runs the same tree; each rig is timed in
   its own browser and sends `dragdone` (the server's `EVENTS` list in `server/rigRooms.ts` allows both). Lanes are by id order.
+- **Line up is the next run** (owner, 2026-12-27: "it doesn't start the drag race over again"): it puts the rigs on the line
+  and the lights follow by themselves; with others here it asks everyone (`ReadyCheck`). Enter does the same as the key,
+  and on a controller Start or Line up is the first thing on the rig wheel (it was not on it at all).
+- **Nothing takes a rig off the line before a run.** What did: another rig in the same lane (a driver who comes back into
+  the room, with a new rig or after a dropped connection, has a new seat, so the lanes change over; `still` lets nothing
+  push a waiting rig, and `start` puts everyone in their own lane), a thumb still on the gas from the last run (`held`:
+  the gas counts once it has been let go), and a jump through time in progress (`Gadgets.home`).
+- A driver who only rolls off the line is not on a run after 10 s, so the next lights include them (`racing`).
 - Best time and trap speed per rig and distance are kept in the save (`save.drag`).
 - Check: drive it with `?trail=k3&hook=1`, `game.drag.start(i, wait)` and
   `game.tick`. A stock Wrangler 392 runs the quarter in 12.2 s at 110 mph (the real one: about 13.0 at 104).
@@ -1206,6 +1326,41 @@ The fourth entry under Tracks is not a real place: a stadium floor, 124 by 80 m 
 - Not done: other drivers in an online room do not see which cars you crushed or your score (each browser has its own);
   nobody has driven it by hand on a phone yet, so its frame rate there is not measured.
 
+## The demolition derby (`js/derby-core.js`, `js/derby.js`, `js/wreck.js`; owner, 2026-12-28: "its own gaming mode ... any body parts that can fall off, tires that can pop, systems that can become disabled ... vehicles with weapons to actually do damage ... some vehicles are more armored than others")
+
+Its own mode on the home screen: 1 to 5 computer rigs in a pit 76 by 50 m, last one running wins. Damage exists only here:
+`game.derby` and `game.strike` are not there in any other mode, and no trail, race or arena code asks for them.
+
+- **The rules** are in `derby-core.js` and draw nothing, so Node can play whole heats. `Damage` is one rig's state: five sides, engine,
+  gearbox, radiator, steering, weapons, four wheels (over half gone the tire is flat, at nothing the wheel is off) and ten panels. A hit is worth
+  the speed it takes out of the rig, so a heavy rig hurts a light one more; the rig that drives into another is braced and hurt less.
+  What gets past a side grows as that side is beaten flat. Engine or gearbox at nothing, three wheels gone, or boiled dry: out.
+- **Armor** (`armorOf`): divides what lands by 1 + 4 x armor. Tumbler 0.7, Aston Martin 0.4, Humvee and Cybertruck 0.3, the tank 1. `rig.armor` in
+  `js/rigs.js` wins over the table. Skid plates and a roll cage from the gear cards add a little.
+- **Weapons** (`WEAPONS`): what each round does, and how long until it works again. `js/gadgets.js` asks `derby.arm(id)` before anything fires and reports
+  through `derby.round`, `burst` and `slash`; `js/cannon.js` reports to `game.strike`. Computer rigs fire through `RivalArms`, the same gadgets without a screen.
+  The film cars cannot fly or eject here. A front beaten in puts the weapons out.
+- **The drivers** (`DerbyDriver`): pick somebody near and hurt, aim where they will be, back out after a hit, turn round and use the tail once the nose is gone. Easy
+  drives slower and mostly leaves you alone. Two rules end a heat that would drag: metal tires (`TIRED`), and 55 seconds without a hit is counted out.
+- **The metal** (`Wreck`): when the pit loads, each rig's body is thinned to a budget (`BUDGET`, by graphics quality), cut into panels along where they
+  meet, and its big faces divided so they can fold. After that a hit moves points near it. Loose panels hang, then come off as `Scrap`. Nothing was
+  remodelled for this: the cuts are boxes worked out from the rig's own measures. The damage log (`Damage.log`) is all `Wreck.play` reads.
+- **The tank** (`Hull`) keeps its own model: it does not dent, it sparks, and a thrown track is gone. Nine seconds between rounds here, not 4.5.
+- **Two on one screen, and friends in a room** (`js/derby-link.js`; owner, 2026-12-28: "split screen and online Derby play"). Up to six rigs, people first and the computer's
+  in what is left (0 to 4, picked by the host). Each game drives and damages only its own rig; the lead (the host's game, or the left half) also has the computer's.
+  A hit is worked out by the game that owns the rig that is hurt, and its damage log goes to the others, who replay it on their own `Wreck`. So everybody sees the same
+  damage, and nobody can be hurt twice for one crash. Your own rig is thrown by what you see; a crash the other one saw first arrives as `RAM`, and for `ECHO` (0.35 s)
+  after a crash the late picture of the other rig does not throw yours again. Records and their numbers are listed at the top of the file.
+  - The pit is a place of its own in a room, `PIT` = `k99` in `js/net.js`, standing on the stadium's ground (`groundOf`). Friends join with the ordinary code. The host's
+    sheet shows who is here and starts it; who comes later watches and is in the next one. If the host leaves, the next one takes the computer's rigs over where they are.
+  - **The room server** passes it on with one new message, `rig:pit` (`server/rigRooms.ts`), so it has to be redeployed with the site. A server without it is noticed
+    (`net.canPit()`) and the sheet says so; split screen does not need it.
+- **Checks.** `tests/derby.mjs` (rules, no browser), `tests/derby-sim.mjs [heats] [level] [rig,rig,...]` (whole heats, who wins, how long; run it after changing any
+  number above), `tests/derby-ui.mjs` (the screens, a hit, the weapons, the tank, the camera; `ONLY=` runs one part), `tests/derby-split.mjs` (two halves), `tests/derby-online.mjs`
+  (three browsers, the real room code, 0.1 s of delay), the `derby` scene of `tests/hud-overlap.mjs`. After a change to `js/contact.js` run all of them: the derby uses `touch` and `HIT`.
+- **Not done.** Heats last 2 to 5 minutes. The balance was set by computer drivers against each other,
+  not by a person. The cuts leave a faint seam on flat dark bodies (Tumbler, Cybertruck). Nothing was timed on a real phone, iPad or laptop, or played over a real network.
+
 ## The Playground (`js/playground.js`, trail `p1`; owner's ask, 2026-12-24)
 
 "A playground that has all the terrain types, really difficult obstacles, like even more difficult obstacles than we've put
@@ -1214,6 +1369,10 @@ place and nothing in it is fetched: `node tools/rig-hero/playground.mjs` writes 
 file, in the form `bake.py` writes a surveyed trail, and adds its line to `data/index.json`. It is listed with the tracks
 (`tools/rig-hero/tracks.json`, `made` and `blurb`; `bake.py` skips it because it has no route). Run `catalog.mjs` after.
 
+- **Online** (owner, 2026-12-28): it can be hosted like a trail (`TRAIL_ID` in `server/rigRooms.ts`, `canHost` in `js/net.js`), so
+  the room server must be on that version first. Up to four drivers, alone or on split screens. A friend is set down beside
+  whoever is there, and Jump to finds clear ground near them. The teeter and the crush cars answer to every rig, but each
+  screen works them out itself. Check: `tests/playground-online.mjs`.
 - Layout (x east, z south, metres): a one mile oval, 16 m wide, banked 2 degrees on the straights and 14 in the turns
   (in the ground itself). Inside it, west to east: Mount Frostbite (snow, 20 m), two lanes of rock obstacles driven north,
   The Cauldron (a rock bowl), Boulder Alley, The Whaleback (a rock fin whose west face goes from 25 degrees at the south
@@ -1364,9 +1523,22 @@ Check the model budget, shared dirt mask and suspension pins with `node tests/mo
 
 ## The DeLorean time machine
 
-Under More in the garage. `tools/rig-hero/rigs/delorean.mjs` builds the model on the lofted-body kit: the stainless wedge,
-grey bumpers, louvres, and the film car's flux bands (material `Coil`), cables, reactor vents and Mr. Fusion. The rig
-entry has `time: true` and `hover: true`; figures are the real DMC-12's (2.85 L PRV V6, 130 hp).
+Under More in the garage. `tools/rig-hero/rigs/delorean.mjs` builds the model, with the film car's flux bands (material
+`Coil`), cables, reactor vents and Mr. Fusion on the DMC-12's body.
+
+- **The body (2026-12-28, "see if you can make that look more realistic").** Drawn on the studio in `detail.mjs`, not on the
+  truck kit. A few lines along the car (`W`, `sh`, `xin`, `rail`) say where its folds run, and every outer surface is worked
+  out from them. The wings, doors, bonnet, sails and roof are separate sheets (`panel`) with turned-in edges and 7 mm gaps
+  over a dark liner. Overall length, wheelbase and track are the real car's; the lines between are drawn by eye.
+- **The steel** is bare metal with a fine grain along the car: `tools/rig-hero/brushed.mjs` makes the grain maps and packs them
+  into the file (shared with the Cybertruck). It has no clear coat, so `tests/models.mjs` lets it off that check.
+- **Wheels** are the turbine casting, smaller in front than behind (14 and 15 inch). A rig file can give `wheel()` a function as
+  its `face`, and draws its own wheel that way.
+- **Budget**: about 121,000 triangles and 0.9 MB; `tests/models.mjs` holds it to 125,000 and 1.2 MB.
+- A body is drawn with the centre of gravity 49% back even where `rearW` moves it, as `cgShift` in `js/rig-model.js` expects.
+  `studio()` now sees to that, or a rebuilt 911, ZR1X, buggy or rally car would sit off its wheels.
+
+The rig entry has `time: true` and `hover: true`; figures are the real DMC-12's (2.85 L PRV V6, 130 hp).
 
 - **Time circuits** (`_time` in `js/gadgets.js`, on by default, a key under "Flux"). From 60 mph the flux bands start to
   glow; sparks, arcs over the body and a field of light on the nose build until 88 mph. At 88 there is a white flash,
@@ -1622,7 +1794,7 @@ rigs other than the Wrangler and Jimny on the made-up ground.
 
 ## Changing rig or gear on the trail
 
-"Change rig" in the gear keys (`Hud`, `app.swap()`) opens the Garage over the paused run. "Drive on" (`app.swapDone()`)
+"Change rig" in the pause menu (`App.paused`, `app.swap()`; a gear key until 2026-12-28) opens the Garage over the paused run. "Drive on" (`app.swapDone()`)
 with a different rig, gear or convoy rig reloads the trail in the new build and hands the run over with
 `Game.snapshot()` / `Game.resume()`: the clock, penalties, resets, obstacles done, checkpoint and gear uses are kept,
 and the rig is set down where it stood, or at the start of the obstacle it is in or has just failed (that obstacle is
@@ -1774,6 +1946,77 @@ garage getting fitted", and the page where you pick a rig is the lot of the same
   something moves. Low uses pixel ratio 1, a 512 shadow map, no work light and no idle drift. Reduced motion skips the moves.
   With no WebGL the print stays (`shop-still`). The context is freed when the garage closes.
 - Check: `node client/games/rig-hero/tests/workshop.mjs`. Not seen on a real phone or iPad.
+
+## The home screen is your camp (`js/home.js`, `js/camp.js`; owner, 2026-12-28)
+
+The owner took all five ideas: your own rig at camp, things in it to tap, one big Drive key, fewer choices, and a camera that goes
+where you tap.
+
+- **What is there.** Your rig with its tires, lift, gear and the mud of its last drive (`save.mud`), in the last trail's kind of
+  country. The light is the clock's (`js/hour.js`: the sun over 39 degrees north; night has stars, a lantern and the fire). A
+  friend's rig pulls in (the convoy rig when it has a light model, `PALS`). Trails is the map on the hood, or on a folding table for
+  a rig with no hood to lay it on; Garage is up the road; the logbook and the radio (Settings) lie on a camp table by the rig's
+  tail, since most rigs here have no tailgate that opens.
+- **Few keys.** Drive (the last trail in one tap), five labels, and Ways to play: race, recovery jobs, split screen, tracks and
+  places, and the other MJ Games. A new mode goes in `waysToPlay`. How to drive is in Settings, and on the screen until the first drive.
+- **It moves.** `CampView` is a `TripView`: tapping Trails leans the same camera in to the map (`App.takeCamp` hands the picture to
+  `js/trip.js`), tapping Garage rides up the road. The ride comes to
+  rest where the garage's own camera stands (`_doorPose`; the camp's garage front has the workshop's measures), its last picture is
+  held while the garage is built, and `GarageView.enter` carries on from the same spot: a fade, and the rig drives out of the door.
+  Move the workshop's front or the lot's camera and `_doorPose` and `_atShop` have to follow. Reduced motion cuts instead.
+- The camp's look (fire, props, garage front, backdrops in `textures/camp/`, 680 KB) is from the outside model Astra, `astra/camp-look`.
+- **Labels** are placed over their things on every picture, pushed apart where two would touch, and always whole and on the screen;
+  a stalk points to the thing when the label had to move. A tap near the thing itself counts too.
+- **Never waited for.** The keys come first. Behind them is the camp as it was last time, a small JPEG kept with the saved copy of
+  the screen (`rig-hero-home`; its labels are placed in percent), or the rig's print the first time; the live picture fades in.
+- **Low** draws the camp once, keeps the picture and lets the 3D go; it is drawn again when the rig, its gear, the trail, the light
+  or the screen's shape changes.
+- **One 3D picture at a time.** `App._leaveCamp` ends it before any other screen or a drive.
+- Cost on Medium: 140 to 197 draw calls and 225,000 to 340,000 triangles (a trail draws more). Not timed on a real phone.
+- Nothing grows in the camera's view (`_clearing`). New scenery in `js/trailhead.js` that is not an instanced plant can stand in the
+  camp: look at every kind of country after changing it.
+- Check: `node client/games/rig-hero/tests/camp.mjs` (`VIEW=phone` for one screen, `SHOT=dir` for pictures).
+  To look at it in every country and light: `node tools/rig-hero/camp-shot.mjs OUT [day,night,...]`.
+
+## The trail menu is planning a trip (2026-12-28)
+
+The owner picked three of five ideas for it: the paper map on the hood, the real trail in 3D, and the trailhead board.
+Not wanted: a rig readiness line, quick picks. The plain list stays one tap away.
+
+- **Three steps.** The map lies on your own rig's hood, a pin for every place, coloured by difficulty (blue: circuits, cities
+  and other places), with a flag where you have finished. Tap a pin or a card and that trail's land rises off the map: turn it
+  with a finger, tap a marker for the obstacle's name, rating and what it needs. "Drive now" goes from there; "To the trailhead" is
+  the board, where weather, time of day, night, friends and rivals are picked.
+- `App.pickTrail(state, places)` opens it from everywhere a trail is picked (home, race, jobs, split screen, the garage,
+  leaving a drive). `App.trails()` is still the plain list. List and Map swap them and the choice is kept (`save.tripList`).
+  No 3D to be had, or the map's files missing: the list.
+- `js/trip.js` is the menu, `js/trip-view.js` the picture (rig, cloth, pins, camera, sky), `js/paper-map.js` draws the paper,
+  `js/land.js` builds a trail's model, `js/trailhead.js` is the country, the board and the table. The last two and the
+  paper's look can be dressed without touching the rest.
+- **On any hood.** `frontOf` reads the rig's shape from above off its own triangles, `hoodOf` finds the flattest place wide
+  enough that is not the roof, and `_lay` lets the cloth down over it. The RB1, the Tumbler and the Batpod have no such place
+  and get a folding table. A new rig needs nothing.
+- **The cards** under the map run west to east, then the circuits, cities and other places, west to east too.
+- **Pins** closer than a fingertip gather into one with a count; a tap on it looks closer, where they lean apart and show names.
+- **The land** is one file a trail, `art/land/<id>.bin` (1 to 44 KB, 0.85 MB for all 34): heights, colours made from the
+  trail's satellite picture, the route and the places along it. A new trail, a re-baked one or one whose obstacles change needs
+  `node tools/rig-hero/relief.mjs <id>`; the check fails without it. Gentle land is drawn up to four times its height. Where a
+  satellite picture was stretched past its own edge (Black Bear Pass, t38), the model paints that part in the picture's
+  average colours.
+- **Nothing is waited for that can be fetched before.** The land used to be read from the trail's own files, which in the phone
+  copy meant its whole driving bundle, 1 to 3 MB. Now the home screen fetches the map after the rig's model; once the map is
+  up the lands follow, the last trail driven and those in view first, and then the cards' pictures as they come near the
+  screen. With the data saver on, a land is fetched when it is tapped. It rises in 0.45 s.
+- **The board's face is as high as its keys need** with every row out, so nothing on it has to be slid. The rest of the
+  picture shows the sign (`js/signs.js`) and the country. Night chosen here is for that drive only, as is a race.
+- `tools/rig-hero/paper-map.py` bakes the paper's lines (Natural Earth, public domain) and hill shade: 0.38 MB. Besides the
+  lower 48 it has a box each for Europe (Portugal to central Finland), the Amazon and Antarctica (seen from over the pole).
+  A place gets its pin from `lat` and `lon` in the catalog. One outside every box needs a new frame there; the check says so.
+- The country behind the board comes from the trail's biome. Open dunes (`dunes` in the land file, written by `relief.mjs`
+  from `meta.dunes`) get pale sand ridges and `PALETTES.dunes` in place of the desert's red mesas. `polar` has bare snow slopes.
+- Cost at 393x740 on Medium with the Bronco: map 107 to 114 draw calls and 212,000 triangles, land 113 and 249,000, board
+  about 30. It draws only when something moves, and everything it holds is let go when a drive starts.
+- Check: `node client/games/rig-hero/tests/trip.mjs`. Not seen on a real phone or iPad, nor with a real controller.
 
 ## The workshop, detailed
 
@@ -2513,6 +2756,14 @@ gear and gadget keys wrap onto as many rows as they need and nothing slides; on 
 worst case (every gear card, a convoy, the winch out, the gadget panel open) still fits. Camera sits right after
 Manual. Never put the keys back in a box that scrolls or clips.
 
+**What is a gear key and what is in the menu** (the owner, 2026-12-28, on shortening the gear menu: "I'm fine with those
+first 4. Going to settings, but I do feel like the convoy command needs to stay there"). Traction control, launch
+control, Night and Change rig are in the pause menu; the first two are in the home screen's Settings as well, since they
+hold for every drive. They act at once and keep their keyboard keys (4, 5, 0). The convoy command, Strap and Jump stay
+gear keys. On the drag strip and the lap circuits (`Game.onTrack`) traction and launch control are gear keys too. A
+controller's rig wheel lists the gear keys on screen, so it is shorter in the same way; Pause reaches the rest. New
+switches that are set once and left go in the menu, not in the gear keys. Check: `tests/gear-menu.mjs`.
+
 ## Monaco Grand Prix (trail `k5`; owner, 2026-12-24: "to the same standard of the other 2 tracks")
 
 A circuit through a town, so it needed things the two country circuits do not: `street` in `tracks.json`.
@@ -2706,9 +2957,9 @@ It is listed under More, difficulty 4, with 230 m of pit road below the start li
 
 ## Night wheeling (`js/night.js`; Matt, 2026-12-24: night "like something you decide to turn on", and one gear card, not three)
 
-- Night is the driver's switch: the Night key among the gear keys (0 on a keyboard), or the Playground's Go to list. Every
+- Night is the driver's switch: the Night row in the pause menu (0 on a keyboard; a gear key until 2026-12-28), or the Playground's Go to list. Every
   trail starts by day, and nothing in the game turns night on. The one exception is the Playground, which remembers its own
-  last setting (`save.playNight`). The freestyle arena picks its own hour, so the key is hidden there.
+  last setting (`save.playNight`). The freestyle arena picks its own hour, so the row is not shown there.
 - `Night.set` turns the one sky down in place (sun to a dim moon, sky light, fog, clouds, reflections, the haze in
   `post.js`), shows stars, and dims what is drawn unlit: painted signs, dust, rain and snow. Day puts every value back exactly.
 - Every rig has headlights at night. The Trail Lights card (`trail-lights`, picture `art/gear/trail-lights.webp`) adds a
@@ -3214,8 +3465,8 @@ left alone, and a rig with its own gear cards and mods for each rival and for th
   tail for a second or two moves over and eases off (`_yield`); Hard does that only for another computer rig, never for
   the player. On a shelf road (`_shelf`: the ground beside the trail falling away) the line keeps off the drop and the
   pace comes down, and ground that tilts to one side caps the pace ("camber"). Paved roads use `_lanes` (hourly run).
-- **With friends.** In a room the HUD has a Race key. Any driver presses it; the `race` event carries the finish so
-  every screen agrees, and `racedone` carries each time. Humans only: no computer rivals in a room.
+- **With friends.** In a room the HUD has a Race key. Any driver presses it, everyone is asked ("Keeping friends together"), and the `race` event
+  carries the finish and who is in it so every screen agrees, and `racedone` carries each time. Humans only: no computer rivals in a room.
 - **Checks.** `node tests/race.mjs [trails]` (no browser): each level finishes, Hard is quicker than Medium is quicker
   than Easy by a clear margin, and Hard wins from the back of a mixed grid. `node tests/race-ui.mjs`: the screens and
   a whole race on phone sizes ("Race screens check passed."). `node tests/race-online.mjs`: two browsers in a room
@@ -3325,7 +3576,7 @@ every trail. Check: `node tests/track.mjs` ("Track physics check passed."), whic
 prints what each rig does and fails if it leaves its band (`node tests/track.mjs corner|stop|upset|drift|launch|cars`
 for one part; `cars` times the road cars against the real ones, whose figures were written from memory, not looked up).
 
-- **Traction control key** (gear row, key 4): On, Sport, Off (`veh.aidMode` 0, 1, 2; kept in `settings.aids`). On is as
+- **Traction control** (Settings and the pause menu, key 4; also a gear key on the drag strip and the circuits): On, Sport, Off (`veh.aidMode` 0, 1, 2; kept in `settings.aids`). On is as
   before. Sport lets the driven tyres turn about 5 mph faster than the road (`TC_SPORT`) and stability control waits for
   a real slide (`ESC_SPORT`). Off: no traction control and no stability control. Rollover control (`ROLL_CUT`) is not on
   the switch (the owner: "it should just stay on similar to ABS"). Anti-lock brakes are not
@@ -3351,7 +3602,7 @@ for one part; `cars` times the road cars against the real ones, whose figures we
 - **All-wheel drive without a transfer case** (`SPLIT`): the Delta S4 sends 30:70 through a viscous centre, the ZR1X's
   front motor fills in up to a third. A transfer case in 4H or 4L is locked, as before: the axles turn together and each
   takes what its tyres hold. A rig built with rear-wheel drive now starts in 2H (`rearDrive`, `js/stock.js`).
-- **Launch control key** (gear row, key 5; on by default, `settings.launchOff`). Brake and gas together at a standstill
+- **Launch control** (in the same places, key 5; on by default, `settings.launchOff`). Brake and gas together at a standstill
   on firm level ground in high range: the engine sits where its torque peaks with its boost built, and when the brake
   comes off it gets exactly what the tyres can take until 67 mph. On a race grid the gas can be held through the
   lights. On the drag strip gas alone is a jumped start: the rig is put back on the line and the tree runs again
@@ -3991,10 +4242,17 @@ Tried and dropped: cutting the engine at once with the brakes on (fewer still of
 Checks: `tests/track.mjs` (new part `wide`; `turnin` unchanged), road-grip, mechanics, obstacles and all-trails on t34, race on k7, k5 and k1, stock, tuning, release, playground, smooth-road, terrain-modes,
 hairpins, gears, reverse, jumps, recovery-jobs, arena, city-race, city-convoy, fly, syntax, types.
 
-## The braking line (`js/brake-line.js`, `Markers._brakeLine` in `js/scenery.js`; hourly run 61, 2026-12-26)
+## The line to follow (`js/guide-line.js`; owner's ask, 2026-12-28)
+
+It was a flat, even orange strip. It is now a run of chevrons pointing the way, laid on the ground: they stay where they are, so they run under the rig as it drives. A thin dark edge keeps them clear of pale rock, a wash of
+colour joins them up, and far off, where they are too small to tell apart, they become an even band and fade out. One mesh and one draw call on every trail and road. Its rows are a ring: only the ones the rig has passed are laid again,
+at the far end, so it is closer to the ground than before (a row every 0.65 m on a trail, not 1.5) without reading more of it. Widths, spacing and colours are `LOOK` and the uniforms at the top of the file.
+Check: `tests/guide-line.mjs` (rows on the ground and in order after driving, backing up and being set down; the colours of the braking line).
+
+## The braking line (`js/brake-line.js`, drawn by `js/guide-line.js`; hourly run 61, 2026-12-26)
 
 Every place has an orange line painted down it. On a paved road (not on trails) it now says how fast is too fast, like Forza's: green where the rig's speed is fine, amber where it is only just,
-red and twice as wide where it has to brake (the width is for anyone who cannot tell red from green). `BrakeLine.read` works backwards along the road from 90 m or more ahead: what each bend allows this rig (74% of
+red and nearly twice as wide where it has to brake (the width is for anyone who cannot tell red from green). `BrakeLine.read` works backwards along the road from 90 m or more ahead: what each bend allows this rig (74% of
 its tires' grip as they are now, rain included, or 60% of what would tip it), and what it can still slow down to in time, up or down hill. It turns round with the rig, and wraps at the end of a lap.
 Colours follow the speed every frame; the road is read again every 1.5 m. About 0.03 ms a frame. Settings has "Braking line", On or Off; Off is the plain orange line. Boston keeps its brick line instead, and it is not shown while flying.
 
@@ -4423,6 +4681,294 @@ at 10,500 ft: the first is told 4L and nothing else, the second nothing. What is
 The winch was measured too, for the first time: pulled over 26 obstacles rated 4 and up, a G-Class and a Jimny got over 49 of 52 on the
 line alone, with 2 rollovers. Nothing changed there.
 
+## Traction control on a trail rig built up past what it weighs for (`TC_WILD` in `js/physics.js`; hourly run 78, 2026-12-27)
+Run 65 left trail rigs in four-wheel drive their wheelspin at a jog, because they need it to climb. A build with the 1,000 hp class swap, stage 3 and
+twin turbos on 37s has up to 580 W/kg, more than the Corvette ZR1X (418), and with aids On and a careless driver it swung round at 11 to 25 mph all over the dirt
+trails. The jog-speed traction control now counts for those as well, fading in from 180 to 260 W/kg in 4H. No trail rig as built reaches 180, so
+nothing changes for them; not in 4L, not on sand, and Sport and Off are unchanged.
+
+A made-up careless driver, two minutes on each of 14 trails, five rigs (Jimny, Bronco, Wrangler, G-Class, FJ40) with that build:
+
+| | before | after |
+|---|---|---|
+| spun, rolled, stuck or off the trail | 242 | 177 |
+| rolled over | 31 | 24 |
+| stuck | 21 | 13 |
+| seconds off the trail | 833 | 644 |
+| average mph | 22.7 | 23.4 |
+
+## Sticky tires on a tall rig (`HOLD_UP`, `upright` in `js/physics.js`; hourly run 79, 2026-12-27)
+
+The Garage sells performance tires and slicks to anything. No run had driven them. On three paved roads (k1, k6, k7) with the careless
+driver, a rig on slicks went off or rolled far more often than on the tires it came on, at the same cornering speeds. The extra
+grip lifted the inside wheels, rollover control (`guard`) then took up to half of the side grip away and gave it back over 0.6 s,
+and the rig ran wide or came back too fast. The steering and stability control were also reckoning with grip the rig could not use,
+and the running-wide help took the rubber for wings and stayed off (`WIDE_AERO`).
+
+Now stickier tires than the rig's own hold sideways up to 0.7 of what would tip it (`HOLD_UP` times half the track over the height
+of the weight), and never less than 1.06 times its own tires. Only on pavement, only with speed for the aids to be working. Pulling and braking keep
+all the grip. `wh.muNow`, which the steering, stability control and running-wide help use, has the same limit. A rig on its own tires, or on less
+sticky ones, is not touched: the drives come out identical.
+
+Seven rigs on slicks (Wrangler, Bronco, Raptor R, G-Class, Jimny, GX, R1T), off the road or rolled, 21 drives a row unless said:
+
+| | before | after |
+|---|---|---|
+| careful in bends | 13, 43.9 mph | 1, 45.8 mph |
+| usual | 27, 45.3 mph | 10, 47.2 mph |
+| pushing | 53, 45.8 mph | 31, 48.0 mph |
+| usual, 1,000 hp class engine (14 drives) | 31, 46.7 mph | 19, 46.9 mph |
+
+Performance tires, usual: 9 to 6. Six sports cars on slicks, 18 drives: 4 to none (measured with a limit of 0.66).
+The price: held at 60% of the wheel a tall rig on slicks corners about 5 to 12% less hard (Wrangler 0.79 to 0.76 g, Raptor R 0.87 to 0.77), still well above its own tires
+(0.64, 0.65). What is left is mostly one wheel dropped off the pavement, where slicks have next to nothing, as their note says.
+Limits from 0.55 to 0.78 were tried: 9 to 12 events, so it is not finely balanced. Check: `node tests/track.mjs sticky`. Not driven by hand.
+
+Looked at in the same survey and sound: big engines in sports cars on paved roads, the same in the rain, and 40s with a lift and a tent on five trail rigs.
+
+## Driving a trail back the other way (`metT`, `MEET`, `placeBehind` in `js/convoy.js`, `backM` in `js/game.js`; hourly run 80, 2026-12-27)
+
+Nobody had tried turning round. Two things went wrong:
+
+- **The convoy rig was in the way.** It backs up for you along its own tracks (`_makeWay`), about 70 m, and then it had nowhere to go. Two convoy rigs on
+  twelve maps, four places each, two minutes of driving back (96 drives): you were held up 27 s a drive, and in 8 of them over 40 s, most of those for good.
+  And when it was set back "behind you" it went by the trail's direction, which put it in front of you again.
+- **Back to trail turned you round** to face the trail's end, and the lift past a spot (third press) put you back on the side you had come from.
+
+Now, nose to nose with you on the gas or closing on it, the rig still backs up, but after 3 s standing or 9 s backing (`MEET`) it is set down behind you: "is behind you now."
+Behind you is the way you came from, whichever way that is. Held up 6 s a drive, 10 s at most, on the same 96 drives. Backing up for another go at a ledge is as before:
+you face away from it then. On a strap, sent ahead, or in recovery jobs nothing changes.
+
+The game counts metres driven back down the trail (`backM`, up to 40; driving forward counts down). Past 24 m, Back to trail sets the rig down facing that way, 6 m
+further up, and the lift past a spot goes 10 m down the trail. Not in a race. Retry, Skip, Go to and the last checkpoint face forward as always.
+
+Checks: `tests/convoy.mjs` (turns round on t34, t10 and t17), `tests/coach-ui.mjs` (Back to trail both ways in the real game). Not driven by hand.
+
+Same run, looked at and sound: rain (six trail rigs, 18 drives each: none off the road at an ordinary pace; 9 off or rolled only at a pace that is on the edge in the dry),
+and 17 kinds of Garage build on dirt (suspension setups, tires, gears, engines, turbos, heavy loads): about as many mistakes as the rigs as they come.
+
+## The hints call on your convoy rig (`mate` in `js/coach.js`, `_mate` in `js/game.js`; hourly run 81, 2026-12-27)
+
+The tow strap from a convoy rig sent ahead gets a stuck rig out nearly every time, which no run had tried: a Supra and a Bronco, eight trails, 149 places,
+ahead at 143, out at 141, about 11 s of pulling each. But the hints never mentioned it. A low road car with no gear cards was told to back up three times and then to be set down past.
+
+Now, with a convoy rig and one other line tried, the hint is "Ford Bronco can pull you out. Send it ahead with the Convoy key (J) and hold still.", then "Ford Bronco is in place. Hook the tow strap (U).",
+and 12 m on "You're through. Take the strap off (U)." If it is already in front and in reach, the strap is called at once. Once a spot; after that the old order goes on.
+While it pulls nothing else is called unless you stand still for 10 s: the first version told you to back up against the strap. Not for a friend's rig, recovery jobs, races, the arena or the Playground.
+
+`MATE=<rig> node tests/coach.mjs` drives with a convoy rig, `MATE_OFF=1` keeps the hints from calling on it, `FROM` and `TO` take a part of a trail. No gear cards, nine drives
+(Supra on all of t24 and on t10; ZR1X t31; GT3 RS t22; DB5 t38; DeLorean t6; dune buggy t35; old Toyota t10; Bronco t24, 1.5 km each): set down past a spot 80 times of 156 before, 8 of 139 after;
+the strap was called at 96 and got the rig out of 82. A place takes longer (28 s before, 42 after, on t24), since the rig is pulled through and not lifted over. The off-roaders never needed it.
+Where it fails: the convoy rig cannot get past you in 40 s on a narrow bit (t24 at 1559 m, t7 at 154 m), or the strap comes off.
+
+Checks: `tests/coach-ui.mjs` (the three lines and the strap in the real game on a phone), coach, convoy, recovery-jobs, skip, mechanics, syntax, types. Not driven by hand.
+
+## Stuck on trail control (`Coach.watch` in `js/coach.js`; hourly run 82, 2026-12-27)
+
+Trail control was surveyed over whole stretches for the first time: feet off the pedals, only steering, in 4L on 20 psi. 1.5, 3 and 5 mph, up to eight trail rigs, nine trails,
+about 24 km in all: it held its pace nearly everywhere and stood still twice (t22 at 616 m, t7 at 264 m). A made-up foot holding the same pace stood still 15 times. So the system itself is left alone.
+
+The fault was in the hints. They watched the pedal, and on trail control nobody presses it, so a rig standing there spinning was never told a thing.
+Now trail control pushing counts as the pedal down. Where the rig is out of pull the hint is "Trail Control only creeps. Switch it off (K), back up and take a run at it." (Crawl Control on the Toyotas and the Lexus).
+The hints for creeping through soft ground still go by the pedal, since creeping is what trail control is for.
+
+`CRAWL=1 node tests/coach.mjs <rig> <trail>` drives on trail control. Six drives of 900 m with no gear cards (Supra and old Toyota t24, GX t9, DeLorean t6, Wrangler and GT3 RS t22): before, 20 places where it stood
+90 s with no hint, out of none; now stuck at 43 (a place counts as soon as a hint shows), out of all 43, 18 of them by being set down past, 27 s each. `tests/coach.mjs` also drives trail control into a bank and up a plain grade.
+
+Tried and dropped: a hint to switch trail control on when stuck. On eight drives, before or after the lockers, it got nobody out who was not out anyway.
+
+Checks: coach (both ways), coach-ui, convoy, split, mechanics, models, syntax, types. Physics untouched. Not driven by hand.
+
+## Steering with keys (`KEY_*`, `Input._keyRate` in `js/input.js`; hourly run 83, 2026-12-27)
+
+The touch pad, the thumbstick and tilt had each been tuned; the arrow keys never had, and split screen and four on two laptops make them matter. A key took the wheel to full lock in 0.4 s at any speed,
+so a tenth of a second was a quarter of the lock, at 70 mph as at a walk. The same made-up driver left the road, spun or rolled 38 times in 34 drives on keys and 13 on a stick, and the rig's nose wandered 3 to 7 times as much.
+
+Now, from 2 mph up and fully by 16: out at 1.4 of the lock a second, not 2.6, and past 0.4 of the lock at 0.56 (full lock is 1.4 s, a key held on purpose); back to the middle at 6, not 4; the other key
+through the middle at 7, not 2.6, which catches slides. At a walk, with the handbrake, and in the air: as before. Touch, stick and tilt untouched, physics untouched.
+
+Measured with two kinds of key driver (0.2 s late; one eases off early, one late), 34 drives each of 22 s, ten rigs, k6, k7, k1, k30 and six trails, half of them not used for tuning:
+
+| | off, spun or rolled | seconds off the road | mph |
+|---|---|---|---|
+| paved, before / now | 11 / 3 | 56 / 19 | 32 / 39 |
+| dirt, before / now | 18 / 4 | 69 / 12 | 15 / 17 |
+| all, driving aids off (one driver) | 66 / 49 | 221 / 167 | 21 / 22 |
+
+A third kind of driver, who taps towards an exact wheel angle, did about the same before and after. Slower or quicker rates than these were worse on one ground or the other.
+
+Checks: new `tests/keys.mjs` (18 drives: 16 before, 2 now), mechanics, thumb, gamepad, kid, fly, release, split, drive, syntax, types. The driver is made up: nobody has tried real keys.
+
+## Hot tubs on Hell's Revenge (`tools/rig-hero/hot-tubs.mjs`; owner, 2026-12-27: "disappointed that Hell's Revenge doesn't have any hot tubs. Add a section of all the hot tubs")
+
+- **They were in the ground already.** The tubs are potholes in the sandstone, and the 1 m USGS lidar the trail is baked from has
+  them as closed bowls. The route map's line goes a few metres to the side of each, so nobody drove into one. Filling the
+  surveyed ground from below finds the bowls. The tool takes the line through three of them, as the side tracks on
+  OpenStreetMap do (© OpenStreetMap contributors, ODbL, read 2026-12-28), and adds 56 m to the trail.
+- Where, in metres along the trail now:
+
+| Tub | Metre | Bowl (survey) | Known from |
+| --- | --- | --- | --- |
+| Devil's Hot Tub | 5,867 | 10.7 by 7.0 m at 1.7 m up, 3.7 m to where it spills | mapped side track (way 947389791) goes through it; name by description |
+| Car Wash | 5,941 | 11.0 by 5.6 m at 0.6 m up, 0.8 m to where it spills | name by description |
+| (no name) | beside 5,917 | 8.4 by 4.6 m at 1.7 m up, 2.8 m to where it spills | the mapped track goes round it, and so does ours |
+| Mickey's Hot Tub | 6,369 | 6.9 by 3.7 m at 1.4 m up, 2.4 m to where it spills | mapped by name (node 8669825415, way 935565491) |
+
+- **The names of the first two are a reading, not a fact.** Guides agree there are three tubs (moabadventurecenter.com,
+  schwarttzy.com) and that Devil's is the widest and deepest, the Car Wash the shallowest and right beside it, and
+  Mickey's farther on. The bowls are matched to that by their measured size. One guide has the Car Wash first; here Devil's comes first.
+  Owner, 2026-12-27, from driving it: two are "in spitting distance", the third "around the corner", Mickey's last. That is how the survey
+  has them: three bowls within 75 m, then Mickey's. A guide with mile marks (thecureforcuriosity.com) has Devil's at 4.7 and Mickey's at 5.0,
+  480 m; from our Devil's it is 502 m, from the Car Wash 428 m, so Devil's stays the first.
+- In life only Mickey's is open: the county's page says the other potholes are closed to vehicles (they are on private land).
+- **Shape `B`** (`World._bowl`): h, half-width, half-length, turn, floor height, water height. Heights 1 m apart round a bowl off, so
+  this takes the foot of the wall out to where it stands: a flat floor and a steep wall, never below the surveyed floor
+  (`tests/hot-tubs.mjs` checks that). h is what `obstacles-grade.mjs` sizes. How steep the real walls are is not in any source
+  found, so the wall is set by the grade: Devil's 5, Mickey's 4, Car Wash 2, my reading of trail reports (one of a group got up
+  Devil's, several got up Mickey's, the Car Wash is "fairly easy").
+- **Look** (`TerrainView._tub`): silt on the floor, damp rock over the water, a brown tide mark and pale mineral lines at levels the
+  water has stood at, varnish run down the walls, tyre rubber on the way out. Rain stands 30 cm deep in the Car Wash, 16 cm in
+  Mickey's and 55 cm in the unnamed one (`rain` on a pool: no foam, no current). Devil's is dry.
+- Photographs were found (amusingplanet.com, traildamage.com, utvguide.net) but could not be opened from here, so the look is
+  from written descriptions and what sandstone potholes are like, not matched to a picture.
+- After a re-bake of t34: `hot-tubs.mjs` once, `obstacles-grade.mjs` with the `ONLY` line at the head of the tool, the new length in
+  `data/index.json`, then `catalog.mjs`.
+- Checked: `tests/hot-tubs.mjs` (new), obstacles on t34 (8 of 8 hold), all-trails, race over the full trail, convoy, kid, set-down, skip, mechanics and
+  wheels-ground on t34, types, room tests. In a browser at 393x852 a frame at Devil's and at Mickey's took no longer than on main (539 against 613 ms,
+  697 against 772, software drawing). The scripted Wrangler on 35s cannot drive Devil's, as meant, and was put past Mickey's once in the whole-trail run.
+  Not checked: a real phone, or how the tubs feel by hand.
+
+## The real Escalator and Tip-Over Challenge (`tools/rig-hero/escalator.mjs`; owner, 2026-12-27: "try and match the real trail ... the escalator did not have enough elevation")
+
+- Ours was a made-up notch (63 cm ledge) on a gentle slope 640 m too far along. **The real one was in the survey**, 100 m to the side of our line:
+  OpenStreetMap has it by name (way 935565490, ODbL, read 2026-12-28), and there the 1 m ground has a V-shaped notch with two steps and a hole
+  over each. It climbs 15.4 m in 58 m of trail (about 55% over the lower step). Drivers tell it the same way: "a multi tiered climb up a narrow
+  V shaped notch" (rr4w.com), the second step the steepest, with a second hole (tacomaworld.com). No source found gives its height; the survey does.
+- **Tip-Over Challenge** (way 935565492) is a side track too, across a slope under a wall. The line takes the slope 2 to 6 m uphill of the map's
+  rough line, where the ground as surveyed leans a Wrangler 36 degrees. The old one, a made-up slab 850 m farther on, is gone.
+- The shapes added are ledges only (`L`: five in the notch, two on Tip-Over): heights a metre apart make a ramp of a ledge, and these put the
+  edge back. How tall they are is set by the grade, not by a source: Escalator 4, Tip-Over 3 (aimed at 4, which this ground does not give).
+- **The Escalator is a loop**: up the notch, over the top, down the easy side to the trail 168 m before the turning, and those 168 m again.
+  `meta.rounds` holds the route points of that stretch, first and second time. `World.pass` tells which of the two a rig set down there is on;
+  `World.stayOnPath` notices a rig that drives straight on past the turning (`cut`): the Escalator counts as passed by the easier line, and a
+  race as one with a skip.
+- After a re-bake of t34: `hot-tubs.mjs`, then `escalator.mjs`, each once, grade both sets, the new length (10,758) in `data/index.json`, `catalog.mjs`.
+- `tests/kid.mjs` now carries a rig past a place it has had to be put back at twice, as the game itself does (`kid-ui.js`): with Kid controls a
+  rig slides off Tip-Over and is then set down past it.
+- Checked: `tests/escalator.mjs` (new), `hot-tubs`, obstacles (8 of 8), all-trails (the test rig drives both), race, convoy, kid (whole trail),
+  set-down (318), skip, trail-trees, online, town. Not checked: a real phone, or by hand.
+- Hell's Gate has its own section, below.
+
+## The real Hell's Gate
+
+Asked for by the owner after the Escalator: "if you can build the real [Hell's Gate], that would be great". Ours was a made-up
+notch on the main line. The real one is 590 m north of it, on a spur to the overlook over the Colorado River.
+
+- **Where**: OpenStreetMap node 8623737727 ("Hell's Gate") and node 1556400347 ("Colorado River Overlook"), both ODbL. Nobody
+  has mapped the spur's line there. Where it leaves the trail and its length (2,976 ft one way, to the overlook) are from
+  trailforks.com/trails/hells-gate; what comes in what order (a long rutted drop, a sandy flat, a turn east, a steep narrow
+  V-notch) is from trailsoffroad.com's scout route 2124. The line itself (`tools/rig-hero/hells-gate.json`) was read by us off
+  the 1 m survey, which shows the spur's wheel tracks, a 17 m drop into a wash, its flat floor and, at the mapped spot, a
+  V-shaped notch that climbs 16 m to the east in 44 m of line, about 30 degrees near the top.
+- **Ground**: the bake had no close-up squares there. `add-ground.py` bakes only the missing 15 from the same sources, into a
+  pack of their own (`near-08`), and takes the 28 m fade to the coarse ground back out of the 6 old squares that used to be the
+  edge. It checks first that the old squares are the same survey (they are, to 5 mm).
+- **The line** (`hells-gate.mjs`): out along the spur, round through the Gate, back along the same spur; 1,678 m more, 12,435 m
+  in all. `meta.rounds` now also holds a stretch driven back the other way (second pair running backward), read by
+  `World.pass` and `World.stayOnPath`. A rig that drives on past the spur, or turns round on it, is picked up on the trail and the
+  Gate counts as gone round. Packs before the fork are wanted a second time after it (`ss`).
+- **Rating 5** by the test driver: locked on 35s 0 of 3, on 37s 3 of 3. The four shelves in it (0.5 to 0.7 m, shape "L") were
+  sized to reach that; guides mention shelves but give no heights.
+- Putting metres into the line moved three later obstacles a hair along it, and they sit on their limits: Devil's Hot Tub 3%
+  taller, Mickey's Hot Tub's wall 1.30 to 1.36 m, Rubble Trouble 1% lower, all to keep the rating they had.
+- **After a re-bake**: hot-tubs.mjs, escalator.mjs, add-ground.py, hells-gate.mjs, then the grades, `index.json`, `catalog.mjs`.
+- Check: `tests/hells-gate.mjs`. Not checked: a real phone, and the look against photos (none could be opened from here).
+
+## Scrapes, marks and the trail score (owner, 2026-12-28)
+Three things from one set of contact notes. The physics writes on each body point and axle housing how hard, how fast and how far
+it touched (`rubF`, `rubV`, `rubS`, `rubD`), plus `veh.bumped`, and never reads them back, so no obstacle grade can move. `Rubs` in
+`js/rub.js` reads and clears them once a tick and feeds the sound, the marks and the score.
+- **Sounds (`js/metal-sound.js`), always on.** Real recordings in `sounds/` (credits and licences in `sounds/CREDITS.txt`, and in the credits at the foot of the help page, `app.how()`).
+  The owner picked them from numbered takes: scratch 4, scrape 2 and 3, skid plate 1 and 3, hit 2 and 3. A light rub (`LIGHT`) is short scratch strokes; a harder one gets one of the pair and the next touch the other; hits go by how
+  hard the blow is. Speed and force drive pitch, level and brightness. They go straight to the master volume beside the engine, never through it.
+  He turned down two things: the first version, synthesized ("more like someone sucking out of a straw": a steady hum, nothing above 2.5 kHz, none of the cracks real scrapes have), and
+  scratches 1 to 3 (steady and thin: the ones he liked keep the metal's low body).
+  `tools/rig-hero/contact-sounds.py` cuts every take from the source recordings (kept in the project files, `rig-hero/contact-sounds/sources`). To add one, copy it into `sounds/` and
+  list it in `LOOPS` and `TAKES`. `tests/metal-sound.mjs [out.wav]` checks levels and records them without an engine.
+- **Marks (`js/rock-marks.js`), always on.** One mesh of 2,600 strips, the oldest reused: pale crushed stone with steel or paint in it, faded
+  at the ends, and a bruise where something hit. Not on water or loose rocks. The convoy rig leaves them too; friends' rigs do not. `tests/rock-marks-shot.mjs`.
+- **Trail score (`js/trail-score.js`), a switch in Settings, off by default.** Each named obstacle starts at 10. All numbers are in `COST` and the
+  constants beside it: scratch 1, scrape 2, long scrape 3, hard hit 3, big hit 4, rollover 5, winch, boards, strap or a lift back to the
+  trail 2 each, retry 1 (touches start over). A skid plate or sliders halve what the belly and sills cost. Tires never count. Skipped is 0, getting
+  over is at least 1. 10 is clean, 7 to 9 a close call, 6 and under rough, each with its own `LINES`; none repeats until its level is used up.
+  Up to 3 bonus points: lockers off where the rating calls for them, tires smaller than called for, nothing added. The end sheet shows the total
+  out of 10 an obstacle, and the Logbook keeps the best.
+- **Touches do not simply add up.** They did at first, and nearly every real obstacle came out 1. The worst touch now costs its full price and
+  each other one a quarter (`MORE`). The computer driving a Wrangler over five trails then averages, per obstacle, 2 to 8 stock, 5 to 9 on 37s
+  with 3 in of lift, and 8 to 9 on 40s with 6 in and skid plates.
+- Chosen without asking the owner: `MORE`, the easier line earning at most 5, the lift costing 2, an obstacle flown over not being scored,
+  a rig change inside an obstacle counting as a retry, and no score in races, recovery jobs or places without a trail. `tests/trail-score.mjs`.
+
+## The gas on a key (`GAS_*`, `Input._keyGas` in `js/input.js`; hourly run 84, 2026-12-27)
+
+The gas key gave the whole engine the moment it went down. On a trail that spun the wheels and ran past the speed that was wanted; Shift (18%)
+was the only other setting. Off the pavement the key now starts at 20% and builds while it is held, half a share a second at a crawl and 0.8
+once rolling, so all of it takes 1.6 s from a stop. Let go, it is gone at once. The key that backs up does the same. It is all there at once, as
+before, with a wheel on pavement, on the drag strip, in the arena, in the air and with the handbrake. Pedals on a phone or controller are
+not touched (`input.paved` is set by the game each frame).
+
+Measured with a made-up driver who presses and lets go to hold a speed, 0.2 s late, five rigs on six trails, 45 s each:
+
+| | before | now |
+|---|---|---|
+| holding 4 and 11 mph: a wheel spinning (24 drives) | 392 s | 188 s |
+| same: metres run past 1.15 times the speed wanted | 222 | 99 |
+| same: average speed | 5.1 and 11.6 mph | 4.7 and 10.9 |
+| 27 mph where the trail lets it: off the trail, spun or stuck (12 drives) | 6 | 3 |
+
+Climbing, 124 obstacle tries a row (two rigs, eight trails, 37s and lockers, low range), key held down: 92, 93 and 96 cleared before and 92, 95 and
+98 now, from 6, 3 and 20 m back. Kept to 9 mph by letting go and pressing again it is a little worse: 67 and 59 before, 59 and 57 now. Tried and left out:
+building faster when the rig is not gaining speed, or on a climb. Both brought most of the wheelspin back and cleared about as many.
+Paved roads were measured too (all at once, against building): no clear gain, so they were left alone (fast bends since run 85, below).
+
+Checks: `tests/keys.mjs` (new part), mechanics, thumb, gamepad, coach-ui, kid, fly, release, split, drive, syntax, types. The driver is made
+up: nobody has tried real keys.
+
+## The brake key, and the gas key in a paved bend (`BEND_GAS` in `js/input.js`; hourly run 85, 2026-12-27)
+
+**The brake on a key was measured and stays as it is**, all or nothing. A made-up driver who presses and lets go 0.2 s late, 60 s a drive, on the steepest
+falls of seven trails (three rigs, 2.5 to 20 mph, high and low range), seven dirt trails and four paved roads, against four keys that build up and a
+perfect pedal. Off the pavement a softer key changed nothing that could be told from chance: slides, time off the trail and rolls went either way, and so did the
+perfect pedal's. On pavement it runs further past the speed wanted before a bend (metres past it up by 10 to 110%), which is what a brake is for.
+
+What the paved drives did show: tall rigs ran wide where the gas key was pressed again in the middle of a bend, the whole engine at once with the wheel hard over.
+Now, on pavement, faster than 18 mph and with the wheel past 35%, the key pressed again starts at 20% and builds in 0.8 s; once the wheel comes
+straight the rest comes in a quarter of a second. A key held on into the bend is not taken back. Aids On only: with Sport or Off, in the arena, on the drag strip, in the air and with the
+handbrake it is as before (`input.bends`, set by the game). Phone and controller pedals are not touched.
+
+| six rigs, 60 s a drive | before | now |
+|---|---|---|
+| Nürburgring, Transfăgărășan, Pikes Peak (198 drives): seconds with the rig off the road | 97 | 46 |
+| same: spun, rolled or well off the road | 15 | 13 (no real change) |
+| same: average speed | 40.3 mph | 40.2 mph |
+| Monaco, Salt Lake City, Boston (54 drives): seconds off the road | 71 | 68 |
+
+Building over 0.4 and 1.3 s was tried too, 96 drives each: 51 s off the road before, 26 with the quicker one, 16 with this one, 14 with the slower, which cost speed.
+
+Checks: `tests/keys.mjs` (new part), mechanics, thumb, gamepad, coach-ui, kid, fly, release, split, drive, syntax, types. The driver is made up; not driven by hand.
+
+## Keys that do what they say (`tests/key-map.mjs`; hourly run 86, 2026-12-27)
+
+G had two jobs in `Game._key`: nitrous, and hiding the rig controls, which was added later and won. So on a keyboard the nitrous card could only be
+fired with the mouse, though its button says G. Now G is nitrous on a rig that carries it, and 7 hides and shows the rig controls; without
+nitrous G still does that too. The pause screen's list also names nitrous, night, shifting by hand and the rig controls, which it left out.
+
+The new check clicks every button on the driving screen that names a key and presses that key, and both must come to the same thing: 46 buttons on
+three rigs (every gear card with a convoy rig, no gear, the Tumbler). Only G was wrong. It also fails when a list of keys in the code names one twice. The controller's list was read through, not tested: nothing wrong.
+
+Boston at 348 m, where a made-up driver ran off at 12 to 14 mph every time: a hairpin through 200 degrees with a line of 3 m radius on a street 6 m to each side. Five rigs at 6 to 10 mph
+get round inside the street (3.3 to 5.5 m from the line, at full lock). The driver was too fast; nothing changed.
+
 ## Signs, rebuilt
 
 Every sign used to be a flat, unlit rectangle with a post through its middle. They are now built things, made by one
@@ -4480,3 +5026,235 @@ not happen here on either.
 
 Not checked: a real iPhone or iPad. How it runs, how bright the plates look on a phone screen at night and whether the
 smallest lettering reads outdoors have only been seen in headless Chrome.
+
+## The trailhead, detailed
+
+The map still uses the hood survey and cloth grid. Its ink paths are cached by source array, and the wear is drawn
+from the same seeded paths in sheet coordinates at both scales. The bar represents 500 km along a US Albers standard
+parallel. The compass and stone sit at (73, 620) and (1556, 51) on the 1600 × 1000 sheet. The compass samples the local
+slope. Both are rebuilt by the one call to `dress` in `setRig`. They stay in the margins during a close look and the
+terrain preview. No visibility hook is needed. A needle and its fading footprint share one instance. The pennants use
+the pin height to scale the depth of their folds.
+
+The roll-top table has crossed folding legs, pivot caps, rubber shoes and webbing. The board uses seven separate timbers,
+a backing in the gaps, side fasteners, split posts, cedar shakes, drip edges and a leaflet pocket. The existing light
+sits forward and slightly inboard of the lantern to reach across the face. Stars show on dry nights. The camera crops
+the legs, outer posts, roof and surroundings differently at each aspect ratio. The writing plane, sign mounting
+contract, option layout, cameras, controls, driving and route data are unchanged.
+
+The approach passes through open gate leaves between split rails. Gravel shares the boulder instances. The ground uses
+the country palette, with tread on the two-track only. Elevation-mapped rock bands run across the desert mesas and
+mountain ridges. The relief model uses its original perimeter triangles with soil colors by country and bedding by
+height on Medium and High. The top, markers and route use their original geometry and colors.
+
+All new pictures are generated locally. The largest new canvas is 1024 × 256. No added asset downloads, dependencies,
+shadow lights or continuous redraws. Low omits loose gravel, cliff textures and fine timber details, and uses fewer
+ground rings. The planner disposes its canvases' textures on teardown and releases the old props when swapping rigs.
+
+### Measured cost
+
+Chromium 143, SwiftShader, 393 × 740 CSS pixels, DPR 1, Medium, Ford Bronco, reduced motion, Hell's Revenge.
+Compared with `b7fc485` using the same setup and `TripView.info()`. The settled map frame here had fewer calls
+than the earlier example above. A frame updating the shadow map can include more work.
+
+| View | Draw calls before → after | Triangles before → after |
+| --- | ---: | ---: |
+| Whole map | 92 → 96 | 180,921 → 182,817 |
+| Land | 113 → 117 | 248,498 → 259,307 |
+| Clear board | 31 → 35 | 25,395 → 39,768 |
+| Board in rain | 32 → 36 | 25,395 → 39,768 |
+| Board in snow | 32 → 36 | 25,407 → 39,864 |
+| Board at night | 31 → 36 | 25,395 → 39,768 |
+
+Low geometry audit across the seven countries, before culling, counting the ground, kiosk, table and both weights
+together even though they need not all show at once, found 56 to 264 fewer triangles than before. The pin changes
+add two triangles per shaft and 59 per individual finished pennant. The four JS files grew by 19,503 bytes uncompressed.
+
+Timed JS calls with performance.now(), alternating old and new in one browser, seven warm-ups and 21 measured
+calls per version. Median full drawPaper went from 3.8 to 0.9 ms, and the 225-unit close draw from 4.0 to 0.9 ms.
+One first full draw after loadPaper went from 37.0 to 14.9 ms. Preparing the paths now happens in loadPaper, during
+the existing prefetch. Median country across rotating biomes increased from 8.7 to 13.2 ms. Constructing a fresh
+Trailhead with initial slickrock country and tearing it down took 35.2 versus 26.4 ms. These are CPU measurements,
+sensitive to machine load, excluding network, GPU completion and time to the first visible frame.
+
+### Review coverage
+
+Inspected whole and close views of the Bronco, Wrangler, Humvee, Willys, dune buggy, Grave Digger and RB1,
+and clear, rain, snow and night boards at Hell's Revenge, Black Bear Pass, the Rubicon, Turkey Bay and the
+Playground. Used 393 × 852, 852 × 393, 1024 × 1366 and 1280 × 720 Chromium viewports. The visual sweep switched
+the 3D board directly under the expanded three-rival layout, so the menu heading and choices remained those
+of the original trail. It was a visual inspection, independent of the interaction tests. Some shots preceded
+final lighting, fold, terrain and performance adjustments. No physical phone, iPad or controller was tested.
+
+### Verified separately (2026-12-28)
+
+All seven checks (trip on phone, side, iPad and laptop, recovery jobs, race UI, gamepad) were run one at a time on
+`b7fc4855`, on this work as delivered and on the final code. All pass all three times, laptop and race UI included: the
+earlier timeouts came from the machine they ran on. No test was changed.
+
+- **Cost**, measured apart from the table above with the shadow pass drawn (393 × 740, Medium, Bronco, Hell's Revenge): at
+  most 7 more draw calls and 24,000 more triangles. On Low 3 or 4 more calls and fewer triangles.
+- **Disposal**: three rounds of map, land and board, with rain, snow and night, settle at the same count of geometries and
+  textures each time, and closing the menu leaves the same 6 geometries and 9 textures as before.
+- **Fixed**: the glossier pin heads put a glint beside the number ("1" read as "-1"), so they are duller. The finished
+  pennants stood edge-on to the camera and could hardly be seen: they are tipped to face it and sit on the pin's upper right,
+  clear of the number and of the neighbours' names. The road and river key was printed over the California coast: it is above
+  the scale now. "Pacific" moved out from under the compass.
+- Looked at: whole and close map, land, and boards in clear, snow and night, on phone, iPad and laptop, and on Low (some
+  boards before these fixes, which do not touch the board). Rain on a phone on its side. Not on a real phone or iPad, nor with a real controller.
+
+## The tank (`js/tracks.js`, `js/tank-model.js`, `js/cannon.js`; owner, 2026-12-28: "I'd like a tank ... like an American Army tank", "the cannon has to fire. That'd be really dramatic, too")
+The M1A2 Abrams, `m1-abrams`, under More. A rig with a `tracks` row in `js/rigs.js` is a tracked vehicle, and one with `cannon` has a gun.
+
+- **Driving.** `Vehicle` hands every step to `Tracks.sub`: seven sprung rollers a side, the track laid round them, and a patch of
+  ground under each that slides forwards and sideways. Steering makes one track slower than the other, or run backwards when it stands: it turns on the
+  spot. No wheel code runs for it, and no wheeled rig runs any of this: their obstacle runs came out the same to the letter before and after.
+  Against the real one: 0 to 20 mph in 5.8 s (7.2), 42 mph governed, 60% grade, 9 ft ditch, 42 in step (checked at 40).
+- **What it cannot have.** `fitsRig(rig, id)` says which cards and mods go on; `NOT_ON_TRACKS` lists what does not (tires, lifts, lockers, boards, nitrous,
+  engine work). It has no shifter, traction control or launch key, and no rig controls panel (`.dash.bare`).
+- **The model.** `node tools/rig-hero/rigs/m1-abrams.mjs` builds `models/m1-abrams.glb` (nodes Body, Turret > Gun > Barrel, Roller, Idler, Sprocket,
+  Link). `buildTank` lays 78 links a side along the track's line every frame. The white stars are there because it was asked to read as an Army tank; no real
+  unit's markings are on it.
+- **The gun.** One `Cannon` a game, made by `game.guns()`. The turret turns to the middle of the view at the real 40 degrees a second, and leans to a rig close to it.
+  F, the round key, the controller's special button, or the horn key of Kid controls fire it; 4.5 s to load. The shell flies at 420 m/s, a quarter of the real speed, so it can be
+  seen. It leaves a crater and throws rigs within 11 m. Outside a derby it does no damage.
+- **For a game mode.** `game.guns().fire(veh, model, point)` fires any rig's gun, each with its own time to load; set `veh.gun.aim` and call
+  `train(veh, dt)` each step to turn it. Every rig thrown is reported to `game.strike({ kind: "shell", by, veh, direct, power, p, at, dir, speed })` if there is one.
+  `veh.tracks.thrown[0 or 1] = true` takes a track off: it then only turns.
+- **Other weapons** (owner, 2026-12-28: "The Batmobile with its rocket or whatever it has should have that same effect"). `Cannon.burst(p, { by, veh, at, dir, size })` is
+  the same blast for anything else. `Gadgets.blast` calls it: the Tumbler's rockets and mines and the DB5's mines at size 1, cannon rounds of the Tumbler and the Batpod at
+  `ROUND` (0.35), every other pair of them. It throws rigs but reports nothing to `game.strike`. Each one goes to friends online through `veh.blasts`; the rocket's flight does not, only where it goes off.
+  Check: `tests/blasts.mjs`.
+- **Online.** `js/remote.js` sends the turret, the count of rounds and where the last one goes. Each game flies the shell itself and throws only its own rig. Someone
+  on an older version sees no shots.
+- **Checks.** `tests/tank.mjs` (driving and the gun, no browser), `tests/tank-online.mjs` (two browsers), the `tank` scene of `tests/hud-overlap.mjs`, `tests/models.mjs`.
+- **Not done.** Trees stop it as they stop any rig. The test driver, which drives it like a car, gets through 6 of the 8 obstacles on Hell's Revenge; the two it does not are hot tubs.
+
+## Glamis, Imperial Sand Dunes (`k8`; owner, 2026-12-28: "I like the idea of having sand dunes. Pick the most famous sand dunes")
+
+The dunes south of Highway 78 at Glamis, California: 19.8 km² of close-up ground, to roam or to follow a 9.7 mile line
+from the Glamis Beach Store up the Sand Highway to Oldsmobile Hill, along the great ridge and out to the Swingset.
+
+- **How it is made**: `tools/rig-hero/glamis.py` (its header has the command), then `catalog.mjs` and `relief.mjs k8`. The
+  USGS 3DEP 1 m lidar survey (CA_SaltonSea_EarthMRI_2021_D21, public domain) is used as it is: no dune is added, moved or
+  steepened. Roads, railway, store buildings and the Sand Highway are OpenStreetMap's (ODbL). Plants stand where the
+  satellite picture is green. Hill names and spots are from riders' maps (glamisguide.app/map, the atvriders.com archive);
+  the whip flag is the dunes' own rule (BLM: every off-road vehicle carries one).
+- **What is ours**: the line past Oldsmobile Hill (nobody maps one, there is no trail in open dunes; `gentlest` finds the
+  easiest way over the surveyed ground), the big bowl, witch's eye and razorback spots (found in the survey, not official
+  names), and the looks of the store, camp, flagpole and swing set. Dunes move: this is how they lay in 2021.
+- **Roaming** (`meta.roam`): `World.roam` keeps the squares within 620 m of each rig and lets go of those past 1,100 m, so
+  memory stays level however far you go (269 squares at most in the check). `World.loadPack` hands back the load already
+  under way, and tries again 3 s after a failure. `Dunes.ready` waits for the ground before a jump; the last jump asked wins.
+- **The place** (`js/dunes.js`, `Dunes extends Town`): the map and Go to list with 19 places, four timed hill climbs
+  (Oldsmobile, Competition, Brawley, Lizard), six goals, the camp and night. `meta.free` keeps it out of race mode.
+- **Looks** (`RH_DUNES`, `PALETTES.dunes` in `js/terrain-view.js`): wind ripples in the shader. `meta.mid.fine` draws the
+  distant ground every 8 m instead of 16 where a good piece of the dunes is close-up ground (5 MB a square, 11 of 35).
+- **Driving it**: physics are unchanged. In Sand mode with the tires aired down, the buggy and both Raptors climb all four
+  hills at about 50 mph (Oldsmobile in about 21 s). At street pressure the Raptors dig in at the foot of them, and the buggy
+  only makes Oldsmobile. Flat out at 75 to 80 mph the buggy goes over on Oldsmobile and Brawley.
+- **Check**: `node tests/dunes.mjs` ("Dunes check passed."; `ONLY=places`, `climbs` or `leg` runs one part, side by side):
+  every place, the climbs with three rigs, and the whole line in five legs (no rescues, no rollovers). Also
+  `stands-on.mjs k8`, `hud-overlap.mjs dunes`, `split-places.mjs k8`.
+- **Cost**, headless at 393x852x1, Medium: 207 draw calls and 1.68 million triangles (`k7`: 347 and 1.52 million), 188 MB
+  of script memory (`k7`: 127). Low at iPad size draws in the same time as `t3`. Not tried on a real phone or iPad.
+- **To take pictures**: replace `game._camera` with nothing first. After physics is stepped in one go the chase camera is
+  left behind, under the sand, and a dune seen from below looks like a wall with a hole in the ground.
+
+## Antarctica, trail k9 (owner, 2026-12-28: "And then let's do Antarctica")
+
+Eleven miles on Ross Island: Hut Point, through McMurdo Station, the Castle Rock Loop over the ice cap, down to the Ross
+Ice Shelf, across the pressure ridges to Scott Base, past the wind turbines and up Crater Hill. Listed under More.
+
+**Real.** The ground is REMA v2.0 (Polar Geospatial Center, 2 m satellite stereo survey, CC BY 4.0), moved from ellipsoid to
+sea level (`SEA`). The colour, and with it which ground is snow, rock or blue ice, is Copernicus Sentinel-2. The station
+roads, the Castle Rock Loop, and the footprints of the buildings, tanks, masts, poles and turbines are OpenStreetMap.
+
+**Ours.** The line of about a mile across the pressure ridges (in life a guided walk, not a road), and the short join from
+the Scott Base road up Crater Hill. The thirteen named obstacles and the wind-cut snow. Heights, colours, windows and roofs
+of the buildings. Parked vehicles, flags, seals and penguins. The flags follow the real code: red and green for a safe way,
+black for danger. Emperor penguins do pass there, but rarely.
+
+**Rebuild** (from `tools/rig-hero`, cache in `RH_CACHE`): `antarctica.py` (fetches, draws the route, writes `k9` in
+`tracks.json`), `bake.py k9`, `node catalog.mjs`, `node obstacles-site.mjs k9`, `node obstacles-grade.mjs k9`,
+`node relief.mjs k9`. Obstacles are asked for by name and place in `PLAN` in `antarctica.py`; `aim` is the grade wanted.
+Then `node tests/obstacles.mjs k9` and `node tests/all-trails.mjs jeep-wrangler-jl k9`.
+
+- **Biome `polar`** (`meta.biome`), with `meta.polar` for what stands there: `js/antarctica.js` builds and animates it
+  (stations, tanks, turning turbines, shelters, flags, vehicles, animals, the steam over Mount Erebus, blowing snow). No
+  blowing snow on Low or with reduced motion. `solid(veh, R)` is what the rig hits.
+- **Two surfaces**: `ICE` (9, blue ice) and `PACKED` (10, the groomed line and wind-packed snow). Snow obstacles ride as
+  packed snow; as loose snow a rig needed seven minutes for 200 m. No other place uses either number.
+- **Fast-travel map**: any place whose `meta.places` lists spots gets the Map key, not only paved roads.
+- A building the road touches is moved back from it when the place is built, never the road.
+- `.snowy` on the driving screen darkens the see-through pedals, Menu and Full screen, which could not be read over snow.
+- **Cost** beside Black Bear Pass (`tests/perf.mjs`, Medium): 294 draw calls and 1.42 M triangles against 361 and 2.08 M.
+
+## Ouninpohja, Rally Finland (`k50`; owner, 2026-12-28: "We need a proper rally map too", "optimized for rallying, just like you have the arena optimized for the Gravedigger")
+
+The most famous stage in rallying, from the start at Hämepohja to the finish on Hassintie: 33 km of fast gravel in the
+Finnish lakeland. It is an event of its own, not a trail with a rally car on it.
+
+- **What is real.** The road is OpenStreetMap's, chosen so that it follows the rally's own route (33.01 km). Its heights
+  are Finland's 2 m laser survey (National Land Survey of Finland, elevation model 2 m, CC BY 4.0, from the FUNET mirror),
+  start to finish, eased by only 2.2 m along the road, so the crests are the ones the cars jump: 89 to 182 m above the sea,
+  654 m of climbing, up to 20%. At a steady 75 mph a ballistic car leaves the ground about 42 times, the longest 38 m.
+  Lakes, houses and the junctions' names are the map's. The ground picture is Sentinel-2.
+- **The line is checked against the survey.** `snap_to_roadbed` moves it onto the graded strip (mean 1.2 m). The map is up
+  to 17 m off the road over the last 700 m of Hassintie, more than the snap can see, so `nudge` in `ouninpohja.py` slides it
+  over by hand (`nudge_line` in `bake.py`). A wider automatic search was tried and dropped: it preferred ditches.
+- **What is a rule or a choice.** Crowds, tape, tents and boards stand where spectators do (the yellow house, Mutanen,
+  Kakaristo, Liisanmutka) but each one is placed by rule. The start is right to about 100 m, and the way it turns on
+  Hassintie is my reading of the map. The road is 6.4 m wide throughout. The record on the result sheet is Mikko
+  Hirvonen's 15:17.3 from 2012.
+- **The event** (`js/rally.js`). Held on the line until the gas is pressed, then a count from five; a jump start cannot
+  happen. Pace notes are written from the road itself (`js/pace-notes.js`: 1 to 6 and hairpin, long, tightens, crest, jump)
+  and shown as a strip and read out ("Co-driver" in Settings: Voice, Notes only, Off). Four splits against your best, or the
+  record's average pace; a flying finish; a result sheet with the longest jump. Picking the stage offers the Audi Quattro S1
+  and the Lancia Delta S4 first, for that drive only. No computer rivals: a stage is run against the clock. With friends
+  nobody is held, and on a split screen the notes are not read out.
+- **How it looks.** A `boreal` biome (Scots pine, spruce, birch), a gravel road drawn as its own strip (`paved.gravel`,
+  `Track._gravel`), and `js/far-woods.js`: simple trees on the hills past the detailed ground, wherever the satellite
+  picture shows closed forest (Medium and High; about a tenth of the triangles). Low graphics leaves them out.
+- `js/raceday.js` is shared with Pikes Peak; `js/rally-day.js` extends it.
+- Rebuild: `python3 tools/rig-hero/ouninpohja.py`, `python3 tools/rig-hero/bake.py k50`, `node tools/rig-hero/catalog.mjs`,
+  `node tools/rig-hero/relief.mjs k50`. The survey sheets come from www.nic.funet.fi.
+- Check: `node client/games/rig-hero/tests/rally.mjs` ("Rally check passed."), and
+  `node client/games/rig-hero/tests/lap.mjs k50 audi-quattro-s1 3.4 lap 2600` end to end. The 3.4 is the grip
+  the driver counts on; the 6 used on pavement puts it in the trees here.
+- Not seen on a real phone, and nobody has driven it by hand.
+
+## Amazon Mud Road, trail k10 (owner, 2026-12-28: "I would like you to do an Amazon jungle mud road if you can")
+
+22.3 km (13.9 mi) of federal road BR-319 in Amazonas, Brazil, from just north of the Igapó-Açu river ferry southwards.
+Listed under More, difficulty 6, 13 obstacles. No race (nobody races for a ferry) and no recovery jobs, like the other places there.
+
+**Real**, from public data: the line of the road, the river's shores, where the ferry crosses, the outlines of the 37 village
+houses and the 36 m wooden bridge near the end (OpenStreetMap, ODbL); the lie of the land (the 30 m height survey used for
+the other places); the far ground's colours (Sentinel-2).
+
+**Made up**, because nobody has surveyed the floor of that forest: every mud hole, rut, puddle, ditch and gully, the short log
+bridges and the washed-out one, the logs across the road, the stuck lorry, the way the wheel line weaves, all names but the
+river's and the village's, how the houses look, and every tree. The survey saw treetops, so `amazon.py` takes the low values round each spot
+and smooths them: hills are real, bumps are not. The real crossing takes about ten minutes; here it is 23 seconds.
+
+- **Bake**: `tools/rig-hero/amazon.py` writes the entry in `tracks.json` and its `Land` class is what `bake.py` calls for a trail
+  with `jungle`: line, coarse ground, obstacles, tiles. `SPOTS` is the list of obstacles. After a bake:
+  `catalog.mjs`, `relief.mjs k10`, `tests/obstacles.mjs k10`.
+- **Two new obstacle shapes** in `js/world.js`: `K`, a log lying across, and `R`, a stretch of road sunk between walls with two ruts and a
+  ridge between them. In `earth` country the shapes are mud, and only the logs and boulders count as rock. No physics was changed.
+- **`js/crossings.js`** (no drawing, so Node can test it): the decks, through `world.props` as the arena's ramps are, and the ferry. It waits on the bank the
+  rig is on, takes it aboard, holds it, lifts its ramps, sails and lets it off. A convoy rig close behind is waited for; one
+  that missed the boat is set down behind on the far bank. Back to trail, Skip and the map never set a rig down in the river.
+  Online, each player has their own ferry.
+- **`js/jungle.js`** draws the river, the ferry and its pusher boat, the bridges, the logs, the village, the lorry, the dolphins, and the
+  forest roof: trees stand only on the detailed ground by the road, and beyond it a lumpy sheet of leaves, in squares that come
+  and go within 1,250 m (800 m on Low).
+- **Map**: the Map key lists the ferry, the village and every obstacle (`meta.places`, `js/road-map.js`).
+
+Measured in headless Chrome (`tests/perf.mjs`; software drawing, so compare the columns): Low at 1366x1024, k10 225 ms, 202 calls and
+739,000 triangles, against t3 253 ms, 168 and 811,000, and t38 209 ms, 145 and 547,000. Medium at 393x852 (2x), k10 1,641 ms, 486
+calls and 2.94 M triangles, against t38 1,481 ms, 381 and 2.15 M: it is the heaviest wooded trail measured there, by about a tenth.
+
+Checks: `tests/ferry.mjs` (the ferry both ways, the banks, every bridge), `tests/obstacles.mjs k10` (13 of 13 hold their rating),
+`tests/all-trails.mjs jeep-wrangler-jl k10` (end to end, no resets). Not done: jungle sounds. Not tried: a real phone or iPad.

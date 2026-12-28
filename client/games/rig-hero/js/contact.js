@@ -9,6 +9,8 @@ function spine(v, o) {      // the middle line of the rounded box: tail, nose
   const fx = -v.m[6], fz = -v.m[8], l = Math.hypot(fx, fz) || 1, h = Math.max(0, v.L / 2 - v.halfTrack - SIDE) / l;
   o[0] = v.p[0] - fx * h; o[1] = v.p[2] - fz * h; o[2] = v.p[0] + fx * h; o[3] = v.p[2] + fz * h; return o;
 }
+// Where the last touch was and which way it pushed `a` (js/derby-core.js reads it, straight after).
+export const HIT = { px: 0, pz: 0, nx: 0, nz: 0 };
 // `mine`: b is a friend's, whose own game works out what the hit does to it: here only a is moved. Returns how hard they met, m/s, 0 when they do not touch.
 export function touch(a, b, mine = false) {
   const far = (a.L + b.L) / 2 + 0.5, cx = a.p[0] - b.p[0], cz = a.p[2] - b.p[2]; if (Math.abs(cx) > far || Math.abs(cz) > far || Math.abs(a.p[1] - b.p[1]) > TALL) return 0;
@@ -27,6 +29,8 @@ export function touch(a, b, mine = false) {
   const ia = a.inv, ib = b.inv, out = Math.min(pen, 0.5) * 0.4 / (ia + ib); a.p[0] += nx * out * ia; a.p[2] += nz * out * ia; if (!mine) { b.p[0] -= nx * out * ib; b.p[2] -= nz * out * ib; }
   const rax = (px - a.p[0]) * LEVER, raz = (pz - a.p[2]) * LEVER, rbx = (px - b.p[0]) * LEVER, rbz = (pz - b.p[2]) * LEVER, ka = raz * nx - rax * nz, kb = rbz * nx - rbx * nz;
   const rvx = a.v[0] + a.w[1] * raz - b.v[0] - b.w[1] * rbz, rvz = a.v[2] - a.w[1] * rax - b.v[2] + b.w[1] * rbx, vn = rvx * nx + rvz * nz; if (vn >= 0) return 0;
+  HIT.px = px; HIT.pz = pz; HIT.nx = nx; HIT.nz = nz;
+  a.bumped = Math.max(a.bumped || 0, -vn); b.bumped = Math.max(b.bumped || 0, -vn);      // (for rub.js)
   const j = -(1 + BOUNCE) * vn / (ia + ib + ka * ka / a.Iy + kb * kb / b.Iy), tx = -nz, tz = nx, vt = rvx * tx + rvz * tz, f = -Math.sign(vt) * Math.min(RUB * j, Math.abs(vt) / (ia + ib));
   const ix = nx * j + tx * f, iz = nz * j + tz * f; a.v[0] += ix * ia; a.v[2] += iz * ia; a.w[1] += ka * j / a.Iy;
   if (!mine) { b.v[0] -= ix * ib; b.v[2] -= iz * ib; b.w[1] -= kb * j / b.Iy; }

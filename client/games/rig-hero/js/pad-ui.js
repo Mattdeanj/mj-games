@@ -14,7 +14,7 @@ export class PadUI {
     this.app = app; const pads = this.pads = new Pads(app.settings); app.input.pads = pads;
     this.wheel = null; this.rep = { dir: "", t: 0 }; this.on = false; this._tagKey = ""; this.learn = null; this.sheetOpen = false;
     this.toast = el("div", "pad-toast"); this.toast.setAttribute("role", "status"); document.body.append(this.toast);
-    pads.onchange = what => { if (what === "on") this.say(TYPE_NAME[pads.type] + " connected. " + (pads.kid ? "Hold " + labelsFor(pads.type)[9] + " for the menu." : "Pause for the layout.")); else if (!pads.connected) { if (!app.seat) { this.say("Controller disconnected."); this._mode(false); } const g = app.game; if (g && this._driving() && !g.done) g.togglePause(); } };
+    pads.onchange = what => { if (what === "on") this.say(TYPE_NAME[pads.type] + " connected. " + (pads.kid ? "Hold " + labelsFor(pads.type)[9] + " for the menu." : "Pause for the layout.")); else if (!pads.connected) { if (app.seat && app.seat.keys) return; if (!app.seat) { this.say("Controller disconnected."); this._mode(false); } const g = app.game; if (g && this._driving() && !g.done) g.togglePause(); } };
     // a touch or a key hands the screen back to the touch controls
     addEventListener("pointerdown", e => { if (e.pointerType === "touch" && e.isTrusted) this._mode(false); }, { capture: true, passive: true });
     addEventListener("keydown", e => { if (e.isTrusted) this._mode(false); }, { capture: true, passive: true });
@@ -32,6 +32,7 @@ export class PadUI {
   frame(now = performance.now()) {
     if (this.asleep) return;      // split screen: the two halves have the controllers
     const p = this.pads, dt = Math.max(0, Math.min(0.1, (now - (this._now || now)) / 1000)); this._now = now;
+    if (this.app.seat) this._board(this.app.seat.keys);
     const had = p.used; p.poll(now); const edges = p.take();
     if (p.connected && (p.used !== had || edges.length)) this._mode(true);
     if (!p.connected) { if (this.sheetOpen) this._meters(); return; }
@@ -45,10 +46,36 @@ export class PadUI {
     if (this.sheetOpen) this._meters();
     if (this.app.seat) this._ring();
   }
+  // Split screen, this half's player on the keyboard: the page says so (css), so the thumb controls step aside and the keys
+  // show their letters; and the marker shows where the arrow keys are in a menu.
+  _board(on) {
+    if (on !== !!this.board) { this.board = on; document.body.classList.toggle("keys", on); this.app.input.keys.clear(); this._mode(!on); }
+    if (on) this._ring();
+  }
+  // A key for this half, handed over by split.js: to the driving, or round the menus as a controller goes round them.
+  key(code, down, repeat, shift) {
+    const I = this.app.input, scope = this._scope(); if (!down) return I.keys.delete(code);
+    if (!scope) {
+      const g = this.app.game; if (!repeat) { if (g && g.aim && code === "Space") return this._aimAhead(); if (!I.keys.has(code)) I.pressed.push(code); }
+      return I.keys.add(code);
+    }
+    const dir = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", KeyW: "up", KeyS: "down", KeyA: "left", KeyD: "right" }[code] || (code === "Tab" ? shift ? "up" : "down" : ""), f = this._at();
+    if (dir) this._move(scope, dir);
+    else if (repeat) return;
+    else if (/^(Enter|NumpadEnter|Space)$/.test(code)) { if (f && scope.contains(f)) f.click(); else this._move(scope, "down"); }
+    else if (code === "Escape" || code === "Backspace") this._back(scope);
+    else if (code === "PageUp" || code === "PageDown") this._scroller(scope).scrollBy({ top: (code === "PageDown" ? 0.7 : -0.7) * innerHeight });
+  }
   // Back from split screen: a button still held down from in there is not a press out here.
   wake() { const p = this.pads; this.asleep = p.asleep = false; p.poll(); p.edges = []; p._down = Array(20).fill(true); }
+  // What a menu press acts on. A browser keeps one focus for the whole page: a move in one half takes it from the other, so each
+  // half remembers where its own player was.
+  _at() {
+    const f = document.activeElement; if (f && f !== document.body) return this._was = f; const w = this._was;
+    return this.app.seat && w && w.isConnected && !w.disabled && shown(w) ? w : null;
+  }
   // In half a split screen the browser lights the focus of one half only, so the marker is put on by hand.
-  _ring() { const f = document.activeElement, on = f && f !== document.body ? f : null; if (on === this._rung && (!on || on.classList.contains("pad-at"))) return; if (this._rung) this._rung.classList.remove("pad-at"); this._rung = on; if (on) on.classList.add("pad-at"); }
+  _ring() { const on = this._at(); if (on === this._rung && (!on || on.classList.contains("pad-at"))) return; if (this._rung) this._rung.classList.remove("pad-at"); this._rung = on; if (on) on.classList.add("pad-at"); }
 
   // ---------------------------------------------------------------- driving
   _drive(action) {
@@ -82,17 +109,14 @@ export class PadUI {
   // The rig's own party piece: the nitrous bottle if it has one, else the first key of its gadget panel.
   _special() {
     const g = this.app.game;
+    if (g.cannon && g.cannon.mine) return g.cannon.press();      // the tank: its gun
     if (g.gear.has("nitrous")) return g.useGear("nitrous");
     const k = g.gadgets && g.gadgets.keys && Object.values(g.gadgets.keys)[0];
     if (k) return k.click();
     g.hud.say("Nothing special fitted. Nitrous goes on this button.", 2.5);
   }
-  // The winch with no finger to point it: hook to the ground 12 m ahead of the bumper.
-  _aimAhead() {
-    const g = this.app.game, v = g.veh, w = g.world, r = this.app.canvas.getBoundingClientRect();
-    const x = v.p[0] - v.m[6] * 12, z = v.p[2] - v.m[8] * 12, pt = new THREE.Vector3(x, w.height(x, z) + 0.1, z).project(g.camera);
-    g._aimAt({ clientX: r.left + (pt.x + 1) / 2 * r.width, clientY: r.top + (1 - pt.y) / 2 * r.height });
-  }
+  // The winch with no finger to point it: the right stick slides the view, and the line goes to the middle of it.
+  _aimAhead() { this.app.game._hookAhead(); }
 
   // ---------------------------------------------------------------- the rig wheel
   // Every rig and gear control that has no button of its own, in a ring. Hold the button, point the right stick at one
@@ -100,9 +124,11 @@ export class PadUI {
   _items() {
     const g = this.app.game, v = g.veh, hud = g.hud, out = [];
     const add = (label, name, run, on) => out.push({ label, name, run, on: !!on });
+    for (const b of hud.root.querySelectorAll(".readycard .key")) add(b.textContent, b.title, () => b.click());      // a race has been called: the answers come first
+    if (g.drag && !(g.check && g.check.open)) for (const b of hud.root.querySelectorAll(".dragbar .key")) if (!b.disabled) b === g.drag.go ? out.unshift({ label: b.textContent, name: b.title, run: () => b.click(), on: false }) : add(b.textContent, b.title, () => b.click(), b.getAttribute("aria-pressed") === "true");
     // only what this rig can switch (Stock capability, js/stock.js): no lever, no range keys; no selector, no Terrain
     if (v.kit.ranges.length > 1) for (const tc of v.kit.ranges) add(tc, tc === "2H" ? "Two-wheel drive" : tc === "4H" ? "Four high" : "Four low", () => g.setTC(tc), v.tc === tc);
-    add("Tires", "Tire pressure: next setting", () => g.cyclePressure());
+    if (!v.tracks) add("Tires", "Tire pressure: next setting", () => g.cyclePressure());
     if (v.kit.crawl) add(g.crawlName(), v.crawl ? "Switch it off" : v.crawlOK() ? "Holds a walking pace, no pedals" : "Needs 4 Low", () => g.toggleCrawl(), v.crawl);
     if (v.crawl) { add("Pace \u2212", "Trail control slower", () => g.setCrawlSpeed(v.crawlSpeed - 1)); add("Pace +", "Trail control faster", () => g.setCrawlSpeed(v.crawlSpeed + 1)); }
     // the gear keys on screen now, and the gadget panel's
@@ -155,7 +181,7 @@ export class PadUI {
   _menu(edges, dt) {
     const p = this.pads, scope = this._scope(); if (!scope) return;
     for (const i of edges) {
-      if (i === p.yes) { const f = document.activeElement; if (f && scope.contains(f)) f.click(); else this._move(scope, "down"); }
+      if (i === p.yes) { const f = this._at(); if (f && scope.contains(f)) f.click(); else this._move(scope, "down"); }
       else if (i === p.no || i === 9) this._back(scope);
       else if (i === 4 || i === 5) this._scroller(scope).scrollBy({ top: (i === 5 ? 0.7 : -0.7) * innerHeight });
     }
@@ -164,9 +190,10 @@ export class PadUI {
     const r = this.rep;
     if (dir !== r.dir) { r.dir = dir; r.t = 0.4; if (dir) this._move(scope, dir); }
     else if (dir && (r.t -= dt) <= 0) { r.t = 0.13; this._move(scope, dir); }
+    const T = this.app.campView || this.app.tripView, rx = p.pad.axes[2] || 0; if (T && !T.dead && scope === this.app.menu && T.canvas.isConnected && T.at !== "board") { const y = p.pad.axes[3] || 0; if (Math.hypot(rx, y) > 0.2) { const k = T.at === "map" ? -420 : 260; T.drag(rx * k * dt, y * k * dt); } return; }      // the trail map and the land on it (trip-view.js) are moved with the right stick
     const ry = p.pad.axes[3] || 0; if (Math.abs(ry) > 0.2) this._scroller(scope).scrollTop += ry * 1100 * dt;
   }
-  _scroller(scope) { let e = document.activeElement && scope.contains(document.activeElement) ? document.activeElement : scope.firstElementChild; for (; e && e !== document.body; e = e.parentElement) if (e.scrollHeight > e.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(e).overflowY)) return e; const l = scope.querySelector(".shop-sheet"); return l && l.getClientRects().length ? l : scope; }
+  _scroller(scope) { const at = this._at(); let e = at && scope.contains(at) ? at : scope.firstElementChild; for (; e && e !== document.body; e = e.parentElement) if (e.scrollHeight > e.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(e).overflowY)) return e; const l = scope.querySelector(".shop-sheet"); return l && l.getClientRects().length ? l : scope; }
   _back(scope) {
     const a = this.app, g = a.game;
     const b = [...scope.querySelectorAll("button")].find(x => shown(x) && /^(back|done|resume|cancel|close|not now)$/i.test(x.textContent.trim()));
@@ -174,7 +201,7 @@ export class PadUI {
     if (scope === a.sheet) { if (g && g.paused) g.togglePause(); else a.closeSheet(); }
   }
   _move(scope, dir) {
-    const cur = document.activeElement && scope.contains(document.activeElement) && shown(document.activeElement) ? document.activeElement : null;
+    const at = this._at(), cur = at && scope.contains(at) && shown(at) ? at : null;
     // a slider or a list takes left and right itself
     if (cur && (dir === "left" || dir === "right")) {
       if (cur.tagName === "INPUT" && cur.type === "range") { dir === "right" ? cur.stepUp() : cur.stepDown(); cur.dispatchEvent(new Event("input", { bubbles: true })); cur.dispatchEvent(new Event("change", { bubbles: true })); return; }
@@ -214,7 +241,7 @@ export class PadUI {
     for (const k of hud.querySelectorAll(".key kbd:not(.pad-tag)")) { if (k.dataset.k == null) k.dataset.k = k.textContent; const a = KEYS[k.dataset.k]; if (a) k.textContent = p.label(a); else k.hidden = true; }
     const by = s => hud.querySelector(s);
     tag(by('.d-hero[aria-label="Front locker"]'), "front"); tag(by('.d-hero[aria-label="Rear locker"]'), "rear"); tag(by('.d-hero[aria-label="Sway bar disconnect"]'), "sway");
-    tag(by('.d-hero[aria-label="Trail turn assist"]'), "turn"); tag(by('.d-mode[aria-checked="true"]'), "terrain"); tag(by(".nosb"), "special");
+    tag(by('.d-hero[aria-label="Trail turn assist"]'), "turn"); tag(by('.d-mode[aria-checked="true"]'), "terrain"); tag(by(".fireb") || by(".nosb"), "special");
     const sh = by(".shifter"); if (sh && g.hud.shifter.on) tag(sh, "up", p.label("down") + " " + p.label("up"));
     else { if (g.veh.kit.ranges.indexOf("4L") >= 0) tag(by(".d-tc"), "down"); tag(by(".d-psi"), "up"); }
     tag(by(".acts-fold"), "rig");
@@ -227,7 +254,7 @@ export class PadUI {
     if (p.stickPedals) out.push(["Right stick \u2191 \u2193", "Gas and brake, as far as you push it"]);
     out.push([p.stickPedals ? "Right stick \u2190 \u2192" : "Right stick", "Look around"], [L("handbrake"), "Handbrake"], [L("down"), "4 Low on and off"], [L("up"), "Tire pressure"], [L("down") + "  " + L("up"), "In manual: gear down and up (4 Low and tires move to the rig wheel)"],
       [L("front") + "  " + L("rear"), "Front and rear lockers"], [L("sway"), "Sway bar"], [L("terrain"), "Terrain mode: next"], [L("turn"), "Turn assist"], [L("special"), "Nitrous or the rig's special gear"],
-      [L("winch"), "Winch (then " + L("handbrake") + " hooks it ahead)"], [L("camera"), "Camera"], [L("lookback"), "Look behind"], [L("rig"), "Hold: every other rig and gear control"], [L("pause"), "Pause"]);
+      [L("winch"), "Winch (then " + L("handbrake") + " hooks it ahead, or where the right stick puts the view)"], [L("camera"), "Camera"], [L("lookback"), "Look behind"], [L("rig"), "Hold: every other rig and gear control"], [L("pause"), "Pause"]);
     return out;
   }
 

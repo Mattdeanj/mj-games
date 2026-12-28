@@ -63,6 +63,7 @@ export function targets(meta) {
   const obs = meta.obstacles, [f5, f4, low] = GRADES(meta.difficulty), rock = obs.filter(o => !SOFT.has(o.kind));
   const out = new Map();
   for (const o of obs) if (PIN[o.name] && o.real) out.set(o, PIN[o.name]);
+  for (const o of obs) if (o.aim) out.set(o, o.aim);      // a drive whose obstacles were planned one by one (Antarctica) says what each is meant to be
   // the rest in the order the trail's own rule ranked them (its old rating), the biggest first
   const free = rock.filter(o => !out.has(o)).sort((a, b) => (b.was ?? b.rating) - (a.was ?? a.rating) || obs.indexOf(a) - obs.indexOf(b));
   let n5 = Math.max(0, Math.round(f5 * rock.length) - [...out.values()].filter(g => g === 5).length);

@@ -52,8 +52,9 @@ async function site(id) {
     // --- where
     let c = ob._c, why = "kept", reach = Math.min(320, slot * 0.3);
     const g = GUIDE[id] && GUIDE[id][ob.name];
+    if (meta.biome === "polar") reach = 0;      // (Antarctica's stand where they were planned on the survey: antarctica.py `PLAN`)
     if (g) { why = "guide"; reach = 260; }
-    if (!FIXED.has(ob.kind) && (CLIMB.has(ob.kind) || g)) {
+    if (reach && !FIXED.has(ob.kind) && (CLIMB.has(ob.kind) || g)) {
       const lo = Math.max(60 + len / 2, c - reach, k ? (obs[k - 1].s1 + 50 + len / 2) : 0), hi = Math.min(L - 60 - len / 2, c + reach, k + 1 < obs.length ? obs[k + 1]._c - (obs[k + 1].s1 - obs[k + 1].s0) / 2 - 50 - len / 2 : L);
       let best = null, bs = -1e9;
       for (let q = lo; q <= hi; q += 5) {
@@ -84,7 +85,8 @@ async function site(id) {
     ob.s0 = +(ob.s0 + delta).toFixed(1); ob.s1 = +(ob.s1 + delta).toFixed(1); delete ob._k; delete ob._c; delete ob._c0;
     // --- surroundings: broken rock beside the obstacle, big close in and at the ends, thinning away from it
     if (!FIXED.has(ob.kind)) {
-      const want = Math.round(14 + len * 0.55); let made = 0;
+      const m = Math.round((ob.s0 + ob.s1) / 2), white = meta.biome === "polar" && [4, 9, 10].includes(w.surface(gx[m], gz[m])), want = Math.round((14 + len * 0.55) * (white ? 0.45 : 1));      // (on snow, a few broken blocks of ice)
+      let made = 0;
       for (let t = 0; t < want * 4 && made < want; t++) {
         const s = ob.s0 - 6 + R() * (len + 12), far = R() * R(), d = (R() < 0.5 ? -1 : 1) * (4.1 + far * 13), p = at(s, d);
         if (!offTrail(p[0], p[1], s)) continue;
