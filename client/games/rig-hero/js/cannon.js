@@ -113,8 +113,9 @@ export class Cannon {
   }
   press() {
     const g = this.g, v = g.veh; if (!this.mine || g.paused || g.done || g.busy > 0 || g.race && g.race.holding) return;
+    if (g.derby && !(v.gun.load > 0) && !g.derby.arm("shell")) return;      // the derby has its own say: weapons off, knocked out, not started yet
     if (v.gun.load > 0) { g.sound.click(); return; }
-    if (this.fire(v, g.model, null) && !this.told) { this.told = 1; if (!g.kid) g.hud.say("On the way! Drag the view to aim: the turret follows it.", 4); }
+    if (this.fire(v, g.model, null) && !this.told) { this.told = 1; if (!g.kid) g.hud.tip("On the way! Drag the view to aim: the turret follows it.", 4); }
   }
   // The point the middle of the view is on: the ground, or a rig close to that line.
   look(cam) {
@@ -126,7 +127,7 @@ export class Cannon {
   }
   // every other rig there is to hit: the ones that are drawn, a race's, a derby's
   targets(me) {
-    const g = this.g, o = [], add = v => { if (v && v !== me && v.rig && o.indexOf(v) < 0) o.push(v); }; add(g.veh); for (const r of g.rigs()) if (!g.net || r.seen || r.isJob) add(r.veh);
+    const g = this.g, o = [], add = v => { if (v && v !== me && v.rig && o.indexOf(v) < 0) o.push(v); }; if (!(g.derby && g.derby.watch)) add(g.veh); for (const r of g.rigs()) if (!g.net || r.seen || r.isJob) add(r.veh);
     if (g.race && g.race.cars) for (const c of g.race.cars) add(c.veh); if (g.derby && g.derby.cars) for (const c of g.derby.cars) if (c) add(c.veh); return o;
   }
 
@@ -314,7 +315,7 @@ export class Cannon {
     const g = this.g, v = g.veh; if (g.sight) g.sight.update();
     if (this.mine) { if (!g.done) v.gun.aim = this.look(g.camera); train(v, dt); } this._streams(dt);
     if (g.net) for (const r of g.remotes.values()) if (r && r.seen && r.shot) { this.theirs(r.veh, r.shot); r.shot = null; }
-    if (g.net) for (const r of g.remotes.values()) if (r && r.seen && r.blast) { this.burst(r.blast.p, { by: r.veh, dir: r.blast.dir, size: r.blast.size }); r.blast = null; }
+    if (g.net) for (const r of g.remotes.values()) if (r && r.seen && r.blast) { if (!g.derby) this.burst(r.blast.p, { by: r.veh, dir: r.blast.dir, size: r.blast.size }); r.blast = null; }      // (a derby shows the weapon itself being fired: js/derby-link.js)
     for (let i = this.shells.length - 1; i >= 0; i--) {
       const s = this.shells[i]; let e = null; s.t -= dt;
       if (s.end) { s.v[1] -= 9.81 * dt; for (let j = 0; j < 3; j++) s.p[j] += s.v[j] * dt; s.far += SPEED * dt; if (s.t <= 0) { let veh = null, at = null; for (const o of this.targets(s.by)) { const q = inside(o, s.end[0], s.end[1], s.end[2], 0.5); if (q) { veh = o; at = q; } } const w = g.world, gy = w.height(s.end[0], s.end[2]); e = { p: s.end, veh, at, water: !veh && s.end[1] > gy + 0.25 && w.waterDepth(s.end[0], s.end[2], gy) > 0.3 }; } }

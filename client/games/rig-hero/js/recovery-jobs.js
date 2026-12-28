@@ -17,6 +17,8 @@ import { RIGS, RIG } from "./rigs.js";
 import { SURFACES, SAND, MUD, SNOW, ROCK } from "./surfaces.js";
 import { touch } from "./contact.js";
 import { STRAP_REACH } from "./convoy.js";
+import { WINCH_REACH, needsExtension } from "./aim.js";
+import { towed } from "./tie.js";
 import { Spotter } from "./scenery.js";
 import { Grime } from "./grime.js";
 
@@ -26,7 +28,7 @@ export const HOLD = [0.45, 0.62, 0.8];     // how much of its own weight holds a
 export function holdOf(level, mu, puller, stuck) { return HOLD[level - 1] * Math.max(0.5, Math.min(1.6, mu / 0.74)) ** 1.5 * Math.min(1, 1.3 * puller / stuck); }
 export const HOLE = 5.5;                  // metres it has to be dragged before the ground lets go
 const SPAWN_AT = 260, WAKE = 140;         // the rig is set down when you are this close along the trail, and its physics runs inside this range
-const ARRIVE = 28, WINCH_REACH = 30;
+const ARRIVE = 28;
 const BASE = 500, QUICK = 400, QUICK_SECS = 120, HEAVY_CAP = 300, FIRST_PULL = 150, RESET_COST = 100;
 const LOOSEN = 0.03;      // how much of its hold a stuck rig loses each second under a line that is pulling hard
 const SHARE = 0.25;       // two drivers: how much of a line's pull waiting to be felt the stuck rig takes in one step (each game takes its steps a few at a time)
@@ -101,7 +103,7 @@ class Stranded {
     if (d > WINCH_REACH) return "Too far: the line reaches " + this.g._len(WINCH_REACH) + ". Get closer.";
     if (d < HOLE + 3.5) return "Too close: the line needs room to pull. Back off to " + this.g._len(HOLE + 6) + " or more.";
     this.unstrap();
-    me.winch = { ax: b[0], ay: b[1], az: b[2], len: Math.max(1.5, d - 0.1), pull: true, auto: true, end: e1, tension: 0, dist: d, rig: true };
+    me.winch = { ax: b[0], ay: b[1], az: b[2], len: Math.max(1.5, d - 0.1), pull: true, auto: true, end: e1, tension: 0, dist: d, rig: true, ext: needsExtension(d) };
     v[this.end] = { ax: a[0], ay: a[1], az: a[2], len: me.winch.len, end: e2, tension: 0 }; this.over = 0;
     this.winched = true; this.jobs.hooked();
     return "";
@@ -112,10 +114,7 @@ class Stranded {
     const v = this.veh, s1 = v.strap, s2 = v.strap2, st = s1 && s2 ? (s2.tension > s1.tension ? s2 : s1) : s1 || s2;
     if (!st) return IDLE;
     if (this.free) return { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: false };
-    const fwd = st.end > 0;                          // pulled by the nose: forwards; by the tail: backwards
-    let err = Math.atan2(st.ax - v.p[0], -(st.az - v.p[2])) - v.heading() - (fwd ? 0 : Math.PI); while (err > Math.PI) err -= 2 * Math.PI; while (err < -Math.PI) err += 2 * Math.PI;
-    const help = st.tension > 500 ? 0.18 : 0;
-    return { drive: fwd ? help : -help, brake: 0, steer: Math.max(-1, Math.min(1, err * 1.6 * (fwd ? 1 : -1))), reverse: !fwd, handbrake: false };
+    return towed(v, st);
   }
   // One line, one tension: it is worked out at your end, with the speed of both ends in it, and the stuck rig feels exactly
   // what your rig felt, the other way. (Two ends working it out apart would make pull out of nothing.)
@@ -247,14 +246,14 @@ export class Jobs {
     if (!r || this.c || r.job !== this.job && !r.free) return; if (!this._ready || this.loading !== r.job) return this._load(r.job);
     this.c = new Stranded(this, r.job, this._ready, r); this._ready = null; this.loading = null; this._show(r.job);
   }
-  hooked() { const j = this.job; if (!j || j.state === "done") return; const m = this.mate, two = !!(m && m.c && (m.c.strap || m.c.winched)); if (!two) j.hooks++; else m.g.hud.say(this.pair.name + " is on it too. Pull the same way.", 4); if (j.state === "wait") this._arrive(j); j.state = "pull"; for (const q of this.all) q.who.g.visible = false; }      // (a second line on it is help, not another try)
+  hooked() { const j = this.job; if (!j || j.state === "done") return; const m = this.mate, two = !!(m && m.c && (m.c.strap || m.c.winched)); if (!two) j.hooks++; else m.g.hud.news(this.pair.name + " is on it too. Pull the same way.", 4); if (j.state === "wait") this._arrive(j); j.state = "pull"; for (const q of this.all) q.who.g.visible = false; }      // (a second line on it is help, not another try)
   // Both lines off this driver's own rig: it is about to be set down somewhere else.
   unhook() { const c = this.c; if (c) { c.unstrap(); c.unwinch(); } }
   onReset() { const j = this.job; if (j && (j.state === "there" || j.state === "pull")) j.resets++; }
   _arrive(j) {
-    j.state = "there"; const g = this.g, m = this.mate; if (m) m.g.hud.say(this.pair.name + " is at the " + j.rig.name + ".", 4);
+    j.state = "there"; const g = this.g, m = this.mate; if (m) m.g.hud.news(this.pair.name + " is at the " + j.rig.name + ".", 4);
     g.hud.flash(j.rig.name, j.what);
-    g.hud.say("Stop within " + g._len(STRAP_REACH) + " and hook the Strap" + (g.gear.has("winch") ? (document.body.classList.contains("keys") ? ", or face it and press Winch, then Space" : ", or press Winch and tap the rig") : "") + ". Then pull it clear.", 6);
+    g.hud.tip("Stop within " + g._len(STRAP_REACH) + " and hook the Strap" + (g.gear.has("winch") ? (document.body.classList.contains("keys") ? ", or face it and press Winch, then Space" : ", or press Winch and tap the rig") : "") + ". Then pull it clear.", 6);
   }
   _done(j) {
     // whoever had a line on it pulled it out: two of them share the weight, so a heavy rig pays them less for that
@@ -283,7 +282,7 @@ export class Jobs {
     if (Math.hypot(o.x + d.x * t - p[0], o.y + d.y * t - p[1], o.z + d.z * t - p[2]) > 2.6) return false;
     const g = this.g, no = c.winchOn();
     if (no) { g.hud.say(no); return true; }
-    g.aim = false; g.hud.say("Winch hooked to the " + c.rig.name + ". Hold the brake and let it pull. Pull in stops and starts the winch.", 6); g._click();
+    g.aim = false; g.hud.say("Winch hooked to the " + c.rig.name + (g.veh.winch.ext ? ", with the extension rope on" : "") + ". Hold the brake and let it pull. Pull in stops and starts the winch.", 6); g._click();
     return true;
   }
   // The line on the trail box, and how far along the pull is.
@@ -298,7 +297,7 @@ export class Jobs {
     const g = this.g, j = this.job, me = g.veh;
     if (this.endT > 0 && (this.endT -= dt) <= 0) {
       if (!j) { if (!g.done) g._finish(); return; }
-      else g.hud.say("Next call: " + j.rig.name + ", " + far(Math.abs(j.s - g.s), g.settings.units === "km") + (j.s < g.s ? " back down the trail." : " up the trail."), 5);
+      else g.hud.news("Next call: " + j.rig.name + ", " + far(Math.abs(j.s - g.s), g.settings.units === "km") + (j.s < g.s ? " back down the trail." : " up the trail."), 5);
     }
     if (!j || g.done) { this.mark.visible = false; return; }
     if (this.land && g.world.groundIn(this.land.x, this.land.z, 4)) { const l = this.land; this.land = null; if (l.j === j && Math.abs(g.s - l.at) < 12) g._spawn(l.at); }
@@ -327,7 +326,7 @@ export class Jobs {
         const touch = g.hud.fingers, K = k => touch ? "" : " (" + k + ")";
         const msg = c.winched ? (g.inp && g.inp.brake < 0.3 && me.speed > 0.2 ? "Your rig is being dragged to it. Hold the brake." : !me.winch.double ? "The winch has stalled. Try the 2x line." : "Still stuck. Get your rig onto ground with more grip and winch again.")
           : me.tc !== "4L" && me.kit.ranges.indexOf("4L") >= 0 ? "It isn't coming. Stop and shift to 4L" + K("3") + " for the pulling force." : !me.rearLock && me.canLock(false) ? "Wheels spinning. Lock the rear axle" + K("R") + "." : !me.frontLock && me.canLock(true) ? "Lock the front axle too" + K("F") + "." : me.pressure < 2 ? "Air the tyres down" + K("T") + " for more grip." : "Back up for slack and take a gentle run at the strap.";
-        g.hud.say(msg, 5); g.hintCool = 7; this.hardT = 0;
+        g.hud.tip(msg, 5); g.hintCool = 7; this.hardT = 0;
       }
     }
     // the marker, and the driver waving until a line is on

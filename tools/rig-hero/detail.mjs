@@ -290,7 +290,8 @@ export function pack(glb) {
 
 export function studio(id, opts = {}) {
   const rig = RIGS.find((r) => r.id === id),
-    v = new Vehicle(rig, []);
+    v = new Vehicle({ ...rig, rearW: undefined }, []); // every body is drawn with the centre of gravity 49% back; js/rig-model.js (cgShift) moves it for a rig whose weight is elsewhere
+  { const { hApp, hDep, hBelly } = new Vehicle(rig, []); Object.assign(v, { hApp, hDep, hBelly }); } // but its underside sits where the rig as it drives has it
   const F = v.noseZ,
     Z = v.tailZ,
     L = Z - F,
@@ -510,7 +511,7 @@ export function studio(id, opts = {}) {
   // --- wheels --------------------------------------------------------------------------------------------------
   // One road wheel in its own space: axle along X, outboard face at +X, centred on the hub.
   //   tw tread width · rimR rim radius as a share of the tyre's · tread "at" | "mt" | "bar" | "road" | "slick"
-  //   face "steel" | "spoke" | "split" | "mesh" | "disc" | "wagon" · n spokes or slots · dish how far the face sits in
+  //   face a function that draws it, or "steel" | "spoke" | "split" | "mesh" | "disc" | "wagon" · n spokes or slots · dish how far the face sits in
   function wheel(spec = {}) {
     const { tw = 0.27, rimR = 0.52, tread = "at", face = "spoke", n = 6, dish = 0.35, rimMat = M.rim, faceMat = rimMat, cap = M.chrome, capR = 0.2, pitches = 0, beadlock = false, calMat = M.caliper, lugs = 5, lip = null, R = r, brake = true, wall = 1 } = spec;
     const h = tw / 2,
@@ -530,7 +531,8 @@ export function studio(id, opts = {}) {
     const xf = h * (hw - dish * 1.1); // where the face sits
     const hubR = rr * (face === "steel" || face === "wagon" ? 0.36 : 0.3);
     const inR = rr - R * lipR - 0.004;
-    if (face === "steel" || face === "wagon") {
+    if (typeof face === "function") face({ put, lathe, lx, xf, inR, hubR, rr, h, R, M, box, T }); // the rig file draws its own centre
+    else if (face === "steel" || face === "wagon") {
       // a pressed steel centre: a dished disc with slots, a domed hub and a trim ring or cap
       const holes = [];
       for (let i = 0; i < n; i++) {

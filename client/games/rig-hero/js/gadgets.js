@@ -48,11 +48,12 @@ export class Gadgets {
     this.g = game; this.bond = !!game.rig.bond; this.strap = !game.rig.rocket && !game.rig.bond && !game.rig.jet && !game.rig.time && !game.rig.pod && game.gear.has("thrusters"); this.rocket = !!game.rig.rocket || this.strap; this.time = !!game.rig.time; this.tj = { state: "idle", k: 0, t: 0, n: 0 }; this.foldK = 0; this.fanK = 0; this.wingK = 0; this.t = 0; this.on = {}; this.keys = {}; this.mines = []; this.rockets = []; this.slickMesh = [];
     this.fire = { guns: 0, minis: 0, cannons: 0 }; this.gunT = {}; this.oilT = 0; this.smokeT = 0; this.washT = 0; this.ramT = 0; this.ramK = 0; this.shieldK = 0; this.slashK = 0;
     this.seat = null; this.camT = 0; this.plate = 0; this.plateT = 0; this.obSeen = game.obNext; this.cork = 0;
-    game.world.slicks = [];
+    if (!game.hud.bare || !game.world.slicks) game.world.slicks = [];
     // its explosions are the tank's (js/cannon.js), and friends online are told of each one through `veh.blasts` (js/remote.js)
-    this.volley = 0; if (game.rig.jet || this.bond) { game.guns(); this.sent = game.veh.blasts = { n: 0, p: [0, 0, 0], size: 1 }; }
+    this.volley = 0; if (game.rig.jet || this.bond) { game.guns(); if (!game.hud.bare) this.sent = game.veh.blasts = { n: 0, p: [0, 0, 0], size: 1 }; }
     this.bind();
     this._panel();
+    if (game.hud.bare) return;      // a rival's own set, in the derby: no keys, no camera
     const cam = game._camera.bind(game);
     game._camera = (dt, snap) => { cam(dt, snap); if (this.camT > 0 && this.seat) { const p = this.seat.getWorldPosition(new THREE.Vector3()), c = game.camera, v = game.veh; c.position.set(v.p[0] + 0.5, Math.max(p.y + 7, v.p[1] + 9), v.p[2] + 0.5); c.lookAt(v.p[0], v.p[1], v.p[2]); } };
   }
@@ -91,6 +92,7 @@ export class Gadgets {
     if (this.card) list.push(
       ["fly", "Fly", "Hover on the thrusters. Steering up does the same. Gas and steering fly it, steering up and down climbs and descends; steer down at the bottom, or press again, to set down.", true],
       ["jump", "Jump", "Fire the corner thrusters and leap"], ["kick", "Roll", "Kickflip: leap and roll a full turn"], ["back", "Flip", "Backflip: leap and go over backwards, a full turn"], ["spin", "Spin", "Flat spin: leap and spin a full turn, level"]);      // short names: these share a panel with the rig's own keys      // the gear card has the thrusters, not the fans
+    if (game.hud.bare) return;
     // the keys
     if (this.open) this.open.remove(); if (this.panel) this.panel.remove(); if (this.solo) this.solo.remove(); if (this.sight) this.sight.dispose(); this.open = this.panel = this.solo = this.sight = null; this.keys = {}; for (const k in this.on) this.on[k] = false; for (const k in this.fire) this.fire[k] = 0;
     const hud = game.hud, acts = hud.root.querySelector(".actions"), armed = list.filter(q => game.pod || game.rig.jet || B ? ROUNDS[q[0]] : 0), rest = list.filter(q => !armed.includes(q));
@@ -128,10 +130,10 @@ export class Gadgets {
   }
   // A point on the rig, in the world: x right, y up from the ground under the rig, z back, in metres.
   at(x, y, z, out = []) { const v = this.g.veh, m = v.m, p = v.p; y -= v.cgH; out[0] = p[0] + m[0] * x + m[3] * y + m[6] * z; out[1] = p[1] + m[1] * x + m[4] * y + m[7] * z; out[2] = p[2] + m[2] * x + m[5] * y + m[8] * z; return out; }
-  others() { const g = this.g, o = []; if (g.net) { for (const r of g.remotes.values()) if (r && r.veh) o.push(r.veh); } else if (g.convoy) o.push(g.convoy.veh); return o; }
+  others() { const g = this.g, o = []; if (g.derby) return g.derby.targets(g.veh); if (g.net) { for (const r of g.remotes.values()) if (r && r.veh) o.push(r.veh); } else if (g.convoy) o.push(g.convoy.veh); return o; }
   set(id, on) { this.on[id] = on; const b = this.keys[id]; if (b) b.setAttribute("aria-pressed", String(!!on)); }
   // Can this rig fly (its own thrusters or hover conversion, or the Thrusters card)?
-  get canFly() { return !!this.keys.fly; }
+  get canFly() { return !!this.keys.fly && !this.g.derby; }
   get flying() { const m = this.g.veh.man; return !!(m && m.hover); }
   // The steering, pushed up or down (climb: 1 to -1). On the ground a firm push up, held a moment, takes off: no need
   // to find the Fly key (the owner, 2026-12-25). In the air it climbs and descends (physics.js), and held down with the
@@ -153,7 +155,7 @@ export class Gadgets {
   }
   use(id) {
     const g = this.g, v = g.veh, hud = g.hud, say = (t, s = 3.5) => hud.say(t, s);
-    if (g.paused || g.done) return;
+    if (g.paused || g.done) return; if (g.derby && !g.derby.arm(id, g.derby.cars.find(c => c.veh === v))) return;      // the derby's weapons have a wait
     switch (id) {
       case "seat": {
         if (this.seat) return;
@@ -278,9 +280,10 @@ export class Gadgets {
   shot(heavy) { this._burst(heavy ? 420 : 900, "bandpass", 0.7, heavy ? 0.5 : 0.3, heavy ? 0.16 : 0.07); if (heavy) this.g.sound.thump(0.6); }
   hiss(len) { this._burst(2600, "highpass", 0.5, 0.16, len); }
   boom(k) { this._burst(160, "lowpass", 0.6, 0.9 * k + 0.2, 0.9); this.g.sound.thump(2 + k * 3); }
-  // A blast at a point (js/cannon.js draws it, digs its crater and throws the rigs near it). size: 1 for a rocket or a mine, less for a cannon round.
-  blast(x, y, z, size = 1, hit = null, dir = [0, 0, 0]) {
-    const g = this.g, v = g.veh, k = Math.sqrt(size), S = this.sent; g.guns().burst([x, y, z], { by: v, size, dir, veh: hit && hit.veh, at: hit && hit.at });
+  // A blast at a point (js/cannon.js draws it, digs its crater and throws the rigs near it). size: 1 for a rocket or a mine, less for a cannon round. kind: what a derby counts it as.
+  blast(x, y, z, size = 1, hit = null, dir = [0, 0, 0], kind = null) {
+    const g = this.g, v = g.veh, k = Math.sqrt(size), S = this.sent; if (g.derby && kind) g.derby.burst(kind, v, x, y, z);
+    g.guns().burst([x, y, z], { by: v, size, dir, veh: hit && hit.veh, at: hit && hit.at });
     if (S) { S.n = (S.n + 1) % 1000; S.p = [x, y, z]; S.size = size; }
     if (Math.hypot(v.p[0] - x, v.p[1] - y, v.p[2] - z) < 60) { g.feel.tap(k, true); if (g.input.pads) g.input.pads.pulse(k, 90 + 170 * size); }
   }
@@ -330,7 +333,8 @@ export class Gadgets {
     // the moving parts
     this.slashK = ease(this.slashK, this.on.slash, 5);
     for (const s of this.slashers) { s.visible = this.slashK > 0.02; s.position.x = -(1 - this.slashK) * 0.3; }
-    if (this.on.slash) for (const o of this.others()) { const dx = o.p[0] - v.p[0], dz = o.p[2] - v.p[2], fw = dx * -m[6] + dz * -m[8], side = dx * m[0] + dz * m[2]; if (Math.abs(fw) < 2.6 && Math.abs(side) < 2.5) { const s = Math.sign(side) || 1; o.v[0] += m[0] * s * 6 * dt; o.v[2] += m[2] * s * 6 * dt; const a = this.at(s * 1.0, 0.34, 0); for (let i = 0; i < 3; i++) P.emit(a[0], a[1], a[2], m[0] * s * (2 + R() * 4) + (R() - 0.5) * 3, 1 + R() * 3, m[2] * s * (2 + R() * 4) + (R() - 0.5) * 3, 1, 0.8, 0.35, 1, 0.05, 0.35, 9.8, 0); if (R() < 0.2) this._burst(3200, "bandpass", 4, 0.2, 0.08); } }
+    if (this.on.slash) for (const o of this.others()) { const dx = o.p[0] - v.p[0], dz = o.p[2] - v.p[2], fw = dx * -m[6] + dz * -m[8], side = dx * m[0] + dz * m[2]; if (Math.abs(fw) < 2.6 && Math.abs(side) < 2.5) { const s = Math.sign(side) || 1; if (g.derby) g.derby.slash(v, o, s, dt); else {
+      o.v[0] += m[0] * s * 6 * dt; o.v[2] += m[2] * s * 6 * dt; } const a = this.at(s * 1.0, 0.34, 0); for (let i = 0; i < 3; i++) P.emit(a[0], a[1], a[2], m[0] * s * (2 + R() * 4) + (R() - 0.5) * 3, 1 + R() * 3, m[2] * s * (2 + R() * 4) + (R() - 0.5) * 3, 1, 0.8, 0.35, 1, 0.05, 0.35, 9.8, 0); if (R() < 0.2) this._burst(3200, "bandpass", 4, 0.2, 0.08); } }
     // the passenger, and the roof panel that went first; both are back a few seconds later
     if (this.seat) {
       this.seatT += dt; this.seatV -= 9.8 * dt; const p = this.seat; p.position.y += this.seatV * dt; p.position.z += 2.2 * dt; p.rotation.x -= 2.4 * dt;
@@ -346,14 +350,15 @@ export class Gadgets {
         const d = new THREE.Mesh(this.oilGeo || (this.oilGeo = new THREE.CircleGeometry(1.9, 18).rotateX(-Math.PI / 2)), this.oilMat || (this.oilMat = new THREE.MeshStandardMaterial({ color: 0x050506, roughness: 0.08, metalness: 0.6, transparent: true, opacity: 0.82, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 })));
         const nn = [0, 1, 0]; w.normal(a[0], a[2], nn); d.position.set(a[0], w.ground(a[0], a[2]) + 0.03, a[2]); d.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(nn[0], nn[1], nn[2]).normalize()); d.scale.setScalar(0.85 + R() * 0.3); d.renderOrder = 2; g.scene.add(d); this.slickMesh.push(d); }
     }
-    { const s = g.world.slicks; for (let i = s.length - 1; i >= 0; i--) { s[i].t -= dt; if (s[i].t <= 0) { s.splice(i, 1); const d = this.slickMesh.splice(i, 1)[0]; if (d) g.scene.remove(d); } } }
+    if (!g.hud.bare) { const s = g.world.slicks; for (let i = s.length - 1; i >= 0; i--) { s[i].t -= dt; if (s[i].t <= 0) { s.splice(i, 1); const d = this.slickMesh.splice(i, 1)[0]; if (d) g.scene.remove(d); } } }
     if (this.smokeT > 0) { this.smokeT -= dt; for (let i = 0; i < 3; i++) { const a = tail(0.45), c = 0.55 + R() * 0.2; P.emit(a[0], a[1], a[2], v.v[0] * 0.3 + m[6] * 2 + (R() - 0.5) * 2, 0.6 + R(), v.v[2] * 0.3 + m[8] * 2 + (R() - 0.5) * 2, c, c, c, 0.75, 0.7 + R() * 0.6, 5 + R() * 3, -0.25, 1.5); } }
     // mines and rockets
-    for (let i = this.mines.length - 1; i >= 0; i--) { const mn = this.mines[i]; mn.t -= dt; mn.m.material.emissiveIntensity = Math.sin(this.t * (mn.t < 1 ? 30 : 12)) > 0 ? 3 : 0; if (mn.t <= 0) { const p = mn.m.position; g.scene.remove(mn.m); this.mines.splice(i, 1); this.blast(p.x, p.y, p.z); } }
+    for (let i = this.mines.length - 1; i >= 0; i--) { const mn = this.mines[i]; mn.t -= dt; if (g.derby && mn.t < 1.2 && (mn.w = (mn.w || 0) + dt) < 25 && !this.others().some(o => Math.hypot(o.p[0] - mn.m.position.x, o.p[2] - mn.m.position.z) < o.L * 0.5 + 0.4)) mn.t = 1.2; else if (g.derby && mn.w > 0 && mn.t < 1.19) mn.t = 0;      // in the derby it lies there until somebody drives onto it
+      mn.m.material.emissiveIntensity = Math.sin(this.t * (mn.t < 1 ? 30 : 12)) > 0 ? 3 : 0; if (mn.t <= 0) { const p = mn.m.position; g.scene.remove(mn.m); this.mines.splice(i, 1); this.blast(p.x, p.y, p.z, 1, null, [0, 0, 0], "mine"); } }
     for (let i = this.rockets.length - 1; i >= 0; i--) { const r = this.rockets[i], p = r.m.position; r.t -= dt; r.v[1] -= 4 * dt; p.x += r.v[0] * dt; p.y += r.v[1] * dt; p.z += r.v[2] * dt; r.m.lookAt(p.x + r.v[0], p.y + r.v[1], p.z + r.v[2]);
       for (let k = 0; k < 2; k++) P.emit(p.x, p.y, p.z, (R() - 0.5), (R() - 0.5), (R() - 0.5), 0.8, 0.8, 0.8, 0.6, 0.25, 1.2, -0.3, 1.2); P.emit(p.x, p.y, p.z, 0, 0, 0, 1, 0.7, 0.3, 1, 0.3, 0.06, 0, 0);
       let hit = p.y < g.world.ground(p.x, p.z) + 0.1 || r.t <= 0, on = null; for (const o of g.guns().targets(v)) for (const u of [0, 0.5, 1]) { if (on) break; const q = inside(o, p.x - r.v[0] * dt * u, p.y - r.v[1] * dt * u, p.z - r.v[2] * dt * u, 0.25); if (q) on = { veh: o, at: q }; }
-      if (hit || on) { const L = Math.hypot(...r.v); g.scene.remove(r.m); this.rockets.splice(i, 1); this.blast(p.x, p.y, p.z, 1, on, r.v.map(q => q / L)); } }
+      if (hit || on) { const L = Math.hypot(...r.v); g.scene.remove(r.m); this.rockets.splice(i, 1); this.blast(p.x, p.y, p.z, 1, on, r.v.map(q => q / L), "rocket"); } }
   }
   // The Tumbler has become the Batpod, or the Batpod a Tumbler again: new parts, new keys.
   podded() { if (this.sent) this.g.veh.blasts = this.sent; if (this.on.stealth) this.use("stealth"); for (const mn of this.mines) this.g.scene.remove(mn.m); this.mines.length = 0; this.bind(); this._panel(); }
@@ -376,7 +381,7 @@ export class Gadgets {
     const cam = g._camera.bind(g); g._camera = (dt, snap) => { if (T.hold > 0 && !snap) return; cam(dt, snap); };
     T.dates = ["Nov 5, 1955", "Oct 21, 2015", "Sep 2, 1885", "Oct 26, 1985"]; T.trails = []; T.armed = true; T.ready = true;
     this.set("circuits", true);
-    g.hud.say("Time circuits are on. Take it to 88 miles an hour.", 6);
+    g.hud.tip("Time circuits are on. Take it to 88 miles an hour.", 6);
   }
   _flash(k) { const f = this.tj.flash; if (!f) return; const calm = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches; f.style.transition = "none"; f.style.opacity = String(calm ? k * 0.35 : k); void f.offsetWidth; f.style.transition = "opacity " + (0.35 + k * 0.5) + "s ease-out"; f.style.opacity = "0"; }
   // jagged bolts between points on the body's box, redrawn every frame they show

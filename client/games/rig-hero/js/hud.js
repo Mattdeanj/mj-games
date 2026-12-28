@@ -5,7 +5,7 @@ import { GEAR_BY_ID } from "./rigs.js";
 import { buildDash } from "./dash.js";
 import { Shifter } from "./shifter.js";
 import { landing, slideFrom } from "./input.js";
-import { hold, quiet, forget, sweep, anyHeld, full } from "./touch.js";
+import { hold, quiet, forget, sweep, taps, anyHeld, full } from "./touch.js";
 
 const $ = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const key = (label, title, kbd) => { const b = $("button", "key"); b.type = "button"; b.innerHTML = "<span></span>" + (kbd ? "<kbd>" + kbd + "</kbd>" : ""); b.firstChild.textContent = label; if (title) b.title = title; return b; };
@@ -17,8 +17,9 @@ const ACTIONS = [["winch", "Winch", "X"], ["traction-boards", "Boards", "V"], ["
 export class Hud {
   constructor(root, game) {
     this.root = root; this.g = game; root.innerHTML = ""; root.hidden = false;
+    this._taps = taps(root);      // every key on the driving screen takes a tap, also with a thumb on the gas (touch.js)
     const touch = matchMedia("(pointer: coarse)").matches || !!(game.app && game.app.seat);      // half a split screen is a small screen: the layout made for those
-    root.classList.toggle("touch", touch);
+    root.classList.toggle("touch", touch); root.classList.toggle("snowy", !!game.polar);
     // --- top: trail, stage, progress, time, damage
     const top = $("div", "hud-top");
     const tb = $("div", "panel trailbox");
@@ -37,10 +38,13 @@ export class Hud {
           game.world.obstacles.forEach((o, k) => { const d = Math.abs((o.s0 + o.s1) / 2 / L - f) * r.width; if (d < bd) { bd = d; best = k; } }); if (bd > 28) best = -1; }
         if (best !== aim) { if (aim >= 0) this.obMarks[aim].classList.remove("aim"); aim = best; if (aim >= 0) { this.obMarks[aim].classList.add("aim"); const o = game.world.obstacles[aim]; this.say("Skip to " + (aim + 1) + " of " + this.obMarks.length + ": " + o.name + (o.rating ? " ◆" + o.rating : "") + ". Lift to go.", 4); } else if (down) this.say("Let go here to stay put.", 2); } };
       const end = go => { const k = aim; down = false; if (aim >= 0) this.obMarks[aim].classList.remove("aim"); aim = -1; if (go && k >= 0) game.skipTo(k); };
-      this.bar.addEventListener("pointerdown", e => { if (e.button > 0) return; down = true; try { this.bar.setPointerCapture(e.pointerId); } catch (_) {} pick(e); e.preventDefault(); });
+      // (a touch above the line, under Skip, is a low tap on Skip: a phone's browser hands it to the nearest marker, which may be the last obstacle)
+      const low = e => { const k = this.skip.getBoundingClientRect(); return !this.skip.disabled && e.clientX > k.left - 3 && e.clientX < k.right + 9 && e.clientY < this.bar.getBoundingClientRect().top; };
+      let under = false;
+      this.bar.addEventListener("pointerdown", e => { if (e.button > 0) return; under = low(e); if (under) { e.preventDefault(); return; } down = true; try { this.bar.setPointerCapture(e.pointerId); } catch (_) {} pick(e); e.preventDefault(); });
       this.bar.addEventListener("pointermove", e => { if (down) pick(e); });
-      this.bar.addEventListener("pointerup", e => { if (down) { pick(e); end(true); } });
-      this.bar.addEventListener("pointercancel", () => end(false));
+      this.bar.addEventListener("pointerup", e => { if (under) { under = false; this.skip.click(); return; } if (down) { pick(e); end(true); } });
+      this.bar.addEventListener("pointercancel", () => { under = false; end(false); });
       this.obMarks.forEach((m, k) => { m.tabIndex = 0; m.setAttribute("role", "button"); m.setAttribute("aria-label", "Skip to " + game.world.obstacles[k].name); m.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); game.skipTo(k); } }); });
     }
     // one line and a thin bar, so it stays out of the view; the button skips the plain driving to the next obstacle
@@ -87,9 +91,9 @@ export class Hud {
     // --- the rig's controls, always on screen above the steering pad
     this.dash = buildDash(game); left.append(this.dash.el);
     // a handle on the dashboard hides it; a small key brings it back. The choice is remembered.
-    const hide = $("button", "d-hide", "▾"); hide.type = "button"; hide.title = "Hide the rig controls (G)"; hide.setAttribute("aria-label", "Hide the rig controls"); hide.onclick = () => this.showDash(false);
+    const hide = $("button", "d-hide", "▾"); hide.type = "button"; const dk = game.gear.has("nitrous") ? "7" : "G"; hide.title = "Hide the rig controls (" + dk + ")"; hide.setAttribute("aria-label", "Hide the rig controls"); hide.onclick = () => this.showDash(false);
     this.dash.el.append(hide);
-    this.dashShow = key("Rig controls ▴", "Show the rig controls", "G"); this.dashShow.classList.add("dash-show"); this.dashShow.onclick = () => this.showDash(true); left.append(this.dashShow);
+    this.dashShow = key("Rig controls ▴", "Show the rig controls", dk); this.dashShow.classList.add("dash-show"); this.dashShow.onclick = () => this.showDash(true); left.append(this.dashShow);
     root.classList.toggle("dash-off", !!game.settings.hideDash);
     // --- gear keys
     const acts = this.acts = $("div", "actions"); this.act = {};
@@ -100,7 +104,7 @@ export class Hud {
         const d = this.act.dbl = key("2x line", "Snatch block: run the line back to the rig for twice the pull at half the speed", ""); d.onclick = () => game.useGear("winch-double"); d.hidden = true; acts.append(d); }
     });
     // the convoy rig: send it ahead or call it back, and the tow strap between the two
-    if (game.convoy || game.net || game.jobs) {
+    if (game.convoy || game.net && !game.derby || game.jobs) {
       if (!game.net && !game.jobs) { const c = this.act.convoy = key("Convoy", "Send the convoy rig ahead of you, or call it back behind", "J"); c.onclick = () => game.toggleConvoy(); acts.append(c); }
       const jc = this.act.jump = key("Jump to convoy", "Set your rig down right behind the convoy rig, wherever it is", "L"); jc.onclick = () => game.jumpToConvoy(); acts.append(jc); if (game.jobs) jc.hidden = true;
       const st = this.act.strap = key("Strap", "Hook or unhook the tow strap between the two rigs", "U"); st.onclick = () => game.toggleStrap(); acts.append(st);
@@ -109,15 +113,15 @@ export class Hud {
       const rt = this.act.untumble = key("Reset Tumbler", "Trade the Batpod back for a whole Tumbler, right here", ""); rt.onclick = () => game.resetTumbler(); rt.hidden = true; acts.append(rt); }
     const rt = this.act.retry = key("Retry obstacle", "Start this obstacle again from its beginning. No time added.", "Y"); rt.onclick = () => game.retry(); rt.hidden = true; acts.append(rt);
     const rst = key("Back to trail", "Put the rig back on the trail. Costs 30 seconds.", "⌫"); rst.onclick = () => game.reset(); acts.append(rst); this.act.reset = rst;
-    const sw = this.act.swap = key("Change rig", "Change your rig or its gear right here, without leaving the trail", ""); sw.onclick = () => game.app.swap(); acts.append(sw);
     // manual shifting (shifter.js, the sound and gearbox thread's): the key puts the shifter on screen and takes it off
     const man = this.act.manual = game.veh.ev || game.veh.tracks ? null : key("Manual", "Shift the gears yourself: the shifter comes on screen. The clutch works itself.", "I"); if (man) { man.onclick = () => this.shifter.toggle(); acts.prepend(man); }      // first in the row, so it is always in reach on a phone
-    // night is something the driver switches on, never something that happens by itself
-    const nt = this.act.night = key("Night", "Switch between day and night. At night the rig's lights are what you see by.", "0"); nt.onclick = () => game.toggleNight(); nt.hidden = !!game.arena; acts.append(nt);      // the arena has its own lights and picks its own hour
-    // Traction control (On, Sport, Off; stability control goes with it, anti-lock brakes do not) and launch control: the
-    // owner asked for both here with the gear keys, not on the rig's dashboard.
-    const tcs = this.act.aids = key("TC · On", "", "4"); tcs.onclick = () => game.cycleAids(); if (!game.veh.tracks) acts.append(tcs);      // (a tank has neither, and shifts for itself)
-    const lc = this.act.launch = key("Launch", "", "5"); lc.onclick = () => game.toggleLaunch(); if (!game.veh.tracks) acts.append(lc);
+    // Traction control, launch control, Night and Change rig are in the pause menu (App.settingsRows, App.paused), to keep
+    // this row short (the owner, 2026-12-28). On the drag strip and the circuits, where they are changed often, traction
+    // control (On, Sport, Off; stability control goes with it, anti-lock brakes do not) and launch control are keys here too.
+    if (game.onTrack && !game.veh.tracks) {      // (a tank has neither, and shifts for itself)
+      const tcs = this.act.aids = key("TC · On", "", "4"); tcs.onclick = () => game.cycleAids(); acts.append(tcs);
+      const lc = this.act.launch = key("Launch", "", "5"); lc.onclick = () => game.toggleLaunch(); acts.append(lc);
+    }
     // Camera sits right after Manual: on a phone the row slides, and a key at its far end goes out of sight whenever
     // another appears (Retry obstacle, at an obstacle: just when the driver wants to look at the rig behind)
     const cam = this.act.camera = key("Camera", "Change the view", "C"); cam.onclick = () => game.nextCamera(); if (man) man.after(cam); else acts.prepend(cam);
@@ -195,9 +199,8 @@ export class Hud {
       this.act.winch.setAttribute("aria-pressed", !!v.winch || g.aim); this.act.winch.firstChild.textContent = v.winch ? "Unhook" : g.aim ? "Cancel" : "Winch";
       this.act.pull.hidden = this.act.dbl.hidden = !v.winch; this.act.dbl.setAttribute("aria-pressed", !!(v.winch && v.winch.double)); this.act.pull.setAttribute("aria-pressed", !!(v.winch && v.winch.auto));
     }
-    { const m = AID_MODES[v.aidMode] || AID_MODES[0], b = this.act.aids; b.firstChild.textContent = "TC · " + m.name; b.title = "Traction control: " + m.name + ". " + m.tip + " (4)"; b.setAttribute("aria-label", "Traction control, " + m.name + ". Press to change."); b.setAttribute("aria-pressed", v.aidMode !== 2); b.classList.toggle("half", v.aidMode === 1);
+    if (this.act.aids) { const m = AID_MODES[v.aidMode] || AID_MODES[0], b = this.act.aids; b.firstChild.textContent = "TC · " + m.name; b.title = "Traction control: " + m.name + ". " + m.tip + " (4)"; b.setAttribute("aria-label", "Traction control, " + m.name + ". Press to change."); b.setAttribute("aria-pressed", v.aidMode !== 2); b.classList.toggle("half", v.aidMode === 1);
       const l = this.act.launch; l.setAttribute("aria-pressed", !!v.launchOn); l.title = (v.launchOn ? "Launch control is on: hold the brake and the gas, then let go of the brake." : "Launch control is off: the brake and the gas together is a burnout.") + " (5)"; }
-    if (this.act.night && g.night) { this.act.night.setAttribute("aria-pressed", g.night.on); this.act.night.firstChild.textContent = g.night.on ? "Day" : "Night"; }
     // recovery jobs: the Strap key is there while the stuck rig is in reach
     if (g.jobs) { const c = g.jobs.c, on = !!(c && (c.strap || (g.jobs.reach && !c.free))); this.act.strap.hidden = !on; this.act.strap.firstChild.textContent = c && c.strap ? "Strap off" : "Strap"; this.act.strap.setAttribute("aria-pressed", !!(c && c.strap)); }
     if (this.act.convoy) {
@@ -207,15 +210,16 @@ export class Hud {
     // online: the Jump and Strap keys act on the nearest other driver, and the room chip says who is here
     if (g.net) {
       const c = g.convoy, stuck = !!(c && c.isJob), to = g.jumpT || (stuck ? null : c), on = !!(c && c.seen);
-      this.act.jump.hidden = !(to && to.seen); if (to) this.act.jump.firstChild.textContent = "Jump to " + to.name;
+      if (!this.act.jump) { /* a derby: neither key is there */ } else { this.act.jump.hidden = !(to && to.seen); if (to) this.act.jump.firstChild.textContent = "Jump to " + to.name;
       if (!stuck) this.act.strap.hidden = !on;      // (with the stuck rig in reach the Strap key is for that: above)
-      if (on) { this.act.strap.firstChild.textContent = c.strap ? "Strap off" : "Strap"; this.act.strap.setAttribute("aria-pressed", c.strap); }
+      if (on) { this.act.strap.firstChild.textContent = c.strap ? "Strap off" : "Strap"; this.act.strap.setAttribute("aria-pressed", c.strap); } }
+      if (g.tied()) { this.act.strap.hidden = false; this.act.strap.firstChild.textContent = "Line off"; this.act.strap.setAttribute("aria-pressed", true); }      // a friend's winch line on this rig: the same key lets go of it
       let n = 1; for (const r of g.remotes.values()) if (r) n++;
       if (g.net.local) this.gap(); else this.room.textContent = g.net.up ? "Room " + g.net.code + (g.weak && n > 1 ? "" : { on: " · mic on", muted: " · muted" }[this._vs] || "") + " · " + (n > (g.net.pair ? 2 : 1) ? g.weak || n + " drivers" : "waiting for a friend") : "Room " + g.net.code + " · offline";
       this.room.classList.toggle("alone", n < (g.net.pair ? 3 : 2) && !g.net.local); this.room.classList.toggle("down", !g.net.up);
     }
     this.voice();
-    if (this.act.reset) this.act.reset.firstChild.textContent = uses["tow-strap"] > 0 ? "Tow to trail" : "Back to trail";
+    if (this.act.reset && !this.g.arena) this.act.reset.firstChild.textContent = uses["tow-strap"] > 0 ? "Tow to trail" : "Back to trail";
   }
   // The Voice key says what the microphone is doing: lit while it is open.
   voice() {
@@ -229,7 +233,7 @@ export class Hud {
   // Split screen: where the other driver is along the trail, in the place of the room's code.
   gap() {
     const g = this.g, c = g.convoy && g.convoy.isJob ? [...g.remotes.values()].find(r => r && r.near) : g.convoy; if (!this.room) return; let t = g.net.drivers.length ? "Other driver loading" : "On your own";
-    if (c && c.seen) { const d = c.s - g.s, m = Math.abs(d), km = g.settings.units === "km"; t = c.name + (g.play || g.arena || m < 15 ? (g.play || g.arena ? " is here" : " is with you") : " · " + (km ? (m >= 1000 ? (m / 1000).toFixed(1) + " km" : Math.round(m / 10) * 10 + " m") : m >= 320 ? (m / 1609.34).toFixed(1) + " mi" : Math.round(m * 3.281 / 50) * 50 + " ft") + (d > 0 ? " ahead" : " behind")); }
+    if (c && c.seen && !g.derby) { const d = c.s - g.s, m = Math.abs(d), km = g.settings.units === "km"; t = c.name + (g.play || g.arena || m < 15 ? (g.play || g.arena ? " is here" : " is with you") : " · " + (km ? (m >= 1000 ? (m / 1000).toFixed(1) + " km" : Math.round(m / 10) * 10 + " m") : m >= 320 ? (m / 1609.34).toFixed(1) + " mi" : Math.round(m * 3.281 / 50) * 50 + " ft") + (d > 0 ? " ahead" : " behind")); }
     if (t !== this._gapT) { this._gapT = t; this.room.textContent = t; }
   }
   showActs(on, quiet) {
@@ -261,7 +265,7 @@ export class Hud {
     this.speed.textContent = Math.round(Math.abs(v.fwdSpeed) * (km ? 3.6 : 2.237));
     { const r = (v.kit.ranges.length > 1 ? v.tc : v.tc === "2H" ? "RWD" : "AWD") + (v.stalled > 0 ? " · stalled" : ""); if (r !== this._range) { this._range = r; this.range.textContent = r; } }      // the gear is on the rev readout under it
     this.time.textContent = fmtTime(g.clock);
-    const left = Math.max(0, g.world.length - g.s) / 1609.34; if (!g.jobs) this.dist.textContent = g.race && g.race.state !== "idle" ? g.race.line(km) : (left >= 10 ? left.toFixed(0) : left.toFixed(1)) + " mi to go";
+    const left = Math.max(0, g.world.length - g.s) / 1609.34; if (!g.jobs) this.dist.textContent = g.race && g.race.state !== "idle" ? g.race.line(km) : g.rally ? g.rally.line(km) : (left >= 10 ? left.toFixed(0) : left.toFixed(1)) + " mi to go";
     this.fill.style.width = Math.min(100, g.s / g.world.length * 100).toFixed(1) + "%";
     const secs = g.world.sections, obs = secs || g.world.obstacles;
     if (g.jobs) {
@@ -337,6 +341,12 @@ export class Hud {
     for (const m of this.msg.children) { if (m.hidden || (m === this.hint && !m.classList.contains("show"))) continue; const b = m.getBoundingClientRect(); if (hit(b, l) || hit(b, rt)) return false; }
     return true;
   }
+  // Settings can turn off two kinds of line (the owner, 2026-12-28): Tips (`tip`: how to drive, what to try) and
+  // Announcements (`news` for a line, `flash` for a banner: names of places, what was conquered, what the others are doing).
+  // `say` and `call` always show, for what the driver would be lost without: the answer to a key, why the rig will not go, a start signal, a result asked for.
+  tip(text, secs) { if (this.g.settings.tips !== false) this.say(text, secs); }
+  news(text, secs) { if (this.g.settings.news !== false) this.say(text, secs); }
+  flash(...a) { if (this.g.settings.news !== false) this.call(...a); }
   // whole: for as long as was asked, to go with a banner that stays as long
   say(text, secs = 4, whole = false) {
     if (!text) return;
@@ -345,9 +355,9 @@ export class Hud {
     this.lastHint = text; this.hint.textContent = text; this.hint.classList.add("show"); this.hintT = whole ? secs : Math.min(secs, 3.5, 1.2 + text.length / 28);
   }
   // secs: how long it stays, for a line that takes longer to read than a name; quip: the line is a sentence, so it is set as one
-  flash(title, sub, secs, quip = false) {
+  call(title, sub, secs, quip = false) {
     this.banner.innerHTML = ""; this.banner.append($("b", null, title), $("span", quip ? "quip" : null, sub || ""));
     this.banner.style.animationDuration = secs ? secs + "s" : ""; this.banner.classList.remove("show"); void this.banner.offsetWidth; this.banner.classList.add("show");
   }
-  dispose() { if (this.holds) for (const h of this.holds) forget(h); if (this._fullOff) this._fullOff(); if (this.shifter) this.shifter.dispose(); this.root.innerHTML = ""; this.root.hidden = true; this.root.className = ""; }
+  dispose() { this._taps(); if (this.holds) for (const h of this.holds) forget(h); if (this._fullOff) this._fullOff(); if (this.shifter) this.shifter.dispose(); this.root.innerHTML = ""; this.root.hidden = true; this.root.className = ""; }
 }

@@ -31,9 +31,12 @@ const SCENES = [
   ["monaco-race", "?trail=k5&mode=race&rig=porsche-gt3-rs&gear=nitrous"],
   ["monaco-f1", "?trail=k5&mode=race&rig=red-bull-rb1&gear=nitrous,thrusters"],
   ["arena", "?trail=k4&rig=grave-digger&gear=nitrous"],
+  ["derby", "?trail=k4&mode=derby&rig=tumbler&gear=nitrous"],      // the damage picture, how many are left, and the weapons
   ["raceday", "?trail=k7&rig=audi-quattro-s1&gear=nitrous"],
+  ["rally", "?trail=k50&rig=audi-quattro-s1&gear=nitrous"],      // a rally stage: the pace notes with the gauges, the start count
   ["city", "?trail=k20&rig=jeep-wrangler-jl&gear=nitrous,winch"],
   ["town", "?trail=k30&rig=jeep-wrangler-jl&gear=nitrous,thrusters,winch"],
+  ["dunes", "?trail=k8&rig=dune-buggy&gear=nitrous,thrusters,winch"],
   ["jobs", "?trail=t34&mode=jobs&rig=jeep-wrangler-jl&gear=winch,tow-strap,nitrous"],
   ["online", "?trail=t34&rig=jeep-wrangler-jl&gear=winch,traction-boards,nitrous,thrusters", true],      // in a room with a friend beside you: Jump, Strap, Regroup and Voice, the room line, and the card of a race that has been called (with all six cards, 3 of 1,152 layouts on the two smallest phones still touch, as they did before the Voice key)
 ];
@@ -89,6 +92,7 @@ const measure = (st) => {
   for (const e of root.querySelectorAll(".racelamps")) e.hidden = !st.extra || !!(card && st.say);
   for (const e of root.querySelectorAll(".arenabar")) e.classList.toggle("live", !!st.extra);
   for (const e of root.querySelectorAll(".arenacall")) { if (st.extra && !e.firstChild) e.innerHTML = "<b>Backflip</b><span>+2,400</span>"; e.style.animation = "none"; e.style.opacity = st.extra ? 1 : 0; }
+  if (g.rally) { const n = g.rally.notes, long = q => (q.long ? 5 : 0) + (q.tightens ? 9 : 0) + (q.dir && q.crest ? 6 : 0); g.rally.next = Math.min(n.length - 3, n.reduce((b, x, k) => long(x) > long(n[b]) ? k : b, 0)); g.rally._draw(true); g.rally.count.textContent = "GO"; }      // its longest note
   hud.frame(0); hud.sync();
   if (hud.act.pull) hud.act.pull.hidden = hud.act.dbl.hidden = !st.extra; hud.act.retry.hidden = !st.extra; hud.again.hidden = !st.extra;
   hud.fit(true);      // the screen tightens itself when everything does not fit (js/hud.js)

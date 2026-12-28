@@ -65,7 +65,8 @@ export class Track {
     for (let a = 0; a < n - 1; a += CH) {
       const b = Math.min(n - 1, a + CH), m = b - a + 1;
       // road: three points across
-      { const pos = new Float32Array(m * 9), uv = new Float32Array(m * 6), idx = [];
+      if (P.gravel) this._gravel(a, m, px, pz, ps, tx, tz, Y, HW);
+      else { const pos = new Float32Array(m * 9), uv = new Float32Array(m * 6), idx = [];
         for (let k = 0; k < m; k++) { const i = a + k, hw = HW(i), y = Y(i) + world.trackLift;
           for (let j = 0; j < 3; j++) { const o = (j - 1) * hw, q = (k * 3 + j); pos[q * 3] = px[i] - tz[i] * o; pos[q * 3 + 1] = y + bank(i) * o; pos[q * 3 + 2] = pz[i] + tx[i] * o; uv[q * 2] = j / 2; uv[q * 2 + 1] = ps[i] / 9; }
           if (k) for (let j = 0; j < 2; j++) { const p = (k - 1) * 3 + j, q = k * 3 + j; idx.push(p, p + 1, q, p + 1, q + 1, q); } }
@@ -111,6 +112,31 @@ export class Track {
     if (P.boats && P.boats.length) this._boats(P.boats, P.sea || 0);
     if (P.stands) this.street = new Street(this, world, { px, pz, ps, tx, tz, Y, n, HW, RO, bank });
     else if (P.side && P.side.length && !P.raceday) this._side(P.side, world);      // a hill climb's buildings are drawn with the rest of its race day (js/raceday.js)
+  }
+  // A gravel road (`paved.gravel`): graded stone worn pale and smooth where the wheels go, loose between them and at the
+  // edges, where it thins out into the verge. Five points across: the outer two are past the road's edge and under the ground.
+  _gravel(a, m, px, pz, ps, tx, tz, Y, HW) {
+    if (this.gravelM === undefined) {
+      const T = canvas(1024, 1024, x => {
+        let sd = 11; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647, W = 1024, track = u => Math.exp(-Math.pow((Math.abs(u - 0.5) - 0.115) / 0.062, 2));      // how much of a wheel track there is at u across
+        const gr = x.createLinearGradient(0, 0, W, 0); for (let i = 0; i <= 40; i++) { const u = i / 40, k = track(u), v = 128 + 42 * k, e = Math.abs(u - 0.5) > 0.36 ? -14 : 0; gr.addColorStop(u, "rgb(" + (v + e + 16 | 0) + "," + (v + e + 3 | 0) + "," + (v + e - 20 | 0) + ")"); } x.fillStyle = gr; x.fillRect(0, 0, W, W);
+        const wrap = (px, py, r, f) => { f(px, py); if (py < r) f(px, py + W); if (py > W - r) f(px, py - W); };
+        for (let i = 0; i < 60; i++) { const px = R() * W, py = R() * W, r = 30 + R() * 90, v = R() < 0.5 ? "70,60,46" : "214,202,180"; wrap(px, py, r * 3, (X, Z) => { x.save(); x.translate(X, Z); x.scale(0.5, 2); const g = x.createRadialGradient(0, 0, 0, 0, 0, r); g.addColorStop(0, "rgba(" + v + ",.13)"); g.addColorStop(1, "rgba(" + v + ",0)"); x.fillStyle = g; x.beginPath(); x.arc(0, 0, r, 0, 7); x.fill(); x.restore(); }); }
+        for (let i = 0; i < 46000; i++) { const px = R() * W, k = track(px / W); if (R() < k * 0.72) continue; const py = R() * W, r = 0.6 + R() * R() * (3.4 - 1.9 * k), v = 92 + R() * 84 | 0, w = 4 + R() * 14 | 0;
+          x.fillStyle = "rgba(38,33,27,.4)"; x.fillRect(px - r + 1, py - r + 1.4, r * 2, r * 2); x.fillStyle = "rgb(" + (v + w) + "," + v + "," + (v - w) + ")"; if (r > 1.7) { x.beginPath(); x.ellipse(px, py, r, r * (0.6 + R() * 0.4), R() * 3, 0, 7); x.fill(); } else x.fillRect(px - r, py - r, r * 2, r * 2); }
+        // the edges are ragged: the stone stops here and there, more the farther out
+        const D = x.getImageData(0, 0, W, W), P = D.data, N = new Float32Array(64 * 64); for (let i = 0; i < N.length; i++) N[i] = R();
+        const noise = (u, v) => { const X = Math.floor(u), Z = Math.floor(v), f = u - X, g = v - Z, at = (i, j) => N[(i & 63) + (j & 63) * 64]; return (at(X, Z) * (1 - f) + at(X + 1, Z) * f) * (1 - g) + (at(X, Z + 1) * (1 - f) + at(X + 1, Z + 1) * f) * g; };
+        for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const o = Math.min(i, W - 1 - i) / W; if (o > 0.13) continue; const e = noise(i / 16, j / 16) * 0.6 + noise(i / 4 + 9, j / 4) * 0.4; P[(j * W + i) * 4 + 3] = 255 * Math.max(0, Math.min(1, (o / 0.13 - e * 0.85) * 5 + 0.2)); }
+        x.putImageData(D, 0, 0);
+      });
+      this.gravelM = this.mats[0]; this.gravelM.map.dispose(); this.gravelM.map = T; this.gravelM.roughness = 0.97; this.gravelM.envMapIntensity = 0.25; this.gravelM.transparent = true; this.gravelM.alphaTest = 0.04;
+    }
+    const pos = new Float32Array(m * 15), uv = new Float32Array(m * 10), idx = [], O = [-1.1, -0.82, 0, 0.82, 1.1], H = [-0.05, 1, 1, 1, -0.05];
+    for (let k = 0; k < m; k++) { const i = a + k, hw = HW(i), y = Y(i);
+      for (let j = 0; j < 5; j++) { const o = O[j] * hw, q = k * 5 + j; pos[q * 3] = px[i] - tz[i] * o; pos[q * 3 + 1] = y + this.world.trackLift * H[j]; pos[q * 3 + 2] = pz[i] + tx[i] * o; uv[q * 2] = 0.5 + O[j] / 2.2; uv[q * 2 + 1] = ps[i] / 8; }
+      if (k) for (let j = 0; j < 4; j++) { const p = (k - 1) * 5 + j, q = k * 5 + j; idx.push(p, p + 1, q, p + 1, q + 1, q); } }
+    this._mesh(pos, uv, idx, 0, true);
   }
   update(dt, x, z) {
     if (this.street) this.street.update(dt, x, z);
