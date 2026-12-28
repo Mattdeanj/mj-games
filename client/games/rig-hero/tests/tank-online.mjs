@@ -1,0 +1,51 @@
+// Two browsers in one online room, one of them in the tank: the friend sees the turret turn and the tracks run, hears of the
+// shot, and is thrown by it. node tests/tank-online.mjs [trail] [picture.png]      ("Tank online check passed.")
+// Runs the real room code (server/rigRooms.ts); needs the repo's `npm ci`.
+import http from "node:http";
+import path from "node:path";
+import { createRequire } from "node:module";
+import { serve } from "./serve.mjs";
+import { ROOT } from "./harness.mjs";
+const repo = path.resolve(ROOT, "../../.."), require = createRequire(path.join(repo, "package.json"));
+process.env.TS_NODE_TRANSPILE_ONLY = "1"; process.env.TS_NODE_PROJECT = path.join(repo, "tsconfig.json"); require("ts-node/register");
+const { attachRigRooms } = require(path.join(repo, "server/rigRooms.ts")), { Server } = require("socket.io");
+const pw = await import(process.env.PLAYWRIGHT_MODULE || "playwright").catch(() => import("/opt/node22/lib/node_modules/playwright/index.mjs"));
+const { chromium } = pw.default || pw, [trail = "t34", shot = ""] = process.argv.slice(2);
+const web = await serve(), hs = http.createServer(), io = new Server(hs); attachRigRooms(io.of("/rig")); await new Promise(r => hs.listen(0, "127.0.0.1", r)); const server = "http://127.0.0.1:" + hs.address().port;
+const b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] }), errs = [], fails = [];
+const check = (ok, what, detail) => { console.log((ok ? "  ok   " : "  FAIL ") + what + (detail ? "  (" + detail + ")" : "")); if (!ok) fails.push(what); };
+const wait = (page, fn, arg, ms = 20000) => page.waitForFunction(fn, arg, { timeout: ms }).then(() => true, () => false);
+async function driver(name, rig, query) {
+  const page = await (await b.newContext({ viewport: { width: 640, height: 360 }, deviceScaleFactor: 1 })).newPage();
+  await page.addInitScript(([name, rig]) => localStorage.setItem("rig-hero-v1", JSON.stringify({ name, rig, gear: [], gearMine: 1, settings: { quality: "low", sound: false, units: "mi", time: "trail", weather: "clear" } })), [name, rig]);
+  page.on("pageerror", e => errs.push(name + ": " + e.message + "\n" + (e.stack || "").split("\n").slice(0, 4).join("\n")));
+  await page.goto(web.url + query + "&hook=1&post=0&server=" + encodeURIComponent(server)); await page.waitForFunction(() => window.__rh && window.__rh.game && window.__rh.game.running, null, { timeout: 90000 });
+  await page.evaluate(() => { const g = window.__rh.game, draw = g.render.bind(g); let n = 0; g.render = () => { if (n++ % 12 === 0) draw(); }; window.__rh.hooks = { input: () => ({ drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true }) }; });
+  return page;
+}
+try {
+  const A = await driver("Ann", "m1-abrams", "?trail=" + trail + "&host=1"), code = await A.evaluate(() => window.__rh.net.code), B = await driver("Bo", "jeep-wrangler-jl", "?room=" + code.toLowerCase());
+  const seen = () => { const o = [...window.__rh.game.remotes.values()].filter(Boolean)[0]; return !!(o && o.seen); };
+  check(await wait(A, seen) && await wait(B, seen), "they see each other");
+  check(await B.evaluate(() => { const o = [...window.__rh.game.remotes.values()].filter(Boolean)[0]; return o.rig.id === "m1-abrams" && !!o.veh.gun && !!o.model.turret; }), "the friend sees a tank with a gun");
+  // the friend stands 20 to 40 m off to the tank's right front or left front, where nothing is in the way; the tank aims at them
+  const at = await A.evaluate(() => { const g = window.__rh.game, v = g.veh, w = g.world; let best = null;
+    for (let a = 0.5; a < 1.6; a += 0.1) for (const k of [1, -1]) for (let d = 20; d < 40; d += 4) { const h = v.heading() + a * k, x = v.p[0] + Math.sin(h) * d, z = v.p[2] - Math.cos(h) * d, y0 = v.p[1] + 1, y1 = w.height(x, z) + 0.9; let room = Math.abs(Math.atan((y1 - y0) / d)) < 0.15 ? 9 : -9; const n = [0, 0, 0]; w.normal(x, z, n); if (n[1] < 0.95) room = -9;
+      for (let t = 0.2; t < 0.93; t += 0.04) room = Math.min(room, y0 + (y1 - y0) * t - w.height(v.p[0] + (x - v.p[0]) * t, v.p[2] + (z - v.p[2]) * t)); if (!best || room > best[3]) best = [x, z, h, room]; } return best; });
+  await B.evaluate(([x, z, h]) => window.__rh.game.veh.place(x, z, h + 1.5), at); await B.waitForTimeout(1200);
+  await A.evaluate(() => { const g = window.__rh.game, o = [...g.remotes.values()].filter(Boolean)[0]; g.cannon.look = () => [...o.veh.p, o.veh]; });
+  await A.waitForTimeout(2500);
+  const yaw = await A.evaluate(() => window.__rh.game.veh.gun.yaw), yb = await B.evaluate(() => [...window.__rh.game.remotes.values()].filter(Boolean)[0].veh.gun.yaw);
+  check(Math.abs(yaw) > 0.35 && Math.abs(yaw - yb) < 0.08, "the turret turns on both screens", yaw.toFixed(2) + " and " + yb.toFixed(2) + " rad");
+  await B.evaluate(() => { const g = window.__rh.game, v = g.veh, p0 = [...v.p], t = g.tick.bind(g); window.__far = 0; window.__blast = 0; const l = g.cannon._land.bind(g.cannon); g.cannon._land = (s, e) => { window.__blast++; window.__at = [...e.p.map((q, i) => q - v.p[i]), !!e.veh]; l(s, e); }; g.tick = dt => { t(dt); window.__far = Math.max(window.__far, Math.hypot(v.p[0] - p0[0], v.p[1] - p0[1], v.p[2] - p0[2])); }; });
+  await A.evaluate(() => window.__rh.game.cannon.press());
+  const hit = await wait(B, () => window.__far > 1.5, null, 15000), far = await B.evaluate(() => [window.__far, window.__blast]);
+  check(hit && far[1] === 1, "the shell lands on the friend's screen, once, and throws their Jeep", far[0].toFixed(1) + " m, " + far[1] + " blast, " + JSON.stringify(await B.evaluate(() => window.__at)));
+  check(await A.evaluate(() => Math.abs(window.__rh.game.veh.gun.n) === 1), "one round fired");
+  if (shot) { await B.waitForTimeout(500); await B.screenshot({ path: shot }); }
+  // and backwards: the friend changes nothing for the tank, whose tracks run on the friend's screen as it drives
+  const r0 = await B.evaluate(() => [...window.__rh.game.remotes.values()].filter(Boolean)[0].veh.tracks.run[0]); await A.evaluate(() => { window.__rh.hooks = { input: () => ({ drive: 0.4, brake: 0, steer: 0, reverse: false, handbrake: false }) }; });
+  check(await wait(B, r => Math.abs([...window.__rh.game.remotes.values()].filter(Boolean)[0].veh.tracks.run[0] - r) > 1, r0, 20000), "the tracks run on the friend's screen");
+} catch (e) { check(false, "stopped: " + e.message.split("\n")[0]); }
+check(!errs.length, "no page errors", errs.join("\n"));
+await b.close(); io.close(); hs.close(); web.close(); console.log(fails.length ? fails.length + " failed" : "Tank online check passed."); process.exit(fails.length ? 1 : 0);

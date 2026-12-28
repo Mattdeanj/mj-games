@@ -4844,3 +4844,26 @@ not happen here on either.
 
 Not checked: a real iPhone or iPad. How it runs, how bright the plates look on a phone screen at night and whether the
 smallest lettering reads outdoors have only been seen in headless Chrome.
+
+## The tank (`js/tracks.js`, `js/tank-model.js`, `js/cannon.js`; owner, 2026-12-28: "I'd like a tank ... like an American Army tank", "the cannon has to fire. That'd be really dramatic, too")
+The M1A2 Abrams, `m1-abrams`, under More. A rig with a `tracks` row in `js/rigs.js` is a tracked vehicle, and one with `cannon` has a gun.
+
+- **Driving.** `Vehicle` hands every step to `Tracks.sub`: seven sprung rollers a side, the track laid round them, and a patch of
+  ground under each that slides forwards and sideways. Steering makes one track slower than the other, or run backwards when it stands: it turns on the
+  spot. No wheel code runs for it, and no wheeled rig runs any of this: their obstacle runs came out the same to the letter before and after.
+  Against the real one: 0 to 20 mph in 5.8 s (7.2), 42 mph governed, 60% grade, 9 ft ditch, 42 in step (checked at 40).
+- **What it cannot have.** `fitsRig(rig, id)` says which cards and mods go on; `NOT_ON_TRACKS` lists what does not (tires, lifts, lockers, boards, nitrous,
+  engine work). It has no shifter, traction control or launch key, and no rig controls panel (`.dash.bare`).
+- **The model.** `node tools/rig-hero/rigs/m1-abrams.mjs` builds `models/m1-abrams.glb` (nodes Body, Turret > Gun > Barrel, Roller, Idler, Sprocket,
+  Link). `buildTank` lays 78 links a side along the track's line every frame. The white stars are there because it was asked to read as an Army tank; no real
+  unit's markings are on it.
+- **The gun.** One `Cannon` a game, made by `game.guns()`. The turret turns to the middle of the view at the real 40 degrees a second, and leans to a rig close to it.
+  F, the round key, the controller's special button, or the horn key of Kid controls fire it; 4.5 s to load. The shell flies at 420 m/s, a quarter of the real speed, so it can be
+  seen. It leaves a crater and throws rigs within 11 m. Outside a derby it does no damage.
+- **For a game mode.** `game.guns().fire(veh, model, point)` fires any rig's gun, each with its own time to load; set `veh.gun.aim` and call
+  `train(veh, dt)` each step to turn it. Every rig thrown is reported to `game.strike({ kind: "shell", by, veh, direct, power, p, at, dir, speed })` if there is one.
+  `veh.tracks.thrown[0 or 1] = true` takes a track off: it then only turns.
+- **Online.** `js/remote.js` sends the turret, the count of rounds and where the last one goes. Each game flies the shell itself and throws only its own rig. Someone
+  on an older version sees no shots.
+- **Checks.** `tests/tank.mjs` (driving and the gun, no browser), `tests/tank-online.mjs` (two browsers), the `tank` scene of `tests/hud-overlap.mjs`, `tests/models.mjs`.
+- **Not done.** Trees stop it as they stop any rig. The test driver, which drives it like a car, gets through 6 of the 8 obstacles on Hell's Revenge; the two it does not are hot tubs.

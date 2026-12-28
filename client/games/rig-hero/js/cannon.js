@@ -46,12 +46,20 @@ export function inside(v, x, y, z, more = 0.1) {
   return Math.abs(X) < v.rig.w / 2 + more && Y > -v.cgH - more && Y < v.rig.roof - v.cgH + more && Z > v.noseZ - more && Z < v.tailZ + more ? [X, Y, Z] : null;
 }
 
+// A ball of fire, seen from anywhere: bright in the middle, lumpy, and gone before its edge.
+function fireball(seed) {
+  const N = 64, a = new Uint8Array(N * N * 4), lump = (t, q) => Math.sin(t * 3 + seed * 2 + q * 4) * 0.12 + Math.sin(t * 7 - seed + q * 9) * 0.08 + Math.sin(t * 13 + seed * 5) * 0.04;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = (i + 0.5) / N * 2 - 1, y = (j + 0.5) / N * 2 - 1, q = Math.hypot(x, y), e = clamp(1 - q / (0.8 + lump(Math.atan2(y, x), q)), 0, 1), v = 255 * e * e * (3 - 2 * e), k = (j * N + i) * 4; a[k] = v; a[k + 1] = v * (0.55 + 0.45 * e); a[k + 2] = v * (0.25 + 0.75 * e * e); a[k + 3] = 255; }
+  const t = new THREE.DataTexture(a, N, N); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
+}
+
 export class Cannon {
   constructor(game) {
     this.g = game; this.shells = []; this.craters = []; this.rings = []; this.told = 0; this.v = new THREE.Vector3(); this.crack = 0;
     const mat = o => new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false, ...o });
-    this.geo = { shell: new THREE.CylinderGeometry(0.05, 0.05, 0.5, 8).rotateX(Math.PI / 2), trail: new THREE.CylinderGeometry(0.09, 0.012, 1, 6, 1, true).rotateX(-Math.PI / 2).translate(0, 0, 0.5), fire: new THREE.ConeGeometry(0.75, 4.2, 12, 1, true).rotateX(Math.PI / 2).translate(0, 0, -2.1), star: new THREE.ConeGeometry(0.3, 1.7, 8, 1, true).rotateX(Math.PI / 2).translate(0, 0, -0.85), ring: new THREE.RingGeometry(0.72, 1, 40).rotateX(-Math.PI / 2) };
-    this.mat = { shell: new THREE.MeshBasicMaterial({ color: 0xffe7b0, fog: false }), trail: mat({ color: 0xff8a2a, opacity: 0.75 }), fire: mat({ color: 0xffa040, opacity: 0.85 }), core: mat({ color: 0xfff3cf, opacity: 0.95 }), ring: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.3, depthWrite: false }) };
+    this.geo = { shell: new THREE.CylinderGeometry(0.05, 0.05, 0.5, 8).rotateX(Math.PI / 2), trail: new THREE.CylinderGeometry(0.09, 0.012, 1, 6, 1, true).rotateX(-Math.PI / 2).translate(0, 0, 0.5), ring: new THREE.RingGeometry(0.72, 1, 40).rotateX(-Math.PI / 2) };
+    this.mat = { shell: new THREE.MeshBasicMaterial({ color: 0xffe7b0, fog: false }), trail: mat({ color: 0xff8a2a, opacity: 0.75 }), ring: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.3, depthWrite: false }) };
+    this.fires = [0, 1, 2].map(fireball);      // three soft, lumpy balls of fire, the same for every shot
     this.scorch = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, roughness: 1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
     this.flashes = []; this.light = game.settings.quality !== "high" || !game.rig.cannon ? null : new THREE.PointLight(0xffb060, 0, 60, 1.6); if (this.light) game.scene.add(this.light);
     if (this.mine) this._ui();
@@ -125,14 +133,21 @@ export class Cannon {
     if (veh === this.g.veh) { const g = this.g; g.feel.tap(1, true); if (g.input.pads) g.input.pads.pulse(1, 320); }
   }
   _flash(veh, o, d) {
-    const g = this.g, P = g.parts, sc = this.scale(), f = new THREE.Group(); f.position.set(o[0], o[1], o[2]); f.lookAt(o[0] - d[0], o[1] - d[1], o[2] - d[2]);
-    const cone = new THREE.Mesh(this.geo.fire, this.mat.fire), core = new THREE.Mesh(this.geo.fire, this.mat.core); core.scale.set(0.45, 0.45, 0.62); f.add(cone, core); for (let i = 0; i < 4; i++) { const s = new THREE.Mesh(this.geo.star, this.mat.fire); s.rotation.set(Math.sin(i * Math.PI / 2 + 0.78) * 1.25, Math.cos(i * Math.PI / 2 + 0.78) * 1.25, 0); f.add(s); }
-    f.rotateZ(R() * 6); g.scene.add(f); this.flashes.push({ m: f, t: 0.09, T: 0.09 }); if (this.light) { this.light.position.set(o[0], o[1], o[2]); this.light.intensity = 900; }
+    const g = this.g, P = g.parts, sc = this.scale();
+    // the fireball: white hot at the barrel, a yellow heart ahead of it, and orange lobes thrown out to its sides and forward
+    const L = [[0.5, 0, 0, 1.5, 0xfff4d8], [1.7, 0, 0, 2.6, 0xffd98a], [3.2, 0, 0, 3.4, 0xff9a3a], [5, 0, 0, 2.6, 0xff7a22], [6.8, 0, 0, 1.7, 0xf05a14]]; for (let i = 0; i < 6; i++) { const a = i * 1.047 + R() * 0.7; L.push([1.2 + R() * 2.2, Math.cos(a) * (0.9 + R() * 0.7), Math.sin(a) * (0.9 + R() * 0.7), 1.5 + R() * 1.1, 0xff8428]); }
+    const n = Math.hypot(d[0], d[2]) || 1, rx = -d[2] / n, rz = d[0] / n; this._fire(L.map(([f, x, y, r, c]) => [o[0] + d[0] * f + rx * x, o[1] + d[1] * f + y, o[2] + d[2] * f + rz * x, r, c]), 0.13, 0.7, 1.25);
+    if (this.light) { this.light.position.set(o[0], o[1], o[2]); this.light.intensity = 420; }
     // the smoke that follows the shell out, and the dust the blast lifts off the ground all round the front of the tank
     for (let i = 0; i < 34 * sc; i++) { const q = R(), s = 5 + 30 * q, a = (R() - 0.5) * 2.4, b = (R() - 0.5) * 2.4, c = 0.62 + R() * 0.25; P.emit(o[0] + d[0] * q * 2, o[1] + d[1] * q * 2, o[2] + d[2] * q * 2, d[0] * s + a * 1.6, d[1] * s + b, d[2] * s + (R() - 0.5) * 3.8, c, c * 0.97, c * 0.92, 0.6, 0.5 + R() * 0.7, 1.1 + R() * 1.3, -0.35, 2.6); }
     const w = g.world, gy = w.height(o[0], o[2]), sd = SURFACES[w.surface(o[0], o[2])] || {}, wet = w.waterDepth(o[0], o[2], gy) > 0.1;
     if (o[1] - gy < 5) for (let i = 0; i < 46 * sc; i++) { const a = R() * 6.283, s = 6 + R() * 9, x = o[0] + Math.cos(a) * 1.2, z = o[2] + Math.sin(a) * 1.2, k = 0.9 + R() * 0.25; P.emit(x, w.height(x, z) + 0.15, z, Math.cos(a) * s, 0.5 + R() * 1.6, Math.sin(a) * s, (wet ? 0.8 : 0.62) * k, (wet ? 0.86 : 0.54) * k, (wet ? 0.9 : 0.43) * k, 0.5 + 0.3 * (sd.dust || 0.4), 0.7 + R() * 0.8, 1.2 + R() * 1.2, -0.15, 2.4); }
     this._bang(o, 1);
+  }
+  // Balls of fire that swell from `k0` to `k1` of their size and burn out in T seconds. list: [x, y, z, radius, colour]
+  _fire(list, T, k0, k1) {
+    const m = new THREE.Group(); for (const [x, y, z, r, c] of list) { const q = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.fires[R() * 3 | 0], color: c, rotation: R() * 6.283, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); q.position.set(x, y, z); q.userData.r = r * 2; q.renderOrder = 9; q.scale.setScalar(r * 2 * k0); m.add(q); }
+    this.g.scene.add(m); this.flashes.push({ m, t: T, T, k0, k1 });
   }
   // fewer puffs on Low, and for who asked for less movement
   scale() { return this.g.settings.quality === "low" ? 0.45 : 1; }
@@ -148,7 +163,8 @@ export class Cannon {
       // earth: a fountain of it, and clods that come down again
       if (low) { for (let i = 0; i < 46 * sc; i++) { const a = R() * 6.283, q = 1 + R() * 4; P.emit(x, y + 0.2, z, Math.cos(a) * q, 8 + R() * 12, Math.sin(a) * q, 0.5, 0.4, 0.29, 0.8, 0.5 + R() * 0.8, 1.4 + R() * 0.9, 9, 1.3); } }
       for (let i = 0; i < 60 * sc; i++) { const a = R() * 6.283, q = 4 + R() * 11; P.emit(x, y + 0.2, z, Math.cos(a) * q, 5 + R() * 11, Math.sin(a) * q, 0.3, 0.23, 0.16, 1, 0.06 + R() * 0.065, 1.8, 9.8, 0); }
-      const c = this.v.copy(g.camera.position), far = Math.hypot(c.x - x, c.y - y, c.z - z); if (this.light && far < 260) { this.light.position.set(x, y + 1.5, z); this.light.intensity = 1600; }
+      const c = this.v.copy(g.camera.position), far = Math.hypot(c.x - x, c.y - y, c.z - z); if (this.light && far < 260) { this.light.position.set(x, y + 1.5, z); this.light.intensity = 900; }
+      const B = [[x, y + 1, z, 4.6, 0xffb050], [x, y + 1.2, z, 2.6, 0xfff0c8]]; for (let i = 0; i < 7; i++) { const a = i * 0.9 + R(), q = 1.4 + R() * 1.6; B.push([x + Math.cos(a) * q, y + 0.8 + R() * 2.6, z + Math.sin(a) * q, 1.8 + R() * 1.6, 0xff7a22]); } this._fire(B, 0.34, 0.45, 1.25);
       const ring = new THREE.Mesh(this.geo.ring, this.mat.ring.clone()); ring.position.set(x, y + 0.35, z); g.scene.add(ring); this.rings.push({ m: ring, t: 0 });
       if (low && !(w.meta.arena)) this._crater(x, z, soft);
     }
@@ -201,7 +217,7 @@ export class Cannon {
       if (e) { this.shells.splice(i, 1); this._land(s, e); continue; }
       s.m.position.set(s.p[0], s.p[1], s.p[2]); s.m.lookAt(s.p[0] - s.v[0], s.p[1] - s.v[1], s.p[2] - s.v[2]); s.tail.scale.z = Math.min(16, s.far); s.tail.scale.x = s.tail.scale.y = 1.4;
     }
-    for (let i = this.flashes.length - 1; i >= 0; i--) { const f = this.flashes[i]; f.t -= dt; if (f.t <= 0) { g.scene.remove(f.m); this.flashes.splice(i, 1); } else { const k = f.t / f.T; f.m.scale.set(0.7 + (1 - k) * 0.7, 0.7 + (1 - k) * 0.7, 0.6 + k * 0.6); } }
+    for (let i = this.flashes.length - 1; i >= 0; i--) { const f = this.flashes[i]; f.t -= dt; if (f.t <= 0) { g.scene.remove(f.m); for (const q of f.m.children) q.material.dispose(); this.flashes.splice(i, 1); } else { const k = f.t / f.T, u = 1 - k; for (const q of f.m.children) { q.scale.setScalar(q.userData.r * (f.k0 + (f.k1 - f.k0) * Math.sqrt(u))); q.material.opacity = Math.min(1, k * 1.6); } } }
     for (let i = this.rings.length - 1; i >= 0; i--) { const q = this.rings[i]; q.t += dt; const k = q.t / 0.45; if (k >= 1) { g.scene.remove(q.m); q.m.material.dispose(); this.rings.splice(i, 1); } else { q.m.scale.setScalar(1 + k * 13); q.m.material.opacity = 0.3 * (1 - k); } }
     if (this.light && this.light.intensity) { this.light.intensity *= Math.exp(-dt * 16); if (this.light.intensity < 1) this.light.intensity = 0; }
   }
@@ -216,5 +232,5 @@ export class Cannon {
   }
   // Put down somewhere else, or a new rig: nothing in the air, the gun straight ahead.
   clear() { for (const s of this.shells) this.g.scene.remove(s.m); this.shells.length = 0; }
-  dispose() { this.clear(); for (const m of this.craters) { this.g.scene.remove(m); m.geometry.dispose(); } for (const k in this.geo) this.geo[k].dispose(); for (const k in this.mat) this.mat[k].dispose(); this.scorch.dispose(); if (this.key) { this.key.remove(); this.want.remove(); this.lay.remove(); } }
+  dispose() { this.clear(); for (const m of this.craters) { this.g.scene.remove(m); m.geometry.dispose(); } for (const k in this.geo) this.geo[k].dispose(); for (const k in this.mat) this.mat[k].dispose(); this.scorch.dispose(); for (const t of this.fires) t.dispose(); if (this.key) { this.key.remove(); this.want.remove(); this.lay.remove(); } }
 }
