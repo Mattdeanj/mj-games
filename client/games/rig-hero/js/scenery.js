@@ -1,3 +1,4 @@
+import { marshal } from "./people-high.js";
 import { Signs, sign } from "./signs.js";
 // Everything in the world that isn't ground or rig: sky and light, trees, water, trail markers, dust and spray.
 import * as THREE from "../vendor/three.module.min.js";
@@ -1743,6 +1744,11 @@ const SPOT_SIGN = { come: ["COME AHEAD", "#d8c9a3"], left: ["◀ DRIVER LEFT", "
 export class Spotter {
   constructor(scene, world) {
     this.scene = scene; this.world = world; const g = this.g = new THREE.Group(); g.visible = false; scene.add(g);
+    this.high = NATURAL.value === 1 && world.meta.id !== "k30";
+    if (this.high) {
+      this.calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      this.arms = marshal(g);
+    } else {
     const mat = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85 });
     const part = (geo, c, x, y, z, to = g) => { const m = new THREE.Mesh(geo, mat(c)); m.position.set(x, y, z); m.castShadow = true; to.add(m); return m; };
     part(new THREE.CylinderGeometry(0.09, 0.08, 0.86, 7), "#3c4a5c", -0.11, 0.43, 0); part(new THREE.CylinderGeometry(0.09, 0.08, 0.86, 7), "#3c4a5c", 0.11, 0.43, 0);
@@ -1753,6 +1759,7 @@ export class Spotter {
     // arms hang from the shoulders; each is a group so a signal is just two rotations
     this.arms = [-1, 1].map(sd => { const a = new THREE.Group(); a.position.set(sd * 0.25, 1.42, 0); g.add(a);
       part(new THREE.CylinderGeometry(0.055, 0.05, 0.6, 6), "#e8782a", 0, -0.3, 0, a); part(new THREE.SphereGeometry(0.065, 7, 6), "#c99b76", 0, -0.63, 0, a); return a; });
+    }
     this.tex = {}; for (const k in SPOT_SIGN) this.tex[k] = banner(SPOT_SIGN[k][0], "", SPOT_SIGN[k][1], 64);
     this.sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex.come, depthTest: false, transparent: true })); this.sign.scale.set(3.0, 0.75, 1); this.sign.position.set(0, 2.5, 0); g.scale.setScalar(1.12); this.sign.renderOrder = 5; g.add(this.sign);
     this.ps = null; this.t = 0; this.sig = "";
@@ -1773,7 +1780,7 @@ export class Spotter {
     const lat = (t[0] - o.x) * -o.hz + (t[2] - o.z) * o.hx, sp = Math.abs(veh.fwdSpeed);
     let sig = s > ob.s1 + 1 ? "good" : veh.upY < 0.82 ? "stop" : sp > 4.5 && s > ob.s0 - 8 ? "easy" : lat > 0.75 ? "left" : lat < -0.75 ? "right" : "come";
     if (sig !== this.sig) { this.sig = sig; this.sign.material.map = this.tex[sig]; this.sign.material.needsUpdate = true; }
-    const [L, R] = this.arms, wave = Math.sin(this.t * 7), set = (a, rx, rz) => { a.rotation.x = rx; a.rotation.z = rz; };
+    const [L, R] = this.arms, wave = this.calm ? 0 : Math.sin(this.t * 7), set = (a, rx, rz) => { a.rotation.x = rx; a.rotation.z = rz; };
     // the spotter faces the driver, so the driver's left is the spotter's right arm
     if (sig === "come") { set(L, -2.0 + wave * 0.45, 0.15); set(R, -2.0 + wave * 0.45, -0.15); }
     else if (sig === "left") { set(R, 0, 1.5 + wave * 0.12); set(L, -1.9 + wave * 0.4, 0.15); }
@@ -1783,7 +1790,14 @@ export class Spotter {
     else { set(L, 0, -2.4 + wave * 0.2); set(R, 0, 2.4 - wave * 0.2); }
     return sig;
   }
-  dispose() { this.scene.remove(this.g); }
+  dispose() {
+    if (this.high) {
+      this.g.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
+      this.g.children[0].material.dispose(); this.sign.material.dispose();
+      for (const t of Object.values(this.tex)) t.dispose();
+    }
+    this.scene.remove(this.g);
+  }
 }
 
 // The survey drone: a small quadcopter that lifts off the rig and flies the next obstacle.

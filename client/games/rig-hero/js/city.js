@@ -1,3 +1,4 @@
+import { Pedestrians } from "./people-high.js";
 import { Streets } from "./buildings-high.js";
 import { streetSigns } from "./signs.js";
 // A city to drive round: its buildings, kerbs and pavements, street markings, trees, lamps, traffic lights and tram
@@ -194,7 +195,7 @@ export class City {
     world.walkY = (x, z) => this.walkY(x, z);
     if (this.high) this.detail = new Streets(this, sky);
     this._buildings(); this._walls(); this._walks(); this._water(); this._paint(); this._trees(); this._stones(); this._cars(); this._posts(); this._gate(); this._ships(); this._guide();
-    this.detail?.furnish(Line);
+    if (this.detail) { this.detail.furnish(Line); this.people = new Pedestrians(this); }
     streetSigns(this, Line);
     if (data.traffic) this.traffic = new Traffic(this, Line, ...this.carKit);
   }
@@ -796,6 +797,7 @@ export class City {
   step(game, dt) {
     const v = game.veh, w = this.world;
     this.detail?.update(v.p[0], v.p[2]);
+    this.people?.update(dt, v.p);
     if (!this.map && game.hud) this.map = new CityMap(game, this);      // the Map key, once the rig controls exist
     if (this.data.line && game.markers && game.markers.lineMat.visible) game.markers.lineMat.visible = false;      // the brick line and its arrows mark the way here
     if (this.groves) { this.time.value += dt; const px = v.p[0], pz = v.p[2];
@@ -814,6 +816,7 @@ export class City {
   }
 
   dispose() { this.gone = true;
+    this.people?.dispose();
     this.detail?.dispose();
     if (this.map) this.map.dispose();
     this.group.traverse(o => { if (o.geometry) o.geometry.dispose(); });
