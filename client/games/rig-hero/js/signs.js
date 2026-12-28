@@ -93,7 +93,7 @@ function print(c, relief, t, kit) {
     if(plank||k==="land"||k==="arch"||k==="endArch"){
       // Oxidised water below the washers, with a faded outer ring.
       for(const sd of [-1,1]){
-        const x=w*(.5+sd*(plank?.455:k==="land"?.445:.38));
+        const x=w*(.5+sd*(plank?.455:k==="land"?.445:.455));
         const y=h*.5, radius=w*(plank?.01:k==="land"?.012:.008);
         const stain=c.createRadialGradient(x,y,radius*.6,x,y,radius*2.1);
         stain.addColorStop(0,"#70290488");stain.addColorStop(1,"#55200700");
@@ -106,13 +106,13 @@ function print(c, relief, t, kit) {
     c.fillStyle="#fff7df88"; c.fillRect(0,3,w,1.5);
   }
   if(k==="steel") {
-    for(let i=0;i<4000;i++){c.fillStyle=i%2?"#59616c38":"#fff6";c.fillRect(r()*w,r()*h,2+r()*6,2);}
+    for(let i=0;i<4000;i++){c.fillStyle=i%2?"#59616c14":"#ffffff1c";c.fillRect(r()*w,r()*h,2+r()*6,2);}
   }
   if(k==="end") for(let j=1;j<32;j++){c.strokeStyle="#35150466"; c.beginPath(); c.ellipse(w*.52,h*.61,j*w/38,j*h/40,.2,0,7); c.stroke();}
   if(vinyl) {
     for(let i=0;i<22;i++) {
       const x=w*r(), g=c.createLinearGradient(x,0,x+h*.28,h*.08);
-      g.addColorStop(0,"#0000");g.addColorStop(.39,"#0002");g.addColorStop(.56,"#fff2");g.addColorStop(1,"#fff0");
+      g.addColorStop(0,"#0000");g.addColorStop(.39,"#00000018");g.addColorStop(.56,"#ffffff14");g.addColorStop(1,"#fff0");
       c.fillStyle=g;c.fillRect(0,0,w,h);
     }
     if(t.check) {
@@ -180,9 +180,9 @@ function print(c, relief, t, kit) {
     }
   }
   if(k==="parking"){ /* drawn above */ }else if(k==="rating"){
-    const d=h*.37;
-    for(let i=0;i<5;i++){
-      const x=w/2+(i-2)*d*2.65;
+    const d=h*.37, count=Math.max(5,rating);      // the Playground goes past the trail scale: up to 7
+    for(let i=0;i<count;i++){
+      const x=w/2+(i-(count-1)/2)*d*2.65;
       c.beginPath();c.moveTo(x,h/2-d);c.lineTo(x+d,h/2);c.lineTo(x,h/2+d);c.lineTo(x-d,h/2);c.closePath();
       c.strokeStyle=c.fillStyle=rating>=4?"#ffac47":cream;c.lineWidth=d*.18;i<rating?c.fill():c.stroke();
     }
@@ -395,8 +395,8 @@ function buildSign(kit,cell,a,far){
       if(!low)for(const sd of [-1,1]){
         bar(sd*span,top-.23,.035,.29,.5,.042,iron);
         bolt(sd*span,top-.14,.056,.069);
-        bar(sd*w*.38,h/2+.05,.03,.13,.62,.05,iron);
-        bolt(sd*w*.38,h/2+.25,.055,.044);
+        bar(sd*w*.455,h/2+.05,.03,.13,.62,.05,iron);
+        bolt(sd*w*.455,h/2+.25,.055,.044);
         box(sd*(span-.64),top-.77,-.38,.22,1.78,.22,wood,kit.grain,sd*.79);
       }
     }else{
@@ -410,7 +410,7 @@ function buildSign(kit,cell,a,far){
       }
     }
   }
-  if(arch&&a.mounted&&!low)for(const side of [-1,1])bar(side*w*.38,h/2,-.01,.13,.55,.06,iron);
+  if(arch&&a.mounted&&!low)for(const side of [-1,1])bar(side*w*.455,h/2,-.01,.13,.55,.06,iron);
   if(banner){
     const Z=a.offset??.17;
     for(const side of [1,-1]){
@@ -419,8 +419,11 @@ function buildSign(kit,cell,a,far){
         const u=p.getX(i)/w,v=p.getY(i)/h;
         p.setXYZ(i,p.getX(i),p.getY(i)+.085*4*u*u,Z+side*.006+.017*Math.sin(34*u+v)*Math.cos(8*u-v));
       }
-      if(side<0)g.index.array.reverse();
-      put(g,side>0||a.check&&!a.text?tiles[0]:kit.steel,side>0||!a.text?"white":"#ccc5b7");
+      if(side<0){      // printed on both sides, as a banner over a road is: it reads the right way round coming back
+        g.index.array.reverse();
+        const uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setX(i,1-uv.getX(i));
+      }
+      put(g,tiles[0],"white");
     }
     if(!low)for(let i=0;i<=12;i++){
       const X=w*(.97*i/12-.485),Y=h*.435+.34*(X/w)**2;
@@ -455,7 +458,7 @@ function buildSign(kit,cell,a,far){
     for(const sd of [-1,1])bolt(0,sd*h*.399,Z+D,.016);
   }else{
     for(const sd of [-1,1]){
-      const bx=sd*w*(arch?.38:k==="land"?.445:.455);
+      const bx=sd*w*(arch?.455:k==="land"?.445:.455);
       if(split||arch||k==="land")box(bx,0,Z-.035,.09,h*.96,.07);
       bolt(bx,Y,Z+D,arch?.071:.034);
       if(split)bolt(bx,-h*.36,Z+D*.94,.029);
@@ -466,6 +469,7 @@ function buildSign(kit,cell,a,far){
     }
   }
   if(kit.snow)box(0,h/2+.026,Z+D*.5,w*.98,.062,D+.06,"#ffffff",kit.steel);
+  if(kit.snow&&arch&&!a.mounted)box(0,top+.036,zPost,span*2+.84,.07,.44,"#ffffff",kit.steel);
 }
 
 export function sign(world,kind,x,y,z,yaw,w,h,text,options={}) {
@@ -542,7 +546,8 @@ export class Signs {
 }
 
 // Look for the sharpest reversals over 50 m, suppressing neighbouring samples
-// of the same corner. Test against both legs of the hairpin before planting.
+// of the same corner. Test against both legs of the hairpin before planting. Which way it goes comes from where
+// the far leg lies: the two headings alone cross to nothing on a true 180 and flip past it.
 function bends(world) {
   const {id,paved} = world.meta;
   if (id !== "k6" && id !== "k7") return;
@@ -550,20 +555,24 @@ function bends(world) {
   for (let s=60; s<world.length-40; s+=4) {
     const a = world.pathAt(s-25,{}), b = world.pathAt(s+25,{});
     const dot = a.hx*b.hx+a.hz*b.hz;
-    if (dot < -.48) turns.push({s,dot,turn:Math.sign(a.hx*b.hz-a.hz*b.hx)});
+    if (dot < -.48) turns.push({s,dot,turn:Math.sign(a.hx*(b.z-a.z)-a.hz*(b.x-a.x))||1});
   }
   function place(s,side,kind,turn,w,h) {
-    const o=world.pathAt(s,{}), d=side*(paved.width/2+1.65);
-    const x=o.x-o.hz*d, z=o.z+o.hx*d;
+    const o=world.pathAt(s,{}), d=side*(paved.width/2+1.65), road=world.height(o.x,o.z);
+    const x=o.x-o.hz*d, z=o.z+o.hx*d, ground=world.height(x,z);
+    // Not on a leg of the bend, not down a retaining wall, not up in the bank.
+    if(ground<road-3.2||ground>road+2) return false;
     for(let i=0;i<world.px.length;i++) {
-      if ((world.px[i]-x)**2+(world.pz[i]-z)**2 < (paved.width/2+1.2)**2) return;
+      if ((world.px[i]-x)**2+(world.pz[i]-z)**2 < (paved.width/2+1.2)**2) return false;
     }
-    sign(world,kind,x,world.height(x,z)+1.86,z,Math.atan2(-o.hx,-o.hz),w,h,"",{turn,local:true});
+    // Hung from the road's level, so a parapet beside a drop does not hide it.
+    sign(world,kind,x,Math.max(ground,road)+1.86,z,Math.atan2(-o.hx,-o.hz),w,h,"",{turn,local:true});
+    return true;
   }
   for(const {s,turn} of turns.sort((a,b)=>a.dot-b.dot)) {
     if(used.some(v=>Math.abs(s-v)<180)) continue;
     used.push(s);
-    place(s-46,1,eu?"triangle":"bend",turn,1.02,eu?.9:1.02);
+    for(const [back,side] of [[46,1],[46,-1],[58,1],[58,-1],[36,1],[36,-1]]) if(place(s-back,side,eu?"triangle":"bend",turn,1.02,eu?.9:1.02)) break;
     if(eu) place(s-6,-turn,"chevron",turn,.86,.72);
     if(used.length===6) break;
   }
@@ -617,6 +626,10 @@ function symbol(c,k,w,h,turn) {
     c.scale(turn,1);c.fillStyle=dark;c.textAlign="center";c.font="bold .52px sans-serif";
     c.fillText("P",0,.18);c.strokeStyle=red;c.lineWidth=.067;
     c.beginPath();c.arc(0,0,.37,0,7);c.moveTo(-.27,-.26);c.lineTo(.27,.26);c.stroke();
+  }
+  if(k==="bend"){
+    c.beginPath();for(const [x,y] of [[0,-.455],[.455,0],[0,.455],[-.455,0]])c.lineTo(x,y);
+    c.closePath();c.strokeStyle=dark;c.lineWidth=.022;c.stroke();
   }
   if(k==="triangle"||k==="bend"){
     if(k==="triangle"){c.translate(0,.16);c.scale(.61,.71);}

@@ -129,7 +129,7 @@ class Buf {
 export class RaceDay {
   constructor(scene, world, quality) {
     this.world = world; this.low = quality === "low"; const P = this.P = world.meta.paved, D = this.D = P.raceday;
-    this.group = new THREE.Group(); scene.add(this.group); this.sites = []; this.t = 0; this.geos = []; this.texs = [];
+    this.group = new THREE.Group(); scene.add(this.group); this.sites = []; this.t = 0; this.geos = []; this.texs = []; this.banners = [];
     const T = (...a) => { const t = tex(...a); this.texs.push(t); return t; };
     // --- pictures
     const people = T(192 * PEOPLE, 384, (x, R) => { const kinds = ["stand", "stand", "cheer", "wave", "photo", "stand", "cheer", "stand", "wave", "stand", "photo", "sit", "sit", "yellow", "green", "chequer"]; kinds.forEach((k, i) => person(x, i * 96, R, k)); }, { seed: 91 });
@@ -227,7 +227,7 @@ export class RaceDay {
   _line(s, draw) {
     const o = this.world.pathAt(s, {}), t = tex(256, 32, draw); this.texs.push(t);
     const m = new THREE.Mesh(new THREE.PlaneGeometry(this.hw * 2, 0.9).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: t, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -7 }));
-    m.position.set(o.x, this._roadY(s) + 0.085, o.z); m.rotation.y = Math.atan2(o.hx, o.hz); m.receiveShadow = true; this.group.add(m); this.geos.push(m.geometry); (this.banners || (this.banners = [])).push(m.material);
+    m.position.set(o.x, this._roadY(s) + 0.085, o.z); m.rotation.y = Math.atan2(o.hx, o.hz); m.receiveShadow = true; this.group.add(m); this.geos.push(m.geometry); this.banners.push(m.material);
   }
 
   // --- the start: arch, painted line, timing beams, the starter, and the big screen beside the pits

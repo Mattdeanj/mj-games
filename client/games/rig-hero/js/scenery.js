@@ -1454,6 +1454,7 @@ export class Markers {
       const d = 4.6 * mk.side, x = o.x - o.hz * d, z = o.z + o.hx * d, y = world.height(x, z), ft = Math.round(mk.off * 3.281 / 10) * 10;
       sign(world, "land", x, y + 1.95, z, Math.atan2(-o.hx, -o.hz), 2.8, .7, mk.name, { distance: ft + " FT", dir: mk.off < 12 ? 0 : mk.side });
     }
+    this.trailSigns = this.signs.items.slice();
     // painted dashes on rock, as on the slickrock trails; small cairns elsewhere
     this.dashGeo = new THREE.PlaneGeometry(0.16, 1.0).rotateX(-Math.PI / 2);
     this.dashMat = new THREE.MeshBasicMaterial({ color: "#efe9da", polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, fog: true });
@@ -1518,6 +1519,8 @@ export class Markers {
       this.line.geometry.attributes.position.needsUpdate = true;
     }
   }
+  // Places that are not a trail (the Playground, the arena, the drag strip) have no use for its arches, signs and line.
+  hide() { this.group.visible = false; const own = this.signs; own.items = own.items.filter(a => !this.trailSigns.includes(a)); own.dirty = true; }
   dispose() {
     this.signs.dispose();
     this.group.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); if (o.isInstancedMesh) o.dispose(); });

@@ -64,7 +64,7 @@ export class Playground {
     this.armed = null; this.away = new Set(); this.lapOn = false; this.lapT = 0; this.prevS = g.s; this.tip = 9;
     const save = g.app.save || {}; this.best = (save.playLap || {})[g.rig.id] || 0;
     if (g.app.logStart) g.app.logStart(g.trailId, this.spots.filter(s => s.ex != null).map(s => s.name));
-    if (g.markers && g.markers.group && !P.town) g.markers.group.visible = false;       // no trail to mark (a town has a way through it, and keeps the orange line)
+    if (g.markers && !P.town) g.markers.hide();       // no trail to mark (a town has a way through it, and keeps the orange line)
     this.matKit = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.05 }); this.mats.push(this.matKit);
     this.bests = ((save.playBest || {})[g.rig.id]) || {}; this.cur = {};
     this._road(); this._signs(); this._camp(); this._backbone(); this._stand(); this._dock(); this._balloons(); this._peaks(); this._structs(); this._extras();
