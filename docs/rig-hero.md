@@ -153,8 +153,9 @@ A switch in Settings, off by default. Off, `g.kid` is null and nothing of it run
   cars. Held, it plans with more of the grip (`QUICK`) than the cruise does (`LEVEL`). Above 20 mph a full turn asks for less
   lock. Near an edge with Go held it eases off, it does not drop to a walk. With no trail it looks as far ahead as it needs to
   stop (`_clear`, 240 m at most) and slows for crests and dips. A brake (keyboard) stops the rig and never backs it up.
-- **Straights.** Rounded path points make a dead straight road read as a bend good for 80 mph. `RaceDriver` with `far: true`
-  (Kid controls only) reads a gentle bend over 40 m, not 8, and looks 520 m ahead. The race rivals still have the old reading.
+- **Straights.** Rounded path points make a dead straight road read as a bend good for 80 mph. `RaceDriver` reads a gentle bend
+  over 40 m, not 8, and looks 520 m ahead. The race rivals have this too (owner, 2026-12-28: "they shouldn't ease off at 80"): a GT3
+  RS on Hard tops 169 mph at Le Mans, not 103, and does 4.8 km in 2:07, not 2:28. Trail races take the same time as before.
 - **Steering.** The ground, pace and rig setup (low range, lockers, sway bar, tyre pressure) are read by the race rivals'
   `RaceDriver`. The child has the wheel inside the room there is either side of the line (`_room`: drops, banks, trees,
   walls, and ground that leans outward more than `LEAN` end it, 3 m at most). Near the edge the help takes over; hands off, it
@@ -374,7 +375,7 @@ phone-grip controllers in one "standard" layout, so buttons are named by positio
   limited rate (slower with speed) and centres faster than it turns.
 - **Buttons** (defaults in `ACTIONS`; any can be traded for another in the Controller sheet, saved in
   `settings.pad.map`): triggers gas and brake, lower face button handbrake, left bumper 4 Low on and
-  off, right bumper tire pressure (owner, 2026-12-27; in manual they change gear and those two are on the rig wheel), D-pad up and down the lockers, left sway bar, right terrain mode (trail control
+  off, right bumper tire pressure (owner, 2026-12-27; in manual they change gear and those two are on the rig wheel; on rigs with weapons the bumpers fire them, see "The tank"), D-pad up and down the lockers, left sway bar, right terrain mode (trail control
   is on the rig wheel, beside its pace), right face button nitrous
   or the rig's first gadget key, left face button winch (then the handbrake button hooks it 12 m ahead, or where the right stick has slid the view), upper face
   button camera, left stick click turn assist, right stick click look behind, Start pause.
@@ -5272,24 +5273,32 @@ The M1A2 Abrams, `m1-abrams`, under More. A rig with a `tracks` row in `js/rigs.
   Link). `buildTank` lays 78 links a side along the track's line every frame. The white stars are there because it was asked to read as an Army tank; no real
   unit's markings are on it.
 - **The gun.** One `Cannon` a game, made by `game.guns()`. The turret turns to the middle of the view at the real 40 degrees a second, and leans to a rig close to it.
-  F, the round Cannon key, the controller's special button, or the horn key of Kid controls fire it; 4.5 s to load. The shell flies at 420 m/s, a quarter of the real speed, so it can be
+  F, the round Cannon key, the controller's right bumper, or the horn key of Kid controls fire it; 4.5 s to load. The shell flies at 420 m/s, a quarter of the real speed, so it can be
   seen. It leaves a crater and throws rigs within 11 m. Outside a derby it does no damage.
 - **Weapons that are aimed** (owner, 2026-12-28: "You should be able to fire its machine gun too, have it aim the same way just a separate button. Have the tumbler and Aston have
   the same attack set up with the crosshairs and button controls"). `js/crosshair.js` is the driver's side for all of them: a round key per weapon in `.fires`, the ring
-  (what the view is on) and the cross (where a round goes). Whichever rig has one, it is `game.sight`. Tank: Cannon, Guns. Tumbler: Cannons, Rocket, Mine. Batpod: Cannons, Guns. DB5: Guns, Mine.
-  What does not shoot stays a gadget key: a panel, or one plain key when only one is left (Stealth, Grapple). Keyboard F, R, B. Controller: special, then R1 and L1 (`buttons()`: a
-  button the rig has no other use for, so with the manual shifter or 4 Low it falls back to the winch button, and what gets none is on the rig wheel; Nitrous moves off special).
-  - A gun fires for as long as its key is held; in a derby one press is one burst with the derby's waits. `Cannon.volley(veh, id)` fires one volley of a `STREAM` weapon,
+  (what the view is on) and the cross (where a round goes). Whichever rig has one, it is `game.sight`. Tank: Cannon, Guns. Tumbler: Rocket, Cannons. Batpod: Cannons, Guns. DB5: Mine, Guns.
+  Two at most, the heavier first (owner, the same day: "it'd be good to limit weapons to 2", "Let's drop the mines for the Batmobile"); the DB5's oil, smoke, slashers and seat are gadgets.
+  What does not shoot stays a gadget key: a panel, or one plain key when only one is left (Stealth, Grapple). Keyboard F (heavier), R. Controller: the
+  right bumper is the heavier weapon and the left the lighter (owner: "the lighter of the two weapons on the left bumper, the heavier of the two weapons on the right bumper"). Tire
+  pressure and 4 Low, which the bumpers do on other rigs, take a button this rig has no use for, else they are on the rig wheel (`Crosshair.buttons`). With manual shifting on the
+  bumpers still change gear: the heavier weapon is on the special button, the lighter on a spare one or the rig wheel. Nitrous stays on special.
+  - A gun fires for as long as its key is held and its magazine lasts (`js/mags.js`): the key shows rounds left out of the size, and it reloads only when it is empty, in a derby too, for
+    rivals too. The tank's machine gun has 250 (21 s), the DB5's miniguns 3,000 (22 s), the Batpod's .50s 400 (22 s), the Tumbler's and Batpod's cannons 100 (20 s). The sizes
+    of the cars' machine guns come from what such guns carry on vehicles: 400 for an M2 on a CROWS station (Wikipedia, "CROWS"), 3,000 for an M134 (Dillon Aero catalog); the tank's is the owner's (1,000 was "too many", "maybe more like 250"), and so are the cannons' 20 to 22 s; the
+    6 to 9 s to reload are mine. In a derby each round is worth `HELD` (half or so) of what it was when a burst was all you got. `Cannon.volley(veh, id)` fires one volley of a `STREAM` weapon,
     `trace` finds what a round meets (rig, building, water, ground), `coax(veh)` is the machine gun's muzzle. It pushes rigs a little; only a derby counts damage.
-  - A car's weapons turn 60 degrees either side of the nose, 15 down and 29 up (`swing`, `veh.sight`); past that the ring goes dashed and the cross stops at the edge. A rocket is thrown to
-    come down on the cross, and ahead of a moving rig. Rivals in a derby have no `veh.sight` and shoot straight ahead, as before.
+  - A car's weapons turn 60 degrees either side of the nose, 15 down and 29 up (`swing`, `veh.sight`); past that the ring goes dashed and the cross stops at the edge. A rocket goes straight
+    for the cross, ahead of a moving rig. Rivals in a derby have no `veh.sight` and shoot straight ahead, as before.
   - Online: numbers 38 to 40 of a report are which guns fire and where a car's weapons point. Check: `tests/aim.mjs`.
 - **For a game mode.** `game.guns().fire(veh, model, point)` fires any rig's gun, each with its own time to load; set `veh.gun.aim` and call
   `train(veh, dt)` each step to turn it. Every rig thrown is reported to `game.strike({ kind: "shell", by, veh, direct, power, p, at, dir, speed })` if there is one.
   `veh.tracks.thrown[0 or 1] = true` takes a track off: it then only turns.
 - **Other weapons** (owner, 2026-12-28: "The Batmobile with its rocket or whatever it has should have that same effect"). `Cannon.burst(p, { by, veh, at, dir, size })` is
-  the same blast for anything else. `Gadgets.blast` calls it: the Tumbler's rockets and mines and the DB5's mines at size 1, cannon rounds of the Tumbler and the Batpod at
-  `ROUND` (0.35), every other pair of them. It throws rigs but reports nothing to `game.strike`. Each one goes to friends online through `veh.blasts`; the rocket's flight does not, only where it goes off.
+  the same blast for anything else. `Gadgets.blast` calls it: the Tumbler's rockets and the DB5's mines at size 1, cannon rounds of the Tumbler and the Batpod at
+  `ROUND` (0.35), every one of them: they fire one barrel and then the other, five a second, and a round does 2.5 times what it did at 12.5 a second (owner: "Cannons should fire slower than the machine gun because they hit harder"). It throws rigs but reports nothing to `game.strike`. Each one goes to friends online through `veh.blasts`.
+  The rocket (`js/rocket.js`; owner: "actually animate or display the rocket, launching and blowing up") is thrown out, lights its motor and flies on a flame with a smoke trail, larger than life
+  so it can be seen; the firing number also counts launches (`LAUNCH`, 0 to 3 and round again), and friends' games fly one each time it changes until its blast is reported.
   Check: `tests/blasts.mjs`.
 - **Online.** `js/remote.js` sends the turret, the count of rounds and where the last one goes. Each game flies the shell itself and throws only its own rig. Someone
   on an older version sees no shots.

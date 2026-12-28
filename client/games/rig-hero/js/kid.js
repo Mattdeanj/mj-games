@@ -42,7 +42,7 @@ export class KidHelp {
   // trail to keep to (the Playground, the town, the arena) · opts.solid(x, z): is something standing there?
   constructor(world, veh, opts = {}) {
     this.w = opts.line ? opts.line.world : world; this.v = veh; this.free = !!opts.free; this.solid = opts.solid || null;
-    this.drv = this.free ? null : new RaceDriver(this.w, veh, LEVEL, { others: opts.others, room: opts.line && opts.line.room, far: true });
+    this.drv = this.free ? null : new RaceDriver(this.w, veh, LEVEL, { others: opts.others, room: opts.line && opts.line.room });
     this.st = 0; this.w8 = 1; this.inAir = false; this.land = false; this.back = 0; this.turn = 1; this._o = {}; this._edge = new Map(); this.lo = -1; this.hi = 1; this._lookT = 0; this._t = 0;
     this.moved(0);
   }

@@ -124,7 +124,7 @@ export class Kid {
   // Set down again. Stuck, or over twice in one place: past it. Never a cost, never a question.
   _lift(why) {
     const g = this.g, H = this.help, w = g.world, v = g.veh; g.resets++; if (v.man) { v.man = null; g.gadgets.set("fly", false); }
-    if (g.arena) g.arena.upright();
+    if (g.arena) { g.arena.upright(); if (why === "stuck") this._toOpen(g.arena); }
     else if (g.play) {
       const P = g.play, wet = w.waterDepth(v.p[0], v.p[2], w.height(v.p[0], v.p[2])) > 0.8;
       if (wet) P.reset();
@@ -138,6 +138,18 @@ export class Kid {
       g._spawn(Math.min(w.length - 10, past ? (ob ? ob.s1 + 4 : s + 10) : Math.max(0, s - 1)), false, past ? 1 : 0);
     }
     H.moved(g.s); this.wait = 0.6; g.hud.sync(); g.sound.click();
+  }
+  // Stuck between the arena's cars and ramps, back on its wheels in the same place is stuck again, for good: over to the nearest open floor, facing the clearest way.
+  _toOpen(A) {
+    const g = this.g, H = this.help, v = g.veh, x0 = v.p[0], z0 = v.p[2], hd = v.heading(), v0 = v.p.slice(); let best = null;
+    look: for (const r of [0, 6, 10, 15, 21, 28]) for (let k = 0; k < (r ? 8 : 1); k++) {
+      const x = x0 + Math.cos(k * Math.PI / 4) * r, z = z0 + Math.sin(k * Math.PI / 4) * r;
+      if (A.out(x, z) > -6 || [[0, 0], [2.6, 0], [-2.6, 0], [0, 2.6], [0, -2.6]].some(([a, b]) => A.add(x + a, z + b) > 0.25)) continue;
+      v.p[0] = x; v.p[2] = z; v.p[1] = g.world.height(x, z) + v.cgH;
+      for (let j = 0; j < 8; j++) { const h = hd + (j % 2 ? 1 : -1) * Math.ceil(j / 2) * Math.PI / 4, c = H._clear(h, 24); if (!best || c > best.c + 0.5) best = { x, z, h, c }; if (c >= 23.5) break look; }
+    }
+    v.p[0] = v0[0]; v.p[1] = v0[1]; v.p[2] = v0[2]; if (!best) return;
+    v.place(best.x, best.z, best.h); for (let i = 0; i < 60; i++) v.step(1 / 60, { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true }); v.events.length = 0; g.camYaw = v.heading();
   }
   dispose() {
     const g = this.g; if (this.pads) { this.pads.kid = false; this.pads.small = null; } this.horn(false); this._off(); if (this._ask) removeEventListener("click", this._ask); for (const h of this.holds) forget(h); this.el.remove(); g.hud.root.classList.remove("is-kid");

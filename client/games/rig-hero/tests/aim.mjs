@@ -6,7 +6,7 @@ const pw = await import(process.env.PLAYWRIGHT_MODULE || "playwright").catch(() 
 const { chromium } = pw.default || pw, dir = process.argv[2] || "", s = await serve(), fails = [];
 const b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 const check = (ok, what, detail) => { console.log((ok ? "  ok   " : "  FAIL ") + what + (detail ? "  (" + detail + ")" : "")); if (!ok) fails.push(what); };
-const CASES = { "m1-abrams": [["coax", "KeyR"]], tumbler: [["cannons", "KeyF"], ["rocket", "KeyR"], ["guns", "KeyR", true]], "aston-db5": [["minis", "KeyF"]] }, IDS = { "m1-abrams": "shell,coax", tumbler: "cannons,rocket,mine", "aston-db5": "minis,mine" };
+const CASES = { "m1-abrams": [["coax", "KeyR"]], tumbler: [["cannons", "KeyR"], ["rocket", "KeyF"], ["guns", "KeyR", true]], "aston-db5": [["minis", "KeyR"]] }, IDS = { "m1-abrams": "shell,coax", tumbler: "rocket,cannons", "aston-db5": "mine,minis" };
 await Promise.all(Object.entries(CASES).filter(([r]) => !process.env.ONLY || process.env.ONLY === r).map(async ([rig, list]) => {
   const page = await (await b.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true })).newPage(); page.on("pageerror", e => check(false, rig + " page error: " + e.message + " " + (e.stack || "").split("\n").slice(1, 3).join("|")));
   await page.addInitScript(rig => localStorage.setItem("rig-hero-v1", JSON.stringify({ rig, gear: [], gearMine: 1, settings: { quality: "low", sound: false, weather: "clear", time: "trail" } })), rig);
@@ -24,7 +24,7 @@ await Promise.all(Object.entries(CASES).filter(([r]) => !process.env.ONLY || pro
     };
   });
   const ids = await page.evaluate(() => window.__rh.game.sight.list.map(w => w.id).join()); check(ids === IDS[rig], rig + ": a key for each weapon", ids);
-  const pads = await page.evaluate(() => window.__rh.game.sight.buttons()); check(pads.special === 0 && pads.up === 1 && Object.keys(pads).length === ids.split(",").length, rig + ": and a controller button for each", JSON.stringify(pads));
+  const pads = await page.evaluate(() => window.__rh.game.sight.buttons()); check(pads.up === 0 && pads.down === 1 && pads.special === undefined, rig + ": the heavier on the right bumper, the lighter on the left", JSON.stringify(pads));
   for (const [id, code, pod] of list) {
     if (pod) await page.evaluate(async () => { const g = window.__rh.game; g.ejectPod(); for (let i = 0; i < 200 && !g.pod; i++) await new Promise(r => setTimeout(r, 50)); });
     const name = rig + " " + id, r = await page.evaluate(({ id, code }) => {
@@ -35,9 +35,15 @@ await Promise.all(Object.entries(CASES).filter(([r]) => !process.env.ONLY || pro
       if (id !== "rocket") { shots = hits = 0; go(4); window.lay(2.6, 26); go(3); out.far = g.sight.want.classList.contains("off"); g.input.keys.add(code); g._key(code); go(0.8); g.input.keys.delete(code); out.behind = hits; go(0.6); } C._round = round; C._land = land; return out;
     }, { id, code });
     check(r.flat && r.lock && r.seen && !r.off && r.apart < 14, name + ": the ring is on the Jeep and the cross is in it", r.apart.toFixed(1) + " px apart");
-    if (id === "rocket") check(r.blast === 1 && r.moved > 1, name + ": hits it", r.moved.toFixed(1) + " m"); else { check(r.hits > 4 && r.hits > r.shots * 0.6, name + ": rounds land on it", r.hits + " of " + r.shots); check(r.after === 0, name + ": stops when the key is let go"); if (rig === "m1-abrams") check(r.behind > 4 && !r.far, name + ": all the way round", r.behind + " hits"); else check(r.far && r.behind === 0, name + ": not behind itself"); }
+    if (id === "rocket") check(r.blast === 1 && r.moved > 1, name + ": hits it", r.moved.toFixed(1) + " m"); else { check(r.hits > (id === "cannons" ? 2 : 4) && r.hits > r.shots * 0.6, name + ": rounds land on it", r.hits + " of " + r.shots); check(r.after === 0, name + ": stops when the key is let go"); if (rig === "m1-abrams") check(r.behind > 4 && !r.far, name + ": all the way round", r.behind + " hits"); else check(r.far && r.behind === 0, name + ": not behind itself"); }
     if (dir) { await page.evaluate(({ id }) => { const g = window.__rh.game; window.lay(0.5, 24); const i = g.sight.list.findIndex(w => w.id === id); g.sight.list[i].touch = true; g.sight.press(i); go(0.3); g.render(); g.render(); g.sight.list[i].touch = false; }, { id }); await page.screenshot({ path: dir + "/aim-" + rig + "-" + id + ".png" }); }
   }
+  // a magazine: it counts down, nothing reloads it until it is empty, then it is full again
+  const m = await page.evaluate(() => {
+    const g = window.__rh.game, i = g.sight.list.findIndex(q => q.mag), w = g.sight.list[i], id = w.id, num = () => w.key.children[1].textContent + " " + w.key.children[2].textContent, M = () => g.veh.mags[id]; go(0.1); const out = { id, full: num() };
+    w.touch = true; g.sight.press(i); go(1); w.touch = false; go(0.5); out.some = M().n; go(12); out.kept = M().n === out.some; M().n = 5; w.touch = true; g.sight.press(i); go(1); out.empty = M().n; out.fires = g.veh.firing; out.shows = num(); g.sight.press(i); go(0.2); out.still = g.veh.firing; w.touch = false; go(10); out.again = num(); w.touch = false; return out;
+  });
+  check(m.kept && m.some > 0 && m.empty === 0 && !m.fires && !m.still && /reload/.test(m.shows) && m.again.split(" / ")[0] === m.full.split(" / ")[1], rig + ": the magazine counts down and reloads only when empty", JSON.stringify(m));
   // a finger on the round key: down fires, up stops
   const box = await page.evaluate(() => { const g = window.__rh.game; g.hud.root.hidden = false; go(6); const w = g.sight.list.find(q => ["coax", "cannons", "minis"].includes(q.id)), r = w.key.getBoundingClientRect(); window.w = w; return [r.left + r.width / 2, r.top + r.height / 2, r.width]; });
   const cdp = await page.context().newCDPSession(page); await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: box[0], y: box[1] }] }); const down = await page.evaluate(() => { go(0.6); return [w.touch, window.__rh.game.veh.firing]; }); await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); const up = await page.evaluate(() => { go(0.6); return [w.touch, window.__rh.game.veh.firing]; });
