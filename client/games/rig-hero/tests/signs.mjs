@@ -31,8 +31,22 @@ try {
           const a=kit.items.find(a=>a.local&&a.text===name);
           check(a&&Number.isFinite(w.walkY(a.x,a.z)),name+" off pavement");
         }
-        if(id==="k6"||id==="k7")check(kit.items.some(a=>a.local),"missing bend signs");
+        if(id==="k6"||id==="k7"){
+          const bends=kit.items.filter(a=>a.local);
+          check(bends.length>=6,"missing bend signs");
+          for(const a of bends){
+            check(Math.abs(a.turn)===1,"bend sign without a direction");
+            // It points to where the road has gone 90 m on, and stands no lower than the road beside it.
+            const i=w.nearestOnPath(a.x,a.z), s=i*meta.pathStep, o=w.pathAt(s,{}), q=w.pathAt(s+(a.kind==="chevron"?31:96),{});
+            check((q.x-o.x)*-o.hz+(q.z-o.z)*o.hx>0===a.turn>0,"bend sign at "+Math.round(s)+" m points the wrong way");
+            check(a.y-a.h/2>w.height(o.x,o.z)+1,"bend sign at "+Math.round(s)+" m hidden below the road");
+          }
+        }
         for(const a of kit.items)check((a.range[0][1]-a.range[0][0])/3<=(a.w>6?2500:600),a.text+" triangles");
+        // Where there is no trail to follow, its arches go and the place's own signs stay.
+        const arches=markers.trailSigns.length, all=kit.items.length;
+        markers.hide();check(kit.items.length===all-arches&&!kit.items.some(a=>markers.trailSigns.includes(a)),"arches left after hide()");
+        kit.items.push(...markers.trailSigns);
         kit.low=true;kit.build();
         check(!kit.bump && kit.map.image.width===1024,"Low atlas");
         markers.dispose();continue;
