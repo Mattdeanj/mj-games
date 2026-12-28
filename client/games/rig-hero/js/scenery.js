@@ -4,7 +4,7 @@ import * as THREE from "../vendor/three.module.min.js";
 import { EXTENSION } from "./aim.js";
 import { GuideLine } from "./guide-line.js";
 import { DIRT, ROCK, SAND, MUD, SNOW, BED, GRASS, GRAVEL, ASPHALT, ICE, PACKED, SURFACES, TERRAIN_NAMES } from "./surfaces.js";
-import { PALETTES } from "./terrain-view.js";
+import { PALETTES, isTrail } from "./terrain-view.js";
 import { SHADE_GLSL, shadeUniforms } from "./hill-shade.js";
 import { REFL_GLSL, reflUniforms } from "./reflect.js";
 
@@ -16,6 +16,7 @@ export const SKIES = {
   desert: { zenith: "#3b74b6", horizon: "#f3d2ae", sun: "#ffdcae", sunEl: 30, sunAz: 240, fog: 0.00011, amb: 1.0 },
   alpine: { zenith: "#2f6cb8", horizon: "#cfe0ee", sun: "#fff0d6", sunEl: 38, sunAz: 215, fog: 0.00012, amb: 1.05 },
   sierra: { zenith: "#3270bb", horizon: "#dbe6ee", sun: "#fff1d8", sunEl: 40, sunAz: 220, fog: 0.00011, amb: 1.05 },
+  jungle: { zenith: "#5f97c6", horizon: "#e9ecdc", sun: "#fff0cc", sunEl: 46, sunAz: 292, fog: 0.0009, amb: 1.2 },      // hot, wet air
   forest: { zenith: "#4a82bd", horizon: "#dfe6e2", sun: "#ffe8c4", sunEl: 34, sunAz: 225, fog: 0.00022, amb: 1.1 },
   boreal: { zenith: "#3f7cc0", horizon: "#e3e8e6", sun: "#fff0d4", sunEl: 36, sunAz: 215, fog: 0.00018, amb: 1.12 },      // a Finnish summer day
   pine: { zenith: "#4a86c2", horizon: "#f0dcc0", sun: "#ffe2b8", sunEl: 30, sunAz: 240, fog: 0.0002, amb: 1.1 },
@@ -341,15 +342,21 @@ const HABIT = {
   stonepine: [9.0, 0.27, 0.55, 3.05, 1.17, 0x765640, 0x577d3f],
   pinyon:    [3.8, 0.17, 0.29, 1.36, 0.65, 0x664935, 0x4f703f],
   juniper:   [3.2, 0.20, 0.24, 1.33, 0.61, 0x785d46, 0x647849],
+  // the rainforest: a giant standing over the rest with a flat, wide top; the trees of the closed canopy; the pale, bare-stemmed
+  // one that comes up first in a clearing; and the slim palm the açaí berries grow on
+  kapok:     [15.5, 0.46, 0.66, 5.4, 2.5, 0x9a9282, 0x3f7a33],
+  canopy:    [11.5, 0.25, 0.40, 3.3, 1.85, 0x6b5c48, 0x3d7a30],
+  cecropia:  [8.2, 0.12, 0.74, 1.9, 1.2, 0xb9b2a2, 0x6f9c40],
+  acai:      [9.5, 0.09, 0.86, 2.2, 1.0, 0x8d8573, 0x4f8a38],
 };
 function crown(seed, kind) {
   const [height, radius, fork, spread, scale, bark, green] = HABIT[kind];
   const R = rnd(seed*13+5), D = rnd(seed*97), { trunk, branch, spray, forkSilhouette, finish } = plant();
-  const aspen = kind === "aspen" || kind === "birch", pine = kind === "pine" || kind === "scots", flat = kind === "stonepine", twisted = kind === "juniper";
+  const aspen = kind === "aspen" || kind === "birch", pine = kind === "pine" || kind === "scots", flat = kind === "stonepine" || kind === "kapok" || kind === "cecropia", leafy = kind === "oak" || kind === "street" || kind === "canopy" || flat && kind !== "stonepine", twisted = kind === "juniper";
   const leader = aspen || pine, H = height*(0.91+R()*0.17), W = spread*(0.85+R()*0.27);
   const y = H*(fork+R()*0.04), lean = (R()-0.5)*W*0.38, top = [lean,H-scale*0.6,0];
   const joint = [twisted ? 0.18 : 0,y,0], count = leader ? 9+Math.floor(R()*2) : 7+Math.floor(R()*3);
-  const cell = aspen ? 2 : (kind === "oak" || kind === "street") ? 0 : 3;
+  const cell = aspen ? 2 : leafy ? 0 : 3;
   const scaffold = out(joint, seed, W*(twisted ? 0.31 : 0.11), (H-y)*(flat ? 0.22 : 0.41));
   if (leader && LOW) trunk(top,radius,0.014,bark);
   else {
@@ -519,7 +526,23 @@ function groundSprays(seed, kind, height, width, count) {
   return finish();
 }
 
+// The açaí palm: a stem no thicker than a leg, a few arching fronds with drooping leaflets at the very top, often two or three stems from one root.
+function acai(seed) {
+  const R = rnd(seed * 7 + 3), { trunk, branch, spray, finish } = plant(), stems = LOW ? 2 : 2 + Math.floor(R() * 2);
+  for (let i = 0; i < stems; i++) {
+    const a = i * 2.4 + R(), H = (i ? 5.6 + R() * 2.4 : 8.4 + R() * 1.4), foot = i ? out(ORIGIN, a, 0.45, 0) : ORIGIN, top = out(foot, a, 0.35 + R() * 0.7, H);
+    if (i) branch(foot, top, 0.08, 0.055, 0x8d8573, LOW ? 3 : 5); else trunk(top, 0.09, 0.06, 0x8d8573);
+    branch(top, out(top, 0, 0, 0.75), 0.075, 0.03, 0x7f9a3e, LOW ? 3 : 5);      // the green shaft the fronds come out of
+    const n = LOW ? 6 : 9, crown = out(top, 0, 0, 0.6);
+    for (let j = 0; j < n; j++) { const b = j * TAU / n + R() * 0.5, l = 1.9 + R() * 0.7, mid = out(crown, b, l * 0.55, 0.55 + R() * 0.45), end = out(crown, b, l, -0.35 - R() * 0.9);
+      if (LOW) spray(crown, end, b, 1.0, 4, 0x4f8a38, 0.95, 0, 0.7); else { spray(crown, mid, b, 0.85, 4, 0x4f8a38, 0.85 + R() * 0.3, 0.3); spray(mid, end, b, 0.95, 4, 0x4f8a38, 1.0 + R() * 0.3, -0.2); } }
+  }
+  return finish();
+}
 const TREES = {
+  acai, kapok: s => crown(s, "kapok"), canopy: s => crown(s, "canopy"), cecropia: s => crown(s, "cecropia"),
+  // wild banana (heliconia): paddles taller than a door, and a few red flower heads
+  banana: s => merge([blades(8, 2.5, 0.62, 0.42, "#5f9c36", s, 1.15), blades(6, 1.7, 0.55, 0.85, "#6fae3f", s + 1, 1.1), blades(s % 3 ? 2 : 4, 1.5, 0.16, 0.3, "#c8372a", s + 2, 1.3)]),
   palm, street: streetTree,
   spruce: s => spire(s, false),
   fir: s => spire(s, true),
@@ -562,7 +585,7 @@ const TREES = {
   stone: s => stone(s)
 };
 export const TREE_VARIANTS = 6;
-const SMALL = { sage: 1, rabbitbrush: 1, bush: 1, manzanita: 1, yucca: 1, pricklypear: 1, palmetto: 1, tuft: 1, reed: 1, stone: 1, fern: 1, clump: 1, log: 1 };
+const SMALL = { banana: 1, sage: 1, rabbitbrush: 1, bush: 1, manzanita: 1, yucca: 1, pricklypear: 1, palmetto: 1, tuft: 1, reed: 1, stone: 1, fern: 1, clump: 1, log: 1 };
 // what grows where: [type, share, trunk radius for bumping into (0 = drive through), scale]
 const MIX = {
   slickrock: [["juniper", 0.22, 0.3, 1], ["pinyon", 0.08, 0.28, 1], ["sage", 0.4, 0, 1], ["rabbitbrush", 0.14, 0, 1], ["yucca", 0.12, 0, 0.9], ["snag", 0.04, 0.2, 0.6]],
@@ -572,6 +595,7 @@ const MIX = {
   sierra: [["fir", 0.34, 0.3, 1.45], ["pine", 0.3, 0.3, 1.25], ["spruce", 0.18, 0.3, 1.6], ["manzanita", 0.13, 0, 1.3], ["snag", 0.05, 0.25, 1.4]],
   forest: [["oak", 0.5, 0.28, 1.35], ["spruce", 0.14, 0.26, 1.3], ["aspen", 0.1, 0.2, 1.3], ["bush", 0.22, 0, 1.3], ["snag", 0.04, 0.22, 1.1]],
   boreal: [["scots", 0.38, 0.2, 1.3], ["spruce", 0.32, 0.24, 1.35], ["birch", 0.22, 0.15, 1.3], ["bush", 0.07, 0, 1], ["snag", 0.01, 0.2, 1.1]],      // Scots pine, spruce and birch
+  jungle: [["canopy", 0.32, 0.26, 1.15], ["kapok", 0.1, 0.5, 1.12], ["acai", 0.13, 0.12, 1], ["cecropia", 0.07, 0.14, 1], ["banana", 0.18, 0, 1.15], ["bush", 0.2, 0, 2.3]],
   pine: [["pine", 0.55, 0.26, 1.05], ["palmetto", 0.3, 0, 1], ["oak", 0.15, 0.26, 1.1]],
   riviera: [["stonepine", 0.4, 0.28, 1], ["oak", 0.3, 0.28, 1.05], ["bush", 0.3, 0, 1.2]],      // a town by the Mediterranean (`paved.street`)
   prairie: [["oak", 0.3, 0.28, 1.15], ["bush", 0.4, 0, 1.2], ["sage", 0.3, 0, 1.2]],
@@ -584,7 +608,7 @@ const DRY = { slickrock: 1, desert: 1 };
 // Nothing grows in Antarctica: loose stones on the bare ground, none on snow or ice.
 const BARREN = [[0.34, "stone", "stone"], [0.3, "stone", "stone"], [0, "stone", "stone"], [0, "stone", "stone"], [0, "stone", "stone"], [0, "stone", "stone"], [0.4, "stone", "stone"], [0, "stone", "stone"], [0, "stone", "stone"], [0, "stone", "stone"]];
 // Under trees the floor is not bare: what stands on dirt, gravel and grass in wooded country (same shape as a row of COVER).
-const WOODS = { boreal: { 0: [0.55, "fern", "clump", "stone"], 5: [0.9, "clump", "tuft"], 6: [0.12, "stone", "tuft"] }, forest: { 0: [0.5, "fern", "clump", "log"], 5: [0.9, "clump", "tuft"], 6: [0.35, "stone", "clump"] }, pine: { 0: [0.4, "clump", "tuft", "log"], 5: [0.9, "clump", "tuft"] },
+const WOODS = { boreal: { 0: [0.55, "fern", "clump", "stone"], 5: [0.9, "clump", "tuft"], 6: [0.12, "stone", "tuft"] }, jungle: { 0: [0.95, "fern", "clump", "log"], 5: [0.92, "clump", "fern"] }, forest: { 0: [0.5, "fern", "clump", "log"], 5: [0.9, "clump", "tuft"], 6: [0.35, "stone", "clump"] }, pine: { 0: [0.4, "clump", "tuft", "log"], 5: [0.9, "clump", "tuft"] },
   alpine: { 0: [0.4, "clump", "fern", "log"], 5: [0.9, "clump", "tuft"], 6: [0.35, "stone", "clump"] }, sierra: { 0: [0.36, "clump", "fern", "log"], 5: [0.9, "clump", "tuft"], 6: [0.35, "stone", "clump"] },
   prairie: { 0: [0.35, "clump", "tuft"], 5: [0.95, "clump", "tuft"] } };
 const FLAT = { stone: 1, log: 1 };      // cover the wind does not move
@@ -734,12 +758,12 @@ const CELL = (x, z) => Math.floor(x / 4) * 100003 + Math.floor(z / 4), CLEAR = 2
 export class Forest {
   // `bare` (Low graphics): each square's plants of one kind are one mesh of plain solid shapes, with no ground cover
   constructor(scene, world, quality = 1, bare = false) {
-    this.trailDetail = !bare && (/^t[0-9]+$/.test(world.meta.id) || world.meta.biome === "polar");
+    this.trailDetail = !bare && (isTrail(world.meta) || world.meta.biome === "polar");
     this.bare = bare; if (bare) this.matBare = bareMaterial();
     this.scene = scene; this.world = world; this.q = quality; this.tiles = new Map(); this.time = { value: 0 };
     this.mat = swayMaterial(0.0045, this.time); this.matLow = swayMaterial(0.06, this.time); this.depth = leafDepth();
     this.geo = {}; this.mix = world.meta.paved && world.meta.paved.street ? MIX.riviera : MIX[world.meta.mix] || MIX[world.meta.biome] || MIX.forest;
-    this.spacing = { slickrock: 9, desert: 8, prairie: 9 }[world.meta.biome] || 6.5;
+    this.spacing = { slickrock: 9, desert: 8, prairie: 9, jungle: bare ? 6.8 : 5.9 }[world.meta.biome] || 6.5;
     const pal = PALETTES[world.meta.biome] || PALETTES.forest, g = pal.cls[GRASS];
     // grass the colour of this trail's grass; straw in dry country
     this.grass = DRY[world.meta.biome] ? [0.46, 0.36, 0.14] : [g[0] * 1.25, g[1] * 1.25, g[2] * 1.25];
@@ -954,7 +978,7 @@ export class Forest {
 // ---------------------------------------------------------------- rocks
 // The rocks of the rock gardens. Each one is the shape the physics drives over (world.rockAt), sheared to sit on the slope.
 // Stone you can read: grain, joints, bedding on the faces, dark streaks down the steep sides and whatever grows on top.
-const ROCK_TOP = { boreal: [[0.13, 0.19, 0.07], 0.7], forest: [[0.1, 0.17, 0.05], 0.6], pine: [[0.12, 0.17, 0.06], 0.45], sierra: [[0.3, 0.33, 0.24], 0.4], alpine: [[0.32, 0.34, 0.27], 0.4], prairie: [[0.16, 0.2, 0.08], 0.35], desert: [[0.1, 0.07, 0.05], 0.25], slickrock: [[0.1, 0.06, 0.05], 0.22], polar: [[0.78, 0.82, 0.9], 0.55] };
+const ROCK_TOP = { boreal: [[0.13, 0.19, 0.07], 0.7], jungle: [[0.08, 0.16, 0.05], 0.7], forest: [[0.1, 0.17, 0.05], 0.6], pine: [[0.12, 0.17, 0.06], 0.45], sierra: [[0.3, 0.33, 0.24], 0.4], alpine: [[0.32, 0.34, 0.27], 0.4], prairie: [[0.16, 0.2, 0.08], 0.35], desert: [[0.1, 0.07, 0.05], 0.25], slickrock: [[0.1, 0.06, 0.05], 0.22], polar: [[0.78, 0.82, 0.9], 0.55] };
 function stoneLook(m, tex, biome, band) {
   const top = ROCK_TOP[biome] || ROCK_TOP.forest;
   m.onBeforeCompile = sh => {
@@ -1123,7 +1147,8 @@ export class Rocks {
     const c = (PALETTES[world.meta.biome] || PALETTES.forest).cls[ROCK];
     // ledges, slabs, humps and notches: drawn from the same height function the rig drives on
     this.fby = new Map(); this.pending = new Set();
-    for (const f of world.feats) { const k = Math.floor(f.x / world.NS) + "," + Math.floor(f.z / world.NS); let l = this.fby.get(k); if (!l) this.fby.set(k, l = []); l.push(f); }
+    for (const f of world.feats) { if (f.t === "K") continue;      // (a log: js/jungle.js lays it)
+      const k = Math.floor(f.x / world.NS) + "," + Math.floor(f.z / world.NS); let l = this.fby.get(k); if (!l) this.fby.set(k, l = []); l.push(f); }
     if (view.trailDetail) { this.shapes = {}; this.parts = new WeakMap(); }
     this.view = view; this.fmat = view.rockMaterial();
     this.mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(c[0] * 0.7, c[1] * 0.68, c[2] * 0.66), vertexColors: true, roughness: 1, metalness: 0, flatShading: !this.shapes, envMapIntensity: 0.25 });
@@ -1192,7 +1217,7 @@ export class Rocks {
   }
   // One obstacle shape as a mesh, or null while a tile it stands on has not loaded yet.
   _feat(f) {
-    const w = this.world, D = 0.25, U0 = f.u0 - 2.5, nu = Math.ceil((f.u1 + 2.5 - U0) / D) + 1;      // a little past each end: the ground mesh is opened up round a cut
+    const w = this.world, D = f.t === "R" ? 0.17 : 0.25, U0 = f.u0 - 2.5, nu = Math.ceil((f.u1 + 2.5 - U0) / D) + 1;      // a little past each end: the ground mesh is opened up round a cut
     // fine across the trail, coarser out where the shape thins into the ground
     const vs = []; for (let v = -f.vw; v < f.vw; v += Math.abs(v + 0.01) > f.core + 0.5 ? 0.6 : D) vs.push(v); vs.push(f.vw); const nv = vs.length;
     for (const [a, b] of [[f.u0, -f.vw], [f.u0, f.vw], [f.u1, -f.vw], [f.u1, f.vw]]) if (!w.nearTile(f.x + a * f.c - b * f.s, f.z + a * f.s + b * f.c)) return null;
@@ -1220,6 +1245,7 @@ export class Rocks {
       // ground it rises out of laps onto it (soil, grass, gravel: whatever is there), along an uneven line, so an
       // outcrop grows out of the trail and has no outline. On slickrock and granite the ground is rock already.
       const px_ = pos[o], pz_ = pos[o + 2], grain = 0.5 + 0.5 * Math.sin(px_ * 0.83 + pz_ * 0.47) * Math.sin(pz_ * 0.71 - px_ * 0.29) + 0.35 * (hash(Math.floor(px_ * 1.7), Math.floor(pz_ * 1.7)) - 0.5);
+      if (w.earth) { this.view.shadeEdge(col, mat, kls, k, px_, pz_, ny, ao * (f.t === "R" ? 1 - 0.3 * Math.min(1, Math.max(0, -a)) : 1), 0, 0); continue; }      // dug in mud and earth, not rock
       let bare = (Math.abs(a) * (0.55 + 0.9 * grain) - 0.035) / 0.2; bare = bare <= 0 ? 0 : bare >= 1 ? 1 : bare * bare * (3 - 2 * bare);
       if (ny < 0.86) bare = Math.max(bare, Math.min(1, (0.86 - ny) * 8));
       this.view.shadeEdge(col, mat, kls, k, px_, pz_, ny, ao * (1 - rub * (f.t === "B" ? 0.6 : 0.3) * bare), rub, on[k] ? bare : 0);
@@ -1296,7 +1322,7 @@ export class Rocks {
 
 // ---------------------------------------------------------------- water
 export function buildWater(scene, world, bump) {
-  const wooded = { forest: 1, boreal: 1, pine: 1, alpine: 1, sierra: 1, prairie: 1 }[world.meta.biome], deep = new THREE.Color(world.meta.biome === "slickrock" || world.meta.biome === "desert" ? "#4a5a48" : "#1f3f44");
+  const wooded = { jungle: 1, forest: 1, boreal: 1, pine: 1, alpine: 1, sierra: 1, prairie: 1 }[world.meta.biome], deep = new THREE.Color(world.meta.biome === "slickrock" || world.meta.biome === "desert" ? "#4a5a48" : world.earth ? "#3a2816" : "#1f3f44");      // (the jungle's streams run brown)
   const mat = new THREE.MeshPhysicalMaterial({ color: deep, transparent: true, opacity: 0.94, roughness: 0.06, metalness: 0.05, envMapIntensity: 1.25 });
   const time = { value: 0 };
   // Water you can read as water: clear and shallow over the bed at its edge, darker and closed over the deep middle; a
@@ -1304,8 +1330,8 @@ export function buildWater(scene, world, bump) {
   // grows on them mirrored along the far edge; a line of foam where it laps the shore
   // (none on rain standing in a pothole: nothing stirs it).
   if (bump) mat.onBeforeCompile = sh => {
-    sh.uniforms.uBump = { value: bump }; sh.uniforms.uTime = time; sh.uniforms.uFoam = { value: world.waters.every(w => w.rain) ? 0 : 1 }; reflUniforms(sh.uniforms);
-    sh.uniforms.uBank = { value: wooded ? new THREE.Color("#16260f") : new THREE.Color("#3a2a1e") }; sh.uniforms.uShallow = { value: deep.clone().lerp(new THREE.Color(wooded ? "#7a8a5a" : "#b0906a"), 0.55) };
+    sh.uniforms.uBump = { value: bump }; sh.uniforms.uTime = time; sh.uniforms.uFoam = { value: world.earth ? 0.08 : world.waters.every(w => w.rain) ? 0 : 1 }; reflUniforms(sh.uniforms);
+    sh.uniforms.uBank = { value: wooded ? new THREE.Color("#16260f") : new THREE.Color("#3a2a1e") }; sh.uniforms.uShallow = { value: deep.clone().lerp(new THREE.Color(world.earth ? "#7d4a27" : wooded ? "#7a8a5a" : "#b0906a"), world.earth ? 0.7 : 0.55) };
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vWp;\nvarying vec2 vLc;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvLc = position.xz;\nvWp = (modelMatrix * vec4(position, 1.0)).xyz;");
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uBump;\nuniform float uTime;\nuniform float uFoam;\nuniform vec3 uBank;\nuniform vec3 uShallow;\nvarying vec3 vWp;\nvarying vec2 vLc;\nfloat rhEdge = 0.0, rhFoam = 0.0;\n" + REFL_GLSL)
       .replace("#include <color_fragment>", `#include <color_fragment>

@@ -372,7 +372,7 @@ def bake(tid):
         if flip: ll = ll[::-1]
     lon0, lat0 = ll[0]
     zone = int((lon0 + 180) // 6) + 1
-    utm = (26900 if lon0 < -30 else 32600) + zone          # NAD83 in North America, WGS84 elsewhere
+    utm = (32700 if lat0 < 0 else 26900 if lon0 < -30 else 32600) + zone          # NAD83 in North America, WGS84 elsewhere (327xx south of the equator)
     tr = pyproj.Transformer.from_crs(4326, utm, always_xy=True)
     tr_inv = pyproj.Transformer.from_crs(utm, 4326, always_xy=True)
     E, N = tr.transform([p[0] for p in ll], [p[1] for p in ll])
@@ -391,6 +391,11 @@ def bake(tid):
     if T.get("lidar", True) and T.get("snap", True):
         px, pz = snap_to_roadbed(px, pz, zone, e_org, n_org, ease=float(T.get("snap_ease", 2.0)))
         px = ndimage.gaussian_filter1d(px, 2.0, mode="nearest"); pz = ndimage.gaussian_filter1d(pz, 2.0, mode="nearest")
+    # The jungle mud road (`jungle`, amazon.py): its own line across the road, land without the treetops, river, gullies and mud
+    J = None
+    if T.get("jungle"):
+        import amazon
+        J = amazon.Land(T, tr, e_org, n_org); px, pz = J.path(px, pz); px = ndimage.gaussian_filter1d(px, 5.0, mode="nearest"); pz = ndimage.gaussian_filter1d(pz, 5.0, mode="nearest")
     # smoothing shortens the line, so space it at exactly 1 m again: point k is then k metres along,
     # which the zone, ford and rock placement below rely on
     for _ in range(2):
@@ -400,6 +405,7 @@ def bake(tid):
     s = np.r_[0, np.cumsum(np.hypot(np.diff(px), np.diff(pz)))]; L = float(s[-1])
     tree = cKDTree(np.c_[px, pz])
     def at_ll(q): return int(tree.query([tr.transform(*q)[0] - e_org, -(tr.transform(*q)[1] - n_org)])[1])      # metres along the line of the point nearest a longitude, latitude
+    if J: J.settle(px, pz)
     log("  route %.1f km, %d%% on named ways" % (L / 1000, 100 * named / max(length, 1)))
     tunnels = []
     for a_, b_ in T.get("tunnel", []):
@@ -446,6 +452,7 @@ def bake(tid):
     else: midh = Terr(tz, glon.min() - 0.002, glat.min() - 0.002, glon.max() + 0.002, glat.max() + 0.002).sample(glon, glat).astype(np.float32)
     midh = ndimage.gaussian_filter(midh, 0.6)
     if DEM == "mml": midh = read_mml(e_org + gx[0], n_org - gz[0], gw, gh, float(MIDRES))      # the survey covers the whole country: the far side of the lake is real too
+    if J: midh = J.coarse(midh, gx, gz, MIDRES)
     street = bool(T.get("street")); town = None; pin_h = None
     if street:
         # A circuit through a town. The elevation tiles see roofs, cliffs and quay walls as one blur, so the ground is
@@ -621,6 +628,7 @@ def bake(tid):
     # the named obstacles first: about one a mile, each a real test. Ordinary zones fill in between them, lighter.
     import obstacles as OB
     obst, feats, ob_rocks, ob_zones = OB.plan(tid, L, diff, biome, share, px, pz, grade, hollow, rng, [dict(q, s=at_ll(q["at"])) for q in T.get("plan", [])]) if ns else ([], [], [], [])
+    if J: obst, feats, ob_rocks, ob_zones = J.plan(px, pz)
     zones += ob_zones
     for o in obst:
         if not any(z[1] < o["s1"] and z[2] > o["s0"] for z in ob_zones): zones.append(("O", o["s0"], o["s1"], 0))      # keeps other zones off it
@@ -786,6 +794,7 @@ def bake(tid):
         else: hc = ndimage.gaussian_filter1d(hc, 14.0, mode="wrap" if math.hypot(px[0] - px[-1], pz[0] - pz[-1]) < 5 else "nearest")
         if T.get("flat"): hc[:] = float(hc.mean())            # a drag strip is dead level
         if street: hc = pin_h.copy()
+    if J: hc = J.profile(hc)
     ds = np.maximum(np.diff(s), 0.05); gmax = math.tan(math.radians(T.get("max_grade", 29)))
     for _ in range(60):
         g = np.diff(hc) / ds; over = np.abs(g) > gmax
@@ -941,6 +950,7 @@ def bake(tid):
         elif paved:
             cls[d < hw + 7] = GRASS; cls[d < hw + 0.6] = ASPHALT
             veg = veg * smooth(hw + 9, hw + 16, d); tread = smooth(hw + 1.2, hw, d)
+        if J: h, cls, tread, veg = J.tile(X, Z, h, d, sd, sp, hcp, J.off[i2].reshape(X.shape))
         if street:
             # a town: paved everywhere, grass and trees only where the map has a park, garden or wood; and the sea
             green = town.green_at(X, Z) & (d > hw + 4); sea = town.sea_at(X, Z, base < SEA_BED + 1) & (d > hw + 1.5)
@@ -1034,6 +1044,7 @@ def bake(tid):
         i0 = int(np.clip(f["c"], 0, len(px) - 2)); ang = math.atan2(pz[i0 + 1] - pz[i0], px[i0 + 1] - px[i0])
         waters.append({"x": round(f["x"], 1), "z": round(f["z"], 1), "rx": round(rx * 1.02, 1), "rz": round(rz * 1.02, 1), "rot": round(ang, 3), "level": round(level, 2), "depth": round(f["depth"], 2)})
 
+    if J: water_, jungle_meta = J.finish(px, pz, height_at); waters += water_
     # make shared tile edges agree exactly (zones were applied per tile from the same functions, fords are continuous)
     for (tx, tzz), h in near_h.items():
         r = near_h.get((tx + 1, tzz))
@@ -1198,14 +1209,14 @@ def bake(tid):
         "color": color, "water": waters,
         "obstacles": obst, "feats": feats,
         "rocks": [[round(r[0] * 10), round(r[1] * 10), round(r[2] * 100), round(r[3] * 100)] for r in rocks],
-        "zones": [{"kind": z[0], "s0": round(z[1], 1), "s1": round(z[2], 1)} for z in zones if z[0] != "O"],
+        "zones": [{"kind": "M" if z[0] == "J" else z[0], "s0": round(z[1], 1), "s1": round(z[2], 1)} for z in zones if z[0] != "O"],
         **({"paved": {"width": T.get("width", 9), "loop": not T.get("drag") and not T.get("open"), **road_meta, "y": [int(round(hc[i] * 100)) for i in pidx], "sections": sections,
                       **({"hw": [int(round(half[i] * 100)) for i in pidx]} if T.get("widths") else {}), **({"kerb": "".join(map(str, kerbs(T["kerbs"], len(px))[pidx]))} if T.get("kerbs") else {}),
                       **({"pit": {"p": [[round(float(pit["x"][i]), 2), round(float(pit["z"][i]), 2), round(float(pit["y"][i]), 2)] for i in range(0, len(pit["x"]), 2)], "half": pit["half"], "s0": pit["s0"], "s1": pit["s1"], "line": pit["line"] // 2}} if pit else {}),
                       **({"rail": T["rail"]} if "rail" in T else {}), **({"tunnel": tunnels} if tunnels else {}),
                       **({"street": True, "sea": 0, "boats": [[round(b[0], 1), round(b[1], 1), round(b[2], 2), b[3]] for b in town.moorings(tree, float(half.max()) + 3)]} if street else {})}} if paved else {}),
         **({"drag": True} if T.get("drag") else {}), **({"places": places, "marks": [{"name": q["name"], "s": q["s0"] + 12, "side": 1, "off": 0} for q in places[1:-1]]} if places else {}),
-        **({"polar": polar_meta(T["polar"], lambda lo_, la_: (float(tr.transform(lo_, la_)[0] - e_org), float(-(tr.transform(lo_, la_)[1] - n_org))), at_ll)} if T.get("polar") else {}),
+        **({"polar": polar_meta(T["polar"], lambda lo_, la_: (float(tr.transform(lo_, la_)[0] - e_org), float(-(tr.transform(lo_, la_)[1] - n_org))), at_ll)} if T.get("polar") else {}), **(jungle_meta if J else {}),
         "source": {"route": T.get("source", "OpenStreetMap via Overture Maps"), "named": round(named / max(length, 1), 2), "note": T.get("note", "")},
     }
     json.dump(meta, open(os.path.join(out, "meta.json"), "w"), separators=(",", ":"))

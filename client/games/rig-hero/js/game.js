@@ -57,6 +57,7 @@ import { rigOn, allIn } from "./tie.js";
 import { Aim, WINCH_REACH, WINCH_NEAR, endOf, canDouble, needsExtension } from "./aim.js";
 import { Dunes } from "./dunes.js";
 import { RoadMap } from "./road-map.js";
+import { Jungle } from "./jungle.js";
 import { rigStats } from "./stats.js";
 import { Kid } from "./kid-ui.js";
 import { Regroup, ReadyCheck } from "./together.js";
@@ -135,7 +136,7 @@ export class Game {
     read.ahead([meta.far.file, ...meta.mid.packs.map(p => p.h), meta.color && meta.color.file, meta.city && meta.city.file, ...meta.near.packs.filter(p => p.s0 < 700).flatMap(p => [p.h, p.s])]); if (this.app.logStart) this.app.logStart(this.trailId, (meta.obstacles || []).map(o => o.name));
     await world.init();
     if (meta.drag || meta.free || meta.paved) this.jobsMode = false;      // jobs are for trails
-    const canRace = !(meta.drag || meta.free || meta.arena || meta.paved && meta.paved.rally); if (!canRace) this.raceSetup = null;      // a race needs a line from a start to a finish
+    const canRace = !(meta.drag || meta.free || meta.arena || meta.paved && meta.paved.rally || world.cross && world.cross.ferry); if (!canRace) this.raceSetup = null;      // a race needs a line from a start to a finish (and nobody races for a ferry)
     if (meta.drag && !this.net && !this.convoyRig) this.convoyRig = this.rig;      // the drag strip always has a rig in the other lane
     progress(0.3, "Laying out the trail");
     const total = Math.max(1, meta.near.packs.filter(p => p.s0 < 700).length); let got = 0;
@@ -161,7 +162,7 @@ export class Game {
     if (this.settings.quality === "high" && this.app.params.get("reflect") !== "0") this.reflect = new Reflection(r);      // true reflections on water and wet ground: High only
     if (this.settings.quality === "high") this.grass = new Grass(scene, world, this.forest);      // thick grass and undergrowth round the rig: High only (the owner: "only unlocked if you select high graphics")
     this.rocks = new Rocks(scene, world, this.view.detail, this.view);
-    this.view.onActive = (tile, on) => { if (on) { this.forest.add(tile); this.rocks.add(tile); } else { this.forest.remove(tile); this.rocks.remove(tile); } if (this.farWoods) this.farWoods.active(tile, on); };
+    this.view.onActive = (tile, on) => { if (on) { this.forest.add(tile); this.rocks.add(tile); if (this.jungle) this.jungle.near(tile); } else { this.forest.remove(tile); this.rocks.remove(tile); } if (this.farWoods) this.farWoods.active(tile, on); };
     this.water = buildWater(scene, world, this.view.bump); this.tracks = new TrackMap(); this.tracks.world = world; this.view.track.tex.value = this.tracks.uniform.tex.value; this.view.track.o = this.tracks.uniform.o; this.view.track.bind();
     this.markers = new Markers(scene, world);
     this.marks = new RockMarks(scene, world, this.view.pal.cls[1]);      // what the rig's metal leaves on the rock
@@ -171,6 +172,7 @@ export class Game {
     if (meta.polar) this.polar = new Antarctica(this);      // the two stations, the flagged route, shelters and wildlife
     if (meta.paved && meta.paved.rally && this.settings.quality !== "low") this.farWoods = new FarWoods(scene, world, (x, z) => this.view._sat(x, z) ? this.view._tint : null, this.settings.quality);      // Finland's hills are woods to the horizon
     if (this.track && this.track.mats && this.track.mats[0]) rubberOn(this.track.mats[0], this.tracks);      // skid marks show on the circuit's own road surface
+    if (meta.jungle) this.jungle = new Jungle(this);      // the ferry, the log bridges, the river, the village and the forest beyond
     if (meta.drag) this.drag = new Drag(this);
     if (meta.arena) this.arena = this.derbySetup ? new Derby(this) : new Arena(this);      // the freestyle arena: its ramps and cars are in the world before the rig is set down
     this.parts = new Particles(scene, this.settings.quality === "low" ? 200 : 800, this.settings.quality === "low");
@@ -252,6 +254,7 @@ export class Game {
   // way: which way along the trail it may move the spot if a rig cannot stand on it (set-down.js)
   _spawn(s, keepConvoy, way = 0, back = false) {
     this.feel.reset();
+    if (this.world.cross) s = this.world.cross.safe(s, this.convoy && !this.convoy.remote ? 22 : 8);      // never in the river
     if (this.drag) return this.drag.stage();            // the strip lines its rigs up side by side on the start line
     if (this.arena) return this.arena.stage();
     const w = this.world, o = {}, c = this.convoy;
@@ -261,6 +264,7 @@ export class Game {
     this.bendN = 0;
     if (this.race && this.race.state === "grid") return this.race.grid();      // a race starts from its grid
     if (!back) this.backM = 0; s = setDown(w, this.veh, s, way, back); w.pathAt(s, o);      // tried out, and settled on its springs
+    if (w.cross) w.cross.meet(o.x, o.z);      // the ferry is on this side
     if (c && !c.remote && !keepConvoy) c.mode === "lead" ? c.place(s + 13, 1) : back ? c.place(s + 11, 1, true) : c.place(s - 11, -1);
     this.pi = w.pass(w.nearestOnPath(o.x, o.z), s); this.s = w.ns; this.camYaw = this.veh.heading();
     this.veh.events.length = 0; this.veh.damage = this._keepDamage || 0;
@@ -299,7 +303,8 @@ export class Game {
     const G = this.gadgets; this.input.canFly = !!(G && G.canFly); this.input.flying = !!(G && G.flying); this.input.paved = !!(this.arena || this.drag) || v.wheels.some(k => k.contact && k.surf === ASPHALT);
     let inp = this.input.read(dt, v.fwdSpeed, this.kid || v.crawl || v.man || v.winch || v.strap || v.strap2 || v.airborne > 0.1 || v.upY < 0.5); const own = inp;
     if (this.app.hooks && this.app.hooks.input) inp = this.app.hooks.input(this, dt) || inp;
-    if (this.kid) inp = this.kid.step(dt, inp);      // Kid controls (kid-ui.js): the rig drives itself along and is kept on the trail
+    const sail = !!w.cross && w.cross.holding;      // on the ferry: the rig is held until it is across
+    if (sail) inp = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true }; else if (this.kid) inp = this.kid.step(dt, inp);      // Kid controls (kid-ui.js): the rig drives itself along and is kept on the trail
     this._pad(dt, inp);
     if (this.drag) inp = this.drag.hold(inp);
     if (this.race) inp = this.race.hold(inp);
@@ -317,6 +322,7 @@ export class Game {
     this.acc += dt; let steps = 0;
     while (this.acc >= 1 / 60 && steps < 4) {
       if (this.net) v.push = null;
+      if (w.cross) w.cross.update(1 / 60, this._riders());
       v.step(1 / 60, inp);
       if (this.net) { for (const r of this.rigs()) { const note = r.step(1 / 60); if (note) { this.hud.say(note, 3); this.hud.sync(); } } }
       else if (this.convoy) { const note = this.convoy.step(1 / 60); if (note) { if (/strap/.test(note)) this.hud.say(note, 3); else this.hud.news(note, 3); this.hud.sync(); } }
@@ -401,7 +407,7 @@ export class Game {
     this.parts.update(dt, this.app.canvas.height);
     wheelSpray(this.parts, v, this.view.pal, dt, this.q);
     if (w.moved && w.moved.length) this.rocks.sync();
-    this.forest.update(dt, v.p[0], v.p[2]); if (this.grass) this.grass.update(v.p[0], v.p[2]); this.water.update(dt); if (this.track) this.track.update(dt, v.p[0], v.p[2]); if (this.farWoods) this.farWoods.update(v.p[0], v.p[2]); if (this.raceday) this.raceday.update(dt, v.p[0], v.p[2]); if (this.polar) this.polar.update(dt, v.p[0], v.p[2]);
+    this.forest.update(dt, v.p[0], v.p[2]); if (this.grass) this.grass.update(v.p[0], v.p[2]); this.water.update(dt); if (this.jungle) this.jungle.update(dt); if (this.track) this.track.update(dt, v.p[0], v.p[2]); if (this.farWoods) this.farWoods.update(v.p[0], v.p[2]); if (this.raceday) this.raceday.update(dt, v.p[0], v.p[2]); if (this.polar) this.polar.update(dt, v.p[0], v.p[2]);
     this.tracks.update(v, true); if (this.net) { for (const r of this.rigs()) if (r.seen || r.isJob) this.tracks.update(r.veh, false); } else if (this.convoy) this.tracks.update(this.convoy.veh, false); this.tracks.flush();
     if (this.gadgets) this.gadgets.update(dt); if (this.cannon) this.cannon.update(dt);
     if (this.alive) this.alive.update(dt, this.camera, CALM);
@@ -800,6 +806,15 @@ export class Game {
     if (this.wreck && this.wreckT < 40) { this.wreckT += dt; const a = this.wreckAt, R = Math.random, fire = this.wreckT < 14;
       if (R() < dt * (fire ? 40 : 10)) this.parts.emit(a[0] + (R() - 0.5) * 2.4, a[1] + 0.6 + R() * 0.6, a[2] + (R() - 0.5) * 2.4, (R() - 0.5), 1.5 + R() * 2, (R() - 0.5), fire && R() < 0.5 ? 1 : 0.12, fire && R() < 0.5 ? 0.5 : 0.11, 0.1, 0.6, 0.3 + R() * 0.4, 1.6 + R(), -1.5, 1.6); }
     if (this.pod && this.podWheels) for (const g of this.podWheels) g.rotateZ(this.veh.podRoll || 0);
+  }
+  // Who the ferry carries: your rig, and the convoy rig when the computer drives it.
+  _riders() { const r = this._rd || (this._rd = []), c = this.convoy; r.length = 0; r.push(this.veh); if (c && !c.remote && !c.isJob && c.veh) r.push(c.veh); return r; }
+  // The map has set the rig down further on, or back: what it passed counts as skipped, what lies ahead is open again.
+  mapped() {
+    const obs = this.world.obstacles; if (!obs.length) return; let k = 0; while (k < obs.length && obs[k].s0 < this.s - 4) k++;
+    for (let i = this.obNext; i < k; i++) if (this.obState[i] !== "done" && this.obState[i] !== "byp") this.obState[i] = "skip";
+    for (let i = k; i < obs.length; i++) if (this.obState[i] === "skip") this.obState[i] = undefined;
+    this.card.again(k); this.obNext = k; this.obTold = -1; this.obHelp = false; this.obIn = 0; this.obLane = 0; this.retries = 0;
   }
   jumpToConvoy() {
     const c = this.jumpT || this.convoy; if (!c || c.isJob || this.done || this.busy > 0) return;
@@ -1231,7 +1246,7 @@ export class Game {
     this.running = false; if (this.kid) { this.gone = true; this.kid.dispose(); this.kid = null; } if (this.gadgets) this.gadgets.dispose(); if (this.cannon) this.cannon.dispose(); if (this.alive) this.alive.dispose(); if (this.wrecker) this.wrecker.dispose();
     const c = this.app.canvas; c.removeEventListener("pointerdown", this._pd); c.removeEventListener("pointermove", this._pm); c.removeEventListener("pointerup", this._pu); c.removeEventListener("pointercancel", this._pu); c.removeEventListener("lostpointercapture", this._pu); if (this._relOff) this._relOff(); c.removeEventListener("wheel", this._wh);
     this.gone = true; for (const r of this.remotes.values()) if (r) r.dispose(); this.remotes.clear(); if (this.net) { this.net.onJoined = this.net.onLeft = this.net.onState = this.net.onEvent = this.net.onLink = this.net.onRoster = null; this.convoy = null; }
-    for (const k of ["check", "regroup", "night", "hill", "reflect", "post", "jobs", "race", "convoy", "model", "view", "grass", "forest", "rocks", "water", "tracks", "marks", "fall", "markers", "track", "city", "drag", "arena", "play", "spotter", "droneModel", "parts", "recovery", "line2", "line3", "sky", "hud"]) if (this[k]) this[k].dispose();
+    for (const k of ["check", "regroup", "jungle", "night", "hill", "reflect", "post", "jobs", "race", "convoy", "model", "view", "grass", "forest", "rocks", "water", "tracks", "marks", "fall", "markers", "track", "city", "drag", "arena", "play", "spotter", "droneModel", "parts", "recovery", "line2", "line3", "sky", "hud"]) if (this[k]) this[k].dispose();
     if (this.scene) this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); });
     this.sound.update({ rpm: 0, load: 0, stalled: 1, wheels: [], fwdSpeed: 0 }, true);
   }

@@ -270,7 +270,7 @@ class App {
     // Only trails that are built for driving are listed (Matt, 2026-12-23: hide the rest until they can be built), so a
     // state with none does not show either. The catalog keeps them all.
     const plain = !!move, jobs = !plain && this.mode === "jobs", race = !plain && this.mode === "race", split = !plain && this.mode === "split", what = split ? this.split.play : move && this.seat ? this.seat.play : "", noTrk = jobs || what === "jobs", noRace = race || what === "race";      // recovery jobs are on the real trails only; a race needs a start and a finish
-    cat.trails.forEach(t => { if (t.built && !(plain && !this.net.local && !canHost(t.id)) && !(noTrk && t.state === "TRK") && !(noRace && (t.drag || t.arena || t.free || t.rally || t.id === "p1" || what && t.id === "k30"))) (by[t.state] = by[t.state] || []).push(t); });
+    cat.trails.forEach(t => { if (t.built && !(plain && !this.net.local && !canHost(t.id)) && !(noTrk && t.state === "TRK") && !(noRace && (t.drag || t.arena || t.free || t.rally || t.ferry || t.id === "p1" || what && t.id === "k30"))) (by[t.state] = by[t.state] || []).push(t); });
     const ids = Object.keys(cat.states).filter(s => by[s]).sort((a, b) => (a === "TRK") - (b === "TRK") || cat.states[a].localeCompare(cat.states[b]));      // Tracks come after the states
     const last = this.save.last && cat.trails.find(t => t.id === this.save.last);
     stateId = [stateId, move && move.state, this.pickedState, last && last.state, ids[0]].find(s => s && by[s]);

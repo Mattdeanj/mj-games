@@ -5127,3 +5127,38 @@ Finnish lakeland. It is an event of its own, not a trail with a rally car on it.
   `node client/games/rig-hero/tests/lap.mjs k50 audi-quattro-s1 3.4 lap 2600` end to end. The 3.4 is the grip
   the driver counts on; the 6 used on pavement puts it in the trees here.
 - Not seen on a real phone, and nobody has driven it by hand.
+
+## Amazon Mud Road, trail k10 (owner, 2026-12-28: "I would like you to do an Amazon jungle mud road if you can")
+
+22.3 km (13.9 mi) of federal road BR-319 in Amazonas, Brazil, from just north of the Igapó-Açu river ferry southwards.
+Listed under More, difficulty 6, 13 obstacles. No race (nobody races for a ferry) and no recovery jobs, like the other places there.
+
+**Real**, from public data: the line of the road, the river's shores, where the ferry crosses, the outlines of the 37 village
+houses and the 36 m wooden bridge near the end (OpenStreetMap, ODbL); the lie of the land (the 30 m height survey used for
+the other places); the far ground's colours (Sentinel-2).
+
+**Made up**, because nobody has surveyed the floor of that forest: every mud hole, rut, puddle, ditch and gully, the short log
+bridges and the washed-out one, the logs across the road, the stuck lorry, the way the wheel line weaves, all names but the
+river's and the village's, how the houses look, and every tree. The survey saw treetops, so `amazon.py` takes the low values round each spot
+and smooths them: hills are real, bumps are not. The real crossing takes about ten minutes; here it is 23 seconds.
+
+- **Bake**: `tools/rig-hero/amazon.py` writes the entry in `tracks.json` and its `Land` class is what `bake.py` calls for a trail
+  with `jungle`: line, coarse ground, obstacles, tiles. `SPOTS` is the list of obstacles. After a bake:
+  `catalog.mjs`, `relief.mjs k10`, `tests/obstacles.mjs k10`.
+- **Two new obstacle shapes** in `js/world.js`: `K`, a log lying across, and `R`, a stretch of road sunk between walls with two ruts and a
+  ridge between them. In `earth` country the shapes are mud, and only the logs and boulders count as rock. No physics was changed.
+- **`js/crossings.js`** (no drawing, so Node can test it): the decks, through `world.props` as the arena's ramps are, and the ferry. It waits on the bank the
+  rig is on, takes it aboard, holds it, lifts its ramps, sails and lets it off. A convoy rig close behind is waited for; one
+  that missed the boat is set down behind on the far bank. Back to trail, Skip and the map never set a rig down in the river.
+  Online, each player has their own ferry.
+- **`js/jungle.js`** draws the river, the ferry and its pusher boat, the bridges, the logs, the village, the lorry, the dolphins, and the
+  forest roof: trees stand only on the detailed ground by the road, and beyond it a lumpy sheet of leaves, in squares that come
+  and go within 1,250 m (800 m on Low).
+- **Map**: the Map key lists the ferry, the village and every obstacle (`meta.places`, `js/road-map.js`).
+
+Measured in headless Chrome (`tests/perf.mjs`; software drawing, so compare the columns): Low at 1366x1024, k10 225 ms, 202 calls and
+739,000 triangles, against t3 253 ms, 168 and 811,000, and t38 209 ms, 145 and 547,000. Medium at 393x852 (2x), k10 1,641 ms, 486
+calls and 2.94 M triangles, against t38 1,481 ms, 381 and 2.15 M: it is the heaviest wooded trail measured there, by about a tenth.
+
+Checks: `tests/ferry.mjs` (the ferry both ways, the banks, every bridge), `tests/obstacles.mjs k10` (13 of 13 hold their rating),
+`tests/all-trails.mjs jeep-wrangler-jl k10` (end to end, no resets). Not done: jungle sounds. Not tried: a real phone or iPad.
