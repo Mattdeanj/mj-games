@@ -7,7 +7,8 @@ const pw = await import(process.env.PLAYWRIGHT_MODULE || "playwright").catch(() 
 const { chromium } = pw.default || pw;
 const s = await serve(), b = await chromium.launch(), page = await b.newPage();
 page.on("pageerror", e => console.log("pageerror", e.message));
-await page.goto(s.url);
+await page.goto(s.url + "blank");      // an empty page of this site: the menu would only be in the way
+
 const r = await page.evaluate(async (wantWav) => {
   const { CrowdSound } = await import("./js/crowd-sound.js");
   const sr = 44100, T = 26, c = new OfflineAudioContext(1, sr * T, sr), nb = c.createBuffer(1, sr * 2, sr), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;

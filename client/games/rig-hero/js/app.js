@@ -10,6 +10,7 @@ import { boxOf } from "./gearbox.js";
 import { Input } from "./input.js";
 import { PadUI } from "./pad-ui.js";
 import { Sound } from "./audio.js";
+import { Leave } from "./leave.js";
 import { Game } from "./game.js";
 import { warmRig } from "./rig-model.js";
 import { fmtTime } from "./hud.js";
@@ -74,6 +75,7 @@ class App {
     this._raceSave();
     guard();      // the browser keeps its hands off: no page drag, zoom, text selection or long-press menu (touch.js)
     this.input = new Input(); this.input.feel = this.settings.touchSteer; this.padUI = new PadUI(this); this.sound = new Sound(); this.sound.on = this.settings.sound;
+    this.here = new Leave(sure => this._gone(sure), () => this._back(), () => this.sound.hold());      // before unlock: a touch says the player is here, then it lets the sound go
     for (const ev of ["pointerdown", "touchend", "keydown"]) window.addEventListener(ev, () => this.sound.unlock(), { capture: true, passive: true });
     // voice chat in an online room (voice.js). In a split screen there is one for the computer: the halves use the page's (main)
     const each = fn => { for (const a of this._apps()) fn(a); };
@@ -91,6 +93,14 @@ class App {
     if (window.visualViewport) visualViewport.addEventListener("resize", refit);
     this.boot();
   }
+  // The player went to another tab or app, locked the phone or closed the page (leave.js): the drive is paused, and nothing is
+  // heard, said, felt or listened to until they are back. They come back to the pause menu.
+  _gone(sure) {
+    const g = this.game; if (sure && g && g.running && !g.paused && !g.done && !this._shut) g.togglePause();
+    if (!this.seat) this.voice.leave(); this.sound.leave();
+    try { if (window.speechSynthesis) speechSynthesis.cancel(); if (navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) navigator.vibrate(0); } catch (e) { /* not on this browser */ }
+  }
+  _back() { if (this._shut) return; this.sound.back(); if (!this.seat) this.voice.back(); if (this.game) this.game.last = performance.now(); }
   get main() { return this.seat ? this.seat.split.app : this; }
   // Every game this page runs: itself, or the two halves of its split screen.
   _apps() { const s = this.split && this.split.root ? this.split.seats.map(x => x.app).filter(a => a && !a._shut) : []; return s.length ? s : [this]; }
