@@ -71,8 +71,6 @@ export async function loadRig(rig) {
 }
 
 const softSun = new Set(["ford-ranger-raptor", "defender-classic", "defender-new"]);
-const classics = new Set(["willys-mb", "toyota-fj40", "chevy-k5", "toyota-older", "humvee"]); // flat panels in solid colours, like the Defenders
-for (const id of classics) softSun.add(id);
 // Per-vehicle reflection probe. The game's sky remains the fallback.
 async function loadProbe(id) {
   const { RGBELoader } = await import("../vendor/RGBELoader.js");
@@ -597,3 +595,7 @@ export function buildRig(rig, veh, gear, scene) {
 }
 const _t = [0, 0, 0],
   _x = new THREE.Vector3(1, 0, 0);
+
+// Flat panels in solid colours, like the Defenders: the same calmer reflections.
+const classics = new Set(["willys-mb", "toyota-fj40", "chevy-k5", "toyota-older", "humvee"]);
+for (const id of classics) softSun.add(id);
