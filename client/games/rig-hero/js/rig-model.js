@@ -55,6 +55,7 @@ export async function loadRig(rig) {
       mat.envMap = probe;
       mat.envMapIntensity = mat.name === "Paint" ? 1.44 : 0.98;
       if (mat.name === "Paint" && rig.id.startsWith("defender-")) mat.envMapIntensity = 0.85;      // solid colours on big flat panels: more than this bleaches them
+      if (mat.name === "Paint" && modern.has(rig.id)) mat.envMapIntensity = 0.85;                  // the same, for the trucks drawn on modern.mjs
       if (rig.id === "ford-ranger-raptor") {
         if (mat.name === "Paint") mat.envMapIntensity = 0.23;
         if (mat.name === "Rubber") mat.envMapIntensity = 0.69;
@@ -69,7 +70,9 @@ export async function loadRig(rig) {
   return scene;
 }
 
+const modern = new Set(["ford-f150-raptor-r", "toyota-trd-pro", "rivian-r1t", "gmc-hummer-ev"]);
 const softSun = new Set(["ford-ranger-raptor", "defender-classic", "defender-new"]);
+for (const id of modern) softSun.add(id);
 // Per-vehicle reflection probe. The game's sky remains the fallback.
 async function loadProbe(id) {
   const { RGBELoader } = await import("../vendor/RGBELoader.js");
