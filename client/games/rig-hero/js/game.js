@@ -231,7 +231,7 @@ export class Game {
     if (this.race && this.race.state === "grid") return this.race.grid();      // a race starts from its grid
     s = setDown(w, this.veh, s, way); w.pathAt(s, o);      // tried out, and settled on its springs
     if (c && !c.remote && !keepConvoy) c.mode === "lead" ? c.place(s + 13, 1) : c.place(s - 11, -1);
-    this.pi = w.nearestOnPath(o.x, o.z); this.s = w.ns; this.camYaw = this.veh.heading();
+    this.pi = w.pass(w.nearestOnPath(o.x, o.z), s); this.s = w.ns; this.camYaw = this.veh.heading();
     this.veh.events.length = 0; this.veh.damage = this._keepDamage || 0;
     if (this.kid) this.kid.help.moved(this.s);
   }
@@ -297,6 +297,7 @@ export class Game {
     if (this.city) this.city.step(this, dt);
     // where we are on the trail
     this.pi = w.stayOnPath(v.p[0], v.p[2], this.play ? -1 : this.pi, 90); let off = this.offRoad = w.nd;
+    if (w.cut) { this.obCut = true; this.skipped = true; }      // it drove on past a loop of the route: what stands in the loop was not driven
     if (off < 30 || this.play) this.s = w.ns;
     if (w.pit) { const o = this._pitS(); if (o >= 0) { this.s = o; this.pi = Math.min(w.px.length - 1, Math.round(o / w.meta.pathStep)); off = 0; } }
     w.want(this.s);
@@ -318,12 +319,12 @@ export class Game {
         this.obIn++; if (lat * ob.bypass > 2.9) this.obLane++;
       }
       if (this.s > ob.s1 + 6) {
-        const told = this.obTold === this.obNext, round = told && ob.bypass && this.obIn > 0 && this.obLane > this.obIn * 0.5;
+        const told = this.obTold === this.obNext, round = told && (this.obCut || ob.bypass && this.obIn > 0 && this.obLane > this.obIn * 0.5);
         const clean = told && !this.obHelp && !round;
         { const was = this.obState[this.obNext], now = clean ? "done" : round && !this.obHelp ? "byp" : "skip"; this.obState[this.obNext] = was === "done" || (was === "byp" && now === "skip") ? was : now; }      // driven again after going back: the better result stands
         if (told) this.hud.say(clean ? "Conquered: " + ob.name + "." : round && !this.obHelp ? ob.name + ": taken by the easier line." : ob.name + ": passed with a lift back to the trail.", 4);
         if (clean) { this.sound.click(); if (this.app.conquer && !this.kid) this.app.conquer(this.trailId, ob.name, this.rig.id, this.ci || (this.ci = rigStats(this.rig, [...this.gear]).score)); if (this.net) this.net.event("conquer", { text: ob.name }); }
-        this.obNext++; this.obHelp = false; this.retries = 0;
+        this.obNext++; this.obHelp = this.obCut = false; this.retries = 0;
       }
     }
     if (this.jobs) this.jobs.update(dt);

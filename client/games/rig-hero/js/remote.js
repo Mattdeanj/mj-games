@@ -58,7 +58,7 @@ export class RemoteRig {
     b.push(a); if (b.length > 24) b.shift();
     const lead = a[0] - now; this.lead = this.lead == null ? lead : Math.max(lead, this.lead - 0.0005);  // the freshest report sets the clock; drift is eased out
     this.quiet = 0;
-    if (!this.seen) { this.seen = true; this._pose(a, a, 0, 0); this.i = this.w.nearestOnPath(this.veh.p[0], this.veh.p[2]); this.model.root.visible = true; this.tag.visible = true; }
+    if (!this.seen) { this.seen = true; this._pose(a, a, 0, 0); this.i = this.w.pass(this.w.nearestOnPath(this.veh.p[0], this.veh.p[2]), a[21]); this.model.root.visible = true; this.tag.visible = true; }
   }
   // Voice chat: this driver is talking, or has stopped.
   talk(on) { if (on === !!this.talking) return; this.talking = on; if (!this._plates) this._plates = [this.tag.material.map, plate(this.name, true)]; this.tag.material.map = this._plates[on ? 1 : 0]; }

@@ -4342,6 +4342,9 @@ line alone, with 2 rollovers. Nothing changed there.
 - **The names of the first two are a reading, not a fact.** Guides agree there are three tubs (moabadventurecenter.com,
   schwarttzy.com) and that Devil's is the widest and deepest, the Car Wash the shallowest and right beside it, and
   Mickey's farther on. The bowls are matched to that by their measured size. One guide has the Car Wash first; here Devil's comes first.
+  Owner, 2026-12-27, from driving it: two are "in spitting distance", the third "around the corner", Mickey's last. That is how the survey
+  has them: three bowls within 75 m, then Mickey's. A guide with mile marks (thecureforcuriosity.com) has Devil's at 4.7 and Mickey's at 5.0,
+  480 m; from our Devil's it is 502 m, from the Car Wash 428 m, so Devil's stays the first.
 - In life only Mickey's is open: the county's page says the other potholes are closed to vehicles (they are on private land).
 - **Shape `B`** (`World._bowl`): h, half-width, half-length, turn, floor height, water height. Heights 1 m apart round a bowl off, so
   this takes the foot of the wall out to where it stands: a flat floor and a steep wall, never below the surveyed floor
@@ -4355,8 +4358,28 @@ line alone, with 2 rollovers. Nothing changed there.
   from written descriptions and what sandstone potholes are like, not matched to a picture.
 - After a re-bake of t34: `hot-tubs.mjs` once, `obstacles-grade.mjs` with the `ONLY` line at the head of the tool, the new length in
   `data/index.json`, then `catalog.mjs`.
-- Not changed: OpenStreetMap also has the Escalator and Tip-Over Challenge, about 640 and 850 m before ours along the trail.
 - Checked: `tests/hot-tubs.mjs` (new), obstacles on t34 (8 of 8 hold), all-trails, race over the full trail, convoy, kid, set-down, skip, mechanics and
   wheels-ground on t34, types, room tests. In a browser at 393x852 a frame at Devil's and at Mickey's took no longer than on main (539 against 613 ms,
   697 against 772, software drawing). The scripted Wrangler on 35s cannot drive Devil's, as meant, and was put past Mickey's once in the whole-trail run.
   Not checked: a real phone, or how the tubs feel by hand.
+
+## The real Escalator and Tip-Over Challenge (`tools/rig-hero/escalator.mjs`; owner, 2026-12-27: "try and match the real trail ... the escalator did not have enough elevation")
+
+- Ours was a made-up notch (63 cm ledge) on a gentle slope 640 m too far along. **The real one was in the survey**, 100 m to the side of our line:
+  OpenStreetMap has it by name (way 935565490, ODbL, read 2026-12-28), and there the 1 m ground has a V-shaped notch with two steps and a hole
+  over each. It climbs 15.4 m in 58 m of trail (about 55% over the lower step). Drivers tell it the same way: "a multi tiered climb up a narrow
+  V shaped notch" (rr4w.com), the second step the steepest, with a second hole (tacomaworld.com). No source found gives its height; the survey does.
+- **Tip-Over Challenge** (way 935565492) is a side track too, across a slope under a wall. The line takes the slope 2 to 6 m uphill of the map's
+  rough line, where the ground as surveyed leans a Wrangler 36 degrees. The old one, a made-up slab 850 m farther on, is gone.
+- The shapes added are ledges only (`L`: five in the notch, two on Tip-Over): heights a metre apart make a ramp of a ledge, and these put the
+  edge back. How tall they are is set by the grade, not by a source: Escalator 4, Tip-Over 3 (aimed at 4, which this ground does not give).
+- **The Escalator is a loop**: up the notch, over the top, down the easy side to the trail 168 m before the turning, and those 168 m again.
+  `meta.rounds` holds the route points of that stretch, first and second time. `World.pass` tells which of the two a rig set down there is on;
+  `World.stayOnPath` notices a rig that drives straight on past the turning (`cut`): the Escalator counts as passed by the easier line, and a
+  race as one with a skip.
+- After a re-bake of t34: `hot-tubs.mjs`, then `escalator.mjs`, each once, grade both sets, the new length (10,758) in `data/index.json`, `catalog.mjs`.
+- `tests/kid.mjs` now carries a rig past a place it has had to be put back at twice, as the game itself does (`kid-ui.js`): with Kid controls a
+  rig slides off Tip-Over and is then set down past it.
+- Checked: `tests/escalator.mjs` (new), `hot-tubs`, obstacles (8 of 8), all-trails (the test rig drives both), race, convoy, kid (whole trail),
+  set-down (318), skip, trail-trees, online, town. Not checked: a real phone, or by hand.
+- Hell's Gate is still a made-up one on our line: the real one is on a spur 590 m away, off the close-up ground we have.

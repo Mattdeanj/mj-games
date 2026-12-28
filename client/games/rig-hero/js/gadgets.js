@@ -446,7 +446,7 @@ export class Gadgets {
     else if (s1 > g.s + 10) { const o = {}; w.pathAt(s1, o); v.place(o.x, o.z, Math.atan2(o.hx, -o.hz)); }
     else v.place(v.p[0], v.p[2], v.heading());
     const hold = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true }; for (let i = 0; i < 60; i++) v.step(1 / 60, hold); v.events.length = 0; v.steer = 0;
-    g.pi = w.nearestOnPath(v.p[0], v.p[2]); g.s = w.ns; w.want(g.s); if (g.hud.sync) g.hud.sync();
+    g.pi = w.pass(w.nearestOnPath(v.p[0], v.p[2]), s1 == null ? g.s : s1); g.s = w.ns; w.want(g.s); if (g.hud.sync) g.hud.sync();
     T.dest = { p: [v.p[0], v.p[1], v.p[2]], q: [v.q[0], v.q[1], v.q[2], v.q[3]], speed }; T.state = "gone"; T.t = 0; T.hold = 1.7; T.jumps = T.jumps || 0;
   }
   // After the model is posed each frame: the hover conversion folds the wheels flat under the car.

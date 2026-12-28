@@ -54,7 +54,7 @@ export class Racer {
     this.drv = new RaceDriver(opts.line ? opts.line.world : world, this.veh, this.L, { others: opts.others, room: opts.line && opts.line.room, finish: this.finish, seed: opts.seed }); this.drv.gear = this.gear;
     this.s = 0; this.inp = IDLE; this.done = false; this.time = 0; this.resets = 0; this.spotted = 0; this.hold = 0; this.downT = 0; this.offT = 0; this.lastS = -99; this.here = 0; this.best = 0; this.bestT = 0; this.react = this.L.react * (0.8 + ((opts.seed || 0) * 0.37) % 0.4);
   }
-  stand(s, lat) { this.s = standOn(this.w, this.veh, s, lat); this.veh.events.length = 0; this.drv.moved(this.s); this.w.nearestOnPath(this.veh.p[0], this.veh.p[2], -1, 200); this.s = this.w.ns; }
+  stand(s, lat) { this.s = standOn(this.w, this.veh, s, lat); this.veh.events.length = 0; this.drv.moved(this.s); this.w.pass(this.w.nearestOnPath(this.veh.p[0], this.veh.p[2], -1, 200), this.s); this.s = this.w.ns; }
   // Put back on the trail. Returns what happened, for whoever is watching.
   reset(why) {
     const v = this.veh, best = Math.max(this.s, this.best);

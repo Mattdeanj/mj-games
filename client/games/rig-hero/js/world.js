@@ -623,11 +623,28 @@ export class World {
   }
   // The same for something that is driving the route: where the route runs back beside itself (a town tour, a switchback) it
   // stays on the stretch it was on, unless another is nearer by a good margin. (`nd` and `ns` as above.)
+  // `cut` is set when the rig has left out a loop of the route by driving straight on where it turned off (`meta.rounds`).
   stayOnPath(x, z, hint, reach = 80) {
+    this.cut = false;
     if (hint < 0) return this.nearestOnPath(x, z, hint, reach);
     const i = this.nearestOnPath(x, z, hint, STAY_NEAR), d = this.nd, s = this.ns, j = this.nearestOnPath(x, z, hint, reach);
-    if (d > this.nd + STAY_BY || d > STAY_MAX) return j;
+    if (d > this.nd + STAY_BY || d > STAY_MAX) {
+      for (const [, off, , on] of this.meta.rounds || []) if (this.nd > 6 && hint > off - 20 && hint < off + 30) {
+        const e = this.nd, t = this.ns, k = this.nearestOnPath(x, z, on + 30, 28); if (this.nd < 4) { this.cut = true; return k; } this.nd = e; this.ns = t;
+      }
+      return j;
+    }
     this.nd = d; this.ns = s; return i;
+  }
+  // The route can drive a stretch of trail twice, up to a loop and again after it (`meta.rounds`: the route points where that
+  // stretch begins and ends the first time, and the second). Looking for the nearest point finds the first of the two; this
+  // gives the one that is nearer to s along the route. (`ns` as above.)
+  pass(i, s) {
+    for (const [a, b, c, d] of this.meta.rounds || []) {
+      const k = i >= a && i <= b ? i + c - a : i >= c && i <= d ? i - c + a : -1;
+      if (k >= 0 && Math.abs(this.ps[k] - s) < Math.abs(this.ps[i] - s)) { this.ns = this.ps[k]; return k; }
+    }
+    return i;
   }
   pathAt(s, out) {
     const st = this.meta.pathStep, n = this.px.length;

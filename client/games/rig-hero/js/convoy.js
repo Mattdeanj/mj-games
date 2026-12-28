@@ -55,19 +55,19 @@ export class Convoy {
   }
   // Set down just behind the player, facing the same way: on the route when the player is on it, else on the ground behind.
   placeBehind() {
-    const w = this.w, me = this.g.veh, v = this.veh; w.nearestOnPath(me.p[0], me.p[2], -1, 200);
+    const w = this.w, me = this.g.veh, v = this.veh; w.pass(w.nearestOnPath(me.p[0], me.p[2], -1, 200), this.g.s);
     if (w.nd < 12 && !w.meta.free) { this.place(w.ns - GAP_BEHIND); return; }
     const hd = me.heading(), fx = Math.sin(hd), fz = -Math.cos(hd); let x = me.p[0] - fx * GAP_BEHIND, z = me.p[2] - fz * GAP_BEHIND;
     for (const a of [0.6, -0.6, 1.2, -1.2, 2.2, -2.2]) { if (w.waterDepth(x, z, w.height(x, z)) < 0.6) break; x = me.p[0] - Math.sin(hd + a) * GAP_BEHIND; z = me.p[2] + Math.cos(hd + a) * GAP_BEHIND; }
     v.place(x, z, hd); v.winch = null; this.unstrap(); for (let i = 0; i < 90; i++) v.step(1 / 60, IDLE);
-    v.events.length = 0; this.i = w.nearestOnPath(x, z, -1, 200); this.s = w.ns;
+    v.events.length = 0; this.i = w.pass(w.nearestOnPath(x, z, -1, 200), this.g.s); this.s = w.ns;
     this.downT = 0; this._calm(); this._fresh();
   }
   // Set down on the trail at s and let it settle.
   place(s, way = 0) {
     const o = {}, v = this.veh, len = this._loop(); if (len) s = (s + len) % len; s = Math.max(0, Math.min(this.w.length - 4, s)); v.winch = null; this.unstrap();
     s = setDown(this.w, v, s, way); this.w.pathAt(s, o);
-    v.events.length = 0; this.i = this.w.nearestOnPath(o.x, o.z); this.s = this.w.ns;
+    v.events.length = 0; this.i = this.w.pass(this.w.nearestOnPath(o.x, o.z), s); this.s = this.w.ns;
     this.downT = 0; this._calm(); this._fresh();
   }
   // Already going, the way it points: set down on a road behind a rig that is not waiting for it, it would only be left behind again.
