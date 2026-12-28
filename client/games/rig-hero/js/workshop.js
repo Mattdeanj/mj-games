@@ -190,7 +190,7 @@ function lotArt(x, w, h) {
     pool(x,X(side*4.4),Z(.18),k*2.42,k*1.48,"#0e0a0cde");
     for(let j=0;j<8;j++) pool(x,X(side*8.2),Z(.6+j*2.4),.65*k,.28*k,"#0f0b0dbf");
   }
-  pool(x,X(0),h,5.6*k,6.4*k,"#f9b66c67");
+  pool(x,X(0),h,5.6*k,6.4*k,"#e69a5245");
   for(const a of [-5.6,-4.95,3.35,4.15]) pool(x,X(a),Z(.8),.72*k,.76*k,"#100b0bf9");
   for(const a of [-2.67,2.67]) pool(x,X(a),Z(.7),.36*k,.32*k,"#100b0bd7");
   const g=x.createLinearGradient(0,0,0,h);
@@ -227,11 +227,32 @@ function doorArt(x, w, h) {
 // ---------------------------------------------------------------- things that stand in the room
 const RED = "#a8281c", AMBER = "#cf8f25", DARK = "#1b1b1b", STEEL = "#9ba0a3", BLUE = "#26506f", GREEN = "#3e5f43";
 // A tire on its rim, standing on its tread, facing +X.
+// Populate a tire's staggered tread in one indexed buffer. This avoids building
+// and transforming a thousand individual BoxGeometry instances on every visit.
+function tread(r,w) {
+  const unit=box(w*.4,.024,r*.17), {position:p,normal:n}=unit.attributes;
+  const pos=new Float32Array(p.count*3*40), norm=new Float32Array(pos.length);
+  const idx=new Uint16Array(unit.index.count*40);
+  for(let j=0;j<40;j++){
+    const a=TAU*j/40, c=Math.cos(a), s=Math.sin(a), offset=j*p.count;
+    for(let i=0;i<p.count;i++){
+      const q=(i+offset)*3, y=p.getY(i)+r+.004,z=p.getZ(i);
+      pos[q]=p.getX(i)+(j%2?1:-1)*w*.25;
+      pos[q+1]=y*c-z*s; pos[q+2]=y*s+z*c;
+      norm[q]=n.getX(i);
+      norm[q+1]=n.getY(i)*c-n.getZ(i)*s; norm[q+2]=n.getY(i)*s+n.getZ(i)*c;
+    }
+    for(let i=0;i<unit.index.count;i++) idx[j*unit.index.count+i]=offset+unit.index.array[i];
+  }
+  unit.dispose();
+  return new THREE.BufferGeometry().setAttribute("position",new THREE.BufferAttribute(pos,3))
+    .setAttribute("normal",new THREE.BufferAttribute(norm,3)).setIndex(new THREE.BufferAttribute(idx,1));
+}
 function tire(k, x, y, z, r = 0.42, w = 0.28, rim = "#a9acad", yaw = 0, flat = false) {
   const g = (geo) => { if (flat) geo.rotateZ(Math.PI / 2); return geo.rotateY(yaw); };
   const prof = [[r * 0.56, -w / 2], [r * 0.72, -w * 0.54], [r * 0.93, -w * 0.5], [r, -w * 0.38], [r, w * 0.38], [r * 0.93, w * 0.5], [r * 0.72, w * 0.54], [r * 0.56, w / 2]].map(p => new THREE.Vector2(...p));
   k.add("matte", "#17181a", g(new THREE.LatheGeometry(prof, 26).rotateZ(Math.PI / 2)), x, y, z);
-  const n = 20; for (let i = 0; i < n; i++) for (const s of [-1, 1]) k.add("matte", "#101112", g(box(w * 0.4, 0.024, r * 0.17).translate(s * w * 0.25, r + 0.004, 0).rotateX((i + (s > 0 ? 0.5 : 0)) / n * TAU)), x, y, z);
+  k.add("matte","#101112",g(tread(r,w)),x,y,z);
   if (!rim) return;
   k.add("steel", rim, g(rodX(r * 0.56, w * 0.9, 22)), x, y, z).add("matte", "#0b0b0c", g(rodX(r * 0.47, w * 0.92, 20)), x, y, z);
   for (let i = 0; i < 6; i++) k.add("steel", rim, g(box(w * 0.98, r * 0.46, r * 0.12).translate(0, r * 0.28, 0).rotateX(i / 6 * TAU)), x, y, z);
@@ -355,8 +376,7 @@ function cart(k) {
 function floorJack(k) {
   if(k.detail) for(const s of [-1,1]){
     k.add("paint","#5a5e65",box(.036,.094,.37),.059*s,.14,-.074,.22)
-      .add("steel",STEEL,rodX(.033,.034,6),.17*s,.125,.088)
-;
+      .add("steel",STEEL,rodX(.033,.034,6),.17*s,.125,.088);
     if(s>0) k.add("matte",DARK,cyl(.066,.017,10),0,.195,-.26);
   }
   k.add("paint", AMBER, soft(0.1, 0.1, 0.62, 0.02), -0.12, 0.11, 0).add("paint", AMBER, soft(0.1, 0.1, 0.62, 0.02), 0.12, 0.11, 0).add("steel", STEEL, cyl(0.06, 0.03, 14), 0, 0.17, -0.26).add("paint", DARK, box(0.1, 0.05, 0.4), 0, 0.13, -0.1); for (const x of [-0.19, 0.19]) for (const z of [-0.27, 0.27]) k.add("steel", "#54585a", rodX(0.055, 0.05, 14), x, 0.055, z);
@@ -400,7 +420,7 @@ function desert(k,Z) {
   const R=rnd(891);
   // Separate radii give parallax between talus and caprock.
   for(let i=0;i<37;i++){
-    const a=TAU*i/37, r=25+R()*17, h=1+R()**2*6.7;
+    const a=TAU*i/37, r=21+R()*12, h=1+R()**2*6.7;
     k.in(Math.cos(a)*r,0,Z+Math.sin(a)*r,-a,()=>{
       k.add("matte","#58362e",cyl(7,h*.56,8,3.2),0,h*.25,0);
       for(let j=-2;j<=2;j++){
@@ -501,6 +521,21 @@ function buildEngine(k, e) {
     const dx=inline?-.19:-.296;
     k.add("alloy",bright,hose([[-.13,-.21,front+.06],[dx,-.025,front-.01],[dx,.22,front]],.007,9,5))
       .add("paint","#ffc134",ring(.022,.007,12,5),dx,.24,front);
+    // The in-game camera looks nearly square at the timing cover. Give the casting a
+    // stepped perimeter, water passages and a recessed bolt pattern around the drive.
+    k.add("matte",rubber,soft(.29,.323,.021,.01),0,-.038,front-.003)
+      .add("alloy",cast,soft(.278,.309,.024,.011),0,-.038,front-.008);
+    for(const side of [-1,1]){
+      k.add("alloy",bright,bar(V(side*.09,-.164,front-.02),V(side*.121,.075,front-.02),.009,6));
+      for(let i=0;i<5;i++){
+        const y=-.166+i*.061;
+        k.add("matte",rubber,rodZ(.014,.012,8),side*.116,y,front-.019)
+          .add("alloy",bright,rodZ(.009,.014,6),side*.116,y,front-.026);
+      }
+    }
+    k.add("alloy",bright,rodZ(.033,.04,12),-.084,.134,front-.02)
+      .add("matte",rubber,hose([[-.084,.134,front-.04],[-.157,.19,front-.072],[-.233,.164,front-.06],[-.245,.07,front],[-.15,.039,front+.061]],.02,15,7))
+      .add("alloy",bright,rodZ(.024,.014,10),-.09,.14,front-.051);
     for(const [x,y,r] of [[0,-.12,.085],[0,.06,.06],[.17,.12,.045],[-.17,.02,.05]]) {
       k.add("alloy",bright,ring(r*.76,.005,16,4),x,y,front-.054)
         .add("alloy",cast,rodZ(.014,.018,6),x,y,front-.062);
@@ -514,6 +549,19 @@ function buildEngine(k, e) {
     k.add("steel", "#c9ccce", q(cyl(0.028, 0.03, 12), -0.03, 0.44, front * 0.62));
     const v = (x, y) => [x * Math.cos(ang) - y * Math.sin(ang), x * Math.sin(ang) + y * Math.cos(ang)], a = v(out * 0.1, 0.29), b = v(out * 0.21, 0.27), cx = flat ? b[0] * 0.86 : out * (inline ? 0.27 : 0.33);
     if (full) {
+      for(const f of [-1,1]){
+        const z=f*L*.48;
+        k.add("alloy",cast,q(soft(.18,.18,.024,.011),0,.198,z))
+          .add("alloy",bright,q(rodZ(.05,.026,14),0,.205,z))
+          .add("matte",rubber,q(rodZ(.037,.028,14),0,.205,z))
+          .add("alloy",cast,q(rodZ(.022,.032,6),0,.205,z))
+          .add("paint",cover,q(box(.129,.039,.015),0,.392,f*L*.45));
+        for(const a of [-1,1]){
+          k.add("alloy",bright,q(box(.012,.154,.018),a*.065,.196,z))
+            .add("alloy",bright,q(rodZ(.011,.029,6),a*.065,.27,z))
+            .add("alloy",bright,q(rodZ(.011,.029,6),a*.065,.324,z));
+        }
+      }
       // Head gasket, cover lip, fuel rail and harness. Work in bank coordinates until the exhaust bends away.
       k.add("matte",rubber,q(box(.214,.009,L*.96),0,.255,0))
         .add("alloy",bright,q(box(.194,.012,L*.928),0,.346,0))
@@ -586,6 +634,8 @@ function buildEngine(k, e) {
       const x=inline?-.24:0,y=inline ? .265:flat ? .235:ty+.09,r=.048+.007*stage;
       k.add("alloy",cast,rodZ(r,.15,18),x,y,front+.038).add("alloy",bright,rodZ(r+.006,.014,18),x,y,front-.036)
         .add("matte",rubber,rodZ(r-.008,.01,18),x,y,front-.042);
+      if(!inline&&!flat) k.add("alloy",brass,rodZ(r-.014,.005,16),x,y,front-.048)
+        .add("alloy",cast,box(r*1.75,.009,.009),x,y,front-.054);
       if(e.lay==="v8f"||e.lay==="v10"){
         for(const side of [-1,1]) for(let i=0;i<per;i++){
           const z=z0+i*P;
@@ -601,6 +651,9 @@ function buildEngine(k, e) {
   // turbos: the snail, its two pipes and the wastegate
   const snail = (s, z) => { const x = s * (flat ? 0.4 : 0.37), y = flat ? -0.12 : 0.02; k.add("steel", "#c3c8ca", ring(0.075, 0.04, 22, 10), x, y, z).add("steel", "#c3c8ca", rodZ(0.05, 0.1, 18), x, y, z - 0.07).add("matte", "#0c0c0c", rodZ(0.038, 0.105, 16), x, y, z - 0.072).add("steel", "#8a6a4d", ring(0.07, 0.042, 22, 10), x, y, z + 0.11).add("steel", "#74583f", rodZ(0.045, 0.12, 16), x, y, z + 0.2).add("steel", "#d9a13a", cyl(0.022, 0.07, 12), x + s * 0.1, y + 0.05, z + 0.1);
     if(full) {
+      const radius=.035+.004*stage;
+      k.add("matte",stage>1?"#264477":rubber,cyl(radius+.002,.072,12),x*.978,y+.178,z-.03,-.32,0,s*.11);
+      for(const a of [-1,1]) k.add("alloy",bright,cyl(radius+.004,.01,12),x*.978-a*s*.003,y+.178+a*.026,z-.03-a*.009,-.32,0,s*.11);
       k.add("alloy",bright,ring(.047,.007,16,5),x,y,z-.12).add("alloy",bright,rodZ(.012,.018,8),x,y,z-.13);
       for(let i=0;i<8;i++) k.add("alloy",cast,box(.009,.027,.006).translate(.005,.022,0).rotateZ(TAU*i/8),x,y,z-.127);
       k.add("alloy",brass,bar(V(x+s*.1,y+.05,z+.1),V(x+s*.065,y+.013,z+.18),.006,5));
@@ -623,10 +676,14 @@ export class Workshop {
     if (!lite) this.mats.alloy = S({ roughness: 0.27, metalness: 0.58 });
     const X = ROOM.x, Z = ROOM.z, H = ROOM.h, add = (parent, w, h, draw, pw, ph, o = {}) => { const t = sheet(pw, ph, draw); this.tex.push(t); const m = o.lit ? new THREE.MeshBasicMaterial({ map: t }) : new THREE.MeshStandardMaterial({ map: t, roughness: o.rough ?? 0.92, metalness: 0 }); this.flatMats.push(m); const q = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); q.receiveShadow = !o.lit; parent.add(q); return q; };
     const floor = add(g, X * 2, Z * 2, floorArt, lite ? 512 : 862, lite ? 608 : 1024, { rough: .48 }); floor.rotation.x = -Math.PI / 2;
+    const tiles=new Map();
     const masonry = (m,len) => {
       if(lite) return;
-      const map=relief(true); map.repeat.set(len/.4,H/.4);
-      m.normalMap=map; this.tex.push(map);
+      if (!tiles.has(len)) {
+        const map=relief(true); map.repeat.set(len/.4,H/.4);
+        tiles.set(len,map); this.tex.push(map);
+      }
+      m.normalMap=tiles.get(len);
     };
     if(!lite){
       const t=relief(false); t.repeat.set(7,8);
@@ -712,21 +769,26 @@ export class Workshop {
     const lot = this.lot = new THREE.Group(), tex = (w, h, draw) => { const t = sheet(w, h, draw); this.tex.push(t); return t; }, mat = m => { this.flatMats.push(m); return m; };
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(20, 16).rotateX(-Math.PI / 2), mat(new THREE.MeshStandardMaterial({ map: tex(this.lite ? 512 : 1024, this.lite ? 410 : 819, lotArt), roughness: 0.94, metalness: 0 }))); ground.position.set(0, -0.015, -ROOM.z - 8); ground.receiveShadow = true; lot.add(ground); this.dirt = [ground.material];
     this.gravel=ground.material;
+    this.gravel.color.set("#cfc7c1");
     this.dayMap=this.gravel.map;
+    if(!this.lite) {
+      const grit=relief(false); grit.repeat.set(16,13); this.tex.push(grit);
+      this.gravel.normalMap=grit; this.gravel.normalScale.set(2.4,2.4);
+    }
     if(!this.lite) {
       this.nightMap=tex(1024,819,(c,w,h)=>{
         c.drawImage(this.dayMap.image,0,0);
-        c.fillStyle="#070e25bb"; c.fillRect(0,0,w,h);
+        c.fillStyle="#050d2cbf"; c.fillRect(0,0,w,h);
         for(const x of [-5.84,5.84]) {
           pool(c,w*(.5+x/20),h*.81,w*.176,h*.235,"#ff9950a8");
           pool(c,w*(.5+x/20),h*.84,w*.08,h*.112,"#ffe4a671");
         }
-        pool(c,w*.5,h,w*.29,h*.43,"#ee955c92");
+        pool(c,w*.5,h,w*.29,h*.29,"#df80424e");
       });
     }
     const outer = new THREE.Mesh(new THREE.CircleGeometry(60, 40).rotateX(-Math.PI / 2), mat(new THREE.MeshStandardMaterial({ color: "#301f19", roughness: 1 }))); outer.position.set(0, -0.06, -ROOM.z); lot.add(outer); this.dirt.push(outer.material); this.dirt0 = this.dirt.map(m => m.color.clone());
-    this.skies = [false, true].map(n => tex(1024, 256, (c, w, h) => skyArt(c, w, h, n))); this.sky = new THREE.Mesh(new THREE.CylinderGeometry(52, 52, 26, 48, 1, true), mat(new THREE.MeshBasicMaterial({ map: this.skies[0], side: THREE.BackSide, fog: false }))); this.sky.position.set(0, 11.6, -ROOM.z); lot.add(this.sky);
-    this.zenith = new THREE.Mesh(new THREE.CircleGeometry(52.5, 40).rotateX(Math.PI / 2), mat(new THREE.MeshBasicMaterial({ color: "#2b3a55" }))); this.zenith.position.set(0, 24.5, -ROOM.z); lot.add(this.zenith);
+    this.skies = [false, true].map(n => tex(1024, 256, (c, w, h) => skyArt(c, w, h, n))); this.sky = new THREE.Mesh(new THREE.CylinderGeometry(39, 39, 19.5, 48, 1, true), mat(new THREE.MeshBasicMaterial({ map: this.skies[0], side: THREE.BackSide, fog: false }))); this.sky.position.set(0, 8.7, -ROOM.z); lot.add(this.sky);
+    this.zenith = new THREE.Mesh(new THREE.CircleGeometry(39.4, 40).rotateX(Math.PI / 2), mat(new THREE.MeshBasicMaterial({ color: "#2b3a55" }))); this.zenith.position.set(0, 18.4, -ROOM.z); lot.add(this.zenith);
     // a rail fence down each side, and a lamp post
     const k = new Kit(this.mats), Z = -ROOM.z; for (const s of [-1, 1]) { for (let i = 0; i < 8; i++) k.add("matte", "#5b4027", box(0.13, 1.15, 0.13), s * 8.2, 0.57, Z - 0.6 - i * 2.4); for (const y of [0.48, 0.95]) k.add("matte", "#6b4c2e", box(0.05, 0.13, 17), s * 8.2, y, Z - 9); }
     if(!this.lite) desert(k,Z);
