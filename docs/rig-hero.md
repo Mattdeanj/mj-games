@@ -4900,3 +4900,10 @@ head goes through the roof, the wheel is out of reach, or a hand is off the rim.
 is shifted by `(rearW - 0.49)` wheelbases from the numbers in its tool file).
 
 Not checked: a real phone. The seats of the DeLorean and both Defenders are for their new models (PRs 118 and 119).
+
+**Out of the rig, mending it** (`js/mechanic.js`; owner, 2026-12-28: "have me get out of the car and fix whatever's broken").
+The same figure, stood up and without the seat belt, acts out `game.harm.fix` while the repair sets it (the fields are at the
+top of the file). It climbs out by the seat, goes round the rig along a line 0.4 m off the body and never through it, kneels or
+stands with both hands on the job, and climbs back in. A door does not open: in a closed rig it passes through. It comes out of
+the Tumbler and the tank too, from the top. The living cars have nobody, so nobody gets out of them. `wayRound(veh, from, to).len` is how far
+it has to go, for allowing time. Friends online do not see it. `node tests/mechanic.mjs` checks every rig on a slope.

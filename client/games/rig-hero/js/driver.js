@@ -50,7 +50,9 @@ let asset = null, plain = false;
 const url = new URL("../models/driver.glb", import.meta.url);
 // Asked for with the rig's own model. Without it a rig is driven empty, as before; it is asked for again next time.
 export function loadDriver(rig) {
-  if (!SEATS[rig.id]) return Promise.resolve(null);
+  return SEATS[rig.id] ? loadFigure() : Promise.resolve(null);
+}
+export function loadFigure() {
   return asset ||= (async () => {
     const [{ GLTFLoader }, { MeshoptDecoder }, data] = await Promise.all([import("../vendor/GLTFLoader.js"), import("../vendor/meshopt_decoder.module.js"),
       fetch(url).then(r => { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); })]);
@@ -102,36 +104,33 @@ const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3
 function frame(dir, side, out) { v1.set(...dir).normalize(); v3.crossVectors(v1, v2.set(...side)).normalize(); v2.crossVectors(v3, v1); return out.setFromRotationMatrix(m1.makeBasis(v1, v2, v3)); }
 // The plane a limb is bent in, as the figure was drawn, undone.
 const limbOf = (a, b, c) => ({ up: frame(sub(b, a), sub(c, a), new THREE.Quaternion()).invert(), low: frame(sub(c, b), sub(a, b), new THREE.Quaternion()).invert() });
-const SIDES = [["L", -1], ["R", 1]], LIMB = {};
+export const SIDES = [["L", -1], ["R", 1]], LIMB = {};
 for (const [k] of SIDES) { LIMB["arm" + k] = limbOf(B["arm" + k], B["fore" + k], B["hand" + k]); LIMB["thigh" + k] = limbOf(B["thigh" + k], B["shin" + k], B["foot" + k]); }
 // The wheel's rim at angle a: axes and a point given in them (outwards, round it, towards the driver).
-function rim(wheel, rad, tilt, a, side, q, wrist) {
+export function rim(wheel, rad, tilt, a, side, q, wrist) {
   const ca = Math.cos(a), sa = Math.sin(a), C = Math.cos(tilt), S = Math.sin(tilt), [o, t, n] = WRIST;
   if (wrist) { const x = ca * (rad + o) - side * sa * t, u = sa * (rad + o) + side * ca * t; wrist[0] = wheel[0] + x; wrist[1] = wheel[1] + u * C + n * S; wrist[2] = wheel[2] - u * S + n * C; }
   return q.setFromRotationMatrix(m1.makeBasis(v1.set(ca, sa * C, -sa * S), v2.set(-sa, ca * C, -ca * S), v3.set(0, S, C)));
 }
-const HELD = {}; for (const [k, side] of SIDES) HELD[k] = rim(BIND.wheel, BIND.rad, BIND.tilt, side > 0 ? BIND.hold : Math.PI - BIND.hold, side, new THREE.Quaternion()).invert();
+export const HELD = {}; for (const [k, side] of SIDES) HELD[k] = rim(BIND.wheel, BIND.rad, BIND.tilt, side > 0 ? BIND.hold : Math.PI - BIND.hold, side, new THREE.Quaternion()).invert();
 
 const TURN = 1.0, NEAR = 13, GONE = 110;      // how far the hands go round at full lock, rad; how far off, m, the plain figure takes over, and nobody is drawn
-export class Driver {
-  constructor(rig, model, seat = SEATS[rig.id]) {
-    const open = !seat.roof || !!seat.open;
-    this.seat = seat; this.lock = rig.steer * Math.PI / 180; this.at = fit(seat);
-    const g = this.group = new THREE.Group(); g.name = "Driver"; g.position.set(...this.at.hip); const k = this.at.size; g.scale.setScalar(k);
-    this.wheel = sub(seat.wheel, this.at.hip).map(v => v / k); this.rad = seat.wheel[3] / k; this.floor = (seat.floor + 0.1 - this.at.hip[1]) / k; this.bones = {}; this.pos = {}; this.rot = {};
-    // The skeleton is this driver's own; the two meshes' shapes are shared by everyone.
-    const src = model.near.skeleton, bones = src.bones.map(b => { const n = new THREE.Bone(); n.name = b.name; g.add(n); this.bones[b.name] = n; this.rot[b.name] = n.quaternion; this.pos[b.name] = B[b.name].slice(); return n; });
-    const shade = seat.shade ?? (open ? 1 : 1.6), lod = this.lod = new THREE.LOD(); this.skeletons = [];
+// The figure on a skeleton of its own; the two meshes' shapes are shared by everyone. Joints (`pos`) and turns (`rot`) are
+// all in the group's axes, whose origin is where the hips are when it sits.
+export class Figure {
+  constructor(model, shade, shadow) {
+    const g = this.group = new THREE.Group(); this.bones = {}; this.pos = {}; this.rot = {}; this._w = [0, 0, 0];
+    for (const b of model.near.skeleton.bones) { const n = new THREE.Bone(); n.name = b.name; g.add(n); this.bones[b.name] = n; this.rot[b.name] = n.quaternion; this.pos[b.name] = B[b.name].slice(); }
+    const lod = this.lod = new THREE.LOD(); this.skeletons = [];
     this.material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, envMapIntensity: 0.75 * shade }); this.material.name = "Driver"; this.material.color.setScalar(shade);
     // how rough each spot is comes with its colour
     this.material.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor *= vColor.a;"); };
     this.material.customProgramCacheKey = () => "driver";
     const add = (m, d) => {
       const o = new THREE.SkinnedMesh(m.geometry, this.material), order = m.skeleton.bones.map(b => this.bones[b.name]), sk = new THREE.Skeleton(order, m.skeleton.boneInverses); this.skeletons.push(sk);
-      o.bind(sk, m.bindMatrix); o.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.2, -0.25), 1.15); o.castShadow = o.receiveShadow = open; lod.addLevel(o, d); };
+      o.bind(sk, m.bindMatrix); o.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, -0.2), 1.35); o.castShadow = o.receiveShadow = shadow; lod.addLevel(o, d); };
     if (!plain) add(model.near, 0); add(model.far, plain ? 0 : NEAR); lod.addLevel(new THREE.Object3D(), GONE);
     g.add(lod);
-    this.turn = this.yaw = this.roll = this.nod = this.dip = 0; this.a = [0, 0, 0]; this.v = null; this._w = [0, 0, 0]; this._e = [0, 0, 0]; this.pose();
   }
   // Where `child` goes when its parent has moved and turned from how the figure was drawn.
   _hang(child, parent) { const p = this.pos[child], o = this.pos[parent], b = B[child], c = B[parent]; v1.set(b[0] - c[0], b[1] - c[1], b[2] - c[2]).applyQuaternion(this.rot[parent]); p[0] = o[0] + v1.x; p[1] = o[1] + v1.y; p[2] = o[2] + v1.z; }
@@ -140,6 +139,17 @@ export class Driver {
     const d = Math.hypot(target[0] - a[0], target[1] - a[1], target[2] - a[2]), k = Math.min(1, (l1 + l2) * 0.998 / d); for (let i = 0; i < 3; i++) c[i] = a[i] + (target[i] - a[i]) * k;
     this._pole ||= [0, 0, 0]; this._pole[0] = pole[0] * s; this._pole[1] = pole[1]; this._pole[2] = pole[2]; bend(a, c, l1, l2, this._pole, b);
     frame(sub(b, a), sub(c, a), this.rot[top + side]).multiply(L.up); frame(sub(c, b), sub(a, b), this.rot[mid + side]).multiply(L.low);
+  }
+  _place() { for (const n in this.bones) this.bones[n].position.fromArray(this.pos[n]); }
+  dispose() { for (const s of this.skeletons) s.dispose(); this.material.dispose(); }
+}
+export class Driver extends Figure {
+  constructor(rig, model, seat = SEATS[rig.id]) {
+    const open = !seat.roof || !!seat.open; super(model, seat.shade ?? (open ? 1 : 1.6), open);
+    this.seat = seat; this.lock = rig.steer * Math.PI / 180; this.at = fit(seat);
+    const g = this.group, k = this.at.size; g.name = "Driver"; g.position.set(...this.at.hip); g.scale.setScalar(k);
+    this.wheel = sub(seat.wheel, this.at.hip).map(v => v / k); this.rad = seat.wheel[3] / k; this.floor = (seat.floor + 0.1 - this.at.hip[1]) / k;
+    this.turn = this.yaw = this.roll = this.nod = this.dip = 0; this.a = [0, 0, 0]; this.v = null; this.pose();
   }
   pose() {
     const R = this.rot, P = this.pos, L = this.at.lean - BIND.lean;
@@ -157,7 +167,7 @@ export class Driver {
       const t = P["thigh" + k], fy = this.floor, reach = this.seat.legs || 0.8; w[0] = side * 0.13; w[1] = Math.max(fy, -0.62); w[2] = t[2] - Math.sqrt(Math.max(0.1, reach * reach - (w[1] - t[1]) ** 2)); this._limb("thigh", "shin", "foot", k, LEN.thigh, LEN.shin, KNEE, w);
       R["foot" + k].identity();
     }
-    for (const n in this.bones) this.bones[n].position.fromArray(P[n]);
+    this._place();
   }
   // Once a frame, after the rig has moved.
   sync(veh, dt) {
@@ -171,5 +181,4 @@ export class Driver {
     this.roll = ease(this.roll, clamp(right * 0.013, -0.13, 0.13), 6); this.nod = ease(this.nod, clamp(-back * 0.012, -0.13, 0.03), 6); this.dip = ease(this.dip, clamp((9.81 - up) * 0.0022, -0.02, 0.02), 12);
     this.pose();
   }
-  dispose() { for (const s of this.skeletons) s.dispose(); this.material.dispose(); }
 }
