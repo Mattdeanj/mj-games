@@ -55,9 +55,7 @@ export async function loadRig(rig) {
       const mat = mesh.material;
       mat.envMap = probe;
       mat.envMapIntensity = rig.tracks ? 0.7 : mat.name === "Paint" ? 1.44 : 0.98;
-      if (mat.name === "Paint" && rig.id.startsWith("defender-")) mat.envMapIntensity = 0.85;      // solid colours on big flat panels: more than this bleaches them
-      if (mat.name === "Paint" && classics.has(rig.id)) mat.envMapIntensity = 0.85;
-      if (mat.name === "Paint" && ownPanels[rig.id]) mat.envMapIntensity = ownPanels[rig.id];
+      if (mat.name === "Paint" && PANELS[rig.id]) mat.envMapIntensity = PANELS[rig.id];
       if (rig.id === "ford-ranger-raptor") {
         if (mat.name === "Paint") mat.envMapIntensity = 0.23;
         if (mat.name === "Rubber") mat.envMapIntensity = 0.69;
@@ -72,8 +70,10 @@ export async function loadRig(rig) {
   return scene;
 }
 
-// Rigs drawn from panels with tools/rig-hero/parts.mjs, and how strongly each one's paint mirrors the sky.
-const ownPanels = { "ineos-grenadier": 0.85, "unimog": 0.7, "dune-buggy": 1.0, "aston-db5": 1.0 };
+// Rigs drawn from separate panels (tools/rig-hero/panels.mjs), and how strongly each one's paint mirrors the sky: solid colours on big
+// flat panels bleach with more than this. A rig without a row has 1.44.
+const PANELS = { "defender-classic": 0.85, "defender-new": 0.85, "willys-mb": 0.85, "toyota-fj40": 0.85, "chevy-k5": 0.85, "toyota-older": 0.85, "humvee": 0.85, "ineos-grenadier": 0.85, "unimog": 0.7, "dune-buggy": 1, "aston-db5": 1,
+  "ford-f150-raptor-r": 0.85, "toyota-trd-pro": 0.85, "rivian-r1t": 0.85, "gmc-hummer-ev": 0.85 };
 // Per-vehicle reflection probe. The game's sky remains the fallback.
 async function loadProbe(id) {
   const { RGBELoader } = await import("../vendor/RGBELoader.js");
@@ -601,5 +601,3 @@ export function buildRig(rig, veh, gear, scene) {
 const _t = [0, 0, 0],
   _x = new THREE.Vector3(1, 0, 0);
 
-// Flat panels in solid colours, like the Defenders: the same calmer paint. (PR 103 caps bright sun spots for every rig.)
-const classics = new Set(["willys-mb", "toyota-fj40", "chevy-k5", "toyota-older", "humvee"]);

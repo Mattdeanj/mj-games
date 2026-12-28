@@ -1000,14 +1000,11 @@ x0.9 because its sand approach now bogs the computer driver at street pressure.
 
 ## The Cybertruck model (`tools/rig-hero/cybertruck.mjs`)
 
-Built by its own tool, not `models.mjs` (which skips it). The body is flat panels, so it is drawn as polygons in
-side view and laid onto the body side, which four lines describe: rocker, crease, upper edge and the flat top.
-Each panel is its own piece with shut lines between; the glass is see-through onto a cabin with seats, dash,
-screen and wheel; the stainless is a brushed-grain normal and roughness map made by the tool and packed into the
-glb. It loads through the plain path in `js/rig-model.js` (no detail levels, no reflection probe).
+Built by its own file on the detail kit's `studio` and on `panels.mjs`. The body side is described by four lines: rocker,
+crease, upper edge and the flat top. `skin(s, d)` is that side with `d` measured from the crease, so the fold runs along a
+grid line and stays sharp (`folds`). Each sheet is its own panel with real gaps; the stainless is a brushed-grain normal
+and roughness map (`brushed.mjs`) packed into the glb, laid on by `grain`.
 Rebuild: `node tools/rig-hero/cybertruck.mjs` (needs three in `tools/rig-hero/node_modules`, see above).
-Note: the game draws see-through glass much fainter than its opacity says, so the glass opacities in the tool
-are set high on purpose.
 
 - Trail picker (Matt, 2026-12-23: "let's hide those for now"): only built trails and the states that have one are listed. The 17 unbuilt trails stay in `data/catalog.json`; they show again as soon as each is baked.
 
@@ -2282,7 +2279,7 @@ of detail. ChatGPT's rigs (Wrangler, Bronco, Jimny, GX 550, G 63, Tumbler and Ba
 - `truck.mjs` keeps the wheel wells and floor behind the body's front where an arch starts ahead of it (the Humvee).
 - Each body must use the `Trim` and `Gunmetal` materials somewhere: the snorkel and winch borrow them, and turn white without.
 - The Humvee's front seats sit 15 cm lower than before, so a driver's head clears the roof. It has no head restraints.
-- All five share the Defenders' calmer reflections (`classics` in `js/rig-model.js`). Shapes are drawn by eye.
+- All five share the Defenders' calmer reflections (`PANELS` in `js/rig-model.js`). Shapes are drawn by eye.
 - Sizes, new then old: willys-mb 0.80 MB (0.50), toyota-fj40 1.18 MB (0.64), chevy-k5 1.25 MB (0.44),
   toyota-older 1.26 MB (0.51), humvee 1.28 MB (0.53). Triangles 143,000 to 268,000 each.
 
@@ -2303,10 +2300,26 @@ Defenders were. Size, wheel positions and driving figures did not change. Shapes
   tips are where they were, because `js/gadgets.js` fires from fixed points.
 - `studio()` in `detail.mjs` now draws every rig with its weight 49% back (the same two lines as in the DeLorean's pull
   request): without that, a rebuilt rig with `rearW`, such as the buggy, sat 6 cm off its wheels.
-- `ownPanels` in `js/rig-model.js` sets how strongly each one's paint reflects.
+- `PANELS` in `js/rig-model.js` sets how strongly each one's paint reflects.
 - Sizes, old to new: Grenadier 0.70 to 1.37 MB, 92,000 to 192,000 stored triangles; Unimog 0.43 to 1.08 MB, 68,000 to 168,000;
   buggy 0.46 to 1.02 MB, 57,000 to 140,000; DB5 0.62 to 1.25 MB, 75,000 to 205,000. On Hell's Revenge at
   Medium a frame with the Grenadier goes from 185 to 211 draw calls and from 0.96 to 1.18 million triangles.
+
+### The modern trucks, panel by panel (owner's ask, 2026-12-28)
+
+F-150 Raptor R, 4Runner TRD Pro, R1T, Hummer EV and Cybertruck were redrawn the same way. Driving figures did not change.
+
+- `tools/rig-hero/modern.mjs` holds what the first four share: `modern(c, lines)` gives wings with a rolled shoulder,
+  swellings over the wheels, the glasshouse, screen, bonnet, roof, bed, mirrors and `sideText`; `forged` draws wheels.
+  A rig file gives the body lines, then draws its own face and tail. `side` is the body without the swelling over a
+  wheel, `swollen` with it. The wing's top runs to the bonnet's own edge (`edgeY`), so the seam stays even at the nose.
+- The area warnings left (R1T, Hummer EV, F-150, each a few per cent too much) show nowhere on the model.
+- `spec.wellLow(s)` in `truck.mjs` says how far down the tub over a wheel hangs; the Hummer EV's nose is too high for the default.
+- `js/rig-model.js`: the four painted ones take the Defenders' calmer paint reflection (`modern`).
+- Front seats and steering wheels stand where they did, for the driver figure. Shapes are drawn by eye, not from photographs.
+- Size and triangles, before to after: F-150 128,000 to 221,000 (1.23 MB), 4Runner 119,000 to 197,000 (1.11 MB), R1T
+  108,000 to 183,000 (0.96 MB), Hummer EV 113,000 to 184,000 (0.95 MB), Cybertruck 51,000 to 137,000 (0.84 MB). On t34 at
+  Medium the F-150 adds 8 draw calls and the Cybertruck 32.
 
 ### Ford Ranger Raptor and F-150 Raptor R
 

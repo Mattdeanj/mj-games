@@ -201,6 +201,7 @@ export async function truck(id, spec) {
   }
   // The dark tub over each wheel.
   function wells() {
+    const low = spec.wellLow || ((s) => rocker(s) - 0.06); // how far down the tub hangs
     for (const [i, a] of arches.entries()) {
       if (a.off) continue;
       const xin = abs(v.wheels[i * 2].lx) - 0.2,
@@ -208,8 +209,8 @@ export async function truck(id, spec) {
       for (let k = 0; k <= 28; k++) {
         const [sa, y] = archPt(a, (k / 28) * PI),
           s = max(sa, B.s0 + 0.05), // an arch can start ahead of the body
-          yy = max(y, rocker(s) - 0.06);
-        rows.push([[flankX(s, max(yy, rocker(s))) - 0.014, yy, zs(s)], [xin, yy + 0.01, zs(s)], [xin, rocker(s) - 0.06, zs(mix(s, a.c, 0.25))]]);
+          yy = max(y, low(s));
+        rows.push([[flankX(s, max(yy, rocker(s))) - 0.014, yy, zs(s)], [xin, yy + 0.01, zs(s)], [xin, low(s), zs(mix(s, a.c, 0.25))]]);
       }
       S.sheet(M.black, rows, { two: true, inside: true, from: [0.7, r, zs(a.c)] });
     }
