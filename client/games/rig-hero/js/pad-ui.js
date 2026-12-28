@@ -180,6 +180,7 @@ export class PadUI {
   // ---------------------------------------------------------------- menus
   _scope() { const a = this.app; return !a.sheet.hidden ? a.sheet : !a.menu.hidden ? a.menu : null; }
   _menu(edges, dt) {
+    if (window.RH_OPENING) { if (edges.length) window.RH_OPENING.skip(); return; }      // the opening is up: any button ends it, and presses nothing behind it
     const p = this.pads, scope = this._scope(); if (!scope) return;
     for (const i of edges) {
       if (i === p.yes) { const f = this._at(); if (f && scope.contains(f)) f.click(); else this._move(scope, "down"); }

@@ -107,7 +107,9 @@ export function openHome(app, warm) {
   const here = () => pic.isConnected && app.menu.classList.contains("camp"); let run = 0;
   const keepStill = async v => { const key = keyOf(), src = await v.still(); if (!src || !here()) return false; app._still = { key, rig: rig.id, src }; const n = el("img", "camp-still"); n.alt = ""; n.src = src; n.dataset.key = key; n.dataset.rig = rig.id; try { await n.decode(); } catch (e) { /* shown all the same */ } if (!here()) return false; pic.querySelector(".camp-still").replaceWith(n); keepCopy(); return true; };
   const wait = (test, ms) => new Promise(done => { const t0 = performance.now(), look = () => { if (test()) return done(true); if (!here() || performance.now() - t0 > ms) return done(false); setTimeout(look, 60); }; look(); });
-  const calls = { clear, onmarks: () => { if (view && app.campView === view) place(); }, ontap: tap }, mine2 = v => { view = app.campView = v; v.q = app.settings.quality; v.shows = scene.join("|"); v.held = () => !app.sheet.hidden; };
+  // the opening (index.html) stands in front until there is a camp to show; with none to be had, it goes too
+  const opening = window.RH_OPENING, shown = () => { if (opening) requestAnimationFrame(() => requestAnimationFrame(opening.ready)); };
+  const calls = { clear, onmarks: () => { if (view && app.campView === view) place(); }, ontap: tap }, mine2 = v => { view = app.campView = v; v.q = app.settings.quality; v.shows = scene.join("|"); v.held = () => !app.sheet.hidden; v.hold = opening ? () => !opening.left || performance.now() - opening.left < 480 : null; };      // (the friend drives up when the opening has let go of the view, not behind it)
   // The camp has been standing here a moment: the garage is got ready up the road, so that the ride there ends in it.
   const later = v => setTimeout(() => { if (here() && view === v && app.campView === v && !riding) app._shopReady(); }, 900);
   const start = async () => {
@@ -117,8 +119,8 @@ export function openHome(app, warm) {
     else try { v = new CampView(pic, { quality: app.settings.quality, set: { biome, light }, mud, ...calls }); mine2(v); rigged = v.setRig(rig, ids); } catch (e) { console.error(e); return; }      // no second picture to be had: the print stays
     const pal = navigator.connection?.saveData ? Promise.resolve() : rigged.then(() => v.friend(S.convoy, rig.id));
     if (!await wait(() => v.dead || v.settled(), 60000) || v.dead || view !== v) return;
-    if (!low) v.canvas.classList.add("up");
-    await Promise.race([pal, new Promise(r => setTimeout(r, 8000))]); await wait(() => v.dead || v.move || !v.pal || v.pull === 1, 6000); if (v.dead || v.move || !here() || view !== v) return;
+    if (!low || opening && window.RH_OPENING) { v.canvas.classList.add("up"); shown(); }      // (Low, at the first opening: seen while it is drawn, until its still takes its place)
+    await Promise.race([pal, new Promise(r => setTimeout(r, 8000))]); await wait(() => v.dead || v.move || !v.pal || v.pull === 1, 12000); if (v.dead || v.move || !here() || view !== v) return;
     await new Promise(r => setTimeout(r, 120)); if (v.dead || v.move || !here()) return; const ok = app._still && app._still.key === keyOf() && pic.querySelector(".camp-still").dataset.key === app._still.key || await keepStill(v); later(v); if (low && ok && app.campView === v) { app.campView = view = null; v.dispose(); }
   };
   if (window.ResizeObserver) { let first = true, due = 0; const ro = new ResizeObserver(() => { if (!here()) return ro.disconnect(); room = sizes = null; if (first) { first = false; return; } if (view && !view.dead) view.dirty = true; else if (low) { clearTimeout(due); due = setTimeout(() => { if (here() && !app.campView && !(app._still && app._still.key === keyOf())) start(); }, 400); } }); ro.observe(app.menu); ro.observe(sheet); }
@@ -126,6 +128,7 @@ export function openHome(app, warm) {
   const kept0 = low ? null : app._take("camp");
   if (kept0 && kept0.shows === scene.join("|") && kept0.camp && kept0.stood) {      // the camp as it was left: here at once
     mine2(kept0); if (kept0.wake(pic, { ...calls, same: true })) app.menu.classList.add("back"); if (!kept0.pal && !navigator.connection?.saveData) kept0.friend(S.convoy, rig.id); later(kept0);
-  } else { app.kept.camp = kept0; requestAnimationFrame(() => setTimeout(start, 30)); }      // the keys first, then the picture
+  } else { app.kept.camp = kept0; requestAnimationFrame(() => setTimeout(() => start().finally(shown), 30)); }      // the keys first, then the picture
+  if (opening) opening.home();
   if (document.body.classList.contains("pad")) { const f = sheet.querySelector(".home-drive"); if (f) f.focus({ preventScroll: true }); }
 }
