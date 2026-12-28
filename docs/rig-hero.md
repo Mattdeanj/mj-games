@@ -3957,10 +3957,17 @@ Tried and dropped: cutting the engine at once with the brakes on (fewer still of
 Checks: `tests/track.mjs` (new part `wide`; `turnin` unchanged), road-grip, mechanics, obstacles and all-trails on t34, race on k7, k5 and k1, stock, tuning, release, playground, smooth-road, terrain-modes,
 hairpins, gears, reverse, jumps, recovery-jobs, arena, city-race, city-convoy, fly, syntax, types.
 
-## The braking line (`js/brake-line.js`, `Markers._brakeLine` in `js/scenery.js`; hourly run 61, 2026-12-26)
+## The line to follow (`js/guide-line.js`; owner's ask, 2026-12-28)
+
+It was a flat, even orange strip. It is now a run of chevrons pointing the way, laid on the ground: they stay where they are, so they run under the rig as it drives. A thin dark edge keeps them clear of pale rock, a wash of
+colour joins them up, and far off, where they are too small to tell apart, they become an even band and fade out. One mesh and one draw call on every trail and road. Its rows are a ring: only the ones the rig has passed are laid again,
+at the far end, so it is closer to the ground than before (a row every 0.65 m on a trail, not 1.5) without reading more of it. Widths, spacing and colours are `LOOK` and the uniforms at the top of the file.
+Check: `tests/guide-line.mjs` (rows on the ground and in order after driving, backing up and being set down; the colours of the braking line).
+
+## The braking line (`js/brake-line.js`, drawn by `js/guide-line.js`; hourly run 61, 2026-12-26)
 
 Every place has an orange line painted down it. On a paved road (not on trails) it now says how fast is too fast, like Forza's: green where the rig's speed is fine, amber where it is only just,
-red and twice as wide where it has to brake (the width is for anyone who cannot tell red from green). `BrakeLine.read` works backwards along the road from 90 m or more ahead: what each bend allows this rig (74% of
+red and nearly twice as wide where it has to brake (the width is for anyone who cannot tell red from green). `BrakeLine.read` works backwards along the road from 90 m or more ahead: what each bend allows this rig (74% of
 its tires' grip as they are now, rain included, or 60% of what would tip it), and what it can still slow down to in time, up or down hill. It turns round with the rig, and wraps at the end of a lap.
 Colours follow the speed every frame; the road is read again every 1.5 m. About 0.03 ms a frame. Settings has "Braking line", On or Off; Off is the plain orange line. Boston keeps its brick line instead, and it is not shown while flying.
 
