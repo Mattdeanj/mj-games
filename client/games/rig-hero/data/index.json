@@ -1,7 +1,7 @@
 {
  "t34": {
   "id": "t34",
-  "length":12435,
+  "length": 12435,
   "gain": 443,
   "lidar": 1.0,
   "bytes": 4393965,
@@ -405,6 +405,54 @@
   "lon": -110.3,
   "biome": "slickrock",
   "elevMax": 1700,
+  "approx": false
+ },
+ "k8": {
+  "id": "k8",
+  "length": 15567,
+  "gain": 442,
+  "lidar": 1,
+  "bytes": 10707867,
+  "lat": 32.99597,
+  "lon": -115.07291,
+  "biome": "desert",
+  "elevMax": 169,
+  "approx": false
+ },
+ "k9": {
+  "id": "k9",
+  "length": 17647,
+  "gain": 702,
+  "lidar": 1.0,
+  "bytes": 3780394,
+  "lat": -77.845632,
+  "lon": 166.640919,
+  "biome": "polar",
+  "elevMax": 302,
+  "approx": false
+ },
+ "k50": {
+  "id": "k50",
+  "length": 33410,
+  "gain": 654,
+  "lidar": 1.0,
+  "bytes": 9468643,
+  "lat": 61.755925,
+  "lon": 24.90234,
+  "biome": "boreal",
+  "elevMax": 182,
+  "approx": false
+ },
+ "k10": {
+  "id": "k10",
+  "length": 22334,
+  "gain": 303,
+  "lidar": 0.0,
+  "bytes": 5199007,
+  "lat": -4.702016,
+  "lon": -61.288292,
+  "biome": "jungle",
+  "elevMax": 49,
   "approx": false
  }
 }

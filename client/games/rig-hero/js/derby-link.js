@@ -167,7 +167,7 @@ export class DerbyLink {
     const now = performance.now() / 1000, t = r[0] / 1000;
     for (let i = 1; i + 14 <= r.length; i += 14) {
       const c = this.car(r[i]); if (!c || !c.far || !c.r || c.man) continue; const v = c.veh, w = c.rest || [0, 0, 0, 0], dt = Math.min(0.3, Math.max(0, t - (c.at || t))); c.at = t; const m = v.m, sp = -(r[i + 8] * m[6] + r[i + 9] * m[7] + r[i + 10] * m[8]) / 100; c.roll = ((c.roll || 0) + sp / v.r * dt) % 6283.185;
-      c.r.take([t, r[i + 1] / 1000, r[i + 2] / 1000, r[i + 3] / 1000, r[i + 4] / 1e4, r[i + 5] / 1e4, r[i + 6] / 1e4, r[i + 7] / 1e4, r[i + 8] / 100, r[i + 9] / 100, r[i + 10] / 100, r[i + 11] / 100, ...w, c.roll, c.roll, c.roll, c.roll, 1, 0, 0, 0, 0, r[i + 12] / 1000, r[i + 13] / 1000, 0, 0, 0, 0], now);
+      c.r.take([t, r[i + 1] / 1000, r[i + 2] / 1000, r[i + 3] / 1000, r[i + 4] / 1e4, r[i + 5] / 1e4, r[i + 6] / 1e4, r[i + 7] / 1e4, r[i + 8] / 100, r[i + 9] / 100, r[i + 10] / 100, r[i + 11] / 100, ...w, c.roll, c.roll, c.roll, c.roll, 1, 0, 0, 0, 0, 0, 0, r[i + 12] / 1000, r[i + 13] / 1000, 0, 0, 0, 0], now);
     }
   }
 

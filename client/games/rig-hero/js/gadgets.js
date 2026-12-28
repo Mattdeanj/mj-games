@@ -50,7 +50,7 @@ export class Gadgets {
     this.seat = null; this.camT = 0; this.plate = 0; this.plateT = 0; this.obSeen = game.obNext; this.cork = 0;
     if (!game.hud.bare || !game.world.slicks) game.world.slicks = [];
     // its explosions are the tank's (js/cannon.js), and friends online are told of each one through `veh.blasts` (js/remote.js)
-    this.volley = 0; if (game.rig.jet || this.bond) { game.guns(); this.sent = game.veh.blasts = { n: 0, p: [0, 0, 0], size: 1 }; }
+    this.volley = 0; if (game.rig.jet || this.bond) { game.guns(); if (!game.hud.bare) this.sent = game.veh.blasts = { n: 0, p: [0, 0, 0], size: 1 }; }
     this.bind();
     this._panel();
     if (game.hud.bare) return;      // a rival's own set, in the derby: no keys, no camera
@@ -381,7 +381,7 @@ export class Gadgets {
     const cam = g._camera.bind(g); g._camera = (dt, snap) => { if (T.hold > 0 && !snap) return; cam(dt, snap); };
     T.dates = ["Nov 5, 1955", "Oct 21, 2015", "Sep 2, 1885", "Oct 26, 1985"]; T.trails = []; T.armed = true; T.ready = true;
     this.set("circuits", true);
-    g.hud.say("Time circuits are on. Take it to 88 miles an hour.", 6);
+    g.hud.tip("Time circuits are on. Take it to 88 miles an hour.", 6);
   }
   _flash(k) { const f = this.tj.flash; if (!f) return; const calm = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches; f.style.transition = "none"; f.style.opacity = String(calm ? k * 0.35 : k); void f.offsetWidth; f.style.transition = "opacity " + (0.35 + k * 0.5) + "s ease-out"; f.style.opacity = "0"; }
   // jagged bolts between points on the body's box, redrawn every frame they show

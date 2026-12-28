@@ -23,7 +23,7 @@ function png16(w, h, v) {
   const head = Buffer.alloc(13); head.writeUInt32BE(w, 0); head.writeUInt32BE(h, 4); head[8] = 16;
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", head), chunk("IDAT", zlib.deflateSync(Buffer.concat(rows), { level: 9 })), chunk("IEND", Buffer.alloc(0))]);
 }
-const BARE = { slickrock: ["#a8623c", "#c98a5a"], desert: ["#a98c62", "#cdb58a"], alpine: ["#66734e", "#938c80"], forest: ["#4f6a3c", "#7d7a58"], pine: ["#556b42", "#8a7d5a"], sierra: ["#6f7550", "#a39a86"], prairie: ["#7d8a4a", "#a59a63"] };
+const BARE = { boreal: ["#47653f", "#74785a"], slickrock: ["#a8623c", "#c98a5a"], desert: ["#a98c62", "#cdb58a"], alpine: ["#66734e", "#938c80"], forest: ["#4f6a3c", "#7d7a58"], jungle: ["#3f6b33", "#8f6a45"], pine: ["#556b42", "#8a7d5a"], sierra: ["#6f7550", "#a39a86"], prairie: ["#7d8a4a", "#a59a63"], polar: ["#dfe6ee", "#5a4d44"] };
 // The places along the way: a trail's obstacles, or the named parts of a road, a circuit or a city.
 function stops(meta) {
   if (meta.obstacles && meta.obstacles.length) return meta.obstacles.map(o => ({ name: o.name, s: (o.s0 + o.s1) / 2, rating: o.rating || 0, note: o.needs || o.note || "" }));
@@ -75,7 +75,7 @@ for (const id of fs.readdirSync(DATA).filter(d => fs.existsSync(path.join(DATA, 
   const jpg = m0.color ? fs.readFileSync(path.join(DATA, id, m0.color.file)).toString("base64") : null, webp = Buffer.from(await page.evaluate(a => paint(a), { meta: { biome: m0.biome, color: m0.color }, R, h: Array.from(h), jpg }), "base64");
   const along = s => { let i = 0; while (i < w.px.length - 1 && w.ps[i] < s) i++; return i; }, places = stops(m0).map(({ s, ...o }) => { const i = along(s); return { ...o, x: +w.px[i].toFixed(1), z: +w.pz[i].toFixed(1) }; });
   const n = Math.min(POINTS, w.px.length), line = Buffer.alloc(n * 4), part = (v, a, L) => Math.round(Math.max(0, Math.min(1, (v - a) / L)) * 65535); for (let i = 0; i < n; i++) { const k = Math.round(i / (n - 1) * (w.px.length - 1)); line.writeUInt16LE(part(w.px[k], R.x0, (W - 1) * R.res), i * 4); line.writeUInt16LE(part(w.pz[k], R.z0, (H - 1) * R.res), i * 4 + 2); }
-  const head = Buffer.from(JSON.stringify({ id, biome: m0.biome, arena: m0.arena ? 1 : 0, loop: m0.paved && m0.paved.loop ? 1 : 0, R, n, stops: places, png: png.length })), size = Buffer.alloc(4); size.writeUInt32LE(head.length);
+  const head = Buffer.from(JSON.stringify({ id, biome: m0.biome, arena: m0.arena ? 1 : 0, ...(m0.dunes ? { dunes: 1 } : {}), loop: m0.paved && m0.paved.loop ? 1 : 0, R, n, stops: places, png: png.length })), size = Buffer.alloc(4); size.writeUInt32LE(head.length);
   const buf = Buffer.concat([size, head, line, png, webp]); fs.writeFileSync(path.join(OUT, id + ".bin"), buf); bytes += buf.length; console.log(id, W + "x" + H, res.toFixed(1) + " m", Math.round(hi - lo) + " m high", "png " + png.length, "webp " + webp.length, "in all " + buf.length);
 }
 await browser.close(); console.log((bytes / 1e6).toFixed(2) + " MB");

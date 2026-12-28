@@ -102,7 +102,7 @@ function person(x, ox, R, kind) {
 }
 
 // Flat-shaded pieces gathered into one mesh: boxes, panels and roofs, each corner with its colour and its place in a picture.
-class Buf {
+export class Buf {
   constructor() { this.pos = []; this.uv = []; this.col = []; this.idx = []; }
   quad(a, b, c, d, col = [1, 1, 1], u = [0, 0, 1, 0, 1, 1, 0, 1]) { const v = this.pos.length / 3; this.pos.push(...a, ...b, ...c, ...d); this.uv.push(...u); for (let i = 0; i < 4; i++) this.col.push(col[0], col[1], col[2]); this.idx.push(v, v + 1, v + 2, v, v + 2, v + 3); }
   tri(a, b, c, col) { const v = this.pos.length / 3; this.pos.push(...a, ...b, ...c); this.uv.push(0, 0, 1, 0, 0.5, 1); for (let i = 0; i < 3; i++) this.col.push(col[0], col[1], col[2]); this.idx.push(v, v + 1, v + 2); }
@@ -138,7 +138,9 @@ export class RaceDay {
       for (let i = 0; i < 900; i++) { const v = R(); x.strokeStyle = v < 0.5 ? "rgba(236,208,128,.55)" : "rgba(120,92,36,.45)"; x.lineWidth = 1; const px = R() * 128, py = R() * 64; x.beginPath(); x.moveTo(px, py); x.lineTo(px + 5 + R() * 9, py + (R() - 0.5) * 3); x.stroke(); }
       x.fillStyle = "rgba(70,52,20,.55)"; x.fillRect(38, 0, 2, 64); x.fillRect(88, 0, 2, 64); x.fillStyle = "rgba(60,44,16,.25)"; x.fillRect(0, 56, 128, 8);
     }, { repeat: true });
-    const fence = T(128, 64, x => {      // a crowd barrier: a steel frame, upright bars, two feet
+    const fence = D.rally ? T(128, 64, x => {      // a rally stage: red and white tape on wooden stakes
+      x.clearRect(0, 0, 128, 64); x.fillStyle = "#9a7746"; x.fillRect(0, 6, 4, 58); for (let i = 0; i < 16; i++) { x.fillStyle = i % 2 ? "#d3211c" : "#f3f2ee"; x.fillRect(i * 8, 12 + Math.sin(i / 16 * Math.PI) * 3, 8, 5); }
+    }, { repeat: true }) : T(128, 64, x => {      // a crowd barrier: a steel frame, upright bars, two feet
       x.clearRect(0, 0, 128, 64); x.fillStyle = "#b9bec4"; x.fillRect(3, 6, 122, 4); x.fillRect(3, 48, 122, 4); x.fillRect(3, 6, 4, 54); x.fillRect(121, 6, 4, 54);
       for (let i = 14; i < 120; i += 9) x.fillRect(i, 9, 2.2, 40); x.fillStyle = "#8a9096"; x.fillRect(0, 59, 14, 5); x.fillRect(114, 59, 14, 5); x.fillStyle = "rgba(255,255,255,.35)"; x.fillRect(3, 6, 122, 1);
     }, { repeat: true });
@@ -149,7 +151,7 @@ export class RaceDay {
     this.mats = {
       solid: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0, envMapIntensity: 0.2, side: THREE.DoubleSide }),
       straw: new THREE.MeshStandardMaterial({ map: straw, roughness: 1, vertexColors: true }),
-      fence: new THREE.MeshStandardMaterial({ map: fence, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.5, metalness: 0.6, vertexColors: true }),
+      fence: new THREE.MeshStandardMaterial({ map: fence, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.5, metalness: D.rally ? 0 : 0.6, vertexColors: true }),
       truss: new THREE.MeshStandardMaterial({ map: truss, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.45, metalness: 0.7, vertexColors: true }),
       car: carPaint(0),
       pad: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, envMapIntensity: 0.2, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
@@ -178,7 +180,12 @@ export class RaceDay {
     for (const it of P.side || []) { let cx = 0, cz = 0; for (const q of it.p) { cx += q[0]; cz += q[1]; } cx /= it.p.length; cz /= it.p.length; this.sites.push({ x: cx, z: cz, r: 30, build: () => this._house(it, cx, cz) }); }
     (D.lots || []).forEach((p, k) => { let cx = 0, cz = 0; for (const q of p) { cx += q[0]; cz += q[1]; } cx /= p.length; cz /= p.length; this.sites.push({ x: cx, z: cz, r: 40, build: () => this._lot(p, k) }); });
     { let h = null; for (const it of P.side || []) { let cx = 0, cz = 0; for (const q of it.p) { cx += q[0]; cz += q[1]; } cx /= it.p.length; cz /= it.p.length; const e = world.pathAt(world.length - 2, {}), d = Math.hypot(cx - e.x, cz - e.z); if (d < 250 && (!h || it.p.length > h.it.p.length)) h = { it, cx, cz }; }
-      if (h) { const e = world.pathAt(world.length - 2, {}); this.sites.push({ x: (e.x + h.cx) / 2, z: (e.z + h.cz) / 2, r: 80, build: () => this._summit(h) }); } }
+      if (h && !D.rally) { const e = world.pathAt(world.length - 2, {}); this.sites.push({ x: (e.x + h.cx) / 2, z: (e.z + h.cz) / 2, r: 80, build: () => this._summit(h) }); } }
+    this._dress();
+  }
+  // What this event alone has (a rally stage has its own: js/rally-day.js).
+  _dress() {
+    const world = this.world, D = this.D, hw = this.hw;
     // Register once. The spectator chunks below can be unloaded and rebuilt.
     for (const m of D.miles || []) this._plate(this._at(m.s, hw + 2.1), "MILE", String(m.n));
     this._arch(this.start + 3, "PIKES PEAK HILL CLIMB", "START  ·  9,390 FT  ·  12.42 MILES  ·  156 TURNS", "#12357a", false);
@@ -278,7 +285,7 @@ export class RaceDay {
     const solid = new Buf(), straw = new Buf(), fence = new Buf(), people = [], cars = [], pick = l => l[Math.floor(R() * l.length)];
     const spect = () => Math.floor(R() * 11), seat = () => 11 + Math.floor(R() * 2), size = () => 0.9 + R() * 0.16;
     // the pits: below the start line, a canopy every 7.5 m each side, with a car or a workbench under it and its crew
-    if (a < this.start - 14) for (let s = Math.max(a, 14); s < Math.min(b, this.start - 14); s += 7.5) for (const sd of [-1, 1]) {
+    if (a < this.start - 14 && !D.rally) for (let s = Math.max(a, 14); s < Math.min(b, this.start - 14); s += 7.5) for (const sd of [-1, 1]) {
       if (R() < 0.12) continue;
       const q = this._at(s, sd * (hw + 2.9)); if (this._slope(q.x, q.z) > 0.5) continue;
       const y = this._canopy(solid, q.x, q.z, q.hx, q.hz, 4.6, 3.2, pick(TENT));
@@ -299,7 +306,7 @@ export class RaceDay {
     // spectator areas: a crowd fence each side where people can stand, people behind it in knots, a few canopies and chairs
     for (const c of D.crowds || []) {
       const s0 = Math.max(a, c.s0), s1 = Math.min(b, c.s1); if (s1 <= s0) continue;
-      const pit = s => s < this.start - 10, ok = (x, z) => this._clear(x, z, 3) && this._slope(x, z) < 0.62;
+      const pit = s => s < this.start - 10 && !D.rally, ok = (x, z) => this._clear(x, z, 3) && this._slope(x, z) < 0.62;
       for (const sd of [-1, 1]) {
         let prev = null;
         for (let s = s0; s <= s1 + 0.01; s += 2.3) {

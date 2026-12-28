@@ -10,7 +10,7 @@ const { chromium } = pw.default || pw, filter = process.argv[2] || "", SHOTS = p
 const s = await serve(), browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 const open = async (q, W, H, kid = true, extra = {}) => {
   const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: +(process.env.DPR || 1), isMobile: true, hasTouch: true }), page = await ctx.newPage(); page.errs = []; page.on("pageerror", e => page.errs.push(e.message + (e.stack || "").split("\n")[1]));
-  await page.goto(s.url + "?hook=1"); await page.waitForFunction(() => window.__rh); const key = await page.evaluate(() => { window.__rh.persist(); return Object.keys(localStorage).find(k => (localStorage[k] || "").includes("settings")); });
+  await page.goto(s.url + "?hook=1"); await page.waitForFunction(() => window.__rh); const key = await page.evaluate(() => { window.__rh.persist(); return "rig-hero-v1"; });
   if (kid) await page.evaluate(([key, extra]) => { const v = JSON.parse(localStorage[key]); Object.assign(v.settings, { kid: true, quality: "low" }, extra); localStorage[key] = JSON.stringify(v); }, [key, extra]);
   if (q) { await page.goto(s.url + q + "&hook=1"); await page.waitForFunction(() => window.__rh && window.__rh.game && window.__rh.game.running, null, { timeout: 150000 }); await page.evaluate(() => { window.__rh.game.running = false; }); }
   return page;

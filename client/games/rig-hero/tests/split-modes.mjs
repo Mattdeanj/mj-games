@@ -1,6 +1,6 @@
-// node tests/split-modes.mjs [keys|jobs|race ...] [SHOTS=dir]      ("Split screen modes check passed.")
+// node tests/split-modes.mjs [keys|jobs|race|winch ...] [SHOTS=dir]      ("Split screen modes check passed.")
 // What two drivers on one computer can do besides driving a trail: one of them on the keyboard, recovery jobs together, a race
-// against the computer. With no names, all three (about a minute and a half each; run them side by side to finish sooner).
+// against the computer, a winch line between them. With no names, all four (about a minute and a half each; run them side by side to finish sooner).
 import { serve } from "./serve.mjs";
 const pw = await import(process.env.PLAYWRIGHT_MODULE || "playwright").catch(() => import("/opt/node22/lib/node_modules/playwright/index.mjs")), { chromium } = pw.default || pw;
 const parts = process.argv.slice(2), shots = process.env.SHOTS || "", [VW, VH] = (process.env.VIEW || "1280x620").split("x").map(Number), Q = process.env.QUALITY || "low";
@@ -65,7 +65,7 @@ async function keys() {
   await K.down("Space"); for (let i = 0; i < 40; i++) { await page.waitForTimeout(500); if (await T.half(2, () => Math.hypot(...window.__rh.game.veh.v) < 0.15)) break; } await K.up("Space"); const tc = await T.half(2, () => window.__rh.game.veh.tc); await K.press("Digit3"); await page.waitForTimeout(300); check(tc !== "4L" && await T.half(2, () => window.__rh.game.veh.tc) === "4L" && await T.half(1, () => window.__rh.game.veh.tc) !== "4L", "3 shifts player 2 to 4L, and only player 2");
   await K.press("Escape"); await page.waitForTimeout(300); A = await at(1); B = await at(2); check(B.paused && !A.paused, "Esc pauses their half only"); await K.press("ArrowDown"); await K.press("Escape"); await page.waitForTimeout(300); check(!(await at(2)).paused, "and Esc again carries on");
   // trading places, and a controller that drops out
-  await T.press(0, 9); check(await T.click(1, "^Swap controls$"), "the pause menu can swap the two"); await page.waitForTimeout(400); await K.press("Escape"); await page.waitForTimeout(300); check(!(await at(1)).paused && !(await at(2)).paused, "the keyboard now works player 1's half"); await K.down("ArrowUp"); await page.waitForTimeout(700); A = await at(1); B = await at(2); await K.up("ArrowUp"); check(A.inp.d > 0.5 && !B.inp.d, "and drives it"); check(await T.half(2, () => document.body.classList.contains("pad") && !document.body.classList.contains("keys")), "player 2's half shows the controller");
+  await T.press(0, 9); check(await T.click(1, "^Swap controls$"), "the pause menu can swap the two"); await page.waitForTimeout(400); await K.press("Escape"); await page.waitForTimeout(300); check(!(await at(1)).paused && !(await at(2)).paused, "the keyboard now works player 1's half"); await K.down("ArrowUp"); await page.waitForTimeout(700); A = await at(1); B = await at(2); await K.up("ArrowUp"); check(A.inp.d > 0.2 && !B.inp.d, "and drives it", [A.inp.d, B.inp.d]); check(await T.half(2, () => document.body.classList.contains("pad") && !document.body.classList.contains("keys")), "player 2's half shows the controller");
   await page.evaluate(() => { window.__pads[1] = window.__mk(1); }); await T.press(1, 0); check(await page.evaluate(() => window.__rhSplit.seats[0].pad() && window.__rhSplit.seats[0].pad().index) === 1, "a second controller takes over from the keyboard with a press");
   await page.evaluate(() => { window.__pads[0] = null; }); await page.waitForTimeout(400); check((await at(2)).paused, "a controller drops out"); await T.shot("k4-dropped"); await page.locator(".split-lost button:visible").click(); await page.waitForTimeout(300);
   await K.press("Escape"); await page.waitForTimeout(300); check(!(await at(2)).paused && await page.evaluate(() => [...document.querySelectorAll(".split-lost")].every(x => x.hidden)), "and that player carries on with the keyboard");
@@ -131,5 +131,28 @@ async function race() {
   await T.click(1, "^Race again$"); await T.wait(2, () => !window.__rh.game || !window.__rh.game.done, null, 5000); await T.on(); check(await page.evaluate(() => { const g = [...document.querySelectorAll(".split iframe")].map(f => f.contentWindow.__rh.game); return g.every(x => x.race.cars.length === 2 && x.race.state === "lights") && g[1].race.cars[0].veh === g[0].race.cars[0].veh; }), "Race again lines both up again");
   await T.ctx.close();
 }
-for (const [name, fn] of Object.entries({ keys, jobs, race })) if (!parts.length || parts.includes(name)) try { await fn(); } catch (e) { check(false, name + " ran to the end: " + e.message.split("\n").slice(0, 3).join(" ")); }
+async function winch() {
+  console.log("A winch line from one player to the other"); const T = await open(2), { page } = T; await T.press(0, 0); await T.press(1, 0); await T.go("t34"); await T.hold();
+  const r = await page.evaluate(async () => {
+    // where the other rig is goes by the clock: it runs with the steps here, or the reports would all bear the same moment
+    let now = performance.now(); for (const f of document.querySelectorAll(".split iframe")) f.contentWindow.performance.now = () => now;
+    S.run = (t, until) => { let k = 0; for (; k < t && !(until && until()); k += 1 / 60) { now += 1000 / 60; for (const x of S.g) { x.tick(1 / 60); x._net(1 / 60); } } return k; };
+    const { g } = S, [a, b] = g, R = {}, off = { drive: 0, brake: 0, steer: 0, reverse: false, handbrake: false }, d = (p, q) => Math.hypot(...p.map((x, i) => x - q[i])), gap = () => d(a.veh.p, b.veh.p);
+    await S.wait(20, () => g.every(x => [...x.remotes.values()].some(q => q && q.seen)));
+    // level, firm ground: up out of a sandy dip the rig on its brakes slides as well, as it should
+    const w = a.world; let at = 40, best = 99; for (let s = 30; s < 500; s += 2) { const h = [], sand = []; for (let k = -4; k <= 26; k += 2) { const o = w.pathAt(s + k, {}); h.push(w.height(o.x, o.z)); sand.push(w.surface(o.x, o.z) === 2 ? 1 : 0); } const q = Math.max(...h) - Math.min(...h) + sand.reduce((x, y) => x + y) * 0.4; if (q < best) { best = q; at = s; } } R.at = [at, +best.toFixed(1)];
+    const set = async m => { S.inp = [S.rest(), S.rest()]; if (a.veh.winch) a.useGear("winch"); S.run(0.2); await S.sleep(20); a._spawn(at, true); b._spawn(at + m, true); await S.wait(2, () => false); };
+    const hook = async () => { a.useGear("winch"); S.run(0.5); a._hookAhead(); await S.sleep(20); S.run(0.2); return [!!a.veh.winch && a.veh.winch.to === b.net.you, !!b.veh.strap2, b.hud.hint.textContent, b.hud.act.strap.textContent]; };
+    const pull = async (i1, i2) => { S.inp = [i1, i2]; const p = [[...a.veh.p], [...b.veh.p]], g0 = gap(); if (!a.veh.winch.auto) a.useGear("winch-pull"); let ta = 0, tb = 0; for (let k = 0; k < 10; k++) { S.run(1); await S.sleep(5); if (a.veh.winch) ta = Math.max(ta, a.veh.winch.tension); if (b.veh.strap2) tb = Math.max(tb, b.veh.strap2.tension); } return { from: +g0.toFixed(1), to: +gap().toFixed(1), one: +d(p[0], a.veh.p).toFixed(1), two: +d(p[1], b.veh.p).toFixed(1), N: [Math.round(ta), Math.round(tb)], up: Math.min(a.veh.upY, b.veh.upY) }; };
+    await set(20); R.on = await hook(); R.come = await pull(S.rest(), off); S.draw(); R.drawn = !!(b.line3 && b.line3.cable.visible);
+    await set(20); R.on2 = await hook(); R.go = await pull(off, S.rest());
+    await set(20); await hook(); b.toggleStrap(); await S.sleep(20); S.run(0.2); R.let = [!a.veh.winch, !b.veh.strap2];
+    await set(20); await hook(); a.useGear("winch"); S.run(0.2); await S.sleep(20); S.run(0.2); R.un = [!a.veh.winch, !b.veh.strap2];
+    await set(20); await hook(); b._spawn(100, true); S.run(0.3); await S.sleep(20); S.run(0.3); R.reset = [!a.veh.winch, !b.veh.strap2]; return R;
+  });
+  check(r.on[0] && r.on[1], "player 1's winch hooks to player 2's rig, and player 2 is told", r.on); check(/Line off/.test(r.on[3]), "player 2's Strap key says Line off"); check(r.drawn, "player 2 sees the line");
+  check(r.come.two > 4 && r.come.one < r.come.two * 0.3 && r.come.up > 0.7, "player 1 on the brake: player 2 comes in", [r.at, r.come]); check(r.go.one > 4 && r.go.two < r.go.one * 0.3 && r.go.up > 0.7, "player 2 on the brake: player 1 pulls out", r.go);
+  check(r.let.every(Boolean), "player 2 can let go of it"); check(r.un.every(Boolean), "Unhook takes it off both"); check(r.reset.every(Boolean), "a reset by player 2 takes it off both"); await T.shot("w1"); await T.ctx.close();
+}
+for (const [name, fn] of Object.entries({ keys, jobs, race, winch })) if (!parts.length || parts.includes(name)) try { await fn(); } catch (e) { check(false, name + " ran to the end: " + e.message.split("\n").slice(0, 3).join(" ")); }
 await b.close(); web.close(); if (bad) { console.log(bad + " split screen mode check(s) failed."); process.exit(1); } console.log("Split screen modes check passed."); process.exit(0);

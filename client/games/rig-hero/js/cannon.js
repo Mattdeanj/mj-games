@@ -116,7 +116,7 @@ export class Cannon {
     if (g.derby && !(v.gun.load > 0) && !g.derby.arm("shell")) return;      // the derby has its own say: weapons off, knocked out, not started yet
     if (g.harm && !g.harm.may("shell")) return;
     if (v.gun.load > 0) { g.sound.click(); return; }
-    if (this.fire(v, g.model, null) && !this.told) { this.told = 1; if (!g.kid) g.hud.say("On the way! Drag the view to aim: the turret follows it.", 4); }
+    if (this.fire(v, g.model, null) && !this.told) { this.told = 1; if (!g.kid) g.hud.tip("On the way! Drag the view to aim: the turret follows it.", 4); }
   }
   // The point the middle of the view is on: the ground, or a rig close to that line.
   look(cam) {

@@ -169,7 +169,7 @@ export class Harm {
   // ---------------------------------------------------------------- repair
   // The key is down (btn), or was tapped from a controller or a menu (auto: it goes on until everything is done or you drive).
   hold(on, auto) { if (auto) { this.held.auto = on; } else this.held.btn = on; if (!on && !auto) this.held.auto = false; if (on) this.tried = 0; }
-  get asked() { const k = this.g.input && this.g.input.keys; return this.held.btn || this.held.auto || !!(k && k.has && k.has("Digit7") && !this.g.paused); }
+  get asked() { const k = this.g.input && this.g.input.keys; return this.held.btn || this.held.auto || !!(k && k.has && k.has("Digit8") && !this.g.paused); }
   get broken() { const D = this.me && this.me.dmg; return !!D && this.live && D.taken > 0.4; }
   _why() { const g = this.g, v = g.veh, D = this.me.dmg; if (!this.live) return " "; if (!this.broken) return "Nothing to fix."; if (g.busy > 0 || g.done) return " "; if (v.upY < 0.5) return "It has to be on its wheels first. " + (g.arena ? "Flip it upright." : "Back to trail does that, and makes it like new."); if (v.man || v.airborne > 0.2) return "Land first."; if (v.speed > (D.dead ? 1.2 : 0.8)) return "Stop first, then hold Repair."; return ""; }
   _repair(dt) {
@@ -244,7 +244,7 @@ export class Harm {
   ui() {
     const hud = this.g.hud, bar = this.bar = el("div", "arenabar derbybar harmbar"); bar.hidden = true; bar.setAttribute("role", "group"); bar.setAttribute("aria-label", "Damage to your rig"); this.svg = diagram(bar, this.me ? this.me.dmg.eng : "front");
     const read = el("div", "d-read"); this.word = el("span", "d-fault"); this.word.setAttribute("role", "status"); this.line = el("i", "d-health"); this.line.append(el("u")); read.append(this.word, this.line); bar.append(read); hud.top.prepend(bar);
-    const b = this.key = el("button", "key repair-key"); b.type = "button"; b.innerHTML = "<span>Repair</span><kbd>7</kbd>"; b.title = "Stop, then hold: you get out and fix what is broken, the worst first"; b.hidden = true; const up = () => { if (this.held.btn) this.hold(false); };
+    const b = this.key = el("button", "key repair-key"); b.type = "button"; b.innerHTML = "<span>Repair</span><kbd>8</kbd>"; b.title = "Stop, then hold: you get out and fix what is broken, the worst first"; b.hidden = true; const up = () => { if (this.held.btn) this.hold(false); };
     b.addEventListener("pointerdown", e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (x) { /* a made-up press has no pointer to hold */ } this.hold(true); }); for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(t, up); b.addEventListener("contextmenu", e => e.preventDefault());
     b.addEventListener("click", e => { if (e.detail === 0) this.hold(!this.held.auto, true); });      // (from the keyboard, or a controller's rig wheel: a tap starts it, and it goes on by itself)
     hud.acts.prepend(b); this._bar(true);
