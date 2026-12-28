@@ -596,6 +596,5 @@ export function buildRig(rig, veh, gear, scene) {
 const _t = [0, 0, 0],
   _x = new THREE.Vector3(1, 0, 0);
 
-// Flat panels in solid colours, like the Defenders: the same calmer reflections.
+// Flat panels in solid colours, like the Defenders: the same calmer paint. (PR 103 caps bright sun spots for every rig.)
 const classics = new Set(["willys-mb", "toyota-fj40", "chevy-k5", "toyota-older", "humvee"]);
-for (const id of classics) softSun.add(id);
