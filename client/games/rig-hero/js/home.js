@@ -107,11 +107,11 @@ export function openHome(app, warm) {
   const here = () => pic.isConnected && app.menu.classList.contains("camp"); let run = 0;
   const keepStill = async v => { const key = keyOf(), src = await v.still(); if (!src || !here()) return false; app._still = { key, rig: rig.id, src }; const n = el("img", "camp-still"); n.alt = ""; n.src = src; n.dataset.key = key; n.dataset.rig = rig.id; try { await n.decode(); } catch (e) { /* shown all the same */ } if (!here()) return false; pic.querySelector(".camp-still").replaceWith(n); keepCopy(); return true; };
   const wait = (test, ms) => new Promise(done => { const t0 = performance.now(), look = () => { if (test()) return done(true); if (!here() || performance.now() - t0 > ms) return done(false); setTimeout(look, 60); }; look(); });
-  const calls = { clear, onmarks: () => { if (view && app.campView === view) place(); }, ontap: tap }, mine2 = v => { view = app.campView = v; v.q = app.settings.quality; v.shows = scene.join("|"); v.held = () => !app.sheet.hidden; };
-  // The camp has been standing here a moment: the garage is got ready up the road, so that the ride there ends in it.
-  const later = v => setTimeout(() => { if (here() && view === v && app.campView === v && !riding) app._shopReady(); }, 900);
   // the opening (index.html) stands in front until there is a camp to show; with none to be had, it goes too
   const opening = window.RH_OPENING, shown = () => { if (opening) requestAnimationFrame(() => requestAnimationFrame(opening.ready)); };
+  const calls = { clear, onmarks: () => { if (view && app.campView === view) place(); }, ontap: tap }, mine2 = v => { view = app.campView = v; v.q = app.settings.quality; v.shows = scene.join("|"); v.held = () => !app.sheet.hidden; v.hold = opening ? () => !opening.left || performance.now() - opening.left < 480 : null; };      // (the friend drives up when the opening has let go of the view, not behind it)
+  // The camp has been standing here a moment: the garage is got ready up the road, so that the ride there ends in it.
+  const later = v => setTimeout(() => { if (here() && view === v && app.campView === v && !riding) app._shopReady(); }, 900);
   const start = async () => {
     const mineRun = ++run; if (low && img.isConnected && was && was.key === keyOf()) return;      // Low: the picture is there already
     await warm; const biome = next ? await loadLand(next.id).then(d => d.biome, () => "forest") : "forest"; if (!here() || mineRun !== run || app.campView) return;
@@ -120,7 +120,7 @@ export function openHome(app, warm) {
     const pal = navigator.connection?.saveData ? Promise.resolve() : rigged.then(() => v.friend(S.convoy, rig.id));
     if (!await wait(() => v.dead || v.settled(), 60000) || v.dead || view !== v) return;
     if (!low || opening && window.RH_OPENING) { v.canvas.classList.add("up"); shown(); }      // (Low, at the first opening: seen while it is drawn, until its still takes its place)
-    await Promise.race([pal, new Promise(r => setTimeout(r, 8000))]); await wait(() => v.dead || v.move || !v.pal || v.pull === 1, 6000); if (v.dead || v.move || !here() || view !== v) return;
+    await Promise.race([pal, new Promise(r => setTimeout(r, 8000))]); await wait(() => v.dead || v.move || !v.pal || v.pull === 1, 12000); if (v.dead || v.move || !here() || view !== v) return;
     await new Promise(r => setTimeout(r, 120)); if (v.dead || v.move || !here()) return; const ok = app._still && app._still.key === keyOf() && pic.querySelector(".camp-still").dataset.key === app._still.key || await keepStill(v); later(v); if (low && ok && app.campView === v) { app.campView = view = null; v.dispose(); }
   };
   if (window.ResizeObserver) { let first = true, due = 0; const ro = new ResizeObserver(() => { if (!here()) return ro.disconnect(); room = sizes = null; if (first) { first = false; return; } if (view && !view.dead) view.dirty = true; else if (low) { clearTimeout(due); due = setTimeout(() => { if (here() && !app.campView && !(app._still && app._still.key === keyOf())) start(); }, 400); } }); ro.observe(app.menu); ro.observe(sheet); }

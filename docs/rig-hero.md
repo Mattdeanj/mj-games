@@ -351,6 +351,8 @@ up to a million triangles mid-trail; trail data is never let go of, so a 45 km t
   flying to its place on the home screen. It is there before any script and lasts 2.7 s, longer only while the camp is being built.
 - **It leaves when the camp is there** (`RH_OPENING.ready`, called in `js/home.js`; Low shows its camp live until the still is made), or after 12 s without
   one. A tap, a key or a controller button ends it once there is a home screen, and presses nothing behind it (the menu is `inert`).
+- The friend's rig waits for it (`hold` in `js/camp.js`) and drives up as the view opens (owner: "I like to see it drive up"). On Low
+  and with reduced motion it stands there already, as before.
 - **Only opacity and transform move**, so the browser can go on drawing it while the page builds the camp. Keep it so.
 - Not for a link to a room or a trail, nor a split screen's halves. The checks (`?hook=1`) go without it unless they add `&opening=1`.
 - Reduced motion: the lit picture and a fade. It is silent, because a browser plays nothing before the first touch.
