@@ -2025,6 +2025,23 @@ of detail. ChatGPT's rigs (Wrangler, Bronco, Jimny, GX 550, G 63, Tumbler and Ba
   reflection, because their flat bonnets went white in the sun. `snorkelX` in `js/rigs.js` stands the snorkel by the body.
 - Sizes: classic 1.26 MB and 214,000 triangles (was 0.66 MB, 126,000); new 1.30 MB and 214,000 (was 0.70 MB, 132,000).
 
+### The race cars, panel by panel (owner's ask, 2026-12-28)
+
+"Improve the visuals of every car that Chat GPT hasn't already updated." The 911 GT3 RS, Corvette ZR1X, Quattro S1, Delta S4
+and RB1 were redrawn; their driving figures did not change. Shapes are drawn by eye, not from photographs or drawings.
+
+- `tools/rig-hero/coupe.mjs` gives the panel kit smooth car bodies: `hull` (sides wrapped round the nose and tail), `loft`
+  (wings, doors, bonnet), `dome` (screen, side glass and roof in one skin), and the parts that go with them: `cabin`, `cockpit`,
+  `lip` (splitters), `plane` and `airfoil` (wings), `boxed` (rally arches), `stripe` (paint that stops at the wheels), `liner`
+  (the dark behind the gaps) and `under`. An edge that follows a hull at one distance from the nose needs several points
+  (`up` in the rig files), because the place on the skin shifts with height.
+- The RB1 (`tools/rig-hero/rb1.mjs`) is closed shells on the detail kit; it no longer uses `loft.mjs`. It keeps its helmet.
+- The builder may warn that small trim pieces lose area (thin bands and lamp strips); those were looked at and are drawn right.
+- `studio()` in `detail.mjs` draws every rig with its weight 49% back, because the game moves the body for `rearW` itself.
+- `diffR` in `js/rigs.js` keeps the plain round differential from showing under these low cars.
+- Sizes: 911 1.16 MB and 188,000 triangles, ZR1X 1.16 MB and 187,000, Quattro 1.01 MB and 176,000, Delta 0.95 MB and
+  171,000, RB1 0.73 MB and 117,000.
+
 ### Ford Ranger Raptor and F-150 Raptor R
 
 Added on the owner's request (2026-12-24), under More until he says where they belong. Figures are from Ford's 2024

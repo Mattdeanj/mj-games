@@ -290,7 +290,8 @@ export function pack(glb) {
 
 export function studio(id, opts = {}) {
   const rig = RIGS.find((r) => r.id === id),
-    v = new Vehicle(rig, []);
+    v = new Vehicle({ ...rig, rearW: undefined }, []); // every body is drawn with the centre of gravity 49% back; js/rig-model.js (cgShift) moves it for a rig whose weight is elsewhere
+  { const { hApp, hDep, hBelly } = new Vehicle(rig, []); Object.assign(v, { hApp, hDep, hBelly }); } // but its underside sits where the rig as it drives has it
   const F = v.noseZ,
     Z = v.tailZ,
     L = Z - F,
