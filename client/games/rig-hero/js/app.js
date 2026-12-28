@@ -19,7 +19,7 @@ import { Net, serverBase, wake, canHost, PIT, placeIn } from "./net.js";
 import { roomSheet, serverLine } from "./friends.js";
 import { Voice } from "./voice.js";
 import { rigStats, statsAhead, STAT_ROWS, AXLE_NAMES } from "./stats.js";
-import { stockSummary } from "./stock.js";
+import { stockSummary, isStock, STOCK_NAME, KIT_NAME } from "./stock.js";
 import { AXLE, axleChoices, axleOf, matchedAxle, crawlRatio, gearTire, tireOf, setupOf, SETUPS, SETUP_BY_ID } from "./tuning.js";
 const ANY_AXLE = AXLE["ford-f150-raptor-r"];      // the keys shown, greyed, where there is nothing to regear
 import { Feel } from "./feel.js";
@@ -62,6 +62,9 @@ class App {
     let s = {}; try { s = this.seat ? this.seat.save() : JSON.parse(localStorage.getItem(SAVE) || "{}"); } catch (e) { /* private mode: play without saving */ }
     const coarse = matchMedia("(pointer: coarse)").matches;
     this.save = Object.assign({ rig: "jeep-wrangler-jl", gear: [], best: {}, last: null, log: {} }, s);      // no gear is picked for you
+    // Stock capability became what every rig starts on (2026-12-28). Your own pick is kept: `stock` is only in a save when you pressed it.
+    // A computer rig's was written as false whenever its setup was opened, picked or not, so those start on stock, once.
+    if (!this.save.kitMine) { for (const b of [].concat((this.save.race || {}).cars, (this.save.derby || {}).cars, this.save.convoyBuild)) if (b && b.stock === false) delete b.stock; this.save.kitMine = 1; }
     if (!Array.isArray(this.save.gear)) this.save.gear = [];
     if (!this.save.gearMine) { if (this.save.gear.join() === DEFAULT_GEAR.join()) this.save.gear = []; this.save.gearMine = 1; }      // once: a save still holding the six cards the game used to hand out, untouched, starts empty too
     if (s.settings && !this.seat) settle(s.settings, highOpen(this.params), isTablet(coarse, Math.min(screen.width, screen.height)));      // a save from when High was what Medium is now
@@ -126,10 +129,10 @@ class App {
     for (const b of [off, on]) b.addEventListener("click", draw); draw(); return [r, note];
   }
   // The gear cards picked plus this rig's own tyre size and lift (see fitIds in rigs.js).
-  // With Stock capability on, "stock" rides along too: the rig keeps only the controls the real one has (js/stock.js).
-  build(rigId) { const r = RIG[rigId || this.save.rig]; return this.save.gear.filter(g => fitsRig(r, g)).concat(fitIds(r, this.save.fit[r.id]), this.save.stock ? ["stock"] : []); }
+  // "stock" rides along too, unless you picked the full off-road kit: the rig keeps only the controls the real one has (js/stock.js).
+  build(rigId) { const r = RIG[rigId || this.save.rig]; return this.save.gear.filter(g => fitsRig(r, g)).concat(fitIds(r, this.save.fit[r.id]), isStock(this.save) ? ["stock"] : []); }
   // The same for a rig the computer drives (a race rival, the convoy rig): b = { rig, gear: [cards], fit: { rigId: {...} }, stock }.
-  buildOf(b) { const r = RIG[b.rig]; return b.gear.filter(g => fitsRig(r, g)).concat(fitIds(r, b.fit[r.id]), b.stock ? ["stock"] : []); }
+  buildOf(b) { const r = RIG[b.rig]; return b.gear.filter(g => fitsRig(r, g)).concat(fitIds(r, b.fit[r.id]), isStock(b) ? ["stock"] : []); }
   // Racing: how many rivals, how good, how far, and each rival's vehicle and setup. Kept with the rest of the save.
   _raceSave() {
     const ok = id => RIG[id] && !RIG[id].off, R = this.save.race = Object.assign({ n: 1, level: "medium", end: "short", cars: [] }, this.save.race);
@@ -150,16 +153,16 @@ class App {
   // men: with other people in the pit, how many of them. Six rigs is the most there is room for.
   derbySetup(men = 0) {
     const D = this._derbySave(), N = men ? Math.min(D.mates, 6 - men) : D.n, pool = (DERBY_WHO[D.who].rigs || []).filter(id => RIG[id] && !RIG[id].off && id !== this.save.rig); for (let i = pool.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [pool[i], pool[j]] = [pool[j], pool[i]]; }
-    return { level: D.level, weapons: D.weapons, seed: (Math.random() * 1e6) | 0, cars: (pool.length ? Array.from({ length: N }, (_, k) => ({ rig: pool[k % pool.length], gear: [] })) : D.cars.slice(0, N).map(c => ({ rig: c.rig, gear: this.buildOf(c) }))) };
+    return { level: D.level, weapons: D.weapons, seed: (Math.random() * 1e6) | 0, cars: (pool.length ? Array.from({ length: N }, (_, k) => ({ rig: pool[k % pool.length], gear: ["stock"] })) : D.cars.slice(0, N).map(c => ({ rig: c.rig, gear: this.buildOf(c) }))) };
   }
   // The convoy rig's own cards and mods, once it has been given any in the Garage; until then it carries what you carry.
   convoyGear() { const b = this.save.convoyBuild; if (!b || !this.save.convoy) return null; b.rig = this.save.convoy; return this.buildOf(b); }
   setupLine(b) { const r = RIG[b.rig], f = b.fit[r.id] || {}, e = engineOf(r, this.buildOf(b)), bits = [r.tracks ? r.tracks.legs ? "two legs" : "tracks" : (f.tire || r.tire) + "\u2033 tires"]; if (f.lift) bits.push("+" + f.lift + "\u2033 lift"); bits.push(e.hp.toLocaleString("en-US") + " hp"); bits.push(b.gear.length ? b.gear.map(g => GEAR_BY_ID[g].name).join(", ") : "no gear cards"); return bits.join(" · "); }
-  persist() { const e = this._edit; if (e) { e.b.rig = this.save.rig; e.b.stock = !!this.save.stock; } try { localStorage.setItem(this.saveKey, JSON.stringify(Object.assign({}, e ? e.real : this.save, { settings: this.settings }))); } catch (e) { /* ignore */ } if (this.seat) this.seat.keep(this.settings); }
+  persist() { const e = this._edit; if (e) { e.b.rig = this.save.rig; e.b.stock = this.save.stock; } try { localStorage.setItem(this.saveKey, JSON.stringify(Object.assign({}, e ? e.real : this.save, { settings: this.settings }))); } catch (e) { /* ignore */ } if (this.seat) this.seat.keep(this.settings); }
   // The Garage can be pointed at a rig the computer drives (a race rival, the convoy rig) instead of yours. While it is,
-  // `this.save` reads and writes that build's rig, cards, mods and Stock switch, and everything else is your own save.
-  _editOn(b) { this._editOff(); const real = this.save, p = Object.create(real); p.rig = b.rig; p.gear = b.gear; p.fit = b.fit; p.stock = !!b.stock; this._edit = { real, b }; this.save = p; }
-  _editOff() { const e = this._edit; if (!e) return; e.b.rig = this.save.rig; e.b.stock = !!this.save.stock; this.save = e.real; this._edit = null; this.persist(); }
+  // `this.save` reads and writes that build's rig, cards, mods and Stock or full kit choice, and everything else is your own save.
+  _editOn(b) { this._editOff(); const real = this.save, p = Object.create(real); p.rig = b.rig; p.gear = b.gear; p.fit = b.fit; p.stock = b.stock; this._edit = { real, b }; this.save = p; }
+  _editOff() { const e = this._edit; if (!e) return; e.b.rig = this.save.rig; e.b.stock = this.save.stock; this.save = e.real; this._edit = null; this.persist(); }
   fit() {
     // The canvas is measured when something has changed, not every frame: asking the page for a size makes it lay itself
     // out again on the spot, and the HUD has just been written to.
@@ -256,12 +259,12 @@ class App {
     const list = el("div", "race-cars");
     if (!split) {
       const r = RIG[this.save.rig], card = el("article", "panel race-car"), img = el("img"); img.src = this.rigArt(r); img.alt = ""; img.loading = "lazy";
-      const body = el("div", "body"); body.append(el("p", "kicker", "You"), el("h3", null, r.name), el("div", "sub", this.setupLine(this.save)), el("div", "sub", "Crawl Index " + rigStats(r, this.build()).score + (this.save.stock ? " · stock capability" : "")), btn("Change your rig", "key-small", () => this._myRig("race", () => this.raceScreen())));
+      const body = el("div", "body"); body.append(el("p", "kicker", "You"), el("h3", null, r.name), el("div", "sub", this.setupLine(this.save)), el("div", "sub", "Crawl Index " + rigStats(r, this.build()).score + " · " + (isStock(this.save) ? STOCK_NAME : KIT_NAME).toLowerCase()), btn("Change your rig", "key-small", () => this._myRig("race", () => this.raceScreen())));
       card.append(img, body); list.append(card);
     }
     R.cars.slice(0, R.n).forEach((c, k) => {
       const r = RIG[c.rig], card = el("article", "panel race-car"), img = el("img"); img.src = this.rigArt(r); img.alt = ""; img.loading = "lazy";
-      const body = el("div", "body"); body.append(el("p", "kicker", "Rival " + (k + 1)), el("h3", null, r.name), el("div", "sub", this.setupLine(c)), el("div", "sub", "Crawl Index " + rigStats(r, this.buildOf(c)).score + (c.stock ? " · stock capability" : "")));
+      const body = el("div", "body"); body.append(el("p", "kicker", "Rival " + (k + 1)), el("h3", null, r.name), el("div", "sub", this.setupLine(c)), el("div", "sub", "Crawl Index " + rigStats(r, this.buildOf(c)).score + " · " + (isStock(c) ? STOCK_NAME : KIT_NAME).toLowerCase()));
       body.append(btn("Change rig and setup", "key-small", () => this.garage(false, { build: c, title: "Rival " + (k + 1), note: "What this rival drives: pick the rig, then its tires, lift, engine and gear cards. The computer uses lockers, low range, tire pressure and nitrous by itself; it does not use the winch, boards or shovel.", back: this._backTo(() => this.raceScreen(split)) })));
       card.append(img, body); list.append(card);
     });
@@ -414,7 +417,7 @@ class App {
       detail.append(el("h3", null, r.name), el("div", "sub", r.trim + (r.tracks?.legs ? "" : " · " + AXLE_NAMES[r.ax])));
       // every number as the rig left the factory, then what the gear on it adds: the bar carries on in red past where
       // stock ended, and the new total is written in red. Gear the rig comes with (rig.comes) is part of stock
-      const st = rigStats(r, fitIds(r).concat(this.save.stock ? ["stock"] : [])), now = rigStats(r, this.build()), up = now.score - st.score;      // with Stock capability on, "stock" is the rig with only its real controls
+      const st = rigStats(r, fitIds(r).concat(isStock(this.save) ? ["stock"] : [])), now = rigStats(r, this.build()), up = now.score - st.score;      // "stock" is the rig with only its real controls, unless the full kit is picked
       const ci = el("div", "ci"), big = el("b", up ? "new" : "", String(now.score)); ci.append(el("span", "ci-lab", "Crawl Index"), big);
       ci.append(el("span", "sub", up ? "stock " + st.score + ", " + (up > 0 ? "+" : "") + up + " from gear" : "stock build"));
       ci.title = "One score for the whole build: pulling force, clearance, angles, tires, articulation, flotation and gear. Conquering a trail with a low score is the bigger flex.";
@@ -454,7 +457,7 @@ class App {
       const on = () => mine === run && grid.isConnected && at === "lot", breath = async () => { do await new Promise(done => setTimeout(done, 8)); while (on() && view.moving()); return on(); };      // (not while the rig is rolling out: that is what is being looked at)
       for (const c of near) {
         const q = RIG[c.dataset.id]; if (!on()) return; await warmRig(q);
-        for (const ids of [fitIds(q).concat(this.save.stock ? ["stock"] : []), this.build(q.id)]) if (!await statsAhead(q, ids, breath)) return;
+        for (const ids of [fitIds(q).concat(isStock(this.save) ? ["stock"] : []), this.build(q.id)]) if (!await statsAhead(q, ids, breath)) return;
       }
     };
     const marks = () => { for (const c of cards) { const id = c.dataset.id, t = own.fav.includes(id) ? "\u2605" : own.recent.includes(id) ? "Recent" : ""; if (t) c.dataset.tag = t; else delete c.dataset.tag; } };
@@ -543,15 +546,15 @@ class App {
         scale("Tire type", (cur === st ? "Stock: " : "") + t.name + ". " + t.note, TREADS.map(x => x.id), cur, o => [TREAD_BY_ID[o].short, o === st ? "stock" : TREAD_BY_ID[o].name.split(" ")[0].toLowerCase()], o => set("tread", o === st ? "" : o), "fit-tread");
         fitBox.append(this.treadChart(t)); }
     };
-    // Stock capability: one switch at the head of the gear. On, the rig drives with only the drivetrain controls the
-    // real one has, and the line under it says which stay and which go for the rig picked.
+    // Stock capability or the full off-road kit: one pick at the head of the gear, stock until you say otherwise. On stock the
+    // rig drives with only the drivetrain controls the real one has, and the line under it says which stay and which go.
     const stockBox = el("div", "panel stock-row");
     const drawStock = () => {
-      const r = RIG[this.save.rig], on = !!this.save.stock, s = stockSummary(r, this.save.gear); stockBox.innerHTML = "";
-      const sw = el("button", "stock-sw"); sw.type = "button"; sw.setAttribute("role", "switch"); sw.setAttribute("aria-checked", on ? "true" : "false"); sw.setAttribute("aria-label", "Stock capability");
-      sw.onclick = () => { this.save.stock = !this.save.stock; this.persist(); drawStock(); drawFit(); draw(); };
-      stockBox.append(el("h3", null, "Stock capability"), sw);
-      stockBox.append(el("p", "sub", on ? r.name + ": " + s.has : "Off: every rig has the full off-road kit. On: each rig keeps only the controls the real one has."));
+      const r = RIG[this.save.rig], on = isStock(this.save), s = stockSummary(r, this.save.gear); stockBox.innerHTML = "";
+      const pick = el("div", "stock-pick"); pick.setAttribute("role", "group"); pick.setAttribute("aria-label", "Off-road controls");
+      for (const [name, st] of [[STOCK_NAME, true], [KIT_NAME, false]]) { const b = btn(name, "key-small", () => { if (isStock(this.save) === st) return; this.save.stock = st; this.persist(); drawStock(); drawFit(); draw(); stockBox.querySelector('[aria-pressed="true"]').focus(); }); b.setAttribute("aria-pressed", on === st); pick.append(b); }
+      stockBox.append(el("h3", null, "Off-road controls"), pick);
+      stockBox.append(el("p", "sub", on || r.tracks ? r.name + ": " + s.has : "Every rig has every control: 2H, 4H and 4L, both lockers, sway bar disconnect, turn assist, trail control and terrain modes."));
       if (on && (s.keeps.length || s.loses.length)) stockBox.append(el("p", "sub stock-lost", (s.keeps.length ? "Keeps " + s.keeps.join(", ") + ". " : s.drive === "RWD" ? "Rear-wheel drive only. " : "") + (s.loses.length ? "No " + s.loses.join(", ") + "." : "")));
     };
     const gh = el("h3"), gg = el("div", "gear-grid");
@@ -571,7 +574,7 @@ class App {
     sel.onchange = () => { this.save.convoy = sel.value; this.persist(); };
     // its own gear cards and mods: the same Garage, pointed at the convoy rig
     const setUp = btn("Gear and mods", "key-small", () => {
-      const b = this.save.convoyBuild || (this.save.convoyBuild = { rig: this.save.convoy, gear: this.save.gear.slice(), fit: {}, stock: false }); b.rig = this.save.convoy;
+      const b = this.save.convoyBuild || (this.save.convoyBuild = { rig: this.save.convoy, gear: this.save.gear.slice(), fit: {}, stock: this.save.stock }); b.rig = this.save.convoy;
       this.garage(false, { build: b, title: "Convoy rig", note: "The rig the computer drives with you. Pick it, its gear cards, tires, lift and engine, then Done.", back: () => { this.save.convoy = b.rig; this.persist(); this.garage(onTrail, null, null, event); this.garagePlace("shop"); cr2(); } });
     });
     const cr2 = () => { const e = document.querySelector(".convoy-pick"); if (e) e.scrollIntoView({ block: "center" }); };      // back at the line it was set up from

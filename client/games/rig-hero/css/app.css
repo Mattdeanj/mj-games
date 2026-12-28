@@ -558,16 +558,11 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 @media (orientation: landscape) and (max-height: 520px) { .touch .dash.stock { --dash-w: min(400px, 47vw); } .touch .dash.stock.no-terr { grid-template-rows: 50px; } }
 @media (min-width: 700px) and (min-height: 521px) { .touch .dash.stock { --dash-w: min(540px, 62vw); } .touch .dash.stock.no-terr { grid-template-rows: 82px; } }
 /* the Garage's switch, at the head of the Gear section */
-.stock-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 10px 12px; margin: 0 0 10px; }
-.stock-row h3 { margin: 0; }
-.stock-row .sub { grid-column: 1 / -1; margin: 0; }
+.stock-row { padding: 10px 12px; margin: 0 0 10px; }
+.stock-row h3 { margin: 0 0 8px; }
+.stock-row .sub { margin: 8px 0 0; }
+.stock-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .stock-row .stock-lost { color: var(--dim); }
-.stock-sw { appearance: none; border: 1px solid var(--line); border-radius: 99px; width: 58px; height: 32px; padding: 0; background: rgba(241, 232, 214, .1); position: relative; cursor: pointer; touch-action: manipulation; }
-.stock-sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: var(--bone); transition: transform .15s; }
-.stock-sw[aria-checked="true"] { background: var(--amber); border-color: var(--amber); }
-.stock-sw[aria-checked="true"]::after { transform: translateX(26px); background: #14110d; }
-.stock-sw:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) { .stock-sw::after { transition: none; } }
 .d-hero.auto { cursor: default; } .d-hero.auto .hb-pad, .d-hero.auto .hb-rib { opacity: .35; }
 /* Engine upgrade stages (the Upgrades row in the garage): five keys, greyed out for electric motors */
 .fit-tune .fit-key b { font-size: 14px; } .fit-keys.off { opacity: .45; } .fit-keys.off .fit-key { cursor: default; }
