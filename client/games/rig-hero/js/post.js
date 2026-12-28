@@ -3,11 +3,12 @@
 // picture's edges at speed, and a touch of contrast. Low skips all of it.
 // `fx` is set by the game each frame: mist (0 to 1) and the height of the valley floor, shafts (0 to 1), speed (0 to 1).
 import * as THREE from "../vendor/three.module.min.js";
+import { AO } from "./ao.js";
 
 const VERT = "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }";
 export class Post {
   constructor(renderer, quality, sunDir, sunCol, hazeCol) {
-    this.r = renderer; this.ao = quality !== "low";
+    this.r = renderer; this.ao = quality !== "low" && quality !== "high"; this.shade = quality === "high" ? new AO() : null;      // creases: read in the finishing pass itself, or on High worked out properly first
     const type = THREE.HalfFloatType;
     this.rt = new THREE.WebGLRenderTarget(4, 4, { type, samples: renderer.capabilities.isWebGL2 && quality !== "low" && renderer.getContextAttributes().antialias ? 4 : 0 });
     this.rt.depthTexture = new THREE.DepthTexture(4, 4); this.rt.depthTexture.type = THREE.UnsignedIntType;
@@ -25,12 +26,12 @@ export class Post {
       fragmentShader: "uniform sampler2D tDepth; uniform vec2 sun; uniform float asp; varying vec2 vUv; void main(){ vec2 d = (sun - vUv) / 14.0; float a = 0.0, n = fract(sin(dot(vUv, vec2(12.9898, 78.233))) * 43758.5453); vec2 p = vUv + d * n; for (int i = 0; i < 14; i++) { vec2 q = (p - sun) * vec2(asp, 1.0); a += step(0.99999, texture2D(tDepth, p).x) * exp(-dot(q, q) * 5.0) * (1.0 - float(i) / 20.0); p += d; } gl_FragColor = vec4(vec3(a / 14.0), 1.0); }" });
     // with no smoothing from the graphics chip (a phone or tablet is given none), edges are smoothed here: where the picture
     // steps sharply from light to dark, it is blended a little way along the edge
-    const defs = this.ao ? { RH_AO: 1 } : {}; if (!this.rt.samples) defs.RH_FXAA = 1;
+    const defs = this.ao ? { RH_AO: 1 } : {}; if (this.shade) defs.RH_SHADE = 1; if (!this.rt.samples) defs.RH_FXAA = 1;
     this.final = new THREE.ShaderMaterial({
       depthTest: false, depthWrite: false, defines: defs,
-      uniforms: { tColor: { value: null }, tDepth: { value: null }, tBloom: { value: null }, tShaft: { value: null }, camPos: { value: new THREE.Vector3() }, fx: { value: new THREE.Vector4() }, mistY: { value: 0 }, px: { value: new THREE.Vector2() }, nf: { value: new THREE.Vector2(0.3, 90000) }, proj: { value: new THREE.Vector2(1, 1) }, camRot: { value: new THREE.Matrix3() }, sunDir: { value: sunDir.clone() }, sunCol: { value: sunCol.clone() }, hazeCol: { value: hazeCol.clone() } },
+      uniforms: { tColor: { value: null }, tDepth: { value: null }, tBloom: { value: null }, tShaft: { value: null }, tShade: { value: null }, camPos: { value: new THREE.Vector3() }, fx: { value: new THREE.Vector4() }, mistY: { value: 0 }, px: { value: new THREE.Vector2() }, nf: { value: new THREE.Vector2(0.3, 90000) }, proj: { value: new THREE.Vector2(1, 1) }, camRot: { value: new THREE.Matrix3() }, sunDir: { value: sunDir.clone() }, sunCol: { value: sunCol.clone() }, hazeCol: { value: hazeCol.clone() } },
       vertexShader: VERT,
-      fragmentShader: `uniform sampler2D tColor, tDepth, tBloom, tShaft; uniform vec3 camPos; uniform vec4 fx; uniform float mistY; uniform vec2 px, nf, proj; uniform mat3 camRot; uniform vec3 sunDir, sunCol, hazeCol; varying vec2 vUv;
+      fragmentShader: `uniform sampler2D tColor, tDepth, tBloom, tShaft, tShade; uniform vec3 camPos; uniform vec4 fx; uniform float mistY; uniform vec2 px, nf, proj; uniform mat3 camRot; uniform vec3 sunDir, sunCol, hazeCol; varying vec2 vUv;
         #include <common>
         float lin(vec2 uv){ float d = texture2D(tDepth, uv).x * 2.0 - 1.0; return 2.0 * nf.x * nf.y / (nf.y + nf.x - d * (nf.y - nf.x)); }
         #ifdef RH_FXAA
@@ -71,6 +72,12 @@ export class Post {
             c *= 1.0 - 0.5 * (o / 4.0) * smoothstep(140.0, 60.0, z);
           }
           #endif
+          #ifdef RH_SHADE
+          // full on ground the sky alone lights, less where the sun is on it (sunlight reaches into a crease), and a little
+          // of the surface's own colour bounces back into the dark
+          { float a = texture2D(tShade, vUv).r, lum = dot(c, vec3(0.299, 0.587, 0.114)); a = mix(a, 1.0, 0.45 * smoothstep(0.35, 1.4, lum)); vec3 tint = c / max(max(c.r, max(c.g, c.b)), 0.001);
+            c *= mix(vec3(a), vec3(1.0), (1.0 - a) * 0.35 * tint); }
+          #endif
           if (z < nf.y * 0.5) {
             // far ground picks up the colour of the air, warmer toward the sun
             vec3 dir = normalize(camRot * vec3((vUv * 2.0 - 1.0) / proj, -1.0));
@@ -96,13 +103,14 @@ export class Post {
   }
   size(w, h) {
     if (w === this.w && h === this.h) return; this.w = w; this.h = h;
-    this.rt.setSize(w, h); const bw = Math.max(2, w >> 2), bh = Math.max(2, h >> 2); this.b1.setSize(bw, bh); this.b2.setSize(bw, bh); this.g1.setSize(bw, bh);
+    this.rt.setSize(w, h); const bw = Math.max(2, w >> 2), bh = Math.max(2, h >> 2); this.b1.setSize(bw, bh); this.b2.setSize(bw, bh); this.g1.setSize(bw, bh); if (this.shade) this.shade.size(w, h);
     this.final.uniforms.px.value.set(1 / w, 1 / h);
   }
   render(scene, camera) {
     const r = this.r, s = r.getDrawingBufferSize(this._s || (this._s = new THREE.Vector2())); this.size(s.x, s.y);
     r.setRenderTarget(this.rt); r.render(scene, camera);
     const pass = (mat, to) => { this.quad.material = mat; r.setRenderTarget(to); r.render(this.scene, this.cam); };
+    if (this.shade) this.final.uniforms.tShade.value = this.shade.render(pass, this.rt.depthTexture, camera);
     this.bright.uniforms.t.value = this.rt.texture; this.bright.uniforms.px.value.set(1 / this.b1.width, 0); pass(this.bright, this.b1);
     this.blur.uniforms.t.value = this.b1.texture; this.blur.uniforms.px.value.set(0, 1 / this.b1.height); pass(this.blur, this.b2);
     this.blur.uniforms.t.value = this.b2.texture; this.blur.uniforms.px.value.set(1 / this.b1.width, 0); pass(this.blur, this.b1);
@@ -118,5 +126,5 @@ export class Post {
     u.nf.value.set(camera.near, camera.far); u.proj.value.set(camera.projectionMatrix.elements[0], camera.projectionMatrix.elements[5]); u.camRot.value.setFromMatrix4(camera.matrixWorld);
     pass(this.final, null);
   }
-  dispose() { this.rt.dispose(); this.b1.dispose(); this.b2.dispose(); this.g1.dispose(); this.shaft.dispose(); this.bright.dispose(); this.blur.dispose(); this.final.dispose(); this.quad.geometry.dispose(); }
+  dispose() { if (this.shade) this.shade.dispose(); this.rt.dispose(); this.b1.dispose(); this.b2.dispose(); this.g1.dispose(); this.shaft.dispose(); this.bright.dispose(); this.blur.dispose(); this.final.dispose(); this.quad.geometry.dispose(); }
 }

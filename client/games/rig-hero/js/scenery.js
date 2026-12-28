@@ -4,6 +4,7 @@ import { BrakeLine, POINTS as BRAKE_POINTS } from "./brake-line.js";
 import { DIRT, ROCK, SAND, MUD, SNOW, BED, GRASS, GRAVEL, ASPHALT, SURFACES, TERRAIN_NAMES } from "./surfaces.js";
 import { PALETTES } from "./terrain-view.js";
 import { SHADE_GLSL, shadeUniforms } from "./hill-shade.js";
+import { NATURAL, NATURAL_GLSL } from "./natural.js";
 import { REFL_GLSL, reflUniforms } from "./reflect.js";
 
 function rnd(seed) { let s = seed >>> 0 || 1; return () => { s = Math.imul(s ^ (s >>> 15), 2246822507) ^ Math.imul(s ^ (s >>> 13), 3266489909); s ^= s >>> 16; return (s >>> 0) / 4294967296; }; }
@@ -650,8 +651,8 @@ function swayMaterial(amp, time) {
       .replace("#include <common>", "#include <common>\nattribute vec2 luv;\nvarying vec2 vLuv;\nvarying vec3 vLp;\nvarying float vShade;\n" + SHADE_GLSL)
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvLp = position;\nvLuv = luv;\n#ifdef USE_INSTANCING\nvShade = rhShade(vec2(instanceMatrix[3][0], instanceMatrix[3][2]));\n#else\nvShade = rhShade((modelMatrix * vec4(position, 1.0)).xz);\n#endif\n#ifdef USE_INSTANCING\n{ float ph = instanceMatrix[3][0] * 0.21 + instanceMatrix[3][2] * 0.17, hg = max(position.y, 0.0); float sw = (sin(uTime * 1.1 + ph) + 0.5 * sin(uTime * 2.7 + ph * 1.7 + position.x)) * uAmp * hg * sqrt(hg); transformed.x += sw; transformed.z += sw * 0.6; }\n#endif");
     // leaves and needles: light and dark clusters, so a crown is not one flat colour
-    sh.uniforms.uLeaf = { value: leafAtlas() }; sh.uniforms.uSnowfall = SNOWFALL; sh.uniforms.uLeafPhoto = LEAF_PHOTO;
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uLeaf;\nuniform float uLeafPhoto;\nuniform float uSnowfall;\nvarying vec2 vLuv;\nvarying vec3 vLp;\nvarying float vShade;\nfloat rhH(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }\nfloat rhN(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(rhH(i), rhH(i + vec3(1,0,0)), f.x), mix(rhH(i + vec3(0,1,0)), rhH(i + vec3(1,1,0)), f.x), f.y), mix(mix(rhH(i + vec3(0,0,1)), rhH(i + vec3(1,0,1)), f.x), mix(rhH(i + vec3(0,1,1)), rhH(i + vec3(1,1,1)), f.x), f.y), f.z); }")
+    sh.uniforms.uLeaf = { value: leafAtlas() }; sh.uniforms.uSnowfall = SNOWFALL; sh.uniforms.uNatural = NATURAL; sh.uniforms.uLeafPhoto = LEAF_PHOTO;
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uLeaf;\n" + NATURAL_GLSL + "uniform float uLeafPhoto;\nuniform float uSnowfall;\nvarying vec2 vLuv;\nvarying vec3 vLp;\nvarying float vShade;\nfloat rhH(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }\nfloat rhN(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(rhH(i), rhH(i + vec3(1,0,0)), f.x), mix(rhH(i + vec3(0,1,0)), rhH(i + vec3(1,1,0)), f.x), f.y), mix(mix(rhH(i + vec3(0,0,1)), rhH(i + vec3(1,0,1)), f.x), mix(rhH(i + vec3(0,1,1)), rhH(i + vec3(1,1,1)), f.x), f.y), f.z); }")
       .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb *= vShade;\nif (vLuv.x >= 0.0) { vec4 t = texture2D(uLeaf, vLuv); if (t.a < 0.42) discard; diffuseColor.rgb *= t.rgb * 1.6; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.82, 0.86, 0.92), uSnowfall * smoothstep(0.5, 0.72, t.r) * 0.85); } else if (vLuv.x < -1.5) {\n"
         // bark: deep furrows running up a dark trunk; a pale one (aspen, birch) is smooth with dark scars across it
         + "float pale = smoothstep(0.3, 0.5, dot(diffuseColor.rgb, vec3(0.333))), fur = rhN(vec3(vLp.x * 16.0, vLp.y * 1.7, vLp.z * 16.0)), fine = rhN(vLp * vec3(46.0, 7.0, 46.0)), scar = step(0.72, rhN(vec3(vLp.x * 4.0, vLp.y * 11.0, vLp.z * 4.0))) * step(0.35, rhN(vec3(vLp.x * 9.0, vLp.y * 2.0, vLp.z * 9.0)));\n"
@@ -660,8 +661,9 @@ function swayMaterial(amp, time) {
         + "if (uLeafPhoto > 0.5) { vec2 bu = vec2((vLp.x + vLp.z) * 0.9, vLp.y * 0.45); vec2 cu = (vec2(3.0, 1.0) + 0.03 + fract(bu) * 0.94) / vec2(4.0, 2.0); furrow = textureGrad(uLeaf, cu, dFdx(bu) * 0.235, dFdy(bu) * vec2(0.235, 0.47)).r * 1.9 * (0.75 + 0.5 * smoothstep(0.2, 0.75, fur)); }\n"
         + "diffuseColor.rgb *= mix(furrow, (0.92 + 0.14 * fine) * (1.0 - 0.72 * scar), pale); }\n"
         + "else { float n = rhN(vLp * 5.5) * 0.6 + rhN(vLp * 13.0) * 0.4; diffuseColor.rgb *= 0.62 + 0.76 * n * n * 1.6; }")
+      .replace("#include <alphatest_fragment>", "if (uNatural > 0.0) diffuseColor.rgb = rhNatural(diffuseColor.rgb);\n#include <alphatest_fragment>")
       // sunlight coming through leaves: looking toward the sun, a crown glows a yellower green
-      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n#if NUM_DIR_LIGHTS > 0\nif (vLuv.x >= 0.0) { float bl = max(dot(normalize(vViewPosition), -directionalLights[0].direction), 0.0); totalEmissiveRadiance += diffuseColor.rgb * directionalLights[0].color * vec3(1.0, 0.95, 0.5) * bl * bl * 0.14; }\n#endif")
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n#if NUM_DIR_LIGHTS > 0\nif (vLuv.x >= 0.0) { float bl = max(dot(normalize(vViewPosition), -directionalLights[0].direction), 0.0); totalEmissiveRadiance += diffuseColor.rgb * directionalLights[0].color * vec3(1.0, 0.95, 0.5) * bl * bl * (0.14 + 0.14 * uNatural); }\n#endif")
       // a leaf is lit the same from both sides
       .replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\nif (vLuv.x >= 0.0) normal *= faceDirection;\n#endif");
   };
@@ -680,6 +682,10 @@ function leafDepth() {
 // 162 above it), and the lists are put in order again when the rig has moved RESORT metres.
 const FULL_TREE = 130, RESORT = 6;
 // Into the shadow picture go only the trees near enough to fall inside it: the front `sh` of the list.
+// (on High, the near one of the sun's three pictures only: the wider two take every tree)
+const nearSun = cam => cam.right < 40;
+function shadowFewNear(r, o, c, sc) { this.userData.all = this.count; if (nearSun(sc)) this.count = this.userData.sh || 0; }
+function shadowNone(r, o, c, sc) { this.userData.all = this.count; if (nearSun(sc)) this.count = 0; }
 function shadowFew() { this.userData.all = this.count; this.count = this.userData.sh || 0; }
 function shadowAll() { this.count = this.userData.all; }
 // Trees for a town's streets and squares, near and far versions: a palm, a broad-leaved street tree and a pine.
@@ -713,7 +719,8 @@ export function townTrees(time) {
 const CELL = (x, z) => Math.floor(x / 4) * 100003 + Math.floor(z / 4), CLEAR = 2.6, CLEAR_LOW = 1.4;      // m from the driven line to the bark of the nearest tree, and to the middle of a bush
 export class Forest {
   // `bare` (Low graphics): each square's plants of one kind are one mesh of plain solid shapes, with no ground cover
-  constructor(scene, world, quality = 1, bare = false) {
+  constructor(scene, world, quality = 1, bare = false, full = false) {
+    this.all = full;      // High: every tree throws a shadow and wears its own (js/sun-cascade.js), and the greens are a real wood's
     this.trailDetail = !bare && /^t[0-9]+$/.test(world.meta.id);
     this.bare = bare; if (bare) this.matBare = bareMaterial();
     this.scene = scene; this.world = world; this.q = quality; this.tiles = new Map(); this.time = { value: 0 };
@@ -818,10 +825,10 @@ export class Forest {
           }
           im.setMatrixAt(i / 8, m4); c.setRGB(arr[i + 5], arr[i + 6], arr[i + 7]); im.setColorAt(i / 8, c);
         }
-        if (!low && !lod) im.customDepthMaterial = this.depth; im.castShadow = !SMALL[type] && !lod; im.receiveShadow = false; im.userData.kind = low ? 2 : lod; im.visible = false;
+        if (!low && !lod) im.customDepthMaterial = this.depth; im.castShadow = !SMALL[type] && (!lod || this.all); im.receiveShadow = this.all; if (this.all && lod && !low) { im.customDepthMaterial = this.depth; im.onBeforeShadow = shadowNone; im.onAfterShadow = shadowAll; } im.userData.kind = low ? 2 : lod; im.visible = false;
         // only drawn when some of it is in view (and only into the shadow picture when it is near enough to cast there): the ball round all of its plants, with room for the wind
         im.computeBoundingSphere(); im.boundingSphere.radius += 1.5;
-        im.userData.type = type; if (pair) { if (lod) pair.far = im; else { pair.full = im; pair.m = im.instanceMatrix.array.slice(); pair.c = im.instanceColor.array.slice(); im.onBeforeShadow = shadowFew; im.onAfterShadow = shadowAll; } } else cover.push(im);
+        im.userData.type = type; if (pair) { if (lod) pair.far = im; else { pair.full = im; pair.m = im.instanceMatrix.array.slice(); pair.c = im.instanceColor.array.slice(); im.onBeforeShadow = this.all ? shadowFewNear : shadowFew; im.onAfterShadow = shadowAll; } } else cover.push(im);
         this.scene.add(im); meshes.push(im);
       }
     }
@@ -848,7 +855,7 @@ export class Forest {
         im.instanceColor.array.set(p.c, o * 3);
         o += p.n;
       }
-      im.receiveShadow = false; im.visible = false; im.userData.kind = 3; im.computeBoundingSphere(); im.boundingSphere.radius += 1.5;
+      im.receiveShadow = this.all; if (this.all && !SMALL[type]) { im.castShadow = true; im.customDepthMaterial = this.depth; im.onBeforeShadow = shadowNone; im.onAfterShadow = shadowAll; } im.visible = false; im.userData.kind = 3; im.computeBoundingSphere(); im.boundingSphere.radius += 1.5;
       this.scene.add(im); meshes.push(im); dist.push(im);
     }
     // On trail tiles each placement lives entirely in the instance buffer.

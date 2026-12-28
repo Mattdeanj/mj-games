@@ -23,6 +23,8 @@ import { Grime } from "./grime.js";
 import { Gadgets } from "./gadgets.js";
 import { Alive } from "./alive.js";
 import { Wrecker } from "./wrecker.js";
+import { NATURAL } from "./natural.js";
+import { SunCascade } from "./sun-cascade.js";
 import { Post } from "./post.js";
 import { Night } from "./night.js";
 const CALM = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;   // no rebound in the body nod
@@ -46,6 +48,7 @@ import { onRelease } from "./touch.js";
 import { RoadMap } from "./road-map.js";
 import { rigStats } from "./stats.js";
 import { Kid } from "./kid-ui.js";
+const DRY_LIGHT = ["slickrock", "desert"];      // pale rock and sand (and a city's concrete) throw the light back: the brighter sun of High would bleach them
 
 const DATA = new URL("../data/", import.meta.url).href;
 // (in half a split screen the other half wants the same file: it is fetched once, and each takes a copy)
@@ -135,11 +138,13 @@ export class Game {
     this.sky = buildSky(scene, r, meta.biome, this.stadiumNight ? "stadium" : tod, this.app.params.get("weather") || this.settings.weather, this.settings.quality === "low");
     this.rain = !!this.sky.weather.rain; if (this.sky.weather.rain || this.sky.weather.snow) this.fall = new Weather(scene, this.sky.weather.snow ? "snow" : "rain", this.settings.quality === "low" ? 400 : 900);
     if (this.settings.quality === "low") this.sky.sun.castShadow = false; else { this.sky.sun.shadow.mapSize.setScalar(4096); { const sc = this.sky.sun.shadow.camera; sc.left = sc.bottom = -56; sc.right = sc.top = 56; sc.updateProjectionMatrix(); } }
+    NATURAL.value = this.settings.quality === "high" ? 1 : 0; r.toneMappingExposure = this.settings.quality === "high" ? 1.0 : 0.82;
+    if (this.settings.quality === "high") { this.cascade = new SunCascade(scene, this.sky); const h = scene.children.find(o => o.isHemisphereLight); const pale = DRY_LIGHT.includes(meta.biome) || meta.city || (meta.paved && meta.paved.street); this.sky.sun.intensity *= pale ? 1.2 : 1.5; if (h) h.intensity *= pale ? 0.9 : 1.1; }      // more sun and less sky than the other settings: the shade under things is drawn here, so it need not be faked
     this.view = new TerrainView(scene, world, img, this.settings.quality !== "low" && this.app.params.get("photo") !== "0", this.settings.quality === "low");
     if (this.settings.quality !== "low" && this.app.params.get("post") !== "0") this.post = new Post(r, this.settings.quality, this.sky.sunDir, new THREE.Color(this.sky.S.sun).multiplyScalar(Math.min(1, this.sky.sunK)), new THREE.Color(this.sky.S.horizon));
     this.pace = new Pace(this.app, this.settings.quality);      // holds the frame rate by drawing fewer pixels when it must
     { const S = this.sky.S, L = this.view.light; L.rain.value = this.rain ? 1 : 0; L.snow.value = SNOWFALL.value = this.sky.weather.snow ? 1 : 0; L.sun.value.copy(this.sky.sunDir); L.sunCol.value.set(S.sun).multiplyScalar(Math.min(1, this.sky.sunK)); L.sky.value.set(S.zenith).lerp(new THREE.Color(S.horizon), 0.5); }
-    this.forest = new Forest(scene, world, q, this.settings.quality === "low");
+    this.forest = new Forest(scene, world, q, this.settings.quality === "low", this.settings.quality === "high");
     if (this.settings.quality !== "low" && this.app.params.get("reflect") !== "0") this.reflect = new Reflection(r);      // true reflections on water and wet ground: not on Low
     if (this.settings.quality !== "low") this.grass = new Grass(scene, world, this.forest);      // thick grass and undergrowth round the rig: not on Low
     this.rocks = new Rocks(scene, world, this.view.detail, this.view);
@@ -256,7 +261,7 @@ export class Game {
     this.render();
     this.pace.frame(now, this.paused, Math.hypot(this.veh.v[0], this.veh.v[1], this.veh.v[2]));
     // the same allowance brings the ground's fine detail and the trees' full shapes out farther (eased, so nothing jumps)
-    { const k = this.app.resExtra || 0, L = this.view.light.fine; L.value += (k - L.value) * Math.min(1, dt * 0.8); if (this.forest) this.forest.boost = 1 + 0.4 * L.value; }
+    { const k = this.app.resExtra || 0, L = this.view.light.fine; L.value += (k - L.value) * Math.min(1, dt * 0.8); if (this.forest) this.forest.boost = (this.cascade ? 1.25 : 1) + 0.4 * L.value; }
   }
 
   // Advance the world by dt seconds (also called directly by the tests).
@@ -1054,7 +1059,7 @@ export class Game {
     this.view.update(v.p[0], v.p[2], 1, this.q);
     this.view.light.time.value = performance.now() / 1000;
     { const L = this.view.light, fx = v.m[6], fz = v.m[8], fl = Math.hypot(fx, fz) || 1; L.rig.value.set(v.p[0], v.p[1], v.p[2], 0); L.rigBox.value.set(fz / fl, -fx / fl, v.halfTrack + 0.45, v.L * 0.5 + 0.95); }      // the shade the ground wears under the rig
-    this.sky.follow(v.p, c); if (this.fall) this.fall.update(dt, c); this.night.update();
+    this.sky.follow(v.p, c); if (this.cascade) this.cascade.update(v.p); if (this.fall) this.fall.update(dt, c); this.night.update();
     { const s = this.hill.update(dt, v.p[0], v.p[2], this.night.on); if (!this.night.on) this.sky.sun.intensity = this.sky.sunFull * (0.38 + 0.62 * s); }      // the rig in the shade of a hill: the sun lamp dims, so it and everything near it are in that shade      // (in a hill's shade the sky still lights from the sun's side: a little of it stays, so the ground is not flat and black)
     const flyby = this.drone > 0;
     this.markers.update(flyby ? this.droneA - 3 : this.s, true, flyby || this.gadgets && this.gadgets.flying ? null : v, this.settings.brakeLine !== false);   // the orange line down the trail shows for everyone, with or without a spotter
@@ -1096,7 +1101,7 @@ export class Game {
     this.running = false; if (this.kid) { this.gone = true; this.kid.dispose(); this.kid = null; } if (this.gadgets) this.gadgets.dispose(); if (this.alive) this.alive.dispose(); if (this.wrecker) this.wrecker.dispose();
     const c = this.app.canvas; c.removeEventListener("pointerdown", this._pd); c.removeEventListener("pointermove", this._pm); c.removeEventListener("pointerup", this._pu); c.removeEventListener("pointercancel", this._pu); c.removeEventListener("lostpointercapture", this._pu); if (this._relOff) this._relOff(); c.removeEventListener("wheel", this._wh);
     this.gone = true; for (const r of this.remotes.values()) if (r) r.dispose(); this.remotes.clear(); if (this.net) { this.net.onJoined = this.net.onLeft = this.net.onState = this.net.onEvent = this.net.onLink = this.net.onRoster = null; this.convoy = null; }
-    for (const k of ["night", "hill", "reflect", "post", "jobs", "race", "convoy", "model", "view", "grass", "forest", "rocks", "water", "tracks", "fall", "markers", "track", "city", "drag", "arena", "play", "spotter", "droneModel", "parts", "recovery", "line2", "sky", "hud"]) if (this[k]) this[k].dispose();
+    for (const k of ["cascade", "night", "hill", "reflect", "post", "jobs", "race", "convoy", "model", "view", "grass", "forest", "rocks", "water", "tracks", "fall", "markers", "track", "city", "drag", "arena", "play", "spotter", "droneModel", "parts", "recovery", "line2", "sky", "hud"]) if (this[k]) this[k].dispose();
     if (this.scene) this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); });
     this.sound.update({ rpm: 0, load: 0, stalled: 1, wheels: [], fwdSpeed: 0 }, true);
   }
