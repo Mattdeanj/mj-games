@@ -8,6 +8,7 @@
 import { WINCH_REACH, needsExtension } from "./aim.js";
 
 const ROOM = 4.5;                  // m: a line shorter than this has nothing left to pull in
+export const IN = 3.4;              // m between the two hooks: the line is all the way in
 export const SNAP = 8;             // m past its length and the line comes off: one of the two was set down somewhere else
 const STIFF = 120000, G = 9.81;    // N/m, as for a line to the ground
 export const winchPull = (mass, double) => mass * G * (double ? 2.3 : 1.15);
@@ -22,7 +23,7 @@ export function lineTo(g, v) {
   const me = g.veh, [e1, e2] = ends(me, v), a = me.hook(e1, []), b = v.hook(e2, []), d = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
   if (d > WINCH_REACH) return "Too far: that is " + g._len(Math.max(d, WINCH_REACH + 1.6)) + " and the line reaches " + g._len(WINCH_REACH) + ".";
   if (d < ROOM) return "Too close: the line needs room to pull. Back off to " + g._len(ROOM + 1.5) + " or more.";
-  return { ax: b[0], ay: b[1], az: b[2], len: Math.max(1.5, d + 0.05), pull: true, auto: false, end: e1, far: e2, tension: 0, dist: d, stiff: STIFF, rig: true, ext: needsExtension(d) };
+  return { ax: b[0], ay: b[1], az: b[2], len: Math.max(1.5, d + 0.05), pull: true, auto: false, end: e1, far: e2, tension: 0, dist: d, stiff: STIFF, rig: true, tie: true, ext: needsExtension(d) };
 }
 export function tether(at, len, end, max) { return { ax: at[0], ay: at[1], az: at[2], len, end, tension: 0, stiff: STIFF, max, rig: true }; }
 // How fast the far end b (on rig v) comes towards this end a: what the line's damping needs to know about it.
@@ -34,6 +35,15 @@ export function towed(v, st) {
   let err = Math.atan2(st.ax - v.p[0], -(st.az - v.p[2])) - v.heading() - (fwd ? 0 : Math.PI); while (err > Math.PI) err -= 2 * Math.PI; while (err < -Math.PI) err += 2 * Math.PI;
   const help = st.tension > 500 ? 0.18 : 0;
   return { drive: fwd ? help : -help, brake: 0, steer: Math.max(-1, Math.min(1, err * 1.6 * (fwd ? 1 : -1))), reverse: !fwd, handbrake: false };
+}
+// The line is all the way in. It stays on and holds, as a winch does: come off by itself on a climb, it would let the rig
+// that was just pulled up roll all the way back down. Only the convoy rig that came to you is let go, since its driver has
+// the brakes on at once. Returns what to say, "" for nothing new, or null when the line may come off.
+export function allIn(W, inp) {
+  W.pull = W.dist > IN && W.len > 1.6; if (W.pull) return "";
+  if (!W.to && inp && (inp.brake > 0.3 || inp.handbrake)) return null;
+  const tell = !W.held || W.auto; W.held = true; W.auto = false;
+  return tell ? "The line is all the way in, and holds. Brakes on in the rig that was pulled, then Unhook." : "";
 }
 // The rig a ray from the eye passes nearest the middle of, if it passes within a rig's width of one.
 export function rigOn(ray, rigs) {

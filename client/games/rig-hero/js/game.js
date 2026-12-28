@@ -47,7 +47,7 @@ import { Reflection } from "./reflect.js";
 import { buildSky, SKIES, SNOWFALL, Forest, Grass, Rocks, buildWater, TrackMap, Weather, Markers, Particles, wheelSpray, Recovery, Spotter, Drone, rubberOn } from "./scenery.js";
 import { Hud, fmtTime } from "./hud.js";
 import { onRelease } from "./touch.js";
-import { rigOn } from "./tie.js";
+import { rigOn, allIn } from "./tie.js";
 import { Aim, WINCH_REACH, WINCH_NEAR, endOf, canDouble, needsExtension } from "./aim.js";
 import { RoadMap } from "./road-map.js";
 import { rigStats } from "./stats.js";
@@ -374,7 +374,8 @@ export class Game {
     if (this.aim && v.speed > 3) { this.aim = false; this.hud.sync(); this.hud.say("Winch put away: stop to place the line.", 2.5); }      // the view goes back to the rig
     // boards come back once you've driven off them
     if (w.boards.length) { let near = false; for (const b of w.boards) if (Math.hypot(b.x - v.p[0], b.z - v.p[2]) < 6) near = true; if (!near) { w.boards.length = 0; this.hud.say("Boards back on the rack.", 2.5); } }
-    if (v.winch && (v.winch.dist < 3.2 || v.winch.len <= 1.6)) { const rig = v.winch.rig; v.winch = null; this.hud.say(rig ? "The line is all the way in. Make some room and hook up again." : "Winch line in.", 2.5); this.hud.sync(); }
+    const held = v.winch && v.winch.tie ? allIn(v.winch, inp) : null; if (held) { this.hud.say(held, 5); this.hud.sync(); }      // a line to another rig holds once it is in
+    if (v.winch && held === null && (v.winch.tie || v.winch.dist < 3.2 || v.winch.len <= 1.6)) { const rig = v.winch.rig; v.winch = null; this.hud.say(rig ? "The line is all the way in. Make some room and hook up again." : "Winch line in.", 2.5); this.hud.sync(); }
     this._coach(dt, inp, off);
     this.parts.update(dt, this.app.canvas.height);
     wheelSpray(this.parts, v, this.view.pal, dt, this.q);
@@ -571,7 +572,7 @@ export class Game {
       if (v.speed > 2) { this.hud.say("Stop before you run the winch line out."); return; }
       // the next tap on the ground picks the anchor
       this.aim = true;
-      this.hud.say((matchMedia("(pointer: coarse)").matches ? "Tap" : "Click") + " a spot" + (this.rigs().some(c => !c.isJob && c.seen !== false) ? " or a rig" : "") + " inside the ring to hook the winch to, up to " + this._len(WINCH_REACH) + ". Drag and " + (matchMedia("(pointer: coarse)").matches ? "pinch" : "scroll") + " to look around" + (document.body.classList.contains("keys") ? ", or press Space to hook it straight ahead" : "") + ". Winch again to cancel.", 8);
+      this.hud.say((matchMedia("(pointer: coarse)").matches ? "Tap" : "Click") + " a spot" + (this.rigs().some(c => !c.isJob && c.seen !== false) ? " or a rig" : "") + " inside the ring to hook the winch to, up to " + this._len(WINCH_REACH) + ". Drag and " + (matchMedia("(pointer: coarse)").matches ? "pinch" : "scroll") + " to look around" + (document.body.classList.contains("keys") ? ", or press Space to hook it straight ahead, or to the middle once you have moved the view" : "") + ". Winch again to cancel.", 8);
       return this._click();
     }
     if (id === "winch-pull") {
@@ -1160,8 +1161,8 @@ export class Game {
     this.markers.update(flyby ? this.droneA - 3 : this.s, true, flyby || this.gadgets && this.gadgets.flying ? null : v, this.settings.brakeLine !== false);   // the orange line down the trail shows for everyone, with or without a spotter
     if (this.spotter) this.spotter.update(dt, v, this.s, this.world.obstacles[this.obNext] || this.world.obstacles[this.world.obstacles.length - 1]);
     this.recovery.update(v, this.world); this.aimer.update();
-    { const c = this.convoy, W = c && !c.remote && !c.isJob && c.veh.winch; if (W && !this.line2) this.line2 = new Recovery(this.scene); if (this.line2) this.line2.update({ winch: W || null }, NO_BOARDS); }
-    { const r = this.net && this.tied(), st = r && v.strap2; if (st && !this.line3) this.line3 = new Recovery(this.scene); if (this.line3) this.line3.update({ winch: st && st.hx !== undefined ? st : null }, NO_BOARDS); }      // a friend's winch line on this rig      // the convoy rig's own winch line
+    { const c = this.convoy, W = c && !c.remote && !c.isJob && c.veh.winch; if (W && !this.line2) this.line2 = new Recovery(this.scene); if (this.line2) this.line2.update({ winch: W || null }, NO_BOARDS); }      // the convoy rig's own winch line
+    { const r = this.net && this.tied(), st = r && v.strap2; if (st && !this.line3) this.line3 = new Recovery(this.scene); if (this.line3) this.line3.update({ winch: st && st.hx !== undefined ? st : null }, NO_BOARDS); }      // a friend's winch line on this rig
     this.model.view?.(this.renderer,this.scene,this.camera,this.settings.quality); for (const c of this.rigs()) c.model.view?.(this.renderer,this.scene,this.camera,this.settings.quality);
     if (this.post) {
       // the air: mist in the valleys when the sun is low or the weather is in (none on flat country), shafts of light

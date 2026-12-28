@@ -123,7 +123,8 @@ try {
     await pedals(A, 1); await pedals(B, 1); const sA = (await where(A)).s; await B.evaluate(s => window.__rh.game._spawn(s - 18, true), sA); await B.waitForTimeout(2500);
     await B.evaluate(() => { const g = window.__rh.game, r = [...g.remotes.values()].filter(Boolean)[0]; g.useGear("winch"); g._hookRig(r); });
     check(await wait(A, () => !!window.__rh.game.veh.strap2 && window.__rh.game.tied().tie.told, null, 8000), "the friend's winch line is on the host's rig", await B.evaluate(() => window.__rh.game.hud.hint.textContent));
-    const p0 = (await where(A)).p, q0 = (await where(B)).p; await pedals(A, bA); await pedals(B, bB); await B.evaluate(() => window.__rh.game.useGear("winch-pull")); await B.waitForTimeout(9000);
+    const p0 = (await where(A)).p, q0 = (await where(B)).p; await pedals(A, bA); await pedals(B, bB); await B.evaluate(() => window.__rh.game.useGear("winch-pull"));
+    for (let k = 0; k < 30; k++) { await B.waitForTimeout(1000); if (Math.hypot(...(await where(who === "friend" ? B : A)).p.map((v, i) => v - (who === "friend" ? q0 : p0)[i])) > 4) break; }      // (the clock runs slow on a busy machine)
     const p1 = await where(A), q1 = await where(B), D = (x, y) => Math.hypot(...x.map((v, i) => v - y[i])), mA = D(p0, p1.p), mB = D(q0, q1.p);
     check(who === "friend" ? mB > 3 && mA < mB * 0.35 : mA > 3 && mB < mA * 0.35, "with the other on the brake, the " + who + " is pulled in", "host moved " + mA.toFixed(1) + " m, friend " + mB.toFixed(1) + " m, " + D(p0, q0).toFixed(1) + " to " + D(p1.p, q1.p).toFixed(1) + " m apart, speeds " + p1.speed.toFixed(2) + " and " + q1.speed.toFixed(2));
     await B.evaluate(() => { const g = window.__rh.game; if (g.veh.winch) g.useGear("winch"); }); check(await wait(A, () => !window.__rh.game.veh.strap2, null, 8000), "and unhooked, it is off the host's rig");

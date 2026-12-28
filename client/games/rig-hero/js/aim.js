@@ -34,7 +34,7 @@ export class Aim {
     // drawn over everything: a rise in the ground must not hide where the line stops
     this.ring = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.95, depthTest: false, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false }));
     this.ring.frustumCulled = false; this.ring.renderOrder = 20; this.ring.visible = false; game.scene.add(this.ring);
-    // the spot a controller hooks to: the middle of the view
+    // the spot a controller, or Space on a keyboard, hooks to: the middle of the view, once it has been moved
     this.mark = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.5, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#8ce6ff", transparent: true, opacity: 0.95, depthTest: false, depthWrite: false, fog: false, toneMapped: false })); this.mark.renderOrder = 21; this.mark.visible = false; game.scene.add(this.mark);
   }
   // Called for every camera step: true while the view is this one's.
@@ -110,7 +110,7 @@ export class Aim {
   update() {
     if (!this.on) return;
     const g = this.g, v = g.veh, p = v.p, w = g.world, h = v.heading();
-    this.mark.visible = this.moved && document.body.classList.contains("pad");
+    this.mark.visible = this.moved && /\b(pad|keys)\b/.test(document.body.className);
     if (this.mark.visible) { const s = clamp(this.dist / 17, 0.6, 3); this.mark.scale.set(s, s, s); this.mark.position.set(p[0] + this.x, this._ground() + 0.25, p[2] + this.z); }
     // width follows the zoom, so the ring reads the same near and far
     const wide = WIDE * clamp(this.dist / 17, 0.6, 3.5);

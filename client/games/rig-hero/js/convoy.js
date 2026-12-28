@@ -155,7 +155,7 @@ export class Convoy {
   }
   // Down a hillside while you drive on along the road: not worth waiting until it is 130 m away.
   _lost(dt) {
-    if (this.strap || this.off < LOST) { this.lostT = 0; return false; }
+    if (this.strap || this.line || this.off < LOST) { this.lostT = 0; return false; }
     this.lostT += dt; if (this.lostT < 6) return false;
     const me = this.g.veh; this.lostT = 0; this.w.nearestOnPath(me.p[0], me.p[2], -1, 200); return this.w.nd < 4 && me.upY > 0.5;
   }

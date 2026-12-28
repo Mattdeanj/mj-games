@@ -436,3 +436,16 @@ Fixed:
 
 Update tried as a phone, live build to this one, in a browser: good signal (new game at the first opening), slow list (old game once, then the
 new one), no connection, some scripts never saved. Each opened and drove. Not tried: Safari, a real phone, an iPad or a controller.
+
+## 2026-12-28, night: the winch, the camp and Skip (PRs 106 `54c3c1af`, 107 `3a203282`, 108 `90c6eab5`), on top of PR 103
+
+Read, tried on climbs, joined, and gone to from today's website as a phone (good signal, slow, none, scripts missing).
+
+Fixed:
+- **The winch let go at the top** (106). All the way in, the line came off by itself: on a climb the rig that had just been
+  pulled up rolled back down, 39 m in the worst try. A line between two rigs now holds until Unhook (`allIn`, `js/tie.js`).
+- **A convoy rig on your line was put back on the trail by the game** (106, `Convoy._lost`), 6 s into the pull.
+- **The camp's labels jumped when the picture came in**, up to 180 px (107): they start where they stood last time.
+
+Checks: 15 on the three joined. `online.mjs` can fail "both room lines count two drivers", and `split-modes.mjs` "and drives
+it", when this machine is busy; each passes on its own. Not tried: a real phone, iPad or controller, Safari.

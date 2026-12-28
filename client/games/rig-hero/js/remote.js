@@ -8,7 +8,7 @@ import { buildRig } from "./rig-model.js";
 import { touch } from "./contact.js";
 import { LinkMeter } from "./link.js";
 import { STRAP_REACH } from "./convoy.js";
-import { lineTo, tether, closing, gapOf, winchPull, SNAP } from "./tie.js";
+import { lineTo, tether, closing, gapOf, winchPull, SNAP, IN } from "./tie.js";
 import { WINCH_REACH } from "./aim.js";
 
 export const SEND_HZ = 15;
@@ -163,6 +163,7 @@ export class RemoteRig {
     if (T) {
       const st = T.st; if (me.strap2 !== st || !T.told && ++T.n > 240) this.untie(true);      // (never in their reports: they let go before we had it)
       else { const a = me.hook(st.end, this._a), b = v.hook(T.end, this._b); st.ax = b[0]; st.ay = b[1]; st.az = b[2]; st.vr = closing(v, a, b); st.len = T.len; st.max = winchPull(v.mass, T.double);
+        const d = gapOf(a, b), near = d < IN; if (near && !T.near) note = this.name + "'s winch line is all the way in: hold your brake."; if (near || d > IN + 2) T.near = near;
         if (gapOf(a, b) > T.len + SNAP || this.quiet > LOST) { this.untie(true); note = this.name + "'s winch line came off."; } }
     }
     return note;
