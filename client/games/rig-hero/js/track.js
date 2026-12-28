@@ -11,6 +11,7 @@ function canvas(w, h, draw) { const c = document.createElement("canvas"); c.widt
 
 export class Track {
   constructor(scene, world, view) {
+    this.high = view && view.full;
     this.world = world; const P = world.meta.paved, n0 = world.px.length, RO = P.rail ?? 3.3;
     // Keep the asphalt clear of the terrain mesh. Rig visuals share this offset on the road.
     world.trackLift = 0.07;
@@ -30,7 +31,7 @@ export class Track {
       for (let i = 0; i < 5200; i++) { const v = (RD ? 74 : 34) + R() * 40 | 0; x.fillStyle = "rgba(" + v + "," + v + "," + (v + 3) + ",.55)"; x.fillRect(R() * 512, R() * 512, 1 + R() * 2, 1 + R() * 2); }
       // the darker band tyres have laid down, patches, and the white lines at each edge
       const gr = x.createLinearGradient(0, 0, 512, 0); gr.addColorStop(0.15, "rgba(0,0,0,0)"); gr.addColorStop(0.5, "rgba(0,0,0,.22)"); gr.addColorStop(0.85, "rgba(0,0,0,0)"); x.fillStyle = gr; x.fillRect(0, 0, 512, 512);
-      for (let i = 0; i < 5; i++) { x.fillStyle = P.raceday ? "rgba(20,20,22,.07)" : "rgba(20,20,22,.25)"; x.fillRect(40 + R() * 380, R() * 512, 30 + R() * 90, 40 + R() * 120); }
+      if (!(view && view.full)) for (let i = 0; i < 5; i++) { x.fillStyle = P.raceday ? "rgba(20,20,22,.07)" : "rgba(20,20,22,.25)"; x.fillRect(40 + R() * 380, R() * 512, 30 + R() * 90, 40 + R() * 120); }
       x.fillStyle = "#e9e9e4"; x.fillRect(9, 0, 9, 512); x.fillRect(494, 0, 9, 512);
       if (P.raceday) { x.fillStyle = "#d9a520"; x.fillRect(247, 0, 6, 512); x.fillRect(259, 0, 6, 512); }      // an American mountain highway: a double yellow line
       else if (RD) x.fillRect(252, 0, 8, 256);      // the dashed centre line: the picture is 9 m long

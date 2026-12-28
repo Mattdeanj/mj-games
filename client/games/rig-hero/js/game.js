@@ -14,7 +14,8 @@ import { TerrainView, PALETTES } from "./terrain-view.js";
 import { buildRig, loadRig } from "./rig-model.js";
 import { plainDrivers } from "./driver.js";
 import { mend } from "./mechanic.js";
-import { Cannon } from "./cannon.js";
+import { Cannon, SWING } from "./cannon.js";
+import { Swipe } from "./crosshair.js";
 import { footfalls } from "./walker.js";
 import { POD } from "./rigs.js";
 import { Coach, crawlName, hairpins, beforeBend } from "./coach.js";
@@ -32,6 +33,8 @@ import { Grime } from "./grime.js";
 import { Gadgets } from "./gadgets.js";
 import { Alive } from "./alive.js";
 import { Wrecker } from "./wrecker.js";
+import { NATURAL } from "./natural.js";
+import { SunCascade } from "./sun-cascade.js";
 import { Post } from "./post.js";
 import { Night } from "./night.js";
 const CALM = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;   // no rebound in the body nod
@@ -55,6 +58,13 @@ import { Town } from "./town.js";
 import { HillShade } from "./hill-shade.js";
 import { Reflection } from "./reflect.js";
 import { buildSky, SKIES, SNOWFALL, Forest, Grass, Rocks, buildWater, TrackMap, Weather, Markers, Particles, wheelSpray, Recovery, Spotter, Drone, rubberOn } from "./scenery.js";
+import { LooseStones } from "./loose-stones.js";
+import { Between } from "./between.js";
+import { highWater } from "./water-high.js";
+import { HighParticles } from "./dust-high.js";
+import { Clouds } from "./clouds-high.js";
+import { SHINE, Surround } from "./shine.js";
+import { roadLook } from "./ground-high.js";
 import { Hud, fmtTime } from "./hud.js";
 import { Rally } from "./rally.js";
 import { RallyDay } from "./rally-day.js";
@@ -67,6 +77,7 @@ import { RoadMap } from "./road-map.js";
 import { Jungle } from "./jungle.js";
 import { rigStats } from "./stats.js";
 import { Kid } from "./kid-ui.js";
+const DRY_LIGHT = ["slickrock", "desert"];      // pale rock and sand (and a city's concrete) throw the light back: the brighter sun of High would bleach them
 import { Regroup, ReadyCheck } from "./together.js";
 
 const DATA = new URL("../data/", import.meta.url).href;
@@ -112,6 +123,8 @@ const PITCH_LO = -0.2, PITCH_HI = 0.9;     // how far a view tilts from where it
 const FACING = 1, FOLLOW = 0.7;      // the walker: how far off the view it still faces (its cab turns the rest), rad; how fast the view comes round after it, rad/s
 const DRONE_UP = 1.6;   // seconds of lift-off before the view cuts to the drone's camera
 const NO_BOARDS = { boards: [] };
+// High graphics, by the dial in js/pace.js: how far out trees wear their full shape (of 85 m), and how far grass grows (m)
+const RICH_TREES = [1, 1.25, 1.75, 2.4], RICH_GRASS = [46, 46, 66, 90];
 const BACK_M = 40;     // metres driven back down the trail that count as going that way
 export class Game {
   constructor(app, trailId, rigId, gearIds, convoyId, net) {
@@ -152,7 +165,7 @@ export class Game {
     const jobs = meta.near.packs.map((p, i) => p.s0 < 700 ? world.loadPack(i).then(() => progress(0.3 + 0.45 * (++got / total), "Laying out the trail")) : null);
     const [asset, img, asset2] = await Promise.all([rigP, meta.color ? picture(read(meta.color.file)).catch(() => null) : null, rig2P || (this.convoyRig ? loadRig(this.convoyRig, { low: this.settings.quality === "low" }).catch(e => (console.error(e), null)) : null), ...jobs, world.want(0)]);
     progress(0.8, "Building the scene");
-    const q = this.q = this.settings.quality === "low" ? 0.6 : this.settings.quality === "high" ? 1.25 : 0.9;
+    const q = this.q = this.settings.quality === "low" ? 0.6 : 1.25;
     const canvas = this.app.canvas;
     const r = this.renderer = this.app.renderer;
     r.shadowMap.enabled = this.settings.quality !== "low"; r.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -161,18 +174,23 @@ export class Game {
     // the arena is a night show under its lights unless a time of day has been chosen in Settings
     const tod = this.app.params.get("time") || this.settings.time; this.stadiumNight = !!meta.arena && (!tod || tod === "trail");
     this.sky = buildSky(scene, r, meta.biome, this.stadiumNight ? "stadium" : tod, this.app.params.get("weather") || this.settings.weather, this.settings.quality === "low");
+    if (this.settings.quality === "high") this.between = new Between();
+    if (this.settings.quality === "high") this.clouds = new Clouds(r, this.sky, meta.biome, CALM, +this.app.params.get("clouds") || 2048);
     this.rain = !!this.sky.weather.rain; if (this.sky.weather.rain || this.sky.weather.snow) this.fall = new Weather(scene, this.sky.weather.snow ? "snow" : "rain", this.settings.quality === "low" ? 400 : 900);
-    if (this.settings.quality === "low") this.sky.sun.castShadow = false; else { this.sky.sun.shadow.mapSize.setScalar(this.settings.quality === "high" ? 4096 : 2048); if (this.settings.quality === "high") { const sc = this.sky.sun.shadow.camera; sc.left = sc.bottom = -56; sc.right = sc.top = 56; sc.updateProjectionMatrix(); } }
-    this.view = new TerrainView(scene, world, img, this.settings.quality !== "low" && this.app.params.get("photo") !== "0", this.settings.quality === "low");
+    if (this.settings.quality === "low") this.sky.sun.castShadow = false; else { this.sky.sun.shadow.mapSize.setScalar(4096); { const sc = this.sky.sun.shadow.camera; sc.left = sc.bottom = -56; sc.right = sc.top = 56; sc.updateProjectionMatrix(); } }
+    NATURAL.value = this.settings.quality === "high" ? 1 : 0; r.toneMappingExposure = this.settings.quality === "high" ? 1.0 : 0.82;
+    if (this.settings.quality === "high") { this.cascade = new SunCascade(scene, this.sky); const h = scene.children.find(o => o.isHemisphereLight); const pale = DRY_LIGHT.includes(meta.biome) || meta.city || (meta.paved && meta.paved.street); this.sky.sun.intensity *= pale ? 1.2 : 1.5; if (h) h.intensity *= pale ? 0.9 : 1.1; }      // more sun and less sky than the other settings: the shade under things is drawn here, so it need not be faked
+    this.view = new TerrainView(scene, world, img, this.settings.quality !== "low" && this.app.params.get("photo") !== "0", this.settings.quality === "low", this.settings.quality === "high");
     if (this.settings.quality !== "low" && this.app.params.get("post") !== "0") this.post = new Post(r, this.settings.quality, this.sky.sunDir, new THREE.Color(this.sky.S.sun).multiplyScalar(Math.min(1, this.sky.sunK)), new THREE.Color(this.sky.S.horizon));
     this.pace = new Pace(this.app, this.settings.quality);      // holds the frame rate by drawing fewer pixels when it must
     { const S = this.sky.S, L = this.view.light; L.rain.value = this.rain ? 1 : 0; L.snow.value = SNOWFALL.value = this.sky.weather.snow ? 1 : 0; L.sun.value.copy(this.sky.sunDir); L.sunCol.value.set(S.sun).multiplyScalar(Math.min(1, this.sky.sunK)); L.sky.value.set(S.zenith).lerp(new THREE.Color(S.horizon), 0.5); }
-    this.forest = new Forest(scene, world, q, this.settings.quality === "low");
-    if (this.settings.quality === "high" && this.app.params.get("reflect") !== "0") this.reflect = new Reflection(r);      // true reflections on water and wet ground: High only
-    if (this.settings.quality === "high") this.grass = new Grass(scene, world, this.forest);      // thick grass and undergrowth round the rig: High only (the owner: "only unlocked if you select high graphics")
-    this.rocks = new Rocks(scene, world, this.view.detail, this.view);
+    this.forest = new Forest(scene, world, q, this.settings.quality === "low", this.settings.quality === "high");
+    if (this.settings.quality !== "low" && this.app.params.get("reflect") !== "0") this.reflect = new Reflection(r);      // true reflections on water and wet ground: not on Low
+    SHINE.on = this.settings.quality === "high" && this.app.params.get("reflect") !== "0"; if (SHINE.on) this.surround = new Surround(r);
+    if (this.settings.quality !== "low") this.grass = new Grass(scene, world, this.forest, this.view);      // thick grass and undergrowth round the rig: not on Low
+    this.rocks = new Rocks(scene, world, this.view.detail, this.view); if (this.settings.quality === "high" && this.view.trailDetail) this.stones = new LooseStones(scene, world, this.view);
     this.view.onActive = (tile, on) => { if (on) { this.forest.add(tile); this.rocks.add(tile); if (this.jungle) this.jungle.near(tile); } else { this.forest.remove(tile); this.rocks.remove(tile); } if (this.farWoods) this.farWoods.active(tile, on); };
-    this.water = buildWater(scene, world, this.view.bump); this.tracks = new TrackMap(); this.tracks.world = world; this.view.track.tex.value = this.tracks.uniform.tex.value; this.view.track.o = this.tracks.uniform.o; this.view.track.bind();
+    this.water = buildWater(scene, world, this.view.bump); if (this.settings.quality === "high") highWater(this.water.mat, { dir: this.sky.sunDir, color: this.sky.sun.color }); this.tracks = new TrackMap(); this.tracks.world = world; this.view.track.tex.value = this.tracks.uniform.tex.value; this.view.track.o = this.tracks.uniform.o; this.view.track.bind();
     this.markers = new Markers(scene, world);
     this.marks = new RockMarks(scene, world, this.view.pal.cls[1]);      // what the rig's metal leaves on the rock
     if (meta.city) this.city = new City(scene, world, await City.read(read, meta), this.settings.quality, this.sky);      // a city draws its own streets
@@ -180,11 +198,12 @@ export class Game {
     if (meta.paved && meta.paved.raceday) this.raceday = new (meta.paved.rally ? RallyDay : RaceDay)(scene, world, this.settings.quality);      // a hill climb on race day: the start arch, pits, crowd, hay bales, the finish
     if (meta.polar) this.polar = new Antarctica(this);      // the two stations, the flagged route, shelters and wildlife
     if (meta.paved && meta.paved.rally && this.settings.quality !== "low") this.farWoods = new FarWoods(scene, world, (x, z) => this.view._sat(x, z) ? this.view._tint : null, this.settings.quality);      // Finland's hills are woods to the horizon
+    if (this.view.full && this.track && this.track.mats && this.track.mats[0]) roadLook(this.track.mats[0]);
     if (this.track && this.track.mats && this.track.mats[0]) rubberOn(this.track.mats[0], this.tracks);      // skid marks show on the circuit's own road surface
     if (meta.jungle) this.jungle = new Jungle(this);      // the ferry, the log bridges, the river, the village and the forest beyond
     if (meta.drag) this.drag = new Drag(this);
     if (meta.arena) this.arena = this.derbySetup ? new Derby(this) : new Arena(this);      // the freestyle arena: its ramps and cars are in the world before the rig is set down
-    this.parts = new Particles(scene, this.settings.quality === "low" ? 200 : 800, this.settings.quality === "low");
+    this.parts = this.settings.quality === "high" ? new HighParticles(scene, world, this.sky.sunDir) : new Particles(scene, this.settings.quality === "low" ? 200 : 800, this.settings.quality === "low");
     { const S = this.sky.S, k = Math.min(1, this.sky.sunK), t = this.parts.mat.uniforms.uTint.value; t.set(S.sun).multiplyScalar(0.62 * k * Math.min(1, 0.35 + Math.sin(S.sunEl * Math.PI / 180) * 1.6)).add(new THREE.Color(S.zenith).lerp(new THREE.Color(S.horizon), 0.6).multiplyScalar(0.42 * Math.min(1.4, S.amb))); }      // dust is seen by the day's light: dim and warm at dusk, grey under cloud
     this.recovery = new Recovery(scene);
     if (this.gear.has("spotter")) this.spotter = new Spotter(scene, world);
@@ -216,7 +235,7 @@ export class Game {
     if (this.race) this.race.ui();
     if (this.rig.rearSteer) rearSteerKey(this);
     if (!meta.city && !meta.paved && !meta.drag && !meta.arena && !meta.free) this.bends = hairpins(world);
-    if (meta.free) { this.play = meta.dunes ? new Dunes(this) : meta.play.town ? new Town(this) : new Playground(this); rubberOn(this.play.road, this.tracks); if (this.play.road2) rubberOn(this.play.road2, this.tracks); }      // a place to roam: no trail end, its own keys (js/playground.js)
+    if (meta.free) { this.play = meta.dunes ? new Dunes(this) : meta.play.town ? new Town(this) : new Playground(this); if (this.view.full) for (const m of [this.play.road, this.play.road2]) if (m) roadLook(m); rubberOn(this.play.road, this.tracks); if (this.play.road2) rubberOn(this.play.road2, this.tracks); }      // a place to roam: no trail end, its own keys (js/playground.js)
     if (this.rig.bond || this.rig.jet || this.rig.rocket || this.rig.time || this.gear.has("thrusters")) this.gadgets = new Gadgets(this);
     if (this.rig.cannon || this.convoyRig && this.convoyRig.cannon) this.guns();      // the tank's gun (js/cannon.js)
     if (this.rig.alive) this.alive = new Alive(this.model, veh, this.rig);        // the living race car's eyes and mouth
@@ -236,30 +255,46 @@ export class Game {
     // One finger on the view drags the camera round; two fingers pinch it nearer or farther (the mouse wheel does the same).
     // Both stay where they are set (the owner, 2026-12-26: "once I move the camera, it stays where I place it"): the zoom
     // through camera changes too, the angle until the view is changed. Two quick taps on the view put the angle back.
-    this.zoom = 1; this.pts = new Map();
+    // Every finger is counted by its own id, and one that lifts leaves the others at what they were doing. On an armed rig the
+    // drag aims (Swipe, js/crosshair.js). Two fingers are a pinch once both have moved: a palm or a thumb resting on the glass is not one.
+    this.zoom = 1; this.pts = new Map(); const swipe = this.swipe = new Swipe(this), armed = () => !!(this.sight && this.sight.armed);
     const spread = () => { const [a, b] = [...this.pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+    const drop = () => { this.orbitDrag = null; if (swipe.id !== null) swipe.up(); };
+    const take = e => { drop(); this.orbitDrag = { x: e.clientX, y: e.clientY, id: e.pointerId }; if (armed()) swipe.down(e); };
     canvas.addEventListener("pointerdown", this._pd = e => {
       if (e.target !== canvas) return;
-      this.pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); canvas.setPointerCapture(e.pointerId);
-      if (this.aim) { this.orbitDrag = this._tap = null; this.pinch = 0; return this.aimer.down(e, this.pts); }
-      if (this.pts.size === 2) { this.orbitDrag = null; this.pinch = spread(); this._tap = null; } else if (this.pts.size === 1) {
-        this.orbitDrag = { x: e.clientX, y: e.clientY, id: e.pointerId };
-        const t = this._tap, now = performance.now(); this._tap = { x: e.clientX, y: e.clientY, at: now };
-        if (t && now - t.at < 350 && Math.hypot(e.clientX - t.x, e.clientY - t.y) < 30) { this._tap = null; this.centreCamera(); }
-      }
+      if (e.isPrimary && this.pts.size) { this.pts.clear(); this.pinch = 0; drop(); }      // the first finger on the glass: any still counted was never reported as lifted
+      this.pts.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, at: e.timeStamp }); try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+      if (this.aim) { drop(); this._tap = null; this.pinch = 0; return this.aimer.down(e, this.pts); }
+      if (this.pts.size === 1) take(e); else { this._tap = null; this.pinch = 0; for (const p of this.pts.values()) { p.x0 = p.x; p.y0 = p.y; } }
     });
     canvas.addEventListener("pointermove", this._pm = e => {
-      const pt = this.pts.get(e.pointerId); if (pt) { pt.x = e.clientX; pt.y = e.clientY; }
-      if (this.aim) { if (pt) this.aimer.move(e, this.pts); return; }
-      if (this.pts.size === 2 && this.pinch) { const d = spread(); if (d > 8) { this.zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, this.zoom * this.pinch / d)); this.pinch = d; } return; }
-      if (!this.orbitDrag || this.orbitDrag.id !== e.pointerId) return; this._look_by(-(e.clientX - this.orbitDrag.x) * 0.006, (e.clientY - this.orbitDrag.y) * 0.004); this.orbitDrag.x = e.clientX; this.orbitDrag.y = e.clientY;
-      if (this._tap && Math.hypot(e.clientX - this._tap.x, e.clientY - this._tap.y) > 12) this._tap = null;       // a drag is not half of a double tap
+      let pt = this.pts.get(e.pointerId); if (!pt && !this.aim && e.pointerType === "touch" && canvas.hasPointerCapture(e.pointerId)) { this.pts.set(e.pointerId, pt = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, at: -1e9 }); if (this.pts.size === 1) take(e); }      // (a finger still down after everything was let go of takes up again)
+      if (!pt) return; pt.x = e.clientX; pt.y = e.clientY;
+      if (this.aim) return this.aimer.move(e, this.pts);
+      if (this.pts.size === 2) {
+        if (!this.pinch && [...this.pts.values()].every(p => Math.hypot(p.x - p.x0, p.y - p.y0) > 6)) { drop(); this.pinch = Math.max(8, spread()); }
+        if (this.pinch) { const d = spread(); if (d > 8) { this.zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, this.zoom * this.pinch / d)); this.pinch = d; } return; }
+        if ((!this.orbitDrag || this.orbitDrag.id !== e.pointerId) && Math.hypot(pt.x - pt.x0, pt.y - pt.y0) > 6) { const o = this.orbitDrag && this.pts.get(this.orbitDrag.id); if (!o || Math.hypot(o.x - o.x0, o.y - o.y0) <= 6) take(e); }      // the one that moves is the one that turns the view
+      }
+      if (!this.orbitDrag || this.orbitDrag.id !== e.pointerId) return;
+      if (armed()) { if (swipe.id !== e.pointerId) swipe.down(e); else swipe.move(e); } else { if (swipe.id !== null) swipe.up(); this._look_by(-(e.clientX - this.orbitDrag.x) * 0.006, (e.clientY - this.orbitDrag.y) * 0.004); }
+      this.orbitDrag.x = e.clientX; this.orbitDrag.y = e.clientY;
     });
-    canvas.addEventListener("pointerup", this._pu = e => { const had = this.pts.delete(e.pointerId); this.pinch = 0; this.orbitDrag = null; if (this.aim && had && this.aimer.up(e, this.pts)) this._aimAt(e); });
+    canvas.addEventListener("pointerup", this._pu = e => {
+      const p = this.pts.get(e.pointerId); if (!p) return; this.pts.delete(e.pointerId); this.pinch = 0;
+      if (this.aim) { drop(); if (this.aimer.up(e, this.pts)) this._aimAt(e); return; }
+      const mine = this.orbitDrag && this.orbitDrag.id === e.pointerId; if (mine) drop();
+      if (this.pts.size === 1 && !this.orbitDrag) { const [id, q] = [...this.pts][0]; take({ pointerId: id, clientX: q.x, clientY: q.y, timeStamp: e.timeStamp }); }      // the finger that stays goes on
+      else if (this.pts.size > 1) for (const q of this.pts.values()) { q.x0 = q.x; q.y0 = q.y; }
+      // Two real taps, quick and still, put the angle back. Short drags, one after the other, are not: they are somebody aiming.
+      const t = this._tap, still = e.type === "pointerup" && !this.pts.size && e.timeStamp - p.at < 220 && Math.hypot(e.clientX - p.x0, e.clientY - p.y0) < 8; this._tap = still ? { x: p.x0, y: p.y0, at: p.at } : null;
+      if (still && t && p.at - t.at < 350 && Math.hypot(p.x0 - t.x, p.y0 - t.y) < 30) { this._tap = null; this.centreCamera(); }
+    });
     canvas.addEventListener("wheel", this._wh = e => { if (e.target !== canvas) return; e.preventDefault(); if (this.aim) return this.aimer.wheel(e); this.zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, this.zoom * Math.exp(e.deltaY * 0.0012))); }, { passive: false });
     canvas.addEventListener("pointercancel", this._pu);
     canvas.addEventListener("lostpointercapture", this._pu);
-    this._relOff = onRelease(() => { this.pts.clear(); this.pinch = 0; this.orbitDrag = null; });      // no finger left counted on the view, or the next drag would be read as half a pinch
+    this._relOff = onRelease(() => { this.pts.clear(); this.pinch = 0; drop(); this._tap = null; });      // no finger left counted on the view, or the next drag would be read as half a pinch
     return this;
   }
 
@@ -306,11 +341,14 @@ export class Game {
     if (this.app.hooks && this.app.hooks.dt) dt = this.app.hooks.dt;
     if (!this.paused || this.derby && this.derby.link || this.brawl && this.brawl.on) this.tick(dt);      // (a derby with other people does not wait for whoever opened the menu)
     if (this.net) this._net(dt);          // paused or not, the room still hears where this rig is
-    this.render();
+    if (this.between && !this.paused) { this.between.show(this._rigs(), Math.min(1, this.acc * 60)); try { this.render(); } finally { this.between.back(); } } else this.render();
     this.pace.frame(now, this.paused, Math.hypot(this.veh.v[0], this.veh.v[1], this.veh.v[2]));
     // the same allowance brings the ground's fine detail and the trees' full shapes out farther (eased, so nothing jumps)
-    { const k = this.app.resExtra || 0, L = this.view.light.fine; L.value += (k - L.value) * Math.min(1, dt * 0.8); if (this.forest) this.forest.boost = 1 + 0.4 * L.value; }
+    { const k = this.app.resExtra || 0, L = this.view.light.fine; L.value += (k - L.value) * Math.min(1, dt * 0.8); if (this.forest) this.forest.boost = (this.cascade ? RICH_TREES[this.pace.rich] : 1) + 0.4 * L.value; if (this.cascade && this.grass) this.grass.far = RICH_GRASS[this.pace.rich]; }
   }
+
+  // every rig that is driven a step at a time
+  _rigs() { const l = [this.veh]; for (const c of [...this.rigs(), ...(this.race ? this.race.cars : []), ...(this.derby ? this.derby.cars : [])]) if (c.veh && !c.gone) l.push(c.veh); return [...new Set(l)]; }
 
   // Advance the world by dt seconds (also called directly by the tests).
   tick(dt) {
@@ -341,6 +379,7 @@ export class Game {
     if (this.started && !this.done && !brawl) this.clock += dt;
     this.acc += dt; let steps = 0;
     while (this.acc >= 1 / 60 && steps < 4) {
+      if (this.between) this.between.step(this._rigs());
       if (this.net) v.push = null;
       if (w.cross) w.cross.update(1 / 60, this._riders());
       v.step(1 / 60, inp);
@@ -426,9 +465,9 @@ export class Game {
     if (v.winch && held === null && (v.winch.tie || v.winch.dist < 3.2 || v.winch.len <= 1.6)) { const rig = v.winch.rig; v.winch = null; this.hud.say(rig ? "The line is all the way in. Make some room and hook up again." : "Winch line in.", 2.5); this.hud.sync(); }
     this._coach(dt, inp, off);
     this.parts.update(dt, this.app.canvas.height);
-    wheelSpray(this.parts, v, this.view.pal, dt, this.q); footfalls(this, v, dt); for (const r of this.rigs()) if (r.veh.tracks) footfalls(this, r.veh, dt, Math.hypot(r.veh.p[0] - v.p[0], r.veh.p[2] - v.p[2])); if (this.race) for (const r of this.race.cars) if (r.veh.tracks) footfalls(this, r.veh, dt, Math.hypot(r.veh.p[0] - v.p[0], r.veh.p[2] - v.p[2]));
+    wheelSpray(this.parts, v, this.view.pal, dt, this.clouds ? this.q * 2 : this.q); footfalls(this, v, dt); for (const r of this.rigs()) if (r.veh.tracks) footfalls(this, r.veh, dt, Math.hypot(r.veh.p[0] - v.p[0], r.veh.p[2] - v.p[2])); if (this.race) for (const r of this.race.cars) if (r.veh.tracks) footfalls(this, r.veh, dt, Math.hypot(r.veh.p[0] - v.p[0], r.veh.p[2] - v.p[2]));
     if (w.moved && w.moved.length) this.rocks.sync();
-    this.forest.update(dt, v.p[0], v.p[2]); if (this.grass) this.grass.update(v.p[0], v.p[2]); this.water.update(dt); if (this.jungle) this.jungle.update(dt); if (this.track) this.track.update(dt, v.p[0], v.p[2]); if (this.farWoods) this.farWoods.update(v.p[0], v.p[2]); if (this.raceday) this.raceday.update(dt, v.p[0], v.p[2]); if (this.polar) this.polar.update(dt, v.p[0], v.p[2]);
+    this.forest.update(dt, v.p[0], v.p[2]); if (this.grass) this.grass.update(v.p[0], v.p[2]); if (this.stones) this.stones.update(v.p[0], v.p[2]); this.water.update(dt); if (this.jungle) this.jungle.update(dt); if (this.track) this.track.update(dt, v.p[0], v.p[2]); if (this.farWoods) this.farWoods.update(v.p[0], v.p[2]); if (this.raceday) this.raceday.update(dt, v.p[0], v.p[2]); if (this.polar) this.polar.update(dt, v.p[0], v.p[2]);
     this.tracks.update(v, true); if (this.net) { for (const r of this.rigs()) if (r.seen || r.isJob) this.tracks.update(r.veh, false); } else if (this.convoy) this.tracks.update(this.convoy.veh, false); this.tracks.flush();
     if (this.gadgets) this.gadgets.update(dt); if (this.cannon) this.cannon.update(dt);
     if (this.harm) this.harm.tick(dt);
@@ -1044,13 +1083,15 @@ export class Game {
   // carries what the rig is doing: the ground (feel.js), the engine under load, tyres spinning or sliding, the limiter,
   // a gear going in.
   _pad(dt, inp) {
-    const P = this.input.pads; if (!P || !P.connected) { this.lookBack = false; return; }
+    const P = this.input.pads; if (!P || !P.connected) { this.lookBack = false; if (this.sight) this.sight.stick = false; return; }
     const v = this.veh; P.low = v.tc === "4L";
     // turn assist switched on and the stick hard over, but too fast for it: say so, or it looks broken
     const wait = v.turnAssist && Math.abs(P.steer) > 0.9 && Math.abs(v.fwdSpeed) > TURN_ASSIST_MS && Math.abs(v.fwdSpeed) < 2.5 * TURN_ASSIST_MS;
     this._taWait = wait ? (this._taWait || 0) + dt : 0;
     if (this._taWait > 0.5 && !(this.clock < this._taNext)) { this._taNext = this.clock + 30; this.hud.say("Turn assist is waiting: slow to under 12 mph.", 2.5); }
-    if (P.lookX || P.lookY) this._look_by(P.lookX * 2.6 * dt, P.lookY * 1.3 * dt);
+    // on an armed rig the stick is the aim: finer near its middle, slower on a rig, as full as ever at the end of its travel
+    const S = this.sight && this.sight.armed && !this.aim ? this.sight : null, fine = S ? (0.35 + 0.65 * Math.min(1, P.lookX * P.lookX + P.lookY * P.lookY)) * (S.locked ? 0.6 : 1) : 1; if (S) S.stick = !!(P.lookX || P.lookY);
+    if (P.lookX || P.lookY) { if (S && !this.canTurn) this.setCamera(0); this._look_by(P.lookX * 2.6 * fine * dt, P.lookY * 1.3 * fine * dt); }
     this.lookBack = !!P.held.lookback;
     if (this.paused || this.done || this.busy > 0) return P.quiet();
     let spin = 0, on = 0; for (const w of v.wheels) if (w.contact) { on++; spin = Math.max(spin, Math.min(1, (w.spin || 0) / 3)); }
@@ -1083,12 +1124,15 @@ export class Game {
   nextCamera() { this.setCamera(VIEW_ORDER[(VIEW_ORDER.indexOf(this.cam) + 1) % VIEW_ORDER.length]); }
   setCamera(n) { this.cam = n; this.orbit = 0; this.camPitch = 0; this.hud.say(VIEWS[n].name + " view", 2); }
   centreCamera() { if (this.walks) this.camYaw = this.veh.heading(); else if (!this.orbit && !this.camPitch) return; this.orbit = 0; this.camPitch = 0; this.hud.say("View centred", 2); }
-  // Turn and tilt the view. A view that circles the rig cannot tilt below the ground line or past straight down.
+  get canTurn() { const V = VIEWS[this.cam]; return !!(V.orbit || V.look); }
+  // Turn and tilt the view: yaw + to the right, pitch + down. A view that circles the rig cannot tilt below the ground line or past straight down.
   _look_by(yaw, pitch) {
     if (this.aim) return this.aimer.stick(yaw, pitch);
     const V = VIEWS[this.cam]; if (!V.orbit && !V.look) return;
+    const was = this.camPitch; this._swung = (this._swung || 0) + yaw;
     this.orbit += yaw; while (this.orbit > Math.PI) this.orbit -= 2 * Math.PI; while (this.orbit < -Math.PI) this.orbit += 2 * Math.PI;
     const base = V.orbit ? V.pitch : 0; this.camPitch = Math.max(Math.max(PITCH_LO, -0.04 - base), Math.min(Math.min(PITCH_HI, 1.42 - base), this.camPitch + pitch));
+    this._tipped = (this._tipped || 0) + this.camPitch - was;
   }
 
   _key(code) {
@@ -1166,7 +1210,12 @@ export class Game {
     const hd = v.heading();
     let dy = hd - this.camYaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
     if (this.arena && v.airborne > 0.12 && !snap) dy = 0;      // in the arena the camera holds its line through a flip instead of swinging round with the nose
-    this.camYaw += this.walks && !snap && V.orbit && !V.yaw && !aiming ? this._follow(dt) : dy * (snap ? 1 : Math.min(1, dt * 3.2));
+    dy = this.walks && !snap && V.orbit && !V.yaw && !aiming ? this._follow(dt) : dy * (snap ? 1 : Math.min(1, dt * 3.2)); this.camYaw += dy;
+    // While the driver is aiming, the aim stays where it is put as the rig turns under it: a turret's all the way round, a car's
+    // as far as its weapons turn (past that the view comes along with the nose again).
+    const S = this.sight, hold = S && S.aiming && !snap && !aiming;
+    if (hold) { const o = this.orbit - dy, reach = v.gun ? Infinity : SWING; if (Math.abs(o) < reach || Math.abs(o) < Math.abs(this.orbit)) this.orbit = Math.atan2(Math.sin(o), Math.cos(o)); }
+    const swung = this._swung || 0, tipped = this._tipped || 0; this._swung = this._tipped = 0;
     const yaw = this.camYaw + this.orbit + (V.orbit ? (this.drag && this.drag.lane() > 0 ? -V.yaw : V.yaw) : 0) + (this.lookBack ? Math.PI : 0);
     // (on the drag strip the side view stands on the outside, not in the other lane's rig)
     // a view from the rig itself (hood, bumper) can be turned to look around: the same turn and tilt, about its own spot
@@ -1201,18 +1250,27 @@ export class Game {
       const want = this.jobs && this.jobs.behind() ? 1 : 0, tow = this.tow = snap ? want : (this.tow || 0) + (want - (this.tow || 0)) * Math.min(1, dt * 2);
       const far = this.cam !== 0, dist = (V.dist + v.L * 0.35 + (this.rig.back || 0) + (portrait ? 1.8 : 0)) * z + tow * (far ? 4 : 8), pitch = V.pitch + (far ? 0 : tow * 0.2) + this.camPitch;
       tx = p[0] - Math.sin(yaw) * dist * Math.cos(pitch); tz = p[2] + Math.cos(yaw) * dist * Math.cos(pitch); ty = p[1] + 0.9 + dist * Math.sin(pitch);
+      // in the derby's small pit the camera stays inside the wall: it comes in and keeps its height, never into the seats. (Before the ground is
+      // looked at: that goes up past the wall, and with a rig backed up to it the view was thrown 10 m up, looking down at the bonnet.)
+      const wx = tx, wy = ty, wz = tz, tight = S && S.armed; let near = 1;
+      if (this.derby) { let u = 1; while (u > 0.25 && this.derby.out(p[0] + (tx - p[0]) * u, p[2] + (tz - p[2]) * u) > -0.4) u -= 0.02; if (u < 1) { near = u; ty += (1 - u) * dist * 0.2; tx = p[0] + (tx - p[0]) * u; tz = p[2] + (tz - p[2]) * u; } }
       // keep the ground from getting between the camera and the rig
       let lift = 0;
       for (let k = 1; k <= 6; k++) { const u = k / 6, x = p[0] + (tx - p[0]) * u, z = p[2] + (tz - p[2]) * u, y = p[1] + 0.9 + (ty - p[1] - 0.9) * u; lift = Math.max(lift, (w.height(x, z) + 0.7 - y) / u); }
       ty += Math.min(lift, 14);
       // in a city, keep walls from getting between them too: the camera comes in to the near side of the wall
-      if (this.city) { const u = this.city.sight(p[0], p[2], tx, tz, ty); if (u < 1) { tx = p[0] + (tx - p[0]) * u; tz = p[2] + (tz - p[2]) * u; ty = p[1] + 0.9 + (ty - p[1] - 0.9) * Math.max(u, 0.6); } }
-      // in the derby's small pit the camera stays inside the wall: it comes in and keeps its height, never into the seats
-      if (this.derby) { let u = 1; while (u > 0.25 && this.derby.out(p[0] + (tx - p[0]) * u, p[2] + (tz - p[2]) * u) > -0.4) u -= 0.05; if (u < 1) { ty += (1 - u) * dist * 0.2; tx = p[0] + (tx - p[0]) * u; tz = p[2] + (tz - p[2]) * u; } }
+      if (this.city) { const u = this.city.sight(p[0], p[2], tx, tz, ty); if (u < 1) { near *= u; tx = p[0] + (tx - p[0]) * u; tz = p[2] + (tz - p[2]) * u; ty = p[1] + 0.9 + (ty - p[1] - 0.9) * Math.max(u, 0.6); } }
       // it looks a little ahead of the rig; from high overhead that would slide the rig down the screen (and on a phone under
       // the controls), so there it looks at the rig, or behind it
+      // Aiming: what the finger or the stick did this frame goes straight into the view and is not eased, or the aim trails behind it and runs on
+      if (hold && this._look && (swung || tipped)) {
+        const at = (y, q) => { const h = dist * Math.cos(q), f = 2.5 - (portrait ? 5 : 2) * Math.max(0, (Math.sin(q) - 0.6) / 0.4); return [-Math.sin(y) * h, dist * Math.sin(q), Math.cos(y) * h, Math.sin(y) * f, 0, -Math.cos(y) * f]; }, a = at(yaw - swung, pitch - tipped), b = at(yaw, pitch), c = cam.position, l = this._look, d = i => (b[i] - a[i]) * near, e = i => d(i) + (b[i + 3] - a[i + 3]) - (b[i] - a[i]);
+        c.x += d(0); c.y += d(1); c.z += d(2); l.x += e(0); l.y += e(1); l.z += e(2);
+      }
       const ahead = 2.5 - (portrait ? 5 : 2) * Math.max(0, (Math.sin(pitch) - 0.6) / 0.4);
       lx = p[0] + Math.sin(yaw) * ahead; lz = p[2] - Math.cos(yaw) * ahead; ly = p[1] + (portrait ? -0.9 : 0.7);
+      // Weapons go where the view points, so with a wall behind them it goes on pointing where it did: the camera comes in over the roof, and looks the same way
+      if (tight && near < 1) { ty = Math.max(ty, p[1] + this.rig.roof - v.cgH + Math.min(1.1, (1 - near) * 4)); lx += tx - wx; ly += ty - wy; lz += tz - wz; }
     }
     const flying = this.drone > 0 && this.droneT >= DRONE_UP;
     // Easing toward a moving rig leaves the camera behind by its speed over the easing rate: 9 m at 140 mph, and the point
@@ -1227,7 +1285,7 @@ export class Game {
     if (snap || hard || !V.orbit && !flying) cam.position.set(tx, ty, tz);
     else { const k = Math.min(1, dt * (flying ? 2.5 : 6)); cam.position.x += (tx - cam.position.x) * k; cam.position.y += (ty - cam.position.y) * k; cam.position.z += (tz - cam.position.z) * k; }
     this._look = this._look || new THREE.Vector3(lx, ly, lz);
-    const k = snap || hard ? 1 : Math.min(1, dt * 10); this._look.x += (lx - this._look.x) * k; this._look.y += (ly - this._look.y) * k; this._look.z += (lz - this._look.z) * k;
+    const k = snap || hard ? 1 : Math.min(1, dt * (hold && V.look ? 25 : 10)); this._look.x += (lx - this._look.x) * k; this._look.y += (ly - this._look.y) * k; this._look.z += (lz - this._look.z) * k;
     cam.lookAt(this._look);
   }
   render() {
@@ -1243,7 +1301,7 @@ export class Game {
     this.view.update(v.p[0], v.p[2], 1, this.q);
     this.view.light.time.value = performance.now() / 1000;
     { const L = this.view.light, fx = v.m[6], fz = v.m[8], fl = Math.hypot(fx, fz) || 1; L.rig.value.set(v.p[0], v.p[1], v.p[2], 0); L.rigBox.value.set(fz / fl, -fx / fl, v.halfTrack + 0.45, v.L * 0.5 + 0.95); }      // the shade the ground wears under the rig
-    this.sky.follow(v.p, c); if (this.fall) this.fall.update(dt, c); this.night.update();
+    this.sky.follow(v.p, c); if (this.clouds) this.clouds.update(dt); if (this.cascade) this.cascade.update(v.p); if (this.fall) this.fall.update(dt, c); this.night.update();
     { const s = this.hill.update(dt, v.p[0], v.p[2], this.night.on); if (!this.night.on) this.sky.sun.intensity = this.sky.sunFull * (0.38 + 0.62 * s); }      // the rig in the shade of a hill: the sun lamp dims, so it and everything near it are in that shade      // (in a hill's shade the sky still lights from the sun's side: a little of it stays, so the ground is not flat and black)
     const flyby = this.drone > 0;
     this.markers.update(flyby ? this.droneA - 3 : this.s, !(this.brawl && this.brawl.on), flyby || this.gadgets && this.gadgets.flying ? null : v, this.settings.brakeLine !== false);   // the orange line down the trail shows for everyone, with or without a spotter
@@ -1253,6 +1311,11 @@ export class Game {
     { const r = this.net && this.tied(), st = r && v.strap2; if (st && !this.line3) this.line3 = new Recovery(this.scene); if (this.line3) this.line3.update({ winch: st && st.hx !== undefined ? st : null }, NO_BOARDS); }      // a friend's winch line on this rig
     this.model.view?.(this.renderer,this.scene,this.camera,this.settings.quality); for (const c of this.rigs()) c.model.view?.(this.renderer,this.scene,this.camera,this.settings.quality);
     if (this.post) {
+      if (this.post.air) {      // High: what the air has to go by (js/air-high.js). Thicker with a low sun, in rain and at night
+        const L = this.post.light || (this.post.light = { suns: this.cascade.lights, dir: this.sky.sunDir, col: new THREE.Color(), lamps: [] }), n = this.night, W = this.sky.weather, el = this.sky.sunDir.y;
+        L.night = n.on; L.lamps = n.on && n.lights ? [n.lights.head, n.lights.bar] : L.lamps.length ? [] : L.lamps; L.floor = v.p[1] - 2; L.thick = n.on ? 1 : (W && (W.rain || W.snow) ? 1.5 : 1) * (0.6 + 1.2 * Math.max(0, Math.min(1, (0.62 - el) / 0.45)));
+        L.col.copy(this.sky.sun.color).multiplyScalar(n.on ? 0.03 : Math.min(1.2, this.sky.sun.intensity / 3)); this.post.air.on = this.pace.rich > 0 ? 1 : 0;
+      }
       // the air: mist in the valleys when the sun is low or the weather is in (none on flat country), shafts of light
       // from a low sun, and the edges of the picture streaking past 55 mph (not for someone who asked for less motion)
       const fx = this.post.fx, h = this.hill, el = this.sky.sunDir.y, W = this.sky.weather, sp = Math.hypot(v.v[0], v.v[1], v.v[2]);
@@ -1263,7 +1326,7 @@ export class Game {
       const want = CALM ? 0 : Math.max(0, Math.min(1, (sp - 25) / 35)); fx.speed += (want - fx.speed) * Math.min(1, dt * 3);
     }
     if (this.reflect) {
-      // true reflections (High): mirrored in the nearest pool, or in the ground under the rig when it is puddles and wet road
+      // true reflections (not on Low): mirrored in the nearest pool, or in the ground under the rig when it is puddles and wet road
       // that shine; not drawn at all on a dry stretch
       const W = this.sky.weather, x = v.p[0], z = v.p[2]; let lvl = null, best = 140;
       // only a pool that is on screen, and near enough for its size to show a reflection (a 5 m puddle 100 m off is a few pixels)
@@ -1278,6 +1341,7 @@ export class Game {
       if (lvl === null && ((W && W.rain) || this.world.surface(x, z) === MUD)) lvl = this.world.ground(x, z);
       if (lvl === null) this.reflect.off(); else this.reflect.render(this.scene, this.camera, lvl, this.water.meshes);
     }
+    if (this.surround) { this.surround.under(v, this.model.root); this.surround.update(this.scene, v.p, [this.model.root, this.parts.points || this.parts.mesh, this.markers.group || this.markers.line, ...this.grass.kinds.map(k => k.im)].filter(o => o && o.isObject3D), this.forest); }
     if (this.post) this.post.render(this.scene, this.camera); else this.renderer.render(this.scene, this.camera);
   }
   dispose() {
@@ -1291,7 +1355,7 @@ export class Game {
     this.running = false; if (this.kid) { this.gone = true; this.kid.dispose(); this.kid = null; } if (this.gadgets) this.gadgets.dispose(); if (this.cannon) this.cannon.dispose(); if (this.alive) this.alive.dispose(); if (this.wrecker) this.wrecker.dispose();
     const c = this.app.canvas; c.removeEventListener("pointerdown", this._pd); c.removeEventListener("pointermove", this._pm); c.removeEventListener("pointerup", this._pu); c.removeEventListener("pointercancel", this._pu); c.removeEventListener("lostpointercapture", this._pu); if (this._relOff) this._relOff(); c.removeEventListener("wheel", this._wh);
     this.gone = true; for (const r of this.remotes.values()) if (r) r.dispose(); this.remotes.clear(); if (this.net) { this.net.onJoined = this.net.onLeft = this.net.onState = this.net.onEvent = this.net.onLink = this.net.onRoster = null; this.convoy = null; }
-    for (const k of ["check", "regroup", "jungle", "night", "hill", "reflect", "post", "jobs", "race", "convoy", "mechanic", "model", "view", "grass", "forest", "rocks", "water", "tracks", "marks", "fall", "markers", "track", "city", "drag", "arena", "play", "spotter", "droneModel", "parts", "recovery", "line2", "line3", "sky", "hud"]) if (this[k]) this[k].dispose();
+    for (const k of ["cascade", "check", "regroup", "jungle", "night", "hill", "reflect", "clouds", "surround", "post", "jobs", "race", "convoy", "mechanic", "model", "view", "grass", "stones", "forest", "rocks", "water", "tracks", "marks", "fall", "markers", "track", "city", "drag", "arena", "play", "spotter", "droneModel", "parts", "recovery", "line2", "line3", "sky", "hud"]) if (this[k]) this[k].dispose();
     if (this.scene) this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); });
     this.sound.update({ rpm: 0, load: 0, stalled: 1, wheels: [], fwdSpeed: 0 }, true);
   }

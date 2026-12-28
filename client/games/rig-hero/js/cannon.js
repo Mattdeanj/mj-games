@@ -73,7 +73,7 @@ export function coax(veh, out = []) {
 export function lies(veh) { if (veh.rig.beams) { const o = muzzle(veh, []), A = veh.gun.aim, L = A ? clamp(Math.hypot(A[0] - o[0], A[1] - o[1], A[2] - o[2]), 5, RANGE) : 150; return [0, 1, 2].map(i => o[i] + o[3 + i] * L); } const G = veh.gun, o = muzzle(veh, []), A = G.aim, L = A ? clamp(Math.hypot(A[0] - o[0], A[1] - o[1], A[2] - o[2]), 8, RANGE) : 150, T = L / SPEED; return [o[0] + o[3] * L, o[1] + o[4] * L - 4.905 * T * T, o[2] + o[5] * L]; }
 
 // ---- weapons on a car: they turn on their mounts toward the middle of the view, as far as SWING to either side of the nose
-const SWING = 1.05, NOD = [-0.26, 0.5], SWIFT = 5;      // rad, rad, rad/s
+export const SWING = 1.05; const NOD = [-0.26, 0.5], SWIFT = 5;      // rad, rad, rad/s
 // Where a car's weapons point is on the car, `veh.sight`: { yaw right of the nose, el up, far: how far off the point is, aim: that point, off: it is out of their reach }.
 // A rig without one (a computer's, in the derby) shoots straight ahead.
 export function swing(veh, aim, dt) {
@@ -116,7 +116,7 @@ export class Cannon {
     this.mat = { shell: new THREE.MeshBasicMaterial({ color: 0xffe7b0, fog: false }), trail: mat({ color: 0xff8a2a, opacity: 0.75 }), tracer: mat({ color: 0xffc060, opacity: 0.85 }), green: mat({ color: 0x1dff3c, opacity: 0.55, blending: THREE.NormalBlending, toneMapped: false }), greenCore: mat({ color: 0xc8ffd0, opacity: 0.95, blending: THREE.NormalBlending, toneMapped: false }), ring: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.3, depthWrite: false }) };
     this.fires = [0, 1, 2].map(fireball);      // three soft, lumpy balls of fire, the same for every shot
     this.scorch = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, roughness: 1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
-    this.flashes = []; this.light = game.settings.quality !== "high" || !(game.rig.cannon || game.rig.jet || game.rig.bond) ? null : new THREE.PointLight(0xffb060, 0, 60, 1.6); if (this.light) game.scene.add(this.light);
+    this.flashes = []; this.light = game.settings.quality === "low" || !(game.rig.cannon || game.rig.jet || game.rig.bond) ? null : new THREE.PointLight(0xffb060, 0, 60, 1.6); if (this.light) game.scene.add(this.light);
     this.light2 = game.rig.beams ? { id: "lasers", mag: "cannons" } : { id: "coax", mag: "coax" }; this.beams = []; if (this.mine) this._ui();
   }
   get wait() { const H = this.g.heat; return H ? H.reload : RELOAD; }      // (a small pit: the derby gives the others longer between rounds)
@@ -141,7 +141,7 @@ export class Cannon {
     if (g.derby && !(v.gun.load > 0) && !g.derby.arm("shell")) return;      // the derby has its own say: weapons off, knocked out, not started yet
     if (g.harm && !g.harm.may("shell")) return;
     if (v.gun.load > 0) { g.sound.click(); return; }
-    if (this.fire(v, g.model, null) && !this.told) { this.told = 1; if (!g.kid) g.hud.tip(v.rig.beams ? "The cab turns to whatever is in the middle of the view." : "On the way! Drag the view to aim: the turret follows it.", 4); }
+    if (this.fire(v, g.model, null) && !this.told) { this.told = 1; if (!g.kid) g.hud.tip(v.rig.beams ? "Slide a finger on the view to aim: the cab follows. Sliding on the fire key aims too." : "On the way! Slide a finger on the view to aim: the turret follows. Sliding on the fire key aims too.", 4); }
   }
   // The grenade launcher: two in the air at the most, and in a derby the rocket's wait.
   _tossed() { const H = this.g.heat, left = H && H.left ? H.left("rocket") : 0; return left > 0 ? { wait: true, text: Math.ceil(left) + "s", fill: 1 - left / H.wait("rocket") } : this.nades.filter(q => q.by === this.g.veh).length < 2 ? {} : { wait: true, text: "wait", fill: 0 }; }

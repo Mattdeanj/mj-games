@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { gzipSync } from "node:zlib";
 import { pack } from "./pack.mjs";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const SRC = path.join(ROOT, "client/games/rig-hero"), ART = path.join(ROOT, "client/games/mud-steel-glory/assets");
@@ -17,7 +18,23 @@ if (fs.existsSync(path.join(OUT, "sounds"))) {
   for (const f of fs.readdirSync(path.join(OUT, "sounds"))) if (f.endsWith(".m4a")) { const p = path.join(OUT, "sounds", f); execFileSync("ffmpeg", ["-v", "error", "-y", "-i", p, "-map_metadata", "-1", "-c:a", "libmp3lame", "-b:a", "160k", p.replace(/m4a$/, "mp3")]); fs.rmSync(p); }
   const js = path.join(OUT, "js/metal-sound.js"), was = fs.readFileSync(js, "utf8"), now = was.replace('".m4a"', '".mp3"'); if (now === was) throw new Error("js/metal-sound.js no longer loads .m4a files: look at how the sounds are packed"); fs.writeFileSync(js, now);
 }
+// An artifact holds at most 256 MiB, and the big models are not packed inside: those go in gzipped (54 MB becomes about 20),
+// under the same name, behind eight letters that say so. The two scripts that read them open them again.
+{
+  const open = `(b => new TextDecoder().decode(new Uint8Array(b, 0, Math.min(8, b.byteLength))) === "RHPACKED" ? new Response(new Blob([new Uint8Array(b, 8)]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer() : b)`;
+  for (const [f, read, now] of [["rig-model.js", "return r.arrayBuffer(); });", `return r.arrayBuffer(); }).then${open};`], ["wrangler.js", "parseAsync(await res.arrayBuffer(), ", `parseAsync(await ${open}(await res.arrayBuffer()), `]]) {
+    const js = path.join(OUT, "js", f), was = fs.readFileSync(js, "utf8"); if (was.split(read).length !== 2) throw new Error("js/" + f + " no longer reads a model as it did: look at how the packed ones are opened"); fs.writeFileSync(js, was.replace(read, () => now));
+  }
+  const { RIG } = await import(new URL("../../client/games/rig-hero/js/rigs.js", import.meta.url)), models = path.join(OUT, "models");
+  for (const f of fs.readdirSync(models)) if (/-(close|distant)\.glb$/.test(f) || RIG[f.slice(0, -4)] && f.endsWith(".glb")) { const b = fs.readFileSync(path.join(models, f)), z = gzipSync(b, { level: 9 }); if (z.length < b.length * 0.9) fs.writeFileSync(path.join(models, f), Buffer.concat([Buffer.from("RHPACKED"), z])); }
+}
+const HIGH = process.env.HIGH === "1";      // a copy for trying High out on a gaming computer: published as its own artifact, never over the phone copy
 const copy = (from, to, keep) => { fs.mkdirSync(path.join(OUT, to), { recursive: true }); for (const f of fs.readdirSync(path.join(ART, from))) if (keep(f)) fs.copyFileSync(path.join(ART, from, f), path.join(OUT, to, f)); };
+if (HIGH && process.env.ONLY) {      // a few places are enough to judge it by: ONLY=t9,k6 leaves the others out, and off the map
+  const keep = new Set(process.env.ONLY.split(",")), file = path.join(OUT, "data/catalog.json"), cat = JSON.parse(fs.readFileSync(file, "utf8"));
+  for (const t of cat.trails) if (!keep.has(t.id)) { t.built = null; fs.rmSync(path.join(OUT, "data", t.id), { recursive: true, force: true }); }
+  fs.writeFileSync(file, JSON.stringify(cat));
+}
 copy("trails", "art/trails", f => /^t\d+\.webp$/.test(f));
 copy("gear/prints", "art/gear/prints", f => f.endsWith(".webp"));
 copy("rigs", "art/rigs", f => /-print\.webp$/.test(f) || f === "wrangler-392.webp" || f === "bronco-raptor.webp");
@@ -37,9 +54,10 @@ for (const t of fs.readdirSync(path.join(OUT, "data"))) {
   meta.bundles = map; fs.writeFileSync(path.join(d, "meta.json"), JSON.stringify(meta));
 }
 await pack(OUT);
-const html = fs.readFileSync(path.join(SRC, "index.html"), "utf8").replace('<script type="module" src="js/app.js"', '<script>window.RH_ART = "art/"; window.RH_STANDALONE = true;</script>\n    <script type="module" src="js/app.js"')
+const html = fs.readFileSync(path.join(SRC, "index.html"), "utf8").replace('<script type="module" src="js/app.js"', '<script>window.RH_ART = "art/"; window.RH_STANDALONE = true;' + (HIGH ? " window.RH_HIGH = true;" : "") + '</script>\n    <script type="module" src="js/app.js"')
   .replace(/^ *<link rel="(manifest|apple-touch-icon|icon)"[^\n]*\n/gm, "");      // the home screen files stay with the site copy
 fs.writeFileSync(path.join(OUT, "index.html"), html);
+if (HIGH) fs.writeFileSync(path.join(OUT, "index.html"), html.replace(/<title>[^<]*<\/title>/, "<title>Rig Hero High graphics test</title>"));
 const files = [];
 (function walk(d) { for (const f of fs.readdirSync(d).sort()) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) walk(p); else files.push({ as: path.relative(OUT, p).split(path.sep).join("/"), path: p, size: fs.statSync(p).size }); } })(OUT);
 // index.html and the code go first, so the first publish is already a working page

@@ -60,7 +60,7 @@ export class TripView {
   // host: an element the canvas fills. clear(): the part of it the menu leaves free, [left, top, width, height].
   // onpins(groups): pins gathered or spread anew: [{ ids, key }]. onframe(): after each picture. ontap(): a tap on the picture.
   constructor(host, { quality = "medium", clear, onpins, onframe, ontap } = {}) {
-    this.host = host; this.lite = quality === "low"; this.cap = quality === "low" ? 1 : quality === "high" ? 2 : 1.5; this.clear = clear; this.onpins = onpins || (() => {}); this.onframe = onframe || (() => {}); this.ontap = ontap || (() => {});
+    this.host = host; this.lite = quality === "low"; this.cap = quality === "low" ? 1 : 2; this.clear = clear; this.onpins = onpins || (() => {}); this.onframe = onframe || (() => {}); this.ontap = ontap || (() => {});
     const c = this.canvas = document.createElement("canvas"); c.className = "trip-live"; c.setAttribute("role", "img"); c.setAttribute("aria-label", "A trail map spread on your rig");
     const r = this.renderer = new THREE.WebGLRenderer({ canvas: c, antialias: true, powerPreference: "low-power" }); r.debug.checkShaderErrors = false; /* asking makes the browser wait for each one */ r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.82; r.shadowMap.enabled = !this.lite; r.shadowMap.type = THREE.PCFSoftShadowMap; r.shadowMap.autoUpdate = false;
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(36, 1, 0.08, 2400); this.place = new Trailhead(this.scene, { lite: this.lite });

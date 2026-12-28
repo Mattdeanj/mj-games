@@ -9,7 +9,7 @@ export const CORNERS = ["Front left", "Front right", "Rear left", "Rear right"];
 const FULL = { front: 100, rear: 115, left: 90, right: 90, top: 100 };
 
 // triangles for a body and for each wheel: [yours, somebody else's]; and the longest edge of the metal
-const BUDGET = { low: [[14000, 2400], [7000, 1100]], medium: [[42000, 9000], [13000, 4200]], high: [[70000, 20000], [24000, 8000]] }, FOLD = { low: [0.3, 0.42], medium: [0.17, 0.27], high: [0.14, 0.22] };
+const BUDGET = { low: [[14000, 2400], [7000, 1100]], medium: [[70000, 20000], [24000, 8000]], high: [[70000, 20000], [24000, 8000]] }, FOLD = { low: [0.3, 0.42], medium: [0.14, 0.22], high: [0.14, 0.22] };
 // The body of a rig, taken apart so it can be wrecked. mine: 1 for the one the driver looks at, 0 for another.
 export function takeApart(c, scrap, quality, mine, env) {
   if (c.rig.tracks || c.rig.pod) return new Hull(c.rig, c.veh, c.model, scrap); const i = mine ? 0 : 1, [triangles, wheel] = (BUDGET[quality] || BUDGET.medium)[i];

@@ -27,7 +27,7 @@ const D = (p, fn, arg) => p.evaluate(fn, arg), mine = p => D(p, () => window.sum
 const same = async (p, n, own, ms = 12000) => { const m = await mine(own), ok = await wait(p, ([n, m]) => { const q = window.sum(window.them(n)); return q && q.dead === m.dead && q.off === m.off && q.flat === m.flat && Math.abs(q.engine - m.engine) < 6 && q.taken === m.taken && q.wreck === m.wreck; }, [n, m], ms); return check(ok, "  " + n + "'s rig is the same on a friend's screen", { own: m, seen: await theirs(p, n) }); };
 try {
   const A = await driver("Ann", "aston-db5", "?trail=t34&host=1"), code = (await D(A, () => window.__rh.net.code)).toLowerCase(), B = await driver("Bo", "jeep-wrangler-jl", "?room=" + code);
-  check(await wait(A, () => window.them("Bo")) && await wait(B, () => window.them("Ann")), "two friends, both with the switch on"); await A.waitForTimeout(6000);      // (whoever joins is set down beside the others a moment later)
+  check(await wait(A, () => window.them("Bo")) && await wait(B, () => window.them("Ann")), "two friends, both with the switch on"); for (const p of [A, B]) await wait(p, () => !window.__rh.game.joinAt); await A.waitForTimeout(6000);      // (whoever joins is set down beside the others a moment later)
   // Bo hits a wall
   await D(B, () => { const g = window.__rh.game, v = g.veh, f = v.forward([0, 0, 0]); for (let i = 0; i < 4; i++) g.harm.strike({ kind: "rocket", by: null, veh: v, power: 1, at: [0.6, 0, -v.L / 2], dir: [-f[0], 0, -f[2]] }); });
   await B.waitForTimeout(800); check((await mine(B)).taken && (await mine(B)).wreck, "Bo's rig is broken", await mine(B)); await same(A, "Bo", B); await shot(A, "broken");
