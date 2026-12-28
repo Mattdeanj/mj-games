@@ -1,5 +1,5 @@
 // The driver's side of every weapon that is aimed (the owner, 2026-12-28: "have it aim the same way just a separate button. Have the
-// tumbler and Aston have the same attack set up with the crosshairs and button controls"): one round key for each weapon, two at most, and the
+// tumbler and Aston have the same attack set up with the crosshairs and button controls"): one round key for each weapon, two at most (the walker has three, his exception), and the
 // two marks on the view. The ring is what the middle of the view is on, the cross is where a round fired now would go. The tank
 // (js/cannon.js), and the Tumbler, the Batpod and the DB5 (js/gadgets.js), each hand it a list of what they carry, and it is the
 // game's `sight` from then on. A weapon: { id, name, title, press(), mag: it has a magazine, state() -> { text, of, fill 0 to 1, wait } }, the heavier
@@ -37,7 +37,7 @@ export class Crosshair {
   buttons() {
     const g = this.g, K = g.veh.kit, out = {}, man = g.hud.shifter && g.hud.shifter.on, free = { special: true, winch: !g.gear.has("winch"), sway: !K.sway, turn: !K.turn, front: !K.fl, rear: !K.rl || K.rlAuto };
     const give = (what, list) => { const a = list.find(q => free[q] && !(q in out)); if (a) out[a] = what; };
-    if (man) { give(0, ["special", ...SPARE]); if (this.list[1]) give(1, SPARE); } else { out.up = 0; if (this.list[1]) out.down = 1; }
+    if (man) { give(0, ["special", ...SPARE]); if (this.list[1]) give(1, SPARE); } else { out.up = 0; if (this.list[1]) out.down = 1; } if (this.list[2]) { if (g.walks) out.gas = 2; else give(2, SPARE); }
     if (g.gear.has("nitrous")) give("nos", ["special", ...SPARE]); if (!g.veh.tracks) give("psi", ["front", "sway", "turn", "winch"]); if (K.ranges.indexOf("4L") >= 0) give("low", ["rear", "sway", "turn", "winch"]); return out;
   }
   // Once a frame, before the weapons are worked: which are being held.

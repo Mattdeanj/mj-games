@@ -174,7 +174,9 @@ export class Hud {
     const peds = $("div", "pedals"), brakeB = pedal("brake", "Brake", "brake"), gasB = pedal("gas", "Gas", "gas"); peds.append(brakeB, gasB);
     // a thumb that comes down in the gap between the pedals, or just beside one, still gets the nearer pedal
     quiet(peds); peds.addEventListener("pointerdown", e => { if (e.target !== peds) return; const g = gasB.getBoundingClientRect(), k = brakeB.getBoundingClientRect(); (Math.abs(e.clientX - (g.left + g.right) / 2) <= Math.abs(e.clientX - (k.left + k.right) / 2) ? gasB : brakeB)._hold.press(e); });
-    this.touchEls = [pad, peds]; left.append(pad); feet.append(peds);
+    // A rig on legs has neither: one round stick walks it, whichever way it is pushed, and where the pedals were is a second one that aims (the owner,
+    // 2026-12-28: "He's going to have an actual thing to drag"). The view can be dragged as well. (Kid controls have a pad of their own.)
+    this.touchEls = game.walks || game.rig.tracks && game.rig.tracks.legs ? this._sticks() : [pad, peds]; left.append(this.touchEls[0]); feet.append(this.touchEls[1]); if (this.touchEls[0] !== pad) this.pad = null;
     // Nitrous has its own small round key at the right, always in reach and outside the gear menu (Matt: "its own
     // dedicated button ... off to the right side and reasonably sized"). The ring around it is the gauge.
     this.nos = null;
@@ -229,6 +231,19 @@ export class Hud {
     const tip = { off: "Voice chat is off. Press to talk with your friends", wait: "Your browser is asking for the microphone", on: "Your friends can hear you. Press to mute", muted: "You are muted. Press to talk", listen: "Listening only: no microphone" }[s]; if (b._tip !== tip) { b._tip = tip; b.title = tip + " (J)"; b.setAttribute("aria-label", tip); }
   }
   // Driven by touch or a controller: hints leave the letter keys out.
+  _sticks() {
+    const g = this.g, T = g.input.touch, make = (cls, inner, label, on) => {
+      const e = $("div", "wstick " + cls); e.innerHTML = inner + "<i></i>"; e.setAttribute("aria-label", label); const knob = e.lastChild; let x0 = 0, y0 = 0;
+      // the thumb's landing near the middle is the middle; from there the knob goes with it, and stops at the rim
+      const to = (ev, down) => { const r = e.getBoundingClientRect(), run = Math.max(1, (r.width - knob.offsetWidth) / 2 - 2); let x = (ev.clientX - r.left - r.width / 2) / run, y = (ev.clientY - r.top - r.height / 2) / run; if (down) { const m = Math.hypot(x, y), k = m < 0.45 ? 1 : 0; x0 = x * k; y0 = y * k; } x -= x0; y -= y0; const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; } knob.style.transform = "translate(" + (x * run).toFixed(1) + "px," + (y * run).toFixed(1) + "px)"; on(x, -y, true); };
+      this.holds.push(hold(e, { down: ev => { e.classList.add("down"); to(ev, true); }, move: ev => to(ev), up: () => { e.classList.remove("down"); knob.style.transform = ""; on(0, 0, false); } })); return e;
+    }, bent = (x, y, dead, exp) => { const m = Math.hypot(x, y); if (m < dead) return [0, 0]; const k = Math.pow(Math.min(1, (m - dead) / (0.94 - dead)), exp) / m; return [x * k, y * k]; };
+    const arrows = "<b class='n'>\u25B2</b><b class='e'>\u25B6</b><b class='s'>\u25BC</b><b class='w'>\u25C0</b>";
+    this.aimAt = [0, 0]; return [make("go", arrows, "Walk", (x, y) => { [T.wayX, T.wayY] = bent(x, y, 0.1, 1.35); }),
+      make("sights", "<svg viewBox='0 0 100 100' aria-hidden='true'><circle cx='50' cy='50' r='33'/><path d='M50 4v20M50 76v20M4 50h20M76 50h20'/></svg>", "Aim", (x, y, on) => { this.aimAt = bent(x, y, 0.06, 1.7); const S = g.sight; if (S && S.swipes) if (on) S.swipes.add(this); else S.swipes.delete(this); })];
+  }
+  // The aiming stick, once a frame: the view turns as far as it is pushed, slower with the ring on a rig, so that it stays on it.
+  aimBy(dt) { const A = this.aimAt, g = this.g; if (!A || !A[0] && !A[1] || g.paused || g.done) return; if (g.canTurn === false) g.setCamera(0); const k = (g.sight && g.sight.locked ? 0.6 : 1) * dt; g._look_by(A[0] * 2.7 * k, -A[1] * 1.15 * k); }
   get fingers() { return this.root.classList.contains("touch") && !document.body.classList.contains("keys"); }
   // Split screen: where the other driver is along the trail, in the place of the room's code.
   gap() {

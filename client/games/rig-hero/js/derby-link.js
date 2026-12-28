@@ -87,7 +87,7 @@ export class DerbyLink {
       case STATUS: if (c && c.far) this.stated(c, r); break;
       case RAM: { const by = this.car(r[1]); if (!c || c.far || !by || H.done) break; const hit = { vn: r[2] / 100, into: r[3] / 100, at: r.slice(4, 7).map(x => x / 100), dir: r.slice(7, 10).map(x => x / 100) }, got = rammed(d.cars, c, by, hit, H.t); c.idle = by.idle = 0; if (c.drv) c.drv.bumped(hit.vn); if (got) d._told("hit", { a: c, b: by, vn: hit.vn, da: got, db: 0, x: (c.veh.p[0] + by.veh.p[0]) / 2, z: (c.veh.p[2] + by.veh.p[2]) / 2 }); break; }
       case STRIKE: { const v = this.car(r[1]); if (v && !v.far && c) d.strike({ kind: KINDS[r[2]], by: c.veh, veh: v.veh, power: r[3] / 100, at: r.slice(4, 7).map(x => x / 100), dir: r.slice(7, 10).map(x => x / 100), told: true }); break; }
-      case ARM: if (c && c.far && c.arm) c.arm.use(ARMS[r[1]]); else if (c && c.far && c.rig.beams) c.burst = 3; break;
+      case ARM: if (c && c.far && c.arm) c.arm.use(ARMS[r[1]]); else if (c && c.far && c.rig.beams) { if (ARMS[r[1]] === "rocket") this.g.guns().lob(c.veh); else c.burst = 3; } break;
       case BOOM: if (c && c.far && c.arm) { let best = null, far = 1e9; for (const m of c.arm.mines) { const e = Math.hypot(m.m.position.x - r[1] / 100, m.m.position.z - r[2] / 100); if (e < far) { far = e; best = m; } } if (best) { best.boom = true; best.t = 0; best.w = 99; } } break;
       case SHELL: if (c && c.far) this.g.guns().theirs(c.veh, [r[1] / 100, r[2] / 100, r[3] / 100]); break;
       case OVER: if (this.built && !H.done && from === this.lead) { H.t = Math.max(H.t, r[0] / 10); const places = r.slice(1).map(k => this.car(k)).filter(Boolean); if (places.length) H.finish(places); } break;

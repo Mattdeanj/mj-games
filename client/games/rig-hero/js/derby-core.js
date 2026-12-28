@@ -26,7 +26,7 @@ const BIKE = 0.45;          // and what the Batpod divides it by: more than twic
 const REAR_ENGINE = new Set(["porsche-gt3-rs", "delorean", "dune-buggy", "tumbler", "red-bull-rb1", "lancia-delta-s4", "corvette-zr1x", "m1-abrams", "ibex-walker"]);
 export const engineAt = rig => rig.ev ? "floor" : REAR_ENGINE.has(rig.id) ? "rear" : "front";
 // What a rig can shoot, lay or cut with in a derby. (The Batpod has its lighter gun only: js/batpod.js.)
-export const armsOf = rig => rig.id === "tumbler" ? ["cannons", "rocket"] : rig.pod ? ["guns"] : rig.bond ? ["minis", "slash", "oil", "mine"] : rig.arms || (rig.beams ? ["shell", "cannons"] : rig.cannon || rig.tracks ? ["shell"] : []);
+export const armsOf = rig => rig.id === "tumbler" ? ["cannons", "rocket"] : rig.pod ? ["guns"] : rig.bond ? ["minis", "slash", "oil", "mine"] : rig.arms || (rig.beams ? ["shell", "rocket", "cannons"] : rig.cannon || rig.tracks ? ["shell"] : []);
 
 // Weapons. dmg: what one round, blast or touch lands before armor · tire: what it does to a wheel it meets · wait: seconds
 // before the key works again, from the moment it is pressed · reach: metres of the blast.
