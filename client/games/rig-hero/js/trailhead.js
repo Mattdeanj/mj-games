@@ -45,7 +45,7 @@ function grain(lite) {
     dust.addColorStop(0,i%2?"#ffffff49":"#543a221f"); dust.addColorStop(1,"#ddd0");
     g.fillStyle=dust; g.fillRect(x-d,y-d,d*2,d*2);
   }
-  for(let i=0;i<(lite?2400:6500);i++){
+  for(let i=0;i<(lite?1800:4200);i++){
     const x=r()*512,y=r()*512,s=.5+Math.pow(r(),5)*4;
     g.fillStyle=i%3?"#47372855":"#fffbe178"; g.fillRect(x,y,s,s*.58);
     if(s>2.4){g.fillStyle="#fffbee87"; g.fillRect(x+.3,y+s*.5,s*.72,s*.27);}
@@ -140,7 +140,7 @@ export class Trailhead {
     // three lines of hills, each paler than the one in front
     const tall = { alpine: 1.7, sierra: 1.45, slickrock: 0.8, desert: 0.75, prairie: 0.28, pine: 0.5, forest: 0.62 }[biome] || 0.7, far = C(P.far), cliff = C(P.cliff), mesa = dry;
     for (let k = 0; k < 3; k++) {
-      const R=170+k*130, H=R*.21*tall*(.75+k*.3), n=this.lite?104:288, layers=this.lite?1:5;
+      const R=170+k*130, H=R*.21*tall*(.75+k*.3), n=this.lite?104:224, layers=this.lite?1:4;
       const q=[], qc=[], qi=[], tex=[], s=k*2.7, peak=biome==="alpine" || biome==="sierra";
       const base=mesa ? new THREE.Color(biome==="desert"?"#ac6441":"#ad4d31") : peak ? cliff.clone() : green.clone();
       base.lerp(far,.22+k*.24);
@@ -177,7 +177,7 @@ export class Trailhead {
     for (const [geo, list] of sets) { const m = new THREE.InstancedMesh(geo, plants.mat, list.length), c = new THREE.Color(); list.forEach(([x, y, z, s, a, t], i) => { m.setMatrixAt(i, M.compose(new THREE.Vector3(x, y, z), Q.setFromAxisAngle(up, a), new THREE.Vector3(s, s, s))); m.setColorAt(i, snow ? c.set("#ffffff").multiplyScalar(1.25) : c.setRGB(t, t, t)); }); m.frustumCulled = false; G.add(m); }
     for (const k of plants.kinds) for (const q of [...k.far, k.close]) if (q && !sets.has(q)) q.dispose();
     // stones along the edge of the lot
-    const stone = new THREE.DodecahedronGeometry(1, 0), n = 26, rocks = new THREE.InstancedMesh(stone, new THREE.MeshStandardMaterial({ color: rock, roughness: 0.95, flatShading: true, envMapIntensity: 0.4 }), n);
+    const stone = new THREE.DodecahedronGeometry(1, 0), n = 26, extras = this.lite ? 0 : 162, rocks = new THREE.InstancedMesh(stone, new THREE.MeshStandardMaterial({ color: snow ? white : rock, roughness: 0.95, flatShading: true, envMapIntensity: 0.4 }), n+extras);
     for (let i = 0; i < n; i++) { const a = 0.15 + i / n * (Math.PI - 0.3), d = 8.6 + r() * 1.6, s = Math.abs(Math.cos(a)*d-7)<2.2 ? 0.015 : 0.18 + r() * r() * 0.6; rocks.setMatrixAt(i, M.compose(new THREE.Vector3(Math.cos(a) * d, s * 0.25, Math.sin(a) * d), Q.setFromEuler(new THREE.Euler(r() * 3, r() * 6, r() * 3)), new THREE.Vector3(s * 1.3, s * 0.8, s))); } rocks.castShadow = !this.lite; G.add(rocks);
         // The two wheel paths continue through an opening in the split rails.
     // Keep all furniture behind the rig, clear of the low map camera.
@@ -198,19 +198,22 @@ export class Trailhead {
       for(const y of [.31,.64,.97]) lot.box("#716959",x+.26*s,y,7.52,.06,.055,1.96,0,.27*s);
       lot.box("#514940",x+.52*s,.64,8.45,.055,.72,.06);
     }
-    if (!this.lite) {
-      const gravel=new THREE.IcosahedronGeometry(1,0);
-      for(let i=0;i<340;i++) {
-        const x=r()*19-7,z=r()*15-6, size=.011+r()**3*(dry?.085:.056);
-        if (Math.abs(x-track(z))<1.18 && z>2) continue;
-        lot.put(gravel, (snow?white:rock).clone().lerp(dirt,.25).multiplyScalar(.55+r()*.8),x,.007,z,size,size*.47,size*.72,0,r()*6);
-      }
-      gravel.dispose();
+    // Gravel shares the existing instanced boulder draw and its shadow pass.
+    let used=n;
+    if (extras) for(let i=0;i<n;i++) rocks.setColorAt(i,new THREE.Color(1,1,1));
+    for (let i=0;i<extras;i++) {
+      const x=r()*19-7,z=r()*15-6,size=.014+r()**3*(dry ? .085 : .056);
+      if (Math.abs(x-track(z))<1.18 && z>2) continue;
+      M.makeScale(size,size*.47,size*.72).setPosition(x,.007,z);
+      rocks.setMatrixAt(used,M);
+      rocks.setColorAt(used++,new THREE.Color().setScalar(.44+r()*.68));
     }
+    rocks.count=used;
     lot.finish();
     const lane=[], colors=[], index=[], tracks=[];
-    for(let i=0;i<=64;i++) {
-      const z=-5+i*.275, x=track(z);
+    const segments=this.lite ? 28 : 52;
+    for(let i=0;i<=segments;i++) {
+      const z=-5+i*17.6/segments, x=track(z);
       for(const [dx,shade] of [[-1.65,0],[-1.13,.9],[-.96,.57],[-.62,.63],[-.52,.94],[.52,.94],[.62,.63],[.96,.57],[1.13,.9],[1.65,0]]) {
         const u=lane.length/3, edge=shade===0;
         tracks.push(.5+dx/3.2,z/3.2);
