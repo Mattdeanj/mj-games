@@ -1,6 +1,6 @@
 // The paper trail map: where a place falls on the sheet, and the drawing of it. The lines and the hill shade come from
 // art/map (tools/rig-hero/paper-map.py); the sheet is WIDE by TALL units, whatever size it is drawn at. The lower 48 fill
-// it, Europe is an inset, and the arena, which is nowhere, has a box of its own.
+// it, Europe, the Amazon and Antarctica are insets, and the arena, which is nowhere, has a box of its own.
 export const WIDE = 1600, TALL = 1000;
 const NOWHERE = { x: 1424, y: 884 };      // the arena
 const INK = "#3c3021", FONT = "'Barlow Condensed', 'Arial Narrow', sans-serif";
@@ -13,7 +13,7 @@ export function loadPaper(base = new URL("../art/map/", import.meta.url)) {
     fetch(new URL("paper.json", base)).then(r => { if (!r.ok) throw new Error("map " + r.status); return r.json(); }).then(geo => {
       // The home screen prefetches this file. Prepare the paths while the
       // image and the rig load, before the first full-size canvas is needed.
-      for (const f of [geo.frames.us, geo.frames.eu])
+      for (const f of Object.values(geo.frames))
         for (const list of [f.land, f.lakes, f.rivers, f.roads, f.states, f.borders]) trace(list);
       prepareWear();
       return geo;
@@ -30,7 +30,7 @@ function albers(f, lat, lon) {
 }
 export function spotOf(geo, trail) {
   if (trail.arena) return [NOWHERE.x, NOWHERE.y];
-  const { lat, lon } = trail.built, F = geo.frames, f = lon > -30 ? F.eu : F.us, p = albers(f, lat, lon), b = f.box;
+  const { lat, lon } = trail.built, F = geo.frames, f = lat < -55 ? F.an : lat < 13 ? F.am : lon > -30 ? F.eu : F.us, p = albers(f, lat, lon), b = f.box;
   return p[0] > b[0] && p[0] < b[2] && p[1] > b[1] && p[1] < b[3] ? p : null;
 }
 
@@ -46,11 +46,11 @@ export function drawPaper(c, { geo, relief }, { x = 0, y = 0, w = WIDE } = {}) {
   g.setTransform(k, 0, 0, k, -x * k, -y * k); g.lineJoin = g.lineCap = "round";
   const line = (list, color, width, dash) => { if (!list.length) return; const p = trace(list); g.strokeStyle = color; g.lineWidth = width * thin; g.setLineDash(dash ? dash.map(v => v * thin) : []); g.stroke(p); g.setLineDash([]); };
   const text = (s, px, py, size, color, o = {}) => { g.font = (o.weight || 600) + " " + size * thin + "px " + FONT; g.textAlign = o.align || "center"; g.textBaseline = "middle"; if ("letterSpacing" in g) g.letterSpacing = (o.space || 0) * thin + "px"; if (o.halo) { g.strokeStyle = o.halo; g.lineWidth = size * 0.26 * thin; g.strokeText(s, px, py); } g.fillStyle = color; g.fillText(s, px, py); };
-  const frame = (f, us) => {
+  const frame = (f, us, ground = "#efe3c4") => {
     const [x0, y0, x1, y1] = f.box; g.save(); g.beginPath(); g.rect(x0, y0, x1 - x0, y1 - y0); g.clip();
     g.fillStyle = "#c3d2ca"; g.fillRect(x0, y0, x1 - x0, y1 - y0);
     const coast = trace(f.land); for (const [wd, a] of [[13, 0.13], [7, 0.18], [3, 0.3]]) { g.strokeStyle = "rgba(92, 128, 130, " + a + ")"; g.lineWidth = wd * thin; g.stroke(coast); }
-    g.fillStyle = "#efe3c4"; g.fill(coast);
+    g.fillStyle = ground; g.fill(coast);
     // the hills, on the land alone
     g.save(); g.clip(coast); g.globalCompositeOperation = "multiply"; g.globalAlpha = 0.92; const q = relief.width / WIDE; g.drawImage(relief, x0 * q, y0 * q, (x1 - x0) * q, (y1 - y0) * q, x0, y0, x1 - x0, y1 - y0); g.restore();
     g.globalCompositeOperation = "source-over"; line(f.land, "#64807d", 1.5);
@@ -59,13 +59,13 @@ export function drawPaper(c, { geo, relief }, { x = 0, y = 0, w = WIDE } = {}) {
     line(f.states, "rgba(74, 56, 36, .75)", 1.5, [7, 3, 1.5, 3]); line(f.borders, "#6a4b32", 2.4, us ? [11, 4, 2, 4] : [6, 3]);
     if (us && !near) for (const [abbr, , nx, ny] of f.names) { if (["RI", "DE", "CT", "NJ", "DC", "MD", "MA", "NH", "VT"].includes(abbr)) continue; text(abbr, nx, ny, 27, "rgba(70, 52, 32, .5)", { weight: 700, space: 2 }); }
     if (us && near) for (const [, name, nx, ny] of f.names) text(name.toUpperCase(), nx, ny, 26, "rgba(70, 52, 32, .42)", { weight: 700, space: 7 });
-    if (us) { text("PACIFIC", 78, 528, 19, "#5b7f80", { space: 5 }); text("ATLANTIC", 1520, 560, 19, "#5b7f80", { space: 5 }); text("GULF", 1010, 890, 19, "#5b7f80", { space: 6 }); text("CANADA", 640, 42, 25, "rgba(70, 52, 32, .5)", { space: 12 }); text("MEXICO", 640, 920, 25, "rgba(70, 52, 32, .5)", { space: 10 }); }
+    if (us) { text("PACIFIC", 78, 528, 19, "#5b7f80", { space: 5 }); text("ATLANTIC", 1520, 560, 19, "#5b7f80", { space: 5 }); text("GULF", 905, 846, 19, "#5b7f80", { space: 6 }); text("CANADA", 640, 42, 25, "rgba(70, 52, 32, .5)", { space: 12 }); text("MEXICO", 512, 766, 20, "rgba(70, 52, 32, .5)", { space: 5 }); }
     if (near) for (const [name, tx, ty, rank] of f.towns) { if (rank > (z > 4 ? 6 : 4)) continue; if (tx < x || tx > x + w || ty < y || ty > y + h) continue; g.beginPath(); g.arc(tx, ty, 4 * thin, 0, 7); g.fillStyle = "#fffaf0"; g.fill(); g.strokeStyle = INK; g.lineWidth = 1.6 * thin; g.stroke(); text(name, tx + 8 * thin, ty, rank < 4 ? 21 : 18, INK, { align: "left", weight: 600, halo: "rgba(243, 233, 206, .8)" }); }
     g.restore();
   };
   const F = geo.frames; frame(F.us, true);
   const box = (x0, y0, x1, y1, title) => { g.fillStyle = "#f0e5c8"; g.fillRect(x0 - 7, y0 - 32, x1 - x0 + 14, y1 - y0 + 39); g.strokeStyle = INK; g.lineWidth = 2; g.strokeRect(x0 - 7, y0 - 32, x1 - x0 + 14, y1 - y0 + 39); const t = thin; g.save(); g.font = "700 22px " + FONT; g.textAlign = "left"; g.textBaseline = "middle"; g.fillStyle = INK; if ("letterSpacing" in g) g.letterSpacing = "2px"; g.fillText(title, x0, y0 - 15); g.restore(); return t; };
-  { const b = F.eu.box; box(...b, "EUROPE"); frame(F.eu, false); g.strokeStyle = INK; g.lineWidth = 1.5; g.strokeRect(b[0], b[1], b[2] - b[0], b[3] - b[1]); }
+  for (const [f, title, ground] of [[F.eu, "EUROPE"], [F.am, "THE AMAZON"], [F.an, "ANTARCTICA", "#fbfaf4"]]) { const b = f.box; box(...b, title); frame(f, false, ground); g.strokeStyle = INK; g.lineWidth = 1.5; g.strokeRect(b[0], b[1], b[2] - b[0], b[3] - b[1]); }
   // the arena's box: a stadium from above
   { const { x: ax, y: ay } = NOWHERE; box(ax - 108, ay - 62, ax + 108, ay + 68, "THE STADIUM"); g.save(); g.translate(ax, ay + 4); for (const [rx, ry, col] of [[92, 52, "#cbb488"], [74, 39, "#b3965f"], [56, 27, "#d9c295"]]) { g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, 7); g.fillStyle = col; g.fill(); g.strokeStyle = "rgba(60, 48, 33, .6)"; g.lineWidth = 1.4; g.stroke(); } g.restore(); }
   // the compass, over the Atlantic

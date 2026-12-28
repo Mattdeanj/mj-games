@@ -1807,7 +1807,9 @@ Not wanted: a rig readiness line, quick picks. The plain list stays one tap away
   screen. With the data saver on, a land is fetched when it is tapped. It rises in 0.45 s.
 - **The board's face is as high as its keys need** with every row out, so nothing on it has to be slid. The rest of the
   picture shows the sign (`js/signs.js`) and the country. Night chosen here is for that drive only, as is a race.
-- `tools/rig-hero/paper-map.py` bakes the paper's lines (Natural Earth, public domain) and hill shade: 0.35 MB.
+- `tools/rig-hero/paper-map.py` bakes the paper's lines (Natural Earth, public domain) and hill shade: 0.38 MB. Besides the
+  lower 48 it has a box each for Europe (Portugal to central Finland), the Amazon and Antarctica (seen from over the pole).
+  A place gets its pin from `lat` and `lon` in the catalog. One outside every box needs a new frame there; the check says so.
 - Cost at 393x740 on Medium with the Bronco: map 107 to 114 draw calls and 212,000 triangles, land 113 and 249,000, board
   about 30. It draws only when something moves, and everything it holds is let go when a drive starts.
 - Check: `node client/games/rig-hero/tests/trip.mjs`. Not seen on a real phone or iPad, nor with a real controller.

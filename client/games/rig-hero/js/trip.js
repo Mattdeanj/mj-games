@@ -21,7 +21,7 @@ export const drivable = (app, t) => t.built && !(app.mode === "jobs" && t.state 
 export function openTrip(app, want, places) {      // places: only the circuits, cities and the like
   if (app._raceOnce) { app._raceOnce = false; if (app.mode === "race") app.mode = ""; }      // a race asked for on one trailhead's board was for that drive
   const mode = app.mode, jobs = mode === "jobs", race = mode === "race", split = mode === "split", list = app.catalog.trails.filter(t => drivable(app, t) && (!places || t.state === "TRK")), by = id => list.find(t => t.id === id), done = t => !!(app.save.best[t.id] && app.save.best[t.id].time);
-  let step = "map", trail = null, view = null, room = null, shown = "", stop = -1, tags = [], stops = [];
+  let step = "map", trail = null, view = null, room = null, shown = null, stop = -1, tags = [], stops = [];
   const title = split ? "Split screen: pick a trail" : jobs ? "Recovery jobs: pick a trail" : race ? "Race: pick a trail" : places ? "Pick a place" : "Pick a trail";
   const pic = el("div", "trip-pic"), over = el("div", "trip-over"), bar = el("div", "bar trip-bar"), head = el("h2", null, title), board = el("div", "trip-board"), info = el("div", "trip-info"); board.hidden = true;
   const whole = btn("Whole map", "key-small trip-whole", () => { view.lookAt(); }), toList = btn("List", "key-small trip-list", () => { app.save.tripList = true; app.persist(); app.trails(trail ? trail.state : places ? "TRK" : app.pickedState); }); whole.hidden = true;
@@ -96,7 +96,8 @@ export function openTrip(app, want, places) {      // places: only the circuits,
   const HOME = { biome: "slickrock", time: "trail", weather: "clear", night: false };
   toMap();
   try {
-    view = app.tripView = new TripView(pic, { quality: S.quality, clear, onpins, onframe: () => { if (step === "map" && view.at === "map") placePins(); else if (step === "land") placeStops(); else if (step === "board") placeBoard(); const w = view.view.w; if (step === "map" && Math.abs(w - (shown || 0)) > 1) { shown = w; sift(); } }, ontap: (x, y) => {
+    // (onframe: the cards follow the part of the map in view, however it was moved)
+    view = app.tripView = new TripView(pic, { quality: S.quality, clear, onpins, onframe: () => { if (step === "map" && view.at === "map") placePins(); else if (step === "land") placeStops(); else if (step === "board") placeBoard(); const { x, y, w } = view.view; if (step === "map" && (!shown || Math.abs(w - shown.w) > 1 || Math.hypot(x - shown.x, y - shown.y) > w * 0.05)) { shown = { x, y, w }; sift(); } }, ontap: (x, y) => {
       if (step === "map") { let q = null, d = 34; for (const p of tags) { const e = Math.hypot(p.x - x, p.y - y); if (e < d) { d = e; q = p; } } if (q) q.b.click(); } else if (step === "land" && view.land) { let k = -1, d = 40; stops.forEach((b, i) => { const [a, c] = view.toScreen(view.headOf(i)), e = Math.hypot(a - x, c - y); if (e < d) { d = e; k = i; } }); if (k >= 0) pickStop(k); } } });
     view.setTrails(list.map(t => ({ id: t.id, state: t.state, difficulty: t.difficulty, arena: t.arena, built: t.built, done: done(t) })));
     view.setRig(RIG[app.save.rig], app.build()); view.ready.then(mapUp, e => { console.error(e); if (view && view.canvas.isConnected) app.trails(want); });      // no map to be had: the list
