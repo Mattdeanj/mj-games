@@ -12,7 +12,7 @@ import { Sound } from "./audio.js";
 import { Game } from "./game.js";
 import { warmRig } from "./rig-model.js";
 import { fmtTime } from "./hud.js";
-import { Net, serverBase, wake } from "./net.js";
+import { Net, serverBase, wake, canHost } from "./net.js";
 import { Voice } from "./voice.js";
 import { rigStats, STAT_ROWS, AXLE_NAMES } from "./stats.js";
 import { stockSummary } from "./stock.js";
@@ -244,19 +244,21 @@ class App {
 
   // ---------------------------------------------------------------- state and trail picker
   trails(stateId) {
-    if (this.seat) return this.seatGarage();
+    const move = this._picking;      // the next trail for a room, picked over the drive (pickNext)
+    if (this.seat && !move) return this.seatGarage();
     warmRig(RIG[this.save.rig]);
     this._editOff();
     const cat = this.catalog, by = {};
     // Only trails that are built for driving are listed (Matt, 2026-12-23: hide the rest until they can be built), so a
     // state with none does not show either. The catalog keeps them all.
-    const jobs = this.mode === "jobs", race = this.mode === "race", split = this.mode === "split";      // recovery jobs are on the real trails only; a race needs a start and a finish
-    cat.trails.forEach(t => { if (t.built && !(jobs && t.state === "TRK") && !(race && (t.drag || t.arena || t.id === "p1"))) (by[t.state] = by[t.state] || []).push(t); });
+    const plain = !!move, jobs = !plain && this.mode === "jobs", race = !plain && this.mode === "race", split = !plain && this.mode === "split";      // recovery jobs are on the real trails only; a race needs a start and a finish
+    cat.trails.forEach(t => { if (t.built && !(plain && !this.net.local && !canHost(t.id)) && !(jobs && t.state === "TRK") && !(race && (t.drag || t.arena || t.id === "p1"))) (by[t.state] = by[t.state] || []).push(t); });
     const ids = Object.keys(cat.states).filter(s => by[s]).sort((a, b) => (a === "TRK") - (b === "TRK") || cat.states[a].localeCompare(cat.states[b]));      // Tracks come after the states
     const last = this.save.last && cat.trails.find(t => t.id === this.save.last);
-    stateId = [stateId, this.pickedState, last && last.state, ids[0]].find(s => s && by[s]);
-    this.pickedState = stateId;
-    const bar = el("div", "bar"); bar.append(btn("Back", "key-small", () => race ? this.raceScreen() : split ? this.split.lobby() : this.home()), el("h2", null, split ? "Split screen: pick a trail" : jobs ? "Recovery jobs: pick a trail" : race ? "Race: pick a trail" : "Pick a state, then a trail"));
+    stateId = [stateId, move && move.state, this.pickedState, last && last.state, ids[0]].find(s => s && by[s]);
+    if (move) move.state = stateId; else this.pickedState = stateId;
+    const go = move ? t => this.goNext(t.id) : t => this.drive(t.id), goText = move ? "Go here" : "Drive";
+    const bar = el("div", "bar"); bar.append(btn("Back", "key-small", () => move ? this.pickDone() : race ? this.raceScreen() : split ? this.split.lobby() : this.home()), el("h2", null, move ? "Pick the next trail for everyone" : split ? "Split screen: pick a trail" : jobs ? "Recovery jobs: pick a trail" : race ? "Race: pick a trail" : "Pick a state, then a trail"));
     if (race) { const R = this.save.race; bar.append(Object.assign(el("p", "sub", LEVELS[R.level].name + " · " + R.cars.slice(0, R.n).map(c => RIG[c.rig].name).join(", ") + ". Lights at the trailhead, first to the finish wins."), { style: "flex-basis:100%;margin:0" })); }
     if (jobs) bar.append(Object.assign(el("p", "sub", "Rigs are stuck beside the trail. Find each one, hook up your strap or winch, and pull it clear. Bring the Winch card for the heavy ones."), { style: "flex-basis:100%;margin:0" }));
     const grid = el("div", "states"); grid.setAttribute("role", "group"); grid.setAttribute("aria-label", "States");
@@ -274,7 +276,7 @@ class App {
         // the arena is not a trail: what is in it, and the best freestyle score in any rig
         body.append(el("div", "sub", "A stadium floor with ramps, a backflip wall, rows of cars to crush, a container deck and a bus jump. Free driving, or a 90 second freestyle run for points. Built for Grave Digger (Garage, More); any rig can drive it."));
         const fs = this.save.freestyle || {}, top = Object.keys(fs).sort((x, y) => fs[y].score - fs[x].score)[0];
-        if (!race) foot.append(el("span", "sub", top ? "Best freestyle " + fs[top].score.toLocaleString("en-US") + (RIG[top] ? " · " + RIG[top].name : "") : "Not driven yet"), btn("Drive", "key-amber key-small", () => this.drive(t.id)));
+        if (!race) foot.append(el("span", "sub", top ? "Best freestyle " + fs[top].score.toLocaleString("en-US") + (RIG[top] ? " · " + RIG[top].name : "") : "Not driven yet"), btn(goText, "key-amber key-small", () => go(t)));
       } else if (t.built) {
         const f = el("div", "facts"); f.innerHTML = "<span><b>" + miles(t.built.length) + "</b></span><span><b>" + feet(t.built.gain) + "</b> of climbing</span>"; body.append(f);
         body.append(el("div", "sub", t.blurb ? t.blurb : t.built.lidar > 0.85 ? "Ground from 1-metre lidar." : t.built.lidar > 0.2 ? "Ground from 1-metre lidar for " + Math.round(t.built.lidar * 100) + "% of the trail, 10-metre data for the rest." : "Ground from 10-metre elevation data (no lidar here yet)."));
@@ -284,7 +286,7 @@ class App {
         const jb = jobs && this.save.jobs && this.save.jobs[t.id];
         if (jobs) foot.append(el("span", "sub", jb ? "Best " + jb.score.toLocaleString("en-US") + " points" : "No jobs done here yet"), btn("Take the call", "key-amber key-small", () => this.drive(t.id)));
         else if (race) { const rb = this.save.raceBest && this.save.raceBest[t.id]; foot.append(el("span", "sub", rb ? "Best: " + place(rb.pos) + " of " + rb.of + " on " + LEVELS[rb.level].name : "Not raced yet"), btn("Race", "key-amber key-small", () => this.drive(t.id))); }
-        else foot.append(el("span", "sub", (best && best.time ? "Best run " + fmtTime(best.time) : "Not driven yet") + (lg && lg.names && lg.names.length ? " · " + nClean + " of " + lg.names.length + " obstacles clean" : "")), btn("Drive", "key-amber key-small", () => this.drive(t.id)));
+        else foot.append(el("span", "sub", (best && best.time ? "Best run " + fmtTime(best.time) : "Not driven yet") + (lg && lg.names && lg.names.length ? " · " + nClean + " of " + lg.names.length + " obstacles clean" : "")), btn(goText, "key-amber key-small", () => go(t)));
       } else { body.append(el("div", "sub", "Not mapped yet.")); }
       body.append(foot); c.append(art, body); list.append(c);
     });
@@ -498,13 +500,46 @@ class App {
     if (same) { this._swap = null; this.menu.hidden = true; this.menu.innerHTML = ""; this.hudEl.hidden = false; g.paused = false; g.last = performance.now(); return; }
     this._swapBusy = true;
     try {
-      const snap = g.snapshot(), n = this.net;
+      const n = this.net, leg = n ? n.leg : 0;
       // in a room the seat is taken again with the new rig, so everyone else's game swaps the model
       if (n && n.code) { try { await n._seat("join", { code: n.code, revive: true, trail: n.trail }, this._me()); } catch (e) { this.openSheet(el("h2", null, "Couldn't change rig"), el("p", "sub", String(e.message || e)), btn("OK", "key-amber", () => this.closeSheet())); return; } }
-      this._swap = null;
+      if (this.game !== g || this._loading || (n && n.leg !== leg) || !this._swap) return;      // the room moved on meanwhile, or a race began: that has put the Garage away
+      const snap = g.snapshot(); this._swap = null;
       await this.drive(g.trailId);
-      if (this.game && this.game !== g) { this.game.resume(snap); const r = this.game.rig; this.game.hud.say("Now in the " + r.name + ". Your progress is kept" + (this.game.skipped && !snap.skipped ? "; with two builds in one run the time will not count as a record." : "."), 6); }
+      if (this.game && this.game !== g && !(n && n.leg !== leg)) { this.game.resume(snap); const r = this.game.rig; this.game.hud.say("Now in the " + r.name + ". Your progress is kept" + (this.game.skipped && !snap.skipped ? "; with two builds in one run the time will not count as a record." : "."), 6); }
     } finally { this._swapBusy = false; }
+  }
+
+  // ---------------------------------------------------------------- the next trail, for everyone in the room or on this screen
+  // The key for it (or who picks) in the pause menu and on the result sheets. It is drawn again when the host changes.
+  _nextRow(main) {
+    const row = el("div", "row next-row"), n = this.net, draw = () => { row.innerHTML = ""; if (n.isHost) { const b = btn("Next trail", main ? "key-amber" : "", () => this.pickNext()); b.title = this.seat && n.local ? "Pick another trail: both of you go there" : "Pick another trail: everyone in the room goes there, and voice chat stays on"; row.append(b); } else row.append(el("p", "sub", (n.hostName || "The host") + " picks the next trail, and you go there with everyone.")); };
+    this._nextDraw = draw; draw(); return row;
+  }
+  _hostNew() {
+    clearTimeout(this._hostT); this._hostT = setTimeout(() => { const n = this.net, on = !!(n && n.isHost), g = this.game; if (on && this._wasHost === false && g && g.net === n && !n.local) g.hud.say("You are the host now: Next trail, in the menu, takes everyone there.", 6); this._wasHost = on; }, 700);      // (a change of rig hands it over and back at once)
+    if (this._nextDraw) this._nextDraw(); if (this._picking && !this.net.isHost) this.pickDone(); }
+  // The list of trails over the drive, which waits. Back returns to the sheet it was opened from.
+  pickNext() {
+    const g = this.game; if (!g || !this.net || this._picking) return; if (!g.paused && !g.done) g.paused = true;
+    this._picking = { state: g.world.meta.state }; this.sheet.hidden = true; this.hudEl.hidden = true; this.trails();
+  }
+  pickDone() { if (!this._picking) return; this._picking = null; this.menu.hidden = true; this.menu.innerHTML = ""; this.hudEl.hidden = false; if (this.sheet.firstChild) { this.sheet.hidden = false; const b = this.sheet.querySelector("button"); if (b) b.focus(); } else if (this.game && this.game.paused) this.paused(true); }
+  async goNext(id) { if (this._going) return; this._going = true; try { await this.net.move(id); } catch (e) { this.padUI.say(String(e.message || e)); } finally { this._going = false; } }
+  // Whatever menu is over the drive goes, and the drive runs.
+  clearDrive() {
+    this._editOff(); this._swap = this._picking = null; this.closeSheet(); this.menu.hidden = true; this.menu.innerHTML = ""; this.hudEl.hidden = false; releaseAll();
+    const g = this.game; if (g) { g.paused = false; g.last = performance.now(); }
+  }
+  // The room has moved. Everyone keeps their seat and their link, so voice chat goes on through the loading.
+  async moved(n) {
+    if (this.net !== n || this._loading || this._shut) return;      // (still loading the last one: drive looks again when it is in)
+    const t = this.catalog.trails.find(x => x.id === n.trail && x.built);
+    if (!t) { this.clearDrive(); this.quit(); return this.openSheet(el("h2", null, "The room has moved on"), el("p", "sub", "Your friends are on a trail this copy of the game does not have. Reload the page to get the newest one."), btn("OK", "key-amber", () => this.closeSheet())); }
+    // a rig being picked in the Garage at that moment comes along
+    const sw = this._swap && !this._swapBusy && (this._swap.rig !== this.save.rig || this._swap.gear !== this.build().join()); this.clearDrive();
+    if (sw) { const leg = n.leg; try { await n._seat("join", { code: n.code, revive: true, trail: n.trail }, this._me()); } catch (e) { this.padUI.say(String(e.message || e)); } if (this.net !== n || n.leg !== leg || this._loading) return; }
+    return this.drive(n.trail, null, null, n, true);
   }
 
   how() {
@@ -522,7 +557,8 @@ class App {
       ["Recovery", "Dug in? Lay traction boards or dig. Out of grip on a climb? Press Winch, then tap the spot to hook it to, ahead or behind, within 100 feet. It takes up line while you give it throttle, or press Pull in and it pulls on its own. Rolled it? Back to trail sets the rig upright for 30 seconds."],
       ["Night", "The Night key turns the trail to night, and the same key brings the day back. It never gets dark by itself. Every rig has headlights; the Trail Lights gear card adds a roof light bar, ditch lights and rock lights that show far more of the trail."],
       ["Recovery jobs", "A game mode from the home screen. A few rigs are stuck beside the trail and the bar at the top shows where. Pull up within 40 feet and press Strap, then drive away gently until the strap is tight and pull the rig out of its hole. Low range and lockers give you the pull; a gentle run at the strap helps when grip runs out. With the Winch card, press Winch and tap the stuck rig instead, then hold your brake while it reels in. You score more for a quick job, for a first hook-up that works, and for pulling out a rig heavier than yours. Skip sets you down beside the next one."],
-      ["Race", "A game mode from the home screen. Pick one to three rivals, what each drives and how it is set up (rig, tires, lift, engine and gear cards), and how good they all are: Easy, Medium or Hard. Everyone lines up at the trailhead; three lights, then go. The clock box shows your place and the coloured dots on the bar are the others. First through the finish gate wins. The computer's rigs drive every foot of it and cannot skip. You keep all your keys, but a skip ahead means the result is not counted, and Back to trail costs only the ground you lose" + (RESET_HOLD ? " and " + RESET_HOLD + " seconds standing still" : "") + "; a third one at the same spot sets you down past it and holds you 25 seconds. With friends in an online room, the Race key lines everyone up and starts the lights."],
+      ["Race", "A game mode from the home screen. Pick one to three rivals, what each drives and how it is set up (rig, tires, lift, engine and gear cards), and how good they all are: Easy, Medium or Hard. Everyone lines up at the trailhead; three lights, then go. The clock box shows your place and the coloured dots on the bar are the others. First through the finish gate wins. The computer's rigs drive every foot of it and cannot skip. You keep all your keys, but a skip ahead means the result is not counted, and Back to trail costs only the ground you lose" + (RESET_HOLD ? " and " + RESET_HOLD + " seconds standing still" : "") + "; a third one at the same spot sets you down past it and holds you 25 seconds. With friends, online or on a split screen, the Race key asks everyone first; the lights start when all are ready."],
+      ["Friends together", "Regroup brings everyone to the rig in front; when you are all together the same key takes everyone to the next obstacle. Next trail, in the pause menu and at the finish, takes the whole room to another trail: the host picks, and on a split screen either of you."],
       ["Convoy", "Pick a convoy rig on the rig screen and the computer drives it behind you. Gear and mods beside it gives it its own gear cards, tires, lift and engine. The Convoy key sends it ahead or calls it back. With both rigs stopped within 40 feet, the Strap key joins them: the rig in front pulls the one behind, so get in front to pull it out, or send it ahead to pull you."]
     ].forEach(([t, p]) => { const c = el("div", "panel"); c.append(el("h3", null, t), el("p", null, p)); g.append(c); });
     const cr = el("p", "credits"); cr.innerHTML = "Trail lines © OpenStreetMap contributors, via Overture Maps (ODbL). Elevation: USGS 3D Elevation Program lidar and Mapzen terrain tiles on AWS. Ground colour: Copernicus Sentinel-2. The ground is the surveyed ground: nothing is added to it.";
@@ -564,12 +600,13 @@ class App {
     releaseAll();      // no pedal carries over a pause
     if (!on) return this.closeSheet();
     const g = this.game, help = el("div", "keys-help");
-    [["W A S D", "Drive"], ["Space", "Handbrake"], ["1 2 3", "2H, 4H, 4L"], ["4  5", "Traction control (On, Sport, Off), launch control"], ["F  R", "Front and rear lockers"], ["B", "Sway bar"], ["N", "Turn assist"], ["K  [  ]", "Trail control, slower, faster"], ["T", "Tire pressure"], ["M", "Terrain mode"], ["X  V  H", "Winch, boards, dig"], ["Z", "Winch pull in"], ["J  U", "Convoy ahead or behind, tow strap"], ["Y", "Retry the obstacle"], ["O", "Skip to the next obstacle (or past the one you are in)"], ["L", "Jump to the convoy rig"], ["C", "Camera"], ...(g.net && !g.net.local ? [["J", "Voice chat: on, then mute and unmute"]] : []), ["⌫", "Back to trail"]].forEach(([k, t]) => { const kb = el("kbd", null, k); help.append(kb, el("span", null, t)); });
+    [["W A S D", "Drive"], ["Space", "Handbrake"], ["1 2 3", "2H, 4H, 4L"], ["4  5", "Traction control (On, Sport, Off), launch control"], ["F  R", "Front and rear lockers"], ["B", "Sway bar"], ["N", "Turn assist"], ["K  [  ]", "Trail control, slower, faster"], ["T", "Tire pressure"], ["M", "Terrain mode"], ["X  V  H", "Winch, boards, dig"], ["Z", "Winch pull in"], ["J  U", "Convoy ahead or behind, tow strap"], ["Y", "Retry the obstacle"], ["O", "Skip to the next obstacle (or past the one you are in)"], ["L", "Jump to the convoy rig"], ["C", "Camera"], ...(g.net && !g.net.local ? [["J", "Voice chat: on, then mute and unmute"]] : []), ...(g.net ? [["6", "Regroup: everyone to the rig in front"], ["Enter", "Ready, when a race is called"]] : []), ["⌫", "Back to trail"]].forEach(([k, t]) => { const kb = el("kbd", null, k); help.append(kb, el("span", null, t)); });
     // with a controller in the hand, its layout comes first
     if (this.padUI.pads.connected) { const ph = el("div", "keys-help pad-help"); this.padUI.helpRows().forEach(([k, t]) => ph.append(el("kbd", null, k), el("span", null, t))); this._padHelp = ph; } else this._padHelp = null;
     this.openSheet(el("h2", null, "Paused"), el("p", "sub", g.world.meta.name + " · " + fmtTime(g.clock)),
       btn("Resume", "key-amber", () => g.togglePause()),
       (() => { const r = el("div", "row"); r.append(btn("Last checkpoint", "", () => { g.togglePause(); g.reset(true); }), btn("Restart trail", "", () => { this.closeSheet(); this.drive(g.trailId); }), ...(this.seat ? [btn("Swap controllers", "", () => this.seat.swap())] : []), btn(this.seat ? "End split screen" : "Quit to trails", "", () => this.leave())); return r; })(),
+      ...(g.net ? [this._nextRow()] : []),
       ...(g.net && !g.net.local ? this.voiceRows() : []), ...this.settingsRows(k => { if (k === "units") g.hud.unit.textContent = this.settings.units === "km" ? "km/h" : "mph"; }), ...(this._padHelp ? [this._padHelp] : []), help);
   }
   // ---------------------------------------------------------------- online convoy: host a room or join one with its code
@@ -674,7 +711,7 @@ class App {
     const head = r.skipped ? "Over the line" : R.pos === 1 ? "You won" : "You finished " + place(R.pos);
     const sub = (this.seat ? "Race against " + this.seat.other : R.online ? "Race with friends" : LEVELS[R.level].name + " · " + (R.of - 1) + (R.of > 2 ? " rivals" : " rival")) + " · " + (R.fin / 1609.34).toFixed(1) + " miles" + (r.skipped ? " · " + (r.kid ? "Kid controls were on" : "you skipped ahead") + ", so this one is not counted" : "");
     this.openSheet(el("p", "kicker", t.name + " · " + this.stateName(t.state)), el("h2", null, head), el("p", "sub", sub), dl,
-      (() => { const row2 = el("div", "row"); row2.append(btn("Race again", "key-amber", () => { this.closeSheet(); this.drive(r.trail); }), btn(this.seat ? "End split screen" : R.online ? "Leave the room" : "Change the race", "", () => { if (this.seat) return this.leave(); this.closeSheet(); const on = R.online; this.quit(); if (!on) this.raceScreen(); })); return row2; })());
+      (() => { const row2 = el("div", "row"); row2.append(btn("Race again", "key-amber", () => { if (R.online) return this.game.race.press(); this.closeSheet(); this.drive(r.trail); }), btn(this.seat ? "End split screen" : R.online ? "Leave the room" : "Change the race", "", () => { if (this.seat) return this.leave(); this.closeSheet(); const on = R.online; this.quit(); if (!on) this.raceScreen(); })); return row2; })(), ...(R.online ? [this._nextRow()] : []));
   }
   finished(r) {
     if (r.jobs) return this.jobsDone(r);
@@ -694,36 +731,39 @@ class App {
     const dl = el("dl", "result"), row = (a, b, cls) => { const dt = el("dt", cls, a), dd = el("dd", cls, b); dl.append(dt, dd); };
     row("Distance", (r.length / 1609.34).toFixed(1) + " miles"); if (r.ci) row("Rig", this.rigName(r.rig) + " · Crawl Index " + r.ci + (!r.skipped && l.flex && l.flex.ci === r.ci && l.runs > 1 ? " · your lowest yet on this trail" : "")); row("Time", fmtTime(r.time) + (r.skipped ? " (not counted: " + (r.kid ? "Kid controls" : "you skipped ahead") + ")" : isBest && best && best.time ? " · new best, was " + fmtTime(best.time) : isBest ? " · first time on record" : best && best.time ? " · best " + fmtTime(best.time) : ""), "total"); if (parts) row("Parts of the lap", (parts.fast < 0 ? parts.n + " timed, yours to beat next lap" : parts.fast + " of " + parts.n + " your fastest yet") + " · ideal lap " + fmtTime(parts.ideal)); if (r.obstacles) row("Obstacles conquered", r.conquered + " of " + r.obstacles + (r.bypassed ? " (" + r.bypassed + " by the easier line)" : "")); row("Put back on the trail", r.resets + (r.resets === 1 ? " time" : " times"));
     this.openSheet(el("p", "kicker", t.name + " · " + this.stateName(t.state)), el("h2", null, "Trail complete"), dl,
-      (() => { const row2 = el("div", "row"); row2.append(...(this.seat ? [btn("Drive it again", "key-amber", () => { this.closeSheet(); this.drive(r.trail); }), btn("End split screen", "", () => this.leave())] : [btn("Pick another trail", "key-amber", () => { this.closeSheet(); this.quit(); }), btn("Drive it again", "", () => { this.closeSheet(); this.drive(r.trail); }), btn("Logbook", "", () => { this.closeSheet(); this.quit(); this.logbook(); })])); return row2; })());
+      (() => { const row2 = el("div", "row"); row2.append(...(this.net ? [btn("Drive it again", "", () => { this.closeSheet(); this.drive(r.trail); }), btn(this.seat ? "End split screen" : "Leave the room", "", () => this.leave())] : [btn("Pick another trail", "key-amber", () => { this.closeSheet(); this.quit(); }), btn("Drive it again", "", () => { this.closeSheet(); this.drive(r.trail); }), btn("Logbook", "", () => { this.closeSheet(); this.quit(); this.logbook(); })])); return row2; })(), ...(this.net ? [this._nextRow(true)] : []));
   }
 
   // ---------------------------------------------------------------- running a trail
   // net: the online room to drive in. Left out, a room already open on this same trail is kept (restart, drive again).
-  async drive(trailId, rigId, gear, net) {
+  // together: the whole room has just moved here, so everyone starts in line by their seats.
+  async drive(trailId, rigId, gear, net, together) {
     if (this.mode === "split" && !this.seat) return this.split.begin(trailId);      // each half drives it for itself
     this._editOff();
     if (this.game) { this.game.dispose(); this.game = null; }
     if (net === undefined && this.net && this.net.code && this.net.trail === trailId) net = this.net;
     if (this.net && this.net !== net) this.net.close();
-    this.net = net || null; if (net) { rigId = net.info.rig; gear = net.info.gear; }
+    this.net = net || null; const leg = net ? net.leg : 0; if (net) { if (!net.pair) net.onTrail = () => this.moved(net); net.onHost = () => this._hostNew(); this._wasHost = net.isHost; rigId = net.info.rig; gear = net.info.gear; }
     const t = this.catalog.trails.find(x => x.id === trailId);
     this.menu.hidden = true; this.loading.hidden = false;
     document.getElementById("load-title").textContent = t.name;
     const bar = document.getElementById("load-bar"), text = document.getElementById("load-text");
     if (this.mode !== "jobs") this.save.last = trailId; this.persist();
-    this.fit();
+    this.fit(); this._loading = true;
     try {
       const g = new Game(this, trailId, rigId || this.save.rig, gear || this.build(rigId), this.params.has("convoy") ? this.params.get("convoy") : this.save.convoy, this.net);
-      g.joinAt = !!(net && net.joined); if (net) net.joined = !!net.pair;      // (split screen: a half that starts over at the trailhead is set down clear of the other)
+      g.joinAt = !!(net && net.joined && !together); g.inLine = !!together; if (net) net.joined = !!net.pair;      // (split screen: a half that starts over at the trailhead is set down clear of the other)
       await g.load((f, msg) => { bar.style.width = Math.round(f * 100) + "%"; text.textContent = msg; });
-      if (this.seat) await this.seat.together(() => { text.textContent = "Waiting for " + this.seat.other; });
+      const gone = () => net && net.leg !== leg;      // the room went on to another trail while this one loaded
+      if (this.seat && !gone()) await this.seat.together(() => { text.textContent = "Waiting for " + this.seat.other; });
       if (this._shut) return;
+      this._loading = false; if (gone()) { g.dispose(); return this.moved(net); }
       this.game = g; this.loading.hidden = true;
       this.sound.start(engineOf(g.rig, g.gear));
       g.start(); this.state = "drive";
     } catch (e) {
       console.error(e);
-      this.loading.hidden = true; this.hudEl.hidden = true;
+      this._loading = false; this.loading.hidden = true; this.hudEl.hidden = true;
       if (this.net) { this.net.close(); this.net = null; }
       this.trails(t.state);
       this.openSheet(el("h2", null, "That trail didn't load"), el("p", "sub", String(e.message || e)), btn("OK", "key-amber", () => this.closeSheet()));

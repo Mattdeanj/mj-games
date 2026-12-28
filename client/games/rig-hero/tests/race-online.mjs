@@ -1,5 +1,5 @@
 // node tests/race-online.mjs [trail]      ("Online race check passed.")
-// Two browsers in one online room: one presses Race, both are lined up apart on the grid and held for the lights, both
+// Two browsers in one online room: one presses Race, the other says Ready, both are lined up apart on the grid and held for the lights, both
 // race to the same finish, and each screen shows the other's place and finishing time.
 // Runs the real room code (server/rigRooms.ts) on a throwaway Socket.IO server; needs the repo's `npm ci`.
 import http from "node:http";
@@ -47,7 +47,8 @@ try {
   await wait(A, () => { const o = [...window.__rh.game.remotes.values()].filter(Boolean)[0]; return o && o.seen; }); await wait(B, () => { const o = [...window.__rh.game.remotes.values()].filter(Boolean)[0]; return o && o.seen; });
   // the friend presses Race
   await B.evaluate(() => window.__rh.game.race.key.click());
-  check(await wait(A, () => window.__rh.game.race.state === "lights", null, 8000), "one press of Race starts the lights on the other screen too");
+  await wait(A, () => window.__rh.game.check.open, null, 8000); check((await see(A)).state === "idle" && (await see(B)).state === "idle", "Race asks the host first"); await A.keyboard.press("Enter");
+  check(await wait(A, () => window.__rh.game.race.state === "lights", null, 8000) && await wait(B, () => window.__rh.game.race.state === "lights", null, 8000), "Ready (Enter) from the last one starts the lights on both screens");
   a = await see(A); let bb = await see(B);
   check(Math.abs(a.fin - bb.fin) < 1, "both screens race to the same finish", a.fin.toFixed(0) + " m");
   const gap = Math.hypot(a.p[0] - bb.p[0], a.p[2] - bb.p[2]);
@@ -63,6 +64,7 @@ try {
   check(await wait(B, () => window.__rh.game.done, null, 60000), "the friend crosses the line");
   await wait(B, () => !document.getElementById("sheet").hidden, null, 15000); bb = await see(B); check(/you won/i.test(bb.sheet) && /Ann/.test(bb.sheet), "the friend's result says they won, with the host still out there", bb.sheet.replace(/\s+/g, " ").slice(0, 110));
   check(await wait(A, () => { const r = window.__rh.game.race; return r.order && r.order[0] && !r.order[0].me && r.order[0].done; }, null, 15000), "the host's screen has the friend first and finished");
+  await B.evaluate(() => { const g = window.__rh.game; g._spawn(g.race.fin + 40, true); });      // (parked on the line, the friend would be in the way)
   await A.evaluate(() => { const g = window.__rh.game; g._spawn(g.race.fin - 15); window.__d.moved(g.race.fin - 15); });
   check(await wait(A, () => window.__rh.game.done, null, 60000), "the host crosses the line");
   await wait(A, () => !document.getElementById("sheet").hidden, null, 15000); a = await see(A); check(/you finished 2nd/i.test(a.sheet) && /1st · Bo/.test(a.sheet), "the host's result: second, behind the friend's time", a.sheet.replace(/\s+/g, " ").slice(0, 110));

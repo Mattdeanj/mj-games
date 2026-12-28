@@ -95,6 +95,7 @@ node client/games/rig-hero/tests/kid-ui.mjs          # Kid controls in the brows
 node client/games/rig-hero/tests/split.mjs           # split screen, end to end, with two made-up controllers ("Split screen check passed."; LAYOUT=stack VIEW=1536x730 for one above the other)
 node client/games/rig-hero/tests/split-places.mjs    # split screen on each kind of place: both rigs start clear of each other and drive ("Split screen places passed.")
 node client/games/rig-hero/tests/split-online.mjs    # two computers, a split screen each, in one room: four drivers ("Split screen online check passed."; START=1 with a place's id for a quick look there)
+node client/games/rig-hero/tests/together.mjs        # Regroup, the host's next trail, the ready check: two friends in a room ("Together check passed."; PART=rules, race or move for one part)
 node client/games/rig-hero/tests/voice.mjs           # voice chat: three friends, one of them only reachable through the server, then a split screen ("Voice chat check passed."; PART=friends and PART=split side by side)
 node client/games/rig-hero/tests/split-perf.mjs t34 1440x760   # what split screen costs a frame against one driver (Q=low, medium or high)
 node client/games/rig-hero/tests/garage-reset.mjs    # the Garage's Reset to factory key, and a rig change redraws everything at once ("Garage reset check passed.")
@@ -284,8 +285,8 @@ connected" when it sees two. The browser only shows a page a controller once a b
 ### Friends online: two computers, four drivers (owner, 2026-12-27: "you have 2 computers, both on split screen, a total of 4 players")
 
 On the split screen's own menu: Just us, Host a room, or Join a room (the code can be put in from a controller).
-- **Each driver has their own seat in the room** (`RoomNet` in `js/split.js`, one `Net` a half), so the room server is
-  unchanged: its limit of four drivers is two split screens, or one split screen and up to two friends who drive alone. A
+- **Each driver has their own seat in the room** (`RoomNet` in `js/split.js`, one `Net` a half), so the room server needs
+  nothing special: its limit of four drivers is two split screens, or one split screen and up to two friends who drive alone. A
   room with one seat left says so to a split screen.
 - **The two on one computer still use the direct link.** What the room repeats about them is dropped (`names`). A rig
   report goes to the room 15 times a second, and to the other half every frame. `RemoteRig.near` tells the two kinds apart.
@@ -771,7 +772,7 @@ simulated twice, so nothing can disagree about who climbed what.
 - Server: `server/rigRooms.ts`, Socket.IO namespace `/rig`, wired in `server/index.ts`. It only keeps rooms (four-letter
   code, the trail, who is in) and passes messages on, after checking them: a position report is at most 48 finite
   numbers and at most one per 30 ms per driver; other messages are from a fixed list (`strap`, `unstrap`, `conquer`,
-  `finish`, `horn`) and at most one per 150 ms. Rooms are memory only and close when empty. Tests:
+  `finish`, `horn`, `regroup`, `call`, `ready`, `race` and the like) and at most one per 150 ms. Rooms are memory only and close when empty. Tests:
   `server/tests/rigRooms.test.ts`.
 - Who may drive: guests, with a typed name. A signed-in MJ Games player's token is read if present and their username
   used. `RIG_REQUIRE_SIGN_IN=1` on the server turns guests away: that is the switch for "only buyers drive online",
@@ -779,12 +780,13 @@ simulated twice, so nothing can disagree about who climbed what.
 - Client: `js/net.js` (the link; finds the server from `?server=`, a `<meta name="rh-server">`, or the page's own site
   when the page is under `/client/games/rig-hero/`), `js/remote.js` (`RemoteRig`: another driver's rig, shown 0.13 s
   behind and eased between reports; wheels set on the ground from the reported spring travel; a name tag). In `game.js`
-  the nearest other driver stands in as `game.convoy`, so Strap and Jump work on them. A report is 23 numbers, 15 a second.
+  the nearest other driver stands in as `game.convoy`, so Strap and Jump work on them. A report is 24 numbers, 15 a second.
 - Strap: the driver who taps Strap sends the line length and which rig is in front; each side then pulls only its own
   rig toward the other's hook, so both feel it. Rigs that touch push only the local rig aside (each side does its own).
 - Joining a run in progress sets the joiner down 10 m behind the nearest driver (a skip: no time for that run).
   A dropped connection re-takes the seat by itself. A link with `?room=CODE` joins straight away.
 - Check: `node tests/online.mjs` (two browsers, the real room code): "Online convoy check passed."
+- Keeping the room together (Regroup, the next trail, the ready check): "Keeping friends together", below.
 - **Voice chat** (owner, 2026-12-27: "use the microphone from any device ... so that you can talk to each other while
   playing. It should be selectable on and off"): `js/voice.js`. Off until the driver turns it on, in Drive with friends, in
   the split screen's menu, in the pause menu, or with the Voice key (J), which then mutes and unmutes. The choice is remembered
@@ -820,6 +822,40 @@ simulated twice, so nothing can disagree about who climbed what.
   process needs the Socket.IO Redis adapter or sticky rooms; a public room list or invites; voice or quick chat;
   reporting and name filtering; cheating is not policed (a driver's own browser says where their rig is and what it
   conquered, fine among friends, not for public leaderboards).
+
+### Keeping friends together (`js/together.js`; owner, 2026-12-27, yes to: "one press brings everyone to the lead rig or the next obstacle", "host picks the next trail, everyone moves together", "a ready check and shared countdown")
+
+All three work in an online room, in a split screen, and with both at once (up to four drivers).
+- **Regroup** (gear key, 6 on a keyboard, on the rig wheel with a controller; shown once another driver is on the trail).
+  The rig furthest along that has not finished is the lead. It stays, and so does anyone within 35 m of it or waiting at the
+  obstacle it is in. The others are set down behind it, 11 m apart, never inside an obstacle. When everyone is together
+  already the key says Next obstacle and takes all of them to its start. In the Playground everyone comes to whoever pressed.
+  - Whoever presses works out every place (`plan`, `places`) and sends them in one `regroup` message, so the screens agree.
+    Each game then sets its own rig down, and that rig's run is no longer a time, as with Jump to.
+  - A child on Kid controls is brought along and cannot press it. Off during a race, on the drag strip and in the arena.
+- **Next trail** (pause menu, finish and race result). The host picks from the usual list and everyone's game loads it. Guests
+  see who picks. The host is whoever opened the room, and the longest there once they leave; they get it back when they return
+  (`key`). At one split screen either player may pick, and in a room either player at the host's computer.
+  - Server: the request `rig:trail`, from the host only, changes the room's trail and tells everyone (`Room.leg` counts the
+    moves). Seats and connection stay (`App.moved` keeps the same `Net`), so voice chat goes on through the loading.
+  - A move that comes while a trail is still loading is followed as soon as it is in (`leg`, in `App.drive`). A driver who was
+    cut off hears of it when they are back. Report number 23 says which trail a rig is on, so nobody is drawn on the wrong one.
+  - The Playground is left out of a room's list (`canHost` in `js/net.js`, `TRAIL_ID` in `server/rigRooms.ts`).
+- **The ready check** (`ReadyCheck`). Race, or Start on the drag strip, asks everyone. A card shows who is set; it stands among
+  the messages while driving and on top of the pause menu, Garage or result when one is open. Ready (Enter, or a tap of the
+  rig wheel button and then the lower button), or Sit out: that driver goes on driving and is not in the race. The lights
+  start when nobody is left to answer. After 12 s the caller may start without the ones who have not. A child is always ready.
+  - The caller repeats the call every 2 s and the others repeat their answers, so late loaders and dropped connections are
+    asked again and the server keeps nothing. Two calls at once count as both being ready.
+  - **One countdown**: `race` carries the caller's clock. With how far that runs ahead of ours (`RemoteRig.lead`) and the
+    measured trip (`Net.lag`), each screen joins the lights where they are by then, and then goes by the clock. Two browsers
+    on one test machine: green 20 ms apart; two split screens: 31 ms at most.
+- Two messages in quick succession used to be refused by the server's 150 ms rule, and the second was lost (over the line,
+  then trail finished). `Net.event` now sends them one after the other. A driver alone in a room who changed rig closed the
+  room behind them; that is fixed on the server.
+- Checks: `node tests/together.mjs`, and parts of `split.mjs`, `split-online.mjs`, `split-places.mjs` and `voice.mjs`.
+- Not confirmed by the owner: Regroup moves people without asking them; anyone but a child may press it; only the host picks
+  (no vote); 35 m, 12 s. Not tried: real devices and real networks.
 
 ## Axles, articulation, weight and the Crawl Index (owner asked 2026-12-23)
 - `AXLES` in `js/rigs.js` (`rig.ax`, front then rear, `s` solid or `i` independent) is how each rig is really built.
@@ -1138,7 +1174,7 @@ flats (`tools/rig-hero/tracks.json`, `drag: true`, `flat: true`; the bake levels
   the green is a red light and loses.
 - The other lane is the convoy rig (the same rig as the player's when none is picked), driven by `Drag._cpu`: brakes until
   its own reaction (0.16 to 0.46 s), then flat out, holding its lane. Winner is the lower reaction plus elapsed time.
-- Online, whoever presses Start sends `drag` (distance, wait) and every browser runs the same tree; each rig is timed in
+- Online, Start asks the others first ("Keeping friends together"); then the one who pressed it sends `drag` (distance, wait) and every browser runs the same tree; each rig is timed in
   its own browser and sends `dragdone` (the server's `EVENTS` list in `server/rigRooms.ts` allows both). Lanes are by id order.
 - Best time and trap speed per rig and distance are kept in the save (`save.drag`).
 - Check: drive it with `?trail=k3&hook=1`, `game.drag.start(i, wait)` and
@@ -3115,8 +3151,8 @@ left alone, and a rig with its own gear cards and mods for each rival and for th
   tail for a second or two moves over and eases off (`_yield`); Hard does that only for another computer rig, never for
   the player. On a shelf road (`_shelf`: the ground beside the trail falling away) the line keeps off the drop and the
   pace comes down, and ground that tilts to one side caps the pace ("camber"). Paved roads use `_lanes` (hourly run).
-- **With friends.** In a room the HUD has a Race key. Any driver presses it; the `race` event carries the finish so
-  every screen agrees, and `racedone` carries each time. Humans only: no computer rivals in a room.
+- **With friends.** In a room the HUD has a Race key. Any driver presses it, everyone is asked ("Keeping friends together"), and the `race` event
+  carries the finish and who is in it so every screen agrees, and `racedone` carries each time. Humans only: no computer rivals in a room.
 - **Checks.** `node tests/race.mjs [trails]` (no browser): each level finishes, Hard is quicker than Medium is quicker
   than Easy by a clear margin, and Hard wins from the back of a mixed grid. `node tests/race-ui.mjs`: the screens and
   a whole race on phone sizes ("Race screens check passed."). `node tests/race-online.mjs`: two browsers in a room

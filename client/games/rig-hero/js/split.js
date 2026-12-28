@@ -15,7 +15,7 @@
 //    drives alone). Each driver has a seat of their own in the room, so the server and the friends see nothing new; the two
 //    on this computer still talk to each other directly.
 import { pull, padType, TYPE_NAME } from "./gamepad.js";
-import { Net, serverBase, slotOf, wake } from "./net.js";
+import { Net, serverBase, slotOf, wake, canHost } from "./net.js";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (label, cls, fn) => { const b = el("button", "key " + (cls || ""), label); b.type = "button"; b.onclick = fn; return b; };
@@ -57,10 +57,14 @@ export class SeatPads {
 // ---------------------------------------------------------------- the link between the halves
 // The same face as Net in net.js. `you` is "p1" or "p2"; `first` works out what a touch does to both rigs.
 export class LocalNet {
-  constructor(n) { this.local = this.pair = true; this.on = false; this.first = n === 1; this.you = "p" + n; this.code = ""; this.up = false; this.trail = ""; this.info = null; this.joined = false; this.peer = null; this.game = null; this._off(); }
+  constructor(n) { this.local = this.pair = true; this.on = false; this.first = n === 1; this.you = "p" + n; this.code = ""; this.up = false; this.trail = ""; this.info = null; this.joined = false; this.peer = null; this.game = null; this.leg = 0; this.lag = 0; this.goto = this.onHost = null; this._off(); }
   _off() { this.onJoined = this.onLeft = this.onState = this.onEvent = this.onLink = this.onRoster = null; }
   open(trail, info) { this.trail = trail; this.info = info; this.code = "SPLIT"; this.on = this.up = true; const p = this.peer; if (p && p.on && p.onJoined) p.onJoined(this._who()); return this; }
   _who() { return Object.assign({ id: this.you, near: true }, this.info); }
+  // Either of two on one screen picks the next trail, and both go (Split.goto). In a room it is the host, as for anyone.
+  get isHost() { return true; }
+  get hostName() { return ""; }
+  move(trail) { return this.goto(trail); }
   get slot() { return this.first ? 0 : 1; }
   get drivers() { return this.peer && this.peer.on ? [this.peer._who()] : []; }
   // a new rig mid-drive: the other half takes the old one away and brings the new one in
@@ -86,8 +90,12 @@ export class RoomNet extends LocalNet {
     room.onState = (id, a) => { if (this.far.has(id) && this.onState) this.onState(id, a); };
     room.onEvent = e => { if (this.far.has(e.from) && this.onEvent) this.onEvent(e); };
     room.onRoster = list => { const was = this.you; this._roster(list); if (this.onRoster) this.onRoster(this.drivers); this._tell(was); };      // back after a dropped connection, in a new seat
+    room.onHost = () => { if (this.onHost) this.onHost(); };
     room.onLink = (up, why) => { this.up = up; if (!up && !room.code) { for (const id of this.far.keys()) if (this.onLeft) this.onLeft(id); this.far.clear(); } if (this.onLink) this.onLink(up, why); };
   }
+  get isHost() { return !this.room.code || this.room.isHost || !!(this.peer && this.peer.room.isHost); }
+  get hostName() { return this.room.hostName; }
+  get lag() { return this.room.lag; } set lag(x) { /* measured on the room's own link */ }
   _roster(list) { this.you = this.room.you; this.far.clear(); for (const d of list) if (!this.names.includes(d.name)) this.far.set(d.id, d); }
   get slot() { return slotOf(this.you, [this.peer.you, ...this.far.keys()]); }
   get drivers() { return [...super.drivers, ...this.far.values()]; }
@@ -216,10 +224,10 @@ export class Split {
     const info = n => ({ name: names[n - 1], rig: new Seat(this, n).save().rig, gear: [] }); this.room = null;
     await first(nets[0], info(1)); await nets[1].join(nets[0].code, info(2)); nets[0].drivers = nets[0].drivers.filter(d => !names.includes(d.name));
     if (this._turn !== turn || !this._busy) { for (const n of nets) n.close(); throw new Error("Cancelled."); }
-    this.room = { code: nets[0].code, host, nets, names }; a.joinVoice(nets[0]);      // one microphone and one set of speakers for the two of them, on player 1's seat
+    this.room = { code: nets[0].code, host, nets, names }; for (const n of nets) n.onTrail = (t, leg) => this._went(t, leg); a.joinVoice(nets[0]);      // one microphone and one set of speakers for the two of them, on player 1's seat
     return nets[0].trail;
   }
-  async _host(trailId) { if (!/^[tk]\d/.test(trailId)) throw new Error("The Playground cannot be driven online yet. Pick another place, or choose Just us."); return this._seats(this._turn, true, (n, info) => n.create(trailId, info), async () => []); }
+  async _host(trailId) { if (!canHost(trailId)) throw new Error("The Playground cannot be driven online yet. Pick another place, or choose Just us."); return this._seats(this._turn, true, (n, info) => n.create(trailId, info), async () => []); }
   _join(code) {
     return this._seats(this._turn, false, (n, info) => n.join(code, info), async n => {
       const r = await n.peek(code); if (!this.app.catalog.trails.find(x => x.id === r.trail && x.built)) throw new Error("That room is on a trail this copy of the game does not have.");
@@ -230,8 +238,9 @@ export class Split {
 
   // A trail was picked: both halves open, each at its own Garage.
   begin(trailId) {
-    if (this.root) return; if (this.online === "host" && !this.room) return this._open(() => this._host(trailId)); const a = this.app; this.trail = trailId; this.waiting = []; this.files.clear(); this.draw = null;
+    if (this.root) return; if (this.online === "host" && !this.room) return this._open(() => this._host(trailId)); const a = this.app; this.trail = this.room ? this.room.nets[0].trail : trailId; this.leg = this.room ? this.room.nets[0].leg : 0; this.waiting = []; this.files.clear(); this.draw = null;
     this.seats = [new Seat(this, 1), new Seat(this, 2)]; this.seats[0].net.peer = this.seats[1].net; this.seats[1].net.peer = this.seats[0].net;
+    for (const s of this.seats) { s.net.goto = t => this.goto(t); s.net.leg = this.leg; }
     window.__rhSplit = this; a.menu.hidden = true; a.padUI.asleep = a.padUI.pads.asleep = true;
     const root = this.root = el("div", "split " + this.cfg.layout);
     for (const s of this.seats) {
@@ -246,6 +255,17 @@ export class Split {
   async launch() {
     const seats = this.seats; if (this.room && !seats.every(s => s.net.same(s.picked))) for (const s of seats) { try { await s.net.sit(s.picked); } catch (e) { s.app.padUI.say(String(e.message || e)); } }
     if (this.seats === seats && seats.every(s => s.ready)) for (const s of seats) if (s.onGo) s.onGo();
+  }
+  // The next trail, picked in either half: both go there in the rigs and seats they have, and in a room so does everyone else.
+  async goto(trail) {
+    const R = this.room, h = R && R.nets.find(n => n.code && n.isHost); if (!R || !R.nets.some(n => n.code)) return this._went(trail, this.leg + 1);
+    if (!h) throw new Error("The host of the room picks the next trail."); await h.move(trail);
+  }
+  // (told twice in a room, once by each seat: gone to once)
+  _went(trail, leg) {
+    if (leg <= this.leg || !this.root || this.ending) { if (!this.root) { this.trail = trail; this.leg = leg; } return; }
+    this.leg = leg; this.trail = trail; this.files.clear(); for (const s of this.seats) { s.loaded = false; s.net.trail = trail; s.net.leg = leg; }
+    this.wake(); for (const s of this.seats) if (s.net.on && s.app && !s.app._shut) s.app.moved(s.net);
   }
   wake() { const w = this.waiting; this.waiting = []; for (const r of w) r(); }
   // A trail's files are fetched once for the two halves. (Each half copies what it is given: one may hand it to a worker.)

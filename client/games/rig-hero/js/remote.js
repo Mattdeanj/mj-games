@@ -14,14 +14,16 @@ const TC = ["2H", "4H", "4L"];
 
 // What one report holds, as plain numbers (the server passes on nothing else):
 // 0 time, 1-3 position, 4-7 orientation, 8-10 velocity, 11 steer, 12-15 spring travel, 16-19 wheel turn,
-// 20 flags, 21 distance along the trail, 22 wheel slip (four digits)
+// 20 flags, 21 distance along the trail, 22 wheel slip (four digits), 23 which trail (the letter's code and the number), so
+// that a driver still on the last trail, or already on the next, is not drawn on this one
+export const trailNo = id => id ? id.charCodeAt(0) * 1000 + (+id.slice(1) || 0) : 0;
 const r3 = x => Math.round(x * 1000) / 1000, r4 = x => Math.round(x * 10000) / 10000;
 export function pack(veh, s, inp, t) {
   const W = veh.wheels, p = veh.p, q = veh.q, v = veh.v;
   const flags = Math.max(0, TC.indexOf(veh.tc)) | (veh.rearLock ? 4 : 0) | (veh.frontLock ? 8 : 0) | (veh.sway ? 16 : 0) | (inp && (inp.brake > 0.05 || inp.handbrake) ? 32 : 0) | (inp && inp.reverse ? 64 : 0);
   let slip = 0; for (let i = 0; i < 4; i++) slip = slip * 10 + Math.min(9, Math.round((W[i].slip || 0) * 9));
   return [r3(t), r3(p[0]), r3(p[1]), r3(p[2]), r4(q[0]), r4(q[1]), r4(q[2]), r4(q[3]), r3(v[0]), r3(v[1]), r3(v[2]), r3(veh.steer),
-    r3(W[0].c), r3(W[1].c), r3(W[2].c), r3(W[3].c), r3(W[0].roll % 6283.185), r3(W[1].roll % 6283.185), r3(W[2].roll % 6283.185), r3(W[3].roll % 6283.185), flags, Math.round(s * 10) / 10, slip];
+    r3(W[0].c), r3(W[1].c), r3(W[2].c), r3(W[3].c), r3(W[0].roll % 6283.185), r3(W[1].roll % 6283.185), r3(W[2].roll % 6283.185), r3(W[3].roll % 6283.185), flags, Math.round(s * 10) / 10, slip, trailNo(veh.world.meta.id)];
 }
 
 // The driver's name on a small plate that floats over their rig. The plate is as wide as the name needs.
@@ -51,6 +53,7 @@ export class RemoteRig {
   // A report came in.
   take(a, now) {
     if (a.length < 22) return;
+    if (a[23] && a[23] !== trailNo(this.w.meta.id)) return this.lose();
     const b = this.buf, last = b[b.length - 1];
     if (last && a[0] <= last[0]) { if (last[0] - a[0] < 30) return; b.length = 0; this.lead = null; }   // out of order: drop. Far back: their clock restarted
     // wheel turn is sent wrapped: unwrap it against the last report so the wheels never spin backwards between two
@@ -60,6 +63,8 @@ export class RemoteRig {
     this.quiet = 0;
     if (!this.seen) { this.seen = true; this._pose(a, a, 0, 0); this.i = this.w.nearestOnPath(this.veh.p[0], this.veh.p[2]); this.model.root.visible = true; this.tag.visible = true; }
   }
+  // They are on another trail (the room is moving, and one of us is still loading): out of sight until they are here.
+  lose() { if (!this.seen) return; this.seen = false; this.over = 0; this.buf.length = 0; this.lead = null; this.model.root.visible = this.tag.visible = false; if (this.strap) this.unstrap(false); if (this.g.convoy === this) this.g.convoy = null; this.g.hud.sync(); }
   // Voice chat: this driver is talking, or has stopped.
   talk(on) { if (on === !!this.talking) return; this.talking = on; if (!this._plates) this._plates = [this.tag.material.map, plate(this.name, true)]; this.tag.material.map = this._plates[on ? 1 : 0]; }
   // Set the rig where it was DELAY ago. Once a frame.
@@ -72,7 +77,7 @@ export class RemoteRig {
     const hi = b[k], lo = k > 0 ? b[k - 1] : hi, span = hi[0] - lo[0];
     if (t >= hi[0]) this._pose(hi, hi, 0, Math.min(COAST, t - hi[0]));          // nothing newer yet: coast on its last speed for a moment, then hold
     else this._pose(lo, hi, span > 1e-4 ? Math.max(0, (t - lo[0]) / span) : 1, 0);
-    const v = this.veh; this.i = this.w.nearestOnPath(v.p[0], v.p[2], this.i, 80); this.s = hi[21];
+    const v = this.veh; this.i = this.w.nearestOnPath(v.p[0], v.p[2], this.i, 80); this.s = hi[21]; if (this.over && this.s < this.over - 60) this.over = 0;      // (over: where they finished, until they start again)
     const h = v.rig.roof - v.cgH + 0.7; this.tag.position.set(v.p[0] + v.m[3] * h, v.p[1] + v.m[4] * h, v.p[2] + v.m[5] * h);
     const d = this.g.camera.position.distanceTo(this.tag.position), sc = Math.max(0.58, Math.min(7, d * 0.046)); this.tag.scale.set(sc * this.tag.userData.aspect, sc, 1);   // about the same size on screen near or far
     this.tag.material.opacity = d < 7 ? Math.max(0, (d - 4) / 3) : 1;

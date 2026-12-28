@@ -710,6 +710,25 @@ body.pad #menu :focus, body.pad #sheet :focus { outline: 3px solid var(--amber);
 .racelamps i.on { background: #ff3a2a; box-shadow: 0 0 16px #ff3a2a; }
 .racelamps.go i.on { background: #2cff5a; box-shadow: 0 0 16px #2cff5a; }
 .racelamps b { font: 700 18px/1 var(--display); letter-spacing: .06em; min-width: 3.2ch; text-align: center; color: var(--bone); }
+/* a race has been called: who is set, and the keys to answer (js/together.js). Among the messages while driving, on top of a menu that is open */
+.readycard { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; pointer-events: auto; text-align: left; max-width: 100%; }
+.readycard > b { font: 700 16px/1.15 var(--display); letter-spacing: .03em; color: var(--bone); }
+.readycard ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 3px 12px; font-size: 13px; line-height: 1.3; color: var(--bone); }
+.readycard li { display: flex; gap: 5px; } .readycard li i { font-style: normal; font-weight: 700; color: #c9bda6; } .readycard li.yes i { color: #7fdc8a; } .readycard li.no i { color: #ff9a7d; }
+.readycard .rc-keys { display: flex; flex-wrap: wrap; gap: 6px; } .readycard small { font-size: 12px; color: #c9bda6; }
+.sheet-box > .readycard, .screen > .readycard { margin-bottom: 12px; border-color: var(--amber); }
+.readycard .rc-sum { display: none; margin: 0; font-size: 12px; line-height: 1.25; color: var(--bone); }
+/* where there is little room the card stands alone (no headline, no passing message) and says it in three lines: who calls, how many are set, the keys */
+.hud-msg.asking .banner { display: none; }
+#hud[data-tight] .hud-msg.asking .hint { display: none; }
+#hud[data-tight] .readycard { padding: 4px 7px; gap: 2px; } #hud[data-tight] .readycard :is(ul, small) { display: none; } #hud[data-tight] .readycard .rc-sum { display: block; }
+#hud[data-tight] .readycard :is(b, .rc-sum) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #hud[data-tight] .readycard > b { font-size: 14px; } #hud[data-tight] .readycard .key { min-height: 28px; padding: 2px 8px; font-size: 13px; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .hud-msg.asking .hint, #hud .readycard ul { display: none; } #hud .readycard .rc-sum { display: block; } #hud .readycard { padding: 4px 8px; gap: 2px; } #hud .readycard > b { font-size: 14px; }
+  #hud[data-tight] .readycard { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; align-items: center; } #hud[data-tight] .readycard .rc-keys { grid-column: 2; grid-row: 1 / span 2; flex-wrap: nowrap; }
+  #hud .readycard :is(b, .rc-sum) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #hud .readycard .key { min-height: 30px; padding: 3px 8px; }
+}
+.next-row { align-items: center; } .next-row .sub { margin: 0; }
 .t-bar .rv { position: absolute; top: 50%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; border: 1.5px solid #14110d; z-index: 4; pointer-events: none; }
 .t-bar .rv[hidden], .t-bar .rv-fin[hidden] { display: none; }
 .t-bar .rv-fin { position: absolute; top: -5px; bottom: -5px; width: 4px; margin-left: -2px; z-index: 1; pointer-events: none; background: repeating-linear-gradient(#f2efe6 0 3px, #14110d 3px 6px); border-radius: 1px; }

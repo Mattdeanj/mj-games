@@ -7,6 +7,11 @@
 // Rooms live in memory only: a room is a drive in progress. It closes when the last driver leaves it, and is kept a
 // few minutes when the last driver's connection only dropped (a phone that left the game to text the code to a friend).
 
+// A room has a host: whoever opened it, and the longest there when they leave. The host alone may move the room to another
+// trail ('trail'); everyone keeps their seat, so voice chat stays on through it.
+
+import { randomBytes } from 'crypto';
+
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Json = any;
 export interface RigAuth { userId: number; username: string }
@@ -46,11 +51,18 @@ const GUESSES = [20, 0.2];
 // the encryption). The free host counts traffic by the month (5 GB) and stops the rooms when it is used up, so voice may take
 // about half of that and never the rooms themselves. The count is in memory: a server that has slept starts it again.
 const TALK_OVER = 100, TALK_DAY = 90 * 1024 * 1024, DAY_MS = 24 * 60 * 60 * 1000;
-const EVENTS = new Set(['strap', 'unstrap', 'conquer', 'finish', 'horn', 'drag', 'dragdone', 'race', 'racedone']);      // drag: a start on the strip; dragdone: a racer's time; race: a race called on a trail; racedone: a racer over its line
+// drag: a start on the strip; dragdone: a racer's time; call: a race called, and still open; ready: a driver's answer to it;
+// race: everyone is set, the lights start; racedone: a racer over its line; regroup: everyone set down together
+const EVENTS = new Set(['strap', 'unstrap', 'conquer', 'finish', 'horn', 'drag', 'dragdone', 'call', 'ready', 'race', 'racedone', 'regroup']);
+const TRAIL_ID = /^[tk]\d{1,3}$/;      // the places a room can be on (canHost in the game's js/net.js says the same)
 
 interface Bucket { n: number; t: number }
 interface Driver { id: string; socket: RigSocket; name: string; rig: string; gear: string[]; userId: number | null; lastState: number; lastEvent: number; voice: boolean; muted: boolean; signals: Bucket; talks: Bucket }
-interface Room { code: string; trail: string; drivers: Map<string, Driver>; created: number; updated: number; nextId: number; emptied?: number }
+interface Room { code: string; trail: string; drivers: Map<string, Driver>; created: number; updated: number; nextId: number; emptied?: number;
+  host: string;      // the driver who picks the next trail
+  key: string;       // known to whoever opened the room, so they are the host again after a dropped connection or a change of rig
+  leg: number;       // how many times the room has moved to another trail: a driver who was away sees that they missed one
+}
 
 const rooms = new Map<string, Room>();
 const where = new Map<string, string>();   // socket id -> room code
@@ -98,7 +110,15 @@ function leave(socket: RigSocket, dropped = false): void {
   const me = room.drivers.get(socket.id); room.drivers.delete(socket.id);
   if (!room.drivers.size) { if (dropped) room.emptied = now(); else rooms.delete(code); return; }
   if (me) for (const d of room.drivers.values()) d.socket.emit('rig:left', { id: me.id });
+  if (me && me.id === room.host) setHost(room, [...room.drivers.values()][0]);
 }
+// (a Map keeps the order the seats were taken in, so the first is the longest there)
+function setHost(room: Room, d: Driver): void {
+  if (room.host === d.id) return;
+  room.host = d.id; for (const o of room.drivers.values()) o.socket.emit('rig:host', { id: d.id });
+}
+const newRoom = (code: string, trail: string, p: Json): Room => ({ code, trail, drivers: new Map(), created: now(), updated: now(), nextId: 1, host: '',
+  key: '', leg: Number.isInteger(p.leg) && p.leg > 0 && p.leg < 1e6 ? p.leg : 0 });
 function seat(room: Room, socket: RigSocket, p: Json): Driver {
   const who = socket.data.rig || null;
   const d: Driver = {
@@ -114,14 +134,14 @@ function seat(room: Room, socket: RigSocket, p: Json): Driver {
 export function handleRig(socket: RigSocket, ev: string, p: Json): Json {
   switch (ev) {
     case 'create': {
-      if (!idOk(p.trail, /^[tk]\d{1,3}$/)) return { error: 'Pick a trail first.' };
+      if (!idOk(p.trail, TRAIL_ID)) return { error: 'Pick a trail first.' };
       if (!idOk(p.rig, /^[a-z0-9-]{1,40}$/)) return { error: 'Pick a rig first.' };
       leave(socket); sweep();
       if (rooms.size >= MAX_ROOMS) return { error: 'The server is full right now. Try again in a few minutes.' };
-      const room: Room = { code: newCode(), trail: p.trail, drivers: new Map(), created: now(), updated: now(), nextId: 1 };
+      const room = newRoom(newCode(), p.trail, {}); room.key = randomBytes(8).toString('hex');
       rooms.set(room.code, room);
-      const me = seat(room, socket, p);
-      return { ok: true, code: room.code, trail: room.trail, you: me.id, drivers: [] };
+      const me = seat(room, socket, p); room.host = me.id;
+      return { ok: true, code: room.code, trail: room.trail, leg: room.leg, you: me.id, host: me.id, key: room.key, drivers: [] };
     }
     case 'join': {
       const code = typeof p.code === 'string' ? p.code.toUpperCase().replace(/[^A-Z]/g, '') : '';
@@ -133,22 +153,26 @@ export function handleRig(socket: RigSocket, ev: string, p: Json): Json {
       if (!room) { g.n--; guesses.set(from, g); }
       // A driver coming back after a dropped connection finds the room gone if they were the last one in it, or if the
       // host that held it was restarted (on a serverless host a connection lasts minutes). They open it again as it was.
-      if (!room && p.revive && code.length === 4 && idOk(p.trail, /^[tk]\d{1,3}$/) && idOk(p.rig, /^[a-z0-9-]{1,40}$/)) {
+      if (!room && p.revive && code.length === 4 && idOk(p.trail, TRAIL_ID) && idOk(p.rig, /^[a-z0-9-]{1,40}$/)) {
         if (rooms.size >= MAX_ROOMS) return { error: 'The server is full right now. Try again in a few minutes.' };
-        room = { code, trail: p.trail, drivers: new Map(), created: now(), updated: now(), nextId: 1 };
+        room = newRoom(code, p.trail, p);
         rooms.set(code, room);
       }
       if (!room) return { error: 'No room with that code. Check it with whoever is hosting.' };
       // the trail is known once the code is: a joiner asks first, loads that trail, then takes the seat
       if (p.peek) return { ok: true, code, trail: room.trail, drivers: [...room.drivers.values()].map(publicDriver), full: room.drivers.size >= RIG_MAX_DRIVERS };
       if (!idOk(p.rig, /^[a-z0-9-]{1,40}$/)) return { error: 'Pick a rig first.' };
-      if (where.get(socket.id) === code) leave(socket);
+      // a change of rig: the same driver sits down again. The room stands even if they are alone in it, and they stay its host
+      const old = room.drivers.get(socket.id), hosting = !!old && old.id === room.host;
+      if (old) { room.drivers.delete(socket.id); where.delete(socket.id); for (const d of room.drivers.values()) d.socket.emit('rig:left', { id: old.id }); }
       if (room.drivers.size >= RIG_MAX_DRIVERS) return { error: 'That room is full (' + RIG_MAX_DRIVERS + ' drivers).' };
       leave(socket);
       const others = [...room.drivers.values()];
       const me = seat(room, socket, p);
       for (const d of others) d.socket.emit('rig:joined', publicDriver(me));
-      return { ok: true, code, trail: room.trail, you: me.id, drivers: others.map(publicDriver) };
+      if (!room.key && p.revive && idOk(p.key, /^[0-9a-f]{16}$/)) room.key = p.key;      // (a room opened again by whoever came back first)
+      if (hosting || (room.key && p.key === room.key) || !others.some((d) => d.id === room.host)) setHost(room, me);
+      return { ok: true, code, trail: room.trail, leg: room.leg, you: me.id, host: room.host, drivers: others.map(publicDriver) };
     }
     case 'state': {
       const room = rooms.get(where.get(socket.id) || ''), me = room && room.drivers.get(socket.id);
@@ -172,6 +196,17 @@ export function handleRig(socket: RigSocket, ev: string, p: Json): Json {
       if (Array.isArray(p.n) && p.n.length <= 12 && p.n.every((x: unknown) => typeof x === 'number' && Number.isFinite(x))) out.n = p.n;
       for (const d of room.drivers.values()) if (d !== me && (!out.to || out.to === d.id)) d.socket.emit('rig:event', out);
       return { ok: true };
+    }
+    // the host moves the room to another trail, or to the start of this one again; everyone keeps their seat
+    case 'trail': {
+      const room = rooms.get(where.get(socket.id) || ''), me = room && room.drivers.get(socket.id);
+      if (!room || !me) return { error: 'You are not in a room.' };
+      if (me.id !== room.host) return { error: 'The host of the room picks the next trail.' };
+      if (!idOk(p.trail, TRAIL_ID)) return { error: 'Pick a trail first.' };
+      const t = now(); if (t - me.lastEvent < EVENT_GAP_MS) return { error: 'Too fast.' };
+      me.lastEvent = room.updated = t; room.trail = p.trail; room.leg++;
+      for (const d of room.drivers.values()) if (d !== me) d.socket.emit('rig:trail', { trail: room.trail, leg: room.leg });
+      return { ok: true, trail: room.trail, leg: room.leg };
     }
     // voice chat on, off or muted: the others are told, and the driver hears who else has it on
     case 'voice': {
@@ -220,7 +255,7 @@ export function attachRigRooms(nsp: RigNamespace, opts: RigOptions = {}): void {
     next();
   });
   nsp.on('connection', (socket) => {
-    for (const ev of ['create', 'join', 'event', 'voice', 'leave']) {
+    for (const ev of ['create', 'join', 'event', 'trail', 'voice', 'leave']) {
       socket.on('rig:' + ev, (payload: Json, reply?: (res: Json) => void) => {
         let res: Json;
         try { res = handleRig(socket, ev, payload || {}); } catch (err) { res = { error: err instanceof Error ? err.message : 'Something went wrong.' }; }

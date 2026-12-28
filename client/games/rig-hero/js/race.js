@@ -2,8 +2,9 @@
 // computer's driving in race-driver.js). Everyone lines up at the trailhead, three lights and a green send them off, the
 // stats box and the progress bar show who is where, and the first over the finish line wins.
 //  - Against the computer (the Race tile): one to three rigs, each the vehicle and setup picked for it, all at one level.
-//  - With friends (an online room): the Race key lines everyone in the room up at the trailhead and starts the lights for
-//    all of them. Each browser drives its own rig as ever; this file only agrees the start and the finish and keeps score.
+//  - With friends (an online room, a split screen): the Race key asks everyone (ReadyCheck in together.js). When all have
+//    answered, those who are in are lined up at the trailhead and the lights run at the same moment on every screen; whoever
+//    sits it out drives on. Each browser drives its own rig as ever; this file only agrees the start and the finish and keeps score.
 // You keep every key you have on a plain run (Skip, the progress bar, Retry, Back to trail). A skip ahead means your
 // result is not counted as a win; Back to trail holds you still for a few seconds instead of adding time.
 import * as THREE from "../vendor/three.module.min.js";
@@ -18,6 +19,7 @@ import { fmtTime } from "./hud.js";
 export { raceEnds, LEVELS, RESET_HOLD, SPOT_HOLD };
 const LIGHTS = 3.3, SEEN = 450;      // seconds from the first red light to the green; how far off a rival's rig is still drawn, m
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const num = id => +String(id).replace(/\D/g, "") || 0;      // a driver's id as a number, as a message carries it
 const COLORS = ["#ff7a59", "#5fc8ff", "#c79bff"];
 
 export class Race {
@@ -26,7 +28,7 @@ export class Race {
     this.g = game; this.w = game.world; this.setup = setup; this.cars = []; this.t = -99; this.fin = 0; this.posN = 1; this.count = 0;
     this.state = setup ? "grid" : "idle";      // idle (online, no race called) · grid · lights · run · over (you have finished)
     this.me = { me: true, name: "You", veh: null, done: false, time: 0, get s() { return game.s; } };
-    this.field = [this.me]; this._o = {}; this._checkT = 0; this.rivals = [];
+    this.field = [this.me]; this._o = {}; this.ids = []; this.names = new Set(); this._checkT = 0; this.rivals = [];
     if (setup) this.fin = finishAt(this.w, raceEnd(this.w, setup.end));
   }
   get finish() { return this.state === "idle" ? 0 : this.fin; }
@@ -52,34 +54,46 @@ export class Race {
   grid() {
     const g = this.g, w = this.w; this.me.veh = g.veh; this.me.done = false;
     let mine = 0, n = this.cars.length + 1;
-    if (g.net) { const ids = [g.net.you, ...g.remotes.keys()].sort(); mine = Math.max(0, ids.indexOf(g.net.you)); n = ids.length; }
+    if (g.net) { mine = Math.max(0, this.ids.indexOf(num(g.net.you))); n = this.ids.length; }
     const at = gridSlot(mine, n, w.startS), s = standOn(w, g.veh, at.s, at.lat); w.pathAt(s, this._o);
     g.pi = w.nearestOnPath(g.veh.p[0], g.veh.p[2]); g.s = w.ns; g.camYaw = g.veh.heading(); g.veh.events.length = 0; g.veh.damage = 0;
     this.cars.forEach((r, k) => { const q = gridSlot(k + 1, n, w.startS); r.stand(q.s, q.lat); r.done = false; r.hold = 0; r.resets = r.spotted = 0; r.best = r.s; r.bestT = -1; });
     this._gate();
   }
   // The lights. Offline: as the run starts. Online: when someone presses Race (theirs and everyone else's, by the event).
-  begin() { this.state = "lights"; this.t = -LIGHTS - 1.2; this.count = -1; this.posN = 1; if (this.lamps) this._lamps(-1); this._standings(); }
+  // late: seconds since the call went out from the one who made it, so the green comes at the same moment everywhere.
+  begin(late = 0) { this.state = "lights"; this.t = -LIGHTS - 1.2 + late; this.zero = this.g.net ? performance.now() - this.t * 1000 : 0; this.count = -1; this.posN = 1; if (this.lamps) this._lamps(-1); this._standings(); }
   // An online room: line everyone up and start. `fin`: where it ends, metres along; sent with the call so every screen agrees.
-  launch(fin, who) {
-    const g = this.g; if (g.done || g.busy > 0 || this.on) return false;
+  // ids: who is in it, as numbers (num). A race again after the last one starts from here too, whatever menu is open.
+  launch(fin, who, ids, late) {
+    const g = this.g; if (this.on) return false; g.app.clearDrive(); g.busy = 0; g._then = null; g.done = false; g.result = null; this.ids = ids; this.order = null;
+    this.names = new Set([...g.remotes.values()].filter(r => r && ids.includes(num(r.id))).map(r => r.name));      // (a racer whose connection drops comes back under a new id)
     this.fin = finishAt(this.w, Math.max((this.w.startS || 0) + 200, fin)); this.done = new Map(); this.rivals = [];
     if (g.convoy && g.convoy.strap) g.convoy.unstrap(true); g.veh.winch = null;
     g.clock = 0; g.penalty = 0; g.resets = 0; g.skipped = false; g.obNext = 0; g.obState = []; g.obTold = -1; g.obHelp = false; g.checkS = 0; g.splits = null; g.secNext = 0;
-    this.state = "grid"; g._spawn(0); this.begin(); g._camera(1, true); g.hud.sync(); this._marks();
-    g.hud.flash(who ? who + " called a race" : "Race", "To the " + (this.fin >= (this.w.finishS || this.w.length) - 9 ? "end of the trail" : "finish gate, " + ((this.fin - (this.w.startS || 0)) / 1609.34).toFixed(1) + " miles") + ". Go on the green.");
+    this.state = "grid"; if (g.veh.man) { g.veh.man = null; if (g.gadgets) g.gadgets.set("fly", false); } g._spawn(0); this.begin(late); g._camera(1, true); g.hud.sync(); this._marks();
+    g.hud.flash(who ? who + " called a race" : "Race", "To the " + this._goal(this.fin) + ". Go on the green.");
     return true;
   }
   press() {
-    const g = this.g; if (!g.net || this.on || g.done) return;
-    let n = 0; for (const r of g.remotes.values()) if (r && r.seen) n++;
-    if (!n) { g.hud.say("Nobody else is in the room yet. Give a friend the code " + g.net.code + "."); return; }
-    const fin = raceEnd(this.w, (g.app.save.race && g.app.save.race.end) || "short");
-    if (this.launch(fin)) g.net.event("race", { n: [Math.round(fin)] });
+    const g = this.g; if (!g.net || this.on || !g.check) return;
+    g.check.press(Math.round(raceEnd(this.w, (g.app.save.race && g.app.save.race.end) || "short")));
   }
+  what(fin) { return "a race to the " + this._goal(finishAt(this.w, fin)); }
+  _goal(fin) { return fin >= (this.w.finishS || this.w.length) - 9 ? "end of the trail" : "finish gate, " + ((fin - (this.w.startS || 0)) / 1609.34).toFixed(1) + " miles"; }
+  // Everyone is set (the caller's screen decides that).
+  go(fin, ids) { const net = this.g.net; net.event("race", { n: [fin, Math.round(Math.min(1, net.lag) * 1000), Math.round(performance.now()), ...ids] }); this.launch(fin, "", ids, 0); }
+  _racing(r) { return this.ids.includes(num(r.id)) || this.names.has(r.name); }
   // From the room: someone called a race, or finished one.
   event(e, r) {
-    if (e.kind === "race" && e.n) { this.launch(e.n[0], r.name); return true; }
+    if (e.kind === "race" && e.n) {
+      const g = this.g, ids = e.n.slice(3); if (g.check) g.check.close();
+      if (!ids.includes(num(g.net.you))) { g.hud.say(r.name + "'s race is on without you. Drive on."); return true; }
+      // How long ago it was sent: their clock then, against their clock now. Their position reports say how far it runs ahead of
+      // ours, less the trip (remote.js, `lead`), and the trip is what both links measured. So a screen busy drawing is not late.
+      const ago = r.near ? 0 : performance.now() / 1000 + (r.lead || 0) + e.n[1] / 1000 + g.net.lag - e.n[2] / 1000;
+      this.launch(e.n[0], r.name, ids, Math.max(0, Math.min(3, ago))); return true;
+    }
     if (e.kind === "racedone" && e.n) { if (this.done) this.done.set(r.id, { time: e.n[0] / 1000, skipped: !!e.n[1] }); if (this.state !== "idle") this.g.hud.say(r.name + " is over the line in " + fmtTime(e.n[0] / 1000) + (e.n[1] ? " (skipped ahead)." : "."), 4); return true; }
     return false;
   }
@@ -117,7 +131,8 @@ export class Race {
       // the lights wait for the ground under every rig on the grid, so none is left standing when they go out
       let ready = true; for (const r of this.cars) { if (!w.groundIn(r.veh.p[0], r.veh.p[2], 18)) ready = false; w.want(r.s, 320, 90); }
       if (!ready && this.setup && this.t < -LIGHTS + 0.2) return;
-      this.t += dt; const k = this.t >= 0 ? 3 : this.t > -LIGHTS ? Math.min(2, Math.floor((this.t + LIGHTS) / (LIGHTS / 3))) : -1;
+      this.t += dt; if (this.zero) this.t = Math.max(this.t, (performance.now() - this.zero) / 1000);      // (with friends: by the clock, so a screen that stutters is not late to the green)
+      const k = this.t >= 0 ? 3 : this.t > -LIGHTS ? Math.min(2, Math.floor((this.t + LIGHTS) / (LIGHTS / 3))) : -1;
       if (k !== this.count) { this.count = k; this._lamps(k); if (k >= 0) k === 3 ? g.sound.clunk() : g.sound.click(); }
       if (this.t >= 0) { this.state = "run"; g.started = true; g.clock = this.t; g.hud.flash("Go!", this.setup ? LEVELS[this.setup.level].name + " · " + this.cars.length + (this.cars.length > 1 ? " rivals" : " rival") : "First to the finish"); }
       return;
@@ -136,7 +151,7 @@ export class Race {
   // Who is where. In a room the others are the room's drivers, as they report themselves.
   _standings() {
     const g = this.g; let all = this.field;
-    if (g.net) { all = [this.me]; for (const r of g.remotes.values()) if (r && r.seen) { const d = this.done && this.done.get(r.id); all.push({ name: r.name, s: r.s, done: !!d, time: d ? d.time : 0, veh: r.veh, color: COLORS[(all.length - 1) % 3] }); } this.rivals = all.slice(1); }
+    if (g.net) { all = [this.me]; for (const r of g.remotes.values()) if (r && r.seen && this._racing(r)) { const d = this.done && this.done.get(r.id); all.push({ name: r.name, s: r.s, done: !!d, time: d ? d.time : 0, veh: r.veh, color: COLORS[(all.length - 1) % 3] }); } this.rivals = all.slice(1); }
     const o = this.order = order(all); this.posN = o.indexOf(this.me) + 1; this.of = o.length;
     this._marks();
   }
@@ -165,7 +180,7 @@ export class Race {
     hud.msg.prepend(box);
     if (this.setup) { if (hud.act.swap) hud.act.swap.hidden = true; hud.root.classList.add("is-race"); }      // a new rig would be a new race
     else {
-      const b = this.key = el("button", "key"); b.type = "button"; b.append(el("span", null, "Race")); b.title = "Line everyone in the room up at the trailhead and race to the finish"; b.onclick = () => this.press();
+      const b = this.key = el("button", "key"); b.type = "button"; b.append(el("span", null, "Race")); b.title = g.net.local ? "Ask the other driver for a race. When you are both set, you line up at the trailhead and the lights start" : "Ask everyone for a race. When all are set, you line up at the trailhead and the lights start"; b.onclick = () => this.press();
       hud.acts.insertBefore(b, hud.actsFold); hud.act.race = b;
     }
     this._marks();
@@ -182,8 +197,9 @@ export class Race {
     this.marks = this.marks || [];
     list.forEach((r, k) => { let m = this.marks[k]; if (!m) { m = this.marks[k] = el("b", "rv"); hud.bar.append(m); } m.hidden = false; m.style.background = r.color || COLORS[k % 3]; m.title = r.name; m.style.left = Math.max(0, Math.min(100, r.s / L * 100)).toFixed(2) + "%"; });
     for (let k = list.length; k < this.marks.length; k++) this.marks[k].hidden = true;
-    if (this.key) this.key.hidden = this.on;
+    this.keyShow();
   }
+  keyShow() { if (this.key) this.key.hidden = this.on || !!(this.g.check && this.g.check.open); }
   // the finish gate: two posts and a chequered banner over the trail
   _gate() {
     const g = this.g, w = this.w, o = this._o; if (this.gate) { g.scene.remove(this.gate); this.gate.traverse(q => { if (q.geometry) q.geometry.dispose(); }); }

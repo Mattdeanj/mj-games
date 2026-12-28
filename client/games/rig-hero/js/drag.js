@@ -116,9 +116,16 @@ export class Drag {
   // Someone came or went: with more than two in the room everyone's lane moves over, so whoever is waiting on the line lines up again.
   crowd() { if (this.state === "staged" && this.nose(this.g.veh) < ROLL) this.g._spawn(0); }
   press() {
-    if (this.state === "staged") { const pre = 1.1 + Math.random() * 1.3; if (this.g.net) this.g.net.event("drag", { n: [this.i, Math.round(pre * 1000)] }); this.start(this.i, pre); }
+    const g = this.g; if (g.check && g.check.open) return g.check.press();
+    if (this.state === "staged") { if (g.check && [...g.remotes.values()].some(r => r && r.seen)) g.check.press(this.i); else this.start(this.i, 1.1 + Math.random() * 1.3); }
     else { this.g._spawn(0); this.held = 0.8; this.g.hud.say("Lined up. Press Start when you are ready.", 3); }
   }
+
+  // With other drivers here Start asks them first (ReadyCheck in together.js); when all are set the lights run for those who are in.
+  what(i) { return "a run: " + DRAG_DISTS[Math.max(0, Math.min(2, i | 0))][0]; }
+  begin(i, ids) { const pre = 1.1 + Math.random() * 1.3; this.ids = ids; this._tell(i, pre, 0); this.g.app.clearDrive(); this.start(i, pre); }
+  _tell(i, pre, again) { this.g.net.event("drag", { n: [i, Math.round(pre * 1000), again, ...(this.ids || [])] }); }
+  _without(e, r) { const ids = e.n.slice(3), me = +String(this.g.net.you).replace(/\D/g, ""); if (this.g.check) this.g.check.close(); if (ids.length && !ids.includes(me)) { this.g.hud.say(r.name + "'s run is on without you.", 3); return true; } this.ids = ids; return false; }
 
   // ------------------------------------------------------------ a run
   // Put the rigs on the line, each nose just behind it.
@@ -169,7 +176,7 @@ export class Drag {
       // a jumped start: everyone is put back on the line and the lights run again, online too (the owner: "the race only
       // happens when no one jumps"). Gas alone cannot be held through the tree; brake and gas together hold the rig on
       // the line with launch control armed (or in a burnout).
-      if (this.me.again != null && this.t >= this.me.again) { const pre = 1.1 + Math.random() * 1.3; if (g.net) g.net.event("drag", { n: [this.i, Math.round(pre * 1000), 1] }); this.again(pre); return; }
+      if (this.me.again != null && this.t >= this.me.again) { const pre = 1.1 + Math.random() * 1.3; if (g.net) this._tell(this.i, pre, 1); this.again(pre); return; }
       this._lights(this.t > 2.5 && !this.me.foul ? -1 : lamp);
       const c = this.cpu; if (c && g.convoy && c.et == null && this._clock(c, g.convoy.veh, this.nose(g.convoy.veh), dt)) this._slip();
       if (this.t > 90 || ((this.me.et != null || this.me.foul) && (!c || c.et != null) && this.t > 3)) { this.state = "done"; this._lights(-1); this._keys(); }
@@ -195,8 +202,9 @@ export class Drag {
   }
   // Another driver's time came in, or they started the tree.
   event(e, r) {
+    if (e.kind === "drag" && e.n && this._without(e, r)) return true;
     if (e.kind === "drag" && e.n && e.n[2]) { this.i = Math.max(0, Math.min(2, e.n[0] | 0)); this.again(Math.max(0.5, Math.min(4, e.n[1] / 1000))); this.g.hud.flash("Red light", r.name + " jumped the start. Back to the line: the lights run again."); return true; }
-    if (e.kind === "drag" && e.n) { this.start(Math.max(0, Math.min(2, e.n[0] | 0)), Math.max(0.5, Math.min(4, e.n[1] / 1000))); this.g.hud.say(r.name + " started the lights.", 3); return true; }
+    if (e.kind === "drag" && e.n) { this.g.app.clearDrive(); this.start(Math.max(0, Math.min(2, e.n[0] | 0)), Math.max(0.5, Math.min(4, e.n[1] / 1000))); this.g.hud.say(r.name + " started the lights.", 3); return true; }
     if (e.kind === "dragdone" && e.n) { this.others.set(r.id, { name: r.name, rt: e.n[1] / 1000, et: e.n[2] / 1000, mph: e.n[3] / 10, foul: !!e.n[4] }); this._slip(); return true; }
     return false;
   }

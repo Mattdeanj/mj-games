@@ -12,6 +12,9 @@ const TIMEOUT = 8000, WAKE = 90000, SLOW = 4000;
 const FULL_AGAIN = 5000, FULL_TRIES = 14;      // coming back to a full room: how often, and how many times, to ask again
 // where a driver stands among everyone in the room, 0 to 3, the same on every screen: the order the seats were taken
 export function slotOf(you, ids) { const n = x => +String(x).replace(/\D/g, "") || 0; return ids.filter(i => i !== you && n(i) < n(you)).length; }
+// the places a room can be on, by trail id: the trails, tracks and cities (server/rigRooms.ts, TRAIL_ID, says the same)
+export const canHost = id => /^[tk]\d/.test(id);
+const GAP = 180;      // the server turns away a driver's messages that come closer together than 150 ms: they wait their turn here
 const away = base => { try { return new URL(base).origin !== location.origin; } catch (e) { return false; } };
 // wake a sleeping room server ahead of the first Host or Join (asked as the "Drive with friends" sheet opens)
 export function wake(base) { if (base && away(base)) fetch(new URL(base).origin + "/healthz", { mode: "no-cors", cache: "no-store" }).catch(() => {}); }
@@ -33,6 +36,9 @@ export class Net {
   constructor(base) {
     this.drivers = []; this.base = base; this.sock = null; this.code = ""; this.you = ""; this.info = null; this.up = false;
     this.onJoined = this.onLeft = this.onState = this.onEvent = this.onLink = this.onRoster = null;
+    // the host picks the next trail and everyone goes there in the seat they have. onTrail: the room has moved (leg counts the moves)
+    this.trail = ""; this.leg = 0; this.host = this.key = ""; this.onTrail = this.onHost = null;
+    this._q = []; this.lag = 0;      // messages waiting their turn; seconds a message takes to the server, measured on their answers
     // voice chat (voice.js) listens here, apart from the game: it goes on while a trail loads and in the pause menu
     this.onVoice = this.onSignal = this.onTalk = this.onTalkFull = this.onGone = this.onSeated = this.onClosed = null;
   }
@@ -43,8 +49,9 @@ export class Net {
     // path to the function, so nothing may be added after it. A bare host is the Node server, at /socket.io.
     const u = new URL(this.base), sub = u.pathname.replace(/\/+$/, "");
     const sock = this.sock = io(u.origin + "/rig", { path: sub || "/socket.io", addTrailingSlash: !sub, auth: cb => cb({ token: token() }), transports: ["websocket"] });
-    sock.on("rig:joined", d => this.onJoined && this.onJoined(d));
-    sock.on("rig:left", d => { if (this.onLeft) this.onLeft(d.id); if (this.onGone) this.onGone(d.id); });
+    sock.on("rig:joined", d => { this.drivers = this.drivers.filter(x => x.id !== d.id).concat(d); if (this.onJoined) this.onJoined(d); });
+    sock.on("rig:trail", r => this._moved(r)); sock.on("rig:host", d => { this.host = d.id; if (this.onHost) this.onHost(); });
+    sock.on("rig:left", d => { this.drivers = this.drivers.filter(x => x.id !== d.id); if (this.onLeft) this.onLeft(d.id); if (this.onGone) this.onGone(d.id); });
     sock.on("rig:state", (id, a) => this.onState && this.onState(id, a));
     sock.on("rig:event", e => this.onEvent && this.onEvent(e));
     sock.on("rig:voice", d => this.onVoice && this.onVoice(d));
@@ -56,10 +63,10 @@ export class Net {
     sock.on("connect", () => {
       const again = this.code && !this.up; if (!again) { this.up = true; return; }
       // (a full room is usually full of this driver's own old seat, until the server notices that connection has gone)
-      const ask = left => { if (this.sock !== sock || !sock.connected || this.up) return; this._ask("join", Object.assign({ code: this.code, revive: true, trail: this.trail }, this.info)).then(r => {
+      const ask = left => { if (this.sock !== sock || !sock.connected || this.up) return; this._ask("join", Object.assign({ code: this.code, revive: true, trail: this.trail, leg: this.leg, key: this.key }, this.info)).then(r => {
         if (this.sock !== sock) return;
         if (r.error) { if (!sock.connected) return; if (left > 0 && /full/.test(r.error)) { setTimeout(ask, FULL_AGAIN, left - 1); return; } this.code = ""; if (this.onClosed) this.onClosed(); if (this.onLink) this.onLink(false, r.error); return; }      // (the room is lost for good: the microphone closes with it)
-        this.up = true; this.you = r.you; this.drivers = r.drivers; if (this.onRoster) this.onRoster(r.drivers); if (this.onLink) this.onLink(true); if (this.onSeated) this.onSeated();
+        this.up = true; this.you = r.you; this.host = r.host; this.drivers = r.drivers; if (this.onRoster) this.onRoster(r.drivers); if (this.onLink) this.onLink(true); if (this.onSeated) this.onSeated(); if (this.onHost) this.onHost(); this._moved(r);      // (the room may have gone to another trail meanwhile)
       }); };
       ask(FULL_TRIES);
     });
@@ -81,16 +88,27 @@ export class Net {
     });
   }
   async _seat(ev, p, info) {
-    const r = await this._ask(ev, Object.assign({}, p, info)); if (r.error) throw new Error(r.error);
-    this.code = r.code; this.you = r.you; this.info = info; this.trail = r.trail; this.drivers = r.drivers; if (this.onSeated) this.onSeated(); return r;
+    const r = await this._ask(ev, Object.assign({ leg: this.leg, key: this.key }, p, info)); if (r.error) throw new Error(r.error);
+    this.code = r.code; this.you = r.you; this.info = info; this.trail = r.trail; this.leg = r.leg || 0; this.host = r.host || ""; if (r.key) this.key = r.key; this.drivers = r.drivers; if (this.onSeated) this.onSeated(); if (this.onHost) this.onHost(); return r;
   }
+  get isHost() { return !!this.host && this.host === this.you; }
+  get hostName() { const d = this.drivers.find(x => x.id === this.host); return d ? d.name : ""; }
+  // The host's pick: everyone in the room goes to this trail. Throws the reason when it does not work.
+  async move(trail) { let r; for (let k = 0; k < 4; k++) { r = await this._ask("trail", { trail }); if (!/fast/.test(r.error || "")) break; await new Promise(f => setTimeout(f, GAP)); } if (r.error) throw new Error(r.error); this._moved(r); }
+  _moved(r) { const leg = r.leg || 0; if (!r.trail || (leg === this.leg && r.trail === this.trail)) return; this.leg = leg; this.trail = r.trail; if (this.onTrail) this.onTrail(r.trail, leg); }
   get slot() { return slotOf(this.you, this.drivers.map(d => d.id)); }
   // info: { name, rig, gear }
   create(trail, info) { return this._seat("create", { trail }, info); }
   join(code, info) { return this._seat("join", { code }, info); }
   async peek(code) { const r = await this._ask("join", { code, peek: true }); if (r.error) throw new Error(r.error); return r; }
   state(a) { if (this.up && this.code) this.sock.volatile.emit("rig:state", a); }
-  event(kind, more) { if (this.up && this.code) this.sock.emit("rig:event", Object.assign({ kind }, more)); }
+  event(kind, more) { if (!this.up || !this.code) return; this._q.push(Object.assign({ kind }, more)); if (!this._sending) this._send(); }
+  // One message at a time, each when the one before has been answered: two in a row (over the line, and the trail finished) both arrive.
+  _send() {
+    const m = this._q[0], sock = this.sock, t0 = performance.now(); this._sending = !!m && !!sock && this.up; if (!this._sending) { this._q = []; return; }
+    let over = false; const next = again => { if (over) return; over = true; clearTimeout(t); if (!again) this._q.shift(); setTimeout(() => this._send(), Math.max(0, GAP - (performance.now() - t0))); }, t = setTimeout(next, 1500);
+    sock.emit("rig:event", m, r => { if (over) return; const ms = performance.now() - t0; this.lag = this.lag ? this.lag * 0.7 + ms / 2000 * 0.3 : ms / 2000; next(r && /fast/.test(r.error || "")); });
+  }
   // voice chat: on, off or muted (answers who else has it on) · an introduction for one driver · sound for some of them
   voice(on, muted) { return this._ask("voice", { on, muted }); }
   signal(to, d) { if (this.up && this.code) this.sock.emit("rig:signal", { to, d }); }
