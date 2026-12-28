@@ -70,7 +70,7 @@ export function advise(v, c) {
   if (v.tc === "2H" && kit.ranges.indexOf("4H") >= 0) return say("4H", "Rear wheels only won't do it. Shift to 4H%.", "2");
   if (W.filter(w => w.clog > 0.7).length >= 2 && !spinning && c.tried("burst") < 2) return say("burst", "Mud has packed the tread. A burst of wheelspin throws it clear.");
   if (soft && (spinning || sunk) && want && v.mode !== want.id && kit.modes) return say("mode-" + want.id, "Digging in. Pick terrain mode " + want.name + "% to hold the wheelspin.", "M");
-  if (soft && v.pressure < 2) return say("air", "Soft ground. Air the tyres down% so they float instead of digging.", "T");
+  if (soft && v.pressure < 2 && !v.tracks) return say("air", "Soft ground. Air the tyres down% so they float instead of digging.", "T");
   if (sunk && c.has("traction-boards") && !c.boards && c.tried("boards") < 1) return say("boards", "Dug in. Ease off and lay the traction boards%.", "V");
   if (sunk && c.has("shovel") && c.tried("dig") < 1) return say("dig", "Dug in. Dig the tyres out%.", "H");
   if (!c.tried("half") && soft && spinning && !(want && v.mode === want.id && kit.tcs) && Math.abs(c.drive) > 0.6) return say("half", "Digging in. Back up a little and come again on half throttle.");
@@ -78,7 +78,7 @@ export function advise(v, c) {
   if ((lifted || spinning) && !v.rearLock && kit.rl) return say("rear", "A wheel is spinning free. Lock the rear axle%.", "R");
   if ((lifted || spinning) && !v.frontLock && v.canLock(true)) return say("front", "Still spinning. Lock the front axle too%.", "F");
   if (lifted && !v.sway && kit.sway && v.tc !== "2H") return say("sway", "Disconnect the sway bar% so the front axle can reach the ground.", "B");
-  if (v.pressure < 2) return say("air", "Air the tyres down% for more grip.", "T");
+  if (v.pressure < 2 && !v.tracks) return say("air", "Air the tyres down% for more grip.", "T");
   if (c.has("winch") && !v.winch && c.stuckT > 3) return say("winch", "Out of grip. Run the winch%.", "X");
   if (sunk && c.tried("line") > c.tried("boards") && c.has("traction-boards") && !c.boards) return say("boards", "Dug in. Ease off and lay the traction boards%.", "V");
   if (c.stuckT > 5) return say("line", "Try another line: back up and take it a little to one side.");

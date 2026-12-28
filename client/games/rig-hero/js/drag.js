@@ -100,7 +100,7 @@ export class Drag {
     // the strip has no trail to follow: its own keys take the progress box's place, and the convoy keys and the orange line go
     root.classList.add("is-drag"); const act = this.g.hud.act || {}; for (const k of ["convoy", "jump", "strap"]) if (act[k]) act[k].classList.add("no-drag");
     if (this.g.markers) this.g.markers.hide();
-    this.g.hud.say("Pick a distance and press Start. Leave on the green light.", 7);
+    this.g.hud.tip("Pick a distance and press Start. Leave on the green light.", 7);
   }
   _keys() {
     if (!this.bar) return;
@@ -180,7 +180,7 @@ export class Drag {
       if (this.t >= 0 && this.state === "tree") { this.state = "run"; g.sound.click && g.sound.click(); }
       const a = this.nose(v);
       if (this.me.et == null && this._clock(this.me, v, a, dt)) this._mine();
-      if (this.me.foul && !this.me.told) { this.me.told = true; this._keys(); g.hud.flash("Red light", "You left " + secs(-this.me.rt) + " early. Back to the line: the lights run again."); this.me.again = this.t + 1.4; }
+      if (this.me.foul && !this.me.told) { this.me.told = true; this._keys(); g.hud.call("Red light", "You left " + secs(-this.me.rt) + " early. Back to the line: the lights run again."); this.me.again = this.t + 1.4; }
       // a jumped start: everyone is put back on the line and the lights run again, online too (the owner: "the race only
       // happens when no one jumps"). Gas alone cannot be held through the tree; brake and gas together hold the rig on
       // the line with launch control armed (or in a burnout).
@@ -211,7 +211,7 @@ export class Drag {
   // Another driver's time came in, or they started the tree.
   event(e, r) {
     if (e.kind === "drag" && e.n && this._without(e, r)) return true;
-    if (e.kind === "drag" && e.n && e.n[2]) { this.i = Math.max(0, Math.min(2, e.n[0] | 0)); this.again(Math.max(0.5, Math.min(4, e.n[1] / 1000))); this.g.hud.flash("Red light", r.name + " jumped the start. Back to the line: the lights run again."); return true; }
+    if (e.kind === "drag" && e.n && e.n[2]) { this.i = Math.max(0, Math.min(2, e.n[0] | 0)); this.again(Math.max(0.5, Math.min(4, e.n[1] / 1000))); this.g.hud.call("Red light", r.name + " jumped the start. Back to the line: the lights run again."); return true; }
     if (e.kind === "drag" && e.n) { this.g.app.clearDrive(); this.start(Math.max(0, Math.min(2, e.n[0] | 0)), Math.max(0.5, Math.min(4, e.n[1] / 1000))); this.g.hud.say(r.name + " started the lights.", 3); return true; }
     if (e.kind === "dragdone" && e.n) { this.others.set(r.id, { name: r.name, rt: e.n[1] / 1000, et: e.n[2] / 1000, mph: e.n[3] / 10, foul: !!e.n[4] }); this._slip(); return true; }
     return false;

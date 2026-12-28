@@ -16,6 +16,7 @@ import { Alive } from "../js/alive.js";
 import { Wrecker } from "../js/wrecker.js";
 import * as wreckerFace from "../js/wrecker-face.js";
 import { buildRig } from "../js/rig-model.js";
+import { muzzle } from "../js/cannon.js";
 
 const close = (x, y, tolerance = 0.0001) => assert.ok(Math.abs(x - y) < tolerance, x + " vs " + y);
 const equipped = [
@@ -32,7 +33,7 @@ const equipped = [
   "shovel",
   "roll-cage",
 ];
-assert.equal(RIGS.length, 34);
+assert.equal(RIGS.length, 35);
 for (const rig of RIGS) {
   const bytes = await fs.readFile(new URL("../models/" + rig.id + ".glb", import.meta.url));
   const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
@@ -48,6 +49,18 @@ for (const rig of RIGS) {
       assert.ok(Number.isFinite(m.geometry.boundingSphere.radius));
     });
     for (const f of ["Paint", "Glass", "Tail", "Daylight", "Rubber", "Rim"]) assert.ok(finish.has(f), rig.id + " " + f);
+    if (rig.tracks) {      // the tank: no wheels to bind, its own parts and its own builder (js/tank-model.js)
+      for (const name of ["Body", "Turret", "Gun", "Barrel", "Roller", "Idler", "Sprocket", "Link"]) assert.ok(scene.getObjectByName(name), rig.id + " " + name);
+      const b = new T.Box3().setFromObject(scene.getObjectByName("Body")); close(b.max.z - b.min.z, rig.wb + rig.fo + rig.ro, 0.45); close(b.max.x - b.min.x, rig.w, 0.12);
+      let total = 0; scene.traverse((o) => { if (o.isMesh) total += o.geometry.index.count / 3; }); assert.ok(total < 60000 && bytes.length < 600000, "tank budget " + total);
+      const veh = new Vehicle(rig, gear), model = buildRig(rig, veh, gear, scene); veh.p[1] = veh.cgH; veh.gun.yaw = 0.5; veh.gun.el = 0.1; veh.tracks.run[0] = 1.3; model.sync({}); model.root.updateMatrixWorld(true);
+      const links = []; model.root.traverse((o) => { if (o.isInstancedMesh && o.name === "Link") links.push(o); }); const m = new T.Matrix4(), p = new T.Vector3(); let low = 9, high = -9;
+      for (let i = 0; i < links[0].count; i++) { links[0].getMatrixAt(i, m); p.setFromMatrixPosition(m); low = Math.min(low, p.y + veh.cgH); high = Math.max(high, p.y + veh.cgH); assert.ok(Number.isFinite(p.x + p.y + p.z)); }
+      assert.ok(low > 0.03 && low < 0.06 && high < 1.25, "the links lie on the ground and under the skirts " + low + " " + high);
+      // the shell leaves from where the barrel is drawn
+      const o = muzzle(veh), end = model.gun.localToWorld(new T.Vector3(0, 0, -4.79)); for (let i = 0; i < 3; i++) close(o[i], end.getComponent(i), 0.002);
+      model.dispose(); continue;
+    }
     if (["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx", "mercedes-g-class"].includes(rig.id)) {
       for (const surface of ["Leather", "Optic", ["suzuki-jimny", "lexus-gx", "mercedes-g-class"].includes(rig.id) ? "Satin" : "Bronze", "Privacy", "Amber"])
         assert.ok(finish.has(surface));
@@ -61,7 +74,14 @@ for (const rig of RIGS) {
       });
       assert.ok(total > 80000 && total < 200000, rig.id + " triangle budget " + total);
     }
-    if (rig.type !== "cyber") assert.ok(finish.get("Paint").clearcoat > 0.5);
+    if (rig.type !== "cyber" && rig.type !== "delorean") assert.ok(finish.get("Paint").clearcoat > 0.5);      // those two are bare steel
+    if (rig.id === "delorean") {
+      let count = 0; scene.traverse(o => { if (o.isMesh) count += o.geometry.index.count / 3; });
+      assert.ok(count <= 125000 && bytes.length <= 1200000, "DeLorean mobile budget " + count);
+      const steel = finish.get("Paint"); assert.ok(steel.normalMap && steel.roughnessMap && steel.metalness === 1, "the steel's grain");
+      scene.getObjectByName("Body").traverse(o => { if (o.material === steel) assert.ok(o.geometry.attributes.uv, "grain needs uv"); });
+      assert.ok(finish.has("Coil"), "the flux bands js/gadgets.js lights");
+    }
     const axes = ["FL", "FR", "RL", "RR"].map((name) => scene.getObjectByName(name));
     if (rig.id === "toyota-supra-mk4") {
       let count = 0;
@@ -572,6 +592,7 @@ for (const rig of RIGS.filter((r) => ["jeep-wrangler-jl", "ford-bronco", "suzuki
 // Every tyre shows a sidewall, front and rear, outside and in: a look straight at it from the side, part way between rim
 // and tread, meets rubber near the outside and not the far wall through an inside-out carcass (the Tumbler's rears once).
 for (const rig of RIGS) {
+  if (rig.tracks) continue;
   const bytes = await fs.readFile(new URL("../models/" + rig.id + ".glb", import.meta.url));
   const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), "");
   scene.updateMatrixWorld(true);

@@ -6,10 +6,11 @@ import { GLTFLoader } from "../vendor/GLTFLoader.js";
 import { MUD, SAND, DIRT, GRAVEL } from "./surfaces.js";
 import { gearLooks } from "./gear-looks.js";
 import { tyreSquash } from "./tyre-squash.js";
+import { buildTank } from "./tank-model.js";
 
 const detailedIds = new Set(["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx", "mercedes-g-class"]);
 // Rigs rebuilt on tools/rig-hero/detail.mjs: compressed like the five above and lit by the same studio probe.
-const kitIds = new Set(["cybertruck", "ineos-grenadier", "aston-db5", "tesla-roadster", "grave-digger", "delorean", "unimog", "dune-buggy", "audi-quattro-s1", "lancia-delta-s4", "red-bull-rb1", "porsche-gt3-rs", "corvette-zr1x", "willys-mb", "toyota-fj40", "chevy-k5", "defender-classic", "toyota-older", "humvee", "toyota-trd-pro", "defender-new", "rivian-r1t", "gmc-hummer-ev", "ford-ranger-raptor", "ford-f150-raptor-r", "cherry-bomb", "toyota-supra-mk4", "hitch"]);
+const kitIds = new Set(["m1-abrams", "cybertruck", "ineos-grenadier", "aston-db5", "tesla-roadster", "grave-digger", "delorean", "unimog", "dune-buggy", "audi-quattro-s1", "lancia-delta-s4", "red-bull-rb1", "porsche-gt3-rs", "corvette-zr1x", "willys-mb", "toyota-fj40", "chevy-k5", "defender-classic", "toyota-older", "humvee", "toyota-trd-pro", "defender-new", "rivian-r1t", "gmc-hummer-ev", "ford-ranger-raptor", "ford-f150-raptor-r", "cherry-bomb", "toyota-supra-mk4", "hitch"]);
 
 // A model's file is kept after its first download (the last few rigs; the studio probe for good), and the menu asks for
 // the chosen rig's ahead of time (`warmRig`), so picking a trail does not wait for 1 to 3 MB that never change.
@@ -53,7 +54,8 @@ export async function loadRig(rig) {
       if (!mesh.isMesh) return;
       const mat = mesh.material;
       mat.envMap = probe;
-      mat.envMapIntensity = mat.name === "Paint" ? 1.44 : 0.98;
+      mat.envMapIntensity = rig.tracks ? 0.7 : mat.name === "Paint" ? 1.44 : 0.98;
+      if (mat.name === "Paint" && rig.id.startsWith("defender-")) mat.envMapIntensity = 0.85;      // solid colours on big flat panels: more than this bleaches them
       if (rig.id === "ford-ranger-raptor") {
         if (mat.name === "Paint") mat.envMapIntensity = 0.23;
         if (mat.name === "Rubber") mat.envMapIntensity = 0.69;
@@ -73,8 +75,9 @@ async function loadProbe(id) {
   const { RGBELoader } = await import("../vendor/RGBELoader.js");
   const image = new RGBELoader().parse(await file(new URL("../models/gamrig.hdr", import.meta.url)));
   // A few solar texels in gamrig reach 57,000. Limit those before PMREM
-  // spreads them across the Ranger's hood. Each parse owns its pixels.
-  if (id === "ford-ranger-raptor" && image.type === THREE.HalfFloatType) {
+  // spreads them across a hood or a flat roof: a black Bronco's went white
+  // heading east-southeast. Each parse owns its pixels.
+  if (image.type === THREE.HalfFloatType) {
     const ceiling = THREE.DataUtils.toHalfFloat(32), pixels = image.data;
     // Positive half floats sort in the same order as their unsigned bits.
     for (let i = 0; i < pixels.length; i += 4) {
@@ -323,6 +326,7 @@ function liveAxles(shell, wheels, track, independentFront = false) {
 const LIFT_RATE = 8; // how quickly (per second) a wheel settles between the drawn road or pavement and the ground beside it
 const LIFT_RUN = 0.12; // and over how many metres of travel it does so when the rig is moving
 export function buildRig(rig, veh, gear, scene) {
+  if (rig.tracks) return buildTank(rig, veh, scene);
   const has = (id) => (gear.has ? gear.has(id) : gear.includes(id));
   const r = veh.r,
     a = veh.a,
@@ -468,7 +472,7 @@ export function buildRig(rig, veh, gear, scene) {
     const m = new THREE.Mesh(
       new THREE.CylinderGeometry(0.03, 0.03, 1, 6),
       new THREE.MeshStandardMaterial({
-        color: has("coilovers") ? "#c9372c" : rig.id === "ford-bronco" ? "#446e90" : "#c8a53a",
+        color: has("coilovers") ? "#c9372c" : rig.id === "ford-bronco" ? "#446e90" : rig.id === "delorean" ? "#26282b" : "#c8a53a",
         roughness: 0.5,
         metalness: 0.4,
       }),

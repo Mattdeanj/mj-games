@@ -12,6 +12,9 @@ const TIMEOUT = 8000, WAKE = 90000, SLOW = 4000, TRIP_MS = 3000;
 const FULL_AGAIN = 5000, FULL_TRIES = 14;      // coming back to a full room: how often, and how many times, to ask again
 // the places a room can be on (TRAIL_ID in server/rigRooms.ts)
 export const canHost = id => /^[tkp]\d/.test(id);
+// The demolition derby as a place for a room (js/derby.js): the pit is on the freestyle arena's ground (k4), but the two are not the same place.
+export const PIT = "k99", groundOf = id => id === PIT ? "k4" : id;
+export const placeIn = (catalog, id) => { const t = catalog.trails.find(x => x.id === groundOf(id) && x.built); return t && id === PIT ? Object.assign({}, t, { id: PIT, name: "Demolition derby" }) : t; };
 // where a driver stands among everyone in the room, 0 to 3, the same on every screen: the order the seats were taken
 export function slotOf(you, ids) { const n = x => +String(x).replace(/\D/g, "") || 0; return ids.filter(i => i !== you && n(i) < n(you)).length; }
 const GAP = 180;      // the server turns away a driver's messages that come closer together than 150 ms: they wait their turn here
@@ -53,7 +56,7 @@ function library() { return lib || (lib = import("../vendor/socket.io.esm.min.js
 export class Net {
   constructor(base) {
     this.drivers = []; this.base = base; this.sock = null; this.code = ""; this.you = ""; this.info = null; this.up = false; this.ms = 0; this._trips = [];      // ms: the round trip to the server, 0 while it is not known
-    this.onJoined = this.onLeft = this.onState = this.onEvent = this.onLink = this.onRoster = null;
+    this.onJoined = this.onLeft = this.onState = this.onEvent = this.onLink = this.onRoster = this.onPit = null;
     // the host picks the next trail and everyone goes there in the seat they have. onTrail: the room has moved (leg counts the moves)
     this.trail = ""; this.leg = 0; this.host = this.key = ""; this.onTrail = this.onHost = null;
     this._q = []; this.lag = 0;      // messages waiting their turn; seconds a message takes to the server, measured on their answers
@@ -72,6 +75,7 @@ export class Net {
     sock.on("rig:left", d => { this.drivers = this.drivers.filter(x => x.id !== d.id); if (this.onLeft) this.onLeft(d.id); if (this.onGone) this.onGone(d.id); });
     sock.on("rig:state", (id, a) => this.onState && this.onState(id, a));
     sock.on("rig:event", e => this.onEvent && this.onEvent(e));
+    sock.on("rig:pit", (id, a) => this.onPit && this.onPit(id, a));
     sock.on("rig:voice", d => this.onVoice && this.onVoice(d));
     sock.on("rig:signal", (id, d) => this.onSignal && this.onSignal(id, d));
     sock.on("rig:talk", (id, a) => this.onTalk && this.onTalk(id, a));
@@ -127,6 +131,9 @@ export class Net {
   async peek(code) { const r = await this._ask("join", { code, peek: true }); if (r.error) throw new Error(r.error); return r; }
   state(a) { if (this.up && this.code) this.sock.volatile.emit("rig:state", a); }
   event(kind, more) { if (!this.up || !this.code) return; this._q.push(Object.assign({ kind }, more)); if (!this._sending) this._send(); }
+  // The demolition derby's own messages (js/derby-link.js): numbers only. loose: one that may be lost. canPit: does this server carry them?
+  pit(a, loose) { if (this.up && this.code) (loose ? this.sock.volatile : this.sock).emit("rig:pit", { a, v: loose ? 1 : 0 }); }
+  async canPit() { const r = await this._ask("pit", { a: [] }); return !!r.ok || /fast/.test(r.error || ""); }
   // One message at a time, each when the one before has been answered: two in a row (over the line, and the trail finished) both arrive.
   _send() {
     const m = this._q[0], sock = this.sock, t0 = performance.now(); this._sending = !!m && !!sock && this.up; if (!this._sending) { this._q = []; return; }

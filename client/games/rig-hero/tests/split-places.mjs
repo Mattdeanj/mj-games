@@ -6,7 +6,7 @@ import { serve } from "./serve.mjs";
 const pw = await import(process.env.PLAYWRIGHT_MODULE || "playwright").catch(() => import("/opt/node22/lib/node_modules/playwright/index.mjs")); const { chromium } = pw.default || pw;
 const web = await serve(), b = await chromium.launch({ args: ["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader","--ignore-gpu-blocklist"] });
 const ids = process.argv.slice(2); let bad = 0;
-for (const t of ids.length ? ids : ["k4", "p1", "k3", "k5", "k20", "k30", "k7", "k6"]) {
+for (const t of ids.length ? ids : ["k4", "p1", "k3", "k5", "k20", "k30", "k8", "k7", "k6"]) {
   const ctx = await b.newContext({ viewport: { width: 1440, height: 760 } }), page = await ctx.newPage(), errs = []; page.on("pageerror", e => errs.push(e.message));
   try {
   await page.addInitScript(() => { if (window.parent === window) localStorage.setItem("rig-hero-v1", JSON.stringify({ rig: "jeep-wrangler-jl", gear: [], gearMine: 1, split: { layout: "side", quality: "low" }, settings: { quality: "low", sound: false } })); });

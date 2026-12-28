@@ -51,13 +51,15 @@ const GUESSES = [20, 0.2];
 // the encryption). The free host counts traffic by the month (5 GB) and stops the rooms when it is used up, so voice may take
 // about half of that and never the rooms themselves. The count is in memory: a server that has slept starts it again.
 const TALK_OVER = 100, TALK_DAY = 90 * 1024 * 1024, DAY_MS = 24 * 60 * 60 * 1000;
+// The demolition derby (js/derby-link.js): what each game has worked out about its own rigs, as plain numbers, passed on unread.
+const PIT_MAX = 400, PITS = [60, 45];   // numbers in one message, and how many messages: at once, and a second after that
 // drag: a start on the strip; dragdone: a racer's time; call: a race called, and still open; ready: a driver's answer to it;
 // race: everyone is set, the lights start; racedone: a racer over its line; regroup: everyone set down together
 const EVENTS = new Set(['strap', 'unstrap', 'conquer', 'finish', 'horn', 'drag', 'dragdone', 'call', 'ready', 'race', 'racedone', 'regroup']);
 const TRAIL_ID = /^[tkp]\d{1,3}$/;      // places a room can be on: trails (t), tracks, towns and cities (k), the Playground (p); canHost in the game's js/net.js is the same rule
 
 interface Bucket { n: number; t: number }
-interface Driver { id: string; socket: RigSocket; name: string; rig: string; gear: string[]; userId: number | null; lastState: number; lastEvent: number; voice: boolean; muted: boolean; signals: Bucket; talks: Bucket }
+interface Driver { id: string; socket: RigSocket; name: string; rig: string; gear: string[]; userId: number | null; lastState: number; lastEvent: number; voice: boolean; muted: boolean; signals: Bucket; talks: Bucket; pits: Bucket }
 interface Room { code: string; trail: string; drivers: Map<string, Driver>; created: number; updated: number; nextId: number; emptied?: number;
   host: string;      // the driver who picks the next trail
   key: string;       // known to whoever opened the room, so they are the host again after a dropped connection or a change of rig
@@ -124,7 +126,7 @@ function seat(room: Room, socket: RigSocket, p: Json): Driver {
   const d: Driver = {
     id: 'd' + room.nextId++, socket, name: cleanName(p.name, who ? who.username.slice(0, 16) : 'Driver ' + room.nextId), rig: p.rig, gear: cleanGear(p.gear),
     userId: who ? who.userId : null, lastState: 0, lastEvent: 0,
-    voice: false, muted: false, signals: { n: SIGNALS[0], t: now() }, talks: { n: TALKS[0], t: now() },
+    voice: false, muted: false, signals: { n: SIGNALS[0], t: now() }, talks: { n: TALKS[0], t: now() }, pits: { n: PITS[0], t: now() },
   };
   room.drivers.set(socket.id, d); where.set(socket.id, room.code); room.updated = now(); room.emptied = undefined;
   return d;
@@ -239,6 +241,17 @@ export function handleRig(socket: RigSocket, ev: string, p: Json): Json {
       }
       return null;
     }
+    // the demolition derby: to everyone else in the room. v: a position report, which may be dropped on a slow connection.
+    // Sent with an empty list it only answers: that is how a game finds out that this server can carry a derby.
+    case 'pit': {
+      const room = rooms.get(where.get(socket.id) || ''), me = room && room.drivers.get(socket.id);
+      if (!room || !me) return { error: 'You are not in a room.' };
+      const a = p && p.a; if (!Array.isArray(a) || a.length > PIT_MAX || !a.every((x: unknown) => typeof x === 'number' && Number.isFinite(x))) return { error: 'Bad message.' };
+      if (!allow(me.pits, PITS)) return { error: 'Too fast.' };
+      room.updated = now(); if (!a.length) return { ok: true };
+      for (const d of room.drivers.values()) if (d !== me) (p.v && d.socket.volatile || d.socket).emit('rig:pit', me.id, a);
+      return { ok: true };
+    }
     case 'leave': leave(socket); return { ok: true };
   }
   return { error: 'Unknown request.' };
@@ -255,7 +268,7 @@ export function attachRigRooms(nsp: RigNamespace, opts: RigOptions = {}): void {
     next();
   });
   nsp.on('connection', (socket) => {
-    for (const ev of ['create', 'join', 'event', 'trail', 'voice', 'leave']) {
+    for (const ev of ['create', 'join', 'event', 'trail', 'voice', 'pit', 'leave']) {
       socket.on('rig:' + ev, (payload: Json, reply?: (res: Json) => void) => {
         let res: Json;
         try { res = handleRig(socket, ev, payload || {}); } catch (err) { res = { error: err instanceof Error ? err.message : 'Something went wrong.' }; }
