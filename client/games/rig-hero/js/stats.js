@@ -16,7 +16,7 @@ const HOLD = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true };
 
 // Ramp travel index: how far one front tyre can climb a 20 degree ramp before another tyre comes off the ground, over
 // the wheelbase, times 1000. Measured with the sway bar disconnected, the way it is done for real.
-function rti(rig, gear, connected) {
+function* climb(rig, gear, connected) {
   const lifts = h => {
     rig4.h = 0; const v = new Vehicle(rig, gear, rampWorld); v.sway = !connected; rig4.zEdge = -v.a + rig.wb * 0.5;
     v.place(0, 0, 0);
@@ -27,8 +27,13 @@ function rti(rig, gear, connected) {
     return false;
   };
   let lo = 0.02, hi = 1.4;
-  for (let i = 0; i < 9; i++) { const mid = (lo + hi) / 2; if (lifts(mid)) hi = mid; else lo = mid; }
+  for (let i = 0; i < 9; i++) { const mid = (lo + hi) / 2; if (lifts(mid)) hi = mid; else lo = mid; yield; }
   return Math.round(lo / SIN20 / rig.wb * 100) * 10;
+}
+const ramps = new Map(), keyOf = (rig, ids) => rig.id + "|" + [...ids].sort().join(",");
+function rti(rig, gear, connected) {
+  const key = keyOf(rig, gear) + "|" + connected; if (ramps.has(key)) return ramps.get(key);
+  const c = climb(rig, gear, connected); let q; do q = c.next(); while (!q.done); ramps.set(key, q.value); return q.value;
 }
 // The angle a bumper or the belly really clears, from where its lowest point sits now (a lift or bigger tyres raise it).
 function angle(reach, height, r, half) {
@@ -39,7 +44,7 @@ function angle(reach, height, r, half) {
 
 const cache = new Map();
 export function rigStats(rig, gearIds) {
-  const key = rig.id + "|" + [...gearIds].sort().join(","); if (cache.has(key)) return cache.get(key);
+  const key = keyOf(rig, gearIds); if (cache.has(key)) return cache.get(key);
   const gear = new Set(gearIds), v = new Vehicle(rig, gear, rampWorld), kit = v.kit, boost = v.power / (rig.kw * 1000 * 0.85);
   const lb = Math.round((v.mass - 80) / 0.4536 / 10) * 10, hp = Math.round(rig.hp * boost), tire = Math.round(v.r * 2 / 0.0254 * 10) / 10;
   const s = {
@@ -57,6 +62,19 @@ export function rigStats(rig, gearIds) {
   if (!gearIds.length) { s._app = angle(rig.fo, v.hApp, v.r); s._brk = angle(rig.wb / 2, v.hBelly, v.r, true); s._dep = angle(rig.ro, v.hDep, v.r); }
   s.score = Math.max(0, crawlIndex(s, gear) - stockCost(kit));
   cache.set(key, s); return s;
+}
+
+// The same numbers worked out ahead of being asked for, one lift of the ramp test at a time (a whole rig in one go stops the picture
+// for a quarter of a second or more). breath: waits, then says whether to carry on.
+export async function statsAhead(rig, gearIds, breath) {
+  if (cache.has(keyOf(rig, gearIds))) return true;
+  const gear = new Set(gearIds), v = new Vehicle(rig, gear, rampWorld);
+  if (gearIds.length && !(v.clr === rig.clr && v.r === rig.tire * 0.0127) && !await statsAhead(rig, [], breath)) return false;      // (its angles are read off the bare rig's)
+  for (const on of new Set([!v.kit.sway, true])) {
+    const key = keyOf(rig, gear) + "|" + on, c = climb(rig, gear, on);
+    while (!ramps.has(key)) { if (!await breath()) return false; const q = c.next(); if (q.done) ramps.set(key, q.value); }
+  }
+  rigStats(rig, gearIds); return true;
 }
 
 // The rows of the garage readout: [key, label, low end of the bar, high end, unit, digits]. The same ranges weigh the score.
