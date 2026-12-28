@@ -629,19 +629,20 @@ export class World {
     if (hint < 0) return this.nearestOnPath(x, z, hint, reach);
     const i = this.nearestOnPath(x, z, hint, STAY_NEAR), d = this.nd, s = this.ns, j = this.nearestOnPath(x, z, hint, reach);
     if (d > this.nd + STAY_BY || d > STAY_MAX) {
-      for (const [, off, , on] of this.meta.rounds || []) if (this.nd > 6 && hint > off - 20 && hint < off + 30) {
+      for (const [a, b, c, d] of this.meta.rounds || []) { const off = c > d ? a : b, on = c > d ? c : d; if (this.nd > 6 && hint > off - 20 && hint < off + 30) {
         const e = this.nd, t = this.ns, k = this.nearestOnPath(x, z, on + 30, 28); if (this.nd < 4) { this.cut = true; return k; } this.nd = e; this.ns = t;
-      }
+      } }
       return j;
     }
     this.nd = d; this.ns = s; return i;
   }
   // The route can drive a stretch of trail twice, up to a loop and again after it (`meta.rounds`: the route points where that
-  // stretch begins and ends the first time, and the second). Looking for the nearest point finds the first of the two; this
+  // stretch begins and ends the first time, and the second). A spur is driven out and back: then the second pair runs backward
+  // (its end is the greater one first), point for point. Looking for the nearest point finds the first of the two; this
   // gives the one that is nearer to s along the route. (`ns` as above.)
   pass(i, s) {
     for (const [a, b, c, d] of this.meta.rounds || []) {
-      const k = i >= a && i <= b ? i + c - a : i >= c && i <= d ? i - c + a : -1;
+      const m = c > d ? -1 : 1, k = i >= a && i <= b ? c + (i - a) * m : i >= Math.min(c, d) && i <= Math.max(c, d) ? a + (i - c) * m : -1;
       if (k >= 0 && Math.abs(this.ps[k] - s) < Math.abs(this.ps[i] - s)) { this.ns = this.ps[k]; return k; }
     }
     return i;
