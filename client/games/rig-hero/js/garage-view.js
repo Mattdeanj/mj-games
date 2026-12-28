@@ -10,7 +10,7 @@ import { Vehicle } from "./physics.js";
 import { buildRig, loadRig } from "./rig-model.js";
 import { engineOf } from "./rigs.js";
 import { inPieces, letDown, pictures, shaders } from "./ready.js";
-import { Workshop, ROOM } from "./workshop.js";
+import { Workshop, ROOM, DOOR } from "./workshop.js";
 
 const FLOOR = {
   waters: [], boards: [], meta: {}, y: 0,
@@ -44,6 +44,7 @@ const SPOT = {
 };
 const RISE = 0.85, SWING = 1.6;      // the lift, m a second; its arms, swings a second
 const HURRY = 3;      // how much quicker the lift comes down when the rig is wanted out front
+const UNDER = 3.62, FRONT = 8.1, UPRIGHT = 1.0, STRIDE = 2.4, STEP = 0.36;      // a rig taller than the door (the walker). UNDER: how low it gets on its legs to go through, and to stand under the lift's beam; FRONT: where the building ends, for it stands clear out front; UPRIGHT: in how many metres past that it stands up; a full pair of steps, and how high a foot is picked up, m
 const GAP = 0.35, ROLL_IN = 4, OUT = 0.5;      // how far apart the wheels go on, s; how far inside a new rig starts when it is driven out to the door, m, and how long that takes, s
 
 export class GarageView {
@@ -132,8 +133,9 @@ export class GarageView {
     }
     this._drop(); this.veh = veh; this.sat = sat; this.hung = hung; this.model = model;
     this._pose(0, 0, 0); this.scene.add(model.root); this.canvas.hidden = false; this.canvas.dataset.rig = rig.id;
-    const b = new THREE.Box3().setFromObject(model.root), w = sat.w, tw = Math.max(...w.map(q => Math.abs(q.x))) + (veh.tw || 0.28) / 2 + 0.05, half = Math.max(rig.w / 2 + 0.1, tw);
-    this.size = { x: half, y0: 0, y1: rig.tracks?.legs ? b.max.y : Math.min(b.max.y, rig.roof + veh.clr - rig.clr + veh.r - rig.tire * 0.0127 + 0.5), z0: b.min.z, z1: b.max.z, r: veh.r, w: w.map(q => [q.x, q.z]) }; this.out = -ROOM.z - b.max.z + 0.9;      // out front, its tail is still in the doorway
+    const b = new THREE.Box3().setFromObject(model.root), w = sat.w, tw = Math.max(...w.map(q => Math.abs(q.x))) + (veh.tw || 0.28) / 2 + 0.05, half = rig.tracks?.legs ? Math.max(-b.min.x, b.max.x) + 0.05 : Math.max(rig.w / 2 + 0.1, tw);
+    this.size = { x: half, y0: 0, y1: rig.tracks?.legs ? b.max.y : Math.min(b.max.y, rig.roof + veh.clr - rig.clr + veh.r - rig.tire * 0.0127 + 0.5), z0: b.min.z, z1: b.max.z, r: veh.r, w: w.map(q => [q.x, q.z]) }; this.legs = rig.tracks?.legs ? veh.tracks : null; this.sink = this.legs ? Math.max(0, this.size.y1 - UNDER) : 0;
+    this.out = this.size.y1 > DOOR.h ? -FRONT - (rig.tracks?.legs ? UPRIGHT : 0) - b.max.z : -ROOM.z - b.max.z + 0.9;      // out front, its tail is still in the doorway; one too tall for that stands clear of the building
     const span = Math.min(...w.map(q => Math.abs(q.z))) - veh.r - 0.12; this.shop.fitRig({ halfW: half, nose: b.min.z, belly: veh.hBelly, frame: rig.w * 0.36, points: [-clamp(span, 0.3, 1.1), clamp(span, 0.3, 1.1)] });
     if (rig.alive) this.alive = new Alive(model, veh, rig);
     if (rig.wrecker) { this.wrecker = new Wrecker(model, veh, rig); this.wrecker.update(0, true); }
@@ -152,7 +154,19 @@ export class GarageView {
   _pose(h, dy, z) {
     const v = this.veh, S = this.sat, H = this.hung; if (!v) return; for (let i = 0; i < 9; i++) v.m[i] = S.m[i]; v.p[0] = S.p[0]; v.p[1] = S.p[1] + h - dy; v.p[2] = S.p[2] + z;
     v.wheels.forEach((w, i) => { const s = S.w[i], g = H.w[i], low = v.p[1] + g.y - H.p[1], y = Math.max(s.y, low), k = clamp((y - s.y) / 0.02, 0, 1); w.cx = s.x; w.cy = y; w.cz = s.z + z; w.px = s.x; w.py = 0; w.pz = s.z + z; w.nx = w.nz = 0; w.ny = 1; w.contact = k < 0.5; w.water = 0; w.roll = -z / v.r; });
+    if (this.legs) this._walk(z);
     this.model.sync(HOLD);
+  }
+  // How far a rig on legs is down on them, m: all the way under the roof, none of it once its back is out of the door.
+  _down(z) { const k = clamp((z - (this.out || 0)) / UPRIGHT, 0, 1); return this.sink * k * k * (3 - 2 * k); }
+  // A rig on legs walks where the others roll: each foot stands still on the floor while the body goes over it, then swings to its
+  // next place. Short of either end of the way the steps shrink, so that it always stops with both feet under it.
+  _walk(z) {
+    const v = this.veh, q = this.roll, k = q ? clamp(Math.min(Math.abs(z - q.a), Math.abs(z - q.b)) / 0.9, 0, 1) : 0; v.p[1] -= this._down(z);
+    for (const f of this.legs.feet) {
+      const u = (((z / STRIDE + f.s * 0.5) % 1) + 1) % 1, back = q && q.b > q.a, t = back ? 1 - u : u, swing = clamp((0.5 - t) * 2, 0, 1), ahead = (t < 0.5 ? t * 2 - 0.5 : 1.5 - t * 2) * STRIDE / 2;      // t runs down on the way out: half the time in the air, half on the floor
+      this.legs._under(f, 0, 0); f.x = f.tx; f.z = f.tz + (back ? -1 : 1) * ahead * k; f.y = STEP * k * Math.sin(swing * PI) * (t < 0.5 ? 1 : 0); f.nx = f.nz = 0; f.ny = 1; f.on = true; f.sw = 0; f.lift = f.y;
+    }
   }
   _drop() {
     this.alive?.dispose(); this.alive = null; this.wrecker?.dispose(); this.wrecker = null; delete this.canvas.dataset.rig;
@@ -167,7 +181,8 @@ export class GarageView {
   }
   // The part of the bay to have in the picture: its middle, and how far it reaches from there. h: how high the rig is.
   _focus(h) {
-    const s = this.size, r = s.r || 0.4, g = this._goal, box = (x0, x1, y0, y1, z0, z1, z = this.z) => { g.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2 + z); return [(x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2]; }, at = this.at.replace(/^gear /, ""), w = s.w || [[-0.8, -1.4], [0.8, -1.4], [-0.8, 1.4], [0.8, 1.4]], top = s.y1 + h;
+    const s = this.size, r = s.r || 0.4, g = this._goal, box = (x0, x1, y0, y1, z0, z1, z = this.z) => { g.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2 + z); return [(x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2]; }, at = this.at.replace(/^gear /, ""), w = s.w || [[-0.8, -1.4], [0.8, -1.4], [-0.8, 1.4], [0.8, 1.4]], top = s.y1 - (this.sink || 0) + h, tall = this.legs ? 9 : 0;
+    if (this.legs && /^(tires|wheel|lift|susp|under|axle)$/.test(at)) return box(-s.x, s.x, 0, top, s.z0, s.z1);      // no wheels to look at: all of it
     switch (at) {
       case "tires": case "wheel": return box(s.x - 0.5, s.x, Math.max(0, h - 0.15), h + r * 2 + 0.35, w[1][1] - r * 1.5, w[1][1] + r * 2.4);
       case "lift": return box(-s.x * 0.2, s.x, 0, r * 2 + 0.5, w[1][1] - r * 1.4, w[1][1] + r * 2);
@@ -175,8 +190,8 @@ export class GarageView {
       case "axle": return box(-s.x * 0.8, s.x * 0.8, h - 0.05, h + r * 2 + 0.1, w[2][1] - r, w[2][1] + r);
       case "engine": { const e = this.shop.engineAt; return box(e.x - 0.5, e.x + 0.72, 0.62, 1.72, e.z - 0.4, e.z + 0.4, 0); }
       case "lot": return box(-s.x, s.x, 0, s.y1 + 0.25, s.z0, s.z1, this.out || -ROOM.z);
-      case "front": return box(-s.x, s.x, 0.1, Math.min(top, 1.7), s.z0 - 0.1, s.z0 + 1.1);
-      case "back": return box(-s.x, s.x, 0.15, Math.min(top, 2.0), s.z1 - 1.1, s.z1 + 0.1);
+      case "front": return box(-s.x, s.x, 0.1, Math.min(top, tall || 1.7), s.z0 - 0.1, s.z0 + 1.1);
+      case "back": return box(-s.x, s.x, 0.15, Math.min(top, tall || 2.0), s.z1 - 1.1, s.z1 + 0.1);
       case "roof": return box(-s.x, s.x, top - 0.9, top, s.z0 * 0.3, s.z1);
       case "side": return box(s.x - 0.6, s.x, 0.4, top, s.z0 * 0.7, s.z1 * 0.5);
       default: return box(-s.x, s.x, 0, top, s.z0, s.z1);
@@ -196,11 +211,11 @@ export class GarageView {
     // between the lot and the lift: only with the arms folded, slowing as it arrives, and it rocks on its springs when it stops
     // It takes a set time whatever the distance, so picking a rig never means waiting for one.
     const home = this._home(); if (this.model && this.arm === 0 && Math.abs(home - this.z) > 1e-3) {
-      if (!this.roll || this.roll.b !== home) { const far = Math.abs(home - this.z); this.roll = { a: this.z, b: home, u: 0, T: far <= ROLL_IN + 0.01 ? OUT : 0.8 }; }
+      if (!this.roll || this.roll.b !== home) { const far = Math.abs(home - this.z); this.roll = { a: this.z, b: home, u: 0, T: (far <= ROLL_IN + 0.01 ? OUT : 0.8) * (this.legs ? 1.7 : 1) }; }
       const q = this.roll; q.u = quiet ? 1 : Math.min(1, q.u + dt / q.T); this.z = q.u === 1 ? home : q.a + (home - q.a) * (1 - (1 - q.u) * (1 - q.u)); if (q.u === 1) { this.roll = null; if (!quiet) this.fx.settle = t; } this.moved = true;
     }
     // the lift: its arms swing under the frame before it takes the weight, and out again after it has put it down
-    const s = this.size, want = this.model && Math.abs(this.z) < 1e-3 ? clamp(Math.min(this.spot.up, ROOM.h - 1.05 - s.y1), 0, 2) : 0, go = quiet ? 99 : dt * (this.at === "lot" ? HURRY : 1);
+    const s = this.size, want = this.model && !this.legs && Math.abs(this.z) < 1e-3 ? clamp(Math.min(this.spot.up, ROOM.h - 1.05 - s.y1), 0, 2) : 0, go = quiet ? 99 : dt * (this.at === "lot" ? HURRY : 1);
     if (want > 0.02 && this.arm < 1) { this.arm = Math.min(1, this.arm + go * SWING); this.moved = true; }
     else if (Math.abs(this.h - want) > 1e-4) { const slow = quiet ? 1 : clamp(Math.min(Math.abs(want - this.h) * 5, 1), 0.12, 1); this.h += clamp(want - this.h, -go * RISE * slow, go * RISE * slow); this.moved = true; }
     else if (want <= 0.02 && this.arm > 0) { this.arm = Math.max(0, this.arm - go * SWING); this.moved = true; }
