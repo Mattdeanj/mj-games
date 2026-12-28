@@ -225,7 +225,7 @@ export class Jobs {
   }
   _load(j) {
     if (this.loading === j) return; this.loading = j;
-    loadRig(RIG[j.rig.id]).then(asset => {
+    loadRig(RIG[j.rig.id], this.g.settings.quality === "low").then(asset => {
       if (this.g.gone || this.loading !== j || this.job !== j && !this.pair) return;
       this._ready = asset;
     }).catch(e => { console.error(e); if (this.lead && this.loading === j && this.job === j) { this.loading = null; this.i++; for (const q of this.all) q.endT = 0.1; } });      // a model that will not load: that call is dropped

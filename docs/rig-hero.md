@@ -5358,3 +5358,10 @@ at 3 mph; in 4 Low in mud it reached fourth without moving.
 - Pavement is the same to the figure. Floored for ten seconds on deep sand in 4 Low a Wrangler now gets 85 m, against 15.
 - Less wheelspin climbs better, so the obstacles that moved were resized with `FIX=1 node tools/rig-hero/obstacles-grade.mjs`.
 - Check: `node tests/loose-gears.mjs` ("Loose ground gear check passed.").
+
+### Rebuilt rigs on Low graphics (2026-12-28)
+
+The panel by panel rigs hold two to three times the triangles they had. On Medium a race of four of them costs what a race of the Bronco,
+Wrangler, G 63 and Jimny already did (2.8 against 3.0 million triangles a frame). On Low those four have lighter files (`-far.glb`) and the
+rebuilt ones had none: a race of four went from 0.72 to 1.05 million. `js/lighter.js` now thins a rig to about 100,000 triangles as it loads
+on Low: 0.70 million, less than before, with no extra download. The Garage and the camp show the full model.

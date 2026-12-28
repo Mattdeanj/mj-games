@@ -7,6 +7,7 @@ import { MUD, SAND, DIRT, GRAVEL } from "./surfaces.js";
 import { gearLooks } from "./gear-looks.js";
 import { tyreSquash } from "./tyre-squash.js";
 import { buildTank } from "./tank-model.js";
+import { lighten } from "./lighter.js";
 
 const detailedIds = new Set(["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx", "mercedes-g-class"]);
 // Rigs rebuilt on tools/rig-hero/detail.mjs: compressed like the five above and lit by the same studio probe.
@@ -33,7 +34,8 @@ export function warmRig(rig) {
   return got;
 }
 
-export async function loadRig(rig) {
+// low: for Low graphics, with fewer triangles (js/lighter.js).
+export async function loadRig(rig, low = false) {
   const hero = isHero(rig);
   // the model, its decoder and the probe are asked for together
   const dataP = file(rigUrl(rig)).catch((e) => { throw new Error("Could not load " + rig.name + " (" + e.message + ")"); });
@@ -48,6 +50,7 @@ export async function loadRig(rig) {
     probeP,
   ]);
   const { scene } = sceneData;
+  if (low && !detailedIds.has(rig.id)) await lighten(scene).catch((e) => console.warn("Rig not thinned", e));
   if (probe) {
     scene.userData.probe = probe;
     scene.traverse((mesh) => {
