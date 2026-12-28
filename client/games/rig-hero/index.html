@@ -45,7 +45,7 @@
         pic.decode().then(go, go); setTimeout(go, 900); setTimeout(look, MOST);
         const gone = () => { if (!box.isConnected) return; box.remove(); menu.classList.remove("behind", "opened"); };
         function look() { const now = performance.now(); if (!over && home && (skip || ready && t0 && now - t0 >= LEAST - 20 || now - born >= MOST - 20)) leave(); }
-        function done() { over = true; window.RH_OPENING = null; removeEventListener("keydown", key, true); menu.inert = false; const f = document.body.classList.contains("pad") && menu.querySelector(".home-drive"); if (f) f.focus({ preventScroll: true }); }
+        function done() { over = true; api.left = performance.now(); window.RH_OPENING = null; removeEventListener("keydown", key, true); menu.inert = false; const f = document.body.classList.contains("pad") && menu.querySelector(".home-drive"); if (f) f.focus({ preventScroll: true }); }
         // over to the camp: the rig comes at you, and the title goes to its place on the home screen
         function leave() {
           done(); setTimeout(gone, 1400); const E = "cubic-bezier(.5, 0, .2, 1)", play = (s, frames, ms, easing) => box.querySelector(s).animate(frames, { duration: ms, easing: easing || "linear", fill: "forwards" });
@@ -61,7 +61,7 @@
           setTimeout(gone, 960);
         }
         const key = e => { if (e.metaKey || e.ctrlKey || e.altKey) return; e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) api.skip(); };
-        const api = window.RH_OPENING = { home() { home = true; look(); }, ready() { ready = true; look(); }, skip() { skip = true; look(); }, end() { if (!over) done(); gone(); } };
+        const api = window.RH_OPENING = { left: 0, home() { home = true; look(); }, ready() { ready = true; look(); }, skip() { skip = true; look(); }, end() { if (!over) done(); gone(); } };
         box.addEventListener("pointerdown", api.skip); addEventListener("keydown", key, true);
       })();
       // Something to see at once: the home screen as it was left last time (App.home keeps it), while the game behind it comes

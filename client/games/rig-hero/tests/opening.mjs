@@ -11,7 +11,7 @@ async function page(o = {}, quality = "low") {
   await p.addInitScript(q => {
     if (!localStorage.getItem("rig-hero-v1")) localStorage.setItem("rig-hero-v1", JSON.stringify({ rig: "ford-bronco", gear: [], gearMine: 1, last: "t34", settings: { quality: q } }));
     window.log = {}; new MutationObserver(() => {      // what stood behind it when it began to leave, and when it went
-      const o = document.getElementById("opening"), t = performance.now(); if (o && !log.up && o.classList.contains("go")) log.up = t; if (o && o.classList.contains("leave") && !log.leave) { log.leave = t; log.camp = !!document.querySelector(".camp-live.up"); log.still = !!document.querySelector(".camp-still[data-key]"); } if (!o && log.up && !log.gone) log.gone = t;
+      const o = document.getElementById("opening"), t = performance.now(); if (o && !log.up && o.classList.contains("go")) log.up = t; if (o && o.classList.contains("leave") && !log.leave) { log.leave = t; log.camp = !!document.querySelector(".camp-live.up"); log.still = !!document.querySelector(".camp-still[data-key]"); const v = window.__rh && __rh.campView; log.friend = v && v.pal ? v.pull : null; } if (!o && log.up && !log.gone) log.gone = t;
     }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] });
   }, quality); return p;
 }
@@ -19,7 +19,7 @@ const URL2 = s.url + "?hook=1&opening=1", covered = p => p.evaluate(() => { cons
 const clean = p => p.evaluate(() => { const m = document.getElementById("menu"), h = getComputedStyle(m.querySelector(".camp-top")); return !m.inert && !window.RH_OPENING && h.visibility === "visible" && !m.classList.contains("behind"); });
 const CHECKS = {
   async "the camp is there before it leaves"() {
-    const p = await page({}, "medium"); await p.goto(URL2); assert.ok(await covered(p)); assert.ok(await p.evaluate(() => document.getElementById("menu").inert)); await gone(p); const l = await p.evaluate(() => log); assert.ok(l.camp, "left before the camp was up: " + JSON.stringify(l)); assert.ok(l.leave - l.up >= 2600, "cut short: " + JSON.stringify(l)); assert.ok(await clean(p)); await p.locator(".spot", { hasText: "Logbook" }).tap(); assert.equal(await p.locator("#menu h2").first().textContent(), "Logbook"); return p;
+    const p = await page({}, "medium"); await p.goto(URL2); assert.ok(await covered(p)); assert.ok(await p.evaluate(() => document.getElementById("menu").inert)); await gone(p); const l = await p.evaluate(() => log); assert.ok(l.camp, "left before the camp was up: " + JSON.stringify(l)); assert.ok(l.leave - l.up >= 2600, "cut short: " + JSON.stringify(l)); assert.ok(!l.friend, "the friend drove up unseen: " + l.friend); await p.waitForFunction(() => __rh.campView.pal && __rh.campView.pull === 1); assert.ok(await clean(p)); await p.locator(".spot", { hasText: "Logbook" }).tap(); assert.equal(await p.locator("#menu h2").first().textContent(), "Logbook"); return p;
   },
   async "Low: the same, and the second time it takes no longer than it lasts"() {
     const p = await page(); await p.goto(URL2); await gone(p); assert.ok(await p.evaluate(() => log.camp || log.still)); await p.waitForFunction(() => document.querySelector(".camp-still[data-key]") && !document.querySelector(".camp-live")); await p.waitForTimeout(600); await p.goto(URL2); await gone(p); const l = await p.evaluate(() => log); assert.ok(l.still && l.leave - l.up < 6000, JSON.stringify(l)); return p;
