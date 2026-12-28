@@ -324,6 +324,9 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .pedal { appearance: none; width: 78px; height: 96px; border-radius: 12px; border: 1px solid var(--line); background: rgba(24, 20, 15, .66); color: var(--bone); font: 700 15px var(--display); letter-spacing: .08em; text-transform: uppercase; touch-action: none; }
 .pedal.gas { height: 118px; background: rgba(224, 163, 58, .28); border-color: var(--amber); }
 .pedal { position: relative; overflow: hidden; }
+/* over snow the see-through keys need more behind them for their words to be read */
+.snowy .pedal { background: rgba(24, 20, 15, .78); } .snowy .pedal.gas { background: rgba(92, 62, 14, .8); }
+.snowy .hud-top > .pause, .snowy .hud-top > .fullk { background: rgba(24, 20, 15, .66); } .touch.snowy .steer { background: rgba(24, 20, 15, .72); }
 .pedal span { position: relative; }
 .pedal-fill { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: var(--amber); opacity: .85; pointer-events: none; }
 .pedal.brake .pedal-fill { background: var(--bone); }

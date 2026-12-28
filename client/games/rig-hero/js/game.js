@@ -38,6 +38,7 @@ const RAIL_BOUNCE = 0.15, RAIL_RUB = 0.35;      // a guard rail: how much of the
 const ZOOM_MIN = 0.5, ZOOM_MAX = 2.6;      // pinch: half to about two and a half times the usual camera distance
 import { Track } from "./track.js";
 import { RaceDay } from "./raceday.js";
+import { Antarctica } from "./antarctica.js";
 import { City } from "./city.js";
 import { Drag } from "./drag.js";
 import { Arena, rearSteerKey } from "./arena.js";
@@ -162,6 +163,7 @@ export class Game {
     if (meta.city) this.city = new City(scene, world, await City.read(read, meta), this.settings.quality, this.sky);      // a city draws its own streets
     else if (meta.paved) this.track = new Track(scene, world, this.view);
     if (meta.paved && meta.paved.raceday) this.raceday = new RaceDay(scene, world, this.settings.quality);      // a hill climb on race day: the start arch, pits, crowd, hay bales, the finish
+    if (meta.polar) this.polar = new Antarctica(this);      // the two stations, the flagged route, shelters and wildlife
     if (this.track && this.track.mats && this.track.mats[0]) rubberOn(this.track.mats[0], this.tracks);      // skid marks show on the circuit's own road surface
     if (meta.drag) this.drag = new Drag(this);
     if (meta.arena) this.arena = new Arena(this);      // the freestyle arena: its ramps and cars are in the world before the rig is set down
@@ -188,7 +190,7 @@ export class Game {
     this.sky.sunFull = this.sky.sun.intensity; this.hill = new HillShade(world, this.sky.sunDir);
     this.night = new Night(this);                          // night is the driver's choice (Night in the menu, or 0): js/night.js
     this.hud = new Hud(this.app.hudEl, this); leanHud(this.hud);
-    if (this.world.meta.paved && this.world.meta.paved.road) this.map = new RoadMap(this);      // a road has the fast-travel map (the Map key), like the cities and the Playground
+    if ((meta.paved && meta.paved.road) || meta.places) this.map = new RoadMap(this);      // a road has the fast-travel map (the Map key), like the cities and the Playground
     if (this.drag) this.drag.ui();
     if (this.arena) this.arena.ui();
     if (this.race) this.race.ui();
@@ -205,6 +207,7 @@ export class Game {
     for (let i = 0; i < 40; i++) if (!this.view.update(veh.p[0], veh.p[2], 6, q)) break;
     if (this.raceday) this.raceday.settle(veh.p[0], veh.p[2]);
     this.aimer = new Aim(this);      // the view and the ring while the winch line is being placed
+    if (this.polar) this.polar.settle(veh.p[0], veh.p[2]);
     this._camera(1, true);
     progress(1, "Ready");
     // One finger on the view drags the camera round; two fingers pinch it nearer or farther (the mouse wheel does the same).
@@ -306,7 +309,7 @@ export class Game {
       else if (this.convoy) { const note = this.convoy.step(1 / 60); if (note) { this.hud.say(note, 3); this.hud.sync(); } }
       if (this.race) { const note = this.race.step(1 / 60); if (note) this.hud.say(note, 3); }
       // What stands still is looked at every step, not once a drawn frame: at 20 frames a second a rig at 80 mph moves 1.8 m between frames, and went through a tree.
-      this._trees(); if (this.city) this.city.solid(this);
+      this._trees(); if (this.city) this.city.solid(this); if (this.polar) this.polar.solid(this.veh, this.rig.w * 0.55);
       this.acc -= 1 / 60; steps++;
     }
     if (steps === 4) this.acc = 0;
@@ -383,7 +386,7 @@ export class Game {
     this.parts.update(dt, this.app.canvas.height);
     wheelSpray(this.parts, v, this.view.pal, dt, this.q);
     if (w.moved && w.moved.length) this.rocks.sync();
-    this.forest.update(dt, v.p[0], v.p[2]); if (this.grass) this.grass.update(v.p[0], v.p[2]); this.water.update(dt); if (this.track) this.track.update(dt, v.p[0], v.p[2]); if (this.raceday) this.raceday.update(dt, v.p[0], v.p[2]);
+    this.forest.update(dt, v.p[0], v.p[2]); if (this.grass) this.grass.update(v.p[0], v.p[2]); this.water.update(dt); if (this.track) this.track.update(dt, v.p[0], v.p[2]); if (this.raceday) this.raceday.update(dt, v.p[0], v.p[2]); if (this.polar) this.polar.update(dt, v.p[0], v.p[2]);
     this.tracks.update(v, true); if (this.net) { for (const r of this.rigs()) if (r.seen || r.isJob) this.tracks.update(r.veh, false); } else if (this.convoy) this.tracks.update(this.convoy.veh, false); this.tracks.flush();
     if (this.gadgets) this.gadgets.update(dt); if (this.cannon) this.cannon.update(dt);
     if (this.alive) this.alive.update(dt, this.camera, CALM);
@@ -1181,6 +1184,7 @@ export class Game {
       const lie = h.done ? Math.max(0, Math.min(1, (h.relief - 50) / 150)) : 0;
       fx.floor = h.floor || 0; fx.mist = lie * (W && (W.rain || W.snow) ? 1 : this.night.on ? 0.5 : 0.3 + 0.7 * Math.max(0, Math.min(1, (0.62 - el) / 0.35)));
       fx.shafts = this.night.on || (W && W.cloud >= 1) ? 0 : 0.25 + 0.5 * Math.max(0, Math.min(1, (0.7 - el) / 0.4));
+      if (this.polar) { if (!(W && (W.rain || W.snow))) fx.mist = 0; fx.shafts *= 0.3; }      // the driest, clearest air there is
       const want = CALM ? 0 : Math.max(0, Math.min(1, (sp - 25) / 35)); fx.speed += (want - fx.speed) * Math.min(1, dt * 3);
     }
     if (this.reflect) {
@@ -1204,7 +1208,7 @@ export class Game {
   dispose() {
     if (this.pace) this.pace.dispose(); if (this.aimer) this.aimer.dispose();
     if (this.map) this.map.dispose();
-    if (this.raceday) this.raceday.dispose();
+    if (this.raceday) this.raceday.dispose(); if (this.polar) this.polar.dispose();
     this.running = false; if (this.kid) { this.gone = true; this.kid.dispose(); this.kid = null; } if (this.gadgets) this.gadgets.dispose(); if (this.cannon) this.cannon.dispose(); if (this.alive) this.alive.dispose(); if (this.wrecker) this.wrecker.dispose();
     const c = this.app.canvas; c.removeEventListener("pointerdown", this._pd); c.removeEventListener("pointermove", this._pm); c.removeEventListener("pointerup", this._pu); c.removeEventListener("pointercancel", this._pu); c.removeEventListener("lostpointercapture", this._pu); if (this._relOff) this._relOff(); c.removeEventListener("wheel", this._wh);
     this.gone = true; for (const r of this.remotes.values()) if (r) r.dispose(); this.remotes.clear(); if (this.net) { this.net.onJoined = this.net.onLeft = this.net.onState = this.net.onEvent = this.net.onLink = this.net.onRoster = null; this.convoy = null; }

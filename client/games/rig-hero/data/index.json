@@ -418,5 +418,17 @@
   "biome": "desert",
   "elevMax": 169,
   "approx": false
+ },
+ "k9": {
+  "id": "k9",
+  "length": 17647,
+  "gain": 702,
+  "lidar": 1.0,
+  "bytes": 3780394,
+  "lat": -77.845632,
+  "lon": 166.640919,
+  "biome": "polar",
+  "elevMax": 302,
+  "approx": false
  }
 }

@@ -19,7 +19,7 @@ export class Hud {
     this.root = root; this.g = game; root.innerHTML = ""; root.hidden = false;
     this._taps = taps(root);      // every key on the driving screen takes a tap, also with a thumb on the gas (touch.js)
     const touch = matchMedia("(pointer: coarse)").matches || !!(game.app && game.app.seat);      // half a split screen is a small screen: the layout made for those
-    root.classList.toggle("touch", touch);
+    root.classList.toggle("touch", touch); root.classList.toggle("snowy", !!game.polar);
     // --- top: trail, stage, progress, time, damage
     const top = $("div", "hud-top");
     const tb = $("div", "panel trailbox");

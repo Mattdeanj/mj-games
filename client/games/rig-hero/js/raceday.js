@@ -102,7 +102,7 @@ function person(x, ox, R, kind) {
 }
 
 // Flat-shaded pieces gathered into one mesh: boxes, panels and roofs, each corner with its colour and its place in a picture.
-class Buf {
+export class Buf {
   constructor() { this.pos = []; this.uv = []; this.col = []; this.idx = []; }
   quad(a, b, c, d, col = [1, 1, 1], u = [0, 0, 1, 0, 1, 1, 0, 1]) { const v = this.pos.length / 3; this.pos.push(...a, ...b, ...c, ...d); this.uv.push(...u); for (let i = 0; i < 4; i++) this.col.push(col[0], col[1], col[2]); this.idx.push(v, v + 1, v + 2, v, v + 2, v + 3); }
   tri(a, b, c, col) { const v = this.pos.length / 3; this.pos.push(...a, ...b, ...c); this.uv.push(0, 0, 1, 0, 0.5, 1); for (let i = 0; i < 3; i++) this.col.push(col[0], col[1], col[2]); this.idx.push(v, v + 1, v + 2); }

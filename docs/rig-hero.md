@@ -5027,3 +5027,32 @@ from the Glamis Beach Store up the Sand Highway to Oldsmobile Hill, along the gr
   of script memory (`k7`: 127). Low at iPad size draws in the same time as `t3`. Not tried on a real phone or iPad.
 - **To take pictures**: replace `game._camera` with nothing first. After physics is stepped in one go the chase camera is
   left behind, under the sand, and a dune seen from below looks like a wall with a hole in the ground.
+
+## Antarctica, trail k9 (owner, 2026-12-28: "And then let's do Antarctica")
+
+Eleven miles on Ross Island: Hut Point, through McMurdo Station, the Castle Rock Loop over the ice cap, down to the Ross
+Ice Shelf, across the pressure ridges to Scott Base, past the wind turbines and up Crater Hill. Listed under More.
+
+**Real.** The ground is REMA v2.0 (Polar Geospatial Center, 2 m satellite stereo survey, CC BY 4.0), moved from ellipsoid to
+sea level (`SEA`). The colour, and with it which ground is snow, rock or blue ice, is Copernicus Sentinel-2. The station
+roads, the Castle Rock Loop, and the footprints of the buildings, tanks, masts, poles and turbines are OpenStreetMap.
+
+**Ours.** The line of about a mile across the pressure ridges (in life a guided walk, not a road), and the short join from
+the Scott Base road up Crater Hill. The thirteen named obstacles and the wind-cut snow. Heights, colours, windows and roofs
+of the buildings. Parked vehicles, flags, seals and penguins. The flags follow the real code: red and green for a safe way,
+black for danger. Emperor penguins do pass there, but rarely.
+
+**Rebuild** (from `tools/rig-hero`, cache in `RH_CACHE`): `antarctica.py` (fetches, draws the route, writes `k9` in
+`tracks.json`), `bake.py k9`, `node catalog.mjs`, `node obstacles-site.mjs k9`, `node obstacles-grade.mjs k9`,
+`node relief.mjs k9`. Obstacles are asked for by name and place in `PLAN` in `antarctica.py`; `aim` is the grade wanted.
+Then `node tests/obstacles.mjs k9` and `node tests/all-trails.mjs jeep-wrangler-jl k9`.
+
+- **Biome `polar`** (`meta.biome`), with `meta.polar` for what stands there: `js/antarctica.js` builds and animates it
+  (stations, tanks, turning turbines, shelters, flags, vehicles, animals, the steam over Mount Erebus, blowing snow). No
+  blowing snow on Low or with reduced motion. `solid(veh, R)` is what the rig hits.
+- **Two surfaces**: `ICE` (9, blue ice) and `PACKED` (10, the groomed line and wind-packed snow). Snow obstacles ride as
+  packed snow; as loose snow a rig needed seven minutes for 200 m. No other place uses either number.
+- **Fast-travel map**: any place whose `meta.places` lists spots gets the Map key, not only paved roads.
+- A building the road touches is moved back from it when the place is built, never the road.
+- `.snowy` on the driving screen darkens the see-through pedals, Menu and Full screen, which could not be read over snow.
+- **Cost** beside Black Bear Pass (`tests/perf.mjs`, Medium): 294 draw calls and 1.42 M triangles against 361 and 2.08 M.

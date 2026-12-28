@@ -23,7 +23,7 @@ export const LOCK_SCRUB = [3.6, 1.1];   // how hard a locked axle fights a turn:
 export const BASE_GAS = 0.18, BASE_MS = [2.24, 4.47];      // the pedal's first touch, and the pace it holds in low and high range (5 and 10 mph)
 export const SWAY_AUTO_MS = 20.1, TURN_ASSIST_MS = 5.4;
 const SWAY_FREE_MS = 8.9, SWAY_BACK_MS = 11.2;      // 20 and 25 mph
-import { SURFACES, MODES, DIRT, GRAVEL, GRASS, ROCK, SAND, MUD, SNOW, BED, ASPHALT } from "./surfaces.js";
+import { SURFACES, MODES, DIRT, GRAVEL, GRASS, ROCK, SAND, MUD, SNOW, BED, ASPHALT, ICE, PACKED } from "./surfaces.js";
 import { engineOf, fitOf, treadOf, stockTread, TREAD_BY_ID, fitsRig } from "./rigs.js";
 import { Gearbox } from "./gearbox.js";
 const REV_MS = 16, REV_G = 0.45, REV_FREE = 2.5, REV_LEAST = 0.02;      // backwards: the one reverse gear runs out of revs at 36 mph in high range (m/s; low range is that slow already); see step() for the steering
@@ -516,6 +516,7 @@ export class Vehicle {
       let mu = sd.mu * (1 + sd.air * air);
       if (wh.surf === ROCK && !wh.board) mu *= this.rockMu;
       if (wh.surf < 8 && !wh.board) mu *= this.tread.g[wh.surf];      // the tyre type on this ground
+      else if ((wh.surf === ICE || wh.surf === PACKED) && !wh.board) mu *= 0.6 + 0.4 * this.tread.g[SNOW];      // bare ice and packed snow: a tyre made for snow helps, less than it does in the soft
       if (sd.terrain && modeDef.matches.indexOf(sd.terrain) >= 0) mu *= 1.06;
       if (wh.water > 0.02 && wh.surf !== BED) mu *= 0.82;
       // What the tyre carries with it. Out of a creek the tread is wet for a few seconds: slick on rock, a little on dirt.

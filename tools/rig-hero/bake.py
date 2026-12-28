@@ -46,7 +46,7 @@ MIDREACH = 1700
 PACK = 24       # near tiles per pack file
 
 # surface classes (also in js/surfaces.js)
-DIRT, ROCK, SAND, MUD, SNOW, GRASS, GRAVEL, BED, ASPHALT = range(9)
+DIRT, ROCK, SAND, MUD, SNOW, GRASS, GRAVEL, BED, ASPHALT, ICE = range(10)
 TERRAIN_CLASS = {"R": ROCK, "S": SAND, "W": BED, "N": SNOW, "M": MUD}
 
 
@@ -103,6 +103,7 @@ def _year(key):
 
 def read1m(zone, e0, n0, w, h):
     """1 m lidar heights for pixel centres e0+i, n0-j (i<w, j<h). NaN where there is none."""
+    if DEM: return DEM.heights(*np.meshgrid(e0 + np.arange(w, dtype=np.float64), n0 - np.arange(h, dtype=np.float64)))
     ck = os.path.join(CACHE, "dem1m", "%d_%.1f_%.1f_%d_%d.npy" % (zone, e0, n0, w, h))
     if os.path.exists(ck): return np.load(ck)
     os.makedirs(os.path.dirname(ck), exist_ok=True)
@@ -231,6 +232,9 @@ def s2_read(lat, lon, tr_inv, x0, z0, x1, z1, e_org, n_org, res=10):
 
 
 # ---------------------------------------------------------------- bake
+DEM = None        # a trail outside the lidar survey can bring its own ground: a module with heights(E, N) and picture(E, N) (antarctica.py)
+
+
 def snap_to_roadbed(px, pz, zone, e_org, n_org, reach=6):
     """The mapped line is drawn by hand and sits a few metres off the real wheel tracks in places, which on
     1 m lidar can put it over a cut bank or along a sidehill. Slide it sideways (never more than `reach`
@@ -276,10 +280,24 @@ def kerbs(rows, n):
     return k
 
 
+def polar_meta(P, loc, at_ll):
+    """What stands about in Antarctica (js/antarctica.js draws it), from map coordinates to the trail's own metres."""
+    xz = lambda q: [round(v, 1) for v in loc(*q[:2])]
+    return {"houses": [{**{k: v for k, v in b.items() if k != "p"}, "p": [xz(q) for q in b["p"]]} for b in P["houses"]],
+            "tanks": [{**{k: v for k, v in b.items() if k != "p"}, "p": xz(b["p"])} for b in P["tanks"]],
+            "things": [{**{k: v for k, v in b.items() if k not in ("p", "to")}, "p": xz(b["p"]), **({"to": xz(b["to"])} if b.get("to") else {})} for b in P["things"]],
+            "flags": [[at_ll(a), at_ll(b)] for a, b in P["flags"]], "ridges": [at_ll(q) for q in P["ridges"]]}
+
+
 def bake(tid):
     import trails
     T = trails.TRAILS[tid]
     paved = bool(T.get("paved"))
+    global DEM
+    DEM = None
+    if T.get("dem") == "rema":
+        import antarctica as DEM
+        DEM.fetch()
     if not T.get("route") and not T.get("line"):
         log(tid, T["name"], ": no route yet (%s)" % T.get("note", "not located")); return None
     t_start = time.time()
@@ -322,6 +340,7 @@ def bake(tid):
         px = np.interp(si, s, px); pz = np.interp(si, s, pz)
     s = np.r_[0, np.cumsum(np.hypot(np.diff(px), np.diff(pz)))]; L = float(s[-1])
     tree = cKDTree(np.c_[px, pz])
+    def at_ll(q): return int(tree.query([tr.transform(*q)[0] - e_org, -(tr.transform(*q)[1] - n_org)])[1])      # metres along the line of the point nearest a longitude, latitude
     log("  route %.1f km, %d%% on named ways" % (L / 1000, 100 * named / max(length, 1)))
     tunnels = []
     for a_, b_ in T.get("tunnel", []):
@@ -364,8 +383,8 @@ def bake(tid):
     GX, GZ = np.meshgrid(gx, gz)
     glon, glat = tr_inv.transform(e_org + GX, n_org - GZ)
     tz = 14 if max(gw, gh) * MIDRES < 30000 else 13
-    terr = Terr(tz, glon.min() - 0.002, glat.min() - 0.002, glon.max() + 0.002, glat.max() + 0.002)
-    midh = terr.sample(glon, glat).astype(np.float32)
+    if DEM: midh = ndimage.gaussian_filter(DEM.heights(e_org + GX, n_org - GZ), 0.4)
+    else: midh = Terr(tz, glon.min() - 0.002, glat.min() - 0.002, glon.max() + 0.002, glat.max() + 0.002).sample(glon, glat).astype(np.float32)
     midh = ndimage.gaussian_filter(midh, 0.6)
     street = bool(T.get("street")); town = None; pin_h = None
     if street:
@@ -385,13 +404,14 @@ def bake(tid):
         midh = (midh + (road - midh) * smooth(350, 120, dq[:, 0].reshape(GX.shape))).astype(np.float32)
         midh[town.sea_at(GX, GZ, midh < 0.6)] = SEA_BED
     # --- far: one square around everything
-    fx0 = mx0 * MID - 14000; fz0 = mz0 * MID - 14000
-    fsize = max((mx1 - mx0) * MID, (mz1 - mz0) * MID) + 28000
+    reach = T.get("far", 14000)
+    fx0 = mx0 * MID - reach; fz0 = mz0 * MID - reach
+    fsize = max((mx1 - mx0) * MID, (mz1 - mz0) * MID) + 2 * reach
     fn = 257; fres = fsize / (fn - 1)
     FX, FZ = np.meshgrid(fx0 + np.arange(fn) * fres, fz0 + np.arange(fn) * fres)
     flon, flat = tr_inv.transform(e_org + FX, n_org - FZ)
     zf = int(np.clip(round(math.log2(40075000 * math.cos(math.radians(lat0)) / 256 / fres)), 7, 12))
-    farh = Terr(zf, flon.min() - 0.01, flat.min() - 0.01, flon.max() + 0.01, flat.max() + 0.01).sample(flon, flat)
+    farh = DEM.heights(e_org + FX, n_org - FZ, False) if DEM else Terr(zf, flon.min() - 0.01, flat.min() - 0.01, flon.max() + 0.01, flat.max() + 0.01).sample(flon, flat)
     farh = np.maximum(farh, -50)
     if street: farh[farh < 0.6] = SEA_BED          # far out the tiles' own zero is the sea
     fbase = math.floor(float(farh.min()))
@@ -465,7 +485,8 @@ def bake(tid):
     cx0, cz0, cx1, cz1 = mx0 * MID, mz0 * MID, mx1 * MID, mz1 * MID
     cres = 10
     while (cx1 - cx0) / cres > 2048 or (cz1 - cz0) / cres > 2048: cres *= 2
-    s2 = s2_read(lat0, lon0, tr_inv, cx0, cz0, cx1, cz1, e_org, n_org, cres)
+    CX, CZ = np.meshgrid(cx0 + (np.arange((cx1 - cx0) // cres) + 0.5) * cres, cz0 + (np.arange((cz1 - cz0) // cres) + 0.5) * cres)
+    s2 = (DEM.picture(e_org + CX, n_org - CZ)[0], np.zeros(CX.shape, np.float32)) if DEM else s2_read(lat0, lon0, tr_inv, cx0, cz0, cx1, cz1, e_org, n_org, cres)
     biome = trails.biome(T)
     if s2: rgb, ndvi = s2
     snow_map = None
@@ -539,10 +560,18 @@ def bake(tid):
             zones.append((kind, c - ln / 2, c + ln / 2, int(rng.integers(1 << 30)))); got += ln
     # the named obstacles first: about one a mile, each a real test. Ordinary zones fill in between them, lighter.
     import obstacles as OB
-    obst, feats, ob_rocks, ob_zones = OB.plan(tid, L, diff, biome, share, px, pz, grade, hollow, rng) if ns else ([], [], [], [])
+    obst, feats, ob_rocks, ob_zones = OB.plan(tid, L, diff, biome, share, px, pz, grade, hollow, rng, [dict(q, s=at_ll(q["at"])) for q in T.get("plan", [])]) if ns else ([], [], [], [])
     zones += ob_zones
     for o in obst:
         if not any(z[1] < o["s1"] and z[2] > o["s0"] for z in ob_zones): zones.append(("O", o["s0"], o["s1"], 0))      # keeps other zones off it
+    polar = biome["id"] == "polar"
+    if polar:
+        # Snow or bare volcanic ground along the line is what the satellite saw, not a zone. Drifts go on the snow,
+        # rock gardens on the bare ground.
+        on_snow = DEM.picture(e_org + px, n_org - pz)[1] > 0.5
+        share = {"N": 0.0, "R": 0.0}
+        place("N", L * 0.13, lambda: rng.uniform(60, 170), ndimage.binary_erosion(on_snow, np.ones(121, bool)), 0.12)
+        place("R", L * 0.035, lambda: rng.uniform(25, 60), ndimage.binary_erosion(~on_snow, np.ones(61, bool)) & (np.arange(n_s) > T.get("rough_from", 0)))
     if share.get("W"):
         # fords: the level low spots, well apart
         nford = int(np.clip(round(L * share["W"] / 500), 1, 8))
@@ -854,6 +883,17 @@ def bake(tid):
                 lane = dp < pit["half"] + 0.4; cls[lane] = ASPHALT; tread = np.maximum(tread, smooth(pit["half"] + 0.5, pit["half"], dp)); green &= dp > pit["half"] + 14; sea &= ~lane
             veg = np.where(green, 0.55, 0.0) * smooth(hw + 6, hw + 10, d)
             h = np.where(sea, SEA_BED, h); cls[sea] = BED; veg[sea] = 0
+        if polar:
+            _, snow_, ice_ = DEM.picture(e_org + X, n_org - Z); edge = (fbm(X, Z, 7, 61, 3) - 0.5) * 0.7      # the picture is 10 m: its edges are broken up
+            cls[:] = np.where(slope > biome["rock_slope"], ROCK, GRAVEL)
+            sn = (snow_ + edge > 0.5) & (slope < 52); ic = sn & (ice_ + edge * 0.8 > 0.5) & (d > 2.2)
+            # refrozen pools on the level sea ice in the hollows between the pressure ridges (a rule: where they lie changes every summer)
+            rr = T["ridges"]; ic |= (h < 2.2) & (sp > at_ll(rr[0])) & (sp < at_ll(rr[1])) & (fbm(X, Z, 26, 83, 3) > 0.47)
+            # sastrugi: the wind's low ridges in open snow, off the groomed track (a rule: the survey is too coarse to hold them)
+            u = X * 0.94 + Z * 0.34; v = Z * 0.94 - X * 0.34
+            sas = np.maximum(fbm(u / 5.5, v, 3.1, 91, 3) - 0.46, 0) * 1.5 * (0.35 + 0.9 * fbm(X, Z, 90, 95, 2))
+            h = h + sas * smooth(2.6, 7.0, d) * sn * ~ic
+            cls[sn] = SNOW; cls[ic] = ICE; veg[:] = 0
         veg[slope > 38] *= 0.15
         for o in obst:
             if o.get("bypass"): veg[(sp > o["s0"] - 10) & (sp < o["s1"] + 10) & (d < 8)] = 0      # no brush in the easier line
@@ -876,7 +916,7 @@ def bake(tid):
                 veg *= 1 - wgt
             elif kind == "N":
                 wgt = m_s
-                cls[(wgt > 0.5) & (slope < 50)] = SNOW
+                if not polar: cls[(wgt > 0.5) & (slope < 50)] = SNOW
                 drift = (fbm(X, Z, 9, seed) * 0.35 + 0.08) * smooth(55, 35, slope)
                 h = h + wgt * drift * (1 - 0.55 * tread)
                 veg *= 1 - 0.5 * wgt
@@ -972,7 +1012,6 @@ def bake(tid):
             ks = np.unique(np.concatenate([np.asarray(tree.query_ball_point([(t[0] + 0.5) * NEAR, (t[1] + 0.5) * NEAR], CORRIDOR + NEAR * 0.71), int) for t in chunk]))
             if len(ks):
                 cut = np.flatnonzero(np.diff(ks) > 60); packs[-1]["ss"] = [[int(ks[a]), int(ks[b])] for a, b in zip(np.r_[0, cut + 1], np.r_[cut, len(ks) - 1])]
-    mids = []
     mid_order = sorted(mid)
     n2 = MID // MIDRES + 1
     cols = 4; rows = (len(mid_order) + cols - 1) // cols
@@ -1078,6 +1117,7 @@ def bake(tid):
                                     "lots": [loc_(l_["p"]) for l_ in RD_.get("lots", [])], "miles": [{"n": m_["n"], "name": m_.get("name"), "s": at_(m_["p"])} for m_ in RD_.get("miles", [])],
                                     "cog": [loc_(c_) for c_ in RD_.get("cog", [])]}
         log("  road: %d tunnels and sheds, %d bored (%s m), barriers on %.0f%% of the sides, %d buildings, %d lakes" % (len(tunnels), len(bores), ", ".join(str(b - a) for a, b in bores), 50 * np.mean((rails & 1) + (rails >> 1)), len(side), len(lakes)))
+    places = [{"name": n_, "s0": at_ll([lo_, la_])} for n_, lo_, la_ in T.get("places", [])]
     meta = {
         "id": tid, "name": T["name"], "state": T["state"], "difficulty": diff,
         "stages": stage_info, "length": round(L), "gain": round(gain), "elevMin": round(min(elev)), "elevMax": round(max(elev)),
@@ -1096,7 +1136,8 @@ def bake(tid):
                       **({"pit": {"p": [[round(float(pit["x"][i]), 2), round(float(pit["z"][i]), 2), round(float(pit["y"][i]), 2)] for i in range(0, len(pit["x"]), 2)], "half": pit["half"], "s0": pit["s0"], "s1": pit["s1"], "line": pit["line"] // 2}} if pit else {}),
                       **({"rail": T["rail"]} if "rail" in T else {}), **({"tunnel": tunnels} if tunnels else {}),
                       **({"street": True, "sea": 0, "boats": [[round(b[0], 1), round(b[1], 1), round(b[2], 2), b[3]] for b in town.moorings(tree, float(half.max()) + 3)]} if street else {})}} if paved else {}),
-        **({"drag": True} if T.get("drag") else {}),
+        **({"drag": True} if T.get("drag") else {}), **({"places": places, "marks": [{"name": q["name"], "s": q["s0"] + 12, "side": 1, "off": 0} for q in places[1:-1]]} if places else {}),
+        **({"polar": polar_meta(T["polar"], lambda lo_, la_: (float(tr.transform(lo_, la_)[0] - e_org), float(-(tr.transform(lo_, la_)[1] - n_org))), at_ll)} if T.get("polar") else {}),
         "source": {"route": T.get("source", "OpenStreetMap via Overture Maps"), "named": round(named / max(length, 1), 2), "note": T.get("note", "")},
     }
     json.dump(meta, open(os.path.join(out, "meta.json"), "w"), separators=(",", ":"))
