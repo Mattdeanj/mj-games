@@ -21,6 +21,8 @@ BIOMES = {
     "sierra":    dict(slickrock=False, sandy=True, gravel=False, rough=1.2, ndvi=0.30, veg0=0.25, veg1=0.70, rock_slope=28),
     "forest":    dict(slickrock=False, sandy=False, gravel=False, rough=0.9, ndvi=0.70, veg0=0.40, veg1=0.85, rock_slope=36),
     "pine":      dict(slickrock=False, sandy=True, gravel=False, rough=0.5, ndvi=0.55, veg0=0.35, veg1=0.80, rock_slope=38),
+    # Antarctica: nothing grows. Snow, blue ice or bare volcanic ground is read from the satellite picture (antarctica.py)
+    "polar":     dict(slickrock=False, sandy=False, gravel=True, rough=0.5, ndvi=0.0, veg0=0.9, veg1=1.0, rock_slope=31),
     "prairie":   dict(slickrock=False, sandy=False, gravel=True, rough=0.6, ndvi=0.50, veg0=0.50, veg1=0.90, rock_slope=32),
 }
 STATE_BIOME = {"UT": "slickrock", "NV": "desert", "AZ": "desert", "TX": "desert", "CA": "sierra", "CO": "alpine", "MT": "alpine",

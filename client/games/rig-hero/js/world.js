@@ -580,8 +580,11 @@ export class World {
     if (this.props) { const s = this.props.surf(x, z); if (s >= 0) return s; }
     const n = this.NN;
     let i = Math.round(x - t.tx * this.NS), j = Math.round(z - t.tz * this.NS);
+    const c = t.s[(j * n + i) * 3];
+    // Antarctica: the groomed line is packed snow, and so are the shapes that stand on snow and ice; beside the line it is soft
+    if (this.meta.biome === "polar" && (c === 4 || c === 9)) return this.hasRocks && Math.abs(this.rockAt(x, z)) > 0.03 || c === 4 && t.s[(j * n + i) * 3 + 1] > 90 ? 10 : c;
     if (this.hasRocks && Math.abs(this.rockAt(x, z)) > 0.03) return 1;      // on a rock, or in one that is cut away
-    return t.s[(j * n + i) * 3];
+    return c;
   }
   tread(x, z) {
     const t = this.nearTile(x, z);
