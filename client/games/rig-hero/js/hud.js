@@ -334,15 +334,17 @@ export class Hud {
     for (const m of this.msg.children) { if (m.hidden || (m === this.hint && !m.classList.contains("show"))) continue; const b = m.getBoundingClientRect(); if (hit(b, l) || hit(b, rt)) return false; }
     return true;
   }
-  say(text, secs = 4) {
+  // whole: for as long as was asked, to go with a banner that stays as long
+  say(text, secs = 4, whole = false) {
     if (!text) return;
     if (text === this.lastHint && this.hintT > 0) return;
     // a line stays long enough to read (about 14 characters a second) and no longer: 3.5 s at the very most
-    this.lastHint = text; this.hint.textContent = text; this.hint.classList.add("show"); this.hintT = Math.min(secs, 3.5, 1.2 + text.length / 28);
+    this.lastHint = text; this.hint.textContent = text; this.hint.classList.add("show"); this.hintT = whole ? secs : Math.min(secs, 3.5, 1.2 + text.length / 28);
   }
-  flash(title, sub) {
-    this.banner.innerHTML = ""; this.banner.append($("b", null, title), $("span", null, sub || ""));
-    this.banner.classList.remove("show"); void this.banner.offsetWidth; this.banner.classList.add("show");
+  // secs: how long it stays, for a line that takes longer to read than a name; quip: the line is a sentence, so it is set as one
+  flash(title, sub, secs, quip = false) {
+    this.banner.innerHTML = ""; this.banner.append($("b", null, title), $("span", quip ? "quip" : null, sub || ""));
+    this.banner.style.animationDuration = secs ? secs + "s" : ""; this.banner.classList.remove("show"); void this.banner.offsetWidth; this.banner.classList.add("show");
   }
   dispose() { if (this.holds) for (const h of this.holds) forget(h); if (this._fullOff) this._fullOff(); if (this.shifter) this.shifter.dispose(); this.root.innerHTML = ""; this.root.hidden = true; this.root.className = ""; }
 }

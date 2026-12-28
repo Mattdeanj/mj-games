@@ -27,6 +27,7 @@ export function touch(a, b, mine = false) {
   const ia = a.inv, ib = b.inv, out = Math.min(pen, 0.5) * 0.4 / (ia + ib); a.p[0] += nx * out * ia; a.p[2] += nz * out * ia; if (!mine) { b.p[0] -= nx * out * ib; b.p[2] -= nz * out * ib; }
   const rax = (px - a.p[0]) * LEVER, raz = (pz - a.p[2]) * LEVER, rbx = (px - b.p[0]) * LEVER, rbz = (pz - b.p[2]) * LEVER, ka = raz * nx - rax * nz, kb = rbz * nx - rbx * nz;
   const rvx = a.v[0] + a.w[1] * raz - b.v[0] - b.w[1] * rbz, rvz = a.v[2] - a.w[1] * rax - b.v[2] + b.w[1] * rbx, vn = rvx * nx + rvz * nz; if (vn >= 0) return 0;
+  a.bumped = Math.max(a.bumped || 0, -vn); b.bumped = Math.max(b.bumped || 0, -vn);      // (for rub.js)
   const j = -(1 + BOUNCE) * vn / (ia + ib + ka * ka / a.Iy + kb * kb / b.Iy), tx = -nz, tz = nx, vt = rvx * tx + rvz * tz, f = -Math.sign(vt) * Math.min(RUB * j, Math.abs(vt) / (ia + ib));
   const ix = nx * j + tx * f, iz = nz * j + tz * f; a.v[0] += ix * ia; a.v[2] += iz * ia; a.w[1] += ka * j / a.Iy;
   if (!mine) { b.v[0] -= ix * ib; b.v[2] -= iz * ib; b.w[1] -= kb * j / b.Iy; }

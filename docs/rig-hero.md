@@ -760,7 +760,7 @@ The owner wants no breaks or damage, so no card may depend on something failing.
   stick. It goes back when the view is changed or the view is tapped twice (`centreCamera`). The Camera key steps
   through `VIEWS` in `js/game.js` in the order of `VIEW_ORDER`: Chase, Far chase, Bird's eye, Side, Front bumper, Over
   the hood, Front wheel, Rear axle, and says the name of each. The ones that circle the rig (`orbit`) and the two from
-  the rig itself (`look`: hood, bumper) can be turned and tilted. `tests/camera.mjs` checks all of it. Sounds for steel dragging (`veh.scrape` from the body contacts), gravel, mud, wind, gear whine in low range,
+  the rig itself (`look`: hood, bumper) can be turned and tilted. `tests/camera.mjs` checks all of it. Sounds for steel on rock (`js/metal-sound.js`, see "Scrapes, marks and the trail score"), gravel, mud, wind, gear whine in low range,
   suspension knocks, transfer case clunk and locker hiss and snap (`js/audio.js`).
 - Logbook (`app.logbook()`, `save.log`): trails finished, best time and rig, times by rig, each obstacle conquered clean
   and in which rigs (saved the moment it happens). A run with Skip or a forward Jump to convoy is not a time.
@@ -4323,3 +4323,24 @@ Rigs on their own tires come out the same (Wrangler, Willys, Jimny). The check n
 at 10,500 ft: the first is told 4L and nothing else, the second nothing. What is left is a Jimny on 66s, which is simply too weak for them.
 The winch was measured too, for the first time: pulled over 26 obstacles rated 4 and up, a G-Class and a Jimny got over 49 of 52 on the
 line alone, with 2 rollovers. Nothing changed there.
+
+## Scrapes, marks and the trail score (owner, 2026-12-28)
+Three things from one set of contact notes. The physics writes on each body point and axle housing how hard, how fast and how far
+it touched (`rubF`, `rubV`, `rubS`, `rubD`), plus `veh.bumped`, and never reads them back, so no obstacle grade can move. `Rubs` in
+`js/rub.js` reads and clears them once a tick and feeds the sound, the marks and the score.
+- **Sounds (`js/metal-sound.js`), always on.** Steel is made by ringing a set of damped tones with random grains, baked once into short loops
+  and hits: skid plate, frame or axle, and body panel. Speed and force drive the loop's rate and level; hits get louder and sharper with speed.
+  Nobody has listened to them yet; `tests/metal-sound.mjs [out.wav]` checks levels and saves a recording.
+- **Marks (`js/rock-marks.js`), always on.** One mesh of 2,600 strips, the oldest reused: pale crushed stone with steel or paint in it, faded
+  at the ends, and a bruise where something hit. Not on water or loose rocks, and not from friends' or the convoy's rigs. `tests/rock-marks-shot.mjs`.
+- **Trail score (`js/trail-score.js`), a switch in Settings, off by default.** Each named obstacle starts at 10. All numbers are in `COST` and the
+  constants beside it: scratch 1, scrape 2, long scrape 3, hard hit 3, big hit 4, rollover 5, winch, boards, strap or a lift back to the
+  trail 2 each, retry 1 (touches start over). A skid plate or sliders halve what the belly and sills cost. Tires never count. Skipped is 0, getting
+  over is at least 1. 10 is clean, 7 to 9 a close call, 6 and under rough, each with its own `LINES`; none repeats until its level is used up.
+  Up to 3 bonus points: lockers off where the rating calls for them, tires smaller than called for, nothing added. The end sheet shows the total
+  out of 10 an obstacle, and the Logbook keeps the best.
+- **Touches do not simply add up.** They did at first, and nearly every real obstacle came out 1. The worst touch now costs its full price and
+  each other one a quarter (`MORE`). The computer driving a Wrangler over five trails then averages, per obstacle, 2 to 8 stock, 5 to 9 on 37s
+  with 3 in of lift, and 8 to 9 on 40s with 6 in and skid plates.
+- Chosen without asking the owner: `MORE`, the easier line earning at most 5, the lift costing 2, an obstacle flown over not being scored,
+  a rig change inside an obstacle counting as a retry, and no score in races, recovery jobs or places without a trail. `tests/trail-score.mjs`.

@@ -5,6 +5,9 @@ import * as THREE from "../vendor/three.module.min.js";
 import { World } from "./world.js";
 import { Vehicle, TURN_ASSIST_MS } from "./physics.js";
 import { trunks } from "./contact.js";
+import { Rubs } from "./rub.js";
+import { TrailScore, lineFor, added } from "./trail-score.js";
+import { RockMarks } from "./rock-marks.js";
 import { RIG, PRESSURES, engineOf } from "./rigs.js";
 import { MODES, MUD } from "./surfaces.js";
 import { TerrainView, PALETTES } from "./terrain-view.js";
@@ -100,6 +103,7 @@ export class Game {
     this.input = app.input; this.sound = app.sound; this.feel = new Feel(app.settings);
     this.running = false; this.paused = false; this.done = false;
     this.clock = 0; this.penalty = 0; this.points = 0; this.resets = 0; this.started = false;
+    this.card = new TrailScore(0);      // the trail score (trail-score.js): kept whether or not it is shown
     this.obNext = 0; this.obState = []; this.obTold = -1; this.obHelp = false; this.obIn = 0; this.obLane = 0;
     this.s = 0; this.pi = 0; this.stage = -1; this.checkS = 0; this.cam = 0; this.camYaw = 0; this.camPitch = 0; this.drag = null; this.orbit = 0;
     this.uses = { "traction-boards": 3, shovel: 3, "spare-tire": 1, "zip-ties": 1, "rooftop-tent": 1, "tow-strap": this.gear.has("tow-strap") ? 1 : 0 };
@@ -146,6 +150,7 @@ export class Game {
     this.view.onActive = (tile, on) => { if (on) { this.forest.add(tile); this.rocks.add(tile); } else { this.forest.remove(tile); this.rocks.remove(tile); } };
     this.water = buildWater(scene, world, this.view.bump); this.tracks = new TrackMap(); this.tracks.world = world; this.view.track.tex.value = this.tracks.uniform.tex.value; this.view.track.o = this.tracks.uniform.o; this.view.track.bind();
     this.markers = new Markers(scene, world);
+    this.marks = new RockMarks(scene, world, this.view.pal.cls[1]);      // what the rig's metal leaves on the rock
     if (meta.city) this.city = new City(scene, world, await City.read(read, meta), this.settings.quality, this.sky);      // a city draws its own streets
     else if (meta.paved) this.track = new Track(scene, world, this.view);
     if (meta.paved && meta.paved.raceday) this.raceday = new RaceDay(scene, world, this.settings.quality);      // a hill climb on race day: the start arch, pits, crowd, hay bales, the finish
@@ -164,6 +169,8 @@ export class Game {
     { const P = this.view.pal.cls, lin = c => [c[0] * 0.55, c[1] * 0.5, c[2] * 0.45], pale = c => [c[0] * 1.5 + 0.05, c[1] * 1.45 + 0.05, c[2] * 1.4 + 0.045]; this.grime = new Grime(this.model, veh, lin(P[3]), pale(P[0])); this._grimeCols = [lin(P[3]), pale(P[0])]; }
     if (asset2) this.convoy = new Convoy(this, this.convoyRig, asset2);
     if (this.convoy) this.convoy.veh.rain = this.rain;
+    this.card.n = world.obstacles.length;
+    this.rubs = new Rubs(this.marks, new THREE.Color(this.rig.color), this.card); this.convoyRubs = this.convoy ? new Rubs(this.marks, new THREE.Color(this.convoy.rig.color)) : null;
     if (this.convoy) this.convoy.grime = new Grime(this.convoy.model, this.convoy.veh, this._grimeCols[0], this._grimeCols[1]);
     if (this.jobsMode) this.jobs = new Jobs(this);
     if (this.raceSetup) { this.race = new Race(this, this.raceSetup); await this.race.load(); }
@@ -302,6 +309,9 @@ export class Game {
     w.want(this.s);
     // a circuit: name each part of the lap as the rig comes into it
     if (w.sections && !this.done) { const i = this.secNext || 0, q = w.sections[i]; if (q && this.s >= q.s0 - 5) { this.secNext = i + 1; if (i) { const sp = this._split(i - 1); this.hud.flash(q.name, sp.indexOf("vs best") > 0 ? sp.slice(3) : "Part " + (i + 1) + " of " + w.sections.length + sp); } } }
+    // the body on the rock: for the sound, the marks and how cleanly an obstacle was driven (rub.js)
+    { const o = w.obstacles[this.obNext]; if (o && !this.done) this.card.watch(dt, this.obNext, this.s > o.s0 - 4, v, w.boards.length > 0, !!(this.convoy && this.convoy.strap && this.convoy.pulling)); }
+    v.rub = this.rubs.step(v, w); if (this.convoyRubs && this.convoy) this.convoyRubs.step(this.convoy.veh, w); this.marks.flush();
     // named obstacles: announce the next one as it comes up, tick it off once the rig is past it
     const ob = w.obstacles[this.obNext];
     if (ob && !this.done) {
@@ -321,7 +331,12 @@ export class Game {
         const told = this.obTold === this.obNext, round = told && ob.bypass && this.obIn > 0 && this.obLane > this.obIn * 0.5;
         const clean = told && !this.obHelp && !round;
         { const was = this.obState[this.obNext], now = clean ? "done" : round && !this.obHelp ? "byp" : "skip"; this.obState[this.obNext] = was === "done" || (was === "byp" && now === "skip") ? was : now; }      // driven again after going back: the better result stands
-        if (told) this.hud.say(clean ? "Conquered: " + ob.name + "." : round && !this.obHelp ? ob.name + ": taken by the easier line." : ob.name + ": passed with a lift back to the trail.", 4);
+        const card = told && !this.jobs && this.card.close(this.obNext, ob, v, added(this.rig, this.gear), round);
+        if (card && this.scoring()) {      // a score and a line about how it went; under them, in plain words, what cost points
+          const heard = this.app.save.heard || (this.app.save.heard = {});
+          this.hud.flash(card.score + "/10" + (card.bonus ? " +" + card.bonus : ""), round ? "By the easier line." : lineFor(card.level, heard, { kinds: card.kinds, skid: v.skid, kind: ob.kind }), 4.2, true);
+          this.hud.say(ob.name + ": " + card.why + "." + (card.extra ? " Bonus: " + card.extra + "." : ""), 4.2, true); this.app.persist();
+        } else if (told) this.hud.say(clean ? "Conquered: " + ob.name + "." : round && !this.obHelp ? ob.name + ": taken by the easier line." : ob.name + ": passed with a lift back to the trail.", 4);
         if (clean) { this.sound.click(); if (this.app.conquer && !this.kid) this.app.conquer(this.trailId, ob.name, this.rig.id, this.ci || (this.ci = rigStats(this.rig, [...this.gear]).score)); if (this.net) this.net.event("conquer", { text: ob.name }); }
         this.obNext++; this.obHelp = false; this.retries = 0;
       }
@@ -590,7 +605,7 @@ export class Game {
     { const ob = this.world.obstacles[this.obNext]; if (ob && this.s > ob.s0 - 12) this.obHelp = true; }
     // a third call at the same spot, or the first once the coach has run out of things to try there, sets the rig down just past it, so nothing on the real ground can end a run
     this._resetN = Math.abs(this.s - (this._resetS ?? -99)) < 15 ? (this._resetN || 0) + 1 : 0; this._resetS = this.s;
-    const past = !toCheckpoint && (this._resetN >= 2 || this._canPast() && this.coach.beaten); if (past) { this._resetN = 0; this.coach.said.length = 0; this.coach.at = null; }
+    const past = !toCheckpoint && (this._resetN >= 2 || this._canPast() && this.coach.beaten); this.card.lifts++; if (past) { this.card.past = true; this._resetN = 0; this.coach.said.length = 0; this.coach.at = null; }
     this._spawn(toCheckpoint ? this.checkS : past ? Math.min(this.world.length - 10, this.s + 10) : Math.max(0, this.s - 6), false, past ? 1 : 0);
     this.hud.sync();
     // in a race the cost is real seconds standing still, the same as the computer's rigs pay
@@ -598,6 +613,8 @@ export class Game {
     if (racing) return this.hud.say("Back on the trail.", 2);
     this.hud.say(past ? "Spotted through: set down just past it." : free ? "Towed back to the trail." : "Back on the trail. 30 seconds added.", 3);
   }
+  // The trail score is shown: switched on in Settings, and this is a trail with obstacles driven for itself.
+  scoring() { return !!(this.settings.score && this.card.n && !this.jobs && !this.play && !(this.race && this.race.on)); }
   // Another go at the obstacle you are in: back to its start, no time added, and it still counts as conquered if this one is clean.
   // Which obstacle Retry would take you to: the one you are in, or the last one if you came out of it without conquering it.
   // That offer stands until the next obstacle is behind you, when it passes to that one or goes away.
@@ -610,7 +627,7 @@ export class Game {
   retry() {
     const ob = this.retryOb(); if (!ob || this.done || this.busy > 0) return;
     if (ob !== this.world.obstacles[this.obNext]) { this.obNext--; this.obState[this.obNext] = undefined; this.retries = 0; if (this.convoy && this.convoy.strap) this.convoy.unstrap(); }
-    this.retries = (this.retries || 0) + 1; this.obHelp = false; this.obIn = 0; this.obLane = 0;
+    this.card.again(this.obNext); this.retries = (this.retries || 0) + 1; this.obHelp = false; this.obIn = 0; this.obLane = 0;
     this._spawn(Math.max(0, ob.s0 - 9), false, -1); this.hud.sync(); this.hud.say("Back at the start of " + ob.name + ". Attempt " + (this.retries + 1) + ".", 3); this._click();
   }
   // Skip: set down at the start of the next obstacle. From the plain driving that is the one ahead; at or in an obstacle
@@ -634,7 +651,7 @@ export class Game {
     for (let k = this.obNext; k < i; k++) if (this.obState[k] !== "done" && this.obState[k] !== "byp") this.obState[k] = "skip";
     for (let k = i; k < obs.length; k++) if (this.obState[k] === "skip") this.obState[k] = undefined;      // gone back: these are ahead again
     const fwd = at > this.s; if (fwd) this.skipped = true;
-    this.obNext = i; this.obTold = -1; this.obHelp = false; this.obIn = 0; this.obLane = 0; this.retries = 0;
+    this.card.again(i); this.obNext = i; this.obTold = -1; this.obHelp = false; this.obIn = 0; this.obLane = 0; this.retries = 0;
     this._spawn(at, false, ob ? -1 : 1); this.hud.sync(); this._click();
     this.hud.say(!ob ? "Skipped past " + last.name + ". This run will not count as a time." : fwd ? "Set down at " + ob.name + ". This run will not count as a time." : "Back at " + ob.name + ".", 3.5);
   }
@@ -942,7 +959,7 @@ export class Game {
     if (this.race && this.race.on) this.race.crossed();
     let splits = null;
     if (this.world.sections && !this.drag) { const n = this.world.sections.length; this._split(n - 1); const sp = this.splits; let ok = sp.length === n; for (let k = 0; k < n; k++) if (!(sp[k] >= 0)) ok = false; if (ok) splits = sp.map(x => Math.round(x * 10) / 10); }
-    this.result = { jobs: this.jobs ? this.jobs.result() : null, race: this.race && this.race.state === "over" ? this.race.result() : null, trail: this.trailId, rig: this.rig.id, ci: this.ci || (this.ci = rigStats(this.rig, [...this.gear]).score), skipped: !!this.skipped, kid: !!this.kidRun, time: this.clock, resets: this.resets, length: this.world.startS ? this.world.finishS - this.world.startS : this.world.length, obstacles: this.world.obstacles.length, conquered: this.obState.filter(x => x === "done").length, bypassed: this.obState.filter(x => x === "byp").length, splits };
+    this.result = { jobs: this.jobs ? this.jobs.result() : null, race: this.race && this.race.state === "over" ? this.race.result() : null, trail: this.trailId, rig: this.rig.id, ci: this.ci || (this.ci = rigStats(this.rig, [...this.gear]).score), skipped: !!this.skipped, kid: !!this.kidRun, time: this.clock, resets: this.resets, length: this.world.startS ? this.world.finishS - this.world.startS : this.world.length, obstacles: this.world.obstacles.length, score: this.scoring() ? this.card.total() : null, conquered: this.obState.filter(x => x === "done").length, bypassed: this.obState.filter(x => x === "byp").length, splits };
     if (this.net) this.net.event("finish", { n: [Math.round(this.clock), this.skipped ? 1 : 0] });
     setTimeout(() => this.app.finished(this.result), 1600);
   }
@@ -951,13 +968,15 @@ export class Game {
   snapshot() {
     const ob = this.retryOb(), inOb = ob && ob === this.obNow();
     return { s: this.drag ? 0 : ob ? Math.max(0, ob.s0 - 9) : this.s, back: ob && !inOb, clock: this.clock, penalty: this.penalty, points: this.points, resets: this.resets, started: this.started,
-      jobs: this.jobs ? this.jobs.snapshot() : null, obNext: this.obNext, obState: this.obState.slice(), checkS: this.checkS, uses: Object.assign({}, this.uses), gear: [...this.gear], rig: this.rig.id, skipped: !!this.skipped, kidRun: !!this.kidRun, night: this.night.on };
+      again: !!ob, jobs: this.jobs ? this.jobs.snapshot() : null, obNext: this.obNext, obState: this.obState.slice(), card: this.card.save(), checkS: this.checkS, uses: Object.assign({}, this.uses), gear: [...this.gear], rig: this.rig.id, skipped: !!this.skipped, kidRun: !!this.kidRun, night: this.night.on };
   }
   resume(k) {
     if (k.night !== undefined && k.night !== this.night.on) { if (this.play) this.play.night(k.night, true); else this.night.set(k.night, true); }      // a change of rig or gear keeps the hour
     this.clock = k.clock; this.penalty = k.penalty; this.points = k.points; this.resets = k.resets; this.started = k.started; this.checkS = k.checkS;
     this.obNext = k.obNext; this.obState = k.obState; this.obHelp = false; this.obIn = 0; this.obLane = 0; this.retries = 0;
+    this.card.load(k.card); this.card.fresh();
     if (k.back && this.obNext > 0) { this.obNext--; this.obState[this.obNext] = undefined; }      // back for another go at the one just failed
+    if (k.again) this.card.tries[this.obNext] = (this.card.tries[this.obNext] || 0) + 1;      // a change of rig inside an obstacle is another go at it
     for (const id in this.uses) if (k.uses[id] !== undefined && (id !== "tow-strap" || k.gear.includes(id))) this.uses[id] = Math.min(this.uses[id], k.uses[id]);
     this.kidRun = this.kidRun || !!k.kidRun; this.skipped = this.kidRun || k.skipped || k.rig !== this.rig.id || k.gear.join() !== [...this.gear].join();      // two builds in one run: not a time for either
     if (this.jobs) this.jobs.resume(k.jobs);
@@ -1096,7 +1115,7 @@ export class Game {
     this.running = false; if (this.kid) { this.gone = true; this.kid.dispose(); this.kid = null; } if (this.gadgets) this.gadgets.dispose(); if (this.alive) this.alive.dispose(); if (this.wrecker) this.wrecker.dispose();
     const c = this.app.canvas; c.removeEventListener("pointerdown", this._pd); c.removeEventListener("pointermove", this._pm); c.removeEventListener("pointerup", this._pu); c.removeEventListener("pointercancel", this._pu); c.removeEventListener("lostpointercapture", this._pu); if (this._relOff) this._relOff(); c.removeEventListener("wheel", this._wh);
     this.gone = true; for (const r of this.remotes.values()) if (r) r.dispose(); this.remotes.clear(); if (this.net) { this.net.onJoined = this.net.onLeft = this.net.onState = this.net.onEvent = this.net.onLink = this.net.onRoster = null; this.convoy = null; }
-    for (const k of ["night", "hill", "reflect", "post", "jobs", "race", "convoy", "model", "view", "grass", "forest", "rocks", "water", "tracks", "fall", "markers", "track", "city", "drag", "arena", "play", "spotter", "droneModel", "parts", "recovery", "line2", "sky", "hud"]) if (this[k]) this[k].dispose();
+    for (const k of ["night", "hill", "reflect", "post", "jobs", "race", "convoy", "model", "view", "grass", "forest", "rocks", "water", "tracks", "marks", "fall", "markers", "track", "city", "drag", "arena", "play", "spotter", "droneModel", "parts", "recovery", "line2", "sky", "hud"]) if (this[k]) this[k].dispose();
     if (this.scene) this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); });
     this.sound.update({ rpm: 0, load: 0, stalled: 1, wheels: [], fwdSpeed: 0 }, true);
   }

@@ -554,6 +554,8 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .banner { display: none; text-align: center; padding: 5px 12px 6px; border-radius: 8px; background: rgba(20, 17, 13, .72); text-shadow: 0 1px 3px rgba(0, 0, 0, .8); pointer-events: none; }
 .banner b { display: block; font: 700 clamp(15px, 2.6vw, 21px)/1.1 var(--display); text-transform: uppercase; letter-spacing: .05em; }
 .banner span { display: block; font: 600 11px/1.2 var(--display); letter-spacing: .08em; text-transform: uppercase; color: var(--amber); }
+.banner span.quip { font-size: 13px; letter-spacing: .02em; text-transform: none; color: #f3ead6; }
+#hud[data-tight] .banner span.quip { font-size: 12px; }
 .banner.show { display: block; animation: banner 2.2s ease-out both; }
 .hint { font-size: 13px; padding: 4px 10px; border-radius: 8px; text-align: center; border: 1px solid rgba(224, 163, 58, .55); background: rgba(20, 17, 13, .8); opacity: 0; transform: translateY(-8px); transition: opacity .25s, transform .25s; pointer-events: none; }
 .hint.show { opacity: 1; transform: none; }

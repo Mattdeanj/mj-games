@@ -182,7 +182,7 @@ export class Vehicle {
     // A beam axle carries its own differential, and the body does not: the housing hangs a fixed height under the
     // hubs, whatever the springs are doing, and only taller tyres (or portals) raise it. `axDrop`: hub line to the bottom of it.
     this.axDrop = this.r - (rig.clr + (this.r - rig.tire * 0.0127) + (has("portal-axels") ? 0.10 : 0));
-    this.axle = [this.solidF ? { touching: false, pen: 0 } : null, this.solidR ? { touching: false, pen: 0 } : null];
+    this.axle = [this.solidF ? { touching: false, pen: 0, kind: "diff" } : null, this.solidR ? { touching: false, pen: 0, kind: "diff" } : null];
     // body points that can touch the ground: [x, y, z, kind]. y is relative to the centre of mass.
     // Heights above level ground at rest, from the rig's published angles: the lowest point of each bumper sits on the
     // approach / departure line off the tyre, and the belly on the breakover lines between the axles.
@@ -971,7 +971,7 @@ export class Vehicle {
       const vx = v[0] + w[1] * oz - w[2] * oy, vy = v[1] + w[2] * ox - w[0] * oz, vz = v[2] + w[0] * oy - w[1] * ox;
       const vn = vx * nx + vy * ny + vz * nz;
       if (!pt.touching) {
-        pt.touching = true;
+        pt.touching = true; if (-vn > (pt.rubV || 0)) pt.rubV = -vn;
         if (vn < -1.3) {
           let hit = (-vn - 1.3) * (pt.kind === "roof" ? 7 : pt.kind === "body" ? 5 : pt.kind === "bumper" ? 2.5 : 2.4);
           if ((pt.kind === "belly" || pt.kind === "rocker" || pt.kind === "diff") && this.skid) hit /= 3;
@@ -982,8 +982,8 @@ export class Vehicle {
       let Fn = kc * Math.min(pen, 0.35) * (vn > 0 ? 1 - LAND_BODY * spent * Math.min(1, vn / TYRE_BACK_AT) : 1) - ccn * vn; if (Fn < 0) Fn = 0;
       if (Fn > 0) this.bodyAt = this.time;      // when the body last touched the ground (the arena reads it: a rig on its roof is not in the air)
       const tvx = vx - nx * vn, tvy = vy - ny * vn, tvz = vz - nz * vn, tv = Math.hypot(tvx, tvy, tvz);
-      // metal dragging over the ground, for the sound: how hard and how fast (the game reads it and clears it)
-      if (Fn > 0 && tv > 0.12 && pt.kind !== "roof") { const sc = Math.min(1, tv * 0.7) * Math.min(1, Fn / (this.mass * 4)); if (sc > (this.scrape || 0)) this.scrape = sc; }
+      // what touched, how hard and how far it dragged: for the sounds, the marks and the clean clears (rub.js reads it and clears it)
+      if (Fn > 0) rubbed(pt, Fn, tv, h, qx, qz);
       const muC = ((pt.kind === "belly" || pt.kind === "diff" || pt.kind === "rocker") ? (this.skid ? 0.3 : 0.55) : 0.6) * (this.suck ? FAN_SLIP : 1);
       const Ft = tv > 1e-4 ? -Math.min(muC * Fn, tv * this.mass * 12) / tv : 0;
       const fX = nx * Fn + tvx * Ft, fY = ny * Fn + tvy * Ft, fZ = nz * Fn + tvz * Ft;
@@ -1011,10 +1011,10 @@ export class Vehicle {
       const ox = qx - p[0], oy = qy - p[1], oz = qz - p[2];
       const vx = v[0] + w[1] * oz - w[2] * oy + ux * zd, vy = v[1] + w[2] * ox - w[0] * oz + uy * zd, vz = v[2] + w[0] * oy - w[1] * ox + uz * zd;
       const vn = vx * nx + vy * ny + vz * nz;
-      if (!ax.touching) { ax.touching = true; if (vn < -1.3) this._hit((-vn - 1.3) * 2.4 / (this.skid ? 3 : 1), "diff"); }
+      if (!ax.touching) { ax.touching = true; if (-vn > (ax.rubV || 0)) ax.rubV = -vn; if (vn < -1.3) this._hit((-vn - 1.3) * 2.4 / (this.skid ? 3 : 1), "diff"); }
       let Fn = kc * Math.min(pen, 0.35) * (vn > 0 ? 1 - LAND_BODY * spent * Math.min(1, vn / TYRE_BACK_AT) : 1) - Math.min(ccn, 2 * Math.sqrt(kc * (L.um + R.um))) * vn; if (Fn < 0) Fn = 0;
       const tvx = vx - nx * vn, tvy = vy - ny * vn, tvz = vz - nz * vn, tv = Math.hypot(tvx, tvy, tvz);
-      if (Fn > 0 && tv > 0.12) { const sc = Math.min(1, tv * 0.7) * Math.min(1, Fn / (this.mass * 4)); if (sc > (this.scrape || 0)) this.scrape = sc; }
+      if (Fn > 0) rubbed(ax, Fn, tv, h, qx, qz);
       const Ft = tv > 1e-4 ? -Math.min((this.skid ? 0.3 : 0.55) * Fn, tv * this.mass * 12) / tv : 0;
       const nu = nx * ux + ny * uy + nz * uz, up = Fn * nu;
       L.lift += up / 2; R.lift += up / 2;
@@ -1263,6 +1263,7 @@ export class Vehicle {
   // nose swings the nose away), and scrapes `rub` of the push off the speed along it. Returns the speed it went in with, m/s.
   bump(rx, rz, nx, nz, bounce, rub) {
     const v = this.v, w = this.w, vn = (v[0] + w[1] * rz) * nx + (v[2] - w[1] * rx) * nz; if (vn >= 0) return 0;
+    if (-vn > (this.bumped || 0)) this.bumped = -vn;      // (for rub.js, which clears it)
     const arm = rz * nx - rx * nz, j = -(1 + bounce) * vn / (this.inv + arm * arm / this.Iy);
     v[0] += nx * j * this.inv; v[2] += nz * j * this.inv; w[1] += j * arm / this.Iy;
     const ux = -nz, uz = nx, vt = v[0] * ux + v[2] * uz, cut = Math.min(Math.abs(vt), rub * j * this.inv) * Math.sign(vt);
@@ -1286,6 +1287,10 @@ export class Vehicle {
   // Is the rig going nowhere while trying? (for the hints)
   stuck(input) { return Math.abs(input.drive) > 0.4 && Math.abs(this.fwdSpeed) < 0.25; }
 }
+
+// Note on a body point (or an axle's housing) that it is on the ground: the hardest it was pressed, the fastest it slid, how
+// far it has dragged and where it is. Only written down here, never read by the physics.
+function rubbed(o, F, tv, h, x, z) { if (F > (o.rubF || 0)) o.rubF = F; if (tv > (o.rubS || 0)) o.rubS = tv; o.rubD = (o.rubD || 0) + tv * h; o.rubX = x; o.rubZ = z; }
 
 // Road manners (the owner, 2026-12-24: "You roll too easy in this game, like unrealistically easy", "pavement does not
 // handle like pavement", "going straight should not be as hard as it is").

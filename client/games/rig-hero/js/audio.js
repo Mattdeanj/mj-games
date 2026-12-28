@@ -6,6 +6,7 @@ const SILENCE = "data:audio/wav;base64,UklGRsQPAABXQVZFZm10IBAAAAABAAEAQB8AAEAfA
 // surface, how fast they roll, how much they spin and how far sideways they slide. In the air there is nothing, and
 // coming back down there is a thump.
 import { EngineVoice } from "./engine-sound.js";
+import { MetalSound } from "./metal-sound.js";
 const DUCK = 0.4;
 export class Sound {
   // vol: how loud. pan: -1 to 1, which side it comes from; split screen turns each half down and sets it to its own side.
@@ -37,9 +38,8 @@ export class Sound {
       [this.nf, this.ng] = band("bandpass", 900, 0.6);
       [this.sf, this.sg] = band("bandpass", 2300, 3.5);
       [this.wf, this.wg] = band("bandpass", 1400, 0.4);
-      // more of the same noise: wind past the cab, steel dragging on rock, gravel crunching, mud sucking at the tread
+      // more of the same noise: wind past the cab, gravel crunching, mud sucking at the tread
       [this.af, this.ag] = band("lowpass", 420, 0.3);
-      [this.cf, this.cg] = band("bandpass", 520, 2.2); [this.c2f, this.c2g] = band("bandpass", 2900, 5);
       [this.gf, this.gg] = band("highpass", 2600, 0.5);
       [this.mf, this.mg] = band("lowpass", 300, 1.4);
       // asphalt's smooth hiss, sand's dry hiss, snow creaking as it packs, grass brushing past
@@ -59,6 +59,7 @@ export class Sound {
       this.prevW = [0, 0, 0, 0]; this.wetT = [0, 0, 0, 0]; this.pingT = c.currentTime; this.prevC = [0, 0, 0, 0]; this.knockT = 0; this.crunch = 0;
       n.start();
       this.buf = buf; this.ev = ev; this.voice = new EngineVoice(c, this.master, buf, eng); this.engId = eng.id;
+      this.metal = new MetalSound(c, this.master);      // the body on the rock
     } catch (e) { this.ctx = null; }
   }
   // Phones only let sound start from a touch: call this from every tap until the context is running.
@@ -141,9 +142,7 @@ export class Sound {
     this.qf2.frequency.setTargetAtTime(sqf * 1.1, t, 0.04); this.qq.gain.setTargetAtTime(q * Math.min(0.05, Math.max(0, this.squeal - 0.08) * 0.06), t, 0.05);
     // back on the ground after a jump: the tyres slap down
     const up = veh.airborne || 0; if (this.air0 > 0.3 && up === 0 && !paused) this.land(Math.min(1, this.air0 / 1.2)); this.air0 = up;
-    const sc = paused ? 0 : veh.scrape || 0; if (veh.scrape) veh.scrape = 0;
-    this.cg.gain.setTargetAtTime(Math.min(0.3, sc * 0.34), t, 0.03); this.c2g.gain.setTargetAtTime(Math.min(0.12, sc * 0.14 * (0.5 + this.crunch)), t, 0.03);
-    this.cf.frequency.setTargetAtTime(380 + sc * 300 + this.crunch * 120, t, 0.05);
+    if (this.metal) this.metal.update(veh.rub, paused); if (veh.rub) veh.rub.hits.length = 0;
     this.ag.gain.setTargetAtTime(paused ? 0 : Math.min(0.16, sp * sp / 2600), t, 0.2); this.af.frequency.setTargetAtTime(300 + sp * 22, t, 0.2);
     const low = veh.tc === "4L";
     this.gw.frequency.setTargetAtTime(160 + sp * (low ? 150 : 46), t, 0.05); this.gwg.gain.setTargetAtTime(paused || dead || ev ? 0 : Math.min(0.03, (low ? 0.012 : 0.004) * Math.min(1, sp) * (0.5 + load)), t, 0.08);
