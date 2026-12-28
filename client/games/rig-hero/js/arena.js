@@ -282,7 +282,7 @@ export class Arena {
       im.frustumCulled = false; g.add(im); }
 
     // --- the crowd: a person in nearly every seat, each a body and a head in their own colours
-    { const P = [], C = [], N = [], I = [], gap = low ? 1.1 : Q === "high" ? 0.56 : 0.8, shirts = [0xd94a3a, 0xe8e2d2, 0x3b6fd1, 0xe0a33a, 0x2e9a57, 0xf0f0f0, 0x7d4bb0, 0x2a2e33, 0xe67a2e, 0x49b3c4, 0xc9c2b0, 0x8c2b2b, 0x1f3f7a, 0xf2d43a].map(c => new THREE.Color(c)), skins = [0xe2b796, 0xc58c63, 0x8a5a3c, 0xf0cdb0, 0x6b452c].map(c => new THREE.Color(c)), hair = new THREE.Color(0x2a1d14);
+    { const P = [], C = [], N = [], I = [], gap = low ? 1.1 : 0.56, shirts = [0xd94a3a, 0xe8e2d2, 0x3b6fd1, 0xe0a33a, 0x2e9a57, 0xf0f0f0, 0x7d4bb0, 0x2a2e33, 0xe67a2e, 0x49b3c4, 0xc9c2b0, 0x8c2b2b, 0x1f3f7a, 0xf2d43a].map(c => new THREE.Color(c)), skins = [0xe2b796, 0xc58c63, 0x8a5a3c, 0xf0cdb0, 0x6b452c].map(c => new THREE.Color(c)), hair = new THREE.Color(0x2a1d14);
       const quad = (cx, cy, cz, tx, tz, w, hgt, c, nx, nz) => { const b = P.length / 3; P.push(cx - tx * w, cy, cz - tz * w, cx + tx * w, cy, cz + tz * w, cx + tx * w, cy + hgt, cz + tz * w, cx - tx * w, cy + hgt, cz - tz * w); for (let k = 0; k < 4; k++) { C.push(c.r, c.g, c.b); N.push(-nx * 0.45, 0.89, -nz * 0.45); } I.push(b, b + 1, b + 2, b, b + 2, b + 3); };
       this.seats = [];
       rows.forEach((row, ri) => { if (low && ri % 2) return; let carry = R() * gap;

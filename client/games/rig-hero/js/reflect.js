@@ -1,4 +1,4 @@
-// True reflections on water and wet ground (High quality only): the scene drawn a second time, at half size, from where
+// True reflections on water and wet ground (not on Low): the scene drawn a second time, at half size, from where
 // the camera would be if it were mirrored in the water's surface. Pools, puddles and rain-wet road then show the real
 // banks, trees, sky and rig upside down in them instead of a tint of the sky's colour.
 //

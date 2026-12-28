@@ -1,15 +1,15 @@
 // The finishing pass on each frame: shade in creases and under things, a glow around bright light, warm haze toward
 // the sun in the distance, mist lying in the valleys, shafts of light where the sun is in view, a streaking of the
-// picture's edges at speed, and a touch of contrast. Medium quality skips the crease shading, low skips all of it.
+// picture's edges at speed, and a touch of contrast. Low skips all of it.
 // `fx` is set by the game each frame: mist (0 to 1) and the height of the valley floor, shafts (0 to 1), speed (0 to 1).
 import * as THREE from "../vendor/three.module.min.js";
 
 const VERT = "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }";
 export class Post {
   constructor(renderer, quality, sunDir, sunCol, hazeCol) {
-    this.r = renderer; this.ao = quality === "high";
+    this.r = renderer; this.ao = quality !== "low";
     const type = THREE.HalfFloatType;
-    this.rt = new THREE.WebGLRenderTarget(4, 4, { type, samples: renderer.capabilities.isWebGL2 && quality === "high" && renderer.getContextAttributes().antialias ? 4 : 0 });
+    this.rt = new THREE.WebGLRenderTarget(4, 4, { type, samples: renderer.capabilities.isWebGL2 && quality !== "low" && renderer.getContextAttributes().antialias ? 4 : 0 });
     this.rt.depthTexture = new THREE.DepthTexture(4, 4); this.rt.depthTexture.type = THREE.UnsignedIntType;
     const small = () => new THREE.WebGLRenderTarget(4, 4, { type, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
     this.b1 = small(); this.b2 = small(); this.g1 = small();

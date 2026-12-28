@@ -630,7 +630,7 @@ export class TerrainView {
           float lit = clamp(dot(reflectedLight.directDiffuse, vec3(0.333)) / max(dot(diffuseColor.rgb, vec3(0.333)), 0.002) * 1.6, 0.0, 1.0);
           float fres = pow(1.0 - max(dot(vd, wn), 0.0), 4.0);
           outgoingLight += uSunCol * pow(max(dot(wn, hv), 0.0), rhShine) * rhSpec * lit * 1.4;
-          // what standing water and a wet road show: the sky's colour, or (High) the mirrored picture of what stands over them
+          // what standing water and a wet road show: the sky's colour, or (not on Low) the mirrored picture of what stands over them
           vec3 rhSky = uSkyCol, rhMir = uSkyCol * 0.62; float rhWetK = 0.0;
           if (uReflOn > 0.5 && (rhPud > 0.03 || uRain > 0.0)) { rhMir = rhRefl(vWp, wn.xz * 0.06 * (1.0 - rhPud * 0.6)); rhSky = rhMir; rhWetK = uRain * vMat.z * 0.45 * (1.0 - smoothstep(40.0, 120.0, rhDist)); }
           outgoingLight += rhSky * fres * (vMat.z * 0.3 + rhPud * 0.35);

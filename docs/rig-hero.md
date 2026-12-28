@@ -173,6 +173,16 @@ inside the kerb. A rig parked on a Boston pavement therefore stood 9 to 17 cm de
 - Not covered: a pavement drawn more than 30 cm over the ground (a paved deck over a sunk road, one place in Boston) is
   left alone; rocks and water on trails are not looked at.
 
+## Low, Medium and High (owner, 2026-12-27)
+"Leave the low graphics the way they are ... turn the current high into the new medium, and then the new high, let's leave it grayed out for now until we're finished."
+- **What each draws.** Low is unchanged. Medium is what High was: sharpness up to 2, 4096 shadows over 112 m, crease shading, true reflections, thick grass, trees in full out to 162 m. The lighter Medium of before is gone, so anything older in this file about "Medium" describes that one, and "High only" now means "not on Low".
+- **In code** the test is `quality !== "low"` for all of that. `quality === "high"` is only for the new High, which today draws the same as Medium.
+- **High waits** (`js/quality.js`): its key is greyed until `HIGH_READY` is true. `?high=1` in the address opens it for trying out.
+- **Older saves** (`settle`, once, marked `look: 2`): High becomes Medium with the sharpness it had settled at. Medium becomes the new Medium, except on a device whose picture was already down to about its smallest: that goes to Low. Split screen's own setting follows the same rule.
+- **New players** start on Medium; a tablet (touch, short side 700 or more) on Low.
+- **Graphics chip.** On a computer, Settings names the chip the game runs on, and says how to change it when it is the small one in the processor. Chrome on Windows does not let a page choose (Chrome's own docs: it uses the adapter its other work is on, usually the integrated one).
+- Checks: `node tests/quality.mjs`. Against the version before, the new Medium has the old High's exact draw calls and triangles on t34, t9 and k1, and Low its own on t34.
+
 ## Keeping it smooth (owner, 2026-12-24: "make sure this isn't laggy ... like a production game")
 
 What a frame costs is measured with `node client/games/rig-hero/tests/perf.mjs t34,t38,k1 medium 393 852 3` (draw calls,

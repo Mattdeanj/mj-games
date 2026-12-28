@@ -152,7 +152,7 @@ try {
   await half(1, () => window.__rh.leave()); await half(1, () => window.__rh.leave()); await wait(() => !document.querySelector(".split"));
   // ---- the one-driver game after it
   await page.evaluate(() => { window.__rh.mode = ""; window.__rh.home(); }); const own = await page.evaluate(() => ({ rig: window.__rh.save.rig, q: window.__rh.settings.quality, kid: window.__rh.settings.kid, best: Object.keys(window.__rh.save.best).length, src: window.__rh.padUI.pads.source, asleep: window.__rh.padUI.asleep }));
-  check(own.rig === "jeep-wrangler-jl" && own.q === "high" && !own.kid && !own.best && !own.src && !own.asleep, "the owner's own save and controllers are as they were", own);
+  check(own.rig === "jeep-wrangler-jl" && own.q === "medium" && !own.kid && !own.best && !own.src && !own.asleep, "the owner's own save and controllers are as they were", own);
 } catch (e) { check(false, "crashed: " + (e.stack || e)); }
 await b.close(); web.close();
 if (fails.length) { console.log(fails.length + " split screen check(s) failed."); process.exit(1); }

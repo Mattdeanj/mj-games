@@ -676,8 +676,8 @@ function leafDepth() {
   };
   return m;
 }
-// A tree wears its full shape within this many metres of the rig (times the quality's reach: 78 m on Low, 117 on Medium,
-// 162 on High), and the lists are put in order again when the rig has moved RESORT metres.
+// A tree wears its full shape within this many metres of the rig (times the quality's reach: 78 m on Low,
+// 162 above it), and the lists are put in order again when the rig has moved RESORT metres.
 const FULL_TREE = 130, RESORT = 6;
 // Into the shadow picture go only the trees near enough to fall inside it: the front `sh` of the list.
 function shadowFew() { this.userData.all = this.count; this.count = this.userData.sh || 0; }
@@ -966,7 +966,7 @@ function stoneLook(m, tex, biome, band) {
   };
   return m;
 }
-// Thick grass and undergrowth round the rig (High quality only): thousands of clumps on a grid fixed to the ground, so a
+// Thick grass and undergrowth round the rig (not on Low): thousands of clumps on a grid fixed to the ground, so a
 // clump stays where it is as the rig moves, drawn only within reach of the rig and shrinking to nothing toward the edge of
 // that reach, so none is seen to appear. Grass grows on grass, thinner grass and ferns on a woodland floor, nothing on the
 // driven line, on rock, sand or road, or under water. One mesh, one draw call; looks only (a tyre does not feel it).
@@ -1297,7 +1297,7 @@ export function buildWater(scene, world, bump) {
           float fres = pow(1.0 - max(dot(normalize(vViewPosition), normal), 0.0), 3.0);
           float streak = texture2D(uBump, vec2(vWp.x * 0.35 + vWp.z * 0.21, uTime * 0.02)).b;
           float bank = smoothstep(0.45, 0.95, rhEdge + (streak - 0.5) * 0.35) * (1.0 - rhFoam) * (0.25 + 0.75 * fres);
-          // with the mirrored picture (High): the real far bank, trees, sky and rig, bent by the ripples; without it, the painted bank
+          // with the mirrored picture (not on Low): the real far bank, trees, sky and rig, bent by the ripples; without it, the painted bank
           if (uReflOn > 0.5) outgoingLight = mix(outgoingLight, rhRefl(vWp, normal.xy * 0.035), clamp(0.1 + 0.85 * fres, 0.0, 0.92) * (1.0 - rhFoam) * smoothstep(1.0, 0.9, rhEdge));
           else outgoingLight = mix(outgoingLight, uBank * (0.7 + 0.6 * streak), bank * 0.7); }
         #include <opaque_fragment>`);
