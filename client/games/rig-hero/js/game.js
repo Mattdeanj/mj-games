@@ -99,6 +99,8 @@ const VIEW_ORDER = [0, 1, 4, 6, 5, 2, 3, 7];
 const PITCH_LO = -0.2, PITCH_HI = 0.9;     // how far a view tilts from where it starts
 const DRONE_UP = 1.6;   // seconds of lift-off before the view cuts to the drone's camera
 const NO_BOARDS = { boards: [] };
+// High graphics, by the dial in js/pace.js: how far out trees wear their full shape (of 85 m), and how far grass grows (m)
+const RICH_TREES = [1, 1.25, 1.75, 2.4], RICH_GRASS = [46, 46, 66, 90];
 export class Game {
   constructor(app, trailId, rigId, gearIds, convoyId, net) {
     this.app = app; this.trailId = trailId; this.rig = RIG[rigId]; this.net = net || null; this.remotes = new Map(); this.netT = 0; this.pickT = 0;
@@ -272,7 +274,7 @@ export class Game {
     if (this.between && !this.paused) { this.between.show(this._rigs(), Math.min(1, this.acc * 60)); try { this.render(); } finally { this.between.back(); } } else this.render();
     this.pace.frame(now, this.paused, Math.hypot(this.veh.v[0], this.veh.v[1], this.veh.v[2]));
     // the same allowance brings the ground's fine detail and the trees' full shapes out farther (eased, so nothing jumps)
-    { const k = this.app.resExtra || 0, L = this.view.light.fine; L.value += (k - L.value) * Math.min(1, dt * 0.8); if (this.forest) this.forest.boost = (this.cascade ? 1.25 : 1) + 0.4 * L.value; }
+    { const k = this.app.resExtra || 0, L = this.view.light.fine; L.value += (k - L.value) * Math.min(1, dt * 0.8); if (this.forest) this.forest.boost = (this.cascade ? RICH_TREES[this.pace.rich] : 1) + 0.4 * L.value; if (this.cascade && this.grass) this.grass.far = RICH_GRASS[this.pace.rich]; }
   }
 
   // every rig that is driven a step at a time
@@ -1083,6 +1085,11 @@ export class Game {
     { const c = this.convoy, W = c && !c.remote && !c.isJob && c.veh.winch; if (W && !this.line2) this.line2 = new Recovery(this.scene); if (this.line2) this.line2.update({ winch: W || null }, NO_BOARDS); }      // the convoy rig's own winch line
     this.model.view?.(this.renderer,this.scene,this.camera,this.settings.quality); for (const c of this.net ? this.remotes.values() : this.convoy ? [this.convoy] : []) c?.model.view?.(this.renderer,this.scene,this.camera,this.settings.quality);
     if (this.post) {
+      if (this.post.air) {      // High: what the air has to go by (js/air-high.js). Thicker with a low sun, in rain and at night
+        const L = this.post.light || (this.post.light = { suns: this.cascade.lights, dir: this.sky.sunDir, col: new THREE.Color(), lamps: [] }), n = this.night, W = this.sky.weather, el = this.sky.sunDir.y;
+        L.night = n.on; L.lamps = n.on && n.lights ? [n.lights.head, n.lights.bar] : L.lamps.length ? [] : L.lamps; L.floor = v.p[1] - 2; L.thick = n.on ? 1 : (W && (W.rain || W.snow) ? 1.5 : 1) * (0.6 + 1.2 * Math.max(0, Math.min(1, (0.62 - el) / 0.45)));
+        L.col.copy(this.sky.sun.color).multiplyScalar(n.on ? 0.03 : Math.min(1.2, this.sky.sun.intensity / 3)); this.post.air.on = this.pace.rich > 0 ? 1 : 0;
+      }
       // the air: mist in the valleys when the sun is low or the weather is in (none on flat country), shafts of light
       // from a low sun, and the edges of the picture streaking past 55 mph (not for someone who asked for less motion)
       const fx = this.post.fx, h = this.hill, el = this.sky.sunDir.y, W = this.sky.weather, sp = Math.hypot(v.v[0], v.v[1], v.v[2]);

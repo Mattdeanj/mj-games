@@ -40,7 +40,10 @@ const look = async (quality, q) => {
       const v = g.veh.p; for (const [s, gr, b] of [[0.5, -0.2, 0.5], [0.06, 9.8, 0.4], [0.3, 9.8, 0.95], [0.2, -1, 0.1]]) for (let i = 0; i < 30; i++) g.parts.emit(v[0] + i * 0.1, v[1] + 0.5, v[2], 1, 2, 0, b < 0.2 ? 1 : 0.6, 0.6, b, 0.6, s, 2, gr, 0.5);
       g.parts.update(1 / 60, 720); g.render(); return { on: C.U.uSkyOn.value, some, bare, bad, drops: g.parts.points.isMesh && g.parts.life.filter(x => x > 0).length }; };
     const sky = air(g);
-    return { sky, shine: shine(g), q: g.settings.quality, suns, far, shade: !!(g.post && g.post.shade), sharp: g.view.highOn.value, layers: g.view.photo.value.image.depth, stones: stones(g), grown, calls: Math.round(calls), tris: Math.round(tris) };
+    // light in the air and off things is laid over the picture, and the eye settles on a sane brightness
+    const glow = g => { const A = g.post && g.post.air; if (!A) return null; g.render(); const px = new Uint16Array(4 * 32 * 32), one = new Uint16Array(4), junk = b => { let n = 0; for (const v of b) if (v & 0x8000 || (v & 0x7c00) === 0x7c00) n++; return n; }; let bad = 0;
+      for (const t of [A.a, A.c]) { R.readRenderTargetPixels(t, 100, 40, 32, 32, px); bad += junk(px); } R.readRenderTargetPixels(A.eyes[A.n], 0, 0, 1, 1, one); const h = one[0], eye = 2 ** ((h >> 10) - 15) * (1 + (h & 1023) / 1024); return { on: g.post.final.uniforms.uAir.value, bad, eye: +eye.toFixed(2) }; };
+    return { glow: glow(g), sky, shine: shine(g), q: g.settings.quality, suns, far, shade: !!(g.post && g.post.shade), sharp: g.view.highOn.value, layers: g.view.photo.value.image.depth, stones: stones(g), grown, calls: Math.round(calls), tris: Math.round(tris) };
   }); await c.close(); return { ...r, errs, big };
 };
 try {
@@ -51,8 +54,9 @@ try {
   check(h.grown && h.grown.same && !h.grown.nan && !h.grown.bad && h.grown.kinds > 0, "High: the scanned plants stand where the old ones did", JSON.stringify(h.grown));
   check(h.shine && h.shine.paint > 5 && !h.shine.plain && !h.shine.probe && !h.shine.junk && h.shine.dark > 0.9 && !h.shine.hid, "High: the rig mirrors the land around it on all six sides", JSON.stringify(h.shine));
   check(h.sky && h.sky.on === 1 && h.sky.some > 500 && h.sky.bare > 500 && !h.sky.bad && h.sky.drops >= 120, "High: clouds stand in the sky with blue between them, and dust and drops fly", JSON.stringify(h.sky));
+  check(h.glow && h.glow.on === 1 && !h.glow.bad && h.glow.eye > 0.6 && h.glow.eye < 1.6, "High: light in the air and off things, and an eye that adjusts", JSON.stringify(h.glow));
   check(!h.errs.length, "High: no errors, by day or by night", h.errs[0] || "");
-  check(m.q === "medium" && m.suns === 1 && !m.shade && !m.far && !m.stones && !m.shine && !m.sky && !m.grown && !m.big.length, "Medium: as it was", [m.suns, m.far].join()); check(!m.errs.length, "Medium: no errors", m.errs[0] || "");
+  check(m.q === "medium" && m.suns === 1 && !m.shade && !m.far && !m.stones && !m.shine && !m.sky && !m.glow && !m.grown && !m.big.length, "Medium: as it was", [m.suns, m.far].join()); check(!m.errs.length, "Medium: no errors", m.errs[0] || "");
   console.log("  a frame: High " + h.calls + " calls, " + (h.tris / 1e6).toFixed(2) + " M triangles; Medium " + m.calls + ", " + (m.tris / 1e6).toFixed(2) + " M");
 } catch (e) { check(false, "crashed: " + (e.stack || e)); }
 await b.close(); s.close(); console.log(bad ? bad + " check(s) failed." : "High graphics check passed."); process.exit(bad ? 1 : 0);

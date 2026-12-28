@@ -219,7 +219,12 @@ inside the kerb. A rig parked on a Boston pavement therefore stood 9 to 17 cm de
   - Leaf and grass edges are shared over the graphics chip's four samples a pixel (`alphaToCoverage`), and the edge smoothing phones use runs on top for wires and glints.
   - Dust thins out where it meets your rig (`uRigInv` in `js/dust-high.js`), so no puff is cut off along a door. `Surround`'s camera never stands exactly over a line of the ground's grid: on the arena's start it did, and the garbage it drew speckled the rig (`tests/high.mjs` looks for it).
   - `js/pace.js` still aims for 60 pictures a second on High and gives up sharpness, not detail, when it falls well short.
-- **The High test copy.** `HIGH=1 node tools/rig-hero/artifact.mjs <dir>` keeps the High pictures and opens High (`window.RH_HIGH`); a computer starts on it. `ONLY=t9,k6` leaves the other places out. It is its own private artifact, never published over the phone copy. Settings there also shows the measured speed and picture size, as `?high=1` does.
+- **High, second round: light on its way to the eye** (`js/air-high.js`, laid over the picture by `RH_AIR` in `js/post.js`). Medium and Low have none of it.
+  - Air: at half size, each line of sight is walked in 28 steps out to 320 m and asks the sun's three shadow pictures whether light reaches it, so beams stand between trees. Out in the open it is held to a third, where it would only be a veil. At night the headlight and light-bar cones show instead.
+  - Bounce: at half size, light from what stands next to a surface, strongest in the shade.
+  - Eye: 64 looks at the picture set the exposure, 0.72 to 1.4 (1.08 at night), followed over about a second. The glow round bright things spreads in three sizes.
+  - The dial (`rich` in `js/pace.js`, 0 to 3, saved as `settings.rich`; starts at 1): 1 turns air and bounce on; 2 and 3 take full trees from 85 m to 149 and 204 m and grass from 46 m to 66 and 90 m (`RICH_TREES`, `RICH_GRASS` in `js/game.js`). It goes up while there is room and is given up before any sharpness is.
+- **The High test copy.** `HIGH=1 node tools/rig-hero/artifact.mjs <dir>` keeps the High pictures and opens High (`window.RH_HIGH`); a computer starts on it. `ONLY=t9,k6` leaves the other places out. It is its own private artifact, never published over the phone copy. Settings there also shows "Frame rate" (also on a phone): pictures a second, picture size, sharpness and the dial, as `?high=1` does.
 - Checks: `node tests/quality.mjs`, `node tests/high.mjs <trail>`. Against the version before, the new Medium has the old High's exact draw calls and triangles on t34, t9 and k1, and Low its own on t34.
 
 ## Keeping it smooth (owner, 2026-12-24: "make sure this isn't laggy ... like a production game")

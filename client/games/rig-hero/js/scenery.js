@@ -1033,7 +1033,7 @@ function stoneLook(m, tex, biome, band) {
 const GRASS_REACH = 26, GRASS_STEP = 0.62, GRASS_MAX = 6500;
 // On High, in the scanned grass (js/plants-high.js): farther out, closer together, three clumps and two ferns by turns, and
 // worked out a few rows a frame, so that no frame has the whole field to do.
-const MEADOW = { reach: 46, step: 0.46, max: 16000, rows: 26 };
+const MEADOW = { reach: 46, step: 0.46, max: 30000, rows: 26 };
 export class Grass {
   constructor(scene, world, forest, view) {
     this.scene = scene; this.world = world; this.view = view; this.cx = Infinity; this.cz = Infinity; this.forest = forest;
@@ -1059,6 +1059,7 @@ export class Grass {
   }
   update(x, z) {
     if (this.forest.plants && !this.high) this._scanned(this.forest.plants);
+    if (this.high && this.far && this.far !== this.reach && !this.job) { this.reach = this.far; this.cx = Infinity; }      // (js/pace.js: more of it on a computer with room)
     if (!this.job) {
       if (Math.hypot(x - this.cx, z - this.cz) < 2.5) return;
       const S = this.step, r = this.reach; this.cx = x; this.cz = z; for (const k of this.kinds) k.n = 0;
@@ -1080,13 +1081,15 @@ export class Grass {
       let h = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; h -= Math.floor(h);
       let h2 = Math.sin(i * 269.5 + j * 183.3) * 24634.6345; h2 -= Math.floor(h2);
       const px = (i + h) * S, pz = (j + h2) * S, d = Math.hypot(px - x, pz - z); if (d > REACH) continue;
+      // past 40 m fewer clumps, each larger: which of them go is settled by place, so none jumps about as the rig moves
+      const thin = this.high && d > 40 ? Math.pow(40 / d, 1.6) : 1; if (thin < 1) { let q = Math.sin(i * 41.3 + j * 97.7) * 9631.17; q -= Math.floor(q); if (q > thin) continue; }
       if (!w.nearTile(px, pz)) continue;
       const cls = w.surface(px, pz), grass = cls === GRASS || (this.meadow && cls === ROCK && this._green(px, pz)); if (!grass && !(cls === DIRT && this.under > 0)) continue;
       let h3 = Math.sin(i * 12.9898 + j * 78.233) * 13758.5453; h3 -= Math.floor(h3);
       if (h3 > (grass ? 0.9 : this.under)) continue;
       if (w.tread(px, pz) > 0.12) continue;
       const y = w.ground(px, pz); if (w.waterDepth(px, pz, y) > 0) continue;
-      const fade = Math.min(1, (REACH - d) / 8), sc = (0.6 + h * 0.75) * fade; if (sc < 0.05) continue;
+      const fade = Math.min(1, (REACH - d) / 8), sc = (0.6 + h * 0.75) * fade * (thin < 1 ? Math.min(1.45, 1 / Math.sqrt(thin)) : 1); if (sc < 0.05) continue;
       const fernHere = !grass && h2 < (this.high ? 0.16 : 0.45), G = this.grassKinds, K = this.kinds[fernHere ? G + (i & 1) % (this.kinds.length - G) : (Math.imul(i, 7) + Math.imul(j, 13) >>> 0) % G];
       if (K.n >= this.max) continue;
       const yaw = h3 * 40, k = 0.8 + h2 * 0.45, A = K.M || K.im.instanceMatrix.array, C = K.C || K.im.instanceColor.array, o = K.n * 16;

@@ -4,18 +4,19 @@
 // `fx` is set by the game each frame: mist (0 to 1) and the height of the valley floor, shafts (0 to 1), speed (0 to 1).
 import * as THREE from "../vendor/three.module.min.js";
 import { AO } from "./ao.js";
+import { Air } from "./air-high.js";
 import { SHINE } from "./shine.js";
 
 const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const VERT = "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }";
 export class Post {
   constructor(renderer, quality, sunDir, sunCol, hazeCol) {
-    this.r = renderer; this.ao = quality !== "low" && quality !== "high"; this.shade = quality === "high" ? new AO() : null;      // creases: read in the finishing pass itself, or on High worked out properly first
+    this.r = renderer; this.ao = quality !== "low" && quality !== "high"; this.shade = quality === "high" ? new AO() : null; this.air = this.shade ? new Air() : null; this.light = null;      // creases: read in the finishing pass itself, or on High worked out properly first
     const type = THREE.HalfFloatType;
     this.rt = new THREE.WebGLRenderTarget(4, 4, { type, samples: renderer.capabilities.isWebGL2 && quality !== "low" && renderer.getContextAttributes().antialias ? 4 : 0 });
     this.rt.depthTexture = new THREE.DepthTexture(4, 4); this.rt.depthTexture.type = THREE.UnsignedIntType;
     const small = () => new THREE.WebGLRenderTarget(4, 4, { type, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
-    this.b1 = small(); this.b2 = small(); this.g1 = small();
+    this.b1 = small(); this.b2 = small(); this.g1 = small(); this.wide = this.shade ? [small(), small(), small(), small()] : null;      // (High: the glow spreads in three sizes)
     this.fx = { mist: 0, floor: 0, shafts: 0, speed: 0 }; this._sun = sunDir; this._v = new THREE.Vector3();
     this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.quad.frustumCulled = false; this.scene = new THREE.Scene(); this.scene.add(this.quad);
     // bright parts only, then blurred sideways and up and down
@@ -28,12 +29,15 @@ export class Post {
       fragmentShader: "uniform sampler2D tDepth; uniform vec2 sun; uniform float asp; varying vec2 vUv; void main(){ vec2 d = (sun - vUv) / 14.0; float a = 0.0, n = fract(sin(dot(vUv, vec2(12.9898, 78.233))) * 43758.5453); vec2 p = vUv + d * n; for (int i = 0; i < 14; i++) { vec2 q = (p - sun) * vec2(asp, 1.0); a += step(0.99999, texture2D(tDepth, p).x) * exp(-dot(q, q) * 5.0) * (1.0 - float(i) / 20.0); p += d; } gl_FragColor = vec4(vec3(a / 14.0), 1.0); }" });
     // with no smoothing from the graphics chip (a phone or tablet is given none), edges are smoothed here: where the picture
     // steps sharply from light to dark, it is blended a little way along the edge
-    const defs = this.ao ? { RH_AO: 1 } : {}; if (this.shade) defs.RH_SHADE = 1; if (!this.rt.samples || this.shade) defs.RH_FXAA = 1; if (this.shade && !still) defs.RH_BLUR = 1;      // (on High as well as the chip's own smoothing: glints and thin wires)
+    const defs = this.ao ? { RH_AO: 1 } : {}; if (this.shade) defs.RH_SHADE = 1, defs.RH_AIR = 1; if (!this.rt.samples || this.shade) defs.RH_FXAA = 1; if (this.shade && !still) defs.RH_BLUR = 1;      // (on High as well as the chip's own smoothing: glints and thin wires)
     this.final = new THREE.ShaderMaterial({
       depthTest: false, depthWrite: false, defines: defs,
-      uniforms: { tColor: { value: null }, tDepth: { value: null }, tBloom: { value: null }, tShaft: { value: null }, tShade: { value: null }, camPos: { value: new THREE.Vector3() }, fx: { value: new THREE.Vector4() }, mistY: { value: 0 }, px: { value: new THREE.Vector2() }, nf: { value: new THREE.Vector2(0.3, 90000) }, proj: { value: new THREE.Vector2(1, 1) }, camRot: { value: new THREE.Matrix3() }, sunDir: { value: sunDir.clone() }, sunCol: { value: sunCol.clone() }, hazeCol: { value: hazeCol.clone() }, back: { value: new THREE.Matrix4() }, uShut: { value: 0 }, uUnderInv: SHINE.body, uUnderBox: SHINE.box },
+      uniforms: { tColor: { value: null }, tDepth: { value: null }, tBloom: { value: null }, tShaft: { value: null }, tShade: { value: null }, tAir: { value: null }, tBounce: { value: null }, tEye: { value: null }, tWide1: { value: null }, tWide2: { value: null }, uAir: { value: 0 }, camPos: { value: new THREE.Vector3() }, fx: { value: new THREE.Vector4() }, mistY: { value: 0 }, px: { value: new THREE.Vector2() }, nf: { value: new THREE.Vector2(0.3, 90000) }, proj: { value: new THREE.Vector2(1, 1) }, camRot: { value: new THREE.Matrix3() }, sunDir: { value: sunDir.clone() }, sunCol: { value: sunCol.clone() }, hazeCol: { value: hazeCol.clone() }, back: { value: new THREE.Matrix4() }, uShut: { value: 0 }, uUnderInv: SHINE.body, uUnderBox: SHINE.box },
       vertexShader: VERT,
       fragmentShader: `uniform sampler2D tColor, tDepth, tBloom, tShaft, tShade; uniform vec3 camPos; uniform vec4 fx; uniform float mistY; uniform vec2 px, nf, proj; uniform mat3 camRot; uniform vec3 sunDir, sunCol, hazeCol; varying vec2 vUv;
+        #ifdef RH_AIR
+        uniform sampler2D tAir, tBounce, tEye, tWide1, tWide2; uniform float uAir;
+        #endif
         #include <common>
         float lin(vec2 uv){ float d = texture2D(tDepth, uv).x * 2.0 - 1.0; return 2.0 * nf.x * nf.y / (nf.y + nf.x - d * (nf.y - nf.x)); }
         #ifdef RH_FXAA
@@ -95,7 +99,9 @@ export class Post {
           // full on ground the sky alone lights, less where the sun is on it (sunlight reaches into a crease), and a little
           // of the surface's own colour bounces back into the dark
           { float a = texture2D(tShade, vUv).r, lum = dot(c, vec3(0.299, 0.587, 0.114)); a = mix(a, 1.0, 0.45 * smoothstep(0.35, 1.4, lum)); vec3 tint = c / max(max(c.r, max(c.g, c.b)), 0.001);
-            c *= mix(vec3(a), vec3(1.0), (1.0 - a) * 0.35 * tint); }
+            c *= mix(vec3(a), vec3(1.0), (1.0 - a) * 0.35 * tint);
+            // and light off whatever stands next to it, most of it seen where the sun does not reach
+            if (uAir > 0.0) c += texture2D(tBounce, vUv).rgb * mix(vec3(0.35), tint, 0.7) * uAir * 0.75 * (1.0 - 0.75 * smoothstep(0.25, 1.1, lum)); }
           #endif
           if (z < nf.y * 0.5) {
             // far ground picks up the colour of the air, warmer toward the sun
@@ -109,20 +115,31 @@ export class Post {
               float m = 1.0 - exp(-length(ray) * dens * 0.0011 * fx.x);
               c = mix(c, hazeCol * 0.85 + sunCol * (0.06 + s * 0.3), m * 0.8); }
           }
+          #ifdef RH_AIR
+          if (uAir > 0.0) { vec3 air = texture2D(tAir, vUv).rgb; c = c * exp(-dot(air, vec3(0.35))) + air * uAir; }
+          #endif
           if (fx.y > 0.0) c += sunCol * texture2D(tShaft, vUv).r * fx.y;
+          #ifdef RH_AIR
+          c += texture2D(tBloom, vUv).rgb * 0.36 + texture2D(tWide1, vUv).rgb * 0.12 + texture2D(tWide2, vUv).rgb * 0.06;
+          c *= texture2D(tEye, vec2(0.5)).r;
+          #else
           c += texture2D(tBloom, vUv).rgb * 0.55;
+          #endif
           gl_FragColor = vec4(c, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
           // a little more contrast and colour, darker toward the corners
           vec3 g = gl_FragColor.rgb; g = mix(g, g * g * (3.0 - 2.0 * g), 0.15); float l = dot(g, vec3(0.299, 0.587, 0.114)); g = mix(vec3(l), g, 1.1);
+          #ifdef RH_AIR
+          g = mix(vec3(l), g, 1.05) * mix(vec3(0.965, 0.995, 1.05), vec3(1.025, 1.0, 0.955), smoothstep(0.05, 0.75, l));      // cool in the shade, warm in the sun
+          #endif
           vec2 q = vUv - 0.5; g *= 1.0 - dot(q, q) * 0.22;
           gl_FragColor.rgb = g;
         }` });
   }
   size(w, h) {
     if (w === this.w && h === this.h) return; this.w = w; this.h = h;
-    this.rt.setSize(w, h); const bw = Math.max(2, w >> 2), bh = Math.max(2, h >> 2); this.b1.setSize(bw, bh); this.b2.setSize(bw, bh); this.g1.setSize(bw, bh); if (this.shade) this.shade.size(w, h);
+    this.rt.setSize(w, h); const bw = Math.max(2, w >> 2), bh = Math.max(2, h >> 2); this.b1.setSize(bw, bh); this.b2.setSize(bw, bh); this.g1.setSize(bw, bh); if (this.shade) { this.shade.size(w, h); this.air.size(w, h); this.wide.forEach((t, i) => t.setSize(Math.max(2, w >> (i < 2 ? 3 : 5)), Math.max(2, h >> (i < 2 ? 3 : 5)))); }
     this.final.uniforms.px.value.set(1 / w, 1 / h);
   }
   render(scene, camera) {
@@ -133,6 +150,11 @@ export class Post {
     this.bright.uniforms.t.value = this.rt.texture; this.bright.uniforms.px.value.set(1 / this.b1.width, 0); pass(this.bright, this.b1);
     this.blur.uniforms.t.value = this.b1.texture; this.blur.uniforms.px.value.set(0, 1 / this.b1.height); pass(this.blur, this.b2);
     this.blur.uniforms.t.value = this.b2.texture; this.blur.uniforms.px.value.set(1 / this.b1.width, 0); pass(this.blur, this.b1);
+    if (this.air) {
+      const u = this.final.uniforms, W = this.wide, soft = (from, x, y, to) => { this.blur.uniforms.t.value = from.texture; this.blur.uniforms.px.value.set(x, y); pass(this.blur, to); };
+      soft(this.b1, 0, 1 / W[0].height, W[1]); soft(W[1], 1 / W[0].width, 0, W[0]); soft(W[0], 0, 1 / W[2].height, W[3]); soft(W[3], 1 / W[2].width, 0, W[2]); u.tWide1.value = W[0].texture; u.tWide2.value = W[2].texture;
+      const A = this.air.render(pass, this.rt, camera, this.light); u.tEye.value = A.eye; u.tAir.value = A.air; u.tBounce.value = A.bounce; u.uAir.value = A.air ? 1 : 0;
+    }
     // the sun's place on the screen; shafts only when it is in front and near enough to the view to light it
     const u0 = this.final.uniforms, v = this._v.copy(camera.position).addScaledVector(this._sun, 1000).project(camera), ahead = this._sun.dot(camera.getWorldDirection(this._d || (this._d = new THREE.Vector3())));
     const shafts = ahead > 0.2 && Math.abs(v.x) < 1.6 && Math.abs(v.y) < 1.6 ? this.fx.shafts * Math.min(1, (ahead - 0.2) * 3) * Math.min(1, (1.6 - Math.max(Math.abs(v.x), Math.abs(v.y))) * 2.5) : 0;
@@ -147,10 +169,10 @@ export class Post {
       u0.uShut.value = this.shut !== undefined ? this.shut : dt > 0.0005 && dt < 0.1 && gone < dt * 120 + 0.2 ? Math.min(1, 1 / 110 / dt) : 0; u0.back.value.copy(was.m);
       was.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); was.p.copy(camera.position); this._t = now;
     }
-    u0.fx.value.set(this.fx.mist, shafts > 0.01 ? shafts : 0, this.shade ? 0 : this.fx.speed, 0); u0.mistY.value = this.fx.floor; u0.camPos.value.copy(camera.position);
+    u0.fx.value.set(this.fx.mist, shafts > 0.01 ? shafts * (this.shade ? 0.45 : 1) : 0, this.shade ? 0 : this.fx.speed, 0); u0.mistY.value = this.fx.floor; u0.camPos.value.copy(camera.position);
     const u = this.final.uniforms; u.tColor.value = this.rt.texture; u.tDepth.value = this.rt.depthTexture; u.tBloom.value = this.b1.texture;
     u.nf.value.set(camera.near, camera.far); u.proj.value.set(camera.projectionMatrix.elements[0], camera.projectionMatrix.elements[5]); u.camRot.value.setFromMatrix4(camera.matrixWorld);
     pass(this.final, null);
   }
-  dispose() { if (this.shade) this.shade.dispose(); this.rt.dispose(); this.b1.dispose(); this.b2.dispose(); this.g1.dispose(); this.shaft.dispose(); this.bright.dispose(); this.blur.dispose(); this.final.dispose(); this.quad.geometry.dispose(); }
+  dispose() { if (this.shade) { this.shade.dispose(); this.air.dispose(); this.wide.forEach(t => t.dispose()); } this.rt.dispose(); this.b1.dispose(); this.b2.dispose(); this.g1.dispose(); this.shaft.dispose(); this.bright.dispose(); this.blur.dispose(); this.final.dispose(); this.quad.geometry.dispose(); }
 }
