@@ -1969,6 +1969,10 @@ garage getting fitted", and the page where you pick a rig is the lot of the same
   the strip and the camera, and a tap on the strip scrolls the sheet.
 - **Order of the cards**: starred rigs (`save.fav`), then the last four driven (`save.recent`, set in `drive()`), then the
   list. Crawlers, SUVs and Trucks come from `CRAWLERS` and `KIND` in `js/app.js`; they are a grouping of mine.
+- **It goes back where it was opened from** (owner, 2026-12-28: "it should bring you back to the demolition derby or the race"). The derby's and the
+  race's own screens open it with `App._myRig(name, show)`: the onward key, in the lot and in the shop, reads "Back to the derby" or "Back to the race",
+  and so does the Back key, also after a visit to the convoy rig's setup. The event's choices and its place on the page are kept. A new event with a
+  setup screen should do the same. From the camp the key is still "Continue to trails". Check: `tests/garage-return.mjs`.
 - `js/workshop.js` (`Workshop`) builds the room, lift, engine hoist, props, lot and back lot in code, with canvas textures
   and nothing to download. Shapes are merged per finish (`Kit`). It owns `lift(h, arm)`, `fitRig`, `engine(e)`, `hang` and
   `look(cam)`, which hides whichever wall stands between the camera and the bay. The rig's nose points down -Z, at the lot.
