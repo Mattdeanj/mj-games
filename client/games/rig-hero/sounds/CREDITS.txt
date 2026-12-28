@@ -1,0 +1,26 @@
+WHERE THE CONTACT SOUNDS COME FROM
+
+The files here are cut, layered, pitched and levelled from the recordings below (tools/rig-hero/contact-sounds.py).
+
+By Halleck, under CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/), changed:
+  "metal screech and scraping"      https://freesound.org/people/Halleck/sounds/121677/      in scratch-4, scrape-2, scrape-3
+  "metal roll cage hits heavy"      https://freesound.org/people/Halleck/sounds/121669/      in plate-1, plate-3
+  "metal medium hit"                https://freesound.org/people/Halleck/sounds/121668/      this one and the six below: in hit-2, hit-3
+  "metal hits medium 1"             https://freesound.org/people/Halleck/sounds/121665/
+  "metal hits light 1"              https://freesound.org/people/Halleck/sounds/121664/
+  "metal thump"                     https://freesound.org/people/Halleck/sounds/121685/
+  "big metal side impact 1"         https://freesound.org/people/Halleck/sounds/121621/
+  "big metal side impact 2"         https://freesound.org/people/Halleck/sounds/121622/
+  "metal crash 1"                   https://freesound.org/people/Halleck/sounds/121655/
+
+By sagetyrtle, CC0:
+  "crash"                           https://freesound.org/people/sagetyrtle/sounds/40158/      may be in hit-2 or hit-3
+
+By Jordan Irwin (AntumDeluge), CC0:
+  "Scrapes"                         https://opengameart.org/content/scrapes      in scrape-3, plate-3
+
+The hits come by way of Stunt Rally 2.6 (data/sounds/crash), which made its cuts from the eight recordings listed without saying which
+cut is from which. "Scrapes" comes by way of Stendhal 1.49.2.
+
+Halleck's licence is share-alike, so the sound files in this folder are themselves under CC BY-SA 3.0.
+That covers these sound files only, not the game.

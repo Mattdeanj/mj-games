@@ -1,9 +1,11 @@
 // US Ranger Raptor. Stations run aft from the approach face, heights from the ground.
 // Axle centres, rocker checks and bumper planes use the same Vehicle as the trail.
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { panels } from "../panels.mjs";
 import { studio, T, seq, mix, smooth, curve, rect, fillet, circle, PI } from "../detail.mjs";
 const S = studio("ford-ranger-raptor");
 const { M, v, r, F, Z, L, A, D, rig, mat, box, disc, rod, ring, ball, extrude, sheet, tube, lathe, put, both } = S;
+const { panel, band } = panels(S);
 const { abs, sin, cos, sqrt, max, min, hypot } = Math;
 const z = (s) => F + s,
   ax = [A - F, D - F],
@@ -26,7 +28,9 @@ const orange = mat("Lava", 0xf14a13, 0.15, 0.4),
 Tl.emissive.set(0xb50003);
 Tl.color.set(0x720106);
 M.amber.emissive.set(0xb63700);
+// Forward of `front` the shell is one surface that turns the corner from the grille into the wing (see `corner`).
 const nose = 0.168,
+  front = 0.55,
   end = L - 0.204,
   split = 3.63,
   sill = 0.491;
@@ -41,8 +45,7 @@ const shoulder = curve([
   [end, 1.389],
 ]);
 const waist = curve([
-  [nose, 0.888],
-  [0.33, 0.948],
+  [0.3, 0.949],
   [0.8, 0.967],
   [1.26, 0.95],
   [1.64, 0.916],
@@ -59,7 +62,7 @@ const opening = 0.537,
 const delta = (s) => min(...ax.map((a) => abs(s - a)));
 const lower = (s) => (delta(s) < opening ? r + rise * sqrt(1 - (delta(s) / opening) ** 2) : sill);
 const edge = (s) => shoulder(s) - 0.072;
-function skin(s, y) {
+function side0(s, y) {
   const q = shoulder(s),
     d = delta(s),
     a = hypot(d, y - r);
@@ -77,8 +80,15 @@ function skin(s, y) {
         0.019 * smooth(0.51, 0.581, y) * smooth(0.66, 0.58, y))
   );
 }
+// The front corner in plan: a squircle that leaves the centre line square to the road and runs out tangent to the wing.
+// The upper body turns over 0.44 m, the bumper more tightly, and the face leans back a little towards the bonnet.
+const lean = (y) => 0.05 + 0.042 * smooth(0.78, 1.2, y),
+  turn = (y) => mix(0.3, 0.44, smooth(0.66, 0.9, y)),
+  square = 3.1;
+const corner = (t) => (t >= 1 ? 1 : t <= 0 ? 0 : (1 - (1 - t) ** 2) ** (1 / square));
+const skin = (s, y) => side0(s, y) * corner((s - lean(y)) / turn(y));
 const flank = (s, y, o = 0) => [skin(s, y) + o, y, z(s)];
-const cut = (s) => skin(s, edge(s)) - 0.065;
+const cut = (s) => side0(s, edge(s)) - 0.065;
 const hood = (s, u) =>
   shoulder(s) +
   0.015 * (1 - u * u) * smooth(0.17, 0.28, s) +
@@ -86,14 +96,14 @@ const hood = (s, u) =>
     smooth(0.15, 0.51, s) *
     smooth(1.67, 1.36, s);
 for (const [lo, hi] of [
-  [nose, 1.54],
+  [front, 1.54],
   [1.54, split - 0.014],
   [split + 0.013, end],
 ]) {
   const st = [
     ...new Set([
-      ...range(lo, hi, Math.ceil((hi - lo) / 0.051)),
-      ...ax.flatMap((a) => range(0, PI, 42).map((t) => a + opening * cos(t))),
+      ...range(lo, hi, Math.ceil((hi - lo) / 0.06)),
+      ...ax.flatMap((a) => range(0, PI, 36).map((t) => a + opening * cos(t))),
     ]),
   ]
     .filter((s) => s >= lo && s <= hi)
@@ -123,7 +133,7 @@ for (const [lo, hi] of [
   bodyGrid(rows);
 }
 // An actual cab-to-bed reveal. Close the inner faces of the two stampings.
-for (const s of [nose, split - 0.014, split + 0.013, end]) {
+for (const s of [split - 0.014, split + 0.013, end]) {
   const q = shoulder(s),
     h = max(sill, lower(s));
   sheet(
@@ -138,12 +148,12 @@ for (const s of [nose, split - 0.014, split + 0.013, end]) {
             [0, edge(s) + 0.072 * sin(t), z(s)],
           ]),
       ),
-    { two: true, from: [0, 0.9, z(s + (s === nose || (s > split && s < end) ? 0.3 : -0.3))] },
+    { two: true, from: [0, 0.9, z(s + (s > split && s < end ? 0.3 : -0.3))] },
   );
 }
 box(K, 0, 1.1, z(split), 1.72, 0.55, 0.03);
 for (const a of ax) {
-  const arc = range(0.115, PI - 0.115, 48);
+  const arc = range(0.115, PI - 0.115, 42);
   const path = (t, d) => [a - (opening + d) * cos(t), r + (rise + d) * sin(t)];
   sheet(
     B,
@@ -303,67 +313,139 @@ function bodyGrid(rows) {
   g.setIndex(index);
   both(P, g);
 }
-// The centre beam passes through two stepped optical pockets. The cells sit behind
-// the raised logotype rather than on the face of the lettering.
+// The nose. `wrap(u, y)` walks round that corner: u is the distance along the face from the centre line, so an
+// outline drawn in (u, y) bends round into the wing with the bodywork. Negative u is the other side.
 const grille = mat("Grille", 0x242629, 0.12, 0.57),
   optic = mat("Optic", 0x74808a, 0.37, 0.09, { transparent: true, opacity: 0.17 });
 const face = (m, pts, s, d = 0.03, b = 0.003, opts = {}) => plate(m, pts, z(s), d, b, opts);
-const bezel = fillet(
-  [
-    [-0.596, 0.809],
-    [0.596, 0.809],
-    [0.641, 1.118],
-    [0.579, 1.169],
-    [-0.579, 1.169],
-    [-0.641, 1.118],
-  ],
-  0.034,
-  3,
-);
-face(
-  P,
-  fillet(
-    [
-      [-0.79, 0.754],
-      [0.79, 0.754],
-      [0.875, 1.132],
-      [0.781, 1.196],
-      [-0.781, 1.196],
-      [-0.875, 1.132],
-    ],
-    0.044,
-    3,
-  ),
-  0.101,
-  0.107,
-  0.02,
-);
-face(grille, bezel, 0.082, 0.102, 0.012);
-face(
-  K,
-  bezel.map(([x, y]) => [x * 0.96, 0.99 + (y - 0.99) * 0.89]),
-  0.079,
-  0.015,
-);
-function cells(y, w, p, h, n) {
-  for (let i = -n; i <= n; i++) {
-    const x = (i + (y === 0.899 || y === 1.08 ? 0.5 : 0)) * p;
-    if (x > 0.55) continue;
-    const hex = (a, b) =>
-      [
-        [-0.37, -0.5],
-        [0.37, -0.5],
-        [0.5, 0],
-        [0.37, 0.5],
-        [-0.37, 0.5],
-        [-0.5, 0],
-      ].map(([u, v]) => [x + u * a, y + v * b]);
-    face(grille, hex(w, h), 0.06, 0.01, 0, { holes: [hex(w - 0.011, h - 0.009)] });
-  }
+const walk = [[0, 0]]; // [distance, how far through the turn]
+for (let i = 1, x0 = 0, s0 = 0; i <= 400; i++) {
+  const x = i / 400,
+    t = 1 - sqrt(max(0, 1 - x ** square)),
+    d = hypot((x - x0) * 0.965, (t - s0) * 0.44);
+  walk.push([walk[i - 1][0] + d, t]);
+  (x0 = x), (s0 = t);
 }
-for (const y of [0.851, 0.899, 1.08, 1.126]) cells(y, 0.108, 0.104, 0.053, 5);
-face(grille, rect(0, 0.991, 1.561, 0.119, 0.032, 3), 0.047, 0.073, 0.006);
-face(K, rect(0, 0.988, 1.17, 0.147, 0.024, 3), 0.035, 0.028, 0.004);
+const round = walk[400][0];
+const lookup = (v, a, b) => {
+  let lo = 0,
+    hi = 400;
+  while (hi - lo > 1) {
+    const m = (lo + hi) >> 1;
+    if (walk[m][a] <= v) lo = m;
+    else hi = m;
+  }
+  return mix(walk[lo][b], walk[hi][b], (v - walk[lo][a]) / (walk[hi][a] - walk[lo][a] || 1));
+};
+function wrap(u, y) {
+  const a = abs(u),
+    past = max(0, a - round),
+    t = past ? 1 : lookup(a, 0, 1),
+    s = lean(y) + turn(y) * t + past;
+  // across the middle x follows u itself; `corner` is too steep there to read it back from s
+  const x = past ? 1 : (1 - (1 - t) ** 2) ** (1 / square);
+  return [Math.sign(u) * x * side0(s, y), y, z(s)];
+}
+const along = (s, y) => {
+  const t = (s - lean(y)) / turn(y);
+  return t >= 1 ? round + s - lean(y) - turn(y) : lookup(t, 1, 0);
+};
+const facing = { two: false, out: [0, 0, -1] },
+  sided = { two: true, out: [0.7, 0, -0.7] };
+// Leading edge: the shoulder's rolled lip carried across the front, then the bonnet back to the first body station.
+const crown = (x, s) => hood(s, min(1, abs(x) / cut(s)));
+const lipSteps = [...range(0, 0.603, 9), ...range(0.603, along(front, edge(front)), 21).slice(1)];
+const lipAt = (u) => {
+  let e = 1.135,
+    q;
+  for (let i = 0; i < 4; i++) {
+    const p = wrap(u, e),
+      a = wrap(u + 1e-3, e),
+      b = wrap(max(0, u - 1e-3), e),
+      l = hypot(a[0] - b[0], a[2] - b[2]);
+    q = { p, n: [-(a[2] - b[2]) / l, (a[0] - b[0]) / l] };
+    if (u < 1e-6) q.n = [0, 1];
+    e = crown(p[0] + q.n[0] * 0.065, p[2] + q.n[1] * 0.065 - F) - 0.072;
+  }
+  return { ...q, e };
+};
+{
+  const knots = [0, 0.14, 0.27, 0.41, 0.54, 0.59, 0.64, 0.68, 0.735, 0.775, 0.82, 0.89, 0.95, 1];
+  const rows = lipSteps.map((u) => {
+    const { p, n, e } = lipAt(u),
+      at = (d, y) => [max(0, p[0] + n[0] * d), y, p[2] + n[1] * d],
+      lip = range(0, PI / 2, 6).map((t) => at(0.065 * (1 - cos(t)), e + 0.072 * sin(t)));
+    // the last station is drawn by the body as straight pieces between these knots: end on them, so nothing gaps
+    const c = cut(front),
+      f = min(1, lip[6][0] / c),
+      k = max(1, knots.findIndex((q) => q >= f - 1e-9)),
+      w = (f - knots[k - 1]) / (knots[k] - knots[k - 1]),
+      yEnd = mix(hood(front, knots[k - 1]), hood(front, knots[k]), w);
+    return [
+      ...lip,
+      ...range(0, 1, 8)
+        .slice(1)
+        .map((t) => {
+          const zz = mix(lip[6][2], z(front), t),
+            x = mix(lip[6][0], c * f, t);
+          return [x, t === 1 ? yEnd : crown(x, zz - F), zz];
+        }),
+    ];
+  });
+  sheet(P, rows, { ...pair, from: [0, 0.4, z(0.9)] });
+  // its folded underside, over the top of the grille
+  sheet(
+    K,
+    lipSteps.filter((u) => u < 0.603).map((u) => {
+      const { p, n, e } = lipAt(u);
+      return [p, [p[0], e - 0.004, p[2]], [max(0, p[0] + n[0] * 0.09), e - 0.006, p[2] + n[1] * 0.09]].map((q, i) => (i ? q : [q[0], e, q[2]]));
+    }),
+    { ...pair, from: [0, 2, z(0.05)] },
+  );
+  // bonnet shut line, over the lip and down to the lamp
+  const u0 = lipSteps.reduce((a, u) => (abs(lipAt(u).p[0] - 0.765) < abs(lipAt(a).p[0] - 0.765) ? u : a), 0.6),
+    { p, n, e } = lipAt(u0);
+  const over = range(0, PI / 2, 5).map((t) => [p[0] + n[0] * 0.065 * (1 - cos(t)), e + 0.072 * sin(t) + 0.001, p[2] + n[1] * 0.065 * (1 - cos(t))]);
+  const last = [cut(front) * 0.8, hood(front, 0.8) + 0.002, z(front)],
+    from = over[5];
+  pipe(
+    K,
+    [wrap(u0, 1.124), ...over, ...range(0, 1, 8).slice(1).map((t) => {
+      const x = mix(from[0], last[0], t),
+        zz = mix(from[2], last[2], t);
+      return [x, t === 1 ? last[1] : crown(x, zz - F) + 0.002, zz];
+    })],
+    0.0035,
+    pair,
+  );
+}
+// The wing round the lamp: from the bonnet lip to the arch, with the lamp let into it.
+const brow = 0.8,
+  lampLine = fillet(
+    [
+      [0.612, 0.832],
+      [0.612, 1.119],
+      [1.005, 1.121],
+      [1.062, 1.094],
+      [1.03, 0.905],
+      [0.962, 0.832],
+    ],
+    0.03,
+    4,
+  );
+{
+  const top = lipSteps.slice(9).map((u) => [u, lipAt(u).e]);
+  const h0 = lower(front),
+    arch = range(h0, brow, 6).map((y) => [along(ax[0] - opening * sqrt(1 - ((y - r) / rise) ** 2), y), y]);
+  panel(P, [[0.603, brow], ...top, ...[1.12, 1.095, 1.067, 1.037, 0.972, 0.917, 0.89, h0].map((y) => [along(front, y), y]), ...arch.slice(1)], wrap, {
+    ...sided,
+    holes: [lampLine],
+    th: 0,
+    r: 0,
+    gu: 0.065,
+    gv: 0.055,
+  });
+}
 const font = {
   F: [
     [
@@ -527,175 +609,192 @@ function type(word, step, w, h, fn) {
   });
 }
 const graphite = mat("Graphite", 0x54565a, 0.3, 0.44);
-type("FORD", 0.268, 0.247, 0.113, (out, holes) => {
-  const pos = (path) => path.map(([x, y]) => [-x, y + 0.993]);
-  face(graphite, pos(out), 0.009, 0.035, 0.004, { holes: holes.map(pos) });
-});
-disc(K, 0, 0.914, z(0.043), 0.019, 0.036, { n: 14 });
-disc(Al, 0, 0.914, z(0.024), 0.009, 0.003, { n: 10 });
-for (const f of signs) {
-  const wrap = (m, outline, s, d, b = 0.003) =>
-    face(
-      m,
-      outline.map(([x, y]) => [f * x, y]),
-      s,
-      d,
-      b,
+// Grille: a framed opening between the lamps, honeycomb above and below, and the beam that carries the name. All of it
+// bows with the face.
+const mouth = fillet(
+  [
+    [-0.6, 0.812],
+    [0.6, 0.812],
+    [0.6, 1.138],
+    [-0.6, 1.138],
+  ],
+  0.026,
+  3,
+);
+panel(K, mouth, wrap, { ...facing, lift: -0.075, th: 0, r: 0, gu: 0.12, gv: 0.4 });
+band(grille, mouth, wrap, 0.026, 0, { ...facing, lift: 0.012, th: 0.085, r: 0.006, gu: 0.15, gv: 0.3, step: 0.12 });
+{
+  const hex = (x, y, a, b) =>
+    [
+      [-0.32, -0.5],
+      [0.32, -0.5],
+      [0.5, 0],
+      [0.32, 0.5],
+      [-0.32, 0.5],
+      [-0.5, 0],
+    ].map(([u, v]) => [x + u * a, y + v * b]);
+  for (const [lo, hi] of [
+    [0.832, 0.94],
+    [1.044, 1.12],
+  ]) {
+    const rows = hi - lo > 0.09 ? [0.25, 0.75] : [0.5],
+      h = (hi - lo) / rows.length;
+    const holes = rows.flatMap((q, j) =>
+      range(-6, 6, 12)
+        .map((i) => (i + (j ? 0.5 : 0)) * 0.089)
+        .filter((x) => abs(x) < 0.55)
+        .map((x) => hex(x, mix(lo, hi, q), 0.079, h - 0.012)),
     );
-  wrap(
-    P,
-    fillet(
-      [
-        [0.52, 0.745],
-        [0.919, 0.756],
-        [0.928, 1.121],
-        [0.864, 1.181],
-        [0.539, 1.161],
-      ],
-      0.045,
-      3,
-    ),
-    0.115,
-    0.133,
-    0.018,
-  );
-  const lamp = rect(0.759, 0.999, 0.317, 0.307, 0.046, 4);
-  wrap(K, rect(0.766, 0.997, 0.339, 0.324, 0.056, 5), 0.059, 0.114, 0.018);
-  wrap(K, lamp, 0.049, 0.071, 0.012);
-  wrap(grille, rect(0.771, 0.996, 0.27, 0.265, 0.04, 3), 0.044, 0.016);
-  wrap(grille, rect(0.68, 0.991, 0.194, 0.108, 0.027, 3), 0.043, 0.056, 0.007);
-  wrap(graphite, rect(0.699, 0.991, 0.123, 0.078, 0.02, 3), 0.039, 0.011);
-  for (const y of [0.939, 1.056]) {
-    const x = f * 0.82;
-    wrap(Al, rect(0.819, y, 0.087, 0.085, 0.015, 2), 0.037, 0.022);
-    disc(K, x, y, z(0.04), 0.037, 0.019, { n: 14 });
-    ring(Al, x, y, z(0.031), 0.028, 0.005, { n: 14, k: 4 });
-    ball(optic, x, y, z(0.033), 0.024, { sz: 0.52, n: 10 });
-    disc(LED, x, y, z(0.028), 0.017, 0.006, { n: 12 });
+    panel(grille, rect(0, (lo + hi) / 2, 1.172, hi - lo, 0), wrap, { ...facing, holes, lift: -0.02, th: 0.022, r: 0.002, rs: 1, gu: 0.3, gv: 1, step: 0.3 });
   }
+}
+panel(grille, rect(0, 0.992, 1.19, 0.118, 0.01, 2), wrap, { ...facing, lift: 0.004, th: 0.05, r: 0.006, rs: 1, gu: 0.12, gv: 1, step: 0.12 });
+// The beam runs on into each lamp, where the running light closes round it.
+panel(grille, fillet([[0.59, 0.94], [0.735, 0.947], [0.752, 0.965], [0.752, 1.019], [0.735, 1.037], [0.59, 1.044]], 0.008, 2), wrap, {
+  ...sided,
+  lift: -0.014,
+  th: 0.04,
+  r: 0.006,
+});
+type("FORD", 0.268, 0.243, 0.13, (out, holes) => {
+  const pos = (path) => path.map(([x, y]) => [-x, y + 0.992]);
+  panel(graphite, pos(out), wrap, { ...facing, holes: holes.map(pos), lift: 0.03, th: 0.03, r: 0.004, rs: 1, gu: 0.09, gv: 1 });
+});
+disc(K, 0, 0.914, z(0.05), 0.019, 0.05, { n: 14 });
+disc(Al, 0, 0.914, z(0.024), 0.009, 0.003, { n: 10 });
+// Lamps: a deep dark bowl under a clear cover that lies flush with the wing. The running light is a C drawn on the
+// same surface, so its back turns the corner and is seen from the side.
+panel(K, lampLine, wrap, { ...sided, lift: -0.075, th: 0, r: 0, gu: 0.09, gv: 1 });
+band(K, lampLine, wrap, 0.011, 0.002, { ...sided, lift: 0.001, th: 0.078, r: 0.004, gu: 0.09, gv: 1, step: 0.09 });
+{
   const C = fillet(
     [
-      [0.598, 1.143],
-      [0.865, 1.143],
-      [0.898, 1.113],
-      [0.898, 0.892],
-      [0.866, 0.858],
-      [0.59, 0.858],
-      [0.59, 0.877],
-      [0.854, 0.88],
-      [0.878, 0.899],
-      [0.878, 1.102],
-      [0.855, 1.122],
-      [0.598, 1.122],
+      [0.634, 1.106],
+      [0.978, 1.107],
+      [1.004, 1.082],
+      [0.985, 0.915],
+      [0.94, 0.848],
+      [0.634, 0.848],
+      [0.634, 0.868],
+      [0.928, 0.868],
+      [0.96, 0.924],
+      [0.976, 1.071],
+      [0.969, 1.087],
+      [0.634, 1.086],
     ],
-    0.009,
+    0.007,
     2,
   );
-  wrap(LED, C, 0.036, 0.027, 0.002);
-  wrap(optic, lamp, 0.012, 0.013, 0.004);
-  box(M.amber, f * 0.935, 0.989, z(0.134), 0.01, 0.088, 0.056, soft(0.007, { ry: f * 0.25 }));
-  // Cheeks follow the front wings around to the two recessed fog lamps.
-  wrap(
-    B,
-    fillet(
-      [
-        [0.535, 0.516],
-        [0.91, 0.568],
-        [0.953, 0.738],
-        [0.925, 0.781],
-        [0.525, 0.779],
-      ],
-      0.034,
-      3,
-    ),
-    0.059,
-    0.316,
-    0.019,
-  );
-  wrap(
-    K,
-    fillet(
-      [
-        [0.667, 0.61],
-        [0.86, 0.634],
-        [0.906, 0.735],
-        [0.633, 0.729],
-      ],
-      0.017,
-      3,
-    ),
-    0.046,
-    0.041,
-    0.005,
-  );
-  wrap(graphite, rect(0.765, 0.68, 0.145, 0.062, 0.015, 2), 0.039, 0.02);
-  wrap(optic, rect(0.765, 0.68, 0.116, 0.044, 0.008, 2), 0.034, 0.014);
-  wrap(LED, rect(0.765, 0.68, 0.079, 0.02, 0.005, 1), 0.032, 0.012);
-  for (const x of [0.58, 0.876]) disc(K, f * x, 0.76, z(0.042), 0.013, 0.029, { n: 10 });
+  panel(LED, C, wrap, { ...sided, lift: -0.012, th: 0.016, r: 0.003, rs: 1, gu: 0.07, gv: 0.09, step: 0.07 });
+  // a graphite step inside the C
+  panel(graphite, fillet([[0.77, 0.888], [0.915, 0.888], [0.944, 0.93], [0.957, 1.066], [0.77, 1.066]], 0.014, 2), wrap, {
+    ...sided, lift: -0.052, th: 0.02, r: 0.004, rs: 1, gu: 0.06 });
+  panel(M.amber, fillet([[1.015, 0.95], [1.029, 0.95], [1.046, 1.075], [1.024, 1.075]], 0.003, 1), wrap, { ...sided, lift: -0.012, th: 0.02, r: 0.002, rs: 1 });
+  panel(optic, lampLine, wrap, { ...sided, lift: -0.002, th: 0, r: 0, gu: 0.06, gv: 0.12 });
 }
+for (const f of signs)
+  for (const y of [0.932, 1.024]) {
+    const [x, , zz] = wrap(f * 0.835, y);
+    box(K, x, y, zz + 0.05, 0.096, 0.082, 0.05, soft(0.012));
+    ring(Al, x, y, zz + 0.026, 0.031, 0.005, { n: 18, k: 4 });
+    ball(M.lens, x, y, zz + 0.03, 0.027, { sz: 0.6, n: 12 });
+    disc(LED, x, y, zz + 0.022, 0.016, 0.006, { n: 12 });
+  }
 const app = v.hApp;
-face(
-  B,
-  fillet(
-    [
-      [-0.65, app],
-      [0.65, app],
-      [0.681, 0.739],
-      [0.615, 0.796],
-      [-0.615, 0.796],
-      [-0.681, 0.739],
-    ],
-    0.041,
-    3,
-  ),
-  0.018,
-  0.22,
-  0.012,
-);
-face(
-  K,
-  fillet(
-    [
-      [-0.56, 0.633],
-      [0.56, 0.633],
-      [0.504, 0.747],
-      [-0.504, 0.747],
-    ],
-    0.02,
-    2,
-  ),
-  0.013,
-  0.032,
-  0.004,
-);
-for (const x of range(-0.49, 0.49, 23)) box(grille, x, 0.691, z(0.01), 0.009, 0.093, 0.015);
-for (const y of [0.665, 0.693, 0.722]) box(grille, 0, y, z(0.008), 1.015, 0.009, 0.012);
+// Bumper: one moulding from arch to arch on its own fuller surface, standing proud of the grille and tucked under at
+// the chin. Its ends stop at the wheel arch trim.
+const bulge = (y) => 0.034 * smooth(0.83, 0.765, y) * (1 - 0.35 * smooth(0.66, 0.5, y));
+const bump = (u, y) => {
+  const [x, , zz] = wrap(u, y),
+    a = abs(u),
+    q = wrap(a + 1e-3, y),
+    p = wrap(max(0, a - 1e-3), y),
+    l = hypot(q[0] - p[0], q[2] - p[2]),
+    o = bulge(y);
+  return [x + ((Math.sign(u) || 0) * o * (q[2] - p[2])) / l, y, zz - (o * (q[0] - p[0])) / l];
+};
+const archTrim = (y) => along(ax[0] - (opening + 0.092) * sqrt(max(0, 1 - ((y - r) / (rise + 0.092)) ** 2)), y);
+{
+  const half = [
+    [0.56, 0.612],
+    [0.625, 0.535],
+    [0.7, 0.545],
+    [0.88, 0.568],
+    [archTrim(0.6) - 0.03, 0.592],
+    ...range(0.612, 0.795, 7).map((y) => [archTrim(y), y]),
+    [archTrim(0.8) - 0.03, 0.806],
+    [0.74, 0.806],
+    [0.6, 0.812],
+  ];
+  const all = [...half, ...half.map(([u, y]) => [-u, y]).reverse()];
+  const intake = fillet(
+      [
+        [-0.55, 0.64],
+        [0.55, 0.64],
+        [0.5, 0.742],
+        [-0.5, 0.742],
+      ],
+      0.018,
+      3,
+    ),
+    fog = (f) =>
+      fillet(
+        [
+          [0.7, 0.632],
+          [0.885, 0.65],
+          [0.945, 0.748],
+          [0.665, 0.738],
+        ].map(([u, y]) => [f * u, y]),
+        0.016,
+        3,
+      );
+  panel(B, all, bump, { ...facing, holes: [intake, fog(1), fog(-1)], th: 0.05, r: 0.01, gu: 0.075, gv: 0.06, step: 0.09 });
+  panel(K, all, bump, { ...facing, lift: -0.062, th: 0, r: 0, gu: 0.12, gv: 1, step: 0.2 });
+  for (const u of range(-0.5, 0.5, 20)) {
+    const [x, , zz] = bump(u, 0.69);
+    box(grille, x, 0.69, zz + 0.04, 0.008, 0.104, 0.02);
+  }
+  for (const y of [0.665, 0.69, 0.716]) panel(grille, rect(0, y, 1.06, 0.009), bump, { ...facing, lift: -0.026, th: 0.012, r: 0.001, rs: 1, gu: 0.2, gv: 1, step: 0.2 });
+  // a raised brow along the top edge and the fog lamps, each turned with the corner
+  panel(
+    B,
+    fillet([[-0.6, 0.762], [0.6, 0.762], [0.63, 0.783], [0.6, 0.806], [-0.6, 0.806], [-0.63, 0.783]], 0.006, 1),
+    bump,
+    { ...facing, lift: 0.014, th: 0.03, r: 0.006, rs: 1, gu: 0.1, gv: 1 },
+  );
+  panel(graphite, rect(0.795, 0.692, 0.17, 0.062, 0.014, 2), bump, { ...sided, lift: -0.034, th: 0.02, r: 0.004, rs: 1 });
+  for (const u of [0.744, 0.795, 0.846]) panel(LED, rect(u, 0.692, 0.036, 0.03, 0.006, 1), bump, { ...sided, lift: -0.028, th: 0.01, r: 0.002, rs: 1 });
+  for (const u of [0.645, 0.93]) {
+    const [x, , zz] = bump(u, 0.772);
+    disc(K, x, 0.772, zz, 0.012, 0.012, { n: 10, two: true });
+  }
+}
 const skid = mat("Skid", 0xc3c7c9, 0.68, 0.41);
-face(
+// Bash plate: starts at the approach point itself.
+const chin = (u, y) => [u, y, z(0.003 + 0.05 * (abs(u) / 0.6) ** 2.6 + 0.02 * smooth(0.55, 0.64, y))];
+panel(
   skid,
   fillet(
     [
       [-0.534, app],
       [0.534, app],
-      [0.6, 0.617],
-      [-0.6, 0.617],
+      [0.6, 0.624],
+      [-0.6, 0.624],
     ],
     0.025,
     3,
   ),
-  0,
-  0.099,
-  0.009,
-  { holes: signs.map((f) => rect(0.401 * f, 0.559, 0.192, 0.069, 0.016, 2)) },
+  chin,
+  { ...facing, holes: signs.map((f) => rect(0.401 * f, 0.559, 0.192, 0.069, 0.016, 2)), th: 0.05, r: 0.009, rs: 1, gu: 0.07, gv: 0.05, step: 0.07 },
 );
 for (const f of signs) {
-  face(K, rect(f * 0.401, 0.558, 0.19, 0.069, 0.012, 2), 0.015, 0.022);
+  face(K, rect(f * 0.401, 0.558, 0.21, 0.08, 0.012, 2), 0.045, 0.022);
   ring(G, f * 0.513, 0.49, z(0.09), 0.033, 0.011, { axis: "x", n: 12, k: 5 });
-  for (const x of [0.103, 0.244, 0.516]) disc(G, f * x, 0.588, F - 0.002, 0.009, 0.007, { n: 6 });
+  for (const x of [0.103, 0.244, 0.516]) disc(G, f * x, 0.588, chin(x, 0.588)[2], 0.009, 0.007, { n: 6 });
 }
 box(skid, 0, app - 0.029, z(0.248), 0.931, 0.041, 0.34, { rx: 0.33 });
 for (const f of signs) {
-  const path = range(0.209, 1.51, 28).map((s) => [f * cut(s) * 0.8, hood(s, 0.8) + 0.002, z(s)]);
+  const path = range(front, 1.51, 24).map((s) => [f * cut(s) * 0.8, hood(s, 0.8) + 0.002, z(s)]);
   pipe(K, path, 0.0035);
   for (let i = 0; i < 6; i++) {
     const s = 0.898 + i * 0.045;
@@ -707,7 +806,7 @@ function trace(points, rad = 0.004, m = K, off = 0.004) {
   const p = points.flatMap(([s, y], i) => {
     if (!i) return [];
     const [a, b] = points[i - 1];
-    return range(0, 1, Math.ceil(hypot(a - s, b - y) / 0.036))
+    return range(0, 1, Math.ceil(hypot(a - s, b - y) / 0.058))
       .slice(1)
       .map((t) => flank(mix(a, s, t), mix(b, y, t), off));
   });
@@ -775,8 +874,11 @@ for (const [m, k, x] of [
 for (let i = 0; i < 4; i++)
   box(G, 0.991, 1.087 - i * 0.024, z(1.304 + i * 0.026), 0.005, 0.009, 0.091 - i * 0.017, { ...pair, rx: 0.21 });
 // The marker sits flush with the tapered lower end of the arch.
-box(B, 0.962, 0.666, z(0.311), 0.079, 0.149, 0.042, { ...pair, rx: -0.382 });
-box(M.amber, 1.002, 0.666, z(0.311), 0.006, 0.107, 0.022, { ...pair, rx: -0.382 });
+{
+  const x = skin(0.311, 0.666);
+  box(B, x + 0.012, 0.666, z(0.311), 0.05, 0.149, 0.042, { ...pair, rx: -0.382, ry: 0.2 });
+  box(M.amber, x + 0.036, 0.666, z(0.309), 0.006, 0.107, 0.022, { ...pair, rx: -0.382, ry: 0.2 });
+}
 for (const f of signs) {
   box(B, 0.948 * f, 0.46, z(2.482), 0.208, 0.056, 2.091, soft(0.017));
   for (let j = 0; j < 3; j++) box(K, f * (0.942 + 0.035 * j), 0.492, z(2.48), 0.018, 0.008, 1.997);

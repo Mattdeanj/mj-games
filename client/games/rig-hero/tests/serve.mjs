@@ -4,8 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { ROOT } from "./harness.mjs";
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".svg": "image/svg+xml", ".woff2": "font/woff2" };
-export function serve(port = 0) {
-  const base = path.dirname(ROOT);
+export function serve(port = 0, base = path.dirname(ROOT)) {
   const srv = http.createServer((req, res) => {
     let p = decodeURIComponent(req.url.split("?")[0]); if (p.endsWith("/")) p += "index.html";
     const f = path.join(base, p);

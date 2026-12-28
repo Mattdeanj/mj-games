@@ -19,6 +19,7 @@ const thumb = async (page, dx, dy, ex, ey, ms) => { const a = await state(page),
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await cdp.detach(); return mid; };
 const phone = await browser.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: SHOTS ? 2 : 1, isMobile: true, hasTouch: true });
 for (const [name, q] of [["Roadster", "?trail=t34&rig=tesla-roadster"], ["DeLorean", "?trail=t34&rig=delorean"], ["Wrangler with the Thrusters card", "?trail=t34&rig=jeep-wrangler-jl&gear=thrusters"], ["Tumbler with the Thrusters card", "?trail=t34&rig=tumbler&gear=thrusters"], ["DB5 with the Thrusters card", "?trail=t34&rig=aston-db5&gear=thrusters"]]) {
+  if (process.env.ONLY && !process.env.ONLY.split(",").some(o => name.startsWith(o))) continue;      // ONLY=Roadster,DB5 (or keys) for a part of it
   const page = await open(phone, q); let a = await state(page);
   if (!a.air || a.h < 110) bad(name + ": the pad is not the tall one (" + a.h + " px)"); if (a.dn > 0.5) bad(name + ": the down arrow is lit on the ground");
   if (SHOTS) await page.screenshot({ path: SHOTS + "/fly-" + name.split(" ")[0].toLowerCase() + "-ground.png" });
@@ -34,6 +35,8 @@ for (const [name, q] of [["Roadster", "?trail=t34&rig=tesla-roadster"], ["DeLore
   if (SHOTS) await page.screenshot({ path: SHOTS + "/fly-" + name.split(" ")[0].toLowerCase() + "-air.png" });
   // a trick from its key while flying: round it goes, and it is still flying after
   if (await page.evaluate(() => !!window.__rh.game.gadgets.keys.back)) {
+    // (not before the take-off roll is over: one trick at a time, and a slow browser can still be in it)
+    await page.waitForFunction(() => { const m = window.__rh.game.veh.man; return !m || m.axis == null || m.ang >= m.total; }, null, { timeout: 60000 }).catch(() => {});
     await page.evaluate(() => window.__rh.game.gadgets.keys.back.click());
     const round = await page.waitForFunction(() => { const m = window.__rh.game.veh.man; return m && m.hover && m.axis === 0 && m.ang >= m.total && window.__rh.game.veh.upY > 0.98; }, null, { timeout: 180000 }) /* (the test browser draws slowly: 60 s was not always enough, on main either) */.then(() => true, () => false);
     if (!round) bad(name + ": a backflip in flight did not come round, or ended the flight");
@@ -50,12 +53,12 @@ for (const [name, q] of [["Roadster", "?trail=t34&rig=tesla-roadster"], ["DeLore
   if (wh.off > 0.25 || wh.fold > 0.1) bad(name + ": the wheels are not back in place after landing (" + wh.off.toFixed(2) + " m out, fold " + wh.fold.toFixed(2) + ")");
   await page.close();
 }
-{ const page = await open(phone, "?trail=t34&rig=jeep-wrangler-jl"), a = await state(page);
+if (!process.env.ONLY || process.env.ONLY.includes("keys")) { const page = await open(phone, "?trail=t34&rig=jeep-wrangler-jl"), a = await state(page);
   if (a.air || a.h > 90) bad("a rig that cannot fly has the tall pad"); const up = await thumb(page, 0, 20, 0, -40, 800); if (up.man) bad("a rig that cannot fly took off"); else ok("Wrangler without thrusters: the plain pad, and it stays on the ground");
   await page.close(); }
 await phone.close();
 // keys on a desktop: Page Up takes off and climbs, Page Down descends and lands
-{ const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }), page = await open(ctx, "?trail=t34&rig=tesla-roadster");
+if (!process.env.ONLY || process.env.ONLY.includes("keys")) { const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }), page = await open(ctx, "?trail=t34&rig=tesla-roadster");
   const until = f => page.waitForFunction(f, null, { timeout: 180000 }).then(() => true, () => false);      // the test browser draws slowly (a landing from 10 m took 70 s with the new trees), so wait on the game, not the clock
   await page.keyboard.down("PageUp"); const up = await until(() => { const m = window.__rh.game.veh.man; return m && m.hover && m.alt > 10; }); await page.keyboard.up("PageUp");
   if (!up) bad("keys: Page Up did not take off and climb");

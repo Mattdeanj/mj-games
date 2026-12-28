@@ -55,6 +55,7 @@ const BOX = {
   "cherry-bomb": ["manual", 4, [2.64, 1.75, 1.33, 1], 4],                         // estimated: a stock-car four-speed
   "toyota-supra-mk4": ["manual", 6, [3.827, 2.36, 1.685, 1.312, 1, 0.793]],        // Getrag V160
   "grave-digger": ["auto", 2, [1.8, 1]],                                           // two-speed, as monster trucks run
+  "m1-abrams": ["auto", 4, [5.877, 3.021, 1.891, 1.278], 4],                      // Allison X1100-3B
   "batpod": ["seq", 6, [2.6, 1.9, 1.5, 1.25, 1.1, 1], 6]                           // estimated: a motorcycle box
 };
 export function boxOf(rig, eng) {
@@ -70,6 +71,11 @@ export function boxOf(rig, eng) {
 
 // s it remembers how hard it was being driven after a lift, how quickly that then fades (share of the pedal a second), and the
 // road speed this starts at (m/s)
+// Loose ground (Matt: "does it shift too early on loose Ground?"). The box reads the driven wheels, so tyres spinning in sand or mud
+// ran it up to third at a walking pace. While they turn more than SPIN_OVER (m/s, and a share of the road speed) past the rig itself,
+// it now stays in the gear it has, on the rev limiter if need be, until the road speed reaches SPIN_ROAD of the change-up point.
+// SOFT_UP: the least revs it changes up at on loose ground, in low range and in the Sand, Mud and Slippery modes. Pavement is as it was.
+const SPIN_OVER = [1, 0.25], SPIN_ROAD = 0.8, SOFT_UP = [0.6, 0.55];
 const FOOT_HOLD = 1, FOOT_FALL = 0.35, HOLD_FROM = 5;
 export class Gearbox {
   constructor(rig, eng, curve) {
@@ -88,6 +94,7 @@ export class Gearbox {
     this.manual = false; this.rev = false; this._v = 0; this._top = 50; this.refused = 0; this.over = 0;
     // the revs the engine is held at to pull away: a converter's stall speed, or where a driver slips the clutch (just under peak torque)
     const i0 = this.idle / this.red; this.xL = this.kind === "auto" || !curve || curve.ev ? i0 + 0.3 : Math.max(i0 + 0.2, Math.min(0.6, curve.xT * 0.85));
+    this.loose = false; this.road = 0; this.soft = false; this.held = false;      // set by the driving model: off the pavement, the rig's own speed (m/s), a loose-ground mode picked. held: keeping a gear because the tyres are spinning
     this.lc = false; this.xLC = this.kind === "auto" || !curve || curve.ev ? this.xL : Math.max(this.xL, Math.min(0.85, curve.xT));      // launch control's revs: where the torque peaks
   }
   // the ratio of gear g (reverse is about as short as first), and the road speed that puts it on the redline
@@ -102,6 +109,7 @@ export class Gearbox {
     const i0 = this.idle / this.red;
     if (!this.K) { this.x += (Math.min(1, v / top) - this.x) * Math.min(1, 12 * h); return this.x; }      // electric: one gear, revs are road speed
     const K = this.K, N = this.gears, at = g => v / this.vr(g, top);
+    this.held = !this.manual && !this.backing && this.loose && this.g >= 1 && v - this.road > SPIN_OVER[0] + SPIN_OVER[1] * this.road && this.road / this.vr(this.g, top) < SPIN_ROAD * thr;
     if (this.hold > 0) this.hold -= h; if (this.noUp > 0) this.noUp -= h;
     this._v = v; this._top = top; this._thr = thr; const own = this.manual;
     // how it is being driven: up with the foot at once, down again only after a while off it
@@ -112,13 +120,13 @@ export class Gearbox {
     if (this.backing && !own) { this.g = 1; this.shiftT = 0; }      // there is one reverse gear, about as short as first
     else if (this.shiftT <= 0 && this.hold <= 0 && !own) {
       if (this.g < 1) this.g = 1;
-      const x = at(this.g), up0 = low ? Math.max(0.5, K.up[0]) : K.up[0], up = Math.min(0.97, up0 + (0.96 - up0) * this.foot);
+      const x = at(this.g), up0 = Math.max(K.up[0], low ? this.loose ? SOFT_UP[0] : 0.5 : 0, this.loose && this.soft ? SOFT_UP[1] : 0), up = Math.min(0.97, up0 + (0.96 - up0) * this.foot);
       const st = this.g > 1 ? this.rat(this.g - 1) / this.rat(this.g) : 1.5;      // the step to the next gear down
       // down when a lower gear would still sit under the change-up point with room to spare; under braking, sooner
       const down = Math.max(up / st * 0.72, brake > 0.2 && thr < 0.1 ? K.brake : 0);
       let dir = 0;
       // no changing up while braking or just after changing down, unless the engine is about to run out of revs
-      if (this.g < N && (x > 0.97 || (x > up && brake < 0.1 && this.noUp <= 0))) dir = 1;
+      if (this.g < N && !this.held && (x > 0.97 || (x > up && brake < 0.1 && this.noUp <= 0))) dir = 1;
       else if (this.g > 1 && x < down && x * st < 0.95) dir = -1;
       if (dir < 0) this.noUp = 1.6;
       if (dir) { this.hard = dir > 0 && thr > 0.5 && v > 4 ? this.kind : 0; this.from = this.x; this.g += dir; this.dir = dir; this.n++; this.shiftLen = this.shiftT = K.t * (dir > 0 ? 1 : 0.8); this.hold = this.shiftT + (dir > 0 ? 0.3 : 0.16); }
@@ -191,6 +199,7 @@ export class Gearbox {
     // a hard change up: a manual has the clutch in, a race box cuts the spark, an automatic and a twin-clutch ease it
     // (not in low range: there the drive never lets go, so a climb does not depend on where a change happens to fall)
     out[2] = this.shiftT > 0 && this.hard && !low ? (this.hard === "manual" ? 0 : this.hard === "seq" ? 0.3 : this.hard === "dct" ? 0.9 : 0.7) : 1;
+    if (this.loose) out[2] *= Math.max(0, Math.min(1, (1.03 - xg) / 0.04));      // the rev limiter, for tyres spinning on loose ground
     return out;
   }
 }

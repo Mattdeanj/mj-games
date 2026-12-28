@@ -713,8 +713,8 @@ export class City {
         const ex = cx - dt[i], ez = cz - dt[i + 1], d = Math.hypot(ex, ez), min = R + dt[i + 2];
         if (d < min && d > 1e-3) push(ex / d, ez / d, (min - d) * 0.6);
       }
-      if (this.traffic) this.traffic.dots(cx, cz, v.p[1], (x, z, r) => { const ex = cx - x, ez = cz - z, d = Math.hypot(ex, ez), min = R + r; if (d >= min || d < 1e-3) return false; push(ex / d, ez / d, (min - d) * 0.6); return true; });
     }
+    if (this.traffic) { const car = this.traffic.meet(v); if (car > 1.5) v._hit((car - 1.5) * 3, "car"); }
     for (let k = -0.5, n = 0; k <= 0.5; k += 0.5, n += 2) { W[n] = v.p[0] - v.m[6] * v.L * k; W[n + 1] = v.p[2] - v.m[8] * v.L * k; } W[6] = this.t;
     if (hit > 1.5) v._hit((hit - 1.5) * 4, "wall");
   }
@@ -781,7 +781,7 @@ export class City {
     const v = game.veh;
     this.collide(v, game.rig.w * 0.55);
     if (game.convoy && game.convoy.veh && !game.convoy.remote) this.collide(game.convoy.veh, (game.convoyRig ? game.convoyRig.w : game.rig.w) * 0.55);
-    if (game.race && game.race.cars) for (const r of game.race.cars) if (r.veh !== v) this.collide(r.veh, r.rig.w * 0.55);      // race rivals: the walls and the cars are there for them too
+    if (game.race && game.race.cars && game.race._mine()) for (const r of game.race.cars) if (r.veh !== v) this.collide(r.veh, r.rig.w * 0.55);      // race rivals: the walls and the cars are there for them too
   }
 
   // Once a frame: run the traffic and the lights, and keep track of the tour.

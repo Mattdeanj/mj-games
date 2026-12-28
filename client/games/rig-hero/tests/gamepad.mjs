@@ -232,13 +232,14 @@ const shot = async (page, name) => { if (shots) { await page.evaluate(() => { co
   const page = await open("?hook=1", { width: 393, height: 852 }, true);
   const r = await page.evaluate(() => {
     const rh = window.__rh, F = window.__fake, P = rh.padUI.pads, out = {};
-    F.add("Xbox Wireless Controller Extended Gamepad"); T.tap(12, 3);
-    T.tap(13); const f1 = document.activeElement; out.f1 = f1 && f1.tagName; T.tap(13); const f2 = document.activeElement; out.moved = f2 !== f1 && rh.menu.contains(f2);
-    const seen = new Set(); for (let i = 0; i < 40; i++) { T.tap(13); seen.add(document.activeElement); } out.reach = seen.size;
+    F.add("Xbox Wireless Controller Extended Gamepad"); T.tap(12, 3); T.tap(13);
+    // the things around the camp lie every way from the Drive key, so every key is to be got to from it, by some way of up, down, left and right
+    const all = [...rh.menu.querySelectorAll("button")].filter(b => b.getClientRects().length), seen = new Set([rh.menu.querySelector(".home-drive")]); out.held = rh.menu.contains(document.activeElement);
+    for (const b of seen) for (const d of [12, 13, 14, 15]) { b.focus(); T.tap(d); if (rh.menu.contains(document.activeElement)) seen.add(document.activeElement); } out.missed = all.filter(b => !seen.has(b)).map(b => b.textContent); out.reach = seen.size;
     const sc = rh.menu.scrollTop; out.scrolled = sc > 0 || rh.menu.scrollHeight <= rh.menu.clientHeight + 4;
     const fr = document.activeElement.getBoundingClientRect(); out.inView = fr.top >= -1 && fr.bottom <= innerHeight + 1;
     // held: it repeats
-    const a0 = document.activeElement; F.set(12, 1); T.step(60, false); F.set(12, 0); T.step(2, false); out.repeat = document.activeElement !== a0;
+    rh.menu.querySelector('.ways-key').focus(); const a0 = document.activeElement; T.step(2, false); F.set(12, 1); T.step(60, false); F.set(12, 0); T.step(2, false); out.repeat = document.activeElement !== a0;
     // settings, then B backs out
     rh.settingsSheet(); T.step(2, false); T.tap(13); out.inSheet = rh.sheet.contains(document.activeElement); T.tap(1); out.sheetClosed = rh.sheet.hidden;
     // an unknown pad whose triggers only ever read 0 or 1 is taken for a switch after two presses
@@ -249,7 +250,7 @@ const shot = async (page, name) => { if (shots) { await page.evaluate(() => { co
     F.block = true; P.ok = true; T.step(3, false); rh.padUI.sheet(); T.step(2, false); out.blocked = rh.padUI.status.textContent;
     return out;
   });
-  ok(r.f1 && r.moved && r.reach >= 3 && r.inView && r.scrolled, "the D-pad walks the home screen and keeps the focus in view", r); ok(r.repeat, "a held D-pad repeats");
+  ok(r.held && !r.missed.length && r.reach >= 7 && r.inView && r.scrolled, "the D-pad walks the home screen and keeps the focus in view", r); ok(r.repeat, "a held D-pad repeats");
   ok(r.inSheet && r.sheetClosed, "B closes a sheet", [r.inSheet, r.sheetClosed]);
   ok(!r.before && r.after && r.gtype === "pad", "on-or-off triggers are found out on an unknown pad", [r.before, r.after]);
   ok(r.gone, "unplugged"); ok(/does not pass controllers/.test(r.blocked), "a refusing window is reported, not crashed on", r.blocked);

@@ -35,7 +35,7 @@ export const RIGS = [
   R("chevy-k5", "Chevy K5 Blazer", "1970s", { mass: 2100, wb: 2.71, track: 1.68, tire: 33, tq: 5600, kw: 123, low: 2.0, travel: 0.21, clr: 0.23, steer: 34,
     type: "suv", color: "#be3026", top: "#eceae3", stripe: "#eceae3", fo: 0.82, ro: 1.15, w: 2.02, hood: 1.17, belt: 1.25, roof: 1.90, ws: 1.02, rake: 0.30, tail: 0.10, ev: false }),
   R("defender-classic", "Land Rover Defender", "Classic", { mass: 1900, wb: 2.36, track: 1.49, tire: 32, tq: 5400, kw: 91, low: 3.32, travel: 0.25, clr: 0.25, steer: 34,
-    type: "suv", color: "#829782", top: "#eceae3", fo: 0.68, ro: 0.96, w: 1.79, hood: 1.20, belt: 1.27, roof: 2.02, ws: 0.84, rake: 0.08, tail: 0.02, spare: true, rack: true, flat: true, ev: false }),
+    type: "suv", color: "#829782", top: "#eceae3", fo: 0.68, ro: 0.96, w: 1.79, hood: 1.20, belt: 1.27, roof: 2.02, ws: 0.84, rake: 0.08, tail: 0.02, snorkelX: 0.85, spare: true, rack: true, flat: true, ev: false }),
   R("toyota-older", "Toyota Land Cruiser 80", "1990s", { mass: 2300, wb: 2.85, track: 1.60, tire: 32, tq: 7600, kw: 158, low: 2.49, travel: 0.24, clr: 0.24, steer: 35,
     type: "suv", color: "#862a38", fo: 0.88, ro: 1.10, w: 1.93, hood: 1.15, belt: 1.24, roof: 1.87, ws: 1.02, rake: 0.36, tail: 0.14, ev: false }),
   R("humvee", "AM General Humvee", "HMMWV", { mass: 2800, wb: 3.30, track: 1.82, tire: 37, tq: 9000, kw: 119, low: 2.72, travel: 0.22, clr: 0.41, steer: 32,
@@ -53,7 +53,7 @@ export const RIGS = [
   R("mercedes-g-class", "Mercedes-AMG G 63", "G-Class", { mass: 2600, wb: 2.89, track: 1.65, tire: 32, tq: 15000, kw: 430, low: 2.93, travel: 0.23, clr: 0.24, steer: 34,
     type: "suv", color: "#262a31", fo: 0.80, ro: 0.98, w: 1.98, hood: 1.22, belt: 1.30, roof: 1.97, ws: 1.02, rake: 0.10, tail: 0.02, spare: true, round: true, chrome: true, flat: true, ev: false }),
   R("defender-new", "Land Rover Defender", "110 OCTA", { mass: 2600, wb: 3.02, track: 1.73, tire: 33, tq: 14600, kw: 467, low: 2.93, travel: 0.28, clr: 0.32, steer: 35,
-    type: "suv", color: "#bc7953", top: "#1b1e21", fo: 0.85, ro: 1.05, w: 2.06, hood: 1.22, belt: 1.30, roof: 1.97, ws: 1.0, rake: 0.26, tail: 0.04, spare: true, rack: true, ev: false }),
+    type: "suv", color: "#bc7953", top: "#1b1e21", fo: 0.85, ro: 1.05, w: 2.06, hood: 1.22, belt: 1.30, roof: 1.97, ws: 1.0, rake: 0.26, tail: 0.04, snorkelX: 0.98, spare: true, rack: true, ev: false }),
   R("rivian-r1t", "Rivian R1T", "Electric", { mass: 3200, wb: 3.45, track: 1.72, tire: 34, tq: 15500, kw: 620, low: 2.0, travel: 0.29, clr: 0.37, steer: 34,
     type: "pickup", color: "#217cc8", fo: 0.90, ro: 1.16, w: 2.08, hood: 1.16, belt: 1.25, roof: 1.86, ws: 0.92, rake: 0.55, tail: 0.18, cab: 2.05, oval: true, ev: true }),
   R("gmc-hummer-ev", "GMC Hummer EV", "Pickup", { mass: 4100, wb: 3.44, track: 1.87, tire: 35, tq: 15600, kw: 745, low: 2.0, travel: 0.31, clr: 0.40, steer: 34,
@@ -113,18 +113,27 @@ export const RIGS = [
     rearW: 0.52, type: "buggy", cg: 0.56, sand: 1.45, color: "#f07c12", fo: 0.62, ro: 0.72, w: 1.84, hood: 0.92, belt: 0.92, roof: 1.42, ws: 0.9, rake: 0.5, tail: 0.3, ev: false, art: true, wheelScale: [0.88, 1.0] }),
   // Group B rally cars: gravel tyres and long-travel suspension, so `loose` gives them their grip on dirt and gravel.
   R("audi-quattro-s1", "Audi Sport Quattro", "S1 E2 Group B", { mass: 1090, wb: 2.224, track: 1.48, tire: 25.5, tq: 9400, kw: 403, low: 1, travel: 0.2, clr: 0.17, steer: 34,
-    rearW: 0.45, type: "rally", pave: 1.0, loose: 1.18, aero: 0.55, cg: 0.47, color: "#f2f0e8", fo: 0.98, ro: 1.036, w: 1.86, hood: 0.92, belt: 0.95, roof: 1.344, ws: 0.9, rake: 0.6, tail: 0.3, ev: false, art: true }),
+    rearW: 0.45, type: "rally", pave: 1.0, loose: 1.18, aero: 0.55, cg: 0.47, color: "#f2f0e8", fo: 0.98, ro: 1.036, w: 1.86, hood: 0.92, belt: 0.95, roof: 1.344, ws: 0.9, rake: 0.6, tail: 0.3, ev: false, art: true, diffR: 0.1 }),
   R("lancia-delta-s4", "Lancia Delta S4", "Group B", { mass: 890, wb: 2.44, track: 1.52, tire: 25.5, tq: 7900, kw: 360, low: 1, travel: 0.2, clr: 0.17, steer: 34,
-    rearW: 0.52, type: "rally", pave: 1.0, loose: 1.18, aero: 0.35, cg: 0.45, color: "#f4f2ea", fo: 0.8, ro: 0.75, w: 1.88, hood: 0.9, belt: 0.94, roof: 1.36, ws: 0.8, rake: 0.6, tail: 0.3, ev: false, art: true }),
+    rearW: 0.52, type: "rally", pave: 1.0, loose: 1.18, aero: 0.35, cg: 0.45, color: "#f4f2ea", fo: 0.8, ro: 0.75, w: 1.88, hood: 0.9, belt: 0.94, roof: 1.36, ws: 0.8, rake: 0.6, tail: 0.3, ev: false, art: true, diffR: 0.1 }),
   // `rearW`: the share of the weight on the rear axle where the engine's place makes it far from the usual 49% (a 911 or a
   // mid-engined car carries about 60% there, which is why they launch and brake as they do; the Quattro's five-cylinder hangs out in front).
   // Road and track cars. `aero` is downforce (newtons per (m/s) squared) the tyres can use; `vmax` their top speed on a circuit.
   R("red-bull-rb1", "Red Bull RB1", "2005 V10", { mass: 605, wb: 3.1, track: 1.47, tire: 26, tq: 5600, kw: 682, low: 1, travel: 0.07, clr: 0.075, steer: 22,
     rearW: 0.55, type: "f1", diffR: 0.06, pave: 1.5, aero: 2.3, aeroMax: 2.6, vmax: 96, cg: 0.25, color: "#14224a", fo: 0.95, ro: 0.55, w: 1.8, hood: 0.5, belt: 0.5, roof: 0.95, ws: 1.2, rake: 0.8, tail: 0.3, ev: false, art: true }),
   R("porsche-gt3-rs", "Porsche 911 GT3 RS", "992", { mass: 1450, wb: 2.457, track: 1.6, tire: 28, tq: 7400, kw: 386, low: 1, travel: 0.09, clr: 0.1, steer: 33,
-    rearW: 0.52, type: "sports", pave: 1.2, aero: 1.35, aeroMax: 0.7, vmax: 82, cg: 0.42, color: "#f3f3f1", fo: 1.04, ro: 1.075, w: 1.9, hood: 0.78, belt: 0.86, roof: 1.322, ws: 0.9, rake: 0.75, tail: 0.5, ev: false, art: true, wheelScale: [0.94, 1.03] }),
+    rearW: 0.52, type: "sports", pave: 1.2, aero: 1.35, aeroMax: 0.7, vmax: 82, cg: 0.42, color: "#f3f3f1", fo: 1.04, ro: 1.075, w: 1.9, hood: 0.78, belt: 0.86, roof: 1.322, ws: 0.9, rake: 0.75, tail: 0.5, ev: false, art: true, diffR: 0.1, wheelScale: [0.94, 1.03] }),
   R("corvette-zr1x", "Chevrolet Corvette", "ZR1X", { mass: 1815, wb: 2.722, track: 1.65, tire: 27, tq: 17000, kw: 932, low: 1, travel: 0.09, clr: 0.1, steer: 33,
-    rearW: 0.52, type: "sports", pave: 1.18, aero: 0.78, aeroMax: 0.35, vmax: 104, cg: 0.44, color: "#d7281f", fo: 0.98, ro: 1.0, w: 2.025, hood: 0.8, belt: 0.86, roof: 1.234, ws: 1.2, rake: 0.8, tail: 0.5, ev: false, art: true, wheelScale: [0.98, 1.03] })
+    rearW: 0.52, type: "sports", pave: 1.18, aero: 0.78, aeroMax: 0.35, vmax: 104, cg: 0.44, color: "#d7281f", fo: 0.98, ro: 1.0, w: 2.025, hood: 0.8, belt: 0.86, roof: 1.234, ws: 1.2, rake: 0.8, tail: 0.5, ev: false, art: true, diffR: 0.1, wheelScale: [0.98, 1.03] }),
+  // The tank (the owner, 2026-12-28: "like an American Army tank"). `tracks`: it runs on them (js/tracks.js). n rollers a side, sag how far their springs are
+  // wound at rest, w how wide
+  // a track is, and at each end the wheel the track goes round: how far beyond the last roller, how high its middle is, its radius with the
+  // track on. `wb` is the length of track on the ground, `track` from middle to middle, `tire` a roller with the track round it.
+  // `cannon`: js/cannon.js. `armor`: 0 for a car, 1 for this (the derby reads it). Sizes in metres from afvdatabase.com's M1A2 sheet: hull 7.92 x 3.66,
+  // 2.845 between the tracks, 0.635 wide, 4.575 on the ground, gun 1.89 above the ground, 120 mm; the ends of the tracks are read off drawings.
+  R("m1-abrams", "M1A2 Abrams", "US Army tank", { mass: 63100, wb: 4.575, track: 2.845, tire: 31, tq: 190000, kw: 1119, low: 1, travel: 0.38, clr: 0.43, steer: 46,
+    type: "tank", vmax: 18.8, cg: 1.12, cd: 1.0, sharp: 0.7, hNose: 0.62, hTail: 0.75, color: "#b39a6d", fo: 1.62, ro: 1.725, w: 3.66, hood: 1.42, belt: 1.45, roof: 2.4, ws: 1.5, rake: 0.4, tail: 0.3, ev: false, art: true,
+    tracks: { n: 7, w: 0.635, sag: 0.13, pitch: 0.1937, front: [0.95, 0.78, 0.39], rear: [1.02, 0.74, 0.40] }, cannon: true, armor: 1 })
 ];
 // Published figures for each rig as it sits in the game (stock, at its tallest ride height where it has air suspension):
 //   [ground clearance in, approach°, breakover°, departure°, horsepower, engine or motor torque lb-ft, curb weight lb, source]
@@ -163,6 +172,7 @@ const SPEC = {
   "delorean":         [5.6,  14,   12,   20,   175,  195,  3000, "DMC DeLorean (Wikipedia: wheelbase, weight, 130 hp PRV V6, tyres); power raised and weight added for the film car; clearance and angles est"],
   "grave-digger":     [22,   70,   70,   70,   1450, 1300, 10000, "Edmunds, Testing the Grave Digger Monster Truck (10,000 lb, about 1,450 hp, 66 x 43 in tyres, 21.8:1 drive); torque, wheelbase, track, clearance and angles est"],
   "hitch":            [8.7,  31,   19,   24,   215,  345,  7600, "Estimates for a 1970s one-ton four-wheel-drive wrecker (big-block V8, about 7,600 lb with its boom and winch); not a real truck's sheet"],
+  "m1-abrams":        [17,   60,   60,   55,   1500, 3950, 139000, "afvdatabase.com, M1A2 (139,000 lb, 17 in clearance, 42 mph, 9 ft trench, 42 in step, 48 in ford); 1,500 hp Honeywell AGT1500; torque and angles est"],
   "tesla-roadster":   [4.3,  9,    9,    15,   1341, 1033, 3748, "Tesla's October 2026 reveal as reported (1 MW, over 1,400 N·m, just under 1,700 kg, 2,825 mm wheelbase, 2 m wide); length, height, clearance and angles est"]
 };
 for (const r of RIGS) {
@@ -175,7 +185,7 @@ for (const r of RIGS) {
 // work alone, so a tyre lifts sooner on crossed-up ground. (Wrangler, Jimny and the classics: solid both ends. Bronco,
 // 4Runner, GX and the current G-Class: independent front, solid rear. Humvee, new Defender and the EVs: independent all round.)
 const AXLES = {"willys-mb": "ss", "toyota-fj40": "ss", "chevy-k5": "ss", "defender-classic": "ss", "toyota-older": "ss", "humvee": "ii", "jeep-wrangler-jl": "ss", "ford-bronco": "is", "toyota-trd-pro": "is", "lexus-gx": "is", "suzuki-jimny": "ss", "mercedes-g-class": "is", "defender-new": "ii", "rivian-r1t": "ii", "gmc-hummer-ev": "ii", "cybertruck": "ii", "grave-digger": "ss", "delorean": "ii", "unimog": "ss", "dune-buggy": "ii", "audi-quattro-s1": "ii", "lancia-delta-s4": "ii", "red-bull-rb1": "ii", "porsche-gt3-rs": "ii", "corvette-zr1x": "ii", "ineos-grenadier": "ss", "cherry-bomb": "is", "hitch": "ss", "toyota-supra-mk4": "ii", "ford-ranger-raptor": "is", "ford-f150-raptor-r": "is", "tumbler": "is", "aston-db5": "is", "tesla-roadster": "ii"};
-for (const r of RIGS) r.ax = AXLES[r.id];
+for (const r of RIGS) r.ax = AXLES[r.id] || "ii";      // (a tank has torsion bars: each roller works alone)
 // Engines, as each rig is really powered (from memory of the makers' specifications, not a fetched sheet). They set the
 // engine note (js/engine-sound.js) and how the throttle answers (physics.js): cylinders and layout, how it breathes
 // ("na", "turbo", "twin"), fuel ("petrol", "carb" for a carburettor, "diesel"), idle and redline rpm.
@@ -214,6 +224,7 @@ export const ENGINES = {
   "corvette-zr1x":    { name: "5.5 L twin-turbo flat-plane V8 and a front motor", lay: "v8f", air: "turbo", fuel: "petrol", idle: 800, red: 8000 },
   "delorean":         { name: "2.85 L PRV V6 and a flux capacitor", lay: "v6", air: "na", fuel: "petrol", idle: 800, red: 6500 },
   "grave-digger":     { name: "8.8 L (540 cu in) supercharged Merlin V8 on methanol", lay: "v8", air: "na", fuel: "petrol", idle: 1100, red: 8000, blower: true },
+  "m1-abrams":        { name: "Honeywell AGT1500 gas turbine", lay: "turbine", air: "na", fuel: "jet", idle: 900, red: 3000 },
   "tesla-roadster":   { name: "two rear motors, 1 MW, and ten cold-gas thrusters", lay: "ev", jet: true }
 };
 // Engine swaps (the garage's Engine scale, under Tires and Lift). Each is a real engine with its published power and
@@ -308,15 +319,18 @@ export const POD = R("batpod", "Batpod", "Dark Knight", { mass: 400, wb: 1.9, tr
 ENGINES.batpod = { name: "water-cooled twin", lay: "i4", air: "na", fuel: "petrol", idle: 1100, red: 9000 };
 // Rigs that have had the detailed model rebuild. The rest are greyed out on the rig screen until theirs is done.
 export const DETAILED = ["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx", "mercedes-g-class", "cybertruck", "ineos-grenadier", "tumbler", "aston-db5", "tesla-roadster", "grave-digger", "delorean", "unimog", "dune-buggy", "audi-quattro-s1", "lancia-delta-s4", "porsche-gt3-rs", "corvette-zr1x", "red-bull-rb1",
-  "willys-mb", "toyota-fj40", "chevy-k5", "defender-classic", "toyota-older", "humvee", "toyota-trd-pro", "defender-new", "rivian-r1t", "gmc-hummer-ev", "ford-ranger-raptor", "ford-f150-raptor-r", "cherry-bomb", "toyota-supra-mk4", "hitch"];   // the ten before the Raptors: the shared generator plus its detail pass (tools/rig-hero/models.mjs), unlocked on the owner's word 2026-12-24
+  "willys-mb", "toyota-fj40", "chevy-k5", "defender-classic", "toyota-older", "humvee", "toyota-trd-pro", "defender-new", "rivian-r1t", "gmc-hummer-ev", "ford-ranger-raptor", "ford-f150-raptor-r", "cherry-bomb", "toyota-supra-mk4", "hitch", "m1-abrams"];   // the ten before the Raptors: the shared generator plus its detail pass (tools/rig-hero/models.mjs), unlocked on the owner's word 2026-12-24
 for (const r of RIGS) r.off = DETAILED.indexOf(r.id) < 0;
 // The owner's rule: the garage's main list is the off-road rigs. Every other vehicle added since (film cars, track cars)
 // sits under "More", so it is there when looked for and out of the way otherwise. The Grenadier stays in the main list.
-export const MORE = ["cherry-bomb", "hitch", "toyota-supra-mk4", "tumbler", "aston-db5", "tesla-roadster", "grave-digger", "delorean", "unimog", "dune-buggy", "audi-quattro-s1", "lancia-delta-s4", "red-bull-rb1", "porsche-gt3-rs", "corvette-zr1x"];
+export const MORE = ["cherry-bomb", "hitch", "toyota-supra-mk4", "tumbler", "aston-db5", "tesla-roadster", "grave-digger", "delorean", "unimog", "dune-buggy", "audi-quattro-s1", "lancia-delta-s4", "red-bull-rb1", "porsche-gt3-rs", "corvette-zr1x", "m1-abrams"];
 for (const r of RIGS) r.more = MORE.indexOf(r.id) >= 0;
 export const RIG = Object.fromEntries(RIGS.map(r => [r.id, r]));
 RIG.batpod = POD;      // found by id (the engine sound check walks ENGINES), but never listed in the garage
 
+// What cannot go on a tank: anything for tires, axles, wheel springs or another engine. It carries the rest.
+const NOT_ON_TRACKS = /^(tire|lift|tread|axle|susp|eng|tune|ind)-|^(re-gear-kit|portal-axels|traction-boards|air-lockers|beadlock-wheels|coilovers|limited-slip-differential|spare-tire|40s-with-a-lift|roll-cage|v8-swap|thrusters|nitrous|rooftop-tent)$/;
+export const fitsRig = (rig, id) => !(rig && rig.tracks && NOT_ON_TRACKS.test(id));
 // Gear cards: same ids, names and order as Mud, Steel, and Glory. `drive` says what each does behind the wheel.
 export const GEAR = [
   ["re-gear-kit", "Low Range Kit", "Deeper low range: about a third more pulling force and crawl in 4L, with high range left alone."],      // the Re-Gear Kit card of Mud, Steel, and Glory (same id and picture), renamed here so it is not taken for the Garage's Regear row (the owner, 2026-12-25)
@@ -327,7 +341,7 @@ export const GEAR = [
   ["coilovers", "Coilovers", "Longer, better-damped suspension: more wheel travel, calmer over bumps."],
   ["limited-slip-differential", "Limited Slip Differential", "With a locker off, the axle still sends some drive to the wheel with grip. Best in sand."],
   ["snorkel", "Snorkel", "Wade deep water without drowning the engine."],
-  ["winch", "Winch", "Tap where to hook it. It pulls with throttle or on its own, and a snatch block doubles the pull."],
+  ["winch", "Winch", "Tap where to hook it. It pulls with throttle or on its own, and a snatch block doubles the pull. 100 ft of rope, 150 with the extension."],
   ["shovel", "Shovel", "Clears the ground from around buried tyres, as often as you need."],
   ["spare-tire", "Spare Tire", "Not in use yet.", 1],
   ["zip-ties", "Zip Ties", "Not in use yet.", 1],

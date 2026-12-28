@@ -38,10 +38,10 @@ function check(name, ok, detail) { console.log((ok ? "ok   " : "FAIL ") + name +
   const ice = world(() => 0, SNOW), s = rigOn(ice, "jeep-wrangler-jl", [], "4L"); go(s, 0.6, IN(1));
   const spun = Math.max(...s.wheels.map(w => w.spin)); go(s, 0.05, IN(0)); const after = Math.max(...s.wheels.map(w => w.spin)); go(s, 2.5, IN(0)); const late = Math.max(...s.wheels.map(w => w.spin));
   check("a spinning tyre has momentum: it outlasts the throttle, then stops", spun > 1 && after > 0.3 * spun && late < 0.05, `${spun.toFixed(1)} m/s spinning, ${after.toFixed(1)} m/s three frames after lifting, ${late.toFixed(2)} m/s later`);
-  // a tyre that is spinning when it finds grip shoves the rig: mud, then rock, with the throttle shut as it arrives
+  // a tyre that is spinning when it finds grip shoves the rig: mud, then rock, with the throttle shut as it arrives (a quarter pedal rolls through the mud; a touch less was spinning a little by the edge)
   const edge = world(() => 0, (x, z) => z < -3 ? ROCK : MUD);
   const shove = spin => { const r = rigOn(edge, "jeep-wrangler-jl", [], "4L"); r.frontLock = r.rearLock = true; let dv = 0, on = false, v0 = 0, t0 = 0;
-    go(r, 12, t => IN(on ? 0 : spin ? 1 : 0.22), t => { const f = r.wheels[0]; if (!on && f.surf === ROCK && f.contact) { on = true; v0 = r.fwdSpeed; t0 = t; } if (on && t - t0 < 0.5) dv = Math.max(dv, r.fwdSpeed - v0); }); return { dv, on }; };
+    go(r, 12, t => IN(on ? 0 : spin ? 1 : 0.25), t => { const f = r.wheels[0]; if (!on && f.surf === ROCK && f.contact) { on = true; v0 = r.fwdSpeed; t0 = t; } if (on && t - t0 < 0.5) dv = Math.max(dv, r.fwdSpeed - v0); }); return { dv, on }; };
   const hot = shove(true), calm = shove(false);
   check("a tyre spinning as it reaches rock shoves the rig forward", hot.on && calm.on && hot.dv > calm.dv + 0.15, `gains ${hot.dv.toFixed(2)} m/s arriving spinning, ${calm.dv.toFixed(2)} m/s arriving rolling`);
 }

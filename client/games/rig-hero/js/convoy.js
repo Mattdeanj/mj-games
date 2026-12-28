@@ -6,12 +6,13 @@
 import { Vehicle } from "./physics.js";
 import { touch, trunks } from "./contact.js";
 import { setDown } from "./set-down.js";
+import { lineTo, tether, closing, gapOf, towed, SNAP } from "./tie.js";
 import { buildRig } from "./rig-model.js";
 import { Coach } from "./coach.js";
 import { MODES, SURFACES, SAND, MUD, SNOW, ASPHALT } from "./surfaces.js";
 
 export const STRAP_REACH = 12;      // how far apart the two recovery points can be when the strap goes on, m
-const GAP_BEHIND = 11, GAP_AHEAD = 13, ROOM = 10.5, BEND_G = 0.9, BEND_BRAKE = 1.2, IDLE = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true };
+const GAP_BEHIND = 11, GAP_AHEAD = 13, ROOM = 10.5, MEET = 9, BEND_G = 0.9, BEND_BRAKE = 1.2, IDLE = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true };
 // On tarmac it drives like traffic, not like a trail rig. ROAD_LAT, ROAD_TIP: share of the tires' grip, and of the pull that would lift a
 // wheel, it takes a bend with · ROAD_BRAKE: m/s², what it plans to slow at · HEADWAY: seconds behind (or ahead of) you, on top of the gap
 const ROAD_LAT = 0.6, ROAD_TIP = 0.6, ROAD_BRAKE = 4.5, HEADWAY = 0.7, G = 9.81;
@@ -37,7 +38,7 @@ export class Convoy {
   }
   // Nothing in hand: a fresh start for the driver, with the rig as it is.
   _calm() {
-    this.coach = new Coach(false); this.cool = 0; this.wait = 0; this.then = null; this.back = 0; this.half = 0; this.burst = 0; this.firm = 0; this.shift = 0; this.stuck = false; this.easyT = 0; this.way = 0; this.bite = null; this.biteT = 0; this.softT = 0; this.roadT = 0; this.lostT = 0;
+    this.coach = new Coach(false); this.cool = 0; this.wait = 0; this.then = null; this.back = 0; this.half = 0; this.burst = 0; this.firm = 0; this.shift = 0; this.stuck = false; this.easyT = 0; this.way = 0; this.metT = 0; this.bite = null; this.biteT = 0; this.softT = 0; this.roadT = 0; this.lostT = 0;
     this.hx = [];      // where this rig itself has been, to back up along
   }
   // Drop the tracks and start again from where the player is now.
@@ -55,23 +56,23 @@ export class Convoy {
   }
   // Set down just behind the player, facing the same way: on the route when the player is on it, else on the ground behind.
   placeBehind() {
-    const w = this.w, me = this.g.veh, v = this.veh; w.nearestOnPath(me.p[0], me.p[2], -1, 200);
-    if (w.nd < 12 && !w.meta.free) { this.place(w.ns - GAP_BEHIND); return; }
+    const w = this.w, me = this.g.veh, v = this.veh; w.pass(w.nearestOnPath(me.p[0], me.p[2], -1, 200), this.g.s);
+    if (w.nd < 12 && !w.meta.free) { const s = w.ns, o = w.pathAt(s, {}), h = me.heading(); if (Math.sin(h) * o.hx - Math.cos(h) * o.hz < -0.3) this.place(s + GAP_BEHIND, 0, true); else this.place(s - GAP_BEHIND); return; }      // (turned round, behind you is further up the trail)
     const hd = me.heading(), fx = Math.sin(hd), fz = -Math.cos(hd); let x = me.p[0] - fx * GAP_BEHIND, z = me.p[2] - fz * GAP_BEHIND;
     for (const a of [0.6, -0.6, 1.2, -1.2, 2.2, -2.2]) { if (w.waterDepth(x, z, w.height(x, z)) < 0.6) break; x = me.p[0] - Math.sin(hd + a) * GAP_BEHIND; z = me.p[2] + Math.cos(hd + a) * GAP_BEHIND; }
-    v.place(x, z, hd); v.winch = null; this.unstrap(); for (let i = 0; i < 90; i++) v.step(1 / 60, IDLE);
-    v.events.length = 0; this.i = w.nearestOnPath(x, z, -1, 200); this.s = w.ns;
+    v.place(x, z, hd); v.winch = null; this.unstrap(); this.unwinch(); for (let i = 0; i < 90; i++) v.step(1 / 60, IDLE);
+    v.events.length = 0; this.i = w.pass(w.nearestOnPath(x, z, -1, 200), this.g.s); this.s = w.ns;
     this.downT = 0; this._calm(); this._fresh();
   }
   // Set down on the trail at s and let it settle.
-  place(s, way = 0) {
-    const o = {}, v = this.veh, len = this._loop(); if (len) s = (s + len) % len; s = Math.max(0, Math.min(this.w.length - 4, s)); v.winch = null; this.unstrap();
-    s = setDown(this.w, v, s, way); this.w.pathAt(s, o);
-    v.events.length = 0; this.i = this.w.nearestOnPath(o.x, o.z); this.s = this.w.ns;
+  place(s, way = 0, back = false) {
+    const o = {}, v = this.veh, len = this._loop(); if (len) s = (s + len) % len; s = Math.max(0, Math.min(this.w.length - 4, s)); v.winch = null; this.unstrap(); this.unwinch();
+    s = setDown(this.w, v, s, way, back); this.w.pathAt(s, o);
+    v.events.length = 0; this.i = this.w.pass(this.w.nearestOnPath(o.x, o.z), s); this.s = this.w.ns;
     this.downT = 0; this._calm(); this._fresh();
   }
   // Already going, the way it points: set down on a road behind a rig that is not waiting for it, it would only be left behind again.
-  _rolling(sp) { const v = this.veh, m = v.m; v.v[0] = -m[6] * sp; v.v[1] = -m[7] * sp; v.v[2] = -m[8] * sp; for (const wh of v.wheels) wh.w = sp / v.r; }
+  _rolling(sp) { const v = this.veh, m = v.m; v.v[0] = -m[6] * sp; v.v[1] = -m[7] * sp; v.v[2] = -m[8] * sp; for (const wh of v.wheels) wh.w = sp / v.r; if (v.tracks) v.tracks.reset(sp); }
   // In front of the player's rig, the way it points.
   ahead() { const me = this.g.veh, v = this.veh, hd = me.heading(); return (v.p[0] - me.p[0]) * Math.sin(hd) - (v.p[2] - me.p[2]) * Math.cos(hd) > 0; }
   // The strap runs from the back of whichever rig is in front to the front of the one behind.
@@ -79,6 +80,7 @@ export class Convoy {
     const me = this.g.veh, v = this.veh, front = this.ahead(), a = me.hook(front ? 1 : -1, this._a), b = v.hook(front ? -1 : 1, this._b);
     const d = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
     if (d > STRAP_REACH) return d;
+    this.unwinch();
     const len = Math.max(3, d + 0.3);
     me.strap = { ax: b[0], ay: b[1], az: b[2], len, end: front ? 1 : -1, tension: 0 };
     v.strap = { ax: a[0], ay: a[1], az: a[2], len, end: front ? -1 : 1, tension: 0 };
@@ -86,6 +88,23 @@ export class Convoy {
     return 0;
   }
   unstrap() { this.strap = false; this.pulling = false; this.veh.strap = null; if (this.g.veh) this.g.veh.strap = null; }
+  // Your winch line run to this rig (tie.js). Returns a line for the HUD if it cannot be done.
+  winchOn() {
+    const me = this.g.veh, v = this.veh, L = lineTo(this.g, v); if (typeof L === "string") return L;
+    if (this.strap) this.unstrap();
+    me.winch = this.line = L; v.strap2 = tether(me.hook(L.end, this._a), L.len, L.far); v.winch = null; this._calm(); return "";
+  }
+  unwinch() { const L = this.line; if (!L) return; this.line = null; this.veh.strap2 = null; if (this.g.veh && this.g.veh.winch === L) this.g.veh.winch = null; this._calm(); this._fresh(); }
+  // One tension, worked out at your end, and this rig feels what yours felt, the other way.
+  _winched(dt) {
+    const L = this.line, v = this.veh, me = this.g.veh, st = v.strap2; if (me.winch !== L || !st) { this.unwinch(); return null; }
+    const a = me.hook(L.end, this._a), b = v.hook(L.far, this._b); L.ax = b[0]; L.ay = b[1]; L.az = b[2]; st.ax = a[0]; st.ay = a[1]; st.az = a[2]; st.len = L.len;
+    L.vr = closing(v, a, b); st.give = (L.imp || 0) / dt; L.imp = 0;
+    if (gapOf(a, b) > L.len + SNAP) { this.unwinch(); return "The winch line came off."; }
+    return null;
+  }
+  // Its driver goes by your brake: held, you are the anchor and it comes to you; off, it holds still and you go to it.
+  _onLine() { const i = this.g.inp; return i && (i.brake > 0.3 || i.handbrake) ? towed(this.veh, this.veh.strap2) : IDLE; }
 
   // How fast to be going now for the bends in the next 20 m: what each can be taken at, and the braking distance to it.
   _bendSpeed(s) {
@@ -136,7 +155,7 @@ export class Convoy {
   }
   // Down a hillside while you drive on along the road: not worth waiting until it is 130 m away.
   _lost(dt) {
-    if (this.strap || this.off < LOST) { this.lostT = 0; return false; }
+    if (this.strap || this.line || this.off < LOST) { this.lostT = 0; return false; }
     this.lostT += dt; if (this.lostT < 6) return false;
     const me = this.g.veh; this.lostT = 0; this.w.nearestOnPath(me.p[0], me.p[2], -1, 200); return this.w.nd < 4 && me.upY > 0.5;
   }
@@ -176,6 +195,8 @@ export class Convoy {
     const C = this.cr, loop = C.length > 1 && C[C.length - 1][2] - C[Math.min(this.k, C.length - 1)][2] > d + 8, yaw = Math.abs(Math.atan2(Math.sin(mh - this._mh), Math.cos(mh - this._mh))) / dt; this._mh = mh;
     const by = loop && me.fwdSpeed > 2 && (d * Math.sqrt(Math.max(0, 1 - at * at)) > me.halfTrack + v.halfTrack + 0.5 || yaw > 0.25);
     if (nose > 0.5 && d < ROOM && Math.abs(at) > 0.5 && (close > 0.3 || asks) && !by) this.way = 0.8; else this.way -= dt;
+    // Nose to nose: you have turned round and want by. It backs up for you, but not for ever: where it has nowhere left to go, it is behind you soon (step).
+    this.metT = nose > 0.5 && at > 0.5 && d < ROOM + 1 && (close > 0.3 || asks) && !by ? this.metT + dt * (Math.abs(v.fwdSpeed) < 0.5 ? 3 : 1) : Math.max(0, this.metT - dt / 2);
     if (this.way <= 0) return null;
     while (H.length > 1 && (Math.hypot(H[H.length - 1][0] - x, H[H.length - 1][1] - z) < 2.5 || (H[H.length - 1][0] - x) * Math.sin(hd) - (H[H.length - 1][1] - z) * Math.cos(hd) > 0)) H.pop();
     const q = H[H.length - 1]; let e = q ? Math.atan2(q[0] - x, -(q[1] - z)) - hd - Math.PI : 0; e = Math.atan2(Math.sin(e), Math.cos(e));
@@ -402,18 +423,19 @@ export class Convoy {
       me.strap.ax = b[0]; me.strap.ay = b[1]; me.strap.az = b[2]; v.strap.ax = a[0]; v.strap.ay = a[1]; v.strap.az = a[2];
       if (Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) > me.strap.len + 5) { this.unstrap(); note = "The strap came off."; }
     }
-    const hit = touch(me, v); if (hit > 1.5) me._hit((hit - 1.5) * 3, "rig");
+    if (this.line) note = this._winched(dt) || note;
     const jumped = this._track();
     if (this.mode !== this._mode) { this._mode = this.mode; this._fresh(); }
-    this.inp = this.g.done || this.g.busy > 0 ? IDLE : this.drag ? this.drag(dt) : this._drive(dt);      // drag: the strip drives it (js/drag.js)
+    this.inp = this.g.done || this.g.busy > 0 ? IDLE : this.drag ? this.drag(dt) : this.line ? this._onLine() : this._drive(dt);      // drag: the strip drives it (js/drag.js)
     v.step(dt, this.inp); trunks(v, this.w);
+    { const hit = touch(me, v); if (hit > 1.5) me._hit((hit - 1.5) * 3, "rig"); }      // (once both have moved, so neither is drawn inside the other)
     // on its roof, lost, or left far behind: set it back down near the player, out of the way
     this.downT = v.upY < 0.35 ? this.downT + dt : 0;
     if (this.drag) return note;
     const lead = this.mode === "lead", far = Math.hypot(v.p[0] - me.p[0], v.p[2] - me.p[2]);
     // on its roof, lost, or left far behind: leading, back onto the route ahead; following, set down behind the player wherever that is
-    if (!isFinite(v.p[0] + v.p[1] + v.p[2]) || this.downT > 4 || (this.coach.said.length > 16 || lead ? this.coach.said.length > 16 || Math.abs(this._ds(this.g.s - this.s)) > 130 && !this._youOff() || this.off > 40 : far > (this._onRoad() ? 130 + Math.max(0, me.fwdSpeed) * 4 : 130) || jumped && far > 30 || !this._onRoad() && this._lost(dt))) {
-      const was = !lead && far < 40 && this.downT <= 4 ? " is out." : this.downT > 4 ? " is back on its wheels." : " caught up.";
+    if (!isFinite(v.p[0] + v.p[1] + v.p[2]) || this.downT > 4 || (this.coach.said.length > 16 || lead ? this.coach.said.length > 16 || Math.abs(this._ds(this.g.s - this.s)) > 130 && !this._youOff() || this.off > 40 : far > (this._onRoad() ? 130 + Math.max(0, me.fwdSpeed) * 4 : 130) || jumped && far > 30 || this.metT > MEET || !this._onRoad() && this._lost(dt))) {
+      const was = !lead && this.metT > MEET ? " is behind you now." : !lead && far < 40 && this.downT <= 4 ? " is out." : this.downT > 4 ? " is back on its wheels." : " caught up.";
       if (lead) this.place(this.g.s + GAP_AHEAD); else this.placeBehind();
       if (this._onRoad() && me.fwdSpeed > 4) this._rolling(me.fwdSpeed); note = this.rig.name + was;
     }
