@@ -38,5 +38,6 @@ export const BODY = {
   "porsche-gt3-rs": [2.31, 2.26, 1.03],
   "corvette-zr1x": [2.39, 2.31, 1.08],
   "m1-abrams": [4.02, 4.27, 1.84],
+  "apache": [5.55, 9.35, 0.75],      // (by hand: fuselage and tail. The wings and the rotor pass over things)
   "ibex-walker": [1.15, 1.0, 1.2],      // (by hand: its legs, which move, under a cab that reaches a little further)
 };
