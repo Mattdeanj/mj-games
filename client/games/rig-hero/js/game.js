@@ -664,7 +664,8 @@ export class Game {
   // it is the one after, and the one left behind is marked skipped (not conquered). No time added, but the run is not a time.
   skipAhead() {
     if (this.play) return this.play.list(this.play.panel.hidden);      // nothing to skip to: the key opens the Go to list
-    if (this.done || this.busy > 0) return;
+    if (this.done) return;
+    if (this.busy > 0) { this.hud.say(this.busyWhat + ". Skip works again in " + Math.ceil(this.busy) + " s."); return; }      // never a dead key
     if (this.jobs) return this.jobs.skipTo();      // recovery jobs: the next rig that needs pulling out
     const obs = this.world.obstacles, ob = obs[this.obNext];
     if (!ob) { this.hud.say("No obstacles left. The trail end is ahead."); return; }

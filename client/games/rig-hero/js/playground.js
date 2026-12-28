@@ -25,6 +25,7 @@ const CSS = `
 .t-goto { white-space: nowrap; }
 .playlist { position: absolute; z-index: 30; top: calc(50px + var(--safe-t)); left: calc(8px + var(--safe-l)); width: min(330px, calc(100vw - 16px - var(--safe-l) - var(--safe-r))); max-height: min(70vh, 520px); overflow-y: auto; -webkit-overflow-scrolling: touch;
   padding: 8px; border-radius: 12px; background: rgba(16, 14, 11, .94); border: 1px solid var(--line); color: var(--bone); box-shadow: 0 10px 30px rgba(0, 0, 0, .5); }
+.playlist { pointer-events: auto; } #hud .playlist, #hud .playlist * { touch-action: pan-y; }      /* (the HUD lets touches through and never scrolls: the list must take them) */
 .playlist h3 { margin: 2px 4px 8px; font: 700 13px/1.2 var(--display); letter-spacing: .06em; text-transform: uppercase; color: var(--amber); display: flex; justify-content: space-between; align-items: center; }
 .playlist h3 button { font: 700 12px/1 var(--display); color: var(--ink); background: var(--amber); border: 0; border-radius: 6px; padding: 7px 10px; min-height: 30px; cursor: pointer; }
 .playlist .spot { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; width: 100%; text-align: left; margin: 0 0 5px; padding: 8px 10px; min-height: 44px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--bone); font: 600 14px/1.25 var(--body, inherit); cursor: pointer; }
