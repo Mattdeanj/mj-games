@@ -373,7 +373,7 @@ export class Arena {
     (g.hud.msg || root).append(this.call); this.call.addEventListener("animationend", () => this.call.classList.remove("show"));      // with the announcement and the hint, in one column
     root.append(this.card); root.classList.add("is-arena");
     // nothing to follow here: the orange line and the trail's gates go, and Back to trail becomes a way back onto the wheels
-    if (g.markers && g.markers.group) g.markers.group.visible = false;
+    if (g.markers) g.markers.hide();
     const rs = g.hud.act && g.hud.act.reset; if (rs) { rs.firstChild.textContent = "Flip upright"; rs.title = "Set the rig back on its wheels where it is"; }
     this._keys();
     this.helloT = 9;

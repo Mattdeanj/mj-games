@@ -98,7 +98,7 @@ export class Drag {
     bar.append(tree); root.append(slip); this._keys();      // the start lights take the distance keys' place while a run is on (the keys are off then anyway)
     // the strip has no trail to follow: its own keys take the progress box's place, and the convoy keys and the orange line go
     root.classList.add("is-drag"); const act = this.g.hud.act || {}; for (const k of ["convoy", "jump", "strap"]) if (act[k]) act[k].classList.add("no-drag");
-    if (this.g.markers && this.g.markers.group) this.g.markers.group.visible = false;
+    if (this.g.markers) this.g.markers.hide();
     this.g.hud.say("Pick a distance and press Start. Leave on the green light.", 7);
   }
   _keys() {

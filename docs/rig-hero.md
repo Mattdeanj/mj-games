@@ -4419,3 +4419,61 @@ Rigs on their own tires come out the same (Wrangler, Willys, Jimny). The check n
 at 10,500 ft: the first is told 4L and nothing else, the second nothing. What is left is a Jimny on 66s, which is simply too weak for them.
 The winch was measured too, for the first time: pulled over 26 obstacles rated 4 and up, a G-Class and a Jimny got over 49 of 52 on the
 line alone, with 2 rollovers. Nothing changed there.
+
+## Signs, rebuilt
+
+Every sign used to be a flat, unlit rectangle with a post through its middle. They are now built things, made by one
+kit, `js/signs.js` (ChatGPT's work on `codex/signs-detail`, finished and checked here, 2026-12-27 and 28).
+
+- **How to put one up**: `sign(world, kind, x, y, z, yaw, w, h, text, options)`, with the centre of the face and the way
+  it looks. Kinds: `arch`, `endArch`, `obstacle`, `land` (brown landmark sign), `banner` (printed, with a gantry unless
+  `mounted`), `mile`, `grade`, `drag`, `park`, `map`, `fee`, and the road plates `triangle`, `bend`, `chevron`, `oneway`,
+  `parking`. It returns a function that takes the sign down (the race finish uses it). `Markers` in `js/scenery.js` owns
+  the kit (`markers.signs`) and frees everything in it when the place is left.
+- **What is drawn**: thick boards with their own edges, plain backs, posts behind the face, bolts, straps, collars and
+  stones at the foot. Wood comes from `world.meta.biome`: red dusty timber in the desert, dark mossy wood in the
+  forest, silvered wood in the mountains. Each sign leans, chips and weathers by its position, so it is the same on every
+  visit. Rain darkens the wood; settled snow lies on the top edge and on an arch's beam. Banners are printed on both sides.
+- **One print sheet per place** (2048 wide, 1024 on Low, only as tall as its signs need), with a relief sheet at half that
+  size on Medium and High. Lettering is the bundled Barlow Condensed 700 and Barlow 600; both cover every letter in use,
+  the Romanian and French ones too. Names are never cut: a long one goes on two lines.
+- **Night**: signs are lit by the lamps like anything else, and metal plates also throw the headlight beam back
+  (`finish`). They are no longer part of the flat 30% dimming in `js/night.js`.
+- **Cost**: one mesh per kilometre of country. A sign shows its full shape to 80 m, a plain board and post beyond, and
+  nothing past 800 m (180 m for road plates). Trail signs are 400 to 576 triangles, 412 to 588 with snow on them, arches
+  and gantries 644 to 1,056.
+- **No trail, no arches**: the Playground, the drag strip and the arena call `markers.hide()`, which takes the trail's own
+  signs down and leaves the ones the place puts up.
+- **New signs** that were not there before: bend warnings and chevrons on `k6`, bend arrows on `k7` (`bends`), and in
+  `k20` and `k21` a brown sign for each sight of the tour, one-way arrows and no-parking plates (`streetSigns`). They are
+  looks only, nothing hits them. The city data has no street names, so there are no street name signs.
+
+Put right after the first version: trail arches standing across the Playground, the drag strip and the arena; two
+blank bend signs on Pikes Peak (a true 180 has no turn in its headings, so the way it goes now comes from where the far leg
+lies); Transfăgărășan bend signs hidden behind the parapet; bolts on the first and last letters of the arches; ratings of 6
+and 7 on the Playground shown as 5; banners blank from behind; and the time it took to draw the sheet.
+
+### Measured against main
+
+Headless Chrome, `tests/perf.mjs`, 393x852 at 3x. Software drawing, so compare the columns and not the milliseconds.
+
+| Place | Draw calls | Triangles | Draw, median ms |
+| --- | --- | --- | --- |
+| t3 Medium | 313 to 308 | 1,345,034 to 1,346,166 | 805 to 806 |
+| t8 Medium | 420 to 412 | 2,361,294 to 2,362,430 | 1,424 to 1,425 |
+| k7 Medium | 349 to 347 | 1,519,531 to 1,521,579 | 1,169 to 1,182 |
+| p1 Medium | 282 to 273 | 1,063,415 to 1,067,593 | 1,310 to 1,316 |
+| t3 Low | 134 to 130 | 407,923 to 407,879 | 86 to 86 |
+
+Opening a place, median of five from page open to driving: t8 Medium 6.2 to 6.5 s, k20 Medium 7.4 to 7.9 s, t3 Low 3.7 to
+3.7 s. Making the signs themselves takes 45 ms on t8 and 18 ms on t3 Low (it was 210 ms on t8 before the grain was cut from
+one sheet).
+
+`tests/signs.mjs` builds the signs of all 34 places: positions as before, whole names inside their margins, nothing in front
+of a face, triangle limits, bend signs that point the right way and stand above the road, everything freed on leaving.
+`tests/night.mjs` reads the drawn pixels of a sign by day, in the dark and in the beam. Night, Playground, arena, town,
+race, pace and hud-overlap pass on both main and this. The hud-overlap failures reported from ChatGPT's workspace did
+not happen here on either.
+
+Not checked: a real iPhone or iPad. How it runs, how bright the plates look on a phone screen at night and whether the
+smallest lettering reads outdoors have only been seen in headless Chrome.

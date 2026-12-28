@@ -11,9 +11,10 @@ function random(seed) {
   let s = seed | 0;
   return () => ((s = Math.imul(1664525, s) + 1013904223 | 0) >>> 0) / 4294967296;
 }
-function sheet(n) {
-  const c = document.createElement("canvas"); c.width = c.height = n;
-  return c.getContext("2d");
+function sheet(w, h, k = 1) {
+  const c = document.createElement("canvas"); c.width = w * k; c.height = h * k;
+  const x = c.getContext("2d"); x.scale(k, k);
+  return x;
 }
 function texture(ctx) {
   const t = new T.CanvasTexture(ctx.canvas);
@@ -37,27 +38,40 @@ function pack(tiles, n) {
       if (x + t.W + 10 > n) { y += row; x = row = 0; }
       t.X = x + 5; t.Y = y + 5; x += t.W + 10; row = Math.max(row, t.H + 10);
     }
-    if (y + row <= n) return;
+    if (y + row <= n) {      // the sheet is only as tall as its signs need
+      const tall = Math.ceil((y + row) / 64) * 64;
+      for (const t of tiles) t.nh = tall;
+      return tall;
+    }
   }
 }
 
-function grain(c, w, h, r, strength) {
-  c.save(); c.globalAlpha = strength;
-  const knot = w * (.12 + .76*r()), level = h*r();
-  for (let i = 0; i < h*2; i++) {
-    const y = r()*h, x = r()*w*1.4 - w*.4, len = w*(.04+r()*.75);
+// One large sheet of grain and knots, drawn once and kept: every board is cut from its own part of it.
+let veins = null;
+const VW = 1600, VH = 640;
+function timberSheet() {
+  if (veins) return veins;
+  const c = sheet(VW, VH), r = random(77), knots = [];
+  for (let i=0;i<5;i++) knots.push([VW*(.1+.2*i+.06*r()), VH*(.08+.84*r())]);
+  c.globalAlpha = .4545;
+  for (let i=0;i<VH*2;i++) {
+    const y = r()*VH, x = r()*VW*1.1-VW*.1, len = 60+r()*620, n = Math.ceil(len/26);
     c.beginPath();
-    for (let j = 0; j <= 20; j++) {
-      const u = x+len*j/20, d = y-level;
-      c.lineTo(u, y + 1.7*Math.sin(u*.024+y*.08) + d*.75*Math.exp(-((u-knot)**2/1900+d*d/330))+r());
+    for (let j=0;j<=n;j++) {
+      const u = x+len*j/n; let v = y+1.7*Math.sin(u*.024+y*.08)+r();
+      for (const [kx,ky] of knots) { const d=y-ky, e=(u-kx)**2/1900+d*d/330; if (e<7) v += d*.75*Math.exp(-e); }
+      c.lineTo(u,v);
     }
-    c.lineWidth = .3+r()*1.8;
-    c.strokeStyle = r()<.55 ? "#30190b" : "#fff3d9"; c.stroke();
+    c.lineWidth = .3+r()*1.8; c.strokeStyle = r()<.55 ? "#30190b" : "#fff3d9"; c.stroke();
   }
-  for (let i=0;i<6;i++) {
-    c.beginPath(); c.ellipse(knot,level,4+i*3,1+i,0,0,7); c.strokeStyle="#351807"; c.stroke();
-  }
-  c.globalAlpha = strength*2.2;
+  c.strokeStyle = "#351807";
+  for (const [x,y] of knots) for (let i=0;i<6;i++) { c.beginPath(); c.ellipse(x,y,4+i*3,1+i,0,0,7); c.stroke(); }
+  return veins = c.canvas;
+}
+function grain(c, w, h, r, strength) {
+  c.save(); c.globalAlpha = strength*2.2;
+  const W = Math.min(w,VW), H = Math.min(h,VH);
+  c.drawImage(timberSheet(), r()*(VW-W), r()*(VH-H), W, H, 0, 0, w, h);
   for (let i=0;i<10;i++) {
     const x = i%2?w:0, y = r()*h, l = (.03+r()*.2)*(x?-w:w);
     c.beginPath(); c.moveTo(x,y); c.lineTo(x+l*.42,y+2); c.lineTo(x+l,y+1); c.lineTo(x,y-1-r()*2);
@@ -93,7 +107,7 @@ function print(c, relief, t, kit) {
     if(plank||k==="land"||k==="arch"||k==="endArch"){
       // Oxidised water below the washers, with a faded outer ring.
       for(const sd of [-1,1]){
-        const x=w*(.5+sd*(plank?.455:k==="land"?.445:.38));
+        const x=w*(.5+sd*(plank?.455:k==="land"?.445:.455));
         const y=h*.5, radius=w*(plank?.01:k==="land"?.012:.008);
         const stain=c.createRadialGradient(x,y,radius*.6,x,y,radius*2.1);
         stain.addColorStop(0,"#70290488");stain.addColorStop(1,"#55200700");
@@ -106,13 +120,13 @@ function print(c, relief, t, kit) {
     c.fillStyle="#fff7df88"; c.fillRect(0,3,w,1.5);
   }
   if(k==="steel") {
-    for(let i=0;i<4000;i++){c.fillStyle=i%2?"#59616c38":"#fff6";c.fillRect(r()*w,r()*h,2+r()*6,2);}
+    for(let i=0;i<4000;i++){c.fillStyle=i%2?"#59616c14":"#ffffff1c";c.fillRect(r()*w,r()*h,2+r()*6,2);}
   }
   if(k==="end") for(let j=1;j<32;j++){c.strokeStyle="#35150466"; c.beginPath(); c.ellipse(w*.52,h*.61,j*w/38,j*h/40,.2,0,7); c.stroke();}
   if(vinyl) {
     for(let i=0;i<22;i++) {
       const x=w*r(), g=c.createLinearGradient(x,0,x+h*.28,h*.08);
-      g.addColorStop(0,"#0000");g.addColorStop(.39,"#0002");g.addColorStop(.56,"#fff2");g.addColorStop(1,"#fff0");
+      g.addColorStop(0,"#0000");g.addColorStop(.39,"#00000018");g.addColorStop(.56,"#ffffff14");g.addColorStop(1,"#fff0");
       c.fillStyle=g;c.fillRect(0,0,w,h);
     }
     if(t.check) {
@@ -180,9 +194,9 @@ function print(c, relief, t, kit) {
     }
   }
   if(k==="parking"){ /* drawn above */ }else if(k==="rating"){
-    const d=h*.37;
-    for(let i=0;i<5;i++){
-      const x=w/2+(i-2)*d*2.65;
+    const d=h*.37, count=Math.max(5,rating);      // the Playground goes past the trail scale: up to 7
+    for(let i=0;i<count;i++){
+      const x=w/2+(i-(count-1)/2)*d*2.65;
       c.beginPath();c.moveTo(x,h/2-d);c.lineTo(x+d,h/2);c.lineTo(x,h/2+d);c.lineTo(x-d,h/2);c.closePath();
       c.strokeStyle=c.fillStyle=rating>=4?"#ffac47":cream;c.lineWidth=d*.18;i<rating?c.fill():c.stroke();
     }
@@ -245,7 +259,7 @@ class Cell extends T.LOD {
     const base=this.p.length/3, uv=g.attributes.uv, c=new T.Color(color);
     for(let j=0;j<uv.count;j++){
       const u=uv.getX(j),v=uv.getY(j);
-      this.uv.push((t.X+(vertical?v:u)*t.W)/t.n,1-(t.Y+(vertical?u:1-v)*t.H)/t.n);
+      this.uv.push((t.X+(vertical?v:u)*t.W)/t.n,1-(t.Y+(vertical?u:1-v)*t.H)/t.nh);
       this.col.push(c.r,c.g,c.b); this.coat.push(coating);
     }
     this.p.push(...g.attributes.position.array);
@@ -395,8 +409,8 @@ function buildSign(kit,cell,a,far){
       if(!low)for(const sd of [-1,1]){
         bar(sd*span,top-.23,.035,.29,.5,.042,iron);
         bolt(sd*span,top-.14,.056,.069);
-        bar(sd*w*.38,h/2+.05,.03,.13,.62,.05,iron);
-        bolt(sd*w*.38,h/2+.25,.055,.044);
+        bar(sd*w*.455,h/2+.05,.03,.13,.62,.05,iron);
+        bolt(sd*w*.455,h/2+.25,.055,.044);
         box(sd*(span-.64),top-.77,-.38,.22,1.78,.22,wood,kit.grain,sd*.79);
       }
     }else{
@@ -410,7 +424,7 @@ function buildSign(kit,cell,a,far){
       }
     }
   }
-  if(arch&&a.mounted&&!low)for(const side of [-1,1])bar(side*w*.38,h/2,-.01,.13,.55,.06,iron);
+  if(arch&&a.mounted&&!low)for(const side of [-1,1])bar(side*w*.455,h/2,-.01,.13,.55,.06,iron);
   if(banner){
     const Z=a.offset??.17;
     for(const side of [1,-1]){
@@ -419,8 +433,11 @@ function buildSign(kit,cell,a,far){
         const u=p.getX(i)/w,v=p.getY(i)/h;
         p.setXYZ(i,p.getX(i),p.getY(i)+.085*4*u*u,Z+side*.006+.017*Math.sin(34*u+v)*Math.cos(8*u-v));
       }
-      if(side<0)g.index.array.reverse();
-      put(g,side>0||a.check&&!a.text?tiles[0]:kit.steel,side>0||!a.text?"white":"#ccc5b7");
+      if(side<0){      // printed on both sides, as a banner over a road is: it reads the right way round coming back
+        g.index.array.reverse();
+        const uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setX(i,1-uv.getX(i));
+      }
+      put(g,tiles[0],"white");
     }
     if(!low)for(let i=0;i<=12;i++){
       const X=w*(.97*i/12-.485),Y=h*.435+.34*(X/w)**2;
@@ -455,7 +472,7 @@ function buildSign(kit,cell,a,far){
     for(const sd of [-1,1])bolt(0,sd*h*.399,Z+D,.016);
   }else{
     for(const sd of [-1,1]){
-      const bx=sd*w*(arch?.38:k==="land"?.445:.455);
+      const bx=sd*w*(arch?.455:k==="land"?.445:.455);
       if(split||arch||k==="land")box(bx,0,Z-.035,.09,h*.96,.07);
       bolt(bx,Y,Z+D,arch?.071:.034);
       if(split)bolt(bx,-h*.36,Z+D*.94,.029);
@@ -466,6 +483,7 @@ function buildSign(kit,cell,a,far){
     }
   }
   if(kit.snow)box(0,h/2+.026,Z+D*.5,w*.98,.062,D+.06,"#ffffff",kit.steel);
+  if(kit.snow&&arch&&!a.mounted)box(0,top+.036,zPost,span*2+.84,.07,.44,"#ffffff",kit.steel);
 }
 
 export function sign(world,kind,x,y,z,yaw,w,h,text,options={}) {
@@ -509,9 +527,9 @@ export class Signs {
       if(split)a.tiles.push(tile("rating",w-.033,h*.276,{rating,seed:seed+7}));
       if(dir)a.tiles.push(tile(k==="land"?"distance":"arrow",k==="land"?1.58:2.15,.365,{text:a.distance||"EASIER LINE",dir,seed:seed+11}));
     }
-    pack(tiles,n);
-    this.map=texture(sheet(n));this.map.colorSpace=T.SRGBColorSpace;
-    this.bump=this.low?null:texture(sheet(n));
+    const tall=pack(tiles,n);
+    this.map=texture(sheet(n,tall));this.map.colorSpace=T.SRGBColorSpace;
+    this.bump=this.low?null:texture(sheet(n,tall,.5));      // relief at half the size: a quarter of the memory, and the letters stay cut
     this.material=finish(this);
     const draw=()=>{
       for(const t of tiles)print(this.map.image.getContext("2d"),this.bump?.image.getContext("2d"),t,this);
@@ -542,7 +560,8 @@ export class Signs {
 }
 
 // Look for the sharpest reversals over 50 m, suppressing neighbouring samples
-// of the same corner. Test against both legs of the hairpin before planting.
+// of the same corner. Test against both legs of the hairpin before planting. Which way it goes comes from where
+// the far leg lies: the two headings alone cross to nothing on a true 180 and flip past it.
 function bends(world) {
   const {id,paved} = world.meta;
   if (id !== "k6" && id !== "k7") return;
@@ -550,20 +569,24 @@ function bends(world) {
   for (let s=60; s<world.length-40; s+=4) {
     const a = world.pathAt(s-25,{}), b = world.pathAt(s+25,{});
     const dot = a.hx*b.hx+a.hz*b.hz;
-    if (dot < -.48) turns.push({s,dot,turn:Math.sign(a.hx*b.hz-a.hz*b.hx)});
+    if (dot < -.48) turns.push({s,dot,turn:Math.sign(a.hx*(b.z-a.z)-a.hz*(b.x-a.x))||1});
   }
   function place(s,side,kind,turn,w,h) {
-    const o=world.pathAt(s,{}), d=side*(paved.width/2+1.65);
-    const x=o.x-o.hz*d, z=o.z+o.hx*d;
+    const o=world.pathAt(s,{}), d=side*(paved.width/2+1.65), road=world.height(o.x,o.z);
+    const x=o.x-o.hz*d, z=o.z+o.hx*d, ground=world.height(x,z);
+    // Not on a leg of the bend, not down a retaining wall, not up in the bank.
+    if(ground<road-3.2||ground>road+2) return false;
     for(let i=0;i<world.px.length;i++) {
-      if ((world.px[i]-x)**2+(world.pz[i]-z)**2 < (paved.width/2+1.2)**2) return;
+      if ((world.px[i]-x)**2+(world.pz[i]-z)**2 < (paved.width/2+1.2)**2) return false;
     }
-    sign(world,kind,x,world.height(x,z)+1.86,z,Math.atan2(-o.hx,-o.hz),w,h,"",{turn,local:true});
+    // Hung from the road's level, so a parapet beside a drop does not hide it.
+    sign(world,kind,x,Math.max(ground,road)+1.86,z,Math.atan2(-o.hx,-o.hz),w,h,"",{turn,local:true});
+    return true;
   }
   for(const {s,turn} of turns.sort((a,b)=>a.dot-b.dot)) {
     if(used.some(v=>Math.abs(s-v)<180)) continue;
     used.push(s);
-    place(s-46,1,eu?"triangle":"bend",turn,1.02,eu?.9:1.02);
+    for(const [back,side] of [[46,1],[46,-1],[58,1],[58,-1],[36,1],[36,-1]]) if(place(s-back,side,eu?"triangle":"bend",turn,1.02,eu?.9:1.02)) break;
     if(eu) place(s-6,-turn,"chevron",turn,.86,.72);
     if(used.length===6) break;
   }
@@ -573,16 +596,17 @@ function bends(world) {
 export function streetSigns(city,Line) {
   const {world,data}=city;
   if(!["k20","k21"].includes(world.meta.id)) return;
-  const candidates=[], installed=[];
+  const spots=[], installed=[];
   for(const st of data.streets) {
     const line=new Line(st.p);
-    for(let s=st.a+5;s<line.len-st.b-4;s+=6) for(const side of [-1,1]) {
-      const p=line.at(s,side*(st.w/2+1.12),{});
-      const y=city.walkY(p.x,p.z);
-      if(!Number.isFinite(y)||city._onRoute(p.x,p.z))continue;
-      candidates.push({...p,y,side,one:st.o});
-    }
+    for(let s=st.a+5;s<line.len-st.b-4;s+=6) for(const side of [-1,1])
+      spots.push({...line.at(s,side*(st.w/2+1.12),{}),side,one:st.o});
   }
+  // Looking a pavement up is the slow part: ask only for the spots that are wanted.
+  const paved=p=>{
+    if(p.ok===undefined){p.y=city.walkY(p.x,p.z);p.ok=Number.isFinite(p.y)&&!city._onRoute(p.x,p.z);}
+    return p.ok;
+  };
   const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
   function install(p,kind,text,w,h){
     const yaw=Math.atan2(p.tz*p.side,-p.tx*p.side);
@@ -591,13 +615,16 @@ export function streetSigns(city,Line) {
   }
   for(const [name,x,z] of data.sights){
     const q={x,z};
-    const p=candidates.filter(c=>installed.every(a=>distance(a,c)>4))
-      .sort((a,b)=>distance(q,a)-distance(q,b))[0];
+    let p=null, best=Infinity;
+    for(const c of spots){
+      const d=distance(q,c);
+      if(d<best&&installed.every(a=>distance(a,c)>4)&&paved(c)){best=d;p=c;}
+    }
     if(p)install(p,"land",name,2.26,.58);
   }
   let count=0;
-  for(const p of candidates){
-    if(!p.one||installed.some(a=>distance(a,p)<65))continue;
+  for(const p of spots){
+    if(!p.one||installed.some(a=>distance(a,p)<65)||!paved(p))continue;
     if(count%3===2)install(p,"parking","P",.46,.58);
     else install(p,"oneway","",1,.38);
     if(++count===12)break;
@@ -617,6 +644,10 @@ function symbol(c,k,w,h,turn) {
     c.scale(turn,1);c.fillStyle=dark;c.textAlign="center";c.font="bold .52px sans-serif";
     c.fillText("P",0,.18);c.strokeStyle=red;c.lineWidth=.067;
     c.beginPath();c.arc(0,0,.37,0,7);c.moveTo(-.27,-.26);c.lineTo(.27,.26);c.stroke();
+  }
+  if(k==="bend"){
+    c.beginPath();for(const [x,y] of [[0,-.455],[.455,0],[0,.455],[-.455,0]])c.lineTo(x,y);
+    c.closePath();c.strokeStyle=dark;c.lineWidth=.022;c.stroke();
   }
   if(k==="triangle"||k==="bend"){
     if(k==="triangle"){c.translate(0,.16);c.scale(.61,.71);}
