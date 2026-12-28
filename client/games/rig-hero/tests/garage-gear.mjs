@@ -14,7 +14,7 @@ const garage = async (start, shot) => {
   const page = await ctx.newPage(), errs = []; page.on("pageerror", e => errs.push(e.message));
   if (start) await page.addInitScript(v => { if (!localStorage.getItem("rig-hero-v1")) localStorage.setItem("rig-hero-v1", v); }, JSON.stringify(start));
   await page.goto(s.url + "?hook=1"); await page.waitForFunction(() => window.__rh && window.__rh.save);
-  await page.evaluate(() => window.__rh.garage(false)); await page.waitForSelector(".gear-pick");
+  await page.evaluate(() => { window.__rh.garage(false); window.__rh.garagePlace("shop"); }); await page.waitForSelector(".gear-pick");
   const out = await page.evaluate(() => { const a = window.__rh, r = [...document.querySelectorAll(".gear-pick")];
     return { gear: a.save.gear.slice(), build: a.build(), pressed: r.filter(c => c.getAttribute("aria-pressed") === "true").map(c => c.dataset.id), head: [...document.querySelectorAll("*")].map(e => e.childElementCount ? "" : e.textContent).find(t => /^Gear: \d+ of \d+ slots/.test(t)) }; });
   if (SHOT && shot) { await page.locator(".gear-pick").first().scrollIntoViewIfNeeded(); await page.screenshot({ path: SHOT + "/" + shot + ".png" }); }

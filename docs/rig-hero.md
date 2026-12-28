@@ -98,6 +98,7 @@ node client/games/rig-hero/tests/split-online.mjs    # two computers, a split sc
 node client/games/rig-hero/tests/voice.mjs           # voice chat: three friends, one of them only reachable through the server, then a split screen ("Voice chat check passed."; PART=friends and PART=split side by side)
 node client/games/rig-hero/tests/split-perf.mjs t34 1440x760   # what split screen costs a frame against one driver (Q=low, medium or high)
 node client/games/rig-hero/tests/garage-reset.mjs    # the Garage's Reset to factory key, and a rig change redraws everything at once ("Garage reset check passed.")
+node client/games/rig-hero/tests/workshop.mjs        # the lot and the shop on a phone both ways up, an iPad and a laptop, and with no WebGL ("Workshop check passed."; VIEW=phone, side, ipad or laptop runs one, SHOT=dir keeps pictures)
 ```
 `?hook=1` exposes `window.__rh` (the app, and `game` while driving).
 
@@ -1308,7 +1309,8 @@ file, in the form `bake.py` writes a surveyed trail, and adds its line to `data/
 ## The garage's "More" list
 
 Owner's rule (2026-12-24): every vehicle added to the game other than the Grenadier (film cars, track cars) sits under a
-"More" key at the end of the rig list, "so it doesn't take from the off roading experience". `MORE` in `js/rigs.js`.
+"More" key at the end of the rig list, "so it doesn't take from the off roading experience". `MORE` in `js/rigs.js`. On the lot, More is the last filter key, and it
+swaps the lot for the back lot at night (`Workshop.back`).
 
 ## Road manners (`js/physics.js`, 2026-12-24)
 
@@ -1743,10 +1745,31 @@ with no other plumbing. They take no gear slot. A save that had the old card get
 - The stats take the maker's published angles for a build at stock height and size, and add or subtract what the model
   works out for anything else.
 
-`js/garage-view.js` is the garage picture: a second small WebGL view of the real model (`loadRig` + `buildRig` on a
-`Vehicle` settled on a flat floor) in a studio, rebuilt whenever rig, gear, tyres or lift change. It is sticky at the top
-of the garage so the change is seen while the scales and cards scroll under it; drag turns it, it turns slowly when left
-alone (not with reduced motion), and it frees its context when the garage closes. With no WebGL the print stays.
+The picture behind all this is the workshop, next.
+
+## The garage is a workshop with a lot out front (2026-12-27)
+
+The owner: "I'd like the garage to look more like a garage, like in the mod menu the background will be your rig in the
+garage getting fitted", and the page where you pick a rig is the lot of the same shop.
+
+- **Two places, one scene.** `App.garage()` lays out both and `App.garagePlace("lot" | "shop")` moves between them. The lot
+  is where a rig is picked: name, three figures, the star, "Mods and gear", the onward key, filter keys and a row of picture
+  cards. The shop is the mods sheet with a strip of bays (Stats, Tires, Suspension, Engine, Gear); scrolling the sheet moves
+  the strip and the camera, and a tap on the strip scrolls the sheet.
+- **Order of the cards**: starred rigs (`save.fav`), then the last four driven (`save.recent`, set in `drive()`), then the
+  list. Crawlers, SUVs and Trucks come from `CRAWLERS` and `KIND` in `js/app.js`; they are a grouping of mine.
+- `js/workshop.js` (`Workshop`) builds the room, lift, engine hoist, props, lot and back lot in code, with canvas textures
+  and nothing to download. Shapes are merged per finish (`Kit`). It owns `lift(h, arm)`, `fitRig`, `engine(e)`, `hang` and
+  `look(cam)`, which hides whichever wall stands between the camera and the bay. The rig's nose points down -Z, at the lot.
+- `js/garage-view.js` (`GarageView`) puts the rig in it. `BAYS` holds each camera and lift height. The rig rolls between lot
+  and lift, its wheels hang as the lift takes it (both poses come from `Vehicle`), new tyres slide on one at a time, the
+  engine on the hoist follows the rig's layout and upgrades, and a gear card turns the camera to where that gear sits. The
+  picture is framed into whatever the panels leave free. Drag turns, pinch or wheel zooms.
+- Hoods do not open: the rigs are finished models with no engine inside, so the engine hangs beside the rig instead.
+- **Cost**: roughly 95 to 175 draw calls and 185,000 to 265,000 triangles with the rig. Shadows are redrawn only while
+  something moves. Low uses pixel ratio 1, a 512 shadow map, no work light and no idle drift. Reduced motion skips the moves.
+  With no WebGL the print stays (`shop-still`). The context is freed when the garage closes.
+- Check: `node client/games/rig-hero/tests/workshop.mjs`. Not seen on a real phone or iPad.
 
 ## Circuits: banking and kerbs
 

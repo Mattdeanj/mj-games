@@ -166,7 +166,7 @@ export class PadUI {
     else if (dir && (r.t -= dt) <= 0) { r.t = 0.13; this._move(scope, dir); }
     const ry = p.pad.axes[3] || 0; if (Math.abs(ry) > 0.2) this._scroller(scope).scrollTop += ry * 1100 * dt;
   }
-  _scroller(scope) { let e = document.activeElement && scope.contains(document.activeElement) ? document.activeElement : scope.firstElementChild; for (; e && e !== document.body; e = e.parentElement) if (e.scrollHeight > e.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(e).overflowY)) return e; return scope; }
+  _scroller(scope) { let e = document.activeElement && scope.contains(document.activeElement) ? document.activeElement : scope.firstElementChild; for (; e && e !== document.body; e = e.parentElement) if (e.scrollHeight > e.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(e).overflowY)) return e; const l = scope.querySelector(".shop-sheet"); return l && l.getClientRects().length ? l : scope; }
   _back(scope) {
     const a = this.app, g = a.game;
     const b = [...scope.querySelectorAll("button")].find(x => shown(x) && /^(back|done|resume|cancel|close|not now)$/i.test(x.textContent.trim()));

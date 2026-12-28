@@ -587,7 +587,7 @@ export function buildRig(rig, veh, gear, scene) {
     });
     materials.forEach((m) => m.dispose());
   }
-  return { root, body, sync, paint, dispose, view: detail?.view };
+  return { root, body, wheels, sync, paint, dispose, view: detail?.view };
 }
 const _t = [0, 0, 0],
   _x = new THREE.Vector3(1, 0, 0);
