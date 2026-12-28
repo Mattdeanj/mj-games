@@ -63,6 +63,7 @@ try {
   check(await wait(B, () => window.__rh.game.done, null, 60000), "the friend crosses the line");
   await wait(B, () => !document.getElementById("sheet").hidden, null, 15000); bb = await see(B); check(/you won/i.test(bb.sheet) && /Ann/.test(bb.sheet), "the friend's result says they won, with the host still out there", bb.sheet.replace(/\s+/g, " ").slice(0, 110));
   check(await wait(A, () => { const r = window.__rh.game.race; return r.order && r.order[0] && !r.order[0].me && r.order[0].done; }, null, 15000), "the host's screen has the friend first and finished");
+  await B.evaluate(() => { const g = window.__rh.game; g._spawn(Math.max(0, g.race.fin - 200)); g.veh.v[0] = g.veh.v[2] = 0; }); await B.waitForTimeout(1500);   // the friend's rig stops just past the line, in the way of the host's test driver
   await A.evaluate(() => { const g = window.__rh.game; g._spawn(g.race.fin - 15); window.__d.moved(g.race.fin - 15); });
   check(await wait(A, () => window.__rh.game.done, null, 60000), "the host crosses the line");
   await wait(A, () => !document.getElementById("sheet").hidden, null, 15000); a = await see(A); check(/you finished 2nd/i.test(a.sheet) && /1st · Bo/.test(a.sheet), "the host's result: second, behind the friend's time", a.sheet.replace(/\s+/g, " ").slice(0, 110));

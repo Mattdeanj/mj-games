@@ -95,6 +95,8 @@ node client/games/rig-hero/tests/kid-ui.mjs          # Kid controls in the brows
 node client/games/rig-hero/tests/split.mjs           # split screen, end to end, with two made-up controllers ("Split screen check passed."; LAYOUT=stack VIEW=1536x730 for one above the other)
 node client/games/rig-hero/tests/split-places.mjs    # split screen on each kind of place: both rigs start clear of each other and drive ("Split screen places passed.")
 node client/games/rig-hero/tests/split-online.mjs    # two computers, a split screen each, in one room: four drivers ("Split screen online check passed."; START=1 with a place's id for a quick look there)
+node client/games/rig-hero/tests/split-modes.mjs     # split screen: the keyboard, jobs together, computer rivals ("Split screen modes check passed."; keys, jobs or race for one part)
+node client/games/rig-hero/tests/playground-online.mjs # the Playground in a room
 node client/games/rig-hero/tests/voice.mjs           # voice chat: three friends, one of them only reachable through the server, then a split screen ("Voice chat check passed."; PART=friends and PART=split side by side)
 node client/games/rig-hero/tests/split-perf.mjs t34 1440x760   # what split screen costs a frame against one driver (Q=low, medium or high)
 node client/games/rig-hero/tests/garage-reset.mjs    # the Garage's Reset to factory key, and a rig change redraws everything at once ("Garage reset check passed.")
@@ -278,8 +280,26 @@ connected" when it sees two. The browser only shows a page a controller once a b
   against 0.4, memory 187 MB against 88. The two halves share one
   download of each trail file. Measured in a headless browser: **not tried on a real graphics chip, or with real
   controllers**.
-- **Not covered**: phones (under 600 px), and the claude.ai phone copy, which hide it; recovery jobs; computer rivals and
-  the convoy rig (each player's convoy is the other player); a driver on the keyboard.
+- **Not covered**: phones (under 600 px), and the claude.ai phone copy, which hide it; the computer's convoy
+  rig (each player's convoy is the other player).
+
+### One player on the keyboard, recovery jobs together, computer rivals (owner, 2026-12-28: "Go ahead and do all of them")
+
+The split screen menu has a "What to do" row: Just drive, Recovery jobs, Race rivals. The last two are for "Just us": in a
+room they are not offered, and nothing of them goes through the room server. Check: `tests/split-modes.mjs`
+(parts `keys`, `jobs`, `race`; `SHOTS=dir` saves pictures).
+- **The keyboard** (`SeatPads.takeKeys`). "Play on the keyboard" on a player's card, or "Use the keyboard" where a controller
+  has dropped out. It drives that half only, wherever the browser's focus is (`Split._listen`); the other half still needs a
+  controller. The driving keys are the one-driver game's; the arrows and Enter work the menus; Space hooks the winch
+  straight ahead while aiming. A second controller's button takes the seat over from the keyboard.
+- **A place in the menu for each half** (`PadUI._at`): a browser keeps one focus for the whole page, so each half remembers its own.
+- **Jobs together** (`Jobs.pair`, shared `split.crew`): one list of stuck rigs and one score. The rig is worked out once,
+  by the first half, and shown in the second. Each player can put a line on it (`strap`, `strap2`), and the two pulls add up. The next
+  rig waits until a player has left the last one. A player who is paused holds nobody up, and the results say who pulled what.
+- **Rivals** (`Race.pair`, shared `split.heat`): one to three, with the ordinary race's levels and lengths. The first half
+  drives them, the second draws the same rigs. One set of lights, one clock and one order; a pause stops only that player's rig.
+  `Race._clear` moves player 2 off a grid spot that overlaps (a narrow trailhead has no room for two lanes).
+- **Not covered**: rivals or jobs with friends online; city traffic is separate in each half; real controllers.
 
 ### Friends online: two computers, four drivers (owner, 2026-12-27: "you have 2 computers, both on split screen, a total of 4 players")
 
@@ -296,7 +316,7 @@ On the split screen's own menu: Just us, Host a room, or Join a room (the code c
 - **A dropped connection** leaves the two halves driving together, and takes both seats again when it is back. A full room
   usually holds this computer's own old seats for a while, so `Net` asks again every 5 s for 70 s. This helps a driver alone too.
 - **Cost**: with all four rigs in view on both halves, 1469 draw calls a frame at Medium on t34 (two rigs: 658).
-- **Not covered**: the Playground (the room server only takes ids of trails and places), more than four drivers, and a real
+- **Not covered**: more than four drivers, and a real
   network: tried with two browsers and the real room code on one machine.
 
 ## Controllers
@@ -1213,6 +1233,10 @@ place and nothing in it is fetched: `node tools/rig-hero/playground.mjs` writes 
 file, in the form `bake.py` writes a surveyed trail, and adds its line to `data/index.json`. It is listed with the tracks
 (`tools/rig-hero/tracks.json`, `made` and `blurb`; `bake.py` skips it because it has no route). Run `catalog.mjs` after.
 
+- **Online** (owner, 2026-12-28): it can be hosted like a trail (`TRAIL_ID` in `server/rigRooms.ts`, `canHost` in `js/net.js`), so
+  the room server must be on that version first. Up to four drivers, alone or on split screens. A friend is set down beside
+  whoever is there, and Jump to finds clear ground near them. The teeter and the crush cars answer to every rig, but each
+  screen works them out itself. Check: `tests/playground-online.mjs`.
 - Layout (x east, z south, metres): a one mile oval, 16 m wide, banked 2 degrees on the straights and 14 in the turns
   (in the ground itself). Inside it, west to east: Mount Frostbite (snow, 20 m), two lanes of rock obstacles driven north,
   The Cauldron (a rock bowl), Boulder Alley, The Whaleback (a rock fin whose west face goes from 25 degrees at the south
