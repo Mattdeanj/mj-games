@@ -6,6 +6,7 @@ import { sign } from "./signs.js";
 // (the same rig as yours when none is picked), or, in an online room, the other drivers: whoever presses Start sets the
 // tree off for everyone, and each rig is timed in its own browser.
 import * as THREE from "../vendor/three.module.min.js";
+import { DragDriver, DRAG_LEVELS } from "./race-driver.js";
 
 export const DRAG_DISTS = [["1/8 mile", 201.168, "Eighth mile"], ["1/4 mile", 402.336, "Quarter mile"], ["1/2 mile", 804.672, "Half mile"]];
 const LINE = 60;                    // where the start line is along the strip, m
@@ -21,6 +22,7 @@ export class Drag {
   constructor(game) {
     this.g = game; this.w = game.world; this.i = Math.max(0, Math.min(2, (game.app.save && game.app.save.dragDist) | 0 || 1));
     if (!(game.app.save && "dragDist" in game.app.save)) this.i = 1;
+    this.level = DRAG_LEVELS[game.app.save && game.app.save.dragLevel] ? game.app.save.dragLevel : "medium";      // how good the driver in the other lane is
     this.state = "staged"; this.t = 0; this.pre = 0; this.me = null; this.cpu = null; this.others = new Map(); this.lit = -1;
     // the strip's own direction, taken from its two ends (the baked line is rounded to whole metres, so one step of it points a little off)
     const o = {}, e = {}; this.w.pathAt(LINE, o); this.w.pathAt(Math.min(this.w.length - 20, LINE + 1300), e);
@@ -92,6 +94,8 @@ export class Drag {
   ui() {
     const root = this.g.hud.root, bar = this.bar = el("div", "dragbar");
     this.distKeys = DRAG_DISTS.map(([name], k) => { const b = el("button", "key", name.replace(" mile", "")); b.type = "button"; b.title = "Race over " + name; b.onclick = () => this.pick(k); bar.append(b); return b; });
+    // how good the other lane's driver is: one key that goes round Easy, Medium and Hard. Not in a room, where people drive the other lanes.
+    if (!this.g.net) { const b = this.lvl = el("button", "key key-level"); b.type = "button"; b.onclick = () => this.harder(); bar.append(b); }
     this.go = el("button", "key key-go", "Start"); this.go.type = "button"; this.go.onclick = () => this.press(); bar.append(this.go);
     const tree = this.treeEl = el("div", "dragtree"); tree.hidden = true; this.dots = ["a", "a", "a", "g", "r"].map(c => { const d = el("i", c); tree.append(d); return d; });
     const slip = this.slip = el("div", "dragslip"); slip.hidden = true; slip.onclick = () => { slip.hidden = true; };
@@ -100,11 +104,12 @@ export class Drag {
     // the strip has no trail to follow: its own keys take the progress box's place, and the convoy keys and the orange line go
     root.classList.add("is-drag"); const act = this.g.hud.act || {}; for (const k of ["convoy", "jump", "strap"]) if (act[k]) act[k].classList.add("no-drag");
     if (this.g.markers) this.g.markers.hide();
-    this.g.hud.tip("Pick a distance and press Start. Leave on the green light.", 7);
+    this.g.hud.tip("Pick a distance and press Start. Leave on the green light." + (this.lvl ? " The " + DRAG_LEVELS[this.level].name + " key sets how good the other driver is." : ""), 7);
   }
   _keys() {
     if (!this.bar) return;
     this.distKeys.forEach((b, k) => { b.setAttribute("aria-pressed", k === this.i ? "true" : "false"); b.disabled = this.racing(); });
+    if (this.lvl) { const L = DRAG_LEVELS[this.level]; this.lvl.textContent = L.name; this.lvl.disabled = this.racing(); this.lvl.title = "The other driver: " + L.name + ". Press to change"; this.lvl.setAttribute("aria-label", this.lvl.title); }
     this.go.textContent = this.state === "staged" ? "Start" : "Line up"; this.go.title = this.state === "staged" ? "Start the lights (Enter)" : "Back to the line for another run (Enter)";
   }
   // the lights are running or this rig is still on its way down the strip
@@ -117,6 +122,10 @@ export class Drag {
   // the line, where no run could start (the owner, 2026-12-27). Never let go, it leaves a slow LATE s after the green.
   hold(inp) { if (inp.drive < 0.05 || inp.brake > 0.2 || this.state === "run" && this.t > LATE) this.held = false; return (this.state === "staged" || this.state === "tree" || this.held) && (inp.drive < 0.05 || this.held) && this.nose(this.g.veh) < ROLL ? Object.assign({}, inp, { drive: 0, brake: 1 }) : inp; }
   pick(k) { if (this.racing()) return; this.i = k; const a = this.g.app; if (a.save) { a.save.dragDist = k; a.persist && a.persist(); } this._keys(); }
+  harder() {
+    if (this.racing()) return; const ids = Object.keys(DRAG_LEVELS), a = this.g.app; this.level = ids[(ids.indexOf(this.level) + 1) % ids.length]; if (a.save) { a.save.dragLevel = this.level; a.persist && a.persist(); } this._keys();
+    this.g.hud.say({ easy: "Easy: slow off the line, and fumbles the gears.", medium: "Medium: an ordinary driver, a good one now and then.", hard: "Hard: off with the green, on launch control. It takes a very good start." }[this.level], 3);
+  }
   // Someone came or went: with more than two in the room everyone's lane moves over, so whoever is waiting on the line lines up again.
   crowd() { if (this.state === "staged" && this.nose(this.g.veh) < ROLL) this.g._spawn(0); }
   press() {
@@ -162,7 +171,7 @@ export class Drag {
     if (this.racing()) return; if (this.state === "tree" || this.state === "run") this.state = "done";
     this.i = i; if (Math.abs(this.side(this.g.veh.p) - this.lane()) > 0.5 || this.nose(this.g.veh) > ROLL || this.nose(this.g.veh) < -2 || Math.abs(this.g.veh.fwdSpeed) > 0.5 || this.state !== "staged") { this.g._spawn(0); this.held = true; }
     this.state = "tree"; this.t = -(pre + 1.5); this.me = { rt: null, et: null, mph: 0, foul: false }; this.others.clear();
-    this.cpu = this.g.convoy && !this.g.convoy.remote ? { rt: null, et: null, mph: 0, foul: false, react: 0.16 + Math.random() * 0.3, stop: false } : null;
+    this.cpu = this.g.convoy && !this.g.convoy.remote ? { rt: null, et: null, mph: 0, foul: false, drv: new DragDriver(this.g.convoy.veh, this.level) } : null;
     if (this.slip) this.slip.hidden = true; this._keys();
   }
   // Timing for one rig over this step: `r` is its record, `a0` and `a1` its nose before and after.
@@ -192,15 +201,16 @@ export class Drag {
     // rolled off the line without a start: the keys offer to line up again
     else if (this.state === "staged" && this.nose(v) > 4) { this.state = "off"; this._keys(); if (!g.kid) g.hud.say("That was not a run: the lights had not started. Press Line up and they will.", 4); }
   }
-  // The computer in the other lane: sits on the brake until its reaction after the green, then holds its lane flat out.
-  _cpu() {
+  // The computer in the other lane: how good it is, is its driver's business (DragDriver in js/race-driver.js). This keeps it in its lane.
+  _cpu(dt) {
     const c = this.cpu, veh = this.g.convoy.veh, o = this.o;
-    if (!c || this.state === "staged" || this.state === "off" || this.t < c.react) return HOLD;
-    const a = this.nose(veh), lat = -this.lane(), ax = a + 14 + veh.fwdSpeed * 0.6, tx = o.x + o.hx * ax - o.hz * lat, tz = o.z + o.hz * ax + o.hx * lat;
+    if (!c || this.state === "staged" || this.state === "off") return HOLD;
+    const P = c.et == null && c.drv.pedals(dt, this.t), a = this.nose(veh); if (c.et == null && !P) return HOLD; if (P && P.brake) return Object.assign({}, HOLD, P);
+    const lat = -this.lane() + c.drv.drift(this.t), ax = a + 14 + veh.fwdSpeed * 0.6, tx = o.x + o.hx * ax - o.hz * lat, tz = o.z + o.hz * ax + o.hx * lat;
     let err = Math.atan2(tx - veh.p[0], -(tz - veh.p[2])) - veh.heading(); while (err > Math.PI) err -= 2 * Math.PI; while (err < -Math.PI) err += 2 * Math.PI;
     const steer = Math.max(-1, Math.min(1, err * 2.2));
     if (c.et != null) { const slow = veh.fwdSpeed > 0.4; return { drive: 0, brake: slow ? 0.7 : 1, steer, reverse: false, handbrake: !slow }; }
-    return { drive: 1, brake: 0, steer, reverse: false, handbrake: false };
+    return { drive: P.drive, brake: 0, steer, reverse: false, handbrake: false };
   }
   _mine() {
     const g = this.g, m = this.me, a = g.app, key = g.rig.id + ":" + this.i;
