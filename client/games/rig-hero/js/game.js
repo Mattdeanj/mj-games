@@ -1263,12 +1263,13 @@ export class Game {
     } else {
       // a recovery job: with the stuck rig hooked on behind, the view eases back and up until both rigs are in it
       const want = this.jobs && this.jobs.behind() ? 1 : 0, tow = this.tow = snap ? want : (this.tow || 0) + (want - (this.tow || 0)) * Math.min(1, dt * 2);
-      const far = this.cam !== 0, dist = (V.dist + v.L * 0.35 + (this.rig.back || 0) + (portrait ? 1.8 : 0)) * z + tow * (far ? 4 : 8), pitch = V.pitch + (far ? 0 : tow * 0.2) + this.camPitch;
+      const far = this.cam !== 0, dist = (V.dist + v.L * 0.35 + (this.rig.back || 0) + (portrait ? 1.8 : 0) + (this.derby && this.flies ? 2.5 : 0)) * z + tow * (far ? 4 : 8), pitch = V.pitch + (far ? 0 : tow * 0.2) + (this.derby && this.flies && this.cam < 2 ? 0.2 : 0) + this.camPitch;      // (over a pit a helicopter looks down)
       tx = p[0] - Math.sin(yaw) * dist * Math.cos(pitch); tz = p[2] + Math.cos(yaw) * dist * Math.cos(pitch); ty = p[1] + 0.9 + dist * Math.sin(pitch);
       // in the derby's small pit the camera stays inside the wall: it comes in and keeps its height, never into the seats. (Before the ground is
       // looked at: that goes up past the wall, and with a rig backed up to it the view was thrown 10 m up, looking down at the bonnet.)
       const wx = tx, wy = ty, wz = tz, tight = S && S.armed; let near = 1;
-      if (this.derby) { let u = 1; while (u > 0.25 && this.derby.out(p[0] + (tx - p[0]) * u, p[2] + (tz - p[2]) * u) > -0.4) u -= 0.02; if (u < 1) { near = u; ty += (1 - u) * dist * 0.2; tx = p[0] + (tx - p[0]) * u; tz = p[2] + (tz - p[2]) * u; } }
+      if (this.derby) { let u = 1; while (u > 0.25 && this.derby.out(p[0] + (tx - p[0]) * u, p[2] + (tz - p[2]) * u) > (this.flies && v.tracks.clear > 2 ? 4 : -0.4)) u -= 0.02;      // (from up there it may stand over the wall)
+        if (u < 1) { near = u; ty += (1 - u) * dist * 0.2; tx = p[0] + (tx - p[0]) * u; tz = p[2] + (tz - p[2]) * u; } }
       // keep the ground from getting between the camera and the rig
       let lift = 0;
       for (let k = 1; k <= 6; k++) { const u = k / 6, x = p[0] + (tx - p[0]) * u, z = p[2] + (tz - p[2]) * u, y = p[1] + 0.9 + (ty - p[1] - 0.9) * u; lift = Math.max(lift, (w.height(x, z) + 0.7 - y) / u); }
@@ -1283,7 +1284,7 @@ export class Game {
         c.x += d(0); c.y += d(1); c.z += d(2); l.x += e(0); l.y += e(1); l.z += e(2);
       }
       const ahead = 2.5 - (portrait ? 5 : 2) * Math.max(0, (Math.sin(pitch) - 0.6) / 0.4);
-      lx = p[0] + Math.sin(yaw) * ahead; lz = p[2] - Math.cos(yaw) * ahead; ly = p[1] + (portrait ? -0.9 : 0.7); if (this.flies && V.orbit && this.cam !== 4) { ty += 2.4; ly += 3.6; }      // (over the rotor, and the helicopter low in the picture: it flies toward the middle of the view and shoots at it)
+      lx = p[0] + Math.sin(yaw) * ahead; lz = p[2] - Math.cos(yaw) * ahead; ly = p[1] + (portrait ? -0.9 : 0.7); if (this.flies && V.orbit && this.cam !== 4) { ty += 2.4; ly += this.derby ? 1.8 : 3.6; }      // (over the rotor, and the helicopter low in the picture: it flies toward the middle of the view and shoots at it)
       // Weapons go where the view points, so with a wall behind them it goes on pointing where it did: the camera comes in over the roof, and looks the same way
       if (tight && near < 1) { ty = Math.max(ty, p[1] + this.rig.roof - v.cgH + Math.min(1.1, (1 - near) * 4)); lx += tx - wx; ly += ty - wy; lz += tz - wz; }
     }

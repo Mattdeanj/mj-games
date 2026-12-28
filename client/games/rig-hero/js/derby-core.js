@@ -130,7 +130,7 @@ export class Damage {
     const here = this.rotor ? 0.6 : this.eng === "floor" ? 0.42 : side === this.eng ? 0.72 : side === "top" ? 0.4 : side === "left" || side === "right" ? 0.3 : 0.14;
     this.engine -= past * here;
     if (side !== "front") this.gearbox -= past * (side === "rear" ? 0.42 : 0.3);
-    if (side === "front") { if (this.eng !== "floor" && this.rad > 0) { this.rad -= past * 1.9; if (this.rad <= 0) this._fail("radiator"); } if (this.armed) this.arms -= past * (this.rotor ? 0.6 : 1.3); }
+    if (side === "front") { if (this.eng !== "floor" && !this.rotor && this.rad > 0) { this.rad -= past * 1.9; if (this.rad <= 0) this._fail("radiator"); } if (this.armed) this.arms -= past * (this.rotor ? 0.6 : 1.3); }
     if (this.arms <= 0 && !this.armsOut) { this.armsOut = true; this._fail("weapons"); }
     // the wheel it lands beside
     for (let i = 0; i < 4; i++) {

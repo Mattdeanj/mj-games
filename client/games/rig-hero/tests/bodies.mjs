@@ -8,7 +8,7 @@ globalThis.self ??= globalThis; globalThis.createImageBitmap ??= async () => ({ 
 const { RIGS } = await import("../js/rigs.js"), { Vehicle } = await import("../js/physics.js"), { buildRig } = await import("../js/rig-model.js"), { BODY } = await import("../js/bodies.js");
 let bad = 0;
 for (const rig of RIGS) {
-  if (rig.tracks && rig.tracks.legs) continue;      // (a walker has only its moving legs at this height)
+  if (rig.tracks && (rig.tracks.legs || rig.tracks.rotor)) continue;      // (a walker has only its moving legs at this height)
   const f = await fs.readFile(new URL("../models/" + rig.id + ".glb", import.meta.url)), { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(f.buffer.slice(f.byteOffset, f.byteOffset + f.byteLength), "");
   const v = new Vehicle(rig, []), m = buildRig(rig, v, [], scene); v.p[1] = v.cgH; m.sync({ drive: 0, brake: 0, steer: 0, reverse: false, handbrake: false }); m.root.updateMatrixWorld(true);
   const P = new T.Vector3(), X = [], Z = [], top = v.r > 0.7 ? 1.6 : 1, shown = o => { for (; o; o = o.parent) if (!o.visible) return false; return true; };

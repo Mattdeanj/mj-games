@@ -19,13 +19,13 @@ import { lines, carry } from "./tracks.js";
 
 const G = 9.81, one = x => x < 0 ? 0 : x > 1 ? 1 : x, lim = (x, a) => x < -a ? -a : x > a ? a : x;
 export const CLIMB = [9, 8];                // up and down with the control held, m/s
-const LEAN = 0.72, LIFT = 1.9;               // the furthest it leans, rad; the most its rotor lifts, times its weight
+const LEAN = 0.62, LIFT = 1.9;               // the furthest it leans, rad; the most its rotor lifts, times its weight
 const EAGER = 2, HOVER_AT = 2.6;           // how fast it answers the stick (1/s); how high it lifts off to, m under its wheels
 const FLY_AT = 3.2, LOW = 0.9;               // pedal drivers fly at this; the least room it keeps under its wheels in the air
 const LOOK = [0, 0.4, 0.8, 1.3, 2];          // how far ahead the ground is looked at, s
 const HIGH = [30, 60];                       // from here the ground matters less and less to its height, and from there not at all, m
-const TURN = 2.2, TURN_FAST = 1.1;           // how fast the nose comes round: hovering, and flat out, rad/s
-const KP = 26, KD = 9.5;                     // how hard the rotor pulls it to the lean it wants
+const TURN = 2.8, TURN_FAST = 1.1;           // how fast the nose comes round: hovering, and flat out, rad/s
+const KP = 26, KD = 10.5;                     // how hard the rotor pulls it to the lean it wants
 const POINTS_K = 90;
 
 export class Chopper {
@@ -84,6 +84,7 @@ export class Chopper {
 
     // ---- 2. the height: what is under it and what is coming
     const here = this._floor(p[0], p[2]); this.clear = p[1] - V.cgH - here; let ahead = here; if (this.up) for (const t of LOOK) if (t && sp > 1) ahead = Math.max(ahead, this._floor(p[0] + v[0] * t, p[2] + v[2] * t));
+    if (this.cap < 99) ahead = Math.min(ahead, here + 2);      // (a derby's stands are not ground to climb over)
     const was = this.gy; this.gy = was === undefined || Math.abs(was - ahead) > 60 ? ahead : was + (ahead - was) * Math.min(1, h * (ahead > was ? 8 : 2)); const rise = was === undefined ? 0 : this.gy - was;
     const cap = this.cap, least = Math.min(cap, LOW); let up = 0;
     if (!this.up) { this.want = 0; if (alive && (climb > 0.05 || (busy > 0.12 && climb >= 0 && !hand && brake < 0.5))) { this.up = true; this.want = fly ? HOVER_AT : FLY_AT; this.y = this.gy + this.want; } }

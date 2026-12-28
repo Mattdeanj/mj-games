@@ -33,7 +33,7 @@ const equipped = [
   "shovel",
   "roll-cage",
 ];
-assert.equal(RIGS.length, 36);
+assert.equal(RIGS.length, 37);
 for (const rig of RIGS) {
   const bytes = await fs.readFile(new URL("../models/" + rig.id + ".glb", import.meta.url));
   const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
@@ -49,6 +49,10 @@ for (const rig of RIGS) {
       assert.ok(Number.isFinite(m.geometry.boundingSphere.radius));
     });
     for (const f of ["Paint", "Glass", "Tail", "Daylight", "Rubber", "Rim"]) assert.ok(finish.has(f), rig.id + " " + f);
+    if (rig.tracks && rig.tracks.rotor) {      // the helicopter: one blade of the four, a tail rotor, a gun that turns under the nose (js/chopper-model.js)
+      for (const n of ["Body", "Rotor", "Blade0", "TailRotor", "Turret", "Gun"]) assert.ok(scene.getObjectByName(n), "apache has " + n);
+      let total = 0; scene.traverse((o) => { if (o.isMesh) total += o.geometry.index.count / 3; }); assert.ok(total < 60000 && bytes.length < 600000, "helicopter budget " + total); continue;
+    }
     if (rig.tracks && rig.tracks.legs) {      // the walker: two legs, a cab that turns, a weapon on each shoulder (js/walker-model.js)
       for (const name of ["Body", "Cab", "GunL", "GunR", "Thigh", "Shin", "Hoof"]) assert.ok(scene.getObjectByName(name), rig.id + " " + name);
       let total = 0; scene.traverse((o) => { if (o.isMesh) total += o.geometry.index.count / 3; }); assert.ok(total < 60000 && bytes.length < 600000, "walker budget " + total);

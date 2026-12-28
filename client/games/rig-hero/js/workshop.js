@@ -933,10 +933,10 @@ export class Workshop {
   _pad() {
     const g = this.pad = new THREE.Group(), k = new Kit(this.mats), Z = YARD.z, r = YARD.r - 0.2, n = this.lite ? 512 : 1024;
     const t = sheet(n, n, (c, w) => {
-      const q = w / 2, R = rnd(5); c.fillStyle = "#77756f"; c.fillRect(0, 0, w, w); for (let i = 0; i < 2600; i++) { c.fillStyle = R() < 0.5 ? "rgba(40,38,34,.10)" : "rgba(225,220,205,.09)"; c.beginPath(); c.arc(R() * w, R() * w, w * (0.001 + R() * 0.012), 0, 7); c.fill(); }
+      const q = w / 2, R = rnd(5); c.fillStyle = "#4b4a47"; c.fillRect(0, 0, w, w); for (let i = 0; i < 2600; i++) { c.fillStyle = R() < 0.5 ? "rgba(40,38,34,.10)" : "rgba(190,186,174,.07)"; c.beginPath(); c.arc(R() * w, R() * w, w * (0.001 + R() * 0.012), 0, 7); c.fill(); }
       c.strokeStyle = "rgba(30,28,25,.55)"; c.lineWidth = w * 0.0025; for (const s of [0.25, 0.5, 0.75]) { c.beginPath(); c.moveTo(w * s, 0); c.lineTo(w * s, w); c.moveTo(0, w * s); c.lineTo(w, w * s); c.stroke(); }
-      c.strokeStyle = "#d9a92f"; c.lineWidth = w * 0.022; c.beginPath(); c.arc(q, q, w * 0.462, 0, 7); c.stroke(); c.strokeStyle = "#e4e0d4"; c.lineWidth = w * 0.016; c.beginPath(); c.arc(q, q, w * 0.3, 0, 7); c.stroke();
-      c.fillStyle = "#e4e0d4"; const u = w * 0.036; c.fillRect(q - u * 3.2, q - u * 4, u * 1.5, u * 8); c.fillRect(q + u * 1.7, q - u * 4, u * 1.5, u * 8); c.fillRect(q - u * 2, q - u * 0.75, u * 4, u * 1.5);
+      c.strokeStyle = "#a87d1c"; c.lineWidth = w * 0.022; c.beginPath(); c.arc(q, q, w * 0.462, 0, 7); c.stroke(); c.strokeStyle = "#b3afa3"; c.lineWidth = w * 0.016; c.beginPath(); c.arc(q, q, w * 0.3, 0, 7); c.stroke();
+      c.fillStyle = "#b3afa3"; const u = w * 0.036; c.fillRect(q - u * 3.2, q - u * 4, u * 1.5, u * 8); c.fillRect(q + u * 1.7, q - u * 4, u * 1.5, u * 8); c.fillRect(q - u * 2, q - u * 0.75, u * 4, u * 1.5);
       for (let i = 0; i < 260; i++) { const a = R() * 6.283, d = R() * q; c.fillStyle = "rgba(70,66,60,.16)"; c.beginPath(); c.ellipse(q + Math.cos(a) * d, q + Math.sin(a) * d, w * (0.004 + R() * 0.02), w * (0.002 + R() * 0.006), a, 0, 7); c.fill(); }      // worn paint
     }); this.tex.push(t); const m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.9, metalness: 0 }); this.flatMats.push(m);
     const top = new THREE.Mesh(new THREE.CircleGeometry(r, 64).rotateX(-Math.PI / 2), m); top.position.set(0, 0, Z); top.receiveShadow = true; g.add(top);
