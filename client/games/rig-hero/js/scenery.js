@@ -92,7 +92,7 @@ export function buildSky(scene, renderer, biome, time, weather, plain = false) {
   // reflections for paint and glass, from the same sky
   const envScene = new THREE.Scene(); envScene.add(dome.clone());
   const ground = new THREE.Mesh(new THREE.CircleGeometry(900, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(S.horizon).multiplyScalar(0.45) })); ground.position.y = -30; envScene.add(ground);
-  const pm = new THREE.PMREMGenerator(renderer); const env = pm.fromScene(envScene, 0.02).texture; pm.dispose();
+  const pm = new THREE.PMREMGenerator(renderer); const env = pm.fromScene(envScene, 0.02).texture; pm.dispose(); ground.geometry.dispose(); ground.material.dispose();
   scene.environment = env;
   return {
     S, sunK, weather: W, sunDir, dome, sun, follow(p, cam) {

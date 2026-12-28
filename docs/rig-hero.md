@@ -657,7 +657,7 @@ frame rate or memory measurements were taken.
 
 ## Recovery jobs (`js/recovery-jobs.js`; owner, 2026-12-24: "recovery jobs sounds like fun. Let's have that be a game mode")
 
-- The "Recovery jobs" tile on the home screen opens the trail list in jobs mode (`app.mode`, link `?mode=jobs`; `&seed=7` fixes the
+- "Recovery jobs", under Ways to play on the home screen, opens the trail list in jobs mode (`app.mode`, link `?mode=jobs`; `&seed=7` fixes the
   jobs, `&stuck=<rig id>` picks the first rig). Real trails only: not tracks, the Playground or an online room.
 - Two to five rigs by trail length (`jobCount`), one in each equal share of it, clear of the named obstacles. `Jobs._site` picks the most
   level, softest spot beside the line. It waits for every ground tile within 12 m (`World.groundIn`): tiles
@@ -1876,6 +1876,32 @@ garage getting fitted", and the page where you pick a rig is the lot of the same
   something moves. Low uses pixel ratio 1, a 512 shadow map, no work light and no idle drift. Reduced motion skips the moves.
   With no WebGL the print stays (`shop-still`). The context is freed when the garage closes.
 - Check: `node client/games/rig-hero/tests/workshop.mjs`. Not seen on a real phone or iPad.
+
+## The home screen is your camp (`js/home.js`, `js/camp.js`; owner, 2026-12-28)
+
+The owner took all five ideas: your own rig at camp, things in it to tap, one big Drive key, fewer choices, and a camera that goes
+where you tap.
+
+- **What is there.** Your rig with its tires, lift, gear and the mud of its last drive (`save.mud`), in the last trail's kind of
+  country. The light is the clock's (`js/hour.js`: the sun over 39 degrees north; night has stars, a lantern and the fire). A
+  friend's rig pulls in (the convoy rig when it has a light model, `PALS`). Trails is the map on the hood, or on a folding table for
+  a rig with no hood to lay it on; Garage is up the road; the logbook and the radio (Settings) lie on a camp table by the rig's
+  tail, since most rigs here have no tailgate that opens.
+- **Few keys.** Drive (the last trail in one tap), five labels, and Ways to play: race, recovery jobs, split screen, tracks and
+  places, and the other MJ Games. A new mode goes in `waysToPlay`. How to drive is in Settings, and on the screen until the first drive.
+- **It moves.** `CampView` is a `TripView`: tapping Trails leans the same camera in to the map (`App.takeCamp` hands the picture to
+  `js/trip.js`), tapping Garage rides up the road and the garage opens behind it. Reduced motion cuts instead.
+- **Labels** are placed over their things on every picture, pushed apart where two would touch, and always whole and on the screen;
+  a stalk points to the thing when the label had to move. A tap near the thing itself counts too.
+- **Never waited for.** The keys come first. Behind them is the camp as it was last time, a small JPEG kept with the saved copy of
+  the screen (`rig-hero-home`; its labels are placed in percent), or the rig's print the first time; the live picture fades in.
+- **Low** draws the camp once, keeps the picture and lets the 3D go; it is drawn again when the rig, its gear, the trail, the light
+  or the screen's shape changes.
+- **One 3D picture at a time.** `App._leaveCamp` ends it before any other screen or a drive.
+- Cost on Medium: 130 to 185 draw calls and 170,000 to 280,000 triangles (a trail draws more). Not timed on a real phone.
+- Nothing grows in the camera's view (`_clearing`). New scenery in `js/trailhead.js` that is not an instanced plant can stand in the
+  camp: look at every kind of country after changing it.
+- Check: `node client/games/rig-hero/tests/camp.mjs` (`VIEW=phone` for one screen, `SHOT=dir` for pictures).
 
 ## The trail menu is planning a trip (2026-12-28)
 
