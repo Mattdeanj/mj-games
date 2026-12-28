@@ -6,7 +6,7 @@ import { DIRT, ROCK, SAND, MUD, SNOW, GRASS, GRAVEL, BED, ASPHALT } from "./surf
 import { SHADE_GLSL, shadeUniforms } from "./hill-shade.js";
 import { NATURAL, NATURAL_GLSL } from "./natural.js";
 import { REFL_GLSL, reflUniforms } from "./reflect.js";
-import { HIGH_GLSL, HIGH_EDGE, HIGH_TRACE, HIGH_CLIFF, highTexture } from "./ground-high.js";
+import { HIGH_GLSL, HIGH_EDGE, HIGH_TRACE, HIGH_GRAIN, HIGH_CLIFF, highTexture } from "./ground-high.js";
 
 const lin = c => Math.pow(c / 255, 2.2);
 // the same curve from a table, for the picture colours read at every point of the ground (16 steps to a byte, read between them)
@@ -503,6 +503,7 @@ export class TerrainView {
                 // and only while the frame-rate keeper has room to spare (uFine, js/pace.js): it fades in at a crawl and costs nothing at speed or on a phone that is already busy
                 float rk = min(1.0, rhFine * 3.0);
                 if (rk * fine > 0.02 && bk > 0.0) rn = (textureGrad(uRelief, vec3(pu * bs, bl), px * bs, py * bs).rg - 0.5) * kw * rk;
+                ` + (m.defines.RH_HIGH && m.defines.RH_TRAIL ? HIGH_GRAIN : "") + `
                 // the photo's own slope, turned to lie on the face it was read from (green is up the picture)
                 pn += pi == 0 ? vec3(rn.x, 0.0, -rn.y) : (pi == 1 ? vec3(0.0, -rn.y, rn.x) : vec3(rn.x, -rn.y, 0.0));
               }
