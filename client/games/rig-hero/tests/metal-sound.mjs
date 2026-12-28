@@ -21,7 +21,7 @@ const r = await page.evaluate(async () => {
   };
   const x = await render(false), y = await render(true);
   const rows = segs.map(g => { const a = Math.round((g.t + (g[1] ? 0.02 : 0.35)) * sr), z = Math.min(x.length, Math.round((g.t + g[5]) * sr)); let q = 0, pk = 0, hi = 0, l = 0, l2 = 0, h; const k = 1 - Math.exp(-2 * Math.PI * 4000 / sr); for (let i = a; i < z; i++) { const v = x[i]; q += v * v; pk = Math.max(pk, Math.abs(v)); l += (v - l) * k; h = v - l; l2 += (h - l2) * k; hi += (h - l2) * (h - l2); } let e = 0; for (let i = a; i < z; i++) e += y[i] * y[i]; return { name: g[0], rms: Math.sqrt(q / (z - a)), peak: pk, hi: Math.sqrt(hi / (q + 1e-12)), mix: Math.sqrt(e / (z - a)) }; });
-  const loaded = ["scrape-2", "scrape-3", "plate-1", "plate-3", "hit-2", "hit-3"].filter(n => bankOf[n]).length;
+  const loaded = ["scrape-2", "scrape-3", "plate-1", "plate-3", "scratch-4", "hit-2", "hit-3"].filter(n => bankOf[n]).length;
   let pk = 0; const w = new Int16Array(y.length); for (let i = 0; i < y.length; i++) { pk = Math.max(pk, Math.abs(y[i])); w[i] = Math.max(-1, Math.min(1, x[i])) * 32767; } let bin = ""; const u = new Uint8Array(w.buffer); for (let i = 0; i < u.length; i += 8192) bin += String.fromCharCode(...u.subarray(i, i + 8192));
   return { rows, loaded, pk, wav: btoa(bin) };
 });
@@ -31,5 +31,5 @@ for (const q of r.rows) if (q.name !== "gap") console.log("     " + q.name.padEn
 for (const n of ["light scratch", "long scrape", "skid plate, gentle", "skid plate, heavy", "knock on the diff", "hard hit on the frame"]) ok(n + " is heard", by(n).rms > idle * 3 && by(n).rms > 0.004);
 ok("a long scrape is louder than a scratch", by("long scrape").rms > by("light scratch").rms * 1.5); ok("a heavy drag is louder than a gentle one", by("skid plate, heavy").rms > by("skid plate, gentle").rms * 1.4);
 ok("a hard hit is louder than a knock", by("hard hit on the frame").peak > by("knock on the diff").peak * 1.8); ok("dirt is softer than rock", by("scrape on dirt").rms < by("long scrape").rms * 0.6);
-ok("silent again at the end", by("end").rms < idle * 1.5 + 0.001); ok("no screeching", r.rows.every(q => q.rms < 0.01 || q.hi < 0.35)); ok("nothing clips (peak " + r.pk.toFixed(2) + ")", r.pk < 0.98); ok("all six recordings load", r.loaded === 6);
+ok("silent again at the end", by("end").rms < idle * 1.5 + 0.001); ok("no screeching", r.rows.every(q => q.rms < 0.01 || q.hi < 0.35)); ok("nothing clips (peak " + r.pk.toFixed(2) + ")", r.pk < 0.98); ok("all seven recordings load", r.loaded === 7);
 await b.close(); s.close(); if (fail) process.exit(1); console.log("Metal sound check passed.");

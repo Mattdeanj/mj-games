@@ -4328,11 +4328,11 @@ line alone, with 2 rollovers. Nothing changed there.
 Three things from one set of contact notes. The physics writes on each body point and axle housing how hard, how fast and how far
 it touched (`rubF`, `rubV`, `rubS`, `rubD`), plus `veh.bumped`, and never reads them back, so no obstacle grade can move. `Rubs` in
 `js/rub.js` reads and clears them once a tick and feeds the sound, the marks and the score.
-- **Sounds (`js/metal-sound.js`), always on.** Real recordings in `sounds/` (credits and licences in `sounds/CREDITS.md`, and in the credits at the foot of the help page, `app.how()`).
-  The owner picked them from numbered takes: scrape 2 and 3, skid plate 1 and 3, hit 2 and 3. Each touch gets one of the pair and the next touch the other; hits go by how
+- **Sounds (`js/metal-sound.js`), always on.** Real recordings in `sounds/` (credits and licences in `sounds/CREDITS.txt`, and in the credits at the foot of the help page, `app.how()`).
+  The owner picked them from numbered takes: scratch 4, scrape 2 and 3, skid plate 1 and 3, hit 2 and 3. A light rub (`LIGHT`) is short scratch strokes; a harder one gets one of the pair and the next touch the other; hits go by how
   hard the blow is. Speed and force drive pitch, level and brightness. They go straight to the master volume beside the engine, never through it.
   He turned down two things: the first version, synthesized ("more like someone sucking out of a straw": a steady hum, nothing above 2.5 kHz, none of the cracks real scrapes have), and
-  scratches 1 to 3. Until he picks a new scratch a light touch plays a scrape quietly.
+  scratches 1 to 3 (steady and thin: the ones he liked keep the metal's low body).
   `tools/rig-hero/contact-sounds.py` cuts every take from the source recordings (kept in the project files, `rig-hero/contact-sounds/sources`). To add one, copy it into `sounds/` and
   list it in `LOOPS` and `TAKES`. `tests/metal-sound.mjs [out.wav]` checks levels and records them without an engine.
 - **Marks (`js/rock-marks.js`), always on.** One mesh of 2,600 strips, the oldest reused: pale crushed stone with steel or paint in it, faded

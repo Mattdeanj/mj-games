@@ -1,7 +1,7 @@
 # python3 tools/rig-hero/contact-sounds.py <folder of the source recordings> <out folder>      (needs numpy, scipy, ffmpeg, espeak-ng)
 # Cuts the rig-on-rock sounds out of real recordings: three takes each of a scratch, a scrape, a skid plate drag and a hit. Writes each take
 # as .m4a for the game (loops carry 0.1 s of themselves at both ends, so no seam is heard whatever the decoder adds), and takes.m4a,
-# every take announced by number with nothing else playing. Where the recordings come from: client/games/rig-hero/sounds/CREDITS.md.
+# every take announced by number with nothing else playing. Where the recordings come from: client/games/rig-hero/sounds/CREDITS.txt.
 import subprocess, sys, os
 import numpy as np
 from scipy.signal import butter, sosfiltfilt, resample
