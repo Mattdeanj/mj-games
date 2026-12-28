@@ -160,8 +160,31 @@ export class Trailhead {
   }
   table(on, nose = -2) {
     if (this.desk) { this._clear(this.desk); this.desk = null; } if (!on) return null; const D = this.desk = new THREE.Group(), T = TABLE, z = nose - T.gap - T.d / 2; this.group.add(D);
-    const add = (g, m, x, y, q, rx = 0) => { const b = new THREE.Mesh(g, m); b.position.set(x, y, q); b.rotation.x = rx; b.castShadow = !this.lite; b.receiveShadow = true; D.add(b); }; for (let i = 0; i < 6; i++) add(new THREE.BoxGeometry(T.w, 0.022, T.d / 6 - 0.008), this.steel, 0, T.y - 0.011, z - T.d / 2 + (i + 0.5) * T.d / 6);
-    const L = Math.hypot(T.y, T.d * 0.7), a = Math.atan2(T.d * 0.7, T.y); for (const s of [-1, 1]) for (const e of [-1, 1]) add(new THREE.CylinderGeometry(0.014, 0.014, L, 8), this.steel, s * (T.w / 2 - 0.09), T.y / 2, z, e * a);
+    const frame = fittings(D,!this.lite), trim = fittings(D,false);
+    const metal = "#bfc6c6", rubber = "#292d2b", r=seeded(53);
+    for (let i=0;i<14;i++) {
+      const q=z-T.d/2+(i+.5)*T.d/14;
+      frame.box(i%3?metal:"#b0b9bc",0,T.y-.011,q,T.w,.022,T.d/14-.003);
+      if (!this.lite) for (let j=0;j<4;j++) {
+        frame.box(j%2?"#939794":"#e4e6dc",(r()-.5)*1.55,T.y+.0003,q+(r()-.5)*.05,.02+r()*.095,.0004,.001,0,r()*.22);
+      }
+    }
+    const a = Math.atan2(.72,T.y), L = Math.hypot(.72,T.y);
+    for (const s of [-1,1]) {
+      const x=s*(T.w/2-.08);
+      frame.box("#707876",x,T.y-.042,z,.055,.04,T.d);
+      trim.box("#35493e",s*(T.w/2-.009),T.y-.019,z,.022,.045,T.d+.006);
+      trim.box("#cc9757",s*(T.w/2-.012),T.y+.004,z,.003,.002,T.d);
+      for (const e of [-1,1]) {
+        const X=x+e*.018;
+        frame.box(metal,X,T.y/2,z,.031,L-.07,.032,e*a);
+        trim.box(rubber,X,.034,z-e*.33,.046,.068,.048,e*a);
+        trim.box("#4d5755",X,T.y-.061,z+e*.31,.048,.08,.056,e*a);
+      }
+      frame.round("#6b7474",x,T.y/2,z,.037,.09,.037,0,0,Math.PI/2);
+      frame.round("#e1dcc9",x,T.y/2,z,.016,.098,.016,0,0,Math.PI/2);
+    }
+    frame.finish(); trim.finish();
     return { x: 0, y: T.y, z };
   }
   update(t) { this.time.value = t; }
