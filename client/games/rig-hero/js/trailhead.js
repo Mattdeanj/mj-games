@@ -36,12 +36,32 @@ function planks(w, h, rows) {
   return picture(c);
 }
 // Grain for open ground: light and dark specks about a middle grey, so the colour comes from the country.
-function grain() {
-  const [c, g] = canvas(256, 256), r = seeded(9); g.fillStyle = "#e4e4e4"; g.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 2600; i++) { const v = r() < 0.5 ? 255 : 96, a = 0.06 + r() * 0.22, s = 0.6 + r() * r() * 5, x = r() * 256, y = r() * 256; g.fillStyle = "rgba(" + v + "," + v + "," + v + "," + a + ")"; for (const dx of [0, x < 8 ? 256 : -256]) for (const dy of [0, y < 8 ? 256 : -256]) { g.beginPath(); g.ellipse(x + dx, y + dy, s, s * 0.7, r() * 3, 0, 7); g.fill(); } }
-  return picture(c, true);
+function grain(lite) {
+  const size=lite?256:512, [c,g]=canvas(size,size),r=seeded(9);
+  g.scale(size/512,size/512); g.fillStyle="#dbdbdb"; g.fillRect(0,0,512,512);
+  for(let i=0;i<90;i++){
+    const x=r()*512,y=r()*512,d=10+60*r();
+    const dust=g.createRadialGradient(x,y,0,x,y,d);
+    dust.addColorStop(0,i%2?"#ffffff49":"#543a221f"); dust.addColorStop(1,"#ddd0");
+    g.fillStyle=dust; g.fillRect(x-d,y-d,d*2,d*2);
+  }
+  for(let i=0;i<(lite?2400:6500);i++){
+    const x=r()*512,y=r()*512,s=.5+Math.pow(r(),5)*4;
+    g.fillStyle=i%3?"#47372855":"#fffbe178"; g.fillRect(x,y,s,s*.58);
+    if(s>2.4){g.fillStyle="#fffbee87"; g.fillRect(x+.3,y+s*.5,s*.72,s*.27);}
+  }
+  // Dust pressed into the diagonal blocks of the tyre tread.
+  for(const x of [128,384]) {
+    const fade=g.createLinearGradient(x-29,0,x+29,0);
+    fade.addColorStop(0,"#24160e00");fade.addColorStop(.5,"#24160e32");fade.addColorStop(1,"#24160e00");
+    g.fillStyle=fade;g.fillRect(x-29,0,58,512);
+    for(let i=0;i<64;i++) for(const s of [-1,1]){
+      g.fillStyle=r()>.4?"#25181031":"#25181015"; g.save();
+      g.translate(x+s*10,i*8);g.rotate(s*.32);g.fillRect(-9,0,18,4);g.restore();
+    }
+  }
+  return picture(c,true);
 }
-
 // Bake static fittings into a single draw per finish. Geometry is local to a
 // disposable group. Reuse unit solids while assembling it.
 function fittings(parent, shadow, material) {
@@ -71,8 +91,8 @@ function fittings(parent, shadow, material) {
 
 export class Trailhead {
   constructor(scene, { lite = false } = {}) {
-    this.scene = scene; this.lite = lite; this.group = new THREE.Group(); scene.add(this.group); this.time = { value: 0 }; this.old = [];
-    this.wood = planks(1024, 256, 1); this.speck = grain(); this.woodMat = new THREE.MeshStandardMaterial({ map: this.wood, roughness: 0.9, envMapIntensity: 0.5 }); this.steel = new THREE.MeshStandardMaterial({ color: "#8d9296", metalness: 0.6, roughness: 0.45 });
+    this.scene = scene; this.lite = lite; this.group = new THREE.Group(); scene.add(this.group); this.time = { value: 0 };
+    this.wood = planks(1024, 256, 1); this.speck = grain(lite); this.woodMat = new THREE.MeshStandardMaterial({ map: this.wood, roughness: 0.9, envMapIntensity: 0.5 });
     // A sparse hemisphere beyond the last ridge. Depth testing hides stars
     // behind the trees and roof even when the camera is close to the board.
     const random=seeded(477), points=[];
@@ -89,7 +109,7 @@ export class Trailhead {
     if (this.land) this._clear(this.land); const G = this.land = new THREE.Group(), P = PALETTES[biome] || PALETTES.forest, r = seeded(713), C = a => new THREE.Color(a[0], a[1], a[2]); this.group.add(G); this.biome = biome;
     const dirt = C(P.cls[0]), green = C(P.cls[5]), rock = C(P.cls[1]), white = new THREE.Color(0.8, 0.83, 0.88), soak = rain ? 0.55 : 1, dry = biome === "slickrock" || biome === "desert";
     // the ground: a worn pull-off, then the country's own cover, rising a little away from the lot
-    const rings = 34, seg = 64, pos = [], col = [], uv = [], idx = [], rise = this._rise = (x, z) => { const d = Math.hypot(x, z), k = Math.max(0, Math.min(1, (d - 13) / 45)); return k * k * (3 + 2.2 * Math.sin(x * 0.07 + 1) + 2 * Math.cos(z * 0.06)); };
+    const rings = this.lite ? 16 : 34, seg = this.lite ? 48 : 64, pos = [], col = [], uv = [], idx = [], rise = this._rise = (x, z) => { const d = Math.hypot(x, z), k = Math.max(0, Math.min(1, (d - 13) / 45)); return k * k * (3 + 2.2 * Math.sin(x * 0.07 + 1) + 2 * Math.cos(z * 0.06)); };
     for (let i = 0; i <= rings; i++) for (let j = 0; j <= seg; j++) { const d = 150 * Math.pow(i / rings, 1.9), a = j / seg * Math.PI * 2, x = Math.cos(a) * d, z = Math.sin(a) * d; pos.push(x, rise(x, z), z); uv.push(x / 3.2, z / 3.2); const w = Math.max(0, Math.min(1, (d - 6 - 2.4 * Math.sin(a * 3 + 1) - 1.6 * Math.sin(a * 7)) / 5)), c = dirt.clone().lerp(dry ? dirt.clone().lerp(green, 0.35) : green, w).multiplyScalar((0.9 + 0.2 * r()) * soak); if (snow) c.lerp(white, 0.5 + 0.42 * w); col.push(c.r, c.g, c.b); }
     for (let i = 0; i < rings; i++) for (let j = 0; j < seg; j++) { const o = i * (seg + 1) + j; idx.push(o, o + 1, o + seg + 1, o + 1, o + seg + 2, o + seg + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
@@ -97,21 +117,86 @@ export class Trailhead {
     // three lines of hills, each paler than the one in front
     const tall = { alpine: 1.7, sierra: 1.45, slickrock: 0.8, desert: 0.75, prairie: 0.28, pine: 0.5, forest: 0.62 }[biome] || 0.7, far = C(P.far), cliff = C(P.cliff), mesa = dry;
     for (let k = 0; k < 3; k++) {
-      const R = 170 + k * 130, H = R * 0.16 * tall * (0.75 + k * 0.3), n = 120, q = [], qc = [], qi = [], s = k * 2.7, base = far.clone().lerp(cliff, mesa ? 0.7 : 0.25 + k * 0.15); if (snow || biome === "alpine" && k === 2) base.lerp(white, snow ? 0.6 : 0.3);
-      for (let j = 0; j <= n; j++) { const a = j / n * Math.PI * 2; let v = 0.5 + 0.26 * Math.sin(a * 3 + s) + 0.16 * Math.sin(a * 7 + s * 2) + 0.09 * Math.sin(a * 17 + s) + 0.05 * Math.sin(a * 41 + s * 3); if (mesa) v = 0.34 + 0.5 * Math.round(Math.max(0, v) * 2.4) / 2.4 + 0.02 * Math.sin(a * 60); const x = Math.cos(a) * R, z = Math.sin(a) * R; q.push(x, -4, z, x * 1.05, H * Math.max(0.06, v), z * 1.05); const lo = base.clone().multiplyScalar(0.72), hi = base.clone().multiplyScalar(1.05); qc.push(lo.r, lo.g, lo.b, hi.r, hi.g, hi.b); if (j) qi.push(j * 2 - 2, j * 2 - 1, j * 2, j * 2, j * 2 - 1, j * 2 + 1); }
+      const R=170+k*130, H=R*.21*tall*(.75+k*.3), n=this.lite?104:288, layers=this.lite?1:5;
+      const q=[], qc=[], qi=[], s=k*2.7, peak=biome==="alpine" || biome==="sierra";
+      const base=mesa ? new THREE.Color(biome==="desert"?"#ac6441":"#ad4d31") : peak ? cliff.clone() : green.clone();
+      base.lerp(far,.22+k*.24);
+      for(let j=0;j<=n;j++){
+        const a=j/n*Math.PI*2;
+        const crag=Math.sin(41*a+s)*.035+Math.sin(71*a-s)*.019+Math.cos(103*a)*.016;
+        let v=.57+.23*Math.sin(3*a+s)+.16*Math.sin(7*a+2*s)+.12*Math.sin(17*a+s);
+        if (mesa) v=.19+.22*Math.round(v*3.6)+crag*.36;
+        else if (peak) v+=.2*(1-Math.abs(Math.cos(12*a+s)))+crag;
+        else v+=crag*.36;
+        for(let l=0;l<=layers;l++) {
+          const t=l/layers, d=R*(.85+.14*t+crag*(1-t));
+          const y=H*v*t-4*(1-t);
+          q.push(Math.cos(a)*d,y,Math.sin(a)*d);
+          const stone=base.clone().multiplyScalar(.68+.34*t+(mesa?.1*Math.cos(t*18):0)+crag*2);
+          if (snow || peak && v*t>.82+crag) stone.lerp(white,snow?.48+.41*t:.8);
+          qc.push(stone.r,stone.g,stone.b);
+          const u=q.length/3-1,b=u-layers-1;
+          if(l && j) qi.push(b-1,b,u-1,u-1,b,u);
+        }
+      }
       const h = new THREE.BufferGeometry(); h.setAttribute("position", new THREE.Float32BufferAttribute(q, 3)); h.setAttribute("color", new THREE.Float32BufferAttribute(qc, 3)); h.setIndex(qi); h.computeVertexNormals(); G.add(new THREE.Mesh(h, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
     }
     // what grows here, clear of the rig, the board and the ways the camera looks from
-    const plants = headPlants(biome, this.time, this.lite), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), sets = new Map(), N = this.lite ? 60 : 130; this.old.push(plants.mat);
+    const plants = headPlants(biome, this.time, this.lite), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), sets = new Map(), N = this.lite ? 60 : 130;
     for (let i = 0; i < N; i++) {
-      let pick = r(), k = 0; while (k < plants.kinds.length - 1 && (pick -= plants.kinds[k].share) > 0) k++; const kind = plants.kinds[k], a = r() * Math.PI * 1.5 - Math.PI * 0.25, d = (kind.tall ? 11 : 7) + Math.pow(r(), 1.3) * 48, x = Math.cos(a) * d, z = Math.sin(a) * d, v = i % 2, sc = kind.scale * (0.75 + r() * 0.5); if (z < 5 && Math.abs(x) < 9) continue;
+      let pick = r(), k = 0; while (k < plants.kinds.length - 1 && (pick -= plants.kinds[k].share) > 0) k++; const kind = plants.kinds[k], a = r() * Math.PI * 1.5 - Math.PI * 0.25, d = (kind.tall ? 11 : 7) + Math.pow(r(), 1.3) * 48, x = Math.cos(a) * d, z = Math.sin(a) * d, v = i % 2, sc = kind.scale * (0.75 + r() * 0.5); if (z < 5 && Math.abs(x) < 9 || z>0 && Math.abs(x-7)<2.25 || biome==="prairie" && kind.tall && d<29) continue;
       const near = kind.close && d < 17, geo = near ? kind.close : kind.far[v]; let set = sets.get(geo); if (!set) sets.set(geo, set = []); set.push([x, rise(x, z) - 0.06, z, sc, r() * 6.28, 0.85 + r() * 0.3]);
     }
     for (const [geo, list] of sets) { const m = new THREE.InstancedMesh(geo, plants.mat, list.length), c = new THREE.Color(); list.forEach(([x, y, z, s, a, t], i) => { m.setMatrixAt(i, M.compose(new THREE.Vector3(x, y, z), Q.setFromAxisAngle(up, a), new THREE.Vector3(s, s, s))); m.setColorAt(i, snow ? c.set("#ffffff").multiplyScalar(1.25) : c.setRGB(t, t, t)); }); m.frustumCulled = false; G.add(m); }
     for (const k of plants.kinds) for (const q of [...k.far, k.close]) if (q && !sets.has(q)) q.dispose();
     // stones along the edge of the lot
     const stone = new THREE.DodecahedronGeometry(1, 0), n = 26, rocks = new THREE.InstancedMesh(stone, new THREE.MeshStandardMaterial({ color: rock, roughness: 0.95, flatShading: true, envMapIntensity: 0.4 }), n);
-    for (let i = 0; i < n; i++) { const a = 0.15 + i / n * (Math.PI - 0.3), d = 8.6 + r() * 1.6, s = 0.18 + r() * r() * 0.6; rocks.setMatrixAt(i, M.compose(new THREE.Vector3(Math.cos(a) * d, s * 0.25, Math.sin(a) * d), Q.setFromEuler(new THREE.Euler(r() * 3, r() * 6, r() * 3)), new THREE.Vector3(s * 1.3, s * 0.8, s))); } rocks.castShadow = !this.lite; G.add(rocks);
+    for (let i = 0; i < n; i++) { const a = 0.15 + i / n * (Math.PI - 0.3), d = 8.6 + r() * 1.6, s = Math.abs(Math.cos(a)*d-7)<2.2 ? 0.015 : 0.18 + r() * r() * 0.6; rocks.setMatrixAt(i, M.compose(new THREE.Vector3(Math.cos(a) * d, s * 0.25, Math.sin(a) * d), Q.setFromEuler(new THREE.Euler(r() * 3, r() * 6, r() * 3)), new THREE.Vector3(s * 1.3, s * 0.8, s))); } rocks.castShadow = !this.lite; G.add(rocks);
+        // The two wheel paths continue through an opening in the split rails.
+    // Keep all furniture behind the rig, clear of the low map camera.
+    const lot=fittings(G,false), track=z=>6.94+.46*Math.sin(z*.35);
+    for(let i=0;i<9;i++) {
+      const x=1.25+i*1.72, z=6.6+.19*Math.sin(i*1.3);
+      if(i===3 || i===4) continue;
+      lot.box("#624632",x,.52,z,.14,1.07,.14,0,.15*i,.044*Math.sin(i));
+      if(snow) lot.box("#efefed",x,1.06,z,.17,.055,.17);
+      if(i===2 || i===8) continue;
+      for(const y of [.41,.82]) lot.box(snow?"#adaaa0":"#907052",x+.86,y,z,1.83,.107,.1,0,.1*Math.sin(i),.027*Math.cos(i+y));
+    }
+    for(const s of [-1,1]) {
+      const x=track(6.6)+2.1*s;
+      lot.box("#534737",x,.53,6.6,.18,1.16,.18);
+      lot.box("#e4ba62",x,.91,6.5,.12,.18,.02);
+      // Two folded-back steel gate leaves.
+      for(const y of [.31,.64,.97]) lot.box("#716959",x+.26*s,y,7.52,.06,.055,1.96,0,.27*s);
+      lot.box("#514940",x+.52*s,.64,8.45,.055,.72,.06);
+    }
+    if (!this.lite) {
+      const gravel=new THREE.IcosahedronGeometry(1,0);
+      for(let i=0;i<340;i++) {
+        const x=r()*19-7,z=r()*15-6, size=.011+r()**3*(dry?.085:.056);
+        if (Math.abs(x-track(z))<1.18 && z>2) continue;
+        lot.put(gravel, (snow?white:rock).clone().lerp(dirt,.25).multiplyScalar(.55+r()*.8),x,.007,z,size,size*.47,size*.72,0,r()*6);
+      }
+      gravel.dispose();
+    }
+    lot.finish();
+    const lane=[], colors=[], index=[];
+    for(let i=0;i<=64;i++) {
+      const z=-5+i*.275, x=track(z);
+      for(const [dx,shade] of [[-1.65,0],[-1.13,.9],[-.96,.57],[-.62,.63],[-.52,.94],[.52,.94],[.62,.63],[.96,.57],[1.13,.9],[1.65,0]]) {
+        const u=lane.length/3, edge=shade===0;
+        lane.push(x+dx+(edge?.25*r():0),.007,z);
+        const tint=(snow?white:dirt).clone().multiplyScalar((shade+r()*.09)*soak);
+        colors.push(tint.r,tint.g,tint.b,edge?0:.87);
+        if(i && u%10) index.push(u-11,u-1,u,u-11,u,u-10);
+      }
+    }
+    const trail=new THREE.BufferGeometry();
+    trail.setAttribute("position",new THREE.Float32BufferAttribute(lane,3));
+    trail.setAttribute("color",new THREE.Float32BufferAttribute(colors,4)); trail.setIndex(index); trail.computeVertexNormals();
+    const road=new THREE.Mesh(trail,new THREE.MeshLambertMaterial({vertexColors:true,transparent:true,depthWrite:false}));
+    road.receiveShadow=true; G.add(road);
     this._weather = { rain, snow };
   }
   board(name, sub, aspect, share = 0.68) {
@@ -124,13 +209,13 @@ export class Trailhead {
     const top = foot+h+Math.min(.76,Math.max(.37,room*.92));
     const trim = fittings(K,!this.lite);
     const split = dry ? "#9e7957" : "#705037", rim = dry ? "#c3a482" : "#936644";
-    // One draw for seven separate boards. Map the original grain in strips,
+    // One draw for seven separate boards. Vary the timber stain,
     // leaving a recessed dark reveal through the joints.
     const boards = new THREE.InstancedMesh(new THREE.BoxGeometry(w+.09,h/7-.006,.09),this.woodMat,7);
     boards.castShadow=!this.lite; boards.receiveShadow=true;
     for (let i=0;i<7;i++) {
       boards.setMatrixAt(i,new THREE.Matrix4().makeTranslation(x,foot+(i+.5)*h/7,z));
-      boards.setColorAt(i,new THREE.Color(i%3===0?"#c9bdaf":"#d8ccbd"));
+      boards.setColorAt(i,new THREE.Color(dry ? (i%3===0?"#cbbfad":"#dfd4c3") : (i%3===0?"#acaca2":"#c7c9ba")));
     }
     K.add(boards);
     trim.box("#271b15",x,y,z+.05,w+.08,h,.02);
@@ -241,13 +326,13 @@ export class Trailhead {
       a.setXYZ(i,x+.18*y,Math.max(-.44,y+.13*Math.sin(x*12+z*6)),z+.23*x);
     }
     const stone=fittings(G,!this.lite);
-    stone.put(rock,"#786252",0,10,0,64,31,42,0,.38);
+    stone.put(rock,"#786252",0,10,0,49,31,38,0,.38);
     const pebble=stone.finish(), colors=pebble.geometry.attributes.color;
     for (let i=0;i<colors.count;i+=3) {
       const k=.64+r()*.78;
       for(let j=i;j<i+3;j++) colors.setXYZ(j,colors.getX(j)*k,colors.getY(j)*k,colors.getZ(j)*k);
     }
-    rock.dispose(); pebble.scale.setScalar(size); pebble.position.copy(world(1527,65));
+    rock.dispose(); pebble.scale.setScalar(size); pebble.position.copy(world(1556,51));
   }
   table(on, nose = -2) {
     if (this.desk) { this._clear(this.desk); this.desk = null; } if (!on) return null; const D = this.desk = new THREE.Group(), T = TABLE, z = nose - T.gap - T.d / 2; this.group.add(D);
@@ -279,6 +364,6 @@ export class Trailhead {
     return { x: 0, y: T.y, z };
   }
   update(t) { this.time.value = t; }
-  _clear(g) { g.removeFromParent(); g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.isLight && o.dispose) o.dispose(); for (const m of [o.material]) if (m && m !== this.woodMat && m !== this.steel) m.dispose(); }); }
-  dispose() { for (const g of [this.land, this.kiosk, this.desk, this.weights, this.stars]) if (g) this._clear(g); if (this.signs) this.signs.dispose(); for (const m of [this.wood, this.speck, this.woodMat, this.steel, ...this.old]) m.dispose(); this.group.removeFromParent(); }
+  _clear(g) { g.removeFromParent(); g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.isLight && o.dispose) o.dispose(); for (const m of [o.material]) if (m && m !== this.woodMat) m.dispose(); }); }
+  dispose() { for (const g of [this.land, this.kiosk, this.desk, this.weights, this.stars]) if (g) this._clear(g); if (this.signs) this.signs.dispose(); for (const m of [this.wood, this.speck, this.woodMat]) m.dispose(); this.group.removeFromParent(); }
 }
