@@ -4996,3 +4996,34 @@ The M1A2 Abrams, `m1-abrams`, under More. A rig with a `tracks` row in `js/rigs.
   on an older version sees no shots.
 - **Checks.** `tests/tank.mjs` (driving and the gun, no browser), `tests/tank-online.mjs` (two browsers), the `tank` scene of `tests/hud-overlap.mjs`, `tests/models.mjs`.
 - **Not done.** Trees stop it as they stop any rig. The test driver, which drives it like a car, gets through 6 of the 8 obstacles on Hell's Revenge; the two it does not are hot tubs.
+
+## Glamis, Imperial Sand Dunes (`k8`; owner, 2026-12-28: "I like the idea of having sand dunes. Pick the most famous sand dunes")
+
+The dunes south of Highway 78 at Glamis, California: 19.8 km² of close-up ground, to roam or to follow a 9.7 mile line
+from the Glamis Beach Store up the Sand Highway to Oldsmobile Hill, along the great ridge and out to the Swingset.
+
+- **How it is made**: `tools/rig-hero/glamis.py` (its header has the command), then `catalog.mjs` and `relief.mjs k8`. The
+  USGS 3DEP 1 m lidar survey (CA_SaltonSea_EarthMRI_2021_D21, public domain) is used as it is: no dune is added, moved or
+  steepened. Roads, railway, store buildings and the Sand Highway are OpenStreetMap's (ODbL). Plants stand where the
+  satellite picture is green. Hill names and spots are from riders' maps (glamisguide.app/map, the atvriders.com archive);
+  the whip flag is the dunes' own rule (BLM: every off-road vehicle carries one).
+- **What is ours**: the line past Oldsmobile Hill (nobody maps one, there is no trail in open dunes; `gentlest` finds the
+  easiest way over the surveyed ground), the big bowl, witch's eye and razorback spots (found in the survey, not official
+  names), and the looks of the store, camp, flagpole and swing set. Dunes move: this is how they lay in 2021.
+- **Roaming** (`meta.roam`): `World.roam` keeps the squares within 620 m of each rig and lets go of those past 1,100 m, so
+  memory stays level however far you go (269 squares at most in the check). `World.loadPack` hands back the load already
+  under way, and tries again 3 s after a failure. `Dunes.ready` waits for the ground before a jump; the last jump asked wins.
+- **The place** (`js/dunes.js`, `Dunes extends Town`): the map and Go to list with 19 places, four timed hill climbs
+  (Oldsmobile, Competition, Brawley, Lizard), six goals, the camp and night. `meta.free` keeps it out of race mode.
+- **Looks** (`RH_DUNES`, `PALETTES.dunes` in `js/terrain-view.js`): wind ripples in the shader. `meta.mid.fine` draws the
+  distant ground every 8 m instead of 16 where a good piece of the dunes is close-up ground (5 MB a square, 11 of 35).
+- **Driving it**: physics are unchanged. In Sand mode with the tires aired down, the buggy and both Raptors climb all four
+  hills at about 50 mph (Oldsmobile in about 21 s). At street pressure the Raptors dig in at the foot of them, and the buggy
+  only makes Oldsmobile. Flat out at 75 to 80 mph the buggy goes over on Oldsmobile and Brawley.
+- **Check**: `node tests/dunes.mjs` ("Dunes check passed."; `ONLY=places`, `climbs` or `leg` runs one part, side by side):
+  every place, the climbs with three rigs, and the whole line in five legs (no rescues, no rollovers). Also
+  `stands-on.mjs k8`, `hud-overlap.mjs dunes`, `split-places.mjs k8`.
+- **Cost**, headless at 393x852x1, Medium: 207 draw calls and 1.68 million triangles (`k7`: 347 and 1.52 million), 188 MB
+  of script memory (`k7`: 127). Low at iPad size draws in the same time as `t3`. Not tried on a real phone or iPad.
+- **To take pictures**: replace `game._camera` with nothing first. After physics is stepped in one go the chase camera is
+  left behind, under the sand, and a dune seen from below looks like a wall with a hole in the ground.
