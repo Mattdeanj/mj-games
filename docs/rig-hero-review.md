@@ -453,8 +453,8 @@ it", when this machine is busy; each passes on its own. Not tried: a real phone,
 ## 2026-12-28, 01:55 to 02:30 Denver: everything after PR 103, in one version (PRs 107, 109 to 117 and hourly runs 85 and 86)
 
 Asked for by the owner at 01:48 ("push it all to the phone copy as well as live to the website"). Heads: 106 `69c61cfc`, 107 `4ea9f485`, 108 `90c6eab5`,
-109 `76e4ed5a`, 110 `b61aeed3`, 111 `857f33ed`, 112 `58284b29`, 113 `ec6f9d9c`, 114 `c75f4fa4`, 115 `fb3aff9d`, 116 `78afc34e`, 117 `6a3b9cf7`, runs 85 and 86
-`43209bcb`. Each was fine or nearly so alone; most of what was wrong came from putting them together, so merging them again one by one brings it back.
+109 `76e4ed5a`, 110 `b61aeed3`, 111 `857f33ed`, 112 `58284b29`, 113 `ec6f9d9c`, 114 `c75f4fa4`, 115 `2a3c0c01`, 116 `78afc34e`, 117 `6a3b9cf7`, 118 `8887e188`,
+119 `d53a5af5`, runs 85 and 86 `43209bcb`. Each was fine or nearly so alone; most of what was wrong came from putting them together, so merging them again one by one brings it back.
 
 Fixed:
 - **Online, a gun's aim, a blast and a winch line used the same places in the position report** (106, 111, 115): the line has 25 and 26, the gun and
@@ -467,6 +467,7 @@ Fixed:
 - **A rally stage asked which car to take again** after Change rig (116).
 - **Roofs turned white at some headings** (older, on the website too; seen by the Antarctica thread): the reflected sun is capped for every rig.
 - **The end of the trailhead's own lane lay in the open** behind the camp when the camera stands far back, with the tank or on a square screen (107).
+- **Online, the computer's rigs in a derby aimed their guns with the winch line's numbers** (115 with 106, `js/derby-link.js`).
 - The bake script's height source, which 113, 116 and 117 each changed (`own_ground`, `tools/rig-hero/bake.py`).
 
 Runs 85 and 86: nothing to fix. Update tried as a phone, from today's website: good signal, slow list, no connection, some scripts never saved.
