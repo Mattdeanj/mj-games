@@ -74,8 +74,9 @@ async function loadProbe(id) {
   const { RGBELoader } = await import("../vendor/RGBELoader.js");
   const image = new RGBELoader().parse(await file(new URL("../models/gamrig.hdr", import.meta.url)));
   // A few solar texels in gamrig reach 57,000. Limit those before PMREM
-  // spreads them across the Ranger's hood. Each parse owns its pixels.
-  if (id === "ford-ranger-raptor" && image.type === THREE.HalfFloatType) {
+  // spreads them across a hood or a flat roof: a black Bronco's went white
+  // heading east-southeast. Each parse owns its pixels.
+  if (image.type === THREE.HalfFloatType) {
     const ceiling = THREE.DataUtils.toHalfFloat(32), pixels = image.data;
     // Positive half floats sort in the same order as their unsigned bits.
     for (let i = 0; i < pixels.length; i += 4) {
