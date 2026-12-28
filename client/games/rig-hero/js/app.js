@@ -545,7 +545,7 @@ class App {
     if (this.padUI.pads.connected) { const ph = el("div", "keys-help pad-help"); this.padUI.helpRows().forEach(([k, t]) => ph.append(el("kbd", null, k), el("span", null, t))); this._padHelp = ph; } else this._padHelp = null;
     this.openSheet(el("h2", null, "Paused"), el("p", "sub", g.world.meta.name + " · " + fmtTime(g.clock)),
       btn("Resume", "key-amber", () => g.togglePause()),
-      (() => { const r = el("div", "row"); r.append(btn("Last checkpoint", "", () => { g.togglePause(); g.reset(true); }), btn("Restart trail", "", () => { this.closeSheet(); this.drive(g.trailId); }), btn(this.seat ? "End split screen" : "Quit to trails", "", () => this.leave())); return r; })(),
+      (() => { const r = el("div", "row"); r.append(btn("Last checkpoint", "", () => { g.togglePause(); g.reset(true); }), btn("Restart trail", "", () => { this.closeSheet(); this.drive(g.trailId); }), ...(this.seat ? [btn("Swap controllers", "", () => this.seat.swap())] : []), btn(this.seat ? "End split screen" : "Quit to trails", "", () => this.leave())); return r; })(),
       ...this.settingsRows(k => { if (k === "units") g.hud.unit.textContent = this.settings.units === "km" ? "km/h" : "mph"; }), ...(this._padHelp ? [this._padHelp] : []), help);
   }
   // ---------------------------------------------------------------- online convoy: host a room or join one with its code

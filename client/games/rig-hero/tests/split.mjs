@@ -77,7 +77,7 @@ try {
   check(dist(b0.p, B.p) > 1.5 && dist(a0.p, A.p) < 0.4, "player 2's gas moves player 2's rig and not player 1's", [dist(a0.p, A.p).toFixed(2), dist(b0.p, B.p).toFixed(2)]);
   await hold(0, 0, 0); await hold(1, 7, 0); await hold(1, 6, 0.6); await page.waitForTimeout(1200); await hold(1, 6, 0);
   // (read in one go: a rig still rolls between two readings)
-  const off = await page.evaluate(() => { const g = [...document.querySelectorAll(".split iframe")].map(f => f.contentWindow.__rh.game), o = [...g[0].remotes.values()].filter(Boolean)[0]; return Math.hypot(...[0, 1, 2].map(i => o.veh.p[i] - g[1].veh.p[i])); }); check(off < 0.3, "player 1 sees player 2 where they are", off.toFixed(3) + " m off");
+  const [off, sp] = await page.evaluate(() => { const g = [...document.querySelectorAll(".split iframe")].map(f => f.contentWindow.__rh.game), o = [...g[0].remotes.values()].filter(Boolean)[0]; return [Math.hypot(...[0, 1, 2].map(i => o.veh.p[i] - g[1].veh.p[i])), g[1].veh.speed]; });      // at most a frame behind, and a frame here can be a tenth of a second check(off < 0.1 + sp * 0.12, "player 1 sees player 2 where they are, to within a frame", off.toFixed(3) + " m off at " + sp.toFixed(1) + " m/s");
   // ---- a touch is shared out by weight: nothing gained, nothing lost
   const crash = await (async () => {
     await half(2, () => { window.__rh.hooks = { input: () => ({ drive: 0, brake: 0, steer: 0, reverse: false, handbrake: false }) }; });
@@ -113,6 +113,8 @@ try {
   check(await page.evaluate(() => window.__rh.settings.units === "km" && window.__rh.settings.sound === true && JSON.parse(localStorage.getItem("rig-hero-v1")).settings.units === "km") && await half(2, () => window.__rh.game.hud.unit.textContent === "km/h" && window.__rh.sound.on === true), "units and sound changed in player 1's menu are the screen's: the main Settings and player 2's half have them");
   await setRow(1, "units", "mph"); await setRow(1, "sound", "Off"); await beat();
   check(await page.evaluate(() => window.__rh.settings.units === "mi" && window.__rh.settings.sound === false) && await half(2, () => window.__rh.game.hud.unit.textContent === "mph" && window.__rh.sound.on === false), "and back");
+  const swapKey = () => half(1, () => [...document.querySelectorAll("#sheet button")].find(b => b.textContent === "Swap controllers").click()), seatPads = () => page.evaluate(() => window.__rhSplit.seats.map(s => s.pad() && s.pad().index).join());
+  { const was = await seatPads(); await swapKey(); await beat(4); const now = await seatPads(), b = await see(2); check(was === "0,1" && now === "1,0" && (await see(1)).paused && !b.paused, "Swap controllers trades the two halves' controllers, and pauses nobody", [was, now]); await swapKey(); await beat(4); }
   await shot("5-paused"); await press(0, 1); check(!(await see(1)).paused, "and the controller resumes it");
   await page.evaluate(() => __fake.pull(1)); await beat(6);
   check((await see(2)).paused && await page.evaluate(() => { const l = document.querySelectorAll(".split-lost"); return l[0].hidden && !l[1].hidden; }), "a controller drops out: its half pauses and says so, the other drives on"); await shot("6-dropped");

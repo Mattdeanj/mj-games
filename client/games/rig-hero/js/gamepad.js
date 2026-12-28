@@ -125,14 +125,15 @@ export class Pads {
   poll(now = typeof performance !== "undefined" ? performance.now() : 0) {
     if (this.asleep) return this;      // split screen: the two halves have the controllers
     const dt = Math.max(0, Math.min(0.1, (now - (this._t || now)) / 1000)); this._t = now;
+    const list = this._list(), given = this.source && list.length === 1;      // (a half is handed its one controller: another one is a swap, not this one gone)
     let best = null;
-    for (const p of this._list()) {
+    for (const p of list) {
       if (!p || !p.connected || !p.buttons || p.buttons.length < 4) continue;
       // the one in the hand: the last to have had a button or a stick moved
       let live = false; for (const b of p.buttons) if (b && (b.pressed || b.value > 0.15)) { live = true; break; }
       if (!live) for (let i = 0; i < Math.min(4, p.axes.length); i++) if (Math.abs(p.axes[i]) > 0.3) { live = true; break; }
       if (live && p.index !== this.index) { best = p; break; }
-      if (p.index === this.index) best = best || p; else if (!best && this.index < 0) best = p;
+      if (p.index === this.index) best = best || p; else if (!best && (this.index < 0 || given)) best = p;
     }
     if (!best) { if (this.pad) { this._drop(); if (this.onchange) this.onchange("off"); } return this; }
     const fresh = !this.pad;

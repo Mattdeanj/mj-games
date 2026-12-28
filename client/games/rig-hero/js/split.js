@@ -95,6 +95,8 @@ class Seat {
     }
     if (save) own.persist();
   }
+  // The two controllers trade halves (two of one make look the same to a browser: after both drop out they can come back the wrong way round).
+  swap() { this.split.pads.swap(); this.split._changed(); for (const s of this.split.seats) if (s.app) s.app.padUI.say("Controllers swapped."); }
   // Rig picked. When both are, both halves go.
   setReady(on) { this.ready = on; if (on && this.mate.ready) { this.split.launch(); } }
   // The trail is in: wait for the other half, so neither gets a head start. Not when the other is already driving (a restart).

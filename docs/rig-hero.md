@@ -261,7 +261,8 @@ connected" when it sees two. The browser only shows a page a controller once a b
 - **Start.** Player 2 is set down a rig's length clear of player 1 (11 m ahead, or behind where the start is a line;
   beside on the drag strip and in the arena).
 - **A controller that drops out** pauses that half only, and says how to come back: a button on the same controller or on
-  another one. The other driver keeps driving. A pause is also one half's alone.
+  another one. The other driver keeps driving. Two controllers of one make look the same to a browser, so if both drop out
+  they can come back the wrong way round: Swap controllers, in either pause menu, trades them. A pause is also one half's alone.
 - **Saves.** `rig-hero-split-1` and `-2` in `localStorage` keep each half's rig, gear and controller settings. The owner's
   own save is untouched: split drives add no times, logbook entries or conquered obstacles to it.
 - **Screen**: side by side, or one above the other. **Graphics** is set apart (Medium to begin with), since the trail is
