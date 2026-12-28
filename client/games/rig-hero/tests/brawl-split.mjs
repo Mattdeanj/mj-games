@@ -1,7 +1,7 @@
 // A demolition on the spot, on a split screen (js/brawl.js): player 1 asks, player 2 is in, both are set down facing each other with
 // damage on, a Tumbler that breaks rides on as the Batpod, the Batpod breaks and its rider comes off, the last one running wins, and
 // afterwards both rigs are whole, back where they were, with the switch as it was.
-//   node client/games/rig-hero/tests/brawl-split.mjs [trail]      ("Split screen demolition check passed.")      SHOTS=dir keeps pictures
+//   node client/games/rig-hero/tests/brawl-split.mjs [trail]      ("Split screen demolition check passed.")      SHOTS=dir keeps pictures, RIG=id is what player 1 drives
 import { serve } from "./serve.mjs";
 const pw = await import(process.env.PLAYWRIGHT_MODULE || "playwright").catch(() => import("/opt/node22/lib/node_modules/playwright/index.mjs")), { chromium } = pw.default || pw;
 const [trail = "t34"] = process.argv.slice(2), shots = process.env.SHOTS || "", web = await serve(), b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
@@ -9,10 +9,10 @@ let bad = 0; const check = (ok, what, more) => { console.log((ok ? "  ok   " : "
 const page = await (await b.newContext({ viewport: { width: 1280, height: 620 }, deviceScaleFactor: shots ? 2 : 1 })).newPage(); page.on("pageerror", e => check(false, "page error: " + e.message + " " + (e.stack || "").split("\n").slice(1, 4).join(" | "))); page.on("console", m => { if (m.type() === "error" && !/404/.test(m.text())) check(false, "console: " + m.text().slice(0, 300)); });
 await page.addInitScript(q => {
   if (window.parent !== window) return;
-  localStorage.setItem("rig-hero-v1", JSON.stringify({ rig: "jeep-wrangler-jl", gear: [], gearMine: 1, split: { layout: "side", quality: q }, settings: { quality: q, sound: false, units: "mi", time: "trail", weather: "clear" } }));
+  localStorage.setItem("rig-hero-v1", JSON.stringify({ rig: q.rig, gear: [], gearMine: 1, split: { layout: "side", quality: q.q }, settings: { quality: q.q, sound: false, units: "mi", time: "trail", weather: "clear" } }));
   localStorage.setItem("rig-hero-split-2", JSON.stringify({ rig: "tumbler", gear: [], gearMine: 1, settings: { hideActs: true } }));
   const mk = index => ({ id: "Xbox Wireless Controller (STANDARD GAMEPAD)", index, connected: true, mapping: "standard", timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }), pads = window.__pads = [mk(0), mk(1), null, null]; navigator.getGamepads = () => pads;
-}, process.env.QUALITY || "low");
+}, { q: process.env.QUALITY || "low", rig: process.env.RIG || "jeep-wrangler-jl" });
 const half = async (n, fn, arg) => page.frames().find(f => f.url().includes("seat=" + n)).evaluate(fn, arg), until = async (n, fn, ms = 90000) => { for (const t = Date.now(); Date.now() - t < ms;) { if (await half(n, fn).catch(() => false)) return true; await page.waitForTimeout(100); } return false; };
 const x = re => { const k = [...document.querySelectorAll("button")].find(q => q.getClientRects().length && !q.disabled && new RegExp(re, "i").test(q.textContent.trim())); if (k) k.click(); return !!k; };
 const shot = async n => { if (shots) { await page.evaluate(() => { for (const q of S.g) q.render(); }); await page.screenshot({ path: shots + "/brawl-split-" + n + ".jpg", type: "jpeg", quality: 88 }); } };
@@ -37,7 +37,7 @@ try {
   check(set.d > 12 && set.d < 70 && set.face.every(x => x > 0.3) && set.up.every(x => x > 0.8) && set.on.every(Boolean), "apart, facing each other, on their wheels, damage on", set); await E(() => S.run(1)); await shot("count"); if (shots) { await E(() => { for (const g of S.g) { g._cam0 = g._camera; g.render(); const c = g.camera, B = g.brawl; const r = g.renderer.render.bind(g.renderer); c.position.set(B.x + 34, g.veh.p[1] + 52, B.z + 60); c.lookAt(B.x, g.veh.p[1], B.z); c.updateMatrixWorld(); r(g.scene, c); } }); await page.screenshot({ path: shots + "/brawl-split-ring.jpg", type: "jpeg", quality: 88 }); }
   check(await E(async () => { const p = S.g[0].veh.p.slice(); S.inp[0] = { drive: 1, brake: 0, steer: 0, reverse: false, handbrake: false }; await S.run(1); const held = Math.hypot(S.g[0].veh.p[0] - p[0], S.g[0].veh.p[2] - p[2]) < 1; await S.run(5, () => S.g.every(g => g.brawl.phase === "run")); S.inp[0] = S.rest(); return held && S.g.every(g => g.brawl.phase === "run"); }), "held until the lights, then off"); await shot("go");
   const ram = await E(async () => { const a = S.g[0].veh, b = S.g[1].veh; const f = a.forward([0, 0, 0]); b.place(a.p[0] + f[0] * 9, a.p[2] + f[2] * 9, a.heading() + Math.PI / 2); await S.run(0.6); a.v[0] = f[0] * 14; a.v[2] = f[2] * 14; S.inp[0] = { drive: 0, brake: 0, steer: 0, reverse: false, handbrake: false }; await S.run(1.4); S.inp[0] = S.rest(); await S.run(0.8); return [0, 1].map(h => ({ own: S.sum(S.g[h].harm.me), seen: S.sum(S.them(1 - h)), given: Math.round(S.g[h].harm.me.dmg.given), theirs: Math.round(S.them(h).dmg.given) })); });
-  check(ram.every(q => q.own.hurt && q.seen.hurt), "a ram hurts both, on both screens", ram); check(ram[0].given > 0, "and whoever did it is told how much"); await shot("ram");
+  check(ram[1].own.hurt && ram.every(q => q.own.hurt === q.seen.hurt), "a ram hurts whoever is rammed, the same on both screens", ram); check(ram[0].given > 0, "and whoever did it is told how much"); await shot("ram");
   // weapons: no flying, guns fire
   check(await E(() => { const g = S.g[1]; const no = g.brawl.arm("fly") === false, yes = g.brawl.arm("rocket") === true, wait = g.brawl.arm("rocket") === false; return no && yes && wait; }), "nothing flies, and rockets wait");
   const pod = await E(async () => { const D = S.g[1].harm.me.dmg; D.kill("Engine dead"); const bail = D.bail; await S.run(1.2); const g = S.g[1], t = S.them(0); return { bail, pod: g.pod, seen: !!t.r.pod, dead: D.dead, same: g.harm.me.dmg === D, health: Math.round(D.health), left: S.g.map(q => q.brawl.standing.length), arms: D.arms, keys: Object.keys(g.gadgets.keys), v: +g.veh.speed.toFixed(1), husks: S.g.map(q => (q.husks || []).length) }; });
