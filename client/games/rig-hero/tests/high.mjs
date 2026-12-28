@@ -31,7 +31,8 @@ const look = async (quality, q) => {
     let suns = 0, far = 0; g.scene.traverse(o => { if (o.isDirectionalLight && o.castShadow) suns++; if (o.isInstancedMesh && (o.userData.kind === 1 || o.userData.kind === 3) && o.castShadow) far++; });
     g.night.set(true); g.render(); g.render(); g.night.set(false); g.render();
     // rigs mirror the land round them, drawn again a side at a time without the rig in it, and shade the ground beneath
-    const shine = g => { if (!g.surround) return null; const S = g.surround; let paint = 0, plain = 0, probe = 0, junk = 0; g.model.root.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (m.isMeshStandardMaterial) { if (m._shine) paint++; else plain++; if (m.envMap) probe++; } });
+    // (the person at the wheel is skin and cloth: no mirror)
+    const shine = g => { if (!g.surround) return null; const S = g.surround; let paint = 0, plain = 0, probe = 0, junk = 0; g.model.root.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (m.isMeshStandardMaterial) { if (m._shine) paint++; else if (m.name !== "Driver") plain++; if (m.envMap) probe++; } });
       const px = new Uint16Array(64 * 64 * 4), sides = [0, 1, 2, 3, 4, 5].map(f => { R.readRenderTargetPixels(S.rt, 96, 96, 64, 64, px, f); let n = 0; for (let i = 0; i < px.length; i += 4) { if (px[i] || px[i + 1] || px[i + 2]) n++; for (let k = 0; k < 3; k++) if (px[i + k] & 0x8000 || (px[i + k] & 0x7c00) === 0x7c00) junk++; } return n / 4096; });
       return { paint, plain, probe, junk, dark: Math.min(...sides), hid: !g.model.root.visible || g.grass.kinds.some(k => !k.im.visible) }; };
     // the sky's picture of clouds gets finished and shown, and dust and splashes can be drawn
