@@ -11,9 +11,10 @@ function random(seed) {
   let s = seed | 0;
   return () => ((s = Math.imul(1664525, s) + 1013904223 | 0) >>> 0) / 4294967296;
 }
-function sheet(n) {
-  const c = document.createElement("canvas"); c.width = c.height = n;
-  return c.getContext("2d");
+function sheet(w, h, k = 1) {
+  const c = document.createElement("canvas"); c.width = w * k; c.height = h * k;
+  const x = c.getContext("2d"); x.scale(k, k);
+  return x;
 }
 function texture(ctx) {
   const t = new T.CanvasTexture(ctx.canvas);
@@ -37,7 +38,11 @@ function pack(tiles, n) {
       if (x + t.W + 10 > n) { y += row; x = row = 0; }
       t.X = x + 5; t.Y = y + 5; x += t.W + 10; row = Math.max(row, t.H + 10);
     }
-    if (y + row <= n) return;
+    if (y + row <= n) {      // the sheet is only as tall as its signs need
+      const tall = Math.ceil((y + row) / 64) * 64;
+      for (const t of tiles) t.nh = tall;
+      return tall;
+    }
   }
 }
 
@@ -245,7 +250,7 @@ class Cell extends T.LOD {
     const base=this.p.length/3, uv=g.attributes.uv, c=new T.Color(color);
     for(let j=0;j<uv.count;j++){
       const u=uv.getX(j),v=uv.getY(j);
-      this.uv.push((t.X+(vertical?v:u)*t.W)/t.n,1-(t.Y+(vertical?u:1-v)*t.H)/t.n);
+      this.uv.push((t.X+(vertical?v:u)*t.W)/t.n,1-(t.Y+(vertical?u:1-v)*t.H)/t.nh);
       this.col.push(c.r,c.g,c.b); this.coat.push(coating);
     }
     this.p.push(...g.attributes.position.array);
@@ -513,9 +518,9 @@ export class Signs {
       if(split)a.tiles.push(tile("rating",w-.033,h*.276,{rating,seed:seed+7}));
       if(dir)a.tiles.push(tile(k==="land"?"distance":"arrow",k==="land"?1.58:2.15,.365,{text:a.distance||"EASIER LINE",dir,seed:seed+11}));
     }
-    pack(tiles,n);
-    this.map=texture(sheet(n));this.map.colorSpace=T.SRGBColorSpace;
-    this.bump=this.low?null:texture(sheet(n));
+    const tall=pack(tiles,n);
+    this.map=texture(sheet(n,tall));this.map.colorSpace=T.SRGBColorSpace;
+    this.bump=this.low?null:texture(sheet(n,tall,.5));      // relief at half the size: a quarter of the memory, and the letters stay cut
     this.material=finish(this);
     const draw=()=>{
       for(const t of tiles)print(this.map.image.getContext("2d"),this.bump?.image.getContext("2d"),t,this);
