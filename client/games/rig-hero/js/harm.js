@@ -113,7 +113,7 @@ export class Harm {
   constructor(game, on) {
     this.g = game; this.cars = []; this.on = !!on; this.t = 0; this.fix = null; this.held = { btn: false, auto: false }; this.ready = false; const w = game.world;
     this.scrap = new Scrap(game.scene, { floor: (x, z) => w.height(x, z), out: () => -99 }, game.parts, game.settings.quality === "low" ? 10 : 22); wreckReady().then(() => { this.ready = true; });
-    if (game.net) this.link = new HarmLink(this); this._strike = game.strike = s => this.strike(s); this.sync();
+    if (game.net && game.net.pit) this.link = new HarmLink(this); this._strike = game.strike = s => this.strike(s); this.sync();
   }
   // Is anything hurt at all? (Kid controls keep the rig whole.)
   get live() { return this.on && !this.g.kid && !this.off; }
