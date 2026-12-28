@@ -954,8 +954,8 @@ Jimny, Grenadier) and adds a third on the rest. Doubling torque as well as power
 
 ## James Bond's DB5, Q Branch, and the Tumbler's weapons
 
-- The Aston Martin DB5 (`aston-db5`) is a game-only rig built by `tools/rig-hero/rigs/aston-db5.mjs`: one smooth lofted surface
-  `surf(s, u)` for the body, with glass, shut lines and the roof hatch as patches of the same surface. Its figures in
+- The Aston Martin DB5 (`aston-db5`) is a game-only rig built by `tools/rig-hero/rigs/aston-db5.mjs`, drawn from
+  panels (see "Grenadier, Unimog, dune buggy and DB5, panel by panel"). Its figures in
   `js/rigs.js` are from memory (the web search gave no sheet): 282 hp, 288 lb ft, 3,311 lb, 98 in wheelbase. Clearance
   (5 in) and the angles are estimates. It has no low range. The computer driver needs about 22 lifts back to the trail
   on Hell's Revenge in it, with four spots it cannot drive: it is a low road car, and that is left as it is.
@@ -2024,6 +2024,28 @@ of detail. ChatGPT's rigs (Wrangler, Bronco, Jimny, GX 550, G 63, Tumbler and Ba
 - In `js/rig-model.js` both use the Ranger's cap on bright sun spots in the reflections (`softSun`) and a lower paint
   reflection, because their flat bonnets went white in the sun. `snorkelX` in `js/rigs.js` stands the snorkel by the body.
 - Sizes: classic 1.26 MB and 214,000 triangles (was 0.66 MB, 126,000); new 1.30 MB and 214,000 (was 0.70 MB, 132,000).
+
+### Grenadier, Unimog, dune buggy and DB5, panel by panel (owner's ask, 2026-12-28)
+
+"Go ahead and improve the visuals of every car that Chat GPT hasn't already updated." These four were redrawn the way the
+Defenders were. Size, wheel positions and driving figures did not change. Shapes are drawn by eye.
+
+- `tools/rig-hero/parts.mjs`: `parts(c)` is everything in `panels(S)` plus what these rigs share: `lamp` and `signal`
+  (a bowl, a bulb and a domed glass), `pane` (rubber, set-back glass and inner frame), `flare` (a lip swept round a wheel
+  arch), `hinge`, `wiper`, `plate`, `shackle`. In `panels.mjs` a panel's `out` may be a function of `u, v`, for one that wraps
+  round a corner.
+- The buggy is one moulding, as the real one is, with an open V8. The DB5 is one front clip and one rear clip that wrap round the nose
+  and the tail along a line seen from above (`skin(u, w)`), with the bonnet, doors and boot lid let into them. A symmetric
+  surface drawn as two mirrored halves shows a dashed line down the middle: draw it as one sheet.
+- DB5: right-hand drive, so the driver sits on the right and the ejector seat stays on the left. The hatch is a real cut in the roof,
+  and the hole shows when it has gone. The front over-riders are the `Rams` node. The guns run back into the body, and the gun
+  tips are where they were, because `js/gadgets.js` fires from fixed points.
+- `studio()` in `detail.mjs` now draws every rig with its weight 49% back (the same two lines as in the DeLorean's pull
+  request): without that, a rebuilt rig with `rearW`, such as the buggy, sat 6 cm off its wheels.
+- `ownPanels` in `js/rig-model.js` sets how strongly each one's paint reflects.
+- Sizes, old to new: Grenadier 0.70 to 1.37 MB, 92,000 to 192,000 stored triangles; Unimog 0.43 to 1.08 MB, 68,000 to 168,000;
+  buggy 0.46 to 1.02 MB, 57,000 to 140,000; DB5 0.62 to 1.25 MB, 75,000 to 205,000. On Hell's Revenge at
+  Medium a frame with the Grenadier goes from 185 to 211 draw calls and from 0.96 to 1.18 million triangles.
 
 ### Ford Ranger Raptor and F-150 Raptor R
 
