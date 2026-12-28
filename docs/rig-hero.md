@@ -373,7 +373,7 @@ phone-grip controllers in one "standard" layout, so buttons are named by positio
 - **Steering**: a round dead centre, full lock from 88% sideways (`steerAxis`: a thumb swings in an arc, and turn assist needs the last of the lock), the speed curve `Input.read` already had, then the wheel follows the stick at a
   limited rate (slower with speed) and centres faster than it turns.
 - **Buttons** (defaults in `ACTIONS`; any can be traded for another in the Controller sheet, saved in
-  `settings.pad.map`): triggers gas and brake, lower face button handbrake, left bumper 4 Low on and
+  `settings.pad.map`): triggers gas and brake, lower face button handbrake, left bumper 4 Low on and On rigs with weapons the bumpers fire them instead (left the lighter, right the heavier), and those two move to a spare button or the rig wheel.
   off, right bumper tire pressure (owner, 2026-12-27; in manual they change gear and those two are on the rig wheel), D-pad up and down the lockers, left sway bar, right terrain mode (trail control
   is on the rig wheel, beside its pace), right face button nitrous
   or the rig's first gadget key, left face button winch (then the handbrake button hooks it 12 m ahead, or where the right stick has slid the view), upper face
