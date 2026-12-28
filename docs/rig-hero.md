@@ -4483,3 +4483,67 @@ not happen here on either.
 
 Not checked: a real iPhone or iPad. How it runs, how bright the plates look on a phone screen at night and whether the
 smallest lettering reads outdoors have only been seen in headless Chrome.
+
+## The trailhead, detailed
+
+The map still uses the hood survey and cloth grid. Its ink paths are cached by source array, and the wear is drawn
+from the same seeded paths in sheet coordinates at both scales. The bar represents 500 km along a US Albers standard
+parallel. The compass and stone sit at (73, 620) and (1556, 51) on the 1600 × 1000 sheet. The compass samples the local
+slope. Both are rebuilt by the one call to `dress` in `setRig`. They stay in the margins during a close look and the
+terrain preview. No visibility hook is needed. A needle and its fading footprint share one instance. The pennants use
+the pin height to scale the depth of their folds.
+
+The roll-top table has crossed folding legs, pivot caps, rubber shoes and webbing. The board uses seven separate timbers,
+a backing in the gaps, side fasteners, split posts, cedar shakes, drip edges and a leaflet pocket. The existing light
+sits forward and slightly inboard of the lantern to reach across the face. Stars show on dry nights. The camera crops
+the legs, outer posts, roof and surroundings differently at each aspect ratio. The writing plane, sign mounting
+contract, option layout, cameras, controls, driving and route data are unchanged.
+
+The approach passes through open gate leaves between split rails. Gravel shares the boulder instances. The ground uses
+the country palette, with tread on the two-track only. Elevation-mapped rock bands run across the desert mesas and
+mountain ridges. The relief model uses its original perimeter triangles with soil colors by country and bedding by
+height on Medium and High. The top, markers and route use their original geometry and colors.
+
+All new pictures are generated locally. The largest new canvas is 1024 × 256. No added asset downloads, dependencies,
+shadow lights or continuous redraws. Low omits loose gravel, cliff textures and fine timber details, and uses fewer
+ground rings. The planner disposes its canvases' textures on teardown and releases the old props when swapping rigs.
+
+### Measured cost
+
+Chromium 143, SwiftShader, 393 × 740 CSS pixels, DPR 1, Medium, Ford Bronco, reduced motion, Hell's Revenge.
+Compared with `b7fc485` using the same setup and `TripView.info()`. The settled map frame here had fewer calls
+than the earlier example above. A frame updating the shadow map can include more work.
+
+| View | Draw calls before → after | Triangles before → after |
+| --- | ---: | ---: |
+| Whole map | 92 → 96 | 180,921 → 182,817 |
+| Land | 113 → 117 | 248,498 → 259,307 |
+| Clear board | 31 → 35 | 25,395 → 39,768 |
+| Board in rain | 32 → 36 | 25,395 → 39,768 |
+| Board in snow | 32 → 36 | 25,407 → 39,864 |
+| Board at night | 31 → 36 | 25,395 → 39,768 |
+
+Low geometry audit across the seven countries, before culling, counting the ground, kiosk, table and both weights
+together even though they need not all show at once, found 56 to 264 fewer triangles than before. The pin changes
+add two triangles per shaft and 59 per individual finished pennant. The four JS files grew by 19,503 bytes uncompressed.
+
+Timed JS calls with performance.now(), alternating old and new in one browser, seven warm-ups and 21 measured
+calls per version. Median full drawPaper went from 3.8 to 0.9 ms, and the 225-unit close draw from 4.0 to 0.9 ms.
+One first full draw after loadPaper went from 37.0 to 14.9 ms. Preparing the paths now happens in loadPaper, during
+the existing prefetch. Median country across rotating biomes increased from 8.7 to 13.2 ms. Constructing a fresh
+Trailhead with initial slickrock country and tearing it down took 35.2 versus 26.4 ms. These are CPU measurements,
+sensitive to machine load, excluding network, GPU completion and time to the first visible frame.
+
+### Review coverage
+
+Inspected whole and close views of the Bronco, Wrangler, Humvee, Willys, dune buggy, Grave Digger and RB1,
+and clear, rain, snow and night boards at Hell's Revenge, Black Bear Pass, the Rubicon, Turkey Bay and the
+Playground. Used 393 × 852, 852 × 393, 1024 × 1366 and 1280 × 720 Chromium viewports. The visual sweep switched
+the 3D board directly under the expanded three-rival layout, so the menu heading and choices remained those
+of the original trail. It was a visual inspection, independent of the interaction tests. Some shots preceded
+final lighting, fold, terrain and performance adjustments. No physical phone, iPad or controller was tested.
+
+The initial baseline passed phone, side, iPad, recovery and gamepad. Laptop timed out settling the land and race UI
+timed out tapping Gear and mods. The modified branch passed recovery. All four trip checks hit timeouts under
+concurrent software rendering. The serial race UI run was interrupted at handoff. Repeat all seven checks serially
+on the final commits, including gamepad. No test was changed.
