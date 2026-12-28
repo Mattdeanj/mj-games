@@ -5313,7 +5313,9 @@ swept-back horns, legs with the knees in front, split hooves. Name, colour and e
   knocks it over and it gets up by itself after about a second. `tests/walker.mjs`: 26 mph flat out, 50 degrees of rock, 38 of sand, 36 of mud, 30 of ice, a 51 in ledge, a 6 ft ditch; a 13 ft wall stops it.
   It wades 8.5 ft. Standing, the wheel turns it on the spot. The test driver took it along the first 25 minutes of Hell's Revenge, Pritchett, the Rubicon, Black Bear, Holy Cross, Black Gap and Glamis and never got stuck or fell over (`tests/walker.mjs` does not run these).
 - **The model.** `node tools/rig-hero/rigs/ibex-walker.mjs` builds `models/ibex-walker.glb` (Body, Cab > GunL, GunR, and one right leg: Thigh, Shin, Hoof). `buildWalker` bends the legs so each hoof is where the
-  physics has it. `tracks.falls` lists hooves set down; `footfalls` makes the thud (`sound.step`) and dust of them.
+  physics has it, knees to the front. Where the front is rock (a steep climb) the knee swings round the outside to the back, and home again once there is room (`choose`); hooves settle on what is under
+  their toes and heel (`Legs._rest`). `tests/walker-legs.mjs` walks the real model over slopes, ledges and gullies and feels every piece for ground above it (owner: "it's legs are sticking through the rock").
+  Taking a picture somewhere far along a trail: load the ground first (`world.loadAll()`, then `view.update` until it returns 0), or the rough far ground is drawn there and swallows the legs. `tracks.falls` lists hooves set down; `footfalls` makes the thud (`sound.step`) and dust of them.
 - **Lasers** (`beams: true`; his words: light "green lasers ... pretty comparable to the cannons on the Batmobile", heavy "a heavy, thicker red laser ... comparable to like the tank's cannon"). The same keys, aim and
   counter as the tank (above), in `js/cannon.js`: `BEAMS` has the muzzles and how far the guns swing. Light: STREAM `lasers`, the Tumbler's cannons' rate, damage and magazine (150, `MAGS.cannons`), without their bursts.
   Heavy: `Cannon._beam`, there at once and flat, then the blast, damage and wait of a tank's round.
