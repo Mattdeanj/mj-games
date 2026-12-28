@@ -206,7 +206,8 @@ export async function truck(id, spec) {
       const xin = abs(v.wheels[i * 2].lx) - 0.2,
         rows = [];
       for (let k = 0; k <= 28; k++) {
-        const [s, y] = archPt(a, (k / 28) * PI),
+        const [sa, y] = archPt(a, (k / 28) * PI),
+          s = max(sa, B.s0 + 0.05), // an arch can start ahead of the body
           yy = max(y, rocker(s) - 0.06);
         rows.push([[flankX(s, max(yy, rocker(s))) - 0.014, yy, zs(s)], [xin, yy + 0.01, zs(s)], [xin, rocker(s) - 0.06, zs(mix(s, a.c, 0.25))]]);
       }
@@ -353,7 +354,7 @@ export async function truck(id, spec) {
       mid = (aF + aR) / 2;
     // the floor, narrower over the axles
     const fx = (s) => (arches.some((a) => abs(s - a.c) < a.W + 0.02) ? abs(v.wheels[0].lx) - 0.2 : B.plan(s) - 0.05);
-    const cuts = [B.s0 + 0.02, ...arches.flatMap((a) => [a.c - a.W - 0.02, a.c + a.W + 0.02]), B.s1 - 0.02];
+    const cuts = [B.s0 + 0.02, ...arches.flatMap((a) => [a.c - a.W - 0.02, a.c + a.W + 0.02]), B.s1 - 0.02].map((s) => max(s, B.s0 + 0.02)); // an arch can start ahead of the body
     for (let i = 0; i < cuts.length - 1; i++) {
       const m = (cuts[i] + cuts[i + 1]) / 2;
       const lift = i === 0 ? v.hApp + 0.03 : i === cuts.length - 2 ? v.hDep + 0.03 : 0;

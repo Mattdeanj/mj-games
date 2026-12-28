@@ -55,6 +55,7 @@ export async function loadRig(rig) {
       mat.envMap = probe;
       mat.envMapIntensity = mat.name === "Paint" ? 1.44 : 0.98;
       if (mat.name === "Paint" && rig.id.startsWith("defender-")) mat.envMapIntensity = 0.85;      // solid colours on big flat panels: more than this bleaches them
+      if (mat.name === "Paint" && classics.has(rig.id)) mat.envMapIntensity = 0.85;
       if (rig.id === "ford-ranger-raptor") {
         if (mat.name === "Paint") mat.envMapIntensity = 0.23;
         if (mat.name === "Rubber") mat.envMapIntensity = 0.69;
@@ -594,3 +595,6 @@ export function buildRig(rig, veh, gear, scene) {
 }
 const _t = [0, 0, 0],
   _x = new THREE.Vector3(1, 0, 0);
+
+// Flat panels in solid colours, like the Defenders: the same calmer paint. (PR 103 caps bright sun spots for every rig.)
+const classics = new Set(["willys-mb", "toyota-fj40", "chevy-k5", "toyota-older", "humvee"]);
