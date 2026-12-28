@@ -781,7 +781,7 @@ export class City {
     const v = game.veh;
     this.collide(v, game.rig.w * 0.55);
     if (game.convoy && game.convoy.veh && !game.convoy.remote) this.collide(game.convoy.veh, (game.convoyRig ? game.convoyRig.w : game.rig.w) * 0.55);
-    if (game.race && game.race.cars) for (const r of game.race.cars) if (r.veh !== v) this.collide(r.veh, r.rig.w * 0.55);      // race rivals: the walls and the cars are there for them too
+    if (game.race && game.race.cars && game.race._mine()) for (const r of game.race.cars) if (r.veh !== v) this.collide(r.veh, r.rig.w * 0.55);      // race rivals: the walls and the cars are there for them too
   }
 
   // Once a frame: run the traffic and the lights, and keep track of the tour.

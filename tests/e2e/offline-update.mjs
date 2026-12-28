@@ -18,13 +18,14 @@ write("game/index.html", "<title>game</title><script>navigator.serviceWorker.reg
 write("game/code.js", "code 1"); write("game/truck.webp", "picture 1"); write("game/models/truck.glb", "truck 1"); write("game/models/other.glb", "other 1");
 build();
 
-let online = true, asked = [], stale = {};
+let online = true, slow = 0, asked = [], stale = {};
 const TYPE = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json" };
 const server = http.createServer((q, r) => {
   if (!online) { r.destroy(); return; }
   const f = q.url.split("?")[0].replace(/\/$/, "/index.html"), p = path.join(site, f);
   if (f.startsWith("/api/")) { r.writeHead(200); r.end("live " + Date.now()); return; }
   if (!fs.existsSync(p)) { r.writeHead(404); r.end(); return; }
+  if (slow && f === "/offline-files.json" && !q.slept) { q.slept = true; setTimeout(() => server.emit("request", q, r), slow); return; }
   asked.push(f); r.writeHead(200, { "content-type": TYPE[path.extname(p)] || "application/octet-stream", "cache-control": "no-store" }); r.end(stale[f] ?? fs.readFileSync(p));
 }).listen(0);
 await new Promise((ok) => server.once("listening", ok));
@@ -86,6 +87,20 @@ try {
     write("offline-sw.js", made + "\n// again"); p3 = await open3(true); await p3.waitForTimeout(2500); assert.ok((await p3.evaluate(() => caches.keys())).includes("mj-offline-1")); await p3.close();
     online = false; p3 = await open3(true); assert.equal(await read(p3, "data/trail.bin"), "trail"); assert.equal(await read(p3, "models/truck.glb"), "old truck");
     online = true; console.log("ok   from the first worker, shut before anything was saved, then no connection: its saved files still open");
+  }
+  // An update does away with a script (Rig Hero's ninety became one) and the list is slow, so the page goes by its old one, and the phone
+  // never saved that script: the page can't start, and is opened again by the new list. Once with the worker from before this
+  // was thought of in charge, once with this one.
+  for (const before of [true, false]) {
+    const fourth = await browser.newContext(), S = "http://localhost:" + server.address().port + "/client/games/rig-hero/start/", part = "client/games/rig-hero/start/part" + before + ".js";
+    write("client/games/rig-hero/start/index.html", fs.readFileSync(path.join(site, "game/index.html"), "utf8") + '<script type="module" src="main.js"></script>'); write("client/games/rig-hero/start/main.js", 'import "./part' + before + '.js"; window.started = "old";'); write(part, "export {};"); build();
+    if (before) write("offline-sw.js", fs.readFileSync(path.join(site, "offline-sw.js"), "utf8").replace("request.destination === 'script'", "false").replace("if (!stuck && !first) return;", "return;"));
+    let p4 = await fourth.newPage(); await p4.goto(S); await p4.evaluate(async () => { while (!navigator.serviceWorker.controller) await new Promise((ok) => setTimeout(ok, 50)); }); await p4.reload(); await p4.waitForTimeout(1500);
+    assert.equal(await p4.evaluate(async (n) => { const c = await caches.open("mj-files"); let k = 0; for (const r of await c.keys()) if (r.url.includes(n)) { await c.delete(r); k++; } return k; }, part), 1); await p4.close();
+    write("client/games/rig-hero/start/main.js", 'window.started = "new";'); fs.rmSync(path.join(site, part)); build(); slow = 3000;
+    p4 = await fourth.newPage(); let loads = 0; p4.on("load", () => loads++); await p4.goto(S); await p4.waitForFunction(() => window.started === "new", null, { timeout: 15000 }); await p4.waitForTimeout(4000);
+    assert.equal(await p4.evaluate(() => window.started), "new"); assert.ok(loads <= 3, "opened " + loads + " times"); slow = 0; await fourth.close();
+    console.log("ok   a script the update did away with, never saved, on a slow signal" + (before ? ", from the worker before" : "") + ": opened again by the new list");
   }
   console.log("Offline update check passed.");
 } finally { await browser.close(); server.closeAllConnections(); server.close(); fs.rmSync(site, { recursive: true, force: true }); }

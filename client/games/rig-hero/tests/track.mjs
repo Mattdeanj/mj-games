@@ -62,6 +62,12 @@ export function swing(id, surf, mph, o = {}) {
   for (let i = 0; i < 120; i++) { v.step(1 / 60, IN(0, 0, 1)); const d = v.heading() - hp; acc += Math.atan2(Math.sin(d), Math.cos(d)); hp = v.heading(); most = Math.max(most, Math.abs(beta(v))); if (i === 59) h1 = Math.abs(acc) * 57.3; }
   return { h1, most, up: v.upY };
 }
+// A slalom, the wheel from stop to stop every 1.3 s: seconds with a wheel off the ground, and the cornering it kept up (g)
+export function slalom(id, mph, o = {}) {
+  const v = rig(id, ASPHALT, mph, o), V = mph * MPH; let up = 0, g = 0, st = 0, hp = v.heading();
+  for (let i = 0; i < 480; i++) { const want = Math.floor(i / 80) % 2 ? -1 : 1; st += Math.max(-0.083, Math.min(0.083, want - st)); v.step(1 / 60, IN(v.fwdSpeed < V ? 0.7 : 0, 0, st)); if (v.wheels.some(w => !w.contact)) up += 1 / 60; const d = v.heading() - hp; hp = v.heading(); g += Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) * 60 * v.speed / 9.81 / 480; }
+  return { up, g };
+}
 const f = (x, n = 2) => x.toFixed(n);
 if (process.argv[1].endsWith("track.mjs")) {
   const only = process.argv[2];
@@ -74,7 +80,14 @@ if (process.argv[1].endsWith("track.mjs")) {
     check(R["porsche-gt3-rs60"].g > 1 && R["porsche-gt3-rs60"].g < 1.4 && R["porsche-gt3-rs120"].g > R["porsche-gt3-rs60"].g + 0.05, "a GT3 RS corners past 1 g, and harder at 120 mph than at 60 (downforce)");
     check(R["red-bull-rb1160"].g > 3 && R["red-bull-rb1160"].g > R["red-bull-rb190"].g * 1.4, "the Formula 1 car corners past 3 g at 160 mph, far more than at 90");
     check(Object.values(R).every(c => c.up > 0.9 && c.beta < 6), "none of them tips or spins in a steady bend with the aids on");
-    for (const su of ["suspension-crawl", "", "suspension-fast"]) { const c = corner("jeep-wrangler-jl", ASPHALT, 60, { gear: su ? [su] : [] }); console.log(`     wrangler ${su || "all-round"}: ${f(c.g)} g, tail ${f(c.beta, 1)} deg`); }
+    for (const su of ["susp-crawl", "", "susp-fast"]) { const c = corner("jeep-wrangler-jl", ASPHALT, 60, { gear: su ? [su] : [] }); console.log(`     wrangler ${su || "all-round"}: ${f(c.g)} g, tail ${f(c.beta, 1)} deg`); }
+  });
+  // stickier tires than its own put a tall rig on two wheels, and rollover control then took the grip away: it ran wide where its own tires held
+  sec("sticky", () => {
+    let up = 0, less = 0;
+    for (const id of ["jeep-wrangler-jl", "ford-bronco", "ford-f150-raptor-r"]) for (const mph of [45, 55]) { const a = slalom(id, mph), b = slalom(id, mph, { gear: ["tread-slick"] }); up += b.up; if (b.g < a.g) less++;
+      console.log(`     ${id.padEnd(18)} ${mph} mph slalom on slicks: ${f(b.g)} g (own tires ${f(a.g)}), a wheel up ${f(b.up, 1)} s of 8`); }
+    check(up < 18.5, `tall rigs on slicks keep their wheels down through a slalom: ${f(up, 1)} s with one up in 48 (22 before)`); check(!less, "and corner harder than on their own tires");
   });
   sec("stop", () => {
     for (const [id, mph] of [["willys-mb", 50], ["toyota-fj40", 60], ["jeep-wrangler-jl", 60], ["mercedes-g-class", 60], ["grave-digger", 60], ["aston-db5", 60], ["toyota-supra-mk4", 60], ["porsche-gt3-rs", 60], ["porsche-gt3-rs", 150], ["audi-quattro-s1", 60], ["red-bull-rb1", 60], ["red-bull-rb1", 180]]) {

@@ -53,13 +53,14 @@ export class RoadMap {
     const g = this.game, w = g.world, [X0, Z0, X1, Z1] = this.box, S = Math.min(1, 2400 / Math.max(X1 - X0, Z1 - Z0));
     const c = this.base = document.createElement("canvas"); c.width = Math.round((X1 - X0) * S); c.height = Math.round((Z1 - Z0) * S);
     const x = c.getContext("2d"), PX = v => (v - X0) * S, PZ = v => (v - Z0) * S, mc = w.meta.color, im = g.view && g.view.colorImg;
-    x.fillStyle = "#56624a"; x.fillRect(0, 0, c.width, c.height);
+    x.fillStyle = w.meta.biome === "polar" ? "#e9eef3" : "#56624a"; x.fillRect(0, 0, c.width, c.height);
     if (mc && im) {
       const t = document.createElement("canvas"); t.width = im.w; t.height = im.h; t.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(im.data.buffer, im.data.byteOffset, im.w * im.h * 4), im.w, im.h), 0, 0);
       x.imageSmoothingQuality = "high"; x.drawImage(t, PX(mc.x0), PZ(mc.z0), mc.w * mc.res * S, mc.h * mc.res * S);
     }
     const P = w.meta.paved || {};
     x.fillStyle = "#3f8fa8"; for (const l of P.lakes || []) { const p = l.p || l; if (!p.length) continue; x.beginPath(); for (let i = 0; i < p.length; i++) i ? x.lineTo(PX(p[i][0]), PZ(p[i][1])) : x.moveTo(PX(p[i][0]), PZ(p[i][1])); x.closePath(); x.fill(); }
+    for (const p of w.meta.jungle ? w.meta.jungle.river : []) { x.fillStyle = "#6f6148"; x.beginPath(); p.forEach((q, i) => i ? x.lineTo(PX(q[0]), PZ(q[1])) : x.moveTo(PX(q[0]), PZ(q[1]))); x.closePath(); x.fill(); }
     x.lineCap = "round"; x.lineJoin = "round";
     const road = () => { x.beginPath(); for (let i = 0; i < w.px.length; i += 2) i ? x.lineTo(PX(w.px[i]), PZ(w.pz[i])) : x.moveTo(PX(w.px[i]), PZ(w.pz[i])); };
     road(); x.strokeStyle = "rgba(20,20,22,.9)"; x.lineWidth = Math.max(5, 16 * S); x.stroke();
@@ -76,15 +77,20 @@ export class RoadMap {
     const x = c.getContext("2d"); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, r.width, r.height);
     const PX = q => q * k + this.ox, PZ = q => q * k + this.oz, o = {};
     x.imageSmoothingEnabled = true; x.drawImage(this.base, PX(X0), PZ(Z0), (X1 - X0) * k, (Z1 - Z0) * k);
+    // over snow the road is drawn again as wide on the screen as it needs to be to be seen
+    if (w.meta.biome === "polar") for (const [wide, col] of [[5, "rgba(24,28,34,.85)"], [2.4, "#ffb02e"]]) { x.beginPath(); for (let i = 0; i < w.px.length; i += 4) i ? x.lineTo(PX(w.px[i]), PZ(w.pz[i])) : x.moveTo(PX(w.px[i]), PZ(w.pz[i])); x.lineCap = x.lineJoin = "round"; x.lineWidth = wide; x.strokeStyle = col; x.stroke(); }
     // the named stretches: a dot where each begins, named where the names have room (all of them once zoomed in)
     x.font = "600 11px system-ui, sans-serif"; x.textBaseline = "middle"; x.lineJoin = "round"; const used = []; this.dots = [];
-    const spots = [...(w.sections || []).map(q => ({ name: q.name, s: q.s0 })), { name: "Finish", s: w.finishS - 14, end: true }];
+    const named = w.sections || (w.meta.places ? [...w.meta.places, ...w.obstacles.map(q => ({ name: q.name, s0: Math.max(0, q.s0 - 10) }))].sort((a, b) => a.s0 - b.s0) : w.meta.places || []);      // (a trail: its places and its obstacles)
+    const spots = [...named.map(q => ({ name: q.name, s: q.s0 })), { name: "Finish", s: w.finishS - 14, end: true }];
+    const near = w.meta.places ? spots.map(q => { w.pathAt(q.s, o); return [PX(o.x), PZ(o.z), q]; }) : [];
     for (const q of spots) {
       w.pathAt(q.s, o); const a = PX(o.x), b = PZ(o.z); this.dots.push([a, b, q]);
       x.fillStyle = "#1b1408"; x.beginPath(); x.arc(a, b, 4.5, 0, 7); x.fill(); x.fillStyle = q.end ? "#fff" : "#ffb02e"; x.beginPath(); x.arc(a, b, 3, 0, 7); x.fill();
-      const tw = x.measureText(q.name).width, free = lx => lx > 2 && lx + tw < r.width - 2 && !used.some(u => lx < u[0] + u[2] + 3 && lx + tw + 3 > u[0] && Math.abs(u[1] - b) < 13);
-      const lx = free(a + 7) ? a + 7 : free(a - 7 - tw) ? a - 7 - tw : null; if (lx === null) continue; used.push([lx, b, tw]);
-      x.lineWidth = 3; x.strokeStyle = "rgba(20,20,22,.85)"; x.strokeText(q.name, lx, b); x.fillStyle = "#fff"; x.fillText(q.name, lx, b);
+      const tw = x.measureText(q.name).width, free = (lx, y) => lx > 2 && lx + tw < r.width - 2 && !used.some(u => lx < u[0] + u[2] + 3 && lx + tw + 3 > u[0] && Math.abs(u[1] - y) < 13) && !near.some(d => d[2] !== q && d[0] > lx - 5 && d[0] < lx + tw + 5 && Math.abs(d[1] - y) < 9);
+      // beside the dot; where spots stand close together (the places of a trail), above or below it too
+      const at = [[a + 7, b], [a - 7 - tw, b], ...(near.length ? [[a - tw / 2, b - 13], [a - tw / 2, b + 13], [a - 6, b - 13], [a - 6, b + 13]] : [])].find(l => free(...l)); if (!at) continue; const [lx, y] = at; used.push([lx, y, tw]);
+      x.lineWidth = 3; x.strokeStyle = "rgba(20,20,22,.85)"; x.strokeText(q.name, lx, y); x.fillStyle = "#fff"; x.fillText(q.name, lx, y);
     }
     // other rigs, then yours: an arrow the way it points
     const cv = g.convoy; if (cv && cv.veh) { x.fillStyle = "#4aa3ff"; x.strokeStyle = "#fff"; x.lineWidth = 2; x.beginPath(); x.arc(PX(cv.veh.p[0]), PZ(cv.veh.p[2]), 5, 0, 7); x.stroke(); x.fill(); }
@@ -112,6 +118,7 @@ export class RoadMap {
     if (g.convoy && g.convoy.strap) g.convoy.unstrap();
     if (s > g.s + 30) g.skipped = true;                              // jumping forward is a skip: the run is not a time
     g._spawn(s, false, 0);
+    if (!w.sections) g.mapped();
     if (w.sections) { let n = 0; while (n < w.sections.length && w.sections[n].s0 - 5 <= g.s) n++; g.secNext = n; }
     if (g.view) for (let i = 0; i < 12; i++) if (!g.view.update(g.veh.p[0], g.veh.p[2], 6)) break;
     g.camYaw = g.veh.heading(); g._camera(0.1, true); if (g.hud.sync) g.hud.sync();

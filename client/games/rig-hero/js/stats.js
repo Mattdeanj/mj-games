@@ -32,6 +32,7 @@ function* climb(rig, gear, connected) {
 }
 const ramps = new Map(), keyOf = (rig, ids) => rig.id + "|" + [...ids].sort().join(",");
 function rti(rig, gear, connected) {
+  if (rig.tracks) return undefined;      // no wheels to cross up
   const key = keyOf(rig, gear) + "|" + connected; if (ramps.has(key)) return ramps.get(key);
   const c = climb(rig, gear, connected); let q; do q = c.next(); while (!q.done); ramps.set(key, q.value); return q.value;
 }
@@ -52,8 +53,8 @@ export function rigStats(rig, gearIds) {
     hp, lbft: Math.round(v.eng && (v.eng.swap || v.eng.mod) ? v.eng.lbft * (hp / v.eng.hp) : rig.lbft * boost), lb, p2w: Math.round(hp / (lb / 2000)),
     gc: Math.round(v.clr / 0.0254 * 10) / 10,
     app: angle(rig.fo, v.hApp, v.r), brk: angle(rig.wb / 2, v.hBelly, v.r, true), dep: angle(rig.ro, v.hDep, v.r),
-    tire, travel: Math.round(v.travel * 39.37 * 10) / 10, rti: rti(rig, gear, !kit.sway), rtiOn: rti(rig, gear, true),      // a sway bar that cannot be freed stays connected for the ramp
-    float: Math.round(100 / (v.mass * 9.81 / 4 / (v.r * v.r) * (0.4445 * 0.4445 / 5980))),
+    tire: rig.tracks ? undefined : tire, travel: Math.round(v.travel * 39.37 * 10) / 10, rti: rti(rig, gear, !kit.sway), rtiOn: rti(rig, gear, true),      // a sway bar that cannot be freed stays connected for the ramp
+    float: rig.tracks ? 190 : Math.round(100 / (v.mass * 9.81 / 4 / (v.r * v.r) * (0.4445 * 0.4445 / 5980))),
     wb: Math.round(rig.wb * 39.37), axles: rig.ax
   };
   // the angles a maker publishes are the truth for a stock rig; the worked-out ones only add what the gear changes
@@ -70,7 +71,7 @@ export async function statsAhead(rig, gearIds, breath) {
   if (cache.has(keyOf(rig, gearIds))) return true;
   const gear = new Set(gearIds), v = new Vehicle(rig, gear, rampWorld);
   if (gearIds.length && !(v.clr === rig.clr && v.r === rig.tire * 0.0127) && !await statsAhead(rig, [], breath)) return false;      // (its angles are read off the bare rig's)
-  for (const on of new Set([!v.kit.sway, true])) {
+  if (!rig.tracks) for (const on of new Set([!v.kit.sway, true])) {
     const key = keyOf(rig, gear) + "|" + on, c = climb(rig, gear, on);
     while (!ramps.has(key)) { if (!await breath()) return false; const q = c.next(); if (q.done) ramps.set(key, q.value); }
   }
@@ -94,7 +95,7 @@ function stockCost(k) {
 }
 export function crawlIndex(s, gear) {
   let sum = 0, wsum = 0;
-  for (const [k, , lo, hi, , , w] of STAT_ROWS) { if (!w) continue; sum += w * Math.max(0, Math.min(1.15, (s[k] - lo) / (hi - lo))); wsum += w; }
+  for (const [k, , lo, hi, , , w] of STAT_ROWS) { if (!w || s[k] === undefined) continue; sum += w * Math.max(0, Math.min(1.15, (s[k] - lo) / (hi - lo))); wsum += w; }
   let extra = 0; for (const id of gear) extra += EXTRA[id] || 0;
   return Math.round(sum / wsum * 900 + extra);
 }

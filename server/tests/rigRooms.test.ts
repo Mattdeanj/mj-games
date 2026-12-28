@@ -136,6 +136,18 @@ test('a room can be hosted on a track, and a driver can take the seat again with
   assert.equal(again.trail, 'k3'); assert.equal(again.drivers.length, 1);
 });
 
+test('a room can be hosted in the Playground, and opened there again after it was lost; made-up places are refused', () => {
+  const join = setup();
+  const a = fakeSocket('a'), b = fakeSocket('b');
+  join(a); join(b);
+  const made = a.call('create', { trail: 'p1', rig: 'jeep-wrangler-jl', name: 'Ann' });
+  assert.equal(made.trail, 'p1');
+  assert.equal(b.call('join', { code: made.code, rig: 'ford-bronco', name: 'Bo' }).trail, 'p1');
+  for (const trail of ['p', 'p1234', 'pp1', 'P1', '../p1', 'p1/', 'q1']) assert.match(a.call('create', { trail, rig: 'jeep-wrangler-jl' }).error, /Pick a trail/, trail);
+  const c = fakeSocket('c'); join(c);
+  assert.equal(c.call('join', { code: 'WXYZ', revive: true, trail: 'p1', rig: 'ford-bronco' }).trail, 'p1');
+});
+
 test('a room whose host only dropped off is still there for a friend, and for the host coming back', () => {
   const join = setup();
   const a = fakeSocket('a'); join(a);
@@ -207,4 +219,76 @@ test('codes cannot be guessed by trying them all: an address that keeps getting 
   assert.match(c.call('join', { code, revive: true, trail: 't5', rig: 'ford-bronco' }).error, /Too many/, 'a new connection from there is no way round it');
   assert.equal(d.call('join', { code, rig: 'ford-bronco' }).ok, true, 'a friend elsewhere is not held up');
   clock += 10000; assert.equal(b.call('join', { code, rig: 'ford-bronco' }).ok, true, 'and it passes');
+});
+
+test('the host moves everyone to the next trail, and nobody else can', () => {
+  const join = setup(), a = fakeSocket('a'), b = fakeSocket('b'), c = fakeSocket('c'); join(a); join(b); join(c);
+  const made = a.call('create', { trail: 't34', rig: 'ford-bronco' }); assert.equal(made.host, made.you); assert.equal(made.leg, 0);
+  const jb = b.call('join', { code: made.code, rig: 'ford-bronco' }); assert.equal(jb.host, made.you); assert.equal(jb.key, undefined, 'the key is the host\'s alone');
+  b.call('voice', { on: true });
+  clock += 1000; assert.match(b.call('trail', { trail: 't5' }).error, /host/); assert.equal(a.got('rig:trail').length, 0);
+  assert.equal(c.call('trail', { trail: 't5' }).error, 'You are not in a room.');
+  assert.equal(a.call('trail', { trail: 'q1' }).error, 'Pick a trail first.');
+  assert.deepEqual(a.call('trail', { trail: 't5' }), { ok: true, trail: 't5', leg: 1 });
+  assert.deepEqual(b.got('rig:trail'), [[{ trail: 't5', leg: 1 }]]); assert.equal(b.got('rig:left').length, 0, 'everyone keeps their seat');
+  assert.equal(c.call('join', { code: made.code, peek: true }).trail, 't5', 'a friend who comes now gets the new trail');
+  assert.deepEqual(a.call('voice', { on: true }).others.map((o: any) => o.id), [jb.you], 'voice chat is still on');
+});
+
+test('the host goes to the longest there when they leave, and comes back to whoever opened the room', () => {
+  const join = setup(), a = fakeSocket('a'), b = fakeSocket('b'), c = fakeSocket('c'); [a, b, c].forEach((s) => join(s));
+  const made = a.call('create', { trail: 't34', rig: 'x' }), jb = b.call('join', { code: made.code, rig: 'x' }), jc = c.call('join', { code: made.code, rig: 'x' });
+  a.fire('disconnect');
+  assert.deepEqual(b.got('rig:host'), [[{ id: jb.you }]]); assert.deepEqual(c.got('rig:host'), [[{ id: jb.you }]]);
+  clock += 1000; assert.equal(b.call('trail', { trail: 't5' }).ok, true);
+  const a2 = fakeSocket('a2'); join(a2); const back = a2.call('join', { code: made.code, rig: 'x', revive: true, trail: 't34', leg: 0, key: made.key });
+  assert.equal(back.host, back.you); assert.equal(back.trail, 't5', 'and hears where the others have gone'); assert.equal(back.leg, 1);
+  assert.deepEqual(c.got('rig:host').pop(), [{ id: back.you }]);
+  const j2 = c.call('join', { code: made.code, rig: 'y', revive: true, trail: 't5', key: 'ffffffffffffffff' }); assert.equal(j2.host, back.you, 'a wrong key takes nothing'); assert.notEqual(j2.you, jc.you);
+});
+
+test('changing rig keeps the room and the host, also when alone in it', () => {
+  const join = setup(), a = fakeSocket('a'), b = fakeSocket('b'), c = fakeSocket('c'); [a, b, c].forEach((s) => join(s));
+  const made = a.call('create', { trail: 't34', rig: 'x' }), again = a.call('join', { code: made.code, rig: 'y', revive: true, trail: 't34' });
+  assert.equal(again.host, again.you); assert.equal(rigRoomCountForTests(), 1);
+  const jb = b.call('join', { code: made.code, rig: 'x' }); assert.equal(jb.ok, true, 'a friend still finds it'); assert.equal(a.got('rig:joined').length, 1);
+  clock += 1000; a.call('event', { kind: 'horn' }); assert.equal(b.got('rig:event').length, 1);
+  const third = a.call('join', { code: made.code, rig: 'z', revive: true, trail: 't34' }); assert.equal(third.host, third.you); assert.deepEqual(b.got('rig:host').pop(), [{ id: third.you }]);
+});
+
+test('a room opened again by a friend first still goes back to its host', () => {
+  const join = setup(), a = fakeSocket('a'), b = fakeSocket('b'); join(a); join(b);
+  const jb = b.call('join', { code: 'ABCD', rig: 'x', revive: true, trail: 't5', leg: 3 }); assert.equal(jb.host, jb.you); assert.equal(jb.leg, 3);
+  const ja = a.call('join', { code: 'ABCD', rig: 'x', revive: true, trail: 't5', leg: 3, key: '0123456789abcdef' }); assert.equal(ja.host, ja.you);
+});
+
+test('a race call, its answers and a regroup are passed on', () => {
+  const join = setup(), a = fakeSocket('a'), b = fakeSocket('b'); join(a); join(b);
+  const { code, you } = a.call('create', { trail: 't5', rig: 'x' }); b.call('join', { code, rig: 'x' });
+  for (const [kind, n] of [['call', [1, 400]], ['ready', [1]], ['race', [400, 30, 1, 2]], ['regroup', [0, 2, 118.5]]] as const) { clock += 200; assert.equal(a.call('event', { kind, n }).ok, true); assert.deepEqual(b.got('rig:event').pop(), [{ from: you, kind, n }]); }
+});
+
+test('a driver can time their connection, in a room or not', () => {
+  const join = setup(), a = fakeSocket('a'); join(a);
+  let n = 0; a.fire('rig:ping', () => { n++; }); assert.equal(n, 1);
+  a.fire('rig:ping', 'not a function'); a.fire('rig:ping'); assert.equal(n, 1);
+});
+
+test('the derby: what happens in the pit reaches the others in the room only, and bad or rushed messages are refused', () => {
+  const join = setup();
+  const a = fakeSocket('a'), b = fakeSocket('b'), c = fakeSocket('c');
+  join(a); join(b); join(c);
+  const { code, you } = a.call('create', { trail: 'k99', rig: 'tumbler' });
+  b.call('join', { code, rig: 'ford-bronco' });
+  c.call('create', { trail: 'k99', rig: 'ford-bronco' });
+  assert.ok(a.call('pit', { a: [] }).ok, 'an empty one only asks whether this server knows the derby');
+  assert.equal(b.got('rig:pit').length, 0);
+  a.call('pit', { a: [1, 2, 3.5] });
+  assert.deepEqual(b.got('rig:pit'), [[you, [1, 2, 3.5]]]);
+  assert.equal(a.got('rig:pit').length, 0); assert.equal(c.got('rig:pit').length, 0);
+  for (const bad of [[1, 'x'], [1, Infinity], new Array(401).fill(1), { length: 3 }, null]) a.call('pit', { a: bad });
+  assert.equal(b.got('rig:pit').length, 1);
+  for (let i = 0; i < 500; i++) a.call('pit', { a: [1] });      // all in the same instant
+  const flood = b.got('rig:pit').length; assert.ok(flood > 10 && flood < 100, 'a flood is cut: ' + flood);
+  clock += 2000; a.call('pit', { a: [2] }); assert.equal(b.got('rig:pit').length, flood + 1);
 });

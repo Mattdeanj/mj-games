@@ -48,7 +48,8 @@ for (const [name, w, h] of [["phone upright", 393, 852], ["phone on its side", 8
   await press(1, gas.x - 10, gas.y); await press(2, gas.x + 10, gas.y + 10); await lift(1); const kept = (await T()).gas; await lift(2); ok(kept > 0 && (await T()).gas === 0, name + ": two fingers on the gas: it holds till the last one lifts");
 
   // --- a finger the browser loses track of
-  await press(1, gas.x, gas.y); down.clear(); await cdp.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] }); ok((await T()).gas === 0, name + ": a cancelled touch lets the gas go");
+  await press(1, gas.x, gas.y); down.clear(); await cdp.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] }); await page.waitForTimeout(80);      // (the browser says it is sent before the page has heard of it)
+  ok((await T()).gas === 0, name + ": a cancelled touch lets the gas go");
   // a made-up finger that never lifts (no pointerup, no capture): the pedal still works, and it is cleaned up
   await page.evaluate(() => document.querySelector(".pedal.gas").dispatchEvent(new PointerEvent("pointerdown", { pointerId: 77, pointerType: "touch", bubbles: true, cancelable: true, clientX: 0, clientY: 0, isPrimary: true })));
   const ghost = (await T()).gas; await press(1, brk.x, brk.y); await lift(1); t = await T(); ok(ghost >= 0 && t.gas === 0 && t.brake === 0, name + ": a finger never reported as lifted: with no finger on the screen nothing is held");

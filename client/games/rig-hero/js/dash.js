@@ -113,11 +113,11 @@ export function buildDash(game) {
   // Only what the rig has goes on the plate, and the columns are sized for what is there (a hero key is 0.68 of a unit)
   const nHero = heroes.children.length, parts = [], cols = [];
   if (kit.ranges.length > 1) { parts.push(tc); cols.push(".82fr"); }
-  parts.push(tp); cols.push("1fr");
+  if (!game.rig.tracks) { parts.push(tp); cols.push("1fr"); }      // (a tank has no tires to let down)
   if (nHero) { heroes.style.gridTemplateColumns = "repeat(" + nHero + ", 1fr)"; parts.push(heroes); cols.push((nHero * 0.675).toFixed(2) + "fr"); }
   if (kit.crawl) { parts.push(cw); cols.push(".86fr"); }
   if (kit.modes) parts.push(terr);
-  el.append(...parts);
+  el.append(...parts); el.classList.toggle("bare", !parts.length);
   if (kit.stock) {
     el.classList.add("stock"); el.classList.toggle("no-terr", !kit.modes);
     el.style.gridTemplateColumns = cols.join(" ") + " 26px"; el.style.setProperty("--dash-cols", cols.length);
