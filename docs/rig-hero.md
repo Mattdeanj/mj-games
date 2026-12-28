@@ -4328,11 +4328,15 @@ line alone, with 2 rollovers. Nothing changed there.
 Three things from one set of contact notes. The physics writes on each body point and axle housing how hard, how fast and how far
 it touched (`rubF`, `rubV`, `rubS`, `rubD`), plus `veh.bumped`, and never reads them back, so no obstacle grade can move. `Rubs` in
 `js/rub.js` reads and clears them once a tick and feeds the sound, the marks and the score.
-- **Sounds (`js/metal-sound.js`), always on.** Steel is made by ringing a set of damped tones with random grains, baked once into short loops
-  and hits: skid plate, frame or axle, and body panel. Speed and force drive the loop's rate and level; hits get louder and sharper with speed.
-  Nobody has listened to them yet; `tests/metal-sound.mjs [out.wav]` checks levels and saves a recording.
+- **Sounds (`js/metal-sound.js`), always on.** Real recordings in `sounds/` (credits and licences in `sounds/CREDITS.md`, and in the credits under Settings).
+  The owner picked them from numbered takes: scrape 2 and 3, skid plate 1 and 3, hit 2 and 3. Each touch gets one of the pair and the next touch the other; hits go by how
+  hard the blow is. Speed and force drive pitch, level and brightness. They go straight to the master volume beside the engine, never through it.
+  He turned down two things: the first version, synthesized ("more like someone sucking out of a straw": a steady hum, nothing above 2.5 kHz, none of the cracks real scrapes have), and
+  scratches 1 to 3. Until he picks a new scratch a light touch plays a scrape quietly.
+  `tools/rig-hero/contact-sounds.py` cuts every take from the source recordings (kept in the project files, `rig-hero/contact-sounds/sources`). To add one, copy it into `sounds/` and
+  list it in `LOOPS` and `TAKES`. `tests/metal-sound.mjs [out.wav]` checks levels and records them without an engine.
 - **Marks (`js/rock-marks.js`), always on.** One mesh of 2,600 strips, the oldest reused: pale crushed stone with steel or paint in it, faded
-  at the ends, and a bruise where something hit. Not on water or loose rocks, and not from friends' or the convoy's rigs. `tests/rock-marks-shot.mjs`.
+  at the ends, and a bruise where something hit. Not on water or loose rocks. The convoy rig leaves them too; friends' rigs do not. `tests/rock-marks-shot.mjs`.
 - **Trail score (`js/trail-score.js`), a switch in Settings, off by default.** Each named obstacle starts at 10. All numbers are in `COST` and the
   constants beside it: scratch 1, scrape 2, long scrape 3, hard hit 3, big hit 4, rollover 5, winch, boards, strap or a lift back to the
   trail 2 each, retry 1 (touches start over). A skid plate or sliders halve what the belly and sills cost. Tires never count. Skipped is 0, getting

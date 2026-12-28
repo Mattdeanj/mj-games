@@ -26,7 +26,7 @@ export class TrailScore {
   // boards: some are laid out; pulled: another rig has it on a strap.
   watch(dt, i, near, veh, boards, pulled) {
     if (i !== this.i) { this.i = i; this.fresh(); }
-    if (!this.in) { if (!near) return; this.in = true; }
+    if (!this.in) { if (!near) { this.lifts = 0; this.past = false; return; } this.in = true; }      // a lift on the way there is not the obstacle's
     if ((this.idle += dt) > AGAIN) this.now = null;
     this.ticks++; if (veh.wheels.some(w => w.contact)) this.ground++;
     if (veh.upY < 0.2) this.rolled = true; if (veh.rearLock || veh.frontLock) this.locked = true;

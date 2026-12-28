@@ -20,6 +20,7 @@ ok("rolling over takes 5", run([], { ...lock, upY: -0.5 }).r.score === 5);
 ok("the winch takes 2, also on a rig that came with one, and keeps nothing added", (r => r.score === 8 && r.bonus === 1)(run([], { ...lock, winch: {} }, { mods: 0 }).r));
 ok("boards take 2, a pull on the strap 2", run([], lock, { boards: true }).r.score === 8 && run([], lock, { pulled: true }).r.score === 8);
 ok("a retry takes 1 and the touches start over", (() => { const { c } = run([["roof", 3, 3]], lock); c.again(0); c.watch(1 / 60, 0, true, rig(lock), false, false); return c.close(0, ob, rig(lock), 2, false).score === 9 && c.scores[0] === 9; })());
+ok("a lift on the way to the obstacle is not charged to it", (() => { const c = new TrailScore(3), v = rig(lock); c.watch(1 / 60, 0, false, v); c.lifts = 3; c.past = true; for (let i = 0; i < 20; i++) c.watch(1 / 60, 0, i > 2, v); const r = c.close(0, ob, v, 2, false); return r && r.score === 10; })());
 ok("getting through is worth at least 1", run(Array(9).fill(["roof", 4, 4]), { ...lock, upY: -1 }).r.score === 1);
 ok("the easier line earns 5 at most and no bonus", (r => r.score === 5 && r.bonus === 0)(run([], {}, { round: true, mods: 0 }).r));
 ok("flown over is not scored", run([], { wheels: [{ contact: false }] }).r === null);

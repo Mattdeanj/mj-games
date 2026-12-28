@@ -10,7 +10,7 @@ export class Rubs {
   constructor(marks, paint, score) { this.marks = marks; this.paint = paint; this.score = score; this.now = { plate: 0, frame: 0, panel: 0, speed: 0, hard: 0, hits: [] }; }
   // Read and clear what the physics wrote down since the last frame.
   step(veh, w) {
-    const S = this.now, W = veh.mass * 9.81; S.plate = S.frame = S.panel = S.speed = S.hard = 0;
+    const S = this.now, W = veh.mass * 9.81; S.plate = S.frame = S.panel = S.speed = S.hard = 0; S.hits.length = 0;      // with the sound off, or for the convoy rig, nobody else empties it
     for (const pt of veh.points) this._read(pt, veh, w, W);
     for (const ax of veh.axle) if (ax) this._read(ax, veh, w, W);
     if (veh.bumped) { if (veh.bumped > 0.25 && this.score) this.score.touch("body", veh.bumped, 0); veh.bumped = 0; }      // a tree, a rail, a wall, another rig

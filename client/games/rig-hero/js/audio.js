@@ -59,7 +59,7 @@ export class Sound {
       this.prevW = [0, 0, 0, 0]; this.wetT = [0, 0, 0, 0]; this.pingT = c.currentTime; this.prevC = [0, 0, 0, 0]; this.knockT = 0; this.crunch = 0;
       n.start();
       this.buf = buf; this.ev = ev; this.voice = new EngineVoice(c, this.master, buf, eng); this.engId = eng.id;
-      this.metal = new MetalSound(c, this.master);      // the body on the rock
+      this.metal = new MetalSound(c, this.master);      // the body on the rock, beside the engine, never through it
     } catch (e) { this.ctx = null; }
   }
   // Phones only let sound start from a touch: call this from every tap until the context is running.
