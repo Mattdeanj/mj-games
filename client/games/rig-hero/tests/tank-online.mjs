@@ -10,7 +10,7 @@ const repo = path.resolve(ROOT, "../../.."), require = createRequire(path.join(r
 process.env.TS_NODE_TRANSPILE_ONLY = "1"; process.env.TS_NODE_PROJECT = path.join(repo, "tsconfig.json"); require("ts-node/register");
 const { attachRigRooms } = require(path.join(repo, "server/rigRooms.ts")), { Server } = require("socket.io");
 const pw = await import(process.env.PLAYWRIGHT_MODULE || "playwright").catch(() => import("/opt/node22/lib/node_modules/playwright/index.mjs"));
-const { chromium } = pw.default || pw, [trail = "t34", shot = ""] = process.argv.slice(2);
+const { chromium } = pw.default || pw, [trail = "t34", shot = ""] = process.argv.slice(2), ARMED = process.env.RIG || "m1-abrams";      // RIG=ibex-walker: the same with the walker and its lasers
 const web = await serve(), hs = http.createServer(), io = new Server(hs); attachRigRooms(io.of("/rig")); await new Promise(r => hs.listen(0, "127.0.0.1", r)); const server = "http://127.0.0.1:" + hs.address().port;
 const b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] }), errs = [], fails = [];
 const check = (ok, what, detail) => { console.log((ok ? "  ok   " : "  FAIL ") + what + (detail ? "  (" + detail + ")" : "")); if (!ok) fails.push(what); };
@@ -24,10 +24,10 @@ async function driver(name, rig, query) {
   return page;
 }
 try {
-  const A = await driver("Ann", "m1-abrams", "?trail=" + trail + "&host=1"), code = await A.evaluate(() => window.__rh.net.code), B = await driver("Bo", "jeep-wrangler-jl", "?room=" + code.toLowerCase());
+  const A = await driver("Ann", ARMED, "?trail=" + trail + "&host=1"), code = await A.evaluate(() => window.__rh.net.code), B = await driver("Bo", "jeep-wrangler-jl", "?room=" + code.toLowerCase());
   const seen = () => { const o = [...window.__rh.game.remotes.values()].filter(Boolean)[0]; return !!(o && o.seen); };
   check(await wait(A, seen) && await wait(B, seen), "they see each other");
-  check(await B.evaluate(() => { const o = [...window.__rh.game.remotes.values()].filter(Boolean)[0]; return o.rig.id === "m1-abrams" && !!o.veh.gun && !!o.model.turret; }), "the friend sees a tank with a gun");
+  check(await B.evaluate(id => { const o = [...window.__rh.game.remotes.values()].filter(Boolean)[0]; return o.rig.id === id && !!o.veh.gun && !!o.model.turret; }, ARMED), "the friend sees a tank with a gun");
   // the friend stands 20 to 40 m off to the tank's right front or left front, where nothing is in the way; the tank aims at them
   const at = await A.evaluate(() => { const g = window.__rh.game, v = g.veh, w = g.world; let best = null;
     for (let a = 0.5; a < 1.6; a += 0.1) for (const k of [1, -1]) for (let d = 20; d < 40; d += 4) { const h = v.heading() + a * k, x = v.p[0] + Math.sin(h) * d, z = v.p[2] - Math.cos(h) * d, y0 = v.p[1] + 1, y1 = w.height(x, z) + 0.9; let room = Math.abs(Math.atan((y1 - y0) / d)) < 0.15 ? 9 : -9; const n = [0, 0, 0]; w.normal(x, z, n); if (n[1] < 0.95) room = -9;
