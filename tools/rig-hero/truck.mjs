@@ -458,9 +458,9 @@ export async function truck(id, spec) {
     partNodes.push(n); // joined to Body after the shading is baked, so a part that hides inside the body is not baked dark
     return n;
   };
-  drawBody();
+  if (spec.skin !== false) drawBody();      // skin: false: the rig file draws its own panels and glass (panels.mjs)
   wells();
-  if (cab) drawCab();
+  if (cab && spec.skin !== false) drawCab();
   spec.draw(ctx);
   const body = S.flush(bodyNode || S.node("Body"));
   // the checks the game's own test makes, said here so a rig file is fixed before the file is written
