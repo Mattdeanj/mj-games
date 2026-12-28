@@ -1794,6 +1794,7 @@ Not wanted: a rig readiness line, quick picks. The plain list stays one tap away
 - **On any hood.** `frontOf` reads the rig's shape from above off its own triangles, `hoodOf` finds the flattest place wide
   enough that is not the roof, and `_lay` lets the cloth down over it. The RB1, the Tumbler and the Batpod have no such place
   and get a folding table. A new rig needs nothing.
+- **The cards** under the map run west to east, then the circuits, cities and other places, west to east too.
 - **Pins** closer than a fingertip gather into one with a count; a tap on it looks closer, where they lean apart and show names.
 - **The land** is one file a trail, `art/land/<id>.bin` (1 to 44 KB, 0.85 MB for all 34): heights, colours made from the
   trail's satellite picture, the route and the places along it. A new trail, a re-baked one or one whose obstacles change needs
