@@ -4,7 +4,7 @@ import { Vehicle } from "../js/physics.js";
 import { World } from "../js/world.js";
 import { RIG } from "../js/rigs.js";
 import { touch } from "../js/contact.js";
-import { ROCK, SAND, DIRT, MUD, SNOW, ASPHALT } from "../js/surfaces.js";
+import { ROCK, SAND, DIRT, MUD, SNOW, ASPHALT, ICE, PACKED } from "../js/surfaces.js";
 let bad = 0;
 const check = (name, ok, detail) => { console.log((ok ? "ok   " : "FAIL ") + name + "  (" + detail + ")"); if (!ok) bad++; };
 const P = World.prototype, MPH = 2.23694;
@@ -27,7 +27,7 @@ const flat = s => world(() => 0, s);
   run(v, 12, I({ brake: 1 }), () => v.fwdSpeed > 0.05); check("it stops from top speed", z - v.p[2] < 45, (z - v.p[2]).toFixed(1) + " m"); }
 { const v = tank(flat(DIRT)); let a = 0, h = v.heading(); const x0 = v.p[0], z0 = v.p[2]; const t = run(v, 40, I({ steer: 1 }), () => { const n = v.heading(); let d = n - h; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; a += d; h = n; return a < 2 * Math.PI; });
   check("it turns on the spot, to the right", t < 16 && Math.hypot(v.p[0] - x0, v.p[2] - z0) < 1, "all the way round in " + t.toFixed(1) + " s, " + Math.hypot(v.p[0] - x0, v.p[2] - z0).toFixed(2) + " m from where it stood"); }
-for (const [name, s] of [["sand", SAND], ["mud", MUD], ["snow", SNOW]]) { const v = tank(flat(s)); run(v, 12, I({ drive: 0.18 })); const slow = v.fwdSpeed; run(v, 15, I({ drive: 1 })); check("it does not bog in " + name, slow > 1.5 && v.fwdSpeed * MPH > 20, (slow * MPH).toFixed(1) + " mph on a touch of the pedal, " + (v.fwdSpeed * MPH).toFixed(1) + " flat out"); }
+for (const [name, s] of [["sand", SAND], ["mud", MUD], ["snow", SNOW], ["packed snow", PACKED], ["ice", ICE]]) { const v = tank(flat(s)); run(v, 12, I({ drive: 0.18 })); const slow = v.fwdSpeed; run(v, 15, I({ drive: 1 })); check("it does not bog in " + name, slow > 1.5 && v.fwdSpeed * MPH > 20, (slow * MPH).toFixed(1) + " mph on a touch of the pedal, " + (v.fwdSpeed * MPH).toFixed(1) + " flat out"); }
 { const g = 0.6, v = tank(world((x, z) => z < -6 ? (-6 - z) * g : 0, DIRT)); run(v, 25, I({ drive: 1 })); check("it climbs a 60% grade", -v.p[2] > 30 && v.fwdSpeed * MPH > 3, (-v.p[2]).toFixed(0) + " m, " + (v.fwdSpeed * MPH).toFixed(1) + " mph"); const z = v.p[2]; run(v, 8, HOLD); run(v, 5, HOLD); const z1 = v.p[2]; run(v, 5, HOLD); check("and holds there on its brakes", Math.abs(v.p[2] - z1) < 0.02, ((v.p[2] - z1) * 100).toFixed(1) + " cm in 5 s"); }
 { const v = tank(world((x, z) => z < -8 && z > -10.7 ? -3 : 0, DIRT)); run(v, 14, I({ drive: 0.3 })); check("it drives over a 9 ft ditch", -v.p[2] > 18 && v.p[1] > 0.9, (-v.p[2]).toFixed(0) + " m"); }
 { const v = tank(world((x, z) => 1.0 * Math.max(0, Math.min(1, (-8 - z) / 0.25)), DIRT)); let most = 0; run(v, 16, I({ drive: 0.45 }), () => { most = Math.max(most, v.pitch); }); check("it climbs a 40 in step", -v.p[2] > 14 && v.p[1] > 1.9 && v.upY > 0.98, (-v.p[2]).toFixed(1) + " m, nose up " + (most * 57.3).toFixed(0) + " deg"); }

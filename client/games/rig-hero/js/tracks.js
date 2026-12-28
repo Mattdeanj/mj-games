@@ -13,11 +13,11 @@
 //  - 63 tonnes on that much track press on the ground less than a car's tyres do: it does not sink or bog easily.
 // `veh.wheels` stays four entries long, one for each quarter of the rollers, because the dust, the marks, the sound, the coach
 // and the gauges all read it. They are readings only: nothing here takes anything from them.
-import { SURFACES, DIRT, ROCK, SAND, MUD, SNOW, GRASS, GRAVEL, BED, ASPHALT } from "./surfaces.js";
+import { SURFACES, DIRT, ROCK, SAND, MUD, SNOW, GRASS, GRAVEL, BED, ASPHALT, ICE, PACKED } from "./surfaces.js";
 
 const G = 9.81, B = [0, 1, 0], one = x => x < 0 ? 0 : x > 1 ? 1 : x, lim = (x, a) => x < -a ? -a : x > a ? a : x;
 // Grip of steel links with rubber pads, by ground. They bite into earth, sand and snow better than a tyre, and hold bare rock and road less well.
-const GRIP = []; GRIP[DIRT] = 0.86; GRIP[ROCK] = 0.82; GRIP[SAND] = 0.68; GRIP[MUD] = 0.56; GRIP[SNOW] = 0.52; GRIP[GRASS] = 0.78; GRIP[GRAVEL] = 0.74; GRIP[BED] = 0.66; GRIP[ASPHALT] = 0.8;
+const GRIP = []; GRIP[DIRT] = 0.86; GRIP[ROCK] = 0.82; GRIP[SAND] = 0.68; GRIP[MUD] = 0.56; GRIP[SNOW] = 0.52; GRIP[GRASS] = 0.78; GRIP[GRAVEL] = 0.74; GRIP[BED] = 0.66; GRIP[ASPHALT] = 0.8; GRIP[ICE] = 0.3; GRIP[PACKED] = 0.54;
 const DRAG = [0.032, 0.45];        // rolling resistance: the track's own, and the share of what the ground costs a tyre
 const SHEAR = 0.03, WIND = 0.4;    // how far a link moves before its grip is all used (m), and how much track runs under a roller before a new link has it (m)
 const SCUFF = 7;                   // how hard a link drags for each m/s it slides, times its load over g
