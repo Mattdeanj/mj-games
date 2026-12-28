@@ -468,7 +468,7 @@ export function buildRig(rig, veh, gear, scene) {
     const m = new THREE.Mesh(
       new THREE.CylinderGeometry(0.03, 0.03, 1, 6),
       new THREE.MeshStandardMaterial({
-        color: has("coilovers") ? "#c9372c" : rig.id === "ford-bronco" ? "#446e90" : "#c8a53a",
+        color: has("coilovers") ? "#c9372c" : rig.id === "ford-bronco" ? "#446e90" : rig.id === "delorean" ? "#26282b" : "#c8a53a",
         roughness: 0.5,
         metalness: 0.4,
       }),
