@@ -54,6 +54,7 @@ export async function loadRig(rig) {
       const mat = mesh.material;
       mat.envMap = probe;
       mat.envMapIntensity = mat.name === "Paint" ? 1.44 : 0.98;
+      if (mat.name === "Paint" && rig.id.startsWith("defender-")) mat.envMapIntensity = 0.85;      // solid colours on big flat panels: more than this bleaches them
       if (rig.id === "ford-ranger-raptor") {
         if (mat.name === "Paint") mat.envMapIntensity = 0.23;
         if (mat.name === "Rubber") mat.envMapIntensity = 0.69;
@@ -68,13 +69,14 @@ export async function loadRig(rig) {
   return scene;
 }
 
+const softSun = new Set(["ford-ranger-raptor", "defender-classic", "defender-new"]);
 // Per-vehicle reflection probe. The game's sky remains the fallback.
 async function loadProbe(id) {
   const { RGBELoader } = await import("../vendor/RGBELoader.js");
   const image = new RGBELoader().parse(await file(new URL("../models/gamrig.hdr", import.meta.url)));
   // A few solar texels in gamrig reach 57,000. Limit those before PMREM
-  // spreads them across the Ranger's hood. Each parse owns its pixels.
-  if (id === "ford-ranger-raptor" && image.type === THREE.HalfFloatType) {
+  // spreads them across a flat hood and turns it white. Each parse owns its pixels.
+  if (softSun.has(id) && image.type === THREE.HalfFloatType) {
     const ceiling = THREE.DataUtils.toHalfFloat(32), pixels = image.data;
     // Positive half floats sort in the same order as their unsigned bits.
     for (let i = 0; i < pixels.length; i += 4) {
