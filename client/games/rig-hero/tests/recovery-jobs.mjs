@@ -33,7 +33,7 @@ const hold = page => page.evaluate(() => {
   await shot(page, "home");
   await page.getByRole("button", { name: /Recovery jobs/ }).click(); await page.waitForSelector(".trip-card"); await shot(page, "pick");
   ok(await page.evaluate(() => __rh.mode === "jobs" && !/Race circuits|Drag strip/.test(document.getElementById("menu").textContent)), "the tile opens the trail map in jobs mode, trails only");
-  await page.getByRole("button", { name: "Back" }).click();
+  await page.getByRole("button", { name: "Back", exact: true }).click();
   ok(await page.evaluate(() => __rh.mode === ""), "going home puts the plain mode back"); await page.context().close();
 }
 // ---- the pulls, on a trail with ordinary ground
