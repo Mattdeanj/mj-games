@@ -657,6 +657,13 @@ frame rate or memory measurements were taken.
 - Rope: 100 ft on the winch (real ones: WARN VR EVO 10-S 90 ft, Smittybilt X2O Gen3 98.5 ft), plus a 50 ft extension, 150 ft in all (owner, 2026-12-28). The extension (`winch.ext`, drawn orange) goes on by itself only past 100 ft, or past 50 ft with the line doubled ("only if we go past the 100 or if we double up on line"); doubled reaches 75 ft. Constants are in `js/aim.js`; recovery jobs use the same. Check: `node client/games/rig-hero/tests/winch-aim.mjs [folder]` (about 30 s).
 - Check: `node tests/convoy.mjs`. How it drives now: "A convoy rig that keeps up" below.
 
+- Winch another rig (`js/tie.js`; owner, 2026-12-28): with Winch pressed, tap the convoy rig, the other half of a split screen or a friend's rig (a controller hooks one straight ahead, or in the middle of the view). Whoever is on the brake stays: hold yours and they come to you, let it off while they hold theirs and you go to them. The convoy rig's driver goes by your brake. The pull starts with Pull in or your throttle. The line comes off when it is all the way in, on a reset by either, or 8 m past its length.
+  - The other rig feels the line in its `strap2` slot. For the convoy rig one tension is worked out at your end. Between two drivers each works out its own end, capped at what the winch can pull (`max`); the line's length goes in the position reports (numbers 25 and 26).
+  - Online it travels as a `strap` event with four numbers (length, 0, the winching rig's end, the other rig's end) and comes off as `unstrap` with `n: [1]`, so the room server did not change. One friend's line at a time; the Strap key ("Line off") lets go of it.
+  - With their feet off, the rig being pulled is out of gear while the line is taut (`led` in `physics.js`), or its engine braking would drag the winching rig instead.
+  - A line between two rigs eases as either end comes in. The older lines (to the ground, the strap, recovery jobs) have that term the other way round for your own end and pull harder as you come in; left alone, because trails and jobs are graded with it.
+  - Not drawn for a third driver looking on (nor is the strap). Checks: `tests/winch-convoy.mjs`, `tests/split-modes.mjs winch`, `tests/online.mjs`.
+
 ## Recovery jobs (`js/recovery-jobs.js`; owner, 2026-12-24: "recovery jobs sounds like fun. Let's have that be a game mode")
 
 - The "Recovery jobs" tile on the home screen opens the trail list in jobs mode (`app.mode`, link `?mode=jobs`; `&seed=7` fixes the

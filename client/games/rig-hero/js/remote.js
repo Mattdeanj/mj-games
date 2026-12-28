@@ -8,6 +8,8 @@ import { buildRig } from "./rig-model.js";
 import { touch } from "./contact.js";
 import { LinkMeter } from "./link.js";
 import { STRAP_REACH } from "./convoy.js";
+import { lineTo, tether, closing, gapOf, winchPull, SNAP } from "./tie.js";
+import { WINCH_REACH } from "./aim.js";
 
 export const SEND_HZ = 15;
 const DELAY = 0.13, COAST = 0.35, LOST = 4;
@@ -16,7 +18,8 @@ const TC = ["2H", "4H", "4L"];
 // What one report holds, as plain numbers (the server passes on nothing else):
 // 0 time, 1-3 position, 4-7 orientation, 8-10 velocity, 11 steer, 12-15 spring travel, 16-19 wheel turn,
 // 20 flags, 21 distance along the trail, 22 wheel slip (four digits), 23 which trail (the letter's code and the number), so
-// that a driver still on the last trail, or already on the next, is not drawn on this one; 24 the sender's round trip to the server (ms)
+// that a driver still on the last trail, or already on the next, is not drawn on this one; 24 the sender's round trip to the server (ms);
+// and with their winch line on another driver (tie.js): 25 its length, 26 2 when it is doubled, else 1
 export const trailNo = id => id ? id.charCodeAt(0) * 1000 + (+id.slice(1) || 0) : 0;
 const r3 = x => Math.round(x * 1000) / 1000, r4 = x => Math.round(x * 10000) / 10000;
 export function pack(veh, s, inp, t, ms = 0) {
@@ -24,7 +27,7 @@ export function pack(veh, s, inp, t, ms = 0) {
   const flags = Math.max(0, TC.indexOf(veh.tc)) | (veh.rearLock ? 4 : 0) | (veh.frontLock ? 8 : 0) | (veh.sway ? 16 : 0) | (inp && (inp.brake > 0.05 || inp.handbrake) ? 32 : 0) | (inp && inp.reverse ? 64 : 0);
   let slip = 0; for (let i = 0; i < 4; i++) slip = slip * 10 + Math.min(9, Math.round((W[i].slip || 0) * 9));
   return [r3(t), r3(p[0]), r3(p[1]), r3(p[2]), r4(q[0]), r4(q[1]), r4(q[2]), r4(q[3]), r3(v[0]), r3(v[1]), r3(v[2]), r3(veh.steer),
-    r3(W[0].c), r3(W[1].c), r3(W[2].c), r3(W[3].c), r3(W[0].roll % 6283.185), r3(W[1].roll % 6283.185), r3(W[2].roll % 6283.185), r3(W[3].roll % 6283.185), flags, Math.round(s * 10) / 10, slip, trailNo(veh.world.meta.id), ms || 0];
+    r3(W[0].c), r3(W[1].c), r3(W[2].c), r3(W[3].c), r3(W[0].roll % 6283.185), r3(W[1].roll % 6283.185), r3(W[2].roll % 6283.185), r3(W[3].roll % 6283.185), flags, Math.round(s * 10) / 10, slip, trailNo(veh.world.meta.id), ms || 0, ...(veh.winch && veh.winch.to ? [r3(veh.winch.len), veh.winch.double ? 2 : 1] : [])];
 }
 
 // The driver's name on a small plate that floats over their rig. The plate is as wide as the name needs.
@@ -62,12 +65,14 @@ export class RemoteRig {
     // wheel turn is sent wrapped: unwrap it against the last report so the wheels never spin backwards between two
     if (last) for (let k = 16; k < 20; k++) { let d = a[k] - (last[k] % 6283.185); if (d > 3141.59) d -= 6283.185; else if (d < -3141.59) d += 6283.185; a[k] = last[k] + d; }
     b.push(a); if (b.length > 24) b.shift();
+    // their winch line, if it is on this rig: how long it is now. Once it has been in their reports and is gone, it is off
+    if (this.tie) { const T = this.tie; if (a[25] > 0) { T.told = true; T.len = Math.min(WINCH_REACH + 2, a[25]); T.double = a[26] === 2; } else if (T.told) this.untie(false); }
     const lead = a[0] - now; this.lead = this.lead == null ? lead : Math.max(lead, this.lead - 0.0005);  // the freshest report sets the clock; drift is eased out
     this.quiet = 0;
     if (!this.seen) { this.seen = true; this._pose(a, a, 0, 0); this.i = this.w.pass(this.w.nearestOnPath(this.veh.p[0], this.veh.p[2]), a[21]); this.model.root.visible = true; this.tag.visible = true; }
   }
   // They are on another trail (the room is moving, and one of us is still loading): out of sight until they are here.
-  lose() { if (!this.seen) return; this.seen = false; this.over = 0; this.buf.length = 0; this.lead = null; this.model.root.visible = this.tag.visible = false; if (this.strap) this.unstrap(false); if (this.g.convoy === this) this.g.convoy = null; this.g.hud.sync(); }
+  lose() { if (!this.seen) return; this.seen = false; this.over = 0; this.buf.length = 0; this.lead = null; this.model.root.visible = this.tag.visible = false; if (this.strap) this.unstrap(false); this.unwinch(false); this.untie(false); if (this.g.convoy === this) this.g.convoy = null; this.g.hud.sync(); }
   // Voice chat: this driver is talking, or has stopped.
   talk(on) { if (on === !!this.talking) return; this.talking = on; this._plate(); }
   // How good their connection is (0 to 3), on the plate. The other half of a split screen has none.
@@ -132,6 +137,36 @@ export class RemoteRig {
     return 0;
   }
   unstrap(tell) { const was = this.strap; this.strap = false; this.pulling = false; if (this.g.veh) this.g.veh.strap = null; if (was && tell) this.g.net.event("unstrap", { to: this.id }); }
+  // Our winch line run to their rig (tie.js). Returns a line for the HUD if it cannot be done. They are told which ends it
+  // is on, and hold the other end themselves: tieOn.
+  winchOn() {
+    const me = this.g.veh, L = lineTo(this.g, this.veh); if (typeof L === "string") return L;
+    if (this.strap) this.unstrap(true); this.untie(true);
+    L.to = this.id; me.winch = this.line = L; this.g.net.event("strap", { to: this.id, n: [r3(L.len), 0, L.end, L.far] });
+    return "";
+  }
+  unwinch(tell) { const L = this.line; if (!L) return; this.line = null; if (this.g.veh && this.g.veh.winch === L) this.g.veh.winch = null; if (tell) this.g.net.event("unstrap", { to: this.id, n: [1] }); }
+  // Their winch line on our rig. n: its length, 0, the end of theirs it leaves and the end of ours it is on.
+  tieOn(n) {
+    const me = this.g.veh, end = n[3] < 0 ? -1 : 1; this.unwinch(false); if (this.strap) this.unstrap(false);
+    this.tie = { end: n[2] < 0 ? -1 : 1, len: Math.max(1.5, Math.min(WINCH_REACH + 2, n[0])), double: false, told: false, n: 0, st: null };
+    me.strap2 = this.tie.st = tether(this.veh.hook(this.tie.end, this._a), this.tie.len, end, winchPull(this.veh.mass, false));
+  }
+  untie(tell) { const T = this.tie; if (!T) return; this.tie = null; if (this.g.veh && this.g.veh.strap2 === T.st) this.g.veh.strap2 = null; if (tell) this.g.net.event("unstrap", { to: this.id, n: [1] }); }
+  _lines() {
+    const v = this.veh, me = this.g.veh, L = this.line, T = this.tie; let note = null;
+    if (L) {
+      if (me.winch !== L) this.unwinch(true);
+      else { const a = me.hook(L.end, this._a), b = v.hook(L.far, this._b); L.ax = b[0]; L.ay = b[1]; L.az = b[2]; L.vr = closing(v, a, b);
+        if (gapOf(a, b) > L.len + SNAP || this.quiet > LOST) { this.unwinch(true); note = "The winch line came off."; } }
+    }
+    if (T) {
+      const st = T.st; if (me.strap2 !== st || !T.told && ++T.n > 240) this.untie(true);      // (never in their reports: they let go before we had it)
+      else { const a = me.hook(st.end, this._a), b = v.hook(T.end, this._b); st.ax = b[0]; st.ay = b[1]; st.az = b[2]; st.vr = closing(v, a, b); st.len = T.len; st.max = winchPull(v.mass, T.double);
+        if (gapOf(a, b) > T.len + SNAP || this.quiet > LOST) { this.untie(true); note = this.name + "'s winch line came off."; } }
+    }
+    return note;
+  }
   // Each physics step of our own rig: the strap's far end follows them, and two rigs that touch push ours aside.
   step() {
     const v = this.veh, me = this.g.veh; let note = null; if (!this.seen) return null;
@@ -140,6 +175,7 @@ export class RemoteRig {
       me.strap.ax = b[0]; me.strap.ay = b[1]; me.strap.az = b[2];
       if (Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) > me.strap.len + 5 || this.quiet > LOST) { this.unstrap(true); note = "The strap came off."; }
     }
+    if (this.line || this.tie) note = this._lines() || note;
     // Split screen: the other rig is in this same browser, so a touch is worked out once, by the first half, on both rigs.
     // (Each doing its own half of it, one after the other, the second would find the hit already taken out of the first.)
     const n = this.g.net, real = n && this.near ? n.peerVeh() : null; if (real && !n.first) return note;
@@ -149,7 +185,7 @@ export class RemoteRig {
   }
   sync() { if (this.seen) this.model.sync(this.inp); }
   dispose() {
-    if (this.strap) this.unstrap(false);
+    if (this.strap) this.unstrap(false); this.unwinch(false); this.untie(false);
     this.g.scene.remove(this.tag); for (const t of this._plates ? this._plates.values() : [this.tag.material.map]) t.dispose(); this.tag.material.dispose();
     this.model.dispose && this.model.dispose();
   }

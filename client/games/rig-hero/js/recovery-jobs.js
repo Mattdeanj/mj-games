@@ -18,6 +18,7 @@ import { SURFACES, SAND, MUD, SNOW, ROCK } from "./surfaces.js";
 import { touch } from "./contact.js";
 import { STRAP_REACH } from "./convoy.js";
 import { WINCH_REACH, needsExtension } from "./aim.js";
+import { towed } from "./tie.js";
 import { Spotter } from "./scenery.js";
 import { Grime } from "./grime.js";
 
@@ -113,10 +114,7 @@ class Stranded {
     const v = this.veh, s1 = v.strap, s2 = v.strap2, st = s1 && s2 ? (s2.tension > s1.tension ? s2 : s1) : s1 || s2;
     if (!st) return IDLE;
     if (this.free) return { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: false };
-    const fwd = st.end > 0;                          // pulled by the nose: forwards; by the tail: backwards
-    let err = Math.atan2(st.ax - v.p[0], -(st.az - v.p[2])) - v.heading() - (fwd ? 0 : Math.PI); while (err > Math.PI) err -= 2 * Math.PI; while (err < -Math.PI) err += 2 * Math.PI;
-    const help = st.tension > 500 ? 0.18 : 0;
-    return { drive: fwd ? help : -help, brake: 0, steer: Math.max(-1, Math.min(1, err * 1.6 * (fwd ? 1 : -1))), reverse: !fwd, handbrake: false };
+    return towed(v, st);
   }
   // One line, one tension: it is worked out at your end, with the speed of both ends in it, and the stuck rig feels exactly
   // what your rig felt, the other way. (Two ends working it out apart would make pull out of nothing.)

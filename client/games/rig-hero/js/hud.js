@@ -210,6 +210,7 @@ export class Hud {
       this.act.jump.hidden = !(to && to.seen); if (to) this.act.jump.firstChild.textContent = "Jump to " + to.name;
       if (!stuck) this.act.strap.hidden = !on;      // (with the stuck rig in reach the Strap key is for that: above)
       if (on) { this.act.strap.firstChild.textContent = c.strap ? "Strap off" : "Strap"; this.act.strap.setAttribute("aria-pressed", c.strap); }
+      if (g.tied()) { this.act.strap.hidden = false; this.act.strap.firstChild.textContent = "Line off"; this.act.strap.setAttribute("aria-pressed", true); }      // a friend's winch line on this rig: the same key lets go of it
       let n = 1; for (const r of g.remotes.values()) if (r) n++;
       if (g.net.local) this.gap(); else this.room.textContent = g.net.up ? "Room " + g.net.code + (g.weak && n > 1 ? "" : { on: " · mic on", muted: " · muted" }[this._vs] || "") + " · " + (n > (g.net.pair ? 2 : 1) ? g.weak || n + " drivers" : "waiting for a friend") : "Room " + g.net.code + " · offline";
       this.room.classList.toggle("alone", n < (g.net.pair ? 3 : 2) && !g.net.local); this.room.classList.toggle("down", !g.net.up);

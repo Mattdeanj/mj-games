@@ -221,7 +221,7 @@ export class Vehicle {
     this.damage = 0; this.events = [];
     this.winch = null;                           // { ax, ay, az, len, pull: bool, tension }
     this.strap = null;                           // tow strap to another rig: { ax, ay, az, len, end, vr }, the far end moved by the game
-    this.strap2 = null;                          // and a second one, on a stuck rig with two drivers pulling at it (split screen)
+    this.strap2 = null;                          // and a second one: on a stuck rig with two drivers pulling at it (split screen), or another rig's winch line on this one (tie.js)
     this.mire = null;                            // a stuck rig waiting for a recovery (js/recovery-jobs.js): { x, z, r, k, sink }; the ground holds it with k of its weight, fading to nothing r metres out
     this.push = null;
     this.steer = 0; this.rearSteer = 0; this.rearOn = !!this.rig.rearSteer; this.speed = 0; this.fwdSpeed = 0; this.rpm = 0.1; this.gearNo = 1; this.drive = 0;
@@ -616,7 +616,9 @@ export class Vehicle {
       Fd = Math.min(Fmax, gov + Math.pow(push, expo) * Fmax) * dir;
     } else { this.baseI = 0; this.resp = 0; if (this.boostT) this.boost *= Math.max(0, 1 - h / 0.2); }
     // idle creep and engine braking: with your feet off, the rig settles to a walking pace
-    if (this.stalled <= 0 && brake < 0.05 && !this.box.neutral) {      // (in neutral nothing creeps and nothing holds back: the rig rolls free)
+    // on a friend's winch line with your feet off (tie.js), the driver has it out of gear while the line pulls: held back by its engine, it would drag the rig that is winching it instead
+    const led = this.strap2 && this.strap2.max !== undefined && this.strap2.tension > 300 && Math.abs(input.drive) < 0.02;
+    if (this.stalled <= 0 && brake < 0.05 && !this.box.neutral && !led) {      // (in neutral nothing creeps and nothing holds back: the rig rolls free)
       const gearDir = input.reverse ? -1 : 1;
       const vIdle = (tcLow ? 0.8 : 1.7) * gearDir;
       const along = fwd;
@@ -1080,13 +1082,13 @@ export class Vehicle {
       const hz = this._hookZ(wn.end), ox = ux * this.bumperY + bx * hz, oy = uy * this.bumperY + by * hz, oz = uz * this.bumperY + bz * hz;
       const dx = wn.ax - (p[0] + ox), dy = wn.ay - (p[1] + oy), dz = wn.az - (p[2] + oz), dist = Math.hypot(dx, dy, dz);
       wn.hx = p[0] + ox; wn.hy = p[1] + oy; wn.hz = p[2] + oz; wn.dist = dist;
-      const maxPull = this.mass * G * (k ? 1.6 : wn.double ? 2.3 : 1.15);
+      const maxPull = wn.max !== undefined ? wn.max : this.mass * G * (k ? 1.6 : wn.double ? 2.3 : 1.15);
       let Tn = 0;
       if (wn.give !== undefined) Tn = wn.give;      // the far rig's end of a line whose pull is worked out at the other end (recovery jobs)
       else if (dist > wn.len) {
         const vx = v[0] + w[1] * oz - w[2] * oy, vy = v[1] + w[2] * ox - w[0] * oz, vz = v[2] + w[0] * oy - w[1] * ox;
         const vr = -(vx * dx + vy * dy + vz * dz) / dist - (wn.vr || 0);                 // closing speed (positive = moving in)
-        Tn = Math.max(0, Math.min(maxPull, (dist - wn.len) * (k ? 60000 : 120000) + (-vr) * 9000));
+        Tn = Math.max(0, Math.min(maxPull, (dist - wn.len) * (wn.stiff || (k ? 60000 : 120000)) + (wn.stiff ? (vr + 2 * (wn.vr || 0)) : -vr) * 9000));      // (a line between two rigs, tie.js, eases as either end comes in; the older lines pull harder as this end does, and the trails and jobs are graded with that)
       }
       wn.tension = Tn; wn.imp = (wn.imp || 0) + Tn * h;
       // the winch motor: with `auto` it reels in on its own; otherwise it only takes up line while you feed in throttle

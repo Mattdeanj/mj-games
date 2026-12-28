@@ -1600,7 +1600,7 @@ export class Recovery {
     this.boardGeo = new THREE.BoxGeometry(0.34, 0.05, 1.15); this.boardMat = new THREE.MeshStandardMaterial({ color: "#d1621e", roughness: 0.8 }); this.boards = [];
   }
   update(veh, world) {
-    const w = veh.winch; this.cable.visible = this.anchor.visible = !!w;
+    const w = veh.winch; this.cable.visible = !!w; this.anchor.visible = !!w && !w.rig;
     if (w && w.hx !== undefined) { const a = this.cable.geometry.attributes.position; a.setXYZ(0, w.hx, w.hy, w.hz); a.setXYZ(1, w.ax, w.ay + (w.double ? 0.3 : 0), w.az);
       // doubled: the line comes back from the block to the other side of the bumper
       if (w.double) { const dx = w.ax - w.hx, dz = w.az - w.hz, d = Math.hypot(dx, dz) || 1; a.setXYZ(2, w.hx - dz / d * 0.5, w.hy, w.hz + dx / d * 0.5); } else a.setXYZ(2, w.ax, w.ay, w.az);

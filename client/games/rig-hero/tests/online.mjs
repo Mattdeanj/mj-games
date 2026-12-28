@@ -117,6 +117,19 @@ try {
   await A.evaluate(() => window.__rh.game.toggleStrap());
   check(await wait(B, () => !window.__rh.game.veh.strap, null, 8000), "the host unhooks and the friend's strap drops");
 
+  // the friend's winch on the host's rig: the host holds the brake and the friend is pulled up to them, then the other way about
+  const pedals = (p, brake) => p.evaluate(brake => { window.__rh.hooks = { input: () => ({ drive: 0, brake, steer: 0, reverse: false, handbrake: !!brake }) }; }, brake);
+  for (const [who, bA, bB] of [["friend", 1, 0], ["host", 0, 1]]) {
+    await pedals(A, 1); await pedals(B, 1); const sA = (await where(A)).s; await B.evaluate(s => window.__rh.game._spawn(s - 18, true), sA); await B.waitForTimeout(2500);
+    await B.evaluate(() => { const g = window.__rh.game, r = [...g.remotes.values()].filter(Boolean)[0]; g.useGear("winch"); g._hookRig(r); });
+    check(await wait(A, () => !!window.__rh.game.veh.strap2 && window.__rh.game.tied().tie.told, null, 8000), "the friend's winch line is on the host's rig", await B.evaluate(() => window.__rh.game.hud.hint.textContent));
+    const p0 = (await where(A)).p, q0 = (await where(B)).p; await pedals(A, bA); await pedals(B, bB); await B.evaluate(() => window.__rh.game.useGear("winch-pull")); await B.waitForTimeout(9000);
+    const p1 = await where(A), q1 = await where(B), D = (x, y) => Math.hypot(...x.map((v, i) => v - y[i])), mA = D(p0, p1.p), mB = D(q0, q1.p);
+    check(who === "friend" ? mB > 3 && mA < mB * 0.35 : mA > 3 && mB < mA * 0.35, "with the other on the brake, the " + who + " is pulled in", "host moved " + mA.toFixed(1) + " m, friend " + mB.toFixed(1) + " m, " + D(p0, q0).toFixed(1) + " to " + D(p1.p, q1.p).toFixed(1) + " m apart, speeds " + p1.speed.toFixed(2) + " and " + q1.speed.toFixed(2));
+    await B.evaluate(() => { const g = window.__rh.game; if (g.veh.winch) g.useGear("winch"); }); check(await wait(A, () => !window.__rh.game.veh.strap2, null, 8000), "and unhooked, it is off the host's rig");
+  }
+  await pedals(A, 1);
+
   // a dropped connection: the friend's link breaks and comes back on its own
   await B.evaluate(() => window.__rh.net.sock.io.engine.close());
   check(await wait(B, () => window.__rh.net.up && [...window.__rh.game.remotes.values()].filter(Boolean).some(o => o.seen), null, 30000), "after a dropped connection the friend is back in the room");

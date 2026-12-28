@@ -47,6 +47,7 @@ import { Reflection } from "./reflect.js";
 import { buildSky, SKIES, SNOWFALL, Forest, Grass, Rocks, buildWater, TrackMap, Weather, Markers, Particles, wheelSpray, Recovery, Spotter, Drone, rubberOn } from "./scenery.js";
 import { Hud, fmtTime } from "./hud.js";
 import { onRelease } from "./touch.js";
+import { rigOn } from "./tie.js";
 import { Aim, WINCH_REACH, WINCH_NEAR, endOf, canDouble, needsExtension } from "./aim.js";
 import { RoadMap } from "./road-map.js";
 import { rigStats } from "./stats.js";
@@ -241,7 +242,7 @@ export class Game {
     const w = this.world, o = {}, c = this.convoy;
     // with a convoy rig the two start a few lengths apart, the leader in front
     if (c && !c.remote && !c.isJob && c.mode !== "lead" && !keepConvoy) s = back ? Math.min(s, w.length - 16) : Math.max(s, 12);
-    if (this.jobs && this.net) this.jobs.unhook(); this.veh.winch = null; this.veh.strap = null; this.veh.push = null; this.aim = false; w.boards.length = 0; this.railIn = undefined;
+    if (this.jobs && this.net) this.jobs.unhook(); this.veh.winch = null; this.veh.strap = this.veh.strap2 = null; this.veh.push = null; this.aim = false; w.boards.length = 0; this.railIn = undefined;
     this.bendN = 0;
     if (this.race && this.race.state === "grid") return this.race.grid();      // a race starts from its grid
     if (!back) this.backM = 0; s = setDown(w, this.veh, s, way, back); w.pathAt(s, o);      // tried out, and settled on its springs
@@ -279,7 +280,7 @@ export class Game {
     const v = this.veh, w = this.world;
     for (const code of this.input.take()) this._key(code);
     const G = this.gadgets; this.input.canFly = !!(G && G.canFly); this.input.flying = !!(G && G.flying); this.input.paved = !!(this.arena || this.drag) || v.wheels.some(k => k.contact && k.surf === ASPHALT);
-    let inp = this.input.read(dt, v.fwdSpeed, this.kid || v.crawl || v.man || v.winch || v.strap || v.airborne > 0.1 || v.upY < 0.5); const own = inp;
+    let inp = this.input.read(dt, v.fwdSpeed, this.kid || v.crawl || v.man || v.winch || v.strap || v.strap2 || v.airborne > 0.1 || v.upY < 0.5); const own = inp;
     if (this.app.hooks && this.app.hooks.input) inp = this.app.hooks.input(this, dt) || inp;
     if (this.kid) inp = this.kid.step(dt, inp);      // Kid controls (kid-ui.js): the rig drives itself along and is kept on the trail
     this._pad(dt, inp);
@@ -290,7 +291,7 @@ export class Game {
     this.inp = inp;
     if (G && inp === own) G.steerFly(inp.climb || 0, dt);      // steering up takes a flying rig off, steering down at the bottom lands it (not while the game holds the rig: a start line, a reset)
     // brake help (Settings, off unless asked for): on a paved road it lifts and brakes for a bend the rig is too fast for (brake-line.js)
-    if (this.settings.brakeHelp && w.meta.paved && !this.drag && !this.done && !(this.busy > 0) && !v.winch && !v.strap && !(G && G.flying) && !(this.race && this.race.holding)) {
+    if (this.settings.brakeHelp && w.meta.paved && !this.drag && !this.done && !(this.busy > 0) && !v.winch && !v.strap && !v.strap2 && !(G && G.flying) && !(this.race && this.race.holding)) {
       const b = this.brakeHelp || (this.brakeHelp = new BrakeHelp(w)); this.inp = inp = b.step(dt, inp, v, this.s, this.offRoad || 0, w.halfAt(Math.max(0, Math.min(w.px.length - 1, this.pi | 0)))); }
     if (!this.started && (Math.abs(inp.drive) > 0.05)) { this.started = true; this.sound.start(engineOf(this.rig, this.gear)); }
     if (this.started && !this.done) this.clock += dt;
@@ -321,7 +322,7 @@ export class Game {
     // a circuit: name each part of the lap as the rig comes into it
     if (w.sections && !this.done) { const i = this.secNext || 0, q = w.sections[i]; if (q && this.s >= q.s0 - 5) { this.secNext = i + 1; if (i) { const sp = this._split(i - 1); this.hud.flash(q.name, sp.indexOf("vs best") > 0 ? sp.slice(3) : "Part " + (i + 1) + " of " + w.sections.length + sp); } } }
     // the body on the rock: for the sound, the marks and how cleanly an obstacle was driven (rub.js)
-    { const o = w.obstacles[this.obNext]; if (o && !this.done) this.card.watch(dt, this.obNext, this.s > o.s0 - 4, v, w.boards.length > 0, !!(this.convoy && this.convoy.strap && this.convoy.pulling)); }
+    { const o = w.obstacles[this.obNext]; if (o && !this.done) this.card.watch(dt, this.obNext, this.s > o.s0 - 4, v, w.boards.length > 0, !!(this.convoy && this.convoy.strap && this.convoy.pulling || v.strap2)); }
     v.rub = this.rubs.step(v, w); if (this.convoyRubs && this.convoy) this.convoyRubs.step(this.convoy.veh, w); this.marks.flush();
     // named obstacles: announce the next one as it comes up, tick it off once the rig is past it
     const ob = w.obstacles[this.obNext];
@@ -373,7 +374,7 @@ export class Game {
     if (this.aim && v.speed > 3) { this.aim = false; this.hud.sync(); this.hud.say("Winch put away: stop to place the line.", 2.5); }      // the view goes back to the rig
     // boards come back once you've driven off them
     if (w.boards.length) { let near = false; for (const b of w.boards) if (Math.hypot(b.x - v.p[0], b.z - v.p[2]) < 6) near = true; if (!near) { w.boards.length = 0; this.hud.say("Boards back on the rack.", 2.5); } }
-    if (v.winch && (v.winch.dist < 3.2 || v.winch.len <= 1.6)) { const rig = v.winch.rig; v.winch = null; this.hud.say(rig ? "The line is all the way in. Pull forward for more room and hook up again." : "Winch line in.", 2.5); this.hud.sync(); }
+    if (v.winch && (v.winch.dist < 3.2 || v.winch.len <= 1.6)) { const rig = v.winch.rig; v.winch = null; this.hud.say(rig ? "The line is all the way in. Make some room and hook up again." : "Winch line in.", 2.5); this.hud.sync(); }
     this._coach(dt, inp, off);
     this.parts.update(dt, this.app.canvas.height);
     wheelSpray(this.parts, v, this.view.pal, dt, this.q);
@@ -570,7 +571,7 @@ export class Game {
       if (v.speed > 2) { this.hud.say("Stop before you run the winch line out."); return; }
       // the next tap on the ground picks the anchor
       this.aim = true;
-      this.hud.say((matchMedia("(pointer: coarse)").matches ? "Tap" : "Click") + " a spot inside the ring to hook the winch to, up to " + this._len(WINCH_REACH) + ". Drag and " + (matchMedia("(pointer: coarse)").matches ? "pinch" : "scroll") + " to look around" + (document.body.classList.contains("keys") ? ", or press Space to hook it straight ahead" : "") + ". Winch again to cancel.", 8);
+      this.hud.say((matchMedia("(pointer: coarse)").matches ? "Tap" : "Click") + " a spot" + (this.rigs().some(c => !c.isJob && c.seen !== false) ? " or a rig" : "") + " inside the ring to hook the winch to, up to " + this._len(WINCH_REACH) + ". Drag and " + (matchMedia("(pointer: coarse)").matches ? "pinch" : "scroll") + " to look around" + (document.body.classList.contains("keys") ? ", or press Space to hook it straight ahead" : "") + ". Winch again to cancel.", 8);
       return this._click();
     }
     if (id === "winch-pull") {
@@ -800,6 +801,7 @@ export class Game {
     ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), this.camera);
     const o = ray.ray.origin, d = ray.ray.direction; let hit = null;
     if (this.jobs && this.jobs.aim(ray.ray)) return this.hud.sync();      // a tap on the stuck rig: the line goes to it
+    { const c = rigOn(ray.ray, this.rigs()); if (c) return this._hookRig(c); }
     for (let t = 0.5; t < 160; t += 0.35) { const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t; if (y <= w.height(x, z)) { hit = [x, w.height(x, z) + 0.25, z]; break; } }
     if (!hit) { this.hud.say("Tap the ground, not the sky."); return; }
     this._hookTo(hit);
@@ -808,8 +810,21 @@ export class Game {
   _hookAhead() {
     const v = this.veh, A = this.aimer, x = v.p[0] + (A.moved ? A.x : -v.m[6] * 12), z = v.p[2] + (A.moved ? A.z : -v.m[8] * 12), y = this.world.height(x, z) + 0.25;
     const o = this.camera.position; if (this.jobs && this.jobs.aim(new THREE.Ray(o.clone(), new THREE.Vector3(x, y, z).sub(o).normalize()))) return this.hud.sync();
+    // a rig there gets the line: near the spot, or, with the view not moved, anywhere straight ahead in reach
+    let c = null, near = 1e9; for (const r of this.rigs()) { if (r.isJob || r.remote && !r.seen) continue; const p = r.veh.p, dx = p[0] - v.p[0], dz = p[2] - v.p[2], f = dx * -v.m[6] + dz * -v.m[8], d = Math.hypot(dx, dz);
+      if ((Math.hypot(p[0] - x, p[2] - z) < 3.5 || !A.moved && f > d * 0.966 && d < WINCH_REACH) && d < near) { near = d; c = r; } }
+    if (c) return this._hookRig(c);
     this._hookTo([x, y, z]);
   }
+  // The line on another rig: the convoy rig, or another driver's (js/tie.js).
+  _hookRig(c) {
+    const who = c.remote ? c.name : c.rig.name, no = c.winchOn(); if (no) { this.hud.say(no); return; }
+    this.aim = false; this.mateFor = null;
+    this.hud.say("Winch hooked to " + (c.remote ? who : "the " + who) + (this.veh.winch.ext ? ", with the extension rope on" : "") + ". Hold your brake and Pull in brings them to you." + (c.remote ? " If they hold theirs, you go to them." : " Off the brake, you go to it."), 6);
+    this.hud.sync(); this._click();
+  }
+  // The driver whose winch line is on our rig, if any.
+  tied() { for (const r of this.remotes.values()) if (r && r.tie) return r; return null; }
   _hookTo(hit) {
     const v = this.veh, end = endOf(v, hit[0], hit[2]), h = v.hook(end, []);
     const dist = Math.hypot(hit[0] - h[0], hit[1] - h[1], hit[2] - h[2]);
@@ -823,12 +838,13 @@ export class Game {
   // Convoy: send the other rig ahead or call it back behind, and the tow strap between the two.
   toggleConvoy() {
     const c = this.convoy; if (!c || c.remote || c.isJob || this.done) return;
-    if (c.strap) { this.hud.say("Take the strap off first."); return; }
+    if (c.strap || c.line) { this.hud.say("Take the " + (c.strap ? "strap" : "winch line") + " off first."); return; }
     c.mode = c.mode === "lead" ? "follow" : "lead";
     this.hud.say(c.mode === "lead" ? c.rig.name + " is coming past to lead. Hold still or keep right." : c.rig.name + " will drop in behind you. Drive on past.", 4);
     this._click();
   }
   toggleStrap() {
+    { const r = this.done ? null : this.tied(); if (r) { r.untie(true); this.hud.say(r.name + "'s winch line is off.", 2); this.hud.sync(); return this._click(); } }      // the same key lets go of a friend's line
     const c = this.convoy, v = this.veh; if (!c || this.done) return;
     if (c.isJob && c.free && !c.strap) { this.hud.say("The " + c.rig.name + " is already out."); return; }
     const who = c.remote ? c.name : c.rig.name;
@@ -856,7 +872,12 @@ export class Game {
       if (e.kind === "regroup") { if (this.regroup) this.regroup.event(e, r); return; }
       if (this.drag && this.drag.event(e, r)) return;
       if (this.race && this.race.event(e, r)) return;
-      if (e.kind === "strap" && e.n && r.seen && !this.done) {
+      if (e.kind === "strap" && e.n && e.n.length >= 4) {      // their winch line, on us (js/tie.js). One at a time: a second one, or one we cannot take, is sent back
+        const was = this.tied();
+        if (!r.seen || this.done || was && was !== r) this.net.event("unstrap", { to: r.id, n: [1] });
+        else { r.tieOn(e.n); this.hud.say(r.name + " hooked their winch to you. Brake off: they pull you. Hold it: they come to you.", 5); }
+      } else if (e.kind === "unstrap" && e.n && e.n[0] === 1) { if (r.line || r.tie) { r.unwinch(false); r.untie(false); this.hud.say(r.name + " took the winch line off.", 3); } }
+      else if (e.kind === "strap" && e.n && r.seen && !this.done) {
         if (this.convoy && this.convoy !== r && this.convoy.strap) this.convoy.unstrap(true);
         this.convoy = r; r.strapOn(false, Math.max(3, Math.min(20, e.n[0])), !!e.n[1]);
         { const ob = this.world.obstacles[this.obNext]; if (ob && this.s > ob.s0 - 12 && r.pulling) this.obHelp = true; }
@@ -1139,7 +1160,8 @@ export class Game {
     this.markers.update(flyby ? this.droneA - 3 : this.s, true, flyby || this.gadgets && this.gadgets.flying ? null : v, this.settings.brakeLine !== false);   // the orange line down the trail shows for everyone, with or without a spotter
     if (this.spotter) this.spotter.update(dt, v, this.s, this.world.obstacles[this.obNext] || this.world.obstacles[this.world.obstacles.length - 1]);
     this.recovery.update(v, this.world); this.aimer.update();
-    { const c = this.convoy, W = c && !c.remote && !c.isJob && c.veh.winch; if (W && !this.line2) this.line2 = new Recovery(this.scene); if (this.line2) this.line2.update({ winch: W || null }, NO_BOARDS); }      // the convoy rig's own winch line
+    { const c = this.convoy, W = c && !c.remote && !c.isJob && c.veh.winch; if (W && !this.line2) this.line2 = new Recovery(this.scene); if (this.line2) this.line2.update({ winch: W || null }, NO_BOARDS); }
+    { const r = this.net && this.tied(), st = r && v.strap2; if (st && !this.line3) this.line3 = new Recovery(this.scene); if (this.line3) this.line3.update({ winch: st && st.hx !== undefined ? st : null }, NO_BOARDS); }      // a friend's winch line on this rig      // the convoy rig's own winch line
     this.model.view?.(this.renderer,this.scene,this.camera,this.settings.quality); for (const c of this.rigs()) c.model.view?.(this.renderer,this.scene,this.camera,this.settings.quality);
     if (this.post) {
       // the air: mist in the valleys when the sun is low or the weather is in (none on flat country), shafts of light
@@ -1175,7 +1197,7 @@ export class Game {
     this.running = false; if (this.kid) { this.gone = true; this.kid.dispose(); this.kid = null; } if (this.gadgets) this.gadgets.dispose(); if (this.alive) this.alive.dispose(); if (this.wrecker) this.wrecker.dispose();
     const c = this.app.canvas; c.removeEventListener("pointerdown", this._pd); c.removeEventListener("pointermove", this._pm); c.removeEventListener("pointerup", this._pu); c.removeEventListener("pointercancel", this._pu); c.removeEventListener("lostpointercapture", this._pu); if (this._relOff) this._relOff(); c.removeEventListener("wheel", this._wh);
     this.gone = true; for (const r of this.remotes.values()) if (r) r.dispose(); this.remotes.clear(); if (this.net) { this.net.onJoined = this.net.onLeft = this.net.onState = this.net.onEvent = this.net.onLink = this.net.onRoster = null; this.convoy = null; }
-    for (const k of ["check", "regroup", "night", "hill", "reflect", "post", "jobs", "race", "convoy", "model", "view", "grass", "forest", "rocks", "water", "tracks", "marks", "fall", "markers", "track", "city", "drag", "arena", "play", "spotter", "droneModel", "parts", "recovery", "line2", "sky", "hud"]) if (this[k]) this[k].dispose();
+    for (const k of ["check", "regroup", "night", "hill", "reflect", "post", "jobs", "race", "convoy", "model", "view", "grass", "forest", "rocks", "water", "tracks", "marks", "fall", "markers", "track", "city", "drag", "arena", "play", "spotter", "droneModel", "parts", "recovery", "line2", "line3", "sky", "hud"]) if (this[k]) this[k].dispose();
     if (this.scene) this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); });
     this.sound.update({ rpm: 0, load: 0, stalled: 1, wheels: [], fwdSpeed: 0 }, true);
   }
