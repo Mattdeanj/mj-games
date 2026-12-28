@@ -3,6 +3,7 @@ import { decodePNG } from "./png.js";
 import { ASPHALT } from "./surfaces.js";
 import { Crossings } from "./crossings.js";
 
+const PLOWS = 1.25;      // the biggest rock a blade shifts: half of it across, m
 const KEY = (tx, tz) => (tx + 32768) * 65536 + (tz + 32768);
 
 // Unpacking a file of heights takes 10 to 20 ms, long enough to drop a frame, so in a browser it is done by a worker
@@ -131,6 +132,16 @@ export class World {
       const k = KEY(cx, cz); let l = this.rockGrid.get(k);
       if (on) { if (!l) this.rockGrid.set(k, l = []); l.push(r); } else if (l) { const i = l.indexOf(r); if (i >= 0) l.splice(i, 1); }
     }
+  }
+  // A blade `half` metres to either side of (x, z) comes along the way (hx, hz) by `step`: the rocks before it go with it, up to PLOWS across. Returns what they weigh, kg.
+  plow(x, z, hx, hz, half, step) {
+    let kg = 0; const R = half + 1.5, seen = new Set();
+    for (let cz = Math.floor((z - R) / 4); cz <= Math.floor((z + R) / 4); cz++) for (let cx = Math.floor((x - R) / 4); cx <= Math.floor((x + R) / 4); cx++) { const l = this.rockGrid.get(KEY(cx, cz)); if (l) for (const r of l) seen.add(r); }
+    for (const r of seen) {
+      const dx = r[0] - x, dz = r[1] - z, f = dx * hx + dz * hz, a = -dx * hz + dz * hx; if (r[2] > PLOWS || r[3] < 0.05 || Math.abs(a) > half + r[2] * 0.3 || f < -0.2 || f > r[2] * 0.95 + 0.1) continue;
+      if (!r.home) r.home = [r[0], r[1]]; const go = Math.min(step * 1.02 + Math.max(0, r[2] * 0.95 - f) * 0.2, step + 0.05); this._gridRock(r, false); r[0] += hx * go; r[1] += hz * go; this._gridRock(r, true); if (!r.dirty) { r.dirty = true; this.moved.push(r); } kg += 3400 * r[2] * r[2] * r[3];
+    }
+    return kg;
   }
   // Something pushes on the ground at (x, z): (hx, hz) along it and `load` down, newtons, for dt seconds. If a loose
   // rock is under that point and the push beats what holds it (its own weight and the load on it, times the grip of
