@@ -1523,9 +1523,22 @@ Check the model budget, shared dirt mask and suspension pins with `node tests/mo
 
 ## The DeLorean time machine
 
-Under More in the garage. `tools/rig-hero/rigs/delorean.mjs` builds the model on the lofted-body kit: the stainless wedge,
-grey bumpers, louvres, and the film car's flux bands (material `Coil`), cables, reactor vents and Mr. Fusion. The rig
-entry has `time: true` and `hover: true`; figures are the real DMC-12's (2.85 L PRV V6, 130 hp).
+Under More in the garage. `tools/rig-hero/rigs/delorean.mjs` builds the model, with the film car's flux bands (material
+`Coil`), cables, reactor vents and Mr. Fusion on the DMC-12's body.
+
+- **The body (2026-12-28, "see if you can make that look more realistic").** Drawn on the studio in `detail.mjs`, not on the
+  truck kit. A few lines along the car (`W`, `sh`, `xin`, `rail`) say where its folds run, and every outer surface is worked
+  out from them. The wings, doors, bonnet, sails and roof are separate sheets (`panel`) with turned-in edges and 7 mm gaps
+  over a dark liner. Overall length, wheelbase and track are the real car's; the lines between are drawn by eye.
+- **The steel** is bare metal with a fine grain along the car: `tools/rig-hero/brushed.mjs` makes the grain maps and packs them
+  into the file (shared with the Cybertruck). It has no clear coat, so `tests/models.mjs` lets it off that check.
+- **Wheels** are the turbine casting, smaller in front than behind (14 and 15 inch). A rig file can give `wheel()` a function as
+  its `face`, and draws its own wheel that way.
+- **Budget**: about 121,000 triangles and 0.9 MB; `tests/models.mjs` holds it to 125,000 and 1.2 MB.
+- A body is drawn with the centre of gravity 49% back even where `rearW` moves it, as `cgShift` in `js/rig-model.js` expects.
+  `studio()` now sees to that, or a rebuilt 911, ZR1X, buggy or rally car would sit off its wheels.
+
+The rig entry has `time: true` and `hover: true`; figures are the real DMC-12's (2.85 L PRV V6, 130 hp).
 
 - **Time circuits** (`_time` in `js/gadgets.js`, on by default, a key under "Flux"). From 60 mph the flux bands start to
   glow; sparks, arcs over the body and a field of light on the nose build until 88 mph. At 88 there is a white flash,
