@@ -41,7 +41,11 @@ vec3 front(vec3 tint){
   if(st>6.5){
     vec2 uv=abs(N.y)>.5?wp.xz:vec2(dot(wp.xz,vec2(N.z,-N.x)),wp.y);
     vec4 sheet=texture2D(cementMap,uv/6.);
-    relief=sheet.a*.012; return tint*(.62+sheet.r*1.55);
+    vec2 seam=abs(fract(uv/vec2(1.2,4.8))-.5);
+    float join=1.-smoothstep(.0,.012+fwidth(seam.x),min(seam.x,seam.y));
+    float age=texture2D(graniteMap,uv/34.).r;
+    relief=sheet.a*.012+join*.007;
+    return tint*(.33+sheet.r*1.9+age*1.7)*(.99-.21*join*nearWall);
   }
   int s=int(st);
   float dx=float[7](1.7,3.2,2.9,8.,3.6,4.4,11.)[s];
@@ -65,8 +69,9 @@ vec3 front(vec3 tint){
   if(ledge<.62)wall=mix(wall,vec3(.32,.29,.25),s==2?.75:.13);
   wall*=1.-.33*exp(-abs(ledge-.45)*6.);
   if(kind.z<.5||bay.y<0.||cell.y*dy+dy*(mid.y+halfPane.y)>kind.w-.23)return wall;
+  float row=mod(seed+floor((cell.x+mod(seed,3.))/3.),12.);
   if(shop&&f.y>.77&&f.y<.975&&abs(f.x-.5)<.46){
-    float row=mod(seed+floor((cell.x+mod(seed,3.))/3.),12.);
+    if(!door&&cell.x>.5)return mix(wall,vec3(.047,.041,.033),.88);
     vec3 ink=texture2D(signMap,vec2((f.x-.04)/.92,1.-(row+(.975-f.y)/.205)/12.)).rgb;
     glow=ink*dark*.45;return ink;
   }
@@ -107,7 +112,13 @@ vec3 front(vec3 tint){
       vec2 shelf=fract(rack);
       float spine=hashBay(floor(rack)+seed);
       paint=shelf.y<.11?vec3(.28,.13,.06):shelf.x<.09||shelf.y>.65+.34*spine?vec3(.048):
-        (.5+.4*cos(spine*16.+vec3(.2,2.,4.)))*(.55+.35*step(.45,shelf.y)*step(shelf.y,.54));
+        (.32+.21*cos(spine*16.+vec3(.2,2.,4.)))*(.55+.35*step(.45,shelf.y)*step(shelf.y,.54));
+      if(mod(row,3.)>0.5){
+        vec2 item=fract(vec2((room.x+room.z)*2.4,xy.y*1.8));
+        float vase=abs(item.x-.5)-(.18+.11*sin(item.y*7.));
+        paint=item.y<.08?vec3(.12,.06,.04):vase<0.&&item.y<.8?
+          mix(vec3(.67,.49,.29),vec3(.11,.32,.29),fract(row*.37))*(.55+item.x):vec3(.085,.07,.048);
+      }
     }
     if(!shop&&r>.47&&q.y/h.y>1.-(r-.47)*2.4)paint=vec3(.58,.54,.46)*(.8+.2*cos(q.y*96.));
     vec3 env=textureLod(street,reflect(-V,N),1.45+rand).rgb*mirrorOn;
