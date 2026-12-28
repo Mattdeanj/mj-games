@@ -329,7 +329,7 @@ export const RIG = Object.fromEntries(RIGS.map(r => [r.id, r]));
 RIG.batpod = POD;      // found by id (the engine sound check walks ENGINES), but never listed in the garage
 
 // What cannot go on a tank: anything for tires, axles, wheel springs or another engine. It carries the rest.
-const NOT_ON_TRACKS = /^(tire|lift|tread|axle|susp|eng|tune|ind)-|^(re-gear-kit|portal-axels|traction-boards|air-lockers|beadlock-wheels|coilovers|limited-slip-differential|spare-tire|40s-with-a-lift|roll-cage|v8-swap|thrusters|rooftop-tent)$/;
+const NOT_ON_TRACKS = /^(tire|lift|tread|axle|susp|eng|tune|ind)-|^(re-gear-kit|portal-axels|traction-boards|air-lockers|beadlock-wheels|coilovers|limited-slip-differential|spare-tire|40s-with-a-lift|roll-cage|v8-swap|thrusters|nitrous|rooftop-tent)$/;
 export const fitsRig = (rig, id) => !(rig && rig.tracks && NOT_ON_TRACKS.test(id));
 // Gear cards: same ids, names and order as Mud, Steel, and Glory. `drive` says what each does behind the wheel.
 export const GEAR = [

@@ -482,7 +482,7 @@ export class Game {
   // ---------------------------------------------------------------- the rig card
   _click() { this.sound.click(); this.hud.sync(); }
   // Stock capability: a key for something this rig never had (the dashboard hides them; this is for the keyboard)
-  _noKit(what) { this.hud.say("Stock capability: the " + this.rig.name + " has no " + what + ".", 2.5); }
+  _noKit(what) { this.hud.say((this.veh.tracks ? "The " : "Stock capability: the ") + this.rig.name + " has no " + what + ".", 2.5); }
   setTC(tc) {
     const v = this.veh; if (v.tc === tc) return;
     if (v.kit.ranges.indexOf(tc) < 0) { this._noKit(tc === "2H" ? "rear-wheel-drive position" : tc === "4L" ? "low range" : "four-wheel drive"); return; }
@@ -504,7 +504,7 @@ export class Game {
     const up = i < v.pressure; this.air = { i, t: up ? AIR_UP : AIR_DOWN };
     this.hud.say((up ? "Airing up to " : "Airing down to ") + PRESSURES[i].psi + " psi", 1.6); this._click();
   }
-  cyclePressure() { const v = this.veh, n = v.beadlocks ? 4 : 3; this.setPressure((v.pressure + 1) % n); }
+  cyclePressure() { const v = this.veh; if (v.tracks) return; const n = v.beadlocks ? 4 : 3; this.setPressure((v.pressure + 1) % n); }
   toggleLock(which) {
     const v = this.veh, prop = which === "front" ? "frontLock" : "rearLock";
     if (!(which === "front" ? v.kit.fl : v.kit.rl)) { this._noKit(which + " locker"); return; }
@@ -954,8 +954,8 @@ export class Game {
   toggleNight() { if (!this.arena) this.setNight(!this.night.on); }
   // The traction control switch (On, Sport, Off) and launch control: the driver's choice, kept between runs and rigs.
   _aids(veh) { veh.aidMode = Math.max(0, Math.min(2, this.settings.aids | 0)); veh.launchOn = !this.settings.launchOff; }
-  cycleAids() { const m = (this.veh.aidMode + 1) % 3; this.settings.aids = m; this._aids(this.veh); if (this.app && this.app.persist) this.app.persist(); this.hud.say("Traction control " + AID_MODES[m].name.toLowerCase() + ". " + AID_MODES[m].tip, 3.5); this.hud.sync(); }
-  toggleLaunch() { const on = !this.veh.launchOn; this.settings.launchOff = !on; this._aids(this.veh); if (this.app && this.app.persist) this.app.persist(); this.hud.say(on ? "Launch control on. Hold the brake and the gas, then let go of the brake." : "Launch control off. The brake and the gas together is a burnout.", 3.5); this.hud.sync(); }
+  cycleAids() { if (this.veh.tracks) return; const m = (this.veh.aidMode + 1) % 3; this.settings.aids = m; this._aids(this.veh); if (this.app && this.app.persist) this.app.persist(); this.hud.say("Traction control " + AID_MODES[m].name.toLowerCase() + ". " + AID_MODES[m].tip, 3.5); this.hud.sync(); }
+  toggleLaunch() { if (this.veh.tracks) return; const on = !this.veh.launchOn; this.settings.launchOff = !on; this._aids(this.veh); if (this.app && this.app.persist) this.app.persist(); this.hud.say(on ? "Launch control on. Hold the brake and the gas, then let go of the brake." : "Launch control off. The brake and the gas together is a burnout.", 3.5); this.hud.sync(); }
   // Drafting (js/road.js): how deep each rig driven on this screen is in the wake of another.
   _draft(dt) {
     const all = [this.veh], mine = [this.veh];

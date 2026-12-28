@@ -132,7 +132,7 @@ export class PadUI {
     if (g.drag && !(g.check && g.check.open)) for (const b of hud.root.querySelectorAll(".dragbar .key")) if (!b.disabled) b === g.drag.go ? out.unshift({ label: b.textContent, name: b.title, run: () => b.click(), on: false }) : add(b.textContent, b.title, () => b.click(), b.getAttribute("aria-pressed") === "true");
     // only what this rig can switch (Stock capability, js/stock.js): no lever, no range keys; no selector, no Terrain
     if (v.kit.ranges.length > 1) for (const tc of v.kit.ranges) add(tc, tc === "2H" ? "Two-wheel drive" : tc === "4H" ? "Four high" : "Four low", () => g.setTC(tc), v.tc === tc);
-    add("Tires", "Tire pressure: next setting", () => g.cyclePressure());
+    if (!v.tracks) add("Tires", "Tire pressure: next setting", () => g.cyclePressure());
     if (v.kit.crawl) add(g.crawlName(), v.crawl ? "Switch it off" : v.crawlOK() ? "Holds a walking pace, no pedals" : "Needs 4 Low", () => g.toggleCrawl(), v.crawl);
     if (v.crawl) { add("Pace \u2212", "Trail control slower", () => g.setCrawlSpeed(v.crawlSpeed - 1)); add("Pace +", "Trail control faster", () => g.setCrawlSpeed(v.crawlSpeed + 1)); }
     // the gear keys on screen now, and the gadget panel's

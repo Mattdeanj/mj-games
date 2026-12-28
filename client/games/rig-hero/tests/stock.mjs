@@ -21,7 +21,7 @@ check("the rig model thread's rigs are in the table for when they land", ["ford-
 { const a = kitOf(RIG["jeep-wrangler-jl"], ["stock"]), b = kitOf(RIG["jeep-wrangler-jl"], ["stock", "tire-66", "lift-2"]); check("tyre size and lift do not change what a stock rig can switch", JSON.stringify(a) === JSON.stringify(b)); }
 
 // 2. off: the full kit, exactly as before
-check("without the switch every rig has the full kit", RIGS.every(r => kitOf(r, ["winch"]) === FULL_KIT && kitOf(r, new Set(["winch"])) === FULL_KIT));
+check("without the switch every rig has the full kit", RIGS.every(r => r.tracks || kitOf(r, ["winch"]) === FULL_KIT && kitOf(r, new Set(["winch"])) === FULL_KIT));
 check("an unknown rig keeps the full kit", kitOf({ id: "not-a-rig" }, ["stock"]) === FULL_KIT);
 { const v = mk("aston-db5", []); v.setTC("4L"); v.frontLock = v.rearLock = v.sway = true; v.step(1 / 60, IDLE); check("full kit: a DB5 still gets 4L and both lockers", v.tc === "4L" && v.frontLock && v.rearLock && v.sway); }
 
