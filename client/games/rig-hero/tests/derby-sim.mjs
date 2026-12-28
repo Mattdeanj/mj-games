@@ -3,7 +3,8 @@
 import { loadWorld } from "./harness.mjs";
 import { Vehicle } from "../js/physics.js";
 import { RIG } from "../js/rigs.js";
-import { CLAY, Damage, DerbyDriver, Heat, Pit, grid, armsOf, WAIT_OF, ROUND_OF, ray, strike } from "../js/derby-core.js";
+import { CLAY, Damage, DerbyDriver, Heat, Pit, grid, armsOf, WAIT_OF, ROUND_OF, HELD, ray, strike } from "../js/derby-core.js";
+import { MAGS, loaded, spend, reload } from "../js/mags.js";
 
 export const REST = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true };
 export async function pitWorld() { const w = await loadWorld("k4"); const pit = new Pit(38, 25, 13, w.meta.arena.y); w.props = pit; w.clay = CLAY; return { w, pit }; }
@@ -18,9 +19,9 @@ export function heat(w, pit, cars, max = 480) {
     for (const c of cars) {
       const inp = c.dmg.drive(c.drv.input(1 / 60, c, cars, pit)); c.dmg.step(1 / 60, inp.drive); const t0 = performance.now(); c.veh.step(1 / 60, inp); ms += performance.now() - t0; n++; c.veh.events.length = 0;
       if (!isFinite(c.veh.p[0]) || pit.out(c.veh.p[0], c.veh.p[2]) > 3) throw new Error(c.name + " is out of the pit");
-      const id = c.dmg.dead ? "" : c.drv.trigger(1 / 60, c, c.arms, q => !(c.ready[q] > t)); if (id) { c.ready[id] = t + (WAIT_OF[id] || 7); c.shoot = { id, t: id === "minis" ? 5 : 3 }; }
+      const id = c.dmg.dead ? "" : c.drv.trigger(1 / 60, c, c.arms, q => !(c.ready[q] > t) && loaded(c.veh, q) && !(c.shoot && c.shoot.id === q)); reload(c.veh, 1 / 60); if (id) { c.ready[id] = t + (MAGS[id] ? 0 : WAIT_OF[id] || 7); c.shoot = { id, t: id === "minis" ? 5 : 3 }; }
       // (the game's own guns are in js/gadgets.js: here each fires straight ahead at its real rate)
-      if (c.shoot && (c.shoot.t -= 1 / 60) > 0) { const k = ROUND_OF[c.shoot.id], rate = { cannon: 2 / 0.16, gun: 2 / 0.11, mini: 4 / 0.03 }[k], one = k === "rocket" || k === "shell", d = aim(c), h = (rate || one) && ray(cars, c.veh, c.veh.p, d); if (h) strike(cars, { kind: k, by: c.veh, veh: h.car.veh, power: one ? 1 : rate / 60, at: h.at, dir: d }, t); if (one) c.shoot = null; }
+      if (c.shoot && (c.shoot.t -= 1 / 60) > 0) { const k = ROUND_OF[c.shoot.id], rate = { cannon: 2 / 0.16, gun: 2 / 0.11, mini: 4 / 0.03 }[k], one = k === "rocket" || k === "shell", d = aim(c), h = (rate || one) && ray(cars, c.veh, c.veh.p, d); if (h) strike(cars, { kind: k, by: c.veh, veh: h.car.veh, power: one ? 1 : rate / 60 * HELD[k], at: h.at, dir: d }, t); if (one) c.shoot = null; else if (rate && spend(c.veh, c.shoot.id, rate / 60)) c.shoot = null; }
     }
     H.step(1 / 60);
   }
