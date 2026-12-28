@@ -1000,14 +1000,11 @@ x0.9 because its sand approach now bogs the computer driver at street pressure.
 
 ## The Cybertruck model (`tools/rig-hero/cybertruck.mjs`)
 
-Built by its own tool, not `models.mjs` (which skips it). The body is flat panels, so it is drawn as polygons in
-side view and laid onto the body side, which four lines describe: rocker, crease, upper edge and the flat top.
-Each panel is its own piece with shut lines between; the glass is see-through onto a cabin with seats, dash,
-screen and wheel; the stainless is a brushed-grain normal and roughness map made by the tool and packed into the
-glb. It loads through the plain path in `js/rig-model.js` (no detail levels, no reflection probe).
+Built by its own file on the detail kit's `studio` and on `panels.mjs`. The body side is described by four lines: rocker,
+crease, upper edge and the flat top. `skin(s, d)` is that side with `d` measured from the crease, so the fold runs along a
+grid line and stays sharp (`folds`). Each sheet is its own panel with real gaps; the stainless is a brushed-grain normal
+and roughness map (`brushed.mjs`) packed into the glb, laid on by `grain`.
 Rebuild: `node tools/rig-hero/cybertruck.mjs` (needs three in `tools/rig-hero/node_modules`, see above).
-Note: the game draws see-through glass much fainter than its opacity says, so the glass opacities in the tool
-are set high on purpose.
 
 - Trail picker (Matt, 2026-12-23: "let's hide those for now"): only built trails and the states that have one are listed. The 17 unbuilt trails stay in `data/catalog.json`; they show again as soon as each is baked.
 
@@ -1066,8 +1063,8 @@ Jimny, Grenadier) and adds a third on the rest. Doubling torque as well as power
 
 ## James Bond's DB5, Q Branch, and the Tumbler's weapons
 
-- The Aston Martin DB5 (`aston-db5`) is a game-only rig built by `tools/rig-hero/rigs/aston-db5.mjs`: one smooth lofted surface
-  `surf(s, u)` for the body, with glass, shut lines and the roof hatch as patches of the same surface. Its figures in
+- The Aston Martin DB5 (`aston-db5`) is a game-only rig built by `tools/rig-hero/rigs/aston-db5.mjs`, drawn from
+  panels (see "Grenadier, Unimog, dune buggy and DB5, panel by panel"). Its figures in
   `js/rigs.js` are from memory (the web search gave no sheet): 282 hp, 288 lb ft, 3,311 lb, 98 in wheelbase. Clearance
   (5 in) and the angles are estimates. It has no low range. The computer driver needs about 22 lifts back to the trail
   on Hell's Revenge in it, with four spots it cannot drive: it is a low road car, and that is left as it is.
@@ -2268,6 +2265,79 @@ of detail. ChatGPT's rigs (Wrangler, Bronco, Jimny, GX 550, G 63, Tumbler and Ba
   reflection, because their flat bonnets went white in the sun. `snorkelX` in `js/rigs.js` stands the snorkel by the body.
 - Sizes: classic 1.26 MB and 214,000 triangles (was 0.66 MB, 126,000); new 1.30 MB and 214,000 (was 0.70 MB, 132,000).
 
+### Five classic 4x4s, panel by panel (owner's ask, 2026-12-28)
+
+"Improve the visuals of every car that Chat GPT hasn't already updated." `willys-mb`, `toyota-fj40`, `chevy-k5`,
+`toyota-older` (Land Cruiser 80) and `humvee` were rebuilt the way the Defenders were. Driving figures did not change.
+
+- `tools/rig-hero/classic-bits.mjs` holds what they share on top of `panels.mjs`: `path` (a smooth line read by its
+  length), `classic(c)` with `cut` and `footS` (points of a wheel arch for an outline), `wrap` (a side that turns the back
+  corner), `bonnet`, `wing`, `lip`, `pane`, `lamp`, `block`, `hinge`, `plate`, `wiper`, `gauges`, `bumper` and `roof`,
+  and `pressed` for steel wheels.
+- "missing -x% of its area" with a minus is a small overlap and harmless. A plus means a hole or a corner failed.
+- Raised ribs need a grid of about 0.025 on the panel under them, or the baked shading shows teeth along the rib.
+- `truck.mjs` keeps the wheel wells and floor behind the body's front where an arch starts ahead of it (the Humvee).
+- Each body must use the `Trim` and `Gunmetal` materials somewhere: the snorkel and winch borrow them, and turn white without.
+- The Humvee's front seats sit 15 cm lower than before, so a driver's head clears the roof. It has no head restraints.
+- All five share the Defenders' calmer reflections (`PANELS` in `js/rig-model.js`). Shapes are drawn by eye.
+- Sizes, new then old: willys-mb 0.80 MB (0.50), toyota-fj40 1.18 MB (0.64), chevy-k5 1.25 MB (0.44),
+  toyota-older 1.26 MB (0.51), humvee 1.28 MB (0.53). Triangles 143,000 to 268,000 each.
+
+### Grenadier, Unimog, dune buggy and DB5, panel by panel (owner's ask, 2026-12-28)
+
+"Go ahead and improve the visuals of every car that Chat GPT hasn't already updated." These four were redrawn the way the
+Defenders were. Size, wheel positions and driving figures did not change. Shapes are drawn by eye.
+
+- `tools/rig-hero/parts.mjs`: `parts(c)` is everything in `panels(S)` plus what these rigs share: `lamp` and `signal`
+  (a bowl, a bulb and a domed glass), `pane` (rubber, set-back glass and inner frame), `flare` (a lip swept round a wheel
+  arch), `hinge`, `wiper`, `plate`, `shackle`. In `panels.mjs` a panel's `out` may be a function of `u, v`, for one that wraps
+  round a corner.
+- The buggy is one moulding, as the real one is, with an open V8. The DB5 is one front clip and one rear clip that wrap round the nose
+  and the tail along a line seen from above (`skin(u, w)`), with the bonnet, doors and boot lid let into them. A symmetric
+  surface drawn as two mirrored halves shows a dashed line down the middle: draw it as one sheet.
+- DB5: right-hand drive, so the driver sits on the right and the ejector seat stays on the left. The hatch is a real cut in the roof,
+  and the hole shows when it has gone. The front over-riders are the `Rams` node. The guns run back into the body, and the gun
+  tips are where they were, because `js/gadgets.js` fires from fixed points.
+- `studio()` in `detail.mjs` now draws every rig with its weight 49% back (the same two lines as in the DeLorean's pull
+  request): without that, a rebuilt rig with `rearW`, such as the buggy, sat 6 cm off its wheels.
+- `PANELS` in `js/rig-model.js` sets how strongly each one's paint reflects.
+- Sizes, old to new: Grenadier 0.70 to 1.37 MB, 92,000 to 192,000 stored triangles; Unimog 0.43 to 1.08 MB, 68,000 to 168,000;
+  buggy 0.46 to 1.02 MB, 57,000 to 140,000; DB5 0.62 to 1.25 MB, 75,000 to 205,000. On Hell's Revenge at
+  Medium a frame with the Grenadier goes from 185 to 211 draw calls and from 0.96 to 1.18 million triangles.
+
+### The modern trucks, panel by panel (owner's ask, 2026-12-28)
+
+F-150 Raptor R, 4Runner TRD Pro, R1T, Hummer EV and Cybertruck were redrawn the same way. Driving figures did not change.
+
+- `tools/rig-hero/modern.mjs` holds what the first four share: `modern(c, lines)` gives wings with a rolled shoulder,
+  swellings over the wheels, the glasshouse, screen, bonnet, roof, bed, mirrors and `sideText`; `forged` draws wheels.
+  A rig file gives the body lines, then draws its own face and tail. `side` is the body without the swelling over a
+  wheel, `swollen` with it. The wing's top runs to the bonnet's own edge (`edgeY`), so the seam stays even at the nose.
+- The area warnings left (R1T, Hummer EV, F-150, each a few per cent too much) show nowhere on the model.
+- `spec.wellLow(s)` in `truck.mjs` says how far down the tub over a wheel hangs; the Hummer EV's nose is too high for the default.
+- `js/rig-model.js`: the four painted ones take the Defenders' calmer paint reflection (`modern`).
+- Front seats and steering wheels stand where they did, for the driver figure. Shapes are drawn by eye, not from photographs.
+- Size and triangles, before to after: F-150 128,000 to 221,000 (1.23 MB), 4Runner 119,000 to 197,000 (1.11 MB), R1T
+  108,000 to 183,000 (0.96 MB), Hummer EV 113,000 to 184,000 (0.95 MB), Cybertruck 51,000 to 137,000 (0.84 MB). On t34 at
+  Medium the F-150 adds 8 draw calls and the Cybertruck 32.
+
+### The race cars, panel by panel (owner's ask, 2026-12-28)
+
+"Improve the visuals of every car that Chat GPT hasn't already updated." The 911 GT3 RS, Corvette ZR1X, Quattro S1, Delta S4
+and RB1 were redrawn; their driving figures did not change. Shapes are drawn by eye, not from photographs or drawings.
+
+- `tools/rig-hero/coupe.mjs` gives the panel kit smooth car bodies: `hull` (sides wrapped round the nose and tail), `loft`
+  (wings, doors, bonnet), `dome` (screen, side glass and roof in one skin), and the parts that go with them: `cabin`, `cockpit`,
+  `lip` (splitters), `plane` and `airfoil` (wings), `boxed` (rally arches), `stripe` (paint that stops at the wheels), `liner`
+  (the dark behind the gaps) and `under`. An edge that follows a hull at one distance from the nose needs several points
+  (`up` in the rig files), because the place on the skin shifts with height.
+- The RB1 (`tools/rig-hero/rb1.mjs`) is closed shells on the detail kit; it no longer uses `loft.mjs`. It keeps its helmet.
+- The builder may warn that small trim pieces lose area (thin bands and lamp strips); those were looked at and are drawn right.
+- `studio()` in `detail.mjs` draws every rig with its weight 49% back, because the game moves the body for `rearW` itself.
+- `diffR` in `js/rigs.js` keeps the plain round differential from showing under these low cars.
+- Sizes: 911 1.16 MB and 188,000 triangles, ZR1X 1.16 MB and 187,000, Quattro 1.01 MB and 176,000, Delta 0.95 MB and
+  171,000, RB1 0.73 MB and 117,000.
+
 ### Ford Ranger Raptor and F-150 Raptor R
 
 Added on the owner's request (2026-12-24), under More until he says where they belong. Figures are from Ford's 2024
@@ -2275,11 +2345,17 @@ technical specification sheets: Ranger Raptor 405 hp, 430 lb-ft, 5,325 lb, 10.7 
 128.7 in wheelbase, LT285/70R17; F-150 Raptor R on 37s 720 hp, 640 lb-ft, 13.1 in, 33.1 / 24.4 / 24.9 degrees, 145.4 in
 wheelbase, 37x12.5R17, 13.0 and 14.1 in of wheel travel. Not on Ford's sheets: the Raptor R's kerb weight (about 5,950 lb
 as reported), the Ranger's wheel travel (estimated) and the engines' idle and redline. Body lines are estimates from
-photographs. Garage pictures are studio renders of the models (`art/rigs/<id>.webp`).
+photographs. Garage pictures are studio renders of the models (`art/rigs/<id>.webp`). Retake them with
+`node tools/rig-hero/cards.mjs [ids]` after a model changes; rigs without `art: true` show the board game's prints instead.
 
 The US Ranger has its own generator. Run `node tools/rig-hero/rigs/ford-ranger-raptor.mjs` from the repository
 root with the detail kit dependencies installed. Leave `DRAFT` unset for baked shading and meshopt packing.
 The shell follows curved cross sections, with separate lamp pockets, bed liner, cockpit and LT285/70R17 wheels.
+Its nose is one curved surface: `skin` turns the corner in plan (`corner`, `lean`, `turn`), and `wrap(u, y)` walks along it
+from the centre line, so the lamps, grille, letters and bumper are outlines drawn on that surface with `panels.mjs` and
+bend round into the wing. Move a lamp by moving its outline, not by placing boxes in front of the body.
+The Bronco Raptor and Wrangler 392 (`hero.mjs`) have their noses made the same way: `cornerNose` in `nose.mjs` is the
+surface, `raptorFace` and `wranglerFace` draw on it, and the bonnet is one sheet whose front edge follows it (`lip`).
 Only the Ranger limits bright peaks in its local reflection probe. Its front arms follow each hub separately
 and the rear axle carries the Watts linkage. These transforms only read wheel positions. Run `node tests/models.mjs`
 in `client/games/rig-hero` to check both cross-axle poses, dirt materials and the mobile budget. Refresh the
@@ -3431,7 +3507,7 @@ left alone, and a rig with its own gear cards and mods for each rival and for th
 - **Back to trail in a race** costs only the ground lost (`RESET_HOLD` was 10 seconds standing still; the owner asked
   for it to go, 2026-12-25, so it is 0; a third call at the same spot still sets the rig down past it and holds it for
   `SPOT_HOLD` 25) for the player and the computer alike, in place of the 30 seconds on the
-  clock. A rival is put back when it is on its side, far off the trail, or has made no ground for `GIVE_UP` seconds.
+  clock. A rival is put back when it is on its side, far off the trail, or has made no ground for `GIVE_UP` seconds (45; `giveUp` in `LEVELS` makes it 32 for Medium and 20 for Hard, so a Hard that an obstacle beats does not lose to a Medium that got lucky).
   The player's Skip still works; a skipped race is shown as not counted and leaves no best. Change rig is off.
 - **The driver** (`RaceDriver`) reads the ground across the trail and picks a line like the test driver, then sets its
   pace from a braking profile over the bends, crests, drops and obstacles ahead. `LEVELS` holds everything that differs
@@ -3858,6 +3934,35 @@ hit over 1.5 m/s makes the usual thump.
 | into its side at 25 mph | 2.5 m | 3.4 m |
 
 Race rivals use the same since run 51 (below). Check: `node tests/contact.mjs`.
+
+### Bodies that do not go into each other (2026-12-28, the owner: "I feel like we go through each other or something")
+
+The rounded box was too small and in the wrong place. Its ends were half circles, so square corners went 0.4 m into the other rig; it sat
+round the center of mass, so tails and spare wheels stuck out; only 40% of an overlap was undone a step, so rigs that lean on each
+other stayed 0.3 m deep; and two rigs over 2.5 m apart in height did not touch at all, which on a steep climb is nose to tail.
+
+- **Shape.** `js/bodies.js` holds how far each rig's body reaches ahead, behind and to the side, measured off its model. `touch` uses it as a
+  real box. `node tests/bodies.mjs` measures again and prints the row for a new or changed rig (without one: catalogue length and width).
+- **Which way out**: the side they came in by, so a fast hit on the nose is not pushed out sideways. Corner on corner glances (`CORNER`, `CUT`).
+- **Height** is looked at where they touch, on the plane each stands on. Coming down on a roof or hood, a rig is held there and slides off (`land`).
+- **Bodies rock**: the push lands below the center of mass (`LOW`), so a rig dips or leans on its springs, by at most `ROCK`.
+- **Order**: touches are worked out after everyone has moved, so nothing is drawn inside something else.
+- **City cars** (`Traffic.meet`) weigh 1.5 to 2.2 t, are thrown and turned, slide to a stop, and drive back to their lane. They used to be fixed posts.
+- **Friends online** see each other a moment late, so one screen could show a crash the other never had. Each game now works out the hit it sees on
+  both rigs, shows the friend's rig pushed at once, and sends the push with its reports (slots 31 to 35, no server change). The other game takes
+  what is left of it after the push it saw itself, so one crash counts once. A friend on an older version just does not feel the extra push.
+- `HIT` and the returned closing speed are what the derby reads for damage.
+- `touch(a, b, true)` moves only `a`: the derby online uses it for a rig another game drives, and sends its own hits.
+
+| at most inside each other | before | now |
+|---|---|---|
+| Wrangler into the back of a Bronco, 30 mph | 30 cm | 1 cm |
+| corner on corner, 30 mph | 55 cm | 8 cm |
+| into the tail of one across the road, 25 mph | 68 cm | 1 cm |
+| at 45 degrees, 25 mph | 72 cm | 1 cm |
+| nose to tail on a 40 degree climb | 94 cm | 0 |
+
+Checks: `tests/contact.mjs` (also two friends 30, 120 and 250 ms apart), `tests/bodies.mjs`.
 
 `tests/city-race.mjs` counted the speed lost in one frame, so a wall that dragged a rival to a stop was not counted at all. It now counts the most speed
 lost within a second of a touch, and its limits were set again for that (2, 6 and 12 hard knocks on Easy, Medium and Hard). By that measure, six races on
@@ -5110,7 +5215,7 @@ The M1A2 Abrams, `m1-abrams`, under More. A rig with a `tracks` row in `js/rigs.
     `trace` finds what a round meets (rig, building, water, ground), `coax(veh)` is the machine gun's muzzle. It pushes rigs a little; only a derby counts damage.
   - A car's weapons turn 60 degrees either side of the nose, 15 down and 29 up (`swing`, `veh.sight`); past that the ring goes dashed and the cross stops at the edge. A rocket is thrown to
     come down on the cross, and ahead of a moving rig. Rivals in a derby have no `veh.sight` and shoot straight ahead, as before.
-  - Online: numbers 33 to 35 of a report are which guns fire and where a car's weapons point. Check: `tests/aim.mjs`.
+  - Online: numbers 38 to 40 of a report are which guns fire and where a car's weapons point. Check: `tests/aim.mjs`.
 - **For a game mode.** `game.guns().fire(veh, model, point)` fires any rig's gun, each with its own time to load; set `veh.gun.aim` and call
   `train(veh, dt)` each step to turn it. Every rig thrown is reported to `game.strike({ kind: "shell", by, veh, direct, power, p, at, dir, speed })` if there is one.
   `veh.tracks.thrown[0 or 1] = true` takes a track off: it then only turns.
@@ -5251,3 +5356,23 @@ calls and 2.94 M triangles, against t38 1,481 ms, 381 and 2.15 M: it is the heav
 
 Checks: `tests/ferry.mjs` (the ferry both ways, the banks, every bridge), `tests/obstacles.mjs k10` (13 of 13 hold their rating),
 `tests/all-trails.mjs jeep-wrangler-jl k10` (end to end, no resets). Not done: jungle sounds. Not tried: a real phone or iPad.
+
+## Shifting on loose ground (`js/gearbox.js`, 2026-12-28)
+Matt: "does it shift too early on loose Ground?", "I spin my tires a lot on dirt", "And rock too ... if you're stuck, cars don't
+just start shifting up a bunch." It did: the automatic read the driven wheels alone, so wheelspin ran it up. Floored on sand the G 63 was in third
+at 3 mph; in 4 Low in mud it reached fourth without moving.
+- `Gearbox.held`: off the pavement (more tyres on anything else than on `ASPHALT`), while the driven wheels turn more than `SPIN_OVER`
+  past the rig's own speed, the box keeps its gear until the road speed reaches `SPIN_ROAD` of the change-up point. The driving model hands it
+  `loose`, `road` and `soft` just before `step`. With the aids on or off; never in manual mode, and electric rigs have one gear.
+- On loose ground the rev limiter works in the automatic too (`pull`), so a held gear cannot spin past its redline.
+- `SOFT_UP`: it changes up later on loose ground in low range and in the Sand, Mud and Slippery modes.
+- Pavement is the same to the figure. Floored for ten seconds on deep sand in 4 Low a Wrangler now gets 85 m, against 15.
+- Less wheelspin climbs better, so the obstacles that moved were resized with `FIX=1 node tools/rig-hero/obstacles-grade.mjs`.
+- Check: `node tests/loose-gears.mjs` ("Loose ground gear check passed.").
+
+### Rebuilt rigs on Low graphics (2026-12-28)
+
+The panel by panel rigs hold two to three times the triangles they had. On Medium a race of four of them costs what a race of the Bronco,
+Wrangler, G 63 and Jimny already did (2.8 against 3.0 million triangles a frame). On Low those four have lighter files (`-far.glb`) and the
+rebuilt ones had none: a race of four went from 0.72 to 1.05 million. `js/lighter.js` now thins a rig to about 100,000 triangles as it loads
+on Low: 0.70 million, less than before, with no extra download. The Garage and the camp show the full model.

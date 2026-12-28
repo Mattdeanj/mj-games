@@ -131,7 +131,7 @@ export class Game {
     const dir = DATA + groundOf(this.trailId) + "/";
     progress(0.05, "Reading the map");
     // the rigs do not wait for the map: their models come down while it is read
-    const rigP = loadRig(this.rig), rig2P = this.convoyRig ? loadRig(this.convoyRig).catch(e => (console.error(e), null)) : null; rigP.catch(() => {});
+    const rigP = loadRig(this.rig, this.settings.quality === "low"), rig2P = this.convoyRig ? loadRig(this.convoyRig, this.settings.quality === "low").catch(e => (console.error(e), null)) : null; rigP.catch(() => {});
     const meta = await (await fetch(dir + "meta.json")).json(); if (this.trailId === PIT) { meta.place = PIT; meta.name = "Demolition derby"; }
     const read = reader(dir, meta), world = this.world = new World(meta, read);
     read.ahead([meta.far.file, ...meta.mid.packs.map(p => p.h), meta.color && meta.color.file, meta.city && meta.city.file, ...meta.near.packs.filter(p => p.s0 < 700).flatMap(p => [p.h, p.s])]); if (this.app.logStart && !this.derbySetup) this.app.logStart(this.trailId, (meta.obstacles || []).map(o => o.name));
@@ -142,7 +142,7 @@ export class Game {
     progress(0.3, "Laying out the trail");
     const total = Math.max(1, meta.near.packs.filter(p => p.s0 < 700).length); let got = 0;
     const jobs = meta.near.packs.map((p, i) => p.s0 < 700 ? world.loadPack(i).then(() => progress(0.3 + 0.45 * (++got / total), "Laying out the trail")) : null);
-    const [asset, img, asset2] = await Promise.all([rigP, meta.color ? picture(read(meta.color.file)).catch(() => null) : null, rig2P || (this.convoyRig ? loadRig(this.convoyRig).catch(e => (console.error(e), null)) : null), ...jobs, world.want(0)]);
+    const [asset, img, asset2] = await Promise.all([rigP, meta.color ? picture(read(meta.color.file)).catch(() => null) : null, rig2P || (this.convoyRig ? loadRig(this.convoyRig, this.settings.quality === "low").catch(e => (console.error(e), null)) : null), ...jobs, world.want(0)]);
     progress(0.8, "Building the scene");
     const q = this.q = this.settings.quality === "low" ? 0.6 : this.settings.quality === "high" ? 1.25 : 0.9;
     const canvas = this.app.canvas;
@@ -391,7 +391,7 @@ export class Game {
     this.feel.step(v, dt, !v.ev && v.rpm > 0.985 && Math.abs(inp.drive) > 0.5);
     // events from the physics
     for (const e of v.events) {
-      if (e.type === "hit") { this.sound.thump(e.amount); if (this.input.pads) this.input.pads.pulse(Math.min(1, 0.15 + e.amount / 4), 90 + Math.min(200, e.amount * 35)); if (e.amount > 1) this.feel.tap(0.2 + e.amount / 5, true); if (e.amount > 2.5) this.hud[e.kind === "water" ? "say" : "news"](e.kind === "roof" ? "The roof took that one." : e.kind === "landing" ? "Hard landing." : e.kind === "water" ? "Water in the engine. It'll restart in a few seconds." : "That hit the " + (e.kind === "belly" || e.kind === "diff" || e.kind === "rocker" ? "underside" : e.kind) + ".", 2.5); }
+      if (e.type === "hit") { this.sound.thump(e.amount); if (this.input.pads) this.input.pads.pulse(Math.min(1, 0.15 + e.amount / 4), 90 + Math.min(200, e.amount * 35)); if (e.amount > 1) this.feel.tap(0.2 + e.amount / 5, true); if (e.amount > 2.5) this.hud[e.kind === "water" ? "say" : "news"](e.kind === "roof" ? "The roof took that one." : e.kind === "landing" ? "Hard landing." : e.kind === "rig" ? "You two hit each other." : e.kind === "car" ? "You hit a car." : e.kind === "water" ? "Water in the engine. It'll restart in a few seconds." : "That hit the " + (e.kind === "belly" || e.kind === "diff" || e.kind === "rocker" ? "underside" : e.kind) + ".", 2.5); }
             else if (e.type === "launch") this.hud.say(e.go ? "Launch!" : this.race && this.race.holding || this.rally && this.rally.holding ? "Launch control ready. Keep the gas down: it goes on the green." : "Launch control ready. Let go of the brake.", e.go ? 1.2 : 3);
             else if (e.type === "sway-auto") { this.hud.say("Sway bar reconnected at speed.", 3); this.hud.sync(); }
             // a clutch box leant on at a standstill; and, once a drive, how much the height is costing this engine
@@ -762,7 +762,7 @@ export class Game {
   // Eject: the Tumbler is finished and its driver rides on with the two front wheels, as the Batpod.
   async ejectPod() {
     if (this.pod || !this.rig.jet || this.done || this._ejecting) return; if (this.derby) return this.hud.say("Not in the derby: the Tumbler stays in one piece, for as long as it can.", 3); this._ejecting = true;
-    let asset; try { asset = await loadRig(POD); } catch (e) { console.error(e); this._ejecting = false; this.hud.say("The Batpod would not release.", 3); return; }
+    let asset; try { asset = await loadRig(POD, this.settings.quality === "low"); } catch (e) { console.error(e); this._ejecting = false; this.hud.say("The Batpod would not release.", 3); return; }
     const v = this.veh, m = v.m, fx = -m[6], fz = -m[8], sp = Math.max(9, v.fwdSpeed), at = [v.p[0], v.p[1], v.p[2]], R = Math.random;
     if (this.convoy && this.convoy.strap) this.convoy.unstrap(); v.winch = null; this.recovery && this.recovery.clear && this.recovery.clear();
     // The Tumbler stays where it stopped, burnt out, without the wheels that left.
@@ -789,7 +789,7 @@ export class Game {
   // Reset Tumbler: the Batpod is traded back for a whole Tumbler, where the Batpod stands.
   async resetTumbler() {
     if (!this.pod || this.done || this._ejecting) return; this._ejecting = true;
-    let asset; try { asset = await loadRig(this.rig); } catch (e) { console.error(e); this._ejecting = false; this.hud.say("The Tumbler would not come back.", 3); return; }
+    let asset; try { asset = await loadRig(this.rig, this.settings.quality === "low"); } catch (e) { console.error(e); this._ejecting = false; this.hud.say("The Tumbler would not come back.", 3); return; }
     const v = this.veh, m = v.m, fx = -m[6], fz = -m[8], heading = Math.atan2(fx, -fz), at = [v.p[0], v.p[2]], keep = { tc: v.tc, mode: v.mode, time: v.time, rain: v.rain };
     this.scene.remove(this.model.root); if (this.wreck) { this.scene.remove(this.wreck); this.wreck = null; }
     v.winch = null;
@@ -935,7 +935,7 @@ export class Game {
   async _driver(d) {
     const rig = RIG[d.rig] || this.rig; if (this.remotes.has(d.id) || !this.net) return;
     this.remotes.set(d.id, null);                       // the seat is taken while the model loads
-    let asset = null; try { asset = await loadRig(rig); } catch (e) { console.error(e); }
+    let asset = null; try { asset = await loadRig(rig, this.settings.quality === "low"); } catch (e) { console.error(e); }
     if (this.gone || !this.remotes.has(d.id) || this.remotes.get(d.id)) return;
     if (!asset) { this.remotes.delete(d.id); return; }
     if (rig.cannon || rig.jet || rig.bond) this.guns(); const r = new RemoteRig(this, d, rig, asset); r.veh.rain = this.rain; r.grime = new Grime(r.model, r.veh, this._grimeCols[0], this._grimeCols[1]);

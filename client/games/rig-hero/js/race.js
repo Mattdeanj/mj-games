@@ -54,11 +54,11 @@ export class Race {
   }
   // the computer's rigs: built before the first frame, like the player's own
   async load() {
-    if (!this.lead) { this.assets = new Map(); for (const c of this.setup.cars) if (RIG[c.rig]) try { this.assets.set(c.rig, await loadRig(RIG[c.rig])); } catch (e) { console.error(e); } return; }
+    if (!this.lead) { this.assets = new Map(); for (const c of this.setup.cars) if (RIG[c.rig]) try { this.assets.set(c.rig, await loadRig(RIG[c.rig], this.g.settings.quality === "low")); } catch (e) { console.error(e); } return; }
     const g = this.g, names = new Map(), all = [], others = () => { const T = g.city && g.city.traffic; if (!T) return this.field; all.length = 0; all.push(...this.field, ...T.along(this.w)); return all; };      // in a city its cars are in the way like any rig
     for (let k = 0; k < this.setup.cars.length; k++) {
       const c = this.setup.cars[k], rig = RIG[c.rig]; if (!rig) continue;
-      let asset; try { asset = await loadRig(rig); } catch (e) { console.error(e); continue; }
+      let asset; try { asset = await loadRig(rig, this.g.settings.quality === "low"); } catch (e) { console.error(e); continue; }
       const n = (names.get(rig.name) || 0) + 1; names.set(rig.name, n);
       const r = new Racer(this.w, rig, c.gear, this.setup.level, { finish: this.fin, others, line: g.city ? g.city.raceLine() : null, seed: k + 1, name: n > 1 ? rig.name + " " + n : rig.name });
       r.veh.rain = g.rain; r.color = COLORS[k % COLORS.length];
@@ -145,7 +145,6 @@ export class Race {
   _cars(dt) {
     const m = this.mate;
     if (!this._vs || !!m !== this._two) { this._two = !!m; this._vs = [this.g.veh, ...(m ? [m.g.veh] : []), ...this.cars.map(r => r.veh)]; } this._vs[0] = this.g.veh; if (m) this._vs[1] = m.g.veh;
-    shove(this._vs, m ? 2 : 0);
     let note = null; const t = this.t >= 0 ? this.t : -1;
     for (const r of this.cars) {
       if (r.frozen) continue;
@@ -153,6 +152,7 @@ export class Race {
       if (n) note = r.name + (n.past ? " was spotted through after three tries: held " + SPOT_HOLD + " seconds." : n.why === "over" ? " went over and was put back on the trail." : n.why === "off" ? " left the trail and was put back on it." : " got stuck and was put back on the trail.");
       if (r.done && !was) { this._crossed(r); if (m) m._crossed(r); }
     }
+    shove(this._vs, m ? 2 : 0, this._bang || (this._bang = (i, hit) => { if (i < (this._two ? 2 : 1)) this._vs[i]._hit((hit - 1.5) * 3, "rig"); }));      // (once all have moved, so none is drawn inside another; a hit on a driver is heard)
     return note;
   }
   _crossed(r) {

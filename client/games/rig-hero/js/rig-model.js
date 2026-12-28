@@ -7,6 +7,7 @@ import { MUD, SAND, DIRT, GRAVEL } from "./surfaces.js";
 import { gearLooks } from "./gear-looks.js";
 import { tyreSquash } from "./tyre-squash.js";
 import { buildTank } from "./tank-model.js";
+import { lighten } from "./lighter.js";
 
 const detailedIds = new Set(["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx", "mercedes-g-class"]);
 // Rigs rebuilt on tools/rig-hero/detail.mjs: compressed like the five above and lit by the same studio probe.
@@ -33,7 +34,8 @@ export function warmRig(rig) {
   return got;
 }
 
-export async function loadRig(rig) {
+// low: for Low graphics, with fewer triangles (js/lighter.js).
+export async function loadRig(rig, low = false) {
   const hero = isHero(rig);
   // the model, its decoder and the probe are asked for together
   const dataP = file(rigUrl(rig)).catch((e) => { throw new Error("Could not load " + rig.name + " (" + e.message + ")"); });
@@ -48,6 +50,7 @@ export async function loadRig(rig) {
     probeP,
   ]);
   const { scene } = sceneData;
+  if (low && !detailedIds.has(rig.id)) await lighten(scene).catch((e) => console.warn("Rig not thinned", e));
   if (probe) {
     scene.userData.probe = probe;
     scene.traverse((mesh) => {
@@ -55,7 +58,7 @@ export async function loadRig(rig) {
       const mat = mesh.material;
       mat.envMap = probe;
       mat.envMapIntensity = rig.tracks ? 0.7 : mat.name === "Paint" ? 1.44 : 0.98;
-      if (mat.name === "Paint" && rig.id.startsWith("defender-")) mat.envMapIntensity = 0.85;      // solid colours on big flat panels: more than this bleaches them
+      if (mat.name === "Paint" && PANELS[rig.id]) mat.envMapIntensity = PANELS[rig.id];
       if (rig.id === "ford-ranger-raptor") {
         if (mat.name === "Paint") mat.envMapIntensity = 0.23;
         if (mat.name === "Rubber") mat.envMapIntensity = 0.69;
@@ -70,6 +73,10 @@ export async function loadRig(rig) {
   return scene;
 }
 
+// Rigs drawn from separate panels (tools/rig-hero/panels.mjs), and how strongly each one's paint mirrors the sky: solid colours on big
+// flat panels bleach with more than this. A rig without a row has 1.44.
+const PANELS = { "defender-classic": 0.85, "defender-new": 0.85, "willys-mb": 0.85, "toyota-fj40": 0.85, "chevy-k5": 0.85, "toyota-older": 0.85, "humvee": 0.85, "ineos-grenadier": 0.85, "unimog": 0.7, "dune-buggy": 1, "aston-db5": 1,
+  "ford-f150-raptor-r": 0.85, "toyota-trd-pro": 0.85, "rivian-r1t": 0.85, "gmc-hummer-ev": 0.85 };
 // Per-vehicle reflection probe. The game's sky remains the fallback.
 async function loadProbe(id) {
   const { RGBELoader } = await import("../vendor/RGBELoader.js");
@@ -596,3 +603,4 @@ export function buildRig(rig, veh, gear, scene) {
 }
 const _t = [0, 0, 0],
   _x = new THREE.Vector3(1, 0, 0);
+

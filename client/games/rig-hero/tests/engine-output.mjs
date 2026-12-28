@@ -12,9 +12,9 @@ for (const id in RIG) {
   for (let t = 0; t < 45; t += DT) { v.step(DT, IN(1)); v.output(o); mh = Math.max(mh, o[0]); mt = Math.max(mt, o[1]);
     if (!v.ev && o[1] > 5) off = Math.max(off, Math.abs(o[1] * v.box.x * v.box.red / 5252 / o[0] - 1));
     if (o[0] > hp * 0.5 && !v.jetOn && t > 4 && v.box.shiftT <= 0 && v.engF > 0.8 && v.spinMax < 0.3) wheel = Math.max(wheel, Math.abs(v.drive * v.engV / 0.85 / 745.7 / o[0] - 1)); }
-  check(mh > hp * (v.rig.id === "tesla-roadster" ? 0.9 : 0.95) && mh < hp * 1.03 && mt > tq * 0.95 && mt < tq * 1.03 && off < 0.08 && (wheel < 0.08 || v.rig.pod), `${id.padEnd(20)} rated ${hp} hp ${tq} lb-ft, shows up to ${mh.toFixed(0)} and ${mt.toFixed(0)}; hp against torque x rpm off by ${(off * 100).toFixed(1)}%; against the wheels ${(wheel * 100).toFixed(0)}%`);
+  check(mh > hp * (v.rig.id === "tesla-roadster" ? 0.9 : 0.95) && mh < hp * 1.03 && mt > tq * 0.95 && mt < tq * 1.03 && off < 0.08 && (wheel < 0.08 || v.rig.pod || v.rig.tracks), `${id.padEnd(20)} rated ${hp} hp ${tq} lb-ft, shows up to ${mh.toFixed(0)} and ${mt.toFixed(0)}; hp against torque x rpm off by ${(off * 100).toFixed(1)}%; against the wheels ${(wheel * 100).toFixed(0)}%`);
 }
-// (the Roadster's traction control never lets it use quite all of its power: 93%)
+// (a tank loses more on the way to its tracks, and is held at 42 mph; the Roadster's traction control never lets it use quite all of its power: 93%)
 const at = (v, d, secs, x = {}) => { let m = [0, 0]; for (let t = 0; t < secs; t += DT) { v.step(DT, Object.assign(IN(d), x)); v.output(o); m = [Math.max(m[0], o[0]), Math.max(m[1], o[1])]; } return m; };
 { const v = rig("jeep-wrangler-jl", ASPHALT, 50); at(v, 0, 1); v.output(o); check(o[0] === 0 && o[1] === 0, `feet off at 50 mph: ${o[0]} hp, ${o[1]} lb-ft`);
   const half = at(rig("jeep-wrangler-jl", ASPHALT, 50), 0.5, 3)[0], full = at(rig("jeep-wrangler-jl", ASPHALT, 50), 1, 3)[0]; check(half > full * 0.15 && half < full * 0.65, `half a foot ${half.toFixed(0)} hp, all of it ${full.toFixed(0)}`); }

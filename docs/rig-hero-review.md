@@ -472,3 +472,27 @@ Fixed:
 
 Runs 85 and 86: nothing to fix. Update tried as a phone, from today's website: good signal, slow list, no connection, some scripts never saved.
 Each opened and drove. Not tried: Safari, a real phone, an iPad or a controller.
+
+## 2026-12-28, 02:35 to 04:20 Denver: solid collisions, the shifting and every rebuilt car (PRs 120, 121, 122, 125 to 128, and 115 to `4a11fc76`), in one version
+
+Left out on purpose: PR 101 (High graphics, held until the owner has tried it), PRs 123, 124 and 129 (newer asks, for the
+phone copy). PR 115's `1375cc5b` only adds PR 123 to it.
+
+Faults that only show when they meet, or that a check here found, all fixed on PR 103:
+- **Two uses of the same places in the online report.** The push on a rig that was hit is now 33 to 37, behind the winch
+  line and the weapons.
+- **A convoy rig was pushed twice a step**, by its own old touch rule and by the new one. Only the new one is left.
+- **Online derby, a crash the two games saw at different strengths** (`rammed` in `js/derby-core.js`). A much harder report
+  within 0.6 s was dealt out in full on top of the first: thrown and hurt twice. Now only the difference is added. The other
+  misses of `tests/derby-online.mjs` were the test comparing before a last message had come; it waits for it now.
+- **Low graphics drew the rebuilt rigs in full**: a race of four went from 0.72 to 1.05 million triangles. They are
+  thinned as they load (`js/lighter.js`): 0.70. Medium draws 2.8 million in the heaviest race of four, against the
+  3.0 that Bronco, Wrangler, G 63 and Jimny already draw.
+- **Rigs' reach** (`js/bodies.js`) measured again for eleven rebuilt rigs.
+- **Two obstacles lost their grade with the new shifting**, Castle Rock Headwall (k9) and Truckers' Ruts (k10). Sized
+  again; every obstacle on all 25 places holds.
+- `tests/engine-output.mjs` leaves out the tank at its governed top speed.
+
+Checked on the joined version: about fifty of the game's checks, types, 306 server tests, and an update from today's
+website as a phone does it. `drag`, `split`, `split-online`, `online`, `friends`, `camp`, `derby-ui` and `race-online`
+fail now and then on a busy machine: believe them only when they run alone. Not tried on a real phone.

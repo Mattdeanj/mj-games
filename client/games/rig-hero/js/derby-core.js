@@ -180,12 +180,13 @@ export function clash(cars, t, told, ram) {
 }
 
 // Another player's game says its rig met one of ours: hit = { vn, into: ours, at, dir: in our rig's axes }. If our own game has
-// already seen that touch it was dealt with then; if not (each sees the other a moment late), ours is thrown and hurt now.
+// already seen that touch it was dealt with then; if not (each sees the other a moment late), ours is thrown and hurt now, and if ours
+// saw much less of it (only the glancing start), by the rest.
 export function rammed(cars, mine, other, hit, t) {
-  const C = cars.last || (cars.last = new Map()), key = pairKey(cars.indexOf(mine), cars.indexOf(other)), e = C.get(key); if (e && t - e.t < FAR_PAIR && hit.vn < e.vn * 1.6) return 0;
-  C.set(key, { t, vn: hit.vn }); const v = mine.veh, m = v.m, M = other.veh.mass, k = hit.vn * 1.08 * M / (v.mass + M), d = hit.dir, x = m[0] * d[0] + m[3] * d[1] + m[6] * d[2], z = m[2] * d[0] + m[5] * d[1] + m[8] * d[2];
+  const C = cars.last || (cars.last = new Map()), key = pairKey(cars.indexOf(mine), cars.indexOf(other)), e = C.get(key), had = e && t - e.t < FAR_PAIR ? e.vn : 0; if (hit.vn < had * 1.6) return 0;
+  C.set(key, { t, vn: hit.vn }); const v = mine.veh, m = v.m, M = other.veh.mass, k = (hit.vn - had) * 1.08 * M / (v.mass + M), d = hit.dir, x = m[0] * d[0] + m[3] * d[1] + m[6] * d[2], z = m[2] * d[0] + m[5] * d[1] + m[8] * d[2];
   v.v[0] += x * k; v.v[2] += z * k; const rx = m[0] * hit.at[0] + m[6] * hit.at[2], rz = m[2] * hit.at[0] + m[8] * hit.at[2]; v.w[1] += Math.max(-2, Math.min(2, (rz * x - rx * z) * 0.6 * k * v.mass / v.Iy));
-  const dmg = crash(hit.vn, v.mass, M, hit.into) * tired(t); return dmg ? mine.dmg.take({ dmg, kind: "ram", by: other.dmg, at: hit.at, dir: d }, t) : 0;
+  const dmg = (crash(hit.vn, v.mass, M, hit.into) - crash(had, v.mass, M, hit.into)) * tired(t); return dmg ? mine.dmg.take({ dmg, kind: "ram", by: other.dmg, at: hit.at, dir: d }, t) : 0;
 }
 
 // The pit: a rounded floor with a concrete wall round it that nobody gets over.

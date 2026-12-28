@@ -7,7 +7,7 @@
 // points near it the way the blow went, unevenly, and works out their shading again. What moves on its own (axles, a
 // shield, a face, a turret) is left as the rig's model has it.
 import * as THREE from "../vendor/three.module.min.js";
-import { MeshoptSimplifier } from "../vendor/meshopt_simplifier.module.js";
+import { thin, thinReady } from "./lighter.js";
 
 const LEAVE = /^(Axle|Link|Arms|Coil|Shield|Rams|Guns|Minis|Hatch|Passenger|Fan|Skirts|Wing|Lids|Mouth|Eye|Buck|Drum|Cable|Hook|Turret|Gun|Track|Wheel|Sprocket|Idler|Barrel|Muzzle)/;
 const HULL = 0, NAMES = ["", "bumperF", "bumperR", "hood", "trunk", "fenderFL", "fenderFR", "doorL", "doorR", "fenderRL", "fenderRR"];
@@ -60,14 +60,7 @@ class Pool {
   }
 }
 
-// A mesh's triangles, thinned: a new list over the same points.
-function thin(g, keep, err) {
-  const n = g.attributes.position.count, idx = g.index ? Uint32Array.from(g.index.array) : Uint32Array.from({ length: n }, (_, i) => i); if (keep >= 1 || idx.length < 300 || !MeshoptSimplifier.supported) return idx;
-  const P = g.attributes.position, f = new Float32Array(n * 3); for (let i = 0; i < n; i++) { f[i * 3] = P.getX(i); f[i * 3 + 1] = P.getY(i); f[i * 3 + 2] = P.getZ(i); }
-  return MeshoptSimplifier.simplify(idx, f, 3, Math.max(3, Math.floor(idx.length * keep / 3) * 3), err)[0];
-}
-
-export const wreckReady = () => MeshoptSimplifier.ready;
+export { thinReady as wreckReady };
 
 export class Wreck {
   // o: { triangles: budget for the body, wheel: for each wheel, merged: few plain materials (a rival) or the rig's own (yours), fold: longest edge }
