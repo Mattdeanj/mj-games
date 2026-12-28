@@ -344,7 +344,7 @@ export const GEAR = [
   ["winch", "Winch", "Tap where to hook it. It pulls with throttle or on its own, and a snatch block doubles the pull."],
   ["shovel", "Shovel", "Clears the ground from around buried tyres, as often as you need."],
   ["spare-tire", "Spare Tire", "Not in use yet.", 1],
-  ["zip-ties", "Zip Ties", "Not in use yet.", 1],
+  ["zip-ties", "Zip Ties", "Trail repairs go twice as fast. Needs Damage turned on in Settings: with it off, nothing breaks."],
   ["roll-cage", "Roll Cage", "Roll it and the rig keeps rolling until it is back on its tyres."],
   ["skid-plates", "Skid Plates", "The belly slides over rock instead of hanging the rig up."],
   ["spotter", "Spotter", "Stands at each obstacle and signals the line: come ahead, driver left or right, stop."],

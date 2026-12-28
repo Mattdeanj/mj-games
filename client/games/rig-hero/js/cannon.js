@@ -79,6 +79,7 @@ export class Cannon {
   press() {
     const g = this.g, v = g.veh; if (!this.mine || g.paused || g.done || g.busy > 0 || g.race && g.race.holding) return;
     if (g.derby && !(v.gun.load > 0) && !g.derby.arm("shell")) return;      // the derby has its own say: weapons off, knocked out, not started yet
+    if (g.harm && !g.harm.may("shell")) return;
     if (v.gun.load > 0) { g.sound.click(); return; }
     if (this.fire(v, g.model, null) && !this.told) { this.told = 1; if (!g.kid) g.hud.say("On the way! Drag the view to aim: the turret follows it.", 4); }
   }
@@ -222,7 +223,7 @@ export class Cannon {
     const g = this.g, v = g.veh;
     if (this.mine) { if (!g.done) v.gun.aim = this.look(g.camera); train(v, dt); }
     if (g.net) for (const r of g.remotes.values()) if (r && r.seen && r.shot) { this.theirs(r.veh, r.shot); r.shot = null; }
-    if (g.net) for (const r of g.remotes.values()) if (r && r.seen && r.blast) { if (!g.derby) this.burst(r.blast.p, { by: r.veh, dir: r.blast.dir, size: r.blast.size }); r.blast = null; }      // (a derby shows the weapon itself being fired: js/derby-link.js)
+    if (g.net) for (const r of g.remotes.values()) if (r && r.seen && r.blast) { if (!g.derby) this.burst(r.blast.p, { by: r.veh, dir: r.blast.dir, size: r.blast.size }); if (g.harm && r.blast.size > 0.6) g.harm.burst("rocket", r.veh, ...r.blast.p); r.blast = null; }      // (a derby shows the weapon itself being fired: js/derby-link.js)
     for (let i = this.shells.length - 1; i >= 0; i--) {
       const s = this.shells[i]; let e = null; s.t -= dt;
       if (s.end) { s.v[1] -= 9.81 * dt; for (let j = 0; j < 3; j++) s.p[j] += s.v[j] * dt; s.far += SPEED * dt; if (s.t <= 0) { let veh = null, at = null; for (const o of this.targets(s.by)) { const q = inside(o, s.end[0], s.end[1], s.end[2], 0.5); if (q) { veh = o; at = q; } } const w = g.world, gy = w.height(s.end[0], s.end[2]); e = { p: s.end, veh, at, water: !veh && s.end[1] > gy + 0.25 && w.waterDepth(s.end[0], s.end[2], gy) > 0.3 }; } }

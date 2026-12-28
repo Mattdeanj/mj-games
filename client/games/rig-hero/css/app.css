@@ -646,6 +646,8 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
   .touch .hud-top .stats { margin-left: auto; }
   .touch .hud-msg { position: static; transform: none; order: 5; flex: 1 1 0; width: auto; max-width: none; min-width: 0; align-self: flex-start; }
   .touch .hud-top .tele { order: 6; margin-left: 0; }
+  /* a damage picture beside the gauges: the announcements move to a line of their own */
+  .touch .harmbar:not([hidden]) ~ .hud-msg { order: 8; flex-basis: 100%; } .touch .harmbar:not([hidden]) ~ .tele { margin-left: auto; }
   /* a short screen (the game inside the Claude app): a lower gate, and lower keys so that every row of them fits */
   @media (max-height: 700px) { .touch .actions, .touch .gadgets { gap: 3px; } .touch .actions .key, .touch .gadgets .key { min-height: 29px; padding: 3px 6px; font-size: 12px; } .touch .shifter, .touch .nosb, .touch .gadgets, .touch .actions, .touch .dash, .touch .dash-show, .touch .steer, .touch .pedals { margin-top: 4px; }
     .shifter.gate .sh-plate { --mid: 16px; grid-template-rows: 30px 16px 30px; } .shifter.lever { grid-template-rows: 36px 26px 36px; } }
@@ -917,6 +919,10 @@ button.t-room:focus-visible { outline: 2px solid var(--amber); outline-offset: 1
 .derbybar .d-health { display: block; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .16); overflow: hidden; }
 .derbybar .d-health u { display: block; height: 100%; width: 100%; border-radius: 3px; transition: width .25s; }
 .derbybar .d-fault { font-size: 12px; line-height: 1.1; color: var(--bone); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
+/* the same picture with the Damage switch on (js/harm.js), there only while something is broken */
+.harmbar[hidden] { display: none; } .harmbar .d-read { min-width: 92px; } .harmbar .d-rig { width: 28px; height: 42px; }
+.repair-key { touch-action: none; user-select: none; -webkit-user-select: none; }
+.touch .harmbar { order: 5; flex: 0 1 auto; min-width: 0; } .touch .harmbar .d-read { min-width: 0; width: 100px; }
 .gadgets .key[data-wait]:not([data-wait=""]) { opacity: .62; } .gadgets .key[data-wait]:not([data-wait=""])::after { content: " " attr(data-wait); font-variant-numeric: tabular-nums; }
 /* before a derby with friends: who is here */
 .derby-in { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; } .derby-in li { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; }

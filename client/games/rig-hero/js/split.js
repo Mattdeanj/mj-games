@@ -23,7 +23,7 @@ import { serverLine } from "./friends.js";
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (label, cls, fn) => { const b = el("button", "key " + (cls || ""), label); b.type = "button"; b.onclick = fn; return b; };
 const KEEP = 160;      // how many of a trail's files are held for the half that has not asked for them yet
-const SHARED = ["quality", "time", "weather", "units", "sound"];      // settings that are the screen's, not a driver's
+const SHARED = ["quality", "time", "weather", "units", "sound", "damage"];      // settings that are the screen's, not a driver's
 
 // ---------------------------------------------------------------- which controller is whose
 export class SeatPads {
@@ -146,10 +146,10 @@ class Seat {
   // Units and sound are the screen's: changed in one half's pause menu, they change in the main Settings and in the other half.
   keep(settings) {
     const sp = this.split, own = sp.app, k = sp.cfg.kid, on = !!settings.kid; let save = false; if (k[this.n - 1] !== on) { k[this.n - 1] = on; save = true; }
-    for (const key of ["units", "sound"]) {
+    for (const key of ["units", "sound", "damage"]) {
       if (settings[key] === undefined || settings[key] === own.settings[key]) continue; own.settings[key] = settings[key]; save = true;
       const m = this.mate && this.mate.app; if (!m || m._shut) continue; m.settings[key] = settings[key];
-      if (key === "sound") m.sound.setOn(settings.sound); else if (m.game && m.game.hud && m.game.hud.unit) m.game.hud.unit.textContent = settings.units === "km" ? "km/h" : "mph";
+      if (key === "sound") m.sound.setOn(settings.sound); else if (key === "damage") { if (m.game && m.game.hud) m.game.setDamage(settings.damage); } else if (m.game && m.game.hud && m.game.hud.unit) m.game.hud.unit.textContent = settings.units === "km" ? "km/h" : "mph";
     }
     if (save) own.persist();
   }

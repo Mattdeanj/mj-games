@@ -153,7 +153,7 @@ export class RemoteRig {
   _struck([, x, z, turn]) {
     const me = this.g.veh, v = this.veh, l = Math.hypot(x, z) * 1000; if (!l || Math.hypot(me.p[0] - v.p[0], me.p[2] - v.p[2]) > 15 || this.g.drag && this.g.drag.still()) return;
     const left = Math.max(0, l - this.own); this.own = Math.max(0, this.own - l); const k = Math.min(left, MOST * me.mass) / l, dv = l * k * me.inv; if (!k) return;
-    me.v[0] += x * 1000 * k * me.inv; me.v[2] += z * 1000 * k * me.inv; me.w[1] += Math.max(-3, Math.min(3, turn * k)); me.bumped = Math.max(me.bumped || 0, dv); if (dv > 1) me._hit((dv - 0.5) * 3, "rig");
+    me.v[0] += x * 1000 * k * me.inv; me.v[2] += z * 1000 * k * me.inv; me.w[1] += Math.max(-3, Math.min(3, turn * k)); me.bumped = Math.max(me.bumped || 0, dv); if (dv > 1) me._hit((dv - 0.5) * 3, "rig"); if (me.harm) me.harm.met(dv * (me.mass + v.mass) / v.mass, v, (me.p[0] + v.p[0]) / 2, (me.p[2] + v.p[2]) / 2, x * 1000 / l, z * 1000 / l, 0.5);
   }
   // Two rigs that touch, theirs on another device. Theirs is seen a moment late, so the two screens seldom see the same hit. Each works
   // out what it sees, on both rigs: ours is moved, theirs is moved here for the moment until its reports show it (kick, off), and the

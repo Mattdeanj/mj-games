@@ -43,6 +43,7 @@ import { City } from "./city.js";
 import { Drag } from "./drag.js";
 import { Arena, rearSteerKey } from "./arena.js";
 import { Derby } from "./derby.js";
+import { Harm } from "./harm.js";
 import { Playground } from "./playground.js";
 import { Town } from "./town.js";
 import { HillShade } from "./hill-shade.js";
@@ -181,6 +182,7 @@ export class Game {
     this.rubs = new Rubs(this.marks, new THREE.Color(this.rig.color), this.card); this.convoyRubs = this.convoy ? new Rubs(this.marks, new THREE.Color(this.convoy.rig.color)) : null;
     if (this.convoy) this.convoy.grime = new Grime(this.convoy.model, this.convoy.veh, this._grimeCols[0], this._grimeCols[1]);
     if (this.derby) await this.derby.load();
+    if (!this.derby && (this.settings.damage || this.net)) this.harm = new Harm(this, this.settings.damage);      // the Damage switch (js/harm.js); with friends, theirs is shown whether or not yours is on
     if (this.jobsMode) this.jobs = new Jobs(this);
     if (this.raceSetup) { this.race = new Race(this, this.raceSetup); await this.race.load(); }
     else if (this.net && canRace && !this.jobs) this.race = new Race(this, null);      // in a room anyone can call a race
@@ -200,6 +202,7 @@ export class Game {
     if (this.rig.cannon || this.convoyRig && this.convoyRig.cannon) this.guns();      // the tank's gun (js/cannon.js)
     if (this.rig.alive) this.alive = new Alive(this.model, veh, this.rig);        // the living race car's eyes and mouth
     if (this.rig.wrecker) this.wrecker = new Wrecker(this.model, veh, this.rig);  // the tow truck's hook, winch drum and beacons
+    if (this.harm) this.harm.ui();
     if (this.net) this._online();
     this.par = meta.length / Math.max(1.6, 4.4 - 0.24 * meta.difficulty);
     // bring the ground in round the trailhead before the first frame
@@ -237,7 +240,7 @@ export class Game {
 
   // way: which way along the trail it may move the spot if a rig cannot stand on it (set-down.js)
   _spawn(s, keepConvoy, way = 0, back = false) {
-    this.feel.reset();
+    this.feel.reset(); if (this.harm) this.harm.back();      // set down again, a damaged rig is like new
     if (this.drag) return this.drag.stage();            // the strip lines its rigs up side by side on the start line
     if (this.arena) return this.arena.stage();
     const w = this.world, o = {}, c = this.convoy;
@@ -289,6 +292,7 @@ export class Game {
     if (this.drag) inp = this.drag.hold(inp);
     if (this.race) inp = this.race.hold(inp);
     if (this.derby) inp = this.derby.hold(inp);
+    if (this.harm) inp = this.harm.input(inp);
     if (this.air && (this.air.t -= dt) <= 0) { v.pressure = this.air.i; this.air = null; for (const wh of v.wheels) wh.flat = wh.flat; this.hud.sync(); }
     if (this.busy > 0 || this.done) { inp = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true }; if (this.busy > 0) { this.busy -= dt; if (this.busy <= 0) this._busyDone(); } }
     this.inp = inp;
@@ -385,6 +389,7 @@ export class Game {
     this.forest.update(dt, v.p[0], v.p[2]); if (this.grass) this.grass.update(v.p[0], v.p[2]); this.water.update(dt); if (this.track) this.track.update(dt, v.p[0], v.p[2]); if (this.raceday) this.raceday.update(dt, v.p[0], v.p[2]);
     this.tracks.update(v, true); if (this.net) { for (const r of this.rigs()) if (r.seen || r.isJob) this.tracks.update(r.veh, false); } else if (this.convoy) this.tracks.update(this.convoy.veh, false); this.tracks.flush();
     if (this.gadgets) this.gadgets.update(dt); if (this.cannon) this.cannon.update(dt);
+    if (this.harm) this.harm.tick(dt);
     if (this.alive) this.alive.update(dt, this.camera, CALM);
     this.hud.frame(dt);
     if (this.play) this.play.update(dt);
@@ -624,7 +629,7 @@ export class Game {
   // Where the coach may offer to be set down past a spot. Not in a race: there it takes three calls, as for the computer's rigs.
   _canPast() { return !this.arena && !this.play && !(this.race && this.race.on); }
   reset(toCheckpoint) {
-    if (this.play) return this.play.reset();
+    if (this.play) { if (this.harm) this.harm.back(); return this.play.reset(); }
     if (this.done || this.busy > 0) return;
     if (this.jobs) this.jobs.onReset();
     if (this.arena) return this.arena.upright();      // no trail to go back to: the rig is set on its wheels where it lies, at no cost
@@ -1036,6 +1041,8 @@ export class Game {
     this._camera(1, true); this.hud.sync();
   }
   // Kid controls on or off, also in the middle of a drive. A run with any of it in is not a time and wins nothing in the logbook.
+  // The Damage switch, in the middle of a drive.
+  setDamage(on) { if (this.derby) return; if (this.harm) this.harm.turn(on); else if (on) { this.harm = new Harm(this, true); this.harm.ui(); } this.hud.sync(); }
   setKid(on) {
     if (on && !this.kid) { this.kidRun = this.skipped = true; this.kid = new Kid(this); }
     else if (!on && this.kid) { const k = this.kid; this.kid = null; k.dispose(); this.hud.fit(true); }
@@ -1121,7 +1128,7 @@ export class Game {
     this.app.fit();
     this.model.sync(this.inp); if (this.wrecker) this.wrecker.update(dt, CALM); this._nod(dt); this._jet(dt); this._nos(dt); this._wreck(dt); if (this.gadgets && this.gadgets.post) this.gadgets.post(dt);
     for (const c of this.rigs()) { c.sync(); if (c.grime) c.grime.update(dt, this.rain); }
-    this.grime.update(dt, this.rain); if (this.race) this.race.sync(dt); if (this.derby) this.derby.sync(dt);
+    this.grime.update(dt, this.rain); if (this.race) this.race.sync(dt); if (this.derby) this.derby.sync(dt); if (this.harm) this.harm.draw(dt);
     this._camera(this.app.hooks && this.app.hooks.dt || dt); if (this.cannon) this.cannon.draw();
     const c = this.camera.position;
     this.view.update(v.p[0], v.p[2], 1, this.q);
@@ -1163,6 +1170,7 @@ export class Game {
     if (this.post) this.post.render(this.scene, this.camera); else this.renderer.render(this.scene, this.camera);
   }
   dispose() {
+    if (this.harm) this.harm.dispose();
     if (this.pace) this.pace.dispose();
     if (this.map) this.map.dispose();
     if (this.raceday) this.raceday.dispose();

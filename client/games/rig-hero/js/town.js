@@ -126,8 +126,8 @@ export class Town extends Playground {
     const g = this.g, v = g.veh, hud = g.hud, P = this.P, x = v.p[0], z = v.p[2]; this.t += dt;
     // what stands in the way: posts and feet (circles), walls and fences (boxes)
     const R = g.rig.w * 0.55;
-    const shove = (nx, nz, deep) => { const vn = v.v[0] * nx + v.v[2] * nz; v.p[0] += nx * deep * 0.5; v.p[2] += nz * deep * 0.5; if (vn < 0) { v.v[0] -= nx * vn * 1.25; v.v[2] -= nz * vn * 1.25; if (vn < -1.5) v._hit((-vn - 1.5) * 4, "tree"); } };
-    for (const k of [-0.5, 0, 0.5]) {
+    let at = 0; const shove = (nx, nz, deep) => { const vn = v.v[0] * nx + v.v[2] * nz; v.p[0] += nx * deep * 0.5; v.p[2] += nz * deep * 0.5; if (vn < 0) { if (v.harm) v.harm.solid(-vn, -v.m[6] * v.L * at, -v.m[8] * v.L * at, nx, nz); v.v[0] -= nx * vn * 1.25; v.v[2] -= nz * vn * 1.25; if (vn < -1.5) v._hit((-vn - 1.5) * 4, "tree"); } };
+    for (const k of [-0.5, 0, 0.5]) { at = k;
       const cx = v.p[0] - v.m[6] * v.L * k, cz = v.p[2] - v.m[8] * v.L * k;
       for (const s of this.solid) { const ex = cx - s[0], ez = cz - s[1]; if (Math.abs(ex) > 9 || Math.abs(ez) > 9) continue; const d = Math.hypot(ex, ez), min = R + s[2]; if (d < min && d > 1e-3) shove(ex / d, ez / d, min - d); }
       for (const b of this.boxes) {

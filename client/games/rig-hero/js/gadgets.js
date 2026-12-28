@@ -139,6 +139,7 @@ export class Gadgets {
   use(id) {
     const g = this.g, v = g.veh, hud = g.hud, say = (t, s = 3.5) => hud.say(t, s);
     if (g.paused || g.done) return; if (g.derby && !g.derby.arm(id, g.derby.cars.find(c => c.veh === v))) return;      // the derby's weapons have a wait
+    if (g.harm && !g.harm.may(id)) return;      // with the Damage switch on, some of it may be broken
     switch (id) {
       case "seat": {
         if (this.seat) return;
@@ -264,7 +265,7 @@ export class Gadgets {
   boom(k) { this._burst(160, "lowpass", 0.6, 0.9 * k + 0.2, 0.9); this.g.sound.thump(2 + k * 3); }
   // A blast at a point (js/cannon.js draws it, digs its crater and throws the rigs near it). size: 1 for a rocket or a mine, less for a cannon round.
   blast(x, y, z, size = 1, hit = null, dir = [0, 0, 0], kind = "") {
-    const g = this.g, v = g.veh, k = Math.sqrt(size), S = this.sent; if (g.derby && kind) g.derby.burst(kind, v, x, y, z); g.guns().burst([x, y, z], { by: v, size, dir, veh: hit && hit.veh, at: hit && hit.at });
+    const g = this.g, v = g.veh, k = Math.sqrt(size), S = this.sent; const D = g.derby || g.harm; if (D && kind) D.burst(kind, v, x, y, z); g.guns().burst([x, y, z], { by: v, size, dir, veh: hit && hit.veh, at: hit && hit.at });
     if (S) { S.n = (S.n + 1) % 1000; S.p = [x, y, z]; S.size = size; }
     if (Math.hypot(v.p[0] - x, v.p[1] - y, v.p[2] - z) < 60) { g.feel.tap(k, true); if (g.input.pads) g.input.pads.pulse(k, 90 + 170 * size); }
   }
@@ -284,7 +285,7 @@ export class Gadgets {
       const a = this.at(x, y, v.noseZ - 0.3), sp = 0.012, d = [f[0] + (R() - 0.5) * sp, f[1] + (R() - 0.5) * sp, f[2] + (R() - 0.5) * sp];
       P.emit(a[0], a[1], a[2], v.v[0], v.v[1], v.v[2], 1, 0.85, 0.4, 1, heavy ? 0.5 : 0.28, 0.05, 0, 0);
       for (let i = 0; i < 3; i++) { const s = 150 - i * 9; P.emit(a[0] + d[0] * i * 0.5, a[1] + d[1] * i * 0.5, a[2] + d[2] * i * 0.5, d[0] * s, d[1] * s, d[2] * s, 1, 0.9, 0.5, 1, heavy ? 0.12 : 0.07, 0.3, 3.01, 0); }
-      const met = g.derby && g.derby.round(heavy ? "cannon" : this.fire.minis > 0 ? "mini" : "gun", v, a, d);      // (a derby counts what each round does)
+      const D = g.derby || g.harm, met = D && D.round(heavy ? "cannon" : this.fire.minis > 0 ? "mini" : "gun", v, a, d);      // (a derby, and the Damage switch, count what each round does)
       // a cannon's round bursts on the first thing in its way, a rig or the ground
       if (lands) { lands = false; const list = g.guns().targets(v); let e = null;
         for (let t = 1; t < 90 && !e; t += 0.7) { const p = [a[0] + d[0] * t, a[1] + d[1] * t - 0.02 * t, a[2] + d[2] * t]; for (const o of list) { const q = inside(o, p[0], p[1], p[2]); if (q) e = { p, veh: o, at: q }; } if (!e && p[1] < w.height(p[0], p[2])) e = { p: [p[0], w.height(p[0], p[2]) + 0.05, p[2]] }; }
@@ -328,7 +329,7 @@ export class Gadgets {
     // the moving parts
     this.slashK = ease(this.slashK, this.on.slash, 5);
     for (const s of this.slashers) { s.visible = this.slashK > 0.02; s.position.x = -(1 - this.slashK) * 0.3; }
-    if (this.on.slash) for (const o of this.others()) { const dx = o.p[0] - v.p[0], dz = o.p[2] - v.p[2], fw = dx * -m[6] + dz * -m[8], side = dx * m[0] + dz * m[2]; if (Math.abs(fw) < 2.6 && Math.abs(side) < 2.5) { const s = Math.sign(side) || 1; if (g.derby) g.derby.slash(v, o, s, dt); else {
+    if (this.on.slash) for (const o of this.others()) { const dx = o.p[0] - v.p[0], dz = o.p[2] - v.p[2], fw = dx * -m[6] + dz * -m[8], side = dx * m[0] + dz * m[2]; if (Math.abs(fw) < 2.6 && Math.abs(side) < 2.5) { const s = Math.sign(side) || 1; if (g.harm) g.harm.slash(v, o, s, dt); if (g.derby) g.derby.slash(v, o, s, dt); else {
       o.v[0] += m[0] * s * 6 * dt; o.v[2] += m[2] * s * 6 * dt; } const a = this.at(s * 1.0, 0.34, 0); for (let i = 0; i < 3; i++) P.emit(a[0], a[1], a[2], m[0] * s * (2 + R() * 4) + (R() - 0.5) * 3, 1 + R() * 3, m[2] * s * (2 + R() * 4) + (R() - 0.5) * 3, 1, 0.8, 0.35, 1, 0.05, 0.35, 9.8, 0); if (R() < 0.2) this._burst(3200, "bandpass", 4, 0.2, 0.08); } }
     // the passenger, and the roof panel that went first; both are back a few seconds later
     if (this.seat) {

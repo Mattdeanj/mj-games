@@ -72,7 +72,7 @@ export const wreckReady = () => MeshoptSimplifier.ready;
 export class Wreck {
   // o: { triangles: budget for the body, wheel: for each wheel, merged: few plain materials (a rival) or the rig's own (yours), fold: longest edge }
   constructor(rig, veh, model, scrap, o) {
-    this.rig = rig; this.v = veh; this.model = model; this.scrap = scrap; this.o = o; this.state = {}; this.panels = []; this.bend = [0, 0, 0, 0]; this.gone = [false, false, false, false]; this.pocks = 0; this.char = 0; this.old = []; this.time = 0;
+    this.rig = rig; this.v = veh; this.model = model; this.scrap = scrap; this.o = o; this.state = {}; this.panels = []; this.bend = [0, 0, 0, 0]; this.gone = [false, false, false, false]; this.pocks = 0; this.char = 0; this.old = []; this.time = 0; this.was = { view: model.view, seen: [], wheels: [], mats: [] };
     const shell = this.shell = model.body.children.find(c => c.name === "Body") || model.body; this.zShift = 0.49 * (veh.a + veh.b) - veh.a;
     model.view = undefined;      // (its own distance models and mirror would put the whole body back)
     this._take(shell); this._wheels(); this._cut(); this._guts(); this._build();
@@ -95,12 +95,12 @@ export class Wreck {
         const k = C && mat.vertexColors; p.col.push(c0.r * (k ? C.getX(i) : 1), c0.g * (k ? C.getY(i) : 1), c0.b * (k ? C.getZ(i) : 1)); if (p.useUv) p.uv.push(U ? U.getX(i) : 0, U ? U.getY(i) : 0);
       }
       for (let i = 0; i + 2 < idx.length; i += 3) { p.idx.push(map[idx[i]], map[idx[i + (flip ? 2 : 1)]], map[idx[i + (flip ? 1 : 2)]]); p.tag.push(HULL); }
-      this.old.push(o); o.visible = false; if (o.children.length) { o.visible = true; o.layers.disableAll(); }
+      this.old.push(o); this.was.seen.push([o, o.visible, o.layers.mask]); o.visible = false; if (o.children.length) { o.visible = true; o.layers.disableAll(); }
     }
   }
   _wheels() {      // the same points, fewer triangles
     const seen = new Map(); let total = 0; const W = this.model.wheels[0]; if (!W) return; W.spin.traverse(o => { if (o.isMesh) total += (o.geometry.index ? o.geometry.index.count : 0) / 3; }); const keep = this.o.wheel / (total || 1); if (keep >= 0.95) return;
-    for (const w of this.model.wheels) w.spin.traverse(o => { if (!o.isMesh || !o.geometry.index) return; let g = seen.get(o.geometry); if (!g) { const s = o.geometry; g = new THREE.BufferGeometry(); for (const k in s.attributes) g.setAttribute(k, s.attributes[k]); g.setIndex(new THREE.BufferAttribute(thin(s, keep, 0.02), 1)); g.boundingSphere = s.boundingSphere; g.boundingBox = s.boundingBox; seen.set(s, g); } o.geometry = g; });
+    for (const w of this.model.wheels) w.spin.traverse(o => { if (!o.isMesh || !o.geometry.index) return; let g = seen.get(o.geometry); if (!g) { const s = o.geometry; g = new THREE.BufferGeometry(); for (const k in s.attributes) g.setAttribute(k, s.attributes[k]); g.setIndex(new THREE.BufferAttribute(thin(s, keep, 0.02), 1)); g.boundingSphere = s.boundingSphere; g.boundingBox = s.boundingBox; seen.set(s, g); } this.was.wheels.push([o, o.geometry]); o.geometry = g; });
     this.thinned = [...seen.values()];
   }
   _cut() {
@@ -126,9 +126,10 @@ export class Wreck {
     for (const p of this.pools.values()) {
       if (!p.idx.length) continue; let mat = p.mat;
       if (!mat) { mat = p.kind === "gloss" ? new THREE.MeshStandardMaterial({ roughness: 0.36, metalness: 0.38, envMapIntensity: 1.2 }) : new THREE.MeshStandardMaterial({ roughness: 0.86, metalness: 0.08 }); if (env) mat.envMap = env; this.mats.push(mat); }
+      else this.was.mats.push([mat, mat.side, mat.shadowSide, mat.vertexColors]);
       if (p.kind !== "glass") { mat.side = THREE.DoubleSide; mat.shadowSide = THREE.DoubleSide; } mat.vertexColors = true; mat.needsUpdate = true;
       const at = { position: new THREE.BufferAttribute(new Float32Array(p.pos), 3), normal: new THREE.BufferAttribute(new Float32Array(p.nor), 3), color: new THREE.BufferAttribute(new Float32Array(p.col), 3) }; if (p.useUv) at.uv = new THREE.BufferAttribute(new Float32Array(p.uv), 2); for (const k in at) at[k].setUsage(THREE.DynamicDrawUsage);
-      const part = { kind: p.kind, mat, at, idx: new Uint32Array(p.idx), tag: new Uint8Array(p.tag), rest: new Float32Array(p.pos), loose: new Map() }; part.mesh = this._mesh(part, HULL); group.add(part.mesh); this.parts.push(part);
+      const part = { kind: p.kind, mat, at, idx: new Uint32Array(p.idx), tag: new Uint8Array(p.tag), rest: new Float32Array(p.pos), nor: new Float32Array(p.nor), hue: new Float32Array(p.col), whole: p.kind === "glass" ? new Uint32Array(p.idx) : null, loose: new Map() }; part.mesh = this._mesh(part, HULL); group.add(part.mesh); this.parts.push(part);
     }
     // whatever still uses the rig's own materials needs a colour per point too
     const mine = new Set(this.parts.map(p => p.mat)); this.model.root.traverse(o => { if (o.isMesh && !Array.isArray(o.material) && mine.has(o.material) && !o.geometry.attributes.color) o.geometry.setAttribute("color", new THREE.BufferAttribute(new Float32Array(o.geometry.attributes.position.count * 3).fill(1), 3)); });
@@ -197,6 +198,24 @@ export class Wreck {
     if (this.gone[i]) return; this.gone[i] = true; const W = this.model.wheels[i]; if (!W) return; W.g.visible = false; if (quiet) return; const v = this.v, wh = v.wheels[i], sx = Math.sign(wh.lx), m = v.m, g = new THREE.Group(), s = W.spin.clone(true); W.g.updateMatrixWorld(true); s.position.set(0, 0, 0); g.add(s); g.quaternion.copy(W.g.quaternion);
     this.scrap.add(g, [wh.cx, wh.cy, wh.cz], [v.v[0] * 0.8 + m[0] * sx * 3, 2.5, v.v[2] * 0.8 + m[2] * sx * 3], v.rig.tireW ? v.rig.tireW * 0.0127 : 0.14, true);
   }
+  // ---------------------------------------------------------------- put right again (js/harm.js; a derby never does)
+  // The metal goes back a part of the way to how it was: k of what is left, 1 for all of it.
+  heal(k) {
+    for (const p of this.parts) { for (const [a, b] of [[p.at.position, p.rest], [p.at.normal, p.nor], [p.at.color, p.hue]]) { const A = a.array; for (let i = 0; i < A.length; i++) A[i] += (b[i] - A[i]) * k; a.needsUpdate = true; } }
+    if (k >= 1) for (const p of this.parts) if (p.whole) { p.idx.set(p.whole); p.mesh.geometry.setIndex(new THREE.BufferAttribute(this._pick(p, t => !this.state[NAMES[t]]), 1)); }
+  }
+  // One panel is straightened, or a new one is hung.
+  mend(id) {
+    const tag = NAMES.indexOf(id), k = this.panels.findIndex(q => q.id === id); if (k >= 0) { const q = this.panels.splice(k, 1)[0]; this.group.remove(q.g); q.g.traverse(o => o.geometry && o.geometry.dispose()); } delete this.state[id];
+    for (const p of this.parts) { let any = false; for (let t = 0; t < p.tag.length; t++) if (p.tag[t] === tag) { any = true; for (let q = t * 3; q < t * 3 + 3; q++) { if (p.whole) p.idx[q] = p.whole[q]; const j = p.idx[q] * 3; for (let i = j; i < j + 3; i++) { p.at.position.array[i] = p.rest[i]; p.at.normal.array[i] = p.nor[i]; p.at.color.array[i] = p.hue[i]; } } } if (any) for (const a of ["position", "normal", "color"]) p.at[a].needsUpdate = true; }
+    this._hull();
+  }
+  wheelBack(i) { this.bend[i] = 0; if (!this.gone[i]) return; this.gone[i] = false; if (this.model.wheels[i]) this.model.wheels[i].g.visible = true; }
+  // The model exactly as it was before any of this, with its own distance shapes again.
+  restore() {
+    for (let i = 0; i < 4; i++) this.wheelBack(i); this.dispose(); const W = this.was; for (const [o, v, m] of W.seen) { o.visible = v; o.layers.mask = m; } for (const [o, g] of W.wheels) o.geometry = g;
+    for (const [m, a, b, c] of W.mats) { m.side = a; m.shadowSide = b; m.vertexColors = c; m.needsUpdate = true; } this.model.view = W.view;
+  }
   // A dead rig is left darker, for a burnt one.
   burn(dt) { if (this.char > 0.55) return; const k = dt * 0.05; this.char += k; this._charT = (this._charT || 0) + dt; if (this._charT < 0.5) return; const q = 1 - 0.05 * this._charT; this._charT = 0; for (const p of this.parts) if (p.kind !== "glass") { const C = p.at.color.array, S = p.rest, front = this.o.engine === "rear" ? 1 : -1; for (let j = 0; j < C.length; j += 3) { const f = Math.max(0, Math.min(1, 0.35 + S[j + 2] * front * 0.5)); const s = 1 - (1 - q) * f; C[j] *= s; C[j + 1] *= s; C[j + 2] *= s; } p.at.color.needsUpdate = true; } }
   // Each frame, after the model has been set in its place: loose panels swing with the rig, bent wheels lean.
@@ -218,6 +237,10 @@ export class Hull {
   constructor(rig, veh, model, scrap) { this.v = veh; this.scrap = scrap; this.parts = []; this.panels = []; this.triangles = 0; }
   play(e, quiet = false) { if (quiet || e.t !== "crush" || !(e.d > 3)) return; const p = this.v.toWorld(e.at[0], e.at[1], e.at[2], [0, 0, 0]); this.scrap.sparks(p[0], p[1], p[2], Math.min(8, 2 + e.d * 0.2 | 0)); }
   burn() {}
+  heal() {}
+  mend() {}
+  wheelBack() {}
+  restore() {}
   update() {}
   dispose() {}
 }
@@ -230,10 +253,13 @@ export class Scrap {
     o.position.set(p[0], p[1], p[2]); this.scene.add(o); this.list.push({ o, p: o.position, v, w: [(Math.random() - 0.5) * 9, (Math.random() - 0.5) * 5, (Math.random() - 0.5) * 9], thick: Math.max(thick, [size.x, size.y, size.z][ax] / 2), big: Math.max(size.x, size.y, size.z) / 2, ax, still: false, round, t: 0 });
     while (this.list.length > this.max) this._drop(this.list.shift());
   }
+  // One lying near p is picked up and put back on: a wheel, or a piece of the body.
+  pick(p, round) { let k = -1, far = 12; this.list.forEach((s, i) => { const d = Math.hypot(s.p.x - p[0], s.p.z - p[2]); if (!!s.round === round && d < far) { far = d; k = i; } }); if (k >= 0) this._drop(this.list.splice(k, 1)[0]); }
   _drop(s) { this.scene.remove(s.o); s.o.traverse(o => { if (o.isMesh && !s.round) o.geometry.dispose(); }); }
   update(dt, cars) {
-    const y0 = this.pit.y0;
+    const pit = this.pit;      // (its floor: one height, or the ground of a trail under each piece)
     for (const s of this.list) {
+      const y0 = pit.floor ? s.still ? s.y0 : (s.y0 = pit.floor(s.p.x, s.p.z)) : pit.y0;
       for (const c of cars) { const v = c.veh, dx = s.p.x - v.p[0], dz = s.p.z - v.p[2], sp = Math.hypot(v.v[0], v.v[2]); if (sp > 1.5 && dx * dx + dz * dz < (v.L * 0.42) ** 2 && s.t > 0.6 && s.p.y < y0 + 1) { const l = Math.hypot(dx, dz) || 1; s.v[0] = v.v[0] * 0.7 + dx / l * 2; s.v[2] = v.v[2] * 0.7 + dz / l * 2; s.v[1] = 0.8 + Math.random() * 1.4; s.w = [(Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6]; s.still = false; s.t = 0; } }
       s.t += dt; if (s.still) continue; s.v[1] -= 9.8 * dt; s.p.x += s.v[0] * dt; s.p.y += s.v[1] * dt; s.p.z += s.v[2] * dt; const w = Math.hypot(...s.w); if (w > 0.01) s.o.quaternion.premultiply(Q1.setFromAxisAngle(V1.set(s.w[0] / w, s.w[1] / w, s.w[2] / w), w * dt));
       // how high its middle sits as it is turned now: flat on the ground, or on its edge
