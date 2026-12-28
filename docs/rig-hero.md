@@ -1949,7 +1949,11 @@ Not wanted: a rig readiness line, quick picks. The plain list stays one tap away
   screen. With the data saver on, a land is fetched when it is tapped. It rises in 0.45 s.
 - **The board's face is as high as its keys need** with every row out, so nothing on it has to be slid. The rest of the
   picture shows the sign (`js/signs.js`) and the country. Night chosen here is for that drive only, as is a race.
-- `tools/rig-hero/paper-map.py` bakes the paper's lines (Natural Earth, public domain) and hill shade: 0.35 MB.
+- `tools/rig-hero/paper-map.py` bakes the paper's lines (Natural Earth, public domain) and hill shade: 0.38 MB. Besides the
+  lower 48 it has a box each for Europe (Portugal to central Finland), the Amazon and Antarctica (seen from over the pole).
+  A place gets its pin from `lat` and `lon` in the catalog. One outside every box needs a new frame there; the check says so.
+- The country behind the board comes from the trail's biome. Open dunes (`dunes` in the land file, written by `relief.mjs`
+  from `meta.dunes`) get pale sand ridges and `PALETTES.dunes` in place of the desert's red mesas. `polar` has bare snow slopes.
 - Cost at 393x740 on Medium with the Bronco: map 107 to 114 draw calls and 212,000 triangles, land 113 and 249,000, board
   about 30. It draws only when something moves, and everything it holds is let go when a drive starts.
 - Check: `node client/games/rig-hero/tests/trip.mjs`. Not seen on a real phone or iPad, nor with a real controller.
@@ -4893,3 +4897,79 @@ not happen here on either.
 
 Not checked: a real iPhone or iPad. How it runs, how bright the plates look on a phone screen at night and whether the
 smallest lettering reads outdoors have only been seen in headless Chrome.
+
+## The trailhead, detailed
+
+The map still uses the hood survey and cloth grid. Its ink paths are cached by source array, and the wear is drawn
+from the same seeded paths in sheet coordinates at both scales. The bar represents 500 km along a US Albers standard
+parallel. The compass and stone sit at (73, 620) and (1556, 51) on the 1600 × 1000 sheet. The compass samples the local
+slope. Both are rebuilt by the one call to `dress` in `setRig`. They stay in the margins during a close look and the
+terrain preview. No visibility hook is needed. A needle and its fading footprint share one instance. The pennants use
+the pin height to scale the depth of their folds.
+
+The roll-top table has crossed folding legs, pivot caps, rubber shoes and webbing. The board uses seven separate timbers,
+a backing in the gaps, side fasteners, split posts, cedar shakes, drip edges and a leaflet pocket. The existing light
+sits forward and slightly inboard of the lantern to reach across the face. Stars show on dry nights. The camera crops
+the legs, outer posts, roof and surroundings differently at each aspect ratio. The writing plane, sign mounting
+contract, option layout, cameras, controls, driving and route data are unchanged.
+
+The approach passes through open gate leaves between split rails. Gravel shares the boulder instances. The ground uses
+the country palette, with tread on the two-track only. Elevation-mapped rock bands run across the desert mesas and
+mountain ridges. The relief model uses its original perimeter triangles with soil colors by country and bedding by
+height on Medium and High. The top, markers and route use their original geometry and colors.
+
+All new pictures are generated locally. The largest new canvas is 1024 × 256. No added asset downloads, dependencies,
+shadow lights or continuous redraws. Low omits loose gravel, cliff textures and fine timber details, and uses fewer
+ground rings. The planner disposes its canvases' textures on teardown and releases the old props when swapping rigs.
+
+### Measured cost
+
+Chromium 143, SwiftShader, 393 × 740 CSS pixels, DPR 1, Medium, Ford Bronco, reduced motion, Hell's Revenge.
+Compared with `b7fc485` using the same setup and `TripView.info()`. The settled map frame here had fewer calls
+than the earlier example above. A frame updating the shadow map can include more work.
+
+| View | Draw calls before → after | Triangles before → after |
+| --- | ---: | ---: |
+| Whole map | 92 → 96 | 180,921 → 182,817 |
+| Land | 113 → 117 | 248,498 → 259,307 |
+| Clear board | 31 → 35 | 25,395 → 39,768 |
+| Board in rain | 32 → 36 | 25,395 → 39,768 |
+| Board in snow | 32 → 36 | 25,407 → 39,864 |
+| Board at night | 31 → 36 | 25,395 → 39,768 |
+
+Low geometry audit across the seven countries, before culling, counting the ground, kiosk, table and both weights
+together even though they need not all show at once, found 56 to 264 fewer triangles than before. The pin changes
+add two triangles per shaft and 59 per individual finished pennant. The four JS files grew by 19,503 bytes uncompressed.
+
+Timed JS calls with performance.now(), alternating old and new in one browser, seven warm-ups and 21 measured
+calls per version. Median full drawPaper went from 3.8 to 0.9 ms, and the 225-unit close draw from 4.0 to 0.9 ms.
+One first full draw after loadPaper went from 37.0 to 14.9 ms. Preparing the paths now happens in loadPaper, during
+the existing prefetch. Median country across rotating biomes increased from 8.7 to 13.2 ms. Constructing a fresh
+Trailhead with initial slickrock country and tearing it down took 35.2 versus 26.4 ms. These are CPU measurements,
+sensitive to machine load, excluding network, GPU completion and time to the first visible frame.
+
+### Review coverage
+
+Inspected whole and close views of the Bronco, Wrangler, Humvee, Willys, dune buggy, Grave Digger and RB1,
+and clear, rain, snow and night boards at Hell's Revenge, Black Bear Pass, the Rubicon, Turkey Bay and the
+Playground. Used 393 × 852, 852 × 393, 1024 × 1366 and 1280 × 720 Chromium viewports. The visual sweep switched
+the 3D board directly under the expanded three-rival layout, so the menu heading and choices remained those
+of the original trail. It was a visual inspection, independent of the interaction tests. Some shots preceded
+final lighting, fold, terrain and performance adjustments. No physical phone, iPad or controller was tested.
+
+### Verified separately (2026-12-28)
+
+All seven checks (trip on phone, side, iPad and laptop, recovery jobs, race UI, gamepad) were run one at a time on
+`b7fc4855`, on this work as delivered and on the final code. All pass all three times, laptop and race UI included: the
+earlier timeouts came from the machine they ran on. No test was changed.
+
+- **Cost**, measured apart from the table above with the shadow pass drawn (393 × 740, Medium, Bronco, Hell's Revenge): at
+  most 7 more draw calls and 24,000 more triangles. On Low 3 or 4 more calls and fewer triangles.
+- **Disposal**: three rounds of map, land and board, with rain, snow and night, settle at the same count of geometries and
+  textures each time, and closing the menu leaves the same 6 geometries and 9 textures as before.
+- **Fixed**: the glossier pin heads put a glint beside the number ("1" read as "-1"), so they are duller. The finished
+  pennants stood edge-on to the camera and could hardly be seen: they are tipped to face it and sit on the pin's upper right,
+  clear of the number and of the neighbours' names. The road and river key was printed over the California coast: it is above
+  the scale now. "Pacific" moved out from under the compass.
+- Looked at: whole and close map, land, and boards in clear, snow and night, on phone, iPad and laptop, and on Low (some
+  boards before these fixes, which do not touch the board). Rain on a phone on its side. Not on a real phone or iPad, nor with a real controller.

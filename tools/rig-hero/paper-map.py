@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The paper map on the hood (js/paper-map.js): coasts, borders, water, interstates and towns in the paper's own
-coordinates, and a hill-shade picture under them. Two frames: the lower 48, and an inset of Europe.
+coordinates, and a hill-shade picture under them. Four frames: the lower 48, and insets of Europe, the Amazon and Antarctica.
 
     pip install pyshp numpy pillow
     python3 tools/rig-hero/paper-map.py [cache dir]
@@ -19,8 +19,12 @@ W, H = 1600, 1000                 # the sheet, in its own units
 # Albers equal area. lat0, lon0: what is drawn at (cx, cy). k: units to a kilometre. box: the part of the sheet it may use.
 FRAMES = {
     "us": dict(lat0=38.6, lon0=-96.2, p1=29.5, p2=45.5, k=0.3125, cx=806, cy=448, box=[0, 0, W, H]),
-    "eu": dict(lat0=47.6, lon0=11.6, p1=43, p2=52, k=0.1580, cx=234, cy=844, box=[36, 726, 432, 962]),
+    "eu": dict(lat0=52.9, lon0=11.6, p1=43, p2=62, k=0.0980, cx=234, cy=844, box=[36, 726, 432, 962]),
+    "am": dict(lat0=-4.2, lon0=-60, p1=-12, p2=4.5, k=0.0370, cx=560, cy=902, box=[462, 836, 658, 968]),
+    "an": dict(lat0=-90, lon0=0, p1=-90, p2=-90, k=0.0238, cx=1140, cy=894, box=[1040, 826, 1240, 962]),      # from over the pole
 }
+# far away places fold over in these projections: what each frame is drawn from, (longitudes either side of lon0, south, north)
+SEE = {"us": (75, 5, 80), "eu": (75, 5, 80), "am": (60, -45, 45), "an": (181, -89.9, -50)}
 R = 6371.0
 def cone(f):
     a, b, c = (math.radians(f[x]) for x in ("p1", "p2", "lat0")); n = (math.sin(a) + math.sin(b)) / 2
@@ -29,8 +33,8 @@ def fwd(f, lon, lat):
     n, C, r0 = cone(f); r = np.sqrt(C - 2 * n * np.sin(np.radians(lat))) / n; t = n * np.radians(lon - f["lon0"])
     return f["cx"] + R * r * np.sin(t) * f["k"], f["cy"] - R * (r0 - r * np.cos(t)) * f["k"]
 def inv(f, x, y):
-    n, C, r0 = cone(f); X = (x - f["cx"]) / f["k"] / R; Y = r0 - (f["cy"] - y) / f["k"] / R
-    r = np.hypot(X, Y); return f["lon0"] + np.degrees(np.arctan2(X, Y) / n), np.degrees(np.arcsin(np.clip((C - (r * n) ** 2) / (2 * n), -1, 1)))
+    n, C, r0 = cone(f); X = (x - f["cx"]) / f["k"] / R; Y = r0 - (f["cy"] - y) / f["k"] / R; s = math.copysign(1, n)
+    r = np.hypot(X, Y); return f["lon0"] + np.degrees(np.arctan2(s * X, s * Y) / n), np.degrees(np.arcsin(np.clip((C - (r * n) ** 2) / (2 * n), -1, 1)))
 
 def get(url, name):
     p = CACHE / name
@@ -51,13 +55,13 @@ def thin(p, tol):                 # Douglas-Peucker
         if e[i] > tol: i += a + 1; keep[i] = True; todo += [(a, i), (i, b)]
     return p[keep]
 def lines(shapes, f, tol, closed=False):
-    x0, y0, x1, y1 = f["box"]; m = 30; out = []
+    x0, y0, x1, y1 = f["box"]; m = 30; out = []; wide, south, north = next(SEE[k] for k in FRAMES if FRAMES[k] is f)
     for s in shapes:
         pts = np.array(s.points, float); parts = list(s.parts) + [len(pts)]
         for a, b in zip(parts, parts[1:]):
             q = pts[a:b]
-            # far away places fold over in this projection: keep to the frame's side of the world
-            q = q[(np.abs(q[:, 0] - f["lon0"]) < 75) & (q[:, 1] > 5) & (q[:, 1] < 80)]
+            q = q[(np.abs(q[:, 0] - f["lon0"]) < wide) & (q[:, 1] > south) & (q[:, 1] < north)]
+            if south < -80: q = q[(np.abs(q[:, 0]) < 179.99) | (q[:, 1] > -84)]      # not the seam from the coast to the pole
             if len(q) < 2: continue
             x, y = fwd(f, q[:, 0], q[:, 1]); p = np.stack([x, y], 1)
             runs = [p]
@@ -85,13 +89,13 @@ out = {"w": W, "h": H, "frames": {}}
 for name, f in FRAMES.items():
     us = name == "us"; t = 0.22 if us else 0.16
     d = {k: f[k] for k in ("lat0", "lon0", "p1", "p2", "k", "cx", "cy", "box")}
-    d["land"] = lines(pick(land, lambda r: True), f, t, True); d["lakes"] = lines(pick(lakes, lambda r: low(r, "scalerank") <= (3 if us else 2)), f, t, True)
+    d["land"] = lines(pick(land, lambda r: True), f, t, True); d["lakes"] = lines(pick(lakes, lambda r: low(r, "scalerank") <= (3 if us else 2) and name != "an"), f, t, True)
     d["rivers"] = lines(pick(rivers, lambda r: low(r, "scalerank") <= (6 if us else 5)), f, t); d["borders"] = lines(pick(bd, lambda r: True), f, t)
     d["states"] = lines(pick(st, lambda r: low(r, "adm0_a3") == "USA"), f, t) if us else []
     d["roads"] = lines(pick(roads, lambda r: r["sov_a3"] == "USA" and r["type"] in ("Major Highway", "Beltway") and r["level"] == "Interstate"), f, t) if us else []
     d["towns"] = []
     for s in towns.iterRecords():
-        if us and not (s["sov_a3"] == "USA" and (s["scalerank"] <= 6)) or not us and s["scalerank"] > 2: continue
+        if us and not (s["sov_a3"] == "USA" and (s["scalerank"] <= 6)) or not us and s["scalerank"] > (3 if name == "am" else 2): continue
         x, y = (float(v) for v in fwd(f, s["longitude"], s["latitude"])); x0, y0, x1, y1 = f["box"]
         if x0 < x < x1 and y0 < y < y1: d["towns"].append([s["name"], round(x, 1), round(y, 1), s["scalerank"]])
     d["towns"].sort(key=lambda t: t[3])
@@ -113,9 +117,9 @@ def heights(z, lon, lat):
     u = np.clip(X - x0 * 256 - 0.5, 0, big.shape[1] - 1.01); v = np.clip(Y - y0 * 256 - 0.5, 0, big.shape[0] - 1.01); i, j = u.astype(int), v.astype(int); a, b = u - i, v - j
     return big[j, i] * (1 - a) * (1 - b) + big[j, i + 1] * a * (1 - b) + big[j + 1, i] * (1 - a) * b + big[j + 1, i + 1] * a * b
 S = 1.4; w, h = int(W * S), int(H * S); shade = np.full((h, w), 228, np.uint8)
-for name, z in (("us", 6), ("eu", 6)):
+for name, z, k in (("us", 6, 14), ("eu", 5, 13), ("am", 4, 14), ("an", 4, 15)):
     f = FRAMES[name]; x0, y0, x1, y1 = (int(v * S) for v in f["box"]); gx, gy = np.meshgrid((np.arange(x0, x1) + 0.5) / S, (np.arange(y0, y1) + 0.5) / S); lon, lat = inv(f, gx, gy)
-    e = np.maximum(heights(z, lon, lat), 0); m = 1000 / (f["k"] * S); dy, dx = np.gradient(e, m); k = 14 if name == "us" else 9
+    e = np.maximum(heights(z, lon, lat), 0); m = 1000 / (f["k"] * S); dy, dx = np.gradient(e, m)
     nx, ny, nz = -dx * k, -dy * k, 1; L = np.sqrt(nx * nx + ny * ny + 1); lit = (nx * -0.5 + ny * -0.5 + nz * 0.7071) / L
     shade[y0:y1, x0:x1] = np.clip(228 + (lit - 0.7071) * np.where(lit < 0.7071, 190, 95), 0, 255)
 Image.fromarray(shade).save(HERE / "art/map/relief.webp", quality=48, method=6)

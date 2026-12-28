@@ -9,6 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { serve } from "./serve.mjs";
+import { spotOf } from "../js/paper-map.js";
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url))), json = f => JSON.parse(fs.readFileSync(path.join(ROOT, f), "utf8")), built = fs.readdirSync(path.join(ROOT, "data")).filter(d => fs.existsSync(path.join(ROOT, "data", d, "meta.json")));
 assert.ok(built.length > 30); for (const id of built) {
   const f = path.join(ROOT, "art/land", id + ".bin"), m = json("data/" + id + "/meta.json"), again = ": run tools/rig-hero/relief.mjs " + id; assert.ok(fs.existsSync(f), id + " has no land" + again);
@@ -17,6 +18,10 @@ assert.ok(built.length > 30); for (const id of built) {
   const now = m.obstacles && m.obstacles.length ? m.obstacles.map(o => [o.name, o.rating || 0, o.needs || o.note || ""]) : ((m.paved && m.paved.sections) || []).map(q => [q.name, 0, ""]); assert.deepEqual(H.stops.map(o => [o.name, o.rating, o.note]), now, id + "'s places have changed" + again);
   const o = 4 + b.readUInt32LE(0), px = R.x0 + b.readUInt16LE(o) / 65535 * (R.w - 1) * R.res, pz = R.z0 + b.readUInt16LE(o + 2) / 65535 * (R.h - 1) * R.res; assert.ok(Math.hypot(px - m.path[0][0] / 10, pz - m.path[0][1] / 10) < 5, id + "'s route has moved" + again);
 }
+// and on the paper: each trail as it is, and one place on each continent the map has a box for
+const geo = json("art/map/paper.json"), inside = (p, b) => p && p[0] > b[0] && p[0] < b[2] && p[1] > b[1] && p[1] < b[3];
+for (const t of json("data/catalog.json").trails.filter(t => t.built)) assert.ok(spotOf(geo, t), t.id + " is not on the paper map: it needs a frame in tools/rig-hero/paper-map.py");
+for (const [name, box, lat, lon] of [["Glamis", "us", 32.98, -115.1], ["Finland", "eu", 61.9, 25.1], ["the Amazon", "am", -4.7, -61.3], ["McMurdo Sound", "an", -77.8, 166.7], ["the South Pole", "an", -90, 0]]) assert.ok(inside(spotOf(geo, { built: { lat, lon } }), geo.frames[box].box), name + " is in its box");
 console.log("ground: " + built.length + " trails, routes inside"); if (process.env.DATA) process.exit(0);
 const pw = await import(process.env.PLAYWRIGHT_MODULE || "playwright").catch(() => import("/opt/node22/lib/node_modules/playwright/index.mjs")), { chromium } = pw.default || pw, SHOT = process.env.SHOT;
 const s = await serve(), browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
@@ -45,6 +50,8 @@ async function check([view, width, height, touch]) {
   const many = P.filter(p => p.many).sort((a, b) => parseInt(b.says) - parseInt(a.says))[0]; await tap(many.x, many.y); await ready("map"); assert.ok(await page.evaluate(() => __rh.tripView.view.w < 1000), say("a tap on a gathered pin looks closer"));
   await page.evaluate(() => __rh.tripView.lookAt(["t34", "t33", "t36"])); await ready("map"); P = await pins(); const near = P.filter(p => p.id); assert.ok(near.length >= 5, say("near to, each trail has its own pin")); assert.match(P.find(p => p.id === "t34").says, /finished/); await shot("near");
   assert.ok(await page.evaluate(() => { const c = [...document.querySelectorAll(".trip-card")].filter(c => !c.hidden).map(c => c.dataset.id); return c.includes("t34") && !c.includes("t38"); }), say("the cards are the trails in view"));
+  const inView = () => page.evaluate(() => [...document.querySelectorAll(".trip-card")].filter(c => !c.hidden).map(c => c.dataset.id)); await page.evaluate(() => { const v = __rh.tripView, p = v.spotAt("t38"), a = v.spotAt("t34"); v.view.x += p[0] - a[0]; v.view.y += p[1] - a[1]; v._keep(); v.dirty = true; });
+  await page.waitForFunction(() => { const c = document.querySelector('.trip-card[data-id="t38"]'); return c && !c.hidden; }).catch(() => { throw new Error(say("the cards follow a map moved sideways")); }); assert.ok(!(await inView()).includes("t34")); await page.evaluate(() => __rh.tripView.lookAt(["t34", "t33", "t36"])); await ready("map"); P = await pins();
   // ---- the land
   const one = P.find(p => p.id === "t34"); await tap(one.x, one.y); await ready("land"); assert.equal(await page.locator(".trip-bar h2").textContent(), "Hell's Revenge", say("a pin opens its trail")); assert.deepEqual(await keys(), [], say("land keys are whole"));
   const spots = await page.evaluate(() => [...document.querySelectorAll(".stop")].map(b => { const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })), named = json("data/t34/meta.json").obstacles; assert.equal(spots.length, named.length, say("every obstacle is marked"));
