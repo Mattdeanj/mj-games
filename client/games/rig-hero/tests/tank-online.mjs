@@ -53,7 +53,7 @@ try {
   await B.evaluate(p => { const v = window.__rh.game.veh; v.blasts = { n: 0, p: [0, 0, 0], size: 1 }; setTimeout(() => { v.blasts.n = 1; v.blasts.p = [p[0] + 3, p[1] - 1, p[2]]; v.blasts.size = 0.35; }, 700); }, gone);
   check(await wait(A, () => window.__n === 1 && Math.abs(window.__size - 0.35) < 0.01, null, 10000), "a Tumbler's blast is seen by its friends, once, at its own size");
   // and a rocket can be watched on its way: up when they say it has gone, away when they say where it burst
-  await B.evaluate(() => { const v = window.__rh.game.veh; v.sight = { yaw: 0, el: 0.2, far: 90, aim: null, off: false }; v.firing = 16; setTimeout(() => { v.firing = 0; }, 400); });
+  await B.evaluate(() => { const v = window.__rh.game.veh; v.sight = { yaw: 0, el: 0.2, far: 90, aim: null, off: false }; v.launched = 1; });
   check(await wait(A, () => window.__rh.game.cannon.sent.length === 1 && window.__rh.game.cannon.sent[0].r.t > 0.2, null, 10000), "a friend's rocket is seen flying"); await B.evaluate(p => { const v = window.__rh.game.veh; v.blasts.size = 1; v.blasts.p = [p[0] + 30, p[1] - 1, p[2]]; v.blasts.n = 2; }, gone);
   check(await wait(A, () => window.__n === 2 && !window.__rh.game.cannon.sent.length, null, 10000), "and is gone where it bursts");
   // and backwards: the friend changes nothing for the tank, whose tracks run on the friend's screen as it drives
