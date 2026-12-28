@@ -4844,3 +4844,37 @@ not happen here on either.
 
 Not checked: a real iPhone or iPad. How it runs, how bright the plates look on a phone screen at night and whether the
 smallest lettering reads outdoors have only been seen in headless Chrome.
+
+## Ouninpohja, Rally Finland (`k50`; owner, 2026-12-28: "We need a proper rally map too", "optimized for rallying, just like you have the arena optimized for the Gravedigger")
+
+The most famous stage in rallying, from the start at Hämepohja to the finish on Hassintie: 33 km of fast gravel in the
+Finnish lakeland. It is an event of its own, not a trail with a rally car on it.
+
+- **What is real.** The road is OpenStreetMap's, chosen so that it follows the rally's own route (33.01 km). Its heights
+  are Finland's 2 m laser survey (National Land Survey of Finland, elevation model 2 m, CC BY 4.0, from the FUNET mirror),
+  start to finish, eased by only 2.2 m along the road, so the crests are the ones the cars jump: 89 to 182 m above the sea,
+  654 m of climbing, up to 20%. At a steady 75 mph a ballistic car leaves the ground about 42 times, the longest 38 m.
+  Lakes, houses and the junctions' names are the map's. The ground picture is Sentinel-2.
+- **The line is checked against the survey.** `snap_to_roadbed` moves it onto the graded strip (mean 1.2 m). The map is up
+  to 17 m off the road over the last 700 m of Hassintie, more than the snap can see, so `nudge` in `ouninpohja.py` slides it
+  over by hand (`nudge_line` in `bake.py`). A wider automatic search was tried and dropped: it preferred ditches.
+- **What is a rule or a choice.** Crowds, tape, tents and boards stand where spectators do (the yellow house, Mutanen,
+  Kakaristo, Liisanmutka) but each one is placed by rule. The start is right to about 100 m, and the way it turns on
+  Hassintie is my reading of the map. The road is 6.4 m wide throughout. The record on the result sheet is Mikko
+  Hirvonen's 15:17.3 from 2012.
+- **The event** (`js/rally.js`). Held on the line until the gas is pressed, then a count from five; a jump start cannot
+  happen. Pace notes are written from the road itself (`js/pace-notes.js`: 1 to 6 and hairpin, long, tightens, crest, jump)
+  and shown as a strip and read out ("Co-driver" in Settings: Voice, Notes only, Off). Four splits against your best, or the
+  record's average pace; a flying finish; a result sheet with the longest jump. Picking the stage offers the Audi Quattro S1
+  and the Lancia Delta S4 first, for that drive only. No computer rivals: a stage is run against the clock. With friends
+  nobody is held, and on a split screen the notes are not read out.
+- **How it looks.** A `boreal` biome (Scots pine, spruce, birch), a gravel road drawn as its own strip (`paved.gravel`,
+  `Track._gravel`), and `js/far-woods.js`: simple trees on the hills past the detailed ground, wherever the satellite
+  picture shows closed forest (Medium and High; about a tenth of the triangles). Low graphics leaves them out.
+- `js/raceday.js` is shared with Pikes Peak; `js/rally-day.js` extends it.
+- Rebuild: `python3 tools/rig-hero/ouninpohja.py`, `python3 tools/rig-hero/bake.py k50`, `node tools/rig-hero/catalog.mjs`,
+  `node tools/rig-hero/relief.mjs k50`. The survey sheets come from www.nic.funet.fi.
+- Check: `node client/games/rig-hero/tests/rally.mjs` ("Rally check passed."), and
+  `node client/games/rig-hero/tests/lap.mjs k50 audi-quattro-s1 3.4 lap 2600` end to end. The 3.4 is the grip
+  the driver counts on; the 6 used on pavement puts it in the trees here.
+- Not seen on a real phone, and nobody has driven it by hand.
