@@ -26,7 +26,7 @@ const rnd = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 // ---------------------------------------------------------------- shapes
 // A box with its edges rounded off by b: the edges are what catch the light on painted steel.
 function soft(w, h, d, b = 0.02) {
-  const g = new THREE.BoxGeometry(3, 3, 3, 3, 3, 3), p = g.attributes.position, n = g.attributes.normal, H = [w / 2, h / 2, d / 2]; b = Math.min(b, H[0] * 0.9, H[1] * 0.9, H[2] * 0.9);
+  const g = blankBox(true), p = g.attributes.position, n = g.attributes.normal, H = [w / 2, h / 2, d / 2]; b = Math.min(b, H[0] * 0.9, H[1] * 0.9, H[2] * 0.9);
   for (let i = 0; i < p.count; i++) {
     const s = [p.getX(i), p.getY(i), p.getZ(i)], o = [0, 0, 0], c = [0, 0, 0];
     for (let k = 0; k < 3; k++) { const v = s[k]; c[k] = Math.sign(v) * (H[k] - b); o[k] = Math.abs(v) > 1 ? Math.sign(v) : 0; }
@@ -34,7 +34,22 @@ function soft(w, h, d, b = 0.02) {
   }
   return g;
 }
-const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+// Only immutable source arrays are shared. Each part owns the attributes Kit transforms.
+const corners = [1,3].map(n=>{
+  const g=new THREE.BoxGeometry(n,n,n,n,n,n);
+  const data=[g.attributes.position.array,g.attributes.normal.array,g.index.array];
+  g.dispose(); return data;
+});
+function blankBox(rounded) {
+  const [p,n,index]=corners[rounded?1:0];
+  return new THREE.BufferGeometry().setAttribute("position",new THREE.BufferAttribute(p.slice(),3))
+    .setAttribute("normal",new THREE.BufferAttribute(n.slice(),3)).setIndex(new THREE.BufferAttribute(index,1));
+}
+function box(w,h,d) {
+  const g=blankBox(false), p=g.attributes.position.array;
+  for(let i=0;i<p.length;i+=3){p[i]*=w;p[i+1]*=h;p[i+2]*=d;}
+  return g;
+}
 const cyl = (r, h, n = 14, r2 = r) => new THREE.CylinderGeometry(r2, r, h, n);
 const rodX = (r, l, n = 14, r2 = r) => cyl(r, l, n, r2).rotateZ(Math.PI / 2), rodZ = (r, l, n = 14, r2 = r) => cyl(r, l, n, r2).rotateX(Math.PI / 2);
 const ring = (R, r, n = 20, m = 8) => new THREE.TorusGeometry(R, r, m, n);
@@ -58,7 +73,10 @@ class Kit {
       const P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3), I = n > 65535 ? new Uint32Array(ni) : new Uint16Array(ni); let o = 0, q = 0;
       for (const [g, c] of this.lists[f]) {
         const p = g.attributes.position; P.set(p.array, o * 3); N.set(g.attributes.normal.array, o * 3);
-        for (let i = 0; i < p.count; i++) { C[(o + i) * 3] = c.r; C[(o + i) * 3 + 1] = c.g; C[(o + i) * 3 + 2] = c.b; }
+        if (g.attributes.color) C.set(g.attributes.color.array,o*3);
+        else for (let i=0;i<p.count;i++) {
+          C[(o+i)*3]=c.r; C[(o+i)*3+1]=c.g; C[(o+i)*3+2]=c.b;
+        }
         for (let i = 0; i < g.index.count; i++) I[q++] = g.index.array[i] + o; o += p.count; g.dispose();
       }
       const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(P, 3)); g.setAttribute("normal", new THREE.BufferAttribute(N, 3)); g.setAttribute("color", new THREE.BufferAttribute(C, 3)); g.setIndex(new THREE.BufferAttribute(I, 1));
@@ -159,6 +177,19 @@ function frontArt(x, w, h) {
   const k = w / (ROOM.x * 2), R = rnd(9); x.fillStyle = "#5c3a2a"; x.fillRect(0, 0, w, h); const rib = 0.16 * k; for (let i = 0; i * rib < w; i++) { const g = x.createLinearGradient(i * rib, 0, (i + 1) * rib, 0); g.addColorStop(0, "rgba(0,0,0,.34)"); g.addColorStop(0.3, "rgba(255,225,190,.12)"); g.addColorStop(0.75, "rgba(255,225,190,.03)"); g.addColorStop(1, "rgba(0,0,0,.3)"); x.fillStyle = g; x.fillRect(i * rib, 0, rib + 1, h); }
   for (let i = 0; i < 46; i++) { const px = R() * w, y = R() * h * 0.7, L = (0.3 + R() * 1.4) * k, g = x.createLinearGradient(0, y, 0, y + L); g.addColorStop(0, "rgba(30,14,6,.34)"); g.addColorStop(1, "rgba(30,14,6,0)"); x.fillStyle = g; x.fillRect(px, y, 2 + R() * 7, L); }
   x.fillStyle = "#23211e"; x.fillRect(0, h - 0.55 * k, w, 0.55 * k); x.fillStyle = "#c98f2c"; x.fillRect(0, h - 0.62 * k, w, 0.07 * k);
+  for(let i=0;i<80;i++) {
+    const a=(i+.47)*rib;
+    for(const y of [.48,2.61,4.78]) {
+      const b=y*k;
+      x.fillStyle="#2b211d"; x.fillRect(a,b,2,2);
+      x.fillStyle="#d2a36b8a"; x.fillRect(a,b,1,1);
+      if(R()<.31){
+        const len=k*(.1+R()*.66), stain=x.createLinearGradient(a,b,a,b+len);
+        stain.addColorStop(0,"#36190794"); stain.addColorStop(1,"#481d0600");
+        x.fillStyle=stain; x.fillRect(a-1,b+2,2+R()*3,len);
+      }
+    }
+  }
   x.globalCompositeOperation = "lighter"; for (const m of [-4.45, 4.45, 0]) { const cx = (m + ROOM.x) * k, cy = h - (m ? 3.6 : 4.7) * k, r = (m ? 2.3 : 3) * k, g = x.createRadialGradient(cx, cy, 0, cx, cy, r); g.addColorStop(0, "rgba(255,196,110,.42)"); g.addColorStop(1, "rgba(255,196,110,0)"); x.fillStyle = g; x.fillRect(0, 0, w, h); } x.globalCompositeOperation = "source-over";
   const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, "rgba(10,8,12,.4)"); g.addColorStop(0.3, "rgba(10,8,12,0)"); g.addColorStop(0.8, "rgba(10,8,6,0)"); g.addColorStop(1, "rgba(10,8,6,.4)"); x.fillStyle = g; x.fillRect(0, 0, w, h);
 }
@@ -168,11 +199,15 @@ function lotArt(x, w, h) {
   x.fillStyle="#493125"; x.fillRect(0,0,w,h);
   for(let i=0;i<165;i++) pool(x,R()*w,R()*h,k*(.3+R()*3),k*(.25+R()),i%2?"#a5704836":"#23181945");
   x.fillStyle="#534a41"; x.fillRect(X(-3.25),Z(1.6),6.5*k,1.6*k);
-  for(let i=0;i<13500;i++){
-    const a=R()*w,b=R()*h,d=.5+R()**3*3.3;
-    x.fillStyle=i%2?"#eace9f31":"#18131866"; x.fillRect(a,b,d,d*.63);
-    if(d>2.4){x.fillStyle="#100c1066";x.fillRect(a,b+d*.6,d,.8);}
+  // A small seamless scatter tile keeps creation independent of the apron size.
+  const grain=document.createElement("canvas"); grain.width=grain.height=224;
+  const chips=grain.getContext("2d");
+  for(let i=0;i<1310;i++){
+    const a=R()*224,b=R()*224,d=.5+R()**3*3.3;
+    chips.fillStyle=i%2?"#eace9f31":"#18131866"; chips.fillRect(a,b,d,d*.63);
+    if(d>2.4){chips.fillStyle="#100c1066";chips.fillRect(a,b+d*.6,d,.8);}
   }
+  x.fillStyle=x.createPattern(grain,"repeat"); x.fillRect(0,0,w,h);
   for(const side of [-1,1]) {
     for(const bend of [-.042,.013,.042]){
       const path=z=>X(.88*side+bend*z*z+.05*Math.sin(z));
@@ -193,8 +228,13 @@ function lotArt(x, w, h) {
   pool(x,X(0),h,5.6*k,6.4*k,"#e69a5245");
   for(const a of [-5.6,-4.95,3.35,4.15]) pool(x,X(a),Z(.8),.72*k,.76*k,"#100b0bf9");
   for(const a of [-2.67,2.67]) pool(x,X(a),Z(.7),.36*k,.32*k,"#100b0bd7");
+  for(const a of [0,w]){
+    const edge=x.createLinearGradient(a,0,a? w*.85:w*.15,0);
+    edge.addColorStop(0,"#39271f"); edge.addColorStop(1,"#39271f00");
+    x.fillStyle=edge; x.fillRect(a?w*.85:0,0,w*.15,h);
+  }
   const g=x.createLinearGradient(0,0,0,h);
-  g.addColorStop(0,"#1a1012ce"); g.addColorStop(.76,"#1a101200"); x.fillStyle=g; x.fillRect(0,0,w,h);
+  g.addColorStop(0,"#39271f"); g.addColorStop(.76,"#1a101200"); x.fillStyle=g; x.fillRect(0,0,w,h);
 }
 function skyArt(x, w, h, night) {
   const g = x.createLinearGradient(0, 0, 0, h); (night ? [[0, "#070a14"], [0.5, "#121a30"], [0.86, "#2c2b48"], [1, "#3c3350"]] : [[0, "#2b3a55"], [0.45, "#6d6a80"], [0.72, "#d08a5e"], [0.9, "#f2b765"], [1, "#f6cf8c"]]).forEach(([a, c]) => g.addColorStop(a, c)); x.fillStyle = g; x.fillRect(0, 0, w, h); const R = rnd(17);
@@ -416,20 +456,42 @@ function facade(k) {
     .add("matte",DARK,box(.09,.03,.016),-2.99,1.566,-.608)
     .add("steel",STEEL,cyl(.019,4.93,7),-2.99,2.58,-.373);
 }
+// An inward-facing sandstone escarpment. Wind-cut ledges step in at different
+// heights, with warm caps above cool vertical fissures and a fan of scree below.
+function escarpment(Z) {
+  const R=rnd(816), N=512;
+  // height fraction, radius offset, rock colour
+  const bands=[
+    [1,0,"#aa5d43"],[.962,-.18,"#cd7950"],[.942,-.12,"#884334"],
+    [.83,.05,"#854638"],[.818,-.14,"#9e513c"],[.8,-.16,"#64333a"],
+    [.53,-.47,"#753932"],[.49,-.97,"#9d5440"],[.39,-1.4,"#673635"],
+    [.28,-3.4,"#794033"],[.15,-5.6,"#56302d"],[.06,-8,"#442723"],[0,-11,"#32201c"]
+  ];
+  const g=new THREE.PlaneGeometry(1,1,N,bands.length-1), p=g.attributes.position;
+  const tint=new THREE.BufferAttribute(new Float32Array(p.count*3),3);
+  const profile=bands.map(b=>new THREE.Color(b[2]));
+  for(let i=0;i<N;i++) {
+    const a=i*TAU/N, s=Math.sin(a), c=Math.cos(a);
+    const crest=Math.sin(9*a+.7)+.59*Math.sin(17*a)+.24*Math.sin(33*a+.26)+.12*Math.cos(61*a);
+    const height=1.4+Math.min(1,Math.max(0,.4+crest*3.6))*(3.2+1.46*Math.sin(5*a))+.24*R()+.19*Math.cos(25*a);
+    const r=26+1.9*Math.cos(6*a)+.58*Math.sin(14*a)+R()*.44;
+    const face=(.62+.49*R())*(.85+.25*Math.sin(a*47))*(i%7===0 ? .68:1);
+    for(let j=0;j<bands.length;j++){
+      const [y,offset]=bands[j], q=i+j*(N+1), d=r+offset+(j<8 ? .08:.9)*R();
+      // The softer foot slopes toward the yard. Bedding planes stay roughly
+      // level through the towers instead of tracing the silhouette.
+      const bed=j<3 ? y*height : Math.min(height*(.92-.015*j),y*4.3+.09*Math.cos(7*a)*y);
+      p.setXYZ(q,-s*d,bed-.105,Z+c*d);
+      const m=face*(.86+R()*.27), color=profile[j];
+      tint.setXYZ(q,color.r*m,color.g*m,color.b*m);
+      if(!i) {p.copyAt(q+N,p,q); tint.copyAt(q+N,tint,q);}
+    }
+  }
+  g.setAttribute("color",tint); g.computeVertexNormals(); return g;
+}
 function desert(k,Z) {
   const R=rnd(891);
-  // Separate radii give parallax between talus and caprock.
-  for(let i=0;i<37;i++){
-    const a=TAU*i/37, r=21+R()*12, h=1+R()**2*6.7;
-    k.in(Math.cos(a)*r,0,Z+Math.sin(a)*r,-a,()=>{
-      k.add("matte","#58362e",cyl(7,h*.56,8,3.2),0,h*.25,0);
-      for(let j=-2;j<=2;j++){
-        const y=h*(.84+R()*.17), x=R()*1.56;
-        k.add("matte",j%2?"#784236":"#68392e",cyl(2.21,y,6,1.47),x,y*.48,j*1.3)
-          .add("matte","#934f39",cyl(1.62,y*.105,6,1.56),x,y*.96,j*1.3);
-      }
-    });
-  }
+  k.add("mesa","#ffffff",escarpment(Z));
   for(const s of [-1,1]) {
     for(let i=0;i<8;i++){
       const z=Z-.6-i*2.4;
@@ -437,15 +499,34 @@ function desert(k,Z) {
       for(const y of [.48,.95]) k.add("matte","#242222",rodX(.021,.027,6),s*8.13,y,z);
       if(i%3===0) k.add("matte","#674629",bar(V(s*8.19,.41,z),V(s*8.19,1,z-2.38),.049,5));
     }
-    for(let i=0;i<62;i++){
-      const x=s*(7.36+R()**2*11),z=Z+5-R()*25,r=.085+R()**2*.57;
-      k.add("matte",i%2?"#654330":"#4c3024",cyl(r,.78*r,6,r*.59),x,.22*r,z,.17,i,.19);
-      if(i%2) for(let j=0;j<7;j++){
-        const t=j*2.4;
-        k.add("matte",j%2?"#65512d":"#43452b",cyl(.04,.3+R()*.45,4,.005),x+.36*Math.sin(t),.165,z+.36*Math.cos(t),.88,t,0);
-      }
+  }
+  // Low fans of sage and split rocks. One buffer for the entire verge.
+  const points=[],colors=[],indices=[];
+  const tuft=(x,z,r,h,dx,dz,n,c)=>{
+    const base=points.length/3;
+    for(let j=0;j<n;j++){
+      const a=TAU*j/n, u=Math.cos(a)*r,v=Math.sin(a)*r*.77;
+      points.push(x+u,-.056,z+v,x+dx+u*.46,h*(.68+.32*R()),z+dz+v*.45);
+      colors.push(c.r*.2,c.g*.2,c.b*.2,c.r,c.g,c.b);
+      const q=base+2*j,t=base+2*((j+1)%n);
+      indices.push(q,q+1,t,t,q+1,t+1);
+      if(j>0&&j<n-1) indices.push(base+1,t+1,q+1);
+    }
+  };
+  const stone=["#503025","#38241c","#473128"].map(c=>new THREE.Color(c));
+  const sage=["#675130","#414226","#59442b"].map(c=>new THREE.Color(c));
+  for(const s of [-1,1]) for(let i=0;i<110;i++){
+    const x=s*(7.54+R()**2*10),z=Z+5-R()*25,r=.047+R()**3*.48;
+    tuft(x,z,r,r*.76,.06,.03,6,stone[i%3]);
+    if(i%3===0) for(let j=0;j<10;j++){
+      const t=j*2.4+i, reach=.12+R()*.39;
+      tuft(x,z,.059,.13+R()*.41,reach*Math.sin(t),reach*Math.cos(t),3,sage[j%3]);
     }
   }
+  const verge=new THREE.BufferGeometry().setIndex(indices);
+  verge.setAttribute("position",new THREE.Float32BufferAttribute(points,3));
+  verge.setAttribute("color",new THREE.Float32BufferAttribute(colors,3));
+  verge.computeVertexNormals(); k.add("matte","#ffffff",verge);
 }
 function nightShift(k,Z) {
   k.in(-10.8,0,Z+.2,.36,()=>{
@@ -639,7 +720,7 @@ function buildEngine(k, e) {
       if(e.lay==="v8f"||e.lay==="v10"){
         for(const side of [-1,1]) for(let i=0;i<per;i++){
           const z=z0+i*P;
-          k.add("alloy",bright,cyl(.028,.102,12,.047),side*.084,.446,z)
+          k.add("alloy",e.lay==="v8f"?"#bb7146":bright,cyl(.028,.102,12,.047),side*.084,.446,z)
             .add("matte",rubber,cyl(.04,.006,12),side*.084,.497,z);
         }
         top=.505;
@@ -665,6 +746,11 @@ function buildEngine(k, e) {
   const w = [[0, -0.12, 0.085], [0, 0.06, 0.06], [0.17, 0.12, 0.045], [-0.17, 0.02, 0.05]]; for (const [x, y, r] of w) k.add("matte", "#202224", rodZ(r, 0.045, 22), x, y, front - 0.03).add("steel", STEEL, rodZ(r * 0.6, 0.05, 16), x, y, front - 0.032);
   const belt = (a, b) => k.add("matte", "#0e0e0e", box(Math.hypot(b[0] - a[0], b[1] - a[1]), 0.008, 0.03).rotateZ(Math.atan2(b[1] - a[1], b[0] - a[0])), (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, front - 0.032); belt([0.07, -0.17], [0.215, 0.11]); belt([0.16, 0.165], [-0.15, 0.065]); belt([-0.215, 0.0], [-0.07, -0.17]);
   k.add("steel", "#9ba0a3", rodZ(0.065, 0.13, 18), 0.17, 0.12, front + 0.05).add("paint", e.fuel === "diesel" ? "#d2c8b2" : "#c2541f", cyl(0.04, 0.12, 14), -0.18, -0.19, front + 0.14);
+  // The compressor outlet can be taller than the cover on the straight engines.
+  if(full) for(const group of Object.values(k.lists)) for(const [geometry] of group) {
+    const p=geometry.attributes.position;
+    for(let i=0;i<p.count;i++) top=Math.max(top,p.getY(i));
+  }
   return top;
 }
 
@@ -673,6 +759,7 @@ export class Workshop {
   constructor({ lite = false } = {}) {
     this.lite = lite; const g = this.group = new THREE.Group(), S = o => new THREE.MeshStandardMaterial(Object.assign({ vertexColors: true }, o)); this.tex = []; this.flatMats = [];
     this.mats = { paint: S({ roughness: 0.42, metalness: 0.12 }), steel: S({ roughness: 0.34, metalness: 0.82 }), matte: S({ roughness: 0.88, metalness: 0 }), glow: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }) };
+    if (!lite) this.mats.mesa = new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false});
     if (!lite) this.mats.alloy = S({ roughness: 0.27, metalness: 0.58 });
     const X = ROOM.x, Z = ROOM.z, H = ROOM.h, add = (parent, w, h, draw, pw, ph, o = {}) => { const t = sheet(pw, ph, draw); this.tex.push(t); const m = o.lit ? new THREE.MeshBasicMaterial({ map: t }) : new THREE.MeshStandardMaterial({ map: t, roughness: o.rough ?? 0.92, metalness: 0 }); this.flatMats.push(m); const q = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); q.receiveShadow = !o.lit; parent.add(q); return q; };
     const floor = add(g, X * 2, Z * 2, floorArt, lite ? 512 : 862, lite ? 608 : 1024, { rough: .48 }); floor.rotation.x = -Math.PI / 2;
@@ -786,7 +873,7 @@ export class Workshop {
         pool(c,w*.5,h,w*.29,h*.29,"#df80424e");
       });
     }
-    const outer = new THREE.Mesh(new THREE.CircleGeometry(60, 40).rotateX(-Math.PI / 2), mat(new THREE.MeshStandardMaterial({ color: "#301f19", roughness: 1 }))); outer.position.set(0, -0.06, -ROOM.z); lot.add(outer); this.dirt.push(outer.material); this.dirt0 = this.dirt.map(m => m.color.clone());
+    const outer = new THREE.Mesh(new THREE.CircleGeometry(60, 40).rotateX(-Math.PI / 2), mat(new THREE.MeshStandardMaterial({ color: "#2d1e17", roughness: 1 }))); outer.position.set(0, -0.06, -ROOM.z); lot.add(outer); this.dirt.push(outer.material); this.dirt0 = this.dirt.map(m => m.color.clone());
     this.skies = [false, true].map(n => tex(1024, 256, (c, w, h) => skyArt(c, w, h, n))); this.sky = new THREE.Mesh(new THREE.CylinderGeometry(39, 39, 19.5, 48, 1, true), mat(new THREE.MeshBasicMaterial({ map: this.skies[0], side: THREE.BackSide, fog: false }))); this.sky.position.set(0, 8.7, -ROOM.z); lot.add(this.sky);
     this.zenith = new THREE.Mesh(new THREE.CircleGeometry(39.4, 40).rotateX(Math.PI / 2), mat(new THREE.MeshBasicMaterial({ color: "#2b3a55" }))); this.zenith.position.set(0, 18.4, -ROOM.z); lot.add(this.zenith);
     // a rail fence down each side, and a lamp post
@@ -798,7 +885,17 @@ export class Workshop {
     if(!this.lite) nightShift(b,Z);
     this.bulbs = b.bake(false); this.bulbs.visible = false; lot.add(this.bulbs); this.group.add(lot);
   }
-  back(on) { if (!!on === !!this.night) return false; this.night = !!on; this.gravel.map=on && this.nightMap || this.dayMap; this.sky.material.map = this.skies[on ? 1 : 0]; this.zenith.material.color.set(on ? "#070a14" : "#2b3a55"); this.bulbs.visible = this.night; this.dirt.forEach((m, i) => { m.color.copy(this.dirt0[i]); if (on && (i || !this.nightMap)) m.color.multiply(NIGHT); }); return true; }
+  back(on) {
+    if (!!on === !!this.night) return false;
+    this.night = !!on;
+    if (this.mats.mesa) this.mats.mesa.color.set(on ? "#333a68" : "#ffffff");
+    this.gravel.map=(on && this.nightMap) || this.dayMap;
+    this.sky.material.map = this.skies[on ? 1 : 0];
+    this.zenith.material.color.set(on ? "#070a14" : "#2b3a55");
+    this.bulbs.visible = this.night;
+    this.dirt.forEach((m, i) => { m.color.copy(this.dirt0[i]); if (on && (i || !this.nightMap)) m.color.multiply(NIGHT); });
+    return true;
+  }
   _column(k,s) {
     const R=rnd(41+s), lip="#ecb452";
     k.add("matte","#171a1c",box(.015,3.64,.25),s*.05,1.87,0)
