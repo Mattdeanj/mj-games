@@ -1,12 +1,14 @@
 // The demolition derby: its own game mode (the home screen's Derby tile), in a small pit on the freestyle arena's ground
 // with the same stands round it. Everybody hits everybody, metal bends, panels and wheels come off, engines die, weapons do
 // real harm, and the last rig running wins. What a hit does, the computer's driving and the rules of a heat are in
-// js/derby-core.js; how metal bends is in js/wreck.js; this puts them on the screen. Damage counts nowhere else in the game.
+// js/derby-core.js; how metal bends is in js/wreck.js; this puts them on the screen. The same damage on trails and everywhere else is a switch in
+// Settings, off to begin with: js/harm.js.
 import * as THREE from "../vendor/three.module.min.js";
 import { Arena } from "./arena.js";
 import { CrowdSound } from "./crowd-sound.js";
-import { Damage, DerbyDriver, Heat, WEAPONS, ROUND_OF, WAIT_OF, IDLE, WARN, armsOf, grid, ray, strike, score, local, turnIn } from "./derby-core.js";
-import { Wreck, Hull, Scrap, wreckReady } from "./wreck.js";
+import { CLAY, Damage, DerbyDriver, Heat, WEAPONS, ROUND_OF, WAIT_OF, IDLE, WARN, armsOf, grid, ray, blasted, strike, score, local, turnIn } from "./derby-core.js";
+import { Scrap, wreckReady } from "./wreck.js";
+import { SAY, CORNERS, takeApart, diagram, paint, looks, shade, smoke, crunch } from "./damage-ui.js";
 import { Gadgets } from "./gadgets.js";
 import { Vehicle } from "./physics.js";
 import { buildRig, loadRig } from "./rig-model.js";
@@ -20,11 +22,8 @@ import { RIG } from "./rigs.js";
 const PIT = [38, 25, 13];                 // half its length, half its width, the round of its corners, m
 const LIGHTS = 3.4;                       // seconds from the first call to the start
 const HOLD = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true };
-// triangles for a body and for each wheel: [yours, a rival's]
-const BUDGET = { low: [[14000, 2400], [7000, 1100]], medium: [[42000, 9000], [13000, 4200]], high: [[70000, 20000], [24000, 8000]] };
 const CALM = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-const SAY = { radiator: "Radiator holed. Go easy on the gas or the engine cooks.", steering: "Steering bent. It pulls to one side now.", weapons: "Your weapons are knocked out.", heat: "Overheating. The engine will not last." };
 
 // A rival's weapons: the same ones the player has, worked by the computer and heard from where it stands.
 class RivalArms extends Gadgets {
@@ -33,7 +32,7 @@ class RivalArms extends Gadgets {
 }
 
 export class Derby extends Arena {
-  constructor(game) { super(game); this.on = true; game.derby = this; this.setup = game.derbySetup; this.cars = []; this.state = "grid"; this.held = !!game.net; this.t = -LIGHTS; this.names = new Map(); this.hot = 0; this.outAt = -1; this.told = 0; this.link = game.net ? new DerbyLink(this) : null; }
+  constructor(game) { super(game); this.on = true; game.derby = this; this.w.clay = CLAY; this.setup = game.derbySetup; this.cars = []; this.state = "grid"; this.held = !!game.net; this.t = -LIGHTS; this.names = new Map(); this.hot = 0; this.outAt = -1; this.told = 0; this.link = game.net ? new DerbyLink(this) : null; }
   // ------------------------------------------------------------ the pit (js/arena.js draws it from these)
   _size() { return { floor: PIT, y: this.w.meta.arena.y }; }
   get show() { return { name: "DEMOLITION DERBY", led: "LAST RIG RUNNING", bank: 0.34, rise: 3.5 }; }
@@ -42,8 +41,8 @@ export class Derby extends Arena {
   surf() { return -1; }
 
   async load() {      // the rigs, taken apart so they can be wrecked
-    const g = this.g, Q = BUDGET[g.settings.quality] || BUDGET.medium; await wreckReady(); this.scrap = new Scrap(g.scene, this, g.parts, g.settings.quality === "low" ? 14 : 30); const env = g.scene.environment;
-    const add = this._add = (c, k, budget = Q[k ? 1 : 0]) => { c.k = k; c.arms = armsOf(c.rig); c.ready = {}; c.dmg = new Damage(c.rig, c.veh); c.wreck = c.rig.tracks ? new Hull(c.rig, c.veh, c.model, this.scrap) : new Wreck(c.rig, c.veh, c.model, this.scrap, { triangles: budget[0], wheel: budget[1], merged: k > 0 || g.settings.quality === "low", fold: ({ low: [0.3, 0.42], medium: [0.17, 0.27], high: [0.14, 0.22] }[g.settings.quality] || [0.17, 0.27])[k ? 1 : 0], env, engine: c.dmg.eng }); c.seen = 0; this.cars.push(c); };
+    const g = this.g; await wreckReady(); this.scrap = new Scrap(g.scene, this, g.parts, g.settings.quality === "low" ? 14 : 30); const env = g.scene.environment;
+    const add = this._add = (c, k) => { c.k = k; c.arms = armsOf(c.rig); c.ready = {}; c.dmg = new Damage(c.rig, c.veh); c.wreck = takeApart(c, this.scrap, g.settings.quality, k === 0, env); c.seen = 0; this.cars.push(c); };
     add({ rig: g.rig, veh: g.veh, model: g.model, name: "You", you: true, man: true }, 0);
     const names = new Map([[g.rig.name, 1]]), seats = this.link ? [] : this.setup.cars;      // (with other people in the pit, who else there is comes later: field)
     for (let k = 0; k < seats.length; k++) {
@@ -108,7 +107,7 @@ export class Derby extends Arena {
   // Watching a heat from the outside: the view goes with whoever is still in it. (Our own rig is out of sight and touches nobody.)
   _follow() {
     if (!this.star || this.star.gone || this.star.dmg.dead && this.heat.t - (this.star.outT ?? 0) > 3) { const was = this.star; this.star = this.heat.left.find(c => c.man && !c.you && !c.gone) || this.heat.left.find(c => !c.gone && !c.you) || was; if (this.star && this.star !== was) this.g.hud.say("Watching " + this.star.name, 3); }
-    const s = this.star && this.star.veh, v = this.g.veh; if (!s || s.p[1] < -900) return; for (let i = 0; i < 3; i++) { v.p[i] = s.p[i]; v.v[i] = s.v[i]; v.w[i] = 0; } for (let i = 0; i < 4; i++) v.q[i] = s.q[i]; v._basis(); v.fwdSpeed = s.fwdSpeed;
+    this.g.model.root.visible = false; const s = this.star && this.star.veh, v = this.g.veh; if (!s || s.p[1] < -900) return; for (let i = 0; i < 3; i++) { v.p[i] = s.p[i]; v.v[i] = s.v[i]; v.w[i] = 0; } for (let i = 0; i < 4; i++) v.q[i] = s.q[i]; v._basis(); v.fwdSpeed = s.fwdSpeed;
   }
   // ------------------------------------------------------------ weapons
   // May this weapon be used now? Everything has a wait in a derby; the film cars' other tricks stay in the garage.
@@ -120,6 +119,9 @@ export class Derby extends Arena {
     const t = this.heat.t, left = (c.ready[id] || 0) - t; if (left > 0) { say("Reloading: " + Math.ceil(left) + " s."); return false; } c.ready[id] = t + (id === "shell" ? WEAPONS.shell.wait : WAIT_OF[id]); return tell();
   }
   get reload() { return WEAPONS.shell.wait; }
+  // how long until one of your weapons can be used again, and how long that is from the start
+  left(id) { return this.state === "run" && this.me ? Math.max(0, (this.me.ready[id] || 0) - this.heat.t) : 0; }
+  wait(id) { return WAIT_OF[id] || 1; }
   targets(veh) { return this.cars.filter(c => c.veh !== veh && !c.gone).map(c => c.veh); }
   // A round leaves a muzzle at `a` going along `d`. True if it met a rig (js/gadgets.js then draws no dust).
   round(kind, by, a, d) {
@@ -130,7 +132,7 @@ export class Derby extends Arena {
   // A blast at a point: every rig in reach, less the farther off. js/gadgets.js has already shoved them.
   burst(kind, by, x, y, z) {
     const W = WEAPONS[kind], who = this.cars.find(c => c.veh === by); if (who && who.far) return; if (this.link && who && kind === "mine") this.link.boom(who, x, z);
-    for (const c of this.cars) { if (c.gone) continue; const v = c.veh, dx = v.p[0] - x, dz = v.p[2] - z, off = Math.max(0, Math.hypot(dx, dz) - v.L * 0.35); if (off > W.reach) continue; const l = Math.hypot(dx, dz) || 1, near = off < 0.9, at = local(v, x, Math.max(y, this.y0 + 0.4), z); at[0] = Math.max(-v.rig.w / 2, Math.min(v.rig.w / 2, at[0])); at[2] = Math.max(-v.L / 2, Math.min(v.L / 2, at[2])); this.strike({ kind, by, veh: v, power: (near ? 1 : 0.62 * (1 - off / W.reach)) * (v === by ? 0.5 : 1), at, dir: [dx / l, 0.1, dz / l] }); }
+    blasted(this.cars, kind, by, x, Math.max(y, this.y0 + 0.4), z, h => this.strike(h));
   }
   // What js/cannon.js calls too: { kind, by, veh, power, at: in the rig's axes, dir: in the world }
   strike(s) {
@@ -155,29 +157,24 @@ export class Derby extends Arena {
   _fire() { const a = this.a; this.a = a + 12; this._pyro(); this.a = a; }
   // news: said about others or how hard a hit was, which Announcements in Settings turns off; the lights, a win and your own end always show
   _call(text, big, news) { const c = this.call; if (!c || news && this.g.settings.news === false) return; c.innerHTML = ""; c.append(el("b", null, text)); c.classList.remove("show"); void c.offsetWidth; c.classList.add("show"); c.classList.toggle("big", !!big); }
-  // Sheet metal folding: a thud and a handful of short bright scrapes, no two alike.
-  crunch(k, far = 0) {
-    const s = this.g.sound, c = s.ctx; if (!c || !s.master || !s.buf || c.state !== "running" || s.on === false) return; const now = c.currentTime; if (now - (this._cr || 0) < 0.05) return; this._cr = now; const vol = (0.12 + k * 0.6) / (1 + far * 0.09); if (vol < 0.03) return;
-    const n = 2 + Math.round(k * 5); for (let i = 0; i <= n; i++) { const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t = now + (i ? Math.random() * (0.08 + k * 0.28) : 0), len = i ? 0.05 + Math.random() * 0.16 : 0.18 + k * 0.2; src.buffer = s.buf; src.playbackRate.value = 0.7 + Math.random() * 0.7; f.type = i ? "bandpass" : "lowpass"; f.frequency.value = i ? 480 + Math.random() * 2600 : 130 + k * 60; f.Q.value = i ? 2 + Math.random() * 5 : 0.7; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol * (i ? 0.55 : 1.4), t + 0.006); g.gain.exponentialRampToValueAtTime(0.0008, t + len); src.connect(f); f.connect(g); g.connect(s.master); src.start(t, Math.random() * 0.8); src.stop(t + len + 0.03); }
-  }
+  crunch(k, far = 0) { crunch(this.g.sound, k, far); }
 
   // ------------------------------------------------------------ the driving screen
   ui() {
     for (const c of this.cars) if (c.armed && !c.arm) c.arm = new RivalArms(this.g, c);      // (not before there is a screen: the first gun in the game puts its marks on it)
     const g = this.g, root = g.hud.root, bar = this.bar = el("div", "arenabar derbybar live"); bar.setAttribute("role", "group"); bar.setAttribute("aria-label", "Your rig's damage, and the derby");
-    bar.innerHTML = '<svg class="d-rig" viewBox="0 0 44 66" aria-hidden="true"><rect data-w="0" x="1" y="9" width="6" height="14" rx="2"/><rect data-w="1" x="37" y="9" width="6" height="14" rx="2"/><rect data-w="2" x="1" y="44" width="6" height="14" rx="2"/><rect data-w="3" x="37" y="44" width="6" height="14" rx="2"/><path data-s="front" d="M10 6q12-7 24 0v9H10z"/><path data-s="rear" d="M10 51h24v9q-12 5-24 0z"/><rect data-s="left" x="9" y="17" width="6" height="32"/><rect data-s="right" x="29" y="17" width="6" height="32"/><rect data-s="top" x="17" y="24" width="10" height="25" rx="2"/><circle data-e="1" cx="22" cy="' + (this.me && this.me.dmg.eng === "rear" ? 55 : this.me && this.me.dmg.eng === "floor" ? 37 : 11) + '" r="3.6"/></svg>';
+    this.svg = diagram(bar, this.me && this.me.dmg.eng);
     const read = el("div", "d-read"), top = el("div", "d-top"); this.leftEl = el("b", "d-left"); this.timeEl = el("span", "d-time"); this.healthEl = el("i", "d-health"); this.healthEl.append(el("u")); this.faultEl = el("span", "d-fault"); this.faultEl.setAttribute("role", "status"); top.append(this.leftEl, this.timeEl); read.append(top, this.healthEl, this.faultEl); bar.append(read);
-    this.svg = {}; for (const e of bar.querySelectorAll("[data-s],[data-w],[data-e]")) this.svg[e.dataset.s || (e.dataset.w != null ? "w" + e.dataset.w : "engine")] = e;
     this.call = el("div", "arenacall"); this.call.setAttribute("aria-live", "polite"); (g.hud.msg || root).append(this.call); this.call.addEventListener("animationend", () => this.call.classList.remove("show")); if (g.hud.top) g.hud.top.prepend(bar); else root.append(bar);
     this.multEl = this.scoreEl = this.go = el("span"); root.classList.add("is-arena", "is-derby"); if (g.markers) g.markers.hide(); const rs = g.hud.act && g.hud.act.reset; if (rs) { rs.firstChild.textContent = "Flip upright"; rs.title = "Set the rig back on its wheels when it is over. The roof pays for it."; } if (g.hud.time) g.hud.time.hidden = true;
     this._hud(true);
   }
   _keys() {}
   _hud(force) {
-    const D = this.me && this.me.dmg; if (!this.bar || !D) return; const t = Math.max(0, this.heat.t), col = x => x > 0.72 ? "var(--d-ok)" : x > 0.4 ? "var(--d-warn)" : x > 0 ? "var(--d-bad)" : "var(--d-out)", full = { front: 100, rear: 115, left: 90, right: 90, top: 100 };
-    const key = Math.floor(t) + "|" + this.heat.left.length + "|" + Object.values(D.side).map(x => Math.round(x / 6)).join() + D.wheels.map(x => Math.round(x / 10)).join() + Math.round(D.health) + D.faults.join() + this.state; if (!force && key === this._hk) return; this._hk = key;
-    for (const s in full) this.svg[s].style.fill = col(D.side[s] / full[s]); for (let i = 0; i < 4; i++) { this.svg["w" + i].style.fill = D.wheels[i] <= 50 ? D.wheels[i] <= 0 ? "var(--d-out)" : "var(--d-bad)" : col(D.wheels[i] / 100); this.svg["w" + i].style.opacity = D.wheels[i] <= 0 ? 0.35 : 1; } this.svg.engine.style.fill = D.dead ? "var(--d-out)" : col(D.health / 100);
-    const n = this.heat.left.length; this.leftEl.textContent = D.dead ? "Out" : n + " left"; this.timeEl.textContent = Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0"); this.healthEl.firstChild.style.width = D.health + "%"; this.healthEl.firstChild.style.background = col(D.health / 100); const f = D.faults[0] || (D.health > 97 ? "All systems good" : "Still running"); if (this.faultEl.textContent !== f) this.faultEl.textContent = f;
+    const D = this.me && this.me.dmg; if (!this.bar || !D) return; const t = Math.max(0, this.heat.t);
+    const key = Math.floor(t) + "|" + this.heat.left.length + "|" + looks(D) + this.state; if (!force && key === this._hk) return; this._hk = key;
+    paint(this.svg, D);
+    const n = this.heat.left.length; this.leftEl.textContent = D.dead ? "Out" : n + " left"; this.timeEl.textContent = Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0"); this.healthEl.firstChild.style.width = D.health + "%"; this.healthEl.firstChild.style.background = shade(D.health / 100); const f = D.faults[0] || (D.health > 97 ? "All systems good" : "Still running"); if (this.faultEl.textContent !== f) this.faultEl.textContent = f;
   }
   _plate(c) {      // a rival's name with its engine's health under it
     const cv = document.createElement("canvas"); cv.width = 256; cv.height = 80; const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, fog: false })); s.renderOrder = 20; c.cv = cv; this._drawPlate(c, t); return s;
@@ -213,15 +210,9 @@ export class Derby extends Arena {
   }
   _note(c, e) {
     const g = this.g; if (e.t === "part" && e.s === 2) this.crunch(0.35, c.you ? 3 : 14); if (e.t === "tire") g.gadgets ? g.gadgets.hiss(0.7) : this.crunch(0.2, 6); if (!c.you) return;
-    if (e.t === "fail") g.hud.say(SAY[e.what] || e.what, 4); else if (e.t === "tire") g.hud.say(["Front left", "Front right", "Rear left", "Rear right"][e.i] + " tire is gone.", 2.5); else if (e.t === "wheel") g.hud.say(["Front left", "Front right", "Rear left", "Rear right"][e.i] + " wheel came off.", 3); else if (e.t === "track") g.hud.say("Track thrown. It only turns one way now.", 4);
+    if (e.t === "fail") g.hud.say(SAY[e.what] || e.what, 4); else if (e.t === "tire") g.hud.say(CORNERS[e.i] + " tire is gone.", 2.5); else if (e.t === "wheel") g.hud.say(CORNERS[e.i] + " wheel came off.", 3); else if (e.t === "track") g.hud.say("Track thrown. It only turns one way now.", 4);
   }
-  // Steam from a holed radiator, grey smoke from a hurt engine, black smoke and a little fire from a dead one.
-  _smoke(c, dt) {
-    const D = c.dmg, P = this.g.parts; if (!P || !this.heat) return; const v = c.veh, r = c.rig, z = D.eng === "rear" ? v.L * 0.36 : -v.L * 0.36, q = this.g.settings.quality === "low" ? 0.45 : 1, age = D.dead ? this.heat.t - (c.outT ?? this.heat.t) : 0; if (D.dead) c.wreck.burn(dt * (age < 14 ? 1 : 0));
-    const rate = (D.dead ? age < 16 ? 11 : 2.5 : D.engine < 45 ? 3 + (45 - D.engine) * 0.12 : D.rad <= 0 ? 3 + D.heat * 5 : 0) * q; c.puff = (c.puff || 0) + rate * dt; if (c.puff < 1) return; c.puff -= 1; if (c.puff > 2) c.puff = 0; const a = v.toWorld((Math.random() - 0.5) * r.w * 0.5, r.hood - v.cgH, z + (Math.random() - 0.5) * 0.7, [0, 0, 0]), s = D.dead ? 0.07 : D.rad <= 0 && D.engine > 45 ? 0.82 : 0.34;
-    P.emit(a[0], a[1], a[2], v.v[0] * 0.4 + (Math.random() - 0.5) * 0.5, 1.2 + Math.random() * 0.8, v.v[2] * 0.4 + (Math.random() - 0.5) * 0.5, s, s, s * 1.02, D.dead ? 0.55 : 0.4, 0.45 + Math.random() * 0.4, D.dead ? 3 : 1.8, -0.5, 1.1);
-    if (D.dead && age < 9 && !CALM) for (let i = 0; i < 2; i++) P.emit(a[0], a[1] - 0.1, a[2], (Math.random() - 0.5) * 0.6, 1 + Math.random(), (Math.random() - 0.5) * 0.6, 1, 0.42 + Math.random() * 0.3, 0.08, 0.8, 0.2 + Math.random() * 0.25, 0.4, -1, 0.4);
-  }
+  _smoke(c, dt) { if (this.heat) smoke(this.g, c, dt, c.dmg.dead ? this.heat.t - (c.outT ?? this.heat.t) : 0); }
   // After the rigs have been set where they are: their wrecks, and the plates over them.
   sync(dt) {
     const cam = this.g.camera, near = this.g.zoom || 1;

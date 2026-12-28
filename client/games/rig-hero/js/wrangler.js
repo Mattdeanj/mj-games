@@ -1,5 +1,6 @@
 import * as T from "../vendor/three.module.min.js";
 import { GLTFLoader } from "../vendor/GLTFLoader.js";
+import { slideSeat } from "./driver.js";
 import { MUD, DIRT, SAND, GRAVEL } from "./surfaces.js";
 
 // Keep the existing nodes, material uniforms, equipment and wheel poses alive.
@@ -34,6 +35,7 @@ function detailLevels(id, root, shell, wheels) {
     ]);
     if (!res.ok) throw Error(String(res.status));
     const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(await res.arrayBuffer(), "");
+    slideSeat(id, scene.getObjectByName("Body"));
     const set = new Map(
       [...parts(scene.getObjectByName("Body"), "B"), ...parts(scene.getObjectByName("FL"), "W")].map(([k, m]) => [k, m.geometry]),
     );

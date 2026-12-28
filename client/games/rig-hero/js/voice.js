@@ -51,7 +51,6 @@ export class Voice {
     this.peers = new Map(); this.stream = null; this.ctx = null; this.turn = 0; this.meAt = 0; this._tail = 0; this._pre = null; this._st = { p: 0, i: 0 };
     if (typeof document !== "undefined") {
       for (const ev of ["pointerdown", "touchend", "keydown"]) window.addEventListener(ev, () => this.poke(), { capture: true, passive: true });
-      document.addEventListener("visibilitychange", () => { if (!document.hidden) this._wake(); });
     }
   }
   get can() { return !!(this.net && this.net.code); }
@@ -70,7 +69,7 @@ export class Voice {
   async start() {
     if (this.on || this.starting || !this.can) return; const turn = ++this.turn; this.starting = true; this.muted = false; this.h.change();
     const st = await this._mic(); if (turn !== this.turn) { if (st) for (const t of st.getTracks()) t.stop(); return; }
-    this.starting = false; this.on = true; this._use(st); this.timer = setInterval(() => this._tick(), 120);
+    this.starting = false; this.on = true; this._use(st); if (this.away) this._rest(); this.timer = setInterval(() => this._tick(), 120);
     this.h.change(); if (this.deaf) this.h.say(this.why); await this._announce();
   }
   stop() {
@@ -113,22 +112,30 @@ export class Voice {
     if (to.length) { if (this._pre) this.net.talk(to, encode(this._pre, this._st)); this._pre = null; this.net.talk(to, encode(a, this._st)); } else this._pre = a;      // the packet before the first one goes along: the start of a word is quiet
   }
   // The device took the microphone away (a phone call, a headset pulled out): ask for it again when the page is in view.
-  _lost(st) { if (this.stream !== st || !this.on) return; if (document.hidden) { this._gone = true; return; } this._again(); }
+  _lost(st) { if (this.stream !== st || !this.on) return; if (this.away) { this._gone = true; return; } this._again(); }
   async _again() {
     this._gone = false; const turn = this.turn, st = await this._mic(); if (turn !== this.turn || !this.on) { if (st) for (const t of st.getTracks()) t.stop(); return; }
-    this._unhook(); this._use(st); const t = st ? st.getAudioTracks()[0] : null; for (const p of this.peers.values()) if (p.pc) for (const s of p.pc.getSenders()) s.replaceTrack(t).catch(() => {});
+    this._unhook(); this._use(st); if (this.away) this._rest(); const t = st ? st.getAudioTracks()[0] : null; for (const p of this.peers.values()) if (p.pc) for (const s of p.pc.getSenders()) s.replaceTrack(this.stream ? t : null).catch(() => {});
     if (!st) this.h.say(this.why); this.h.change();
   }
-  _wake() { if (!this.on) return; this.poke(); const t = this.stream && this.stream.getAudioTracks()[0]; if (this._gone || t && t.readyState === "ended") this._again(); }
+  // The driver left the game (leave.js): the microphone is closed, not just muted, nobody is heard, and the friends see them
+  // muted. The seat in the talk stays, and back() takes it up again.
+  leave() { if (this.away) return; this.away = true; if (!this.on) return; this._rest(); if (this.net && this.net.up) this.net.voice(true, true); this.h.duck(false); this.h.change(); }
+  _rest() { if (this.stream) this._gone = true; this._unhook(); this.h.mic(false); if (this.ctx) this.ctx.suspend().catch(() => {}); for (const p of this.peers.values()) if (p.el) p.el.pause(); }
+  async back() {
+    if (!this.away) return; this.away = false; if (!this.on) return; const turn = this.turn; await this._wake();
+    if (this.on && !this.away && turn === this.turn && this.net && this.net.up) this.net.voice(true, this.muted || this.deaf);
+  }
+  async _wake() { if (!this.on) return; this.poke(); const t = this.stream && this.stream.getAudioTracks()[0]; if (this._gone || t && t.readyState === "ended") await this._again(); }
   _unhook() { if (this._src) { try { this._src.disconnect(); } catch (e) { /* gone */ } this._src = null; } const s = this.stream; this.stream = null; if (s) for (const t of s.getTracks()) { t.onended = null; t.stop(); } }
   _close() { this._unhook(); if (this.ctx) this.ctx.close().catch(() => {}); this.ctx = this._mod = null; this._gone = false; this._pre = null; this._tail = 0; this.h.mic(false); }
   // A browser may hold sound back until the page is touched: tried again on every touch and key.
-  poke() { if (!this.on) return; if (this.ctx && this.ctx.state !== "running") this.ctx.resume().catch(() => {}); for (const p of this.peers.values()) if (p.el && p.el.paused) p.el.play().catch(() => {}); }
+  poke() { if (!this.on || this.away) return; if (this.ctx && this.ctx.state !== "running") this.ctx.resume().catch(() => {}); for (const p of this.peers.values()) if (p.el && p.el.paused) p.el.play().catch(() => {}); }
 
   // ---- the friends
   // Whoever turns voice on later calls those who had it on already, so two never call each other at once.
   async _announce() {
-    const turn = this.turn, seat = this.net.you, r = await this.net.voice(true, this.muted || this.deaf); if (turn !== this.turn || !this.net || seat !== this.net.you) return;
+    const turn = this.turn, seat = this.net.you, r = await this.net.voice(true, this.muted || this.deaf || !!this.away); if (turn !== this.turn || !this.net || seat !== this.net.you) return;
     if (r.error) { if (!this.net.up) return;      // the seat is being taken again: _seated comes back here
       this.stop(); this.h.say("Voice chat could not start: the game server did not take it. Try again in a minute."); return; }
     for (const v of r.others) { this._meet(v); this._call(v.id); } this.h.change();
@@ -148,7 +155,7 @@ export class Voice {
   _link(p, sid) {
     this._hang(p); if (typeof RTCPeerConnection !== "function") return null; p.sid = sid; let pc; try { pc = p.pc = new RTCPeerConnection({ iceServers: STUN }); } catch (e) { return null; }
     pc.onicecandidate = e => { if (e.candidate) this.net.signal(p.id, { t: "ice", sid, c: e.candidate.toJSON() }); };
-    pc.ontrack = e => { const a = p.el || (p.el = new Audio()); a.autoplay = true; a.setAttribute("playsinline", ""); a.srcObject = new MediaStream([e.track]); this._level(p); a.play().catch(() => {}); };
+    pc.ontrack = e => { const a = p.el || (p.el = new Audio()); a.autoplay = true; a.setAttribute("playsinline", ""); a.srcObject = new MediaStream([e.track]); this._level(p); if (!this.away) a.play().catch(() => {}); };
     pc.onconnectionstatechange = () => {
       const s = pc.connectionState; p.direct = s === "connected"; if (p.direct) { p.wait = AGAIN; p.since = 0; }      // (since 0: if it breaks later the server steps in at once)
       if (s === "failed" && p.calls) { p.redo = setTimeout(() => this._call(p.id), p.wait); p.wait = Math.min(AGAIN_MOST, p.wait * 2); }

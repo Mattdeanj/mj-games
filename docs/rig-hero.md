@@ -87,6 +87,7 @@ node client/games/rig-hero/tests/gamepad.mjs            # controllers, with made
 node client/games/rig-hero/tests/shot.mjs out.png "?trail=t34&hook=1" 393 852 20 mobile   # browser screenshot
 node client/games/rig-hero/tests/hud-overlap.mjs      # no control on the driving screen sits on another, on any screen ("HUD overlap check passed.")
 node client/games/rig-hero/tests/touch.mjs            # after touching a held control or the page's touch rules: pedals and pad come on and let go, the browser keeps out ("Touch check passed.")
+node client/games/rig-hero/tests/leave.mjs            # after touching sound, voice or pausing: leaving the game silences and pauses it, coming back works ("Leave check passed.")
 node client/games/rig-hero/tests/tips.mjs             # Settings, Tips and Announcements: each takes its own lines off, key answers stay ("Tips check passed.")
 node client/games/rig-hero/tests/stands-on.mjs        # after touching a road, kerb or pavement mesh: rigs stand on what is drawn, not in it ("Stands-on check passed.")
 node client/games/rig-hero/tests/kid.mjs             # Kid controls: four "children" drive trails and roads ("Kid controls check passed."; LONG=1 drives them end to end)
@@ -146,14 +147,21 @@ Two switches in Settings, both on to begin with: Tips (`settings.tips`) and Anno
 ## Kid controls (`js/kid.js`, `js/kid-ui.js`; owner, 2026-12-27: "make it easier for a toddler to play this game")
 
 A switch in Settings, off by default. Off, `g.kid` is null and nothing of it runs: the physics knows nothing about it.
-- **Pace.** `KidHelp` drives at 10 mph (`BASE`) with nobody on the gas; Go adds up to 25 mph (`GO`). It goes slower where
-  the ground asks for it. A brake (keyboard) stops the rig and never backs it up.
+- **Pace.** `KidHelp` drives at 10 mph (`BASE`) with nobody on the gas. Go is the throttle, with no top speed of its own (owner,
+  2026-12-28: "if they hold the go button, it should accelerate as if you're holding the throttle ... if they have a straight shot,
+  it should go"): flat out on a straight, and the help brakes in time for bends, rough ground, obstacles, edges, walls and other
+  cars. Held, it plans with more of the grip (`QUICK`) than the cruise does (`LEVEL`). Above 20 mph a full turn asks for less
+  lock. Near an edge with Go held it eases off, it does not drop to a walk. With no trail it looks as far ahead as it needs to
+  stop (`_clear`, 240 m at most) and slows for crests and dips. A brake (keyboard) stops the rig and never backs it up.
+- **Straights.** Rounded path points make a dead straight road read as a bend good for 80 mph. `RaceDriver` with `far: true`
+  (Kid controls only) reads a gentle bend over 40 m, not 8, and looks 520 m ahead. The race rivals still have the old reading.
 - **Steering.** The ground, pace and rig setup (low range, lockers, sway bar, tyre pressure) are read by the race rivals'
   `RaceDriver`. The child has the wheel inside the room there is either side of the line (`_room`: drops, banks, trees,
   walls, and ground that leans outward more than `LEAN` end it, 3 m at most). Near the edge the help takes over; hands off, it
   follows the trail. Where there is no trail (`_roam`: Playground, town, arena) it feels ahead and turns or backs away.
 - **Rescue.** On its side 1.4 s: stood up on the trail. Sliding over an edge (1 m down and past the room) 0.4 s, or 9 m
-  off: put back. No progress for 5 s: a gentle push for 2.5 s, then set down past the place. No time is added.
+  off: put back. No progress for 5 s: a gentle push for 2.5 s, then set down past the place. With no trail, 12 s
+  inside 4 m counts as stuck too. No time is added.
 - **Screen.** The ordinary controls are hidden. Each half of the screen steers; Go, the horn and a small Menu key are all
   there is, with Fly on a rig that flies. "Kid steering" can be Tilt: iOS asks permission, and if it is refused the setting goes back to touching.
 - A run with it on is marked skipped (no time) and conquers nothing in the logbook.
@@ -701,7 +709,7 @@ The owner wants no breaks or damage, so no card may depend on something failing.
 - Winch snatch block (`winch.double`, the "2x line" key): twice the pull limit, half the reel speed.
 - Roll Cage: on its side or roof the rig keeps rolling until it is back on its tyres, every time (`rollDir` in `physics.js`).
 - Skid Plates: lower belly friction on rock.
-- Spare Tire, Zip Ties, Rooftop Tent and Gas Cans are greyed out in the picker (`off` in `GEAR`) until they get a job.
+- Spare Tire, Rooftop Tent and Gas Cans are greyed out in the picker (`off` in `GEAR`) until they get a job.
 
 ## Retry, and what lockers cost
 
@@ -784,6 +792,11 @@ The owner wants no breaks or damage, so no card may depend on something failing.
   (Since 2026-12-24 heights are set by `obstacles-grade.mjs` instead: see "Obstacle grades that are tested".)
 - Engines (2026-12-23): `ENGINES` in `js/rigs.js` gives each rig its real engine (layout, turbo, fuel, idle, redline; from memory, not a fetched sheet); `engineOf(rig, gear)` returns it, or a V8 when the V8 Swap card is fitted. `js/engine-sound.js` builds the voice from it: baked loops of exhaust pulses in the engine's firing order (two loops, low and high revs, cross-faded), intake roar, diesel knock, turbo whistle with blow-off or wastegate flutter, overrun pops on the loud V8s, motor whine tied to road speed for electric rigs. Check: `node tests/engine-sound.mjs` ("Engine sound check passed."; it checks levels, not how it sounds: nobody has listened to it yet). `physics.js` uses the same engine for throttle response: electric and plain petrol answer at once, carburettor and diesel a beat later, turbos build boost (`respT`, `boostT`).
 - iPhone sound: the ring/silent switch mutes Web Audio. `Sound.unlock()` (every touch) sets `navigator.audioSession.type = "playback"` and keeps a silent looping `<audio>` playing so the game is heard on silent. Not yet confirmed on a real iPhone.
+- Leaving the game (`js/leave.js`; owner, 2026-12-28: "once you leave the game, the audio and everything stops", "even if you just go to a different tab ... ideally I guess the game would pause"). Before this only the silent `<audio>` was paused, and the Web Audio graph played its last notes on under the "playback" session.
+  - Hidden, `pagehide` or `freeze`: the drive pauses (they come back to the pause menu), the audio context is suspended, the audio session goes back to "auto", the co-driver stops, and voice chat closes the microphone and shows as muted. Coming back, or a touch, undoes all but the pause.
+  - Told nothing (a copy inside another app): four seconds of timers without a frame silence it too, without the pause.
+  - Last guard: `Sound.gate`, the way out, closes by the audio clock three seconds after the last frame, with no script needed. Any new sound must go through `Sound.master`, or it escapes this.
+  - Not tried on a real iPhone.
 - Sound pass (2026-12-24, Matt: "Engine and tire sound pass", each car sounding like itself, especially the V10 and the Group B cars). Still no sound files, and still nobody has listened to it: the checks measure levels and spectra only.
   - Engine (`js/engine-sound.js`): two tables. `LAY` is the voice a cylinder layout gives; `TUNE` is each rig's own engine by rig id (pipe notes, rasp, cam lope, fixed resonances, induction howl, gear whine, limiter, shift cut, pops, anti-lag, blow-off kind, loudness). A new vehicle needs no entry (it gets its layout's voice); add one to `TUNE` to make it its own. The sound code keys on the rig id so `ENGINES` in `js/rigs.js` did not change.
   - The loops: up to five per engine, spread from idle to redline (`points`), each baked for its revs and cross-faded, so no loop is played far from the speed it was made for (before: two loops, one stretched up to five times for the V10). Each exhaust pulse is a puff plus a ringing pipe; the puff takes over as revs rise, which is what gives the firing note its harmonics (the V10's scream, the flat six's wail). Fixed resonances (`fm`) sit after the drive stage and do not move with revs.
@@ -1325,8 +1338,8 @@ The fourth entry under Tracks is not a real place: a stadium floor, 124 by 80 m 
 
 ## The demolition derby (`js/derby-core.js`, `js/derby.js`, `js/wreck.js`; owner, 2026-12-28: "its own gaming mode ... any body parts that can fall off, tires that can pop, systems that can become disabled ... vehicles with weapons to actually do damage ... some vehicles are more armored than others")
 
-Its own mode on the home screen: 1 to 5 computer rigs in a pit 76 by 50 m, last one running wins. Damage exists only here:
-`game.derby` and `game.strike` are not there in any other mode, and no trail, race or arena code asks for them.
+Its own mode on the home screen: 1 to 5 computer rigs in a pit 76 by 50 m, last one running wins. It has damage always; everywhere else
+it is a switch (next section). `game.derby` is not there in any other mode.
 
 - **The rules** are in `derby-core.js` and draw nothing, so Node can play whole heats. `Damage` is one rig's state: five sides, engine,
   gearbox, radiator, steering, weapons, four wheels (over half gone the tire is flat, at nothing the wheel is off) and ten panels. A hit is worth
@@ -1352,11 +1365,39 @@ Its own mode on the home screen: 1 to 5 computer rigs in a pit 76 by 50 m, last 
     sheet shows who is here and starts it; who comes later watches and is in the next one. If the host leaves, the next one takes the computer's rigs over where they are.
   - **The room server** passes it on with one new message, `rig:pit` (`server/rigRooms.ts`), so it has to be redeployed with the site. A server without it is noticed
     (`net.canPit()`) and the sheet says so; split screen does not need it.
+- **The floor and the handling** (owner, 2026-12-28: "it's a little hard to drive in the demolition derby. Is it mud or dirt? ... it should definitely
+  just be dirt"). It always was DIRT, flat and without ruts, but it was drawn dark and damp. `meta.clay` (set in `game.js` for every derby) gives it a dry
+  tan colour in `terrain-view.js` and pale marks in `arena.js`; the freestyle arena keeps its dark floor. `CLAY` in `derby-core.js` is how it drives:
+  1.2 times dirt's grip, a quarter more steering lock, and less of a loose rig's late steering. `js/derby.js` puts it on `world.clay`, for every rig in the
+  pit; with no `world.clay` nothing in the physics changes. Steering damage is gentler too, here and with the Damage switch: a bent axle or a lost front
+  wheel pulls by `PULL` (0.06), and a lost wheel locks only the rear axle. The trail coach is silent in the pit.
 - **Checks.** `tests/derby.mjs` (rules, no browser), `tests/derby-sim.mjs [heats] [level] [rig,rig,...]` (whole heats, who wins, how long; run it after changing any
   number above), `tests/derby-ui.mjs` (the screens, a hit, the weapons, the tank, the camera; `ONLY=` runs one part), `tests/derby-split.mjs` (two halves), `tests/derby-online.mjs`
   (three browsers, the real room code, 0.1 s of delay), the `derby` scene of `tests/hud-overlap.mjs`. After a change to `js/contact.js` run all of them: the derby uses `touch` and `HIT`.
 - **Not done.** Heats last 2 to 5 minutes. The balance was set by computer drivers against each other,
   not by a person. The cuts leave a faint seam on flat dark bodies (Tumbler, Cybertruck). Nothing was timed on a real phone, iPad or laptop, or played over a real network.
+
+## Damage anywhere, and trail repair (`js/harm.js`, `js/damage-ui.js`; owner, 2026-12-28: "a selectable option anywhere in the game that is normally off", "when you hold trail repair, let's have me get out of the car and fix whatever's broken")
+
+The derby's damage as a switch: Damage in Settings and in the pause menu, off until it is turned on. The rules (`Damage`) and the metal (`Wreck`)
+are the derby's own. With it off nothing in the physics changes, so grades, races and times are as before.
+
+- **What hurts** (`Hurt`, which the physics calls): walls, trees and rails (`solid`), other rigs (`met`, `fell`), a rock under the floor (`under`), a side or a bumper
+  on the ground (`ground`), landings (`land`), water in the engine (`water`), and rounds, rockets, mines, shells and hub cutters. The numbers are at the top of the file.
+  They are set so that creeping over obstacles, a scrape or an ordinary jump breaks nothing: computer drivers ran 3 km of six trails and roads with only scuffs.
+- **Repair.** Stop and hold Repair (8 on a keyboard; from a controller's rig wheel one press starts it, gas or brake ends it). `jobsOf` lists what is broken, the worst first:
+  engine, radiator, gearbox, lost wheels, then steering, tires, weapons, body panels, bodywork. Each is fixed as it is worked on, so letting go halfway leaves
+  the rest broken. It says what is being fixed, and when the rig can be driven (`drives`). A wreck takes about 25 s, under 10 to be drivable; Zip Ties halve it.
+- **The figure** that gets out is `js/mechanic.js`, which reads `game.harm.fix`. Both walk the same line round the rig (`walk` here, `wayRound` there).
+- **Like new at once:** Back to trail, Retry, a skip, a regroup, a change of rig, the Playground's reset. Flip upright in the arena is not a repair.
+- **Computer rigs** (the convoy rig, race rivals) break too, and patch themselves up after `PATCH` = 15 s dead. Kid controls: nothing breaks.
+- **Friends and split screens** (`HarmLink`): each game says what its own rig has been through, with the derby's records under a leg number of their own (-7) in
+  `rig:pit`. Whoever arrives later is told everything so far. Each driver's own switch says whether they can be hurt; on a split screen it is one switch. Friends
+  see the damage and the repair happen, but not the figure.
+- **Checks.** `tests/harm.mjs` (rules and repair, no browser), `tests/harm-ui.mjs` (`ONLY=switch|repair|others|weapons`), `tests/harm-online.mjs`, `tests/harm-split.mjs`, and the
+  `damage` scenes of `tests/hud-overlap.mjs`.
+- **Not done.** The thresholds were set by computer drivers and arithmetic, not by a person. Taking the body apart the first time something bends costs one long frame,
+  not timed on a real device.
 
 ## The Playground (`js/playground.js`, trail `p1`; owner's ask, 2026-12-24)
 
@@ -1974,6 +2015,33 @@ where you tap.
   camp: look at every kind of country after changing it.
 - Check: `node client/games/rig-hero/tests/camp.mjs` (`VIEW=phone` for one screen, `SHOT=dir` for pictures).
   To look at it in every country and light: `node tools/rig-hero/camp-shot.mjs OUT [day,night,...]`.
+
+### Moving between the menus (owner, 2026-12-28: "as smooth as possible")
+
+Every return to the camp and every visit to the garage used to make its 3D picture from nothing, and nearly all of that wait was the
+browser building shaders while the screen stood still. Now:
+
+- **One camp and one garage are kept** between the menus, still and off the page (`App._putAway`, `kept`, `_take`; `put`, `wake` and
+  `lean` in `js/camp.js`; `put` and `open` in `js/garage-view.js`). The trail map is the camp's picture too, also when it was opened from
+  elsewhere. A drive or a split screen lets both go (`App._letGo`). Low graphics, data saver and devices that report under 4 GB keep none.
+- **Back from the map the camera draws out to the camp**, the way it leaned in.
+- **The garage is made ready** about a second after the camp has settled (`App._shopReady`, `GarageView.ahead`).
+- **Nothing is built in one go** (`js/ready.js`): shaders beside the game, pictures one by one, the first drawing ten things at a time,
+  each finished by the graphics chip before the next. three's shader error check is off in the menus, because asking makes the browser wait.
+- The camp stands still while a sheet (Settings, Friends) is open over it.
+
+From the tap until the next picture is there, and the longest time nothing moved, on Medium at 393x660 in a browser that draws in software
+(any picture takes it 0.3 s, so read these against each other, not as phone times):
+
+| Move | Before | Now |
+| --- | --- | --- |
+| Garage to camp | 5.8 s, 2.6 s still | 0.9 s, 0.5 s |
+| Logbook to camp | 5.6 s, 2.5 s still | 0.8 s, 0.4 s |
+| Map to camp | 5.7 s, 2.6 s still | 2.7 s, 0.4 s (a move of the camera) |
+| Camp to garage | 7.9 s, 4.4 s still | 3.4 s, 0.5 s (the ride itself is 1.5 s) |
+
+RULE: a new menu picture goes through `js/ready.js`, and anything a kept picture is told later must check that it is still this screen's
+(`here()` in `js/trip.js`).
 
 ## The trail menu is planning a trip (2026-12-28)
 
@@ -5204,8 +5272,18 @@ The M1A2 Abrams, `m1-abrams`, under More. A rig with a `tracks` row in `js/rigs.
   Link). `buildTank` lays 78 links a side along the track's line every frame. The white stars are there because it was asked to read as an Army tank; no real
   unit's markings are on it.
 - **The gun.** One `Cannon` a game, made by `game.guns()`. The turret turns to the middle of the view at the real 40 degrees a second, and leans to a rig close to it.
-  F, the round key, the controller's special button, or the horn key of Kid controls fire it; 4.5 s to load. The shell flies at 420 m/s, a quarter of the real speed, so it can be
+  F, the round Cannon key, the controller's special button, or the horn key of Kid controls fire it; 4.5 s to load. The shell flies at 420 m/s, a quarter of the real speed, so it can be
   seen. It leaves a crater and throws rigs within 11 m. Outside a derby it does no damage.
+- **Weapons that are aimed** (owner, 2026-12-28: "You should be able to fire its machine gun too, have it aim the same way just a separate button. Have the tumbler and Aston have
+  the same attack set up with the crosshairs and button controls"). `js/crosshair.js` is the driver's side for all of them: a round key per weapon in `.fires`, the ring
+  (what the view is on) and the cross (where a round goes). Whichever rig has one, it is `game.sight`. Tank: Cannon, Guns. Tumbler: Cannons, Rocket, Mine. Batpod: Cannons, Guns. DB5: Guns, Mine.
+  What does not shoot stays a gadget key: a panel, or one plain key when only one is left (Stealth, Grapple). Keyboard F, R, B. Controller: special, then R1 and L1 (`buttons()`: a
+  button the rig has no other use for, so with the manual shifter or 4 Low it falls back to the winch button, and what gets none is on the rig wheel; Nitrous moves off special).
+  - A gun fires for as long as its key is held; in a derby one press is one burst with the derby's waits. `Cannon.volley(veh, id)` fires one volley of a `STREAM` weapon,
+    `trace` finds what a round meets (rig, building, water, ground), `coax(veh)` is the machine gun's muzzle. It pushes rigs a little; only a derby counts damage.
+  - A car's weapons turn 60 degrees either side of the nose, 15 down and 29 up (`swing`, `veh.sight`); past that the ring goes dashed and the cross stops at the edge. A rocket is thrown to
+    come down on the cross, and ahead of a moving rig. Rivals in a derby have no `veh.sight` and shoot straight ahead, as before.
+  - Online: numbers 38 to 40 of a report are which guns fire and where a car's weapons point. Check: `tests/aim.mjs`.
 - **For a game mode.** `game.guns().fire(veh, model, point)` fires any rig's gun, each with its own time to load; set `veh.gun.aim` and call
   `train(veh, dt)` each step to turn it. Every rig thrown is reported to `game.strike({ kind: "shell", by, veh, direct, power, p, at, dir, speed })` if there is one.
   `veh.tracks.thrown[0 or 1] = true` takes a track off: it then only turns.
@@ -5359,6 +5437,38 @@ at 3 mph; in 4 Low in mud it reached fourth without moving.
 - Pavement is the same to the figure. Floored for ten seconds on deep sand in 4 Low a Wrangler now gets 85 m, against 15.
 - Less wheelspin climbs better, so the obstacles that moved were resized with `FIX=1 node tools/rig-hero/obstacles-grade.mjs`.
 - Check: `node tests/loose-gears.mjs` ("Loose ground gear check passed.").
+## The driver (`js/driver.js`, `js/driver-pose.js`, `tools/rig-hero/driver.mjs`; owner, 2026-12-28: "have me drive whatever I'm driving")
+
+The owner is at the wheel of every rig on the trail, and for now so is everyone else: friends online, split screen, rivals,
+the convoy, stuck rigs ("For now everyone will be me"). `SEATS` in `js/driver.js` says where. Nobody is drawn in the Tumbler
+or the tank, or in the two living cars. The RB1 keeps the helmet that is part of its model, and the Batpod its rider. A rig that
+is parked, in the Garage or on the trailhead map, is empty (`loadRig(rig, { empty: true })`).
+
+**The figure.** Modelled in code, shaped by eye; no picture is in the model or the repository: `tools/rig-hero/driver.mjs` draws the body as distance fields, turns them
+into two meshes (24,000 and 5,000 triangles, 170 KB together) with colours on the points, and hangs them on 14 joints.
+One skinned mesh, so one more draw call for each rig. The plain mesh takes over 13 m away and at any distance on Low graphics;
+past 110 m nobody is drawn. To rebuild, in a scratch copy of `tools/rig-hero`:
+`npm i three@0.160.0 gltfpack@0.24.0 meshoptimizer@0.22.0 && node driver.mjs` (about 45 s). The figure's size is for looks only;
+it is no part of a rig's weight.
+
+**Sitting.** `fit(SEATS[id])` finds the pose: on the cushion, against the backrest, under the roof, within reach of the wheel.
+In low cars the figure sits deeper and leans back, then is drawn a little smaller (the smallest is the Roadster, 0.85). `back`
+slides the drawn seat along the floor in nine rigs whose seat and wheel do not suit anybody. Hands turn with the wheel, the
+head looks into the bend and over the shoulder in reverse, and the body leans with the ground.
+
+**After a rig is remodelled** run `node tests/driver-seat.mjs`. It fails when the steering wheel is not where `SEATS` has it, the
+head goes through the roof, the wheel is out of reach, or a hand is off the rim. Then correct that rig's row: the wheel's middle
+(x, y, z), radius and tilt, the cushion's top, and the backrest's face and lean, as the glb has them (a kit rig with `rearW`
+is shifted by `(rearW - 0.49)` wheelbases from the numbers in its tool file).
+
+Not checked: a real phone. The seats of the DeLorean and both Defenders are for their new models (PRs 118 and 119).
+
+**Out of the rig, mending it** (`js/mechanic.js`; owner, 2026-12-28: "have me get out of the car and fix whatever's broken").
+The same figure, stood up and without the seat belt, acts out `game.harm.fix` while the repair sets it (the fields are at the
+top of the file). It climbs out by the seat, goes round the rig along a line 0.4 m off the body and never through it, kneels or
+stands with both hands on the job, and climbs back in. A door does not open: in a closed rig it passes through. It comes out of
+the Tumbler and the tank too, from the top. The living cars have nobody, so nobody gets out of them. `wayRound(veh, from, to).len` is how far
+it has to go, for allowing time. Friends online do not see it. `node tests/mechanic.mjs` checks every rig on a slope.
 
 ### Rebuilt rigs on Low graphics (2026-12-28)
 
@@ -5366,3 +5476,62 @@ The panel by panel rigs hold two to three times the triangles they had. On Mediu
 Wrangler, G 63 and Jimny already did (2.8 against 3.0 million triangles a frame). On Low those four have lighter files (`-far.glb`) and the
 rebuilt ones had none: a race of four went from 0.72 to 1.05 million. `js/lighter.js` now thins a rig to about 100,000 triangles as it loads
 on Low: 0.70 million, less than before, with no extra download. The Garage and the camp show the full model.
+
+## Real gearing, real acceleration (`js/gearbox.js`, `js/tuning.js`, `js/road.js`; owner, 2026-12-28: "maybe it's revving too quickly and jumping to the next gear. There's not like enough build up to the next gear")
+
+What was wrong, measured on level pavement, floored from a stop with the aids On:
+
+- The tires were spun up about 20 mph past the road before traction control woke (it faded in from 9 mph), and the gearbox counts the
+  driven wheels. The Wrangler was in second at 4 mph and back in first at 12, with the needle on the redline after 0.4 s.
+- The gearing was not real. One gear was set to reach the redline at an assumed top speed, so a Willys pulled first to 52 mph (26
+  really), a Humvee to 56 (30), and the 4Runner, GX and G-Class ran out of first too early. The Regear row printed the true figures.
+- Wheelspin was added to the revs twice, so the tachometer and the horsepower and torque figures ran ahead of the engine.
+- At half to 70% pedal it changed up at 64 to 77% of the revs, and the pedal's curve gave 20% of the power at half travel.
+
+The readout itself was honest: rated peaks, horsepower = torque x rpm / 5252. Floored, a rig averages about 75 to 80% of its rated power on
+the way to 60 mph, because tires limit it at the start and the revs drop at each change.
+
+How it works now, high range only (low range, where obstacles are graded, drives as before; only its tachometer lost the double count):
+
+- `redlineSpeed` (`js/tuning.js`): the road speed at the redline from the redline, first gear, the axle and the tire. Rigs in `GUESSED`
+  (figures estimated) and electric rigs keep the old way. An engine swap that revs far higher gets an axle to suit (`SWAP_FIRST`, `SWAP_TOP`), and top gear is good for 50 mph on any tire (`TOP_LEAST`). A box with a crawler gear pulls away in `lo` (the Unimog in third).
+- Traction control from the first turn of the wheels on pavement, aids On (`off`, `TC_AWAY` in `js/physics.js`). Launch control uses it in four-wheel drive.
+- The box holds its gear while tires spin on pavement too, on the limiter, except with one side on the grass (`split`). `UP_FOOT` lets part
+  throttle build more revs, `KICK` takes a lower gear sooner when floored, `STALL` holds the launch revs until the road catches up.
+- `ROAD_PEDAL`: above about 16 mph on pavement in high range, wheel straight, the pedal gives more at part travel. On dirt and in a bend it is as fine as before.
+- `PULL` (`js/road.js`): each rig's share of rated power that reaches the road (off the pavement this comes in with speed, `shareOf`, and with the aids Off not at all, so slides are held as before) and its grip under power on pavement, set from the road tests below.
+
+| Rig | Real, 0 to 60 s (quarter mile) | Game | Source |
+| --- | --- | --- | --- |
+| toyota-fj40 | 14 | 14.0 | Motor Trend 1975, 0-60specs.com |
+| defender-classic | 14.3 | 14.3 | encycarpedia (Td5) |
+| toyota-older | 11.9, (18.6) | 11.8, (18.4) | MotorWeek 1993, 0-60specs.com |
+| humvee | 9.4, 26.1 | 9.1, 25.9 | AM General, at full load (0 to 30, 0 to 50) |
+| jeep-wrangler-jl | 4.5, (13.2) | 4.5, (13.2) | Edmunds and 0-60specs.com (4.0 to 5.2 published) |
+| ford-bronco | 5.6, (14.4) | 5.6, (14.4) | Car and Driver |
+| toyota-trd-pro | 7.1, (15.4) | 7.1, (15.3) | Motor Trend, 0-60specs.com |
+| lexus-gx | 6.5, (14.9) | 6.2, (14.9) | 0-60specs.com |
+| suzuki-jimny | 12.5 | 12.5 | Autocar India, Auto Express (estimated from 0 to 100 km/h) |
+| mercedes-g-class | 4.1, (12.4) | 4.0, (12.4) | Edmunds |
+| defender-new | 3.8, (12.3) | 4.0, (12.4) | MotorWeek (Octa) |
+| rivian-r1t | 3.3, (11.7) | 3.3, (11.6) | Edmunds |
+| gmc-hummer-ev | 3.3 | 3.3 | Car and Driver via Carscoops |
+| cybertruck | 2.6, (11) | 2.8, (11.0) | Car and Driver via Carscoops |
+| ineos-grenadier | 8.8, (16.6) | 8.9, (16.7) | Edmunds |
+| ford-ranger-raptor | 5.3, (14.1) | 5.4, (14.1) | 0-60specs.com |
+| ford-f150-raptor-r | 3.7, (12.1) | 3.7, (12.1) | MotorWeek |
+| aston-db5 | 8.1 | 8.0 | Autocar |
+| delorean | 10, (17.5) | 10.1, (17.6) | 0-60specs.com (the plain car) |
+| grave-digger | 1.52 | 1.5 | Edmunds (0 to 30) |
+| audi-quattro-s1 | 3.1 | 3.1 | Audi MediaCenter (0 to 62) |
+| porsche-gt3-rs | 2.7, (10.8) | 2.7, (10.8) | dragtimes, fastestlaps |
+| corvette-zr1x | 2.1, (9.2) | 2.1, (9.2) | Car and Driver |
+| m1-abrams | 7.2 | 7.2 | globalsecurity.org (0 to 20) |
+
+Estimated, no road test found: K5 with the 350 (12.5, from 11.9 for the 400 V8), Willys, Unimog, Supra at 1,000 hp, Hitch, Cherry Bomb, Tumbler, buggy,
+Batpod, RB1, Delta S4. The Cybertruck's quarter mile and the redline of some rigs are from memory. The DB5's and Grenadier's low `PULL` shares stand for
+gross ratings and losses together. Consequences of real gearing: the Grave Digger is out of revs at 72 mph (it did 156; low range still runs to its old 90), the Unimog at 66, the Humvee at 76.
+
+Checks: `tests/acceleration.mjs` holds every rig to the table (5% or 0.2 s) and checks that no gear is taken back, revs do not sag and changes come near the redline.
+`tests/engine-output.mjs` allows for `PULL`; `tests/loose-gears.mjs` expects the G-Class in third at about 58 mph on pavement (its real second); `tests/tuning.mjs` times
+deeper gears to 15 mph, since by 30 the FJ40 on 5.29s has had to change twice.

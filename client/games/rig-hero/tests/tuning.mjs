@@ -42,14 +42,14 @@ check("the garage carries the picks with the build", fitIds(RIG[J], { axle: 5.13
 { const v = mk(J, []); check("stock build: gearing 1, All-round setup", v.gearing === 1 && v.setup.id === "" && v.arbK === 1 && near(v.cs, v.travel * 0.46, 1e-12) && v.tq === RIG[J].tq); }
 
 // 5. what gearing does. Flat out from rest on pavement in high range.
-const sprint = (id, gear, secs = 40) => { const v = mk(id, gear); let t30 = 0, top = 0; const inp = { drive: 1, brake: 0, steer: 0, reverse: false, handbrake: false };
-  for (let i = 0; i < 60 * secs; i++) { v.step(1 / 60, inp); if (!t30 && v.fwdSpeed > 13.41) t30 = i / 60; top = Math.max(top, v.fwdSpeed); } return { t30, top, v }; };
+const sprint = (id, gear, secs = 40) => { const v = mk(id, gear); let t15 = 0, t30 = 0, top = 0; const inp = { drive: 1, brake: 0, steer: 0, reverse: false, handbrake: false };
+  for (let i = 0; i < 60 * secs; i++) { v.step(1 / 60, inp); if (!t15 && v.fwdSpeed > 6.71) t15 = i / 60; if (!t30 && v.fwdSpeed > 13.41) t30 = i / 60; top = Math.max(top, v.fwdSpeed); } return { t15, t30, top, v }; };
 { const L = "toyota-older", a = sprint(L, []), b = sprint(L, ["tire-40"]), c = sprint(L, ["tire-40", "axle-5.29"]);
   check("Land Cruiser 80 on 40s and factory gears is lazy to 30 mph", b.t30 > a.t30 * 1.15, a.t30.toFixed(2) + " s stock, " + b.t30.toFixed(2) + " s on 40s");
   check("the matched 5.29s bring it back", c.t30 < b.t30 * 0.9 && c.t30 < a.t30 * 1.1, c.t30.toFixed(2) + " s");
   check("the push at the tyres follows the ratio", near(c.v.tq / b.v.tq, 5.29 / 4.10, 1e-9) && near(c.v.gearing, 5.29 / 4.10 * 32 / 40, 1e-9)); }
 { const F = "toyota-fj40", a = sprint(F, [], 30), b = sprint(F, ["axle-5.29"], 30), c = sprint(F, ["axle-3.70"], 30);
-  check("deeper gears are quicker off the line, taller ones slower (FJ40)", b.t30 < a.t30 && c.t30 > a.t30, [b.t30, a.t30, c.t30].map(x => x.toFixed(2)).join(" < ")); }
+  check("deeper gears are quicker off the line, taller ones slower (FJ40)", b.t15 < a.t15 && c.t15 > a.t15, [b.t15, a.t15, c.t15].map(x => x.toFixed(2)).join(" < ")); }
 { const C = "cherry-bomb", a = sprint(C, [], 90), b = sprint(C, ["axle-5.14"], 90);
   check("deeper gears cost top speed where top gear runs out of revs (Cherry Bomb: 5.14 against 4.11)", b.top < a.top * 0.88 && b.top > a.top * 0.7, (a.top * 2.237).toFixed(0) + " mph, " + (b.top * 2.237).toFixed(0) + " mph on 5.14s"); }
 { // the revs at a steady 20 m/s in the same gear

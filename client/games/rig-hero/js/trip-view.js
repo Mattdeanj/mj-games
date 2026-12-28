@@ -10,6 +10,7 @@ import { buildRig, loadRig } from "./rig-model.js";
 import { buildSky, Weather } from "./scenery.js";
 import { Trailhead, TABLE } from "./trailhead.js";
 import { WIDE, TALL, loadPaper, drawPaper, spotOf } from "./paper-map.js";
+import { letDown } from "./ready.js";
 import { Land, loadLand, readyLands } from "./land.js";
 
 const FLOOR = { waters: [], boards: [], meta: {}, height() { return 0; }, normal(x, z, out) { out[0] = 0; out[1] = 1; out[2] = 0; return out; }, surface() { return 1; }, waterDepth() { return 0; }, board() { return null; } };
@@ -61,7 +62,7 @@ export class TripView {
   constructor(host, { quality = "medium", clear, onpins, onframe, ontap } = {}) {
     this.host = host; this.lite = quality === "low"; this.cap = quality === "low" ? 1 : quality === "high" ? 2 : 1.5; this.clear = clear; this.onpins = onpins || (() => {}); this.onframe = onframe || (() => {}); this.ontap = ontap || (() => {});
     const c = this.canvas = document.createElement("canvas"); c.className = "trip-live"; c.setAttribute("role", "img"); c.setAttribute("aria-label", "A trail map spread on your rig");
-    const r = this.renderer = new THREE.WebGLRenderer({ canvas: c, antialias: true, powerPreference: "low-power" }); r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.82; r.shadowMap.enabled = !this.lite; r.shadowMap.type = THREE.PCFSoftShadowMap; r.shadowMap.autoUpdate = false;
+    const r = this.renderer = new THREE.WebGLRenderer({ canvas: c, antialias: true, powerPreference: "low-power" }); r.debug.checkShaderErrors = false; /* asking makes the browser wait for each one */ r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.82; r.shadowMap.enabled = !this.lite; r.shadowMap.type = THREE.PCFSoftShadowMap; r.shadowMap.autoUpdate = false;
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(36, 1, 0.08, 2400); this.place = new Trailhead(this.scene, { lite: this.lite });
     this.at = "map"; this.view = { x: WIDE / 2, y: TALL / 2, w: WIDE }; this.now = null; this.turn = 0; this.tilt = 0; this.zoom = 1; this.idle = 0; this.rise = 0; this.trails = []; this.groups = []; this.dirty = this.shade = true; this.token = 0; this.top = null; this._v = new THREE.Vector3(); this._w = new THREE.Vector3();
     this.setting({ biome: "slickrock" }); this._mapMesh(); this._pins(); this._touch(c); host.append(c);
@@ -106,8 +107,8 @@ export class TripView {
   }
   // ---- the rig
   async setRig(rig, gearIds) {
-    const token = ++this.token; let asset; try { asset = await loadRig(rig); } catch (e) { console.error(e); return; } if (this.dead || token !== this.token) return;
-    const gear = new Set(gearIds), v = new Vehicle(rig, gear, FLOOR); v.place(0, 0, 0); for (let i = 0; i < 150; i++) v.step(1 / 60, HOLD); let model; try { model = buildRig(rig, v, gear, asset); } catch (e) { console.error(e); return; }
+    const token = ++this.token; let asset; try { asset = await loadRig(rig, { empty: true }); } catch (e) { console.error(e); return; } if (this.dead || token !== this.token) return;
+    const gear = new Set(gearIds), v = new Vehicle(rig, gear, FLOOR); v.place(0, 0, 0); await letDown(v, HOLD, true); if (this.dead || token !== this.token) return; let model; try { model = buildRig(rig, v, gear, asset); } catch (e) { console.error(e); return; }
     if (this.model) this._dropRig(); this.model = model; model.sync(HOLD); model.root.traverse(o => { if (o.isMesh) { o.castShadow = !this.lite; o.receiveShadow = !this.lite; } }); this.scene.add(model.root);
     const b = new THREE.Box3().setFromObject(model.root), F = frontOf(model.root, b.min.z, 2.6, 1.02), H = rig.track > 0.8 ? hoodOf(F, b.max.y) : null, T = this.place.table(!H, b.min.z); this.onHood = !!H; this.canvas.dataset.rig = rig.id;
     if (H) this._lay(H, F); else this._lay({ x: 0, y: T.y + 0.002, z: T.z, width: 1.5, slope: 0 }, null); this.now = null; this._group(true); this.shade = this.dirty = true;

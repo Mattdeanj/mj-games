@@ -472,7 +472,7 @@ export class Playground {
       if (Math.abs(s[0] - x) > 12 || Math.abs(s[1] - z) > 12) continue;
       for (const k of [-0.5, 0, 0.5]) {
         const cx = v.p[0] - v.m[6] * v.L * k, cz = v.p[2] - v.m[8] * v.L * k, ex = cx - s[0], ez = cz - s[1], d = Math.hypot(ex, ez), min = R + s[2];
-        if (d < min && d > 1e-3) { const nx = ex / d, nz = ez / d, vn = v.v[0] * nx + v.v[2] * nz; v.p[0] += nx * (min - d) * 0.5; v.p[2] += nz * (min - d) * 0.5; if (vn < 0) { v.v[0] -= nx * vn * 1.25; v.v[2] -= nz * vn * 1.25; if (vn < -1.5) v._hit((-vn - 1.5) * 4, "tree"); } }
+        if (d < min && d > 1e-3) { const nx = ex / d, nz = ez / d, vn = v.v[0] * nx + v.v[2] * nz; v.p[0] += nx * (min - d) * 0.5; v.p[2] += nz * (min - d) * 0.5; if (vn < 0) { if (v.harm) v.harm.solid(-vn, cx - v.p[0], cz - v.p[2], nx, nz); v.v[0] -= nx * vn * 1.25; v.v[2] -= nz * vn * 1.25; if (vn < -1.5) v._hit((-vn - 1.5) * 4, "tree"); } }
       }
     }
     // obstacles: arm at the start, conquered at the end
