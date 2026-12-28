@@ -1724,7 +1724,7 @@ rigs other than the Wrangler and Jimny on the made-up ground.
 
 ## Changing rig or gear on the trail
 
-"Change rig" in the gear keys (`Hud`, `app.swap()`) opens the Garage over the paused run. "Drive on" (`app.swapDone()`)
+"Change rig" in the pause menu (`App.paused`, `app.swap()`; a gear key until 2026-12-28) opens the Garage over the paused run. "Drive on" (`app.swapDone()`)
 with a different rig, gear or convoy rig reloads the trail in the new build and hands the run over with
 `Game.snapshot()` / `Game.resume()`: the clock, penalties, resets, obstacles done, checkpoint and gear uses are kept,
 and the rig is set down where it stood, or at the start of the obstacle it is in or has just failed (that obstacle is
@@ -2617,6 +2617,14 @@ gear and gadget keys wrap onto as many rows as they need and nothing slides; on 
 worst case (every gear card, a convoy, the winch out, the gadget panel open) still fits. Camera sits right after
 Manual. Never put the keys back in a box that scrolls or clips.
 
+**What is a gear key and what is in the menu** (the owner, 2026-12-28, on shortening the gear menu: "I'm fine with those
+first 4. Going to settings, but I do feel like the convoy command needs to stay there"). Traction control, launch
+control, Night and Change rig are in the pause menu; the first two are in the home screen's Settings as well, since they
+hold for every drive. They act at once and keep their keyboard keys (4, 5, 0). The convoy command, Strap and Jump stay
+gear keys. On the drag strip and the lap circuits (`Game.onTrack`) traction and launch control are gear keys too. A
+controller's rig wheel lists the gear keys on screen, so it is shorter in the same way; Pause reaches the rest. New
+switches that are set once and left go in the menu, not in the gear keys. Check: `tests/gear-menu.mjs`.
+
 ## Monaco Grand Prix (trail `k5`; owner, 2026-12-24: "to the same standard of the other 2 tracks")
 
 A circuit through a town, so it needed things the two country circuits do not: `street` in `tracks.json`.
@@ -2810,9 +2818,9 @@ It is listed under More, difficulty 4, with 230 m of pit road below the start li
 
 ## Night wheeling (`js/night.js`; Matt, 2026-12-24: night "like something you decide to turn on", and one gear card, not three)
 
-- Night is the driver's switch: the Night key among the gear keys (0 on a keyboard), or the Playground's Go to list. Every
+- Night is the driver's switch: the Night row in the pause menu (0 on a keyboard; a gear key until 2026-12-28), or the Playground's Go to list. Every
   trail starts by day, and nothing in the game turns night on. The one exception is the Playground, which remembers its own
-  last setting (`save.playNight`). The freestyle arena picks its own hour, so the key is hidden there.
+  last setting (`save.playNight`). The freestyle arena picks its own hour, so the row is not shown there.
 - `Night.set` turns the one sky down in place (sun to a dim moon, sky light, fog, clouds, reflections, the haze in
   `post.js`), shows stars, and dims what is drawn unlit: painted signs, dust, rain and snow. Day puts every value back exactly.
 - Every rig has headlights at night. The Trail Lights card (`trail-lights`, picture `art/gear/trail-lights.webp`) adds a
@@ -3429,7 +3437,7 @@ every trail. Check: `node tests/track.mjs` ("Track physics check passed."), whic
 prints what each rig does and fails if it leaves its band (`node tests/track.mjs corner|stop|upset|drift|launch|cars`
 for one part; `cars` times the road cars against the real ones, whose figures were written from memory, not looked up).
 
-- **Traction control key** (gear row, key 4): On, Sport, Off (`veh.aidMode` 0, 1, 2; kept in `settings.aids`). On is as
+- **Traction control** (Settings and the pause menu, key 4; also a gear key on the drag strip and the circuits): On, Sport, Off (`veh.aidMode` 0, 1, 2; kept in `settings.aids`). On is as
   before. Sport lets the driven tyres turn about 5 mph faster than the road (`TC_SPORT`) and stability control waits for
   a real slide (`ESC_SPORT`). Off: no traction control and no stability control. Rollover control (`ROLL_CUT`) is not on
   the switch (the owner: "it should just stay on similar to ABS"). Anti-lock brakes are not
@@ -3455,7 +3463,7 @@ for one part; `cars` times the road cars against the real ones, whose figures we
 - **All-wheel drive without a transfer case** (`SPLIT`): the Delta S4 sends 30:70 through a viscous centre, the ZR1X's
   front motor fills in up to a third. A transfer case in 4H or 4L is locked, as before: the axles turn together and each
   takes what its tyres hold. A rig built with rear-wheel drive now starts in 2H (`rearDrive`, `js/stock.js`).
-- **Launch control key** (gear row, key 5; on by default, `settings.launchOff`). Brake and gas together at a standstill
+- **Launch control** (in the same places, key 5; on by default, `settings.launchOff`). Brake and gas together at a standstill
   on firm level ground in high range: the engine sits where its torque peaks with its boost built, and when the brake
   comes off it gets exactly what the tyres can take until 67 mph. On a race grid the gas can be held through the
   lights. On the drag strip gas alone is a jumped start: the rig is put back on the line and the tree runs again

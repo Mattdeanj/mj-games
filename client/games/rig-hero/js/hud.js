@@ -109,15 +109,15 @@ export class Hud {
       const rt = this.act.untumble = key("Reset Tumbler", "Trade the Batpod back for a whole Tumbler, right here", ""); rt.onclick = () => game.resetTumbler(); rt.hidden = true; acts.append(rt); }
     const rt = this.act.retry = key("Retry obstacle", "Start this obstacle again from its beginning. No time added.", "Y"); rt.onclick = () => game.retry(); rt.hidden = true; acts.append(rt);
     const rst = key("Back to trail", "Put the rig back on the trail. Costs 30 seconds.", "⌫"); rst.onclick = () => game.reset(); acts.append(rst); this.act.reset = rst;
-    const sw = this.act.swap = key("Change rig", "Change your rig or its gear right here, without leaving the trail", ""); sw.onclick = () => game.app.swap(); acts.append(sw);
     // manual shifting (shifter.js, the sound and gearbox thread's): the key puts the shifter on screen and takes it off
     const man = this.act.manual = game.veh.ev ? null : key("Manual", "Shift the gears yourself: the shifter comes on screen. The clutch works itself.", "I"); if (man) { man.onclick = () => this.shifter.toggle(); acts.prepend(man); }      // first in the row, so it is always in reach on a phone
-    // night is something the driver switches on, never something that happens by itself
-    const nt = this.act.night = key("Night", "Switch between day and night. At night the rig's lights are what you see by.", "0"); nt.onclick = () => game.toggleNight(); nt.hidden = !!game.arena; acts.append(nt);      // the arena has its own lights and picks its own hour
-    // Traction control (On, Sport, Off; stability control goes with it, anti-lock brakes do not) and launch control: the
-    // owner asked for both here with the gear keys, not on the rig's dashboard.
-    const tcs = this.act.aids = key("TC · On", "", "4"); tcs.onclick = () => game.cycleAids(); acts.append(tcs);
-    const lc = this.act.launch = key("Launch", "", "5"); lc.onclick = () => game.toggleLaunch(); acts.append(lc);
+    // Traction control, launch control, Night and Change rig are in the pause menu (App.settingsRows, App.paused), to keep
+    // this row short (the owner, 2026-12-28). On the drag strip and the circuits, where they are changed often, traction
+    // control (On, Sport, Off; stability control goes with it, anti-lock brakes do not) and launch control are keys here too.
+    if (game.onTrack) {
+      const tcs = this.act.aids = key("TC · On", "", "4"); tcs.onclick = () => game.cycleAids(); acts.append(tcs);
+      const lc = this.act.launch = key("Launch", "", "5"); lc.onclick = () => game.toggleLaunch(); acts.append(lc);
+    }
     // Camera sits right after Manual: on a phone the row slides, and a key at its far end goes out of sight whenever
     // another appears (Retry obstacle, at an obstacle: just when the driver wants to look at the rig behind)
     const cam = this.act.camera = key("Camera", "Change the view", "C"); cam.onclick = () => game.nextCamera(); if (man) man.after(cam); else acts.prepend(cam);
@@ -195,9 +195,8 @@ export class Hud {
       this.act.winch.setAttribute("aria-pressed", !!v.winch || g.aim); this.act.winch.firstChild.textContent = v.winch ? "Unhook" : g.aim ? "Cancel" : "Winch";
       this.act.pull.hidden = this.act.dbl.hidden = !v.winch; this.act.dbl.setAttribute("aria-pressed", !!(v.winch && v.winch.double)); this.act.pull.setAttribute("aria-pressed", !!(v.winch && v.winch.auto));
     }
-    { const m = AID_MODES[v.aidMode] || AID_MODES[0], b = this.act.aids; b.firstChild.textContent = "TC · " + m.name; b.title = "Traction control: " + m.name + ". " + m.tip + " (4)"; b.setAttribute("aria-label", "Traction control, " + m.name + ". Press to change."); b.setAttribute("aria-pressed", v.aidMode !== 2); b.classList.toggle("half", v.aidMode === 1);
+    if (this.act.aids) { const m = AID_MODES[v.aidMode] || AID_MODES[0], b = this.act.aids; b.firstChild.textContent = "TC · " + m.name; b.title = "Traction control: " + m.name + ". " + m.tip + " (4)"; b.setAttribute("aria-label", "Traction control, " + m.name + ". Press to change."); b.setAttribute("aria-pressed", v.aidMode !== 2); b.classList.toggle("half", v.aidMode === 1);
       const l = this.act.launch; l.setAttribute("aria-pressed", !!v.launchOn); l.title = (v.launchOn ? "Launch control is on: hold the brake and the gas, then let go of the brake." : "Launch control is off: the brake and the gas together is a burnout.") + " (5)"; }
-    if (this.act.night && g.night) { this.act.night.setAttribute("aria-pressed", g.night.on); this.act.night.firstChild.textContent = g.night.on ? "Day" : "Night"; }
     // recovery jobs: the Strap key is there while the stuck rig is in reach
     if (g.jobs) { const c = g.jobs.c, on = !!(c && (c.strap || (g.jobs.reach && !c.free))); this.act.strap.hidden = !on; this.act.strap.firstChild.textContent = c && c.strap ? "Strap off" : "Strap"; this.act.strap.setAttribute("aria-pressed", !!(c && c.strap)); }
     if (this.act.convoy) {
