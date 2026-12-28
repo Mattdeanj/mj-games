@@ -1,39 +1,94 @@
-// Two rigs that touch: the convoy rig and yours, a friend's and yours, one you came to rescue. Each is a rounded box as long and as
-// wide as the rig, seen from above. They stop each other where the bodies meet, share the speed by weight, and a hit off the middle
-// turns them. (They used to push each other apart as circles as wide as the rigs are long.)
+// Two rigs that touch: the convoy rig and yours, a friend's and yours, one you came to rescue, race rivals, a derby's wrecks, the
+// cars in a city. Each is a box as long and as wide as its body really is (js/bodies.js), seen from above and turned with it.
+// They stop each other where the bodies meet, share the speed by weight, a hit off the middle turns them, and the bodies rock on
+// their springs. One that comes down on top of another lands on its roof or hood and slides off.
+// (They have been circles as wide as the rigs are long, then boxes with round ends about the centre of mass: with those a corner
+// or a spare wheel went 0.4 m into the other rig, and on a steep climb one went through the other.)
 import { ROUND } from "./physics.js";
+import { BODY } from "./bodies.js";
 
-const BOUNCE = 0.08, RUB = 0.25, LEVER = 0.6, SIDE = 0.12, TALL = 2.5;      // what comes back of a hit, how hard they scrape, how much of the lever turns a rig (bodies give), m of body outside the tyres, m of height apart at which one is over the other
-const A = [0, 0, 0, 0], B = [0, 0, 0, 0], one = x => x < 0 ? 0 : x > 1 ? 1 : x;
-function spine(v, o) {      // the middle line of the rounded box: tail, nose
-  const fx = -v.m[6], fz = -v.m[8], l = Math.hypot(fx, fz) || 1, h = Math.max(0, v.L / 2 - v.halfTrack - SIDE) / l;
-  o[0] = v.p[0] - fx * h; o[1] = v.p[2] - fz * h; o[2] = v.p[0] + fx * h; o[3] = v.p[2] + fz * h; return o;
+const BOUNCE = 0.08, RUB = 0.25, LEVER = 0.6, SIDE = 0.12;      // what comes back of a hit, how hard they scrape, how much of the lever turns a rig (bodies give), m of body outside the tyres
+const DT = 1 / 60, SLOP = 0.01, EASE = 0.05;                    // m of overlap left alone; m a step two rigs found inside each other are moved apart, over what they closed in that step
+const CORNER = 1, CUT = 1.6;                                  // a hit on less of the width than this (m) glances: how far its push leans outwards at the very corner
+const LOW = 0.28, ROCK = 1.1;                                   // how far below the centre of mass a bumper hits, m; the most one hit rocks a body, rad/s
+const ON = 0.65, SKID = 4, CREEP = 0.6, TIP = 0.06;                                   // how deep in a roof still counts as on it, m; how a rig slides off one: gathering speed, m/s2, and never slower than this, m/s; the most one step tips it, rad/s
+
+// The body as a box on the map: middle, the way it points, half its length and half its width. On its side it is as wide as it is tall.
+const A = {}, B = {}, POLY = [], CLIP = [];
+function box(v, o) {
+  const m = v.m, r = v.rig || {}, S = v.body || (v.body = BODY[r.id] || (v.noseZ != null ? [-v.noseZ, v.tailZ, r.w / 2] : [v.L / 2, v.L / 2, v.halfTrack + SIDE]));
+  let fx = -m[6], fz = -m[8]; const l = Math.hypot(fx, fz); if (l < 0.3) { fx = m[3]; fz = m[5]; } const k = Math.hypot(fx, fz) || 1; fx /= k; fz /= k;      // (standing on its nose: the way its roof looks)
+  const half = Math.max(S[2], v.halfTrack + SIDE), tall = (r.roof || 1.6) / 2, uf = m[3] * fx + m[5] * fz, ur = m[5] * fx - m[3] * fz, mid = (S[0] - S[1]) / 2 * l;
+  o.fx = fx; o.fz = fz; o.x = v.p[0] + fx * mid; o.z = v.p[2] + fz * mid; o.l = (S[0] + S[1]) / 2 * l + tall * uf * uf; o.w = half * Math.sqrt(Math.max(0, 1 - ur * ur)) + tall * ur * ur; return o;
 }
+const reach = (o, x, z) => o.l * Math.abs(o.fx * x + o.fz * z) + o.w * Math.abs(o.fx * z - o.fz * x);      // half of a box, along (x, z)
+// Where the two boxes overlap, as a shape: a's four corners cut by b's four sides. Its middle is where they touch.
+function common() {
+  let P = POLY, Q = CLIP; P.length = 0; for (const [i, j] of FOUR) P.push(A.x + A.fx * A.l * i - A.fz * A.w * j, A.z + A.fz * A.l * i + A.fx * A.w * j);
+  for (const [nx, nz, h] of [[B.fx, B.fz, B.l], [-B.fx, -B.fz, B.l], [-B.fz, B.fx, B.w], [B.fz, -B.fx, B.w]]) {
+    Q.length = 0; for (let i = 0, n = P.length; i < n; i += 2) {
+      const x = P[i], z = P[i + 1], X = P[(i + 2) % n], Z = P[(i + 3) % n], d = (x - B.x) * nx + (z - B.z) * nz - h, e = (X - B.x) * nx + (Z - B.z) * nz - h;
+      if (d <= 0) Q.push(x, z); if (d < 0 && e > 0 || d > 0 && e < 0) { const f = d / (d - e); Q.push(x + (X - x) * f, z + (Z - z) * f); }
+    }
+    [P, Q] = [Q, P]; if (!P.length) break;
+  }
+  return P;
+}
+const FOUR = [[1, 1], [1, -1], [-1, -1], [-1, 1]];
+// Heights over a point on the map, on the plane the rig stands on (two rigs nose to tail on a steep climb are metres apart in height,
+// and still meet): the ground under its tyres, and the top of it there (the hood is lower than the roof).
+function under(v, x, z) { const m = v.m, d = m[4] > 0.5 ? (m[3] * (x - v.p[0]) + m[5] * (z - v.p[2])) / m[4] : 0; return v.p[1] - v.cgH - d; }
+function over(v, x, z) { const r = v.rig || {}, ahead = -(v.m[6] * (x - v.p[0]) + v.m[8] * (z - v.p[2])); return under(v, x, z) + (r.hood && ahead > v.a - r.ws ? r.hood : r.roof || 1.5); }
+// What a push (x, z) at bumper height does to a body on its springs: it dips, or leans.
+function rock(v, x, z) {
+  if (!(v.Ix && v.Iz) || v.m[4] < 0.7) return; const tx = -LOW * z, tz = LOW * x, fx = -v.m[6], fz = -v.m[8], cap = q => Math.max(-ROCK, Math.min(ROCK, q)), roll = cap((tx * fx + tz * fz) / v.Iz), dip = cap((-tx * fz + tz * fx) / v.Ix);
+  v.w[0] += fx * roll - fz * dip; v.w[2] += fz * roll + fx * dip;
+}
+
 // Where the last touch was and which way it pushed `a` (js/derby-core.js reads it, straight after).
 export const HIT = { px: 0, pz: 0, nx: 0, nz: 0 };
-// `mine`: b is a friend's, whose own game works out what the hit does to it: here only a is moved. Returns how hard they met, m/s, 0 when they do not touch.
+// Moves both; `mine`: b is driven by another game, which works out what the hit does to it (the derby online), so only a is moved.
+// Returns how hard they met, m/s, 0 when they do not touch.
 export function touch(a, b, mine = false) {
-  const far = (a.L + b.L) / 2 + 0.5, cx = a.p[0] - b.p[0], cz = a.p[2] - b.p[2]; if (Math.abs(cx) > far || Math.abs(cz) > far || Math.abs(a.p[1] - b.p[1]) > TALL) return 0;
-  // the nearest points of the two middle lines
-  spine(a, A); spine(b, B); const ux = A[2] - A[0], uz = A[3] - A[1], vx = B[2] - B[0], vz = B[3] - B[1], wx = A[0] - B[0], wz = A[1] - B[1];
-  const uu = ux * ux + uz * uz, uv = ux * vx + uz * vz, vv = vx * vx + vz * vz, uw = ux * wx + uz * wz, vw = vx * wx + vz * wz, den = uu * vv - uv * uv;
-  let s, t, d = Infinity, nx = 0, nz = 0, px = 0, pz = 0;
-  const look = (i, j) => { const ax = A[0] + ux * i, az = A[1] + uz * i, bx = B[0] + vx * j, bz = B[1] + vz * j, e = Math.hypot(ax - bx, az - bz); if (e < d - 1e-4) { d = e; s = i; t = j; nx = ax - bx; nz = az - bz; px = (ax + bx) / 2; pz = (az + bz) / 2; } };
-  if (den > 1e-4 * uu * vv) { const i = (uv * vw - vv * uw) / den, j = (uu * vw - uv * uw) / den; if (i >= 0 && i <= 1 && j >= 0 && j <= 1) look(i, j); }
-  // side by side the lines run level for a stretch: the middle of it, not one end, or two rigs that lean on each other would turn
-  if (den < 0.02 * uu * vv) { const i0 = one(-uw / uu), i1 = one((uv - uw) / uu), m = (i0 + i1) / 2; look(m, one((vw + m * uv) / vv)); }
-  look(0, one(vw / vv)); look(1, one((vw + uv) / vv)); look(one(-uw / uu), 0); look(one((uv - uw) / uu), 1);
-  const pen = a.halfTrack + b.halfTrack + 2 * SIDE - d; if (pen <= 0) return 0;
-  if (d < 0.25) { nx = cx; nz = cz; }      // one right through the other: out by the middles
-  let l = Math.hypot(nx, nz); if (l < 1e-3) { nx = 1; nz = 0; l = 1; } nx /= l; nz /= l;
-  const ia = a.inv, ib = b.inv, out = Math.min(pen, 0.5) * 0.4 / (ia + ib); a.p[0] += nx * out * ia; a.p[2] += nz * out * ia; if (!mine) { b.p[0] -= nx * out * ib; b.p[2] -= nz * out * ib; }
+  const cx = a.p[0] - b.p[0], cz = a.p[2] - b.p[2], far = (a.L + b.L) / 2 + 2; if (Math.abs(cx) > far || Math.abs(cz) > far || Math.abs(a.p[1] - b.p[1]) > 7) return 0;
+  box(a, A); box(b, B); const dx = A.x - B.x, dz = A.z - B.z, vx = a.v[0] - b.v[0], vz = a.v[2] - b.v[2];
+  // The four ways out, along either box or across it. The one they came in by: least overlap, not counting what they closed in this step.
+  let pen = 0, nx = 0, nz = 0, best = Infinity;
+  for (let k = 0; k < 4; k++) {
+    const o = k < 2 ? A : B; let x = k & 1 ? -o.fz : o.fx, z = k & 1 ? o.fx : o.fz; const d = dx * x + dz * z; if (d < 0) { x = -x; z = -z; }
+    const q = reach(A, x, z) + reach(B, x, z) - Math.abs(d); if (q <= 0) return 0;
+    const was = q - Math.max(0, -(vx * x + vz * z)) * DT; if (was < best - 1e-4) { best = was; pen = q; nx = x; nz = z; }
+  }
+  const P = common(); if (P.length < 4) return 0;
+  let px = 0, pz = 0, lo = Infinity, hi = -Infinity; const tx = -nz, tz = nx, n = P.length / 2; for (let i = 0; i < P.length; i += 2) { px += P[i]; pz += P[i + 1]; const t = P[i] * tx + P[i + 1] * tz; lo = Math.min(lo, t); hi = Math.max(hi, t); } px /= n; pz /= n;
+  const ia = a.inv, ib = b.inv, da = over(b, px, pz) - under(a, px, pz), db = over(a, px, pz) - under(b, px, pz); if (da <= 0 || db <= 0) return 0;      // one is clear over the other
+  if (Math.min(da, db) < ON && pen > Math.min(da, db) * 0.7) return land(a, b, da < db ? 1 : -1, Math.min(da, db), px, pz, dx, dz, mine);
+  // Corner on corner: it glances, the more the less of them meets.
+  const wide = hi - lo, sa = (A.x - px) * tx + (A.z - pz) * tz, sb = (B.x - px) * tx + (B.z - pz) * tz;
+  if (wide < CORNER && sa * sb < 0 && Math.abs(sa) > reach(A, tx, tz) - CORNER && Math.abs(sb) > reach(B, tx, tz) - CORNER) {
+    const k = CUT * (1 - wide / CORNER) * Math.sign(sa), l = Math.hypot(1, k); nx = (nx + tx * k) / l; nz = (nz + tz * k) / l; pen = Math.min(pen * l, k ? wide * l / Math.abs(k) : Infinity);
+  }
   const rax = (px - a.p[0]) * LEVER, raz = (pz - a.p[2]) * LEVER, rbx = (px - b.p[0]) * LEVER, rbz = (pz - b.p[2]) * LEVER, ka = raz * nx - rax * nz, kb = rbz * nx - rbx * nz;
-  const rvx = a.v[0] + a.w[1] * raz - b.v[0] - b.w[1] * rbz, rvz = a.v[2] - a.w[1] * rax - b.v[2] + b.w[1] * rbx, vn = rvx * nx + rvz * nz; if (vn >= 0) return 0;
+  const rvx = vx + a.w[1] * raz - b.w[1] * rbz, rvz = vz - a.w[1] * rax + b.w[1] * rbx, vn = rvx * nx + rvz * nz;
+  // apart: all of what they closed in this step at once; what was there before (one set down inside the other) a little a step
+  const out = Math.min(Math.max(0, pen - SLOP), EASE + Math.max(0, -vn) * DT * 1.5), oa = mine ? out : out * ia / (ia + ib), ob = out - oa; a.p[0] += nx * oa; a.p[2] += nz * oa; b.p[0] -= nx * ob; b.p[2] -= nz * ob;
+  if (vn >= 0) return 0;
   HIT.px = px; HIT.pz = pz; HIT.nx = nx; HIT.nz = nz;
   a.bumped = Math.max(a.bumped || 0, -vn); b.bumped = Math.max(b.bumped || 0, -vn);      // (for rub.js)
-  const j = -(1 + BOUNCE) * vn / (ia + ib + ka * ka / a.Iy + kb * kb / b.Iy), tx = -nz, tz = nx, vt = rvx * tx + rvz * tz, f = -Math.sign(vt) * Math.min(RUB * j, Math.abs(vt) / (ia + ib));
-  const ix = nx * j + tx * f, iz = nz * j + tz * f; a.v[0] += ix * ia; a.v[2] += iz * ia; a.w[1] += ka * j / a.Iy;
-  if (!mine) { b.v[0] -= ix * ib; b.v[2] -= iz * ib; b.w[1] -= kb * j / b.Iy; }
+  const j = -(1 + BOUNCE) * vn / (ia + ib + ka * ka / a.Iy + kb * kb / b.Iy), ux = -nz, uz = nx, vt = rvx * ux + rvz * uz, f = -Math.sign(vt) * Math.min(RUB * j, Math.abs(vt) / (ia + ib));
+  const ix = nx * j + ux * f, iz = nz * j + uz * f; a.v[0] += ix * ia; a.v[2] += iz * ia; a.w[1] += ka * j / a.Iy; rock(a, ix, iz);
+  if (!mine) { b.v[0] -= ix * ib; b.v[2] -= iz * ib; b.w[1] -= kb * j / b.Iy; rock(b, -ix, -iz); }
+  return -vn;
+}
+// One came down on the other (`up`: 1 when a is on top): it is held up there, tips towards the side it hangs over, and slides off.
+function land(a, b, up, deep, px, pz, dx, dz, mine) {
+  const t = up > 0 ? a : b, u = up > 0 ? b : a, it = t.inv, iu = u.inv, vn = t.v[1] - u.v[1], l = Math.hypot(dx, dz) || 1, x = dx / l, z = dz / l;
+  const top = !(mine && up < 0), low = !(mine && up > 0); if (top) {      // (which of the two are ours to move)
+    t.p[1] += Math.min(deep, EASE + Math.max(0, -vn) * DT * 1.5); t.p[0] += x * up * CREEP * DT; t.p[2] += z * up * CREEP * DT; t.v[0] += x * up * SKID * DT; t.v[2] += z * up * SKID * DT; }
+  if (vn >= 0) return 0;
+  const j = -vn / (it + iu); if (top) t.v[1] += j * it; if (low) u.v[1] -= j * iu;
+  if (top && t.Ix) { const cap = q => Math.max(-TIP, Math.min(TIP, q)), I = (t.Ix + t.Iz) / 2; t.w[0] -= cap((pz - t.p[2]) * LEVER * j / I); t.w[2] += cap((px - t.p[0]) * LEVER * j / I); }
+  HIT.px = px; HIT.pz = pz; HIT.nx = x; HIT.nz = z; a.bumped = Math.max(a.bumped || 0, -vn); b.bumped = Math.max(b.bumped || 0, -vn);
   return -vn;
 }
 

@@ -89,9 +89,11 @@ export class Racer {
 // Rigs that touch stop, turn and share their speed as anywhere else in the game (js/contact.js). `rigs`: every vehicle on the
 // trail, the player's too. (It used to be a soft push with a limit: into the back of a rival at 30 mph and you came out of its front.)
 // `apart`: how many of the first rigs have their touches with each other worked out elsewhere (a split screen's two drivers).
-export function shove(rigs, apart = 0) {
+// Twice over, so three nose to tail do not press the middle one into its neighbours. told(i, hit): how hard rig i was hit.
+export function shove(rigs, apart = 0, told = null) {
   for (const v of rigs) v.push = null;
-  for (let i = 0; i < rigs.length; i++) for (let j = Math.max(i + 1, i < apart ? apart : 0); j < rigs.length; j++) touch(rigs[i], rigs[j]);
+  for (let n = 0, met = 1; n < 2 && met; n++) { met = 0;
+    for (let i = 0; i < rigs.length; i++) for (let j = Math.max(i + 1, i < apart ? apart : 0); j < rigs.length; j++) { const hit = touch(rigs[i], rigs[j]); if (hit) { met = 1; if (told && hit > 1.5) { told(i, hit); told(j, hit); } } } }
 }
 // The running order: finishers by their time, then everyone still out by how far along they are.
 // `all`: [{ s, done, time }]. Returns the same objects, first to last.
