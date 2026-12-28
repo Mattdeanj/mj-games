@@ -2251,6 +2251,23 @@ of detail. ChatGPT's rigs (Wrangler, Bronco, Jimny, GX 550, G 63, Tumbler and Ba
 - A rig built on the kit must be listed in `kitIds` in `js/rig-model.js` (it needs the meshopt decoder and the studio
   reflections).
 
+### The two Defenders, panel by panel (owner's ask, 2026-12-28)
+
+"See if you can make those look more realistic." Both were rebuilt; their driving figures did not change.
+
+- `tools/rig-hero/panels.mjs` is a second way to draw a body: each door, wing and bonnet is its own panel cut from a
+  surface function (`u`, `v` to `x`, `y`, `z`), with rolled edges, thickness, window holes and real gaps between panels.
+  `panels(S)` gives `panel`, `band` (rubbers and frames), `gap` (the dark behind a seam), `rivets` and `letters`. It
+  warns, with the rig file's line, when holes touch and a panel loses area. Fine grids matter: the baked shading sits
+  on the corners, so a coarse flat panel shows streaks.
+- `spec.skin: false` in a rig file stops `truck.mjs` drawing its pressed body and cab. The cabin, underside and the check
+  of approach, departure and belly heights stay. A wheel's `face` can be a function that draws its own.
+- `defender-classic` is a 90 station wagon of the Td5 years; `defender-new` a 110 OCTA. Shapes are drawn by eye, not from
+  photographs or drawings. Only overall sizes were looked up.
+- In `js/rig-model.js` both use the Ranger's cap on bright sun spots in the reflections (`softSun`) and a lower paint
+  reflection, because their flat bonnets went white in the sun. `snorkelX` in `js/rigs.js` stands the snorkel by the body.
+- Sizes: classic 1.26 MB and 214,000 triangles (was 0.66 MB, 126,000); new 1.30 MB and 214,000 (was 0.70 MB, 132,000).
+
 ### Ford Ranger Raptor and F-150 Raptor R
 
 Added on the owner's request (2026-12-24), under More until he says where they belong. Figures are from Ford's 2024
