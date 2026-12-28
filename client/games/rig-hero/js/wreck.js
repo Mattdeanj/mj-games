@@ -212,6 +212,15 @@ let MOVED = new Uint8Array(4096); const T3 = [0, 0, 0], Q1 = new THREE.Quaternio
 const HINGE = { hood: { at: [0.5, 0.5, 1], axis: 0, open: 0.5 }, trunk: { at: [0.5, 0, 0], axis: 0, open: 0.7 }, doorL: { at: [0, 0.5, 0], axis: 1, open: -0.7 }, doorR: { at: [1, 0.5, 0], axis: 1, open: 0.7 }, bumperF: { at: [0, 1, 0.5], axis: 2, open: -0.17 }, bumperR: { at: [1, 1, 0.5], axis: 2, open: 0.17 },
   fenderFL: { at: [0.5, 1, 1], axis: 1, open: 0.16 }, fenderFR: { at: [0.5, 1, 1], axis: 1, open: -0.16 }, fenderRL: { at: [0.5, 1, 0], axis: 1, open: -0.16 }, fenderRR: { at: [0.5, 1, 0], axis: 1, open: 0.16 } };
 
+// A tank: nothing in the pit folds its plate, and its turret and tracks must go on turning, so it keeps the model it came
+// with. A hit throws sparks, and js/tank-model.js draws a thrown track as gone.
+export class Hull {
+  constructor(rig, veh, model, scrap) { this.v = veh; this.scrap = scrap; this.parts = []; this.panels = []; this.triangles = 0; }
+  play(e, quiet = false) { if (quiet || e.t !== "crush" || !(e.d > 3)) return; const p = this.v.toWorld(e.at[0], e.at[1], e.at[2], [0, 0, 0]); this.scrap.sparks(p[0], p[1], p[2], Math.min(8, 2 + e.d * 0.2 | 0)); }
+  burn() {}
+  update() {}
+  dispose() {}
+}
 // Everything lying about: panels and wheels that fall, tumble and stay where they land (the oldest go first), kicked along by
 // whoever drives over them, and small bits of glass, rubber and sparks.
 export class Scrap {

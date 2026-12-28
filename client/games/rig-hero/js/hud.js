@@ -111,13 +111,13 @@ export class Hud {
     const rst = key("Back to trail", "Put the rig back on the trail. Costs 30 seconds.", "⌫"); rst.onclick = () => game.reset(); acts.append(rst); this.act.reset = rst;
     const sw = this.act.swap = key("Change rig", "Change your rig or its gear right here, without leaving the trail", ""); sw.onclick = () => game.app.swap(); acts.append(sw);
     // manual shifting (shifter.js, the sound and gearbox thread's): the key puts the shifter on screen and takes it off
-    const man = this.act.manual = game.veh.ev ? null : key("Manual", "Shift the gears yourself: the shifter comes on screen. The clutch works itself.", "I"); if (man) { man.onclick = () => this.shifter.toggle(); acts.prepend(man); }      // first in the row, so it is always in reach on a phone
+    const man = this.act.manual = game.veh.ev || game.veh.tracks ? null : key("Manual", "Shift the gears yourself: the shifter comes on screen. The clutch works itself.", "I"); if (man) { man.onclick = () => this.shifter.toggle(); acts.prepend(man); }      // first in the row, so it is always in reach on a phone
     // night is something the driver switches on, never something that happens by itself
     const nt = this.act.night = key("Night", "Switch between day and night. At night the rig's lights are what you see by.", "0"); nt.onclick = () => game.toggleNight(); nt.hidden = !!game.arena; acts.append(nt);      // the arena has its own lights and picks its own hour
     // Traction control (On, Sport, Off; stability control goes with it, anti-lock brakes do not) and launch control: the
     // owner asked for both here with the gear keys, not on the rig's dashboard.
-    const tcs = this.act.aids = key("TC · On", "", "4"); tcs.onclick = () => game.cycleAids(); acts.append(tcs);
-    const lc = this.act.launch = key("Launch", "", "5"); lc.onclick = () => game.toggleLaunch(); acts.append(lc);
+    const tcs = this.act.aids = key("TC · On", "", "4"); tcs.onclick = () => game.cycleAids(); if (!game.veh.tracks) acts.append(tcs);      // (a tank has neither, and shifts for itself)
+    const lc = this.act.launch = key("Launch", "", "5"); lc.onclick = () => game.toggleLaunch(); if (!game.veh.tracks) acts.append(lc);
     // Camera sits right after Manual: on a phone the row slides, and a key at its far end goes out of sight whenever
     // another appears (Retry obstacle, at an obstacle: just when the driver wants to look at the rig behind)
     const cam = this.act.camera = key("Camera", "Change the view", "C"); cam.onclick = () => game.nextCamera(); if (man) man.after(cam); else acts.prepend(cam);

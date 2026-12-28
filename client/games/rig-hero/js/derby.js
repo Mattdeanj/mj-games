@@ -6,11 +6,12 @@ import * as THREE from "../vendor/three.module.min.js";
 import { Arena } from "./arena.js";
 import { CrowdSound } from "./crowd-sound.js";
 import { Damage, DerbyDriver, Heat, WEAPONS, ROUND_OF, WAIT_OF, IDLE, WARN, armsOf, grid, ray, strike, score, local, turnIn } from "./derby-core.js";
-import { Wreck, Scrap, wreckReady } from "./wreck.js";
+import { Wreck, Hull, Scrap, wreckReady } from "./wreck.js";
 import { Gadgets } from "./gadgets.js";
 import { Vehicle } from "./physics.js";
 import { buildRig, loadRig } from "./rig-model.js";
 import { wheelSpray } from "./scenery.js";
+import { arm as aimGun, train } from "./cannon.js";
 import { place } from "./race-core.js";
 import { RIG } from "./rigs.js";
 
@@ -40,14 +41,14 @@ export class Derby extends Arena {
 
   async load() {      // the rigs, taken apart so they can be wrecked
     const g = this.g, Q = BUDGET[g.settings.quality] || BUDGET.medium; await wreckReady(); this.scrap = new Scrap(g.scene, this, g.parts, g.settings.quality === "low" ? 14 : 30); const env = g.scene.environment;
-    const add = (c, k, budget) => { c.k = k; c.arms = armsOf(c.rig); c.ready = {}; c.dmg = new Damage(c.rig, c.veh); c.wreck = new Wreck(c.rig, c.veh, c.model, this.scrap, { triangles: budget[0], wheel: budget[1], merged: k > 0 || g.settings.quality === "low", fold: ({ low: [0.3, 0.42], medium: [0.17, 0.27], high: [0.14, 0.22] }[g.settings.quality] || [0.17, 0.27])[k ? 1 : 0], env, engine: c.dmg.eng }); c.seen = 0; this.cars.push(c); };
+    const add = (c, k, budget) => { c.k = k; c.arms = armsOf(c.rig); c.ready = {}; c.dmg = new Damage(c.rig, c.veh); c.wreck = c.rig.tracks ? new Hull(c.rig, c.veh, c.model, this.scrap) : new Wreck(c.rig, c.veh, c.model, this.scrap, { triangles: budget[0], wheel: budget[1], merged: k > 0 || g.settings.quality === "low", fold: ({ low: [0.3, 0.42], medium: [0.17, 0.27], high: [0.14, 0.22] }[g.settings.quality] || [0.17, 0.27])[k ? 1 : 0], env, engine: c.dmg.eng }); c.seen = 0; this.cars.push(c); };
     add({ rig: g.rig, veh: g.veh, model: g.model, name: "You", you: true }, 0, Q[0]);
     const names = new Map([[g.rig.name, 1]]), seats = this.setup.cars;
     for (let k = 0; k < seats.length; k++) {
       const rig = RIG[seats[k].rig]; if (!rig) continue; let asset; try { asset = await loadRig(rig); } catch (e) { console.error(e); continue; }
       const gear = new Set([...(seats[k].gear || []), ...(rig.comes || [])]), veh = new Vehicle(rig, gear, this.w, {}), n = (names.get(rig.name) || 0) + 1; names.set(rig.name, n); veh.rain = g.rain;
       const model = buildRig(rig, veh, gear, asset), c = { rig, veh, model, name: n > 1 ? rig.name + " (" + n + ")" : rig.name }; g.scene.add(model.root);
-      add(c, k + 1, Q[1]); c.drv = new DerbyDriver(this.setup.level, (this.setup.seed || 1) + k * 13); if (c.arms.length && this.setup.weapons && !c.arms.includes("shell")) { c.arm = new RivalArms(g, c); } c.tag = this._plate(c); g.scene.add(c.tag);
+      add(c, k + 1, Q[1]); c.drv = new DerbyDriver(this.setup.level, (this.setup.seed || 1) + k * 13); if (c.rig.cannon && this.setup.weapons) aimGun(c.veh); else if (c.arms.length && this.setup.weapons) { c.arm = new RivalArms(g, c); } c.tag = this._plate(c); g.scene.add(c.tag);
     }
     g.strike = s => this.strike(s); this.heat = new Heat(this, this.cars, (e, h) => this._told(e, h)); this.me = this.cars[0];
   }
@@ -71,7 +72,10 @@ export class Derby extends Arena {
       c.inp = D.drive(c.drv.input(dt, c, this.cars, this)); D.step(dt, c.inp.drive); v.step(dt, c.inp); v.events.length = 0;
       if (!isFinite(v.p[0] + v.p[1] + v.p[2])) { const q = grid(this, c.k, this.cars.length); v.place(q.x, q.z, q.hd); }
       if (c.arm && !H.done) { const id = c.drv.trigger(dt, c, c.arms, a => a !== "oil" && !(c.ready[a] > t)); if (id && this.arm(id, c)) c.arm.use(id); if (c.arm.on.slash && c.drv.trig <= 0) c.arm.use("slash"); }
-      else if (c.shell && !H.done && this.setup.weapons) { const id = c.drv.trigger(dt, c, c.arms, a => !(c.ready[a] > t)); if (id) { c.ready[id] = t + WEAPONS.shell.wait; c.shell(c.drv.goal); } }
+      else if (c.rig.cannon && this.setup.weapons && !D.dead) {      // a computer's tank: the turret follows whoever it is after, and fires once it is on them
+        const T = !H.done && c.drv.goal, G = v.gun; G.aim = T ? [T.veh.p[0], T.veh.p[1], T.veh.p[2]] : null; const off = train(v, dt);
+        if (T && G.load <= 0 && off < 0.05 && c.drv.trigger(dt, c, c.arms, a => !(c.ready[a] > t)) && this.arm("shell", c)) this.g.guns().fire(v, c.model);
+      }
     }
     H.step(dt);
   }
@@ -83,6 +87,7 @@ export class Derby extends Arena {
     if (!this.setup.weapons) { say("Weapons are off for this derby."); return false; } if (c.dmg.armsOut) { say("Your weapons are knocked out."); return false; } if (G && G.on[id]) return true;
     const t = this.heat.t, left = (c.ready[id] || 0) - t; if (left > 0) { say("Reloading: " + Math.ceil(left) + " s."); return false; } c.ready[id] = t + (id === "shell" ? WEAPONS.shell.wait : WAIT_OF[id]); return true;
   }
+  get reload() { return WEAPONS.shell.wait; }
   targets(veh) { return this.cars.filter(c => c.veh !== veh).map(c => c.veh); }
   // A round leaves a muzzle at `a` going along `d`. True if it met a rig (js/gadgets.js then draws no dust).
   round(kind, by, a, d) {

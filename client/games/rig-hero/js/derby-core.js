@@ -35,7 +35,7 @@ export const WEAPONS = {
   cannon: { name: "Cannons", dmg: 1.7, tire: 3, wait: 10 },
   rocket: { name: "Rockets", dmg: 34, tire: 40, wait: 7, reach: 7 },
   mine: { name: "Mines", dmg: 32, tire: 70, wait: 6, reach: 6 },
-  shell: { name: "Cannon", dmg: 80, tire: 90, wait: 7 },
+  shell: { name: "Cannon", dmg: 55, tire: 70, wait: 9 },
   slash: { name: "Tire slashers", dmg: 2, tire: 60, wait: 0 },
   fire: { name: "Fire", dmg: 3, tire: 1, wait: 0 }
 };
@@ -93,7 +93,7 @@ export class Damage {
     this.taken += d;
     // the side it lands on, and what gets past it: more and more as it is beaten flat
     const left = this.side[side], thin = 1 - Math.max(0, left) / SIDE_HP[side]; this.side[side] = Math.max(0, left - d);
-    const past = d * (0.35 + 0.65 * thin) * (crash ? 1 : 1.15);
+    const past = d * (0.35 + 0.65 * (h.kind === "shell" ? Math.max(0.6, thin) : thin)) * (crash ? 1 : h.kind === "shell" ? 2 : 1.15);
     const here = this.eng === "floor" ? 0.42 : side === this.eng ? 0.72 : side === "top" ? 0.4 : side === "left" || side === "right" ? 0.3 : 0.14;
     this.engine -= past * here;
     if (side !== "front") this.gearbox -= past * (side === "rear" ? 0.42 : 0.3);
@@ -249,7 +249,7 @@ export class DerbyDriver {
     const nose = D.eng === "rear" ? 1 : clamp(D.side.front / 100, 0, 1), tail = clamp(D.side.rear / 115, 0, 1), rear = D.eng !== "rear" && nose < 0.45 && tail > nose + 0.2 && D.lost < 2;
     const bear = Math.atan2(tx - v.p[0], -(tz - v.p[2])), errF = wrap(bear - hd + this.err), errR = wrap(bear - hd - Math.PI + this.err);
     // closer to its side than it can turn: going on would only circle it
-    const side = Math.abs(dx0 * -fz + dz0 * fx), along = dx0 * fx + dz0 * fz, R = v.wb * 2.3 * (D.bias || D.lost ? 1.35 : 1), circling = Math.hypot(side - R, along) < R - 1.2;
+    const side = Math.abs(dx0 * -fz + dz0 * fx), along = dx0 * fx + dz0 * fz, R = (v.tracks ? 0.1 : v.wb * 2.3) * (D.bias || D.lost ? 1.35 : 1), circling = Math.hypot(side - R, along) < R - 1.2;
     this.stuck = Math.abs(sp) < 0.7 ? this.stuck + dt : 0;
     // locked against somebody, both pushing: let go and take another run at it
     this.lean = this.back <= 0 && dist < 6.5 && this.sinceHit > 1.5 ? (this.lean || 0) + dt : 0; if (this.lean > 2.2) { this.lean = 0; this.away(1.2 + this.r() * 1.4); }

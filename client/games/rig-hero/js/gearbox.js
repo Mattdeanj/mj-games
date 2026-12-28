@@ -55,6 +55,7 @@ const BOX = {
   "cherry-bomb": ["manual", 4, [2.64, 1.75, 1.33, 1], 4],                         // estimated: a stock-car four-speed
   "toyota-supra-mk4": ["manual", 6, [3.827, 2.36, 1.685, 1.312, 1, 0.793]],        // Getrag V160
   "grave-digger": ["auto", 2, [1.8, 1]],                                           // two-speed, as monster trucks run
+  "m1-abrams": ["auto", 4, [5.877, 3.021, 1.891, 1.278], 4],                      // Allison X1100-3B
   "batpod": ["seq", 6, [2.6, 1.9, 1.5, 1.25, 1.1, 1], 6]                           // estimated: a motorcycle box
 };
 export function boxOf(rig, eng) {

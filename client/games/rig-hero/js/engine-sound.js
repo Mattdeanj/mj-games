@@ -193,6 +193,8 @@ function bake(ctx, e, P, rpm, pos, rr) {
   return buf;
 }
 
+const LINK_M = 0.194, LINK_V = 5;      // the tank's track: metres a link, and the speed (m/s) its loop is made at
+
 export class EngineVoice {
   constructor(ctx, out, noise, e) {
     this.c = ctx; this.e = e; this.noise = noise; this.out = ctx.createGain(); this.out.gain.value = 0; this.out.connect(out); this.nodes = [];
@@ -216,6 +218,18 @@ export class EngineVoice {
       this.evr = nz("lowpass", 300, 0.6); this.evh = nz("bandpass", 2600, 0.8);
       this.avas = [1, 1.5].map(k => { const o = keep(ctx.createOscillator()), g = ctx.createGain(); o.type = "sine"; o.frequency.value = (P.ev ? P.ev[4] : 196) * k; g.gain.value = 0; o.connect(g); g.connect(this.out); o.start(); return [o, g]; });
       this.evA = 0;
+      return;
+    }
+    if (e.lay === "turbine") {
+      // The tank's gas turbine: no firing beat at all. A whistle from the compressor that climbs as it spools, a softer one from the
+      // power turbine under it, and the rush of the exhaust over the back deck. Under those the tracks: links slapping down one after
+      // another, a loop of eight of them played faster the faster it goes.
+      const nz = (type, f, q) => { const sr = keep(ctx.createBufferSource()), fl = ctx.createBiquadFilter(), g = ctx.createGain(); sr.buffer = noise; sr.loop = true; fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.value = 0; sr.connect(fl); fl.connect(g); g.connect(this.out); sr.start(0, Math.random()); return [fl, g]; };
+      this.tw = [1, 1.502, 0.5].map(k => { const o = keep(ctx.createOscillator()), g = ctx.createGain(); o.type = k < 1 ? "triangle" : "sine"; g.gain.value = 0; o.connect(g); g.connect(this.out); o.start(); return [o, g, k]; });
+      this.tr = nz("lowpass", 500, 0.7); this.th = nz("bandpass", 2400, 0.6);
+      const sr = ctx.sampleRate, one = Math.round(sr * LINK_M / LINK_V), b = ctx.createBuffer(1, one * 8, sr), d = b.getChannelData(0), Q = rnd(77);
+      for (let k = 0; k < 8; k++) { const amp = 0.55 + Q() * 0.45, f1 = 190 + Q() * 90, f2 = 1150 + Q() * 700, at = Math.round(one * (k + Q() * 0.16)); for (let i = 0; i < sr * 0.11; i++) { const t = i / sr; d[(at + i) % d.length] += amp * (Math.sin(6.2832 * f1 * t) * Math.exp(-t * 55) * 0.7 + Math.sin(6.2832 * f2 * t) * Math.exp(-t * 90) * 0.28 + (Q() * 2 - 1) * Math.exp(-t * 130) * 0.5); } }
+      const s = keep(ctx.createBufferSource()), lp = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = b; s.loop = true; lp.type = "lowpass"; lp.frequency.value = 1500; g.gain.value = 0; s.connect(lp); lp.connect(g); g.connect(this.out); s.start(); this.tl = [s, g, lp]; this.spool = 0;
       return;
     }
     // everything that comes down the exhaust goes through `cut`: the limiter and a gear change silence it together
@@ -269,6 +283,13 @@ export class EngineVoice {
       const hum = on * 0.012 * Math.max(0, 1 - sp / 9) * (0.6 + 0.4 * roll);
       this.avas[0][1].gain.setTargetAtTime(hum, t, 0.15); this.avas[1][1].gain.setTargetAtTime(hum * 0.45, t, 0.15);
       this.avas[0][0].frequency.setTargetAtTime(P.ev ? P.ev[4] * (1 + sp * 0.012) : 196, t, 0.1); this.avas[1][0].frequency.setTargetAtTime((P.ev ? P.ev[4] : 196) * 1.5 * (1 + sp * 0.012), t, 0.1);
+      return;
+    }
+    if (e.lay === "turbine") {
+      this.spool += (Math.max(rpm, load * 0.55) - this.spool) * Math.min(1, dt / 0.7); const s = this.spool, on = dead ? 0 : 1, f = 620 + s * 1150;
+      this.tw.forEach(([o, g, k], i) => { o.frequency.setTargetAtTime(f * k, t, 0.08); g.gain.setTargetAtTime(on * [0.016 + s * 0.016, 0.004 + s * 0.007, 0.022 + load * 0.03][i], t, 0.1); });
+      this.tr[0].frequency.setTargetAtTime(330 + s * 500 + load * 260, t, 0.1); this.tr[1].gain.setTargetAtTime(on * (0.1 + s * 0.16 + load * 0.2), t, 0.1); this.th[0].frequency.setTargetAtTime(1700 + s * 1500, t, 0.1); this.th[1].gain.setTargetAtTime(on * (0.012 + s * 0.026 + load * 0.02), t, 0.1);
+      this.tl[0].playbackRate.setTargetAtTime(Math.max(0.12, sp / LINK_V), t, 0.05); this.tl[1].gain.setTargetAtTime(Math.min(1, sp / 1.2) * (0.13 + Math.min(1, sp / 12) * 0.12), t, 0.06); this.tl[2].frequency.setTargetAtTime(900 + sp * 110, t, 0.1);
       return;
     }
     if (P.gain > 1) this.trim.gain.setTargetAtTime(0.78 * (1 + (P.gain - 1) * Math.min(1, rpm * 2 + load)), t, 0.08);      // an upgraded engine is louder when it is working, not at idle
