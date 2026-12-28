@@ -317,7 +317,7 @@ export class CampView extends TripView {
       K.at.multiply(new THREE.Matrix4().makeRotationY(angle).setPosition(x,0,z));
       const count=Math.ceil(length/.236),step=length/count;
       for(let i=0;i<count;i++){
-        const x0=i*step, base=shade(["#985034","#9f593b","#86452e","#914b30"][Math.floor(i/4)%4],.84+r()*.28);
+        const x0=i*step, base=shade(["#5c3a2a","#66402e","#553528","#58392c"][Math.floor(i/4)%4],.84+r()*.28);
         const bends=[[0,0],[.25,.053],[.47,.053],[.68,0],[1,0]];
         for(let j=0;j<4;j++){
           const [a,u]=bends[j],[b,v]=bends[j+1],left=x0+a*step,right=x0+b*step;
@@ -332,31 +332,172 @@ export class CampView extends TripView {
       }
       K.at.copy(saved);
     };
-    wall(-W,D,0,W-2,0,H);wall(2,D,0,W-2,0,H);wall(-2,D,0,4,3.2,H);
-    wall(W,D,PI/2,D*2,0,H);wall(-W,-D,-PI/2,D*2,0,H);
-    K.box(W*2,H,.15,"#482e25",0,H/2,-D).box(W*2,.48,D*2+.56,"#5e5953",0,-.2,0);
-    K.box(11.1,.14,9.45,"#44484a",0,H+.1,0)
-      .box(11.16,.17,.15,"#616164",0,H+.09,D+.33);
-    for(let i=-18;i<=18;i++) K.box(.058,.06,9.44,"#5a5d5b",i*.30,H+.193,0);
-    for(const s of [-1,1]){
-      K.box(.19,3.37,.35,"#282a2b",s*2.04,1.68,D+.03)
-       .box(.11,H,.16,"#5e3626",s*W,H/2,D)
-       .box(.13,1.14,.13,"#e0a233",s*2.25,.57,D+.43);
-      trim.box(.15,.14,.15,"#252628",s*2.25,.93,D+.43);
+    // Follow the workshop's street face, keeping the camp doorway on the
+    // original camera target. Fold the metal in depth and bake the lamp spill.
+    const roof=5.65,opening=2.26;
+    wall(W,D,PI/2,D*2,0,roof);wall(-W,-D,-PI/2,D*2,0,roof);
+    const facade=this._t(drawn(1024,560,(c,w,h)=>{
+      const R=seeded(1009),sx=w/(2*W),sy=h/roof;
+      c.fillStyle=this.dark?"#362b29":"#684532";c.fillRect(0,0,w,h);
+      for(let i=0;i<64;i++){
+        const x=i*16,g=c.createLinearGradient(x,0,x+16,0);
+        g.addColorStop(0,"#170e0b99");g.addColorStop(.22,"#ffddb136");
+        g.addColorStop(.48,"#fff6df06");g.addColorStop(1,"#251d194d");
+        c.fillStyle=g;c.fillRect(x,0,16,h);
+        for(const y of [42,220,461]){
+          c.fillStyle="#191612";c.fillRect(x+4,y,2.8,3);
+          c.fillStyle="#c7b299";c.fillRect(x+4,y,1.6,1);
+          const leak=c.createLinearGradient(0,y,0,y+R()*98+4);
+          leak.addColorStop(0,"#26120ca3");leak.addColorStop(1,"#6a2c1100");
+          c.fillStyle=leak;c.fillRect(x+3,y+3,2+6*R(),105);
+        }
+      }
+      for(let i=0;i<18000;i++){
+        c.fillStyle=R()<.5?"#230d0026":"#e6a16a24";
+        c.fillRect(R()*w,R()*h,1+R()*2,1+R()*3);
+      }
+      c.fillStyle="#232320";c.fillRect(0,h-56,w,56);
+      c.fillStyle="#be8739";c.fillRect(0,h-62,w,6);
+      const shade=c.createLinearGradient(0,0,0,h);
+      for(const [y,color] of [[0,"#0b0b0de0"],[.18,"#160e0800"],[.74,"#1c100800"],[1,"#120b07cc"]])shade.addColorStop(y,color);
+      c.fillStyle=shade;c.fillRect(0,0,w,h);
+      c.globalCompositeOperation="lighter";
+      for(const x of [-3.72,0,3.72]){
+        const px=w/2+x*sx,py=h-(x?3.5:4.93)*sy;
+        const g=c.createRadialGradient(px,py,0,px,py,x?186:235);
+        g.addColorStop(0,this.dark?"#ffad50b0":"#ffd3945c");
+        g.addColorStop(.45,this.dark?"#fb983945":"#ffcb741f");g.addColorStop(1,"#ff9f3900");
+        c.fillStyle=g;c.fillRect(0,0,w,h);
+      }
+    }));
+    const front=new THREE.PlaneGeometry(W*2,roof,128,1);
+    const fp=front.attributes.position,ids=[];
+    for(let i=0;i<fp.count;i++){
+      const j=i%129,x=fp.getX(i);
+      fp.setZ(i,j%2?.012:.046);
+      if(i>=129&&Math.abs(x)<opening+.02)fp.setY(i,3.83-roof/2);
+      if(i<128)ids.push(i,i+129,i+1,i+129,i+130,i+1);
+      front.attributes.uv.setY(i,fp.getY(i)/roof+.5);
     }
-    K.box(4.28,.19,.35,"#272727",0,3.29,D+.03).box(5.53,1.36,.16,"#352a23",0,H+.62,D+.1);
-    for(let i=0;i<5;i++)K.box(3.91,.07,.13,"#7a7369",0,3.19+i*.085,D-.12);
+    front.setIndex(ids);
+    const siding=new THREE.Mesh(front,mat(new THREE.MeshBasicMaterial({map:facade})));
+    siding.position.set(0,roof/2,D);
+    K.box(W*2,roof,.15,"#3e3028",0,roof/2,-D).box(W*2,.55,D*2+.56,"#5e5953",0,-.235,0);
+    K.box(11.1,.14,9.64,"#373637",0,roof+.08,0)
+      .box(11.14,.18,.19,"#242629",0,roof+.02,D+.44);
+    trim.rod(V(-5.5,roof-.11,D+.49),V(5.5,roof-.11,D+.49),.082,"#86817a",10);
+    for(let i=-18;i<=18;i++) K.box(.058,.06,9.62,"#514f4a",i*.30,roof+.168,0);
+    for(const s of [-1,1]){
+      const x=s*3.72;
+      K.box(.175,3.88,.36,"#2b2d30",s*opening,1.94,D+.035)
+       .box(.12,roof,.19,"#342e28",s*W,roof/2,D);
+      trim.rod(V(s*2.58,.07,D+.58),V(s*2.58,1.1,D+.58),.089,"#eea12a",12)
+        .rod(V(s*2.58,.76,D+.58),V(s*2.58,.91,D+.58),.092,"#1f2121",12)
+        .rod(V(s*5.02,.18,D+.22),V(s*5.02,roof-.12,D+.22),.066,"#8a8075")
+        .rod(V(s*5.02,.18,D+.22),V(s*5.02,.09,D+.54),.065,"#817870");
+      for(const y of [.46,2.14,4.08,5.44])trim.box(.19,.06,.26,"#79746a",s*5.02,y,D+.17);
+      K.box(2.16,1.35,.14,"#242221",x,2.51,D+.1);
+      trim.box(2.27,.074,.27,"#8e8678",x,1.83,D+.17);
+      K.box(2.25,.08,.28,"#262321",x,3.2,D+.17);
+      for(let j=0;j<4;j++)for(let k=0;k<2;k++){
+        const cx=x+(j-1.5)*.503;
+        bay.box(.46,.544,.032,k?["#e6b469","#ffe3a6","#ffda8a","#d29a58"][j]:"#b17a42",cx,2.22+k*.59,D+.182);
+        if(!k)for(let t=0;t<3;t++){
+          const h=.11+r()*.29;
+          bay.box(.08+r()*.066,h,.021,"#513825",cx-.15+.15*t,1.95+h*.5,D+.204);
+        }
+      }
+      bay.box(1.12,.042,.018,"#fff7d3",x-.24,2.9,D+.213);
+    }
+    K.box(4.67,.18,.37,"#272727",0,3.86,D+.03).box(5.04,1.34,.17,"#30241b",0,4.74,D+.12);
+    for(let i=0;i<6;i++)K.box(4.36,.071,.13,"#7a7369",0,3.71+i*.086,D-.12);
+    // Pour the apron down to the real grade. Oil, seams and the twin scuffs
+    // continue out of the bay instead of ending in a bright floating step.
+    const at=K.at.clone(),concrete=new Bits();concrete.at.copy(at);
+    const slab=(u,v)=>{
+      const x=(u-.5)*10.6,z=D+v*3.6,q=V(x,0,z).applyMatrix4(at);
+      const ground=this.ground(q.x,q.z)-gy;
+      return V(x,Math.max(ground+.034,.09+smooth(v)*(ground-.056)),z);
+    };
+    panel(concrete,44,10,slab,(u,v)=>{
+      const x=(u-.5)*10.6, rut=Math.exp(-(((Math.abs(x)-.85)/.31)**2));
+      const spill=Math.exp(-x*x*.16-v*v*1.81);
+      const k=(this.dark?.13:.65)+spill*(this.dark?.83:.29)-.18*rut+.07*r();
+      return shade(this.dark?"#d2aa74":"#a69b8c",Math.max(.035,k));
+    });
+    for(const u of [.25,.5,.75])hem(v=>slab(u,v),8,.012,"#44382e",bay);
     // Baked shop illumination stays visible from outside and doesn't add scene lights.
     bay.box(10.28,.045,8.83,"#665646",0,.065,0)
       .box(10.35,4.28,.08,"#76604a",0,2.14,-4.29)
       .box(10.35,4.28,.08,"#392f29",0,2.14,-4.39)
       .box(10.27,.085,8.66,"#302a27",0,4.19,0);
-    panel(bay,34,32,(u,v)=>V((u-.5)*10.27,.09,(v-.5)*8.8),(u,v)=>{
+    panel(concrete,22,18,(u,v)=>V((u-.5)*10.27,.09,(v-.5)*8.8),(u,v)=>{
       const x=(u-.5)*10,z=(v-.5)*8.8;
       const pool=Math.exp(-.21*x*x)*(.56+.36*Math.cos(2.2*z));
       return shade("#c39b68",.21+pool*.63+.044*r());
     });
-    for(let i=-12;i<=12;i++)bay.box(.036,4,.06,"#574634",i*.41,2,-4.22);
+    // One top-down texture spans the workshop and apron. Keep the shadows
+    // attached to the slab as it bends down to meet the track.
+    const slabMap=this._t(drawn(768,896,(c,w,h)=>{
+      const R=seeded(234);
+      c.fillStyle="#f6f3ed";c.fillRect(0,0,w,h);
+      for(let i=0;i<55000;i++){
+        c.fillStyle=i%2?"#482e1c26":"#83644e1d";
+        c.fillRect(R()*w,R()*h,R()*2+.6,R()*2+.5);
+      }
+      c.scale(w/10.6,h/12.4);c.translate(5.3,4.4);
+      const pool=(x,z,a,b,strength)=>{
+        c.save();c.translate(x,z);c.scale(a,b);
+        const g=c.createRadialGradient(0,0,0,0,0,1);
+        g.addColorStop(0,"rgba(26,18,14,"+strength+")");g.addColorStop(1,"rgba(30,22,16,0)");
+        c.fillStyle=g;c.fillRect(-1,-1,2,2);c.restore();
+      };
+      for(const s of [-1,1]){
+        pool(s*3.72,4.45,2.6,.78,.98);
+        pool(s*3.31,5.25,1.24,.63,.94);
+        pool(s*2.54,5,.34,.32,.92);
+        pool(s*1.4,.42,1.1,.96,.88);
+        pool(s*1.84,-3.27,1.8,1.2,.92);
+        for(let i=0;i<160;i++){
+          const x=(.84+.39*(R()-.5))*s;
+          c.strokeStyle="rgba(35,25,21,"+(.02+R()*.19)+")";c.lineWidth=.005+R()*.028;
+          const z=R()*10-2;c.beginPath();c.moveTo(x,z);c.lineTo(x+.035,z+.4+R()*2);c.stroke();
+        }
+        for(let i=0;i<71;i++){
+          const z=i*.14-2,x=s*(.84+.05*Math.sin(z));
+          c.fillStyle="rgba(44,30,19,"+(.04+.16*R())+")";c.fillRect(x-.13,z,.26,.057);
+        }
+      }
+      for(let i=0;i<56;i++){
+        const x=R()*9-4.5,z=R()*11-3.7;
+        pool(x,z,.06+R()*.45,.08+R()*.36,.08+.37*R());
+      }
+      for(let i=0;i<3400;i++){
+        const z=8-R()**3*.91;
+        c.fillStyle=R()<.45?"#78452957":"#c998616e";
+        c.fillRect(R()*10.6-5.3,z,.012+.07*R(),.016+.054*R());
+      }
+    }));
+    const slabMesh=concrete.mesh(mat(new THREE.MeshBasicMaterial({map:slabMap,vertexColors:true,side:THREE.DoubleSide})));
+    const inv=at.clone().invert(),slabUV=[];
+    for(let i=0;i<concrete.p.length;i+=3){
+      const q=V().fromArray(concrete.p,i).applyMatrix4(inv);
+      slabUV.push(.5+q.x/10.6,1-(q.z+4.4)/12.4);
+    }
+    slabMesh.geometry.setAttribute("uv",new THREE.Float32BufferAttribute(slabUV,2));
+    G.add(slabMesh);
+    bay.box(10.3,1.36,.06,"#343638",0,.74,-4.21).box(10.3,.094,.067,"#d59732",0,1.47,-4.21);
+    for(let j=0;j<9;j++){
+      bay.box(10.3,.019,.032,"#504b43",0,1.57+j*.3,-4.228);
+      for(let i=-7;i<=7;i++)bay.box(.017,.3,.032,"#514c45",i*.67+(j%2)*.335,1.72+j*.3,-4.228);
+    }
+    for(const s of [-1,1]){
+      bay.box(.046,.006,6.6,"#ba8836",s*1.83,.096,.31);
+      bay.box(.72,.85,.63,"#2b4858",s*2.44,.54,-1.69);
+      for(let j=0;j<5;j++)bay.box(.64,.026,.04,"#a9a397",s*2.44,.27+.14*j,-1.36);
+    }
+    bay.box(4.22,.01,.23,"#242321",0,.099,3.43);
+    for(let i=-24;i<=24;i++)bay.box(.019,.014,.22,"#67605a",i*.084,.106,3.43);
     for(const z of [-3,-.5,2.3]){
       bay.box(10,.21,.12,"#3f362e",0,3.94,z);
       for(const s of [-1,1])bay.rod(V(s*1.24,3.9,z),V(s*1.24,3.45,z),.014,"#272521");
@@ -380,11 +521,17 @@ export class CampView extends TripView {
       .box(4.68,1.54,.14,"#352e27",0,2.02,-4.078)
       .box(4.9,.115,.43,"#a28d72",0,2.9,-3.98)
       .box(4.42,.062,.19,"#ffdd91",0,2.8,-3.84);
-    for(let i=-9;i<=9;i++){
-      const x=i*.228,y=2.43-r()*.2,len=.34+r()*.47;
-      bay.rod(V(x,y,-3.94),V(x,y-len,-3.94),.029,i%3?"#c7b89c":"#d86b38",6);
+    for(let i=-9;i<=5;i++){
+      const x=i*.228,y=2.47-r()*.15,len=.28+.24*(1+Math.cos(i*.53));
+      bay.rod(V(x,y,-3.94),V(x,y-len,-3.94),.029,i%3?"#b5a88f":"#d86b38",6);
+      if(i%3===0)bay.rod(V(x,y-len,-3.94),V(x,y-len+.19,-3.94),.043,"#9d3024",6);
+      else for(const s of [-1,1])bay.rod(V(x,y-len,-3.94),V(x+.051*s,y-len-.072,-3.94),.019,"#b9b1a2",5);
       if(i%3)bay.add(new THREE.TorusGeometry(.072,.019,4,9),"#ddd4b9",x,y,-3.94);
       else bay.box(.19,.086,.086,"#948876",x,y,-3.94);
+    }
+    for(let j=0;j<4;j++){
+      bay.box(.8,.025,.046,"#867963",1.8,1.38+j*.31,-3.953);
+      for(let i=0;i<5;i++)bay.box(.105,.125,.072,i%2?"#97452c":"#6e7c79",1.5+.15*i,1.47+j*.31,-3.95);
     }
     for(const x of [-1.78,1.78]){
       bay.box(1.11,.87,.72,"#922e20",x,.54,-3.65);
@@ -398,22 +545,44 @@ export class CampView extends TripView {
     }
     for(let i=0;i<4;i++){
       const y=.19+i*.267,x=3.6+.044*Math.sin(i);
-      K.add(new THREE.TorusGeometry(.326,.131,8,24),"#212020",x,y,D+1,PI/2);
-      for(let j=0;j<26;j++){
-        const a=j*PI/13;
+      K.add(new THREE.TorusGeometry(.326,.131,6,20),"#212020",x,y,D+1,PI/2);
+      for(let j=0;j<18;j++){
+        const a=j*PI/9;
         K.box(.088,.16,.036,"#262626",x+.438*Math.sin(a),y,D+1+.438*Math.cos(a),0,a);
       }
     }
-    hem(t=>V(0,H+1.14+.42*Math.sin(PI*t)+.18*t,D+.12+.85*t),15,.033,"#292c29",trim);
-    trim.add(new THREE.CylinderGeometry(.068,.29,.185,16),"#35463e",0,H+1.24,D+.97);
-    bay.rod(V(0,H+1.14,D+.97),V(0,H+1.16,D+.97),.25,"#ffdf97",16);
+    for(const x of [0,-3.72,3.72]){
+      const y=x?3.73:5.79;
+      hem(t=>V(x,y+.28*Math.sin(PI*t)-.13*t,D+.1+.66*t),9,.028,"#282820",trim);
+      trim.add(new THREE.CylinderGeometry(.067,.24,.17,12),"#385344",x,y-.19,D+.76);
+      bay.rod(V(x,y-.31,D+.76),V(x,y-.27,D+.76),.16,"#ffe1a0",10);
+    }
+    // A spare propped against the stack and a timber perch by the drums.
+    K.add(new THREE.TorusGeometry(.323,.124,7,22),"#252526",4.29,.51,D+.53,0,-.22);
+    trim.rod(V(4.29,.51,D+.47),V(4.27,.51,D+.62),.229,"#88837a",16);
+    for(let i=0;i<5;i++){
+      const a=2*PI*i/5;
+      K.box(.058,.136,.026,"#2f2d2d",4.27+.115*Math.sin(a),.51+.115*Math.cos(a),D+.63,0,0,-a);
+    }
+    K.box(1.22,.07,.39,"#845d3c",-4.21,.53,D+.53);
+    for(const x of [-4.69,-3.73])K.box(.087,.47,.31,"#44352b",x,.296,D+.53);
     G.add(bay.mesh(mat(new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide}))));
     G.add(trim.mesh(mat(new THREE.MeshStandardMaterial({vertexColors:true,metalness:.42,roughness:.46}))));
     this.marks.garage.set(0, H + 1.7, D).applyMatrix4(K.at); this.door = V(0, 1.7, D).applyMatrix4(K.at);
-    const board = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 1.25), mat(new THREE.MeshBasicMaterial({ map: this._t(drawn(512, 118, (c, w, h) => { c.fillStyle = "#12100d"; c.fillRect(0, 0, w, h); c.strokeStyle = "#ffc65a"; c.lineWidth = 7; c.strokeRect(9, 9, w - 18, h - 18); c.fillStyle = "#ffe9b8"; c.font = "700 78px 'Barlow Condensed', 'Arial Narrow', sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("GARAGE", w / 2, h / 2 + 5); })) })));
-    board.position.set(0,H+.62,D+.202);
-    const shop=new THREE.Group();shop.applyMatrix4(K.at);shop.add(board);G.add(shop);
-    if(!this.dark)board.material.color.setScalar(.9);
+    const board=new THREE.Mesh(new THREE.PlaneGeometry(4.94,1.24),mat(new THREE.MeshBasicMaterial({
+      map:this._t(drawn(768,192,(c,w,h)=>{
+        c.fillStyle="#201a13";c.fillRect(0,0,w,h);
+        c.strokeStyle="#dd9e3c";c.lineWidth=7;c.strokeRect(10,10,w-20,h-20);
+        c.textAlign="center";c.textBaseline="middle";
+        c.shadowColor="#f4a439";c.shadowBlur=17;c.fillStyle="#ffd791";
+        c.font="700 111px 'Barlow Condensed',sans-serif";c.fillText("RIG HERO",w/2,70,w*.84);
+        c.shadowBlur=0;c.fillStyle="#ffebc9";c.font="600 45px 'Barlow Condensed',sans-serif";
+        c.fillText("O F F - R O A D   G A R A G E",w/2,149,w*.83);
+      }))
+    })));
+    board.position.set(0,4.74,D+.213);
+    const shop=new THREE.Group();shop.applyMatrix4(K.at);shop.add(siding,board);G.add(shop);
+    if(!this.dark)board.material.color.setScalar(.88);
     K.at.identity();
     const body = K.mesh(mat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, envMapIntensity: 0.45, side: THREE.DoubleSide }))); body.castShadow = !this.lite; body.receiveShadow = !this.lite; body.frustumCulled = false; G.add(body);
     // the road to it: two worn tracks over the ground, whatever that is
@@ -893,7 +1062,7 @@ export class CampView extends TripView {
     const pool = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2), mat(new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, map: this._t(drawn(64, 64, (c, w) => { const g = c.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); g.addColorStop(0, "#ff9a3c"); g.addColorStop(0.3, "#7a3a10"); g.addColorStop(1, "#000000"); c.fillStyle = g; c.fillRect(0, 0, w, w); })) }))); pool.scale.setScalar(1.5); pool.position.set(FIRE[0], 0.06, FIRE[1]); G.add(pool);
     const l = this.blaze = new THREE.PointLight("#ff9a4a", 1, 18, 1.78); l.position.set(FIRE[0] - 0.1, 0.95, FIRE[1] - 0.1); G.add(l); this.blazeK = this.dark ? 39 : 10; l.intensity = this.blazeK;
     if (!this.lite) { const k = new THREE.PointLight("#ffd08a", this.dark ? 5 : 1.5, 6, 1.6); k.position.copy(lampAt).add(V(0, 0.18, -0.1)); G.add(k); }
-    if (this.dark) { const g = new THREE.PointLight("#ffbf6e", 60, 16, 1.6); g.position.copy(this.door).addScaledVector(this.shopOut, 2.2); g.position.y += 1; G.add(g); }
+    if (this.dark) { const g = new THREE.PointLight("#ffcf91", 32, 16, 1.6); g.position.copy(this.door).addScaledVector(this.shopOut, 1.75); g.position.y += 1; G.add(g); }
   }
   _stars(G,mat){
     const r=seeded(31), positions=[], colors=[], sizes=[];
