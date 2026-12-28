@@ -167,7 +167,8 @@ export class Gadgets {
         const a = this.at(0, 0.75, v.noseZ - 0.2), mt = v.m, f = [-mt[6], -mt[7], -mt[8]];
         const m = new THREE.Mesh(this.rkGeo || (this.rkGeo = new THREE.CylinderGeometry(0.06, 0.06, 0.7, 8).rotateX(Math.PI / 2)), this.rkMat || (this.rkMat = new THREE.MeshStandardMaterial({ color: 0x2a2c2e, metalness: 0.6, roughness: 0.4 })));
         m.position.set(a[0], a[1], a[2]); g.scene.add(m);
-        this.rockets.push({ m, v: [v.v[0] + f[0] * 48, v.v[1] + f[1] * 48 + 3, v.v[2] + f[2] * 48], t: 3 }); this.hiss(0.9); this.boom(0.35);
+        const rise = g.derby ? 1.2 : 3;      // in the derby's pit it flies level: with the usual climb it went over a low car
+        this.rockets.push({ m, v: [v.v[0] + f[0] * 48, v.v[1] + f[1] * 48 + rise, v.v[2] + f[2] * 48], t: 3 }); this.hiss(0.9); this.boom(0.35);
         break;
       }
       case "grapple": {
