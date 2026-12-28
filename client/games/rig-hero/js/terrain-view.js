@@ -14,13 +14,14 @@ const L = (r, g, b) => [lin(r), lin(g), lin(b)];
 const TOWN = L(152, 148, 140);      // a town's pavements and squares (a circuit with `paved.street`): pale stone, not road black
 // Ground colours by landscape (sRGB bytes): dirt, rock, sand, mud, snow, grass, gravel, creek bed
 // How much of the far country is under trees, by the kind of country (what the trail's own trees would add up to from a distance).
-const TREE_COVER = { forest: 0.95, pine: 0.8, alpine: 0.75, sierra: 0.65, prairie: 0.3, desert: 0.14, slickrock: 0.1 };
+const TREE_COVER = { boreal: 0.92, forest: 0.95, pine: 0.8, alpine: 0.75, sierra: 0.65, prairie: 0.3, desert: 0.14, slickrock: 0.1 };
 export const PALETTES = {
   slickrock: { cls: [L(168, 116, 86), L(226, 176, 142), L(214, 152, 108), L(84, 56, 40), L(240, 242, 248), L(138, 132, 84), L(180, 140, 112), L(120, 92, 70), L(54, 55, 58)], far: L(196, 138, 104), cliff: L(190, 124, 92), veg: L(96, 104, 62), tint: 0.5, band: 1.0 },
   desert:    { cls: [L(150, 118, 88), L(150, 126, 110), L(206, 176, 132), L(82, 60, 44), L(240, 242, 248), L(140, 134, 84), L(166, 148, 124), L(118, 100, 80), L(54, 55, 58)], far: L(170, 140, 108), cliff: L(134, 108, 92), veg: L(104, 110, 66), tint: 0.55, band: 0.5 },
   alpine:    { cls: [L(112, 90, 68), L(136, 132, 128), L(180, 160, 128), L(66, 50, 38), L(242, 244, 250), L(104, 128, 66), L(140, 132, 122), L(104, 100, 92), L(54, 55, 58)], far: L(96, 112, 84), cliff: L(128, 124, 122), veg: L(52, 78, 48), tint: 0.5, band: 0.15 },
   sierra:    { cls: [L(128, 104, 80), L(176, 172, 164), L(200, 184, 150), L(72, 54, 40), L(242, 244, 250), L(112, 128, 70), L(160, 152, 138), L(120, 116, 106), L(54, 55, 58)], far: L(120, 124, 100), cliff: L(170, 166, 158), veg: L(58, 82, 50), tint: 0.5, band: 0.1 },
   forest:    { cls: [L(104, 80, 56), L(124, 118, 108), L(176, 152, 112), L(64, 46, 32), L(242, 244, 250), L(86, 122, 58), L(138, 126, 110), L(96, 88, 74), L(54, 55, 58)], far: L(66, 98, 60), cliff: L(118, 110, 100), veg: L(46, 82, 42), tint: 0.5, band: 0.2 },
+  boreal:    { cls: [L(98, 84, 60), L(132, 130, 124), L(186, 166, 128), L(66, 50, 36), L(242, 244, 250), L(96, 128, 62), L(172, 158, 138), L(98, 90, 76), L(54, 55, 58)], far: L(58, 88, 58), cliff: L(120, 118, 112), veg: L(42, 74, 42), tint: 0.5, band: 0.05 },      // pale granite gravel
   pine:      { cls: [L(128, 104, 74), L(132, 124, 112), L(214, 196, 152), L(70, 52, 36), L(242, 244, 250), L(104, 132, 66), L(160, 148, 126), L(110, 100, 82), L(54, 55, 58)], far: L(84, 110, 66), cliff: L(126, 116, 104), veg: L(58, 92, 48), tint: 0.5, band: 0.1 },
   prairie:   { cls: [L(120, 96, 66), L(140, 130, 116), L(196, 172, 128), L(68, 50, 34), L(242, 244, 250), L(128, 140, 70), L(156, 142, 120), L(104, 94, 78), L(54, 55, 58)], far: L(124, 136, 78), cliff: L(134, 122, 106), veg: L(76, 104, 50), tint: 0.55, band: 0.2 },
   // a city (js/city.js): open ground is concrete, lawns are kept green

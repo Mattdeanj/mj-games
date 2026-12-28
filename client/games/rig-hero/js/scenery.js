@@ -16,6 +16,7 @@ export const SKIES = {
   alpine: { zenith: "#2f6cb8", horizon: "#cfe0ee", sun: "#fff0d6", sunEl: 38, sunAz: 215, fog: 0.00012, amb: 1.05 },
   sierra: { zenith: "#3270bb", horizon: "#dbe6ee", sun: "#fff1d8", sunEl: 40, sunAz: 220, fog: 0.00011, amb: 1.05 },
   forest: { zenith: "#4a82bd", horizon: "#dfe6e2", sun: "#ffe8c4", sunEl: 34, sunAz: 225, fog: 0.00022, amb: 1.1 },
+  boreal: { zenith: "#3f7cc0", horizon: "#e3e8e6", sun: "#fff0d4", sunEl: 36, sunAz: 215, fog: 0.00018, amb: 1.12 },      // a Finnish summer day
   pine: { zenith: "#4a86c2", horizon: "#f0dcc0", sun: "#ffe2b8", sunEl: 30, sunAz: 240, fog: 0.0002, amb: 1.1 },
   prairie: { zenith: "#4382c4", horizon: "#e6e2cc", sun: "#ffe6bc", sunEl: 32, sunAz: 235, fog: 0.00016, amb: 1.1 }
 };
@@ -331,6 +332,8 @@ const HABIT = {
   oak:       [6.2, 0.27, 0.31, 2.65, 1.05, 0x554130, 0x56863d],
   street:    [8.1, 0.21, 0.40, 2.48, 1.04, 0x503b2d, 0x589441],
   aspen:     [7.3, 0.11, 0.43, 0.98, 0.69, 0xe2ded2, 0xe5b63b],
+  birch:     [8.2, 0.10, 0.36, 1.25, 0.74, 0xe6e4dd, 0x6f9740],      // in summer leaf
+  scots:     [10.5, 0.15, 0.55, 1.55, 0.84, 0x8f6a4c, 0x55804a],      // the tall slim pine of a Finnish wood
   pine:      [9.5, 0.26, 0.49, 2.05, 0.93, 0x995f37, 0x507d43],
   stonepine: [9.0, 0.27, 0.55, 3.05, 1.17, 0x765640, 0x577d3f],
   pinyon:    [3.8, 0.17, 0.29, 1.36, 0.65, 0x664935, 0x4f703f],
@@ -339,7 +342,7 @@ const HABIT = {
 function crown(seed, kind) {
   const [height, radius, fork, spread, scale, bark, green] = HABIT[kind];
   const R = rnd(seed*13+5), D = rnd(seed*97), { trunk, branch, spray, forkSilhouette, finish } = plant();
-  const aspen = kind === "aspen", pine = kind === "pine", flat = kind === "stonepine", twisted = kind === "juniper";
+  const aspen = kind === "aspen" || kind === "birch", pine = kind === "pine" || kind === "scots", flat = kind === "stonepine", twisted = kind === "juniper";
   const leader = aspen || pine, H = height*(0.91+R()*0.17), W = spread*(0.85+R()*0.27);
   const y = H*(fork+R()*0.04), lean = (R()-0.5)*W*0.38, top = [lean,H-scale*0.6,0];
   const joint = [twisted ? 0.18 : 0,y,0], count = leader ? 9+Math.floor(R()*2) : 7+Math.floor(R()*3);
@@ -520,6 +523,8 @@ const TREES = {
   snag,
   oak: s => crown(s, "oak"),
   aspen: s => crown(s, "aspen"),
+  birch: s => crown(s, "birch"),
+  scots: s => crown(s, "scots"),
   pine: s => crown(s, "pine"),
   stonepine: s => crown(s, "stonepine"),
   pinyon: s => crown(s, "pinyon"),
@@ -562,6 +567,7 @@ const MIX = {
   alpine: [["spruce", 0.45, 0.28, 1.45], ["fir", 0.3, 0.28, 1.35], ["aspen", 0.2, 0.2, 1.15], ["snag", 0.05, 0.22, 1.2]],
   sierra: [["fir", 0.34, 0.3, 1.45], ["pine", 0.3, 0.3, 1.25], ["spruce", 0.18, 0.3, 1.6], ["manzanita", 0.13, 0, 1.3], ["snag", 0.05, 0.25, 1.4]],
   forest: [["oak", 0.5, 0.28, 1.35], ["spruce", 0.14, 0.26, 1.3], ["aspen", 0.1, 0.2, 1.3], ["bush", 0.22, 0, 1.3], ["snag", 0.04, 0.22, 1.1]],
+  boreal: [["scots", 0.38, 0.2, 1.3], ["spruce", 0.32, 0.24, 1.35], ["birch", 0.22, 0.15, 1.3], ["bush", 0.07, 0, 1], ["snag", 0.01, 0.2, 1.1]],      // Scots pine, spruce and birch
   pine: [["pine", 0.55, 0.26, 1.05], ["palmetto", 0.3, 0, 1], ["oak", 0.15, 0.26, 1.1]],
   riviera: [["stonepine", 0.4, 0.28, 1], ["oak", 0.3, 0.28, 1.05], ["bush", 0.3, 0, 1.2]],      // a town by the Mediterranean (`paved.street`)
   prairie: [["oak", 0.3, 0.28, 1.15], ["bush", 0.4, 0, 1.2], ["sage", 0.3, 0, 1.2]],
@@ -571,7 +577,7 @@ const MIX = {
 const COVER = [[0.22, "tuft", "stone"], [0.1, "stone", "stone"], [0.1, "tuft", "tuft"], [0, "reed", "tuft"], [0.03, "tuft", "stone"], [0.8, "tuft", "tuft"], [0.3, "stone", "tuft"], [0, "stone", "reed"], [0, "stone", "stone"]];
 const DRY = { slickrock: 1, desert: 1 };
 // Under trees the floor is not bare: what stands on dirt, gravel and grass in wooded country (same shape as a row of COVER).
-const WOODS = { forest: { 0: [0.5, "fern", "clump", "log"], 5: [0.9, "clump", "tuft"], 6: [0.35, "stone", "clump"] }, pine: { 0: [0.4, "clump", "tuft", "log"], 5: [0.9, "clump", "tuft"] },
+const WOODS = { boreal: { 0: [0.55, "fern", "clump", "stone"], 5: [0.9, "clump", "tuft"], 6: [0.12, "stone", "tuft"] }, forest: { 0: [0.5, "fern", "clump", "log"], 5: [0.9, "clump", "tuft"], 6: [0.35, "stone", "clump"] }, pine: { 0: [0.4, "clump", "tuft", "log"], 5: [0.9, "clump", "tuft"] },
   alpine: { 0: [0.4, "clump", "fern", "log"], 5: [0.9, "clump", "tuft"], 6: [0.35, "stone", "clump"] }, sierra: { 0: [0.36, "clump", "fern", "log"], 5: [0.9, "clump", "tuft"], 6: [0.35, "stone", "clump"] },
   prairie: { 0: [0.35, "clump", "tuft"], 5: [0.95, "clump", "tuft"] } };
 const FLAT = { stone: 1, log: 1 };      // cover the wind does not move
@@ -941,7 +947,7 @@ export class Forest {
 // ---------------------------------------------------------------- rocks
 // The rocks of the rock gardens. Each one is the shape the physics drives over (world.rockAt), sheared to sit on the slope.
 // Stone you can read: grain, joints, bedding on the faces, dark streaks down the steep sides and whatever grows on top.
-const ROCK_TOP = { forest: [[0.1, 0.17, 0.05], 0.6], pine: [[0.12, 0.17, 0.06], 0.45], sierra: [[0.3, 0.33, 0.24], 0.4], alpine: [[0.32, 0.34, 0.27], 0.4], prairie: [[0.16, 0.2, 0.08], 0.35], desert: [[0.1, 0.07, 0.05], 0.25], slickrock: [[0.1, 0.06, 0.05], 0.22] };
+const ROCK_TOP = { boreal: [[0.13, 0.19, 0.07], 0.7], forest: [[0.1, 0.17, 0.05], 0.6], pine: [[0.12, 0.17, 0.06], 0.45], sierra: [[0.3, 0.33, 0.24], 0.4], alpine: [[0.32, 0.34, 0.27], 0.4], prairie: [[0.16, 0.2, 0.08], 0.35], desert: [[0.1, 0.07, 0.05], 0.25], slickrock: [[0.1, 0.06, 0.05], 0.22] };
 function stoneLook(m, tex, biome, band) {
   const top = ROCK_TOP[biome] || ROCK_TOP.forest;
   m.onBeforeCompile = sh => {
@@ -1276,7 +1282,7 @@ export class Rocks {
 
 // ---------------------------------------------------------------- water
 export function buildWater(scene, world, bump) {
-  const wooded = { forest: 1, pine: 1, alpine: 1, sierra: 1, prairie: 1 }[world.meta.biome], deep = new THREE.Color(world.meta.biome === "slickrock" || world.meta.biome === "desert" ? "#4a5a48" : "#1f3f44");
+  const wooded = { forest: 1, boreal: 1, pine: 1, alpine: 1, sierra: 1, prairie: 1 }[world.meta.biome], deep = new THREE.Color(world.meta.biome === "slickrock" || world.meta.biome === "desert" ? "#4a5a48" : "#1f3f44");
   const mat = new THREE.MeshPhysicalMaterial({ color: deep, transparent: true, opacity: 0.94, roughness: 0.06, metalness: 0.05, envMapIntensity: 1.25 });
   const time = { value: 0 };
   // Water you can read as water: clear and shallow over the bed at its edge, darker and closed over the deep middle; a

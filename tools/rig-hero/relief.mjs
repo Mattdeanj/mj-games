@@ -23,7 +23,7 @@ function png16(w, h, v) {
   const head = Buffer.alloc(13); head.writeUInt32BE(w, 0); head.writeUInt32BE(h, 4); head[8] = 16;
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", head), chunk("IDAT", zlib.deflateSync(Buffer.concat(rows), { level: 9 })), chunk("IEND", Buffer.alloc(0))]);
 }
-const BARE = { slickrock: ["#a8623c", "#c98a5a"], desert: ["#a98c62", "#cdb58a"], alpine: ["#66734e", "#938c80"], forest: ["#4f6a3c", "#7d7a58"], pine: ["#556b42", "#8a7d5a"], sierra: ["#6f7550", "#a39a86"], prairie: ["#7d8a4a", "#a59a63"] };
+const BARE = { boreal: ["#47653f", "#74785a"], slickrock: ["#a8623c", "#c98a5a"], desert: ["#a98c62", "#cdb58a"], alpine: ["#66734e", "#938c80"], forest: ["#4f6a3c", "#7d7a58"], pine: ["#556b42", "#8a7d5a"], sierra: ["#6f7550", "#a39a86"], prairie: ["#7d8a4a", "#a59a63"] };
 // The places along the way: a trail's obstacles, or the named parts of a road, a circuit or a city.
 function stops(meta) {
   if (meta.obstacles && meta.obstacles.length) return meta.obstacles.map(o => ({ name: o.name, s: (o.s0 + o.s1) / 2, rating: o.rating || 0, note: o.needs || o.note || "" }));

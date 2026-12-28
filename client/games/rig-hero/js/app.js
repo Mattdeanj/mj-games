@@ -13,6 +13,7 @@ import { Game } from "./game.js";
 import { warmRig } from "./rig-model.js";
 import { loadPaper } from "./paper-map.js";
 import { fmtTime } from "./hud.js";
+import { RALLY_CARS, fmtStage } from "./rally.js";
 import { Net, serverBase, wake, canHost } from "./net.js";
 import { roomSheet, serverLine } from "./friends.js";
 import { Voice } from "./voice.js";
@@ -50,7 +51,7 @@ class App {
     this.save = Object.assign({ rig: "jeep-wrangler-jl", gear: [], best: {}, last: null, log: {} }, s);      // no gear is picked for you
     if (!Array.isArray(this.save.gear)) this.save.gear = [];
     if (!this.save.gearMine) { if (this.save.gear.join() === DEFAULT_GEAR.join()) this.save.gear = []; this.save.gearMine = 1; }      // once: a save still holding the six cards the game used to hand out, untouched, starts empty too
-    this.settings = Object.assign({ units: "mi", quality: coarse ? "medium" : "high", sound: true, vibrate: true, touchSteer: "normal", brakeLine: true, brakeHelp: false, score: false, voice: false, kid: false, kidSteer: "sides", time: "trail", weather: "clear" }, s.settings || {});
+    this.settings = Object.assign({ units: "mi", quality: coarse ? "medium" : "high", sound: true, vibrate: true, touchSteer: "normal", brakeLine: true, brakeHelp: false, coDriver: "voice", score: false, voice: false, kid: false, kidSteer: "sides", time: "trail", weather: "clear" }, s.settings || {});
     if (!RIG[this.save.rig] || RIG[this.save.rig].off) this.save.rig = "jeep-wrangler-jl";
     if (this.save.convoy && (!RIG[this.save.convoy] || RIG[this.save.convoy].off)) this.save.convoy = "";
     if (!RIG[this.save.convoy]) this.save.convoy = "";
@@ -663,6 +664,7 @@ class App {
     opt("Touch steering", "touchSteer", [["calm", "Calm"], ["normal", "Normal"], ["quick", "Quick"]]);
     opt("Braking line", "brakeLine", [[true, "On"], [false, "Off"]]);      // paved roads only: the line on the road turns red where the rig is too fast for the bend
     opt("Brake help", "brakeHelp", [[false, "Off"], [true, "On"]]);      // paved roads only: it slows the rig for bends while the gas is held
+    opt("Co-driver", "coDriver", [["voice", "Voice"], ["notes", "Notes only"], ["off", "Off"]]);      // rally stages only: the pace notes, on screen and read out
     opt("Trail score", "score", [[false, "Off"], [true, "On"]]);
     { const note = el("p", "sub kid-note"); note.textContent = "Each named obstacle is scored out of 10 as you clear it, with a total at the end. Touching with anything but the tires costs points, and so do rollovers, retries, the winch, traction boards and a strap pull. Bonus points: lockers off or smaller tires where the obstacle calls for more, and nothing added to the rig. Gear it came with does not count as added, and tire pressure, terrain modes, 4L and the sway bar are always free to use."; rows.push(note); }
     opt("Sound", "sound", [[true, "On"], [false, "Off"]]);
@@ -685,7 +687,7 @@ class App {
     if (this.padUI.pads.connected) { const ph = el("div", "keys-help pad-help"); this.padUI.helpRows().forEach(([k, t]) => ph.append(el("kbd", null, k), el("span", null, t))); this._padHelp = ph; } else this._padHelp = null;
     this.openSheet(el("h2", null, "Paused"), el("p", "sub", g.world.meta.name + " · " + fmtTime(g.clock)),
       btn("Resume", "key-amber", () => g.togglePause()),
-      (() => { const r = el("div", "row"); r.append(btn("Last checkpoint", "", () => { g.togglePause(); g.reset(true); }), btn("Restart trail", "", () => { if (this.seat && g.raceSetup) return this.seat.again(); this.closeSheet(); this.drive(g.trailId); }), ...(this.seat ? [btn(this.seat.keys || this.seat.mate.keys ? "Swap controls" : "Swap controllers", "", () => this.seat.swap())] : []), btn(this.seat ? "End split screen" : "Quit to trails", "", () => this.leave())); return r; })(),
+      (() => { const r = el("div", "row"); r.append(btn("Last checkpoint", "", () => { g.togglePause(); g.reset(true); }), btn(g.rally ? "Restart stage" : "Restart trail", "", () => { if (this.seat && g.raceSetup) return this.seat.again(); this.closeSheet(); this.drive(g.trailId, g.rally && !this.net ? g.rig.id : undefined); }), ...(this.seat ? [btn(this.seat.keys || this.seat.mate.keys ? "Swap controls" : "Swap controllers", "", () => this.seat.swap())] : []), btn(this.seat ? "End split screen" : "Quit to trails", "", () => this.leave())); return r; })(),
       ...(g.net ? [this._nextRow()] : []),
       ...(g.net && !g.net.local ? [btn("Friends and room code", "", () => this.roomSheet({ menu: true })), ...this.voiceRows()] : []), ...this.settingsRows(k => { if (k === "units") g.hud.unit.textContent = this.settings.units === "km" ? "km/h" : "mph"; }), ...(this._padHelp ? [this._padHelp] : []), help);
   }
@@ -804,6 +806,7 @@ class App {
   finished(r) {
     if (r.jobs) return this.jobsDone(r);
     if (r.race) return this.raceDone(r);
+    if (r.rally) return this.rallyDone(r);
     const t = this.catalog.trails.find(x => x.id === r.trail), best = this.save.best[r.trail], l = this._log(r.trail);
     // a run with a skip in it is not a time: the obstacles driven clean still count
     const isBest = !r.skipped && (!best || !best.time || r.time < best.time);
@@ -823,11 +826,38 @@ class App {
       (() => { const row2 = el("div", "row"); row2.append(...(this.net ? [btn("Drive it again", "", () => { this.closeSheet(); this.drive(r.trail); }), btn(this.seat ? "End split screen" : "Leave the room", "", () => this.leave())] : [btn("Pick another trail", "key-amber", () => { this.closeSheet(); this.quit(); }), btn("Drive it again", "", () => { this.closeSheet(); this.drive(r.trail); }), btn("Logbook", "", () => { this.closeSheet(); this.quit(); this.logbook(); })])); return row2; })(), ...(this.net ? [this._nextRow(true)] : []));
   }
 
+  // A rally stage is over: the time to a tenth, each split against the best run, the longest jump, and the real winner's time.
+  rallyDone(r) {
+    const t = this.catalog.trails.find(x => x.id === r.trail), q = r.rally, old = q.old, l = this._log(r.trail), best = this.save.best[r.trail];
+    if (!r.skipped) { l.runs++; if (!(l.rigs[r.rig] <= r.time)) l.rigs[r.rig] = Math.round(r.time); if (!best || !best.time || r.time < best.time) this.save.best[r.trail] = { time: Math.round(r.time), rig: r.rig }; }
+    this.persist();
+    const dl = el("dl", "result"), row = (a, b, cls) => dl.append(el("dt", cls, a), el("dd", cls, b)), by = d => fmtStage(Math.abs(d)).replace(/^0:0?/, "") + (Math.abs(d) < 60 ? " s" : ""), km = r.length / 1000, metric = this.settings.units === "km";
+    row("Stage time", fmtStage(r.time) + (r.skipped ? " (not counted: " + (r.kid ? "Kid controls" : "you skipped ahead") + ")" : old ? q.best ? " · new best, by " + by(old.time - r.time) : " · best " + fmtStage(old.time) : " · first time on record"), "total");
+    (q.splits || []).forEach((s, k) => { const was = old && old.splits && old.splits[k]; row("Split " + (k + 1), fmtStage(s) + (was ? " (" + (s < was ? "\u2212" : "+") + Math.abs(s - was).toFixed(1) + ")" : "")); });
+    { const v = km / (r.time / 3600); row("Average speed", metric ? v.toFixed(1) + " km/h" : (v / 1.609).toFixed(1) + " mph"); }
+    if (q.jump) row("Longest jump", metric ? Math.round(q.jump) + " m" : Math.round(q.jump * 3.281) + " ft");
+    { const d = r.time - q.record.time; row("Real winner", fmtStage(q.record.time) + ", " + q.record.who + (r.skipped ? "" : d > 0 ? " · " + by(d) + " quicker than you" : " · you beat it by " + by(d))); }
+    row("Put back on the road", r.resets + (r.resets === 1 ? " time" : " times")); row("Car", this.rigName(r.rig));
+    const again = this.net ? undefined : r.rig, foot = el("div", "row");
+    foot.append(...(this.net ? [btn("Drive it again", "", () => { this.closeSheet(); this.drive(r.trail); }), btn(this.seat ? "End split screen" : "Leave the room", "", () => this.leave())] : [btn("Drive it again", "key-amber", () => { this.closeSheet(); this.drive(r.trail, again); }), btn("Pick another trail", "", () => { this.closeSheet(); this.quit(); }), btn("Logbook", "", () => { this.closeSheet(); this.quit(); this.logbook(); })]));
+    this.openSheet(el("p", "kicker", t.name), el("h2", null, "Stage complete"), dl, foot, ...(this.net ? [this._nextRow(true)] : []));
+  }
+
   // ---------------------------------------------------------------- running a trail
   // net: the online room to drive in. Left out, a room already open on this same trail is kept (restart, drive again).
   // together: the whole room has just moved here, so everyone starts in line by their seats.
+  // A rally stage offers its own cars first, as the arena is built round Grave Digger. The car is for this drive: your own
+  // rig stays yours, and any rig may run the stage. True if the question is up (the answer starts the drive).
+  _rallyAsk(id) {
+    const t = this.catalog.trails.find(x => x.id === id); if (!t || !t.rally || RALLY_CARS.includes(this.save.rig) || this.net) return false;
+    const go = rig => { this.closeSheet(); this.drive(id, rig); }, row = el("div", "rally-cars");
+    for (const r of RALLY_CARS.map(k => RIG[k]).filter(r => r && !r.off)) { const b = el("button", "rally-car"), im = el("img"); b.type = "button"; im.src = this.rigArt(r); im.alt = ""; b.append(im, el("b", null, r.name), el("span", null, r.trim)); b.onclick = () => go(r.id); row.append(b); }
+    const own = RIG[this.save.rig], foot = el("div", "row"); foot.append(btn("Drive my " + own.name, "", () => go(own.id)), btn("Back", "", () => this.closeSheet()));
+    this.openSheet(el("p", "kicker", t.name), el("h2", null, "Pick your rally car"), el("p", "sub", "Both are all-wheel drive Group B cars, made for gravel. Your own rig can run the stage too."), row, foot); return true;
+  }
   async drive(trailId, rigId, gear, net, together) {
     if (this.mode === "split" && !this.seat) return this.split.begin(trailId);      // each half drives it for itself
+    if (!rigId && !net && !this.seat && this._rallyAsk(trailId)) return;
     this._editOff();
     { const id = this.save.rig, was = Array.isArray(this.save.recent) ? this.save.recent : []; this.save.recent = [id, ...was.filter(x => x !== id)].slice(0, 4); }      // the lot shows the rigs driven last near the front
     if (this.game) { this.game.dispose(); this.game = null; }

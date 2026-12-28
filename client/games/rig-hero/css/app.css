@@ -745,6 +745,20 @@ body.pad #menu :focus, body.pad #sheet :focus { outline: 3px solid var(--amber);
 .racelamps i.on { background: #ff3a2a; box-shadow: 0 0 16px #ff3a2a; }
 .racelamps.go i.on { background: #2cff5a; box-shadow: 0 0 16px #2cff5a; }
 .racelamps b { font: 700 18px/1 var(--display); letter-spacing: .06em; min-width: 3.2ch; text-align: center; color: var(--bone); }
+.rallycount { padding: 6px 16px; } .rallycount b { font-size: 26px; min-width: 2.2ch; color: #ff8b76; } .rallycount.go b { color: #2cff5a; }
+/* a rally stage's pace notes (js/rally.js): the next bend large, the two after it small */
+.pacenotes { display: flex; align-items: stretch; gap: 4px; pointer-events: none; min-width: 0; }
+.pacenotes[hidden] { display: none; }
+.pn { display: grid; grid-template-columns: auto auto; align-items: center; justify-content: center; column-gap: 5px; padding: 3px 8px; border-radius: 8px; background: rgba(16, 14, 11, .8); border: 1px solid var(--line); color: var(--bone); min-width: 58px; }
+.pn svg { width: 22px; height: 22px; } .pn path { fill: none; stroke: var(--bone); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.pn b { font: 700 19px/1 var(--display); } .pn span { grid-column: 1 / -1; text-align: center; font: 600 11px/1.15 var(--display); letter-spacing: .02em; color: #d9cfbb; min-height: 1.15em; white-space: nowrap; }
+.pn.now { min-width: 104px; border-color: rgba(224, 163, 58, .7); } .pn.now svg { width: 32px; height: 32px; } .pn.now path { stroke: var(--amber); } .pn.now b { font-size: 28px; } .pn.now span { font-size: 12px; }
+@media (orientation: portrait) and (max-width: 699px) { .pacenotes .pn:nth-child(3) { display: none; } .pn.now { min-width: 96px; } }      /* the gauges have the rest of that line */
+.pn.slow b { color: #ff8b76; } .pn.slow.now path { stroke: #ff8b76; }
+.t-bar b.rv-split { position: absolute; top: 50%; width: 2px; height: 12px; margin: -6px 0 0 -1px; background: var(--bone); border-radius: 1px; }
+.rally-cars { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin: 12px 0; }
+.rally-car { display: grid; gap: 2px; padding: 8px; border-radius: 10px; border: 1px solid var(--amber); background: rgba(224, 163, 58, .12); color: var(--bone); text-align: left; cursor: pointer; font: inherit; }
+.rally-car img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; } .rally-car b { font: 700 16px/1.15 var(--display); } .rally-car span { font-size: 13px; color: #d9cfbb; }
 /* a race has been called: who is set, and the keys to answer (js/together.js). Among the messages while driving, on top of a menu that is open */
 .readycard { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; pointer-events: auto; text-align: left; max-width: 100%; }
 .readycard > b { font: 700 16px/1.15 var(--display); letter-spacing: .03em; color: var(--bone); }
