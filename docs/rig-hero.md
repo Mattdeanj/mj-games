@@ -4382,4 +4382,29 @@ line alone, with 2 rollovers. Nothing changed there.
   rig slides off Tip-Over and is then set down past it.
 - Checked: `tests/escalator.mjs` (new), `hot-tubs`, obstacles (8 of 8), all-trails (the test rig drives both), race, convoy, kid (whole trail),
   set-down (318), skip, trail-trees, online, town. Not checked: a real phone, or by hand.
-- Hell's Gate is still a made-up one on our line: the real one is on a spur 590 m away, off the close-up ground we have.
+- Hell's Gate has its own section, below.
+
+## The real Hell's Gate
+
+Asked for by the owner after the Escalator: "if you can build the real [Hell's Gate], that would be great". Ours was a made-up
+notch on the main line. The real one is 590 m north of it, on a spur to the overlook over the Colorado River.
+
+- **Where**: OpenStreetMap node 8623737727 ("Hell's Gate") and node 1556400347 ("Colorado River Overlook"), both ODbL. Nobody
+  has mapped the spur's line there. Where it leaves the trail and its length (2,976 ft one way, to the overlook) are from
+  trailforks.com/trails/hells-gate; what comes in what order (a long rutted drop, a sandy flat, a turn east, a steep narrow
+  V-notch) is from trailsoffroad.com's scout route 2124. The line itself (`tools/rig-hero/hells-gate.json`) was read by us off
+  the 1 m survey, which shows the spur's wheel tracks, a 17 m drop into a wash, its flat floor and, at the mapped spot, a
+  V-shaped notch that climbs 16 m to the east in 44 m of line, about 30 degrees near the top.
+- **Ground**: the bake had no close-up squares there. `add-ground.py` bakes only the missing 15 from the same sources, into a
+  pack of their own (`near-08`), and takes the 28 m fade to the coarse ground back out of the 6 old squares that used to be the
+  edge. It checks first that the old squares are the same survey (they are, to 5 mm).
+- **The line** (`hells-gate.mjs`): out along the spur, round through the Gate, back along the same spur; 1,678 m more, 12,435 m
+  in all. `meta.rounds` now also holds a stretch driven back the other way (second pair running backward), read by
+  `World.pass` and `World.stayOnPath`. A rig that drives on past the spur, or turns round on it, is picked up on the trail and the
+  Gate counts as gone round. Packs before the fork are wanted a second time after it (`ss`).
+- **Rating 5** by the test driver: locked on 35s 0 of 3, on 37s 3 of 3. The four shelves in it (0.5 to 0.7 m, shape "L") were
+  sized to reach that; guides mention shelves but give no heights.
+- Putting metres into the line moved three later obstacles a hair along it, and they sit on their limits: Devil's Hot Tub 3%
+  taller, Mickey's Hot Tub's wall 1.30 to 1.36 m, Rubble Trouble 1% lower, all to keep the rating they had.
+- **After a re-bake**: hot-tubs.mjs, escalator.mjs, add-ground.py, hells-gate.mjs, then the grades, `index.json`, `catalog.mjs`.
+- Check: `tests/hells-gate.mjs`. Not checked: a real phone, and the look against photos (none could be opened from here).

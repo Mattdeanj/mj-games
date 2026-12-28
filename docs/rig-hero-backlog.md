@@ -84,7 +84,7 @@ them. Rules for a run are in the scheduled task's prompt and in `docs/rig-hero.m
 - [x] Road cars get stuck on rough trails 25 to 45 times in four trails' driving (Supra, 911, DB5): expected of them, but Back to trail or the coach could say so sooner. Done 2026-12-27 (run 68), see "Hints that know when to stop" in `docs/rig-hero.md`.
 - [x] Rigs slid off the shelf road above The Steps, and stick shift rigs ran away down steep hills: done 2026-12-27 (run 70), see "Down the steepest trails with every rig" in `docs/rig-hero.md`.
 - [x] Off the gas in low range down a hill, full lock did not turn the rig (Black Bear Pass): done 2026-12-27 (run 71), see "Steering down a hill in low range" in `docs/rig-hero.md`.
-- [ ] Hell's Gate (t34) is a coin flip for a locked rig on 35s from most lines (15 of 28), so its rating of 3 is not solid. Resizing it is the owner's call.
+- [x] Hell's Gate (t34) is a coin flip for a locked rig on 35s from most lines (15 of 28), so its rating of 3 is not solid. Resizing it is the owner's call. (Gone: replaced by the real one, rated 5.)
 - [x] The Grave Digger ran off paved roads again and again: done 2026-12-27 (run 72), see "The Grave Digger on a paved road" in `docs/rig-hero.md`.
 - [x] The dune buggy with a careless driver on paved roads: looked at 2026-12-27 (run 73). It corners at 0.54 g on its paddle tires at any wheel angle, which is what they have on pavement, so it is left alone.
 - [x] Low cars pattered and ran wide after a dip or crest in a bend: done 2026-12-27 (run 74), see "A dip in a bend" in `docs/rig-hero.md`.
