@@ -87,7 +87,7 @@ export class Hud {
     // --- the rig's controls, always on screen above the steering pad
     this.dash = buildDash(game); left.append(this.dash.el);
     // a handle on the dashboard hides it; a small key brings it back. The choice is remembered.
-    const hide = $("button", "d-hide", "▾"); hide.type = "button"; const dk = game.gear.has("nitrous") ? "6" : "G"; hide.title = "Hide the rig controls (" + dk + ")"; hide.setAttribute("aria-label", "Hide the rig controls"); hide.onclick = () => this.showDash(false);
+    const hide = $("button", "d-hide", "▾"); hide.type = "button"; const dk = game.gear.has("nitrous") ? "7" : "G"; hide.title = "Hide the rig controls (" + dk + ")"; hide.setAttribute("aria-label", "Hide the rig controls"); hide.onclick = () => this.showDash(false);
     this.dash.el.append(hide);
     this.dashShow = key("Rig controls ▴", "Show the rig controls", dk); this.dashShow.classList.add("dash-show"); this.dashShow.onclick = () => this.showDash(true); left.append(this.dashShow);
     root.classList.toggle("dash-off", !!game.settings.hideDash);

@@ -4557,7 +4557,7 @@ Checks: `tests/keys.mjs` (new part), mechanics, thumb, gamepad, coach-ui, kid, f
 ## Keys that do what they say (`tests/key-map.mjs`; hourly run 86, 2026-12-27)
 
 G had two jobs in `Game._key`: nitrous, and hiding the rig controls, which was added later and won. So on a keyboard the nitrous card could only be
-fired with the mouse, though its button says G. Now G is nitrous on a rig that carries it, and 6 hides and shows the rig controls; without
+fired with the mouse, though its button says G. Now G is nitrous on a rig that carries it, and 7 hides and shows the rig controls; without
 nitrous G still does that too. The pause screen's list also names nitrous, night, shifting by hand and the rig controls, which it left out.
 
 The new check clicks every button on the driving screen that names a key and presses that key, and both must come to the same thing: 46 buttons on
