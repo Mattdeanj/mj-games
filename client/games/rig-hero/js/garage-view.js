@@ -10,8 +10,9 @@ import { Vehicle } from "./physics.js";
 import { buildRig, loadRig } from "./rig-model.js";
 import { engineOf } from "./rigs.js";
 import { inPieces, letDown, pictures, shaders } from "./ready.js";
-import { Workshop, ROOM, DOOR } from "./workshop.js";
+import { Workshop, ROOM, DOOR, YARD } from "./workshop.js";
 
+// (A rig with `yard: true` on its row is too big for the shop: it stands out on the work yard, Workshop.yard, in every part of the menu.)
 const FLOOR = {
   waters: [], boards: [], meta: {}, y: 0,
   height() { return this.y; }, normal(x, z, out) { out[0] = 0; out[1] = 1; out[2] = 0; return out; },
@@ -73,7 +74,7 @@ export class GarageView {
     this.shop = new Workshop({ lite: this.lite }); s.add(this.shop.group);
     this.cam = new THREE.PerspectiveCamera(36, 1, 0.15, 60);
     this.at = "lot"; this.spot = BAYS.lot; this.yaw = this.spot.yaw + 0.5; this.pitch = 0.3; this.reach = 9; this.look = new THREE.Vector3(0, 0.9, 0); this.turn = this.tilt = 0; this.zoom = 1;
-    this.h = this.arm = this.z = 0; this.idle = 0; this.token = 0; this.dirty = this.moved = true; this.fx = {}; this.size = { x: 1.1, y0: 0, y1: 1.9, z0: -2.3, z1: 2.3 }; this._v = new THREE.Vector3(); this._goal = new THREE.Vector3();
+    this.h = this.arm = this.z = 0; this.idle = 0; this.token = 0; this.lightK = 1; this.dirty = this.moved = true; this.fx = {}; this.size = { x: 1.1, y0: 0, y1: 1.9, z0: -2.3, z1: 2.3 }; this._v = new THREE.Vector3(); this._goal = new THREE.Vector3();
     // drag to walk round the rig, two fingers or the wheel to come closer
     const down = new Map(); let gap = 0; const spread = () => { const [a, b] = [...down.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
     c.style.touchAction = "none";
@@ -134,20 +135,22 @@ export class GarageView {
     this._drop(); this.veh = veh; this.sat = sat; this.hung = hung; this.model = model;
     this._pose(0, 0, 0); this.scene.add(model.root); this.canvas.hidden = false; this.canvas.dataset.rig = rig.id;
     const b = new THREE.Box3().setFromObject(model.root), w = sat.w, tw = Math.max(...w.map(q => Math.abs(q.x))) + (veh.tw || 0.28) / 2 + 0.05, half = rig.tracks?.legs ? Math.max(-b.min.x, b.max.x) + 0.05 : Math.max(rig.w / 2 + 0.1, tw);
-    this.size = { x: half, y0: 0, y1: rig.tracks?.legs ? b.max.y : Math.min(b.max.y, rig.roof + veh.clr - rig.clr + veh.r - rig.tire * 0.0127 + 0.5), z0: b.min.z, z1: b.max.z, r: veh.r, w: w.map(q => [q.x, q.z]) }; this.legs = rig.tracks?.legs ? veh.tracks : null; this.sink = this.legs ? Math.max(0, this.size.y1 - UNDER) : 0;
-    this.out = this.size.y1 > DOOR.h ? -FRONT - (rig.tracks?.legs ? UPRIGHT : 0) - b.max.z : -ROOM.z - b.max.z + 0.9;      // out front, its tail is still in the doorway; one too tall for that stands clear of the building
+    this.size = { x: half, y0: 0, y1: rig.tracks?.legs ? b.max.y : Math.min(b.max.y, rig.roof + veh.clr - rig.clr + veh.r - rig.tire * 0.0127 + 0.5), z0: b.min.z, z1: b.max.z, r: veh.r, w: w.map(q => [q.x, q.z]) }; this.big = !!rig.yard; if (this.big) { this.size.x = Math.max(-b.min.x, b.max.x) + 0.05; this.size.y1 = b.max.y; } this.shop.yard(this.big); this._reachLight(); this.legs = rig.tracks?.legs ? veh.tracks : null; this.sink = this.legs ? Math.max(0, this.size.y1 - UNDER) : 0;
+    this.out = this.big ? YARD.z - (b.min.z + b.max.z) / 2 : this.size.y1 > DOOR.h ? -FRONT - (rig.tracks?.legs ? UPRIGHT : 0) - b.max.z : -ROOM.z - b.max.z + 0.9;      // out front, its tail is still in the doorway; one too tall for that stands clear of the building
     const span = Math.min(...w.map(q => Math.abs(q.z))) - veh.r - 0.12; this.shop.fitRig({ halfW: half, nose: b.min.z, belly: veh.hBelly, frame: rig.w * 0.36, points: [-clamp(span, 0.3, 1.1), clamp(span, 0.3, 1.1)] });
     if (rig.alive) this.alive = new Alive(model, veh, rig);
     if (rig.wrecker) { this.wrecker = new Wrecker(model, veh, rig); this.wrecker.update(0, true); }
     // what is new on it, and how that is shown
     const e = engineOf(rig, gearIds), had = this.shop.key, eng = this.shop.engine(e), tyre = [veh.r.toFixed(3), veh.tread && veh.tread.id, gear.has("beadlock-wheels"), gear.has("portal-axels")].join(), now = performance.now() / 1000, quiet = still();
-    if (fresh || !had) { this.fx = {}; this.roll = null; this.z = this._home() + ((had || this.coming) && !quiet && this.at === "lot" ? ROLL_IN : 0); this.shop.back(!!rig.more); this._tone(); }      // the first rig is already there; the next is driven out of the shop
+    if (fresh || !had) { this.fx = {}; this.roll = null; this.z = this._home() + ((had || this.coming) && !quiet && this.at === "lot" ? ROLL_IN : 0); this.shop.back(!!rig.more && !this.big); this._tone(); }      // the first rig is already there; the next is driven out of the shop
     else if (quiet) this.fx = {};
     else { if (tyre !== this.tyre) this.fx.wheels = now; else if (!eng) this.fx.settle = now; if (eng) { this.fx.engine = now; this.fx.part = eng === "part"; } }
     this.tyre = tyre; this.moved = this.dirty = true;
   }
+  // The light has to throw the shadow of all of it.
+  _reachLight() { const s = this.size, r = this.big ? Math.max(5.4, Math.hypot(s.x, (s.z1 - s.z0) / 2, s.y1 / 2) + 0.6) : 5.4, c = this.sun.shadow.camera, k = this.lightK = r / 5.4; c.left = c.bottom = -r; c.right = c.top = r; c.far = 20 * k; c.updateProjectionMatrix(); this.cam.far = this.big ? 200 : 60; this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; this.sun.shadow.mapSize.setScalar((this.lite ? 512 : 1024) * (k > 1.2 && !this.lite ? 2 : 1)); this.sun.position.set(2.6 * k, 9 * k, 0); }
   // Where the rig belongs: out front while one is being picked, on the lift for everything else.
-  _home() { return this.at === "lot" ? this.out || 0 : 0; }
+  _home() { return this.at === "lot" || this.big ? this.out || 0 : 0; }
   _tone() { const n = this.shop.night; this.sun.color.set(n ? "#cfd6ff" : "#fff0d8"); this.sun.intensity = n ? 1.7 : 2.3; }
   // The rig as it stands: h up on the lift, dy pushed down on its springs, z back from its place in the bay. A wheel stays
   // on the floor until its spring is fully out, and only then leaves it with the rig, as on a real lift.
@@ -181,8 +184,8 @@ export class GarageView {
   }
   // The part of the bay to have in the picture: its middle, and how far it reaches from there. h: how high the rig is.
   _focus(h) {
-    const s = this.size, r = s.r || 0.4, g = this._goal, box = (x0, x1, y0, y1, z0, z1, z = this.z) => { g.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2 + z); return [(x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2]; }, at = this.at.replace(/^gear /, ""), w = s.w || [[-0.8, -1.4], [0.8, -1.4], [-0.8, 1.4], [0.8, 1.4]], top = s.y1 - (this.sink || 0) + h, tall = this.legs ? 9 : 0;
-    if (this.legs && /^(tires|wheel|lift|susp|under|axle)$/.test(at)) return box(-s.x, s.x, 0, top, s.z0, s.z1);      // no wheels to look at: all of it
+    const s = this.size, r = s.r || 0.4, g = this._goal, box = (x0, x1, y0, y1, z0, z1, z = this.z) => { g.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2 + z); return [(x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2]; }, at = this.at.replace(/^gear /, ""), w = s.w || [[-0.8, -1.4], [0.8, -1.4], [-0.8, 1.4], [0.8, 1.4]], top = s.y1 - (this.sink || 0) + h, tall = this.legs || this.big ? 9 : 0;
+    if (this.big && at !== "front" && at !== "back" && at !== "lot" || this.legs && /^(tires|wheel|lift|susp|under|axle)$/.test(at)) return box(-s.x, s.x, 0, top, s.z0, s.z1);      // no wheels to look at: all of it
     switch (at) {
       case "tires": case "wheel": return box(s.x - 0.5, s.x, Math.max(0, h - 0.15), h + r * 2 + 0.35, w[1][1] - r * 1.5, w[1][1] + r * 2.4);
       case "lift": return box(-s.x * 0.2, s.x, 0, r * 2 + 0.5, w[1][1] - r * 1.4, w[1][1] + r * 2);
@@ -215,7 +218,7 @@ export class GarageView {
       const q = this.roll; q.u = quiet ? 1 : Math.min(1, q.u + dt / q.T); this.z = q.u === 1 ? home : q.a + (home - q.a) * (1 - (1 - q.u) * (1 - q.u)); if (q.u === 1) { this.roll = null; if (!quiet) this.fx.settle = t; } this.moved = true;
     }
     // the lift: its arms swing under the frame before it takes the weight, and out again after it has put it down
-    const s = this.size, want = this.model && !this.legs && Math.abs(this.z) < 1e-3 ? clamp(Math.min(this.spot.up, ROOM.h - 1.05 - s.y1), 0, 2) : 0, go = quiet ? 99 : dt * (this.at === "lot" ? HURRY : 1);
+    const s = this.size, want = this.model && !this.legs && !this.big && Math.abs(this.z) < 1e-3 ? clamp(Math.min(this.spot.up, ROOM.h - 1.05 - s.y1), 0, 2) : 0, go = quiet ? 99 : dt * (this.at === "lot" ? HURRY : 1);
     if (want > 0.02 && this.arm < 1) { this.arm = Math.min(1, this.arm + go * SWING); this.moved = true; }
     else if (Math.abs(this.h - want) > 1e-4) { const slow = quiet ? 1 : clamp(Math.min(Math.abs(want - this.h) * 5, 1), 0.12, 1); this.h += clamp(want - this.h, -go * RISE * slow, go * RISE * slow); this.moved = true; }
     else if (want <= 0.02 && this.arm > 0) { this.arm = Math.max(0, this.arm - go * SWING); this.moved = true; }
@@ -245,11 +248,11 @@ export class GarageView {
     if (this.sway && d < 0.05 && !this.moved && now - (this.drawn || 0) < 30) return;      // the drift is slow: thirty pictures a second do
     this.drawn = now; this.dirty = false; this.set = true; this.yaw += (yaw - this.yaw) * ease; this.pitch += (pitch - this.pitch) * ease; this.reach += (reach - this.reach) * ease; this.look.lerp(this._goal, ease);
     const c = this.cam, p = this.pitch, R = this.reach; c.position.set(this.look.x + Math.sin(this.yaw) * Math.cos(p) * R, Math.max(0.2, this.look.y + Math.sin(p) * R), this.look.z + Math.cos(this.yaw) * Math.cos(p) * R); c.lookAt(this.look);
-    c.aspect = win[2] / win[3]; c.setViewOffset(win[2], win[3], -win[0], -win[1], w, h); this.shop.look(c, this.at === "lot" || this.z < -4);
+    c.aspect = win[2] / win[3]; c.setViewOffset(win[2], win[3], -win[0], -win[1], w, h); this.shop.look(c, this.at === "lot" || this.big || this.z < -4);
     if (this.work) { const on = this.at !== "rig" && this.at !== "lot"; this.work.intensity = on ? 7 : 0; if (on) this.work.position.copy(this.look).lerp(c.position, 0.42).setY(Math.max(0.35, this.look.y + (p < 0 ? -0.55 : 0.7))); }
     this.alive?.update(dt, c, quiet);
     // the light goes with the rig, so its shadow is sharp wherever it stands
-    this.sun.target.position.z = this.z; this.sun.position.z = this.z - 3.4;
+    { const mid = this.big ? this.z + (this.size.z0 + this.size.z1) / 2 : this.z; this.sun.target.position.z = mid; this.sun.position.z = mid - 3.4 * this.lightK; }
     if (come) { if (come.seen) { come.seen(); come.seen = null; } come.t += Math.min(dt, 0.05); this.dirty = true; if (come.t > 0.5) this.coming = null; }
     this.renderer.render(this.scene, c); if (this.gone && this.model) this._letGo();
   }
