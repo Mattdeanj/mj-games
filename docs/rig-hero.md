@@ -4328,7 +4328,7 @@ line alone, with 2 rollovers. Nothing changed there.
 Three things from one set of contact notes. The physics writes on each body point and axle housing how hard, how fast and how far
 it touched (`rubF`, `rubV`, `rubS`, `rubD`), plus `veh.bumped`, and never reads them back, so no obstacle grade can move. `Rubs` in
 `js/rub.js` reads and clears them once a tick and feeds the sound, the marks and the score.
-- **Sounds (`js/metal-sound.js`), always on.** Real recordings in `sounds/` (credits and licences in `sounds/CREDITS.md`, and in the credits under Settings).
+- **Sounds (`js/metal-sound.js`), always on.** Real recordings in `sounds/` (credits and licences in `sounds/CREDITS.md`, and in the credits at the foot of the help page, `app.how()`).
   The owner picked them from numbered takes: scrape 2 and 3, skid plate 1 and 3, hit 2 and 3. Each touch gets one of the pair and the next touch the other; hits go by how
   hard the blow is. Speed and force drive pitch, level and brightness. They go straight to the master volume beside the engine, never through it.
   He turned down two things: the first version, synthesized ("more like someone sucking out of a straw": a steady hum, nothing above 2.5 kHz, none of the cracks real scrapes have), and
