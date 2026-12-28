@@ -202,6 +202,11 @@ inside the kerb. A rig parked on a Boston pavement therefore stood 9 to 17 cm de
   - Grass reaches 46 m, worked out 26 rows a frame. On roads coloured by the satellite picture it grows wherever that picture is green, in its colour.
   - Trunks are thickened to the old ones' girth, since that is what a rig comes up against (`stout`).
   - Cost over ten frames (`node tests/high.mjs t9`): 606 calls and 7.1 M triangles against Medium's 458 and 3.35 M; the frame that draws all three shadow pictures has 13 M. **Not yet run on a real graphics chip.**
+- **High, step 4: rigs up close** (`js/shine.js`; Medium and Low have none of it).
+  - `Surround` draws the land round the rig into a 256-pixel cube, one side a frame, without the rig, its dust, the grass and the driving line. Every rig in the game mirrors that one cube, so another rig shows the land round yours. It replaces the studio probe in `rig-model.js` and the Jeep's own cube in `wrangler.js`.
+  - `shine(material)` is put on from `Grime._patch`, once a material. Paint: metal flake under clear lacquer, reflections 1.9 times what lacquer really gives (a look choice). Glass: more mirror the flatter you look along it. The sun's glint is held down so a flat roof no longer burns out white.
+  - `rhUnder` shades the ground and paved roads under your own rig, darkest at the tires. Other rigs do not have it.
+  - Cost over ten frames: t9 723 calls and 7.6 M triangles (step 3: 606 and 7.1 M), k6 974 and 5.7 M. `?reflect=0` turns the cube and the finish off. **Not yet run on a real graphics chip.**
 - Checks: `node tests/quality.mjs`, `node tests/high.mjs <trail>`. Against the version before, the new Medium has the old High's exact draw calls and triangles on t34, t9 and k1, and Low its own on t34.
 
 ## Keeping it smooth (owner, 2026-12-24: "make sure this isn't laggy ... like a production game")

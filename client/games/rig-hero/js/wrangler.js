@@ -379,7 +379,7 @@ export function detailedRig(id, root, shell, wheels, shocks, axles, steel, veh, 
       const center = body.position,
         d = camera.position.distanceTo(center);
       levels.choose(d, quality);
-      if (quality === "low" || d > 14) {
+      if (quality !== "medium" || d > 14) {      // (High draws one picture of the land for every rig: js/shine.js)
         reflection.value = 0;
         return;
       }

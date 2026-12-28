@@ -3,6 +3,7 @@
 // soil, hide what is behind them and throw small shadows. The traced surface lies at and below the drawn ground, never
 // above it, so the tyres still stand on what the physics drives on.
 import * as THREE from "../vendor/three.module.min.js";
+import { UNDER_GLSL, underUniforms } from "./shine.js";
 
 const HIGH_GROUND = ["rock", "slickrock", "dirt", "gravel", "grass", "sand", "mud", "snow", "sandstone cliff", "granite cliff"];
 export const HIGH_LAYERS = HIGH_GROUND.length;
@@ -139,9 +140,9 @@ export function roadLook(material) {
   material.addEventListener("dispose", () => { for (const t of pics) t.dispose(); });
   const on = { value: 0 }, wait = setInterval(() => { if (pics.every(t => t.image && t.image.complete)) { on.value = 1; clearInterval(wait); } }, 200); setTimeout(() => clearInterval(wait), 60000);
   material.onBeforeCompile = (sh, r) => { if (prev) prev.call(material, sh, r);
-    sh.uniforms.uRoad = { value: pics[0] }; sh.uniforms.uRoadN = { value: pics[1] }; sh.uniforms.uWear = { value: pics[2] }; sh.uniforms.uRoadOn = on;
+    sh.uniforms.uRoad = { value: pics[0] }; sh.uniforms.uRoadN = { value: pics[1] }; sh.uniforms.uWear = { value: pics[2] }; sh.uniforms.uRoadOn = on; underUniforms(sh.uniforms);
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vRoadW;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvRoadW = (modelMatrix * vec4(transformed, 1.0)).xyz;");
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uRoad, uRoadN, uWear; uniform float uRoadOn; varying vec3 vRoadW; float rhPaint = 0.0, rhWear = 1.0;")
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uRoad, uRoadN, uWear; uniform float uRoadOn; varying vec3 vRoadW; float rhPaint = 0.0, rhWear = 1.0;" + UNDER_GLSL)
       .replace("#include <map_fragment>", `#include <map_fragment>
       if (uRoadOn > 0.5) {
         vec2 q = vRoadW.xz; rhPaint = smoothstep(0.25, 0.6, max(diffuseColor.r, diffuseColor.g));
@@ -152,7 +153,8 @@ export function roadLook(material) {
       }`)
       .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nif (uRoadOn > 0.5) roughnessFactor = clamp(roughnessFactor + (rhWear - 1.0) * 0.5 - 0.06, 0.35, 1.0);")
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
-      if (uRoadOn > 0.5) { vec2 n = (texture2D(uRoadN, vRoadW.xz * 0.62).rg - 0.5) * 1.5 * (1.0 - 0.6 * rhPaint); normal = normalize(normal + (viewMatrix * vec4(n.x, 0.0, -n.y, 0.0)).xyz); }`);
+      if (uRoadOn > 0.5) { vec2 n = (texture2D(uRoadN, vRoadW.xz * 0.62).rg - 0.5) * 1.5 * (1.0 - 0.6 * rhPaint); normal = normalize(normal + (viewMatrix * vec4(n.x, 0.0, -n.y, 0.0)).xyz); }`)
+      .replace("#include <aomap_fragment>", "#include <aomap_fragment>\n{ float u = 1.0 - rhUnder(vRoadW); reflectedLight.indirectDiffuse *= u; reflectedLight.indirectSpecular *= u; reflectedLight.directDiffuse *= u; }");
   };
   material.needsUpdate = true;
 }

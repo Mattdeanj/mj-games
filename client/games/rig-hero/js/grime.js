@@ -2,6 +2,7 @@
 // It is painted on by the rig's own materials, low on the body first, so it works on any rig model without changing it.
 import * as THREE from "../vendor/three.module.min.js";
 import { SURFACES, MUD } from "./surfaces.js";
+import { SHINE, shine } from "./shine.js";
 
 const NOISE = "float grH(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }\nfloat grN(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(grH(i), grH(i + vec3(1,0,0)), f.x), mix(grH(i + vec3(0,1,0)), grH(i + vec3(1,1,0)), f.x), f.y), mix(mix(grH(i + vec3(0,0,1)), grH(i + vec3(1,0,1)), f.x), mix(grH(i + vec3(0,1,1)), grH(i + vec3(1,1,1)), f.x), f.y), f.z); }";
 
@@ -12,7 +13,7 @@ export class Grime {
   }
   _patch(m) {
     if (this.seen.has(m) || !m.color || m.isMeshBasicMaterial || m.isShaderMaterial || m.isPointsMaterial || m.isLineBasicMaterial || m.isSpriteMaterial) return;
-    this.seen.add(m);
+    this.seen.add(m); if (SHINE.on) shine(m);      // High graphics
     const prev = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m), u = this.u, glass = m.transparent ? 0.45 : 1;
     m.onBeforeCompile = (sh, r) => {
       prev.call(m, sh, r);

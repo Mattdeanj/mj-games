@@ -1,5 +1,5 @@
 // node tests/high.mjs [trail] — High graphics: the sun's three shadow pictures and the shade pass draw with no shader error,
-// far trees throw shadows, the ground wears its own sharper photos with loose stones on it, the scanned plants grow, and Medium still has one sun picture and none of it. (?high=1 opens High until js/quality.js does.)
+// far trees throw shadows, the ground wears its own sharper photos with loose stones on it, the scanned plants grow, the rig mirrors the land, and Medium still has one sun picture and none of it. (?high=1 opens High until js/quality.js does.)
 import { serve } from "./serve.mjs";
 const pw = await import(process.env.PLAYWRIGHT_MODULE || "playwright").catch(() => import("/opt/node22/lib/node_modules/playwright/index.mjs"));
 const { chromium } = pw.default || pw, id = process.argv[2] || "t34";
@@ -30,7 +30,11 @@ const look = async (quality, q) => {
     I.autoReset = false; I.reset(); for (let i = 0; i < 10; i++) { g.tick(1 / 60); g.render(); } const calls = I.render.calls / 10, tris = I.render.triangles / 10; I.autoReset = true;
     let suns = 0, far = 0; g.scene.traverse(o => { if (o.isDirectionalLight && o.castShadow) suns++; if (o.isInstancedMesh && (o.userData.kind === 1 || o.userData.kind === 3) && o.castShadow) far++; });
     g.night.set(true); g.render(); g.render(); g.night.set(false); g.render();
-    return { q: g.settings.quality, suns, far, shade: !!(g.post && g.post.shade), sharp: g.view.highOn.value, layers: g.view.photo.value.image.depth, stones: stones(g), grown, calls: Math.round(calls), tris: Math.round(tris) };
+    // rigs mirror the land round them, drawn again a side at a time without the rig in it, and shade the ground beneath
+    const shine = g => { if (!g.surround) return null; const S = g.surround; let paint = 0, plain = 0, probe = 0; g.model.root.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (m.isMeshStandardMaterial) { if (m._shine) paint++; else plain++; if (m.envMap) probe++; } });
+      const px = new Uint16Array(64 * 64 * 4), sides = [0, 1, 2, 3, 4, 5].map(f => { R.readRenderTargetPixels(S.rt, 96, 96, 64, 64, px, f); let n = 0; for (let i = 0; i < px.length; i += 4) if (px[i] || px[i + 1] || px[i + 2]) n++; return n / 4096; });
+      return { paint, plain, probe, dark: Math.min(...sides), hid: !g.model.root.visible || g.grass.kinds.some(k => !k.im.visible) }; };
+    return { shine: shine(g), q: g.settings.quality, suns, far, shade: !!(g.post && g.post.shade), sharp: g.view.highOn.value, layers: g.view.photo.value.image.depth, stones: stones(g), grown, calls: Math.round(calls), tris: Math.round(tris) };
   }); await c.close(); return { ...r, errs, big };
 };
 try {
@@ -39,8 +43,9 @@ try {
   check(h.sharp === 1 && h.layers === 10, "High: the ground wears its sharper photos", h.layers + " kinds");
   if (h.stones) check(h.stones.n > 20 && h.stones.off < 0.05 && h.stones.same, "High: loose stones lie on the ground and stay where they are", JSON.stringify(h.stones));
   check(h.grown && h.grown.same && !h.grown.nan && !h.grown.bad && h.grown.kinds > 0, "High: the scanned plants stand where the old ones did", JSON.stringify(h.grown));
+  check(h.shine && h.shine.paint > 5 && !h.shine.plain && !h.shine.probe && h.shine.dark > 0.9 && !h.shine.hid, "High: the rig mirrors the land around it on all six sides", JSON.stringify(h.shine));
   check(!h.errs.length, "High: no errors, by day or by night", h.errs[0] || "");
-  check(m.q === "medium" && m.suns === 1 && !m.shade && !m.far && !m.stones && !m.grown && !m.big.length, "Medium: as it was", [m.suns, m.far].join()); check(!m.errs.length, "Medium: no errors", m.errs[0] || "");
+  check(m.q === "medium" && m.suns === 1 && !m.shade && !m.far && !m.stones && !m.shine && !m.grown && !m.big.length, "Medium: as it was", [m.suns, m.far].join()); check(!m.errs.length, "Medium: no errors", m.errs[0] || "");
   console.log("  a frame: High " + h.calls + " calls, " + (h.tris / 1e6).toFixed(2) + " M triangles; Medium " + m.calls + ", " + (m.tris / 1e6).toFixed(2) + " M");
 } catch (e) { check(false, "crashed: " + (e.stack || e)); }
 await b.close(); s.close(); console.log(bad ? bad + " check(s) failed." : "High graphics check passed."); process.exit(bad ? 1 : 0);
