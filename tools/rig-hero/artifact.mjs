@@ -59,6 +59,10 @@ const html = fs.readFileSync(path.join(SRC, "index.html"), "utf8").replace('<scr
 fs.writeFileSync(path.join(OUT, "index.html"), html);
 if (HIGH) fs.writeFileSync(path.join(OUT, "index.html"), html.replace(/<title>[^<]*<\/title>/, "<title>Rig Hero High graphics test</title>"));
 const files = [];
+{      // the opening's picture goes in the page itself: the copy has no room for one more file
+  const page = path.join(OUT, "index.html"), was = fs.readFileSync(page, "utf8"), now = was.replace('"art/opening.webp"', '"data:image/webp;base64,' + fs.readFileSync(path.join(SRC, "art/opening.webp")).toString("base64") + '"');
+  if (now === was) throw new Error("index.html no longer asks for art/opening.webp"); fs.writeFileSync(page, now);
+}
 (function walk(d) { for (const f of fs.readdirSync(d).sort()) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) walk(p); else files.push({ as: path.relative(OUT, p).split(path.sep).join("/"), path: p, size: fs.statSync(p).size }); } })(OUT);
 // index.html and the code go first, so the first publish is already a working page
 files.sort((a, b) => (a.as.startsWith("data/t") ? 1 : 0) - (b.as.startsWith("data/t") ? 1 : 0));

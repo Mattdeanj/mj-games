@@ -346,6 +346,18 @@ up to a million triangles mid-trail; trail data is never let go of, so a 45 km t
   1.8 s), the home screen usable the first time after 1.1 s (was 1.6 to 1.8 s) and shown at 0.23 s on later openings.
 - Check: `node client/games/rig-hero/tests/open.mjs`. Not measured on a real phone.
 
+### The opening (`index.html`, `css/camp.css`; owner, 2026-12-28: "all the buttons are loaded, but not the actual rendering ... opening sequence ... look really cool for a couple seconds while you load the main menu")
+- A Wrangler nose on in the dark: headlights, light bar, the name, then it comes at you and its glare opens on the camp, the name
+  flying to its place on the home screen. It is there before any script and lasts 2.7 s, longer only while the camp is being built.
+- **It leaves when the camp is there** (`RH_OPENING.ready`, called in `js/home.js`; Low shows its camp live until the still is made), or after 12 s without
+  one. A tap, a key or a controller button ends it once there is a home screen, and presses nothing behind it (the menu is `inert`).
+- **Only opacity and transform move**, so the browser can go on drawing it while the page builds the camp. Keep it so.
+- Not for a link to a room or a trail, nor a split screen's halves. The checks (`?hook=1`) go without it unless they add `&opening=1`.
+- Reduced motion: the lit picture and a fade. It is silent, because a browser plays nothing before the first touch.
+- The picture is `art/opening.webp` (98 KB: dark, headlights, everything), made by `node tools/rig-hero/opening-shot.mjs` from the
+  game's own model. In the phone copy it goes inside `index.html`, which has no room for one more file.
+- Check: `node client/games/rig-hero/tests/opening.mjs`. Not seen on a real phone.
+
 ### Low graphics is the bare minimum (owner, 2026-12-26)
 The owner's iPad lagged on every setting, Low included: "if we change the graphics to low, I'm okay with you giving
 it the old rendering of trees ... baseline, bare minimum renderings ... Even potentially older renderings of the rigs
