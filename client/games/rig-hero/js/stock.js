@@ -92,6 +92,8 @@ STOCK["hitch"] = { ranges: PT, has: "Part-time four-wheel drive with a two-speed
   src: "estimated vintage tow truck specification", unsure: "all of it is a judgement of what such a truck had" };
 STOCK["cherry-bomb"] = { ranges: RWD, lsd: true, has: "Front engine, rear-wheel drive with a locking rear differential, as a stock car has. No driver aids.",
   src: "this game's own car (see rigs.js)", unsure: "everything: the car is invented; a typical stock car's layout is used" };
+STOCK["m1-abrams"] = { ranges: AWD, has: "Two tracks, both always driven, and steering that runs one faster than the other. Nothing to lock and no tires.",
+  src: "afvdatabase.com, M1 Abrams: Allison X1100-3B, torsion bars, seven road wheels a side, turns on the spot" };
 // The Batpod drives its one rear tyre.
 STOCK.batpod = { ranges: RWD, has: "One driven rear tyre.", src: "none", unsure: "everything" };
 
@@ -100,7 +102,10 @@ export const FULL_KIT = Object.freeze({ stock: false, ranges: PT, fl: true, rl: 
 const hasId = (gearIds, id) => !!gearIds && (gearIds.has ? gearIds.has(id) : gearIds.indexOf(id) >= 0);
 // What a build can do: the full kit, or with "stock" among its gear ids only what the rig really has. A rig that is
 // not in the table yet keeps the full kit, so a new rig never breaks.
+// A tank has none of it: no transfer case, no axles to lock, no sway bar and no tires to let down. Both tracks always drive.
+const TRACK_KIT = Object.freeze({ stock: true, tracks: true, ranges: AWD, fl: false, rl: false, sway: false, turn: false, crawl: false, modes: false, tcs: false, lsd: false, tv: false, swayAuto: false, rlAuto: false, crawlHigh: false });
 export function kitOf(rig, gearIds) {
+  if (rig && rig.tracks) return TRACK_KIT;
   const s = hasId(gearIds, "stock") && rig && STOCK[rig.id];
   if (!s) return FULL_KIT;
   // The Air Lockers card is a fitted mod: it gives a stock rig lockers it never had (the owner, 2026-12-24: "if you add

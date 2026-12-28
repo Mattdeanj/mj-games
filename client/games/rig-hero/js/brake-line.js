@@ -1,5 +1,5 @@
 // The braking line on a paved road: how fast this rig, on these tyres, in this weather, can be going at each place ahead and still be slow enough
-// for every bend after it. scenery.js (Markers) paints the line down the road with it: green where the rig's speed is fine, amber where it is only
+// for every bend after it. guide-line.js draws the line down the road with it: green where the rig's speed is fine, amber where it is only
 // just, red and wider where it has to brake. No three.js in here, so tests/brake-line.mjs can drive by it in Node.
 const G = 9.81, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 export const POINTS = 72;                // places along the line

@@ -45,8 +45,9 @@ const run = async (q, swapTo = "", w = 393, h = 852) => {
     };
     const mean = a => a.reduce((x,y) => x+y,0) / a.length;
     const dayPixels = sample("day");
-    const out = { startsDay: !g.night.on, day: look() }, key = [...document.querySelectorAll(".key")].find(k => k.textContent.startsWith("Night"));
-    out.key = !!key; out.lensDay = lens(); key.click(); g.render(); out.on = g.night.on; out.label = key.firstChild.textContent; out.night = look(); out.lamps = lamps(); out.lensNight = lens();
+    const out = { startsDay: !g.night.on, day: look() }, row = n => document.querySelector('#sheet [data-set="night"]')?.querySelectorAll("button")[n],
+      flip = n => { g.togglePause(); const b = row(n); if (b) b.click(); const lit = !!b && b.getAttribute("aria-pressed") === "true"; g.togglePause(); return lit; };      // Night, Off and On, in the pause menu
+    out.lensDay = lens(); out.lit = flip(1); g.render(); out.on = g.night.on; out.night = look(); out.lamps = lamps(); out.lensNight = lens();
     const head = g.night.lights.head, pos = head.position.clone(), aim = head.target.position.clone();
     out.print = [mean(dayPixels), mean(sample("away")), mean(sample("beam"))];
     head.position.copy(pos); head.target.position.copy(aim); head.target.updateMatrixWorld();
@@ -55,7 +56,7 @@ const run = async (q, swapTo = "", w = 393, h = 852) => {
       const a = window.__rh; a.swap(); a.save.gear = [swapTo]; await a.swapDone(); const n = a.game; n.running = false; n.render();
       const K = n.night.lights || {}; out.swapped = n !== g && n.night.on; out.swapLamps = Object.keys(K).filter(k => K[k] && K[k].visible).sort().join(); return out;
     }
-    key.click(); g.render(); out.off = !g.night.on; out.back = look(); out.lampsDay = lamps();
+    flip(0); g.render(); out.off = !g.night.on; out.back = look(); out.lampsDay = lamps();
     out.restored = sample("day").every((v,i) => v === dayPixels[i]);
     target.dispose();
     return out;
@@ -68,7 +69,7 @@ try {
     const [day, dark, beam] = r.print;
     assert.ok(dark < day * .55 && beam > dark * 1.5, n + " sign brightness " + r.print);
     assert.ok(r.restored, n + ": exact day sign pixels restored");
-    assert.ok(r.startsDay && r.key && r.on && r.off, n + ": day first, night by the key, day by the key"); assert.equal(r.label, "Day");
+    assert.ok(r.startsDay && r.lit && r.on && r.off, n + ": day first, night by the menu, day by the menu");
     assert.notEqual(r.night, r.day, n + ": night looks different"); assert.equal(r.back, r.day, n + ": day comes back exactly"); assert.equal(r.lampsDay, "", n + ": no lamps by day");
   }
   assert.equal(kit.lamps, "bar,ditch,head,rock"); assert.equal(play.lamps, "bar,ditch,head,rock"); assert.equal(bare.lamps, "head");

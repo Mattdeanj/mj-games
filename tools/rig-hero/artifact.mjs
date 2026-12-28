@@ -3,17 +3,25 @@
 // publish-N.json: the file lists to publish, each under the per-call limits (250 files, 56 MB).
 import fs from "node:fs";
 import path from "node:path";
+import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { pack } from "./pack.mjs";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const SRC = path.join(ROOT, "client/games/rig-hero"), ART = path.join(ROOT, "client/games/mud-steel-glory/assets");
 const OUT = path.resolve(process.argv[2] || path.join(ROOT, "../rh-artifact"));
 fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT, { recursive: true });
-for (const d of ["css", "js", "vendor", "models", "textures", "data"]) fs.cpSync(path.join(SRC, d), path.join(OUT, d), { recursive: true });
+for (const d of ["css", "js", "vendor", "models", "textures", "sounds", "data"]) if (fs.existsSync(path.join(SRC, d))) fs.cpSync(path.join(SRC, d), path.join(OUT, d), { recursive: true });
+// An artifact takes no .m4a, so the sounds go in as .mp3 (needs ffmpeg) and the script that loads them asks for that.
+// The loops carry 0.1 s of themselves at both ends, which covers the silence an mp3 decoder may add in front.
+if (fs.existsSync(path.join(OUT, "sounds"))) {
+  for (const f of fs.readdirSync(path.join(OUT, "sounds"))) if (f.endsWith(".m4a")) { const p = path.join(OUT, "sounds", f); execFileSync("ffmpeg", ["-v", "error", "-y", "-i", p, "-map_metadata", "-1", "-c:a", "libmp3lame", "-b:a", "160k", p.replace(/m4a$/, "mp3")]); fs.rmSync(p); }
+  const js = path.join(OUT, "js/metal-sound.js"), was = fs.readFileSync(js, "utf8"), now = was.replace('".m4a"', '".mp3"'); if (now === was) throw new Error("js/metal-sound.js no longer loads .m4a files: look at how the sounds are packed"); fs.writeFileSync(js, now);
+}
 const copy = (from, to, keep) => { fs.mkdirSync(path.join(OUT, to), { recursive: true }); for (const f of fs.readdirSync(path.join(ART, from))) if (keep(f)) fs.copyFileSync(path.join(ART, from, f), path.join(OUT, to, f)); };
 copy("trails", "art/trails", f => /^t\d+\.webp$/.test(f));
 copy("gear/prints", "art/gear/prints", f => f.endsWith(".webp"));
 copy("rigs", "art/rigs", f => /-print\.webp$/.test(f) || f === "wrangler-392.webp" || f === "bronco-raptor.webp");
-for (const d of ["art/rigs", "art/gear", "art/trails"]) if (fs.existsSync(path.join(SRC, d))) fs.cpSync(path.join(SRC, d), path.join(OUT, d), { recursive: true });   // rigs that are only in this game
+for (const d of ["art/rigs", "art/gear", "art/trails", "art/map", "art/land"]) if (fs.existsSync(path.join(SRC, d))) fs.cpSync(path.join(SRC, d), path.join(OUT, d), { recursive: true });   // rigs that are only in this game
 // An artifact holds at most 512 files, so each trail's files are bundled: one for the far and middle ground and the
 // colour picture, then one per four stretches of near ground. meta.json says where each file sits (js/game.js, reader).
 for (const t of fs.readdirSync(path.join(OUT, "data"))) {
@@ -28,7 +36,8 @@ for (const t of fs.readdirSync(path.join(OUT, "data"))) {
   }
   meta.bundles = map; fs.writeFileSync(path.join(d, "meta.json"), JSON.stringify(meta));
 }
-const html = fs.readFileSync(path.join(SRC, "index.html"), "utf8").replace('<script type="module" src="js/app.js"></script>', '<script>window.RH_ART = "art/"; window.RH_STANDALONE = true;</script>\n    <script type="module" src="js/app.js"></script>')
+await pack(OUT);
+const html = fs.readFileSync(path.join(SRC, "index.html"), "utf8").replace('<script type="module" src="js/app.js"', '<script>window.RH_ART = "art/"; window.RH_STANDALONE = true;</script>\n    <script type="module" src="js/app.js"')
   .replace(/^ *<link rel="(manifest|apple-touch-icon|icon)"[^\n]*\n/gm, "");      // the home screen files stay with the site copy
 fs.writeFileSync(path.join(OUT, "index.html"), html);
 const files = [];

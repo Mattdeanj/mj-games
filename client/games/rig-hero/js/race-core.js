@@ -54,7 +54,7 @@ export class Racer {
     this.drv = new RaceDriver(opts.line ? opts.line.world : world, this.veh, this.L, { others: opts.others, room: opts.line && opts.line.room, finish: this.finish, seed: opts.seed }); this.drv.gear = this.gear;
     this.s = 0; this.inp = IDLE; this.done = false; this.time = 0; this.resets = 0; this.spotted = 0; this.hold = 0; this.downT = 0; this.offT = 0; this.lastS = -99; this.here = 0; this.best = 0; this.bestT = 0; this.react = this.L.react * (0.8 + ((opts.seed || 0) * 0.37) % 0.4);
   }
-  stand(s, lat) { this.s = standOn(this.w, this.veh, s, lat); this.veh.events.length = 0; this.drv.moved(this.s); this.w.nearestOnPath(this.veh.p[0], this.veh.p[2], -1, 200); this.s = this.w.ns; }
+  stand(s, lat) { this.s = standOn(this.w, this.veh, s, lat); this.veh.events.length = 0; this.drv.moved(this.s); this.w.pass(this.w.nearestOnPath(this.veh.p[0], this.veh.p[2], -1, 200), this.s); this.s = this.w.ns; }
   // Put back on the trail. Returns what happened, for whoever is watching.
   reset(why) {
     const v = this.veh, best = Math.max(this.s, this.best);
@@ -88,9 +88,10 @@ export class Racer {
 
 // Rigs that touch stop, turn and share their speed as anywhere else in the game (js/contact.js). `rigs`: every vehicle on the
 // trail, the player's too. (It used to be a soft push with a limit: into the back of a rival at 30 mph and you came out of its front.)
-export function shove(rigs) {
+// `apart`: how many of the first rigs have their touches with each other worked out elsewhere (a split screen's two drivers).
+export function shove(rigs, apart = 0) {
   for (const v of rigs) v.push = null;
-  for (let i = 0; i < rigs.length; i++) for (let j = i + 1; j < rigs.length; j++) touch(rigs[i], rigs[j]);
+  for (let i = 0; i < rigs.length; i++) for (let j = Math.max(i + 1, i < apart ? apart : 0); j < rigs.length; j++) touch(rigs[i], rigs[j]);
 }
 // The running order: finishers by their time, then everyone still out by how far along they are.
 // `all`: [{ s, done, time }]. Returns the same objects, first to last.

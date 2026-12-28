@@ -66,8 +66,9 @@ export class SimpleAutopilot {
 export function run(world, v, ap, seconds, until = Infinity, each = null, opts = {}) {
   const dt = 1 / 60; let s = 0, t = 0, maxOff = 0;
   for (; t < seconds; t += dt) {
-    const inp = ap.input(dt); s = inp.s; maxOff = Math.max(maxOff, inp.off);
-    v.step(dt, inp);
+    if (world.cross) world.cross.update(dt, [v]);      // a trail with a ferry: it carries the rig over, and holds it while it does
+    const sail = world.cross && world.cross.holding, inp = sail ? { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true, s: world.ns, off: 0 } : ap.input(dt); s = inp.s; maxOff = Math.max(maxOff, inp.off);
+    v.step(dt, inp); if (sail) { world.nearestOnPath(v.p[0], v.p[2], Math.max(0, ap.i)); ap.i = Math.round(world.ns / world.meta.pathStep); }
     if (opts.help) {
       // what a player does: "Back to trail" when the rig is on its side or has sat still for a while.
       // The third try at the same spot sets the rig down just past it, and is counted as a place it could not drive.
@@ -78,7 +79,7 @@ export function run(world, v, ap, seconds, until = Infinity, each = null, opts =
         h.resets = (h.resets || 0) + 1; h.here = Math.abs(s - (h.lastS ?? -99)) < 12 ? (h.here || 0) + 1 : 0; h.lastS = s;
         let to = Math.max(s, h.bestS || 0) - 4;
         if (h.here >= 2) { to = Math.max(s, h.bestS || 0) + 10; (h.skips = h.skips || []).push(Math.round(to)); h.here = 0; }
-        const o = {}; world.pathAt(Math.max(0, to), o); v.place(o.x, o.z, Math.atan2(o.hx, -o.hz));
+        if (world.cross) to = world.cross.safe(to); const o = {}; world.pathAt(Math.max(0, to), o); if (world.cross) world.cross.meet(o.x, o.z); v.place(o.x, o.z, Math.atan2(o.hx, -o.hz));
         ap.i = Math.round(Math.max(0, to) / world.meta.pathStep); ap.back = 0; ap.charge = 0; ap.stuckT = 0;
         h.bestS = Math.max(h.bestS || 0, to); h.bestT = t; h.downT = 0;
       }

@@ -1,6 +1,7 @@
 // node tools/rig-hero/tumbler.mjs : builds client/games/rig-hero/models/tumbler.glb.
 import { metalwork, racingWheel, finish } from "./pursuit.mjs";
-import { T, kit, line, mat, tyre } from "./bodykit.mjs";
+import { T, kit, line, mat } from "./bodykit.mjs";
+import { drawTyre } from "./detail.mjs";
 import { Vehicle } from "../../client/games/rig-hero/js/physics.js";
 import { RIGS } from "../../client/games/rig-hero/js/rigs.js";
 const { PI } = Math;
@@ -904,12 +905,28 @@ function frontWheel() {
   for (const m of ms) m.geometry.translate(-IN / kF, 0, 0);
   return ms;
 }
+// A swamp tyre: the detail kit's carcass with its moulded sidewall, under deep staggered paddles that wrap the shoulder.
+// The carcass stands at 0.965 of the tyre, below the paddles, and `wall: 0` keeps its bulge inside the shoulder blocks.
+function swampTyre(tw, rimR) {
+  const h = tw / 2,
+    n = 22,
+    { solid } = K,
+    low = 0.965 / 0.988; // the kit's plain carcass runs out to 0.988 of the radius it is given
+  drawTyre((g) => solid(M.rubber, g), { R: r * low, tw, rimR: rimR / low, tread: "plain", wall: 0 });
+  for (let i = 0; i < n; i++)
+    for (const s of [-1, 1]) {
+      const a = ((i + (s > 0 ? 0 : 0.5)) * 2 * PI) / n;
+      solid(M.rubber, new T.BoxGeometry(h * 1.05, r * 0.05, r * 0.11).rotateY(s * 0.42).translate(s * h * 0.46, r * 0.972, 0).rotateX(a));
+      solid(M.rubber, new T.BoxGeometry(0.03, r * 0.16, r * 0.1).translate(s * h * 0.97, r * 0.86, 0).rotateX(a));
+    }
+  return h;
+}
 function rearPair() {
   const g = new T.Group(),
     tw = 0.44 / kR,
     off = 0.24 / kR;
   for (const s of [-1, 1]) {
-    const { h } = tyre(K, M, r, tw, { blocks: 22, lug: 2, rimR: 0.5 });
+    const h = swampTyre(tw, 0.5);
     centre(h, s > 0 ? 0.1 : 0.5);
     for (const m of meshes("Wheel")) {
       m.geometry.translate(s * off, 0, 0);

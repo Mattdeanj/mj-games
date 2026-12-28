@@ -6,7 +6,7 @@ import path from "node:path";
 import { ROOT, loadWorld } from "./harness.mjs";
 // the city paints a few signs on a canvas: nothing here looks at them
 const paint = new Proxy({}, { set: () => true, get: (_, k) => k === "measureText" ? () => ({ width: 10 }) : k === "getImageData" || k === "createImageData" ? (a, b, c, d) => ({ data: new Uint8ClampedArray(4 * (c || a) * (d || b)) }) : /Gradient|Pattern/.test(String(k)) ? () => ({ addColorStop() {} }) : () => {} });
-globalThis.document = { createElement: () => ({ width: 1, height: 1, style: {}, getContext: () => paint, append() {}, addEventListener() {} }), createElementNS: () => ({ style: {}, addEventListener() {} }) };
+globalThis.document = { fonts: { load: async () => [], check: () => true }, createElement: () => ({ width: 1, height: 1, style: {}, getContext: () => paint, append() {}, addEventListener() {} }), createElementNS: () => ({ style: {}, addEventListener() {} }) };
 globalThis.window = globalThis;
 const THREE = await import("../vendor/three.module.min.js"), { City } = await import("../js/city.js"), { Racer, shove, gridSlot } = await import("../js/race-core.js"), { RIG } = await import("../js/rigs.js");
 const DT = 1 / 60, MPH = 0.447;
@@ -14,7 +14,7 @@ export async function cityRace(id, level, rigs, dist = 1500) {
   const w = await loadWorld(id); w.restore(); const data = JSON.parse(fs.readFileSync(path.join(ROOT, "data", id, "city.json"))), city = new City(new THREE.Scene(), w, data, "low", null), T = city.traffic;
   const all = [], cars = rigs.map((q, k) => new Racer(w, RIG[q], [], level, { finish: dist, seed: k + 1, line: city.raceLine(), others: () => all.concat(T.along(w)) })); all.push(...cars);
   cars.forEach((r, k) => { const q = gridSlot(k, rigs.length); r.stand(q.s, q.lat); });
-  const g = { world: w, veh: cars[0].veh, rig: cars[0].rig, gear: new Set(), s: 0, pi: 0, done: false, race: { cars }, city }, st = { inside: 0, hits: [], resets: 0, time: 0, t: 0 };
+  const g = { world: w, veh: cars[0].veh, rig: cars[0].rig, gear: new Set(), s: 0, pi: 0, done: false, race: { cars, _mine: () => true }, city }, st = { inside: 0, hits: [], resets: 0, time: 0, t: 0 };
   for (; st.t < 420 && !cars.every(r => r.done); st.t += DT) {
     const lead = cars.filter(r => !r.done).sort((a, b) => b.s - a.s)[0] || cars[0]; g.veh = lead.veh; g.rig = lead.rig; g.s = lead.s;
     shove(cars.map(r => r.veh)); for (const r of cars) if (r.step(DT, st.t)) st.resets++;
