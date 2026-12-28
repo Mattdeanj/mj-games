@@ -1,5 +1,6 @@
 // Kid controls (a setting, off unless it is asked for): a small child holds the wheel and the rig looks after the rest.
-//  - It drives itself along at BASE, about 10 mph, with nobody on the gas. The Go button adds to that, up to GO.
+//  - It drives itself along at BASE, about 10 mph, with nobody on the gas. Go is the throttle: held, it is flat out wherever
+//    there is a straight to do it on, and the help brakes in time for a bend, rough ground, an obstacle, an edge or a car.
 //  - Steering is theirs inside the room there is: the fit ground either side of a trail, the road, the space between the
 //    walls of a street. As the rig nears the edge of that the wheel is taken over, a little at first, and it is brought back.
 //    With nobody steering it follows the trail.
@@ -13,20 +14,27 @@
 // No three.js in here, so tests/kid.mjs can drive with it in Node. The buttons are in kid-ui.js.
 import { RaceDriver } from "./race-driver.js";
 
-export const BASE = 4.47, GO = 11.2;            // m/s: 10 mph with nobody on the gas, 25 mph with Go held down
+export const BASE = 4.47, TOP = 110;            // m/s: 10 mph with nobody on the gas; with Go held down no limit of its own, the rig runs out first
 export const STUCK = 5, PUSH = 2.5;             // seconds without getting anywhere before the push, and how long the push lasts
+const NOWHERE = 4, NOWHERE_FOR = 12;             // rocking about within this many metres for this long (s) is stuck as well
 const PUSH_ACC = 6, PUSH_LIFT = 4.5, PUSH_TOP = 2;      // the push, m/s² along and up, and the speed it stops adding at, m/s
 const DOWN = 1.4, OFF = 1.5, FAR = 9, FALL = 5; // seconds on its side; seconds off the trail; how far off (m) and how far below it (m) counts
 const SLIP = 1, SLIP_OUT = 1, SLIP_FOR = 0.4;   // going over an edge: this far below the trail and past the room (m), for this long (s), and it is put back before it goes further
 const LEAN = 0.16;                              // the outward slope across the rig that ends the room on that side: a rig slides down more than that
 const LOOK = 1.1, EASE_IN = 0.9;                // seconds ahead the edge is watched for; metres short of it the wheel starts to be taken
+const HANDS_FAST = 9, EDGE_EASE = 0.8;         // from this pace up (m/s) a child's full turn asks for less and less of the lock, or it would be a spin; the share of its pace it eases to near an edge with Go held
+const ROAM_FAR = 240, ROAM_BRAKE = 0.5, ROAM_FLY = 1.1;      // with no trail: the furthest it looks for something in the way (m), the share of the grip it counts on to brake, the pull off a crest or into a dip it allows (g)
 const HANDS = 0.7, ROUGH_HOLD = 0.55;           // how much lock a child's full turn is; the least share of the wheel the help keeps on an obstacle
 const WIDEST = 3, NARROWEST = 0.35;             // the most and the least room given either side of the line on a trail, m
 const FLY_GO = 15.6, FLY_FAR = 28;              // in the air: 35 mph with Go held down; the furthest from the trail it may wander, m
 const FLY_REST = 1.2, FLY_LOW = 1.35, FLY_LEVEL = 3.4;      // seconds it stays level after Fly or Go is let go; the height setting that is as low as it flies; the height kept while Go is held, m
 const FLY_STUCK = 2.5, FLY_LOST = 14, FLY_WAIT = 45;        // seconds held up by something in the air before it climbs over it, and before it is put back; the longest it looks for a place to land
 // The driver it borrows: slow, careful with the grip, and one who sets the rig up in good time.
-const LEVEL = { id: "kid", name: "Kid", pace: 0.8, grip: 0.5, brake: 0.45, top: GO, react: 0, prep: true, think: 0, lift: 0, bump: 9, spin: 1.5, tip: 0.42, gas: 0.8, aim: 0.12 };
+const LEVEL = { id: "kid", name: "Kid", pace: 0.8, grip: 0.5, brake: 0.45, top: TOP, react: 0, prep: true, think: 0, lift: 0, bump: 9, spin: 1.5, tip: 0.42, gas: 1, aim: 0.12 };
+// The same with Go held: as quick as the ground allows with something in hand, braking for whatever comes next.
+const QUICK = Object.assign({}, LEVEL, { pace: 1, grip: 0.72, brake: 0.6, bump: 14, tip: 0.5 });
+// The pace asked for: a light pull on a trigger is a little more than the cruise, a full one everything.
+const gas = g => BASE + (TOP - BASE) * one(g) ** 2;
 const one = x => x < 0 ? 0 : x > 1 ? 1 : x, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class KidHelp {
@@ -34,12 +42,12 @@ export class KidHelp {
   // trail to keep to (the Playground, the town, the arena) · opts.solid(x, z): is something standing there?
   constructor(world, veh, opts = {}) {
     this.w = opts.line ? opts.line.world : world; this.v = veh; this.free = !!opts.free; this.solid = opts.solid || null;
-    this.drv = this.free ? null : new RaceDriver(this.w, veh, LEVEL, { others: opts.others, room: opts.line && opts.line.room });
+    this.drv = this.free ? null : new RaceDriver(this.w, veh, LEVEL, { others: opts.others, room: opts.line && opts.line.room, far: true });
     this.st = 0; this.w8 = 1; this.inAir = false; this.land = false; this.back = 0; this.turn = 1; this._o = {}; this._edge = new Map(); this.lo = -1; this.hi = 1; this._lookT = 0; this._t = 0;
     this.moved(0);
   }
   // Set down somewhere: start counting again.
-  moved(s) { this.s = s; this.best = s; this.stillT = 0; this.pushT = 0; this.downT = 0; this.offT = 0; this.slipT = 0; this.back = 0; this.px = this.v.p[0]; this.pz = this.v.p[2]; if (this.drv) { this.drv.moved(s); this.drv.tries = 0; } }
+  moved(s) { this.s = s; this.best = s; this.stillT = 0; this.pushT = 0; this.downT = 0; this.offT = 0; this.slipT = 0; this.back = 0; this.hereT = 0; this.hx = this.px = this.v.p[0]; this.hz = this.pz = this.v.p[2]; if (this.drv) { this.drv.moved(s); this.drv.tries = 0; } }
 
   // dt, the child's own controls, what the game is doing with the rig (`held`: it is not free to go) -> the controls the rig gets.
   // After it, `why` says if the rig needs setting down again: "over", "off", "stuck" or "".
@@ -49,8 +57,9 @@ export class KidHelp {
     this.st += (inp.steer - this.st) * Math.min(1, dt * 7);
     if (v.upY < 0.35) { this.downT += dt; if (this.downT > DOWN) this.why = "over"; } else this.downT = 0;
     const stop = inp.brake > 0.1 || inp.handbrake || inp.reverse, out = this.free ? this._roam(dt, inp) : this._trail(dt, inp);
-    if (held || stop) { this.stillT = this.pushT = 0; this.px = v.p[0]; this.pz = v.p[2]; this.best = this.s; if (this.drv) { this.drv._bestT = this.drv._t; this.drv.back = 0; } }
+    if (held || stop) { this.hereT = 0; this.stillT = this.pushT = 0; this.px = v.p[0]; this.pz = v.p[2]; this.best = this.s; if (this.drv) { this.drv._bestT = this.drv._t; this.drv.back = 0; } }
     else this._unstick(dt);
+    if (this.free) { if (Math.hypot(v.p[0] - this.hx, v.p[2] - this.hz) > NOWHERE) { this.hereT = 0; this.hx = v.p[0]; this.hz = v.p[2]; } else if ((this.hereT += dt) > NOWHERE_FOR) this.why = this.why || "stuck"; }
     out.drive = Math.min(out.drive, 0.95);      // never on the stop: that is what fires a jet or the rear thrusters
     if (stop) return Object.assign({}, out, { drive: 0, brake: Math.max(0.6, inp.brake, inp.handbrake ? 1 : 0), reverse: false, handbrake: v.speed < 0.6 });      // a grown-up on the brake: it stops and stays stopped, it does not back up
     return out;
@@ -98,8 +107,9 @@ export class KidHelp {
     return false;
   }
   _trail(dt, inp) {
-    const { v, drv: d, w } = this, o = this._o, cap = BASE + (GO - BASE) * one(inp.drive);
-    d.cap = this.slow ? Math.min(cap, BASE * 0.7) : cap; d.trust = 1;      // (a child pulling it wide is not the driver misjudging the grip)
+    const { v, drv: d, w } = this, o = this._o, cap = gas(inp.drive);
+    d.L = one(inp.drive) > 0.6 ? QUICK : LEVEL;
+    d.cap = this.slow ? Math.min(cap, Math.max(BASE * 0.7, inp.drive > 0.6 ? Math.abs(v.fwdSpeed) * EDGE_EASE : 0)) : cap; d.trust = 1;      // (a child pulling it wide is not the driver misjudging the grip)
     const a = d.input(dt), s = this.s = d.s, sp = Math.abs(v.fwdSpeed);
     // where it is heading: how far from the line it will be in a second
     w.pathAt(s, o); const turned = wrap(v.heading() - Math.atan2(o.hx, -o.hz)), lat = d.lat, to = lat + Math.sin(turned) * sp * LOOK;
@@ -118,7 +128,7 @@ export class KidHelp {
     w.pathAt(s, o); const low = w.height(o.x, o.z) - (v.p[1] - v.cgH);
     if (d.off > (d.paved ? (w.halfAt ? w.halfAt(Math.min(w.px.length - 1, d.i)) : 4) + 6 : FAR) || low > FALL) { this.offT += dt; if (this.offT > OFF) this.why = this.why || "off"; } else this.offT = 0;
     if (!d.paved && low > SLIP && (d.lat > this.hi + SLIP_OUT || d.lat < this.lo - SLIP_OUT)) { this.slipT += dt; if (this.slipT > SLIP_FOR) this.why = this.why || "off"; } else this.slipT = 0;
-    return { drive: a.drive, brake: a.brake, steer: a.steer * this.w8 + this.st * HANDS * (1 - this.w8), reverse: a.reverse, handbrake: false };
+    return { drive: a.drive, brake: a.brake, steer: a.steer * this.w8 + this.st * HANDS * Math.min(1, (HANDS_FAST / Math.max(1, sp)) ** 1.5) * (1 - this.w8), reverse: a.reverse, handbrake: false };
   }
 
   // ---------------------------------------------------------------- in the air (v.man, the thrusters' hover in physics.js)
@@ -173,36 +183,44 @@ export class KidHelp {
 
   // ---------------------------------------------------------------- where there is no trail
   // How far it is clear to drive along heading h, up to `far` metres: no wall, drop, deep water, or anything standing there.
+  // `ease` is left as the pace (m/s) that the dips and crests on the way allow now, with room to brake for them.
   _clear(h, far) {
-    const { v, w } = this, hx = Math.sin(h), hz = -Math.cos(h), t = v.halfTrack, x = v.p[0], z = v.p[2]; let la = null, lb = null;
-    for (let m = v.a * 0.5; m <= far; m += 0.75) {
+    const { v, w } = this, hx = Math.sin(h), hz = -Math.cos(h), t = v.halfTrack, x = v.p[0], z = v.p[2]; let la = null, lb = null, h1 = null, h2 = null, hm = -9, step = 0.75; const low = Math.min(0.62, (v.rig.clr || 0.3) + 0.3);      // the step it can take: less for a low car
+    this.ease = 1e9;
+    for (let m = v.a * 0.5; m <= far; m += step) {      // (further off in longer steps: a look down a long street is not cheap)
+      const up = low * (step > 1 ? 1.5 : 1); if (m > 36) step = 1.5;
       const cx = x + hx * m, cz = z + hz * m, a = w.height(cx - hz * t, cz + hx * t), b = w.height(cx + hz * t, cz - hx * t);
-      if (la !== null && (Math.abs(a - la) > 0.62 || Math.abs(b - lb) > 0.62 || Math.abs(a - b) > 1.5)) return m;
+      if (la !== null && (Math.abs(a - la) > up || Math.abs(b - lb) > up || Math.abs(a - b) > 1.5)) return m;
       la = a; lb = b;
+      if (m - hm > 2.9) { const c = (a + b) / 2; if (h2 !== null) { const k = Math.abs(c + h2 - 2 * h1) / 9; if (k > 0.01) this.ease = Math.min(this.ease, Math.sqrt(ROAM_FLY * 9.81 / k + 2 * this.stopping * Math.max(0, m - 5))); } h2 = h1; h1 = c; hm = m; }
       if (w.waterDepth(cx, cz, (a + b) / 2) > 0.5 || this._tree(cx, cz) || this.solid && this.solid(cx, cz)) return m;
     }
     return far;
   }
   _roam(dt, inp) {
-    const { v, w } = this, o = this._o, sp = Math.abs(v.fwdSpeed), hd = v.heading(), far = v.a + 4 + sp * 1.8, cap = BASE + (GO - BASE) * one(inp.drive);
+    const { v, w } = this, o = this._o, sp = Math.abs(v.fwdSpeed), hd = v.heading(), cap = gas(inp.drive);
+    let mu = 0, on = 0; for (const q of v.wheels) if (q.contact) { on++; mu += q.mu || 0.7; }
+    const stopping = this.stopping = Math.max(2, (on ? mu / on : 0.7) * 9.81 * ROAM_BRAKE), far = Math.min(ROAM_FAR, v.a + 4 + sp * 1.8 + sp * sp / (2 * stopping));
     if (this.back > 0) {      // nowhere to go but back
       this.back -= dt; const go = v.fwdSpeed > -1.6;
       return { drive: go ? -0.5 : 0, brake: go ? 0 : 0.3, steer: -this.turn, reverse: true, handbrake: false };
     }
     // which way the child is asking for; with nobody steering, along the road or path if there is one close by
-    let ask = this.st * 0.7; this.s = 0;
+    let ask = this.st * 0.7 * Math.min(1, HANDS_FAST / Math.max(1, sp)); this.s = 0;
     if (Math.abs(this.st) < 0.1 && w.px.length > 3) {
       w.nearestOnPath(v.p[0], v.p[2], this._pi ?? -1, 60); const nd = w.nd, ns = w.ns; if (nd > 40) this._pi = undefined; else this._pi = Math.round(ns / w.meta.pathStep);
       if (nd < 14) { w.pathAt(ns, o); const way = Math.cos(Math.atan2(o.hx, -o.hz) - hd) < 0 ? -1 : 1, at = ns + way * (4 + sp * 1.1); if (at > 0 && at < w.length) { w.pathAt(at, o); ask = Math.max(-0.7, Math.min(0.7, wrap(Math.atan2(o.x - v.p[0], -(o.z - v.p[2])) - hd))); } }
     }
     if ((this._lookT -= dt) <= 0) {
-      this._lookT = 0.1; let open = this._clear(hd + ask * 0.8, far), best = ask; this._open = open;
-      if (open < far - 0.8) { let score = open; for (const a of [-1.3, -0.9, -0.6, -0.3, 0, 0.3, 0.6, 0.9, 1.3]) { const c = this._clear(hd + a, far), q = c - Math.abs(a - ask) * 1.2; if (q > score + 0.5) { score = q; best = a; this._open = c; } } }
+      this._lookT = 0.1; let open = this._clear(hd + ask * 0.8, far), best = ask; this._open = open; this._ease = this.ease;
+      if (open < far - 0.8) { let score = open; for (const a of [-1.3, -0.9, -0.6, -0.3, 0, 0.3, 0.6, 0.9, 1.3]) { const c = this._clear(hd + a, Math.min(far, open + 30)), q = c - Math.abs(a - ask) * 1.2; if (q > score + 0.5) { score = q; best = a; this._open = c; this._ease = this.ease; } } }
       this._to = best;
+      // turning away from something ahead takes room: slow enough to make the turn before it, or to stop
+      if (Math.abs(best) > 0.05) { const c = Math.max(0, this._clear(hd, Math.min(far, 150)) - v.a - 2); if (c < Math.min(far, 150) - v.a - 3) this._ease = Math.min(this._ease, Math.sqrt(stopping * c * Math.max(2, 0.8 / Math.abs(best)))); }
       if (this._open < v.a + 2.2 && sp < 2.5) { this.back = 2.2; this.turn = best < 0 ? -1 : 1; }
     }
     const err = this._to, lock = v.rig.steer * Math.PI / 180, steer = Math.max(-1, Math.min(1, Math.atan((v.a + v.b) * 2 * Math.sin(err) / (3 + sp * 0.8)) / (lock / (1 + sp * 0.045))));
-    const target = Math.min(cap, Math.max(1.2, (this._open - v.a) * 0.75)) / (1 + Math.abs(err) * 0.6), gap = target - v.fwdSpeed;
+    const target = Math.min(cap, this._ease, Math.max(1.2, Math.min((this._open - v.a) * 0.75, Math.sqrt(2 * stopping * Math.max(0, this._open - v.a - 2))))) / (1 + Math.abs(err) * 0.6), gap = target - v.fwdSpeed;
     return { drive: one(gap * 0.9 + Math.max(0, v.pitch) * 1.4 + (sp < 0.4 ? 0.3 + this.stillT * 0.15 : 0)), brake: gap < -0.6 ? one(-gap * 0.4) : 0, steer, reverse: false, handbrake: false };
   }
 }

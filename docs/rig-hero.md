@@ -146,14 +146,21 @@ Two switches in Settings, both on to begin with: Tips (`settings.tips`) and Anno
 ## Kid controls (`js/kid.js`, `js/kid-ui.js`; owner, 2026-12-27: "make it easier for a toddler to play this game")
 
 A switch in Settings, off by default. Off, `g.kid` is null and nothing of it runs: the physics knows nothing about it.
-- **Pace.** `KidHelp` drives at 10 mph (`BASE`) with nobody on the gas; Go adds up to 25 mph (`GO`). It goes slower where
-  the ground asks for it. A brake (keyboard) stops the rig and never backs it up.
+- **Pace.** `KidHelp` drives at 10 mph (`BASE`) with nobody on the gas. Go is the throttle, with no top speed of its own (owner,
+  2026-12-28: "if they hold the go button, it should accelerate as if you're holding the throttle ... if they have a straight shot,
+  it should go"): flat out on a straight, and the help brakes in time for bends, rough ground, obstacles, edges, walls and other
+  cars. Held, it plans with more of the grip (`QUICK`) than the cruise does (`LEVEL`). Above 20 mph a full turn asks for less
+  lock. Near an edge with Go held it eases off, it does not drop to a walk. With no trail it looks as far ahead as it needs to
+  stop (`_clear`, 240 m at most) and slows for crests and dips. A brake (keyboard) stops the rig and never backs it up.
+- **Straights.** Rounded path points make a dead straight road read as a bend good for 80 mph. `RaceDriver` with `far: true`
+  (Kid controls only) reads a gentle bend over 40 m, not 8, and looks 520 m ahead. The race rivals still have the old reading.
 - **Steering.** The ground, pace and rig setup (low range, lockers, sway bar, tyre pressure) are read by the race rivals'
   `RaceDriver`. The child has the wheel inside the room there is either side of the line (`_room`: drops, banks, trees,
   walls, and ground that leans outward more than `LEAN` end it, 3 m at most). Near the edge the help takes over; hands off, it
   follows the trail. Where there is no trail (`_roam`: Playground, town, arena) it feels ahead and turns or backs away.
 - **Rescue.** On its side 1.4 s: stood up on the trail. Sliding over an edge (1 m down and past the room) 0.4 s, or 9 m
-  off: put back. No progress for 5 s: a gentle push for 2.5 s, then set down past the place. No time is added.
+  off: put back. No progress for 5 s: a gentle push for 2.5 s, then set down past the place. With no trail, 12 s
+  inside 4 m counts as stuck too. No time is added.
 - **Screen.** The ordinary controls are hidden. Each half of the screen steers; Go, the horn and a small Menu key are all
   there is, with Fly on a rig that flies. "Kid steering" can be Tilt: iOS asks permission, and if it is refused the setting goes back to touching.
 - A run with it on is marked skipped (no time) and conquers nothing in the logbook.
