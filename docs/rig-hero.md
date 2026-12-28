@@ -842,6 +842,13 @@ own render at `art/rigs/<id>.webp` (960x540, made from the in-game model), becau
   beam and dampers; the model has its own arms), `snorkelX`, and no roof rack; `js/gear-looks.js` skips its roll cage.
 - `tools/vercel-build.mjs` and `tools/rig-hero/artifact.mjs` copy the `art` folder.
 
+- **Rear sidewalls** (owner, 2026-12-27: "sidewalls on the back tires are not there"): the rear carcass was wound inside
+  out, so its walls were culled and you saw through to the far side. `swampTyre` in `tumbler.mjs` keeps the paddles as they
+  were over the detail kit's carcass. Nothing else on the model changed. `tests/models.mjs` now looks for a sidewall on
+  every tyre of every rig. `save(..., baked)` in `bodykit.mjs` keeps a rebuild
+  of the Tumbler or Batpod as it was: not shaded twice, not packed.
+  With 66 inch tires the fill-in walls (`gear-looks.js`) stand at each tyre; they used to float beside the Tumbler's wheels.
+
 ### The Tumbler's jet and the Batpod (owner's request, 2026-12-24)
 
 - **Look**: reshaped to the owner's reference photo: a low, wide armoured deck with the cockpit as its own pod (split
