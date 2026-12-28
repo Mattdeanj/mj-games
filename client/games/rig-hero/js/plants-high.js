@@ -92,8 +92,8 @@ class Plants {
 // a list, by picture and by how small it is drawn, that keeps as much of the picture as there was (made with the pictures).
 const CUT = { value: new Float32Array(128).fill(0.5) };
 const OUTLINE = `
-uniform float uCut[128];
-bool rhGone(float a, vec2 u) { vec2 dx = dFdx(u) * 4096.0, dy = dFdy(u) * 4096.0; float l = clamp(0.5 * log2(max(dot(dx, dx), dot(dy, dy)) + 1e-6), 0.0, 6.999); int k = (int(clamp(u.y * 4.0, 0.0, 3.0)) * 4 + int(clamp(u.x * 4.0, 0.0, 3.0))) * 8 + int(l); return a < mix(uCut[k], uCut[k + 1], fract(l)); }`;
+uniform float uCut[128]; float rhCutAt = 0.5;
+bool rhGone(float a, vec2 u) { vec2 dx = dFdx(u) * 4096.0, dy = dFdy(u) * 4096.0; float l = clamp(0.5 * log2(max(dot(dx, dx), dot(dy, dy)) + 1e-6), 0.0, 6.999); int k = (int(clamp(u.y * 4.0, 0.0, 3.0)) * 4 + int(clamp(u.x * 4.0, 0.0, 3.0))) * 8 + int(l); rhCutAt = mix(uCut[k], uCut[k + 1], fract(l)); return a < rhCutAt; }`;
 // Wind in three sizes: the whole plant leans, its branches nod, the leaves at their ends tremble.
 const WIND = `
 #ifdef USE_INSTANCING
@@ -104,7 +104,7 @@ const WIND = `
 #endif`;
 
 export function highPlantMaterial(amp, nod, time, snowfall) {
-  const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, alphaToCoverage: true });
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, { uTime: time, uAmp: { value: amp }, uNod: { value: nod }, uLeaf: LEAVES, uLeafN: LEAVES_N, uBark: BARK, uBarkN: BARK_N, uCut: CUT, uSnowfall: snowfall }); shadeUniforms(sh.uniforms);
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uTime, uAmp, uNod;\nattribute vec2 luv;\nattribute float flex;\nvarying vec2 vLuv;\nvarying vec3 vLp, vLn;\nvarying float vShade;\n" + SHADE_GLSL)
@@ -112,6 +112,7 @@ export function highPlantMaterial(amp, nod, time, snowfall) {
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
 uniform sampler2D uLeaf, uLeafN; uniform sampler2DArray uBark, uBarkN; uniform float uSnowfall;
 varying vec2 vLuv; varying vec3 vLp, vLn; varying float vShade;
+float rhCover = 1.0;     // how much of this pixel the leaf's edge covers: the picture's four samples a pixel share it out
 float rhThin = 0.0;      // how much light a leaf lets through
 vec3 rhBump = vec3(0.0, 0.0, 1.0); vec2 rhBu = vec2(0.0);
 float rhH(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
@@ -119,7 +120,7 @@ float rhN(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       .replace("#include <color_fragment>", `#include <color_fragment>
 diffuseColor.rgb *= vShade;
 if (vLuv.x >= 0.0) {
-  vec4 t = texture2D(uLeaf, vLuv); if (rhGone(t.a, vLuv)) discard;
+  vec4 t = texture2D(uLeaf, vLuv); rhGone(t.a, vLuv); rhCover = clamp((t.a - rhCutAt) / max(fwidth(t.a), 0.02) + 0.5, 0.0, 1.0); if (rhCover < 0.05) discard;
   diffuseColor.rgb *= t.rgb / ${MEAN.toFixed(2)}; rhThin = 1.0; rhBump = texture2D(uLeafN, vLuv).xyz * 2.0 - 1.0; rhBu = vec2(vLuv.x, -vLuv.y);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.82, 0.86, 0.92), uSnowfall * smoothstep(0.12, 0.4, t.g * (0.5 + 0.5 * vLn.y)) * 0.85);
 } else if (vLuv.x < -1.5) {
@@ -140,6 +141,7 @@ if (vLuv.x >= 0.0 || vLuv.x < -1.5) {
   vec3 T = (dp * dv.y - dq * du.y) * sign(det), B = (dq * du.x - dp * dv.x) * sign(det); T -= normal * dot(T, normal); B -= normal * dot(B, normal); float s = 1.0 / sqrt(max(max(dot(T, T), dot(B, B)), 1e-20));
   if (abs(det) > 1e-14) normal = normalize(T * s * rhBump.x * (rhThin > 0.5 ? 0.8 : 1.1) + B * s * rhBump.y * (rhThin > 0.5 ? 0.8 : 1.1) + normal * max(rhBump.z, 0.35));
 }`)
+      .replace("#include <opaque_fragment>", "#include <opaque_fragment>\ngl_FragColor.a = rhCover;")
       // sunlight comes through the leaves: warmer and greener from behind, brightest looking into the sun
       .replace("#include <lights_lambert_pars_fragment>", THREE.ShaderChunk.lights_lambert_pars_fragment.replace("vec3 irradiance = dotNL * directLight.color;", `vec3 irradiance = dotNL * directLight.color;
 if (rhThin > 0.5) { float into = max(dot(-geometryViewDir, directLight.direction), 0.0); irradiance += directLight.color * vec3(1.05, 1.0, 0.45) * (0.3 * saturate(0.35 - dot(geometryNormal, directLight.direction)) + 0.75 * into * into * into); }`));

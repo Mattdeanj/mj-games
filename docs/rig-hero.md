@@ -213,6 +213,12 @@ inside the kerb. A rig parked on a Boston pavement therefore stood 9 to 17 cm de
   - Water (`js/water-high.js`): laid over the usual material. Depth is judged from how far in from the shore a spot is, not from the bed. Rings spread from tires standing in it.
   - Street trees (`scannedTrees` in `js/scenery.js`): Boston, Salt Lake City and Monaco wear the scanned oaks, pruned so boughs start above a rig's roof. Palms and stone pines keep their shape in the new pictures.
   - Cost: t9 729 calls and 7.6 M triangles over ten frames, as step 4; Boston 908 and 4.7 M. **Not yet run on a real graphics chip**: watch for a hitch every 30 s while the sky is redrawn.
+- **High, step 6: motion and edges.** Medium and Low have none of it.
+  - `js/between.js`: the driving still steps 60 times a second, but each picture shows the rigs part way between two steps, so they glide on a 120 Hz screen. Only what is drawn moves (`show` before `render`, `back` after). `tests/between.mjs`.
+  - Motion blur (`RH_BLUR` in `js/post.js`): each spot is smeared along the way it crossed the picture since the last one, for a shutter of 1/110 s, so it looks the same at 60 and 120 pictures a second. Your own rig stays sharp. It replaces the streaked edges at speed, and is off for `prefers-reduced-motion`. `post.shut` holds the shutter for tests.
+  - Leaf and grass edges are shared over the graphics chip's four samples a pixel (`alphaToCoverage`), and the edge smoothing phones use runs on top for wires and glints.
+  - `js/pace.js` still aims for 60 pictures a second on High and gives up sharpness, not detail, when it falls well short.
+- **The High test copy.** `HIGH=1 node tools/rig-hero/artifact.mjs <dir>` keeps the High pictures and opens High (`window.RH_HIGH`); a computer starts on it. It is its own private artifact, never published over the phone copy. Settings there also shows the measured speed and picture size, as `?high=1` does.
 - Checks: `node tests/quality.mjs`, `node tests/high.mjs <trail>`. Against the version before, the new Medium has the old High's exact draw calls and triangles on t34, t9 and k1, and Low its own on t34.
 
 ## Keeping it smooth (owner, 2026-12-24: "make sure this isn't laggy ... like a production game")

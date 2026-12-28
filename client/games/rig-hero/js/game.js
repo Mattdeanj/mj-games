@@ -44,6 +44,7 @@ import { HillShade } from "./hill-shade.js";
 import { Reflection } from "./reflect.js";
 import { buildSky, SKIES, SNOWFALL, Forest, Grass, Rocks, buildWater, TrackMap, Weather, Markers, Particles, wheelSpray, Recovery, Spotter, Drone, rubberOn } from "./scenery.js";
 import { LooseStones } from "./loose-stones.js";
+import { Between } from "./between.js";
 import { highWater } from "./water-high.js";
 import { HighParticles } from "./dust-high.js";
 import { Clouds } from "./clouds-high.js";
@@ -142,6 +143,7 @@ export class Game {
     // the arena is a night show under its lights unless a time of day has been chosen in Settings
     const tod = this.app.params.get("time") || this.settings.time; this.stadiumNight = !!meta.arena && (!tod || tod === "trail");
     this.sky = buildSky(scene, r, meta.biome, this.stadiumNight ? "stadium" : tod, this.app.params.get("weather") || this.settings.weather, this.settings.quality === "low");
+    if (this.settings.quality === "high") this.between = new Between();
     if (this.settings.quality === "high") this.clouds = new Clouds(r, this.sky, meta.biome, CALM, +this.app.params.get("clouds") || 2048);
     this.rain = !!this.sky.weather.rain; if (this.sky.weather.rain || this.sky.weather.snow) this.fall = new Weather(scene, this.sky.weather.snow ? "snow" : "rain", this.settings.quality === "low" ? 400 : 900);
     if (this.settings.quality === "low") this.sky.sun.castShadow = false; else { this.sky.sun.shadow.mapSize.setScalar(4096); { const sc = this.sky.sun.shadow.camera; sc.left = sc.bottom = -56; sc.right = sc.top = 56; sc.updateProjectionMatrix(); } }
@@ -267,11 +269,14 @@ export class Game {
     if (this.app.hooks && this.app.hooks.dt) dt = this.app.hooks.dt;
     if (!this.paused) this.tick(dt);
     if (this.net) this._net(dt);          // paused or not, the room still hears where this rig is
-    this.render();
+    if (this.between && !this.paused) { this.between.show(this._rigs(), Math.min(1, this.acc * 60)); try { this.render(); } finally { this.between.back(); } } else this.render();
     this.pace.frame(now, this.paused, Math.hypot(this.veh.v[0], this.veh.v[1], this.veh.v[2]));
     // the same allowance brings the ground's fine detail and the trees' full shapes out farther (eased, so nothing jumps)
     { const k = this.app.resExtra || 0, L = this.view.light.fine; L.value += (k - L.value) * Math.min(1, dt * 0.8); if (this.forest) this.forest.boost = (this.cascade ? 1.25 : 1) + 0.4 * L.value; }
   }
+
+  // every rig that is driven a step at a time
+  _rigs() { const l = [this.veh]; for (const c of this.net ? this.remotes.values() : [this.convoy]) if (c && c.veh) l.push(c.veh); if (this.race) for (const c of this.race.cars) if (c.veh) l.push(c.veh); return [...new Set(l)]; }
 
   // Advance the world by dt seconds (also called directly by the tests).
   tick(dt) {
@@ -295,6 +300,7 @@ export class Game {
     if (this.started && !this.done) this.clock += dt;
     this.acc += dt; let steps = 0;
     while (this.acc >= 1 / 60 && steps < 4) {
+      if (this.between) this.between.step(this._rigs());
       if (this.net) v.push = null;
       v.step(1 / 60, inp);
       if (this.net) { for (const r of this.remotes.values()) { const note = r && r.step(); if (note) { this.hud.say(note, 3); this.hud.sync(); } } }

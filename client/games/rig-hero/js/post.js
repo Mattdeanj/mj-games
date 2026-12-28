@@ -4,7 +4,9 @@
 // `fx` is set by the game each frame: mist (0 to 1) and the height of the valley floor, shafts (0 to 1), speed (0 to 1).
 import * as THREE from "../vendor/three.module.min.js";
 import { AO } from "./ao.js";
+import { SHINE } from "./shine.js";
 
+const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const VERT = "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }";
 export class Post {
   constructor(renderer, quality, sunDir, sunCol, hazeCol) {
@@ -26,10 +28,10 @@ export class Post {
       fragmentShader: "uniform sampler2D tDepth; uniform vec2 sun; uniform float asp; varying vec2 vUv; void main(){ vec2 d = (sun - vUv) / 14.0; float a = 0.0, n = fract(sin(dot(vUv, vec2(12.9898, 78.233))) * 43758.5453); vec2 p = vUv + d * n; for (int i = 0; i < 14; i++) { vec2 q = (p - sun) * vec2(asp, 1.0); a += step(0.99999, texture2D(tDepth, p).x) * exp(-dot(q, q) * 5.0) * (1.0 - float(i) / 20.0); p += d; } gl_FragColor = vec4(vec3(a / 14.0), 1.0); }" });
     // with no smoothing from the graphics chip (a phone or tablet is given none), edges are smoothed here: where the picture
     // steps sharply from light to dark, it is blended a little way along the edge
-    const defs = this.ao ? { RH_AO: 1 } : {}; if (this.shade) defs.RH_SHADE = 1; if (!this.rt.samples) defs.RH_FXAA = 1;
+    const defs = this.ao ? { RH_AO: 1 } : {}; if (this.shade) defs.RH_SHADE = 1; if (!this.rt.samples || this.shade) defs.RH_FXAA = 1; if (this.shade && !still) defs.RH_BLUR = 1;      // (on High as well as the chip's own smoothing: glints and thin wires)
     this.final = new THREE.ShaderMaterial({
       depthTest: false, depthWrite: false, defines: defs,
-      uniforms: { tColor: { value: null }, tDepth: { value: null }, tBloom: { value: null }, tShaft: { value: null }, tShade: { value: null }, camPos: { value: new THREE.Vector3() }, fx: { value: new THREE.Vector4() }, mistY: { value: 0 }, px: { value: new THREE.Vector2() }, nf: { value: new THREE.Vector2(0.3, 90000) }, proj: { value: new THREE.Vector2(1, 1) }, camRot: { value: new THREE.Matrix3() }, sunDir: { value: sunDir.clone() }, sunCol: { value: sunCol.clone() }, hazeCol: { value: hazeCol.clone() } },
+      uniforms: { tColor: { value: null }, tDepth: { value: null }, tBloom: { value: null }, tShaft: { value: null }, tShade: { value: null }, camPos: { value: new THREE.Vector3() }, fx: { value: new THREE.Vector4() }, mistY: { value: 0 }, px: { value: new THREE.Vector2() }, nf: { value: new THREE.Vector2(0.3, 90000) }, proj: { value: new THREE.Vector2(1, 1) }, camRot: { value: new THREE.Matrix3() }, sunDir: { value: sunDir.clone() }, sunCol: { value: sunCol.clone() }, hazeCol: { value: hazeCol.clone() }, back: { value: new THREE.Matrix4() }, uShut: { value: 0 }, uUnderInv: SHINE.body, uUnderBox: SHINE.box },
       vertexShader: VERT,
       fragmentShader: `uniform sampler2D tColor, tDepth, tBloom, tShaft, tShade; uniform vec3 camPos; uniform vec4 fx; uniform float mistY; uniform vec2 px, nf, proj; uniform mat3 camRot; uniform vec3 sunDir, sunCol, hazeCol; varying vec2 vUv;
         #include <common>
@@ -52,6 +54,20 @@ export class Post {
           return o / max(1.0 - o, vec3(0.0588));
         }
         #endif
+        #ifdef RH_BLUR
+        // motion blur, as a camera's open shutter gives it: each spot is smeared along the way it crossed the picture. The rig you
+        // follow stands still in the picture and stays sharp, and nothing is smeared across it or out of it.
+        uniform mat4 back, uUnderInv; uniform vec4 uUnderBox; uniform float uShut;
+        vec3 ground(vec2 uv, float z){ return camPos + camRot * (vec3((uv * 2.0 - 1.0) / proj, -1.0) * z); }
+        bool rig(vec3 w){ vec3 q = (uUnderInv * vec4(w, 1.0)).xyz; return uUnderBox.z > 0.5 && abs(q.x) < uUnderBox.x + 0.35 && abs(q.z) < uUnderBox.y + 0.3 && q.y > uUnderBox.w - 0.28 && q.y < 2.4; }
+        vec3 smeared(vec2 uv, vec3 c, float z){
+          vec3 w = ground(uv, min(z, 4000.0)); if (rig(w)) return c;
+          vec4 p = back * vec4(w, 1.0); if (p.w < 0.1) return c;
+          vec2 v = (uv - (p.xy / p.w * 0.5 + 0.5)) * uShut; float l = length(v); if (l < px.y * 1.5) return c; v *= min(l, 0.045) / l;
+          float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5, k = 1.0; vec3 s = min(c, vec3(16.0));
+          for (int i = 0; i < 9; i++) { vec2 q = uv + v * ((float(i) + n) / 8.0 - 0.5); if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0 || rig(ground(q, lin(q)))) continue; s += min(texture2D(tColor, q).rgb, vec3(16.0)); k += 1.0; }
+          return s / k; }
+        #endif
         void main(){
           #ifdef RH_FXAA
           vec3 c = smoothed(vUv);
@@ -59,6 +75,9 @@ export class Post {
           vec3 c = texture2D(tColor, vUv).rgb;
           #endif
           float z = lin(vUv);
+          #ifdef RH_BLUR
+          if (uShut > 0.0) c = smeared(vUv, c, z);
+          #endif
           // at speed the edges of the picture streak toward its middle (fx.z; nothing is read when it is 0)
           if (fx.z > 0.01) { vec2 q = vUv - 0.5; float k = fx.z * smoothstep(0.08, 0.5, dot(q, q) * 1.6) * smoothstep(4.0, 14.0, z);
             if (k > 0.004) { vec2 st = -q * k * 0.035; c = (c * 2.0 + min(texture2D(tColor, vUv + st).rgb, vec3(16.0)) + min(texture2D(tColor, vUv + st * 2.0).rgb, vec3(16.0)) + min(texture2D(tColor, vUv + st * 3.0).rgb, vec3(16.0))) / 5.0; } }
@@ -121,7 +140,14 @@ export class Post {
       const S = this.shaft.uniforms; S.tDepth.value = this.rt.depthTexture; S.sun.value.set(v.x * 0.5 + 0.5, v.y * 0.5 + 0.5); S.asp.value = this.w / this.h; pass(this.shaft, this.b2);
       this.blur.uniforms.t.value = this.b2.texture; this.blur.uniforms.px.value.set(1 / this.b1.width, 1 / this.b1.height); pass(this.blur, this.g1); u0.tShaft.value = this.g1.texture;
     }
-    u0.fx.value.set(this.fx.mist, shafts > 0.01 ? shafts : 0, this.fx.speed, 0); u0.mistY.value = this.fx.floor; u0.camPos.value.copy(camera.position);
+    if (this.shade && !still) {
+      // how the last picture saw the world, and how long the shutter stood open against the time between the two (1/110 s:
+      // the same smear at 60 pictures a second as at 120). Not after a cut, a long wait, or with the camera all but standing.
+      const now = performance.now(), dt = (now - (this._t || 0)) / 1000, was = this._was || (this._was = { m: new THREE.Matrix4(), p: camera.position.clone() }), gone = was.p.distanceTo(camera.position);
+      u0.uShut.value = this.shut !== undefined ? this.shut : dt > 0.0005 && dt < 0.1 && gone < dt * 120 + 0.2 ? Math.min(1, 1 / 110 / dt) : 0; u0.back.value.copy(was.m);
+      was.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); was.p.copy(camera.position); this._t = now;
+    }
+    u0.fx.value.set(this.fx.mist, shafts > 0.01 ? shafts : 0, this.shade ? 0 : this.fx.speed, 0); u0.mistY.value = this.fx.floor; u0.camPos.value.copy(camera.position);
     const u = this.final.uniforms; u.tColor.value = this.rt.texture; u.tDepth.value = this.rt.depthTexture; u.tBloom.value = this.b1.texture;
     u.nf.value.set(camera.near, camera.far); u.proj.value.set(camera.projectionMatrix.elements[0], camera.projectionMatrix.elements[5]); u.camRot.value.setFromMatrix4(camera.matrixWorld);
     pass(this.final, null);

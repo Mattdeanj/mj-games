@@ -9,7 +9,8 @@ const SRC = path.join(ROOT, "client/games/rig-hero"), ART = path.join(ROOT, "cli
 const OUT = path.resolve(process.argv[2] || path.join(ROOT, "../rh-artifact"));
 fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT, { recursive: true });
 for (const d of ["css", "js", "vendor", "models", "textures", "data"]) fs.cpSync(path.join(SRC, d), path.join(OUT, d), { recursive: true });
-fs.rmSync(path.join(OUT, "textures/high"), { recursive: true, force: true });      // High graphics is for a gaming computer on the site: without these it wears the Medium photos
+const HIGH = process.env.HIGH === "1";      // a copy for trying the unfinished High out on a gaming computer: published as its own artifact, never over the phone copy
+if (!HIGH) fs.rmSync(path.join(OUT, "textures/high"), { recursive: true, force: true });      // High graphics is for a gaming computer on the site: without these it wears the Medium photos
 const copy = (from, to, keep) => { fs.mkdirSync(path.join(OUT, to), { recursive: true }); for (const f of fs.readdirSync(path.join(ART, from))) if (keep(f)) fs.copyFileSync(path.join(ART, from, f), path.join(OUT, to, f)); };
 copy("trails", "art/trails", f => /^t\d+\.webp$/.test(f));
 copy("gear/prints", "art/gear/prints", f => f.endsWith(".webp"));
@@ -29,9 +30,10 @@ for (const t of fs.readdirSync(path.join(OUT, "data"))) {
   }
   meta.bundles = map; fs.writeFileSync(path.join(d, "meta.json"), JSON.stringify(meta));
 }
-const html = fs.readFileSync(path.join(SRC, "index.html"), "utf8").replace('<script type="module" src="js/app.js"></script>', '<script>window.RH_ART = "art/"; window.RH_STANDALONE = true;</script>\n    <script type="module" src="js/app.js"></script>')
+const html = fs.readFileSync(path.join(SRC, "index.html"), "utf8").replace('<script type="module" src="js/app.js"></script>', '<script>window.RH_ART = "art/"; window.RH_STANDALONE = true;' + (HIGH ? " window.RH_HIGH = true;" : "") + '</script>\n    <script type="module" src="js/app.js"></script>')
   .replace(/^ *<link rel="(manifest|apple-touch-icon|icon)"[^\n]*\n/gm, "");      // the home screen files stay with the site copy
 fs.writeFileSync(path.join(OUT, "index.html"), html);
+if (HIGH) fs.writeFileSync(path.join(OUT, "index.html"), html.replace(/<title>[^<]*<\/title>/, "<title>Rig Hero High graphics test</title>"));
 const files = [];
 (function walk(d) { for (const f of fs.readdirSync(d).sort()) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) walk(p); else files.push({ as: path.relative(OUT, p).split(path.sep).join("/"), path: p, size: fs.statSync(p).size }); } })(OUT);
 // index.html and the code go first, so the first publish is already a working page

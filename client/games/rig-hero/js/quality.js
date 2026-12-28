@@ -3,7 +3,7 @@
 // Low is the bare minimum for a device that cannot keep up. Medium is everything the game drew up to the end of 2026
 // (what was then called High; the lighter Medium of that time is gone). High is for a computer with a real graphics
 // chip and is still being built: its key shows but cannot be pressed until HIGH_READY is true. `?high=1` opens it for
-// trying out.
+// trying out, and so does the test copy (`HIGH=1 node tools/rig-hero/artifact.mjs`), whose page sets window.RH_HIGH.
 // No three.js in here, so tests/quality.mjs can run it in Node.
 export const HIGH_READY = false;
 export const GRAPHICS = [["low", "Low"], ["medium", "Medium"], ["high", "High"]];
@@ -11,7 +11,8 @@ export const HIGH_NOTE = "High is being built for gaming computers and is not re
 const LOOK = 2;      // which meaning of the three names a save was written under
 const STRUGGLED = 0.6;      // the old Medium was already down to about its smallest picture on this device (js/pace.js)
 
-export const highOpen = params => HIGH_READY || !!(params && params.get("high") === "1");
+const TEST = typeof window !== "undefined" && !!window.RH_HIGH;
+export const highOpen = params => HIGH_READY || TEST || !!(params && params.get("high") === "1");
 
 // Put a saved { quality, pace } right, in place. The old High is the new Medium, with the sharpness it had settled at.
 // The old Medium becomes the new one too, except where that is too much: on a device that could not hold even the old
@@ -28,7 +29,7 @@ export function settle(o, open = HIGH_READY, small = false) {
 }
 // What a first-time player starts on. A tablet has a phone's chip and four times its pixels, so it starts on Low.
 export const isTablet = (coarse, shortSide) => coarse && shortSide >= 700;
-export const firstQuality = (coarse, shortSide) => isTablet(coarse, shortSide) ? "low" : "medium";
+export const firstQuality = (coarse, shortSide) => isTablet(coarse, shortSide) ? "low" : TEST && !coarse ? "high" : "medium";
 
 // Which graphics chip is drawing the game. A gaming laptop has two, and Windows decides which one a browser gets: a page
 // can only ask (js/app.js asks for the strong one), so Settings shows the answer. Returns { name, weak } or null.
