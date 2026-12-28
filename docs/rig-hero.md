@@ -5488,7 +5488,7 @@ the way to 60 mph, because tires limit it at the start and the revs drop at each
 How it works now, high range only (low range, where obstacles are graded, drives as before; only its tachometer lost the double count):
 
 - `redlineSpeed` (`js/tuning.js`): the road speed at the redline from the redline, first gear, the axle and the tire. Rigs in `GUESSED`
-  (figures estimated) and electric rigs keep the old way. A box with a crawler gear pulls away in `lo` (the Unimog in third).
+  (figures estimated) and electric rigs keep the old way. An engine swap that revs far higher gets an axle to suit (`SWAP_FIRST`, `SWAP_TOP`), and top gear is good for 50 mph on any tire (`TOP_LEAST`). A box with a crawler gear pulls away in `lo` (the Unimog in third).
 - Traction control from the first turn of the wheels on pavement, aids On (`off`, `TC_AWAY` in `js/physics.js`). Launch control uses it in four-wheel drive.
 - The box holds its gear while tires spin on pavement too, on the limiter, except with one side on the grass (`split`). `UP_FOOT` lets part
   throttle build more revs, `KICK` takes a lower gear sooner when floored, `STALL` holds the launch revs until the road catches up.
