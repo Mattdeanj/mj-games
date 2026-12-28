@@ -42,6 +42,7 @@ import { Antarctica } from "./antarctica.js";
 import { City } from "./city.js";
 import { Drag } from "./drag.js";
 import { Arena, rearSteerKey } from "./arena.js";
+import { Derby } from "./derby.js";
 import { Playground } from "./playground.js";
 import { Town } from "./town.js";
 import { HillShade } from "./hill-shade.js";
@@ -106,8 +107,9 @@ export class Game {
     const mode = app.seat ? app.seat.play : net ? "" : app.mode;      // (split screen: what the two picked on the join screen)
     this.jobsMode = mode === "jobs";      // recovery jobs (js/recovery-jobs.js): the stuck rig takes the convoy rig's place
     this.raceSetup = mode === "race" && app.raceSetup ? app.main.raceSetup() : null;      // racing (js/race.js): the rivals take the convoy rig's place
+    this.derbySetup = mode === "derby" && trailId === "k4" && app.derbySetup ? app.derbySetup() : null;      // the demolition derby (js/derby.js), in a pit on the arena's ground
     this.convoyGear = app.convoyGear && RIG[convoyId] && app.convoyGear() ? new Set([...app.convoyGear(), ...(RIG[convoyId].comes || [])]) : null;                                  // the convoy rig's own gear and mods, when it has been given any
-    this.convoyRig = net || this.jobsMode || this.raceSetup ? null : RIG[convoyId] || null; this.convoy = null; this.aim = false; this.gear = new Set([...gearIds, ...(this.rig.comes || [])]);      // and what the rig comes with
+    this.convoyRig = net || this.jobsMode || this.raceSetup || this.derbySetup ? null : RIG[convoyId] || null; this.convoy = null; this.aim = false; this.gear = new Set([...gearIds, ...(this.rig.comes || [])]);      // and what the rig comes with
     this.settings = app.settings; shareFiles = app.seat ? (url, get) => app.seat.split.file(url, get) : null;
     this.input = app.input; this.sound = app.sound; this.feel = new Feel(app.settings);
     this.running = false; this.paused = false; this.done = false;
@@ -166,7 +168,7 @@ export class Game {
     if (meta.polar) this.polar = new Antarctica(this);      // the two stations, the flagged route, shelters and wildlife
     if (this.track && this.track.mats && this.track.mats[0]) rubberOn(this.track.mats[0], this.tracks);      // skid marks show on the circuit's own road surface
     if (meta.drag) this.drag = new Drag(this);
-    if (meta.arena) this.arena = new Arena(this);      // the freestyle arena: its ramps and cars are in the world before the rig is set down
+    if (meta.arena) this.arena = this.derbySetup ? new Derby(this) : new Arena(this);      // the freestyle arena: its ramps and cars are in the world before the rig is set down
     this.parts = new Particles(scene, this.settings.quality === "low" ? 200 : 800, this.settings.quality === "low");
     { const S = this.sky.S, k = Math.min(1, this.sky.sunK), t = this.parts.mat.uniforms.uTint.value; t.set(S.sun).multiplyScalar(0.62 * k * Math.min(1, 0.35 + Math.sin(S.sunEl * Math.PI / 180) * 1.6)).add(new THREE.Color(S.zenith).lerp(new THREE.Color(S.horizon), 0.6).multiplyScalar(0.42 * Math.min(1.4, S.amb))); }      // dust is seen by the day's light: dim and warm at dusk, grey under cloud
     this.recovery = new Recovery(scene);
@@ -182,6 +184,7 @@ export class Game {
     this.card.n = world.obstacles.length;
     this.rubs = new Rubs(this.marks, new THREE.Color(this.rig.color), this.card); this.convoyRubs = this.convoy ? new Rubs(this.marks, new THREE.Color(this.convoy.rig.color)) : null;
     if (this.convoy) this.convoy.grime = new Grime(this.convoy.model, this.convoy.veh, this._grimeCols[0], this._grimeCols[1]);
+    if (this.derby) await this.derby.load();
     if (this.jobsMode) this.jobs = new Jobs(this);
     if (this.raceSetup) { this.race = new Race(this, this.raceSetup); await this.race.load(); }
     else if (this.net && canRace && !this.jobs) this.race = new Race(this, null);      // in a room anyone can call a race
@@ -263,6 +266,7 @@ export class Game {
     const m = this.world.meta; this.setKid(!!this.settings.kid);
     if (this.race && this.race.setup) { this.race.begin(); this.hud.flash("Race · " + m.name, "Lights, then go. First to the finish " + (this.race.fin >= (this.world.finishS || this.world.length) - 9 ? "at the end of the trail" : "gate, " + ((this.race.fin - (this.world.startS || 0)) / 1609.34).toFixed(1) + " miles on")); }
     else if (this.jobs) this.hud.flash(this.net ? "Recovery jobs together" : "Recovery jobs", m.name + " · " + this.jobs.list.length + (this.jobs.list.length > 1 ? " rigs to pull out" : " rig to pull out"));
+    else if (this.derby) this.hud.flash("Demolition derby", "Last rig running wins");
     else this.hud.flash(m.name, m.arena ? "Ramps, crush cars and a freestyle clock" : this.app.stateName(m.state) + " · " + (m.length / 1609.34).toFixed(1) + " miles");
     const P = this.app.seat && this.input.pads; this.hud.tip(P && P.connected ? P.label("gas") + " is gas, " + P.label("brake") + " brakes and reverses. Hold " + P.label("rig") + " for the rest of the rig's controls." : matchMedia("(pointer: coarse)").matches ? this.rig.cannon ? "Steer left, pedals right. Hold the brake to reverse. Drag the view to aim the cannon, then tap Fire." : "Steer left, pedals right. Slide a pedal up for more; brake to the top is the e-brake. Hold the brake to reverse." : "W A S D or the arrow keys to drive. Hold S to reverse. " + (this.rig.cannon ? "Drag the view to aim, F to fire." : "The rig's controls are bottom left."), 8);
     requestAnimationFrame(this._frame);
@@ -292,6 +296,7 @@ export class Game {
     this._pad(dt, inp);
     if (this.drag) inp = this.drag.hold(inp);
     if (this.race) inp = this.race.hold(inp);
+    if (this.derby) inp = this.derby.hold(inp);
     if (this.air && (this.air.t -= dt) <= 0) { v.pressure = this.air.i; this.air = null; for (const wh of v.wheels) wh.flat = wh.flat; this.hud.sync(); }
     if (this.busy > 0 || this.done) { inp = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true }; if (this.busy > 0) { this.busy -= dt; if (this.busy <= 0) this._busyDone(); } }
     this.inp = inp;
@@ -307,6 +312,7 @@ export class Game {
       v.step(1 / 60, inp);
       if (this.net) { for (const r of this.rigs()) { const note = r.step(1 / 60); if (note) { this.hud.say(note, 3); this.hud.sync(); } } }
       else if (this.convoy) { const note = this.convoy.step(1 / 60); if (note) { if (/strap/.test(note)) this.hud.say(note, 3); else this.hud.news(note, 3); this.hud.sync(); } }
+      if (this.derby) this.derby.step(1 / 60);
       if (this.race) { const note = this.race.step(1 / 60); if (note) this.hud.news(note, 3); }
       // What stands still is looked at every step, not once a drawn frame: at 20 frames a second a rig at 80 mph moves 1.8 m between frames, and went through a tree.
       this._trees(); if (this.city) this.city.solid(this); if (this.polar) this.polar.solid(this.veh, this.rig.w * 0.55);
@@ -739,7 +745,7 @@ export class Game {
   }
   // Eject: the Tumbler is finished and its driver rides on with the two front wheels, as the Batpod.
   async ejectPod() {
-    if (this.pod || !this.rig.jet || this.done || this._ejecting) return; this._ejecting = true;
+    if (this.pod || !this.rig.jet || this.done || this._ejecting) return; if (this.derby) return this.hud.say("Not in the derby: the Tumbler stays in one piece, for as long as it can.", 3); this._ejecting = true;
     let asset; try { asset = await loadRig(POD); } catch (e) { console.error(e); this._ejecting = false; this.hud.say("The Batpod would not release.", 3); return; }
     const v = this.veh, m = v.m, fx = -m[6], fz = -m[8], sp = Math.max(9, v.fwdSpeed), at = [v.p[0], v.p[1], v.p[2]], R = Math.random;
     if (this.convoy && this.convoy.strap) this.convoy.unstrap(); v.winch = null; this.recovery && this.recovery.clear && this.recovery.clear();
@@ -1135,6 +1141,8 @@ export class Game {
       ty += Math.min(lift, 14);
       // in a city, keep walls from getting between them too: the camera comes in to the near side of the wall
       if (this.city) { const u = this.city.sight(p[0], p[2], tx, tz, ty); if (u < 1) { tx = p[0] + (tx - p[0]) * u; tz = p[2] + (tz - p[2]) * u; ty = p[1] + 0.9 + (ty - p[1] - 0.9) * Math.max(u, 0.6); } }
+      // in the derby's small pit the camera stays inside the wall: it comes in and keeps its height, never into the seats
+      if (this.derby) { let u = 1; while (u > 0.25 && this.derby.out(p[0] + (tx - p[0]) * u, p[2] + (tz - p[2]) * u) > -0.4) u -= 0.05; if (u < 1) { ty += (1 - u) * dist * 0.2; tx = p[0] + (tx - p[0]) * u; tz = p[2] + (tz - p[2]) * u; } }
       // it looks a little ahead of the rig; from high overhead that would slide the rig down the screen (and on a phone under
       // the controls), so there it looks at the rig, or behind it
       const ahead = 2.5 - (portrait ? 5 : 2) * Math.max(0, (Math.sin(pitch) - 0.6) / 0.4);
@@ -1162,7 +1170,7 @@ export class Game {
     this.app.fit();
     this.model.sync(this.inp); if (this.wrecker) this.wrecker.update(dt, CALM); this._nod(dt); this._jet(dt); this._nos(dt); this._wreck(dt); if (this.gadgets && this.gadgets.post) this.gadgets.post(dt);
     for (const c of this.rigs()) { c.sync(); if (c.grime) c.grime.update(dt, this.rain); }
-    this.grime.update(dt, this.rain); if (this.race) this.race.sync(dt);
+    this.grime.update(dt, this.rain); if (this.race) this.race.sync(dt); if (this.derby) this.derby.sync(dt);
     this._camera(this.app.hooks && this.app.hooks.dt || dt); if (this.cannon) this.cannon.draw();
     const c = this.camera.position;
     this.view.update(v.p[0], v.p[2], 1, this.q);

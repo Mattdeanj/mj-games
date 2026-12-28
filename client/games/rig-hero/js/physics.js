@@ -409,7 +409,7 @@ export class Vehicle {
       // the rig and still sits flat, its sidewalls taking up to TYRE_LEAN of tilt. Only a step or an edge under it shows.)
       let swx = rx * wc - fx0 * wsn, swy = ry * wc - fy0 * wsn, swz = rz * wc - fz0 * wsn; const hwd = this.tw * 0.4;
       if (wh.contact) { const nu = wh.nx * ux + wh.ny * uy + wh.nz * uz, k = Math.max(-TYRE_LEAN, Math.min(TYRE_LEAN, (wh.nx * swx + wh.ny * swy + wh.nz * swz) / Math.max(0.4, nu))); swx -= ux * k; swy -= uy * k; swz -= uz * k; }
-      const rr = wh.flat ? r * 0.86 : r - this.squash, rsh = rr, sunk = wh.sinkG;
+      const rr = wh.gone ? r * 0.5 : wh.flat ? r * 0.86 : r - this.squash, rsh = rr, sunk = wh.sinkG;
       let b0 = -1e9, b0x = 0, b0y = 0, b0z = 0, bL = -1e9, bLx = 0, bLy = 0, bLz = 0, bR = -1e9, bRx = 0, bRy = 0, bRz = 0;
       for (let k = 0; k < 5; k++) {
         const s = SAMPLE_SIN[k] * rr, c = SAMPLE_COS[k] * rr;
@@ -536,7 +536,7 @@ export class Vehicle {
       if (!wh.board) mu *= PATCH_MIN + (1 - PATCH_MIN) * Math.min(1, (wh.patch - 1 / 3) * 1.5);
       const drop = wh.board ? 0.1 : wh.surf === MUD && this.mudTires ? -0.08 : sd.drop;
       mu *= 1 - drop * Math.min(1, wh.spin / 4);
-      if (wh.flat) mu *= 0.55;
+      if (wh.flat) mu *= wh.gone ? 0.35 : 0.55;      // (gone: a derby can take the whole wheel off, and the corner rides on its hub)
       // an oil slick on the ground (js/gadgets.js): next to no grip for any tyre on it
       if (world.slicks && world.slicks.length) for (const sl of world.slicks) { const dx = wh.px - sl.x, dz = wh.pz - sl.z; if (dx * dx + dz * dz < sl.r * sl.r) { mu *= 0.28; break; } }
       if (wh.surf === ASPHALT && !wh.board) mu *= this.pave;
@@ -893,7 +893,7 @@ export class Vehicle {
       const soft = wh.board ? 0 : sd.soft * (1 - 0.6 * airN) * (sd.soft > 0.4 ? gp : 1);
       // sand carries a tyre that keeps moving and swallows one that crawls; mud and snow drag harder the faster you push through
       const av = Math.abs(vl), surfDrag = wh.board ? 0 : wh.surf === SAND ? -sd.rr * 0.3 * Math.min(1, av / 7) : wh.surf === MUD ? 0.011 * Math.min(av, 8) : wh.surf === SNOW ? 0.005 * Math.min(av, 10) : 0;
-      let rr = surfDrag + sd.rr * (1 - sd.float * airN) * (sd.soft > 0.4 && !wh.board ? 0.35 + 0.65 * gp : 1) + (sd.soft < 0.2 ? 0.012 * air : 0) + Math.min(0.5, 1.0 * wh.sink / r) + (wh.flat ? 0.12 : 0); if (wh.surf !== ASPHALT) rr *= this.tread.rr;
+      let rr = surfDrag + sd.rr * (1 - sd.float * airN) * (sd.soft > 0.4 && !wh.board ? 0.35 + 0.65 * gp : 1) + (sd.soft < 0.2 ? 0.012 * air : 0) + Math.min(0.5, 1.0 * wh.sink / r) + (wh.flat ? wh.gone ? 0.3 : 0.12 : 0); if (wh.surf !== ASPHALT) rr *= this.tread.rr;
       const roll = N * rr * vl / (Math.abs(vl) + 0.25), wade = wh.water > 0.05 ? vl * Math.abs(vl) * 260 * Math.min(wh.water, 1.0) + vl * 120 * wh.water : 0;
       fxw -= roll + wade;
       // What the tyre has to push out of its way (snow, sand, mud, water) presses on its face, not on its tread: it slows

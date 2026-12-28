@@ -41,9 +41,10 @@ export class Gadgets {
     this.g = game; this.bond = !!game.rig.bond; this.strap = !game.rig.rocket && !game.rig.bond && !game.rig.jet && !game.rig.time && !game.rig.pod && game.gear.has("thrusters"); this.rocket = !!game.rig.rocket || this.strap; this.time = !!game.rig.time; this.tj = { state: "idle", k: 0, t: 0, n: 0 }; this.foldK = 0; this.fanK = 0; this.wingK = 0; this.t = 0; this.on = {}; this.keys = {}; this.mines = []; this.rockets = []; this.slickMesh = [];
     this.fire = { guns: 0, minis: 0, cannons: 0 }; this.fireT = 0; this.oilT = 0; this.smokeT = 0; this.washT = 0; this.ramT = 0; this.ramK = 0; this.shieldK = 0; this.slashK = 0;
     this.seat = null; this.camT = 0; this.plate = 0; this.plateT = 0; this.obSeen = game.obNext; this.cork = 0;
-    game.world.slicks = [];
+    if (!game.hud.bare || !game.world.slicks) game.world.slicks = [];
     this.bind();
     this._panel();
+    if (game.hud.bare) return;      // a rival's own set, in the derby: no keys, no camera
     const cam = game._camera.bind(game);
     game._camera = (dt, snap) => { cam(dt, snap); if (this.camT > 0 && this.seat) { const p = this.seat.getWorldPosition(new THREE.Vector3()), c = game.camera, v = game.veh; c.position.set(v.p[0] + 0.5, Math.max(p.y + 7, v.p[1] + 9), v.p[2] + 0.5); c.lookAt(v.p[0], v.p[1], v.p[2]); } };
   }
@@ -82,6 +83,7 @@ export class Gadgets {
     if (this.card) list.push(
       ["fly", "Fly", "Hover on the thrusters. Steering up does the same. Gas and steering fly it, steering up and down climbs and descends; steer down at the bottom, or press again, to set down.", true],
       ["jump", "Jump", "Fire the corner thrusters and leap"], ["kick", "Roll", "Kickflip: leap and roll a full turn"], ["back", "Flip", "Backflip: leap and go over backwards, a full turn"], ["spin", "Spin", "Flat spin: leap and spin a full turn, level"]);      // short names: these share a panel with the rig's own keys      // the gear card has the thrusters, not the fans
+    if (game.hud.bare) return;
     // the keys
     if (this.open) { this.open.remove(); this.panel.remove(); } this.keys = {}; for (const k in this.on) this.on[k] = false; for (const k in this.fire) this.fire[k] = 0;
     const hud = game.hud, acts = hud.root.querySelector(".actions");
@@ -116,10 +118,10 @@ export class Gadgets {
   }
   // A point on the rig, in the world: x right, y up from the ground under the rig, z back, in metres.
   at(x, y, z, out = []) { const v = this.g.veh, m = v.m, p = v.p; y -= v.cgH; out[0] = p[0] + m[0] * x + m[3] * y + m[6] * z; out[1] = p[1] + m[1] * x + m[4] * y + m[7] * z; out[2] = p[2] + m[2] * x + m[5] * y + m[8] * z; return out; }
-  others() { const g = this.g, o = []; if (g.net) { for (const r of g.remotes.values()) if (r && r.veh) o.push(r.veh); } else if (g.convoy) o.push(g.convoy.veh); return o; }
+  others() { const g = this.g, o = []; if (g.derby) return g.derby.targets(g.veh); if (g.net) { for (const r of g.remotes.values()) if (r && r.veh) o.push(r.veh); } else if (g.convoy) o.push(g.convoy.veh); return o; }
   set(id, on) { this.on[id] = on; const b = this.keys[id]; if (b) b.setAttribute("aria-pressed", String(!!on)); }
   // Can this rig fly (its own thrusters or hover conversion, or the Thrusters card)?
-  get canFly() { return !!this.keys.fly; }
+  get canFly() { return !!this.keys.fly && !this.g.derby; }
   get flying() { const m = this.g.veh.man; return !!(m && m.hover); }
   // The steering, pushed up or down (climb: 1 to -1). On the ground a firm push up, held a moment, takes off: no need
   // to find the Fly key (the owner, 2026-12-25). In the air it climbs and descends (physics.js), and held down with the
@@ -132,7 +134,7 @@ export class Gadgets {
   }
   use(id) {
     const g = this.g, v = g.veh, hud = g.hud, say = (t, s = 3.5) => hud.say(t, s);
-    if (g.paused || g.done) return;
+    if (g.paused || g.done) return; if (g.derby && !g.derby.arm(id, g.derby.cars.find(c => c.veh === v))) return;      // the derby's weapons have a wait
     switch (id) {
       case "seat": {
         if (this.seat) return;
@@ -256,14 +258,14 @@ export class Gadgets {
   hiss(len) { this._burst(2600, "highpass", 0.5, 0.16, len); }
   boom(k) { this._burst(160, "lowpass", 0.6, 0.9 * k + 0.2, 0.9); this.g.sound.thump(2 + k * 3); }
   // A blast at a point: fire, smoke, dirt, and a shove for every rig near it.
-  blast(x, y, z, reach, push) {
+  blast(x, y, z, reach, push, kind) {
     const g = this.g, P = g.parts, R = Math.random;
     for (let i = 0; i < 70; i++) { const a = R() * 6.283, e = R() * 1.5, s = 3 + R() * 11, hot = R(); P.emit(x, y + 0.2, z, Math.cos(a) * Math.cos(e) * s, Math.sin(e) * s + 2, Math.sin(a) * Math.cos(e) * s, 1, 0.4 + hot * 0.5, 0.1 + hot * 0.2, 0.9, 0.3 + R() * 0.7, 0.5 + R() * 0.5, 4, 2.2); }
     for (let i = 0; i < 40; i++) { const a = R() * 6.283, s = 1 + R() * 4; P.emit(x, y + 0.3, z, Math.cos(a) * s, 2 + R() * 4, Math.sin(a) * s, 0.2, 0.19, 0.18, 0.7, 0.8 + R(), 2 + R() * 1.5, -0.6, 2.4); }
     for (let i = 0; i < 40; i++) { const a = R() * 6.283, s = 3 + R() * 6; P.emit(x, y + 0.1, z, Math.cos(a) * s, 4 + R() * 7, Math.sin(a) * s, 0.45, 0.33, 0.24, 0.9, 0.12 + R() * 0.12, 1.2, 9.8, 0); }
     this.boom(1);
     g.feel.tap(1, true); if (g.input.pads) g.input.pads.pulse(1, 260);
-    const mine = g.veh;
+    const mine = g.veh; if (g.derby) g.derby.burst(kind, mine, x, y, z);
     for (const v of [mine, ...this.others()]) {
       const dx = v.p[0] - x, dz = v.p[2] - z, d = Math.hypot(dx, dz); if (d > reach) continue;
       const k = push * (1 - d / reach), n = Math.max(0.5, d); v.v[0] += dx / n * k; v.v[2] += dz / n * k; v.v[1] += k * 0.45;
@@ -284,6 +286,7 @@ export class Gadgets {
       const a = this.at(x, y, v.noseZ - 0.3), sp = 0.012, d = [f[0] + (R() - 0.5) * sp, f[1] + (R() - 0.5) * sp, f[2] + (R() - 0.5) * sp];
       P.emit(a[0], a[1], a[2], v.v[0], v.v[1], v.v[2], 1, 0.85, 0.4, 1, heavy ? 0.5 : 0.28, 0.05, 0, 0);
       for (let i = 0; i < 3; i++) { const s = 150 - i * 9; P.emit(a[0] + d[0] * i * 0.5, a[1] + d[1] * i * 0.5, a[2] + d[2] * i * 0.5, d[0] * s, d[1] * s, d[2] * s, 1, 0.9, 0.5, 1, heavy ? 0.12 : 0.07, 0.3, 3.01, 0); }
+      if (g.derby && g.derby.round(heavy ? "cannon" : this.fire.minis > 0 ? "mini" : "gun", v, a, d)) continue;
       // where it lands: step along the line until it is under the ground
       for (let t = 4; t < 70; t += 2.5) { const px = a[0] + d[0] * t, py = a[1] + d[1] * t - 0.02 * t, pz = a[2] + d[2] * t, gy = w.ground(px, pz);
         if (py < gy) { for (let i = 0; i < (heavy ? 5 : 2); i++) P.emit(px, gy + 0.05, pz, (R() - 0.5) * 2, 1.5 + R() * 2.5, (R() - 0.5) * 2, 0.6, 0.48, 0.36, 0.7, 0.2 + R() * 0.2, 0.7, 2, 1.4); break; } }
@@ -322,7 +325,8 @@ export class Gadgets {
     // the moving parts
     this.slashK = ease(this.slashK, this.on.slash, 5);
     for (const s of this.slashers) { s.visible = this.slashK > 0.02; s.position.x = -(1 - this.slashK) * 0.3; }
-    if (this.on.slash) for (const o of this.others()) { const dx = o.p[0] - v.p[0], dz = o.p[2] - v.p[2], fw = dx * -m[6] + dz * -m[8], side = dx * m[0] + dz * m[2]; if (Math.abs(fw) < 2.6 && Math.abs(side) < 2.5) { const s = Math.sign(side) || 1; o.v[0] += m[0] * s * 6 * dt; o.v[2] += m[2] * s * 6 * dt; const a = this.at(s * 1.0, 0.34, 0); for (let i = 0; i < 3; i++) P.emit(a[0], a[1], a[2], m[0] * s * (2 + R() * 4) + (R() - 0.5) * 3, 1 + R() * 3, m[2] * s * (2 + R() * 4) + (R() - 0.5) * 3, 1, 0.8, 0.35, 1, 0.05, 0.35, 9.8, 0); if (R() < 0.2) this._burst(3200, "bandpass", 4, 0.2, 0.08); } }
+    if (this.on.slash) for (const o of this.others()) { const dx = o.p[0] - v.p[0], dz = o.p[2] - v.p[2], fw = dx * -m[6] + dz * -m[8], side = dx * m[0] + dz * m[2]; if (Math.abs(fw) < 2.6 && Math.abs(side) < 2.5) { const s = Math.sign(side) || 1; if (g.derby) g.derby.slash(v, o, s, dt); else {
+      o.v[0] += m[0] * s * 6 * dt; o.v[2] += m[2] * s * 6 * dt; } const a = this.at(s * 1.0, 0.34, 0); for (let i = 0; i < 3; i++) P.emit(a[0], a[1], a[2], m[0] * s * (2 + R() * 4) + (R() - 0.5) * 3, 1 + R() * 3, m[2] * s * (2 + R() * 4) + (R() - 0.5) * 3, 1, 0.8, 0.35, 1, 0.05, 0.35, 9.8, 0); if (R() < 0.2) this._burst(3200, "bandpass", 4, 0.2, 0.08); } }
     // the passenger, and the roof panel that went first; both are back a few seconds later
     if (this.seat) {
       this.seatT += dt; this.seatV -= 9.8 * dt; const p = this.seat; p.position.y += this.seatV * dt; p.position.z += 2.2 * dt; p.rotation.x -= 2.4 * dt;
@@ -338,14 +342,15 @@ export class Gadgets {
         const d = new THREE.Mesh(this.oilGeo || (this.oilGeo = new THREE.CircleGeometry(1.9, 18).rotateX(-Math.PI / 2)), this.oilMat || (this.oilMat = new THREE.MeshStandardMaterial({ color: 0x050506, roughness: 0.08, metalness: 0.6, transparent: true, opacity: 0.82, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 })));
         const nn = [0, 1, 0]; w.normal(a[0], a[2], nn); d.position.set(a[0], w.ground(a[0], a[2]) + 0.03, a[2]); d.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(nn[0], nn[1], nn[2]).normalize()); d.scale.setScalar(0.85 + R() * 0.3); d.renderOrder = 2; g.scene.add(d); this.slickMesh.push(d); }
     }
-    { const s = g.world.slicks; for (let i = s.length - 1; i >= 0; i--) { s[i].t -= dt; if (s[i].t <= 0) { s.splice(i, 1); const d = this.slickMesh.splice(i, 1)[0]; if (d) g.scene.remove(d); } } }
+    if (!g.hud.bare) { const s = g.world.slicks; for (let i = s.length - 1; i >= 0; i--) { s[i].t -= dt; if (s[i].t <= 0) { s.splice(i, 1); const d = this.slickMesh.splice(i, 1)[0]; if (d) g.scene.remove(d); } } }
     if (this.smokeT > 0) { this.smokeT -= dt; for (let i = 0; i < 3; i++) { const a = tail(0.45), c = 0.55 + R() * 0.2; P.emit(a[0], a[1], a[2], v.v[0] * 0.3 + m[6] * 2 + (R() - 0.5) * 2, 0.6 + R(), v.v[2] * 0.3 + m[8] * 2 + (R() - 0.5) * 2, c, c, c, 0.75, 0.7 + R() * 0.6, 5 + R() * 3, -0.25, 1.5); } }
     // mines and rockets
-    for (let i = this.mines.length - 1; i >= 0; i--) { const mn = this.mines[i]; mn.t -= dt; mn.m.material.emissiveIntensity = Math.sin(this.t * (mn.t < 1 ? 30 : 12)) > 0 ? 3 : 0; if (mn.t <= 0) { const p = mn.m.position; g.scene.remove(mn.m); this.mines.splice(i, 1); this.blast(p.x, p.y, p.z, 9, 7); } }
+    for (let i = this.mines.length - 1; i >= 0; i--) { const mn = this.mines[i]; mn.t -= dt; if (g.derby && mn.t < 1.2 && (mn.w = (mn.w || 0) + dt) < 25 && !this.others().some(o => Math.hypot(o.p[0] - mn.m.position.x, o.p[2] - mn.m.position.z) < o.L * 0.5 + 0.4)) mn.t = 1.2; else if (g.derby && mn.w > 0 && mn.t < 1.19) mn.t = 0;      // in the derby it lies there until somebody drives onto it
+      mn.m.material.emissiveIntensity = Math.sin(this.t * (mn.t < 1 ? 30 : 12)) > 0 ? 3 : 0; if (mn.t <= 0) { const p = mn.m.position; g.scene.remove(mn.m); this.mines.splice(i, 1); this.blast(p.x, p.y, p.z, 9, 7, "mine"); } }
     for (let i = this.rockets.length - 1; i >= 0; i--) { const r = this.rockets[i], p = r.m.position; r.t -= dt; r.v[1] -= 4 * dt; p.x += r.v[0] * dt; p.y += r.v[1] * dt; p.z += r.v[2] * dt; r.m.lookAt(p.x + r.v[0], p.y + r.v[1], p.z + r.v[2]);
       for (let k = 0; k < 2; k++) P.emit(p.x, p.y, p.z, (R() - 0.5), (R() - 0.5), (R() - 0.5), 0.8, 0.8, 0.8, 0.6, 0.25, 1.2, -0.3, 1.2); P.emit(p.x, p.y, p.z, 0, 0, 0, 1, 0.7, 0.3, 1, 0.3, 0.06, 0, 0);
-      let hit = p.y < g.world.ground(p.x, p.z) + 0.1 || r.t <= 0; for (const o of this.others()) if (Math.hypot(o.p[0] - p.x, o.p[1] - p.y, o.p[2] - p.z) < 2.2) hit = true;
-      if (hit) { g.scene.remove(r.m); this.rockets.splice(i, 1); this.blast(p.x, p.y, p.z, 8, 6); } }
+      let hit = p.y < g.world.ground(p.x, p.z) + 0.1 || r.t <= 0; for (const o of this.others()) if (Math.hypot(o.p[0] - p.x, o.p[1] - p.y, o.p[2] - p.z) < (g.derby ? 1.9 : 2.2)) hit = true;
+      if (hit) { g.scene.remove(r.m); this.rockets.splice(i, 1); this.blast(p.x, p.y, p.z, 8, 6, "rocket"); } }
   }
   // The Tumbler has become the Batpod, or the Batpod a Tumbler again: new parts, new keys.
   podded() { if (this.on.stealth) this.use("stealth"); for (const mn of this.mines) this.g.scene.remove(mn.m); this.mines.length = 0; this.bind(); this._panel(); }

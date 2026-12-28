@@ -1326,6 +1326,31 @@ The fourth entry under Tracks is not a real place: a stadium floor, 124 by 80 m 
 - Not done: other drivers in an online room do not see which cars you crushed or your score (each browser has its own);
   nobody has driven it by hand on a phone yet, so its frame rate there is not measured.
 
+## The demolition derby (`js/derby-core.js`, `js/derby.js`, `js/wreck.js`; owner, 2026-12-28: "its own gaming mode ... any body parts that can fall off, tires that can pop, systems that can become disabled ... vehicles with weapons to actually do damage ... some vehicles are more armored than others")
+
+Its own mode on the home screen: 1 to 5 computer rigs in a pit 76 by 50 m, last one running wins. Damage exists only here:
+`game.derby` and `game.strike` are not there in any other mode, and no trail, race or arena code asks for them.
+
+- **The rules** are in `derby-core.js` and draw nothing, so Node can play whole heats. `Damage` is one rig's state: five sides, engine,
+  gearbox, radiator, steering, weapons, four wheels (over half gone the tire is flat, at nothing the wheel is off) and ten panels. A hit is worth
+  the speed it takes out of the rig, so a heavy rig hurts a light one more; the rig that drives into another is braced and hurt less.
+  What gets past a side grows as that side is beaten flat. Engine or gearbox at nothing, three wheels gone, or boiled dry: out.
+- **Armor** (`armorOf`): divides what lands by 1 + 4 x armor. Tumbler 0.7, Aston Martin 0.4, Humvee and Cybertruck 0.3, the tank 1. `rig.armor` in
+  `js/rigs.js` wins over the table. Skid plates and a roll cage from the gear cards add a little.
+- **Weapons** (`WEAPONS`): what each round does, and how long until it works again. `js/gadgets.js` asks `derby.arm(id)` before anything fires and reports
+  through `derby.round`, `burst` and `slash`; `js/cannon.js` reports to `game.strike`. Computer rigs fire through `RivalArms`, the same gadgets without a screen.
+  The film cars cannot fly or eject here. A front beaten in puts the weapons out.
+- **The drivers** (`DerbyDriver`): pick somebody near and hurt, aim where they will be, back out after a hit, turn round and use the tail once the nose is gone. Easy
+  drives slower and mostly leaves you alone. Two rules end a heat that would drag: metal tires (`TIRED`), and 55 seconds without a hit is counted out.
+- **The metal** (`Wreck`): when the pit loads, each rig's body is thinned to a budget (`BUDGET`, by graphics quality), cut into panels along where they
+  meet, and its big faces divided so they can fold. After that a hit moves points near it. Loose panels hang, then come off as `Scrap`. Nothing was
+  remodelled for this: the cuts are boxes worked out from the rig's own measures. The damage log (`Damage.log`) is all `Wreck.play` reads.
+- **The tank** (`Hull`) keeps its own model: it does not dent, it sparks, and a thrown track is gone. Nine seconds between rounds here, not 4.5.
+- **Checks.** `tests/derby.mjs` (rules, no browser), `tests/derby-sim.mjs [heats] [level] [rig,rig,...]` (whole heats, who wins, how long; run it after changing any
+  number above), `tests/derby-ui.mjs` (the screens, a hit, the weapons, the tank, the camera; `ONLY=` runs one part), the `derby` scene of `tests/hud-overlap.mjs`.
+- **Not done.** Against the computer only: no split screen, no friends online. Heats last 2 to 5 minutes. The balance was set by computer drivers against each other,
+  not by a person. The cuts leave a faint seam on flat dark bodies (Tumbler, Cybertruck). Nothing was timed on a real phone or iPad.
+
 ## The Playground (`js/playground.js`, trail `p1`; owner's ask, 2026-12-24)
 
 "A playground that has all the terrain types, really difficult obstacles, like even more difficult obstacles than we've put

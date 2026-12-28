@@ -31,6 +31,7 @@ const SCENES = [
   ["monaco-race", "?trail=k5&mode=race&rig=porsche-gt3-rs&gear=nitrous"],
   ["monaco-f1", "?trail=k5&mode=race&rig=red-bull-rb1&gear=nitrous,thrusters"],
   ["arena", "?trail=k4&rig=grave-digger&gear=nitrous"],
+  ["derby", "?trail=k4&mode=derby&rig=tumbler&gear=nitrous"],      // the damage picture, how many are left, and the weapons
   ["raceday", "?trail=k7&rig=audi-quattro-s1&gear=nitrous"],
   ["city", "?trail=k20&rig=jeep-wrangler-jl&gear=nitrous,winch"],
   ["town", "?trail=k30&rig=jeep-wrangler-jl&gear=nitrous,thrusters,winch"],

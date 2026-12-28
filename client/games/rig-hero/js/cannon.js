@@ -64,6 +64,7 @@ export class Cannon {
     this.flashes = []; this.light = game.settings.quality !== "high" || !game.rig.cannon ? null : new THREE.PointLight(0xffb060, 0, 60, 1.6); if (this.light) game.scene.add(this.light);
     if (this.mine) this._ui();
   }
+  get wait() { return this.g.derby ? this.g.derby.reload : RELOAD; }      // (a small pit: the derby gives the others longer between rounds)
   get mine() { return !!(this.g.veh.rig.cannon && this.g.veh.gun); }
 
   // ---------------------------------------------------------------- the driver's side: the key and the two marks on the view
@@ -75,6 +76,7 @@ export class Cannon {
   }
   press() {
     const g = this.g, v = g.veh; if (!this.mine || g.paused || g.done || g.busy > 0 || g.race && g.race.holding) return;
+    if (g.derby && !(v.gun.load > 0) && !g.derby.arm("shell")) return;      // the derby has its own say: weapons off, knocked out, not started yet
     if (v.gun.load > 0) { g.sound.click(); return; }
     if (this.fire(v, g.model, null) && !this.told) { this.told = 1; if (!g.kid) g.hud.say("On the way! Drag the view to aim: the turret follows it.", 4); }
   }
@@ -99,7 +101,7 @@ export class Cannon {
     const G = arm(veh); if (G.load > 0) return false;
     const o = muzzle(veh, []), d = [o[3], o[4], o[5]];
     if (at) { const x = at[0] - o[0], y = at[1] - o[1], z = at[2] - o[2], L = Math.hypot(x, y, z) || 1, up = 9.81 * L / (2 * SPEED * SPEED); d[0] = x / L; d[1] = y / L + up; d[2] = z / L; const q = Math.hypot(...d); d[0] /= q; d[1] /= q; d[2] /= q; }
-    G.load = RELOAD; G.kick = KICK; G.n = (G.n + 1) % 1000; const s = this._shell(veh, o, d); G.hit = this._trace(s);
+    G.load = this.wait; G.kick = KICK; G.n = (G.n + 1) % 1000; const s = this._shell(veh, o, d); G.hit = this._trace(s);
     this._flash(veh, o, d); this._recoil(veh, d); return true;
   }
   // Someone else's round, seen from here: it goes from where their barrel is to where they say it lands.
@@ -223,7 +225,7 @@ export class Cannon {
   }
   // the key's ring and the marks on the view, after the camera has moved
   draw() {
-    if (!this.key) return; const g = this.g, G = g.veh.gun, b = this.key, on = this.mine && !g.done, wait = G && G.load > 0, t = wait ? Math.ceil(G.load) + "s" : "ready", pc = (G ? (1 - G.load / RELOAD) * 100 : 0).toFixed(0) + "%"; b.hidden = !on;
+    if (!this.key) return; const g = this.g, G = g.veh.gun, b = this.key, on = this.mine && !g.done, wait = G && G.load > 0, t = wait ? Math.ceil(G.load) + "s" : "ready", pc = (G ? (1 - G.load / this.wait) * 100 : 0).toFixed(0) + "%"; b.hidden = !on;
     if (b._t !== t) { b._t = t; b.lastChild.textContent = t; b.classList.toggle("wait", !!wait); b.setAttribute("aria-label", wait ? "Cannon loading" : "Fire the cannon"); } if (b._pc !== pc) { b._pc = pc; b.style.setProperty("--fill", pc); }
     const show = on && !g.paused && !g.lookBack, W = g.hud.root.clientWidth, H = g.hud.root.clientHeight, put = (e, x, y, z) => { const p = this.v.set(x, y, z).project(g.camera), ok = show && p.z < 1 && Math.abs(p.x) < 0.97 && Math.abs(p.y) < 0.97; e.hidden = !ok; if (ok) e.style.transform = "translate(" + ((p.x + 1) / 2 * W).toFixed(1) + "px," + ((1 - p.y) / 2 * H).toFixed(1) + "px)"; return ok; };
     if (!show || !G.aim) { this.want.hidden = this.lay.hidden = true; return; }
