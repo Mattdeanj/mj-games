@@ -1975,6 +1975,33 @@ where you tap.
 - Check: `node client/games/rig-hero/tests/camp.mjs` (`VIEW=phone` for one screen, `SHOT=dir` for pictures).
   To look at it in every country and light: `node tools/rig-hero/camp-shot.mjs OUT [day,night,...]`.
 
+### Moving between the menus (owner, 2026-12-28: "as smooth as possible")
+
+Every return to the camp and every visit to the garage used to make its 3D picture from nothing, and nearly all of that wait was the
+browser building shaders while the screen stood still. Now:
+
+- **One camp and one garage are kept** between the menus, still and off the page (`App._putAway`, `kept`, `_take`; `put`, `wake` and
+  `lean` in `js/camp.js`; `put` and `open` in `js/garage-view.js`). The trail map is the camp's picture too, also when it was opened from
+  elsewhere. A drive or a split screen lets both go (`App._letGo`). Low graphics, data saver and devices that report under 4 GB keep none.
+- **Back from the map the camera draws out to the camp**, the way it leaned in.
+- **The garage is made ready** about a second after the camp has settled (`App._shopReady`, `GarageView.ahead`).
+- **Nothing is built in one go** (`js/ready.js`): shaders beside the game, pictures one by one, the first drawing ten things at a time,
+  each finished by the graphics chip before the next. three's shader error check is off in the menus, because asking makes the browser wait.
+- The camp stands still while a sheet (Settings, Friends) is open over it.
+
+From the tap until the next picture is there, and the longest time nothing moved, on Medium at 393x660 in a browser that draws in software
+(any picture takes it 0.3 s, so read these against each other, not as phone times):
+
+| Move | Before | Now |
+| --- | --- | --- |
+| Garage to camp | 5.8 s, 2.6 s still | 0.9 s, 0.5 s |
+| Logbook to camp | 5.6 s, 2.5 s still | 0.8 s, 0.4 s |
+| Map to camp | 5.7 s, 2.6 s still | 2.7 s, 0.4 s (a move of the camera) |
+| Camp to garage | 7.9 s, 4.4 s still | 3.4 s, 0.5 s (the ride itself is 1.5 s) |
+
+RULE: a new menu picture goes through `js/ready.js`, and anything a kept picture is told later must check that it is still this screen's
+(`here()` in `js/trip.js`).
+
 ## The trail menu is planning a trip (2026-12-28)
 
 The owner picked three of five ideas for it: the paper map on the hood, the real trail in 3D, and the trailhead board.

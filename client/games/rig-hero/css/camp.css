@@ -26,7 +26,7 @@
   .spot[data-id="garage"] { left: 50%; top: 20%; } .spot[data-id="friends"] { left: 84%; top: 24%; } .spot[data-id="trails"] { left: 74%; top: 44%; } .spot[data-id="logbook"] { left: 47%; top: 44%; } .spot[data-id="settings"] { left: 45%; top: 66%; }
 }
 @media (orientation: landscape) and (max-height: 480px) { .camp-top h1 { font-size: 46px; } .spot.tile { min-height: 40px; padding: 3px 11px 4px 8px; } .spot.tile span { display: none; } .spot.tile b { font-size: 16px; } .spot.tile svg { width: 21px; height: 21px; } .camp-row .key { min-height: 46px; } .camp-dock .home-drive { grid-template-columns: minmax(0, 1fr) auto; padding: 8px 10px 8px 12px; } .camp-dock .home-drive > img { display: none; } .camp-dock .home-drive h3 { font-size: 21px; } .camp-dock .home-drive .kicker { white-space: normal; } }
-@media (prefers-reduced-motion: reduce) { .camp-live, .camp-marks, .camp-dock, .camp-top { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .shop.rode .lot, .shop.rode .shop-bar { animation: none; } .camp-live, .camp-marks, .camp-dock, .camp-top { transition: none; } }
 .riding .camp-pic::after { opacity: 0; }
 /* the camp's last picture stands before the garage's until that one is there, and the garage's keys come up under it */
-.ride-still { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; transition: opacity .5s ease; } .ride-still.off { opacity: 0; } .shop.rode .lot, .shop.rode .shop-bar { animation: rode .4s ease both; } @keyframes rode { from { opacity: 0; } }
+.ride-still { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; transition: opacity .5s ease; } .ride-still.off { opacity: 0; } .shop.rode .lot, .shop.rode .shop-bar, .camp.back .camp-dock, .camp.back .camp-top { animation: rode .4s ease both; } .camp.back .camp-marks { animation: rode .3s ease .4s both; } @keyframes rode { from { opacity: 0; } }

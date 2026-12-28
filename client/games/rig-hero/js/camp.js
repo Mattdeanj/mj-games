@@ -12,6 +12,7 @@ import * as THREE from "../vendor/three.module.min.js";
 import { GLTFLoader } from "../vendor/GLTFLoader.js";
 import { TripView } from "./trip-view.js";
 import { Vehicle } from "./physics.js";
+import { inPieces, shaders } from "./ready.js";
 import { Grime } from "./grime.js";
 import { RIG } from "./rigs.js";
 import { WIDE, TALL } from "./paper-map.js";
@@ -22,7 +23,7 @@ const seeded = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
 const FLOOR = { waters: [], boards: [], meta: {}, height() { return 0; }, normal(x, z, out) { out[0] = 0; out[1] = 1; out[2] = 0; return out; }, surface() { return 1; }, waterDepth() { return 0; }, board() { return null; } };
 const YAW = 0.62, FOV = 38;      // how far round from dead ahead the camera stands
 const FIRE = [3.0, -3.3], SHOP = [-13.5, 33], PARK = [-5.3, 2.7], TENT = [2.6, 7.6];
-const LEAN = 0.75, RIDE = 1.5, PULL = 2.8;      // seconds: in to the map, up the road to the garage, the friend's drive in
+const LEAN = 0.75, BACK = 0.65, RIDE = 1.5, PULL = 2.8;      // seconds: in to the map, back out of it, up the road to the garage, the friend's drive in
 const PALS = ["ford-bronco", "jeep-wrangler-jl", "lexus-gx", "suzuki-jimny", "mercedes-g-class"];      // the rigs with a light model made for seeing from here (models/*-far.glb)
 
 // Shapes with a colour each, gathered into one mesh.
@@ -40,16 +41,34 @@ class Bits {
 }
 const drawn = (w, h, draw) => { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 
+const skyOf = set => ({ biome: set.biome, dunes: false, time: set.light === "night" ? "dusk" : set.light, weather: "clear", night: set.light === "night" });
 let boot = null;      // the camp's country and light, for the picture's first look at them: they are asked for before this class has had its turn
 
 export class CampView extends TripView {
+  // set: { biome, light } (lightNow); none when it begins as the trail menu's map, and the camp is pitched if home is where it goes next.
+  // mud and onmarks as in `wake`.
   // set: { biome, light } (lightNow). mud: what the last drive left on the rig (App keeps it). onmarks(): after each picture, with `marks` moved.
-  constructor(host, { quality, clear, set, mud = null, onmarks = () => {}, ontap } = {}) {
-    boot = { biome: set.biome, time: set.light === "night" ? "dusk" : set.light, weather: "clear", night: set.light === "night" };
-    super(host, { quality, clear, ontap }); this.light = set.light; this.dark = set.light === "night"; this.mud = mud; this.onmarks = onmarks; this.at = "camp"; this.canvas.setAttribute("aria-label", "Your rig at camp"); this.canvas.classList.add("camp-live");
-    this.sway = 0; this.marks = { trails: V(0, 1.4, -1.4), garage: V(0, 0, 0), friends: V(0, 0, 0), logbook: V(0, 0, 0), settings: V(0, 0, 0) }; this.reachNow = null; this.t = 0;
+  constructor(host, { quality, clear, set, mud = null, onmarks = () => {}, ontap, ...trip } = {}) {
+    if (set) boot = skyOf(set); super(host, { quality, clear, ontap, ...trip }); this.sway = 0; this.t = 0; this.reachNow = null; this.own = []; this.mud = mud;
+    this.marks = { trails: V(0, 1.4, -1.4), garage: V(0, 0, 0), friends: V(0, 0, 0), logbook: V(0, 0, 0), settings: V(0, 0, 0) }; if (!set) { this.light = "trail"; this.dark = false; this.onmarks = onmarks; return; } this.light = set.light; this.dark = set.light === "night"; this.onmarks = onmarks; this.at = "camp"; this.canvas.setAttribute("aria-label", "Your rig at camp"); this.canvas.classList.add("camp-live");
     this._moon();
   }
+  // ---- between screens it is kept, still and off the page (App.show). False when there is nothing worth keeping.
+  put() {
+    if (this.dead || this.lost || !this.model || this.at === "camp" && !this.stood || this.move && this.move.garage && !this.move.over) return false; const from = this.at === "map" && this.camp && this.now && !this.move && this.canvas.isConnected ? { pos: this.cam.position.clone(), look: this.now.look.clone(), fov: this.cam.fov } : null;
+    this.left = from && { from, at: performance.now() }; this.away = true; cancelAnimationFrame(this.raf); clearTimeout(this._ct); clearTimeout(this._rt); this.canvas.remove(); this.canvas.classList.remove("dark"); this.move = null; this.landFor = this.lit = null; this._dropLand(); this._settle = 0; this._board = null;
+    this.onmarks = this.onpins = this.onframe = this.ontap = () => {}; if (this.at === "gone" || this.at === "land") this.at = this.camp ? "camp" : "map"; return true;
+  }
+  _up(host, clear) { this.away = false; this.host = host; this.clear = clear; host.append(this.canvas); this._free = ""; this.dirty = this.shade = true; this.last = performance.now(); this._was = 0; this.idle = 0; this.turn = this.tilt = 0; this.zoom = 1; cancelAnimationFrame(this.raf); this.raf = requestAnimationFrame(this._frame); }
+  // Home again. The camp as it stands, if it is the one wanted (`same`); from the map the camera draws back to it. Otherwise it is pitched
+  // anew, and shows when it is: with this rig, in this country, under this light.
+  wake(host, { clear, onmarks, ontap, same, set, mud, rig, ids }) {
+    const c = this.canvas; this.onmarks = onmarks; this.ontap = ontap; c.classList.add("camp-live"); c.setAttribute("aria-label", "Your rig at camp"); same = same && !!this.camp && this.stood; c.classList.toggle("up", same); this.at = "camp"; Object.assign(this.view, { x: WIDE / 2, y: TALL / 2, w: WIDE }); this.mapU.uSharp.value = 0; this.now = null; this._up(host, clear);
+    const back = same && !still() && this.left && performance.now() - this.left.at < 400 ? this.left.from : null; this.left = null; if (this.reading) this.reading.intensity = this.dark ? 1.6 : 0;
+    if (same) { this._shadowBox(); if (back) this.move = { k: 0, T: BACK, from: back, back: true }; else if (still() && this.pal) this.pull = 1; return !!back; }
+    this._strike(); this.pose = null; this.mud = mud; this.light = set.light; this.dark = set.light === "night"; this._setKey = ""; this.setting(skyOf(set)); this._moon(); return this.setRig(rig, ids);
+  }
+  _shadowBox(r = 7.5) { const sh = this.sky.sun.shadow.camera; Object.assign(sh, { left: -r, right: r, top: r, bottom: -r }); sh.updateProjectionMatrix(); }
   // Another place's country is a board or the map's own daylight: the camp is packed up first.
   setting(o) { if (boot) { o = boot; boot = null; } else if (this.camp && o.biome && this.at !== "camp") this._strike(); const was = this.sky; super.setting(o); if (this.camp && this.sky !== was) this._moon(); }
   // The camp's own light on a sky just built: at the start, and again when the browser has taken the picture away and given it back.
@@ -79,20 +98,23 @@ export class CampView extends TripView {
       skyRGB(U.uH,...(noon?[.7,.85,.98]:gold?[1,.615,.29]:[.94,.54,.55]));
       sun.shadow.radius=noon?1:gold?1.65:2.4;
     }
-    const sh = this.sky.sun.shadow.camera; Object.assign(sh, { left: -7.5, right: 7.5, top: 7.5, bottom: -7.5 }); sh.updateProjectionMatrix();
+    this._shadowBox();
   }
   ground(x, z) { try { return this.place._rise ? this.place._rise(x, z) : 0; } catch (e) { return 0; } }
 
   async setRig(rig, gearIds) {
+    const key = this.rigKey = rig.id + "|" + gearIds.join(), pitch = this.at === "camp" || !!this.camp; if (!pitch) return super.setRig(rig, gearIds);
     const biome=this.sets.biome;
     const range=/slickrock|desert/.test(biome)?"canyon":/alpine|pine|sierra/.test(biome)?"divide":"foothills";
     const load=name=>new Promise(resolve=>{
       const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>resolve(null);
       img.src=new URL("../textures/camp/"+name+".webp",import.meta.url).href;
     });
-    const [,view,trees,scrub,soil]=await Promise.all([super.setRig(rig,gearIds),load(range),load("timber"),load("scrub"),load("soil")]); if (this.dead || !this.model) return; const b = new THREE.Box3().setFromObject(this.model.root); this.rigBox = b;
+    const [,view,trees,scrub,soil]=await Promise.all([super.setRig(rig,gearIds),load(range),load("timber"),load("scrub"),load("soil")]); if (this.dead || !this.model || key !== this.rigKey || biome !== this.sets.biome || this.at !== "camp" && !this.camp) return; const b = new THREE.Box3().setFromObject(this.model.root); this.rigBox = b;
     if (this.mud) { const g = new Grime(this.model, { wheels: [] }, this.mud.c[0], this.mud.c[1]); g.mud = this.mud.m; g.dust = this.mud.d; this.model.root.updateMatrixWorld(true); g.update(0, false); }
-    if (this.camp) this._strike(); this._pitch3(b,[view,trees,scrub,soil]); this.dirty = this.shade = true; this.stood = true;
+    if (this.camp) this._strike(); this._pitch3(b,[view,trees,scrub,soil]);
+    const G = this.camp, gone = () => this.dead || this.camp !== G; if (!this.warm) { await shaders(this.renderer, this.scene, this.cam, this.scene, gone); if (!gone()) await inPieces(this.renderer, this.scene, this.cam, gone); if (gone()) return; this.warm = true; }      // the first picture: the kept one stands until its shaders are built
+    this.dirty = this.shade = true; this.stood = true;
   }
   // ---- the camp: one mesh for the things, one for the garage's lit parts, the fire, the stars
   _pitch3(rig,images) {
@@ -1145,10 +1167,10 @@ export class CampView extends TripView {
     try {
       const [{ MeshoptDecoder }, res] = await Promise.all([import("../vendor/meshopt_decoder.module.js"), fetch(new URL("../models/" + id + "-far.glb", import.meta.url))]); if (!res.ok) throw Error(String(res.status));
       const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(await res.arrayBuffer(), ""); const drop = () => scene.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
-      if (this.dead || !this.camp || this.at !== "camp") return drop();
-      const v = new Vehicle(rig, new Set(), FLOOR), root = this.pal = new THREE.Group(), wheel = scene.getObjectByName("FL"), body = scene.getObjectByName("Body"); body.position.set(0, 0, 0); root.add(body); wheel.position.set(0, 0, 0); this.palWheels = [];
+      if (this.dead || !this.camp || this.pal || this.at !== "camp") return drop(); const G = this.camp;
+      const v = new Vehicle(rig, new Set(), FLOOR), root = new THREE.Group(), wheel = scene.getObjectByName("FL"), body = scene.getObjectByName("Body"); body.position.set(0, 0, 0); root.add(body); wheel.position.set(0, 0, 0); this.palWheels = [];
       for (const [x, z] of [[-1, -v.a], [1, -v.a], [-1, v.b], [1, v.b]]) { const g = new THREE.Group(), w = wheel.clone(); g.add(w); if (x > 0) g.rotation.y = PI; g.position.set(x * rig.track / 2, v.r, z); root.add(g); this.palWheels.push([w, x]); } this.palR = v.r;
-      root.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; o.material.envMapIntensity = 0.9; } }); this.camp.add(root); this.palContact(root);
+      root.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; o.material.envMapIntensity = 0.9; } }); await shaders(this.renderer, root, this.cam, this.scene, () => this.dead || this.camp !== G); if (this.dead || this.camp !== G || this.pal) return drop(); this.pal = root; this.camp.add(root); this.palContact(root);
       if (this.dark) this._headlights(root, body, rig.track, v.r); this.pull = still() || this.lite ? 1 : 0; this._drive(this.pull); this.dirty = true;
     } catch (e) { console.warn("The friend's rig stayed away", e); }
   }
@@ -1189,7 +1211,7 @@ export class CampView extends TripView {
     const e = 1 - (1 - k) * (1 - k), from = 0.3, to = this._parkAt || (this._parkAt = (() => { let b = 0, d = 1e9; for (let i = 0; i <= 200; i++) { const p = this.road.getPointAt(i / 200), q = Math.hypot(p.x - PARK[0], p.z - PARK[1]); if (q < d) { d = q; b = i / 200; } } return b; })()), u = from + (to - from) * e, p = this.road.getPointAt(u), t = this.road.getTangentAt(u);
     this.pal.position.set(p.x, this.ground(p.x, p.z) + 0.03, p.z); this.pal.rotation.set(0.012 * Math.sin(k * PI), Math.atan2(-t.x, -t.z) - 0.35 * smooth(clamp((k - 0.55) / 0.45, 0, 1)), 0); const far = this.road.getLength() * (to - from) * e; for (const [w, s] of this.palWheels) w.rotation.x = s * far / this.palR; if (k === 1) this.marks.friends.set(p.x, this.pal.position.y + 2.2, p.z);      // (the label waits where they park: moving with them, it slid away from a thumb)
   }
-  _strike() { const G = this.camp; if (!G) return; if(this.campFloor){this.campFloor.floor.material=this.campFloor.original;this.campFloor=null;} for(const [o,v] of this.oldTrees||[])o.visible=v; this.oldTrees=[];this.palContact = this.camp = this.pal = null; this.flame = this.blaze = null; G.removeFromParent(); G.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isLight && o.dispose) o.dispose(); if (o.material && !this.own.includes(o.material)) o.material.dispose(); }); for (const m of this.own) m.dispose(); this.own = []; }
+  _strike() { const G = this.camp; if (!G) return; this.stood = false; if(this.campFloor){this.campFloor.floor.material=this.campFloor.original;this.campFloor=null;} for(const [o,v] of this.oldTrees||[])o.visible=v; this.oldTrees=[];this.palContact = this.camp = this.pal = null; this.flame = this.blaze = null; G.removeFromParent(); G.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isLight && o.dispose) o.dispose(); if (o.material && !this.own.includes(o.material)) o.material.dispose(); }); for (const m of this.own) m.dispose(); this.own = []; }
 
   // ---- the camera
   drag(dx, dy) { if (this.at !== "camp") return super.drag(dx, dy); this.turn = clamp(this.turn + dx * 0.006, -0.55, 0.45); this.tilt = clamp(this.tilt + dy * 0.003, -0.1, 0.25); this.idle = 0; this.dirty = true; }
@@ -1205,9 +1227,10 @@ export class CampView extends TripView {
   _mapPose(fw, fh) { const at = this.at; this.at = "map"; const A = super._aim(fw, fh); this.at = at; return { A, pos: V(A.look.x, Math.max(0.3, A.look.y + Math.sin(A.pitch) * A.reach), A.look.z - Math.cos(A.pitch) * A.reach), look: A.look.clone(), fov: 36 }; }
   // In to the map on the hood. From here on this is the trail menu's picture (js/trip.js), which hands over its own callbacks.
   lean(host, { clear, onpins, onframe, ontap }) {
-    this.host = host; this.clear = clear; this.onpins = onpins; this.onframe = onframe; this.ontap = ontap; this.canvas.classList.remove("camp-live"); this.canvas.setAttribute("aria-label", "A trail map spread on your rig"); host.append(this.canvas);
-    this.at = "map"; this.turn = this.tilt = 0; this.idle = 0; this.dirty = this.shade = true; this._gkey = ""; this.move = still() ? null : { k: 0, T: LEAN, from: this.pose }; if (!this.move) this.now = null; if (this.reading) this.reading.intensity = this.dark ? 3.4 : this.light === "dusk" ? 1.6 : 0;
-    const sh = this.sky.sun.shadow.camera; Object.assign(sh, { left: -4.2, right: 4.2, top: 4.2, bottom: -4.2 }); sh.updateProjectionMatrix(); this.cam.fov = 36; this.cam.updateProjectionMatrix();
+    this.host = host; this.clear = clear; this.onpins = onpins; this.onframe = onframe; this.ontap = ontap; this.canvas.classList.remove("camp-live"); this.canvas.setAttribute("aria-label", "A trail map spread on your rig");
+    const seen = !this.away && this.pose, from = this.seen; if (this.away) this._up(host, clear); else host.append(this.canvas); this.canvas.classList.remove("up"); this.left = null;
+    this.at = "map"; this.turn = this.tilt = 0; this.idle = 0; this.dirty = this.shade = true; this._gkey = ""; this.move = still() || !seen ? null : { k: 0, T: LEAN, from: from || seen }; if (!this.move) { this.now = null; this.set = false; } if (this.reading) this.reading.intensity = this.dark ? 3.4 : this.light === "dusk" ? 1.6 : 0;
+    this._shadowBox(4.2); this.cam.fov = 36; this.cam.updateProjectionMatrix();
   }
   // Up the road to the garage. Resolves with the last picture and where it was taken from, in the workshop's own metres, so that
   // the garage's picture (js/garage-view.js, `enter`) begins as this one ends; with nothing when there was no ride to see.
@@ -1221,12 +1244,13 @@ export class CampView extends TripView {
   // A point of the camp in the workshop's own metres: its front wall is at z -7.9 and looks to -z.
   _atShop(p) { const q = p.clone().sub(this.door), O = this.shopOut; return [-(q.x * O.z - q.z * O.x), q.y + 1.7, -7.9 - (q.x * O.x + q.z * O.z)]; }
   settled() { return !!this.stood && !!this.pose && !!this.paper; }
+  mappable() { return !this.dead && !this.lost && !!this.model && !!this.paper; }
   _frame(now) {
-    if (this.at !== "camp" && !this.move) return super._frame(now); if (this.dead) return; if (!this.canvas.isConnected) return this.dispose(); this.raf = requestAnimationFrame(this._frame);
+    if (this.at !== "camp" && !this.move) return this.away ? undefined : super._frame(now); if (this.dead || this.away) return; if (!this.canvas.isConnected) return this.dispose(); this.raf = requestAnimationFrame(this._frame);
     const dt = clamp((now - this.last) / 1000, 0, 0.1), quiet = still(); this.last = now; this.idle += dt; if (document.hidden || this.lost) return; const w = this.host.clientWidth | 0, h = this.host.clientHeight | 0; if (!w || !h) return;
     if (w !== this.w || h !== this.h) { this.w = w; this.h = h; this.renderer.setPixelRatio(Math.min(this.cap, window.devicePixelRatio || 1)); this.renderer.setSize(w, h, false); this.dirty = true; } const free = this.clear(), [fx, fy, fw, fh] = free, fk = free.join(); if (fk !== this._free) { this._free = fk; this.dirty = true; }
     if (!this.stood && !this.move) return;      // nothing to look at until the rig stands there
-    const M = this.move, alive = !quiet && !this.lite, busy = !!(this.pal && this.pull < 1); if (alive) { this.t += dt; if (this.idle > 0.8) this.sway += dt * clamp((this.idle - 0.8) / 2, 0, 1); }
+    const M = this.move, alive = !quiet && !this.lite && !(this.held && this.held()), busy = !!(this.pal && this.pull < 1); if (alive) { this.t += dt; if (this.idle > 0.8) this.sway += dt * clamp((this.idle - 0.8) / 2, 0, 1); }
     if (!M && !this.dirty && (!alive || now - (this.drawn || 0) < 30)) return; this.drawn = now; this.dirty = false; const step = Math.min(0.1, (now - (this._was || now)) / 1000); this._was = now;
     if (busy) { this.pull = quiet ? 1 : Math.min(1, this.pull + step / PULL); this._drive(this.pull); }
     const C = this._campPose(fw, fh, this.sway), at = this.pose || (this.pose = C); let P = C;
@@ -1237,13 +1261,14 @@ export class CampView extends TripView {
         const to = M.to || (M.to = this._doorPose(w, h)), g = M.k * M.k * M.k * (M.k * (M.k * 6 - 15) + 10), a = M.from.pos, c = to.pos, b1 = a.clone().lerp(c, 0.22).add(V(2.2, 2.6, 0)), b2 = c.clone().addScaledVector(this.shopOut, 9).add(V(0, 1.1, 0)), n = 1 - g;
         P = { pos: a.clone().multiplyScalar(n * n * n).addScaledVector(b1, 3 * n * n * g).addScaledVector(b2, 3 * n * g * g).addScaledVector(c, g * g * g), look: M.from.look.clone().lerp(to.look, smooth(Math.min(1, M.k * 1.35))), fov: M.from.fov + (to.fov - M.from.fov) * g };
         P.pos.y = Math.max(P.pos.y, this.ground(P.pos.x, P.pos.z) + 1.2); win = free.map((v, i) => v + (to.room[i] - v) * g);
+      } else if (M.back) { P = { pos: M.from.pos.clone().lerp(C.pos, e), look: M.from.look.clone().lerp(C.look, e), fov: M.from.fov + (C.fov - M.from.fov) * e }; if (M.k === 1) { this.move = null; this.pose = C; this.dirty = true; }
       } else { const to = this._mapPose(fw, fh); P = { pos: M.from.pos.clone().lerp(to.pos, e), look: M.from.look.clone().lerp(to.look, e), fov: M.from.fov + (to.fov - M.from.fov) * e }; if (M.k === 1) { this.move = null; this.now = { look: to.A.look.clone(), pitch: to.A.pitch, reach: to.A.reach }; this._group(true); this.dirty = true; } }
     }
     else this.pose = P;
-    const c = this.cam; c.position.copy(P.pos); if (c.fov !== P.fov) c.fov = P.fov; c.lookAt(P.look); c.aspect = win[2] / win[3]; c.setViewOffset(win[2], win[3], -win[0], -win[1], w, h); c.updateMatrixWorld(); this.pins.visible = false; this.mapU.uDim.value = 0;
+    this.seen = P; const c = this.cam; c.position.copy(P.pos); if (c.fov !== P.fov) c.fov = P.fov; c.lookAt(P.look); c.aspect = win[2] / win[3]; c.setViewOffset(win[2], win[3], -win[0], -win[1], w, h); c.updateMatrixWorld(); this.pins.visible = false; this.mapU.uDim.value = 0;
     const T = quiet || this.lite ? 0.7 : this.t; if (this.flame) { this.flame.uniforms.uT.value = T; this.blaze.intensity = this.blazeK * (0.9 + 0.1 * Math.sin(T * 11) * Math.sin(T * 7.3) + 0.06 * Math.sin(T * 23)); } if (this.reading) this.reading.position.copy(this.world(WIDE / 2, TALL / 2, this._v)).add(V(0, 1.3, -0.7));
     const S = this.sky.sun, o = this._v.set(1.2, 0.9, 0.2); S.target.position.copy(o); S.position.copy(o).addScaledVector(this.sunDir, 18); this.sky.dome.position.copy(c.position); this.place.update(quiet ? 0 : now / 1000);
-    if (this.shade) { this.renderer.shadowMap.needsUpdate = true; this.shade = false; } this.world(WIDE / 2, TALL / 2, this.marks.trails).add(V(0, 0.12, 0)); this.renderer.render(this.scene, c); if (this.at === "camp" && !M) this.onmarks();
+    if (this.shade) { this.renderer.shadowMap.needsUpdate = true; this.shade = false; } this.world(WIDE / 2, TALL / 2, this.marks.trails).add(V(0, 0.12, 0)); this.renderer.render(this.scene, c); if (this.at === "camp" && !this.move) this.onmarks();
     if (M && M.garage && M.k === 1 && !M.over) { M.over = true; const k = document.createElement("canvas"); k.width = this.canvas.width; k.height = this.canvas.height; k.getContext("2d").drawImage(this.canvas, 0, 0); this.at = "gone"; M.done({ still: k, pos: this._atShop(P.pos), look: this._atShop(P.look), room: win }); }
   }
   // The picture as it is now, as a small JPEG: what the home screen shows before any of this is there, and all that Low shows.
@@ -1251,6 +1276,6 @@ export class CampView extends TripView {
     if (this.dead || this.lost || !this.w) return ""; this.renderer.render(this.scene, this.cam); const k = Math.min(1, 1100 / Math.max(this.canvas.width, this.canvas.height)), c = document.createElement("canvas"); c.width = Math.round(this.canvas.width * k); c.height = Math.round(this.canvas.height * k); c.getContext("2d").drawImage(this.canvas, 0, 0, c.width, c.height);
     const b = await new Promise(r => c.toBlob(r, "image/jpeg", 0.74)); if (!b) return ""; return new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.onerror = () => r(""); f.readAsDataURL(b); });
   }
-  info() { const i = super.info(); return Object.assign(i, { at: this.move && !this.move.garage ? "lean" : i.at, light: this.light, friend: !!this.pal && this.pull === 1, busy: i.busy || !!this.move }); }
+  info() { const i = super.info(); return Object.assign(i, { at: this.move && !this.move.garage ? this.move.back ? "back" : "lean" : i.at, light: this.light, friend: !!this.pal && this.pull === 1, busy: i.busy || !!this.move }); }
   dispose() { clearTimeout(this._rt); if (!this.dead) { this.camp && this._strike(); if (this.move && this.move.done) this.move.done(); } super.dispose(); }
 }
