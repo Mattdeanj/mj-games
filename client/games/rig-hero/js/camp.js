@@ -309,15 +309,99 @@ export class CampView extends TripView {
     K.at.identity();
     const body = K.mesh(mat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, envMapIntensity: 0.45, side: THREE.DoubleSide }))); body.castShadow = !this.lite; body.receiveShadow = !this.lite; body.frustumCulled = false; G.add(body);
     // the road to it: two worn tracks over the ground, whatever that is
-    const line = this.road = new THREE.CatmullRomCurve3([this.door.clone().addScaledVector(out, 0.5).setY(0), this.door.clone().addScaledVector(out, 9).setY(0), V(PARK[0] - 1.2, 0, PARK[1] + 9), V(PARK[0], 0, PARK[1] + 1), V(PARK[0] + 1.1, 0, PARK[1] - 4), V(-3.4, 0, -12)]), n = 60, pos = [], uv = [], idx = [];
-    for (let i = 0; i <= n; i++) { const p = line.getPointAt(i / n), t = line.getTangentAt(i / n); for (const s of [-1, 1]) { const x = p.x + t.z * s * 1.9, z = p.z - t.x * s * 1.9; pos.push(x, this.ground(x, z) + 0.05, z); uv.push(s * 0.5 + 0.5, i / n * 9); } if (i) idx.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2, i * 2 - 1, i * 2 + 1); }
+    const line = this.road = new THREE.CatmullRomCurve3([this.door.clone().addScaledVector(out, 0.5).setY(0), this.door.clone().addScaledVector(out, 9).setY(0), V(PARK[0] - 1.2, 0, PARK[1] + 9), V(PARK[0], 0, PARK[1] + 1), V(PARK[0] + 1.1, 0, PARK[1] - 4), V(-3.4, 0, -12)]), n = 120, pos = [], uv = [], idx = [];
+    for (let i = 0; i <= n; i++) { const p = line.getPointAt(i / n), t = line.getTangentAt(i / n); for (const s of [-1, 1]) { const x = p.x + t.z * s * 1.9, z = p.z - t.x * s * 1.9; pos.push(x, this.ground(x, z) + 0.012, z); uv.push(s * 0.5 + 0.5, i / n * 9); } if (i) idx.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2, i * 2 - 1, i * 2 + 1); }
     const rg = new THREE.BufferGeometry(); rg.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); rg.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); rg.setIndex(idx); rg.computeVertexNormals();
-    const ruts = this._t(drawn(128, 128, (c, w, h) => { const R = seeded(5), im = c.createImageData(w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const u = Math.abs(x / w - 0.5) * 2, k = Math.exp(-(((u - 0.46) / 0.2) ** 2)), o = (y * w + x) * 4, v = 80 + R() * 50; im.data[o] = v * 1.25; im.data[o + 1] = v; im.data[o + 2] = v * 0.75; im.data[o + 3] = 255 * Math.min(1, k * 0.5 + 0.14 * smooth(clamp((1 - u) * 4, 0, 1))) * (0.8 + R() * 0.2); } c.putImageData(im, 0, 0); })); ruts.wrapT = THREE.RepeatWrapping;
+    const ruts=this._t(drawn(384,512,(c,w,h)=>{
+      const R=seeded(5), im=c.createImageData(w,h);
+      for(let y=0;y<h;y++) for(let x=0;x<w;x++){
+        const a=2*PI*y/h, u=x/w-.5, drift=.013*Math.sin(2*a)+.006*Math.sin(7*a);
+        const d=Math.abs(Math.abs(u+drift)-.217), o=4*(x+y*w);
+        const grit=R(), edge=d+.024*(grit-.5)+.009*Math.sin(13*a);
+        const rut=1-smooth(clamp((edge-.056)/.086,0,1)), ridge=Math.exp(-(((edge-.091)/.019)**2));
+        const tread=Math.cos(a*30+Math.abs(d)*67)>.34&&d<.052;
+        const v=(dry?161:134)+48*(grit-.5)+8*Math.sin(x*.64+3*Math.sin(a))+ridge*29-(tread?29:0);
+        im.data[o]=v*1.12; im.data[o+1]=v*(dry?.78:.88); im.data[o+2]=v*.61;
+        im.data[o+3]=255*(.14+.75*rut)*(.81+.19*R())*clamp((.49-Math.abs(u))*8,0,1);
+      }
+      c.putImageData(im,0,0);
+    })); ruts.wrapT=THREE.RepeatWrapping;
     const way = new THREE.Mesh(rg, mat(new THREE.MeshStandardMaterial({ map: ruts, transparent: true, depthWrite: false, roughness: 1, envMapIntensity: 0.2, side: THREE.DoubleSide, color: dry ? "#ffffff" : "#d8c8b0" }))); way.receiveShadow = !this.lite; G.add(way);
+    way.renderOrder=-5;
+    this._contacts(G,mat,rig,T,turn,dry);
     this._clearing(line);
     if (this.light !== "trail") this._fire(G, mat, lampAt); if (this.dark) this._stars(G, mat);
     this.reading = new THREE.PointLight("#ffe2b0", 0, 5, 1.4); G.add(this.reading); if (this.dark) this.reading.intensity = 1.6;
     this.marks.friends.set(PARK[0], 2.35, PARK[1]);
+  }
+  _contacts(G,mat,rig,T,turn,dry){
+    const r=seeded(481), dirt=new Bits(), batch=new Bits();
+    const shadow=(x,z,w,d,alpha,angle=0,height=null,color="#100e0d",grain=0)=>{
+      const p=batch.p,c=batch.c,co=new THREE.Color(color),cs=Math.cos(angle),sn=Math.sin(angle);
+      const steps=d<.22?8:20;
+      const vertex=(i,j)=>{
+        const a=i*2*PI/steps, f=j/4, k=f*(1+grain*Math.sin(a*7+j));
+        const u=w*k*Math.cos(a),v=d*k*Math.sin(a),X=x+cs*u+sn*v,Z=z-sn*u+cs*v;
+        p.push(X,(height??this.ground(X,Z))+.018,Z);
+        c.push(co.r,co.g,co.b,alpha*[1,.92,.56,.18,0][j]*(1-grain*r()));
+      };
+      for(let i=0;i<steps;i++)for(let j=0;j<4;j++){
+        vertex(i,j);vertex(i,j+1);vertex(i+1,j+1);
+        if(j){vertex(i,j);vertex(i+1,j+1);vertex(i+1,j);}
+      }
+    };
+    const [x,z]=FIRE;
+    shadow(x,z,2.12,1.82,.86,0,null,dry?"#885337":"#8d6f4e",.14);
+    shadow(x,z,1.03,.94,.83,0,null,"#342922",.08);
+    shadow(x-.95,z+1.09,.59,.41,.94);
+    shadow(...TENT,2.23,2.18,.89,.42);
+    shadow(...T,1.12,.68,.58,turn);
+    const table=(u,v,w,d,h=null)=>shadow(T[0]+u*Math.cos(turn)+v*Math.sin(turn),T[1]-u*Math.sin(turn)+v*Math.cos(turn),w,d,.84,turn,h);
+    table(.1,.05,.49,.34);table(.36,-.03,.245,.28,.779);table(-.36,.04,.35,.134,.779);
+    table(.66,.14,.093,.093,.779);table(.02,.1,.072,.072,.779);
+    for(const s of [-1,1])for(const e of [-1,1])table(.66*s,.25*e,.108,.081);
+    for(const [a,d] of [[.25,1.55],[1.35,1.6]]){
+      const X=x+Math.cos(a)*d,Z=z+Math.sin(a)*d;
+      shadow(X,Z,.6,.54,.46);
+      for(const s of [-1,1])for(const e of [-1,1])
+        shadow(X+.27*s*Math.sin(a)+.26*e*Math.cos(a),Z-.27*s*Math.cos(a)+.26*e*Math.sin(a),.117,.1,.86);
+    }
+    for(let i=0;i<190;i++){
+      const a=r()*PI*2,d=i<140?.45+r()*.53:.9+r()*1.32,X=x+d*Math.cos(a),Z=z+d*Math.sin(a),y=this.ground(X,Z)+.026;
+      if(i<140)dirt.add(new THREE.IcosahedronGeometry(.006+r()*.019).scale(1,.39,1.3),["#4c4138","#b0a596","#29221f"][i%3],X,y,Z);
+      else{
+        const v=V(X,y,Z),end=V(X+r()*.16-.08,y+.006,Z+r()*.18-.09);
+        dirt.rod(v,end,.006,"#61462e",4);
+        if(i%2)dirt.rod(v.lerp(end,.45),end.clone().add(V(.034,0,-.02)),.004,"#795136",3);
+      }
+    }
+    const tireX=Math.min(1,rig.max.x*.78), wheelbase=(rig.max.z-rig.min.z)*.3;
+    shadow(0,0,rig.max.x*1.37,wheelbase*1.83,.77);
+    for(const s of [-1,1]){
+      for(const e of [-1,1])shadow(tireX*s,wheelbase*e,.39,.61,.94);
+      for(let i=0;i<39;i++){
+        const X=tireX*s+.00055*i*i,Z=wheelbase+.14*i;
+        shadow(X,Z,.265,.209,.43*(1-i/39),.007*i);
+        for(const e of [-1,1])shadow(X+.077*e,Z,.125,.046,.58*(1-i/39),e*.38);
+      }
+    }
+    const finish=(group)=>{
+      const g=new THREE.BufferGeometry();
+      g.setAttribute("position",new THREE.Float32BufferAttribute(batch.p,3));
+      g.setAttribute("color",new THREE.Float32BufferAttribute(batch.c,4));
+      const m=new THREE.Mesh(g,mat(new THREE.MeshBasicMaterial({transparent:true,vertexColors:true,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true})));
+      m.renderOrder=-3;group.add(m);batch.p=[];batch.c=[];
+    };
+    finish(G);
+    G.add(dirt.mesh(mat(new THREE.MeshStandardMaterial({vertexColors:true,roughness:1}))));
+    this.palContact=root=>{
+      shadow(0,0,1.42,2.87,.86,0,-.023);
+      for(const [wheel] of this.palWheels){
+        const p=wheel.parent.position;
+        shadow(p.x,p.z,.38,.57,.96,0,-.023);
+      }
+      finish(root);
+    };
   }
   _t(t) { this.own.push(t); return t; }
   // Nothing grows on the road, in the tent, on the side the camera stands (however far back a big rig sends it), or between the camera and the garage, whatever js/trailhead.js has planted.
@@ -414,7 +498,7 @@ export class CampView extends TripView {
       if (this.dead || !this.camp || this.at !== "camp") return drop();
       const v = new Vehicle(rig, new Set(), FLOOR), root = this.pal = new THREE.Group(), wheel = scene.getObjectByName("FL"), body = scene.getObjectByName("Body"); body.position.set(0, 0, 0); root.add(body); wheel.position.set(0, 0, 0); this.palWheels = [];
       for (const [x, z] of [[-1, -v.a], [1, -v.a], [-1, v.b], [1, v.b]]) { const g = new THREE.Group(), w = wheel.clone(); g.add(w); if (x > 0) g.rotation.y = PI; g.position.set(x * rig.track / 2, v.r, z); root.add(g); this.palWheels.push([w, x]); } this.palR = v.r;
-      root.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; o.material.envMapIntensity = 0.9; } }); this.camp.add(root);
+      root.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; o.material.envMapIntensity = 0.9; } }); this.camp.add(root); this.palContact(root);
       if (this.dark) this._headlights(root, body, rig.track, v.r); this.pull = still() || this.lite ? 1 : 0; this._drive(this.pull); this.dirty = true;
     } catch (e) { console.warn("The friend's rig stayed away", e); }
   }
@@ -455,7 +539,7 @@ export class CampView extends TripView {
     const e = 1 - (1 - k) * (1 - k), from = 0.3, to = this._parkAt || (this._parkAt = (() => { let b = 0, d = 1e9; for (let i = 0; i <= 200; i++) { const p = this.road.getPointAt(i / 200), q = Math.hypot(p.x - PARK[0], p.z - PARK[1]); if (q < d) { d = q; b = i / 200; } } return b; })()), u = from + (to - from) * e, p = this.road.getPointAt(u), t = this.road.getTangentAt(u);
     this.pal.position.set(p.x, this.ground(p.x, p.z) + 0.03, p.z); this.pal.rotation.set(0.012 * Math.sin(k * PI), Math.atan2(-t.x, -t.z) - 0.35 * smooth(clamp((k - 0.55) / 0.45, 0, 1)), 0); const far = this.road.getLength() * (to - from) * e; for (const [w, s] of this.palWheels) w.rotation.x = s * far / this.palR; this.marks.friends.set(p.x, this.pal.position.y + 2.2, p.z);
   }
-  _strike() { const G = this.camp; if (!G) return; this.camp = this.pal = null; this.flame = this.blaze = null; G.removeFromParent(); G.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isLight && o.dispose) o.dispose(); if (o.material && !this.own.includes(o.material)) o.material.dispose(); }); for (const m of this.own) m.dispose(); this.own = []; }
+  _strike() { const G = this.camp; if (!G) return; this.palContact = this.camp = this.pal = null; this.flame = this.blaze = null; G.removeFromParent(); G.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isLight && o.dispose) o.dispose(); if (o.material && !this.own.includes(o.material)) o.material.dispose(); }); for (const m of this.own) m.dispose(); this.own = []; }
 
   // ---- the camera
   drag(dx, dy) { if (this.at !== "camp") return super.drag(dx, dy); this.turn = clamp(this.turn + dx * 0.006, -0.55, 0.45); this.tilt = clamp(this.tilt + dy * 0.003, -0.1, 0.25); this.idle = 0; this.dirty = true; }
