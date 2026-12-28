@@ -21,11 +21,12 @@ const ARMOR = { tumbler: 0.7, humvee: 0.3, cybertruck: 0.3, "aston-db5": 0.4, "g
   "dune-buggy": -0.06, "red-bull-rb1": -0.12, "lancia-delta-s4": -0.05, "audi-quattro-s1": -0.03 };
 export const armorOf = (rig, has) => clamp((rig.armor != null ? rig.armor : ARMOR[rig.id] || 0) + (has && has("skid-plates") ? 0.04 : 0) + (has && has("roll-cage") ? 0.06 : 0), -0.15, 1);
 const SHRUG = 4;            // armor of 1 divides what lands by 1 + this
+const BIKE = 0.45;          // and what the Batpod divides it by: more than twice as easily hurt as an ordinary car, and a sixth of its weight
 // Where the engine sits: a hit there kills it soonest.
 const REAR_ENGINE = new Set(["porsche-gt3-rs", "delorean", "dune-buggy", "tumbler", "red-bull-rb1", "lancia-delta-s4", "corvette-zr1x", "m1-abrams", "ibex-walker"]);
 export const engineAt = rig => rig.ev ? "floor" : REAR_ENGINE.has(rig.id) ? "rear" : "front";
-// What a rig can shoot, lay or cut with in a derby.
-export const armsOf = rig => rig.id === "tumbler" ? ["cannons", "rocket"] : rig.pod ? ["cannons", "guns"] : rig.bond ? ["minis", "slash", "oil", "mine"] : rig.arms || (rig.beams ? ["shell", "cannons"] : rig.cannon || rig.tracks ? ["shell"] : []);
+// What a rig can shoot, lay or cut with in a derby. (The Batpod has its lighter gun only: js/batpod.js.)
+export const armsOf = rig => rig.id === "tumbler" ? ["cannons", "rocket"] : rig.pod ? ["guns"] : rig.bond ? ["minis", "slash", "oil", "mine"] : rig.arms || (rig.beams ? ["shell", "cannons"] : rig.cannon || rig.tracks ? ["shell"] : []);
 
 // Weapons. dmg: what one round, blast or touch lands before armor · tire: what it does to a wheel it meets · wait: seconds
 // before the key works again, from the moment it is pressed · reach: metres of the blast.
@@ -71,18 +72,25 @@ export const CLAY = { grip: 1.2, lock: 1.25, slack: 0.3 };
 const LOW = 0.3, LEG = 1, KICK = 1.5, heft = v => v.rig.tracks && v.rig.tracks.legs ? v.mass * KICK : v.mass;
 const WHEEL_NEAR = 0.75;     // metres from a hub within which a crash reaches the wheel
 
+const CLEAR = 1.4;           // seconds
+const WORN = ["Engine dead", "Gearbox dead", "No wheels left", "Overheated"];      // what ends a rig, and not its driver's heat, if there is another to ride on with (`spare`)
+
 export class Damage {
   constructor(rig, veh, gear) {
-    this.rig = rig; this.v = veh; this.armor = armorOf(rig, veh.gear && veh.gear.has); this.shrug = Math.max(0.55, 1 + SHRUG * this.armor); this.eng = engineAt(rig); this.tracks = !!(veh.tracks || rig.tracks); this.legs = !!(rig.tracks && rig.tracks.legs);
-    this.armed = armsOf(rig).length > 0; this.tq0 = veh.tq; this.power0 = veh.power; this.brake0 = veh.brakeN;
-    this.taken = 0; this.given = 0; this.wrecks = 0; this.best = 0; this.log = []; this.reset();
-    this.pop = rig.pod ? 0.6 : veh.beadlocks ? 0.7 : 1;      // how easily a tire is hurt
+    this._of(rig, veh); this.taken = 0; this.given = 0; this.wrecks = 0; this.best = 0; this.log = []; this.safe = -1; this.spare = false; this.reset();
   }
+  _of(rig, veh) {
+    this.rig = rig; this.v = veh; this.armor = armorOf(rig, veh.gear && veh.gear.has); this.shrug = rig.pod ? BIKE : Math.max(0.55, 1 + SHRUG * this.armor); this.eng = engineAt(rig); this.tracks = !!(veh.tracks || rig.tracks); this.legs = !!(rig.tracks && rig.tracks.legs);
+    this.armed = armsOf(rig).length > 0; this.tq0 = veh.tq; this.power0 = veh.power; this.brake0 = veh.brakeN; this.pop = rig.pod ? 0.6 : veh.beadlocks ? 0.7 : 1;      // how easily a tire is hurt
+  }
+  // The driver goes on in another rig, a whole one, and keeps what they have dealt out so far (the Tumbler's rides on with the Batpod).
+  // Nothing hurts it until it is clear of the old one: `safe`, by the clock its hits are timed with.
+  become(rig, veh, t = 0) { this.locks = null; this._of(rig, veh); this.spare = false; this.safe = t + CLEAR; this.reset(); }
   // Like new: every number it starts with.
   reset() {
     this.side = { ...SIDE_HP }; this.engine = 100; this.gearbox = 100; this.rad = 100; this.arms = 100; this.steer = 0; this.heat = 0;
     this.wheels = [100, 100, 100, 100]; this.parts = Object.fromEntries(PARTS.map(p => [p.id, 100])); this.bias = 0; this.brake = 1;
-    this.dead = ""; this.last = null; this.lastAt = -99; this.cut = 1; this.armsOut = false; const v = this.v, was = this.locks;
+    this.dead = this.bail = ""; this.last = null; this.lastAt = -99; this.cut = 1; this.armsOut = false; const v = this.v, was = this.locks;
     v.tq = this.tq0; v.power = this.power0; v.brakeN = this.brake0; for (const w of v.wheels) w.flat = w.gone = false; if (v.tracks && v.tracks.thrown) v.tracks.thrown[0] = v.tracks.thrown[1] = false; if (was) { v.rearLock = was[0]; v.frontLock = was[1]; this.locks = null; }
   }
   // 0 to 100: how close it still is to running as it did.
@@ -104,7 +112,7 @@ export class Damage {
   // Something lands on it. h: { dmg (before armor), at: [x, y, z] in the rig's axes from its centre, dir: the way it was going, same axes, kind, by: whose doing, tire }
   // Returns what got through the armor.
   take(h, t = 0) {
-    const v = this.v, d = h.dmg / this.shrug; if (!(d > 0)) return 0; const at = h.at, f = h.dir, crash = h.kind === "ram" || h.kind === "wall", side = this.sideOf(f, at);
+    const v = this.v, d = h.dmg / this.shrug; if (!(d > 0) || this.bail || t < this.safe) return 0; const at = h.at, f = h.dir, crash = h.kind === "ram" || h.kind === "wall", side = this.sideOf(f, at);
     if (h.by && h.by !== this) { this.last = h.by; this.lastAt = t; }
     this.taken += d;
     // the side it lands on, and what gets past it: more and more as it is beaten flat
@@ -125,7 +133,7 @@ export class Damage {
     // the panels round it
     const L = v.L / 2, W = v.rig.w / 2;
     for (const p of PARTS) {
-      const hp = this.parts[p.id]; if (hp <= 0) continue;
+      const hp = this.parts[p.id]; if (hp <= 0 || this.rig.pod) continue;
       const dx = p.at[0] - at[0] / W, dz = p.at[2] - at[2] / L, r = Math.hypot(dx * 0.65, dz * 1.05); if (r > 0.95) continue;
       const now = this.parts[p.id] = Math.max(0, hp - d * PANEL / p.hold * (1 - r / 0.95) * (p.id === "hood" && !crash ? 0.8 : 1));
       if (now <= 0) this.log.push({ t: "part", id: p.id, s: 2, dir: f, hard: d }); else if (now < LOOSE && hp >= LOOSE) this.log.push({ t: "part", id: p.id, s: 1, dir: f, hard: d });
@@ -137,7 +145,7 @@ export class Damage {
     return d;
   }
   wheel(i, d, h) {
-    const was = this.wheels[i]; if (was <= 0 || !(d > 0)) return; const now = this.wheels[i] = Math.max(0, was - d), v = this.v;
+    const was = this.wheels[i]; if (was <= 0 || !(d > 0) || this.bail) return; const now = this.wheels[i] = Math.max(0, was - d), v = this.v;
     if (this.tracks) { if (now <= 0) { const k = i % 2; if (v.tracks && v.tracks.thrown) v.tracks.thrown[k] = true; this.wheels[k] = this.wheels[k + 2] = 0; this.log.push({ t: "track", side: k }); if (this.legs && this.lost > 3) this.kill("Legs gone"); } return; }
     if (was > 50 && now <= 50) { v.wheels[i].flat = true; this.log.push({ t: "tire", i }); }
     if (now <= 0) { v.wheels[i].gone = true; if (!this.locks) this.locks = [v.rearLock, v.frontLock]; v.rearLock = true;      // (a welded rear axle, as derby cars have: the wheels that are left still drive. Not the front one: locked, it hardly steers)
@@ -147,7 +155,8 @@ export class Damage {
   bend(d, side) { this.steer += d; if (this.steer > 26 && !this.bias) { this.bias = side * PULL; this._fail("steering"); } }
   _fail(what) { this.log.push({ t: "fail", what }); }
   // credit: whoever hit it last wrecked it (not when it was counted out, or its driver left).
-  kill(why, credit = true) { if (this.dead) return; this.dead = why; if (credit && this.last) this.last.wrecks++; this.engine = Math.min(this.engine, 0); this.log.push({ t: "dead", why }); this._apply(); }
+  // spare: there is something to ride on with, so the rig is finished but nobody is out: `bail` says why, until `become`.
+  kill(why, credit = true) { if (this.dead || this.bail && WORN.includes(why)) return; if (this.spare && WORN.includes(why)) { this.spare = false; this.bail = why; this.engine = Math.max(1, this.engine); this.gearbox = Math.max(1, this.gearbox); return; } this.dead = why; if (credit && this.last) this.last.wrecks++; this.engine = Math.min(this.engine, 0); this.log.push({ t: "dead", why }); this._apply(); }
   // What is broken, in the numbers the physics drives by.
   _apply() {
     const v = this.v; if (this.dead) { v.tq = this.tq0 * 1e-4; v.power = this.power0 * 1e-4; return; }
@@ -157,7 +166,7 @@ export class Damage {
   }
   // Each step: a leaking radiator, an engine that is failing.
   step(dt, gas) {
-    if (this.dead) return;
+    if (this.dead || this.bail) return;
     if (this.rad <= 0) { const was = this.heat; this.heat = Math.min(1.2, this.heat + dt * (0.008 + 0.022 * Math.abs(gas))); if (this.heat > 1) { this.engine -= dt * 1.1; if (was <= 1) this._fail("heat"); if (this.engine <= 0) { this.kill("Overheated"); } } this._apply(); }
   }
   // What the wreck does to the driver's hands: a bent axle pulls to one side and will not turn all the way.
@@ -282,6 +291,7 @@ export class DerbyDriver {
     const hd = v.heading(), fx = Math.sin(hd), fz = -Math.cos(hd), sp = v.fwdSpeed, T = g.veh, dx0 = T.p[0] - v.p[0], dz0 = T.p[2] - v.p[2], dist = Math.hypot(dx0, dz0);
     // where it will be by the time I get there; the wheels it drives on are worth more than its middle
     const lead = clamp(dist / Math.max(6, Math.abs(sp) + 4), 0, 1.4), tf = T.heading(), bias = g.dmg.eng === "rear" ? -0.3 : 0.3; let tx = T.p[0] + T.v[0] * lead + Math.sin(tf) * T.L * bias, tz = T.p[2] + T.v[2] * lead - Math.cos(tf) * T.L * bias;
+    if (v.rig.pod && dist < 11 && this.back <= 0) { const s = this.wing || (this.wing = this.r() < 0.5 ? -1 : 1); tx -= dz0 / (dist || 1) * s * 9; tz += dx0 / (dist || 1) * s * 9; } else this.wing = 0;      // on the Batpod: shoot on the way in, and past them, not into them
     for (let i = 0; i < 8 && pit.out(tx, tz) > -1.5; i++) { tx *= 0.94; tz *= 0.94; }
     // a rig whose nose is beaten in turns round and uses its tail
     const nose = D.eng === "rear" ? 1 : clamp(D.side.front / 100, 0, 1), tail = clamp(D.side.rear / 115, 0, 1), rear = D.eng !== "rear" && nose < 0.45 && tail > nose + 0.2 && D.lost < 2;

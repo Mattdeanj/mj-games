@@ -1,5 +1,6 @@
 // What a damaged rig looks and sounds like on the screen, the same in the demolition derby (js/derby.js) and with the Damage
 // switch on anywhere else (js/harm.js): the little picture of the rig, the smoke, the crunch, and how finely a body is taken apart.
+import * as THREE from "../vendor/three.module.min.js";
 import { Wreck, Hull } from "./wreck.js";
 
 const CALM = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -11,7 +12,7 @@ const FULL = { front: 100, rear: 115, left: 90, right: 90, top: 100 };
 const BUDGET = { low: [[14000, 2400], [7000, 1100]], medium: [[42000, 9000], [13000, 4200]], high: [[70000, 20000], [24000, 8000]] }, FOLD = { low: [0.3, 0.42], medium: [0.17, 0.27], high: [0.14, 0.22] };
 // The body of a rig, taken apart so it can be wrecked. mine: 1 for the one the driver looks at, 0 for another.
 export function takeApart(c, scrap, quality, mine, env) {
-  if (c.rig.tracks) return new Hull(c.rig, c.veh, c.model, scrap); const i = mine ? 0 : 1, [triangles, wheel] = (BUDGET[quality] || BUDGET.medium)[i];
+  if (c.rig.tracks || c.rig.pod) return new Hull(c.rig, c.veh, c.model, scrap); const i = mine ? 0 : 1, [triangles, wheel] = (BUDGET[quality] || BUDGET.medium)[i];
   return new Wreck(c.rig, c.veh, c.model, scrap, { triangles, wheel, merged: !mine || quality === "low", fold: (FOLD[quality] || FOLD.medium)[i], env, engine: c.dmg.eng });
 }
 
@@ -27,6 +28,18 @@ export function paint(svg, D) {
 }
 // Changes when the picture has to be drawn again.
 export const looks = D => Object.values(D.side).map(x => Math.round(x / 6)).join() + "|" + D.wheels.map(x => Math.round(x / 10)).join() + "|" + Math.round(D.health) + "|" + D.faults.join();
+
+// Somebody else's rig: the name over it, with its engine's health under that. c: { name, dmg, veh, said: they are talking }
+export function plate(c) {
+  const cv = document.createElement("canvas"); cv.width = 256; cv.height = 80; const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, fog: false })); s.renderOrder = 20; c.cv = cv; drawPlate(c, t); return s;
+}
+function drawPlate(c, t = c.tag.material.map) {
+  const x = c.cv.getContext("2d"), h = c.dmg.health / 100; x.clearRect(0, 0, 256, 80); x.font = "600 34px 'Barlow Condensed', 'Arial Narrow', sans-serif"; const w = Math.min(248, x.measureText(c.name).width + 28), l = 128 - w / 2; x.fillStyle = c.said ? "rgba(255,190,84,.96)" : "rgba(20,18,15,.82)"; x.beginPath(); x.roundRect(l, 2, w, 74, 12); x.fill(); x.fillStyle = c.said ? "#1b1408" : c.dmg.dead ? "#a59c8c" : "#f1e8d6"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(c.dmg.dead ? "OUT" : c.name, 128, 30, 228); x.fillStyle = "rgba(255,255,255,.16)"; x.fillRect(l + 12, 54, w - 24, 11); x.fillStyle = h > 0.72 ? "#8fd07a" : h > 0.4 ? "#ffc65c" : "#ff7a5c"; x.fillRect(l + 12, 54, (w - 24) * h, 11); t.needsUpdate = true; c.shown = Math.round(h * 20);
+}
+export function setPlate(c, cam) {
+  const v = c.veh, h = v.rig.roof - v.cgH + 0.75; c.tag.position.set(v.p[0], v.p[1] + h, v.p[2]); const d = cam.position.distanceTo(c.tag.position), s = Math.max(0.62, Math.min(4, d * 0.052)); c.tag.scale.set(s * 3.2, s, 1); c.tag.material.opacity = Math.min(1, Math.max(0, (d - 3.5) / 3)) * (c.dmg.dead ? 0.55 : 1);
+  if (Math.round(c.dmg.health / 5) !== c.shown || !!c.dmg.dead !== !!c.drawn || c.r && !!c.r.talking !== !!c.said) { c.said = !!(c.r && c.r.talking); c.drawn = !!c.dmg.dead; drawPlate(c); }
+}
 
 // Steam from a holed radiator, grey smoke from a hurt engine, black smoke and a little fire from a dead one. age: seconds since it died.
 export function smoke(g, c, dt, age) {

@@ -15,11 +15,11 @@
 // A message is a row of plain numbers: which visit to the pit (net.leg), then records, each [what, how many numbers, ...numbers].
 import { DerbyDriver, DERBY_LEVELS, PARTS, WAIT_OF, rammed } from "./derby-core.js";
 
-const HI = 1, RIVAL = 2, SETUP = 3, READY = 4, GO = 5, LOG = 6, STATUS = 7, RAM = 8, STRIKE = 9, ARM = 10, BOOM = 11, SHELL = 12, OVER = 13, WHERE = 14, KILL = 15, LEAD = 16, START = 17;
+const HI = 1, RIVAL = 2, SETUP = 3, READY = 4, GO = 5, LOG = 6, STATUS = 7, RAM = 8, STRIKE = 9, ARM = 10, BOOM = 11, SHELL = 12, OVER = 13, WHERE = 14, KILL = 15, LEAD = 16, START = 17, BIKE = 18;
 const CRUSH = 0, PART = 1, TIRE = 2, WHEEL = 3, TRACK = 4, FAIL = 5, DEAD = 6;
 const KINDS = ["ram", "wall", "mini", "gun", "cannon", "rocket", "mine", "shell", "slash", "fire"], SIDES = ["front", "rear", "left", "right", "top"], FAILS = ["radiator", "steering", "weapons", "heat"], ARMS = Object.keys(WAIT_OF);
 export const LEFT = "Left the derby", AWAY = "Lost connection";
-const ENDS = ["Engine dead", "Gearbox dead", "No wheels left", "Overheated", "Counted out: no hits", LEFT, AWAY, "Legs gone"], credit = i => i < 4 || i === 7;      // (the first four and the last are somebody's doing, if anybody hurt it)
+const ENDS = ["Engine dead", "Gearbox dead", "No wheels left", "Overheated", "Counted out: no hits", LEFT, AWAY, "Legs gone", "Left the ring", "Dropped out"], credit = i => i < 4 || i === 7;      // (the first four and the last are somebody's doing, if anybody hurt it)
 const MOST = 380, GAP = 0.055, WHERE_HZ = 12, SEATS = 6;      // numbers in a message (the server takes 400), seconds between two, the computer's rigs a second, rigs in the pit
 const GATHER = 25, READY_BY = 15, QUIET = 12;      // seconds: for everyone to load after "Again", for their rigs to be built, and without a word before a driver is counted out
 const no = id => +String(id).replace(/\D/g, "") || 0, i2 = x => Math.round(x * 100), codes = s => [...s].map(c => c.charCodeAt(0)), words = a => String.fromCharCode(...a);
@@ -67,7 +67,7 @@ export class DerbyLink {
   take(from, a) {
     if (this.dead || a[0] !== this.leg) return;
     for (let i = 1; i + 1 < a.length;) { const what = a[i], n = a[i + 1], r = a.slice(i + 2, i + 2 + n); i += 2 + n;
-      if (this.S && !this.built && what >= LOG && what <= SHELL) { this.early.push([from, what, r]); continue; }      // (the rigs are still being taken apart: kept until they are there)
+      if (this.S && !this.built && (what >= LOG && what <= SHELL || what === BIKE)) { this.early.push([from, what, r]); continue; }      // (the rigs are still being taken apart: kept until they are there)
       this.read(from, what, r); }
   }
   read(from, what, r) {
@@ -75,7 +75,7 @@ export class DerbyLink {
     switch (what) {
       case HI: {
         const known = this.here.has(from); this.here.add(from); if (r[0]) this.rec(HI, 0);
-        if (r[0] && this.phase !== "wait") { if (known) this.left(from); this.here.add(from); if (this.leads) this.setup(); if (this.built) for (const q of d.cars) if (!q.far) this.status(q); }      // somebody new, in the middle of it: they watch
+        if (r[0] && this.phase !== "wait") { if (known) this.left(from); this.here.add(from); if (this.leads) this.setup(); if (this.built) for (const q of d.cars) if (!q.far) { if (q.pod) this.pod(q); this.status(q); } }      // somebody new, in the middle of it: they watch
         break;
       }
       case START: if (this.boss === this.you && this.phase === "wait") this.start(); break;
@@ -93,6 +93,7 @@ export class DerbyLink {
       case OVER: if (this.built && !H.done && from === this.lead) { H.t = Math.max(H.t, r[0] / 10); const places = r.slice(1).map(k => this.car(k)).filter(Boolean); if (places.length) H.finish(places); } break;
       case WHERE: if (this.built && from === this.lead) this.placed(r); break;
       case KILL: { const q = this.car(r[0]); if (q) this.end(q, AWAY); break; }
+      case BIKE: { const q = this.car(r[0]); if (q && q.far && !q.pod && q.r) q.r.become(true, true); break; }
       case LEAD: if (this.leads) this.lost(); else this.lead = from; break;
     }
   }
@@ -131,6 +132,7 @@ export class DerbyLink {
   ram(a, b, h) { this.rec(RAM, b.k, a.k, i2(h.vn), i2(h.into), ...h.at.map(i2), ...h.dir.map(i2)); }
   strike(by, c, s) { const kind = KINDS.indexOf(s.kind), key = by.k + "|" + c.k + "|" + kind, h = this.hits.get(key) || { by: by.k, c: c.k, kind, power: 0 }; h.power += s.power == null ? 1 : s.power; h.at = s.at; h.dir = s.dir || [0, 0, 0]; this.hits.set(key, h); }
   arm(c, id) { this.rec(ARM, c.k, ARMS.indexOf(id)); }
+  pod(c) { this.rec(BIKE, c.k); }
   boom(c, x, z) { this.rec(BOOM, c.k, i2(x), i2(z)); }
   shell(c, hit) { this.rec(SHELL, c.k, ...hit.map(i2)); }
   // Where the computer's rigs are.
@@ -167,7 +169,7 @@ export class DerbyLink {
     const now = performance.now() / 1000, t = r[0] / 1000;
     for (let i = 1; i + 14 <= r.length; i += 14) {
       const c = this.car(r[i]); if (!c || !c.far || !c.r || c.man) continue; const v = c.veh, w = c.rest || [0, 0, 0, 0], dt = Math.min(0.3, Math.max(0, t - (c.at || t))); c.at = t; const m = v.m, sp = -(r[i + 8] * m[6] + r[i + 9] * m[7] + r[i + 10] * m[8]) / 100; c.roll = ((c.roll || 0) + sp / v.r * dt) % 6283.185;
-      c.r.take([t, r[i + 1] / 1000, r[i + 2] / 1000, r[i + 3] / 1000, r[i + 4] / 1e4, r[i + 5] / 1e4, r[i + 6] / 1e4, r[i + 7] / 1e4, r[i + 8] / 100, r[i + 9] / 100, r[i + 10] / 100, r[i + 11] / 100, ...w, c.roll, c.roll, c.roll, c.roll, 1, 0, 0, 0, 0, 0, 0, r[i + 12] / 1000, r[i + 13] / 1000, 0, 0, 0, 0], now);
+      c.r.take([t, r[i + 1] / 1000, r[i + 2] / 1000, r[i + 3] / 1000, r[i + 4] / 1e4, r[i + 5] / 1e4, r[i + 6] / 1e4, r[i + 7] / 1e4, r[i + 8] / 100, r[i + 9] / 100, r[i + 10] / 100, r[i + 11] / 100, ...w, c.roll, c.roll, c.roll, c.roll, c.pod ? 129 : 1, 0, 0, 0, 0, 0, 0, r[i + 12] / 1000, r[i + 13] / 1000, 0, 0, 0, 0], now);
     }
   }
 

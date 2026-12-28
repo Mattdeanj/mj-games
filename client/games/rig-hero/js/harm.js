@@ -13,11 +13,13 @@
 //    owner: "the longer you hold it, the more it gets fixed"). Let go early and the rest stays broken. Zip Ties make it twice
 //    as fast. Back to trail, Retry, or a visit to the Garage makes the rig like new.
 //  - Computer rigs are hurt the same way. One that dies is patched up by its own driver after PATCH seconds.
+//  - A demolition called on the spot (js/brawl.js) is this with everybody's switch on, and rules of its own for the time it lasts.
 //  - With friends each game works out what happens to its own rig, by its own switch, and tells the others (HarmLink).
 import * as THREE from "../vendor/three.module.min.js";
-import { Damage, PARTS, WEAPONS, crash, ray, blasted, strike, local, turnIn } from "./derby-core.js";
+import { Damage, PARTS, HELD, crash, ray, blasted, strike, local, turnIn } from "./derby-core.js";
 import { DerbyLink } from "./derby-link.js";
 import { Scrap, wreckReady } from "./wreck.js";
+import { Fall } from "./batpod.js";
 import { SAY, CORNERS, takeApart, diagram, paint, looks, shade, smoke, crunch } from "./damage-ui.js";
 
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x, el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -32,12 +34,12 @@ const PATCH = 15;            // seconds
 const OUT = 1.2, IN = 1, WALK = 1 / 3.5, TIME = { engine: 3, radiator: 1.6, gearbox: 2.4, wheel: 2, steering: 1.6, tire: 1.2, weapons: 1.4, panel: 0.8, body: 3.5 };
 export const RUNS = 45;      // an engine or a gearbox above this drives; below it, it limps
 
-const P = [0, 0, 0], N = [0, 0, 0], F = [0, 0, 0];
+const num = id => +String(id).replace(/\D/g, "") || 0;
 
 // What a rig carries while it can be hurt. The physics calls these.
 export class Hurt {
   constructor(harm, c) { this.h = harm; this.c = c; this.seen = new Map(); }
-  get on() { return this.h.live && !this.c.gone; }
+  get on() { return this.h.live && !this.h.still && !this.c.gone; }
   // The same crash, felt again a moment later?
   _again(key, vn) { const t = this.c.veh.time, e = this.seen.get(key); if (e && t - e.t < AGAIN && t >= e.t && vn < e.vn * 1.3) { return true; } if (this.seen.size > 40) this.seen.clear(); this.seen.set(key, { t, vn }); return false; }
   // Damage before armor, at a point and going a way, both in the rig's own axes.
@@ -52,10 +54,11 @@ export class Hurt {
   // Into another rig, or a car in the street. into: how much of the closing speed was ours, 0 to 1.
   met(vn, o, px, pz, nx, nz, into) {
     if (!this.on || vn < 1.3 || this._again(o, vn)) return; const v = this.c.veh, dir = turnIn(v, nx, 0, nz, [0, 0, 0]), M = o.mass || 1 / o.inv; dir[1] = 0;
-    const at = local(v, px, v.p[1], pz, [0, 0, 0]); at[1] = 0.65 - v.cgH; this._land(crash(vn, v.mass, M, into), at, dir, "ram", o.harm ? o.harm.c.dmg : null);
+    const by = this.h.who(o), B = this.h.brawl; if (B && !B.fair(by)) return; if (B) B.touched(this.c, by, vn);
+    const at = local(v, px, v.p[1], pz, [0, 0, 0]); at[1] = 0.65 - v.cgH; this._land(crash(vn, v.mass, M, into) * (B ? B.tired : 1), at, dir, "ram", by ? by.dmg : null);
   }
   // Something came down on its roof.
-  fell(vn, o, px, pz) { if (!this.on || vn < 1.5 || this._again(o, vn)) return; const v = this.c.veh, at = local(v, px, v.p[1], pz, [0, 0, 0]); at[1] = v.rig.roof - v.cgH; this._land(crash(vn, v.mass, o.mass || 1 / o.inv, 0.5), at, [0, -1, 0], "ram", o.harm ? o.harm.c.dmg : null); }
+  fell(vn, o, px, pz) { if (!this.on || vn < 1.5 || this._again(o, vn)) return; const by = this.h.who(o), B = this.h.brawl; if (B && !B.fair(by)) return; const v = this.c.veh, at = local(v, px, v.p[1], pz, [0, 0, 0]); at[1] = v.rig.roof - v.cgH; this._land(crash(vn, v.mass, o.mass || 1 / o.inv, 0.5), at, [0, -1, 0], "ram", by ? by.dmg : null); }
   // Its body met the ground. kind: which part of it; vn: m/s into the ground; (x, y, z): where, in its own axes; n: the way out, in the world.
   ground(kind, vn, x, y, z, nx, ny, nz) {
     if (!this.on) return; const v = this.c.veh, low = kind === "belly" || kind === "rocker" || kind === "diff"; if (low) return this.under(vn, kind, x, z);
@@ -73,7 +76,7 @@ export class Hurt {
   _check() { const D = this.c.dmg; D._apply(); if (D.engine <= 0) D.kill("Engine dead"); else if (D.gearbox <= 0) D.kill("Gearbox dead"); }
   // What the driver asks for, as the rig can still do it. Each step of the physics.
   drive(inp, dt) {
-    const D = this.c.dmg, v = this.c.veh, sink = -(v.v[0] * v.m[3] + v.v[1] * v.m[4] + v.v[2] * v.m[5]); this.down = Math.max(sink, (this.down || 0) - 30 * dt); if (!this.on || D.taken <= 0) return inp; D.step(dt, inp.drive || 0); if (!D.dead) return D.drive(inp);
+    const D = this.c.dmg, v = this.c.veh, sink = -(v.v[0] * v.m[3] + v.v[1] * v.m[4] + v.v[2] * v.m[5]); this.down = Math.max(sink, (this.down || 0) - 30 * dt); if (!this.h.live || this.c.gone || D.taken <= 0) return inp; if (!this.h.still) D.step(dt, inp.drive || 0); if (!D.dead) return D.drive(inp);
     v.stalled = Math.max(v.stalled, 0.5); return { drive: 0, brake: v.speed < 2.5 ? 1 : Math.max(0.25, inp.brake || 0), steer: (inp.steer || 0) * 0.4, reverse: false, handbrake: v.speed < 1 };
   }
 }
@@ -117,14 +120,19 @@ export class Harm {
   }
   // Is anything hurt at all? (Kid controls keep the rig whole.)
   get live() { return this.on && !this.g.kid && !this.off; }
+  // The demolition that is on (js/brawl.js), and whether nothing can be hurt just now: before its start, and after its end.
+  get brawl() { const b = this.g.brawl; return b && b.on ? b : null; }
+  get still() { const b = this.brawl; return !!b && b.phase !== "run"; }
+  // Whose rig is this vehicle? (On a split screen a crash is told of the other half's own rig: here that is the one shown for it.)
+  who(veh) { return this.cars.find(c => c.veh === veh) || veh && veh.harm && veh.harm.h !== this && this.cars.find(c => c.far && c.r.near) || null; }
   get me() { return this.cars[0]; }
   turn(on) { if (on === this.on) return; this.on = on; for (const c of this.cars) if (!c.far) this.fresh(c); this.sync(); this._bar(); }
 
   // ---------------------------------------------------------------- whose rigs
-  _add(c) {
+  _add(c, was) {
     const v = c.veh, other = v.harm; c.rig = v.rig; c.marks = []; c.outT = 0; c.patch = 0; c.told = () => {};
     if (other && other.c && other.h !== this) { c.of = other.c; c.dmg = other.c.dmg; c.marks = other.c.marks; c.seen = 0; c.epoch = other.c.epoch; if (!other.c.lines) other.c.lines = c.marks.slice(); }      // (split screen: a computer rival belongs to one half, and the other shows the same damage on its own model)
-    else { c.dmg = new Damage(v.rig, v); c.dmg.log.length = 0; c.seen = 0; if (!c.far) { c.hurt = v.harm = new Hurt(this, c); } }
+    else { if (was && this.brawl) { c.dmg = was.dmg; c.dmg.become(v.rig, v, v.time); c.pod = !!v.rig.pod; } else c.dmg = new Damage(v.rig, v); c.dmg.log.length = 0; c.k = c.far ? num(c.id) : c.you && this.link ? this.link.seat : -1; c.seen = 0; if (!c.far) { c.hurt = v.harm = new Hurt(this, c); } }
     c.arms = !!(v.gun || v.rig.jet || v.rig.bond || v.rig.pod || v.rig.cannon); c.mendWheel = i => { const D = c.dmg; D.wheels[i] = 100; v.wheels[i].flat = v.wheels[i].gone = false; if (!D.lost && D.locks) { v.rearLock = D.locks[0]; v.frontLock = D.locks[1]; D.locks = null; } if (c.wreck) c.wreck.wheelBack(i); this.scrap.pick(v.p, true); c.marks = c.marks.filter(e => e.i !== i); }; return c;
   }
   _drop(c) { c.gone = true; if (c.hurt && c.veh.harm === c.hurt) c.veh.harm = null; if (c.wreck) { c.wreck.dispose(); c.wreck = null; } }
@@ -133,8 +141,8 @@ export class Harm {
     const g = this.g, want = [{ veh: g.veh, model: g.model, you: true, key: "me" }]; if (!g.model) return;
     if (this.on) { const c = g.convoy; if (c && !c.remote && !c.isJob && c.model) want.push({ veh: c.veh, model: c.model, key: c, cpu: c, name: c.rig.name }); if (g.race && g.race.cars) for (const r of g.race.cars) if (r.model) want.push({ veh: r.veh, model: r.model, key: r, cpu: r, name: r.name }); }
     if (g.net) for (const r of g.remotes.values()) if (r && r.model) want.push({ veh: r.veh, model: r.model, key: r, far: true, id: r.id, r, name: r.name });
-    const old = this.cars; this.cars = want.map(w => { const c = old.find(q => q.key === w.key); if (c && c.veh === w.veh && c.model === w.model && c.rig === w.veh.rig && (c.of || c.far || w.veh.harm === c.hurt) && !(c.of && c.of.gone)) return c; if (c) { c.stale = true; } return this._add(w); });
-    for (const c of old) if (!this.cars.includes(c)) { const same = this.cars.find(q => q.key === c.key); c.gone = true; if (c.wreck) c.wreck.dispose(); c.wreck = null; if (c.hurt && c.veh.harm === c.hurt) c.veh.harm = null; if (same && same.you) this.fix = null; }
+    const old = this.cars; this.cars = want.map(w => { const c = old.find(q => q.key === w.key); if (c && c.veh === w.veh && c.model === w.model && c.rig === w.veh.rig && (c.of || c.far || w.veh.harm === c.hurt) && !(c.of && c.of.gone)) return c; return this._add(w, c); });
+    for (const c of old) if (!this.cars.includes(c)) { const same = this.cars.find(q => q.key === c.key); c.gone = true; if (c.fall) c.fall.dispose(); const H = c.wreck && (g.husks || []).find(h => h.root === c.model.root); if (H) H.wreck = c.wreck; else if (c.wreck) c.wreck.dispose(); c.wreck = null; if (c.hurt && c.veh.harm === c.hurt) c.veh.harm = null; if (same && same.you) this.fix = null; }
     this._listen();
   }
   _listen() { for (const c of this.cars) if (!c.gone && this.link && c.you) { c.told = e => this.link.note(c, e); if (!c.hello) { c.hello = true; this.link.rec(NEW, 0); } } }
@@ -144,21 +152,21 @@ export class Harm {
   // A round leaves a muzzle at `a` going along `d`: true if it met a rig.
   round(kind, by, a, d) {
     const who = this.of(by); if (who && who.far) return false;      // (a friend's own game says what their rounds do)
-    const h = ray(this.cars.filter(c => !c.far || c.r.seen), by, a, d); if (!h) return false; this.strike({ kind, by, veh: h.car.veh, at: h.at, dir: d }); if (Math.random() < 0.5) this.scrap.sparks(a[0] + d[0] * h.t, a[1] + d[1] * h.t, a[2] + d[2] * h.t, kind === "cannon" ? 5 : 2); return true;
+    const h = ray(this.cars.filter(c => !c.far || c.r.seen), by, a, d); if (!h) return false; this.strike({ kind, by, veh: h.car.veh, power: this.brawl ? HELD[kind] : undefined, at: h.at, dir: d }); if (Math.random() < 0.5) this.scrap.sparks(a[0] + d[0] * h.t, a[1] + d[1] * h.t, a[2] + d[2] * h.t, kind === "cannon" ? 5 : 2); return true;
   }
   slash(by, veh, s, dt) { for (const w of by.wheels) if (w.lx * s > 0) { const at = local(veh, w.cx + by.m[0] * s * 0.35, w.cy, w.cz + by.m[2] * s * 0.35, [0, 0, 0]); if (Math.abs(at[0]) < veh.halfTrack + 0.6 && Math.abs(at[2]) < veh.L / 2 + 0.2) this.strike({ kind: "slash", by, veh, power: dt, at, dir: [by.m[0] * s, 0, by.m[2] * s] }); } }
   // (A friend's game sees the same blast come down, and works out what it does to them.)
   burst(kind, by, x, y, z) { blasted(this.cars.filter(c => !c.far), kind, by, x, Math.max(y, this.g.world.height(x, z) + 0.4), z, h => this.strike(h)); }
   strike(s) {
-    const c = this.of(s.veh); if (!c || c.of && c.of.gone) return 0;
+    const c = this.of(s.veh), B = this.brawl, by = s.by && this.who(s.by); if (!c || c.of && c.of.gone || B && (this.still || !B.fair(c) || s.by && !B.fair(by))) return 0; if (B && by) B.touched(c, by, 9);
     if (c.far) { if (this.link && s.by === this.g.veh && s.kind !== "shell") this.link.strike({ k: this.link.seat }, { k: this.link.no(c.id) }, s); return 0; }      // (their own switch says whether it counts)
-    if (!this.live) return 0; const n = c.dmg.taken, d = strike([{ veh: s.veh, dmg: c.dmg }], Object.assign({}, s, { by: null }), c.veh.time); if (c.dmg.taken > n) this.felt(c, d); return d;
+    if (!this.live) return 0; const n = c.dmg.taken, d = strike([{ veh: s.veh, dmg: c.dmg }, ...(B && by && by !== c ? [{ veh: by.veh, dmg: by.dmg, far: true }] : [])], Object.assign({}, s, { by: B && by && by !== c ? by.veh : null }), c.veh.time); if (c.dmg.taken > n) this.felt(c, d); return d;
   }
   // Were your weapons knocked out while a key was held, or are you out of the car?
-  get unarmed() { return !!(this.fix || this.me && this.live && this.me.dmg.armsOut); }
+  get unarmed() { const D = this.me && this.live && this.me.dmg; return !!(this.fix || D && (D.armsOut || this.brawl && (D.dead || this.still))); }
   // May this gadget be used? (Its keys stay; a dead engine lifts nothing, and guns beaten in do not fire.)
   may(id) {
-    const D = this.me && this.me.dmg; if (!D || !this.live || D.taken <= 0) return true; const say = t => { this.say(t, 2.5); return false; };
+    if (this.brawl) return this.brawl.arm(id); const D = this.me && this.me.dmg; if (!D || !this.live || D.taken <= 0) return true; const say = t => { this.say(t, 2.5); return false; };
     if (this.fix) return false; if (D.armsOut && /^(cannons|guns|minis|rocket|mine|shell|slash)$/.test(id)) return say("Your weapons are knocked out."); if (D.dead && !/^(smoke|oil|seat|stealth|slash|mine|cannons|guns|minis|rocket|shell)$/.test(id) && !(this.g.gadgets && this.g.gadgets.on[id])) return say(D.dead + ". Repair it first."); return true;
   }
   // What it has to say stands for its time: the trail's own hints wait.
@@ -170,8 +178,8 @@ export class Harm {
   // The key is down (btn), or was tapped from a controller or a menu (auto: it goes on until everything is done or you drive).
   hold(on, auto) { if (auto) { this.held.auto = on; } else this.held.btn = on; if (!on && !auto) this.held.auto = false; if (on) this.tried = 0; }
   get asked() { const k = this.g.input && this.g.input.keys; return this.held.btn || this.held.auto || !!(k && k.has && k.has("Digit8") && !this.g.paused); }
-  get broken() { const D = this.me && this.me.dmg; return !!D && this.live && D.taken > 0.4; }
-  _why() { const g = this.g, v = g.veh, D = this.me.dmg; if (!this.live) return " "; if (!this.broken) return "Nothing to fix."; if (g.busy > 0 || g.done) return " "; if (v.upY < 0.5) return "It has to be on its wheels first. " + (g.arena ? "Flip it upright." : "Back to trail does that, and makes it like new."); if (v.man || v.airborne > 0.2) return "Land first."; if (v.speed > (D.dead ? 1.2 : 0.8)) return "Stop first, then hold Repair."; return ""; }
+  get broken() { const D = this.me && this.me.dmg; return !!D && this.live && !this.brawl && D.taken > 0.4; }
+  _why() { const g = this.g, v = g.veh, D = this.me.dmg; if (!this.live) return " "; if (this.brawl) return "No repairs in a demolition."; if (!this.broken) return "Nothing to fix."; if (g.busy > 0 || g.done) return " "; if (v.upY < 0.5) return "It has to be on its wheels first. " + (g.arena ? "Flip it upright." : "Back to trail does that, and makes it like new."); if (v.man || v.airborne > 0.2) return "Land first."; if (v.speed > (D.dead ? 1.2 : 0.8)) return "Stop first, then hold Repair."; return ""; }
   _repair(dt) {
     const g = this.g, c = this.me, D = c.dmg; let f = this.fix;
     if (!f) {
@@ -205,10 +213,10 @@ export class Harm {
   // Like new. metal: the driver has done it by hand (nothing is set down anywhere).
   fresh(c = this.me) {
     if (!c || c.of) return; const D = c.dmg, hurt = D.taken > 0; D.reset(); D.taken = 0; D.log.length = 0; c.seen = 0; c.marks = []; c.outT = 0; c.patch = 0; c.epoch = (c.epoch || 0) + 1; if (c.lines) c.lines = []; if (c.hurt) c.hurt.seen.clear(); if (c.veh.stalled > 0 && hurt) c.veh.stalled = 0;
-    if (c.wreck) { c.wreck.restore(); c.wreck = null; } if (hurt) { c.told({ t: "new" }); } if (c.you && !this.over) { if (this.fix && this.fix.phase !== "in" && !this.fix.jobs[this.fix.i]) return; this.fix = null; this._key(); }
+    if (c.fall) { c.fall.dispose(); c.fall = null; } if (c.wreck) { c.wreck.restore(); c.wreck = null; } if (hurt) { c.told({ t: "new" }); } if (c.you && !this.over) { if (this.fix && this.fix.phase !== "in" && !this.fix.jobs[this.fix.i]) return; this.fix = null; this._key(); }
   }
   // Set down again somewhere (Back to trail, Retry, a skip): your rig, and the convoy rig with it.
-  back() { for (const c of this.cars) if (c.you || c.cpu && c.cpu === this.g.convoy) this.fresh(c); this.fix = null; this.held.auto = false; if (this.bar) this._bar(); }
+  back() { if (this.brawl) return; for (const c of this.cars) if (c.you || c.cpu && c.cpu === this.g.convoy) this.fresh(c); this.fix = null; this.held.auto = false; if (this.bar) this._bar(); }
 
   // ---------------------------------------------------------------- each frame
   tick(dt) {
@@ -219,7 +227,7 @@ export class Harm {
     for (const c of this.cars) {
       if (c.of) { if (c.of.epoch !== c.epoch) { c.epoch = c.of.epoch; c.seen = 0; if (c.wreck) { c.wreck.restore(); c.wreck = null; } } this._play(c, c.of.lines); }
       else { const L = c.dmg.log; if (L.length) { for (const e of L) { this._mark(c, e); if (c.you && this.link) this.link.log(c, e); } this._play(c, L); L.length = 0; c.seen = 0; } }
-      if (c.dmg.dead) c.outT += dt; else c.outT = 0; if (c.dmg.taken > 0 || c.far) smoke(g, c, dt, c.outT);
+      if (c.dmg.dead) c.outT += dt; else c.outT = 0; if (c.pod && c.dmg.dead && !c.fall) c.fall = new Fall(g, c); if (c.dmg.taken > 0 || c.far) smoke(g, c, dt, c.outT);
       if (c.hot) { const k = clamp(c.hot / 40, 0, 1), far = c.you ? 0 : Math.hypot(c.veh.p[0] - g.veh.p[0], c.veh.p[2] - g.veh.p[2]); if (c.hot > 2) crunch(g.sound, k, far); c.hot = 0; }
       if (c.cpu && !c.of) { if (c.cpu.resets !== undefined) { if (c.sets === undefined) c.sets = c.cpu.resets; if (c.sets !== c.cpu.resets) { c.sets = c.cpu.resets; this.fresh(c); } } if (c.dmg.dead && (c.patch += dt) > PATCH) { this.fresh(c); this.say(c.name + " is patched up and running again.", 3); } }
     }
@@ -227,7 +235,7 @@ export class Harm {
     this.scrap.update(Math.min(dt, 0.05), this.cars); this._bar();
   }
   // After the rigs have been set where they are.
-  draw(dt) { for (const c of this.cars) if (c.wreck) c.wreck.update(dt); }
+  draw(dt) { for (const c of this.cars) { if (c.wreck) c.wreck.update(dt); if (c.fall) c.fall.update(dt); } }
   // Kept for whoever arrives later: what the metal has been through.
   _mark(c, e) { if (c.lines) c.lines.push(e); if (e.t === "crush" && e.d < 0.6 || e.t === "fail") return; c.marks.push(e); if (c.marks.length > 70) { const i = c.marks.findIndex(q => q.t === "crush"); c.marks.splice(Math.max(0, i), 1); } }
   _play(c, L) { while (c.seen < L.length) { const e = L[c.seen++]; this._show(c, e); if (!c.of) this._note(c, e); } }
@@ -237,13 +245,13 @@ export class Harm {
   }
   _note(c, e) {
     const g = this.g, far = c.you ? 3 : Math.hypot(c.veh.p[0] - g.veh.p[0], c.veh.p[2] - g.veh.p[2]); if (e.t === "part" && e.s === 2) crunch(g.sound, 0.35, far); if (e.t === "tire" && g.gadgets && far < 30) g.gadgets.hiss(0.7); if (!c.you) return;
-    const say = e.t === "fail" ? SAY[e.what] : e.t === "tire" ? CORNERS[e.i] + " tire is gone." : e.t === "wheel" ? CORNERS[e.i] + " wheel came off." : e.t === "track" ? c.veh.rig.tracks.legs ? "Leg out. It limps on the other one." : "Track thrown. It only turns one way now." : e.t === "dead" ? e.why + ". Hold Repair to get out and fix it." : ""; if (say && (e.t === "dead" || !c.dmg.dead)) this.say(say, e.t === "dead" ? 6 : 3.5);
+    const say = e.t === "fail" ? SAY[e.what] : e.t === "tire" ? CORNERS[e.i] + " tire is gone." : e.t === "wheel" ? CORNERS[e.i] + " wheel came off." : e.t === "track" ? c.veh.rig.tracks.legs ? "Leg out. It limps on the other one." : "Track thrown. It only turns one way now." : e.t === "dead" ? this.brawl ? "" : e.why + ". Hold Repair to get out and fix it." : ""; if (say && (e.t === "dead" || !c.dmg.dead)) this.say(say, e.t === "dead" ? 6 : 3.5);
   }
 
   // ---------------------------------------------------------------- the driving screen
   ui() {
     const hud = this.g.hud, bar = this.bar = el("div", "arenabar derbybar harmbar"); bar.hidden = true; bar.setAttribute("role", "group"); bar.setAttribute("aria-label", "Damage to your rig"); this.svg = diagram(bar, this.me ? this.me.dmg.eng : "front");
-    const read = el("div", "d-read"); this.word = el("span", "d-fault"); this.word.setAttribute("role", "status"); this.line = el("i", "d-health"); this.line.append(el("u")); read.append(this.word, this.line); bar.append(read); hud.top.prepend(bar);
+    const read = el("div", "d-read"); this.word = el("span", "d-fault"); this.word.setAttribute("role", "status"); this.line = el("i", "d-health"); this.line.append(el("u")); this.top = el("div", "d-top"); this.top.hidden = true; this.top.append(el("b", "d-left"), el("span", "d-time")); read.append(this.top, this.word, this.line); bar.append(read); hud.top.prepend(bar);
     const b = this.key = el("button", "key repair-key"); b.type = "button"; b.innerHTML = "<span>Repair</span><kbd>8</kbd>"; b.title = "Stop, then hold: you get out and fix what is broken, the worst first"; b.hidden = true; const up = () => { if (this.held.btn) this.hold(false); };
     b.addEventListener("pointerdown", e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (x) { /* a made-up press has no pointer to hold */ } this.hold(true); }); for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(t, up); b.addEventListener("contextmenu", e => e.preventDefault());
     b.addEventListener("click", e => { if (e.detail === 0) this.hold(!this.held.auto, true); });      // (from the keyboard, or a controller's rig wheel: a tap starts it, and it goes on by itself)
@@ -251,9 +259,10 @@ export class Harm {
   }
   _key() { if (!this.key) return; const show = this.broken || !!this.fix, on = !!this.fix && this.fix.phase !== "in"; if (this.key.hidden === show) { this.key.hidden = !show; if (this.g.hud.fit) this.g.hud.fit(true); } this.key.setAttribute("aria-pressed", String(on)); }
   _bar(force) {
-    if (!this.bar) return; const D = this.me && this.me.dmg, f = this.fix, show = !!D && (this.broken || !!f), k = show ? looks(D) + (f ? f.phase + f.i + Math.round(f.p * 25) : "") : "-"; if (!force && k === this._bk) return; this._bk = k; this._key();
+    if (!this.bar) return; const D = this.me && this.me.dmg, f = this.fix, B = this.brawl, show = !!D && (this.broken || !!f || !!B), top = B ? B.line() : "", k = show ? top + looks(D) + (f ? f.phase + f.i + Math.round(f.p * 25) : "") : "-"; if (!force && k === this._bk) return; this._bk = k; this._key();
     if (this.bar.hidden === show) { this.bar.hidden = !show; if (this.g.hud.fit) this.g.hud.fit(true); } if (!show) return; if (this.eng !== D.eng) { this.eng = D.eng; const s = this.bar.querySelector("svg"), t = el("div"); this.svg = diagram(t, D.eng); s.replaceWith(t.firstChild); } paint(this.svg, D);
-    const say = f ? f.phase === "out" ? "Getting out" : f.phase === "in" ? "Getting back in" : f.name : D.faults[0] || (D.health > 90 ? "Scuffed" : "Still running"), w = f && f.phase === "work" ? f.p * 100 : D.health; if (this.word.textContent !== say) this.word.textContent = say; const u = this.line.firstChild.style; u.width = w + "%"; u.background = f ? "var(--amber)" : shade(D.health / 100);
+    if (this.top.hidden === !!B) { this.top.hidden = !B; if (this.g.hud.fit) this.g.hud.fit(true); } if (B) [this.top.firstChild.textContent, this.top.lastChild.textContent] = top.split("|");
+    const say = f ? f.phase === "out" ? "Getting out" : f.phase === "in" ? "Getting back in" : f.name : D.faults[0] || (B && D.health > 97 ? "All systems good" : D.health > 90 ? "Scuffed" : "Still running"), w = f && f.phase === "work" ? f.p * 100 : D.health; if (this.word.textContent !== say) this.word.textContent = say; const u = this.line.firstChild.style; u.width = w + "%"; u.background = f ? "var(--amber)" : shade(D.health / 100);
   }
   dispose() { for (const c of this.cars) this._drop(c); this.scrap.dispose(); if (this.link) this.link.dispose(); if (this.g.strike === this._strike) this.g.strike = null; this.off = true; }
 }
@@ -264,16 +273,17 @@ export class Harm {
 const OURS = -7, HI = 1, LOG = 6, STATUS = 7, STRIKE = 9, NEW = 30, MEND = 31, FIX = 32;
 const FIXES = ["", "engine", "radiator", "gearbox", "wheel", "steering", "tire", "weapons", "panel", "body"], PHASES = ["", "out", "work", "in"], i2 = x => Math.round(x * 100);
 export class HarmLink extends DerbyLink {
-  constructor(harm) { super({ g: harm.g, cars: [], heat: null, _told: () => {} }); this.h = harm; this.leg = OURS; this.hi = true; this.from = ""; this.late = []; }
+  constructor(harm) { super({ g: harm.g, get cars() { return harm.cars; }, heat: null, _told: () => {} }); this.h = harm; this.leg = OURS; this.hi = true; this.from = ""; this.late = []; }
   no(id) { return +String(id).replace(/\D/g, "") || 0; }
   get seat() { return this.no(this.net.you); }
-  car() { return this.h.cars.find(c => c.far && c.id === this.from); }
+  car(k) { return this.h.cars.find(k == null ? c => c.far && c.id === this.from : c => c.k === k); }
   tick(dt) { this.t += dt; if (this.late.length) { const l = this.late; this.late = []; for (const m of l) { this.from = m[0]; this.read(...m); } } if (this.hi) { this.hi = false; this.rec(HI, 1); } const c = this.h.me; if (c && !c.of && this.h.on) { c.k = this.seat; if (c.news || (this.stT = (this.stT || 0) + dt) > 1) { this.stT = 0; const D = c.dmg, s = D.engine + D.gearbox * 1.1 + D.heat * 50 + D.rad * 1.3 + (c.news ? this.t * 1e6 : 0); c.news = false; if (s !== this.stS && D.taken > 0) { this.stS = s; this.status(c); } } } this.flush(); }
-  log(c, e) { c.k = this.seat; super.log(c, e.by ? Object.assign({}, e, { by: null }) : e); }
+  log(c, e) { c.k = this.seat; super.log(c, e.by && !this.h.brawl ? Object.assign({}, e, { by: null }) : e); }
   note(c, e) { if (e.t === "new") { this.rec(NEW, 0); this.stS = null; } else if (e.t === "mend") this.rec(MEND, PARTS.findIndex(p => p.id === e.id)); else if (e.t === "fix") { const f = this.h.fix; if (!f) this.rec(FIX, 0); else { const j = f.jobs[f.i]; this.rec(FIX, PHASES.indexOf(f.phase), Math.max(0, FIXES.indexOf(f.id)), i2((f.phase === "out" ? OUT : f.phase === "in" ? f.secs : f.walk + j.secs) / this.h.rate), i2(f.walk / this.h.rate), ...f.at.map(i2), ...f.stand.map(i2), f.pose === "crouch" ? 1 : 0); } } }
   take(from, a) { if (this.dead || a[0] !== OURS) return; this.from = from; for (let i = 1; i + 1 < a.length;) { const what = a[i], n = a[i + 1], r = a.slice(i + 2, i + 2 + n); i += 2 + n; this.read(from, what, r); } }
   read(from, what, r) {
-    const c = this.car(), me = this.h.me; if (what === HI) { if (r[0]) { this.rec(HI, 0); } if (me && me.dmg.taken > 0 && this.h.on) { this.rec(NEW, 0); for (const e of me.marks) this.log(me, e); this.status(me); this.note(me, { t: "fix" }); } return; }
+    if (what >= 40) { const B = this.h.g.brawl; if (B) B.heard(this.no(from), what, r); return; }
+    const c = this.car(), me = this.h.me; if (what === HI) { if (r[0]) { this.rec(HI, 0); const B = this.h.brawl; if (B) B.back(this.no(from)); } if (me && me.dmg.taken > 0 && this.h.on) { this.rec(NEW, 0); for (const e of me.marks) this.log(me, e); this.status(me); this.note(me, { t: "fix" }); } return; }
     if (what === STRIKE) { if (r[1] === this.seat && me) this.h.strike({ kind: ["ram", "wall", "mini", "gun", "cannon", "rocket", "mine", "shell", "slash", "fire"][r[2]], by: c ? c.veh : null, veh: me.veh, power: r[3] / 100, at: r.slice(4, 7).map(x => x / 100), dir: r.slice(7, 10).map(x => x / 100) }); return; }
     if (!c) { if (this.late.length < 600) this.late.push([from, what, r]); return; }      // (said before their rig is here to show it on: kept until it is)
     if (what === LOG) { if (r[1] === 0) c.hot = Math.max(c.hot || 0, r[8] / 10); this.logged(c, r); c.dmg.taken = Math.max(1, c.dmg.taken); } else if (what === STATUS) this.stated(c, r); else if (what === NEW) { this.h.fresh(c); c.fix = null; } else if (what === MEND) { const p = PARTS[r[0]]; if (p) { c.dmg.parts[p.id] = 100; if (c.wreck) c.wreck.mend(p.id); } }
