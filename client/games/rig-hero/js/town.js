@@ -122,8 +122,8 @@ export class Town extends Playground {
   }
 
   // ---------------------------------------------------------------- every tick
-  update(dt) {
-    const g = this.g, v = g.veh, hud = g.hud, P = this.P, x = v.p[0], z = v.p[2]; this.t += dt;
+  _bump() {
+    const g = this.g, v = g.veh;
     // what stands in the way: posts and feet (circles), walls and fences (boxes)
     const R = g.rig.w * 0.55;
     const shove = (nx, nz, deep) => { const vn = v.v[0] * nx + v.v[2] * nz; v.p[0] += nx * deep * 0.5; v.p[2] += nz * deep * 0.5; if (vn < 0) { v.v[0] -= nx * vn * 1.25; v.v[2] -= nz * vn * 1.25; if (vn < -1.5) v._hit((-vn - 1.5) * 4, "tree"); } };
@@ -136,6 +136,9 @@ export class Town extends Playground {
         if (px < pz) { const sg = lx < 0 ? -1 : 1; shove(sg * b[5], -sg * b[6], px); } else { const sg = lz < 0 ? -1 : 1; shove(sg * b[6], sg * b[5], pz); }
       }
     }
+  }
+  update(dt) {
+    const g = this.g, v = g.veh, hud = g.hud, P = this.P, x = v.p[0], z = v.p[2]; this.t += dt; this._bump();
     // where you are, and what you have called at
     let near = null, nd = 70;
     for (const s of this.spots) { const d = Math.hypot(s.x - x, s.z - z); if (d < nd) { nd = d; near = s; } if (d < 16 && !this.seen.has(s.id)) { this.seen.add(s.id); if (STOPS.every(id => this.seen.has(id))) this._goal("stops"); } }

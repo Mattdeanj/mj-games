@@ -45,6 +45,7 @@ function evenLine(cm, loop) {
   for (let pass = 0; pass < 30; pass++) y = y.map((v, i) => i === 0 || i === n - 1 ? (loop ? (y[(i + n - 1) % n] + y[(i + 1) % n]) / 2 : v) : (y[i - 1] + y[i + 1]) / 2).map((v, i) => Math.max(cm[i] - 0.5, Math.min(cm[i] + 0.5, v)));
   return y.map(v => v / 100);
 }
+const ROAM_IN = 620, ROAM_OUT = 1100;    // m: ground this near a rig is brought in · past this it is let go (the view reaches 540 m)
 const EVEN_PASSES = 12;                  // how many times over the stored steps are evened out on pavement
 export const SHELF_HALF = 1.6;      // half of the level part of a one lane shelf road, m
 const STAY_NEAR = 10, STAY_BY = 4, STAY_MAX = 12;      // stayOnPath: route points either side that are the same stretch · m nearer another has to be · m off the route where any stretch will do
@@ -59,7 +60,9 @@ export class World {
     for (let i = 1; i < n; i++) this.ps[i] = this.ps[i - 1] + Math.hypot(this.px[i] - this.px[i - 1], this.pz[i] - this.pz[i - 1]);
     this.length = this.ps[n - 1];
     this.packState = meta.near.packs.map(() => 0);      // 0 not loaded, 1 loading, 2 loaded
+    this._coming = [];                                  // the promise of each pack that is on its way
     this.onTile = null;                                 // callback(kind, tx, tz, tile)
+    this.offSurf = meta.dunes ? 2 : 0;                  // what lies beyond the close-up ground: sand round the dunes, dirt anywhere else
     this._lt = null; this._lk = -1;
     this.boards = [];                                   // traction boards laid on the ground: {x,z,ax,az,hl,hw}
     this.props = null;                                  // shapes standing on the ground that are not in the tiles (js/arena.js): add(x, z) and surf(x, z)
@@ -320,9 +323,14 @@ export class World {
     });
   }
 
-  async loadPack(i) {
-    if (this.packState[i]) return;
+  // Resolves when the pack is in, also for one that is already on its way. One that failed to come can be asked for again
+  // after a few seconds (a phone that lost its signal for a moment).
+  loadPack(i) {
+    if (this.packState[i]) return this._coming[i];
     this.packState[i] = 1;
+    return this._coming[i] = this._loadPack(i).catch(e => { setTimeout(() => { if (this.packState[i] === 1) this.packState[i] = 0; }, 3000); throw e; });
+  }
+  async _loadPack(i) {
     const p = this.meta.near.packs[i];
     const [hb, sb] = await Promise.all([this.load(p.h), this.load(p.s)]);
     const [img, simg] = await Promise.all([decode(hb), decode(sb)]), n = this.NN, q = this.meta.near.q;
@@ -337,6 +345,7 @@ export class World {
         s.set(simg.data.subarray(o * 3, (o + n) * 3), j * n * 3);
       }
       const tile = { tx: t[0], tz: t[1], h, s };
+      if (this.meta.dunes) this._evenTile(h, q);      // (bare sand shows every stored step in a low sun)
       if (this.meta.paved && this.meta.paved.y) { this._evenTile(h, q); if (!this.meta.city) this._roadTile(tile); }
       if (this.bank) this._bankTile(tile); else if (this.shelves) this._shelfTile(tile);
       this.near.set(KEY(t[0], t[1]), tile);
@@ -467,8 +476,31 @@ export class World {
     }
   }
 
+  // A place too big to hold all at once, driven in any direction (`meta.roam`, the dunes): its packs are squares of ground,
+  // sent for by where the rig is and let go again well behind it. Resolves when all within r is in.
+  wantAt(x, z, r = ROAM_IN) {
+    const jobs = [];
+    this.meta.near.packs.forEach((p, i) => { if (this.packState[i] !== 2 && this._packGap(i, x, z) < r) jobs.push(this.loadPack(i)); });
+    return Promise.all(jobs);
+  }
+  // How far a point is from the nearest edge of a pack's ground.
+  _packGap(i, x, z) {
+    if (!this._packBox) { this._packBox = this.meta.near.packs.map(p => { const a = p.tiles.map(t => t[0]), b = p.tiles.map(t => t[1]), S = this.NS; return [Math.min(...a) * S, Math.min(...b) * S, (Math.max(...a) + 1) * S, (Math.max(...b) + 1) * S]; }); }
+    const b = this._packBox[i]; return Math.hypot(Math.max(b[0] - x, 0, x - b[2]), Math.max(b[1] - z, 0, z - b[3]));
+  }
+  // `at`: every place that still needs its ground, [x, z] each (the rig, the convoy).
+  roam(at) {
+    for (const [x, z] of at) this.meta.near.packs.forEach((p, i) => { if (!this.packState[i] && this._packGap(i, x, z) < ROAM_IN) this.loadPack(i).catch(e => console.error(e)); });
+    for (let i = 0; i < this.packState.length; i++) {
+      if (this.packState[i] !== 2 || at.some(q => this._packGap(i, q[0], q[1]) < ROAM_OUT)) continue;
+      for (const t of this.meta.near.packs[i].tiles) this.near.delete(KEY(t[0], t[1]));
+      this.packState[i] = 0; this._lk = undefined;
+    }
+  }
+
   // Load the packs for the stretch of trail around s (metres along it). Returns a promise for the ones it started.
   want(s, ahead = 700, behind = 350) {
+    if (this.meta.roam) { const o = this.pathAt(s, {}); return this.wantAt(o.x, o.z); }
     const packs = this.meta.near.packs, jobs = [], L = this.length, lap = !!(this.meta.paved && this.meta.paved.loop);
     for (let i = 0; i < packs.length; i++) {
       const a = packs[i].s0, b = i + 1 < packs.length ? packs[i + 1].s0 : this.length;
@@ -576,7 +608,7 @@ export class World {
   // Surface class id at a point (nearest sample). Off the detailed tiles everything is dirt.
   surface(x, z) {
     const t = this.nearTile(x, z);
-    if (!t) return 0;
+    if (!t) return this.offSurf;
     if (this.props) { const s = this.props.surf(x, z); if (s >= 0) return s; }
     const n = this.NN;
     let i = Math.round(x - t.tx * this.NS), j = Math.round(z - t.tz * this.NS);

@@ -33,6 +33,7 @@ const SCENES = [
   ["raceday", "?trail=k7&rig=audi-quattro-s1&gear=nitrous"],
   ["city", "?trail=k20&rig=jeep-wrangler-jl&gear=nitrous,winch"],
   ["town", "?trail=k30&rig=jeep-wrangler-jl&gear=nitrous,thrusters,winch"],
+  ["dunes", "?trail=k8&rig=dune-buggy&gear=nitrous,thrusters,winch"],
   ["jobs", "?trail=t34&mode=jobs&rig=jeep-wrangler-jl&gear=winch,tow-strap,nitrous"],
   ["online", "?trail=t34&rig=jeep-wrangler-jl&gear=winch,traction-boards,nitrous,thrusters", true],      // in a room with a friend beside you: Jump, Strap, Regroup and Voice, the room line, and the card of a race that has been called (with all six cards, 3 of 1,152 layouts on the two smallest phones still touch, as they did before the Voice key)
 ];

@@ -558,6 +558,7 @@ const SMALL = { sage: 1, rabbitbrush: 1, bush: 1, manzanita: 1, yucca: 1, prickl
 // what grows where: [type, share, trunk radius for bumping into (0 = drive through), scale]
 const MIX = {
   slickrock: [["juniper", 0.22, 0.3, 1], ["pinyon", 0.08, 0.28, 1], ["sage", 0.4, 0, 1], ["rabbitbrush", 0.14, 0, 1], ["yucca", 0.12, 0, 0.9], ["snag", 0.04, 0.2, 0.6]],
+  dunes: [["sage", 0.72, 0, 1.15], ["rabbitbrush", 0.28, 0, 1.1]],
   desert: [["sage", 0.46, 0, 1.1], ["pricklypear", 0.14, 0, 1], ["yucca", 0.12, 0, 1], ["juniper", 0.12, 0.3, 1], ["saguaro", 0.1, 0.3, 1], ["rabbitbrush", 0.06, 0, 1]],
   alpine: [["spruce", 0.45, 0.28, 1.45], ["fir", 0.3, 0.28, 1.35], ["aspen", 0.2, 0.2, 1.15], ["snag", 0.05, 0.22, 1.2]],
   sierra: [["fir", 0.34, 0.3, 1.45], ["pine", 0.3, 0.3, 1.25], ["spruce", 0.18, 0.3, 1.6], ["manzanita", 0.13, 0, 1.3], ["snag", 0.05, 0.25, 1.4]],
@@ -799,7 +800,7 @@ export class Forest {
           continue;
         }
       }
-      if (a > cv[0] || tile.s[o + 1] > 50 || this.onTrail.has(Math.floor((x0 + px) / 3) * 100003 + Math.floor((z0 + pz) / 3))) continue;
+      if (a > cv[0] * (w.meta.dunes ? tile.s[o + 2] / 255 * 2 : 1) || tile.s[o + 1] > 50 || this.onTrail.has(Math.floor((x0 + px) / 3) * 100003 + Math.floor((z0 + pz) / 3))) continue;
       if (w.feats.length && Math.abs(w.rockAtFeats(x0 + px, z0 + pz)) > 0.14) continue;      // grass stops where the bare rock starts
       const type = cv[3] && b > 0.965 ? cv[3] : cv[b < 0.7 ? 1 : 2], h = tile.h[j * N + i];
       if (type === "log") { const t = 0.7 + a * 0.6; put("log", 0, x0 + px, h - 0.03, z0 + pz, 0.8 + sc * 0.4, rot, t, t * 0.97, t * 0.92); }
@@ -1444,7 +1445,7 @@ export class Markers {
     };
     if (!(m.paved && m.paved.raceday)) {
       gate(Math.min(14, world.length * .05), m.name.toUpperCase(), (m.paved ? "START · " : "TRAILHEAD · ") + (world.length / 1609.34).toFixed(1) + " MILES", false);
-      gate(world.length - 8, m.paved ? "FINISH" : "TRAIL END", m.name.toUpperCase(), true);
+      if (!m.dunes) gate(world.length - 8, m.paved ? "FINISH" : "TRAIL END", m.name.toUpperCase(), true);
     }
     // a trail sign before each named obstacle: its name, its rating, and which side the easier line is on
     for (const ob of world.obstacles) {

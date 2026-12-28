@@ -18,6 +18,8 @@ const TREE_COVER = { forest: 0.95, pine: 0.8, alpine: 0.75, sierra: 0.65, prairi
 export const PALETTES = {
   slickrock: { cls: [L(168, 116, 86), L(226, 176, 142), L(214, 152, 108), L(84, 56, 40), L(240, 242, 248), L(138, 132, 84), L(180, 140, 112), L(120, 92, 70), L(54, 55, 58)], far: L(196, 138, 104), cliff: L(190, 124, 92), veg: L(96, 104, 62), tint: 0.5, band: 1.0 },
   desert:    { cls: [L(150, 118, 88), L(150, 126, 110), L(206, 176, 132), L(82, 60, 44), L(240, 242, 248), L(140, 134, 84), L(166, 148, 124), L(118, 100, 80), L(54, 55, 58)], far: L(170, 140, 108), cliff: L(134, 108, 92), veg: L(104, 110, 66), tint: 0.55, band: 0.5 },
+  // open dunes (`meta.dunes`): pale gold all over, the hard flats a shade greyer
+  dunes:     { cls: [L(232, 204, 166), L(150, 126, 110), L(240, 203, 153), L(82, 60, 44), L(240, 242, 248), L(140, 134, 84), L(180, 158, 128), L(118, 100, 80), L(54, 55, 58)], far: L(170, 140, 108), cliff: L(222, 186, 138), veg: L(104, 110, 66), tint: 0.3, band: 0 },
   alpine:    { cls: [L(112, 90, 68), L(136, 132, 128), L(180, 160, 128), L(66, 50, 38), L(242, 244, 250), L(104, 128, 66), L(140, 132, 122), L(104, 100, 92), L(54, 55, 58)], far: L(96, 112, 84), cliff: L(128, 124, 122), veg: L(52, 78, 48), tint: 0.5, band: 0.15 },
   sierra:    { cls: [L(128, 104, 80), L(176, 172, 164), L(200, 184, 150), L(72, 54, 40), L(242, 244, 250), L(112, 128, 70), L(160, 152, 138), L(120, 116, 106), L(54, 55, 58)], far: L(120, 124, 100), cliff: L(170, 166, 158), veg: L(58, 82, 50), tint: 0.5, band: 0.1 },
   forest:    { cls: [L(104, 80, 56), L(124, 118, 108), L(176, 152, 112), L(64, 46, 32), L(242, 244, 250), L(86, 122, 58), L(138, 126, 110), L(96, 88, 74), L(54, 55, 58)], far: L(66, 98, 60), cliff: L(118, 110, 100), veg: L(46, 82, 42), tint: 0.5, band: 0.2 },
@@ -212,7 +214,7 @@ export class TerrainView {
     this.scene = scene; this.world = world; this.meta = world.meta;
     this.trailDetail = !bare && /^t[0-9]+$/.test(this.meta.id);
     this.layer = this.trailDetail ? COVERAGE : MAT; this.classes = this.trailDetail ? CLASSES : KLS;
-    this.pal = PALETTES[this.meta.biome] || PALETTES.forest;
+    this.pal = PALETTES[this.meta.dunes ? "dunes" : this.meta.biome] || PALETTES.forest;
     // A mountain road baked with a graded summer picture (`paved.summer`): the ground takes nearly all its hue and its
     // light and dark from that picture, so meadows, scree, rock ribs and old snow show as they lie, near and far.
     if (this.meta.paved && this.meta.paved.summer) { const c = this.pal.cls.slice(); c[GRASS] = L(112, 150, 64); c[ROCK] = L(150, 148, 142); c[DIRT] = L(120, 116, 86); this.pal = { ...this.pal, cls: c, tint: 0.92, direct: 0.85, cliff: L(104, 103, 100) }; }
@@ -261,7 +263,7 @@ export class TerrainView {
   _bareMaterial(near) {
     const m = new THREE.MeshLambertMaterial({ vertexColors: true });
     const tex = this.detail, L = this.light;
-    const cover = this.meta.city || (this.meta.paved && this.meta.paved.street) ? 0 : TREE_COVER[this.meta.biome] || 0;
+    const cover = this.meta.dunes || this.meta.city || (this.meta.paved && this.meta.paved.street) ? 0 : TREE_COVER[this.meta.biome] || 0;
     m.defines = {};
     if (near) m.defines.RH_NEAR = 1; else m.defines.RH_SHADE_PIX = 1;
     if (near !== 1 && cover > 0) m.defines.RH_TREES = 1;
@@ -316,7 +318,7 @@ export class TerrainView {
     const tex = this.detail, bump = this.bump, band = this.pal.band, L = this.light;
     if (near) { m.defines = { RH_NEAR: 1 }; if (this.photo) m.defines.RH_PHOTO = 1; }
     else m.defines = { RH_SHADE_PIX: 1 };      // the far sheet's corners are 141 m apart: it reads the hills' shade at every pixel; nearer ground reads it at its corners, which costs nothing per pixel
-    const cover = this.meta.city || (this.meta.paved && this.meta.paved.street) ? 0 : TREE_COVER[this.meta.biome] || 0;
+    const cover = this.meta.dunes || this.meta.city || (this.meta.paved && this.meta.paved.street) ? 0 : TREE_COVER[this.meta.biome] || 0;
     if (near !== 1 && cover > 0) (m.defines || (m.defines = {})).RH_TREES = 1;
     if (this.trailDetail && (near === 1 || near === true) && this.photo) m.defines.RH_TRAIL = 1;
     if (this.trailDetail && near !== 1 && near !== true) m.defines.RH_COUNTRY=1;
@@ -324,6 +326,7 @@ export class TerrainView {
     if (m.defines.RH_TRAIL && this.meta.biome==="slickrock") m.defines.RH_FINS=1;
     if (near === 1 && m.defines.RH_TRAIL) m.defines.RH_BANK = 1;
     if (near && cover >= 0.6) m.defines.RH_WOODS = 1;
+    if (this.meta.dunes) m.defines.RH_DUNES = 1;
     m.onBeforeCompile = sh => {
       sh.uniforms.uDetail = { value: tex }; sh.uniforms.uBump = { value: bump }; sh.uniforms.uBand = { value: band };
       if (m.defines.RH_DUFF) sh.uniforms.uDuff={value:this.duff};
@@ -414,9 +417,17 @@ export class TerrainView {
             c = mix(c, c * vec3(0.72, 0.9, 0.7), grassK * smoothstep(0.5, 0.22, d3.g) * 0.5);
             #endif
             // sand: wind ripples that catch the light
+            #ifdef RH_DUNES
+            // open sand: the wind's ripples, a hand and a half apart, wandering, joining and dying out in patches; from further off only their sheen
+            { vec2 wind = vec2(0.8, 0.6); float bend = d2.g * 7.0 + d3.g * 5.0, ph = dot(vWp.xz, wind) * 21.0 + bend * 1.6 + d1.g * 1.2, far = 1.0 - smoothstep(9.0, 34.0, rhDist), patchy = smoothstep(0.3, 0.55, d2.r * 0.5 + d3.g * 0.5);
+              float ripK = sandK * far * mix(0.35, 1.0, patchy), wave = sin(ph + 0.45 * cos(ph));
+              c *= 1.0 + 0.075 * wave * ripK; rhN -= wind * cos(ph) * 0.3 * ripK;
+              float ph2 = dot(vWp.xz, wind) * 2.1 + d3.g * 11.0; c *= 1.0 + 0.03 * sin(ph2) * sandK * nearK; }
+            #else
             float ph = vWp.x * 5.1 + vWp.z * 3.3 + d2.g * 9.0, ripK = sandK * nearK * 0.7;
             c *= mix(1.0, 0.95 + 0.1 * sin(ph), ripK);
             rhN -= vec2(5.1, 3.3) * cos(ph) * 0.05 * ripK;
+            #endif
             // mud: standing water in the low spots, churned and lumpy between them
             rhPud = wetK * smoothstep(0.43, 0.385, d2.g + (d3.g - 0.5) * 0.3) * (1.0 - gravK);
             c *= mix(1.0, 0.7, rhPud);
@@ -460,7 +471,11 @@ export class TerrainView {
                 #define RH_LAYER(K, S, LAYER, BODY) k = (K) * w; if (k > 0.02) { s = S; l = LAYER; pc += k * (BODY); pw += k; kw += k; if (k > bk) { bk = k; bs = s; bl = l; } }
                 #endif
                 RH_LAYER(rockK * (1.0 - snowK), 0.55, uRockL, textureGrad(uPhoto, vec3(pu * s, l), px * s, py * s).rgb)
+                #ifdef RH_DUNES
+                RH_LAYER(sandK * (1.0 - rockK), 1.0, 5.0, mix(vec3(0.502), textureGrad(uPhoto, vec3(pu * s, l), px * s, py * s).rgb, 0.16))      // (the photo is of trodden sand, clods and all)
+                #else
                 RH_LAYER(sandK * (1.0 - rockK), 1.0, 5.0, textureGrad(uPhoto, vec3(pu * s, l), px * s, py * s).rgb)
+                #endif
                 RH_LAYER(wetK * (1.0 - gravK), 0.8, 6.0, textureGrad(uPhoto, vec3(pu * s, l), px * s, py * s).rgb)
                 RH_LAYER(snowK, 0.7, 7.0, mix(vec3(0.502), textureGrad(uPhoto, vec3(pu * s, l), px * s, py * s).rgb, 0.5))
                 RH_LAYER(grassK, 1.0, 4.0, textureGrad(uPhoto, vec3(pu * s, l), px * s, py * s).rgb)
@@ -744,13 +759,16 @@ export class TerrainView {
     return g;
   }
 
+  // Is this far ground part of the dunes? By the picture from above: open sand is far brighter than the desert round it.
+  _sand(x, z) { return this._sat(x, z) && Math.min(this._tint[0], this._tint[1]) > 0.42; }
+
   _coarseColor(col, o, x, z, y, ny, mat, elevSnow) {
-    let cls = ny < 0.8 ? ROCK : (this.meta.biome === "slickrock" ? (ny < 0.985 ? ROCK : SAND) : DIRT);
+    let cls = this.meta.dunes && this._sand(x, z) ? SAND : ny < 0.8 ? ROCK : (this.meta.biome === "slickrock" ? (ny < 0.985 ? ROCK : SAND) : DIRT);
     // above a mountain road's tree line (`paved.treeline`, m) the far ground is grass with no woods painted on it
     const TL = this.meta.paved && this.meta.paved.treeline, high = TL ? Math.min(1, Math.max(0, (this.world.coarse(x, z) - TL[0]) / (TL[1] - TL[0]))) : 0;
     if (high > 0.5 && this._sat(x, z)) { const t = this._tint; cls = Math.min(t[0], t[1], t[2]) > 0.62 ? SNOW : t[1] > t[0] * 1.1 && ny > 0.62 ? GRASS : cls === DIRT ? (t[1] > t[0] * 1.04 ? GRASS : ROCK) : cls; }
     else if (high > 0.5 && cls === DIRT) cls = GRASS;
-    if (!this._sat(x, z) && cls !== ROCK) {
+    if (!this._sat(x, z) && cls !== ROCK && cls !== SAND) {
       // beyond the picture: the landscape's far colour
       const p = this.pal, n = 0.85 + 0.3 * vnoise(x * 0.004, z * 0.004);
       const k = Math.min(1, Math.max(0, (0.8 - ny) * 3));
@@ -810,8 +828,14 @@ export class TerrainView {
     pos.needsUpdate = true;
     for (const m of this.farMeshes) this._bound(m, pos.array);
   }
+  // Every how many stored points (8 m apart) the mid sheet has one: Low 4, else 2, and all of them where the ground is waves
+  // of sand a hundred metres long, which a point every 16 m would blur (`meta.mid.fine`, the squares round the dunes).
+  _midStep(t) {
+    if (this.bare) return 4;
+    const f = this._fine || (this._fine = new Set((this.meta.mid.fine || []).map(q => q[0] + "," + q[1]))); return f.has(t.tx + "," + t.tz) ? 1 : 2;
+  }
   _buildMid(t) {
-    const w = this.world, k = this.bare ? 4 : 2, n = (w.MN - 1) / k + 1, x0 = t.tx * w.MS, z0 = t.tz * w.MS, st = w.MR * k;      // (Low: a point every 32 m, not 16)
+    const w = this.world, k = this._midStep(t), n = (w.MN - 1) / k + 1, x0 = t.tx * w.MS, z0 = t.tz * w.MS, st = w.MR * k;      // (Low: a point every 32 m, not 16)
     const g = this._grid(n, w.MS, (i, j) => t.h[(j * k) * w.MN + i * k],
       (col, o, i, j, ny, mat) => this._coarseColor(col, o, x0 + i * st, z0 + j * st, 0, ny, mat), 70);
     // (a point of this sheet is pushed down under detailed ground that is showing: MID_DROP is room for that in the view test)
@@ -820,7 +844,7 @@ export class TerrainView {
   }
   // Push the 16 m sheet down wherever a detailed tile is showing (or put it back).
   _depress(tile, on) {
-    const w = this.world, NS = w.NS, st = w.MR * (this.bare ? 4 : 2);
+    const w = this.world, NS = w.NS, st = w.MR * (this.bare ? 4 : this.meta.mid.fine ? 1 : 2);
     const x0 = tile.tx * NS, z0 = tile.tz * NS;
     const shown = (tx, tz) => this.active.has((tx + 32768) * 65536 + tz + 32768);
     for (let b = 0; b <= NS / st; b++) for (let a = 0; a <= NS / st; a++) {
@@ -836,7 +860,8 @@ export class TerrainView {
         if ((mx === pmx && mz === pmz) || (mx === qmx && mz === qmz)) continue; qmx = pmx; qmz = pmz; pmx = mx; pmz = mz;
         const mt = w.mid.get((mx + 32768) * 65536 + mz + 32768); if (!mt) continue;
         const mm = this.midMesh.get(mt); if (!mm) continue;
-        const i = Math.round((x - mx * w.MS) / st), j = Math.round((z - mz * w.MS) / st);
+        const own = w.MR * this._midStep(mt), i = Math.round((x - mx * w.MS) / own), j = Math.round((z - mz * w.MS) / own);      // (a coarser sheet has no point at some of these)
+        if (i * own !== x - mx * w.MS || j * own !== z - mz * w.MS) continue;
         if (i < 0 || j < 0 || i >= mm.n || j >= mm.n) continue;
         const o = (j * mm.n + i) * 3 + 1, arr = mm.mesh.geometry.attributes.position.array, down = mm.down || (mm.down = new Uint8Array(mm.n * mm.n)), di = j * mm.n + i;
         if (on && all) {
