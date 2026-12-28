@@ -721,6 +721,35 @@ export function townTrees(time) {
   const kinds = ["palm", "oak", "stonepine"].map((k, i) => treePair(k, 11 + i*17));
   return { kinds, mat: swayMaterial(0.0035, time), depth: leafDepth() };
 }
+// A tree by a road is pruned: its boughs start where a rig's roof passes under them. The foot of the trunk is drawn out, and
+// what is above it moves up, closer together, so the tree stays as tall as it was.
+function clearTrunk(g, top) {
+  const p = g.attributes.position, foot = top * 0.16, lift = top * 0.2;
+  for (let i = 0; i < p.count; i++) { const y = p.getY(i); const h = y < foot ? Math.max(y, 0) * (foot + lift) / foot : foot + lift + (y - foot) * (top - foot - lift) / (top - foot), k = 0.5 + 0.5 * Math.min(1, h / (top * 0.55)) ** 2;      // (no wider at the foot than what a rig comes up against)
+    p.setXYZ(i, p.getX(i) * k, y > 0 ? h : y, p.getZ(i) * k); }
+  g.computeBoundingBox(); g.computeBoundingSphere();
+}
+// High: once the scanned plants are here (js/plants-high.js), a street's trees wear them too, each as tall as the one it was.
+// `rows`: { type, near, far }, the instanced trees that share a shape. `gone` says whether the place has been left meanwhile;
+// `own` takes what is to be thrown away with it.
+export function scannedTrees(rows, time, gone, own) {
+  highPlants().then(p => {
+    if (!p || gone()) return;
+    const mat = highPlantMaterial(0.0025, 0.03, time, SNOWFALL), depth = highPlantDepth(), made = new Map(); own.push(mat, depth);
+    for (const { type, near, far } of rows) {
+      const was = near.geometry;
+      if (!made.has(was)) {
+        let a, b;
+        if (p.has(type)) { const v = type === "oak" ? 2 + 3 * (made.size % 2) : made.size; a = p.geo(type, v, false, was); b = matchCrown(p.geo(type, v, true, was), a); a.computeBoundingBox(); const top = a.boundingBox.max.y; if (type === "oak") { clearTrunk(a, top); clearTrunk(b, top); } p.withThin(a, b); }      // (2 and 5 are the oaks with a clear trunk)
+        else { a = p.dress(was.clone()); b = p.dress(far.geometry.clone()); }
+        made.set(was, [a, b]); own.push(a, b);
+      }
+      const [a, b] = made.get(was);
+      for (const m of [near, far]) { m.geometry = m === near ? a : b; m.material = mat; m.customDepthMaterial = depth; m.receiveShadow = true; }
+      if (a.userData.thin) { near.onBeforeShadow = function () { const t = this.geometry.userData.thin; this.geometry.setDrawRange(t[0], t[1]); }; near.onAfterShadow = function () { this.geometry.setDrawRange(0, this.geometry.userData.thin[0]); }; }
+    }
+  });
+}
 const CELL = (x, z) => Math.floor(x / 4) * 100003 + Math.floor(z / 4), CLEAR = 2.6, CLEAR_LOW = 1.4;      // m from the driven line to the bark of the nearest tree, and to the middle of a bush
 export class Forest {
   // `bare` (Low graphics): each square's plants of one kind are one mesh of plain solid shapes, with no ground cover
@@ -1363,7 +1392,7 @@ export function buildWater(scene, world, bump) {
     const m = new THREE.Mesh(new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), mat);
     m.scale.set(w.rx, 1, w.rz); m.rotation.y = -w.rot; m.position.set(w.x, w.level, w.z); m.renderOrder = 2; scene.add(m); list.push(m);
   }
-  return { meshes: list, update(dt) { if (!still) time.value += dt; }, dispose() { for (const m of list) { scene.remove(m); m.geometry.dispose(); } mat.dispose(); } };
+  return { mat, meshes: list, update(dt) { if (!still) time.value += dt; }, dispose() { for (const m of list) { scene.remove(m); m.geometry.dispose(); } mat.dispose(); } };
 }
 
 // ---------------------------------------------------------------- rain and snow

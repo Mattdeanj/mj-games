@@ -195,7 +195,7 @@ inside the kerb. A rig parked on a Boston pavement therefore stood 9 to 17 cm de
   - `roadLook`: circuits, mountain roads and towns get asphalt grain, stains, cracks and worn paint. Cities' open ground wears asphalt in place of soil.
 - **High, step 3: trees and plants.** Medium and Low neither draw nor download any of it.
   - `js/plants-high.js` and `textures/high/plants.bin`, `leaves*.webp`, `bark*.webp` (8 MB), built by `tools/rig-hero/plants-high.py` from Poly Haven's scanned trees. A scanned fir is four million triangles. The tool photographs real branches and leaf clumps (16 pictures, colour and facing), then stands each real branch back on its own simplified trunk as a curved card: 1,400 to 8,400 triangles near, 100 to 260 past 85 m times the reach.
-  - They keep the old plants' places and heights, so what a rig hits and flies over is unchanged. The game starts with the usual plants and replants a square a frame once the files are in. Kinds with no scanned twin (yucca, cactus, palmetto, stone pine, snags, logs) keep their shape and wear the new pictures. City and town trees are still the Medium ones.
+  - They keep the old plants' places and heights, so what a rig hits and flies over is unchanged. The game starts with the usual plants and replants a square a frame once the files are in. Kinds with no scanned twin (yucca, cactus, palmetto, stone pine, snags, logs) keep their shape and wear the new pictures.
   - Into the shadow pictures goes the far shape, which sits behind the near one in the same buffers (`withThin`, `shadowFewNear`).
   - A picture drawn small averages thin needles away: `cut` in `plants.bin` holds, per picture and size, the see-through limit that keeps its outline as full.
   - Light passes through leaves from behind. Wind leans the plant, nods its branches and trembles their ends; `prefers-reduced-motion` stops it.
@@ -207,6 +207,12 @@ inside the kerb. A rig parked on a Boston pavement therefore stood 9 to 17 cm de
   - `shine(material)` is put on from `Grime._patch`, once a material. Paint: metal flake under clear lacquer, reflections 1.9 times what lacquer really gives (a look choice). Glass: more mirror the flatter you look along it. The sun's glint is held down so a flat roof no longer burns out white.
   - `rhUnder` shades the ground and paved roads under your own rig, darkest at the tires. Other rigs do not have it.
   - Cost over ten frames: t9 723 calls and 7.6 M triangles (step 3: 606 and 7.1 M), k6 974 and 5.7 M. `?reflect=0` turns the cube and the finish off. **Not yet run on a real graphics chip.**
+- **High, step 5: clouds, dust, water, street trees.** Medium and Low have none of it, and nothing more is downloaded.
+  - Clouds (`js/clouds-high.js`): real volumes, marched through once into a 2048-pixel picture of the whole sky, one 128-pixel square a frame. The wind slides the picture along between redraws; every 30 s a fresh one fades in. `HEAPS` is how cloudy a clear day is, by country. The dome keeps its old clouds until the first picture is whole. `?clouds=512` makes the picture smaller (the test does).
+  - Dust and spray (`js/dust-high.js`): the same `emit` calls, up to 2,400 at a time, drawn as lit volumes that thin out at the ground. Twice as many puffs, each about half as solid, hanging 1.7 times as long, so the rig stays in sight. Thrown water is torn sheets of drops.
+  - Water (`js/water-high.js`): laid over the usual material. Depth is judged from how far in from the shore a spot is, not from the bed. Rings spread from tires standing in it.
+  - Street trees (`scannedTrees` in `js/scenery.js`): Boston, Salt Lake City and Monaco wear the scanned oaks, pruned so boughs start above a rig's roof. Palms and stone pines keep their shape in the new pictures.
+  - Cost: t9 729 calls and 7.6 M triangles over ten frames, as step 4; Boston 908 and 4.7 M. **Not yet run on a real graphics chip**: watch for a hitch every 30 s while the sky is redrawn.
 - Checks: `node tests/quality.mjs`, `node tests/high.mjs <trail>`. Against the version before, the new Medium has the old High's exact draw calls and triangles on t34, t9 and k1, and Low its own on t34.
 
 ## Keeping it smooth (owner, 2026-12-24: "make sure this isn't laggy ... like a production game")

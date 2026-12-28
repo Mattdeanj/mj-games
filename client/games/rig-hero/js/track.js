@@ -11,6 +11,7 @@ function canvas(w, h, draw) { const c = document.createElement("canvas"); c.widt
 
 export class Track {
   constructor(scene, world, view) {
+    this.high = view && view.full;
     this.world = world; const P = world.meta.paved, n0 = world.px.length, RO = P.rail ?? 3.3;
     // Keep the asphalt clear of the terrain mesh. Rig visuals share this offset on the road.
     world.trackLift = 0.07;

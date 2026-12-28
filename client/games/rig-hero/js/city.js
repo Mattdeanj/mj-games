@@ -7,7 +7,7 @@ import { cityLine } from "./city-line.js";
 import { ROUND } from "./physics.js";
 import * as THREE from "../vendor/three.module.min.js";
 import { CityMap } from "./city-map.js";
-import { cityTrees } from "./scenery.js";
+import { cityTrees, scannedTrees } from "./scenery.js";
 import { Traffic } from "./city-traffic.js";
 import { cityCar, carPaint } from "./city-cars.js";
 
@@ -184,7 +184,7 @@ export class City {
   constructor(scene, world, data, quality, sky) {
     this.world = world; this.data = data; this.t = 0; this.seek = 0; this.seen = new Set(); this.told = false;
     const g = this.group = new THREE.Group(); scene.add(g);
-    this.low = quality === "low"; this.mats = []; this.texs = [];
+    this.low = quality === "low"; this.high = quality === "high"; this.mats = []; this.texs = [];
     this.grid = new Map();            // cell -> { seg: [ax, az, bx, bz, nx, nz, top, ...], dot: [x, z, r, top, ...] }
     const el = sky && sky.S ? sky.S.sunEl : 30; this.night = Math.max(0, Math.min(1, (9 - el) / 6));
     const Y = this.Y = (x, z) => world.coarse(x, z);
@@ -544,6 +544,7 @@ export class City {
         a.visible = false; grove.near.push(a); grove.far.push(b);
       });
     }
+    if (this.high) scannedTrees(this.groves.flatMap(g => g.near.map((near, i) => ({ type: "oak", near, far: g.far[i] }))), this.time, () => this.gone, this.mats);
   }
 
   // ---------------------------------------------------------------- parked cars along the kerbs of the wide streets
@@ -804,7 +805,7 @@ export class City {
     }
   }
 
-  dispose() {
+  dispose() { this.gone = true;
     if (this.map) this.map.dispose();
     this.group.traverse(o => { if (o.geometry) o.geometry.dispose(); });
     for (const m of this.mats) m.dispose(); for (const t of this.texs) t.dispose();

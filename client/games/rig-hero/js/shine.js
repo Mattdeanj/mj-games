@@ -6,7 +6,7 @@ import * as THREE from "../vendor/three.module.min.js";
 const SIZE = 256, TOP = Math.log2(SIZE);
 const BLANK = new THREE.CubeTexture();
 // `on`: rigs dressed from now on get the High finish (js/grime.js asks, once a material). `tex`: the world round the rig.
-export const SHINE = { on: false, tex: { value: BLANK }, ready: { value: 0 }, wheels: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, body: { value: new THREE.Matrix4() }, box: { value: new THREE.Vector4(1, 2, 0, 0) } };
+export const SHINE = { on: false, tex: { value: BLANK }, ready: { value: 0 }, stir: { value: 0 }, wheels: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, body: { value: new THREE.Matrix4() }, box: { value: new THREE.Vector4(1, 2, 0, 0) } };
 
 // How much of the sky the rig shuts out from the ground under it (0 to 1): all but dark between the tires, darkest
 // where they touch, soft past the bumpers, and gone when it is in the air. For the ground and the paved roads.
@@ -32,6 +32,7 @@ export class Surround {
   // Where the rig stands, for the shade under it
   under(veh, root) {
     veh.wheels.forEach((w, i) => { if (i < 4) SHINE.wheels.value[i].set(w.cx, w.cy - veh.r, w.cz, veh.r); });
+    SHINE.stir.value = Math.min(1, Math.hypot(veh.v[0], veh.v[2]) / 2.5 + Math.max(...veh.wheels.map(w => Math.min(1, w.spin))) * 0.5);      // how hard it is stirring the water it stands in
     const m = veh.m, p = veh.p; SHINE.body.value.set(m[0], m[3], m[6], p[0], m[1], m[4], m[7], p[1], m[2], m[5], m[8], p[2], 0, 0, 0, 1).invert();
     const w = veh.wheels[0]; SHINE.box.value.set(veh.halfTrack + 0.08, veh.L * 0.5 + 0.55, root.visible ? 1 : 0, w.cy - p[1]);
   }
