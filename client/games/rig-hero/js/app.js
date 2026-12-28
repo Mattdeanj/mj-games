@@ -14,7 +14,7 @@ import { warmRig } from "./rig-model.js";
 import { fmtTime } from "./hud.js";
 import { Net, serverBase, wake } from "./net.js";
 import { Voice } from "./voice.js";
-import { rigStats, STAT_ROWS, AXLE_NAMES } from "./stats.js";
+import { rigStats, statsAhead, STAT_ROWS, AXLE_NAMES } from "./stats.js";
 import { stockSummary } from "./stock.js";
 import { AXLE, axleChoices, axleOf, matchedAxle, crawlRatio, gearTire, tireOf, setupOf, SETUPS, SETUP_BY_ID } from "./tuning.js";
 const ANY_AXLE = AXLE["ford-f150-raptor-r"];      // the keys shown, greyed, where there is nothing to regear
@@ -364,10 +364,10 @@ class App {
       const mine = ++run; if (!view || at !== "lot" || navigator.connection?.saveData) return;
       const b = grid.getBoundingClientRect(), mid = (b.left + b.right) / 2, off = c => { const q = c.getBoundingClientRect(); return Math.abs((q.left + q.right) / 2 - mid); };
       const near = cards.filter(c => !c.hidden && !c.disabled && off(c) < b.width / 2 + 40).sort((x, y) => off(x) - off(y)).slice(0, 7);
-      const on = () => mine === run && grid.isConnected && at === "lot", breath = () => new Promise(done => setTimeout(done, 60));
+      const on = () => mine === run && grid.isConnected && at === "lot", breath = async () => { do await new Promise(done => setTimeout(done, 8)); while (on() && view.moving()); return on(); };      // (not while the rig is rolling out: that is what is being looked at)
       for (const c of near) {
         const q = RIG[c.dataset.id]; if (!on()) return; await warmRig(q);
-        for (const ids of [fitIds(q).concat(this.save.stock ? ["stock"] : []), this.build(q.id)]) { await breath(); if (!on()) return; rigStats(q, ids); }
+        for (const ids of [fitIds(q).concat(this.save.stock ? ["stock"] : []), this.build(q.id)]) if (!await statsAhead(q, ids, breath)) return;
       }
     };
     const marks = () => { for (const c of cards) { const id = c.dataset.id, t = own.fav.includes(id) ? "\u2605" : own.recent.includes(id) ? "Recent" : ""; if (t) c.dataset.tag = t; else delete c.dataset.tag; } };
