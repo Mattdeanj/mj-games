@@ -10,7 +10,14 @@ let files = null;
 export function loadPaper(base = new URL("../art/map/", import.meta.url)) {
   if (files) return files;
   const p = files = Promise.all([
-    fetch(new URL("paper.json", base)).then(r => { if (!r.ok) throw new Error("map " + r.status); return r.json(); }),
+    fetch(new URL("paper.json", base)).then(r => { if (!r.ok) throw new Error("map " + r.status); return r.json(); }).then(geo => {
+      // The home screen prefetches this file. Prepare the paths while the
+      // image and the rig load, before the first full-size canvas is needed.
+      for (const f of [geo.frames.us, geo.frames.eu])
+        for (const list of [f.land, f.lakes, f.rivers, f.roads, f.states, f.borders]) trace(list);
+      prepareWear();
+      return geo;
+    }),
     new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error("map picture")); i.src = new URL("relief.webp", base).href; })
   ]).then(([geo, relief]) => ({ geo, relief }));
   p.catch(() => { files = null; }); return p;
@@ -74,46 +81,48 @@ export function drawPaper(c, { geo, relief }, { x = 0, y = 0, w = WIDE } = {}) {
 // All wear is in sheet coordinates. Cache the strokes, including their gaps, so
 // the close-up never rolls new random numbers or retraces the road network.
 let wear;
-function fieldMarks(g, scale) {
-  if (!wear) {
-    const r = seeded(77), strokes = [];
-    const path = (color, width) => {
-      const p = new Path2D(); strokes.push([p, color, width]); return p;
-    };
-    for (let i = 1; i <= 6; i++) {
-      const fold = path("#55331918", 18), light = path("#ffffe849", 10);
-      const crease = path("#5c391f46", 2), lint = path("#fffee6c9", 2.3);
-      const length = i === 6 ? WIDE : TALL;
-      for (let j = 0; j <= length; j += 5) {
-        const d = (i === 6 ? 500 : WIDE * i / 6) + 1.6 * Math.sin(j / 58 + i) + r();
-        const mark = (p, t, skip) => {
-          const x = d + (i % 2 ? t : -t);
-          p[!j || skip ? "moveTo" : "lineTo"](i === 6 ? j : x, i === 6 ? x : j);
-        };
-        mark(fold, -7); mark(light, 5); mark(crease, -1.5); mark(lint, r(), r() < .25);
-      }
+function prepareWear() {
+  if (wear) return;
+  const r = seeded(77), strokes = [];
+  const path = (color, width) => {
+    const p = new Path2D(); strokes.push([p, color, width]); return p;
+  };
+  for (let i = 1; i <= 6; i++) {
+    const fold = path("#55331918", 18), light = path("#ffffe849", 10);
+    const crease = path("#5c391f46", 2), lint = path("#fffee6c9", 2.3);
+    const length = i === 6 ? WIDE : TALL;
+    for (let j = 0; j <= length; j += 5) {
+      const d = (i === 6 ? 500 : WIDE * i / 6) + 1.6 * Math.sin(j / 58 + i) + r();
+      const mark = (p, t, skip) => {
+        const x = d + (i % 2 ? t : -t);
+        p[!j || skip ? "moveTo" : "lineTo"](i === 6 ? j : x, i === 6 ? x : j);
+      };
+      mark(fold, -7); mark(light, 5); mark(crease, -1.5); mark(lint, r(), r() < .25);
     }
-    for (let i = 0; i < 4; i++) {
-      const edge = path("#89552130", 15), fuzz = path("#fff8dbbd", 3);
-      for (let j = 0; j <= WIDE; j += 3) {
-        const t = j / WIDE, depth = (1 + 14 * Math.pow(Math.abs(2*t-1), 21)) * r();
-        const x = i < 2 ? j : i === 2 ? depth : WIDE-depth;
-        const y = i >= 2 ? t*TALL : i ? TALL-depth : depth;
-        edge.lineTo(x,y); fuzz.moveTo(x,y); fuzz.lineTo(x+r()*5,y+r()*4);
-      }
-    }
-    for (let k = 0; k < 4; k++) {
-      const ring = path("#73320629", 1+k);
-      for (let j = 0; j < 240; j++) {
-        const a = j*.027, radius = 77 + k*1.5 + r()*2;
-        ring[r()<.13 || (j>82 && j<117) ? "moveTo" : "lineTo"](1162+Math.cos(a)*radius,872+Math.sin(a)*radius);
-      }
-    }
-    const pencil = path("#403f42a6", 3);
-    pencil.moveTo(319,682); pencil.quadraticCurveTo(270,655,241,593);
-    pencil.lineTo(239,623); pencil.moveTo(241,593); pencil.lineTo(264,610);
-    wear = strokes;
   }
+  for (let i = 0; i < 4; i++) {
+    const edge = path("#89552130", 15), fuzz = path("#fff8dbbd", 3);
+    for (let j = 0; j <= WIDE; j += 3) {
+      const t = j / WIDE, depth = (1 + 14 * Math.pow(Math.abs(2*t-1), 21)) * r();
+      const x = i < 2 ? j : i === 2 ? depth : WIDE-depth;
+      const y = i >= 2 ? t*TALL : i ? TALL-depth : depth;
+      edge.lineTo(x,y); fuzz.moveTo(x,y); fuzz.lineTo(x+r()*5,y+r()*4);
+    }
+  }
+  for (let k = 0; k < 4; k++) {
+    const ring = path("#73320629", 1+k);
+    for (let j = 0; j < 240; j++) {
+      const a = j*.027, radius = 77 + k*1.5 + r()*2;
+      ring[r()<.13 || (j>82 && j<117) ? "moveTo" : "lineTo"](1162+Math.cos(a)*radius,872+Math.sin(a)*radius);
+    }
+  }
+  const pencil = path("#403f42a6", 3);
+  pencil.moveTo(319,682); pencil.quadraticCurveTo(270,655,241,593);
+  pencil.lineTo(239,623); pencil.moveTo(241,593); pencil.lineTo(264,610);
+  wear = strokes;
+}
+function fieldMarks(g, scale) {
+  prepareWear();
   g.save();
   for (const [p,color,width] of wear) { g.strokeStyle=color; g.lineWidth=width; g.stroke(p); }
   // US Albers, 500 km along a standard parallel.
