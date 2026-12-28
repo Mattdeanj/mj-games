@@ -153,6 +153,17 @@ const OUTLINE = `
 uniform float uCut[128]; float rhCutAt = 0.5;
 bool rhGone(float a, vec2 u) { vec2 dx = dFdx(u) * 4096.0, dy = dFdy(u) * 4096.0; float l = clamp(0.5 * log2(max(dot(dx, dx), dot(dy, dy)) + 1e-6), 0.0, 6.999); int k = (int(clamp(u.y * 4.0, 0.0, 3.0)) * 4 + int(clamp(u.x * 4.0, 0.0, 3.0))) * 8 + int(l); rhCutAt = mix(uCut[k], uCut[k + 1], fract(l)); return a < rhCutAt; }`;
 // Wind in three sizes: the whole plant leans, its branches nod, the leaves at their ends tremble.
+// Bark charts repeat every 1.25 m. Offset both colour and normal charts
+// together, by the same amount on both detail levels of a standing tree.
+const BARK_ORIGIN = `
+#if defined(RH_TRAIL_BARK) && defined(USE_INSTANCING)
+  if (luv.x < -1.5 && luv.y < .5) {
+    vec2 root = instanceMatrix[3].xz;
+    vLp.xz += fract(root * vec2(.38197, .61803));
+    vLp.y += fract(dot(root, vec2(.151, .273))) * 3.7;
+  }
+#endif
+`;
 const WIND = `
 #ifdef USE_INSTANCING
 { float ph = instanceMatrix[3][0] * 0.21 + instanceMatrix[3][2] * 0.17, hg = max(position.y, 0.0), gust = 0.65 + 0.35 * sin(uTime * 0.37 + ph * 0.3);
@@ -166,7 +177,7 @@ export function highPlantMaterial(amp, nod, time, snowfall) {
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, { uTime: time, uAmp: { value: amp }, uNod: { value: nod }, uLeaf: LEAVES, uLeafN: LEAVES_N, uBark: BARK, uBarkN: BARK_N, uCut: CUT, uSnowfall: snowfall }); shadeUniforms(sh.uniforms);
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uTime, uAmp, uNod;\nattribute vec2 luv;\nattribute float flex;\nvarying vec2 vLuv;\nvarying vec3 vLp, vLn;\nvarying float vShade;\n" + SHADE_GLSL)
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvLp = position; vLn = normal; vLuv = luv;\n#ifdef USE_INSTANCING\nvShade = rhShade(vec2(instanceMatrix[3][0], instanceMatrix[3][2]));\n#else\nvShade = rhShade((modelMatrix * vec4(position, 1.0)).xz);\n#endif" + WIND);
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvLp = position; vLn = normal; vLuv = luv;\n#ifdef USE_INSTANCING\nvShade = rhShade(vec2(instanceMatrix[3][0], instanceMatrix[3][2]));\n#else\nvShade = rhShade((modelMatrix * vec4(position, 1.0)).xz);\n#endif" + BARK_ORIGIN + WIND);
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
 uniform sampler2D uLeaf, uLeafN; uniform sampler2DArray uBark, uBarkN; uniform float uSnowfall;
 varying vec2 vLuv; varying vec3 vLp, vLn; varying float vShade;
@@ -186,6 +197,14 @@ if (vLuv.x >= 0.0) {
   // wrapped round the trunk from two sides
   float side = smoothstep(0.35, 0.65, abs(vLn.x) / (abs(vLn.x) + abs(vLn.z) + 1e-3)); vec2 ua = vec2(vLp.x, vLp.y) * 0.8, ub = vec2(vLp.z + 0.37, vLp.y) * 0.8;
   if (vLuv.y > 0.5) { side = smoothstep(0.35, 0.65, abs(vLn.y) / (abs(vLn.y) + abs(vLn.z) + 1e-3)); ua = vec2(vLp.y, vLp.x) * 0.8; ub = vec2(vLp.z + 0.37, vLp.x) * 0.8; }
+  #ifdef RH_TRAIL_BARK
+  if (vLuv.y < .5) {
+    // Long vertical grain with a shallow twist and uneven growth.
+    vec2 bend = sin(vLp.y * vec2(1.27, 2.03) + vLp.xz * .6);
+    ua += vec2(.046 * bend.x, .09 * bend.y);
+    ub += vec2(.054 * bend.y, .09 * bend.y);
+  }
+  #endif
   vec3 b = mix(texture(uBark, vec3(ua, layer)).rgb, texture(uBark, vec3(ub, layer)).rgb, side) / ${MEAN.toFixed(2)};
   rhBu = side > 0.5 ? ub : ua; rhBump = mix(texture(uBarkN, vec3(rhBu, layer)).xyz * 2.0 - 1.0, vec3(0.0, 0.0, 1.0), pale);
   float scar = step(0.72, rhN(vec3(vLp.x * 4.0, vLp.y * 11.0, vLp.z * 4.0))) * step(0.35, rhN(vec3(vLp.x * 9.0, vLp.y * 2.0, vLp.z * 9.0)));      // an aspen's white bark, with dark scars across it
