@@ -299,13 +299,111 @@ export class CampView extends TripView {
     G.add(bulbs.mesh(mat(new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide}))));
     // the garage up the road: the same rusty sheet iron and lit sign as the real one (js/workshop.js)
     const [gx, gz] = SHOP, gy = this.ground(gx, gz) - 0.05, face = Math.atan2(-gx, -gz) + 0.12, out = V(Math.sin(face), 0, Math.cos(face)); this.shopAt = V(gx, gy, gz); this.shopOut = out; K.at.makeRotationY(face).setPosition(gx, gy, gz);
-    const iron = "#8a4e2c", W = 5.2, H = 4.3, D = 4.4; K.box(W * 2, 0.5, D * 2, "#5c5650", 0, -0.2, 0).box(W * 2, H, 0.2, iron, 0, H / 2, -D).box(0.2, H, D * 2, iron, -W, H / 2, 0).box(0.2, H, D * 2, "#7b4425", W, H / 2, 0);
-    for (const s of [-1, 1]) K.box(W - 2, H, 0.2, iron, s * (W + 2) / 2, H / 2, D); K.box(4, H - 3.2, 0.2, iron, 0, (H + 3.2) / 2, D); for (let i = 0; i <= 26; i++) { const x = -W + i * W / 13; if (Math.abs(x) > 2.05) K.box(0.07, H, 0.05, "#6b3a1f", x, H / 2, D + 0.12); }
-    for (const s of [-1, 1]) K.box(0.18, 3.3, 0.34, "#22252a", s * 2.05, 1.65, D + 0.06); K.box(4.3, 0.2, 0.34, "#22252a", 0, 3.28, D + 0.06).box(W * 2 + 0.7, 0.16, D * 2 + 0.7, "#4b4e52", 0, H + 0.12, 0, 0.05); K.box(1.2, 0.5, 0.8, "#74787b", 2.4, H + 0.42, -1).box(0.9, 1.1, 0.9, "#a8352a", 3.6, 0.55, D + 1).box(0.6, 0.9, 0.6, "#2c5b8c", -3.5, 0.45, D + 0.9);
+    const W=5.2,H=4.3,D=4.4, bay=new Bits(), trim=new Bits();
+    bay.at.copy(K.at);trim.at.copy(K.at);
+    // Fold each length of iron into ridges. Stagger oxidation and runoff at the overlaps.
+    const wall=(x,z,angle,length,bottom,top)=>{
+      const saved=K.at.clone();
+      K.at.multiply(new THREE.Matrix4().makeRotationY(angle).setPosition(x,0,z));
+      const count=Math.ceil(length/.236),step=length/count;
+      for(let i=0;i<count;i++){
+        const x0=i*step, base=shade(["#985034","#9f593b","#86452e","#914b30"][Math.floor(i/4)%4],.84+r()*.28);
+        const bends=[[0,0],[.25,.053],[.47,.053],[.68,0],[1,0]];
+        for(let j=0;j<4;j++){
+          const [a,u]=bends[j],[b,v]=bends[j+1],left=x0+a*step,right=x0+b*step;
+          const A=[left,bottom,u],B=[right,bottom,v],C=[right,top,v],F=[left,top,u];
+          K.flat([A,B,C,A,C,F],base);
+        }
+        for(let j=0;j<3;j++){
+          const u=x0+step*(.27+.165*r()),h=(top-bottom)*(.04+.26*r()),y=j===0?bottom:top;
+          K.flat([[u-.014,y,.056],[u+.011,y,.056],[u,y+(j===0?h:-h),.056]],j===1?"#633b29":"#c16b34");
+        }
+        if(i%2===0)for(const y of [bottom+.14,top-.12])K.box(.025,.025,.014,"#533c31",x0+.36*step,y,.056);
+      }
+      K.at.copy(saved);
+    };
+    wall(-W,D,0,W-2,0,H);wall(2,D,0,W-2,0,H);wall(-2,D,0,4,3.2,H);
+    wall(W,D,PI/2,D*2,0,H);wall(-W,-D,-PI/2,D*2,0,H);
+    K.box(W*2,H,.15,"#482e25",0,H/2,-D).box(W*2,.48,D*2+.56,"#5e5953",0,-.2,0);
+    K.box(11.1,.14,9.45,"#44484a",0,H+.1,0)
+      .box(11.16,.17,.15,"#616164",0,H+.09,D+.33);
+    for(let i=-18;i<=18;i++) K.box(.058,.06,9.44,"#5a5d5b",i*.30,H+.193,0);
+    for(const s of [-1,1]){
+      K.box(.19,3.37,.35,"#282a2b",s*2.04,1.68,D+.03)
+       .box(.11,H,.16,"#5e3626",s*W,H/2,D)
+       .box(.13,1.14,.13,"#e0a233",s*2.25,.57,D+.43);
+      trim.box(.15,.14,.15,"#252628",s*2.25,.93,D+.43);
+    }
+    K.box(4.28,.19,.35,"#272727",0,3.29,D+.03).box(5.53,1.36,.16,"#352a23",0,H+.62,D+.1);
+    for(let i=0;i<5;i++)K.box(3.91,.07,.13,"#7a7369",0,3.19+i*.085,D-.12);
+    // Baked shop illumination stays visible from outside and doesn't add scene lights.
+    bay.box(10.28,.045,8.83,"#665646",0,.065,0)
+      .box(10.35,4.28,.08,"#76604a",0,2.14,-4.29)
+      .box(10.35,4.28,.08,"#392f29",0,2.14,-4.39)
+      .box(10.27,.085,8.66,"#302a27",0,4.19,0);
+    panel(bay,34,32,(u,v)=>V((u-.5)*10.27,.09,(v-.5)*8.8),(u,v)=>{
+      const x=(u-.5)*10,z=(v-.5)*8.8;
+      const pool=Math.exp(-.21*x*x)*(.56+.36*Math.cos(2.2*z));
+      return shade("#c39b68",.21+pool*.63+.044*r());
+    });
+    for(let i=-12;i<=12;i++)bay.box(.036,4,.06,"#574634",i*.41,2,-4.22);
+    for(const z of [-3,-.5,2.3]){
+      bay.box(10,.21,.12,"#3f362e",0,3.94,z);
+      for(const s of [-1,1])bay.rod(V(s*1.24,3.9,z),V(s*1.24,3.45,z),.014,"#272521");
+      bay.box(2.8,.1,.35,"#b3a089",0,3.43,z).box(2.68,.055,.28,"#fff2c9",0,3.36,z);
+    }
+    for(const s of [-1,1]){
+      const x=s*1.41;
+      bay.box(.54,.095,.69,"#282622",x,.135,.42).box(.29,2.96,.36,"#c6751e",x,1.62,.42)
+        .box(.18,2.88,.07,"#ffba42",x,1.61,.63).box(.11,2.71,.052,"#483426",x,1.65,.675)
+        .box(.38,.6,.5,"#77532b",x,.57,.42).box(.28,.35,.21,"#353b3a",x,1.51,.76);
+      for(const z of [-.59,1.51]){
+        const end=V(s*.74,.29,z);
+        bay.rod(V(x,.29,.42),end,.092,"#eb9c24").rod(end,V(end.x,.43,z),.061,"#302d26");
+        bay.box(.26,.064,.26,"#292927",end.x,.45,z);
+      }
+      bay.box(.38,.13,.41,"#463522",x,3.08,.42);
+      for(let i=0;i<4;i++) bay.box(.16,.047,.02,"#261f1c",x,.19+.1*i,.69,0,0,.34);
+    }
+    bay.box(3,.16,.34,"#a66725",0,3.04,.42).box(2.4,.04,.16,"#fff4ce",0,2.935,.46);
+    bay.box(4.75,.14,.88,"#ae7742",0,1.04,-3.72)
+      .box(4.68,1.54,.14,"#352e27",0,2.02,-4.078)
+      .box(4.9,.115,.43,"#a28d72",0,2.9,-3.98)
+      .box(4.42,.062,.19,"#ffdd91",0,2.8,-3.84);
+    for(let i=-9;i<=9;i++){
+      const x=i*.228,y=2.43-r()*.2,len=.34+r()*.47;
+      bay.rod(V(x,y,-3.94),V(x,y-len,-3.94),.029,i%3?"#c7b89c":"#d86b38",6);
+      if(i%3)bay.add(new THREE.TorusGeometry(.072,.019,4,9),"#ddd4b9",x,y,-3.94);
+      else bay.box(.19,.086,.086,"#948876",x,y,-3.94);
+    }
+    for(const x of [-1.78,1.78]){
+      bay.box(1.11,.87,.72,"#922e20",x,.54,-3.65);
+      for(let j=0;j<5;j++)bay.box(.99,.035,.07,"#c6bfa6",x,.28+.144*j,-3.27);
+    }
+    for(let i=0;i<8;i++)bay.box(.11,.15+r()*.19,.13,i%2?"#b24226":"#b6aba1",r()*3.8-1.9,1.21,-3.65);
+    for(const x of [-3.5, -2.86]){
+      trim.rod(V(x,.05,D+.92),V(x,.96,D+.92),.308,x===-3.5?"#315470":"#94372a",20);
+      for(const y of [.08,.32,.68,.96])trim.rod(V(x,y,D+.92),V(x,y+.03,D+.92),.323,"#4e4c46",20);
+      trim.rod(V(x+.15,.99,D+.92),V(x+.15,1.02,D+.92),.044,"#272522");
+    }
+    for(let i=0;i<4;i++){
+      const y=.19+i*.267,x=3.6+.044*Math.sin(i);
+      K.add(new THREE.TorusGeometry(.326,.131,8,24),"#212020",x,y,D+1,PI/2);
+      for(let j=0;j<26;j++){
+        const a=j*PI/13;
+        K.box(.088,.16,.036,"#262626",x+.438*Math.sin(a),y,D+1+.438*Math.cos(a),0,a);
+      }
+    }
+    hem(t=>V(0,H+1.14+.42*Math.sin(PI*t)+.18*t,D+.12+.85*t),15,.033,"#292c29",trim);
+    trim.add(new THREE.CylinderGeometry(.068,.29,.185,16),"#35463e",0,H+1.24,D+.97);
+    bay.rod(V(0,H+1.14,D+.97),V(0,H+1.16,D+.97),.25,"#ffdf97",16);
+    G.add(bay.mesh(mat(new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide}))));
+    G.add(trim.mesh(mat(new THREE.MeshStandardMaterial({vertexColors:true,metalness:.42,roughness:.46}))));
     this.marks.garage.set(0, H + 1.7, D).applyMatrix4(K.at); this.door = V(0, 1.7, D).applyMatrix4(K.at);
-    const glow = new THREE.Mesh(new THREE.PlaneGeometry(4, 3.2), mat(new THREE.MeshBasicMaterial({ map: this._t(drawn(128, 104, (c, w, h) => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, "#ffd58a"); g.addColorStop(0.55, "#c98a43"); g.addColorStop(1, "#5a3a20"); c.fillStyle = g; c.fillRect(0, 0, w, h); c.fillStyle = "#e0a33a"; c.fillRect(26, 12, 7, 80); c.fillRect(95, 12, 7, 80); c.fillStyle = "#3a2414"; c.fillRect(0, 60, 22, 30); c.fillRect(106, 52, 22, 38); c.fillRect(42, 62, 44, 6); c.fillStyle = "#fff3cf"; c.fillRect(38, 5, 52, 4); })) })));
     const board = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 1.25), mat(new THREE.MeshBasicMaterial({ map: this._t(drawn(512, 118, (c, w, h) => { c.fillStyle = "#12100d"; c.fillRect(0, 0, w, h); c.strokeStyle = "#ffc65a"; c.lineWidth = 7; c.strokeRect(9, 9, w - 18, h - 18); c.fillStyle = "#ffe9b8"; c.font = "700 78px 'Barlow Condensed', 'Arial Narrow', sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("GARAGE", w / 2, h / 2 + 5); })) })));
-    glow.position.set(0, 1.62, D - 0.25); board.position.set(0, H + 0.62, D + 0.2); const shop = new THREE.Group(); shop.applyMatrix4(K.at); shop.add(glow, board); G.add(shop); if (!this.dark) { glow.material.color.setScalar(0.62); board.material.color.setScalar(0.9); }
+    board.position.set(0,H+.62,D+.202);
+    const shop=new THREE.Group();shop.applyMatrix4(K.at);shop.add(board);G.add(shop);
+    if(!this.dark)board.material.color.setScalar(.9);
     K.at.identity();
     const body = K.mesh(mat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, envMapIntensity: 0.45, side: THREE.DoubleSide }))); body.castShadow = !this.lite; body.receiveShadow = !this.lite; body.frustumCulled = false; G.add(body);
     // the road to it: two worn tracks over the ground, whatever that is
