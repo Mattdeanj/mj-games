@@ -180,10 +180,15 @@ export class Cannon {
     this.lob(v); v.launched = ((v.launched || 0) + 1) % 4;
   }
   // One grenade, from any walker's launcher, at the point it is aimed at (and a little ahead of a rig that is moving). A friend's or a computer's too.
-  lob(veh) {
-    const g = this.g, G = arm(veh), o = beam(veh, BEAMS.launch, [], G.lob || 0), A = G.aim, m = veh.m, far = clamp(G.far || 60, 5, 600), T = A ? [A[0], A[1], A[2]] : [0, 1, 2].map(i => veh.p[i] + (Math.sin(G.yaw) * m[i] - Math.cos(G.yaw) * m[6 + i]) * far * Math.cos(G.el) + m[3 + i] * (Math.sin(G.el) * far + BEAMS.y - veh.cgH)), who = A && A[3];
-    let q = lob(o, T); if (who) { T[0] += who.v[0] * q.t; T[2] += who.v[2] * q.t; q = lob(o, T); } const n = new Grenade(g.scene, g.parts, o, q.d.map(k => k * THROW), veh); this.nades.push(n); G.back = 0.16;
+  // to: where a friend says theirs was thrown at. Without it (another player's in a derby) it goes for the rig they point at, else 60 m along the barrel.
+  lob(veh, to = null) {
+    const g = this.g, G = arm(veh), o = beam(veh, BEAMS.launch, [], G.lob || 0), m = veh.m, A = to || G.aim || this._pointedAt(veh), far = clamp(G.far || 60, 5, 600), T = A ? [A[0], A[1], A[2]] : [0, 1, 2].map(i => veh.p[i] + (Math.sin(G.yaw) * m[i] - Math.cos(G.yaw) * m[6 + i]) * far * Math.cos(G.el) + m[3 + i] * (Math.sin(G.el) * far + BEAMS.y - veh.cgH)), who = A && A[3];
+    let q = lob(o, T); if (who) { T[0] += who.v[0] * q.t; T[2] += who.v[2] * q.t; q = lob(o, T); } if (veh === g.veh) G.thrown = T; const n = new Grenade(g.scene, g.parts, o, q.d.map(k => k * THROW), veh); this.nades.push(n); G.back = 0.16;
     this._fire([[o[0] + q.d[0] * 0.15, o[1] + q.d[1] * 0.15, o[2] + q.d[2] * 0.15, 0.7, 0xffb060]], 0.12, 0.6, 1.2); this._thump(o); veh.v[0] -= q.d[0] * 0.25; veh.v[2] -= q.d[2] * 0.25; if (veh === g.veh) { g.feel.tap(0.55, true); if (g.input.pads) g.input.pads.pulse(0.55, 140); } return n;
+  }
+  _pointedAt(veh) {
+    const G = veh.gun, m = veh.m, x = Math.sin(G.yaw) * m[0] - Math.cos(G.yaw) * m[6], z = Math.sin(G.yaw) * m[2] - Math.cos(G.yaw) * m[8]; let best = null, off = 0.12;
+    for (const o of this.targets(veh)) { const dx = o.p[0] - veh.p[0], dz = o.p[2] - veh.p[2], a = Math.abs(Math.atan2(x * dz - z * dx, x * dx + z * dz)); if (a < off) { off = a; best = o; } } return best && [best.p[0], best.p[1], best.p[2], best];
   }
   _thump(p) { const s = this.g.sound, c = s.ctx; if (!c || !s.master || this.g.paused) return; const q = this.g.camera.position, k = 1 / (1 + Math.hypot(q.x - p[0], q.y - p[1], q.z - p[2]) / 35), t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.type = "sine"; o.frequency.setValueAtTime(210, t); o.frequency.exponentialRampToValueAtTime(52, t + 0.16); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.9 * k + 0.0002, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.26); o.connect(g); g.connect(s.master); o.start(t); o.stop(t + 0.3); this._tap(p); }
   _nades(dt) {
@@ -441,7 +446,7 @@ export class Cannon {
     if (this.mine) { if (!g.done) v.gun.aim = this.look(g.camera); train(v, dt); } this._streams(dt);
     if (g.net) for (const r of g.remotes.values()) if (r && r.seen && r.shot) { this.theirs(r.veh, r.shot); r.shot = null; }
     // a friend's rocket: launched when they say so, and gone where they say it burst
-    if (g.net && !g.derby) for (const r of g.remotes.values()) if (r && r.veh) { if (!r.seen) continue; const up = (r.firing / LAUNCH | 0) % 4; if (r.upOf !== r.veh) { r.upOf = r.veh; r.up = up; } if (up !== r.up && r.rig.beams) this.lob(r.veh); else if (up !== r.up) { const T = pointed(r.veh), a = spot(r.veh, 0, 0.75, r.veh.noseZ - 0.2), d = T.map((q, i) => q - a[i]), L = Math.hypot(...d) || 1; this.sent.push({ by: r, r: new Rocket(g.scene, g.parts, a, d.map(q => q / L), leaves(r.veh.fwdSpeed || 0)) }); } r.up = up; if (r.blast && r.blast.size > 0.6) { const i = this.sent.findIndex(q => q.by === r); if (i >= 0) this.sent.splice(i, 1)[0].r.end(); } }
+    if (g.net && !g.derby) for (const r of g.remotes.values()) if (r && r.veh) { if (!r.seen) continue; const up = (r.firing / LAUNCH | 0) % 4; if (r.upOf !== r.veh) { r.upOf = r.veh; r.up = up; } if (up !== r.up && r.rig.beams) this.lob(r.veh, r.veh.gun.thrown); else if (up !== r.up) { const T = pointed(r.veh), a = spot(r.veh, 0, 0.75, r.veh.noseZ - 0.2), d = T.map((q, i) => q - a[i]), L = Math.hypot(...d) || 1; this.sent.push({ by: r, r: new Rocket(g.scene, g.parts, a, d.map(q => q / L), leaves(r.veh.fwdSpeed || 0)) }); } r.up = up; if (r.blast && r.blast.size > 0.6) { const i = this.sent.findIndex(q => q.by === r); if (i >= 0) this.sent.splice(i, 1)[0].r.end(); } }
     for (let i = this.sent.length - 1; i >= 0; i--) { const q = this.sent[i].r; if (q.t > 5 || q.p[1] < g.world.height(q.p[0], q.p[2])) { q.end(); this.sent.splice(i, 1); } else q.step(dt); }
     if (g.net) for (const r of g.remotes.values()) if (r && r.seen && r.blast) { if (!g.derby) this.burst(r.blast.p, { by: r.veh, dir: r.blast.dir, size: r.blast.size }); if (g.harm && r.blast.size > 0.6) g.harm.burst("rocket", r.veh, ...r.blast.p); r.blast = null; }      // (a derby shows the weapon itself being fired: js/derby-link.js)
     this._nades(dt); this._darts(dt);

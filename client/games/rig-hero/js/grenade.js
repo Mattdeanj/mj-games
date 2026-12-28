@@ -1,7 +1,7 @@
 // The walker's grenade launcher, on its right shoulder (the owner, 2026-12-28: "where the red laser did come out of, let's have be a grenade launcher.
 // That'll kind of work like the rocket. So they actually have 3 weapons", "I want it to be on its right"): a fat round thrown in an arc at whatever the
 // middle of the view is on, slow enough to be watched all the way, with a thread of smoke behind it. It bursts on the first thing it meets, as hard as a rocket.
-// js/cannon.js fires it, flies it and lands it. No page here: tests/walker-guns.mjs works out arcs with `lob`.
+// js/cannon.js fires it, flies it and lands it.
 import * as THREE from "../vendor/three.module.min.js";
 const R = Math.random, G = 9.81;
 export const THROW = 52;      // m/s it leaves at: a hundred metres in two seconds, 275 m at the most
