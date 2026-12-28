@@ -50,18 +50,41 @@ function grain(lite) {
     g.fillStyle=i%3?"#47372855":"#fffbe178"; g.fillRect(x,y,s,s*.58);
     if(s>2.4){g.fillStyle="#fffbee87"; g.fillRect(x+.3,y+s*.5,s*.72,s*.27);}
   }
+  const gravel=picture(c,true);
+  const [t,tracks]=canvas(size,size); tracks.drawImage(c,0,0); tracks.scale(size/512,size/512);
   // Dust pressed into the diagonal blocks of the tyre tread.
   for(const x of [128,384]) {
-    const fade=g.createLinearGradient(x-29,0,x+29,0);
+    const fade=tracks.createLinearGradient(x-29,0,x+29,0);
     fade.addColorStop(0,"#24160e00");fade.addColorStop(.5,"#24160e32");fade.addColorStop(1,"#24160e00");
-    g.fillStyle=fade;g.fillRect(x-29,0,58,512);
+    tracks.fillStyle=fade;tracks.fillRect(x-29,0,58,512);
     for(let i=0;i<64;i++) for(const s of [-1,1]){
-      g.fillStyle=r()>.4?"#25181031":"#25181015"; g.save();
-      g.translate(x+s*10,i*8);g.rotate(s*.32);g.fillRect(-9,0,18,4);g.restore();
+      tracks.fillStyle=r()>.4?"#25181031":"#25181015"; tracks.save();
+      tracks.translate(x+s*10,i*8);tracks.rotate(s*.32);tracks.fillRect(-9,0,18,4);tracks.restore();
     }
+  }
+  return [gravel,picture(t,true)];
+}
+// Cross-bedding, exposed flutes and a few long fissures. Project by elevation
+// instead of stretching the bands to the peaks of each ridge.
+function outcrop() {
+  const [c,g]=canvas(512,256),r=seeded(866);
+  g.fillStyle="#eee9e5";g.fillRect(0,0,512,256);
+  for(let i=0;i<130;i++){
+    const y=r()*256;
+    g.fillStyle=i%2?"#3a211218":"#fff8de50";
+    g.fillRect(0,y,512,1+4*r());
+    g.fillStyle="#2b170c36";g.fillRect(r()*450,y,r()*144,.7);
+  }
+  for(let i=0;i<420;i++){
+    const x=r()*512,y=r()*220;
+    g.strokeStyle=i%3?"#29191433":"#fffff570";g.lineWidth=.6+r()*2;
+    g.beginPath();g.moveTo(x,y);
+    for(let j=1;j<8;j++)g.lineTo(x+r()*3+j*.48,y+j*3);
+    g.stroke();
   }
   return picture(c,true);
 }
+
 // Bake static fittings into a single draw per finish. Geometry is local to a
 // disposable group. Reuse unit solids while assembling it.
 function fittings(parent, shadow, material) {
@@ -92,7 +115,7 @@ function fittings(parent, shadow, material) {
 export class Trailhead {
   constructor(scene, { lite = false } = {}) {
     this.scene = scene; this.lite = lite; this.group = new THREE.Group(); scene.add(this.group); this.time = { value: 0 };
-    this.wood = planks(1024, 256, 1); this.speck = grain(lite); this.woodMat = new THREE.MeshStandardMaterial({ map: this.wood, roughness: 0.9, envMapIntensity: 0.5 });
+    this.wood = planks(1024, 256, 1); [this.speck,this.tread] = grain(lite); this.strata = lite ? null : outcrop(); this.woodMat = new THREE.MeshStandardMaterial({ map: this.wood, roughness: 0.9, envMapIntensity: 0.5 });
     // A sparse hemisphere beyond the last ridge. Depth testing hides stars
     // behind the trees and roof even when the camera is close to the board.
     const random=seeded(477), points=[];
@@ -118,7 +141,7 @@ export class Trailhead {
     const tall = { alpine: 1.7, sierra: 1.45, slickrock: 0.8, desert: 0.75, prairie: 0.28, pine: 0.5, forest: 0.62 }[biome] || 0.7, far = C(P.far), cliff = C(P.cliff), mesa = dry;
     for (let k = 0; k < 3; k++) {
       const R=170+k*130, H=R*.21*tall*(.75+k*.3), n=this.lite?104:288, layers=this.lite?1:5;
-      const q=[], qc=[], qi=[], s=k*2.7, peak=biome==="alpine" || biome==="sierra";
+      const q=[], qc=[], qi=[], tex=[], s=k*2.7, peak=biome==="alpine" || biome==="sierra";
       const base=mesa ? new THREE.Color(biome==="desert"?"#ac6441":"#ad4d31") : peak ? cliff.clone() : green.clone();
       base.lerp(far,.22+k*.24);
       for(let j=0;j<=n;j++){
@@ -132,6 +155,7 @@ export class Trailhead {
           const t=l/layers, d=R*(.85+.14*t+crag*(1-t));
           const y=H*v*t-4*(1-t);
           q.push(Math.cos(a)*d,y,Math.sin(a)*d);
+          tex.push(j/n*28,y/19+crag*.26);
           const stone=base.clone().multiplyScalar(.68+.34*t+(mesa?.1*Math.cos(t*18):0)+crag*2);
           if (snow || peak && v*t>.82+crag) stone.lerp(white,snow?.48+.41*t:.8);
           qc.push(stone.r,stone.g,stone.b);
@@ -139,7 +163,10 @@ export class Trailhead {
           if(l && j) qi.push(b-1,b,u-1,u-1,b,u);
         }
       }
-      const h = new THREE.BufferGeometry(); h.setAttribute("position", new THREE.Float32BufferAttribute(q, 3)); h.setAttribute("color", new THREE.Float32BufferAttribute(qc, 3)); h.setIndex(qi); h.computeVertexNormals(); G.add(new THREE.Mesh(h, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+      const h = new THREE.BufferGeometry(); h.setAttribute("position", new THREE.Float32BufferAttribute(q, 3)); h.setAttribute("color", new THREE.Float32BufferAttribute(qc, 3)); h.setIndex(qi); h.computeVertexNormals();
+      const map = mesa || peak ? this.strata : null;
+      if (map) h.setAttribute("uv",new THREE.Float32BufferAttribute(tex,2));
+      G.add(new THREE.Mesh(h, new THREE.MeshLambertMaterial({ map, vertexColors:true, side:THREE.DoubleSide })));
     }
     // what grows here, clear of the rig, the board and the ways the camera looks from
     const plants = headPlants(biome, this.time, this.lite), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), sets = new Map(), N = this.lite ? 60 : 130;
@@ -181,11 +208,12 @@ export class Trailhead {
       gravel.dispose();
     }
     lot.finish();
-    const lane=[], colors=[], index=[];
+    const lane=[], colors=[], index=[], tracks=[];
     for(let i=0;i<=64;i++) {
       const z=-5+i*.275, x=track(z);
       for(const [dx,shade] of [[-1.65,0],[-1.13,.9],[-.96,.57],[-.62,.63],[-.52,.94],[.52,.94],[.62,.63],[.96,.57],[1.13,.9],[1.65,0]]) {
         const u=lane.length/3, edge=shade===0;
+        tracks.push(.5+dx/3.2,z/3.2);
         lane.push(x+dx+(edge?.25*r():0),.007,z);
         const tint=(snow?white:dirt).clone().multiplyScalar((shade+r()*.09)*soak);
         colors.push(tint.r,tint.g,tint.b,edge?0:.87);
@@ -194,8 +222,8 @@ export class Trailhead {
     }
     const trail=new THREE.BufferGeometry();
     trail.setAttribute("position",new THREE.Float32BufferAttribute(lane,3));
-    trail.setAttribute("color",new THREE.Float32BufferAttribute(colors,4)); trail.setIndex(index); trail.computeVertexNormals();
-    const road=new THREE.Mesh(trail,new THREE.MeshLambertMaterial({vertexColors:true,transparent:true,depthWrite:false}));
+    trail.setAttribute("color",new THREE.Float32BufferAttribute(colors,4)); trail.setAttribute("uv",new THREE.Float32BufferAttribute(tracks,2)); trail.setIndex(index); trail.computeVertexNormals();
+    const road=new THREE.Mesh(trail,new THREE.MeshLambertMaterial({map:this.tread,vertexColors:true,transparent:true,depthWrite:false}));
     road.receiveShadow=true; G.add(road);
     this._weather = { rain, snow };
   }
@@ -239,7 +267,7 @@ export class Trailhead {
       }
       if (!this.lite) for(let i=0;i<42;i++) {
         const q=r()*top, moss=wet && (q<.65 || r()<.15);
-        trim.box(moss ? (i%2?"#858045":"#505531") : i%2?"#442d21":rim,X+.13*(r()-.5),q,z-.08,moss?.024:.003,moss?.026:.04+r()*.38,.005,0,0,(r()-.5)*.09);
+        trim.box(moss ? (i%2?"#858045":"#505531") : i%2?"#66452f":rim,X+.13*(r()-.5),q,z-.08,moss?.024:.003,moss?.026:.025+r()*.16,.005,0,0,(r()-.5)*.09);
       }
       const yRail=foot+(s>0?h+.041:-.042);
       box(w+.12,.08,.14,x,yRail,z-.01);
@@ -266,6 +294,7 @@ export class Trailhead {
     trim.box(snow?"#e8edef":"#615951",x,top+.281,z,w+.94,.06,.105);
     // Covered leaflet holder on the outside of the left post.
     const bx=x+w/2+.34, by=foot+.61;
+    trim.box("#45382a",bx-.12,by,z-.04,.18,.24,.05);
     trim.box(split,bx,by,z-.08,.31,.43,.1);
     for (let i=-1;i<=1;i++) {
       trim.box("#e8ddba",bx+i*.074,by+.018,z-.15,.096,.25,.014,0,0,-i*.08);
@@ -294,10 +323,10 @@ export class Trailhead {
     L.round(iron,0,.102,0,.044,.02,.044);
     const cage=L.finish(); cage.position.copy(lamp.position); cage.scale.copy(lamp.scale);
     const glow=this.glow=new THREE.PointLight("#ffb45d",0,5,1.5);
-    glow.position.set(lx+.25,ly-.28,z-.78); K.add(glow);
+    glow.position.set(x-w*.19,ly-.22,z-1.03); K.add(glow);
     this.night(this._night);
   }
-  night(on) { this._night = !!on; this.stars.visible = !!on && !this._weather?.snow && !this._weather?.rain; if (!this.lantern) return; this.lantern.material.emissiveIntensity = on ? 3 : 0; this.glow.intensity = on ? 5.2 : 0; }
+  night(on) { this._night = !!on; this.stars.visible = !!on && !this._weather?.snow && !this._weather?.rain; if (!this.lantern) return; this.lantern.material.emissiveIntensity = on ? 3 : 0; this.glow.intensity = on ? 6.4 : 0; }
   dress(world, up) {
     if (this.weights) this._clear(this.weights);
     const G = this.weights = new THREE.Group(); this.group.add(G);
@@ -365,5 +394,5 @@ export class Trailhead {
   }
   update(t) { this.time.value = t; }
   _clear(g) { g.removeFromParent(); g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.isLight && o.dispose) o.dispose(); for (const m of [o.material]) if (m && m !== this.woodMat) m.dispose(); }); }
-  dispose() { for (const g of [this.land, this.kiosk, this.desk, this.weights, this.stars]) if (g) this._clear(g); if (this.signs) this.signs.dispose(); for (const m of [this.wood, this.speck, this.woodMat]) m.dispose(); this.group.removeFromParent(); }
+  dispose() { for (const g of [this.land, this.kiosk, this.desk, this.weights, this.stars]) if (g) this._clear(g); if (this.signs) this.signs.dispose(); for (const m of [this.wood, this.speck, this.tread, this.woodMat, this.strata]) m?.dispose(); this.group.removeFromParent(); }
 }
