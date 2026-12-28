@@ -224,7 +224,7 @@ export class Race {
     const box = this.lamps = el("div", "racelamps"); box.hidden = true; box.setAttribute("role", "status"); box.setAttribute("aria-live", "assertive");
     this.dots = [0, 1, 2].map(() => { const d = el("i"); box.append(d); return d; }); this.lampText = el("b", null, ""); box.append(this.lampText);
     hud.msg.prepend(box);
-    if (this.setup) { if (hud.act.swap) hud.act.swap.hidden = true; hud.root.classList.add("is-race"); }      // a new rig would be a new race
+    if (this.setup) hud.root.classList.add("is-race");
     else {
       const b = this.key = el("button", "key"); b.type = "button"; b.append(el("span", null, "Race")); b.title = g.net.local ? "Ask the other driver for a race. When you are both set, you line up at the trailhead and the lights start" : "Ask everyone for a race. When all are set, you line up at the trailhead and the lights start"; b.onclick = () => this.press();
       hud.acts.insertBefore(b, hud.actsFold); hud.act.race = b;

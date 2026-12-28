@@ -1,4 +1,4 @@
-// Night wheeling. Night never comes by itself: the driver switches it on (the Night key, Game.setNight) and off again.
+// Night wheeling. Night never comes by itself: the driver switches it on (Night in the pause menu, or 0; Game.setNight) and off again.
 // At night the sun becomes a dim moon, the stars come out, and the rig's own lamps are what the trail is seen by:
 // every rig has its headlights, and the Trail Lights gear card adds a roof light bar that reaches far down the trail,
 // ditch lights that fill in to both sides, and rock lights that light the ground around the tyres.

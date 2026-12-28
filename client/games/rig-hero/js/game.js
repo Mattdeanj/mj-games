@@ -184,7 +184,7 @@ export class Game {
     { const at = world.startS ? world.startS - 4 : 0, k = this.net && (this.net.pair || this.inLine) ? this.net.slot : 0;      // split screen: player 2 a rig's length clear of player 1, and friends on another computer clear of both
       this._spawn(at >= 11 ? at - 10.5 * k : at + 11 * k); }      // a hill climb is set down on its start line, the pits behind it
     this.sky.sunFull = this.sky.sun.intensity; this.hill = new HillShade(world, this.sky.sunDir);
-    this.night = new Night(this);                          // night is the driver's choice (the Night key): js/night.js
+    this.night = new Night(this);                          // night is the driver's choice (Night in the menu, or 0): js/night.js
     this.hud = new Hud(this.app.hudEl, this); leanHud(this.hud);
     if (this.world.meta.paved && this.world.meta.paved.road) this.map = new RoadMap(this);      // a road has the fast-travel map (the Map key), like the cities and the Playground
     if (this.drag) this.drag.ui();
@@ -988,6 +988,10 @@ export class Game {
   toggleNight() { if (!this.arena) this.setNight(!this.night.on); }
   // The traction control switch (On, Sport, Off) and launch control: the driver's choice, kept between runs and rigs.
   _aids(veh) { veh.aidMode = Math.max(0, Math.min(2, this.settings.aids | 0)); veh.launchOn = !this.settings.launchOff; }
+  // The drag strip or a lap circuit: traction and launch control have keys of their own on the driving screen there (hud.js).
+  get onTrack() { const m = this.world.meta; return !!(m.drag || (m.paved && m.paved.loop)); }
+  // From the menu's rows, with nothing said. Kid controls keep the aids on, whatever is picked for afterwards.
+  useAids() { if (!this.kid) this._aids(this.veh); this.hud.sync(); }
   cycleAids() { const m = (this.veh.aidMode + 1) % 3; this.settings.aids = m; this._aids(this.veh); if (this.app && this.app.persist) this.app.persist(); this.hud.say("Traction control " + AID_MODES[m].name.toLowerCase() + ". " + AID_MODES[m].tip, 3.5); this.hud.sync(); }
   toggleLaunch() { const on = !this.veh.launchOn; this.settings.launchOff = !on; this._aids(this.veh); if (this.app && this.app.persist) this.app.persist(); this.hud.say(on ? "Launch control on. Hold the brake and the gas, then let go of the brake." : "Launch control off. The brake and the gas together is a burnout.", 3.5); this.hud.sync(); }
   // Drafting (js/road.js): how deep each rig driven on this screen is in the wake of another.
