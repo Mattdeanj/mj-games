@@ -104,6 +104,18 @@ export function gearingOf(rig, gearIds) {
   const ratio = axleOf(rig, gearIds), axle = ratio / c.stock;
   return { axle, gearing: axle * rig.tire / gearTire(rig, tireOf(rig, gearIds)), ratio };
 }
+// The road speed (m/s) that puts the engine on its redline in the reference gear (gearbox.js), in high range: worked out from the
+// real gearing, the redline through the gearbox, the axle and the tyre, the same sum the Regear row prints. (Before, one gear was
+// simply set to reach the redline at the rig's top speed, so a Willys pulled first gear to 50 mph; the real one is done at 26.)
+// An engine swap keeps the rig's own first gear overall and spaces the rest as its own box does, so an engine that revs
+// higher goes further in each gear. 0 for a rig whose gearing nobody published (GUESSED): there the top speed still sets it.
+const GUESSED = ["tumbler", "red-bull-rb1", "porsche-gt3-rs", "lancia-delta-s4"];
+export function redlineSpeed(rig, gearIds) {
+  const c = axleChoices(rig, gearIds); if (!c || GUESSED.indexOf(rig.id) >= 0) return 0;
+  const own = boxOf(rig, engineOf(rig, [])), e = engineOf(rig, idsOf(gearIds)), b = boxOf(rig, e); if (own.kind === "ev" && !rig.ev) return 0;
+  const first = (own.kind === "ev" ? b.r[0] : own.r[own.lo - 1]) * c.stock;      // overall, in the gear it pulls away in
+  return e.red * Math.PI / 30 * rig.tire * 0.0127 / first * b.r[b.lo - 1] / b.r[b.ref - 1] / gearingOf(rig, gearIds).gearing;
+}
 // First gear x low range x axle (no low range: first gear x axle). 0 for electric drive.
 export function crawlRatio(rig, gearIds) {
   const c = axleChoices(rig, gearIds); if (!c) return 0;

@@ -5366,3 +5366,62 @@ The panel by panel rigs hold two to three times the triangles they had. On Mediu
 Wrangler, G 63 and Jimny already did (2.8 against 3.0 million triangles a frame). On Low those four have lighter files (`-far.glb`) and the
 rebuilt ones had none: a race of four went from 0.72 to 1.05 million. `js/lighter.js` now thins a rig to about 100,000 triangles as it loads
 on Low: 0.70 million, less than before, with no extra download. The Garage and the camp show the full model.
+
+## Real gearing, real acceleration (`js/gearbox.js`, `js/tuning.js`, `js/road.js`; owner, 2026-12-28: "maybe it's revving too quickly and jumping to the next gear. There's not like enough build up to the next gear")
+
+What was wrong, measured on level pavement, floored from a stop with the aids On:
+
+- The tires were spun up about 20 mph past the road before traction control woke (it faded in from 9 mph), and the gearbox counts the
+  driven wheels. The Wrangler was in second at 4 mph and back in first at 12, with the needle on the redline after 0.4 s.
+- The gearing was not real. One gear was set to reach the redline at an assumed top speed, so a Willys pulled first to 52 mph (26
+  really), a Humvee to 56 (30), and the 4Runner, GX and G-Class ran out of first too early. The Regear row printed the true figures.
+- Wheelspin was added to the revs twice, so the tachometer and the horsepower and torque figures ran ahead of the engine.
+- At half to 70% pedal it changed up at 64 to 77% of the revs, and the pedal's curve gave 20% of the power at half travel.
+
+The readout itself was honest: rated peaks, horsepower = torque x rpm / 5252. Floored, a rig averages about 75 to 80% of its rated power on
+the way to 60 mph, because tires limit it at the start and the revs drop at each change.
+
+How it works now, high range only (low range, where obstacles are graded, is untouched):
+
+- `redlineSpeed` (`js/tuning.js`): the road speed at the redline from the redline, first gear, the axle and the tire. Rigs in `GUESSED`
+  (figures estimated) and electric rigs keep the old way. A box with a crawler gear pulls away in `lo` (the Unimog in third).
+- Traction control from the first turn of the wheels on pavement, aids On (`off`, `TC_AWAY` in `js/physics.js`). Launch control uses it in four-wheel drive.
+- The box holds its gear while tires spin on pavement too, on the limiter, except with one side on the grass (`split`). `UP_FOOT` lets part
+  throttle build more revs, `KICK` takes a lower gear sooner when floored, `STALL` holds the launch revs until the road catches up.
+- `ROAD_PEDAL`: above about 16 mph in high range, wheel straight, the pedal gives more at part travel. On the trail and in a bend it is as fine as before.
+- `PULL` (`js/road.js`): each rig's share of rated power that reaches the road and its grip under power, on pavement only, set from the road tests below.
+
+| Rig | Real, 0 to 60 s (quarter mile) | Game | Source |
+| --- | --- | --- | --- |
+| toyota-fj40 | 14 | 14.0 | Motor Trend 1975, 0-60specs.com |
+| defender-classic | 14.3 | 14.3 | encycarpedia (Td5) |
+| toyota-older | 11.9, (18.6) | 11.8, (18.4) | MotorWeek 1993, 0-60specs.com |
+| humvee | 9.4, 26.1 | 9.1, 25.9 | AM General, at full load (0 to 30, 0 to 50) |
+| jeep-wrangler-jl | 4.5, (13.2) | 4.5, (13.2) | Edmunds and 0-60specs.com (4.0 to 5.2 published) |
+| ford-bronco | 5.6, (14.4) | 5.6, (14.4) | Car and Driver |
+| toyota-trd-pro | 7.1, (15.4) | 7.1, (15.3) | Motor Trend, 0-60specs.com |
+| lexus-gx | 6.5, (14.9) | 6.2, (14.9) | 0-60specs.com |
+| suzuki-jimny | 12.5 | 12.5 | Autocar India, Auto Express (estimated from 0 to 100 km/h) |
+| mercedes-g-class | 4.1, (12.4) | 4.0, (12.4) | Edmunds |
+| defender-new | 3.8, (12.3) | 4.0, (12.4) | MotorWeek (Octa) |
+| rivian-r1t | 3.3, (11.7) | 3.3, (11.6) | Edmunds |
+| gmc-hummer-ev | 3.3 | 3.3 | Car and Driver via Carscoops |
+| cybertruck | 2.6, (11) | 2.8, (11.0) | Car and Driver via Carscoops |
+| ineos-grenadier | 8.8, (16.6) | 8.9, (16.7) | Edmunds |
+| ford-ranger-raptor | 5.3, (14.1) | 5.4, (14.1) | 0-60specs.com |
+| ford-f150-raptor-r | 3.7, (12.1) | 3.7, (12.1) | MotorWeek |
+| aston-db5 | 8.1 | 8.0 | Autocar |
+| delorean | 10, (17.5) | 10.1, (17.6) | 0-60specs.com (the plain car) |
+| grave-digger | 1.52 | 1.5 | Edmunds (0 to 30) |
+| audi-quattro-s1 | 3.1 | 3.1 | Audi MediaCenter (0 to 62) |
+| porsche-gt3-rs | 2.7, (10.8) | 2.7, (10.8) | dragtimes, fastestlaps |
+| corvette-zr1x | 2.1, (9.2) | 2.1, (9.2) | Car and Driver |
+| m1-abrams | 7.2 | 7.2 | globalsecurity.org (0 to 20) |
+
+Estimated, no road test found: K5 with the 350 (12.5, from 11.9 for the 400 V8), Willys, Unimog, Supra at 1,000 hp, Hitch, Cherry Bomb, Tumbler, buggy,
+Batpod, RB1, Delta S4. The Cybertruck's quarter mile and the redline of some rigs are from memory. The DB5's and Grenadier's low `PULL` shares stand for
+gross ratings and losses together. Consequences of real gearing: the Grave Digger is out of revs at 72 mph (it did 156), the Unimog at 66, the Humvee at 76.
+
+Checks: `tests/acceleration.mjs` holds every rig to the table (5% or 0.2 s) and checks that no gear is taken back, revs do not sag and changes come near the redline.
+`tests/engine-output.mjs` allows for `PULL`; `tests/loose-gears.mjs` expects the G-Class in third at about 58 mph on pavement (its real second); `tests/tuning.mjs` times
+deeper gears to 15 mph, since by 30 the FJ40 on 5.29s has had to change twice.

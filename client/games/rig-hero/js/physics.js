@@ -31,7 +31,7 @@ const OVER_REV_G = 0.5;      // how hard an over-revved engine holds the rig bac
 import { curveOf } from "./powertrain.js";
 import { PRESSURES } from "./rigs.js";
 import { kitOf, rearDrive, ownDrive } from "./stock.js";
-import { gearingOf, setupOf } from "./tuning.js";
+import { gearingOf, redlineSpeed, setupOf } from "./tuning.js";
 import { Tracks } from "./tracks.js";
 import { roadOf, DRAFT_DRAG, DRAFT_AERO } from "./road.js";
 
@@ -78,7 +78,7 @@ export class Vehicle {
     if (has("re-gear-kit")) low *= 1.35;
     // The garage's Regear row (js/tuning.js): another ring and pinion multiplies the push in every gear, and with the
     // tyre size sets how fast the engine turns at a road speed (`gearing`: over 1 is geared deeper than the factory build).
-    { const gk = gearingOf(rig, [...gear]); tq *= gk.axle; this.axleRatio = gk.ratio; this.gearing = this.ev ? 1 : gk.gearing; }
+    { const gk = gearingOf(rig, [...gear]); tq *= gk.axle; this.axleRatio = gk.ratio; this.gearing = this.ev ? 1 : gk.gearing; this.redV = this.ev || rig.tracks ? 0 : redlineSpeed(rig, [...gear]); }      // redV: the road speed at the redline in the reference gear, high range (0: not known)
     // The garage's suspension setup (js/tuning.js): Crawl, All-round or Fast.
     const sus = setupOf(rig, [...gear]); this.setup = sus;
     // What is bolted on has weight, and the weight is somewhere: a cage and a roof load sit high and make the rig lean
@@ -579,6 +579,8 @@ export class Vehicle {
       else if (this.launch === 2) { this.launchT += h; if (drive < 0.4 || brake > 0.2 || Math.abs(fwd) > LC_END || this.launchT > 8 || (this.launchT > 1.5 && fwd < 1)) this.launch = 0; }
       else if (stage && this.launchOn) { this.launch = 1; this.events.push({ type: "launch", go: false }); }
       this.burn = stage && !this.launchOn && this.launch === 0; }
+    // grip under power on pavement, wheel straight, high range (road.js PULL): wide tires at drag pressures, or a tall tread that squirms
+    { const k = tcLow || Math.abs(drive) <= 0.02 || brake > 0.05 || input.handbrake ? 0 : 1 - Math.min(1, Math.abs(input.steer) / 0.15); for (const wh of W) { wh.bite = wh.surf === ASPHALT ? 1 + (this.road.bite - 1) * k : 1; wh.cap *= wh.bite; } }
     const rwd = this.tc === "2H" || this.burn, go = this.launch === 2, aidMode = this.aidMode;
     let vd = 0, nd_ = 0;
     for (let i = this.tc === "2H" ? 2 : 0; i < 4; i++) { vd += Math.abs(W[i].vl) + W[i].spin; nd_++; }
@@ -591,8 +593,8 @@ export class Vehicle {
     // powertrain.js, the gear in gearbox.js), through the range. Power builds toward the redline and falls back at a change.
     // (Regear and tyre size, `gk`: every gear tops out that much sooner or later. Geared deep enough that top gear runs
     // out of revs before the rig's own top speed, the redline in top gear is the new top speed.)
-    const boxTop = tcLow ? vlim0 : Math.max(50, paved ? vlim0 : 0) / gk, vlim = tcLow || gk === 1 || !this.box.K ? vlim0 : Math.min(vlim0, this.box.vr(this.box.gears, boxTop)), vmost = this.box.backing ? Math.min(vlim, REV_MS / gk) : vlim, pl = (this.box.rev = !!input.reverse, this.box.lc = this.launch > 0, this.box.pull(this.curve, Math.abs(vd), boxTop, this._pull, tcLow));
-    const Fraw = Math.min(this.tq * ratio / r * pl[0], this.power * pl[1] / Math.max(vd, 0.6));
+    const boxTop = tcLow ? vlim0 : this.redV || Math.max(50, paved ? vlim0 : 0) / gk, vlim = tcLow || gk === 1 && !this.redV || !this.box.K ? vlim0 : Math.min(vlim0, this.box.vr(this.box.gears, boxTop)), vmost = this.box.backing ? Math.min(vlim, REV_MS / gk) : vlim, pl = (this.box.rev = !!input.reverse, this.box.lc = this.launch > 0, this.box.pull(this.curve, Math.abs(vd), boxTop, this._pull, tcLow));
+    const Fraw = Math.min(this.tq * ratio / r * pl[0], this.power * pl[1] / Math.max(vd, 0.6)) * (tcLow || this.box.loose ? 1 : this.road.eff);
     let Fmax = Fraw * pl[2] * hurt * this.altK;
     // The Tumbler's jet: with the pedal on the stop it lights, and doubles the power and the torque.
     this.jetOn = (!!this.rig.jet || this.rocket || this.afterburner) && drive > 0.96 && this.stalled <= 0 && this.launch !== 1 && !this.burn;
@@ -603,7 +605,9 @@ export class Vehicle {
     // On a paved circuit a rig runs to the top speed its power would give it (the trails hold everything to 62 m/s).
     Fmax *= Math.max(0, Math.min(1, (vmost - vd) / 2));
     // throttle feel by terrain mode
-    const expo = this.mode === "rock" ? 1.7 : this.mode === "slippery" ? 1.5 : this.mode === "sand" ? 0.8 : 1.15;
+    let expo = this.mode === "rock" ? 1.7 : this.mode === "slippery" ? 1.5 : this.mode === "sand" ? 0.8 : 1.15;
+    // Up to speed in high range the pedal answers as a road car's does: most of the engine by three quarters of the way down. On the trail, and in a bend or a slide, it stays as fine as it was.
+    if (!tcLow && this.mode === "auto") expo += (ROAD_PEDAL[0] - expo) * Math.max(0, Math.min(1, (Math.abs(fwd) - ROAD_PEDAL[1]) / ROAD_PEDAL[2])) * (1 - Math.min(1, Math.abs(input.steer) / 0.3));
     const thr = Math.pow(Math.abs(drive), expo), dir = drive < 0 ? -1 : 1;
     // The pedal's first touch (BASE_GAS) asks for a pace, not a push: about 5 mph in low range and 10 mph in high.
     // The engine gives what that pace needs, up hill or on the flat. Travel past the first touch adds real throttle
@@ -693,16 +697,21 @@ export class Vehicle {
     // Unless it has been built up to far more power than it weighs for (TC_WILD): that spins round in four-wheel drive as well.
     const wild = this.tc === "4H" ? Math.max(0, Math.min(1, (this.power / this.mass - TC_WILD[0]) / (TC_WILD[1] - TC_WILD[0]))) : 0;
     const loose = aidMode === 0 && (dirt && (rwd || this.road.split && this.tc === "4H" || wild > 0) || road) ? Math.max(0, Math.min(1, (this.speed - TC_LOOSE[0]) / (TC_LOOSE[1] - TC_LOOSE[0]))) * (dirt ? rwd || this.road.split ? 1 : wild : Math.max(0, Math.min(1, Math.max((Math.abs(input.steer) - 0.1) / 0.3, (Math.abs(w[1]) - 0.1) / 0.3)))) : 0;
-    const tcA = go ? 1 : aidMode === 2 || this.burn ? 0 : Math.max(aid, loose);
+    // Pulling away on pavement in high range, with the switch On: the real systems are at work from the first turn of the wheels. Ours woke at 9 mph,
+    // by when the tyres had been spun up 20 mph past the road and the engine had been through first gear without the rig going anywhere.
+    const off = (go ? !rwd : aidMode === 0) && !tcLow && W[2].surf === ASPHALT && W[3].surf === ASPHALT && (rwd || W[0].surf === ASPHALT && W[1].surf === ASPHALT) ? 1 : 0;
+    const tcA = go ? 1 : aidMode === 2 || this.burn ? 0 : Math.max(aid, loose, off);
     if (tcA > 0) {
       // traction control: the engine is held to what the driven tyres have left after cornering, so power cannot spin the rig
       let cap = 0;
-      for (let i = rwd ? 2 : 0; i < 4; i++) { const wh = W[i]; if (!wh.contact) continue; const lim = wh.mu * wh.N, fy = Math.min(Math.abs(wh.fyWant || 0), 0.92 * lim); cap += Math.sqrt(lim * lim - fy * fy) * r; }
+      for (let i = rwd ? 2 : 0; i < 4; i++) { const wh = W[i]; if (!wh.contact) continue; const lim = wh.mu * wh.N * wh.bite, fy = Math.min(Math.abs(wh.fyWant || 0), 0.92 * lim); cap += Math.sqrt(lim * lim - fy * fy) * r; }
+      const full = cap;
       // (a tyre that is already spinning does not stop when the torque is only brought down to what it can hold:
       // it has to be given less than that until it catches, as a real system does)
       // (on pavement the harder the tyres are spinning the more it takes away: with a big engine's flywheel behind them in a low gear, a tenth under was letting them spin for seconds)
       if (!go) cap *= 1 - (W[2].surf === ASPHALT && W[3].surf === ASPHALT ? Math.min(TC_BITE_MOST, TC_BITE_ROAD * (1 + (aidMode === 0 ? 0.6 * (this.spinMax || 0) : 0))) : TC_BITE) * Math.min(1, (this.spinMax || 0) / 2);
-      if (go) cap *= LC_GRIP; else if (aidMode === 1) cap *= 1 + TC_SPORT[0] * Math.max(-1, Math.min(1, 1 - (this.spinMax || 0) / TC_SPORT[1]));
+      if (off) cap += (full * (1 + TC_AWAY[0] * Math.max(-1, Math.min(1, 1 - (this.spinMax || 0) / TC_AWAY[1]))) - cap) * Math.max(go ? 1 : 1 - aid, 1 - Math.min(1, Math.abs(input.steer) / 0.15));
+      if (go && !off) cap *= LC_GRIP; else if (aidMode === 1 && !go) cap *= 1 + TC_SPORT[0] * Math.max(-1, Math.min(1, 1 - (this.spinMax || 0) / TC_SPORT[1]));
       if (T > cap) { T += (cap - T) * tcA; this.tcCut = true; } else this.tcCut = false;
     } else this.tcCut = false;
     // Running wide: the wheel held at its stop and the foot in, the front tyres have nothing more to turn with, and every bit of
@@ -780,7 +789,7 @@ export class Vehicle {
     // `lock` of what one axle cannot use reaches the other. The rest spins the axle that ran out of grip.
     const cs4 = this.road.split && this.tc === "4H" && !rwd ? this.road.split : null;
     let Tsp = null, exA = null;
-    if (go) T = Math.min(T, LC_GRIP * (cs4 && cs4.lock < 1 ? Math.min(tot, Math.max(A[1] / (1 - cs4.front), A[0] / cs4.front * (cs4.lock > 0 ? 1 : 0))) : tot));      // a launch asks each axle for no more than it can put down
+    if (go && !off) T = Math.min(T, LC_GRIP * (cs4 && cs4.lock < 1 ? Math.min(tot, Math.max(A[1] / (1 - cs4.front), A[0] / cs4.front * (cs4.lock > 0 ? 1 : 0))) : tot));      // a launch asks each axle for no more than it can put down
     let use = Math.min(T, tot), excess = T - use;
     if (cs4) { let tf = T * cs4.front, tr = T - tf;
       if (tf > A[0]) { tr = Math.min(A[1], tr + (tf - A[0]) * cs4.lock); tf = A[0]; } else if (tr > A[1]) { tf = Math.min(A[0], tf + (tr - A[1]) * cs4.lock); tr = A[1]; }
@@ -902,7 +911,7 @@ export class Vehicle {
       // a locked axle drags its tyres round a corner
       const a = i >> 1;
       if (lock[a]) { const k = Math.max(-0.45 * limit, Math.min(0.45 * limit, -3500 * (vl - mvl[a]))); fxw += k; }
-      if (fxw > limit) fxw = limit; else if (fxw < -limit) fxw = -limit;
+      { const most = limit * (wh.bite || 1); if (fxw > most) fxw = most; else if (fxw < -most) fxw = -most; }
       // A tyre spinning under power at speed: its grip points against the way its tread is sliding over the road, part
       // along the rig and part across it. The more it spins the less it holds sideways, and once the rig is sliding the
       // same spinning tyre pushes less and holds more: a powerslide can be held on the throttle. (At a crawl a spinning
@@ -1271,7 +1280,7 @@ export class Vehicle {
     this._basis();
     // engine note: the gearbox in gearbox.js, only for the tachometer and the sound
     this.box.plain = this.aidMode === 2;
-    { let on = 0, off = 0; for (const wh of W) if (wh.contact) { if (wh.surf === ASPHALT) on++; else off++; } if (on + off) this.box.loose = off > on; this.box.road = Math.abs(fwd); this.box.soft = this.mode === "sand" || this.mode === "mud" || this.mode === "slippery"; }      // (in the air it keeps what it last stood on)
+    { let on = 0, off = 0; for (const wh of W) if (wh.contact) { if (wh.surf === ASPHALT) on++; else off++; } if (on + off) this.box.loose = off > on; this.box.split = on > 0 && off > 0; this.box.road = Math.abs(fwd); this.box.soft = this.mode === "sand" || this.mode === "mud" || this.mode === "slippery"; }      // (in the air it keeps what it last stood on)
     this.rpm = this.box.step(Math.abs(vd), boxTop, thr, input.brake || 0, spinMax, h, this.load, tcLow);
     this.gearNo = this.box.g; this.shiftN = this.box.n; this.shiftDir = this.box.dir; this.boxKind = this.box.feel;
   }
@@ -1408,6 +1417,8 @@ export const FLY_CUT = 0.95;   // the steering this far down (of 1) cuts the thr
 export const FLY_ROLL_AT = 1.7;   // how far off the ground (m) the car must be before a take-off roll begins, so a corner does not catch
 export const FLY_ALT = [1.2, Infinity, 2.2], FLY_RATE = [7, 6];   // flying: the lowest the thrusters hold the car over the ground, the highest (none: the owner wants no ceiling) and where a flight starts (m); climb and descent at full stick (m/s)
 const J_MAX = 900, SPIN_EB = 0.1, SPIN_LOSS = 20;   // most engine flywheel the wheels can feel (kg m2), a shut throttle's drag on a spinning wheel (share of first-gear torque), and the tyre's own churning loss (N m per m/s)
+const ROAD_PEDAL = [0.75, 7, 6];          // the pedal's curve at speed, and where it comes in: from this speed, fully this much faster (m/s)
+const TC_AWAY = [0.12, 0.8];               // pulling away on pavement: it asks for this much more or less than the tyres' grip as they turn slower or faster than this past the road (m/s)
 const TC_BITE_ROAD = 0.1, TC_BITE_MOST = 0.4;                 // the same on asphalt, where a tyre catches again at once
 const EDIFF = 4.5, EDIFF_YAW = 0.12, SPLIT_MU = [1.25, 1.5];      // how many times the slipping wheel's drive the gripping one gets; the swing at which it has let go of it (rad/s); how many times the grip one side must have of the other for that to start, and to work in full
 const TC_LOOSE = [2, 4];                 // m/s: where traction control fades in for rigs that spin round on their own power

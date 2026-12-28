@@ -14,7 +14,7 @@ for (const id of ["jeep-wrangler-jl", "mercedes-g-class", "ford-bronco"]) {
     const r = floor(id, surf, tc); check((r.third === null || r.third >= least) && r.downs === 0 && r.over < 1.25, `${id} floored on ${name} in ${tc}: ${r.third === null ? "never in third" : "third at " + r.third.toFixed(0) + " mph"}, ${r.downs} changes taken back, wheels to ${(r.over * 100).toFixed(0)}% of the redline`);
   }
 }
-{ const g = floor("mercedes-g-class", ASPHALT, "4H"); check(g.third > 30 && g.third < 34, `mercedes-g-class floored on pavement: third at ${g.third.toFixed(0)} mph (32 before)`); }
+{ const g = floor("mercedes-g-class", ASPHALT, "4H"); check(g.third > 54 && g.third < 62, `mercedes-g-class floored on pavement: third at ${g.third.toFixed(0)} mph (second really runs to about 60)`); }
 { const s = floor("jeep-wrangler-jl", SAND, "4L"); check(s.far > 45, `a floored Wrangler in 4L on deep sand gets ${s.far.toFixed(0)} m in ten seconds (15 before)`); }
 { const m = floor("jeep-wrangler-jl", SAND, "4H", true); check(m.g === 3, "in manual mode the gear stays the driver's"); }
 // stuck with the aids off, as he drives it: axles in the mud or a tyre polishing rock, it stays down in the box

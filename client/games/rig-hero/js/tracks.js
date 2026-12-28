@@ -150,7 +150,7 @@ export class Tracks {
     const drive = V.stalled > 0 ? 0 : input.drive, brake = Math.max(0, input.brake || 0), dAbs = Math.abs(drive), dir = drive < 0 ? -1 : 1, hand = !!input.handbrake;
     let u = (vb[0] + vb[1]) / 2, dl = vb[0] - vb[1];
     const top = V.rig.vmax * (dir < 0 ? 0.45 : 1), boxTop = V.rig.vmax * 1.05 / V.gearing, sp = Math.abs(u) + Math.abs(dl) * 0.4;
-    V.box.rev = V.box.backing = !!input.reverse; V.box.lc = false; const pl = V.box.pull(V.curve, sp, boxTop, V._pull, false), Fraw = Math.min(V.tq / r * pl[0], V.power * 0.88 * pl[1] / Math.max(Math.abs(u), 0.8));
+    V.box.rev = V.box.backing = !!input.reverse; V.box.lc = false; const pl = V.box.pull(V.curve, sp, boxTop, V._pull, false), Fraw = Math.min(V.tq / r * pl[0], V.power * 0.88 * pl[1] / Math.max(Math.abs(u), 0.8)) * (V.box.loose ? 1 : V.road.eff);
     let Fmax = Fraw * pl[2] * V.altK * (V.nitro > 0 ? 1.5 : 1) * one((top - u * dir) / 0.6); V.jetOn = V.afterburner && drive > 0.96 && V.stalled <= 0; if (V.jetOn) Fmax *= 2;
     // on another rig's winch line with your feet off (js/tie.js): out of gear while the line pulls, as in physics.js
     const led = V.strap2 && V.strap2.max !== undefined && V.strap2.tension > 300 && dAbs < 0.02;
@@ -217,7 +217,7 @@ export class Tracks {
     p[0] += v[0] * h; p[1] += v[1] * h; p[2] += v[2] * h;
     const q = V.q, hx = w[0] * h * 0.5, hy = w[1] * h * 0.5, hz = w[2] * h * 0.5, qx = q[0] + hx * q[3] + hy * q[2] - hz * q[1], qy = q[1] + hy * q[3] + hz * q[0] - hx * q[2], qz = q[2] + hz * q[3] + hx * q[1] - hy * q[0], qw = q[3] - hx * q[0] - hy * q[1] - hz * q[2], ql = 1 / Math.hypot(qx, qy, qz, qw);
     q[0] = qx * ql; q[1] = qy * ql; q[2] = qz * ql; q[3] = qw * ql; V._basis();
-    V.spinMax = spinMax; V.box.plain = false; const thr = Math.max(this.resp, S && au < 2 ? 0.3 * Math.abs(S) : 0);
+    V.spinMax = spinMax; V.box.plain = false; V.box.road = sp; V.box.loose = V.wheels[0].surf !== ASPHALT; const thr = Math.max(this.resp, S && au < 2 ? 0.3 * Math.abs(S) : 0);
     V.rpm = V.box.step(sp, boxTop, thr, brake, 0, h, V.load, false); V.gearNo = V.box.g; V.shiftN = V.box.n; V.shiftDir = V.box.dir; V.boxKind = V.box.feel;
 
     // ---- 6. the four readings everything else looks at

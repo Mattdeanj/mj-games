@@ -31,9 +31,22 @@ const SPLIT = {
   "lancia-delta-s4": { front: 0.3, lock: 0.6 },      // Ferguson centre differential, 30:70 on gravel, with a viscous coupling
   "corvette-zr1x": { front: 0.2, lock: 1, most: 0.32 }      // an electric motor on the front axle, the V8 on the rear: the motor fills in whatever the rear tyres cannot take, up to what a 186 hp motor has
 };
+// --- What each rig really puts down on pavement in high range: [share, bite]. `share` of its rated power gets it moving: a rating is
+// the engine's on a stand, the gearbox, axles, fans and tall tires keep some of it, and old gross ratings promised more than there was.
+// `bite` is grip under power, wheel straight, against the grip its tires corner with (a rear-engined car on wide soft tires has more).
+// Set so that each rig gets to 60 mph, and through the quarter mile where that is known, as the real one does in the road tests listed in
+// docs/rig-hero.md "Real gearing, real acceleration". tests/acceleration.mjs holds them to it. Low range uses neither: obstacles are graded there.
+const PULL = {
+  "willys-mb": [0.9, 1], "toyota-fj40": [0.83, 1], "chevy-k5": [0.93, 1], "defender-classic": [0.88, 1], "toyota-older": [0.77, 1], humvee: [0.71, 1],
+  "jeep-wrangler-jl": [0.94, 1.03], "ford-bronco": [0.9, 1.1], "toyota-trd-pro": [1, 1.1], "lexus-gx": [0.87, 0.95], "suzuki-jimny": [0.91, 1],
+  "mercedes-g-class": [1.08, 0.97], "defender-new": [1.02, 1.17], "rivian-r1t": [0.93, 1.1], "gmc-hummer-ev": [1, 1.06], cybertruck: [1.02, 1.42],
+  "ineos-grenadier": [0.77, 0.95], "ford-ranger-raptor": [0.88, 1.1], "ford-f150-raptor-r": [1, 1.03], "aston-db5": [0.72, 0.8], delorean: [0.74, 1],
+  "porsche-gt3-rs": [1.01, 1.3], "corvette-zr1x": [0.92, 1], "audi-quattro-s1": [1, 0.93], "lancia-delta-s4": [1, 0.94], "red-bull-rb1": [1, 1.07],
+  "grave-digger": [1, 1.08], "toyota-supra-mk4": [1, 1.15], "cherry-bomb": [1, 1.1], hitch: [0.85, 1], unimog: [0.9, 1], "m1-abrams": [0.77, 1]
+};
 export function roadOf(rig) {
   const b = BRAKE[rig.id] || BRAKE_TYPE[rig.type] || BRAKE_TYPE.suv;
-  return { brake: rig.brake || b[0], bias: rig.bias || b[1], aeroF: rig.aeroF != null ? rig.aeroF : AERO_F[rig.id] || AERO_FRONT[rig.type] || 0.42, split: SPLIT[rig.id] || null };
+  return { brake: rig.brake || b[0], bias: rig.bias || b[1], aeroF: rig.aeroF != null ? rig.aeroF : AERO_F[rig.id] || AERO_FRONT[rig.type] || 0.42, split: SPLIT[rig.id] || null, eff: (PULL[rig.id] || [1, 1])[0], bite: (PULL[rig.id] || [1, 1])[1] };
 }
 // --- Drafting. The hole a rig punches in the air trails behind it: tucked in there, another rig has less air to push
 // and less pressing on its wings. `mine`, `theirs`: vehicles. Returns 0 (clear air) to 1 (right on the bumper).
