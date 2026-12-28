@@ -4405,3 +4405,19 @@ the strap was called at 96 and got the rig out of 82. A place takes longer (28 s
 Where it fails: the convoy rig cannot get past you in 40 s on a narrow bit (t24 at 1559 m, t7 at 154 m), or the strap comes off.
 
 Checks: `tests/coach-ui.mjs` (the three lines and the strap in the real game on a phone), coach, convoy, recovery-jobs, skip, mechanics, syntax, types. Not driven by hand.
+
+## Stuck on trail control (`Coach.watch` in `js/coach.js`; hourly run 82, 2026-12-27)
+
+Trail control was surveyed over whole stretches for the first time: feet off the pedals, only steering, in 4L on 20 psi. 1.5, 3 and 5 mph, up to eight trail rigs, nine trails,
+about 24 km in all: it held its pace nearly everywhere and stood still twice (t22 at 616 m, t7 at 264 m). A made-up foot holding the same pace stood still 15 times. So the system itself is left alone.
+
+The fault was in the hints. They watched the pedal, and on trail control nobody presses it, so a rig standing there spinning was never told a thing.
+Now trail control pushing counts as the pedal down. Where the rig is out of pull the hint is "Trail Control only creeps. Switch it off (K), back up and take a run at it." (Crawl Control on the Toyotas and the Lexus).
+The hints for creeping through soft ground still go by the pedal, since creeping is what trail control is for.
+
+`CRAWL=1 node tests/coach.mjs <rig> <trail>` drives on trail control. Six drives of 900 m with no gear cards (Supra and old Toyota t24, GX t9, DeLorean t6, Wrangler and GT3 RS t22): before, 20 places where it stood
+90 s with no hint, out of none; now stuck at 43 (a place counts as soon as a hint shows), out of all 43, 18 of them by being set down past, 27 s each. `tests/coach.mjs` also drives trail control into a bank and up a plain grade.
+
+Tried and dropped: a hint to switch trail control on when stuck. On eight drives, before or after the lockers, it got nobody out who was not out anyway.
+
+Checks: coach (both ways), coach-ui, convoy, split, mechanics, models, syntax, types. Physics untouched. Not driven by hand.

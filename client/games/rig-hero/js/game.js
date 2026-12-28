@@ -10,7 +10,7 @@ import { MODES, MUD } from "./surfaces.js";
 import { TerrainView, PALETTES } from "./terrain-view.js";
 import { buildRig, loadRig } from "./rig-model.js";
 import { POD } from "./rigs.js";
-import { Coach, hairpins, beforeBend } from "./coach.js";
+import { Coach, crawlName, hairpins, beforeBend } from "./coach.js";
 import { Convoy, STRAP_REACH } from "./convoy.js";
 import { Jobs } from "./recovery-jobs.js";
 import { Race, RESET_HOLD, SPOT_HOLD } from "./race.js";
@@ -503,7 +503,7 @@ export class Game {
     v.sway = !v.sway; this.hud.say(v.sway ? "Sway bar disconnected: the front axle can flex." : "Sway bar connected.", 2.5); this._click();
   }
   // Trail control, which Toyota and Lexus call Crawl Control: low range only, three speeds.
-  crawlName() { return /^(toyota|lexus)/.test(this.rig.id) ? "Crawl Control" : "Trail Control"; }
+  crawlName() { return crawlName(this.rig); }
   toggleCrawl(on) {
     const v = this.veh; if (on === undefined) on = !v.crawl;
     if (!v.kit.crawl) { if (on) this._noKit(this.crawlName().toLowerCase()); return; }

@@ -7,12 +7,12 @@ import { ROOT, loadWorld, makeRig } from "./harness.mjs";
 const { Coach } = await import(process.env.COACH || "../js/coach.js");
 import { DEFAULT_GEAR, RIG } from "../js/rigs.js";
 import { Convoy, STRAP_REACH } from "../js/convoy.js";
-const DT = 1 / 60, V = process.env.V, GEAR = process.env.GEAR === undefined ? DEFAULT_GEAR : process.env.GEAR.split(",").filter(Boolean);      // GEAR="" drives with no gear cards, as a new player does. FROM, TO: metres, a part of the trail. MATE=<rig> drives with a convoy rig, MATE_OFF=1 never lets the hints call on it
+const DT = 1 / 60, CRAWL = process.env.CRAWL, V = process.env.V, GEAR = process.env.GEAR === undefined ? DEFAULT_GEAR : process.env.GEAR.split(",").filter(Boolean);      // GEAR="" drives with no gear cards, as a new player does. CRAWL=1 drives in 4L with trail control on and off the pedals. FROM, TO: metres, a part of the trail. MATE=<rig> drives with a convoy rig, MATE_OFF=1 never lets the hints call on it
 export function play(w, rig, from, to) {
   const v = makeRig(w, rig, GEAR, from), mate = process.env.MATE || "", o = {}, st = { places: 0, solved: 0, past: 0, over: 0, unsolved: [], hints: {}, time: 0 };
   let i = Math.round(from / w.meta.pathStep), t = 0, s = from, act = null, actT = 0, busy = 0, then = null, back = 0, half = 0, shift = 0, best = from, bestT = 0, place = null, hold = 0, windS = 0;
   const coach = new Coach(); let cool = 0;
-  const fresh = () => { v.setTC("4H"); v.rearLock = v.frontLock = v.sway = false; v.pressure = 0; v.mode = "auto"; v.winch = null; shift = 0; half = 0; };
+  const fresh = () => { v.setTC("4H"); v.rearLock = v.frontLock = v.sway = false; v.pressure = 0; v.mode = "auto"; v.winch = null; shift = 0; half = 0; if (CRAWL) { v.setTC("4L"); v.crawl = true; v.crawlSpeed = 1; } };
   const put = q => { home(); w.pathAt(q, o); v.place(o.x, o.z, Math.atan2(o.hx, -o.hz)); v.winch = null; w.boards.length = 0; i = Math.round(q / w.meta.pathStep); back = half = busy = 0; act = null; then = null; coach.stuckT = coach.slowT = 0; s = q; if (c) c.placeBehind(); v.step(DT, { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: false }); };
   // the convoy rig follows, and is sent ahead and strapped on when the hints say so
   const g = { world: w, veh: v, gear: new Set(), s: from, bends: [], done: false, busy: 0 }, c = mate ? new Convoy(g, RIG[mate], null) : null; let waitM = 0;
@@ -29,7 +29,7 @@ export function play(w, rig, from, to) {
     else if (id.startsWith("mode-")) v.mode = id.slice(5);
     else if (id === "rear") v.rearLock = true; else if (id === "front") v.frontLock = true; else if (id === "sway") v.sway = true;
     else if (id === "half") { back = 2.5; half = 12; }
-    else if (id === "run") back = 3;
+    else if (id === "run") { back = 3; v.crawl = false; }
     else if (id === "line") { back = 3; shift = shift > 0 ? -0.8 : 0.8; }
     else if (id === "mate") { c.mode = "lead"; waitM = 40; }
     else if (id === "strap") hook();
@@ -41,7 +41,7 @@ export function play(w, rig, from, to) {
     t += DT; i = w.nearestOnPath(v.p[0], v.p[2], i, 60); w.pathAt(w.ns, o); s = w.ns + (v.p[0] - o.x) * o.hx + (v.p[2] - o.z) * o.hz;
     if (s > best + 0.5) { best = s; bestT = t; }
     if (place && s > place.s + 8) done(true);
-    if (!place && place === null && s > (st.last ?? -99) + 40 && (v.rearLock || v.pressure || v.tc !== "4H" || v.mode !== "auto" || v.sway)) { fresh(); }
+    if (!place && place === null && s > (st.last ?? -99) + 40 && (v.rearLock || v.pressure || CRAWL && !v.crawl || v.tc !== (CRAWL ? "4L" : "4H") || v.mode !== "auto" || v.sway)) { fresh(); }
     if (v.winch && (s > windS + 14 || Math.hypot(v.winch.ax - v.p[0], v.winch.az - v.p[2]) < 6)) v.winch = null;
     if (w.boards.length && !w.boards.some(b => Math.hypot(b.x - v.p[0], b.z - v.p[2]) < 6)) w.boards.length = 0;
     // on its side, or a minute and a half without getting past: this is where a player gives up and taps Back to trail
@@ -53,6 +53,7 @@ export function play(w, rig, from, to) {
     let e = Math.atan2(o.x - o.hz * shift - v.p[0], -(o.z + o.hx * shift - v.p[2])) - v.heading(); e = Math.atan2(Math.sin(e), Math.cos(e));
     const target = Math.abs(e) > 0.35 ? 2 : 4.5; let drive = v.fwdSpeed < target ? 1 : 0, brake = v.fwdSpeed > target + 1 ? 0.5 : 0, steer = Math.max(-1, Math.min(1, e * 2.2));
     if (back > 0) { back -= DT; drive = -0.5; brake = 0; steer = -steer * 0.5; } else if (half > 0) { half -= DT; drive = Math.min(drive, 0.5); }
+    if (v.crawl && back <= 0) drive = brake = 0;      // feet off the pedals
     v.step(DT, { drive, brake, steer, reverse: drive < 0, handbrake: false });
     coach.watch(DT, v, drive, false, s); cool -= DT;
     if (act) { actT -= DT; if (actT <= 0) { const id = act; act = null; if (place) place.did.push(id); does(id); } }
@@ -90,6 +91,13 @@ async function labours() {
     if ((said[0] === "4L") !== want || said.length > 1 || v.fwdSpeed < 2) bad++;
   }
   if (bad) { console.log("FAIL a rig out of pull should be told to use low range, first and only that, and one with pull to spare nothing"); process.exit(1); }
+  // trail control on and feet off the pedals, up a 20% grade to a bank it cannot climb: still stuck, still told what to do. Without the bank, nothing is said
+  for (const bank of [true, false]) {
+    const y = z => 3200 - z * 0.2 + (bank ? Math.max(0, Math.min(3, (-6 - z) * 3)) : 0), slope = Object.assign(Object.create(hill), { ground: (x, z) => y(z), height: (x, z) => y(z), normal: (x, z, o) => { const g = (y(z - 0.1) - y(z + 0.1)) / 0.2, l = Math.hypot(1, g); o[0] = 0; o[1] = 1 / l; o[2] = g / l; return o; } });
+    const v = makeRig(slope, "jeep-wrangler-jl", [], 0), coach = new Coach(), said = []; v.place(0, 0, 0); v.setTC("4L"); v.crawl = true; v.crawlSpeed = 1; let cool = 0;
+    for (let t = 0; t < 30; t += DT) { v.step(DT, { drive: 0, brake: 0, steer: 0, reverse: false, handbrake: false }); coach.watch(DT, v, 0, false, -v.p[2]); cool -= DT; const a = cool <= 0 && (coach.stuck > 1.2 || coach.creeping) && coach.next(v, { drive: 0, has: () => false, boards: 0, past: "" }); if (a) { said.push(a.do); cool = 4; } }
+    console.log(`trail control ${bank ? "into a bank" : "up a 20% grade"}: told ${said.join(", ") || "nothing"}`); if (said.length > 0 !== bank) { console.log("FAIL a rig stuck on trail control should be told what to do, and one that climbs should not"); process.exit(1); }
+  }
 }
 if (process.argv[1] === new URL(import.meta.url).pathname) {
   await creeps(); await labours();
