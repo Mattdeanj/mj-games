@@ -1,0 +1,47 @@
+// The walker on screen (js/legs.js is what walks it, js/cannon.js its weapons). buildRig hands any rig with `tracks.legs` to buildWalker.
+// The model file (tools/rig-hero/rigs/ibex-walker.mjs) holds the hips, the cab with a weapon on each shoulder, and one right leg in three pieces. Here the
+// legs are bent so that each hoof is exactly where the physics put it, knees to the front, and the cab turns to what is aimed at.
+import * as THREE from "../vendor/three.module.min.js";
+import { arm } from "./cannon.js";
+
+export function buildWalker(rig, veh, scene) {
+  const T = rig.tracks, cg = veh.cgH, legs = veh.tracks, root = new THREE.Group(), body = new THREE.Group(), get = name => scene.getObjectByName(name), mats = new Map(); root.add(body); if (rig.cannon) arm(veh);
+  scene.traverse(o => { if (!o.isMesh) return; o.castShadow = true; o.receiveShadow = !o.material.transparent; mats.set(o.material.name, o.material); });
+  const hips = get("Body"), cab = get("Cab"), gunL = get("GunL"), gunR = get("GunR"), rest = [gunL.position.z, gunR.position.z], tail = mats.get("Tail"), glow = [mats.get("BeamG"), mats.get("BeamR")]; hips.position.y -= cg; cab.position.y -= cg; body.add(hips, cab);
+  // a right leg and, turned inside out, a left one
+  const part = name => { const src = get(name); if (src.parent) src.parent.remove(src); src.position.set(0, 0, 0); return [1, 0].map(right => { const g = new THREE.Group(), q = right ? src : src.clone(); if (!right) q.scale.x = -1; g.add(q); root.add(g); return g; }).reverse(); };
+  const thigh = part("Thigh"), shin = part("Shin"), hoof = part("Hoof");
+  // four empty groups where a wheeled rig has its wheels: the garage and the lamps look for them
+  const wheels = [0, 1, 2, 3].map(() => { const g = new THREE.Group(), spin = new THREE.Group(); g.add(spin); root.add(g); return { g, spin, fixed: [], rollSign: 1 }; });
+  const V = () => new THREE.Vector3(), hip = V(), ank = V(), knee = V(), d = V(), fwd = V(), side = V(), up = V(), X = V(), Y = V(), Z = V(), mm = new THREE.Matrix4(), q = new THREE.Quaternion(), tilt = [V().set(0, 1, 0), V().set(0, 1, 0)];
+  // a piece from joint a to joint b: its own -Y runs down it, its -Z looks toward `front`
+  const lay = (g, a, b, front) => { Y.subVectors(a, b).normalize(); Z.copy(front).multiplyScalar(-1).addScaledVector(Y, front.dot(Y)).normalize(); X.crossVectors(Y, Z); g.position.copy(a); g.quaternion.setFromRotationMatrix(mm.makeBasis(X, Y, Z)); };
+  let lift = 0, placed = false, previous = veh.time, bob = 0;
+  function sync(input) {
+    if (tail) tail.emissiveIntensity = input?.brake > 0.05 || input?.handbrake ? 4 : 0.62;
+    const dt = Math.max(0, veh.time - previous), m = veh.m, p = veh.p, world = veh.world; previous = veh.time;
+    // where the road or pavement is drawn above the ground it walks on, it is stood on what is drawn (as in rig-model.js)
+    let want = 0; if (world && world.shown) { for (const w of veh.wheels) want += world.shown(w.cx, w.cz, w.surf) / 4; } lift = placed ? lift + (want - lift) * (1 - Math.exp(-8 * dt)) : want; placed = true;
+    mm.set(m[0], m[3], m[6], 0, m[1], m[4], m[7], 0, m[2], m[5], m[8], 0, 0, 0, 0, 1); body.quaternion.setFromRotationMatrix(mm); fwd.set(-m[6], -m[7], -m[8]); side.set(m[0], m[1], m[2]); up.set(m[3], m[4], m[5]);
+    // the hull dips and sways a little over the hoof that carries it: weight you can see, none of it in the physics
+    if (!world) legs.stand();      // (the garage floor)
+    const A = legs.feet, go = Math.min(1, Math.abs(veh.fwdSpeed) / 2 + Math.abs(veh.w[1]) * 0.5), sw = A[0].on ? A[1].on ? 0 : Math.sin(A[1].sw * Math.PI) : -Math.sin(A[0].sw * Math.PI); bob += (sw * go - bob) * (1 - Math.exp(-14 * dt));
+    body.position.set(p[0], p[1] + lift, p[2]).addScaledVector(side, -0.07 * bob).addScaledVector(up, 0.035 * Math.abs(bob) - 0.02 * go); q.setFromAxisAngle(Z.set(0, 0, 1), 0.035 * bob); hips.quaternion.copy(q); cab.position.x = 0;
+    for (let i = 0; i < 4; i++) { const w = veh.wheels[i], g = wheels[i].g; g.position.set(w.cx, w.cy + lift, w.cz); g.quaternion.copy(body.quaternion); }
+    for (let s = 0; s < 2; s++) {
+      const f = A[s], sg = s ? 1 : -1; hip.copy(body.position).addScaledVector(up, T.hip - cg).addScaledVector(side, sg * T.hipX);
+      // the hoof: flat on the ground it stands on, toes down as it lifts off and up as it comes in
+      const k = f.on ? 1 : f.sw, ease = tilt[s]; if (f.on) X.set(f.nx, f.ny, f.nz); else if (k > 0.5 && world) { world.normal(f.x, f.z, nn, 0.3); X.set(nn[0], nn[1], nn[2]); } else X.set(0, 1, 0); ease.lerp(X, 1 - Math.exp(-18 * dt)).normalize(); const point = f.on ? 0 : (k < 0.45 ? -0.75 * Math.sin(k / 0.45 * Math.PI) : 0.35 * Math.sin((k - 0.45) / 0.55 * Math.PI)) * Math.min(1, 0.3 + go) * Math.sign(veh.fwdSpeed || 1);
+      Y.copy(ease); Z.copy(fwd).multiplyScalar(-1); Z.addScaledVector(Y, -Z.dot(Y)).normalize(); X.crossVectors(Y, Z); q.setFromRotationMatrix(mm.makeBasis(X, Y, Z)); hoof[s].quaternion.copy(q).multiply(ROT.setFromAxisAngle(XX, point));
+      ank.set(f.x, f.y + lift, f.z).addScaledVector(ease, T.ankle + Math.abs(point) * 0.12); d.subVectors(ank, hip); let L = d.length(); const most = T.thigh + T.shin - 0.015; if (L > most) { d.multiplyScalar(most / L); ank.copy(hip).add(d); L = most; } else if (L < 0.45) { d.set(0, -0.45, 0); ank.copy(hip).add(d); L = 0.45; }
+      hoof[s].position.copy(ank);
+      // where the knee is: ahead of the line from hip to ankle
+      const a = (T.thigh * T.thigh - T.shin * T.shin + L * L) / (2 * L), h = Math.sqrt(Math.max(0, T.thigh * T.thigh - a * a)); d.divideScalar(L); knee.copy(fwd).addScaledVector(side, sg * 0.12).addScaledVector(d, -(fwd.dot(d) + sg * 0.12 * side.dot(d))).normalize(); X.copy(knee); knee.multiplyScalar(h).add(hip).addScaledVector(d, a); FR.copy(X);
+      lay(thigh[s], hip, knee, FR); lay(shin[s], knee, ank, FR);
+    }
+    const G = veh.gun; if (G) { cab.rotation.y = -G.yaw; gunL.rotation.x = gunR.rotation.x = G.el; gunR.position.z = rest[1] + (G.kick || 0); gunL.position.z = rest[0] + (G.tap || 0); if (glow[1]) glow[1].emissiveIntensity = G.load > 0 ? 0.25 + 1.2 * Math.max(0, 1 - G.load / (G.full || 4.5)) : 2.4; }
+  }
+  function dispose() { const all = new Set(); root.traverse(o => { if (o.material) all.add(o.material); }); all.forEach(m => m.dispose()); scene.userData.probe?.dispose(); }
+  return { root, body, wheels, sync, paint: mats.get("Paint"), dispose, turret: cab, gun: gunR, barrel: gunR, view: undefined };
+}
+const nn = [0, 1, 0], ROT = new THREE.Quaternion(), XX = new THREE.Vector3(1, 0, 0), FR = new THREE.Vector3();

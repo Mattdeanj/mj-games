@@ -33,6 +33,7 @@ import { PRESSURES } from "./rigs.js";
 import { kitOf, rearDrive, ownDrive } from "./stock.js";
 import { gearingOf, redlineSpeed, setupOf } from "./tuning.js";
 import { Tracks } from "./tracks.js";
+import { Legs } from "./legs.js";
 import { roadOf, shareOf, DRAFT_DRAG, DRAFT_AERO } from "./road.js";
 
 const G = 9.81;
@@ -231,7 +232,7 @@ export class Vehicle {
     this.pitch = 0; this.roll = 0; this.upY = 1; this.engineWater = 0; this.stalled = 0; this.zip = 0;
     this.load = 0; this.spinMax = 0; this.time = 0; this.bodyAt = -1; this.airborne = 0; this.landT = 0; this.wade = 0;
     this._basis();
-    if (rig.tracks) this.tracks = new Tracks(this, rubbed);      // a tank: its own driving model, js/tracks.js
+    if (rig.tracks) this.tracks = rig.tracks.legs ? new Legs(this, rubbed) : new Tracks(this, rubbed);      // a tank or a walker: a driving model of its own, js/tracks.js and js/legs.js
   }
 
   get air() { return PRESSURES[this.pressure].air; }
