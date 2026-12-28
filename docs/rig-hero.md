@@ -2448,46 +2448,6 @@ engine and gearbox state (`veh.box.x`, revs as a share of redline): `EB_MIN + EB
 rolling resistance). Dropping a gear in the manual mode now slows the rig, and the revs heard are the revs doing it.
 Low range is unchanged.
 
-## Stock capability (owner's ask, 2026-12-24)
-
-By default every rig has the full off-road kit. The Garage has one switch at the head of the Gear section, **Stock
-capability** (`save.stock`). On, the build carries the gear id `stock` (it takes no slot, and rides with `tire-N`,
-`lift-N` and the rest through `App.build`, Change rig and the online room), and the rig keeps only the drivetrain
-controls the real one left the factory with.
-
-- The table is `js/stock.js` (`STOCK`, one entry per rig id): the transfer-case positions it has, front and rear
-  lockers, sway bar disconnect, turn assist, trail or crawl control, terrain modes, traction control, factory
-  limited-slip differentials, and a motor per wheel. Each entry carries `has` (the Garage's line), `src` (the page it
-  was read from, fetched 2026-12-24) and `unsure` (what could not be confirmed and is from memory or a judgement).
-  A rig with no entry keeps the full kit, so a new rig never breaks. The Ranger Raptor and F-150 Raptor R are in the
-  table ahead of their models.
-- `Vehicle.kit` (`kitOf(rig, gear)`) is what the build can switch. `setTC` and `canLock` refuse what is missing, and
-  the top of `step` clears anything the rig lacks, whoever set it (a key, the convoy driver, a friend's rig).
-  A rear-wheel-drive car sits in `2H`, an all-wheel-drive one with no low range in `4H`; the speed readout says RWD or
-  AWD. With no traction control an open axle pulls only as hard as its lighter tyre (`tbr = 1`); a motor per wheel
-  shares torque as if locked.
-- The dashboard (`js/dash.js`) does not build a control the rig lacks: the lever loses its 2H leg on a full-time rig
-  and goes altogether with one range, hero keys and the crawl dial drop out, the terrain row goes, and the plate
-  closes up round what is left (`.dash.stock` in the stylesheet). Keyboard keys for a missing control say so.
-- The Crawl Index of a stock build drops for each missing control (`stockCost` in `js/stats.js`; the weights are a
-  judgement), low range no longer counts in pulling force where there is none, and articulation is measured with the
-  sway bar connected where it cannot be freed.
-- Roll bars that free themselves (owner, 2026-12-24: "let's have it free by itself ... leave the button there and just
-  says auto ... it'll light up when it's doing it"): `sway: "auto"` on the G 63, Defender OCTA and Rivian. The key
-  reads AUTO, cannot be pressed, and its lamp is lit while the bars are free: off the pavement below 20 mph, held to
-  25 mph (`SWAY_FREE_MS`, `SWAY_BACK_MS` in `js/physics.js`; the speeds are a judgement). The GX 550 keeps a key the
-  driver switches, as the owner asked.
-- The same for a differential that locks itself (owner: "if it locks by itself, let's give it the auto treatment"):
-  `rl: "auto"` on the Defender OCTA. It locks when a rear tyre spins or hangs in the air below 25 mph and stays
-  locked two seconds after (the rule is a judgement).
-- The Air Lockers card is a fitted mod (owner: "if you add air lockers, then you should get lockers on something that
-  doesn't normally have lockers"): on a stock rig it adds a rear locker, a front one where the front axle is driven,
-  and turns a self-locking one into a key.
-- Trail control in high range (owner: "let's have trail control work in high range ... the Cybertruck has instant
-  torque"): `crawl: "high"` on a rig with no low range, today the Cybertruck (its Trail Assist). `Vehicle.crawlOK()`.
-- The owner confirmed keeping optional factory lockers (Land Cruiser 80, Grenadier). Not modelled: four-wheel
-  steering (Hummer EV, Cybertruck).
-- Check: `node client/games/rig-hero/tests/stock.mjs` ("Stock capability check passed.").
 ## Combined build check, 12-24 (curves, gears, steering, tyres together)
 
 Quarter mile on the drag strip with the torque curves and gearbox driving the rig (`/tmp` script, flat out from the
@@ -2634,11 +2594,20 @@ the embedded texture, wheel parts, underside, and the 120,000 triangle and 1,200
 
 ## Stock capability (owner's ask, 2026-12-24)
 
-By default every rig has the full off-road kit. The Garage has one switch at the head of the Gear section, **Stock
-capability** (`save.stock`). On, the build carries the gear id `stock` (it takes no slot, and rides with `tire-N`,
-`lift-N` and the rest through `App.build`, Change rig and the online room), and the rig keeps only the drivetrain
-controls the real one left the factory with.
+Every rig drives with **Stock capability** unless the player picks **Full off-road kit** (owner, 2026-12-28: "I'd like
+stock capability to be the default"; the other choice's name is his, "Say full off-road kit"). The pick is two keys at the
+head of the Garage's Gear section; both names are constants in `js/stock.js` (`STOCK_NAME`, `KIT_NAME`). On stock the build
+carries the gear id `stock` (it takes no slot, and rides with `tire-N`, `lift-N` and the rest through `App.build`, Change
+rig and the online room), and the rig keeps only the drivetrain controls the real one left the factory with. A gear list
+without that id is still the full kit (tests, a `?gear=` link, a friend on an older version).
 
+- `save.stock` is only in a save once the player has pressed one of the keys: missing means stock, `false` the full kit.
+  Always ask `isStock(build)`, never `save.stock`. A player who had switched stock on and off again before 2026-12-28 has
+  `false` and keeps the full kit.
+- Rivals, derby rivals and the convoy rig start on stock too, each with its own pick in its Garage setup. Their old
+  `false` was written whenever a setup was opened, so it is dropped once (`save.kitMine`).
+- Kid controls, race rivals and the convoy driver read `Vehicle.kit` and use what the rig has. When a stock rig without
+  lockers is stuck, the hints end by naming the Air Lockers card (`fit` in `js/coach.js`).
 - The table is `js/stock.js` (`STOCK`, one entry per rig id): the transfer-case positions it has, front and rear
   lockers, sway bar disconnect, turn assist, trail or crawl control, terrain modes, traction control, factory
   limited-slip differentials, and a motor per wheel. Each entry carries `has` (the Garage's line), `src` (the page it
@@ -4343,7 +4312,7 @@ recovery-jobs, skip, race on k7 and k5, arena, gears, syntax, types.
 ## One side on something slippery (`ownDrive` in `js/stock.js`, `share` in `Vehicle.step`; hourly run 59, 2026-12-26)
 
 An open axle pulls only as hard as its slipping wheel allows. The 911, Supra, F1 car, Corvette and Delta S4 left the factory with limited-slip
-differentials, and the Roadster with a motor for each wheel, but the game fitted those only with Stock capability on: with the full kit, the default, they had
+differentials, and the Roadster with a motor for each wheel, but the game fitted those only with Stock capability on: with the full kit, then the default, they had
 less than the real car. And no road car braked a spinning wheel hard enough to send the drive across, as traction control does.
 
 Both now work, with any kit, where one side has at least 1.25 times the grip of the other (in full from 1.5: `SPLIT_MU`). A differential gives the gripping

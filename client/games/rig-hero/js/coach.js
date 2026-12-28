@@ -81,6 +81,7 @@ export function advise(v, c) {
   if (v.pressure < 2 && !v.tracks) return say("air", "Air the tyres down% for more grip.", "T");
   if (c.has("winch") && !v.winch && c.stuckT > 3) return say("winch", "Out of grip. Run the winch%.", "X");
   if (sunk && c.tried("line") > c.tried("boards") && c.has("traction-boards") && !c.boards) return say("boards", "Dug in. Ease off and lay the traction boards%.", "V");
+  if (kit.stock && !kit.rl && !v.tracks && (lifted || spinning) && c.stuckT > 5 && c.tried("line") > 0 && c.tried("fit") < 1) return say("fit", "This rig has no lockers from the factory. The Air Lockers card in the Garage adds them.");
   if (c.stuckT > 5) return say("line", "Try another line: back up and take it a little to one side.");
   return null;
 }
