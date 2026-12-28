@@ -1,3 +1,4 @@
+import { sign } from "./signs.js";
 // Racing: the game mode where the other rigs are trying to beat you to the finish (the rules are in race-core.js, the
 // computer's driving in race-driver.js). Everyone lines up at the trailhead, three lights and a green send them off, the
 // stats box and the progress bar show who is where, and the first over the finish line wins.
@@ -186,19 +187,11 @@ export class Race {
   }
   // the finish gate: two posts and a chequered banner over the trail
   _gate() {
-    const g = this.g, w = this.w, o = this._o; if (this.gate) { g.scene.remove(this.gate); this.gate.traverse(q => { if (q.geometry) q.geometry.dispose(); }); }
-    const grp = this.gate = new THREE.Group(), s = Math.min(w.length - 2, this.fin); w.pathAt(s, o);
+    this.removeGate?.();
+    const w = this.w, o = this._o, s = Math.min(w.length - 2, this.fin); w.pathAt(s, o);
     const half = (w.meta.paved && w.halfAt ? w.halfAt(Math.min(w.px.length - 1, Math.round(s / w.meta.pathStep))) : 3) + 1.2, H = 5.2;
-    if (!this._gateMat) {
-      const c = document.createElement("canvas"); c.width = 512; c.height = 64; const x = c.getContext("2d");
-      for (let i = 0; i < 32; i++) for (let j = 0; j < 4; j++) { x.fillStyle = (i + j) % 2 ? "#14110d" : "#f2efe6"; x.fillRect(i * 16, j * 16, 16, 16); }
-      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-      this._gateMat = [new THREE.MeshStandardMaterial({ map: t, side: THREE.DoubleSide, roughness: 0.8 }), new THREE.MeshStandardMaterial({ color: 0xe0a33a, roughness: 0.55, metalness: 0.3 })];
-    }
     const px = [o.x + o.hz * half, o.x - o.hz * half], pz = [o.z - o.hx * half, o.z + o.hx * half], y = Math.max(w.height(px[0], pz[0]), w.height(px[1], pz[1]), w.height(o.x, o.z));
-    for (let k = 0; k < 2; k++) { const y0 = w.height(px[k], pz[k]), p = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, y + H - y0, 10), this._gateMat[1]); p.position.set(px[k], (y + H + y0) / 2, pz[k]); p.castShadow = true; grp.add(p); }
-    const ban = new THREE.Mesh(new THREE.PlaneGeometry(half * 2, 0.9), this._gateMat[0]); ban.position.set(o.x, y + H - 0.5, o.z); ban.rotation.y = Math.atan2(o.hx, o.hz); ban.castShadow = true; grp.add(ban);
-    g.scene.add(grp);
+    this.removeGate = sign(w, "banner", o.x, y + H - .5, o.z, Math.atan2(o.hx, o.hz), half * 2, .9, "", { check: true });
   }
   // Once a drawn frame: the rivals' models, their names over them, the dirt on them.
   sync(dt) {
@@ -216,7 +209,7 @@ export class Race {
   dispose() {
     const g = this.g;
     for (const r of this.cars) { g.scene.remove(r.tag); r.tag.material.map.dispose(); r.tag.material.dispose(); r.model.dispose && r.model.dispose(); }
-    if (this.gate) g.scene.remove(this.gate); if (this._gateMat) for (const m of this._gateMat) { if (m.map) m.map.dispose(); m.dispose(); }
+    this.removeGate?.();
     this.cars = [];
   }
 }
