@@ -153,8 +153,9 @@ A switch in Settings, off by default. Off, `g.kid` is null and nothing of it run
   cars. Held, it plans with more of the grip (`QUICK`) than the cruise does (`LEVEL`). Above 20 mph a full turn asks for less
   lock. Near an edge with Go held it eases off, it does not drop to a walk. With no trail it looks as far ahead as it needs to
   stop (`_clear`, 240 m at most) and slows for crests and dips. A brake (keyboard) stops the rig and never backs it up.
-- **Straights.** Rounded path points make a dead straight road read as a bend good for 80 mph. `RaceDriver` with `far: true`
-  (Kid controls only) reads a gentle bend over 40 m, not 8, and looks 520 m ahead. The race rivals still have the old reading.
+- **Straights.** Rounded path points make a dead straight road read as a bend good for 80 mph. `RaceDriver` reads a gentle bend
+  over 40 m, not 8, and looks 520 m ahead. The race rivals have this too (owner, 2026-12-28: "they shouldn't ease off at 80"): a GT3
+  RS on Hard tops 169 mph at Le Mans, not 103, and does 4.8 km in 2:07, not 2:28. Trail races take the same time as before.
 - **Steering.** The ground, pace and rig setup (low range, lockers, sway bar, tyre pressure) are read by the race rivals'
   `RaceDriver`. The child has the wheel inside the room there is either side of the line (`_room`: drops, banks, trees,
   walls, and ground that leans outward more than `LEAN` end it, 3 m at most). Near the edge the help takes over; hands off, it
