@@ -20,6 +20,7 @@ const TC = ["2H", "4H", "4L"];
 // Once this rig has hit another: 31 which driver's, 32-34 all it has pushed that one so far (kN s along x and z, and turn, rad/s), 35 a number for that count (a new one starts from nothing). See RemoteRig.step.
 // A rig with a gun (js/cannon.js) adds 25 where its turret points, 26 how high the gun is, 27 how many rounds it has fired, 28-30 where the last one went.
 // The Tumbler, the Batpod and the DB5 (js/gadgets.js) use the same six for their blasts: 25 how big the last was, 26 nothing, 27 how many, 28-30 where
+// Both then add 36 which guns are firing (the bits in STREAM, js/cannon.js), and where a car's weapons point: 37 to the side, 38 up.
 const num = id => +String(id).replace(/\D/g, "") || 0;      // a driver's id as a number
 const YIELD = 0.3, BACK = 0.5, GIVE = 3, MOST = 20;      // s a push of ours lasts on a friend's rig before their own reports show it, s it takes to ease back onto them, m it may be moved; m/s the most one report may push us
 export const trailNo = id => id ? id.charCodeAt(0) * 1000 + (+id.slice(1) || 0) : 0;
@@ -28,7 +29,8 @@ export function pack(veh, s, inp, t, ms = 0) {
   const W = veh.wheels, p = veh.p, q = veh.q, v = veh.v;
   const flags = Math.max(0, TC.indexOf(veh.tc)) | (veh.rearLock ? 4 : 0) | (veh.frontLock ? 8 : 0) | (veh.sway ? 16 : 0) | (inp && (inp.brake > 0.05 || inp.handbrake) ? 32 : 0) | (inp && inp.reverse ? 64 : 0);
   let slip = 0; for (let i = 0; i < 4; i++) slip = slip * 10 + Math.min(9, Math.round((W[i].slip || 0) * 9));
-  const G = veh.gun, h = G && G.hit, R = veh.rammed, gun = G ? [r3(G.yaw), r3(G.el), G.n, ...(h ? h.map(r3) : [0, 0, 0])] : veh.blasts ? [veh.blasts.size, 0, veh.blasts.n, ...veh.blasts.p.map(r3)] : R ? [0, 0, 0, 0, 0, 0] : []; if (R) gun.push(R.id, r3(R.x), r3(R.z), r3(R.turn), R.key);
+  const G = veh.gun, h = G && G.hit, R = veh.rammed, S = veh.sight, armed = G || veh.blasts, gun = G ? [r3(G.yaw), r3(G.el), G.n, ...(h ? h.map(r3) : [0, 0, 0])] : veh.blasts ? [veh.blasts.size, 0, veh.blasts.n, ...veh.blasts.p.map(r3)] : R ? [0, 0, 0, 0, 0, 0] : [];
+  if (R) gun.push(R.id, r3(R.x), r3(R.z), r3(R.turn), R.key); else if (armed) gun.push(0, 0, 0, 0, 0); if (armed) gun.push(veh.firing || 0, S ? r3(S.yaw) : 0, S ? r3(S.el) : 0);
   return [r3(t), r3(p[0]), r3(p[1]), r3(p[2]), r4(q[0]), r4(q[1]), r4(q[2]), r4(q[3]), r3(v[0]), r3(v[1]), r3(v[2]), r3(veh.steer),
     r3(W[0].c), r3(W[1].c), r3(W[2].c), r3(W[3].c), r3(W[0].roll % 6283.185), r3(W[1].roll % 6283.185), r3(W[2].roll % 6283.185), r3(W[3].roll % 6283.185), flags, Math.round(s * 10) / 10, slip, trailNo(veh.world.meta.place || veh.world.meta.id), ms || 0, ...gun];
 }
@@ -132,6 +134,7 @@ export class RemoteRig {
     }
     v.wade = wet ? 0.3 : 0; if (v.tracks) v.tracks.follow(W);
     if (v.gun && A.length > 30 && B.length > 30) { let d = B[25] - A[25]; if (d > Math.PI) d -= 2 * Math.PI; else if (d < -Math.PI) d += 2 * Math.PI; v.gun.yaw = A[25] + d * f; v.gun.el = L(26); }
+    this.firing = B[36] || 0; if (!v.gun && A.length > 38 && B.length > 38) { const S = v.sight || (v.sight = { yaw: 0, el: 0, far: 90, aim: null, off: false }); S.yaw = L(37); S.el = L(38); }
   }
   ahead() { return this.s > this.g.s; }
   place() { /* its own driver places it */ }

@@ -137,6 +137,7 @@ export class Harm {
   // ---------------------------------------------------------------- weapons (js/gadgets.js and js/cannon.js ask, as they ask a derby)
   // A round leaves a muzzle at `a` going along `d`: true if it met a rig.
   round(kind, by, a, d) {
+    const who = this.of(by); if (who && who.far) return false;      // (a friend's own game says what their rounds do)
     const h = ray(this.cars.filter(c => !c.far || c.r.seen), by, a, d); if (!h) return false; this.strike({ kind, by, veh: h.car.veh, at: h.at, dir: d }); if (Math.random() < 0.5) this.scrap.sparks(a[0] + d[0] * h.t, a[1] + d[1] * h.t, a[2] + d[2] * h.t, kind === "cannon" ? 5 : 2); return true;
   }
   slash(by, veh, s, dt) { for (const w of by.wheels) if (w.lx * s > 0) { const at = local(veh, w.cx + by.m[0] * s * 0.35, w.cy, w.cz + by.m[2] * s * 0.35, [0, 0, 0]); if (Math.abs(at[0]) < veh.halfTrack + 0.6 && Math.abs(at[2]) < veh.L / 2 + 0.2) this.strike({ kind: "slash", by, veh, power: dt, at, dir: [by.m[0] * s, 0, by.m[2] * s] }); } }
@@ -147,6 +148,8 @@ export class Harm {
     if (c.far) { if (this.link && s.by === this.g.veh && s.kind !== "shell") this.link.strike({ k: this.link.seat }, { k: this.link.no(c.id) }, s); return 0; }      // (their own switch says whether it counts)
     if (!this.live) return 0; const n = c.dmg.taken, d = strike([{ veh: s.veh, dmg: c.dmg }], Object.assign({}, s, { by: null }), c.veh.time); if (c.dmg.taken > n) this.felt(c, d); return d;
   }
+  // Were your weapons knocked out while a key was held, or are you out of the car?
+  get unarmed() { return !!(this.fix || this.me && this.live && this.me.dmg.armsOut); }
   // May this gadget be used? (Its keys stay; a dead engine lifts nothing, and guns beaten in do not fire.)
   may(id) {
     const D = this.me && this.me.dmg; if (!D || !this.live || D.taken <= 0) return true; const say = t => { this.say(t, 2.5); return false; };
