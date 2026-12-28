@@ -4285,3 +4285,24 @@ The price: held at 60% of the wheel a tall rig on slicks corners about 5 to 12% 
 Limits from 0.55 to 0.78 were tried: 9 to 12 events, so it is not finely balanced. Check: `node tests/track.mjs sticky`. Not driven by hand.
 
 Looked at in the same survey and sound: big engines in sports cars on paved roads, the same in the rain, and 40s with a lift and a tent on five trail rigs.
+
+## Driving a trail back the other way (`metT`, `MEET`, `placeBehind` in `js/convoy.js`, `backM` in `js/game.js`; hourly run 80, 2026-12-27)
+
+Nobody had tried turning round. Two things went wrong:
+
+- **The convoy rig was in the way.** It backs up for you along its own tracks (`_makeWay`), about 70 m, and then it had nowhere to go. Two convoy rigs on
+  twelve maps, four places each, two minutes of driving back (96 drives): you were held up 27 s a drive, and in 8 of them over 40 s, most of those for good.
+  And when it was set back "behind you" it went by the trail's direction, which put it in front of you again.
+- **Back to trail turned you round** to face the trail's end, and the lift past a spot (third press) put you back on the side you had come from.
+
+Now, nose to nose with you on the gas or closing on it, the rig still backs up, but after 3 s standing or 9 s backing (`MEET`) it is set down behind you: "is behind you now."
+Behind you is the way you came from, whichever way that is. Held up 6 s a drive, 10 s at most, on the same 96 drives. Backing up for another go at a ledge is as before:
+you face away from it then. On a strap, sent ahead, or in recovery jobs nothing changes.
+
+The game counts metres driven back down the trail (`backM`, up to 40; driving forward counts down). Past 24 m, Back to trail sets the rig down facing that way, 6 m
+further up, and the lift past a spot goes 10 m down the trail. Not in a race. Retry, Skip, Go to and the last checkpoint face forward as always.
+
+Checks: `tests/convoy.mjs` (turns round on t34, t10 and t17), `tests/coach-ui.mjs` (Back to trail both ways in the real game). Not driven by hand.
+
+Same run, looked at and sound: rain (six trail rigs, 18 drives each: none off the road at an ordinary pace; 9 off or rolled only at a pace that is on the edge in the dry),
+and 19 kinds of Garage build on dirt (suspension setups, tires, gears, engines, turbos, heavy loads): about as many mistakes as the rigs as they come.

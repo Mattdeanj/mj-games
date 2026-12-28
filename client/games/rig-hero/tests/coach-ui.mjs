@@ -19,6 +19,10 @@ try {
     for (let i = 0; i < 12 && !c.beaten; i++) { c.stuckT = 9; g.hintCool = 0; v.v.fill(0); g._coach(0.001, { drive: 1 }, 0); }
     out.said = c.said.slice(); out.text = g.hud.hint.textContent; const r = g.hud.hint.getBoundingClientRect(); out.box = [r.left, r.right]; out.wide = g.hud.hint.scrollWidth - g.hud.hint.clientWidth;
     g.reset(); g.world.nearestOnPath(v.p[0], v.p[2], -1, 200); out.past = g.world.ns; out.beaten = c.beaten;
+    // turned round and driving the trail back: Back to trail sets the rig down facing that way, a little further up; driving on again, forward
+    { const W = g.world, q = {}, dir = () => { W.nearestOnPath(v.p[0], v.p[2], -1, 200); W.pathAt(W.ns, q); return Math.sin(v.heading()) * q.hx - Math.cos(v.heading()) * q.hz; }, turned = c.at;
+      const go = (s, way) => { g._spawn(s, false, 0); g.busy = 0; W.pathAt(s, q); v.place(q.x, q.z, Math.atan2(way * q.hx, -way * q.hz)); g.running = true; for (let i = 0; i < 1500 && way * (g.s - s) < 45; i++) { W.pathAt(g.s + way * 5, q); let e = Math.atan2(q.x - v.p[0], -(q.z - v.p[2])) - v.heading(); e = Math.atan2(Math.sin(e), Math.cos(e)); window.__rh.hooks = { input: () => ({ drive: v.fwdSpeed < 4 ? 0.7 : 0, brake: 0, steer: Math.max(-1, Math.min(1, e * 2)), reverse: false, handbrake: false }) }; g.tick(1 / 60); } g.running = false; window.__rh.hooks = null; g._resetN = 0; g._resetS = -99; const at = g.s; g.reset(); const d = dir(); return [Math.round(s - at), +(W.ns - at).toFixed(1), +d.toFixed(2)]; };
+      out.back = go(500, -1); out.fwd = go(500, 1); g._spawn(415, false, 0); c.at = turned; }
     // far off the trail the game holds s still: another place there is still another place
     c.at = [v.p[0], v.p[2], 415]; c.said.push("line", "line"); const x0 = v.p[0]; c.watch(0.016, v, 1, false, 415); out.same = c.said.length; v.p[0] += 60; c.watch(0.016, v, 1, false, 415); v.p[0] = x0; out.away = c.said.length; return out;
   });
@@ -28,6 +32,7 @@ try {
   assert.equal(o.said.filter(x => x === "line").length, 3, "after three other lines");
   assert.ok(o.box[0] >= 0 && o.box[1] <= 393 && o.wide <= 1, "the line fits a phone");
   assert.ok(o.past > 404 && o.past < 420, "one press sets the rig down past the spot");
+  assert.ok(o.back[0] > 40 && o.back[1] > 0 && o.back[2] < -0.9, "driving the trail back, Back to trail leaves the rig facing back"); assert.ok(o.fwd[1] < 0 && o.fwd[2] > 0.9, "and facing forward when it is driving forward");
   assert.ok(!o.beaten, "and the next spot starts afresh"); assert.ok(o.same === 2 && o.away === 0, "60 m away with the trail position held still is a new place"); assert.deepEqual(errs, []);
   console.log("Coach on the phone check passed.");
 } finally { await browser.close(); s.close && s.close(); }

@@ -86,6 +86,7 @@ const VIEW_ORDER = [0, 1, 4, 6, 5, 2, 3, 7];
 const PITCH_LO = -0.2, PITCH_HI = 0.9;     // how far a view tilts from where it starts
 const DRONE_UP = 1.6;   // seconds of lift-off before the view cuts to the drone's camera
 const NO_BOARDS = { boards: [] };
+const BACK_M = 40;     // metres driven back down the trail that count as going that way
 export class Game {
   constructor(app, trailId, rigId, gearIds, convoyId, net) {
     this.app = app; this.trailId = trailId; this.rig = RIG[rigId]; this.net = net || null; this.remotes = new Map(); this.netT = 0; this.pickT = 0;
@@ -98,7 +99,7 @@ export class Game {
     this.running = false; this.paused = false; this.done = false;
     this.clock = 0; this.penalty = 0; this.points = 0; this.resets = 0; this.started = false;
     this.obNext = 0; this.obState = []; this.obTold = -1; this.obHelp = false; this.obIn = 0; this.obLane = 0;
-    this.s = 0; this.pi = 0; this.stage = -1; this.checkS = 0; this.cam = 0; this.camYaw = 0; this.camPitch = 0; this.drag = null; this.orbit = 0;
+    this.s = 0; this.backM = 0; this.pi = 0; this.stage = -1; this.checkS = 0; this.cam = 0; this.camYaw = 0; this.camPitch = 0; this.drag = null; this.orbit = 0;
     this.uses = { "traction-boards": 3, shovel: 3, "spare-tire": 1, "zip-ties": 1, "rooftop-tent": 1, "tow-strap": this.gear.has("tow-strap") ? 1 : 0 };
     this.coach = new Coach(); this.bends = null; this.bendN = 0; this.bendTold = 0; this.hintCool = 0; this.busy = 0; this.busyWhat = ""; this.drone = 0; this.acc = 0; this.offT = 0; this.stageResets = 0; this.stageLog = [];
     this._frame = this._frame.bind(this);
@@ -215,18 +216,18 @@ export class Game {
   }
 
   // way: which way along the trail it may move the spot if a rig cannot stand on it (set-down.js)
-  _spawn(s, keepConvoy, way = 0) {
+  _spawn(s, keepConvoy, way = 0, back = false) {
     this.feel.reset();
     if (this.drag) return this.drag.stage();            // the strip lines its rigs up side by side on the start line
     if (this.arena) return this.arena.stage();
     const w = this.world, o = {}, c = this.convoy;
     // with a convoy rig the two start a few lengths apart, the leader in front
-    if (c && !c.remote && !c.isJob && c.mode !== "lead" && !keepConvoy) s = Math.max(s, 12);
+    if (c && !c.remote && !c.isJob && c.mode !== "lead" && !keepConvoy) s = back ? Math.min(s, w.length - 16) : Math.max(s, 12);
     this.veh.winch = null; this.veh.strap = null; this.veh.push = null; this.aim = false; w.boards.length = 0; this.railIn = undefined;
     this.bendN = 0;
     if (this.race && this.race.state === "grid") return this.race.grid();      // a race starts from its grid
-    s = setDown(w, this.veh, s, way); w.pathAt(s, o);      // tried out, and settled on its springs
-    if (c && !c.remote && !keepConvoy) c.mode === "lead" ? c.place(s + 13, 1) : c.place(s - 11, -1);
+    if (!back) this.backM = 0; s = setDown(w, this.veh, s, way, back); w.pathAt(s, o);      // tried out, and settled on its springs
+    if (c && !c.remote && !keepConvoy) c.mode === "lead" ? c.place(s + 13, 1) : back ? c.place(s + 11, 1, true) : c.place(s - 11, -1);
     this.pi = w.nearestOnPath(o.x, o.z); this.s = w.ns; this.camYaw = this.veh.heading();
     this.veh.events.length = 0; this.veh.damage = this._keepDamage || 0;
     if (this.kid) this.kid.help.moved(this.s);
@@ -294,6 +295,8 @@ export class Game {
     // where we are on the trail
     this.pi = w.stayOnPath(v.p[0], v.p[2], this.play ? -1 : this.pi, 90); let off = this.offRoad = w.nd;
     if (off < 30 || this.play) this.s = w.ns;
+    // turned round and driving the trail back: how far, up to BACK_M (Back to trail then sets the rig down facing that way)
+    if (off < 8 && !this.play && v.fwdSpeed > 0.5) { const o = w.pathAt(this.s, this._bo || (this._bo = {})), h = v.heading(), on = Math.sin(h) * o.hx - Math.cos(h) * o.hz; if (Math.abs(on) > 0.5) this.backM = Math.max(0, Math.min(BACK_M, this.backM - Math.sign(on) * v.fwdSpeed * dt)); }
     if (w.pit) { const o = this._pitS(); if (o >= 0) { this.s = o; this.pi = Math.min(w.px.length - 1, Math.round(o / w.meta.pathStep)); off = 0; } }
     w.want(this.s);
     // a circuit: name each part of the lap as the rig comes into it
@@ -587,7 +590,9 @@ export class Game {
     // a third call at the same spot, or the first once the coach has run out of things to try there, sets the rig down just past it, so nothing on the real ground can end a run
     this._resetN = Math.abs(this.s - (this._resetS ?? -99)) < 15 ? (this._resetN || 0) + 1 : 0; this._resetS = this.s;
     const past = !toCheckpoint && (this._resetN >= 2 || this._canPast() && this.coach.beaten); if (past) { this._resetN = 0; this.coach.said.length = 0; this.coach.at = null; }
-    this._spawn(toCheckpoint ? this.checkS : past ? Math.min(this.world.length - 10, this.s + 10) : Math.max(0, this.s - 6), false, past ? 1 : 0);
+    const back = !toCheckpoint && !racing && this.backM > BACK_M * 0.6;
+    if (back) this._spawn(past ? Math.max(0, this.s - 10) : Math.min(this.world.length - 10, this.s + 6), false, past ? -1 : 0, true);
+    else this._spawn(toCheckpoint ? this.checkS : past ? Math.min(this.world.length - 10, this.s + 10) : Math.max(0, this.s - 6), false, past ? 1 : 0);
     this.hud.sync();
     // in a race the cost is real seconds standing still, the same as the computer's rigs pay
     if (racing && (past || RESET_HOLD > 0)) return this._busy(past ? SPOT_HOLD : RESET_HOLD, past ? "Spotted through: held " + SPOT_HOLD + " seconds" : "Back on the trail: held " + RESET_HOLD + " seconds");
