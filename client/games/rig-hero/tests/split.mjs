@@ -12,6 +12,7 @@ const fails = [], check = (ok, what, got) => { console.log((ok ? "  ok   " : "  
 const ctx = await b.newContext({ viewport: { width: VW, height: VH }, deviceScaleFactor: 1 }), page = await ctx.newPage();
 page.on("pageerror", e => check(false, "page error: " + e.message + " " + (e.stack || "").split("\n").slice(1, 4).join(" | ")));
 page.on("console", m => { if (m.type() === "error" && !/404/.test(m.text())) check(false, "console: " + m.text().slice(0, 300)); });
+if (STACK) await page.addInitScript(() => localStorage.setItem("layout", "stack"));      // (before the next: they run in this order)
 await page.addInitScript(() => {
   if (window.parent !== window) return;
   if (!localStorage.getItem("rig-hero-v1")) localStorage.setItem("rig-hero-v1", JSON.stringify({ rig: "jeep-wrangler-jl", gear: ["winch", "tow-strap"], gearMine: 1, split: { layout: localStorage.getItem("layout") || "side", quality: "low" }, settings: { quality: "high", sound: false, units: "mi", time: "trail", weather: "clear" } }));
@@ -19,7 +20,6 @@ await page.addInitScript(() => {
   const F = window.__fake = { pads: [null, null, null, null], mk, set(k, i, v) { const x = this.pads[k].buttons[i]; x.value = v; x.pressed = v > 0.12; }, plug(k, id) { this.pads[k] = mk(id, k); dispatchEvent(new Event("gamepadconnected")); }, pull(k) { this.pads[k] = null; dispatchEvent(new Event("gamepaddisconnected")); } };
   navigator.getGamepads = () => F.pads;
 });
-if (STACK) await page.addInitScript(() => localStorage.setItem("layout", "stack"));
 await page.goto(web.url + "?hook=1&post=0"); await page.waitForSelector("#menu .tile");
 const wait = (fn, arg, ms = 60000) => page.waitForFunction(fn, arg, { timeout: ms }).then(() => true, () => false);
 const beat = (n = 3) => page.evaluate(n => new Promise(r => { const f = () => n-- > 0 ? requestAnimationFrame(f) : r(); f(); }), n);

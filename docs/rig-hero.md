@@ -92,6 +92,9 @@ node client/games/rig-hero/tests/kid.mjs             # Kid controls: four "child
 node client/games/rig-hero/tests/kid-fly.mjs         # Kid controls in the air ("Kid flying check passed.")
 node client/games/rig-hero/tests/kid-pad.mjs         # Kid controls with a controller ("Kid controller check passed.")
 node client/games/rig-hero/tests/kid-ui.mjs          # Kid controls in the browser: switch, screen, touches, flip, stuck, places, race ("Kid screen check passed.")
+node client/games/rig-hero/tests/split.mjs           # split screen, end to end, with two made-up controllers ("Split screen check passed."; LAYOUT=stack VIEW=1536x730 for one above the other)
+node client/games/rig-hero/tests/split-places.mjs    # split screen on each kind of place: both rigs start clear of each other and drive ("Split screen places passed.")
+node client/games/rig-hero/tests/split-perf.mjs t34 1440x760   # what split screen costs a frame against one driver (Q=low, medium or high)
 node client/games/rig-hero/tests/garage-reset.mjs    # the Garage's Reset to factory key, and a rig change redraws everything at once ("Garage reset check passed.")
 ```
 `?hook=1` exposes `window.__rh` (the app, and `game` while driving).
@@ -238,6 +241,35 @@ table, the low point of each bumper sits on the approach or departure line off t
 breakover lines, and the axles sit at the ground clearance (`physics.js`, "Heights above level ground"). `tests/mechanics.mjs`
 checks that a 36 degree face stops a GX 550's bumper and not a Wrangler's, and that a 34 cm ridge touches a Land
 Cruiser 80's belly and not a Hummer EV's. Changing a number in `SPEC` is the owner's call.
+
+## Split screen (`js/split.js`; owner, 2026-12-27: "a split screen with true 2 drivers with a controller each")
+
+Two drivers on one laptop, a controller each. The front page has a Split screen tile, and says "Two controllers
+connected" when it sees two. The browser only shows a page a controller once a button on it has been pressed.
+- **Each half is a whole game.** The page opens itself twice in frames (`?seat=1`, `?seat=2`), so each driver has their
+  own rig, Garage, camera, dashboard, rig wheel, pause, recovery and prompts, and the ground loads round each of them
+  however far apart they are. One-driver play runs the code it always did: what a half needs is behind `app.seat`.
+- **Joining.** The first button pressed takes player 1, the next controller player 2 (`SeatPads`). Swap sides trades them.
+  Either controller works the shared menus; each works its own half's Garage. A half that is ready waits for the other.
+- **Kid controls for one player.** A key on each player's card. The setting is that half's alone.
+- **The link** (`LocalNet`) has the same face as the online room's `Net`, so what friends can do online works here:
+  strap, Jump to, a race between the two. It hands over in memory every frame, with none of the online delay.
+- **Two rigs that touch** are worked out once, by the first half, on both real rigs (`peerVeh`), so the push is shared by
+  weight. Online, each side moves only its own rig.
+- **Start.** Player 2 is set down a rig's length clear of player 1 (11 m ahead, or behind where the start is a line;
+  beside on the drag strip and in the arena).
+- **A controller that drops out** pauses that half only, and says how to come back: a button on the same controller or on
+  another one. The other driver keeps driving. A pause is also one half's alone.
+- **Saves.** `rig-hero-split-1` and `-2` in `localStorage` keep each half's rig, gear and controller settings. The owner's
+  own save is untouched: split drives add no times, logbook entries or conquered obstacles to it.
+- **Screen**: side by side, or one above the other. **Graphics** is set apart (Medium to begin with), since the trail is
+  drawn twice. Time of day, weather, units and sound follow the main Settings. Each half uses the tablet layout.
+- **Cost** (`split-perf.mjs t34 1440x760`, Medium): the pixels are the same as one driver's, draw calls 498 against 261,
+  triangles 2.1 million against 1.1, script 0.7 ms against 0.4, memory 179 MB against 90. The two halves share one
+  download of each trail file. Measured in a headless browser: **not tried on a real graphics chip, or with real
+  controllers**.
+- **Not covered**: phones (under 600 px), and the claude.ai phone copy, which hide it; recovery jobs; computer rivals and
+  the convoy rig (each player's convoy is the other player); friends online at the same time; a driver on the keyboard.
 
 ## Controllers
 
