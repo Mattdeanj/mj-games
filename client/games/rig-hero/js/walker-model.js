@@ -59,7 +59,7 @@ export function buildWalker(rig, veh, scene) {
     const G = veh.gun; if (G) { cab.rotation.y = -G.yaw; gunL.rotation.x = gunR.rotation.x = G.el; gunR.position.z = rest[1] + (G.kick || 0); gunL.position.z = rest[0] + (G.tap || 0); if (glow[1]) glow[1].emissiveIntensity = G.load > 0 ? 0.25 + 1.2 * Math.max(0, 1 - G.load / (G.full || 4.5)) : 2.4; }
   }
   function dispose() { const all = new Set(); root.traverse(o => { if (o.material) all.add(o.material); }); all.forEach(m => m.dispose()); scene.userData.probe?.dispose(); }
-  return { root, body, wheels, bend, sync, paint: mats.get("Paint"), dispose, turret: cab, gun: gunR, barrel: gunR, view: undefined };
+  return { root, body, wheels, hooves: hoof, bend, sync, paint: mats.get("Paint"), dispose, turret: cab, gun: gunR, barrel: gunR, view: undefined };
 }
 const nn = [0, 1, 0], ROT = new THREE.Quaternion(), XX = new THREE.Vector3(1, 0, 0), FR = new THREE.Vector3(), YY = new THREE.Vector3(0, 1, 0), ahead = new THREE.Vector3();
 // where a leg is felt for rock: from hip (0) or knee (1), to knee (0) or ankle (1), how far along, how thick it is there, m

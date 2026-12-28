@@ -980,7 +980,18 @@ export class CampView extends TripView {
     }
     const tireX=Math.min(1,rig.max.x*.78), wheelbase=(rig.max.z-rig.min.z)*.3;
     shadow(0,0,rig.max.x*1.37,wheelbase*1.83,.77);
-    for(const s of [-1,1]){
+    // a rig on legs: its two feet, and the footprints it came on
+    const hooves=this.model.hooves;
+    if(hooves)hooves.forEach((h,s)=>{
+      const {x,z}=h.position;
+      shadow(x,z-.05,.5,.56,.94);
+      for(let i=0;i<6;i++){
+        const X=x+.05*i*i,Z=z+1.3+1.9*i+.95*s;
+        shadow(X,Z,.36,.45,.6*(1-i/7),.07*i);
+        for(const e of [-1,1])shadow(X+.14*e,Z-.42,.09,.17,.55*(1-i/7),.07*i);
+      }
+    });
+    else for(const s of [-1,1]){
       for(const e of [-1,1])shadow(tireX*s,wheelbase*e,.39,.61,.94);
       for(let i=0;i<32;i++){
         const X=tireX*s+.00055*i*i,Z=wheelbase+.17*i;

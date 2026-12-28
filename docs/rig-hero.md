@@ -5436,6 +5436,9 @@ swept-back horns, legs with the knees in front, split hooves. Name, colour and e
 - **In a derby.** Armor 0.95. A bumper meets its legs: `LOW` of a crash reaches the machinery in the cab, and a leg that is beaten enough goes out (it limps; with both out it is finished, "Legs gone"). What it runs into
   is kicked, `KICK` times its weight. Computer walkers use both lasers. Practice heats (`tests/derby-sim.mjs`, medium, computer drivers): 55 to 45 against the tank one on one.
   Before the leg and kick rules it lost all 9. Armor, legs and kick are my choice. The Damage switch uses the same rules.
+- **In the menus** (owner: "it's like floating in the air with its feet in the garage and it's sticking out"). It is 15 to 16 ft tall and the garage door is 12.6 (`DOOR` in `js/workshop.js`), so
+  `js/garage-view.js` has it duck (`UNDER`), walk its feet along with it (`_walk`), and stand clear of the building out front; under the lift it stays crouched and the lift is not used. Any rig taller than
+  the door stands clear. The camp (`_contacts` in `js/camp.js`) draws hoof shadows and footprints for it. `VIEW=walker node tests/workshop.mjs`.
 - **Online.** Sent as the tank is; firing bit 32 is the green pair. A friend's walker walks by itself under the hull they report (`Legs.follow`). `RIG=ibex-walker node tests/tank-online.mjs`; `tests/brawl-walker.mjs` puts it in a demolition on the spot with a friend.
 - **Not done.** Trees stop it as they stop any rig. Nobody has listened to it, and it has not been driven by a person.
 

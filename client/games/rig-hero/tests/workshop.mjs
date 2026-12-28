@@ -43,6 +43,14 @@ async function check([view, width, height, touch]) {
 }
 try {
   const only = process.env.VIEW; for (const v of VIEWS) if (!only || only === v[0]) { await check(v); console.log(v[0] + " ok"); }
+  // the walker, taller than the door: its feet go with it, it ducks under the door and the lift's beam, and out front all of it is outside
+  if (!only || only === "walker") {
+    const ctx = await browser.newContext({ viewport: { width: 393, height: 660 } }), page = await ctx.newPage(); await page.addInitScript(() => localStorage.setItem("rig-hero-v1", JSON.stringify({ rig: "ibex-walker", gear: [], gearMine: 1, settings: { quality: "low" } }))); await page.goto(s.url + "?hook=1"); await page.waitForFunction(() => window.__rh && __rh.catalog); await page.evaluate(() => __rh.garage()); await page.waitForFunction(() => { const i = __rh.shopView?.model && __rh.shopView.info(); return i && i.home && !i.busy; }, null, { timeout: 30000 });
+    const w = await page.evaluate(() => { const v = __rh.shopView, out = v.out, S = v.size, rows = []; v.away = true; for (const [a, b] of [[0, out], [out, 0]]) for (let i = 0; i <= 80; i++) { const z = a + (b - a) * i / 80; v.roll = { a, b, u: 0.5, T: 1 }; v._pose(0, 0, z); rows.push([z, S.y1 - v._down(z), ...v.model.hooves.flatMap(h => [h.position.z - z, h.position.y])]); } v.roll = null; v._pose(0, 0, out); return { out, S, rows, rest: v.model.hooves.map(h => h.position.z - out) }; });
+    assert.ok(w.out + w.S.z1 < -8, "out front the walker is clear of the building"); assert.ok(w.rest.every(z => Math.abs(z) < 0.25), "and stands with its feet under it: " + w.rest);
+    for (const [z, top, za, ya, zb, yb] of w.rows) { assert.ok(Math.max(Math.abs(za), Math.abs(zb)) < 1, "its feet stay with it at " + z.toFixed(1) + ": " + [za, zb]); assert.ok(Math.min(ya, yb) < 0.36, "one foot is always down"); if (z + w.S.z1 > -7.5) assert.ok(top < 3.75, "it goes under the door: " + top.toFixed(2) + " at " + z.toFixed(1)); }
+    await ctx.close(); console.log("walker ok");
+  }
   // no WebGL: the print stands in, and everything still works
   if (!only) { const ctx = await browser.newContext({ viewport: { width: 393, height: 660 } }), page = await ctx.newPage(); await page.addInitScript(() => { let n = 0; const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return /webgl/.test(t) && this.className === "rig-live" ? null : g.call(this, t, ...a); }; }); await page.goto(s.url + "?hook=1"); await page.waitForFunction(() => window.__rh && __rh.catalog); await page.evaluate(() => { __rh.garage(); document.querySelectorAll(".rig-live").length; }); assert.ok(await page.locator(".rig-pic img").isVisible()); await page.getByText("Mods and gear", { exact: true }).click(); await page.locator('.bay-key[data-bay="engine"]').click(); await page.locator(".fit-eng .fit-key").first().click(); await ctx.close(); }
   console.log("Workshop check passed.");
