@@ -10,6 +10,9 @@
 //    is in between, so a ledge as high as its knee is a step and not a wall.
 //  - The legs push up to hold the hull at its height over the hooves, and along the ground to go where it is steered. All of that has to come
 //    out of the hooves' grip: more than the ground gives and they slide.
+//  - Its own driver steers it with one stick ("We'll just have his steering controls go in all directions ... forwards and backwards and left and
+//    right or diagonal, and that's the way he goes", 2026-12-28): `input.go`, the way and how fast on the map, and the way to face (Input.walk in
+//    js/input.js, `_walk` in js/game.js). Computers, friends and Kid controls drive it with pedals and a wheel, like any rig.
 //  - Gyros hold the hull level. A hard enough hit beats them and it goes over; then it gathers its legs under it and gets up again.
 // `veh.wheels` stays four entries long, front and back of each hoof, because the marks, the dust, the coach and the gauges read it.
 import { SURFACES, DIRT, ROCK, SAND, MUD, SNOW, GRASS, GRAVEL, BED, ASPHALT, ICE, PACKED } from "./surfaces.js";
@@ -20,15 +23,18 @@ const G = 9.81, one = x => x < 0 ? 0 : x > 1 ? 1 : x, lim = (x, a) => x < -a ? -
 const GRIP = []; GRIP[DIRT] = 1.25; GRIP[ROCK] = 1.4; GRIP[SAND] = 0.98; GRIP[MUD] = 0.92; GRIP[SNOW] = 0.88; GRIP[GRASS] = 1.15; GRIP[GRAVEL] = 1.02; GRIP[BED] = 1.08; GRIP[ASPHALT] = 1.1; GRIP[ICE] = 0.74; GRIP[PACKED] = 0.92;
 const GRIP_MOST = 1.6;
 const STEP_UP = 1.5, STEP_DOWN = 2.2;      // the highest ledge it puts a hoof on, and the deepest hole it reaches down into, m
-const STRIDE = [0.55, 0.36, 2.7];          // how long a step is: standing start, and more for each m/s, up to
-const SWING = [0.5, 0.2];                  // how long a hoof is in the air: at a walk, and at the least, s
+const STRIDE = [0.6, 0.38, 3.1];          // how long a step is: standing start, and more for each m/s, up to
+const SWING = [0.5, 0.17];                 // how long a hoof is in the air: at a walk, and at the least, s
+const BEHIND = 0.42, APART = 0.3;          // a hoof is picked up this share of a step behind its hip; two that stand closer than this share of one along the way are a hop in the making
 const LOOK = [-0.4, 0, 0.4], WIDE = [-0.22, 0, 0.22];      // where round the next spot a better foothold is looked for, m: along, across
 const FOOT = [[-0.36, 0], [0, -0.27], [0, 0.27], [0.36, 0], [0.62, -0.18], [0.62, 0.18]];      // heel, sides, ball and toes of a hoof, ahead of its ankle and to the right, m
 const CLEAR = [-0.4, 0.4, 0.75, 1.1];      // where the ground is looked at to keep a swinging hoof over it: heel, ball, toes and what comes next
 const PACE = 1.4;                          // the pedal's first touch, m/s (3 mph)
 const PUSH = 0.62, HOLD = 1.0;             // how hard it can speed up and slow down, in g, if the hooves hold
 const PIVOT = 1.5, SIDE_G = 0.55;          // turning where it stands, rad/s; the sideways pull a turn at speed may ask for (share of the grip)
+const BOB = [0.025, 0.011, 0.11], SWAY = 0.045;      // the weight in its walk: the hull rises over the leg that stands and sinks between steps (m: at a walk, more for each m/s, at most), and leans over that leg (rad)
 const RIGHT = 1.0, FALLEN = 0.35, UP_AFTER = 1.1;      // how hard the gyros hold it up (m of lever on its weight); the lean it cannot come back from (cosine); seconds lying before it gets up
+const ASTERN = 0.45, ABEAM = 0.42, FACE = 2.1;      // walking backwards and sideways, as shares of flat out; how fast it turns to face the way it is told, rad/s
 const FORD = 2.6;                          // how deep it wades, m
 const HULL_K = 170;
 
@@ -80,17 +86,19 @@ export class Legs {
 
   // The hooves, h seconds on. u: speed ahead, side: to the right, yaw: turning, rad/s. Used by the driver's own and by a friend's.
   _step(h, u, side, yaw) {
-    const V = this.veh, m = V.m, p = V.p, w = V.world, A = this.feet, au = Math.hypot(u, side), turn = Math.abs(yaw), S = Math.min(STRIDE[2], STRIDE[0] + STRIDE[1] * au), hx = p[0] + m[3] * this.hipY, hy = p[1] + m[4] * this.hipY, hz = p[2] + m[5] * this.hipY;
-    const T = Math.max(SWING[1], Math.min(SWING[0], S / Math.max(0.1, au) * 0.9, turn > 0.3 ? 0.36 : 1)), held = A[0].on || A[1].on, base = A[0].on && A[1].on ? Math.min(A[0].y, A[1].y) : A[0].on ? A[0].y : A[1].on ? A[1].y : hy - this.most + 0.4;
+    const V = this.veh, m = V.m, p = V.p, w = V.world, A = this.feet, au = Math.hypot(u, side), turn = Math.abs(yaw), cu = au > 0.05 ? u / au : 1, cs = au > 0.05 ? side / au : 0, S = Math.min(STRIDE[2], STRIDE[0] + STRIDE[1] * au) * (1 - 0.4 * Math.abs(cs)), hx = p[0] + m[3] * this.hipY, hy = p[1] + m[4] * this.hipY, hz = p[2] + m[5] * this.hipY;
+    const T = Math.max(SWING[1], Math.min(SWING[0], S / Math.max(0.1, au) * (0.92 - 0.12 * Math.min(1, au / 3)), turn > 0.3 ? 0.36 : 1)), held = A[0].on || A[1].on, base = A[0].on && A[1].on ? Math.min(A[0].y, A[1].y) : A[0].on ? A[0].y : A[1].on ? A[1].y : hy - this.most + 0.4;
     for (const f of A) {
       const limp = this.thrown[f.s];
       if (f.on) {      // still in reach? (thrown into the air, or slid away from it)
         const d = Math.hypot(f.x - hx - m[0] * f.side * this.hipX, f.y - hy - m[1] * f.side * this.hipX, f.z - hz - m[2] * f.side * this.hipX); if (d > this.most + 0.12) this._lift(f, SWING[1]); continue;
       }
       // in the air: on its way to a foothold, which it goes on choosing until it is half way there
-      const was = f.sw; f.sw = Math.min(1, f.sw + h / (f.T * (limp ? 1.7 : 1)));
+      // (and down in time to take over: before the one that stands is out of reach behind)
+      const o = A[1 - f.s]; let left = f.T * (1 - f.sw) * (limp ? 1.7 : 1); if (o.on && au > 1 && !limp) { this._under(o, 0, 0); const room = S * 0.5 + (o.x - o.tx) * V.v[0] / au + (o.z - o.tz) * V.v[2] / au; left = Math.max(h, Math.min(left, Math.max(SWING[1] * 0.5 * (1 - f.sw), room / au))); }
+      const was = f.sw; f.sw = Math.min(1, f.sw + h * (1 - f.sw) / left); if (f.sw > 0.999) f.sw = 1;
       if (was < 0.55 || !held) {
-        const reach = (S / 2 + u * f.T * (1 - f.sw)) * Math.sign(u || 1) * (au > 0.15 ? Math.min(1, Math.abs(u) / 0.5) : 0); this._under(f, u >= 0 ? reach : -(S / 2 + -u * f.T * (1 - f.sw)) * Math.min(1, -u / 0.5), side * (f.T * (1 - f.sw) + 0.12)); const wx = f.tx, wz = f.tz; let ok = this._seek(f, base);
+        const lead = au > 0.15 ? S / 2 * Math.min(1, au / 0.5) + au * left : 0; this._under(f, cu * lead, cs * lead); const wx = f.tx, wz = f.tz; let ok = this._seek(f, base);
         for (let k = 0.7; !ok && k >= 0; k -= 0.35) { f.tx = p[0] + (wx - p[0]) * k - m[8] * -f.side * V.halfTrack * (1 - k); f.tz = p[2] + (wz - p[2]) * k + m[6] * -f.side * V.halfTrack * (1 - k); ok = this._seek(f, base); this.block = Math.max(this.block, 0.35); }
         if (!ok) { f.ty = w.height(f.tx, f.tz); if (f.ty > base + STEP_UP) { f.tx = f.fx; f.tz = f.fz; f.ty = w.height(f.tx, f.tz); } }
         // over whatever is between here and there
@@ -108,8 +116,11 @@ export class Legs {
     // whose turn it is: the one that has fallen further behind, and only with the other one down
     if (A[0].on && A[1].on) {
       let worst = 0, pick = null;
-      for (const f of A) { this._under(f, 0, 0); const dx = f.x - f.tx, dz = f.z - f.tz, vx = V.v[0], vz = V.v[2], v = Math.hypot(vx, vz), far = au > 0.25 ? -(dx * vx + dz * vz) / (v || 1) * 2 / S + (f.s === this.last ? -0.15 : 0) : 0, stray = Math.hypot(dx, dz) / (au > 0.25 ? S * 0.75 + 0.2 : turn > 0.15 ? 0.3 : 0.26), n = Math.max(far, stray); if (n > worst) { worst = n; pick = f; } }
-      if (pick && worst > 0.9) this._lift(pick, T);
+      for (const f of A) { this._under(f, 0, 0); const dx = f.x - f.tx, dz = f.z - f.tz, vx = V.v[0], vz = V.v[2], v = Math.hypot(vx, vz), back = -(dx * vx + dz * vz) / (v || 1) / S, far = au > 0.25 ? back / BEHIND + (f.s === this.last ? -0.15 : 0) : 0, stray = Math.hypot(dx, dz) / (au > 0.25 ? S * 0.75 + 0.2 : turn > 0.15 ? 0.3 : 0.26), n = Math.max(far, stray); if (n > worst) { worst = n; pick = f; } }
+      // moving, and both hooves side by side: they would run out of reach together, and it would hop. The one that has stood longer goes now, and one stride later they take turns again
+      const v = Math.hypot(V.v[0], V.v[2]), apart = v > 1 ? Math.abs((A[0].x - A[1].x) * V.v[0] + (A[0].z - A[1].z) * V.v[2]) / v / S : 1;
+      if (apart < APART && au > 1) this._lift(A[1 - this.last], T * 0.6);
+      else if (pick && worst > 0.95) this._lift(pick, T);
     }
   }
 
@@ -139,23 +150,27 @@ export class Legs {
     this.block = Math.max(0, this.block - h);
 
     // ---- 1. what the pedals and the wheel ask for
-    const drive = V.stalled > 0 ? 0 : input.drive, brake = Math.max(0, input.brake || 0), dAbs = Math.abs(drive), dir = drive < 0 ? -1 : 1, hand = !!input.handbrake, over = Math.max(0, (dAbs - 0.18) / 0.82);
-    const on = A.filter(f => f.on), sd = SURFACES[on.length ? on[0].surf : 0] || {}, heavy = Math.min(0.35, (sd.rr || 0) * 0.9), top = V.rig.vmax * (dir < 0 ? 0.45 : 1) * (1 - heavy) * (out ? 0.3 : 1) * (V.jetOn ? 1.25 : 1);
+    const drive = V.stalled > 0 ? 0 : input.drive, brake = Math.max(0, input.brake || 0), dAbs = input.go ? Math.min(1, Math.hypot(input.go.x, input.go.z)) * (V.stalled > 0 || brake >= 0.5 || input.handbrake ? 0 : 1) : Math.abs(drive), hand = !!input.handbrake, go = input.go && !hand && brake < 0.5 && !(V.stalled > 0) ? input.go : null, gm = go ? Math.min(1, Math.hypot(go.x, go.z)) : 0, gc = gm > 0.02 ? (go.x * fx + go.z * fz) / Math.hypot(go.x, go.z) : 1, gs = gm > 0.02 ? (go.x * sx + go.z * sz) / Math.hypot(go.x, go.z) : 0, dir = (go ? gc : drive) < 0 ? -1 : 1, over = Math.max(0, (dAbs - 0.18) / 0.82);
+    const on = A.filter(f => f.on), sd = SURFACES[on.length ? on[0].surf : 0] || {}, heavy = Math.min(0.35, (sd.rr || 0) * 0.9), top = V.rig.vmax * (go ? 1 / Math.hypot(gc / (gc < 0 ? ASTERN : 1), gs / ABEAM) : dir < 0 ? ASTERN : 1) * (1 - heavy) * (out ? 0.3 : 1) * (V.jetOn ? 1.25 : 1);
     let nx = 0, ny = 0, nz = 0, mu = 0; for (const f of on) { nx += f.nx; ny += f.ny; nz += f.nz; mu += f.mu / on.length; } const nl = Math.hypot(nx, ny, nz) || 1; if (on.length) { nx /= nl; ny /= nl; nz /= nl; } else ny = 1;
-    const fall = Math.max(0, (nx * fx + nz * fz) * dir / Math.max(0.4, ny) - 0.3), goal = dAbs > 0.02 ? dir * (Math.min(1, dAbs / 0.18) * PACE * (1 - over) + top * Math.pow(over, 1.1)) / (1 + 2.2 * fall) : 0,      // (it picks its way down a steep drop)
+    const fall = Math.max(0, (go ? gm > 0.02 ? (nx * go.x + nz * go.z) / gm : 0 : (nx * fx + nz * fz) * dir) / Math.max(0.4, ny) - 0.3), pace = dAbs > 0.02 ? (Math.min(1, dAbs / 0.18) * PACE * (1 - over) + top * Math.pow(over, 1.1)) / (1 + 2.2 * fall) : 0, goal = pace * (go ? gc : dir),      // (it picks its way down a steep drop)
       led = V.strap2 && V.strap2.max !== undefined && V.strap2.tension > 300 && dAbs < 0.02 || V.box.neutral;
     V.jetOn = V.afterburner && drive > 0.96 && V.stalled <= 0;
     const strong = Math.min(1.4, V.tq / this.tq0) * V.altK;      // (a hurt engine: js/derby-core.js takes it out of V.tq)
-    const power = V.power * strong / (mass * Math.max(1.5, au)); let ask = (goal - u) * (dAbs > 0.02 ? 3.2 : 1.8); const faster = ask * (u || goal) > 0;
-    ask = lim(ask, G * (faster ? Math.min(PUSH * strong, power / G) : brake || hand || fall > 0 ? HOLD : 0.4)); if (brake > 0.02 || hand) { const b = hand ? 1 : Math.pow(brake, 0.8); ask = lim(-u * 5, G * HOLD * b) + (dAbs > 0.02 ? ask * (1 - b) : 0); } if (this.block > 0 && ask * dir > 0 && au > 0.8) ask = -Math.sign(u) * 3;
-    let across = lim(-vs * 5, G * 0.8); if (led) { ask *= 0.05; }
+    const power = V.power * strong / (mass * Math.max(1.5, au)); let ask = (goal - u) * (dAbs > 0.02 || go ? 3.2 : 1.8); const faster = ask * (u || goal) > 0;
+    ask = lim(ask, G * (faster ? Math.min(PUSH * strong, power / G) : brake || hand || go || fall > 0 ? HOLD : 0.4)); if (brake > 0.02 || hand) { const b = hand ? 1 : Math.pow(brake, 0.8); ask = lim(-u * 5, G * HOLD * b) + (dAbs > 0.02 ? ask * (1 - b) : 0); } if (this.block > 0 && ask * dir > 0 && au > 0.8) ask = -Math.sign(u) * 3;
+    let across = lim((go ? pace * gs - vs : -vs) * 5, G * 0.8); if (this.block > 0 && go && across * gs > 0 && Math.abs(vs) > 0.8) across = -Math.sign(vs) * 3; if (led) { ask *= 0.05; }
+    // (pushed off with both at once, so that it leaves the way it was sent and does not curve into it)
+    if (go && !(this.block > 0) && !led) { let a = (goal - u) * 3.4, c = (pace * gs - vs) * 3.4; const L = Math.hypot(a, c), most = G * ((goal - u) * goal + (pace * gs - vs) * pace * gs > 0 ? Math.min(PUSH * strong, power / G) : 0.8); if (L > most) { a *= most / L; c *= most / L; } ask = a; across = c; }
     // turning: rolling along, the circle a car with this much wheel would drive; standing, round on the spot. Backwards the tail follows, as in a car
     const st = Math.abs(input.steer || 0) < 0.04 ? 0 : lim(input.steer, 1), circle = Math.tan(st * V.rig.steer * Math.PI / 180 / (1 + au * 0.06)) / 2.6 * au, spot = st * PIVOT * Math.max(0.25, 1 - au / 9), back = (drive < -0.05 && u < 0.6) || u < -0.8 ? -1 : 1;
-    let yaw = (Math.abs(circle) > Math.abs(spot) ? circle : spot) * back; yaw = lim(yaw, SIDE_G * Math.min(1.2, mu || 1) * G / Math.max(1, au)) * (out ? 0.5 : 1); if (V.stalled > 0) yaw = 0; this.yaw += lim(yaw - this.yaw, h * 7);
-    across += u * this.yaw * 0.98;      // (what holds it on the curve)
+    let yaw = (Math.abs(circle) > Math.abs(spot) ? circle : spot) * back; yaw = lim(yaw, SIDE_G * Math.min(1.2, mu || 1) * G / Math.max(1, au)) * (out ? 0.5 : 1); if (go) yaw = go.face === undefined ? 0 : lim(Math.atan2(Math.sin(go.face - V.heading()), Math.cos(go.face - V.heading())) * 3.2, FACE * (out ? 0.5 : 1)); if (V.stalled > 0) yaw = 0; this.yaw += lim(yaw - this.yaw, h * (go ? 12 : 7));
+    if (!go) across += u * this.yaw * 0.98;      // (what holds it on the curve)
 
     // ---- 2. the hooves
     this._step(h, u, vs, yawNow); this.up = A.filter(f => f.on && !(this.thrown[0] && this.thrown[1]));
+
+    const going = Math.hypot(u, vs), air = this.up.length === 1 ? A[1 - this.up[0].s] : null, over1 = air ? Math.sin(Math.PI * air.sw) : 0, k1 = Math.min(1, Math.max(0, (going - 0.4) / 1.5)), bob = k1 * Math.min(BOB[2], BOB[0] + BOB[1] * going) * (over1 - 1), sway = k1 * SWAY / (1 + going * 0.12) * (air ? -air.side * over1 : 0);
 
     // ---- 3. standing: the push of the legs, out of the hooves' grip
     const stood = uy > FALLEN, lying = !stood || (this.top > 0.2 && !this.up.length); if (!stood) this.down += h; else if (uy > 0.9) this.down = 0;
@@ -163,7 +178,7 @@ export class Legs {
     let N = 0, slid = 0; const low = Math.min(...(this.up.length ? this.up.map(f => f.y) : [1e9]));
     if (this.up.length && (stood || rise)) {
       // how high the hull should be: over the middle of its hooves and the next foothold, but never higher than the lower leg reaches
-      let mid = 0, k = 0; for (const f of A) { mid += f.on ? f.y : f.sw > 0 ? f.fy + (f.ty - f.fy) * f.sw : f.y; k++; } mid /= k; const stand = V.cgH, most = this.most - 0.1 - this.hipY, want = Math.min(mid + stand, low + most) - (out ? 0.25 : 0) - (rise ? 0.6 : 0);
+      let mid = 0, k = 0; for (const f of A) { mid += f.on ? f.y : f.sw > 0 ? f.fy + (f.ty - f.fy) * f.sw : f.y; k++; } mid /= k; const stand = V.cgH, most = this.most - 0.1 - this.hipY, want = Math.min(mid + stand, low + most) - (out ? 0.25 : 0) - (rise ? 0.6 : 0) + bob;
       this.ref = this.ref === undefined || Math.abs(this.ref - want) > 1.2 ? want : this.ref + lim(want - this.ref, h * (2.2 + au * 0.8)); const y0 = world.height(p[0], p[2]), q0 = u < 0 ? -1.3 : 1.3, hill = lim(Math.max(-1.3, Math.min(1.3, (world.height(p[0] + fx * q0, p[2] + fz * q0) - y0) / 1.3)) * au, 5); this.hill = (this.hill || 0) + (hill - (this.hill || 0)) * Math.min(1, h * 8); const ay = G + 70 * (this.ref - p[1]) - 13 * (v[1] - this.hill);      // (climbing with the hill, not dragged up behind it on bent legs)
       const ax = fx * ask + sx * across, az = fz * ask + sz * across; if (p[1] < low + most + 0.5) for (const f of this.up) {
         const q = 1 / this.up.length, RX = mass * ax * q, RY = mass * Math.max(0, Math.min(3.4 * G, ay)) * q, RZ = mass * az * q; let n = RX * f.nx + RY * f.ny + RZ * f.nz; if (n <= 0) continue;
@@ -174,7 +189,7 @@ export class Legs {
         if (world.nLoose && f.surf === ROCK) world.shove(f.x, f.z, -tx * 0.3, n, -tz * 0.3, h, au);
       }
       // the turn, and the gyros: level, with a little of the hill in it and a lean into where it is going
-      const can = mass * G * RIGHT * (rise ? 2.6 : 1) * Math.min(1, 0.4 + 0.6 * (mu || 1)), lx = nx * 0.22 + fx * lim(ask / G, 0.5) * 0.22 + sx * lim(across / G, 0.5) * 0.3, lz = nz * 0.22 + fz * lim(ask / G, 0.5) * 0.22 + sz * lim(across / G, 0.5) * 0.3, L = Math.hypot(lx, 1, lz), Ux = lx / L, Uy = 1 / L, Uz = lz / L;
+      const can = mass * G * RIGHT * (rise ? 2.6 : 1) * Math.min(1, 0.4 + 0.6 * (mu || 1)), lx = nx * 0.22 + fx * lim(ask / G, 0.5) * 0.22 + sx * (lim(across / G, 0.5) * 0.3 + sway), lz = nz * 0.22 + fz * lim(ask / G, 0.5) * 0.22 + sz * (lim(across / G, 0.5) * 0.3 + sway), L = Math.hypot(lx, 1, lz), Ux = lx / L, Uy = 1 / L, Uz = lz / L;
       let ex = uy * Uz - uz * Uy, ey = uz * Ux - ux * Uz, ez = ux * Uy - uy * Ux; if (rise && uy < 0 && Math.hypot(ex, ey, ez) < 0.3) { ex = bx * 0.5; ey = by * 0.5; ez = bz * 0.5; }
       const I = V.Ix, kp = 60 * I, kd = 13 * I; let X = ex * kp - w[0] * kd, Y = ey * kp, Z = ez * kp - w[2] * kd; const q = Math.hypot(X, Y, Z), j = q > can ? can / q : 1; T[0] += X * j; T[1] += Y * j; T[2] += Z * j;
       T[1] += lim((-this.yaw - w[1]) * 9 * V.Iy, mass * G * 0.8 * Math.min(1, mu || 1));
@@ -203,7 +218,7 @@ export class Legs {
     lines(V, F, at, h, dAbs); carry(V, F, T, h);
 
     // ---- 6. what the gauges, the sound and everything else read
-    const work = one(Math.abs(ask) / (G * PUSH) * 0.7 + one(-(v[1] < 0 ? 0 : -v[1]) * 0.5) + (Math.abs(this.yaw) > 0.1 ? 0.25 : 0)), sp = au + Math.abs(this.yaw) * 0.5, boxTop = V.rig.vmax * 1.05; for (let s = 0; s < 2; s++) { this.run[s] += u * h; this.vb[s] = u; this.slide[s] = slid > 1 ? au : 0; }
+    const work = one(Math.abs(ask) / (G * PUSH) * 0.7 + one(-(v[1] < 0 ? 0 : -v[1]) * 0.5) + (Math.abs(this.yaw) > 0.1 ? 0.25 : 0)), sp = (go ? Math.hypot(u, vs) : au) + Math.abs(this.yaw) * 0.5, boxTop = V.rig.vmax * 1.05; for (let s = 0; s < 2; s++) { this.run[s] += u * h; this.vb[s] = u; this.slide[s] = slid > 1 ? au : 0; }
     V.drive = mass * ask * (faster ? 1 : 0); V.launch = 0; V.burn = false; V.crawling = false; V.pivoting = false; V.aid = 0; V.absOn = false; V.tcCut = false; V.engF = dAbs > 0.02 ? Math.max(0.12, work) : work * 0.3; V.engV = sp; V.engLow = 1; V.load = dAbs > 0.02 || st ? Math.max(0.15, work) : 0;
     V.spinMax = 0; V.box.rev = V.box.backing = !!input.reverse; V.box.lc = false; V.box.plain = false; V.box.road = sp; V.box.loose = V.wheels[0].surf !== ASPHALT; V.rpm = V.box.step(sp, boxTop, Math.max(over, st && au < 2 ? 0.3 * Math.abs(st) : 0), brake, 0, h, V.load, false); V.gearNo = V.box.g; V.shiftN = V.box.n; V.shiftDir = V.box.dir; V.boxKind = V.box.feel;
     if (mu) this.muNow = mu; this._read(V.wheels, h);

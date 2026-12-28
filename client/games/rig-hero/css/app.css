@@ -512,7 +512,7 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .nosb.fireb kbd { position: absolute; top: -5px; left: -3px; padding: 2px 5px; border-radius: 4px; background: #14110d; color: var(--bone); font: 700 11px/1 var(--body); } .touch .nosb.fireb kbd:not(.pad-tag), body.pad .nosb.fireb kbd:not(.pad-tag) { display: none; } body.keys:not(.pad) .touch .nosb.fireb kbd { display: block; }
 .gun-want.off::before { border-style: dashed; opacity: .6; }
 .gun-want, .gun-lay { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none !important; z-index: 1; } .gun-want[hidden], .gun-lay[hidden] { display: none; }
-.gun-want::before { content: ""; position: absolute; left: -17px; top: -17px; width: 34px; height: 34px; box-sizing: border-box; border: 2px solid rgba(255, 255, 255, .85); border-radius: 50%; box-shadow: 0 0 3px rgba(0, 0, 0, .8), inset 0 0 3px rgba(0, 0, 0, .8); } .gun-want.on::before { border-color: #ff6a3a; }
+.gun-want::before { content: ""; position: absolute; left: -17px; top: -17px; width: 34px; height: 34px; box-sizing: border-box; border: 2px solid rgba(255, 255, 255, .85); border-radius: 50%; box-shadow: 0 0 3px rgba(0, 0, 0, .8), inset 0 0 3px rgba(0, 0, 0, .8); } .gun-want.busy::before { border-width: 3px; border-color: #fff; } .gun-want.on::before { border-color: #ff6a3a; }
 .gun-lay::before, .gun-lay::after { content: ""; position: absolute; background: #ffb25e; box-shadow: 0 0 3px #000; } .gun-lay::before { left: -9px; top: -1px; width: 18px; height: 2px; } .gun-lay::after { left: -1px; top: -9px; width: 2px; height: 18px; } .gun-lay.wait::before, .gun-lay.wait::after { background: #c9c2b8; }
 .pedal.brake.hand { border-color: #e2452c; box-shadow: 0 0 10px rgba(226, 69, 44, .7); } .pedal.brake.hand .pedal-fill { background: #e2452c; } .pedal.brake.hand span { color: #fff; text-shadow: 0 1px 2px #000; font-size: 13px; }
 .tread-chart { display: grid; gap: 3px; margin-top: 6px; }
@@ -707,7 +707,7 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 
 /* ---- game controllers (js/gamepad.js, js/pad-ui.js) ---- */
 /* with a controller in the hand the touch steering pad and pedals step aside; a touch brings them back */
-body.pad .touch .steer, body.pad .touch .pedals, body.keys .touch .steer, body.keys .touch .pedals { display: none; }
+body.pad .touch .steer, body.pad .touch .pedals, body.keys .touch .steer, body.keys .touch .pedals, body.pad .touch .wstick, body.keys .touch .wstick { display: none; }
 body.keys .touch .key kbd { display: inline-block; }      /* split screen, a player on the keyboard */
 body.pad .touch .key kbd { display: inline-block; } body.pad .key kbd[hidden] { display: none; }
 .pad-tag { position: absolute; top: 2px; right: 2px; z-index: 2; font: 700 10px/1 var(--body); padding: 2px 4px; border-radius: 4px; background: rgba(12, 10, 8, .88); color: var(--bone); border: 1px solid rgba(241, 232, 214, .35); pointer-events: none; white-space: nowrap; }
@@ -839,6 +839,23 @@ body.pad #menu :focus, body.pad #sheet :focus { outline: 3px solid var(--amber);
 /* ---- the driving screen belongs to the game: no touch on it scrolls, zooms or selects (js/touch.js stops the same in script) */
 #view, #hud, #hud * { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .touch .pedals { touch-action: none; }
+/* ---- a rig on legs (js/hud.js, _sticks): two round sticks in place of the steering pad and the pedals. The left one walks it, any way it is pushed;
+   the right one, amber with a crosshair, aims. --d: how wide. */
+.wstick { display: none; }
+.touch .wstick { --d: 132px; display: block; position: relative; box-sizing: border-box; width: var(--d); height: var(--d); border-radius: 50%; touch-action: none; background: radial-gradient(circle, rgba(24, 20, 15, .5) 0 45%, rgba(24, 20, 15, .72) 100%); border: 1px solid var(--line); }
+.touch .wstick i { position: absolute; left: 50%; top: 50%; width: calc(var(--d) * .43); height: calc(var(--d) * .43); margin: calc(var(--d) * -.215); border-radius: 50%; background: var(--bone); opacity: .92; box-shadow: 0 2px 10px rgba(0, 0, 0, .5); }
+.wstick b { position: absolute; font-size: 12px; line-height: 1; color: var(--bone); opacity: .8; pointer-events: none; }
+.wstick b.n { top: 7px; left: 0; right: 0; text-align: center; } .wstick b.s { bottom: 7px; left: 0; right: 0; text-align: center; } .wstick b.w { left: 7px; top: calc(50% - 6px); } .wstick b.e { right: 7px; top: calc(50% - 6px); }
+.touch .wstick.go { grid-area: steer; } .touch .wstick.sights { border: 2px solid var(--amber); } .touch .wstick.sights i { background: radial-gradient(circle, #1b1408 0 11%, transparent 12%), var(--amber); }
+.wstick svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; } .wstick svg * { fill: none; stroke: var(--amber); stroke-width: 1.5; opacity: .75; } .wstick.down { border-color: var(--bone); }
+.touch.snowy .wstick { background: rgba(24, 20, 15, .76); }
+@media (orientation: portrait) and (max-width: 699px) { .touch .wstick { margin-top: 6px; align-self: end; } .touch .wstick.go { justify-self: start; } .touch .wstick.sights { grid-area: pedals; justify-self: end; } }
+@media (orientation: portrait) and (max-height: 700px) { .touch .wstick { --d: 118px; } }
+@media (orientation: landscape) and (max-height: 520px) { .touch .wstick { --d: 112px; } }
+@media (min-width: 700px) and (min-height: 521px) { .touch .wstick { --d: 168px; } }
+#hud:is([data-tight="2"], [data-tight="3"]) .wstick { --d: 104px; margin-top: 3px; }
+@media (min-width: 700px) and (min-height: 521px) { #hud:is([data-tight="2"], [data-tight="3"]) .wstick { --d: 140px; } }
+@media (orientation: landscape) and (max-height: 520px) { #hud:is([data-tight="2"], [data-tight="3"]) .wstick { --d: 98px; } }
 .fullk { min-width: 34px; padding: 6px 8px; } .fullk span { font-size: 16px; line-height: 1; }
 :fullscreen, ::backdrop { background: var(--ink); }
 

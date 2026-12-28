@@ -47,6 +47,12 @@ try {
   await A.evaluate(() => { const S = window.__rh.game.sight; S.list[1].touch = true; S.press(1); });
   check(await wait(B, () => window.__mg > 5, null, 15000), "the friend sees the machine gun firing"); await A.evaluate(() => { window.__rh.game.sight.list[1].touch = false; }); await B.waitForTimeout(1500);
   const n1 = await B.evaluate(() => window.__mg); await B.waitForTimeout(1200); check(await B.evaluate(() => window.__mg) === n1, "and stopping", n1 + " rounds seen");
+  // the walker's third weapon: one press, one grenade on both screens, and it bursts near the same place on both
+  if (ARMED === "ibex-walker") {
+    for (const p of [A, B]) await p.evaluate(() => { const c = window.__rh.game.cannon, L = c.lob.bind(c), U = c.burst.bind(c); window.__g = { up: 0, at: null }; c.lob = v => { window.__g.up++; return L(v); }; c.burst = (q, o) => { window.__g.at = [...q]; return U(q, o); }; });
+    await A.evaluate(() => { const S = window.__rh.game.sight; S.press(2); }); const both = await wait(A, () => !!window.__g.at, null, 15000) && await wait(B, () => !!window.__g.at, null, 15000), a = await A.evaluate(() => window.__g), b = await B.evaluate(() => window.__g);
+    check(both && a.up === 1 && b.up === 1 && Math.hypot(a.at[0] - b.at[0], a.at[2] - b.at[2]) < 6, "a grenade is seen on both screens, once, and bursts in the same place", JSON.stringify([a.up, b.up]) + ", " + (both ? Math.hypot(a.at[0] - b.at[0], a.at[2] - b.at[2]).toFixed(1) : "?") + " m apart"); await A.waitForTimeout(600);
+  }
   if (shot) { await B.waitForTimeout(500); await B.screenshot({ path: shot }); }
   // the Tumbler's rockets and mines travel the same way, as blasts (js/remote.js): the friend's own turn to fire, at the tank and then at bare ground
   const gone = await A.evaluate(() => { const g = window.__rh.game; window.__n = 0; const b = g.cannon.burst.bind(g.cannon); g.cannon.burst = (...a) => { window.__n++; window.__size = a[1].size; b(...a); }; return [...g.veh.p]; });
