@@ -134,6 +134,7 @@ export class RemoteRig {
     // Split screen: the other rig is in this same browser, so a touch is worked out once, by the first half, on both rigs.
     // (Each doing its own half of it, one after the other, the second would find the hit already taken out of the first.)
     const n = this.g.net, real = n && this.near ? n.peerVeh() : null; if (real && !n.first) return note;
+    const D = this.g.drag; if (D && (D.still() || real && n.peer.game().drag.still())) return note;      // waiting on the drag strip's line: nothing moves a rig off it
     const hit = real ? touch(me, real) : touch(me, v, true); if (hit > 1.5) { me._hit((hit - 1.5) * 3, "rig"); if (real) real._hit((hit - 1.5) * 3, "rig"); }
     return note;
   }

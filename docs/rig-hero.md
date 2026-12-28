@@ -95,6 +95,7 @@ node client/games/rig-hero/tests/kid-ui.mjs          # Kid controls in the brows
 node client/games/rig-hero/tests/split.mjs           # split screen, end to end, with two made-up controllers ("Split screen check passed."; LAYOUT=stack VIEW=1536x730 for one above the other)
 node client/games/rig-hero/tests/split-places.mjs    # split screen on each kind of place: both rigs start clear of each other and drive ("Split screen places passed.")
 node client/games/rig-hero/tests/split-online.mjs    # two computers, a split screen each, in one room: four drivers ("Split screen online check passed."; START=1 with a place's id for a quick look there)
+node client/games/rig-hero/tests/drag.mjs            # drag strip: Line up is the next run, lanes, two friends ("Drag strip check passed."; PART=solo or friends)
 node client/games/rig-hero/tests/together.mjs        # Regroup, the host's next trail, the ready check: two friends in a room ("Together check passed."; PART=rules, race or move for one part)
 node client/games/rig-hero/tests/voice.mjs           # voice chat: three friends, one of them only reachable through the server, then a split screen ("Voice chat check passed."; PART=friends and PART=split side by side)
 node client/games/rig-hero/tests/split-perf.mjs t34 1440x760   # what split screen costs a frame against one driver (Q=low, medium or high)
@@ -1176,6 +1177,14 @@ flats (`tools/rig-hero/tracks.json`, `drag: true`, `flat: true`; the bake levels
   its own reaction (0.16 to 0.46 s), then flat out, holding its lane. Winner is the lower reaction plus elapsed time.
 - Online, Start asks the others first ("Keeping friends together"); then the one who pressed it sends `drag` (distance, wait) and every browser runs the same tree; each rig is timed in
   its own browser and sends `dragdone` (the server's `EVENTS` list in `server/rigRooms.ts` allows both). Lanes are by id order.
+- **Line up is the next run** (owner, 2026-12-27: "it doesn't start the drag race over again"): it puts the rigs on the line
+  and the lights follow by themselves; with others here it asks everyone (`ReadyCheck`). Enter does the same as the key,
+  and on a controller Start or Line up is the first thing on the rig wheel (it was not on it at all).
+- **Nothing takes a rig off the line before a run.** What did: another rig in the same lane (a driver who comes back into
+  the room, with a new rig or after a dropped connection, has a new seat, so the lanes change over; `still` lets nothing
+  push a waiting rig, and `start` puts everyone in their own lane), a thumb still on the gas from the last run (`held`:
+  the gas counts once it has been let go), and a jump through time in progress (`Gadgets.home`).
+- A driver who only rolls off the line is not on a run after 10 s, so the next lights include them (`racing`).
 - Best time and trap speed per rig and distance are kept in the save (`save.drag`).
 - Check: drive it with `?trail=k3&hook=1`, `game.drag.start(i, wait)` and
   `game.tick`. A stock Wrangler 392 runs the quarter in 12.2 s at 110 mph (the real one: about 13.0 at 104).

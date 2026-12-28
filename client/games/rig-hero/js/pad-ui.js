@@ -101,6 +101,7 @@ export class PadUI {
     const g = this.app.game, v = g.veh, hud = g.hud, out = [];
     const add = (label, name, run, on) => out.push({ label, name, run, on: !!on });
     for (const b of hud.root.querySelectorAll(".readycard .key")) add(b.textContent, b.title, () => b.click());      // a race has been called: the answers come first
+    if (g.drag && !(g.check && g.check.open)) for (const b of hud.root.querySelectorAll(".dragbar .key")) if (!b.disabled) b === g.drag.go ? out.unshift({ label: b.textContent, name: b.title, run: () => b.click(), on: false }) : add(b.textContent, b.title, () => b.click(), b.getAttribute("aria-pressed") === "true");
     // only what this rig can switch (Stock capability, js/stock.js): no lever, no range keys; no selector, no Terrain
     if (v.kit.ranges.length > 1) for (const tc of v.kit.ranges) add(tc, tc === "2H" ? "Two-wheel drive" : tc === "4H" ? "Four high" : "Four low", () => g.setTC(tc), v.tc === tc);
     add("Tires", "Tire pressure: next setting", () => g.cyclePressure());

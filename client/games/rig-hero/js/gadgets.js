@@ -422,6 +422,12 @@ export class Gadgets {
       if (ice <= 0) T.state = "idle";
     }
   }
+  // Set down somewhere else by the game (the drag strip's line): a flight or a jump through time in progress is over, or
+  // the car would be taken on to where the jump was going.
+  home() {
+    const v = this.g.veh, T = this.tj; if (v.man) { v.man = null; this.set("fly", false); }
+    if (this.time && (T.state === "gone" || T.state === "arrive")) { this.g.model.root.visible = true; T.state = "cool"; T.t = 0; T.k = 0; } if (this.time) T.armed = false;
+  }
   _jump() {
     const g = this.g, v = g.veh, w = g.world, T = this.tj, m = v.m, hd = Math.hypot(m[6], m[8]) || 1, fx = -m[6] / hd, fz = -m[8] / hd, speed = g.world.meta.paved || g.drag ? Math.max(39.3, v.speed) : 11;
     this._flash(1); this.boom(1); this._burst(900, "bandpass", 0.8, 0.5, 0.6); g.model.root.visible = false;
