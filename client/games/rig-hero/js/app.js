@@ -79,7 +79,7 @@ class App {
     guard();      // the browser keeps its hands off: no page drag, zoom, text selection or long-press menu (touch.js)
     this.input = new Input(); this.input.feel = this.settings.touchSteer; this.padUI = new PadUI(this); this.sound = new Sound(); this.sound.on = this.settings.sound;
     this.here = new Leave(sure => this._gone(sure), () => this._back(), () => this.sound.hold());      // before unlock: a touch says the player is here, then it lets the sound go
-    for (const ev of ["pointerdown", "touchend", "keydown"]) window.addEventListener(ev, () => this.sound.unlock(), { capture: true, passive: true });
+    for (const ev of ["pointerdown", "touchend", "pointerup", "click", "keydown"]) window.addEventListener(ev, () => this.sound.unlock(), { capture: true, passive: true });
     // voice chat in an online room (voice.js). In a split screen there is one for the computer: the halves use the page's (main)
     const each = fn => { for (const a of this._apps()) fn(a); };
     this.voice = this.seat ? this.seat.split.app.voice : new Voice({ change: () => each(a => a._voiceShow()), say: t => each(a => a.game && a.game.running && !a.game.paused ? a.game.hud.say(t, 6) : a.padUI.say(t)), mic: on => { this.sound.setMic(on); each(a => a.sound.setMic(on)); }, duck: on => each(a => a.sound.duck(on)),
@@ -99,7 +99,8 @@ class App {
   // The player went to another tab or app, locked the phone or closed the page (leave.js): the drive is paused, and nothing is
   // heard, said, felt or listened to until they are back. They come back to the pause menu.
   _gone(sure) {
-    const g = this.game; if (sure && g && g.running && !g.paused && !g.done && !this._shut) g.togglePause();
+    if (!sure) return this.sound.leave(false);
+    const g = this.game; if (g && g.running && !g.paused && !g.done && !this._shut) g.togglePause();
     if (!this.seat) this.voice.leave(); this.sound.leave();
     try { if (window.speechSynthesis) speechSynthesis.cancel(); if (navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) navigator.vibrate(0); } catch (e) { /* not on this browser */ }
   }
@@ -990,7 +991,7 @@ class App {
   // Out of the drive. In a split screen that is the end of it for both, so it is asked twice while the other is driving.
   leave() { if (this.seat && !this.seat.mayEnd()) return this.padUI.say(this.seat.other + " is still driving. Press again to end it for both."); this.closeSheet(); this.quit(); }
   // This half is closing: give the graphics memory and the sound back at once, not when the browser gets round to it.
-  shut() { this._shut = true; this._letGo(); if (this.game) { this.game.dispose(); this.game = null; } if (this.sound.ctx) this.sound.ctx.close().catch(() => {}); if (this.sound.keep) this.sound.keep.pause(); this.persist(); if (this.renderer) { this.renderer.dispose(); this.renderer.forceContextLoss(); } }
+  shut() { this._shut = true; this._letGo(); if (this.game) { this.game.dispose(); this.game = null; } if (this.sound.card) this.sound.card.close().catch(() => {}); if (this.sound.keep) this.sound.keep.pause(); this.persist(); if (this.renderer) { this.renderer.dispose(); this.renderer.forceContextLoss(); } }
   quit() { if (this.seat) return this.seat.end(); if (this.net) { this.net.close(); this.net = null; } if (this.game) { const s = this.game.world.meta.state; const pit = !!this.game.derby; this._keepMud(); this.game.dispose(); this.game = null; this.renderer.clear(); if (pit) return this.derbyScreen(); this.pickTrail(s); } this.state = "menu"; }
 }
 new App();

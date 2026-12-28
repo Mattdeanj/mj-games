@@ -10,20 +10,27 @@ import { MetalSound } from "./metal-sound.js";
 const DUCK = 0.4, HELD = 3;      // HELD: seconds the sound goes on by itself once the page draws no more frames
 export class Sound {
   // vol: how loud. pan: -1 to 1, which side it comes from; split screen turns each half down and sets it to its own side.
-  constructor() { this.vol = 0.5; this.pan = 0; this.on = true; this.ctx = null; this.away = false; }
+  constructor() { this.vol = 0.5; this.pan = 0; this.on = true; this.ctx = this.card = null; this.away = this.slept = false; }
+  // The way to the phone's sound, opened on the first tap anywhere (unlock), long before there is an engine to hear. An iPhone
+  // lets a page make sound only from a tap that holds still: a finger sliding on a pedal or the steering pad does not count. A
+  // sound card first asked for when a trail had loaded therefore stayed silent until the driver happened to tap a key.
+  // `card` is the audio context; `gate` is the last thing before the speaker: whatever is to be heard goes through it.
+  open() {
+    if (this.card) return this.card; const AC = window.AudioContext || window.webkitAudioContext; if (!AC || !this.on) return null;
+    try { const c = new AC(), g = c.createGain(); g.gain.value = 1; g.connect(c.destination); this.card = c; this.gate = g; this.heldAt = -9; } catch (e) { this.card = null; } return this.card;      // open until the page first draws (hold)
+  }
   // eng: the rig's engine (engineOf in rigs.js). A different engine gets a new voice.
   start(eng) {
     eng = eng && eng.lay ? eng : { id: "plain", lay: eng ? "ev" : "i4", air: "na", fuel: "petrol", idle: 750, red: 6000 };
     if (this.ctx) { if (this.engId !== eng.id && this.buf) { if (this.voice) this.voice.stop(); this.voice = new EngineVoice(this.ctx, this.master, this.buf, eng); this.engId = eng.id; this.ev = eng.lay === "ev"; } this.unlock(); return; }
     const ev = eng.lay === "ev";
     if (!this.on) return;
-    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    const c = this.open(); if (!c) return;
     try {
-      const c = this.ctx = new AC();
+      this.ctx = c;
       this.master = c.createGain(); this.master.gain.value = this.vol;
-      let out = c.destination; if (this.pan && c.createStereoPanner) { out = c.createStereoPanner(); out.pan.value = this.pan; out.connect(c.destination); }
+      let out = this.gate; if (this.pan && c.createStereoPanner) { out = c.createStereoPanner(); out.pan.value = this.pan; out.connect(this.gate); }
       { const b = this.bus = c.createGain(); b.gain.value = this.low ? DUCK : 1; b.connect(out); out = b; }      // turned down while a friend talks
-      { const g = this.gate = c.createGain(); g.gain.value = 1; g.connect(out); out = g; this.heldAt = -9; }      // open until the page first draws (hold)
       // everything at once (engine flat out, a slide, a splash) must not clip: a limiter on the way out
       if (c.createDynamicsCompressor) { const lim = c.createDynamicsCompressor(); lim.threshold.value = -9; lim.knee.value = 8; lim.ratio.value = 8; lim.attack.value = 0.004; lim.release.value = 0.18; this.master.connect(lim); lim.connect(out); }
       else this.master.connect(out);
@@ -68,24 +75,27 @@ export class Sound {
   // the way out is only ever open for HELD seconds and has to be opened again: with no more frames it closes, on the sound
   // card's own clock, even if no script of this page ever runs again.
   hold() {
-    const c = this.ctx; if (!c || this.away) return; const t = c.currentTime; if (t - this.heldAt < 0.5) return; this.heldAt = t;
+    const c = this.card; if (!c || this.away) return; const t = c.currentTime; if (t - this.heldAt < 0.5) return; this.heldAt = t;
     const g = this.gate.gain; g.cancelScheduledValues(t); g.setTargetAtTime(1, t, 0.03); g.setTargetAtTime(0, t + HELD, 0.1);
   }
   // The player left the game (leave.js): silent at once, the sound card let go, and no claim on the phone's playback, which is
   // what lets a page be heard while another app is open. back(): as it was; a phone may want a touch first (unlock).
-  leave() {
-    this.away = true; if (this.keep) this.keep.pause(); const c = this.ctx;
-    if (c) { const g = this.gate.gain; g.cancelScheduledValues(0); g.setValueAtTime(0, c.currentTime); if (c.state !== "closed") c.suspend().catch(() => {}); }
+  // sure = false: nobody said so, only the frames stopped, which a phone hard at work does too. Then only the gate is shut:
+  // a card that was let go might need a tap to come back.
+  leave(sure = true) {
+    this.away = true; const c = this.card; if (c) { const g = this.gate.gain; g.cancelScheduledValues(0); g.setValueAtTime(0, c.currentTime); }
+    if (!sure) return; if (this.keep) this.keep.pause(); if (c && c.state !== "closed") { this.slept = true; c.suspend().catch(() => {}); }
     try { if (navigator.audioSession) navigator.audioSession.type = "auto"; } catch (e) { /* not on this browser */ }
   }
-  back() { this.away = false; if (!this.ctx || this.ctx.state === "closed") return; this.heldAt = -9; this.hold(); this.unlock(); }
+  back() { this.away = false; if (!this.card || this.card.state === "closed") return; this.heldAt = -9; this.hold(); this.unlock(); }
   // Phones only let sound start from a touch: call this from every tap until the context is running.
   // Called from every touch and key press. On an iPhone the ring/silent switch mutes Web Audio unless the page is playing
   // "media": ask for the playback audio session where the browser has one (iOS 17), and keep a silent looping <audio>
   // going, which does the same on older ones. Without this the game is mute whenever the phone is on silent.
   unlock() {
     if (this.away) return;
-    const c = this.ctx; if (c && c.state !== "running" && c.resume) c.resume().catch(() => {});
+    // (slept: a card told to stop a moment ago still says "running", and must be asked all the same)
+    const c = this.open(); if (c && c.state !== "closed" && (this.slept || c.state !== "running")) c.resume().then(() => { if (!this.away) this.slept = false; }, () => {});
     if (this.on === false) { if (this.keep && !this.keep.paused) this.keep.pause(); return; }
     try { const S = navigator.audioSession, want = this.mic ? "play-and-record" : "playback"; if (S && S.type !== want) S.type = want; } catch (e) {}
     if (!this.keep && typeof Audio === "function") { const a = this.keep = new Audio(SILENCE); a.loop = true; a.preload = "auto"; a.setAttribute("playsinline", ""); a.setAttribute("x-webkit-airplay", "deny"); }
