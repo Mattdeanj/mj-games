@@ -6,7 +6,7 @@ import path from "node:path";
 import { ROOT, loadWorld, makeRig } from "./harness.mjs";
 // the city paints a few signs on a canvas: nothing here looks at them
 const paint = new Proxy({}, { set: () => true, get: (_, k) => k === "measureText" ? () => ({ width: 10 }) : k === "getImageData" || k === "createImageData" ? (a, b, c, d) => ({ data: new Uint8ClampedArray(4 * (c || a) * (d || b)) }) : /Gradient|Pattern/.test(String(k)) ? () => ({ addColorStop() {} }) : () => {} });
-globalThis.document = { createElement: () => ({ width: 1, height: 1, style: {}, getContext: () => paint, append() {}, addEventListener() {} }), createElementNS: () => ({ style: {}, addEventListener() {} }) };
+globalThis.document = { fonts: { load: async () => [], check: () => true }, createElement: () => ({ width: 1, height: 1, style: {}, getContext: () => paint, append() {}, addEventListener() {} }), createElementNS: () => ({ style: {}, addEventListener() {} }) };
 globalThis.window = globalThis;
 const THREE = await import("../vendor/three.module.min.js"), { City } = await import("../js/city.js"), { Convoy } = await import("../js/convoy.js"), { RIG } = await import("../js/rigs.js");
 const DT = 1 / 60, MPH = 0.447, YOU = "jeep-wrangler-jl";

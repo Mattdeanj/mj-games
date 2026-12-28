@@ -10,15 +10,15 @@ const { chromium } = pw.default || pw, filter = process.argv[2] || "", SHOTS = p
 const s = await serve(), browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 const open = async (q, W, H, kid = true, extra = {}) => {
   const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: +(process.env.DPR || 1), isMobile: true, hasTouch: true }), page = await ctx.newPage(); page.errs = []; page.on("pageerror", e => page.errs.push(e.message + (e.stack || "").split("\n")[1]));
-  await page.goto(s.url + "?hook=1"); await page.waitForFunction(() => window.__rh); const key = await page.evaluate(() => { window.__rh.persist(); return Object.keys(localStorage).find(k => (localStorage[k] || "").includes("settings")); });
+  await page.goto(s.url + "?hook=1"); await page.waitForFunction(() => window.__rh); const key = await page.evaluate(() => { window.__rh.persist(); return "rig-hero-v1"; });
   if (kid) await page.evaluate(([key, extra]) => { const v = JSON.parse(localStorage[key]); Object.assign(v.settings, { kid: true, quality: "low" }, extra); localStorage[key] = JSON.stringify(v); }, [key, extra]);
   if (q) { await page.goto(s.url + q + "&hook=1"); await page.waitForFunction(() => window.__rh && window.__rh.game && window.__rh.game.running, null, { timeout: 150000 }); await page.evaluate(() => { window.__rh.game.running = false; }); }
   return page;
 };
 // drive by hand: n seconds at 30 frames, loading the ground as it goes
-const drive = (page, secs, st = 0, go = 0) => page.evaluate(async ([secs, st, go]) => { const g = window.__rh.game, t = g.input.touch, v = g.veh; let far = 0, x = v.p[0], z = v.p[2], top = 0; const lift0 = g.resets;
-  for (let i = 0; i < secs * 30; i++) { t.steer = st; t.gas = go; g.tick(1 / 30); far += Math.hypot(v.p[0] - x, v.p[2] - z); x = v.p[0]; z = v.p[2]; top = Math.max(top, v.fwdSpeed); if (i % 15 === 0) { await g.world.want(g.s); await new Promise(r => setTimeout(r, 0)); } }
-  t.steer = t.gas = 0; return { s: g.s, off: g.offRoad, far, top: top * 2.237, mph: v.fwdSpeed * 2.237, up: v.upY, lifts: g.resets - lift0, tc: v.tc, flying: !!v.man }; }, [secs, st, go]);
+const drive = (page, secs, st = 0, go = 0) => page.evaluate(async ([secs, st, go]) => { const g = window.__rh.game, t = g.input.touch, v = g.veh; let lifts = 0, far = 0, x = v.p[0], z = v.p[2], top = 0, hits = 0, was = v.speed, quiet = 0; const lift0 = g.resets;
+  for (let i = 0; i < secs * 30; i++) { t.steer = st; t.gas = go; g.tick(1 / 30); far += Math.hypot(v.p[0] - x, v.p[2] - z); x = v.p[0]; z = v.p[2]; top = Math.max(top, v.fwdSpeed); if (quiet-- <= 0 && was - v.speed > 2.5 && g.resets === lift0 + lifts) { hits++; quiet = 30; } was = v.speed; lifts = g.resets - lift0; if (i % 15 === 0) { await g.world.want(g.s); await new Promise(r => setTimeout(r, 0)); } }
+  t.steer = t.gas = 0; return { s: g.s, off: g.offRoad, far, top: top * 2.237, mph: v.fwdSpeed * 2.237, up: v.upY, lifts, hits, tc: v.tc, flying: !!v.man }; }, [secs, st, go]);
 const run = async (name, fn) => { if (filter && !name.includes(filter)) return; const t = Date.now(); await fn(); console.log("ok   " + name + " (" + ((Date.now() - t) / 1000).toFixed(0) + " s)"); };
 
 await run("settings", async () => {
@@ -88,7 +88,7 @@ await run("fly stuck", async () => {
 });
 await run("trail", async () => {
   const page = await open("?trail=t34&rig=jeep-wrangler-jl", 393, 852); let r = await drive(page, 14); assert.ok(r.s > 40 && r.top > 8 && r.top < 13, "hands off it goes along at 10 mph: " + JSON.stringify(r)); assert.equal(await page.locator(".kid-fly").count(), 0, "no Fly button on a rig that cannot");
-  r = await drive(page, 10, 0, 1); assert.ok(r.top > 11 && r.top < 30, "Go is quicker: " + r.top); r = await drive(page, 12, 1); assert.ok(r.off < 4.5 && r.far > 15, "held hard over it stays on the trail: " + JSON.stringify(r));
+  r = await drive(page, 10, 0, 1); assert.ok(r.top > 16, "Go is quicker: " + r.top); r = await drive(page, 12, 1); assert.ok(r.off < 4.5 && r.far > 15, "held hard over it stays on the trail: " + JSON.stringify(r));
   // on its roof: stood up again by itself, no time added, and away
   const clock = await page.evaluate(() => { const g = window.__rh.game, v = g.veh, [x, y, z, w] = v.q; v.q = [y, -x, w, -z]; v._basis(); v.p[1] += 1.2; return g.penalty; });
   r = await drive(page, 12); assert.ok(r.lifts >= 1 && r.up > 0.7 && r.far > 8, "back on its wheels and driving: " + JSON.stringify(r)); assert.equal(await page.evaluate(() => window.__rh.game.penalty), clock);
@@ -103,10 +103,14 @@ await run("trail", async () => {
   r = await page.evaluate(() => { const g = window.__rh.game; g._finish(); const q = g.result; return { sk: q.skipped, kid: q.kid }; }); assert.deepEqual(r, { sk: true, kid: true });
   assert.deepEqual(page.errs, []); await page.context().close();
 });
-for (const [name, q, secs, min] of [["road", "?trail=k6&rig=ford-bronco", 40, 120], ["circuit", "?trail=k5&rig=porsche-gt3-rs", 40, 120], ["slc", "?trail=k20&rig=jeep-wrangler-jl", 50, 70], ["boston", "?trail=k21&rig=jeep-wrangler-jl", 50, 70], ["town", "?trail=k30&rig=jeep-wrangler-jl", 50, 90], ["playground", "?trail=p1&rig=jeep-wrangler-jl", 50, 90], ["arena", "?trail=k4&rig=grave-digger", 40, 50], ["strip", "?trail=k3&rig=porsche-gt3-rs", 30, 80], ["race", "?trail=t34&mode=race&rig=jeep-wrangler-jl", 30, 40], ["flyer", "?trail=t34&rig=tesla-roadster&gear=thrusters", 20, 40]]) await run("place " + name, async () => {
+for (const [name, q, secs, min] of [["road", "?trail=k6&rig=ford-bronco", 40, 120], ["circuit", "?trail=k5&rig=porsche-gt3-rs", 40, 120], ["slc", "?trail=k20&rig=jeep-wrangler-jl", 50, 70], ["boston", "?trail=k21&rig=jeep-wrangler-jl", 50, 70], ["town", "?trail=k30&rig=jeep-wrangler-jl", 50, 90], ["playground", "?trail=p1&rig=jeep-wrangler-jl", 50, 90], ["arena", "?trail=k4&rig=grave-digger", 40, 50], ["strip", "?trail=k3&rig=porsche-gt3-rs", 30, 80], ["race", "?trail=t34&mode=race&rig=jeep-wrangler-jl", 30, 40], ["dunes", "?trail=k8&rig=dune-buggy", 30, 60], ["ice", "?trail=k9&rig=jeep-wrangler-jl", 30, 60], ["mud", "?trail=k10&rig=jeep-wrangler-jl", 40, 50], ["rally", "?trail=k50&rig=audi-quattro-s1", 30, 60], ["flyer", "?trail=t34&rig=tesla-roadster&gear=thrusters", 20, 40]]) await run("place " + name, async () => {
   const page = await open(q, 852, 393), a = await drive(page, secs); let b = await drive(page, 14, 1), c = await drive(page, 14, -1);
   assert.ok(a.far > min && a.top < 14, name + " hands off: " + JSON.stringify(a)); for (const r of [b, c]) assert.ok(r.far > 14 && r.up > 0.5 && !r.flying, name + " held over: " + JSON.stringify(r));
   console.log("     " + name + ": hands off " + a.far.toFixed(0) + " m (" + a.lifts + " set down), held right " + b.far.toFixed(0) + " m (" + b.lifts + "), held left " + c.far.toFixed(0) + " m (" + c.lifts + ")");
+  // Go held down: flat out where it is straight, and it still gets round, stops for what is in the way and stays on its wheels
+  const d = await drive(page, 24, 0, 1); let e = { far: 0, top: 0, lifts: 0, hits: 0 }; for (const st of [1, 0, -1, 0, 1, -1]) { const q = await drive(page, 3, st, 1); e.far += q.far; e.top = Math.max(e.top, q.top); e.lifts += q.lifts; e.hits += q.hits; }
+  const say = r => r.far.toFixed(0) + " m, top " + r.top.toFixed(0) + " mph, " + r.lifts + " set down, " + r.hits + " knocks"; console.log("     " + name + ": Go held " + say(d) + "; Go and swerving " + say(e));
+  assert.ok(d.top > 14 && d.lifts + e.lifts < 4, name + " with Go held: " + JSON.stringify([d, e]));
   assert.deepEqual(page.errs, []); await page.context().close();
 });
 await browser.close(); s.close(); console.log("Kid screen check passed.");

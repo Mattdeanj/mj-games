@@ -1,0 +1,51 @@
+/* Planning a trip (js/trip.js): the paper map on the hood, the land that rises off it, and the board at the trailhead. The
+   picture fills the screen; the words are a sheet along the bottom, or down the right side where the screen is wide. */
+#menu.trip { overflow: hidden; padding: 0; background: #14110d; touch-action: none; }
+.trip-pic, .trip-over { position: absolute; inset: 0; overflow: hidden; } .trip-over { z-index: 1; pointer-events: none; }
+.trip-live { display: block; width: 100%; height: 100%; transition: opacity .16s linear; } .trip-live.dark { opacity: 0; }
+.trip .trip-bar { position: absolute; z-index: 3; top: 0; left: 0; right: 0; margin: 0; flex-wrap: nowrap; padding: calc(10px + var(--safe-t)) calc(14px + var(--safe-r)) 10px calc(14px + var(--safe-l)); background: #1a1611; border-bottom: 1px solid var(--line); }
+.trip-bar h2 { flex: 1; min-width: 0; font-size: clamp(20px, 5.6vw, 30px); line-height: 1.02; overflow-wrap: anywhere; } .trip-bar .key { flex: none; } .trip-bar .key[hidden] { display: none; }
+#menu.trip:not([data-step="map"]) .trip-list { display: none; }
+.trip-sheet { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; max-width: none; margin: 0; padding: 0; background: #1a1611; border-top: 1px solid var(--line); } #menu.trip[data-step="board"] .trip-sheet { display: none; }
+.trip-info { display: flex; flex-direction: column; gap: 9px; padding: 10px 0 calc(12px + var(--safe-b)); min-width: 0; }
+/* the map: what the colours mean, and a card for every place in view */
+.trip-key { display: flex; flex-wrap: wrap; gap: 3px 13px; padding: 0 calc(14px + var(--safe-r)) 0 calc(14px + var(--safe-l)); font: 500 13px/1.3 var(--body); color: #d6cab2; } .trip-key span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; } .trip-key i { width: 11px; height: 11px; border-radius: 50%; }
+.trip-rail { display: flex; gap: 8px; overflow-x: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-x; scrollbar-width: none; padding: 2px calc(14px + var(--safe-r)) 2px calc(14px + var(--safe-l)); scroll-padding: 0 30px; } .trip-rail::-webkit-scrollbar { display: none; }
+.trip-card { appearance: none; flex: 0 0 148px; display: flex; flex-direction: column; gap: 3px; padding: 0 0 8px; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; background: #262018; color: var(--bone); text-align: left; cursor: pointer; } .trip-card[hidden] { display: none; }
+.trip-card .art { position: relative; height: 66px; background: #241d14 center / cover no-repeat; } .trip-card b { padding: 3px 9px 0; font: 700 17px/1.08 var(--display); letter-spacing: .02em; } .trip-card small { padding: 0 9px; margin-top: auto; font: 500 12.5px/1.25 var(--body); color: var(--dim); }
+.trip-card:hover { border-color: var(--amber); } .trip-card:focus-visible, .plank:focus-visible { outline: 3px solid var(--amber); outline-offset: 1px; }
+.trip .num { display: inline-grid; place-items: center; min-width: 25px; height: 25px; border-radius: 13px; font: 700 16px/1 var(--display); font-style: normal; } .trip-card .num { position: absolute; left: 6px; top: 6px; box-shadow: 0 1px 4px rgba(0, 0, 0, .6); } .trip-card .flag { position: absolute; right: 6px; top: 6px; width: 25px; height: 25px; display: grid; place-items: center; border-radius: 13px; background: #fff7e2; color: #22190f; font-style: normal; font-size: 15px; }
+/* the keys that lie over the pins and posts. A finger goes through them to the map, which finds the nearest one itself */
+.pin, .stop { position: absolute; left: 0; top: 0; appearance: none; border: 0; background: none; padding: 0; width: 34px; height: 34px; margin: -17px; border-radius: 50%; pointer-events: none; font: 700 16px/34px var(--display); text-align: center; color: #1b1408; }
+.pin.many { font-size: 18px; }
+.stop i { position: absolute; inset: 6px; border: 2px solid #1a120a; border-radius: 50%; box-shadow: 0 0 0 1.5px #fff3d6, 0 2px 5px rgba(0, 0, 0, .5); font: 700 14px/18px var(--display); font-style: normal; color: #1b1007; }
+ .pin:focus-visible, .stop:focus-visible, body.pad .pin:focus, body.pad .stop:focus { outline: 3px solid #fff; box-shadow: 0 0 0 6px #14110d; }
+.pin-name { position: absolute; left: 0; top: 0; padding: 0 6px; height: 22px; border-radius: 3px; background: #fdf4da; color: #2a1d0f; font: 700 14.5px/22px var(--display); letter-spacing: .02em; white-space: nowrap; box-shadow: 0 1px 4px rgba(0, 0, 0, .45); pointer-events: none; } .stop-name { font-size: 16px; }
+.trip-over.tight .stop i { inset: 8.5px; font-size: 12px; line-height: 13px; } .trip-over.plain .stop i { inset: 11px; }
+.trip-over .stop[aria-pressed="true"] { z-index: 1; } .trip-over .stop[aria-pressed="true"] i { inset: 2px; font-size: 18px; line-height: 26px; } .trip-over.plain .stop[aria-pressed="true"] i { inset: 8px; background: #ffc34d !important; }
+/* one trail */
+.trip-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 14px; font: 600 16px/1.25 var(--body); } .trip-facts, .trip-stop, .trip-acts { padding: 0 calc(14px + var(--safe-r)) 0 calc(14px + var(--safe-l)); }
+.trip-stop { margin: 0; min-height: 62px; max-height: 104px; overflow-y: auto; touch-action: pan-y; color: #d6cab2; font: 500 15px/1.38 var(--body); } .trip-stop b { font: 700 20px/1.1 var(--display); color: var(--bone); margin-right: 9px; } .trip-stop .diamonds { font-size: 14px; letter-spacing: 1px; margin-right: 9px; } .trip-stop .ok { color: #9bcb85; } .trip-stop .note { display: block; }
+.trip-acts { display: flex; gap: 8px; } .trip-acts .key { flex: 1 1 0; min-width: 0; min-height: 52px; white-space: normal; font-size: 17px; } .trip-acts .key-amber { flex-grow: 1.35; }
+/* the board: its planks are keys, laid on the wooden face in the picture */
+.trip-board { position: absolute; z-index: 2; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; } .trip-board[hidden] { display: none; } .trip-board.flat { inset: 80px 14px 14px; background: #2c1e12; }
+.board-rows { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: space-evenly; gap: 8px; overflow-y: auto; touch-action: pan-y; scrollbar-width: none; } .board-rows::-webkit-scrollbar { display: none; }
+.board-row h3 { margin: 0 0 5px; font: 700 18px/1 var(--display); letter-spacing: .07em; text-transform: uppercase; color: #ffe9bd; text-shadow: 0 1px 2px #000, 0 0 7px #000; } .board-row p { display: table; margin: 6px 0 0; padding: 4px 8px; border-radius: 4px; background: rgba(18, 11, 5, .84); color: #f4e8cf; font: 500 13.5px/1.35 var(--body); }
+.board-keys { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; } .board-row[data-n="2"] .board-keys { grid-template-columns: repeat(2, minmax(0, 1fr)); } .board-row:is([data-n="3"], [data-n="5"], [data-n="6"]) .board-keys { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.plank { appearance: none; min-height: 44px; padding: 4px 6px; border: 1px solid #1d1008; border-radius: 3px; cursor: pointer; color: #2a1a0b; font: 700 17px/1.05 var(--display); letter-spacing: .02em; background: repeating-linear-gradient(1.2deg, rgba(74, 44, 18, .1) 0 1px, transparent 1px 5px, rgba(255, 247, 222, .12) 5px 6px, transparent 6px 11px), linear-gradient(#dcc194, #c4a372); box-shadow: 0 2px 5px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 246, 220, .6); }
+.plank[aria-checked="true"] { color: #fff7e4; background: repeating-linear-gradient(1.2deg, rgba(20, 8, 2, .14) 0 1px, transparent 1px 6px), linear-gradient(#a34a1c, #853711); box-shadow: 0 1px 2px rgba(0, 0, 0, .6), inset 0 0 0 2px #ffc65a; }
+.board-foot { display: flex; } .board-go { flex: 1; min-height: 54px; font-size: 21px; }
+@media (min-width: 700px) { .trip-card { flex-basis: 176px; } .trip-card .art { height: 82px; } .trip-acts .key { font-size: 20px; } .trip-stop { font-size: 16.5px; } .plank { min-height: 52px; font-size: 20px; } .board-row h3 { font-size: 21px; } }
+/* wide: the sheet stands down the right side, and the cards run down it */
+@media (orientation: landscape) {
+  #menu.trip { --side: clamp(270px, 33%, 400px); } .trip-sheet { left: auto; top: 0; width: var(--side); border-top: 0; border-left: 1px solid var(--line); } #menu.trip:not([data-step="board"]) .trip-bar { right: var(--side); }
+  .trip-info { height: 100%; box-sizing: border-box; padding-top: calc(12px + var(--safe-t)); } .trip-rail { flex: 1; min-height: 0; flex-direction: column; overflow-x: hidden; overflow-y: auto; touch-action: pan-y; padding-left: 14px; } .trip-key, .trip-facts, .trip-stop, .trip-acts { padding-left: 14px; }
+  .trip-card { flex: none; display: grid; grid-template-columns: 92px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 2px; padding: 0; min-height: 62px; } .trip-card .art { grid-row: 1 / 3; height: auto; } .trip-card b { align-self: end; } .trip-card small { align-self: start; margin: 0; }
+  .trip-stop { flex: 1; max-height: none; min-height: 0; } .trip-acts { flex-direction: column-reverse; } .trip-acts .key { flex: none; min-height: 48px; }
+  .board-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 18px; align-content: space-evenly; }
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  .trip .trip-bar { padding-top: calc(5px + var(--safe-t)); padding-bottom: 5px; } .trip-key { font-size: 12px; gap: 2px 9px; } .trip-facts { font-size: 14px; gap: 2px 10px; } .trip-stop { font-size: 14px; } .trip-acts .key { min-height: 44px; font-size: 16px; } .trip-info { gap: 7px; padding-top: calc(8px + var(--safe-t)); padding-bottom: calc(8px + var(--safe-b)); }
+  .trip-board { gap: 5px; padding: 6px 12px; } .board-rows { gap: 5px 14px; } .plank { min-height: 34px; font-size: 15px; padding: 2px; letter-spacing: 0; } .board-row h3 { font-size: 14px; margin-bottom: 3px; } .board-row p { font-size: 12px; margin-top: 3px; padding: 2px 6px; } .board-go { min-height: 42px; font-size: 18px; } .board-row p span, .board-row p.extra { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .trip-live { transition: none; } }

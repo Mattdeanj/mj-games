@@ -70,7 +70,7 @@ const ANY = A(4.10, [3.73, 4.10, 4.56, 4.88], true);
 const idsOf = gearIds => gearIds ? [...gearIds] : [];
 // The Regear row for a build: null when there is nothing to swap (electric drive, as the build is powered now).
 export function axleChoices(rig, gearIds) {
-  if (!rig || rig.pod) return null;
+  if (!rig || rig.pod || rig.tracks) return null;
   const eng = engineOf(rig, idsOf(gearIds)); if (!eng || eng.lay === "ev") return null;
   return AXLE[rig.id] || ANY;
 }
@@ -103,6 +103,23 @@ export function gearingOf(rig, gearIds) {
   const c = axleChoices(rig, gearIds); if (!c) return { axle: 1, gearing: 1, ratio: 0 };
   const ratio = axleOf(rig, gearIds), axle = ratio / c.stock;
   return { axle, gearing: axle * rig.tire / gearTire(rig, tireOf(rig, gearIds)), ratio };
+}
+// The road speed (m/s) that puts the engine on its redline in the reference gear (gearbox.js), in high range: worked out from the
+// real gearing, the redline through the gearbox, the axle and the tyre, the same sum the Regear row prints. (Before, one gear was
+// simply set to reach the redline at the rig's top speed, so a Willys pulled first gear to 50 mph; the real one is done at 26.)
+// An engine swap keeps the rig's own first gear overall and spaces the rest as its own box does, so an engine that revs
+// higher goes further in each gear, up to SWAP_FIRST times as far, or as far as top gear needs to reach
+// SWAP_TOP (m/s): past that the axle is geared to suit it (the 19,000 rpm V10 pulled a
+// K5 to 140 mph in first). TOP_LEAST (m/s): what top gear is good for at the very least, whatever tires it stands on. 0 for a rig whose gearing nobody published (GUESSED): there the top speed still sets it.
+const GUESSED = ["tumbler", "red-bull-rb1", "porsche-gt3-rs", "lancia-delta-s4"];
+const SWAP_FIRST = 1.25, SWAP_TOP = 80, EV_RED = 6000, TOP_LEAST = 22.4;
+export function redlineSpeed(rig, gearIds) {
+  const c = axleChoices(rig, gearIds); if (!c || GUESSED.indexOf(rig.id) >= 0) return 0;
+  const own = boxOf(rig, engineOf(rig, [])), e = engineOf(rig, idsOf(gearIds)), b = boxOf(rig, e); if (own.kind === "ev" && !rig.ev) return 0;
+  const first = (own.kind === "ev" ? b.r[0] : own.r[own.lo - 1]) * c.stock;      // overall, in the gear it pulls away in
+  const at = rpm => rpm * Math.PI / 30 * rig.tire * 0.0127 / first * b.r[b.lo - 1] / b.r[b.ref - 1], top = b.r[b.n - 1] / b.r[b.ref - 1];
+  const v = Math.min(at(e.red), Math.max(at(SWAP_FIRST * (own.kind === "ev" ? EV_RED : engineOf(rig, []).red)), SWAP_TOP * top)) / gearingOf(rig, gearIds).gearing;
+  return Math.max(v, TOP_LEAST * top);
 }
 // First gear x low range x axle (no low range: first gear x axle). 0 for electric drive.
 export function crawlRatio(rig, gearIds) {

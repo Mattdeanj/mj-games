@@ -50,6 +50,11 @@ try {
   // ---- muted
   await A.tap(".actions .key:has-text('Mic on')"); check(/^Muted/.test(await key(A)), "the key mutes", await key(A)); check(await quiet(B, "Ann"), "a muted friend is not heard"); check(await hears(A, "Bo"), "but still hears"); check((await see(B)).peers[0].muted, "and shows as muted");
   await A.tap(".actions .key:has-text('Muted')"); check(await hears(B, "Ann"), "and is heard again when unmuted");
+  // ---- Ann goes to another app and comes back (leave.js)
+  const hide = on => A.evaluate(on => { Object.defineProperty(document, "hidden", { value: on, configurable: true }); document.dispatchEvent(new Event("visibilitychange")); }, on);
+  await hide(true); check(await wait(A, () => window.__tracks.every(t => t.readyState === "ended") && window.__rh.voice.ctx.state === "suspended" && [...window.__rh.voice.peers.values()].every(p => !p.el || p.el.paused)), "leaving the game closes the microphone and silences the friends"); check(await quiet(B, "Ann"), "Ann is not heard while away"); check(await wait(B, () => [...window.__rh.voice.peers.values()][0].muted, null, 5000), "and shows as muted");
+  await hide(false); check(await wait(A, () => window.__tracks.filter(t => t.readyState === "live").length === 1), "back: one microphone open"); check(await hears(B, "Ann") && await hears(A, "Bo"), "and both hear each other again"); check(await wait(B, () => ![...window.__rh.voice.peers.values()][0].muted, null, 5000), "and Ann is no longer muted");
+  await A.evaluate(() => { const g = window.__rh.game; if (g.paused) g.togglePause(); });
   // ---- the server carries it
   const C = await driver("Cy", { q: "?room=" + code, alone: true }); await C.keyboard.press("j"); check(await wait(C, () => window.__rh.voice.state === "on" && window.__rh.voice.peers.size === 2), "Cy joins the talk");
   check(await hears(C, "Ann", 25000) && await hears(C, "Bo"), "Cy, whom no device can reach, hears both"); check(await hears(A, "Cy") && await hears(B, "Cy"), "and both hear Cy"); let c = await see(C); check(c.peers.every(p => !p.direct), "through the server", c.peers); check((await see(A)).peers.find(p => p.name === "Bo").direct, "while Ann and Bo stay direct");
@@ -60,6 +65,9 @@ try {
   await A.locator("[data-set=voice] button", { hasText: "Off" }).tap(); a = await see(A); check(a.state === "off" && a.open === 0 && !a.peers.length, "Off closes the microphone", a.line); check(await wait(B, () => window.__rh.voice.peers.size === 1), "and Ann is gone from the talk");
   await A.locator("[data-set=voice] button", { hasText: "On" }).tap(); check(await hears(A, "Bo") && await hears(B, "Ann"), "and On brings Ann back");
   await C.close();
+  // ---- the host takes the room to the next trail: the talk goes on, through the loading and after it
+  { const before = (await see(A)).asked, to = trail === "t5" ? "t17" : "t5"; await A.evaluate(id => window.__rh.goNext(id), to); check(await wait(B, () => window.__rh._loading, null, 8000) && await hears(B, "Ann") && await A.evaluate(() => window.__rh.voice.state === "on"), "on the way to the next trail they still hear each other");
+    for (const p of [A, B]) await wait(p, id => window.__rh.game && window.__rh.game.trailId === id && window.__rh.game.running, to, 180000); check(await hears(A, "Bo") && await hears(B, "Ann"), "and there too"); a = await see(A); check(a.asked === before && a.open === 1, "without asking for the microphone again", a.asked); await A.evaluate(() => window.__rh.game.togglePause()); }
   // ---- a microphone that is refused
   const D = await driver("Di", { q: "?room=" + code, shy: true }); await D.keyboard.press("j"); check(await wait(D, () => window.__rh.voice.state === "listen"), "without a microphone a friend can still listen", (await see(D)).line); check(await hears(D, "Ann", 25000), "and hears the others"); await D.close();
   // ---- leaving

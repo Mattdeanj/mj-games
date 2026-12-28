@@ -13,6 +13,7 @@ const STUN = [{ urls: ["stun:stun.l.google.com:19302", "stun:stun.cloudflare.com
 const DIRECT_WAIT = 4000;      // ms a new link gets before the server starts carrying the sound
 const AGAIN = 8000, AGAIN_MOST = 60000;      // ms before a failed link is tried again: doubling from, to
 const GATE = 0.012, HANG = 12, LEAD = 0.12, LATE = 0.5;      // carried sound: loudness that counts as talking, packets sent on after it, seconds held back so it plays smoothly, and the most it may lag
+export const LOUDEST = 2;
 const TALK = 0.015, HOLD = 450;      // loudness that shows as talking, ms it stays shown
 const MIC = { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } };
 
@@ -44,12 +45,12 @@ const loud = a => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * a[
 // ----------------------------------------------------------------
 export class Voice {
   // change(): something to show changed · say(text): a line for the driver · mic(on): the microphone opens or has closed · duck(on): a friend talks
+  // loud(name): how loud that friend was set, 1 as they come · keep(name, v): remember it
   constructor(h) {
     this.h = h; this.net = null; this.on = this.muted = this.starting = this.deaf = false; this.why = "";      // deaf: no microphone, listening only, and why
     this.peers = new Map(); this.stream = null; this.ctx = null; this.turn = 0; this.meAt = 0; this._tail = 0; this._pre = null; this._st = { p: 0, i: 0 };
     if (typeof document !== "undefined") {
       for (const ev of ["pointerdown", "touchend", "keydown"]) window.addEventListener(ev, () => this.poke(), { capture: true, passive: true });
-      document.addEventListener("visibilitychange", () => { if (!document.hidden) this._wake(); });
     }
   }
   get can() { return !!(this.net && this.net.code); }
@@ -68,7 +69,7 @@ export class Voice {
   async start() {
     if (this.on || this.starting || !this.can) return; const turn = ++this.turn; this.starting = true; this.muted = false; this.h.change();
     const st = await this._mic(); if (turn !== this.turn) { if (st) for (const t of st.getTracks()) t.stop(); return; }
-    this.starting = false; this.on = true; this._use(st); this.timer = setInterval(() => this._tick(), 120);
+    this.starting = false; this.on = true; this._use(st); if (this.away) this._rest(); this.timer = setInterval(() => this._tick(), 120);
     this.h.change(); if (this.deaf) this.h.say(this.why); await this._announce();
   }
   stop() {
@@ -92,7 +93,7 @@ export class Voice {
     }
   }
   _use(st) {
-    this.stream = st; this.deaf = !st; const AC = window.AudioContext || window.webkitAudioContext; if (!this.ctx && AC) { try { this.ctx = new AC(); } catch (e) { this.ctx = null; } }
+    this.stream = st; this.deaf = !st; const AC = window.AudioContext || window.webkitAudioContext; if (!this.ctx && AC) { try { const c = this.ctx = new AC(); c.onstatechange = () => { if (this.ctx === c) for (const p of this.peers.values()) this._level(p); }; } catch (e) { this.ctx = null; } }
     if (!st) return; const t = st.getAudioTracks()[0]; t.enabled = !this.muted; t.onended = () => this._lost(st);
     this._tap(st);
   }
@@ -111,22 +112,30 @@ export class Voice {
     if (to.length) { if (this._pre) this.net.talk(to, encode(this._pre, this._st)); this._pre = null; this.net.talk(to, encode(a, this._st)); } else this._pre = a;      // the packet before the first one goes along: the start of a word is quiet
   }
   // The device took the microphone away (a phone call, a headset pulled out): ask for it again when the page is in view.
-  _lost(st) { if (this.stream !== st || !this.on) return; if (document.hidden) { this._gone = true; return; } this._again(); }
+  _lost(st) { if (this.stream !== st || !this.on) return; if (this.away) { this._gone = true; return; } this._again(); }
   async _again() {
     this._gone = false; const turn = this.turn, st = await this._mic(); if (turn !== this.turn || !this.on) { if (st) for (const t of st.getTracks()) t.stop(); return; }
-    this._unhook(); this._use(st); const t = st ? st.getAudioTracks()[0] : null; for (const p of this.peers.values()) if (p.pc) for (const s of p.pc.getSenders()) s.replaceTrack(t).catch(() => {});
+    this._unhook(); this._use(st); if (this.away) this._rest(); const t = st ? st.getAudioTracks()[0] : null; for (const p of this.peers.values()) if (p.pc) for (const s of p.pc.getSenders()) s.replaceTrack(this.stream ? t : null).catch(() => {});
     if (!st) this.h.say(this.why); this.h.change();
   }
-  _wake() { if (!this.on) return; this.poke(); const t = this.stream && this.stream.getAudioTracks()[0]; if (this._gone || t && t.readyState === "ended") this._again(); }
+  // The driver left the game (leave.js): the microphone is closed, not just muted, nobody is heard, and the friends see them
+  // muted. The seat in the talk stays, and back() takes it up again.
+  leave() { if (this.away) return; this.away = true; if (!this.on) return; this._rest(); if (this.net && this.net.up) this.net.voice(true, true); this.h.duck(false); this.h.change(); }
+  _rest() { if (this.stream) this._gone = true; this._unhook(); this.h.mic(false); if (this.ctx) this.ctx.suspend().catch(() => {}); for (const p of this.peers.values()) if (p.el) p.el.pause(); }
+  async back() {
+    if (!this.away) return; this.away = false; if (!this.on) return; const turn = this.turn; await this._wake();
+    if (this.on && !this.away && turn === this.turn && this.net && this.net.up) this.net.voice(true, this.muted || this.deaf);
+  }
+  async _wake() { if (!this.on) return; this.poke(); const t = this.stream && this.stream.getAudioTracks()[0]; if (this._gone || t && t.readyState === "ended") await this._again(); }
   _unhook() { if (this._src) { try { this._src.disconnect(); } catch (e) { /* gone */ } this._src = null; } const s = this.stream; this.stream = null; if (s) for (const t of s.getTracks()) { t.onended = null; t.stop(); } }
   _close() { this._unhook(); if (this.ctx) this.ctx.close().catch(() => {}); this.ctx = this._mod = null; this._gone = false; this._pre = null; this._tail = 0; this.h.mic(false); }
   // A browser may hold sound back until the page is touched: tried again on every touch and key.
-  poke() { if (!this.on) return; if (this.ctx && this.ctx.state !== "running") this.ctx.resume().catch(() => {}); for (const p of this.peers.values()) if (p.el && p.el.paused) p.el.play().catch(() => {}); }
+  poke() { if (!this.on || this.away) return; if (this.ctx && this.ctx.state !== "running") this.ctx.resume().catch(() => {}); for (const p of this.peers.values()) if (p.el && p.el.paused) p.el.play().catch(() => {}); }
 
   // ---- the friends
   // Whoever turns voice on later calls those who had it on already, so two never call each other at once.
   async _announce() {
-    const turn = this.turn, seat = this.net.you, r = await this.net.voice(true, this.muted || this.deaf); if (turn !== this.turn || !this.net || seat !== this.net.you) return;
+    const turn = this.turn, seat = this.net.you, r = await this.net.voice(true, this.muted || this.deaf || !!this.away); if (turn !== this.turn || !this.net || seat !== this.net.you) return;
     if (r.error) { if (!this.net.up) return;      // the seat is being taken again: _seated comes back here
       this.stop(); this.h.say("Voice chat could not start: the game server did not take it. Try again in a minute."); return; }
     for (const v of r.others) { this._meet(v); this._call(v.id); } this.h.change();
@@ -138,15 +147,15 @@ export class Voice {
     if (!this.on) { if (!this.starting && !v.muted && this._told !== v.id) { this._told = v.id; this.h.say(v.name + " turned voice chat on. Turn yours on to talk."); } return; }
     const p = this.peers.get(v.id); if (p) p.muted = v.muted; else { this._meet(v); this.h.say(v.name + " joined the voice chat" + (this.deaf || this.muted ? "." : " and can hear you.")); } this.h.change();
   }
-  _meet(v) { this._drop(v.id); this.peers.set(v.id, { id: v.id, name: v.name, muted: v.muted, pc: null, sid: 0, calls: false, ice: [], set: false, direct: false, since: performance.now(), wait: AGAIN, el: null, at: 0, next: 0, talking: false }); }
-  _hang(p) { p.direct = p.set = false; p.ice = []; clearTimeout(p.redo); if (p.pc) { p.pc.onconnectionstatechange = p.pc.onicecandidate = p.pc.ontrack = null; p.pc.close(); p.pc = null; } if (p.el) { p.el.pause(); p.el.srcObject = null; p.el = null; } }
-  _drop(id) { const p = this.peers.get(id); if (!p) return false; this._hang(p); this.peers.delete(id); return true; }
+  _meet(v) { this._drop(v.id); this.peers.set(v.id, { id: v.id, name: v.name, muted: v.muted, pc: null, sid: 0, calls: false, ice: [], set: false, direct: false, since: performance.now(), wait: AGAIN, vol: this.h.loud ? this.h.loud(v.name) : 1, out: null, src: null, el: null, at: 0, next: 0, talking: false }); }
+  _hang(p) { p.direct = p.set = false; p.ice = []; clearTimeout(p.redo); if (p.pc) { p.pc.onconnectionstatechange = p.pc.onicecandidate = p.pc.ontrack = null; p.pc.close(); p.pc = null; } if (p.src) { p.src.disconnect(); p.src = null; } if (p.el) { p.el.pause(); p.el.srcObject = null; p.el = null; } }
+  _drop(id) { const p = this.peers.get(id); if (!p) return false; this._hang(p); if (p.out) { p.out.disconnect(); p.out = null; } this.peers.delete(id); return true; }
 
   // ---- the direct link
   _link(p, sid) {
     this._hang(p); if (typeof RTCPeerConnection !== "function") return null; p.sid = sid; let pc; try { pc = p.pc = new RTCPeerConnection({ iceServers: STUN }); } catch (e) { return null; }
     pc.onicecandidate = e => { if (e.candidate) this.net.signal(p.id, { t: "ice", sid, c: e.candidate.toJSON() }); };
-    pc.ontrack = e => { const a = p.el || (p.el = new Audio()); a.autoplay = true; a.setAttribute("playsinline", ""); a.srcObject = new MediaStream([e.track]); a.play().catch(() => {}); };
+    pc.ontrack = e => { const a = p.el || (p.el = new Audio()); a.autoplay = true; a.setAttribute("playsinline", ""); a.srcObject = new MediaStream([e.track]); this._level(p); if (!this.away) a.play().catch(() => {}); };
     pc.onconnectionstatechange = () => {
       const s = pc.connectionState; p.direct = s === "connected"; if (p.direct) { p.wait = AGAIN; p.since = 0; }      // (since 0: if it breaks later the server steps in at once)
       if (s === "failed" && p.calls) { p.redo = setTimeout(() => this._call(p.id), p.wait); p.wait = Math.min(AGAIN_MOST, p.wait * 2); }
@@ -179,16 +188,29 @@ export class Voice {
   _heard(id, a) {
     const p = this.peers.get(id), c = this.ctx; if (!p || p.direct || !this.on || !c || c.state !== "running") return; const x = decode(new Uint8Array(a.buffer || a, a.byteOffset || 0, a.byteLength)); if (!x) return;
     if (loud(x) > TALK) p.at = performance.now(); const t = c.currentTime; if (p.next < t) p.next = t + LEAD; if (p.next > t + LATE) return;
-    const b = c.createBuffer(1, x.length, 16000), s = c.createBufferSource(); b.copyToChannel(x, 0); s.buffer = b; s.connect(c.destination); s.start(p.next); p.next += b.duration;
+    const b = c.createBuffer(1, x.length, 16000), s = c.createBufferSource(); b.copyToChannel(x, 0); s.buffer = b; s.connect(this._out(p)); s.start(p.next); p.next += b.duration;
   }
   _full() { if (this._toldFull) return; this._toldFull = true; this.h.say("The server has carried all the voice it can today. Friends your device cannot reach directly will not hear you."); }
+
+  // ---- how loud each friend is: 0 silent, 1 as they come, 2 (LOUDEST) twice that
+  volume(id) { const p = this.peers.get(id); return p ? p.vol : null; }
+  setVolume(id, v) { const p = this.peers.get(id); if (!p) return; p.vol = clip(v, 0, LOUDEST); if (this.h.keep) this.h.keep(p.name, p.vol); this._level(p); this.h.change(); }
+  _out(p) { if (!p.out) { p.out = this.ctx.createGain(); p.out.gain.value = p.vol; p.out.connect(this.ctx.destination); } return p.out; }
+  // A direct link plays through an audio element, whose own volume does for turning a friend down. It cannot go above 1, and
+  // on an iPhone it cannot be set at all: then the sound goes round through a gain instead, and the element is only muted
+  // (it has to stay: without one Chrome sends nothing round). While that way is shut the element plays, at its own loudness.
+  _level(p) {
+    const e = p.el, c = this.ctx; if (p.out) p.out.gain.value = p.vol; if (!e) return; e.volume = Math.min(1, p.vol); const round = p.vol > 0 && Math.abs(e.volume - p.vol) > 0.01;
+    if (round && c && c.state === "running") { if (!p.src) { p.src = c.createMediaStreamSource(e.srcObject); p.src.connect(this._out(p)); } e.muted = true; }
+    else { if (p.src) { p.src.disconnect(); p.src = null; } e.muted = p.vol === 0; }
+  }
 
   // ---- who is talking
   _tick() {
     const t = performance.now(); let any = false, change = false;
     for (const p of this.peers.values()) {
       if (p.direct) { const r = p.pc.getReceivers()[0], s = r && r.getSynchronizationSources ? r.getSynchronizationSources()[0] : null; if (s && s.audioLevel > TALK) p.at = t; }
-      const on = !p.muted && t - p.at < HOLD && p.at > 0; if (on !== p.talking) { p.talking = on; change = true; } any = any || on;
+      const on = !p.muted && t - p.at < HOLD && p.at > 0; if (on !== p.talking) { p.talking = on; change = true; } any = any || on && p.vol > 0;
     }
     const me = !this.muted && this.meAt > 0 && t - this.meAt < HOLD; if (me !== this.me) { this.me = me; change = true; }
     this.h.duck(any); if (change) this.h.change();

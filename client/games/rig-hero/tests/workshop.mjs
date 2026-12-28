@@ -38,7 +38,7 @@ async function check([view, width, height, touch]) {
   // the list scrolled by hand takes the camera with it
   await page.waitForTimeout(750); await page.evaluate(() => { const l = document.querySelector(".shop-sheet"), to = document.querySelector('.fit-row[data-bay="lift"]'); l.dispatchEvent(new Event("touchmove")); l.scrollTop += to.getBoundingClientRect().top - l.getBoundingClientRect().top - 4; }); await page.waitForFunction(() => /^(lift|axle|susp)$/.test(__rh.shopView.info().at), null, { timeout: 10000 });
   // and out again, and gone
-  await hit(page.locator(".shop-bar .in-shop")); await settled("lot", 0); assert.equal(await page.locator(".lot-worn").textContent(), "Fitted: 2 mods, 1 gear card"); const v = await page.evaluateHandle(() => __rh.shopView); await page.evaluate(() => __rh.trails()); await page.waitForFunction(v => v.dead, v); assert.equal(await page.evaluate(() => document.getElementById("menu").className), "", "the next page is a plain one");
+  await hit(page.locator(".shop-bar .in-shop")); await settled("lot", 0); assert.equal(await page.locator(".lot-worn").textContent(), "Fitted: 2 mods, 1 gear card"); const v = await page.evaluateHandle(() => __rh.shopView); await page.evaluate(() => __rh.trails()); await page.waitForFunction(v => v.dead || v.away, v); await page.evaluate(() => __rh._letGo()); await page.waitForFunction(v => v.dead, v); assert.equal(await page.evaluate(() => document.getElementById("menu").className), "", "the next page is a plain one");
   assert.deepEqual(errs, []); await ctx.close();
 }
 try {

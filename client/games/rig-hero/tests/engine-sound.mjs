@@ -6,7 +6,7 @@ const pw = await import(process.env.PLAYWRIGHT_MODULE || "playwright").catch(() 
 const { chromium } = pw.default || pw;
 const s = await serve(), b = await chromium.launch(), page = await b.newPage();
 page.on("pageerror", e => console.log("pageerror", e.message));
-await page.goto(s.url + "tests/blank.html").catch(() => {}); await page.goto(s.url);
+await page.goto(s.url + "blank");      // an empty page of this site: the menu would only be in the way
 const rows = await page.evaluate(async () => {
   const { EngineVoice } = await import("./js/engine-sound.js"), { ENGINES, SWAPS, engineOf, RIG } = await import("./js/rigs.js"), out = [];
   const ids = Object.keys(ENGINES).concat(["suzuki-jimny+sc", "jeep-wrangler-jl+t1", "jeep-wrangler-jl+t2", "jeep-wrangler-jl+t3", "jeep-wrangler-jl+t3+isc", "jeep-wrangler-jl+t3+itwin", "jeep-wrangler-jl+iturbo", "suzuki-jimny+t1", "suzuki-jimny+itwin", "ford-bronco+t3", "ford-bronco+ina", "jeep-wrangler-jl+2jz+t3+isc", "rivian-r1t+t3+isc"], SWAPS.map(s => "suzuki-jimny+" + s.id), ["rivian-r1t+2jz", "jeep-wrangler-jl+tesla-tri+sc"]);

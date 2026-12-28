@@ -20,6 +20,7 @@ const SCENES = [
   ["thr-db5", "?trail=t34&rig=aston-db5&gear=nitrous,thrusters,winch"],
   ["db5", "?trail=t34&rig=aston-db5&gear=nitrous"],
   ["roadster", "?trail=t34&rig=tesla-roadster&gear=nitrous"],
+  ["tank", "?trail=t34&rig=m1-abrams&gear=winch,shovel,drone-survey&convoy=ford-bronco"],      // its round key is Fire, and it has no rig controls to fold out
   ["delorean", "?trail=t34&rig=delorean&gear=nitrous"],
   ["lever", "?trail=t34&rig=red-bull-rb1&gear=nitrous,thrusters"],
   ["drag", "?trail=k3&rig=porsche-gt3-rs&gear=nitrous"],
@@ -30,17 +31,24 @@ const SCENES = [
   ["monaco-race", "?trail=k5&mode=race&rig=porsche-gt3-rs&gear=nitrous"],
   ["monaco-f1", "?trail=k5&mode=race&rig=red-bull-rb1&gear=nitrous,thrusters"],
   ["arena", "?trail=k4&rig=grave-digger&gear=nitrous"],
+  ["derby", "?trail=k4&mode=derby&rig=tumbler&gear=nitrous"],      // the damage picture, how many are left, and the weapons
+  ["damage", "?trail=t34&rig=jeep-wrangler-jl&gear=winch,nitrous,thrusters,tow-strap&hurt"],      // the Damage switch on, and the rig hurt: the damage picture and the Repair key
+  ["damage-arena", "?trail=k4&rig=grave-digger&gear=nitrous&hurt"],
   ["raceday", "?trail=k7&rig=audi-quattro-s1&gear=nitrous"],
+  ["rally", "?trail=k50&rig=audi-quattro-s1&gear=nitrous"],      // a rally stage: the pace notes with the gauges, the start count
   ["city", "?trail=k20&rig=jeep-wrangler-jl&gear=nitrous,winch"],
   ["town", "?trail=k30&rig=jeep-wrangler-jl&gear=nitrous,thrusters,winch"],
+  ["dunes", "?trail=k8&rig=dune-buggy&gear=nitrous,thrusters,winch"],
   ["jobs", "?trail=t34&mode=jobs&rig=jeep-wrangler-jl&gear=winch,tow-strap,nitrous"],
-  ["online", "?trail=t34&rig=jeep-wrangler-jl&gear=winch,traction-boards,nitrous,thrusters", true],      // in a room with a friend beside you: Jump, Strap and Voice, and the room line (with all six cards, 3 of 1,152 layouts on the two smallest phones still touch, as they did before the Voice key)
+  ["online", "?trail=t34&rig=jeep-wrangler-jl&gear=winch,traction-boards,nitrous,thrusters", true],      // in a room with a friend beside you: Jump, Strap, Regroup and Voice, the room line, and the card of a race that has been called (with all six cards, 3 of 1,152 layouts on the two smallest phones still touch, as they did before the Voice key)
 ];
 // a room without a server, for the scenes marked true
 const online = async page => {
   await page.evaluate(() => { const a = window.__rh, g = a.game, no = () => {}; a.drive("t34", null, null, { code: "WKHW", trail: "t34", up: true, you: "d1", drivers: [], info: { rig: g.rig.id, gear: [...g.gear] }, event: no, state: no, close: no, voice: async () => ({ ok: true, others: [] }) }); });
   await page.waitForFunction(() => { const g = window.__rh.game; return g && g.running && g.net; }, null, { timeout: 120000 });
-  await page.evaluate(() => { const a = window.__rh, g = a.game; g.running = false; g.convoy = { seen: true, name: "Montgomery Bee P1", strap: false }; g.remotes.set("d2", {}); a.voice.net = g.net; a.voice.on = a.voice.deaf = true; });
+  await page.evaluate(() => { const a = window.__rh, g = a.game; g.running = false; g.convoy = { seen: true, name: "Montgomery Bee P1", strap: false }; g.remotes.set("d2", {}); a.voice.net = g.net; a.voice.on = a.voice.deaf = true;
+    g.regroup.key.hidden = false; g.regroup.show = () => {}; g.remotes.set("d3", {}); g.remotes.set("d4", {}); g.net.drivers = ["d2", "d3", "d4"].map((id, i) => ({ id, name: "Montgomery B" + i }));      // four in the room, one of them asking for a race
+    g.check.c = { by: "d2", name: "Montgomery Bee P1", data: 900, me: 0, said: new Map(), at: 1e9, since: 1e9 }; g.check.draw(); g.check.beat = () => {}; });
 };
 // [name, width, height, touch, safe areas: top right bottom left]
 const VIEWS = [
@@ -82,9 +90,11 @@ const measure = (st) => {
   hud.banner.innerHTML = "<b>Hell's Gate conquered</b><span>Clean, no reset</span>"; hud.banner.classList.toggle("show", !!st.say); hud.banner.style.animation = "none";
   for (const e of root.querySelectorAll(".dragtree")) { e.hidden = !st.extra; e.parentNode.classList.toggle("lit", !!st.extra); }      // the start lights, as during a run
   // the start lights of a race, and the freestyle arena's score bar and trick call, as during a run
-  for (const e of root.querySelectorAll(".racelamps")) e.hidden = !st.extra;
+  const card = root.querySelector(".readycard"); if (card) card.style.display = st.say ? "" : "none";      // a race is being called; its lights come after
+  for (const e of root.querySelectorAll(".racelamps")) e.hidden = !st.extra || !!(card && st.say);
   for (const e of root.querySelectorAll(".arenabar")) e.classList.toggle("live", !!st.extra);
   for (const e of root.querySelectorAll(".arenacall")) { if (st.extra && !e.firstChild) e.innerHTML = "<b>Backflip</b><span>+2,400</span>"; e.style.animation = "none"; e.style.opacity = st.extra ? 1 : 0; }
+  if (g.rally) { const n = g.rally.notes, long = q => (q.long ? 5 : 0) + (q.tightens ? 9 : 0) + (q.dir && q.crest ? 6 : 0); g.rally.next = Math.min(n.length - 3, n.reduce((b, x, k) => long(x) > long(n[b]) ? k : b, 0)); g.rally._draw(true); g.rally.count.textContent = "GO"; }      // its longest note
   hud.frame(0); hud.sync();
   if (hud.act.pull) hud.act.pull.hidden = hud.act.dbl.hidden = !st.extra; hud.act.retry.hidden = !st.extra; hud.again.hidden = !st.extra;
   hud.fit(true);      // the screen tightens itself when everything does not fit (js/hud.js)
@@ -107,7 +117,7 @@ const measure = (st) => {
   for (const b of boxes) { if (b.soft) continue; const t = document.elementFromPoint((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2); if (!t || !(b.e === t || b.e.contains(t))) out.push(b.n + " covered by " + (t ? name(t) : "nothing")); }
   // the keys that hide and bring back the rig controls and the gear keys, and every gear and gadget key, must be in
   // sight and take a touch whatever else is shown (inside a box that slides or clips, a key can vanish without overlapping anything)
-  for (const [sel, n] of [[".acts-fold", "gear keys hide key"], [st.dash ? ".dash .d-hide" : ".dash-show", "rig controls hide key"]].concat([...root.querySelectorAll(".actions .key, .gadgets .key")].filter(b => !b.hidden && getComputedStyle(b).display !== "none" && b.offsetParent && !b.classList.contains("acts-fold")).map(b => [b, "key " + b.textContent.trim().slice(0, 14)]))) {
+  for (const [sel, n] of [[".acts-fold", "gear keys hide key"], ...(root.querySelector(".dash.bare") ? [] : [[st.dash ? ".dash .d-hide" : ".dash-show", "rig controls hide key"]])].concat([...root.querySelectorAll(".actions .key, .gadgets .key")].filter(b => !b.hidden && getComputedStyle(b).display !== "none" && b.offsetParent && !b.classList.contains("acts-fold")).map(b => [b, "key " + b.textContent.trim().slice(0, 14)]))) {
     const e = typeof sel === "string" ? root.querySelector(sel) : sel, r = e && e.getBoundingClientRect(), t = r && document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
     if (!e || r.width < 18 || r.height < 18) out.push(n + " missing"); else if (!t || !(e === t || e.contains(t))) out.push(n + " out of sight");
   }
@@ -129,6 +139,7 @@ for (const touch of [true, false]) {
     await page.waitForFunction(() => window.__rh && window.__rh.game && window.__rh.game.running, null, { timeout: 120000 });
     if (room) await online(page);
     await page.evaluate(() => { window.__rh.game.running = false; });
+    if (q.includes("&hurt")) await page.evaluate(() => { const g = window.__rh.game; g.settings.damage = true; g.setDamage(true); const D = g.harm.me.dmg; D.wheel(0, 200, null); D.rad = 0; D.taken = 60; D.engine = 40; g.harm.tick(1 / 60); });
     const has = await page.evaluate(() => { const g = window.__rh.game; return { panel: !!(g.gadgets && g.gadgets.panel), manual: !!g.hud.shifter.el }; });
     for (const [view, W, H, t, safe] of VIEWS) {
       if (t !== touch || (filter && !scene.includes(filter) && !views.includes(view))) continue;

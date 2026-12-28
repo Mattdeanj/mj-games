@@ -21,7 +21,7 @@ function texture(ctx) {
   t.anisotropy = 4; t.minFilter = T.LinearMipmapLinearFilter;
   return t;
 }
-const palette = b => /forest|pine/.test(b) && b !== "alpine" ? ["#513b27","#625034","#485329"] :
+const palette = b => /forest|pine|boreal|jungle/.test(b) && b !== "alpine" ? ["#513b27","#625034","#485329"] :
   /alpine|sierra/.test(b) ? ["#867c70","#625346","#938e83"] : ["#987457","#865438","#b15b32"];
 
 // Pack tall rows first. The inset and outer bleed belong to the same tile.

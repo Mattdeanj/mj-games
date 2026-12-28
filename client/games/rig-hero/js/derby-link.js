@@ -1,0 +1,193 @@
+// The demolition derby with other people: the two halves of a split screen, or friends in a room, or both (the owner,
+// 2026-12-28: "split screen and online derby play"). One way of working serves them all, because LocalNet, RoomNet (split.js)
+// and Net (net.js) carry the same messages; between two halves they arrive at once, from the room server a moment later.
+//
+//  - Every rig belongs to one game, which drives it and alone decides what is broken on it. A player's rig is their own; the
+//    computer's rigs belong to the lead, the game of whoever hosts the room (player 1's half in a split screen).
+//  - What a rig's owner has worked out goes to the others as the damage log js/wreck.js already plays: each game bends its own
+//    copy of the metal the same way. With it goes a short status (sides, engine, wheels), for the plates and the results.
+//  - Two rigs meet: each game moves and hurts only its own, and tells the other. A hit only one of them saw (each sees the
+//    other a moment late) is still felt by both, once (`rammed` in js/derby-core.js).
+//  - A weapon is worked out by whoever fired it; what it hit is told what landed. The others see it fired, for show.
+//  - The lead says who is in, starts the countdown and keeps the result. If the lead goes, the next one takes it over, with
+//    the computer's rigs. Who arrives in the middle of a heat watches it, and is in the next.
+//
+// A message is a row of plain numbers: which visit to the pit (net.leg), then records, each [what, how many numbers, ...numbers].
+import { DerbyDriver, DERBY_LEVELS, PARTS, WAIT_OF, rammed } from "./derby-core.js";
+
+const HI = 1, RIVAL = 2, SETUP = 3, READY = 4, GO = 5, LOG = 6, STATUS = 7, RAM = 8, STRIKE = 9, ARM = 10, BOOM = 11, SHELL = 12, OVER = 13, WHERE = 14, KILL = 15, LEAD = 16, START = 17;
+const CRUSH = 0, PART = 1, TIRE = 2, WHEEL = 3, TRACK = 4, FAIL = 5, DEAD = 6;
+const KINDS = ["ram", "wall", "mini", "gun", "cannon", "rocket", "mine", "shell", "slash", "fire"], SIDES = ["front", "rear", "left", "right", "top"], FAILS = ["radiator", "steering", "weapons", "heat"], ARMS = Object.keys(WAIT_OF);
+export const LEFT = "Left the derby", AWAY = "Lost connection";
+const ENDS = ["Engine dead", "Gearbox dead", "No wheels left", "Overheated", "Counted out: no hits", LEFT, AWAY], CREDIT = 4;      // (the first four are somebody's doing, if anybody hurt it)
+const MOST = 380, GAP = 0.055, WHERE_HZ = 12, SEATS = 6;      // numbers in a message (the server takes 400), seconds between two, the computer's rigs a second, rigs in the pit
+const GATHER = 25, READY_BY = 15, QUIET = 12;      // seconds: for everyone to load after "Again", for their rigs to be built, and without a word before a driver is counted out
+const no = id => +String(id).replace(/\D/g, "") || 0, i2 = x => Math.round(x * 100), codes = s => [...s].map(c => c.charCodeAt(0)), words = a => String.fromCharCode(...a);
+
+export class DerbyLink {
+  constructor(derby) {
+    this.d = derby; this.g = derby.g; const net = this.net = this.g.net; this.leg = net.leg; this.phase = "wait"; this.t = 0; this.out = []; this.sentAt = -1; this.hits = new Map(); this.here = new Set(); this.ready = new Set(); this.rivals = []; this.early = []; this.lead = ""; this.whereAt = 0; this.checked = false; this.old = false;
+    this.auto = net.local || !!this.g.inLine;      // two on one screen, and a room that goes again, start by themselves; a room just opened waits for its host to say so
+    net.onPit = this._on = (from, a) => { try { this.take(from, a); } catch (e) { console.error(e); } };
+  }
+  get you() { return this.net.you; }
+  get ids() { return [this.you, ...this.net.drivers.map(d => d.id)]; }
+  // Who starts things: the host of the room; if the host is not to be seen, whoever has been here longest.
+  get boss() { const ids = this.ids, h = this.net.host; return ids.includes(h) ? h : ids.sort((a, b) => no(a) - no(b))[0]; }
+  get leads() { return this.lead === this.you; }
+  // Everyone in the room who is not in the pit yet.
+  get missing() { return this.net.drivers.filter(d => !this.here.has(d.id)); }
+  rec(what, ...n) { this.out.push([what, n.length, ...n]); }
+  car(k) { return this.d.cars.find(c => c.k === k); }
+
+  // ---------------------------------------------------------------- once a frame, paused or not
+  tick(dt) {
+    if (this.dead) return; this.t += dt; const net = this.net, d = this.d, H = d.heat;
+    if (!this.told) { this.told = true; this.rec(HI, 1); if (!net.local) net.canPit().then(ok => { this.checked = true; this.old = !ok; }); else this.checked = true; }
+    if (this.phase === "wait") {
+      if (this.auto && !this.old && this.boss === this.you && this.here.size && (!this.missing.length || this.t > GATHER)) this.start();
+    } else if (this.phase === "set" && this.built && this.leads) {
+      if (this.S.men.every(n => n === no(this.you) || this.ready.has(n) || !this.ids.some(i => no(i) === n)) || this.t - this.setAt > READY_BY) { this.rec(GO); this.go(); }
+    } else if (this.phase === "run") {
+      if (this.leads) {
+        if (H.done && !this.overTold) { this.overTold = true; this.rec(OVER, Math.round(H.t * 10), ...H.places.map(c => c.k)); }
+        if (!net.local) for (const c of d.cars) if (c.far && !c.dmg.dead && c.r.quiet > QUIET) { this.rec(KILL, c.k); this.end(c, AWAY); }
+      } else if (!net.local && !H.done) { const c = d.cars.find(q => q.id === this.lead); if (c && c.r.quiet > QUIET && this.next(this.lead) === this.you) { this.rec(LEAD); this.adopt(); } }
+      if (this.leads && (this.whereAt -= dt) <= 0) { this.whereAt = net.local ? 0 : 1 / WHERE_HZ; this.where(); }
+    }
+    this.flush();
+  }
+  // Everything waiting to be said, a few messages at a time.
+  flush() {
+    if (!this.net.local && this.t - this.sentAt < GAP) return;
+    for (const s of this.hits.values()) this.rec(STRIKE, s.by, s.c, s.kind, i2(s.power), ...s.at.map(i2), ...s.dir.map(i2)); this.hits.clear();
+    if (!this.out.length) return; this.sentAt = this.t;
+    for (let n = 0; n < 3 && this.out.length; n++) { const a = [this.leg]; while (this.out.length && a.length + this.out[0].length <= MOST) a.push(...this.out.shift()); if (a.length === 1) { this.out.shift(); continue; } this.net.pit(a); }
+  }
+  take(from, a) {
+    if (this.dead || a[0] !== this.leg) return;
+    for (let i = 1; i + 1 < a.length;) { const what = a[i], n = a[i + 1], r = a.slice(i + 2, i + 2 + n); i += 2 + n;
+      if (this.S && !this.built && what >= LOG && what <= SHELL) { this.early.push([from, what, r]); continue; }      // (the rigs are still being taken apart: kept until they are there)
+      this.read(from, what, r); }
+  }
+  read(from, what, r) {
+    const d = this.d, H = d.heat, c = what >= LOG && what <= SHELL ? this.car(r[0]) : null;
+    switch (what) {
+      case HI: {
+        const known = this.here.has(from); this.here.add(from); if (r[0]) this.rec(HI, 0);
+        if (r[0] && this.phase !== "wait") { if (known) this.left(from); this.here.add(from); if (this.leads) this.setup(); if (this.built) for (const q of d.cars) if (!q.far) this.status(q); }      // somebody new, in the middle of it: they watch
+        break;
+      }
+      case START: if (this.boss === this.you && this.phase === "wait") this.start(); break;
+      case RIVAL: { const cut = r.indexOf(0, 1); this.rivals[r[0]] = { rig: words(r.slice(1, cut)), gear: words(r.slice(cut + 1)).split(",").filter(Boolean) }; break; }
+      case SETUP: if (this.S) break; { const [seed, level, weapons, t, men, ...ids] = r; this.lead = from; this.field({ seed, level: Object.keys(DERBY_LEVELS)[level] || "medium", weapons: !!weapons, t: t < 0 ? -1 : t / 10, men: ids.slice(0, men), rivals: this.rivals.slice(0, ids[men]) }); } break;
+      case READY: this.ready.add(no(from)); break;
+      case GO: if (this.built) this.go(); else this.goes = this.t; break;
+      case LOG: if (c && c.far) this.logged(c, r); break;
+      case STATUS: if (c && c.far) this.stated(c, r); break;
+      case RAM: { const by = this.car(r[1]); if (!c || c.far || !by || H.done) break; const hit = { vn: r[2] / 100, into: r[3] / 100, at: r.slice(4, 7).map(x => x / 100), dir: r.slice(7, 10).map(x => x / 100) }, got = rammed(d.cars, c, by, hit, H.t); c.idle = by.idle = 0; if (c.drv) c.drv.bumped(hit.vn); if (got) d._told("hit", { a: c, b: by, vn: hit.vn, da: got, db: 0, x: (c.veh.p[0] + by.veh.p[0]) / 2, z: (c.veh.p[2] + by.veh.p[2]) / 2 }); break; }
+      case STRIKE: { const v = this.car(r[1]); if (v && !v.far && c) d.strike({ kind: KINDS[r[2]], by: c.veh, veh: v.veh, power: r[3] / 100, at: r.slice(4, 7).map(x => x / 100), dir: r.slice(7, 10).map(x => x / 100), told: true }); break; }
+      case ARM: if (c && c.far && c.arm) c.arm.use(ARMS[r[1]]); break;
+      case BOOM: if (c && c.far && c.arm) { let best = null, far = 1e9; for (const m of c.arm.mines) { const e = Math.hypot(m.m.position.x - r[1] / 100, m.m.position.z - r[2] / 100); if (e < far) { far = e; best = m; } } if (best) { best.boom = true; best.t = 0; best.w = 99; } } break;
+      case SHELL: if (c && c.far) this.g.guns().theirs(c.veh, [r[1] / 100, r[2] / 100, r[3] / 100]); break;
+      case OVER: if (this.built && !H.done && from === this.lead) { H.t = Math.max(H.t, r[0] / 10); const places = r.slice(1).map(k => this.car(k)).filter(Boolean); if (places.length) H.finish(places); } break;
+      case WHERE: if (this.built && from === this.lead) this.placed(r); break;
+      case KILL: { const q = this.car(r[0]); if (q) this.end(q, AWAY); break; }
+      case LEAD: if (this.leads) this.lost(); else this.lead = from; break;
+    }
+  }
+
+  // ---------------------------------------------------------------- getting a heat together
+  // The host has pressed Start (either half of a pair may).
+  press() { if (this.boss === this.you) this.start(); else { this.rec(START); this.flush(); } }
+  start() {
+    if (this.phase !== "wait") return; const men = [no(this.you), ...[...this.here].filter(id => this.ids.includes(id)).map(no)].sort((a, b) => a - b), S = this.g.app.main.derbySetup(men.length);
+    this.lead = this.you; const all = { seed: S.seed, level: S.level, weapons: S.weapons, t: -1, men, rivals: S.cars.slice(0, SEATS - men.length) }; this.say(all); this.field(all);
+  }
+  say(S) { S.rivals.forEach((c, k) => { const gear = [...(c.gear || [])].join(",").slice(0, 300); this.rec(RIVAL, k, ...codes(c.rig), 0, ...codes(gear)); }); this.rec(SETUP, S.seed, Math.max(0, Object.keys(DERBY_LEVELS).indexOf(S.level)), S.weapons ? 1 : 0, S.t < 0 ? -1 : Math.round(S.t * 10), S.men.length, ...S.men, S.rivals.length); }
+  setup() { const H = this.d.heat; this.say(Object.assign({}, this.S, { t: this.phase === "run" && this.d.state === "run" ? H.t : -1 })); if (this.phase === "run") this.rec(GO); }
+  async field(S) {
+    this.S = S; this.phase = "set"; this.setAt = this.t; this.g.app.derbyWait(null);
+    await this.d.field(S, this); if (this.dead || this.g.gone) return; this.built = true; const H = this.d.heat; H.follows = !this.leads; H.ram = (a, b, h) => this.ram(a, b, h);
+    for (const id of S.men) if (!this.ids.some(i => no(i) === id)) { const c = this.d.cars.find(q => q.no === id); if (c) this.end(c, LEFT); }      // (gone while the rigs were being built)
+    this.rec(READY); const e = this.early; this.early = []; for (const x of e) this.read(...x); if (S.t >= 0) { this.phase = "run"; this.d.begin(S.t); } else if (this.goes != null) this.go(this.t - this.goes);
+  }
+  go(late = 0) { if (this.phase !== "set") return; this.phase = "run"; this.d.begin(null, late); }
+
+  // ---------------------------------------------------------------- what our own rigs have been through
+  log(c, e) {
+    const by = e.by ? this.d.cars.find(q => q.dmg === e.by) : null, dir = e.dir ? e.dir.map(i2) : [0, 0, 0];
+    if (e.t === "crush") {      // (a burst of gunfire is one line, not thirty)
+      const kind = KINDS.indexOf(e.kind), side = SIDES.indexOf(e.side), b = by ? by.k : -1;
+      if (kind > 1 && kind < 5) for (let i = this.out.length - 1; i >= 0 && i > this.out.length - 6; i--) { const r = this.out[i]; if (r[0] === LOG && r[2] === c.k && r[3] === CRUSH && r[11] === kind && r[12] === side && r[13] === b) { r[10] += Math.round(e.d * 10); return; } }
+      this.rec(LOG, c.k, CRUSH, ...e.at.map(i2), ...dir, Math.round(e.d * 10), kind, side, b);
+    } else if (e.t === "part") this.rec(LOG, c.k, PART, PARTS.findIndex(p => p.id === e.id), e.s, ...dir, Math.round(e.hard * 10));
+    else if (e.t === "tire") this.rec(LOG, c.k, TIRE, e.i); else if (e.t === "wheel") this.rec(LOG, c.k, WHEEL, e.i, ...dir); else if (e.t === "track") this.rec(LOG, c.k, TRACK, e.side); else if (e.t === "fail") this.rec(LOG, c.k, FAIL, FAILS.indexOf(e.what)); else if (e.t === "dead") this.rec(LOG, c.k, DEAD, Math.max(0, ENDS.indexOf(e.why)));
+    c.news = true;
+  }
+  status(c) { const D = c.dmg; this.rec(STATUS, c.k, ...SIDES.map(s => Math.round(D.side[s])), Math.round(D.engine), Math.round(D.gearbox), Math.round(D.rad), Math.round(D.arms), i2(D.heat), i2(D.bias), ...D.wheels.map(Math.round), D.dead ? ENDS.indexOf(D.dead) + 1 : 0, D.armsOut ? 1 : 0); }
+  // Once a frame, after the logs: a rig that is worse than it last said, and one that only cooks or bleeds, about once a second.
+  report(dt) { for (const c of this.d.cars) if (!c.far && (c.news || (c.stT = (c.stT || 0) + dt) > 1)) { const D = c.dmg, sum = D.engine + D.gearbox + D.heat * 50 + (c.news ? 1e6 * this.t : 0); c.news = false; c.stT = 0; if (sum !== c.stS) { c.stS = sum; this.status(c); } } }
+  ram(a, b, h) { this.rec(RAM, b.k, a.k, i2(h.vn), i2(h.into), ...h.at.map(i2), ...h.dir.map(i2)); }
+  strike(by, c, s) { const kind = KINDS.indexOf(s.kind), key = by.k + "|" + c.k + "|" + kind, h = this.hits.get(key) || { by: by.k, c: c.k, kind, power: 0 }; h.power += s.power == null ? 1 : s.power; h.at = s.at; h.dir = s.dir || [0, 0, 0]; this.hits.set(key, h); }
+  arm(c, id) { this.rec(ARM, c.k, ARMS.indexOf(id)); }
+  boom(c, x, z) { this.rec(BOOM, c.k, i2(x), i2(z)); }
+  shell(c, hit) { this.rec(SHELL, c.k, ...hit.map(i2)); }
+  // Where the computer's rigs are.
+  where() {
+    const n = [Math.round(performance.now())]; for (const c of this.d.cars) if (!c.far && !c.you) { const v = c.veh, G = v.gun; n.push(c.k, ...v.p.map(x => Math.round(x * 1000)), ...v.q.map(x => Math.round(x * 1e4)), ...v.v.map(i2), i2(v.steer), G ? Math.round(G.yaw * 1000) : 0, G ? Math.round(G.el * 1000) : 0); }
+    if (n.length > 1) this.net.pit([this.leg, WHERE, n.length, ...n], true);
+  }
+
+  // ---------------------------------------------------------------- what the others' have
+  logged(c, r) {
+    const D = c.dmg, dir = a => a.map(x => x / 100); let e = null;
+    switch (r[1]) {
+      case CRUSH: {
+        const by = r[11] >= 0 ? this.car(r[11]) : null, d = r[8] / 10; e = { t: "crush", at: dir(r.slice(2, 5)), dir: dir(r.slice(5, 8)), d, kind: KINDS[r[9]], side: SIDES[r[10]] }; D.taken += d;
+        if (by) { D.last = by.dmg; by.dmg.given += d; by.dmg.best = Math.max(by.dmg.best, d); }
+        if (r[9] < 2 && !(by && !by.far)) { const v = c.veh, p = v.toWorld(...e.at, [0, 0, 0]); this.d._told(r[9] ? "wall" : "hit", { a: c, b: by, vn: Math.min(16, 2 + Math.pow(d, 0.65)), da: d, db: 0, x: p[0], z: p[2] }); } break;
+      }
+      case PART: e = { t: "part", id: PARTS[r[2]].id, s: r[3], dir: dir(r.slice(4, 7)), hard: r[7] / 10 }; D.parts[e.id] = e.s === 2 ? 0 : 40; break;
+      case TIRE: e = { t: "tire", i: r[2] }; c.veh.wheels[r[2]].flat = true; D.wheels[r[2]] = Math.min(50, D.wheels[r[2]]); break;
+      case WHEEL: e = { t: "wheel", i: r[2], dir: dir(r.slice(3, 6)) }; c.veh.wheels[r[2]].gone = true; D.wheels[r[2]] = 0; break;
+      case TRACK: e = { t: "track", side: r[2] }; if (c.veh.tracks && c.veh.tracks.thrown) c.veh.tracks.thrown[r[2]] = true; D.wheels[r[2]] = D.wheels[r[2] + 2] = 0; break;
+      case FAIL: e = { t: "fail", what: FAILS[r[2]] }; break;
+      case DEAD: this.end(c, ENDS[r[2]], r[2] < CREDIT); return;
+    }
+    if (e) D.log.push(e);
+  }
+  stated(c, r) {
+    const D = c.dmg; SIDES.forEach((s, i) => { D.side[s] = r[1 + i]; }); D.engine = r[6]; D.gearbox = r[7]; D.rad = r[8]; D.arms = r[9]; D.heat = r[10] / 100; D.bias = r[11] / 100; for (let i = 0; i < 4; i++) { D.wheels[i] = r[12 + i]; if (!D.tracks) { if (D.wheels[i] <= 50) c.veh.wheels[i].flat = true; if (D.wheels[i] <= 0 && !c.veh.wheels[i].gone) { c.veh.wheels[i].gone = true; D.log.push({ t: "wheel", i }); } } }
+    D.armsOut = !!r[17]; if (r[16] && !D.dead) this.end(c, ENDS[r[16] - 1], r[16] - 1 < CREDIT);
+  }
+  // One of them is out. credit: whoever hit it last wrecked it.
+  end(c, why, credit = false) { const D = c.dmg; if (D.dead) return; if (!c.far) { D.kill(why, credit); return; } D.dead = why; D.engine = Math.min(0, D.engine); D.log.push({ t: "dead", why }); if (credit && D.last) D.last.wrecks++; }
+  placed(r) {
+    const now = performance.now() / 1000, t = r[0] / 1000;
+    for (let i = 1; i + 14 <= r.length; i += 14) {
+      const c = this.car(r[i]); if (!c || !c.far || !c.r || c.man) continue; const v = c.veh, w = c.rest || [0, 0, 0, 0], dt = Math.min(0.3, Math.max(0, t - (c.at || t))); c.at = t; const m = v.m, sp = -(r[i + 8] * m[6] + r[i + 9] * m[7] + r[i + 10] * m[8]) / 100; c.roll = ((c.roll || 0) + sp / v.r * dt) % 6283.185;
+      c.r.take([t, r[i + 1] / 1000, r[i + 2] / 1000, r[i + 3] / 1000, r[i + 4] / 1e4, r[i + 5] / 1e4, r[i + 6] / 1e4, r[i + 7] / 1e4, r[i + 8] / 100, r[i + 9] / 100, r[i + 10] / 100, r[i + 11] / 100, ...w, c.roll, c.roll, c.roll, c.roll, 1, 0, 0, 0, 0, 0, 0, r[i + 12] / 1000, r[i + 13] / 1000, 0, 0, 0, 0], now);
+    }
+  }
+
+  // ---------------------------------------------------------------- coming and going
+  // Who takes over from a lead that has gone: whoever is left in the heat and has been here longest.
+  next(gone) { const left = this.d.cars.filter(c => c.man && !c.gone && c.id !== gone && (!c.far || c.r.quiet < QUIET)).map(c => c.id).sort((a, b) => no(a) - no(b)); return left[0]; }
+  left(id) {
+    if (this.dead) return;
+    this.here.delete(id); this.ready.add(no(id)); if (!this.built) { if (this.phase === "set" && id === this.lead) { this.S = null; this.phase = "wait"; this.lead = ""; } return; }
+    const c = this.d.cars.find(q => q.id === id); if (c && !c.gone) { this.end(c, LEFT); this.d.remove(c); }
+    if (id === this.lead) { const n = this.next(id); if (n === this.you) this.adopt(); else if (n) this.lead = n; }
+  }
+  // The computer's rigs are ours to drive from here on.
+  adopt() {
+    this.lead = this.you; const d = this.d; d.heat.follows = false;
+    for (const c of d.cars) if (c.far && !c.man && !c.gone) { c.far = false; c.drv = new DerbyDriver(d.setup.level, d.setup.seed + c.k * 13); const v = c.veh; v.w[0] = v.w[1] = v.w[2] = 0; c.r.tag.visible = false; if (d.setup.weapons && c.rig.cannon) d.aim(c); c.dmg._apply(); }
+  }
+  // Out of touch long enough that the others went on: this game watches from here on, and is in the next one.
+  lost() { this.dead = true; this.g.hud.say("Your connection was away too long, and the derby went on without you. You are in the next one.", 8); this.d.lost(); }
+  // Back in the room after a dropped connection, in a new seat: the same.
+  reseated() { if (this.phase !== "wait") this.lost(); else { this.here.clear(); this.told = false; } }
+  dispose() { this.dead = true; if (this.net.onPit === this._on) this.net.onPit = null; }
+}

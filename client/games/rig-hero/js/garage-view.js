@@ -9,6 +9,7 @@ import { Wrecker } from "./wrecker.js";
 import { Vehicle } from "./physics.js";
 import { buildRig, loadRig } from "./rig-model.js";
 import { engineOf } from "./rigs.js";
+import { inPieces, letDown, pictures, shaders } from "./ready.js";
 import { Workshop, ROOM } from "./workshop.js";
 
 const FLOOR = {
@@ -47,11 +48,13 @@ const GAP = 0.35, ROLL_IN = 4, OUT = 0.5;      // how far apart the wheels go on
 
 export class GarageView {
   // host: an element the canvas fills. quality: the Graphics setting. clear(): the part of the host the menu leaves free,
-  // as [left, top, width, height]. Throws if the browser gives no WebGL: the caller keeps the still picture.
+  // as [left, top, width, height]. Throws if the browser gives no WebGL: the caller keeps the still picture. With no host it is
+  // got ready out of sight (`ahead`), and `open` puts it on the screen.
   constructor(host, { quality = "medium", clear = null } = {}) {
     this.host = host; this.lite = quality === "low"; this.cap = quality === "low" ? 1 : 2; this.clear = clear || (() => [0, 0, host.clientWidth, host.clientHeight]);
     const c = this.canvas = document.createElement("canvas"); c.className = "rig-live"; c.setAttribute("role", "img"); c.hidden = true;
     const r = this.renderer = new THREE.WebGLRenderer({ canvas: c, antialias: true, powerPreference: "low-power" });
+    r.debug.checkShaderErrors = false;      // asking makes the browser wait for each one
     r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.95;
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.shadowMap.autoUpdate = false;      // drawn again only when something has moved
     const s = this.scene = new THREE.Scene(); s.background = new THREE.Color("#0d0b08");
@@ -60,8 +63,7 @@ export class GarageView {
     room.add(new THREE.Mesh(new THREE.SphereGeometry(40, 24, 12), new THREE.MeshBasicMaterial({ color: "#1d1a16", side: THREE.BackSide })));
     lamp(14, 5, 0, 9, 0, 9); lamp(5, 3, -9, 3.5, 4, 5); lamp(5, 3, 9, 3.5, -3, 4); lamp(8, 2, 0, 2.5, -11, 2.5);
     const flr = new THREE.Mesh(new THREE.CircleGeometry(40, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#2a251e" })); flr.position.y = -0.05; room.add(flr);
-    const pm = new THREE.PMREMGenerator(r); this.env = s.environment = pm.fromScene(room, 0.03).texture; pm.dispose();
-    room.traverse(o => { if (o.geometry) { o.geometry.dispose(); o.material.dispose(); } });
+    this._shine = () => { const pm = new THREE.PMREMGenerator(r); this.env = s.environment = pm.fromScene(room, 0.03).texture; pm.dispose(); room.traverse(o => { if (o.geometry) { o.geometry.dispose(); o.material.dispose(); } }); }; this._shine();
     const sun = this.sun = new THREE.DirectionalLight("#fff0d8", 2.3); sun.castShadow = true; sun.shadow.mapSize.setScalar(this.lite ? 512 : 1024);
     const sc = sun.shadow.camera; sc.left = sc.bottom = -5.4; sc.right = sc.top = 5.4; sc.near = 1; sc.far = 20; sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.04; sun.position.set(2.6, 9, -3.4);
     s.add(sun, sun.target, new THREE.HemisphereLight("#fff1dc", "#3a3026", 0.75));
@@ -81,8 +83,20 @@ export class GarageView {
     const up = e => { down.delete(e.pointerId); gap = down.size > 1 ? spread() : 0; }; c.addEventListener("pointerup", up); c.addEventListener("pointercancel", up);
     c.addEventListener("wheel", e => { e.preventDefault(); this._zoom(Math.exp(e.deltaY * 0.001)); }, { passive: false });
     c.addEventListener("webglcontextlost", e => { e.preventDefault(); this.lost = true; });
-    host.append(c);
-    this._frame = this._frame.bind(this); this.last = performance.now(); this.raf = requestAnimationFrame(this._frame);
+    // a phone may take the picture away while another app is in front, and give it back
+    c.addEventListener("webglcontextrestored", () => { if (this.dead) return; this.lost = false; this._shine(); this.moved = this.dirty = true; });
+    this._frame = this._frame.bind(this); this.last = performance.now(); if (host) { host.append(c); this.raf = requestAnimationFrame(this._frame); } else this.away = true;
+  }
+  // ---- between visits it is kept, still and off the page, and the next visit begins with it whole (App.show, App._shopReady)
+  put() { if (this.dead || this.lost || !this.model) return false; this.away = true; cancelAnimationFrame(this.raf); this.canvas.remove(); this.coming = null; return true; }
+  open(host, clear) {
+    this.away = false; this.host = host; this.clear = clear; host.append(this.canvas); this.at = "lot"; this.spot = BAYS.lot; this.yaw = this.spot.yaw; this.turn = this.tilt = this.sway = this.idle = 0; this.zoom = 1; this.set = false; this.win = this.coming = this.roll = null; this._free = ""; this.w = this.hgt = 0;
+    this.fx = {}; this.shop.hang(0, 0); this.h = this.arm = 0; this.shop.lift(0, 0); this.z = this._home(); this.moved = this.dirty = true; this.last = performance.now(); cancelAnimationFrame(this.raf); this.raf = requestAnimationFrame(this._frame);
+  }
+  // Out of sight: the rig built, the shaders and pictures handed over, and one picture drawn, so that the first one seen costs no more than the next.
+  async ahead(rig, gearIds, w, h) {
+    const gone = () => this.dead || !this.away; this.renderer.setPixelRatio(Math.min(this.cap, window.devicePixelRatio || 1)); this.renderer.setSize(w, h, false); await this.show(rig, gearIds); if (gone() || !this.model) return;
+    await pictures(this.renderer, this.scene, gone); if (gone()) return; const c = this.cam; c.aspect = w / h; c.position.set(4, 2, -ROOM.z - 9); c.lookAt(0, 1, 0); this.shop.look(c, true); this._pose(0, 0, this.z = this._home()); await inPieces(this.renderer, this.scene, c, gone); this.made = true;
   }
   _zoom(k) { this.zoom = clamp(this.zoom * k, 0.55, 1.5); this.idle = 0; this.dirty = true; }
   // Go to a part of the menu: a key of BAYS. With a gear card, to where that card goes on the rig.
@@ -91,6 +105,12 @@ export class GarageView {
     this.at = at; this.spot = on ? SPOT[on] : BAYS[id]; this.turn = this.tilt = 0; this.zoom = 1; this.idle = 0; this.dirty = true;
     while (this.spot.yaw - this.yaw > PI) this.yaw += 2 * PI; while (this.yaw - this.spot.yaw > PI) this.yaw -= 2 * PI;      // the short way round
   }
+  // Come in from the camp (js/camp.js, `ride`): the camera starts where that picture was taken from, the rig is driven out to the
+  // door, and seen() is called once there is a first picture, which is when the camp's last one may go.
+  enter({ pos, look, room }, seen) {
+    const [x, y, z] = pos.map((v, i) => v - look[i]), R = Math.hypot(x, y, z); this.look.set(...look); this.reach = R; this.pitch = Math.asin(y / R); this.yaw = Math.atan2(x, z); while (this.spot.yaw - this.yaw > PI) this.yaw += 2 * PI;
+    this.set = true; this.win = room.slice(); this.coming = { seen, t: 0 }; this.dirty = true; if (this.model && !still()) this.z = this._home() + ROLL_IN;
+  }
   // Show this rig with this build. A change to the same rig keeps the model in view until the new one is ready, and then
   // the part that changed is seen going on. Another rig takes the old model away at once and is driven in when its own
   // model is built, so the picture never belongs to a rig the numbers under it have left.
@@ -98,15 +118,18 @@ export class GarageView {
     const key = rig.id + "|" + gearIds.join(","); if (key === this.key) return; this.key = key; const token = ++this.token, fresh = this.rigId !== rig.id;
     if (fresh) { this.rigId = rig.id; this._drop(); this.h = this.arm = 0; this.shop.lift(0, 0); this.moved = this.dirty = true; }
     this.canvas.setAttribute("aria-label", rig.name + " as built");
-    let asset; try { asset = await loadRig(rig); } catch (e) { console.error(e); return; }
+    let asset; try { asset = await loadRig(rig, { empty: true }); } catch (e) { console.error(e); return; }
     if (token !== this.token || this.dead) return;
-    const gear = new Set(gearIds), veh = new Vehicle(rig, gear, FLOOR); FLOOR.y = 0; veh.place(0, 0, 0);
-    for (let i = 0; i < 150; i++) veh.step(1 / 60, HOLD);
+    const gear = new Set(gearIds), veh = new Vehicle(rig, gear, FLOOR); FLOOR.y = 0; veh.place(0, 0, 0); await letDown(veh, HOLD, this.away); if (token !== this.token || this.dead) return;
     // how it sits on its tyres, and how its wheels hang when the lift takes the weight (dropped for a moment with no floor)
     const pose = () => ({ p: Array.from(veh.p), m: Array.from(veh.m), w: veh.wheels.map(w => ({ x: w.cx, y: w.cy, z: w.cz, on: w.contact })) }), sat = pose();
     FLOOR.y = -20; for (let i = 0; i < 24; i++) veh.step(1 / 60, HOLD); const hung = pose(); FLOOR.y = 0;
     let model; try { model = buildRig(rig, veh, gear, asset); } catch (e) { console.error(e); return; }
     model.root.traverse(o => { if (o.isMesh) { o.castShadow = true; } });
+    if (!this.warm) {      // the first picture: the print, or the camp's last picture, stands until its shaders are built
+      const all = new THREE.Group(), gone = () => this.dead || token !== this.token; all.add(model.root); await shaders(this.renderer, all, this.cam, this.scene, gone); await shaders(this.renderer, this.scene, this.cam, this.scene, gone);
+      if (gone()) { const was = this.gone; this.gone = model; this._letGo(); this.gone = was; return; } this.warm = true;
+    }
     this._drop(); this.veh = veh; this.sat = sat; this.hung = hung; this.model = model;
     this._pose(0, 0, 0); this.scene.add(model.root); this.canvas.hidden = false; this.canvas.dataset.rig = rig.id;
     const b = new THREE.Box3().setFromObject(model.root), w = sat.w, tw = Math.max(...w.map(q => Math.abs(q.x))) + (veh.tw || 0.28) / 2 + 0.05, half = Math.max(rig.w / 2 + 0.1, tw);
@@ -116,7 +139,7 @@ export class GarageView {
     if (rig.wrecker) { this.wrecker = new Wrecker(model, veh, rig); this.wrecker.update(0, true); }
     // what is new on it, and how that is shown
     const e = engineOf(rig, gearIds), had = this.shop.key, eng = this.shop.engine(e), tyre = [veh.r.toFixed(3), veh.tread && veh.tread.id, gear.has("beadlock-wheels"), gear.has("portal-axels")].join(), now = performance.now() / 1000, quiet = still();
-    if (fresh) { this.fx = {}; this.roll = null; this.z = this._home() + (had && !quiet && this.at === "lot" ? ROLL_IN : 0); this.shop.back(!!rig.more); this._tone(); }      // the first rig is already there; the next is driven out of the shop
+    if (fresh || !had) { this.fx = {}; this.roll = null; this.z = this._home() + ((had || this.coming) && !quiet && this.at === "lot" ? ROLL_IN : 0); this.shop.back(!!rig.more); this._tone(); }      // the first rig is already there; the next is driven out of the shop
     else if (quiet) this.fx = {};
     else { if (tyre !== this.tyre) this.fx.wheels = now; else if (!eng) this.fx.settle = now; if (eng) { this.fx.engine = now; this.fx.part = eng === "part"; } }
     this.tyre = tyre; this.moved = this.dirty = true;
@@ -160,13 +183,15 @@ export class GarageView {
     }
   }
   _frame(now) {
-    if (this.dead) return;
+    if (this.dead || this.away) return;
     if (!this.canvas.isConnected) return this.dispose();      // the garage has gone: free the graphics memory
     this.raf = requestAnimationFrame(this._frame);
     const dt = clamp((now - this.last) / 1000, 0, 0.1), quiet = still(), t = now / 1000; this.last = now; this.idle += dt; if (document.hidden || this.lost) return;
     const w = this.host.clientWidth | 0, h = this.host.clientHeight | 0; if (!w || !h) return;
     if (w !== this.w || h !== this.hgt) { this.w = w; this.hgt = h; this.renderer.setPixelRatio(Math.min(this.cap, window.devicePixelRatio || 1)); this.renderer.setSize(w, h, false); this.dirty = true; }
     const free = this.clear(), fk = free.join(); if (fk !== this._free) { this._free = fk; this.dirty = true; }
+
+    const come = this.coming; if (come && !this.model) return;      // the camp's last picture still stands in front of this one
 
     // between the lot and the lift: only with the arms folded, slowing as it arrives, and it rocks on its springs when it stops
     // It takes a set time whatever the distance, so picking a rig never means waiting for one.
@@ -195,20 +220,22 @@ export class GarageView {
     if ((this.at === "rig" || this.at === "lot") && this.idle > 2.5 && !quiet && !this.lite) { this.sway = (this.sway || 0) + dt; this.dirty = true; } else if (this.sway && this.at !== "rig" && this.at !== "lot") this.sway = 0;
     if (this.alive && !quiet && Math.cos(this.yaw) < -0.4) this.dirty = true;
     const [fx0, fy0, fw, fh] = free, half = this._focus(this.h), yaw = this.spot.yaw + this.turn + 0.3 * Math.sin((this.sway || 0) * 0.22), tan = Math.tan(this.cam.fov * PI / 360), asp = fw / fh; let pitch = clamp(this.spot.pitch + this.tilt, -0.35, 1.1);
-    const ease = quiet || !this.set ? 1 : 1 - Math.exp(-dt * 4.2), sy = Math.sin(yaw), cy = Math.cos(yaw), sp = Math.sin(pitch), cp = Math.cos(pitch); let reach = 1.2;
+    const ease = quiet || !this.set ? 1 : 1 - Math.exp(-dt * 4.2 * (come ? clamp(come.t / 0.5, 0, 1) : 1)), sy = Math.sin(yaw), cy = Math.cos(yaw), sp = Math.sin(pitch), cp = Math.cos(pitch); let reach = 1.2;
     for (let i = 0; i < 8; i++) { const x = i & 1 ? half[0] : -half[0], y = i & 2 ? half[1] : -half[1], z = i & 4 ? half[2] : -half[2], side = x * cy - z * sy, along = x * sy + z * cy, rise = y * cp - along * sp, near = along * cp + y * sp; reach = Math.max(reach, near + Math.abs(side) / (tan * asp * 0.94), near + Math.abs(rise) / (tan * 0.9)); }
     if (this.at === "lot") this._goal.y += Math.max(0, reach * tan * 0.9 - half[1] - half[2] * 0.12) * 0.7;      // height to spare goes over the rig, where the sign is
     reach *= this.zoom; const lowest = 0.28 - this._goal.y; if (Math.sin(pitch) * reach < lowest) pitch = Math.asin(clamp(lowest / reach, -1, 1));      // never through the floor
     const d = Math.abs(yaw - this.yaw) + Math.abs(pitch - this.pitch) + Math.abs(reach - this.reach) * 0.2 + this.look.distanceTo(this._goal) * 0.4; if (d > 0.002) this.dirty = true;
     if (!this.dirty) return;
+    const win = this.win ? this.win = this.win.map((v, i) => v + (free[i] - v) * ease) : free; if (this.win) { this.dirty = true; if (!come && win.every((v, i) => Math.abs(v - free[i]) < 0.3)) this.win = null; }
     if (this.sway && d < 0.05 && !this.moved && now - (this.drawn || 0) < 30) return;      // the drift is slow: thirty pictures a second do
     this.drawn = now; this.dirty = false; this.set = true; this.yaw += (yaw - this.yaw) * ease; this.pitch += (pitch - this.pitch) * ease; this.reach += (reach - this.reach) * ease; this.look.lerp(this._goal, ease);
     const c = this.cam, p = this.pitch, R = this.reach; c.position.set(this.look.x + Math.sin(this.yaw) * Math.cos(p) * R, Math.max(0.2, this.look.y + Math.sin(p) * R), this.look.z + Math.cos(this.yaw) * Math.cos(p) * R); c.lookAt(this.look);
-    c.aspect = asp; c.setViewOffset(fw, fh, -fx0, -fy0, w, h); this.shop.look(c, this.at === "lot" || this.z < -4);
+    c.aspect = win[2] / win[3]; c.setViewOffset(win[2], win[3], -win[0], -win[1], w, h); this.shop.look(c, this.at === "lot" || this.z < -4);
     if (this.work) { const on = this.at !== "rig" && this.at !== "lot"; this.work.intensity = on ? 7 : 0; if (on) this.work.position.copy(this.look).lerp(c.position, 0.42).setY(Math.max(0.35, this.look.y + (p < 0 ? -0.55 : 0.7))); }
     this.alive?.update(dt, c, quiet);
     // the light goes with the rig, so its shadow is sharp wherever it stands
     this.sun.target.position.z = this.z; this.sun.position.z = this.z - 3.4;
+    if (come) { if (come.seen) { come.seen(); come.seen = null; } come.t += Math.min(dt, 0.05); this.dirty = true; if (come.t > 0.5) this.coming = null; }
     this.renderer.render(this.scene, c); if (this.gone && this.model) this._letGo();
   }
   // The rig is on its way between the lot and the lift, or settling.

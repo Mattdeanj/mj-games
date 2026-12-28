@@ -2,10 +2,10 @@
 //
 // Low is the bare minimum for a device that cannot keep up. Medium is everything the game drew up to the end of 2026
 // (what was then called High; the lighter Medium of that time is gone). High is for a computer with a real graphics
-// chip and is still being built: its key shows but cannot be pressed until HIGH_READY is true. `?high=1` opens it for
-// trying out, and so does the test copy (`HIGH=1 node tools/rig-hero/artifact.mjs`), whose page sets window.RH_HIGH.
+// chip (open since 2026-12-28, on the owner's word). Nobody is moved to it: it has to be picked. The test copy
+// (`HIGH=1 node tools/rig-hero/artifact.mjs`) sets window.RH_HIGH, and a computer starts on it there.
 // No three.js in here, so tests/quality.mjs can run it in Node.
-export const HIGH_READY = false;
+export const HIGH_READY = true;
 export const GRAPHICS = [["low", "Low"], ["medium", "Medium"], ["high", "High"]];
 export const HIGH_NOTE = "High is being built for gaming computers and is not ready yet.";
 const LOOK = 2;      // which meaning of the three names a save was written under

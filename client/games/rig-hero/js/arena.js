@@ -14,7 +14,6 @@ import { CrowdSound, bakeCrowd } from "./crowd-sound.js";
 
 const RUN = 90;                           // a freestyle run, seconds
 const WALL_SLOPE = 1.9, WALL_TOP = 10;    // the bank at the floor's edge: rise per metre out, and where it stops, m
-const BANK = 1.3;                         // how much of that bank is drawn before the stands start, m
 const CHAIN = 5;                          // seconds a trick keeps the multiplier alive
 const AIR_PITCH = 4.2, AIR_ROLL = 3, AIR_MAX = 4.6, AIR_DAMP = 2.4;      // in the air: what the pedals and the wheel can turn the rig by (rad/s²), the most they spin it up to (rad/s), and how it settles with hands off (1/s)
 const TAU = Math.PI * 2;
@@ -45,7 +44,7 @@ export function rearSteerKey(game) {
 export class Arena {
   constructor(game) {
     this.g = game; this.w = game.world;
-    const A = this.w.meta.arena; this.a = A.floor[0]; this.b = A.floor[1]; this.r = A.floor[2]; this.y0 = A.y;
+    const A = this._size(); this.a = A.floor[0]; this.b = A.floor[1]; this.r = A.floor[2]; this.y0 = A.y;
     this.props = []; this.cars = []; this.grid = new Map();
     this.state = "free"; this.t = RUN; this.score = 0; this.mult = 1; this.chain = 0; this.list = []; this.crushed = 0;
     this.air = null; this.land = null; this.wheelie = null; this.nose = null; this.donut = null; this.bike = null; this.outT = 0; this.downT = 0;
@@ -55,6 +54,10 @@ export class Arena {
     this.w.props = this;
     this._build();
   }
+
+  // What the derby (js/derby.js, the same stands round a smaller pit) has its own of.
+  _size() { return this.w.meta.arena; }
+  get show() { return { name: "FREESTYLE", led: "FREESTYLE", bank: 1.3, rise: WALL_SLOPE }; }
 
   // ------------------------------------------------------------ what stands on the floor
   // How far a point is outside the floor's edge (negative inside).
@@ -126,6 +129,7 @@ export class Arena {
 
   // ------------------------------------------------------------ what is drawn
   _build() {
+    const SHOW = this.show, BANK = SHOW.bank;      // BANK: how much of the bank at the edge is drawn before the stands start, m
     const g = this.group = new THREE.Group(); this.g.scene.add(g); this.mats = []; this.texs = [];
     let seed = 5; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const tex = (w, h, draw, rep) => { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (rep !== false) t.wrapS = t.wrapT = THREE.RepeatWrapping; this.texs.push(t); return t; };
@@ -134,15 +138,16 @@ export class Arena {
     const geoOf = (P, C, U, I) => { const o = new THREE.BufferGeometry(); o.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); if (C) o.setAttribute("color", new THREE.Float32BufferAttribute(C, 3)); if (U) o.setAttribute("uv", new THREE.Float32BufferAttribute(U, 2)); if (I) o.setIndex(I); o.computeVertexNormals(); return o; };
 
     // --- the floor: damp patches, ruts and tyre marks laid over the ground, which keeps its own fresh tracks underneath
+    const dry = this.w.meta.clay;      // (the derby's: dust in place of the damp, and paler marks)
     { const t = tex(2048, 1320, (x, w, h) => {
         x.clearRect(0, 0, w, h);
-        for (let i = 0; i < 90; i++) { const cx = R() * w, cy = R() * h, r = 40 + R() * 170, gr = x.createRadialGradient(cx, cy, 0, cx, cy, r), dark = R() < 0.62; gr.addColorStop(0, dark ? "rgba(26,15,8,.34)" : "rgba(170,128,88,.2)"); gr.addColorStop(1, dark ? "rgba(26,15,8,0)" : "rgba(170,128,88,0)"); x.fillStyle = gr; x.fillRect(cx - r, cy - r, r * 2, r * 2); }
+        for (let i = 0; i < 90; i++) { const cx = R() * w, cy = R() * h, r = 40 + R() * 170, gr = x.createRadialGradient(cx, cy, 0, cx, cy, r), dark = R() < 0.62; gr.addColorStop(0, dark ? dry ? "rgba(120,82,50,.16)" : "rgba(26,15,8,.34)" : dry ? "rgba(214,176,132,.24)" : "rgba(170,128,88,.2)"); gr.addColorStop(1, dark ? dry ? "rgba(120,82,50,0)" : "rgba(26,15,8,0)" : dry ? "rgba(214,176,132,0)" : "rgba(170,128,88,0)"); x.fillStyle = gr; x.fillRect(cx - r, cy - r, r * 2, r * 2); }
         // tyre tracks: pairs of wide lugged lines that sweep round the floor and over the jumps
-        const track = (pts, a) => { for (const off of [-22, 22]) { x.save(); x.strokeStyle = "rgba(22,12,6," + a + ")"; x.lineWidth = 17; x.setLineDash([7, 5]); x.lineCap = "butt"; x.beginPath(); pts.forEach((p, i) => { const q = pts[Math.min(pts.length - 1, i + 1)], pr = pts[Math.max(0, i - 1)], dx = q[0] - pr[0], dy = q[1] - pr[1], l = Math.hypot(dx, dy) || 1, px = p[0] - dy / l * off, py = p[1] + dx / l * off; if (i) x.lineTo(px, py); else x.moveTo(px, py); }); x.stroke(); x.restore(); } };
+        const track = (pts, a) => { for (const off of [-22, 22]) { x.save(); x.strokeStyle = (dry ? "rgba(92,60,36," : "rgba(22,12,6,") + a + ")"; x.lineWidth = 17; x.setLineDash([7, 5]); x.lineCap = "butt"; x.beginPath(); pts.forEach((p, i) => { const q = pts[Math.min(pts.length - 1, i + 1)], pr = pts[Math.max(0, i - 1)], dx = q[0] - pr[0], dy = q[1] - pr[1], l = Math.hypot(dx, dy) || 1, px = p[0] - dy / l * off, py = p[1] + dx / l * off; if (i) x.lineTo(px, py); else x.moveTo(px, py); }); x.stroke(); x.restore(); } };
         for (let k = 0; k < 26; k++) { const pts = []; let px = R() * w, py = R() * h, a = R() * TAU, turn = (R() - 0.5) * 0.09; for (let i = 0; i < 70; i++) { pts.push([px, py]); a += turn; if (R() < 0.06) turn = (R() - 0.5) * 0.11; px += Math.cos(a) * 26; py += Math.sin(a) * 26; } track(pts, 0.1 + R() * 0.2); }
         // donuts
         for (let k = 0; k < 9; k++) { const cx = 200 + R() * (w - 400), cy = 160 + R() * (h - 320), r = 50 + R() * 50, pts = []; for (let i = 0; i <= 44; i++) pts.push([cx + Math.cos(i / 44 * TAU * 1.6) * r * (1 + i * 0.004), cy + Math.sin(i / 44 * TAU * 1.6) * r * (1 + i * 0.004)]); track(pts, 0.22); }
-        for (let i = 0; i < 5000; i++) { x.fillStyle = R() < 0.5 ? "rgba(20,11,6,.16)" : "rgba(190,150,110,.12)"; x.fillRect(R() * w, R() * h, 1 + R() * 3, 1 + R() * 3); }
+        for (let i = 0; i < 5000; i++) { x.fillStyle = R() < 0.5 ? dry ? "rgba(90,60,38,.14)" : "rgba(20,11,6,.16)" : "rgba(190,150,110,.12)"; x.fillRect(R() * w, R() * h, 1 + R() * 3, 1 + R() * 3); }
       }, false);
       const s = new THREE.Shape(), a = this.a + 0.5, b = this.b + 0.5, r = this.r + 0.5; s.moveTo(-a + r, -b); s.lineTo(a - r, -b); s.absarc(a - r, -b + r, r, -Math.PI / 2, 0); s.lineTo(a, b - r); s.absarc(a - r, b - r, r, 0, Math.PI / 2); s.lineTo(-a + r, b); s.absarc(-a + r, b - r, r, Math.PI / 2, Math.PI); s.lineTo(-a, -b + r); s.absarc(-a + r, -b + r, r, Math.PI, Math.PI * 1.5);
       const geo = new THREE.ShapeGeometry(s, 10), p = geo.attributes.position, uv = geo.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) + a) / (2 * a), (p.getY(i) + b) / (2 * b));
@@ -216,7 +221,7 @@ export class Arena {
     for (const p of this.cars) { p.lean = (R() - 0.5) * 0.16; this._carAt(p); }
 
     // --- the container deck: corrugated steel, a frame round each box, doors on the ends
-    { const t = tex(512, 256, (x, w, h) => { x.fillStyle = "#fff"; x.fillRect(0, 0, w, h); for (let i = 0; i < w; i += 16) { const gr = x.createLinearGradient(i, 0, i + 16, 0); gr.addColorStop(0, "rgba(0,0,0,.34)"); gr.addColorStop(0.35, "rgba(255,255,255,.12)"); gr.addColorStop(0.6, "rgba(0,0,0,0)"); gr.addColorStop(1, "rgba(0,0,0,.3)"); x.fillStyle = gr; x.fillRect(i, 0, 16, h); }
+    if (this.deck) { const t = tex(512, 256, (x, w, h) => { x.fillStyle = "#fff"; x.fillRect(0, 0, w, h); for (let i = 0; i < w; i += 16) { const gr = x.createLinearGradient(i, 0, i + 16, 0); gr.addColorStop(0, "rgba(0,0,0,.34)"); gr.addColorStop(0.35, "rgba(255,255,255,.12)"); gr.addColorStop(0.6, "rgba(0,0,0,0)"); gr.addColorStop(1, "rgba(0,0,0,.3)"); x.fillStyle = gr; x.fillRect(i, 0, 16, h); }
         for (let i = 0; i < 60; i++) { x.fillStyle = "rgba(90,46,20," + (0.1 + R() * 0.25) + ")"; const xx = R() * w, yy = R() * h; x.fillRect(xx, yy, 2 + R() * 5, 10 + R() * 50); } x.fillStyle = "rgba(0,0,0,.45)"; x.fillRect(0, 0, w, 9); x.fillRect(0, h - 11, w, 11); });
       t.repeat.set(2.5, 1); const frame = mat({ color: 0x2a2c30, roughness: 0.6, metalness: 0.5 });
       [0xa5301f, 0x1d5f93, 0x2d7242].forEach((c, i) => { const zz = this.deck.z + (i - 1) * 2.44, m = new THREE.Mesh(new THREE.BoxGeometry(12.14, 2.56, 2.38), mat({ map: t, color: c, roughness: 0.55, metalness: 0.45 })); m.position.set(this.deck.x, y0 + 1.3, zz); m.castShadow = !low; m.receiveShadow = true; g.add(m);
@@ -245,10 +250,10 @@ export class Arena {
       for (let i = 0; i < 14; i++) { x.strokeStyle = "rgba(20,16,12," + (0.2 + R() * 0.3) + ")"; x.lineWidth = 2 + R() * 5; x.beginPath(); const xx = R() * w; x.moveTo(xx, h); x.quadraticCurveTo(xx + (R() - 0.5) * 60, h * 0.6, xx + (R() - 0.5) * 90, h * (0.1 + R() * 0.5)); x.stroke(); }
       const gr = x.createLinearGradient(0, h, 0, h * 0.55); gr.addColorStop(0, "rgba(70,44,24,.65)"); gr.addColorStop(1, "rgba(70,44,24,0)"); x.fillStyle = gr; x.fillRect(0, 0, w, h);
       x.fillStyle = "rgba(20,20,20,.55)"; x.fillRect(0, 0, 3, h); x.fillStyle = "#c8201c"; x.fillRect(0, 10, w, 10); x.fillStyle = "#f2efe6"; x.fillRect(0, 20, w, 4); });
-    const bankTop = BANK * WALL_SLOPE, F0 = bankTop + 1.5;
+    const bankTop = BANK * SHOW.rise, F0 = bankTop + 1.5;
     strip(0, 0, BANK, bankTop, mat(Object.assign({ map: conc, roughness: 0.8 }, side)), 4);
     const banner = tex(2048, 128, (x, w, h) => {
-      const ads = [["FREESTYLE", "#14110d", "#f2efe6"], ["RIG HERO", "#e0a33a", "#14110d"], ["MUD · STEEL · GLORY", "#7a1410", "#f2efe6"], ["CRUSH HOUR", "#f2efe6", "#14110d"], ["BIG AIR TIRE CO.", "#12345a", "#f2efe6"], ["FULL SEND", "#14110d", "#e0a33a"]], pw = w / ads.length;
+      const ads = [[SHOW.name, "#14110d", "#f2efe6"], ["RIG HERO", "#e0a33a", "#14110d"], ["MUD · STEEL · GLORY", "#7a1410", "#f2efe6"], ["CRUSH HOUR", "#f2efe6", "#14110d"], ["BIG AIR TIRE CO.", "#12345a", "#f2efe6"], ["FULL SEND", "#14110d", "#e0a33a"]], pw = w / ads.length;
       x.textBaseline = "middle"; x.textAlign = "center";
       ads.forEach(([txt, bg, fg], i) => { x.fillStyle = bg; x.fillRect(i * pw, 0, pw, h); x.fillStyle = fg; let px = 78; do { x.font = "700 " + px + "px 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif"; px -= 4; } while (x.measureText(txt).width > pw - 36); x.fillText(txt, (i + 0.5) * pw, h / 2 + 4); x.fillStyle = "rgba(0,0,0,.5)"; x.fillRect(i * pw, 0, 3, h); });
       x.fillStyle = "rgba(255,255,255,.14)"; x.fillRect(0, 0, w, 5); x.fillStyle = "rgba(0,0,0,.35)"; x.fillRect(0, h - 6, w, 6);
@@ -281,7 +286,7 @@ export class Arena {
     strip(d, h, d, h + 2.3, mat(Object.assign({ map: door, roughness: 0.8, emissive: 0xffffff, emissiveMap: door, emissiveIntensity: night ? 0.3 : 0.08 }, side)), 22);
     // a ribbon of lights along the front of the top tier
     const led = tex(1024, 64, (x, w, hh) => { x.fillStyle = "#050506"; x.fillRect(0, 0, w, hh); x.font = "700 44px 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif"; x.textBaseline = "middle";
-      const words = [["FREESTYLE", "#ffb21a"], ["★", "#ff3a2a"], ["MAKE SOME NOISE", "#f4f4f0"], ["★", "#ff3a2a"], ["BIG AIR", "#35d0ff"], ["★", "#ff3a2a"]]; let xx = 14; for (const [t, c] of words) { x.fillStyle = c; x.fillText(t, xx, hh / 2 + 2); xx += x.measureText(t).width + 30; }
+      const words = [[SHOW.led, "#ffb21a"], ["★", "#ff3a2a"], ["MAKE SOME NOISE", "#f4f4f0"], ["★", "#ff3a2a"], ["BIG AIR", "#35d0ff"], ["★", "#ff3a2a"]]; let xx = 14; for (const [t, c] of words) { x.fillStyle = c; x.fillText(t, xx, hh / 2 + 2); xx += x.measureText(t).width + 30; }
       x.fillStyle = "rgba(0,0,0,.35)"; for (let i = 0; i < w; i += 4) x.fillRect(i, 0, 1, hh); for (let j = 0; j < hh; j += 4) x.fillRect(0, j, w, 1); });
     strip(d - 0.05, h + 2.3, d - 0.05, h + 3.5, mat({ map: led, color: 0x000000, emissive: 0xffffff, emissiveMap: led, emissiveIntensity: night ? 2.2 : 1.1, roughness: 0.4, side: THREE.DoubleSide }), 44);
     h += 3.5; plain(d - 0.05, h, d + 0.5, h, 0x55595f); d += 0.5;
@@ -429,7 +434,7 @@ export class Arena {
     pts = Math.round(pts / 10) * 10; if (pts <= 0) return;
     const live = this.state === "run" || this.state === "over", got = live ? Math.round(pts * this.mult) : pts;
     if (live) { this.score += got; this.list.push([name, got]); this.chain = CHAIN; this.mult = Math.min(4, this.mult + 0.25); }
-    if (this.call) { const c = this.call; c.innerHTML = ""; c.append(el("b", null, name), el("span", null, "+" + got.toLocaleString("en-US"))); c.classList.remove("show"); void c.offsetWidth; c.classList.add("show"); c.classList.toggle("big", !!big); }
+    if (this.call && this.g.settings.news !== false) { const c = this.call; c.innerHTML = ""; c.append(el("b", null, name), el("span", null, "+" + got.toLocaleString("en-US"))); c.classList.remove("show"); void c.offsetWidth; c.classList.add("show"); c.classList.toggle("big", !!big); }
     const g = this.g; g.sound.click && g.sound.click(); if (big) this._pyro();
     // the crowd answers every trick, as loudly as it deserves: a car crushed gets a hand, a backflip in a combo brings the house down
     this._cheer(0.14 + got / 3400 + (big ? 0.12 : 0));
@@ -438,7 +443,7 @@ export class Arena {
   }
   // A jump that did not end on the wheels: the multiplier is lost and the crowd lets you know. The bigger the jump, the bigger the groan.
   _crash(a) {
-    this.chain = 0; this.mult = 1; this._keys(); this.g.hud.say("That one did not land on its wheels.", 2.5);
+    this.chain = 0; this.mult = 1; this._keys(); this.g.hud.news("That one did not land on its wheels.", 2.5);
     if (this.crowd) this.crowd.groan(Math.min(1, 0.3 + a.t * 0.22 + (Math.abs(a.pitch) + Math.abs(a.roll)) / TAU * 0.3));
   }
   // Flame pots at the four corners of the floor answer a big trick.
@@ -461,7 +466,7 @@ export class Arena {
     const upright = u[1] > 0.5, floorY = this.w.height(v.p[0], v.p[2]);
 
     // once the driving hint has had its turn, say what the place is for
-    if (this.helloT > 0) { this.helloT -= dt; if (this.helloT <= 0 && this.state === "free") g.hud.say(g.rig.id === "grave-digger" ? "Free driving. Press Start for a " + RUN + " second freestyle run: air, flips, wheelies, donuts and crushed cars all score." : "Free driving. Press Start for a " + RUN + " second freestyle run. Grave Digger (Garage, More) is built for this.", 8); }
+    if (this.helloT > 0) { this.helloT -= dt; if (this.helloT <= 0 && this.state === "free") g.hud.tip(g.rig.id === "grave-digger" ? "Free driving. Press Start for a " + RUN + " second freestyle run: air, flips, wheelies, donuts and crushed cars all score." : "Free driving. Press Start for a " + RUN + " second freestyle run. Grave Digger (Garage, More) is built for this.", 8); }
     // the clock
     if (this.state === "ready" && Math.abs(g.inp ? g.inp.drive : 0) > 0.05) { this.state = "run"; this._keys(); }
     if (this.state === "run") { this.t -= dt; if (this.t <= 0) { this.t = 0; this.state = "over"; this.overT = 0; } }

@@ -6,10 +6,13 @@ import { GLTFLoader } from "../vendor/GLTFLoader.js";
 import { MUD, SAND, DIRT, GRAVEL } from "./surfaces.js";
 import { gearLooks } from "./gear-looks.js";
 import { tyreSquash } from "./tyre-squash.js";
+import { Driver, loadDriver, slideSeat } from "./driver.js";
+import { buildTank } from "./tank-model.js";
+import { lighten } from "./lighter.js";
 
 const detailedIds = new Set(["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx", "mercedes-g-class"]);
 // Rigs rebuilt on tools/rig-hero/detail.mjs: compressed like the five above and lit by the same studio probe.
-const kitIds = new Set(["cybertruck", "ineos-grenadier", "aston-db5", "tesla-roadster", "grave-digger", "delorean", "unimog", "dune-buggy", "audi-quattro-s1", "lancia-delta-s4", "red-bull-rb1", "porsche-gt3-rs", "corvette-zr1x", "willys-mb", "toyota-fj40", "chevy-k5", "defender-classic", "toyota-older", "humvee", "toyota-trd-pro", "defender-new", "rivian-r1t", "gmc-hummer-ev", "ford-ranger-raptor", "ford-f150-raptor-r", "cherry-bomb", "toyota-supra-mk4", "hitch"]);
+const kitIds = new Set(["m1-abrams", "cybertruck", "ineos-grenadier", "aston-db5", "tesla-roadster", "grave-digger", "delorean", "unimog", "dune-buggy", "audi-quattro-s1", "lancia-delta-s4", "red-bull-rb1", "porsche-gt3-rs", "corvette-zr1x", "willys-mb", "toyota-fj40", "chevy-k5", "defender-classic", "toyota-older", "humvee", "toyota-trd-pro", "defender-new", "rivian-r1t", "gmc-hummer-ev", "ford-ranger-raptor", "ford-f150-raptor-r", "cherry-bomb", "toyota-supra-mk4", "hitch"]);
 
 // A model's file is kept after its first download (the last few rigs; the studio probe for good), and the menu asks for
 // the chosen rig's ahead of time (`warmRig`), so picking a trail does not wait for 1 to 3 MB that never change.
@@ -32,11 +35,14 @@ export function warmRig(rig) {
   return got;
 }
 
-export async function loadRig(rig) {
+// low: for Low graphics, with fewer triangles (js/lighter.js).
+// `empty`: nobody at the wheel, for a rig that is parked and looked at.
+export async function loadRig(rig, { empty = false, low = false } = {}) {
   const hero = isHero(rig);
   // the model, its decoder and the probe are asked for together
   const dataP = file(rigUrl(rig)).catch((e) => { throw new Error("Could not load " + rig.name + " (" + e.message + ")"); });
   const probeP = hero ? loadProbe(rig.id).catch(() => null) : null;
+  const driverP = empty ? null : loadDriver(rig);
   const loader = new GLTFLoader();
   if (hero) {
     const { MeshoptDecoder } = await import("../vendor/meshopt_decoder.module.js");
@@ -47,13 +53,16 @@ export async function loadRig(rig) {
     probeP,
   ]);
   const { scene } = sceneData;
+  scene.userData.driver = await driverP; slideSeat(rig.id, scene.getObjectByName("Body"));
+  if (low && !detailedIds.has(rig.id)) await lighten(scene).catch((e) => console.warn("Rig not thinned", e));
   if (probe) {
     scene.userData.probe = probe;
     scene.traverse((mesh) => {
       if (!mesh.isMesh) return;
       const mat = mesh.material;
       mat.envMap = probe;
-      mat.envMapIntensity = mat.name === "Paint" ? 1.44 : 0.98;
+      mat.envMapIntensity = rig.tracks ? 0.7 : mat.name === "Paint" ? 1.44 : 0.98;
+      if (mat.name === "Paint" && PANELS[rig.id]) mat.envMapIntensity = PANELS[rig.id];
       if (rig.id === "ford-ranger-raptor") {
         if (mat.name === "Paint") mat.envMapIntensity = 0.23;
         if (mat.name === "Rubber") mat.envMapIntensity = 0.69;
@@ -68,13 +77,18 @@ export async function loadRig(rig) {
   return scene;
 }
 
+// Rigs drawn from separate panels (tools/rig-hero/panels.mjs), and how strongly each one's paint mirrors the sky: solid colours on big
+// flat panels bleach with more than this. A rig without a row has 1.44.
+const PANELS = { "defender-classic": 0.85, "defender-new": 0.85, "willys-mb": 0.85, "toyota-fj40": 0.85, "chevy-k5": 0.85, "toyota-older": 0.85, "humvee": 0.85, "ineos-grenadier": 0.85, "unimog": 0.7, "dune-buggy": 1, "aston-db5": 1,
+  "ford-f150-raptor-r": 0.85, "toyota-trd-pro": 0.85, "rivian-r1t": 0.85, "gmc-hummer-ev": 0.85 };
 // Per-vehicle reflection probe. The game's sky remains the fallback.
 async function loadProbe(id) {
   const { RGBELoader } = await import("../vendor/RGBELoader.js");
   const image = new RGBELoader().parse(await file(new URL("../models/gamrig.hdr", import.meta.url)));
   // A few solar texels in gamrig reach 57,000. Limit those before PMREM
-  // spreads them across the Ranger's hood. Each parse owns its pixels.
-  if (id === "ford-ranger-raptor" && image.type === THREE.HalfFloatType) {
+  // spreads them across a hood or a flat roof: a black Bronco's went white
+  // heading east-southeast. Each parse owns its pixels.
+  if (image.type === THREE.HalfFloatType) {
     const ceiling = THREE.DataUtils.toHalfFloat(32), pixels = image.data;
     // Positive half floats sort in the same order as their unsigned bits.
     for (let i = 0; i < pixels.length; i += 4) {
@@ -323,6 +337,7 @@ function liveAxles(shell, wheels, track, independentFront = false) {
 const LIFT_RATE = 8; // how quickly (per second) a wheel settles between the drawn road or pavement and the ground beside it
 const LIFT_RUN = 0.12; // and over how many metres of travel it does so when the rig is moving
 export function buildRig(rig, veh, gear, scene) {
+  if (rig.tracks) return buildTank(rig, veh, scene);
   const has = (id) => (gear.has ? gear.has(id) : gear.includes(id));
   const r = veh.r,
     a = veh.a,
@@ -468,7 +483,7 @@ export function buildRig(rig, veh, gear, scene) {
     const m = new THREE.Mesh(
       new THREE.CylinderGeometry(0.03, 0.03, 1, 6),
       new THREE.MeshStandardMaterial({
-        color: has("coilovers") ? "#c9372c" : rig.id === "ford-bronco" ? "#446e90" : "#c8a53a",
+        color: has("coilovers") ? "#c9372c" : rig.id === "ford-bronco" ? "#446e90" : rig.id === "delorean" ? "#26282b" : "#c8a53a",
         roughness: 0.5,
         metalness: 0.4,
       }),
@@ -503,6 +518,8 @@ export function buildRig(rig, veh, gear, scene) {
     root.traverse((o) => {
       if (o.isMesh) o.receiveShadow = !o.material.transparent;
     });
+  const driver = scene.userData.driver ? new Driver(rig, scene.userData.driver) : null;
+  if (driver) shell.add(driver.group);
   let previous = veh.time, placed = false;
   const stand = [0, 0, 0, 0];      // how far each wheel is drawn above where the rig has it, m
   const ride = [0, 0, 0, 0];      // the same for the corner of the body over it, which follows as on a spring
@@ -576,9 +593,11 @@ export function buildRig(rig, veh, gear, scene) {
     looks.sync();
     squash.update();
     detail?.sync(distance, dt);
+    driver?.sync(veh, dt);
   }
   function dispose() {
     detail?.dispose();
+    driver?.dispose();
     coating?.dispose();
     scene.userData.probe?.dispose();
     if (articulated) finishes.get("Mural")?.map?.dispose();
@@ -592,3 +611,4 @@ export function buildRig(rig, veh, gear, scene) {
 }
 const _t = [0, 0, 0],
   _x = new THREE.Vector3(1, 0, 0);
+

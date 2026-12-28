@@ -18,10 +18,26 @@ export const LAND_FREE = 0.28, LAND_FULL = 0.6;
 export function landing(x) { const a = Math.abs(x); return a >= LAND_FULL ? 0 : x * Math.min(1, (LAND_FULL - a) / (LAND_FULL - LAND_FREE)); }
 // x: where the thumb is (-1 to 1 across the run), off: what its landing was forgiven -> steering, -1 to 1
 export function slideFrom(x, off) { const d = x - off, room = d >= 0 ? 1 - off : 1 + off, u = Math.min(1, Math.abs(d) / room); return Math.max(-1, Math.min(1, d + Math.sign(d) * (1 - room) * u * u * u)); }
+// A key is all or nothing, so what it steers by is how long it is held. It took 0.4 s to full lock at any speed: a tenth of
+// a second was a quarter of the lock, at 70 mph as at a walk. Rolling faster than KEY_AT (m/s, from and fully by) the wheel
+// goes out slower, and beyond KEY_FINE of the lock slower still (KEY_LATE), so a tap is a small correction and full lock is
+// a key held on purpose. Let go, it comes back quicker, and the other key takes it through the middle quicker again, which
+// is what catches a slide. Pairs: at a walk, at speed. Check: tests/keys.mjs.
+const KEY_AT = [1, 7], KEY_OUT = [2.6, 1.4], KEY_BACK = [4, 6], KEY_OVER = 7, KEY_FINE = 0.4, KEY_LATE = 0.4;
+// The gas on a key was all or nothing too: the whole engine the moment it went down, which on a trail spun the wheels and
+// overshot the speed that was wanted. Off the pavement it now starts at GAS_FROM and builds while the key is held (GAS_RISE, a
+// share a second: slower at a crawl, KEY_AT_G m/s, than once rolling), and is gone the moment it is let go. It is the same on a climb: a quicker one there
+// brought the wheelspin back and cleared no more obstacles. On pavement (`paved`,
+// set by the game; bends below), in the air and with the handbrake on it is all there at once, as it was. The same for the key that backs up.
+// Check: tests/keys.mjs.
+const GAS_FROM = 0.2, GAS_RISE = [0.5, 0.8], KEY_AT_G = [3, 8];
+// In a paved bend (the wheel past BEND_GAS[0] of full, faster than BEND_GAS[1] m/s) the key pressed again builds from GAS_FROM too, BEND_GAS[2] a
+// share a second, and BEND_GAS[3] once the wheel comes straight. A key held on into the bend is not taken back. Only with the aids On (`bends`).
+const BEND_GAS = [0.35, 8, 1, 3];
 const HOLD_MS = 1.2;
 export class Input {
   constructor() {
-    this.keys = new Set(); this.touch = { steer: 0, gas: 0, brake: 0, hand: false, climb: 0 }; this.canFly = false; this.flying = false; this.pressed = []; this.steer = 0;      // canFly and flying are set by the game: a rig that can fly, and one in the air
+    this.keys = new Set(); this.touch = { steer: 0, gas: 0, brake: 0, hand: false, climb: 0 }; this.canFly = false; this.flying = false; this.pressed = []; this.steer = 0; this.gasK = 0; this.paved = false; this.bends = false;      // canFly and flying are set by the game: a rig that can fly, and one in the air
     this.reverse = false; this.holdBrake = 0; this.held = 0; this.tilt = false; this.feel = "normal";      // `feel` is set by the app from the settings
     addEventListener("keydown", e => {
       if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
@@ -43,11 +59,33 @@ export class Input {
     const back = this.reverse ? fwdSpeed : -fwdSpeed; if (back > 0.03 && back < HOLD_MS) this.held = 1;
     return this.held;
   }
+  // Steering with keys: how fast the wheel turns, share of full lock a second. st: which key (-1, 0 none, 1), sp: speed m/s.
+  // Old rates at walking pace, with the handbrake (a flick is meant) and in the air; the new ones from KEY_AT[1] up.
+  _keyRate(st, sp, hand) {
+    const was = st === 0 ? KEY_BACK[0] : KEY_OUT[0]; if (hand || this.flying) return was;
+    const q = Math.max(0, Math.min(1, (sp - KEY_AT[0]) / (KEY_AT[1] - KEY_AT[0]))), mix = to => was + (to - was) * q;
+    if (st === 0) return mix(KEY_BACK[1]);
+    if (st * this.steer < 0) return mix(KEY_OVER);
+    return mix(KEY_OUT[1] * (Math.abs(this.steer) > KEY_FINE ? KEY_LATE : 1));
+  }
+  // The gas a held key gives after `dt` more seconds; `down` is whether a gas key is held, at more than Shift's creep.
+  _keyGas(dt, down, sp, hand) {
+    if (!down) return this.gasK = 0; if (this.flying || hand) return this.gasK = 1;
+    if (this.paved) {
+      const bend = this.bends && Math.abs(this.steer) > BEND_GAS[0] && sp > BEND_GAS[1];
+      if (!this.gasK) return this.gasK = bend ? GAS_FROM : 1;
+      return this.gasK = this.bends ? Math.min(1, this.gasK + BEND_GAS[bend ? 2 : 3] * dt) : 1;
+    }
+    const q = Math.max(0, Math.min(1, (sp - KEY_AT_G[0]) / (KEY_AT_G[1] - KEY_AT_G[0])));
+    return this.gasK = this.gasK ? Math.min(1, this.gasK + (GAS_RISE[0] + (GAS_RISE[1] - GAS_RISE[0]) * q) * dt) : GAS_FROM;
+  }
   // dt seconds, forward speed m/s, free: nothing may hold the rig (it flies, is being pulled, or drives itself)
   // -> { drive, brake, steer, reverse, handbrake }
   read(dt, fwdSpeed, free) {
     const k = this.keys;
-    let gas = (k.has("KeyW") || k.has("ArrowUp")) ? (k.has("ShiftLeft") || k.has("ShiftRight") ? 0.18 : 1) : 0, brk = (k.has("KeyS") || k.has("ArrowDown")) ? 1 : 0;
+    const up = k.has("KeyW") || k.has("ArrowUp"), dn = k.has("KeyS") || k.has("ArrowDown"), slow = k.has("ShiftLeft") || k.has("ShiftRight"), backs = this.reverse && !(this.stick && this.stick.manual);
+    const full = this._keyGas(dt, backs ? dn && !up : up && !slow, Math.abs(fwdSpeed || 0), k.has("Space"));
+    let gas = up ? (backs ? 1 : slow ? 0.18 : full) : 0, brk = dn ? (backs && !up ? full : 1) : 0;
     let st = (k.has("KeyD") || k.has("ArrowRight") ? 1 : 0) - (k.has("KeyA") || k.has("ArrowLeft") ? 1 : 0);
     let hand = k.has("Space");
     let analog = false;
@@ -64,7 +102,7 @@ export class Input {
     // a thumbstick can go from lock to lock in a frame; a steering wheel cannot. The wheel follows the stick quickly
     // (slower the faster the rig goes) and comes back to the middle faster than it goes out, which is what catches a slide.
     if (pad || (this._padS && !analog && P && P.connected)) { const sp = Math.abs(fwdSpeed || 0), out = Math.abs(st) > Math.abs(this.steer) && st * this.steer >= 0, rate = (out ? 7.5 - 3 * Math.min(1, sp / 30) : 12) * dt; this.steer += Math.max(-rate, Math.min(rate, st - this.steer)); this._padS = pad || Math.abs(this.steer) > 0.01; }
-    else if (analog) this.steer = st; else { const rate = (st === 0 ? 4 : 2.6) * dt; this.steer += Math.max(-rate, Math.min(rate, st - this.steer)); }
+    else if (analog) this.steer = st; else { const rate = this._keyRate(st, Math.abs(fwdSpeed || 0), hand) * dt; this.steer += Math.max(-rate, Math.min(rate, st - this.steer)); }
     // the brake doubles as reverse once the rig has stopped
     if (brk > 0.1 && gas < 0.1 && !hand && Math.abs(fwdSpeed) < 0.4) { this.holdBrake += dt; if (this.holdBrake > 0.25) this.reverse = true; }
     else this.holdBrake = 0;

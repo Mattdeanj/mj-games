@@ -18,11 +18,12 @@ import { SURFACES, SAND, MUD, SNOW, BED, ROCK } from "./surfaces.js";
 // bend · brake: share of the tyres' grip it will plan to brake with · top: fastest it will go off pavement, m/s · react: seconds from the
 // green to moving · prep: sets the rig up before an obstacle, or only once it is stuck · think: seconds it sits before
 // another go at something · lift: every so
-// often it eases off for a moment, as a cautious driver does
+// often it eases off for a moment, as a cautious driver does · giveUp: seconds without making ground before it goes back to the trail for another run.
+// A grade 5 obstacle stops a rig on 35s and who gets over is luck: with 45 for all, a Medium that did beat a Hard that did not (Hell's Gate)
 export const LEVELS = {
   easy: { id: "easy", name: "Easy", pace: 0.68, grip: 0.5, brake: 0.4, top: 13, react: 1.1, prep: false, think: 3, lift: 0.25, bump: 8, spin: 2, tip: 0.4, gas: 0.5, aim: 0.12 },
-  medium: { id: "medium", name: "Medium", pace: 0.86, grip: 0.76, brake: 0.62, top: 22, react: 0.45, prep: true, think: 1, lift: 0, bump: 12, spin: 1.5, tip: 0.52, gas: 0.72, aim: 0.12 },
-  hard: { id: "hard", name: "Hard", pace: 1, grip: 0.9, brake: 0.8, top: 40, react: 0.18, prep: true, think: 0, lift: 0, bump: 20, spin: 1, tip: 0.62, gas: 1, aim: 0.12 }
+  medium: { id: "medium", name: "Medium", pace: 0.86, grip: 0.76, brake: 0.62, top: 22, react: 0.45, prep: true, think: 1, lift: 0, bump: 12, spin: 1.5, tip: 0.52, gas: 0.72, aim: 0.12, giveUp: 32 },
+  hard: { id: "hard", name: "Hard", pace: 1, grip: 0.9, brake: 0.8, top: 40, react: 0.18, prep: true, think: 0, lift: 0, bump: 20, spin: 1, tip: 0.62, gas: 1, aim: 0.12, giveUp: 20 }
 };
 const OFFROAD = 0.72;
 const CAMBER = 1;
@@ -46,7 +47,7 @@ export class RaceDriver {
   // opts.others(): the other rigs in the race, as [{ veh, s }]; opts.finish: where the race ends, metres along the trail
   constructor(world, v, level, opts = {}) {
     this.w = world; this.v = v; this.L = typeof level === "string" ? LEVELS[level] || LEVELS.medium : level; this.i = 0;
-    this.others = opts.others || null; this.room = opts.room || null; this.finish = opts.finish || world.length; this.paved = !!world.meta.paved;
+    this.others = opts.others || null; this.room = opts.room || null; this.finish = opts.finish || world.length; this.far = !!opts.far; this.paved = !!world.meta.paved;
     this.log = []; this.back = 0; this.recov = 0; this.charge = 0; this.tries = 0; this.stuckT = 0; this.wait = 0;
     this._cost = new Map(); this._pace_ = new Map(); this._bump_ = new Map(); this._plan = null; this._planT = 0; this._rough = 0;
     this._bestS = -1e9; this._bestT = 0; this._t = 0; this._push = 0; this._kitT = 0; this._smooth = 0; this._aim = 0; this._aimS = -1e9; this._spinT = 0;
@@ -133,14 +134,16 @@ export class RaceDriver {
   _speed(s, sp, mu) {
     const { w, L } = this, P = this._plan, a = this._a, b = this._b, lv = this.paved ? 0.4 + 0.6 * L.pace : L.pace;      // (a road is read at a glance, so less is held back on one)
     const aLat = Math.min(mu * G * L.grip, this.tip * L.tip) * this.trust * (this.room ? TOWN_GRIP : this.paved ? ROAD_GRIP : OFFROAD), top = this.paved ? 150 : L.top, brake = L.brake * mu * G * this.trust * (this.room ? TOWN_BRAKE : 1);
-    const N = Math.min(240, Math.ceil(14 + sp * sp / (2 * brake) * 1.25 + sp * 0.8)), obs = w.obstacles;
+    const N = Math.min(this.far ? 520 : 240, Math.ceil(14 + sp * sp / (2 * brake) * 1.25 + sp * 0.8)), obs = w.obstacles;
     let v = Infinity, oi = obs.length - 1, why = "", cw = "";
     for (let k = N; k >= 0; k -= 2) {
       const at = s + k; let cap = top; cw = "top"; const C = (x, n) => { if (x < cap) { cap = x; cw = n; } };
       if (at > this.finish + 30) { v = Infinity; continue; }
       // the bend: how far the line turns over eight metres
       w.pathAt(at - 4, a); w.pathAt(at + 4, b);
-      const tw = wrap(Math.atan2(b.hx, b.hz) - Math.atan2(a.hx, a.hz)), turn = Math.abs(tw) / 8;
+      let tw = wrap(Math.atan2(b.hx, b.hz) - Math.atan2(a.hx, a.hz)), turn = Math.abs(tw) / 8;
+      // (the points of a line are rounded, so a dead straight one reads as a bend for 80 mph over eight metres: a gentle one is read over forty)
+      if (this.far && turn < 0.012) { w.pathAt(at - 20, a); w.pathAt(at + 20, b); const t = wrap(Math.atan2(b.hx, b.hz) - Math.atan2(a.hx, a.hz)); if (Math.abs(t) / 40 < turn) { tw = t; turn = Math.abs(t) / 40; } w.pathAt(at - 4, a); w.pathAt(at + 4, b); }
       // ground that falls away to one side: to the outside of a bend it takes from the grip there is to turn on (banked in,
       // it adds), and on the straight a rig at speed on loose ground slides down it and off the trail
       let right = 0;
@@ -314,8 +317,10 @@ export class RaceDriver {
     } else if (rough < 0.05) {
       this._smooth += Math.abs(sp) * dt;
       if (this._smooth > 6 && !this._stuck) v.frontLock = false;
-      if (this._smooth > 14 && !v.kit.rlAuto) v.rearLock = false;
-      if (this._smooth > 30 && v.tc === "4L" && Math.abs(grade) < 0.18 && (Math.abs(sp) < 4 || L.prep) && v.kit.ranges.indexOf("4H") >= 0) {      // (one who knows the rig changes up on the move)
+      if (this._smooth > 14 && !this._stuck && !v.kit.rlAuto) v.rearLock = false;
+      // (Not while it is stuck: this undid low range and the locker as fast as the rules for a stuck rig put them in, so it never got
+      // as far as backing off, and leaned on a wall in Boston until it was put back on the road.)
+      if (this._smooth > 30 && !this._stuck && v.tc === "4L" && Math.abs(grade) < 0.18 && (Math.abs(sp) < 4 || L.prep) && v.kit.ranges.indexOf("4H") >= 0) {      // (one who knows the rig changes up on the move)
         v.setTC("4H"); if (!v.kit.swayAuto) v.sway = false; }
       // still in low range where it could be going faster than that will: change up on the move. (It used to wait until it was
       // down to a walk, which on an open road was never, and drove the whole race at 33 mph.)

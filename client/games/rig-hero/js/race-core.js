@@ -1,7 +1,7 @@
 // The rules of a race, with no drawing in them (js/race.js puts them on screen; tests/race.mjs runs them bare).
 // A race is the trail from its start to a finish line, everyone away together on the green. Whoever is first over the
 // line wins. A computer's rig has to drive all of it: when it is on its side, has fallen off the trail or has made no
-// ground for GIVE_UP seconds it is put back on the trail a little way back (RESET_HOLD is 0: the owner took the ten second hold out), which is what Back
+// ground for GIVE_UP seconds (sooner for a better driver, `giveUp` in LEVELS) it is put back on the trail a little way back (RESET_HOLD is 0: the owner took the ten second hold out), which is what Back
 // to trail costs the player in a race too. The third time at the same spot it is set down just past it, as the player's
 // third Back to trail is, and held for SPOT_HOLD: nothing on the real ground can end anyone's race.
 import { Vehicle } from "./physics.js";
@@ -54,7 +54,7 @@ export class Racer {
     this.drv = new RaceDriver(opts.line ? opts.line.world : world, this.veh, this.L, { others: opts.others, room: opts.line && opts.line.room, finish: this.finish, seed: opts.seed }); this.drv.gear = this.gear;
     this.s = 0; this.inp = IDLE; this.done = false; this.time = 0; this.resets = 0; this.spotted = 0; this.hold = 0; this.downT = 0; this.offT = 0; this.lastS = -99; this.here = 0; this.best = 0; this.bestT = 0; this.react = this.L.react * (0.8 + ((opts.seed || 0) * 0.37) % 0.4);
   }
-  stand(s, lat) { this.s = standOn(this.w, this.veh, s, lat); this.veh.events.length = 0; this.drv.moved(this.s); this.w.nearestOnPath(this.veh.p[0], this.veh.p[2], -1, 200); this.s = this.w.ns; }
+  stand(s, lat) { this.s = standOn(this.w, this.veh, s, lat); this.veh.events.length = 0; this.drv.moved(this.s); this.w.pass(this.w.nearestOnPath(this.veh.p[0], this.veh.p[2], -1, 200), this.s); this.s = this.w.ns; }
   // Put back on the trail. Returns what happened, for whoever is watching.
   reset(why) {
     const v = this.veh, best = Math.max(this.s, this.best);
@@ -80,7 +80,7 @@ export class Racer {
     if (!isFinite(v.p[0] + v.p[1] + v.p[2])) note = this.reset("lost");
     else if (this.downT > 2.5) note = this.reset("over");
     else if (this.offT > 3) note = this.reset("off");
-    else if (t - this.bestT > GIVE_UP) note = this.reset("stuck");
+    else if (t - this.bestT > (this.L.giveUp || GIVE_UP)) note = this.reset("stuck");
     if (this.s >= this.finish) { this.done = true; this.time = t; }
     return note;
   }
@@ -88,9 +88,12 @@ export class Racer {
 
 // Rigs that touch stop, turn and share their speed as anywhere else in the game (js/contact.js). `rigs`: every vehicle on the
 // trail, the player's too. (It used to be a soft push with a limit: into the back of a rival at 30 mph and you came out of its front.)
-export function shove(rigs) {
+// `apart`: how many of the first rigs have their touches with each other worked out elsewhere (a split screen's two drivers).
+// Twice over, so three nose to tail do not press the middle one into its neighbours. told(i, hit): how hard rig i was hit.
+export function shove(rigs, apart = 0, told = null) {
   for (const v of rigs) v.push = null;
-  for (let i = 0; i < rigs.length; i++) for (let j = i + 1; j < rigs.length; j++) touch(rigs[i], rigs[j]);
+  for (let n = 0, met = 1; n < 2 && met; n++) { met = 0;
+    for (let i = 0; i < rigs.length; i++) for (let j = Math.max(i + 1, i < apart ? apart : 0); j < rigs.length; j++) { const hit = touch(rigs[i], rigs[j]); if (hit) { met = 1; if (told && hit > 1.5) { told(i, hit); told(j, hit); } } } }
 }
 // The running order: finishers by their time, then everyone still out by how far along they are.
 // `all`: [{ s, done, time }]. Returns the same objects, first to last.

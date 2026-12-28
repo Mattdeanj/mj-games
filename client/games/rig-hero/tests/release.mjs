@@ -8,6 +8,7 @@ const w = await loadWorld("p1"); let bad = 0;
 // (0.91: it was 0.88 until the turn-in change of 2026-12-26 let the tail of a rear-engined car on road tyres sit a little
 // further out at full lock on gravel, which takes about 5% off what full lock holds there)
 // slicks on gravel: what little grip they have is there in the first degree of lock, so the last figure is only shown
+// the tank turns by its tracks, and at 50 mph all it has is under 10 degrees a second, which a quarter of the lock already asks for
 const SLICK = ["cherry-bomb", "red-bull-rb1", "batpod"];
 const flat = surf => Object.assign(Object.create(w), { height: () => 0, normal: (x, z, o) => { o[0] = 0; o[1] = 1; o[2] = 0; return o; }, surface: () => surf, waterDepth: () => 0, feats: [], rocks: [], hasRocks: false });
 function bend(id, surf, mph, amp) {
@@ -18,7 +19,7 @@ function bend(id, surf, mph, amp) {
 }
 for (const id in RIG) {
   const rows = [["pavement 60", ASPHALT, 60], ["gravel 50", GRAVEL, 50], ["snow 40", SNOW, 40]].map(([n, s, mph]) => [n, bend(id, s, mph, 1)]);
-  const quarter = bend(id, GRAVEL, 50, 0.25).held / rows[1][1].held, ok = rows.every(([, r]) => r.gone > 0 && r.gone < 0.85 && r.back < 2.5) && (quarter < 0.91 || SLICK.includes(id)); if (!ok) bad++;
+  const quarter = bend(id, GRAVEL, 50, 0.25).held / rows[1][1].held, ok = rows.every(([, r]) => r.gone > 0 && r.gone < 0.85 && r.back < 2.5) && (quarter < 0.91 || SLICK.includes(id) || !!RIG[id].tracks); if (!ok) bad++;
   console.log((ok ? "ok   " : "FAIL ") + id.padEnd(20) + rows.map(([n, r]) => `${n}: straight in ${r.gone.toFixed(2)} s, ${r.back.toFixed(1)} deg/s back`).join(" | ") + ` | quarter thumb on gravel ${(quarter * 100).toFixed(0)}%`);
 }
 console.log(bad ? bad + " failed." : "Release check passed."); process.exit(bad ? 1 : 0);

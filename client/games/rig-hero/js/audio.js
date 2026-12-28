@@ -6,10 +6,11 @@ const SILENCE = "data:audio/wav;base64,UklGRsQPAABXQVZFZm10IBAAAAABAAEAQB8AAEAfA
 // surface, how fast they roll, how much they spin and how far sideways they slide. In the air there is nothing, and
 // coming back down there is a thump.
 import { EngineVoice } from "./engine-sound.js";
-const DUCK = 0.4;
+import { MetalSound } from "./metal-sound.js";
+const DUCK = 0.4, HELD = 3;      // HELD: seconds the sound goes on by itself once the page draws no more frames
 export class Sound {
   // vol: how loud. pan: -1 to 1, which side it comes from; split screen turns each half down and sets it to its own side.
-  constructor() { this.vol = 0.5; this.pan = 0; this.on = true; this.ctx = null; if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => { if (document.hidden && this.keep) this.keep.pause(); }); }
+  constructor() { this.vol = 0.5; this.pan = 0; this.on = true; this.ctx = null; this.away = false; }
   // eng: the rig's engine (engineOf in rigs.js). A different engine gets a new voice.
   start(eng) {
     eng = eng && eng.lay ? eng : { id: "plain", lay: eng ? "ev" : "i4", air: "na", fuel: "petrol", idle: 750, red: 6000 };
@@ -22,6 +23,7 @@ export class Sound {
       this.master = c.createGain(); this.master.gain.value = this.vol;
       let out = c.destination; if (this.pan && c.createStereoPanner) { out = c.createStereoPanner(); out.pan.value = this.pan; out.connect(c.destination); }
       { const b = this.bus = c.createGain(); b.gain.value = this.low ? DUCK : 1; b.connect(out); out = b; }      // turned down while a friend talks
+      { const g = this.gate = c.createGain(); g.gain.value = 1; g.connect(out); out = g; this.heldAt = -9; }      // open until the page first draws (hold)
       // everything at once (engine flat out, a slide, a splash) must not clip: a limiter on the way out
       if (c.createDynamicsCompressor) { const lim = c.createDynamicsCompressor(); lim.threshold.value = -9; lim.knee.value = 8; lim.ratio.value = 8; lim.attack.value = 0.004; lim.release.value = 0.18; this.master.connect(lim); lim.connect(out); }
       else this.master.connect(out);
@@ -37,9 +39,8 @@ export class Sound {
       [this.nf, this.ng] = band("bandpass", 900, 0.6);
       [this.sf, this.sg] = band("bandpass", 2300, 3.5);
       [this.wf, this.wg] = band("bandpass", 1400, 0.4);
-      // more of the same noise: wind past the cab, steel dragging on rock, gravel crunching, mud sucking at the tread
+      // more of the same noise: wind past the cab, gravel crunching, mud sucking at the tread
       [this.af, this.ag] = band("lowpass", 420, 0.3);
-      [this.cf, this.cg] = band("bandpass", 520, 2.2); [this.c2f, this.c2g] = band("bandpass", 2900, 5);
       [this.gf, this.gg] = band("highpass", 2600, 0.5);
       [this.mf, this.mg] = band("lowpass", 300, 1.4);
       // asphalt's smooth hiss, sand's dry hiss, snow creaking as it packs, grass brushing past
@@ -59,13 +60,31 @@ export class Sound {
       this.prevW = [0, 0, 0, 0]; this.wetT = [0, 0, 0, 0]; this.pingT = c.currentTime; this.prevC = [0, 0, 0, 0]; this.knockT = 0; this.crunch = 0;
       n.start();
       this.buf = buf; this.ev = ev; this.voice = new EngineVoice(c, this.master, buf, eng); this.engId = eng.id;
+      if (this.away) this.leave();      // (a trail that finished loading with nobody here)
+      this.metal = new MetalSound(c, this.master);      // the body on the rock, beside the engine, never through it
     } catch (e) { this.ctx = null; }
   }
+  // Called every frame. The sound card plays on by itself when a page is stopped, holding every engine note where it was, so
+  // the way out is only ever open for HELD seconds and has to be opened again: with no more frames it closes, on the sound
+  // card's own clock, even if no script of this page ever runs again.
+  hold() {
+    const c = this.ctx; if (!c || this.away) return; const t = c.currentTime; if (t - this.heldAt < 0.5) return; this.heldAt = t;
+    const g = this.gate.gain; g.cancelScheduledValues(t); g.setTargetAtTime(1, t, 0.03); g.setTargetAtTime(0, t + HELD, 0.1);
+  }
+  // The player left the game (leave.js): silent at once, the sound card let go, and no claim on the phone's playback, which is
+  // what lets a page be heard while another app is open. back(): as it was; a phone may want a touch first (unlock).
+  leave() {
+    this.away = true; if (this.keep) this.keep.pause(); const c = this.ctx;
+    if (c) { const g = this.gate.gain; g.cancelScheduledValues(0); g.setValueAtTime(0, c.currentTime); if (c.state !== "closed") c.suspend().catch(() => {}); }
+    try { if (navigator.audioSession) navigator.audioSession.type = "auto"; } catch (e) { /* not on this browser */ }
+  }
+  back() { this.away = false; if (!this.ctx || this.ctx.state === "closed") return; this.heldAt = -9; this.hold(); this.unlock(); }
   // Phones only let sound start from a touch: call this from every tap until the context is running.
   // Called from every touch and key press. On an iPhone the ring/silent switch mutes Web Audio unless the page is playing
   // "media": ask for the playback audio session where the browser has one (iOS 17), and keep a silent looping <audio>
   // going, which does the same on older ones. Without this the game is mute whenever the phone is on silent.
   unlock() {
+    if (this.away) return;
     const c = this.ctx; if (c && c.state !== "running" && c.resume) c.resume().catch(() => {});
     if (this.on === false) { if (this.keep && !this.keep.paused) this.keep.pause(); return; }
     try { const S = navigator.audioSession, want = this.mic ? "play-and-record" : "playback"; if (S && S.type !== want) S.type = want; } catch (e) {}
@@ -141,9 +160,7 @@ export class Sound {
     this.qf2.frequency.setTargetAtTime(sqf * 1.1, t, 0.04); this.qq.gain.setTargetAtTime(q * Math.min(0.05, Math.max(0, this.squeal - 0.08) * 0.06), t, 0.05);
     // back on the ground after a jump: the tyres slap down
     const up = veh.airborne || 0; if (this.air0 > 0.3 && up === 0 && !paused) this.land(Math.min(1, this.air0 / 1.2)); this.air0 = up;
-    const sc = paused ? 0 : veh.scrape || 0; if (veh.scrape) veh.scrape = 0;
-    this.cg.gain.setTargetAtTime(Math.min(0.3, sc * 0.34), t, 0.03); this.c2g.gain.setTargetAtTime(Math.min(0.12, sc * 0.14 * (0.5 + this.crunch)), t, 0.03);
-    this.cf.frequency.setTargetAtTime(380 + sc * 300 + this.crunch * 120, t, 0.05);
+    if (this.metal) this.metal.update(veh.rub, paused); if (veh.rub) veh.rub.hits.length = 0;
     this.ag.gain.setTargetAtTime(paused ? 0 : Math.min(0.16, sp * sp / 2600), t, 0.2); this.af.frequency.setTargetAtTime(300 + sp * 22, t, 0.2);
     const low = veh.tc === "4L";
     this.gw.frequency.setTargetAtTime(160 + sp * (low ? 150 : 46), t, 0.05); this.gwg.gain.setTargetAtTime(paused || dead || ev ? 0 : Math.min(0.03, (low ? 0.012 : 0.004) * Math.min(1, sp) * (0.5 + load)), t, 0.08);
@@ -230,7 +247,7 @@ export class Sound {
   }
   // Voice chat (voice.js). mic: the microphone is open, and an iPhone must be told so or it closes it again. duck: a friend
   // is talking, so the game steps back until they are done.
-  setMic(on) { this.mic = on; try { if (navigator.audioSession) navigator.audioSession.type = on ? "play-and-record" : "playback"; } catch (e) { /* not on this browser */ } }
+  setMic(on) { this.mic = on; if (this.away) return; try { if (navigator.audioSession) navigator.audioSession.type = on ? "play-and-record" : "playback"; } catch (e) { /* not on this browser */ } }
   duck(on) { if (this.low === on) return; this.low = on; if (this.bus) this.bus.gain.setTargetAtTime(on ? DUCK : 1, this.ctx.currentTime, on ? 0.06 : 0.35); }
   setOn(on) { this.on = on; if (this.master) this.master.gain.value = on ? this.vol : 0; }
 }

@@ -4,8 +4,10 @@
 // brake for the rig. Only the streets round the rig have cars: one that falls behind is put back on a street ahead.
 // The walk signals on the light masts run off the same clock as the lights. Nothing here is surveyed traffic.
 import * as THREE from "../vendor/three.module.min.js";
+import { touch } from "./contact.js";
 
 const CAR = 4.8, GAP = 2.6, BRAKE = 3.2, STOP_BACK = 7.2;      // car length, bumper gap when queued, braking, car centre to the far side of a crossing
+const HALF = [[2.36, 2.36, 0.93], [2.36, 2.36, 0.97], [2.75, 2.75, 0.99]], WEIGHT = [1450, 1850, 2150], SLIDE = 6.5;      // each shape (js/city-cars.js): nose, tail, half width, m; kg; how fast locked tyres stop a car that was hit, m/s2
 const rnd = seed => { let s = seed >>> 0 || 1; return () => { s = Math.imul(s ^ (s >>> 15), 2246822507) ^ Math.imul(s ^ (s >>> 13), 3266489909); s ^= s >>> 16; return (s >>> 0) / 4294967296; }; };
 
 export class Traffic {
@@ -51,7 +53,7 @@ export class Traffic {
     // the cars: a fixed number, each one of the parked cars' three shapes
     const N = this.live.length ? (city.low ? 12 : 28) : 0, R = this.R; this.cars = []; this.mesh = [];
     const per = [0, 0, 0];
-    for (let i = 0; i < N; i++) { const kind = i % 5 < 2 ? 0 : i % 5 < 4 ? 1 : 2; this.cars.push({ i, kind, k: per[kind]++, on: false, lane: null, link: null, next: null, s: 0, v: 0, lock: null, still: 0, off: 0, wait: 0, x: 0, z: 0, tx: 1, tz: 0, hold: 0 }); }
+    for (let i = 0; i < N; i++) { const kind = i % 5 < 2 ? 0 : i % 5 < 4 ? 1 : 2; this.cars.push({ i, kind, k: per[kind]++, on: false, lane: null, link: null, next: null, s: 0, v: 0, lock: null, still: 0, off: 0, wait: 0, x: 0, z: 0, tx: 1, tz: 0, hold: 0, ox: 0, oz: 0, yaw: 0, kx: 0, kz: 0, kw: 0 }); }
     const C = new THREE.Color(), Z = new THREE.Matrix4().makeScale(0, 0, 0);
     kinds.forEach((geo, kind) => {
       if (!per[kind]) { this.mesh.push(null); return; }
@@ -96,7 +98,7 @@ export class Traffic {
       const d = Math.hypot(o.x - px, o.z - pz); if (d > far - 15 || d < near) continue;
       let clear = true; for (const q of this.cars) if (q.on && Math.hypot(q.x - o.x, q.z - o.z) < 13) { clear = false; break; }
       if (!clear) continue;
-      c.on = true; c.lane = l; c.link = null; c.s = s; c.v = l.vmax * (0.5 + 0.4 * R()); c.lock = null; c.still = 0; c.hold = 0; c.off = 0; c.wait = 0; c.next = this._pick(l); c.x = o.x; c.z = o.z; c.tx = o.tx; c.tz = o.tz; return true;
+      c.on = true; c.ox = c.oz = c.yaw = c.kx = c.kz = c.kw = 0; c.lane = l; c.link = null; c.s = s; c.v = l.vmax * (0.5 + 0.4 * R()); c.lock = null; c.still = 0; c.hold = 0; c.off = 0; c.wait = 0; c.next = this._pick(l); c.x = o.x; c.z = o.z; c.tx = o.tx; c.tz = o.tz; return true;
     }
     return false;
   }
@@ -171,6 +173,7 @@ export class Traffic {
       // ease the heading round, so a car does not snap where two straight pieces meet
       const e = Math.min(1, dt * 9), tx = c.tx + (o.tx - c.tx) * e, tz = c.tz + (o.tz - c.tz) * e, tl = Math.hypot(tx, tz) || 1;
       c.tx = tx / tl; c.tz = tz / tl; c.x = o.x - c.tz * c.off; c.z = o.z + c.tx * c.off;
+      if (c.ox || c.oz || c.yaw || c.kx || c.kz) this._slide(c, dt);
     }
     this._draw();
     this._walk();
@@ -196,9 +199,10 @@ export class Traffic {
       const m = this.mesh[c.kind];
       if (!c.on) { e.fill(Z); e[15] = 1; m.setMatrixAt(c.k, M); continue; }
       // nose and tail each on the street, so a car lies along a hill
-      const ya = Y(c.x + c.tx * 1.5, c.z + c.tz * 1.5), yb = Y(c.x - c.tx * 1.5, c.z - c.tz * 1.5), sl = (ya - yb) / 3, n = 1 / Math.hypot(1, sl);
-      const fx = c.tx * n, fy = sl * n, fz = c.tz * n;      // forward
-      const rx = -c.tz, rz = c.tx;                          // right (level)
+      const cs = c.yaw ? Math.cos(c.yaw) : 1, sn = c.yaw ? Math.sin(c.yaw) : 0, tx = c.tx * cs - c.tz * sn, tz = c.tz * cs + c.tx * sn;
+      const ya = Y(c.x + tx * 1.5, c.z + tz * 1.5), yb = Y(c.x - tx * 1.5, c.z - tz * 1.5), sl = (ya - yb) / 3, n = 1 / Math.hypot(1, sl);
+      const fx = tx * n, fy = sl * n, fz = tz * n;      // forward
+      const rx = -tz, rz = tx;                          // right (level)
       const ux = -(fy * rz), uy = fx * rz - fz * rx, uz = fy * rx;      // up = forward x right, turned to point up
       // the shapes are built nose toward -z
       e[0] = rx; e[1] = 0; e[2] = rz; e[3] = 0; e[4] = ux; e[5] = uy; e[6] = uz; e[7] = 0; e[8] = -fx; e[9] = -fy; e[10] = -fz; e[11] = 0; e[12] = c.x; e[13] = (ya + yb) / 2; e[14] = c.z; e[15] = 1;
@@ -207,16 +211,28 @@ export class Traffic {
     for (const m of this.mesh) if (m) m.instanceMatrix.needsUpdate = true;
   }
 
-  // the rig against the cars near it: `hit(x, z, r)` is the city's own test for a round post
-  dots(cx, cz, y, hit) {
+  // A rig against the cars near it, as two rigs meet anywhere (js/contact.js): a car that is rammed is thrown and turned by its weight,
+  // slides to a stop, and a little later drives back onto its lane. Returns how hard they met, m/s.
+  meet(v) {
+    let most = 0;
     for (const c of this.cars) {
-      if (!c.on || Math.abs(c.x - cx) > 6 || Math.abs(c.z - cz) > 6 || y - 1.2 > this.city.Y(c.x, c.z) + 1.7) continue;
-      let touched = false;
-      for (const q of [-1.3, 0, 1.3]) if (hit(c.x + c.tx * q, c.z + c.tz * q, 0.92)) touched = true;
-      if (!touched) continue;
-      // nudged: it gives way sideways, whichever side the rig is not, so it can never wall a street off
-      if (c.wait < 5) c.v = 0; c.hold = 1.2; const side = (cx - c.x) * -c.tz + (cz - c.z) * c.tx; c.off = Math.max(-3.2, Math.min(3.2, c.off + (side > 0 ? -0.03 : 0.03))); c.wait = Math.max(c.wait, 3);
+      if (!c.on || Math.abs(c.x - v.p[0]) > 9 || Math.abs(c.z - v.p[2]) > 9) continue;
+      const q = c.body || (c.body = { p: [0, 0, 0], v: [0, 0, 0], w: [0, 0, 0], m: [1, 0, 0, 0, 1, 0, 0, 0, 1], body: HALF[c.kind], L: HALF[c.kind][0] * 2, halfTrack: 0.8, cgH: 0.6, a: 9, rig: { roof: 1.5 }, inv: 1 / WEIGHT[c.kind], Iy: WEIGHT[c.kind] * 2 });
+      const s = Math.sin(c.yaw), k = Math.cos(c.yaw), fx = c.tx * k - c.tz * s, fz = c.tz * k + c.tx * s, x = c.x, z = c.z; q.m[0] = -fz; q.m[2] = fx; q.m[6] = -fx; q.m[8] = -fz; q.p[0] = x; q.p[1] = this.city.Y(x, z) + q.cgH; q.p[2] = z;
+      q.v[0] = c.tx * c.v + c.kx; q.v[2] = c.tz * c.v + c.kz; q.w[1] = -c.kw; const hit = touch(v, q); if (q.p[0] === x && q.p[2] === z && !hit) continue;
+      c.x = q.p[0]; c.z = q.p[2]; c.ox += c.x - x; c.oz += c.z - z; most = Math.max(most, hit);
+      if (hit) { c.kx = q.v[0]; c.kz = q.v[2]; c.kw = -q.w[1]; c.v = 0; }
+      // it waits a moment, and gives way sideways, whichever side the rig is not, so it can never wall a street off
+      c.hold = Math.max(c.hold, 1.2 + hit * 0.3); const side = (v.p[0] - c.x) * -c.tz + (v.p[2] - c.z) * c.tx; c.off = Math.max(-3.2, Math.min(3.2, c.off + (side > 0 ? -0.01 : 0.01))); c.wait = Math.max(c.wait, 3);
     }
+    return most;
+  }
+  // A car that was hit: sliding, then on its way back to its lane. `o`: where its lane has it.
+  _slide(c, dt) {
+    const sp = Math.hypot(c.kx, c.kz), k = sp > 1e-3 ? Math.max(0, sp - SLIDE * dt) / sp : 0; c.ox += c.kx * dt; c.oz += c.kz * dt; c.yaw += c.kw * dt; c.kx *= k; c.kz *= k; c.kw *= Math.exp(-dt * 3); if (sp < 0.3) c.kw = 0;
+    let far = Math.hypot(c.ox, c.oz); if (sp > 0.05) { c.hold = Math.max(c.hold, 0.5); if (this.city.clear) { const x = c.x + c.ox, z = c.z + c.oz, q = this.city.clear(x, z, this.city.Y(x, z) + 0.6, 1, 6); if (Math.abs(q[0] - x) + Math.abs(q[1] - z) > 0.01) { c.ox += q[0] - x; c.oz += q[1] - z; c.kx *= 0.5; c.kz *= 0.5; } } }      // (not into a house)
+    else if (c.hold <= 0) { const b = far > 1e-3 ? Math.max(0, far - Math.max(0.8, c.v * 0.5) * dt) / far : 0; c.ox *= b; c.oz *= b; c.yaw = Math.atan2(Math.sin(c.yaw), Math.cos(c.yaw)) * Math.exp(-dt * 1.2); far *= b; if (far < 0.02 && Math.abs(c.yaw) < 0.01) c.ox = c.oz = c.yaw = 0; }
+    c.x += c.ox; c.z += c.oz;
   }
 
   // ---------------------------------------------------------------- walk signals on the light masts

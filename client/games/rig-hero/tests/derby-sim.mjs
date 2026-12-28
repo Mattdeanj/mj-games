@@ -1,0 +1,40 @@
+// Whole derbies with no browser: how long a heat lasts, who wins, and what a step costs.
+//   node client/games/rig-hero/tests/derby-sim.mjs [heats] [level] [rig,rig,...]   (heats run side by side, one process each)
+import { loadWorld } from "./harness.mjs";
+import { Vehicle } from "../js/physics.js";
+import { RIG } from "../js/rigs.js";
+import { CLAY, Damage, DerbyDriver, Heat, Pit, grid, armsOf, WAIT_OF, ROUND_OF, ray, strike } from "../js/derby-core.js";
+
+export const REST = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true };
+export async function pitWorld() { const w = await loadWorld("k4"); const pit = new Pit(38, 25, 13, w.meta.arena.y); w.props = pit; w.clay = CLAY; return { w, pit }; }
+export function field(w, pit, rigs, level, seed = 1) {
+  w.restore(); const cars = rigs.map((id, k) => { const veh = new Vehicle(RIG[id], new Set(), w), c = { veh, name: RIG[id].name, id, k, arms: armsOf(RIG[id]), ready: {} }; c.dmg = new Damage(RIG[id], veh); c.drv = new DerbyDriver(level, seed * 31 + k * 7 + 1); const g = grid(pit, k, rigs.length); veh.place(g.x, g.z, g.hd); for (let i = 0; i < 60; i++) veh.step(1 / 60, REST); return c; });
+  return cars;
+}
+export function heat(w, pit, cars, max = 480) {
+  let ms = 0, n = 0, hits = 0; const H = new Heat(pit, cars, e => { if (e === "hit") hits++; }), aim = c => { const m = c.veh.m; return [-m[6], -m[7], -m[8]]; };
+  while (H.t < max && !H.done) {
+    const t = H.t;
+    for (const c of cars) {
+      const inp = c.dmg.drive(c.drv.input(1 / 60, c, cars, pit)); c.dmg.step(1 / 60, inp.drive); const t0 = performance.now(); c.veh.step(1 / 60, inp); ms += performance.now() - t0; n++; c.veh.events.length = 0;
+      if (!isFinite(c.veh.p[0]) || pit.out(c.veh.p[0], c.veh.p[2]) > 3) throw new Error(c.name + " is out of the pit");
+      const id = c.dmg.dead ? "" : c.drv.trigger(1 / 60, c, c.arms, q => !(c.ready[q] > t)); if (id) { c.ready[id] = t + (WAIT_OF[id] || 7); c.shoot = { id, t: id === "minis" ? 5 : 3 }; }
+      // (the game's own guns are in js/gadgets.js: here each fires straight ahead at its real rate)
+      if (c.shoot && (c.shoot.t -= 1 / 60) > 0) { const k = ROUND_OF[c.shoot.id], rate = { cannon: 2 / 0.16, gun: 2 / 0.11, mini: 4 / 0.03 }[k], one = k === "rocket" || k === "shell", d = aim(c), h = (rate || one) && ray(cars, c.veh, c.veh.p, d); if (h) strike(cars, { kind: k, by: c.veh, veh: h.car.veh, power: one ? 1 : rate / 60, at: h.at, dir: d }, t); if (one) c.shoot = null; }
+    }
+    H.step(1 / 60);
+  }
+  return { t: H.t, out: H.out, hits, ms: ms / n, H };
+}
+const MIXED = "toyota-older,chevy-k5,defender-classic,ford-f150-raptor-r,ford-bronco";
+if (process.argv[1].endsWith("derby-sim.mjs")) {
+  const n = +process.argv[2] || 6, level = process.argv[3] || "medium", list = process.argv[4] || MIXED, one = process.argv[5] === "one" ? +process.argv[6] : 0;
+  if (one) {
+    const rigs = list.split(","), { w, pit } = await pitWorld(), cars = field(w, pit, rigs, level, one), r = heat(w, pit, cars), win = r.H.winner ? [r.H.winner] : [];
+    console.log(`heat ${one}: ${r.t.toFixed(0)} s, ${r.hits} hits, ${r.ms.toFixed(2)} ms a step | WON ${win.map(c => c.id).join("+")} | ${r.out.map(c => `${c.id} ${c.outT.toFixed(0)}s ${c.dmg.dead}`).join(", ")} | parts off ${cars.map(c => Object.values(c.dmg.parts).filter(x => x <= 0).length).join(" ")} | flat/gone ${cars.map(c => c.dmg.flats + "/" + c.dmg.lost).join(" ")} | faults ${cars.map(c => (c.dmg.bias ? "S" : "") + (c.dmg.rad <= 0 ? "R" : "") + (c.dmg.armsOut ? "W" : "") || "-").join(" ")} `);
+  } else {
+    const { spawn } = await import("node:child_process"), os = await import("node:os"), wins = {}; let k = 0;
+    const run = async () => { while (k < n) { const seed = ++k; await new Promise(ok => { const p = spawn(process.execPath, [process.argv[1], "1", level, list, "one", String(seed)]); let o = ""; p.stdout.on("data", d => o += d); p.stderr.on("data", d => o += d); p.on("close", () => { process.stdout.write(o); const m = /WON (\S+)/.exec(o); if (m) wins[m[1]] = (wins[m[1]] || 0) + 1; ok(); }); }); } };
+    await Promise.all(Array.from({ length: Math.max(1, os.cpus().length - 1) }, run)); console.log("wins", wins);
+  }
+}
