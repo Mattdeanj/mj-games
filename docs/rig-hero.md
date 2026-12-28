@@ -5444,8 +5444,7 @@ The M1A2 Abrams, `m1-abrams`, under More. A rig with a `tracks` row in `js/rigs.
 - **Not done.** Trees stop it as they stop any rig. The test driver, which drives it like a car, gets through 6 of the 8 obstacles on Hell's Revenge; the two it does not are hot tubs.
 
 ## The walker (`js/legs.js`, `js/walker-model.js`, `js/walker.js`; owner, 2026-12-28: "let's build a walker that will crush crawling ... walk up steep inclines and have good traction and slippery surfaces ... rival the tank in the demolition")
-The Ibex, `ibex-walker`, under More. Our own machine, on purpose nothing from a film (he sent a picture of a film's walker as the idea): a burnt orange cab with a wrap-round windscreen and two
-swept-back horns, legs with the knees in front, split hooves. Name, colour and every figure are ours. Its row has `tracks: { legs: true, ... }`: all that asks `rig.tracks` ("no wheels") holds for it too.
+The Imperial AT-ST appears under More. Its grey armour, hinged shutters, cheek weapons, chin barrels, cooling fans and circular feet follow the supplied Star Wars references. The chin barrels are decorative. The existing side weapons fire as before. The internal ID stays `ibex-walker` for saves and multiplayer. Game dimensions and performance are unchanged. Its row has `tracks: { legs: true, ... }`: all that asks `rig.tracks` ("no wheels") holds for it too.
 
 - **Walking.** `Vehicle` hands every step to `Legs.sub`. A hoof that is down stays where it is; when the hull has gone half a stride past, the leg swings to a new foothold, the flattest it can find
   round the spot where it would land, lifted over whatever is between. All the push comes out of a friction cone under each hoof (`GRIP`), so it can slide. Gyros hold it level; a hard enough hit
