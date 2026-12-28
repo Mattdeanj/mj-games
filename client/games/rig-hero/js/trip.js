@@ -21,7 +21,7 @@ export const drivable = (app, t) => t.built && !(app.mode === "jobs" && t.state 
 export function openTrip(app, want, places) {      // places: only the circuits, cities and the like
   if (app._raceOnce) { app._raceOnce = false; if (app.mode === "race") app.mode = ""; }      // a race asked for on one trailhead's board was for that drive
   const mode = app.mode, jobs = mode === "jobs", race = mode === "race", split = mode === "split", list = app.catalog.trails.filter(t => drivable(app, t) && (!places || t.state === "TRK")), by = id => list.find(t => t.id === id), done = t => !!(app.save.best[t.id] && app.save.best[t.id].time);
-  let step = "map", trail = null, view = null, room = null, shown = null, stop = -1, tags = [], stops = [];
+  let step = "map", trail = null, view = null, room = null, shown = "", stop = -1, tags = [], stops = [];
   const title = split ? "Split screen: pick a trail" : jobs ? "Recovery jobs: pick a trail" : race ? "Race: pick a trail" : places ? "Pick a place" : "Pick a trail";
   const pic = el("div", "trip-pic"), over = el("div", "trip-over"), bar = el("div", "bar trip-bar"), head = el("h2", null, title), board = el("div", "trip-board"), info = el("div", "trip-info"); board.hidden = true;
   const whole = btn("Whole map", "key-small trip-whole", () => { view.lookAt(); }), toList = btn("List", "key-small trip-list", () => { app.save.tripList = true; app.persist(); app.trails(trail ? trail.state : places ? "TRK" : app.pickedState); }); whole.hidden = true;
