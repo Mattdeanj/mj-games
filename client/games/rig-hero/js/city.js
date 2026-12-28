@@ -1,3 +1,4 @@
+import { streetSigns } from "./signs.js";
 // A city to drive round: its buildings, kerbs and pavements, street markings, trees, lamps, traffic lights and tram
 // rails, drawn from city.json (tools/rig-hero/city.py writes it from OpenStreetMap and Overture Maps), and what makes
 // the buildings, trunks and posts solid. The streets themselves are the ground: `world.coarse(x, z)` is the street
@@ -191,6 +192,7 @@ export class City {
     if (data.soft) { const S = this.route = new Set(); for (let i = 0; i < world.px.length; i++) S.add(KEY(Math.floor(world.px[i] / 3), Math.floor(world.pz[i] / 3))); }
     world.walkY = (x, z) => this.walkY(x, z);
     this._buildings(); this._walls(); this._walks(); this._water(); this._paint(); this._trees(); this._stones(); this._cars(); this._posts(); this._gate(); this._ships(); this._guide();
+    streetSigns(this, Line);
     if (data.traffic) this.traffic = new Traffic(this, Line, ...this.carKit);
   }
 
