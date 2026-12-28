@@ -134,11 +134,10 @@ export const RIGS = [
   R("m1-abrams", "M1A2 Abrams", "US Army tank", { mass: 63100, wb: 4.575, track: 2.845, tire: 31, tq: 190000, kw: 1119, low: 1, travel: 0.38, clr: 0.43, steer: 46,
     type: "tank", vmax: 18.8, cg: 1.12, cd: 1.0, sharp: 0.7, hNose: 0.62, hTail: 0.75, color: "#b39a6d", fo: 1.62, ro: 1.725, w: 3.66, hood: 1.42, belt: 1.45, roof: 2.4, ws: 1.5, rake: 0.4, tail: 0.3, ev: false, art: true,
     tracks: { n: 7, w: 0.635, sag: 0.13, pitch: 0.1937, front: [0.95, 0.78, 0.39], rear: [1.02, 0.74, 0.40] }, cannon: true, armor: 1 }),
-  // The walker (the owner, 2026-12-28: "let's build a walker that will crush crawling"). Our own machine, every figure invented: a wide, low armored cab on two legs with
-  // the knees in front, named after the goat that lives on cliffs. `tracks.legs`: it walks (js/legs.js), and like the tank has nothing to do with wheels. hip: how high its hips
+  // Imperial AT-ST. Dimensions and performance are tuned for the game. hip: how high its hips
   // are when it stands, hipX how far out; thigh, shin and ankle: how long each piece of a leg is, m. `track`: from hoof to hoof. `wb` is only the length its legs stand in.
-  R("ibex-walker", "Ibex", "Two-legged walker", { mass: 12550, wb: 1.4, track: 1.9, tire: 24, tq: 52000, kw: 783, low: 1, travel: 0.5, clr: 2.0, steer: 46,
-    type: "walker", vmax: 12, cg: 2.75, cd: 1.0, sharp: 0.7, hNose: 2.1, hTail: 2.1, color: "#c4561f", fo: 1.0, ro: 0.95, w: 2.8, hood: 4.1, belt: 3.0, roof: 4.2, ws: 0.6, rake: 0.4, tail: 0.3, ev: false, art: true, back: 3.2,
+  R("ibex-walker", "AT-ST", "Star Wars · Imperial Scout Walker", { mass: 12550, wb: 1.4, track: 1.9, tire: 24, tq: 52000, kw: 783, low: 1, travel: 0.5, clr: 2.0, steer: 46,
+    type: "walker", vmax: 12, cg: 2.75, cd: 1.0, sharp: 0.7, hNose: 2.1, hTail: 2.1, color: "#a4a6a7", fo: 1.0, ro: 0.95, w: 2.8, hood: 4.1, belt: 3.0, roof: 4.2, ws: 0.6, rake: 0.4, tail: 0.3, ev: false, art: true, back: 3.2,
     tracks: { legs: true, hip: 2.32, hipX: 0.86, thigh: 1.3, shin: 1.28, ankle: 0.3 }, armor: 0.95, cannon: true, beams: true }),
   // The helicopter (the owner, 2026-12-28: "Yeah, I think I'd like a helicopter"). `tracks.rotor`: it flies (js/chopper.js), and like the tank and the walker leaves everything about wheels alone.
   // An AH-64D: 15.06 m of fuselage, a 14.63 m rotor whose hub is 3.6 m up, 8,006 kg, two T700s of 1,890 hp, 182 mph flat out (Wikipedia, army.mil). `wb` is only a length to hang the four
@@ -186,7 +185,7 @@ const SPEC = {
   "grave-digger":     [22,   70,   70,   70,   1450, 1300, 10000, "Edmunds, Testing the Grave Digger Monster Truck (10,000 lb, about 1,450 hp, 66 x 43 in tyres, 21.8:1 drive); torque, wheelbase, track, clearance and angles est"],
   "hitch":            [8.7,  31,   19,   24,   215,  345,  7600, "Estimates for a 1970s one-ton four-wheel-drive wrecker (big-block V8, about 7,600 lb with its boom and winch); not a real truck's sheet"],
   "m1-abrams":        [17,   60,   60,   55,   1500, 3950, 139000, "afvdatabase.com, M1A2 (139,000 lb, 17 in clearance, 42 mph, 9 ft trench, 42 in step, 48 in ford); 1,500 hp Honeywell AGT1500; torque and angles est"],
-  "ibex-walker":      [79,   75,   62,   70,   1050, 2900, 27500, "none: the machine is this game's own"],
+  "ibex-walker":      [79,   75,   62,   70,   1050, 2900, 27500, "Star Wars AT-ST, game estimates"],
   "apache":           [33,   60,   30,   20,   3780, 1190, 17650, "Wikipedia and army.mil, AH-64D (17,650 lb gross, two T700-GE-701C of 1,890 shp each, 182 mph); torque worked out at 20,900 rpm through the nose gearbox; clearance and angles est"],
   "tesla-roadster":   [4.3,  9,    9,    15,   1341, 1033, 3748, "Tesla's October 2026 reveal as reported (1 MW, over 1,400 N·m, just under 1,700 kg, 2,825 mm wheelbase, 2 m wide); length, height, clearance and angles est"]
 };

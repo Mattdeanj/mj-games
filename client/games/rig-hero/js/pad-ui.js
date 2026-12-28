@@ -180,6 +180,7 @@ export class PadUI {
   // ---------------------------------------------------------------- menus
   _scope() { const a = this.app; return !a.sheet.hidden ? a.sheet : !a.menu.hidden ? a.menu : null; }
   _menu(edges, dt) {
+    if (window.RH_OPENING) { if (edges.length) window.RH_OPENING.skip(); return; }      // the opening is up: any button ends it, and presses nothing behind it
     const p = this.pads, scope = this._scope(); if (!scope) return;
     for (const i of edges) {
       if (i === p.yes) { const f = this._at(); if (f && scope.contains(f)) f.click(); else this._move(scope, "down"); }
@@ -197,7 +198,7 @@ export class PadUI {
   _scroller(scope) { const at = this._at(); let e = at && scope.contains(at) ? at : scope.firstElementChild; for (; e && e !== document.body; e = e.parentElement) if (e.scrollHeight > e.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(e).overflowY)) return e; const l = scope.querySelector(".shop-sheet"); return l && l.getClientRects().length ? l : scope; }
   _back(scope) {
     const a = this.app, g = a.game;
-    const b = [...scope.querySelectorAll("button")].find(x => shown(x) && /^(back|done|resume|cancel|close|not now)$/i.test(x.textContent.trim()));
+    const b = [...scope.querySelectorAll("button")].find(x => shown(x) && /^(back|done|resume|cancel|close|not now|drive on)$/i.test(x.textContent.trim()));
     if (b) return b.click();
     if (scope === a.sheet) { if (g && g.paused) g.togglePause(); else a.closeSheet(); }
   }

@@ -94,8 +94,8 @@ STOCK["cherry-bomb"] = { ranges: RWD, lsd: true, has: "Front engine, rear-wheel 
   src: "this game's own car (see rigs.js)", unsure: "everything: the car is invented; a typical stock car's layout is used" };
 STOCK["m1-abrams"] = { ranges: AWD, has: "Two tracks, both always driven, and steering that runs one faster than the other. Nothing to lock and no tires.",
   src: "afvdatabase.com, M1 Abrams: Allison X1100-3B, torsion bars, seven road wheels a side, turns on the spot" };
+STOCK["ibex-walker"] = { ranges: AWD, has: "Two driven legs. Nothing to lock, no tires, and it turns on the spot.", src: "Star Wars AT-ST, game estimates", unsure: "everything" };
 STOCK.apache = { ranges: AWD, has: "Two turboshafts and one rotor. Nothing on it drives a wheel.", src: "Wikipedia, AH-64 Apache; army.mil", unsure: "" };
-STOCK["ibex-walker"] = { ranges: AWD, has: "Two driven legs. Nothing to lock, no tires, and it turns on the spot.", src: "none: this game's own machine", unsure: "everything" };
 // The Batpod drives its one rear tyre.
 STOCK.batpod = { ranges: RWD, has: "One driven rear tyre.", src: "none", unsure: "everything" };
 
