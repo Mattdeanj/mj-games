@@ -8,13 +8,31 @@
 // different copy, while a socket stays on one.
 // The rooms may run on their own small server (Render's free plan), which sleeps after 15 quiet minutes and takes about
 // a minute to wake: the first connection is given that long, and the sheet says what is going on meanwhile.
-const TIMEOUT = 8000, WAKE = 90000, SLOW = 4000;
+const TIMEOUT = 8000, WAKE = 90000, SLOW = 4000, TRIP_MS = 3000;
 const FULL_AGAIN = 5000, FULL_TRIES = 14;      // coming back to a full room: how often, and how many times, to ask again
 // where a driver stands among everyone in the room, 0 to 3, the same on every screen: the order the seats were taken
 export function slotOf(you, ids) { const n = x => +String(x).replace(/\D/g, "") || 0; return ids.filter(i => i !== you && n(i) < n(you)).length; }
 const away = base => { try { return new URL(base).origin !== location.origin; } catch (e) { return false; } };
-// wake a sleeping room server ahead of the first Host or Join (asked as the "Drive with friends" sheet opens)
-export function wake(base) { if (base && away(base)) fetch(new URL(base).origin + "/healthz", { mode: "no-cors", cache: "no-store" }).catch(() => {}); }
+// Wake a sleeping room server ahead of the first Host or Join: as the menu opens for a driver who has been online before, and
+// as anything about friends opens. Asked again until it answers, and again after a while, so it does not fall asleep under a
+// driver who is still picking. Answers with what is known: "" (a server on this site, never asleep), "waking", "ready" or "down".
+const FRESH = 5 * 60000, SLEEPS = 14 * 60000, KNOCK = 40000, REST = 3000, GIVE_UP = 150000;      // ms: an answer holds good, the server may have gone back to sleep, one request may take, between two, and in all
+const servers = new Map();
+export function wake(base) {
+  if (!base || !away(base)) return ""; const at = new URL(base).origin, now = Date.now(); let s = servers.get(at); if (!s) servers.set(at, s = { is: "", t: 0 });
+  if (s.is === "waking" || s.is === "ready" && now - s.t < FRESH || s.is === "down" && now - s.t < 4 * REST) return s.is;
+  if (s.is !== "ready" || now - s.t > SLEEPS) s.is = "waking"; s.t = now;      // (a server that answered minutes ago is still up: nothing to report)
+  (async () => {
+    for (const t0 = now; ;) {
+      try { const c = new AbortController(), k = setTimeout(() => c.abort(), KNOCK), r = await fetch(at + "/healthz", { cache: "no-store", signal: c.signal }), ok = r.ok && (await r.text()).trim() === "ok"; clearTimeout(k); if (ok) { s.is = "ready"; break; } } catch (e) { /* asleep, or no connection */ }
+      if (Date.now() - t0 > GIVE_UP) { s.is = "down"; break; } s.is = "waking"; await new Promise(r => setTimeout(r, REST));
+    }
+    s.t = Date.now();
+  })();
+  return s.is;
+}
+// the link that lands a friend in a room: it is what the QR code says
+export function joinLink(code, params) { const u = new URL(location.origin + location.pathname), s = params && params.get("server"); u.searchParams.set("room", code); if (s) u.searchParams.set("server", s); return u.href; }
 
 export function serverBase(params) {
   const clean = s => String(s || "").trim().replace(/\/+$/, "");
@@ -31,7 +49,7 @@ function library() { return lib || (lib = import("../vendor/socket.io.esm.min.js
 
 export class Net {
   constructor(base) {
-    this.drivers = []; this.base = base; this.sock = null; this.code = ""; this.you = ""; this.info = null; this.up = false;
+    this.drivers = []; this.base = base; this.sock = null; this.code = ""; this.you = ""; this.info = null; this.up = false; this.ms = 0; this._trips = [];      // ms: the round trip to the server, 0 while it is not known
     this.onJoined = this.onLeft = this.onState = this.onEvent = this.onLink = this.onRoster = null;
     // voice chat (voice.js) listens here, apart from the game: it goes on while a trail loads and in the pause menu
     this.onVoice = this.onSignal = this.onTalk = this.onTalkFull = this.onGone = this.onSeated = this.onClosed = null;
@@ -63,6 +81,7 @@ export class Net {
       }); };
       ask(FULL_TRIES);
     });
+    this.beat = setInterval(() => this._time(), TRIP_MS);
     // a server on this site answers at once or not at all; one of its own may be asleep, so the socket keeps trying
     const far = away(this.base);
     await new Promise((res, rej) => {
@@ -72,6 +91,11 @@ export class Net {
       const bad = e => { const no = /Unauthorized/.test(e && e.message); if (far && !no) return; done(); rej(new Error(no ? "Sign in on the MJ Games site to drive online." : "Can't reach the game server.")); };
       sock.once("connect", () => { done(); res(); }); sock.on("connect_error", bad);
     }).catch(e => { this.close(); throw e; });
+  }
+  // How long the server takes to answer: the quickest of the last three (a device busy loading a trail reads an answer late). A server from before this never does: ms stays 0.
+  _time() {
+    const s = this.sock; if (!s || !s.connected || !this.code) return; const t = performance.now(), T = this._trips;
+    s.timeout(5000).emit("rig:ping", e => { if (e && !T.length || this.sock !== s) return; T.push(e ? 5000 : Math.max(1, performance.now() - t)); if (T.length > 3) T.shift(); this.ms = Math.round(Math.min(...T)); });
   }
   _ask(ev, p) {
     return new Promise(res => {
@@ -95,5 +119,5 @@ export class Net {
   voice(on, muted) { return this._ask("voice", { on, muted }); }
   signal(to, d) { if (this.up && this.code) this.sock.emit("rig:signal", { to, d }); }
   talk(to, a) { if (this.up && this.code) this.sock.volatile.emit("rig:talk", { to, a }); }
-  close() { if (this.onClosed) this.onClosed(); const s = this.sock; this.sock = null; this.code = ""; this.up = false; if (s) { try { s.emit("rig:leave", {}); s.disconnect(); } catch (e) { /* already gone */ } } }
+  close() { if (this.onClosed) this.onClosed(); const s = this.sock; clearInterval(this.beat); this.sock = null; this.code = ""; this.up = false; this.ms = 0; this._trips = []; if (s) { try { s.emit("rig:leave", {}); s.disconnect(); } catch (e) { /* already gone */ } } }
 }

@@ -15,7 +15,8 @@
 //    drives alone). Each driver has a seat of their own in the room, so the server and the friends see nothing new; the two
 //    on this computer still talk to each other directly.
 import { pull, padType, TYPE_NAME } from "./gamepad.js";
-import { Net, serverBase, slotOf, wake } from "./net.js";
+import { Net, serverBase, slotOf } from "./net.js";
+import { serverLine } from "./friends.js";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (label, cls, fn) => { const b = el("button", "key " + (cls || ""), label); b.type = "button"; b.onclick = fn; return b; };
@@ -89,6 +90,7 @@ export class RoomNet extends LocalNet {
     room.onLink = (up, why) => { this.up = up; if (!up && !room.code) { for (const id of this.far.keys()) if (this.onLeft) this.onLeft(id); this.far.clear(); } if (this.onLink) this.onLink(up, why); };
   }
   _roster(list) { this.you = this.room.you; this.far.clear(); for (const d of list) if (!this.names.includes(d.name)) this.far.set(d.id, d); }
+  get ms() { return this.room.ms; }
   get slot() { return slotOf(this.you, [this.peer.you, ...this.far.keys()]); }
   get drivers() { return [...super.drivers, ...this.far.values()]; }
   open(trail, info) { super.open(trail, info); this.code = this.room.code || this.label; this.up = this.room.up; return this; }
@@ -190,13 +192,13 @@ export class Split {
   _friends() {
     const a = this.app, base = serverBase(a.params); if (!base) { this.online = ""; return []; }
     const box = el("div", "panel split-opt"), r = el("div", "row"), note = el("p", "sub", ""), more = el("div", "split-join"); r.append(el("span", "lab", "Friends online"));
-    const opts = [["", "Just us"], ["host", "Host a room"], ["join", "Join a room"]].map(([v, t]) => { const b = btn(t, "key-small", () => { this.online = v; if (v) wake(base); set(); if (this.draw) this.draw(); }); r.append(b); return [v, b]; });
+    const opts = [["", "Just us"], ["host", "Host a room"], ["join", "Join a room"]].map(([v, t]) => { const b = btn(t, "key-small", () => { this.online = v; set(); if (this.draw) this.draw(); }); r.append(b); return [v, b]; });
     const name = el("input", "net-in"); name.maxLength = 12; name.placeholder = "Your names start with"; name.value = (a.save.name || "").slice(0, 12); name.autocomplete = "nickname"; name.setAttribute("aria-label", "Name for the two of you"); name.oninput = () => { a.save.name = name.value.trim(); a.persist(); };
     const code = el("input", "net-in net-code"); code.maxLength = 4; code.placeholder = "CODE"; code.autocomplete = "off"; code.spellcheck = false; code.setAttribute("aria-label", "Room code");
     const put = t => { this.code = code.value = t.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4); if (this.draw) this.draw(); }; code.oninput = () => put(code.value); code.value = this.code;
     const keys = el("div", "split-keys"); for (const c of "ABCDEFGHIJKLMNOPQRSTUVWXYZ") keys.append(btn(c, "key-small", () => put(this.code + c))); keys.append(btn("Erase", "key-small", () => put(this.code.slice(0, -1))));
-    const rn = el("div", "row"); rn.append(el("span", "lab", "Name"), name); const rc = el("div", "row"); rc.append(el("span", "lab", "Room code"), code); more.append(rn, rc, keys, ...a.voiceRows());
-    const set = () => { for (const [v, b] of opts) b.setAttribute("aria-pressed", this.online === v); more.hidden = !this.online; rc.hidden = keys.hidden = this.online !== "join";
+    const rn = el("div", "row"); rn.append(el("span", "lab", "Name"), name); const rc = el("div", "row"); rc.append(el("span", "lab", "Room code"), code); more.append(rn, rc, keys, ...a.voiceRows()); let line = null;
+    const set = () => { if (this.online && !line) more.append(line = serverLine(base)); for (const [v, b] of opts) b.setAttribute("aria-pressed", this.online === v); more.hidden = !this.online; rc.hidden = keys.hidden = this.online !== "join";
       note.textContent = this.online === "host" ? "Pick a trail and the room's code shows. Your friends choose Split screen, Join a room, or Drive with friends if they drive alone. Up to four drivers." : this.online === "join" ? "Two seats have to be free. The trail is the one the host picked." : "Another computer can join you, with a split screen of its own: four drivers on one trail."; };
     set(); box.append(r, note, more); return [box];
   }

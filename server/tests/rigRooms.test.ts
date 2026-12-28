@@ -208,3 +208,9 @@ test('codes cannot be guessed by trying them all: an address that keeps getting 
   assert.equal(d.call('join', { code, rig: 'ford-bronco' }).ok, true, 'a friend elsewhere is not held up');
   clock += 10000; assert.equal(b.call('join', { code, rig: 'ford-bronco' }).ok, true, 'and it passes');
 });
+
+test('a driver can time their connection, in a room or not', () => {
+  const join = setup(), a = fakeSocket('a'); join(a);
+  let n = 0; a.fire('rig:ping', () => { n++; }); assert.equal(n, 1);
+  a.fire('rig:ping', 'not a function'); a.fire('rig:ping'); assert.equal(n, 1);
+});

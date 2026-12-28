@@ -6,6 +6,7 @@ import * as THREE from "../vendor/three.module.min.js";
 import { Vehicle } from "./physics.js";
 import { buildRig } from "./rig-model.js";
 import { touch } from "./contact.js";
+import { LinkMeter } from "./link.js";
 import { STRAP_REACH } from "./convoy.js";
 
 export const SEND_HZ = 15;
@@ -14,26 +15,28 @@ const TC = ["2H", "4H", "4L"];
 
 // What one report holds, as plain numbers (the server passes on nothing else):
 // 0 time, 1-3 position, 4-7 orientation, 8-10 velocity, 11 steer, 12-15 spring travel, 16-19 wheel turn,
-// 20 flags, 21 distance along the trail, 22 wheel slip (four digits)
+// 20 flags, 21 distance along the trail, 22 wheel slip (four digits), 23 kept free, 24 the sender's round trip to the server (ms)
 const r3 = x => Math.round(x * 1000) / 1000, r4 = x => Math.round(x * 10000) / 10000;
-export function pack(veh, s, inp, t) {
+export function pack(veh, s, inp, t, ms = 0) {
   const W = veh.wheels, p = veh.p, q = veh.q, v = veh.v;
   const flags = Math.max(0, TC.indexOf(veh.tc)) | (veh.rearLock ? 4 : 0) | (veh.frontLock ? 8 : 0) | (veh.sway ? 16 : 0) | (inp && (inp.brake > 0.05 || inp.handbrake) ? 32 : 0) | (inp && inp.reverse ? 64 : 0);
   let slip = 0; for (let i = 0; i < 4; i++) slip = slip * 10 + Math.min(9, Math.round((W[i].slip || 0) * 9));
   return [r3(t), r3(p[0]), r3(p[1]), r3(p[2]), r4(q[0]), r4(q[1]), r4(q[2]), r4(q[3]), r3(v[0]), r3(v[1]), r3(v[2]), r3(veh.steer),
-    r3(W[0].c), r3(W[1].c), r3(W[2].c), r3(W[3].c), r3(W[0].roll % 6283.185), r3(W[1].roll % 6283.185), r3(W[2].roll % 6283.185), r3(W[3].roll % 6283.185), flags, Math.round(s * 10) / 10, slip];
+    r3(W[0].c), r3(W[1].c), r3(W[2].c), r3(W[3].c), r3(W[0].roll % 6283.185), r3(W[1].roll % 6283.185), r3(W[2].roll % 6283.185), r3(W[3].roll % 6283.185), flags, Math.round(s * 10) / 10, slip, 0, ms || 0];
 }
 
 // The driver's name on a small plate that floats over their rig. The plate is as wide as the name needs.
-// talking: with voice chat on, the plate of whoever is talking is amber.
+// talking: with voice chat on, the plate of whoever is talking is amber. level: how good their connection is, 0 to 3 bars (js/link.js).
 export function nameTag(name) { const t = plate(name, false), s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, fog: false }));
   s.renderOrder = 20; s.userData.aspect = t.image.width / 72; return s; }
-function plate(name, talking) {
+const BARS = ["#ff8f7a", "#ff8f7a", "#ffc65c", "#8fd07a"];
+function plate(name, talking, level = null) {
   const c = document.createElement("canvas"), g = c.getContext("2d"), font = "600 40px 'Barlow Condensed', 'Arial Narrow', sans-serif";
-  g.font = font; const w = Math.ceil(Math.min(420, g.measureText(name).width) + 44); c.width = w; c.height = 72;
+  g.font = font; const w = Math.ceil(Math.min(420, g.measureText(name).width) + 44) + (level == null ? 0 : 48), mid = level == null ? w / 2 : (w - 48) / 2 + 4; c.width = w; c.height = 72;
   g.font = font; g.fillStyle = talking ? "rgba(255,190,84,0.96)" : "rgba(20,18,15,0.82)"; g.beginPath(); g.roundRect(2, 2, w - 4, 68, 14); g.fill();
   g.strokeStyle = "rgba(224,163,58,0.95)"; g.lineWidth = 3; g.stroke();
-  g.fillStyle = talking ? "#1b1408" : "#f1e8d6"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(name, w / 2, 38, w - 36);
+  g.fillStyle = talking ? "#1b1408" : "#f1e8d6"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(name, mid, 38, 420);
+  if (level != null) for (let i = 0; i < 3; i++) { const h = 12 + i * 11; g.fillStyle = i < level ? (talking ? "#1b1408" : BARS[level]) : talking ? "rgba(27,20,8,0.28)" : level ? "rgba(241,232,214,0.24)" : BARS[0]; g.fillRect(w - 56 + i * 13, level ? 54 - h : 48, 9, level ? h : 6); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 
@@ -45,12 +48,12 @@ export class RemoteRig {
     this.tag = nameTag(this.name); this.tag.visible = false; game.scene.add(this.tag);
     this.mode = "player"; this.i = 0; this.s = 0; this.strap = false; this.pulling = false; this.seen = false; this.quiet = 0;
     this.inp = { drive: 0, brake: 0, steer: 0, reverse: false, handbrake: false };
-    this.buf = []; this.lead = null;     // lead: how far this driver's clock runs ahead of ours
+    this.link = new LinkMeter(); this.bars = null; this.buf = []; this.lead = null;     // lead: how far this driver's clock runs ahead of ours
     this._a = [0, 0, 0]; this._b = [0, 0, 0];
   }
   // A report came in.
   take(a, now) {
-    if (a.length < 22) return;
+    if (a.length < 22) return; this.link.heard(now, a[24]);
     const b = this.buf, last = b[b.length - 1];
     if (last && a[0] <= last[0]) { if (last[0] - a[0] < 30) return; b.length = 0; this.lead = null; }   // out of order: drop. Far back: their clock restarted
     // wheel turn is sent wrapped: unwrap it against the last report so the wheels never spin backwards between two
@@ -61,7 +64,13 @@ export class RemoteRig {
     if (!this.seen) { this.seen = true; this._pose(a, a, 0, 0); this.i = this.w.nearestOnPath(this.veh.p[0], this.veh.p[2]); this.model.root.visible = true; this.tag.visible = true; }
   }
   // Voice chat: this driver is talking, or has stopped.
-  talk(on) { if (on === !!this.talking) return; this.talking = on; if (!this._plates) this._plates = [this.tag.material.map, plate(this.name, true)]; this.tag.material.map = this._plates[on ? 1 : 0]; }
+  talk(on) { if (on === !!this.talking) return; this.talking = on; this._plate(); }
+  // How good their connection is (0 to 3), on the plate. The other half of a split screen has none.
+  signal(level) { if (level === this.bars || this.near) return; this.bars = level; this._plate(); }
+  _plate() {
+    const P = this._plates || (this._plates = new Map([["f", this.tag.material.map]])), k = (this.talking ? "t" : "f") + (this.bars == null ? "" : this.bars); if (!P.has(k)) P.set(k, plate(this.name, !!this.talking, this.bars));
+    const t = P.get(k); this.tag.material.map = t; this.tag.userData.aspect = t.image.width / 72;
+  }
   // Set the rig where it was DELAY ago. Once a frame.
   advance(dt, now) {
     this.quiet += dt; const b = this.buf; if (!this.seen || !b.length) return;
@@ -135,7 +144,7 @@ export class RemoteRig {
   sync() { if (this.seen) this.model.sync(this.inp); }
   dispose() {
     if (this.strap) this.unstrap(false);
-    this.g.scene.remove(this.tag); for (const t of this._plates || [this.tag.material.map]) t.dispose(); this.tag.material.dispose();
+    this.g.scene.remove(this.tag); for (const t of this._plates ? this._plates.values() : [this.tag.material.map]) t.dispose(); this.tag.material.dispose();
     this.model.dispose && this.model.dispose();
   }
 }

@@ -818,3 +818,19 @@ body.pad.seat #menu .pad-at, body.pad.seat #sheet .pad-at { outline: 3px solid v
 .seat-room { flex-basis: 100%; margin: 0; color: var(--bone); } .seat-room b { font: 600 26px/1 var(--display); letter-spacing: .08em; color: var(--amber); margin-right: 8px; }
 /* ---- voice chat (js/voice.js): the key is lit while the microphone is open, brighter while you talk, struck through when muted */
 .actions .key.mine { box-shadow: 0 0 0 2px var(--bone); } .actions .key.shut span { text-decoration: line-through; } .voice-note { margin: -4px 0 4px; }
+/* ---- friends in a room (js/friends.js): the QR code to join, everyone's connection, how loud each friend is */
+button.t-room { display: block; position: relative; max-width: 100%; padding: 0; border: 0; background: none; font-family: inherit; text-align: left; cursor: pointer; pointer-events: auto; text-decoration: underline dotted; text-underline-offset: 2px; }
+button.t-room:focus-visible { outline: 2px solid var(--amber); outline-offset: 1px; }
+.invite { display: flex; gap: 16px; align-items: center; } .invite[hidden], .friend [hidden] { display: none; }
+.invite .qr { flex: none; width: min(230px, 46%, 58vh); height: auto; border-radius: 8px; } .invite p { margin: 0 0 8px; }
+.invite-code { display: block; font: 700 44px/1 var(--display); letter-spacing: .1em; color: var(--amber); margin-bottom: 8px; -webkit-user-select: text; user-select: text; }
+.friends { display: grid; gap: 6px; }
+.friend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; } .friend.talks { border-color: var(--amber); }
+.friend-who { flex: 1 1 140px; min-width: 0; } .friend-who b, .friend-who .sub { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .friend-who .sub { font-size: 13px; }
+.friend-link { display: flex; align-items: center; gap: 7px; font-size: 14px; font-variant-numeric: tabular-nums; color: var(--dim); }
+.friend-loud { display: flex; align-items: center; gap: 6px; flex-basis: 100%; } .friend-loud > span:not(.sub) { min-width: 52px; text-align: center; font-variant-numeric: tabular-nums; } .friend-loud .sub { margin-right: auto; } .friend-loud .key { min-width: 44px; justify-content: center; }
+.bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 15px; } .bars i { width: 4px; height: 5px; border-radius: 1px; background: rgba(241, 232, 214, .24); } .bars i:nth-child(2) { height: 10px; } .bars i:nth-child(3) { height: 15px; }
+[data-level="3"] .bars i { background: var(--pine); } [data-level="2"] .bars i:not(:nth-child(3)) { background: var(--amber); } [data-level="1"] .bars i:first-child, [data-level="0"] .bars i:first-child { background: #ff8f7a; } [data-level="0"], [data-level="1"] { color: #ff8f7a; }
+.server-line { margin: 0; min-height: 1.2em; } .server-line[data-is="ready"] { color: var(--pine); } .server-line[data-is="waking"] { color: var(--amber); } .server-line[data-is="down"] { color: #ff8f7a; }
+.sheet-box .key[hidden] { display: none; } .sheet-box .stay { position: sticky; bottom: -8px; z-index: 2; flex: none; box-shadow: 0 0 0 8px #1a1611, 0 20px 0 8px #1a1611; }
+@media (max-height: 520px) { .sheet-box .stay { position: static; box-shadow: none; } .invite .qr { width: min(230px, 46%, 52vh); } }

@@ -229,6 +229,7 @@ export function attachRigRooms(nsp: RigNamespace, opts: RigOptions = {}): void {
     }
     socket.on('rig:state', (payload: Json) => { try { handleRig(socket, 'state', payload); } catch { /* a bad position message is dropped */ } });
     for (const ev of ['signal', 'talk']) socket.on('rig:' + ev, (payload: Json) => { try { handleRig(socket, ev, payload); } catch { /* dropped */ } });
+    socket.on('rig:ping', (reply: () => void) => { if (typeof reply === 'function') reply(); });      // a driver times their connection (js/net.js)
     socket.on('disconnect', () => leave(socket, true));
   });
 }

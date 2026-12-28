@@ -13,6 +13,7 @@ import { Game } from "./game.js";
 import { warmRig } from "./rig-model.js";
 import { fmtTime } from "./hud.js";
 import { Net, serverBase, wake } from "./net.js";
+import { roomSheet, serverLine } from "./friends.js";
 import { Voice } from "./voice.js";
 import { rigStats, STAT_ROWS, AXLE_NAMES } from "./stats.js";
 import { stockSummary } from "./stock.js";
@@ -58,7 +59,8 @@ class App {
     for (const ev of ["pointerdown", "touchend", "keydown"]) window.addEventListener(ev, () => this.sound.unlock(), { capture: true, passive: true });
     // voice chat in an online room (voice.js). In a split screen there is one for the computer: the halves use the page's (main)
     const each = fn => { for (const a of this._apps()) fn(a); };
-    this.voice = this.seat ? this.seat.split.app.voice : new Voice({ change: () => each(a => a._voiceShow()), say: t => each(a => a.game && a.game.running && !a.game.paused ? a.game.hud.say(t, 6) : a.padUI.say(t)), mic: on => { this.sound.setMic(on); each(a => a.sound.setMic(on)); }, duck: on => each(a => a.sound.duck(on)) });
+    this.voice = this.seat ? this.seat.split.app.voice : new Voice({ change: () => each(a => a._voiceShow()), say: t => each(a => a.game && a.game.running && !a.game.paused ? a.game.hud.say(t, 6) : a.padUI.say(t)), mic: on => { this.sound.setMic(on); each(a => a.sound.setMic(on)); }, duck: on => each(a => a.sound.duck(on)),
+      loud: n => { const v = (this.save.vol || {})[n]; return typeof v === "number" ? Math.max(0, Math.min(2, v)) : 1; }, keep: (n, v) => { const o = Object.assign({}, this.save.vol); delete o[n]; if (v !== 1) o[n] = v; for (const k of Object.keys(o).slice(0, -30)) delete o[k]; this.save.vol = o; this.persist(); } });
     this.hooks = null; this.game = null; this.state = null;
     if (this.seat) { const st = this.seat; st.app = this; this.padUI.pads.source = () => { const p = st.pad(); return p ? [p] : []; }; this.sound.vol = 0.36; this.sound.pan = st.split.cfg.layout === "side" ? (st.n === 1 ? -0.55 : 0.55) : 0; document.body.classList.add("seat"); this.padUI._mode(true); }
     this.mode = ["jobs", "race"].includes(this.params.get("mode")) ? this.params.get("mode") : "";      // "jobs": recovery jobs (js/recovery-jobs.js); "race": racing (js/race.js); "": a plain run
@@ -77,6 +79,8 @@ class App {
   // Voice chat with this room, if the driver has it on. Turning it on or off is remembered for the next room.
   joinVoice(net) { this.voice.attach(net); if (this.settings.voice) this.voice.start(); }
   setVoice(on) { const m = this.main; m.settings.voice = on; m.persist(); if (this.voice.can) this.voice.set(on); }
+  // Who is in the room, how well each is heard and seen, and the QR code to join it (js/friends.js). On the trail it stops the rig first.
+  roomSheet(o) { const g = this.game; if (g) { if (g.done || this._swap) return; if (!g.paused) { g.togglePause(); if (!g.paused) return; } } roomSheet(this, o); }
   _voiceShow() { if (this._voiceDraw) this._voiceDraw(); if (this.game && this.game.hud && this.game.net) this.game.hud.voice(); }
   // The lines for it in a menu. In a room they work at once; before one they say what will happen in it.
   voiceRows() {
@@ -138,7 +142,8 @@ class App {
     if (this.seat) return this.seatGarage();
     const t = this.params.get("trail");
     // a link with ?room=CODE joins that room; ?trail=..&host=1 hosts one (both use the saved rig and gear)
-    if (this.params.get("room")) { this.home(); this.onlineSheet("Joining room " + this.params.get("room").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4) + "…"); return this.joinRoom(this.params.get("room")).catch(e => this.onlineSheet(e.message)); }
+    if (this.params.get("room") && !(this.save.name || "").trim()) { this.home(); return this.onlineSheet("", this.params.get("room"), true); }      // someone new: a name first, then one tap
+    if (this.params.get("room")) { this.home(); this.onlineSheet("Joining room " + this.params.get("room").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4) + "…"); return this.joinRoom(this.params.get("room")).catch(e => this.onlineSheet(e.message, this.params.get("room"))); }
     if (t && this.params.get("host") && this.catalog.trails.find(x => x.id === t && x.built)) { this.home(); this.onlineSheet("Opening a room…"); return this.hostRoom(t).catch(e => this.onlineSheet(e.message)); }
     if (t && this.catalog.trails.find(x => x.id === t && x.built)) return this.drive(t, this.params.get("rig") || this.save.rig, (this.params.get("gear") || this.build().join(",")).split(",").filter(Boolean));
     this.home();
@@ -153,6 +158,7 @@ class App {
     if (this.seat) return this.seatGarage();
     if (this.split) this.split.stop();
     warmRig(RIG[this.save.rig]);      // the chosen rig's model starts coming down now, so a trail does not wait for it
+    if (this.save.name) wake(serverBase(this.params));      // someone who drives with friends: the room server is up by the time they get there
     this._editOff();
     if (this.state) this.mode = ""; this.state = "menu";      // back at the home screen: a plain run again (a link with ?mode=jobs keeps it)
     const built = this.catalog.trails.filter(t => t.built), rig = RIG[this.save.rig], trails = built.filter(t => t.state !== "TRK"), tracks = built.filter(t => t.state === "TRK");
@@ -570,16 +576,17 @@ class App {
     this.openSheet(el("h2", null, "Paused"), el("p", "sub", g.world.meta.name + " · " + fmtTime(g.clock)),
       btn("Resume", "key-amber", () => g.togglePause()),
       (() => { const r = el("div", "row"); r.append(btn("Last checkpoint", "", () => { g.togglePause(); g.reset(true); }), btn("Restart trail", "", () => { this.closeSheet(); this.drive(g.trailId); }), ...(this.seat ? [btn("Swap controllers", "", () => this.seat.swap())] : []), btn(this.seat ? "End split screen" : "Quit to trails", "", () => this.leave())); return r; })(),
-      ...(g.net && !g.net.local ? this.voiceRows() : []), ...this.settingsRows(k => { if (k === "units") g.hud.unit.textContent = this.settings.units === "km" ? "km/h" : "mph"; }), ...(this._padHelp ? [this._padHelp] : []), help);
+      ...(g.net && !g.net.local ? [btn("Friends and room code", "", () => this.roomSheet({ menu: true })), ...this.voiceRows()] : []), ...this.settingsRows(k => { if (k === "units") g.hud.unit.textContent = this.settings.units === "km" ? "km/h" : "mph"; }), ...(this._padHelp ? [this._padHelp] : []), help);
   }
   // ---------------------------------------------------------------- online convoy: host a room or join one with its code
   _me() { return this.seat ? { name: this.seat.callsign, rig: this.save.rig, gear: this.build() } : { name: (this.save.name || "").trim().slice(0, 16), rig: this.save.rig, gear: this.build() }; }
   async _link() { const base = serverBase(this.params); if (!base) throw new Error("This copy has no game server."); const n = new Net(base); await n.open(t => { if (this._netMsg && this._netMsg.isConnected) this._netMsg.textContent = t; }); return n; }
-  async hostRoom(trailId) {
+  async hostRoom(trailId, invite) {
     const n = await this._link();
     try { await n.create(trailId, this._me()); this.joinVoice(n); } catch (e) { n.close(); throw e; }
     this.closeSheet(); await this.drive(trailId, null, null, n);
     if (this.game && this.game.net === n) this.game.hud.say("Room " + n.code + ". Give your friends the code: they tap Drive with friends and type it in.", 9);
+    if (invite && this.game && this.game.net === n && n.code) this.roomSheet({ fresh: true });      // the code to scan, before the host drives off
   }
   async joinRoom(code) {
     const n = await this._link();
@@ -591,10 +598,11 @@ class App {
     } catch (e) { n.close(); throw e; }
     this.closeSheet(); await this.drive(n.trail, null, null, n);
   }
-  onlineSheet(problem) {
+  // room: a code already in hand (a scanned QR code or a link). invited: that is all this sheet is for.
+  onlineSheet(problem, room, invited) {
     const base = serverBase(this.params), built = this.catalog.trails.filter(t => t.built);
     if (!base) return this.openSheet(el("h2", null, "Drive with friends"), el("p", "sub", "Online convoys run on the MJ Games site, where the game server is. This copy has no server, so it drives offline only: the computer can still drive a convoy rig for you (pick one in the Garage)."), btn("OK", "key-amber", () => this.closeSheet()));
-    const msg = this._netMsg = el("p", "net-msg", problem || ""); msg.setAttribute("role", "status"); wake(base);
+    const msg = this._netMsg = el("p", "net-msg", problem || ""); msg.setAttribute("role", "status");
     const name = el("input", "net-in"); name.maxLength = 16; name.placeholder = "Your name"; name.value = this.save.name || ""; name.autocomplete = "nickname"; name.setAttribute("aria-label", "Your name");
     const code = el("input", "net-in net-code"); code.maxLength = 4; code.placeholder = "CODE"; code.autocapitalize = "characters"; code.autocomplete = "off"; code.spellcheck = false; code.setAttribute("aria-label", "Room code");
     code.oninput = () => { code.value = code.value.toUpperCase().replace(/[^A-Z]/g, ""); };
@@ -607,13 +615,18 @@ class App {
       try { await fn(); } catch (e) { busy = false; msg.textContent = e.message || String(e); }
     };
     const join = btn("Join", "key-amber", () => { if (code.value.length !== 4) { msg.textContent = "The room code is four letters."; code.focus(); return; } go("Joining room " + code.value + "…", () => this.joinRoom(code.value)); });
-    const host = btn("Host", "", () => go("Opening a room…", () => this.hostRoom(sel.value)));
-    code.onkeydown = e => { if (e.key === "Enter") join.click(); };
+    const host = btn("Host", "", () => go("Opening a room…", () => this.hostRoom(sel.value, true)));
+    if (room) code.value = String(room).toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
+    name.onkeydown = e => { if (e.key === "Enter" && code.value.length === 4) join.click(); }; code.onkeydown = e => { if (e.key === "Enter") join.click(); };
     const r1 = el("div", "row"); r1.append(el("span", "lab", "Name"), name);
     const r2 = el("div", "row"); r2.append(el("span", "lab", "Join a room"), code, join);
     const r3 = el("div", "row"); r3.append(el("span", "lab", "Host a room"), sel, host);
+    if (invited && code.value.length === 4) {
+      const r = el("div", "row"); r.append(name, join); this.openSheet(el("h2", null, "Join room " + code.value), el("p", "sub", "Type a name, so your friends know which rig is you. You drive the " + RIG[this.save.rig].name + ": Change rig on the trail swaps it for another."), r, ...this.voiceRows(), serverLine(base), msg, btn("Not now", "", () => this.closeSheet()));
+      name.focus(); return;
+    }
     this.openSheet(el("h2", null, "Drive with friends"), el("p", "sub", "Up to four drivers on the same trail, each in their own rig (yours is the " + RIG[this.save.rig].name + " with the gear from your Garage). Hook a strap to pull each other, or jump to whoever is ahead."),
-      r1, r2, r3, ...this.voiceRows(), msg, btn("Cancel", "", () => this.closeSheet()));
+      r1, r2, r3, ...this.voiceRows(), serverLine(base), msg, btn("Cancel", "", () => this.closeSheet()));
   }
   // ---------------------------------------------------------------- the logbook: what you have done, in which rig
   // save.log[trail] = { names: [obstacle names], clean: { name: { rig, n } }, runs, rigs: { rig: best seconds } }
@@ -734,7 +747,7 @@ class App {
   splitScreen() { this.mode = "split"; (this.split || (this.split = new Split(this))).lobby(); }
   _pads2() { let n = 0; try { for (const p of navigator.getGamepads()) if (p && p.connected && p.buttons.length >= 4) n++; } catch (e) { /* a frame without controllers */ } if (this._two) this._two.hidden = n < 2; }
   seatGarage() { this.hudEl.hidden = true; this.state = "menu"; this.seat.setReady(false); this.seat.onGo = () => { this.menu.hidden = true; this.seat.net.joined = this.seat.n === 2 || !!this.seat.room; this.drive(this.seat.trail, null, null, this.seat.net.open(this.seat.trail, this._me())); }; this.garage(); }
-  _roomLine() { const r = this.seat && this.seat.room; if (!r) return []; const p = el("p", "seat-room", "Room "); p.append(el("b", null, r.code)); if (r.host) p.append(" Friends join with this code."); return [p]; }
+  _roomLine() { const r = this.seat && this.seat.room; if (!r) return []; const p = el("p", "seat-room", "Room "); p.append(el("b", null, r.code)); if (r.host) p.append(" Friends join with this code. ", btn("Show QR code", "key-small", () => this.roomSheet())); return [p]; }
   seatReady() {
     const s = this.seat, r = RIG[this.save.rig]; this._editOff(); this.persist();
     const b = btn("Change rig", "", () => this.seatGarage());

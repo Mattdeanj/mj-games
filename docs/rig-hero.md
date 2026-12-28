@@ -779,7 +779,7 @@ simulated twice, so nothing can disagree about who climbed what.
 - Client: `js/net.js` (the link; finds the server from `?server=`, a `<meta name="rh-server">`, or the page's own site
   when the page is under `/client/games/rig-hero/`), `js/remote.js` (`RemoteRig`: another driver's rig, shown 0.13 s
   behind and eased between reports; wheels set on the ground from the reported spring travel; a name tag). In `game.js`
-  the nearest other driver stands in as `game.convoy`, so Strap and Jump work on them. A report is 23 numbers, 15 a second.
+  the nearest other driver stands in as `game.convoy`, so Strap and Jump work on them. A report is 25 numbers, 15 a second.
 - Strap: the driver who taps Strap sends the line length and which rig is in front; each side then pulls only its own
   rig toward the other's hook, so both feel it. Rigs that touch push only the local rig aside (each side does its own).
 - Joining a run in progress sets the joiner down 10 m behind the nearest driver (a skip: no time for that run).
@@ -802,6 +802,21 @@ simulated twice, so nothing can disagree about who climbed what.
   - A split screen has one microphone and one voice, on player 1's seat (`App.main`); both halves show and work it.
   - An iPhone turns all other sound down while a page has the microphone (WebKit bug 236219, open): nothing here can undo it.
   - Check: `node tests/voice.mjs`. Not tried: real devices, real networks, a real microphone (Chrome's made-up one beeps).
+- **Getting friends in** (owner, 2026-12-27, from a list he said yes to: wake the room server early, scan to join, a connection
+  meter and a voice volume for each friend): `js/friends.js`.
+  - *Waking the server*: `wake()` in `js/net.js` asks `/healthz` until it answers: as the home screen opens for a driver who has
+    typed a name before, and as Drive with friends, a room link or the split screen's Host or Join opens. The sheet says
+    "Waking" and then "ready" (`serverLine`), and asks again every five minutes while it is open, so the server stays up.
+  - *Scan to join*: hosting ends at a sheet with the room's QR code, the rig standing still until Drive. The code is the
+    `?room=CODE` link, made in the game (`js/qr.js`), so no other site sees it. Whoever scans it goes straight into the room;
+    someone new types a name first. The sheet opens again from the room line at the top of the driving screen, from "Friends and
+    room code" in the pause menu, and from "Show QR code" in a split screen's Garage.
+  - *Connection*: three bars on each friend's name plate and in that sheet (`js/link.js`), from how evenly their reports come in and
+    from their own round trip to the server (`rig:ping`, every 3 s; number 24 of a position report). This device standing still
+    for a moment is not held against them. At one bar the room line names them ("Cy is lagging"), or says your own is slow.
+  - *Loudness*: 0 to 200% in steps of 25 for each friend with voice on, remembered by name (`save.vol`). Up to 100% it is the audio
+    element's volume; above that, and on an iPhone, where a page cannot set that, the sound goes round through a gain.
+  - Checks: `node tests/friends.mjs` (`PART=join`, `PART=split`), `node tests/qr.mjs`. Not tried: a real phone's camera, real networks.
 - Where the rooms run (owner, 2026-12-27: "it won't find hosted rooms"; he chose a free room server on Render). The
   rooms function on the Vercel site (`api/rig.ts`) cannot hold rooms: Vercel runs several copies of a function, a
   connection stays on one, and a reconnect (every five minutes there) can reach another, so a friend was told "No room
@@ -810,7 +825,7 @@ simulated twice, so nothing can disagree about who climbed what.
   when the room code changes). `RIG_SERVER` in `tools/vercel-build.mjs` is its address (`/api/rig` there goes back to
   the function). Render's free plan sleeps after 15 quiet minutes and takes about a minute to wake, so `js/net.js` gives a
   server on another site 90 s for the first connection, says "Waking the game server" after 4 s, and asks `/healthz`
-  as the Drive with friends sheet opens. `ROOMS=1 node tests/online.mjs` runs the check against that server.
+  ahead of time ("Getting friends in"). `ROOMS=1 node tests/online.mjs` runs the check against that server.
 - A room whose last driver's connection dropped is kept 10 minutes (a phone that leaves the game to text the code
   closes its connection); a driver who leaves closes it at once.
 - Where it does not work: the phone copy artifact and the static site on Vercel have no game server, so the

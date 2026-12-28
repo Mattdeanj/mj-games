@@ -15,6 +15,7 @@ import { Convoy, STRAP_REACH } from "./convoy.js";
 import { Jobs } from "./recovery-jobs.js";
 import { Race, RESET_HOLD, SPOT_HOLD } from "./race.js";
 import { RemoteRig, pack, SEND_HZ } from "./remote.js";
+import { tripLevel } from "./link.js";
 import { Pace } from "./pace.js";
 import { Feel } from "./feel.js";
 import { setDown } from "./set-down.js";
@@ -825,14 +826,14 @@ export class Game {
   pressVoice() { const V = this.app.voice; if (!V || this.net.local || !V.can) return; if (V.state === "off") this.app.setVoice(true); else V.press(); }
   // Once a frame: say where we are, move the others to where they were a moment ago, and pick the nearest.
   _net(dt) {
-    const now = performance.now() / 1000;
+    const now = performance.now() / 1000, dark = Math.min(2, now - (this._netAt || now)); this._netAt = now; this.stood = Math.max(dark, (this.stood || 0) - dark * 0.25);      // stood: how long this device itself stood still lately (js/link.js)
     for (const r of this.remotes.values()) if (r) { r.advance(dt, now); r.talk(!this.net.local && !!this.app.voice && this.app.voice.talking(r.id)); }
     this.netT += dt;
-    if (this.net.pair) { if (this.veh) this.net.state(pack(this.veh, this.s, this.inp, now)); }
-    else if (this.netT >= 1 / SEND_HZ && this.veh) { this.netT = Math.min(this.netT - 1 / SEND_HZ, 1 / SEND_HZ); this.net.state(pack(this.veh, this.s, this.inp, now)); }
+    if (this.net.pair) { if (this.veh) this.net.state(pack(this.veh, this.s, this.inp, now, this.net.ms)); }
+    else if (this.netT >= 1 / SEND_HZ && this.veh) { this.netT = Math.min(this.netT - 1 / SEND_HZ, 1 / SEND_HZ); this.net.state(pack(this.veh, this.s, this.inp, now, this.net.ms)); }
     this.pickT -= dt;
     if (this.pickT <= 0) {
-      this.pickT = 0.5; const was = this.convoy;
+      this.pickT = 0.5; const was = this.convoy; if (!this.net.local) this._signals(now);
       if (!(was && was.strap && this.remotes.get(was.id) === was)) {
         let best = null, bd = 1e9;
         for (const r of this.remotes.values()) { if (!r || !r.seen) continue; const d = Math.hypot(r.veh.p[0] - this.veh.p[0], r.veh.p[2] - this.veh.p[2]); if (d < bd) { bd = d; best = r; } }
@@ -846,6 +847,12 @@ export class Game {
       if (this.joinAt && this.convoy) this._joinIn();
       if (was !== this.convoy) this.hud.sync(); else if (this.net.local) this.hud.gap();
     }
+  }
+  // Each friend's bars, and the name of whoever has a bad connection for the room line.
+  _signals(now) {
+    let weak = this.net.ms && tripLevel(this.net.ms) < 2 ? "your connection is slow" : "";
+    for (const r of this.remotes.values()) { if (!r || r.near) continue; const n = r.link.level(now, this.stood); r.signal(n); if (!weak && n != null && n < 2) weak = r.name + (n ? " is lagging" : " has no signal"); }
+    if (weak !== this.weak) { this.weak = weak; this.hud.sync(); }
   }
   _joinIn() {
     const net = this.net, all = [...this.remotes.values()].filter(r => r && r.seen), far = all.filter(r => !r.near), room = net.pair && !net.local;
