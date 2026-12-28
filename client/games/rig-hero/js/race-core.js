@@ -47,12 +47,12 @@ export function standOn(world, veh, s, lat) {
 // One rig the computer drives in a race.
 export class Racer {
   constructor(world, rig, gear, level, opts = {}) {
-    this.w = world; this.rig = rig; this.gear = gear instanceof Set ? gear : new Set(gear || []); this.L = LEVELS[level] || LEVELS.medium; this.name = opts.name || rig.name; this.cpu = true;
+    this.w = world; this.rig = rig; this.gear = gear instanceof Set ? gear : new Set(gear || []); this.L = typeof level === "object" ? level : LEVELS[level] || LEVELS.medium; this.name = opts.name || rig.name; this.cpu = true;
     this.veh = new Vehicle(rig, this.gear, world, { rockMu: world.meta.biome === "slickrock" ? 1.16 : 1 });
     this.finish = opts.finish || world.length;
     this.veh.wideOwn = true;      // a computer rival sets its own pace for every bend, and its levels were timed that way (physics.js, running wide)
     this.drv = new RaceDriver(opts.line ? opts.line.world : world, this.veh, this.L, { others: opts.others, room: opts.line && opts.line.room, finish: this.finish, seed: opts.seed }); this.drv.gear = this.gear;
-    this.s = 0; this.inp = IDLE; this.done = false; this.time = 0; this.resets = 0; this.spotted = 0; this.hold = 0; this.downT = 0; this.offT = 0; this.lastS = -99; this.here = 0; this.best = 0; this.bestT = 0; this.react = this.L.react * (0.8 + ((opts.seed || 0) * 0.37) % 0.4);
+    this.s = 0; this.inp = IDLE; this.done = false; this.time = 0; this.resets = 0; this.spotted = 0; this.hold = 0; this.downT = 0; this.offT = 0; this.lastS = -99; this.here = 0; this.best = 0; this.bestT = 0; this.react = this.L.react * (0.7 + Math.random() * 0.6);
   }
   stand(s, lat) { this.s = standOn(this.w, this.veh, s, lat); this.veh.events.length = 0; this.drv.moved(this.s); this.w.pass(this.w.nearestOnPath(this.veh.p[0], this.veh.p[2], -1, 200), this.s); this.s = this.w.ns; }
   // Put back on the trail. Returns what happened, for whoever is watching.
