@@ -3,9 +3,11 @@
 import * as T from "../vendor/three.module.min.js";
 
 const coats = [0x403e3e, 0x7e3630, 0x293d55, 0x627064, 0xb59668, 0x375451, 0xc3bcb1, 0x485672, 0x975540, 0x282e32];
+// in the stands: the bright shirts of a show crowd
+const shirts = [0xe67a2e, 0xd94a3a, 0x3b6fd1, 0x2e9a57, 0xf2d43a, 0x49b3c4, 0xf0f0f0, 0x7d4bb0, 0xe0a33a, 0xe8e2d2];
 const skin = [0xba7850, 0xe2ad81, 0x81492c, 0xd59164, 0x673f30, 0xebbd93];
 const hair = [0x251c19, 0x422d21, 0x181516, 0x9d7451, 0x3b2822, 0x736258];
-function person(id, sit = 0, clap = 0, stride = 0, part = "all") {
+function person(id, sit = 0, clap = 0, stride = 0, part = "all", wear = coats) {
   const spot = part !== "all",
     arm = part === "arm",
     P = [],
@@ -30,7 +32,7 @@ function person(id, sit = 0, clap = 0, stride = 0, part = "all") {
     for (let i = 1; i < n - 1; i++) I.push(base, base + i + 1, base + i, top, top + i, top + i + 1);
   }
   const flesh = skin[id % 6],
-    cloth = spot ? 0xe8782a : coats[id],
+    cloth = spot ? 0xe8782a : wear[id],
     pants = [0x28313f, 0x383733, 0x384c60, 0x5d5142][id % 4];
   const y = -0.45 * sit,
     w = 0.21 + 0.012 * (id % 4),
@@ -247,7 +249,7 @@ function pictures() {
     color = new T.Color();
   for (let id = 0; id < 10; id++)
     for (let up = 0; up < 2; up++) {
-      const { P, C, I } = person(id, 1 - up, up),
+      const { P, C, I } = person(id, 1 - up, up, 0, "all", shirts),
         faces = [];
       for (let k = 0; k < I.length; k += 3) {
         const a = 3 * I[k],
@@ -269,10 +271,23 @@ function pictures() {
   return t;
 }
 
-function batch(group, mat, id, capacity, crowd) {
-  const base = person(id),
+// The stadium lights hang above the stands: a face turned to the floor still catches them, as the plain crowd's do.
+function lift(g) {
+  const n = g.attributes.normal,
+    v = new T.Vector3();
+  for (let i = 0; i < n.count; i++) {
+    v.fromBufferAttribute(n, i).multiplyScalar(0.5);
+    v.y += 0.89;
+    v.normalize();
+    n.setXYZ(i, v.x, v.y, v.z);
+  }
+}
+
+function batch(group, mat, id, capacity, crowd, stands) {
+  const base = person(id, 0, 0, 0, "all", stands ? shirts : coats),
     g = geometry(base),
     m = new T.InstancedMesh(g, mat, capacity);
+  if (stands) lift(g);
   m.frustumCulled = false;
   m.count = 0;
   group.add(m);
@@ -322,11 +337,14 @@ export class Fans {
     const mat = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
     const map = pictures(),
       flat = new T.MeshLambertMaterial({ map, alphaTest: 0.38, side: T.DoubleSide });
+    // a shade under full brightness, so the stands stay behind the show
+    for (const m of [mat, flat]) m.color.setScalar(0.66);
     arena.texs.push(map);
     arena.mats.push(mat, flat);
-    this.close = Array.from({ length: 10 }, (_, i) => batch(g, mat, i, 140, true));
+    this.close = Array.from({ length: 10 }, (_, i) => batch(g, mat, i, 140, true, true));
     const plane = new T.PlaneGeometry(1, 2).translate(0, 1, 0);
     this.types = new T.InstancedBufferAttribute(new Float32Array(all.length), 1);
+    lift(plane);
     plane.setAttribute("fanType", this.types);
     this.far = new T.InstancedMesh(plane, flat, all.length);
     g.add(this.far);
