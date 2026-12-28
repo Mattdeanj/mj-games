@@ -1,0 +1,331 @@
+// High only. Wall coordinates run to the viewer's right, starting at a whole bay.
+// The wall, the revealed openings and the hardware share the same metre grid.
+import * as T from "../vendor/three.module.min.js";
+import { SHINE } from "./shine.js";
+
+const widths = [1.7,3.2,2.9,8,3.6,4.4,11], floors = [3.9,3.7,3.8,3.1,2.9,5.6,6.5];
+const names = ["Finch & Vale","NORTH QUAY","Elm & Ink","COPPER KETTLE","Two Sparrows","PINE & LOOM","Lowell Lane","SALT & SEED","Morrow & Co.","JUNIPER PRESS","Cedar House","HAZEL ROW"];
+const trades = ["BOOKSELLERS","OUTFITTERS","PRINT SHOP","BAKERY","COFFEE","TEXTILES","FLORIST","PROVISIONS","TAILOR","STATIONERY","TEA ROOM","LEATHER GOODS"];
+function lettering() {
+  const c = document.createElement("canvas"), ctx = c.getContext("2d");
+  c.width = 1024; c.height = 256*names.length;
+  ctx.textAlign = "center";
+  names.forEach((name,i)=>{
+    const y=i*256;
+    ctx.fillStyle=["#122f2b","#182839","#532328","#322920"][i%4]; ctx.fillRect(0,y,1024,256);
+    ctx.strokeStyle="#b49862"; ctx.lineWidth=5; ctx.strokeRect(24,y+18,976,220);
+    ctx.fillStyle="#fff2cc"; ctx.font=i%2?"bold 93px sans-serif":"bold 116px serif";
+    ctx.fillText(name,512,y+140,902);
+    ctx.font="bold 41px sans-serif"; ctx.fillStyle="#dfb574"; ctx.fillText(trades[i].split("").join(" "),512,y+206);
+  });
+  const t=new T.CanvasTexture(c); t.colorSpace=T.SRGBColorSpace; t.anisotropy=8; return t;
+}
+
+const face = `
+uniform sampler2D brickMap,stoneMap,cementMap,graniteMap,signMap;
+uniform samplerCube street;
+uniform float mirrorOn,dark;
+varying vec2 bay;
+varying vec4 kind;
+varying vec3 wp,wn;
+vec3 glow=vec3(0.);
+float glazed=0., relief=0.;
+float hashBay(vec2 p){
+  vec3 a=fract(p.xyx*vec3(.1031,.1030,.0973));
+  a+=dot(a,a.yzx+33.33); return fract((a.x+a.y)*a.z);
+}
+vec3 front(vec3 tint){
+  float st=floor(kind.x+.5), seed=floor(kind.y+.5);
+  float dist=length(cameraPosition-wp), nearWall=1.-smoothstep(30.,100.,dist);
+  vec3 N=normalize(wn), V=normalize(cameraPosition-wp);
+  if(st>6.5){
+    vec2 uv=abs(N.y)>.5?wp.xz:vec2(dot(wp.xz,vec2(N.z,-N.x)),wp.y);
+    vec4 sheet=texture2D(cementMap,uv/6.);
+    relief=sheet.a*.012; return tint*(.62+sheet.r*1.55);
+  }
+  int s=int(st);
+  float dx=float[7](1.7,3.2,2.9,8.,3.6,4.4,11.)[s];
+  float dy=float[7](3.9,3.7,3.8,3.1,2.9,5.6,6.5)[s];
+  vec2 size=vec2(dx,dy), cell=floor(bay/size), f=fract(bay/size);
+  float rand=hashBay(cell+seed), r=fract(rand*41.);
+  bool shop=(s==1||s==2)&&abs(kind.z-1.)<.5&&mod(seed,5.)!=0.&&cell.y==0.;
+  bool door=cell.y==0.&&abs(kind.z-1.)<.5&&(shop||s==4||s==2||s==1)&&mod(cell.x+seed,3.)==0.;
+  vec2 halfPane=vec2(float[7](.47,.35,.247,.48,.215,.21,.39)[s],float[7](.413,.31,.29,.255,.275,.32,.16)[s]);
+  vec2 mid=vec2(.5,.54);
+  if(shop){halfPane=vec2(.439,.32);mid.y=.423;}
+  if(door){halfPane=vec2(.206,.35);mid.y=.385;}
+  vec2 p=(f-mid)*size, h=halfPane*size;
+  float aa=max(.006,max(fwidth(bay.x),fwidth(bay.y))*.65);
+  vec2 uv=bay/3.;
+  vec4 texel=s==2?texture2D(brickMap,bay/1.32):s==5?texture2D(stoneMap,uv):s==1||s==0?texture2D(graniteMap,uv):texture2D(cementMap,uv);
+  relief=texel.a*(s==5?.048:s==2?.018:.012);
+  vec3 wall=s==2?texel.rgb*(.55+1.35*tint.r)*mix(vec3(.78,.65,.63),vec3(1.,1.09,1.2),fract(seed*.37)):s==5?texel.rgb*vec3(.93,1.,1.15):tint*(.58+texel.rgb*(s<2?5.:1.65));
+  wall*=.58+.42*smoothstep(.0,1.28,bay.y+.14*sin(bay.x*8.)+texel.a*.46);
+  float ledge=kind.w-bay.y;
+  if(ledge<.62)wall=mix(wall,vec3(.32,.29,.25),s==2?.75:.13);
+  wall*=1.-.33*exp(-abs(ledge-.45)*6.);
+  if(kind.z<.5||bay.y<0.||cell.y*dy+dy*(mid.y+halfPane.y)>kind.w-.23)return wall;
+  if(shop&&f.y>.77&&f.y<.975&&abs(f.x-.5)<.46){
+    float row=mod(seed+floor((cell.x+mod(seed,3.))/3.),12.);
+    vec3 ink=texture2D(signMap,vec2((f.x-.04)/.92,1.-(row+(.975-f.y)/.205)/12.)).rgb;
+    glow=ink*dark*.45;return ink;
+  }
+  vec2 gap=h-abs(p);
+  float edge=min(gap.x,gap.y);
+  bool arch=s==5||kind.z>1.5;
+  if(arch&&p.y>h.y-h.x)edge=min(edge,h.x-length(vec2(p.x,p.y-h.y+h.x)));
+  if(!door&&s>0&&s!=3&&gap.x>-.115){
+    if(abs(p.y+h.y+.07)<.077||(!arch&&abs(p.y-h.y-.079)<.078)) wall=vec3(.38,.35,.30)*(.75+texel.a*.5);
+    if(p.y< -h.y-.14)wall*=1.-exp((p.y+h.y+.14)*3.)*(.26+.26*texel.a);
+  }
+  if(edge< -aa)return wall;
+  // Intersect the ray with the back of the reveal. Rays leaving its
+  // rectangle first hit a jamb, soffit or sill instead of the pane.
+  vec3 ray=vec3(-dot(V,vec3(N.z,0.,-N.x)),-V.y,max(.035,dot(N,V)));
+  vec2 q=p+nearWall*(door?.25:s==0?.1:.19)*ray.xy/ray.z;
+  vec2 rim=h-abs(q);
+  float inset=min(rim.x,rim.y);
+  if(arch&&q.y>h.y-h.x)inset=min(inset,h.x-length(vec2(q.x,q.y-h.y+h.x)));
+  vec3 frame=(s==2&&!shop)?vec3(.43,.4,.34):vec3(.032,.042,.044);
+  vec3 pane=wall*(.27+.48*step(rim.x,rim.y)+.18*step(0.,-q.y));
+  float coverage=smoothstep(-aa,aa,edge);
+  relief*=1.-coverage;
+  if(inset>=0.){
+    // Interior mapping in metres. Pick the first side, ceiling, floor or back wall.
+    vec2 hit=(sign(ray.xy)*h-q)/(ray.xy+vec2(.00001));
+    float depth=2.8+rand*2.;
+    vec3 room=vec3(q,0.)+ray*min(depth/ray.z,min(hit.x,hit.y));
+    vec2 xy=room.xy/h;
+    vec3 paint=mix(vec3(.65,.48,.31),vec3(.36,.48,.57),r);
+    if(abs(xy.x)>.999)paint*=.57;
+    else if(xy.y>.999)paint=vec3(.83);
+    else if(xy.y<-.999)paint=vec3(.13,.10,.08);
+    else if(abs(xy.x-.25)<.38&&abs(xy.y-.12)<.36)paint*=vec3(.26,.34,.41);
+    if(xy.y<-.35&&room.z>1.)paint*=.32;
+    if(shop&&room.z>1.&&xy.y<.48){
+      vec2 rack=vec2((room.x+room.z)*8.,(xy.y+1.)*2.75);
+      vec2 shelf=fract(rack);
+      float spine=hashBay(floor(rack)+seed);
+      paint=shelf.y<.11?vec3(.28,.13,.06):shelf.x<.09||shelf.y>.65+.34*spine?vec3(.048):
+        (.5+.4*cos(spine*16.+vec3(.2,2.,4.)))*(.55+.35*step(.45,shelf.y)*step(shelf.y,.54));
+    }
+    if(!shop&&r>.47&&q.y/h.y>1.-(r-.47)*2.4)paint=vec3(.58,.54,.46)*(.8+.2*cos(q.y*96.));
+    vec3 env=textureLod(street,reflect(-V,N),1.45+rand).rgb*mirrorOn;
+    float fres=(shop?.115:.22)+.6*pow(max(0.,1.-ray.z),3.);
+    vec3 light=paint*vec3(1.55,1.08,.67)*dark*(shop?.88:step(.69,rand));
+    pane=paint*(shop?.42:.08+rand*.18);
+    glow=(clamp(env,0.,3.)*fres+light*(1.-fres))*coverage;
+    float bar=min(inset-.066,abs(q.y-h.y*(shop?.65:.04))-.027);
+    if(!door)bar=min(bar,abs(q.x)-.024);
+    if(door&&q.y<-.52*h.y)bar=-1.;
+    glazed=coverage*smoothstep(-aa,aa,bar);
+    if(s==3){glazed=0.;glow=vec3(0.);pane=vec3(.012);}
+    else {pane=mix(frame,pane,glazed);glow*=glazed;}
+  }
+  return mix(wall,pane,coverage);
+}
+`;
+
+// Bucket street segments once. Even at junctions every projecting part
+// must clear every carriageway, including streets crossing the same block.
+function roadIndex(data) {
+  const grid=new Map(), key=(x,z)=>x*65536+z;
+  for(const {p,w} of data.streets)for(let i=2;i<p.length;i+=2){
+    const x=p[i-2]/10,z=p[i-1]/10,u=p[i]/10,v=p[i+1]/10,r=w/2+4;
+    const line=[x,z,u-x,v-z,w/2];
+    for(let a=Math.floor((Math.min(x,u)-r)/24);a<=(Math.max(x,u)+r)/24;a++)
+      for(let b=Math.floor((Math.min(z,v)-r)/24);b<=(Math.max(z,v)+r)/24;b++){
+        const k=key(a,b); if(!grid.has(k))grid.set(k,[]); grid.get(k).push(line);
+      }
+  }
+  return (x,z,pad)=>{
+    for(const [a,b,u,v,w] of grid.get(key(Math.floor(x/24),Math.floor(z/24)))||[]){
+      const t=Math.max(0,Math.min(1,((x-a)*u+(z-b)*v)/(u*u+v*v||1)));
+      if((x-a-u*t)**2+(z-b-v*t)**2<(w+pad)**2)return false;
+    }
+    return true;
+  };
+}
+
+export class Streets {
+  constructor(city,sky){
+    this.city=city; this.free=roadIndex(city.data); this.cells=new Map(); this.spots=[];
+    const load=name=>{
+      const t=new T.TextureLoader().load(new URL("../textures/high/"+name+".webp",import.meta.url).href);
+      t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;t.colorSpace=T.SRGBColorSpace;
+      city.texs.push(t);return t;
+    };
+    const signs=lettering();city.texs.push(signs);
+    const U={street:SHINE.tex,mirrorOn:SHINE.ready,dark:{value:city.night},signMap:{value:signs},
+      brickMap:{value:load("red_brick")},stoneMap:{value:load("medieval_blocks_05")},
+      graniteMap:{value:load("granite_tile")},cementMap:{value:load("concrete_wall_004")}};
+    this.paving=load("concrete_pavement");
+    const m=this.wall=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide});
+    const sun=sky.sun.intensity;
+    m.onBeforeRender=()=>{U.dark.value=sky.sun.intensity<sun*.3?1:city.night;};
+    m.onBeforeCompile=sh=>{
+      Object.assign(sh.uniforms,U);
+      sh.vertexShader="attribute vec2 aUv;attribute vec4 aSt;varying vec2 bay;varying vec4 kind;varying vec3 wp,wn;\n"+sh.vertexShader
+        .replace("#include <begin_vertex>","#include <begin_vertex>\nbay=aUv;kind=aSt;wp=position;wn=normal;");
+      sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\n"+face)
+        .replace("#include <color_fragment>","#include <color_fragment>\ndiffuseColor.rgb=front(diffuseColor.rgb);")
+        .replace("#include <roughnessmap_fragment>","float roughnessFactor=mix(.87,.14,glazed);")
+        .replace("#include <normal_fragment_maps>",`
+          vec3 a=dFdx(-vViewPosition), b=dFdy(-vViewPosition);
+          vec3 u=cross(b,normal),v=cross(normal,a);
+          float det=dot(a,u);
+          normal=normalize(normal-sign(det)*(dFdx(relief)*u+dFdy(relief)*v)/max(abs(det),1.e-8));`)
+        .replace("#include <emissivemap_fragment>","totalEmissiveRadiance+=glow;");
+    };
+    this.mat=new T.MeshStandardMaterial({roughness:.69});
+    city.mats.push(this.mat);
+  }
+  pave(mat){
+    // Preserve the mapped Boston herringbone, with grit and raised joints.
+    const t=this.paving;
+    t.repeat.setScalar(this.city.data.narrow?.38:1);
+    if(!this.city.data.narrow)mat.map=t;
+    mat.bumpMap=t;mat.bumpScale=.027;
+    mat.onBeforeCompile=sh=>{
+
+      sh.fragmentShader=sh.fragmentShader.replace("#include <bumpmap_pars_fragment>",T.ShaderChunk.bumpmap_pars_fragment.replace(/\)\.x/g,").a"))
+        .replace("#include <map_fragment>","#include <map_fragment>\ndiffuseColor.a=1.;diffuseColor.rgb*=.72+texture2D(bumpMap,vBumpMapUv).r*1.55;");
+    };
+  }
+  // Reuse a unit cube. A cell retains compact transforms only until first visited.
+  builder(x,y,z,nx,nz){
+    const key=Math.floor(x/64)*65536+Math.floor(z/64);
+    let c=this.cells.get(key);
+    if(!c)this.cells.set(key,c={x:Math.floor(x/64)*64+32,z:Math.floor(z/64)*64+32,boxes:[]});
+    return (a,b,d,w,h,l,col,tilt=0)=>c.boxes.push(x+nz*a+nx*d,y+b,z-nx*a+nz*d,Math.atan2(nx,nz),w,h,l,col,tilt);
+  }
+  update(x,z){
+    if(Math.hypot(x-this.x,z-this.z)<7)return;
+    this.x=x;this.z=z;
+    for(const c of this.cells.values()){
+      const show=Math.hypot(x-c.x,z-c.z)<175;
+      if(show&&!c.mesh){
+        const B=c.boxes, mesh=c.mesh=new T.InstancedMesh(new T.BoxGeometry(),this.mat,B.length/9);
+        const obj=new T.Object3D(),color=new T.Color();
+        for(let i=0;i<B.length;i+=9){
+          obj.position.set(B[i],B[i+1],B[i+2]);obj.rotation.set(B[i+8],B[i+3],0,"YXZ");
+          obj.scale.set(B[i+4],B[i+5],B[i+6]);obj.updateMatrix();
+          mesh.setMatrixAt(i/9,obj.matrix);mesh.setColorAt(i/9,color.set(B[i+7]));
+        }
+        mesh.castShadow=mesh.receiveShadow=true;this.city.group.add(mesh);
+      }
+      if(c.mesh&&!show){c.mesh.removeFromParent();c.mesh.geometry.dispose();c.mesh.dispose();c.mesh=null;}
+    }
+  }
+  dispose(){for(const c of this.cells.values())c.mesh?.dispose();}
+  side(b,x,z,nx,nz,len,y,H){
+    const s=b.s,w=widths[s],dy=floors[s],n=Math.max(1,Math.floor(len/w)),pad=(len-n*w)/2;
+    const metal=0x303738,stone=s===2?0xbda990:0x878580;
+    const shop=(s===1||s===2)&&b.c%5&&!b.o&&!b.m;
+    if(len>4&&H>4&&b.r!=="obelisk"){
+      const bx=x+nz*len/2,bz=z-nx*len/2, B=this.builder(bx,y,bz,nx,nz);
+      let clear=true;
+      for(let a=0;a<=Math.ceil(len*2);a++)if(!this.free(x+nz*a/2,z-nx*a/2,.57)){clear=false;break;}
+      if(clear){
+        B(0,H-.15,.055,len,.2,.26,stone);
+        B(0,H-.4,.028,len,.09,.15,metal);
+        if(H>dy+1&&s!==0)B(0,dy,.04,len,.13,.16,stone);
+      }
+      for(let i=0;i<n;i++){
+        const a=pad+(i+.5)*w, X=x+nz*a,Z=z-nx*a;
+        // Sample across the whole projection, with a half-step margin.
+        let safe=true;
+        for(let j=-w/2;j<w/2+.19;j+=.2)if(!this.free(X+j*nz,Z-j*nx,1.22)){safe=false;break;}
+        if(!safe)continue;
+        if(shop&&H>dy&&b.c%3!==1){
+          const cloth=[0x275449,0x812f28,0x293752,0x805334][b.c%4];
+          B(a-len/2,2.70,.48,w*.9,.065,1.07,cloth,.33);
+          B(a-len/2,2.45,.97,w*.9,.18,.055,cloth);
+          B(a-len/2,2.37,.98,w*.9,.025,.06,0xe5c999);
+        }
+        if(b.o||b.m||i!==Math.floor(n/2)||!(s===2&&b.c%4===0||s===4&&b.c%2))continue;
+        for(let k=1;k<=5&&k*dy+2.7<H;k++){
+          const u=a-len/2,v=k*dy+.62;
+          B(u,v,.5,2.13,.1,1,metal);
+          B(u,v+.94,1,2.13,.06,.055,metal);
+          for(let j=-5;j<=5;j++)B(u+j*.2,v+.47,1,.031,.94,.031,metal);
+          for(const side of [-1,1])B(u+side,v+.94,.5,.055,.06,1,metal);
+          if(s===2&&k>1){
+            for(const j of [-.26,.26])B(u+.65+j,v-dy/2,.6,.05,dy,.05,metal);
+            for(let j=1;j<=11;j++)B(u+.65,v-j*dy/12,.6,.53,.04,.04,metal);
+          }
+        }
+      }
+    }
+    return -pad;
+  }
+  roof(x,y,z){
+    const B=this.builder(x,y,z,0,1);
+    B(0,.38,0,1.9,.76,1.28,0x83898a);
+    B(0,.79,0,2,.08,1.38,0xb0b3af);
+    for(let i=-4;i<=4;i++)B(i*.18,.84,0,.125,.03,1,0x343a39);
+  }
+  furnish(Line){
+    const C=this.city;
+    const kerbClear=roadIndex({streets:C.data.walks.map(({o})=>({p:o.concat(o[0],o[1]),w:0}))});
+    const blocks=new Map();
+    for(const {p,m} of C.data.buildings){
+      if(m>2.5)continue;
+      let x0=Infinity,x1=-Infinity,z0=Infinity,z1=-Infinity;
+      for(let i=0;i<p.length;i+=2){
+        x0=Math.min(x0,p[i]);x1=Math.max(x1,p[i]);z0=Math.min(z0,p[i+1]);z1=Math.max(z1,p[i+1]);
+      }
+      for(let x=Math.floor(x0/320);x<=x1/320;x++)for(let z=Math.floor(z0/320);z<=z1/320;z++){
+        const key=x*65536+z;if(!blocks.has(key))blocks.set(key,[]);blocks.get(key).push(p);
+      }
+    }
+    const inside=(x,z)=>(blocks.get(Math.floor(x/32)*65536+Math.floor(z/32))||[]).some(p=>{
+      let hit=false;
+      for(let i=0,j=p.length-2;i<p.length;j=i,i+=2)
+        if((p[i+1]>10*z)!==(p[j+1]>10*z)&&10*x<p[i]+(10*z-p[i+1])*(p[j]-p[i])/(p[j+1]-p[i+1]))hit=!hit;
+      return hit;
+    });
+    let k=0;
+    for(const st of C.data.streets){
+      const L=new Line(st.p);
+      for(const side of [-1,1])for(let a=st.a+7+(side+1)*3;a<L.len-st.b-5;a+=10){
+        const type=++k%9, walk=type>=7, bench=type===0;
+        const offset=st.w/2+(C.data.narrow?2.47:2.28);
+        const {x,z,tx,tz}=L.at(a,side*offset,{}),nx=side*tz,nz=-side*tx;
+        const y=C.walkY(x,z);
+        if(!Number.isFinite(y)||Math.hypot(tx,tz)<.99)continue;
+        let good=true;
+        const span=walk?3.5:bench?1:.4;
+        for(let j=-span;j<=span+.01;j+=.4){
+          const X=x+nz*j,Z=z-nx*j;
+          if(!this.free(X,Z,2.05)||!kerbClear(X,Z,2.04)||inside(X,Z)||C._onRoute(X,Z)||![0,.36,-.36].every(d=>Number.isFinite(C.walkY(X+d*nx,Z+d*nz)))){good=false;break;}
+          const q=C.clear(X,Z,y,.52);if(q[0]!==X||q[1]!==Z){good=false;break;}
+        }
+        if(!good)continue;
+        const B=this.builder(x,y,z,nx,nz),iron=0x283332,wood=0x925936;
+        if(bench||type>=6)this.spots.push({x,y,z,nx,nz,bench,walk,k});
+        if(bench){
+          for(let i=-2;i<=2;i++)B(0,.45,i*.105,1.84,.055,.095,wood);
+          for(let i=0;i<3;i++)B(0,.64+i*.13,-.25,1.84,.105,.045,wood);
+          for(const d of [-.7,.7]){
+            B(d,.47,-.22,.06,.94,.06,iron);B(d,.22,.2,.06,.44,.06,iron);B(d,.65,0,.055,.055,.52,iron);
+          }
+        }else if(type===1){
+          B(0,.48,0,.48,.96,.48,iron);B(0,1,0,.54,.08,.54,0x111a17);
+          for(let i=-2;i<=2;i++)B(i*.09,.45,.245,.055,.82,.023,0x58635b);
+        }else if(type===2){
+          B(0,.26,0,.62,.52,.62,0x867a67);B(0,.51,0,.69,.08,.69,0xa59985);
+          for(let i=0;i<9;i++)B(Math.sin(i)*.19,.6,Math.cos(i)*.19,.14,.31+.21*Math.cos(7*i),.17,i%2?0x445f2b:0x78864a,i*.08);
+        }else if(type===3){
+          B(0,.39,0,.21,.78,.21,0x982c19);B(0,.53,0,.42,.14,.14,0xb84923);
+          B(0,.73,0,.265,.06,.265,0xddae58);B(0,.82,0,.09,.1,.09,iron);
+        }else if(type===4){
+          for(const j of [-1,1])B(.32*j,.4,0,.055,.8,.055,iron);
+          B(0,.8,0,.7,.055,.055,iron);
+        }else if(type===5){
+          B(0,.55,0,.075,1.1,.075,iron);B(0,1.17,0,.25,.32,.16,0x566369);B(0,1.2,.083,.18,.13,.02,0x162625);
+        }
+      }
+    }
+  }
+}
