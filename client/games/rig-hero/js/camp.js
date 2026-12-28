@@ -149,7 +149,7 @@ export class CampView extends TripView {
   // The friend's rig k of the way in, from up the road to its spot. Its nose ends turned toward the camp.
   _drive(k) {
     const e = 1 - (1 - k) * (1 - k), from = 0.3, to = this._parkAt || (this._parkAt = (() => { let b = 0, d = 1e9; for (let i = 0; i <= 200; i++) { const p = this.road.getPointAt(i / 200), q = Math.hypot(p.x - PARK[0], p.z - PARK[1]); if (q < d) { d = q; b = i / 200; } } return b; })()), u = from + (to - from) * e, p = this.road.getPointAt(u), t = this.road.getTangentAt(u);
-    this.pal.position.set(p.x, this.ground(p.x, p.z) + 0.03, p.z); this.pal.rotation.set(0.012 * Math.sin(k * PI), Math.atan2(-t.x, -t.z) - 0.35 * smooth(clamp((k - 0.55) / 0.45, 0, 1)), 0); const far = this.road.getLength() * (to - from) * e; for (const [w, s] of this.palWheels) w.rotation.x = s * far / this.palR; this.marks.friends.set(p.x, this.pal.position.y + 2.2, p.z);
+    this.pal.position.set(p.x, this.ground(p.x, p.z) + 0.03, p.z); this.pal.rotation.set(0.012 * Math.sin(k * PI), Math.atan2(-t.x, -t.z) - 0.35 * smooth(clamp((k - 0.55) / 0.45, 0, 1)), 0); const far = this.road.getLength() * (to - from) * e; for (const [w, s] of this.palWheels) w.rotation.x = s * far / this.palR; if (k === 1) this.marks.friends.set(p.x, this.pal.position.y + 2.2, p.z);      // (the label waits where they park: moving with them, it slid away from a thumb)
   }
   _strike() { const G = this.camp; if (!G) return; this.camp = this.pal = null; this.flame = this.blaze = null; G.removeFromParent(); G.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isLight && o.dispose) o.dispose(); if (o.material && !this.own.includes(o.material)) o.material.dispose(); }); for (const m of this.own) m.dispose(); this.own = []; }
 
