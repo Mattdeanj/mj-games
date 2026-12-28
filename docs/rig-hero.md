@@ -5270,3 +5270,16 @@ calls and 2.94 M triangles, against t38 1,481 ms, 381 and 2.15 M: it is the heav
 
 Checks: `tests/ferry.mjs` (the ferry both ways, the banks, every bridge), `tests/obstacles.mjs k10` (13 of 13 hold their rating),
 `tests/all-trails.mjs jeep-wrangler-jl k10` (end to end, no resets). Not done: jungle sounds. Not tried: a real phone or iPad.
+
+## Shifting on loose ground (`js/gearbox.js`, 2026-12-28)
+Matt: "does it shift too early on loose Ground?", "I spin my tires a lot on dirt", "And rock too ... if you're stuck, cars don't
+just start shifting up a bunch." It did: the automatic read the driven wheels alone, so wheelspin ran it up. Floored on sand the G 63 was in third
+at 3 mph; in 4 Low in mud it reached fourth without moving.
+- `Gearbox.held`: off the pavement (more tyres on anything else than on `ASPHALT`), while the driven wheels turn more than `SPIN_OVER`
+  past the rig's own speed, the box keeps its gear until the road speed reaches `SPIN_ROAD` of the change-up point. The driving model hands it
+  `loose`, `road` and `soft` just before `step`. With the aids on or off; never in manual mode, and electric rigs have one gear.
+- On loose ground the rev limiter works in the automatic too (`pull`), so a held gear cannot spin past its redline.
+- `SOFT_UP`: it changes up later on loose ground in low range and in the Sand, Mud and Slippery modes.
+- Pavement is the same to the figure. Floored for ten seconds on deep sand in 4 Low a Wrangler now gets 85 m, against 15.
+- Less wheelspin climbs better, so the obstacles that moved were resized with `FIX=1 node tools/rig-hero/obstacles-grade.mjs`.
+- Check: `node tests/loose-gears.mjs` ("Loose ground gear check passed.").
