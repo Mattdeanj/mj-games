@@ -18,6 +18,12 @@ export const LAND_FREE = 0.28, LAND_FULL = 0.6;
 export function landing(x) { const a = Math.abs(x); return a >= LAND_FULL ? 0 : x * Math.min(1, (LAND_FULL - a) / (LAND_FULL - LAND_FREE)); }
 // x: where the thumb is (-1 to 1 across the run), off: what its landing was forgiven -> steering, -1 to 1
 export function slideFrom(x, off) { const d = x - off, room = d >= 0 ? 1 - off : 1 + off, u = Math.min(1, Math.abs(d) / room); return Math.max(-1, Math.min(1, d + Math.sign(d) * (1 - room) * u * u * u)); }
+// A key is all or nothing, so what it steers by is how long it is held. It took 0.4 s to full lock at any speed: a tenth of
+// a second was a quarter of the lock, at 70 mph as at a walk. Rolling faster than KEY_AT (m/s, from and fully by) the wheel
+// goes out slower, and beyond KEY_FINE of the lock slower still (KEY_LATE), so a tap is a small correction and full lock is
+// a key held on purpose. Let go, it comes back quicker, and the other key takes it through the middle quicker again, which
+// is what catches a slide. Pairs: at a walk, at speed. Check: tests/keys.mjs.
+const KEY_AT = [1, 7], KEY_OUT = [2.6, 1.4], KEY_BACK = [4, 6], KEY_OVER = 7, KEY_FINE = 0.4, KEY_LATE = 0.4;
 const HOLD_MS = 1.2;
 export class Input {
   constructor() {
@@ -43,6 +49,15 @@ export class Input {
     const back = this.reverse ? fwdSpeed : -fwdSpeed; if (back > 0.03 && back < HOLD_MS) this.held = 1;
     return this.held;
   }
+  // Steering with keys: how fast the wheel turns, share of full lock a second. st: which key (-1, 0 none, 1), sp: speed m/s.
+  // Old rates at walking pace, with the handbrake (a flick is meant) and in the air; the new ones from KEY_AT[1] up.
+  _keyRate(st, sp, hand) {
+    const was = st === 0 ? KEY_BACK[0] : KEY_OUT[0]; if (hand || this.flying) return was;
+    const q = Math.max(0, Math.min(1, (sp - KEY_AT[0]) / (KEY_AT[1] - KEY_AT[0]))), mix = to => was + (to - was) * q;
+    if (st === 0) return mix(KEY_BACK[1]);
+    if (st * this.steer < 0) return mix(KEY_OVER);
+    return mix(KEY_OUT[1] * (Math.abs(this.steer) > KEY_FINE ? KEY_LATE : 1));
+  }
   // dt seconds, forward speed m/s, free: nothing may hold the rig (it flies, is being pulled, or drives itself)
   // -> { drive, brake, steer, reverse, handbrake }
   read(dt, fwdSpeed, free) {
@@ -64,7 +79,7 @@ export class Input {
     // a thumbstick can go from lock to lock in a frame; a steering wheel cannot. The wheel follows the stick quickly
     // (slower the faster the rig goes) and comes back to the middle faster than it goes out, which is what catches a slide.
     if (pad || (this._padS && !analog && P && P.connected)) { const sp = Math.abs(fwdSpeed || 0), out = Math.abs(st) > Math.abs(this.steer) && st * this.steer >= 0, rate = (out ? 7.5 - 3 * Math.min(1, sp / 30) : 12) * dt; this.steer += Math.max(-rate, Math.min(rate, st - this.steer)); this._padS = pad || Math.abs(this.steer) > 0.01; }
-    else if (analog) this.steer = st; else { const rate = (st === 0 ? 4 : 2.6) * dt; this.steer += Math.max(-rate, Math.min(rate, st - this.steer)); }
+    else if (analog) this.steer = st; else { const rate = this._keyRate(st, Math.abs(fwdSpeed || 0), hand) * dt; this.steer += Math.max(-rate, Math.min(rate, st - this.steer)); }
     // the brake doubles as reverse once the rig has stopped
     if (brk > 0.1 && gas < 0.1 && !hand && Math.abs(fwdSpeed) < 0.4) { this.holdBrake += dt; if (this.holdBrake > 0.25) this.reverse = true; }
     else this.holdBrake = 0;

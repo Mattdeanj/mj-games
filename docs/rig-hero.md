@@ -4421,3 +4421,23 @@ The hints for creeping through soft ground still go by the pedal, since creeping
 Tried and dropped: a hint to switch trail control on when stuck. On eight drives, before or after the lockers, it got nobody out who was not out anyway.
 
 Checks: coach (both ways), coach-ui, convoy, split, mechanics, models, syntax, types. Physics untouched. Not driven by hand.
+
+## Steering with keys (`KEY_*`, `Input._keyRate` in `js/input.js`; hourly run 83, 2026-12-27)
+
+The touch pad, the thumbstick and tilt had each been tuned; the arrow keys never had, and split screen and four on two laptops make them matter. A key took the wheel to full lock in 0.4 s at any speed,
+so a tenth of a second was a quarter of the lock, at 70 mph as at a walk. The same made-up driver left the road, spun or rolled 38 times in 34 drives on keys and 13 on a stick, and the rig's nose wandered 3 to 7 times as much.
+
+Now, from 2 mph up and fully by 16: out at 1.4 of the lock a second, not 2.6, and past 0.4 of the lock at 0.56 (full lock is 1.4 s, a key held on purpose); back to the middle at 6, not 4; the other key
+through the middle at 7, not 2.6, which catches slides. At a walk, with the handbrake, and in the air: as before. Touch, stick and tilt untouched, physics untouched.
+
+Measured with two kinds of key driver (0.2 s late; one eases off early, one late), 34 drives each of 22 s, ten rigs, k6, k7, k1, k30 and six trails, half of them not used for tuning:
+
+| | off, spun or rolled | seconds off the road | mph |
+|---|---|---|---|
+| paved, before / now | 11 / 3 | 56 / 19 | 32 / 39 |
+| dirt, before / now | 18 / 4 | 69 / 12 | 15 / 17 |
+| all, driving aids off (one driver) | 66 / 49 | 221 / 167 | 21 / 22 |
+
+A third kind of driver, who taps towards an exact wheel angle, did about the same before and after. Slower or quicker rates than these were worse on one ground or the other.
+
+Checks: new `tests/keys.mjs` (18 drives: 16 before, 2 now), mechanics, thumb, gamepad, kid, fly, release, split, drive, syntax, types. The driver is made up: nobody has tried real keys.
