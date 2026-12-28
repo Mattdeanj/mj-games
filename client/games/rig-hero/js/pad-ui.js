@@ -14,7 +14,7 @@ export class PadUI {
     this.app = app; const pads = this.pads = new Pads(app.settings); app.input.pads = pads;
     this.wheel = null; this.rep = { dir: "", t: 0 }; this.on = false; this._tagKey = ""; this.learn = null; this.sheetOpen = false;
     this.toast = el("div", "pad-toast"); this.toast.setAttribute("role", "status"); document.body.append(this.toast);
-    pads.onchange = what => { if (what === "on") this.say(TYPE_NAME[pads.type] + " connected. " + (pads.kid ? "Hold " + labelsFor(pads.type)[9] + " for the menu." : "Pause for the layout.")); else if (!pads.connected) { this.say("Controller disconnected."); this._mode(false); const g = app.game; if (g && this._driving() && !g.done) g.togglePause(); } };
+    pads.onchange = what => { if (what === "on") this.say(TYPE_NAME[pads.type] + " connected. " + (pads.kid ? "Hold " + labelsFor(pads.type)[9] + " for the menu." : "Pause for the layout.")); else if (!pads.connected) { if (!app.seat) { this.say("Controller disconnected."); this._mode(false); } const g = app.game; if (g && this._driving() && !g.done) g.togglePause(); } };
     // a touch or a key hands the screen back to the touch controls
     addEventListener("pointerdown", e => { if (e.pointerType === "touch" && e.isTrusted) this._mode(false); }, { capture: true, passive: true });
     addEventListener("keydown", e => { if (e.isTrusted) this._mode(false); }, { capture: true, passive: true });
@@ -46,7 +46,7 @@ export class PadUI {
     if (this.app.seat) this._ring();
   }
   // Back from split screen: a button still held down from in there is not a press out here.
-  wake() { this.asleep = false; const p = this.pads; p.poll(); p.edges = []; p._down = Array(20).fill(true); }
+  wake() { const p = this.pads; this.asleep = p.asleep = false; p.poll(); p.edges = []; p._down = Array(20).fill(true); }
   // In half a split screen the browser lights the focus of one half only, so the marker is put on by hand.
   _ring() { const f = document.activeElement, on = f && f !== document.body ? f : null; if (on === this._rung && (!on || on.classList.contains("pad-at"))) return; if (this._rung) this._rung.classList.remove("pad-at"); this._rung = on; if (on) on.classList.add("pad-at"); }
 

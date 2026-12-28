@@ -81,7 +81,7 @@ class Seat {
   // What this half starts from: its own save; the first time, player 1 has a copy of the Garage this device already has.
   save() {
     const own = this.split.app.save; let s = null; try { s = JSON.parse(localStorage.getItem(this.key) || "null"); } catch (e) { /* private mode */ }
-    if (!s) { s = this.n === 1 ? JSON.parse(JSON.stringify({ rig: own.rig, gear: own.gear, fit: own.fit, stock: own.stock })) : { rig: "ford-bronco" }; s.gearMine = 1; s.settings = { pad: this.n === 1 ? JSON.parse(JSON.stringify(this.split.app.settings.pad || {})) : {}, touchSteer: this.split.app.settings.touchSteer }; }
+    if (!s) { s = this.n === 1 ? JSON.parse(JSON.stringify({ rig: own.rig, gear: own.gear, fit: own.fit, stock: own.stock })) : { rig: "ford-bronco" }; s.gearMine = 1; s.settings = { hideActs: true, pad: this.n === 1 ? JSON.parse(JSON.stringify(this.split.app.settings.pad || {})) : {}, touchSteer: this.split.app.settings.touchSteer }; }
     s.settings = Object.assign({}, s.settings, this.split.shared(), { kid: !!this.split.cfg.kid[this.n - 1] }); return s;
   }
   // Kid controls belong to one player: set on the join screen, or in that half's own Settings, which is remembered here.
@@ -139,7 +139,7 @@ export class Split {
   begin(trailId) {
     if (this.root) return; const a = this.app; this.trail = trailId; this.waiting = []; this.files.clear(); this.draw = null;
     this.seats = [new Seat(this, 1), new Seat(this, 2)]; this.seats[0].net.peer = this.seats[1].net; this.seats[1].net.peer = this.seats[0].net;
-    window.__rhSplit = this; a.menu.hidden = true; a.padUI.asleep = true;
+    window.__rhSplit = this; a.menu.hidden = true; a.padUI.asleep = a.padUI.pads.asleep = true;
     const root = this.root = el("div", "split " + this.cfg.layout);
     for (const s of this.seats) {
       const q = new URLSearchParams(); q.set("seat", s.n); for (const k of ["hook", "post", "photo", "reflect", "grass"]) if (a.params.get(k)) q.set(k, a.params.get(k));

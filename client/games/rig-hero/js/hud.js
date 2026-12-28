@@ -17,7 +17,7 @@ const ACTIONS = [["winch", "Winch", "X"], ["traction-boards", "Boards", "V"], ["
 export class Hud {
   constructor(root, game) {
     this.root = root; this.g = game; root.innerHTML = ""; root.hidden = false;
-    const touch = matchMedia("(pointer: coarse)").matches;
+    const touch = matchMedia("(pointer: coarse)").matches || !!(game.app && game.app.seat);      // half a split screen is a small screen: the layout made for those
     root.classList.toggle("touch", touch);
     // --- top: trail, stage, progress, time, damage
     const top = $("div", "hud-top");

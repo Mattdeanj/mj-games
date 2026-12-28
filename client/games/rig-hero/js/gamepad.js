@@ -123,6 +123,7 @@ export class Pads {
   }
   // Read the controller. Safe to call more than once a frame: button presses are queued once, on the way down.
   poll(now = typeof performance !== "undefined" ? performance.now() : 0) {
+    if (this.asleep) return this;      // split screen: the two halves have the controllers
     const dt = Math.max(0, Math.min(0.1, (now - (this._t || now)) / 1000)); this._t = now;
     let best = null;
     for (const p of this._list()) {

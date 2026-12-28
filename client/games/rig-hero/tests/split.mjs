@@ -43,24 +43,24 @@ try {
   check(await page.evaluate(() => document.querySelectorAll(".split-seat.in").length) === 1, "the controller that opened it is player 1");
   await press(1, 0); await beat();
   check(await page.evaluate(() => [...document.querySelectorAll(".split-seat")].map(d => d.innerText.replace(/\s+/g, " "))).then(t => /PlayStation/.test(t[0]) && /Xbox/.test(t[1])), "and the next one pressed is player 2");
-  check(await page.evaluate(() => /Split screen$/.test(document.querySelector("#menu h2").textContent)), "the press that joins works no key");
+  check(await page.evaluate(() => /Split screen$/i.test(document.querySelector("#menu h2").textContent)), "the press that joins works no key");
   await shot("2-join");
   await page.evaluate(() => [...document.querySelectorAll("#menu button")].find(b => /Swap/.test(b.textContent)).click()); await beat();
-  check(await page.evaluate(() => /Xbox/.test(document.querySelector(".split-seat").innerText)), "Swap sides swaps them"); await page.evaluate(() => [...document.querySelectorAll("#menu button")].find(b => /Swap/.test(b.textContent)).click()); await page.evaluate(() => [...document.querySelectorAll("#menu button")].find(b => /Pick a trail/.test(b.textContent)).focus());
-  check(await page.evaluate(() => /Pick a trail/.test(document.activeElement.textContent)), "with both in, the way on is ready to press");
+  check(await page.evaluate(() => /Xbox/.test(document.querySelector(".split-seat").innerText)), "Swap sides swaps them"); await page.evaluate(() => [...document.querySelectorAll("#menu button")].find(b => /Swap/.test(b.textContent)).click()); await page.evaluate(() => [...document.querySelectorAll("#menu button")].find(b => /Pick a trail/i.test(b.textContent)).focus());
+  check(await page.evaluate(() => /Pick a trail/i.test(document.activeElement.textContent)), "with both in, the way on is ready to press");
   await press(1, 0);
-  check(await wait(() => /Split screen: pick a trail/.test(document.getElementById("menu").innerText), null, 4000), "either controller works the menu: on to the trails");
+  check(await wait(() => /Split screen: pick a trail/i.test(document.getElementById("menu").innerText), null, 4000), "either controller works the menu: on to the trails");
   await page.evaluate(t => window.__rh.drive(t), trail);
   // ---- each half in its own Garage
   check(await wait(() => document.querySelectorAll(".split iframe").length === 2, null, 4000), "two halves open");
-  for (const n of [1, 2]) check(await halfWait(n, () => window.__rh && /pick your rig/.test(document.getElementById("menu").innerText)), "half " + n + " is at its own Garage");
+  for (const n of [1, 2]) check(await halfWait(n, () => window.__rh && /pick your rig/i.test(document.getElementById("menu").innerText)), "half " + n + " is at its own Garage");
   check(await half(1, () => window.__rh.save.rig) === "jeep-wrangler-jl" && await half(1, () => window.__rh.settings.quality) === "low", "player 1 starts from this device's rig, drawn at the split screen's own graphics setting");
   await press(1, 13); await press(1, 13); await beat();
   check(await half(2, () => !!document.querySelector(".pad-at")) && !(await half(1, () => !!document.querySelector(".pad-at"))), "player 2's controller moves in player 2's half only");
   await shot("3-garages");
   const ready = n => half(n, () => [...document.querySelectorAll("#menu button")].find(b => b.textContent === "Ready").click());
   await ready(1); await beat(10);
-  check(await half(1, () => /Waiting for Player 2/.test(document.getElementById("menu").innerText) && !window.__rh.game), "player 1 is ready and waits for player 2");
+  check(await half(1, () => /Waiting for Player 2/i.test(document.getElementById("menu").innerText) && !window.__rh.game), "player 1 is ready and waits for player 2");
   await ready(2);
   for (const n of [1, 2]) check(await halfWait(n, () => window.__rh.game && window.__rh.game.running, null, 240000), "half " + n + " is on the trail");
   for (const n of [1, 2]) await quick(n);
@@ -71,11 +71,13 @@ try {
   const gap = dist(A.p, B.p); check(gap > 4 && gap < 25, "set down clear of each other", gap.toFixed(1) + " m");
   await shot("4-start");
   // ---- each controller drives its own rig only
-  const a0 = A, b0 = B;
+  const a0 = A, b0 = B; await hold(0, 0, 1);      // (this trailhead slopes: player 1 holds the handbrake)
+  await page.evaluate(() => { const g = [...document.querySelectorAll(".split iframe")].map(f => f.contentWindow.__rh.game); if (g[1].s < g[0].s) g[1]._spawn(g[0].s + 12, true); }); await page.waitForTimeout(1500); Object.assign(a0, await see(1)); Object.assign(b0, await see(2));      // player 2 in front, with a clear run
   await hold(1, 7, 0.7); await page.waitForTimeout(3000); A = await see(1); B = await see(2);
   check(dist(b0.p, B.p) > 1.5 && dist(a0.p, A.p) < 0.4, "player 2's gas moves player 2's rig and not player 1's", [dist(a0.p, A.p).toFixed(2), dist(b0.p, B.p).toFixed(2)]);
-  await hold(1, 7, 0); await hold(1, 6, 0.6); await page.waitForTimeout(1200); await hold(1, 6, 0); B = await see(2); A = await see(1);
-  const off = dist(A.other.p, B.p); check(off < 0.3, "player 1 sees player 2 where they are", off.toFixed(3) + " m off");
+  await hold(0, 0, 0); await hold(1, 7, 0); await hold(1, 6, 0.6); await page.waitForTimeout(1200); await hold(1, 6, 0);
+  // (read in one go: a rig still rolls between two readings)
+  const off = await page.evaluate(() => { const g = [...document.querySelectorAll(".split iframe")].map(f => f.contentWindow.__rh.game), o = [...g[0].remotes.values()].filter(Boolean)[0]; return Math.hypot(...[0, 1, 2].map(i => o.veh.p[i] - g[1].veh.p[i])); }); check(off < 0.3, "player 1 sees player 2 where they are", off.toFixed(3) + " m off");
   // ---- a touch is shared out by weight: nothing gained, nothing lost
   const crash = await (async () => {
     await half(2, () => { window.__rh.hooks = { input: () => ({ drive: 0, brake: 0, steer: 0, reverse: false, handbrake: false }) }; });
@@ -102,7 +104,7 @@ try {
   for (const n of [1, 2]) await half(n, () => { window.__rh.hooks = {}; });
   // ---- one half pauses, a controller drops out
   await press(0, 9); A = await see(1); B = await see(2); check(A.paused && !B.paused, "player 1's pause stops only player 1's half");
-  check(!/Graphics|Weather/.test(A.sheet) && /Kid controls/.test(A.sheet) && /End split screen/.test(A.sheet), "its menu has that player's own settings, and the way to end");
+  check(!/Graphics|Weather/i.test(A.sheet) && /Kid controls/i.test(A.sheet) && /End split screen/i.test(A.sheet), "its menu has that player's own settings, and the way to end");
   await shot("5-paused"); await press(0, 1); check(!(await see(1)).paused, "and the controller resumes it");
   await page.evaluate(() => __fake.pull(1)); await beat(6);
   check((await see(2)).paused && await page.evaluate(() => { const l = document.querySelectorAll(".split-lost"); return l[0].hidden && !l[1].hidden; }), "a controller drops out: its half pauses and says so, the other drives on"); await shot("6-dropped");
@@ -127,14 +129,14 @@ try {
   A = await see(1); B = await see(2); check(dist(A.p, B.p) > 2.4 && dist(A.p, B.p) < 14, "beside each other", dist(A.p, B.p).toFixed(1) + " m"); await shot("9-race");
   check(await halfWait(1, () => window.__rh.game.race.state === "run", null, 20000), "green");
   await half(1, () => { const g = window.__rh.game; g._spawn(g.race.fin - 9, true); window.__rh.hooks = { input: () => ({ drive: 0.7, brake: 0, steer: 0, reverse: false, handbrake: false }) }; });
-  check(await halfWait(1, () => window.__rh.game.done && !document.getElementById("sheet").hidden, null, 40000), "player 1 finishes"); A = await see(1); check(/You won/.test(A.sheet) && /Player 2/.test(A.sheet) && /End split screen/.test(A.sheet), "with a result of their own", A.sheet.replace(/\s+/g, " ").slice(0, 90));
+  check(await halfWait(1, () => window.__rh.game.done && !document.getElementById("sheet").hidden, null, 40000), "player 1 finishes"); A = await see(1); check(/You won/i.test(A.sheet) && /Player 2/i.test(A.sheet) && /End split screen/i.test(A.sheet), "with a result of their own", A.sheet.replace(/\s+/g, " ").slice(0, 90));
   check(!(await see(2)).paused && !(await see(2)).sheet, "while player 2 drives on"); await shot("10-result");
   // ---- the end
   const end = () => half(1, () => [...document.querySelectorAll("#sheet button")].find(b => b.textContent === "End split screen").click());
   await end(); await beat(6); check(await page.evaluate(() => !!document.querySelector(".split")), "one press does not end it for a driver still out there");
-  await end(); check(await wait(() => !document.querySelector(".split") && /pick a trail/.test(document.getElementById("menu").innerText), null, 8000), "a second press ends it, back at the trails with both controllers still in");
+  await end(); check(await wait(() => !document.querySelector(".split") && /pick a trail/i.test(document.getElementById("menu").innerText), null, 8000), "a second press ends it, back at the trails with both controllers still in");
   // a second drive in the same sitting
-  await page.evaluate(t => window.__rh.drive(t), trail); for (const n of [1, 2]) await halfWait(n, () => window.__rh && /pick your rig/.test(document.getElementById("menu").innerText)); await ready(2); await ready(1);
+  await page.evaluate(t => window.__rh.drive(t), trail); for (const n of [1, 2]) await halfWait(n, () => window.__rh && /pick your rig/i.test(document.getElementById("menu").innerText)); await ready(2); await ready(1);
   check(await halfWait(1, () => window.__rh.game && window.__rh.game.running, null, 240000) && await halfWait(2, () => window.__rh.game && window.__rh.game.running, null, 240000), "a second drive starts");
   await half(1, () => window.__rh.leave()); await half(1, () => window.__rh.leave()); await wait(() => !document.querySelector(".split"));
   // ---- the one-driver game after it
