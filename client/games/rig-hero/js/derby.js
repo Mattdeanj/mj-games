@@ -227,7 +227,7 @@ export class Derby extends Arena {
     if (this.link && this.n) for (const r of this.g.remotes.values()) if (r) { r.tag.visible = false; const c = this.cars.find(q => q.r === r); if (!c || c.gone) r.model.root.visible = false; }      // (who is not in this heat is not seen)
     if (this.watch) this.g.model.root.visible = false;
     for (const c of this.cars) {
-      if (c.gone) continue; if (!c.you && !(c.far && c.man)) c.model.sync(c.far ? c.r.inp : c.inp || HOLD); c.wreck.update(dt); if (!c.tag) continue; const v = c.veh, h = v.rig.roof - v.cgH + 0.75; c.tag.position.set(v.p[0], v.p[1] + h, v.p[2]); const d = cam.position.distanceTo(c.tag.position), s = Math.max(0.62, Math.min(4, d * 0.052)); c.tag.scale.set(s * 3.2, s, 1); c.tag.material.opacity = Math.min(1, Math.max(0, (d - 3.5) / 3)) * (c.dmg.dead ? 0.55 : 1); if (Math.round(c.dmg.health / 5) !== c.shown || c.dmg.dead && !c.drawn || c.r && !!c.r.talking !== !!c.said) { c.said = !!(c.r && c.r.talking); c.drawn = !!c.dmg.dead; this._drawPlate(c); }
+      if (c.gone) continue; if (c.r) c.r.tag.visible = false; if (!c.you && !(c.far && c.man)) c.model.sync(c.far ? c.r.inp : c.inp || HOLD); c.wreck.update(dt); if (!c.tag) continue; const v = c.veh, h = v.rig.roof - v.cgH + 0.75; c.tag.position.set(v.p[0], v.p[1] + h, v.p[2]); const d = cam.position.distanceTo(c.tag.position), s = Math.max(0.62, Math.min(4, d * 0.052)); c.tag.scale.set(s * 3.2, s, 1); c.tag.material.opacity = Math.min(1, Math.max(0, (d - 3.5) / 3)) * (c.dmg.dead ? 0.55 : 1); if (Math.round(c.dmg.health / 5) !== c.shown || c.dmg.dead && !c.drawn || c.r && !!c.r.talking !== !!c.said) { c.said = !!(c.r && c.r.talking); c.drawn = !!c.dmg.dead; this._drawPlate(c); }
     }
   }
   _board(force) {

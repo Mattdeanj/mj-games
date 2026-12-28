@@ -89,7 +89,7 @@ export class Gadgets {
       ["jump", "Jump", "Fire the corner thrusters and leap"], ["kick", "Roll", "Kickflip: leap and roll a full turn"], ["back", "Flip", "Backflip: leap and go over backwards, a full turn"], ["spin", "Spin", "Flat spin: leap and spin a full turn, level"]);      // short names: these share a panel with the rig's own keys      // the gear card has the thrusters, not the fans
     if (game.hud.bare) return;
     // the keys
-    if (this.open) { if (this.open) { this.open.remove(); this.panel.remove(); }; } this.keys = {}; for (const k in this.on) this.on[k] = false; for (const k in this.fire) this.fire[k] = 0;
+    if (this.open) { this.open.remove(); this.panel.remove(); } this.keys = {}; for (const k in this.on) this.on[k] = false; for (const k in this.fire) this.fire[k] = 0;
     const hud = game.hud, acts = hud.root.querySelector(".actions");
     const open = this.open = el("button", "key", this.time ? "Flux" : this.strap ? "Thrusters" : this.rocket ? "SpaceX" : B ? "Q Branch" : "Weapons"); this.open = open; open.type = "button"; open.title = this.rocket ? "Open the thruster panel" : B ? "Open the gadget panel" : "Open the weapons panel"; open.setAttribute("aria-expanded", "false");
     const panel = this.panel = el("div", "gadgets"); panel.hidden = true; panel.setAttribute("role", "group"); panel.setAttribute("aria-label", this.rocket ? "SpaceX package" : B ? "Q Branch gadgets" : "Weapons");
