@@ -37,13 +37,34 @@ export const HIGH_GLSL = `
 #ifdef RH_HIGH
 float rhMicro = 1.0, rhCav = 1.0;      // sun and sky left in the hollows of the traced surface
 uniform float uHighOn;                 // 0 until the High photos are here
+// Bend the repeat grid continuously, before tracing, so height, occlusion,
+// albedo and normals stay registered. Transform the screen derivatives too.
+void rhBend(inout vec2 uv, inout vec2 dx, inout vec2 dy) {
+  mat2 basis = mat2(.83, .52, -.62, 1.09);
+  vec2 phase = basis * uv;
+  vec2 a = .17 * cos(phase), b = .09 * cos(phase.yx * 2.5);
+  dx += a * (basis * dx) + b * (basis * dx).yx;
+  dy += a * (basis * dy) + b * (basis * dy).yx;
+  uv += .17 * sin(phase) + .036 * sin(phase.yx * 2.5);
+}
 // a photo near to; farther off its own large shape is laid over it, turned, so the repeat never shows as a grid
 vec3 rhTap(vec2 p, float s, float l, vec2 px, vec2 py) {
   vec3 a = textureGrad(uPhoto, vec3(p * s, l), px * s, py * s).rgb;
+  #ifdef RH_TRAIL
+  // Keep bright scans from clipping in full sun and avoid stacking
+  // the sandstone cracks on top of their own enlarged image.
+  if (uHighOn > .5 && l < 1.5) {
+    a = mix(a, vec3(.50), .08 + .15 * l);
+    a *= .93;
+  }
+  #endif
   float k = smoothstep(6.0, 45.0, length(vWp - cameraPosition)) * 0.75;
   if (k < 0.02) return a;
   mat2 m = mat2(0.8, 0.6, -0.6, 0.8) * 0.23; float q = s;
   vec3 b = textureGrad(uPhoto, vec3(m * p * q + 0.37, l), m * px * q, m * py * q).rgb;
+  #ifdef RH_TRAIL
+  if (uHighOn > .5 && l < 1.5) return mix(a, b * .93, k * .46);
+  #endif
   return a * mix(vec3(1.0), b * 1.992, k);
 }
 #endif
@@ -76,6 +97,9 @@ const DEPTH = [0.16, 0.10, 0.07, 0.075, 0.06, 0.03, 0.09, 0.03];
 export const HIGH_TRACE = `
 #ifdef RH_HIGH
 {
+  #ifdef RH_TRAIL
+  if (uHighOn > .5) rhBend(pu, px, py);
+  #endif
   float tw[8]; tw[0] = tw[1] = 0.0; tw[int(uRockL)] = rockK * (1.0 - snowK); tw[2] = dirtK; tw[3] = min(gravK, 1.0) * (1.0 - rockK) * (1.0 - snowK); tw[4] = grassK; tw[5] = sandK * (1.0 - rockK); tw[6] = wetK * (1.0 - gravK); tw[7] = snowK;
   float top = 0.0, tl = 0.0; for (int q = 0; q < 8; q++) if (tw[q] > top) { top = tw[q]; tl = float(q); }
   const float TS[8] = float[8](0.55, 0.55, 1.1, 1.3, 1.0, 1.0, 0.8, 0.7);
@@ -112,6 +136,27 @@ export const HIGH_TRACE = `
 
 // Bare rock wears a whole cliff face, 13 to 20 m across: cracks, slabs and stains far bigger than the close photo holds.
 // Expects c, pn, and the same names as above; runs after the loop.
+export const HIGH_GRAIN = `#ifdef RH_TRAIL
+// A second, finer exposure of the winning material. Use its measured
+// height to put the darker grains in hollows, not on top of standing water.
+// Keep this out of the parallax loop and the material competition.
+if (uHighOn > .5 && bk > .01 && rhDist < 27.0 && bl < 6.5) {
+  float weight = w * (1.0 - smoothstep(7.,27.,rhDist)) * (1.0 - rhPudH);
+  mat2 spin = mat2(1.98, 2.64, -2.64, 1.98);
+  vec2 uv = spin * pu * bs + vec2(.32, .71);
+  vec2 tx = spin * px * bs, ty = spin * py * bs;
+  vec3 grit = textureGrad(uRelief, vec3(uv, bl), tx, ty).rgb;
+  vec3 mineral = textureGrad(uPhoto, vec3(uv, bl), tx, ty).rgb;
+  // Only add detail that survives the mip filter. Sandstone already
+  // has a strong crack pattern, so let the larger exposure carry it.
+  float hard = 1.0 - step(1.5, bl);
+  float amount = weight * mix(.51, .26, hard);
+  c *= 1.0 + amount * clamp((mineral - .502) * 1.65 + (grit.b - .5) * .29, -.64, .58);
+  rn += (mat2(.6, .8, -.8, .6) * (grit.rg - .5)) * (.79 * amount * kw);
+}
+#endif
+`;
+
 export const HIGH_CLIFF = `
 #ifdef RH_HIGH
 float cliffK = rockK * smoothstep(0.4, 0.8, rockK) * (1.0 - snowK) * uHighOn * (1.0 - smoothstep(260.0, 420.0, rhDist));
@@ -157,4 +202,63 @@ export function roadLook(material) {
       .replace("#include <aomap_fragment>", "#include <aomap_fragment>\n{ float u = 1.0 - rhUnder(vRoadW); reflectedLight.indirectDiffuse *= u; reflectedLight.indirectSpecular *= u; reflectedLight.directDiffuse *= u; }");
   };
   material.needsUpdate = true;
+}
+
+// Freestanding trail rocks use the same scans as the ledges. The three
+// projections share a scale in metres, including across a tile boundary.
+// Both texture uniforms belong to TerrainView and swap with its terrain.
+export function boulderDetail(material, view) {
+  const base = material.onBeforeCompile;
+  const sandstone = ["desert", "slickrock"].includes(view.meta.biome);
+  material.customProgramCacheKey = () => "trail-boulder-high";
+  material.onBeforeCompile = sh => {
+    base(sh);
+    Object.assign(sh.uniforms, {
+      uFace: view.photo, uShape: view.relief, uReady: view.highOn,
+      uSediment: { value: sandstone ? 1 : 0 }
+    });
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
+      uniform sampler2DArray uFace, uShape;
+      uniform float uReady, uSediment;
+      vec3 stoneSlope = vec3(0.0);`)
+      .replace("c = mix(c, vec3(0.8, 0.84, 0.9), uSnowfall", `
+        float nearRock = uReady * (1.0 - smoothstep(36.0, 85.0, length(cameraPosition - vWp)));
+        if (nearRock > 0.0) {
+          vec3 N = normalize(inverseTransformDirection(vNormal, viewMatrix));
+          vec3 weights = pow(abs(N), vec3(4.0));
+          weights /= dot(weights, vec3(1.0));
+          vec3 dx = dFdx(vWp), dy = dFdy(vWp);
+          vec3 stone = vec3(0.0);
+          float height = 0.0;
+          for (int axis = 0; axis < 3; axis++) {
+            float weight = weights[axis];
+            if (weight < .015) continue;
+            vec2 coord = axis == 0 ? vWp.zy : axis == 1 ? vWp.xz : vWp.xy;
+            vec2 sx = axis == 0 ? dx.zy : axis == 1 ? dx.xz : dx.xy;
+            vec2 sy = axis == 0 ? dy.zy : axis == 1 ? dy.xz : dy.xy;
+            vec3 scan = vec3(coord * .53, uSediment);
+            vec3 shape = textureGrad(uShape, scan, sx * .53, sy * .53).rgb;
+            vec2 slope = (shape.rg - .5) * vec2(1., -1.);
+            stoneSlope += weight * (axis == 0 ? vec3(0., slope.y, slope.x) :
+                                    axis == 1 ? vec3(slope.x, 0., slope.y) : vec3(slope, 0.));
+            stone += weight * textureGrad(uFace, scan, sx * .53, sy * .53).rgb;
+            height += weight * shape.b;
+          }
+          // Finer mineral grain over broad faces. Lichen breaks around
+          // fissures instead of painting a flat cap on every upward face.
+          vec2 vein = vec2(dot(vWp, vec3(.53,.12,-.29)), dot(vWp, vec3(.16,-.48,.32)));
+          vec3 grain = texture(uFace, vec3(vein * 2.3, 0.)).rgb;
+          vec3 face = diffuseColor.rgb * (.24 + 1.46 * stone) * (.64 + .72 * grain);
+          face *= .74 + .30 * smoothstep(.08, .68, height);
+          float colony = smoothstep(.46, .69, height * .42 + grain.g * .36 + r2.g * .22);
+          face = mix(face, uTop.rgb * (.36 + stone) * (.48 + grain.g),
+                     uTop.a * colony * smoothstep(.14, .82, N.y));
+          c = mix(c, face, .91 * nearRock);
+          stoneSlope -= N * dot(N, stoneSlope);
+          stoneSlope *= 1.86 * nearRock * (1. - uSnowfall * smoothstep(.45,.8,N.y));
+        }
+        c = mix(c, vec3(0.8, 0.84, 0.9), uSnowfall`)
+      .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+        normal = normalize(normal + mat3(viewMatrix) * stoneSlope);`);
+  };
 }

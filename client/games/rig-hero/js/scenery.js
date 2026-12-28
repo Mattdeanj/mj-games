@@ -1,3 +1,4 @@
+import { boulderDetail } from "./ground-high.js";
 import { Signs, sign } from "./signs.js";
 // Everything in the world that isn't ground or rig: sky and light, trees, water, trail markers, dust and spray.
 import * as THREE from "../vendor/three.module.min.js";
@@ -786,7 +787,7 @@ export class Forest {
     if (this.plants && type !== "stone") {
       const stand = buildPlant(type, v * 17 + 3, low && !this.plants.has(type));
       if (!this.plants.has(type)) { this.plants.dress(stand, type === "log"); if (low && !SMALL[type]) matchCrown(stand, this._geo(type, v, false)); return this.geo[key] = stand; }
-      const geo = this.plants.geo(type, v, low, type === "fern" ? null : stand); stand.dispose();
+      const geo = this.plants.geo(type, v, low, type === "fern" ? null : stand, this.trailDetail); stand.dispose();
       if (!low && this.plants.far(type) && !SMALL[type]) this.plants.withThin(geo, this._geo(type, v, true));
       return this.geo[key] = geo;
     }
@@ -1090,13 +1091,31 @@ export class Grass {
       if (w.tread(px, pz) > 0.12) continue;
       const y = w.ground(px, pz); if (w.waterDepth(px, pz, y) > 0) continue;
       const fade = Math.min(1, (REACH - d) / 8), sc = (0.6 + h * 0.75) * fade * (thin < 1 ? Math.min(1.45, 1 / Math.sqrt(thin)) : 1); if (sc < 0.05) continue;
-      const fernHere = !grass && h2 < (this.high ? 0.16 : 0.45), G = this.grassKinds, K = this.kinds[fernHere ? G + (i & 1) % (this.kinds.length - G) : (Math.imul(i, 7) + Math.imul(j, 13) >>> 0) % G];
+      // Group undergrowth in drifts. Keep the same cell, density limit and tread exclusions.
+      const drift = this.high && this.view.trailDetail
+        ? .5 * Math.sin(px * .57 + pz * .31) + .5 * Math.sin(pz * .83 - px * .27) : 0;
+      const fernHere = !grass && h2 < (this.high ? 0.16 + .135 * drift : 0.45), G = this.grassKinds, K = this.kinds[fernHere ? G + (i & 1) % (this.kinds.length - G) : (Math.imul(i, 7) + Math.imul(j, 13) >>> 0) % G];
       if (K.n >= this.max) continue;
       const yaw = h3 * 40, k = 0.8 + h2 * 0.45, A = K.M || K.im.instanceMatrix.array, C = K.C || K.im.instanceColor.array, o = K.n * 16;
       const s = fernHere ? (this.high ? K.size : 1.3) : this.high ? K.size : 1, c = Math.cos(yaw) * sc, sn = Math.sin(yaw) * sc, up = fernHere ? sc * s : sc * (0.8 + h3 * 0.7) * s;
       A[o] = c * s; A[o + 1] = 0; A[o + 2] = -sn * s; A[o + 3] = 0; A[o + 4] = 0; A[o + 5] = up; A[o + 6] = 0; A[o + 7] = 0; A[o + 8] = sn * s; A[o + 9] = 0; A[o + 10] = c * s; A[o + 11] = 0; A[o + 12] = px; A[o + 13] = y - (fernHere ? 0.02 : 0.03); A[o + 14] = pz; A[o + 15] = 1;
+      if (drift) {
+        const growth = 1 + drift * .32;
+        A[o + 5] *= growth;
+        if (fernHere) {
+          const spread = .86 + .24 * drift;
+          A[o] *= spread; A[o + 2] *= spread; A[o + 8] *= spread; A[o + 10] *= spread;
+        }
+      }
       const own = this.meadow && this.view._sat(px, pz) ? this.view._tint : null;      // and is as green as the picture is there
-      const col = own ? [own[0] * 1.1, own[1] * 1.1, own[2] * 0.8] : fernHere ? this.veg : this.col, b = fernHere ? k * 1.5 : k; C[K.n * 3] = col[0] * b; C[K.n * 3 + 1] = col[1] * b; C[K.n * 3 + 2] = col[2] * b; K.n++;
+      const col = own ? [own[0] * 1.1, own[1] * 1.1, own[2] * 0.8] : fernHere ? this.veg : this.col, b = fernHere ? k * 1.5 : k; C[K.n * 3] = col[0] * b; C[K.n * 3 + 1] = col[1] * b; C[K.n * 3 + 2] = col[2] * b;
+      if (drift) {
+        const straw = Math.max(0, .42 - drift);
+        C[K.n * 3] *= 1 + .35 * straw;
+        C[K.n * 3 + 1] *= .94 - .12 * straw;
+        C[K.n * 3 + 2] *= 1 - .09 * straw;
+      }
+      K.n++;
     }
   }
   dispose() { for (const k of this.kinds) { this.scene.remove(k.im); k.im.dispose(); k.im.geometry.dispose(); } }
@@ -1197,6 +1216,7 @@ export class Rocks {
     this.mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(c[0] * 0.7, c[1] * 0.68, c[2] * 0.66), vertexColors: true, roughness: 1, metalness: 0, flatShading: !this.shapes, envMapIntensity: 0.25 });
     if (this.shapes) this.mat.defines.RH_GARDEN = 1;
     if (tex) { const band = (PALETTES[world.meta.biome] || PALETTES.forest).band; stoneLook(this.mat, tex, world.meta.biome, band); this.mat.color.multiplyScalar(1.25); }
+    if (view.full && view.trailDetail && tex) boulderDetail(this.mat, view);
   }
   // One indexed draw per tile, even where a creek cuts through a granite garden.
   // For a metre-wide tyre patch, a single tangent plane can miss the ground

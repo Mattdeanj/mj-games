@@ -43,6 +43,63 @@ function stout(g, old) {
 // the old sheet's pictures (js/scenery.js leafAtlas) and the new ones that stand in for them
 const TWIN = [4, 0, 15, 2, 9, 11, 15];
 const GROUND = { tuft: 1, clump: 1, reed: 1, fern: 1 };      // these take their colour from where they stand
+// A scanned tree is shared by many instances. Bake the light lost under
+// its own crown once, in the existing colour attribute. Use a vertical
+// envelope per height slice so the top of a fir doesn't read as a dark core.
+function shapeTree(g, type, far, variant) {
+  const { position: p, normal: n, color: c, luv: uv } = g.attributes;
+  const conifer = type === "fir" || type === "pine" || type === "spruce";
+  if (!conifer && !["oak", "aspen", "juniper", "pinyon"].includes(type)) return;
+  g.computeBoundingBox();
+  const H = g.boundingBox.max.y;
+  if (H < 2.5) return;
+  const widths = new Float32Array(12), out = new THREE.Vector3();
+  let bottom = H, foot = 0, count = 0;
+  for (let i = 0; i < p.count; i++) {
+    const y = p.getY(i), r = Math.hypot(p.getX(i), p.getZ(i));
+    if (uv.getX(i) >= 0) {
+      bottom = Math.min(bottom, y);
+      const j = Math.floor(11 * Math.max(0, y) / H);
+      for (let k = Math.max(0, j - 1); k <= Math.min(11, j + 1); k++) widths[k] = Math.max(widths[k], r);
+    } else if (uv.getX(i) < -1.5 && y < 0.45 && r < 0.8) {
+      foot += r; count++;
+    }
+  }
+  foot /= Math.max(1, count);
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), r = Math.hypot(x, z);
+    let light = 1, warmth = 0;
+    if (uv.getX(i) >= 0) {
+      const layer = Math.max(0, y / H) * 11, j = Math.floor(layer);
+      const width = THREE.MathUtils.lerp(widths[j], widths[Math.min(11, j + 1)], layer - j);
+      const rim = Math.min(1, r / Math.max(width, 0.1));
+      const sky = THREE.MathUtils.smoothstep(y, bottom, H);
+      const exposed = 0.55 * rim + 0.45 * sky;
+      light = 0.70 + exposed * 0.47;
+      warmth = (exposed - 0.53) * 0.27;
+      // Give clumps some of the crown's curvature without losing the
+      // photographed normals or changing the cutout on either side.
+      out.set(x, (y - H * 0.46) * 0.43, z).normalize();
+      out.multiplyScalar(conifer ? 0.19 : 0.32);
+      out.set(out.x + n.getX(i), out.y + n.getY(i), out.z + n.getZ(i)).normalize();
+      n.setXYZ(i, out.x, out.y, out.z);
+    } else if (uv.getX(i) < -1.5) {
+      const base = 1 - THREE.MathUtils.smoothstep(y, 0, 1.05);
+      light = 1 - 0.29 * base;
+      // Only the bottom of the scanned stem. Ridges die out below the
+      // first branches. Leave the straight far silhouette alone.
+      if (!far && foot > 0.06 && r < foot * 2.1 && base > 0) {
+        const a = Math.atan2(z, x) + variant;
+        const ridge = Math.max(0, Math.sin(5 * a + Math.sin(3 * a))) ** 2;
+        const k = 1 + base * base * (0.08 + 0.29 * ridge);
+        p.setXYZ(i, x * k, y - 0.12 * base * base, z * k);
+      }
+    }
+    c.setXYZ(i, c.getX(i) * light * (1 + warmth), c.getY(i) * light, c.getZ(i) * light * (1 - warmth));
+  }
+  g.computeBoundingBox();
+}
+
 class Plants {
   constructor(bin) {
     const n = new DataView(bin).getUint32(0, true); this.head = JSON.parse(new TextDecoder().decode(new Uint8Array(bin, 4, n))); this.bin = bin; this.start = 4 + n; CUT.value.set(this.head.cut);
@@ -50,7 +107,7 @@ class Plants {
   has(type) { return type !== "cut" && type in this.head; }
   far(type) { return this.head[type][1].length > 0; }
   // `old`: the plant this one stands in for, whose height it keeps (a trunk is hit, and flown over, where the old one was)
-  geo(type, v, low, old) {
+  geo(type, v, low, old, trail = false) {
     const list = this.head[type][low ? 1 : 0], k = v % list.length, [nv, ni, size] = list[k]; let o = this.start + list[k][3];
     const take = (T, n) => { const a = new T(this.bin, o, n); o += (n * T.BYTES_PER_ELEMENT + 3) & ~3; return a; };
     const p = take(Int16Array, nv * 3), nor = take(Int8Array, nv * 3), c = take(Uint8Array, nv * 3), u = take(Int16Array, nv * 2), f = take(Uint8Array, nv), i = take(Uint16Array, ni);
@@ -65,6 +122,7 @@ class Plants {
       const a = g.boundingBox, b = old.boundingBox, wide = q => q.max.x - q.min.x + q.max.z - q.min.z, k = b.max.y / a.max.y, w = Math.min(k, wide(b) * 1.25 / wide(a));
       g.scale(w, k, w); if (b.max.y > 2.5) stout(g, old);
     }
+    if (trail) shapeTree(g, type, low, k);
     return g;
   }
   // The near shape with the far one's corners behind it, drawn only into the sun's wide shadow pictures (`thin`, js/scenery.js).
