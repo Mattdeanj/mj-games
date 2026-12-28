@@ -4306,3 +4306,19 @@ Checks: `tests/convoy.mjs` (turns round on t34, t10 and t17), `tests/coach-ui.mj
 
 Same run, looked at and sound: rain (six trail rigs, 18 drives each: none off the road at an ordinary pace; 9 off or rolled only at a pace that is on the edge in the dry),
 and 17 kinds of Garage build on dirt (suspension setups, tires, gears, engines, turbos, heavy loads): about as many mistakes as the rigs as they come.
+
+## The hints call on your convoy rig (`mate` in `js/coach.js`, `_mate` in `js/game.js`; hourly run 81, 2026-12-27)
+
+The tow strap from a convoy rig sent ahead gets a stuck rig out nearly every time, which no run had tried: a Supra and a Bronco, eight trails, 149 places,
+ahead at 143, out at 141, about 11 s of pulling each. But the hints never mentioned it. A low road car with no gear cards was told to back up three times and then to be set down past.
+
+Now, with a convoy rig and one other line tried, the hint is "Ford Bronco can pull you out. Send it ahead with the Convoy key (J) and hold still.", then "Ford Bronco is in place. Hook the tow strap (U).",
+and 12 m on "You're through. Take the strap off (U)." If it is already in front and in reach, the strap is called at once. Once a spot; after that the old order goes on.
+While it pulls nothing else is called unless you stand still for 10 s: the first version told you to back up against the strap. Not for a friend's rig, recovery jobs, races, the arena or the Playground.
+
+`MATE=<rig> node tests/coach.mjs` drives with a convoy rig, `MATE_OFF=1` keeps the hints from calling on it, `FROM` and `TO` take a part of a trail. No gear cards, nine drives
+(Supra on all of t24 and on t10; ZR1X t31; GT3 RS t22; DB5 t38; DeLorean t6; dune buggy t35; old Toyota t10; Bronco t24, 1.5 km each): set down past a spot 80 times of 156 before, 8 of 139 after;
+the strap was called at 96 and got the rig out of 82. A place takes longer (28 s before, 42 after, on t24), since the rig is pulled through and not lifted over. The off-roaders never needed it.
+Where it fails: the convoy rig cannot get past you in 40 s on a narrow bit (t24 at 1559 m, t7 at 154 m), or the strap comes off.
+
+Checks: `tests/coach-ui.mjs` (the three lines and the strap in the real game on a phone), coach, convoy, recovery-jobs, skip, mechanics, syntax, types. Not driven by hand.

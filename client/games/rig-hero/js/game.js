@@ -101,7 +101,7 @@ export class Game {
     this.obNext = 0; this.obState = []; this.obTold = -1; this.obHelp = false; this.obIn = 0; this.obLane = 0;
     this.s = 0; this.backM = 0; this.pi = 0; this.stage = -1; this.checkS = 0; this.cam = 0; this.camYaw = 0; this.camPitch = 0; this.drag = null; this.orbit = 0;
     this.uses = { "traction-boards": 3, shovel: 3, "spare-tire": 1, "zip-ties": 1, "rooftop-tent": 1, "tow-strap": this.gear.has("tow-strap") ? 1 : 0 };
-    this.coach = new Coach(); this.bends = null; this.bendN = 0; this.bendTold = 0; this.hintCool = 0; this.busy = 0; this.busyWhat = ""; this.drone = 0; this.acc = 0; this.offT = 0; this.stageResets = 0; this.stageLog = [];
+    this.coach = new Coach(); this.mateFor = null; this.pullS = null; this._ha = [0, 0, 0]; this._hb = [0, 0, 0]; this.bends = null; this.bendN = 0; this.bendTold = 0; this.hintCool = 0; this.busy = 0; this.busyWhat = ""; this.drone = 0; this.acc = 0; this.offT = 0; this.stageResets = 0; this.stageLog = [];
     this._frame = this._frame.bind(this);
   }
 
@@ -423,11 +423,16 @@ export class Game {
     this.coach.watch(dt, v, inp.drive, this.busy > 0, this.arena || this.play ? undefined : this.s);
     if (off > 45 && !this.arena && !this.play && !this.city) { this.offT += dt; if (this.offT > 3 && this.hintCool <= 0) { h.say("You're off the trail. Back to trail (⌫) puts you on it again.", 5); this.hintCool = 12; } } else this.offT = 0;
     if (this.hintCool > 0 || this.done) return;
+    const mate = this._mate(), pulled = this.convoy && this.convoy.strap && this.convoy.pulling;
     const touch = this.hud.root.classList.contains("touch"), K = k => touch ? "" : " (" + k + ")";
     let msg = "";
     if (v.upY < 0.25 && v.speed < 1 && !v.man) msg = "The rig is on its side. " + (this.arena ? "Flip upright" : "Back to trail") + K("⌫") + " sets it upright.";
+    else if (this.mateFor !== null && mate && mate.ready && v.speed < 1.5) { msg = mate.name + " is in place. Hook the tow strap" + K("U") + "."; this.mateFor = null; }
+    else if (pulled && this.pullS !== null && this.s > this.pullS + 12) { msg = "You're through. Take the strap off" + K("U") + "."; this.pullS = null; }
+    else if (pulled && this.coach.stuck < 10) return;      // on the strap: it is being dealt with
     else if (this.coach.stuck > 1.2 || this.coach.creeping) {
-      const a = this.coach.next(v, { drive: inp.drive, has: id => this.gear.has(id) && (this.uses[id] === undefined || this.uses[id] > 0), boards: this.world.boards.length, past: this._canPast() ? (this.uses["tow-strap"] > 0 ? "Tow to trail" : "Back to trail") : "" });
+      const a = this.coach.next(v, { drive: inp.drive, has: id => this.gear.has(id) && (this.uses[id] === undefined || this.uses[id] > 0), boards: this.world.boards.length, past: this._canPast() ? (this.uses["tow-strap"] > 0 ? "Tow to trail" : "Back to trail") : "", mate: pulled ? null : mate });
+      if (a && a.do === "mate") this.mateFor = this.s;
       if (a) msg = a.text.replace("%", a.key ? K(a.key) : "");
     } else if (this.bends && off < 5 && v.fwdSpeed > 0.5) {
       while (this.bendN < this.bends.length && this.bends[this.bendN].s < this.s + 3) this.bendN++;
@@ -439,6 +444,14 @@ export class Game {
     }
     if (!msg && v.wade > 0.45 && v.speed > 3.5 && !v.snorkel) msg = "Slow down in deep water or the engine will swallow it.";
     if (msg) { h.say(msg, 5); this.hintCool = 6; }
+  }
+
+  // The convoy rig as help for a stuck player, or null: not a friend's rig, a job's, one that is down itself, or in a race.
+  _mate() {
+    const c = this.convoy, v = this.veh; if (!c || c.remote || c.isJob || c.drag || this.arena || this.play || this.race && this.race.on || c.veh.upY < 0.5) return null;
+    if (this.mateFor !== null && (c.mode !== "lead" && Math.abs(this.s - this.mateFor) > 8 || Math.abs(this.s - this.mateFor) > 15)) this.mateFor = null;      // you got going without it
+    const a = v.hook(1, this._ha), b = c.veh.hook(-1, this._hb);
+    return { name: c.rig.name, ready: c.ahead() && c.veh.speed < 0.5 && Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < STRAP_REACH };
   }
 
   // ---------------------------------------------------------------- the rig card
@@ -784,6 +797,7 @@ export class Game {
     const d = c.strapOn(true);
     if (d) { this.hud.say("Too far apart for the strap (" + this._len(d) + "). Get within " + this._len(STRAP_REACH) + "."); return; }
     { const ob = this.world.obstacles[this.obNext]; if (ob && this.s > ob.s0 - 12 && c.pulling) this.obHelp = true; }
+    this.coach.easy(); this.mateFor = null; this.pullS = c.pulling && !c.remote && !c.isJob ? this.s : null;
     this.hud.say(c.isJob ? "Strap on the " + who + ". Take up the slack gently, then pull it clear." : c.remote ? (c.pulling ? "Strap on: " + who + " is in front and can pull you." : "Strap on: you are in front of " + who + ". Take up the slack gently.") : c.pulling ? "Strap on: " + who + " will pull you. Help with a little throttle." : "Strap on: you are pulling " + who + ". Take up the slack gently.", 5); this.hud.sync();
     this._click();
   }
