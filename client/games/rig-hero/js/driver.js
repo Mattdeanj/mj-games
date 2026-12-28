@@ -8,12 +8,12 @@ import { BIND, LEN, WRIST, ELBOW, KNEE, bend } from "./driver-pose.js";
 // Metres in the rig's model (ground 0, front -Z), the same numbers its tools/rig-hero file builds the cabin with.
 //   wheel [x, y, z, radius]: middle of the steering wheel's rim · seat [x, y, z]: top of the cushion, and the z of the
 //   face of the backrest just above it · roof: lowest thing over the head (left out: open) · floor: under the heels
-//   tilt, rake: how far the wheel's face looks up and the backrest leans, if not 0.42 and 0.22 · open: no roof, though the head stays under that height
+//   tilt, rake: how far the wheel's face looks up and the backrest leans, if not 0.42 and 0.22 · open: no roof, though the head stays under that height · legs: how far off the feet are, if not 0.8 m
 //   back: how far the drawn seat is slid back on its rails for somebody tall (less than nothing: forward), m
 // Not here on purpose: the Tumbler, the Batpod and its rider, the tank, the F1 car (its own helmet), and the living cars.
 const kit = (wx, wy, wz, sx, sy, sz, roof, o) => Object.assign({ wheel: [wx, wy, wz, 0.185], seat: [sx, sy + 0.33, sz + 0.435], floor: sy, roof }, o);      // a seat from the shared kit (detail.mjs)
 export const SEATS = {
-  "willys-mb": { wheel: [-0.33, 1.06, 0.115, 0.2], tilt: 0.62, seat: [-0.34, 0.83, 0.51], rake: 0.12, floor: 0.5 },
+  "willys-mb": { wheel: [-0.33, 1.06, 0.115, 0.2], tilt: 0.62, seat: [-0.34, 0.83, 0.51], rake: 0.12, floor: 0.5, legs: 0.6 },
   "toyota-fj40": kit(-0.341, 1.12, 0.198, -0.352, 0.57, 0.108, 1.86),
   "chevy-k5": kit(-0.433, 1.12, 0.192, -0.452, 0.54, 0.152, 1.83),
   "defender-classic": kit(-0.358, 1.205, 0.124, -0.37, 0.67, 0.094, 1.95),
@@ -154,7 +154,7 @@ export class Driver {
       rim(this.wheel, rad, tilt, (side > 0 ? BIND.hold : Math.PI - BIND.hold) - this.turn, side, R["hand" + k], w).multiply(HELD[k]); this._limb("arm", "fore", "hand", k, LEN.arm, LEN.fore, ELBOW, w);
       this._hang("thigh" + k, "hips");
       // heels on the floor, as far ahead as the legs go with the knees still bent
-      const t = P["thigh" + k], fy = this.floor, reach = 0.8; w[0] = side * 0.13; w[1] = Math.max(fy, -0.62); w[2] = t[2] - Math.sqrt(Math.max(0.1, reach * reach - (w[1] - t[1]) ** 2)); this._limb("thigh", "shin", "foot", k, LEN.thigh, LEN.shin, KNEE, w);
+      const t = P["thigh" + k], fy = this.floor, reach = this.seat.legs || 0.8; w[0] = side * 0.13; w[1] = Math.max(fy, -0.62); w[2] = t[2] - Math.sqrt(Math.max(0.1, reach * reach - (w[1] - t[1]) ** 2)); this._limb("thigh", "shin", "foot", k, LEN.thigh, LEN.shin, KNEE, w);
       R["foot" + k].identity();
     }
     for (const n in this.bones) this.bones[n].position.fromArray(P[n]);
