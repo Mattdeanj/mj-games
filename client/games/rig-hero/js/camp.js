@@ -59,7 +59,7 @@ export class CampView extends TripView {
       if(v.isColor)v.setRGB(...rgb);else v.set(...rgb);
     };
     if (this.dark) {
-      this.sunDir.set(-0.63, 0.17, 0.71).normalize();
+      this.sunDir.set(-0.60, 0.106, 0.81).normalize();
       this.sky.sun.color.set("#a5caff"); this.sky.sun.intensity = 1.35;
       this.hemi.color.set("#adcaff"); this.hemi.groundColor.set("#746888"); this.hemi.intensity = 0.62;
       const U = this.sky.dome.material.uniforms;
@@ -84,12 +84,18 @@ export class CampView extends TripView {
   ground(x, z) { try { return this.place._rise ? this.place._rise(x, z) : 0; } catch (e) { return 0; } }
 
   async setRig(rig, gearIds) {
-    await super.setRig(rig, gearIds); if (this.dead || !this.model) return; const b = new THREE.Box3().setFromObject(this.model.root); this.rigBox = b;
+    const biome=this.sets.biome;
+    const range=/slickrock|desert/.test(biome)?"canyon":/alpine|pine|sierra/.test(biome)?"divide":"foothills";
+    const load=name=>new Promise(resolve=>{
+      const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>resolve(null);
+      img.src=new URL("../textures/camp/"+name+".webp",import.meta.url).href;
+    });
+    const [,view,trees,scrub]=await Promise.all([super.setRig(rig,gearIds),load(range),load("timber"),load("scrub")]); if (this.dead || !this.model) return; const b = new THREE.Box3().setFromObject(this.model.root); this.rigBox = b;
     if (this.mud) { const g = new Grime(this.model, { wheels: [] }, this.mud.c[0], this.mud.c[1]); g.mud = this.mud.m; g.dust = this.mud.d; this.model.root.updateMatrixWorld(true); g.update(0, false); }
-    if (this.camp) this._strike(); this._pitch3(b); this.dirty = this.shade = true; this.stood = true;
+    if (this.camp) this._strike(); this._pitch3(b,[view,trees,scrub]); this.dirty = this.shade = true; this.stood = true;
   }
   // ---- the camp: one mesh for the things, one for the garage's lit parts, the fire, the stars
-  _pitch3(rig) {
+  _pitch3(rig,images) {
     const G = this.camp = new THREE.Group(), K = new Bits(), r = seeded(77), tail = rig.max.z, side = rig.max.x, dry = /slickrock|desert/.test(this.sets.biome); this.scene.add(G); this.own = [];
     const mat = m => { this.own.push(m); return m; };
     // the table by its tail, with the logbook and the radio on it
@@ -422,7 +428,7 @@ export class CampView extends TripView {
         const grit=R(), edge=d+.024*(grit-.5)+.009*Math.sin(13*a);
         const rut=1-smooth(clamp((edge-.056)/.086,0,1)), ridge=Math.exp(-(((edge-.091)/.019)**2));
         const tread=Math.cos(a*30+Math.abs(d)*67)>.34&&d<.052;
-        const v=(dry?161:134)+48*(grit-.5)+8*Math.sin(x*.64+3*Math.sin(a))+ridge*29-(tread?29:0);
+        const v=(dry?127:134)+48*(grit-.5)+8*Math.sin(x*.64+3*Math.sin(a))+ridge*29-(tread?29:0);
         im.data[o]=v*1.12; im.data[o+1]=v*(dry?.78:.88); im.data[o+2]=v*.61;
         im.data[o+3]=255*(.14+.75*rut)*(.81+.19*R())*clamp((.49-Math.abs(u))*8,0,1);
       }
@@ -432,15 +438,209 @@ export class CampView extends TripView {
     way.renderOrder=-5;
     this._contacts(G,mat,rig,T,turn,dry);
     this._clearing(line);
+    this.oldTrees=[]; this._vista(G,mat,images,dry);
     if (this.light !== "trail") this._fire(G, mat, lampAt); if (this.dark) this._stars(G, mat);
     this.reading = new THREE.PointLight("#ffe2b0", 0, 5, 1.4); G.add(this.reading); if (this.dark) this.reading.intensity = 1.6;
     this.marks.friends.set(PARK[0], 2.35, PARK[1]);
+  }
+  _vista(G,mat,images,dry){
+    const [view,trees,scrub]=images;
+    const high=/alpine|sierra|pine/.test(this.sets.biome);
+    const gold=this.light==="golden",pink=/morning|dusk/.test(this.light);
+    if(view){
+      // Scenery sits beyond the lot. The lower edge sinks into the terrain and
+      // the top continues into the sky, including when the player tilts up.
+      const map=this._t(new THREE.Texture(view));
+      map.wrapS=THREE.MirroredRepeatWrapping; map.needsUpdate=true;
+      const geo=new THREE.CylinderGeometry(78,78,106,96,1,true);
+      const u=geo.attributes.uv,p=geo.attributes.position;
+      for(let i=0;i<p.count;i++){
+        const a=(.5-u.getX(i))*PI*2-YAW;
+        p.setXYZ(i,78*Math.sin(a),u.getY(i)*106-18,78*Math.cos(a));
+        u.setXY(i,(high?.378:.434)+(u.getX(i)-.5)*8,(p.getY(i)+6)/29);
+      }
+      const mesh=new THREE.Mesh(geo,mat(new THREE.ShaderMaterial({
+        side:THREE.DoubleSide,uniforms:{picture:{value:map},night:{value:+this.dark},
+          warmth:{value:gold?1:pink?.63:0},rose:{value:+pink}},
+        vertexShader:`varying vec2 v;
+          void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+        fragmentShader:`uniform sampler2D picture;
+          uniform float night,warmth,rose;
+          varying vec2 v;
+          void main(){
+            vec3 c=texture2D(picture,v).rgb;
+            float y=v.y;
+            float sky=smoothstep(.57,.8,y)*smoothstep(.02,.18,c.b-c.r);
+            float l=dot(c,vec3(.28,.58,.14));
+            vec3 sun=c*mix(vec3(1.),vec3(1.08,.77,.56),warmth);
+            sun+=warmth*sky*mix(vec3(.42,.18,.05),vec3(.37,.08,.2),rose)*(1.-smoothstep(.63,1.02,y));
+            vec3 blue=mix(vec3(.045,.085,.16),vec3(.54,.67,.83),l*l);
+            blue=mix(blue,mix(vec3(.21,.32,.48),vec3(.026,.057,.135),smoothstep(.57,1.05,y)),sky);
+            vec3 col=mix(sun,blue,night);
+            vec3 cap=mix(mix(vec3(.18,.47,.76),vec3(.18,.24,.42),warmth),vec3(.026,.057,.135),night);
+            col=mix(col,cap,smoothstep(.94,1.15,y));
+            gl_FragColor=vec4(col,1.);
+          }`
+      })));
+      mesh.renderOrder=4;G.add(mesh);
+    }
+    if(!trees)return;
+    const tex=this._t(new THREE.Texture(trees));tex.colorSpace=THREE.SRGBColorSpace;tex.needsUpdate=true;
+    const p=[],uv=[],indices=[],rgb=[],r=seeded(315);
+    // Each crown has its own outline in the atlas. Slice it into strips to
+    // avoid picking up adjacent branches, then bow the crown towards the light.
+    const outlines=[
+      [[4,35,139],[160,13,142],[266,1,152],[496,1,152]],
+      [[26,152,263],[151,152,263],[153,144,245],[209,144,240],[213,152,231],[273,152,229],[496,169,194]],
+      [[145,247,381],[213,238,381],[270,229,381],[311,218,381],[338,220,381],[365,231,363],[392,248,350],[496,278,314]],
+      [[350,372,499],[389,354,499],[409,329,499],[496,329,499]]
+    ];
+    // Lift the deep shadows with skylight and blend distant foliage into haze.
+    const cutout=map=>{
+      const m=mat(new THREE.MeshBasicMaterial({map,vertexColors:true,alphaTest:.39,side:THREE.DoubleSide}));
+      if(this.dark){
+        m.onBeforeCompile=shader=>{
+          shader.fragmentShader=shader.fragmentShader.replace("#include <opaque_fragment>",`
+            float haze=smoothstep(16.,84.,gl_FragCoord.w>0.?1./gl_FragCoord.w:0.);
+            outgoingLight=mix(outgoingLight,vec3(.012,.024,.049),.14+.62*haze);
+            outgoingLight=mix(outgoingLight,vec3(.65,.86,1.32)*dot(outgoingLight,vec3(.27,.62,.11)),.55);
+            #include <opaque_fragment>
+          `);
+        };
+      }
+      return m;
+    };
+    const centers=[78,181,293,428];
+    const shadows=[],color=[];
+    const foot=(x,z,w,d,opacity)=>{
+      const emit=(a,f)=>{
+        const X=x+w*f*Math.cos(a),Z=z+d*f*Math.sin(a);
+        shadows.push(X,this.ground(X,Z)+.068,Z);
+        color.push(.018,.012,.009,f===0?opacity:0);
+      };
+      for(let i=0;i<9;i++){
+        emit(0,0);emit((i+1)*PI*2/9,1);emit(i*PI*2/9,1);
+      }
+    };
+    const tree=(x,z,h,id)=>{
+      if(Math.hypot(x,z)<31)foot(x,z,h*(dry?.8:.27),h*(dry?.54:.19),.78);
+      const ground=this.ground(x,z)-.09, slices=outlines[id], size=h/(496-slices[0][0]);
+      const angle=Math.atan2(x-8,z+12), mirror=r()>.5?1:-1;
+      const base=this.dark?new THREE.Color("#accbff"):new THREE.Color(gold?"#ffd39b":pink?"#efb9ae":"#ffffff");
+      const tint=base.multiplyScalar((.78+.34*r())*(this.dark?.68:1));
+      if(id===2&&!gold){tint.r*=.68;if(this.dark)tint.g*=.45;}
+      for(let layer=0;layer<(Math.hypot(x,z)>33?1:2);layer++){
+        const a=angle+layer*1.48,cs=Math.cos(a),sn=Math.sin(a);
+        for(let j=0;j<slices.length;j++){
+          const [v,l,b]=slices[j],y=(496-v)*size;
+          for(let k=0;k<=4;k++){
+            const u=l+(b-l)*k/4,dx=(u-centers[id])*size*mirror,depth=Math.abs(dx)*.28;
+            const off=p.length/3;
+            p.push(x+dx*cs+depth*sn,ground+y,z-dx*sn+depth*cs);
+            uv.push(u/500,1-v/500);
+            const f=(.54+.57*y/h)*(layer?.81:1);
+            rgb.push(tint.r*f,tint.g*f,tint.b*f);
+            if(j&&k)indices.push(off-6,off-5,off,off-6,off,off-1);
+          }
+        }
+      }
+    };
+    // Leave sight lines to the shop, the pull-in and the peaks between them.
+    for(let i=0;i<48;i++){
+      const a=r()*3.4-1.4,d=30+38*r(),x=-Math.sin(a)*d,z=Math.cos(a)*d;
+      if(Math.hypot(x-SHOP[0],z-SHOP[1])<10||a>.32&&a<.78&&d<42)continue;
+      const id=dry?3:r()<.24?2:i%2;
+      tree(x,z,dry?1.1+2.5*r():(a>.35&&a<.81?2.8:5)+r()*5,id);
+    }
+    for(const [x,z,h,id] of [[-10,7,7.2,0],[-12,10,8.2,1],[-10.5,12,5.1,2],[-15,16,6.7,0],[-17,17,7.4,1],[-18,22,5.8,0],[-20,24,5,2],[6,12,7,0],[7,14,8.6,1],[4,13,4,2],[-4,23,5.8,0],[-2,24,7.2,1]]){
+      tree(x,z,dry?h*.33:h,dry?3:id);
+    }
+    const rects=[[1,21,499,124],[1,139,499,253],[1,263,499,377],[1,384,499,491]];
+    // The distant tree line follows the terrain, with gaps tapering down
+    // into scrub. Keep the trunks away from the last bend before the shop.
+
+
+    for(let i=0;i<95;i++){
+      const a=.20+.86*r(),d=47+24*r(),x=-d*Math.sin(a),z=d*Math.cos(a);
+      const h=dry?.85+r()*2.3:2.8+5*r()+2*Math.sin(23*a);
+      tree(x,z,h,dry?3:r()<.78?0:1);
+      if(i%3===0)foot(x,z,h*.65,h*.52,.6);
+    }
+    for(const [x,z,h] of [[-21,25,4.6],[-24,26,6.2],[-25,28,4],[-19,29,3.8],[-23,31,5.4],[-20,32,3.4],[-17,20,3]]){
+      tree(x,z,dry?h*.32:h,dry?3:0);
+    }
+    if(scrub){
+      const cover=this._t(new THREE.Texture(scrub));cover.colorSpace=THREE.SRGBColorSpace;cover.needsUpdate=true;
+      const verts=[],coords=[],colors=[],faces=[];
+      const road=this.road.getSpacedPoints(30);
+      const patch=(x,z,width,rock)=>{
+        const row=(dry?0:2)+(rock?0:1);
+        const [left,top,right,bottom]=rects[row],h=width*(bottom-top)/(right-left);
+        const angle=Math.atan2(x-8,z+12)+.7*(r()-.5),cs=Math.cos(angle),sn=Math.sin(angle);
+        const bright=(.73+r()*.33)*(this.dark?.26:1);
+        const tint=new THREE.Color(this.dark?"#bbd5ff":gold?"#ffcc96":pink?"#ffb8a3":"#fff8ed");
+        const flip=r()<.5;
+        for(let i=0;i<=4;i++){
+          const u=i/4,dx=(u-.5)*width;
+          const X=x+cs*dx,Z=z-sn*dx,y=this.ground(X,Z)-h*(.068+.11*Math.abs(2*u-1)+.033*Math.sin(11*x+4*i));
+          for(const j of [0,1]){
+            const k=verts.length/3;
+            verts.push(X,y+j*h,Z);
+            coords.push((left+(flip?1-u:u)*(right-left))/500,1-(j?top:bottom)/500);
+            const f=bright*(j?1:.49);
+            colors.push(tint.r*f,tint.g*f,tint.b*f);
+            if(i&&j)faces.push(k-3,k-2,k,k-3,k,k-1);
+          }
+        }
+        if(width>1.5)foot(x,z,width*.69,width*.38,.86);
+      };
+      for(let i=0;i<62;i++){
+        const a=.19+.89*r(),d=40+r()*28;
+        const x=-Math.sin(a)*d,z=Math.cos(a)*d;
+        if(Math.hypot(x-SHOP[0],z-SHOP[1])>9)patch(x,z,5+r()*10,i%3!==0);
+      }
+      for(const [cx,cz,w] of [[-18,28,6],[-19,24,5],[-17,18,6],[-14,16,3.7],[-12,13,4],[-10,8,3],[-10,5,3.5],[-8.5,2,1.6],[-4,19,4],[1,12,4],[5,10,3.5],[7,5,3.6],[7,-1,2]]){
+        patch(cx,cz,w,true);
+        for(let i=0;i<13;i++){
+          const x=cx+(r()-.5)*w*1.45,z=cz-(.18+.45*r())*w;
+          if(road.some(q=>Math.hypot(x-q.x,z-q.z)<2.7))continue;
+          patch(x,z,w*(.14+.44*r()),i%6===0);
+        }
+      }
+      // Broken clumps follow the verge instead of a continuous hedge.
+      for(let i=0;i<32;i++){
+        const u=.08+r()*.49,q=this.road.getPointAt(u),t=this.road.getTangentAt(u);
+        const offset=(r()<.5?-1:1)*(2.5+2.8*r());
+        const x=q.x+t.z*offset,z=q.z-t.x*offset;
+        if(Math.hypot(x-SHOP[0],z-SHOP[1])<6.8)continue;
+        for(let j=0;j<3;j++)patch(x+r()-.5,z+r()-.5,.52+r()*1.48,false);
+      }
+      const geo=new THREE.BufferGeometry();
+      for(const [key,data,n] of [["position",verts,3],["color",colors,3],["uv",coords,2]])geo.setAttribute(key,new THREE.Float32BufferAttribute(data,n));
+      geo.setIndex(faces);
+      G.add(new THREE.Mesh(geo,cutout(cover)));
+    }
+    const shadeGeo=new THREE.BufferGeometry();
+    shadeGeo.setAttribute("position",new THREE.Float32BufferAttribute(shadows,3));
+    shadeGeo.setAttribute("color",new THREE.Float32BufferAttribute(color,4));
+    G.add(new THREE.Mesh(shadeGeo,mat(new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false}))));
+    const g=new THREE.BufferGeometry();
+    for(const [key,data,n] of [["position",p,3],["color",rgb,3],["uv",uv,2]])g.setAttribute(key,new THREE.Float32BufferAttribute(data,n));
+    g.setIndex(indices);
+    G.add(new THREE.Mesh(g,cutout(tex)));
+    this.place.land?.traverse(o=>{
+      if(!o.isInstancedMesh)return;
+      const geo=o.geometry;if(!geo.boundingBox)geo.computeBoundingBox();
+      if(geo.boundingBox.max.y>2.4&&geo.boundingBox.min.y>-.8){
+        this.oldTrees.push([o,o.visible]);o.visible=false;
+      }
+    });
   }
   _contacts(G,mat,rig,T,turn,dry){
     const r=seeded(481), dirt=new Bits(), batch=new Bits();
     const shadow=(x,z,w,d,alpha,angle=0,height=null,color="#100e0d",grain=0)=>{
       const p=batch.p,c=batch.c,co=new THREE.Color(color),cs=Math.cos(angle),sn=Math.sin(angle);
-      const steps=d<.22?8:20;
+      const steps=d<.22?6:14;
       const vertex=(i,j)=>{
         const a=i*2*PI/steps, f=j/4, k=f*(1+grain*Math.sin(a*7+j));
         const u=w*k*Math.cos(a),v=d*k*Math.sin(a),X=x+cs*u+sn*v,Z=z-sn*u+cs*v;
@@ -481,10 +681,10 @@ export class CampView extends TripView {
     shadow(0,0,rig.max.x*1.37,wheelbase*1.83,.77);
     for(const s of [-1,1]){
       for(const e of [-1,1])shadow(tireX*s,wheelbase*e,.39,.61,.94);
-      for(let i=0;i<39;i++){
-        const X=tireX*s+.00055*i*i,Z=wheelbase+.14*i;
-        shadow(X,Z,.265,.209,.43*(1-i/39),.007*i);
-        for(const e of [-1,1])shadow(X+.077*e,Z,.125,.046,.58*(1-i/39),e*.38);
+      for(let i=0;i<32;i++){
+        const X=tireX*s+.00055*i*i,Z=wheelbase+.17*i;
+        shadow(X,Z,.265,.209,.43*(1-i/32),.007*i);
+        for(const e of [-1,1])shadow(X+.077*e,Z,.125,.046,.58*(1-i/32),e*.38);
       }
     }
     const finish=(group)=>{
@@ -600,18 +800,18 @@ export class CampView extends TripView {
     across.addScaledVector(axis,-axis.dot(across)).normalize();
     const normal=V().crossVectors(axis,across);
     const band=(a,b)=>axis.clone().multiplyScalar(Math.cos(a)).addScaledVector(across,Math.sin(a)).addScaledVector(normal,b).normalize();
-    const count=this.lite?1050:3600;
+    const count=this.lite?3600:22000;
     for(let i=0;i<count;i++){
       const a=r()*PI*2,y=.022+r()*.978,h=Math.sqrt(1-y*y);
       const d=i%3?V(Math.sin(a)*h,y,Math.cos(a)*h):band(a,(r()+r()+r()-1.5)*.16);
-      if(d.y<.025)continue;
+      if(d.y<.083)continue;
       const k=Math.pow(r(),6),tint=["#ffdfb5","#adcfff","#eef5ff","#fffaf1"][i%4];
-      point(d,new THREE.Color(tint).multiplyScalar((.09+.91*k)*clamp(d.y*12,0,1)),1.05+2.65*k);
+      point(d,new THREE.Color(tint).multiplyScalar((.09+.91*k)*clamp(d.y*12,0,1)),1.35+2.55*k);
     }
     for(let i=0;i<(this.lite?250:980);i++){
       const a=(r()-.5)*3.4,b=(r()+r()-1)*.095+.012*Math.sin(a*21);
       const d=band(a,b);
-      if(d.y<.03||Math.abs(b-.012*Math.cos(15*a))<.009)continue;
+      if(d.y<.115||Math.abs(b-.012*Math.cos(15*a))<.009)continue;
       point(d,new THREE.Color(i%4?"#859ad4":"#dcaf9e").multiplyScalar(.022+.024*r()),-18-r()*50);
     }
     const g=new THREE.BufferGeometry();
@@ -624,7 +824,7 @@ export class CampView extends TripView {
         void main(){
           c=tint;cloud=step(diameter,0.);
           gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);
-          gl_Position.z=gl_Position.w;
+          gl_Position.z=.9971*gl_Position.w;
           gl_PointSize=abs(diameter);
         }`,
       fragmentShader:`varying vec3 c;varying float cloud;
@@ -641,18 +841,19 @@ export class CampView extends TripView {
         void main(){
           v=position.xy*2.;
           vec3 p=mat3(viewMatrix)*dir;
-          p.xy+=v*.091;
+          p.xy+=v*.073;
           gl_Position=projectionMatrix*vec4(p,1.);
-          gl_Position.z=gl_Position.w;
+          gl_Position.z=.9971*gl_Position.w;
         }`,
       fragmentShader:`varying vec2 v;
         float sea(vec2 p,float r){return 1.-smoothstep(.45*r,r,length(p));}
         void main(){
           float d=length(v),disc=1.-smoothstep(.174,.187,d);
           vec2 p=v/.18;
-          float maria=sea(p+vec2(.34,-.32),.46)+sea(p-vec2(.35,.19),.35)+sea(p+vec2(.14,.24),.28);
+          p+=.052*sin(33.*p.yx+sin(p*19.))+.076*sin(p.yx*11.);
+          float maria=sea(p+vec2(.45,-.18),.57)+sea(p-vec2(.15,.37),.39)+sea(p+vec2(.29,.34),.28)+sea(p-vec2(.54,.22),.25);
           float limb=sqrt(max(0.,1.-dot(p,p)));
-          vec3 rock=vec3(.94,.96,1.)*(.79+.2*limb-.17*maria+.09*p.x);
+          vec3 rock=vec3(.94,.96,1.)*(.87+.16*limb-.14*maria+.09*p.x);
           float halo=.37*exp(-4.9*d)*(1.-smoothstep(.65,1.,d));
           gl_FragColor=vec4(mix(vec3(.55,.72,1.),rock,disc),max(disc,halo));
         }`
@@ -709,7 +910,7 @@ export class CampView extends TripView {
     const e = 1 - (1 - k) * (1 - k), from = 0.3, to = this._parkAt || (this._parkAt = (() => { let b = 0, d = 1e9; for (let i = 0; i <= 200; i++) { const p = this.road.getPointAt(i / 200), q = Math.hypot(p.x - PARK[0], p.z - PARK[1]); if (q < d) { d = q; b = i / 200; } } return b; })()), u = from + (to - from) * e, p = this.road.getPointAt(u), t = this.road.getTangentAt(u);
     this.pal.position.set(p.x, this.ground(p.x, p.z) + 0.03, p.z); this.pal.rotation.set(0.012 * Math.sin(k * PI), Math.atan2(-t.x, -t.z) - 0.35 * smooth(clamp((k - 0.55) / 0.45, 0, 1)), 0); const far = this.road.getLength() * (to - from) * e; for (const [w, s] of this.palWheels) w.rotation.x = s * far / this.palR; this.marks.friends.set(p.x, this.pal.position.y + 2.2, p.z);
   }
-  _strike() { const G = this.camp; if (!G) return; this.palContact = this.camp = this.pal = null; this.flame = this.blaze = null; G.removeFromParent(); G.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isLight && o.dispose) o.dispose(); if (o.material && !this.own.includes(o.material)) o.material.dispose(); }); for (const m of this.own) m.dispose(); this.own = []; }
+  _strike() { const G = this.camp; if (!G) return; for(const [o,v] of this.oldTrees||[])o.visible=v; this.oldTrees=[];this.palContact = this.camp = this.pal = null; this.flame = this.blaze = null; G.removeFromParent(); G.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isLight && o.dispose) o.dispose(); if (o.material && !this.own.includes(o.material)) o.material.dispose(); }); for (const m of this.own) m.dispose(); this.own = []; }
 
   // ---- the camera
   drag(dx, dy) { if (this.at !== "camp") return super.drag(dx, dy); this.turn = clamp(this.turn + dx * 0.006, -0.55, 0.45); this.tilt = clamp(this.tilt + dy * 0.003, -0.1, 0.25); this.idle = 0; this.dirty = true; }
