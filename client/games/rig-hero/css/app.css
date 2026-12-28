@@ -185,7 +185,7 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .sheet-box { width: min(520px, 100%); max-height: 100%; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
 .sheet-box h2 { font-size: 38px; }
 .sheet-box .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-.sheet-box .lab { width: 92px; color: var(--dim); font-size: 14px; }
+.sheet-box .lab { width: 104px; color: var(--dim); font-size: 14px; }
 .result { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; font-variant-numeric: tabular-nums; }
 .result dt { color: var(--dim); } .result dd { margin: 0; text-align: right; font-weight: 600; }
 .result .total { font: 700 26px var(--display); color: var(--amber); border-top: 1px solid var(--line); padding-top: 6px; }
@@ -195,12 +195,15 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 /* ---- driving screen */
 .trailbox { padding: 4px 8px 5px; min-width: 0; flex: 1; max-width: 290px; }
 .t-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.t-skip { flex: none; font: 700 11px/1 var(--display); letter-spacing: .04em; text-transform: uppercase; color: var(--ink); background: var(--amber); border: 0; border-radius: 6px; padding: 6px 8px; min-height: 26px; cursor: pointer; }
+.t-skip { flex: none; font: 700 11px/1 var(--display); letter-spacing: .04em; text-transform: uppercase; color: var(--ink); background: var(--amber); border: 0; border-radius: 6px; padding: 6px 8px; min-height: 32px; cursor: pointer; position: relative; }
+/* a thumb's worth of key round the small label: up to the screen's edge and down to the progress bar, which would take a low tap as its last obstacle */
+.t-skip::after { content: ""; position: absolute; inset: -12px -3px -7px; } .t-row > .t-skip:last-child::after { right: -9px; }
 .t-skip:disabled { opacity: .35; }
 .t-again { background: transparent; color: var(--amber); box-shadow: inset 0 0 0 1.5px var(--amber); }
 .t-name { font: 700 19px/1.1 var(--display); text-transform: uppercase; letter-spacing: .04em; overflow-wrap: anywhere; }
 .t-stage { flex: 1; min-width: 0; font-size: 11.5px; color: var(--amber); margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.t-bar { position: relative; height: 5px; border-radius: 99px; background: rgba(241, 232, 214, .12); margin: 5px 4px 2px; }
+.t-bar { position: relative; height: 5px; border-radius: 99px; background: rgba(241, 232, 214, .12); margin: 8px 4px 2px; }
+@media (orientation: landscape) and (max-height: 360px) { .t-skip { min-height: 26px; } .t-skip::after { bottom: -4px; } .t-bar { margin-top: 5px; } }      /* no height to spare: the touch area alone is bigger */
 .t-bar .ob { position: absolute; top: 50%; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; transform: rotate(45deg); background: var(--ink); border: 1.5px solid var(--bone); border-radius: 2px; z-index: 3; }
 .t-bar .ob.on { border-color: var(--amber); background: var(--amber); }
 .t-bar .ob.done { border-color: #7fd08a; background: #2f8f45; }
@@ -321,6 +324,9 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .pedal { appearance: none; width: 78px; height: 96px; border-radius: 12px; border: 1px solid var(--line); background: rgba(24, 20, 15, .66); color: var(--bone); font: 700 15px var(--display); letter-spacing: .08em; text-transform: uppercase; touch-action: none; }
 .pedal.gas { height: 118px; background: rgba(224, 163, 58, .28); border-color: var(--amber); }
 .pedal { position: relative; overflow: hidden; }
+/* over snow the see-through keys need more behind them for their words to be read */
+.snowy .pedal { background: rgba(24, 20, 15, .78); } .snowy .pedal.gas { background: rgba(92, 62, 14, .8); }
+.snowy .hud-top > .pause, .snowy .hud-top > .fullk { background: rgba(24, 20, 15, .66); } .touch.snowy .steer { background: rgba(24, 20, 15, .72); }
 .pedal span { position: relative; }
 .pedal-fill { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: var(--amber); opacity: .85; pointer-events: none; }
 .pedal.brake .pedal-fill { background: var(--bone); }
@@ -501,6 +507,10 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
    the ring where it is looking and the cross where a round fired now would land */
 .nosb.fireb { background: radial-gradient(circle at 50% 38%, #7a2a12 0, #2a0f08 66%), #2a0f08; color: #fff1e2; box-shadow: 0 2px 6px rgba(0, 0, 0, .6), 0 0 12px rgba(255, 110, 40, .7); } .nosb.fireb i { color: #ffc9a3; } .nosb.fireb::before { background: conic-gradient(#ff8b3d var(--fill), rgba(255, 255, 255, .14) 0); }
 .nosb.fireb.wait { box-shadow: 0 2px 6px rgba(0, 0, 0, .6); color: #d9c1b2; } .nosb.fireb.wait::before { background: conic-gradient(#b0582a var(--fill), rgba(255, 255, 255, .12) 0); }
+.fires { display: flex; align-items: flex-end; justify-content: flex-end; gap: 6px; flex: none; pointer-events: none !important; } .fires[hidden] { display: none; } .fires > * { pointer-events: auto; }
+.nosb.fireb b { font-size: 14px; letter-spacing: .01em; } .nosb.fireb.lesser { width: 48px; height: 48px; } .nosb.fireb.lesser b { font-size: 12.5px; } .nosb.fireb.down { background: radial-gradient(circle at 50% 40%, #ffe2b0 0, #ff8b3d 70%); color: #2a0f08; } .nosb.fireb.down i { color: #2a0f08; }
+.nosb.fireb kbd { position: absolute; top: -5px; left: -3px; padding: 2px 5px; border-radius: 4px; background: #14110d; color: var(--bone); font: 700 11px/1 var(--body); } .touch .nosb.fireb kbd:not(.pad-tag), body.pad .nosb.fireb kbd:not(.pad-tag) { display: none; } body.keys:not(.pad) .touch .nosb.fireb kbd { display: block; }
+.gun-want.off::before { border-style: dashed; opacity: .6; }
 .gun-want, .gun-lay { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none !important; z-index: 1; } .gun-want[hidden], .gun-lay[hidden] { display: none; }
 .gun-want::before { content: ""; position: absolute; left: -17px; top: -17px; width: 34px; height: 34px; box-sizing: border-box; border: 2px solid rgba(255, 255, 255, .85); border-radius: 50%; box-shadow: 0 0 3px rgba(0, 0, 0, .8), inset 0 0 3px rgba(0, 0, 0, .8); } .gun-want.on::before { border-color: #ff6a3a; }
 .gun-lay::before, .gun-lay::after { content: ""; position: absolute; background: #ffb25e; box-shadow: 0 0 3px #000; } .gun-lay::before { left: -9px; top: -1px; width: 18px; height: 2px; } .gun-lay::after { left: -1px; top: -9px; width: 2px; height: 18px; } .gun-lay.wait::before, .gun-lay.wait::after { background: #c9c2b8; }
@@ -632,7 +642,7 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
   .touch .shifter { justify-self: start; } .touch .nosb { margin-left: 8px; } .touch.dash-off .actions { margin-left: 8px; }
   .touch .hud-l, .touch .hud-r, .touch .hud-feet { display: contents; }
   .touch .shifter, .touch .nosb, .touch .gadgets, .touch .actions, .touch .dash, .touch .dash-show, .touch .steer, .touch .pedals { margin-top: 6px; align-self: end; }
-  .touch .nosb { grid-area: nos; justify-self: end; } .touch .gadgets { grid-area: gad; } .touch .actions { grid-area: acts; } .touch .pedals { grid-area: pedals; }
+  .touch .nosb { grid-area: nos; justify-self: end; } .touch .fires { grid-row: nos; grid-column: 1 / -1; justify-self: end; align-self: end; } .touch .fires .nosb { margin: 6px 0 0; } .touch .gadgets { grid-area: gad; } .touch .actions { grid-area: acts; } .touch .pedals { grid-area: pedals; }
   .touch .steer { justify-self: start; } .touch .dash-show { justify-self: start; }
   .touch .gadgets { max-width: none; } .touch .gadgets .key { flex: 1 1 auto; }
   /* more gear keys than a row holds (a convoy, a winch, Change rig): they take another row. No key is ever out of sight
@@ -753,6 +763,21 @@ body.pad #menu :focus, body.pad #sheet :focus { outline: 3px solid var(--amber);
 .racelamps i.on { background: #ff3a2a; box-shadow: 0 0 16px #ff3a2a; }
 .racelamps.go i.on { background: #2cff5a; box-shadow: 0 0 16px #2cff5a; }
 .racelamps b { font: 700 18px/1 var(--display); letter-spacing: .06em; min-width: 3.2ch; text-align: center; color: var(--bone); }
+.rallycount { padding: 6px 16px; } .rallycount b { font-size: 26px; min-width: 2.2ch; color: #ff8b76; } .rallycount.go b { color: #2cff5a; }
+/* a rally stage's pace notes (js/rally.js): the next bend large, the two after it small */
+.pacenotes { display: flex; align-items: stretch; gap: 4px; pointer-events: none; min-width: 0; }
+.pacenotes[hidden] { display: none; }
+.pn { display: grid; grid-template-columns: auto auto; align-items: center; justify-content: center; column-gap: 5px; padding: 3px 8px; border-radius: 8px; background: rgba(16, 14, 11, .8); border: 1px solid var(--line); color: var(--bone); min-width: 58px; }
+.pn svg { width: 22px; height: 22px; } .pn path { fill: none; stroke: var(--bone); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.pn b { font: 700 19px/1 var(--display); } .pn span { grid-column: 1 / -1; text-align: center; font: 600 11px/1.15 var(--display); letter-spacing: .02em; color: #d9cfbb; min-height: 1.15em; white-space: nowrap; }
+.pn.now { min-width: 104px; border-color: rgba(224, 163, 58, .7); } .pn.now svg { width: 32px; height: 32px; } .pn.now path { stroke: var(--amber); } .pn.now b { font-size: 28px; } .pn.now span { font-size: 12px; }
+@media (orientation: portrait) and (max-width: 699px) { .pacenotes .pn:nth-child(3) { display: none; } .pn.now { min-width: 96px; } }      /* the gauges have the rest of that line */
+@media (orientation: landscape) and (max-height: 360px) { .pn, .pn.now { grid-template-columns: auto auto auto; padding: 0 7px; min-width: 0; } .pn span { grid-column: auto; min-height: 0; } .pn svg, .pn.now svg { width: 18px; height: 18px; } .pn b, .pn.now b { font-size: 18px; } .rallycount:not([hidden]) ~ .pacenotes { display: none; } .rallycount { padding: 0 14px; } .rallycount b { font-size: 20px; } }      /* one line high, and the count in its place */
+.pn.slow b { color: #ff8b76; } .pn.slow.now path { stroke: #ff8b76; }
+.t-bar b.rv-split { position: absolute; top: 50%; width: 2px; height: 12px; margin: -6px 0 0 -1px; background: var(--bone); border-radius: 1px; }
+.rally-cars { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin: 12px 0; }
+.rally-car { display: grid; gap: 2px; padding: 8px; border-radius: 10px; border: 1px solid var(--amber); background: rgba(224, 163, 58, .12); color: var(--bone); text-align: left; cursor: pointer; font: inherit; }
+.rally-car img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; } .rally-car b { font: 700 16px/1.15 var(--display); } .rally-car span { font-size: 13px; color: #d9cfbb; }
 /* a race has been called: who is set, and the keys to answer (js/together.js). Among the messages while driving, on top of a menu that is open */
 .readycard { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; pointer-events: auto; text-align: left; max-width: 100%; }
 .readycard > b { font: 700 16px/1.15 var(--display); letter-spacing: .03em; color: var(--bone); }
@@ -799,7 +824,7 @@ body.pad #menu :focus, body.pad #sheet :focus { outline: 3px solid var(--amber);
 #hud:is([data-tight="2"], [data-tight="3"]) .steer { --k: 54px; height: 70px; } #hud:is([data-tight="2"], [data-tight="3"]) .steer i { width: 54px; height: 54px; margin: -27px; }
 #hud:is([data-tight="2"], [data-tight="3"]) .shifter { padding: 4px 6px; } #hud:is([data-tight="2"], [data-tight="3"]) .shifter.gate .sh-plate { --mid: 14px; grid-template-rows: 28px 14px 28px; } #hud:is([data-tight="2"], [data-tight="3"]) .shifter.lever { grid-template-rows: 28px 22px 28px; }
 #hud:is([data-tight="2"], [data-tight="3"]) .nosb { width: 50px; height: 50px; }
-#hud:is([data-tight="2"], [data-tight="3"]) :is(.shifter, .nosb, .gadgets, .actions, .dash, .dash-show, .steer, .pedals) { margin-top: 3px; } #hud:is([data-tight="2"], [data-tight="3"]) :is(.hud-l, .hud-r) { gap: 3px; }
+#hud:is([data-tight="2"], [data-tight="3"]) :is(.shifter, .nosb, .gadgets, .actions, .dash, .dash-show, .steer, .pedals) { margin-top: 3px; } #hud:is([data-tight="2"], [data-tight="3"]) .nosb.fireb.lesser { width: 44px; height: 44px; } #hud:is([data-tight="2"], [data-tight="3"]) :is(.hud-l, .hud-r) { gap: 3px; }
 #hud[data-tight="3"] .actions, #hud[data-tight="3"] .gadgets { max-width: none; } #hud[data-tight="3"] .actions .key, #hud[data-tight="3"] .gadgets .key { min-height: 28px; padding: 2px 5px; }
 @media (min-width: 700px) and (min-height: 521px) { #hud:is([data-tight="2"], [data-tight="3"]) .dash { grid-template-rows: 66px 50px; } #hud:is([data-tight="2"], [data-tight="3"]) .pedal { height: 100px; } #hud:is([data-tight="2"], [data-tight="3"]) .pedal.gas { height: 120px; } #hud[data-tight] .actions .key, #hud[data-tight] .gadgets .key { min-height: 34px; padding: 5px 8px; font-size: 13px; } }
 /* a phone on its side is already at the low sizes: its second step takes a little more off the rig controls and the pad, and

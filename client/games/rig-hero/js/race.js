@@ -104,7 +104,7 @@ export class Race {
     if (g.convoy && g.convoy.strap) g.convoy.unstrap(true); g.veh.winch = null;
     g.clock = 0; g.penalty = 0; g.resets = 0; g.skipped = false; g.obNext = 0; g.obState = []; g.obTold = -1; g.obHelp = false; g.checkS = 0; g.splits = null; g.secNext = 0;
     this.state = "grid"; if (g.veh.man) { g.veh.man = null; if (g.gadgets) g.gadgets.set("fly", false); } g._spawn(0); this.begin(late); g._camera(1, true); g.hud.sync(); this._marks();
-    g.hud.flash(who ? who + " called a race" : "Race", "To the " + this._goal(this.fin) + ". Go on the green.");
+    g.hud[who ? "call" : "flash"](who ? who + " called a race" : "Race", "To the " + this._goal(this.fin) + ". Go on the green.");
     return true;
   }
   press() {
@@ -126,7 +126,7 @@ export class Race {
       const ago = r.near ? 0 : performance.now() / 1000 + (r.lead || 0) + e.n[1] / 1000 + g.net.lag - e.n[2] / 1000;
       this.launch(e.n[0], r.name, ids, Math.max(0, Math.min(3, ago))); return true;
     }
-    if (e.kind === "racedone" && e.n) { if (this.done) this.done.set(r.id, { time: e.n[0] / 1000, skipped: !!e.n[1] }); if (this.state !== "idle") this.g.hud.say(r.name + " is over the line in " + fmtTime(e.n[0] / 1000) + (e.n[1] ? " (skipped ahead)." : "."), 4); return true; }
+    if (e.kind === "racedone" && e.n) { if (this.done) this.done.set(r.id, { time: e.n[0] / 1000, skipped: !!e.n[1] }); if (this.state !== "idle") this.g.hud.news(r.name + " is over the line in " + fmtTime(e.n[0] / 1000) + (e.n[1] ? " (skipped ahead)." : "."), 4); return true; }
     return false;
   }
   // Held on the brakes until the green.
@@ -139,7 +139,7 @@ export class Race {
   // Each physics step, after the player's rig has moved.
   step(dt) {
     if (!this.setup || !this.cars.length || !this._mine()) return null;
-    if (this.pair) { if (!this.lead) return this.mate._cars(dt); const note = this._cars(dt), m = this.mate; if (note && m) m.g.hud.say(note, 3); return note; }
+    if (this.pair) { if (!this.lead) return this.mate._cars(dt); const note = this._cars(dt), m = this.mate; if (note && m) m.g.hud.news(note, 3); return note; }
     return this._cars(dt);
   }
   _cars(dt) {
@@ -159,7 +159,7 @@ export class Race {
     if (!this.g.hud || this.state === "idle") return;
     const g = this.g, k = this.field.filter(q => q.done).length;
     if (this.me.done) return;
-    if (k === 1) g.hud.flash(r.name + " wins", fmtTime(r.time) + " · keep going for " + place(2)); else g.hud.say(r.name + " finished " + place(k) + " in " + fmtTime(r.time) + ".", 4);
+    if (k === 1) g.hud.flash(r.name + " wins", fmtTime(r.time) + " · keep going for " + place(2)); else g.hud.news(r.name + " finished " + place(k) + " in " + fmtTime(r.time) + ".", 4);
   }
   // Once a frame of the game's clock.
   update(dt) {
@@ -168,7 +168,7 @@ export class Race {
     if (this.state === "lights") {
       if (!this._clock(dt)) return; const k = this.t >= 0 ? 3 : this.t > -LIGHTS ? Math.min(2, Math.floor((this.t + LIGHTS) / (LIGHTS / 3))) : -1;
       if (k !== this.count) { this.count = k; this._lamps(k); if (k >= 0) k === 3 ? g.sound.clunk() : g.sound.click(); }
-      if (this.t >= 0) { this.state = "run"; g.started = true; g.clock = this.t; g.hud.flash("Go!", this.setup ? LEVELS[this.setup.level].name + " · " + (this.pair ? this.pair.other + " and " : "") + this.cars.length + (this.cars.length > 1 ? " rivals" : " rival") : "First to the finish"); }
+      if (this.t >= 0) { this.state = "run"; g.started = true; g.clock = this.t; g.hud.call("Go!", this.setup ? LEVELS[this.setup.level].name + " · " + (this.pair ? this.pair.other + " and " : "") + this.cars.length + (this.cars.length > 1 ? " rivals" : " rival") : "First to the finish"); }
       return;
     }
     this._clock(dt); if (this.pair && this.state === "run") g.clock = this.t;      // (two drivers, one race: a pause is not time off)
@@ -224,7 +224,7 @@ export class Race {
     const box = this.lamps = el("div", "racelamps"); box.hidden = true; box.setAttribute("role", "status"); box.setAttribute("aria-live", "assertive");
     this.dots = [0, 1, 2].map(() => { const d = el("i"); box.append(d); return d; }); this.lampText = el("b", null, ""); box.append(this.lampText);
     hud.msg.prepend(box);
-    if (this.setup) { if (hud.act.swap) hud.act.swap.hidden = true; hud.root.classList.add("is-race"); }      // a new rig would be a new race
+    if (this.setup) hud.root.classList.add("is-race");
     else {
       const b = this.key = el("button", "key"); b.type = "button"; b.append(el("span", null, "Race")); b.title = g.net.local ? "Ask the other driver for a race. When you are both set, you line up at the trailhead and the lights start" : "Ask everyone for a race. When all are set, you line up at the trailhead and the lights start"; b.onclick = () => this.press();
       hud.acts.insertBefore(b, hud.actsFold); hud.act.race = b;

@@ -84,7 +84,7 @@ export const ACTIONS = [
   ["gas", "Gas", 7], ["brake", "Brake and reverse", 6], ["handbrake", "Handbrake", 0],
   ["up", "Tire pressure (gear up in manual)", 5], ["down", "4 Low on and off (gear down in manual)", 4],
   ["front", "Front locker", 12], ["rear", "Rear locker", 13], ["sway", "Sway bar", 14], ["terrain", "Terrain mode", 15],
-  ["special", "Nitrous, jet, thrusters or cannon", 1], ["winch", "Winch", 2], ["camera", "Camera", 3],
+  ["special", "Main weapon, nitrous, jet or thrusters", 1], ["winch", "Winch", 2], ["camera", "Camera", 3],
   ["turn", "Turn assist", 10], ["lookback", "Look behind", 11], ["rig", "Rig and gear controls", 8], ["pause", "Pause", 9],
 ];
 export const DEFAULT_MAP = Object.fromEntries(ACTIONS.map(a => [a[0], a[2]]));

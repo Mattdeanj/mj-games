@@ -120,6 +120,9 @@ export class Derby extends Arena {
     const t = this.heat.t, left = (c.ready[id] || 0) - t; if (left > 0) { say("Reloading: " + Math.ceil(left) + " s."); return false; } c.ready[id] = t + (id === "shell" ? WEAPONS.shell.wait : WAIT_OF[id]); return tell();
   }
   get reload() { return WEAPONS.shell.wait; }
+  // how long until one of your weapons can be used again, and how long that is from the start
+  left(id) { return this.state === "run" && this.me ? Math.max(0, (this.me.ready[id] || 0) - this.heat.t) : 0; }
+  wait(id) { return WAIT_OF[id] || 1; }
   targets(veh) { return this.cars.filter(c => c.veh !== veh && !c.gone).map(c => c.veh); }
   // A round leaves a muzzle at `a` going along `d`. True if it met a rig (js/gadgets.js then draws no dust).
   round(kind, by, a, d) {
@@ -145,15 +148,16 @@ export class Derby extends Arena {
       const k = Math.min(1, h.vn / 13), v = you.veh, far = Math.hypot(h.x - v.p[0], h.z - v.p[2]); this.crunch(k, mine ? 0 : far); this.hot = Math.min(1, this.hot + k * 0.35);
       if (g.parts) { const n = Math.round(3 + k * 9); for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, s = 1 + Math.random() * 3 * k; g.parts.emit(h.x, this.y0 + 0.3 + Math.random() * 0.8, h.z, Math.cos(a) * s, 0.8 + Math.random() * 1.6, Math.sin(a) * s, 0.42, 0.33, 0.25, 0.4, 0.5 + Math.random() * 0.6, 0.8 + Math.random(), 0.4, 1.6); } }
       if (mine) { if (g.input.pads) g.input.pads.pulse(Math.min(1, 0.2 + k), 110 + k * 160); g.feel.tap(0.25 + k * 0.75, true); } if (this.crowd && h.vn > 6) this.crowd.cheer(0.1 + k * 0.5);
-      const got = h.a === you ? h.db : h.da; if (what === "hit" && mine && got > 9) this._call(got > 26 ? "Massive hit" : got > 16 ? "Big hit" : "Solid hit", got > 16);
+      const got = h.a === you ? h.db : h.da; if (what === "hit" && mine && got > 9) this._call(got > 26 ? "Massive hit" : got > 16 ? "Big hit" : "Solid hit", got > 16, true);
     } else if (what === "up") { if (h.a === you) g.hud.say("Back on your wheels. The roof took a beating.", 3); }
     else if (what === "idle") { if (h.a === you) g.hud.say("Counted out: no hits for " + (IDLE + WARN) + " seconds.", 5); }
     else if (what === "out") {
-      const c = h.a, by = c.dmg.last; this.crunch(0.9, 12); if (this.crowd) this.crowd.cheer(0.8); if (c === you) { this.outAt = this.heat.t; this._call("You're out", true); g.hud.say(c.dmg.dead + ".", 4); } else if (by === you.dmg) this._call(c.name + " wrecked", true); else this._call(c.name + (c.dmg.dead === LEFT ? " left" : " is out"));
+      const c = h.a, by = c.dmg.last; this.crunch(0.9, 12); if (this.crowd) this.crowd.cheer(0.8); if (c === you) { this.outAt = this.heat.t; this._call("You're out", true); g.hud.say(c.dmg.dead + ".", 4); } else if (by === you.dmg) this._call(c.name + " wrecked", true, true); else this._call(c.name + (c.dmg.dead === LEFT ? " left" : " is out"), false, true);
     } else if (what === "won") { this.wonAt = this.heat.t; this.overT = 0; if (h.a === you) { this._call("Last rig running", true); this._fire(); } else if (you.dmg.dead && this.outAt < this.heat.t - 1) this._call(h.a.name + " wins", true); if (this.crowd) this.crowd.cheer(1); }
   }
   _fire() { const a = this.a; this.a = a + 12; this._pyro(); this.a = a; }
-  _call(text, big) { const c = this.call; if (!c) return; c.innerHTML = ""; c.append(el("b", null, text)); c.classList.remove("show"); void c.offsetWidth; c.classList.add("show"); c.classList.toggle("big", !!big); }
+  // news: said about others or how hard a hit was, which Announcements in Settings turns off; the lights, a win and your own end always show
+  _call(text, big, news) { const c = this.call; if (!c || news && this.g.settings.news === false) return; c.innerHTML = ""; c.append(el("b", null, text)); c.classList.remove("show"); void c.offsetWidth; c.classList.add("show"); c.classList.toggle("big", !!big); }
   // Sheet metal folding: a thud and a handful of short bright scrapes, no two alike.
   crunch(k, far = 0) {
     const s = this.g.sound, c = s.ctx; if (!c || !s.master || !s.buf || c.state !== "running" || s.on === false) return; const now = c.currentTime; if (now - (this._cr || 0) < 0.05) return; this._cr = now; const vol = (0.12 + k * 0.6) / (1 + far * 0.09); if (vol < 0.03) return;
@@ -168,7 +172,7 @@ export class Derby extends Arena {
     const read = el("div", "d-read"), top = el("div", "d-top"); this.leftEl = el("b", "d-left"); this.timeEl = el("span", "d-time"); this.healthEl = el("i", "d-health"); this.healthEl.append(el("u")); this.faultEl = el("span", "d-fault"); this.faultEl.setAttribute("role", "status"); top.append(this.leftEl, this.timeEl); read.append(top, this.healthEl, this.faultEl); bar.append(read);
     this.svg = {}; for (const e of bar.querySelectorAll("[data-s],[data-w],[data-e]")) this.svg[e.dataset.s || (e.dataset.w != null ? "w" + e.dataset.w : "engine")] = e;
     this.call = el("div", "arenacall"); this.call.setAttribute("aria-live", "polite"); (g.hud.msg || root).append(this.call); this.call.addEventListener("animationend", () => this.call.classList.remove("show")); if (g.hud.top) g.hud.top.prepend(bar); else root.append(bar);
-    this.multEl = this.scoreEl = this.go = el("span"); root.classList.add("is-arena", "is-derby"); if (g.markers) g.markers.hide(); const rs = g.hud.act && g.hud.act.reset; if (rs) { rs.firstChild.textContent = "Flip upright"; rs.title = "Set the rig back on its wheels when it is over. The roof pays for it."; } if (g.hud.act && g.hud.act.swap) g.hud.act.swap.hidden = true; if (g.hud.time) g.hud.time.hidden = true;      // the rig you came in is the rig you have
+    this.multEl = this.scoreEl = this.go = el("span"); root.classList.add("is-arena", "is-derby"); if (g.markers) g.markers.hide(); const rs = g.hud.act && g.hud.act.reset; if (rs) { rs.firstChild.textContent = "Flip upright"; rs.title = "Set the rig back on its wheels when it is over. The roof pays for it."; } if (g.hud.time) g.hud.time.hidden = true;
     this._hud(true);
   }
   _keys() {}

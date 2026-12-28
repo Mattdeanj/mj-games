@@ -74,7 +74,14 @@ for (const rig of RIGS) {
       });
       assert.ok(total > 80000 && total < 200000, rig.id + " triangle budget " + total);
     }
-    if (rig.type !== "cyber") assert.ok(finish.get("Paint").clearcoat > 0.5);
+    if (rig.type !== "cyber" && rig.type !== "delorean") assert.ok(finish.get("Paint").clearcoat > 0.5);      // those two are bare steel
+    if (rig.id === "delorean") {
+      let count = 0; scene.traverse(o => { if (o.isMesh) count += o.geometry.index.count / 3; });
+      assert.ok(count <= 125000 && bytes.length <= 1200000, "DeLorean mobile budget " + count);
+      const steel = finish.get("Paint"); assert.ok(steel.normalMap && steel.roughnessMap && steel.metalness === 1, "the steel's grain");
+      scene.getObjectByName("Body").traverse(o => { if (o.material === steel) assert.ok(o.geometry.attributes.uv, "grain needs uv"); });
+      assert.ok(finish.has("Coil"), "the flux bands js/gadgets.js lights");
+    }
     const axes = ["FL", "FR", "RL", "RR"].map((name) => scene.getObjectByName(name));
     if (rig.id === "toyota-supra-mk4") {
       let count = 0;

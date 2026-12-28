@@ -13,11 +13,11 @@
 //  - 63 tonnes on that much track press on the ground less than a car's tyres do: it does not sink or bog easily.
 // `veh.wheels` stays four entries long, one for each quarter of the rollers, because the dust, the marks, the sound, the coach
 // and the gauges all read it. They are readings only: nothing here takes anything from them.
-import { SURFACES, DIRT, ROCK, SAND, MUD, SNOW, GRASS, GRAVEL, BED, ASPHALT } from "./surfaces.js";
+import { SURFACES, DIRT, ROCK, SAND, MUD, SNOW, GRASS, GRAVEL, BED, ASPHALT, ICE, PACKED } from "./surfaces.js";
 
 const G = 9.81, B = [0, 1, 0], one = x => x < 0 ? 0 : x > 1 ? 1 : x, lim = (x, a) => x < -a ? -a : x > a ? a : x;
 // Grip of steel links with rubber pads, by ground. They bite into earth, sand and snow better than a tyre, and hold bare rock and road less well.
-const GRIP = []; GRIP[DIRT] = 0.86; GRIP[ROCK] = 0.82; GRIP[SAND] = 0.68; GRIP[MUD] = 0.56; GRIP[SNOW] = 0.52; GRIP[GRASS] = 0.78; GRIP[GRAVEL] = 0.74; GRIP[BED] = 0.66; GRIP[ASPHALT] = 0.8;
+const GRIP = []; GRIP[DIRT] = 0.86; GRIP[ROCK] = 0.82; GRIP[SAND] = 0.68; GRIP[MUD] = 0.56; GRIP[SNOW] = 0.52; GRIP[GRASS] = 0.78; GRIP[GRAVEL] = 0.74; GRIP[BED] = 0.66; GRIP[ASPHALT] = 0.8; GRIP[ICE] = 0.3; GRIP[PACKED] = 0.54;
 const DRAG = [0.032, 0.45];        // rolling resistance: the track's own, and the share of what the ground costs a tyre
 const SHEAR = 0.03, WIND = 0.4;    // how far a link moves before its grip is all used (m), and how much track runs under a roller before a new link has it (m)
 const SCUFF = 7;                   // how hard a link drags for each m/s it slides, times its load over g
@@ -152,6 +152,8 @@ export class Tracks {
     const top = V.rig.vmax * (dir < 0 ? 0.45 : 1), boxTop = V.rig.vmax * 1.05 / V.gearing, sp = Math.abs(u) + Math.abs(dl) * 0.4;
     V.box.rev = V.box.backing = !!input.reverse; V.box.lc = false; const pl = V.box.pull(V.curve, sp, boxTop, V._pull, false), Fraw = Math.min(V.tq / r * pl[0], V.power * 0.88 * pl[1] / Math.max(Math.abs(u), 0.8));
     let Fmax = Fraw * pl[2] * V.altK * (V.nitro > 0 ? 1.5 : 1) * one((top - u * dir) / 0.6); V.jetOn = V.afterburner && drive > 0.96 && V.stalled <= 0; if (V.jetOn) Fmax *= 2;
+    // on another rig's winch line with your feet off (js/tie.js): out of gear while the line pulls, as in physics.js
+    const led = V.strap2 && V.strap2.max !== undefined && V.strap2.tension > 300 && dAbs < 0.02;
     let Fd = 0; const over = Math.max(0, (dAbs - 0.18) / 0.82);
     // (a turbine takes a moment to spin up)
     this.resp += (over - this.resp) * Math.min(1, h / (over > this.resp ? 0.9 : 0.25));
@@ -160,7 +162,7 @@ export class Tracks {
       this.baseI = over > 0 ? this.baseI * (1 - h) : Math.max(0, Math.min(most, this.baseI + err * mass * 2.5 * h));
       const slope = Math.max(0, -fy * dir), gov = Math.max(-mass * G * hold * (0.08 + slope), Math.min(most, err * mass * 4 + this.baseI));
       Fd = Math.min(Fmax, gov + Math.pow(Math.min(over, this.resp), 1.15) * Fmax) * dir;
-    } else { this.baseI = 0; Fd = V.box.neutral ? 0 : lim(-u * mass * 2 + mass * G * fy * 0.6, mass * G * (DRAG_G + Math.abs(fy) * 0.6)); if (V.stalled > 0) Fd *= 0.5; }
+    } else { this.baseI = 0; Fd = V.box.neutral || led ? 0 : lim(-u * mass * 2 + mass * G * fy * 0.6, mass * G * (DRAG_G + Math.abs(fy) * 0.6)); if (V.stalled > 0) Fd *= 0.5; }
     // The steering. Rolling, it is a turn of the circle a car with this wheel angle would drive, so the computer's drivers and a
     // thumb both find what they expect; standing, it is a turn on the spot. Going backwards the nose swings the other way, as in a car.
     const want = drive < -0.05 && u < 0.6 || u < -0.8 ? -1 : 1; this.dir += lim(want - this.dir, h * 5);
@@ -193,9 +195,9 @@ export class Tracks {
     for (let k = 0; k < 3; k++) {
       const wn = k === 2 ? V.strap2 : k ? V.strap : V.winch; if (!wn) continue;
       const hz = V._hookZ(wn.end), ox = ux * V.bumperY + bx * hz, oy = uy * V.bumperY + by * hz, oz = uz * V.bumperY + bz * hz, dx = wn.ax - p[0] - ox, dy = wn.ay - p[1] - oy, dz = wn.az - p[2] - oz, dist = Math.hypot(dx, dy, dz);
-      wn.hx = p[0] + ox; wn.hy = p[1] + oy; wn.hz = p[2] + oz; wn.dist = dist; const most = mass * G * (k ? 1.6 : wn.double ? 2.3 : 1.15); let F = 0;
+      wn.hx = p[0] + ox; wn.hy = p[1] + oy; wn.hz = p[2] + oz; wn.dist = dist; const most = wn.max !== undefined ? wn.max : mass * G * (k ? 1.6 : wn.double ? 2.3 : 1.15); let F = 0;
       if (wn.give !== undefined) F = wn.give;
-      else if (dist > wn.len) { const vx = v[0] + w[1] * oz - w[2] * oy, vy = v[1] + w[2] * ox - w[0] * oz, vz = v[2] + w[0] * oy - w[1] * ox, vr = -(vx * dx + vy * dy + vz * dz) / dist - (wn.vr || 0); F = Math.max(0, Math.min(most, (dist - wn.len) * (k ? 60000 : 900000) - vr * (k ? 9000 : 120000))); }
+      else if (dist > wn.len) { const vx = v[0] + w[1] * oz - w[2] * oy, vy = v[1] + w[2] * ox - w[0] * oz, vz = v[2] + w[0] * oy - w[1] * ox, vr = -(vx * dx + vy * dy + vz * dz) / dist - (wn.vr || 0); F = Math.max(0, Math.min(most, wn.stiff ? (dist - wn.len) * wn.stiff + (vr + 2 * (wn.vr || 0)) * 9000 : (dist - wn.len) * (k ? 60000 : 900000) - vr * (k ? 9000 : 120000))); }
       wn.tension = F; wn.imp = (wn.imp || 0) + F * h;
       if (!k && wn.pull && F < most * 0.98 && (wn.auto || dAbs > 0.02)) wn.len = Math.max(1.5, wn.len - (wn.auto ? 0.75 : 0.55) * (wn.double ? 0.5 : 1) * (wn.fast || 1) * h);
       if (F > 0) at(ox, oy, oz, dx / dist * F, dy / dist * F, dz / dist * F);
