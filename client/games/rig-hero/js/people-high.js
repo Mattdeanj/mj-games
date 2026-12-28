@@ -127,10 +127,12 @@ export class Fans {
   constructor(arena,rows,ring,R){
     const seats=arena.seats=[],all=this.all=[],g=arena.group;
     for(const row of rows){
+      // Sit against the riser behind the feet.
+      const seat=row.d+.39;
       let carry=R()*.61;
       for(let i=1;i<ring.length;i++){
-        const a=ring[i-1],b=ring[i],x=a.x+a.nx*row.d,z=a.z+a.nz*row.d;
-        const dx=b.x+b.nx*row.d-x,dz=b.z+b.nz*row.d-z,len=Math.hypot(dx,dz);
+        const a=ring[i-1],b=ring[i],x=a.x+a.nx*seat,z=a.z+a.nz*seat;
+        const dx=b.x+b.nx*seat-x,dz=b.z+b.nz*seat-z,len=Math.hypot(dx,dz);
         if(len<.001)continue;
         for(;carry<len;carry+=.61){
           const t=carry/len;

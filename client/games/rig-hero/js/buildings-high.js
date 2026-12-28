@@ -97,7 +97,7 @@ vec3 front(vec3 tint){
   relief*=1.-coverage;
   if(inset>=0.){
     // Interior mapping in metres. Pick the first side, ceiling, floor or back wall.
-    vec2 hit=(sign(ray.xy)*h-q)/(ray.xy+vec2(.00001));
+    vec2 hit=(h-sign(ray.xy)*q)/max(abs(ray.xy),vec2(.00001));
     float depth=2.8+rand*2.;
     vec3 room=vec3(q,0.)+ray*min(depth/ray.z,min(hit.x,hit.y));
     vec2 xy=room.xy/h;
@@ -333,6 +333,8 @@ export class Streets {
         }else if(type===4){
           for(const j of [-1,1])B(.32*j,.4,0,.055,.8,.055,iron);
           B(0,.8,0,.7,.055,.055,iron);
+        }else if(type===5&&k%2){
+          B(0,.39,0,.14,.78,.14,iron);B(0,.75,0,.15,.07,.15,0xd8b96a);B(0,.84,0,.16,.1,.16,iron);
         }else if(type===5){
           B(0,.55,0,.075,1.1,.075,iron);B(0,1.17,0,.25,.32,.16,0x566369);B(0,1.2,.083,.18,.13,.02,0x162625);
         }
