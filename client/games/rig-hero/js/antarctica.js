@@ -235,7 +235,7 @@ export class Antarctica {
   }
   // snow running along the ground in the wind, round the rig
   _drift() {
-    const n = this.game.settings.quality === "high" ? 90 : 54, g = new THREE.PlaneGeometry(1, 1, 1, 1).rotateX(-Math.PI / 2); this.geos.push(g); this.mats.wisp = new THREE.MeshBasicMaterial({ map: this.texs[3], transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
+    const n = this.game.settings.quality !== "low" ? 90 : 54, g = new THREE.PlaneGeometry(1, 1, 1, 1).rotateX(-Math.PI / 2); this.geos.push(g); this.mats.wisp = new THREE.MeshBasicMaterial({ map: this.texs[3], transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
     this.wisps = new THREE.InstancedMesh(g, this.mats.wisp, n); this.wisps.frustumCulled = false; this.wisps.renderOrder = 3; const R = rnd(19); this.blow = Array.from({ length: n }, () => [(R() - 0.5) * 84, (R() - 0.5) * 84, 0.7 + R() * 0.7, 4 + R() * 6, R() * 6]); this.group.add(this.wisps);
   }
 

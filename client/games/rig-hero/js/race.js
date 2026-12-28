@@ -108,7 +108,7 @@ export class Race {
     return true;
   }
   press() {
-    const g = this.g; if (!g.net || this.on || !g.check) return;
+    const g = this.g; if (!g.net || this.on || !g.check || g._fight()) return;
     g.check.press(Math.round(raceEnd(this.w, (g.app.save.race && g.app.save.race.end) || "short")));
   }
   what(fin) { return "a race to the " + this._goal(finishAt(this.w, fin)); }
@@ -245,7 +245,7 @@ export class Race {
     for (let k = list.length; k < this.marks.length; k++) this.marks[k].hidden = true;
     this.keyShow();
   }
-  keyShow() { if (this.key) this.key.hidden = this.on || !!(this.g.check && this.g.check.open); }
+  keyShow() { if (this.key) this.key.hidden = this.on || !!(this.g.brawl && this.g.brawl.on) || !!(this.g.check && this.g.check.open); }
   // the finish gate: two posts and a chequered banner over the trail
   _gate() {
     this.removeGate?.();

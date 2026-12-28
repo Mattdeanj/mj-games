@@ -429,7 +429,7 @@ export class Playground {
     v.winch = null; v.strap = null; v.push = null; g.aim = false; g.world.boards.length = 0; v.place(x, z, hd); this._settle();
   }
   goTo(i) {
-    const g = this.g, s = this.spots[i]; if (!s || g.done || g.busy > 0) return;
+    const g = this.g, s = this.spots[i]; if (!s || g.done || g.busy > 0 || g._fight()) return;
     this.list(false); this._put(s.x, s.z, s.hd); this.armed = s.ex != null ? s : null; this.away.delete(s.id); this.cur = {};
     if (s.id === "teeter" && this.tt) { this.tt.s = 1 / 7; this.plank.rotation.x = Math.atan(1 / 7); }
     if (s.id === "crush" && this.cars) { this._crushed = false; for (const c of this.cars) { c.q = 0; c.grp.scale.y = 1; } }

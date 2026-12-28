@@ -1,3 +1,4 @@
+import { Fans } from "./people-high.js";
 import { scuff } from "./signs.js";
 // The freestyle arena (trail k4): a stadium floor with ramps, rows of cars to crush, a container deck, a bus jump and
 // a steep-faced mound for backflips, inside a wall with full stands. The ground tiles are a level dirt floor
@@ -302,7 +303,8 @@ export class Arena {
       im.frustumCulled = false; g.add(im); }
 
     // --- the crowd: a person in nearly every seat, each a body and a head in their own colours
-    { const P = [], C = [], N = [], I = [], gap = low ? 1.1 : Q === "high" ? 0.56 : 0.8, shirts = [0xd94a3a, 0xe8e2d2, 0x3b6fd1, 0xe0a33a, 0x2e9a57, 0xf0f0f0, 0x7d4bb0, 0x2a2e33, 0xe67a2e, 0x49b3c4, 0xc9c2b0, 0x8c2b2b, 0x1f3f7a, 0xf2d43a].map(c => new THREE.Color(c)), skins = [0xe2b796, 0xc58c63, 0x8a5a3c, 0xf0cdb0, 0x6b452c].map(c => new THREE.Color(c)), hair = new THREE.Color(0x2a1d14);
+    if (Q === "high") this.fans = new Fans(this, rows, ring, R);
+    else { const P = [], C = [], N = [], I = [], gap = low ? 1.1 : 0.56, shirts = [0xd94a3a, 0xe8e2d2, 0x3b6fd1, 0xe0a33a, 0x2e9a57, 0xf0f0f0, 0x7d4bb0, 0x2a2e33, 0xe67a2e, 0x49b3c4, 0xc9c2b0, 0x8c2b2b, 0x1f3f7a, 0xf2d43a].map(c => new THREE.Color(c)), skins = [0xe2b796, 0xc58c63, 0x8a5a3c, 0xf0cdb0, 0x6b452c].map(c => new THREE.Color(c)), hair = new THREE.Color(0x2a1d14);
       const quad = (cx, cy, cz, tx, tz, w, hgt, c, nx, nz) => { const b = P.length / 3; P.push(cx - tx * w, cy, cz - tz * w, cx + tx * w, cy, cz + tz * w, cx + tx * w, cy + hgt, cz + tz * w, cx - tx * w, cy + hgt, cz - tz * w); for (let k = 0; k < 4; k++) { C.push(c.r, c.g, c.b); N.push(-nx * 0.45, 0.89, -nz * 0.45); } I.push(b, b + 1, b + 2, b, b + 2, b + 3); };
       this.seats = [];
       rows.forEach((row, ri) => { if (low && ri % 2) return; let carry = R() * gap;
@@ -435,7 +437,7 @@ export class Arena {
     if (this.call && this.g.settings.news !== false) { const c = this.call; c.innerHTML = ""; c.append(el("b", null, name), el("span", null, "+" + got.toLocaleString("en-US"))); c.classList.remove("show"); void c.offsetWidth; c.classList.add("show"); c.classList.toggle("big", !!big); }
     const g = this.g; g.sound.click && g.sound.click(); if (big) this._pyro();
     // the crowd answers every trick, as loudly as it deserves: a car crushed gets a hand, a backflip in a combo brings the house down
-    if (this.crowd) this.crowd.cheer(0.14 + got / 3400 + (big ? 0.12 : 0));
+    this._cheer(0.14 + got / 3400 + (big ? 0.12 : 0));
     if (g.net && big) g.net.event("conquer", { text: name });
     this._keys();
   }
@@ -449,7 +451,9 @@ export class Arena {
     const P = this.g.parts; if (!P || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (let i = 0; i < 26; i++) P.emit(sx * (this.a - 20) + (Math.random() - 0.5), this.y0 + 0.4, sz * (this.b - 9) + (Math.random() - 0.5), (Math.random() - 0.5) * 1.6, 9 + Math.random() * 9, (Math.random() - 0.5) * 1.6, 1, 0.5 + Math.random() * 0.35, 0.12, 0.9, 0.5 + Math.random() * 0.5, 0.7 + Math.random() * 0.6, 6, 1.4);
   }
+  _cheer(amount) { this.crowd?.cheer(amount); this.fans?.cheer(amount); }
   update(dt) {
+    this.fans?.update(dt, this.g.veh.p);
     const g = this.g, v = g.veh, W = v.wheels, m = v.m;
     const f = [-m[6], -m[7], -m[8]], u = [m[3], m[4], m[5]], r = [m[0], m[1], m[2]];
     // how far the rig turned this step about its own three axes
@@ -562,10 +566,11 @@ export class Arena {
     if (sum.size) s.append(rows); else s.append(el("p", null, "No tricks landed. Hit the ramps with some speed, or spin it round on the floor."));
     s.append(el("p", "sub", "Tap to close. Start runs it again."));
     s.hidden = false; g.sound.click && g.sound.click(); this._pyro(); this._keys(); this._board(true);
-    if (this.crowd) this.crowd.cheer(0.3 + score / 14000 + (best ? 0.15 : 0));
+    this._cheer(0.3 + score / 14000 + (best ? 0.15 : 0));
   }
   dispose() {
     if (this.w.props === this) this.w.props = null;
+    this.fans?.dispose();
     if (this.crowd) this.crowd.dispose();
     this.group.traverse(o => { if (o.geometry) o.geometry.dispose(); }); for (const m of this.mats) m.dispose(); for (const t of this.texs) t.dispose(); this.group.removeFromParent();
     for (const e of [this.bar, this.call, this.card]) if (e) e.remove();
