@@ -3506,7 +3506,7 @@ left alone, and a rig with its own gear cards and mods for each rival and for th
 - **Back to trail in a race** costs only the ground lost (`RESET_HOLD` was 10 seconds standing still; the owner asked
   for it to go, 2026-12-25, so it is 0; a third call at the same spot still sets the rig down past it and holds it for
   `SPOT_HOLD` 25) for the player and the computer alike, in place of the 30 seconds on the
-  clock. A rival is put back when it is on its side, far off the trail, or has made no ground for `GIVE_UP` seconds.
+  clock. A rival is put back when it is on its side, far off the trail, or has made no ground for `GIVE_UP` seconds (45; `giveUp` in `LEVELS` makes it 32 for Medium and 20 for Hard, so a Hard that an obstacle beats does not lose to a Medium that got lucky).
   The player's Skip still works; a skipped race is shown as not counted and leaves no best. Change rig is off.
 - **The driver** (`RaceDriver`) reads the ground across the trail and picks a line like the test driver, then sets its
   pace from a braking profile over the bends, crests, drops and obstacles ahead. `LEVELS` holds everything that differs
