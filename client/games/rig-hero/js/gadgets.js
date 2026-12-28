@@ -1,8 +1,10 @@
 // Q Branch and the Tumbler's weapons: the gadgets of the two film cars. Each is a key in a panel that opens from one
-// key in the rig's action column, so the view stays clear until they are wanted. Nothing here breaks or damages a rig:
+// key in the rig's action column, so the view stays clear until they are wanted. The ones that shoot or blow up have a round key
+// each instead, always there, and are aimed as the tank's gun is: by the middle of the view (js/crosshair.js). Nothing here breaks or damages a rig:
 // guns kick up dust, rockets, mines and cannon rounds go off like the tank's shell, oil makes the ground slick for a while.
 // The owner trimmed the DB5 to six: ejector seat, miniguns, oil, smoke, tyre slashers, mines.
-import { inside } from "./cannon.js";
+import { inside, swing, pointed, STREAM } from "./cannon.js";
+import { Crosshair } from "./crosshair.js";
 import * as THREE from "../vendor/three.module.min.js";
 import { FLY_ALT } from "./physics.js";
 import { Vapour } from "./vapour.js";
@@ -33,6 +35,9 @@ class Sparks {
   }
   dispose() { this.scene.remove(this.points); this.points.geometry.dispose(); this.points.material.dispose(); }
 }
+const ROCKET = 75;      // m/s, one that is aimed
+// The weapons with a round key of their own: the name on it. The first is the one the main button fires.
+const ROUNDS = { cannons: "Cannons", minis: "Guns", guns: "Guns", rocket: "Rocket", mine: "Mine" };
 const ROUND = 0.35;      // how big a cannon round's blast is, against a rocket's
 const ICE = new THREE.Color(0xe6f1fa), FOLD = new THREE.Quaternion(), ZAX = new THREE.Vector3(0, 0, 1);
 const PLATES = ["BMT 216A", "4711-EA-62", "LU 6789"];
@@ -41,7 +46,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 export class Gadgets {
   constructor(game) {
     this.g = game; this.bond = !!game.rig.bond; this.strap = !game.rig.rocket && !game.rig.bond && !game.rig.jet && !game.rig.time && !game.rig.pod && game.gear.has("thrusters"); this.rocket = !!game.rig.rocket || this.strap; this.time = !!game.rig.time; this.tj = { state: "idle", k: 0, t: 0, n: 0 }; this.foldK = 0; this.fanK = 0; this.wingK = 0; this.t = 0; this.on = {}; this.keys = {}; this.mines = []; this.rockets = []; this.slickMesh = [];
-    this.fire = { guns: 0, minis: 0, cannons: 0 }; this.fireT = 0; this.oilT = 0; this.smokeT = 0; this.washT = 0; this.ramT = 0; this.ramK = 0; this.shieldK = 0; this.slashK = 0;
+    this.fire = { guns: 0, minis: 0, cannons: 0 }; this.gunT = {}; this.oilT = 0; this.smokeT = 0; this.washT = 0; this.ramT = 0; this.ramK = 0; this.shieldK = 0; this.slashK = 0;
     this.seat = null; this.camT = 0; this.plate = 0; this.plateT = 0; this.obSeen = game.obNext; this.cork = 0;
     if (!game.hud.bare || !game.world.slicks) game.world.slicks = [];
     // its explosions are the tank's (js/cannon.js), and friends online are told of each one through `veh.blasts` (js/remote.js)
@@ -89,12 +94,15 @@ export class Gadgets {
       ["jump", "Jump", "Fire the corner thrusters and leap"], ["kick", "Roll", "Kickflip: leap and roll a full turn"], ["back", "Flip", "Backflip: leap and go over backwards, a full turn"], ["spin", "Spin", "Flat spin: leap and spin a full turn, level"]);      // short names: these share a panel with the rig's own keys      // the gear card has the thrusters, not the fans
     if (game.hud.bare) return;
     // the keys
-    if (this.open) { this.open.remove(); this.panel.remove(); } this.keys = {}; for (const k in this.on) this.on[k] = false; for (const k in this.fire) this.fire[k] = 0;
-    const hud = game.hud, acts = hud.root.querySelector(".actions");
-    const open = this.open = el("button", "key", this.time ? "Flux" : this.strap ? "Thrusters" : this.rocket ? "SpaceX" : B ? "Q Branch" : "Weapons"); this.open = open; open.type = "button"; open.title = this.rocket ? "Open the thruster panel" : B ? "Open the gadget panel" : "Open the weapons panel"; open.setAttribute("aria-expanded", "false");
-    const panel = this.panel = el("div", "gadgets"); panel.hidden = true; panel.setAttribute("role", "group"); panel.setAttribute("aria-label", this.rocket ? "SpaceX package" : B ? "Q Branch gadgets" : "Weapons");
+    if (this.open) this.open.remove(); if (this.panel) this.panel.remove(); if (this.solo) this.solo.remove(); if (this.sight) this.sight.dispose(); this.open = this.panel = this.solo = this.sight = null; this.keys = {}; for (const k in this.on) this.on[k] = false; for (const k in this.fire) this.fire[k] = 0;
+    const hud = game.hud, acts = hud.root.querySelector(".actions"), armed = list.filter(q => game.pod || game.rig.jet || B ? ROUNDS[q[0]] : 0), rest = list.filter(q => !armed.includes(q));
+    if (armed.length) { this.sight = new Crosshair(game, armed.map(([id, , title]) => ({ id, name: ROUNDS[id], title: title.replace(/\.$/, ""), press: () => this.trigger(id), state: () => this._ready(id) }))); for (const w of this.sight.list) this.keys[w.id] = w.key; }
+    const make = ([id, label, title, toggle]) => { const b = el("button", "key", label); b.type = "button"; b.title = title; if (toggle) b.setAttribute("aria-pressed", "false"); b.onclick = () => this.use(id); this.keys[id] = b; return b; };
+    if (rest.length === 1) { this.solo = make(rest[0]); if (acts) acts.insertBefore(this.solo, acts.firstChild); return; }      // one left: no panel to open for it
+    const open = this.open = el("button", "key", this.time ? "Flux" : this.strap ? "Thrusters" : this.rocket ? "SpaceX" : B ? "Q Branch" : "Gadgets"); open.type = "button"; open.title = this.rocket ? "Open the thruster panel" : "Open the gadget panel"; open.setAttribute("aria-expanded", "false");
+    const panel = this.panel = el("div", "gadgets"); panel.hidden = true; panel.setAttribute("role", "group"); panel.setAttribute("aria-label", this.rocket ? "SpaceX package" : B ? "Q Branch gadgets" : "Gadgets");
     open.onclick = () => { panel.hidden = !panel.hidden; open.setAttribute("aria-expanded", String(!panel.hidden)); open.setAttribute("aria-pressed", String(!panel.hidden)); };
-    for (const [id, label, title, toggle] of list) { const b = el("button", "key", label); b.type = "button"; b.title = title; if (toggle) b.setAttribute("aria-pressed", "false"); b.onclick = () => this.use(id); panel.append(b); this.keys[id] = b; }
+    for (const q of rest) panel.append(make(q));
     if (acts) acts.insertBefore(open, acts.firstChild); (hud.right || hud.root).prepend(panel);
   }
   // Find the gadget parts in the rig model (again after the Tumbler becomes the Batpod).
@@ -136,6 +144,15 @@ export class Gadgets {
     this.flyT = want ? (this.flyT || 0) + dt : 0;
     if (this.flyT >= (fl ? 0.45 : 0.25)) { this.flyT = 0; this.use("fly"); }
   }
+  // A weapon's round key goes down. A gun fires for as long as it is held; in a derby one press is one burst, and then it reloads.
+  trigger(id) {
+    if (!STREAM[id]) return this.use(id); if (this.on[id]) return; this.use(id); if (this.on[id] && !this.g.derby) this.fire[id] = 0.3;
+    if (this.on[id] && !this.said) { this.said = 1; this.g.hud.say("Drag the view to aim: your weapons follow the ring." + (this.g.derby ? "" : " Hold to keep firing."), 4); }
+  }
+  _ready(id) {
+    const D = this.g.derby, left = D && !this.on[id] ? D.left(id) : 0; if (left > 0) return { wait: true, text: Math.ceil(left) + "s", fill: 1 - left / D.wait(id) };
+    if (this.on[id]) return { text: "firing" }; const n = id === "rocket" ? 2 - this.rockets.length : id === "mine" ? 3 - this.mines.length : 1; return n > 0 ? {} : { wait: true, text: "wait", fill: 0 };
+  }
   use(id) {
     const g = this.g, v = g.veh, hud = g.hud, say = (t, s = 3.5) => hud.say(t, s);
     if (g.paused || g.done) return; if (g.derby && !g.derby.arm(id, g.derby.cars.find(c => c.veh === v))) return;      // the derby's weapons have a wait
@@ -164,10 +181,12 @@ export class Gadgets {
       }
       case "rocket": {
         if (this.rockets.length >= 2) return;
-        const a = this.at(0, 0.75, v.noseZ - 0.2), mt = v.m, f = [-mt[6], -mt[7], -mt[8]];
+        const a = this.at(0, 0.75, v.noseZ - 0.2), mt = v.m, f = [-mt[6], -mt[7], -mt[8]]; let go = [v.v[0] + f[0] * 48, v.v[1] + f[1] * 48 + 3, v.v[2] + f[2] * 48];
+        // aimed: thrown so that it comes down on the point the cross is on, ahead of a rig that is moving
+        if (v.sight) { const T = pointed(v), who = v.sight.aim && v.sight.aim[3], L = Math.hypot(T[0] - a[0], T[1] - a[1], T[2] - a[2]), t = Math.max(0.12, L / ROCKET); if (who && !v.sight.off) { T[0] += who.v[0] * t; T[2] += who.v[2] * t; } go = [(T[0] - a[0]) / t, (T[1] - a[1]) / t + 2 * t, (T[2] - a[2]) / t]; }
         const m = new THREE.Mesh(this.rkGeo || (this.rkGeo = new THREE.CylinderGeometry(0.06, 0.06, 0.7, 8).rotateX(Math.PI / 2)), this.rkMat || (this.rkMat = new THREE.MeshStandardMaterial({ color: 0x2a2c2e, metalness: 0.6, roughness: 0.4 })));
         m.position.set(a[0], a[1], a[2]); g.scene.add(m);
-        this.rockets.push({ m, v: [v.v[0] + f[0] * 48, v.v[1] + f[1] * 48 + 3, v.v[2] + f[2] * 48], t: 3 }); this.hiss(0.9); this.boom(0.35);
+        this.rockets.push({ m, v: go, t: v.sight ? 5 : 3 }); this.hiss(0.9); this.boom(0.35);
         break;
       }
       case "grapple": {
@@ -267,37 +286,23 @@ export class Gadgets {
     if (S) { S.n = (S.n + 1) % 1000; S.p = [x, y, z]; S.size = size; }
     if (Math.hypot(v.p[0] - x, v.p[1] - y, v.p[2] - z) < 60) { g.feel.tap(k, true); if (g.input.pads) g.input.pads.pulse(k, 90 + 170 * size); }
   }
-  // Guns: tracers from each muzzle, dust where they land.
+  // The guns that are firing (js/cannon.js flies the rounds): each has its own beat, and for as long as its key is held it goes on.
   _fire(dt) {
-    const g = this.g, v = g.veh, m = v.m, P = g.parts, R = Math.random, w = g.world;
-    let any = false; for (const k in this.fire) if (this.fire[k] > 0) { this.fire[k] -= dt; any = true; if (this.fire[k] <= 0) { this.set(k, false); if (this.n[k]) this.n[k].visible = false; } }
-    if (!any) return; this.fireT -= dt; if (this.fireT > 0) return;
-    const heavy = this.fire.cannons > 0; this.fireT = heavy ? 0.16 : this.fire.minis > 0 ? 0.03 : 0.11;   // the miniguns: about 130 rounds a second between them, six barrels a side
-    this.shot(heavy);
-    const f = [-m[6], -m[7], -m[8]], muz = [];
-    if (this.fire.guns > 0) muz.push(...(g.pod ? [[0.3, 0.38], [-0.3, 0.38]] : [[0.5, 0.455], [-0.5, 0.455]]));
-    if (this.fire.minis > 0) for (let i = 0; i < 2; i++) muz.push([0.49 + (R() - 0.5) * 0.06, 0.6 + (R() - 0.5) * 0.06], [-0.49 + (R() - 0.5) * 0.06, 0.6 + (R() - 0.5) * 0.06]);
-    if (heavy) muz.push(g.pod ? [0.3, 0.5] : [0.22, 0.62], g.pod ? [-0.3, 0.5] : [-0.22, 0.62]);
-    if (heavy) this.volley++; let lands = heavy && this.volley % 2 === 0;      // every other pair of rounds is one that bursts
-    for (const [x, y] of muz) {
-      const a = this.at(x, y, v.noseZ - 0.3), sp = 0.012, d = [f[0] + (R() - 0.5) * sp, f[1] + (R() - 0.5) * sp, f[2] + (R() - 0.5) * sp];
-      P.emit(a[0], a[1], a[2], v.v[0], v.v[1], v.v[2], 1, 0.85, 0.4, 1, heavy ? 0.5 : 0.28, 0.05, 0, 0);
-      for (let i = 0; i < 3; i++) { const s = 150 - i * 9; P.emit(a[0] + d[0] * i * 0.5, a[1] + d[1] * i * 0.5, a[2] + d[2] * i * 0.5, d[0] * s, d[1] * s, d[2] * s, 1, 0.9, 0.5, 1, heavy ? 0.12 : 0.07, 0.3, 3.01, 0); }
-      const met = g.derby && g.derby.round(heavy ? "cannon" : this.fire.minis > 0 ? "mini" : "gun", v, a, d);      // (a derby counts what each round does)
-      // a cannon's round bursts on the first thing in its way, a rig or the ground
-      if (lands) { lands = false; const list = g.guns().targets(v); let e = null;
-        for (let t = 1; t < 90 && !e; t += 0.7) { const p = [a[0] + d[0] * t, a[1] + d[1] * t - 0.02 * t, a[2] + d[2] * t]; for (const o of list) { const q = inside(o, p[0], p[1], p[2]); if (q) e = { p, veh: o, at: q }; } if (!e && p[1] < w.height(p[0], p[2])) e = { p: [p[0], w.height(p[0], p[2]) + 0.05, p[2]] }; }
-        if (e) { this.blast(e.p[0], e.p[1], e.p[2], ROUND, e.veh ? e : null, d); continue; } }
-      if (met) continue;
-      // where it lands: step along the line until it is under the ground
-      for (let t = 4; t < 70; t += 2.5) { const px = a[0] + d[0] * t, py = a[1] + d[1] * t - 0.02 * t, pz = a[2] + d[2] * t, gy = w.ground(px, pz);
-        if (py < gy) { for (let i = 0; i < (heavy ? 5 : 2); i++) P.emit(px, gy + 0.05, pz, (R() - 0.5) * 2, 1.5 + R() * 2.5, (R() - 0.5) * 2, 0.6, 0.48, 0.36, 0.7, 0.2 + R() * 0.2, 0.7, 2, 1.4); break; } }
+    const g = this.g, v = g.veh; let bits = 0;
+    for (const id in this.fire) {
+      if (!(this.fire[id] > 0)) continue; const S = STREAM[id], w = this.sight && this.sight.list.find(q => q.id === id); if (w && w.down && !g.derby) this.fire[id] = Math.max(this.fire[id], dt + 0.05);
+      this.fire[id] -= dt; if (this.fire[id] <= 0) { this.set(id, false); if (this.n[id]) this.n[id].visible = false; continue; }
+      bits |= S.bit; if ((this.gunT[id] = (this.gunT[id] || 0) - dt) > 0) continue; this.gunT[id] = S.every; this.shot(S.heavy);
+      const e = g.guns().volley(v, id); if (S.heavy && ++this.volley % 2 === 0 && e && !e.water) this.blast(e.p[0], e.p[1] + (e.veh ? 0 : 0.05), e.p[2], ROUND, e.veh ? e : null, e.d);      // every other pair of cannon rounds is one that bursts
     }
-    const k = heavy ? 0.05 : 0.012; v.v[0] -= f[0] * k; v.v[2] -= f[2] * k;
+    v.firing = bits;
   }
+  // The marks on the view, after the camera has moved.
+  draw() { if (!this.sight) return; const g = this.g, S = g.veh.sight, on = !g.done && !g.kid && !(g.derby && g.derby.watch); this.sight.draw(on && S ? S.aim : null, on && S ? pointed(g.veh) : null, { on, off: S && S.off }); }
   update(dt) {
     const g = this.g, v = g.veh, P = g.parts, R = Math.random, m = v.m, n = this.n, ease = (a, on, r) => a + ((on ? 1 : 0) - a) * Math.min(1, dt * r);
     this.t += dt; if (this.camT > 0) this.camT -= dt;
+    if (this.sight) swing(v, g.done || g.kid ? null : g.guns().look(g.camera), dt);
     this._fire(dt);
     if (this.time) this._time(dt);
     // the Roadster: fan rotors, skirts, the wing, and cold gas wherever a thruster is firing
@@ -473,5 +478,5 @@ export class Gadgets {
     this.wn.forEach((nd, i) => { if (!nd) return; const sd = i % 2 ? 1 : -1, out = sd * k * 0.1, up = k * 0.06; FOLD.setFromAxisAngle(ZAX, -sd * k * Math.PI / 2); nd.quaternion.multiply(FOLD); nd.position.x += m[0] * out + m[3] * up; nd.position.y += m[1] * out + m[4] * up; nd.position.z += m[2] * out + m[5] * up; });
     if (on && Math.random() < 0.7) for (const wh of v.wheels) { const a = this.at(wh.lx * 1.1, 0.25, wh.lz); g.parts.emit(a[0], a[1], a[2], v.v[0] + (Math.random() - 0.5), v.v[1] - 3 - Math.random() * 2, v.v[2] + (Math.random() - 0.5), 0.75, 0.88, 1, 0.5, 0.16, 0.3, 0, 1.4); }
   }
-  dispose() { this.vapour?.dispose(); const g = this.g; if (this.tj.flash) { this.tj.flash.remove(); this.tj.sparks.dispose(); for (const tr of this.tj.trails) { g.scene.remove(tr.mesh); tr.mesh.dispose(); } } if (this.wh) { try { this.wh.g.gain.value = 0; for (const x of this.wh.o) x.stop(); } catch (e) {} this.wh = null; } if (this.fn) { try { this.fn.out.gain.value = 0; this.fn.n.stop(); for (const x of this.fn.o) x.stop(); } catch (e) {} this.fn = null; } if (this.th) { try { this.th.out.gain.value = 0; this.th.n.stop(); this.th.sub.stop(); this.th.lfo.stop(); } catch (e) {} this.th = null; } g.veh.suck = false; g.veh.man = null; for (const d of this.slickMesh) g.scene.remove(d); for (const mn of this.mines) g.scene.remove(mn.m); for (const r of this.rockets) g.scene.remove(r.m); g.world.slicks = []; if (this.on.stealth && g.sound.master && g.sound.on) g.sound.master.gain.value = 0.5; if (this.open) { this.open.remove(); this.panel.remove(); } }
+  dispose() { this.vapour?.dispose(); if (this.sight) this.sight.dispose(); const g = this.g; if (this.tj.flash) { this.tj.flash.remove(); this.tj.sparks.dispose(); for (const tr of this.tj.trails) { g.scene.remove(tr.mesh); tr.mesh.dispose(); } } if (this.wh) { try { this.wh.g.gain.value = 0; for (const x of this.wh.o) x.stop(); } catch (e) {} this.wh = null; } if (this.fn) { try { this.fn.out.gain.value = 0; this.fn.n.stop(); for (const x of this.fn.o) x.stop(); } catch (e) {} this.fn = null; } if (this.th) { try { this.th.out.gain.value = 0; this.th.n.stop(); this.th.sub.stop(); this.th.lfo.stop(); } catch (e) {} this.th = null; } g.veh.suck = false; g.veh.man = null; for (const d of this.slickMesh) g.scene.remove(d); for (const mn of this.mines) g.scene.remove(mn.m); for (const r of this.rockets) g.scene.remove(r.m); g.world.slicks = []; if (this.on.stealth && g.sound.master && g.sound.on) g.sound.master.gain.value = 0.5; if (this.open) { this.open.remove(); this.panel.remove(); } }
 }

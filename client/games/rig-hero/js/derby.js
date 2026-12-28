@@ -120,6 +120,9 @@ export class Derby extends Arena {
     const t = this.heat.t, left = (c.ready[id] || 0) - t; if (left > 0) { say("Reloading: " + Math.ceil(left) + " s."); return false; } c.ready[id] = t + (id === "shell" ? WEAPONS.shell.wait : WAIT_OF[id]); return tell();
   }
   get reload() { return WEAPONS.shell.wait; }
+  // how long until one of your weapons can be used again, and how long that is from the start
+  left(id) { return this.state === "run" && this.me ? Math.max(0, (this.me.ready[id] || 0) - this.heat.t) : 0; }
+  wait(id) { return WAIT_OF[id] || 1; }
   targets(veh) { return this.cars.filter(c => c.veh !== veh && !c.gone).map(c => c.veh); }
   // A round leaves a muzzle at `a` going along `d`. True if it met a rig (js/gadgets.js then draws no dust).
   round(kind, by, a, d) {

@@ -4893,8 +4893,18 @@ The M1A2 Abrams, `m1-abrams`, under More. A rig with a `tracks` row in `js/rigs.
   Link). `buildTank` lays 78 links a side along the track's line every frame. The white stars are there because it was asked to read as an Army tank; no real
   unit's markings are on it.
 - **The gun.** One `Cannon` a game, made by `game.guns()`. The turret turns to the middle of the view at the real 40 degrees a second, and leans to a rig close to it.
-  F, the round key, the controller's special button, or the horn key of Kid controls fire it; 4.5 s to load. The shell flies at 420 m/s, a quarter of the real speed, so it can be
+  F, the round Cannon key, the controller's special button, or the horn key of Kid controls fire it; 4.5 s to load. The shell flies at 420 m/s, a quarter of the real speed, so it can be
   seen. It leaves a crater and throws rigs within 11 m. Outside a derby it does no damage.
+- **Weapons that are aimed** (owner, 2026-12-28: "You should be able to fire its machine gun too, have it aim the same way just a separate button. Have the tumbler and Aston have
+  the same attack set up with the crosshairs and button controls"). `js/crosshair.js` is the driver's side for all of them: a round key per weapon in `.fires`, the ring
+  (what the view is on) and the cross (where a round goes). Whichever rig has one, it is `game.sight`. Tank: Cannon, Guns. Tumbler: Cannons, Rocket, Mine. Batpod: Cannons, Guns. DB5: Guns, Mine.
+  What does not shoot stays a gadget key: a panel, or one plain key when only one is left (Stealth, Grapple). Keyboard F, R, B. Controller: special, then R1 and L1 (`buttons()`: a
+  button the rig has no other use for, so with the manual shifter or 4 Low it falls back to the winch button, and what gets none is on the rig wheel; Nitrous moves off special).
+  - A gun fires for as long as its key is held; in a derby one press is one burst with the derby's waits. `Cannon.volley(veh, id)` fires one volley of a `STREAM` weapon,
+    `trace` finds what a round meets (rig, building, water, ground), `coax(veh)` is the machine gun's muzzle. It pushes rigs a little; only a derby counts damage.
+  - A car's weapons turn 60 degrees either side of the nose, 15 down and 29 up (`swing`, `veh.sight`); past that the ring goes dashed and the cross stops at the edge. A rocket is thrown to
+    come down on the cross, and ahead of a moving rig. Rivals in a derby have no `veh.sight` and shoot straight ahead, as before.
+  - Online: numbers 31 to 33 of a report are which guns fire and where a car's weapons point. Check: `tests/aim.mjs`.
 - **For a game mode.** `game.guns().fire(veh, model, point)` fires any rig's gun, each with its own time to load; set `veh.gun.aim` and call
   `train(veh, dt)` each step to turn it. Every rig thrown is reported to `game.strike({ kind: "shell", by, veh, direct, power, p, at, dir, speed })` if there is one.
   `veh.tracks.thrown[0 or 1] = true` takes a track off: it then only turns.

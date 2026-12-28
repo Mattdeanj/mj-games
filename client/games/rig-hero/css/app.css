@@ -501,6 +501,10 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
    the ring where it is looking and the cross where a round fired now would land */
 .nosb.fireb { background: radial-gradient(circle at 50% 38%, #7a2a12 0, #2a0f08 66%), #2a0f08; color: #fff1e2; box-shadow: 0 2px 6px rgba(0, 0, 0, .6), 0 0 12px rgba(255, 110, 40, .7); } .nosb.fireb i { color: #ffc9a3; } .nosb.fireb::before { background: conic-gradient(#ff8b3d var(--fill), rgba(255, 255, 255, .14) 0); }
 .nosb.fireb.wait { box-shadow: 0 2px 6px rgba(0, 0, 0, .6); color: #d9c1b2; } .nosb.fireb.wait::before { background: conic-gradient(#b0582a var(--fill), rgba(255, 255, 255, .12) 0); }
+.fires { display: flex; align-items: flex-end; justify-content: flex-end; gap: 6px; flex: none; pointer-events: none !important; } .fires[hidden] { display: none; } .fires > * { pointer-events: auto; }
+.nosb.fireb b { font-size: 14px; letter-spacing: .01em; } .nosb.fireb.lesser { width: 48px; height: 48px; } .nosb.fireb.lesser b { font-size: 12.5px; } .nosb.fireb.down { background: radial-gradient(circle at 50% 40%, #ffe2b0 0, #ff8b3d 70%); color: #2a0f08; } .nosb.fireb.down i { color: #2a0f08; }
+.nosb.fireb kbd { position: absolute; top: -5px; left: -3px; padding: 2px 5px; border-radius: 4px; background: #14110d; color: var(--bone); font: 700 11px/1 var(--body); } .touch .nosb.fireb kbd:not(.pad-tag), body.pad .nosb.fireb kbd:not(.pad-tag) { display: none; } body.keys:not(.pad) .touch .nosb.fireb kbd { display: block; }
+.gun-want.off::before { border-style: dashed; opacity: .6; }
 .gun-want, .gun-lay { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none !important; z-index: 1; } .gun-want[hidden], .gun-lay[hidden] { display: none; }
 .gun-want::before { content: ""; position: absolute; left: -17px; top: -17px; width: 34px; height: 34px; box-sizing: border-box; border: 2px solid rgba(255, 255, 255, .85); border-radius: 50%; box-shadow: 0 0 3px rgba(0, 0, 0, .8), inset 0 0 3px rgba(0, 0, 0, .8); } .gun-want.on::before { border-color: #ff6a3a; }
 .gun-lay::before, .gun-lay::after { content: ""; position: absolute; background: #ffb25e; box-shadow: 0 0 3px #000; } .gun-lay::before { left: -9px; top: -1px; width: 18px; height: 2px; } .gun-lay::after { left: -1px; top: -9px; width: 2px; height: 18px; } .gun-lay.wait::before, .gun-lay.wait::after { background: #c9c2b8; }
@@ -632,7 +636,7 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
   .touch .shifter { justify-self: start; } .touch .nosb { margin-left: 8px; } .touch.dash-off .actions { margin-left: 8px; }
   .touch .hud-l, .touch .hud-r, .touch .hud-feet { display: contents; }
   .touch .shifter, .touch .nosb, .touch .gadgets, .touch .actions, .touch .dash, .touch .dash-show, .touch .steer, .touch .pedals { margin-top: 6px; align-self: end; }
-  .touch .nosb { grid-area: nos; justify-self: end; } .touch .gadgets { grid-area: gad; } .touch .actions { grid-area: acts; } .touch .pedals { grid-area: pedals; }
+  .touch .nosb { grid-area: nos; justify-self: end; } .touch .fires { grid-row: nos; grid-column: 1 / -1; justify-self: end; align-self: end; } .touch .fires .nosb { margin: 6px 0 0; } .touch .gadgets { grid-area: gad; } .touch .actions { grid-area: acts; } .touch .pedals { grid-area: pedals; }
   .touch .steer { justify-self: start; } .touch .dash-show { justify-self: start; }
   .touch .gadgets { max-width: none; } .touch .gadgets .key { flex: 1 1 auto; }
   /* more gear keys than a row holds (a convoy, a winch, Change rig): they take another row. No key is ever out of sight
@@ -799,7 +803,7 @@ body.pad #menu :focus, body.pad #sheet :focus { outline: 3px solid var(--amber);
 #hud:is([data-tight="2"], [data-tight="3"]) .steer { --k: 54px; height: 70px; } #hud:is([data-tight="2"], [data-tight="3"]) .steer i { width: 54px; height: 54px; margin: -27px; }
 #hud:is([data-tight="2"], [data-tight="3"]) .shifter { padding: 4px 6px; } #hud:is([data-tight="2"], [data-tight="3"]) .shifter.gate .sh-plate { --mid: 14px; grid-template-rows: 28px 14px 28px; } #hud:is([data-tight="2"], [data-tight="3"]) .shifter.lever { grid-template-rows: 28px 22px 28px; }
 #hud:is([data-tight="2"], [data-tight="3"]) .nosb { width: 50px; height: 50px; }
-#hud:is([data-tight="2"], [data-tight="3"]) :is(.shifter, .nosb, .gadgets, .actions, .dash, .dash-show, .steer, .pedals) { margin-top: 3px; } #hud:is([data-tight="2"], [data-tight="3"]) :is(.hud-l, .hud-r) { gap: 3px; }
+#hud:is([data-tight="2"], [data-tight="3"]) :is(.shifter, .nosb, .gadgets, .actions, .dash, .dash-show, .steer, .pedals) { margin-top: 3px; } #hud:is([data-tight="2"], [data-tight="3"]) .nosb.fireb.lesser { width: 44px; height: 44px; } #hud:is([data-tight="2"], [data-tight="3"]) :is(.hud-l, .hud-r) { gap: 3px; }
 #hud[data-tight="3"] .actions, #hud[data-tight="3"] .gadgets { max-width: none; } #hud[data-tight="3"] .actions .key, #hud[data-tight="3"] .gadgets .key { min-height: 28px; padding: 2px 5px; }
 @media (min-width: 700px) and (min-height: 521px) { #hud:is([data-tight="2"], [data-tight="3"]) .dash { grid-template-rows: 66px 50px; } #hud:is([data-tight="2"], [data-tight="3"]) .pedal { height: 100px; } #hud:is([data-tight="2"], [data-tight="3"]) .pedal.gas { height: 120px; } #hud[data-tight] .actions .key, #hud[data-tight] .gadgets .key { min-height: 34px; padding: 5px 8px; font-size: 13px; } }
 /* a phone on its side is already at the low sizes: its second step takes a little more off the rig controls and the pad, and

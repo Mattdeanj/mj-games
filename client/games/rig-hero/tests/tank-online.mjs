@@ -42,6 +42,11 @@ try {
   const hit = await wait(B, () => window.__far > 1.5, null, 15000), far = await B.evaluate(() => [window.__far, window.__blast]);
   check(hit && far[1] === 1, "the shell lands on the friend's screen, once, and throws their Jeep", far[0].toFixed(1) + " m, " + far[1] + " blast, " + JSON.stringify(await B.evaluate(() => window.__at)));
   check(await A.evaluate(() => Math.abs(window.__rh.game.veh.gun.n) === 1), "one round fired");
+  // its machine gun: streaks and dust on the friend's screen for as long as it is held
+  await B.evaluate(() => { const c = window.__rh.game.cannon, r = c._round.bind(c); window.__mg = 0; c._round = (...a) => { window.__mg++; return r(...a); }; });
+  await A.evaluate(() => { const S = window.__rh.game.sight; S.list[1].touch = true; S.press(1); });
+  check(await wait(B, () => window.__mg > 5, null, 15000), "the friend sees the machine gun firing"); await A.evaluate(() => { window.__rh.game.sight.list[1].touch = false; }); await B.waitForTimeout(1500);
+  const n1 = await B.evaluate(() => window.__mg); await B.waitForTimeout(1200); check(await B.evaluate(() => window.__mg) === n1, "and stopping", n1 + " rounds seen");
   if (shot) { await B.waitForTimeout(500); await B.screenshot({ path: shot }); }
   // the Tumbler's rockets and mines travel the same way, as blasts (js/remote.js): the friend's own turn to fire, at the tank and then at bare ground
   const gone = await A.evaluate(() => { const g = window.__rh.game; window.__n = 0; const b = g.cannon.burst.bind(g.cannon); g.cannon.burst = (...a) => { window.__n++; window.__size = a[1].size; b(...a); }; return [...g.veh.p]; });
