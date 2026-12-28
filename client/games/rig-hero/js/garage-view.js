@@ -44,7 +44,7 @@ const SPOT = {
 };
 const RISE = 0.85, SWING = 1.6;      // the lift, m a second; its arms, swings a second
 const HURRY = 3;      // how much quicker the lift comes down when the rig is wanted out front
-const UNDER = 3.62, FRONT = 8.1, STRIDE = 2.4, STEP = 0.36;      // a rig taller than the door (the walker). UNDER: how low it gets on its legs to go through, and to stand under the lift's beam; FRONT: where the building ends, for it stands clear out front; a full pair of steps, and how high a foot is picked up, m
+const UNDER = 3.62, FRONT = 8.1, UPRIGHT = 1.0, STRIDE = 2.4, STEP = 0.36;      // a rig taller than the door (the walker). UNDER: how low it gets on its legs to go through, and to stand under the lift's beam; FRONT: where the building ends, for it stands clear out front; UPRIGHT: in how many metres past that it stands up; a full pair of steps, and how high a foot is picked up, m
 const GAP = 0.35, ROLL_IN = 4, OUT = 0.5;      // how far apart the wheels go on, s; how far inside a new rig starts when it is driven out to the door, m, and how long that takes, s
 
 export class GarageView {
@@ -135,7 +135,7 @@ export class GarageView {
     this._pose(0, 0, 0); this.scene.add(model.root); this.canvas.hidden = false; this.canvas.dataset.rig = rig.id;
     const b = new THREE.Box3().setFromObject(model.root), w = sat.w, tw = Math.max(...w.map(q => Math.abs(q.x))) + (veh.tw || 0.28) / 2 + 0.05, half = rig.tracks?.legs ? Math.max(-b.min.x, b.max.x) + 0.05 : Math.max(rig.w / 2 + 0.1, tw);
     this.size = { x: half, y0: 0, y1: rig.tracks?.legs ? b.max.y : Math.min(b.max.y, rig.roof + veh.clr - rig.clr + veh.r - rig.tire * 0.0127 + 0.5), z0: b.min.z, z1: b.max.z, r: veh.r, w: w.map(q => [q.x, q.z]) }; this.legs = rig.tracks?.legs ? veh.tracks : null; this.sink = this.legs ? Math.max(0, this.size.y1 - UNDER) : 0;
-    this.out = this.size.y1 > DOOR.h ? -FRONT - b.max.z : -ROOM.z - b.max.z + 0.9;      // out front, its tail is still in the doorway; one too tall for that stands clear of the building
+    this.out = this.size.y1 > DOOR.h ? -FRONT - (rig.tracks?.legs ? UPRIGHT : 0) - b.max.z : -ROOM.z - b.max.z + 0.9;      // out front, its tail is still in the doorway; one too tall for that stands clear of the building
     const span = Math.min(...w.map(q => Math.abs(q.z))) - veh.r - 0.12; this.shop.fitRig({ halfW: half, nose: b.min.z, belly: veh.hBelly, frame: rig.w * 0.36, points: [-clamp(span, 0.3, 1.1), clamp(span, 0.3, 1.1)] });
     if (rig.alive) this.alive = new Alive(model, veh, rig);
     if (rig.wrecker) { this.wrecker = new Wrecker(model, veh, rig); this.wrecker.update(0, true); }
@@ -158,7 +158,7 @@ export class GarageView {
     this.model.sync(HOLD);
   }
   // How far a rig on legs is down on them, m: all the way under the roof, none of it once its back is out of the door.
-  _down(z) { const k = clamp((z - (this.out || 0)) / 1.5, 0, 1); return this.sink * k * k * (3 - 2 * k); }
+  _down(z) { const k = clamp((z - (this.out || 0)) / UPRIGHT, 0, 1); return this.sink * k * k * (3 - 2 * k); }
   // A rig on legs walks where the others roll: each foot stands still on the floor while the body goes over it, then swings to its
   // next place. Short of either end of the way the steps shrink, so that it always stops with both feet under it.
   _walk(z) {
