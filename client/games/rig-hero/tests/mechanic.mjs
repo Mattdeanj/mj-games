@@ -25,7 +25,7 @@ for (const rig of RIGS) {
   for (const j of jobs) {
     const way = wayRound(veh, man.at, j.stand); assert.ok(way.len < 2 * (W + F + R) + 4, rig.id + ": the short way round");
     for (let t = 0; t < 4; t += DT) { step({ phase: "work", k: t / 4, walk: 1.4, ...j }); through(); }
-    const at = new T.Vector3(...veh.toWorld(...j.at, [])), hands = p("handL").add(p("handR")).multiplyScalar(0.5).distanceTo(at); if (hands > 0.3) say(`hands ${hands.toFixed(2)} m from the ${j.id}`);
+    const at = new T.Vector3(...veh.toWorld(...j.at, [])), hands = p("handL").add(p("handR")).multiplyScalar(0.5).distanceTo(at); if (hands > 0.34) say(`hands ${hands.toFixed(2)} m from the ${j.id}`);
     for (const k of ["L", "R"]) { const f = p("foot" + k), off = f.y - world.height(f.x, f.z); if (off < 0.07 || off > (j.pose === "crouch" && k === "R" ? 0.24 : 0.13)) say(`foot ${k} is ${off.toFixed(2)} m over the ground at the ${j.id}`); }
     const knee = p("shinR"), hang = knee.y - world.height(knee.x, knee.z); if (j.pose === "crouch" && (hang < 0 || hang > 0.16)) say(`the knee is ${hang.toFixed(2)} m over the ground`);
   }

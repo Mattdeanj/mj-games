@@ -18,7 +18,7 @@ export const SEATS = {
   "chevy-k5": kit(-0.433, 1.12, 0.192, -0.452, 0.54, 0.152, 1.83),
   "defender-classic": kit(-0.358, 1.205, 0.124, -0.37, 0.67, 0.094, 1.95),
   "toyota-older": kit(-0.384, 1.12, 0.123, -0.398, 0.52, 0.123, 1.8),
-  "humvee": kit(-0.465, 1.24, 0.243, -0.486, 0.69, 0.143, 1.76),
+  "humvee": { wheel: [-0.48, 1.25, 0.24, 0.185], seat: [-0.49, 0.87, 0.58], floor: 0.69, roof: 1.74 },
   "jeep-wrangler-jl": { wheel: [-0.378, 1.281, -0.075, 0.176], tilt: -0.348, seat: [-0.376, 1.024, 0.144], rake: 0.12, back: 0.15, floor: 0.62, roof: 1.79 },
   "ford-bronco": { wheel: [-0.378, 1.321, 0.004, 0.176], tilt: -0.348, seat: [-0.376, 1.064, 0.223], rake: 0.12, back: 0.15, floor: 0.66, roof: 1.85 },
   "toyota-trd-pro": kit(-0.404, 1.11, 0.103, -0.42, 0.54, 0.134, 1.78),
@@ -33,7 +33,7 @@ export const SEATS = {
   "ford-ranger-raptor": { wheel: [-0.437, 1.179, -0.288, 0.171], seat: [-0.435, 0.906, -0.065], rake: 0.146, back: 0.1, floor: 0.6, roof: 1.84 },
   "ford-f150-raptor-r": kit(-0.427, 1.38, -0.288, -0.445, 0.67, -0.153, 1.97),
   "toyota-supra-mk4": { wheel: [-0.36, 0.736, -0.081, 0.151], seat: [-0.384, 0.489, 0.34], rake: 0.163, floor: 0.3, roof: 1.2 },
-  "aston-db5": kit(-0.324, 0.825, 0.12, -0.334, 0.31, 0.24, 1.29),
+  "aston-db5": { wheel: [0.304, 0.852, 0.12, 0.185], seat: [0.31, 0.58, 0.585], rake: 0.32, floor: 0.31, roof: 1.29 },      // right-hand drive, with the ejector seat on the left
   "tesla-roadster": { wheel: [-0.383, 0.608, -0.417, 0.14], seat: [-0.385, 0.42, 0.31], rake: 0.31, floor: 0.25, back: -0.12, roof: 1.09 },
   "delorean": { wheel: [-0.36, 0.74, -0.252, 0.175], seat: [-0.38, 0.395, 0.115], rake: 0.43, floor: 0.2, roof: 1.08 },
   "grave-digger": { wheel: [0, 2.33, -0.293, 0.171], tilt: 0, seat: [0, 1.92, 0.2], rake: 0.14, floor: 1.6, roof: 2.9 },
