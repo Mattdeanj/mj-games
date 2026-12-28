@@ -269,25 +269,30 @@ export function strike(cars, s, t) {
 }
 
 // ---------------------------------------------------------------- the computer in a derby
-// gas: the most throttle · aim: how far off (rad) it points · think: seconds between changes of mind · pack: how many may
-// be after the player at once · top: the speed it charges at, m/s · shoot: how often it uses a weapon it has, 0 to 1
+// What differs is the driver, not the rig. gas: the most throttle · aim: how far off (rad) it points · think: seconds between changes of
+// mind · pack: how many may be after the player at once · top: the speed it charges at, m/s · shoot: how often it uses a weapon it has, 0 to
+// 1 · wait: seconds before it wakes up at the start
+// The mistakes of an ordinary driver: see: how old what it acts on is, s · lead: how much of the other rig's own speed it allows for ·
+// weak: how often it goes for the engine end and not just the middle · tail: how beaten its nose must be before it turns round and uses its
+// tail (0: it never thinks of it) · nerve: how often it lifts off just before the hit · daze: seconds it sits there after one · man: how
+// much it would rather have the player than another rig · soft: how much of its charge it puts into the player · walls: how far ahead it sees the wall coming, s · miss: how far off its aimed guns are, metres
 export const DERBY_LEVELS = {
-  easy: { id: "easy", name: "Easy", gas: 0.5, aim: 0.24, think: 2.4, pack: 1, top: 8.5, shoot: 0.3, wait: 1.4 },
-  medium: { id: "medium", name: "Medium", gas: 0.75, aim: 0.12, think: 1.4, pack: 2, top: 12, shoot: 0.65, wait: 0.5 },
-  hard: { id: "hard", name: "Hard", gas: 1, aim: 0.04, think: 0.8, pack: 3, top: 16, shoot: 1, wait: 0 }
+  easy: { id: "easy", name: "Easy", gas: 0.85, aim: 0.26, think: 3.2, pack: 1, top: 13, shoot: 0.25, wait: 1.4, see: 0.45, lead: 0, weak: 0, tail: 0, nerve: 0.3, daze: 1.2, man: -3, soft: 0.5, walls: 0.35, miss: 2.6 },
+  medium: { id: "medium", name: "Medium", gas: 0.85, aim: 0.14, think: 1.8, pack: 1, top: 12, shoot: 0.5, wait: 0.6, see: 0.28, lead: 0.5, weak: 0.4, tail: 0.2, nerve: 0.15, daze: 0.7, man: -0.9, soft: 0.9, walls: 0.6, miss: 1.3 },
+  hard: { id: "hard", name: "Hard", gas: 1, aim: 0.04, think: 0.8, pack: 3, top: 16, shoot: 1, wait: 0, see: 0.08, lead: 1, weak: 1, tail: 0.45, nerve: 0, daze: 0, man: 0.6, soft: 1, walls: 0.75, miss: 0.2 }
 };
 export class DerbyDriver {
   constructor(level, seed = 1) { this.L = DERBY_LEVELS[level] || DERBY_LEVELS.medium; this.seed = seed * 7919 % 2147483647 || 1; this.t = 0; this.next = 0; this.goal = null; this.back = 0; this.stuck = 0; this.err = 0; this.cool = this.L.wait + this.r() * 0.6; this.trig = 2 + this.r() * 4; this.spot = null; this.sinceHit = 0; }
   r() { return (this.seed = this.seed * 16807 % 2147483647) / 2147483647; }
   // It has just hit something, or been hit: pull out for another run.
-  bumped(vn) { if (vn > 2) this.sinceHit = 0; if (vn > 2.5 && this.back <= 0 && this.r() < 0.75) this.away(0.8 + this.r() * 1.1); }
+  bumped(vn) { if (vn > 2) { this.sinceHit = 0; if (this.L.daze && !(this.dazed > 0) && this.back <= 0) this.dazed = this.L.daze * (0.4 + this.r()); } if (vn > 2.5 && this.back <= 0 && this.r() < 0.75) this.away(0.8 + this.r() * 1.1); }
   away(s, swing = false) { this.back = s; this.swing = swing; }
   _pick(me, all) {
     let best = null, top = -1e9; const hunters = all.filter(c => c !== me && !c.dmg.dead && c.drv && c.drv.goal && (c.drv.goal.you || c.drv.goal.man)).length, men = Math.max(1, all.filter(c => c.man && !c.dmg.dead).length);
     for (const c of all) {
       if (c === me || c.dmg.dead) continue; const d = Math.hypot(c.veh.p[0] - me.veh.p[0], c.veh.p[2] - me.veh.p[2]);
       let k = -d * 0.05 + this.r() * 1.2 + (100 - c.dmg.health) * 0.008 + (me.dmg.last === c.dmg ? 0.7 : 0) + (this.goal === c ? 0.5 : 0) - c.dmg.armor * 1.6; if (rotors(c.veh)) { const T = c.veh.tracks; k += T.low ? 1.5 : me.arms && me.arms.length && !me.dmg.armsOut ? 0 : -5; }      // (a helicopter: out of reach of a bumper until it has to come down)
-      if ((c.you || c.man) && this.goal !== c && hunters >= this.L.pack * men) k -= 3;
+      if (c.you || c.man) k += this.L.man; if ((c.you || c.man) && this.goal !== c && hunters >= this.L.pack * men) k -= 3;
       if (k > top) { top = k; best = c; }
     }
     this.goal = best;
@@ -295,16 +300,16 @@ export class DerbyDriver {
   input(dt, me, all, pit) {
     const v = me.veh, L = this.L, D = me.dmg; this.t += dt; this.sinceHit += dt; const rest = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: false };
     if (D.dead) return rest; if ((this.cool -= dt) > 0) return rest;
-    if (this.t > this.next || !this.goal || this.goal.dmg.dead) { this._pick(me, all); this.next = this.t + L.think * (0.7 + this.r() * 0.6); this.err = (this.r() - 0.5) * 2 * L.aim; }
+    if (this.t > this.next || !this.goal || this.goal.dmg.dead) { this._pick(me, all); this.next = this.t + L.think * (0.7 + this.r() * 0.6); this.err = (this.r() - 0.5) * 2 * L.aim; this.weak = this.r() < L.weak; this.shy = this.r() < L.nerve * (this.goal && (this.goal.you || this.goal.man) ? 2 : 1); this.off = [(this.r() - 0.5) * 2 * L.miss, (this.r() - 0.5) * 2 * L.miss]; }
     const g = this.goal; if (!g) return rest;
     if (rotors(v)) return this._fly(dt, me, g, all, pit);
-    const hd = v.heading(), fx = Math.sin(hd), fz = -Math.cos(hd), sp = v.fwdSpeed, T = g.veh, dx0 = T.p[0] - v.p[0], dz0 = T.p[2] - v.p[2], dist = Math.hypot(dx0, dz0);
+    const hd = v.heading(), fx = Math.sin(hd), fz = -Math.cos(hd), sp = v.fwdSpeed, T = g.veh, S = this._saw(g), dx0 = S[0] - v.p[0], dz0 = S[1] - v.p[2], dist = Math.hypot(dx0, dz0);
     // where it will be by the time I get there; the wheels it drives on are worth more than its middle
-    const lead = clamp(dist / Math.max(6, Math.abs(sp) + 4), 0, 1.4), tf = T.heading(), bias = g.dmg.eng === "rear" ? -0.3 : 0.3; let tx = T.p[0] + T.v[0] * lead + Math.sin(tf) * T.L * bias, tz = T.p[2] + T.v[2] * lead - Math.cos(tf) * T.L * bias;
+    const lead = L.lead * clamp(dist / Math.max(6, Math.abs(sp) + 4), 0, 1.4), tf = T.heading(), bias = !this.weak ? 0 : g.dmg.eng === "rear" ? -0.3 : 0.3; let tx = S[0] + T.v[0] * lead + Math.sin(tf) * T.L * bias, tz = S[1] + T.v[2] * lead - Math.cos(tf) * T.L * bias;
     if (v.rig.pod && dist < 11 && this.back <= 0) { const s = this.wing || (this.wing = this.r() < 0.5 ? -1 : 1); tx -= dz0 / (dist || 1) * s * 9; tz += dx0 / (dist || 1) * s * 9; } else this.wing = 0;      // on the Batpod: shoot on the way in, and past them, not into them
     for (let i = 0; i < 8 && pit.out(tx, tz) > -1.5; i++) { tx *= 0.94; tz *= 0.94; }
     // a rig whose nose is beaten in turns round and uses its tail
-    const nose = D.eng === "rear" ? 1 : clamp(D.side.front / 100, 0, 1), tail = clamp(D.side.rear / 115, 0, 1), rear = D.eng !== "rear" && nose < 0.45 && tail > nose + 0.2 && D.lost < 2;
+    const nose = D.eng === "rear" ? 1 : clamp(D.side.front / 100, 0, 1), tail = clamp(D.side.rear / 115, 0, 1), rear = D.eng !== "rear" && nose < L.tail && tail > nose + 0.2 && D.lost < 2;
     const bear = Math.atan2(tx - v.p[0], -(tz - v.p[2])), errF = wrap(bear - hd + this.err), errR = wrap(bear - hd - Math.PI + this.err);
     // closer to its side than it can turn: going on would only circle it
     const side = Math.abs(dx0 * -fz + dz0 * fx), along = dx0 * fx + dz0 * fz, R = (v.tracks ? 0.1 : v.wb * 2.3) * (D.bias || D.lost ? 1.35 : 1), circling = Math.hypot(side - R, along) < R - 1.2;
@@ -312,7 +317,8 @@ export class DerbyDriver {
     // locked against somebody, both pushing: let go and take another run at it
     this.lean = this.back <= 0 && dist < 6.5 && this.sinceHit > 1.5 ? (this.lean || 0) + dt : 0; if (this.lean > 2.2) { this.lean = 0; this.away(1.2 + this.r() * 1.4); }
     let drive, steer, brake = 0, reverse = false;
-    if (this.back > 0) {      // pulling out: away from what was hit, turning toward the open floor
+    if (this.dazed > 0 && this.back <= 0) { this.dazed -= dt; drive = 0.3 * L.gas; steer = this.err > 0 ? 0.4 : -0.4; }      // still working out what happened
+    else if (this.back > 0) {      // pulling out: away from what was hit, turning toward the open floor
       this.back -= dt; const ahead = !rear, c = Math.atan2(-v.p[0], v.p[2]), e = wrap((dist > 12 || this.swing ? bear : c) - hd - (ahead ? 0 : Math.PI));
       reverse = ahead; steer = ahead ? -clamp(e * 1.6, -1, 1) : clamp(e * 1.6, -1, 1); drive = ahead ? -Math.min(0.8, L.gas) : Math.min(0.8, L.gas);
       const look = 4 + Math.abs(sp) * 0.6, s = ahead ? -1 : 1; if (pit.out(v.p[0] + fx * s * look, v.p[2] + fz * s * look) > -0.5 && Math.abs(sp) > 1) this.back = 0;
@@ -322,9 +328,9 @@ export class DerbyDriver {
       if (circling && Math.abs(errR) > 0.7 && this.stuck < 0.3) this.away(1 + this.r() * 0.7, true); else if (Math.abs(errR) > 1.9 && dist < 12) { reverse = false; steer = clamp(wrap(bear + Math.PI - hd) * 1.8, -1, 1); drive = L.gas * 0.7; }
       if (this.stuck > 1.3) { this.stuck = 0; reverse = false; this.away(0.9 + this.r()); }
     } else {
-      steer = clamp(errF * 2.4, -1, 1); const want = Math.abs(errF) > 1.1 ? 5 : Math.abs(errF) > 0.5 ? 7.5 : L.top; drive = clamp((want - sp) * 0.5, 0, 1) * L.gas; if (sp > want + 2) brake = 0.4;
+      steer = clamp(errF * 2.4, -1, 1); const want = Math.abs(errF) > 1.1 ? 5 : Math.abs(errF) > 0.5 ? 7.5 : L.top * (g.you || g.man ? L.soft : 1); drive = clamp((want - sp) * 0.5, 0, 1) * L.gas; if (sp > want + 2) brake = 0.4; if (this.shy && dist < 9 && sp > 5) { drive = 0; brake = Math.max(brake, 0.3); }      // loses its nerve just before the hit
       if (circling && Math.abs(errF) > 0.7 && this.stuck < 0.3 || Math.abs(errF) > 1.9 && dist < 13 && sp < 3) this.away(1 + this.r() * 0.8, true);      // it is behind me and close: back up and swing the nose round
-      const look = 3 + Math.max(0, sp) * 0.75; if (pit.out(v.p[0] + fx * look, v.p[2] + fz * look) > -1 && dist > look) { const c = wrap(Math.atan2(-v.p[0], v.p[2]) - hd); steer = clamp(c * 2, -1, 1); if (sp > 6) { drive = 0; brake = 0.5; } }
+      const look = 3 + Math.max(0, sp) * L.walls; if (pit.out(v.p[0] + fx * look, v.p[2] + fz * look) > -1 && dist > look) { const c = wrap(Math.atan2(-v.p[0], v.p[2]) - hd); steer = clamp(c * 2, -1, 1); if (sp > 6) { drive = 0; brake = 0.5; } }
       if (this.stuck > 0.9) { this.stuck = 0; this.away(0.9 + this.r() * 0.9); }
     }
     return { drive, brake, steer, reverse, handbrake: false };
@@ -337,6 +343,10 @@ export class DerbyDriver {
     else { const s = this.round * 0.95 * k; x = dx / d * clamp((d - want) * 0.12, -1, 1) - dz / d * s; z = dz / d * clamp((d - want) * 0.12, -1, 1) + dx / d * s; }
     for (const [ax, az] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const out = ax * v.v[0] + az * v.v[2], room = -pit.out(v.p[0] + ax * 3, v.p[2] + az * 3) - Math.max(0, out) * 0.7; if (room < 7) { const p = (7 - room) * 0.2; x -= ax * p; z -= az * p; } }      // off the wall
     const l = Math.hypot(x, z); if (l > 1) { x /= l; z /= l; } const f = low ? 1 : k; return { drive: 0, brake: 0, steer: 0, reverse: false, handbrake: false, fly: { x: x * f, z: z * f, up: !v.tracks.up || v.tracks.clear < v.tracks.cap - 0.6 ? 0.8 : 0, face: Math.atan2(dx + (T.v[0] - v.v[0]) * 0.25, -dz - (T.v[2] - v.v[2]) * 0.25) + this.err * 0.5 } };
+  }
+  // Where it takes the other rig to be: where that was a moment ago.
+  _saw(g) {
+    const T = g.veh, n = Math.round(this.L.see * 60), q = this.seen && this.seenOf === g ? this.seen : (this.seenOf = g, this.seen = []); q.push(T.p[0], T.p[2]); if (q.length > n * 2 + 2) q.splice(0, 2); return q;
   }
   // Which weapon to use now, or "". arms: what it has; ready(id): is it.
   trigger(dt, me, arms, ready) {

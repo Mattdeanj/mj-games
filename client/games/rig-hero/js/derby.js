@@ -117,10 +117,10 @@ export class Derby extends Arena {
       if (D.dead && Math.hypot(v.v[0], v.v[1], v.v[2]) < 0.12 && t - c.outT > 2) { v.v[0] = v.v[1] = v.v[2] = 0; continue; }      // a dead rig at rest costs nothing until it is hit
       c.inp = D.drive(c.drv.input(dt, c, this.cars, this)); D.step(dt, c.inp.drive); v.step(dt, c.inp); v.events.length = 0;
       if (!isFinite(v.p[0] + v.p[1] + v.p[2])) { const q = grid(this, c.k, this.cars.length); v.place(q.x, q.z, q.hd); }
-      if (c.arm && !c.pod) { const T = !H.done && !D.dead && c.drv.goal; if (T && rotors(T.veh)) swing(v, [T.veh.p[0], T.veh.p[1], T.veh.p[2], T.veh], dt); else if (v.sight) v.sight = null; }      // (its guns look up at a helicopter)
+      if (c.arm && !c.pod) { const T = !H.done && !D.dead && c.drv.goal; if (T && rotors(T.veh)) { const m = c.drv.off || [0, 0]; swing(v, [T.veh.p[0] + m[0], T.veh.p[1], T.veh.p[2] + m[1], T.veh], dt); } else if (v.sight) v.sight = null; }      // (its guns look up at a helicopter)
       if (c.arm && !H.done) { const id = c.drv.trigger(dt, c, c.arms, a => a !== "oil" && !c.arm.on[a] && loaded(v, a) && !(c.ready[a] > t)); if (id) c.arm.use(id); if (c.arm.on.slash && c.drv.trig <= 0) c.arm.use("slash"); }
       else if (c.rig.cannon && this.setup.weapons && !D.dead) {      // a computer's tank: the turret follows whoever it is after, and fires once it is on them
-        const T = !H.done && c.drv.goal, G = v.gun; G.aim = T ? [T.veh.p[0], T.veh.p[1], T.veh.p[2]] : null; const off = train(v, dt);
+        const T = !H.done && c.drv.goal, G = v.gun, m = c.drv.off || [0, 0]; G.aim = T ? [T.veh.p[0] + m[0], T.veh.p[1], T.veh.p[2] + m[1]] : null; const off = train(v, dt);
         if (c.rig.beams || rotors(v)) this.g.guns().stream(c, dt); const id = T && (c.rig.beams || rotors(v) || G.load <= 0) && off < 0.05 && c.drv.trigger(dt, c, c.arms, a => !(c.ready[a] > t) && (a === "shell" ? G.load <= 0 : !((a === "hydra" ? c.ripple : c.burst) > 0) && loaded(v, a)));
         if (id === "rocket") { if (this.arm(id, c)) this.g.guns().lob(v); }      // (a walker's launcher)
         else if (id === "hydra") { if (this.arm(id, c)) c.ripple = 2.2; }

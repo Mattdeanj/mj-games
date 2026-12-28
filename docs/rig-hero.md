@@ -97,6 +97,7 @@ node client/games/rig-hero/tests/kid-ui.mjs          # Kid controls in the brows
 node client/games/rig-hero/tests/split.mjs           # split screen, end to end, with two made-up controllers ("Split screen check passed."; LAYOUT=stack VIEW=1536x730 for one above the other)
 node client/games/rig-hero/tests/split-places.mjs    # split screen on each kind of place: both rigs start clear of each other and drive ("Split screen places passed.")
 node client/games/rig-hero/tests/split-online.mjs    # two computers, a split screen each, in one room: four drivers ("Split screen online check passed."; START=1 with a place's id for a quick look there)
+node client/games/rig-hero/tests/levels.mjs drag     # how each level does against an ordinary person; also derby, race ("Levels check passed.", 1 to 4 minutes)
 node client/games/rig-hero/tests/drag.mjs            # drag strip: Line up is the next run, lanes, two friends ("Drag strip check passed."; PART=solo or friends)
 node client/games/rig-hero/tests/together.mjs        # Regroup, the host's next trail, the ready check: two friends in a room ("Together check passed."; PART=rules, race or move for one part)
 node client/games/rig-hero/tests/split-modes.mjs     # split screen: the keyboard, jobs together, computer rivals ("Split screen modes check passed."; keys, jobs or race for one part)
@@ -1369,8 +1370,9 @@ flats (`tools/rig-hero/tracks.json`, `drag: true`, `flat: true`; the bake levels
 - Timing is a real strip's: reaction is green to the nose rolling 0.3 m past the line, elapsed time is from there to the
   finish line, trap speed is the speed across it. Crossing times are interpolated inside the physics step. Leaving before
   the green is a red light and loses.
-- The other lane is the convoy rig (the same rig as the player's when none is picked), driven by `Drag._cpu`: brakes until
-  its own reaction (0.16 to 0.46 s), then flat out, holding its lane. Winner is the lower reaction plus elapsed time.
+- The other lane is the convoy rig (the same rig as the player's when none is picked), kept in its lane by `Drag._cpu`
+  and driven by `DragDriver` (`js/race-driver.js`) at Easy, Medium or Hard, the key beside the distances (`save.dragLevel`; see
+  "How hard the levels are"). It is always the same rig, only driven worse. Winner is the lower reaction plus elapsed time.
 - Online, Start asks the others first ("Keeping friends together"); then the one who pressed it sends `drag` (distance, wait) and every browser runs the same tree; each rig is timed in
   its own browser and sends `dragdone` (the server's `EVENTS` list in `server/rigRooms.ts` allows both). Lanes are by id order.
 - **Line up is the next run** (owner, 2026-12-27: "it doesn't start the drag race over again"): it puts the rigs on the line
@@ -3733,6 +3735,29 @@ left alone, and a rig with its own gear cards and mods for each rival and for th
   about 1.25 times Hard's time and Easy about 1.75 times.
 - Not confirmed by the owner: the three lengths, the hold times, no rig swap in a race, humans only online, and how
   hard each level feels to a person (tuned against the computer's own times only).
+
+### How hard the levels are (owner, 2026-12-28: "medium is brutal ... they're not just all super optimized to do everything perfect")
+
+What was found: the drag strip had no levels, its driver left 0.16 to 0.46 s after the green and then drove without a fault; in the derby an
+ordinary person came 3.6th, 3.4th and 3.1st of five on Easy, Medium and Hard, so the three were one level. Now the levels differ in the
+mistakes the driver makes, and the rig is the same:
+
+- **Drag strip** (`DRAG_LEVELS`): reaction, how fast the foot goes down, changing up early or on the limiter, a breath off the gas for each
+  change, now and then too much wheelspin. Only Hard uses launch control, and not every time.
+- **Derby** (`DERBY_LEVELS`): how old what it sees is, whether it leads its target, goes for the engine end, uses its tail once the nose is
+  gone, sees the wall coming, loses its nerve, sits dazed after a hit, how it aims a turret, and how much it is after you.
+- **Races** (`LEVELS`): bends misread (`judge`, the same bend the same way for one driver), late back on the gas, slow gear changes, a slow start,
+  drifting about on a road, coming to an obstacle without having set the rig up. Never an easing off along a straight. Kid controls
+  borrow this driver with a level of their own that has none of these numbers, so nothing changes there.
+
+`tests/levels.mjs` measures them against `tests/person.mjs`, an ordinary person made up from guesses (a thumb 0.28 s behind, 0.42 s at
+the lights, straight at the nearest rig). If the owner's own times say otherwise, change that first and the levels after it.
+
+| the person | Easy | Medium | Hard |
+|---|---|---|---|
+| wins the quarter mile, same rig | 100% | 64% | 7% |
+| derby, four rivals: average place, first or second | 2.1, 75% | 2.4, 50% | 3.8, 13% |
+| short races: the rival's time against theirs | 34 to 46% slower | 1 to 4% slower | 10 to 23% quicker |
 
 ### Passing on a road (hourly run 33, 2026-12-25)
 
