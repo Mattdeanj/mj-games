@@ -821,10 +821,12 @@ export class Game {
     this.remotes.set(d.id, r); this.hud.sync(); if (this.drag && this.running) this.drag.crowd();
   }
   _drop(id) { const r = this.remotes.get(id); this.remotes.delete(id); if (r) { if (this.convoy === r) this.convoy = null; if (this.jumpT === r) this.jumpT = null; r.dispose(); } this.hud.sync(); }
+  // Voice chat (voice.js): the first press turns it on, the next ones mute and unmute. Off again is in the pause menu.
+  pressVoice() { const V = this.app.voice; if (!V || this.net.local || !V.can) return; if (V.state === "off") this.app.setVoice(true); else V.press(); }
   // Once a frame: say where we are, move the others to where they were a moment ago, and pick the nearest.
   _net(dt) {
     const now = performance.now() / 1000;
-    for (const r of this.remotes.values()) if (r) r.advance(dt, now);
+    for (const r of this.remotes.values()) if (r) { r.advance(dt, now); r.talk(!this.net.local && !!this.app.voice && this.app.voice.talking(r.id)); }
     this.netT += dt;
     if (this.net.pair) { if (this.veh) this.net.state(pack(this.veh, this.s, this.inp, now)); }
     else if (this.netT >= 1 / SEND_HZ && this.veh) { this.netT = Math.min(this.netT - 1 / SEND_HZ, 1 / SEND_HZ); this.net.state(pack(this.veh, this.s, this.inp, now)); }
@@ -914,7 +916,7 @@ export class Game {
     if (code === "Escape" || code === "KeyP") return this.togglePause();
     if (this.paused) return;
     const m = { Digit1: () => this.setTC("2H"), Digit2: () => this.setTC("4H"), Digit3: () => this.setTC("4L"), KeyT: () => this.cyclePressure(), KeyF: () => this.toggleLock("front"), KeyR: () => this.toggleLock("rear"),
-      KeyQ: () => !this.play && this.toggleRearSteer && this.toggleRearSteer(), KeyE: () => this.ejectPod(), Digit0: () => this.toggleNight(), Digit4: () => this.cycleAids(), Digit5: () => this.toggleLaunch(), KeyG: () => this.useGear("nitrous"), KeyL: () => this.jumpToConvoy(), KeyO: () => this.skipAhead(), KeyB: () => this.toggleSway(), KeyN: () => this.toggleTurnAssist(), KeyK: () => this.toggleCrawl(), BracketLeft: () => this.setCrawlSpeed(this.veh.crawlSpeed - 1), BracketRight: () => this.setCrawlSpeed(this.veh.crawlSpeed + 1), KeyM: () => this.cycleMode(), KeyC: () => this.nextCamera(), KeyG: () => this.hud.showDash(), KeyX: () => this.useGear("winch"), KeyZ: () => this.useGear("winch-pull"), KeyJ: () => this.toggleConvoy(), KeyU: () => this.toggleStrap(), KeyV: () => this.useGear("traction-boards"), KeyH: () => this.useGear("shovel"), Backspace: () => this.reset(), KeyY: () => this.retry(), KeyI: () => this.hud.shifter.toggle(), Period: () => this.hud.shifter.by(1), Comma: () => this.hud.shifter.by(-1) };
+      KeyQ: () => !this.play && this.toggleRearSteer && this.toggleRearSteer(), KeyE: () => this.ejectPod(), Digit0: () => this.toggleNight(), Digit4: () => this.cycleAids(), Digit5: () => this.toggleLaunch(), KeyG: () => this.useGear("nitrous"), KeyL: () => this.jumpToConvoy(), KeyO: () => this.skipAhead(), KeyB: () => this.toggleSway(), KeyN: () => this.toggleTurnAssist(), KeyK: () => this.toggleCrawl(), BracketLeft: () => this.setCrawlSpeed(this.veh.crawlSpeed - 1), BracketRight: () => this.setCrawlSpeed(this.veh.crawlSpeed + 1), KeyM: () => this.cycleMode(), KeyC: () => this.nextCamera(), KeyG: () => this.hud.showDash(), KeyX: () => this.useGear("winch"), KeyZ: () => this.useGear("winch-pull"), KeyJ: () => this.net ? this.pressVoice() : this.toggleConvoy(), KeyU: () => this.toggleStrap(), KeyV: () => this.useGear("traction-boards"), KeyH: () => this.useGear("shovel"), Backspace: () => this.reset(), KeyY: () => this.retry(), KeyI: () => this.hud.shifter.toggle(), Period: () => this.hud.shifter.by(1), Comma: () => this.hud.shifter.by(-1) };
     if (m[code]) m[code]();
   }
 

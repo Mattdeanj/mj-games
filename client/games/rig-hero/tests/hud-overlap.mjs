@@ -34,7 +34,14 @@ const SCENES = [
   ["city", "?trail=k20&rig=jeep-wrangler-jl&gear=nitrous,winch"],
   ["town", "?trail=k30&rig=jeep-wrangler-jl&gear=nitrous,thrusters,winch"],
   ["jobs", "?trail=t34&mode=jobs&rig=jeep-wrangler-jl&gear=winch,tow-strap,nitrous"],
+  ["online", "?trail=t34&rig=jeep-wrangler-jl&gear=winch,traction-boards,nitrous,thrusters", true],      // in a room with a friend beside you: Jump, Strap and Voice, and the room line (with all six cards, 3 of 1,152 layouts on the two smallest phones still touch, as they did before the Voice key)
 ];
+// a room without a server, for the scenes marked true
+const online = async page => {
+  await page.evaluate(() => { const a = window.__rh, g = a.game, no = () => {}; a.drive("t34", null, null, { code: "WKHW", trail: "t34", up: true, you: "d1", drivers: [], info: { rig: g.rig.id, gear: [...g.gear] }, event: no, state: no, close: no, voice: async () => ({ ok: true, others: [] }) }); });
+  await page.waitForFunction(() => { const g = window.__rh.game; return g && g.running && g.net; }, null, { timeout: 120000 });
+  await page.evaluate(() => { const a = window.__rh, g = a.game; g.running = false; g.convoy = { seen: true, name: "Montgomery Bee P1", strap: false }; g.remotes.set("d2", {}); a.voice.net = g.net; a.voice.on = a.voice.deaf = true; });
+};
 // [name, width, height, touch, safe areas: top right bottom left]
 const VIEWS = [
   ["phone", 393, 852, true, [0, 0, 0, 0]],
@@ -113,13 +120,14 @@ const measure = (st) => {
 
 for (const touch of [true, false]) {
   const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 1, isMobile: touch, hasTouch: touch });
-  for (const [scene, q] of SCENES.filter((x, i) => i % parts === part - 1)) {
+  for (const [scene, q, room] of SCENES.filter((x, i) => i % parts === part - 1)) {
     if (filter && !scene.includes(filter) && !VIEWS.some(v => views.includes(v[0]) && v[3] === touch)) continue;
     const page = await ctx.newPage(); const errs = [];
     if (NOFONT) await page.route(/fonts\.(googleapis|gstatic)\.com|vendor\/fonts\//, r => r.abort());      // the web fonts did not arrive: wider fallback letters
     page.on("pageerror", e => errs.push(e.message));
     await page.goto(s.url + q + "&hook=1");
     await page.waitForFunction(() => window.__rh && window.__rh.game && window.__rh.game.running, null, { timeout: 120000 });
+    if (room) await online(page);
     await page.evaluate(() => { window.__rh.game.running = false; });
     const has = await page.evaluate(() => { const g = window.__rh.game; return { panel: !!(g.gadgets && g.gadgets.panel), manual: !!g.hud.shifter.el }; });
     for (const [view, W, H, t, safe] of VIEWS) {

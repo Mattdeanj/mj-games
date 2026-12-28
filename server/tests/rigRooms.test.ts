@@ -157,3 +157,43 @@ test('a room whose host only dropped off is still there for a friend, and for th
   assert.match(c.call('join', { code, peek: true }).error, /No room/);
   assert.equal(rigRoomCountForTests(), 0);
 });
+
+test('voice chat: only those with it on are introduced, heard and told', () => {
+  const join = setup();
+  const [a, b, c, x] = ['a', 'b', 'c', 'x'].map((n) => { const s = fakeSocket(n); join(s); return s; });
+  const { code, you } = a.call('create', { trail: 't5', rig: 'ford-bronco', name: 'Ann' });
+  const bo = b.call('join', { code, rig: 'ford-bronco', name: 'Bo' }).you;
+  const cy = c.call('join', { code, rig: 'ford-bronco', name: 'Cy' }).you;
+  x.call('create', { trail: 't5', rig: 'ford-bronco' });
+  assert.deepEqual(a.call('voice', { on: true }), { ok: true, others: [] });
+  assert.deepEqual(b.got('rig:voice'), [[{ id: you, name: 'Ann', on: true, muted: false }]]);
+  assert.equal(x.got('rig:voice').length, 0, 'another room hears nothing of it');
+  const sound = Buffer.alloc(324, 7), talk = (s: any, to: string[], a = sound) => s.fire('rig:talk', { to, a });
+  a.fire('rig:signal', { to: bo, d: { t: 'offer' } }); talk(a, [bo, cy]);
+  assert.equal(b.got('rig:signal').length + b.got('rig:talk').length, 0, 'voice off: no introduction, no sound');
+  assert.deepEqual(b.call('voice', { on: true, muted: true }).others, [{ id: you, name: 'Ann', on: true, muted: false }]);
+  a.fire('rig:signal', { to: bo, d: { t: 'offer' } }); talk(a, [bo, cy]);
+  assert.deepEqual(b.got('rig:signal'), [[you, { t: 'offer' }]]);
+  assert.equal(b.got('rig:talk').length, 1); assert.equal(c.got('rig:talk').length, 0, 'the third has it off');
+  c.call('voice', { on: true }); talk(a, [cy]);
+  assert.equal(b.got('rig:talk').length, 1, 'only the drivers asked for'); assert.equal(c.got('rig:talk').length, 1);
+  talk(a, [bo], Buffer.alloc(5000)); a.fire('rig:talk', { to: [bo], a: 'text' }); a.fire('rig:signal', { to: bo, d: { s: 'x'.repeat(13000) } });
+  assert.equal(b.got('rig:talk').length, 1, 'too big or not sound: dropped'); assert.equal(b.got('rig:signal').length, 1);
+  b.call('voice', { on: false }); talk(a, [bo]);
+  assert.equal(b.got('rig:talk').length, 1, 'off again: silent');
+  assert.equal(x.call('voice', { on: true }).others.length, 0);
+});
+
+test('voice chat: a flood is cut to the rate, and the server carries only so much a day', () => {
+  const join = setup();
+  const a = fakeSocket('a'), b = fakeSocket('b'); join(a); join(b);
+  const { code } = a.call('create', { trail: 't5', rig: 'ford-bronco' }), { you } = b.call('join', { code, rig: 'ford-bronco' });
+  a.call('voice', { on: true }); b.call('voice', { on: true });
+  const p = { to: [you], a: Buffer.alloc(400) };
+  for (let i = 0; i < 500; i++) a.fire('rig:talk', p);
+  assert.equal(b.got('rig:talk').length, 50);
+  for (let i = 0; i < 250000 && !a.got('rig:talkfull').length; i++) { clock += 40; a.fire('rig:talk', p); }
+  const got = b.got('rig:talk').length; assert.ok(got * 400 <= 90 * 1024 * 1024 && got > 200000, String(got)); assert.ok(a.got('rig:talkfull').length > 0);
+  clock += 24 * 60 * 60 * 1000; a.fire('rig:talk', p);
+  assert.equal(b.got('rig:talk').length, got + 1, 'a new day');
+});

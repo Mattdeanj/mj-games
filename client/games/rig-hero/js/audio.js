@@ -6,6 +6,7 @@ const SILENCE = "data:audio/wav;base64,UklGRsQPAABXQVZFZm10IBAAAAABAAEAQB8AAEAfA
 // surface, how fast they roll, how much they spin and how far sideways they slide. In the air there is nothing, and
 // coming back down there is a thump.
 import { EngineVoice } from "./engine-sound.js";
+const DUCK = 0.4;
 export class Sound {
   // vol: how loud. pan: -1 to 1, which side it comes from; split screen turns each half down and sets it to its own side.
   constructor() { this.vol = 0.5; this.pan = 0; this.on = true; this.ctx = null; if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => { if (document.hidden && this.keep) this.keep.pause(); }); }
@@ -20,6 +21,7 @@ export class Sound {
       const c = this.ctx = new AC();
       this.master = c.createGain(); this.master.gain.value = this.vol;
       let out = c.destination; if (this.pan && c.createStereoPanner) { out = c.createStereoPanner(); out.pan.value = this.pan; out.connect(c.destination); }
+      { const b = this.bus = c.createGain(); b.gain.value = this.low ? DUCK : 1; b.connect(out); out = b; }      // turned down while a friend talks
       // everything at once (engine flat out, a slide, a splash) must not clip: a limiter on the way out
       if (c.createDynamicsCompressor) { const lim = c.createDynamicsCompressor(); lim.threshold.value = -9; lim.knee.value = 8; lim.ratio.value = 8; lim.attack.value = 0.004; lim.release.value = 0.18; this.master.connect(lim); lim.connect(out); }
       else this.master.connect(out);
@@ -66,7 +68,7 @@ export class Sound {
   unlock() {
     const c = this.ctx; if (c && c.state !== "running" && c.resume) c.resume().catch(() => {});
     if (this.on === false) { if (this.keep && !this.keep.paused) this.keep.pause(); return; }
-    try { if (navigator.audioSession && navigator.audioSession.type !== "playback") navigator.audioSession.type = "playback"; } catch (e) {}
+    try { const S = navigator.audioSession, want = this.mic ? "play-and-record" : "playback"; if (S && S.type !== want) S.type = want; } catch (e) {}
     if (!this.keep && typeof Audio === "function") { const a = this.keep = new Audio(SILENCE); a.loop = true; a.preload = "auto"; a.setAttribute("playsinline", ""); a.setAttribute("x-webkit-airplay", "deny"); }
     if (this.keep && this.keep.paused) { const p = this.keep.play(); if (p && p.catch) p.catch(() => {}); }
   }
@@ -226,5 +228,9 @@ export class Sound {
     o.type = "square"; o.frequency.value = 1400; g.gain.setValueAtTime(0.06, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
     o.connect(g); g.connect(this.master); o.start(t); o.stop(t + 0.06);
   }
+  // Voice chat (voice.js). mic: the microphone is open, and an iPhone must be told so or it closes it again. duck: a friend
+  // is talking, so the game steps back until they are done.
+  setMic(on) { this.mic = on; try { if (navigator.audioSession) navigator.audioSession.type = on ? "play-and-record" : "playback"; } catch (e) { /* not on this browser */ } }
+  duck(on) { if (this.low === on) return; this.low = on; if (this.bus) this.bus.gain.setTargetAtTime(on ? DUCK : 1, this.ctx.currentTime, on ? 0.06 : 0.35); }
   setOn(on) { this.on = on; if (this.master) this.master.gain.value = on ? this.vol : 0; }
 }

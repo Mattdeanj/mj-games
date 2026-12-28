@@ -95,6 +95,7 @@ node client/games/rig-hero/tests/kid-ui.mjs          # Kid controls in the brows
 node client/games/rig-hero/tests/split.mjs           # split screen, end to end, with two made-up controllers ("Split screen check passed."; LAYOUT=stack VIEW=1536x730 for one above the other)
 node client/games/rig-hero/tests/split-places.mjs    # split screen on each kind of place: both rigs start clear of each other and drive ("Split screen places passed.")
 node client/games/rig-hero/tests/split-online.mjs    # two computers, a split screen each, in one room: four drivers ("Split screen online check passed."; START=1 with a place's id for a quick look there)
+node client/games/rig-hero/tests/voice.mjs           # voice chat: three friends, one of them only reachable through the server, then a split screen ("Voice chat check passed."; PART=friends and PART=split side by side)
 node client/games/rig-hero/tests/split-perf.mjs t34 1440x760   # what split screen costs a frame against one driver (Q=low, medium or high)
 node client/games/rig-hero/tests/garage-reset.mjs    # the Garage's Reset to factory key, and a rig change redraws everything at once ("Garage reset check passed.")
 ```
@@ -784,6 +785,20 @@ simulated twice, so nothing can disagree about who climbed what.
 - Joining a run in progress sets the joiner down 10 m behind the nearest driver (a skip: no time for that run).
   A dropped connection re-takes the seat by itself. A link with `?room=CODE` joins straight away.
 - Check: `node tests/online.mjs` (two browsers, the real room code): "Online convoy check passed."
+- **Voice chat** (owner, 2026-12-27: "use the microphone from any device ... so that you can talk to each other while
+  playing. It should be selectable on and off"): `js/voice.js`. Off until the driver turns it on, in Drive with friends, in
+  the split screen's menu, in the pause menu, or with the Voice key (J), which then mutes and unmutes. The choice is remembered
+  (`settings.voice`), but the microphone opens only in a room, and closes when voice is off or the room is left.
+  - Sound goes device to device (WebRTC, one link a pair). The server introduces them (`rig:voice`, `rig:signal`). Whoever
+    turns voice on later calls the others. So friends in a talk can see each other's internet address, as in any such call.
+  - Where two devices cannot reach each other within 4 s, or the link breaks, the room server carries that pair's sound
+    (`rig:talk`: 40 ms packets of 324 bytes, four bits a sample at 16 kHz, `js/voice-worklet.js`, only while someone talks).
+    No paid relay is needed. It costs about 29 MB for an hour of one voice to one listener, and the server stops at 90 MB a
+    day, because Render's free plan has 5 GB a month and stops the rooms when that is gone.
+  - Whoever talks has an amber name plate, and the game's own sound drops to 40% meanwhile. No microphone, or refused: listening only.
+  - A split screen has one microphone and one voice, on player 1's seat (`App.main`); both halves show and work it.
+  - An iPhone turns all other sound down while a page has the microphone (WebKit bug 236219, open): nothing here can undo it.
+  - Check: `node tests/voice.mjs`. Not tried: real devices, real networks, a real microphone (Chrome's made-up one beeps).
 - Where the rooms run (owner, 2026-12-27: "it won't find hosted rooms"; he chose a free room server on Render). The
   rooms function on the Vercel site (`api/rig.ts`) cannot hold rooms: Vercel runs several copies of a function, a
   connection stays on one, and a reconnect (every five minutes there) can reach another, so a friend was told "No room

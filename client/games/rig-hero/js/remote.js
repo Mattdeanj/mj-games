@@ -25,15 +25,16 @@ export function pack(veh, s, inp, t) {
 }
 
 // The driver's name on a small plate that floats over their rig. The plate is as wide as the name needs.
-export function nameTag(name) {
+// talking: with voice chat on, the plate of whoever is talking is amber.
+export function nameTag(name) { const t = plate(name, false), s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, fog: false }));
+  s.renderOrder = 20; s.userData.aspect = t.image.width / 72; return s; }
+function plate(name, talking) {
   const c = document.createElement("canvas"), g = c.getContext("2d"), font = "600 40px 'Barlow Condensed', 'Arial Narrow', sans-serif";
   g.font = font; const w = Math.ceil(Math.min(420, g.measureText(name).width) + 44); c.width = w; c.height = 72;
-  g.font = font; g.fillStyle = "rgba(20,18,15,0.82)"; g.beginPath(); g.roundRect(2, 2, w - 4, 68, 14); g.fill();
+  g.font = font; g.fillStyle = talking ? "rgba(255,190,84,0.96)" : "rgba(20,18,15,0.82)"; g.beginPath(); g.roundRect(2, 2, w - 4, 68, 14); g.fill();
   g.strokeStyle = "rgba(224,163,58,0.95)"; g.lineWidth = 3; g.stroke();
-  g.fillStyle = "#f1e8d6"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(name, w / 2, 38, w - 36);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, fog: false }));
-  s.renderOrder = 20; s.userData.aspect = w / 72; return s;
+  g.fillStyle = talking ? "#1b1408" : "#f1e8d6"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(name, w / 2, 38, w - 36);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 
 export class RemoteRig {
@@ -59,6 +60,8 @@ export class RemoteRig {
     this.quiet = 0;
     if (!this.seen) { this.seen = true; this._pose(a, a, 0, 0); this.i = this.w.nearestOnPath(this.veh.p[0], this.veh.p[2]); this.model.root.visible = true; this.tag.visible = true; }
   }
+  // Voice chat: this driver is talking, or has stopped.
+  talk(on) { if (on === !!this.talking) return; this.talking = on; if (!this._plates) this._plates = [this.tag.material.map, plate(this.name, true)]; this.tag.material.map = this._plates[on ? 1 : 0]; }
   // Set the rig where it was DELAY ago. Once a frame.
   advance(dt, now) {
     this.quiet += dt; const b = this.buf; if (!this.seen || !b.length) return;
@@ -132,7 +135,7 @@ export class RemoteRig {
   sync() { if (this.seen) this.model.sync(this.inp); }
   dispose() {
     if (this.strap) this.unstrap(false);
-    this.g.scene.remove(this.tag); this.tag.material.map.dispose(); this.tag.material.dispose();
+    this.g.scene.remove(this.tag); for (const t of this._plates || [this.tag.material.map]) t.dispose(); this.tag.material.dispose();
     this.model.dispose && this.model.dispose();
   }
 }

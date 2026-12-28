@@ -195,7 +195,7 @@ export class Split {
     const code = el("input", "net-in net-code"); code.maxLength = 4; code.placeholder = "CODE"; code.autocomplete = "off"; code.spellcheck = false; code.setAttribute("aria-label", "Room code");
     const put = t => { this.code = code.value = t.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4); if (this.draw) this.draw(); }; code.oninput = () => put(code.value); code.value = this.code;
     const keys = el("div", "split-keys"); for (const c of "ABCDEFGHIJKLMNOPQRSTUVWXYZ") keys.append(btn(c, "key-small", () => put(this.code + c))); keys.append(btn("Erase", "key-small", () => put(this.code.slice(0, -1))));
-    const rn = el("div", "row"); rn.append(el("span", "lab", "Name"), name); const rc = el("div", "row"); rc.append(el("span", "lab", "Room code"), code); more.append(rn, rc, keys);
+    const rn = el("div", "row"); rn.append(el("span", "lab", "Name"), name); const rc = el("div", "row"); rc.append(el("span", "lab", "Room code"), code); more.append(rn, rc, keys, ...a.voiceRows());
     const set = () => { for (const [v, b] of opts) b.setAttribute("aria-pressed", this.online === v); more.hidden = !this.online; rc.hidden = keys.hidden = this.online !== "join";
       note.textContent = this.online === "host" ? "Pick a trail and the room's code shows. Your friends choose Split screen, Join a room, or Drive with friends if they drive alone. Up to four drivers." : this.online === "join" ? "Two seats have to be free. The trail is the one the host picked." : "Another computer can join you, with a split screen of its own: four drivers on one trail."; };
     set(); box.append(r, note, more); return [box];
@@ -216,7 +216,8 @@ export class Split {
     const info = n => ({ name: names[n - 1], rig: new Seat(this, n).save().rig, gear: [] }); this.room = null;
     await first(nets[0], info(1)); await nets[1].join(nets[0].code, info(2)); nets[0].drivers = nets[0].drivers.filter(d => !names.includes(d.name));
     if (this._turn !== turn || !this._busy) { for (const n of nets) n.close(); throw new Error("Cancelled."); }
-    this.room = { code: nets[0].code, host, nets, names }; return nets[0].trail;
+    this.room = { code: nets[0].code, host, nets, names }; a.joinVoice(nets[0]);      // one microphone and one set of speakers for the two of them, on player 1's seat
+    return nets[0].trail;
   }
   async _host(trailId) { if (!/^[tk]\d/.test(trailId)) throw new Error("The Playground cannot be driven online yet. Pick another place, or choose Just us."); return this._seats(this._turn, true, (n, info) => n.create(trailId, info), async () => []); }
   _join(code) {

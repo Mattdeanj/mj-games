@@ -816,3 +816,5 @@ body.pad.seat #menu .pad-at, body.pad.seat #sheet .pad-at { outline: 3px solid v
 .split-join { display: grid; gap: 10px; margin-top: 12px; } .split-join[hidden], .split-join [hidden] { display: none !important; } .split-join .net-in { width: 220px; max-width: 100%; }
 .split-keys { display: flex; flex-wrap: wrap; gap: 6px; max-width: 640px; } .split-keys .key { min-width: 44px; justify-content: center; }
 .seat-room { flex-basis: 100%; margin: 0; color: var(--bone); } .seat-room b { font: 600 26px/1 var(--display); letter-spacing: .08em; color: var(--amber); margin-right: 8px; }
+/* ---- voice chat (js/voice.js): the key is lit while the microphone is open, brighter while you talk, struck through when muted */
+.actions .key.mine { box-shadow: 0 0 0 2px var(--bone); } .actions .key.shut span { text-decoration: line-through; } .voice-note { margin: -4px 0 4px; }

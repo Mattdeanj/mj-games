@@ -121,6 +121,8 @@ export class Hud {
     // Camera sits right after Manual: on a phone the row slides, and a key at its far end goes out of sight whenever
     // another appears (Retry obstacle, at an obstacle: just when the driver wants to look at the rig behind)
     const cam = this.act.camera = key("Camera", "Change the view", "C"); cam.onclick = () => game.nextCamera(); if (man) man.after(cam); else acts.prepend(cam);
+    // voice chat with the room, next to the keys that are always in reach
+    if (game.net && !game.net.local) { const vk = this.act.voice = key("Voice", "", "J"); vk.onclick = () => game.pressVoice(); cam.after(vk); }
     // the gear keys fold away too, behind one small key, and the choice is remembered
     const fold = this.actsFold = key("▾", "Hide these keys"); fold.classList.add("acts-fold"); fold.onclick = () => this.showActs(); acts.append(fold);
     right.append(acts, feet); root.append(left, right); this.showActs(!game.settings.hideActs, true);
@@ -208,10 +210,18 @@ export class Hud {
       this.act.jump.hidden = this.act.strap.hidden = !on;
       if (on) { this.act.jump.firstChild.textContent = "Jump to " + (g.jumpT || c).name; this.act.strap.firstChild.textContent = c.strap ? "Strap off" : "Strap"; this.act.strap.setAttribute("aria-pressed", c.strap); }
       let n = 1; for (const r of g.remotes.values()) if (r) n++;
-      if (g.net.local) this.gap(); else this.room.textContent = g.net.up ? "Room " + g.net.code + " · " + (n > (g.net.pair ? 2 : 1) ? n + " drivers" : "waiting for a friend") : "Room " + g.net.code + " · offline";
+      if (g.net.local) this.gap(); else this.room.textContent = g.net.up ? "Room " + g.net.code + " · " + (n > (g.net.pair ? 2 : 1) ? n + " drivers" : "waiting for a friend") + ({ on: " · mic on", muted: " · muted" }[this._vs] || "") : "Room " + g.net.code + " · offline";
       this.room.classList.toggle("alone", n < (g.net.pair ? 3 : 2) && !g.net.local); this.room.classList.toggle("down", !g.net.up);
     }
+    this.voice();
     if (this.act.reset) this.act.reset.firstChild.textContent = uses["tow-strap"] > 0 ? "Tow to trail" : "Back to trail";
+  }
+  // The Voice key says what the microphone is doing: lit while it is open.
+  voice() {
+    const b = this.act.voice, V = this.g.app.voice; if (!b || !V) return; const s = V.state; if (s !== this._vs) { this._vs = s; return this.sync(); }      // (the room line says it too, for when the keys are folded away)
+    const t = { off: "Voice", wait: "Voice …", on: "Mic on", muted: "Muted", listen: "No mic" }[s];
+    if (b.firstChild.textContent !== t) b.firstChild.textContent = t; b.setAttribute("aria-pressed", s === "on"); b.classList.toggle("mine", s === "on" && !!V.me); b.classList.toggle("shut", s === "muted");
+    const tip = { off: "Voice chat is off. Press to talk with your friends", wait: "Your browser is asking for the microphone", on: "Your friends can hear you. Press to mute", muted: "You are muted. Press to talk", listen: "Listening only: no microphone" }[s]; if (b._tip !== tip) { b._tip = tip; b.title = tip + " (J)"; b.setAttribute("aria-label", tip); }
   }
   // Split screen: where the other driver is along the trail, in the place of the room's code.
   gap() {
