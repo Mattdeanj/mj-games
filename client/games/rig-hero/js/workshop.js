@@ -44,7 +44,7 @@ const hose = (pts, r, n = 16, m = 7) => new THREE.TubeGeometry(new THREE.Catmull
 
 // Shapes gathered by finish, then merged: one mesh for each finish.
 class Kit {
-  constructor(mats) { this.mats = mats; this.lists = {}; this.at = new THREE.Matrix4(); }
+  constructor(mats) { this.detail = !!mats.alloy; this.mats = mats; this.lists = {}; this.at = new THREE.Matrix4(); }
   // Everything added inside fn stands at x, y, z, turned by yaw.
   in(x, y, z, yaw, fn) { const was = this.at.clone(); this.at.multiply(new THREE.Matrix4().makeRotationY(yaw).setPosition(x, y, z)); fn(); this.at.copy(was); return this; }
   add(finish, color, geo, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
@@ -204,7 +204,23 @@ const HOIST = Math.PI + 0.95;      // which way the hoist stands: its mast behin
 // Its front (pulleys) faces -Z, its middle is the origin. e: engineOf() in rigs.js: its layout, its boost, its stage.
 const COVERS = ["#2b2d30", "#a8281c", "#cf8f25", "#2a5f9a"];      // rocker covers by upgrade stage
 function buildEngine(k, e) {
+  const full = k.detail, stage = e.tune || 0, diesel = e.fuel === "diesel";
+  const cast = "#676e72", bright = "#c4c9cc", rubber = "#181a1d", brass = "#ba8445";
   if (e.lay === "ev") {
+    if (full) {
+      // Inverter lid, sealed flange, liquid cooling fins and the shaft bearing housings.
+      k.add("matte", rubber, box(.455,.009,.353), -.04,.307,.03)
+        .add("alloy", cast, soft(.45,.03,.35,.012), -.04,.331,.03);
+      for (let i=-5;i<=5;i++) k.add("alloy", bright, box(.34,.012,.009), -.04,.35,.03+i*.025);
+      for (const side of [-1,1]) {
+        const x = side*.32 + .03;
+        k.add("alloy",cast,rodX(.08,.12),x,-.05,.14).add("matte",rubber,rodX(.055,.16),x,-.05,.14);
+        for (let i=0;i<12;i++) k.add("alloy",bright,rodX(.011,.014,6),side*.256-.06,.187*Math.cos(i*TAU/12),.187*Math.sin(i*TAU/12));
+        for(let i=-2;i<=2;i++) k.add("alloy",bright,cyl(.008,.012,6),-.04+i*.099,.348,.03+side*.152);
+      }
+      for (const z of [-.06,.02,.1]) k.add("matte",rubber,rodX(.027,.06,8),-.28,.269,z).add("alloy",brass,rodX(.025,.025,8),-.32,.269,z);
+      for(const z of [-.1,-.04]) k.add("matte",rubber,hose([[.13,.26,z],[.32,.24,z],[.38,.12,z],[.34,.05,z]],.013,9));
+    }
     k.add("steel", "#8f9598", rodX(0.2, 0.42, 30), -0.06, 0, 0).add("steel", "#74797c", rodX(0.215, 0.06, 30), -0.28, 0, 0).add("steel", "#74797c", rodX(0.215, 0.06, 30), 0.16, 0, 0); for (let i = 0; i < 16; i++) k.add("steel", "#a7acae", box(0.36, 0.02, 0.014).translate(0, 0.205, 0).rotateX(i / 16 * TAU), -0.06, 0, 0);
     k.add("steel", "#7d8285", soft(0.17, 0.36, 0.42, 0.06), 0.27, -0.03, 0.05).add("paint", "#d7d9d6", soft(0.46, 0.13, 0.36, 0.03), -0.04, 0.27, 0.03).add("steel", STEEL, rodX(0.035, 0.98, 14), 0, -0.05, 0.14);
     for (const z of [-0.06, 0.02, 0.1]) k.add("matte", "#e2660f", hose([[-0.25, 0.27, z], [-0.38, 0.26, z], [-0.4, 0.1, z], [-0.3, 0.02, z]], 0.017)); return 0.36;
@@ -213,14 +229,93 @@ function buildEngine(k, e) {
   const front = -L / 2;
   k.add("steel", iron, soft(inline ? 0.28 : 0.34, 0.3, L, 0.03), 0, -0.04, 0).add("matte", "#1a1b1c", soft(0.27, 0.15, L * 0.92, 0.05), 0, -0.25, 0.01);
   k.add("steel", "#8b9093", rodZ(0.2, 0.12, 24, 0.17), 0, -0.05, L / 2 + 0.05).add("steel", "#7b8083", rodZ(0.13, 0.34, 18, 0.09), 0, -0.08, L / 2 + 0.27);      // bell housing and the front of the gearbox
+  if (full) {
+    // Sump flange and core plugs. The starter sits against the ring gear.
+    k.add("matte",rubber,box(.307,.022,L*.96),0,-.19,0)
+      .add("alloy",cast,box(.31,.012,L*.965),0,-.203,0)
+      .add("alloy",cast,rodZ(.209,.032,28),0,-.05,-front)
+      .add("matte",rubber,rodZ(.176,.014,24),0,-.05,-front+.108);
+    for(let j=0;j<9;j++){
+      const z=-front+.132+.034*j;
+      k.add("alloy",j%3 ? cast : bright,rodZ(.14-.004*j,.012,16),0,-.08,z);
+    }
+    for(const a of [-1,1]){
+      for(let i=0;i<per;i++){
+        const z=z0+i*P, x=a*(inline ? .14:.17);
+        k.add("alloy",cast,box(.025,.25,.016),x,-.055,z-P*.42)
+          .add("alloy","#4b4c48",rodX(.028,.014,10),x,-.06,z)
+          .add("alloy",bright,cyl(.009,.016,6),a*.14,-.215,z);
+      }
+      k.add("matte",rubber,rodZ(.013,L*.84,7),a*.16,-.14,0);
+    }
+    k.add("matte",rubber,rodZ(.056,.19),-.189,-.092,-front-.085)
+      .add("alloy",cast,rodZ(.062,.042),-.189,-.092,-front-.012)
+      .add("alloy",bright,rodZ(.026,.123),-.215,-.033,-front-.085)
+      .add("alloy",cast,rodX(.046,.12),-.146,-.136,front+.14)
+      .add("alloy",bright,cyl(.044,.014),-.18,-.14,front+.14)
+      .add("matte","#ddd6be",cyl(.041,.036),-.18,-.195,front+.14)
+      .add("alloy",cast,cyl(.04,.008),-.18,-.249,front+.14);
+    for(let i=0;i<10;i++) k.add("alloy",cast,box(.007,.021,.006).translate(.038,0,0).rotateY(i*TAU/10),-.18,-.232,front+.14);
+    const dx=inline?-.19:-.296;
+    k.add("alloy",bright,hose([[-.13,-.21,front+.06],[dx,-.025,front-.01],[dx,.22,front]],.007,9,5))
+      .add("paint","#ffc134",ring(.022,.007,12,5),dx,.24,front);
+    for(const [x,y,r] of [[0,-.12,.085],[0,.06,.06],[.17,.12,.045],[-.17,.02,.05]]) {
+      k.add("alloy",bright,ring(r*.76,.005,16,4),x,y,front-.054)
+        .add("alloy",cast,rodZ(.014,.018,6),x,y,front-.062);
+      for(let i=0;i<5;i++) k.add("matte",rubber,rodZ(.006,.006,6),x+r*.395*Math.cos(TAU*i/5),y+r*.395*Math.sin(TAU*i/5),front-.058);
+    }
+  }
   // one bank of cylinders: its head, its cover, its exhaust. `out` is the exhaust side.
   const bank = (ang, out) => k.in(0, 0, 0, 0, () => {
     const q = (g, x, y, z) => g.translate(x, y, z).rotateZ(ang);
     k.add("steel", iron, q(soft(0.2, 0.2, L * 0.96, 0.02), 0, 0.17, 0)).add("steel", "#9a9fa2", q(soft(0.21, 0.09, L * 0.95, 0.015), 0, 0.3, 0)).add("paint", cover, q(soft(0.16, 0.085, L * 0.9, 0.03), 0, 0.385, 0)); for (let i = 0; i < 3; i++) k.add("paint", cover, q(box(0.02, 0.012, L * 0.8), -0.04 + i * 0.04, 0.43, 0));
     k.add("steel", "#c9ccce", q(cyl(0.028, 0.03, 12), -0.03, 0.44, front * 0.62));
     const v = (x, y) => [x * Math.cos(ang) - y * Math.sin(ang), x * Math.sin(ang) + y * Math.cos(ang)], a = v(out * 0.1, 0.29), b = v(out * 0.21, 0.27), cx = flat ? b[0] * 0.86 : out * (inline ? 0.27 : 0.33);
-    for (let i = 0; i < per; i++) { const z = z0 + i * P; k.add("steel", "#a5927a", hose([[a[0], a[1], z], [b[0], b[1], z], [cx + out * 0.02, flat ? -0.12 : 0.03, z * 0.8 + 0.03], [cx, -0.2, z * 0.35 + 0.1]], 0.02, 9, 7)); k.add("matte", "#b43a1e", bar(V(...v(0.0, 0.43), z), V(...v(out * 0.115, 0.32), z), 0.006, 5)); }
-    k.add("steel", "#a5927a", bar(V(cx, -0.2, 0.02), V(cx, -0.24, L / 2 + 0.24), 0.036, 12)); return cx;
+    if (full) {
+      // Head gasket, cover lip, fuel rail and harness. Work in bank coordinates until the exhaust bends away.
+      k.add("matte",rubber,q(box(.214,.009,L*.96),0,.255,0))
+        .add("alloy",bright,q(box(.194,.012,L*.928),0,.346,0))
+        .add("matte",rubber,q(box(.187,.009,L*.92),0,.356,0))
+        .add("alloy",diesel?brass:cast,q(rodZ(diesel ? .016:.01,L*.86,8),out*.104,.372,0))
+        .add("matte",rubber,q(rodZ(.01,L*.84,7),-out*.078,.414,0));
+      for(let i=0;i<per;i++) {
+        const z=z0+i*P;
+        for(const side of [-1,1]) k.add("alloy",bright,q(cyl(.011,.014,6),side*.081,.366,z))
+          .add("alloy",cast,q(box(.016,.154,.016),side*.101,.185,z-.04));
+        k.add("matte",rubber,q(box(.042,.025,.05),.016,.438,z))
+          .add("alloy",diesel?brass:bright,q(cyl(.012,.022,6),.016,.452,z))
+          .add("matte",rubber,q(box(.032,.045,.064),out*.112,.294,z))
+          .add(diesel?"alloy":"matte",diesel?bright:"#602d22",hose([[.016,.455,z],[out*.084,.451,z+.016],[out*.128,.38,z],[out*.098,.365,z]],.006,7,5).rotateZ(ang));
+      }
+      // The feed line follows the rail. Two opposed winds catch highlights on tuned braided hose.
+      if (stage>=2) {
+        for(const hand of [-1,1]){
+          const pts = Array.from({length:73},(_,i)=>{
+            const t=i/72, a=TAU*12*t*hand;
+            return [out*.104+.011*Math.cos(a),.372+.011*Math.sin(a),(t-.5)*L*.76];
+          });
+          k.add("alloy",hand>0?bright:cast,hose(pts,.0026,72,3).rotateZ(ang));
+        }
+      }
+      const line = stage>1?bright:rubber;
+      k.add(stage>1?"alloy":"matte",line,hose([[out*.104,.37,-front*.86],[out*.14,.36,-front],[out*.135,.18,-front-.025],[out*.1,.1,-front]],.012,12,6).rotateZ(ang));
+      for(const t of [-1,1]) k.add("alloy",stage>1?"#3268ae":bright,q(rodZ(.018,.036,6),out*.104,.372,t*L*.4));
+    }
+    const metal = ["#806554","#a08061","#b8aca0","#d4d6d9"][stage];
+    for (let i=0;i<per;i++) {
+      const z=z0+i*P, end=.105+z*.29;
+      if (!full) {
+        k.add("steel","#a5927a",hose([[...a,z],[...b,z],[cx+out*.02,flat?-.12:.03,z*.8+.03],[cx,-.2,z*.35+.1]],.02,9,7));
+        k.add("matte","#b43a1e",bar(V(...v(0,.43),z),V(...v(out*.115,.32),z),.006,5));
+        continue;
+      }
+      const r=.023+stage*.0015;
+      k.add("alloy",metal,hose([[...a,z],[...b,z],[cx+out*(.041+.018*(i%2)),flat?-.14:.022,z*.89+.022],[cx+out*.03,-.143,end-.018],[cx,-.202,end]],r,13,8))
+        .add("alloy",stage>1?"#8b7161":cast,q(rodX(r+.006,.027,9),out*.143,.284,z));
+    }
+    k.add(full?"alloy":"steel", full?metal:"#a5927a",bar(V(cx,-.2,full?-.015:.02),V(cx,-.24,L/2+.24),full ? .048:.036,12));
+    if(full) k.add("alloy",bright,rodZ(.056,.024,12),cx,-.24,L/2+.23)
+      .add("matte",rubber,rodZ(.04,.01,12),cx,-.24,L/2+.245);
   });
   let top;
   if (inline) { bank(0, 1); top = 0.43; k.add("steel", "#9a9fa2", soft(0.12, 0.12, L * 0.8, 0.04), -0.24, 0.26, 0); for (let i = 0; i < per; i++) k.add("steel", "#9a9fa2", rodX(0.026, 0.12, 10), -0.15, 0.27, z0 + i * P); }
@@ -236,9 +331,39 @@ function buildEngine(k, e) {
     if (e.fuel === "carb") { k.add("steel", "#b9a878", soft(0.14, 0.09, 0.16, 0.02), 0, ty + 0.09, 0).add("steel", "#d5d8da", cyl(0.17, 0.07, 28), 0, ty + 0.17, 0).add("matte", "#26221b", cyl(0.172, 0.04, 28), 0, ty + 0.17, 0); top = ty + 0.22; }
     else { k.add("matte", "#1d1f21", soft(0.27, 0.11, L * 0.72, 0.045), 0, ty + 0.09, 0); for (let i = 0; i < per; i++) for (const s of [-1, 1]) k.add("matte", "#2a2d30", bar(V(s * 0.06, ty + 0.1, z0 + i * P), V(s * 0.19, ty + 0.02, z0 + i * P), 0.024, 9)); k.add("steel", STEEL, rodZ(0.045, 0.1, 16), 0, ty + 0.09, front + 0.02); top = ty + 0.15; }
   }
+  if(full) {
+    const blower=e.blower || e.ind==="sc";
+    if(blower){
+      k.add("alloy",cast,rodZ(.048,-front*.52),0,ty+.12,front*.82)
+        .add("alloy",rubber,rodZ(.045,.015),0,ty+.12,front-.108);
+      for(let i=-2;i<=2;i++) k.add("alloy",bright,box(.006,.07,.009),i*.036,ty+.275,-.124);
+    } else if(e.fuel==="carb"){
+      for(let i=0;i<40;i++) k.add("matte","#b89666",box(.007,.042,.012).translate(0,0,.172).rotateY(i*TAU/40),0,ty+.17,0);
+      k.add("alloy",brass,cyl(.018,.022,6),0,ty+.21,0);
+    } else {
+      const x=inline?-.24:0,y=inline ? .265:flat ? .235:ty+.09,r=.048+.007*stage;
+      k.add("alloy",cast,rodZ(r,.15,18),x,y,front+.038).add("alloy",bright,rodZ(r+.006,.014,18),x,y,front-.036)
+        .add("matte",rubber,rodZ(r-.008,.01,18),x,y,front-.042);
+      if(e.lay==="v8f"||e.lay==="v10"){
+        for(const side of [-1,1]) for(let i=0;i<per;i++){
+          const z=z0+i*P;
+          k.add("alloy",bright,cyl(.028,.102,12,.047),side*.084,.446,z)
+            .add("matte",rubber,cyl(.04,.006,12),side*.084,.497,z);
+        }
+        top=.505;
+      } else if(!inline&&!flat) for(let i=0;i<per;i++)
+        k.add("paint",stage?cover:"#444748",soft(.285,.095,.061+.008*stage,.029),0,.383,z0+i*P);
+    }
+    top=Math.max(top,inline ? .468:flat ? .305:.445);
+  }
   // turbos: the snail, its two pipes and the wastegate
   const snail = (s, z) => { const x = s * (flat ? 0.4 : 0.37), y = flat ? -0.12 : 0.02; k.add("steel", "#c3c8ca", ring(0.075, 0.04, 22, 10), x, y, z).add("steel", "#c3c8ca", rodZ(0.05, 0.1, 18), x, y, z - 0.07).add("matte", "#0c0c0c", rodZ(0.038, 0.105, 16), x, y, z - 0.072).add("steel", "#8a6a4d", ring(0.07, 0.042, 22, 10), x, y, z + 0.11).add("steel", "#74583f", rodZ(0.045, 0.12, 16), x, y, z + 0.2).add("steel", "#d9a13a", cyl(0.022, 0.07, 12), x + s * 0.1, y + 0.05, z + 0.1);
-    k.add("steel", "#b9bec1", hose([[x, y + 0.08, z], [x * 0.95, y + 0.26, z - 0.06], [x * 0.5, ty + 0.12, front - 0.02], [0, ty + 0.09, front + 0.04]], 0.03, 16, 10)); };
+    if(full) {
+      k.add("alloy",bright,ring(.047,.007,16,5),x,y,z-.12).add("alloy",bright,rodZ(.012,.018,8),x,y,z-.13);
+      for(let i=0;i<8;i++) k.add("alloy",cast,box(.009,.027,.006).translate(.005,.022,0).rotateZ(TAU*i/8),x,y,z-.127);
+      k.add("alloy",brass,bar(V(x+s*.1,y+.05,z+.1),V(x+s*.065,y+.013,z+.18),.006,5));
+    }
+    k.add("steel", "#b9bec1", hose([[x, y + 0.08, z], [x * 0.95, y + 0.26, z - 0.06], [x * 0.5, ty + 0.12, front - 0.02], [full && inline ? -.24 : 0, full && inline ? .265 : full && flat ? .235 : ty + .09, front + .04]], full ? .034 + .004*stage : .03, 16, 10)); };
   const boost = e.ind === "twin" ? 2 : e.ind === "turbo" ? 1 : e.ind ? 0 : e.air === "twin" ? 2 : e.air === "turbo" ? 1 : 0;
   if (boost) snail(1, front + 0.13); if (boost > 1) snail(-1, front + 0.13);
   // the front: crank, water pump and alternator on one belt
@@ -253,6 +378,7 @@ export class Workshop {
   constructor({ lite = false } = {}) {
     this.lite = lite; const g = this.group = new THREE.Group(), S = o => new THREE.MeshStandardMaterial(Object.assign({ vertexColors: true }, o)); this.tex = []; this.flatMats = [];
     this.mats = { paint: S({ roughness: 0.42, metalness: 0.12 }), steel: S({ roughness: 0.34, metalness: 0.82 }), matte: S({ roughness: 0.88, metalness: 0 }), glow: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }) };
+    if (!lite) this.mats.alloy = S({ roughness: 0.27, metalness: 0.58 });
     const X = ROOM.x, Z = ROOM.z, H = ROOM.h, add = (parent, w, h, draw, pw, ph, o = {}) => { const t = sheet(pw, ph, draw); this.tex.push(t); const m = o.lit ? new THREE.MeshBasicMaterial({ map: t }) : new THREE.MeshStandardMaterial({ map: t, roughness: o.rough ?? 0.92, metalness: 0 }); this.flatMats.push(m); const q = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); q.receiveShadow = !o.lit; parent.add(q); return q; };
     const floor = add(g, X * 2, Z * 2, floorArt, lite ? 512 : 1024, Math.round((lite ? 512 : 1024) * Z / X), { rough: 0.55 }); floor.rotation.x = -Math.PI / 2;
     // each wall is a group with its face toward +X in its own frame, so it is dressed as if it were always the left wall
@@ -360,7 +486,11 @@ export class Workshop {
     if (this.motor) { this.sling.remove(this.motor); this.motor.traverse(o => o.geometry && o.geometry.dispose()); }
     const k = new Kit(this.mats), top = buildEngine(k, e), drop = -1.08; const m = this.motor = new THREE.Group(), body = k.bake(); body.position.y = drop; body.rotation.y = 0.55 - HOIST; m.add(body);
     // the chain: down from the boom to a ring, then to the engine's two ends
-    const c = new Kit(this.mats), ry = Math.max(drop + top + 0.18, -0.52); c.add("steel", STEEL, bar(V(0, 0.02, 0), V(0, ry, 0), 0.012, 6)).add("steel", STEEL, ring(0.035, 0.01, 14, 6), 0, ry, 0); for (const s of [-1, 1]) c.add("steel", "#c0c4c6", bar(V(0, ry, 0), V(0.0, drop + Math.min(0.3, top - 0.04), s * 0.2), 0.008, 5)); m.add(c.bake()); this.sling.add(m); return kind;
+    const c = new Kit(this.mats), ry = Math.max(drop + top + 0.18, -0.52); c.add("steel", STEEL, bar(V(0, 0.02, 0), V(0, ry, 0), this.lite ? .012 : .003, 6)).add("steel", STEEL, ring(0.035, 0.01, 14, 6), 0, ry, 0); for (const s of [-1, 1]) c.add("steel", "#c0c4c6", bar(V(0, ry, 0), V(0.0, drop + Math.min(0.3, top - 0.04), s * 0.2), 0.008, 5)); if (!this.lite) {
+      const count=Math.ceil(-ry/.041);
+      for(let i=0;i<count;i++) c.add("steel",i%2?"#c8c9c4":STEEL,ring(.016,.005,8,4).scale(1,1.6,1),0,ry*(i+.5)/count,0,0,i%2?1.26:-.3);
+    }
+    m.add(c.bake()); this.sling.add(m); return kind;
   }
   hang(dy, swing) { this.sling.position.y = 2.1; this.motor && (this.motor.position.y = dy); this.sling.rotation.z = swing; }
   look(cam, out = false) {
