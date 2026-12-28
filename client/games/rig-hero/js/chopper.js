@@ -14,7 +14,7 @@
 //  - Computers, friends' reports and Kid controls drive it with pedals and a wheel, like any rig: it then flies FLY_AT over the ground by itself.
 //  - With its engines dead the rotor windmills: it comes down turning, not like a stone.
 // `veh.wheels` stays four entries long because the marks, the dust, the coach and the gauges read it.
-import { DIRT } from "./surfaces.js";
+import { DIRT, SURFACES } from "./surfaces.js";
 import { lines, carry } from "./tracks.js";
 
 const G = 9.81, one = x => x < 0 ? 0 : x > 1 ? 1 : x, lim = (x, a) => x < -a ? -a : x > a ? a : x;
@@ -45,6 +45,12 @@ export class Chopper {
   stand() {}
   // What it flies over: the ground, or the water on it.
   _floor(x, z) { const w = this.veh.world, y = w.height(x, z); return w.waters && w.waters.length || w.sea != null ? y + Math.max(0, w.waterDepth(x, z, y)) : y; }
+
+  // The air it pushes down, once a frame: dust off the ground under it, or spray off water, rolling outwards. far: how far from the camera's own rig.
+  wash(g, dt, far = 0) {
+    const V = this.veh, w = V.world, P = g.parts; if (!P || !w || far > 160 || this.rpm < 0.75 || this.clear > 13) return; const p = V.p, k = (1 - this.clear / 13) * (this.up ? 1 : 0.25), y0 = w.height(p[0], p[2]), wet = w.waterDepth(p[0], p[2], y0) > 0.1, s = SURFACES[w.surface(p[0], p[2])] || {}, much = (wet ? 0.8 : s.dust || 0.15) * k * (g.rain ? 0.2 : 1) * (g.q || 1); this.dust = (this.dust || 0) + dt * 70 * much;
+    const [r, q, b] = wet ? [0.86, 0.92, 0.95] : (g.view.pal.cls[w.surface(p[0], p[2])] || [0.4, 0.35, 0.3]).map(c => Math.pow(c, 0.45) * 1.02); for (; this.dust > 1; this.dust--) { const a = Math.random() * 6.283, d = 4 + Math.random() * 4.5, x = p[0] + Math.cos(a) * d, z = p[2] + Math.sin(a) * d, sp = 5 + Math.random() * 5; P.emit(x, w.height(x, z) + 0.15 + (wet ? this._floor(x, z) - w.height(x, z) : 0), z, Math.cos(a) * sp + V.v[0] * 0.2, 0.4 + Math.random() * 1.1, Math.sin(a) * sp + V.v[2] * 0.2, r, q, b, 0.3 * Math.min(1, 0.4 + much), 0.7 + Math.random() * 0.9, 1 + Math.random() * 0.9, -0.1, 1.6); }
+  }
 
   follow(W) {      // a friend's (js/remote.js): the rotor turns, and what it blows up comes from under it
     const V = this.veh; if (!V.world) return; const y = this._floor(V.p[0], V.p[2]); this.clear = V.p[1] - V.cgH - y; this.up = this.clear > 0.25; this.rpm += ((this.up ? 1 : IDLE) - this.rpm) * 0.05; this.pull = this.up ? 1 : 0.2; this._read(W, y);

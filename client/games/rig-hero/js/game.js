@@ -50,6 +50,7 @@ import { City } from "./city.js";
 import { Drag } from "./drag.js";
 import { Arena, rearSteerKey } from "./arena.js";
 import { Derby } from "./derby.js";
+import { ceiling } from "./derby-core.js";
 import { Brawl, CALL } from "./brawl.js";
 import { Husk, leave, pod, remake, Stock } from "./batpod.js";
 import { Harm } from "./harm.js";
@@ -450,7 +451,7 @@ export class Game {
     this.feel.step(v, dt, !v.ev && v.rpm > 0.985 && Math.abs(inp.drive) > 0.5);
     // events from the physics
     for (const e of v.events) {
-      if (e.type === "hit") { this.sound.thump(e.amount); if (this.input.pads) this.input.pads.pulse(Math.min(1, 0.15 + e.amount / 4), 90 + Math.min(200, e.amount * 35)); if (e.amount > 1) this.feel.tap(0.2 + e.amount / 5, true); if (e.amount > 2.5) this.hud[e.kind === "water" ? "say" : "news"](e.kind === "roof" ? "The roof took that one." : e.kind === "landing" ? "Hard landing." : e.kind === "rig" ? "You two hit each other." : e.kind === "car" ? "You hit a car." : e.kind === "water" ? "Water in the engine. It'll restart in a few seconds." : "That hit the " + (e.kind === "belly" || e.kind === "diff" || e.kind === "rocker" ? "underside" : e.kind) + ".", 2.5); }
+      if (e.type === "hit") { this.sound.thump(e.amount); if (this.input.pads) this.input.pads.pulse(Math.min(1, 0.15 + e.amount / 4), 90 + Math.min(200, e.amount * 35)); if (e.amount > 1) this.feel.tap(0.2 + e.amount / 5, true); if (e.amount > 2.5) this.hud[e.kind === "water" ? "say" : "news"](e.kind === "roof" ? "The roof took that one." : e.kind === "landing" ? "Hard landing." : e.kind === "rig" ? "You two hit each other." : e.kind === "car" ? "You hit a car." : e.kind === "water" ? "Water in the engine. It'll restart in a few seconds." : "That hit the " + (e.kind === "belly" || e.kind === "diff" || e.kind === "rocker" ? "underside" : this.flies && e.kind === "bumper" ? "nose" : this.flies && e.kind === "roof" ? "rotor" : this.flies && e.kind === "landing" ? "landing gear" : e.kind) + ".", 2.5); }
             else if (e.type === "launch") this.hud.say(e.go ? "Launch!" : this.race && this.race.holding || this.rally && this.rally.holding ? "Launch control ready. Keep the gas down: it goes on the green." : "Launch control ready. Let go of the brake.", e.go ? 1.2 : 3);
             else if (e.type === "sway-auto") { this.hud.say("Sway bar reconnected at speed.", 3); this.hud.sync(); }
             // a clutch box leant on at a standstill; and, once a drive, how much the height is costing this engine
@@ -1070,6 +1071,7 @@ export class Game {
   get flies() { return !!(this.rig.tracks && this.rig.tracks.rotor) && !this.kid; }
   // The stick as the view has it -> a way over the ground, and the nose where the view looks: turn the view and the helicopter comes round after it.
   _pilot(dt, inp) {
+    { const C = this.veh.tracks, B = this.brawl && this.brawl.on; if (B && this.harm && this.harm.me) ceiling(this.veh, this.harm.me.dmg, true); else if (!this.derby && C.cap < 99) { C.cap = Infinity; this.veh.topOut = 0; } }      // (a demolition on the spot has the derby's ceiling)
     const v = this.veh, V = VIEWS[this.cam], { x, y } = inp.way, m = Math.hypot(x, y), hd = v.heading(), W = this.way || (this.way = { rel: 0, m: 0, up: 0 }), K = this.input.keys, on = c => K.has(c) ? 1 : 0;
     const kx = on("ArrowRight") - on("ArrowLeft"), ky = on("ArrowDown") - on("ArrowUp"); W.k = kx || ky ? Math.min(1, (W.k || 0.25) + dt * 1.8) : 0; if (W.k && !this.paused) this._look_by(kx * 2 * W.k * dt, ky * 0.9 * W.k * dt);
     if (V.orbit && !V.yaw) { this.camYaw += this.orbit; this.orbit = 0; }
@@ -1281,7 +1283,7 @@ export class Game {
         c.x += d(0); c.y += d(1); c.z += d(2); l.x += e(0); l.y += e(1); l.z += e(2);
       }
       const ahead = 2.5 - (portrait ? 5 : 2) * Math.max(0, (Math.sin(pitch) - 0.6) / 0.4);
-      lx = p[0] + Math.sin(yaw) * ahead; lz = p[2] - Math.cos(yaw) * ahead; ly = p[1] + (portrait ? -0.9 : 0.7);
+      lx = p[0] + Math.sin(yaw) * ahead; lz = p[2] - Math.cos(yaw) * ahead; ly = p[1] + (portrait ? -0.9 : 0.7); if (this.flies && V.orbit && this.cam !== 4) { ty += 2.4; ly += 3.6; }      // (over the rotor, and the helicopter low in the picture: it flies toward the middle of the view and shoots at it)
       // Weapons go where the view points, so with a wall behind them it goes on pointing where it did: the camera comes in over the roof, and looks the same way
       if (tight && near < 1) { ty = Math.max(ty, p[1] + this.rig.roof - v.cgH + Math.min(1.1, (1 - near) * 4)); lx += tx - wx; ly += ty - wy; lz += tz - wz; }
     }
@@ -1289,7 +1291,7 @@ export class Game {
     // Easing toward a moving rig leaves the camera behind by its speed over the easing rate: 9 m at 140 mph, and the point
     // it looks at ended up behind the car. So as speed builds, both are carried along with the rig and only the rest is
     // eased. Sideways and forwards only (bumps stay soft), and not at a crawl, where the easing hides the rocking.
-    const was = this._camP || (this._camP = [p[0], p[2]]), mx = p[0] - was[0], mz = p[2] - was[1]; was[0] = p[0]; was[1] = p[2];
+    const was = this._camP || (this._camP = [p[0], p[2]]), mx = p[0] - was[0], mz = p[2] - was[1]; was[0] = p[0]; was[1] = p[2]; if (this.flies && !snap && !flying && this._look && V.orbit) { const my = v.v[1] * dt * 0.8; cam.position.y += my; this._look.y += my; }
     if (!snap && !flying && this._look) {
       const u = Math.min(1, Math.max(0, (Math.hypot(v.v[0], v.v[2]) - 4) / 10)), c = u * u * (3 - 2 * u);
       if (V.orbit) { cam.position.x += mx * c; cam.position.z += mz * c; }

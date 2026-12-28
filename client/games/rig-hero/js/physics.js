@@ -368,6 +368,7 @@ export class Vehicle {
     this.roll = Math.atan2(m[1], m[4]);
     this.upY = m[4];
     let air = true; for (const wh of this.wheels) if (wh.contact) air = false;
+    if (air && this.rig.tracks && this.rig.tracks.rotor) air = false;      // (a helicopter in the air is where it belongs: no landing to brace for)
     if (!air) this.landT = this.airborne > LAND_AFTER && this.speed > AIR_FROM && !this.world.arena ? LAND_FOR : Math.max(0, this.landT - dt);
     this.airborne = air ? this.airborne + dt : 0;
     // sway bar reconnects itself at speed, as the real ones do

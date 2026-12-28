@@ -904,7 +904,9 @@ export class Workshop {
   // The work yard in front of the garage, for a rig that is too big to go in (`yard: true` on its row in js/rigs.js; the owner,
   // 2026-12-28: "Think about how you're going to display those in the garage too"). The lot's fence goes, the hills and the sky stand
   // further back, and there is dirt that machines have worked: YARD.r metres round YARD.z are clear of anything. Made the first time it is wanted.
-  yard(on) {
+  // pad: the rig flies, and stands on a landing pad in the middle of it
+  yard(on, pad = false) {
+    if (on && pad && !this.pad) { if (!this.site) this._yard(); this._pad(); } if (this.pad) this.pad.visible = !!(on && pad);
     if (!!on === !!this.inYard) return; this.inYard = !!on; if (on && !this.site) this._yard();
     if (this.site) this.site.visible = this.inYard; this.rail.visible = !on; for (const g of this.ground) g.visible = !on;
     const far = on ? 2.1 : 1; for (const m of [this.mesa, this.sky, this.zenith, this.stars]) if (m) { const y0 = m === this.sky ? 8.7 : m === this.zenith ? 18.4 : 0, own = m === this.mesa || m === this.stars, h = m === this.mesa && on ? 1.7 : far; m.scale.set(far, own || m === this.sky ? h : 1, far); m.position.y = y0 * far; if (own) m.position.z = -ROOM.z * (1 - far); if (m === this.sky) m.rotation.y = on ? Math.PI : 0; m.updateMatrix(); }
@@ -925,6 +927,21 @@ export class Workshop {
     for (const [x, z] of [[-9.6, 3.6], [9.7, 2.2], [-9.4, -7.8], [9.3, -8.6]]) k.add("paint", "#d2551c", cyl(0.17, 0.62, 14, 0.03), x, 0.34, Z + z).add("paint", "#f0ece2", cyl(0.125, 0.12, 14, 0.1), x, 0.4, Z + z).add("matte", "#2a211c", box(0.42, 0.04, 0.42), x, 0.02, Z + z);
     // work lights on masts
     for (const s of [-1, 1]) k.in(s * 10.6, 0, Z + 6.6, s * -0.7, () => { k.add("paint", "#3a3d3e", cyl(0.06, 6.4, 10), 0, 3.2, 0).add("paint", "#3a3d3e", box(1.5, 0.08, 0.08), 0, 6.35, 0).add("paint", AMBER, box(0.9, 0.7, 0.6), 0, 0.42, 0); for (const x of [-0.5, 0, 0.5]) k.add("paint", DARK, box(0.42, 0.34, 0.14), x, 6.15, -0.08, 0.35).add("glow", "#fff2d0", box(0.34, 0.26, 0.02), x, 6.12, -0.165, 0.35); });
+    g.add(k.bake()); this.group.add(g);
+  }
+  // A landing pad for the helicopter: a round slab with the H and a ring on it, lamps let into its edge, and a windsock.
+  _pad() {
+    const g = this.pad = new THREE.Group(), k = new Kit(this.mats), Z = YARD.z, r = YARD.r - 0.2, n = this.lite ? 512 : 1024;
+    const t = sheet(n, n, (c, w) => {
+      const q = w / 2, R = rnd(5); c.fillStyle = "#77756f"; c.fillRect(0, 0, w, w); for (let i = 0; i < 2600; i++) { c.fillStyle = R() < 0.5 ? "rgba(40,38,34,.10)" : "rgba(225,220,205,.09)"; c.beginPath(); c.arc(R() * w, R() * w, w * (0.001 + R() * 0.012), 0, 7); c.fill(); }
+      c.strokeStyle = "rgba(30,28,25,.55)"; c.lineWidth = w * 0.0025; for (const s of [0.25, 0.5, 0.75]) { c.beginPath(); c.moveTo(w * s, 0); c.lineTo(w * s, w); c.moveTo(0, w * s); c.lineTo(w, w * s); c.stroke(); }
+      c.strokeStyle = "#d9a92f"; c.lineWidth = w * 0.022; c.beginPath(); c.arc(q, q, w * 0.462, 0, 7); c.stroke(); c.strokeStyle = "#e4e0d4"; c.lineWidth = w * 0.016; c.beginPath(); c.arc(q, q, w * 0.3, 0, 7); c.stroke();
+      c.fillStyle = "#e4e0d4"; const u = w * 0.036; c.fillRect(q - u * 3.2, q - u * 4, u * 1.5, u * 8); c.fillRect(q + u * 1.7, q - u * 4, u * 1.5, u * 8); c.fillRect(q - u * 2, q - u * 0.75, u * 4, u * 1.5);
+      for (let i = 0; i < 260; i++) { const a = R() * 6.283, d = R() * q; c.fillStyle = "rgba(70,66,60,.16)"; c.beginPath(); c.ellipse(q + Math.cos(a) * d, q + Math.sin(a) * d, w * (0.004 + R() * 0.02), w * (0.002 + R() * 0.006), a, 0, 7); c.fill(); }      // worn paint
+    }); this.tex.push(t); const m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.9, metalness: 0 }); this.flatMats.push(m);
+    const top = new THREE.Mesh(new THREE.CircleGeometry(r, 64).rotateX(-Math.PI / 2), m); top.position.set(0, 0, Z); top.receiveShadow = true; g.add(top);
+    for (let i = 0; i < 16; i++) { const a = (i + 0.5) / 16 * TAU, x = Math.cos(a) * (r + 0.02), z = Z + Math.sin(a) * (r + 0.02); k.add("paint", DARK, cyl(0.09, 0.09, 12), x, 0.045, z).add("glow", i % 4 ? "#6dffb0" : "#ffd27a", new THREE.SphereGeometry(0.062, 10, 6), x, 0.1, z); }
+    k.in(-11.6, 0, Z - 6.8, 0, () => { k.add("paint", "#c9c6bd", cyl(0.05, 5.4, 10), 0, 2.7, 0); for (let i = 0; i < 5; i++) k.add("paint", i & 1 ? "#efe9dc" : "#e0571c", cyl(0.3 - i * 0.032, 0.42, 14, 0.268 - i * 0.032).rotateZ(-Math.PI / 2 - 0.16 - i * 0.05), 0.35 + i * 0.41, 5.2 - i * 0.09 - i * i * 0.012, 0); });
     g.add(k.bake()); this.group.add(g);
   }
   // Stars, as points: painted on the sky they came out as dashes, because it is stretched a long way round.

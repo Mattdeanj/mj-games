@@ -23,12 +23,13 @@ export function buildChopper(rig, veh, scene) {
   const wheels = [0, 1, 2, 3].map(() => { const g = new THREE.Group(), spin = new THREE.Group(); g.add(spin); root.add(g); return { g, spin, fixed: [], rollSign: 1 }; });
   const mm = new THREE.Matrix4(); let previous = veh.time, clock = performance.now(), lift = 0, placed = false, a = 0.4, cone = 0;
   function sync(input) {
-    const now = performance.now(), world = veh.world, dt = world ? Math.max(0, Math.min(0.1, veh.time - previous)) : Math.min(0.1, (now - clock) / 1000); previous = veh.time; clock = now;
+    const now = performance.now(), world = veh.world && veh.world.meta && veh.world.meta.id ? veh.world : null,      // (null in the garage and at camp, which hand it a bare floor)
+       dt = world ? Math.max(0, Math.min(0.1, veh.time - previous)) : Math.min(0.1, (now - clock) / 1000); previous = veh.time; clock = now;
     if (lamp) lamp.emissiveIntensity = input?.brake > 0.05 ? 4 : 0.62;
     const m = veh.m, p = veh.p; let want = 0; if (world && world.shown && fly.clear < 0.3) for (const w of veh.wheels) want += world.shown(w.cx, w.cz, w.surf) / 4; lift = placed ? lift + (want - lift) * (1 - Math.exp(-8 * dt)) : want; placed = true;
     mm.set(m[0], m[3], m[6], 0, m[1], m[4], m[7], 0, m[2], m[5], m[8], 0, 0, 0, 0, 1); body.quaternion.setFromRotationMatrix(mm); body.position.set(p[0], p[1] + lift, p[2]);
     for (let i = 0; i < 4; i++) { const w = veh.wheels[i], g = wheels[i].g; g.position.set(w.cx, w.cy + lift, w.cz); g.quaternion.copy(body.quaternion); }
-    const rpm = world ? fly.rpm : 0; a += (world ? rpm * SPIN : SHOW) * dt; rotor.rotation.y = a % (Math.PI * 2); tail.rotation.x = (a * TAIL) % (Math.PI * 2);
+    const rpm = world ? fly.rpm : Math.max(0, fly.show || 0) ** 1.5; a += Math.max(rpm * SPIN, world ? 0 : SHOW) * dt; rotor.rotation.y = a % (Math.PI * 2); tail.rotation.x = (a * TAIL) % (Math.PI * 2);
     cone += ((world ? 0.02 * rpm + 0.05 * Math.min(1.6, fly.pull) : 0) - cone) * (1 - Math.exp(-6 * dt)); for (const b of blades) b.rotation.z = cone;
     const blur = Math.max(0, Math.min(1, (rpm - 0.25) / 0.6)); solid(1 - 0.62 * blur); disc.visible = tdisc.visible = blur > 0.01; disc.material.opacity = 0.2 * blur; tdisc.material.opacity = 0.3 * blur; disc.position.y = rotor.position.y + 0.02 + cone * T.rotor * 0.35;
     const G = veh.gun; if (G) { turret.rotation.y = -(G.gyaw === undefined ? G.yaw : G.gyaw); gun.rotation.x = G.gel === undefined ? G.el : G.gel; gun.position.z = rest + (G.tap || 0); }
