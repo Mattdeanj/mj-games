@@ -95,6 +95,10 @@ node client/games/rig-hero/tests/kid-ui.mjs          # Kid controls in the brows
 node client/games/rig-hero/tests/split.mjs           # split screen, end to end, with two made-up controllers ("Split screen check passed."; LAYOUT=stack VIEW=1536x730 for one above the other)
 node client/games/rig-hero/tests/split-places.mjs    # split screen on each kind of place: both rigs start clear of each other and drive ("Split screen places passed.")
 node client/games/rig-hero/tests/split-online.mjs    # two computers, a split screen each, in one room: four drivers ("Split screen online check passed."; START=1 with a place's id for a quick look there)
+node client/games/rig-hero/tests/drag.mjs            # drag strip: Line up is the next run, lanes, two friends ("Drag strip check passed."; PART=solo or friends)
+node client/games/rig-hero/tests/together.mjs        # Regroup, the host's next trail, the ready check: two friends in a room ("Together check passed."; PART=rules, race or move for one part)
+node client/games/rig-hero/tests/split-modes.mjs     # split screen: the keyboard, jobs together, computer rivals ("Split screen modes check passed."; keys, jobs or race for one part)
+node client/games/rig-hero/tests/playground-online.mjs # the Playground in a room
 node client/games/rig-hero/tests/voice.mjs           # voice chat: three friends, one of them only reachable through the server, then a split screen ("Voice chat check passed."; PART=friends and PART=split side by side)
 node client/games/rig-hero/tests/split-perf.mjs t34 1440x760   # what split screen costs a frame against one driver (Q=low, medium or high)
 node client/games/rig-hero/tests/garage-reset.mjs    # the Garage's Reset to factory key, and a rig change redraws everything at once ("Garage reset check passed.")
@@ -279,14 +283,32 @@ connected" when it sees two. The browser only shows a page a controller once a b
   against 0.4, memory 187 MB against 88. The two halves share one
   download of each trail file. Measured in a headless browser: **not tried on a real graphics chip, or with real
   controllers**.
-- **Not covered**: phones (under 600 px), and the claude.ai phone copy, which hide it; recovery jobs; computer rivals and
-  the convoy rig (each player's convoy is the other player); a driver on the keyboard.
+- **Not covered**: phones (under 600 px), and the claude.ai phone copy, which hide it; the computer's convoy
+  rig (each player's convoy is the other player).
+
+### One player on the keyboard, recovery jobs together, computer rivals (owner, 2026-12-28: "Go ahead and do all of them")
+
+The split screen menu has a "What to do" row: Just drive, Recovery jobs, Race rivals. The last two are for "Just us": in a
+room they are not offered, and nothing of them goes through the room server. Check: `tests/split-modes.mjs`
+(parts `keys`, `jobs`, `race`; `SHOTS=dir` saves pictures).
+- **The keyboard** (`SeatPads.takeKeys`). "Play on the keyboard" on a player's card, or "Use the keyboard" where a controller
+  has dropped out. It drives that half only, wherever the browser's focus is (`Split._listen`); the other half still needs a
+  controller. The driving keys are the one-driver game's; the arrows and Enter work the menus; Space hooks the winch
+  straight ahead while aiming. A second controller's button takes the seat over from the keyboard.
+- **A place in the menu for each half** (`PadUI._at`): a browser keeps one focus for the whole page, so each half remembers its own.
+- **Jobs together** (`Jobs.pair`, shared `split.crew`): one list of stuck rigs and one score. The rig is worked out once,
+  by the first half, and shown in the second. Each player can put a line on it (`strap`, `strap2`), and the two pulls add up. The next
+  rig waits until a player has left the last one. A player who is paused holds nobody up, and the results say who pulled what.
+- **Rivals** (`Race.pair`, shared `split.heat`): one to three, with the ordinary race's levels and lengths. The first half
+  drives them, the second draws the same rigs. One set of lights, one clock and one order; a pause stops only that player's rig.
+  `Race._clear` moves player 2 off a grid spot that overlaps (a narrow trailhead has no room for two lanes).
+- **Not covered**: rivals or jobs with friends online; city traffic is separate in each half; real controllers.
 
 ### Friends online: two computers, four drivers (owner, 2026-12-27: "you have 2 computers, both on split screen, a total of 4 players")
 
 On the split screen's own menu: Just us, Host a room, or Join a room (the code can be put in from a controller).
-- **Each driver has their own seat in the room** (`RoomNet` in `js/split.js`, one `Net` a half), so the room server is
-  unchanged: its limit of four drivers is two split screens, or one split screen and up to two friends who drive alone. A
+- **Each driver has their own seat in the room** (`RoomNet` in `js/split.js`, one `Net` a half), so the room server needs
+  nothing special: its limit of four drivers is two split screens, or one split screen and up to two friends who drive alone. A
   room with one seat left says so to a split screen.
 - **The two on one computer still use the direct link.** What the room repeats about them is dropped (`names`). A rig
   report goes to the room 15 times a second, and to the other half every frame. `RemoteRig.near` tells the two kinds apart.
@@ -297,7 +319,7 @@ On the split screen's own menu: Just us, Host a room, or Join a room (the code c
 - **A dropped connection** leaves the two halves driving together, and takes both seats again when it is back. A full room
   usually holds this computer's own old seats for a while, so `Net` asks again every 5 s for 70 s. This helps a driver alone too.
 - **Cost**: with all four rigs in view on both halves, 1469 draw calls a frame at Medium on t34 (two rigs: 658).
-- **Not covered**: the Playground (the room server only takes ids of trails and places), more than four drivers, and a real
+- **Not covered**: more than four drivers, and a real
   network: tried with two browsers and the real room code on one machine.
 
 ## Controllers
@@ -763,7 +785,7 @@ The owner wants no breaks or damage, so no card may depend on something failing.
   stick. It goes back when the view is changed or the view is tapped twice (`centreCamera`). The Camera key steps
   through `VIEWS` in `js/game.js` in the order of `VIEW_ORDER`: Chase, Far chase, Bird's eye, Side, Front bumper, Over
   the hood, Front wheel, Rear axle, and says the name of each. The ones that circle the rig (`orbit`) and the two from
-  the rig itself (`look`: hood, bumper) can be turned and tilted. `tests/camera.mjs` checks all of it. Sounds for steel dragging (`veh.scrape` from the body contacts), gravel, mud, wind, gear whine in low range,
+  the rig itself (`look`: hood, bumper) can be turned and tilted. `tests/camera.mjs` checks all of it. Sounds for steel on rock (`js/metal-sound.js`, see "Scrapes, marks and the trail score"), gravel, mud, wind, gear whine in low range,
   suspension knocks, transfer case clunk and locker hiss and snap (`js/audio.js`).
 - Logbook (`app.logbook()`, `save.log`): trails finished, best time and rig, times by rig, each obstacle conquered clean
   and in which rigs (saved the moment it happens). A run with Skip or a forward Jump to convoy is not a time.
@@ -774,7 +796,7 @@ simulated twice, so nothing can disagree about who climbed what.
 - Server: `server/rigRooms.ts`, Socket.IO namespace `/rig`, wired in `server/index.ts`. It only keeps rooms (four-letter
   code, the trail, who is in) and passes messages on, after checking them: a position report is at most 48 finite
   numbers and at most one per 30 ms per driver; other messages are from a fixed list (`strap`, `unstrap`, `conquer`,
-  `finish`, `horn`) and at most one per 150 ms. Rooms are memory only and close when empty. Tests:
+  `finish`, `horn`, `regroup`, `call`, `ready`, `race` and the like) and at most one per 150 ms. Rooms are memory only and close when empty. Tests:
   `server/tests/rigRooms.test.ts`.
 - Who may drive: guests, with a typed name. A signed-in MJ Games player's token is read if present and their username
   used. `RIG_REQUIRE_SIGN_IN=1` on the server turns guests away: that is the switch for "only buyers drive online",
@@ -782,12 +804,13 @@ simulated twice, so nothing can disagree about who climbed what.
 - Client: `js/net.js` (the link; finds the server from `?server=`, a `<meta name="rh-server">`, or the page's own site
   when the page is under `/client/games/rig-hero/`), `js/remote.js` (`RemoteRig`: another driver's rig, shown 0.13 s
   behind and eased between reports; wheels set on the ground from the reported spring travel; a name tag). In `game.js`
-  the nearest other driver stands in as `game.convoy`, so Strap and Jump work on them. A report is 23 numbers, 15 a second.
+  the nearest other driver stands in as `game.convoy`, so Strap and Jump work on them. A report is 25 numbers, 15 a second.
 - Strap: the driver who taps Strap sends the line length and which rig is in front; each side then pulls only its own
   rig toward the other's hook, so both feel it. Rigs that touch push only the local rig aside (each side does its own).
 - Joining a run in progress sets the joiner down 10 m behind the nearest driver (a skip: no time for that run).
   A dropped connection re-takes the seat by itself. A link with `?room=CODE` joins straight away.
 - Check: `node tests/online.mjs` (two browsers, the real room code): "Online convoy check passed."
+- Keeping the room together (Regroup, the next trail, the ready check): "Keeping friends together", below.
 - **Voice chat** (owner, 2026-12-27: "use the microphone from any device ... so that you can talk to each other while
   playing. It should be selectable on and off"): `js/voice.js`. Off until the driver turns it on, in Drive with friends, in
   the split screen's menu, in the pause menu, or with the Voice key (J), which then mutes and unmutes. The choice is remembered
@@ -805,6 +828,21 @@ simulated twice, so nothing can disagree about who climbed what.
   - A split screen has one microphone and one voice, on player 1's seat (`App.main`); both halves show and work it.
   - An iPhone turns all other sound down while a page has the microphone (WebKit bug 236219, open): nothing here can undo it.
   - Check: `node tests/voice.mjs`. Not tried: real devices, real networks, a real microphone (Chrome's made-up one beeps).
+- **Getting friends in** (owner, 2026-12-27, from a list he said yes to: wake the room server early, scan to join, a connection
+  meter and a voice volume for each friend): `js/friends.js`.
+  - *Waking the server*: `wake()` in `js/net.js` asks `/healthz` until it answers: as the home screen opens for a driver who has
+    typed a name before, and as Drive with friends, a room link or the split screen's Host or Join opens. The sheet says
+    "Waking" and then "ready" (`serverLine`), and asks again every five minutes while it is open, so the server stays up.
+  - *Scan to join*: hosting ends at a sheet with the room's QR code, the rig standing still until Drive. The code is the
+    `?room=CODE` link, made in the game (`js/qr.js`), so no other site sees it. Whoever scans it goes straight into the room;
+    someone new types a name first. The sheet opens again from the room line at the top of the driving screen, from "Friends and
+    room code" in the pause menu, and from "Show QR code" in a split screen's Garage.
+  - *Connection*: three bars on each friend's name plate and in that sheet (`js/link.js`), from how evenly their reports come in and
+    from their own round trip to the server (`rig:ping`, every 3 s; number 24 of a position report). This device standing still
+    for a moment is not held against them. At one bar the room line names them ("Cy is lagging"), or says your own is slow.
+  - *Loudness*: 0 to 200% in steps of 25 for each friend with voice on, remembered by name (`save.vol`). Up to 100% it is the audio
+    element's volume; above that, and on an iPhone, where a page cannot set that, the sound goes round through a gain.
+  - Checks: `node tests/friends.mjs` (`PART=join`, `PART=split`), `node tests/qr.mjs`. Not tried: a real phone's camera, real networks.
 - Where the rooms run (owner, 2026-12-27: "it won't find hosted rooms"; he chose a free room server on Render). The
   rooms function on the Vercel site (`api/rig.ts`) cannot hold rooms: Vercel runs several copies of a function, a
   connection stays on one, and a reconnect (every five minutes there) can reach another, so a friend was told "No room
@@ -813,7 +851,7 @@ simulated twice, so nothing can disagree about who climbed what.
   when the room code changes). `RIG_SERVER` in `tools/vercel-build.mjs` is its address (`/api/rig` there goes back to
   the function). Render's free plan sleeps after 15 quiet minutes and takes about a minute to wake, so `js/net.js` gives a
   server on another site 90 s for the first connection, says "Waking the game server" after 4 s, and asks `/healthz`
-  as the Drive with friends sheet opens. `ROOMS=1 node tests/online.mjs` runs the check against that server.
+  ahead of time ("Getting friends in"). `ROOMS=1 node tests/online.mjs` runs the check against that server.
 - A room whose last driver's connection dropped is kept 10 minutes (a phone that leaves the game to text the code
   closes its connection); a driver who leaves closes it at once.
 - Where it does not work: the phone copy artifact and the static site on Vercel have no game server, so the
@@ -823,6 +861,40 @@ simulated twice, so nothing can disagree about who climbed what.
   process needs the Socket.IO Redis adapter or sticky rooms; a public room list or invites; voice or quick chat;
   reporting and name filtering; cheating is not policed (a driver's own browser says where their rig is and what it
   conquered, fine among friends, not for public leaderboards).
+
+### Keeping friends together (`js/together.js`; owner, 2026-12-27, yes to: "one press brings everyone to the lead rig or the next obstacle", "host picks the next trail, everyone moves together", "a ready check and shared countdown")
+
+All three work in an online room, in a split screen, and with both at once (up to four drivers).
+- **Regroup** (gear key, 6 on a keyboard, on the rig wheel with a controller; shown once another driver is on the trail).
+  The rig furthest along that has not finished is the lead. It stays, and so does anyone within 35 m of it or waiting at the
+  obstacle it is in. The others are set down behind it, 11 m apart, never inside an obstacle. When everyone is together
+  already the key says Next obstacle and takes all of them to its start. In the Playground everyone comes to whoever pressed.
+  - Whoever presses works out every place (`plan`, `places`) and sends them in one `regroup` message, so the screens agree.
+    Each game then sets its own rig down, and that rig's run is no longer a time, as with Jump to.
+  - A child on Kid controls is brought along and cannot press it. Off during a race, on the drag strip and in the arena.
+- **Next trail** (pause menu, finish and race result). The host picks from the usual list and everyone's game loads it. Guests
+  see who picks. The host is whoever opened the room, and the longest there once they leave; they get it back when they return
+  (`key`). At one split screen either player may pick, and in a room either player at the host's computer.
+  - Server: the request `rig:trail`, from the host only, changes the room's trail and tells everyone (`Room.leg` counts the
+    moves). Seats and connection stay (`App.moved` keeps the same `Net`), so voice chat goes on through the loading.
+  - A move that comes while a trail is still loading is followed as soon as it is in (`leg`, in `App.drive`). A driver who was
+    cut off hears of it when they are back. Report number 23 says which trail a rig is on, so nobody is drawn on the wrong one.
+  - The Playground is left out of a room's list (`canHost` in `js/net.js`, `TRAIL_ID` in `server/rigRooms.ts`).
+- **The ready check** (`ReadyCheck`). Race, or Start on the drag strip, asks everyone. A card shows who is set; it stands among
+  the messages while driving and on top of the pause menu, Garage or result when one is open. Ready (Enter, or a tap of the
+  rig wheel button and then the lower button), or Sit out: that driver goes on driving and is not in the race. The lights
+  start when nobody is left to answer. After 12 s the caller may start without the ones who have not. A child is always ready.
+  - The caller repeats the call every 2 s and the others repeat their answers, so late loaders and dropped connections are
+    asked again and the server keeps nothing. Two calls at once count as both being ready.
+  - **One countdown**: `race` carries the caller's clock. With how far that runs ahead of ours (`RemoteRig.lead`) and the
+    measured trip (`Net.lag`), each screen joins the lights where they are by then, and then goes by the clock. Two browsers
+    on one test machine: green 20 ms apart; two split screens: 31 ms at most.
+- Two messages in quick succession used to be refused by the server's 150 ms rule, and the second was lost (over the line,
+  then trail finished). `Net.event` now sends them one after the other. A driver alone in a room who changed rig closed the
+  room behind them; that is fixed on the server.
+- Checks: `node tests/together.mjs`, and parts of `split.mjs`, `split-online.mjs`, `split-places.mjs` and `voice.mjs`.
+- Not confirmed by the owner: Regroup moves people without asking them; anyone but a child may press it; only the host picks
+  (no vote); 35 m, 12 s. Not tried: real devices and real networks.
 
 ## Axles, articulation, weight and the Crawl Index (owner asked 2026-12-23)
 - `AXLES` in `js/rigs.js` (`rig.ax`, front then rear, `s` solid or `i` independent) is how each rig is really built.
@@ -927,6 +999,13 @@ own render at `art/rigs/<id>.webp` (960x540, made from the in-game model), becau
   `tests/models.mjs`. Hooks in `js/rig-model.js` for the Tumbler: `wheelScale`, `openFront` (hides the stock front axle
   beam and dampers; the model has its own arms), `snorkelX`, and no roof rack; `js/gear-looks.js` skips its roll cage.
 - `tools/vercel-build.mjs` and `tools/rig-hero/artifact.mjs` copy the `art` folder.
+
+- **Rear sidewalls** (owner, 2026-12-27: "sidewalls on the back tires are not there"): the rear carcass was wound inside
+  out, so its walls were culled and you saw through to the far side. `swampTyre` in `tumbler.mjs` keeps the paddles as they
+  were over the detail kit's carcass. Nothing else on the model changed. `tests/models.mjs` now looks for a sidewall on
+  every tyre of every rig. `save(..., baked)` in `bodykit.mjs` keeps a rebuild
+  of the Tumbler or Batpod as it was: not shaded twice, not packed.
+  With 66 inch tires the fill-in walls (`gear-looks.js`) stand at each tyre; they used to float beside the Tumbler's wheels.
 
 ### The Tumbler's jet and the Batpod (owner's request, 2026-12-24)
 
@@ -1141,8 +1220,16 @@ flats (`tools/rig-hero/tracks.json`, `drag: true`, `flat: true`; the bake levels
   the green is a red light and loses.
 - The other lane is the convoy rig (the same rig as the player's when none is picked), driven by `Drag._cpu`: brakes until
   its own reaction (0.16 to 0.46 s), then flat out, holding its lane. Winner is the lower reaction plus elapsed time.
-- Online, whoever presses Start sends `drag` (distance, wait) and every browser runs the same tree; each rig is timed in
+- Online, Start asks the others first ("Keeping friends together"); then the one who pressed it sends `drag` (distance, wait) and every browser runs the same tree; each rig is timed in
   its own browser and sends `dragdone` (the server's `EVENTS` list in `server/rigRooms.ts` allows both). Lanes are by id order.
+- **Line up is the next run** (owner, 2026-12-27: "it doesn't start the drag race over again"): it puts the rigs on the line
+  and the lights follow by themselves; with others here it asks everyone (`ReadyCheck`). Enter does the same as the key,
+  and on a controller Start or Line up is the first thing on the rig wheel (it was not on it at all).
+- **Nothing takes a rig off the line before a run.** What did: another rig in the same lane (a driver who comes back into
+  the room, with a new rig or after a dropped connection, has a new seat, so the lanes change over; `still` lets nothing
+  push a waiting rig, and `start` puts everyone in their own lane), a thumb still on the gas from the last run (`held`:
+  the gas counts once it has been let go), and a jump through time in progress (`Gadgets.home`).
+- A driver who only rolls off the line is not on a run after 10 s, so the next lights include them (`racing`).
 - Best time and trap speed per rig and distance are kept in the save (`save.drag`).
 - Check: drive it with `?trail=k3&hook=1`, `game.drag.start(i, wait)` and
   `game.tick`. A stock Wrangler 392 runs the quarter in 12.2 s at 110 mph (the real one: about 13.0 at 104).
@@ -1216,6 +1303,10 @@ place and nothing in it is fetched: `node tools/rig-hero/playground.mjs` writes 
 file, in the form `bake.py` writes a surveyed trail, and adds its line to `data/index.json`. It is listed with the tracks
 (`tools/rig-hero/tracks.json`, `made` and `blurb`; `bake.py` skips it because it has no route). Run `catalog.mjs` after.
 
+- **Online** (owner, 2026-12-28): it can be hosted like a trail (`TRAIL_ID` in `server/rigRooms.ts`, `canHost` in `js/net.js`), so
+  the room server must be on that version first. Up to four drivers, alone or on split screens. A friend is set down beside
+  whoever is there, and Jump to finds clear ground near them. The teeter and the crush cars answer to every rig, but each
+  screen works them out itself. Check: `tests/playground-online.mjs`.
 - Layout (x east, z south, metres): a one mile oval, 16 m wide, banked 2 degrees on the straights and 14 in the turns
   (in the ground itself). Inside it, west to east: Mount Frostbite (snow, 20 m), two lanes of rock obstacles driven north,
   The Cauldron (a rock bowl), Boulder Alley, The Whaleback (a rock fin whose west face goes from 25 degrees at the south
@@ -3182,8 +3273,8 @@ left alone, and a rig with its own gear cards and mods for each rival and for th
   tail for a second or two moves over and eases off (`_yield`); Hard does that only for another computer rig, never for
   the player. On a shelf road (`_shelf`: the ground beside the trail falling away) the line keeps off the drop and the
   pace comes down, and ground that tilts to one side caps the pace ("camber"). Paved roads use `_lanes` (hourly run).
-- **With friends.** In a room the HUD has a Race key. Any driver presses it; the `race` event carries the finish so
-  every screen agrees, and `racedone` carries each time. Humans only: no computer rivals in a room.
+- **With friends.** In a room the HUD has a Race key. Any driver presses it, everyone is asked ("Keeping friends together"), and the `race` event
+  carries the finish and who is in it so every screen agrees, and `racedone` carries each time. Humans only: no computer rivals in a room.
 - **Checks.** `node tests/race.mjs [trails]` (no browser): each level finishes, Hard is quicker than Medium is quicker
   than Easy by a clear margin, and Hard wins from the back of a mixed grid. `node tests/race-ui.mjs`: the screens and
   a whole race on phone sizes ("Race screens check passed."). `node tests/race-online.mjs`: two browsers in a room
@@ -4390,6 +4481,259 @@ Rigs on their own tires come out the same (Wrangler, Willys, Jimny). The check n
 at 10,500 ft: the first is told 4L and nothing else, the second nothing. What is left is a Jimny on 66s, which is simply too weak for them.
 The winch was measured too, for the first time: pulled over 26 obstacles rated 4 and up, a G-Class and a Jimny got over 49 of 52 on the
 line alone, with 2 rollovers. Nothing changed there.
+
+## Traction control on a trail rig built up past what it weighs for (`TC_WILD` in `js/physics.js`; hourly run 78, 2026-12-27)
+Run 65 left trail rigs in four-wheel drive their wheelspin at a jog, because they need it to climb. A build with the 1,000 hp class swap, stage 3 and
+twin turbos on 37s has up to 580 W/kg, more than the Corvette ZR1X (418), and with aids On and a careless driver it swung round at 11 to 25 mph all over the dirt
+trails. The jog-speed traction control now counts for those as well, fading in from 180 to 260 W/kg in 4H. No trail rig as built reaches 180, so
+nothing changes for them; not in 4L, not on sand, and Sport and Off are unchanged.
+
+A made-up careless driver, two minutes on each of 14 trails, five rigs (Jimny, Bronco, Wrangler, G-Class, FJ40) with that build:
+
+| | before | after |
+|---|---|---|
+| spun, rolled, stuck or off the trail | 242 | 177 |
+| rolled over | 31 | 24 |
+| stuck | 21 | 13 |
+| seconds off the trail | 833 | 644 |
+| average mph | 22.7 | 23.4 |
+
+## Sticky tires on a tall rig (`HOLD_UP`, `upright` in `js/physics.js`; hourly run 79, 2026-12-27)
+
+The Garage sells performance tires and slicks to anything. No run had driven them. On three paved roads (k1, k6, k7) with the careless
+driver, a rig on slicks went off or rolled far more often than on the tires it came on, at the same cornering speeds. The extra
+grip lifted the inside wheels, rollover control (`guard`) then took up to half of the side grip away and gave it back over 0.6 s,
+and the rig ran wide or came back too fast. The steering and stability control were also reckoning with grip the rig could not use,
+and the running-wide help took the rubber for wings and stayed off (`WIDE_AERO`).
+
+Now stickier tires than the rig's own hold sideways up to 0.7 of what would tip it (`HOLD_UP` times half the track over the height
+of the weight), and never less than 1.06 times its own tires. Only on pavement, only with speed for the aids to be working. Pulling and braking keep
+all the grip. `wh.muNow`, which the steering, stability control and running-wide help use, has the same limit. A rig on its own tires, or on less
+sticky ones, is not touched: the drives come out identical.
+
+Seven rigs on slicks (Wrangler, Bronco, Raptor R, G-Class, Jimny, GX, R1T), off the road or rolled, 21 drives a row unless said:
+
+| | before | after |
+|---|---|---|
+| careful in bends | 13, 43.9 mph | 1, 45.8 mph |
+| usual | 27, 45.3 mph | 10, 47.2 mph |
+| pushing | 53, 45.8 mph | 31, 48.0 mph |
+| usual, 1,000 hp class engine (14 drives) | 31, 46.7 mph | 19, 46.9 mph |
+
+Performance tires, usual: 9 to 6. Six sports cars on slicks, 18 drives: 4 to none (measured with a limit of 0.66).
+The price: held at 60% of the wheel a tall rig on slicks corners about 5 to 12% less hard (Wrangler 0.79 to 0.76 g, Raptor R 0.87 to 0.77), still well above its own tires
+(0.64, 0.65). What is left is mostly one wheel dropped off the pavement, where slicks have next to nothing, as their note says.
+Limits from 0.55 to 0.78 were tried: 9 to 12 events, so it is not finely balanced. Check: `node tests/track.mjs sticky`. Not driven by hand.
+
+Looked at in the same survey and sound: big engines in sports cars on paved roads, the same in the rain, and 40s with a lift and a tent on five trail rigs.
+
+## Driving a trail back the other way (`metT`, `MEET`, `placeBehind` in `js/convoy.js`, `backM` in `js/game.js`; hourly run 80, 2026-12-27)
+
+Nobody had tried turning round. Two things went wrong:
+
+- **The convoy rig was in the way.** It backs up for you along its own tracks (`_makeWay`), about 70 m, and then it had nowhere to go. Two convoy rigs on
+  twelve maps, four places each, two minutes of driving back (96 drives): you were held up 27 s a drive, and in 8 of them over 40 s, most of those for good.
+  And when it was set back "behind you" it went by the trail's direction, which put it in front of you again.
+- **Back to trail turned you round** to face the trail's end, and the lift past a spot (third press) put you back on the side you had come from.
+
+Now, nose to nose with you on the gas or closing on it, the rig still backs up, but after 3 s standing or 9 s backing (`MEET`) it is set down behind you: "is behind you now."
+Behind you is the way you came from, whichever way that is. Held up 6 s a drive, 10 s at most, on the same 96 drives. Backing up for another go at a ledge is as before:
+you face away from it then. On a strap, sent ahead, or in recovery jobs nothing changes.
+
+The game counts metres driven back down the trail (`backM`, up to 40; driving forward counts down). Past 24 m, Back to trail sets the rig down facing that way, 6 m
+further up, and the lift past a spot goes 10 m down the trail. Not in a race. Retry, Skip, Go to and the last checkpoint face forward as always.
+
+Checks: `tests/convoy.mjs` (turns round on t34, t10 and t17), `tests/coach-ui.mjs` (Back to trail both ways in the real game). Not driven by hand.
+
+Same run, looked at and sound: rain (six trail rigs, 18 drives each: none off the road at an ordinary pace; 9 off or rolled only at a pace that is on the edge in the dry),
+and 17 kinds of Garage build on dirt (suspension setups, tires, gears, engines, turbos, heavy loads): about as many mistakes as the rigs as they come.
+
+## The hints call on your convoy rig (`mate` in `js/coach.js`, `_mate` in `js/game.js`; hourly run 81, 2026-12-27)
+
+The tow strap from a convoy rig sent ahead gets a stuck rig out nearly every time, which no run had tried: a Supra and a Bronco, eight trails, 149 places,
+ahead at 143, out at 141, about 11 s of pulling each. But the hints never mentioned it. A low road car with no gear cards was told to back up three times and then to be set down past.
+
+Now, with a convoy rig and one other line tried, the hint is "Ford Bronco can pull you out. Send it ahead with the Convoy key (J) and hold still.", then "Ford Bronco is in place. Hook the tow strap (U).",
+and 12 m on "You're through. Take the strap off (U)." If it is already in front and in reach, the strap is called at once. Once a spot; after that the old order goes on.
+While it pulls nothing else is called unless you stand still for 10 s: the first version told you to back up against the strap. Not for a friend's rig, recovery jobs, races, the arena or the Playground.
+
+`MATE=<rig> node tests/coach.mjs` drives with a convoy rig, `MATE_OFF=1` keeps the hints from calling on it, `FROM` and `TO` take a part of a trail. No gear cards, nine drives
+(Supra on all of t24 and on t10; ZR1X t31; GT3 RS t22; DB5 t38; DeLorean t6; dune buggy t35; old Toyota t10; Bronco t24, 1.5 km each): set down past a spot 80 times of 156 before, 8 of 139 after;
+the strap was called at 96 and got the rig out of 82. A place takes longer (28 s before, 42 after, on t24), since the rig is pulled through and not lifted over. The off-roaders never needed it.
+Where it fails: the convoy rig cannot get past you in 40 s on a narrow bit (t24 at 1559 m, t7 at 154 m), or the strap comes off.
+
+Checks: `tests/coach-ui.mjs` (the three lines and the strap in the real game on a phone), coach, convoy, recovery-jobs, skip, mechanics, syntax, types. Not driven by hand.
+
+## Stuck on trail control (`Coach.watch` in `js/coach.js`; hourly run 82, 2026-12-27)
+
+Trail control was surveyed over whole stretches for the first time: feet off the pedals, only steering, in 4L on 20 psi. 1.5, 3 and 5 mph, up to eight trail rigs, nine trails,
+about 24 km in all: it held its pace nearly everywhere and stood still twice (t22 at 616 m, t7 at 264 m). A made-up foot holding the same pace stood still 15 times. So the system itself is left alone.
+
+The fault was in the hints. They watched the pedal, and on trail control nobody presses it, so a rig standing there spinning was never told a thing.
+Now trail control pushing counts as the pedal down. Where the rig is out of pull the hint is "Trail Control only creeps. Switch it off (K), back up and take a run at it." (Crawl Control on the Toyotas and the Lexus).
+The hints for creeping through soft ground still go by the pedal, since creeping is what trail control is for.
+
+`CRAWL=1 node tests/coach.mjs <rig> <trail>` drives on trail control. Six drives of 900 m with no gear cards (Supra and old Toyota t24, GX t9, DeLorean t6, Wrangler and GT3 RS t22): before, 20 places where it stood
+90 s with no hint, out of none; now stuck at 43 (a place counts as soon as a hint shows), out of all 43, 18 of them by being set down past, 27 s each. `tests/coach.mjs` also drives trail control into a bank and up a plain grade.
+
+Tried and dropped: a hint to switch trail control on when stuck. On eight drives, before or after the lockers, it got nobody out who was not out anyway.
+
+Checks: coach (both ways), coach-ui, convoy, split, mechanics, models, syntax, types. Physics untouched. Not driven by hand.
+
+## Steering with keys (`KEY_*`, `Input._keyRate` in `js/input.js`; hourly run 83, 2026-12-27)
+
+The touch pad, the thumbstick and tilt had each been tuned; the arrow keys never had, and split screen and four on two laptops make them matter. A key took the wheel to full lock in 0.4 s at any speed,
+so a tenth of a second was a quarter of the lock, at 70 mph as at a walk. The same made-up driver left the road, spun or rolled 38 times in 34 drives on keys and 13 on a stick, and the rig's nose wandered 3 to 7 times as much.
+
+Now, from 2 mph up and fully by 16: out at 1.4 of the lock a second, not 2.6, and past 0.4 of the lock at 0.56 (full lock is 1.4 s, a key held on purpose); back to the middle at 6, not 4; the other key
+through the middle at 7, not 2.6, which catches slides. At a walk, with the handbrake, and in the air: as before. Touch, stick and tilt untouched, physics untouched.
+
+Measured with two kinds of key driver (0.2 s late; one eases off early, one late), 34 drives each of 22 s, ten rigs, k6, k7, k1, k30 and six trails, half of them not used for tuning:
+
+| | off, spun or rolled | seconds off the road | mph |
+|---|---|---|---|
+| paved, before / now | 11 / 3 | 56 / 19 | 32 / 39 |
+| dirt, before / now | 18 / 4 | 69 / 12 | 15 / 17 |
+| all, driving aids off (one driver) | 66 / 49 | 221 / 167 | 21 / 22 |
+
+A third kind of driver, who taps towards an exact wheel angle, did about the same before and after. Slower or quicker rates than these were worse on one ground or the other.
+
+Checks: new `tests/keys.mjs` (18 drives: 16 before, 2 now), mechanics, thumb, gamepad, kid, fly, release, split, drive, syntax, types. The driver is made up: nobody has tried real keys.
+
+## Hot tubs on Hell's Revenge (`tools/rig-hero/hot-tubs.mjs`; owner, 2026-12-27: "disappointed that Hell's Revenge doesn't have any hot tubs. Add a section of all the hot tubs")
+
+- **They were in the ground already.** The tubs are potholes in the sandstone, and the 1 m USGS lidar the trail is baked from has
+  them as closed bowls. The route map's line goes a few metres to the side of each, so nobody drove into one. Filling the
+  surveyed ground from below finds the bowls. The tool takes the line through three of them, as the side tracks on
+  OpenStreetMap do (© OpenStreetMap contributors, ODbL, read 2026-12-28), and adds 56 m to the trail.
+- Where, in metres along the trail now:
+
+| Tub | Metre | Bowl (survey) | Known from |
+| --- | --- | --- | --- |
+| Devil's Hot Tub | 5,867 | 10.7 by 7.0 m at 1.7 m up, 3.7 m to where it spills | mapped side track (way 947389791) goes through it; name by description |
+| Car Wash | 5,941 | 11.0 by 5.6 m at 0.6 m up, 0.8 m to where it spills | name by description |
+| (no name) | beside 5,917 | 8.4 by 4.6 m at 1.7 m up, 2.8 m to where it spills | the mapped track goes round it, and so does ours |
+| Mickey's Hot Tub | 6,369 | 6.9 by 3.7 m at 1.4 m up, 2.4 m to where it spills | mapped by name (node 8669825415, way 935565491) |
+
+- **The names of the first two are a reading, not a fact.** Guides agree there are three tubs (moabadventurecenter.com,
+  schwarttzy.com) and that Devil's is the widest and deepest, the Car Wash the shallowest and right beside it, and
+  Mickey's farther on. The bowls are matched to that by their measured size. One guide has the Car Wash first; here Devil's comes first.
+  Owner, 2026-12-27, from driving it: two are "in spitting distance", the third "around the corner", Mickey's last. That is how the survey
+  has them: three bowls within 75 m, then Mickey's. A guide with mile marks (thecureforcuriosity.com) has Devil's at 4.7 and Mickey's at 5.0,
+  480 m; from our Devil's it is 502 m, from the Car Wash 428 m, so Devil's stays the first.
+- In life only Mickey's is open: the county's page says the other potholes are closed to vehicles (they are on private land).
+- **Shape `B`** (`World._bowl`): h, half-width, half-length, turn, floor height, water height. Heights 1 m apart round a bowl off, so
+  this takes the foot of the wall out to where it stands: a flat floor and a steep wall, never below the surveyed floor
+  (`tests/hot-tubs.mjs` checks that). h is what `obstacles-grade.mjs` sizes. How steep the real walls are is not in any source
+  found, so the wall is set by the grade: Devil's 5, Mickey's 4, Car Wash 2, my reading of trail reports (one of a group got up
+  Devil's, several got up Mickey's, the Car Wash is "fairly easy").
+- **Look** (`TerrainView._tub`): silt on the floor, damp rock over the water, a brown tide mark and pale mineral lines at levels the
+  water has stood at, varnish run down the walls, tyre rubber on the way out. Rain stands 30 cm deep in the Car Wash, 16 cm in
+  Mickey's and 55 cm in the unnamed one (`rain` on a pool: no foam, no current). Devil's is dry.
+- Photographs were found (amusingplanet.com, traildamage.com, utvguide.net) but could not be opened from here, so the look is
+  from written descriptions and what sandstone potholes are like, not matched to a picture.
+- After a re-bake of t34: `hot-tubs.mjs` once, `obstacles-grade.mjs` with the `ONLY` line at the head of the tool, the new length in
+  `data/index.json`, then `catalog.mjs`.
+- Checked: `tests/hot-tubs.mjs` (new), obstacles on t34 (8 of 8 hold), all-trails, race over the full trail, convoy, kid, set-down, skip, mechanics and
+  wheels-ground on t34, types, room tests. In a browser at 393x852 a frame at Devil's and at Mickey's took no longer than on main (539 against 613 ms,
+  697 against 772, software drawing). The scripted Wrangler on 35s cannot drive Devil's, as meant, and was put past Mickey's once in the whole-trail run.
+  Not checked: a real phone, or how the tubs feel by hand.
+
+## The real Escalator and Tip-Over Challenge (`tools/rig-hero/escalator.mjs`; owner, 2026-12-27: "try and match the real trail ... the escalator did not have enough elevation")
+
+- Ours was a made-up notch (63 cm ledge) on a gentle slope 640 m too far along. **The real one was in the survey**, 100 m to the side of our line:
+  OpenStreetMap has it by name (way 935565490, ODbL, read 2026-12-28), and there the 1 m ground has a V-shaped notch with two steps and a hole
+  over each. It climbs 15.4 m in 58 m of trail (about 55% over the lower step). Drivers tell it the same way: "a multi tiered climb up a narrow
+  V shaped notch" (rr4w.com), the second step the steepest, with a second hole (tacomaworld.com). No source found gives its height; the survey does.
+- **Tip-Over Challenge** (way 935565492) is a side track too, across a slope under a wall. The line takes the slope 2 to 6 m uphill of the map's
+  rough line, where the ground as surveyed leans a Wrangler 36 degrees. The old one, a made-up slab 850 m farther on, is gone.
+- The shapes added are ledges only (`L`: five in the notch, two on Tip-Over): heights a metre apart make a ramp of a ledge, and these put the
+  edge back. How tall they are is set by the grade, not by a source: Escalator 4, Tip-Over 3 (aimed at 4, which this ground does not give).
+- **The Escalator is a loop**: up the notch, over the top, down the easy side to the trail 168 m before the turning, and those 168 m again.
+  `meta.rounds` holds the route points of that stretch, first and second time. `World.pass` tells which of the two a rig set down there is on;
+  `World.stayOnPath` notices a rig that drives straight on past the turning (`cut`): the Escalator counts as passed by the easier line, and a
+  race as one with a skip.
+- After a re-bake of t34: `hot-tubs.mjs`, then `escalator.mjs`, each once, grade both sets, the new length (10,758) in `data/index.json`, `catalog.mjs`.
+- `tests/kid.mjs` now carries a rig past a place it has had to be put back at twice, as the game itself does (`kid-ui.js`): with Kid controls a
+  rig slides off Tip-Over and is then set down past it.
+- Checked: `tests/escalator.mjs` (new), `hot-tubs`, obstacles (8 of 8), all-trails (the test rig drives both), race, convoy, kid (whole trail),
+  set-down (318), skip, trail-trees, online, town. Not checked: a real phone, or by hand.
+- Hell's Gate has its own section, below.
+
+## The real Hell's Gate
+
+Asked for by the owner after the Escalator: "if you can build the real [Hell's Gate], that would be great". Ours was a made-up
+notch on the main line. The real one is 590 m north of it, on a spur to the overlook over the Colorado River.
+
+- **Where**: OpenStreetMap node 8623737727 ("Hell's Gate") and node 1556400347 ("Colorado River Overlook"), both ODbL. Nobody
+  has mapped the spur's line there. Where it leaves the trail and its length (2,976 ft one way, to the overlook) are from
+  trailforks.com/trails/hells-gate; what comes in what order (a long rutted drop, a sandy flat, a turn east, a steep narrow
+  V-notch) is from trailsoffroad.com's scout route 2124. The line itself (`tools/rig-hero/hells-gate.json`) was read by us off
+  the 1 m survey, which shows the spur's wheel tracks, a 17 m drop into a wash, its flat floor and, at the mapped spot, a
+  V-shaped notch that climbs 16 m to the east in 44 m of line, about 30 degrees near the top.
+- **Ground**: the bake had no close-up squares there. `add-ground.py` bakes only the missing 15 from the same sources, into a
+  pack of their own (`near-08`), and takes the 28 m fade to the coarse ground back out of the 6 old squares that used to be the
+  edge. It checks first that the old squares are the same survey (they are, to 5 mm).
+- **The line** (`hells-gate.mjs`): out along the spur, round through the Gate, back along the same spur; 1,678 m more, 12,435 m
+  in all. `meta.rounds` now also holds a stretch driven back the other way (second pair running backward), read by
+  `World.pass` and `World.stayOnPath`. A rig that drives on past the spur, or turns round on it, is picked up on the trail and the
+  Gate counts as gone round. Packs before the fork are wanted a second time after it (`ss`).
+- **Rating 5** by the test driver: locked on 35s 0 of 3, on 37s 3 of 3. The four shelves in it (0.5 to 0.7 m, shape "L") were
+  sized to reach that; guides mention shelves but give no heights.
+- Putting metres into the line moved three later obstacles a hair along it, and they sit on their limits: Devil's Hot Tub 3%
+  taller, Mickey's Hot Tub's wall 1.30 to 1.36 m, Rubble Trouble 1% lower, all to keep the rating they had.
+- **After a re-bake**: hot-tubs.mjs, escalator.mjs, add-ground.py, hells-gate.mjs, then the grades, `index.json`, `catalog.mjs`.
+- Check: `tests/hells-gate.mjs`. Not checked: a real phone, and the look against photos (none could be opened from here).
+
+## Scrapes, marks and the trail score (owner, 2026-12-28)
+Three things from one set of contact notes. The physics writes on each body point and axle housing how hard, how fast and how far
+it touched (`rubF`, `rubV`, `rubS`, `rubD`), plus `veh.bumped`, and never reads them back, so no obstacle grade can move. `Rubs` in
+`js/rub.js` reads and clears them once a tick and feeds the sound, the marks and the score.
+- **Sounds (`js/metal-sound.js`), always on.** Real recordings in `sounds/` (credits and licences in `sounds/CREDITS.txt`, and in the credits at the foot of the help page, `app.how()`).
+  The owner picked them from numbered takes: scratch 4, scrape 2 and 3, skid plate 1 and 3, hit 2 and 3. A light rub (`LIGHT`) is short scratch strokes; a harder one gets one of the pair and the next touch the other; hits go by how
+  hard the blow is. Speed and force drive pitch, level and brightness. They go straight to the master volume beside the engine, never through it.
+  He turned down two things: the first version, synthesized ("more like someone sucking out of a straw": a steady hum, nothing above 2.5 kHz, none of the cracks real scrapes have), and
+  scratches 1 to 3 (steady and thin: the ones he liked keep the metal's low body).
+  `tools/rig-hero/contact-sounds.py` cuts every take from the source recordings (kept in the project files, `rig-hero/contact-sounds/sources`). To add one, copy it into `sounds/` and
+  list it in `LOOPS` and `TAKES`. `tests/metal-sound.mjs [out.wav]` checks levels and records them without an engine.
+- **Marks (`js/rock-marks.js`), always on.** One mesh of 2,600 strips, the oldest reused: pale crushed stone with steel or paint in it, faded
+  at the ends, and a bruise where something hit. Not on water or loose rocks. The convoy rig leaves them too; friends' rigs do not. `tests/rock-marks-shot.mjs`.
+- **Trail score (`js/trail-score.js`), a switch in Settings, off by default.** Each named obstacle starts at 10. All numbers are in `COST` and the
+  constants beside it: scratch 1, scrape 2, long scrape 3, hard hit 3, big hit 4, rollover 5, winch, boards, strap or a lift back to the
+  trail 2 each, retry 1 (touches start over). A skid plate or sliders halve what the belly and sills cost. Tires never count. Skipped is 0, getting
+  over is at least 1. 10 is clean, 7 to 9 a close call, 6 and under rough, each with its own `LINES`; none repeats until its level is used up.
+  Up to 3 bonus points: lockers off where the rating calls for them, tires smaller than called for, nothing added. The end sheet shows the total
+  out of 10 an obstacle, and the Logbook keeps the best.
+- **Touches do not simply add up.** They did at first, and nearly every real obstacle came out 1. The worst touch now costs its full price and
+  each other one a quarter (`MORE`). The computer driving a Wrangler over five trails then averages, per obstacle, 2 to 8 stock, 5 to 9 on 37s
+  with 3 in of lift, and 8 to 9 on 40s with 6 in and skid plates.
+- Chosen without asking the owner: `MORE`, the easier line earning at most 5, the lift costing 2, an obstacle flown over not being scored,
+  a rig change inside an obstacle counting as a retry, and no score in races, recovery jobs or places without a trail. `tests/trail-score.mjs`.
+
+## The gas on a key (`GAS_*`, `Input._keyGas` in `js/input.js`; hourly run 84, 2026-12-27)
+
+The gas key gave the whole engine the moment it went down. On a trail that spun the wheels and ran past the speed that was wanted; Shift (18%)
+was the only other setting. Off the pavement the key now starts at 20% and builds while it is held, half a share a second at a crawl and 0.8
+once rolling, so all of it takes 1.6 s from a stop. Let go, it is gone at once. The key that backs up does the same. It is all there at once, as
+before, with a wheel on pavement, on the drag strip, in the arena, in the air and with the handbrake. Pedals on a phone or controller are
+not touched (`input.paved` is set by the game each frame).
+
+Measured with a made-up driver who presses and lets go to hold a speed, 0.2 s late, five rigs on six trails, 45 s each:
+
+| | before | now |
+|---|---|---|
+| holding 4 and 11 mph: a wheel spinning (24 drives) | 392 s | 188 s |
+| same: metres run past 1.15 times the speed wanted | 222 | 99 |
+| same: average speed | 5.1 and 11.6 mph | 4.7 and 10.9 |
+| 27 mph where the trail lets it: off the trail, spun or stuck (12 drives) | 6 | 3 |
+
+Climbing, 124 obstacle tries a row (two rigs, eight trails, 37s and lockers, low range), key held down: 92, 93 and 96 cleared before and 92, 95 and
+98 now, from 6, 3 and 20 m back. Kept to 9 mph by letting go and pressing again it is a little worse: 67 and 59 before, 59 and 57 now. Tried and left out:
+building faster when the rig is not gaining speed, or on a climb. Both brought most of the wheelspin back and cleared about as many.
+Paved roads were measured too (all at once, against building): no clear gain, so they are left alone.
+
+Checks: `tests/keys.mjs` (new part), mechanics, thumb, gamepad, coach-ui, kid, fly, release, split, drive, syntax, types. The driver is made
+up: nobody has tried real keys.
 
 ## Signs, rebuilt
 

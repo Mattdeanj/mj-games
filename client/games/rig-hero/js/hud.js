@@ -50,7 +50,7 @@ export class Hud {
     this.again = $("button", "t-skip t-again", "↺ Retry"); this.again.type = "button"; this.again.hidden = true; this.again.title = "Try the obstacle again from its start (Y)"; this.again.onclick = () => game.retry();
     const row = $("div", "t-row"); row.append(this.stage, this.again, this.skip);
     tb.append(row, this.bar);
-    if (game.net) { this.room = $("div", "t-room"); this.room.setAttribute("role", "status"); tb.append(this.room); }
+    if (game.net) { this.room = $(game.net.local ? "div" : "button", "t-room"); if (game.net.local) this.room.setAttribute("role", "status"); else { this.room.type = "button"; this.room.title = "Friends in the room, and the code to join it"; this.room.onclick = () => game.app.roomSheet(); } tb.append(this.room); }
     const stats = $("div", "panel stats");
     this.time = $("div", "s-time", "0:00"); this.time.setAttribute("aria-label", "Time");
     this.dist = $("div", "s-pts", "");
@@ -206,11 +206,12 @@ export class Hud {
     }
     // online: the Jump and Strap keys act on the nearest other driver, and the room chip says who is here
     if (g.net) {
-      const c = g.convoy, on = !!(c && c.seen);
-      this.act.jump.hidden = this.act.strap.hidden = !on;
-      if (on) { this.act.jump.firstChild.textContent = "Jump to " + (g.jumpT || c).name; this.act.strap.firstChild.textContent = c.strap ? "Strap off" : "Strap"; this.act.strap.setAttribute("aria-pressed", c.strap); }
+      const c = g.convoy, stuck = !!(c && c.isJob), to = g.jumpT || (stuck ? null : c), on = !!(c && c.seen);
+      this.act.jump.hidden = !(to && to.seen); if (to) this.act.jump.firstChild.textContent = "Jump to " + to.name;
+      if (!stuck) this.act.strap.hidden = !on;      // (with the stuck rig in reach the Strap key is for that: above)
+      if (on) { this.act.strap.firstChild.textContent = c.strap ? "Strap off" : "Strap"; this.act.strap.setAttribute("aria-pressed", c.strap); }
       let n = 1; for (const r of g.remotes.values()) if (r) n++;
-      if (g.net.local) this.gap(); else this.room.textContent = g.net.up ? "Room " + g.net.code + ({ on: " · mic on", muted: " · muted" }[this._vs] || "") + " · " + (n > (g.net.pair ? 2 : 1) ? n + " drivers" : "waiting for a friend") : "Room " + g.net.code + " · offline";
+      if (g.net.local) this.gap(); else this.room.textContent = g.net.up ? "Room " + g.net.code + (g.weak && n > 1 ? "" : { on: " · mic on", muted: " · muted" }[this._vs] || "") + " · " + (n > (g.net.pair ? 2 : 1) ? g.weak || n + " drivers" : "waiting for a friend") : "Room " + g.net.code + " · offline";
       this.room.classList.toggle("alone", n < (g.net.pair ? 3 : 2) && !g.net.local); this.room.classList.toggle("down", !g.net.up);
     }
     this.voice();
@@ -223,9 +224,11 @@ export class Hud {
     if (b.firstChild.textContent !== t) b.firstChild.textContent = t; b.setAttribute("aria-pressed", s === "on"); b.classList.toggle("mine", s === "on" && !!V.me); b.classList.toggle("shut", s === "muted");
     const tip = { off: "Voice chat is off. Press to talk with your friends", wait: "Your browser is asking for the microphone", on: "Your friends can hear you. Press to mute", muted: "You are muted. Press to talk", listen: "Listening only: no microphone" }[s]; if (b._tip !== tip) { b._tip = tip; b.title = tip + " (J)"; b.setAttribute("aria-label", tip); }
   }
+  // Driven by touch or a controller: hints leave the letter keys out.
+  get fingers() { return this.root.classList.contains("touch") && !document.body.classList.contains("keys"); }
   // Split screen: where the other driver is along the trail, in the place of the room's code.
   gap() {
-    const g = this.g, c = g.convoy; if (!this.room) return; let t = g.net.drivers.length ? "Other driver loading" : "On your own";
+    const g = this.g, c = g.convoy && g.convoy.isJob ? [...g.remotes.values()].find(r => r && r.near) : g.convoy; if (!this.room) return; let t = g.net.drivers.length ? "Other driver loading" : "On your own";
     if (c && c.seen) { const d = c.s - g.s, m = Math.abs(d), km = g.settings.units === "km"; t = c.name + (g.play || g.arena || m < 15 ? (g.play || g.arena ? " is here" : " is with you") : " · " + (km ? (m >= 1000 ? (m / 1000).toFixed(1) + " km" : Math.round(m / 10) * 10 + " m") : m >= 320 ? (m / 1609.34).toFixed(1) + " mi" : Math.round(m * 3.281 / 50) * 50 + " ft") + (d > 0 ? " ahead" : " behind")); }
     if (t !== this._gapT) { this._gapT = t; this.room.textContent = t; }
   }
@@ -334,15 +337,17 @@ export class Hud {
     for (const m of this.msg.children) { if (m.hidden || (m === this.hint && !m.classList.contains("show"))) continue; const b = m.getBoundingClientRect(); if (hit(b, l) || hit(b, rt)) return false; }
     return true;
   }
-  say(text, secs = 4) {
+  // whole: for as long as was asked, to go with a banner that stays as long
+  say(text, secs = 4, whole = false) {
     if (!text) return;
     if (text === this.lastHint && this.hintT > 0) return;
     // a line stays long enough to read (about 14 characters a second) and no longer: 3.5 s at the very most
-    this.lastHint = text; this.hint.textContent = text; this.hint.classList.add("show"); this.hintT = Math.min(secs, 3.5, 1.2 + text.length / 28);
+    this.lastHint = text; this.hint.textContent = text; this.hint.classList.add("show"); this.hintT = whole ? secs : Math.min(secs, 3.5, 1.2 + text.length / 28);
   }
-  flash(title, sub) {
-    this.banner.innerHTML = ""; this.banner.append($("b", null, title), $("span", null, sub || ""));
-    this.banner.classList.remove("show"); void this.banner.offsetWidth; this.banner.classList.add("show");
+  // secs: how long it stays, for a line that takes longer to read than a name; quip: the line is a sentence, so it is set as one
+  flash(title, sub, secs, quip = false) {
+    this.banner.innerHTML = ""; this.banner.append($("b", null, title), $("span", quip ? "quip" : null, sub || ""));
+    this.banner.style.animationDuration = secs ? secs + "s" : ""; this.banner.classList.remove("show"); void this.banner.offsetWidth; this.banner.classList.add("show");
   }
   dispose() { if (this.holds) for (const h of this.holds) forget(h); if (this._fullOff) this._fullOff(); if (this.shifter) this.shifter.dispose(); this.root.innerHTML = ""; this.root.hidden = true; this.root.className = ""; }
 }

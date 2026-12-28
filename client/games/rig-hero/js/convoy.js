@@ -11,7 +11,7 @@ import { Coach } from "./coach.js";
 import { MODES, SURFACES, SAND, MUD, SNOW, ASPHALT } from "./surfaces.js";
 
 export const STRAP_REACH = 12;      // how far apart the two recovery points can be when the strap goes on, m
-const GAP_BEHIND = 11, GAP_AHEAD = 13, ROOM = 10.5, BEND_G = 0.9, BEND_BRAKE = 1.2, IDLE = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true };
+const GAP_BEHIND = 11, GAP_AHEAD = 13, ROOM = 10.5, MEET = 9, BEND_G = 0.9, BEND_BRAKE = 1.2, IDLE = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true };
 // On tarmac it drives like traffic, not like a trail rig. ROAD_LAT, ROAD_TIP: share of the tires' grip, and of the pull that would lift a
 // wheel, it takes a bend with · ROAD_BRAKE: m/s², what it plans to slow at · HEADWAY: seconds behind (or ahead of) you, on top of the gap
 const ROAD_LAT = 0.6, ROAD_TIP = 0.6, ROAD_BRAKE = 4.5, HEADWAY = 0.7, G = 9.81;
@@ -37,7 +37,7 @@ export class Convoy {
   }
   // Nothing in hand: a fresh start for the driver, with the rig as it is.
   _calm() {
-    this.coach = new Coach(false); this.cool = 0; this.wait = 0; this.then = null; this.back = 0; this.half = 0; this.burst = 0; this.firm = 0; this.shift = 0; this.stuck = false; this.easyT = 0; this.way = 0; this.bite = null; this.biteT = 0; this.softT = 0; this.roadT = 0; this.lostT = 0;
+    this.coach = new Coach(false); this.cool = 0; this.wait = 0; this.then = null; this.back = 0; this.half = 0; this.burst = 0; this.firm = 0; this.shift = 0; this.stuck = false; this.easyT = 0; this.way = 0; this.metT = 0; this.bite = null; this.biteT = 0; this.softT = 0; this.roadT = 0; this.lostT = 0;
     this.hx = [];      // where this rig itself has been, to back up along
   }
   // Drop the tracks and start again from where the player is now.
@@ -55,19 +55,19 @@ export class Convoy {
   }
   // Set down just behind the player, facing the same way: on the route when the player is on it, else on the ground behind.
   placeBehind() {
-    const w = this.w, me = this.g.veh, v = this.veh; w.nearestOnPath(me.p[0], me.p[2], -1, 200);
-    if (w.nd < 12 && !w.meta.free) { this.place(w.ns - GAP_BEHIND); return; }
+    const w = this.w, me = this.g.veh, v = this.veh; w.pass(w.nearestOnPath(me.p[0], me.p[2], -1, 200), this.g.s);
+    if (w.nd < 12 && !w.meta.free) { const s = w.ns, o = w.pathAt(s, {}), h = me.heading(); if (Math.sin(h) * o.hx - Math.cos(h) * o.hz < -0.3) this.place(s + GAP_BEHIND, 0, true); else this.place(s - GAP_BEHIND); return; }      // (turned round, behind you is further up the trail)
     const hd = me.heading(), fx = Math.sin(hd), fz = -Math.cos(hd); let x = me.p[0] - fx * GAP_BEHIND, z = me.p[2] - fz * GAP_BEHIND;
     for (const a of [0.6, -0.6, 1.2, -1.2, 2.2, -2.2]) { if (w.waterDepth(x, z, w.height(x, z)) < 0.6) break; x = me.p[0] - Math.sin(hd + a) * GAP_BEHIND; z = me.p[2] + Math.cos(hd + a) * GAP_BEHIND; }
     v.place(x, z, hd); v.winch = null; this.unstrap(); for (let i = 0; i < 90; i++) v.step(1 / 60, IDLE);
-    v.events.length = 0; this.i = w.nearestOnPath(x, z, -1, 200); this.s = w.ns;
+    v.events.length = 0; this.i = w.pass(w.nearestOnPath(x, z, -1, 200), this.g.s); this.s = w.ns;
     this.downT = 0; this._calm(); this._fresh();
   }
   // Set down on the trail at s and let it settle.
-  place(s, way = 0) {
+  place(s, way = 0, back = false) {
     const o = {}, v = this.veh, len = this._loop(); if (len) s = (s + len) % len; s = Math.max(0, Math.min(this.w.length - 4, s)); v.winch = null; this.unstrap();
-    s = setDown(this.w, v, s, way); this.w.pathAt(s, o);
-    v.events.length = 0; this.i = this.w.nearestOnPath(o.x, o.z); this.s = this.w.ns;
+    s = setDown(this.w, v, s, way, back); this.w.pathAt(s, o);
+    v.events.length = 0; this.i = this.w.pass(this.w.nearestOnPath(o.x, o.z), s); this.s = this.w.ns;
     this.downT = 0; this._calm(); this._fresh();
   }
   // Already going, the way it points: set down on a road behind a rig that is not waiting for it, it would only be left behind again.
@@ -176,6 +176,8 @@ export class Convoy {
     const C = this.cr, loop = C.length > 1 && C[C.length - 1][2] - C[Math.min(this.k, C.length - 1)][2] > d + 8, yaw = Math.abs(Math.atan2(Math.sin(mh - this._mh), Math.cos(mh - this._mh))) / dt; this._mh = mh;
     const by = loop && me.fwdSpeed > 2 && (d * Math.sqrt(Math.max(0, 1 - at * at)) > me.halfTrack + v.halfTrack + 0.5 || yaw > 0.25);
     if (nose > 0.5 && d < ROOM && Math.abs(at) > 0.5 && (close > 0.3 || asks) && !by) this.way = 0.8; else this.way -= dt;
+    // Nose to nose: you have turned round and want by. It backs up for you, but not for ever: where it has nowhere left to go, it is behind you soon (step).
+    this.metT = nose > 0.5 && at > 0.5 && d < ROOM + 1 && (close > 0.3 || asks) && !by ? this.metT + dt * (Math.abs(v.fwdSpeed) < 0.5 ? 3 : 1) : Math.max(0, this.metT - dt / 2);
     if (this.way <= 0) return null;
     while (H.length > 1 && (Math.hypot(H[H.length - 1][0] - x, H[H.length - 1][1] - z) < 2.5 || (H[H.length - 1][0] - x) * Math.sin(hd) - (H[H.length - 1][1] - z) * Math.cos(hd) > 0)) H.pop();
     const q = H[H.length - 1]; let e = q ? Math.atan2(q[0] - x, -(q[1] - z)) - hd - Math.PI : 0; e = Math.atan2(Math.sin(e), Math.cos(e));
@@ -412,8 +414,8 @@ export class Convoy {
     if (this.drag) return note;
     const lead = this.mode === "lead", far = Math.hypot(v.p[0] - me.p[0], v.p[2] - me.p[2]);
     // on its roof, lost, or left far behind: leading, back onto the route ahead; following, set down behind the player wherever that is
-    if (!isFinite(v.p[0] + v.p[1] + v.p[2]) || this.downT > 4 || (this.coach.said.length > 16 || lead ? this.coach.said.length > 16 || Math.abs(this._ds(this.g.s - this.s)) > 130 && !this._youOff() || this.off > 40 : far > (this._onRoad() ? 130 + Math.max(0, me.fwdSpeed) * 4 : 130) || jumped && far > 30 || !this._onRoad() && this._lost(dt))) {
-      const was = !lead && far < 40 && this.downT <= 4 ? " is out." : this.downT > 4 ? " is back on its wheels." : " caught up.";
+    if (!isFinite(v.p[0] + v.p[1] + v.p[2]) || this.downT > 4 || (this.coach.said.length > 16 || lead ? this.coach.said.length > 16 || Math.abs(this._ds(this.g.s - this.s)) > 130 && !this._youOff() || this.off > 40 : far > (this._onRoad() ? 130 + Math.max(0, me.fwdSpeed) * 4 : 130) || jumped && far > 30 || this.metT > MEET || !this._onRoad() && this._lost(dt))) {
+      const was = !lead && this.metT > MEET ? " is behind you now." : !lead && far < 40 && this.downT <= 4 ? " is out." : this.downT > 4 ? " is back on its wheels." : " caught up.";
       if (lead) this.place(this.g.s + GAP_AHEAD); else this.placeBehind();
       if (this._onRoad() && me.fwdSpeed > 4) this._rolling(me.fwdSpeed); note = this.rig.name + was;
     }

@@ -34,13 +34,15 @@ const SCENES = [
   ["city", "?trail=k20&rig=jeep-wrangler-jl&gear=nitrous,winch"],
   ["town", "?trail=k30&rig=jeep-wrangler-jl&gear=nitrous,thrusters,winch"],
   ["jobs", "?trail=t34&mode=jobs&rig=jeep-wrangler-jl&gear=winch,tow-strap,nitrous"],
-  ["online", "?trail=t34&rig=jeep-wrangler-jl&gear=winch,traction-boards,nitrous,thrusters", true],      // in a room with a friend beside you: Jump, Strap and Voice, and the room line (with all six cards, 3 of 1,152 layouts on the two smallest phones still touch, as they did before the Voice key)
+  ["online", "?trail=t34&rig=jeep-wrangler-jl&gear=winch,traction-boards,nitrous,thrusters", true],      // in a room with a friend beside you: Jump, Strap, Regroup and Voice, the room line, and the card of a race that has been called (with all six cards, 3 of 1,152 layouts on the two smallest phones still touch, as they did before the Voice key)
 ];
 // a room without a server, for the scenes marked true
 const online = async page => {
   await page.evaluate(() => { const a = window.__rh, g = a.game, no = () => {}; a.drive("t34", null, null, { code: "WKHW", trail: "t34", up: true, you: "d1", drivers: [], info: { rig: g.rig.id, gear: [...g.gear] }, event: no, state: no, close: no, voice: async () => ({ ok: true, others: [] }) }); });
   await page.waitForFunction(() => { const g = window.__rh.game; return g && g.running && g.net; }, null, { timeout: 120000 });
-  await page.evaluate(() => { const a = window.__rh, g = a.game; g.running = false; g.convoy = { seen: true, name: "Montgomery Bee P1", strap: false }; g.remotes.set("d2", {}); a.voice.net = g.net; a.voice.on = a.voice.deaf = true; });
+  await page.evaluate(() => { const a = window.__rh, g = a.game; g.running = false; g.convoy = { seen: true, name: "Montgomery Bee P1", strap: false }; g.remotes.set("d2", {}); a.voice.net = g.net; a.voice.on = a.voice.deaf = true;
+    g.regroup.key.hidden = false; g.regroup.show = () => {}; g.remotes.set("d3", {}); g.remotes.set("d4", {}); g.net.drivers = ["d2", "d3", "d4"].map((id, i) => ({ id, name: "Montgomery B" + i }));      // four in the room, one of them asking for a race
+    g.check.c = { by: "d2", name: "Montgomery Bee P1", data: 900, me: 0, said: new Map(), at: 1e9, since: 1e9 }; g.check.draw(); g.check.beat = () => {}; });
 };
 // [name, width, height, touch, safe areas: top right bottom left]
 const VIEWS = [
@@ -82,7 +84,8 @@ const measure = (st) => {
   hud.banner.innerHTML = "<b>Hell's Gate conquered</b><span>Clean, no reset</span>"; hud.banner.classList.toggle("show", !!st.say); hud.banner.style.animation = "none";
   for (const e of root.querySelectorAll(".dragtree")) { e.hidden = !st.extra; e.parentNode.classList.toggle("lit", !!st.extra); }      // the start lights, as during a run
   // the start lights of a race, and the freestyle arena's score bar and trick call, as during a run
-  for (const e of root.querySelectorAll(".racelamps")) e.hidden = !st.extra;
+  const card = root.querySelector(".readycard"); if (card) card.style.display = st.say ? "" : "none";      // a race is being called; its lights come after
+  for (const e of root.querySelectorAll(".racelamps")) e.hidden = !st.extra || !!(card && st.say);
   for (const e of root.querySelectorAll(".arenabar")) e.classList.toggle("live", !!st.extra);
   for (const e of root.querySelectorAll(".arenacall")) { if (st.extra && !e.firstChild) e.innerHTML = "<b>Backflip</b><span>+2,400</span>"; e.style.animation = "none"; e.style.opacity = st.extra ? 1 : 0; }
   hud.frame(0); hud.sync();

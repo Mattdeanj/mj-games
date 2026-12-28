@@ -44,6 +44,19 @@ export function roomRun(w, mate, at, rig = "jeep-wrangler-jl") {
   ap.i = w.nearestOnPath(v.p[0], v.p[2], -1, 200); for (let t = 0; t < 30; t += DT) tick(ap.input(DT));
   return { near, went, after: gap() };
 }
+// You turn round and drive the trail back towards it: how long does it hold you up, and does it follow you that way?
+export function backRun(w, mate, at, rig = "jeep-wrangler-jl") {
+  const v = makeRig(w, rig, ["air-lockers"], at), g = { world: w, veh: v, gear: new Set(["air-lockers"]), s: at, bends: [], done: false, busy: 0 }, c = new Convoy(g, w._rig(mate), null), o = {}, ap = new Autopilot(w, v);
+  c.place(at - 11, -1); let i = ap.i = w.nearestOnPath(v.p[0], v.p[2], -1, 200), held = 0; const tick = inp => { v.step(DT, inp); i = w.nearestOnPath(v.p[0], v.p[2], i, 60); g.s = w.ns; c.step(DT); };
+  for (let t = 0; t < 90 && g.s < at + 60; t += DT) tick(ap.input(DT)); for (let t = 0; t < 2; t += DT) tick({ drive: 0, brake: 1, steer: 0 });
+  v.frontLock = v.rearLock = false; v.setTC("4H"); w.pathAt(g.s, o); v.place(o.x, o.z, Math.atan2(-o.hx, o.hz)); const from = g.s;
+  for (let t = 0; t < 60 && g.s > 8; t += DT) {
+    const dx = c.veh.p[0] - v.p[0], dz = c.veh.p[2] - v.p[2], h = v.heading(), on = dx * Math.sin(h) - dz * Math.cos(h), shut = on > 0 && on < 8.5 + Math.max(0, v.fwdSpeed) * 0.6 && Math.abs(dx * Math.cos(h) + dz * Math.sin(h)) < v.halfTrack + c.veh.halfTrack + 0.5; if (shut) held += DT;
+    w.pathAt(Math.max(0, g.s - 4 - v.fwdSpeed * 0.6), o); let e = Math.atan2(o.x - v.p[0], -(o.z - v.p[2])) - h; e = Math.atan2(Math.sin(e), Math.cos(e)); const nudge = shut && t % 2 < 1;      // in your way: a touch of gas, and off it
+    tick({ drive: shut ? (nudge ? 0.25 : 0) : Math.max(0, Math.min(1, 0.15 + (4.5 / (1 + Math.abs(e) * 1.5) - v.fwdSpeed) * 0.8)), brake: shut && !nudge ? 1 : 0, steer: Math.max(-1, Math.min(1, e * 2.2)), reverse: false, handbrake: false });
+  }
+  return { held, back: from - g.s, after: Math.hypot(c.veh.p[0] - v.p[0], c.veh.p[2] - v.p[2]), behind: !c.ahead() };
+}
 // On a road: a computer racer drives your rig at a brisk pace, then you brake hard to a stop. Does the convoy rig stay with you, on
 // the road, and stop short of you?
 export async function roadRun(id, mate, mode, from = 20, rig = "jeep-wrangler-jl", dist = 1800) {
@@ -96,6 +109,8 @@ if (process.argv[1] === new URL(import.meta.url).pathname) {
   let bad = 0;
   { const w = await loadWorld("t34"); w._rig = q => RIG[q]; for (const at of [150, 900, 2500]) { const r = roomRun(w, mate, at), ok = r.near > 1 && r.went > 12 && r.after < 25; if (!ok) bad++;
     console.log(`${ok ? "ok  " : "FAIL"} you back up at ${at} m: it makes room · you got ${r.went.toFixed(0)} m, ${r.near.toFixed(1)} m between the bumpers at the nearest, ${r.after.toFixed(0)} m half a minute after you drove on`); } }
+  for (const [id, at] of [["t34", 720], ["t10", 1600], ["t17", 1000]]) { const w = await loadWorld(id); w.restore(); w._rig = q => RIG[q]; const r = backRun(w, mate, at), ok = r.held < 14 && r.behind && r.after < 130 && r.back > 100; if (!ok) bad++;
+    console.log(`${ok ? "ok  " : "FAIL"} you turn round on ${id} and drive back: held up ${r.held.toFixed(0)} s, ${r.back.toFixed(0)} m back in a minute, it is ${r.after.toFixed(0)} m ${r.behind ? "behind" : "ahead of"} you`); }
   // The four hardest trails for it: the driver before run 25 was set back every 5 km there, this one every 9 to 10.
   if (sum.km > 50 && (sum.over + sum.left) / sum.km > 0.14) { bad++; console.log("FAIL set back more than once in 7 km"); }
   // Two tight switchbacks, and two sandy starts: the places where it was left behind every time before run 45.

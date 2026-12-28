@@ -8,13 +8,17 @@ const CREEP = 2.2, CREEP_FOR = 2.5, CREEP_SAYS = /^(4H|mode-|air)/;      // and 
 // Labouring: the gas down in high range with the tyres holding, and still slower than CREEP: the engine is out of pull. Big tyres on
 // a small engine do it on any grade up high, and the hints talked about lockers and tyre pressure while it stalled.
 const LUG_FOR = 2.5, HOLDS = 0.6;      // for how long (s), and the most wheelspin (m/s) that still counts as holding
+const MATE_AFTER = 1;      // other lines to try before calling on the convoy rig: its strap gets a rig out nearly every time, but it takes longer than backing up once
 const TRIES = 3;      // other lines to try before the coach calls it: of 169 places a rig got out of, 152 took no more
+
+// what this maker calls trail control
+export const crawlName = rig => /^(toyota|lexus)/.test(rig.id) ? "Crawl Control" : "Trail Control";
 
 export class Coach {
   constructor(rests = true) { this.rests = rests; this.stuckT = 0; this.slowT = 0; this.creepT = 0; this.lugT = 0; this.said = []; this.at = null; this.from = null; }
   // Watches the pedal and the rig. Stuck is standing still with the pedal down, or rocking and slewing about on one spot.
   watch(dt, v, drive, busy, s) {
-    const on = Math.abs(drive) > 0.35 && !busy, x = v.p[0], z = v.p[2];
+    const on = (Math.abs(drive) > 0.35 || v.crawling) && !busy, x = v.p[0], z = v.p[2];
     this.stuckT = on && Math.abs(v.fwdSpeed) < 0.35 ? this.stuckT + dt : Math.max(0, this.stuckT - dt * 2);
     const digs = this.rests && on && drive > 0.6 && v.fwdSpeed < CREEP && v.wheels.filter(w => w.contact && (w.surf === SAND || w.surf === MUD || w.surf === SNOW)).length >= 2 && v.wheels.some(w => w.spin > 1.2 || w.sink + (w.rut || 0) > 0.12);
     this.creepT = digs ? this.creepT + dt : Math.max(0, this.creepT - dt * 2);
@@ -25,17 +29,23 @@ export class Coach {
     if (this.at && (s === undefined ? Math.hypot(x - this.at[0], z - this.at[1]) > 8 : s > this.at[2] + 8 || s < this.at[2] - 40 || Math.hypot(x - this.at[0], z - this.at[1]) > 45)) { this.at = null; this.said.length = 0; }      // (45 m in a straight line as well: far off the trail, and off the route in a town, the game holds s still)
     this.s = s;
   }
+  // Something new is pulling (the strap has just gone on): give it time before calling anything else.
+  easy() { this.stuckT = this.slowT = this.creepT = this.lugT = 0; }
   get stuck() { return Math.max(this.stuckT, this.slowT - 5); }
   get lugging() { return this.lugT > LUG_FOR; }
   get creeping() { return this.creepT > CREEP_FOR || this.rests && this.lugging; }
   // Everything has been tried at this spot and it still will not go: Back to trail then sets the rig down past it at once.
   get beaten() { return this.said.indexOf("past") >= 0; }
   // The next thing to call, or null. c: { drive, has: gear id -> true if fitted, boards: how many lie on the ground,
-  // past: what the key that sets the rig back on the trail is called, where that can set it down past the spot }
+  // past: what the key that sets the rig back on the trail is called, where that can set it down past the spot,
+  // mate: the convoy rig, if there is one: { name, ready: in front, standing still and in reach of the strap } }
   next(v, c) {
     const creep = this.stuck < 1.2; if (creep && !this.creeping) return null;
+    if (v.crawling && Math.abs(c.drive) < 0.35) c.drive = c.drive < 0 ? -1 : 1;      // trail control has the pedals, and pushes as hard as it can
     let a = advise(v, { drive: c.drive, has: c.has, boards: c.boards, stuckT: this.stuck, lug: this.lugging, tried: id => this.said.filter(x => x === id).length });
     if (creep) return a && (CREEP_SAYS.test(a.do) || this.lugging && a.do === "4L") ? a : null;      // (not noted as tried: it is on its way)
+    // nothing on board has done it, and there is another rig to pull: once a spot
+    if (a && a.do === "line" && c.mate && this.said.filter(x => x === "line").length >= MATE_AFTER && !this.said.some(x => x === "mate" || x === "strap")) a = c.mate.ready ? { do: "strap", text: c.mate.name + " can pull you out. Hook the tow strap%.", key: "U" } : { do: "mate", text: c.mate.name + " can pull you out. Send it ahead with the Convoy key% and hold still.", key: "J" };
     // the last resort, another line, has failed TRIES times: say so rather than call it for ever
     if (a && a.do === "line" && c.past && this.said.filter(x => x === "line").length >= TRIES) a = { do: "past", text: (c.has("winch") ? "Nothing left to try here. " : "Beaten here without a winch. ") + c.past + "% sets you down just past it.", key: "⌫" };
     if (a) { if (!this.at) this.at = [v.p[0], v.p[2], this.s]; this.said.push(a.do); }
@@ -56,7 +66,7 @@ export function advise(v, c) {
   const on = k => W.filter(w => w.contact && w.surf === k).length, soft = on(SAND) + on(MUD) + on(SNOW) >= 2;
   const under = soft ? [SAND, MUD, SNOW].find(k => on(k) >= 2) : undefined, want = under === undefined ? null : MODES.find(m => m.matches.indexOf(SURFACES[under].terrain) >= 0);
   if (c.lug) return say("4L", "The engine is out of pull. Stop and shift to 4L%.", "3");
-  if (v.tc === "4L" && !v.ev && holds(v) && c.drive > 0.6 && c.tried("run") < 2) return say("run", "Out of pull even in 4L. Back up and take a run at it." + (v.gearing < 0.95 ? " Deeper axle gears in the Garage would help." : ""));
+  if (v.tc === "4L" && !v.ev && holds(v) && c.drive > 0.6 && c.tried("run") < 2) return say("run", (v.crawl ? crawlName(v.rig) + " only creeps. Switch it off%, back up and take a run at it." : "Out of pull even in 4L. Back up and take a run at it.") + (v.gearing < 0.95 ? " Deeper axle gears in the Garage would help." : ""), v.crawl ? "K" : undefined);
   if (v.tc === "2H" && kit.ranges.indexOf("4H") >= 0) return say("4H", "Rear wheels only won't do it. Shift to 4H%.", "2");
   if (W.filter(w => w.clog > 0.7).length >= 2 && !spinning && c.tried("burst") < 2) return say("burst", "Mud has packed the tread. A burst of wheelspin throws it clear.");
   if (soft && (spinning || sunk) && want && v.mode !== want.id && kit.modes) return say("mode-" + want.id, "Digging in. Pick terrain mode " + want.name + "% to hold the wheelspin.", "M");

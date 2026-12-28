@@ -1198,7 +1198,7 @@ export class Rocks {
       const px_ = pos[o], pz_ = pos[o + 2], grain = 0.5 + 0.5 * Math.sin(px_ * 0.83 + pz_ * 0.47) * Math.sin(pz_ * 0.71 - px_ * 0.29) + 0.35 * (hash(Math.floor(px_ * 1.7), Math.floor(pz_ * 1.7)) - 0.5);
       let bare = (Math.abs(a) * (0.55 + 0.9 * grain) - 0.035) / 0.2; bare = bare <= 0 ? 0 : bare >= 1 ? 1 : bare * bare * (3 - 2 * bare);
       if (ny < 0.86) bare = Math.max(bare, Math.min(1, (0.86 - ny) * 8));
-      this.view.shadeEdge(col, mat, kls, k, px_, pz_, ny, ao * (1 - rub * 0.3 * bare), rub, on[k] ? bare : 0);
+      this.view.shadeEdge(col, mat, kls, k, px_, pz_, ny, ao * (1 - rub * (f.t === "B" ? 0.6 : 0.3) * bare), rub, on[k] ? bare : 0);
     }
     for (let j = 0; j < nv - 1; j++) for (let i = 0; i < nu - 1; i++) {
       const a = j * nu + i, b = a + 1, c = a + nu, d = c + 1;
@@ -1276,12 +1276,13 @@ export function buildWater(scene, world, bump) {
   const time = { value: 0 };
   // Water you can read as water: clear and shallow over the bed at its edge, darker and closed over the deep middle; a
   // shoreline that wanders instead of a drawn oval; slow, broad ripples near and a calm sheet far off; the banks and what
-  // grows on them mirrored along the far edge; a line of foam where it laps the shore.
+  // grows on them mirrored along the far edge; a line of foam where it laps the shore
+  // (none on rain standing in a pothole: nothing stirs it).
   if (bump) mat.onBeforeCompile = sh => {
-    sh.uniforms.uBump = { value: bump }; sh.uniforms.uTime = time; reflUniforms(sh.uniforms);
+    sh.uniforms.uBump = { value: bump }; sh.uniforms.uTime = time; sh.uniforms.uFoam = { value: world.waters.every(w => w.rain) ? 0 : 1 }; reflUniforms(sh.uniforms);
     sh.uniforms.uBank = { value: wooded ? new THREE.Color("#16260f") : new THREE.Color("#3a2a1e") }; sh.uniforms.uShallow = { value: deep.clone().lerp(new THREE.Color(wooded ? "#7a8a5a" : "#b0906a"), 0.55) };
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vWp;\nvarying vec2 vLc;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvLc = position.xz;\nvWp = (modelMatrix * vec4(position, 1.0)).xyz;");
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uBump;\nuniform float uTime;\nuniform vec3 uBank;\nuniform vec3 uShallow;\nvarying vec3 vWp;\nvarying vec2 vLc;\nfloat rhEdge = 0.0, rhFoam = 0.0;\n" + REFL_GLSL)
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uBump;\nuniform float uTime;\nuniform float uFoam;\nuniform vec3 uBank;\nuniform vec3 uShallow;\nvarying vec3 vWp;\nvarying vec2 vLc;\nfloat rhEdge = 0.0, rhFoam = 0.0;\n" + REFL_GLSL)
       .replace("#include <color_fragment>", `#include <color_fragment>
         { vec4 w1 = texture2D(uBump, vWp.xz * 0.06), w2 = texture2D(uBump, vWp.xz * 0.21 + 0.4);
           float e = length(vLc) + (w1.b - 0.5) * 0.22 + (w2.a - 0.5) * 0.08; rhEdge = e;
@@ -1289,7 +1290,7 @@ export function buildWater(scene, world, bump) {
           diffuseColor.rgb = mix(uShallow, diffuseColor.rgb, depth);
           diffuseColor.a = mix(0.0, mix(0.5, diffuseColor.a, depth), smoothstep(1.0, 0.93, e));
           float fm = texture2D(uBump, vWp.xz * 0.9 + uTime * vec2(0.03, -0.02)).b * texture2D(uBump, vWp.xz * 0.37 - uTime * vec2(0.02, 0.03)).a;
-          rhFoam = smoothstep(0.86, 0.96, e + (fm - 0.25) * 0.3 + 0.02 * sin(uTime * 0.9 + vWp.x * 0.7 + vWp.z * 0.5)) * smoothstep(1.0, 0.95, e);
+          rhFoam = uFoam * smoothstep(0.86, 0.96, e + (fm - 0.25) * 0.3 + 0.02 * sin(uTime * 0.9 + vWp.x * 0.7 + vWp.z * 0.5)) * smoothstep(1.0, 0.95, e);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.9, 0.88), rhFoam * 0.75); diffuseColor.a = max(diffuseColor.a, rhFoam * 0.8); }`)
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
         { float rd = length(vWp - cameraPosition), calm = 1.0 - smoothstep(25.0, 120.0, rd);
