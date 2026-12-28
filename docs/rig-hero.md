@@ -123,6 +123,7 @@ node client/games/rig-hero/tests/trip.mjs            # the trail menu: every tra
   a finger that lands while another is down, so with a thumb on the gas every key was dead. Down on the key and lifted on
   it or within 24 px is one press. Skip's touch area also reaches past its label, so a low tap is not taken by the
   progress bar under it (which went to the last obstacle).
+  A button in a list that scrolls (the Playground's Go to list) keeps the browser's click, except for a second finger.
 - **The browser keeps out**: `guard()` (called once by the app) refuses page drags outside a list that really scrolls,
   pinch and double-tap zoom (the second quick tap is handed to the key as a click, so fast taps are not lost), the
   long-press menu, selection and image drags. The style sheet asks for the same (`touch-action: none` on the view and the

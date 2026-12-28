@@ -69,5 +69,20 @@ for (const [view, W, H, trail = "t34"] of [["phone", 393, 852], ["phone-short", 
   assert.deepEqual(errs, [], view + ": page errors");
   await ctx.close(); console.log("ok   " + view + ": " + N + " obstacles");
 }
+// the Playground has a Go to list in Skip's place: its key, its rows and its scrolling take a finger, also with a thumb on the gas
+if (!process.env.VIEW || process.env.VIEW === "playground") {
+  const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true }), page = await ctx.newPage(), cdp = await ctx.newCDPSession(page); const errs = []; page.on("pageerror", e => errs.push(e.message));
+  await page.goto(s.url + "?trail=p1&rig=jeep-wrangler-jl&hook=1"); await page.waitForFunction(() => window.__rh && window.__rh.game && window.__rh.game.running, null, { timeout: 120000 });
+  await page.evaluate(() => { const g = window.__rh.game; g.running = false; window.__went = []; g.play.goTo = i => window.__went.push(i); });
+  const at = (q, n = 0) => page.evaluate(([q, n]) => { const r = document.querySelectorAll(q)[n].getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, [q, n]), open = () => page.evaluate(() => !window.__rh.game.play.panel.hidden), went = () => page.evaluate(() => window.__went.splice(0));
+  const touch = (type, ...pts) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: pts });
+  const key = await at(".t-goto"), gas = { ...await at(".pedal.gas"), id: 1 };
+  await page.touchscreen.tap(key.x, key.y); await page.waitForTimeout(400); assert.ok(await open(), "Go to opens its list");
+  let row = await at(".playlist .spot", 1); await page.touchscreen.tap(row.x, row.y); await page.waitForTimeout(400); assert.deepEqual(await went(), [1], "a tap on a spot goes there, once"); assert.ok(!await open());
+  await touch("touchStart", gas); await touch("touchStart", gas, { ...key, id: 2 }); await touch("touchEnd", { ...key, id: 2 }); await page.waitForTimeout(300); assert.ok(await open(), "Go to opens with a thumb on the gas");
+  row = { ...await at(".playlist .spot", 1), id: 2 }; await touch("touchStart", gas, row); await touch("touchEnd", row); await page.waitForTimeout(400); assert.deepEqual(await went(), [1], "a spot takes one tap with a thumb on the gas"); await touch("touchEnd", gas);
+  await page.touchscreen.tap(key.x, key.y); await page.waitForTimeout(300); await touch("touchStart", { x: 150, y: 480, id: 1 }); for (let i = 1; i <= 8; i++) { await touch("touchMove", { x: 150, y: 480 - i * 30, id: 1 }); await page.waitForTimeout(16); } await touch("touchEnd"); await page.waitForTimeout(400);
+  assert.ok(await page.evaluate(() => window.__rh.game.play.panel.scrollTop) > 60, "the list scrolls under a finger"); assert.deepEqual(await went(), [], "and scrolling it goes nowhere"); assert.deepEqual(errs, []); await ctx.close(); console.log("ok   playground: the Go to list");
+}
 await browser.close(); s.close();
 console.log("Skip check passed.");
