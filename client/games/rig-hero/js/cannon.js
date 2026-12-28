@@ -10,11 +10,17 @@
 // load seconds until the next round is in, aim the point it turns to or null, n rounds fired, hit where the last one was sent }.
 // The same blast serves every other weapon in the game (js/gadgets.js: the Tumbler's rockets, mines and cannons, the Batpod's cannons, the
 // DB5's mines) through `burst`, at the size each one calls for.
+// The walker (`rig.beams`) has the same pair of keys with lasers behind them (the owner, 2026-12-28: "for the lighter weapon. Shoot like green lasers ...
+// pretty comparable to the cannons on the Batmobile. And then the heavy will be a heavy, thicker red laser that's more comparable to like the tank's
+// cannon"): its cab turns as the turret does, the green pair fires as often and hits as hard as the Tumbler's cannons, from a magazine as big, and the
+// red one lands as a round of the tank's does, with as long to wait after it. A beam does not drop and is there at once.
 // Online, the turret, the number of rounds and where the last one goes travel with the rig's position (js/remote.js): each game
 // flies the shell itself, and pushes only its own rig.
 import * as THREE from "../vendor/three.module.min.js";
 import { SURFACES } from "./surfaces.js";
 import { Crosshair } from "./crosshair.js";
+import { loaded, spend, reload, counter } from "./mags.js";
+import { Rocket, leaves } from "./rocket.js";
 
 export const TRAVERSE = 0.7, ELEVATE = 0.44, UP = 0.349, DOWN = -0.175;      // the real gun's: 40 and 25 degrees a second, +20 and -10 degrees
 export const RELOAD = 4.5, SPEED = 420, RANGE = 1400;      // seconds between rounds; m/s, a quarter of the real thing's, so the shell can be seen to go; and how far one flies, m
@@ -22,24 +28,33 @@ const REACH = 11, PUSH = 9, HARD = 2600;      // the blast: how far it shoves (m
 const KICK = 0.34, PIVOT_Y = 1.892;    // how far the barrel runs back; how high the gun lies above the ground
 const ASSIST = 0.045, CRATERS = 28;      // a rig this near the line of the view (rad) is what is meant; how many craters are drawn at once
 const R = Math.random, clamp = (x, a, b) => x < a ? a : x > b ? b : x, turnTo = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
+// The walker's: how high its guns lie, how far down and up they tip, how fast the cab turns and they tip (rad, rad/s), and the muzzles as they are in the
+// model (tools/rig-hero/rigs/ibex-walker.mjs), from the middle of the ring the cab turns on: to the side, up from the pivot, and how far ahead of it.
+const BEAMS = { y: 3.24, z: -0.12, down: -0.75, up: 0.6, turn: 1.25, tip: 1.1, heavy: [1.28, 0, 1.74], light: [[-1.24, 0.065, 1.2], [-1.24, -0.065, 1.2]] };
 // Give a rig its gun. `z`: the middle of the turret's ring, from the rig's centre of gravity (js/tank-model.js draws it there: 4 m behind the nose).
-export function arm(veh) { return veh.gun || (veh.gun = { yaw: 0, el: 0, kick: 0, load: 0, aim: null, n: 0, hit: null, z: -veh.a - veh.rig.fo + 4 }); }
+export function arm(veh) { return veh.gun || (veh.gun = { yaw: 0, el: 0, kick: 0, load: 0, aim: null, n: 0, hit: null, z: veh.rig.beams ? 0 : -veh.a - veh.rig.fo + 4 }); }
 
 // Turn a gun toward the point it is aimed at (straight ahead with none), dt seconds. Returns how far off it still is (rad).
 export function train(veh, dt) {
-  const G = veh.gun, m = veh.m, p = veh.p; let yaw = 0, el = 0;
+  const G = veh.gun, m = veh.m, p = veh.p, B = veh.rig.beams ? BEAMS : null; let yaw = 0, el = 0;
   if (G.aim) {
-    const y0 = PIVOT_Y - veh.cgH, dx = G.aim[0] - p[0], dy = G.aim[1] - p[1], dz = G.aim[2] - p[2], x = dx * m[0] + dy * m[1] + dz * m[2], y = dx * m[3] + dy * m[4] + dz * m[5] - y0, z = dx * m[6] + dy * m[7] + dz * m[8] - G.z, far = Math.hypot(x, z);
-    yaw = Math.atan2(x, -z); el = Math.atan2(y, far) + 9.81 * far / (2 * SPEED * SPEED);      // (a little high: the shell drops on its way)
+    const y0 = (B ? B.y : PIVOT_Y) - veh.cgH, dx = G.aim[0] - p[0], dy = G.aim[1] - p[1], dz = G.aim[2] - p[2], x = dx * m[0] + dy * m[1] + dz * m[2], y = dx * m[3] + dy * m[4] + dz * m[5] - y0, z = dx * m[6] + dy * m[7] + dz * m[8] - G.z, far = Math.hypot(x, z);
+    yaw = Math.atan2(x, -z); el = Math.atan2(y, far) + (B ? 0 : 9.81 * far / (2 * SPEED * SPEED)); G.far = Math.hypot(far, y);      // (a little high: the shell drops on its way)
   }
   // over the back deck it cannot dip
-  const low = Math.abs(G.yaw) > 2.1 ? -0.01 : DOWN, dy = turnTo(yaw - G.yaw), want = clamp(el, low, UP), de = want - G.el;
-  G.yaw = turnTo(G.yaw + clamp(dy, -TRAVERSE * dt, TRAVERSE * dt)); G.el += clamp(de, -ELEVATE * dt, ELEVATE * dt); if (G.el < low) G.el = Math.min(low, G.el + ELEVATE * 2 * dt);
+  const low = B ? B.down : Math.abs(G.yaw) > 2.1 ? -0.01 : DOWN, turn = B ? B.turn : TRAVERSE, tip = B ? B.tip : ELEVATE, dy = turnTo(yaw - G.yaw), want = clamp(el, low, B ? B.up : UP), de = want - G.el;
+  G.yaw = turnTo(G.yaw + clamp(dy, -turn * dt, turn * dt)); G.el += clamp(de, -tip * dt, tip * dt); if (G.el < low) G.el = Math.min(low, G.el + tip * 2 * dt); if (G.tap > 0) G.tap = Math.max(0, G.tap - dt);
   if (G.kick > 0) G.kick = Math.max(0, G.kick - KICK * dt / 0.55 * (0.35 + G.kick / KICK)); if (G.load > 0) G.load = Math.max(0, G.load - dt);
   return Math.hypot(turnTo(yaw - G.yaw), el - G.el);
 }
+// One of a walker's muzzles, the same six numbers as `muzzle`. They sit to either side of the cab, so each looks in a little, at the point the middle of the view is on.
+function beam(veh, [side, up, ahead], out) {
+  const G = veh.gun, m = veh.m, p = veh.p, c = Math.cos(G.el), e = Math.sin(G.el), s = Math.sin(G.yaw), k = Math.cos(G.yaw), far = clamp(G.far || 60, 5, 600), h = BEAMS.z - c * ahead + e * up, x = side * k - h * s, y = BEAMS.y - veh.cgH + e * ahead + c * up, z = G.z + side * s + h * k, dx = s * c * far - x, dy = BEAMS.y - veh.cgH + e * far - y, dz = G.z - k * c * far - z, L = Math.hypot(dx, dy, dz) || 1;
+  for (let i = 0; i < 3; i++) { out[i] = p[i] + m[i] * x + m[3 + i] * y + m[6 + i] * z; out[3 + i] = (m[i] * dx + m[3 + i] * dy + m[6 + i] * dz) / L; } return out;
+}
 // Where the barrel ends and which way it points, in the world: out = [x, y, z, dx, dy, dz]
 export function muzzle(veh, out = []) {
+  if (veh.rig.beams) return beam(veh, BEAMS.heavy, out);
   const G = veh.gun, m = veh.m, p = veh.p, c = Math.cos(G.el), dx = Math.sin(G.yaw) * c, dy = Math.sin(G.el), dz = -Math.cos(G.yaw) * c, L = 4.79, a = -1.12, x = Math.sin(G.yaw) * -a + dx * L, y = PIVOT_Y - veh.cgH + dy * L, z = G.z + Math.cos(G.yaw) * a + dz * L;
   for (let i = 0; i < 3; i++) { out[i] = p[i] + m[i] * x + m[3 + i] * y + m[6 + i] * z; out[3 + i] = m[i] * dx + m[3 + i] * dy + m[6 + i] * dz; } return out;
 }
@@ -49,7 +64,7 @@ export function coax(veh, out = []) {
   for (let i = 0; i < 3; i++) out[i] = p[i] + m[i] * x + m[3 + i] * y + m[6 + i] * z; const q = lies(veh); let L = 0; for (let i = 0; i < 3; i++) { out[3 + i] = q[i] - out[i]; L += out[3 + i] ** 2; } L = Math.sqrt(L) || 1; for (let i = 3; i < 6; i++) out[i] /= L; return out;
 }
 // Where a round fired from the barrel now would pass, as far out as the point it is aimed at.
-export function lies(veh) { const G = veh.gun, o = muzzle(veh, []), A = G.aim, L = A ? clamp(Math.hypot(A[0] - o[0], A[1] - o[1], A[2] - o[2]), 8, RANGE) : 150, T = L / SPEED; return [o[0] + o[3] * L, o[1] + o[4] * L - 4.905 * T * T, o[2] + o[5] * L]; }
+export function lies(veh) { if (veh.rig.beams) { const o = muzzle(veh, []), A = veh.gun.aim, L = A ? clamp(Math.hypot(A[0] - o[0], A[1] - o[1], A[2] - o[2]), 5, RANGE) : 150; return [0, 1, 2].map(i => o[i] + o[3 + i] * L); } const G = veh.gun, o = muzzle(veh, []), A = G.aim, L = A ? clamp(Math.hypot(A[0] - o[0], A[1] - o[1], A[2] - o[2]), 8, RANGE) : 150, T = L / SPEED; return [o[0] + o[3] * L, o[1] + o[4] * L - 4.905 * T * T, o[2] + o[5] * L]; }
 
 // ---- weapons on a car: they turn on their mounts toward the middle of the view, as far as SWING to either side of the nose
 const SWING = 1.05, NOD = [-0.26, 0.5], SWIFT = 5;      // rad, rad, rad/s
@@ -63,14 +78,17 @@ export function swing(veh, aim, dt) {
 const spot = (v, x, y, z) => { const m = v.m, p = v.p; y -= v.cgH; return [p[0] + m[0] * x + m[3] * y + m[6] * z, p[1] + m[1] * x + m[4] * y + m[7] * z, p[2] + m[2] * x + m[5] * y + m[8] * z]; }, nose = v => spot(v, 0, 0.6, v.noseZ - 0.3);
 // The point they are all on.
 export function pointed(veh) { const S = veh.sight, m = veh.m, o = nose(veh), c = S ? Math.cos(S.el) : 1, x = S ? Math.sin(S.yaw) * c : 0, y = S ? Math.sin(S.el) : 0, z = S ? -Math.cos(S.yaw) * c : -1, L = S ? S.far : 60; return [0, 1, 2].map(i => o[i] + (m[i] * x + m[3 + i] * y + m[6 + i] * z) * L); }
-// The guns that fire a stream. every: seconds between volleys · bit: what tells friends online that it is firing (js/remote.js) · shove: kg m/s a round lands · at: the muzzles, x and height
+// The guns that fire a stream. every: seconds between volleys · bit: what tells friends online that it is firing (js/remote.js) · shove: kg m/s a round lands · at: the muzzles, x and height · turn: they fire one after the other, not together
+const LIGHT = 0.63;      // a light cannon's round bursts every time, five a second, not every other pair of 12: together they shove a rig as hard as before
 export const STREAM = {
   guns: { every: 0.11, bit: 1, kind: "gun", shove: 45, at: v => v.rig.pod ? [[0.3, 0.38], [-0.3, 0.38]] : [[0.5, 0.455], [-0.5, 0.455]] },
   minis: { every: 0.03, bit: 2, kind: "mini", shove: 20, tracer: 0.3, at: () => [1, -1, 1, -1].map(s => [s * 0.49 + (R() - 0.5) * 0.06, 0.6 + (R() - 0.5) * 0.06]) },      // about 130 rounds a second between them, six barrels a side
-  cannons: { every: 0.16, bit: 4, kind: "cannon", shove: 160, heavy: true, at: v => v.rig.pod ? [[0.3, 0.5], [-0.3, 0.5]] : [[0.22, 0.62], [-0.22, 0.62]] },
+  // ("Cannons should fire slower than the machine gun because they hit harder": five a second, one barrel and then the other, and every round bursts)
+  cannons: { every: 0.2, turn: true, bit: 4, kind: "cannon", shove: 400, heavy: true, at: v => v.rig.pod ? [[0.3, 0.5], [-0.3, 0.5]] : [[0.22, 0.62], [-0.22, 0.62]] },
   coax: { every: 0.085, bit: 8, kind: "gun", shove: 45 },
+  lasers: { every: 0.2, turn: true, bit: 32, kind: "cannon", shove: 400, beam: true, from: v => BEAMS.light.map(q => beam(v, q, [])) },      // (the cannons' rate, one barrel and then the other, and as hard a hit)
 };
-const BURST = 3;      // seconds one press lasts in a derby, which gives every weapon a wait (js/derby.js)
+export const LAUNCH = 64;      // beside the bits of STREAM: how many rockets have left the rails, 0 to 3 and round again (LAUNCH times that). A count, so a friend whose reports are few still sees each one go
 // Is a point inside a rig (its box, grown by `more`)?
 export function inside(v, x, y, z, more = 0.1) {
   const m = v.m, dx = x - v.p[0], dy = y - v.p[1], dz = z - v.p[2], X = dx * m[0] + dy * m[1] + dz * m[2], Y = dx * m[3] + dy * m[4] + dz * m[5], Z = dx * m[6] + dy * m[7] + dz * m[8];
@@ -86,37 +104,37 @@ function fireball(seed) {
 
 export class Cannon {
   constructor(game) {
-    this.g = game; this.tracers = []; this.idle = []; this.mg = { left: 0, t: 0 }; this.shells = []; this.craters = []; this.rings = []; this.told = 0; this.v = new THREE.Vector3(); this.crack = 0;
+    this.g = game; this.tracers = []; this.idle = []; this.mg = { left: 0, t: 0 }; this.shells = []; this.sent = []; this.craters = []; this.rings = []; this.told = 0; this.v = new THREE.Vector3(); this.crack = 0;
     const mat = o => new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false, ...o });
-    this.geo = { shell: new THREE.CylinderGeometry(0.05, 0.05, 0.5, 8).rotateX(Math.PI / 2), trail: new THREE.CylinderGeometry(0.09, 0.012, 1, 6, 1, true).rotateX(-Math.PI / 2).translate(0, 0, 0.5), ring: new THREE.RingGeometry(0.72, 1, 40).rotateX(-Math.PI / 2) };
-    this.mat = { shell: new THREE.MeshBasicMaterial({ color: 0xffe7b0, fog: false }), trail: mat({ color: 0xff8a2a, opacity: 0.75 }), tracer: mat({ color: 0xffc060, opacity: 0.85 }), ring: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.3, depthWrite: false }) };
+    this.geo = { shell: new THREE.CylinderGeometry(0.05, 0.05, 0.5, 8).rotateX(Math.PI / 2), trail: new THREE.CylinderGeometry(0.09, 0.012, 1, 6, 1, true).rotateX(-Math.PI / 2).translate(0, 0, 0.5), ring: new THREE.RingGeometry(0.72, 1, 40).rotateX(-Math.PI / 2), beam: new THREE.CylinderGeometry(1, 1, 1, 12, 1, true).rotateX(-Math.PI / 2).translate(0, 0, 0.5) };
+    this.mat = { shell: new THREE.MeshBasicMaterial({ color: 0xffe7b0, fog: false }), trail: mat({ color: 0xff8a2a, opacity: 0.75 }), tracer: mat({ color: 0xffc060, opacity: 0.85 }), green: mat({ color: 0x1dff3c, opacity: 0.55, blending: THREE.NormalBlending, toneMapped: false }), greenCore: mat({ color: 0xc8ffd0, opacity: 0.95, blending: THREE.NormalBlending, toneMapped: false }), ring: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.3, depthWrite: false }) };
     this.fires = [0, 1, 2].map(fireball);      // three soft, lumpy balls of fire, the same for every shot
     this.scorch = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, roughness: 1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
     this.flashes = []; this.light = game.settings.quality === "low" || !(game.rig.cannon || game.rig.jet || game.rig.bond) ? null : new THREE.PointLight(0xffb060, 0, 60, 1.6); if (this.light) game.scene.add(this.light);
-    if (this.mine) this._ui();
+    this.light2 = game.rig.beams ? { id: "lasers", mag: "cannons" } : { id: "coax", mag: "coax" }; this.beams = []; if (this.mine) this._ui();
   }
-  get wait() { return this.g.derby ? this.g.derby.reload : RELOAD; }      // (a small pit: the derby gives the others longer between rounds)
+  get wait() { const H = this.g.heat; return H ? H.reload : RELOAD; }      // (a small pit: the derby gives the others longer between rounds)
   get mine() { return !!(this.g.veh.rig.cannon && this.g.veh.gun); }
 
   // ---------------------------------------------------------------- the driver's side: the keys and the two marks on the view (js/crosshair.js)
   _ui() {
-    const g = this.g, G = () => g.veh.gun, mg = this.mg, left = () => g.derby && !(mg.left > 0) ? g.derby.left("guns") : 0;
+    const g = this.g, G = () => g.veh.gun, B = g.rig.beams;
     this.sight = new Crosshair(g, [
-      { id: "shell", name: "Cannon", title: "Fire the cannon", press: () => this.press(), state: () => { const w = G() ? G().load : 0; return { wait: w > 0, text: w > 0 ? Math.ceil(w) + "s" : "ready", fill: 1 - w / this.wait }; } },
-      { id: "coax", name: "Guns", title: "Fire the machine gun beside the cannon, for as long as it is held", press: () => this.rattle(), state: () => { const w = left(); return { wait: w > 0, text: w > 0 ? Math.ceil(w) + "s" : mg.left > 0 ? "firing" : "ready", fill: w > 0 ? 1 - w / g.derby.wait("guns") : 1 }; } },
+      { id: "shell", name: B ? "Heavy" : "Cannon", title: B ? "Fire the heavy red laser" : "Fire the cannon", press: () => this.press(), state: () => { const w = G() ? G().load : 0; return { wait: w > 0, text: w > 0 ? Math.ceil(w) + "s" : "ready", fill: 1 - w / this.wait }; } },
+      { id: this.light2.id, name: B ? "Lasers" : "Guns", mag: true, title: B ? "Fire the twin green lasers, for as long as it is held" : "Fire the machine gun beside the cannon, for as long as it is held", press: () => this.rattle(), state: () => counter(g.veh, this.light2.mag) },
     ]);
     this.key = this.sight.list[0].key; this.want = this.sight.want; this.lay = this.sight.lay;
   }
-  // The machine gun: for as long as its key is held; in a derby, a burst.
+  // The machine gun: for as long as its key is held, until its magazine is empty.
   rattle() {
-    const g = this.g, mg = this.mg; if (!this.mine || mg.left > 0) return; if (g.derby && !g.derby.arm("guns") || g.harm && !g.harm.may("guns")) return; mg.left = g.derby ? BURST : 0.2; mg.t = 0; if (!this.said) { this.said = 1; g.hud.say("Hold it to keep firing. It aims with the cannon.", 3.5); }
+    const g = this.g, mg = this.mg; if (!this.mine || mg.left > 0) return; if (!loaded(g.veh, this.light2.mag)) return g.sound.click(); if (g.derby && !g.derby.arm("guns") || g.harm && !g.harm.may("guns")) return; mg.left = 0.2; mg.t = 0; if (!this.said) { this.said = 1; g.hud.say(g.rig.beams ? "Hold it to keep firing. They aim with the heavy laser." : "Hold it to keep firing. It aims with the cannon.", 3.5); }
   }
   press() {
     const g = this.g, v = g.veh; if (!this.mine || g.paused || g.done || g.busy > 0 || g.race && g.race.holding) return;
     if (g.derby && !(v.gun.load > 0) && !g.derby.arm("shell")) return;      // the derby has its own say: weapons off, knocked out, not started yet
     if (g.harm && !g.harm.may("shell")) return;
     if (v.gun.load > 0) { g.sound.click(); return; }
-    if (this.fire(v, g.model, null) && !this.told) { this.told = 1; if (!g.kid) g.hud.tip("On the way! Drag the view to aim: the turret follows it.", 4); }
+    if (this.fire(v, g.model, null) && !this.told) { this.told = 1; if (!g.kid) g.hud.tip(v.rig.beams ? "Drag the view to aim: the cab turns to follow it." : "On the way! Drag the view to aim: the turret follows it.", 4); }
   }
   // The point the middle of the view is on: the ground, or a rig close to that line.
   look(cam) {
@@ -138,14 +156,35 @@ export class Cannon {
   fire(veh, model, at = null) {
     const G = arm(veh); if (G.load > 0) return false;
     const o = muzzle(veh, []), d = [o[3], o[4], o[5]];
+    if (veh.rig.beams) { if (at) { const L = Math.hypot(at[0] - o[0], at[1] - o[1], at[2] - o[2]) || 1; for (let i = 0; i < 3; i++) d[i] = (at[i] - o[i]) / L; } G.load = G.full = this.wait; G.kick = 0.24; G.n = (G.n + 1) % 1000; const h = this.trace(veh, o, d, RANGE); G.hit = h ? h.p : [0, 1, 2].map(i => o[i] + d[i] * RANGE); this._beam(veh, o, d, G.hit, h); return true; }
     if (at) { const x = at[0] - o[0], y = at[1] - o[1], z = at[2] - o[2], L = Math.hypot(x, y, z) || 1, up = 9.81 * L / (2 * SPEED * SPEED); d[0] = x / L; d[1] = y / L + up; d[2] = z / L; const q = Math.hypot(...d); d[0] /= q; d[1] /= q; d[2] /= q; }
     G.load = this.wait; G.kick = KICK; G.n = (G.n + 1) % 1000; const s = this._shell(veh, o, d); G.hit = this._trace(s);
     this._flash(veh, o, d); this._recoil(veh, d); return true;
   }
   // Someone else's round, seen from here: it goes from where their barrel is to where they say it lands.
   theirs(veh, hit) {
+    if (veh.rig.beams) { const o = muzzle(arm(veh) && veh, []), L = Math.hypot(hit[0] - o[0], hit[1] - o[1], hit[2] - o[2]) || 1, d = [0, 1, 2].map(i => (hit[i] - o[i]) / L); veh.gun.kick = 0.24; veh.gun.load = veh.gun.full = RELOAD; return this._beam(veh, o, d, hit, L > RANGE - 5 ? null : this._at(veh, hit)); }
     arm(veh); const o = muzzle(veh, []), x = hit[0] - o[0], y = hit[1] - o[1], z = hit[2] - o[2], L = Math.hypot(x, y, z) || 1, d = [x / L, y / L + 9.81 * L / (2 * SPEED * SPEED), z / L]; veh.gun.kick = KICK; veh.gun.load = RELOAD;
     const s = this._shell(veh, o, d); s.end = hit; s.t = L / SPEED; this._flash(veh, o, d);
+  }
+  // What is at a point somebody else's round is said to have come down on.
+  _at(by, p) {
+    let veh = null, at = null; for (const o of this.targets(by)) { const q = inside(o, p[0], p[1], p[2], 0.5); if (q) { veh = o; at = q; } } const w = this.g.world, gy = w.height(p[0], p[2]); return { p, veh, at, water: !veh && p[1] > gy + 0.25 && w.waterDepth(p[0], p[2], gy) > 0.3 };
+  }
+  // The heavy laser, from o along d to `end`, there at once: a thick red beam that thins out and is gone, and at its far end what a tank's round does. h: what it struck, or null
+  _beam(veh, o, d, end, h) {
+    const g = this.g, L = Math.hypot(end[0] - o[0], end[1] - o[1], end[2] - o[2]), m = new THREE.Group(), look = (r, color, opacity) => { const q = new THREE.Mesh(this.geo.beam, new THREE.MeshBasicMaterial({ color, opacity, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false })); q.scale.set(r, r, L); q.userData = { r, o: opacity }; q.renderOrder = 8; m.add(q); };
+    look(0.6, 0xff1408, 0.2); look(0.34, 0xff0a04, 0.6); look(0.14, 0xffd2c4, 1); m.children.forEach((q, i) => { q.renderOrder = 8 + i; }); m.position.set(o[0], o[1], o[2]); m.lookAt(end[0], end[1], end[2]); g.scene.add(m); this.beams.push({ m, t: 0.42, T: 0.42 });
+    this._fire([[o[0] + d[0] * 0.2, o[1] + d[1] * 0.2, o[2] + d[2] * 0.2, 1.5, 0xff2a14], [o[0] + d[0] * 0.3, o[1] + d[1] * 0.3, o[2] + d[2] * 0.3, 0.7, 0xffc8b8]], 0.22, 0.6, 1.2); if (this.light) { this.light.position.set(o[0], o[1], o[2]); this.light.intensity = 300; }
+    const j = 0.5; for (let i = 0; i < 3; i++) veh.v[i] -= i === 1 ? 0 : d[i] * j; veh.w[0] -= d[2] * 0.25; veh.w[2] += d[0] * 0.25; if (veh === g.veh) { g.feel.tap(1, true); if (g.input.pads) g.input.pads.pulse(1, 260); }
+    this._zap(o, true); if (!h) return; const k = this.scale();
+    for (let i = 0; i < 26 * k; i++) { const a = R() * 6.283, e = R() * 1.5, q = 5 + R() * 12; g.parts.emit(h.p[0], h.p[1] + 0.2, h.p[2], Math.cos(a) * Math.cos(e) * q, Math.sin(e) * q, Math.sin(a) * Math.cos(e) * q, 1, 0.16 + R() * 0.3, 0.08, 1, 0.07 + R() * 0.09, 0.5 + R() * 0.7, 9.8, 0.2); }      // (what it melts flies off)
+    this._land({ by: veh, v: [d[0] * SPEED, d[1] * SPEED, d[2] * SPEED] }, h);
+  }
+  // A laser going off: a falling note, short and thin for the light pair, long with a growl under it for the heavy one.
+  _zap(p, big) {
+    const s = this.g.sound, c = s.ctx; if (!c || !s.master || this.g.paused) return; const q = this.g.camera.position, G = 1 / (1 + Math.hypot(q.x - p[0], q.y - p[1], q.z - p[2]) / 35), t = c.currentTime, f = c.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = big ? 2600 : 5200; f.connect(s.master);
+    for (const [type, a, b, len, gain] of big ? [["sawtooth", 1500, 70, 0.5, 0.34], ["square", 760, 42, 0.6, 0.2], ["sine", 120, 30, 0.7, 0.9]] : [["sawtooth", 2700 + R() * 200, 340, 0.12, 0.13], ["sine", 1500, 220, 0.13, 0.2]]) { const o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(a, t); o.frequency.exponentialRampToValueAtTime(b, t + len); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain * G + 0.0002, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + len); o.connect(g); g.connect(f); o.start(t); o.stop(t + len + 0.03); }
   }
   _shell(by, o, d) {
     const m = new THREE.Group(), body = new THREE.Mesh(this.geo.shell, this.mat.shell), tail = new THREE.Mesh(this.geo.trail, this.mat.trail); tail.scale.z = 0.1; m.add(body, tail); m.position.set(o[0], o[1], o[2]); this.g.scene.add(m);
@@ -167,19 +206,23 @@ export class Cannon {
   _trace(s) { const c = { by: s.by, p: [...s.p], v: [...s.v], far: 0 }; for (let t = 0; t < RANGE / SPEED; t += 0.05) { const e = this._fly(c, 0.05); if (e) return e.p; } return [...c.p]; }
 
   // ---------------------------------------------------------------- machine guns, miniguns and light cannons
-  // One volley of a rig's stream: a round from each muzzle at the point the weapon is on. Returns what the last one struck: { p, veh, at, d } or null.
+  // One volley of a rig's stream: a round from each muzzle (or the next one, with turn) at the point the weapon is on. Returns what the last one struck: { p, veh, at, d } or null.
   volley(by, id) {
     const S = STREAM[id], T = by.sight ? pointed(by) : null, f = [-by.m[6], -by.m[7], -by.m[8]]; let hit = null;
-    for (const o of S.at ? S.at(by).map(q => spot(by, q[0], q[1], by.noseZ - 0.3)) : [coax(by)]) {
+    if (S.turn) by.barrel = by.barrel ? 0 : 1; let from = S.at ? S.at(by).map(q => spot(by, q[0], q[1], by.noseZ - 0.3)) : S.from ? S.from(by) : [coax(by)]; if (S.turn) from = [from[by.barrel]];
+    for (const o of from) {
       const d = S.at ? T ? [T[0] - o[0], T[1] - o[1], T[2] - o[2]] : [...f] : [o[3], o[4], o[5]], L = Math.hypot(...d) || 1, wide = S.at ? 0.012 : 0.006; for (let i = 0; i < 3; i++) d[i] = d[i] / L + (R() - 0.5) * wide;
       hit = this._round(by, S, o, d) || hit;
     }
-    const k = S.heavy ? 0.05 : S.at ? 0.012 : 0; by.v[0] -= f[0] * k; by.v[2] -= f[2] * k; return hit;
+    if (S.beam && by.gun) by.gun.tap = 0.07; const k = S.heavy ? 0.05 : S.at ? 0.012 : 0; by.v[0] -= f[0] * k; by.v[2] -= f[2] * k; return hit;
   }
   _round(by, S, a, d) {
     const g = this.g, P = g.parts, heavy = S.heavy, h = this.trace(by, a, d), far = h ? h.t : 350;
-    P.emit(a[0], a[1], a[2], by.v[0], by.v[1], by.v[2], 1, 0.85, 0.4, 1, heavy ? 0.5 : 0.28, 0.05, 0, 0); P.emit(a[0] + d[0] * 0.35, a[1] + d[1] * 0.35, a[2] + d[2] * 0.35, by.v[0], by.v[1], by.v[2], 1, 0.7, 0.25, 0.9, heavy ? 0.36 : 0.18, 0.05, 0, 0);
-    if (!S.tracer || R() < S.tracer) this._tracer(a, d, far, heavy);
+    if (S.beam) { P.emit(a[0], a[1], a[2], by.v[0], by.v[1], by.v[2], 0.35, 1, 0.45, 1, 0.55, 0.06, 0, 0); this._bolt(a, d, far); }
+    else {
+      P.emit(a[0], a[1], a[2], by.v[0], by.v[1], by.v[2], 1, 0.85, 0.4, 1, heavy ? 0.7 : 0.28, 0.05, 0, 0); P.emit(a[0] + d[0] * 0.35, a[1] + d[1] * 0.35, a[2] + d[2] * 0.35, by.v[0], by.v[1], by.v[2], 1, 0.7, 0.25, 0.9, heavy ? 0.5 : 0.18, 0.05, 0, 0);
+      if (!S.tracer || R() < S.tracer) this._tracer(a, d, far, heavy);
+    }
     const met = g.derby ? g.derby.round(S.kind, by, a, d) : g.harm && h && h.veh ? g.harm.round(S.kind, by, a, d) : false; if (!h) return null; const [x, y, z] = h.p;      // (a derby, and the Damage switch, count what each round does, and draw their own sparks)
     if (h.veh) {
       const v = h.veh; if (!g.derby && (!g.net || v === g.veh)) for (let i = 0; i < 3; i++) v.v[i] += d[i] * S.shove / v.mass;      // (online each game moves its own rig)
@@ -207,7 +250,12 @@ export class Cannon {
   }
   // A streak of light from a muzzle to what it strikes.
   _tracer(a, d, far, heavy) {
-    if (far < 5 || this.tracers.length > 60) return; const m = this.idle.pop() || new THREE.Mesh(this.geo.trail, this.mat.tracer); m.material = heavy ? this.mat.trail : this.mat.tracer; m.position.set(a[0], a[1], a[2]); m.lookAt(a[0] - d[0], a[1] - d[1], a[2] - d[2]); m.scale.set(0.01, 0.01, 0.01); this.g.scene.add(m); this.tracers.push({ m, a, d, far, t: 1.5, w: heavy ? 1 : 0.55 });
+    if (far < 5 || this.tracers.length > 60) return; const m = this.idle.pop() || new THREE.Mesh(this.geo.trail, this.mat.tracer); m.material = heavy ? this.mat.trail : this.mat.tracer; m.position.set(a[0], a[1], a[2]); m.lookAt(a[0] - d[0], a[1] - d[1], a[2] - d[2]); m.scale.set(0.01, 0.01, 0.01); this.g.scene.add(m); this.tracers.push({ m, a, d, far, t: 1.5, w: heavy ? 1.4 : 0.55 });
+  }
+  // A green bolt: a bright rod in a green one, flown as a tracer is.
+  _bolt(a, d, far) {
+    if (far < 1.5 || this.tracers.length > 60) return; const m = new THREE.Group(); for (const [r, mat] of [[0.085, "green"], [0.036, "greenCore"]]) { const q = new THREE.Mesh(this.geo.beam, this.mat[mat]); q.scale.set(r, r, 1); q.renderOrder = r > 0.05 ? 8 : 9; m.add(q); }
+    m.position.set(a[0], a[1], a[2]); m.lookAt(a[0] - d[0], a[1] - d[1], a[2] - d[2]); m.scale.set(0.01, 0.01, 0.01); this.g.scene.add(m); this.tracers.push({ m, a, d, far, t: 3, w: 1, long: 5.5 });
   }
   // The rattle of one volley, by how far off it is.
   _tap(p) {
@@ -215,13 +263,21 @@ export class Cannon {
     if (!this.nb || this.nc !== c) this._noise(c); for (const [type, f, Q, gain, len] of [["bandpass", 1100, 0.6, 0.42, 0.06], ["lowpass", 210, 0.7, 0.6, 0.085]]) { const n = c.createBufferSource(), k = c.createBiquadFilter(), g = c.createGain(); n.buffer = this.nb; k.type = type; k.frequency.value = f * (0.94 + R() * 0.12); k.Q.value = Q; g.gain.setValueAtTime(gain * G, t); g.gain.exponentialRampToValueAtTime(0.001, t + len); n.connect(k); k.connect(g); g.connect(s.master); n.start(t, R() * 1.5); n.stop(t + len + 0.02); }
   }
   _noise(c) { this.nc = c; const n = this.nb = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = R() * 2 - 1; }
+  // Were the weapons knocked out while a key was held?
+  get jammed() { const g = this.g, D = g.derby && g.derby.me && g.derby.me.dmg; return !!(D && (D.armsOut || D.dead) || g.harm && g.harm.unarmed); }
   _streams(dt) {
-    const g = this.g, v = g.veh, mg = this.mg, S = STREAM.coax;
-    if (this.mine) { const w = this.sight && this.sight.list[1]; if (w && w.down && mg.left > 0 && !g.derby && !(g.harm && g.harm.unarmed)) mg.left = Math.max(mg.left, dt + 0.05); if (g.done || g.derby && g.derby.me && g.derby.me.dmg.dead) mg.left = 0; v.firing = mg.left > 0 ? S.bit : 0; if (mg.left > 0) { mg.left -= dt; if ((mg.t -= dt) <= 0) { mg.t = Math.max(0, mg.t + S.every); this.volley(v, "coax"); this._tap(v.p); g.feel.tap(0.16); } } }
+    const g = this.g, v = g.veh, mg = this.mg, Q = this.light2, S = STREAM[Q.id];
+    if (this.mine) { const w = this.sight && this.sight.list[1]; if ((reload(v, dt) || []).length) { g.sound.clunk(); if (w && w.down) this.rattle(); } if (w && w.down && mg.left > 0 && !this.jammed) mg.left = Math.max(mg.left, dt + 0.05); if (g.done || g.derby && g.derby.me && g.derby.me.dmg.dead) mg.left = 0; v.firing = mg.left > 0 ? S.bit : 0; if (mg.left > 0) { mg.left -= dt; if ((mg.t -= dt) <= 0) { mg.t = Math.max(0, mg.t + S.every); this.volley(v, Q.id); if (S.beam) this._zap(v.p); else this._tap(v.p); g.feel.tap(0.16); if (spend(v, Q.mag)) { mg.left = 0; v.firing = 0; g.sound.clunk(); g.hud.say(S.beam ? "Lasers drained. Recharging." : "Machine gun empty. Reloading.", 2); } } } }
     // friends online: their guns, for as long as they say they are firing (a derby shows a car's by itself: js/derby-link.js)
-    if (g.net) for (const r of g.remotes.values()) if (r && r.seen && r.firing && r.quiet < 0.5) { const T = r.gunT || (r.gunT = {}); for (const id in STREAM) { const q = STREAM[id]; if (!(r.firing & q.bit) || g.derby && q.at) continue; if ((T[id] = (T[id] || 0) - dt) <= 0) { T[id] = q.every; if (q.at || r.veh.gun) { this.volley(r.veh, id); this._tap(r.veh.p); } } } }
-    for (let i = this.tracers.length - 1; i >= 0; i--) { const q = this.tracers[i], len = Math.min(9, 1 + q.t * 0.4), end = Math.min(q.far, q.t); if (q.t - len > q.far) { g.scene.remove(q.m); this.idle.push(q.m); this.tracers.splice(i, 1); continue; }
-      const tail = Math.max(0, q.t - len), k = Math.max(0.05, end - tail); q.m.position.set(q.a[0] + q.d[0] * end, q.a[1] + q.d[1] * end, q.a[2] + q.d[2] * end); const e = g.camera.position, near = Math.hypot(e.x - q.m.position.x, e.y - q.m.position.y, e.z - q.m.position.z), fat = q.w * Math.max(0.35, Math.min(2.2, near / 45)); q.m.scale.set(fat, fat, k); q.t += 260 * dt; }
+    if (g.net) for (const r of g.remotes.values()) if (r && r.seen && r.firing && r.quiet < 0.5) { const T = r.gunT || (r.gunT = {}); for (const id in STREAM) { const q = STREAM[id]; if (!(r.firing & q.bit) || g.derby && q.at) continue; if ((T[id] = (T[id] || 0) - dt) <= 0) { T[id] = q.every; if (q.at || r.veh.gun) { this.volley(r.veh, id); if (q.beam) this._zap(r.veh.p); else this._tap(r.veh.p); } } } }
+    for (let i = this.tracers.length - 1; i >= 0; i--) { const q = this.tracers[i], len = q.long || Math.min(9, 1 + q.t * 0.4), end = Math.min(q.far, q.t); if (q.t - len > q.far) { g.scene.remove(q.m); if (!q.long) this.idle.push(q.m); this.tracers.splice(i, 1); continue; }
+      const tail = Math.max(0, q.t - len), k = Math.max(0.05, end - tail); q.m.position.set(q.a[0] + q.d[0] * end, q.a[1] + q.d[1] * end, q.a[2] + q.d[2] * end); const e = g.camera.position, near = Math.hypot(e.x - q.m.position.x, e.y - q.m.position.y, e.z - q.m.position.z), fat = q.w * Math.max(0.35, Math.min(2.2, near / 45)); q.m.scale.set(fat, fat, k); q.t += (q.long ? 130 : 260) * dt; }
+  }
+
+  // A computer's walker in a derby (js/derby.js): `c.burst` seconds more of its light lasers.
+  stream(c, dt) {
+    const v = c.veh, S = STREAM.lasers; if (!c.far) reload(v, dt); if (!(c.burst > 0)) return; c.burst -= dt; if (c.dmg.dead || c.dmg.armsOut || !c.far && !loaded(v, "cannons")) { c.burst = 0; return; }
+    if ((c.gunT = (c.gunT || 0) - dt) > 0) return; c.gunT = S.every; this.volley(v, "lasers"); this._zap(v.p); if (!c.far) spend(v, "cannons");
   }
 
   // ---------------------------------------------------------------- what firing does
@@ -274,7 +330,7 @@ export class Cannon {
       const ring = new THREE.Mesh(this.geo.ring, this.mat.ring.clone()); ring.position.set(x, y + 0.35, z); g.scene.add(ring); this.rings.push({ m: ring, t: 0, K: q1 });
       if (low && !(w.meta.arena)) this._crater(x, z, soft, q1);
     }
-    this._bang([x, y, z], 0.9 * q1, true); this._shove(s, e, x, y, z, K);
+    this._bang([x, y, z], 0.9 * q1, true); this._shove(s, e, x, y, z, K < 0.6 ? K * LIGHT : K);
   }
   // The hole: the ground itself goes down where it is soft enough to dig (world.press), and a scorched, broken ring is drawn on it.
   _crater(x, z, soft, k = 1) {
@@ -316,6 +372,9 @@ export class Cannon {
     const g = this.g, v = g.veh; if (g.sight) g.sight.update();
     if (this.mine) { if (!g.done) v.gun.aim = this.look(g.camera); train(v, dt); } this._streams(dt);
     if (g.net) for (const r of g.remotes.values()) if (r && r.seen && r.shot) { this.theirs(r.veh, r.shot); r.shot = null; }
+    // a friend's rocket: launched when they say so, and gone where they say it burst
+    if (g.net && !g.derby) for (const r of g.remotes.values()) if (r && r.veh) { if (!r.seen) continue; const up = (r.firing / LAUNCH | 0) % 4; if (r.upOf !== r.veh) { r.upOf = r.veh; r.up = up; } if (up !== r.up) { const T = pointed(r.veh), a = spot(r.veh, 0, 0.75, r.veh.noseZ - 0.2), d = T.map((q, i) => q - a[i]), L = Math.hypot(...d) || 1; this.sent.push({ by: r, r: new Rocket(g.scene, g.parts, a, d.map(q => q / L), leaves(r.veh.fwdSpeed || 0)) }); } r.up = up; if (r.blast && r.blast.size > 0.6) { const i = this.sent.findIndex(q => q.by === r); if (i >= 0) this.sent.splice(i, 1)[0].r.end(); } }
+    for (let i = this.sent.length - 1; i >= 0; i--) { const q = this.sent[i].r; if (q.t > 5 || q.p[1] < g.world.height(q.p[0], q.p[2])) { q.end(); this.sent.splice(i, 1); } else q.step(dt); }
     if (g.net) for (const r of g.remotes.values()) if (r && r.seen && r.blast) { if (!g.derby) this.burst(r.blast.p, { by: r.veh, dir: r.blast.dir, size: r.blast.size }); if (g.harm && r.blast.size > 0.6) g.harm.burst("rocket", r.veh, ...r.blast.p); r.blast = null; }      // (a derby shows the weapon itself being fired: js/derby-link.js)
     for (let i = this.shells.length - 1; i >= 0; i--) {
       const s = this.shells[i]; let e = null; s.t -= dt;
@@ -325,12 +384,14 @@ export class Cannon {
       s.m.position.set(s.p[0], s.p[1], s.p[2]); s.m.lookAt(s.p[0] - s.v[0], s.p[1] - s.v[1], s.p[2] - s.v[2]); s.tail.scale.z = Math.min(16, s.far); s.tail.scale.x = s.tail.scale.y = 1.4;
     }
     for (let i = this.flashes.length - 1; i >= 0; i--) { const f = this.flashes[i]; f.t -= dt; if (f.t <= 0) { g.scene.remove(f.m); for (const q of f.m.children) q.material.dispose(); this.flashes.splice(i, 1); } else { const k = f.t / f.T, u = 1 - k; for (const q of f.m.children) { q.scale.setScalar(q.userData.r * (f.k0 + (f.k1 - f.k0) * Math.sqrt(u))); q.material.opacity = Math.min(1, k * 1.6); } } }
+    for (let i = this.beams.length - 1; i >= 0; i--) { const b = this.beams[i], k = Math.max(0, (b.t -= dt) / b.T); if (k <= 0) { this._unbeam(b); this.beams.splice(i, 1); } else for (const q of b.m.children) { const r = q.userData.r * (0.25 + 0.75 * k); q.scale.x = q.scale.y = r; q.material.opacity = q.userData.o * Math.min(1, k * 1.7); } }
     for (let i = this.rings.length - 1; i >= 0; i--) { const q = this.rings[i]; q.t += dt; const k = q.t / 0.45; if (k >= 1) { g.scene.remove(q.m); q.m.material.dispose(); this.rings.splice(i, 1); } else { q.m.scale.setScalar((1 + k * 13) * (q.K || 1)); q.m.material.opacity = 0.3 * (1 - k); } }
     if (this.light && this.light.intensity) { this.light.intensity *= Math.exp(-dt * 16); if (this.light.intensity < 1) this.light.intensity = 0; }
   }
   // the keys and the marks on the view, after the camera has moved
   draw() { if (!this.sight) return; const g = this.g, G = g.veh.gun, on = this.mine && !g.done; this.sight.draw(on ? G.aim : null, on ? lies(g.veh) : null, { on, wait: on && G.load > 0 }); }
+  _unbeam(b) { this.g.scene.remove(b.m); for (const q of b.m.children) q.material.dispose(); }
   // Put down somewhere else, or a new rig: nothing in the air, the gun straight ahead.
-  clear() { for (const s of this.shells) this.g.scene.remove(s.m); this.shells.length = 0; for (const q of this.tracers) this.g.scene.remove(q.m); this.tracers.length = 0; this.mg.left = 0; }
+  clear() { for (const s of this.shells) this.g.scene.remove(s.m); this.shells.length = 0; for (const b of this.beams) this._unbeam(b); this.beams.length = 0; for (const q of this.tracers) this.g.scene.remove(q.m); this.tracers.length = 0; this.mg.left = 0; for (const q of this.sent) q.r.end(); this.sent.length = 0; }
   dispose() { this.clear(); for (const m of this.craters) { this.g.scene.remove(m); m.geometry.dispose(); } for (const k in this.geo) this.geo[k].dispose(); for (const k in this.mat) this.mat[k].dispose(); this.scorch.dispose(); for (const t of this.fires) t.dispose(); if (this.sight) this.sight.dispose(); }
 }

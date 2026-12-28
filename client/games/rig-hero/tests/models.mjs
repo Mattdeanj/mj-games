@@ -33,7 +33,7 @@ const equipped = [
   "shovel",
   "roll-cage",
 ];
-assert.equal(RIGS.length, 35);
+assert.equal(RIGS.length, 36);
 for (const rig of RIGS) {
   const bytes = await fs.readFile(new URL("../models/" + rig.id + ".glb", import.meta.url));
   const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
@@ -49,6 +49,14 @@ for (const rig of RIGS) {
       assert.ok(Number.isFinite(m.geometry.boundingSphere.radius));
     });
     for (const f of ["Paint", "Glass", "Tail", "Daylight", "Rubber", "Rim"]) assert.ok(finish.has(f), rig.id + " " + f);
+    if (rig.tracks && rig.tracks.legs) {      // the walker: two legs, a cab that turns, a weapon on each shoulder (js/walker-model.js)
+      for (const name of ["Body", "Cab", "GunL", "GunR", "Thigh", "Shin", "Hoof"]) assert.ok(scene.getObjectByName(name), rig.id + " " + name);
+      let total = 0; scene.traverse((o) => { if (o.isMesh) total += o.geometry.index.count / 3; }); assert.ok(total < 60000 && bytes.length < 600000, "walker budget " + total);
+      const box = (n) => new T.Box3().setFromObject(scene.getObjectByName(n)), cab = box("Cab"); close(cab.max.y, 5, 0.3);
+      const veh = new Vehicle(rig, gear), model = buildRig(rig, veh, gear, scene); veh.p[1] = veh.cgH; model.sync({}); model.root.updateMatrixWorld(true);
+      const all = new T.Box3().setFromObject(model.root); assert.ok(Math.abs(all.min.y) < 0.05, "it stands on the floor " + all.min.y); close(all.max.x + all.min.x, 0, 0.35);
+      continue;
+    }
     if (rig.tracks) {      // the tank: no wheels to bind, its own parts and its own builder (js/tank-model.js)
       for (const name of ["Body", "Turret", "Gun", "Barrel", "Roller", "Idler", "Sprocket", "Link"]) assert.ok(scene.getObjectByName(name), rig.id + " " + name);
       const b = new T.Box3().setFromObject(scene.getObjectByName("Body")); close(b.max.z - b.min.z, rig.wb + rig.fo + rig.ro, 0.45); close(b.max.x - b.min.x, rig.w, 0.12);

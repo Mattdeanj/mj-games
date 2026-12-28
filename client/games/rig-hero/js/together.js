@@ -2,7 +2,7 @@
 //  - Regroup (the owner's yes, 2026-12-27: "one press brings everyone to the lead rig or the next obstacle, so a little one
 //    is never left behind"). Whoever presses it works out a place for everyone and sends the places, so that every screen
 //    agrees; each game then sets its own rig down.
-//  - ReadyCheck ("a ready check and shared countdown, so a race starts only when all four are set"). Race, or Start on the
+//  - ReadyCheck ("a ready check and shared countdown, so a race starts only when all four are set"). Race, Demolition (js/brawl.js), or Start on the
 //    drag strip, asks everyone; each answers Ready or Sit out; when nobody is left to answer the lights start for all.
 // Both use only the room's short messages (net.js, `event`): the server passes them on and knows nothing about them.
 // The third part, the host's pick of the next trail, is in app.js (pickNext, moved) and net.js (move).
@@ -47,7 +47,7 @@ export class Regroup {
   _all() { const g = this.g, all = g.done ? [] : [{ id: g.net.you, s: g.s, me: true }]; for (const r of g.remotes.values()) if (r && r.seen && !r.over) all.push({ id: r.id, s: r.s, r }); return all; }
   // twice a second: is the key wanted, and what would it do
   show() {
-    const g = this.g, all = this._all(), on = all.length > 1 && !g.done && !(g.race && g.race.holding) && !(g.race && g.race.on), b = this.key; if (b.hidden === on) { b.hidden = !on; }
+    const g = this.g, all = this._all(), on = all.length > 1 && !g.done && !(g.race && g.race.holding) && !(g.race && g.race.on) && !(g.brawl && g.brawl.on), b = this.key; if (b.hidden === on) { b.hidden = !on; }
     if (!on) return; const next = !g.play && plan(g.world, all).kind === "next", t = next ? "Next obstacle" : "Regroup"; if (this._t === t) return; this._t = t;
     b.firstChild.textContent = t; b.title = (next ? "Everyone is together: set all of you down at the start of the next obstacle" : g.play ? "Bring everyone here, round your rig" : "Bring everyone to the rig in front") + " (6)";
   }
@@ -69,7 +69,7 @@ export class Regroup {
   }
   // Someone pressed it.
   event(e, r) {
-    const g = this.g, n = e.n; if (!n || (g.race && g.race.on)) return; this.last = performance.now(); const me = num(g.net.you);
+    const g = this.g, n = e.n; if (!n || (g.race && g.race.on) || g.brawl && g.brawl.on) return; this.last = performance.now(); const me = num(g.net.you);
     if (n[0] === 2) { if (g.play && !g.done) for (let i = 2; i + 2 < n.length; i += 3) if (n[i] === me) { g.play._put(n[i + 1], n[i + 2], n[1]); g.play.armed = null; g.hud.say(r.name + " called everyone over.", 4); g.hud.sync(); g.sound.click(); } return; }
     if (g.play) return; let s; for (let i = 1; i + 1 < n.length; i += 2) if (n[i] === me) s = n[i + 1];
     let lead = null; for (const q of this._all()) if (!lead || q.s > lead.s) lead = q;
@@ -79,7 +79,7 @@ export class Regroup {
     const g = this.g, w = g.world, my = ++this.n; if (s === undefined || g.done) return;
     s = Math.max(0, Math.min(w.length - 10, s)); try { await w.want(s); } catch (e) { console.error(e); }
     while (g.busy > 0 && !g.gone) await new Promise(f => setTimeout(f, 200));      // (a tire being changed is finished first)
-    if (g.gone || g.done || my !== this.n || (g.race && g.race.on)) return;
+    if (g.gone || g.done || my !== this.n || (g.race && g.race.on) || g.brawl && g.brawl.on) return;
     if (g.convoy && g.convoy.strap) g.convoy.unstrap(true);
     if (g.veh.man) { g.veh.man = null; if (g.gadgets) g.gadgets.set("fly", false); }
     if (s > g.s + 5) g.skipped = true;      // moved ahead: the run is not a time, and what was jumped over is not conquered
@@ -127,7 +127,7 @@ export class ReadyCheck {
       if (!n[0]) { if (c && c.by === r.id) this.close(r.name + " called it off."); return true; }
       if (this.o.busy()) { g.net.event("ready", { n: [RACING] }); return true; }
       if (c && c.by !== r.id && num(c.by) < num(r.id)) return true;      // two calls at once: the lower seat's stands, on every screen
-      if (!c || c.by !== r.id) { this.c = { by: r.id, name: r.name, data: n[1] || 0, me: c && (c.mine || c.me === SET) || g.kid ? SET : 0, said: new Map(), at: 0, since: this._now() }; g.sound.clunk(); }
+      if (!c || c.by !== r.id) { this.c = { by: r.id, name: r.name, data: n[1] || 0, me: c && (c.mine || c.me === SET) ? SET : g.kid ? (n[1] < 0 ? OUT : SET) : 0, said: new Map(), at: 0, since: this._now() }; g.sound.clunk(); }
       this.c.at = this._now(); this.c.data = n[1] || 0; if (this.c.me) g.net.event("ready", { n: [this.c.me] }); this.draw(); return true;
     }
     if (e.kind === "ready") { if (c) { c.said.set(r.id, n[0]); this.beat(); } return true; }
@@ -148,22 +148,23 @@ export class ReadyCheck {
   // ---------------------------------------------------------------- the card
   // On the driving screen it stands among the messages; with a menu open it moves to the top of that, so nobody misses it.
   draw() {
-    const g = this.g, c = this.c, a = g.app; if (!c || (g.kid && a.sheet.hidden)) { if (this.box) { this.box.remove(); this.box = null; this._sig = ""; g.hud.msg.classList.remove("asking"); g.hud.fit(true); } if (g.race) g.race.keyShow(); return; }
+    const g = this.g, c = this.c, a = g.app; if (!c || (g.kid && a.sheet.hidden)) { if (this.box) { this.box.remove(); this.box = null; this._sig = ""; g.hud.msg.classList.remove("asking"); g.hud.fit(true); } this._keys(); return; }
     const home = !a.sheet.hidden ? a.sheet.querySelector(".sheet-box") : !a.menu.hidden ? a.menu.firstElementChild : g.hud.msg; if (!home) return;
     const all = this.others(), late = c.mine && this._now() - c.since > LATE && all.some(q => q.said === SET), sig = JSON.stringify([c.by, c.data, c.me, late, all.map(q => [q.id, q.name, q.said])]);
     if (this.box && this.box.parentNode === home && sig === this._sig) return;
     const had = this.box && this.box.contains(document.activeElement) ? document.activeElement.textContent : ""; if (this.box) this.box.remove(); this._sig = sig;
     const box = this.box = el("div", "readycard panel"), key = (t, cls, tip, fn) => { const b = el("button", "key key-small " + cls); b.type = "button"; b.title = tip; b.append(el("span", null, t)); b.onclick = fn; return b; }, P = a.padUI;
     box.setAttribute("role", "status"); box.append(el("b", null, (c.mine ? "You call " : c.name + " calls ") + this.o.what(c.data)));
-    const list = el("ul"), row = (name, said) => { const s = { [SET]: ["Ready", "yes"], [OUT]: ["Sitting out", "no"], [RACING]: ["Still racing", ""], load: ["Loading", ""], away: ["Away", ""] }[said] || ["Not yet", ""], li = el("li", s[1]); li.append(el("span", null, name), el("i", null, s[0])); list.append(li); };
+    const list = el("ul"), row = (name, said) => { const s = { [SET]: ["Ready", "yes"], [OUT]: ["Sitting out", "no"], [RACING]: [c.data < 0 ? "Busy" : "Still racing", ""], load: ["Loading", ""], away: ["Away", ""] }[said] || ["Not yet", ""], li = el("li", s[1]); li.append(el("span", null, name), el("i", null, s[0])); list.append(li); };
     row("You", c.me); for (const q of all) row(q.name, q.said); box.append(list);
     { const wait = [...(c.me ? [] : ["you"]), ...all.filter(q => q.said !== SET && q.said !== OUT).map(q => q.name)], yes = all.filter(q => q.said === SET).length + (c.me === SET ? 1 : 0); box.append(el("p", "rc-sum", yes + " of " + (all.length + 1) + " ready" + (wait.length ? " · waiting for " + (wait.length > 1 ? wait.slice(0, -1).join(", ") + " and " + wait[wait.length - 1] : wait[0]) : ""))); }      // the same in one line, for a small screen (css)
     const keys = el("div", "rc-keys");
-    if (c.mine) { if (late) keys.append(key("Start without them", "key-amber", "Start the race with everyone who is ready", () => this.start())); keys.append(key("Call it off", "", "Take the call back", () => this.callOff())); }
-    else { if (c.me !== SET) keys.append(key("Ready", "key-amber", "You are set: the lights start when everyone is (Enter)", () => this.answer(SET))); if (c.me !== OUT) keys.append(key("Sit out", "", "Drive on without racing this time", () => this.answer(OUT))); }
+    if (c.mine) { if (late) keys.append(key("Start without them", "key-amber", "Start with everyone who is ready", () => this.start())); keys.append(key("Call it off", "", "Take the call back", () => this.callOff())); }
+    else { if (c.me !== SET) keys.append(key("Ready", "key-amber", "You are set: the lights start when everyone is (Enter)", () => this.answer(SET))); if (c.me !== OUT) keys.append(key("Sit out", "", "Drive on without joining this time", () => this.answer(OUT))); }
     box.append(keys);
     if (home === g.hud.msg && P.on && !g.kid && (!c.me || late)) box.append(el("small", null, "Tap " + P.pads.label("rig") + ", then " + P.pads.label("handbrake")));      // (a controller's way to the keys above: the rig wheel, which opens on them)
-    home.prepend(box); g.hud.msg.classList.toggle("asking", home === g.hud.msg); if (had) { const b = [...box.querySelectorAll("button")].find(x => x.textContent === had) || box.querySelector("button"); if (b) b.focus({ preventScroll: true }); } if (home === g.hud.msg) g.hud.fit(true); if (g.race) g.race.keyShow();
+    home.prepend(box); g.hud.msg.classList.toggle("asking", home === g.hud.msg); if (had) { const b = [...box.querySelectorAll("button")].find(x => x.textContent === had) || box.querySelector("button"); if (b) b.focus({ preventScroll: true }); } if (home === g.hud.msg) g.hud.fit(true); this._keys();
   }
+  _keys() { const g = this.g; if (g.race) g.race.keyShow(); if (g.brawl) g.brawl.keyShow(); }
   dispose() { if (this.c && this.c.mine) this.callOff(); if (this.box) { this.box.remove(); this.g.hud.msg.classList.remove("asking"); } this.box = null; this.c = null; }
 }

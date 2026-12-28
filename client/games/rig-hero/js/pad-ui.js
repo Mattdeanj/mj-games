@@ -81,7 +81,7 @@ export class PadUI {
   _drive(action) {
     const g = this.app.game, hud = g.hud; if (!action || g.done) return;
     if (g.kid) return;      // Kid controls read the controller themselves (kid-ui.js), and no button does anything else
-    const S = g.sight, slot = S ? S.buttons()[action] : undefined; if (slot !== undefined) return slot === "nos" ? g.useGear("nitrous") : S.press(slot);      // a rig with weapons: a button each (js/crosshair.js)
+    const S = g.sight, slot = S ? S.buttons()[action] : undefined; if (slot !== undefined) return slot === "nos" ? g.useGear("nitrous") : slot === "psi" ? g.cyclePressure() : slot === "low" ? this._low() : S.press(slot);      // a rig with weapons: a button each (js/crosshair.js)
     switch (action) {
       case "pause": return g.togglePause();
       case "handbrake": if (g.aim) this._aimAhead(); return;
@@ -111,7 +111,7 @@ export class PadUI {
   _special() {
     const g = this.app.game;
     if (g.gear.has("nitrous")) return g.useGear("nitrous");
-    const k = g.gadgets && g.gadgets.keys && Object.values(g.gadgets.keys)[0];
+    const armed = g.sight ? g.sight.list.map(w => w.id) : [], k = g.gadgets && g.gadgets.keys && Object.entries(g.gadgets.keys).filter(q => !armed.includes(q[0])).map(q => q[1])[0];
     if (k) return k.click();
     g.hud.say("Nothing special fitted. Nitrous goes on this button.", 2.5);
   }
@@ -242,20 +242,24 @@ export class PadUI {
     for (const k of hud.querySelectorAll(".key kbd:not(.pad-tag)")) { if (k.dataset.k == null) k.dataset.k = k.textContent; const a = KEYS[k.dataset.k]; if (a) k.textContent = p.label(a); else k.hidden = true; }
     const by = s => hud.querySelector(s);
     tag(by('.d-hero[aria-label="Front locker"]'), "front"); tag(by('.d-hero[aria-label="Rear locker"]'), "rear"); tag(by('.d-hero[aria-label="Sway bar disconnect"]'), "sway");
-    tag(by('.d-hero[aria-label="Trail turn assist"]'), "turn"); tag(by('.d-mode[aria-checked="true"]'), "terrain"); if (g.sight) { const B = g.sight.buttons(); for (const a in B) tag(B[a] === "nos" ? hud.querySelector(".nosb:not(.fireb)") : g.sight.list[B[a]].key, a); } else tag(by(".nosb"), "special");
+    tag(by('.d-hero[aria-label="Trail turn assist"]'), "turn"); tag(by('.d-mode[aria-checked="true"]'), "terrain"); if (g.sight) { const B = g.sight.buttons(); for (const a in B) tag(B[a] === "nos" ? hud.querySelector(".nosb:not(.fireb)") : B[a] === "psi" ? by(".d-psi") : B[a] === "low" ? by(".d-tc") : g.sight.list[B[a]].key, a); } else tag(by(".nosb"), "special");
     const sh = by(".shifter"); if (sh && g.hud.shifter.on) tag(sh, "up", p.label("down") + " " + p.label("up"));
-    else { if (g.veh.kit.ranges.indexOf("4L") >= 0) tag(by(".d-tc"), "down"); tag(by(".d-psi"), "up"); }
+    else if (!g.sight) { if (g.veh.kit.ranges.indexOf("4L") >= 0) tag(by(".d-tc"), "down"); tag(by(".d-psi"), "up"); }
     tag(by(".acts-fold"), "rig");
   }
   // The layout as lines for the pause sheet.
   helpRows() {
     const p = this.pads, out = [], L = a => p.label(a);
     if (p.kid) { const N = labelsFor(p.type), k = this.app.game && this.app.game.kid; out.push(["Either stick, or \u2190 \u2192", "Steer"], [N[0] + "  " + N[6] + "  " + N[7], "Go"]); if (k && k.flies) out.push([N[3], "Hold to fly, let go to float down"]); out.push([N[1] + "  " + N[2] + "  " + N[4] + "  " + N[5], "Horn"], ["Hold " + N[9], "This menu"]); return out; }
+    // a rig with weapons: what its buttons do instead
+    const g = this.app.game, B = g && !g.kid && g.sight ? g.sight.buttons() : null, NAME = { nos: "Nitrous", psi: "Tire pressure", low: "4 Low on and off" }, slots = B ? Object.keys(B) : [], guns = B && slots.map(q => [L(q), NAME[B[q]] || g.sight.list[B[q]].name + (g.sight.list[B[q]].mag ? ": hold to keep firing" : "")]);
+    if (guns) { const got = Object.values(B), left = [!got.includes("psi") && !g.veh.tracks && "tire pressure", !got.includes("low") && g.veh.kit.ranges.indexOf("4L") >= 0 && "4 Low"].filter(Boolean).join(" and "); if (left) guns.push([L("rig"), "Rig wheel: " + left]); }
     out.push(["Left stick", "Steer"], [L("gas"), "Gas: a light pull holds a walking pace, more adds power"], [L("brake"), "Brake; hold it at a stop to reverse"]);
     if (p.stickPedals) out.push(["Right stick \u2191 \u2193", "Gas and brake, as far as you push it"]);
-    out.push([p.stickPedals ? "Right stick \u2190 \u2192" : "Right stick", "Look around"], [L("handbrake"), "Handbrake"], [L("down"), "4 Low on and off"], [L("up"), "Tire pressure"], [L("down") + "  " + L("up"), "In manual: gear down and up (4 Low and tires move to the rig wheel)"],
-      [L("front") + "  " + L("rear"), "Front and rear lockers"], [L("sway"), "Sway bar"], [L("terrain"), "Terrain mode: next"], [L("turn"), "Turn assist"], [L("special"), "Nitrous or the rig's special gear"],
-      [L("winch"), "Winch (then " + L("handbrake") + " hooks it ahead, or where the right stick puts the view)"], [L("camera"), "Camera"], [L("lookback"), "Look behind"], [L("rig"), "Hold: every other rig and gear control"], [L("pause"), "Pause"]);
+    const rest = [[p.stickPedals ? "Right stick \u2190 \u2192" : "Right stick", "Look around"], [L("handbrake"), "Handbrake"], ...(guns ? guns : [[L("down"), "4 Low on and off"], [L("up"), "Tire pressure"]]), [L("down") + "  " + L("up"), "In manual: gear down and up (" + (guns ? "the weapons move, see their keys" : "4 Low and tires move to the rig wheel") + ")"],
+      ["front", "Front locker"], ["rear", "Rear locker"], ["sway", "Sway bar"], [L("terrain"), "Terrain mode: next"], ["turn", "Turn assist"], ["special", "Nitrous or the rig's special gear"],
+      ["winch", "Winch (then " + L("handbrake") + " hooks it ahead, or where the right stick puts the view)"], [L("camera"), "Camera"], [L("lookback"), "Look behind"], [L("rig"), "Hold: every other rig and gear control"], [L("pause"), "Pause"]];
+    for (const [k, t] of rest) if (["front", "rear", "sway", "turn", "special", "winch"].includes(k)) { if (!slots.includes(k)) out.push([L(k), t]); } else out.push([k, t]);
     return out;
   }
 

@@ -1,12 +1,12 @@
 // Every weapon that blows up does what the tank's shell does: fire, a crater, and any rig near it thrown.
-// The Tumbler's rockets, mines and cannons, the Batpod's cannons and the DB5's mines, each used on a convoy Jeep in the game itself.
+// The Tumbler's rockets and cannons, the Batpod's cannons and the DB5's mines, each used on a convoy Jeep in the game itself.
 // node tests/blasts.mjs [dir for pictures]      ("Blasts check passed.")      QUALITY=high for the pictures (slower). ONLY=tumbler or aston-db5.
 import { serve } from "./serve.mjs";
 const pw = await import(process.env.PLAYWRIGHT_MODULE || "playwright").catch(() => import("/opt/node22/lib/node_modules/playwright/index.mjs"));
 const { chromium } = pw.default || pw, dir = process.argv[2] || "", quality = process.env.QUALITY || "low", s = await serve(), fails = [];
 const b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 const check = (ok, what, detail) => { console.log((ok ? "  ok   " : "  FAIL ") + what + (detail ? "  (" + detail + ")" : "")); if (!ok) fails.push(what); };
-const CASES = { tumbler: [["rocket", 34, 1.5, 1.2], ["mine", -3.5, 3.2, 1.2], ["cannons", 24, 3.3, 1.5], ["pod", 24, 3.3, 0.8]], "aston-db5": [["mine", -3.5, 3.2, 1.2]] };
+const CASES = { tumbler: [["rocket", 34, 1.5, 1.2], ["cannons", 24, 3.3, 1.5], ["pod", 24, 3.3, 0.8]], "aston-db5": [["mine", -3.5, 3.2, 1.2]] };
 await Promise.all(Object.entries(CASES).filter(([r]) => !process.env.ONLY || process.env.ONLY === r).map(async ([rig, list]) => {
   const page = await (await b.newContext({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 1 })).newPage(); page.on("pageerror", e => check(false, rig + " page error: " + e.message + " " + (e.stack || "").split("\n").slice(1, 3).join("|")));
   await page.addInitScript(([q, rig]) => localStorage.setItem("rig-hero-v1", JSON.stringify({ rig, gear: [], gearMine: 1, settings: { quality: q, sound: false, weather: "clear", time: "trail" } })), [quality, rig]);

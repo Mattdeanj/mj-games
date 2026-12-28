@@ -470,7 +470,7 @@ phone-grip controllers in one "standard" layout, so buttons are named by positio
   limited rate (slower with speed) and centres faster than it turns.
 - **Buttons** (defaults in `ACTIONS`; any can be traded for another in the Controller sheet, saved in
   `settings.pad.map`): triggers gas and brake, lower face button handbrake, left bumper 4 Low on and
-  off, right bumper tire pressure (owner, 2026-12-27; in manual they change gear and those two are on the rig wheel), D-pad up and down the lockers, left sway bar, right terrain mode (trail control
+  off, right bumper tire pressure (owner, 2026-12-27; in manual they change gear and those two are on the rig wheel; on rigs with weapons the bumpers fire them, see "The tank"), D-pad up and down the lockers, left sway bar, right terrain mode (trail control
   is on the rig wheel, beside its pace), right face button nitrous
   or the rig's first gadget key, left face button winch (then the handbrake button hooks it 12 m ahead, or where the right stick has slid the view), upper face
   button camera, left stick click turn assist, right stick click look behind, Start pause.
@@ -1441,7 +1441,7 @@ it is a switch (next section). `game.derby` is not there in any other mode.
   gearbox, radiator, steering, weapons, four wheels (over half gone the tire is flat, at nothing the wheel is off) and ten panels. A hit is worth
   the speed it takes out of the rig, so a heavy rig hurts a light one more; the rig that drives into another is braced and hurt less.
   What gets past a side grows as that side is beaten flat. Engine or gearbox at nothing, three wheels gone, or boiled dry: out.
-- **Armor** (`armorOf`): divides what lands by 1 + 4 x armor. Tumbler 0.7, Aston Martin 0.4, Humvee and Cybertruck 0.3, the tank 1. `rig.armor` in
+- **Armor** (`armorOf`): divides what lands by 1 + 4 x armor. Tumbler 0.7, Aston Martin 0.4, Humvee and Cybertruck 0.3, the tank 1, the walker 0.95. `rig.armor` in
   `js/rigs.js` wins over the table. Skid plates and a roll cage from the gear cards add a little.
 - **Weapons** (`WEAPONS`): what each round does, and how long until it works again. `js/gadgets.js` asks `derby.arm(id)` before anything fires and reports
   through `derby.round`, `burst` and `slash`; `js/cannon.js` reports to `game.strike`. Computer rigs fire through `RivalArms`, the same gadgets without a screen.
@@ -1472,6 +1472,24 @@ it is a switch (next section). `game.derby` is not there in any other mode.
   (three browsers, the real room code, 0.1 s of delay), the `derby` scene of `tests/hud-overlap.mjs`. After a change to `js/contact.js` run all of them: the derby uses `touch` and `HIT`.
 - **Not done.** Heats last 2 to 5 minutes. The balance was set by computer drivers against each other,
   not by a person. The cuts leave a faint seam on flat dark bodies (Tumbler, Cybertruck). Nothing was timed on a real phone, iPad or laptop, or played over a real network.
+
+### The Batpod in the derby (`js/batpod.js`; owner, 2026-12-28: "even to the point where if like the Batmobile or the tumbler breaks, then it automatically launches ... he has the weaker gun, and he's going to have a whole lot less health, and then once it breaks, he'll just fall off the bike")
+- A Tumbler that would be out for its engine, gearbox, wheels or heat has `Damage.spare`: `kill` sets `bail` instead of `dead`, and whoever steps the rig calls `launch`. Eject Batpod does the same at any time after the start. Being counted out, or leaving, ends it as it is.
+- The vehicle object stays the same and is made into the Batpod (`remake`); `Damage.become` starts it whole with the score so far, and nothing hurts it for 1.4 s. It has the light guns only. Five hits of 20 finish it, against 143 for the Tumbler and 9 for an old Toyota (`tests/derby.mjs`).
+- `Husk` is the burnt Tumbler (gone after 7 s in a heat). `Fall` is the bike going over and the rider rolling clear and getting up: looks only, on every screen.
+- `Stock` keeps loaded models ready, as many Batpods as there are Tumblers: `buildRig` takes a loaded model apart, so each serves once.
+- Online: record `BIKE` in `js/derby-link.js`, and bit 128 of a report's flags, so a friend who misses the message sees it from the next report. Computer Tumblers do the same.
+
+## A demolition on the spot (`js/brawl.js`; owner, 2026-12-28: "you can be on any map and do an impromptu race or an impromptu demolition, and then it will automatically turn on ... the damage and stuff, and the last man standing")
+- With friends in a room or on a split screen: the Demolition key beside Race asks everyone (`ReadyCheck`, data `CALL` = -1). The caller's game works out the places (`pitch`) and sends them; each game sets its own rig down, says when its ground is there, and the lead starts 3, 2, 1. Not in the derby, recovery jobs or a race set up from the menu, and not while a race is on.
+- Where: near the caller. On a trail, the most level stretch within 130 m and between obstacles; places are on the trail itself or on ground that `fits` (level, dry, clear of trees and walls). In the Playground and the arena, open ground.
+- It runs on the Damage switch's code (`js/harm.js`): `harm.brawl` is the one that is on, `harm.still` before the start and after the end. The switch goes on for everyone who is in and back to each driver's own afterwards. No repairs meanwhile. Only rigs that are in hurt each other. `g.heat` is the derby or the demolition: weapons wait as in the derby, nothing flies, held guns do the derby's share (`HELD`).
+- Out: broken, ten seconds outside the ring (45 m), 55 s without a hit, Drop out, or gone from the room. On the roof four seconds: set upright, at a price. Back to trail does that too, or moves a stuck rig to a free starting place.
+- Afterwards rigs are whole, a Tumbler is a Tumbler again, and on a trail everyone is back where they were with the clock as it was. A finished run starts again at the trailhead. In the Playground and the arena you stay where you are.
+- Messages: records 40 to 45 on the Damage switch's link; the room server knows nothing about them. A friend on an older version answers the call as if for a race and is then left out.
+- Kid controls sit it out.
+- Checks: `tests/brawl-split.mjs [trail]` (run on t34, p1, k20, k4, k6), `tests/brawl-online.mjs [trail]` (three drivers, real room server).
+- Not covered: four players, a real network, real phones; two people calling at the same moment is only the ready check's own rule. Ring size and times are a guess, not played by a person.
 
 ## Damage anywhere, and trail repair (`js/harm.js`, `js/damage-ui.js`; owner, 2026-12-28: "a selectable option anywhere in the game that is normally off", "when you hold trail repair, let's have me get out of the car and fix whatever's broken")
 
@@ -5368,29 +5386,58 @@ The M1A2 Abrams, `m1-abrams`, under More. A rig with a `tracks` row in `js/rigs.
   Link). `buildTank` lays 78 links a side along the track's line every frame. The white stars are there because it was asked to read as an Army tank; no real
   unit's markings are on it.
 - **The gun.** One `Cannon` a game, made by `game.guns()`. The turret turns to the middle of the view at the real 40 degrees a second, and leans to a rig close to it.
-  F, the round Cannon key, the controller's special button, or the horn key of Kid controls fire it; 4.5 s to load. The shell flies at 420 m/s, a quarter of the real speed, so it can be
+  F, the round Cannon key, the controller's right bumper, or the horn key of Kid controls fire it; 4.5 s to load. The shell flies at 420 m/s, a quarter of the real speed, so it can be
   seen. It leaves a crater and throws rigs within 11 m. Outside a derby it does no damage.
 - **Weapons that are aimed** (owner, 2026-12-28: "You should be able to fire its machine gun too, have it aim the same way just a separate button. Have the tumbler and Aston have
   the same attack set up with the crosshairs and button controls"). `js/crosshair.js` is the driver's side for all of them: a round key per weapon in `.fires`, the ring
-  (what the view is on) and the cross (where a round goes). Whichever rig has one, it is `game.sight`. Tank: Cannon, Guns. Tumbler: Cannons, Rocket, Mine. Batpod: Cannons, Guns. DB5: Guns, Mine.
-  What does not shoot stays a gadget key: a panel, or one plain key when only one is left (Stealth, Grapple). Keyboard F, R, B. Controller: special, then R1 and L1 (`buttons()`: a
-  button the rig has no other use for, so with the manual shifter or 4 Low it falls back to the winch button, and what gets none is on the rig wheel; Nitrous moves off special).
-  - A gun fires for as long as its key is held; in a derby one press is one burst with the derby's waits. `Cannon.volley(veh, id)` fires one volley of a `STREAM` weapon,
+  (what the view is on) and the cross (where a round goes). Whichever rig has one, it is `game.sight`. Tank: Cannon, Guns. Tumbler: Rocket, Cannons. Batpod: Cannons, Guns. DB5: Mine, Guns.
+  Two at most, the heavier first (owner, the same day: "it'd be good to limit weapons to 2", "Let's drop the mines for the Batmobile"); the DB5's oil, smoke, slashers and seat are gadgets.
+  What does not shoot stays a gadget key: a panel, or one plain key when only one is left (Stealth, Grapple). Keyboard F (heavier), R. Controller: the
+  right bumper is the heavier weapon and the left the lighter (owner: "the lighter of the two weapons on the left bumper, the heavier of the two weapons on the right bumper"). Tire
+  pressure and 4 Low, which the bumpers do on other rigs, take a button this rig has no use for, else they are on the rig wheel (`Crosshair.buttons`). With manual shifting on the
+  bumpers still change gear: the heavier weapon is on the special button, the lighter on a spare one or the rig wheel. Nitrous stays on special.
+  - A gun fires for as long as its key is held and its magazine lasts (`js/mags.js`): the key shows rounds left out of the size, and it reloads only when it is empty, in a derby too, for
+    rivals too. The tank's machine gun has 250 (21 s), the DB5's miniguns 3,000 (22 s), the Batpod's .50s 400 (22 s), the Tumbler's and Batpod's cannons 100 (20 s). The sizes
+    of the cars' machine guns come from what such guns carry on vehicles: 400 for an M2 on a CROWS station (Wikipedia, "CROWS"), 3,000 for an M134 (Dillon Aero catalog); the tank's is the owner's (1,000 was "too many", "maybe more like 250"), and so are the cannons' 20 to 22 s; the
+    6 to 9 s to reload are mine. In a derby each round is worth `HELD` (half or so) of what it was when a burst was all you got. `Cannon.volley(veh, id)` fires one volley of a `STREAM` weapon,
     `trace` finds what a round meets (rig, building, water, ground), `coax(veh)` is the machine gun's muzzle. It pushes rigs a little; only a derby counts damage.
-  - A car's weapons turn 60 degrees either side of the nose, 15 down and 29 up (`swing`, `veh.sight`); past that the ring goes dashed and the cross stops at the edge. A rocket is thrown to
-    come down on the cross, and ahead of a moving rig. Rivals in a derby have no `veh.sight` and shoot straight ahead, as before.
+  - A car's weapons turn 60 degrees either side of the nose, 15 down and 29 up (`swing`, `veh.sight`); past that the ring goes dashed and the cross stops at the edge. A rocket goes straight
+    for the cross, ahead of a moving rig. Rivals in a derby have no `veh.sight` and shoot straight ahead, as before.
   - Online: numbers 38 to 40 of a report are which guns fire and where a car's weapons point. Check: `tests/aim.mjs`.
 - **For a game mode.** `game.guns().fire(veh, model, point)` fires any rig's gun, each with its own time to load; set `veh.gun.aim` and call
   `train(veh, dt)` each step to turn it. Every rig thrown is reported to `game.strike({ kind: "shell", by, veh, direct, power, p, at, dir, speed })` if there is one.
   `veh.tracks.thrown[0 or 1] = true` takes a track off: it then only turns.
 - **Other weapons** (owner, 2026-12-28: "The Batmobile with its rocket or whatever it has should have that same effect"). `Cannon.burst(p, { by, veh, at, dir, size })` is
-  the same blast for anything else. `Gadgets.blast` calls it: the Tumbler's rockets and mines and the DB5's mines at size 1, cannon rounds of the Tumbler and the Batpod at
-  `ROUND` (0.35), every other pair of them. It throws rigs but reports nothing to `game.strike`. Each one goes to friends online through `veh.blasts`; the rocket's flight does not, only where it goes off.
+  the same blast for anything else. `Gadgets.blast` calls it: the Tumbler's rockets and the DB5's mines at size 1, cannon rounds of the Tumbler and the Batpod at
+  `ROUND` (0.35), every one of them: they fire one barrel and then the other, five a second, and a round does 2.5 times what it did at 12.5 a second (owner: "Cannons should fire slower than the machine gun because they hit harder"). It throws rigs but reports nothing to `game.strike`. Each one goes to friends online through `veh.blasts`.
+  The rocket (`js/rocket.js`; owner: "actually animate or display the rocket, launching and blowing up") is thrown out, lights its motor and flies on a flame with a smoke trail, larger than life
+  so it can be seen; the firing number also counts launches (`LAUNCH`, 0 to 3 and round again), and friends' games fly one each time it changes until its blast is reported.
   Check: `tests/blasts.mjs`.
 - **Online.** `js/remote.js` sends the turret, the count of rounds and where the last one goes. Each game flies the shell itself and throws only its own rig. Someone
   on an older version sees no shots.
 - **Checks.** `tests/tank.mjs` (driving and the gun, no browser), `tests/tank-online.mjs` (two browsers), the `tank` scene of `tests/hud-overlap.mjs`, `tests/models.mjs`.
 - **Not done.** Trees stop it as they stop any rig. The test driver, which drives it like a car, gets through 6 of the 8 obstacles on Hell's Revenge; the two it does not are hot tubs.
+
+## The walker (`js/legs.js`, `js/walker-model.js`, `js/walker.js`; owner, 2026-12-28: "let's build a walker that will crush crawling ... walk up steep inclines and have good traction and slippery surfaces ... rival the tank in the demolition")
+The Ibex, `ibex-walker`, under More. Our own machine, on purpose nothing from a film (he sent a picture of a film's walker as the idea): a burnt orange cab with a wrap-round windscreen and two
+swept-back horns, legs with the knees in front, split hooves. Name, colour and every figure are ours. Its row has `tracks: { legs: true, ... }`: all that asks `rig.tracks` ("no wheels") holds for it too.
+
+- **Walking.** `Vehicle` hands every step to `Legs.sub`. A hoof that is down stays where it is; when the hull has gone half a stride past, the leg swings to a new foothold, the flattest it can find
+  round the spot where it would land, lifted over whatever is between. All the push comes out of a friction cone under each hoof (`GRIP`), so it can slide. Gyros hold it level; a hard enough hit
+  knocks it over and it gets up by itself after about a second. `tests/walker.mjs`: 26 mph flat out, 50 degrees of rock, 38 of sand, 36 of mud, 30 of ice, a 51 in ledge, a 6 ft ditch; a 13 ft wall stops it.
+  It wades 8.5 ft. Standing, the wheel turns it on the spot. The test driver took it along the first 25 minutes of Hell's Revenge, Pritchett, the Rubicon, Black Bear, Holy Cross, Black Gap and Glamis and never got stuck or fell over (`tests/walker.mjs` does not run these).
+- **The model.** `node tools/rig-hero/rigs/ibex-walker.mjs` builds `models/ibex-walker.glb` (Body, Cab > GunL, GunR, and one right leg: Thigh, Shin, Hoof). `buildWalker` bends the legs so each hoof is where the
+  physics has it, knees to the front. Where the front is rock (a steep climb) the knee swings round the outside to the back, and home again once there is room (`choose`); hooves settle on what is under
+  their toes and heel (`Legs._rest`). `tests/walker-legs.mjs` walks the real model over slopes, ledges and gullies and feels every piece for ground above it (owner: "it's legs are sticking through the rock").
+  Taking a picture somewhere far along a trail: load the ground first (`world.loadAll()`, then `view.update` until it returns 0), or the rough far ground is drawn there and swallows the legs. `tracks.falls` lists hooves set down; `footfalls` makes the thud (`sound.step`) and dust of them.
+- **Lasers** (`beams: true`; his words: light "green lasers ... pretty comparable to the cannons on the Batmobile", heavy "a heavy, thicker red laser ... comparable to like the tank's cannon"). The same keys, aim and
+  counter as the tank (above), in `js/cannon.js`: `BEAMS` has the muzzles and how far the guns swing. Light: STREAM `lasers`, the Tumbler's cannons' rate (five a second, one barrel and then the other), damage and magazine (100, `MAGS.cannons`), without the burst on each round.
+  Heavy: `Cannon._beam`, there at once and flat, then the blast, damage and wait of a tank's round.
+- **In a derby.** Armor 0.95. A bumper meets its legs: `LOW` of a crash reaches the machinery in the cab, and a leg that is beaten enough goes out (it limps; with both out it is finished, "Legs gone"). What it runs into
+  is kicked, `KICK` times its weight. Computer walkers use both lasers. Practice heats (`tests/derby-sim.mjs`, medium, computer drivers): 55 to 45 against the tank one on one.
+  Before the leg and kick rules it lost all 9. Armor, legs and kick are my choice. The Damage switch uses the same rules.
+- **Online.** Sent as the tank is; firing bit 32 is the green pair. A friend's walker walks by itself under the hull they report (`Legs.follow`). `RIG=ibex-walker node tests/tank-online.mjs`; `tests/brawl-walker.mjs` puts it in a demolition on the spot with a friend.
+- **Not done.** Trees stop it as they stop any rig. Nobody has listened to it, and it has not been driven by a person.
 
 ## Glamis, Imperial Sand Dunes (`k8`; owner, 2026-12-28: "I like the idea of having sand dunes. Pick the most famous sand dunes")
 
