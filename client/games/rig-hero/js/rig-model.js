@@ -7,6 +7,7 @@ import { MUD, SAND, DIRT, GRAVEL } from "./surfaces.js";
 import { gearLooks } from "./gear-looks.js";
 import { tyreSquash } from "./tyre-squash.js";
 import { buildTank } from "./tank-model.js";
+import { Driver, loadDriver, slideSeat } from "./driver.js";
 
 const detailedIds = new Set(["jeep-wrangler-jl", "ford-bronco", "suzuki-jimny", "lexus-gx", "mercedes-g-class"]);
 // Rigs rebuilt on tools/rig-hero/detail.mjs: compressed like the five above and lit by the same studio probe.
@@ -33,11 +34,13 @@ export function warmRig(rig) {
   return got;
 }
 
-export async function loadRig(rig) {
+// `empty`: nobody at the wheel, for a rig that is parked and looked at.
+export async function loadRig(rig, { empty = false } = {}) {
   const hero = isHero(rig);
   // the model, its decoder and the probe are asked for together
   const dataP = file(rigUrl(rig)).catch((e) => { throw new Error("Could not load " + rig.name + " (" + e.message + ")"); });
   const probeP = hero ? loadProbe(rig.id).catch(() => null) : null;
+  const driverP = empty ? null : loadDriver(rig);
   const loader = new GLTFLoader();
   if (hero) {
     const { MeshoptDecoder } = await import("../vendor/meshopt_decoder.module.js");
@@ -48,6 +51,7 @@ export async function loadRig(rig) {
     probeP,
   ]);
   const { scene } = sceneData;
+  scene.userData.driver = await driverP; slideSeat(rig.id, scene.getObjectByName("Body"));
   if (probe) {
     scene.userData.probe = probe;
     scene.traverse((mesh) => {
@@ -507,6 +511,8 @@ export function buildRig(rig, veh, gear, scene) {
     root.traverse((o) => {
       if (o.isMesh) o.receiveShadow = !o.material.transparent;
     });
+  const driver = scene.userData.driver ? new Driver(rig, scene.userData.driver) : null;
+  if (driver) shell.add(driver.group);
   let previous = veh.time, placed = false;
   const stand = [0, 0, 0, 0];      // how far each wheel is drawn above where the rig has it, m
   const ride = [0, 0, 0, 0];      // the same for the corner of the body over it, which follows as on a spring
@@ -580,9 +586,11 @@ export function buildRig(rig, veh, gear, scene) {
     looks.sync();
     squash.update();
     detail?.sync(distance, dt);
+    driver?.sync(veh, dt);
   }
   function dispose() {
     detail?.dispose();
+    driver?.dispose();
     coating?.dispose();
     scene.userData.probe?.dispose();
     if (articulated) finishes.get("Mural")?.map?.dispose();

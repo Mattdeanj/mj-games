@@ -5280,3 +5280,36 @@ calls and 2.94 M triangles, against t38 1,481 ms, 381 and 2.15 M: it is the heav
 
 Checks: `tests/ferry.mjs` (the ferry both ways, the banks, every bridge), `tests/obstacles.mjs k10` (13 of 13 hold their rating),
 `tests/all-trails.mjs jeep-wrangler-jl k10` (end to end, no resets). Not done: jungle sounds. Not tried: a real phone or iPad.
+
+## The driver (`js/driver.js`, `js/driver-pose.js`, `tools/rig-hero/driver.mjs`; owner, 2026-12-28: "have me drive whatever I'm driving")
+
+The owner is at the wheel of every rig on the trail, and for now so is everyone else: friends online, split screen, rivals,
+the convoy, stuck rigs ("For now everyone will be me"). `SEATS` in `js/driver.js` says where. Nobody is drawn in the Tumbler
+or the tank, or in the two living cars. The RB1 keeps the helmet that is part of its model, and the Batpod its rider. A rig that
+is parked, in the Garage or on the trailhead map, is empty (`loadRig(rig, { empty: true })`).
+
+**The figure.** Modelled in code, shaped by eye; no picture is in the model or the repository: `tools/rig-hero/driver.mjs` draws the body as distance fields, turns them
+into two meshes (24,000 and 5,000 triangles, 170 KB together) with colours on the points, and hangs them on 14 joints.
+One skinned mesh, so one more draw call for each rig. The plain mesh takes over 13 m away and at any distance on Low graphics;
+past 110 m nobody is drawn. To rebuild, in a scratch copy of `tools/rig-hero`:
+`npm i three@0.160.0 gltfpack@0.24.0 meshoptimizer@0.22.0 && node driver.mjs` (about 45 s). The figure's size is for looks only;
+it is no part of a rig's weight.
+
+**Sitting.** `fit(SEATS[id])` finds the pose: on the cushion, against the backrest, under the roof, within reach of the wheel.
+In low cars the figure sits deeper and leans back, then is drawn a little smaller (the smallest is the Roadster, 0.85). `back`
+slides the drawn seat along the floor in nine rigs whose seat and wheel do not suit anybody. Hands turn with the wheel, the
+head looks into the bend and over the shoulder in reverse, and the body leans with the ground.
+
+**After a rig is remodelled** run `node tests/driver-seat.mjs`. It fails when the steering wheel is not where `SEATS` has it, the
+head goes through the roof, the wheel is out of reach, or a hand is off the rim. Then correct that rig's row: the wheel's middle
+(x, y, z), radius and tilt, the cushion's top, and the backrest's face and lean, as the glb has them (a kit rig with `rearW`
+is shifted by `(rearW - 0.49)` wheelbases from the numbers in its tool file).
+
+Not checked: a real phone. The seats of the DeLorean and both Defenders are for their new models (PRs 118 and 119).
+
+**Out of the rig, mending it** (`js/mechanic.js`; owner, 2026-12-28: "have me get out of the car and fix whatever's broken").
+The same figure, stood up and without the seat belt, acts out `game.harm.fix` while the repair sets it (the fields are at the
+top of the file). It climbs out by the seat, goes round the rig along a line 0.4 m off the body and never through it, kneels or
+stands with both hands on the job, and climbs back in. A door does not open: in a closed rig it passes through. It comes out of
+the Tumbler and the tank too, from the top. The living cars have nobody, so nobody gets out of them. `wayRound(veh, from, to).len` is how far
+it has to go, for allowing time. Friends online do not see it. `node tests/mechanic.mjs` checks every rig on a slope.

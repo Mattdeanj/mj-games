@@ -106,7 +106,7 @@ export class TripView {
   }
   // ---- the rig
   async setRig(rig, gearIds) {
-    const token = ++this.token; let asset; try { asset = await loadRig(rig); } catch (e) { console.error(e); return; } if (this.dead || token !== this.token) return;
+    const token = ++this.token; let asset; try { asset = await loadRig(rig, { empty: true }); } catch (e) { console.error(e); return; } if (this.dead || token !== this.token) return;
     const gear = new Set(gearIds), v = new Vehicle(rig, gear, FLOOR); v.place(0, 0, 0); for (let i = 0; i < 150; i++) v.step(1 / 60, HOLD); let model; try { model = buildRig(rig, v, gear, asset); } catch (e) { console.error(e); return; }
     if (this.model) this._dropRig(); this.model = model; model.sync(HOLD); model.root.traverse(o => { if (o.isMesh) { o.castShadow = !this.lite; o.receiveShadow = !this.lite; } }); this.scene.add(model.root);
     const b = new THREE.Box3().setFromObject(model.root), F = frontOf(model.root, b.min.z, 2.6, 1.02), H = rig.track > 0.8 ? hoodOf(F, b.max.y) : null, T = this.place.table(!H, b.min.z); this.onHood = !!H; this.canvas.dataset.rig = rig.id;

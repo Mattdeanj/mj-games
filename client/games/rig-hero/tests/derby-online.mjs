@@ -21,7 +21,7 @@ async function open(name, rig, query = "") {
   await page.goto(web.url + "?hook=1&post=0&server=" + encodeURIComponent("http://127.0.0.1:" + hs.address().port) + query); await wait(page, () => window.__rh && window.__rh.state); return page;
 }
 // In the pit: few pictures drawn (this computer has no graphics chip), and every message a tenth of a second late.
-const pit = p => p.waitForFunction(() => window.__rh.game && window.__rh.game.running && window.__rh.game.derby, null, { timeout: 120000 }).then(() => p.evaluate(() => {
+const pit = p => p.waitForFunction(() => window.__rh.game && window.__rh.game !== window.__was && window.__rh.game.running && window.__rh.game.derby, null, { timeout: 120000 }).then(() => p.evaluate(() => {
   const g = window.__rh.game, draw = g.render.bind(g); let n = 0; g.render = () => { if (window.__draw || n++ % 40 === 0) draw(); }; window.__in = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true }; window.__rh.hooks = { input: () => window.__in };
   const N = g.net; if (!N._slow) { N._slow = true; const s = N.sock, on = s.onevent.bind(s); s.onevent = m => setTimeout(() => on(m), 100); }
   window.car = k => window.__rh.game.derby.cars.find(c => c.k === k); window.calm = () => { for (const c of window.__rh.game.derby.cars) if (c.drv) { c.drv.input = () => ({ drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true }); c.drv.trigger = () => ""; } }; }));
@@ -50,6 +50,7 @@ try {
   // the host goes: Bo's game takes the computer's rig over
   await D(A, () => window.__rh.quit()); check(await wait(B, () => { const d = window.__rh.game.derby; return d.link.leads && !window.car(2).far && window.car(0).gone; }), "the host leaves, and the next one takes over the computer's rig"); await B.waitForTimeout(700); const w = await Promise.all([B, C].map(p => D(p, () => [...window.car(2).veh.p]))); check(Math.hypot(w[0][0] - w[1][0], w[0][2] - w[1][2]) < 1.5 && await D(C, () => window.__rh.game.derby.link.lead === window.car(1).id), "which goes on in the same place for everyone");
   await D(B, () => window.car(2).dmg.kill("Engine dead")); check(await wait(C, () => { const H = window.__rh.game.derby.heat; return H.done && H.winner.k === 1; }) && await wait(B, () => /You won/i.test(document.getElementById("sheet").innerText)), "the last one running wins"); check(await wait(C, () => /Bo won/i.test(document.getElementById("sheet").innerText) && /Bo starts the next one/i.test(document.getElementById("sheet").innerText)), "whoever watched sees that too"); await shot(B, "result");
+  for (const p of [B, C]) await D(p, () => { window.__was = window.__rh.game; });      // (not the heat that is just being left)
   await tap(B, "^Again$"); await wait(B, () => !window.__rh.game || !window.__rh.game.derby || !window.__rh.game.derby.heat.done); await Promise.all([pit(B), pit(C)]); check((await Promise.all([B, C].map(p => wait(p, () => { const d = window.__rh.game.derby; return d.state === "run" && !d.watch && d.cars.length === 3; })))).every(Boolean), "Again: the next heat starts by itself, with the one who watched in it");
 } catch (e) { check(false, "ran to the end: " + e.message); }
 await b.close(); web.close(); io.close(); hs.close(); if (bad) { console.log(bad + " online derby check(s) failed."); process.exit(1); } console.log("Online derby check passed."); process.exit(0);

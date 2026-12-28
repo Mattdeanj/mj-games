@@ -105,7 +105,7 @@ export class GarageView {
     const key = rig.id + "|" + gearIds.join(","); if (key === this.key) return; this.key = key; const token = ++this.token, fresh = this.rigId !== rig.id;
     if (fresh) { this.rigId = rig.id; this._drop(); this.h = this.arm = 0; this.shop.lift(0, 0); this.moved = this.dirty = true; }
     this.canvas.setAttribute("aria-label", rig.name + " as built");
-    let asset; try { asset = await loadRig(rig); } catch (e) { console.error(e); return; }
+    let asset; try { asset = await loadRig(rig, { empty: true }); } catch (e) { console.error(e); return; }
     if (token !== this.token || this.dead) return;
     const gear = new Set(gearIds), veh = new Vehicle(rig, gear, FLOOR); FLOOR.y = 0; veh.place(0, 0, 0);
     for (let i = 0; i < 150; i++) veh.step(1 / 60, HOLD);
