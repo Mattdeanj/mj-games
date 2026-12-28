@@ -227,6 +227,23 @@ const shot = async (page, name) => { if (shots) { await page.evaluate(() => { co
   await page.context().close();
 }
 
+// ---------------------------------------------------------------- 3b. rigs with weapons: the lighter on the left bumper, the heavier on the right
+for (const [rig, light, heavy] of [["tumbler", "cannons", "rocket"], ["m1-abrams", "coax", "shell"], ["aston-db5", "minis", "mine"]]) {
+  const page = await open("?trail=k2&hook=1&rig=" + rig, { width: 852, height: 393 });
+  const r = await page.evaluate(() => {
+    const rh = window.__rh, g = rh.game, F = window.__fake, S = g.sight, out = {}, ids = S.list.map(w => w.id); F.add("Xbox Wireless Controller"); T.tap(0); T.step(5);
+    const pressed = []; S.list.forEach(w => { const p = w.press; w.press = () => { pressed.push(w.id); p(); }; }); const tc = g.veh.tc, psi = g.veh.pressure;
+    F.set(4, 1); T.step(60); const m = g.veh.mags[ids[1]]; out.n60 = m.n; T.step(60); out.n120 = m.n; F.set(4, 0); T.step(30); const n = m.n; T.step(60); out.stops = m.n === n; out.left = pressed.join(); pressed.length = 0;
+    T.tap(5); T.step(2); out.right = pressed.join(); pressed.length = 0; out.same = g.veh.tc === tc && Math.abs(g.veh.pressure - psi) < 0.01; rh.padUI._tags(); out.tags = S.list.map(w => (w.key.querySelector(".pad-tag") || {}).textContent).join();
+    out.wheel = rh.padUI._items().map(i => i.label).join(); out.help = rh.padUI.helpRows().map(q => q.join(" ")).join("; ");
+    if (g.hud.shifter && g.hud.shifter.el) { g.hud.shifter.set(true, true); T.step(2); const g0 = g.veh.box.g; T.tap(5); out.gear = g.veh.box.g - g0; out.none = pressed.join(); T.tap(1); T.step(2); out.special = pressed.join(); const B = S.buttons(); out.lost = S.list.filter((w, i) => !Object.values(B).includes(i) && !rh.padUI._items().some(q => q.label === w.name)).length; g.hud.shifter.set(false, true); }
+    return out;
+  });
+  ok(r.left === light && r.n60 > r.n120 && r.stops, rig + ": the left bumper fires the lighter weapon for as long as it is held", [r.left, r.n60, r.n120]); ok(r.right === heavy && r.same, rig + ": the right bumper the heavier, and neither touches the range or the tires", r.right); ok(r.tags === "RB,LB", rig + ": marked on their keys", r.tags);
+  if (rig !== "m1-abrams") ok(/4L/.test(r.wheel) && /Tires/.test(r.wheel), rig + ": 4 Low and tire pressure are on the rig wheel", r.wheel); if (r.gear !== undefined) ok(r.gear === 1 && !r.none && r.special === heavy && !r.lost, rig + ": in manual the bumpers change gear, and both weapons can still be reached", [r.gear, r.none, r.special, r.lost]); console.log("       " + r.help);
+  await page.context().close();
+}
+
 // ---------------------------------------------------------------- 4. menus with an Xbox pad, an unknown pad's triggers, and a window that refuses
 {
   const page = await open("?hook=1", { width: 393, height: 852 }, true);
@@ -263,7 +280,7 @@ const shot = async (page, name) => { if (shots) { await page.evaluate(() => { co
       out.items = rh.padUI._items().map(i => i.label); out.start = g.veh.tc; T.step(30); rh.padUI._drive("down"); out.down = g.veh.tc; rh.padUI._drive("down"); out.back = g.veh.tc; rh.padUI._tags(); out.lowTag = !!document.querySelector(".d-tc .pad-tag"); return out; });
     await page.context().close(); return r; };
   const has = (r, l) => r.items.indexOf(l) >= 0, full = await look("aston-db5"), db5 = await look("aston-db5", true), jeep = await look("jeep-wrangler-jl", true);
-  ok(["2H", "4H", "4L", "Trail Control"].every(l => has(full, l)) && full.down === "4L" && full.back === full.start && full.lowTag, "full kit: the wheel has every range", full);
+  ok(["2H", "4H", "4L", "Trail Control"].every(l => has(full, l)) && full.down === full.start && !full.lowTag, "full kit DB5: the wheel has every range, and the left bumper is its guns", full);
   ok(!["2H", "4H", "4L", "Terrain"].some(l => has(db5, l)) && has(db5, "Tires") && db5.down === "2H" && db5.back === "2H" && !db5.lowTag, "stock DB5: no ranges and no terrain modes on the wheel", db5);
   ok(!has(jeep, "2H") && has(jeep, "4H") && has(jeep, "4L") && !has(jeep, "Terrain") && jeep.down === "4L" && jeep.back === "4H", "stock Rubicon 392: 4H and 4L only", jeep);
 }
