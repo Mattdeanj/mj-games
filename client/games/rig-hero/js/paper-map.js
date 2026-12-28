@@ -27,7 +27,8 @@ export function spotOf(geo, trail) {
   return p[0] > b[0] && p[0] < b[2] && p[1] > b[1] && p[1] < b[3] ? p : null;
 }
 
-const trace = (g, list) => { g.beginPath(); for (const d of list) { let x = 0, y = 0; for (let i = 0; i < d.length; i += 2) { x += d[i]; y += d[i + 1]; if (i) g.lineTo(x / 10, y / 10); else g.moveTo(x / 10, y / 10); } } };
+const paths = new WeakMap();
+const trace = list => { if (paths.has(list)) return paths.get(list); const g = new Path2D(); for (const d of list) { let x = 0, y = 0; for (let i = 0; i < d.length; i += 2) { x += d[i]; y += d[i + 1]; if (i) g.lineTo(x / 10, y / 10); else g.moveTo(x / 10, y / 10); } } paths.set(list, g); return g; };
 const seeded = s => () => ((s = Math.imul(s, 1664525) + 1013904223 | 0) >>> 0) / 4294967296;
 
 // Draws the part of the sheet from (x, y), w units wide, over the whole of canvas `c`. Lines and letters keep the size
@@ -36,17 +37,17 @@ export function drawPaper(c, { geo, relief }, { x = 0, y = 0, w = WIDE } = {}) {
   const g = c.getContext("2d"), k = c.width / w, h = c.height / k, z = Math.max(1, WIDE / w), thin = 1 / Math.pow(z, 0.72), near = z > 2.2;
   g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = "source-over"; g.fillStyle = "#c3d2ca"; g.fillRect(0, 0, c.width, c.height);
   g.setTransform(k, 0, 0, k, -x * k, -y * k); g.lineJoin = g.lineCap = "round";
-  const line = (list, color, width, dash) => { if (!list.length) return; trace(g, list); g.strokeStyle = color; g.lineWidth = width * thin; g.setLineDash(dash ? dash.map(v => v * thin) : []); g.stroke(); g.setLineDash([]); };
+  const line = (list, color, width, dash) => { if (!list.length) return; const p = trace(list); g.strokeStyle = color; g.lineWidth = width * thin; g.setLineDash(dash ? dash.map(v => v * thin) : []); g.stroke(p); g.setLineDash([]); };
   const text = (s, px, py, size, color, o = {}) => { g.font = (o.weight || 600) + " " + size * thin + "px " + FONT; g.textAlign = o.align || "center"; g.textBaseline = "middle"; if ("letterSpacing" in g) g.letterSpacing = (o.space || 0) * thin + "px"; if (o.halo) { g.strokeStyle = o.halo; g.lineWidth = size * 0.26 * thin; g.strokeText(s, px, py); } g.fillStyle = color; g.fillText(s, px, py); };
   const frame = (f, us) => {
     const [x0, y0, x1, y1] = f.box; g.save(); g.beginPath(); g.rect(x0, y0, x1 - x0, y1 - y0); g.clip();
     g.fillStyle = "#c3d2ca"; g.fillRect(x0, y0, x1 - x0, y1 - y0);
-    trace(g, f.land); for (const [wd, a] of [[13, 0.13], [7, 0.18], [3, 0.3]]) { g.strokeStyle = "rgba(92, 128, 130, " + a + ")"; g.lineWidth = wd * thin; g.stroke(); }
-    g.fillStyle = "#efe3c4"; g.fill();
+    const coast = trace(f.land); for (const [wd, a] of [[13, 0.13], [7, 0.18], [3, 0.3]]) { g.strokeStyle = "rgba(92, 128, 130, " + a + ")"; g.lineWidth = wd * thin; g.stroke(coast); }
+    g.fillStyle = "#efe3c4"; g.fill(coast);
     // the hills, on the land alone
-    g.save(); trace(g, f.land); g.clip(); g.globalCompositeOperation = "multiply"; g.globalAlpha = 0.92; const q = relief.width / WIDE; g.drawImage(relief, x0 * q, y0 * q, (x1 - x0) * q, (y1 - y0) * q, x0, y0, x1 - x0, y1 - y0); g.restore();
+    g.save(); g.clip(coast); g.globalCompositeOperation = "multiply"; g.globalAlpha = 0.92; const q = relief.width / WIDE; g.drawImage(relief, x0 * q, y0 * q, (x1 - x0) * q, (y1 - y0) * q, x0, y0, x1 - x0, y1 - y0); g.restore();
     g.globalCompositeOperation = "source-over"; line(f.land, "#64807d", 1.5);
-    trace(g, f.lakes); g.fillStyle = "#b4cbc7"; g.fill(); line(f.lakes, "#64807d", 1); line(f.rivers, "#7fa3a4", us ? 1.3 : 1);
+    g.fillStyle = "#b4cbc7"; g.fill(trace(f.lakes)); line(f.lakes, "#64807d", 1); line(f.rivers, "#7fa3a4", us ? 1.3 : 1);
     line(f.roads, "#fff3d2", near ? 4.6 : 3); line(f.roads, "#b0603a", near ? 2.6 : 1.5);
     line(f.states, "rgba(74, 56, 36, .75)", 1.5, [7, 3, 1.5, 3]); line(f.borders, "#6a4b32", 2.4, us ? [11, 4, 2, 4] : [6, 3]);
     if (us && !near) for (const [abbr, , nx, ny] of f.names) { if (["RI", "DE", "CT", "NJ", "DC", "MD", "MA", "NH", "VT"].includes(abbr)) continue; text(abbr, nx, ny, 27, "rgba(70, 52, 32, .5)", { weight: 700, space: 2 }); }
@@ -66,8 +67,67 @@ export function drawPaper(c, { geo, relief }, { x = 0, y = 0, w = WIDE } = {}) {
   g.font = "700 25px " + FONT; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("N", 0, -64); g.restore();
   // the printed edge, and what folding and carrying have done to the paper
   g.strokeStyle = INK; g.lineWidth = 3; g.strokeRect(12, 12, WIDE - 24, TALL - 24); g.lineWidth = 1.2; g.strokeRect(19, 19, WIDE - 38, TALL - 38);
-  const r = seeded(77); g.fillStyle = "rgba(90, 60, 26, .05)"; for (let i = 0; i < 240; i++) { g.beginPath(); g.arc(r() * WIDE, r() * TALL, 1 + r() * 7, 0, 7); g.fill(); }
-  for (let i = 1; i < 6; i++) { const fx = WIDE * i / 6, gr = g.createLinearGradient(fx - 13, 0, fx + 13, 0); gr.addColorStop(0, "rgba(70, 45, 18, 0)"); gr.addColorStop(0.46, i % 2 ? "rgba(70, 45, 18, .16)" : "rgba(255, 250, 232, .4)"); gr.addColorStop(0.54, i % 2 ? "rgba(255, 250, 232, .4)" : "rgba(70, 45, 18, .16)"); gr.addColorStop(1, "rgba(70, 45, 18, 0)"); g.fillStyle = gr; g.fillRect(fx - 13, 0, 26, TALL); }
-  { const gr = g.createLinearGradient(0, TALL / 2 - 13, 0, TALL / 2 + 13); gr.addColorStop(0, "rgba(70, 45, 18, 0)"); gr.addColorStop(0.46, "rgba(70, 45, 18, .16)"); gr.addColorStop(0.54, "rgba(255, 250, 232, .4)"); gr.addColorStop(1, "rgba(70, 45, 18, 0)"); g.fillStyle = gr; g.fillRect(0, TALL / 2 - 13, WIDE, 26); }
+  fieldMarks(g, F.us.k);
   g.setTransform(1, 0, 0, 1, 0, 0);
+}
+
+// All wear is in sheet coordinates. Cache the strokes, including their gaps, so
+// the close-up never rolls new random numbers or retraces the road network.
+let wear;
+function fieldMarks(g, scale) {
+  if (!wear) {
+    const r = seeded(77), strokes = [];
+    const path = (color, width) => {
+      const p = new Path2D(); strokes.push([p, color, width]); return p;
+    };
+    for (let i = 1; i <= 6; i++) {
+      const fold = path("#55331918", 18), light = path("#ffffe849", 10);
+      const crease = path("#5c391f46", 2), lint = path("#fffee6c9", 2.3);
+      const length = i === 6 ? WIDE : TALL;
+      for (let j = 0; j <= length; j += 5) {
+        const d = (i === 6 ? 500 : WIDE * i / 6) + 1.6 * Math.sin(j / 58 + i) + r();
+        const mark = (p, t, skip) => {
+          const x = d + (i % 2 ? t : -t);
+          p[!j || skip ? "moveTo" : "lineTo"](i === 6 ? j : x, i === 6 ? x : j);
+        };
+        mark(fold, -7); mark(light, 5); mark(crease, -1.5); mark(lint, r(), r() < .25);
+      }
+    }
+    for (let i = 0; i < 4; i++) {
+      const edge = path("#89552130", 15), fuzz = path("#fff8dbbd", 3);
+      for (let j = 0; j <= WIDE; j += 3) {
+        const t = j / WIDE, depth = (1 + 14 * Math.pow(Math.abs(2*t-1), 21)) * r();
+        const x = i < 2 ? j : i === 2 ? depth : WIDE-depth;
+        const y = i >= 2 ? t*TALL : i ? TALL-depth : depth;
+        edge.lineTo(x,y); fuzz.moveTo(x,y); fuzz.lineTo(x+r()*5,y+r()*4);
+      }
+    }
+    for (let k = 0; k < 4; k++) {
+      const ring = path("#73320629", 1+k);
+      for (let j = 0; j < 240; j++) {
+        const a = j*.027, radius = 77 + k*1.5 + r()*2;
+        ring[r()<.13 || (j>82 && j<117) ? "moveTo" : "lineTo"](1162+Math.cos(a)*radius,872+Math.sin(a)*radius);
+      }
+    }
+    const pencil = path("#403f42a6", 3);
+    pencil.moveTo(319,682); pencil.quadraticCurveTo(270,655,241,593);
+    pencil.lineTo(239,623); pencil.moveTo(241,593); pencil.lineTo(264,610);
+    wear = strokes;
+  }
+  g.save();
+  for (const [p,color,width] of wear) { g.strokeStyle=color; g.lineWidth=width; g.stroke(p); }
+  // US Albers, 500 km along a standard parallel.
+  g.translate(822,943);
+  const unit = scale * 125;
+  g.fillStyle = "#f5ebcf"; g.fillRect(-16,-34,4*unit+34,56);
+  g.font = "700 18px " + FONT; g.textAlign="left"; g.fillStyle = INK;
+  if ("letterSpacing" in g) g.letterSpacing = "0px";
+  g.fillText("US   0", -5,-15); g.fillText("500 km", 4*unit-52,-15);
+  g.strokeStyle=INK; g.lineWidth=2; g.strokeRect(0,0,unit*4,9);
+  for (const i of [0,2]) g.fillRect(i*unit,0,unit,9);
+  g.translate(-761,-320);
+  for (const [i,name,color] of [[0,"Road","#b0603a"],[1,"River","#54898f"]]) {
+    g.fillStyle=color; g.fillRect(106, i*25,36,4); g.fillStyle=INK; g.fillText(name,150,i*25+2);
+  }
+  g.restore();
 }
