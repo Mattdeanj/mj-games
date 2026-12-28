@@ -1,3 +1,5 @@
+import { Pedestrians } from "./people-high.js";
+import { Streets } from "./buildings-high.js";
 import { streetSigns } from "./signs.js";
 // A city to drive round: its buildings, kerbs and pavements, street markings, trees, lamps, traffic lights and tram
 // rails, drawn from city.json (tools/rig-hero/city.py writes it from OpenStreetMap and Overture Maps), and what makes
@@ -191,7 +193,9 @@ export class City {
     // a walked route hugs the kerb: note where it runs, 3 m squares, so nothing is parked on it
     if (data.soft) { const S = this.route = new Set(); for (let i = 0; i < world.px.length; i++) S.add(KEY(Math.floor(world.px[i] / 3), Math.floor(world.pz[i] / 3))); }
     world.walkY = (x, z) => this.walkY(x, z);
+    if (this.high) this.detail = new Streets(this, sky);
     this._buildings(); this._walls(); this._walks(); this._water(); this._paint(); this._trees(); this._stones(); this._cars(); this._posts(); this._gate(); this._ships(); this._guide();
+    if (this.detail) { this.detail.furnish(Line); this.people = new Pedestrians(this); }
     streetSigns(this, Line);
     if (data.traffic) this.traffic = new Traffic(this, Line, ...this.carKit);
   }
@@ -207,7 +211,7 @@ export class City {
 
   // ---------------------------------------------------------------- buildings
   _buildings() {
-    const Y = this.Y, chunks = new Map(), mat = this.wall = facadeMaterial(this.night, !!this.data.narrow); this.mats.push(mat);
+    const Y = this.Y, chunks = new Map(), mat = this.wall = this.detail?.wall || facadeMaterial(this.night, !!this.data.narrow); this.mats.push(mat);
     let apex = null; const gilt = new Buf(), GOLD = [1.0, 0.72, 0.2];
     for (const b of this.data.buildings) {
       const n = b.p.length / 2, X = new Float64Array(n), Z = new Float64Array(n); let area = 0, cx = 0, cz = 0, g0 = Infinity, g1 = -Infinity;
@@ -225,8 +229,10 @@ export class City {
       for (let i = 0; i < n; i++) {
         const j = (i + 1) % n, dx = X[j] - X[i], dz = Z[j] - Z[i], l = Math.hypot(dx, dz); if (l < 0.05) continue;
         const nx = -dz / l * sign, nz = dx / l * sign;
+        if (this.detail) u = this.detail.side(b, sign > 0 ? X[i] : X[j], sign > 0 ? Z[i] : Z[j], nx, nz, l, g1, B.h) + (sign < 0 ? l : 0);
+        const endU = u + (this.detail ? sign : 1) * l;
         B.quad([X[i], base, Z[i]], [X[j], base, Z[j]], [TX(j), eave, TZ(j)], [TX(i), eave, TZ(i)], col, st, seed, l > 2.2 ? blank : 0,
-          [u, base - g1], [u + l, base - g1], [u + l, eave - g1], [u, eave - g1], nx, 0, nz);
+          [u, base - g1], [endU, base - g1], [endU, eave - g1], [u, eave - g1], nx, 0, nz);
         if (solid) this._seg(X[i], Z[i], X[j], Z[j], nx, nz, top);
         u += l;
       }
@@ -267,6 +273,7 @@ export class City {
             const h1 = Math.sin(b.c * 12.9898 + k * 78.233) * 43758.5453, r1 = h1 - Math.floor(h1), h2 = Math.sin(b.c * 39.3 + k * 11.1) * 24634.6, r2 = h2 - Math.floor(h2);
             const hx = Math.min(9, Math.max(1.6, R * (0.07 + 0.09 * r1))), hz = Math.min(9, Math.max(1.6, R * (0.07 + 0.09 * r2))), px = cx + (r1 - 0.5) * R * 0.4, pz = cz + (r2 - 0.5) * R * 0.4, ph = (b.h > 50 ? 4.5 : 1.6) + 2 * r1;
             if (![[-1, -1], [1, -1], [1, 1], [-1, 1]].every(q => inPoly(px + q[0] * (hx + 1.2), pz + q[1] * (hz + 1.2)))) continue;
+            this.detail?.roof(px, ry + ph, pz);
             const c4 = [[px - hx, pz - hz], [px + hx, pz - hz], [px + hx, pz + hz], [px - hx, pz + hz]];
             for (let i = 0; i < 4; i++) { const a = c4[i], d = c4[(i + 1) % 4]; B.quad([a[0], ry, a[1]], [d[0], ry, d[1]], [d[0], ry + ph, d[1]], [a[0], ry + ph, a[1]], pc, STYLE_ROOF, seed, 0, uv, uv, uv, uv, (a[0] + d[0]) / 2 - px, 0, (a[1] + d[1]) / 2 - pz); }
             B.quad([c4[0][0], ry + ph, c4[0][1]], [c4[1][0], ry + ph, c4[1][1]], [c4[2][0], ry + ph, c4[2][1]], [c4[3][0], ry + ph, c4[3][1]], pc, STYLE_ROOF, seed, 0, uv, uv, uv, uv, 0, 1, 0);
@@ -321,6 +328,7 @@ export class City {
     });
     this.texs.push(tex);
     const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); this.mats.push(mat);
+    this.detail?.pave(mat);
     const kerb = new THREE.MeshStandardMaterial({ color: brick ? 0xa9a7a2 : 0x8f8d86, roughness: 0.85 }); this.mats.push(kerb);
     const chunks = new Map(), bucket = (x, z) => { const k = KEY(Math.floor(x / 512), Math.floor(z / 512)); let c = chunks.get(k); if (!c) chunks.set(k, c = { p: [], u: [], kp: [] }); return c; };
     for (const w of this.data.walks) {
@@ -788,6 +796,8 @@ export class City {
   // Once a frame: run the traffic and the lights, and keep track of the tour.
   step(game, dt) {
     const v = game.veh, w = this.world;
+    this.detail?.update(v.p[0], v.p[2]);
+    this.people?.update(dt, v.p);
     if (!this.map && game.hud) this.map = new CityMap(game, this);      // the Map key, once the rig controls exist
     if (this.data.line && game.markers && game.markers.lineMat.visible) game.markers.lineMat.visible = false;      // the brick line and its arrows mark the way here
     if (this.groves) { this.time.value += dt; const px = v.p[0], pz = v.p[2];
@@ -806,6 +816,8 @@ export class City {
   }
 
   dispose() { this.gone = true;
+    this.people?.dispose();
+    this.detail?.dispose();
     if (this.map) this.map.dispose();
     this.group.traverse(o => { if (o.geometry) o.geometry.dispose(); });
     for (const m of this.mats) m.dispose(); for (const t of this.texs) t.dispose();
