@@ -404,11 +404,11 @@ export class Convoy {
       me.strap.ax = b[0]; me.strap.ay = b[1]; me.strap.az = b[2]; v.strap.ax = a[0]; v.strap.ay = a[1]; v.strap.az = a[2];
       if (Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) > me.strap.len + 5) { this.unstrap(); note = "The strap came off."; }
     }
-    const hit = touch(me, v); if (hit > 1.5) me._hit((hit - 1.5) * 3, "rig");
     const jumped = this._track();
     if (this.mode !== this._mode) { this._mode = this.mode; this._fresh(); }
     this.inp = this.g.done || this.g.busy > 0 ? IDLE : this.drag ? this.drag(dt) : this._drive(dt);      // drag: the strip drives it (js/drag.js)
     v.step(dt, this.inp); trunks(v, this.w);
+    { const hit = touch(me, v); if (hit > 1.5) me._hit((hit - 1.5) * 3, "rig"); }      // (once both have moved, so neither is drawn inside the other)
     // on its roof, lost, or left far behind: set it back down near the player, out of the way
     this.downT = v.upY < 0.35 ? this.downT + dt : 0;
     if (this.drag) return note;

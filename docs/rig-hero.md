@@ -3764,6 +3764,35 @@ hit over 1.5 m/s makes the usual thump.
 
 Race rivals use the same since run 51 (below). Check: `node tests/contact.mjs`.
 
+### Bodies that do not go into each other (2026-12-28, the owner: "I feel like we go through each other or something")
+
+The rounded box was too small and in the wrong place. Its ends were half circles, so square corners went 0.4 m into the other rig; it sat
+round the center of mass, so tails and spare wheels stuck out; only 40% of an overlap was undone a step, so rigs that lean on each
+other stayed 0.3 m deep; and two rigs over 2.5 m apart in height did not touch at all, which on a steep climb is nose to tail.
+
+- **Shape.** `js/bodies.js` holds how far each rig's body reaches ahead, behind and to the side, measured off its model. `touch` uses it as a
+  real box. `node tests/bodies.mjs` measures again and prints the row for a new or changed rig (without one: catalogue length and width).
+- **Which way out**: the side they came in by, so a fast hit on the nose is not pushed out sideways. Corner on corner glances (`CORNER`, `CUT`).
+- **Height** is looked at where they touch, on the plane each stands on. Coming down on a roof or hood, a rig is held there and slides off (`land`).
+- **Bodies rock**: the push lands below the center of mass (`LOW`), so a rig dips or leans on its springs, by at most `ROCK`.
+- **Order**: touches are worked out after everyone has moved, so nothing is drawn inside something else.
+- **City cars** (`Traffic.meet`) weigh 1.5 to 2.2 t, are thrown and turned, slide to a stop, and drive back to their lane. They used to be fixed posts.
+- **Friends online** see each other a moment late, so one screen could show a crash the other never had. Each game now works out the hit it sees on
+  both rigs, shows the friend's rig pushed at once, and sends the push with its reports (slots 31 to 35, no server change). The other game takes
+  what is left of it after the push it saw itself, so one crash counts once. A friend on an older version just does not feel the extra push.
+- `HIT` and the returned closing speed are what the derby reads for damage.
+- `touch(a, b, true)` moves only `a`: the derby online uses it for a rig another game drives, and sends its own hits.
+
+| at most inside each other | before | now |
+|---|---|---|
+| Wrangler into the back of a Bronco, 30 mph | 30 cm | 1 cm |
+| corner on corner, 30 mph | 55 cm | 8 cm |
+| into the tail of one across the road, 25 mph | 68 cm | 1 cm |
+| at 45 degrees, 25 mph | 72 cm | 1 cm |
+| nose to tail on a 40 degree climb | 94 cm | 0 |
+
+Checks: `tests/contact.mjs` (also two friends 30, 120 and 250 ms apart), `tests/bodies.mjs`.
+
 `tests/city-race.mjs` counted the speed lost in one frame, so a wall that dragged a rival to a stop was not counted at all. It now counts the most speed
 lost within a second of a touch, and its limits were set again for that (2, 6 and 12 hard knocks on Easy, Medium and Hard). By that measure, six races on
 the combined build: 20 knocks over 10 mph before, 21 now, race times a second or two apart. On this branch alone 16 before, 26 now, with the rivals 3%
