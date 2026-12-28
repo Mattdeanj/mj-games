@@ -17,14 +17,15 @@ const TC = ["2H", "4H", "4L"];
 // 0 time, 1-3 position, 4-7 orientation, 8-10 velocity, 11 steer, 12-15 spring travel, 16-19 wheel turn,
 // 20 flags, 21 distance along the trail, 22 wheel slip (four digits), 23 which trail (the letter's code and the number), so
 // that a driver still on the last trail, or already on the next, is not drawn on this one; 24 the sender's round trip to the server (ms).
-// A rig with a gun (js/cannon.js) adds 25 where its turret points, 26 how high the gun is, 27 how many rounds it has fired, 28-30 where the last one went
+// A rig with a gun (js/cannon.js) adds 25 where its turret points, 26 how high the gun is, 27 how many rounds it has fired, 28-30 where the last one went.
+// The Tumbler, the Batpod and the DB5 (js/gadgets.js) use the same six for their blasts: 25 how big the last was, 26 nothing, 27 how many, 28-30 where
 export const trailNo = id => id ? id.charCodeAt(0) * 1000 + (+id.slice(1) || 0) : 0;
 const r3 = x => Math.round(x * 1000) / 1000, r4 = x => Math.round(x * 10000) / 10000;
 export function pack(veh, s, inp, t, ms = 0) {
   const W = veh.wheels, p = veh.p, q = veh.q, v = veh.v;
   const flags = Math.max(0, TC.indexOf(veh.tc)) | (veh.rearLock ? 4 : 0) | (veh.frontLock ? 8 : 0) | (veh.sway ? 16 : 0) | (inp && (inp.brake > 0.05 || inp.handbrake) ? 32 : 0) | (inp && inp.reverse ? 64 : 0);
   let slip = 0; for (let i = 0; i < 4; i++) slip = slip * 10 + Math.min(9, Math.round((W[i].slip || 0) * 9));
-  const G = veh.gun, h = G && G.hit, gun = G ? [r3(G.yaw), r3(G.el), G.n, ...(h ? h.map(r3) : [0, 0, 0])] : [];
+  const G = veh.gun, h = G && G.hit, gun = G ? [r3(G.yaw), r3(G.el), G.n, ...(h ? h.map(r3) : [0, 0, 0])] : veh.blasts ? [veh.blasts.size, 0, veh.blasts.n, ...veh.blasts.p.map(r3)] : [];
   return [r3(t), r3(p[0]), r3(p[1]), r3(p[2]), r4(q[0]), r4(q[1]), r4(q[2]), r4(q[3]), r3(v[0]), r3(v[1]), r3(v[2]), r3(veh.steer),
     r3(W[0].c), r3(W[1].c), r3(W[2].c), r3(W[3].c), r3(W[0].roll % 6283.185), r3(W[1].roll % 6283.185), r3(W[2].roll % 6283.185), r3(W[3].roll % 6283.185), flags, Math.round(s * 10) / 10, slip, trailNo(veh.world.meta.id), ms || 0, ...gun];
 }
@@ -64,6 +65,7 @@ export class RemoteRig {
     // wheel turn is sent wrapped: unwrap it against the last report so the wheels never spin backwards between two
     if (last) for (let k = 16; k < 20; k++) { let d = a[k] - (last[k] % 6283.185); if (d > 3141.59) d -= 6283.185; else if (d < -3141.59) d += 6283.185; a[k] = last[k] + d; }
     if (a.length > 30 && this.veh.gun) { if (last && last.length > 30 && a[27] !== last[27]) this.shot = [a[28], a[29], a[30]]; }      // a round has been fired: the cannon shows it
+    else if (a.length > 30 && last && last.length > 30 && a[27] !== last[27]) { const p = [a[28], a[29], a[30]], d = p.map((q, i) => q - a[1 + i]), L = Math.hypot(...d) || 1; this.blast = { p, dir: d.map(q => q / L), size: Math.max(0.1, Math.min(1, a[25])) }; }
     b.push(a); if (b.length > 24) b.shift();
     const lead = a[0] - now; this.lead = this.lead == null ? lead : Math.max(lead, this.lead - 0.0005);  // the freshest report sets the clock; drift is eased out
     this.quiet = 0;

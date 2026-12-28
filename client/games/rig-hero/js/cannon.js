@@ -8,6 +8,8 @@
 // One Cannon a game, for every rig in it with a gun (`rig.cannon`): the driver's, and any other handed to `fire`. What a rig's gun is
 // doing is on the rig itself, `veh.gun` (js/tank-model.js draws it): { yaw right of the nose, el up, kick how far back the barrel is,
 // load seconds until the next round is in, aim the point it turns to or null, n rounds fired, hit where the last one was sent }.
+// The same blast serves every other weapon in the game (js/gadgets.js: the Tumbler's rockets, mines and cannons, the Batpod's cannons, the
+// DB5's mines) through `burst`, at the size each one calls for.
 // Online, the turret, the number of rounds and where the last one goes travel with the rig's position (js/remote.js): each game
 // flies the shell itself, and pushes only its own rig.
 import * as THREE from "../vendor/three.module.min.js";
@@ -61,7 +63,7 @@ export class Cannon {
     this.mat = { shell: new THREE.MeshBasicMaterial({ color: 0xffe7b0, fog: false }), trail: mat({ color: 0xff8a2a, opacity: 0.75 }), ring: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.3, depthWrite: false }) };
     this.fires = [0, 1, 2].map(fireball);      // three soft, lumpy balls of fire, the same for every shot
     this.scorch = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, roughness: 1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
-    this.flashes = []; this.light = game.settings.quality !== "high" || !game.rig.cannon ? null : new THREE.PointLight(0xffb060, 0, 60, 1.6); if (this.light) game.scene.add(this.light);
+    this.flashes = []; this.light = game.settings.quality !== "high" || !(game.rig.cannon || game.rig.jet || game.rig.bond) ? null : new THREE.PointLight(0xffb060, 0, 60, 1.6); if (this.light) game.scene.add(this.light);
     if (this.mine) this._ui();
   }
   get mine() { return !!(this.g.veh.rig.cannon && this.g.veh.gun); }
@@ -153,45 +155,53 @@ export class Cannon {
   scale() { return this.g.settings.quality === "low" ? 0.45 : 1; }
 
   // ---------------------------------------------------------------- where it lands
-  _land(s, e) {
-    const g = this.g, w = g.world, P = g.parts, sc = this.scale(), [x, y, z] = e.p, gy = w.height(x, z), low = y - gy < 1.2, sd = SURFACES[w.surface(x, z)] || {}, soft = sd.soft || 0;
-    g.scene.remove(s.m);
-    if (e.water) for (let i = 0; i < 90 * sc; i++) { const a = R() * 6.283, q = R() * 3; P.emit(x, y + 0.1, z, Math.cos(a) * q, 9 + R() * 13, Math.sin(a) * q, 0.86, 0.92, 0.95, 0.75, 0.2 + R() * 0.5, 1.6 + R(), 9.8, 0.8); }
+  // Any weapon's blast, at a point. size: 1 for a tank's round or a rocket, less for a lighter one. veh: a rig it struck, at: where on it, dir: which way the thing
+  // was going. It throws every rig near it, and does no more than that: a derby counts its own damage (js/gadgets.js tells it).
+  burst(p, { by = null, veh = null, at = null, dir = [0, 0, 0], size = 1 } = {}) {
+    const w = this.g.world, gy = w.height(p[0], p[2]), deep = w.waters.length || w.sea != null ? w.waterDepth(p[0], p[2], gy) : 0, water = !veh && deep > 0.3 && p[1] < gy + deep + 0.3;
+    if (!veh) for (const o of this.targets(by)) { const q = inside(o, p[0], p[1], p[2], 0.5); if (q) { veh = o; at = q; } }
+    this._land({ by, v: dir, quiet: true }, { p: water ? [p[0], gy + deep, p[2]] : p, veh, at, water }, size);
+  }
+  // K: how big (1: a tank's round)
+  _land(s, e, K = 1) {
+    const g = this.g, w = g.world, P = g.parts, sc = this.scale() * K, q1 = Math.sqrt(K), [x, y, z] = e.p, gy = w.height(x, z), low = y - gy < 1.2, sd = SURFACES[w.surface(x, z)] || {}, soft = sd.soft || 0;
+    if (s.m) g.scene.remove(s.m);
+    if (e.water) for (let i = 0; i < 90 * sc; i++) { const a = R() * 6.283, q = R() * 3 * q1; P.emit(x, y + 0.1, z, Math.cos(a) * q, (9 + R() * 13) * q1, Math.sin(a) * q, 0.86, 0.92, 0.95, 0.75, 0.2 + R() * 0.5, 1.6 + R(), 9.8, 0.8); }
     else {
-      for (let i = 0; i < 70 * sc; i++) { const a = R() * 6.283, el = R() * 1.5, q = 4 + R() * 15, h = R(); P.emit(x, y + 0.3, z, Math.cos(a) * Math.cos(el) * q, Math.sin(el) * q + 2, Math.sin(a) * Math.cos(el) * q, 1, 0.42 + h * 0.5, 0.1 + h * 0.25, 0.95, 0.4 + R() * 1.1, 0.35 + R() * 0.45, 3, 2.6); }
-      for (let i = 0; i < 42 * sc; i++) { const a = R() * 6.283, q = 1 + R() * 4.5, c = 0.16 + R() * 0.12; P.emit(x, y + 0.5, z, Math.cos(a) * q, 3 + R() * 7, Math.sin(a) * q, c, c * 0.95, c * 0.9, 0.75, 1.1 + R() * 1.2, 2.6 + R() * 2.4, -0.7, 2.2); }
+      for (let i = 0; i < 70 * sc; i++) { const a = R() * 6.283, el = R() * 1.5, q = (4 + R() * 15) * q1, h = R(); P.emit(x, y + 0.3, z, Math.cos(a) * Math.cos(el) * q, Math.sin(el) * q + 2, Math.sin(a) * Math.cos(el) * q, 1, 0.42 + h * 0.5, 0.1 + h * 0.25, 0.95, 0.4 + R() * 1.1, 0.35 + R() * 0.45, 3, 2.6); }
+      for (let i = 0; i < 42 * sc; i++) { const a = R() * 6.283, q = (1 + R() * 4.5) * q1, c = 0.16 + R() * 0.12; P.emit(x, y + 0.5, z, Math.cos(a) * q, (3 + R() * 7) * q1, Math.sin(a) * q, c, c * 0.95, c * 0.9, 0.75, 1.1 + R() * 1.2, (2.6 + R() * 2.4) * q1, -0.7, 2.2); }
       // earth: a fountain of it, and clods that come down again
-      if (low) { for (let i = 0; i < 46 * sc; i++) { const a = R() * 6.283, q = 1 + R() * 4; P.emit(x, y + 0.2, z, Math.cos(a) * q, 8 + R() * 12, Math.sin(a) * q, 0.5, 0.4, 0.29, 0.8, 0.5 + R() * 0.8, 1.4 + R() * 0.9, 9, 1.3); } }
-      for (let i = 0; i < 60 * sc; i++) { const a = R() * 6.283, q = 4 + R() * 11; P.emit(x, y + 0.2, z, Math.cos(a) * q, 5 + R() * 11, Math.sin(a) * q, 0.3, 0.23, 0.16, 1, 0.06 + R() * 0.065, 1.8, 9.8, 0); }
-      const c = this.v.copy(g.camera.position), far = Math.hypot(c.x - x, c.y - y, c.z - z); if (this.light && far < 260) { this.light.position.set(x, y + 1.5, z); this.light.intensity = 900; }
-      const B = [[x, y + 1, z, 4.6, 0xffb050], [x, y + 1.2, z, 2.6, 0xfff0c8]]; for (let i = 0; i < 7; i++) { const a = i * 0.9 + R(), q = 1.4 + R() * 1.6; B.push([x + Math.cos(a) * q, y + 0.8 + R() * 2.6, z + Math.sin(a) * q, 1.8 + R() * 1.6, 0xff7a22]); } this._fire(B, 0.34, 0.45, 1.25);
-      const ring = new THREE.Mesh(this.geo.ring, this.mat.ring.clone()); ring.position.set(x, y + 0.35, z); g.scene.add(ring); this.rings.push({ m: ring, t: 0 });
-      if (low && !(w.meta.arena)) this._crater(x, z, soft);
+      if (low) { for (let i = 0; i < 46 * sc; i++) { const a = R() * 6.283, q = (1 + R() * 4) * q1; P.emit(x, y + 0.2, z, Math.cos(a) * q, (8 + R() * 12) * q1, Math.sin(a) * q, 0.5, 0.4, 0.29, 0.8, 0.5 + R() * 0.8, (1.4 + R() * 0.9) * q1, 9, 1.3); } }
+      for (let i = 0; i < 60 * sc; i++) { const a = R() * 6.283, q = (4 + R() * 11) * q1; P.emit(x, y + 0.2, z, Math.cos(a) * q, (5 + R() * 11) * q1, Math.sin(a) * q, 0.3, 0.23, 0.16, 1, 0.06 + R() * 0.065, 1.8, 9.8, 0); }
+      const c = this.v.copy(g.camera.position), far = Math.hypot(c.x - x, c.y - y, c.z - z); if (this.light && far < 260) { this.light.position.set(x, y + 1.5, z); this.light.intensity = 900 * K; }
+      const B = [[x, y + 1, z, 4.6, 0xffb050], [x, y + 1.2, z, 2.6, 0xfff0c8]]; for (let i = 0; i < 7; i++) { const a = i * 0.9 + R(), q = 1.4 + R() * 1.6; B.push([x + Math.cos(a) * q, y + 0.8 + R() * 2.6, z + Math.sin(a) * q, 1.8 + R() * 1.6, 0xff7a22]); } this._fire(B.map(([X, Y, Z, r, c]) => [x + (X - x) * q1, y + (Y - y) * q1, z + (Z - z) * q1, r * q1, c]), 0.34 * q1, 0.45, 1.25);
+      const ring = new THREE.Mesh(this.geo.ring, this.mat.ring.clone()); ring.position.set(x, y + 0.35, z); g.scene.add(ring); this.rings.push({ m: ring, t: 0, K: q1 });
+      if (low && !(w.meta.arena)) this._crater(x, z, soft, q1);
     }
-    this._bang([x, y, z], 0.9, true); this._shove(s, e, x, y, z);
+    this._bang([x, y, z], 0.9 * q1, true); this._shove(s, e, x, y, z, K);
   }
   // The hole: the ground itself goes down where it is soft enough to dig (world.press), and a scorched, broken ring is drawn on it.
-  _crater(x, z, soft) {
-    const w = this.g.world, deep = 0.12 + 0.4 * Math.min(1, soft), r = 1.5 + R() * 0.35; if (soft > 0.25) w.press(x, z, deep, 2.4);
+  _crater(x, z, soft, k = 1) {
+    const w = this.g.world, deep = (0.12 + 0.4 * Math.min(1, soft)) * k, r = (1.5 + R() * 0.35) * k; if (soft > 0.25) w.press(x, z, deep, 2.4 * k);
     const A = 26, rings = [[0, 0.02, 0.9], [0.45, 0.04, 0.85], [0.8, 0.1, 0.62], [1.15, 0.24, 0.6], [1.75, 0.3, 0.34], [2.7, 0.34, 0]], pos = [], col = [], idx = [];
-    for (let i = 0; i < rings.length; i++) for (let j = 0; j < A; j++) { const a = j / A * 6.2832, k = i ? 1 + (Math.sin(a * 5 + x) * 0.13 + Math.sin(a * 11 + z) * 0.1) * (i > 2 ? 1.4 : 0.5) : 0, X = x + Math.cos(a) * r * rings[i][0] * k, Z = z + Math.sin(a) * r * rings[i][0] * k, lip = i === 3 ? 0.07 + R() * 0.09 : i === 2 || i === 4 ? 0.03 : 0.015;
+    for (let i = 0; i < rings.length; i++) for (let j = 0; j < A; j++) { const a = j / A * 6.2832, u = i ? 1 + (Math.sin(a * 5 + x) * 0.13 + Math.sin(a * 11 + z) * 0.1) * (i > 2 ? 1.4 : 0.5) : 0, X = x + Math.cos(a) * r * rings[i][0] * u, Z = z + Math.sin(a) * r * rings[i][0] * u, lip = i === 3 ? (0.07 + R() * 0.09) * k : i === 2 || i === 4 ? 0.03 : 0.015;
       pos.push(X - x, w.height(X, Z) + lip, Z - z); const c = rings[i][1] * (0.7 + R() * 0.6); col.push(c, c * 0.8, c * 0.62, rings[i][2] * (0.75 + R() * 0.25)); }
     for (let i = 0; i < rings.length - 1; i++) for (let j = 0; j < A; j++) { const a = i * A + j, b = i * A + (j + 1) % A; idx.push(a, b, a + A, b, b + A, a + A); }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 4)); g.setIndex(idx); g.computeVertexNormals();
     const m = new THREE.Mesh(g, this.scorch); m.position.set(x, 0, z); m.renderOrder = 2; m.receiveShadow = true; this.g.scene.add(m); this.craters.push(m); if (this.craters.length > CRATERS) { const o = this.craters.shift(); this.g.scene.remove(o); o.geometry.dispose(); }
   }
   // Every rig near it is thrown, by how near and how heavy it is; one that was hit takes all of it. In a derby each is reported (js/derby.js: `strike`).
-  _shove(s, e, x, y, z) {
-    const g = this.g, L = Math.hypot(...s.v) || 1, dir = [s.v[0] / L, s.v[1] / L, s.v[2] / L];
+  _shove(s, e, x, y, z, K = 1) {
+    const g = this.g, reach = REACH * Math.sqrt(K), push = PUSH * K, L = Math.hypot(...s.v) || 1, dir = [s.v[0] / L, s.v[1] / L, s.v[2] / L];
     for (const v of [...this.targets(null)]) {
       if (g.net && v !== g.veh && !(g.derby)) continue;      // online each game moves its own rig
       const on = v === e.veh;
-      const dx = v.p[0] - x, dy = v.p[1] - y, dz = v.p[2] - z, d = Math.hypot(dx, dy, dz); if (d > REACH && !on) continue;
-      const power = on ? 1 : (1 - d / REACH) * 0.75, k = PUSH * power * Math.min(1.25, Math.pow(HARD / v.mass, 0.75)), n = Math.max(0.6, Math.hypot(dx, dz)), ux = on ? dir[0] : dx / n, uz = on ? dir[2] : dz / n;
+      const dx = v.p[0] - x, dy = v.p[1] - y, dz = v.p[2] - z, d = Math.hypot(dx, dy, dz); if (d > reach && !on) continue;
+      const power = on ? 1 : (1 - d / reach) * 0.75, k = push * power * Math.min(1.25, Math.pow(HARD / v.mass, 0.75)), n = Math.max(0.6, Math.hypot(dx, dz)), ux = on ? dir[0] : dx / n, uz = on ? dir[2] : dz / n;
       v.v[0] += ux * k; v.v[2] += uz * k; v.v[1] += k * 0.55; const at = on && e.at || [clamp(-dx * v.m[0] - dz * v.m[2], -v.rig.w / 2, v.rig.w / 2), 0.2 - v.cgH, clamp(-dx * v.m[6] - dz * v.m[8], v.noseZ, v.tailZ)];
       // it is spun and tipped away from where it was struck
-      const lift = 0.16 * k; v.w[0] += uz * lift; v.w[2] -= ux * lift; v.w[1] += clamp((dz * dir[0] - dx * dir[2]) * 0.12 * power, -1.2, 1.2);
-      if (v._hit && k > 0.8) v._hit(k * 0.35, "blast"); if (g.strike) g.strike({ kind: "shell", by: s.by, veh: v, direct: on, power, p: [x, y, z], at, dir, speed: L });
+      const lift = 0.16 * k; v.w[0] += uz * lift; v.w[2] -= ux * lift; v.w[1] += clamp((dz * dir[0] - dx * dir[2]) * 0.12 * power * K, -1.2, 1.2);
+      if (v._hit && k > 0.8) v._hit(k * 0.35, "blast"); if (g.strike && !s.quiet) g.strike({ kind: "shell", by: s.by, veh: v, direct: on, power, p: [x, y, z], at, dir, speed: L });
     }
   }
 
@@ -210,6 +220,7 @@ export class Cannon {
     const g = this.g, v = g.veh;
     if (this.mine) { if (!g.done) v.gun.aim = this.look(g.camera); train(v, dt); }
     if (g.net) for (const r of g.remotes.values()) if (r && r.seen && r.shot) { this.theirs(r.veh, r.shot); r.shot = null; }
+    if (g.net) for (const r of g.remotes.values()) if (r && r.seen && r.blast) { this.burst(r.blast.p, { by: r.veh, dir: r.blast.dir, size: r.blast.size }); r.blast = null; }
     for (let i = this.shells.length - 1; i >= 0; i--) {
       const s = this.shells[i]; let e = null; s.t -= dt;
       if (s.end) { s.v[1] -= 9.81 * dt; for (let j = 0; j < 3; j++) s.p[j] += s.v[j] * dt; s.far += SPEED * dt; if (s.t <= 0) { let veh = null, at = null; for (const o of this.targets(s.by)) { const q = inside(o, s.end[0], s.end[1], s.end[2], 0.5); if (q) { veh = o; at = q; } } const w = g.world, gy = w.height(s.end[0], s.end[2]); e = { p: s.end, veh, at, water: !veh && s.end[1] > gy + 0.25 && w.waterDepth(s.end[0], s.end[2], gy) > 0.3 }; } }
@@ -218,7 +229,7 @@ export class Cannon {
       s.m.position.set(s.p[0], s.p[1], s.p[2]); s.m.lookAt(s.p[0] - s.v[0], s.p[1] - s.v[1], s.p[2] - s.v[2]); s.tail.scale.z = Math.min(16, s.far); s.tail.scale.x = s.tail.scale.y = 1.4;
     }
     for (let i = this.flashes.length - 1; i >= 0; i--) { const f = this.flashes[i]; f.t -= dt; if (f.t <= 0) { g.scene.remove(f.m); for (const q of f.m.children) q.material.dispose(); this.flashes.splice(i, 1); } else { const k = f.t / f.T, u = 1 - k; for (const q of f.m.children) { q.scale.setScalar(q.userData.r * (f.k0 + (f.k1 - f.k0) * Math.sqrt(u))); q.material.opacity = Math.min(1, k * 1.6); } } }
-    for (let i = this.rings.length - 1; i >= 0; i--) { const q = this.rings[i]; q.t += dt; const k = q.t / 0.45; if (k >= 1) { g.scene.remove(q.m); q.m.material.dispose(); this.rings.splice(i, 1); } else { q.m.scale.setScalar(1 + k * 13); q.m.material.opacity = 0.3 * (1 - k); } }
+    for (let i = this.rings.length - 1; i >= 0; i--) { const q = this.rings[i]; q.t += dt; const k = q.t / 0.45; if (k >= 1) { g.scene.remove(q.m); q.m.material.dispose(); this.rings.splice(i, 1); } else { q.m.scale.setScalar((1 + k * 13) * (q.K || 1)); q.m.material.opacity = 0.3 * (1 - k); } }
     if (this.light && this.light.intensity) { this.light.intensity *= Math.exp(-dt * 16); if (this.light.intensity < 1) this.light.intensity = 0; }
   }
   // the key's ring and the marks on the view, after the camera has moved
