@@ -500,6 +500,13 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .nosb.burn { background: radial-gradient(circle at 50% 40%, #e6f6ff 0, #6fc0ff 70%); color: #06142e; box-shadow: 0 0 16px rgba(120, 200, 255, .95); } .nosb.burn i { color: #0b2a55; } .nosb.burn::before { background: conic-gradient(#fff var(--fill), rgba(6, 20, 46, .35) 0); }
 .nosb:active { transform: scale(.94); }
 @media (prefers-reduced-motion: reduce) { .nosb:active { transform: none; } }
+/* the tank's Fire key: the same key in orange, refilling while the next round is loaded; and the two marks on the view,
+   the ring where it is looking and the cross where a round fired now would land */
+.nosb.fireb { background: radial-gradient(circle at 50% 38%, #7a2a12 0, #2a0f08 66%), #2a0f08; color: #fff1e2; box-shadow: 0 2px 6px rgba(0, 0, 0, .6), 0 0 12px rgba(255, 110, 40, .7); } .nosb.fireb i { color: #ffc9a3; } .nosb.fireb::before { background: conic-gradient(#ff8b3d var(--fill), rgba(255, 255, 255, .14) 0); }
+.nosb.fireb.wait { box-shadow: 0 2px 6px rgba(0, 0, 0, .6); color: #d9c1b2; } .nosb.fireb.wait::before { background: conic-gradient(#b0582a var(--fill), rgba(255, 255, 255, .12) 0); }
+.gun-want, .gun-lay { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none !important; z-index: 1; } .gun-want[hidden], .gun-lay[hidden] { display: none; }
+.gun-want::before { content: ""; position: absolute; left: -17px; top: -17px; width: 34px; height: 34px; box-sizing: border-box; border: 2px solid rgba(255, 255, 255, .85); border-radius: 50%; box-shadow: 0 0 3px rgba(0, 0, 0, .8), inset 0 0 3px rgba(0, 0, 0, .8); } .gun-want.on::before { border-color: #ff6a3a; }
+.gun-lay::before, .gun-lay::after { content: ""; position: absolute; background: #ffb25e; box-shadow: 0 0 3px #000; } .gun-lay::before { left: -9px; top: -1px; width: 18px; height: 2px; } .gun-lay::after { left: -1px; top: -9px; width: 2px; height: 18px; } .gun-lay.wait::before, .gun-lay.wait::after { background: #c9c2b8; }
 .pedal.brake.hand { border-color: #e2452c; box-shadow: 0 0 10px rgba(226, 69, 44, .7); } .pedal.brake.hand .pedal-fill { background: #e2452c; } .pedal.brake.hand span { color: #fff; text-shadow: 0 1px 2px #000; font-size: 13px; }
 .tread-chart { display: grid; gap: 3px; margin-top: 6px; }
 .tread-row { display: grid; grid-template-columns: 74px 1fr 44px; align-items: center; gap: 8px; font: 600 12px var(--display); letter-spacing: .04em; color: var(--bone); }
@@ -535,6 +542,7 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 /* Stock capability (js/stock.js): the plate carries only the controls the rig really has, so it closes up round them.
    --dash-fill is the share of the full plate's width in use (set in dash.js). */
 .dash.stock { --dash-w: 470px; width: calc(var(--dash-fill, 1) * (var(--dash-w) - 44px) + 44px); }
+.dash.bare, .dash.bare ~ .dash-show { display: none !important; } /* nothing to switch: the tank */
 .dash.stock .d-hide { grid-column: -2 / -1; grid-row: 1 / -1; }
 .dash.stock .d-terr { grid-column: 1 / -2; }
 .dash.stock.no-terr { grid-template-rows: 64px; }
@@ -827,7 +835,7 @@ body.pad #menu :focus, body.pad #sheet :focus { outline: 3px solid var(--amber);
 .kid-btn { appearance: none; border-radius: 50%; border: 4px solid var(--bone); display: grid; place-items: center; cursor: pointer; font-family: var(--display); box-shadow: 0 6px 18px rgba(0, 0, 0, .45); }
 .kid-go { width: clamp(104px, 18vmin, 140px); aspect-ratio: 1; background: var(--amber); color: #1b1408; font-size: clamp(42px, 7.6vmin, 60px); font-weight: 800; line-height: 1; text-transform: uppercase; letter-spacing: .02em; }
 .kid-horn, .kid-fly { width: clamp(74px, 13vmin, 100px); aspect-ratio: 1; background: rgba(24, 20, 15, .82); padding: 0; }
-.kid-horn svg { width: 62%; fill: var(--bone); stroke: var(--bone); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; } .kid-horn .w { fill: none; }
+.kid-horn svg { width: 62%; fill: var(--bone); stroke: var(--bone); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; } .kid-horn .w { fill: none; } .kid-horn.boom { background: #a33a16; } .kid-horn.boom svg { fill: #ffc04a; stroke: #ffc04a; }
 .kid-fly { background: var(--bone); color: #1b1408; padding: 0; align-content: center; font-size: clamp(22px, 4vmin, 32px); font-weight: 800; line-height: 1; text-transform: uppercase; }
 .kid-fly svg { width: 44%; fill: none; stroke: currentColor; stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; margin-top: -4px; } .kid-fly.down { background: #ffd07a; transform: scale(.94); }
 /* a phone on its side has little height to give away */

@@ -114,11 +114,11 @@ export class Hud {
     const rt = this.act.retry = key("Retry obstacle", "Start this obstacle again from its beginning. No time added.", "Y"); rt.onclick = () => game.retry(); rt.hidden = true; acts.append(rt);
     const rst = key("Back to trail", "Put the rig back on the trail. Costs 30 seconds.", "⌫"); rst.onclick = () => game.reset(); acts.append(rst); this.act.reset = rst;
     // manual shifting (shifter.js, the sound and gearbox thread's): the key puts the shifter on screen and takes it off
-    const man = this.act.manual = game.veh.ev ? null : key("Manual", "Shift the gears yourself: the shifter comes on screen. The clutch works itself.", "I"); if (man) { man.onclick = () => this.shifter.toggle(); acts.prepend(man); }      // first in the row, so it is always in reach on a phone
+    const man = this.act.manual = game.veh.ev || game.veh.tracks ? null : key("Manual", "Shift the gears yourself: the shifter comes on screen. The clutch works itself.", "I"); if (man) { man.onclick = () => this.shifter.toggle(); acts.prepend(man); }      // first in the row, so it is always in reach on a phone
     // Traction control, launch control, Night and Change rig are in the pause menu (App.settingsRows, App.paused), to keep
     // this row short (the owner, 2026-12-28). On the drag strip and the circuits, where they are changed often, traction
     // control (On, Sport, Off; stability control goes with it, anti-lock brakes do not) and launch control are keys here too.
-    if (game.onTrack) {
+    if (game.onTrack && !game.veh.tracks) {      // (a tank has neither, and shifts for itself)
       const tcs = this.act.aids = key("TC · On", "", "4"); tcs.onclick = () => game.cycleAids(); acts.append(tcs);
       const lc = this.act.launch = key("Launch", "", "5"); lc.onclick = () => game.toggleLaunch(); acts.append(lc);
     }

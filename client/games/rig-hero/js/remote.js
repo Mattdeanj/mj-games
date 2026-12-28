@@ -19,15 +19,18 @@ const TC = ["2H", "4H", "4L"];
 // 0 time, 1-3 position, 4-7 orientation, 8-10 velocity, 11 steer, 12-15 spring travel, 16-19 wheel turn,
 // 20 flags, 21 distance along the trail, 22 wheel slip (four digits), 23 which trail (the letter's code and the number), so
 // that a driver still on the last trail, or already on the next, is not drawn on this one; 24 the sender's round trip to the server (ms);
-// and with their winch line on another driver (tie.js): 25 its length, 26 2 when it is doubled, else 1
+// and with their winch line on another driver (tie.js): 25 its length, 26 2 when it is doubled, else 1 (0, 0 with none, where more follows)
+// A rig with a gun (js/cannon.js) then adds 27 where its turret points, 28 how high the gun is, 29 how many rounds it has fired, 30-32 where the last one went
 export const trailNo = id => id ? id.charCodeAt(0) * 1000 + (+id.slice(1) || 0) : 0;
 const r3 = x => Math.round(x * 1000) / 1000, r4 = x => Math.round(x * 10000) / 10000;
 export function pack(veh, s, inp, t, ms = 0) {
   const W = veh.wheels, p = veh.p, q = veh.q, v = veh.v;
   const flags = Math.max(0, TC.indexOf(veh.tc)) | (veh.rearLock ? 4 : 0) | (veh.frontLock ? 8 : 0) | (veh.sway ? 16 : 0) | (inp && (inp.brake > 0.05 || inp.handbrake) ? 32 : 0) | (inp && inp.reverse ? 64 : 0);
   let slip = 0; for (let i = 0; i < 4; i++) slip = slip * 10 + Math.min(9, Math.round((W[i].slip || 0) * 9));
+  const G = veh.gun, h = G && G.hit, gun = G ? [r3(G.yaw), r3(G.el), G.n, ...(h ? h.map(r3) : [0, 0, 0])] : [];
+  const line = veh.winch && veh.winch.to ? [r3(veh.winch.len), veh.winch.double ? 2 : 1] : G ? [0, 0] : [];
   return [r3(t), r3(p[0]), r3(p[1]), r3(p[2]), r4(q[0]), r4(q[1]), r4(q[2]), r4(q[3]), r3(v[0]), r3(v[1]), r3(v[2]), r3(veh.steer),
-    r3(W[0].c), r3(W[1].c), r3(W[2].c), r3(W[3].c), r3(W[0].roll % 6283.185), r3(W[1].roll % 6283.185), r3(W[2].roll % 6283.185), r3(W[3].roll % 6283.185), flags, Math.round(s * 10) / 10, slip, trailNo(veh.world.meta.id), ms || 0, ...(veh.winch && veh.winch.to ? [r3(veh.winch.len), veh.winch.double ? 2 : 1] : [])];
+    r3(W[0].c), r3(W[1].c), r3(W[2].c), r3(W[3].c), r3(W[0].roll % 6283.185), r3(W[1].roll % 6283.185), r3(W[2].roll % 6283.185), r3(W[3].roll % 6283.185), flags, Math.round(s * 10) / 10, slip, trailNo(veh.world.meta.id), ms || 0, ...line, ...gun];
 }
 
 // The driver's name on a small plate that floats over their rig. The plate is as wide as the name needs.
@@ -64,6 +67,7 @@ export class RemoteRig {
     if (last && a[0] <= last[0]) { if (last[0] - a[0] < 30) return; b.length = 0; this.lead = null; }   // out of order: drop. Far back: their clock restarted
     // wheel turn is sent wrapped: unwrap it against the last report so the wheels never spin backwards between two
     if (last) for (let k = 16; k < 20; k++) { let d = a[k] - (last[k] % 6283.185); if (d > 3141.59) d -= 6283.185; else if (d < -3141.59) d += 6283.185; a[k] = last[k] + d; }
+    if (a.length > 32 && this.veh.gun) { if (last && last.length > 32 && a[29] !== last[29]) this.shot = [a[30], a[31], a[32]]; }      // a round has been fired: the cannon shows it
     b.push(a); if (b.length > 24) b.shift();
     // their winch line, if it is on this rig: how long it is now. Once it has been in their reports and is gone, it is off
     if (this.tie) { const T = this.tie; if (a[25] > 0) { T.told = true; T.len = Math.min(WINCH_REACH + 2, a[25]); T.double = a[26] === 2; } else if (T.told) this.untie(false); }
@@ -119,7 +123,8 @@ export class RemoteRig {
       wh.nx = m[3]; wh.ny = m[4]; wh.nz = m[5];
       if (on) { wh.surf = this.w.surface(wh.px, wh.pz); wh.water = this.w.waters.length || this.w.sea != null ? this.w.waterDepth(wh.px, wh.pz, wh.py) : 0; if (wh.water > 0.02) wet = true; } else wh.water = 0;
     }
-    v.wade = wet ? 0.3 : 0;
+    v.wade = wet ? 0.3 : 0; if (v.tracks) v.tracks.follow(W);
+    if (v.gun && A.length > 32 && B.length > 32) { let d = B[27] - A[27]; if (d > Math.PI) d -= 2 * Math.PI; else if (d < -Math.PI) d += 2 * Math.PI; v.gun.yaw = A[27] + d * f; v.gun.el = L(28); }
   }
   ahead() { return this.s > this.g.s; }
   place() { /* its own driver places it */ }

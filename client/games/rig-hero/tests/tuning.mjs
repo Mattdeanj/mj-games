@@ -15,7 +15,7 @@ const EV_SWAP = SWAPS.find(x => x.lay === "ev").id;
 const J = "jeep-wrangler-jl", near = (a, b, tol) => Math.abs(a - b) <= tol;
 
 // 1. the table
-{ const noRow = RIGS.filter(r => !r.ev && !AXLE[r.id]).map(r => r.id);
+{ const noRow = RIGS.filter(r => !r.ev && !r.tracks && !AXLE[r.id]).map(r => r.id);
   check("every rig that burns fuel has its own axle row", !noRow.length, noRow.join(", ") || Object.keys(AXLE).length + " rows");
   const wrong = Object.keys(AXLE).filter(id => { const a = AXLE[id]; return !RIG[id] || a.opts.indexOf(a.stock) < 0 || a.opts.length < 3 || a.opts.length > 6 || a.opts.some((o, i) => i && o <= a.opts[i - 1]); });
   check("each row has three to six ratios in order, the factory one among them", !wrong.length, wrong.join(", "));

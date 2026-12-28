@@ -24,7 +24,7 @@ export const BASE_GAS = 0.18, BASE_MS = [2.24, 4.47];      // the pedal's first 
 export const SWAY_AUTO_MS = 20.1, TURN_ASSIST_MS = 5.4;
 const SWAY_FREE_MS = 8.9, SWAY_BACK_MS = 11.2;      // 20 and 25 mph
 import { SURFACES, MODES, DIRT, GRAVEL, GRASS, ROCK, SAND, MUD, SNOW, BED, ASPHALT } from "./surfaces.js";
-import { engineOf, fitOf, treadOf, stockTread, TREAD_BY_ID } from "./rigs.js";
+import { engineOf, fitOf, treadOf, stockTread, TREAD_BY_ID, fitsRig } from "./rigs.js";
 import { Gearbox } from "./gearbox.js";
 const REV_MS = 16, REV_G = 0.45, REV_FREE = 2.5, REV_LEAST = 0.02;      // backwards: the one reverse gear runs out of revs at 36 mph in high range (m/s; low range is that slow already); see step() for the steering
 const OVER_REV_G = 0.5;      // how hard an over-revved engine holds the rig back, in g
@@ -32,6 +32,7 @@ import { curveOf } from "./powertrain.js";
 import { PRESSURES } from "./rigs.js";
 import { kitOf, rearDrive, ownDrive } from "./stock.js";
 import { gearingOf, setupOf } from "./tuning.js";
+import { Tracks } from "./tracks.js";
 import { roadOf, DRAFT_DRAG, DRAFT_AERO } from "./road.js";
 
 const G = 9.81;
@@ -42,6 +43,7 @@ const TMPN = [0, 1, 0];
 export class Vehicle {
   constructor(rig, gear, world, opts = {}) {
     this.rig = rig; this.world = world;
+    if (rig.tracks) gear = new Set([...(gear || [])].filter(id => fitsRig(rig, id)));
     const has = id => gear.has ? gear.has(id) : gear.includes(id);
     this.gear = { has };
     // The engine decides how the throttle answers: an electric motor gives its torque at once, a petrol engine a beat
@@ -144,6 +146,7 @@ export class Vehicle {
     // same ride height (more droop, less bump travel), a firmer set less.
     this.arbK = sus.arb / sus.k;      // the bars are set against the rig's own spring rate, not the setup's
     this.cs = travel * Math.max(0.3, Math.min(0.64, 0.46 / sus.k));
+    if (rig.tracks) this.cs = rig.tracks.sag;      // (torsion bars are stiff: far more travel up than down)
     const L = wb + rig.fo + rig.ro, w = rig.w, h = rig.roof - clr;
     this.L = L; this.inv = 1 / mass;
     this.Ix = mass / 12 * (h * h + L * L) * 0.9;   // pitch
@@ -228,6 +231,7 @@ export class Vehicle {
     this.pitch = 0; this.roll = 0; this.upY = 1; this.engineWater = 0; this.stalled = 0; this.zip = 0;
     this.load = 0; this.spinMax = 0; this.time = 0; this.bodyAt = -1; this.airborne = 0; this.landT = 0; this.wade = 0;
     this._basis();
+    if (rig.tracks) this.tracks = new Tracks(this, rubbed);      // a tank: its own driving model, js/tracks.js
   }
 
   get air() { return PRESSURES[this.pressure].air; }
@@ -253,6 +257,7 @@ export class Vehicle {
     this.p = [x, y + this.cgH + 0.06, z];
     this.v = [0, 0, 0]; this.w = [0, 0, 0];
     for (const wh of this.wheels) { wh.c = wh.cPrev = wh.cf = wh.ce = wh.cePrev = this.cs; wh.zd = wh.zs = 0; wh.lift = 0; wh.bPrev = undefined; wh.spin = 0; wh.sink = 0; wh.sinkG = 0; wh.dLat = 0; wh.dLong = 0; wh.wet = 0; wh.clog = 0; }
+    if (this.tracks) this.tracks.reset();
     this._basis();
   }
 
@@ -365,6 +370,7 @@ export class Vehicle {
   }
 
   _sub(h, input) {
+    if (this.tracks) return this.tracks.sub(h, input);
     const spent = Math.min(1, this.landT / 0.3);      // just landed from a jump (LAND_*)
     const m = this.m, p = this.p, v = this.v, w = this.w, W = this.wheels, world = this.world, r = this.r;
     const rx = m[0], ry = m[1], rz = m[2], ux = m[3], uy = m[4], uz = m[5], bx = m[6], by = m[7], bz = m[8];

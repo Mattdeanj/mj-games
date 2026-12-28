@@ -72,7 +72,7 @@ export class Convoy {
     this.downT = 0; this._calm(); this._fresh();
   }
   // Already going, the way it points: set down on a road behind a rig that is not waiting for it, it would only be left behind again.
-  _rolling(sp) { const v = this.veh, m = v.m; v.v[0] = -m[6] * sp; v.v[1] = -m[7] * sp; v.v[2] = -m[8] * sp; for (const wh of v.wheels) wh.w = sp / v.r; }
+  _rolling(sp) { const v = this.veh, m = v.m; v.v[0] = -m[6] * sp; v.v[1] = -m[7] * sp; v.v[2] = -m[8] * sp; for (const wh of v.wheels) wh.w = sp / v.r; if (v.tracks) v.tracks.reset(sp); }
   // In front of the player's rig, the way it points.
   ahead() { const me = this.g.veh, v = this.veh, hd = me.heading(); return (v.p[0] - me.p[0]) * Math.sin(hd) - (v.p[2] - me.p[2]) * Math.cos(hd) > 0; }
   // The strap runs from the back of whichever rig is in front to the front of the one behind.

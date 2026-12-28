@@ -109,6 +109,7 @@ export class PadUI {
   // The rig's own party piece: the nitrous bottle if it has one, else the first key of its gadget panel.
   _special() {
     const g = this.app.game;
+    if (g.cannon && g.cannon.mine) return g.cannon.press();      // the tank: its gun
     if (g.gear.has("nitrous")) return g.useGear("nitrous");
     const k = g.gadgets && g.gadgets.keys && Object.values(g.gadgets.keys)[0];
     if (k) return k.click();
@@ -127,7 +128,7 @@ export class PadUI {
     if (g.drag && !(g.check && g.check.open)) for (const b of hud.root.querySelectorAll(".dragbar .key")) if (!b.disabled) b === g.drag.go ? out.unshift({ label: b.textContent, name: b.title, run: () => b.click(), on: false }) : add(b.textContent, b.title, () => b.click(), b.getAttribute("aria-pressed") === "true");
     // only what this rig can switch (Stock capability, js/stock.js): no lever, no range keys; no selector, no Terrain
     if (v.kit.ranges.length > 1) for (const tc of v.kit.ranges) add(tc, tc === "2H" ? "Two-wheel drive" : tc === "4H" ? "Four high" : "Four low", () => g.setTC(tc), v.tc === tc);
-    add("Tires", "Tire pressure: next setting", () => g.cyclePressure());
+    if (!v.tracks) add("Tires", "Tire pressure: next setting", () => g.cyclePressure());
     if (v.kit.crawl) add(g.crawlName(), v.crawl ? "Switch it off" : v.crawlOK() ? "Holds a walking pace, no pedals" : "Needs 4 Low", () => g.toggleCrawl(), v.crawl);
     if (v.crawl) { add("Pace \u2212", "Trail control slower", () => g.setCrawlSpeed(v.crawlSpeed - 1)); add("Pace +", "Trail control faster", () => g.setCrawlSpeed(v.crawlSpeed + 1)); }
     // the gear keys on screen now, and the gadget panel's
@@ -240,7 +241,7 @@ export class PadUI {
     for (const k of hud.querySelectorAll(".key kbd:not(.pad-tag)")) { if (k.dataset.k == null) k.dataset.k = k.textContent; const a = KEYS[k.dataset.k]; if (a) k.textContent = p.label(a); else k.hidden = true; }
     const by = s => hud.querySelector(s);
     tag(by('.d-hero[aria-label="Front locker"]'), "front"); tag(by('.d-hero[aria-label="Rear locker"]'), "rear"); tag(by('.d-hero[aria-label="Sway bar disconnect"]'), "sway");
-    tag(by('.d-hero[aria-label="Trail turn assist"]'), "turn"); tag(by('.d-mode[aria-checked="true"]'), "terrain"); tag(by(".nosb"), "special");
+    tag(by('.d-hero[aria-label="Trail turn assist"]'), "turn"); tag(by('.d-mode[aria-checked="true"]'), "terrain"); tag(by(".fireb") || by(".nosb"), "special");
     const sh = by(".shifter"); if (sh && g.hud.shifter.on) tag(sh, "up", p.label("down") + " " + p.label("up"));
     else { if (g.veh.kit.ranges.indexOf("4L") >= 0) tag(by(".d-tc"), "down"); tag(by(".d-psi"), "up"); }
     tag(by(".acts-fold"), "rig");
