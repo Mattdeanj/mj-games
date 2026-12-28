@@ -52,7 +52,7 @@ async function friends() {
   await B.evaluate(() => { const C = __rh.game.check; if (C && C.open) C.press(); else __rh.game.drag.go.click(); }); await rest(1000); a = await see(A); c = await see(B);
   check([a, c].every(s => online(s) && (s.state === "tree" || s.state === "run")) && apart(a, c), "both set: the lights run for both, each in a lane of its own", [a, c]);
   // one drives, the other never leaves the line; then the first lines up again
-  await rest(3500); await A.evaluate(() => go(30, { drive: 1 }, () => __rh.game.drag.me.et != null)); await B.evaluate(() => go(12, {})); await start(A, B); a = await see(A); c = await see(B);
+  await Promise.all([A, B].map(p => p.waitForFunction(() => __rh.game.drag.t >= 0, null, { timeout: 60000 }))); await A.evaluate(() => go(30, { drive: 1 }, () => __rh.game.drag.me.et != null)); await B.evaluate(() => go(20, {}, () => __rh.game.drag.t > 10.5)); await start(A, B); a = await see(A); c = await see(B);
   check([a, c].every(s => online(s) && (s.state === "tree" || s.state === "run") && s.t < 3) && apart(a, c), "a friend who never left the line is in the next run, not still in the last", [a, c]);
 }
 try { await Promise.all([part !== "friends" && solo(), part !== "solo" && friends()]); } catch (e) { check(false, e.message.slice(0, 300)); }

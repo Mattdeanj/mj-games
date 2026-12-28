@@ -62,7 +62,7 @@ try {
 
   // ---- Regroup
   if (!only) {
-  await A.evaluate(() => { const g = window.__rh.game; g._spawn(g.world.obstacles[0].s1 + 60, true); g.obNext = 1; }); await B.waitForTimeout(1500);
+  await A.evaluate(() => { const g = window.__rh.game; g._spawn(g.world.obstacles[0].s1 + 60, true); g.obNext = 1; }); for (const p of [A, B]) await wait(p, () => { const R = window.__rh.game.regroup.key; return R && !R.hidden && R.firstChild.textContent === "Regroup"; });
   bb = await see(B); check(bb.key === "Regroup" && (await see(A)).key === "Regroup", "with a friend left behind both have a Regroup key"); await shot(B, "1-regroup");
   await A.evaluate(() => window.__rh.game.regroup.key.click()); await B.waitForTimeout(1500); a = await see(A); bb = await see(B);
   check(dist(a, bb) > 5 && dist(a, bb) < 45, "the host in front presses it: the friend is set down behind", dist(a, bb).toFixed(1) + " m apart"); check(bb.state[0] === "skip" && bb.next === 1 && bb.skipped, "what was jumped over is not conquered, and the run is not a time", bb.state); check(/Ann/.test(bb.hint), "and told who called it", bb.hint);
