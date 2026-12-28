@@ -199,7 +199,7 @@ export class Gadgets {
       case "stealth": {
         const on = !this.on[id]; this.set(id, on);
         for (const [m, e] of this.lamps) m.emissiveIntensity = on ? 0 : e;
-        const s = g.sound; if (s.master && s.on) s.master.gain.value = on ? 0.14 : 0.5;
+        const s = g.sound; if (s.master && s.on) s.master.gain.value = (on ? 0.28 : 1) * s.vol;
         say(on ? "Stealth: lights out, engine hushed." : "Stealth off."); break;
       }
     }

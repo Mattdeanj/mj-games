@@ -314,3 +314,79 @@ Fixed:
   touch being cancelled. It waits 80 ms now. The game was right.
 
 Left, for the owner: a real controller, a real child and tilt steering on a real iPhone have not been tried.
+
+## 2026-12-27 evening: two-player split screen (PR 86, `95f691e7`) and kid controls on a controller (PR 85, `4080acb0`)
+
+Asked for by the owner with the split screen itself ("Do it with Opus in careful steps, and then you can use Fable to
+review the work"). PR 86 contains PR 85; both were read against `main` (`39427ba8`) and checked together.
+
+Checks, all passing: `split` (side by side on t17, and `LAYOUT=stack VIEW=1536x730`), `split-places` (eight kinds of
+place), `kid-pad`, `kid-ui`, `kid`, `gamepad`, `touch`, `online`, `race-online`, `race-ui`, `garage-reset`,
+`garage-gear`, a third of `hud-overlap` on the five half-screen sizes (1,760 layouts, none failing), the client syntax
+check and `tests/e2e/offline-update.mjs`. Also tried by hand in a browser, which `split.mjs` does not do: a new rig in the
+middle of a drive (the other half swaps the model, and a touch still moves both rigs), one half restarting the trail,
+Kid controls turned on from one half's own pause menu, and sound with and without a click on the page.
+
+One driver: every change outside `js/split.js` was read for what it does when there is no seat. The sound levels are the
+same numbers (0.5, and 0.14 in stealth), files load by the same fetch, the room link's delay and send rate are untouched,
+and the only thing a one-driver player sees is the Split screen tile (screens of 600 px and up, not the phone copy).
+
+Fixed (PR against the split screen branch):
+- **Sound in only one half.** A browser lets a page make sound after a click or a key on it. A click on the two halves
+  lands in one of them, and the other's sound stayed off until the next drive. Seen with a real mouse click in the test
+  browser (half 1 running, half 2 suspended). The page now lets both go once any part of it has had a click
+  (`Split._hear`). Played with controllers alone on a page never clicked there is still no sound, as in the one-driver
+  game: whether Chrome counts a controller's button could not be tried here.
+- **Units and sound in a half's pause menu** changed that half alone and were gone at the next split screen, though the
+  notes say they follow the main Settings. They now change the main Settings and the other half (`Seat.keep`).
+
+Left:
+- A trail that fails to load in one half only leaves the other on "Waiting for Player 2" until the first presses Ready
+  again. The halves share each download, so a failure is nearly always both halves', which recovers by itself.
+- Player 1's rig and gear are copied from the owner's Garage the first time only; later Garage changes in the one-driver
+  game do not reach the split screen's player 1. The build thread's choice, for the owner to judge.
+- Not tried by anyone: real controllers, a real graphics chip, Safari. Two controllers of one make give the browser the
+  same name: if both drop out and come back in the other order the halves trade hands (Swap sides is on the join screen
+  only).
+
+## 2026-12-27 night: split screen with friends online, four drivers (PR 88, `e80d47c6`, on top of PR 86)
+
+Checks, all passing: `split-online` (t17), `split`, `online`, `race-online`. The room server is unchanged, and its rules
+were read against the new client code: a seat is one connection, so a second request to sit from the same connection
+cannot make a second seat; the names the two halves are known by pass the server's name rule untouched, which is what
+lets a half tell its own computer's seats from a friend's.
+
+Friends who each drive alone (`Net`, no split screen): the reconnect now waits to be seated before it calls itself up,
+and asks a full room again for 70 s. A joiner is still set down behind a driver more than 30 m from the start, now
+measured from the start line. In the arena a second driver starts 9 m to the side of the first, not on the same mark.
+With three or more, Jump goes to the nearest driver who is not beside you. Two friends see nothing else new.
+
+Fixed (PR against the four-driver branch):
+- **A friend joining alone moved the host.** A split screen pair hosting at the trailhead was left waiting to line up
+  with friends who were not there yet. When a friend who drives alone joined, on player 1's spot, it was player 1's rig
+  that was set down 22 m up the trail. Seen in a browser with the real room code. With no friend in the room a half now
+  stops waiting (`Game._joinIn`), and the one who arrives moves. New check: `tests/split-solo.mjs`.
+
+Left: the friend still lands on player 1 for a moment before moving clear, as a joiner always has online. Not tried
+over a real network, with real controllers or on a real graphics chip. Start places for four were the author's check
+(k3, k4, k7, k20, t34), not repeated here.
+
+## 2026-12-27 night: voice chat with friends (PR 90, `5f2e21f8`, on top of PRs 88 and 86)
+
+Read for when the microphone is open, who can hear it and what the server lets through. Tried in a browser: on and off in
+quick turns while the browser still asks, the device taking the microphone away twice at once, off or muted during that,
+a refused microphone, a room that is lost. Checks with the fixes in: `voice` (both halves), `online`, `split-online`,
+`split`, `race-online`, `kid-ui`, `hud-overlap`, `touch`, all server tests, types.
+
+Fixed:
+- **The microphone stayed open after a room was lost for good** (`js/net.js`). When the seat could not be taken again (one
+  unanswered request is enough), the game let go of the room but not of the voice: friends linked directly still heard the
+  driver, and neither the Voice key nor Off in the pause menu did anything. It closes now, and `tests/voice.mjs` checks it.
+- **Room codes could be guessed by trying them all** (`server/rigRooms.ts`). There are 331,776 and nothing limited the
+  tries (84,000 a second on this machine). It mattered less before people talked there. Now 20 wrong ones from an address, then one in 5 s.
+- **Nobody was told who could hear them** (`js/voice.js`). A line now names whoever joins the talk, listeners included.
+- The day's 90 MB of carried sound counted the sound but not what goes around each packet, about a third more (`TALK_OVER`).
+- On an upright phone the room line cut "mic on" off; it stands before the number of drivers now (`js/hud.js`).
+
+Left: the day's count starts again when the server has slept. Voice left on opens the microphone again in the next room
+(shown on the key and the room line). Not tried by anyone: real phones, a real microphone, real networks, echo from speakers.

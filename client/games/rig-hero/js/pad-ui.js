@@ -14,7 +14,7 @@ export class PadUI {
     this.app = app; const pads = this.pads = new Pads(app.settings); app.input.pads = pads;
     this.wheel = null; this.rep = { dir: "", t: 0 }; this.on = false; this._tagKey = ""; this.learn = null; this.sheetOpen = false;
     this.toast = el("div", "pad-toast"); this.toast.setAttribute("role", "status"); document.body.append(this.toast);
-    pads.onchange = what => { if (what === "on") this.say(TYPE_NAME[pads.type] + " connected. Pause for the layout."); else if (!pads.connected) { this.say("Controller disconnected."); this._mode(false); const g = app.game; if (g && this._driving() && !g.done) g.togglePause(); } };
+    pads.onchange = what => { if (what === "on") this.say(TYPE_NAME[pads.type] + " connected. " + (pads.kid ? "Hold " + labelsFor(pads.type)[9] + " for the menu." : "Pause for the layout.")); else if (!pads.connected) { if (!app.seat) { this.say("Controller disconnected."); this._mode(false); } const g = app.game; if (g && this._driving() && !g.done) g.togglePause(); } };
     // a touch or a key hands the screen back to the touch controls
     addEventListener("pointerdown", e => { if (e.pointerType === "touch" && e.isTrusted) this._mode(false); }, { capture: true, passive: true });
     addEventListener("keydown", e => { if (e.isTrusted) this._mode(false); }, { capture: true, passive: true });
@@ -30,6 +30,7 @@ export class PadUI {
 
   // Once a frame (and from the tests): read the controller and send each button press where it belongs.
   frame(now = performance.now()) {
+    if (this.asleep) return;      // split screen: the two halves have the controllers
     const p = this.pads, dt = Math.max(0, Math.min(0.1, (now - (this._now || now)) / 1000)); this._now = now;
     const had = p.used; p.poll(now); const edges = p.take();
     if (p.connected && (p.used !== had || edges.length)) this._mode(true);
@@ -42,12 +43,17 @@ export class PadUI {
     if (!driving || this.app.game.done) p.quiet();
     if (this.on) this._tags();
     if (this.sheetOpen) this._meters();
+    if (this.app.seat) this._ring();
   }
+  // Back from split screen: a button still held down from in there is not a press out here.
+  wake() { const p = this.pads; this.asleep = p.asleep = false; p.poll(); p.edges = []; p._down = Array(20).fill(true); }
+  // In half a split screen the browser lights the focus of one half only, so the marker is put on by hand.
+  _ring() { const f = document.activeElement, on = f && f !== document.body ? f : null; if (on === this._rung && (!on || on.classList.contains("pad-at"))) return; if (this._rung) this._rung.classList.remove("pad-at"); this._rung = on; if (on) on.classList.add("pad-at"); }
 
   // ---------------------------------------------------------------- driving
   _drive(action) {
     const g = this.app.game, hud = g.hud; if (!action || g.done) return;
-    if (g.kid) return action === "pause" ? g.togglePause() : action === "handbrake" || action === "gas" || action === "brake" ? undefined : g.kid.toot();      // Kid controls: every other button is the horn
+    if (g.kid) return;      // Kid controls read the controller themselves (kid-ui.js), and no button does anything else
     switch (action) {
       case "pause": return g.togglePause();
       case "handbrake": if (g.aim) this._aimAhead(); return;
@@ -216,6 +222,7 @@ export class PadUI {
   // The layout as lines for the pause sheet.
   helpRows() {
     const p = this.pads, out = [], L = a => p.label(a);
+    if (p.kid) { const N = labelsFor(p.type), k = this.app.game && this.app.game.kid; out.push(["Either stick, or \u2190 \u2192", "Steer"], [N[0] + "  " + N[6] + "  " + N[7], "Go"]); if (k && k.flies) out.push([N[3], "Hold to fly, let go to float down"]); out.push([N[1] + "  " + N[2] + "  " + N[4] + "  " + N[5], "Horn"], ["Hold " + N[9], "This menu"]); return out; }
     out.push(["Left stick", "Steer"], [L("gas"), "Gas: a light pull holds a walking pace, more adds power"], [L("brake"), "Brake; hold it at a stop to reverse"]);
     if (p.stickPedals) out.push(["Right stick \u2191 \u2193", "Gas and brake, as far as you push it"]);
     out.push([p.stickPedals ? "Right stick \u2190 \u2192" : "Right stick", "Look around"], [L("handbrake"), "Handbrake"], [L("down"), "4 Low on and off"], [L("up"), "Tire pressure"], [L("down") + "  " + L("up"), "In manual: gear down and up (4 Low and tires move to the rig wheel)"],

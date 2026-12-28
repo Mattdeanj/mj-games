@@ -92,6 +92,11 @@ node client/games/rig-hero/tests/kid.mjs             # Kid controls: four "child
 node client/games/rig-hero/tests/kid-fly.mjs         # Kid controls in the air ("Kid flying check passed.")
 node client/games/rig-hero/tests/kid-pad.mjs         # Kid controls with a controller ("Kid controller check passed.")
 node client/games/rig-hero/tests/kid-ui.mjs          # Kid controls in the browser: switch, screen, touches, flip, stuck, places, race ("Kid screen check passed.")
+node client/games/rig-hero/tests/split.mjs           # split screen, end to end, with two made-up controllers ("Split screen check passed."; LAYOUT=stack VIEW=1536x730 for one above the other)
+node client/games/rig-hero/tests/split-places.mjs    # split screen on each kind of place: both rigs start clear of each other and drive ("Split screen places passed.")
+node client/games/rig-hero/tests/split-online.mjs    # two computers, a split screen each, in one room: four drivers ("Split screen online check passed."; START=1 with a place's id for a quick look there)
+node client/games/rig-hero/tests/voice.mjs           # voice chat: three friends, one of them only reachable through the server, then a split screen ("Voice chat check passed."; PART=friends and PART=split side by side)
+node client/games/rig-hero/tests/split-perf.mjs t34 1440x760   # what split screen costs a frame against one driver (Q=low, medium or high)
 node client/games/rig-hero/tests/garage-reset.mjs    # the Garage's Reset to factory key, and a rig change redraws everything at once ("Garage reset check passed.")
 ```
 `?hook=1` exposes `window.__rh` (the app, and `game` while driving).
@@ -123,7 +128,7 @@ node client/games/rig-hero/tests/garage-reset.mjs    # the Garage's Reset to fac
 
 A switch in Settings, off by default. Off, `g.kid` is null and nothing of it runs: the physics knows nothing about it.
 - **Pace.** `KidHelp` drives at 10 mph (`BASE`) with nobody on the gas; Go adds up to 25 mph (`GO`). It goes slower where
-  the ground asks for it. A brake (keyboard or controller) stops the rig and never backs it up.
+  the ground asks for it. A brake (keyboard) stops the rig and never backs it up.
 - **Steering.** The ground, pace and rig setup (low range, lockers, sway bar, tyre pressure) are read by the race rivals'
   `RaceDriver`. The child has the wheel inside the room there is either side of the line (`_room`: drops, banks, trees,
   walls, and ground that leans outward more than `LEAN` end it, 3 m at most). Near the edge the help takes over; hands off, it
@@ -137,7 +142,13 @@ A switch in Settings, off by default. Off, `g.kid` is null and nothing of it run
   held, it takes off and climbs; let go, it rests a moment and floats down (`KidHelp.fly`). Go holds the height and flies on, up to
   35 mph. The higher it is the further it may wander (28 m at most); it climbs over ground, trees and walls in front, comes
   home as it sinks and is set down over the trail. The put-back and the push do not run in the air; held still there for
-  14 s it is put back. On a controller the stick up is Fly, on keys Page Up.
+  14 s it is put back. On keys, Page Up is Fly.
+- **Controller** (owner, 2026-12-27: "you need to create kid controls for a controller"). A layout of its own (`kidPad` in
+  `js/gamepad.js`, whatever the grown-up's layout is): either stick or the D-pad steers, either trigger or the lower button is Go, the
+  top button flies, the other face buttons and the bumpers are the horn. No brake, no camera, nothing that changes the rig. The
+  menu is Options, Menu or + held for 1.2 s (`KID_HOLD`). The screen's controls wear the pad's own signs and light up as they are
+  pressed. It is a flag on that player's `Pads` (`pads.kid`, set by `Kid`), so in split screen one player can have it and the
+  other not.
 - **Button sizes.** On a phone on its side Go is 72 px (owner: "way too massive ... when you turn the phone sideways").
 
 ## Standing on what is drawn (owner, 2026-12-26: "cars are falling through the ground slightly on some of the maps")
@@ -232,6 +243,61 @@ table, the low point of each bumper sits on the approach or departure line off t
 breakover lines, and the axles sit at the ground clearance (`physics.js`, "Heights above level ground"). `tests/mechanics.mjs`
 checks that a 36 degree face stops a GX 550's bumper and not a Wrangler's, and that a 34 cm ridge touches a Land
 Cruiser 80's belly and not a Hummer EV's. Changing a number in `SPEC` is the owner's call.
+
+## Split screen (`js/split.js`; owner, 2026-12-27: "a split screen with true 2 drivers with a controller each")
+
+Two drivers on one laptop, a controller each. The front page has a Split screen tile, and says "Two controllers
+connected" when it sees two. The browser only shows a page a controller once a button on it has been pressed.
+- **Each half is a whole game.** The page opens itself twice in frames (`?seat=1`, `?seat=2`), so each driver has their
+  own rig, Garage, camera, dashboard, rig wheel, pause, recovery and prompts, and the ground loads round each of them
+  however far apart they are. One-driver play runs the code it always did: what a half needs is behind `app.seat`.
+- **Joining.** The first button pressed takes player 1, the next controller player 2 (`SeatPads`). Swap sides trades them.
+  Either controller works the shared menus; each works its own half's Garage. A half that is ready waits for the other.
+- **Kid controls for one player.** A key on each player's card. The setting is that half's alone.
+  A child held up behind the other player's parked rig waits, then is past it by itself in 6 to 15 s (measured on t17,
+  t34 and k6): Kid controls' own rule for being stuck.
+- **The link** (`LocalNet`) has the same face as the online room's `Net`, so what friends can do online works here:
+  strap, Jump to, a race between the two. It hands over in memory every frame, with none of the online delay.
+- **Two rigs that touch** are worked out once, by the first half, on both real rigs (`peerVeh`), so the push is shared by
+  weight. Online, each side moves only its own rig.
+- **Start.** Player 2 is set down a rig's length clear of player 1 (11 m ahead, or behind where the start is a line;
+  beside on the drag strip and in the arena).
+- **A controller that drops out** pauses that half only, and says how to come back: a button on the same controller or on
+  another one. The other driver keeps driving. Two controllers of one make look the same to a browser, so if both drop out
+  they can come back the wrong way round: Swap controllers, in either pause menu, trades them. A pause is also one half's alone.
+- **Saves.** `rig-hero-split-1` and `-2` in `localStorage` keep each half's rig, gear and controller settings. The owner's
+  own save is untouched: split drives add no times, logbook entries or conquered obstacles to it.
+- **Screen**: side by side, or one above the other. **Graphics** is set apart (Medium to begin with), since the trail is
+  drawn twice. Time of day, weather, units and sound follow the main Settings; units or sound changed in one half's pause
+  menu change in the main Settings and in the other half too (`Seat.keep`). Each half uses the tablet layout.
+- **Sound** needs one click or key on the page, as in the one-driver game (a browser's rule; a controller's button is not
+  known to count). A click lands in one half only, so the page lets both halves' sound go once any part of it has had one
+  (`Split._hear`). Played with controllers alone on a page never clicked, there is no sound until someone clicks.
+- **Cost** (`split-perf.mjs t34 1440x760`, Medium): the pixels are the same as one driver's, draw calls 658 against 261
+  with both rigs in both views (498 with the other rig out of sight), triangles 2.5 million against 1.1, script 0.7 ms
+  against 0.4, memory 187 MB against 88. The two halves share one
+  download of each trail file. Measured in a headless browser: **not tried on a real graphics chip, or with real
+  controllers**.
+- **Not covered**: phones (under 600 px), and the claude.ai phone copy, which hide it; recovery jobs; computer rivals and
+  the convoy rig (each player's convoy is the other player); a driver on the keyboard.
+
+### Friends online: two computers, four drivers (owner, 2026-12-27: "you have 2 computers, both on split screen, a total of 4 players")
+
+On the split screen's own menu: Just us, Host a room, or Join a room (the code can be put in from a controller).
+- **Each driver has their own seat in the room** (`RoomNet` in `js/split.js`, one `Net` a half), so the room server is
+  unchanged: its limit of four drivers is two split screens, or one split screen and up to two friends who drive alone. A
+  room with one seat left says so to a split screen.
+- **The two on one computer still use the direct link.** What the room repeats about them is dropped (`names`). A rig
+  report goes to the room 15 times a second, and to the other half every frame. `RemoteRig.near` tells the two kinds apart.
+- **Names** are the name typed there and P1 or P2 ("Ann P1").
+- **Start.** `slot` (the order the seats were taken) gives each rig its own place: 11 m apart on a trail, lanes on the drag
+  strip, 9 m aside in the arena. A pair that joins a run under way is set down behind whoever is in front.
+- **Jump to** goes to the nearest driver who is not right beside you, or it would always be the other half.
+- **A dropped connection** leaves the two halves driving together, and takes both seats again when it is back. A full room
+  usually holds this computer's own old seats for a while, so `Net` asks again every 5 s for 70 s. This helps a driver alone too.
+- **Cost**: with all four rigs in view on both halves, 1469 draw calls a frame at Medium on t34 (two rigs: 658).
+- **Not covered**: the Playground (the room server only takes ids of trails and places), more than four drivers, and a real
+  network: tried with two browsers and the real room code on one machine.
 
 ## Controllers
 
@@ -719,6 +785,23 @@ simulated twice, so nothing can disagree about who climbed what.
 - Joining a run in progress sets the joiner down 10 m behind the nearest driver (a skip: no time for that run).
   A dropped connection re-takes the seat by itself. A link with `?room=CODE` joins straight away.
 - Check: `node tests/online.mjs` (two browsers, the real room code): "Online convoy check passed."
+- **Voice chat** (owner, 2026-12-27: "use the microphone from any device ... so that you can talk to each other while
+  playing. It should be selectable on and off"): `js/voice.js`. Off until the driver turns it on, in Drive with friends, in
+  the split screen's menu, in the pause menu, or with the Voice key (J), which then mutes and unmutes. The choice is remembered
+  (`settings.voice`), but the microphone opens only in a room, and closes when voice is off or the room is left.
+  - Sound goes device to device (WebRTC, one link a pair). The server introduces them (`rig:voice`, `rig:signal`). Whoever
+    turns voice on later calls the others. So friends in a talk can see each other's internet address, as in any such call.
+  - Where two devices cannot reach each other within 4 s, or the link breaks, the room server carries that pair's sound
+    (`rig:talk`: 40 ms packets of 324 bytes, four bits a sample at 16 kHz, `js/voice-worklet.js`, only while someone talks).
+    No paid relay is needed. It costs about 38 MB for an hour of one voice to one listener, and the server stops at 90 MB a
+    day (counted in memory, so a server that has slept starts again), because Render's free plan has 5 GB a month and stops
+    the rooms when that is gone.
+  - A room is only as private as its code, so 20 wrong codes from one internet address and it has to wait (`GUESSES` in
+    `rigRooms.ts`). Whoever has voice on is told when someone joins the talk. A room lost for good closes the microphone.
+  - Whoever talks has an amber name plate, and the game's own sound drops to 40% meanwhile. No microphone, or refused: listening only.
+  - A split screen has one microphone and one voice, on player 1's seat (`App.main`); both halves show and work it.
+  - An iPhone turns all other sound down while a page has the microphone (WebKit bug 236219, open): nothing here can undo it.
+  - Check: `node tests/voice.mjs`. Not tried: real devices, real networks, a real microphone (Chrome's made-up one beeps).
 - Where the rooms run (owner, 2026-12-27: "it won't find hosted rooms"; he chose a free room server on Render). The
   rooms function on the Vercel site (`api/rig.ts`) cannot hold rooms: Vercel runs several copies of a function, a
   connection stays on one, and a reconnect (every five minutes there) can reach another, so a friend was told "No room

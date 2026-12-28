@@ -1,4 +1,5 @@
-// node tests/hud-overlap.mjs [filter]
+// node tests/hud-overlap.mjs [filter]      (part of a scene's name, or views by name: half,half-small)
+// PART=1/3 measures every third scene: run the three parts side by side to finish sooner.
 // The driving screen's controls must never sit on top of each other. This opens a drive for each kind of rig (many
 // gear keys, a wide H gate, a race lever, the gadget rigs, the drag strip, the Playground), then walks every
 // combination of what the driver can show or hide (rig controls, gear keys, manual shifter, gadget panel, winch keys,
@@ -33,7 +34,14 @@ const SCENES = [
   ["city", "?trail=k20&rig=jeep-wrangler-jl&gear=nitrous,winch"],
   ["town", "?trail=k30&rig=jeep-wrangler-jl&gear=nitrous,thrusters,winch"],
   ["jobs", "?trail=t34&mode=jobs&rig=jeep-wrangler-jl&gear=winch,tow-strap,nitrous"],
+  ["online", "?trail=t34&rig=jeep-wrangler-jl&gear=winch,traction-boards,nitrous,thrusters", true],      // in a room with a friend beside you: Jump, Strap and Voice, and the room line (with all six cards, 3 of 1,152 layouts on the two smallest phones still touch, as they did before the Voice key)
 ];
+// a room without a server, for the scenes marked true
+const online = async page => {
+  await page.evaluate(() => { const a = window.__rh, g = a.game, no = () => {}; a.drive("t34", null, null, { code: "WKHW", trail: "t34", up: true, you: "d1", drivers: [], info: { rig: g.rig.id, gear: [...g.gear] }, event: no, state: no, close: no, voice: async () => ({ ok: true, others: [] }) }); });
+  await page.waitForFunction(() => { const g = window.__rh.game; return g && g.running && g.net; }, null, { timeout: 120000 });
+  await page.evaluate(() => { const a = window.__rh, g = a.game; g.running = false; g.convoy = { seen: true, name: "Montgomery Bee P1", strap: false }; g.remotes.set("d2", {}); a.voice.net = g.net; a.voice.on = a.voice.deaf = true; });
+};
 // [name, width, height, touch, safe areas: top right bottom left]
 const VIEWS = [
   ["phone", 393, 852, true, [0, 0, 0, 0]],
@@ -47,10 +55,16 @@ const VIEWS = [
   ["ipad-side", 1180, 820, true, [24, 0, 20, 0]],
   ["ipad-mini", 744, 1133, true, [24, 0, 20, 0]],
   ["ipad-mini-side", 1133, 744, true, [24, 0, 20, 0]],
+  // half of a split screen (js/split.js): it has the phone and tablet layout on a laptop, side by side or one above the other
+  ["half", 767, 730, true, [0, 0, 0, 0]],
+  ["half-small", 639, 620, true, [0, 0, 0, 0]],
+  ["half-stack", 1536, 363, true, [0, 0, 0, 0]],
+  ["half-tall", 681, 700, true, [0, 0, 0, 0]],
+  ["half-stack-small", 1366, 326, true, [0, 0, 0, 0]],
   ["desktop", 1280, 720, false, [0, 0, 0, 0]],
   ["desktop-small", 1024, 640, false, [0, 0, 0, 0]],
 ];
-const filter = process.argv[2] || "", SHOTS = process.env.SHOTS || "", NOFONT = process.env.FONTS === "off";
+const filter = process.argv[2] || "", views = VIEWS.map(v => v[0]).filter(v => filter.split(",").includes(v)), [part, parts] = (process.env.PART || "1/1").split("/").map(Number), SHOTS = process.env.SHOTS || "", NOFONT = process.env.FONTS === "off";
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 const s = await serve();
 const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
@@ -106,17 +120,18 @@ const measure = (st) => {
 
 for (const touch of [true, false]) {
   const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 1, isMobile: touch, hasTouch: touch });
-  for (const [scene, q] of SCENES) {
-    if (filter && !scene.includes(filter) && !VIEWS.some(v => v[0] === filter)) continue;
+  for (const [scene, q, room] of SCENES.filter((x, i) => i % parts === part - 1)) {
+    if (filter && !scene.includes(filter) && !VIEWS.some(v => views.includes(v[0]) && v[3] === touch)) continue;
     const page = await ctx.newPage(); const errs = [];
     if (NOFONT) await page.route(/fonts\.(googleapis|gstatic)\.com|vendor\/fonts\//, r => r.abort());      // the web fonts did not arrive: wider fallback letters
     page.on("pageerror", e => errs.push(e.message));
     await page.goto(s.url + q + "&hook=1");
     await page.waitForFunction(() => window.__rh && window.__rh.game && window.__rh.game.running, null, { timeout: 120000 });
+    if (room) await online(page);
     await page.evaluate(() => { window.__rh.game.running = false; });
     const has = await page.evaluate(() => { const g = window.__rh.game; return { panel: !!(g.gadgets && g.gadgets.panel), manual: !!g.hud.shifter.el }; });
     for (const [view, W, H, t, safe] of VIEWS) {
-      if (t !== touch || (filter && !scene.includes(filter) && view !== filter)) continue;
+      if (t !== touch || (filter && !scene.includes(filter) && !views.includes(view))) continue;
       await page.setViewportSize({ width: W, height: H });
       await page.evaluate(sa => { const r = document.documentElement.style; ["t", "r", "b", "l"].forEach((k, i) => r.setProperty("--safe-" + k, sa[i] + "px")); }, safe);
       for (let m = 0; m < 64; m++) {

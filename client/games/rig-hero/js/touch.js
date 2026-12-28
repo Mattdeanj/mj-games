@@ -93,7 +93,8 @@ export function guard() {
 
 // Full screen, where the browser has it (an iPad, Android, a desktop; not Safari on an iPhone, which fills the screen
 // only from the home screen).
-const D = () => document, E = () => document.documentElement;
+// (half a split screen fills the screen with both halves: the page round it goes full screen)
+const D = () => { try { if (window.parent !== window && window.parent.__rhSplit) return window.parent.document; } catch (_) {} return document; }, E = () => D().documentElement;
 export const full = {
   can: () => !!(D().fullscreenEnabled || D().webkitFullscreenEnabled),
   on: () => !!(D().fullscreenElement || D().webkitFullscreenElement),
