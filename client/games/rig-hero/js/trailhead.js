@@ -42,6 +42,33 @@ function grain() {
   return picture(c, true);
 }
 
+// Bake static fittings into a single draw per finish. Geometry is local to a
+// disposable group. Reuse unit solids while assembling it.
+function fittings(parent, shadow, material) {
+  const p = [], c = [], v = new THREE.Vector3(), e = new THREE.Euler(), tint = new THREE.Color();
+  const cube = new THREE.BoxGeometry(), tube = new THREE.CylinderGeometry(1,1,1,12);
+  function put(geo, color, x,y,z, w,h,d, rx=0,ry=0,rz=0) {
+    e.set(rx,ry,rz); tint.set(color);
+    const a = geo.attributes.position, ix = geo.index;
+    for (let i=0; i<(ix ? ix.count : a.count); i++) {
+      v.fromBufferAttribute(a, ix ? ix.getX(i) : i);
+      v.set(v.x*w,v.y*h,v.z*d).applyEuler(e);
+      p.push(x+v.x,y+v.y,z+v.z); c.push(tint.r,tint.g,tint.b);
+    }
+  }
+  return {
+    box: (...args) => put(cube,...args), round: (...args) => put(tube,...args), put,
+    finish() {
+      cube.dispose(); tube.dispose();
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position",new THREE.Float32BufferAttribute(p,3));
+      g.setAttribute("color",new THREE.Float32BufferAttribute(c,3)); g.computeVertexNormals();
+      const m = new THREE.Mesh(g,material || new THREE.MeshStandardMaterial({vertexColors:true, roughness:.78}));
+      m.castShadow = shadow; m.receiveShadow = true; parent.add(m); return m;
+    }
+  };
+}
+
 export class Trailhead {
   constructor(scene, { lite = false } = {}) {
     this.scene = scene; this.lite = lite; this.group = new THREE.Group(); scene.add(this.group); this.time = { value: 0 }; this.old = [];
@@ -95,6 +122,42 @@ export class Trailhead {
     const glow = this.glow = new THREE.PointLight("#ffbe6b", 0, 5, 1.5); glow.position.set(x, foot + h + 0.2, z - 1.3); K.add(glow); this.night(this._night);
   }
   night(on) { this._night = !!on; if (!this.lantern) return; this.lantern.material.emissiveIntensity = on ? 3 : 0; this.glow.intensity = on ? 9 : 0; }
+  dress(world, up) {
+    if (this.weights) this._clear(this.weights);
+    const G = this.weights = new THREE.Group(); this.group.add(G);
+    const size = world(0,500).distanceTo(world(1600,500))/1600;
+    // A low brass pocket compass. Sample the actual lie of this part of the
+    // hood, including the fall at the sides, rather than assuming a level top.
+    const center = world(73,620), axis = world(25,620).sub(world(121,620)).normalize();
+    const normal = world(73,572).sub(world(73,668)).cross(axis).normalize();
+    if (normal.dot(up)<0) normal.negate();
+    const B = fittings(G,!this.lite), brass = "#c89649";
+    B.round("#322d25",0,5,0,59,12,59);
+    B.round(brass,0,13,0,58,7,58);
+    B.round("#162d2b",0,17,0,51,2,51);
+    for (let i=0;i<24;i++) {
+      const a = i*Math.PI/12;
+      B.box(i ? "#e3d7ac" : "#ea4b26",42*Math.sin(a),18.6,42*Math.cos(a),i%6?2:5,1,i%6?5:12,0,a);
+    }
+    for (const s of [-1,1]) B.box(s>0?"#fc4925":"#fff2c6",5*s,20,16*s,10,3,33,0,.3);
+    B.round(brass,0,22,0,7,5,7);
+    const compass=B.finish(); compass.position.copy(center); compass.scale.setScalar(size);
+    compass.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),normal);
+    const rock = new THREE.DodecahedronGeometry(1,this.lite?0:1), r=seeded(137);
+    const a=rock.attributes.position;
+    for (let i=0;i<a.count;i++) {
+      const x=a.getX(i), y=a.getY(i), z=a.getZ(i);
+      a.setXYZ(i,x+.18*y,Math.max(-.44,y+.13*Math.sin(x*12+z*6)),z+.23*x);
+    }
+    const stone=fittings(G,!this.lite);
+    stone.put(rock,"#786252",0,10,0,64,31,42,0,.38);
+    const pebble=stone.finish(), colors=pebble.geometry.attributes.color;
+    for (let i=0;i<colors.count;i+=3) {
+      const k=.64+r()*.78;
+      for(let j=i;j<i+3;j++) colors.setXYZ(j,colors.getX(j)*k,colors.getY(j)*k,colors.getZ(j)*k);
+    }
+    rock.dispose(); pebble.scale.setScalar(size); pebble.position.copy(world(1527,65));
+  }
   table(on, nose = -2) {
     if (this.desk) { this._clear(this.desk); this.desk = null; } if (!on) return null; const D = this.desk = new THREE.Group(), T = TABLE, z = nose - T.gap - T.d / 2; this.group.add(D);
     const add = (g, m, x, y, q, rx = 0) => { const b = new THREE.Mesh(g, m); b.position.set(x, y, q); b.rotation.x = rx; b.castShadow = !this.lite; b.receiveShadow = true; D.add(b); }; for (let i = 0; i < 6; i++) add(new THREE.BoxGeometry(T.w, 0.022, T.d / 6 - 0.008), this.steel, 0, T.y - 0.011, z - T.d / 2 + (i + 0.5) * T.d / 6);
@@ -103,5 +166,5 @@ export class Trailhead {
   }
   update(t) { this.time.value = t; }
   _clear(g) { g.removeFromParent(); g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.isLight && o.dispose) o.dispose(); for (const m of [o.material]) if (m && m !== this.woodMat && m !== this.steel) m.dispose(); }); }
-  dispose() { for (const g of [this.land, this.kiosk, this.desk]) if (g) this._clear(g); if (this.signs) this.signs.dispose(); for (const m of [this.wood, this.speck, this.woodMat, this.steel, ...this.old]) m.dispose(); this.group.removeFromParent(); }
+  dispose() { for (const g of [this.land, this.kiosk, this.desk, this.weights]) if (g) this._clear(g); if (this.signs) this.signs.dispose(); for (const m of [this.wood, this.speck, this.woodMat, this.steel, ...this.old]) m.dispose(); this.group.removeFromParent(); }
 }
