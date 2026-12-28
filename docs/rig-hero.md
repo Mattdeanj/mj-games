@@ -99,6 +99,7 @@ node client/games/rig-hero/tests/voice.mjs           # voice chat: three friends
 node client/games/rig-hero/tests/split-perf.mjs t34 1440x760   # what split screen costs a frame against one driver (Q=low, medium or high)
 node client/games/rig-hero/tests/garage-reset.mjs    # the Garage's Reset to factory key, and a rig change redraws everything at once ("Garage reset check passed.")
 node client/games/rig-hero/tests/workshop.mjs        # the lot and the shop on a phone both ways up, an iPad and a laptop, and with no WebGL ("Workshop check passed."; VIEW=phone, side, ipad or laptop runs one, SHOT=dir keeps pictures)
+node client/games/rig-hero/tests/trip.mjs            # the trail menu: every trail's land, then the map, land and board on four screens ("Trip planning check passed."; VIEW, SHOT as above, DATA=1 for the land files alone)
 ```
 `?hook=1` exposes `window.__rh` (the app, and `game` while driving).
 
@@ -1774,6 +1775,36 @@ garage getting fitted", and the page where you pick a rig is the lot of the same
   something moves. Low uses pixel ratio 1, a 512 shadow map, no work light and no idle drift. Reduced motion skips the moves.
   With no WebGL the print stays (`shop-still`). The context is freed when the garage closes.
 - Check: `node client/games/rig-hero/tests/workshop.mjs`. Not seen on a real phone or iPad.
+
+## The trail menu is planning a trip (2026-12-28)
+
+The owner picked three of five ideas for it: the paper map on the hood, the real trail in 3D, and the trailhead board.
+Not wanted: a rig readiness line, quick picks. The plain list stays one tap away.
+
+- **Three steps.** The map lies on your own rig's hood, a pin for every place, coloured by difficulty (blue: circuits, cities
+  and other places), with a flag where you have finished. Tap a pin or a card and that trail's land rises off the map: turn it
+  with a finger, tap a marker for the obstacle's name, rating and what it needs. "Drive now" goes from there; "To the trailhead" is
+  the board, where weather, time of day, night, friends and rivals are picked.
+- `App.pickTrail(state, places)` opens it from everywhere a trail is picked (home, race, jobs, split screen, the garage,
+  leaving a drive). `App.trails()` is still the plain list. List and Map swap them and the choice is kept (`save.tripList`).
+  No 3D to be had, or the map's files missing: the list.
+- `js/trip.js` is the menu, `js/trip-view.js` the picture (rig, cloth, pins, camera, sky), `js/paper-map.js` draws the paper,
+  `js/land.js` builds a trail's model, `js/trailhead.js` is the country, the board and the table. The last two and the
+  paper's look can be dressed without touching the rest.
+- **On any hood.** `frontOf` reads the rig's shape from above off its own triangles, `hoodOf` finds the flattest place wide
+  enough that is not the roof, and `_lay` lets the cloth down over it. The RB1, the Tumbler and the Batpod have no such place
+  and get a folding table. A new rig needs nothing.
+- **Pins** closer than a fingertip gather into one with a count; a tap on it looks closer, where they lean apart and show names.
+- **The land** is `data/<id>/relief.png` with `data/relief.json` (0.55 MB for all 34, 16 KB each), coloured from the trail's
+  satellite picture. A new or re-baked trail needs `node tools/rig-hero/relief.mjs <id>`; the check fails without it. Gentle
+  land is drawn up to four times its height. Where a satellite picture was
+  stretched past its own edge (Black Bear Pass, t38), the model paints that part in the picture's average colours.
+- **The board's face is as high as its keys need** with every row out, so nothing on it has to be slid. The rest of the
+  picture shows the sign (`js/signs.js`) and the country. Night chosen here is for that drive only, as is a race.
+- `tools/rig-hero/paper-map.py` bakes the paper's lines (Natural Earth, public domain) and hill shade: 0.35 MB.
+- Cost at 393x740 on Medium with the Bronco: map 107 to 114 draw calls and 212,000 triangles, land 113 and 249,000, board
+  about 30. It draws only when something moves, and everything it holds is let go when a drive starts.
+- Check: `node client/games/rig-hero/tests/trip.mjs`. Not seen on a real phone or iPad, nor with a real controller.
 
 ## The workshop, detailed
 
