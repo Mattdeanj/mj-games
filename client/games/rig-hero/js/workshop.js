@@ -164,19 +164,48 @@ function frontArt(x, w, h) {
 }
 // The lot: a poured apron at the door, then packed dirt and gravel, with tracks. Its lower edge is at the building.
 function lotArt(x, w, h) {
-  const R = rnd(31), k = w / 56; x.fillStyle = "#4f3b26"; x.fillRect(0, 0, w, h); for (let i = 0; i < 300; i++) { const r = 10 + R() * 70, cx = R() * w, cy = R() * h, g = x.createRadialGradient(cx, cy, 0, cx, cy, r); g.addColorStop(0, R() < 0.5 ? "rgba(40,26,14,.16)" : "rgba(214,178,124,.1)"); g.addColorStop(1, "rgba(0,0,0,0)"); x.fillStyle = g; x.fillRect(cx - r, cy - r, r * 2, r * 2); }
-  for (let i = 0; i < 15000; i++) { const v = R() * 200 | 0; x.fillStyle = "rgba(" + v + "," + (v * 0.86 | 0) + "," + (v * 0.7 | 0) + ",.2)"; x.fillRect(R() * w, R() * h, 1 + R() * 1.6, 1 + R() * 1.6); }
-  for (let i = 0; i < 14; i++) { const s = R() < 0.5 ? -1 : 1; x.strokeStyle = "rgba(38,25,14,.15)"; x.lineWidth = 0.3 * k; const a = w / 2 + s * 0.85 * k + (R() - 0.5) * 0.7 * k, to = (R() - 0.5) * w * 0.8; x.beginPath(); x.moveTo(a, h); x.bezierCurveTo(a, h * 0.6, a + to * 0.2, h * 0.4, a + to, 0); x.stroke(); }
-  const ax = w / 2 - 4.4 * k, aw = 8.8 * k, ay = h - 5.8 * k; x.fillStyle = "#4b463f"; x.fillRect(ax, ay, aw, 5.8 * k); for (let i = 0; i < 2600; i++) { const v = R() < .5 ? 0 : 255; x.fillStyle = "rgba(" + v + "," + v + "," + v + ",.07)"; x.fillRect(ax + R() * aw, ay + R() * 5.8 * k, 1.5, 1.5); } x.fillStyle = "rgba(14,11,8,.6)"; x.fillRect(w / 2 - 0.5, ay, 1, 5.8 * k); x.fillRect(ax, h - 2.9 * k, aw, 1);
-  for (const s of [-1, 1]) { x.fillStyle = "rgba(16,13,10,.16)"; x.fillRect(w / 2 + s * 0.85 * k - 0.17 * k, ay, 0.34 * k, 5.8 * k); }
-  const g = x.createRadialGradient(w / 2, h, 3 * k, w / 2, h, 24 * k); g.addColorStop(0, "rgba(255,200,120,.16)"); g.addColorStop(0.35, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(18,12,8,.55)"); x.fillStyle = g; x.fillRect(0, 0, w, h);
+  const R=rnd(31), k=w/20, X=m=>w/2+m*k, Z=m=>h-m*k;
+  x.fillStyle="#493125"; x.fillRect(0,0,w,h);
+  for(let i=0;i<165;i++) pool(x,R()*w,R()*h,k*(.3+R()*3),k*(.25+R()),i%2?"#a5704836":"#23181945");
+  x.fillStyle="#534a41"; x.fillRect(X(-3.25),Z(1.6),6.5*k,1.6*k);
+  for(let i=0;i<13500;i++){
+    const a=R()*w,b=R()*h,d=.5+R()**3*3.3;
+    x.fillStyle=i%2?"#eace9f31":"#18131866"; x.fillRect(a,b,d,d*.63);
+    if(d>2.4){x.fillStyle="#100c1066";x.fillRect(a,b+d*.6,d,.8);}
+  }
+  for(const side of [-1,1]) {
+    for(const bend of [-.042,.013,.042]){
+      const path=z=>X(.88*side+bend*z*z+.05*Math.sin(z));
+      for(const [shift,size,col] of [[.2,.11,"#d7a67329"],[0,.36,"#23171448"],[0,.22,"#1f171430"]]){
+        x.beginPath(); x.strokeStyle=col; x.lineWidth=k*size;
+        for(let j=0;j<=100;j++) x.lineTo(path(j*.17)+k*shift,Z(j*.17));
+        x.stroke();
+      }
+      for(let z=.03;z<16;z+=.158) for(const a of [-1,1]) {
+        x.fillStyle=R()<.5?"#140f105a":"#1f191931";
+        x.save(); x.translate(path(z)+k*.094*a,Z(z)); x.rotate(.42*a+Math.atan(2*bend*z));
+        x.fillRect(-k*.068,-k*.037,k*.14,k*.074); x.restore();
+      }
+    }
+    pool(x,X(side*4.4),Z(.18),k*2.42,k*1.48,"#0e0a0cde");
+    for(let j=0;j<8;j++) pool(x,X(side*8.2),Z(.6+j*2.4),.65*k,.28*k,"#0f0b0dbf");
+  }
+  pool(x,X(0),h,5.6*k,6.4*k,"#f9b66c67");
+  for(const a of [-5.6,-4.95,3.35,4.15]) pool(x,X(a),Z(.8),.72*k,.76*k,"#100b0bf9");
+  for(const a of [-2.67,2.67]) pool(x,X(a),Z(.7),.36*k,.32*k,"#100b0bd7");
+  const g=x.createLinearGradient(0,0,0,h);
+  g.addColorStop(0,"#1a1012ce"); g.addColorStop(.76,"#1a101200"); x.fillStyle=g; x.fillRect(0,0,w,h);
 }
 function skyArt(x, w, h, night) {
   const g = x.createLinearGradient(0, 0, 0, h); (night ? [[0, "#070a14"], [0.5, "#121a30"], [0.86, "#2c2b48"], [1, "#3c3350"]] : [[0, "#2b3a55"], [0.45, "#6d6a80"], [0.72, "#d08a5e"], [0.9, "#f2b765"], [1, "#f6cf8c"]]).forEach(([a, c]) => g.addColorStop(a, c)); x.fillStyle = g; x.fillRect(0, 0, w, h); const R = rnd(17);
-  if (night) for (let i = 0; i < 420; i++) { x.fillStyle = "rgba(235,238,255," + (0.2 + R() * 0.7).toFixed(2) + ")"; x.fillRect(R() * w, R() * h * 0.75, 1, 1); } else for (let i = 0; i < 26; i++) { const cx = R() * w, cy = h * (0.3 + R() * 0.42), r = 30 + R() * 110, q = x.createRadialGradient(cx, cy * 9, 0, cx, cy * 9, r); q.addColorStop(0, "rgba(255,206,150,.32)"); q.addColorStop(1, "rgba(255,206,150,0)"); x.save(); x.scale(1, 1 / 9); x.fillStyle = q; x.fillRect(cx - r, cy * 9 - r, r * 2, r * 2); x.restore(); }
+  if (night) for (let i = 0; i < 820; i++) { x.fillStyle = "rgba(235,238,255," + (0.2 + R() * 0.7).toFixed(2) + ")"; x.fillRect(R() * w, R() * h * .79, i%17 ? 1 : 2, i%17 ? 1 : 2); } else for (let i = 0; i < 26; i++) { const cx = R() * w, cy = h * (0.3 + R() * 0.42), r = 30 + R() * 110, q = x.createRadialGradient(cx, cy * 9, 0, cx, cy * 9, r); q.addColorStop(0, "rgba(255,206,150,.32)"); q.addColorStop(1, "rgba(255,206,150,0)"); x.save(); x.scale(1, 1 / 9); x.fillStyle = q; x.fillRect(cx - r, cy * 9 - r, r * 2, r * 2); x.restore(); }
+  if(!night) for(let i=0;i<38;i++){
+    const a=R()*w,b=h*(.31+.4*R());
+    for(let j=0;j<9;j++) pool(x,a+R()*74,b+R()*10,16+R()*57,1+R()*4,j%3?"#ffce9021":"#5e506429");
+  }
   // mesas far off, hills nearer (both ends meet)
   const land = (c, y, a, f, flat) => { x.fillStyle = c; x.beginPath(); x.moveTo(0, h); for (let i = 0; i <= 256; i++) { const t = i / 256 * TAU; let v = Math.sin(t * f) + 0.6 * Math.sin(t * (f * 2 + 1) + 1.3) + 0.35 * Math.sin(t * (f * 5 + 2) + 0.4); if (flat) v = Math.max(-0.4, Math.min(0.75, v * 1.9)); x.lineTo(i / 256 * w, h * y - v * a * h); } x.lineTo(w, h); x.fill(); };
-  land(night ? "#1a1a2d" : "#8a5a52", 0.84, 0.045, 5, true); land(night ? "#131322" : "#5f3c33", 0.885, 0.028, 7, false); land(night ? "#0c0c15" : "#38271d", 0.93, 0.018, 11, false);
+  land(night ? "#1a1a2d" : "#8a5a52", 0.775, 0.083, 8, true); land(night ? "#131322" : "#5f3c33", 0.858, 0.055, 13, false); land(night ? "#0c0c15" : "#38271d", 0.93, 0.018, 11, false);
 }
 const FACE = '"Barlow Condensed", "Arial Narrow", Arial, sans-serif';
 function signArt(x, w, h) {
@@ -335,6 +364,84 @@ function floorJack(k) {
 }
 
 const HOIST = Math.PI + 0.95;      // which way the hoist stands: its mast behind the engine, seen from ahead of the rig
+// Return folds and services on the street face, in front-wall coordinates.
+function facade(k) {
+  const zinc="#797570", R=rnd(143);
+  k.add("steel",zinc,rodX(.098,13.14,10),0,5.61,-.498)
+    .add("paint","#4a4139",box(13.14,.093,.86),0,5.838,-.26);
+  for(let j=-9;j<=9;j++) k.add("steel","#433933",box(.044,.209,.21),j*.7,5.61,-.499);
+  for(const s of [-1,1]) {
+    const x=s*6.16;
+    k.add("steel",zinc,hose([[x,5.61,-.49],[x,5.34,-.465],[x,.4,-.46],[x,.19,-.51],[x,.1,-.74]],.068,21,8))
+      .add("paint",DARK,rodZ(.058,.018,10),x,.1,-.74)
+      .add("steel",zinc,box(.072,3.86,.06),s*2.46,1.93,-.385)
+      .add("steel",zinc,box(2.53,.074,.2),s*4.45,1.86,-.391)
+      .add("paint",DARK,box(2.46,.061,.18),s*4.45,3.15,-.397);
+    for(let j=0;j<5;j++){
+      k.add("steel",zinc,box(.172,.049,.16),x,.43+j*1.13,-.454)
+        .add("steel",STEEL,rodZ(.025,.031,6),s*2.46,.3+j*.807,-.42);
+    }
+    for(let j=-1;j<=1;j++) k.add("paint","#211f1e",box(.032,1.19,.042),s*4.45+j*.56,2.5,-.373);
+    for(let j=0;j<40;j++){
+      const a=.08+.16*j;
+      const rib=(lo,hi)=>k.add("paint",R()<.5?"#613d2e":"#583629",box(.029,hi-lo,.036),s*a,(hi+lo)/2,-.311);
+      if(a<2.4) rib(3.95,5.68);
+      else if(a>3.25&&a<5.65) { rib(.62,1.89); rib(3.12,5.68); }
+      else rib(.62,5.68);
+    }
+  }
+  k.add("steel",zinc,soft(.384,.51,.17),-2.99,1.49,-.431)
+    .add("paint",DARK,rodZ(.126,.092,16),-2.99,1.55,-.544)
+    .add("paint","#bfbdae",rodZ(.094,.018,16),-2.99,1.55,-.596)
+    .add("matte",DARK,box(.09,.03,.016),-2.99,1.566,-.608)
+    .add("steel",STEEL,cyl(.019,4.93,7),-2.99,2.58,-.373);
+}
+function desert(k,Z) {
+  const R=rnd(891);
+  // Separate radii give parallax between talus and caprock.
+  for(let i=0;i<37;i++){
+    const a=TAU*i/37, r=25+R()*17, h=1+R()**2*6.7;
+    k.in(Math.cos(a)*r,0,Z+Math.sin(a)*r,-a,()=>{
+      k.add("matte","#58362e",cyl(7,h*.56,8,3.2),0,h*.25,0);
+      for(let j=-2;j<=2;j++){
+        const y=h*(.84+R()*.17), x=R()*1.56;
+        k.add("matte",j%2?"#784236":"#68392e",cyl(2.21,y,6,1.47),x,y*.48,j*1.3)
+          .add("matte","#934f39",cyl(1.62,y*.105,6,1.56),x,y*.96,j*1.3);
+      }
+    });
+  }
+  for(const s of [-1,1]) {
+    for(let i=0;i<8;i++){
+      const z=Z-.6-i*2.4;
+      k.add("matte","#866342",box(.15,.045,.151),s*8.2,1.15,z);
+      for(const y of [.48,.95]) k.add("matte","#242222",rodX(.021,.027,6),s*8.13,y,z);
+      if(i%3===0) k.add("matte","#674629",bar(V(s*8.19,.41,z),V(s*8.19,1,z-2.38),.049,5));
+    }
+    for(let i=0;i<62;i++){
+      const x=s*(7.36+R()**2*11),z=Z+5-R()*25,r=.085+R()**2*.57;
+      k.add("matte",i%2?"#654330":"#4c3024",cyl(r,.78*r,6,r*.59),x,.22*r,z,.17,i,.19);
+      if(i%2) for(let j=0;j<7;j++){
+        const t=j*2.4;
+        k.add("matte",j%2?"#65512d":"#43452b",cyl(.04,.3+R()*.45,4,.005),x+.36*Math.sin(t),.165,z+.36*Math.cos(t),.88,t,0);
+      }
+    }
+  }
+}
+function nightShift(k,Z) {
+  k.in(-10.8,0,Z+.2,.36,()=>{
+    k.add("matte","#19212c",box(5.86,2.56,2.42),0,1.28,0);
+    for(let i=-13;i<=13;i++) k.add("paint","#323644",box(.104,2.53,.09),i*.212,1.28,-1.21);
+    for(const y of [.1,2.46]) k.add("paint","#46444b",box(6,.12,2.58),0,y,0);
+    for(const z of [-.96,-.27,.27,.96]) k.add("steel","#777677",cyl(.027,2.34,6),2.97,1.27,z);
+  });
+  for(const s of [-1,1]) k.in(s*5.84,0,Z-1.96,-s*.36,()=>{
+    k.add("paint",DARK,cyl(.028,1.88,8),0,.96,0)
+      .add("paint","#b37728",box(.54,.316,.123),0,1.89,0)
+      .add("glow","#ffdfaf",box(.484,.252,.02),0,1.89,-.071);
+    for(let j=0;j<3;j++) k.add("paint","#675538",bar(V(0,.56,0),V(.46*Math.cos(j*2.094),.02,.46*Math.sin(j*2.094)),.02,6));
+  });
+}
+
 // ---------------------------------------------------------------- the engine on the hoist
 // Its front (pulleys) faces -Z, its middle is the origin. e: engineOf() in rigs.js: its layout, its boost, its stage.
 const COVERS = ["#2b2d30", "#a8281c", "#cf8f25", "#2a5f9a"];      // rocker covers by upgrade stage
@@ -558,6 +665,7 @@ export class Workshop {
     // the front, ahead of the nose: the open door, windows either side, a second bench. The wall is laid in pieces round the
     // door, inside and out, and what is outside belongs to it.
     { const w = new THREE.Group(), k = new Kit(this.mats), D = DOOR.x, T = 0.3, top = 5.7, half = lite ? 0.5 : 1;
+      if(!lite) facade(k);
       const skin = (h, draw, out, x0, x1, y0, y1, m) => { const g2 = new THREE.PlaneGeometry(x1 - x0, y1 - y0), uv = g2.attributes.uv, u = x => (out ? X - x : x + X) / (X * 2); for (let i = 0; i < 4; i++) { const px = i & 1 ? 1 : 0, py = i < 2 ? 1 : 0; uv.setXY(i, u(out ? (px ? x0 : x1) : (px ? x0 : x1)), (py ? y1 : y0) / h); } const q = new THREE.Mesh(g2, m); q.receiveShadow = true; q.position.set((x0 + x1) / 2, (y0 + y1) / 2, out ? -T : 0); if (out) q.rotation.y = Math.PI; w.add(q); };
       for (const [h, draw, out] of [[H, (c, a, b) => wallArt(c, a, b, 24), false], [top, frontArt, true]]) {
         const t = sheet(Math.round(X * 2 * PX * half), Math.round(h * PX * half), draw), m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.9, metalness: 0, side: THREE.DoubleSide }); this.tex.push(t); this.flatMats.push(m);
@@ -566,7 +674,11 @@ export class Workshop {
       }
       for (const s of [-1, 1]) k.add("paint", "#26292a", soft(0.14, DOOR.h, T + 0.12, 0.015), s * (D + 0.02), DOOR.h / 2, -T / 2).add("paint", AMBER, cyl(0.08, 1.05, 14), s * (D + 0.32), 0.52, -T - 0.4).add("matte", DARK, cyl(0.082, 0.16, 14), s * (D + 0.32), 0.75, -T - 0.4); k.add("paint", "#26292a", soft(D * 2 + 0.2, 0.14, T + 0.12, 0.015), 0, DOOR.h + 0.03, -T / 2).add("steel", "#6a6d6a", rodX(0.27, D * 2 + 0.1, 18), 0, DOOR.h + 0.34, 0.3).add("steel", "#6a6d6a", box(D * 2, 0.34, 0.04), 0, DOOR.h - 0.13, -0.06);
       k.add("paint", "#2a2621", soft(X * 2 + 0.3, 0.16, 0.5, 0.02), 0, top + 0.05, -T / 2);
-      const glass = (c, a, b) => { const q = c.createLinearGradient(0, 0, 0, b); q.addColorStop(0, "#f3cf8e"); q.addColorStop(1, "#b9803d"); c.fillStyle = q; c.fillRect(0, 0, a, b); c.fillStyle = "rgba(60,38,18,.55)"; for (let i = 0; i < 5; i++) c.fillRect(a * (0.06 + i * 0.2), b * (0.55 + 0.13 * Math.sin(i * 3)), a * 0.11, b); c.fillStyle = "#1a1a18"; for (let i = 1; i < 4; i++) c.fillRect(i * a / 4 - 3, 0, 6, b); c.fillRect(0, b / 2 - 3, a, 6); };
+      const glass = (c, a, b) => { const q = c.createLinearGradient(0, 0, 0, b); q.addColorStop(0, "#f3cf8e"); q.addColorStop(1, "#b9803d"); c.fillStyle = q; c.fillRect(0, 0, a, b); pool(c,a*.65,b*.39,a*.49,b*.56,"#fff1c580");
+        c.fillStyle="#fff0c6"; c.fillRect(.16*a,.21*b,.55*a,4);
+        c.fillStyle="#503726ac"; c.fillRect(0,b*.74,a,5); c.fillRect(a*.82,0,6,b);
+        for(let j=0;j<9;j++) c.fillRect(j*26,b*.61,13,j%2?17:12);
+        c.fillStyle = "rgba(60,38,18,.55)"; for (let i = 0; i < 5; i++) c.fillRect(a * (0.06 + i * 0.2), b * (0.55 + 0.13 * Math.sin(i * 3)), a * 0.11, b); c.fillStyle = "#1a1a18"; for (let i = 1; i < 4; i++) c.fillRect(i * a / 4 - 3, 0, 6, b); c.fillRect(0, b / 2 - 3, a, 6); };
       const dusk = (c, a, b) => { const q = c.createLinearGradient(0, 0, 0, b); q.addColorStop(0, "#46607f"); q.addColorStop(0.62, "#c98a5c"); q.addColorStop(1, "#edb86c"); c.fillStyle = q; c.fillRect(0, 0, a, b); c.fillStyle = "#1a1a18"; for (let i = 1; i < 4; i++) c.fillRect(i * a / 4 - 3, 0, 6, b); c.fillRect(0, b / 2 - 3, a, 6); };
       for (const x of [-4.45, 4.45]) { for (const [draw, z, yaw, tone] of [[glass, -T - 0.05, Math.PI, "#d8cfc2"], [dusk, 0.05, 0, "#b0a698"]]) { k.add("paint", DARK, soft(2.36, 1.28, 0.05, 0.012), x, 2.5, z < 0 ? -T : 0); const q = add(w, 2.24, 1.16, draw, 240, 124, { lit: true }); q.material.color.set(tone); q.rotation.y = yaw; q.position.set(x, 2.5, z); }
         // a lamp on a bent arm over each window
@@ -598,18 +710,33 @@ export class Workshop {
   // Out front: the lot, the hills round it, and the evening over them.
   _lot() {
     const lot = this.lot = new THREE.Group(), tex = (w, h, draw) => { const t = sheet(w, h, draw); this.tex.push(t); return t; }, mat = m => { this.flatMats.push(m); return m; };
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(56, 34).rotateX(-Math.PI / 2), mat(new THREE.MeshStandardMaterial({ map: tex(this.lite ? 512 : 1024, this.lite ? 320 : 640, lotArt), roughness: 0.94, metalness: 0 }))); ground.position.set(0, -0.015, -ROOM.z - 17); ground.receiveShadow = true; lot.add(ground); this.dirt = [ground.material];
-    const outer = new THREE.Mesh(new THREE.CircleGeometry(60, 40).rotateX(-Math.PI / 2), mat(new THREE.MeshStandardMaterial({ color: "#6b4f33", roughness: 1 }))); outer.position.set(0, -0.06, -ROOM.z); lot.add(outer); this.dirt.push(outer.material); this.dirt0 = this.dirt.map(m => m.color.clone());
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(20, 16).rotateX(-Math.PI / 2), mat(new THREE.MeshStandardMaterial({ map: tex(this.lite ? 512 : 1024, this.lite ? 410 : 819, lotArt), roughness: 0.94, metalness: 0 }))); ground.position.set(0, -0.015, -ROOM.z - 8); ground.receiveShadow = true; lot.add(ground); this.dirt = [ground.material];
+    this.gravel=ground.material;
+    this.dayMap=this.gravel.map;
+    if(!this.lite) {
+      this.nightMap=tex(1024,819,(c,w,h)=>{
+        c.drawImage(this.dayMap.image,0,0);
+        c.fillStyle="#070e25bb"; c.fillRect(0,0,w,h);
+        for(const x of [-5.84,5.84]) {
+          pool(c,w*(.5+x/20),h*.81,w*.176,h*.235,"#ff9950a8");
+          pool(c,w*(.5+x/20),h*.84,w*.08,h*.112,"#ffe4a671");
+        }
+        pool(c,w*.5,h,w*.29,h*.43,"#ee955c92");
+      });
+    }
+    const outer = new THREE.Mesh(new THREE.CircleGeometry(60, 40).rotateX(-Math.PI / 2), mat(new THREE.MeshStandardMaterial({ color: "#301f19", roughness: 1 }))); outer.position.set(0, -0.06, -ROOM.z); lot.add(outer); this.dirt.push(outer.material); this.dirt0 = this.dirt.map(m => m.color.clone());
     this.skies = [false, true].map(n => tex(1024, 256, (c, w, h) => skyArt(c, w, h, n))); this.sky = new THREE.Mesh(new THREE.CylinderGeometry(52, 52, 26, 48, 1, true), mat(new THREE.MeshBasicMaterial({ map: this.skies[0], side: THREE.BackSide, fog: false }))); this.sky.position.set(0, 11.6, -ROOM.z); lot.add(this.sky);
     this.zenith = new THREE.Mesh(new THREE.CircleGeometry(52.5, 40).rotateX(Math.PI / 2), mat(new THREE.MeshBasicMaterial({ color: "#2b3a55" }))); this.zenith.position.set(0, 24.5, -ROOM.z); lot.add(this.zenith);
     // a rail fence down each side, and a lamp post
     const k = new Kit(this.mats), Z = -ROOM.z; for (const s of [-1, 1]) { for (let i = 0; i < 8; i++) k.add("matte", "#5b4027", box(0.13, 1.15, 0.13), s * 8.2, 0.57, Z - 0.6 - i * 2.4); for (const y of [0.48, 0.95]) k.add("matte", "#6b4c2e", box(0.05, 0.13, 17), s * 8.2, y, Z - 9); }
+    if(!this.lite) desert(k,Z);
     lot.add(k.bake(false));
     // the back lot's strings of bulbs, from the building out to two poles
     const b = new Kit(this.mats), C = ["#ffcf7a", "#ff8a5c", "#ffe9b8", "#7fd0c8"]; for (const s of [-1, 1]) { b.add("paint", DARK, cyl(0.05, 4.6, 10), s * 8.1, 2.3, Z - 8.5); for (const [x0, y0, x1, y1] of [[s * 3.1, 5.2, s * 8.1, 4.5], [s * 6.2, 5.2, s * 8.1, 4.5]]) { const at = t => [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t - 1.25 * Math.sin(Math.PI * t), Z - 0.4 - 8.1 * t]; b.add("matte", "#0f0f0f", hose([0, 0.2, 0.4, 0.6, 0.8, 1].map(at), 0.012, 24, 5)); for (let i = 1; i < 16; i++) { const p = at(i / 16); b.add("glow", C[i % 4], new THREE.SphereGeometry(0.055, 8, 6), p[0], p[1] - 0.07, p[2]); } } }
+    if(!this.lite) nightShift(b,Z);
     this.bulbs = b.bake(false); this.bulbs.visible = false; lot.add(this.bulbs); this.group.add(lot);
   }
-  back(on) { if (!!on === !!this.night) return false; this.night = !!on; this.sky.material.map = this.skies[on ? 1 : 0]; this.zenith.material.color.set(on ? "#070a14" : "#2b3a55"); this.bulbs.visible = this.night; this.dirt.forEach((m, i) => { m.color.copy(this.dirt0[i]); if (on) m.color.multiply(NIGHT); }); return true; }
+  back(on) { if (!!on === !!this.night) return false; this.night = !!on; this.gravel.map=on && this.nightMap || this.dayMap; this.sky.material.map = this.skies[on ? 1 : 0]; this.zenith.material.color.set(on ? "#070a14" : "#2b3a55"); this.bulbs.visible = this.night; this.dirt.forEach((m, i) => { m.color.copy(this.dirt0[i]); if (on && (i || !this.nightMap)) m.color.multiply(NIGHT); }); return true; }
   _column(k,s) {
     const R=rnd(41+s), lip="#ecb452";
     k.add("matte","#171a1c",box(.015,3.64,.25),s*.05,1.87,0)
