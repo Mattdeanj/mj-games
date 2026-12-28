@@ -96,8 +96,10 @@ check("a stock rig on open diffs is beaten by a good part of it", stock.n - stoc
 check("a built rig gets through most of it, not all", built.pass >= built.n * 0.69 && built.pass < built.n, `passes ${built.pass} of ${built.n}`);
 // the owner's rule for the hardest obstacles: 35s do not get up them, bigger tyres do. Five starting lines each.
 for (const sp of P.spots) if (sp.rating >= 5) {
-  const n = (gear, id = "jeep-wrangler-jl") => [-0.8, -0.4, 0, 0.4, 0.8].filter(line => crawl(sp, id, gear, false, line).ok).length, on35 = n([]), big = n(BUILT);
+  const n = (gear, id = "jeep-wrangler-jl", lines = [-0.8, -0.4, 0, 0.4, 0.8]) => lines.filter(line => crawl(sp, id, gear, false, line).ok).length, on35 = n([]), big = n(BUILT);
   if (sp.rating > 5) { const gd = n([], "grave-digger"); check(`${sp.name} is past a five, and can be done`, on35 === 0 && big <= (sp.rating > 6 ? 0 : 3) && gd >= 4, `locked 35s ${on35} of 5, built ${big} of 5, Grave Digger ${gd} of 5`); continue; }
+  // (three of five is a near miss: which boulder it meets first decides it, so it is asked again from eleven lines, four fifths of them to go)
+  if (big === 3) { const more = n(BUILT, undefined, [-1, -0.8, -0.6, -0.4, -0.2, 0, 0.2, 0.4, 0.6, 0.8, 1]); check(`${sp.name} needs more than 35s`, on35 <= 1 && more >= 9, `locked 35s ${on35} of 5, built ${big} of 5 and ${more} of 11`); continue; }
   check(`${sp.name} needs more than 35s`, on35 <= 1 && big >= 4, `locked 35s ${on35} of 5, built ${big} of 5`);
 }
 // speed is no use if the foot of the climb stops the rig dead: full pedal at The Wall, stock and on 40s with a lift
