@@ -238,13 +238,13 @@ function lotArt(x, w, h) {
 }
 function skyArt(x, w, h, night) {
   const g = x.createLinearGradient(0, 0, 0, h); (night ? [[0, "#070a14"], [0.5, "#121a30"], [0.86, "#2c2b48"], [1, "#3c3350"]] : [[0, "#2b3a55"], [0.45, "#6d6a80"], [0.72, "#d08a5e"], [0.9, "#f2b765"], [1, "#f6cf8c"]]).forEach(([a, c]) => g.addColorStop(a, c)); x.fillStyle = g; x.fillRect(0, 0, w, h); const R = rnd(17);
-  if (night) for (let i = 0; i < 820; i++) { x.fillStyle = "rgba(235,238,255," + (0.2 + R() * 0.7).toFixed(2) + ")"; x.fillRect(R() * w, R() * h * .79, i%17 ? 1 : 2, i%17 ? 1 : 2); } else for (let i = 0; i < 26; i++) { const cx = R() * w, cy = h * (0.3 + R() * 0.42), r = 30 + R() * 110, q = x.createRadialGradient(cx, cy * 9, 0, cx, cy * 9, r); q.addColorStop(0, "rgba(255,206,150,.32)"); q.addColorStop(1, "rgba(255,206,150,0)"); x.save(); x.scale(1, 1 / 9); x.fillStyle = q; x.fillRect(cx - r, cy * 9 - r, r * 2, r * 2); x.restore(); }
+  if (!night) for (let i = 0; i < 26; i++) { const cx = R() * w, cy = h * (0.3 + R() * 0.42), r = 30 + R() * 110, q = x.createRadialGradient(cx, cy * 9, 0, cx, cy * 9, r); q.addColorStop(0, "rgba(255,206,150,.32)"); q.addColorStop(1, "rgba(255,206,150,0)"); x.save(); x.scale(1, 1 / 9); x.fillStyle = q; x.fillRect(cx - r, cy * 9 - r, r * 2, r * 2); x.restore(); }
   if(!night) for(let i=0;i<38;i++){
     const a=R()*w,b=h*(.31+.4*R());
     for(let j=0;j<9;j++) pool(x,a+R()*74,b+R()*10,16+R()*57,1+R()*4,j%3?"#ffce9021":"#5e506429");
   }
   // mesas far off, hills nearer (both ends meet)
-  const land = (c, y, a, f, flat) => { x.fillStyle = c; x.beginPath(); x.moveTo(0, h); for (let i = 0; i <= 256; i++) { const t = i / 256 * TAU; let v = Math.sin(t * f) + 0.6 * Math.sin(t * (f * 2 + 1) + 1.3) + 0.35 * Math.sin(t * (f * 5 + 2) + 0.4); if (flat) v = Math.max(-0.4, Math.min(0.75, v * 1.9)); x.lineTo(i / 256 * w, h * y - v * a * h); } x.lineTo(w, h); x.fill(); };
+  const land = (c, y, a, f, flat) => { x.fillStyle = c; x.beginPath(); x.moveTo(0, h); for (let i = 0; i <= 1024; i++) { const t = i / 1024 * TAU; let v = Math.sin(t * f) + 0.6 * Math.sin(t * (f * 2 + 1) + 1.3) + 0.35 * Math.sin(t * (f * 5 + 2) + 0.4); if (flat) v = Math.max(-0.4, Math.min(0.75, v * 1.9)); x.lineTo(i / 1024 * w, h * y - v * a * h); } x.lineTo(w, h); x.fill(); };
   land(night ? "#1a1a2d" : "#8a5a52", 0.775, 0.083, 8, true); land(night ? "#131322" : "#5f3c33", 0.858, 0.055, 13, false); land(night ? "#0c0c15" : "#38271d", 0.93, 0.018, 11, false);
 }
 const FACE = '"Barlow Condensed", "Arial Narrow", Arial, sans-serif';
@@ -739,7 +739,10 @@ function buildEngine(k, e) {
       for(let i=0;i<8;i++) k.add("alloy",cast,box(.009,.027,.006).translate(.005,.022,0).rotateZ(TAU*i/8),x,y,z-.127);
       k.add("alloy",brass,bar(V(x+s*.1,y+.05,z+.1),V(x+s*.065,y+.013,z+.18),.006,5));
     }
-    k.add("steel", "#b9bec1", hose([[x, y + 0.08, z], [x * 0.95, y + 0.26, z - 0.06], [x * 0.5, ty + 0.12, front - 0.02], [full && inline ? -.24 : 0, full && inline ? .265 : full && flat ? .235 : ty + .09, front + .04]], full ? .034 + .004*stage : .03, 16, 10)); };
+    // the charge pipe: up from the turbo, then across the front of the head to where the engine breathes in, never over the top
+    const up = [[x, y + .08, z], [x * .95, y + .26, z - .06]], to = inline ? s > 0 ? [[.2, .365, front - .09], [-.04, .35, front - .1], [-.2, .29, front - .06], [-.24, .265, front + .04]] : [[-.29, .285, front - .04], [-.24, .265, front + .04]]
+      : flat ? [[x * .6, .25, front - .06], [x * .25, .25, front - .05], [0, .235, front + .04]] : [[x * .5, ty + .12, front - .02], [0, ty + .09, front + .04]];
+    k.add("steel", "#b9bec1", hose(up.concat(to), full ? .034 + .004*stage : .03, full ? 22 : 16, 10)); };
   const boost = e.ind === "twin" ? 2 : e.ind === "turbo" ? 1 : e.ind ? 0 : e.air === "twin" ? 2 : e.air === "turbo" ? 1 : 0;
   if (boost) snail(1, front + 0.13); if (boost > 1) snail(-1, front + 0.13);
   // the front: crank, water pump and alternator on one belt
@@ -874,7 +877,7 @@ export class Workshop {
       });
     }
     const outer = new THREE.Mesh(new THREE.CircleGeometry(60, 40).rotateX(-Math.PI / 2), mat(new THREE.MeshStandardMaterial({ color: "#2d1e17", roughness: 1 }))); outer.position.set(0, -0.06, -ROOM.z); lot.add(outer); this.dirt.push(outer.material); this.dirt0 = this.dirt.map(m => m.color.clone());
-    this.skies = [false, true].map(n => tex(1024, 256, (c, w, h) => skyArt(c, w, h, n))); this.sky = new THREE.Mesh(new THREE.CylinderGeometry(39, 39, 19.5, 48, 1, true), mat(new THREE.MeshBasicMaterial({ map: this.skies[0], side: THREE.BackSide, fog: false }))); this.sky.position.set(0, 8.7, -ROOM.z); lot.add(this.sky);
+    this.skies = [false, true].map(n => tex(this.lite ? 1024 : 2048, this.lite ? 256 : 512, (c, w, h) => { c.scale(w / 1024, h / 256); skyArt(c, 1024, 256, n); })); this.sky = new THREE.Mesh(new THREE.CylinderGeometry(39, 39, 19.5, 48, 1, true), mat(new THREE.MeshBasicMaterial({ map: this.skies[0], side: THREE.BackSide, fog: false }))); this.sky.position.set(0, 8.7, -ROOM.z); lot.add(this.sky);
     this.zenith = new THREE.Mesh(new THREE.CircleGeometry(39.4, 40).rotateX(Math.PI / 2), mat(new THREE.MeshBasicMaterial({ color: "#2b3a55" }))); this.zenith.position.set(0, 18.4, -ROOM.z); lot.add(this.zenith);
     // a rail fence down each side, and a lamp post
     const k = new Kit(this.mats), Z = -ROOM.z; for (const s of [-1, 1]) { for (let i = 0; i < 8; i++) k.add("matte", "#5b4027", box(0.13, 1.15, 0.13), s * 8.2, 0.57, Z - 0.6 - i * 2.4); for (const y of [0.48, 0.95]) k.add("matte", "#6b4c2e", box(0.05, 0.13, 17), s * 8.2, y, Z - 9); }
@@ -883,7 +886,14 @@ export class Workshop {
     // the back lot's strings of bulbs, from the building out to two poles
     const b = new Kit(this.mats), C = ["#ffcf7a", "#ff8a5c", "#ffe9b8", "#7fd0c8"]; for (const s of [-1, 1]) { b.add("paint", DARK, cyl(0.05, 4.6, 10), s * 8.1, 2.3, Z - 8.5); for (const [x0, y0, x1, y1] of [[s * 3.1, 5.2, s * 8.1, 4.5], [s * 6.2, 5.2, s * 8.1, 4.5]]) { const at = t => [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t - 1.25 * Math.sin(Math.PI * t), Z - 0.4 - 8.1 * t]; b.add("matte", "#0f0f0f", hose([0, 0.2, 0.4, 0.6, 0.8, 1].map(at), 0.012, 24, 5)); for (let i = 1; i < 16; i++) { const p = at(i / 16); b.add("glow", C[i % 4], new THREE.SphereGeometry(0.055, 8, 6), p[0], p[1] - 0.07, p[2]); } } }
     if(!this.lite) nightShift(b,Z);
-    this.bulbs = b.bake(false); this.bulbs.visible = false; lot.add(this.bulbs); this.group.add(lot);
+    this.bulbs = b.bake(false); this.bulbs.add(this.stars = this._stars(mat)); this.bulbs.visible = false; lot.add(this.bulbs); this.group.add(lot);
+  }
+  // Stars, as points: painted on the sky they came out as dashes, because it is stretched a long way round.
+  _stars(mat) {
+    const n = 420, R = rnd(17), P = new Float32Array(n * 3), C = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { const a = R() * TAU, b = .12 + .88 * R() ** 2; P.set([Math.sin(a) * 38.4, 4.5 + R() * 13.4, Math.cos(a) * 38.4 - ROOM.z], i * 3); C.set([b * .86, b * .9, b], i * 3); }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(P, 3)); g.setAttribute("color", new THREE.BufferAttribute(C, 3));
+    return new THREE.Points(g, mat(new THREE.PointsMaterial({ size: 1.7, sizeAttenuation: false, vertexColors: true, toneMapped: false, transparent: true, depthWrite: false })));
   }
   back(on) {
     if (!!on === !!this.night) return false;
@@ -984,6 +994,7 @@ export class Workshop {
   hang(dy, swing) { this.sling.position.y = 2.1; this.motor && (this.motor.position.y = dy); this.sling.rotation.z = swing; }
   look(cam, out = false) {
     const p = cam.position; for (const w of this.walls) w.w.visible = p[w.axis] * w.sign < w.at - (w.axis === "y" ? 0.5 : 0.95); if (out) { this.front.w.visible = true; if (p.z < -ROOM.z) for (const w of this.walls) w.w.visible = true; }
+    const open = out || p.y < ROOM.h - .1; this.sky.visible = this.zenith.visible = this.stars.visible = open; if (this.mats.mesa) this.mats.mesa.visible = open;      // looking in over the walls, there is no evening above them
     const L = this.loose.children[0]; if (L) this.loose.visible = Math.hypot(p.x - 3.6, p.z - 2.2) > 1.6;
   }
   dispose() { this.group.traverse(o => { if (o.geometry) o.geometry.dispose(); }); for (const m in this.mats) this.mats[m].dispose(); for (const m of this.flatMats) m.dispose(); for (const t of this.tex) t.dispose(); }

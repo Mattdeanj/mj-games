@@ -1789,27 +1789,29 @@ the yard to a cooler map with tripod lamps, a container and stars. No new lights
 camera changes. No mechanic. A future figure could wipe a cloth between their hands at the bench,
 with a still pose for reduced motion.
 
-Measured against 9b25636 in Chromium. Counts below sum indexed triangles and meshes across all groups,
-including hidden walls and night props, excluding the unchanged rig. These are scene totals before culling.
+**Finishing pass (2026-12-27).** Turbo pipes on the straight and flat engines run across the front of the head to the intake
+(they looped high over the engine). Stars are points (`Workshop._stars`): painted on the sky they came out as dashes. The sky is
+painted at 2048 above Low, so the far buttes have clean edges. `look()` hides the evening when the camera sees in over the
+walls. The numbers behind the lot's cards are worked out in small pieces (`statsAhead`), not while a rig is rolling.
 
-| Assembly | Before | After |
-| --- | --- | --- |
-| Room and lots | 75,544 / 71 meshes | 115,836 / 73 meshes |
-| Low room and lots | 72,664 / 71 | 72,664 / 71 |
-| Stock twin-turbo V6 with sling | 6,568 / 4 | 17,108 / 5 |
-| Largest tested engine with sling | 7,296 | 21,528 |
-| Low maximum with sling | 7,296 | 7,296 |
+Drawn cost, whole picture with the Wrangler, software Chromium, against 9b256369 (the first version of the shop):
 
-The module grew by 30,120 bytes uncompressed. Maximum texture edge fell from 1216 to 1024.
-Alternating constructor runs in a busy software-rendered environment gave median 255 to 283 ms
-and Low 156 to 102 ms (11 samples after three warmups per version). Repeat on an idle machine.
-A two-room disposal check covered 144 engine swaps per quality with no missed disposal events.
+| View | Medium before | Medium now | Low before | Low now |
+| --- | --- | --- | --- | --- |
+| Lot | 161 draws, 266,031 triangles | 163, 316,083 | 161, 263,151 | 161, 263,151 |
+| Back lot | 164, 271,871 | 168, 322,635 | 164, 268,991 | 165, 268,991 |
+| Stats | 152, 266,013 | 154, 316,065 | 152, 263,133 | 152, 263,133 |
+| Engine | 148, 265,717 | 150, 315,769 | 148, 262,837 | 148, 262,837 |
 
-Desktop emulation only. Reviewed four viewport sizes, both lots and all five bays during development.
-The fixed camera crops the sign in some close frames. No physical phone or iPad testing.
-Regression checks were handed off before completion. The starting branch had timeouts on landscape,
-laptop and the combined workshop run. The modified iPad run passed. Both phone orientations timed
-out on the winch view under load. Recheck serially before merging.
+So 2 to 4 more draws and about 50,000 more triangles, inside the limits of 25 and 70,000; the biggest engine with its chain was
+measured at 21,528. Building the room, 11 runs each, alternating: median 73 ms before and 88 ms now, on Low 59 and 36.
+108 engine swaps and a closed garage left no geometry or texture behind.
+
+Looked at: Bronco, Humvee, Jimny and Grave Digger on the lot and in every tab, on a 393x852 phone, a phone on its side, an iPad
+and a laptop; all nine engine layouts, one and two turbos, blower and carburettor, stages 0 and 3. On the unhurried machine
+all nine garage tests pass on both the starting branch and this one, with no timeouts: the ones met earlier came from a
+loaded machine. On small rigs the top of the sign is cut off on some screens, because the camera frames the rig. No real
+phone, iPad or controller has been tried. No mechanic: left out on purpose.
 
 ## Circuits: banking and kerbs
 
