@@ -518,3 +518,27 @@ starting lines, before the change (5 of 9) and after (4 of 9), and no height set
 
 A single drive through a city proves little: one more or one less mile an hour moves the knocks from 3 to 8. Compare five
 speeds, or four seeds of a race, before and after.
+
+## 2026-12-28, 14:00 to 16:25 Denver: weapons in magazines, then High graphics, the walker and a demolition anywhere (PRs 136, 137, then 101, 138, 139)
+
+First push, PR 140 (`68d00002`): PRs 136 and 137. Fixed on it: with Kid controls and Go held, a truck stuck in the arena was
+set back in the same spot over and over; it goes to open floor now, facing the clearest way (`js/kid-ui.js`).
+
+Second push, PR 141 (`a925e214`): PRs 101, 138 and 139. Fixed:
+- **The jungle's giant trees stopped nobody on High.** When the scanned plants arrive a tile is drawn again, and that threw
+  away its list of solid trunks (`js/scenery.js`, `Forest._replant`).
+- High's old meaning in newer code, the derby's rigs left out of the in-between pictures, and the text about who starts on
+  what: found here, fixed in PR 101.
+- `tests/derby-ui.mjs`: the computer's tank could hit the target before the tank under test did. It waits for its turn.
+
+Checked on the joined version: `high` on 14 places, a demolition on Medium, on High and in the jungle, about 40 other checks,
+types, 306 server tests, and an update from the live site as a phone does it. No shader reads more than 11 pictures.
+
+Known and left:
+- The walker's feet stay behind in the workshop when it stands out in the lot (its thread is on it).
+- `release` fails on Grave Digger by a hair (4.2 degrees a second back at 60 on pavement), before this push as well.
+- On Low, a camera far behind a tall rig can stand in a tree at a trailhead (seen with the walker on the Rubicon).
+- High has never been timed on a real gaming chip.
+- `brawl-split` on High misses the result card on a machine without a graphics chip: it has come and gone by then.
+- `high` takes a trail's id; the arena is `k4`. For true High in a test, save `look: 2` beside the quality, or the old High
+  is taken for the new Medium.
