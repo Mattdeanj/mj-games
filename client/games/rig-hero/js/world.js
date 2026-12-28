@@ -133,6 +133,7 @@ export class World {
       if (on) { if (!l) this.rockGrid.set(k, l = []); l.push(r); } else if (l) { const i = l.indexOf(r); if (i >= 0) l.splice(i, 1); }
     }
   }
+  rocksNear(x, z, R) { const o = new Set(); for (let cz = Math.floor((z - R) / 4); cz <= Math.floor((z + R) / 4); cz++) for (let cx = Math.floor((x - R) / 4); cx <= Math.floor((x + R) / 4); cx++) { const l = this.rockGrid.get(KEY(cx, cz)); if (l) for (const r of l) o.add(r); } return o; }
   // A blade `half` metres to either side of (x, z) comes along the way (hx, hz) by `step`: the rocks before it go with it, up to PLOWS across. Returns what they weigh, kg.
   plow(x, z, hx, hz, half, step) {
     let kg = 0; const R = half + 1.5, seen = new Set();

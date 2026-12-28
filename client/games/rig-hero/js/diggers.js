@@ -17,7 +17,7 @@ const spot = (v, x, y, z) => { const m = v.m, p = v.p; return [p[0] + m[0] * x +
 // ---------------------------------------------------------------- the blade
 // It is held to a grade and not to the rig: the height it is set to is over a plane that follows the ground under the tracks slowly, so
 // a rough patch comes out flat, and a cut stays as deep as it was set while the tracks go down into it.
-const RATE = 0.95, STOPS = [-0.4, -0.2, 0], TAP = 0.2, HEAVE = 3.2;      // m/s; where a tap takes it: a deep cut, a cut, level with the ground (and all the way up); s a press may last and still be a tap; m/s with a rig on it
+const RATE = 0.95, STOPS = [-0.4, -0.2, 0], MOVES = 0.2, TAP = 0.34;      // m/s; where a tap takes it: a deep cut, a cut, level with the ground (and all the way up); s a key is down before the blade goes with it, and s a press may last and still be a tap
 const HUMP = 0.22;                  // a heap or a hollow more than this off the grade, m, does not bend it any further: it is cut through, or filled
 const FLOW = 9;                      // how fast it drops what it holds, m³/s
 const HEAVY = 9500, MOST = 460e3;    // N to push a m³ along the ground, and the most that is ever asked of the tracks
@@ -26,15 +26,15 @@ export class Blade {
   reset() { this.lift = this.want = this.up; this.load = 0; this.F = 0; this.hold = 0; this.heldT = 0; this.stay = 0; this.ref = null; this.at = this.up; this.tilt = 0; this.floor = 0; this.cutting = 0; this.shed = 0; this.met = 0; this.stall = 0; }
   // The two keys: dir 1 up, -1 down, 0 let go. A tap goes to the next stop; held, it moves for as long as it is held, and waits a moment at ground level.
   key(dir) {
-    if (dir === this.hold) return; if (!dir) { if (this.heldT < TAP) this.nudge(this.hold); else this.want = this.lift; } this.hold = dir; this.heldT = 0; this.stay = 0;
+    if (dir === this.hold) return; if (!dir) { if (this.heldT < TAP) { this.want = this.had; this.nudge(this.hold); } else this.want = this.lift; } else this.had = this.want; this.hold = dir; this.heldT = 0; this.stay = 0;
   }
   nudge(dir) { const S = [...STOPS, this.up], now = this.want; this.want = dir > 0 ? S.find(s => s > now + 0.02) ?? this.up : [...S].reverse().find(s => s < now - 0.02) ?? S[0]; }
   get name() { const l = this.want; return l > this.up - 0.06 ? "up" : l > 0.03 ? "raised" : l > -0.03 ? "level" : Math.round(-l * 39.37) + " in"; }
   step(dt) {
     const v = this.v, w = v.world, was = this.lift; if (!v.tracks || !v.m) return;
-    if (this.hold) { this.heldT += dt; if (this.heldT > TAP) { if (this.stay > 0) this.stay -= dt; else { const n = clamp(this.lift + this.hold * RATE * dt, -0.6, this.up); if (n * this.lift < 0) { this.lift = 0; this.stay = 0.35; } else this.lift = n; this.want = this.lift; } } }
+    if (this.hold) { this.heldT += dt; if (this.heldT > MOVES) { if (this.stay > 0) this.stay -= dt; else { const n = clamp(this.lift + this.hold * RATE * dt, -0.6, this.up); if (n * this.lift < 0) { this.lift = 0; this.stay = 0.35; } else this.lift = n; this.want = this.lift; } } }
     else this.lift = to(this.lift, this.want, RATE * 1.6 * dt);
-    this.rise = (this.lift - was) / dt; this.cutting = Math.max(0, this.cutting - dt * 4); this.shed = Math.max(0, this.shed - dt * 3);
+    this.met = Math.max(0, this.met - dt); this.cutting = Math.max(0, this.cutting - dt * 4); this.shed = Math.max(0, this.shed - dt * 3);
     const m = v.m, l = Math.hypot(m[6], m[8]) || 1, hx = -m[6] / l, hz = -m[8] / l, reach = -this.z, base0 = -v.cgH, E = spot(v, 0, base0, this.z), sl = -m[7] / l, side = m[1] / (Math.hypot(m[0], m[2]) || 1), ds = v.fwdSpeed * dt;
     if (!this.dig || v.upY < 0.6 || v.airborne > 0.15 || this.lift > 0.75) { this.at = to(this.at, this.lift, dt * 3); this.tilt = to(this.tilt, 0, dt); this.ref = null; this.F = 0; this.floor = 0; if (this.load > 0 && this.dig) this._drop(E, hx, hz, dt); return; }
     // the grade it is held to: height at the blade, fall along the way, fall across
@@ -113,7 +113,7 @@ export class Arm {
     } else if (M === "reach") {      // over the spot, teeth down
       const f = this.from, g = this._ground(f.yaw, f.r), ok = slew(f.yaw, 1.3) < 0.04; if (this._go(f.r - ARM.tip * Math.cos(OPEN), g + 0.25 - ARM.tip * Math.sin(OPEN), OPEN, dt, 1.3) && ok || this.t > 3) { this._to("dig"); this.g0 = g; this.took = 0; this.deep = 0; }
     } else if (M === "dig") {      // in, along toward the cab, and round
-      const f = this.from, k = clamp(this.t / 1.5, 0, 1), inn = Math.min(1, k * 3.2), pull = clamp((k - 0.18) / 0.72, 0, 1), curl = OPEN + (-2.75 - OPEN) * Math.pow(k, 1.6), r = f.r - 2.7 * pull, y = this.g0 - 0.85 * inn + 0.35 * Math.max(0, pull - 0.7) + this.deep; this.x = to(this.x, Math.max(2.9, r) - ARM.tip * Math.cos(curl), 6 * dt); this.y = to(this.y, y - ARM.tip * Math.sin(curl), 6 * dt); this.curl = curl;
+      const f = this.from, k = clamp(this.t / 1.5, 0, 1), inn = Math.min(1, k * 3.2), pull = clamp((k - 0.18) / 0.72, 0, 1), curl = OPEN + (-2.75 - OPEN) * Math.pow(k, 1.6), r = f.r - 2.7 * pull, y = Math.min(this.g0, this._ground(f.yaw, Math.max(2.4, r - 0.8)) + 0.2) - 0.85 * inn + 0.35 * Math.max(0, pull - 0.7) + this.deep; this.x = to(this.x, Math.max(2.9, r) - ARM.tip * Math.cos(curl), 6 * dt); this.y = to(this.y, y - ARM.tip * Math.sin(curl), 6 * dt); this.curl = curl;
       if (this.dig) {
         const q = this.teeth, c = spot(v, 0, 0, this.z), dx = q[0] - c[0], dz = q[2] - c[2], L = Math.hypot(dx, dz) || 1, W = works(v.world), room = this.cap - this.load, got = room > 0.01 ? W.cut(q[0], q[2], dx / L, dz / L, ARM.wide / 2, -0.3, 0.35, () => q[1], room, 0.5) : { v: 0, hard: 0 };
         this.load += got.v; this.took += got.v; if (got.v > 0.003) this.cutting = 1; if (got.hard > 0.05) { this.deep += Math.min(got.hard, dt * 2.2); this.met = 1; if (!this.hit) { this.hit = true; this._say("rock"); } }
