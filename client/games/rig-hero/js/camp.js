@@ -61,6 +61,20 @@ export class CampView extends TripView {
       const U = this.sky.dome.material.uniforms;
       U.uZ.value.setRGB(0.005, 0.012, 0.036); U.uH.value.setRGB(0.045, 0.075, 0.13);
     }
+    else {
+      const noon=this.light==="trail", gold=this.light==="golden";
+      const sun=this.sky.sun, U=this.sky.dome.material.uniforms;
+      // Keep the key across the visible flank, with enough blue bounce into the grille.
+      this.sunDir.set(.81,noon?1.12:gold?.32:.23,noon?-.34:.42).normalize();
+      sun.color.set(noon?"#fff6e5":gold?"#ffbf78":"#ffb9a5");
+      sun.intensity=noon?2.48:gold?2.04:1.24;
+      this.hemi.color.set(noon?"#dceeff":gold?"#ffead5":"#ffdee4");
+      this.hemi.groundColor.set(noon?"#b6a99a":"#a58179");
+      this.hemi.intensity=noon?1.17:gold?.98:.88;
+      U.uZ.value.setRGB(...(noon?[.085,.34,.76]:gold?[.115,.245,.43]:[.19,.21,.38]));
+      U.uH.value.setRGB(...(noon?[.7,.85,.98]:gold?[1,.615,.29]:[.94,.54,.55]));
+      sun.shadow.radius=noon?1:gold?1.65:2.4;
+    }
     const sh = this.sky.sun.shadow.camera; Object.assign(sh, { left: -7.5, right: 7.5, top: 7.5, bottom: -7.5 }); sh.updateProjectionMatrix();
   }
   ground(x, z) { try { return this.place._rise ? this.place._rise(x, z) : 0; } catch (e) { return 0; } }
