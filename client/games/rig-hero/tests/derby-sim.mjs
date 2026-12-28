@@ -3,10 +3,10 @@
 import { loadWorld } from "./harness.mjs";
 import { Vehicle } from "../js/physics.js";
 import { RIG } from "../js/rigs.js";
-import { Damage, DerbyDriver, Heat, Pit, grid, armsOf, WAIT_OF, ROUND_OF, ray, strike } from "../js/derby-core.js";
+import { CLAY, Damage, DerbyDriver, Heat, Pit, grid, armsOf, WAIT_OF, ROUND_OF, ray, strike } from "../js/derby-core.js";
 
 export const REST = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true };
-export async function pitWorld() { const w = await loadWorld("k4"); const pit = new Pit(38, 25, 13, w.meta.arena.y); w.props = pit; return { w, pit }; }
+export async function pitWorld() { const w = await loadWorld("k4"); const pit = new Pit(38, 25, 13, w.meta.arena.y); w.props = pit; w.clay = CLAY; return { w, pit }; }
 export function field(w, pit, rigs, level, seed = 1) {
   w.restore(); const cars = rigs.map((id, k) => { const veh = new Vehicle(RIG[id], new Set(), w), c = { veh, name: RIG[id].name, id, k, arms: armsOf(RIG[id]), ready: {} }; c.dmg = new Damage(RIG[id], veh); c.drv = new DerbyDriver(level, seed * 31 + k * 7 + 1); const g = grid(pit, k, rigs.length); veh.place(g.x, g.z, g.hd); for (let i = 0; i < 60; i++) veh.step(1 / 60, REST); return c; });
   return cars;
