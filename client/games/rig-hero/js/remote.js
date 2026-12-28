@@ -26,7 +26,7 @@ export function pack(veh, s, inp, t, ms = 0) {
   let slip = 0; for (let i = 0; i < 4; i++) slip = slip * 10 + Math.min(9, Math.round((W[i].slip || 0) * 9));
   const G = veh.gun, h = G && G.hit, gun = G ? [r3(G.yaw), r3(G.el), G.n, ...(h ? h.map(r3) : [0, 0, 0])] : [];
   return [r3(t), r3(p[0]), r3(p[1]), r3(p[2]), r4(q[0]), r4(q[1]), r4(q[2]), r4(q[3]), r3(v[0]), r3(v[1]), r3(v[2]), r3(veh.steer),
-    r3(W[0].c), r3(W[1].c), r3(W[2].c), r3(W[3].c), r3(W[0].roll % 6283.185), r3(W[1].roll % 6283.185), r3(W[2].roll % 6283.185), r3(W[3].roll % 6283.185), flags, Math.round(s * 10) / 10, slip, trailNo(veh.world.meta.id), ms || 0, ...gun];
+    r3(W[0].c), r3(W[1].c), r3(W[2].c), r3(W[3].c), r3(W[0].roll % 6283.185), r3(W[1].roll % 6283.185), r3(W[2].roll % 6283.185), r3(W[3].roll % 6283.185), flags, Math.round(s * 10) / 10, slip, trailNo(veh.world.meta.place || veh.world.meta.id), ms || 0, ...gun];
 }
 
 // The driver's name on a small plate that floats over their rig. The plate is as wide as the name needs.
@@ -52,13 +52,13 @@ export class RemoteRig {
     this.tag = nameTag(this.name); this.tag.visible = false; game.scene.add(this.tag);
     this.mode = "player"; this.i = 0; this.s = 0; this.strap = false; this.pulling = false; this.seen = false; this.quiet = 0;
     this.inp = { drive: 0, brake: 0, steer: 0, reverse: false, handbrake: false };
-    this.link = new LinkMeter(); this.bars = null; this.buf = []; this.lead = null;     // lead: how far this driver's clock runs ahead of ours
+    this.link = new LinkMeter(); this.bars = null; this.buf = []; this.lead = null; this.delay = DELAY;     // lead: how far this driver's clock runs ahead of ours
     this._a = [0, 0, 0]; this._b = [0, 0, 0];
   }
   // A report came in.
   take(a, now) {
     if (a.length < 22) return; this.link.heard(now, a[24]);
-    if (a[23] && a[23] !== trailNo(this.w.meta.id)) return this.lose();
+    if (a[23] && a[23] !== trailNo(this.w.meta.place || this.w.meta.id)) return this.lose();
     const b = this.buf, last = b[b.length - 1];
     if (last && a[0] <= last[0]) { if (last[0] - a[0] < 30) return; b.length = 0; this.lead = null; }   // out of order: drop. Far back: their clock restarted
     // wheel turn is sent wrapped: unwrap it against the last report so the wheels never spin backwards between two
@@ -83,7 +83,7 @@ export class RemoteRig {
   advance(dt, now) {
     this.quiet += dt; const b = this.buf; if (!this.seen || !b.length) return;
     this.veh.time += dt;
-    const t = now + this.lead - (this.near ? 0 : DELAY);      // (the other half of a split screen reports every frame: nothing to wait for)
+    const t = now + this.lead - (this.near ? 0 : this.delay);      // (the other half of a split screen reports every frame: nothing to wait for)
     let k = b.length - 1;
     while (k > 0 && b[k - 1][0] > t) k--;
     const hi = b[k], lo = k > 0 ? b[k - 1] : hi, span = hi[0] - lo[0];
@@ -144,6 +144,7 @@ export class RemoteRig {
       me.strap.ax = b[0]; me.strap.ay = b[1]; me.strap.az = b[2];
       if (Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) > me.strap.len + 5 || this.quiet > LOST) { this.unstrap(true); note = "The strap came off."; }
     }
+    if (this.g.derby) return note;      // the derby has its own way with rigs that meet (js/derby-link.js)
     // Split screen: the other rig is in this same browser, so a touch is worked out once, by the first half, on both rigs.
     // (Each doing its own half of it, one after the other, the second would find the hit already taken out of the first.)
     const n = this.g.net, real = n && this.near ? n.peerVeh() : null; if (real && !n.first) return note;
