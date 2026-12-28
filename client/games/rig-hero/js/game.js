@@ -979,7 +979,8 @@ export class Game {
     if (this.kid) { if (code === "Escape") this.togglePause(); else if (code === "KeyH" && !this.paused) this.kid.toot(); return; }      // small hands on a keyboard: only the arrows, H for the horn, and Esc
     if (code === "Escape" || code === "KeyP") return this.togglePause();
     if (this.paused) return;
-    const m = { Digit1: () => this.setTC("2H"), Digit2: () => this.setTC("4H"), Digit3: () => this.setTC("4L"), KeyT: () => this.cyclePressure(), KeyF: () => this.cannon && this.cannon.mine ? this.cannon.press() : this.toggleLock("front"), KeyR: () => this.toggleLock("rear"),
+    if (this.sight && this.sight.code(code)) return;      // a weapon's key (js/crosshair.js)
+    const m = { Digit1: () => this.setTC("2H"), Digit2: () => this.setTC("4H"), Digit3: () => this.setTC("4L"), KeyT: () => this.cyclePressure(), KeyF: () => this.toggleLock("front"), KeyR: () => this.toggleLock("rear"),
       KeyQ: () => !this.play && this.toggleRearSteer && this.toggleRearSteer(), KeyE: () => this.ejectPod(), Digit0: () => this.toggleNight(), Digit4: () => this.cycleAids(), Digit5: () => this.toggleLaunch(), KeyG: () => this.useGear("nitrous"), KeyL: () => this.jumpToConvoy(), Digit6: () => this.regroup && this.regroup.press(), Enter: () => { if (document.activeElement && document.activeElement.tagName === "BUTTON") return; if (this.check && this.check.open) this.check.answer(1); else if (this.drag && !this.kid && !this.drag.racing()) this.drag.press(); }, KeyO: () => this.skipAhead(), KeyB: () => this.toggleSway(), KeyN: () => this.toggleTurnAssist(), KeyK: () => this.toggleCrawl(), BracketLeft: () => this.setCrawlSpeed(this.veh.crawlSpeed - 1), BracketRight: () => this.setCrawlSpeed(this.veh.crawlSpeed + 1), KeyM: () => this.cycleMode(), KeyC: () => this.nextCamera(), KeyG: () => this.hud.showDash(), KeyX: () => this.useGear("winch"), KeyZ: () => this.useGear("winch-pull"), KeyJ: () => this.net ? this.pressVoice() : this.toggleConvoy(), KeyU: () => this.toggleStrap(), KeyV: () => this.useGear("traction-boards"), KeyH: () => this.useGear("shovel"), Backspace: () => this.reset(), KeyY: () => this.retry(), KeyI: () => this.hud.shifter.toggle(), Period: () => this.hud.shifter.by(1), Comma: () => this.hud.shifter.by(-1) };
     if (m[code]) m[code]();
   }
@@ -1113,7 +1114,7 @@ export class Game {
     this.model.sync(this.inp); if (this.wrecker) this.wrecker.update(dt, CALM); this._nod(dt); this._jet(dt); this._nos(dt); this._wreck(dt); if (this.gadgets && this.gadgets.post) this.gadgets.post(dt);
     for (const c of this.rigs()) { c.sync(); if (c.grime) c.grime.update(dt, this.rain); }
     this.grime.update(dt, this.rain); if (this.race) this.race.sync(dt);
-    this._camera(this.app.hooks && this.app.hooks.dt || dt); if (this.cannon) this.cannon.draw();
+    this._camera(this.app.hooks && this.app.hooks.dt || dt); if (this.cannon) this.cannon.draw(); if (this.gadgets && this.gadgets.draw) this.gadgets.draw();
     const c = this.camera.position;
     this.view.update(v.p[0], v.p[2], 1, this.q);
     this.view.light.time.value = performance.now() / 1000;
