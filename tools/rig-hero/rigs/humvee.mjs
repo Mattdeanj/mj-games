@@ -1,89 +1,128 @@
 // node tools/rig-hero/rigs/humvee.mjs : builds client/games/rig-hero/models/humvee.glb.
-// AM General HMMWV with the four-door hard top and slant back: a wide flat body, the bonnet falling to a slotted
-// grille with the lamps set in, flat two-pane screen, doors pressed with an X, the air intake on the wing and
-// eight-bolt wheels. Lines are an estimate from photographs.
-import { truck, curve, line, mix, seq, rect, fillet, circle, T, PI } from "../truck.mjs";
-const L = 4.64,
-  a0 = 1.98,
-  a1 = 2.16,
-  b0 = 3.62,
-  b1 = 4.5;
-const wheels = (M) => ({ tw: 0.31, rimR: 0.46, tread: "mt", face: "steel", n: 12, dish: 0.35, faceMat: M.rim, rimMat: M.rim, cap: M.rim, lugs: 8, beadlock: M.rim });
-await truck("humvee", {
-  mats: (mat) => ({ paint: mat("Paint", 0xb89a66, 0.05, 0.6, { clearcoat: 0.6, clearcoatRoughness: 0.7 }), rim: mat("Rim", 0xa88c5c, 0.15, 0.6), roof: mat("Roof", 0xb89a66, 0.05, 0.62) }),
-  kinks: [a0],
-  body: {
-    s0: 0.1,
-    s1: 4.56,
-    plan: curve([[0.1, 0.98], [0.3, 1.04], [4.4, 1.04], [4.56, 1.03]]),
-    shoulder: line([[0.1, 0.98], [0.5, 1.1], [a0 - 0.02, 1.26], [a0 + 0.02, 1.32], [L, 1.32]]),
-    top: line([[0.1, 1.0], [0.5, 1.14], [a0 - 0.02, 1.3], [a0 + 0.02, 1.32], [L, 1.32]]),
-    rocker: 0.62,
-    waist: 0.9,
-    tuck: 0,
-    tumble: 0,
-    rs: 0.03,
-    crownP: 10,
-    lip: 0.08,
+// AM General HMMWV with the four-door hard top and slant back, drawn panel by panel (panels.mjs, classic-bits.mjs): a wide flat
+// body, a one-piece bonnet falling to a slotted face with the lamps let in, a flat two-pane screen, doors pressed with an X,
+// the intake cap on the right wing and bolted two-piece wheels. Sizes are the published ones; the shapes are drawn by eye.
+import { truck, curve, line } from "../truck.mjs";
+import { classic, pressed, around, onCircle, grow, PI, mix, clamp, smooth, seq, circle, rect, fillet } from "../classic-bits.mjs";
+const { sin, cos, abs, max, min, hypot } = Math;
+const L = 4.64, S1 = 4.56, BELT = 1.32, GUT = 1.73, SILL = 0.62, HW = 1.04, a0 = 1.98, a1 = 2.16, b0 = 3.62, b1 = 4.5;
+const plan = curve([[0.1, 0.985], [0.3, 1.025], [0.6, HW], [4.4, HW], [S1, HW]]), H = curve([[0.1, 1.0], [0.25, 1.048], [0.5, 1.106], [1.0, 1.178], [1.6, 1.252], [1.96, 1.296], [2.3, 1.32], [L, 1.32]]);
+// the wheel: two steel halves held by a ring of bolts, slotted near the rim, eight studs round the geared hub
+const wheels = (M) => ({
+  tw: 0.31, rimR: 0.46, tread: "mt", rimMat: M.rim, dish: 0.35, lip: 0.022, brake: false,
+  face: (w) => {
+    const { lathe, inR } = w, x = pressed(w, { m: M.rim, drum: true, depth: 0.012, bev: 0.004, rise: 0.12, land: 0.55, nuts: 8, nutR: 0.36, nut: M.hub, nutH: 0.022, holes: around(8, (c, s, i, a) => onCircle(rect(0, 0, inR * 0.24, inR * 0.12, inR * 0.05, 4), inR * 0.8, a)) }), q = inR * 0.24;
+    pressed(w, { m: M.rim, drum: false, holes: around(8, (c, s, i, a) => onCircle(rect(0, 0, inR * 0.24, inR * 0.12, inR * 0.05, 4), inR * 0.8, a)), rise: 0.12, land: 0.9, nuts: 12, nutR: 0.63, nut: M.hub, nutH: 0.014, swell: 0.0088 });
+    lathe(M.rim, [[0, x + 0.05], [q * 0.75, x + 0.049], [q * 0.9, x + 0.043], [q * 0.95, x + 0.03], [q * 1.05, x + 0.02], [q * 1.1, x - 0.004]], { n: 32 }); lathe(M.hub, [[0, x + 0.057], [q * 0.28, x + 0.056], [q * 0.3, x + 0.049]], { n: 6 });
   },
+});
+await truck("humvee", {
+  skin: false,
+  mats: (mat) => ({
+    paint: mat("Paint", 0xb89a66, 0.03, 0.66, { clearcoat: 0.52, clearcoatRoughness: 0.75 }), rim: mat("Rim", 0xa88c5c, 0.1, 0.66), roof: mat("Roof", 0xb89a66, 0.03, 0.68), seal: mat("Seal", 0x131312, 0, 0.8), hub: mat("Hub", 0x5a5138, 0.4, 0.55),
+    ink: mat("Ink", 0x1c1b18, 0, 0.8), cloth: mat("Cloth", 0x5c5a45, 0, 0.9), cabin: mat("Cabin", 0x3a382d, 0.02, 0.85), iron: mat("Iron", 0x2b2a27, 0.35, 0.6),
+  }),
+  body: { s0: 0.1, s1: S1, plan, shoulder: line([[0.1, 0.98], [0.5, 1.09], [a0 - 0.02, 1.28], [a0 + 0.02, 1.32], [L, 1.32]]), top: line([[0.1, 1.0], [0.5, 1.12], [a0 - 0.02, 1.3], [a0 + 0.02, 1.32], [L, 1.32]]), rocker: SILL, waist: 0.9, tuck: 0, tumble: 0, rs: 0.03, crownP: 10, lip: 0.08 },
   arch: { W: 0.6, H: 0.55, n: 4.5, lift: 0.0 },
-  cab: (M) => ({ a0, a1, b0, b1, rail: 1.75, crown: 0.012, roofR: 0.03, tumble: 0.05, inset: 0.03, bow: 0, backBow: 0, backGlass: M.paint, pillars: [[2.86, 0, 0.1, M.paint]], pillarW: 0.09, backW: 0.1, sideGlass: [[M.glass, a0, 3.56], [M.paint, 3.56, b1]], roofMat: M.paint, post: M.paint }),
+  cab: { a0, a1, b0, b1, rail: 1.75, tumble: 0.05 },
   wheels,
   draw(c) {
-    const { S, M, v, zs, flankX, seam, seamTop, archTrim, bumper, patch, side, rail, topAt } = c;
-    // bonnet: raised louvred vent, lifting eyes, hold-downs; the intake on the right wing
-    S.box(M.paint, 0, topAt(1.1, 0)[1] + 0.02, zs(1.1), 0.7, 0.045, 0.6, { b: 0.012, rx: -0.14 });
-    for (let i = 0; i < 9; i++) S.box(M.black, 0, topAt(0.86 + i * 0.06, 0)[1] + 0.046, zs(0.86 + i * 0.06), 0.6, 0.006, 0.03, { rx: -0.14 });
-    for (const sx of [-1, 1]) {
-      S.ring(M.steel, sx * 0.5, topAt(0.4, 0.5)[1] + 0.03, zs(0.4), 0.03, 0.009, { axis: "x", n: 12 });
-      S.box(M.black, sx * 1.045, 1.1, zs(1.5), 0.016, 0.08, 0.03);
+    const { S, M, v, zs, arches } = c, B = classic(c), { panel, band, gap, letters, rivets, FW, BK, UP, both } = B, P = M.paint;
+    // ------------------------------------------------------------------ the side: upright and flat, the glass leaning in a little above the belt
+    const t = (y) => (y - BELT) / (GUT - BELT), up = (y) => 1.03 - 0.055 * t(y), RC = 0.03, uB = S1 - RC + (RC * PI) / 2;
+    const X = (s, y) => mix(plan(clamp(s, 0.1, S1)), up(y), smooth(BELT - 0.003, BELT + 0.014, y)), side = B.wrap(X, S1, RC), gs = (a, b, d = 0.07) => { const n = max(2, Math.ceil((b - a) / d)); return seq(n - 1, (i) => mix(a, b, (i + 1) / n)); }, gy2 = (a, b) => gs(a, b, 0.055);
+    // ------------------------------------------------------------------ the bonnet: one moulding, its skirt running down over the wheels
+    const HS = 0.86, E = 1.945, Rb = 0.045, hoodY = (s) => H(s), edge = (s) => H(s) - 0.05;
+    panel(P, [[0.1, edge(0.1)], [0.1, 0.966], ...B.cut(0, 0.966, HS), [B.footS(0, HS, 1), HS], [E, HS], [E, edge(E)], ...seq(17, (i) => { const s = mix(E, 0.1, (i + 1) / 18); return [s, edge(s)]; })], side, { gu: gs(0.1, E, 0.055), gv: gy2(0.86, 1.28), r: 0.003, th: 0.014 });
+    const slope = B.bonnet({ w: (s) => plan(clamp(s, 0.1, S1)), h: hoodY, R: Rb, crown: 0.006, s0: 0.1, nose: 0.045, dip: 0.028, bump: (a, s) => 0.012 * smooth(0.6, 0.575, a) * smooth(0.42, 0.45, a) * smooth(0.34, 0.42, s) * smooth(1.86, 1.78, s) }), hx = (s) => plan(clamp(s, 0.1, S1)) - Rb + 1.5 * Rb;
+    const hv = [0.103, 0.107, 0.114, 0.124, 0.138, 0.16, 0.2, 0.26, 0.33, 0.36, 0.39, 0.42, 0.5, ...seq(21, (i) => 0.56 + i * 0.06), 1.8, 1.83, 1.86], hc = [0.07, 0.14, 0.21, 0.28, 0.34, 0.38, 0.42, 0.435, 0.45, 0.51, 0.575, 0.588, 0.6, 0.66, 0.73, 0.8, 0.87, 0.93, 0.955, 0.97, 0.985, 0.995, 1.004, 1.012, 1.02, 1.03, 1.04, 1.05];
+    const louv = rect(0, 1.16, 0.62, 0.62, 0.03, 4), hooks = both.map((sx) => rect(sx * 0.51, 0.62, 0.05, 0.13, 0.012, 3)), he = seq(15, (i) => { const s = mix(0.1, E, i / 14); return [hx(s), s]; });
+    panel(P, [...he, ...he.slice().reverse().map(([x, s]) => [-x, s])], slope, { two: false, out: UP, holes: [louv, ...hooks], gu: hc.flatMap((x) => [-x, x]).concat(0).sort((a, b) => a - b), gv: hv, th: 0.016, r: 0.004 });
+    // the louvre in the middle: a raised frame round slats that face back
+    panel(P, grow(louv, 0.035), slope, { two: false, out: UP, holes: [grow(louv, -0.012)], lift: 0.016, th: 0.03, r: 0.006, rs: 3, gu: 0.08, gv: 0.08 }); S.box(M.black, 0, H(1.16) - 0.05, zs(1.16), 0.64, 0.01, 0.64, { rx: -0.13 }); for (let i = 0; i < 11; i++) { const s = 0.885 + i * 0.055; S.box(P, 0, slope(0, s)[1] - 0.004, zs(s), 0.6, 0.006, 0.05, { rx: 0.34 }); } for (const x of [-0.15, 0.15]) S.box(P, x, slope(0, 1.16)[1] - 0.006, zs(1.16), 0.014, 0.024, 0.6, { rx: -0.13 });
+    for (const [x, s] of [...both.flatMap((sx) => [0.9, 1.16, 1.42].map((q) => [sx * 0.327, q])), [-0.2, 0.834], [0, 0.834], [0.2, 0.834], [-0.2, 1.486], [0, 1.486], [0.2, 1.486]]) { const p = slope(x, s); S.disc(M.hub, p[0], p[1] + 0.017, p[2], 0.008, 0.006, { axis: "y", n: 6 }); }
+    // the front lifting shackles, standing up through it
+    for (const sx of both) { const x = sx * 0.51, y = slope(0.51, 0.62)[1]; S.box(M.iron, x, y - 0.03, zs(0.62), 0.03, 0.09, 0.075, { b: 0.006 }); S.tube(M.iron, [[x, y - 0.01, zs(0.585)], [x, y + 0.045, zs(0.58)], [x, y + 0.078, zs(0.62)], [x, y + 0.045, zs(0.66)], [x, y - 0.01, zs(0.655)]], 0.0115, { n: 8, seg: 24 }); band(M.seal, rect(sx * 0.51, 0.62, 0.05, 0.13, 0.012, 3), slope, 0.012, 0.002, { two: false, out: UP, lift: 0.003, r: 0.0015, gu: 9, gv: 9 }); }
+    // seams, rubber catches, grab handles, side lamps
+    gap(M.black, [[B.footS(0, HS, 1), HS - 0.004], [E + 0.004, HS - 0.004], [E + 0.004, edge(E) + 0.01]], side, { w: 0.03 }); gap(M.black, [[-1.0, E + 0.004], [1.0, E + 0.004]], slope, { two: false, w: 0.03, out: UP });
+    for (const s of [1.62]) { const x = X(s, 0.9); S.box(M.seal, x + 0.006, 0.9, zs(s), 0.014, 0.12, 0.036, { b: 0.005, two: true }); S.box(M.iron, x + 0.014, 0.945, zs(s), 0.014, 0.022, 0.05, { b: 0.004, two: true }); S.box(M.iron, x + 0.008, 0.835, zs(s), 0.012, 0.03, 0.05, { b: 0.004, two: true }); }
+    { const x = X(1.34, 1.02); S.tube(P, [[x - 0.004, 1.02, zs(1.24)], [x + 0.036, 1.02, zs(1.25)], [x + 0.036, 1.02, zs(1.43)], [x - 0.004, 1.02, zs(1.44)]], 0.008, { n: 7, seg: 20, two: true }); }
+    for (const [s, y, m] of [[1.3, 0.935, M.amber], [4.545 - 0.045, 1.24, M.tail]]) { const x = X(s, y); S.box(M.black, x + 0.003, y, zs(s), 0.01, 0.052, 0.085, { b: 0.003, two: true }); S.box(m, x + 0.009, y, zs(s), 0.008, 0.036, 0.068, { b: 0.003, two: true }); }
+    // ------------------------------------------------------------------ the lower body between the wheels: footwell panel, sill, two doors with their X
+    const F1 = 2.0, D1 = 2.012, DM = 2.83, DR = 3.555, DB = 0.672, TOP = GUT - 0.004, lean = (y) => 2.012 + 0.185 * clamp(t(y));
+    panel(P, [[B.footS(0, SILL, 1), SILL], [F1, SILL], [F1, BELT - 0.004], [E + 0.01, BELT - 0.006], [E + 0.01, HS - 0.01], [B.footS(0, HS - 0.01, 1), HS - 0.01], ...B.cut(0, 5, SILL).filter(([, y]) => y < HS - 0.02).reverse()], side, { gu: gs(1.1, F1, 0.05), gv: gy2(SILL, BELT), r: 0.003 });
+    const ga = arches[1], big = B.cut(1, DB, DB, 80).map(([s, y]) => [ga.c + ((s - ga.c) * (ga.W + 0.05)) / ga.W, v.r + ((y - v.r) * (ga.H + 0.05)) / ga.H]).filter(([s]) => s < DR - 0.02), q0 = big[0][0];
+    const wA = fillet([[lean(1.375) + 0.058, 1.375], [DM - 0.065, 1.375], [DM - 0.065, 1.682], [lean(1.682) + 0.058, 1.682]], 0.035, 5), wB = rect((DM + DR) / 2 + 0.005, 1.5285, DR - DM - 0.135, 0.307, 0.035, 5);
+    const dOpt = (a, b) => ({ gu: gs(a, b, 0.024), gv: [...gs(DB, BELT, 0.026), BELT - 0.003, BELT + 0.003, BELT + 0.009, BELT + 0.015, 1.36, 1.43, 1.53, 1.63, 1.7], back: M.cabin, th: 0.024, r: 0.0045 });
+    panel(P, fillet([[D1, DB, 0.02], [DM - 0.005, DB, 0.02], [DM - 0.005, TOP, 0.02], [lean(TOP), TOP, 0.02], [lean(BELT + 0.01), BELT + 0.01, 0.01], [D1, BELT - 0.01, 0.01]], 0, 5), side, { holes: [wA], ...dOpt(D1, DM) });
+    panel(P, [[DM + 0.005, DB], [q0 - 0.004, DB], ...big.map(([s, y]) => [s - 0.006, y + 0.004]), [DR - 0.005, big.at(-1)[1] + 0.004], [DR - 0.005, TOP], [DM + 0.005, TOP]], side, { holes: [wB], ...dOpt(DM, DR) });
+    for (const w of [wA, wB]) { B.pane(M.glass, w, side, { w: 0.014, over: 0.008 }); band(P, grow(w, 0.016), side, 0.016, 0, { lift: 0.007, r: 0.003, gu: 0.2, gv: 0.2 }); }
+    for (const p of [[[F1 + 0.006, SILL], [F1 + 0.006, BELT - 0.002]], [[DM, DB - 0.01], [DM, BELT]], [[DM, BELT + 0.008], [DM, TOP]], [[DR, big.at(-1)[1]], [DR, BELT]], [[DR, BELT + 0.008], [DR, TOP]], [[D1, DB - 0.004], [q0, DB - 0.004]], big.filter((_, i) => i % 3 === 0)]) gap(M.black, p, side, { w: 0.03 });
+    panel(P, [[F1 + 0.01, SILL], [B.footS(1, SILL, 0), SILL], [B.footS(1, DB - 0.01, 0), DB - 0.01], [F1 + 0.01, DB - 0.01]], side, { gu: gs(F1, 3.3, 0.1), r: 0.003 });
+    // the pressings: raised ribs, corner to corner
+    const rib = (a, b, w = 0.045) => { const d = [b[0] - a[0], b[1] - a[1]], l = hypot(...d), n = [(-d[1] / l) * w * 0.5, (d[0] / l) * w * 0.5]; panel(P, fillet([[a[0] - n[0], a[1] - n[1]], [b[0] - n[0], b[1] - n[1]], [b[0] + n[0], b[1] + n[1]], [a[0] + n[0], a[1] + n[1]]], w * 0.45, 4), side, { lift: 0.0085, th: 0.012, r: 0.0075, rs: 3, gu: 0.09, gv: 0.09 }); };
+    const cross = (x0, x1, y0, y1) => { const m = [(x0 + x1) / 2, (y0 + y1) / 2], k = 0.036; rib([x0, y0], [x1, y1]); for (const [p, q] of [[[x0, y1], m], [m, [x1, y0]]]) { const d = [q[0] - p[0], q[1] - p[1]], l = hypot(...d), e = q === m ? -k : 0, f = p === m ? k : 0; rib([p[0] + (d[0] / l) * f, p[1] + (d[1] / l) * f], [q[0] + (d[0] / l) * e, q[1] + (d[1] / l) * e]); } };
+    cross(D1 + 0.075, DM - 0.075, DB + 0.07, 1.245); cross(DM + 0.075, DR - 0.07, 1.1, 1.255);
+    // paddle handles, hinges at each front edge
+    for (const s of [DM - 0.09, DR - 0.085]) { const y = 1.285, x = X(s, 1.28); S.box(M.iron, x + 0.004, y, zs(s), 0.012, 0.05, 0.115, { b: 0.004, two: true }); S.box(M.seal, x + 0.016, y + 0.002, zs(s + 0.006), 0.018, 0.024, 0.09, { b: 0.006, seg: 2, two: true }); }
+    for (const [s, ys] of [[F1 + 0.008, [0.78, 1.17]], [DM + 0.002, [1.05, 1.21]]]) for (const y of ys) B.hinge(P, X, s, y, { l0: 0.045, l1: 0.055, h: 0.06, t: 0.009, bolts: M.hub });
+    // ------------------------------------------------------------------ the back body, the wheel-arch edges
+    panel(P, [[DR + 0.005, big.at(-1)[1] - 0.05], ...B.cut(1, 0.5, SILL).filter(([s]) => s > DR + 0.005), [B.footS(1, SILL, 1), SILL], [uB + 0.02, SILL], [uB + 0.02, BELT], [DR + 0.005, BELT]], side, { out: [1, 0, 0.5], gu: [...gs(DR, 4.5, 0.055), ...seq(7, (i) => S1 - RC + ((uB - S1 + RC) * i) / 6)], gv: gy2(SILL, BELT), r: 0.003 });
+    const lp = [[-0.012, -0.03], [-0.012, 0.01], [-0.004, 0.016], [0.022, 0.016], [0.03, 0.008], [0.032, -0.002]]; B.lip(P, 0, lp, (s, y) => plan(clamp(s, 0.1, S1)), { y0: 0.975, y1: SILL + 0.01, n: 60 }); B.lip(P, 1, lp, () => HW, { y0: SILL + 0.01, n: 60 });
+    rivets(M.hub, seq(9, (i) => [3.66 + i * 0.1, 1.285]), side, { rad: 0.0065 });
+    // ------------------------------------------------------------------ the face: seven slots, round lamps let in, marker and blackout lamps beside them
+    const face = (x, y) => [x, y, zs(0.1)], slot = seq(7, (i) => rect(-0.282 + i * 0.094, 0.8, 0.056, 0.25, 0.014, 3)), LP = 0.625;
+    const eye = both.map((sx) => circle(sx * LP, 0.815, 0.112, 32)), top = 0.955; panel(P, rect(0, (0.645 + top) / 2, 1.57, top - 0.645, 0.012, 3), face, { two: false, out: FW, holes: [...slot, ...eye], th: 0.05, r: 0.007, rs: 3, gu: 0.055, gv: 0.05 }); S.box(M.black, 0, 0.8, zs(0.2), 1.5, 0.3, 0.02);
+    for (const sx of both) S.box(P, sx * 0.772, 0.8, zs(0.155), 0.02, 0.3, 0.1, { b: 0.004 });
+    for (let i = 0; i < 6; i++) S.box(M.black, 0, 0.7 + i * 0.04, zs(0.165), 0.62, 0.007, 0.03); // the oil cooler's grid behind the slots
+    panel(P, [[-0.968, top + 0.004], [0.968, top + 0.004], [0.968, edge(0.1) + 0.028], [-0.968, edge(0.1) + 0.028]], face, { two: false, out: FW, th: 0.02, r: 0.003, gu: 0.08, gv: 9 });
+    for (const sx of both) {
+      const x = sx * LP; S.disc(M.black, x, 0.815, zs(0.15), 0.12, 0.01, { n: 32 }); B.lamp(x, 0.815, zs(0.128), 0.094, { two: false, ribs: 11, ring: M.iron }); for (let i = 0; i < 3; i++) { const a = 0.5 + (i * 2 * PI) / 3; S.disc(M.hub, x + 0.121 * cos(a), 0.815 + 0.121 * sin(a), zs(0.098), 0.0065, 0.006, { n: 6 }); }
+      B.button(M.amber, sx * 0.432, 0.868, zs(0.1), 0.036, -1, { base: M.iron, two: false, h: 0.016, dome: 0.45 }); S.disc(M.iron, sx * 0.432, 0.752, zs(0.094), 0.04, 0.02, { n: 24 }); S.box(M.black, sx * 0.432, 0.752, zs(0.083), 0.058, 0.02, 0.004, { b: 0.003 }); S.box(M.bowl, sx * 0.432, 0.7515, zs(0.081), 0.046, 0.007, 0.002); S.box(M.iron, sx * 0.432, 0.768, zs(0.074), 0.062, 0.006, 0.02, { rx: 0.2 });
     }
-    S.rod(M.paint, [0.82, 1.2, zs(1.62)], [0.82, 1.46, zs(1.62)], 0.045, { n: 12 });
-    S.disc(M.paint, 0.82, 1.5, zs(1.62), 0.085, 0.07, { axis: "y", n: 16, r2: 0.06 });
-    seamTop([[0.14, 0.9], [a0 - 0.04, 0.94]], 0.01);
-    // the face: slotted grille with lamps set into it, blackout lamps, bumper with shackles
-    const zf = zs(0.1);
-    const slots = seq(7, (i) => rect(-0.3 + i * 0.1, 0.8, 0.055, 0.22, 0.012, 2));
-    S.extrude(M.paint, rect(0, 0.8, 1.96, 0.36, 0.02), 0.03, { at: zf - 0.028, bevel: 0.006, holes: [...slots, circle(0.66, 0.8, 0.1, 20).reverse(), circle(-0.66, 0.8, 0.1, 20).reverse()] });
-    S.box(M.black, 0, 0.8, zf + 0.03, 1.7, 0.3, 0.01);
-    S.lampRound(0.66, 0.8, zf + 0.012, 0.09, { bezel: M.black, bw: 0.008 });
-    S.lampRound(0.86, 0.86, zf - 0.03, 0.035, { bezel: M.black, bw: 0.006, glow: M.amber, lens: false, depth: 0.02 });
-    S.lampRound(0.86, 0.74, zf - 0.03, 0.028, { bezel: M.black, bw: 0.006, lens: false, depth: 0.02 });
-    bumper(M.paint, "front", { yb: v.hApp, h: 0.13, depth: 0.1, hw: 1.04, sweep: 0, bevel: 0.008 });
-    for (const sx of [-1, 1]) {
-      S.box(M.paint, sx * 0.45, v.hApp + 0.065, zs(0.12), 0.08, 0.12, 0.14);
-      S.ring(M.steel, sx * 0.45, v.hApp + 0.05, zs(0.02), 0.04, 0.012, { axis: "y", n: 14 });
+    for (const sx of both) for (const y of [0.675, 0.925]) for (const x of [0.36, 0.52, 0.745]) S.disc(M.hub, sx * x, y, zs(0.098), 0.0075, 0.006, { n: 6 });
+    // ------------------------------------------------------------------ bumpers: a folded steel channel, tow shackles, the unit's stencils; two bumperettes behind with the pintle hook
+    const fb = v.hApp, rb = v.hDep, flat = [[0, -0.012], [0.08, 0], [0.92, 0], [1, -0.012]], bf = B.bumper(P, { dir: -1, s: 0.012, yb: fb, h: 0.118, hw: 1.02, back: 0.08, R: 0.03, sweep: 0.004, prof: flat }); S.box(P, 0, fb + 0.112, zs(0.052), 1.96, 0.008, 0.075); S.box(P, 0, fb + 0.005, zs(0.058), 1.96, 0.01, 0.08);
+    const shackle = (x, y, z, dir) => { S.box(M.iron, x, y, z + dir * 0.006, 0.105, 0.09, 0.012, { b: 0.004 }); for (const q of [-0.026, 0.026]) S.box(M.iron, x + q, y, z + dir * 0.028, 0.013, 0.062, 0.05, { b: 0.004 }); S.rod(M.steel, [x - 0.045, y, z + dir * 0.034], [x + 0.045, y, z + dir * 0.034], 0.009, { n: 10 }); S.tube(M.iron, [[x - 0.014, y, z + dir * 0.034], [x - 0.032, y - 0.05, z + dir * 0.04], [x, y - 0.086, z + dir * 0.044], [x + 0.032, y - 0.05, z + dir * 0.04], [x + 0.014, y, z + dir * 0.034]], 0.0105, { n: 8, seg: 28 }); for (const qx of both) for (const qy of both) S.disc(M.hub, x + qx * 0.042, y + qy * 0.035, z + dir * 0.014, 0.007, 0.006, { n: 6 }); };
+    for (const sx of both) { shackle(sx * 0.42, fb + 0.062, zs(0.055), -1); S.box(P, sx * 0.42, fb + 0.05, zs(0.13), 0.09, 0.09, 0.18); }
+    letters(M.ink, "HMV", [-0.72, fb + 0.06, zs(0.012) - 0.0015], { size: 0.056, depth: 0.0012, gapX: 0.012, right: [-1, 0, 0] }); letters(M.ink, "RH 41", [0.72, fb + 0.06, zs(0.012) - 0.0015], { size: 0.056, depth: 0.0012, gapX: 0.012, right: [-1, 0, 0] });
+    // ------------------------------------------------------------------ cowl and the flat two-pane screen
+    const cowl = (x, s) => [x, 1.294 + (s - E) * 0.34, zs(s)]; panel(P, [[-1.012, E + 0.01], [1.012, E + 0.01], [1.012, 2.03], [-1.012, 2.03]], cowl, { two: false, out: UP, th: 0.02, r: 0.004, gu: 0.08, gv: 0.03 }); for (const sx of both) for (let i = 0; i < 7; i++) S.box(M.black, sx * (0.24 + i * 0.07), cowl(0, 1.972)[1] + 0.001, zs(1.972), 0.045, 0.003, 0.016, { rx: -0.33 });
+    const sS = (y) => 1.985 + 0.185 * t(y), scr = (x, y) => [x, y, zs(sS(y))], panes = both.map((sx) => rect(sx * 0.466, 1.532, 0.86, 0.325, 0.03, 5));
+    panel(P, [[-up(BELT), BELT - 0.006], [up(BELT), BELT - 0.006], [up(GUT), GUT + 0.004], [-up(GUT), GUT + 0.004]], scr, { two: false, out: FW, holes: panes, th: 0.045, r: 0.005, back: M.cabin, gu: 0.06, gv: 0.045 }); for (const o of panes) { B.pane(M.glass, o, scr, { two: false, out: FW, w: 0.016, over: 0.012, lift: 0.005, deep: 0.004 }); band(P, grow(o, 0.032), scr, 0.02, 0, { two: false, out: FW, lift: 0.006, r: 0.003, gu: 0.2, gv: 0.2 }); }
+    panel(P, [[2.0, BELT + 0.006], [lean(BELT + 0.01) - 0.005, BELT + 0.006], [lean(TOP) - 0.005, TOP], [2.172, TOP]], side, { gu: 9, gv: 0.07, r: 0.002 }); gap(M.black, [[lean(BELT + 0.012) - 0.003, BELT + 0.012], [lean(TOP) - 0.003, TOP]], side, { w: 0.028 });
+    for (const sx of both) { B.wiper((y) => zs(sS(y)), [sx * 0.46 + 0.1, 1.7], [sx * 0.46 - 0.02, 1.52], { half: 0.12, lean: 0.045, off: 0.01 }); S.box(M.iron, sx * 0.46 + 0.1, 1.712, scr(0, 1.712)[2] - 0.02, 0.07, 0.036, 0.024, { b: 0.006 }); }
+    for (const x of [-0.92, -0.46, 0.46, 0.92]) for (const y of [1.35, 1.713]) S.disc(M.hub, x, y, scr(x, y)[2] - 0.004, 0.0065, 0.006, { n: 6 });
+    // ------------------------------------------------------------------ the roof, ribbed lengthwise, and the slant back with its hatch
+    const xg = up(GUT) + 0.008, R0 = 2.15, R1 = 3.665, rf = B.roof(P, [[xg, GUT], [xg, GUT + 0.034, 0.016], [xg - 0.05, GUT + 0.043, 0.04], [0, GUT + 0.05]], R0, R1, { ease: 0.05, drop: 0.018, gvN: 46, gu: 0.09, lining: M.cloth, ridge: (x) => 0.009 * [0.16, 0.48, 0.78].reduce((q, m) => q + smooth(0.05, 0.036, abs(abs(x) - m)), 0) });
+    S.sheet(M.seal, seq(12, (i) => { const s = mix(R0 + 0.01, b0, i / 11); return [[xg + 0.004, GUT - 0.004], [xg + 0.004, GUT + 0.003], [xg - 0.03, GUT + 0.003]].map(([x, y]) => [x, y, zs(s)]); }), { two: true, from: [0, 1.5, 0] });
+    S.sheet(M.cabin, seq(14, (i) => { const s = mix(R0 + 0.01, 3.66, i / 13); return [[1.69, 0.03], [GUT - 0.006, 0.014], [GUT + 0.02, 0.014], [GUT + 0.026, 0.07]].map(([y, q]) => [up(y) - q, y, zs(s)]); }), { two: true, inside: true, from: [0, 1.5, 0] });
+    const y0 = GUT + 0.034, sy = (q) => mix(y0, BELT + 0.012, q), ss = (q) => mix(3.655, 4.49, q), D = hypot(0.835, y0 - BELT - 0.012), slant = (x, d) => [x, sy(d / D), zs(ss(d / D))], xs = (d) => up(max(sy(d / D), BELT)) + 0.002, sn = { two: false, out: [0, 1, 0.6], back: M.cabin };
+    const HT = [0.09, 0.855], ho = rect(0, (HT[0] + HT[1]) / 2, 1.5, HT[1] - HT[0], 0.05, 5); panel(P, [[-xs(0), 0], [xs(0), 0], [xs(D), D], [-xs(D), D]], slant, { ...sn, holes: [grow(ho, 0.005)], gu: 0.08, gv: 0.07, th: 0.024, r: 0.005 });
+    panel(P, ho, slant, { ...sn, gu: 0.055, gv: 0.06, th: 0.024, r: 0.005, lift: 0.002 }); for (const x of [-0.56, -0.28, 0, 0.28, 0.56]) panel(P, rect(x, (HT[0] + HT[1]) / 2, 0.062, 0.6, 0.028, 5), slant, { two: false, out: sn.out, lift: 0.013, th: 0.014, r: 0.009, rs: 3, gu: 9, gv: 0.12 }); gap(M.black, [...ho, ho[0]], slant, { two: false, out: sn.out, w: 0.03 });
+    for (const x of [-0.5, 0.5]) { const p = slant(x, HT[0] - 0.01); S.rod(P, [x - 0.06, p[1] + 0.014, p[2]], [x + 0.06, p[1] + 0.014, p[2]], 0.012, { n: 10 }); const q = slant(x, HT[1] - 0.06); S.box(M.iron, x, q[1] + 0.02, q[2] + 0.008, 0.1, 0.022, 0.05, { b: 0.006, rx: 0.47 }); S.box(M.seal, x, q[1] + 0.034, q[2] + 0.012, 0.04, 0.014, 0.075, { b: 0.005, rx: 0.47 }); }
+    for (const sx of both) rivets(M.hub, seq(8, (i) => [sx * (0.862 + i * 0.004), 0.08 + i * 0.115]), slant, { rad: 0.007, h: 0.004, two: false, out: sn.out });
+    panel(P, [[DR + 0.005, BELT + 0.007], [4.482, BELT + 0.007], [3.67, y0 - 0.006], [3.62, GUT + 0.004], [DR + 0.005, GUT + 0.004]], side, { gu: 0.07, gv: 0.06, back: M.cabin, th: 0.022, r: 0.003 }); rivets(M.hub, seq(8, (i) => [mix(3.74, 4.36, i / 7), mix(1.672, 1.36, i / 7)]), side, { rad: 0.0065 });
+    panel(P, [[-1.005, 4.488], [1.005, 4.488], [1.005, S1 - 0.002], [-1.005, S1 - 0.002]], (x, s) => [x, BELT + 0.004, zs(s)], { two: false, out: UP, th: 0.02, r: 0.004, gu: 0.1 });
+    // ------------------------------------------------------------------ the tail: a drop tailgate with pressed ribs, stacked lamps, reflectors
+    const back = (x, y) => [x, y, zs(S1)], TG = 0.735; panel(P, [[-1.012, SILL], [1.012, SILL], [1.012, BELT - 0.002], [-1.012, BELT - 0.002]], back, { two: false, out: BK, holes: [rect(0, 0.985, 2 * TG + 0.01, 0.59, 0.02, 3)], gu: 0.06, gv: 0.055, th: 0.03, r: 0.004 });
+    panel(P, rect(0, 0.985, 2 * TG, 0.58, 0.018, 3), back, { two: false, out: BK, gu: 0.055, gv: 0.05, th: 0.03, r: 0.006, lift: 0.004 }); S.box(M.black, 0, 0.985, zs(S1) - 0.05, 1.52, 0.62, 0.01); for (const y of [0.79, 0.985, 1.18]) panel(P, rect(0, y, 1.3, 0.066, 0.03, 5), back, { two: false, out: BK, lift: 0.0165, th: 0.016, r: 0.011, rs: 3, gu: 0.12, gv: 9 });
+    for (const sx of both) {
+      S.box(M.iron, sx * 0.7, 1.262, zs(S1) + 0.016, 0.07, 0.05, 0.02, { b: 0.005 }); S.tube(M.steel, [[sx * 0.72, 1.25, zs(S1) + 0.024], [sx * 0.765, 1.215, zs(S1) + 0.03], [sx * 0.8, 1.255, zs(S1) + 0.018]], 0.005, { n: 6, seg: 14 }); S.disc(M.iron, sx * 0.55, 0.685, zs(S1) + 0.006, 0.018, 0.12, { axis: "x", n: 12 });
+      S.box(P, sx * 0.892, 1.0, zs(S1) + 0.012, 0.172, 0.33, 0.024, { b: 0.006 }); S.box(M.iron, sx * 0.892, 1.05, zs(S1) + 0.028, 0.14, 0.2, 0.02, { b: 0.01, seg: 2 }); for (const [y, m, h] of [[1.112, M.tail, 0.05], [1.054, M.amber, 0.044], [1.0, M.bowl, 0.03]]) B.block(m, sx * 0.892, y, zs(S1) + 0.036, 0.112, h, 1, { base: null, two: false, d: 0.012, ribs: 3 }); S.disc(M.tail, sx * 0.892, 0.895, zs(S1) + 0.028, 0.034, 0.008, { n: 24 }); S.ring(M.iron, sx * 0.892, 0.895, zs(S1) + 0.03, 0.035, 0.004, { n: 24, k: 5 });
+      S.box(P, sx * 0.72, rb + 0.066, zs(L) - 0.034, 0.56, 0.12, 0.064, { b: 0.01, seg: 2 }); shackle(sx * 0.56, rb + 0.09, zs(L) - 0.052, 1); S.box(P, sx * 0.45, rb + 0.085, zs(L) - 0.15, 0.08, 0.1, 0.2);
+      S.tube(M.iron, [[sx * 0.94, 1.318, zs(4.505)], [sx * 0.94, 1.375, zs(4.5)], [sx * 0.94, 1.375, zs(4.55)], [sx * 0.94, 1.318, zs(4.548)]], 0.01, { n: 7, seg: 18 });
     }
-    // sides: doors with the X pressing, handles, mirrors, the sill
-    for (const [d0, d1] of [[2.02, 2.84], [2.9, 3.7]]) {
-      seam([[d0, 0.64], [d0, 1.3]]);
-      seam([[d1, 0.64], [d1, 1.3]]);
-      seam([[d0 + 0.04, 0.68], [d1 - 0.04, 1.26]], 0.012, M.paint, 0.006);
-      seam([[d0 + 0.04, 1.26], [d1 - 0.04, 0.68]], 0.012, M.paint, 0.006);
-      S.box(M.black, flankX(d1 - 0.1, 1.2) + 0.012, 1.2, zs(d1 - 0.1), 0.02, 0.03, 0.1, { two: true, b: 0.006 });
-    }
-    archTrim(M.paint, [[-0.016, -0.004], [0, 0.01], [0.025, 0.01], [0.03, 0]], { n: 40 });
-    S.mirror([1.0, 1.5, zs(a0 + 0.06)], { w: 0.14, h: 0.22, arm: 0.14, m: M.black });
-    // flat two-pane screen: centre post, wipers from above
-    S.bar(M.paint, [0, 1.3, zs(a0 + 0.02)], [0, 1.76, zs(a1 + 0.02)], 0.05, 0.05);
-    S.wiper([-0.5, 1.72, zs(a1 - 0.0)], [-0.62, 1.42, zs(a0 + 0.05)]);
-    S.wiper([0.5, 1.72, zs(a1 - 0.0)], [0.38, 1.42, zs(a0 + 0.05)]);
-    // slant back: its ribs, the tail lamps, tailgate, antenna, bumper
-    for (const sx of [-0.5, 0, 0.5]) S.bar(M.paint, [sx * 1.5, 1.775, zs(b0 + 0.02)], [sx * 1.5, 1.335, zs(b1 - 0.0)], 0.05, 0.03);
-    const zr = zs(4.56);
-    S.box(M.paint, 0, 0.98, zr + 0.004, 1.5, 0.5, 0.014, { b: 0.006 });
-    for (const sx of [-1, 1]) {
-      S.box(M.black, sx * 0.9, 0.98, zr + 0.004, 0.16, 0.3, 0.02, { b: 0.006 });
-      S.lampRound(sx * 0.9, 1.06, zr + 0.016, 0.045, { two: false, dir: 1, bezel: M.black, bw: 0.006, glow: M.tail, lens: false, depth: 0.02 });
-      S.lampRound(sx * 0.9, 0.92, zr + 0.016, 0.04, { two: false, dir: 1, bezel: M.black, bw: 0.006, glow: M.amber, lens: false, depth: 0.02 });
-      S.box(M.paint, sx * 0.6, v.hDep + 0.07, zs(L) - 0.04, 0.5, 0.14, 0.08, { b: 0.008 });
-      S.ring(M.steel, sx * 0.5, v.hDep + 0.04, zs(L) - 0.03, 0.035, 0.011, { axis: "y", n: 12 });
-    }
-    S.box(M.paint, 0, v.hDep + 0.065, zs(L) - 0.045, 2.0, 0.13, 0.05);
-    S.box(M.steel, 0, v.hDep + 0.05, zs(L) - 0.02, 0.1, 0.1, 0.1, { b: 0.02 });
-    S.rod(M.black, [-0.98, 1.32, zs(4.3)], [-0.98, 1.5, zs(4.3)], 0.02, { n: 8 });
-    S.rod(M.black, [-0.98, 1.5, zs(4.3)], [-0.98, 2.84, zs(4.42)], 0.005, { n: 5 });
-    c.drawCabin({ rows: [[2.38, "pair", { w: 0.5 }], [3.2, "pair", { w: 0.5 }]], m: M.leather });
+    S.box(P, 0, rb + 0.06, zs(L) - 0.075, 1.7, 0.12, 0.09); S.box(M.iron, 0, rb + 0.066, zs(L) - 0.07, 0.17, 0.13, 0.02, { b: 0.006 }); S.rod(M.iron, [0, rb + 0.066, zs(L) - 0.075], [0, rb + 0.066, zs(L) - 0.03], 0.034, { n: 16 }); S.tube(M.iron, [[0, rb + 0.034, zs(L) - 0.04], [0, rb + 0.03, zs(L) - 0.012], [0, rb + 0.066, zs(L) - 0.006], [0, rb + 0.094, zs(L) - 0.018]], 0.014, { n: 9, seg: 18 }); S.box(M.iron, 0, rb + 0.108, zs(L) - 0.036, 0.036, 0.022, 0.056, { b: 0.006 });
+    letters(M.ink, "RH", [-0.88, rb + 0.066, zs(L) - 0.0005], { size: 0.05, depth: 0.001, gapX: 0.012 }); letters(M.ink, "HMV", [0.86, rb + 0.066, zs(L) - 0.0005], { size: 0.05, depth: 0.001, gapX: 0.012 });
+    // ------------------------------------------------------------------ the wide sills, the intake cap, mirrors, aerials
+    S.box(M.iron, 0.965, 0.6, zs(2.27), 0.1, 0.07, 2.02, { b: 0.014, two: true }); for (const s of [1.5, 2.3, 3.0]) S.box(M.iron, 0.9, 0.57, zs(s), 0.2, 0.05, 0.06, { two: true });
+    { const x = 0.8, s = 1.72, y = slope(x, s)[1], z = zs(s); S.disc(M.seal, x, y + 0.006, z, 0.082, 0.016, { axis: "y", n: 28 }); S.disc(P, x, y + 0.055, z, 0.062, 0.1, { axis: "y", n: 28 }); S.disc(M.black, x, y + 0.118, z, 0.075, 0.034, { axis: "y", n: 28 }); for (let i = 0; i < 16; i++) { const a = (i * PI) / 8; S.box(P, x + 0.079 * cos(a), y + 0.118, z + 0.079 * sin(a), 0.006, 0.034, 0.006); } S.disc(P, x, y + 0.146, z, 0.098, 0.024, { axis: "y", n: 32 }); S.ball(P, x, y + 0.157, z, 0.095, { sy: 0.16, n: 28 }); S.disc(M.hub, x, y + 0.176, z, 0.012, 0.008, { axis: "y", n: 8 }); }
+    for (const sx of both) { const z = zs(2.05), x0 = 1.03; S.tube(M.iron, [[sx * x0, 1.36, z], [sx * (x0 + 0.11), 1.37, z - 0.03], [sx * (x0 + 0.13), 1.42, z - 0.035], [sx * (x0 + 0.13), 1.66, z - 0.035], [sx * (x0 + 0.1), 1.69, z - 0.02], [sx * (x0 - 0.05), 1.67, z + 0.1]], 0.0085, { n: 7, seg: 36 }); S.box(M.iron, sx * (x0 + 0.135), 1.54, z - 0.028, 0.165, 0.225, 0.034, { b: 0.012, seg: 2, ry: sx * 0.12 }); S.box(M.chrome, sx * (x0 + 0.136), 1.54, z - 0.0095, 0.146, 0.205, 0.003, { ry: sx * 0.12 }); S.box(M.iron, sx * x0, 1.36, z, 0.02, 0.05, 0.05, { b: 0.004 }); }
+    S.box(M.iron, -0.985, 1.37, zs(4.2), 0.07, 0.09, 0.08, { b: 0.008 }); for (let i = 0; i < 7; i++) S.ring(M.seal, -0.985, 1.425 + i * 0.012, zs(4.2), 0.017, 0.005, { axis: "y", n: 14, k: 5 }); S.rod(M.seal, [-0.985, 1.415, zs(4.2)], [-0.985, 1.56, zs(4.205)], 0.011, { n: 8 }); S.rod(M.black, [-0.985, 1.55, zs(4.205)], [-0.985, 2.8, zs(4.33)], 0.0045, { n: 5, r2: 0.002 });
+    // ------------------------------------------------------------------ the cabin: four seats set low either side of the wide tunnel, and the underside
+    c.drawCabin({ rows: [], m: M.cloth }); S.box(M.cabin, 0, 0.83, zs(2.98), 0.42, 0.3, 1.5, { b: 0.03, seg: 2 }); S.box(M.cloth, 0, 0.99, zs(3.0), 0.38, 0.03, 0.7, { b: 0.012 }); S.rod(M.black, [-0.1, 0.96, zs(2.52)], [-0.1, 1.12, zs(2.48)], 0.009); S.ball(M.black, -0.1, 1.125, zs(2.479), 0.022); S.rod(M.black, [0.02, 0.96, zs(2.56)], [0.02, 1.07, zs(2.53)], 0.009); S.ball(M.black, 0.02, 1.075, zs(2.529), 0.02);
+    for (const s of [2.38, 3.2]) for (const sx of both) S.seat(sx * (s > 3 ? 0.44 : 0.49), s > 3 ? 0.66 : 0.54, zs(s), { w: s > 3 ? 0.44 : 0.48, back: 0.56, m: M.cloth, head: false }); B.gauges([[-0.62, 1.19, 0.034], [-0.53, 1.19, 0.034], [-0.44, 1.19, 0.034], [-0.35, 1.19, 0.026]], zs(2.363));
     c.drawUnder({ exhaust: "left" });
   },
 });
