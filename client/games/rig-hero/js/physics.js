@@ -217,6 +217,7 @@ export class Vehicle {
     this.damage = 0; this.events = [];
     this.winch = null;                           // { ax, ay, az, len, pull: bool, tension }
     this.strap = null;                           // tow strap to another rig: { ax, ay, az, len, end, vr }, the far end moved by the game
+    this.strap2 = null;                          // and a second one, on a stuck rig with two drivers pulling at it (split screen)
     this.mire = null;                            // a stuck rig waiting for a recovery (js/recovery-jobs.js): { x, z, r, k, sink }; the ground holds it with k of its weight, fading to nothing r metres out
     this.push = null;
     this.steer = 0; this.rearSteer = 0; this.rearOn = !!this.rig.rearSteer; this.speed = 0; this.fwdSpeed = 0; this.rpm = 0.1; this.gearNo = 1; this.drive = 0;
@@ -1067,8 +1068,8 @@ export class Vehicle {
     if (this.stalled > 0) this.stalled -= h;
     if (this.nitro > 0) this.nitro -= h;
     // the winch line (to a fixed point) and the tow strap (to the other rig): each pulls only when taut
-    for (let k = 0; k < 2; k++) {
-      const wn = k ? this.strap : this.winch; if (!wn) continue;
+    for (let k = 0; k < 3; k++) {
+      const wn = k === 2 ? this.strap2 : k ? this.strap : this.winch; if (!wn) continue;
       const hz = this._hookZ(wn.end), ox = ux * this.bumperY + bx * hz, oy = uy * this.bumperY + by * hz, oz = uz * this.bumperY + bz * hz;
       const dx = wn.ax - (p[0] + ox), dy = wn.ay - (p[1] + oy), dz = wn.az - (p[2] + oz), dist = Math.hypot(dx, dy, dz);
       wn.hx = p[0] + ox; wn.hy = p[1] + oy; wn.hz = p[2] + oz; wn.dist = dist;

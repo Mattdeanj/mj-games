@@ -69,7 +69,7 @@ export class Night {
     const g = this.g, v = g.veh, m = v.m, p = v.p, K = this.lights, on = this.on, kit = on && this.hasKit;
     // light the lenses, on this rig and on every rig in the convoy (looked for again when a model is rebuilt or joins)
     const seen = this._seen;
-    for (const r of [g.model, ...(g.net ? [...g.remotes.values()].map(q => q && q.model) : [g.convoy && g.convoy.model])]) {
+    for (const r of [g.model, ...g.rigs().map(q => q.model)]) {
       if (!r || seen.get(r) === on) continue; seen.set(r, on);
       r.root.traverse(o => { if (o.material && o.material.name === "TrailLamp") o.material.emissiveIntensity = on ? LAMP_NIGHT : LAMP_DAY; });
     }

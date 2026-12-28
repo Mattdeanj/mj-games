@@ -175,7 +175,7 @@ export class Gadgets {
       case "fans": { const on = !this.on.fans; this.set("fans", on); v.suck = on; g.sound.clunk(); say(on ? "Fans on, skirts down. Two g of downforce." : "Fans off."); break; }
       case "fly": {
         if (v.man && !v.man.hover) return;
-        const on = !this.on.fly; this.set("fly", on); const how = "Gas and steering fly it. Use " + (g.input.pads && g.input.pads.connected ? "the stick" : g.hud.root.classList.contains("touch") ? "the steering pad" : "Page Up and Page Down") + " to climb and descend. All the way down" + (g.input.pads && g.input.pads.connected || g.hud.root.classList.contains("touch") ? "" : " (Shift with Page Down)") + " cuts the thrusters.";;
+        const on = !this.on.fly; this.set("fly", on); const how = "Gas and steering fly it. Use " + (g.input.pads && g.input.pads.connected ? "the stick" : g.hud.fingers ? "the steering pad" : "Page Up and Page Down") + " to climb and descend. All the way down" + (g.input.pads && g.input.pads.connected || g.hud.root.classList.contains("touch") ? "" : " (Shift with Page Down)") + " cuts the thrusters.";;
         if (on) { v.man = { t: 0, hover: true, alt: FLY_ALT[2] };
           // the thruster rigs take off with a barrel roll every time (the owner, 2026-12-25), then fly on as usual
           if (!this.time) { Object.assign(v.man, { alt: TAKEOFF_ROLL_ALT, ang: 0, total: Math.PI * 2, T: 1.25, axis: 2, dir: 1 }); v.v[1] += 6; this.hiss(1.4); this.puff = 0.5; }

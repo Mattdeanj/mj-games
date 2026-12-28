@@ -658,7 +658,8 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 
 /* ---- game controllers (js/gamepad.js, js/pad-ui.js) ---- */
 /* with a controller in the hand the touch steering pad and pedals step aside; a touch brings them back */
-body.pad .touch .steer, body.pad .touch .pedals { display: none; }
+body.pad .touch .steer, body.pad .touch .pedals, body.keys .touch .steer, body.keys .touch .pedals { display: none; }
+body.keys .touch .key kbd { display: inline-block; }      /* split screen, a player on the keyboard */
 body.pad .touch .key kbd { display: inline-block; } body.pad .key kbd[hidden] { display: none; }
 .pad-tag { position: absolute; top: 2px; right: 2px; z-index: 2; font: 700 10px/1 var(--body); padding: 2px 4px; border-radius: 4px; background: rgba(12, 10, 8, .88); color: var(--bone); border: 1px solid rgba(241, 232, 214, .35); pointer-events: none; white-space: nowrap; }
 body.pad .d-hero, body.pad .d-crawl, body.pad .acts-fold { position: relative; }
@@ -809,7 +810,8 @@ body.pad #menu :focus, body.pad #sheet :focus { outline: 3px solid var(--amber);
 .split-half { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: var(--ink); } .split-half iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
 .split-lost { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); width: min(420px, calc(100% - 32px)); padding: 16px 18px; border-radius: 10px; background: rgba(20, 17, 13, .96); border: 2px solid var(--amber); color: var(--bone); display: flex; flex-direction: column; gap: 6px; text-align: center; font-family: var(--body); }
 .split-lost[hidden] { display: none; } .split-lost b { font: 600 22px/1.1 var(--display); }
-body.pad.seat #menu .pad-at, body.pad.seat #sheet .pad-at { outline: 3px solid var(--amber); outline-offset: 2px; }
+body.keys.seat #menu .pad-at, body.keys.seat #sheet .pad-at, body.pad.seat #menu .pad-at, body.pad.seat #sheet .pad-at { outline: 3px solid var(--amber); outline-offset: 2px; }
+.split-seat .key[hidden], .split-opt .key[hidden], .split-opt[hidden] { display: none; }
 .split-seat .key { align-self: flex-start; margin-top: 8px; }
 .split-two { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; padding: 14px 16px; border: 2px solid var(--amber); color: var(--bone); text-align: left; cursor: pointer; } .split-two[hidden] { display: none; }
 .split-two b { font: 600 20px/1.1 var(--display); color: var(--amber); } .split-two:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }

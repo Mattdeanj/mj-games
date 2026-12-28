@@ -5,6 +5,8 @@
 // has their own rig, camera, dashboard, rig wheel, pause and Garage, the ground is brought in round each of them however far
 // apart they are, and nothing in the one-driver game had to learn that there might be two. What joins the halves is here:
 //  - SeatPads: which controller drives which half. A controller takes a half when a button on it is pressed, and keeps it.
+//    One player can be on the keyboard instead, for a pair with a single controller: that seat is { keys: true }, and Split
+//    hands every key pressed anywhere on the page to that player's half (see `keys`).
 //  - LocalNet: the link between the two games. It stands where the online room's link stands (net.js), so everything two
 //    friends can do online works here (seeing each other, the strap, Jump to, a race), but it hands over in memory: no
 //    server, and no delay. Two rigs that touch are worked out once, on the two rigs themselves (`peerVeh`).
@@ -31,7 +33,7 @@ export class SeatPads {
   poll() {
     const all = this._all(), at = i => all.find(p => p.index === i), was = JSON.stringify(this.seats);
     for (const s of this.seats) {
-      if (!s) continue; const p = at(s.index);
+      if (!s || s.keys) continue; const p = at(s.index);
       if (!p || (s.lost && p.id !== s.id)) { s.lost = true; continue; }
       s.lost = false; if (s.wait && !this._any(p)) s.wait = false;      // the press that took the seat is not also a press in the game
     }
@@ -40,16 +42,19 @@ export class SeatPads {
       const any = now[p.index] = this._any(p), fresh = any && !this.down[p.index];      // (a controller the browser only shows once a button is down counts as just pressed)
       if (!fresh || this.seats.some(s => s && !s.lost && s.index === p.index)) continue;
       // the seat this very controller lost, else an empty one, else whichever has lost its controller
-      let k = this.seats.findIndex(s => s && s.lost && s.id === p.id); if (k < 0) k = this.seats.findIndex(s => !s); if (k < 0) k = this.seats.findIndex(s => s.lost);
+      let k = this.seats.findIndex(s => s && s.lost && s.id === p.id); if (k < 0) k = this.seats.findIndex(s => !s); if (k < 0) k = this.seats.findIndex(s => s.lost); if (k < 0) k = this.seats.findIndex(s => s.keys);      // (a second controller takes over from the keyboard)
       if (k >= 0) this.seats[k] = { index: p.index, id: p.id, lost: false, wait: true };
     }
     this.down = now; return JSON.stringify(this.seats) !== was;
   }
   _any(p) { for (const b of p.buttons) if (pull(b) > 0.5) return true; return false; }
   // The controller of seat n (1 or 2) as it is this moment; null when it has none.
-  pad(n) { const s = this.seats[n - 1]; if (!s || s.lost || s.wait) return null; return this._all().find(p => p.index === s.index) || null; }
+  pad(n) { const s = this.seats[n - 1]; if (!s || s.keys || s.lost || s.wait) return null; return this._all().find(p => p.index === s.index) || null; }
   has(n) { const s = this.seats[n - 1]; return !!(s && !s.lost); }
   lost(n) { const s = this.seats[n - 1]; return !!(s && s.lost); }
+  // The keyboard: one player's at a time. Taken again, it is given up.
+  keys(n) { const s = this.seats[n - 1]; return !!(s && s.keys); }
+  takeKeys(n) { const mine = this.keys(n); this.seats = this.seats.map(s => s && s.keys ? null : s); if (!mine) this.seats[n - 1] = { keys: true, index: -1, id: "", lost: false }; }
   swap() { this.seats.reverse(); }
   clear() { this.seats = [null, null]; }
 }
@@ -111,6 +116,9 @@ class Seat {
   get trail() { return this.split.trail; }
   get room() { return this.split.room; }
   pad() { return this.split.pads.pad(this.n); }
+  // This player is on the keyboard.
+  get keys() { return this.split.pads.keys(this.n); }
+  listen(win) { this.split._listen(win); }
   // What this half starts from: its own save; the first time, player 1 has a copy of the Garage this device already has.
   save() {
     const own = this.split.app.save; let s = null; try { s = JSON.parse(localStorage.getItem(this.key) || "null"); } catch (e) { /* private mode */ }
@@ -128,8 +136,8 @@ class Seat {
     }
     if (save) own.persist();
   }
-  // The two controllers trade halves (two of one make look the same to a browser: after both drop out they can come back the wrong way round).
-  swap() { this.split.pads.swap(); this.split._changed(); for (const s of this.split.seats) if (s.app) s.app.padUI.say("Controllers swapped."); }
+  // The two controllers (or a controller and the keyboard) trade halves (two of one make look the same to a browser: after both drop out they can come back the wrong way round).
+  swap() { this.split.pads.swap(); this.split._changed(); for (const s of this.split.seats) if (s.app) s.app.padUI.say(this.keys || this.mate.keys ? "You swapped: " + this.split.seats[this.split.pads.keys(1) ? 0 : 1].name + " is on the keyboard." : "Controllers swapped."); }
   // Rig picked. When both are, both halves go.
   setReady(on, info) { this.ready = on; this.picked = info; if (on && this.mate.ready) { this.split.launch(); } }
   // The trail is in: wait for the other half, so neither gets a head start. Not when the other is already driving (a restart).
@@ -137,12 +145,20 @@ class Seat {
   // Ending it ends it for both: while the other is still driving that takes a second press.
   mayEnd() { const g = this.mate.app && this.mate.app.game; if (!g || g.done || g.paused) return true; const t = performance.now(); if (t - (this._asked || -1e9) < 5000) return true; this._asked = t; return false; }
   end() { this.split.end(); }
+  // What the two are doing, picked on the join screen: "" a drive, "jobs" recovery jobs, "race" against the computer. In a room it is always a drive.
+  get play() { return this.split.play; }
+  // Both start over: a race, or a new set of recovery jobs. While the other is still at it that takes a second press.
+  again() {
+    if (!this.mayEnd()) return this.app.padUI.say(this.other + " is still driving. Press again to start over for both.");
+    for (const s of this.split.seats) s.loaded = false; for (const s of this.split.seats) { s.app._swap = null; s.app.closeSheet(); s.app.drive(s.trail); }
+  }
 }
 
 // ---------------------------------------------------------------- the join screen and the two frames
 export class Split {
-  constructor(app) { this.app = app; this.pads = new SeatPads(() => navigator.getGamepads ? navigator.getGamepads() : []); this.on = false; this.trail = ""; this.seats = []; this.waiting = []; this.files = new Map(); this.root = null; this.online = ""; this.code = ""; this.room = null; }
-  get cfg() { const s = this.app.save, c = s.split && typeof s.split === "object" ? s.split : (s.split = {}); if (c.layout !== "stack") c.layout = "side"; if (!["low", "medium", "high"].includes(c.quality)) c.quality = "medium"; if (!Array.isArray(c.kid)) c.kid = [false, false]; return c; }
+  constructor(app) { this.app = app; this._listen(window); this.pads = new SeatPads(() => navigator.getGamepads ? navigator.getGamepads() : []); this.on = false; this.trail = ""; this.crew = null; this.heat = null; this.seats = []; this.waiting = []; this.files = new Map(); this.root = null; this.online = ""; this.code = ""; this.room = null; }
+  get cfg() { const s = this.app.save, c = s.split && typeof s.split === "object" ? s.split : (s.split = {}); if (c.layout !== "stack") c.layout = "side"; if (c.play !== "jobs" && c.play !== "race") c.play = ""; if (!["low", "medium", "high"].includes(c.quality)) c.quality = "medium"; if (!Array.isArray(c.kid)) c.kid = [false, false]; return c; }
+  get play() { const p = this.cfg.play; return this.online ? "" : p === "jobs" || p === "race" ? p : ""; }
   shared() { const s = this.app.settings, o = {}; for (const k of SHARED) o[k] = s[k]; o.quality = this.cfg.quality; return o; }
   seat(n, win) { const s = this.seats[n - 1]; if (s) s.win = win; return s || null; }
 
@@ -160,29 +176,44 @@ export class Split {
     if (!this.root || (this._ear = (this._ear || 0) + 1) % 30) return; const ua = navigator.userActivation; if (ua && !ua.hasBeenActive) return;
     for (const s of this.seats) { const snd = s.app && !s.app._shut && s.app.sound; if (snd && snd.ctx && snd.ctx.state === "suspended") snd.unlock(); }
   }
+  // One player on the keyboard: a key reaches their half whichever part of the page the browser thinks is in use, and never the
+  // other player's. `win`: the page itself, and each half as it opens, before anything of its own listens. A key held with
+  // Ctrl, Alt or the Windows key, and the F keys, stay the browser's.
+  _listen(win) {
+    const on = down => e => {
+      const s = this.root && e.isTrusted && this.seats.find(x => x.keys), a = s && s.app; if (!a || a._shut || down && (e.ctrlKey || e.metaKey || e.altKey) || /^F\d+$/.test(e.code)) return;
+      e.preventDefault(); e.stopImmediatePropagation(); a.sound.unlock(); a.padUI.key(e.code, down, e.repeat, e.shiftKey);
+    };
+    win.addEventListener("keydown", on(true), true); win.addEventListener("keyup", on(false), true);
+    win.addEventListener("blur", () => setTimeout(() => { if (this.root && !document.hasFocus()) for (const s of this.seats) if (s.keys && s.app) s.app.input.keys.clear(); }, 0));      // the whole page out of use: no key stays down
+  }
   stop() { if (!this.on) return; this.on = false; this.pads.clear(); this.app.padUI.pads.source = null; }
   _changed() { if (this.draw) this.draw(); for (const s of this.seats) if (s.lostBox) s.lostBox.hidden = !this.pads.lost(s.n); }
 
   lobby() {
     const a = this.app, c = this.cfg; this.start();
     const bar = el("div", "bar"); bar.append(btn("Back", "key-small", () => { this.draw = null; a.home(); }), el("h2", null, "Split screen"));
-    bar.append(Object.assign(el("p", "sub", "Two drivers on this screen, a controller and a rig each, on the same trail. You can bump, strap and race each other."), { style: "flex-basis:100%;margin:0" }));
-    const seats = el("div", "split-seats"), cards = [1, 2].map(n => { const d = el("div", "panel split-seat"), b = el("b", null, ""), s = el("span", "sub", ""), kid = btn("", "key-small", () => { c.kid[n - 1] = !c.kid[n - 1]; a.persist(); this.draw(); });
-      b.setAttribute("role", "status"); kid.title = "For a small child: the rig drives itself along slowly, stays on the trail and gets itself unstuck."; d.append(el("p", "kicker", "Player " + n), b, s, kid); seats.append(d); return [d, b, s, kid]; });
+    bar.append(Object.assign(el("p", "sub", "Two drivers on this screen, a rig each, on the same trail. Each needs a controller; with only one, the other player can use the keyboard."), { style: "flex-basis:100%;margin:0" }));
+    const seats = el("div", "split-seats"), cards = [1, 2].map(n => { const d = el("div", "panel split-seat"), b = el("b", null, ""), s = el("span", "sub", ""), kid = btn("", "key-small", () => { c.kid[n - 1] = !c.kid[n - 1]; a.persist(); this.draw(); }), board = btn("", "key-small", () => { this.pads.takeKeys(n); this.draw(); });
+      b.setAttribute("role", "status"); kid.title = "For a small child: the rig drives itself along slowly, stays on the trail and gets itself unstuck."; d.append(el("p", "kicker", "Player " + n), b, s, board, kid); seats.append(d); return [d, b, s, kid, board]; });
     const go = btn("Pick a trail", "key-amber", () => { if (this.online === "join") return this._open(() => this._join(this.code)); this.draw = null; a.trails(a.pickedState); }), swap = btn("Swap sides", "", () => { this.pads.swap(); this.draw(); });
     const row = (label, key, opts, note) => { const r = el("div", "row"); r.append(el("span", "lab", label)); for (const [v, t] of opts) { const b = btn(t, "key-small", () => { c[key] = v; a.persist(); [...r.querySelectorAll("button")].forEach(x => x.setAttribute("aria-pressed", x === b)); }); b.setAttribute("aria-pressed", c[key] === v); r.append(b); } const box = el("div", "panel split-opt"); box.append(r, el("p", "sub", note)); return box; };
     const foot = el("div", "garage-foot"); foot.append(go, swap);
     this.draw = () => {
       if (!seats.isConnected) { this.draw = null; return; }
       { const at = document.activeElement; if (at && at.disabled) at.blur(); } const full = this.pads.has(1) && this.pads.has(2), was = go.disabled;
-      cards.forEach(([d, b, s, kid], i) => { kid.textContent = "Kid controls: " + (c.kid[i] ? "On" : "Off"); kid.setAttribute("aria-pressed", c.kid[i]); const n = i + 1, on = this.pads.has(n), q = this.pads.seats[i]; d.classList.toggle("in", on); b.textContent = on ? TYPE_NAME[padType(q.id)] : "Press any button"; s.textContent = on ? (c.layout === "stack" ? (n === 1 ? "Top half" : "Bottom half") : n === 1 ? "Left half" : "Right half") : this.pads.lost(n) ? "This controller dropped out. Press a button on it, or on another one." : this.pads.has(3 - n) ? "on the other controller" : "on a controller"; });
+      cards.forEach(([d, b, s, kid, board], i) => { kid.textContent = "Kid controls: " + (c.kid[i] ? "On" : "Off"); kid.setAttribute("aria-pressed", c.kid[i]); const n = i + 1, on = this.pads.has(n), q = this.pads.seats[i], K = this.pads.keys(n); board.textContent = K ? "Leave the keyboard" : "Play on the keyboard"; board.setAttribute("aria-pressed", K); board.hidden = on && !K; d.classList.toggle("in", on); b.textContent = K ? "Keyboard" : on ? TYPE_NAME[padType(q.id)] : "Press any button"; s.textContent = on ? (c.layout === "stack" ? (n === 1 ? "Top half" : "Bottom half") : n === 1 ? "Left half" : "Right half") : this.pads.lost(n) ? "This controller dropped out. Press a button on it, or on another one." : this.pads.has(3 - n) && !this.pads.keys(3 - n) ? "on the other controller" : "on a controller"; });
       go.textContent = this.online === "join" ? "Join the room" : "Pick a trail"; const can = full && (this.online !== "join" || this.code.length === 4);
       go.disabled = !can; swap.disabled = !full; if (can && was) go.focus({ preventScroll: true });
     };
     go.disabled = true;
     const layout = row("Screen", "layout", [["side", "Side by side"], ["stack", "One above the other"]], "Side by side suits most laptops. One above the other gives each driver a wider view with less height.");
+    // what to do there: with friends in a room it is a drive (they can still call a race on the trail)
+    const NOTE = { "": "Drive the trail together. You can bump and strap each other, and race on the trail with the Race key.", jobs: "Rigs are stuck beside the trail. Pull them out together for one score: a line each on the same rig pulls twice as hard.", race: "The two of you against one to three computer rivals, all in one race." };
+    const what = this.what = row("What to do", "play", [["", "Just drive"], ["jobs", "Recovery jobs"], ["race", "Race rivals"]], ""), wn = what.lastChild, riv = btn("Rivals", "key-small", () => { this.draw = null; a.raceScreen(true); }), show = () => { const p = c.play || ""; wn.textContent = NOTE[p]; riv.hidden = p !== "race"; };
+    what.firstChild.append(riv); what.addEventListener("click", show); show();
     layout.addEventListener("click", () => this.draw && this.draw());
-    a.show(bar, seats, foot, ...this._friends(), layout, row("Graphics", "quality", [["low", "Low"], ["medium", "Medium"], ["high", "High"]], "The trail is drawn twice, so this is set apart from your own Graphics setting. Go to Low if it is not smooth."));
+    a.show(bar, seats, foot, what, ...this._friends(), layout, row("Graphics", "quality", [["low", "Low"], ["medium", "Medium"], ["high", "High"]], "The trail is drawn twice, so this is set apart from your own Graphics setting. Go to Low if it is not smooth."));
     this.draw();
   }
 
@@ -197,6 +228,7 @@ export class Split {
     const keys = el("div", "split-keys"); for (const c of "ABCDEFGHIJKLMNOPQRSTUVWXYZ") keys.append(btn(c, "key-small", () => put(this.code + c))); keys.append(btn("Erase", "key-small", () => put(this.code.slice(0, -1))));
     const rn = el("div", "row"); rn.append(el("span", "lab", "Name"), name); const rc = el("div", "row"); rc.append(el("span", "lab", "Room code"), code); more.append(rn, rc, keys, ...a.voiceRows());
     const set = () => { for (const [v, b] of opts) b.setAttribute("aria-pressed", this.online === v); more.hidden = !this.online; rc.hidden = keys.hidden = this.online !== "join";
+      if (this.what) this.what.hidden = !!this.online;
       note.textContent = this.online === "host" ? "Pick a trail and the room's code shows. Your friends choose Split screen, Join a room, or Drive with friends if they drive alone. Up to four drivers." : this.online === "join" ? "Two seats have to be free. The trail is the one the host picked." : "Another computer can join you, with a split screen of its own: four drivers on one trail."; };
     set(); box.append(r, note, more); return [box];
   }
@@ -230,14 +262,14 @@ export class Split {
 
   // A trail was picked: both halves open, each at its own Garage.
   begin(trailId) {
-    if (this.root) return; if (this.online === "host" && !this.room) return this._open(() => this._host(trailId)); const a = this.app; this.trail = trailId; this.waiting = []; this.files.clear(); this.draw = null;
+    if (this.root) return; if (this.online === "host" && !this.room) return this._open(() => this._host(trailId)); const a = this.app; this.trail = trailId; this.crew = null; this.heat = null; this.waiting = []; this.files.clear(); this.draw = null;
     this.seats = [new Seat(this, 1), new Seat(this, 2)]; this.seats[0].net.peer = this.seats[1].net; this.seats[1].net.peer = this.seats[0].net;
     window.__rhSplit = this; a.menu.hidden = true; a.padUI.asleep = a.padUI.pads.asleep = true;
     const root = this.root = el("div", "split " + this.cfg.layout);
     for (const s of this.seats) {
-      const q = new URLSearchParams(); q.set("seat", s.n); for (const k of ["hook", "post", "photo", "reflect", "grass"]) if (a.params.get(k)) q.set(k, a.params.get(k));
+      const q = new URLSearchParams(); q.set("seat", s.n); for (const k of ["hook", "post", "photo", "reflect", "grass", "seed", "stuck"]) if (a.params.get(k)) q.set(k, a.params.get(k));
       const half = el("div", "split-half"), f = s.frame = el("iframe"); f.title = s.name; f.allow = "autoplay; gamepad; fullscreen"; f.src = location.pathname + "?" + q;
-      const lost = s.lostBox = el("div", "split-lost"); lost.hidden = !this.pads.lost(s.n); lost.setAttribute("role", "alert"); lost.append(el("b", null, s.name + "'s controller dropped out"), el("span", null, "Press any button on it, or on another controller, to take over."));
+      const lost = s.lostBox = el("div", "split-lost"); lost.hidden = !this.pads.lost(s.n); lost.setAttribute("role", "alert"); lost.append(el("b", null, s.name + "'s controller dropped out"), el("span", null, "Press any button on it, or on another controller, to take over."), btn("Use the keyboard", "key-small", () => { this.pads.takeKeys(s.n); this._changed(); }));
       half.append(f, lost); root.append(half);
     }
     document.body.append(root);

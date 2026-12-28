@@ -206,9 +206,10 @@ export class Hud {
     }
     // online: the Jump and Strap keys act on the nearest other driver, and the room chip says who is here
     if (g.net) {
-      const c = g.convoy, on = !!(c && c.seen);
-      this.act.jump.hidden = this.act.strap.hidden = !on;
-      if (on) { this.act.jump.firstChild.textContent = "Jump to " + (g.jumpT || c).name; this.act.strap.firstChild.textContent = c.strap ? "Strap off" : "Strap"; this.act.strap.setAttribute("aria-pressed", c.strap); }
+      const c = g.convoy, stuck = !!(c && c.isJob), to = g.jumpT || (stuck ? null : c), on = !!(c && c.seen);
+      this.act.jump.hidden = !(to && to.seen); if (to) this.act.jump.firstChild.textContent = "Jump to " + to.name;
+      if (!stuck) this.act.strap.hidden = !on;      // (with the stuck rig in reach the Strap key is for that: above)
+      if (on) { this.act.strap.firstChild.textContent = c.strap ? "Strap off" : "Strap"; this.act.strap.setAttribute("aria-pressed", c.strap); }
       let n = 1; for (const r of g.remotes.values()) if (r) n++;
       if (g.net.local) this.gap(); else this.room.textContent = g.net.up ? "Room " + g.net.code + ({ on: " · mic on", muted: " · muted" }[this._vs] || "") + " · " + (n > (g.net.pair ? 2 : 1) ? n + " drivers" : "waiting for a friend") : "Room " + g.net.code + " · offline";
       this.room.classList.toggle("alone", n < (g.net.pair ? 3 : 2) && !g.net.local); this.room.classList.toggle("down", !g.net.up);
@@ -223,9 +224,11 @@ export class Hud {
     if (b.firstChild.textContent !== t) b.firstChild.textContent = t; b.setAttribute("aria-pressed", s === "on"); b.classList.toggle("mine", s === "on" && !!V.me); b.classList.toggle("shut", s === "muted");
     const tip = { off: "Voice chat is off. Press to talk with your friends", wait: "Your browser is asking for the microphone", on: "Your friends can hear you. Press to mute", muted: "You are muted. Press to talk", listen: "Listening only: no microphone" }[s]; if (b._tip !== tip) { b._tip = tip; b.title = tip + " (J)"; b.setAttribute("aria-label", tip); }
   }
+  // Driven by touch or a controller: hints leave the letter keys out.
+  get fingers() { return this.root.classList.contains("touch") && !document.body.classList.contains("keys"); }
   // Split screen: where the other driver is along the trail, in the place of the room's code.
   gap() {
-    const g = this.g, c = g.convoy; if (!this.room) return; let t = g.net.drivers.length ? "Other driver loading" : "On your own";
+    const g = this.g, c = g.convoy && g.convoy.isJob ? [...g.remotes.values()].find(r => r && r.near) : g.convoy; if (!this.room) return; let t = g.net.drivers.length ? "Other driver loading" : "On your own";
     if (c && c.seen) { const d = c.s - g.s, m = Math.abs(d), km = g.settings.units === "km"; t = c.name + (g.play || g.arena || m < 15 ? (g.play || g.arena ? " is here" : " is with you") : " · " + (km ? (m >= 1000 ? (m / 1000).toFixed(1) + " km" : Math.round(m / 10) * 10 + " m") : m >= 320 ? (m / 1609.34).toFixed(1) + " mi" : Math.round(m * 3.281 / 50) * 50 + " ft") + (d > 0 ? " ahead" : " behind")); }
     if (t !== this._gapT) { this._gapT = t; this.room.textContent = t; }
   }
