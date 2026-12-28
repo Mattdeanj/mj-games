@@ -496,3 +496,25 @@ Faults that only show when they meet, or that a check here found, all fixed on P
 Checked on the joined version: about fifty of the game's checks, types, 306 server tests, and an update from today's
 website as a phone does it. `drag`, `split`, `split-online`, `online`, `friends`, `camp`, `derby-ui` and `race-online`
 fail now and then on a busy machine: believe them only when they run alone. Not tried on a real phone.
+
+## 2026-12-28, midday Denver: weapons you aim, repairs, the driver, the easier derby and the real gearing (PRs 123, 124, 129 to 132, 134, 135), in one version (PR 133)
+
+Fixed on PR 133:
+- **An F1 engine in a truck stopped at 111 mph** (it had been 184, and a stock Wrangler does 143): the axle it is given now
+  suits a higher speed (`SWAP_TOP` in `js/tuning.js`, 80 m/s). About 150 to 178 mph in most rigs, still through 4 to 6 gears.
+- **A stuck race rival never backed off.** On smooth ground one rule put it back in high range, and its rear locker out, as
+  fast as the rules for a stuck rig put them in. With the new gearing the Supra leaned on a wall in Boston for 20 seconds.
+  They are left alone now while it is stuck (`js/race-driver.js`).
+- **The convoy rig ran into more in Boston** (29 knocks against 16 over five drives). The livelier road pedal and the pull-away
+  traction control in a turn are for a foot, not for its driver: `Vehicle.fine` leaves both off (`js/convoy.js`).
+- **Two obstacles lost their rating with the new gearing**: Sidehill (k9, 11% taller) and Convoy Breaker (k10, 0.13 for 0.16).
+- `tests/derby-online.mjs` waits for the first pictures on a slow machine.
+
+Ratings PR 135's own resizing changed: Gambler's Wash 2 to 3 and Slickhorn Tilt 3 to 2 (t3), Spotter's Whaleback 4 to 3
+(t5), Tailgate Dome 4 to 3 (t35), the Rock Pile 4 to 3 (t36). Grave Digger tops out near 72 mph, as the real truck does; it was 152.
+
+Known and left: `obstacles k10` says Two Log Bridge (rated 2) is off. With open differentials it goes from about half the
+starting lines, before the change (5 of 9) and after (4 of 9), and no height settles it: the logs would have to be laid anew.
+
+A single drive through a city proves little: one more or one less mile an hour moves the knocks from 3 to 8. Compare five
+speeds, or four seeds of a race, before and after.
