@@ -1262,6 +1262,7 @@ export class Vehicle {
     this._basis();
     // engine note: the gearbox in gearbox.js, only for the tachometer and the sound
     this.box.plain = this.aidMode === 2;
+    { let on = 0, off = 0; for (const wh of W) if (wh.contact) { if (wh.surf === ASPHALT) on++; else off++; } if (on + off) this.box.loose = off > on; this.box.road = Math.abs(fwd); this.box.soft = this.mode === "sand" || this.mode === "mud" || this.mode === "slippery"; }      // (in the air it keeps what it last stood on)
     this.rpm = this.box.step(Math.abs(vd), boxTop, thr, input.brake || 0, spinMax, h, this.load, tcLow);
     this.gearNo = this.box.g; this.shiftN = this.box.n; this.shiftDir = this.box.dir; this.boxKind = this.box.feel;
   }

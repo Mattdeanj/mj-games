@@ -4844,3 +4844,16 @@ not happen here on either.
 
 Not checked: a real iPhone or iPad. How it runs, how bright the plates look on a phone screen at night and whether the
 smallest lettering reads outdoors have only been seen in headless Chrome.
+
+## Shifting on loose ground (`js/gearbox.js`, 2026-12-28)
+Matt: "does it shift too early on loose Ground?", "I spin my tires a lot on dirt", "And rock too ... if you're stuck, cars don't
+just start shifting up a bunch." It did: the automatic read the driven wheels alone, so wheelspin ran it up. Floored on sand the G 63 was in third
+at 3 mph; in 4 Low in mud it reached fourth without moving.
+- `Gearbox.held`: off the pavement (more tyres on anything else than on `ASPHALT`), while the driven wheels turn more than `SPIN_OVER`
+  past the rig's own speed, the box keeps its gear until the road speed reaches `SPIN_ROAD` of the change-up point. The driving model hands it
+  `loose`, `road` and `soft` just before `step`. With the aids on or off; never in manual mode, and electric rigs have one gear.
+- On loose ground the rev limiter works in the automatic too (`pull`), so a held gear cannot spin past its redline.
+- `SOFT_UP`: it changes up later on loose ground in low range and in the Sand, Mud and Slippery modes.
+- Pavement is the same to the figure. Floored for ten seconds on deep sand in 4 Low a Wrangler now gets 85 m, against 15.
+- Less wheelspin climbs better, so the obstacles that moved were resized with `FIX=1 node tools/rig-hero/obstacles-grade.mjs`.
+- Check: `node tests/loose-gears.mjs` ("Loose ground gear check passed.").
