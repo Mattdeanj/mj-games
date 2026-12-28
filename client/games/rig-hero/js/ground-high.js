@@ -150,7 +150,11 @@ if (uHighOn > .5 && bk > .01 && rhDist < 27.0 && bl < 6.5) {
   // Only add detail that survives the mip filter. Sandstone already
   // has a strong crack pattern, so let the larger exposure carry it.
   float hard = 1.0 - step(1.5, bl);
-  float amount = weight * mix(.51, .26, hard);
+  // Keep the fine normal out of grazing views and material ties, where
+  // the winning layer can change between two neighbouring pixels.
+  float footprint = max(dot(tx, tx), dot(ty, ty));
+  float grainFade = 1.0 - smoothstep(.0004, .005, footprint);
+  float amount = weight * mix(.51, .26, hard) * grainFade * smoothstep(.02, .36, bk);
   c *= 1.0 + amount * clamp((mineral - .502) * 1.65 + (grit.b - .5) * .29, -.64, .58);
   rn += (mat2(.6, .8, -.8, .6) * (grit.rg - .5)) * (.79 * amount * kw);
 }
