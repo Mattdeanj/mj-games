@@ -46,23 +46,32 @@ function pack(tiles, n) {
   }
 }
 
-function grain(c, w, h, r, strength) {
-  c.save(); c.globalAlpha = strength;
-  const knot = w * (.12 + .76*r()), level = h*r();
-  for (let i = 0; i < h*2; i++) {
-    const y = r()*h, x = r()*w*1.4 - w*.4, len = w*(.04+r()*.75);
+// One large sheet of grain and knots, drawn once and kept: every board is cut from its own part of it.
+let veins = null;
+const VW = 1600, VH = 640;
+function timberSheet() {
+  if (veins) return veins;
+  const c = sheet(VW, VH), r = random(77), knots = [];
+  for (let i=0;i<5;i++) knots.push([VW*(.1+.2*i+.06*r()), VH*(.08+.84*r())]);
+  c.globalAlpha = .4545;
+  for (let i=0;i<VH*2;i++) {
+    const y = r()*VH, x = r()*VW*1.1-VW*.1, len = 60+r()*620, n = Math.ceil(len/26);
     c.beginPath();
-    for (let j = 0; j <= 20; j++) {
-      const u = x+len*j/20, d = y-level;
-      c.lineTo(u, y + 1.7*Math.sin(u*.024+y*.08) + d*.75*Math.exp(-((u-knot)**2/1900+d*d/330))+r());
+    for (let j=0;j<=n;j++) {
+      const u = x+len*j/n; let v = y+1.7*Math.sin(u*.024+y*.08)+r();
+      for (const [kx,ky] of knots) { const d=y-ky, e=(u-kx)**2/1900+d*d/330; if (e<7) v += d*.75*Math.exp(-e); }
+      c.lineTo(u,v);
     }
-    c.lineWidth = .3+r()*1.8;
-    c.strokeStyle = r()<.55 ? "#30190b" : "#fff3d9"; c.stroke();
+    c.lineWidth = .3+r()*1.8; c.strokeStyle = r()<.55 ? "#30190b" : "#fff3d9"; c.stroke();
   }
-  for (let i=0;i<6;i++) {
-    c.beginPath(); c.ellipse(knot,level,4+i*3,1+i,0,0,7); c.strokeStyle="#351807"; c.stroke();
-  }
-  c.globalAlpha = strength*2.2;
+  c.strokeStyle = "#351807";
+  for (const [x,y] of knots) for (let i=0;i<6;i++) { c.beginPath(); c.ellipse(x,y,4+i*3,1+i,0,0,7); c.stroke(); }
+  return veins = c.canvas;
+}
+function grain(c, w, h, r, strength) {
+  c.save(); c.globalAlpha = strength*2.2;
+  const W = Math.min(w,VW), H = Math.min(h,VH);
+  c.drawImage(timberSheet(), r()*(VW-W), r()*(VH-H), W, H, 0, 0, w, h);
   for (let i=0;i<10;i++) {
     const x = i%2?w:0, y = r()*h, l = (.03+r()*.2)*(x?-w:w);
     c.beginPath(); c.moveTo(x,y); c.lineTo(x+l*.42,y+2); c.lineTo(x+l,y+1); c.lineTo(x,y-1-r()*2);
@@ -587,16 +596,17 @@ function bends(world) {
 export function streetSigns(city,Line) {
   const {world,data}=city;
   if(!["k20","k21"].includes(world.meta.id)) return;
-  const candidates=[], installed=[];
+  const spots=[], installed=[];
   for(const st of data.streets) {
     const line=new Line(st.p);
-    for(let s=st.a+5;s<line.len-st.b-4;s+=6) for(const side of [-1,1]) {
-      const p=line.at(s,side*(st.w/2+1.12),{});
-      const y=city.walkY(p.x,p.z);
-      if(!Number.isFinite(y)||city._onRoute(p.x,p.z))continue;
-      candidates.push({...p,y,side,one:st.o});
-    }
+    for(let s=st.a+5;s<line.len-st.b-4;s+=6) for(const side of [-1,1])
+      spots.push({...line.at(s,side*(st.w/2+1.12),{}),side,one:st.o});
   }
+  // Looking a pavement up is the slow part: ask only for the spots that are wanted.
+  const paved=p=>{
+    if(p.ok===undefined){p.y=city.walkY(p.x,p.z);p.ok=Number.isFinite(p.y)&&!city._onRoute(p.x,p.z);}
+    return p.ok;
+  };
   const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
   function install(p,kind,text,w,h){
     const yaw=Math.atan2(p.tz*p.side,-p.tx*p.side);
@@ -605,13 +615,16 @@ export function streetSigns(city,Line) {
   }
   for(const [name,x,z] of data.sights){
     const q={x,z};
-    const p=candidates.filter(c=>installed.every(a=>distance(a,c)>4))
-      .sort((a,b)=>distance(q,a)-distance(q,b))[0];
+    let p=null, best=Infinity;
+    for(const c of spots){
+      const d=distance(q,c);
+      if(d<best&&installed.every(a=>distance(a,c)>4)&&paved(c)){best=d;p=c;}
+    }
     if(p)install(p,"land",name,2.26,.58);
   }
   let count=0;
-  for(const p of candidates){
-    if(!p.one||installed.some(a=>distance(a,p)<65))continue;
+  for(const p of spots){
+    if(!p.one||installed.some(a=>distance(a,p)<65)||!paved(p))continue;
     if(count%3===2)install(p,"parking","P",.46,.58);
     else install(p,"oneway","",1,.38);
     if(++count===12)break;
