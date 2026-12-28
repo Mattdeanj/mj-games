@@ -37,7 +37,7 @@ const R = Math.random, clamp = (x, a, b) => x < a ? a : x > b ? b : x, turnTo = 
 const BEAMS = { y: 3.24, z: -0.12, down: -0.75, up: 0.6, turn: 1.25, tip: 1.1, heavy: [0, -0.3, 1.99], launch: [1.28, 0, 1.17], light: [[-1.24, 0.065, 1.2], [-1.24, -0.065, 1.2]] };
 // The helicopter's (`tracks.rotor`): the chin gun's trunnion as it is in the model (tools/rig-hero/rigs/apache.mjs), and how far it turns: 86 degrees to either side, 11 up and 60 down, as
 // the real one's. Its rockets leave four pods under the wings, one from each side at a time, and go where the gun looks as far as POD_SWING off the nose: beyond that the nose has to come round.
-const CHIN = { y: 0.64, z: -3.55, down: -1.05, up: 0.35, side: 1.5, turn: 2.6, tip: 1.8, long: 1.78 }, PODS = [[1.46, 1.2, -1.35], [2.2, 1.2, -1.35]], POD_SWING = 0.3;
+const CHIN = { y: 0.64, z: -3.55, down: -1.05, up: 0.35, side: 1.5, turn: 2.6, tip: 1.8, long: 1.78 }, PODS = [[1.46, 1.2, -1.35], [2.2, 1.2, -1.35]], POD_SWING = 0.6;
 const chinned = v => !!(v.rig.tracks && v.rig.tracks.rotor);
 // Give a rig its gun. `z`: the middle of the turret's ring, from the rig's centre of gravity (js/tank-model.js draws it there: 4 m behind the nose).
 export function arm(veh) { return veh.gun || (veh.gun = { yaw: 0, el: 0, kick: 0, load: 0, aim: null, n: 0, hit: null, z: chinned(veh) ? CHIN.z : veh.rig.beams ? 0 : -veh.a - veh.rig.fo + 4 }); }
@@ -151,7 +151,7 @@ export class Cannon {
   ripple() { const g = this.g, S = this.salvo; if (!this.mine || S.left > 0) return; if (!loaded(g.veh, "hydra")) return g.sound.click(); if (g.derby && !g.derby.arm("guns") || g.harm && !g.harm.may("guns")) return; S.left = 0.2; }
   // One from each side, at the point the gun is on. Any helicopter's: a friend's and a computer's too.
   _pair(by) {
-    const g = this.g, G = arm(by), m = by.m, n = by.pod = ((by.pod || 0) + 1) % 2, yaw = clamp(G.yaw, -POD_SWING, POD_SWING), el = clamp(G.el, -POD_SWING * 1.6, POD_SWING), c = Math.cos(el), f = [0, 1, 2].map(i => Math.sin(yaw) * c * m[i] + Math.sin(el) * m[3 + i] - Math.cos(yaw) * c * m[6 + i]), far = clamp(G.far || 60, 14, 400), nose0 = spot(by, 0, CHIN.y, CHIN.z), T = nose0.map((q, i) => q + f[i] * far);
+    const g = this.g, G = arm(by), m = by.m, n = by.pod = ((by.pod || 0) + 1) % 2, yaw = clamp(G.yaw, -POD_SWING, POD_SWING), el = clamp(G.el, -1.05, 0.35), c = Math.cos(el), f = [0, 1, 2].map(i => Math.sin(yaw) * c * m[i] + Math.sin(el) * m[3 + i] - Math.cos(yaw) * c * m[6 + i]), far = clamp(G.far || 60, 14, 400), nose0 = spot(by, 0, CHIN.y, CHIN.z), T = nose0.map((q, i) => q + f[i] * far);
     for (const s of [-1, 1]) {
       const q = PODS[n], a = spot(by, q[0] * s, q[1], q[2]), d = [0, 1, 2].map(i => T[i] - a[i]), L = Math.hypot(...d) || 1; for (let i = 0; i < 3; i++) d[i] = d[i] / L + (R() - 0.5) * 0.022;
       const r = new Rocket(g.scene, g.parts, a, d, leaves(by.fwdSpeed || 0) + 18, true); this.darts.push({ r, by }); this._fire([[a[0] + d[0] * 0.2, a[1] + d[1] * 0.2, a[2] + d[2] * 0.2, 0.6, 0xffb060]], 0.1, 0.6, 1.2);

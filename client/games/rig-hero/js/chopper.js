@@ -19,10 +19,10 @@ import { lines, carry } from "./tracks.js";
 
 const G = 9.81, one = x => x < 0 ? 0 : x > 1 ? 1 : x, lim = (x, a) => x < -a ? -a : x > a ? a : x;
 export const CLIMB = [9, 8];                // up and down with the control held, m/s
-const LEAN = 0.62, LIFT = 1.9;               // the furthest it leans, rad; the most its rotor lifts, times its weight
-const EAGER = 1.5, HOVER_AT = 2.6;           // how fast it answers the stick (1/s); how high it lifts off to, m under its wheels
+const LEAN = 0.72, LIFT = 1.9;               // the furthest it leans, rad; the most its rotor lifts, times its weight
+const EAGER = 2, HOVER_AT = 2.6;           // how fast it answers the stick (1/s); how high it lifts off to, m under its wheels
 const FLY_AT = 3.2, LOW = 0.9;               // pedal drivers fly at this; the least room it keeps under its wheels in the air
-const LOOK = [0, 0.45, 0.9, 1.5];            // how far ahead the ground is looked at, s
+const LOOK = [0, 0.4, 0.8, 1.3, 2];          // how far ahead the ground is looked at, s
 const HIGH = [30, 60];                       // from here the ground matters less and less to its height, and from there not at all, m
 const TURN = 2.2, TURN_FAST = 1.1;           // how fast the nose comes round: hovering, and flat out, rad/s
 const KP = 26, KD = 9.5;                     // how hard the rotor pulls it to the lean it wants
@@ -69,7 +69,7 @@ export class Chopper {
     if (fly) {
       busy = Math.min(1, Math.hypot(fly.x, fly.z)); climb = lim(fly.up || 0, 1); const s = hand ? 0 : top;
       ax = (fly.x * s - v[0]) * EAGER; az = (fly.z * s - v[2]) * EAGER;
-      if (fly.face !== undefined) turn = lim(Math.atan2(Math.sin(fly.face - V.heading()), Math.cos(fly.face - V.heading())) * 3, TURN + (TURN_FAST - TURN) * one(sp / 45));
+      if (fly.face !== undefined) turn = lim(Math.atan2(Math.sin(fly.face - V.heading()), Math.cos(fly.face - V.heading())) * 4.5, TURN + (TURN_FAST - TURN) * one(sp / 45));
     } else {      // pedals and a wheel: the gas pushes, the brake holds back, and it flies where it points
       const d = lim(input.drive || 0, 1), st = lim(input.steer || 0, 1); busy = Math.abs(d); climb = lim(input.climb || 0, 1); let a = d * 6.5 - (busy > 0.02 ? 0 : lim(u * 0.5, 1.5)); if (brake > 0.02 || hand) a = lim(-u * 2.5, 7 * Math.max(brake, hand ? 1 : 0)) + (brake < 0.5 && !hand ? a : 0);
       if (u * Math.sign(d || 1) > top) a = 0; turn = st * 1.5 / (1 + Math.abs(u) * 0.045) * (d < 0 && u < 0.5 ? -1 : 1); const c = lim(-vs * 2 + u * turn, G * 0.8); ax = fx * a + sx * c; az = fz * a + sz * c;
@@ -78,15 +78,15 @@ export class Chopper {
 
     // ---- 2. the height: what is under it and what is coming
     const here = this._floor(p[0], p[2]); this.clear = p[1] - V.cgH - here; let ahead = here; if (this.up) for (const t of LOOK) if (t && sp > 1) ahead = Math.max(ahead, this._floor(p[0] + v[0] * t, p[2] + v[2] * t));
-    const was = this.gy; this.gy = was === undefined || Math.abs(was - ahead) > 60 ? ahead : was + (ahead - was) * Math.min(1, h * (ahead > was ? 5 : 2)); const rise = was === undefined ? 0 : this.gy - was;
+    const was = this.gy; this.gy = was === undefined || Math.abs(was - ahead) > 60 ? ahead : was + (ahead - was) * Math.min(1, h * (ahead > was ? 8 : 2)); const rise = was === undefined ? 0 : this.gy - was;
     const cap = this.cap, least = Math.min(cap, LOW); let up = 0;
     if (!this.up) { this.want = 0; if (alive && (climb > 0.05 || (busy > 0.12 && climb >= 0 && !hand && brake < 0.5))) { this.up = true; this.want = fly ? HOVER_AT : FLY_AT; this.y = this.gy + this.want; } }
     else {
       if (this.y === undefined || this.y === null) this.y = this.gy + this.want;
       const base = p[1] - V.cgH; if (climb) { this.y = base + v[1] * 0.3; up = climb > 0 ? CLIMB[0] * climb : CLIMB[1] * climb; }
       else { this.y += rise * (1 - one((base - this.gy - HIGH[0]) / (HIGH[1] - HIGH[0]))); }
-      if (this.y > this.gy + cap) this.y = this.gy + cap; if (climb >= 0 && this.y < this.gy + least) this.y = this.gy + least;
-      const hold = lim((this.y - base) * 2.2, 12) + (climb ? 0 : lim(rise / h, 10) * 0.6); up = climb ? (climb > 0 ? Math.min(up, lim((this.gy + cap - base) * 2.2, 12)) : Math.max(up, -0.7 - Math.max(0, this.clear) * 1.1)) : hold;
+      if (this.y > this.gy + cap) this.y = this.gy + cap; { const g = Math.max(this.gy, here); if (climb >= 0 && this.y < g + least) this.y = g + least; }
+      const hold = Math.max(-7, lim((this.y - base) * 2.2, 15) + (climb ? 0 : lim(rise / h, 10) * 0.6)); up = climb ? (climb > 0 ? Math.min(up, lim((this.gy + cap - base) * 2.2, 12)) : Math.max(up, -0.7 - Math.max(0, this.clear) * 1.1)) : hold;
       if (climb < 0 && this.clear < 0.14 || !alive && this.clear < 0.2) { this.up = false; this.y = null; }
     }
     this.want = this.up ? this.y - this.gy : 0;
@@ -96,7 +96,7 @@ export class Chopper {
     const drag = 0.6125 * V.sigma * V.cda * Math.hypot(v[0], v[1], v[2]) / mass; let pull = 0, wantUp = null;
     if (lifting || windmill) {
       let ay = lifting ? lim((up - v[1]) * 3.4, G * 0.85) + G : G * lim(1 + (-7.5 - v[1]) * 0.25, 1.05), X = lifting ? ax + drag * v[0] : -v[0] * 0.3, Z = lifting ? az + drag * v[2] : -v[2] * 0.3; if (ay < G * 0.3) ay = G * 0.3;
-      const l = Math.hypot(X, Z), most = Math.tan(LEAN) * Math.max(G * 0.8, ay); if (l > most) { X *= most / l; Z *= most / l; }
+      const l = Math.hypot(X, Z), most = Math.min(Math.tan(LEAN) * Math.max(G * 0.8, ay), Math.sqrt(Math.max(4, (LIFT * G) ** 2 - ay * ay))); if (l > most) { X *= most / l; Z *= most / l; }
       const D = Math.hypot(X, ay, Z); wantUp = [X / D, ay / D, Z / D]; pull = Math.max(0, Math.min(LIFT * G * Math.max(0.6, V.altK), X * ux + ay * uy + Z * uz)); if (uy < 0.2) pull *= 0.4;
       F[0] += ux * pull * mass; F[1] += uy * pull * mass; F[2] += uz * pull * mass;
     } else if (this.clear < 0.6) wantUp = null;
