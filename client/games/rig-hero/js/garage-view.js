@@ -49,7 +49,7 @@ export class GarageView {
   // host: an element the canvas fills. quality: the Graphics setting. clear(): the part of the host the menu leaves free,
   // as [left, top, width, height]. Throws if the browser gives no WebGL: the caller keeps the still picture.
   constructor(host, { quality = "medium", clear = null } = {}) {
-    this.host = host; this.lite = quality === "low"; this.cap = quality === "low" ? 1 : quality === "high" ? 2 : 1.5; this.clear = clear || (() => [0, 0, host.clientWidth, host.clientHeight]);
+    this.host = host; this.lite = quality === "low"; this.cap = quality === "low" ? 1 : 2; this.clear = clear || (() => [0, 0, host.clientWidth, host.clientHeight]);
     const c = this.canvas = document.createElement("canvas"); c.className = "rig-live"; c.setAttribute("role", "img"); c.hidden = true;
     const r = this.renderer = new THREE.WebGLRenderer({ canvas: c, antialias: true, powerPreference: "low-power" });
     r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.95;
