@@ -42,7 +42,8 @@ const SPOT = {
   under: { up: 1.35, yaw: PI - 0.55, pitch: -0.15 }, wheel: { up: 0.55, yaw: PI - 0.92, pitch: 0.05 }
 };
 const RISE = 0.85, SWING = 1.6;      // the lift, m a second; its arms, swings a second
-const GAP = 0.35, ROLL_IN = 5.5, PACE = 5.2;      // how far apart the wheels go on, s; how far inside a new rig starts when it is driven out to the door, m; how fast it is moved between the lot and the lift, m a second
+const HURRY = 3;      // how much quicker the lift comes down when the rig is wanted out front
+const GAP = 0.35, ROLL_IN = 4, OUT = 0.5;      // how far apart the wheels go on, s; how far inside a new rig starts when it is driven out to the door, m, and how long that takes, s
 
 export class GarageView {
   // host: an element the canvas fills. quality: the Graphics setting. clear(): the part of the host the menu leaves free,
@@ -115,7 +116,7 @@ export class GarageView {
     if (rig.wrecker) { this.wrecker = new Wrecker(model, veh, rig); this.wrecker.update(0, true); }
     // what is new on it, and how that is shown
     const e = engineOf(rig, gearIds), had = this.shop.key, eng = this.shop.engine(e), tyre = [veh.r.toFixed(3), veh.tread && veh.tread.id, gear.has("beadlock-wheels"), gear.has("portal-axels")].join(), now = performance.now() / 1000, quiet = still();
-    if (fresh) { this.fx = {}; this.z = this._home() + (had && !quiet && this.at === "lot" ? ROLL_IN : 0); this.shop.back(!!rig.more); this._tone(); }      // the first rig is already there; the next is driven out of the shop
+    if (fresh) { this.fx = {}; this.roll = null; this.z = this._home() + (had && !quiet && this.at === "lot" ? ROLL_IN : 0); this.shop.back(!!rig.more); this._tone(); }      // the first rig is already there; the next is driven out of the shop
     else if (quiet) this.fx = {};
     else { if (tyre !== this.tyre) this.fx.wheels = now; else if (!eng) this.fx.settle = now; if (eng) { this.fx.engine = now; this.fx.part = eng === "part"; } }
     this.tyre = tyre; this.moved = this.dirty = true;
@@ -132,7 +133,12 @@ export class GarageView {
   }
   _drop() {
     this.alive?.dispose(); this.alive = null; this.wrecker?.dispose(); this.wrecker = null; delete this.canvas.dataset.rig;
-    const m = this.model; if (!m) return; this.model = null; this.veh = null; this.scene.remove(m.root);
+    const m = this.model; if (!m) return; this.model = null; this.veh = null; this.scene.remove(m.root); this._letGo(); this.gone = m;
+  }
+  // The last model is let go only once the next one has been drawn: until then its compiled shaders are there to be shared,
+  // and most of them are the same from rig to rig.
+  _letGo() {
+    const m = this.gone; if (!m) return; this.gone = null;
     m.root.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) for (const t of Object.values(o.material)) if (t && t.isTexture && t !== this.env) t.dispose(); });
     m.dispose();
   }
@@ -163,9 +169,13 @@ export class GarageView {
     const free = this.clear(), fk = free.join(); if (fk !== this._free) { this._free = fk; this.dirty = true; }
 
     // between the lot and the lift: only with the arms folded, slowing as it arrives, and it rocks on its springs when it stops
-    const home = this._home(), off = home - this.z; if (Math.abs(off) > 1e-3 && this.model && this.arm === 0) { const v = PACE * clamp(Math.abs(off) * 1.3, 0.1, 1); this.z = quiet || Math.abs(off) < 0.004 ? home : this.z + clamp(off, -dt * v, dt * v); if (this.z === home && !quiet) this.fx.settle = t; this.moved = true; }
+    // It takes a set time whatever the distance, so picking a rig never means waiting for one.
+    const home = this._home(); if (this.model && this.arm === 0 && Math.abs(home - this.z) > 1e-3) {
+      if (!this.roll || this.roll.b !== home) { const far = Math.abs(home - this.z); this.roll = { a: this.z, b: home, u: 0, T: far <= ROLL_IN + 0.01 ? OUT : 0.8 }; }
+      const q = this.roll; q.u = quiet ? 1 : Math.min(1, q.u + dt / q.T); this.z = q.u === 1 ? home : q.a + (home - q.a) * (1 - (1 - q.u) * (1 - q.u)); if (q.u === 1) { this.roll = null; if (!quiet) this.fx.settle = t; } this.moved = true;
+    }
     // the lift: its arms swing under the frame before it takes the weight, and out again after it has put it down
-    const s = this.size, want = this.model && Math.abs(this.z) < 1e-3 ? clamp(Math.min(this.spot.up, ROOM.h - 1.05 - s.y1), 0, 2) : 0, go = quiet ? 99 : dt;
+    const s = this.size, want = this.model && Math.abs(this.z) < 1e-3 ? clamp(Math.min(this.spot.up, ROOM.h - 1.05 - s.y1), 0, 2) : 0, go = quiet ? 99 : dt * (this.at === "lot" ? HURRY : 1);
     if (want > 0.02 && this.arm < 1) { this.arm = Math.min(1, this.arm + go * SWING); this.moved = true; }
     else if (Math.abs(this.h - want) > 1e-4) { const slow = quiet ? 1 : clamp(Math.min(Math.abs(want - this.h) * 5, 1), 0.12, 1); this.h += clamp(want - this.h, -go * RISE * slow, go * RISE * slow); this.moved = true; }
     else if (want <= 0.02 && this.arm > 0) { this.arm = Math.max(0, this.arm - go * SWING); this.moved = true; }
@@ -199,13 +209,13 @@ export class GarageView {
     this.alive?.update(dt, c, quiet);
     // the light goes with the rig, so its shadow is sharp wherever it stands
     this.sun.target.position.z = this.z; this.sun.position.z = this.z - 3.4;
-    this.renderer.render(this.scene, c);
+    this.renderer.render(this.scene, c); if (this.gone && this.model) this._letGo();
   }
   // For the tests: where things are, and what the last picture cost.
   info() { const r = this.renderer.info; return { at: this.at, z: +this.z.toFixed(2), home: Math.abs(this.z - this._home()) < 0.01, up: +this.h.toFixed(3), arm: +this.arm.toFixed(2), busy: !!(this.fx.wheels || this.fx.settle || this.fx.engine) || this.dirty, calls: r.render.calls, triangles: r.render.triangles, textures: r.memory.textures, geometries: r.memory.geometries, reach: +this.reach.toFixed(2), wheels: this.veh ? this.veh.wheels.map(q => +(q.cy - this.veh.r).toFixed(3)) : null, engine: this.shop.key }; }
   dispose() {
     if (this.dead) return; this.dead = true; cancelAnimationFrame(this.raf);
-    this._drop(); this.shop.dispose(); this.env.dispose(); this.sun.shadow.map?.dispose();
+    this._drop(); this._letGo(); this.shop.dispose(); this.env.dispose(); this.sun.shadow.map?.dispose();
     this.renderer.dispose(); try { this.renderer.forceContextLoss(); } catch (e) { /* already gone */ }
     this.canvas.remove();
   }
