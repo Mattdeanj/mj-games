@@ -5424,27 +5424,35 @@ The M1A2 Abrams, `m1-abrams`, under More. A rig with a `tracks` row in `js/rigs.
 - **Not done.** Trees stop it as they stop any rig. The test driver, which drives it like a car, gets through 6 of the 8 obstacles on Hell's Revenge; the two it does not are hot tubs.
 
 ## The walker (`js/legs.js`, `js/walker-model.js`, `js/walker.js`; owner, 2026-12-28: "let's build a walker that will crush crawling ... walk up steep inclines and have good traction and slippery surfaces ... rival the tank in the demolition")
-The Ibex, `ibex-walker`, under More. Our own machine, on purpose nothing from a film (he sent a picture of a film's walker as the idea): a burnt orange cab with a wrap-round windscreen and two
-swept-back horns, legs with the knees in front, split hooves. Name, colour and every figure are ours. Its row has `tracks: { legs: true, ... }`: all that asks `rig.tracks` ("no wheels") holds for it too.
+The Imperial AT-ST appears under More. Its grey armour, hinged shutters, cheek weapons, chin barrels, cooling fans and circular feet follow the supplied Star Wars references. The chin barrels are decorative. The existing side weapons fire as before. The internal ID stays `ibex-walker` for saves and multiplayer. Game dimensions and performance are unchanged. Its row has `tracks: { legs: true, ... }`: all that asks `rig.tracks` ("no wheels") holds for it too.
 
+- **Controls** (owner, 2026-12-28: "I don't think he needs a throttle or a brake ... steering controls go in all directions ... the other spot be to control his targeting system"). `sticks: true` in a rig's row
+  gives it two sticks in place of steering and pedals (`Hud._sticks`, `.wstick`): the left walks it, any way and as fast as it is pushed, the right one aims; dragging the view aims too. Letting go is the brake.
+  Controller: left stick and right stick, no pedals. Keyboard: WASD walks, Shift slowly, Space stands still, arrows aim. `Input.walk` returns `way: { x, y }`, `Game._walk` turns that from the view into
+  `inp.go = { x, z, face }` (which way on the map, 0 to 1, and the heading to turn to), and `Legs` walks it: ahead at full speed, `ASTERN` and `ABEAM` of it back and sideways. The view is its own and does not
+  turn with the hull; walking aslant it comes round gently (`FOLLOW`). Computers, friends, kid mode and the older tests still drive with `drive` and `steer`.
+  Checks: `tests/walker-ui.mjs` (real touches, keys and a controller; `ONLY=phone`, "short phone", "phone on its side", tablet), `ONLY=ibex-walker` on `tests/aim.mjs` and `tests/aim-touch.mjs`.
 - **Walking.** `Vehicle` hands every step to `Legs.sub`. A hoof that is down stays where it is; when the hull has gone half a stride past, the leg swings to a new foothold, the flattest it can find
-  round the spot where it would land, lifted over whatever is between. All the push comes out of a friction cone under each hoof (`GRIP`), so it can slide. Gyros hold it level; a hard enough hit
+  round the spot where it would land, lifted over whatever is between. All the push comes out of a friction cone under each hoof (`GRIP`), so it can slide. The feet take turns at every speed (`STRIDE`, `SWING`, `APART`; owner: "he does some weird hops"), one always down, with a little `BOB` and `SWAY`. Gyros hold it level; a hard enough hit
   knocks it over and it gets up by itself after about a second. `tests/walker.mjs`: 26 mph flat out, 50 degrees of rock, 38 of sand, 36 of mud, 30 of ice, a 51 in ledge, a 6 ft ditch; a 13 ft wall stops it.
   It wades 8.5 ft. Standing, the wheel turns it on the spot. The test driver took it along the first 25 minutes of Hell's Revenge, Pritchett, the Rubicon, Black Bear, Holy Cross, Black Gap and Glamis and never got stuck or fell over (`tests/walker.mjs` does not run these).
 - **The model.** `node tools/rig-hero/rigs/ibex-walker.mjs` builds `models/ibex-walker.glb` (Body, Cab > GunL, GunR, and one right leg: Thigh, Shin, Hoof). `buildWalker` bends the legs so each hoof is where the
   physics has it, knees to the front. Where the front is rock (a steep climb) the knee swings round the outside to the back, and home again once there is room (`choose`); hooves settle on what is under
   their toes and heel (`Legs._rest`). `tests/walker-legs.mjs` walks the real model over slopes, ledges and gullies and feels every piece for ground above it (owner: "it's legs are sticking through the rock").
   Taking a picture somewhere far along a trail: load the ground first (`world.loadAll()`, then `view.update` until it returns 0), or the rough far ground is drawn there and swallows the legs. `tracks.falls` lists hooves set down; `footfalls` makes the thud (`sound.step`) and dust of them.
+- **Three weapons**, his exception to two on a rig: green lasers on its left (left bumper, R), the big red laser from the middle gun under the cab (right bumper, F), and a grenade launcher on its right
+  ("I want it to be on its right"; right trigger, B). Which button is which is my choice. The launcher is built in code by `fit()` in `js/walker-model.js`, in place of the right gun of whatever model is loaded, and the Ibex
+  gets a gun under its chin there too. `js/grenade.js` works out the arc (`lob`) and draws the round; `Cannon.toss`/`lob`/`_nades` fire, fly and burst it, as "rocket" to the derby and the Damage switch: same blast, same wait.
 - **Lasers** (`beams: true`; his words: light "green lasers ... pretty comparable to the cannons on the Batmobile", heavy "a heavy, thicker red laser ... comparable to like the tank's cannon"). The same keys, aim and
   counter as the tank (above), in `js/cannon.js`: `BEAMS` has the muzzles and how far the guns swing. Light: STREAM `lasers`, the Tumbler's cannons' rate (five a second, one barrel and then the other), damage and magazine (100, `MAGS.cannons`), without the burst on each round.
   Heavy: `Cannon._beam`, there at once and flat, then the blast, damage and wait of a tank's round.
 - **In a derby.** Armor 0.95. A bumper meets its legs: `LOW` of a crash reaches the machinery in the cab, and a leg that is beaten enough goes out (it limps; with both out it is finished, "Legs gone"). What it runs into
-  is kicked, `KICK` times its weight. Computer walkers use both lasers. Practice heats (`tests/derby-sim.mjs`, medium, computer drivers): 55 to 45 against the tank one on one.
+  is kicked, `KICK` times its weight. Computer walkers use all three weapons. Practice heats (`tests/derby-sim.mjs`, medium, computer drivers): 43 to 29 against the tank one on one (55 to 45 before the grenades).
   Before the leg and kick rules it lost all 9. Armor, legs and kick are my choice. The Damage switch uses the same rules.
 - **In the menus** (owner: "it's like floating in the air with its feet in the garage and it's sticking out"). It is 15 to 16 ft tall and the garage door is 12.6 (`DOOR` in `js/workshop.js`), so
   `js/garage-view.js` has it duck (`UNDER`), walk its feet along with it (`_walk`), and stand clear of the building out front; under the lift it stays crouched and the lift is not used. Any rig taller than
   the door stands clear. The camp (`_contacts` in `js/camp.js`) draws hoof shadows and footprints for it. `VIEW=walker node tests/workshop.mjs`.
-- **Online.** Sent as the tank is; firing bit 32 is the green pair. A friend's walker walks by itself under the hull they report (`Legs.follow`). `RIG=ibex-walker node tests/tank-online.mjs`; `tests/brawl-walker.mjs` puts it in a demolition on the spot with a friend.
+- **Online.** Sent as the tank is; firing bit 32 is the green pair, and numbers 41-43 are where its last grenade was thrown at, so it bursts in the same place on both screens. A friend's walker walks by itself under the hull they report (`Legs.follow`). `RIG=ibex-walker node tests/tank-online.mjs`; `tests/brawl-walker.mjs` puts it in a demolition on the spot with a friend.
 - **Not done.** Trees stop it as they stop any rig. Nobody has listened to it, and it has not been driven by a person.
 
 ## Glamis, Imperial Sand Dunes (`k8`; owner, 2026-12-28: "I like the idea of having sand dunes. Pick the most famous sand dunes")
