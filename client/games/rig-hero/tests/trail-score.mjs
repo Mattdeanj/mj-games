@@ -40,5 +40,6 @@ const off = await pass(); ok("off by default: no score, the old words", await pa
 await page.evaluate(() => { window.__rh.game.app.settings.score = true; }); const on = await pass(); ok("on: the score and what it was for", /\d+\/10/.test(on.b) && !/Conquered/.test(on.h), on);
 if (process.env.OUT) { await page.evaluate(() => { const a = window.__rh.game.app; a.openSheet(...a.settingsRows()); document.querySelector('[data-set="score"]').scrollIntoView({ block: "center" }); }); await page.waitForTimeout(300); await page.screenshot({ path: process.env.OUT + "/settings.png" }); }
 const end = await page.evaluate(async () => { const g = window.__rh.game; g.card.scores = [9, 6, undefined, 10, 7]; g.card.bonus = [1, 0, undefined, 2, 1]; g._finish(); await new Promise(r => setTimeout(r, 1900)); return g.app.sheet.innerText; });
-ok("the end of the trail shows the total, a skipped one as 0", /32 out of 50, plus 4 bonus/i.test(end), end); if (process.env.OUT) await page.screenshot({ path: process.env.OUT + "/end.png" });
+const of = 10 * await page.evaluate(() => window.__rh.game.world.obstacles.length);
+ok("the end of the trail shows the total, a skipped one as 0", end.toLowerCase().includes("32 out of " + of + ", plus 4 bonus"), end); if (process.env.OUT) await page.screenshot({ path: process.env.OUT + "/end.png" });
 ok("no page errors", !errs.length, errs); await b.close(); s.close(); if (fail) process.exit(1); console.log("Trail score check passed.");
