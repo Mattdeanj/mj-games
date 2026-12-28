@@ -192,5 +192,5 @@ export async function finish(root, rig) {
     }
   }
   const { save } = await import("./bodykit.mjs");
-  await save(root, rig);
+  await save(root, rig, null, true);
 }

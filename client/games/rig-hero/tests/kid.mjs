@@ -19,7 +19,8 @@ export function ride(w, kid, start = 0, far = FAR, rigId = rig) {
     const [st, go] = KIDS[kid](t, m), inp = k.step(DT, { drive: go, brake: 0, steer: st, reverse: false, handbrake: false }, false);
     v.step(DT, inp); top = Math.max(top, v.fwdSpeed); wide = Math.max(wide, Math.abs(k.drv.lat));
     if (k.s > gone + 0.5) { gone = k.s; m.last = t; } worst = Math.max(worst, t - (m.last || 0));
-    if (k.why) { const at = k.s, ob = w.obstacles.find(q => at > q.s0 - 8 && at < q.s1 + 2), to = setDown(w, v, k.why === "stuck" ? Math.min(w.length - 6, ob ? ob.s1 + 4 : at + 10) : Math.max(0, at), k.why === "stuck" ? 1 : 0); sets.push([k.why, Math.round(at), Math.round(to)]); k.moved(to); }
+    if (k.why) { const at = k.s, ob = w.obstacles.find(q => at > q.s0 - 8 && at < q.s1 + 2); m.here = Math.abs(at - (m.last_ ?? -99)) < 14; m.last_ = at; const past = k.why === "stuck" || m.here;      // (a second time at one place it is carried past, as kid-ui.js does)
+      const to = setDown(w, v, past ? Math.min(w.length - 6, ob ? ob.s1 + 4 : at + 10) : Math.max(0, at), past ? 1 : 0); sets.push([k.why, Math.round(at), Math.round(to)]); k.moved(to); }
   }
   return { ok: k.s >= end, t, s: k.s, sets, worst, top, wide, mph: (k.s - start) / t * 2.237 };
 }

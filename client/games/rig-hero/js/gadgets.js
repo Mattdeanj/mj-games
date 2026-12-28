@@ -175,7 +175,7 @@ export class Gadgets {
       case "fans": { const on = !this.on.fans; this.set("fans", on); v.suck = on; g.sound.clunk(); say(on ? "Fans on, skirts down. Two g of downforce." : "Fans off."); break; }
       case "fly": {
         if (v.man && !v.man.hover) return;
-        const on = !this.on.fly; this.set("fly", on); const how = "Gas and steering fly it. Use " + (g.input.pads && g.input.pads.connected ? "the stick" : g.hud.root.classList.contains("touch") ? "the steering pad" : "Page Up and Page Down") + " to climb and descend. All the way down" + (g.input.pads && g.input.pads.connected || g.hud.root.classList.contains("touch") ? "" : " (Shift with Page Down)") + " cuts the thrusters.";;
+        const on = !this.on.fly; this.set("fly", on); const how = "Gas and steering fly it. Use " + (g.input.pads && g.input.pads.connected ? "the stick" : g.hud.fingers ? "the steering pad" : "Page Up and Page Down") + " to climb and descend. All the way down" + (g.input.pads && g.input.pads.connected || g.hud.root.classList.contains("touch") ? "" : " (Shift with Page Down)") + " cuts the thrusters.";;
         if (on) { v.man = { t: 0, hover: true, alt: FLY_ALT[2] };
           // the thruster rigs take off with a barrel roll every time (the owner, 2026-12-25), then fly on as usual
           if (!this.time) { Object.assign(v.man, { alt: TAKEOFF_ROLL_ALT, ang: 0, total: Math.PI * 2, T: 1.25, axis: 2, dir: 1 }); v.v[1] += 6; this.hiss(1.4); this.puff = 0.5; }
@@ -422,6 +422,12 @@ export class Gadgets {
       if (ice <= 0) T.state = "idle";
     }
   }
+  // Set down somewhere else by the game (the drag strip's line): a flight or a jump through time in progress is over, or
+  // the car would be taken on to where the jump was going.
+  home() {
+    const v = this.g.veh, T = this.tj; if (v.man) { v.man = null; this.set("fly", false); }
+    if (this.time && (T.state === "gone" || T.state === "arrive")) { this.g.model.root.visible = true; T.state = "cool"; T.t = 0; T.k = 0; } if (this.time) T.armed = false;
+  }
   _jump() {
     const g = this.g, v = g.veh, w = g.world, T = this.tj, m = v.m, hd = Math.hypot(m[6], m[8]) || 1, fx = -m[6] / hd, fz = -m[8] / hd, speed = g.world.meta.paved || g.drag ? Math.max(39.3, v.speed) : 11;
     this._flash(1); this.boom(1); this._burst(900, "bandpass", 0.8, 0.5, 0.6); g.model.root.visible = false;
@@ -446,7 +452,7 @@ export class Gadgets {
     else if (s1 > g.s + 10) { const o = {}; w.pathAt(s1, o); v.place(o.x, o.z, Math.atan2(o.hx, -o.hz)); }
     else v.place(v.p[0], v.p[2], v.heading());
     const hold = { drive: 0, brake: 1, steer: 0, reverse: false, handbrake: true }; for (let i = 0; i < 60; i++) v.step(1 / 60, hold); v.events.length = 0; v.steer = 0;
-    g.pi = w.nearestOnPath(v.p[0], v.p[2]); g.s = w.ns; w.want(g.s); if (g.hud.sync) g.hud.sync();
+    g.pi = w.pass(w.nearestOnPath(v.p[0], v.p[2]), s1 == null ? g.s : s1); g.s = w.ns; w.want(g.s); if (g.hud.sync) g.hud.sync();
     T.dest = { p: [v.p[0], v.p[1], v.p[2]], q: [v.q[0], v.q[1], v.q[2], v.q[3]], speed }; T.state = "gone"; T.t = 0; T.hold = 1.7; T.jumps = T.jumps || 0;
   }
   // After the model is posed each frame: the hover conversion folds the wheels flat under the car.

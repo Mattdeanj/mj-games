@@ -569,6 +569,25 @@ for (const rig of RIGS.filter((r) => ["jeep-wrangler-jl", "ford-bronco", "suzuki
   }
 }
 
+// Every tyre shows a sidewall, front and rear, outside and in: a look straight at it from the side, part way between rim
+// and tread, meets rubber near the outside and not the far wall through an inside-out carcass (the Tumbler's rears once).
+for (const rig of RIGS) {
+  const bytes = await fs.readFile(new URL("../models/" + rig.id + ".glb", import.meta.url));
+  const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), "");
+  scene.updateMatrixWorld(true);
+  for (const name of ["FL", "FR", "RL", "RR"]) {
+    const node = scene.getObjectByName(name), tyres = [], box = new T.Box3();
+    node.traverse((o) => { if (o.isMesh && o.material.name === "Rubber") tyres.push(o), box.expandByObject(o); });
+    const c = node.getWorldPosition(new T.Vector3()), R = (box.max.y - box.min.y) / 2, W = box.max.x - box.min.x;
+    for (const side of [-1, 1]) for (const q of [0.82, 0.86]) for (let i = 0; i < 8; i++) {
+      const a = 0.1 + (i * Math.PI) / 4, x = side > 0 ? box.max.x : box.min.x;
+      const from = new T.Vector3(x + side * 0.1, c.y + Math.cos(a) * R * q, c.z + Math.sin(a) * R * q);
+      const hit = new T.Raycaster(from, new T.Vector3(-side, 0, 0)).intersectObjects(tyres, false)[0];
+      assert.ok(hit && Math.abs(hit.point.x - x) < 0.3 * W, rig.id + " " + name + " has no sidewall");
+    }
+  }
+}
+
 // A paved track is drawn a little above the ground (track.js, trackLift) and each wheel is stood on it (World.shown).
 // All of it takes its height at once, then the body eases as wheels cross the edge, at any speed: whole wheels at a time
 // used to be 1.75 cm steps. The wheels themselves are up within a few frames.

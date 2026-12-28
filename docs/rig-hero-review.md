@@ -292,6 +292,29 @@ Fixed: nothing. Not reviewed: the ground and rock graphics branch (`astra/ground
 
 Left, for the owner: on an upright phone the gauges box is now about half the screen's width, where it was a third.
 
+## 2026-12-27, fourth review: runs 75 to 77 and PRs 80, 81, 82, before the live push
+
+Reviewed: PR 78 at `f519ea25` (hints for creeping through soft ground and for an engine out of pull, two places on t25
+and t36 eased), PR 80 at `18c9622f` (gear a rig comes with counts as stock), PR 81 at `26bc1f14` (Kid controls, with
+flying, and a crash in a race on a trail when a rival sits on your tail), PR 82 at `d9fd0c5e` (controller pedals,
+steering reach, new layout). All read, and checked merged together on `main` (`d29042b0`).
+
+- 28 checks pass on the combination (coach 788 of 789, convoy, set-down, gamepad, kid, kid-ui, kid-pad, kid-fly, race,
+  race-ui, city-race, playground, hud-overlap among them); 140 of 140 obstacles hold their grade. The long ones ran with
+  the first versions of PRs 81 and 82; what those changed after that is only the kid and controller code, checked again.
+- Kid controls off: 40 s of scripted driving on t34 and k6 ends each 10 s in the same place as on `main`, to 0.1 mm.
+- Kid controls on with a controller: drives itself, trigger and lower button are Go, the stick held over stays on the
+  trail, the brake stops it without backing up, the other buttons switch nothing.
+- The out-of-pull hint with the nose against a wall: the same hints in the same order as before.
+
+Fixed:
+- PR 81 (put in by its thread): turn assist left on is put away when Kid controls come on. It cut in now and then with
+  the wheel held over, and a child cannot switch it off. `tests/kid-pad.mjs` is the controller check above.
+- `tests/touch.mjs`: "a cancelled touch lets the gas go" failed once under load because it looked before the page had heard of the
+  touch being cancelled. It waits 80 ms now. The game was right.
+
+Left, for the owner: a real controller, a real child and tilt steering on a real iPhone have not been tried.
+
 ## 2026-12-27 evening: two-player split screen (PR 86, `95f691e7`) and kid controls on a controller (PR 85, `4080acb0`)
 
 Asked for by the owner with the split screen itself ("Do it with Opus in careful steps, and then you can use Fable to
@@ -367,3 +390,29 @@ Fixed:
 
 Left: the day's count starts again when the server has slept. Voice left on opens the microphone again in the next room
 (shown on the key and the room line). Not tried by anyone: real phones, a real microphone, real networks, echo from speakers.
+
+## 2026-12-27 night: nine pull requests together (PRs 92 to 96, 98, 100 and the hourly runs 78 to 84 in PR 84), on the garage and the signs
+
+Heads: 95 `ba846344`, 96 `cbe27b5d`, 93 `c6214080`, 94 `7f9f2755`, 92 `c8bd5228`, 100 `40064a27`, 84 `34a816dd`, 98 `09c766c1`,
+on main `170aa43d` (which has the garage, PRs 97 and 99, and the signs). Joined by
+hand, since most of them change `js/app.js`, `js/game.js` and `server/rigRooms.ts`, and read and run as one. About 60 game checks, the
+305 server tests and the type check pass. The hourly runs needed nothing.
+
+Fixed:
+- **A race could be called in the middle of shared recovery jobs** (95 with 96): friends' races now need `!this.jobs` (`js/game.js`).
+- **The lot stuttered while it prepared rigs** (97): the ramp test behind a rig's numbers ran in one go, up to a second here. `statsAhead`
+  (`js/stats.js`) does one lift at a time and waits while a rig rolls out. The numbers are the same.
+- **A lift back before an obstacle cost trail score points at it**, and a third one made it a 0 (98, `TrailScore.watch`).
+- Contact notes piled up for the whole drive with the sound off (98, `js/rub.js`).
+- Checks that had fallen behind: `split`, `split-modes` (the lot's layout), `split-places` (Line up now asks by itself), `trail-score`,
+  `city-convoy` and `city-race` (the signs' fonts; `race._mine`).
+
+Also tried: Playground online with Regroup and the next trail; the next trail during shared jobs and a race in split screen; Line up four times
+running in split screen, one driver late, one holding the gas (both on the line, in their own lanes, every run timed). Looked at: the hot
+tubs, the Escalator, the Tumbler, the rock marks. Drawing cost: the workshop on Low 133 draws and 218,000 triangles against the old
+garage's 201 and 372,000; every rock mark laid (2,600) made no difference that could be measured.
+
+`drag`, `together`, `split-online` and `race-online` can fail on a busy machine; run alone they pass. Not tried by anyone: real phones,
+the iPad, real networks. The contact sounds were judged by the owner, not here.
+The garage's finishing pass and the signs were made and checked by their own threads; here they were only run together with the rest.
+PR 101 (High becomes Medium) is not in it: the owner chose to wait until the new High is finished.

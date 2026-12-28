@@ -62,7 +62,7 @@ edit("client/games/mud-steel-glory/index.html", (t) => swap(t, "</body>", "  " +
 // goes back to the rooms function on this site, where friends can land on different copies and miss each other's room.
 const RIG_SERVER = (process.env.RIG_SERVER || "").trim() || "https://rig-hero-rooms.onrender.com";
 const rhSrc = path.join(repo, "client/games/rig-hero"), rhOut = path.join(out, "client/games/rig-hero");
-for (const part of ["index.html", "manifest.webmanifest", "css", "js", "vendor", "textures", "models", "data", "icons", "art"]) fs.cpSync(path.join(rhSrc, part), path.join(rhOut, part), { recursive: true });
+for (const part of ["index.html", "manifest.webmanifest", "css", "js", "vendor", "textures", "models", "data", "icons", "art", "sounds"]) fs.cpSync(path.join(rhSrc, part), path.join(rhOut, part), { recursive: true });
 edit("client/games/rig-hero/index.html", (t) => {
   t = swap(t, '<link rel="manifest"', '<meta name="rh-server" content="' + RIG_SERVER + '" />\n    <link rel="manifest"', "Rig Hero manifest link");
   return swap(t, "</body>", "  " + register + "\n  </body>", "Rig Hero </body>");

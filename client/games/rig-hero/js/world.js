@@ -84,14 +84,17 @@ export class World {
       const t = f[0], p = f.slice(4), o = { t, x: f[1], z: f[2], c: Math.cos(f[3]), s: Math.sin(f[3]), p };
       // u0..u1 along the trail and half-width vw: where the shape is not zero
       if (t === "L") { o.u0 = -6.4; o.u1 = p[2] + 2.2; o.vw = p[1]; } else if (t === "H") { o.u0 = -p[2]; o.u1 = p[2]; o.vw = p[1]; }
+      else if (t === "B") { o.u0 = -Math.max(p[1], p[2]) * 1.02; o.u1 = -o.u0; o.vw = o.u1; o.ec = Math.cos(p[3]); o.es = Math.sin(p[3]); }
       else if (t === "S") { o.u0 = -p[2] / 2; o.u1 = p[2] / 2; o.vw = p[1] + 1.5; } else { o.u0 = -p[2] / 2; o.u1 = p[2] / 2; o.vw = p[1]; }
       // The shape is whole across the trail (out to `core`), then runs on into the ground beside it and thins out
       // unevenly, as a rib of bedrock does: nothing stops dead at the edge of the trail.
       const hs = Math.sin(o.x * 12.9898 + o.z * 78.233) * 43758.5453;
-      o.core = o.vw; o.ext = 7 + 6 * (hs - Math.floor(hs)); o.vw = o.core + o.ext;
+      o.core = o.vw; o.ext = t === "B" ? 0 : 7 + 6 * (hs - Math.floor(hs)); o.vw = o.core + o.ext;      // (a pothole ends at its rim)
       o.R = Math.hypot(Math.max(-o.u0, o.u1), o.vw);
       return o;
     });
+    // the potholes among them (hot tubs), with the height of the floor and of the rain in it: what terrain-view.js stains
+    this.tubs = this.feats.filter(f => f.t === "B").map(f => ({ x: f.x, z: f.z, c: f.c, s: f.s, ec: f.ec, es: f.es, b: f.p[1], a: f.p[2], floor: f.p[4], level: f.p[5], R: Math.max(f.p[1], f.p[2]) * 2 }));
     this.featGrid = new Map();
     this.feats.forEach(f => {
       for (let cz = Math.floor((f.z - f.R) / 4); cz <= Math.floor((f.z + f.R) / 4); cz++) for (let cx = Math.floor((f.x - f.R) / 4); cx <= Math.floor((f.x + f.R) / 4); cx++) {
@@ -207,9 +210,29 @@ export class World {
   featAdd(f, x, z) {
     const dx = x - f.x, dz = z - f.z, u = dx * f.c + dz * f.s, v = -dx * f.s + dz * f.c, av = Math.abs(v);
     if (av >= f.vw || u <= f.u0 || u >= f.u1) return 0;
+    if (f.t === "B") return this._bowl(f, u, v, x, z);
     // every shape carries the same broken, blocky surface: facets about a metre across
     const rough = 1 + 0.1 * Math.sin(u * 2.9 + v * 1.3) * Math.sin(v * 3.3 - u * 0.7) + 0.06 * Math.sin(u * 6.1) * Math.sin(v * 5.3);
     return this._feat(f, u, v, av) * rough;      // above the ground where it is rock standing proud, below it where the rock is cut away
+  }
+  // B: h, half-width, half-length, turn, floor height, water height. A pothole in the sandstone. The bowl itself is in the surveyed ground, but heights a
+  // metre apart round it off: this takes the foot of the wall out to where it stands, so the floor is flat and the wall
+  // steep, and the middle is no deeper than was measured. Water wears these smooth, with a slow wave round the rim.
+  _bowl(f, u, v, x, z) {
+    const p = f.p, a = (u * f.ec + v * f.es) / p[2], b = (-u * f.es + v * f.ec) / p[1];
+    let q = Math.sqrt(a * a + b * b); if (q > 1.1) return 0;
+    const w = Math.atan2(b, a); q *= 1 + 0.035 * Math.sin(w * 3 + f.x) + 0.02 * Math.sin(w * 7 + f.z);
+    if (q >= 1) return 0;
+    const foot = Math.min(1, q / 0.84), wall = q < 0.84 ? 1 : (1 - q) / 0.16;
+    const cut = p[0] * foot * foot * (3 - 2 * foot) * wall * wall * (3 - 2 * wall), over = Math.max(0, this._bare(x, z) - p[4]);
+    // (the two are blended over a hand's breadth, so there is no crease where the floor meets the wall; the last 3 cm mark all of the bowl as cut)
+    const k = Math.max(0, 0.12 - Math.abs(cut - over)); return -Math.max(0, Math.min(cut, over) - k * k / 0.48) - 0.03 * wall;
+  }
+  // the ground as it was surveyed, straight from its tile
+  _bare(x, z) {
+    const t = this.nearTile(x, z); if (!t) return -1e9;      // not loaded: nothing is cut there yet
+    const n = this.NN, fx = x - t.tx * this.NS, fz = z - t.tz * this.NS, i = Math.min(fx | 0, n - 2), j = Math.min(fz | 0, n - 2), u = fx - i, v = fz - j, o = j * n + i, h = t.h;
+    return (h[o] * (1 - u) + h[o + 1] * u) * (1 - v) + (h[o + n] * (1 - u) + h[o + n + 1] * u) * v;
   }
   // How much of a shape is left this far out to the side: all of it on the trail, fading to nothing along a ragged edge.
   _fade(f, u, v, av) {
@@ -600,11 +623,29 @@ export class World {
   }
   // The same for something that is driving the route: where the route runs back beside itself (a town tour, a switchback) it
   // stays on the stretch it was on, unless another is nearer by a good margin. (`nd` and `ns` as above.)
+  // `cut` is set when the rig has left out a loop of the route by driving straight on where it turned off (`meta.rounds`).
   stayOnPath(x, z, hint, reach = 80) {
+    this.cut = false;
     if (hint < 0) return this.nearestOnPath(x, z, hint, reach);
     const i = this.nearestOnPath(x, z, hint, STAY_NEAR), d = this.nd, s = this.ns, j = this.nearestOnPath(x, z, hint, reach);
-    if (d > this.nd + STAY_BY || d > STAY_MAX) return j;
+    if (d > this.nd + STAY_BY || d > STAY_MAX) {
+      for (const [a, b, c, d] of this.meta.rounds || []) { const off = c > d ? a : b, on = c > d ? c : d; if (this.nd > 6 && hint > off - 20 && hint < off + 30) {
+        const e = this.nd, t = this.ns, k = this.nearestOnPath(x, z, on + 30, 28); if (this.nd < 4) { this.cut = true; return k; } this.nd = e; this.ns = t;
+      } }
+      return j;
+    }
     this.nd = d; this.ns = s; return i;
+  }
+  // The route can drive a stretch of trail twice, up to a loop and again after it (`meta.rounds`: the route points where that
+  // stretch begins and ends the first time, and the second). A spur is driven out and back: then the second pair runs backward
+  // (its end is the greater one first), point for point. Looking for the nearest point finds the first of the two; this
+  // gives the one that is nearer to s along the route. (`ns` as above.)
+  pass(i, s) {
+    for (const [a, b, c, d] of this.meta.rounds || []) {
+      const m = c > d ? -1 : 1, k = i >= a && i <= b ? c + (i - a) * m : i >= Math.min(c, d) && i <= Math.max(c, d) ? a + (i - c) * m : -1;
+      if (k >= 0 && Math.abs(this.ps[k] - s) < Math.abs(this.ps[i] - s)) { this.ns = this.ps[k]; return k; }
+    }
+    return i;
   }
   pathAt(s, out) {
     const st = this.meta.pathStep, n = this.px.length;

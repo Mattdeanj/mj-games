@@ -325,7 +325,7 @@ export class Playground {
   _ft(m) { return this.g.settings.units === "km" ? m.toFixed(1) + " m" : Math.round(m * 3.281) + " ft"; }
   // Everything that is measured: the flex ramp, the pyramid, the teeter, the cars, the hill, the jump, the rally, the mud run, the tug.
   _scores(dt) {
-    const g = this.g, v = g.veh, w = this.w, P = this.P, hud = g.hud, x = v.p[0], z = v.p[2], W = v.wheels, C = this.cur, up = v.upY > 0.75;
+    const g = this.g, v = g.veh, w = this.w, P = this.P, hud = g.hud, x = v.p[0], z = v.p[2], W = v.wheels, C = this.cur, up = v.upY > 0.75, others = this._others();
     const three = W[1].contact && W[2].contact && W[3].contact && W[1].N > 120 && W[2].N > 120 && W[3].N > 120;
     let live = "";
     // flex ramp
@@ -342,13 +342,15 @@ export class Playground {
       else if (C.steps) { const n = C.steps; C.steps = 0; this._rec("steps", n, false, n + (n > 1 ? " steps" : " step"), (this.bests.steps || n) + " steps"); if (n >= 5) this._goal("steps"); } }
     // teeter-totter: it tips toward whichever side of the pivot the rig is on
     { const T = this.tt, on = Math.abs(x + 33) < 1.9 && Math.abs(z - T.zc) < 7.4 && v.p[1] < T.gy + 4.5, dz = z - T.zc;
-      if (on) { const want = dz > 0.5 ? 1 / 7 : dz < -0.5 ? -1 / 7 : T.s; T.s += Math.max(-dt * 0.11, Math.min(dt * 0.11, want - T.s)); this.plank.rotation.x = Math.atan(T.s); }
+      let load = on ? dz : 0, any = on; for (const q of others) { const qz = q.p[2] - T.zc; if (Math.abs(q.p[0] + 33) < 1.9 && Math.abs(qz) < 7.4 && q.p[1] < T.gy + 4.5) { any = true; load += qz; } }      // (a friend's rig tips it too, so it lies the same way on every screen)
+      if (any) { const want = load > 0.5 ? 1 / 7 : load < -0.5 ? -1 / 7 : T.s; T.s += Math.max(-dt * 0.11, Math.min(dt * 0.11, want - T.s)); this.plank.rotation.x = Math.atan(T.s); }
       if (on && !T.on) T.from = dz > 0 ? 1 : -1;
       if (!on && T.on && up && Math.abs(x + 33) < 1.9 && (z - T.zc) * T.from < -7) { hud.say("Across the teeter-totter.", 3); this._goal("teeter"); }
       T.on = on; }
     // crush cars
-    { let flat = 0; for (const c of this.cars) { for (const wh of W) if (wh.contact && Math.abs(wh.cx + 33) < 2.2 && Math.abs(wh.cz - c.zc) < 1.0 && c.q < 1) { c.q = Math.min(1, c.q + dt * 2.5); c.grp.scale.y = 1 - 0.5 * c.q; } if (c.q >= 1) flat++; }
-      if (flat === 8) this._goal("crush"); }
+    { let flat = 0; const press = (c, wheels, mine) => { for (const wh of wheels) if (wh.contact && Math.abs(wh.cx + 33) < 2.2 && Math.abs(wh.cz - c.zc) < 1.0 && c.q < 1) { c.q = Math.min(1, c.q + dt * 2.5); c.grp.scale.y = 1 - 0.5 * c.q; if (mine) this._crushed = true; } };
+      for (const c of this.cars) { press(c, W, true); for (const q of others) if (Math.abs(q.p[0] + 33) < 6) press(c, q.wheels, false); if (c.q >= 1) flat++; }
+      if (flat === 8 && this._crushed) this._goal("crush"); }
     // hill climb ladder
     { const H = P.hill, k = Math.max(0, Math.min(3, Math.floor((z + 60) / 30)));
       const hNow = v.p[1] - v.cgH - (C.foot || 0); if (C.hillDone && (x > H.x + 2 || hNow < 0.6)) C.hillDone = false;
@@ -429,7 +431,7 @@ export class Playground {
     const g = this.g, s = this.spots[i]; if (!s || g.done || g.busy > 0) return;
     this.list(false); this._put(s.x, s.z, s.hd); this.armed = s.ex != null ? s : null; this.away.delete(s.id); this.cur = {};
     if (s.id === "teeter" && this.tt) { this.tt.s = 1 / 7; this.plank.rotation.x = Math.atan(1 / 7); }
-    if (s.id === "crush" && this.cars) for (const c of this.cars) { c.q = 0; c.grp.scale.y = 1; }
+    if (s.id === "crush" && this.cars) { this._crushed = false; for (const c of this.cars) { c.q = 0; c.grp.scale.y = 1; } }
     g.hud.flash(s.name, s.rating ? level(s.rating) : this.title); g.hud.say(g._obNote(s), 7); g.hud.sync(); g.sound.click();
   }
   // "Back to trail" here: back to the start of the obstacle the rig is in, else upright where it stands (out of deep water).
@@ -441,10 +443,23 @@ export class Playground {
     else { this._put(v.p[0], v.p[2], v.heading()); g.hud.say("Set upright.", 2); }
     g.resets++; g.hud.sync();
   }
-  // Catch up with another driver wherever they are: set down a few lengths behind them.
-  jumpTo(c) {
-    const cv = c.veh, hd = cv.heading(), x = cv.p[0] - Math.sin(hd) * 9, z = cv.p[2] + Math.cos(hd) * 9;
-    this._put(x, z, hd); this.armed = null; this.g.hud.sync(); this.g.hud.say("Caught up with " + (c.remote ? c.name : c.rig.name) + ".", 3); this.g.sound.click();
+  // Can a rig be set down here? Not in the trees, on a boulder, in deep water or in something built.
+  clear(x, z) {
+    const w = this.w, t = w.nearTile(x, z); if (!t || t.s[(Math.round(z - t.tz * w.NS) * w.NN + Math.round(x - t.tx * w.NS)) * 3 + 2] > 100) return false;
+    if (w.hasRocks && Math.abs(w.rockAt(x, z)) > 0.3) return false; if (this.blocked && this.blocked(x, z, 2.5)) return false;
+    return !this.solid.some(q => Math.hypot(q[0] - x, q[1] - z) < q[2] + 2.5);
+  }
+  // The other rigs driven on this screen or seen from the room.
+  _others() { const o = []; for (const r of this.g.remotes.values()) if (r && r.seen) o.push(r.veh); return o; }
+  // Catch up with another driver wherever they are: set down a few lengths behind them, or on the nearest clear, level spot
+  // round them (they may be up a ramp, or have a tree or another rig behind them).
+  jumpTo(c, back = 9) {
+    const cv = c.veh, hd = cv.heading(), x = cv.p[0] - Math.sin(hd) * back, z = cv.p[2] + Math.cos(hd) * back, w = this.w, rigs = this._others(), y0 = w.height(cv.p[0], cv.p[2]);
+    const fit = (px, pz) => { if (!this.clear(px, pz) || rigs.some(q => Math.hypot(q.p[0] - px, q.p[2] - pz) < 6.5)) return false; const y = w.height(px, pz); if (Math.abs(y - y0) > 6 || w.waterDepth(px, pz, y) > 0.6) return false;
+      for (let a = 0; a < 6; a++) if (Math.abs(w.height(px + Math.cos(a * 1.047) * 2, pz + Math.sin(a * 1.047) * 2) - y) > 0.8) return false; return true; };
+    let to = fit(x, z) ? [x, z] : null; for (let r = back; r <= 45 && !to; r += 4) for (let a = 0; a < 12 && !to; a++) { const q = hd + Math.PI / 2 + a * 0.5236, px = cv.p[0] + Math.cos(q) * r, pz = cv.p[2] + Math.sin(q) * r; if (fit(px, pz)) to = [px, pz]; }
+    if (!to) to = [x, z];
+    this._put(to[0], to[1], hd); this.armed = null; this.g.hud.sync(); this.g.hud.say("Caught up with " + (c.remote ? c.name : c.rig.name) + ".", 3); this.g.sound.click();
   }
 
   // ---------------------------------------------------------------- every tick
