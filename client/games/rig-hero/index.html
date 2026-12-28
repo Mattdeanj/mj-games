@@ -16,14 +16,28 @@
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="icons/icon-180.png" />
     <link rel="icon" type="image/png" href="icons/icon-192.png" />
+    <link rel="preload" href="data/catalog.json" as="fetch" crossorigin />
     <link rel="stylesheet" href="css/app.css" />
   </head>
   <body>
     <canvas id="view" aria-label="Driving view"></canvas>
     <div id="hud" hidden></div>
-    <main id="menu"></main>
+    <main id="menu"><section class="screen"><header class="home-hero"><div class="home-title"><p class="kicker">A Mud, Steel &amp; Glory driving game</p><h1>Rig <span>Hero</span></h1></div><p class="opening" role="status">Getting the game ready…</p></header></section></main>
+    <script>
+      // Something to see at once: the home screen as it was left last time (App.home keeps it), while the game behind it comes
+      // down. A key tapped meanwhile is remembered, and pressed when the game can answer (App.home again).
+      (() => {
+        const menu = document.getElementById("menu"), q = new URLSearchParams(location.search), early = window.RH_EARLY = { tap: "" };
+        // which key it is: a tile by its name, any other by all it says, since what it does may have changed since
+        early.key = b => b.classList.contains("tile") ? b.querySelector("b").textContent : b.textContent;
+        try { const was = !["seat", "room", "trail"].some(k => q.has(k)) && localStorage.getItem("rig-hero-home"); if (was) menu.innerHTML = was; } catch (e) { /* private mode */ }
+        const tap = e => { const b = e.target.closest("button"); if (!b) return; early.tap = early.key(b); document.getElementById("load-title").textContent = "Getting ready"; document.getElementById("loading").hidden = false; };
+        menu.addEventListener("click", tap); early.done = () => { menu.removeEventListener("click", tap); window.RH_EARLY = null; };
+        early.failed = () => { document.getElementById("loading").hidden = true; menu.innerHTML = ""; const p = document.createElement("p"); p.className = "lede"; p.textContent = "The game didn't load. Check your connection and reload."; menu.append(p); };
+      })();
+    </script>
     <div id="loading" hidden role="status"><div class="load-box"><b id="load-title">Loading</b><div class="meter"><i id="load-bar"></i></div><span id="load-text"></span></div></div>
     <div id="sheet" hidden role="dialog" aria-modal="true"></div>
-    <script type="module" src="js/app.js"></script>
+    <script type="module" src="js/app.js" onerror="RH_EARLY && RH_EARLY.failed()"></script>
   </body>
 </html>

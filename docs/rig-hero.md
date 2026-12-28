@@ -214,6 +214,16 @@ up to a million triangles mid-trail; trail data is never let go of, so a 45 km t
   change on their first view, so each was built twice. Not measured on a real phone: how long its graphics driver takes to
   build the 34 or so shaders a scene needs, which on iPhones and iPads may be the larger part of the wait.
 
+### Opening the game (owner, 2026-12-28: "when you first open the game ... sometimes that takes awhile")
+- The screen used to stay blank until 93 script files were there, each found only once the one before it had been read.
+  `tools/rig-hero/pack.mjs` makes them one (esbuild) in the website and the phone copy. The source runs unpacked, as before.
+- `index.html` shows something before the script: the title the first time, and after that the home screen as it was left
+  (`App.home` keeps its markup under `rig-hero-home`). A key tapped on it is remembered and pressed when the game can answer.
+- The site's offline worker waits at most 2 s for its list of files (was 3.5 s), then opens what is saved on the device.
+- Measured on an 8 Mbit/s link with 60 ms delay and a CPU slowed three times: something to see after 0.27 s (was 1.6 to
+  1.8 s), the home screen usable the first time after 1.1 s (was 1.6 to 1.8 s) and shown at 0.23 s on later openings.
+- Check: `node client/games/rig-hero/tests/open.mjs`. Not measured on a real phone.
+
 ### Low graphics is the bare minimum (owner, 2026-12-26)
 The owner's iPad lagged on every setting, Low included: "if we change the graphics to low, I'm okay with you giving
 it the old rendering of trees ... baseline, bare minimum renderings ... Even potentially older renderings of the rigs

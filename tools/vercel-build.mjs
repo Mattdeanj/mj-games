@@ -10,6 +10,7 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { writeOfflineWorker } from "./offline-worker.mjs";
+import { pack } from "./rig-hero/pack.mjs";
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const out = path.resolve(repo, process.argv[2] || "vercel-site");
@@ -63,6 +64,7 @@ edit("client/games/mud-steel-glory/index.html", (t) => swap(t, "</body>", "  " +
 const RIG_SERVER = (process.env.RIG_SERVER || "").trim() || "https://rig-hero-rooms.onrender.com";
 const rhSrc = path.join(repo, "client/games/rig-hero"), rhOut = path.join(out, "client/games/rig-hero");
 for (const part of ["index.html", "manifest.webmanifest", "css", "js", "vendor", "textures", "models", "data", "icons", "art"]) fs.cpSync(path.join(rhSrc, part), path.join(rhOut, part), { recursive: true });
+await pack(rhOut);
 edit("client/games/rig-hero/index.html", (t) => {
   t = swap(t, '<link rel="manifest"', '<meta name="rh-server" content="' + RIG_SERVER + '" />\n    <link rel="manifest"', "Rig Hero manifest link");
   return swap(t, "</body>", "  " + register + "\n  </body>", "Rig Hero </body>");

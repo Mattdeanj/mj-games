@@ -135,11 +135,13 @@ class App {
   }
   stateName(id) { return this.catalog.states[id] || id; }
 
+  _bare() { if (window.RH_EARLY) window.RH_EARLY.done(); this.loading.hidden = true; this.menu.innerHTML = ""; }      // clear away the picture of the home screen shown while opening
   async boot() {
     try { this.catalog = await (await fetch(new URL("../data/catalog.json", import.meta.url))).json(); }
-    catch (e) { this.menu.append(el("p", "lede", "Couldn't load the trail list. Check your connection and reload.")); return; }
-    if (this.noGL) { this.menu.append(el("p", "lede", "This browser can't show 3D graphics (WebGL is off), so the game can't run here.")); return; }
+    catch (e) { this._bare(); this.menu.append(el("p", "lede", "Couldn't load the trail list. Check your connection and reload.")); return; }
+    if (this.noGL) { this._bare(); this.menu.append(el("p", "lede", "This browser can't show 3D graphics (WebGL is off), so the game can't run here.")); return; }
     if (this.params.get("hook")) window.__rh = this;
+    if ((this.seat || this.params.get("trail")) && window.RH_EARLY) window.RH_EARLY.done();      // straight past the home screen
     if (this.seat) return this.seatGarage();
     const t = this.params.get("trail");
     // a link with ?room=CODE joins that room; ?trail=..&host=1 hosts one (both use the saved rig and gear)
@@ -219,6 +221,9 @@ class App {
       const tabs = el("div", "mj-tabs"); [["../../../", "Naval Warfare"], ["../mud-steel-glory/", "Mud, Steel & Glory"], ["./", "Rig Hero"]].forEach(([h, n], i) => { const a = el("a", "mj-tab", n); a.href = h; if (i === 2) a.setAttribute("aria-current", "page"); tabs.append(a); }); nav.append(tabs); nodes.push(nav);
     }
     this.show(...nodes);
+    // The next opening shows this screen at once, before any of the game is there (index.html). A key tapped on it is pressed now.
+    try { const copy = this.menu.cloneNode(true); copy.querySelector(".split-two")?.remove(); localStorage.setItem("rig-hero-home", copy.innerHTML); } catch (e) { /* private mode */ }
+    const early = window.RH_EARLY; if (early) { early.done(); this.loading.hidden = true; const b = early.tap && [...this.menu.querySelectorAll("button")].find(b => early.key(b) === early.tap); if (b) b.click(); }
   }
 
   // ---------------------------------------------------------------- racing: who you are up against

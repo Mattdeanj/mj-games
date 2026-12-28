@@ -6,7 +6,7 @@
  * last list read is used, and with it the files saved then.
  */
 const VERSION = '__VERSION__';      // a new version makes the browser install this worker again, which saves what changed
-const STORE = 'mj-files', LIST = '/offline-files.json', TIMEOUT_MS = 3500;
+const STORE = 'mj-files', LIST = '/offline-files.json', TIMEOUT_MS = 3500, LIST_MS = 2000;      // (every opening waits for the list: on a weak signal, not for long)
 // "/x/" and "/x/index.html" are one page.
 const pathOf = (url) => (url.pathname.endsWith('/') ? url.pathname + 'index.html' : url.pathname);
 const slot = (path, print) => path + '?print=' + print;
@@ -41,7 +41,7 @@ async function save(store, path, print, response) {
   return true;
 }
 let listNow = null;
-const list = () => (listNow ||= withTimeout(freshList(), TIMEOUT_MS).catch(savedList));
+const list = () => (listNow ||= withTimeout(freshList(), LIST_MS).catch(savedList));
 
 // The worker takes over at once and saves files afterwards. (It used to save all 27 MB first: on a phone's connection
 // the worker before it, with its older files, stayed in charge for several openings, as closing the game cut that short.)
