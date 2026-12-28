@@ -374,7 +374,7 @@ phone-grip controllers in one "standard" layout, so buttons are named by positio
   limited rate (slower with speed) and centres faster than it turns.
 - **Buttons** (defaults in `ACTIONS`; any can be traded for another in the Controller sheet, saved in
   `settings.pad.map`): triggers gas and brake, lower face button handbrake, left bumper 4 Low on and
-  off, right bumper tire pressure (owner, 2026-12-27; in manual they change gear and those two are on the rig wheel), D-pad up and down the lockers, left sway bar, right terrain mode (trail control
+  off, right bumper tire pressure (owner, 2026-12-27; in manual they change gear and those two are on the rig wheel; on rigs with weapons the bumpers fire them, see "The tank"), D-pad up and down the lockers, left sway bar, right terrain mode (trail control
   is on the rig wheel, beside its pace), right face button nitrous
   or the rig's first gadget key, left face button winch (then the handbrake button hooks it 12 m ahead, or where the right stick has slid the view), upper face
   button camera, left stick click turn assist, right stick click look behind, Start pause.
