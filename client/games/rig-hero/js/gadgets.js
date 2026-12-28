@@ -181,7 +181,7 @@ export class Gadgets {
       }
       case "rocket": {
         if (this.rockets.length >= 2) return;
-        const a = this.at(0, 0.75, v.noseZ - 0.2), mt = v.m, f = [-mt[6], -mt[7], -mt[8]]; let go = [v.v[0] + f[0] * 48, v.v[1] + f[1] * 48 + 3, v.v[2] + f[2] * 48];
+        const a = this.at(0, 0.75, v.noseZ - 0.2), mt = v.m, f = [-mt[6], -mt[7], -mt[8]], rise = g.derby ? 1.2 : 3; let go = [v.v[0] + f[0] * 48, v.v[1] + f[1] * 48 + rise, v.v[2] + f[2] * 48];      // (a rival's in the derby's pit flies level: with the usual climb it went over a low car)
         // aimed: thrown so that it comes down on the point the cross is on, ahead of a rig that is moving
         if (v.sight) { const T = pointed(v), who = v.sight.aim && v.sight.aim[3], L = Math.hypot(T[0] - a[0], T[1] - a[1], T[2] - a[2]), t = Math.max(0.12, L / ROCKET); if (who && !v.sight.off) { T[0] += who.v[0] * t; T[2] += who.v[2] * t; } go = [(T[0] - a[0]) / t, (T[1] - a[1]) / t + 2 * t, (T[2] - a[2]) / t]; }
         const m = new THREE.Mesh(this.rkGeo || (this.rkGeo = new THREE.CylinderGeometry(0.06, 0.06, 0.7, 8).rotateX(Math.PI / 2)), this.rkMat || (this.rkMat = new THREE.MeshStandardMaterial({ color: 0x2a2c2e, metalness: 0.6, roughness: 0.4 })));
