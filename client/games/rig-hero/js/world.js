@@ -82,6 +82,7 @@ export class World {
       if (kg < LOOSE_KG && hs - Math.floor(hs) < LOOSE_SHARE) { r.kg = kg; r.home = [r[0], r[1]]; this.nLoose++; } }
     // What tyres have done to soft ground: how far it is pressed down, in RUT_CELL squares, kept in 4 m blocks that
     // exist only where something has been pressed.
+    this.works = null;                                  // earth that has been dug or heaped up (js/earth.js), once anything has been
     this.ruts = new Map(); this.rutN = 0; this._rb = null; this._rbk = -1;
     // the shapes named obstacles are built from (tools/rig-hero/obstacles.py): ledges, slabs, humps and notches
     this.feats = (meta.feats || []).map(f => {
@@ -191,7 +192,7 @@ export class World {
   }
   // The ground as it was baked: ruts gone, loose rocks back where they lay. (The tests start every drive from this.)
   restore() {
-    this.ruts.clear(); this.rutN = 0; this._rb = null; this._rbk = -1;
+    if (this.works) this.works.clear(); this.ruts.clear(); this.rutN = 0; this._rb = null; this._rbk = -1;
     for (const r of this.rocks) if (r.home && (r[0] !== r.home[0] || r[1] !== r.home[1])) { this._gridRock(r, false); r[0] = r.home[0]; r[1] = r.home[1]; this._gridRock(r, true); if (!r.dirty) { r.dirty = true; this.moved.push(r); } }
   }
   // Which way, and how fast (m/s), the water at a point is running: null in still water and on dry ground.
@@ -563,7 +564,7 @@ export class World {
       let i = fx | 0, j = fz | 0; if (i >= n - 1) i = n - 2; if (j >= n - 1) j = n - 2;
       const u = fx - i, v = fz - j, o = j * n + i, h = t.h;
       const g = (h[o] * (1 - u) + h[o + 1] * u) * (1 - v) + (h[o + n] * (1 - u) + h[o + n + 1] * u) * v;
-      return (this.hasRocks ? g + this.rockAt(x, z) : g) + (this.props ? this.props.add(x, z) : 0) - (this.rutN ? this.rutAt(x, z) : 0);
+      return (this.hasRocks ? g + this.rockAt(x, z) : g) + (this.props ? this.props.add(x, z) : 0) + (this.works ? this.works.at(x, z) : 0) - (this.rutN ? this.rutAt(x, z) : 0);
     }
     if (this.cross) { const y = this.cross.deckY(x, z); if (y === y) return y; }      // a deck stands at its own height, whether or not the ground beside it is in yet
     if (this.bores) { const y = this._boreY(x, z); if (y === y) return y; }
@@ -632,6 +633,7 @@ export class World {
     const t = this.nearTile(x, z);
     if (!t) return this.offSurf;
     if (this.props) { const s = this.props.surf(x, z); if (s >= 0) return s; }
+    if (this.works) { const w = this.works; this.works = null; const c = this.surface(x, z); this.works = w; return w.surf(x, z, c); }      // (ground that has been moved, js/earth.js)
     const n = this.NN;
     let i = Math.round(x - t.tx * this.NS), j = Math.round(z - t.tz * this.NS);
     const c = t.s[(j * n + i) * 3];

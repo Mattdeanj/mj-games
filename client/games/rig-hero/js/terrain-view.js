@@ -4,6 +4,7 @@ import * as THREE from "../vendor/three.module.min.js";
 import { UNDER_GLSL, underUniforms } from "./shine.js";
 import { DIRT, ROCK, SAND, MUD, SNOW, GRASS, GRAVEL, BED, ASPHALT, ICE } from "./surfaces.js";
 import { SHADE_GLSL, shadeUniforms } from "./hill-shade.js";
+import { EarthView } from "./earth-view.js";
 import { NATURAL, NATURAL_GLSL } from "./natural.js";
 import { REFL_GLSL, reflUniforms } from "./reflect.js";
 import { HIGH_GLSL, HIGH_EDGE, HIGH_TRACE, HIGH_GRAIN, HIGH_CLIFF, highTexture } from "./ground-high.js";
@@ -1106,16 +1107,18 @@ export class TerrainView {
       if (cur) { this.group.remove(cur.mesh); cur.mesh.geometry.dispose(); cur.mesh = mesh; cur.lod = j.lod; }
       else { this.active.set(j.key, { mesh, lod: j.lod, tile: j.tile, seen: true }); this._depress(j.tile, true); for (const nb of this._around(j.tile)) this._depress(nb, true); if (this.onActive) this.onActive(j.tile, true); }
       if (this.trailDetail) rootShade(mesh.geometry,this.world,j.tile);
+      if (this.dug) { this.dug.open(mesh, j.tile.tx, j.tile.tz, j.lod); this.dug.show(j.tile.tx, j.tile.tz, true); }
       built++;
     }
     for (const [key, a] of this.active) {
       if (!a.seen) {
-        this.group.remove(a.mesh); a.mesh.geometry.dispose(); this.active.delete(key);
+        this.group.remove(a.mesh); a.mesh.geometry.dispose(); this.active.delete(key); if (this.dug) this.dug.show(a.tile.tx, a.tile.tz, false);
         this._depress(a.tile, false); for (const nb of this._around(a.tile)) this._depress(nb, true);
         if (this.onActive) this.onActive(a.tile, false);
       }
       a.seen = false;
     }
+    if (w.works) { if (!this.dug) this.dug = new EarthView(this, w.works); this.dug.update(cx, cz); }      // ground that has been moved (js/earth.js)
     return want.length - built;
   }
   _around(tile) {
@@ -1127,6 +1130,7 @@ export class TerrainView {
     return out;
   }
   dispose() {
+    if (this.dug) this.dug.dispose();
     this.scene.remove(this.group);
     this.group.traverse(o => { if (o.geometry) o.geometry.dispose(); });
     if (this.sharp) this.sharp.photo.gone = this.sharp.relief.gone = true;
