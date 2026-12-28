@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { gzipSync } from "node:zlib";
 import { pack } from "./pack.mjs";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const SRC = path.join(ROOT, "client/games/rig-hero"), ART = path.join(ROOT, "client/games/mud-steel-glory/assets");
@@ -16,6 +17,16 @@ for (const d of ["css", "js", "vendor", "models", "textures", "sounds", "data"])
 if (fs.existsSync(path.join(OUT, "sounds"))) {
   for (const f of fs.readdirSync(path.join(OUT, "sounds"))) if (f.endsWith(".m4a")) { const p = path.join(OUT, "sounds", f); execFileSync("ffmpeg", ["-v", "error", "-y", "-i", p, "-map_metadata", "-1", "-c:a", "libmp3lame", "-b:a", "160k", p.replace(/m4a$/, "mp3")]); fs.rmSync(p); }
   const js = path.join(OUT, "js/metal-sound.js"), was = fs.readFileSync(js, "utf8"), now = was.replace('".m4a"', '".mp3"'); if (now === was) throw new Error("js/metal-sound.js no longer loads .m4a files: look at how the sounds are packed"); fs.writeFileSync(js, now);
+}
+// An artifact holds at most 256 MiB, and the big models are not packed inside: those go in gzipped (54 MB becomes about 20),
+// under the same name, behind eight letters that say so. The two scripts that read them open them again.
+{
+  const open = `(b => new TextDecoder().decode(new Uint8Array(b, 0, Math.min(8, b.byteLength))) === "RHPACKED" ? new Response(new Blob([new Uint8Array(b, 8)]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer() : b)`;
+  for (const [f, read, now] of [["rig-model.js", "return r.arrayBuffer(); });", `return r.arrayBuffer(); }).then${open};`], ["wrangler.js", "parseAsync(await res.arrayBuffer(), ", `parseAsync(await ${open}(await res.arrayBuffer()), `]]) {
+    const js = path.join(OUT, "js", f), was = fs.readFileSync(js, "utf8"); if (was.split(read).length !== 2) throw new Error("js/" + f + " no longer reads a model as it did: look at how the packed ones are opened"); fs.writeFileSync(js, was.replace(read, () => now));
+  }
+  const { RIG } = await import(new URL("../../client/games/rig-hero/js/rigs.js", import.meta.url)), models = path.join(OUT, "models");
+  for (const f of fs.readdirSync(models)) if (/-(close|distant)\.glb$/.test(f) || RIG[f.slice(0, -4)] && f.endsWith(".glb")) { const b = fs.readFileSync(path.join(models, f)), z = gzipSync(b, { level: 9 }); if (z.length < b.length * 0.9) fs.writeFileSync(path.join(models, f), Buffer.concat([Buffer.from("RHPACKED"), z])); }
 }
 const HIGH = process.env.HIGH === "1";      // a copy for trying High out on a gaming computer: published as its own artifact, never over the phone copy
 const copy = (from, to, keep) => { fs.mkdirSync(path.join(OUT, to), { recursive: true }); for (const f of fs.readdirSync(path.join(ART, from))) if (keep(f)) fs.copyFileSync(path.join(ART, from, f), path.join(OUT, to, f)); };
