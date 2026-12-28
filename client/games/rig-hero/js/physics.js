@@ -147,7 +147,7 @@ export class Vehicle {
     // same ride height (more droop, less bump travel), a firmer set less.
     this.arbK = sus.arb / sus.k;      // the bars are set against the rig's own spring rate, not the setup's
     this.cs = travel * Math.max(0.3, Math.min(0.64, 0.46 / sus.k));
-    if (rig.tracks) this.cs = rig.tracks.sag;      // (torsion bars are stiff: far more travel up than down)
+    if (rig.tracks && rig.tracks.sag) this.cs = rig.tracks.sag;      // (torsion bars are stiff: far more travel up than down)
     const L = wb + rig.fo + rig.ro, w = rig.w, h = rig.roof - clr;
     this.L = L; this.inv = 1 / mass;
     this.Ix = mass / 12 * (h * h + L * L) * 0.9;   // pitch
