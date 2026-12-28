@@ -21,7 +21,7 @@ export function heat(w, pit, cars, max = 480) {
       if (!isFinite(c.veh.p[0]) || pit.out(c.veh.p[0], c.veh.p[2]) > 3) throw new Error(c.name + " is out of the pit");
       const id = c.dmg.dead ? "" : c.drv.trigger(1 / 60, c, c.arms, q => !(c.ready[q] > t) && loaded(c.veh, q) && !(c.shoot && c.shoot.id === q)); reload(c.veh, 1 / 60); if (id) { c.ready[id] = t + (MAGS[id] ? 0 : WAIT_OF[id] || 7); c.shoot = { id, t: id === "minis" ? 5 : 3 }; }
       // (the game's own guns are in js/gadgets.js: here each fires straight ahead at its real rate)
-      if (c.shoot && (c.shoot.t -= 1 / 60) > 0) { const k = ROUND_OF[c.shoot.id], rate = { cannon: 2 / 0.16, gun: 2 / 0.11, mini: 4 / 0.03 }[k], one = k === "rocket" || k === "shell", d = aim(c), h = (rate || one) && ray(cars, c.veh, c.veh.p, d); if (h) strike(cars, { kind: k, by: c.veh, veh: h.car.veh, power: one ? 1 : rate / 60 * HELD[k], at: h.at, dir: d }, t); if (one) c.shoot = null; else if (rate && spend(c.veh, c.shoot.id, rate / 60)) c.shoot = null; }
+      if (c.shoot && (c.shoot.t -= 1 / 60) > 0) { const k = ROUND_OF[c.shoot.id], rate = { cannon: 1 / 0.2, gun: 2 / 0.11, mini: 4 / 0.03 }[k], one = k === "rocket" || k === "shell", d = aim(c), h = (rate || one) && ray(cars, c.veh, c.veh.p, d); if (h) strike(cars, { kind: k, by: c.veh, veh: h.car.veh, power: one ? 1 : rate / 60 * HELD[k], at: h.at, dir: d }, t); if (one) c.shoot = null; else if (rate && spend(c.veh, c.shoot.id, rate / 60)) c.shoot = null; }
     }
     H.step(1 / 60);
   }

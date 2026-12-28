@@ -30,9 +30,9 @@ export const armsOf = rig => rig.id === "tumbler" ? ["cannons", "rocket"] : rig.
 // Weapons. dmg: what one round, blast or touch lands before armor · tire: what it does to a wheel it meets · wait: seconds
 // before the key works again, from the moment it is pressed · reach: metres of the blast.
 export const WEAPONS = {
-  mini: { name: "Miniguns", dmg: 0.17, tire: 0.7, wait: 0 },
+  mini: { name: "Miniguns", dmg: 0.115, tire: 0.5, wait: 0 },
   gun: { name: "Machine guns", dmg: 0.55, tire: 2, wait: 0 },
-  cannon: { name: "Cannons", dmg: 1.7, tire: 3, wait: 0 },
+  cannon: { name: "Cannons", dmg: 4.2, tire: 7.5, wait: 0 },
   rocket: { name: "Rockets", dmg: 34, tire: 40, wait: 7, reach: 7 },
   mine: { name: "Mines", dmg: 32, tire: 70, wait: 6, reach: 6 },
   shell: { name: "Cannon", dmg: 55, tire: 70, wait: 9 },
@@ -41,9 +41,9 @@ export const WEAPONS = {
 };
 // The key in the weapons panel, and the round it fires.
 export const ROUND_OF = { cannons: "cannon", guns: "gun", minis: "mini", rocket: "rocket", mine: "mine", slash: "slash", shell: "shell", oil: "oil" };
-// Guns with a magazine have no wait: they reload when it is empty (js/mags.js). With 12 to 85 seconds of fire in one instead of a burst of three
+// Guns with a magazine have no wait: they reload when it is empty (js/mags.js). With about 20 seconds of fire in one instead of a burst of three
 // to five, each round is worth this share of its damage in a derby, so a good long burst hurts and a whole magazine wrecks. (Mine.)
-export const HELD = { mini: 0.5, gun: 0.5, cannon: 0.6 };
+export const HELD = { mini: 0.5, gun: 0.5, cannon: 0.52 };
 export const WAIT_OF = { cannons: 0, guns: 0, minis: 0, rocket: 7, mine: 6, oil: 12, smoke: 12, seat: 0, slash: 0, stealth: 0 };
 
 // The panels that can come off, where each sits on the rig (x to the right, y up, z back, each -1 to 1 of the body's own
