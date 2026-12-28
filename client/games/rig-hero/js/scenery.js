@@ -823,7 +823,7 @@ export class Forest {
     this.replant = [...this.tiles.keys()]; this.replanted = () => { for (const o of old) o.dispose(); };
   }
   _replant() {
-    const tile = this.replant.shift(); if (this.tiles.has(tile)) { this.remove(tile); this.add(tile); }
+    const tile = this.replant.shift(); if (this.tiles.has(tile)) { const solid = this.world.trees.get(tile); this.remove(tile); this.add(tile); this.world.trees.set(tile, solid); }      // (what a rig runs into stays the list it was: others have added to it, the jungle its giants)
     if (!this.replant.length) { this.replant = null; this.replanted(); }
   }
   _geo(type, v, low) {
