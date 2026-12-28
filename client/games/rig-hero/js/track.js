@@ -130,7 +130,7 @@ export class Track {
         for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const o = Math.min(i, W - 1 - i) / W; if (o > 0.13) continue; const e = noise(i / 16, j / 16) * 0.6 + noise(i / 4 + 9, j / 4) * 0.4; P[(j * W + i) * 4 + 3] = 255 * Math.max(0, Math.min(1, (o / 0.13 - e * 0.85) * 5 + 0.2)); }
         x.putImageData(D, 0, 0);
       });
-      this.gravelM = this.mats[0]; this.gravelM.map.dispose(); this.gravelM.map = T; this.gravelM.roughness = 0.97; this.gravelM.envMapIntensity = 0.25; this.gravelM.transparent = true; this.gravelM.depthWrite = false;
+      this.gravelM = this.mats[0]; this.gravelM.map.dispose(); this.gravelM.map = T; this.gravelM.roughness = 0.97; this.gravelM.envMapIntensity = 0.25; this.gravelM.transparent = true; this.gravelM.alphaTest = 0.04;
     }
     const pos = new Float32Array(m * 15), uv = new Float32Array(m * 10), idx = [], O = [-1.1, -0.82, 0, 0.82, 1.1], H = [-0.05, 1, 1, 1, -0.05];
     for (let k = 0; k < m; k++) { const i = a + k, hw = HW(i), y = Y(i);

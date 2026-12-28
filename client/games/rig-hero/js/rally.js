@@ -20,7 +20,7 @@ export class Rally {
   constructor(game) {
     this.g = game; const w = this.w = game.world, R = this.R = w.meta.paved.rally; this.start = w.startS; this.finish = w.finishS;
     this.notes = paceNotes(w, this.start + 5, this.finish - 5); this.next = 0; this.said = 0; this.k = 0; this.times = []; this.jump = null; this.best = 0; this.shown = "";
-    this.state = game.raceSetup ? "run" : "wait"; this.t = 0; this.tick = 9;      // wait · count · run
+    this.state = game.net ? "run" : "wait"; this.t = 0; this.tick = 9;      // wait · count · run. With friends, in a room or on a split screen, nobody is held: the clock starts with the gas
     const all = (game.app.save && game.app.save.rally) || {}; this.old = all[game.trailId] || null;
     // iPhones only let a page speak once it has spoken inside a touch
     this._wake = () => { removeEventListener("pointerdown", this._wake); removeEventListener("keydown", this._wake); this._speak(" "); };
@@ -28,7 +28,7 @@ export class Rally {
   }
   get racing() { const r = this.g.race; return !!(r && r.state !== "idle"); }
   get holding() { return this.state !== "run" && !this.racing; }
-  get mode() { return this.g.settings.coDriver || "voice"; }      // voice · notes · off (Settings)
+  get mode() { const m = this.g.settings.coDriver || "voice"; return m === "voice" && this.g.net && this.g.net.local ? "notes" : m; }      // voice · notes · off (Settings); two co-drivers in one room would talk over each other
 
   ui() {
     const hud = this.g.hud, box = this.box = el("div", "pacenotes"); box.setAttribute("role", "status"); box.setAttribute("aria-label", "Pace notes"); this.cells = [0, 1, 2].map(k => { const c = el("div", "pn" + (k ? "" : " now")); c.innerHTML = "<svg viewBox='0 0 24 24' aria-hidden='true'><path/></svg><b></b><span></span>"; box.append(c); return c; });
@@ -42,7 +42,7 @@ export class Rally {
   greet() {
     const g = this.g; if (this.racing) return; const km = ((this.finish - this.start) / 1000).toFixed(1);
     g.hud.flash("Ouninpohja", km + " km against the clock");
-    g.hud.say(g.kid ? "On the start line." : "Press the gas when you are ready. The starter counts down from five; keep the gas down for a launch.", 9);
+    g.hud.say(g.kid ? "On the start line." : g.net ? "The clock starts when you do." : "Press the gas when you are ready. The starter counts down from five; keep the gas down for a launch.", 9);
   }
   // Held on the brakes on the line. The gas still reaches the car, so launch control sits on its revs (as on a race's grid).
   hold(inp) {

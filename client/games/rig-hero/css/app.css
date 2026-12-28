@@ -754,6 +754,7 @@ body.pad #menu :focus, body.pad #sheet :focus { outline: 3px solid var(--amber);
 .pn b { font: 700 19px/1 var(--display); } .pn span { grid-column: 1 / -1; text-align: center; font: 600 11px/1.15 var(--display); letter-spacing: .02em; color: #d9cfbb; min-height: 1.15em; white-space: nowrap; }
 .pn.now { min-width: 104px; border-color: rgba(224, 163, 58, .7); } .pn.now svg { width: 32px; height: 32px; } .pn.now path { stroke: var(--amber); } .pn.now b { font-size: 28px; } .pn.now span { font-size: 12px; }
 @media (orientation: portrait) and (max-width: 699px) { .pacenotes .pn:nth-child(3) { display: none; } .pn.now { min-width: 96px; } }      /* the gauges have the rest of that line */
+@media (orientation: landscape) and (max-height: 360px) { .pn, .pn.now { grid-template-columns: auto auto auto; padding: 0 7px; min-width: 0; } .pn span { grid-column: auto; min-height: 0; } .pn svg, .pn.now svg { width: 18px; height: 18px; } .pn b, .pn.now b { font-size: 18px; } .rallycount:not([hidden]) ~ .pacenotes { display: none; } .rallycount { padding: 0 14px; } .rallycount b { font-size: 20px; } }      /* one line high, and the count in its place */
 .pn.slow b { color: #ff8b76; } .pn.slow.now path { stroke: #ff8b76; }
 .t-bar b.rv-split { position: absolute; top: 50%; width: 2px; height: 12px; margin: -6px 0 0 -1px; background: var(--bone); border-radius: 1px; }
 .rally-cars { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin: 12px 0; }

@@ -883,7 +883,7 @@ def bake(tid):
             cls[(nd > 0.25) & (nd < 0.55) & (slope < 18)] = GRASS
             if biome["sandy"]: cls[(nd < 0.2) & (slope < 12)] = SAND
             cls[slope > biome["rock_slope"]] = ROCK
-            cls[(relief > 3.2) & (slope > 22)] = ROCK
+            cls[(relief > 3.2) & (slope > biome.get("rock_rough", 22))] = ROCK
         tread = smooth(2.7, 1.3, d)
         on_rock = cls == ROCK
         cls[(tread > 0.5) & ~on_rock] = GRAVEL if biome["gravel"] else DIRT
