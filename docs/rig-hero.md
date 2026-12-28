@@ -4554,6 +4554,18 @@ Building over 0.4 and 1.3 s was tried too, 96 drives each: 51 s off the road bef
 
 Checks: `tests/keys.mjs` (new part), mechanics, thumb, gamepad, coach-ui, kid, fly, release, split, drive, syntax, types. The driver is made up; not driven by hand.
 
+## Keys that do what they say (`tests/key-map.mjs`; hourly run 86, 2026-12-27)
+
+G had two jobs in `Game._key`: nitrous, and hiding the rig controls, which was added later and won. So on a keyboard the nitrous card could only be
+fired with the mouse, though its button says G. Now G is nitrous on a rig that carries it, and 6 hides and shows the rig controls; without
+nitrous G still does that too. The pause screen's list also names nitrous, night, shifting by hand and the rig controls, which it left out.
+
+The new check clicks every button on the driving screen that names a key and presses that key, and both must come to the same thing: 46 buttons on
+three rigs (every gear card with a convoy rig, no gear, the Tumbler). Only G was wrong. It also fails when a list of keys in the code names one twice. The controller's list was read through, not tested: nothing wrong.
+
+Boston at 348 m, where a made-up driver ran off at 12 to 14 mph every time: a hairpin through 200 degrees with a line of 3 m radius on a street 6 m to each side. Five rigs at 6 to 10 mph
+get round inside the street (3.3 to 5.5 m from the line, at full lock). The driver was too fast; nothing changed.
+
 ## Signs, rebuilt
 
 Every sign used to be a flat, unlit rectangle with a post through its middle. They are now built things, made by one
