@@ -1902,6 +1902,7 @@ where you tap.
 - Nothing grows in the camera's view (`_clearing`). New scenery in `js/trailhead.js` that is not an instanced plant can stand in the
   camp: look at every kind of country after changing it.
 - Check: `node client/games/rig-hero/tests/camp.mjs` (`VIEW=phone` for one screen, `SHOT=dir` for pictures).
+  To look at it in every country and light: `node tools/rig-hero/camp-shot.mjs OUT [day,night,...]`.
 
 ## The trail menu is planning a trip (2026-12-28)
 
