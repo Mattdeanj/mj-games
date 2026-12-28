@@ -401,7 +401,7 @@ class App {
       img.src = this.rigArt(r); img.alt = r.name;
       if (view === undefined) { try { const was = onTrail || seat ? null : this._take("shop"); if (was) was.open(pic, free); view = this.shopView = was || new GarageView(pic, { quality: this.settings.quality, clear: free }); view.q = this.settings.quality; if (from) view.enter(from, arrived); } catch (e) { console.error(e); view = this.shopView = null; this.menu.classList.add("shop-still"); arrived(); } }
       if (view) view.show(r, this.build()).then(ahead);
-      detail.append(el("h3", null, r.name), el("div", "sub", r.trim + " · " + AXLE_NAMES[r.ax]));
+      detail.append(el("h3", null, r.name), el("div", "sub", r.trim + (r.tracks?.legs ? "" : " · " + AXLE_NAMES[r.ax])));
       // every number as the rig left the factory, then what the gear on it adds: the bar carries on in red past where
       // stock ended, and the new total is written in red. Gear the rig comes with (rig.comes) is part of stock
       const st = rigStats(r, fitIds(r).concat(this.save.stock ? ["stock"] : [])), now = rigStats(r, this.build()), up = now.score - st.score;      // with Stock capability on, "stock" is the rig with only its real controls

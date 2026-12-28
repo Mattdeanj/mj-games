@@ -14,7 +14,8 @@ import { TerrainView, PALETTES } from "./terrain-view.js";
 import { buildRig, loadRig } from "./rig-model.js";
 import { plainDrivers } from "./driver.js";
 import { mend } from "./mechanic.js";
-import { Cannon } from "./cannon.js";
+import { Cannon, SWING } from "./cannon.js";
+import { Swipe } from "./crosshair.js";
 import { footfalls } from "./walker.js";
 import { POD } from "./rigs.js";
 import { Coach, crawlName, hairpins, beforeBend } from "./coach.js";
@@ -253,30 +254,46 @@ export class Game {
     // One finger on the view drags the camera round; two fingers pinch it nearer or farther (the mouse wheel does the same).
     // Both stay where they are set (the owner, 2026-12-26: "once I move the camera, it stays where I place it"): the zoom
     // through camera changes too, the angle until the view is changed. Two quick taps on the view put the angle back.
-    this.zoom = 1; this.pts = new Map();
+    // Every finger is counted by its own id, and one that lifts leaves the others at what they were doing. On an armed rig the
+    // drag aims (Swipe, js/crosshair.js). Two fingers are a pinch once both have moved: a palm or a thumb resting on the glass is not one.
+    this.zoom = 1; this.pts = new Map(); const swipe = this.swipe = new Swipe(this), armed = () => !!(this.sight && this.sight.armed);
     const spread = () => { const [a, b] = [...this.pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+    const drop = () => { this.orbitDrag = null; if (swipe.id !== null) swipe.up(); };
+    const take = e => { drop(); this.orbitDrag = { x: e.clientX, y: e.clientY, id: e.pointerId }; if (armed()) swipe.down(e); };
     canvas.addEventListener("pointerdown", this._pd = e => {
       if (e.target !== canvas) return;
-      this.pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); canvas.setPointerCapture(e.pointerId);
-      if (this.aim) { this.orbitDrag = this._tap = null; this.pinch = 0; return this.aimer.down(e, this.pts); }
-      if (this.pts.size === 2) { this.orbitDrag = null; this.pinch = spread(); this._tap = null; } else if (this.pts.size === 1) {
-        this.orbitDrag = { x: e.clientX, y: e.clientY, id: e.pointerId };
-        const t = this._tap, now = performance.now(); this._tap = { x: e.clientX, y: e.clientY, at: now };
-        if (t && now - t.at < 350 && Math.hypot(e.clientX - t.x, e.clientY - t.y) < 30) { this._tap = null; this.centreCamera(); }
-      }
+      if (e.isPrimary && this.pts.size) { this.pts.clear(); this.pinch = 0; drop(); }      // the first finger on the glass: any still counted was never reported as lifted
+      this.pts.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, at: e.timeStamp }); try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+      if (this.aim) { drop(); this._tap = null; this.pinch = 0; return this.aimer.down(e, this.pts); }
+      if (this.pts.size === 1) take(e); else { this._tap = null; this.pinch = 0; for (const p of this.pts.values()) { p.x0 = p.x; p.y0 = p.y; } }
     });
     canvas.addEventListener("pointermove", this._pm = e => {
-      const pt = this.pts.get(e.pointerId); if (pt) { pt.x = e.clientX; pt.y = e.clientY; }
-      if (this.aim) { if (pt) this.aimer.move(e, this.pts); return; }
-      if (this.pts.size === 2 && this.pinch) { const d = spread(); if (d > 8) { this.zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, this.zoom * this.pinch / d)); this.pinch = d; } return; }
-      if (!this.orbitDrag || this.orbitDrag.id !== e.pointerId) return; this._look_by(-(e.clientX - this.orbitDrag.x) * 0.006, (e.clientY - this.orbitDrag.y) * 0.004); this.orbitDrag.x = e.clientX; this.orbitDrag.y = e.clientY;
-      if (this._tap && Math.hypot(e.clientX - this._tap.x, e.clientY - this._tap.y) > 12) this._tap = null;       // a drag is not half of a double tap
+      let pt = this.pts.get(e.pointerId); if (!pt && !this.aim && e.pointerType === "touch" && canvas.hasPointerCapture(e.pointerId)) { this.pts.set(e.pointerId, pt = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, at: -1e9 }); if (this.pts.size === 1) take(e); }      // (a finger still down after everything was let go of takes up again)
+      if (!pt) return; pt.x = e.clientX; pt.y = e.clientY;
+      if (this.aim) return this.aimer.move(e, this.pts);
+      if (this.pts.size === 2) {
+        if (!this.pinch && [...this.pts.values()].every(p => Math.hypot(p.x - p.x0, p.y - p.y0) > 6)) { drop(); this.pinch = Math.max(8, spread()); }
+        if (this.pinch) { const d = spread(); if (d > 8) { this.zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, this.zoom * this.pinch / d)); this.pinch = d; } return; }
+        if ((!this.orbitDrag || this.orbitDrag.id !== e.pointerId) && Math.hypot(pt.x - pt.x0, pt.y - pt.y0) > 6) { const o = this.orbitDrag && this.pts.get(this.orbitDrag.id); if (!o || Math.hypot(o.x - o.x0, o.y - o.y0) <= 6) take(e); }      // the one that moves is the one that turns the view
+      }
+      if (!this.orbitDrag || this.orbitDrag.id !== e.pointerId) return;
+      if (armed()) { if (swipe.id !== e.pointerId) swipe.down(e); else swipe.move(e); } else { if (swipe.id !== null) swipe.up(); this._look_by(-(e.clientX - this.orbitDrag.x) * 0.006, (e.clientY - this.orbitDrag.y) * 0.004); }
+      this.orbitDrag.x = e.clientX; this.orbitDrag.y = e.clientY;
     });
-    canvas.addEventListener("pointerup", this._pu = e => { const had = this.pts.delete(e.pointerId); this.pinch = 0; this.orbitDrag = null; if (this.aim && had && this.aimer.up(e, this.pts)) this._aimAt(e); });
+    canvas.addEventListener("pointerup", this._pu = e => {
+      const p = this.pts.get(e.pointerId); if (!p) return; this.pts.delete(e.pointerId); this.pinch = 0;
+      if (this.aim) { drop(); if (this.aimer.up(e, this.pts)) this._aimAt(e); return; }
+      const mine = this.orbitDrag && this.orbitDrag.id === e.pointerId; if (mine) drop();
+      if (this.pts.size === 1 && !this.orbitDrag) { const [id, q] = [...this.pts][0]; take({ pointerId: id, clientX: q.x, clientY: q.y, timeStamp: e.timeStamp }); }      // the finger that stays goes on
+      else if (this.pts.size > 1) for (const q of this.pts.values()) { q.x0 = q.x; q.y0 = q.y; }
+      // Two real taps, quick and still, put the angle back. Short drags, one after the other, are not: they are somebody aiming.
+      const t = this._tap, still = e.type === "pointerup" && !this.pts.size && e.timeStamp - p.at < 220 && Math.hypot(e.clientX - p.x0, e.clientY - p.y0) < 8; this._tap = still ? { x: p.x0, y: p.y0, at: p.at } : null;
+      if (still && t && p.at - t.at < 350 && Math.hypot(p.x0 - t.x, p.y0 - t.y) < 30) { this._tap = null; this.centreCamera(); }
+    });
     canvas.addEventListener("wheel", this._wh = e => { if (e.target !== canvas) return; e.preventDefault(); if (this.aim) return this.aimer.wheel(e); this.zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, this.zoom * Math.exp(e.deltaY * 0.0012))); }, { passive: false });
     canvas.addEventListener("pointercancel", this._pu);
     canvas.addEventListener("lostpointercapture", this._pu);
-    this._relOff = onRelease(() => { this.pts.clear(); this.pinch = 0; this.orbitDrag = null; });      // no finger left counted on the view, or the next drag would be read as half a pinch
+    this._relOff = onRelease(() => { this.pts.clear(); this.pinch = 0; drop(); this._tap = null; });      // no finger left counted on the view, or the next drag would be read as half a pinch
     return this;
   }
 
@@ -1047,13 +1064,15 @@ export class Game {
   // carries what the rig is doing: the ground (feel.js), the engine under load, tyres spinning or sliding, the limiter,
   // a gear going in.
   _pad(dt, inp) {
-    const P = this.input.pads; if (!P || !P.connected) { this.lookBack = false; return; }
+    const P = this.input.pads; if (!P || !P.connected) { this.lookBack = false; if (this.sight) this.sight.stick = false; return; }
     const v = this.veh; P.low = v.tc === "4L";
     // turn assist switched on and the stick hard over, but too fast for it: say so, or it looks broken
     const wait = v.turnAssist && Math.abs(P.steer) > 0.9 && Math.abs(v.fwdSpeed) > TURN_ASSIST_MS && Math.abs(v.fwdSpeed) < 2.5 * TURN_ASSIST_MS;
     this._taWait = wait ? (this._taWait || 0) + dt : 0;
     if (this._taWait > 0.5 && !(this.clock < this._taNext)) { this._taNext = this.clock + 30; this.hud.say("Turn assist is waiting: slow to under 12 mph.", 2.5); }
-    if (P.lookX || P.lookY) this._look_by(P.lookX * 2.6 * dt, P.lookY * 1.3 * dt);
+    // on an armed rig the stick is the aim: finer near its middle, slower on a rig, as full as ever at the end of its travel
+    const S = this.sight && this.sight.armed && !this.aim ? this.sight : null, fine = S ? (0.35 + 0.65 * Math.min(1, P.lookX * P.lookX + P.lookY * P.lookY)) * (S.locked ? 0.6 : 1) : 1; if (S) S.stick = !!(P.lookX || P.lookY);
+    if (P.lookX || P.lookY) { if (S && !this.canTurn) this.setCamera(0); this._look_by(P.lookX * 2.6 * fine * dt, P.lookY * 1.3 * fine * dt); }
     this.lookBack = !!P.held.lookback;
     if (this.paused || this.done || this.busy > 0) return P.quiet();
     let spin = 0, on = 0; for (const w of v.wheels) if (w.contact) { on++; spin = Math.max(spin, Math.min(1, (w.spin || 0) / 3)); }
@@ -1086,12 +1105,15 @@ export class Game {
   nextCamera() { this.setCamera(VIEW_ORDER[(VIEW_ORDER.indexOf(this.cam) + 1) % VIEW_ORDER.length]); }
   setCamera(n) { this.cam = n; this.orbit = 0; this.camPitch = 0; this.hud.say(VIEWS[n].name + " view", 2); }
   centreCamera() { if (!this.orbit && !this.camPitch) return; this.orbit = 0; this.camPitch = 0; this.hud.say("View centred", 2); }
-  // Turn and tilt the view. A view that circles the rig cannot tilt below the ground line or past straight down.
+  get canTurn() { const V = VIEWS[this.cam]; return !!(V.orbit || V.look); }
+  // Turn and tilt the view: yaw + to the right, pitch + down. A view that circles the rig cannot tilt below the ground line or past straight down.
   _look_by(yaw, pitch) {
     if (this.aim) return this.aimer.stick(yaw, pitch);
     const V = VIEWS[this.cam]; if (!V.orbit && !V.look) return;
+    const was = this.camPitch; this._swung = (this._swung || 0) + yaw;
     this.orbit += yaw; while (this.orbit > Math.PI) this.orbit -= 2 * Math.PI; while (this.orbit < -Math.PI) this.orbit += 2 * Math.PI;
     const base = V.orbit ? V.pitch : 0; this.camPitch = Math.max(Math.max(PITCH_LO, -0.04 - base), Math.min(Math.min(PITCH_HI, 1.42 - base), this.camPitch + pitch));
+    this._tipped = (this._tipped || 0) + this.camPitch - was;
   }
 
   _key(code) {
@@ -1169,7 +1191,12 @@ export class Game {
     const hd = v.heading();
     let dy = hd - this.camYaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
     if (this.arena && v.airborne > 0.12 && !snap) dy = 0;      // in the arena the camera holds its line through a flip instead of swinging round with the nose
-    this.camYaw += dy * (snap ? 1 : Math.min(1, dt * 3.2));
+    dy *= snap ? 1 : Math.min(1, dt * 3.2); this.camYaw += dy;
+    // While the driver is aiming, the aim stays where it is put as the rig turns under it: a turret's all the way round, a car's
+    // as far as its weapons turn (past that the view comes along with the nose again).
+    const S = this.sight, hold = S && S.aiming && !snap && !aiming;
+    if (hold) { const o = this.orbit - dy, reach = v.gun ? Infinity : SWING; if (Math.abs(o) < reach || Math.abs(o) < Math.abs(this.orbit)) this.orbit = Math.atan2(Math.sin(o), Math.cos(o)); }
+    const swung = this._swung || 0, tipped = this._tipped || 0; this._swung = this._tipped = 0;
     const yaw = this.camYaw + this.orbit + (V.orbit ? (this.drag && this.drag.lane() > 0 ? -V.yaw : V.yaw) : 0) + (this.lookBack ? Math.PI : 0);
     // (on the drag strip the side view stands on the outside, not in the other lane's rig)
     // a view from the rig itself (hood, bumper) can be turned to look around: the same turn and tilt, about its own spot
@@ -1204,18 +1231,27 @@ export class Game {
       const want = this.jobs && this.jobs.behind() ? 1 : 0, tow = this.tow = snap ? want : (this.tow || 0) + (want - (this.tow || 0)) * Math.min(1, dt * 2);
       const far = this.cam !== 0, dist = (V.dist + v.L * 0.35 + (this.rig.back || 0) + (portrait ? 1.8 : 0)) * z + tow * (far ? 4 : 8), pitch = V.pitch + (far ? 0 : tow * 0.2) + this.camPitch;
       tx = p[0] - Math.sin(yaw) * dist * Math.cos(pitch); tz = p[2] + Math.cos(yaw) * dist * Math.cos(pitch); ty = p[1] + 0.9 + dist * Math.sin(pitch);
+      // in the derby's small pit the camera stays inside the wall: it comes in and keeps its height, never into the seats. (Before the ground is
+      // looked at: that goes up past the wall, and with a rig backed up to it the view was thrown 10 m up, looking down at the bonnet.)
+      const wx = tx, wy = ty, wz = tz, tight = S && S.armed; let near = 1;
+      if (this.derby) { let u = 1; while (u > 0.25 && this.derby.out(p[0] + (tx - p[0]) * u, p[2] + (tz - p[2]) * u) > -0.4) u -= 0.02; if (u < 1) { near = u; ty += (1 - u) * dist * 0.2; tx = p[0] + (tx - p[0]) * u; tz = p[2] + (tz - p[2]) * u; } }
       // keep the ground from getting between the camera and the rig
       let lift = 0;
       for (let k = 1; k <= 6; k++) { const u = k / 6, x = p[0] + (tx - p[0]) * u, z = p[2] + (tz - p[2]) * u, y = p[1] + 0.9 + (ty - p[1] - 0.9) * u; lift = Math.max(lift, (w.height(x, z) + 0.7 - y) / u); }
       ty += Math.min(lift, 14);
       // in a city, keep walls from getting between them too: the camera comes in to the near side of the wall
-      if (this.city) { const u = this.city.sight(p[0], p[2], tx, tz, ty); if (u < 1) { tx = p[0] + (tx - p[0]) * u; tz = p[2] + (tz - p[2]) * u; ty = p[1] + 0.9 + (ty - p[1] - 0.9) * Math.max(u, 0.6); } }
-      // in the derby's small pit the camera stays inside the wall: it comes in and keeps its height, never into the seats
-      if (this.derby) { let u = 1; while (u > 0.25 && this.derby.out(p[0] + (tx - p[0]) * u, p[2] + (tz - p[2]) * u) > -0.4) u -= 0.05; if (u < 1) { ty += (1 - u) * dist * 0.2; tx = p[0] + (tx - p[0]) * u; tz = p[2] + (tz - p[2]) * u; } }
+      if (this.city) { const u = this.city.sight(p[0], p[2], tx, tz, ty); if (u < 1) { near *= u; tx = p[0] + (tx - p[0]) * u; tz = p[2] + (tz - p[2]) * u; ty = p[1] + 0.9 + (ty - p[1] - 0.9) * Math.max(u, 0.6); } }
       // it looks a little ahead of the rig; from high overhead that would slide the rig down the screen (and on a phone under
       // the controls), so there it looks at the rig, or behind it
+      // Aiming: what the finger or the stick did this frame goes straight into the view and is not eased, or the aim trails behind it and runs on
+      if (hold && this._look && (swung || tipped)) {
+        const at = (y, q) => { const h = dist * Math.cos(q), f = 2.5 - (portrait ? 5 : 2) * Math.max(0, (Math.sin(q) - 0.6) / 0.4); return [-Math.sin(y) * h, dist * Math.sin(q), Math.cos(y) * h, Math.sin(y) * f, 0, -Math.cos(y) * f]; }, a = at(yaw - swung, pitch - tipped), b = at(yaw, pitch), c = cam.position, l = this._look, d = i => (b[i] - a[i]) * near, e = i => d(i) + (b[i + 3] - a[i + 3]) - (b[i] - a[i]);
+        c.x += d(0); c.y += d(1); c.z += d(2); l.x += e(0); l.y += e(1); l.z += e(2);
+      }
       const ahead = 2.5 - (portrait ? 5 : 2) * Math.max(0, (Math.sin(pitch) - 0.6) / 0.4);
       lx = p[0] + Math.sin(yaw) * ahead; lz = p[2] - Math.cos(yaw) * ahead; ly = p[1] + (portrait ? -0.9 : 0.7);
+      // Weapons go where the view points, so with a wall behind them it goes on pointing where it did: the camera comes in over the roof, and looks the same way
+      if (tight && near < 1) { ty = Math.max(ty, p[1] + this.rig.roof - v.cgH + Math.min(1.1, (1 - near) * 4)); lx += tx - wx; ly += ty - wy; lz += tz - wz; }
     }
     const flying = this.drone > 0 && this.droneT >= DRONE_UP;
     // Easing toward a moving rig leaves the camera behind by its speed over the easing rate: 9 m at 140 mph, and the point
@@ -1230,7 +1266,7 @@ export class Game {
     if (snap || hard || !V.orbit && !flying) cam.position.set(tx, ty, tz);
     else { const k = Math.min(1, dt * (flying ? 2.5 : 6)); cam.position.x += (tx - cam.position.x) * k; cam.position.y += (ty - cam.position.y) * k; cam.position.z += (tz - cam.position.z) * k; }
     this._look = this._look || new THREE.Vector3(lx, ly, lz);
-    const k = snap || hard ? 1 : Math.min(1, dt * 10); this._look.x += (lx - this._look.x) * k; this._look.y += (ly - this._look.y) * k; this._look.z += (lz - this._look.z) * k;
+    const k = snap || hard ? 1 : Math.min(1, dt * (hold && V.look ? 25 : 10)); this._look.x += (lx - this._look.x) * k; this._look.y += (ly - this._look.y) * k; this._look.z += (lz - this._look.z) * k;
     cam.lookAt(this._look);
   }
   render() {

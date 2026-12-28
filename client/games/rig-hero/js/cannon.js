@@ -67,7 +67,7 @@ export function coax(veh, out = []) {
 export function lies(veh) { if (veh.rig.beams) { const o = muzzle(veh, []), A = veh.gun.aim, L = A ? clamp(Math.hypot(A[0] - o[0], A[1] - o[1], A[2] - o[2]), 5, RANGE) : 150; return [0, 1, 2].map(i => o[i] + o[3 + i] * L); } const G = veh.gun, o = muzzle(veh, []), A = G.aim, L = A ? clamp(Math.hypot(A[0] - o[0], A[1] - o[1], A[2] - o[2]), 8, RANGE) : 150, T = L / SPEED; return [o[0] + o[3] * L, o[1] + o[4] * L - 4.905 * T * T, o[2] + o[5] * L]; }
 
 // ---- weapons on a car: they turn on their mounts toward the middle of the view, as far as SWING to either side of the nose
-const SWING = 1.05, NOD = [-0.26, 0.5], SWIFT = 5;      // rad, rad, rad/s
+export const SWING = 1.05; const NOD = [-0.26, 0.5], SWIFT = 5;      // rad, rad, rad/s
 // Where a car's weapons point is on the car, `veh.sight`: { yaw right of the nose, el up, far: how far off the point is, aim: that point, off: it is out of their reach }.
 // A rig without one (a computer's, in the derby) shoots straight ahead.
 export function swing(veh, aim, dt) {
@@ -134,7 +134,7 @@ export class Cannon {
     if (g.derby && !(v.gun.load > 0) && !g.derby.arm("shell")) return;      // the derby has its own say: weapons off, knocked out, not started yet
     if (g.harm && !g.harm.may("shell")) return;
     if (v.gun.load > 0) { g.sound.click(); return; }
-    if (this.fire(v, g.model, null) && !this.told) { this.told = 1; if (!g.kid) g.hud.tip(v.rig.beams ? "Drag the view to aim: the cab turns to follow it." : "On the way! Drag the view to aim: the turret follows it.", 4); }
+    if (this.fire(v, g.model, null) && !this.told) { this.told = 1; if (!g.kid) g.hud.tip(v.rig.beams ? "Slide a finger on the view to aim: the cab follows. Sliding on the fire key aims too." : "On the way! Slide a finger on the view to aim: the turret follows. Sliding on the fire key aims too.", 4); }
   }
   // The point the middle of the view is on: the ground, or a rig close to that line.
   look(cam) {
