@@ -4874,3 +4874,29 @@ not happen here on either.
 
 Not checked: a real iPhone or iPad. How it runs, how bright the plates look on a phone screen at night and whether the
 smallest lettering reads outdoors have only been seen in headless Chrome.
+
+## The driver (`js/driver.js`, `js/driver-pose.js`, `tools/rig-hero/driver.mjs`; owner, 2026-12-28: "have me drive whatever I'm driving")
+
+The owner is at the wheel of every rig on the trail, and for now so is everyone else: friends online, split screen, rivals,
+the convoy, stuck rigs ("For now everyone will be me"). `SEATS` in `js/driver.js` says where. Nobody is drawn in the Tumbler
+or the tank, or in the two living cars. The RB1 keeps the helmet that is part of its model, and the Batpod its rider. A rig that
+is parked, in the Garage or on the trailhead map, is empty (`loadRig(rig, { empty: true })`).
+
+**The figure.** Modelled in code, shaped by eye; no picture is in the model or the repository: `tools/rig-hero/driver.mjs` draws the body as distance fields, turns them
+into two meshes (24,000 and 5,000 triangles, 170 KB together) with colours on the points, and hangs them on 14 joints.
+One skinned mesh, so one more draw call for each rig. The plain mesh takes over 13 m away and at any distance on Low graphics;
+past 110 m nobody is drawn. To rebuild, in a scratch copy of `tools/rig-hero`:
+`npm i three@0.160.0 gltfpack@0.24.0 meshoptimizer@0.22.0 && node driver.mjs` (about 45 s). The figure's size is for looks only;
+it is no part of a rig's weight.
+
+**Sitting.** `fit(SEATS[id])` finds the pose: on the cushion, against the backrest, under the roof, within reach of the wheel.
+In low cars the figure sits deeper and leans back, then is drawn a little smaller (the smallest is the Roadster, 0.85). `back`
+slides the drawn seat along the floor in nine rigs whose seat and wheel do not suit anybody. Hands turn with the wheel, the
+head looks into the bend and over the shoulder in reverse, and the body leans with the ground.
+
+**After a rig is remodelled** run `node tests/driver-seat.mjs`. It fails when the steering wheel is not where `SEATS` has it, the
+head goes through the roof, the wheel is out of reach, or a hand is off the rim. Then correct that rig's row: the wheel's middle
+(x, y, z), radius and tilt, the cushion's top, and the backrest's face and lean, as the glb has them (a kit rig with `rearW`
+is shifted by `(rearW - 0.49)` wheelbases from the numbers in its tool file).
+
+Not checked: a real phone. The seats of the DeLorean and both Defenders are for their new models (PRs 118 and 119).

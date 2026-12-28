@@ -12,6 +12,7 @@ import { RIG, PRESSURES, engineOf } from "./rigs.js";
 import { MODES, MUD, ASPHALT } from "./surfaces.js";
 import { TerrainView, PALETTES } from "./terrain-view.js";
 import { buildRig, loadRig } from "./rig-model.js";
+import { plainDrivers } from "./driver.js";
 import { POD } from "./rigs.js";
 import { Coach, crawlName, hairpins, beforeBend } from "./coach.js";
 import { Convoy, STRAP_REACH } from "./convoy.js";
@@ -118,6 +119,7 @@ export class Game {
   async load(progress) {
     const dir = DATA + this.trailId + "/";
     progress(0.05, "Reading the map");
+    plainDrivers(this.settings.quality === "low");
     // the rigs do not wait for the map: their models come down while it is read
     const rigP = loadRig(this.rig), rig2P = this.convoyRig ? loadRig(this.convoyRig).catch(e => (console.error(e), null)) : null; rigP.catch(() => {});
     const meta = await (await fetch(dir + "meta.json")).json();
