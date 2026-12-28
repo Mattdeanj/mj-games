@@ -39,8 +39,12 @@ for (const t of fs.readdirSync(path.join(OUT, "data"))) {
 await pack(OUT);
 const html = fs.readFileSync(path.join(SRC, "index.html"), "utf8").replace('<script type="module" src="js/app.js"', '<script>window.RH_ART = "art/"; window.RH_STANDALONE = true;</script>\n    <script type="module" src="js/app.js"')
   .replace(/^ *<link rel="(manifest|apple-touch-icon|icon)"[^\n]*\n/gm, "");      // the home screen files stay with the site copy
-fs.writeFileSync(path.join(OUT, "index.html"), html.replace('"art/opening.webp"', () => '"data:image/webp;base64,' + fs.readFileSync(path.join(SRC, "art/opening.webp")).toString("base64") + '"'));      // the opening's picture goes in the page: the copy has no room for one more file
+fs.writeFileSync(path.join(OUT, "index.html"), html);
 const files = [];
+{      // the opening's picture goes in the page itself: the copy has no room for one more file
+  const page = path.join(OUT, "index.html"), was = fs.readFileSync(page, "utf8"), now = was.replace('"art/opening.webp"', '"data:image/webp;base64,' + fs.readFileSync(path.join(SRC, "art/opening.webp")).toString("base64") + '"');
+  if (now === was) throw new Error("index.html no longer asks for art/opening.webp"); fs.writeFileSync(page, now);
+}
 (function walk(d) { for (const f of fs.readdirSync(d).sort()) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) walk(p); else files.push({ as: path.relative(OUT, p).split(path.sep).join("/"), path: p, size: fs.statSync(p).size }); } })(OUT);
 // index.html and the code go first, so the first publish is already a working page
 files.sort((a, b) => (a.as.startsWith("data/t") ? 1 : 0) - (b.as.startsWith("data/t") ? 1 : 0));
