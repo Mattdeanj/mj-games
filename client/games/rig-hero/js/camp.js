@@ -90,9 +90,9 @@ export class CampView extends TripView {
       const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>resolve(null);
       img.src=new URL("../textures/camp/"+name+".webp",import.meta.url).href;
     });
-    const [,view,trees,scrub]=await Promise.all([super.setRig(rig,gearIds),load(range),load("timber"),load("scrub")]); if (this.dead || !this.model) return; const b = new THREE.Box3().setFromObject(this.model.root); this.rigBox = b;
+    const [,view,trees,scrub,soil]=await Promise.all([super.setRig(rig,gearIds),load(range),load("timber"),load("scrub"),load("soil")]); if (this.dead || !this.model) return; const b = new THREE.Box3().setFromObject(this.model.root); this.rigBox = b;
     if (this.mud) { const g = new Grime(this.model, { wheels: [] }, this.mud.c[0], this.mud.c[1]); g.mud = this.mud.m; g.dust = this.mud.d; this.model.root.updateMatrixWorld(true); g.update(0, false); }
-    if (this.camp) this._strike(); this._pitch3(b,[view,trees,scrub]); this.dirty = this.shade = true; this.stood = true;
+    if (this.camp) this._strike(); this._pitch3(b,[view,trees,scrub,soil]); this.dirty = this.shade = true; this.stood = true;
   }
   // ---- the camp: one mesh for the things, one for the garage's lit parts, the fire, the stars
   _pitch3(rig,images) {
@@ -418,6 +418,7 @@ export class CampView extends TripView {
     const body = K.mesh(mat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, envMapIntensity: 0.45, side: THREE.DoubleSide }))); body.castShadow = !this.lite; body.receiveShadow = !this.lite; body.frustumCulled = false; G.add(body);
     // the road to it: two worn tracks over the ground, whatever that is
     const line = this.road = new THREE.CatmullRomCurve3([this.door.clone().addScaledVector(out, 0.5).setY(0), this.door.clone().addScaledVector(out, 9).setY(0), V(PARK[0] - 1.2, 0, PARK[1] + 9), V(PARK[0], 0, PARK[1] + 1), V(PARK[0] + 1.1, 0, PARK[1] - 4), V(-3.4, 0, -12)]), n = 120, pos = [], uv = [], idx = [];
+    if(!this._groundFinish(mat,images[3],dry)){
     for (let i = 0; i <= n; i++) { const p = line.getPointAt(i / n), t = line.getTangentAt(i / n); for (const s of [-1, 1]) { const x = p.x + t.z * s * 1.9, z = p.z - t.x * s * 1.9; pos.push(x, this.ground(x, z) + 0.012, z); uv.push(s * 0.5 + 0.5, i / n * 9); } if (i) idx.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2, i * 2 - 1, i * 2 + 1); }
     const rg = new THREE.BufferGeometry(); rg.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); rg.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); rg.setIndex(idx); rg.computeVertexNormals();
     const ruts=this._t(drawn(384,512,(c,w,h)=>{
@@ -436,12 +437,116 @@ export class CampView extends TripView {
     })); ruts.wrapT=THREE.RepeatWrapping;
     const way = new THREE.Mesh(rg, mat(new THREE.MeshStandardMaterial({ map: ruts, transparent: true, depthWrite: false, roughness: 1, envMapIntensity: 0.2, side: THREE.DoubleSide, color: dry ? "#ffffff" : "#d8c8b0" }))); way.receiveShadow = !this.lite; G.add(way);
     way.renderOrder=-5;
+    }
     this._contacts(G,mat,rig,T,turn,dry);
     this._clearing(line);
     this.oldTrees=[]; this._vista(G,mat,images,dry);
     if (this.light !== "trail") this._fire(G, mat, lampAt); if (this.dark) this._stars(G, mat);
     this.reading = new THREE.PointLight("#ffe2b0", 0, 5, 1.4); G.add(this.reading); if (this.dark) this.reading.intensity = 1.6;
     this.marks.friends.set(PARK[0], 2.35, PARK[1]);
+  }
+  _groundFinish(mat,soil,dry){
+    // Reuse the trailhead's surface so shadows, wheels and the grade all line up.
+    const floor=this.place.land?.children.find(o=>o.isMesh&&!o.isInstancedMesh&&o.geometry.attributes.uv&&o.material.map);
+    if(!floor||!soil)return false;
+    const tile=this._t(new THREE.Texture(soil));
+    tile.wrapS=tile.wrapT=THREE.MirroredRepeatWrapping;
+    tile.colorSpace=THREE.SRGBColorSpace;tile.anisotropy=4;tile.needsUpdate=true;
+    // Paint a non-repeating mask in metres. Red is exposed dirt, green is
+    // compressed soil and blue is loose gravel pushed out of the two ruts.
+    const path=this._t(drawn(1024,1024,(c,w)=>{
+      const rand=seeded(228);
+      c.scale(w/56,w/56);c.translate(34,15);
+      c.fillStyle="#000";c.fillRect(-34,-15,56,56);
+      c.lineCap=c.lineJoin="round";
+      const path=this.road.getSpacedPoints(420);
+      const stroke=(offset,width,color,wander=0)=>{
+        c.strokeStyle=color;c.lineWidth=width;c.beginPath();
+        path.forEach((p,i)=>{
+          const a=path[Math.max(0,i-1)],b=path[Math.min(i+1,path.length-1)];
+          const dx=b.x-a.x,dz=b.z-a.z;
+          const f=(offset+wander*(Math.sin(i*.05)+.43*Math.sin(.24*i)))/Math.hypot(dx,dz);
+          c.lineTo(p.x+dz*f,p.z-dx*f);
+        });c.stroke();
+      };
+      for(const [width,color] of [[4.6,"#350000"],[3.9,"#640000"],[3.2,"#920000"],[2.8,"#b40000"]])stroke(0,width,color,.11);
+      for(const [x,z,w,d] of [[0,-1,6.8,6],[2.2,2.8,5.3,4.8],[-4.7,2.6,4.3,4.6],[2.6,7.6,3.1,3.3],[-13.5,32,7,8]]){
+        c.save();c.translate(x,z);c.scale(w,d);
+        const g=c.createRadialGradient(0,0,0,0,0,1.26);
+        g.addColorStop(0,"#ff0000");g.addColorStop(.58,"#ff0000");g.addColorStop(1,"rgba(255,0,0,0)");
+        c.fillStyle=g;c.fillRect(-1.3,-1.3,2.6,2.6);c.restore();
+      }
+      for(const s of [-1,1]){
+        stroke(.84*s,.93,"#dc042e",.068);
+        stroke(.84*s,.71,"#ff2155",.068);
+        stroke(.84*s,.54,"#ff6600",.068);
+        stroke(.84*s,.34,"#ff9700",.068);
+        for(let i=1;i<path.length-1;i+=2){
+          const p=path[i],dx=path[i+1].x-p.x,dz=path[i+1].z-p.z;
+          c.save();c.translate(p.x,p.z);c.rotate(Math.atan2(-dx,dz));
+          c.translate(.84*s+.068*(Math.sin(i*.05)+.43*Math.sin(.24*i)),0);
+          c.fillStyle=rand()<.16?"#ff7300":"#ffe300";
+          for(const side of [-1,1]){
+            c.save();c.rotate(.34*side);c.fillRect(side*.095-.077,-.036,.154,.075);c.restore();
+          }
+          c.restore();
+        }
+      }
+    }));
+    path.colorSpace=THREE.NoColorSpace;path.flipY=false;
+    // A small repeating field supplies broken edges, leaf litter and grass blades.
+    const cover=this._t(drawn(512,512,(c,w)=>{
+      const rand=seeded(880);
+      c.fillStyle="#888888";c.fillRect(0,0,w,w);
+      for(const size of [8,16,32,64,128]){
+        const n=document.createElement("canvas");n.width=n.height=size;
+        const ctx=n.getContext("2d"),im=ctx.createImageData(size,size);
+        for(let i=0;i<im.data.length;i+=4){
+          im.data[i]=im.data[i+1]=im.data[i+2]=rand()*255;im.data[i+3]=255;
+        }
+        ctx.putImageData(im,0,0);c.globalAlpha=size===8?1:.24;c.drawImage(n,0,0,w,w);
+      }
+      c.globalAlpha=.5;
+      for(let i=0;i<1650;i++){
+        const x=rand()*w,y=rand()*w;
+        for(let j=0;j<7;j++){
+          const X=x+rand()*14,Y=y+rand()*10;
+          c.strokeStyle=j%2?"#dedede":"#151515";c.lineWidth=.6+rand()*1.2;
+          c.beginPath();c.moveTo(X,Y);c.lineTo(X+rand()*10-4,Y+rand()*8-7);c.stroke();
+        }
+      }
+    }));
+    cover.colorSpace=THREE.NoColorSpace;cover.wrapS=cover.wrapT=THREE.MirroredRepeatWrapping;
+    const m=mat(new THREE.MeshLambertMaterial({map:tile}));
+    m.onBeforeCompile=shader=>{
+      shader.uniforms.campPath={value:path};shader.uniforms.campCover={value:cover};
+      shader.uniforms.arid={value:+dry};
+      shader.vertexShader="varying vec2 lot;\n"+shader.vertexShader.replace("#include <begin_vertex>",
+        "#include <begin_vertex>\n lot=position.xz;");
+      shader.fragmentShader="varying vec2 lot; uniform sampler2D campPath,campCover; uniform float arid;\n"+shader.fragmentShader.replace("#include <map_fragment>",`
+        vec2 q=lot;
+        float macro=texture2D(campCover,q*.018).r;
+        float rough=texture2D(campCover,q*.093).r;
+        float leaf=texture2D(campCover,q*.33).r;
+        vec2 offset=vec2(rough-.5,leaf-.5);
+        vec3 mask=texture2D(campPath,(q+vec2(34.,15.)+offset*.24)/56.).rgb;
+        vec3 dirt=texture2D(map,q*.266+offset*.012).rgb;
+        vec3 fines=texture2D(map,mat2(.46,.37,-.37,.46)*q).rgb;
+        float grain=dot(fines,vec3(.3,.6,.1));
+        float patchiness=.57*macro+.28*rough+.15*leaf;
+        float cleared=smoothstep(.05,.89,mask.r+(rough-.5)*.92+(leaf-.5)*.55);
+        float grass=(1.-cleared)*smoothstep(.22,.65,patchiness);
+        vec3 loam=mix(dirt,fines,.24)*mix(vec3(.87,.91,.93),vec3(1.2,.83,.68),arid);
+        loam*=.69+.45*macro+.30*rough;
+        loam*=1.-.45*mask.g+.49*mask.b;
+        vec3 turf=mix(vec3(.052,.067,.022),vec3(.27,.31,.089),smoothstep(.2,.73,leaf*.68+rough*.32));
+        turf*=.53+grain*1.7+macro*.46;
+        vec3 field=mix(turf,loam*vec3(.82,.92,.78),arid);
+        diffuseColor.rgb=mix(loam,field,grass);
+      `);
+    };
+    this.campFloor={floor,original:floor.material};floor.material=m;
+    return true;
   }
   _vista(G,mat,images,dry){
     const [view,trees,scrub]=images;
@@ -910,7 +1015,7 @@ export class CampView extends TripView {
     const e = 1 - (1 - k) * (1 - k), from = 0.3, to = this._parkAt || (this._parkAt = (() => { let b = 0, d = 1e9; for (let i = 0; i <= 200; i++) { const p = this.road.getPointAt(i / 200), q = Math.hypot(p.x - PARK[0], p.z - PARK[1]); if (q < d) { d = q; b = i / 200; } } return b; })()), u = from + (to - from) * e, p = this.road.getPointAt(u), t = this.road.getTangentAt(u);
     this.pal.position.set(p.x, this.ground(p.x, p.z) + 0.03, p.z); this.pal.rotation.set(0.012 * Math.sin(k * PI), Math.atan2(-t.x, -t.z) - 0.35 * smooth(clamp((k - 0.55) / 0.45, 0, 1)), 0); const far = this.road.getLength() * (to - from) * e; for (const [w, s] of this.palWheels) w.rotation.x = s * far / this.palR; this.marks.friends.set(p.x, this.pal.position.y + 2.2, p.z);
   }
-  _strike() { const G = this.camp; if (!G) return; for(const [o,v] of this.oldTrees||[])o.visible=v; this.oldTrees=[];this.palContact = this.camp = this.pal = null; this.flame = this.blaze = null; G.removeFromParent(); G.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isLight && o.dispose) o.dispose(); if (o.material && !this.own.includes(o.material)) o.material.dispose(); }); for (const m of this.own) m.dispose(); this.own = []; }
+  _strike() { const G = this.camp; if (!G) return; if(this.campFloor){this.campFloor.floor.material=this.campFloor.original;this.campFloor=null;} for(const [o,v] of this.oldTrees||[])o.visible=v; this.oldTrees=[];this.palContact = this.camp = this.pal = null; this.flame = this.blaze = null; G.removeFromParent(); G.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isLight && o.dispose) o.dispose(); if (o.material && !this.own.includes(o.material)) o.material.dispose(); }); for (const m of this.own) m.dispose(); this.own = []; }
 
   // ---- the camera
   drag(dx, dy) { if (this.at !== "camp") return super.drag(dx, dy); this.turn = clamp(this.turn + dx * 0.006, -0.55, 0.45); this.tilt = clamp(this.tilt + dy * 0.003, -0.1, 0.25); this.idle = 0; this.dirty = true; }
