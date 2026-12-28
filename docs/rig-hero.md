@@ -1365,6 +1365,12 @@ it is a switch (next section). `game.derby` is not there in any other mode.
     sheet shows who is here and starts it; who comes later watches and is in the next one. If the host leaves, the next one takes the computer's rigs over where they are.
   - **The room server** passes it on with one new message, `rig:pit` (`server/rigRooms.ts`), so it has to be redeployed with the site. A server without it is noticed
     (`net.canPit()`) and the sheet says so; split screen does not need it.
+- **The floor and the handling** (owner, 2026-12-28: "it's a little hard to drive in the demolition derby. Is it mud or dirt? ... it should definitely
+  just be dirt"). It always was DIRT, flat and without ruts, but it was drawn dark and damp. `meta.clay` (set in `game.js` for every derby) gives it a dry
+  tan colour in `terrain-view.js` and pale marks in `arena.js`; the freestyle arena keeps its dark floor. `CLAY` in `derby-core.js` is how it drives:
+  1.2 times dirt's grip, a quarter more steering lock, and less of a loose rig's late steering. `js/derby.js` puts it on `world.clay`, for every rig in the
+  pit; with no `world.clay` nothing in the physics changes. Steering damage is gentler too, here and with the Damage switch: a bent axle or a lost front
+  wheel pulls by `PULL` (0.06), and a lost wheel locks only the rear axle. The trail coach is silent in the pit.
 - **Checks.** `tests/derby.mjs` (rules, no browser), `tests/derby-sim.mjs [heats] [level] [rig,rig,...]` (whole heats, who wins, how long; run it after changing any
   number above), `tests/derby-ui.mjs` (the screens, a hit, the weapons, the tank, the camera; `ONLY=` runs one part), `tests/derby-split.mjs` (two halves), `tests/derby-online.mjs`
   (three browsers, the real room code, 0.1 s of delay), the `derby` scene of `tests/hud-overlap.mjs`. After a change to `js/contact.js` run all of them: the derby uses `touch` and `HIT`.

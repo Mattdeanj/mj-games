@@ -58,6 +58,10 @@ const SIDE_HP = { front: 100, rear: 115, left: 90, right: 90, top: 100 };
 // What a crash is worth: HURT times (metres a second the rig is thrown) to the power HARD; nothing under SOFT.
 const HURT = 0.72, HARD = 1.55, SOFT = 1.3, BRACED = 0.55, CAUGHT = 1.25;
 const PANEL = 2.6;           // what a hit does to the panels round it, for what it does to the side
+const PULL = 0.06;           // how much of the wheel a bent axle, or a front corner on its hub, takes to hold straight (0.14 and 0.18 until the owner found it hard to drive, 2026-12-28)
+// The pit's floor and how a rig turns on it: dry clay, packed hard. grip: times ordinary dirt's; lock: times the rig's own steering lock;
+// slack: the share of a loose rig's soft, late steering that is left. js/physics.js reads it from the world, so every rig in the pit has it.
+export const CLAY = { grip: 1.2, lock: 1.25, slack: 0.3 };
 const WHEEL_NEAR = 0.75;     // metres from a hub within which a crash reaches the wheel
 
 export class Damage {
@@ -129,11 +133,11 @@ export class Damage {
     const was = this.wheels[i]; if (was <= 0 || !(d > 0)) return; const now = this.wheels[i] = Math.max(0, was - d), v = this.v;
     if (this.tracks) { if (now <= 0) { const k = i % 2; if (v.tracks && v.tracks.thrown) v.tracks.thrown[k] = true; this.wheels[k] = this.wheels[k + 2] = 0; this.log.push({ t: "track", side: k }); } return; }
     if (was > 50 && now <= 50) { v.wheels[i].flat = true; this.log.push({ t: "tire", i }); }
-    if (now <= 0) { v.wheels[i].gone = true; if (!this.locks) this.locks = [v.rearLock, v.frontLock]; v.rearLock = true; if (v.tc !== "2H") v.frontLock = true;      // (welded axles, as derby cars have: the wheels that are left still drive)
+    if (now <= 0) { v.wheels[i].gone = true; if (!this.locks) this.locks = [v.rearLock, v.frontLock]; v.rearLock = true;      // (a welded rear axle, as derby cars have: the wheels that are left still drive. Not the front one: locked, it hardly steers)
        this.log.push({ t: "wheel", i, dir: h && h.dir }); if (this.lost >= 3) this.kill("No wheels left"); }
   }
   // The steering takes it, on one side (-1 left, 1 right).
-  bend(d, side) { this.steer += d; if (this.steer > 26 && !this.bias) { this.bias = side * 0.14; this._fail("steering"); } }
+  bend(d, side) { this.steer += d; if (this.steer > 26 && !this.bias) { this.bias = side * PULL; this._fail("steering"); } }
   _fail(what) { this.log.push({ t: "fail", what }); }
   // credit: whoever hit it last wrecked it (not when it was counted out, or its driver left).
   kill(why, credit = true) { if (this.dead) return; this.dead = why; if (credit && this.last) this.last.wrecks++; this.engine = Math.min(this.engine, 0); this.log.push({ t: "dead", why }); this._apply(); }
@@ -153,7 +157,7 @@ export class Damage {
   drive(inp) {
     if (this.dead) return { drive: 0, brake: 0.25, steer: inp.steer * 0.4, reverse: false, handbrake: false };
     if (!this.bias && !this.lost) return inp;
-    const lim = this.bias ? 0.75 : 1, W = this.wheels; let pull = this.bias; if (!this.tracks) pull += (W[0] <= 0 ? -0.18 : 0) + (W[1] <= 0 ? 0.18 : 0);
+    const lim = this.bias ? 0.88 : 1, W = this.wheels; let pull = this.bias; if (!this.tracks) pull += (W[0] <= 0 ? -PULL : 0) + (W[1] <= 0 ? PULL : 0);
     return Object.assign({}, inp, { steer: clamp(inp.steer * lim + pull * Math.min(1, Math.abs(this.v.fwdSpeed) / 4), -1, 1) });
   }
 }
