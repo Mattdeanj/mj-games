@@ -12,6 +12,11 @@ for (const d of ["css", "js", "vendor", "models", "textures", "data"]) fs.cpSync
 const HIGH = process.env.HIGH === "1";      // a copy for trying the unfinished High out on a gaming computer: published as its own artifact, never over the phone copy
 if (!HIGH) fs.rmSync(path.join(OUT, "textures/high"), { recursive: true, force: true });      // High graphics is for a gaming computer on the site: without these it wears the Medium photos
 const copy = (from, to, keep) => { fs.mkdirSync(path.join(OUT, to), { recursive: true }); for (const f of fs.readdirSync(path.join(ART, from))) if (keep(f)) fs.copyFileSync(path.join(ART, from, f), path.join(OUT, to, f)); };
+if (HIGH && process.env.ONLY) {      // a few places are enough to judge it by: ONLY=t9,k6 leaves the others out, and off the map
+  const keep = new Set(process.env.ONLY.split(",")), file = path.join(OUT, "data/catalog.json"), cat = JSON.parse(fs.readFileSync(file, "utf8"));
+  for (const t of cat.trails) if (!keep.has(t.id)) { t.built = null; fs.rmSync(path.join(OUT, "data", t.id), { recursive: true, force: true }); }
+  fs.writeFileSync(file, JSON.stringify(cat));
+}
 copy("trails", "art/trails", f => /^t\d+\.webp$/.test(f));
 copy("gear/prints", "art/gear/prints", f => f.endsWith(".webp"));
 copy("rigs", "art/rigs", f => /-print\.webp$/.test(f) || f === "wrangler-392.webp" || f === "bronco-raptor.webp");

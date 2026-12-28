@@ -31,9 +31,9 @@ const look = async (quality, q) => {
     let suns = 0, far = 0; g.scene.traverse(o => { if (o.isDirectionalLight && o.castShadow) suns++; if (o.isInstancedMesh && (o.userData.kind === 1 || o.userData.kind === 3) && o.castShadow) far++; });
     g.night.set(true); g.render(); g.render(); g.night.set(false); g.render();
     // rigs mirror the land round them, drawn again a side at a time without the rig in it, and shade the ground beneath
-    const shine = g => { if (!g.surround) return null; const S = g.surround; let paint = 0, plain = 0, probe = 0; g.model.root.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (m.isMeshStandardMaterial) { if (m._shine) paint++; else plain++; if (m.envMap) probe++; } });
-      const px = new Uint16Array(64 * 64 * 4), sides = [0, 1, 2, 3, 4, 5].map(f => { R.readRenderTargetPixels(S.rt, 96, 96, 64, 64, px, f); let n = 0; for (let i = 0; i < px.length; i += 4) if (px[i] || px[i + 1] || px[i + 2]) n++; return n / 4096; });
-      return { paint, plain, probe, dark: Math.min(...sides), hid: !g.model.root.visible || g.grass.kinds.some(k => !k.im.visible) }; };
+    const shine = g => { if (!g.surround) return null; const S = g.surround; let paint = 0, plain = 0, probe = 0, junk = 0; g.model.root.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (m.isMeshStandardMaterial) { if (m._shine) paint++; else plain++; if (m.envMap) probe++; } });
+      const px = new Uint16Array(64 * 64 * 4), sides = [0, 1, 2, 3, 4, 5].map(f => { R.readRenderTargetPixels(S.rt, 96, 96, 64, 64, px, f); let n = 0; for (let i = 0; i < px.length; i += 4) { if (px[i] || px[i + 1] || px[i + 2]) n++; for (let k = 0; k < 3; k++) if (px[i + k] & 0x8000 || (px[i + k] & 0x7c00) === 0x7c00) junk++; } return n / 4096; });
+      return { paint, plain, probe, junk, dark: Math.min(...sides), hid: !g.model.root.visible || g.grass.kinds.some(k => !k.im.visible) }; };
     // the sky's picture of clouds gets finished and shown, and dust and splashes can be drawn
     const air = g => { const C = g.clouds; if (!C) return null; for (let i = 0; i < 40; i++) C.update(0.1, 16); const px = new Uint16Array(32 * 32 * 4); let some = 0, bare = 0, bad = 0;
       for (let y = 128; y < 384; y += 32) for (let x = 128; x < 384; x += 32) { R.readRenderTargetPixels(C.pics[C.shown], x, y, 32, 32, px); for (let i = 3; i < px.length; i += 4) { if ((px[i] & 0x7c00) === 0x7c00) bad++; if (px[i] > 0x3800) some++; else if (px[i] < 0x2e00) bare++; } }
@@ -49,7 +49,7 @@ try {
   check(h.sharp === 1 && h.layers === 10, "High: the ground wears its sharper photos", h.layers + " kinds");
   if (h.stones) check(h.stones.n > 20 && h.stones.off < 0.05 && h.stones.same, "High: loose stones lie on the ground and stay where they are", JSON.stringify(h.stones));
   check(h.grown && h.grown.same && !h.grown.nan && !h.grown.bad && h.grown.kinds > 0, "High: the scanned plants stand where the old ones did", JSON.stringify(h.grown));
-  check(h.shine && h.shine.paint > 5 && !h.shine.plain && !h.shine.probe && h.shine.dark > 0.9 && !h.shine.hid, "High: the rig mirrors the land around it on all six sides", JSON.stringify(h.shine));
+  check(h.shine && h.shine.paint > 5 && !h.shine.plain && !h.shine.probe && !h.shine.junk && h.shine.dark > 0.9 && !h.shine.hid, "High: the rig mirrors the land around it on all six sides", JSON.stringify(h.shine));
   check(h.sky && h.sky.on === 1 && h.sky.some > 500 && h.sky.bare > 500 && !h.sky.bad && h.sky.drops >= 120, "High: clouds stand in the sky with blue between them, and dust and drops fly", JSON.stringify(h.sky));
   check(!h.errs.length, "High: no errors, by day or by night", h.errs[0] || "");
   check(m.q === "medium" && m.suns === 1 && !m.shade && !m.far && !m.stones && !m.shine && !m.sky && !m.grown && !m.big.length, "Medium: as it was", [m.suns, m.far].join()); check(!m.errs.length, "Medium: no errors", m.errs[0] || "");

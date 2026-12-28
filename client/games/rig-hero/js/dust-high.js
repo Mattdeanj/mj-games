@@ -3,6 +3,7 @@
 // thinning out where they meet the ground instead of being cut off by it. Drops stretch the way they fly; clods have corners.
 import * as THREE from "../vendor/three.module.min.js";
 import { Particles } from "./scenery.js";
+import { SHINE } from "./shine.js";
 
 let PUFF = null;
 // a square of soft lumps that repeats: r and g two different patches of it, b a finer one
@@ -23,9 +24,9 @@ export class HighParticles extends Particles {
     g.setAttribute("position", new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.instanceCount = max;
     a("aPos", this.pos, 3); a("aVel", this.vel, 3); a("aCol", this.col, 4); a("aSize", this.size, 1); a("aSeed", this.seed, 1); a("aFloor", this.floor, 1); a("aLife", this.life, 1);
     this.mat = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, uniforms: { uScale: { value: 600 }, uLit: { value: 1 }, uTint: { value: new THREE.Color(1, 1, 1) }, uPuff: { value: puffs() }, uSun: { value: sunDir } },
-      vertexShader: `attribute vec3 aPos, aVel; attribute vec4 aCol; attribute float aSize, aSeed, aFloor, aLife; uniform vec3 uSun;
-        varying vec4 vC; varying vec2 vQ, vSunV; varying float vSeed, vHard, vUp, vSpan, vLife, vInto;
+      transparent: true, depthWrite: false, uniforms: { uScale: { value: 600 }, uLit: { value: 1 }, uTint: { value: new THREE.Color(1, 1, 1) }, uPuff: { value: puffs() }, uSun: { value: sunDir }, uRigInv: SHINE.body, uRigBox: SHINE.box },
+      vertexShader: `attribute vec3 aPos, aVel; attribute vec4 aCol; attribute float aSize, aSeed, aFloor, aLife; uniform vec3 uSun; uniform mat4 uRigInv;
+        varying vec4 vC; varying vec2 vQ, vSunV; varying vec3 vRig; varying float vSeed, vHard, vUp, vSpan, vLife, vInto;
         void main() {
           vC = aCol; vQ = position.xy; vSeed = aSeed; vLife = aLife; vHard = step(aSize, 0.13); if (aCol.a < 0.01) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
           vec4 mv = viewMatrix * vec4(aPos, 1.0); vec2 o = position.xy * aSize * (vHard > 0.5 ? 0.42 : 0.62);
@@ -33,8 +34,8 @@ export class HighParticles extends Particles {
           // a drop is drawn as far as it flies in a sixtieth of a second
           if (vHard > 0.5 || aSeed > 8.0) { vec2 w = (viewMatrix * vec4(aVel, 0.0)).xy; float s = length(w); if (s > 0.5) { w /= s; vec2 q = position.xy * aSize * (vHard > 0.5 ? 0.36 : 0.95); o = w * q.y * (1.0 + min(s * (vHard > 0.5 ? 0.016 : 0.06) / aSize, 3.0)) + vec2(w.y, -w.x) * q.x; } }
           vUp = (vec4(o, 0.0, 0.0) * viewMatrix).y + aPos.y - aFloor; vSpan = aSize;
-          mv.xy += o; gl_Position = projectionMatrix * mv; }`,
-      fragmentShader: `uniform sampler2D uPuff; uniform float uLit; uniform vec3 uTint; varying vec4 vC; varying vec2 vQ, vSunV; varying float vSeed, vHard, vUp, vSpan, vLife, vInto;
+          mv.xy += o; vRig = (uRigInv * vec4((vec4(mv.xyz - viewMatrix[3].xyz, 0.0) * viewMatrix).xyz, 1.0)).xyz; gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `uniform vec4 uRigBox; varying vec3 vRig; uniform sampler2D uPuff; uniform float uLit; uniform vec3 uTint; varying vec4 vC; varying vec2 vQ, vSunV; varying float vSeed, vHard, vUp, vSpan, vLife, vInto;
         // how thick the puff is at a spot of it: round, with heaped lumps that turn over as it ages
         float body(vec2 q) { float cs = cos(vSeed), sn = sin(vSeed); vec2 p = vec2(q.x * cs - q.y * sn, q.x * sn + q.y * cs) * 0.2 + vSeed * vec2(0.37, 0.61);
           float n = texture2D(uPuff, p + vLife * vec2(0.013, 0.009)).r * 0.55 + texture2D(uPuff, p * 1.7 - vLife * vec2(0.011, 0.016)).g * 0.3 + texture2D(uPuff, p * 1.9).b * 0.15;
@@ -52,7 +53,9 @@ export class HighParticles extends Particles {
             float d = body(vQ), s = body(vQ + normalize(vSunV + vec2(1e-4)) * 0.3) * 0.65 + body(vQ + normalize(vSunV + vec2(1e-4)) * 0.62) * 0.35; if (d <= 0.004) discard;
             a = 1.0 - exp(-d * 2.1); float fire = step(0.9, vC.r) * step(vC.b, 0.4), lit = clamp(0.62 + (d - s) * 0.75 + vQ.y * 0.12, 0.25, 1.35), into = vInto * vInto; into *= into;
             col = mix(pow(col, vec3(1.35)) * (lit + into * (1.0 - d) * 1.6), col * 1.7, fire);
-            a *= mix(smoothstep(0.0, 0.3 * vSpan + 0.05, vUp), 1.0, fire); }
+            a *= mix(smoothstep(0.0, 0.3 * vSpan + 0.05, vUp), 1.0, fire);
+            // and where it meets your rig: a flat puff cut off by a door would leave its outline on it
+            if (uRigBox.z > 0.5) { vec3 e = max(abs(vRig - vec3(0.0, uRigBox.w + 0.85, 0.0)) - vec3(uRigBox.x - 0.06, 0.8, uRigBox.y - 0.5), 0.0); a *= mix(smoothstep(0.02, 0.45, length(e)), 1.0, fire); } }
           if (a * vC.a < 0.004) discard; gl_FragColor = vec4(col * uTint * uLit, vC.a * a);
           #include <colorspace_fragment>
         }`

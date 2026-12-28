@@ -43,7 +43,8 @@ export class Surround {
     SHINE.tex.value = BLANK; SHINE.ready.value = 0;      // (a picture cannot be read while it is drawn)
     for (const o of hide) o.visible = false;
     if (plants) for (const k in plants.geo) { const g = plants.geo[k], t = g.userData.thin; if (t) { thin.push(g); g.setDrawRange(t[0], t[1]); } }
-    this.cube.position.set(p[0], p[1] + 0.75, p[2]); this.cube.updateMatrixWorld(true); r.shadowMap.autoUpdate = false;
+    this.cube.position.set(p[0] + 0.0137, p[1] + 0.75, p[2] + 0.0171);      // (never exactly over a line of the ground's grid, as on the arena's start: its corners would lie edge-on to four of the six sides, and come out as garbage)
+    this.cube.updateMatrixWorld(true); r.shadowMap.autoUpdate = false;
     for (let n = this.full ? 1 : 6; n > 0; n--) { r.setRenderTarget(this.rt, this.face); r.clear(); r.render(scene, this.cube.children[this.face]); this.face = (this.face + 1) % 6; }
     this.full = true; r.setRenderTarget(was); r.shadowMap.autoUpdate = auto; hide.forEach((o, i) => { o.visible = shown[i]; });
     for (const g of thin) g.setDrawRange(0, g.userData.thin[0]);
@@ -62,7 +63,7 @@ vec3 rhFlakes(vec3 p) { p = floor(p); return vec3(rhFl(p), rhFl(p + 17.0), rhFl(
 vec3 rhAround(vec3 viewDir, vec3 n, float rough) {
   vec3 d = inverseTransformDirection(normalize(mix(reflect(-viewDir, n), n, rough * rough)), viewMatrix);
   vec3 c = textureLod(uAround, d, ${TOP.toFixed(1)} * rough * (1.7 - 0.7 * rough) * 0.92).rgb;
-  return min(c, vec3(24.0));
+  return clamp(c, vec3(0.0), vec3(24.0));
 }
 `;
 const PAINT = { Paint: 1 };
