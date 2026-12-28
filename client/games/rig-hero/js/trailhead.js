@@ -210,7 +210,7 @@ export class Trailhead {
       rocks.setColorAt(used++,new THREE.Color().setScalar(.44+r()*.68));
     }
     rocks.count=used;
-    lot.finish();
+    lot.finish().name="fence";       // by name, so the camp on the home screen can take it away: its tent stands there
     const lane=[], colors=[], index=[], tracks=[];
     const segments=this.lite ? 28 : 52;
     for(let i=0;i<=segments;i++) {

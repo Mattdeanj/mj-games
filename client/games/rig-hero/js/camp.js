@@ -610,6 +610,8 @@ export class CampView extends TripView {
     this._contacts(G,mat,rig,T,turn,dry);
     this._clearing(line);
     this.oldTrees=[];
+    // The trailhead's fence would run through the tent.
+    for(const o of this.place.land?.children||[])if(o.name==="fence"){this.oldTrees.push([o,o.visible]);o.visible=false;}
     // The trailhead's own lane stops short in the open: a tall or a long rig sets the camera back far enough to see its end. The camp's floor has the road.
     if(this.campFloor)for(const o of this.place.land.children)if(o.isMesh&&!o.isInstancedMesh&&o.material.transparent&&o.geometry.attributes.color?.itemSize===4){this.oldTrees.push([o,o.visible]);o.visible=false;}
     this._vista(G,mat,images,dry);
