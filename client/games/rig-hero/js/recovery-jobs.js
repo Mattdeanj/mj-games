@@ -246,14 +246,14 @@ export class Jobs {
     if (!r || this.c || r.job !== this.job && !r.free) return; if (!this._ready || this.loading !== r.job) return this._load(r.job);
     this.c = new Stranded(this, r.job, this._ready, r); this._ready = null; this.loading = null; this._show(r.job);
   }
-  hooked() { const j = this.job; if (!j || j.state === "done") return; const m = this.mate, two = !!(m && m.c && (m.c.strap || m.c.winched)); if (!two) j.hooks++; else m.g.hud.say(this.pair.name + " is on it too. Pull the same way.", 4); if (j.state === "wait") this._arrive(j); j.state = "pull"; for (const q of this.all) q.who.g.visible = false; }      // (a second line on it is help, not another try)
+  hooked() { const j = this.job; if (!j || j.state === "done") return; const m = this.mate, two = !!(m && m.c && (m.c.strap || m.c.winched)); if (!two) j.hooks++; else m.g.hud.news(this.pair.name + " is on it too. Pull the same way.", 4); if (j.state === "wait") this._arrive(j); j.state = "pull"; for (const q of this.all) q.who.g.visible = false; }      // (a second line on it is help, not another try)
   // Both lines off this driver's own rig: it is about to be set down somewhere else.
   unhook() { const c = this.c; if (c) { c.unstrap(); c.unwinch(); } }
   onReset() { const j = this.job; if (j && (j.state === "there" || j.state === "pull")) j.resets++; }
   _arrive(j) {
-    j.state = "there"; const g = this.g, m = this.mate; if (m) m.g.hud.say(this.pair.name + " is at the " + j.rig.name + ".", 4);
+    j.state = "there"; const g = this.g, m = this.mate; if (m) m.g.hud.news(this.pair.name + " is at the " + j.rig.name + ".", 4);
     g.hud.flash(j.rig.name, j.what);
-    g.hud.say("Stop within " + g._len(STRAP_REACH) + " and hook the Strap" + (g.gear.has("winch") ? (document.body.classList.contains("keys") ? ", or face it and press Winch, then Space" : ", or press Winch and tap the rig") : "") + ". Then pull it clear.", 6);
+    g.hud.tip("Stop within " + g._len(STRAP_REACH) + " and hook the Strap" + (g.gear.has("winch") ? (document.body.classList.contains("keys") ? ", or face it and press Winch, then Space" : ", or press Winch and tap the rig") : "") + ". Then pull it clear.", 6);
   }
   _done(j) {
     // whoever had a line on it pulled it out: two of them share the weight, so a heavy rig pays them less for that
@@ -297,7 +297,7 @@ export class Jobs {
     const g = this.g, j = this.job, me = g.veh;
     if (this.endT > 0 && (this.endT -= dt) <= 0) {
       if (!j) { if (!g.done) g._finish(); return; }
-      else g.hud.say("Next call: " + j.rig.name + ", " + far(Math.abs(j.s - g.s), g.settings.units === "km") + (j.s < g.s ? " back down the trail." : " up the trail."), 5);
+      else g.hud.news("Next call: " + j.rig.name + ", " + far(Math.abs(j.s - g.s), g.settings.units === "km") + (j.s < g.s ? " back down the trail." : " up the trail."), 5);
     }
     if (!j || g.done) { this.mark.visible = false; return; }
     if (this.land && g.world.groundIn(this.land.x, this.land.z, 4)) { const l = this.land; this.land = null; if (l.j === j && Math.abs(g.s - l.at) < 12) g._spawn(l.at); }
@@ -326,7 +326,7 @@ export class Jobs {
         const touch = g.hud.fingers, K = k => touch ? "" : " (" + k + ")";
         const msg = c.winched ? (g.inp && g.inp.brake < 0.3 && me.speed > 0.2 ? "Your rig is being dragged to it. Hold the brake." : !me.winch.double ? "The winch has stalled. Try the 2x line." : "Still stuck. Get your rig onto ground with more grip and winch again.")
           : me.tc !== "4L" && me.kit.ranges.indexOf("4L") >= 0 ? "It isn't coming. Stop and shift to 4L" + K("3") + " for the pulling force." : !me.rearLock && me.canLock(false) ? "Wheels spinning. Lock the rear axle" + K("R") + "." : !me.frontLock && me.canLock(true) ? "Lock the front axle too" + K("F") + "." : me.pressure < 2 ? "Air the tyres down" + K("T") + " for more grip." : "Back up for slack and take a gentle run at the strap.";
-        g.hud.say(msg, 5); g.hintCool = 7; this.hardT = 0;
+        g.hud.tip(msg, 5); g.hintCool = 7; this.hardT = 0;
       }
     }
     // the marker, and the driver waving until a line is on

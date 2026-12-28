@@ -427,7 +427,7 @@ export class Arena {
     pts = Math.round(pts / 10) * 10; if (pts <= 0) return;
     const live = this.state === "run" || this.state === "over", got = live ? Math.round(pts * this.mult) : pts;
     if (live) { this.score += got; this.list.push([name, got]); this.chain = CHAIN; this.mult = Math.min(4, this.mult + 0.25); }
-    if (this.call) { const c = this.call; c.innerHTML = ""; c.append(el("b", null, name), el("span", null, "+" + got.toLocaleString("en-US"))); c.classList.remove("show"); void c.offsetWidth; c.classList.add("show"); c.classList.toggle("big", !!big); }
+    if (this.call && this.g.settings.news !== false) { const c = this.call; c.innerHTML = ""; c.append(el("b", null, name), el("span", null, "+" + got.toLocaleString("en-US"))); c.classList.remove("show"); void c.offsetWidth; c.classList.add("show"); c.classList.toggle("big", !!big); }
     const g = this.g; g.sound.click && g.sound.click(); if (big) this._pyro();
     // the crowd answers every trick, as loudly as it deserves: a car crushed gets a hand, a backflip in a combo brings the house down
     if (this.crowd) this.crowd.cheer(0.14 + got / 3400 + (big ? 0.12 : 0));
@@ -436,7 +436,7 @@ export class Arena {
   }
   // A jump that did not end on the wheels: the multiplier is lost and the crowd lets you know. The bigger the jump, the bigger the groan.
   _crash(a) {
-    this.chain = 0; this.mult = 1; this._keys(); this.g.hud.say("That one did not land on its wheels.", 2.5);
+    this.chain = 0; this.mult = 1; this._keys(); this.g.hud.news("That one did not land on its wheels.", 2.5);
     if (this.crowd) this.crowd.groan(Math.min(1, 0.3 + a.t * 0.22 + (Math.abs(a.pitch) + Math.abs(a.roll)) / TAU * 0.3));
   }
   // Flame pots at the four corners of the floor answer a big trick.
@@ -457,7 +457,7 @@ export class Arena {
     const upright = u[1] > 0.5, floorY = this.w.height(v.p[0], v.p[2]);
 
     // once the driving hint has had its turn, say what the place is for
-    if (this.helloT > 0) { this.helloT -= dt; if (this.helloT <= 0 && this.state === "free") g.hud.say(g.rig.id === "grave-digger" ? "Free driving. Press Start for a " + RUN + " second freestyle run: air, flips, wheelies, donuts and crushed cars all score." : "Free driving. Press Start for a " + RUN + " second freestyle run. Grave Digger (Garage, More) is built for this.", 8); }
+    if (this.helloT > 0) { this.helloT -= dt; if (this.helloT <= 0 && this.state === "free") g.hud.tip(g.rig.id === "grave-digger" ? "Free driving. Press Start for a " + RUN + " second freestyle run: air, flips, wheelies, donuts and crushed cars all score." : "Free driving. Press Start for a " + RUN + " second freestyle run. Grave Digger (Garage, More) is built for this.", 8); }
     // the clock
     if (this.state === "ready" && Math.abs(g.inp ? g.inp.drive : 0) > 0.05) { this.state = "run"; this._keys(); }
     if (this.state === "run") { this.t -= dt; if (this.t <= 0) { this.t = 0; this.state = "over"; this.overT = 0; } }

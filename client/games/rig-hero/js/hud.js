@@ -341,6 +341,12 @@ export class Hud {
     for (const m of this.msg.children) { if (m.hidden || (m === this.hint && !m.classList.contains("show"))) continue; const b = m.getBoundingClientRect(); if (hit(b, l) || hit(b, rt)) return false; }
     return true;
   }
+  // Settings can turn off two kinds of line (the owner, 2026-12-28): Tips (`tip`: how to drive, what to try) and
+  // Announcements (`news` for a line, `flash` for a banner: names of places, what was conquered, what the others are doing).
+  // `say` and `call` always show, for what the driver would be lost without: the answer to a key, why the rig will not go, a start signal, a result asked for.
+  tip(text, secs) { if (this.g.settings.tips !== false) this.say(text, secs); }
+  news(text, secs) { if (this.g.settings.news !== false) this.say(text, secs); }
+  flash(...a) { if (this.g.settings.news !== false) this.call(...a); }
   // whole: for as long as was asked, to go with a banner that stays as long
   say(text, secs = 4, whole = false) {
     if (!text) return;
@@ -349,7 +355,7 @@ export class Hud {
     this.lastHint = text; this.hint.textContent = text; this.hint.classList.add("show"); this.hintT = whole ? secs : Math.min(secs, 3.5, 1.2 + text.length / 28);
   }
   // secs: how long it stays, for a line that takes longer to read than a name; quip: the line is a sentence, so it is set as one
-  flash(title, sub, secs, quip = false) {
+  call(title, sub, secs, quip = false) {
     this.banner.innerHTML = ""; this.banner.append($("b", null, title), $("span", quip ? "quip" : null, sub || ""));
     this.banner.style.animationDuration = secs ? secs + "s" : ""; this.banner.classList.remove("show"); void this.banner.offsetWidth; this.banner.classList.add("show");
   }

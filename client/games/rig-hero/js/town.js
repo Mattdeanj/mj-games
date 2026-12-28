@@ -144,28 +144,28 @@ export class Town extends Playground {
     for (const s of this.spots) { const d = Math.hypot(s.x - x, s.z - z); if (d < nd) { nd = d; near = s; } if (d < 16 && !this.seen.has(s.id)) { this.seen.add(s.id); if (STOPS.every(id => this.seen.has(id))) this._goal("stops"); } }
     if (near && near.id === "limits" && nd < 30) this.run = true;          // the drive to the rim counts from the town limits
     if (this.run && near && near.id === "lodge" && nd < 22) { this.run = false; this._goal("rim"); }
-    P.arches.forEach((a, i) => { if (!this.under.has(i) && Math.hypot(a.x - x, a.z - z) < 7) { this.under.add(i); hud.say(a.name + ".", 3); if (this.under.size === P.arches.length) this._goal("arches"); } });
+    P.arches.forEach((a, i) => { if (!this.under.has(i) && Math.hypot(a.x - x, a.z - z) < 7) { this.under.add(i); hud.news(a.name + ".", 3); if (this.under.size === P.arches.length) this._goal("arches"); } });
     { const L = P.sites.impound.lot, inYard = x > L[0] + 2 && x < L[1] - 2 && z > L[2] + 2 && z < L[3] - 2;
-      if (inYard && v.speed < 0.3) { this.gate += dt; if (this.gate > 1.5 && !this.jailed) { this.jailed = true; hud.say("Impounded. Lucky for you the gate is open.", 5); this._goal("jail"); } } else { this.gate = 0; if (!inYard) this.jailed = false; } }
+      if (inYard && v.speed < 0.3) { this.gate += dt; if (this.gate > 1.5 && !this.jailed) { this.jailed = true; hud.news("Impounded. Lucky for you the gate is open.", 5); this._goal("jail"); } } else { this.gate = 0; if (!inYard) this.jailed = false; } }
     const line = near ? near.name : z < -330 ? "Rimrock Road" : this.title;
     if (line !== this._line) { this._line = line; hud.stage.textContent = line; }
     // laps of the speedway: anticlockwise, timed from the line on the north straight, as long as the rig stays on the dirt
     const O = P.oval, d = Math.hypot(Math.max(Math.abs(x - O.x) - O.a, 0), z - O.z) - O.r, on = Math.abs(d) < O.hw + 3 || !!O.bank && x < O.bank.x + 15 && d > 0 && d < O.hw + O.bank.w + 1.5, lineX      /* the west turn is ridden high on the rock */ = O.x + 20;
-    if (this.lapOn) { this.lapT += dt; if (!on) { this.lapOn = false; hud.say("Off the track: that lap is not timed.", 3); } }
+    if (this.lapOn) { this.lapT += dt; if (!on) { this.lapOn = false; hud.news("Off the track: that lap is not timed.", 3); } }
     if (on && z > O.z && Math.abs(x - O.x) < O.a * 0.6) this.half = true;
     if (on && z < O.z && this.ovx != null && this.ovx > lineX && x <= lineX && v.fwdSpeed > 1) {
       if (this.lapOn && this.half) {
         const t = this.lapT, was = this.best;
         if (!was || t < was) { this.best = t; const sv = g.app.save; if (sv) { (sv.townLap = sv.townLap || {})[g.rig.id] = +t.toFixed(2); if (g.app.persist) g.app.persist(); } }
         if (t < 45) this._goal("lap");
-        hud.flash("Lap " + lapTime(t), was && t >= was ? "Best " + lapTime(was) : was ? "New best, by " + (was - t).toFixed(2) + " s" : "First timed lap in this rig");
-      } else hud.say("Lap started. Stay on the dirt and it is timed.", 3);
+        hud.call("Lap " + lapTime(t), was && t >= was ? "Best " + lapTime(was) : was ? "New best, by " + (was - t).toFixed(2) + " s" : "First timed lap in this rig");
+      } else hud.news("Lap started. Stay on the dirt and it is timed.", 3);
       this.lapOn = true; this.lapT = 0; this.half = false;
     }
     this.ovx = on ? x : null;
     const dl = this.lapOn ? "Lap " + lapTime(this.lapT).slice(0, -1) : this.best && Math.abs(d) < 120 ? "Best lap " + lapTime(this.best) : "";
     if (hud.dist.textContent !== dl) hud.dist.textContent = dl;
-    if (this.tip > 0 && (this.tip -= dt) <= 0) hud.say("Radiator Springs. Follow the orange line through town and up to the rim, or drive anywhere. Go to, top left, and the Map key set you down at any stop.", 9);
+    if (this.tip > 0 && (this.tip -= dt) <= 0) hud.tip("Radiator Springs. Follow the orange line through town and up to the rim, or drive anywhere. Go to, top left, and the Map key set you down at any stop.", 9);
     // the crossroads light blinks, the Vacancy sign stutters, the flags fly
     if (!still) {
       const b = Math.floor(this.t * 1.1) % 2 === 0; for (const m of this.blink) m.visible = m.userData.steady ? true : m.userData.stutter ? Math.sin(this.t * 31) + Math.sin(this.t * 7.3) > -1.3 : b;
