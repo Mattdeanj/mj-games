@@ -85,7 +85,16 @@ class Seat {
     s.settings = Object.assign({}, s.settings, this.split.shared(), { kid: !!this.split.cfg.kid[this.n - 1] }); return s;
   }
   // Kid controls belong to one player: set on the join screen, or in that half's own Settings, which is remembered here.
-  keep(settings) { const k = this.split.cfg.kid, on = !!settings.kid; if (k[this.n - 1] !== on) { k[this.n - 1] = on; this.split.app.persist(); } }
+  // Units and sound are the screen's: changed in one half's pause menu, they change in the main Settings and in the other half.
+  keep(settings) {
+    const sp = this.split, own = sp.app, k = sp.cfg.kid, on = !!settings.kid; let save = false; if (k[this.n - 1] !== on) { k[this.n - 1] = on; save = true; }
+    for (const key of ["units", "sound"]) {
+      if (settings[key] === undefined || settings[key] === own.settings[key]) continue; own.settings[key] = settings[key]; save = true;
+      const m = this.mate && this.mate.app; if (!m || m._shut) continue; m.settings[key] = settings[key];
+      if (key === "sound") m.sound.setOn(settings.sound); else if (m.game && m.game.hud && m.game.hud.unit) m.game.hud.unit.textContent = settings.units === "km" ? "km/h" : "mph";
+    }
+    if (save) own.persist();
+  }
   // Rig picked. When both are, both halves go.
   setReady(on) { this.ready = on; if (on && this.mate.ready) { this.split.launch(); } }
   // The trail is in: wait for the other half, so neither gets a head start. Not when the other is already driving (a restart).
@@ -109,7 +118,13 @@ export class Split {
     P.source = () => [1, 2].map(n => this.pads.pad(n)).filter(Boolean); P.edges = [];
     const loop = () => { if (!this.on) return; requestAnimationFrame(loop); this.tick(); }; loop();
   }
-  tick() { if (this.pads.poll()) this._changed(); }
+  tick() { if (this.pads.poll()) this._changed(); this._hear(); }
+  // A browser lets a page make sound only once it has had a click or a key, and a click in one half does not reach the other:
+  // its sound would stay off for the whole drive. Once any part of the page has had one, both halves are let go.
+  _hear() {
+    if (!this.root || (this._ear = (this._ear || 0) + 1) % 30) return; const ua = navigator.userActivation; if (ua && !ua.hasBeenActive) return;
+    for (const s of this.seats) { const snd = s.app && !s.app._shut && s.app.sound; if (snd && snd.ctx && snd.ctx.state === "suspended") snd.unlock(); }
+  }
   stop() { if (!this.on) return; this.on = false; this.pads.clear(); this.app.padUI.pads.source = null; }
   _changed() { if (this.draw) this.draw(); for (const s of this.seats) if (s.lostBox) s.lostBox.hidden = !this.pads.lost(s.n); }
 

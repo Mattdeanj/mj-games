@@ -107,6 +107,12 @@ try {
   // ---- one half pauses, a controller drops out
   await press(0, 9); A = await see(1); B = await see(2); check(A.paused && !B.paused, "player 1's pause stops only player 1's half");
   check(!/Graphics|Weather/i.test(A.sheet) && /Kid controls/i.test(A.sheet) && /End split screen/i.test(A.sheet), "its menu has that player's own settings, and the way to end");
+  // units and sound are the screen's: set in one half's menu they reach the main Settings and the other half
+  const setRow = (n, key, label) => half(n, ([key, label]) => [...document.querySelector('#sheet [data-set="' + key + '"]').querySelectorAll("button")].find(b => b.textContent === label).click(), [key, label]);
+  await setRow(1, "units", "km/h"); await setRow(1, "sound", "On"); await beat();
+  check(await page.evaluate(() => window.__rh.settings.units === "km" && window.__rh.settings.sound === true && JSON.parse(localStorage.getItem("rig-hero-v1")).settings.units === "km") && await half(2, () => window.__rh.game.hud.unit.textContent === "km/h" && window.__rh.sound.on === true), "units and sound changed in player 1's menu are the screen's: the main Settings and player 2's half have them");
+  await setRow(1, "units", "mph"); await setRow(1, "sound", "Off"); await beat();
+  check(await page.evaluate(() => window.__rh.settings.units === "mi" && window.__rh.settings.sound === false) && await half(2, () => window.__rh.game.hud.unit.textContent === "mph" && window.__rh.sound.on === false), "and back");
   await shot("5-paused"); await press(0, 1); check(!(await see(1)).paused, "and the controller resumes it");
   await page.evaluate(() => __fake.pull(1)); await beat(6);
   check((await see(2)).paused && await page.evaluate(() => { const l = document.querySelectorAll(".split-lost"); return l[0].hidden && !l[1].hidden; }), "a controller drops out: its half pauses and says so, the other drives on"); await shot("6-dropped");

@@ -265,7 +265,11 @@ connected" when it sees two. The browser only shows a page a controller once a b
 - **Saves.** `rig-hero-split-1` and `-2` in `localStorage` keep each half's rig, gear and controller settings. The owner's
   own save is untouched: split drives add no times, logbook entries or conquered obstacles to it.
 - **Screen**: side by side, or one above the other. **Graphics** is set apart (Medium to begin with), since the trail is
-  drawn twice. Time of day, weather, units and sound follow the main Settings. Each half uses the tablet layout.
+  drawn twice. Time of day, weather, units and sound follow the main Settings; units or sound changed in one half's pause
+  menu change in the main Settings and in the other half too (`Seat.keep`). Each half uses the tablet layout.
+- **Sound** needs one click or key on the page, as in the one-driver game (a browser's rule; a controller's button is not
+  known to count). A click lands in one half only, so the page lets both halves' sound go once any part of it has had one
+  (`Split._hear`). Played with controllers alone on a page never clicked, there is no sound until someone clicks.
 - **Cost** (`split-perf.mjs t34 1440x760`, Medium): the pixels are the same as one driver's, draw calls 658 against 261
   with both rigs in both views (498 with the other rig out of sight), triangles 2.5 million against 1.1, script 0.7 ms
   against 0.4, memory 187 MB against 88. The two halves share one
