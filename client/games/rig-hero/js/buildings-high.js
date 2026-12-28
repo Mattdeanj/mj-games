@@ -3,22 +3,60 @@
 import * as T from "../vendor/three.module.min.js";
 import { SHINE } from "./shine.js";
 
-const widths = [1.7,3.2,2.9,8,3.6,4.4,11], floors = [3.9,3.7,3.8,3.1,2.9,5.6,6.5];
-const names = ["Finch & Vale","NORTH QUAY","Elm & Ink","COPPER KETTLE","Two Sparrows","PINE & LOOM","Lowell Lane","SALT & SEED","Morrow & Co.","JUNIPER PRESS","Cedar House","HAZEL ROW"];
-const trades = ["BOOKSELLERS","OUTFITTERS","PRINT SHOP","BAKERY","COFFEE","TEXTILES","FLORIST","PROVISIONS","TAILOR","STATIONERY","TEA ROOM","LEATHER GOODS"];
+const widths = [1.7, 3.2, 2.9, 8, 3.6, 4.4, 11],
+  floors = [3.9, 3.7, 3.8, 3.1, 2.9, 5.6, 6.5];
+const names = [
+  "Finch & Vale",
+  "NORTH QUAY",
+  "Elm & Ink",
+  "COPPER KETTLE",
+  "Two Sparrows",
+  "PINE & LOOM",
+  "Lowell Lane",
+  "SALT & SEED",
+  "Morrow & Co.",
+  "JUNIPER PRESS",
+  "Cedar House",
+  "HAZEL ROW"
+];
+const trades = [
+  "BOOKSELLERS",
+  "OUTFITTERS",
+  "PRINT SHOP",
+  "BAKERY",
+  "COFFEE",
+  "TEXTILES",
+  "FLORIST",
+  "PROVISIONS",
+  "TAILOR",
+  "STATIONERY",
+  "TEA ROOM",
+  "LEATHER GOODS"
+];
 function lettering() {
-  const c = document.createElement("canvas"), ctx = c.getContext("2d");
-  c.width = 1024; c.height = 256*names.length;
+  const c = document.createElement("canvas"),
+    ctx = c.getContext("2d");
+  c.width = 1024;
+  c.height = 256 * names.length;
   ctx.textAlign = "center";
-  names.forEach((name,i)=>{
-    const y=i*256;
-    ctx.fillStyle=["#122f2b","#182839","#532328","#322920"][i%4]; ctx.fillRect(0,y,1024,256);
-    ctx.strokeStyle="#b49862"; ctx.lineWidth=5; ctx.strokeRect(24,y+18,976,220);
-    ctx.fillStyle="#fff2cc"; ctx.font=i%2?"bold 93px sans-serif":"bold 116px serif";
-    ctx.fillText(name,512,y+140,902);
-    ctx.font="bold 41px sans-serif"; ctx.fillStyle="#dfb574"; ctx.fillText(trades[i].split("").join(" "),512,y+206);
+  names.forEach((name, i) => {
+    const y = i * 256;
+    ctx.fillStyle = ["#122f2b", "#182839", "#532328", "#322920"][i % 4];
+    ctx.fillRect(0, y, 1024, 256);
+    ctx.strokeStyle = "#b49862";
+    ctx.lineWidth = 5;
+    ctx.strokeRect(24, y + 18, 976, 220);
+    ctx.fillStyle = "#fff2cc";
+    ctx.font = i % 2 ? "bold 93px sans-serif" : "bold 116px serif";
+    ctx.fillText(name, 512, y + 140, 902);
+    ctx.font = "bold 41px sans-serif";
+    ctx.fillStyle = "#dfb574";
+    ctx.fillText(trades[i].split("").join(" "), 512, y + 206);
   });
-  const t=new T.CanvasTexture(c); t.colorSpace=T.SRGBColorSpace; t.anisotropy=8; return t;
+  const t = new T.CanvasTexture(c);
+  t.colorSpace = T.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
 }
 
 const face = `
@@ -140,205 +178,314 @@ vec3 front(vec3 tint){
 // Bucket street segments once. Even at junctions every projecting part
 // must clear every carriageway, including streets crossing the same block.
 function roadIndex(data) {
-  const grid=new Map(), key=(x,z)=>x*65536+z;
-  for(const {p,w} of data.streets)for(let i=2;i<p.length;i+=2){
-    const x=p[i-2]/10,z=p[i-1]/10,u=p[i]/10,v=p[i+1]/10,r=w/2+4;
-    const line=[x,z,u-x,v-z,w/2];
-    for(let a=Math.floor((Math.min(x,u)-r)/24);a<=(Math.max(x,u)+r)/24;a++)
-      for(let b=Math.floor((Math.min(z,v)-r)/24);b<=(Math.max(z,v)+r)/24;b++){
-        const k=key(a,b); if(!grid.has(k))grid.set(k,[]); grid.get(k).push(line);
-      }
-  }
-  return (x,z,pad)=>{
-    for(const [a,b,u,v,w] of grid.get(key(Math.floor(x/24),Math.floor(z/24)))||[]){
-      const t=Math.max(0,Math.min(1,((x-a)*u+(z-b)*v)/(u*u+v*v||1)));
-      if((x-a-u*t)**2+(z-b-v*t)**2<(w+pad)**2)return false;
+  const grid = new Map(),
+    key = (x, z) => x * 65536 + z;
+  for (const { p, w } of data.streets)
+    for (let i = 2; i < p.length; i += 2) {
+      const x = p[i - 2] / 10,
+        z = p[i - 1] / 10,
+        u = p[i] / 10,
+        v = p[i + 1] / 10,
+        r = w / 2 + 4;
+      const line = [x, z, u - x, v - z, w / 2];
+      for (let a = Math.floor((Math.min(x, u) - r) / 24); a <= (Math.max(x, u) + r) / 24; a++)
+        for (let b = Math.floor((Math.min(z, v) - r) / 24); b <= (Math.max(z, v) + r) / 24; b++) {
+          const k = key(a, b);
+          if (!grid.has(k)) grid.set(k, []);
+          grid.get(k).push(line);
+        }
+    }
+  return (x, z, pad) => {
+    for (const [a, b, u, v, w] of grid.get(key(Math.floor(x / 24), Math.floor(z / 24))) || []) {
+      const t = Math.max(0, Math.min(1, ((x - a) * u + (z - b) * v) / (u * u + v * v || 1)));
+      if ((x - a - u * t) ** 2 + (z - b - v * t) ** 2 < (w + pad) ** 2) return false;
     }
     return true;
   };
 }
 
 export class Streets {
-  constructor(city,sky){
-    this.city=city; this.free=roadIndex(city.data); this.cells=new Map(); this.spots=[];
-    const load=name=>{
-      const t=new T.TextureLoader().load(new URL("../textures/high/"+name+".webp",import.meta.url).href);
-      t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;t.colorSpace=T.SRGBColorSpace;
-      city.texs.push(t);return t;
+  constructor(city, sky) {
+    this.city = city;
+    this.free = roadIndex(city.data);
+    this.cells = new Map();
+    this.spots = [];
+    const load = (name) => {
+      const t = new T.TextureLoader().load(new URL("../textures/high/" + name + ".webp", import.meta.url).href);
+      t.wrapS = t.wrapT = T.RepeatWrapping;
+      t.anisotropy = 4;
+      t.colorSpace = T.SRGBColorSpace;
+      city.texs.push(t);
+      return t;
     };
-    const signs=lettering();city.texs.push(signs);
-    const U={street:SHINE.tex,mirrorOn:SHINE.ready,dark:{value:city.night},signMap:{value:signs},
-      brickMap:{value:load("red_brick")},stoneMap:{value:load("medieval_blocks_05")},
-      graniteMap:{value:load("granite_tile")},cementMap:{value:load("concrete_wall_004")}};
-    this.paving=load("concrete_pavement");
-    const m=this.wall=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide});
-    const sun=sky.sun.intensity;
-    m.onBeforeRender=()=>{U.dark.value=sky.sun.intensity<sun*.3?1:city.night;};
-    m.onBeforeCompile=sh=>{
-      Object.assign(sh.uniforms,U);
-      sh.vertexShader="attribute vec2 aUv;attribute vec4 aSt;varying vec2 bay;varying vec4 kind;varying vec3 wp,wn;\n"+sh.vertexShader
-        .replace("#include <begin_vertex>","#include <begin_vertex>\nbay=aUv;kind=aSt;wp=position;wn=normal;");
-      sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\n"+face)
-        .replace("#include <color_fragment>","#include <color_fragment>\ndiffuseColor.rgb=front(diffuseColor.rgb);")
-        .replace("#include <roughnessmap_fragment>","float roughnessFactor=mix(.87,.14,glazed);")
-        .replace("#include <normal_fragment_maps>",`
+    const signs = lettering();
+    city.texs.push(signs);
+    const U = {
+      street: SHINE.tex,
+      mirrorOn: SHINE.ready,
+      dark: { value: city.night },
+      signMap: { value: signs },
+      brickMap: { value: load("red_brick") },
+      stoneMap: { value: load("medieval_blocks_05") },
+      graniteMap: { value: load("granite_tile") },
+      cementMap: { value: load("concrete_wall_004") }
+    };
+    this.paving = load("concrete_pavement");
+    const m = (this.wall = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide }));
+    const sun = sky.sun.intensity;
+    m.onBeforeRender = () => {
+      U.dark.value = sky.sun.intensity < sun * 0.3 ? 1 : city.night;
+    };
+    m.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, U);
+      sh.vertexShader =
+        "attribute vec2 aUv;attribute vec4 aSt;varying vec2 bay;varying vec4 kind;varying vec3 wp,wn;\n" +
+        sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nbay=aUv;kind=aSt;wp=position;wn=normal;");
+      sh.fragmentShader = sh.fragmentShader
+        .replace("#include <common>", "#include <common>\n" + face)
+        .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb=front(diffuseColor.rgb);")
+        .replace("#include <roughnessmap_fragment>", "float roughnessFactor=mix(.87,.14,glazed);")
+        .replace(
+          "#include <normal_fragment_maps>",
+          `
           vec3 a=dFdx(-vViewPosition), b=dFdy(-vViewPosition);
           vec3 u=cross(b,normal),v=cross(normal,a);
           float det=dot(a,u);
-          normal=normalize(normal-sign(det)*(dFdx(relief)*u+dFdy(relief)*v)/max(abs(det),1.e-8));`)
-        .replace("#include <emissivemap_fragment>","totalEmissiveRadiance+=glow;");
+          normal=normalize(normal-sign(det)*(dFdx(relief)*u+dFdy(relief)*v)/max(abs(det),1.e-8));`
+        )
+        .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance+=glow;");
     };
-    this.mat=new T.MeshStandardMaterial({roughness:.69});
+    this.mat = new T.MeshStandardMaterial({ roughness: 0.69 });
     city.mats.push(this.mat);
   }
-  pave(mat){
+  pave(mat) {
     // Preserve the mapped Boston herringbone, with grit and raised joints.
-    const t=this.paving;
-    t.repeat.setScalar(this.city.data.narrow?.38:1);
-    if(!this.city.data.narrow)mat.map=t;
-    mat.bumpMap=t;mat.bumpScale=.027;
-    mat.onBeforeCompile=sh=>{
-
-      sh.fragmentShader=sh.fragmentShader.replace("#include <bumpmap_pars_fragment>",T.ShaderChunk.bumpmap_pars_fragment.replace(/\)\.x/g,").a"))
-        .replace("#include <map_fragment>","#include <map_fragment>\ndiffuseColor.a=1.;diffuseColor.rgb*=.72+texture2D(bumpMap,vBumpMapUv).r*1.55;");
+    const t = this.paving;
+    t.repeat.setScalar(this.city.data.narrow ? 0.38 : 1);
+    if (!this.city.data.narrow) mat.map = t;
+    mat.bumpMap = t;
+    mat.bumpScale = 0.027;
+    mat.onBeforeCompile = (sh) => {
+      sh.fragmentShader = sh.fragmentShader
+        .replace("#include <bumpmap_pars_fragment>", T.ShaderChunk.bumpmap_pars_fragment.replace(/\)\.x/g, ").a"))
+        .replace(
+          "#include <map_fragment>",
+          "#include <map_fragment>\ndiffuseColor.a=1.;diffuseColor.rgb*=.72+texture2D(bumpMap,vBumpMapUv).r*1.55;"
+        );
     };
   }
   // Reuse a unit cube. A cell retains compact transforms only until first visited.
-  builder(x,y,z,nx,nz){
-    const key=Math.floor(x/64)*65536+Math.floor(z/64);
-    let c=this.cells.get(key);
-    if(!c)this.cells.set(key,c={x:Math.floor(x/64)*64+32,z:Math.floor(z/64)*64+32,boxes:[]});
-    return (a,b,d,w,h,l,col,tilt=0)=>c.boxes.push(x+nz*a+nx*d,y+b,z-nx*a+nz*d,Math.atan2(nx,nz),w,h,l,col,tilt);
+  builder(x, y, z, nx, nz) {
+    const key = Math.floor(x / 64) * 65536 + Math.floor(z / 64);
+    let c = this.cells.get(key);
+    if (!c) this.cells.set(key, (c = { x: Math.floor(x / 64) * 64 + 32, z: Math.floor(z / 64) * 64 + 32, boxes: [] }));
+    return (a, b, d, w, h, l, col, tilt = 0) =>
+      c.boxes.push(x + nz * a + nx * d, y + b, z - nx * a + nz * d, Math.atan2(nx, nz), w, h, l, col, tilt);
   }
-  update(x,z){
-    if(Math.hypot(x-this.x,z-this.z)<7)return;
-    this.x=x;this.z=z;
-    for(const c of this.cells.values()){
-      const show=Math.hypot(x-c.x,z-c.z)<175;
-      if(show&&!c.mesh){
-        const B=c.boxes, mesh=c.mesh=new T.InstancedMesh(new T.BoxGeometry(),this.mat,B.length/9);
-        const obj=new T.Object3D(),color=new T.Color();
-        for(let i=0;i<B.length;i+=9){
-          obj.position.set(B[i],B[i+1],B[i+2]);obj.rotation.set(B[i+8],B[i+3],0,"YXZ");
-          obj.scale.set(B[i+4],B[i+5],B[i+6]);obj.updateMatrix();
-          mesh.setMatrixAt(i/9,obj.matrix);mesh.setColorAt(i/9,color.set(B[i+7]));
+  update(x, z) {
+    if (Math.hypot(x - this.x, z - this.z) < 7) return;
+    this.x = x;
+    this.z = z;
+    for (const c of this.cells.values()) {
+      const show = Math.hypot(x - c.x, z - c.z) < 175;
+      if (show && !c.mesh) {
+        const B = c.boxes,
+          mesh = (c.mesh = new T.InstancedMesh(new T.BoxGeometry(), this.mat, B.length / 9));
+        const obj = new T.Object3D(),
+          color = new T.Color();
+        for (let i = 0; i < B.length; i += 9) {
+          obj.position.set(B[i], B[i + 1], B[i + 2]);
+          obj.rotation.set(B[i + 8], B[i + 3], 0, "YXZ");
+          obj.scale.set(B[i + 4], B[i + 5], B[i + 6]);
+          obj.updateMatrix();
+          mesh.setMatrixAt(i / 9, obj.matrix);
+          mesh.setColorAt(i / 9, color.set(B[i + 7]));
         }
-        mesh.castShadow=mesh.receiveShadow=true;this.city.group.add(mesh);
+        mesh.castShadow = mesh.receiveShadow = true;
+        this.city.group.add(mesh);
       }
-      if(c.mesh&&!show){c.mesh.removeFromParent();c.mesh.geometry.dispose();c.mesh.dispose();c.mesh=null;}
+      if (c.mesh && !show) {
+        c.mesh.removeFromParent();
+        c.mesh.geometry.dispose();
+        c.mesh.dispose();
+        c.mesh = null;
+      }
     }
   }
-  dispose(){for(const c of this.cells.values())c.mesh?.dispose();}
-  side(b,x,z,nx,nz,len,y,H){
-    const s=b.s,w=widths[s],dy=floors[s],n=Math.max(1,Math.floor(len/w)),pad=(len-n*w)/2;
-    const metal=0x303738,stone=s===2?0xbda990:0x878580;
-    const shop=(s===1||s===2)&&b.c%5&&!b.o&&!b.m;
-    if(len>4&&H>4&&b.r!=="obelisk"){
-      const bx=x+nz*len/2,bz=z-nx*len/2, B=this.builder(bx,y,bz,nx,nz);
-      let clear=true;
-      for(let a=0;a<=Math.ceil(len*2);a++)if(!this.free(x+nz*a/2,z-nx*a/2,.57)){clear=false;break;}
-      if(clear){
-        B(0,H-.15,.055,len,.2,.26,stone);
-        B(0,H-.4,.028,len,.09,.15,metal);
-        if(H>dy+1&&s!==0)B(0,dy,.04,len,.13,.16,stone);
-      }
-      for(let i=0;i<n;i++){
-        const a=pad+(i+.5)*w, X=x+nz*a,Z=z-nx*a;
-        // Sample across the whole projection, with a half-step margin.
-        let safe=true;
-        for(let j=-w/2;j<w/2+.19;j+=.2)if(!this.free(X+j*nz,Z-j*nx,1.22)){safe=false;break;}
-        if(!safe)continue;
-        if(shop&&H>dy&&b.c%3!==1){
-          const cloth=[0x275449,0x812f28,0x293752,0x805334][b.c%4];
-          B(a-len/2,2.70,.48,w*.9,.065,1.07,cloth,.33);
-          B(a-len/2,2.45,.97,w*.9,.18,.055,cloth);
-          B(a-len/2,2.37,.98,w*.9,.025,.06,0xe5c999);
+  dispose() {
+    for (const c of this.cells.values()) c.mesh?.dispose();
+  }
+  side(b, x, z, nx, nz, len, y, H) {
+    const s = b.s,
+      w = widths[s],
+      dy = floors[s],
+      n = Math.max(1, Math.floor(len / w)),
+      pad = (len - n * w) / 2;
+    const metal = 0x303738,
+      stone = s === 2 ? 0xbda990 : 0x878580;
+    const shop = (s === 1 || s === 2) && b.c % 5 && !b.o && !b.m;
+    if (len > 4 && H > 4 && b.r !== "obelisk") {
+      const bx = x + (nz * len) / 2,
+        bz = z - (nx * len) / 2,
+        B = this.builder(bx, y, bz, nx, nz);
+      let clear = true;
+      for (let a = 0; a <= Math.ceil(len * 2); a++)
+        if (!this.free(x + (nz * a) / 2, z - (nx * a) / 2, 0.57)) {
+          clear = false;
+          break;
         }
-        if(b.o||b.m||i!==Math.floor(n/2)||!(s===2&&b.c%4===0||s===4&&b.c%2))continue;
-        for(let k=1;k<=5&&k*dy+2.7<H;k++){
-          const u=a-len/2,v=k*dy+.62;
-          B(u,v,.5,2.13,.1,1,metal);
-          B(u,v+.94,1,2.13,.06,.055,metal);
-          for(let j=-5;j<=5;j++)B(u+j*.2,v+.47,1,.031,.94,.031,metal);
-          for(const side of [-1,1])B(u+side,v+.94,.5,.055,.06,1,metal);
-          if(s===2&&k>1){
-            for(const j of [-.26,.26])B(u+.65+j,v-dy/2,.6,.05,dy,.05,metal);
-            for(let j=1;j<=11;j++)B(u+.65,v-j*dy/12,.6,.53,.04,.04,metal);
+      if (clear) {
+        B(0, H - 0.15, 0.055, len, 0.2, 0.26, stone);
+        B(0, H - 0.4, 0.028, len, 0.09, 0.15, metal);
+        if (H > dy + 1 && s !== 0) B(0, dy, 0.04, len, 0.13, 0.16, stone);
+      }
+      for (let i = 0; i < n; i++) {
+        const a = pad + (i + 0.5) * w,
+          X = x + nz * a,
+          Z = z - nx * a;
+        // Sample across the whole projection, with a half-step margin.
+        let safe = true;
+        for (let j = -w / 2; j < w / 2 + 0.19; j += 0.2)
+          if (!this.free(X + j * nz, Z - j * nx, 1.22)) {
+            safe = false;
+            break;
+          }
+        if (!safe) continue;
+        if (shop && H > dy && b.c % 3 !== 1) {
+          const cloth = [0x275449, 0x812f28, 0x293752, 0x805334][b.c % 4];
+          B(a - len / 2, 2.7, 0.48, w * 0.9, 0.065, 1.07, cloth, 0.33);
+          B(a - len / 2, 2.45, 0.97, w * 0.9, 0.18, 0.055, cloth);
+          B(a - len / 2, 2.37, 0.98, w * 0.9, 0.025, 0.06, 0xe5c999);
+        }
+        if (b.o || b.m || i !== Math.floor(n / 2) || !((s === 2 && b.c % 4 === 0) || (s === 4 && b.c % 2))) continue;
+        for (let k = 1; k <= 5 && k * dy + 2.7 < H; k++) {
+          const u = a - len / 2,
+            v = k * dy + 0.62;
+          B(u, v, 0.5, 2.13, 0.1, 1, metal);
+          B(u, v + 0.94, 1, 2.13, 0.06, 0.055, metal);
+          for (let j = -5; j <= 5; j++) B(u + j * 0.2, v + 0.47, 1, 0.031, 0.94, 0.031, metal);
+          for (const side of [-1, 1]) B(u + side, v + 0.94, 0.5, 0.055, 0.06, 1, metal);
+          if (s === 2 && k > 1) {
+            for (const j of [-0.26, 0.26]) B(u + 0.65 + j, v - dy / 2, 0.6, 0.05, dy, 0.05, metal);
+            for (let j = 1; j <= 11; j++) B(u + 0.65, v - (j * dy) / 12, 0.6, 0.53, 0.04, 0.04, metal);
           }
         }
       }
     }
     return -pad;
   }
-  roof(x,y,z){
-    const B=this.builder(x,y,z,0,1);
-    B(0,.38,0,1.9,.76,1.28,0x83898a);
-    B(0,.79,0,2,.08,1.38,0xb0b3af);
-    for(let i=-4;i<=4;i++)B(i*.18,.84,0,.125,.03,1,0x343a39);
+  roof(x, y, z) {
+    const B = this.builder(x, y, z, 0, 1);
+    B(0, 0.38, 0, 1.9, 0.76, 1.28, 0x83898a);
+    B(0, 0.79, 0, 2, 0.08, 1.38, 0xb0b3af);
+    for (let i = -4; i <= 4; i++) B(i * 0.18, 0.84, 0, 0.125, 0.03, 1, 0x343a39);
   }
-  furnish(Line){
-    const C=this.city;
-    const kerbClear=roadIndex({streets:C.data.walks.map(({o})=>({p:o.concat(o[0],o[1]),w:0}))});
-    const blocks=new Map();
-    for(const {p,m} of C.data.buildings){
-      if(m>2.5)continue;
-      let x0=Infinity,x1=-Infinity,z0=Infinity,z1=-Infinity;
-      for(let i=0;i<p.length;i+=2){
-        x0=Math.min(x0,p[i]);x1=Math.max(x1,p[i]);z0=Math.min(z0,p[i+1]);z1=Math.max(z1,p[i+1]);
+  furnish(Line) {
+    const C = this.city;
+    const kerbClear = roadIndex({ streets: C.data.walks.map(({ o }) => ({ p: o.concat(o[0], o[1]), w: 0 })) });
+    const blocks = new Map();
+    for (const { p, m } of C.data.buildings) {
+      if (m > 2.5) continue;
+      let x0 = Infinity,
+        x1 = -Infinity,
+        z0 = Infinity,
+        z1 = -Infinity;
+      for (let i = 0; i < p.length; i += 2) {
+        x0 = Math.min(x0, p[i]);
+        x1 = Math.max(x1, p[i]);
+        z0 = Math.min(z0, p[i + 1]);
+        z1 = Math.max(z1, p[i + 1]);
       }
-      for(let x=Math.floor(x0/320);x<=x1/320;x++)for(let z=Math.floor(z0/320);z<=z1/320;z++){
-        const key=x*65536+z;if(!blocks.has(key))blocks.set(key,[]);blocks.get(key).push(p);
-      }
+      for (let x = Math.floor(x0 / 320); x <= x1 / 320; x++)
+        for (let z = Math.floor(z0 / 320); z <= z1 / 320; z++) {
+          const key = x * 65536 + z;
+          if (!blocks.has(key)) blocks.set(key, []);
+          blocks.get(key).push(p);
+        }
     }
-    const inside=(x,z)=>(blocks.get(Math.floor(x/32)*65536+Math.floor(z/32))||[]).some(p=>{
-      let hit=false;
-      for(let i=0,j=p.length-2;i<p.length;j=i,i+=2)
-        if((p[i+1]>10*z)!==(p[j+1]>10*z)&&10*x<p[i]+(10*z-p[i+1])*(p[j]-p[i])/(p[j+1]-p[i+1]))hit=!hit;
-      return hit;
-    });
-    let k=0;
-    for(const st of C.data.streets){
-      const L=new Line(st.p);
-      for(const side of [-1,1])for(let a=st.a+7+(side+1)*3;a<L.len-st.b-5;a+=10){
-        const type=++k%9, walk=type>=7, bench=type===0;
-        const offset=st.w/2+(C.data.narrow?2.47:2.28);
-        const {x,z,tx,tz}=L.at(a,side*offset,{}),nx=side*tz,nz=-side*tx;
-        const y=C.walkY(x,z);
-        if(!Number.isFinite(y)||Math.hypot(tx,tz)<.99)continue;
-        let good=true;
-        const span=walk?3.5:bench?1:.4;
-        for(let j=-span;j<=span+.01;j+=.4){
-          const X=x+nz*j,Z=z-nx*j;
-          if(!this.free(X,Z,2.05)||!kerbClear(X,Z,2.04)||inside(X,Z)||C._onRoute(X,Z)||![0,.36,-.36].every(d=>Number.isFinite(C.walkY(X+d*nx,Z+d*nz)))){good=false;break;}
-          const q=C.clear(X,Z,y,.52);if(q[0]!==X||q[1]!==Z){good=false;break;}
-        }
-        if(!good)continue;
-        const B=this.builder(x,y,z,nx,nz),iron=0x283332,wood=0x925936;
-        if(bench||type>=6)this.spots.push({x,y,z,nx,nz,bench,walk,k});
-        if(bench){
-          for(let i=-2;i<=2;i++)B(0,.45,i*.105,1.84,.055,.095,wood);
-          for(let i=0;i<3;i++)B(0,.64+i*.13,-.25,1.84,.105,.045,wood);
-          for(const d of [-.7,.7]){
-            B(d,.47,-.22,.06,.94,.06,iron);B(d,.22,.2,.06,.44,.06,iron);B(d,.65,0,.055,.055,.52,iron);
+    const inside = (x, z) =>
+      (blocks.get(Math.floor(x / 32) * 65536 + Math.floor(z / 32)) || []).some((p) => {
+        let hit = false;
+        for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2)
+          if (p[i + 1] > 10 * z !== p[j + 1] > 10 * z && 10 * x < p[i] + ((10 * z - p[i + 1]) * (p[j] - p[i])) / (p[j + 1] - p[i + 1]))
+            hit = !hit;
+        return hit;
+      });
+    let k = 0;
+    for (const st of C.data.streets) {
+      const L = new Line(st.p);
+      for (const side of [-1, 1])
+        for (let a = st.a + 7 + (side + 1) * 3; a < L.len - st.b - 5; a += 10) {
+          const type = ++k % 9,
+            walk = type >= 7,
+            bench = type === 0;
+          const offset = st.w / 2 + (C.data.narrow ? 2.47 : 2.28);
+          const { x, z, tx, tz } = L.at(a, side * offset, {}),
+            nx = side * tz,
+            nz = -side * tx;
+          const y = C.walkY(x, z);
+          if (!Number.isFinite(y) || Math.hypot(tx, tz) < 0.99) continue;
+          let good = true;
+          const span = walk ? 3.5 : bench ? 1 : 0.4;
+          for (let j = -span; j <= span + 0.01; j += 0.4) {
+            const X = x + nz * j,
+              Z = z - nx * j;
+            if (
+              !this.free(X, Z, 2.05) ||
+              !kerbClear(X, Z, 2.04) ||
+              inside(X, Z) ||
+              C._onRoute(X, Z) ||
+              ![0, 0.36, -0.36].every((d) => Number.isFinite(C.walkY(X + d * nx, Z + d * nz)))
+            ) {
+              good = false;
+              break;
+            }
+            const q = C.clear(X, Z, y, 0.52);
+            if (q[0] !== X || q[1] !== Z) {
+              good = false;
+              break;
+            }
           }
-        }else if(type===1){
-          B(0,.48,0,.48,.96,.48,iron);B(0,1,0,.54,.08,.54,0x111a17);
-          for(let i=-2;i<=2;i++)B(i*.09,.45,.245,.055,.82,.023,0x58635b);
-        }else if(type===2){
-          B(0,.26,0,.62,.52,.62,0x867a67);B(0,.51,0,.69,.08,.69,0xa59985);
-          for(let i=0;i<9;i++)B(Math.sin(i)*.19,.6,Math.cos(i)*.19,.14,.31+.21*Math.cos(7*i),.17,i%2?0x445f2b:0x78864a,i*.08);
-        }else if(type===3){
-          B(0,.39,0,.21,.78,.21,0x982c19);B(0,.53,0,.42,.14,.14,0xb84923);
-          B(0,.73,0,.265,.06,.265,0xddae58);B(0,.82,0,.09,.1,.09,iron);
-        }else if(type===4){
-          for(const j of [-1,1])B(.32*j,.4,0,.055,.8,.055,iron);
-          B(0,.8,0,.7,.055,.055,iron);
-        }else if(type===5&&k%2){
-          B(0,.39,0,.14,.78,.14,iron);B(0,.75,0,.15,.07,.15,0xd8b96a);B(0,.84,0,.16,.1,.16,iron);
-        }else if(type===5){
-          B(0,.55,0,.075,1.1,.075,iron);B(0,1.17,0,.25,.32,.16,0x566369);B(0,1.2,.083,.18,.13,.02,0x162625);
+          if (!good) continue;
+          const B = this.builder(x, y, z, nx, nz),
+            iron = 0x283332,
+            wood = 0x925936;
+          if (bench || type >= 6) this.spots.push({ x, y, z, nx, nz, bench, walk, k });
+          if (bench) {
+            for (let i = -2; i <= 2; i++) B(0, 0.45, i * 0.105, 1.84, 0.055, 0.095, wood);
+            for (let i = 0; i < 3; i++) B(0, 0.64 + i * 0.13, -0.25, 1.84, 0.105, 0.045, wood);
+            for (const d of [-0.7, 0.7]) {
+              B(d, 0.47, -0.22, 0.06, 0.94, 0.06, iron);
+              B(d, 0.22, 0.2, 0.06, 0.44, 0.06, iron);
+              B(d, 0.65, 0, 0.055, 0.055, 0.52, iron);
+            }
+          } else if (type === 1) {
+            B(0, 0.48, 0, 0.48, 0.96, 0.48, iron);
+            B(0, 1, 0, 0.54, 0.08, 0.54, 0x111a17);
+            for (let i = -2; i <= 2; i++) B(i * 0.09, 0.45, 0.245, 0.055, 0.82, 0.023, 0x58635b);
+          } else if (type === 2) {
+            B(0, 0.26, 0, 0.62, 0.52, 0.62, 0x867a67);
+            B(0, 0.51, 0, 0.69, 0.08, 0.69, 0xa59985);
+            for (let i = 0; i < 9; i++)
+              B(Math.sin(i) * 0.19, 0.6, Math.cos(i) * 0.19, 0.14, 0.31 + 0.21 * Math.cos(7 * i), 0.17, i % 2 ? 0x445f2b : 0x78864a, i * 0.08);
+          } else if (type === 3) {
+            B(0, 0.39, 0, 0.21, 0.78, 0.21, 0x982c19);
+            B(0, 0.53, 0, 0.42, 0.14, 0.14, 0xb84923);
+            B(0, 0.73, 0, 0.265, 0.06, 0.265, 0xddae58);
+            B(0, 0.82, 0, 0.09, 0.1, 0.09, iron);
+          } else if (type === 4) {
+            for (const j of [-1, 1]) B(0.32 * j, 0.4, 0, 0.055, 0.8, 0.055, iron);
+            B(0, 0.8, 0, 0.7, 0.055, 0.055, iron);
+          } else if (type === 5 && k % 2) {
+            B(0, 0.39, 0, 0.14, 0.78, 0.14, iron);
+            B(0, 0.75, 0, 0.15, 0.07, 0.15, 0xd8b96a);
+            B(0, 0.84, 0, 0.16, 0.1, 0.16, iron);
+          } else if (type === 5) {
+            B(0, 0.55, 0, 0.075, 1.1, 0.075, iron);
+            B(0, 1.17, 0, 0.25, 0.32, 0.16, 0x566369);
+            B(0, 1.2, 0.083, 0.18, 0.13, 0.02, 0x162625);
+          }
         }
-      }
     }
   }
 }
