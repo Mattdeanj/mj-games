@@ -116,8 +116,8 @@ try {
   // ---- kid controls for one player
   await half(2, () => { const a = window.__rh; a.settings.kid = true; a.persist(); a.game.setKid(true); }); await page.waitForTimeout(400);
   check(await half(2, () => !!window.__rh.game.kid) && !(await half(1, () => !!window.__rh.game.kid)), "kid controls on for player 2 alone");
-  await hold(2, 0, 1); const k0 = await see(2); await page.waitForTimeout(5000); const k1 = await see(2); await hold(2, 0, 0);
-  check(dist(k0.p, k1.p) > 3, "the child's half drives from the controller", dist(k0.p, k1.p).toFixed(1) + " m"); await shot("7-kid");
+  await hold(2, 0, 1); const k0 = await see(2), g0 = await half(2, () => window.__rh.game.clock); let k1; for (let i = 0; i < 25; i++) { await page.waitForTimeout(1000); k1 = await see(2); if (dist(k0.p, k1.p) > 3) break; } const kt = await half(2, () => window.__rh.game.clock) - g0; await hold(2, 0, 0);      // (a loaded test machine runs the game slowly)
+  check(dist(k0.p, k1.p) > 3, "the child's half drives from the controller", dist(k0.p, k1.p).toFixed(1) + " m in " + kt.toFixed(1) + " s of play, player 1 " + (await see(1).then(a => dist(a.p, k0.p))).toFixed(1) + " m off"); await shot("7-kid");
   check(await page.evaluate(() => window.__rh.save.split.kid.join()) === "false,true", "remembered for player 2 on the join screen");
   await half(2, () => { const a = window.__rh; a.settings.kid = false; a.persist(); a.game.setKid(false); });
   // ---- far apart

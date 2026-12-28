@@ -252,6 +252,8 @@ connected" when it sees two. The browser only shows a page a controller once a b
 - **Joining.** The first button pressed takes player 1, the next controller player 2 (`SeatPads`). Swap sides trades them.
   Either controller works the shared menus; each works its own half's Garage. A half that is ready waits for the other.
 - **Kid controls for one player.** A key on each player's card. The setting is that half's alone.
+  A child held up behind the other player's parked rig waits, then is past it by itself in 6 to 15 s (measured on t17,
+  t34 and k6): Kid controls' own rule for being stuck.
 - **The link** (`LocalNet`) has the same face as the online room's `Net`, so what friends can do online works here:
   strap, Jump to, a race between the two. It hands over in memory every frame, with none of the online delay.
 - **Two rigs that touch** are worked out once, by the first half, on both real rigs (`peerVeh`), so the push is shared by
@@ -264,8 +266,9 @@ connected" when it sees two. The browser only shows a page a controller once a b
   own save is untouched: split drives add no times, logbook entries or conquered obstacles to it.
 - **Screen**: side by side, or one above the other. **Graphics** is set apart (Medium to begin with), since the trail is
   drawn twice. Time of day, weather, units and sound follow the main Settings. Each half uses the tablet layout.
-- **Cost** (`split-perf.mjs t34 1440x760`, Medium): the pixels are the same as one driver's, draw calls 498 against 261,
-  triangles 2.1 million against 1.1, script 0.7 ms against 0.4, memory 179 MB against 90. The two halves share one
+- **Cost** (`split-perf.mjs t34 1440x760`, Medium): the pixels are the same as one driver's, draw calls 658 against 261
+  with both rigs in both views (498 with the other rig out of sight), triangles 2.5 million against 1.1, script 0.7 ms
+  against 0.4, memory 187 MB against 88. The two halves share one
   download of each trail file. Measured in a headless browser: **not tried on a real graphics chip, or with real
   controllers**.
 - **Not covered**: phones (under 600 px), and the claude.ai phone copy, which hide it; recovery jobs; computer rivals and
