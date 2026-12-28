@@ -54,12 +54,16 @@ export class CampView extends TripView {
   setting(o) { if (boot) { o = boot; boot = null; } else if (this.camp && o.biome && this.at !== "camp") this._strike(); const was = this.sky; super.setting(o); if (this.camp && this.sky !== was) this._moon(); }
   // The camp's own light on a sky just built: at the start, and again when the browser has taken the picture away and given it back.
   _moon() {
+    const skyRGB=(uniform,...rgb)=>{
+      const v=uniform.value;
+      if(v.isColor)v.setRGB(...rgb);else v.set(...rgb);
+    };
     if (this.dark) {
-      this.sunDir.set(-0.67, 0.21, 0.71).normalize();
+      this.sunDir.set(-0.63, 0.17, 0.71).normalize();
       this.sky.sun.color.set("#a5caff"); this.sky.sun.intensity = 1.35;
       this.hemi.color.set("#adcaff"); this.hemi.groundColor.set("#746888"); this.hemi.intensity = 0.62;
       const U = this.sky.dome.material.uniforms;
-      U.uZ.value.setRGB(0.005, 0.012, 0.036); U.uH.value.setRGB(0.045, 0.075, 0.13);
+      skyRGB(U.uZ,0.005, 0.012, 0.036); skyRGB(U.uH,0.045, 0.075, 0.13);
     }
     else {
       const noon=this.light==="trail", gold=this.light==="golden";
@@ -71,8 +75,8 @@ export class CampView extends TripView {
       this.hemi.color.set(noon?"#dceeff":gold?"#ffead5":"#ffdee4");
       this.hemi.groundColor.set(noon?"#b6a99a":"#a58179");
       this.hemi.intensity=noon?1.17:gold?.98:.88;
-      U.uZ.value.setRGB(...(noon?[.085,.34,.76]:gold?[.115,.245,.43]:[.19,.21,.38]));
-      U.uH.value.setRGB(...(noon?[.7,.85,.98]:gold?[1,.615,.29]:[.94,.54,.55]));
+      skyRGB(U.uZ,...(noon?[.085,.34,.76]:gold?[.115,.245,.43]:[.19,.21,.38]));
+      skyRGB(U.uH,...(noon?[.7,.85,.98]:gold?[1,.615,.29]:[.94,.54,.55]));
       sun.shadow.radius=noon?1:gold?1.65:2.4;
     }
     const sh = this.sky.sun.shadow.camera; Object.assign(sh, { left: -7.5, right: 7.5, top: 7.5, bottom: -7.5 }); sh.updateProjectionMatrix();
@@ -586,7 +590,75 @@ export class CampView extends TripView {
     if (!this.lite) { const k = new THREE.PointLight("#ffd08a", this.dark ? 5 : 1.5, 6, 1.6); k.position.copy(lampAt).add(V(0, 0.18, -0.1)); G.add(k); }
     if (this.dark) { const g = new THREE.PointLight("#ffbf6e", 60, 16, 1.6); g.position.copy(this.door).addScaledVector(this.shopOut, 2.2); g.position.y += 1; G.add(g); }
   }
-  _stars(G, mat) { const r = seeded(31), p = [], c = [], n = this.lite ? 260 : 700; for (let i = 0; i < n; i++) { const a = r() * PI * 2, y = 0.06 + r() * 0.94, q = Math.sqrt(1 - y * y), k = 0.25 + Math.pow(r(), 3) * 0.75; p.push(Math.cos(a) * q * 900, y * 900, Math.sin(a) * q * 900); c.push(k, k, k * 1.08); } const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(c, 3)); const s = new THREE.Points(g, mat(new THREE.PointsMaterial({ size: 1.7, sizeAttenuation: false, vertexColors: true, fog: false, transparent: true, depthWrite: false }))); s.frustumCulled = false; s.renderOrder = -9; G.add(s); }
+  _stars(G,mat){
+    const r=seeded(31), positions=[], colors=[], sizes=[];
+    const point=(d,c,size)=>{
+      positions.push(d.x,d.y,d.z);colors.push(c.r,c.g,c.b);sizes.push(size);
+    };
+    // The galaxy follows a great circle, with a broken dust lane between its two banks.
+    const axis=V(-.55,.135,.82).normalize(), across=V(-.82,.42,-.62);
+    across.addScaledVector(axis,-axis.dot(across)).normalize();
+    const normal=V().crossVectors(axis,across);
+    const band=(a,b)=>axis.clone().multiplyScalar(Math.cos(a)).addScaledVector(across,Math.sin(a)).addScaledVector(normal,b).normalize();
+    const count=this.lite?1050:3600;
+    for(let i=0;i<count;i++){
+      const a=r()*PI*2,y=.022+r()*.978,h=Math.sqrt(1-y*y);
+      const d=i%3?V(Math.sin(a)*h,y,Math.cos(a)*h):band(a,(r()+r()+r()-1.5)*.16);
+      if(d.y<.025)continue;
+      const k=Math.pow(r(),6),tint=["#ffdfb5","#adcfff","#eef5ff","#fffaf1"][i%4];
+      point(d,new THREE.Color(tint).multiplyScalar((.09+.91*k)*clamp(d.y*12,0,1)),1.05+2.65*k);
+    }
+    for(let i=0;i<(this.lite?250:980);i++){
+      const a=(r()-.5)*3.4,b=(r()+r()-1)*.095+.012*Math.sin(a*21);
+      const d=band(a,b);
+      if(d.y<.03||Math.abs(b-.012*Math.cos(15*a))<.009)continue;
+      point(d,new THREE.Color(i%4?"#859ad4":"#dcaf9e").multiplyScalar(.022+.024*r()),-18-r()*50);
+    }
+    const g=new THREE.BufferGeometry();
+    g.setAttribute("position",new THREE.Float32BufferAttribute(positions,3));
+    g.setAttribute("tint",new THREE.Float32BufferAttribute(colors,3));
+    g.setAttribute("diameter",new THREE.Float32BufferAttribute(sizes,1));
+    const stars=new THREE.Points(g,mat(new THREE.ShaderMaterial({
+      transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+      vertexShader:`attribute float diameter; attribute vec3 tint; varying vec3 c; varying float cloud;
+        void main(){
+          c=tint;cloud=step(diameter,0.);
+          gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);
+          gl_Position.z=gl_Position.w;
+          gl_PointSize=abs(diameter);
+        }`,
+      fragmentShader:`varying vec3 c;varying float cloud;
+        void main(){
+          float r=length(gl_PointCoord-.5)*2.;
+          float a=1.-smoothstep(.12,1.,r);
+          gl_FragColor=vec4(c,mix(a,.33*a*a,cloud));
+        }`
+    })));
+    stars.frustumCulled=false;stars.renderOrder=-10;G.add(stars);
+    const moon=new THREE.Mesh(new THREE.PlaneGeometry(1,1),mat(new THREE.ShaderMaterial({
+      transparent:true,depthWrite:false,uniforms:{dir:{value:this.sunDir.clone()}},
+      vertexShader:`uniform vec3 dir; varying vec2 v;
+        void main(){
+          v=position.xy*2.;
+          vec3 p=mat3(viewMatrix)*dir;
+          p.xy+=v*.091;
+          gl_Position=projectionMatrix*vec4(p,1.);
+          gl_Position.z=gl_Position.w;
+        }`,
+      fragmentShader:`varying vec2 v;
+        float sea(vec2 p,float r){return 1.-smoothstep(.45*r,r,length(p));}
+        void main(){
+          float d=length(v),disc=1.-smoothstep(.174,.187,d);
+          vec2 p=v/.18;
+          float maria=sea(p+vec2(.34,-.32),.46)+sea(p-vec2(.35,.19),.35)+sea(p+vec2(.14,.24),.28);
+          float limb=sqrt(max(0.,1.-dot(p,p)));
+          vec3 rock=vec3(.94,.96,1.)*(.79+.2*limb-.17*maria+.09*p.x);
+          float halo=.37*exp(-4.9*d)*(1.-smoothstep(.65,1.,d));
+          gl_FragColor=vec4(mix(vec3(.55,.72,1.),rock,disc),max(disc,halo));
+        }`
+    })));
+    moon.frustumCulled=false;moon.renderOrder=-9;G.add(moon);
+  }
   // ---- a friend pulls in: a rig other than yours, in the light model made for a distance
   async friend(want, mine) {
     const id = PALS.includes(want) && want !== mine ? want : PALS.find(p => p !== mine), rig = RIG[id]; if (!rig) return;
