@@ -18,7 +18,8 @@ const TC = ["2H", "4H", "4L"];
 // 20 flags, 21 distance along the trail, 22 wheel slip (four digits), 23 which trail (the letter's code and the number), so
 // that a driver still on the last trail, or already on the next, is not drawn on this one; 24 the sender's round trip to the server (ms).
 // Once this rig has hit another: 31 which driver's, 32-34 all it has pushed that one so far (kN s along x and z, and turn, rad/s), 35 a number for that count (a new one starts from nothing). See RemoteRig.step.
-// A rig with a gun (js/cannon.js) adds 25 where its turret points, 26 how high the gun is, 27 how many rounds it has fired, 28-30 where the last one went
+// A rig with a gun (js/cannon.js) adds 25 where its turret points, 26 how high the gun is, 27 how many rounds it has fired, 28-30 where the last one went.
+// The Tumbler, the Batpod and the DB5 (js/gadgets.js) use the same six for their blasts: 25 how big the last was, 26 nothing, 27 how many, 28-30 where
 const num = id => +String(id).replace(/\D/g, "") || 0;      // a driver's id as a number
 const YIELD = 0.3, BACK = 0.5, GIVE = 3, MOST = 20;      // s a push of ours lasts on a friend's rig before their own reports show it, s it takes to ease back onto them, m it may be moved; m/s the most one report may push us
 export const trailNo = id => id ? id.charCodeAt(0) * 1000 + (+id.slice(1) || 0) : 0;
@@ -27,9 +28,9 @@ export function pack(veh, s, inp, t, ms = 0) {
   const W = veh.wheels, p = veh.p, q = veh.q, v = veh.v;
   const flags = Math.max(0, TC.indexOf(veh.tc)) | (veh.rearLock ? 4 : 0) | (veh.frontLock ? 8 : 0) | (veh.sway ? 16 : 0) | (inp && (inp.brake > 0.05 || inp.handbrake) ? 32 : 0) | (inp && inp.reverse ? 64 : 0);
   let slip = 0; for (let i = 0; i < 4; i++) slip = slip * 10 + Math.min(9, Math.round((W[i].slip || 0) * 9));
-  const G = veh.gun, h = G && G.hit, R = veh.rammed, gun = G ? [r3(G.yaw), r3(G.el), G.n, ...(h ? h.map(r3) : [0, 0, 0])] : R ? [0, 0, 0, 0, 0, 0] : []; if (R) gun.push(R.id, r3(R.x), r3(R.z), r3(R.turn), R.key);
+  const G = veh.gun, h = G && G.hit, R = veh.rammed, gun = G ? [r3(G.yaw), r3(G.el), G.n, ...(h ? h.map(r3) : [0, 0, 0])] : veh.blasts ? [veh.blasts.size, 0, veh.blasts.n, ...veh.blasts.p.map(r3)] : R ? [0, 0, 0, 0, 0, 0] : []; if (R) gun.push(R.id, r3(R.x), r3(R.z), r3(R.turn), R.key);
   return [r3(t), r3(p[0]), r3(p[1]), r3(p[2]), r4(q[0]), r4(q[1]), r4(q[2]), r4(q[3]), r3(v[0]), r3(v[1]), r3(v[2]), r3(veh.steer),
-    r3(W[0].c), r3(W[1].c), r3(W[2].c), r3(W[3].c), r3(W[0].roll % 6283.185), r3(W[1].roll % 6283.185), r3(W[2].roll % 6283.185), r3(W[3].roll % 6283.185), flags, Math.round(s * 10) / 10, slip, trailNo(veh.world.meta.id), ms || 0, ...gun];
+    r3(W[0].c), r3(W[1].c), r3(W[2].c), r3(W[3].c), r3(W[0].roll % 6283.185), r3(W[1].roll % 6283.185), r3(W[2].roll % 6283.185), r3(W[3].roll % 6283.185), flags, Math.round(s * 10) / 10, slip, trailNo(veh.world.meta.place || veh.world.meta.id), ms || 0, ...gun];
 }
 
 // The driver's name on a small plate that floats over their rig. The plate is as wide as the name needs.
@@ -55,19 +56,20 @@ export class RemoteRig {
     this.tag = nameTag(this.name); this.tag.visible = false; game.scene.add(this.tag);
     this.mode = "player"; this.i = 0; this.s = 0; this.strap = false; this.pulling = false; this.seen = false; this.quiet = 0;
     this.inp = { drive: 0, brake: 0, steer: 0, reverse: false, handbrake: false };
-    this.link = new LinkMeter(); this.bars = null; this.buf = []; this.lead = null;     // lead: how far this driver's clock runs ahead of ours
+    this.link = new LinkMeter(); this.bars = null; this.buf = []; this.lead = null; this.delay = DELAY;     // lead: how far this driver's clock runs ahead of ours
     this._a = [0, 0, 0]; this._b = [0, 0, 0];
     this.kick = [0, 0, 0]; this.off = [0, 0, 0]; this.gave = null; this.got = [0, 0, 0]; this.due = []; this.own = 0;      // a hit between us and them: see step
   }
   // A report came in.
   take(a, now) {
     if (a.length < 22) return; this.link.heard(now, a[24]);
-    if (a[23] && a[23] !== trailNo(this.w.meta.id)) return this.lose();
+    if (a[23] && a[23] !== trailNo(this.w.meta.place || this.w.meta.id)) return this.lose();
     const b = this.buf, last = b[b.length - 1];
     if (last && a[0] <= last[0]) { if (last[0] - a[0] < 30) return; b.length = 0; this.lead = null; }   // out of order: drop. Far back: their clock restarted
     // wheel turn is sent wrapped: unwrap it against the last report so the wheels never spin backwards between two
     if (last) for (let k = 16; k < 20; k++) { let d = a[k] - (last[k] % 6283.185); if (d > 3141.59) d -= 6283.185; else if (d < -3141.59) d += 6283.185; a[k] = last[k] + d; }
     if (a.length > 30 && this.veh.gun) { if (last && last.length > 30 && a[27] !== last[27]) this.shot = [a[28], a[29], a[30]]; }      // a round has been fired: the cannon shows it
+    else if (a.length > 30 && last && last.length > 30 && a[27] !== last[27]) { const p = [a[28], a[29], a[30]], d = p.map((q, i) => q - a[1 + i]), L = Math.hypot(...d) || 1; this.blast = { p, dir: d.map(q => q / L), size: Math.max(0.1, Math.min(1, a[25])) }; }
     if (a.length > 35 && a[31] === num(this.g.net.you)) { const G = this.got; if (G[3] !== a[35]) { G[0] = G[1] = G[2] = 0; G[3] = a[35]; } const d = [a[0], a[32] - G[0], a[33] - G[1], a[34] - G[2]]; if (d[1] || d[2]) { this.due.push(d); G[0] = a[32]; G[1] = a[33]; G[2] = a[34]; } }      // they have hit us
     b.push(a); if (b.length > 24) b.shift();
     const lead = a[0] - now; this.lead = this.lead == null ? lead : Math.max(lead, this.lead - 0.0005);  // the freshest report sets the clock; drift is eased out
@@ -88,7 +90,7 @@ export class RemoteRig {
   advance(dt, now) {
     this.quiet += dt; const b = this.buf; if (!this.seen || !b.length) return;
     this.veh.time += dt;
-    const t = now + this.lead - (this.near ? 0 : DELAY);      // (the other half of a split screen reports every frame: nothing to wait for)
+    const t = now + this.lead - (this.near ? 0 : this.delay);      // (the other half of a split screen reports every frame: nothing to wait for)
     { const K = this.kick, O = this.off, e = Math.exp(-dt / YIELD), f = Math.exp(-dt / BACK); for (let i = 0; i < 3; i++) { O[i] = (O[i] + K[i] * dt) * f; K[i] *= e; } const l = Math.hypot(O[0], O[1]); if (l > GIVE) { O[0] *= GIVE / l; O[1] *= GIVE / l; } }
     while (this.due.length && this.due[0][0] <= t) this._struck(this.due.shift());
     let k = b.length - 1;
@@ -170,6 +172,7 @@ export class RemoteRig {
       me.strap.ax = b[0]; me.strap.ay = b[1]; me.strap.az = b[2];
       if (Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) > me.strap.len + 5 || this.quiet > LOST) { this.unstrap(true); note = "The strap came off."; }
     }
+    if (this.g.derby) return note;      // the derby has its own way with rigs that meet (js/derby-link.js)
     // Split screen: the other rig is in this same browser, so a touch is worked out once, by the first half, on both rigs.
     // (Each doing its own half of it, one after the other, the second would find the hit already taken out of the first.)
     const n = this.g.net, real = n && this.near ? n.peerVeh() : null; if (real && !n.first) return note;

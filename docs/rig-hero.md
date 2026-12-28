@@ -1324,10 +1324,20 @@ Its own mode on the home screen: 1 to 5 computer rigs in a pit 76 by 50 m, last 
   meet, and its big faces divided so they can fold. After that a hit moves points near it. Loose panels hang, then come off as `Scrap`. Nothing was
   remodelled for this: the cuts are boxes worked out from the rig's own measures. The damage log (`Damage.log`) is all `Wreck.play` reads.
 - **The tank** (`Hull`) keeps its own model: it does not dent, it sparks, and a thrown track is gone. Nine seconds between rounds here, not 4.5.
+- **Two on one screen, and friends in a room** (`js/derby-link.js`; owner, 2026-12-28: "split screen and online Derby play"). Up to six rigs, people first and the computer's
+  in what is left (0 to 4, picked by the host). Each game drives and damages only its own rig; the lead (the host's game, or the left half) also has the computer's.
+  A hit is worked out by the game that owns the rig that is hurt, and its damage log goes to the others, who replay it on their own `Wreck`. So everybody sees the same
+  damage, and nobody can be hurt twice for one crash. Your own rig is thrown by what you see; a crash the other one saw first arrives as `RAM`, and for `ECHO` (0.35 s)
+  after a crash the late picture of the other rig does not throw yours again. Records and their numbers are listed at the top of the file.
+  - The pit is a place of its own in a room, `PIT` = `k99` in `js/net.js`, standing on the stadium's ground (`groundOf`). Friends join with the ordinary code. The host's
+    sheet shows who is here and starts it; who comes later watches and is in the next one. If the host leaves, the next one takes the computer's rigs over where they are.
+  - **The room server** passes it on with one new message, `rig:pit` (`server/rigRooms.ts`), so it has to be redeployed with the site. A server without it is noticed
+    (`net.canPit()`) and the sheet says so; split screen does not need it.
 - **Checks.** `tests/derby.mjs` (rules, no browser), `tests/derby-sim.mjs [heats] [level] [rig,rig,...]` (whole heats, who wins, how long; run it after changing any
-  number above), `tests/derby-ui.mjs` (the screens, a hit, the weapons, the tank, the camera; `ONLY=` runs one part), the `derby` scene of `tests/hud-overlap.mjs`.
-- **Not done.** Against the computer only: no split screen, no friends online. Heats last 2 to 5 minutes. The balance was set by computer drivers against each other,
-  not by a person. The cuts leave a faint seam on flat dark bodies (Tumbler, Cybertruck). Nothing was timed on a real phone or iPad.
+  number above), `tests/derby-ui.mjs` (the screens, a hit, the weapons, the tank, the camera; `ONLY=` runs one part), `tests/derby-split.mjs` (two halves), `tests/derby-online.mjs`
+  (three browsers, the real room code, 0.1 s of delay), the `derby` scene of `tests/hud-overlap.mjs`. After a change to `js/contact.js` run all of them: the derby uses `touch` and `HIT`.
+- **Not done.** Heats last 2 to 5 minutes. The balance was set by computer drivers against each other,
+  not by a person. The cuts leave a faint seam on flat dark bodies (Tumbler, Cybertruck). Nothing was timed on a real phone, iPad or laptop, or played over a real network.
 
 ## The Playground (`js/playground.js`, trail `p1`; owner's ask, 2026-12-24)
 
@@ -4916,6 +4926,10 @@ The M1A2 Abrams, `m1-abrams`, under More. A rig with a `tracks` row in `js/rigs.
 - **For a game mode.** `game.guns().fire(veh, model, point)` fires any rig's gun, each with its own time to load; set `veh.gun.aim` and call
   `train(veh, dt)` each step to turn it. Every rig thrown is reported to `game.strike({ kind: "shell", by, veh, direct, power, p, at, dir, speed })` if there is one.
   `veh.tracks.thrown[0 or 1] = true` takes a track off: it then only turns.
+- **Other weapons** (owner, 2026-12-28: "The Batmobile with its rocket or whatever it has should have that same effect"). `Cannon.burst(p, { by, veh, at, dir, size })` is
+  the same blast for anything else. `Gadgets.blast` calls it: the Tumbler's rockets and mines and the DB5's mines at size 1, cannon rounds of the Tumbler and the Batpod at
+  `ROUND` (0.35), every other pair of them. It throws rigs but reports nothing to `game.strike`. Each one goes to friends online through `veh.blasts`; the rocket's flight does not, only where it goes off.
+  Check: `tests/blasts.mjs`.
 - **Online.** `js/remote.js` sends the turret, the count of rounds and where the last one goes. Each game flies the shell itself and throws only its own rig. Someone
   on an older version sees no shots.
 - **Checks.** `tests/tank.mjs` (driving and the gun, no browser), `tests/tank-online.mjs` (two browsers), the `tank` scene of `tests/hud-overlap.mjs`, `tests/models.mjs`.

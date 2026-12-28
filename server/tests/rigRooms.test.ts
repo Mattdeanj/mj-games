@@ -273,3 +273,22 @@ test('a driver can time their connection, in a room or not', () => {
   let n = 0; a.fire('rig:ping', () => { n++; }); assert.equal(n, 1);
   a.fire('rig:ping', 'not a function'); a.fire('rig:ping'); assert.equal(n, 1);
 });
+
+test('the derby: what happens in the pit reaches the others in the room only, and bad or rushed messages are refused', () => {
+  const join = setup();
+  const a = fakeSocket('a'), b = fakeSocket('b'), c = fakeSocket('c');
+  join(a); join(b); join(c);
+  const { code, you } = a.call('create', { trail: 'k99', rig: 'tumbler' });
+  b.call('join', { code, rig: 'ford-bronco' });
+  c.call('create', { trail: 'k99', rig: 'ford-bronco' });
+  assert.ok(a.call('pit', { a: [] }).ok, 'an empty one only asks whether this server knows the derby');
+  assert.equal(b.got('rig:pit').length, 0);
+  a.call('pit', { a: [1, 2, 3.5] });
+  assert.deepEqual(b.got('rig:pit'), [[you, [1, 2, 3.5]]]);
+  assert.equal(a.got('rig:pit').length, 0); assert.equal(c.got('rig:pit').length, 0);
+  for (const bad of [[1, 'x'], [1, Infinity], new Array(401).fill(1), { length: 3 }, null]) a.call('pit', { a: bad });
+  assert.equal(b.got('rig:pit').length, 1);
+  for (let i = 0; i < 500; i++) a.call('pit', { a: [1] });      // all in the same instant
+  const flood = b.got('rig:pit').length; assert.ok(flood > 10 && flood < 100, 'a flood is cut: ' + flood);
+  clock += 2000; a.call('pit', { a: [2] }); assert.equal(b.got('rig:pit').length, flood + 1);
+});

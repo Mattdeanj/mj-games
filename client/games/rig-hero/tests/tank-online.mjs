@@ -43,6 +43,10 @@ try {
   check(hit && far[1] === 1, "the shell lands on the friend's screen, once, and throws their Jeep", far[0].toFixed(1) + " m, " + far[1] + " blast, " + JSON.stringify(await B.evaluate(() => window.__at)));
   check(await A.evaluate(() => Math.abs(window.__rh.game.veh.gun.n) === 1), "one round fired");
   if (shot) { await B.waitForTimeout(500); await B.screenshot({ path: shot }); }
+  // the Tumbler's rockets and mines travel the same way, as blasts (js/remote.js): the friend's own turn to fire, at the tank and then at bare ground
+  const gone = await A.evaluate(() => { const g = window.__rh.game; window.__n = 0; const b = g.cannon.burst.bind(g.cannon); g.cannon.burst = (...a) => { window.__n++; window.__size = a[1].size; b(...a); }; return [...g.veh.p]; });
+  await B.evaluate(p => { const v = window.__rh.game.veh; v.blasts = { n: 0, p: [0, 0, 0], size: 1 }; setTimeout(() => { v.blasts.n = 1; v.blasts.p = [p[0] + 3, p[1] - 1, p[2]]; v.blasts.size = 0.35; }, 700); }, gone);
+  check(await wait(A, () => window.__n === 1 && Math.abs(window.__size - 0.35) < 0.01, null, 10000), "a Tumbler's blast is seen by its friends, once, at its own size");
   // and backwards: the friend changes nothing for the tank, whose tracks run on the friend's screen as it drives
   const r0 = await B.evaluate(() => [...window.__rh.game.remotes.values()].filter(Boolean)[0].veh.tracks.run[0]); await A.evaluate(() => { window.__rh.hooks = { input: () => ({ drive: 0.4, brake: 0, steer: 0, reverse: false, handbrake: false }) }; });
   check(await wait(B, r => Math.abs([...window.__rh.game.remotes.values()].filter(Boolean)[0].veh.tracks.run[0] - r) > 1, r0, 20000), "the tracks run on the friend's screen");

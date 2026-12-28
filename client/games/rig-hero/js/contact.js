@@ -47,8 +47,9 @@ function rock(v, x, z) {
 
 // Where the last touch was and which way it pushed `a` (js/derby-core.js reads it, straight after).
 export const HIT = { px: 0, pz: 0, nx: 0, nz: 0 };
-// Moves both. Returns how hard they met, m/s, 0 when they do not touch.
-export function touch(a, b) {
+// Moves both; `mine`: b is driven by another game, which works out what the hit does to it (the derby online), so only a is moved.
+// Returns how hard they met, m/s, 0 when they do not touch.
+export function touch(a, b, mine = false) {
   const cx = a.p[0] - b.p[0], cz = a.p[2] - b.p[2], far = (a.L + b.L) / 2 + 2; if (Math.abs(cx) > far || Math.abs(cz) > far || Math.abs(a.p[1] - b.p[1]) > 7) return 0;
   box(a, A); box(b, B); const dx = A.x - B.x, dz = A.z - B.z, vx = a.v[0] - b.v[0], vz = a.v[2] - b.v[2];
   // The four ways out, along either box or across it. The one they came in by: least overlap, not counting what they closed in this step.
@@ -61,7 +62,7 @@ export function touch(a, b) {
   const P = common(); if (P.length < 4) return 0;
   let px = 0, pz = 0, lo = Infinity, hi = -Infinity; const tx = -nz, tz = nx, n = P.length / 2; for (let i = 0; i < P.length; i += 2) { px += P[i]; pz += P[i + 1]; const t = P[i] * tx + P[i + 1] * tz; lo = Math.min(lo, t); hi = Math.max(hi, t); } px /= n; pz /= n;
   const ia = a.inv, ib = b.inv, da = over(b, px, pz) - under(a, px, pz), db = over(a, px, pz) - under(b, px, pz); if (da <= 0 || db <= 0) return 0;      // one is clear over the other
-  if (Math.min(da, db) < ON && pen > Math.min(da, db) * 0.7) return land(a, b, da < db ? 1 : -1, Math.min(da, db), px, pz, dx, dz);
+  if (Math.min(da, db) < ON && pen > Math.min(da, db) * 0.7) return land(a, b, da < db ? 1 : -1, Math.min(da, db), px, pz, dx, dz, mine);
   // Corner on corner: it glances, the more the less of them meets.
   const wide = hi - lo, sa = (A.x - px) * tx + (A.z - pz) * tz, sb = (B.x - px) * tx + (B.z - pz) * tz;
   if (wide < CORNER && sa * sb < 0 && Math.abs(sa) > reach(A, tx, tz) - CORNER && Math.abs(sb) > reach(B, tx, tz) - CORNER) {
@@ -70,22 +71,23 @@ export function touch(a, b) {
   const rax = (px - a.p[0]) * LEVER, raz = (pz - a.p[2]) * LEVER, rbx = (px - b.p[0]) * LEVER, rbz = (pz - b.p[2]) * LEVER, ka = raz * nx - rax * nz, kb = rbz * nx - rbx * nz;
   const rvx = vx + a.w[1] * raz - b.w[1] * rbz, rvz = vz - a.w[1] * rax + b.w[1] * rbx, vn = rvx * nx + rvz * nz;
   // apart: all of what they closed in this step at once; what was there before (one set down inside the other) a little a step
-  const out = Math.min(Math.max(0, pen - SLOP), EASE + Math.max(0, -vn) * DT * 1.5) / (ia + ib); a.p[0] += nx * out * ia; a.p[2] += nz * out * ia; b.p[0] -= nx * out * ib; b.p[2] -= nz * out * ib;
+  const out = Math.min(Math.max(0, pen - SLOP), EASE + Math.max(0, -vn) * DT * 1.5), oa = mine ? out : out * ia / (ia + ib), ob = out - oa; a.p[0] += nx * oa; a.p[2] += nz * oa; b.p[0] -= nx * ob; b.p[2] -= nz * ob;
   if (vn >= 0) return 0;
   HIT.px = px; HIT.pz = pz; HIT.nx = nx; HIT.nz = nz;
   a.bumped = Math.max(a.bumped || 0, -vn); b.bumped = Math.max(b.bumped || 0, -vn);      // (for rub.js)
   const j = -(1 + BOUNCE) * vn / (ia + ib + ka * ka / a.Iy + kb * kb / b.Iy), ux = -nz, uz = nx, vt = rvx * ux + rvz * uz, f = -Math.sign(vt) * Math.min(RUB * j, Math.abs(vt) / (ia + ib));
-  const ix = nx * j + ux * f, iz = nz * j + uz * f; a.v[0] += ix * ia; a.v[2] += iz * ia; a.w[1] += ka * j / a.Iy; b.v[0] -= ix * ib; b.v[2] -= iz * ib; b.w[1] -= kb * j / b.Iy;
-  rock(a, ix, iz); rock(b, -ix, -iz);
+  const ix = nx * j + ux * f, iz = nz * j + uz * f; a.v[0] += ix * ia; a.v[2] += iz * ia; a.w[1] += ka * j / a.Iy; rock(a, ix, iz);
+  if (!mine) { b.v[0] -= ix * ib; b.v[2] -= iz * ib; b.w[1] -= kb * j / b.Iy; rock(b, -ix, -iz); }
   return -vn;
 }
 // One came down on the other (`up`: 1 when a is on top): it is held up there, tips towards the side it hangs over, and slides off.
-function land(a, b, up, deep, px, pz, dx, dz) {
+function land(a, b, up, deep, px, pz, dx, dz, mine) {
   const t = up > 0 ? a : b, u = up > 0 ? b : a, it = t.inv, iu = u.inv, vn = t.v[1] - u.v[1], l = Math.hypot(dx, dz) || 1, x = dx / l, z = dz / l;
-  t.p[1] += Math.min(deep, EASE + Math.max(0, -vn) * DT * 1.5); t.p[0] += x * up * CREEP * DT; t.p[2] += z * up * CREEP * DT; t.v[0] += x * up * SKID * DT; t.v[2] += z * up * SKID * DT;
+  const top = !(mine && up < 0), low = !(mine && up > 0); if (top) {      // (which of the two are ours to move)
+    t.p[1] += Math.min(deep, EASE + Math.max(0, -vn) * DT * 1.5); t.p[0] += x * up * CREEP * DT; t.p[2] += z * up * CREEP * DT; t.v[0] += x * up * SKID * DT; t.v[2] += z * up * SKID * DT; }
   if (vn >= 0) return 0;
-  const j = -vn / (it + iu); t.v[1] += j * it; u.v[1] -= j * iu;
-  if (t.Ix) { const cap = q => Math.max(-TIP, Math.min(TIP, q)), I = (t.Ix + t.Iz) / 2; t.w[0] -= cap((pz - t.p[2]) * LEVER * j / I); t.w[2] += cap((px - t.p[0]) * LEVER * j / I); }
+  const j = -vn / (it + iu); if (top) t.v[1] += j * it; if (low) u.v[1] -= j * iu;
+  if (top && t.Ix) { const cap = q => Math.max(-TIP, Math.min(TIP, q)), I = (t.Ix + t.Iz) / 2; t.w[0] -= cap((pz - t.p[2]) * LEVER * j / I); t.w[2] += cap((px - t.p[0]) * LEVER * j / I); }
   HIT.px = px; HIT.pz = pz; HIT.nx = x; HIT.nz = z; a.bumped = Math.max(a.bumped || 0, -vn); b.bumped = Math.max(b.bumped || 0, -vn);
   return -vn;
 }
