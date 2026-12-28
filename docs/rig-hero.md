@@ -2608,6 +2608,10 @@ without that id is still the full kit (tests, a `?gear=` link, a friend on an ol
   `false` was written whenever a setup was opened, so it is dropped once (`save.kitMine`).
 - Kid controls, race rivals and the convoy driver read `Vehicle.kit` and use what the rig has. When a stock rig without
   lockers is stuck, the hints end by naming the Air Lockers card (`fit` in `js/coach.js`).
+- Kid controls roaming a place with no trail (`KidHelp._roam`) air the tyres down and feed the gas in on sand, mud and snow:
+  flat out, the stock dune buggy (no traction control, no sand mode) dug itself in at Glamis and sat there.
+- What it costs, measured with the test driver on 47 obstacles of eight trails, 45 s each, full kit then stock: Jimny 16
+  then 13, 4Runner 17 then 16, Cybertruck 18 then 12. No rating was changed; Skip and Tow to trail are there for the rest.
 - The table is `js/stock.js` (`STOCK`, one entry per rig id): the transfer-case positions it has, front and rear
   lockers, sway bar disconnect, turn assist, trail or crawl control, terrain modes, traction control, factory
   limited-slip differentials, and a motor per wheel. Each entry carries `has` (the Garage's line), `src` (the page it

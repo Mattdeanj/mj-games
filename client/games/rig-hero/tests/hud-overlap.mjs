@@ -14,6 +14,10 @@ const { chromium } = pw.default || pw;
 const ALL = "winch,traction-boards,shovel,rooftop-tent,drone-survey,nitrous,thrusters";
 const SCENES = [
   ["many-keys", "?trail=t34&rig=jeep-wrangler-jl&gear=" + ALL + "&convoy=ford-bronco"],
+  // a gear list without "stock" is the full off-road kit, the most there can be on the screen; these are as the game starts them
+  ["stock-jimny", "?trail=t34&rig=suzuki-jimny&gear=winch,nitrous,thrusters,stock"],
+  ["stock-supra", "?trail=t34&rig=toyota-supra-mk4&gear=winch,nitrous,thrusters,stock"],
+  ["stock-g63", "?trail=t34&rig=mercedes-g-class&gear=winch,nitrous,thrusters,stock&convoy=ford-bronco"],
   ["wide-gate", "?trail=t34&rig=mercedes-g-class&gear=nitrous,thrusters,winch"],
   ["tumbler", "?trail=t34&rig=tumbler&gear=nitrous"],
   ["thr-tumbler", "?trail=t34&rig=tumbler&gear=nitrous,thrusters,winch"],
