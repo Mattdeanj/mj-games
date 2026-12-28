@@ -168,8 +168,8 @@ export class Game {
     if (this.jobsMode) this.jobs = new Jobs(this);
     if (this.raceSetup) { this.race = new Race(this, this.raceSetup); await this.race.load(); }
     else if (this.net && canRace) this.race = new Race(this, null);      // in a room anyone can call a race
-    { const at = world.startS ? world.startS - 4 : 0, two = this.net && this.net.local && !this.net.first;      // split screen: player 2 a rig's length clear of player 1
-      this._spawn(!two ? at : at >= 11 ? at - 10.5 : at + 11); }      // a hill climb is set down on its start line, the pits behind it
+    { const at = world.startS ? world.startS - 4 : 0, k = this.net && this.net.pair ? this.net.slot : 0;      // split screen: player 2 a rig's length clear of player 1, and friends on another computer clear of both
+      this._spawn(at >= 11 ? at - 10.5 * k : at + 11 * k); }      // a hill climb is set down on its start line, the pits behind it
     this.sky.sunFull = this.sky.sun.intensity; this.hill = new HillShade(world, this.sky.sunDir);
     this.night = new Night(this);                          // night is the driver's choice (the Night key): js/night.js
     this.hud = new Hud(this.app.hudEl, this); leanHud(this.hud);
@@ -733,7 +733,7 @@ export class Game {
     if (this.pod && this.podWheels) for (const g of this.podWheels) g.rotateZ(this.veh.podRoll || 0);
   }
   jumpToConvoy() {
-    const c = this.convoy; if (!c || c.isJob || this.done || this.busy > 0) return;
+    const c = this.jumpT || this.convoy; if (!c || c.isJob || this.done || this.busy > 0) return;
     const who = c.remote ? c.name : c.rig.name;
     if (c.remote && !c.seen) return;
     if (this.play) { if (Math.hypot(c.veh.p[0] - this.veh.p[0], c.veh.p[2] - this.veh.p[2]) < 25) this.hud.say(who + " is right here."); else this.play.jumpTo(c); return; }
@@ -790,8 +790,8 @@ export class Game {
   // Other drivers in the room. Each is a RemoteRig; `this.convoy` is the one nearest, which the Strap and Jump keys act on.
   _online() {
     const n = this.net;
-    n.onJoined = d => { this._driver(d); if (!n.local) this.hud.say(d.name + " joined the convoy.", 4); };
-    n.onLeft = id => { const r = this.remotes.get(id); this._drop(id); if (!r || n.local) return; this.hud.say(r.name + " left the convoy.", 4); };
+    n.onJoined = d => { this._driver(d); if (!d.near) this.hud.say(d.name + " joined the convoy.", 4); };
+    n.onLeft = id => { const r = this.remotes.get(id); this._drop(id); if (!r || r.near) return; this.hud.say(r.name + " left the convoy.", 4); };
     n.onState = (id, a) => { const r = this.remotes.get(id); if (r) r.take(a, performance.now() / 1000); };
     n.onRoster = list => { for (const id of [...this.remotes.keys()]) this._drop(id); list.forEach(d => this._driver(d)); };
     n.onLink = (up, why) => { this.hud.say(up ? "Back online." : why || "Connection lost. Trying to get back to the room…", up ? 3 : 6); this.hud.sync(); };
@@ -818,15 +818,15 @@ export class Game {
     if (this.gone || !this.remotes.has(d.id) || this.remotes.get(d.id)) return;
     if (!asset) { this.remotes.delete(d.id); return; }
     const r = new RemoteRig(this, d, rig, asset); r.veh.rain = this.rain; r.grime = new Grime(r.model, r.veh, this._grimeCols[0], this._grimeCols[1]);
-    this.remotes.set(d.id, r); this.hud.sync();
+    this.remotes.set(d.id, r); this.hud.sync(); if (this.drag && this.running) this.drag.crowd();
   }
-  _drop(id) { const r = this.remotes.get(id); this.remotes.delete(id); if (r) { if (this.convoy === r) this.convoy = null; r.dispose(); } this.hud.sync(); }
+  _drop(id) { const r = this.remotes.get(id); this.remotes.delete(id); if (r) { if (this.convoy === r) this.convoy = null; if (this.jumpT === r) this.jumpT = null; r.dispose(); } this.hud.sync(); }
   // Once a frame: say where we are, move the others to where they were a moment ago, and pick the nearest.
   _net(dt) {
     const now = performance.now() / 1000;
     for (const r of this.remotes.values()) if (r) r.advance(dt, now);
     this.netT += dt;
-    if (this.net.local) { if (this.veh) this.net.state(pack(this.veh, this.s, this.inp, now)); }
+    if (this.net.pair) { if (this.veh) this.net.state(pack(this.veh, this.s, this.inp, now)); }
     else if (this.netT >= 1 / SEND_HZ && this.veh) { this.netT = Math.min(this.netT - 1 / SEND_HZ, 1 / SEND_HZ); this.net.state(pack(this.veh, this.s, this.inp, now)); }
     this.pickT -= dt;
     if (this.pickT <= 0) {
@@ -836,18 +836,31 @@ export class Game {
         for (const r of this.remotes.values()) { if (!r || !r.seen) continue; const d = Math.hypot(r.veh.p[0] - this.veh.p[0], r.veh.p[2] - this.veh.p[2]); if (d < bd) { bd = d; best = r; } }
         this.convoy = best;
       }
+      // with someone right beside you, the Jump key goes to the nearest of the others
+      { const from = r => Math.hypot(r.veh.p[0] - this.veh.p[0], r.veh.p[2] - this.veh.p[2]), c = this.convoy, old = this.jumpT; this.jumpT = null;
+        if (c && from(c) < 25) for (const r of this.remotes.values()) if (r && r.seen && r !== c && from(r) >= 25 && !(this.jumpT && from(this.jumpT) <= from(r))) this.jumpT = r;
+        if (old !== this.jumpT) this.hud.sync(); }
       // a driver who joins a run in progress is set down behind whoever is there, once
-      if (this.joinAt && this.convoy) {
-        this.joinAt = false; const c = this.convoy;
-        if (!this.started) { if (c.s > 30 && !this.net.local) this._joinBehind(c); else if (Math.abs(c.s - this.s) < 10) this._spawn(c.s >= 11 ? c.s - 10 : c.s + 11, true); }   // at the trailhead: a rig's length clear of them
-      }
+      if (this.joinAt && this.convoy) this._joinIn();
       if (was !== this.convoy) this.hud.sync(); else if (this.net.local) this.hud.gap();
     }
   }
-  _joinBehind(c) {
-    for (let ob; (ob = this.world.obstacles[this.obNext]) && ob.s1 < c.s - 10;) this.obState[this.obNext++] = "skip";
-    { const ob = this.world.obstacles[this.obNext]; if (ob && c.s - 10 > ob.s0 - 4) this.obHelp = true; }
-    this.skipped = true; this._spawn(Math.max(0, c.s - 10), true); this.hud.sync();
+  _joinIn() {
+    const net = this.net, all = [...this.remotes.values()].filter(r => r && r.seen), far = all.filter(r => !r.near), room = net.pair && !net.local;
+    if (room && !far.length) return;      // two on one computer, in a room: it is the friends they line up with
+    this.joinAt = false; if (this.started) return;
+    const c = room ? far.reduce((a, b) => b.s > a.s ? b : a) : this.convoy, head = this.world.startS ? this.world.startS - 4 : 0;
+    if (c.s - head > 30 && !net.local) return this._joinBehind(c, room && !net.first ? 21 : 10);
+    const o = {}, clear = s => { this.world.pathAt(s, o); return all.every(r => Math.hypot(r.veh.p[0] - o.x, r.veh.p[2] - o.z) > 9); };
+    let s = c.s >= 11 ? c.s - 10 : c.s + 11;      // at the trailhead: a rig's length clear of them
+    if (room ? all.every(r => Math.hypot(r.veh.p[0] - this.veh.p[0], r.veh.p[2] - this.veh.p[2]) > 7) : Math.abs(c.s - this.s) >= 10) return;
+    if (!net.local && !clear(s)) for (let k = 0, skip = room && !net.first ? 1 : 0; k < 9; k++) if (clear(head + 11 * k) && !skip--) { s = head + 11 * k; break; }
+    this._spawn(s, true);
+  }
+  _joinBehind(c, back = 10) {
+    for (let ob; (ob = this.world.obstacles[this.obNext]) && ob.s1 < c.s - back;) this.obState[this.obNext++] = "skip";
+    { const ob = this.world.obstacles[this.obNext]; if (ob && c.s - back > ob.s0 - 4) this.obHelp = true; }
+    this.skipped = true; this._spawn(Math.max(0, c.s - back), true); this.hud.sync();
     this.hud.say("You are with " + c.name + ", part way down the trail. This run will not count as a time.", 5);
   }
   // A controller in the hand (gamepad.js): the right stick looks around, one button looks behind, and the rumble

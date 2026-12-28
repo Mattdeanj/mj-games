@@ -34,7 +34,7 @@ export class Drag {
   lane() {
     const g = this.g; if (!g.net) return LANE;
     if (g.net.local) return g.net.first ? -LANE : LANE;      // split screen: known before the other rig has loaded
-    const ids = [g.net.you, ...g.remotes.keys()].sort(), k = Math.max(0, ids.indexOf(g.net.you));
+    const ids = [...new Set([g.net.you, ...(g.remotes.size ? g.remotes.keys() : g.net.drivers.map(d => d.id))])].sort(), k = Math.max(0, ids.indexOf(g.net.you));
     return ids.length <= 2 ? (k ? LANE : -LANE) : [-6.6, -2.2, 2.2, 6.6][k % 4];
   }
 
@@ -113,6 +113,8 @@ export class Drag {
   // For a moment after lining up it is held whatever the pedal says, so a thumb still on the gas does not roll it off again.
   hold(inp) { return (this.state === "staged" || this.state === "tree") && (inp.drive < 0.05 || this.held > 0) && this.nose(this.g.veh) < ROLL ? Object.assign({}, inp, { drive: 0, brake: 1 }) : inp; }
   pick(k) { if (this.racing()) return; this.i = k; const a = this.g.app; if (a.save) { a.save.dragDist = k; a.persist && a.persist(); } this._keys(); }
+  // Someone came or went: with more than two in the room everyone's lane moves over, so whoever is waiting on the line lines up again.
+  crowd() { if (this.state === "staged" && this.nose(this.g.veh) < ROLL) this.g._spawn(0); }
   press() {
     if (this.state === "staged") { const pre = 1.1 + Math.random() * 1.3; if (this.g.net) this.g.net.event("drag", { n: [this.i, Math.round(pre * 1000)] }); this.start(this.i, pre); }
     else { this.g._spawn(0); this.held = 0.8; this.g.hud.say("Lined up. Press Start when you are ready.", 3); }

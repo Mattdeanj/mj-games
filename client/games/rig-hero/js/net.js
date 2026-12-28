@@ -9,6 +9,9 @@
 // The rooms may run on their own small server (Render's free plan), which sleeps after 15 quiet minutes and takes about
 // a minute to wake: the first connection is given that long, and the sheet says what is going on meanwhile.
 const TIMEOUT = 8000, WAKE = 90000, SLOW = 4000;
+const FULL_AGAIN = 5000, FULL_TRIES = 14;      // coming back to a full room: how often, and how many times, to ask again
+// where a driver stands among everyone in the room, 0 to 3, the same on every screen: the order the seats were taken
+export function slotOf(you, ids) { const n = x => +String(x).replace(/\D/g, "") || 0; return ids.filter(i => i !== you && n(i) < n(you)).length; }
 const away = base => { try { return new URL(base).origin !== location.origin; } catch (e) { return false; } };
 // wake a sleeping room server ahead of the first Host or Join (asked as the "Drive with friends" sheet opens)
 export function wake(base) { if (base && away(base)) fetch(new URL(base).origin + "/healthz", { mode: "no-cors", cache: "no-store" }).catch(() => {}); }
@@ -28,7 +31,7 @@ function library() { return lib || (lib = import("../vendor/socket.io.esm.min.js
 
 export class Net {
   constructor(base) {
-    this.base = base; this.sock = null; this.code = ""; this.you = ""; this.info = null; this.up = false;
+    this.drivers = []; this.base = base; this.sock = null; this.code = ""; this.you = ""; this.info = null; this.up = false;
     this.onJoined = this.onLeft = this.onState = this.onEvent = this.onLink = this.onRoster = null;
   }
   async open(onSlow) {
@@ -45,11 +48,14 @@ export class Net {
     sock.on("disconnect", () => { this.up = false; if (this.onLink) this.onLink(false); });
     // after a dropped connection the server has forgotten this driver: take the seat again
     sock.on("connect", () => {
-      const again = this.code && !this.up; this.up = true;
-      if (again) this._ask("join", Object.assign({ code: this.code, revive: true, trail: this.trail }, this.info)).then(r => {
-        if (r.error) { this.code = ""; if (this.onLink) this.onLink(false, r.error); return; }
-        this.you = r.you; if (this.onRoster) this.onRoster(r.drivers); if (this.onLink) this.onLink(true);
-      });
+      const again = this.code && !this.up; if (!again) { this.up = true; return; }
+      // (a full room is usually full of this driver's own old seat, until the server notices that connection has gone)
+      const ask = left => { if (this.sock !== sock || !sock.connected || this.up) return; this._ask("join", Object.assign({ code: this.code, revive: true, trail: this.trail }, this.info)).then(r => {
+        if (this.sock !== sock) return;
+        if (r.error) { if (!sock.connected) return; if (left > 0 && /full/.test(r.error)) { setTimeout(ask, FULL_AGAIN, left - 1); return; } this.code = ""; if (this.onLink) this.onLink(false, r.error); return; }
+        this.up = true; this.you = r.you; this.drivers = r.drivers; if (this.onRoster) this.onRoster(r.drivers); if (this.onLink) this.onLink(true);
+      }); };
+      ask(FULL_TRIES);
     });
     // a server on this site answers at once or not at all; one of its own may be asleep, so the socket keeps trying
     const far = away(this.base);
@@ -72,6 +78,7 @@ export class Net {
     const r = await this._ask(ev, Object.assign({}, p, info)); if (r.error) throw new Error(r.error);
     this.code = r.code; this.you = r.you; this.info = info; this.trail = r.trail; this.drivers = r.drivers; return r;
   }
+  get slot() { return slotOf(this.you, this.drivers.map(d => d.id)); }
   // info: { name, rig, gear }
   create(trail, info) { return this._seat("create", { trail }, info); }
   join(code, info) { return this._seat("join", { code }, info); }

@@ -38,7 +38,7 @@ export function nameTag(name) {
 
 export class RemoteRig {
   constructor(game, who, rig, asset) {
-    this.remote = true; this.g = game; this.w = game.world; this.id = who.id; this.name = who.name; this.rig = rig; this.gear = new Set(who.gear || []);
+    this.remote = true; this.near = !!who.near; this.g = game; this.w = game.world; this.id = who.id; this.name = who.name; this.rig = rig; this.gear = new Set(who.gear || []);
     this.veh = new Vehicle(rig, this.gear, this.w, { rockMu: this.w.meta.biome === "slickrock" ? 1.16 : 1 });
     this.model = buildRig(rig, this.veh, this.gear, asset); this.model.root.visible = false; game.scene.add(this.model.root);
     this.tag = nameTag(this.name); this.tag.visible = false; game.scene.add(this.tag);
@@ -63,7 +63,7 @@ export class RemoteRig {
   advance(dt, now) {
     this.quiet += dt; const b = this.buf; if (!this.seen || !b.length) return;
     this.veh.time += dt;
-    const t = now + this.lead - (this.g.net && this.g.net.local ? 0 : DELAY);      // (the other half of a split screen reports every frame: nothing to wait for)
+    const t = now + this.lead - (this.near ? 0 : DELAY);      // (the other half of a split screen reports every frame: nothing to wait for)
     let k = b.length - 1;
     while (k > 0 && b[k - 1][0] > t) k--;
     const hi = b[k], lo = k > 0 ? b[k - 1] : hi, span = hi[0] - lo[0];
@@ -125,7 +125,7 @@ export class RemoteRig {
     }
     // Split screen: the other rig is in this same browser, so a touch is worked out once, by the first half, on both rigs.
     // (Each doing its own half of it, one after the other, the second would find the hit already taken out of the first.)
-    const n = this.g.net, real = n && n.local ? n.peerVeh() : null; if (real && !n.first) return note;
+    const n = this.g.net, real = n && this.near ? n.peerVeh() : null; if (real && !n.first) return note;
     const hit = real ? touch(me, real) : touch(me, v, true); if (hit > 1.5) { me._hit((hit - 1.5) * 3, "rig"); if (real) real._hit((hit - 1.5) * 3, "rig"); }
     return note;
   }

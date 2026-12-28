@@ -813,3 +813,6 @@ body.pad.seat #menu .pad-at, body.pad.seat #sheet .pad-at { outline: 3px solid v
 .split-seat .key { align-self: flex-start; margin-top: 8px; }
 .split-two { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; padding: 14px 16px; border: 2px solid var(--amber); color: var(--bone); text-align: left; cursor: pointer; } .split-two[hidden] { display: none; }
 .split-two b { font: 600 20px/1.1 var(--display); color: var(--amber); } .split-two:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.split-join { display: grid; gap: 10px; margin-top: 12px; } .split-join[hidden], .split-join [hidden] { display: none !important; } .split-join .net-in { width: 220px; max-width: 100%; }
+.split-keys { display: flex; flex-wrap: wrap; gap: 6px; max-width: 640px; } .split-keys .key { min-width: 44px; justify-content: center; }
+.seat-room { flex-basis: 100%; margin: 0; color: var(--bone); } .seat-room b { font: 600 26px/1 var(--display); letter-spacing: .08em; color: var(--amber); margin-right: 8px; }

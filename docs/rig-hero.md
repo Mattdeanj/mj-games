@@ -94,6 +94,7 @@ node client/games/rig-hero/tests/kid-pad.mjs         # Kid controls with a contr
 node client/games/rig-hero/tests/kid-ui.mjs          # Kid controls in the browser: switch, screen, touches, flip, stuck, places, race ("Kid screen check passed.")
 node client/games/rig-hero/tests/split.mjs           # split screen, end to end, with two made-up controllers ("Split screen check passed."; LAYOUT=stack VIEW=1536x730 for one above the other)
 node client/games/rig-hero/tests/split-places.mjs    # split screen on each kind of place: both rigs start clear of each other and drive ("Split screen places passed.")
+node client/games/rig-hero/tests/split-online.mjs    # two computers, a split screen each, in one room: four drivers ("Split screen online check passed."; START=1 with a place's id for a quick look there)
 node client/games/rig-hero/tests/split-perf.mjs t34 1440x760   # what split screen costs a frame against one driver (Q=low, medium or high)
 node client/games/rig-hero/tests/garage-reset.mjs    # the Garage's Reset to factory key, and a rig change redraws everything at once ("Garage reset check passed.")
 ```
@@ -277,7 +278,25 @@ connected" when it sees two. The browser only shows a page a controller once a b
   download of each trail file. Measured in a headless browser: **not tried on a real graphics chip, or with real
   controllers**.
 - **Not covered**: phones (under 600 px), and the claude.ai phone copy, which hide it; recovery jobs; computer rivals and
-  the convoy rig (each player's convoy is the other player); friends online at the same time; a driver on the keyboard.
+  the convoy rig (each player's convoy is the other player); a driver on the keyboard.
+
+### Friends online: two computers, four drivers (owner, 2026-12-27: "you have 2 computers, both on split screen, a total of 4 players")
+
+On the split screen's own menu: Just us, Host a room, or Join a room (the code can be put in from a controller).
+- **Each driver has their own seat in the room** (`RoomNet` in `js/split.js`, one `Net` a half), so the room server is
+  unchanged: its limit of four drivers is two split screens, or one split screen and up to two friends who drive alone. A
+  room with one seat left says so to a split screen.
+- **The two on one computer still use the direct link.** What the room repeats about them is dropped (`names`). A rig
+  report goes to the room 15 times a second, and to the other half every frame. `RemoteRig.near` tells the two kinds apart.
+- **Names** are the name typed there and P1 or P2 ("Ann P1").
+- **Start.** `slot` (the order the seats were taken) gives each rig its own place: 11 m apart on a trail, lanes on the drag
+  strip, 9 m aside in the arena. A pair that joins a run under way is set down behind whoever is in front.
+- **Jump to** goes to the nearest driver who is not right beside you, or it would always be the other half.
+- **A dropped connection** leaves the two halves driving together, and takes both seats again when it is back. A full room
+  usually holds this computer's own old seats for a while, so `Net` asks again every 5 s for 70 s. This helps a driver alone too.
+- **Cost**: with all four rigs in view on both halves, 1469 draw calls a frame at Medium on t34 (two rigs: 658).
+- **Not covered**: the Playground (the room server only takes ids of trails and places), more than four drivers, and a real
+  network: tried with two browsers and the real room code on one machine.
 
 ## Controllers
 

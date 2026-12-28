@@ -276,6 +276,7 @@ class App {
     if (edit) this._editOn(edit.build); else if (!onTrail) this._editOff();
     const done = edit && (() => { this._editOff(); edit.back(); });
     const bar = el("div", "bar"); bar.append(edit ? btn("Done", "key-amber", done) : onTrail ? btn("Drive on", "key-amber", () => this.swapDone()) : seat ? btn("Ready", "key-amber", go) : btn("Back", "key-small", () => this.home()), el("h2", null, edit ? edit.title : onTrail ? "Change rig or gear" : seat ? seat.name + ": pick your rig" : "Garage"));
+    if (seat) bar.append(...this._roomLine());
     if (edit) bar.append(Object.assign(el("p", "sub", edit.note), { style: "flex-basis:100%;margin:0" }));
     if (onTrail) bar.append(Object.assign(el("p", "sub", this.net && !this.seat ? "Pick a rig and its gear, then Drive on. Your friends see the new rig." : "Pick a rig and its gear, then Drive on. You are set back down where you were, or at the start of the obstacle you are on."), { style: "flex-basis:100%;margin:0" }));
     const wrap = el("div", "garage"), left = el("div"); left.style.display = "flex"; left.style.flexDirection = "column"; left.style.gap = "10px";
@@ -549,7 +550,7 @@ class App {
       ...this.settingsRows(k => { if (k === "units") g.hud.unit.textContent = this.settings.units === "km" ? "km/h" : "mph"; }), ...(this._padHelp ? [this._padHelp] : []), help);
   }
   // ---------------------------------------------------------------- online convoy: host a room or join one with its code
-  _me() { return this.seat ? { name: this.seat.name, rig: this.save.rig, gear: this.build() } : { name: (this.save.name || "").trim().slice(0, 16), rig: this.save.rig, gear: this.build() }; }
+  _me() { return this.seat ? { name: this.seat.callsign, rig: this.save.rig, gear: this.build() } : { name: (this.save.name || "").trim().slice(0, 16), rig: this.save.rig, gear: this.build() }; }
   async _link() { const base = serverBase(this.params); if (!base) throw new Error("This copy has no game server."); const n = new Net(base); await n.open(t => { if (this._netMsg && this._netMsg.isConnected) this._netMsg.textContent = t; }); return n; }
   async hostRoom(trailId) {
     const n = await this._link();
@@ -690,7 +691,7 @@ class App {
     this.fit();
     try {
       const g = new Game(this, trailId, rigId || this.save.rig, gear || this.build(rigId), this.params.has("convoy") ? this.params.get("convoy") : this.save.convoy, this.net);
-      g.joinAt = !!(net && net.joined); if (net) net.joined = !!net.local;      // (split screen: a half that starts over at the trailhead is set down clear of the other)
+      g.joinAt = !!(net && net.joined); if (net) net.joined = !!net.pair;      // (split screen: a half that starts over at the trailhead is set down clear of the other)
       await g.load((f, msg) => { bar.style.width = Math.round(f * 100) + "%"; text.textContent = msg; });
       if (this.seat) await this.seat.together(() => { text.textContent = "Waiting for " + this.seat.other; });
       if (this._shut) return;
@@ -709,12 +710,13 @@ class App {
   canSplit() { return !this.seat && !window.RH_STANDALONE && !!navigator.getGamepads && Math.min(screen.width, screen.height) >= 600; }      // not on a phone, and not in the offline copy (one file, which cannot open itself twice)
   splitScreen() { this.mode = "split"; (this.split || (this.split = new Split(this))).lobby(); }
   _pads2() { let n = 0; try { for (const p of navigator.getGamepads()) if (p && p.connected && p.buttons.length >= 4) n++; } catch (e) { /* a frame without controllers */ } if (this._two) this._two.hidden = n < 2; }
-  seatGarage() { this.hudEl.hidden = true; this.state = "menu"; this.seat.setReady(false); this.seat.onGo = () => { this.menu.hidden = true; this.seat.net.joined = this.seat.n === 2; this.drive(this.seat.trail, null, null, this.seat.net.open(this.seat.trail, this._me())); }; this.garage(); }
+  seatGarage() { this.hudEl.hidden = true; this.state = "menu"; this.seat.setReady(false); this.seat.onGo = () => { this.menu.hidden = true; this.seat.net.joined = this.seat.n === 2 || !!this.seat.room; this.drive(this.seat.trail, null, null, this.seat.net.open(this.seat.trail, this._me())); }; this.garage(); }
+  _roomLine() { const r = this.seat && this.seat.room; if (!r) return []; const p = el("p", "seat-room", "Room "); p.append(el("b", null, r.code)); if (r.host) p.append(" Friends join with this code."); return [p]; }
   seatReady() {
     const s = this.seat, r = RIG[this.save.rig]; this._editOff(); this.persist();
     const b = btn("Change rig", "", () => this.seatGarage());
-    this.show(el("p", "kicker", s.name), el("h2", null, "Ready in the " + r.name), el("p", "lede", "Waiting for " + s.other + " to pick a rig."), b, btn("End split screen", "", () => this.leave()));
-    s.setReady(true);
+    this.show(el("p", "kicker", s.name), el("h2", null, "Ready in the " + r.name), el("p", "lede", "Waiting for " + s.other + " to pick a rig."), ...this._roomLine(), b, btn("End split screen", "", () => this.leave()));
+    s.setReady(true, this._me());
   }
   // Out of the drive. In a split screen that is the end of it for both, so it is asked twice while the other is driving.
   leave() { if (this.seat && !this.seat.mayEnd()) return this.padUI.say(this.seat.other + " is still driving. Press again to end it for both."); this.closeSheet(); this.quit(); }
