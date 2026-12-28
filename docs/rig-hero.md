@@ -1795,10 +1795,15 @@ Not wanted: a rig readiness line, quick picks. The plain list stays one tap away
   enough that is not the roof, and `_lay` lets the cloth down over it. The RB1, the Tumbler and the Batpod have no such place
   and get a folding table. A new rig needs nothing.
 - **Pins** closer than a fingertip gather into one with a count; a tap on it looks closer, where they lean apart and show names.
-- **The land** is `data/<id>/relief.png` with `data/relief.json` (0.55 MB for all 34, 16 KB each), coloured from the trail's
-  satellite picture. A new or re-baked trail needs `node tools/rig-hero/relief.mjs <id>`; the check fails without it. Gentle
-  land is drawn up to four times its height. Where a satellite picture was
-  stretched past its own edge (Black Bear Pass, t38), the model paints that part in the picture's average colours.
+- **The land** is one file a trail, `art/land/<id>.bin` (1 to 44 KB, 0.85 MB for all 34): heights, colours made from the
+  trail's satellite picture, the route and the places along it. A new trail, a re-baked one or one whose obstacles change needs
+  `node tools/rig-hero/relief.mjs <id>`; the check fails without it. Gentle land is drawn up to four times its height. Where a
+  satellite picture was stretched past its own edge (Black Bear Pass, t38), the model paints that part in the picture's
+  average colours.
+- **Nothing is waited for that can be fetched before.** The land used to be read from the trail's own files, which in the phone
+  copy meant its whole driving bundle, 1 to 3 MB. Now the home screen fetches the map after the rig's model; once the map is
+  up the lands follow, the last trail driven and those in view first, and then the cards' pictures as they come near the
+  screen. With the data saver on, a land is fetched when it is tapped. It rises in 0.45 s.
 - **The board's face is as high as its keys need** with every row out, so nothing on it has to be slid. The rest of the
   picture shows the sign (`js/signs.js`) and the country. Night chosen here is for that drive only, as is a race.
 - `tools/rig-hero/paper-map.py` bakes the paper's lines (Natural Earth, public domain) and hill shade: 0.35 MB.

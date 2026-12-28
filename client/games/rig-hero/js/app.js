@@ -11,6 +11,7 @@ import { PadUI } from "./pad-ui.js";
 import { Sound } from "./audio.js";
 import { Game } from "./game.js";
 import { warmRig } from "./rig-model.js";
+import { loadPaper } from "./paper-map.js";
 import { fmtTime } from "./hud.js";
 import { Net, serverBase, wake } from "./net.js";
 import { Voice } from "./voice.js";
@@ -158,7 +159,8 @@ class App {
   home() {
     if (this.seat) return this.seatGarage();
     if (this.split) this.split.stop();
-    warmRig(RIG[this.save.rig]);      // the chosen rig's model starts coming down now, so a trail does not wait for it
+    const soon = warmRig(RIG[this.save.rig]);      // the chosen rig's model starts coming down now, so a trail does not wait for it
+    if (!this.save.tripList && !navigator.connection?.saveData) Promise.resolve(soon).then(() => loadPaper()).catch(() => {});      // and then the trail map
     this._editOff();
     if (this.state) this.mode = ""; this.state = "menu";      // back at the home screen: a plain run again (a link with ?mode=jobs keeps it)
     const built = this.catalog.trails.filter(t => t.built), rig = RIG[this.save.rig], trails = built.filter(t => t.state !== "TRK"), tracks = built.filter(t => t.state === "TRK");

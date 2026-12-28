@@ -1,6 +1,6 @@
 // node tests/trip.mjs            VIEW=phone for one screen, SHOT=dir for pictures, DATA=1 for the ground files alone
 // Picking a trail as planning a trip: the paper map on the rig's hood, the land that rises off it, the board at the trailhead.
-// First, every trail that can be driven has its ground in data/relief.json and its whole route lies on it (a new trail needs
+// First, every trail that can be driven has its land in art/land, its route and its places as they are now (a new or changed trail needs
 // tools/rig-hero/relief.mjs) and a spot on the paper map. Then on four screens: the pins answer to a finger, near ones spread,
 // an obstacle tells its name and rating, the board's choices reach the drive, the plain list is a tap away and is remembered,
 // no key is cut off or covered, and the picture and all it holds go when the drive starts.
@@ -9,10 +9,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { serve } from "./serve.mjs";
-const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url))), json = f => JSON.parse(fs.readFileSync(path.join(ROOT, f), "utf8")), all = json("data/relief.json"), built = fs.readdirSync(path.join(ROOT, "data")).filter(d => fs.existsSync(path.join(ROOT, "data", d, "meta.json")));
+const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url))), json = f => JSON.parse(fs.readFileSync(path.join(ROOT, f), "utf8")), built = fs.readdirSync(path.join(ROOT, "data")).filter(d => fs.existsSync(path.join(ROOT, "data", d, "meta.json")));
 assert.ok(built.length > 30); for (const id of built) {
-  const R = all[id], m = json("data/" + id + "/meta.json"); assert.ok(R && fs.existsSync(path.join(ROOT, "data", id, "relief.png")), id + " has no land: run tools/rig-hero/relief.mjs");
-  for (const p of m.path) { const x = p[0] / 10, z = p[1] / 10; assert.ok(x >= R.x0 && z >= R.z0 && x <= R.x0 + (R.w - 1) * R.res && z <= R.z0 + (R.h - 1) * R.res, id + "'s route runs off its land: run tools/rig-hero/relief.mjs again"); }
+  const f = path.join(ROOT, "art/land", id + ".bin"), m = json("data/" + id + "/meta.json"), again = ": run tools/rig-hero/relief.mjs " + id; assert.ok(fs.existsSync(f), id + " has no land" + again);
+  const b = fs.readFileSync(f), H = JSON.parse(b.subarray(4, 4 + b.readUInt32LE(0))), R = H.R; assert.ok(b.length < 64000, id + "'s land is too big to come up at once");
+  for (const p of m.path) { const x = p[0] / 10, z = p[1] / 10; assert.ok(x >= R.x0 && z >= R.z0 && x <= R.x0 + (R.w - 1) * R.res && z <= R.z0 + (R.h - 1) * R.res, id + "'s route runs off its land" + again); }
+  const now = m.obstacles && m.obstacles.length ? m.obstacles.map(o => [o.name, o.rating || 0, o.needs || o.note || ""]) : ((m.paved && m.paved.sections) || []).map(q => [q.name, 0, ""]); assert.deepEqual(H.stops.map(o => [o.name, o.rating, o.note]), now, id + "'s places have changed" + again);
+  const o = 4 + b.readUInt32LE(0), px = R.x0 + b.readUInt16LE(o) / 65535 * (R.w - 1) * R.res, pz = R.z0 + b.readUInt16LE(o + 2) / 65535 * (R.h - 1) * R.res; assert.ok(Math.hypot(px - m.path[0][0] / 10, pz - m.path[0][1] / 10) < 5, id + "'s route has moved" + again);
 }
 console.log("ground: " + built.length + " trails, routes inside"); if (process.env.DATA) process.exit(0);
 const pw = await import(process.env.PLAYWRIGHT_MODULE || "playwright").catch(() => import("/opt/node22/lib/node_modules/playwright/index.mjs")), { chromium } = pw.default || pw, SHOT = process.env.SHOT;

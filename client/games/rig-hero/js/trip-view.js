@@ -183,7 +183,7 @@ export class TripView {
     const free = this.clear(), [fx, fy, fw, fh] = free, fk = free.join(); if (fk !== this._free) { this._free = fk; this.dirty = true; this._group(true); if (this.at === "board" && this._board && this._bk !== fw + "x" + fh) this.board(...this._board); }
     if (this._settle && now > this._settle) { this._settle = 0; this._sharpen(); }
     const L = this.land; if (L) {      // up off the map: from its pin to the middle, growing as it comes
-      const was = this.rise; this.rise = Math.min(1, this.rise + (quiet ? 1 : dt / 0.75)); const t = 1 - Math.pow(1 - this.rise, 3), S = this.span = this.lie.w * 0.62; this.perch = this.perch || new THREE.Vector3(); this.world(WIDE / 2, TALL * 0.52, this.perch).addScaledVector(this.up, 0.05); this.stand.position.lerpVectors(L.from, this.perch, t); this.stand.scale.setScalar(Math.max(0.02, S * t));
+      const was = this.rise; this.rise = Math.min(1, this.rise + (quiet ? 1 : dt / 0.45)); const t = 1 - Math.pow(1 - this.rise, 3), S = this.span = this.lie.w * 0.62; this.perch = this.perch || new THREE.Vector3(); this.world(WIDE / 2, TALL * 0.52, this.perch).addScaledVector(this.up, 0.05); this.stand.position.lerpVectors(L.from, this.perch, t); this.stand.scale.setScalar(Math.max(0.02, S * t));
       if (!quiet && !this.lite && this.idle > 3) { this.turn += dt * 0.12; this.dirty = true; } this.stand.rotation.y = PI + this.turn; if (was < 1) this.shade = this.dirty = true;
     }
     this.mapU.uDim.value = this.at === "land" ? 0.62 * (L ? Math.max(0.15, this.rise) : 0.15) : 0; this.pins.visible = this.at === "map" && !!this.paper;

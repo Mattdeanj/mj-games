@@ -64,8 +64,8 @@ export function reader(dir, meta) {
   read.ahead = files => { for (const f of files) if (f && !early.has(f)) { const p = get(f); p.catch(() => {}); early.set(f, p); } };
   return read;
 }
-export async function picture(data) {
-  const blob = new Blob([await data], { type: "image/jpeg" });
+export async function picture(data, type = "image/jpeg") {
+  const blob = new Blob([await data], { type });
   const bmp = await createImageBitmap(blob), c = document.createElement("canvas"); c.width = bmp.width; c.height = bmp.height;
   const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(bmp, 0, 0);
   return { data: g.getImageData(0, 0, c.width, c.height).data, w: c.width, h: c.height };
