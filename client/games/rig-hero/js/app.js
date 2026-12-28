@@ -10,6 +10,7 @@ import { boxOf } from "./gearbox.js";
 import { Input } from "./input.js";
 import { PadUI } from "./pad-ui.js";
 import { Sound } from "./audio.js";
+import { Leave } from "./leave.js";
 import { Game } from "./game.js";
 import { warmRig } from "./rig-model.js";
 import { fmtTime } from "./hud.js";
@@ -52,6 +53,7 @@ const DERBY_WHO = {
 
 class App {
   constructor() {
+    this.kept = { camp: null, shop: null };      // see _putAway
     this.canvas = document.getElementById("view"); this.menu = document.getElementById("menu"); this.hudEl = document.getElementById("hud");
     this.loading = document.getElementById("loading"); this.sheet = document.getElementById("sheet");
     this.params = new URLSearchParams(location.search);
@@ -61,7 +63,7 @@ class App {
     this.save = Object.assign({ rig: "jeep-wrangler-jl", gear: [], best: {}, last: null, log: {} }, s);      // no gear is picked for you
     if (!Array.isArray(this.save.gear)) this.save.gear = [];
     if (!this.save.gearMine) { if (this.save.gear.join() === DEFAULT_GEAR.join()) this.save.gear = []; this.save.gearMine = 1; }      // once: a save still holding the six cards the game used to hand out, untouched, starts empty too
-    this.settings = Object.assign({ units: "mi", quality: coarse ? "medium" : "high", sound: true, vibrate: true, touchSteer: "normal", brakeLine: true, brakeHelp: false, coDriver: "voice", score: false, tips: true, news: true, voice: false, kid: false, kidSteer: "sides", time: "trail", weather: "clear" }, s.settings || {});
+    this.settings = Object.assign({ units: "mi", quality: coarse ? "medium" : "high", sound: true, vibrate: true, touchSteer: "normal", brakeLine: true, brakeHelp: false, coDriver: "voice", score: false, damage: false, tips: true, news: true, voice: false, kid: false, kidSteer: "sides", time: "trail", weather: "clear" }, s.settings || {});
     if (!RIG[this.save.rig] || RIG[this.save.rig].off) this.save.rig = "jeep-wrangler-jl";
     if (this.save.convoy && (!RIG[this.save.convoy] || RIG[this.save.convoy].off)) this.save.convoy = "";
     if (!RIG[this.save.convoy]) this.save.convoy = "";
@@ -74,6 +76,7 @@ class App {
     this._raceSave();
     guard();      // the browser keeps its hands off: no page drag, zoom, text selection or long-press menu (touch.js)
     this.input = new Input(); this.input.feel = this.settings.touchSteer; this.padUI = new PadUI(this); this.sound = new Sound(); this.sound.on = this.settings.sound;
+    this.here = new Leave(sure => this._gone(sure), () => this._back(), () => this.sound.hold());      // before unlock: a touch says the player is here, then it lets the sound go
     for (const ev of ["pointerdown", "touchend", "keydown"]) window.addEventListener(ev, () => this.sound.unlock(), { capture: true, passive: true });
     // voice chat in an online room (voice.js). In a split screen there is one for the computer: the halves use the page's (main)
     const each = fn => { for (const a of this._apps()) fn(a); };
@@ -91,6 +94,14 @@ class App {
     if (window.visualViewport) visualViewport.addEventListener("resize", refit);
     this.boot();
   }
+  // The player went to another tab or app, locked the phone or closed the page (leave.js): the drive is paused, and nothing is
+  // heard, said, felt or listened to until they are back. They come back to the pause menu.
+  _gone(sure) {
+    const g = this.game; if (sure && g && g.running && !g.paused && !g.done && !this._shut) g.togglePause();
+    if (!this.seat) this.voice.leave(); this.sound.leave();
+    try { if (window.speechSynthesis) speechSynthesis.cancel(); if (navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) navigator.vibrate(0); } catch (e) { /* not on this browser */ }
+  }
+  _back() { if (this._shut) return; this.sound.back(); if (!this.seat) this.voice.back(); if (this.game) this.game.last = performance.now(); }
   get main() { return this.seat ? this.seat.split.app : this; }
   // Every game this page runs: itself, or the two halves of its split screen.
   _apps() { const s = this.split && this.split.root ? this.split.seats.map(x => x.app).filter(a => a && !a._shut) : []; return s.length ? s : [this]; }
@@ -180,10 +191,29 @@ class App {
     if (t && this.catalog.trails.find(x => x.id === t && x.built)) return this.drive(t, this.params.get("rig") || this.save.rig, (this.params.get("gear") || this.build().join(",")).split(",").filter(Boolean));
     this.home();
   }
-  show(...nodes) { this._leaveCamp(); this.menu.hidden = false; this.menu.innerHTML = ""; this.menu.classList.remove("shop", "shop-still", "at-lot", "at-shop", "trip", "camp", "riding", "placed", "rode"); this.menu.removeAttribute("data-step"); const s = el("section", "screen"); s.append(...nodes); this.menu.append(s); this.menu.scrollTop = 0; return s; }
-  // The camp behind the home screen (js/camp.js) is let go with it, unless the trail map takes it over as it stands.
+  show(...nodes) { this._putAway(); this.menu.hidden = false; this.menu.innerHTML = ""; this.menu.classList.remove("shop", "shop-still", "at-lot", "at-shop", "trip", "camp", "riding", "placed", "rode", "back"); this.menu.removeAttribute("data-step"); const s = el("section", "screen"); s.append(...nodes); this.menu.append(s); this.menu.scrollTop = 0; return s; }
+  // The menus' 3D pictures: the camp (js/camp.js), which is also the trail menu's map, and the garage (js/garage-view.js). Building
+  // one takes seconds, so between the menus one of each is kept, still and off the page, and the next screen that wants it has it at
+  // once. A drive lets both go (`_letGo`), and Low, which is for a device short of everything, keeps none.
+  keeps() { return this.settings.quality !== "low" && !this.game && !this.seat && !this._loading && !(navigator.deviceMemory < 4) && !navigator.connection?.saveData; }
+  _keep(name, v) { const was = this.kept[name]; this.kept[name] = null; if (was && was !== v) was.dispose(); if (this.keeps() && v.q === this.settings.quality && v.put()) this.kept[name] = v; else v.dispose(); }
+  _take(name) { const v = this.kept[name]; this.kept[name] = null; if (v && (v.dead || v.lost || v.q !== this.settings.quality)) { v.dispose(); return null; } return v; }
+  _putAway() {
+    const c = this.campView, t = this.tripView, s = this.shopView; this.campView = null; if (c) this._keep("camp", c);
+    if (t && t.put && !t.dead && t.canvas.isConnected) { this.tripView = null; this._keep("camp", t); } if (s && !s.dead && s.canvas.isConnected) { this.shopView = null; this._keep("shop", s); }
+  }
+  _letGo() { this._leaveCamp(); for (const k of ["camp", "shop"]) { const v = this.kept[k]; this.kept[k] = null; if (v) v.dispose(); } if (this.tripView) { this.tripView.dispose(); this.tripView = null; } }
+  // The garage made ready out of sight, while the camp stands on the home screen.
+  _shopReady() {
+    if (!this.keeps() || this.kept.shop || document.hidden) return; try { const w = this.menu.clientWidth, h = this.menu.clientHeight, v = this.kept.shop = new GarageView(null, { quality: this.settings.quality, clear: () => [0, 0, w, h] }); v.q = this.settings.quality; v.ahead(RIG[this.save.rig], this.build(), w, h).catch(e => console.warn("The garage was not made ready", e)); } catch (e) { this.kept.shop = null; }
+  }
+  // The camp behind the home screen, taken over by the trail map as it stands, or the one kept.
   _leaveCamp() { const v = this.campView; this.campView = null; if (v) v.dispose(); }
-  takeCamp() { const v = this.campView; if (!v || v.dead || v.lost || v.at !== "camp" || v.move || !v.settled()) return null; this.campView = null; return v; }
+  takeCamp() {
+    const v = this.campView, t = this.tripView; if (v && !v.dead && !v.lost && v.at === "camp" && !(v.move && v.move.garage) && v.settled()) { this.campView = null; return v; }
+    if (v) this._leaveCamp(); else if (t && t.put && !t.dead) { this.tripView = null; this._keep("camp", t); }
+    const k = this._take("camp"); if (k && !k.mappable()) { k.dispose(); return null; } return k;
+  }
   // What the drive left on the rig, for the camp: how much mud and dust, and the colours of that ground.
   _keepMud() { const g = this.game, q = g && g.grime; if (!q || this._edit) return; const r3 = c => [c.value.r, c.value.g, c.value.b].map(x => Math.round(x * 1000) / 1000), all = Object.assign({}, this.save.mud); delete all[g.rig.id]; for (const k of Object.keys(all).slice(0, -7)) delete all[k]; if (q.mud + q.dust > 0.02) all[g.rig.id] = { m: Math.round(q.mud * 100) / 100, d: Math.round(q.dust * 100) / 100, c: [r3(q.u.mud), r3(q.u.dust)] }; this.save.mud = all; this.persist(); }
   trailSrc(t) { return (t.paved ? "art/trails/" : ART + "trails/") + t.id + ".webp"; }      // the circuits' pictures are this game's own
@@ -367,7 +397,7 @@ class App {
       const r = RIG[this.save.rig]; detail.innerHTML = "";
       // the picture is the model itself, as built (garage-view.js); the print shows until it is ready, or stays if there is no WebGL
       img.src = this.rigArt(r); img.alt = r.name;
-      if (view === undefined) { try { view = this.shopView = new GarageView(pic, { quality: this.settings.quality, clear: free }); if (from) view.enter(from, arrived); } catch (e) { console.error(e); view = this.shopView = null; this.menu.classList.add("shop-still"); arrived(); } }
+      if (view === undefined) { try { const was = onTrail || seat ? null : this._take("shop"); if (was) was.open(pic, free); view = this.shopView = was || new GarageView(pic, { quality: this.settings.quality, clear: free }); view.q = this.settings.quality; if (from) view.enter(from, arrived); } catch (e) { console.error(e); view = this.shopView = null; this.menu.classList.add("shop-still"); arrived(); } }
       if (view) view.show(r, this.build()).then(ahead);
       detail.append(el("h3", null, r.name), el("div", "sub", r.trim + " · " + AXLE_NAMES[r.ax]));
       // every number as the rig left the factory, then what the gear on it adds: the bar carries on in red past where
@@ -662,7 +692,8 @@ class App {
       ["Night", "Night, in the pause menu (or 0 on a keyboard), turns the trail to night, and Off brings the day back. It never gets dark by itself. Every rig has headlights; the Trail Lights gear card adds a roof light bar, ditch lights and rock lights that show far more of the trail."],
       ["Recovery jobs", "A game mode from the home screen. A few rigs are stuck beside the trail and the bar at the top shows where. Pull up within 40 feet and press Strap, then drive away gently until the strap is tight and pull the rig out of its hole. Low range and lockers give you the pull; a gentle run at the strap helps when grip runs out. With the Winch card, press Winch and tap the stuck rig instead, then hold your brake while it reels in. You score more for a quick job, for a first hook-up that works, and for pulling out a rig heavier than yours. Skip sets you down beside the next one."],
       ["Race", "A game mode from the home screen. Pick one to three rivals, what each drives and how it is set up (rig, tires, lift, engine and gear cards), and how good they all are: Easy, Medium or Hard. Everyone lines up at the trailhead; three lights, then go. The clock box shows your place and the coloured dots on the bar are the others. First through the finish gate wins. The computer's rigs drive every foot of it and cannot skip. You keep all your keys, but a skip ahead means the result is not counted, and Back to trail costs only the ground you lose" + (RESET_HOLD ? " and " + RESET_HOLD + " seconds standing still" : "") + "; a third one at the same spot sets you down past it and holds you 25 seconds. With friends, online or on a split screen, the Race key asks everyone first; the lights start when all are ready."],
-      ["Demolition derby", "A game mode from the home screen, in a small pit in the arena. One to five rivals, and the last rig running wins. The picture at the top is your rig from above: each side, each tire and the engine go from green to red as they are beaten in. A side soaks up hits until it is flat, and then what is behind it fails: the engine and radiator in front, the gearbox behind, the steering at the front wheels. Hit with your tail to save your engine, aim at the other rig's engine and wheels, and do not sit still: a rig that hits nobody for most of a minute is counted out. Weapons need a few seconds between uses. On your roof, Flip upright or a short wait puts you back on your wheels. Damage counts only here."],
+      ["Demolition derby", "A game mode from the home screen, in a small pit in the arena. One to five rivals, and the last rig running wins. The picture at the top is your rig from above: each side, each tire and the engine go from green to red as they are beaten in. A side soaks up hits until it is flat, and then what is behind it fails: the engine and radiator in front, the gearbox behind, the steering at the front wheels. Hit with your tail to save your engine, aim at the other rig's engine and wheels, and do not sit still: a rig that hits nobody for most of a minute is counted out. Weapons need a few seconds between uses. On your roof, Flip upright or a short wait puts you back on your wheels."],
+      ["Damage and repairs", "Off until you turn on Damage in Settings or in the pause menu. Then crashes, rocks, hard landings and weapons break things on every trail, city and track, on the computer's rigs too. A tire goes flat, a wheel comes off, the steering bends, the radiator leaks, the gearbox slips, the engine dies. To fix it, stop and hold Repair (8 on a keyboard; on a controller pick it from the rig wheel). You get out and work through it, the worst first and the body panels last, and you are told when it can be driven again. Let go early and the rest stays broken. The Zip Ties card makes repairs twice as fast. Back to trail, Retry and a visit to the Garage make the rig like new. The demolition derby always has damage, and Kid controls never do."],
       ["Friends together", "Regroup brings everyone to the rig in front; when you are all together the same key takes everyone to the next obstacle. Next trail, in the pause menu and at the finish, takes the whole room to another trail: the host picks, and on a split screen either of you."],
       ["Convoy", "Pick a convoy rig on the rig screen and the computer drives it behind you. Gear and mods beside it gives it its own gear cards, tires, lift and engine. The Convoy key sends it ahead or calls it back. With both rigs stopped within 40 feet, the Strap key joins them: the rig in front pulls the one behind, so get in front to pull it out, or send it ahead to pull you."]
     ].forEach(([t, p]) => { const c = el("div", "panel"); c.append(el("h3", null, t), el("p", null, p)); g.append(c); });
@@ -701,6 +732,8 @@ class App {
     opt("Co-driver", "coDriver", [["voice", "Voice"], ["notes", "Notes only"], ["off", "Off"]]);      // rally stages only: the pace notes, on screen and read out
     opt("Trail score", "score", [[false, "Off"], [true, "On"]]);
     { const note = el("p", "sub kid-note"); note.textContent = "Each named obstacle is scored out of 10 as you clear it, with a total at the end. Touching with anything but the tires costs points, and so do rollovers, retries, the winch, traction boards and a strap pull. Bonus points: lockers off or smaller tires where the obstacle calls for more, and nothing added to the rig. Gear it came with does not count as added, and tire pressure, terrain modes, 4L and the sway bar are always free to use."; rows.push(note); }
+    opt("Damage", "damage", [[false, "Off"], [true, "On"]]);
+    { const note = el("p", "sub kid-note"); note.textContent = "Crashes, rocks, hard landings and weapons break things, on every trail, city and track: tires, wheels, steering, radiator, gearbox, engine and body panels. Stop and hold Repair to get out and fix it, the worst first. Back to trail makes the rig like new. The derby always has damage, and Kid controls never do."; rows.push(note); }
     opt("Tips", "tips", [[true, "On"], [false, "Off"]]);
     opt("Announcements", "news", [[true, "On"], [false, "Off"]]);
     { const note = el("p", "sub kid-note"); note.textContent = "Tips say how to drive an obstacle and what to try when you are stuck. Announcements are place and obstacle names, what you conquered and what other drivers are doing. Answers to a key you press, start signals, your times and connection problems always show."; rows.push(note); }
@@ -722,7 +755,7 @@ class App {
     releaseAll();      // no pedal carries over a pause
     if (!on) return this.closeSheet();
     const g = this.game, help = el("div", "keys-help");
-    [["W A S D", "Drive"], ["Space", "Handbrake"], ["1 2 3", "2H, 4H, 4L"], ["4  5", "Traction control (On, Sport, Off), launch control"], ["0", "Night and day"], ["F  R", "Front and rear lockers"], ["B", "Sway bar"], ["N", "Turn assist"], ["K  [  ]", "Trail control, slower, faster"], ["T", "Tire pressure"], ["M", "Terrain mode"], ["X  V  H", "Winch, boards, dig"], ["Z", "Winch pull in"], ["J  U", "Convoy ahead or behind, tow strap"], ["Y", "Retry the obstacle"], ["O", "Skip to the next obstacle (or past the one you are in)"], ["L", "Jump to the convoy rig"], ["C", "Camera"], ["I  .  ,", "Shift by hand, up, down"], ...(g.gear.has("nitrous") ? [["G", "Nitrous"]] : []), [g.gear.has("nitrous") ? "7" : "G", "Hide or show the rig controls"], ...(g.net && !g.net.local ? [["J", "Voice chat: on, then mute and unmute"]] : []), ...(g.net ? [["6", "Regroup: everyone to the rig in front"], ["Enter", "Ready, when a race is called. On the drag strip: Start, or Line up"]] : []), ["⌫", "Back to trail"]].forEach(([k, t]) => { const kb = el("kbd", null, k); help.append(kb, el("span", null, t)); });
+    [["W A S D", "Drive"], ["Space", "Handbrake"], ["1 2 3", "2H, 4H, 4L"], ["4  5", "Traction control (On, Sport, Off), launch control"], ["0", "Night and day"], ["F  R", "Front and rear lockers"], ["B", "Sway bar"], ["N", "Turn assist"], ["K  [  ]", "Trail control, slower, faster"], ["T", "Tire pressure"], ["M", "Terrain mode"], ["X  V  H", "Winch, boards, dig"], ["Z", "Winch pull in"], ["J  U", "Convoy ahead or behind, tow strap"], ["Y", "Retry the obstacle"], ["O", "Skip to the next obstacle (or past the one you are in)"], ["L", "Jump to the convoy rig"], ["C", "Camera"], ["I  .  ,", "Shift by hand, up, down"], ...(g.gear.has("nitrous") ? [["G", "Nitrous"]] : []), [g.gear.has("nitrous") ? "7" : "G", "Hide or show the rig controls"], ...(this.settings.damage ? [["8", "Hold to get out and repair the rig"]] : []), ...(g.net && !g.net.local ? [["J", "Voice chat: on, then mute and unmute"]] : []), ...(g.net ? [["6", "Regroup: everyone to the rig in front"], ["Enter", "Ready, when a race is called. On the drag strip: Start, or Line up"]] : []), ["⌫", "Back to trail"]].forEach(([k, t]) => { const kb = el("kbd", null, k); help.append(kb, el("span", null, t)); });
     // with a controller in the hand, its layout comes first
     if (this.padUI.pads.connected) { const ph = el("div", "keys-help pad-help"); this.padUI.helpRows().forEach(([k, t]) => ph.append(el("kbd", null, k), el("span", null, t))); this._padHelp = ph; } else this._padHelp = null;
     // a new rig or its gear right here, without leaving the trail; not in a race or a derby, where it would be a new one
@@ -731,7 +764,7 @@ class App {
       btn("Resume", "key-amber", () => g.togglePause()),
       (() => { const r = el("div", "row"); r.append(btn(g.derby ? "Flip upright" : "Last checkpoint", "", () => { g.togglePause(); g.reset(true); }), btn(g.rally ? "Restart stage" : g.derby ? "Start over" : "Restart trail", "", () => { if (this.seat && g.raceSetup) return this.seat.again(); if (g.derby && g.net) return this.derbyAgain(); this.closeSheet(); this.drive(g.trailId, g.rally && !this.net ? g.rig.id : undefined); }), ...(g.race && g.race.setup || g.derby ? [] : [rig]), ...(this.seat ? [btn(this.seat.keys || this.seat.mate.keys ? "Swap controls" : "Swap controllers", "", () => this.seat.swap())] : []), btn(this.seat ? "End split screen" : "Quit to trails", "", () => this.leave())); return r; })(),
       ...(g.net ? [this._nextRow()] : []),
-      ...(g.net && !g.net.local ? [btn("Friends and room code", "", () => this.roomSheet({ menu: true })), ...this.voiceRows()] : []), ...this.settingsRows(k => { if (k === "units") g.hud.unit.textContent = this.settings.units === "km" ? "km/h" : "mph"; }), ...(this._padHelp ? [this._padHelp] : []), help);
+      ...(g.net && !g.net.local ? [btn("Friends and room code", "", () => this.roomSheet({ menu: true })), ...this.voiceRows()] : []), ...this.settingsRows(k => { if (k === "units") g.hud.unit.textContent = this.settings.units === "km" ? "km/h" : "mph"; if (k === "damage") g.setDamage(this.settings.damage); }), ...(this._padHelp ? [this._padHelp] : []), help);
   }
   // ---------------------------------------------------------------- online convoy: host a room or join one with its code
   _me() { return this.seat ? { name: this.seat.callsign, rig: this.save.rig, gear: this.build() } : { name: (this.save.name || "").trim().slice(0, 16), rig: this.save.rig, gear: this.build() }; }
@@ -898,7 +931,7 @@ class App {
     this.openSheet(el("p", "kicker", t.name), el("h2", null, "Pick your rally car"), el("p", "sub", "Both are all-wheel drive Group B cars, made for gravel. Your own rig can run the stage too."), row, foot); return true;
   }
   async drive(trailId, rigId, gear, net, together) {
-    if (this.mode === "split" && !this.seat) return this.split.begin(trailId);      // each half drives it for itself
+    if (this.mode === "split" && !this.seat) this._letGo(); if (this.mode === "split" && !this.seat) return this.split.begin(trailId);      // each half drives it for itself
     if (!rigId && !net && !this.seat && this._rallyAsk(trailId)) return;
     this._editOff();
     { const id = this.save.rig, was = Array.isArray(this.save.recent) ? this.save.recent : []; this.save.recent = [id, ...was.filter(x => x !== id)].slice(0, 4); }      // the lot shows the rigs driven last near the front
@@ -907,7 +940,7 @@ class App {
     if (this.net && this.net !== net) this.net.close();
     this.net = net || null; const leg = net ? net.leg : 0; if (net) { if (!net.pair) net.onTrail = () => this.moved(net); net.onHost = () => this._hostNew(); this._wasHost = net.isHost; rigId = net.info.rig; gear = net.info.gear; }
     const t = placeIn(this.catalog, trailId) || this.catalog.trails.find(x => x.id === trailId);
-    this._leaveCamp(); if (this.tripView) { this.tripView.dispose(); this.tripView = null; }      // two pictures at once would be too much for a phone
+    this._letGo();      // two pictures at once would be too much for a phone
     this.menu.hidden = true; this.loading.hidden = false;
     document.getElementById("load-title").textContent = this.mode === "derby" && trailId === "k4" ? "Demolition derby" : t.name;
     const bar = document.getElementById("load-bar"), text = document.getElementById("load-text");
@@ -947,7 +980,7 @@ class App {
   // Out of the drive. In a split screen that is the end of it for both, so it is asked twice while the other is driving.
   leave() { if (this.seat && !this.seat.mayEnd()) return this.padUI.say(this.seat.other + " is still driving. Press again to end it for both."); this.closeSheet(); this.quit(); }
   // This half is closing: give the graphics memory and the sound back at once, not when the browser gets round to it.
-  shut() { this._shut = true; if (this.game) { this.game.dispose(); this.game = null; } if (this.sound.ctx) this.sound.ctx.close().catch(() => {}); if (this.sound.keep) this.sound.keep.pause(); this.persist(); if (this.renderer) { this.renderer.dispose(); this.renderer.forceContextLoss(); } }
+  shut() { this._shut = true; this._letGo(); if (this.game) { this.game.dispose(); this.game = null; } if (this.sound.ctx) this.sound.ctx.close().catch(() => {}); if (this.sound.keep) this.sound.keep.pause(); this.persist(); if (this.renderer) { this.renderer.dispose(); this.renderer.forceContextLoss(); } }
   quit() { if (this.seat) return this.seat.end(); if (this.net) { this.net.close(); this.net = null; } if (this.game) { const s = this.game.world.meta.state; const pit = !!this.game.derby; this._keepMud(); this.game.dispose(); this.game = null; this.renderer.clear(); if (pit) return this.derbyScreen(); this.pickTrail(s); } this.state = "menu"; }
 }
 new App();

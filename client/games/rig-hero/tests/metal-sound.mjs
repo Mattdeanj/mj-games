@@ -5,7 +5,7 @@ import fs from "node:fs";
 import { serve } from "./serve.mjs";
 const pw = await import(process.env.PLAYWRIGHT_MODULE || "playwright").catch(() => import("/opt/node22/lib/node_modules/playwright/index.mjs"));
 const { chromium } = pw.default || pw, out = process.argv[2], s = await serve(), b = await chromium.launch(), page = await b.newPage();
-await page.goto(s.url);
+await page.goto(s.url + "blank");      // an empty page of this site: the menu would only be in the way
 const r = await page.evaluate(async () => {
   const { Sound } = await import("./js/audio.js"), sr = 44100;
   // [name, part, level, speed, hardness, seconds, hits: [second, part, how hard]]

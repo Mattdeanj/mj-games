@@ -22,6 +22,7 @@ const TC = ["2H", "4H", "4L"];
 // and with their winch line on another driver (tie.js): 25 its length, 26 2 when it is doubled, else 1 (0, 0 with none, where more follows)
 // A rig with a gun (js/cannon.js) then adds 27 where its turret points, 28 how high the gun is, 29 how many rounds it has fired, 30-32 where the last one went.
 // The Tumbler, the Batpod and the DB5 (js/gadgets.js) use the same six for their blasts: 27 how big the last was, 28 nothing, 29 how many, 30-32 where
+// A rig with weapons that are aimed ends with 38 which guns are firing (the bits in STREAM, js/cannon.js), and where a car's weapons point: 39 to the side, 40 up (33-37 are 0 until it has hit another).
 // Once this rig has hit another: 33 which driver's, 34-36 all it has pushed that one so far (kN s along x and z, and turn, rad/s), 37 a number for that count (a new one starts from nothing). See RemoteRig.step.
 const num = id => +String(id).replace(/\D/g, "") || 0;      // a driver's id as a number
 const YIELD = 0.3, BACK = 0.5, GIVE = 3, MOST = 20;      // s a push of ours lasts on a friend's rig before their own reports show it, s it takes to ease back onto them, m it may be moved; m/s the most one report may push us
@@ -32,6 +33,7 @@ export function pack(veh, s, inp, t, ms = 0) {
   const flags = Math.max(0, TC.indexOf(veh.tc)) | (veh.rearLock ? 4 : 0) | (veh.frontLock ? 8 : 0) | (veh.sway ? 16 : 0) | (inp && (inp.brake > 0.05 || inp.handbrake) ? 32 : 0) | (inp && inp.reverse ? 64 : 0);
   let slip = 0; for (let i = 0; i < 4; i++) slip = slip * 10 + Math.min(9, Math.round((W[i].slip || 0) * 9));
   const G = veh.gun, h = G && G.hit, R = veh.rammed, gun = G ? [r3(G.yaw), r3(G.el), G.n, ...(h ? h.map(r3) : [0, 0, 0])] : veh.blasts ? [veh.blasts.size, 0, veh.blasts.n, ...veh.blasts.p.map(r3)] : R ? [0, 0, 0, 0, 0, 0] : []; if (R) gun.push(R.id, r3(R.x), r3(R.z), r3(R.turn), R.key);
+  const S = veh.sight; if (G || veh.blasts) { if (!R) gun.push(0, 0, 0, 0, 0); gun.push(veh.firing || 0, S ? r3(S.yaw) : 0, S ? r3(S.el) : 0); }
   const line = veh.winch && veh.winch.to ? [r3(veh.winch.len), veh.winch.double ? 2 : 1] : gun.length ? [0, 0] : [];
   return [r3(t), r3(p[0]), r3(p[1]), r3(p[2]), r4(q[0]), r4(q[1]), r4(q[2]), r4(q[3]), r3(v[0]), r3(v[1]), r3(v[2]), r3(veh.steer),
     r3(W[0].c), r3(W[1].c), r3(W[2].c), r3(W[3].c), r3(W[0].roll % 6283.185), r3(W[1].roll % 6283.185), r3(W[2].roll % 6283.185), r3(W[3].roll % 6283.185), flags, Math.round(s * 10) / 10, slip, trailNo(veh.world.meta.place || veh.world.meta.id), ms || 0, ...line, ...gun];
@@ -138,6 +140,7 @@ export class RemoteRig {
     }
     v.wade = wet ? 0.3 : 0; if (v.tracks) v.tracks.follow(W);
     if (v.gun && A.length > 32 && B.length > 32) { let d = B[27] - A[27]; if (d > Math.PI) d -= 2 * Math.PI; else if (d < -Math.PI) d += 2 * Math.PI; v.gun.yaw = A[27] + d * f; v.gun.el = L(28); }
+    this.firing = B[38] || 0; if (!v.gun && A.length > 40 && B.length > 40) { const S = v.sight || (v.sight = { yaw: 0, el: 0, far: 90, aim: null, off: false }); S.yaw = L(39); S.el = L(40); }
   }
   ahead() { return this.s > this.g.s; }
   place() { /* its own driver places it */ }
@@ -190,7 +193,7 @@ export class RemoteRig {
   _struck([, x, z, turn]) {
     const me = this.g.veh, v = this.veh, l = Math.hypot(x, z) * 1000; if (!l || Math.hypot(me.p[0] - v.p[0], me.p[2] - v.p[2]) > 15 || this.g.drag && this.g.drag.still()) return;
     const left = Math.max(0, l - this.own); this.own = Math.max(0, this.own - l); const k = Math.min(left, MOST * me.mass) / l, dv = l * k * me.inv; if (!k) return;
-    me.v[0] += x * 1000 * k * me.inv; me.v[2] += z * 1000 * k * me.inv; me.w[1] += Math.max(-3, Math.min(3, turn * k)); me.bumped = Math.max(me.bumped || 0, dv); if (dv > 1) me._hit((dv - 0.5) * 3, "rig");
+    me.v[0] += x * 1000 * k * me.inv; me.v[2] += z * 1000 * k * me.inv; me.w[1] += Math.max(-3, Math.min(3, turn * k)); me.bumped = Math.max(me.bumped || 0, dv); if (dv > 1) me._hit((dv - 0.5) * 3, "rig"); if (me.harm) me.harm.met(dv * (me.mass + v.mass) / v.mass, v, (me.p[0] + v.p[0]) / 2, (me.p[2] + v.p[2]) / 2, x * 1000 / l, z * 1000 / l, 0.5);
   }
   // Two rigs that touch, theirs on another device. Theirs is seen a moment late, so the two screens seldom see the same hit. Each works
   // out what it sees, on both rigs: ours is moved, theirs is moved here for the moment until its reports show it (kick, off), and the

@@ -32,6 +32,8 @@ const SCENES = [
   ["monaco-f1", "?trail=k5&mode=race&rig=red-bull-rb1&gear=nitrous,thrusters"],
   ["arena", "?trail=k4&rig=grave-digger&gear=nitrous"],
   ["derby", "?trail=k4&mode=derby&rig=tumbler&gear=nitrous"],      // the damage picture, how many are left, and the weapons
+  ["damage", "?trail=t34&rig=jeep-wrangler-jl&gear=winch,nitrous,thrusters,tow-strap&hurt"],      // the Damage switch on, and the rig hurt: the damage picture and the Repair key
+  ["damage-arena", "?trail=k4&rig=grave-digger&gear=nitrous&hurt"],
   ["raceday", "?trail=k7&rig=audi-quattro-s1&gear=nitrous"],
   ["rally", "?trail=k50&rig=audi-quattro-s1&gear=nitrous"],      // a rally stage: the pace notes with the gauges, the start count
   ["city", "?trail=k20&rig=jeep-wrangler-jl&gear=nitrous,winch"],
@@ -137,6 +139,7 @@ for (const touch of [true, false]) {
     await page.waitForFunction(() => window.__rh && window.__rh.game && window.__rh.game.running, null, { timeout: 120000 });
     if (room) await online(page);
     await page.evaluate(() => { window.__rh.game.running = false; });
+    if (q.includes("&hurt")) await page.evaluate(() => { const g = window.__rh.game; g.settings.damage = true; g.setDamage(true); const D = g.harm.me.dmg; D.wheel(0, 200, null); D.rad = 0; D.taken = 60; D.engine = 40; g.harm.tick(1 / 60); });
     const has = await page.evaluate(() => { const g = window.__rh.game; return { panel: !!(g.gadgets && g.gadgets.panel), manual: !!g.hud.shifter.el }; });
     for (const [view, W, H, t, safe] of VIEWS) {
       if (t !== touch || (filter && !scene.includes(filter) && !views.includes(view))) continue;

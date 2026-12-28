@@ -28,7 +28,7 @@ export class DerbyLink {
   constructor(derby) {
     this.d = derby; this.g = derby.g; const net = this.net = this.g.net; this.leg = net.leg; this.phase = "wait"; this.t = 0; this.out = []; this.sentAt = -1; this.hits = new Map(); this.here = new Set(); this.ready = new Set(); this.rivals = []; this.early = []; this.lead = ""; this.whereAt = 0; this.checked = false; this.old = false;
     this.auto = net.local || !!this.g.inLine;      // two on one screen, and a room that goes again, start by themselves; a room just opened waits for its host to say so
-    net.onPit = (from, a) => { try { this.take(from, a); } catch (e) { console.error(e); } };
+    net.onPit = this._on = (from, a) => { try { this.take(from, a); } catch (e) { console.error(e); } };
   }
   get you() { return this.net.you; }
   get ids() { return [this.you, ...this.net.drivers.map(d => d.id)]; }
@@ -189,5 +189,5 @@ export class DerbyLink {
   lost() { this.dead = true; this.g.hud.say("Your connection was away too long, and the derby went on without you. You are in the next one.", 8); this.d.lost(); }
   // Back in the room after a dropped connection, in a new seat: the same.
   reseated() { if (this.phase !== "wait") this.lost(); else { this.here.clear(); this.told = false; } }
-  dispose() { this.dead = true; if (this.net.onPit) this.net.onPit = null; }
+  dispose() { this.dead = true; if (this.net.onPit === this._on) this.net.onPit = null; }
 }

@@ -4,6 +4,7 @@
 //
 // openTrip(app) is called by App.pickTrail in place of the list. It works for a plain run, a race, recovery jobs and a
 // split screen (app.mode), each with the places it can be driven in.
+import { CampView } from "./camp.js";
 import { TripView, LEVELS, PLACE, levelOf } from "./trip-view.js";
 import { RATED, loadLand, readyLands } from "./land.js";
 import { fmtTime } from "./hud.js";
@@ -23,6 +24,7 @@ export const drivable = (app, t) => t.built && !(purpose(app) === "jobs" && t.st
 export function openTrip(app, want, places) {      // places: only the circuits, cities and the like
   if (app._raceOnce) { app._raceOnce = false; if (app.mode === "race") app.mode = ""; }      // a race asked for on one trailhead's board was for that drive
   const mode = app.mode, jobs = mode === "jobs", race = mode === "race", split = mode === "split", list = app.catalog.trails.filter(t => drivable(app, t) && (!places || t.state === "TRK")), by = id => list.find(t => t.id === id), done = t => !!(app.save.best[t.id] && app.save.best[t.id].time);
+  const here = () => !!view && !view.dead && app.tripView === view;      // still this screen's picture: the next screen may have it by now
   let step = "map", trail = null, view = null, room = null, shown = "", stop = -1, tags = [], stops = [];
   const title = split ? "Split screen: pick a trail" + (app.split.play === "jobs" ? " for the jobs" : app.split.play === "race" ? " to race" : "") : jobs ? "Recovery jobs: pick a trail" : race ? "Race: pick a trail" : places ? "Pick a place" : "Pick a trail";
   const pic = el("div", "trip-pic"), over = el("div", "trip-over"), bar = el("div", "bar trip-bar"), head = el("h2", null, title), board = el("div", "trip-board"), info = el("div", "trip-info"); board.hidden = true;
@@ -63,7 +65,7 @@ export function openTrip(app, want, places) {      // places: only the circuits,
     if (!view) return; if (from === "board") view.toMap(HOME);
     const show = () => view.pick(t.id).then(L => { if (!L || step !== "land" || trail !== t) return; const N = L.stops.length, rated = L.stops.some(s => s.rating); if (!t.blurb || N) more.textContent = N ? (rated ? N + (N === 1 ? " obstacle" : " obstacles") + (clean ? ", " + clean + " driven clean" : "") + ". Tap one, or turn the land with your finger." : N + " places along the way. Tap one, or turn the land with your finger.") : t.blurb || "Turn the land with your finger."; if (jobs) more.prepend("Rigs are stuck beside this trail: pull each one clear with your strap or winch. "); if (t.built.approx) more.append(" This trail isn't named on the open map, so you drive a run of the park's mapped tracks.");
       over.innerHTML = ""; stops = L.stops.map((s, i) => { const b = el("button", "stop"); b.type = "button"; b.setAttribute("aria-label", s.name + (s.rating ? ", rated " + s.rating + " of 5" : "")); b.onclick = () => mark(i); b.append(Object.assign(el("i", null, s.rating ? String(s.rating) : ""), { style: "background:" + (s.rating ? RATED[s.rating] : "#f1e8d6") })); over.append(b); return b; }); over.classList.toggle("plain", !rated); over.classList.toggle("tight", N > 8); view.dirty = true; }).catch(e => { console.error(e); if (step === "land" && trail === t) more.textContent = "The land didn't load. You can still drive it."; });
-    if (from === "board") setTimeout(() => { if (step === "land" && trail === t && view && !view.dead) show(); }, 190); else show();
+    if (from === "board") setTimeout(() => { if (step === "land" && trail === t && here()) show(); }, 190); else show();
     const mark = i => { const s = view.land && view.land.stops[i]; if (!s) return; stop = i; view.land.mark(i); view.dirty = true; const b = el("b", null, s.name); more.replaceChildren(b); if (s.rating) { const d = el("span", "diamonds", "◆".repeat(s.rating) + "◇".repeat(5 - s.rating)); d.style.color = RATED[s.rating]; d.setAttribute("aria-label", "rated " + s.rating + " of 5"); more.append(d); if (log && log.clean[s.name]) more.append(el("span", "ok", "✓ driven clean")); } if (s.note) more.append(el("span", "note", s.note)); stops.forEach((q, k) => q.setAttribute("aria-pressed", k === i)); }; pickStop = mark;
   };
   let pickStop = () => {};
@@ -84,7 +86,7 @@ export function openTrip(app, want, places) {      // places: only the circuits,
       foot.append(btn(plan.friends ? "Open a room" : plan.rivals ? "Race" : jobs ? "Take the call" : "Drive", "key-amber board-go", () => start(t, true))); if (f) { const k = board.querySelector('[data-opt="' + f + '"]'); if (k) k.focus({ preventScroll: true }); } };
     board.append(rows, foot); const full = () => { const was = plan.rivals, vis = board.style.cssText; if (racing && !plan.friends) plan.rivals = 3; draw(); board.hidden = false; board.style.cssText = "visibility:hidden;left:0;top:0;width:" + clear()[2] * (clear()[2] > 700 ? 0.84 : 0.94) + "px"; const h = board.offsetHeight; board.hidden = true; board.style.cssText = vis; plan.rivals = was; draw(); return h; }, need = full();      // as high as it gets with every row out
     board.classList.toggle("flat", !view); const id = t.id; if (!view) { board.hidden = false; return; }
-    const ready = (biome, dunes = false) => { if (step !== "board" || trail.id !== id || !view || view.dead) return; view.toBoard(t.name, t.state === "TRK" ? miles(t.built.length) : app.stateName(t.state) + "  ·  " + miles(t.built.length), need, Object.assign({ biome, dunes }, sky(t))); };
+    const ready = (biome, dunes = false) => { if (step !== "board" || trail.id !== id || !here()) return; view.toBoard(t.name, t.state === "TRK" ? miles(t.built.length) : app.stateName(t.state) + "  ·  " + miles(t.built.length), need, Object.assign({ biome, dunes }, sky(t))); };
     loadLand(id).then(d => ready(d.biome, d.dunes), () => ready("forest"));
   };
   const placeBoard = () => { if (!view._board) return; const [x, y, w, h] = view.faceBox(); board.style.left = x.toFixed(1) + "px"; board.style.top = y.toFixed(1) + "px"; board.style.width = w.toFixed(1) + "px"; board.style.height = h.toFixed(1) + "px"; if (board.hidden && view.at === "board") { board.hidden = false; if (document.body.classList.contains("pad")) { const f = board.querySelector(".board-go"); if (f) f.focus({ preventScroll: true }); } } };
@@ -102,9 +104,10 @@ export function openTrip(app, want, places) {      // places: only the circuits,
     // (onframe: the cards follow the part of the map in view, however it was moved)
     const how = { quality: S.quality, clear, onpins, onframe: () => { if (step === "map" && view.at === "map") placePins(); else if (step === "land") placeStops(); else if (step === "board") placeBoard(); const { x, y, w } = view.view; if (step === "map" && (!shown || Math.abs(w - shown.w) > 1 || Math.hypot(x - shown.x, y - shown.y) > w * 0.05)) { shown = { x, y, w }; sift(); } }, ontap: (x, y) => {
       if (step === "map") { let q = null, d = 34; for (const p of tags) { const e = Math.hypot(p.x - x, p.y - y); if (e < d) { d = e; q = p; } } if (q) q.b.click(); } else if (step === "land" && view.land) { let k = -1, d = 40; stops.forEach((b, i) => { const [a, c] = view.toScreen(view.headOf(i)), e = Math.hypot(a - x, c - y); if (e < d) { d = e; k = i; } }); if (k >= 0) pickStop(k); } } };
-    if (camp) (view = app.tripView = camp).lean(pic, how); else view = app.tripView = new TripView(pic, how);
+    if (camp) { view = app.tripView = camp; if (!camp.camp) camp.setting(HOME); camp.lean(pic, how); } else view = app.tripView = S.quality === "low" ? new TripView(pic, how) : new CampView(pic, how); view.q = S.quality;      // (a CampView, so that going home from here does not begin from nothing)
+    const rig = RIG[app.save.rig], ids = app.build(), fresh = !camp || camp.rigKey !== rig.id + "|" + ids.join(); if (camp && fresh) { camp.mud = app.save.mud && app.save.mud[rig.id]; camp.canvas.classList.add("dark"); }      // another rig since: the one that has gone is not shown
     view.setTrails(list.map(t => ({ id: t.id, state: t.state, difficulty: t.difficulty, arena: t.arena, built: t.built, done: done(t) })));
-    if (!camp) view.setRig(RIG[app.save.rig], app.build()); view.ready.then(mapUp, e => { console.error(e); if (view && view.canvas.isConnected) app.trails(want); });      // no map to be had: the list
+    if (fresh) view.setRig(rig, ids).then(() => { if (camp && here()) requestAnimationFrame(() => camp.canvas.classList.remove("dark")); }); view.ready.then(mapUp, e => { console.error(e); if (view && view.canvas.isConnected) app.trails(want); });      // no map to be had: the list
   } catch (e) { console.error(e); view = null; return app.trails(want); }      // this browser gives no second picture: the list
   if (window.ResizeObserver) { const ro = new ResizeObserver(() => { if (!sheet.isConnected) return ro.disconnect(); room = null; }); ro.observe(app.menu); ro.observe(sheet); ro.observe(bar); }
   if (document.body.classList.contains("pad")) cards[0].focus({ preventScroll: true });

@@ -3,7 +3,8 @@
 //
 // The keys are there at once and never wait for the picture. Behind them stands, in this order: the camp as it was last time
 // (a small JPEG kept with the saved copy of this screen, see index.html), or the rig's own print; then the live camp, faded in.
-// Low graphics draws the camp once, keeps that as its picture and lets the 3D go.
+// Low graphics draws the camp once, keeps that as its picture and lets the 3D go. Otherwise the camp is kept while the other
+// screens are up (App.show), and coming home is that same picture again, at once.
 import { CampView } from "./camp.js";
 import { lightNow } from "./hour.js";
 import { loadLand } from "./land.js";
@@ -11,7 +12,7 @@ import { RIG } from "./rigs.js";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (label, cls, fn) => { const b = el("button", "key " + (cls || ""), label); b.type = "button"; b.onclick = fn; return b; };
-const miles = m => (m / 1609.34).toFixed(1) + " mi", KEPT = "rig-hero-home", LOOK = 2;      // LOOK: one more each time the camp is drawn differently, or Low keeps showing the old picture
+const miles = m => (m / 1609.34).toFixed(1) + " mi", KEPT = "rig-hero-home", LOOK = 3;      // LOOK: one more each time the camp is drawn differently, or Low keeps showing the old picture
 const ICON = {
   trails: "M2 20 9 7l4 7 3-4 6 10z M9 7v0",
   tracks: "M5 21V3 M5 4h13l-3 4 3 4H5",
@@ -91,6 +92,7 @@ export function openHome(app, warm) {
     P.forEach((p, i) => { const b = spots[i], x = p.x.toFixed(1) + "px", y = p.y.toFixed(1) + "px"; if (b.style.left !== x) b.style.left = x; if (b.style.top !== y) b.style.top = y;
       const dx = p.ax - p.x, dy = p.ay - p.y, L = Math.hypot(dx, dy), s = stems[i], inX = fx < p.ax && p.ax < fx + fw, on = L > p.h / 2 + 3 && inX && p.ay > fy && p.ay < fy + fh; s.style.opacity = on ? 1 : 0; if (on) { s.style.left = x; s.style.top = y; s.style.width = L.toFixed(1) + "px"; s.style.transform = "rotate(" + Math.atan2(dy, dx).toFixed(3) + "rad)"; } });
     app.menu.classList.add("placed");
+    const W = view.w, H = view.h, Q = (app._stood || (app._stood = {}))[W + "x" + H] = {}; P.forEach((p, i) => { Q[spots[i].dataset.id] = [(p.x / W * 100).toFixed(2) + "%", (p.y / H * 100).toFixed(2) + "%"]; });      // (for coming back, however soon)
   };
   const tap = (x, y) => { if (riding) return; let best = null, d = 74; for (const b of spots) { const [a, c] = view.toScreen(view.marks[b.dataset.id]), e = Math.hypot(a - x, c - y); if (e < d) { d = e; best = b; } } if (best) best.click(); };
 
@@ -101,22 +103,29 @@ export function openHome(app, warm) {
   keepCopy();
 
   // ---- the picture
-  const mud = S.mud && S.mud[rig.id], ids = app.build(), light = lightNow(), keyOf = () => [rig.id, ids.join("+"), next && next.id, light, mud ? Math.round(mud.m * 9) + "." + Math.round(mud.d * 9) : "", S.convoy || "", low ? "low" : "", shape(), LOOK].join("|").replace(/["<>&]/g, "");
+  const mud = S.mud && S.mud[rig.id], ids = app.build(), light = lightNow(), scene = [rig.id, ids.join("+"), next && next.id, light, mud ? Math.round(mud.m * 9) + "." + Math.round(mud.d * 9) : "", S.convoy || ""], keyOf = () => [...scene, low ? "low" : "", shape(), LOOK].join("|").replace(/["<>&]/g, "");
   const here = () => pic.isConnected && app.menu.classList.contains("camp"); let run = 0;
   const keepStill = async v => { const key = keyOf(), src = await v.still(); if (!src || !here()) return false; app._still = { key, rig: rig.id, src }; const n = el("img", "camp-still"); n.alt = ""; n.src = src; n.dataset.key = key; n.dataset.rig = rig.id; try { await n.decode(); } catch (e) { /* shown all the same */ } if (!here()) return false; pic.querySelector(".camp-still").replaceWith(n); keepCopy(); return true; };
   const wait = (test, ms) => new Promise(done => { const t0 = performance.now(), look = () => { if (test()) return done(true); if (!here() || performance.now() - t0 > ms) return done(false); setTimeout(look, 60); }; look(); });
+  const calls = { clear, onmarks: () => { if (view && app.campView === view) place(); }, ontap: tap }, mine2 = v => { view = app.campView = v; v.q = app.settings.quality; v.shows = scene.join("|"); v.held = () => !app.sheet.hidden; };
+  // The camp has been standing here a moment: the garage is got ready up the road, so that the ride there ends in it.
+  const later = v => setTimeout(() => { if (here() && view === v && app.campView === v && !riding) app._shopReady(); }, 900);
   const start = async () => {
     const mineRun = ++run; if (low && img.isConnected && was && was.key === keyOf()) return;      // Low: the picture is there already
     await warm; const biome = next ? await loadLand(next.id).then(d => d.biome, () => "forest") : "forest"; if (!here() || mineRun !== run || app.campView) return;
-    let v; try { v = new CampView(pic, { quality: app.settings.quality, clear, set: { biome, light }, mud, onmarks: () => { if (view === v) place(); }, ontap: tap }); } catch (e) { console.error(e); return; }      // no second picture to be had: the print stays
-    view = app.campView = v; const pal = navigator.connection?.saveData ? Promise.resolve() : v.setRig(rig, ids).then(() => v.friend(S.convoy, rig.id)); if (navigator.connection?.saveData) v.setRig(rig, ids);
+    let v = app._take("camp"), rigged; if (v) { mine2(v); rigged = v.wake(pic, { ...calls, set: { biome, light }, mud, rig, ids }); }
+    else try { v = new CampView(pic, { quality: app.settings.quality, set: { biome, light }, mud, ...calls }); mine2(v); rigged = v.setRig(rig, ids); } catch (e) { console.error(e); return; }      // no second picture to be had: the print stays
+    const pal = navigator.connection?.saveData ? Promise.resolve() : rigged.then(() => v.friend(S.convoy, rig.id));
     if (!await wait(() => v.dead || v.settled(), 60000) || v.dead || view !== v) return;
     if (!low) v.canvas.classList.add("up");
     await Promise.race([pal, new Promise(r => setTimeout(r, 8000))]); await wait(() => v.dead || v.move || !v.pal || v.pull === 1, 6000); if (v.dead || v.move || !here() || view !== v) return;
-    await new Promise(r => setTimeout(r, 120)); if (v.dead || v.move || !here()) return; const ok = await keepStill(v); if (low && ok && app.campView === v) { app.campView = view = null; v.dispose(); }
+    await new Promise(r => setTimeout(r, 120)); if (v.dead || v.move || !here()) return; const ok = app._still && app._still.key === keyOf() && pic.querySelector(".camp-still").dataset.key === app._still.key || await keepStill(v); later(v); if (low && ok && app.campView === v) { app.campView = view = null; v.dispose(); }
   };
   if (window.ResizeObserver) { let first = true, due = 0; const ro = new ResizeObserver(() => { if (!here()) return ro.disconnect(); room = sizes = null; if (first) { first = false; return; } if (view && !view.dead) view.dirty = true; else if (low) { clearTimeout(due); due = setTimeout(() => { if (here() && !app.campView && !(app._still && app._still.key === keyOf())) start(); }, 400); } }); ro.observe(app.menu); ro.observe(sheet); }
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { room = sizes = null; if (view) view.dirty = true; });
-  requestAnimationFrame(() => setTimeout(start, 30));      // the keys first, then the picture
+  const kept0 = low ? null : app._take("camp");
+  if (kept0 && kept0.shows === scene.join("|") && kept0.camp && kept0.stood) {      // the camp as it was left: here at once
+    mine2(kept0); if (kept0.wake(pic, { ...calls, same: true })) app.menu.classList.add("back"); if (!kept0.pal && !navigator.connection?.saveData) kept0.friend(S.convoy, rig.id); later(kept0);
+  } else { app.kept.camp = kept0; requestAnimationFrame(() => setTimeout(start, 30)); }      // the keys first, then the picture
   if (document.body.classList.contains("pad")) { const f = sheet.querySelector(".home-drive"); if (f) f.focus({ preventScroll: true }); }
 }
