@@ -96,8 +96,10 @@ try {
   })();
   check(crash && Math.abs(crash.after - crash.before) < 0.12 * Math.abs(crash.before) && crash.now[1] > 1, "ramming the other rig shoves it along, and the push is shared by weight", crash && { before: Math.round(crash.before), after: Math.round(crash.after), speeds: crash.now.map(x => +x.toFixed(2)) });
   // ---- the strap
-  await page.evaluate(() => { const g = [...document.querySelectorAll(".split iframe")].map(f => f.contentWindow.__rh.game); g[0]._spawn(40, true); g[1]._spawn(32, true); }); await page.waitForTimeout(2500);
-  await half(1, () => window.__rh.game.toggleStrap()); check(await halfWait(2, () => !!window.__rh.game.veh.strap, null, 5000), "a strap from player 1 is on player 2's rig too");
+  await page.evaluate(() => { const g = [...document.querySelectorAll(".split iframe")].map(f => f.contentWindow.__rh.game); const w = g[0].world, y = s => { const o = {}; w.pathAt(s, o); return w.ground(o.x, o.z); }; let at = 40, best = 9; for (let s = 20; s < 200; s += 2) { const d = Math.abs(y(s) - y(s - 4)) + Math.abs(y(s + 8) - y(s + 4)) + Math.abs(y(s + 8) - y(s)); if (d < best) { best = d; at = s; } } g[0]._spawn(at + 8, true); g[1]._spawn(at, true); }); await hold(0, 0, 1); await hold(1, 0, 1);      // (on the flattest piece near the start, handbrakes on)
+  for (let i = 0; i < 40 && !(await see(1).then(a => Math.abs(a.v) < 0.5) && await see(2).then(a => Math.abs(a.v) < 0.5)); i++) await page.waitForTimeout(300); await page.waitForTimeout(600);
+  await half(1, () => window.__rh.game.toggleStrap()); check(await halfWait(2, () => !!window.__rh.game.veh.strap, null, 5000), "a strap from player 1 is on player 2's rig too", await half(1, () => { const g = window.__rh.game; return g.hud.hint.textContent + " " + g.veh.speed.toFixed(2) + " " + g.convoy.veh.speed.toFixed(2) + " m/s"; }));
+  await hold(0, 0, 0); await hold(1, 0, 0);
   B = await see(2); await half(1, () => { window.__rh.game.setTC("4L"); window.__rh.hooks = { input: () => ({ drive: 0.6, brake: 0, steer: 0, reverse: false, handbrake: false }) }; }); await page.waitForTimeout(7000);
   const B2 = await see(2); check(dist(B.p, B2.p) > 1.5, "player 1 pulls player 2 along", dist(B.p, B2.p).toFixed(1) + " m");
   await half(2, () => window.__rh.game.convoy.strap && window.__rh.game.toggleStrap()); await beat(5); check(!(await see(1)).strap, "and player 2 can take it off");

@@ -33,6 +33,7 @@ export class Drag {
   nose(veh) { return this.along(veh.hook(1, this._f)); }
   lane() {
     const g = this.g; if (!g.net) return LANE;
+    if (g.net.local) return g.net.first ? -LANE : LANE;      // split screen: known before the other rig has loaded
     const ids = [g.net.you, ...g.remotes.keys()].sort(), k = Math.max(0, ids.indexOf(g.net.you));
     return ids.length <= 2 ? (k ? LANE : -LANE) : [-6.6, -2.2, 2.2, 6.6][k % 4];
   }
