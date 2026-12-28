@@ -54,7 +54,13 @@ export class CampView extends TripView {
   setting(o) { if (boot) { o = boot; boot = null; } else if (this.camp && o.biome && this.at !== "camp") this._strike(); const was = this.sky; super.setting(o); if (this.camp && this.sky !== was) this._moon(); }
   // The camp's own light on a sky just built: at the start, and again when the browser has taken the picture away and given it back.
   _moon() {
-    if (this.dark) { this.sky.sun.intensity *= 2.4; this.hemi.intensity *= 3; const U = this.sky.dome.material.uniforms; U.uZ.value.multiplyScalar(1.8); U.uH.value.multiplyScalar(1.5); }      // a clear night with a moon: the friend and the trees are seen
+    if (this.dark) {
+      this.sunDir.set(-0.67, 0.21, 0.71).normalize();
+      this.sky.sun.color.set("#a5caff"); this.sky.sun.intensity = 1.35;
+      this.hemi.color.set("#adcaff"); this.hemi.groundColor.set("#746888"); this.hemi.intensity = 0.62;
+      const U = this.sky.dome.material.uniforms;
+      U.uZ.value.setRGB(0.005, 0.012, 0.036); U.uH.value.setRGB(0.045, 0.075, 0.13);
+    }
     const sh = this.sky.sun.shadow.camera; Object.assign(sh, { left: -7.5, right: 7.5, top: 7.5, bottom: -7.5 }); sh.updateProjectionMatrix();
   }
   ground(x, z) { try { return this.place._rise ? this.place._rise(x, z) : 0; } catch (e) { return 0; } }
@@ -81,7 +87,28 @@ export class CampView extends TripView {
     K.add(new THREE.CylinderGeometry(0.055, 0.065, 0.05, 10), "#3b4a3c", 0.66, ty + 0.04, 0.14).add(new THREE.CylinderGeometry(0.02, 0.055, 0.05, 10), "#3b4a3c", 0.66, ty + 0.235, 0.14);
     // the fire ring, its logs, and two chairs drawn up to it
     const [fx, fz] = FIRE; K.at.makeTranslation(fx, 0, fz); for (let i = 0; i < 11; i++) { const a = i / 11 * PI * 2, s = 0.12 + r() * 0.05; K.add(new THREE.DodecahedronGeometry(s, 0), ["#8b857b", "#767069", "#9a9185"][i % 3], Math.cos(a) * 0.5, s * 0.5, Math.sin(a) * 0.5, r() * 3, r() * 3, r() * 3); }
-    K.add(new THREE.CylinderGeometry(0.42, 0.44, 0.03, 14), "#26211d", 0, 0.012, 0); for (let i = 0; i < 5; i++) { const a = i / 5 * PI * 2 + 0.3; K.rod(V(Math.cos(a) * 0.36, 0.05, Math.sin(a) * 0.36), V(-Math.cos(a) * 0.05, 0.34, -Math.sin(a) * 0.05), 0.045, i % 2 ? "#4a3322" : "#3a291c"); }
+    K.add(new THREE.CylinderGeometry(0.42, 0.44, 0.03, 14), "#26211d", 0, 0.012, 0);
+    const hot = new Bits(); hot.at.copy(K.at);
+    const lit = this.light !== "trail";
+    for (let i = 0; i < 76; i++) {
+      const a = r()*PI*2, d = Math.sqrt(r())*.38, size = .024 + .048*r();
+      const ember = lit && r() > .26;
+      (ember ? hot : K).add(new THREE.IcosahedronGeometry(size).scale(1,.62,1.2),
+        ember ? ["#ffae32","#ec3909","#a81b04","#ff6411"][i%4] : "#443c36",
+        Math.cos(a)*d, .049+r()*.028, Math.sin(a)*d, r(), r(), r());
+    }
+    for (let i=0;i<6;i++) {
+      const a=i*PI/3+.18, p=V(.38*Math.cos(a),.102,.38*Math.sin(a)),
+        q=V(-.12*Math.cos(a),.23+.13*r(),-.12*Math.sin(a));
+      K.rod(p,q,.061,i%2?"#251b17":"#362620",9);
+      for(let j=0;j<7;j++){
+        const b=a+j*PI*2/7, offset=V(Math.cos(b)*.054,.045*Math.cos(b-a),Math.sin(b)*.054);
+        const spark=lit && j%3===1;
+        (spark?hot:K).rod(p.clone().lerp(q,.12+r()*.37).add(offset),q.clone().add(offset),
+          spark?.006:.012,spark?"#ff6016":j%2?"#171414":"#67554b",4);
+      }
+    }
+    if(lit) G.add(hot.mesh(mat(new THREE.MeshBasicMaterial({vertexColors:true}))));
     for (const [a, d, c] of [[0.25, 1.55, "#a4492a"], [1.35, 1.6, "#2f5d62"]]) { const x = fx + Math.cos(a) * d, z = fz + Math.sin(a) * d; K.at.makeRotationY(Math.atan2(fx - x, fz - z)).setPosition(x, 0, z);
       K.box(0.52, 0.03, 0.46, c, 0, 0.42, 0.02, 0.1).box(0.52, 0.56, 0.03, c, 0, 0.7, -0.25, -0.22); for (const s of [-1, 1]) { K.rod(V(s * 0.27, 0, 0.24), V(s * 0.27, 0.98, -0.34), 0.014, "#2b2d2e"); K.rod(V(s * 0.27, 0, -0.26), V(s * 0.27, 0.62, 0.24), 0.014, "#2b2d2e"); K.box(0.06, 0.025, 0.46, "#2b2d2e", s * 0.27, 0.63, 0.02); } }
     { const x = fx - 0.95, z = fz + 0.95; K.at.makeTranslation(x, 0, z); for (let i = 0; i < 6; i++) K.rod(V(-0.3, 0.07 + (i / 3 | 0) * 0.12, i % 3 * 0.14), V(0.3, 0.07 + (i / 3 | 0) * 0.12, i % 3 * 0.14), 0.065, i % 2 ? "#6b4a30" : "#5a3e29"); }      // firewood
@@ -118,18 +145,81 @@ export class CampView extends TripView {
     this.place.group.traverse(o => { if (!o.isInstancedMesh) return; let hit = false; for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, M); p.setFromMatrixPosition(M).applyMatrix4(o.matrixWorld); const a = clamp((p.x - eye.x) * d.x + (p.z - eye.z) * d.z, 0, L), off = Math.hypot(p.x - eye.x - d.x * a, p.z - eye.z - d.z * a); if (off < 1.5 + a * 0.08 || (Math.hypot(p.x, p.z) < 34 && Math.abs(Math.atan2(p.x, -p.z) - YAW) < 1.05) || spots.some(s => Math.hypot(p.x - s[0], p.z - s[1]) < s[2])) { M.makeScale(0, 0, 0); o.setMatrixAt(i, M); hit = true; } } if (hit) o.instanceMatrix.needsUpdate = true; });
   }
   _fire(G, mat, lampAt) {
-    const m = this.flame = mat(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { uT: { value: 0.7 } },
-      vertexShader: "varying vec2 vU; void main(){ vU = uv; vec3 c = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz, d = normalize(vec3(cameraPosition.x - c.x, 0.0, cameraPosition.z - c.z)); vec3 s = vec3(d.z, 0.0, -d.x); gl_Position = projectionMatrix * viewMatrix * vec4(c + s * position.x + vec3(0.0, position.y, 0.0), 1.0); }",
-      fragmentShader: `uniform float uT; varying vec2 vU;
-        float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-        float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
-        void main(){ float x = (vU.x - 0.5) * 2.0, y = vU.y; x += (n(vec2(vU.x * 3.0, y * 2.6 - uT * 2.1)) - 0.5) * 0.9 * y;
-          float body = 1.0 - abs(x) / max(0.02, 0.62 * pow(1.0 - y, 0.8) * (0.45 + 0.55 * smoothstep(0.0, 0.16, y))), lick = n(vec2(x * 3.5 + 7.0, y * 4.0 - uT * 3.2)) * 0.6 + n(vec2(x * 8.0, y * 8.0 - uT * 5.0)) * 0.4;
-          float f = clamp(body * 1.5 - lick * (0.35 + y * 1.5), 0.0, 1.0); vec3 c = mix(vec3(0.95, 0.2, 0.03), vec3(1.0, 0.62, 0.16), smoothstep(0.1, 0.5, f)); c = mix(c, vec3(1.0, 0.93, 0.66), smoothstep(0.5, 0.95, f)); gl_FragColor = vec4(c * smoothstep(0.0, 0.28, f), 1.0);
+    // One batch of independently placed ribbons, sparks and smoke wisps.
+    const r=seeded(139), pos=[], data=[], g=new THREE.BufferGeometry();
+    const ribbon=(kind,x,z,w,h)=>{
+      const phase=r()*6.28;
+      for(const [u,v] of [[-1,0],[1,0],[1,1],[-1,0],[1,1],[-1,1]]){
+        pos.push(x,phase,z); data.push(u,v,w,h,kind);
+      }
+    };
+    for(let i=0;i<10;i++){
+      const a=i*2.4,d=.26*Math.sqrt(i/10);
+      ribbon(0,d*Math.cos(a),d*Math.sin(a),.115+.06*r(),1.08-.065*i+.13*r());
+    }
+    if(!this.lite){
+      for(let i=0;i<29;i++) ribbon(1,r()*.46-.23,r()*.4-.2,.006+r()*.009,.85+1.25*r());
+      for(let i=0;i<6;i++) ribbon(2,r()*.23-.1,r()*.2-.1,.27+.18*r(),1.7+r());
+    }
+    const attr=new THREE.InterleavedBuffer(new Float32Array(data),5);
+    g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
+    g.setAttribute("shape",new THREE.InterleavedBufferAttribute(attr,4,0));
+    g.setAttribute("kind",new THREE.InterleavedBufferAttribute(attr,1,4));
+    const m=this.flame=mat(new THREE.ShaderMaterial({
+      transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{uT:{value:.7}},
+      vertexShader:`
+        attribute vec4 shape;
+        attribute float kind;
+        uniform float uT;
+        varying vec4 v;
+        varying float age;
+        void main(){
+          float p=position.y, t=uT*(1.8+.15*p)+p;
+          vec3 base=modelMatrix[3].xyz+vec3(position.x,.075,position.z);
+          vec3 d=cameraPosition-base, right=normalize(vec3(d.z,0.,-d.x));
+          v=vec4(shape.xy,p,kind);
+          age=fract(t*(kind<1.5?.19:.076));
+          float x=shape.x*shape.z,y=shape.y*shape.w;
+          if(kind<.5){
+            y*=.93+.11*sin(t*2.7)+.08*sin(t*5.);
+          }else{
+            float smoke=step(1.5,kind);
+            x*=mix(1.,.48+age,smoke);
+            x+=age*(.28+.16*sin(p+age*6.))+.05*sin(t*1.4);
+            y=.23+age*shape.w+(shape.y-.5)*mix(.043,.85,smoke);
+          }
+          gl_Position=projectionMatrix*viewMatrix*vec4(base+x*right+vec3(0.,y,0.),1.);
+        }`,
+      fragmentShader:`
+        uniform float uT;
+        varying vec4 v;
+        varying float age;
+        void main(){
+          float x=v.x,y=v.y,p=v.z,t=uT*(1.8+.15*p)+p;
+          vec3 c; float a;
+          if(v.w<.5){
+            x+=y*(.38*sin(7.*y-t*2.)+.23*sin(14.*y-t*3.+p))-.18*y;
+            float w=(.83-.76*y)*(.59+.41*smoothstep(0.,.22,y));
+            float f=1.-abs(x)/w+.17*sin(17.*y-4.*t+x*5.);
+            a=smoothstep(-.16,.36,f)*(1.-smoothstep(.66,1.,y))*smoothstep(0.,.13,y);
+            c=mix(vec3(1.,.065,.003),vec3(1.,.68,.12),smoothstep(.15,.91,f-.34*y));
+            a*=.73;
+          }else{
+            float l=length(vec2(x,2.*y-1.));
+            a=(1.-smoothstep(.05,1.,l))*sin(age*3.14159);
+            c=vec3(1.,.42,.042);
+            if(v.w>1.5){
+              a*=.064+.028*sin(x*6.+sin(y*7.+t)+p);
+              c=mix(vec3(.95,.48,.23),vec3(.45,.51,.62),age);
+            }
+          }
+          gl_FragColor=vec4(c,a);
           #include <colorspace_fragment>
-        }` })), q = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 1.25).translate(0, 0.62, 0), m); q.position.set(FIRE[0], 0.04, FIRE[1]); q.frustumCulled = false; q.renderOrder = 3; G.add(q);
+        }`
+    }));
+    const q=new THREE.Mesh(g,m); q.position.set(FIRE[0],0,FIRE[1]); q.frustumCulled=false; q.renderOrder=3; G.add(q);
     const pool = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2), mat(new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, map: this._t(drawn(64, 64, (c, w) => { const g = c.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); g.addColorStop(0, "#ff9a3c"); g.addColorStop(0.3, "#7a3a10"); g.addColorStop(1, "#000000"); c.fillStyle = g; c.fillRect(0, 0, w, w); })) }))); pool.scale.setScalar(1.5); pool.position.set(FIRE[0], 0.06, FIRE[1]); G.add(pool);
-    const l = this.blaze = new THREE.PointLight("#ff9a4a", 1, 16, 1.5); l.position.set(FIRE[0] - 0.1, 0.95, FIRE[1] - 0.1); G.add(l); this.blazeK = this.dark ? 34 : 9; l.intensity = this.blazeK;
+    const l = this.blaze = new THREE.PointLight("#ff9a4a", 1, 18, 1.78); l.position.set(FIRE[0] - 0.1, 0.95, FIRE[1] - 0.1); G.add(l); this.blazeK = this.dark ? 39 : 10; l.intensity = this.blazeK;
     const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), mat(new THREE.MeshBasicMaterial({ color: "#ffe3a3" }))); bulb.scale.y = 1.5; bulb.position.copy(lampAt); G.add(bulb); if (!this.lite) { const k = new THREE.PointLight("#ffd08a", this.dark ? 5 : 1.5, 6, 1.6); k.position.copy(lampAt).add(V(0, 0.18, -0.1)); G.add(k); }
     if (this.dark) { const g = new THREE.PointLight("#ffbf6e", 60, 16, 1.6); g.position.copy(this.door).addScaledVector(this.shopOut, 2.2); g.position.y += 1; G.add(g); }
   }
@@ -143,8 +233,41 @@ export class CampView extends TripView {
       if (this.dead || !this.camp || this.at !== "camp") return drop();
       const v = new Vehicle(rig, new Set(), FLOOR), root = this.pal = new THREE.Group(), wheel = scene.getObjectByName("FL"), body = scene.getObjectByName("Body"); body.position.set(0, 0, 0); root.add(body); wheel.position.set(0, 0, 0); this.palWheels = [];
       for (const [x, z] of [[-1, -v.a], [1, -v.a], [-1, v.b], [1, v.b]]) { const g = new THREE.Group(), w = wheel.clone(); g.add(w); if (x > 0) g.rotation.y = PI; g.position.set(x * rig.track / 2, v.r, z); root.add(g); this.palWheels.push([w, x]); } this.palR = v.r;
-      root.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; o.material.envMapIntensity = 0.9; } }); this.camp.add(root); this.pull = still() || this.lite ? 1 : 0; this._drive(this.pull); this.dirty = true;
+      root.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; o.material.envMapIntensity = 0.9; } }); this.camp.add(root);
+      if (this.dark) this._headlights(root, body, rig.track, v.r); this.pull = still() || this.lite ? 1 : 0; this._drive(this.pull); this.dirty = true;
     } catch (e) { console.warn("The friend's rig stayed away", e); }
+  }
+  _headlights(root, body, track, radius) {
+    const mat = m => { this.own.push(m); return m; };
+    const nose = new THREE.Box3().setFromObject(body).min.z - .035;
+    const y = radius*2.22, p=[], uv=[];
+    for (const s of [-1,1]) {
+      const x=s*track*.39;
+      for (const floor of [false,true]) for (const [u,v] of [[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]]) {
+        if(floor) p.push(x+u*1.65+s*.21,.033,nose-2.55-v*3.25);
+        else p.push(x-u*.54,y+v*.54,nose);
+        uv.push(u,v,floor?1:0);
+      }
+    }
+    const g=new THREE.BufferGeometry();
+    g.setAttribute("position",new THREE.Float32BufferAttribute(p,3));
+    g.setAttribute("beam",new THREE.Float32BufferAttribute(uv,3));
+    root.add(new THREE.Mesh(g,mat(new THREE.ShaderMaterial({
+      transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+      vertexShader:`attribute vec3 beam; varying vec3 b;
+        void main(){b=beam;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      fragmentShader:`varying vec3 b;
+        void main(){
+          float d=length(b.xy);
+          float glow=1.-smoothstep(.09,.18,d)+.7*exp(-6.*d);
+          float pool=.32*pow(max(0.,1.-d*d),3.);
+          gl_FragColor=vec4(1.,.9,.68,mix(glow,pool,b.z));
+        }`
+    }))));
+    if(!this.lite){
+      const wash=new THREE.PointLight("#ffeac4",4,5,2);
+      wash.position.set(0,y,nose-.7); root.add(wash);
+    }
   }
   // The friend's rig k of the way in, from up the road to its spot. Its nose ends turned toward the camp.
   _drive(k) {
