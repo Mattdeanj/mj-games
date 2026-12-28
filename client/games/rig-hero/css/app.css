@@ -497,6 +497,13 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppe
 .nosb.burn { background: radial-gradient(circle at 50% 40%, #e6f6ff 0, #6fc0ff 70%); color: #06142e; box-shadow: 0 0 16px rgba(120, 200, 255, .95); } .nosb.burn i { color: #0b2a55; } .nosb.burn::before { background: conic-gradient(#fff var(--fill), rgba(6, 20, 46, .35) 0); }
 .nosb:active { transform: scale(.94); }
 @media (prefers-reduced-motion: reduce) { .nosb:active { transform: none; } }
+/* the tank's Fire key: the same key in orange, refilling while the next round is loaded; and the two marks on the view,
+   the ring where it is looking and the cross where a round fired now would land */
+.nosb.fireb { background: radial-gradient(circle at 50% 38%, #7a2a12 0, #2a0f08 66%), #2a0f08; color: #fff1e2; box-shadow: 0 2px 6px rgba(0, 0, 0, .6), 0 0 12px rgba(255, 110, 40, .7); } .nosb.fireb i { color: #ffc9a3; } .nosb.fireb::before { background: conic-gradient(#ff8b3d var(--fill), rgba(255, 255, 255, .14) 0); }
+.nosb.fireb.wait { box-shadow: 0 2px 6px rgba(0, 0, 0, .6); color: #d9c1b2; } .nosb.fireb.wait::before { background: conic-gradient(#b0582a var(--fill), rgba(255, 255, 255, .12) 0); }
+.gun-want, .gun-lay { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none !important; z-index: 1; } .gun-want[hidden], .gun-lay[hidden] { display: none; }
+.gun-want::before { content: ""; position: absolute; left: -17px; top: -17px; width: 34px; height: 34px; box-sizing: border-box; border: 2px solid rgba(255, 255, 255, .85); border-radius: 50%; box-shadow: 0 0 3px rgba(0, 0, 0, .8), inset 0 0 3px rgba(0, 0, 0, .8); } .gun-want.on::before { border-color: #ff6a3a; }
+.gun-lay::before, .gun-lay::after { content: ""; position: absolute; background: #ffb25e; box-shadow: 0 0 3px #000; } .gun-lay::before { left: -9px; top: -1px; width: 18px; height: 2px; } .gun-lay::after { left: -1px; top: -9px; width: 2px; height: 18px; } .gun-lay.wait::before, .gun-lay.wait::after { background: #c9c2b8; }
 .pedal.brake.hand { border-color: #e2452c; box-shadow: 0 0 10px rgba(226, 69, 44, .7); } .pedal.brake.hand .pedal-fill { background: #e2452c; } .pedal.brake.hand span { color: #fff; text-shadow: 0 1px 2px #000; font-size: 13px; }
 .tread-chart { display: grid; gap: 3px; margin-top: 6px; }
 .tread-row { display: grid; grid-template-columns: 74px 1fr 44px; align-items: center; gap: 8px; font: 600 12px var(--display); letter-spacing: .04em; color: var(--bone); }

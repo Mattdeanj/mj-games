@@ -63,6 +63,13 @@ export class Tracks {
   // Set down somewhere, or set down already rolling at sp m/s: nothing left of what came before.
   reset(sp = 0) { this.vb[0] = this.vb[1] = sp; this.steerK = 0; this.resp = 0; this.baseI = 0; this.fd = 0; for (const q of this.st) { q.c = this.veh.cs; q.dl = q.ds = 0; q.on = false; } for (const q of this.ends) { q.dl = q.ds = 0; q.touching = false; } }
 
+  // Another driver's tank, which nothing here drives (js/remote.js): its rollers are put on the ground under it, and its tracks run as far as its driver says.
+  follow(W) {
+    const V = this.veh, m = V.m, p = V.p, r = V.r, y0 = r - V.cgH - V.cs, w = V.world; if (!w) return;
+    for (const q of this.st) { const x = p[0] + m[0] * q.x + m[6] * q.z, z = p[2] + m[2] * q.x + m[8] * q.z, y = p[1] + m[1] * q.x + m[7] * q.z + m[4] * (y0 - r); q.c = Math.max(0, Math.min(V.travel, (w.height(x, z) - y) / Math.max(0.4, m[4]))); }
+    this.run[0] = W[0].roll * r; this.run[1] = W[1].roll * r;
+  }
+
   // One link's grip: `N` presses it on ground with grip `mu`; (sl, ss) is how fast it slides, along and across. Gives back
   // the push along and across in B[0], B[1]. It holds like a spring up to SHEAR and then drags; as the belt runs, new links take over.
   _grip(q, mu, N, sl, ss, run, h) {
