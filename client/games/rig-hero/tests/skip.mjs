@@ -10,7 +10,7 @@ const { chromium } = pw.default || pw;
 const s = await serve();
 const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 const G = fn => `(() => { const g = window.__rh.game; return (${fn})(g); })()`;
-for (const [view, W, H, trail = "t34"] of [["phone", 393, 852], ["phone-short", 393, 660], ["phone-side", 852, 393], ["phone, 16 obstacles", 393, 852, "t3"]].filter(v => !process.env.VIEW || v[0] === process.env.VIEW)) {
+for (const [view, W, H, trail = "t34"] of [["phone", 393, 852], ["phone-short", 393, 660], ["phone-side", 852, 393], ["phone-side-short", 760, 340], ["phone, 16 obstacles", 393, 852, "t3"]].filter(v => !process.env.VIEW || v[0] === process.env.VIEW)) {
   const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
   const page = await ctx.newPage(); const errs = []; page.on("pageerror", e => errs.push(e.message));
   await page.goto(s.url + "?trail=" + trail + "&rig=jeep-wrangler-jl&gear=winch&hook=1");
